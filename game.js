@@ -55,7 +55,7 @@ function continueGame(){if(!hasSave())return;enterExplore()}
 function enterExplore(force){setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
  refreshChar();startExplore(force)}
 function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
-function refreshChar(){const j=JOBS[S.job];
+function refreshChar(){const j=JOBS[S.job];const ai=$("atkIcon");if(ai)ai.src="assets/ui/weapon-"+S.job+".png";
  $("gameHud").textContent=`${j.name}（${S.gender}）・${S.cls}班・已點亮 ${S.lit.length}/5 房・Boss HP ${S.boss}`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`}
 function showMain(){showScreen("scr-main");$("topbar").classList.remove("hidden");
@@ -69,29 +69,46 @@ function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
  +`<div class="card room locked">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">HTML・需信使之印</span></div>`}
 function pauseExplore(){if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 function resumeExplore(){if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
-function openTools(view){pauseExplore();showMain();
+function mainTab(name){document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
+function toolsTab(name){document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
+ document.querySelectorAll("[data-tools-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.toolsPane!==name))}
+function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.roomTab===name));
+ document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
+function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
+ document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
+function openTools(view){pauseExplore();showMain();mainTab(view);
+ $("equip").classList.toggle("hidden",view!=="equip");
  $("view-map").classList.toggle("hidden",view!=="map");
  $("view-tools").classList.toggle("hidden",view!=="tools");
  $("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");
  if(view==="map"){setBg("map");renderMap()}}
 function closeTools(){showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
-function showMap(){pauseExplore();showMain();setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
-function showBoss(){pauseExplore();showMain();setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
+function showMap(){pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
+function showBoss(){pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";bossUI()}
 function openRoom(id){setBg("room");currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
  pauseExplore();showMain();$("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");$("view-room").classList.remove("hidden");
- $("view-room").innerHTML=`<div class="card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜${r.topic}</h2>
- <p class="story">${r.story}</p><h3>猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
+ $("equip").classList.add("hidden");mainTab("");
+ $("view-room").innerHTML=`<div class="card room-card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜${r.topic}</h2>
+ <nav class="sub-tabs" aria-label="房間頁籤">
+ <button class="sel-tab" data-room-tab="story" onclick="roomTab('story')">劇情・猜測</button>
+ <button data-room-tab="task" onclick="roomTab('task')">房間任務</button>
+ <button data-room-tab="hint" onclick="roomTab('hint')">提示</button>
+ <button data-room-tab="finish" onclick="roomTab('finish')">完成・掉落</button></nav>
+ <div class="room-pane" data-room-pane="story"><p class="story">${r.story}</p>
+ <p class="room-q">${r.q}</p>
  <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
- <p class="hidden">揭曉：${r.reveal}</p>
- <h3>房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
+ <p class="hidden reveal">${r.reveal}</p></div>
+ <div class="room-pane hidden" data-room-pane="task"><p><b>基本：</b>${r.basic}</p><p><b>挑戰：</b>${r.challenge}</p>
+ <p class="motto">「${r.motto}」</p></div>
+ <div class="room-pane hidden" data-room-pane="hint">
  <button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button>
- <p id="hintOut"></p><p class="motto">「${r.motto}」</p>
- <p>掉落：${r.drop}</p>
- <button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
+ <p id="hintOut" class="hint-out">卡住再開提示，不扣分。</p></div>
+ <div class="room-pane hidden" data-room-pane="finish"><p class="drop-line">掉落：${r.drop}</p>
+ <p class="motto">「${r.motto}」</p>
+ <div class="room-actions"><button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
  <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button>
- <button onclick="closeTools()">回探索</button><button onclick="showMap()">地圖</button></div>`;
- $("view-room").scrollIntoView({behavior:"smooth"})}
+ <button onclick="closeTools()">回探索</button><button onclick="showMap()">地圖</button></div></div></div>`}
 function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
 function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();refreshChar();
  if(battle)startBattle();else closeTools()}
@@ -127,15 +144,19 @@ const params=new URLSearchParams(location.search);
 if(params.get("mode")==="student"){
  const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
  setBg("room");showScreen("scr-student");$("topbar").classList.remove("hidden");
- $("scr-student").innerHTML=`<div class="card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜學生模式</h2>
- <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
+ $("scr-student").innerHTML=`<div class="card student-card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜學生模式</h2>
+ <nav class="sub-tabs" aria-label="學生模式頁籤">
+ <button class="sel-tab" data-student-tab="task" onclick="studentTab('task')">任務・提示</button>
+ <button data-student-tab="sandbox" onclick="studentTab('sandbox')">HTML 沙盒</button></nav>
+ <div class="student-pane" data-student-pane="task"><p><b>基本任務：</b>${r.basic}</p><p><b>挑戰任務：</b>${r.challenge}</p>
  <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
  <button onclick="document.getElementById('sh').textContent='${r.hints[1]}'">提示二</button>
  <button onclick="document.getElementById('sh').textContent='${r.hints[2]}'">提示三</button>
- <p id="sh"></p><h3>HTML 沙盒</h3>
- <textarea id="code"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
- <iframe id="prev"></iframe><br>
- <button class="primary" onclick="dl()">下載我的作品 .html</button></div>`;
+ <p id="sh" class="hint-out"></p></div>
+ <div class="student-pane hidden" data-student-pane="sandbox"><div class="sandbox-grid">
+ <textarea id="code" aria-label="HTML 程式碼"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
+ <iframe id="prev" title="作品預覽"></iframe></div>
+ <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div>`;
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
  window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
 }else{showTitle()}
@@ -148,7 +169,8 @@ if(params.get("mode")==="student"){
    wolf.png 6幀 / bat.png 4幀 / mist.png 2幀 / candle.png 2幀 / heart.png 1幀
    背景 assets/bg2 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
    任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
-const BattleInput = { left: false, right: false, jump: false, attack: false };
+const BattleInput = { left: false, right: false, jump: false, attack: false, axisX: 0, axisY: 0, joyActive: false };
+function resetBattleInput(){BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=false;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
 let phaserGame = null, battleScene = null, battleActive = false;
 
 function heroSheetKey() {
@@ -163,7 +185,7 @@ function sceneData(mode){
 function startExplore(force){
   const j=JOBS[S.job]; setBg("battle");
   $("battleMsg").textContent=j.name+" HP "+j.hp+" 攻擊 "+j.atk+" 暴擊 "+Math.round(j.crit*100)+
-    "%。沿長廊往右探索，走到房間門口按上方向或「進門」答題。載入素材中…";
+    "%。沿長廊往右探索，走到門口按金色「門」鍵或搖桿上推答題。載入素材中…";
   if(typeof Phaser==="undefined"){
     $("battleMsg").textContent="Phaser CDN 載入失敗（學校網路可能擋 CDN）。可用上方「地圖」按鈕進房間上課，不扣分。";
     $("tutorialMsg").textContent=""; return;
@@ -194,7 +216,7 @@ function startBattle(){
 function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
 function tryEnterDoor(){if(battleScene&&battleActive)battleScene.tryEnterDoor()}
 function endBattle(result){
-  Object.keys(BattleInput).forEach(k=>BattleInput[k]=false);
+  resetBattleInput();
   if(result)$("battleResult").textContent="戰鬥結算："+result.reason+"｜擊殺 "+result.kills+
     "｜愛心 "+result.hearts+(result.bossDown?"｜擊退迷途信使！":"")+"（戰鬥不扣分，EXP 照常發放）";
   $("battleTimer").textContent="";
@@ -207,16 +229,60 @@ addEventListener("keydown", e => {
 /* DOM 觸控按鈕 → BattleInput（鍵盤在 Phaser 場景內讀取，雙輸入並行） */
 function bindTouch(id, prop) {
   const el = $(id); if (!el) return;
-  const on = e => { e.preventDefault(); BattleInput[prop] = true; };
-  const off = e => { e.preventDefault(); BattleInput[prop] = false; };
+  const on = e => { e.preventDefault(); try{el.setPointerCapture(e.pointerId)}catch(_){} BattleInput[prop] = true; el.classList.add("pressed"); };
+  const off = e => { e.preventDefault(); BattleInput[prop] = false; el.classList.remove("pressed"); };
   el.addEventListener("pointerdown", on);
   el.addEventListener("pointerup", off);
-  el.addEventListener("pointerleave", off);
   el.addEventListener("pointercancel", off);
   el.addEventListener("contextmenu", e => e.preventDefault());
 }
-bindTouch("tLeft", "left"); bindTouch("tRight", "right");
 bindTouch("tJump", "jump"); bindTouch("tAtk", "attack");
+/* 操作提示 3 秒淡出：文字一更新先亮起，3 秒無新提示就淡到近乎消失，不遮畫面 */
+(function initHintFade(){
+  ["tutorialMsg","battleMsg","battleResult"].forEach(id=>{
+    const el=$(id);if(!el)return;let timer=null;
+    const arm=()=>{el.classList.remove("hint-dim");clearTimeout(timer);
+      if(el.textContent.trim())timer=setTimeout(()=>el.classList.add("hint-dim"),3000)};
+    new MutationObserver(arm).observe(el,{childList:true,characterData:true,subtree:true});
+    arm();
+  });
+})();
+/* 傳說對決式動態浮動搖桿：拇指落點即底座，拖曳方向/距離=類比軸，死區0.18，
+   上推到底=進門（每推一次觸發一次）；放開自動回中。 */
+(function initJoystick(){
+  const zone=$("joyZone"),base=$("joyBase"),knob=$("joyKnob");
+  if(!zone||!base||!knob)return;
+  let pid=null,cx=0,cy=0,doorArmed=true;
+  const R=()=>Math.max(34,Math.min(52,base.offsetWidth/2));
+  function setKnob(dx,dy){knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`}
+  function release(){pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
+    BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0)}
+  zone.addEventListener("pointerdown",e=>{
+    if(pid!==null)return;e.preventDefault();pid=e.pointerId;
+    try{zone.setPointerCapture(pid)}catch(_){}
+    const zr=zone.getBoundingClientRect(),br=base.offsetWidth/2;
+    cx=Math.min(Math.max(e.clientX,zr.left+br+4),zr.right-br-4);
+    cy=Math.min(Math.max(e.clientY,zr.top+br+4),zr.bottom-br-4);
+    base.style.left=(cx-zr.left)+"px";base.style.top=(cy-zr.top)+"px";
+    base.classList.add("active");BattleInput.joyActive=true;doorArmed=true;setKnob(0,0);
+  });
+  zone.addEventListener("pointermove",e=>{
+    if(e.pointerId!==pid)return;e.preventDefault();
+    let dx=e.clientX-cx,dy=e.clientY-cy;const r=R(),len=Math.hypot(dx,dy);
+    if(len>r){dx*=r/len;dy*=r/len}
+    setKnob(dx,dy);
+    let ax=dx/r,ay=dy/r;
+    if(Math.abs(ax)<.18)ax=0; else ax=Math.sign(ax)*Math.min(1,(Math.abs(ax)-.18)/.82);
+    if(Math.abs(ay)<.18)ay=0;
+    BattleInput.axisX=ax;BattleInput.axisY=ay;
+    BattleInput.left=ax<-.05;BattleInput.right=ax>.05;
+    if(ay<-.78&&doorArmed){doorArmed=false;tryEnterDoor()}
+    if(ay>-.45)doorArmed=true;
+  });
+  ["pointerup","pointercancel"].forEach(t=>zone.addEventListener(t,e=>{
+    if(e.pointerId===pid){e.preventDefault();release()}}));
+  zone.addEventListener("contextmenu",e=>e.preventDefault());
+})();
 
 /* ---------- fallback 色塊 sprite 繪製（素材缺失時） ---------- */
 function fbCanvas(frames, fw, fh, painter) {
@@ -523,7 +589,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.floorTile = this.add.tileSprite(WORLD_W/2, GROUND_Y+35, WORLD_W, 70, "raw-floor").setDepth(2);
       this.floorTile.tileScaleX = 0.55; this.floorTile.tileScaleY = 0.55;
     }
-    this.bgFore = this.add.tileSprite(480, 270, 960, 540, "bg-fore").setScrollFactor(0).setDepth(20).setAlpha(0.85);
+    this.bgFore = this.add.tileSprite(480, 270, 960, 540, "bg-fore").setScrollFactor(0).setDepth(20).setAlpha(0.42);
     { const src = this.textures.get("bg-fore").getSourceImage();
       if (src && src.height) { const s = 540 / src.height; this.bgFore.tileScaleX = s; this.bgFore.tileScaleY = s; } }
 
@@ -621,7 +687,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return {...d,label,sub,glow};
     });
     this.nearDoor=null;
-    this.doorPrompt=this.add.text(480,492,"",{fontSize:"24px",fontStyle:"bold",color:"#f3d27a",
+    this.doorPrompt=this.add.text(480,116,"",{fontSize:"24px",fontStyle:"bold",color:"#f3d27a",
       stroke:"#000",strokeThickness:5,backgroundColor:"#000000aa",padding:{x:14,y:6}})
       .setOrigin(.5).setScrollFactor(0).setDepth(55).setVisible(false);
     /* 鏡頭 */
@@ -654,14 +720,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const missNote = missN ?
       "（" + missN + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     $("battleMsg").textContent = st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
-      Math.round(st.crit * 100) + "%。左右移動 空白跳 Z攻擊 上進門；打破燭台掉愛心。" + missNote;
+      Math.round(st.crit * 100) + "%。左手搖桿移動・右手大鍵攻擊・跳躍鍵跳・門鍵進門（鍵盤：方向鍵/空白/Z/上）；打破燭台掉愛心。" + missNote;
     this.tutMsg();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
   }
   tutMsg(){
     const el=$("tutorialMsg"); if(!el)return;
-    if(!this.tutorial){el.textContent=this.mode==="battle"?"戰鬥獎勵：限時3分鐘，打骷髏與盡頭的迷途信使！":"沿長廊往右探索，走到門口按上方向進房間答題。";return}
-    const steps=["練習戰鬥 1/5：按左右方向移動（手機按左／右）",
+    if(!this.tutorial){el.textContent=this.mode==="battle"?"戰鬥獎勵：限時3分鐘，打骷髏與盡頭的迷途信使！":"沿長廊往右探索，走到門口按「門」鍵或搖桿上推進房間答題。";return}
+    const steps=["練習戰鬥 1/5：推動左下搖桿移動",
       "練習戰鬥 2/5：按空白鍵跳躍（手機按「跳」）",
       "練習戰鬥 3/5：按 Z 攻擊，揮揮看武器（手機按「攻」）",
       "練習戰鬥 4/5：按「狼衝刺／蝙蝠／霧」變身一次",
@@ -996,7 +1062,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (m.getData("hp") <= 0) {
         m.setData("dead", true); this.kills++;
         if(this.tutorial){this.tutorial=false;S.tutorialDone=true;save();
-          $("tutorialMsg").textContent="練習完成！城門開啟，沿長廊往右，走到門口按上方向進第一個房間。";
+          $("tutorialMsg").textContent="練習完成！城門開啟，沿長廊往右，走到門口按「門」鍵進第一個房間。";
           this.floatText(this.hero.x,this.hero.y-110,"練習完成！","#f3d27a",34);
           this.fxPillar(this.hero.x,1);this.fxHeartFlash(this.hero.x,this.hero.y-70);}
         m.setVelocityX(0); m.body.enable = false;
@@ -1145,16 +1211,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.heroShadow){this.heroShadow.x=this.hero.x;const hgt=Math.max(0,GROUND_Y-this.hero.y);this.heroShadow.setScale(Math.max(.4,1-hgt/420));this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
     if (this.dead) return;
     this.nearDoor=this.doorSprites.find(d=>Math.abs(d.x-this.hero.x)<62)||null;
-    if(this.nearDoor&&!this.tutorial){
+    const doorNear=!!(this.nearDoor&&!this.tutorial);
+    const enterBtn=$("tEnter");
+    if(enterBtn&&enterBtn.classList.contains("door-near")!==doorNear)
+      enterBtn.classList.toggle("door-near",doorNear);
+    if(doorNear){
       const nm=this.nearDoor.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===this.nearDoor.id).name;
-      this.doorPrompt.setText("[上] 進入 "+nm).setVisible(true);
+      this.doorPrompt.setText("[門鍵／搖桿上推] 進入 "+nm).setVisible(true);
     }else this.doorPrompt.setVisible(false);
     if(Phaser.Input.Keyboard.JustDown(this.cursors.up))this.tryEnterDoor();
     if (this.form !== "人" && time > this.formUntil) this.revertForm();
 
     const st = this.cfg.stats;
-    const left = this.cursors.left.isDown || this.keys.A.isDown || BattleInput.left;
-    const right = this.cursors.right.isDown || this.keys.D.isDown || BattleInput.right;
+    const keyAxis=(this.cursors.right.isDown||this.keys.D.isDown?1:0)-(this.cursors.left.isDown||this.keys.A.isDown?1:0);
+    const axis=keyAxis!==0?keyAxis:BattleInput.axisX;
+    const left = axis<-.05;
+    const right = axis>.05;
     const jump = this.keys.W.isDown ||
       this.keys.SPACE.isDown || BattleInput.jump;
     if (BattleInput.attack) this.attack();
@@ -1166,9 +1238,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else if (this.form === "蝙蝠") speed *= 1.2;
     else if (this.form === "霧") speed *= 1.1;
     const onFloor = this.hero.body.blocked.down || this.hero.body.touching.down;
-    if (left) { this.hero.setVelocityX(-speed); this.face = -1; }
-    else if (right) { this.hero.setVelocityX(speed); this.face = 1; }
-    else if (onFloor || this.form === "蝙蝠" || this.form === "霧") this.hero.setVelocityX(0);
+    if (left) this.face = -1; else if (right) this.face = 1;
+    /* 類比搖桿平滑：目標速度=軸值×全速，加速度趨近，停步有摩擦滑行不瞬停 */
+    const targetVx=axis*speed, curVx=this.hero.body.velocity.x;
+    const accel=(onFloor?3000:1900)*Math.min(delta,50)/1000;
+    const step=Math.max(-accel,Math.min(accel,targetVx-curVx));
+    this.hero.setVelocityX(curVx+step);
     this.hero.setFlipX(this.face < 0);
 
     if (this.form === "蝙蝠") {
@@ -1191,8 +1266,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else if (this.form === "蝙蝠") this.hero.play("bat-fly", true);
       else if (this.form === "霧") this.hero.play("mist-drift", true);
       else if (!onFloor) this.hero.play(H + "jump", true);
-      else if (left || right) this.hero.play(H + "walk", true);
-      else this.hero.play(H + "idle", true);
+      else if (left || right) { this.hero.play(H + "walk", true); if(this.hero.anims.currentAnim)this.hero.anims.timeScale=.55+Math.abs(axis)*.65; }
+      else { this.hero.play(H + "idle", true); this.hero.anims.timeScale=1; }
     }
 
     /* 骷髏 AI：巡邏 → 追擊（<340）→ 攻擊（<72，冷卻900ms） */
@@ -1243,7 +1318,7 @@ function goFullscreen(){
   }
 }
 document.addEventListener("touchmove",e=>{
-  if(e.target.closest&&e.target.closest("#scr-main,#scr-student,#scr-title,#scr-select,.install-panel"))return;
+  if(e.target.closest&&e.target.closest("textarea,input"))return;
   e.preventDefault();
 },{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
@@ -1252,9 +1327,9 @@ function refreshScale(){if(phaserGame&&phaserGame.scale)phaserGame.scale.refresh
 addEventListener("resize",refreshScale);
 addEventListener("orientationchange",()=>setTimeout(refreshScale,120));
 if(window.visualViewport)visualViewport.addEventListener("resize",refreshScale);
-addEventListener("blur",()=>Object.keys(BattleInput).forEach(k=>BattleInput[k]=false));
+addEventListener("blur",resetBattleInput);
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden)Object.keys(BattleInput).forEach(k=>BattleInput[k]=false);
+  if(document.hidden)resetBattleInput();
 });
 document.querySelectorAll(".touch button").forEach(b=>{
   const on=e=>{b.classList.add("pressed")};
