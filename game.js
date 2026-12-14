@@ -862,3 +862,33 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.boss.setFlipX(this.hero.x > this.boss.x);
   }
 };
+
+/* ===== v4 手機全螢幕：防捲動/下拉刷新/雙指縮放、虛擬鍵盤按壓回饋 ===== */
+function goFullscreen(){
+  const el=document.documentElement;
+  const req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(req){const p=req.call(el);if(p&&p.catch)p.catch(()=>{});
+    if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(()=>{});
+  }
+}
+document.addEventListener("touchmove",e=>{
+  if(e.target.closest&&e.target.closest("#scr-main,#scr-student"))return;
+  e.preventDefault();
+},{passive:false});
+document.addEventListener("gesturestart",e=>e.preventDefault());
+document.addEventListener("dblclick",e=>e.preventDefault());
+function refreshScale(){if(phaserGame&&phaserGame.scale)phaserGame.scale.refresh()}
+addEventListener("resize",refreshScale);
+addEventListener("orientationchange",()=>setTimeout(refreshScale,120));
+if(window.visualViewport)visualViewport.addEventListener("resize",refreshScale);
+addEventListener("blur",()=>Object.keys(BattleInput).forEach(k=>BattleInput[k]=false));
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)Object.keys(BattleInput).forEach(k=>BattleInput[k]=false);
+});
+document.querySelectorAll(".touch button").forEach(b=>{
+  const on=e=>{b.classList.add("pressed")};
+  const off=()=>b.classList.remove("pressed");
+  b.addEventListener("pointerdown",on);
+  ["pointerup","pointerleave","pointercancel"].forEach(t=>b.addEventListener(t,off));
+  b.addEventListener("contextmenu",e=>e.preventDefault());
+});

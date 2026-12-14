@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>月下網城｜序章・信使驛站</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,6 +15,7 @@
 <button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button>
 <button onclick="backToTitle()">主選單</button></div></div>
 <div class="glass-strip"></div></header>
+<div id="rotateHint" aria-hidden="true"><div class="rotate-phone">▭</div><p>請將手機轉為橫向</p><span>月下網城以橫向畫面遊玩</span></div>
 <main>
 
 <!-- 1) 主選單 -->
@@ -24,6 +28,7 @@
   <button class="primary" onclick="showSelect()">▶ 開始遊戲</button>
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
   <button onclick="document.getElementById('studentMenu').classList.toggle('hidden')">學生模式</button>
+  <button onclick="goFullscreen()">⛶ 全螢幕</button>
  </nav>
  <div id="studentMenu" class="hidden student-menu">
   <p class="small">學生模式（只開任務與沙盒，不劇透）：</p>
@@ -69,18 +74,28 @@
    <button onclick="openTools('map')">地圖</button>
    <button onclick="openTools('tools')">命運骰／EXP</button>
    <button onclick="openTools('equip')">裝備</button>
-   <button onclick="backToTitle()">主選單</button>
+   <button onclick="goFullscreen()">⛶</button><button onclick="backToTitle()">主選單</button>
   </span>
  </div>
  <p id="tutorialMsg" class="tutorial-msg"></p>
  <div id="phaser-wrap" aria-label="月下網城探索畫面"></div>
- <div class="touch">
-  <button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button>
-  <button id="tJump">⬆ 跳</button><button id="tAtk">⚔ 攻</button>
-  <button id="tEnter" class="wide primary" onclick="tryEnterDoor()">🚪 進門（↑）</button>
-  <button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠</button><button onclick="transform('霧')">霧</button>
+ <div class="touch" aria-label="虛擬鍵盤">
+  <div class="pad pad-left">
+   <button id="tLeft" aria-label="向左移動">◀</button>
+   <button id="tRight" aria-label="向右移動">▶</button>
+  </div>
+  <div class="pad pad-right">
+   <div class="pad-transform">
+    <button onclick="transform('狼')" aria-label="變身狼衝刺">狼</button>
+    <button onclick="transform('蝙蝠')" aria-label="變身蝙蝠">蝠</button>
+    <button onclick="transform('霧')" aria-label="變身霧">霧</button>
+   </div>
+   <button id="tEnter" class="pad-enter" onclick="tryEnterDoor()" aria-label="進門">門</button>
+   <button id="tJump" class="pad-jump" aria-label="跳躍">跳</button>
+   <button id="tAtk" class="pad-atk" aria-label="攻擊">攻</button>
+  </div>
  </div>
- <p class="small"><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">空白</span> 跳 <span class="kbd">Z</span> 攻擊 <span class="kbd">↑</span> 進門
+ <p class="small kb-help"><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">空白</span> 跳 <span class="kbd">Z</span> 攻擊 <span class="kbd">↑</span> 進門
  <button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠飛</button><button onclick="transform('霧')">霧穿牆</button>
  <span class="timer" id="battleTimer"></span></p>
  <p id="battleMsg" class="small"></p>

@@ -137,3 +137,107 @@ body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),r
 .game-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .tutorial-msg{min-height:30px;text-align:center;font-size:19px;color:var(--gold2);text-shadow:0 2px 4px #000;margin:4px 0;font-weight:bold}
 @media(min-width:900px){.select-layout{grid-template-columns:340px 1fr}}
+
+/* ===== v4 手機全螢幕手遊化：固定畫面、虛擬鍵盤、禁止頁面捲動 ===== */
+html,body{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%;display:flex;flex-direction:column;min-height:0;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+header{flex:0 0 auto}
+.head-in{padding:calc(5px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 5px calc(12px + env(safe-area-inset-left))}
+.head-in h1{font-size:21px}.head-in h1 small{display:inline;margin-left:8px;font-size:11px}
+.head-in button{min-height:38px;padding:5px 10px;font-size:15px;margin:2px}
+.head-in .timer{font-size:18px}
+main{flex:1 1 auto;min-height:0;width:100%;max-width:none;margin:0;padding:0;position:relative}
+main>section{height:100%;max-height:100%}
+#scr-title,#scr-select,#scr-game{overflow:hidden;touch-action:none}
+#scr-main,#scr-student{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ touch-action:pan-y;padding:10px calc(12px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+ max-width:1180px;margin:auto}
+#scr-main .card,#scr-student .card{touch-action:pan-y}
+
+/* 主選單：全螢幕置中，尺寸隨高度縮放，不捲動 */
+.title-screen{min-height:0;height:100%;padding:calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));justify-content:center;gap:0}
+.title-moon{width:min(110px,17dvh);height:min(110px,17dvh);margin-bottom:2px}
+.title-sub{margin:4px 0 0;font-size:clamp(12px,2.6dvh,17px)}
+.game-title{font-size:clamp(40px,12dvh,104px)}
+.title-chapter{margin:2px 0 clamp(8px,2.6dvh,26px);font-size:clamp(13px,3dvh,21px)}
+.title-menu{gap:clamp(5px,1.4dvh,10px);width:min(340px,88vw)}
+.title-menu button{min-height:clamp(42px,8.5dvh,60px);font-size:clamp(17px,3.6dvh,22px);margin:0}
+.student-menu{margin-top:8px;padding:8px 12px}
+.title-foot{margin-top:clamp(6px,2dvh,26px);font-size:clamp(12px,2.4dvh,15px)}
+
+/* 選角：左右分欄全高，職業三欄，立繪隨高度縮放 */
+#scr-select{display:flex;flex-direction:column;padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#scr-select.hidden{display:none}
+#scr-select>h2{flex:0 0 auto;margin:2px 0 6px;font-size:clamp(17px,3.4dvh,24px)}
+.select-layout{flex:1 1 auto;min-height:0;grid-template-columns:minmax(210px,30%) 1fr;gap:12px}
+.select-layout>div:last-child{display:flex;flex-direction:column;min-height:0;gap:10px}
+.preview-card{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;overflow:hidden}
+.hero-preview{--pv:min(240px,42dvh);width:var(--pv);height:var(--pv);max-width:100%;
+ background-size:calc(var(--pv)*22) var(--pv)}
+@keyframes heroIdle{from{background-position:0 0}to{background-position:calc(var(--pv)*-4) 0}}
+.preview-card h2{margin:2px 0;font-size:clamp(17px,3.4dvh,24px)}
+.preview-card p{margin:3px 0}
+.gender-row button{min-height:44px;min-width:104px}
+#jobs{flex:1 1 auto;min-height:0;grid-template-columns:repeat(3,1fr);gap:10px}
+#jobs .job{margin:0;padding:8px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.job .portrait{margin:-8px -8px 4px;padding:6px 4px 0}
+.job .mini-hero{--mh:min(128px,24dvh);width:var(--mh);height:var(--mh);background-size:calc(var(--mh)*22) var(--mh)}
+@keyframes heroIdleSm{from{background-position:0 0}to{background-position:calc(var(--mh)*-4) 0}}
+.job h3{margin:2px 0;font-size:clamp(15px,3dvh,19px)}
+.job p{margin:2px 0}
+.select-layout .card:last-child{margin:0;padding:10px 14px}
+.select-layout .card:last-child p{margin:4px 0}
+.select-layout input{min-height:42px;padding:6px 8px}
+
+/* 遊戲畫面：Phaser 鋪滿，HUD 與虛擬鍵盤浮在上面 */
+#scr-game{position:relative}
+#phaser-wrap{position:absolute;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.game-top{position:absolute;top:0;left:0;right:0;z-index:5;margin:0;flex-wrap:nowrap;
+ padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+ background:linear-gradient(180deg,rgba(5,6,20,.72),transparent);pointer-events:none}
+.game-top button{pointer-events:auto;min-height:40px;padding:5px 11px;font-size:15px;margin:2px;background:rgba(20,27,72,.82)}
+#gameHud{text-shadow:0 1px 4px #000;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tutorial-msg{position:absolute;top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;
+ width:max-content;max-width:92vw;margin:0;padding:4px 16px;border-radius:999px;background:rgba(5,6,20,.55);
+ font-size:clamp(15px,3.2dvh,19px);pointer-events:none}
+.tutorial-msg:empty{display:none}
+#battleMsg,#battleResult{position:absolute;left:50%;transform:translateX(-50%);z-index:4;width:max-content;max-width:94vw;
+ margin:0;text-align:center;text-shadow:0 1px 4px #000;pointer-events:none}
+#battleMsg{bottom:calc(6px + env(safe-area-inset-bottom));font-size:13px;opacity:.85}
+#battleResult{bottom:calc(30px + env(safe-area-inset-bottom));color:var(--gold2)}
+.kb-help{display:none}
+@media(hover:hover) and (pointer:fine){.kb-help{display:block;position:absolute;top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;margin:0;text-shadow:0 1px 4px #000}}
+
+/* 虛擬鍵盤：左手移動、右手動作，固定底部兩側 */
+.touch{display:block;position:absolute;inset:auto 0 0 0;z-index:6;margin:0;pointer-events:none}
+.pad{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:12px;pointer-events:none}
+.pad-left{left:calc(16px + env(safe-area-inset-left))}
+.pad-right{right:calc(16px + env(safe-area-inset-right))}
+.touch button{pointer-events:auto;margin:0;border-radius:50%;background:rgba(20,27,72,.55);border:2px solid rgba(243,210,122,.75);
+ color:#fff;font-weight:bold;text-shadow:0 1px 3px #000;backdrop-filter:blur(2px);touch-action:none;
+ -webkit-tap-highlight-color:transparent;box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.touch button:active,.touch button.pressed{background:rgba(201,162,39,.75);transform:scale(.94)}
+.pad-left button{width:min(84px,19dvh);height:min(84px,19dvh);min-height:0;font-size:30px}
+.pad-right .pad-atk{width:min(88px,20dvh);height:min(88px,20dvh);min-height:0;font-size:24px;background:rgba(122,18,38,.6)}
+.pad-right .pad-jump{width:min(72px,16.5dvh);height:min(72px,16.5dvh);min-height:0;font-size:21px;margin-bottom:min(34px,8dvh)}
+.pad-right .pad-enter{width:min(60px,14dvh);height:min(60px,14dvh);min-height:0;font-size:19px;margin-bottom:min(8px,2dvh);background:rgba(138,100,16,.65)}
+.pad-transform{position:absolute;right:0;bottom:calc(min(96px,22dvh) + 10px);display:flex;gap:8px}
+.pad-transform button{width:min(48px,11dvh);height:min(48px,11dvh);min-height:0;font-size:16px}
+
+/* 直式提示轉橫向（觸控裝置） */
+#rotateHint{display:none}
+@media(orientation:portrait) and (pointer:coarse){
+ #rotateHint{display:flex;position:fixed;inset:0;z-index:99;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:linear-gradient(180deg,#0a0d2b,#05060f);text-align:center;padding:24px}
+ #rotateHint p{font-size:26px;color:var(--gold2);margin:0;letter-spacing:3px;font-family:"Noto Serif TC",serif}
+ #rotateHint span{color:var(--mut)}
+ .rotate-phone{font-size:84px;line-height:1;color:var(--gold2);animation:rotatePhone 1.6s ease-in-out infinite}
+ @keyframes rotatePhone{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+}
+@media(max-height:500px){
+ .head-in h1 small{display:none}
+ .preview-card .small:last-child{display:none}
+ .job .stat{margin:2px 0}
+}
