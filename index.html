@@ -2,34 +2,47 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>月下網城｜序章・信使驛站 v0.1</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#070b1e;color:#e8e4d8;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:22px;line-height:1.55}
-header{background:linear-gradient(#141b3d,#0a0f2a);border-bottom:3px solid #c9a227;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-h1{margin:0;font-size:34px;letter-spacing:4px;color:#f3d27a;text-shadow:2px 2px #000}
-h2{color:#f3d27a;margin:.3em 0}h3{color:#9fd8ff;margin:.4em 0}
-button{background:#1d2a5e;color:#fff;border:2px solid #c9a227;padding:10px 18px;font-size:20px;cursor:pointer;border-radius:6px;margin:4px}
-button:hover{background:#2c3f8a}button:disabled{opacity:.4;cursor:default}
-input,select,textarea{background:#0d1430;color:#fff;border:1px solid #5a6bb0;padding:9px;font-size:20px;border-radius:5px}
-main{max-width:1180px;margin:auto;padding:20px}
-.card{background:#101736;border:2px solid #3a4785;border-radius:10px;padding:20px;margin:16px 0;box-shadow:0 0 24px #0008}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.job{cursor:pointer;text-align:center}.job:hover,.sel{border-color:#f3d27a;background:#1a2350}
-.face{font-size:84px;line-height:1.1}.small{font-size:17px;color:#b9c2e8}
-.map{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.room{height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;font-size:24px}
-.locked{opacity:.45;cursor:not-allowed}.lit{border-color:#f3d27a;background:#23306b;box-shadow:0 0 18px #c9a22766}
-.bar{height:34px;background:#300;border:2px solid #c9a227;position:relative}.bar>div{height:100%;background:linear-gradient(90deg,#b00,#f44);transition:width .5s}
-.bar span{position:absolute;inset:0;text-align:center;font-weight:bold;text-shadow:1px 1px #000}
-#clues{background:#0d1430;border-left:5px solid #c9a227;padding:10px 16px;min-height:56px}
-.eq{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.eq div{background:#0d1430;border:1px solid #5a6bb0;padding:10px;border-radius:6px;text-align:center}
-.hidden{display:none}.big{font-size:40px}.timer{font-size:32px;color:#9fd8ff;font-weight:bold}
-canvas{background:linear-gradient(#0a1030 60%,#1a1430);border:3px solid #c9a227;width:100%;max-width:960px;display:block;margin:auto}
-textarea{width:100%;height:220px;font-family:monospace}iframe{width:100%;height:220px;background:#fff;border:2px solid #5a6bb0}
+<style>*{box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;background:#070b1e;color:#e8e4d8;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%}
+header{background:linear-gradient(#141b3d,#0a0f2a);border-bottom:3px solid #c9a227;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-size:24px;letter-spacing:2px;color:#f3d27a;text-shadow:2px 2px #000;white-space:nowrap}
+h2{color:#f3d27a;margin:.3em 0;font-size:21px;overflow-wrap:break-word}
+h3{color:#9fd8ff;margin:.4em 0;font-size:18px}
+button{background:#1d2a5e;color:#fff;border:2px solid #c9a227;padding:10px 14px;font-size:17px;cursor:pointer;border-radius:8px;margin:4px;min-height:48px;touch-action:manipulation}
+button:active{background:#2c3f8a}button:disabled{opacity:.4}
+input,select,textarea{background:#0d1430;color:#fff;border:1px solid #5a6bb0;padding:10px;font-size:17px;border-radius:6px;min-height:48px;max-width:100%}
+main{max-width:1180px;margin:auto;padding:12px;width:100%}
+.card{background:#101736;border:2px solid #3a4785;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 0 24px #0008;overflow-wrap:break-word}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+.job{cursor:pointer;text-align:center}.job:active,.sel{border-color:#f3d27a;background:#1a2350}
+.face{font-size:56px;line-height:1.1}.small{font-size:15px;color:#b9c2e8}
+.map{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.room{min-height:120px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;font-size:18px;padding:10px}
+.locked{opacity:.45}.lit{border-color:#f3d27a;background:#23306b;box-shadow:0 0 18px #c9a22766}
+.bar{height:32px;background:#300;border:2px solid #c9a227;position:relative}.bar>div{height:100%;background:linear-gradient(90deg,#b00,#f44);transition:width .5s}
+.bar span{position:absolute;inset:0;text-align:center;font-weight:bold;text-shadow:1px 1px #000;line-height:28px}
+#clues{background:#0d1430;border-left:5px solid #c9a227;padding:10px 12px;min-height:48px;overflow-wrap:break-word}
+.eq{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.eq div{background:#0d1430;border:1px solid #5a6bb0;padding:10px;border-radius:6px;text-align:center;overflow-wrap:break-word}
+.hidden{display:none}.big{font-size:28px}.timer{font-size:22px;color:#9fd8ff;font-weight:bold}
+canvas{background:linear-gradient(#0a1030 60%,#1a1430);border:3px solid #c9a227;width:100%;height:auto;display:block;margin:auto;touch-action:none}
+textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:200px;background:#fff;border:2px solid #5a6bb0}
 @keyframes fall{to{transform:rotate(88deg) translateY(60px);opacity:.25}}
 .fallen{animation:fall 1.6s forwards}
-.kbd{background:#222;border:1px solid #888;padding:1px 8px;border-radius:4px;font-size:17px}
-</style></head><body>
+.kbd{background:#222;border:1px solid #888;padding:1px 8px;border-radius:4px;font-size:15px}
+#bossFace{font-size:84px}
+.touch{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.touch button{min-height:64px;font-size:20px;margin:0;user-select:none;-webkit-user-select:none}
+.touch .wide{grid-column:span 2}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media(min-width:700px){
+ body{font-size:18px}h1{font-size:30px}h2{font-size:24px}
+ .grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+ .map{grid-template-columns:repeat(3,1fr)}
+ .eq{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+ .face{font-size:72px}.big{font-size:34px}main{padding:20px}
+}</style></head><body>
 <header><h1>🏰 月下網城</h1><div id="hud" class="small">序章・信使驛站 v0.1</div>
 <div><span class="timer" id="timer">00:00</span>
 <button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></div></header>
@@ -55,7 +68,7 @@ textarea{width:100%;height:220px;font-family:monospace}iframe{width:100%;height:
 <div id="view-room" class="hidden"></div>
 
 <div id="view-boss" class="hidden"><div class="card" style="text-align:center">
-<h2>👹 Boss：迷途信使</h2><div id="bossFace" style="font-size:130px">📮</div>
+<h2>👹 Boss：迷途信使</h2><div id="bossFace">📮</div>
 <div class="bar"><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span></div>
 <p>階段一 全班猜測：每個「不同」的合理觀點扣10<br>
 <button onclick="bossHit(10,'階段一不同觀點')">不同觀點 -10</button></p>
@@ -82,7 +95,7 @@ textarea{width:100%;height:220px;font-family:monospace}iframe{width:100%;height:
 <div id="expLog" class="small"></div></div>
 </div>
 <div class="card"><h3>🔎 線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
-<input id="clueIn" placeholder="輸入一個猜測或線索" size="34"><button onclick="addClue()">加入線索</button></div>
+<input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button></div>
 </section>
 
 <section id="scr-battle" class="hidden"><div class="card">
@@ -91,6 +104,10 @@ textarea{width:100%;height:220px;font-family:monospace}iframe{width:100%;height:
 <button onclick="transform('狼')">🐺 狼衝刺</button><button onclick="transform('蝙蝠')">🦇 蝙蝠飛</button><button onclick="transform('霧')">🌫 霧穿牆</button>
 <button onclick="endBattle()">結束戰鬥回地圖</button></p>
 <p class="timer" id="battleTimer">03:00</p><canvas id="cv" width="960" height="360"></canvas>
+<div class="touch">
+<button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button><button id="tJump">⬆ 跳</button><button id="tAtk">⚔ 攻</button>
+<button class="wide" onclick="transform('狼')">🐺 狼衝刺</button><button onclick="transform('蝙蝠')">🦇 蝙蝠</button><button onclick="transform('霧')">🌫 霧</button>
+</div>
 <p id="battleMsg" class="small"></p></div></section>
 
 <section id="scr-student" class="hidden"></section>
@@ -122,14 +139,14 @@ function showMain(){$("scr-select").classList.add("hidden");$("scr-main").classL
  renderMap();renderClues();renderExp()}
 function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
  const open=i===0||S.lit.includes(ROOMS[i-1].id);const lit=S.lit.includes(r.id);
- return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}"><div style="font-size:52px">${open?r.icon:'🔒'}</div>${r.name}<span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
- +`<div class="card room locked"><div style="font-size:52px">🏰</div>石骨迴廊<span class="small">HTML・需信使之印</span></div>`}
+ return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}"><div style="font-size:40px">${open?r.icon:'🔒'}</div>${r.name}<span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
+ +`<div class="card room locked"><div style="font-size:40px">🏰</div>石骨迴廊<span class="small">HTML・需信使之印</span></div>`}
 function showMap(){$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");renderMap()}
 function showBoss(){$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");bossUI()}
 function openRoom(id){currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
  $("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-room").classList.remove("hidden");
  $("view-room").innerHTML=`<div class="card"><h2>${r.icon} ${r.name}｜${r.topic}</h2>
- <p>📖 ${r.story}</p><h3>❓ 猜測題</h3><p class="big" style="font-size:30px">${r.q}</p>
+ <p>📖 ${r.story}</p><h3>❓ 猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
  <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
  <p class="hidden">💡 ${r.reveal}</p>
  <h3>🛠 房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
@@ -225,5 +242,13 @@ function battleLoop(){if(!B)return;const cv=$("cv"),c=cv.getContext("2d"),j=JOBS
  c.fillText(`HP ${Math.max(0,B.hp)}/${B.maxhp}　擊殺 ${B.kills}　愛心 ${B.hearts}　形態 ${B.form}`,16,30);
  if(B.hp<=0){$("battleMsg").textContent="倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。";setTimeout(endBattle,1500);return}
  requestAnimationFrame(battleLoop)}
+
+/* 觸控按鈕 */
+function bindTouch(id,key){const el=$(id);if(!el)return;
+ const on=e=>{e.preventDefault();keys[key]=true};
+ const off=e=>{e.preventDefault();keys[key]=false};
+ el.addEventListener("touchstart",on,{passive:false});el.addEventListener("touchend",off,{passive:false});el.addEventListener("touchcancel",off,{passive:false});
+ el.addEventListener("mousedown",on);el.addEventListener("mouseup",off);el.addEventListener("mouseleave",off)}
+bindTouch("tLeft","ArrowLeft");bindTouch("tRight","ArrowRight");bindTouch("tJump","ArrowUp");bindTouch("tAtk","z");
 </script>
 </body></html>
