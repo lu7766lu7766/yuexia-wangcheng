@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月下網城｜序章・信使驛站 v0.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070b1e;color:#e8e4d8;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:22px;line-height:1.55}
+header{background:linear-gradient(#141b3d,#0a0f2a);border-bottom:3px solid #c9a227;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+h1{margin:0;font-size:34px;letter-spacing:4px;color:#f3d27a;text-shadow:2px 2px #000}
+h2{color:#f3d27a;margin:.3em 0}h3{color:#9fd8ff;margin:.4em 0}
+button{background:#1d2a5e;color:#fff;border:2px solid #c9a227;padding:10px 18px;font-size:20px;cursor:pointer;border-radius:6px;margin:4px}
+button:hover{background:#2c3f8a}button:disabled{opacity:.4;cursor:default}
+input,select,textarea{background:#0d1430;color:#fff;border:1px solid #5a6bb0;padding:9px;font-size:20px;border-radius:5px}
+main{max-width:1180px;margin:auto;padding:20px}
+.card{background:#101736;border:2px solid #3a4785;border-radius:10px;padding:20px;margin:16px 0;box-shadow:0 0 24px #0008}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.job{cursor:pointer;text-align:center}.job:hover,.sel{border-color:#f3d27a;background:#1a2350}
+.face{font-size:84px;line-height:1.1}.small{font-size:17px;color:#b9c2e8}
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.room{height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;font-size:24px}
+.locked{opacity:.45;cursor:not-allowed}.lit{border-color:#f3d27a;background:#23306b;box-shadow:0 0 18px #c9a22766}
+.bar{height:34px;background:#300;border:2px solid #c9a227;position:relative}.bar>div{height:100%;background:linear-gradient(90deg,#b00,#f44);transition:width .5s}
+.bar span{position:absolute;inset:0;text-align:center;font-weight:bold;text-shadow:1px 1px #000}
+#clues{background:#0d1430;border-left:5px solid #c9a227;padding:10px 16px;min-height:56px}
+.eq{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.eq div{background:#0d1430;border:1px solid #5a6bb0;padding:10px;border-radius:6px;text-align:center}
+.hidden{display:none}.big{font-size:40px}.timer{font-size:32px;color:#9fd8ff;font-weight:bold}
+canvas{background:linear-gradient(#0a1030 60%,#1a1430);border:3px solid #c9a227;width:100%;max-width:960px;display:block;margin:auto}
+textarea{width:100%;height:220px;font-family:monospace}iframe{width:100%;height:220px;background:#fff;border:2px solid #5a6bb0}
+@keyframes fall{to{transform:rotate(88deg) translateY(60px);opacity:.25}}
+.fallen{animation:fall 1.6s forwards}
+.kbd{background:#222;border:1px solid #888;padding:1px 8px;border-radius:4px;font-size:17px}
+</style></head><body>
+<header><h1>🏰 月下網城</h1><div id="hud" class="small">序章・信使驛站 v0.1</div>
+<div><span class="timer" id="timer">00:00</span>
+<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></div></header>
+<main>
+<section id="scr-select">
+<h2>選角：選擇你的職業與外觀</h2>
+<div class="grid" id="jobs"></div>
+<div class="card"><h3>外觀（數值相同，隨時可換）</h3>
+<button onclick="pickGender('男版',this)">♂ 男版</button><button onclick="pickGender('女版',this)">♀ 女版</button>
+<p>班級 <input id="cls" value="112" size="6"> 座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></p>
+<button class="big" onclick="startGame()">進入城堡 ▶</button>
+<button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
+</div></section>
+
+<section id="scr-main" class="hidden">
+<div class="card"><h2 id="charTitle"></h2><div class="eq" id="equip"></div>
+<p><button onclick="showMap()">🗺 城堡地圖</button><button onclick="showBoss()">👹 Boss：迷途信使</button>
+<button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
+
+<div id="view-map"><h2>城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
+<p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。</p></div>
+
+<div id="view-room" class="hidden"></div>
+
+<div id="view-boss" class="hidden"><div class="card" style="text-align:center">
+<h2>👹 Boss：迷途信使</h2><div id="bossFace" style="font-size:130px">📮</div>
+<div class="bar"><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span></div>
+<p>階段一 全班猜測：每個「不同」的合理觀點扣10<br>
+<button onclick="bossHit(10,'階段一不同觀點')">不同觀點 -10</button></p>
+<p>階段二 小隊任務：每完成一隊扣10，不同修法再扣5<br>
+<button onclick="bossHit(10,'階段二小隊完成')">小隊完成 -10</button>
+<button onclick="bossHit(5,'階段二不同修法')">不同修法 -5</button></p>
+<p>階段三 個人封印：依全班繳交率扣血<br>
+繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %
+<button onclick="bossSubmit()">依繳交率扣血</button></p>
+<p id="bossMsg"></p></div></div>
+
+<div class="grid">
+<div class="card"><h3>🎲 命運骰</h3><p class="big" id="diceOut">？</p>
+<button onclick="rollDice()">擲骰點人</button>
+<button onclick="summon()">召喚援軍</button>
+<button onclick="skipCard()">跳過卡</button>
+<p class="small">本堂不重複；被點到可回答、召喚援軍或用跳過卡。</p></div>
+<div class="card"><h3>⭐ EXP 發放</h3>
+座號 <input id="expSeat" type="number" style="width:90px"><br>
+<button onclick="addExp(2,'開口回答')">開口 +2</button>
+<button onclick="addExp(1,'說出理由')">理由 +1</button>
+<button onclick="addExp(1,'表態')">表態 +1</button>
+<button onclick="addExp(2,'召喚援軍')">援軍 +2</button>
+<div id="expLog" class="small"></div></div>
+</div>
+<div class="card"><h3>🔎 線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
+<input id="clueIn" placeholder="輸入一個猜測或線索" size="34"><button onclick="addClue()">加入線索</button></div>
+</section>
+
+<section id="scr-battle" class="hidden"><div class="card">
+<h2>⚔ 戰鬥獎勵階段（限時3分鐘）</h2>
+<p><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">↑</span>/空白 跳躍 <span class="kbd">Z</span> 攻擊
+<button onclick="transform('狼')">🐺 狼衝刺</button><button onclick="transform('蝙蝠')">🦇 蝙蝠飛</button><button onclick="transform('霧')">🌫 霧穿牆</button>
+<button onclick="endBattle()">結束戰鬥回地圖</button></p>
+<p class="timer" id="battleTimer">03:00</p><canvas id="cv" width="960" height="360"></canvas>
+<p id="battleMsg" class="small"></p></div></section>
+
+<section id="scr-student" class="hidden"></section>
+</main>
+<script>
+const JOBS={
+ builder:{name:"建城師",icon:"🛡",role:"坦克・結構流",desc:"血厚防高，HTML/CSS專精，作品重結構與排版，新手友善。",weapon:"標記之劍",hp:160,atk:12,speed:3,crit:.05,cd:420},
+ engineer:{name:"機關師",icon:"⚙",role:"連招・邏輯流",desc:"攻速最快、連招段數多，JS專精，上限高。",weapon:"機關咒文書",hp:110,atk:10,speed:4,crit:.12,cd:220},
+ appraiser:{name:"鑑定師",icon:"🔍",role:"暴擊・AI流",desc:"血薄暴擊高、掉寶加成，AI＋行銷專精，玻璃大砲。",weapon:"鑑定之眼杖",hp:85,atk:14,speed:3.5,crit:.35,cd:340}};
+const ROOMS=[
+{id:"pro-01",name:"城門",icon:"🚪",topic:"規則說明",story:"斷線之夜之後，城裡的信使都迷路了。",q:"你每天用的 App 裡，哪一個最常向遠方要東西？",reveal:"城門規則：答錯不扣血、開口有經驗；被點到可召喚援軍或用跳過卡；Boss全班一起打；每堂結束前存檔。",basic:"分隊（每4人一隊），看分隊表，選好職業與外觀。",challenge:"幫小隊取一個隊名並說出理由。",hints:["先想你每天打開的第一個App","任何App都算對","說得出理由再加EXP"],motto:"答錯不扣血，開口有經驗。",drop:"稱號：見習建城師"},
+{id:"pro-02",name:"信使大廳",icon:"✉",topic:"用戶端與伺服器",story:"大廳裡的信件只有寄出，沒有回信。",q:"點外送時，哪一步像「請求」，哪一步像「回應」？",reveal:"瀏覽器送出請求，伺服器處理後回應；就像點餐與送餐。",basic:"人體網路演出：4人扮瀏覽器、DNS、伺服器、信差，用信封傳「請給我首頁」。",challenge:"加一個壞掉的伺服器，回傳500。",hints:["請求是主動要東西","回應是把東西送回來","比喻沒有標準答案"],motto:"瀏覽器問，伺服器答。",drop:"線索：信封"},
+{id:"pro-03",name:"地圖室",icon:"🗺",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
+{id:"pro-04",name:"分揀室",icon:"📮",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
+{id:"pro-05",name:"回信室",icon:"💌",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
+let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[]};
+let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("wangcheng",JSON.stringify(S))}
+function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="face">${j.icon}</div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：${j.weapon}<br>HP ${j.hp}・攻擊 ${j.atk}・暴擊 ${Math.round(j.crit*100)}%</p></div>`).join("")}
+function pickJob(k){pickedJob=k;renderJobs()}
+function pickGender(g,btn){pickedGender=g;document.querySelectorAll("#scr-select button").forEach(b=>b.style.outline="");btn.style.outline="3px solid #f3d27a"}
+function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;save();showMain()}
+function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
+function showMain(){$("scr-select").classList.add("hidden");$("scr-main").classList.remove("hidden");
+ const j=JOBS[S.job];$("charTitle").textContent=`${j.icon} ${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
+ $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
+ $("equip").innerHTML=equipList().map(e=>`<div>${e[0]}<br><b>${e[1]}</b></div>`).join("");
+ renderMap();renderClues();renderExp()}
+function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
+ const open=i===0||S.lit.includes(ROOMS[i-1].id);const lit=S.lit.includes(r.id);
+ return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}"><div style="font-size:52px">${open?r.icon:'🔒'}</div>${r.name}<span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
+ +`<div class="card room locked"><div style="font-size:52px">🏰</div>石骨迴廊<span class="small">HTML・需信使之印</span></div>`}
+function showMap(){$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");renderMap()}
+function showBoss(){$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");bossUI()}
+function openRoom(id){currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
+ $("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-room").classList.remove("hidden");
+ $("view-room").innerHTML=`<div class="card"><h2>${r.icon} ${r.name}｜${r.topic}</h2>
+ <p>📖 ${r.story}</p><h3>❓ 猜測題</h3><p class="big" style="font-size:30px">${r.q}</p>
+ <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
+ <p class="hidden">💡 ${r.reveal}</p>
+ <h3>🛠 房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
+ <button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button>
+ <p id="hintOut"></p><h3>口訣</h3><p>「${r.motto}」</p>
+ <p>掉落：${r.drop}</p>
+ <button onclick="finishRoom(false)">完成房間（問答闖關）</button>
+ <button onclick="finishRoom(true)">完成並進戰鬥獎勵 ⚔</button>
+ <button onclick="showMap()">回地圖</button></div>`}
+function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
+function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();showMain();
+ if(battle)startBattle();else showMap()}
+function rollDice(){const min=+$("seatMin").value,max=+$("seatMax").value;
+ let pool=[];for(let i=min;i<=max;i++)if(!S.used.includes(i))pool.push(i);
+ if(!pool.length){$("diceOut").textContent="全班都點過了，重置";S.used=[];save();return}
+ const n=pool[Math.floor(Math.random()*pool.length)];S.used.push(n);save();
+ $("diceOut").textContent="🎲 "+n+" 號";$("expSeat").value=n}
+function summon(){$("diceOut").textContent+=" ＋援軍一位，兩人各+2 EXP"}
+function skipCard(){$("diceOut").textContent+="（使用跳過卡，不扣分）"}
+function addExp(n,why){const seat=$("expSeat").value;if(!seat){alert("先填座號");return}
+ S.exp[seat]=(S.exp[seat]||0)+n;S.log.push([new Date().toISOString().slice(0,10),S.cls,seat,currentRoom?currentRoom.name:"",why,n]);save();renderExp()}
+function renderExp(){$("expLog").innerHTML=Object.entries(S.exp).map(([k,v])=>`${k}號：${v} EXP`).join("｜")||"尚無紀錄"}
+function addClue(){const v=$("clueIn").value.trim();if(!v)return;S.clues.push(v);$("clueIn").value="";save();renderClues()}
+function renderClues(){$("clues").innerHTML=S.clues.map(c=>"• "+c).join("<br>")||"（空）"}
+function bossUI(){$("bossHpBar").style.width=Math.max(0,S.boss)+"%";$("bossHpText").textContent=`HP ${Math.max(0,S.boss)} / 100`}
+function bossHit(n,why){S.boss=Math.max(0,S.boss-n);save();bossUI();
+ $("bossMsg").textContent=why+"，Boss -"+n+" HP";
+ if(S.boss<=0){$("bossFace").classList.add("fallen");$("bossMsg").innerHTML="🎉 Boss倒下！掉落遺物「信使之印」，石骨迴廊大門開啟！全班取得稱號。"}}
+function bossSubmit(){const r=Math.min(100,Math.max(0,+$("submitRate").value||0));bossHit(Math.round(S.boss*r/100),"階段三繳交率"+r+"%")}
+function timerStart(sec){timerStop();let t=sec;const tick=()=>{$("timer").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");if(t--<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
+function timerStop(){if(timerInt)clearInterval(timerInt)}
+function exportCSV(){let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.map(r=>r.join(",")).join("\n");
+ csv+="\n\n座號,總EXP\n"+Object.entries(S.exp).map(([k,v])=>k+","+v).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="月下網城_EXP紀錄.csv";a.click()}
+function importCSV(){$("csvFile").click()}
+$("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{alert("已讀取CSV（"+t.split("\n").length+"行），正式版將寫入Sheets存檔。")})};
+function resetAll(){if(confirm("確定重置進度？")){localStorage.removeItem("wangcheng");location.reload()}}
+/* 學生模式 */
+const params=new URLSearchParams(location.search);
+if(params.get("mode")==="student"){
+ const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
+ $("scr-select").classList.add("hidden");$("scr-student").classList.remove("hidden");
+ $("scr-student").innerHTML=`<div class="card"><h2>${r.icon} ${r.name}｜學生模式</h2>
+ <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[1]}'">提示二</button>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[2]}'">提示三</button>
+ <p id="sh"></p><h3>HTML 沙盒</h3>
+ <textarea id="code"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
+ <iframe id="prev"></iframe><br>
+ <button onclick="dl()">下載我的作品 .html</button></div>`;
+ const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
+ window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
+}else{renderJobs()}
+/* ARPG 戰鬥 */
+let B=null,keys={},battleInt=null;
+function startBattle(){const j=JOBS[S.job];
+ $("scr-main").classList.add("hidden");$("scr-battle").classList.remove("hidden");
+ B={x:80,y:280,vy:0,hp:j.hp,maxhp:j.hp,face:1,lastAtk:0,form:"人",formUntil:0,
+    mobs:[{x:520,hp:40,dir:-1},{x:760,hp:40,dir:1}],candles:[{x:340,on:true},{x:640,on:true}],dmg:[],hearts:0,kills:0,cam:0};
+ let t=180;$("battleMsg").textContent=`${j.name} HP ${j.hp} 攻擊 ${j.atk} 暴擊 ${Math.round(j.crit*100)}%。打骷髏、打破燭台掉愛心。`;
+ battleInt=setInterval(()=>{t--;$("battleTimer").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");if(t<=0)endBattle()},1000);
+ requestAnimationFrame(battleLoop)}
+function transform(f){if(!B)return;B.form=f;B.formUntil=Date.now()+4000;
+ if(f==="狼")B.x+=160; if(f==="蝙蝠")B.vy=-13;
+ $("battleMsg").textContent="變身："+f+(f==="霧"?"（穿牆無敵4秒）":f==="狼"?"（衝刺）":"（飛行跳躍）")}
+function endBattle(){if(battleInt)clearInterval(battleInt);B=null;
+ $("scr-battle").classList.add("hidden");$("scr-main").classList.remove("hidden");showMain();showMap()}
+addEventListener("keydown",e=>{keys[e.key]=true;if(B&&["ArrowUp","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.key]=false);
+function battleLoop(){if(!B)return;const cv=$("cv"),c=cv.getContext("2d"),j=JOBS[S.job],now=Date.now();
+ if(B.form!=="人"&&now>B.formUntil)B.form="人";
+ const sp=j.speed*(B.form==="狼"?2:1);
+ if(keys.ArrowLeft){B.x-=sp;B.face=-1} if(keys.ArrowRight){B.x+=sp;B.face=1}
+ if((keys.ArrowUp||keys[" "])&&B.y>=280)B.vy=B.form==="蝙蝠"?-15:-12;
+ B.vy+=0.7;B.y+=B.vy;if(B.y>280){B.y=280;B.vy=0}
+ B.x=Math.max(20,Math.min(1500,B.x));B.cam=Math.max(0,Math.min(600,B.x-300));
+ if((keys.z||keys.Z)&&now-B.lastAtk>j.cd){B.lastAtk=now;
+  B.mobs.forEach(m=>{if(m.hp>0&&Math.abs(m.x-B.x)<85){const crit=Math.random()<j.crit;const d=Math.round(j.atk*(crit?2:1)*(0.8+Math.random()*0.5));m.hp-=d;B.dmg.push({x:m.x,y:210,t:now,txt:(crit?"暴擊 ":"")+d});if(m.hp<=0)B.kills++}});
+  B.candles.forEach(cd=>{if(cd.on&&Math.abs(cd.x-B.x)<70){cd.on=false;B.hearts++;B.hp=Math.min(B.maxhp,B.hp+20);B.dmg.push({x:cd.x,y:230,t:now,txt:"❤+20"})}})}
+ B.mobs.forEach(m=>{if(m.hp<=0)return;m.x+=m.dir*1.2;if(m.x<300||m.x>1450)m.dir*=-1;
+  if(Math.abs(m.x-B.x)<45&&B.form!=="霧"&&now-(B.lastHurt||0)>900){B.lastHurt=now;B.hp-=8;B.dmg.push({x:B.x,y:B.y-70,t:now,txt:"-8"})}});
+ c.clearRect(0,0,960,360);
+ c.fillStyle="#f3d27a";for(let i=0;i<8;i++){const wx=i*220-B.cam%220;c.fillRect(wx,40,90,150);c.fillStyle="#7ab8ff";c.fillRect(wx+8,48,74,134);c.fillStyle="#f3d27a"}
+ c.fillStyle="#241a3d";c.fillRect(0,320,960,40);c.fillStyle="#c9a227";c.fillRect(0,318,960,3);
+ c.font="44px serif";B.candles.forEach(cd=>{if(cd.on)c.fillText("🕯",cd.x-B.cam,315)});
+ B.mobs.forEach(m=>{if(m.hp>0){c.fillText("💀",m.x-B.cam,315);c.fillStyle="#900";c.fillRect(m.x-B.cam,255,44,7);c.fillStyle="#f44";c.fillRect(m.x-B.cam,255,44*Math.max(0,m.hp)/40,7);c.fillStyle="#fff"}});
+ const icon=B.form==="狼"?"🐺":B.form==="蝙蝠"?"🦇":B.form==="霧"?"🌫":j.icon;
+ c.font="56px serif";c.fillText(icon,B.x-B.cam-24,B.y+40);
+ c.font="bold 24px sans-serif";B.dmg=B.dmg.filter(d=>now-d.t<900);
+ B.dmg.forEach(d=>{c.fillStyle="#ffe27a";c.fillText(d.txt,d.x-B.cam,d.y-(now-d.t)/18)});
+ c.fillStyle="#fff";c.font="22px sans-serif";
+ c.fillText(`HP ${Math.max(0,B.hp)}/${B.maxhp}　擊殺 ${B.kills}　愛心 ${B.hearts}　形態 ${B.form}`,16,30);
+ if(B.hp<=0){$("battleMsg").textContent="倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。";setTimeout(endBattle,1500);return}
+ requestAnimationFrame(battleLoop)}
+</script>
+</body></html>
