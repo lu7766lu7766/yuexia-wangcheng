@@ -25,7 +25,7 @@ button.primary{background:linear-gradient(180deg,#e8c65a,#b98a1d 55%,#8a6410);co
 input,select,textarea{background:#0a1030;color:#fff;border:1px solid var(--line);padding:10px;font-size:17px;border-radius:6px;min-height:48px;max-width:100%;box-shadow:inset 0 2px 6px #000}
 main{position:relative;max-width:1180px;margin:auto;padding:12px;width:100%}
 .card{position:relative;background:linear-gradient(180deg,#171e4a,#0e1334);border:2px solid var(--line);outline:1px solid #000;outline-offset:-6px;border-radius:10px;padding:16px;margin:12px 0;box-shadow:0 10px 28px #000c,inset 0 1px 0 #ffffff22;overflow-wrap:break-word}
-.card::before,.card::after{content:"◆";position:absolute;color:var(--gold);font-size:12px;line-height:1}
+.card::before,.card::after{content:"";position:absolute;color:var(--gold);font-size:12px;line-height:1}
 .card::before{top:6px;left:8px}.card::after{bottom:6px;right:8px}
 .grid{display:grid;grid-template-columns:1fr;gap:12px}
 .job{cursor:pointer;text-align:center;padding-top:0;overflow:hidden}
@@ -86,13 +86,13 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 /* ===== 高品質版：概念圖背景（assets/bg/*.webp，缺圖時漸層底色自動接手）＋半透明面板 ===== */
 body{background-color:#070818;background-size:cover;background-position:center top;background-attachment:fixed;
  transition:background-image .5s}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.88) 70%),url("assets/bg/select.webp")}
-body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.7),rgba(7,8,24,.9) 75%),url("assets/bg/map.webp")}
-body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/bg/room.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.68),rgba(7,8,24,.9) 75%),url("assets/bg/boss.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("assets/bg/corridor-far.webp")}
-header{background:linear-gradient(180deg,rgba(19,26,68,.82),rgba(10,14,46,.88));backdrop-filter:blur(3px)}
-.card{background:linear-gradient(180deg,rgba(23,30,74,.86),rgba(14,19,52,.9));backdrop-filter:blur(3px)}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/bg2/select-hall.webp")}
+body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("assets/bg2/room-clean.webp")}
+body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/bg2/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("assets/bg2/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("assets/bg2/corridor-mid.webp")}
+header{background:linear-gradient(180deg,rgba(19,26,68,.82),rgba(10,14,46,.88));}
+.card{background:linear-gradient(180deg,rgba(23,30,74,.86),rgba(14,19,52,.9));}
 .sel{background:linear-gradient(180deg,rgba(35,44,104,.92),rgba(20,27,72,.94))}
 .room{background:linear-gradient(180deg,rgba(26,33,82,.82),rgba(12,17,48,.88))}
 .lit{background:radial-gradient(160px 100px at 50% 20%,rgba(243,210,122,.35),transparent 70%),linear-gradient(180deg,rgba(42,52,116,.88),rgba(20,27,72,.92))}
@@ -113,7 +113,7 @@ h2{text-shadow:0 2px 6px #000}
 }
 
 /* ===== v3 流程：主選單 / 立繪選角 / 探索 ===== */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.82) 78%),url("assets/bg/map.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("assets/bg2/menu-castle.webp")}
 .title-screen{min-height:calc(100vh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 12px;position:relative}
 .title-moon{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff6d8,#f3d27a 55%,#c9a227);box-shadow:0 0 60px #f3d27a99,0 0 140px #f3d27a55;margin-bottom:6px}
 .title-sub{letter-spacing:6px;color:var(--mut);margin:10px 0 0}
@@ -216,7 +216,7 @@ main>section{height:100%;max-height:100%}
 .pad-left{left:calc(16px + env(safe-area-inset-left))}
 .pad-right{right:calc(16px + env(safe-area-inset-right))}
 .touch button{pointer-events:auto;margin:0;border-radius:50%;background:rgba(20,27,72,.55);border:2px solid rgba(243,210,122,.75);
- color:#fff;font-weight:bold;text-shadow:0 1px 3px #000;backdrop-filter:blur(2px);touch-action:none;
+ color:#fff;font-weight:bold;text-shadow:0 1px 3px #000;touch-action:none;
  -webkit-tap-highlight-color:transparent;box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35)}
 .touch button:active,.touch button.pressed{background:rgba(201,162,39,.75);transform:scale(.94)}
 .pad-left button{width:min(84px,19dvh);height:min(84px,19dvh);min-height:0;font-size:30px}
@@ -241,3 +241,351 @@ main>section{height:100%;max-height:100%}
  .preview-card .small:last-child{display:none}
  .job .stat{margin:2px 0}
 }
+
+/* ===== v5 美術修復 P0+P1：乾淨背景/立繪/哥德像素UI ===== */
+body{font-family:"Noto Serif TC","PMingLiU","Noto Sans TC",serif}
+button{border-radius:2px;border-width:2px;outline:1px solid #000;outline-offset:-5px;
+ background:linear-gradient(180deg,#2a3568,#141b48 55%,#0d1233);letter-spacing:1px}
+button.primary{background:linear-gradient(180deg,#e8c65a,#a87c18 55%,#7a5608)}
+.card{border-radius:2px;border:3px double var(--gold);
+ background:linear-gradient(180deg,rgba(18,22,56,.92),rgba(10,13,40,.95));
+ box-shadow:0 0 0 1px #000,0 12px 30px #000d,inset 0 0 0 1px #c9a22733}
+input,select,textarea{border-radius:2px}
+.game-title{text-shadow:0 3px 0 #000,0 0 6px #c9a227,0 0 38px #c9a22799,3px 3px 0 #7a1f3d}
+.title-moon{display:none}
+.hero-preview{width:min(300px,44dvh);height:min(400px,58dvh);max-width:100%;aspect-ratio:auto;
+ background-size:contain;background-position:center bottom;background-repeat:no-repeat;
+ image-rendering:auto;animation:portraitIn .45s ease-out}
+@keyframes portraitIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.job .mini-hero{width:min(150px,26dvh);height:min(200px,34dvh);background-size:contain;
+ background-position:center bottom;background-repeat:no-repeat;image-rendering:auto;animation:none}
+.touch button{border-radius:50%;background:radial-gradient(circle at 38% 32%,rgba(70,83,155,.75),rgba(13,18,51,.72) 70%);
+ border:2px solid rgba(243,210,122,.9);box-shadow:0 0 0 2px #000a,0 5px 16px #000b,inset 0 0 12px #0008}
+.stat .track{border-radius:2px}.bar{border-radius:2px}
+
+/* ===== v6 Gemini複審修復：統一2px像素網格/色盤 ===== */
+body{image-rendering:pixelated}
+.hero-preview,.job .mini-hero{image-rendering:pixelated}
+#phaser-wrap canvas{image-rendering:pixelated}
+
+/* ===== v7 Gemini二次退件：像素icon取代缺字、石材紋理/雕花/鉚釘/內陰影 ===== */
+.px-ico{width:1em;height:1em;vertical-align:-.12em;image-rendering:pixelated}
+.px-big{width:34px;height:34px;vertical-align:middle}
+.dia{display:inline-block;width:.55em;height:.55em;background:linear-gradient(135deg,var(--gold2),var(--gold) 60%,#7a5608);
+ transform:rotate(45deg);margin-right:.35em;box-shadow:0 0 0 1px #000,0 0 8px #c9a22788;vertical-align:middle}
+.card::before,.card::after{content:"";width:9px;height:9px;background:linear-gradient(135deg,var(--gold2),#7a5608);
+ transform:rotate(45deg);box-shadow:0 0 0 1px #000}
+.rotate-phone{width:52px;height:84px;border:4px solid var(--gold2);border-radius:8px;position:relative;background:#121736}
+.rotate-phone span{position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;background:var(--gold2);border-radius:2px}
+/* 石材紋理：斑點+裂紋+磚縫，多層背景；雕花邊角以四角放射紋，鉚釘以四角圓點，內陰影壓邊 */
+button,.card,.job,.room,.student-menu{
+ background-image:
+  radial-gradient(circle 3px at 10px 10px,#f3d27a 2px,#7a5608 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) 10px,#f3d27a 2px,#7a5608 3px,transparent 4px),
+  radial-gradient(circle 3px at 10px calc(100% - 10px),#f3d27a 2px,#7a5608 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) calc(100% - 10px),#f3d27a 2px,#7a5608 3px,transparent 4px),
+  radial-gradient(1.5px 1.5px at 18% 30%,#ffffff2e,transparent),
+  radial-gradient(1.5px 1.5px at 72% 18%,#00000066,transparent),
+  radial-gradient(2px 2px at 44% 74%,#ffffff1f,transparent),
+  radial-gradient(1.5px 1.5px at 86% 62%,#00000059,transparent),
+  radial-gradient(1.5px 1.5px at 30% 88%,#ffffff24,transparent),
+  repeating-linear-gradient(0deg,transparent 0 30px,rgba(0,0,0,.14) 30px 32px),
+  repeating-linear-gradient(90deg,transparent 0 62px,rgba(0,0,0,.1) 62px 64px),
+  linear-gradient(180deg,#2a3568,#141b48 55%,#0d1233);
+ box-shadow:inset 0 2px 0 #ffffff38,inset 0 -6px 12px #000a,inset 6px 0 12px #0007,inset -6px 0 12px #0007,0 4px 10px #0009}
+button.primary{
+ background-image:
+  radial-gradient(circle 3px at 10px 10px,#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) 10px,#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at 10px calc(100% - 10px),#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) calc(100% - 10px),#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(1.5px 1.5px at 24% 36%,#ffffff55,transparent),
+  radial-gradient(1.5px 1.5px at 78% 66%,#00000044,transparent),
+  repeating-linear-gradient(0deg,transparent 0 26px,rgba(90,61,4,.35) 26px 28px),
+  linear-gradient(180deg,#e8c65a,#a87c18 55%,#7a5608)}
+.card,.job{
+ background-image:
+  radial-gradient(circle 3.5px at 12px 12px,#f3d27a 2.5px,#7a5608 3.5px,transparent 4.5px),
+  radial-gradient(circle 3.5px at calc(100% - 12px) 12px,#f3d27a 2.5px,#7a5608 3.5px,transparent 4.5px),
+  radial-gradient(circle 3.5px at 12px calc(100% - 12px),#f3d27a 2.5px,#7a5608 3.5px,transparent 4.5px),
+  radial-gradient(circle 3.5px at calc(100% - 12px) calc(100% - 12px),#f3d27a 2.5px,#7a5608 3.5px,transparent 4.5px),
+  radial-gradient(1.5px 1.5px at 14% 22%,#ffffff26,transparent),
+  radial-gradient(2px 2px at 64% 12%,#00000066,transparent),
+  radial-gradient(1.5px 1.5px at 38% 58%,#ffffff1c,transparent),
+  radial-gradient(2px 2px at 88% 44%,#00000059,transparent),
+  radial-gradient(1.5px 1.5px at 22% 84%,#ffffff20,transparent),
+  repeating-linear-gradient(0deg,transparent 0 40px,rgba(0,0,0,.16) 40px 42px),
+  repeating-linear-gradient(90deg,transparent 0 78px,rgba(0,0,0,.12) 78px 80px),
+  linear-gradient(180deg,rgba(24,30,70,.94),rgba(11,15,42,.96));
+ box-shadow:0 0 0 1px #000,0 12px 30px #000d,inset 0 0 0 1px #c9a22740,inset 0 3px 0 #ffffff2b,inset 0 -10px 18px #000b,inset 10px 0 18px #0008,inset -10px 0 18px #0008}
+.job .portrait{box-shadow:inset 0 -14px 18px #000a,inset 0 3px 0 #ffffff22}
+.sel{box-shadow:0 0 0 2px var(--gold),0 0 26px #c9a22777,inset 0 -10px 18px #000b,inset 10px 0 18px #0008,inset -10px 0 18px #0008}
+
+/* ===== v8 穿幫微調：開始遊戲(primary)按鈕格線淡化 ===== */
+button.primary{
+ background-image:
+  radial-gradient(circle 3px at 10px 10px,#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) 10px,#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at 10px calc(100% - 10px),#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(circle 3px at calc(100% - 10px) calc(100% - 10px),#5a3d04 2px,#2e1f02 3px,transparent 4px),
+  radial-gradient(1.5px 1.5px at 24% 36%,#ffffff40,transparent),
+  radial-gradient(1.5px 1.5px at 78% 66%,#00000030,transparent),
+  repeating-linear-gradient(0deg,transparent 0 26px,rgba(90,61,4,.10) 26px 27px),
+  linear-gradient(180deg,#e8c65a,#a87c18 55%,#7a5608)}
+
+/* ===== v9 8.5 UI 全套哥德化：程式生成紋理/邊框 assets/ui/*.png（tools/ui_sprint.py） =====
+   相容約定（不改 game.js）：
+   - Boss 血條：game.js bossUI() 直接設 #bossHpBar.style.width；ghost/白閃/低血由 index.html 同步層鏡射。
+   - 選角數值條：game.js statBar() 產 .stat>.track>.fill[style=width%]，本層只換皮。
+   - Phaser canvas HUD（drawHud）CSS 改不到，DOM HUD 浮層為哥德版血/魔/EXP 條。 */
+:root{--wine:#7a1f3d;--blood:#e5484d;--bone:#e8e4d8}
+img,.title-moon,.title-rule,.h2-rule,.arch-wrap::after,.job .portrait::after,.dice-out{image-rendering:pixelated}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
+
+/* ---- 按鈕：石材 + 金屬雕花邊（border-image）+ hover/按下/選中箭頭 ---- */
+button{position:relative;border:9px solid transparent;border-radius:2px;outline:1px solid #000;outline-offset:-1px;
+ border-image:url("assets/ui/frame-button.png") 24 stretch;
+ background-color:#141b48;background-image:linear-gradient(180deg,rgba(52,66,140,.55),rgba(10,13,40,.72)),url("assets/ui/stone-tile.png");
+ background-size:auto,128px 128px;color:var(--bone);min-height:48px;padding:6px 16px;
+ font-family:"Noto Serif TC","PMingLiU",serif;font-weight:700;letter-spacing:2px;
+ text-shadow:0 2px 3px #000;box-shadow:inset 0 2px 0 #ffffff30,inset 0 -8px 14px #000a,0 4px 10px #0009;
+ transition:filter .15s,transform .08s,box-shadow .15s}
+button:hover{filter:brightness(1.22)}
+button:active{transform:translateY(2px);box-shadow:inset 0 4px 12px #000c,inset 0 -2px 6px #0008}
+button:disabled{filter:grayscale(.75) brightness(.72);cursor:not-allowed}
+/* 開始遊戲對比修正：低對比金石紋理、無格線、深色粗字 */
+button.primary{background-color:#c9a227;background-image:linear-gradient(180deg,rgba(255,244,200,.28),rgba(122,86,8,.18)),url("assets/ui/stone-gold-tile.png");
+ background-size:auto,128px 128px;color:#201503;font-weight:900;text-shadow:0 1px 0 #fff3c4}
+.title-menu button::before,.big.primary::before{content:"";position:absolute;left:12px;top:50%;width:0;height:0;
+ border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:13px solid var(--gold2);
+ transform:translate(-6px,-50%);opacity:0;transition:opacity .15s,transform .15s;filter:drop-shadow(0 2px 2px #000)}
+.title-menu button.primary::before{border-left-color:#5a3d04}
+.title-menu button:hover::before,.title-menu button:focus-visible::before,
+.big.primary:hover::before,.big.primary:focus-visible::before{opacity:1;transform:translate(0,-50%)}
+.title-menu button{min-height:clamp(48px,8.5dvh,62px)}
+
+/* ---- 面板：雙線金框雕花角 + 鉚釘 + 石板紋理 + 內陰影 ---- */
+.card,.student-menu{border:13px solid transparent;border-radius:2px;outline:1px solid #000;outline-offset:-1px;
+ border-image:url("assets/ui/frame-panel.png") 30 stretch;
+ background-color:#10163c;background-image:linear-gradient(180deg,rgba(28,36,88,.82),rgba(9,12,38,.9)),url("assets/ui/stone-tile.png");
+ background-size:auto,128px 128px;padding:16px 18px;
+ box-shadow:0 14px 34px #000d,inset 0 3px 0 #ffffff24,inset 0 -14px 24px #000b,inset 12px 0 24px #0007,inset -12px 0 24px #0007}
+.card::before{top:16px;left:18px}.card::after{bottom:16px;right:18px}
+h2{letter-spacing:3px;text-shadow:0 2px 0 #000,0 0 14px #c9a22755}
+h3{color:var(--gold2);letter-spacing:2px;text-shadow:0 2px 3px #000}
+.h2-rule{height:22px;background:url("assets/ui/divider.png") center/contain no-repeat;margin:0 0 8px;opacity:.95}
+input,select,textarea{background:#070b26 url("assets/ui/stone-tile.png");background-size:128px 128px;
+ border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;min-height:48px;
+ box-shadow:inset 0 4px 10px #000,inset 0 -2px 0 #ffffff1f;color:var(--bone)}
+input:focus,textarea:focus{border-color:var(--gold2);box-shadow:inset 0 4px 10px #000,0 0 0 2px #c9a22766}
+header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 128px;border-bottom:3px double var(--gold)}
+.head-in button,.game-top button{min-height:48px;padding:4px 12px;font-size:15px}
+#hud,#gameHud{background:rgba(5,6,20,.72);border:1px solid var(--gold);outline:1px solid #000;
+ padding:5px 12px;color:var(--gold2);letter-spacing:1px;box-shadow:inset 0 0 12px #000}
+.timer{color:var(--gold2)}
+.student-menu a{display:inline-flex;align-items:center;min-height:48px;padding:4px 14px;margin:3px;
+ border:2px solid var(--gold);background:rgba(10,13,40,.85);color:var(--gold2);text-decoration:none;font-weight:700}
+.student-menu a:hover{filter:brightness(1.3)}
+
+/* ---- 主選單標題美術字：金字紅影 + 月亮徽記 + 裝飾線 ---- */
+.title-moon{display:block;width:min(124px,16dvh);height:min(124px,16dvh);border-radius:0;
+ background:url("assets/ui/moon-emblem.png") center/contain no-repeat;box-shadow:none;
+ filter:drop-shadow(0 0 18px #c9a22788)}
+.title-sub{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:8px}
+.game-title{background:linear-gradient(180deg,#fff4d6 0,#f3d27a 38%,#c9a227 62%,#8a6410 100%);
+ -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+ text-shadow:none;filter:drop-shadow(4px 4px 0 var(--wine)) drop-shadow(0 0 22px #c9a22766);
+ letter-spacing:.14em;font-weight:900}
+.title-rule{width:min(560px,86vw);height:clamp(20px,4dvh,34px);
+ background:url("assets/ui/divider.png") center/contain no-repeat;margin:2px 0}
+.title-chapter{color:var(--bone);text-shadow:0 2px 4px #000}
+.title-foot{background:rgba(5,6,20,.66);border:1px solid #c9a22788;padding:7px 16px;color:#d8dcf2}
+
+/* ---- 選角：拱窗框 + 職業徽記寶石 + 寶石刻度條 ---- */
+.arch-wrap{position:relative;width:fit-content;max-width:100%;margin:2px auto;padding:16px 30px 6px;
+ background:linear-gradient(180deg,rgba(7,8,24,.55),rgba(7,8,24,.82)),url("assets/ui/stained-glass.png");
+ background-size:auto,128px 128px;box-shadow:inset 0 0 34px #000}
+.arch-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:url("assets/ui/arch-frame.png") center/100% 100% no-repeat}
+.hero-preview{width:min(250px,38dvh);height:min(330px,50dvh)}
+.job{border:13px solid transparent;border-image:url("assets/ui/frame-panel.png") 30 stretch}
+.job .portrait{position:relative;margin:-16px -18px 6px;padding:14px 10px 2px;border-bottom:3px double var(--gold);
+ background:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.78)),url("assets/ui/stained-glass.png");
+ background-size:auto,128px 128px;box-shadow:inset 0 -16px 22px #000c,inset 0 3px 0 #ffffff22}
+.job .portrait::after{content:"";position:absolute;inset:4px 16px 0;pointer-events:none;
+ background:url("assets/ui/arch-frame.png") center/100% 100% no-repeat}
+.job .mini-hero{position:relative;z-index:1}
+.job h2::before{content:"";display:inline-block;width:22px;height:22px;margin-right:8px;vertical-align:-3px;
+ background:center/contain no-repeat;image-rendering:pixelated;filter:drop-shadow(0 2px 3px #000)}
+#jobs .job:nth-child(1) h2::before{background-image:url("assets/ui/gem-blue.png")}
+#jobs .job:nth-child(2) h2::before{background-image:url("assets/ui/gem-green.png")}
+#jobs .job:nth-child(3) h2::before{background-image:url("assets/ui/gem-purple.png")}
+.job.sel{filter:brightness(1.14);box-shadow:0 0 0 2px var(--gold2),0 0 30px #c9a22799,inset 0 -14px 24px #000b}
+.job.sel .portrait::before{content:"";position:absolute;z-index:2;left:50%;top:2px;transform:translateX(-50%);
+ border-left:11px solid transparent;border-right:11px solid transparent;border-top:15px solid var(--gold2);
+ filter:drop-shadow(0 2px 3px #000)}
+.gender-row button{min-height:48px}
+.gender-row button.sel-gender{outline:3px solid var(--gold2);filter:brightness(1.28)}
+.stat{grid-template-columns:56px 1fr 46px}
+.stat>span{color:var(--gold2);font-weight:700;letter-spacing:1px}
+.stat .track{position:relative;height:17px;overflow:visible;background:linear-gradient(180deg,#2a0208,#0d0210);
+ border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;box-shadow:inset 0 3px 7px #000}
+.stat .track::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(0,0,0,.55) 22px 25px),
+            linear-gradient(180deg,rgba(255,255,255,.34),transparent 45%)}
+.stat .fill{position:relative;z-index:1;height:100%;transition:width .55s cubic-bezier(.2,.9,.3,1);
+ background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,transparent 3px 25px),
+            linear-gradient(90deg,#8a6410,var(--gold2))}
+.stat .fill::after{content:"";position:absolute;right:-8px;top:50%;width:13px;height:13px;z-index:3;
+ transform:translateY(-50%) rotate(45deg);background:linear-gradient(135deg,#fff4d6,var(--gold) 60%,#7a5608);
+ border:2px solid #000;box-shadow:0 0 8px #c9a227aa}
+.stat.hp .fill{background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,transparent 3px 25px),
+ linear-gradient(90deg,#7a1226,var(--blood))}
+.stat.atk .fill{background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,transparent 3px 25px),
+ linear-gradient(90deg,#1f4d7a,#7ab8ff)}
+.stat.mp .fill{background:repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 3px,transparent 3px 25px),
+ linear-gradient(90deg,#3a1a6e,#a678f0)}
+
+/* ---- 血/魔/EXP/Boss 條：哥德框 + 寶石端飾 + 分段刻度 + ghost 延遲 + 白閃 + 低血脈動 ---- */
+.bar{position:relative;height:36px;overflow:visible;border:3px solid var(--gold);outline:1px solid #000;border-radius:2px;
+ background:linear-gradient(180deg,#2a0208,#12000a);box-shadow:inset 0 4px 10px #000,0 4px 12px #000a}
+.bar::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+ background:repeating-linear-gradient(90deg,transparent 0 24px,rgba(0,0,0,.5) 24px 27px),
+            linear-gradient(180deg,rgba(255,255,255,.3),transparent 42%,rgba(0,0,0,.35))}
+.bar>div{position:absolute;left:0;top:0;bottom:0;height:auto}
+.bar .bar-ghost{z-index:1;background:linear-gradient(180deg,#ffd9cc,#ffb3a0);opacity:.9;
+ transition:width .9s ease .45s}
+.bar .bar-fill,#bossHpBar{z-index:2;transition:width .18s ease-out;
+ background:repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 27px),
+            linear-gradient(180deg,#ff8a8a,var(--blood) 48%,#7a1226)}
+.bar.mp-bar .bar-fill{background:repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 27px),
+ linear-gradient(180deg,#c9a8ff,#7b3fd4 52%,#3a1a6e)}
+.bar.exp-bar .bar-fill{background:repeating-linear-gradient(90deg,rgba(0,0,0,.22) 0 3px,transparent 3px 27px),
+ linear-gradient(180deg,#fff0b8,var(--gold2) 45%,#8a6410)}
+.bar span{z-index:4;line-height:30px;color:#fff4d6;font-family:"Noto Serif TC",serif}
+.bar-gem{position:absolute;top:50%;width:26px;height:26px;z-index:5;transform:translateY(-50%);
+ background:center/contain no-repeat;image-rendering:pixelated;filter:drop-shadow(0 2px 3px #000)}
+.bar-gem.gem-l{left:-13px;background-image:url("assets/ui/gem-red.png")}
+.bar-gem.gem-r{right:-13px;background-image:url("assets/ui/gem-red.png")}
+.mp-bar .bar-gem{background-image:url("assets/ui/gem-purple.png")}
+.exp-bar .bar-gem{background-image:url("assets/ui/gem-gold.png")}
+@keyframes barWhiteFlash{0%{filter:brightness(2.6) saturate(.2)}100%{filter:brightness(1)}}
+.bar-flash .bar-fill,.bar-flash #bossHpBar{animation:barWhiteFlash .38s ease-out}
+@keyframes barLowPulse{0%,100%{box-shadow:inset 0 4px 10px #000,0 0 4px #e5484d66}
+ 50%{box-shadow:inset 0 4px 10px #000,0 0 20px #e5484d}}
+.bar-low{animation:barLowPulse .85s ease-in-out infinite;border-color:#ff8a8a}
+.boss-bar{height:42px;margin:14px 16px}.boss-bar span{line-height:36px;font-size:19px}
+.tools-exp{height:28px;margin:12px 16px 8px}.tools-exp span{line-height:22px;font-size:15px}
+
+/* ---- DOM HUD 浮層 ---- */
+#domHud{position:absolute;z-index:6;pointer-events:none;
+ left:calc(10px + env(safe-area-inset-left));top:calc(58px + env(safe-area-inset-top));
+ width:min(336px,42vw);padding:9px 20px 11px;border:11px solid transparent;border-radius:2px;
+ border-image:url("assets/ui/frame-panel.png") 30 stretch;outline:1px solid #000;
+ background:linear-gradient(180deg,rgba(16,20,56,.9),rgba(8,10,34,.93)),url("assets/ui/stone-tile.png");
+ background-size:auto,128px 128px;box-shadow:0 10px 26px #000c,inset 0 -10px 18px #000a}
+.hud-name{color:var(--gold2);font-family:"Noto Serif TC",serif;font-weight:900;letter-spacing:1px;
+ font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 3px #000;margin-bottom:5px}
+.hud-bar{height:20px;margin:6px 4px}
+.hud-bar span{line-height:14px;font-size:13px;letter-spacing:1px}
+.hud-bar .bar-gem{width:20px;height:20px}.hud-bar .gem-l{left:-10px}.hud-bar .gem-r{right:-10px}
+.tutorial-msg{top:calc(58px + env(safe-area-inset-top));max-width:min(540px,44vw);
+ border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;
+ background:linear-gradient(180deg,rgba(16,20,56,.92),rgba(8,10,34,.94)),url("assets/ui/stone-tile.png");
+ background-size:auto,128px 128px;color:var(--gold2);padding:7px 18px;box-shadow:0 8px 20px #000b}
+#battleMsg,#battleResult{background:rgba(5,6,20,.68);border:1px solid #c9a22777;padding:3px 14px}
+.kb-help{background:rgba(5,6,20,.66);border:1px solid #c9a22777;padding:5px 14px}
+.kbd{background:#141b48 url("assets/ui/stone-tile.png");background-size:128px 128px;
+ border:1px solid var(--gold);border-bottom-width:3px;border-radius:2px;color:var(--gold2)}
+
+/* ---- 對話/答題面板：羊皮紙 + 哥德框 ---- */
+.story,.motto{font-style:normal}
+.story{background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+ border:2px solid var(--gold);outline:1px solid #000;padding:12px 16px;font-weight:700;
+ box-shadow:inset 0 0 24px #8a641055}
+#view-room .big,#scr-student .big{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:1px}
+#hintOut:not(:empty){background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+ border:2px solid var(--gold);padding:10px 14px;font-weight:700}
+.motto{color:var(--gold2);padding-bottom:26px;
+ background:url("assets/ui/divider.png") center bottom/min(420px,80%) 24px no-repeat}
+#clues{background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+ border:2px solid var(--gold);border-left:8px solid var(--wine);border-radius:2px;font-weight:700}
+#expLog{background:rgba(5,6,20,.6);border:1px solid #c9a22777;padding:8px 12px;margin-top:8px}
+
+/* ---- 初始武器圖示列（選角卡 + 預覽卡） ---- */
+.weapon-line{display:flex;align-items:center;justify-content:center;gap:8px}
+.weapon-ico{width:34px;height:34px;flex:0 0 auto;image-rendering:pixelated;
+ filter:drop-shadow(0 2px 3px #000)}
+.job .weapon-line{margin:6px 0 4px;color:var(--gold2)}
+.preview-card .weapon-ico{width:30px;height:30px}
+
+/* ---- 命運骰 / 裝備欄 / 地圖 ---- */
+/* 徽章為獨立卡片內 flow 排版（非絕對定位）：與下方按鈕保持明確間距，不壓按鈕 */
+.dice-card{text-align:center}
+.dice-card button{margin-top:8px}
+.dice-out{display:flex;align-items:center;justify-content:center;margin:6px auto 14px;
+ width:min(210px,64vw);height:168px;color:var(--gold2);font-weight:900;letter-spacing:2px;
+ background:url("assets/ui/dice-medallion.png") center/contain no-repeat;
+ text-shadow:0 3px 5px #000,0 0 16px #c9a22777}
+.eq div{position:relative;border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;
+ background:linear-gradient(180deg,rgba(24,30,70,.88),rgba(9,12,38,.94)),url("assets/ui/stone-tile.png");
+ background-size:auto,128px 128px;box-shadow:inset 0 0 16px #000b,inset 0 2px 0 #ffffff22;padding-top:16px}
+.eq div::before{content:"";position:absolute;left:50%;top:-11px;width:20px;height:20px;transform:translateX(-50%);
+ background:url("assets/ui/gem-gold.png") center/contain no-repeat;image-rendering:pixelated}
+.eq div:nth-child(3n+2)::before{background-image:url("assets/ui/gem-blue.png")}
+.eq div:nth-child(3n)::before{background-image:url("assets/ui/gem-purple.png")}
+.eq .slot{color:var(--gold2)}
+.room{border:13px solid transparent;border-image:url("assets/ui/frame-panel.png") 30 stretch}
+.room svg{background:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.72)),url("assets/ui/stained-glass.png");
+ background-size:auto,128px 128px;border:2px solid var(--gold);padding:6px;
+ clip-path:polygon(50% 0,92% 18%,100% 34%,100% 100%,0 100%,0 34%,8% 18%)}
+.room b{color:var(--gold2);letter-spacing:2px;text-shadow:0 2px 3px #000}
+.room.lit{filter:brightness(1.18)}
+.room.locked{filter:grayscale(.75) brightness(.75)}
+
+/* ---- 虛擬鍵盤：石紋圓鈕金環 + 鉚釘感 + 按下態；觸控目標 ≥48px ---- */
+.touch button{border:3px solid var(--gold2);border-image:none;outline:2px solid #000;border-radius:50%;
+ background:radial-gradient(circle at 38% 30%,rgba(84,100,178,.82),rgba(16,20,56,.78) 62%,rgba(7,8,24,.85)),
+            url("assets/ui/stone-tile.png");background-size:auto,128px 128px;
+ font-family:"Noto Serif TC",serif;letter-spacing:1px;
+ box-shadow:0 6px 18px #000c,inset 0 0 0 3px #0a0d2b,inset 0 0 0 5px #c9a22788,inset 0 -10px 16px #000a,inset 0 3px 0 #ffffff44}
+.touch button:active,.touch button.pressed{background:radial-gradient(circle at 42% 34%,#f3d27a,#a87c18 62%,#7a5608);
+ color:#201503;transform:scale(.93);text-shadow:none}
+.pad-left button{width:clamp(64px,19dvh,88px);height:clamp(64px,19dvh,88px)}
+.pad-right .pad-atk{width:clamp(72px,20dvh,92px);height:clamp(72px,20dvh,92px);
+ background:radial-gradient(circle at 38% 30%,rgba(196,60,80,.85),rgba(122,18,38,.8) 62%,rgba(42,4,14,.88)),
+            url("assets/ui/stone-tile.png");background-size:auto,128px 128px}
+.pad-right .pad-jump{width:clamp(60px,16.5dvh,76px);height:clamp(60px,16.5dvh,76px)}
+.pad-right .pad-enter{width:clamp(52px,14dvh,64px);height:clamp(52px,14dvh,64px)}
+.pad-transform button{width:clamp(48px,11dvh,56px);height:clamp(48px,11dvh,56px)}
+#phaser-wrap{box-shadow:inset 0 0 0 3px #000}
+#rotateHint{background:radial-gradient(420px 300px at 50% 38%,#1a2050,#05060f)}
+.rotate-phone{border-color:var(--gold);background:#10163c url("assets/ui/stone-tile.png");background-size:128px 128px}
+
+/* ---- 矮螢幕（手機橫向）不捲動保底 ---- */
+@media(max-height:520px){
+ .title-moon{width:64px;height:64px}
+ .title-foot{display:none}
+ .game-title{font-size:clamp(38px,11dvh,72px)}
+ .title-chapter{margin-bottom:6px}
+ #domHud{width:min(292px,40vw);top:calc(54px + env(safe-area-inset-top));padding:6px 16px 8px}
+ .hud-bar{height:17px;margin:5px 4px}.hud-bar span{line-height:11px;font-size:12px}
+ .job .small{display:none}
+ .hero-preview{width:min(200px,34dvh);height:min(260px,44dvh)}
+ .card{padding:12px 14px}
+}
+@media(prefers-reduced-motion:reduce){
+ .bar-low,.bar-flash .bar-fill,.bar-flash #bossHpBar{animation:none}
+ .bar .bar-ghost,.bar .bar-fill,#bossHpBar,.stat .fill{transition-duration:.01s}
+}
+@media(max-height:520px){
+ .arch-wrap{padding:8px 22px 2px}
+ .hero-preview{height:min(240px,36dvh)}
+ .preview-card{padding:6px}
+ .job .mini-hero{width:min(110px,20dvh);height:min(150px,26dvh)}
+ .job .weapon-line{margin:3px 0 2px;font-size:14px}
+ .job .weapon-ico{width:24px;height:24px}
+ .job .stat{margin:2px 0}
+ .select-layout .card:last-child{padding:6px 10px}
+}
+.select-layout input{min-height:48px}
