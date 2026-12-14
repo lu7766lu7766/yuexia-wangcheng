@@ -1,0 +1,173 @@
+{
+  "enemy-grimoire": {
+    "file": "enemy-grimoire.png",
+    "frameWidth": 96,
+    "frameHeight": 96,
+    "frames": 20,
+    "sheetWidth": 1920,
+    "sheetHeight": 96,
+    "logicalPx": 48,
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "start": 0,
+        "end": 3,
+        "count": 4
+      },
+      "walk": {
+        "start": 4,
+        "end": 9,
+        "count": 6
+      },
+      "attack": {
+        "start": 10,
+        "end": 13,
+        "count": 4
+      },
+      "hurt": {
+        "start": 14,
+        "end": 15,
+        "count": 2
+      },
+      "death": {
+        "start": 16,
+        "end": 19,
+        "count": 4
+      }
+    },
+    "description": "漂浮古書: page-flap hover, magic orb projectile (attack f11-13), mouth bite",
+    "suggested": {
+      "hp": 3,
+      "speed": 60,
+      "contactDamage": 1,
+      "attackRange": 220,
+      "projectile": "magic-orb"
+    }
+  },
+  "enemy-gargoyle": {
+    "file": "enemy-gargoyle.png",
+    "frameWidth": 96,
+    "frameHeight": 96,
+    "frames": 20,
+    "sheetWidth": 1920,
+    "sheetHeight": 96,
+    "logicalPx": 48,
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "start": 0,
+        "end": 3,
+        "count": 4
+      },
+      "walk": {
+        "start": 4,
+        "end": 9,
+        "count": 6
+      },
+      "attack": {
+        "start": 10,
+        "end": 13,
+        "count": 4
+      },
+      "hurt": {
+        "start": 14,
+        "end": 15,
+        "count": 2
+      },
+      "death": {
+        "start": 16,
+        "end": 19,
+        "count": 4
+      }
+    },
+    "description": "石像鬼: stone wings, dive attack (attack f12 tilt -32deg + speed lines)",
+    "suggested": {
+      "hp": 3,
+      "speed": 60,
+      "contactDamage": 1,
+      "attackRange": 140,
+      "projectile": null
+    }
+  },
+  "enemy-letter-imp": {
+    "file": "enemy-letter-imp.png",
+    "frameWidth": 96,
+    "frameHeight": 96,
+    "frames": 20,
+    "sheetWidth": 1920,
+    "sheetHeight": 96,
+    "logicalPx": 48,
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "start": 0,
+        "end": 3,
+        "count": 4
+      },
+      "walk": {
+        "start": 4,
+        "end": 9,
+        "count": 6
+      },
+      "attack": {
+        "start": 10,
+        "end": 13,
+        "count": 4
+      },
+      "hurt": {
+        "start": 14,
+        "end": 15,
+        "count": 2
+      },
+      "death": {
+        "start": 16,
+        "end": 19,
+        "count": 4
+      }
+    },
+    "description": "信件小惡魔: envelope wings/body, wax-seal face, thrown letter projectile (attack f12-13)",
+    "suggested": {
+      "hp": 3,
+      "speed": 60,
+      "contactDamage": 1,
+      "attackRange": 220,
+      "projectile": "letter"
+    }
+  },
+  "wolf_appended": {
+    "file": "wolf.png",
+    "note": "appended after original frames; original indices unchanged",
+    "hurt": {
+      "start": 6,
+      "end": 7,
+      "count": 2
+    },
+    "death": {
+      "start": 8,
+      "end": 11,
+      "count": 4
+    }
+  },
+  "bat_appended": {
+    "file": "bat.png",
+    "note": "appended after original frames; original indices unchanged",
+    "hurt": {
+      "start": 4,
+      "end": 5,
+      "count": 2
+    },
+    "death": {
+      "start": 6,
+      "end": 9,
+      "count": 4
+    }
+  },
+  "_spec": {
+    "frame": "96x96 (48 logical px, x2 NEAREST)",
+    "maxColorsPerSheet": 40,
+    "alpha": "hard edge, semi-transparent = 0 (Bayer dither for glow/dissolve)",
+    "outline": "1 logical px dark outline + moon rim top-left + warm rim bottom-right",
+    "hurt": "lean back 9deg->13deg + flash white 55%",
+    "death": "checker dissolve + particles + sink"
+  }
+}

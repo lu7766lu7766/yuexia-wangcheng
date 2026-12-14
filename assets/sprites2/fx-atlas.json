@@ -1,0 +1,321 @@
+{
+  "meta": {
+    "game": "月下網城",
+    "version": 1,
+    "note": "特效 sprite：橫向 strip，幀由左至右；邏輯像素=顯示2px（半解析繪製最近鄰放大），硬邊 alpha 0/255，半透明感=Bayer 網點抖動；每表<=40色；origin 皆中心 (0.5,0.5)，光柱/門光建議 origin (0.5,1) 貼地。",
+    "generator": "tools/fx_sprint.py",
+    "palette": {
+      "night": "#0a0d2b",
+      "panel": "#141b48",
+      "gold": "#f3d27a",
+      "gold_dark": "#c9a227",
+      "gold_deep": "#8a6410",
+      "wine": "#7a1f3d",
+      "glass_blue": "#1f4d7a",
+      "glass_green": "#2e6e4e",
+      "glass_purple": "#5b2a86",
+      "bone": "#e8e4d8",
+      "bone_bright": "#fff4d6",
+      "blood": "#e5484d",
+      "builder_blue": "#3b5bdb",
+      "builder_blue_lt": "#7ab8ff",
+      "mech_blue": "#3d4fb8",
+      "mech_purple": "#6a3fd4",
+      "mech_teal": "#2e8a7a",
+      "mech_lt": "#9fd8e8",
+      "appr_main": "#7b3fd4",
+      "appr_lt": "#c9a0ff",
+      "appr_deep": "#2a1450",
+      "ember_orange": "#ffb84d",
+      "heart_pink": "#ff9db0",
+      "dust_lt": "#aeb8dd",
+      "dust_mid": "#8a93b8",
+      "dust_dark": "#4a5178",
+      "smoke_lt": "#c9cfe8",
+      "smoke_mid": "#7a82b0",
+      "smoke_dark": "#3a4066"
+    }
+  },
+  "sprites": {
+    "fx-slash-builder": {
+      "file": "fx-slash-builder.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 6,
+      "sheetWidth": 768,
+      "sheetHeight": 128,
+      "frameRate": 22,
+      "blend": "ADD",
+      "usage": "建城師金色刀光弧（起-盛-散+殘影）",
+      "colors": 6,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-slash-mechanic": {
+      "file": "fx-slash-mechanic.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 6,
+      "sheetWidth": 768,
+      "sheetHeight": 128,
+      "frameRate": 22,
+      "blend": "ADD",
+      "usage": "機關師藍紫齒輪旋風",
+      "colors": 6,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-slash-appraiser": {
+      "file": "fx-slash-appraiser.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 6,
+      "sheetWidth": 768,
+      "sheetHeight": 128,
+      "frameRate": 22,
+      "blend": "ADD",
+      "usage": "鑑定師紫法術雙弧",
+      "colors": 5,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-hit-spark": {
+      "file": "fx-hit-spark.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 5,
+      "sheetWidth": 320,
+      "sheetHeight": 64,
+      "frameRate": 26,
+      "blend": "ADD",
+      "usage": "命中火花星芒",
+      "colors": 3,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 4,
+          "count": 5
+        }
+      }
+    },
+    "fx-impact-ring": {
+      "file": "fx-impact-ring.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 5,
+      "sheetWidth": 480,
+      "sheetHeight": 96,
+      "frameRate": 24,
+      "blend": "ADD",
+      "usage": "受擊/暴擊衝擊環（可 tint）",
+      "colors": 2,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 4,
+          "count": 5
+        }
+      }
+    },
+    "fx-dust": {
+      "file": "fx-dust.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 6,
+      "sheetWidth": 384,
+      "sheetHeight": 64,
+      "frameRate": 16,
+      "blend": "NORMAL",
+      "usage": "落地/起跳/奔跑塵土",
+      "colors": 4,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-ember": {
+      "file": "fx-ember.png",
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "frames": 4,
+      "sheetWidth": 64,
+      "sheetHeight": 16,
+      "frameRate": 8,
+      "blend": "ADD",
+      "usage": "燭台餘燼環境粒子",
+      "colors": 3,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        }
+      }
+    },
+    "fx-magic-orb": {
+      "file": "fx-magic-orb.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 6,
+      "sheetWidth": 384,
+      "sheetHeight": 64,
+      "frameRate": 16,
+      "blend": "ADD",
+      "usage": "鑑定師魔法光球（自帶拖尾）",
+      "colors": 4,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-letter-trail": {
+      "file": "fx-letter-trail.png",
+      "frameWidth": 48,
+      "frameHeight": 48,
+      "frames": 4,
+      "sheetWidth": 192,
+      "sheetHeight": 48,
+      "frameRate": 14,
+      "blend": "NORMAL",
+      "usage": "Boss 投信信封+紙屑軌跡",
+      "colors": 5,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        }
+      }
+    },
+    "fx-light-pillar": {
+      "file": "fx-light-pillar.png",
+      "frameWidth": 96,
+      "frameHeight": 192,
+      "frames": 6,
+      "sheetWidth": 576,
+      "sheetHeight": 192,
+      "frameRate": 14,
+      "blend": "ADD",
+      "usage": "升級/點亮/擊退 Boss 光柱",
+      "colors": 4,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-heart-flash": {
+      "file": "fx-heart-flash.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frames": 5,
+      "sheetWidth": 320,
+      "sheetHeight": 64,
+      "frameRate": 18,
+      "blend": "ADD",
+      "usage": "愛心拾取閃光",
+      "colors": 4,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 4,
+          "count": 5
+        }
+      }
+    },
+    "fx-smoke": {
+      "file": "fx-smoke.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 6,
+      "sheetWidth": 576,
+      "sheetHeight": 96,
+      "frameRate": 16,
+      "blend": "NORMAL",
+      "usage": "變身煙霧",
+      "colors": 4,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "fx-particle": {
+      "file": "fx-particle.png",
+      "frameWidth": 16,
+      "frameHeight": 16,
+      "frames": 8,
+      "sheetWidth": 128,
+      "sheetHeight": 16,
+      "frameRate": 0,
+      "blend": "ADD/NORMAL",
+      "usage": "通用粒子形狀（點/菱/碎片/星/圈/骨片/線/十字，可 tint）",
+      "colors": 1,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 7,
+          "count": 8
+        }
+      }
+    },
+    "fx-door-glow": {
+      "file": "fx-door-glow.png",
+      "frameWidth": 96,
+      "frameHeight": 160,
+      "frames": 4,
+      "sheetWidth": 384,
+      "sheetHeight": 160,
+      "frameRate": 6,
+      "blend": "ADD",
+      "usage": "已點亮房間門拱門光效",
+      "colors": 3,
+      "hardAlpha": true,
+      "animations": {
+        "play": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        }
+      }
+    }
+  }
+}

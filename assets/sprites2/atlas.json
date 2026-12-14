@@ -1,0 +1,355 @@
+{
+  "meta": {
+    "game": "月下網城",
+    "version": 2,
+    "note": "橫向 sprite sheet，幀由左至右排列；animations 的 start/end 為幀索引（含端點）。角色面朝右，腳底基準約在幀高 93/96（boss 124/128）。",
+    "method": "英雄 walk8/jump3 骨骼式變形(idle0幀:髖膝旋轉/長袍剪切/武器overlay)，AI試產幀一致性失敗見 raw-ai/；全表硬邊alpha+1px輪廓+降色<=63。英雄23幀 idle0-3 walk4-11 jump12-14 attack15-20 hurt21-22，game.js 需改 jump12-14/attack15-20/hurt21-22 與路徑 sprites2/。"
+  },
+  "sprites": {
+    "hero-builder-m": {
+      "file": "hero-builder-m.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "hero-builder-f": {
+      "file": "hero-builder-f.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "hero-mechanic-m": {
+      "file": "hero-mechanic-m.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "hero-mechanic-f": {
+      "file": "hero-mechanic-f.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "hero-appraiser-m": {
+      "file": "hero-appraiser-m.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "hero-appraiser-f": {
+      "file": "hero-appraiser-f.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 23,
+      "sheetWidth": 2208,
+      "sheetHeight": 96,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "walk": {
+          "start": 4,
+          "end": 11,
+          "count": 8
+        },
+        "jump": {
+          "start": 12,
+          "end": 14,
+          "count": 3
+        },
+        "attack": {
+          "start": 15,
+          "end": 20,
+          "count": 6
+        },
+        "hurt": {
+          "start": 21,
+          "end": 22,
+          "count": 2
+        }
+      }
+    },
+    "skeleton": {
+      "file": "skeleton.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 15,
+      "sheetWidth": 1440,
+      "sheetHeight": 96,
+      "animations": {
+        "walk": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        },
+        "attack": {
+          "start": 6,
+          "end": 9,
+          "count": 4
+        },
+        "hurt": {
+          "start": 10,
+          "end": 10,
+          "count": 1
+        },
+        "die": {
+          "start": 11,
+          "end": 14,
+          "count": 4
+        }
+      }
+    },
+    "boss-messenger": {
+      "file": "boss-messenger.png",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frames": 16,
+      "sheetWidth": 2048,
+      "sheetHeight": 128,
+      "animations": {
+        "idle": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        },
+        "attack": {
+          "start": 4,
+          "end": 7,
+          "count": 4
+        },
+        "hurt": {
+          "start": 8,
+          "end": 9,
+          "count": 2
+        },
+        "die": {
+          "start": 10,
+          "end": 15,
+          "count": 6
+        }
+      }
+    },
+    "wolf": {
+      "file": "wolf.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 6,
+      "sheetWidth": 576,
+      "sheetHeight": 96,
+      "animations": {
+        "run": {
+          "start": 0,
+          "end": 5,
+          "count": 6
+        }
+      }
+    },
+    "bat": {
+      "file": "bat.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 4,
+      "sheetWidth": 384,
+      "sheetHeight": 96,
+      "animations": {
+        "fly": {
+          "start": 0,
+          "end": 3,
+          "count": 4
+        }
+      }
+    },
+    "mist": {
+      "file": "mist.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 2,
+      "sheetWidth": 192,
+      "sheetHeight": 96,
+      "animations": {
+        "mist": {
+          "start": 0,
+          "end": 1,
+          "count": 2
+        }
+      }
+    },
+    "candle": {
+      "file": "candle.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 2,
+      "sheetWidth": 192,
+      "sheetHeight": 96,
+      "animations": {
+        "flame": {
+          "start": 0,
+          "end": 1,
+          "count": 2
+        }
+      }
+    },
+    "heart": {
+      "file": "heart.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frames": 1,
+      "sheetWidth": 96,
+      "sheetHeight": 96,
+      "animations": {
+        "heart": {
+          "start": 0,
+          "end": 0,
+          "count": 1
+        }
+      }
+    }
+  }
+}
