@@ -1,16 +1,16 @@
 /* 月下網城 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v2";
+const CACHE_VERSION = "yuexia-v3";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const PHASER_CDN = "https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js";
 const PRECACHE = [
   "./",
-  "index.html",
-  "style.css",
-  "game.js",
-  "pwa.js",
-  "manifest.webmanifest",
+  "index.html?v=3",
+  "style.css?v=3",
+  "game.js?v=3",
+  "pwa.js?v=3",
+  "manifest.webmanifest?v=3",
   "assets/bg2/boss-clean.webp",
   "assets/bg2/corridor-far.webp",
   "assets/bg2/corridor-fore.png",
@@ -86,14 +86,19 @@ const PRECACHE = [
 ];
 
 self.addEventListener("install", (event) => {
+  // 立刻接管：不要等預快取跑完，否則手機會繼續被舊 SW 餵舊版畫面
+  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 逐檔快取：單檔失敗不拖垮整包安裝
     await Promise.allSettled(PRECACHE.map((url) => cache.add(url)));
     // Phaser CDN 一併預快取，離線也能進探索畫面
     try { await cache.add(PHASER_CDN); } catch (e) { /* 首次連線時 runtime 再補 */ }
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -118,17 +123,32 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html", fresh.clone());
+        cache.put("index.html?v=3", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html")) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=3")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 靜態檔案：快取優先，背景更新（stale-while-revalidate）
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=3 仍命中舊快取），離線才退回快取
+  if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CORE_CACHE);
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok) cache.put(req, fresh.clone());
+        return fresh;
+      } catch (e) {
+        return (await cache.match(req, { ignoreSearch: true })) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // 其餘靜態檔案（圖片等）：快取優先，背景更新（stale-while-revalidate）
   event.respondWith((async () => {
     const cache = await caches.open(sameOrigin ? CORE_CACHE : RUNTIME_CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
