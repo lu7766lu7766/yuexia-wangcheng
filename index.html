@@ -1,74 +1,132 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>月下網城｜序章・信使驛站 v0.1</title>
-<style>*{box-sizing:border-box}
+<title>月下網城｜序章・信使驛站 v1.0</title>
+<style>
+:root{--gold:#c9a227;--gold2:#f3d27a;--ink:#e9e2cf;--mut:#aeb8dd;--panel:#121736;--panel2:#1a2050;--line:#46539b;--red:#c0273d;--blue:#7ab8ff}
+*{box-sizing:border-box}
 html,body{overflow-x:hidden;max-width:100%}
-body{margin:0;background:#070b1e;color:#e8e4d8;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%}
-header{background:linear-gradient(#141b3d,#0a0f2a);border-bottom:3px solid #c9a227;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-h1{margin:0;font-size:24px;letter-spacing:2px;color:#f3d27a;text-shadow:2px 2px #000;white-space:nowrap}
-h2{color:#f3d27a;margin:.3em 0;font-size:21px;overflow-wrap:break-word}
-h3{color:#9fd8ff;margin:.4em 0;font-size:18px}
-button{background:#1d2a5e;color:#fff;border:2px solid #c9a227;padding:10px 14px;font-size:17px;cursor:pointer;border-radius:8px;margin:4px;min-height:48px;touch-action:manipulation}
-button:active{background:#2c3f8a}button:disabled{opacity:.4}
-input,select,textarea{background:#0d1430;color:#fff;border:1px solid #5a6bb0;padding:10px;font-size:17px;border-radius:6px;min-height:48px;max-width:100%}
-main{max-width:1180px;margin:auto;padding:12px;width:100%}
-.card{background:#101736;border:2px solid #3a4785;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 0 24px #0008;overflow-wrap:break-word}
+body{margin:0;color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.55;-webkit-text-size-adjust:100%;
+background:
+ radial-gradient(900px 420px at 85% -80px,#3b2a6e88,transparent 60%),
+ radial-gradient(700px 380px at 8% 0,#173a6e66,transparent 60%),
+ linear-gradient(180deg,#0a0d2b 0,#070818 340px,#05060f 100%);min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff9,transparent),radial-gradient(1px 1px at 32% 8%,#fffc,transparent),radial-gradient(1.5px 1.5px at 58% 14%,#fff8,transparent),radial-gradient(1px 1px at 76% 26%,#fffa,transparent),radial-gradient(1px 1px at 90% 10%,#fffc,transparent),radial-gradient(1px 1px at 44% 30%,#fff7,transparent)}
+header{position:relative;border-bottom:3px double var(--gold);background:linear-gradient(180deg,#131a44,#0a0e2e);overflow:hidden}
+.head-in{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 14px 54px}
+.castle{position:absolute;left:0;right:0;bottom:0;width:100%;height:64px;z-index:1}
+.glass-strip{height:10px;background:repeating-linear-gradient(90deg,#7a1f3d 0 26px,var(--gold) 26px 30px,#1f4d7a 30px 56px,var(--gold) 56px 60px,#2e6e4e 60px 86px,var(--gold) 86px 90px,#5b2a86 90px 116px,var(--gold) 116px 120px);border-top:2px solid #0008;border-bottom:2px solid #0008}
+h1{margin:0;font-size:27px;letter-spacing:5px;color:var(--gold2);text-shadow:0 2px 0 #000,0 0 22px #c9a22766;white-space:nowrap;font-family:"Noto Serif TC","PMingLiU",serif}
+h1 small{display:block;font-size:12px;letter-spacing:6px;color:var(--mut);margin-top:2px}
+h2{color:var(--gold2);margin:.3em 0;font-size:21px;overflow-wrap:break-word;font-family:"Noto Serif TC","PMingLiU",serif;letter-spacing:1px}
+h3{color:var(--blue);margin:.45em 0;font-size:18px}
+.dia{color:var(--gold);font-size:.75em;vertical-align:middle}
+button{background:linear-gradient(180deg,#33479c,#1c2a66 55%,#141f4e);color:#fff;border:2px solid var(--gold);padding:10px 14px;font-size:17px;cursor:pointer;border-radius:6px;margin:4px;min-height:48px;touch-action:manipulation;
+box-shadow:inset 0 1px 0 #ffffff55,inset 0 -3px 0 #0007,0 3px 8px #0009;text-shadow:0 1px 2px #000}
+button:hover{filter:brightness(1.18)}button:active{transform:translateY(1px);box-shadow:inset 0 2px 6px #000a}
+button:disabled{opacity:.4}
+button.primary{background:linear-gradient(180deg,#e8c65a,#b98a1d 55%,#8a6410);color:#241a02;font-weight:bold;text-shadow:0 1px 0 #ffe9a8}
+input,select,textarea{background:#0a1030;color:#fff;border:1px solid var(--line);padding:10px;font-size:17px;border-radius:6px;min-height:48px;max-width:100%;box-shadow:inset 0 2px 6px #000}
+main{position:relative;max-width:1180px;margin:auto;padding:12px;width:100%}
+.card{position:relative;background:linear-gradient(180deg,#171e4a,#0e1334);border:2px solid var(--line);outline:1px solid #000;outline-offset:-6px;border-radius:10px;padding:16px;margin:12px 0;box-shadow:0 10px 28px #000c,inset 0 1px 0 #ffffff22;overflow-wrap:break-word}
+.card::before,.card::after{content:"◆";position:absolute;color:var(--gold);font-size:12px;line-height:1}
+.card::before{top:6px;left:8px}.card::after{bottom:6px;right:8px}
 .grid{display:grid;grid-template-columns:1fr;gap:12px}
-.job{cursor:pointer;text-align:center}.job:active,.sel{border-color:#f3d27a;background:#1a2350}
-.face{font-size:56px;line-height:1.1}.small{font-size:15px;color:#b9c2e8}
+.job{cursor:pointer;text-align:center;padding-top:0;overflow:hidden}
+.job .portrait{margin:0 -16px 8px;padding:18px 8px 8px;background:
+ radial-gradient(150px 110px at 50% 30%,#ffffff2e,transparent 70%),
+ repeating-linear-gradient(90deg,#7a1f3d33 0 30px,#1f4d7a33 30px 60px,#2e6e4e33 60px 90px,#5b2a8633 90px 120px),
+ linear-gradient(180deg,#232c68,#10163c);border-bottom:2px solid var(--gold)}
+.job svg{width:104px;height:118px;filter:drop-shadow(0 8px 10px #000c)}
+.job:hover{border-color:var(--gold2)}
+.sel{border-color:var(--gold2);background:linear-gradient(180deg,#232c68,#141b48);box-shadow:0 0 0 2px var(--gold),0 0 26px #c9a22777}
+.stat{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:8px;font-size:14px;margin:5px 0;text-align:left}
+.stat .track{height:12px;background:#05071a;border:1px solid var(--gold);border-radius:6px;overflow:hidden}
+.stat .fill{height:100%;background:repeating-linear-gradient(45deg,#0003 0 6px,transparent 6px 12px),linear-gradient(90deg,#8a6410,var(--gold2))}
+.stat.hp .fill{background:repeating-linear-gradient(45deg,#0003 0 6px,transparent 6px 12px),linear-gradient(90deg,#7a1226,#e5484d)}
+.stat.atk .fill{background:repeating-linear-gradient(45deg,#0003 0 6px,transparent 6px 12px),linear-gradient(90deg,#1f4d7a,#7ab8ff)}
+.small{font-size:15px;color:var(--mut)}
 .map{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.room{min-height:120px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;font-size:18px;padding:10px}
-.locked{opacity:.45}.lit{border-color:#f3d27a;background:#23306b;box-shadow:0 0 18px #c9a22766}
-.bar{height:32px;background:#300;border:2px solid #c9a227;position:relative}.bar>div{height:100%;background:linear-gradient(90deg,#b00,#f44);transition:width .5s}
-.bar span{position:absolute;inset:0;text-align:center;font-weight:bold;text-shadow:1px 1px #000;line-height:28px}
-#clues{background:#0d1430;border-left:5px solid #c9a227;padding:10px 12px;min-height:48px;overflow-wrap:break-word}
+.room{min-height:132px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;font-size:18px;padding:12px 8px;gap:2px;
+background:linear-gradient(180deg,#1a2152,#0c1130)}
+.room svg{width:52px;height:52px;filter:drop-shadow(0 4px 6px #000)}
+.room:hover{border-color:var(--gold2)}
+.locked{opacity:.5;cursor:not-allowed;filter:grayscale(.6)}
+.lit{border-color:var(--gold2);background:radial-gradient(160px 100px at 50% 20%,#f3d27a44,transparent 70%),linear-gradient(180deg,#2a3474,#141b48);box-shadow:0 0 22px #c9a22788,inset 0 0 24px #f3d27a33}
+.lit svg{filter:drop-shadow(0 0 10px #f3d27a)}
+.bar{height:34px;background:linear-gradient(180deg,#2a0208,#12000a);border:2px solid var(--gold);border-radius:6px;position:relative;overflow:hidden;box-shadow:inset 0 3px 8px #000}
+.bar>div{height:100%;background:repeating-linear-gradient(45deg,#ffffff22 0 10px,transparent 10px 20px),linear-gradient(180deg,#ff7a7a,#c0273d 55%,#7a1226);transition:width .6s cubic-bezier(.2,.9,.3,1)}
+.bar span{position:absolute;inset:0;text-align:center;font-weight:bold;text-shadow:0 1px 3px #000;line-height:30px;letter-spacing:2px}
+#clues{background:#0a1030;border-left:5px solid var(--gold);padding:10px 12px;min-height:48px;overflow-wrap:break-word;border-radius:0 6px 6px 0}
 .eq{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.eq div{background:#0d1430;border:1px solid #5a6bb0;padding:10px;border-radius:6px;text-align:center;overflow-wrap:break-word}
-.hidden{display:none}.big{font-size:28px}.timer{font-size:22px;color:#9fd8ff;font-weight:bold}
-canvas{background:linear-gradient(#0a1030 60%,#1a1430);border:3px solid #c9a227;width:100%;height:auto;display:block;margin:auto;touch-action:none}
-textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:200px;background:#fff;border:2px solid #5a6bb0}
+.eq div{background:linear-gradient(180deg,#131a44,#0a0f2e);border:1px solid var(--line);padding:10px;border-radius:6px;text-align:center;overflow-wrap:break-word;box-shadow:inset 0 0 14px #0009}
+.eq .slot{font-size:13px;color:var(--gold);letter-spacing:3px}
+.hidden{display:none}.big{font-size:28px}.timer{font-size:22px;color:var(--blue);font-weight:bold;text-shadow:0 0 12px #7ab8ff88}
+canvas{border:3px double var(--gold);border-radius:6px;width:100%;height:auto;display:block;margin:auto;touch-action:none;box-shadow:0 12px 30px #000d;background:#0a0d2b}
+textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:200px;background:#fff;border:2px solid var(--line);border-radius:6px}
 @keyframes fall{to{transform:rotate(88deg) translateY(60px);opacity:.25}}
 .fallen{animation:fall 1.6s forwards}
-.kbd{background:#222;border:1px solid #888;padding:1px 8px;border-radius:4px;font-size:15px}
-#bossFace{font-size:84px}
+@keyframes bossIn{0%{transform:translateY(-46px) scale(1.25);opacity:0;filter:brightness(3)}60%{transform:translateY(6px) scale(.98);opacity:1}100%{transform:none}}
+@keyframes bossFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+#bossWrap{animation:bossIn .9s ease-out}
+#bossFace{width:190px;max-width:70vw;margin:auto;animation:bossFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 14px 18px #000)}
+#bossFace.hit{animation:shake .32s}
+.kbd{background:#1a1a2e;border:1px solid #888;border-bottom-width:3px;padding:1px 8px;border-radius:4px;font-size:15px}
 .touch{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
 .touch button{min-height:64px;font-size:20px;margin:0;user-select:none;-webkit-user-select:none}
 .touch .wide{grid-column:span 2}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.story{font-style:italic;color:#d8cfb2;border-left:3px solid #5b2a86;padding-left:12px}
+.motto{text-align:center;font-size:20px;color:var(--gold2);letter-spacing:1px}
 @media(min-width:700px){
- body{font-size:18px}h1{font-size:30px}h2{font-size:24px}
+ body{font-size:18px}h1{font-size:34px}h2{font-size:24px}
  .grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
  .map{grid-template-columns:repeat(3,1fr)}
  .eq{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
- .face{font-size:72px}.big{font-size:34px}main{padding:20px}
-}</style></head><body>
-<header><h1>🏰 月下網城</h1><div id="hud" class="small">序章・信使驛站 v0.1</div>
-<div><span class="timer" id="timer">00:00</span>
-<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></div></header>
+ .big{font-size:34px}main{padding:20px}.head-in{padding:16px 22px 66px}
+}
+</style></head><body>
+<header>
+<svg class="castle" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true">
+<circle cx="1055" cy="26" r="21" fill="#f3d27a"/><circle cx="1046" cy="20" r="18" fill="#0d1236"/>
+<g fill="#05060f">
+<path d="M0 90V58h70V40h16V26h10v14h14v18h60V34h14V18h10v16h14v24h90V48h50V30h14V14h10v16h14v18h70v10h80V38h16V22h10v16h16v20h90V50h60V32h14V16h10v16h14v18h80v8h90V40h16V24h10v16h16v18h80v32z"/>
+</g>
+<g fill="#f3d27a" opacity=".9">
+<rect x="96" y="48" width="7" height="11"/><rect x="238" y="42" width="7" height="11"/><rect x="430" y="56" width="7" height="11"/>
+<rect x="612" y="46" width="7" height="11"/><rect x="800" y="58" width="7" height="11"/><rect x="962" y="44" width="7" height="11"/>
+</g></svg>
+<div class="head-in"><h1>月下網城<small>序章・信使驛站</small></h1>
+<div><div id="hud" class="small">正式視覺第一版 v1.0</div>
+<span class="timer" id="timer">00:00</span>
+<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></div></div>
+<div class="glass-strip"></div></header>
 <main>
 <section id="scr-select">
-<h2>選角：選擇你的職業與外觀</h2>
+<h2><span class="dia">◆</span> 選角：選擇你的職業與外觀</h2>
 <div class="grid" id="jobs"></div>
 <div class="card"><h3>外觀（數值相同，隨時可換）</h3>
 <button onclick="pickGender('男版',this)">♂ 男版</button><button onclick="pickGender('女版',this)">♀ 女版</button>
 <p>班級 <input id="cls" value="112" size="6"> 座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></p>
-<button class="big" onclick="startGame()">進入城堡 ▶</button>
+<button class="big primary" onclick="startGame()">進入城堡 ▶</button>
 <button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
 </div></section>
 
 <section id="scr-main" class="hidden">
 <div class="card"><h2 id="charTitle"></h2><div class="eq" id="equip"></div>
-<p><button onclick="showMap()">🗺 城堡地圖</button><button onclick="showBoss()">👹 Boss：迷途信使</button>
+<p><button onclick="showMap()">城堡地圖</button><button onclick="showBoss()">Boss：迷途信使</button>
 <button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
 
-<div id="view-map"><h2>城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
+<div id="view-map"><h2><span class="dia">◆</span> 城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
 <p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。</p></div>
 
 <div id="view-room" class="hidden"></div>
 
-<div id="view-boss" class="hidden"><div class="card" style="text-align:center">
-<h2>👹 Boss：迷途信使</h2><div id="bossFace">📮</div>
+<div id="view-boss" class="hidden"><div class="card" style="text-align:center" id="bossWrap">
+<h2><span class="dia">◆</span> Boss：迷途信使</h2>
+<div id="bossFace"></div>
 <div class="bar"><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span></div>
 <p>階段一 全班猜測：每個「不同」的合理觀點扣10<br>
 <button onclick="bossHit(10,'階段一不同觀點')">不同觀點 -10</button></p>
@@ -81,12 +139,12 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 <p id="bossMsg"></p></div></div>
 
 <div class="grid">
-<div class="card"><h3>🎲 命運骰</h3><p class="big" id="diceOut">？</p>
+<div class="card"><h3>命運骰</h3><p class="big" id="diceOut">？</p>
 <button onclick="rollDice()">擲骰點人</button>
 <button onclick="summon()">召喚援軍</button>
 <button onclick="skipCard()">跳過卡</button>
 <p class="small">本堂不重複；被點到可回答、召喚援軍或用跳過卡。</p></div>
-<div class="card"><h3>⭐ EXP 發放</h3>
+<div class="card"><h3>EXP 發放</h3>
 座號 <input id="expSeat" type="number" style="width:90px"><br>
 <button onclick="addExp(2,'開口回答')">開口 +2</button>
 <button onclick="addExp(1,'說出理由')">理由 +1</button>
@@ -94,68 +152,84 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 <button onclick="addExp(2,'召喚援軍')">援軍 +2</button>
 <div id="expLog" class="small"></div></div>
 </div>
-<div class="card"><h3>🔎 線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
+<div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
 <input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button></div>
 </section>
 
 <section id="scr-battle" class="hidden"><div class="card">
-<h2>⚔ 戰鬥獎勵階段（限時3分鐘）</h2>
+<h2><span class="dia">◆</span> 戰鬥獎勵階段（限時3分鐘）</h2>
 <p><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">↑</span>/空白 跳躍 <span class="kbd">Z</span> 攻擊
-<button onclick="transform('狼')">🐺 狼衝刺</button><button onclick="transform('蝙蝠')">🦇 蝙蝠飛</button><button onclick="transform('霧')">🌫 霧穿牆</button>
+<button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠飛</button><button onclick="transform('霧')">霧穿牆</button>
 <button onclick="endBattle()">結束戰鬥回地圖</button></p>
 <p class="timer" id="battleTimer">03:00</p><canvas id="cv" width="960" height="360"></canvas>
 <div class="touch">
-<button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button><button id="tJump">⬆ 跳</button><button id="tAtk">⚔ 攻</button>
-<button class="wide" onclick="transform('狼')">🐺 狼衝刺</button><button onclick="transform('蝙蝠')">🦇 蝙蝠</button><button onclick="transform('霧')">🌫 霧</button>
+<button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button><button id="tJump">⬆ 跳</button><button id="tAtk">攻</button>
+<button class="wide" onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠</button><button onclick="transform('霧')">霧</button>
 </div>
 <p id="battleMsg" class="small"></p></div></section>
 
 <section id="scr-student" class="hidden"></section>
 </main>
 <script>
+const SVG_JOB={
+builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
+engineer:`<svg viewBox="0 0 120 130"><g fill="#c9a227"><circle cx="60" cy="34" r="24"/><g><rect x="55" y="2" width="10" height="14"/><rect x="55" y="52" width="10" height="14"/><rect x="28" y="29" width="14" height="10"/><rect x="78" y="29" width="14" height="10"/><rect x="36" y="10" width="10" height="14" transform="rotate(-45 41 17)"/><rect x="74" y="10" width="10" height="14" transform="rotate(45 79 17)"/></g></g><circle cx="60" cy="34" r="13" fill="#10163c"/><circle cx="60" cy="34" r="8" fill="#7ab8ff"/><path d="M28 122 V78 C28 64 42 58 60 58 C78 58 92 64 92 78 V122 Z" fill="#1f4d7a" stroke="#f3d27a" stroke-width="3"/><path d="M38 84 h44 M38 98 h44" stroke="#7ab8ff" stroke-width="4"/></svg>`,
+appraiser:`<svg viewBox="0 0 120 130"><path d="M14 58 C34 26 86 26 106 58 C86 90 34 90 14 58Z" fill="#2a1450" stroke="#f3d27a" stroke-width="4"/><circle cx="60" cy="58" r="21" fill="#7ab8ff"/><circle cx="60" cy="58" r="10" fill="#0a0d2b"/><circle cx="66" cy="51" r="4" fill="#fff"/><path d="M60 92 V124 M44 108 h32" stroke="#c9a227" stroke-width="6"/><path d="M30 104 l-12 18 M90 104 l12 18" stroke="#5b2a86" stroke-width="7"/></svg>`};
+const SVG_ROOM={
+"pro-01":`<svg viewBox="0 0 60 60"><path d="M14 56 V22 a16 16 0 0 1 32 0 V56" fill="#24306e" stroke="#f3d27a" stroke-width="3"/><path d="M30 8 V56" stroke="#c9a227" stroke-width="2"/><circle cx="24" cy="34" r="3" fill="#f3d27a"/><circle cx="36" cy="34" r="3" fill="#f3d27a"/></svg>`,
+"pro-02":`<svg viewBox="0 0 60 60"><rect x="7" y="15" width="46" height="32" rx="3" fill="#e9e2cf" stroke="#c9a227" stroke-width="3"/><path d="M8 17 L30 34 L52 17" fill="none" stroke="#7a1f3d" stroke-width="3"/><circle cx="30" cy="40" r="5" fill="#c0273d"/></svg>`,
+"pro-03":`<svg viewBox="0 0 60 60"><path d="M8 12 l14-5 16 5 14-5 v41 l-14 5-16-5-14 5z" fill="#d8cfb2" stroke="#c9a227" stroke-width="3"/><path d="M22 7v41M38 12v41" stroke="#8a7a4a" stroke-width="2"/><path d="M14 34 c8-10 14 4 22-6" fill="none" stroke="#c0273d" stroke-width="3" stroke-dasharray="4 3"/><circle cx="40" cy="24" r="4" fill="#c0273d"/></svg>`,
+"pro-04":`<svg viewBox="0 0 60 60"><rect x="10" y="8" width="40" height="44" rx="4" fill="#24306e" stroke="#f3d27a" stroke-width="3"/><path d="M10 22h40M10 36h40" stroke="#c9a227" stroke-width="2"/><circle cx="30" cy="15" r="4" fill="#e5484d"/><circle cx="30" cy="29" r="4" fill="#f3d27a"/><circle cx="30" cy="44" r="4" fill="#5ec98a"/></svg>`,
+"pro-05":`<svg viewBox="0 0 60 60"><path d="M14 6 h26 l8 10 v38 H14z" fill="#e9e2cf" stroke="#c9a227" stroke-width="3"/><path d="M18 22 l6-5 6 5 M18 34 l6-5 6 5" fill="none" stroke="#1f4d7a" stroke-width="3"/><path d="M36 44 h8 M36 50 h8" stroke="#7a1f3d" stroke-width="3"/></svg>`,
+locked:`<svg viewBox="0 0 60 60"><rect x="14" y="26" width="32" height="26" rx="4" fill="#2a2f4a" stroke="#8a93b8" stroke-width="3"/><path d="M21 26v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#8a93b8" stroke-width="4"/><circle cx="30" cy="38" r="4" fill="#f3d27a"/></svg>`,
+castle:`<svg viewBox="0 0 60 60"><path d="M10 54V26h8V14h6v8h12v-8h6v12h8v28z" fill="#1a2050" stroke="#f3d27a" stroke-width="3"/><path d="M25 54v-12a5 5 0 0 1 10 0v12" fill="#05060f"/><rect x="16" y="32" width="5" height="8" fill="#f3d27a"/><rect x="40" y="32" width="5" height="8" fill="#f3d27a"/></svg>`};
+const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L34 178 H166 L154 84 C158 48 142 12 100 12Z" fill="#1c1440" stroke="#c9a227" stroke-width="4"/><path d="M100 30 C74 30 62 54 64 80 C66 104 82 118 100 118 C118 118 134 104 136 80 C138 54 126 30 100 30Z" fill="#0a0718"/><circle cx="84" cy="76" r="6" fill="#ffdf6b"/><circle cx="116" cy="76" r="6" fill="#ffdf6b"/><path d="M84 98 q16 10 32 0" stroke="#8a93b8" stroke-width="3" fill="none"/><path d="M52 128 L148 160 L140 184 L46 152Z" fill="#5b3a1a" stroke="#c9a227" stroke-width="3"/><rect x="78" y="132" width="46" height="30" rx="3" transform="rotate(14 101 147)" fill="#e9e2cf" stroke="#7a1f3d" stroke-width="3"/><path d="M82 136 L102 152 L122 140" fill="none" stroke="#7a1f3d" stroke-width="3"/><path d="M40 70 l-22 44 M160 70 l22 44" stroke="#2a1c5e" stroke-width="14" stroke-linecap="round"/></svg>`;
 const JOBS={
- builder:{name:"建城師",icon:"🛡",role:"坦克・結構流",desc:"血厚防高，HTML/CSS專精，作品重結構與排版，新手友善。",weapon:"標記之劍",hp:160,atk:12,speed:3,crit:.05,cd:420},
- engineer:{name:"機關師",icon:"⚙",role:"連招・邏輯流",desc:"攻速最快、連招段數多，JS專精，上限高。",weapon:"機關咒文書",hp:110,atk:10,speed:4,crit:.12,cd:220},
- appraiser:{name:"鑑定師",icon:"🔍",role:"暴擊・AI流",desc:"血薄暴擊高、掉寶加成，AI＋行銷專精，玻璃大砲。",weapon:"鑑定之眼杖",hp:85,atk:14,speed:3.5,crit:.35,cd:340}};
+ builder:{name:"建城師",role:"坦克・結構流",desc:"血厚防高，HTML/CSS專精，作品重結構與排版，新手友善。",weapon:"標記之劍",hp:160,atk:12,speed:3,crit:.05,cd:420,color:"#3b5bdb",cape:"#7a1f3d"},
+ engineer:{name:"機關師",role:"連招・邏輯流",desc:"攻速最快、連招段數多，JS專精，上限高。",weapon:"機關咒文書",hp:110,atk:10,speed:4,crit:.12,cd:220,color:"#1f8a70",cape:"#1f4d7a"},
+ appraiser:{name:"鑑定師",role:"暴擊・AI流",desc:"血薄暴擊高、掉寶加成，AI＋行銷專精，玻璃大砲。",weapon:"鑑定之眼杖",hp:85,atk:14,speed:3.5,crit:.35,cd:340,color:"#7b3fd4",cape:"#2a1450"}};
 const ROOMS=[
-{id:"pro-01",name:"城門",icon:"🚪",topic:"規則說明",story:"斷線之夜之後，城裡的信使都迷路了。",q:"你每天用的 App 裡，哪一個最常向遠方要東西？",reveal:"城門規則：答錯不扣血、開口有經驗；被點到可召喚援軍或用跳過卡；Boss全班一起打；每堂結束前存檔。",basic:"分隊（每4人一隊），看分隊表，選好職業與外觀。",challenge:"幫小隊取一個隊名並說出理由。",hints:["先想你每天打開的第一個App","任何App都算對","說得出理由再加EXP"],motto:"答錯不扣血，開口有經驗。",drop:"稱號：見習建城師"},
-{id:"pro-02",name:"信使大廳",icon:"✉",topic:"用戶端與伺服器",story:"大廳裡的信件只有寄出，沒有回信。",q:"點外送時，哪一步像「請求」，哪一步像「回應」？",reveal:"瀏覽器送出請求，伺服器處理後回應；就像點餐與送餐。",basic:"人體網路演出：4人扮瀏覽器、DNS、伺服器、信差，用信封傳「請給我首頁」。",challenge:"加一個壞掉的伺服器，回傳500。",hints:["請求是主動要東西","回應是把東西送回來","比喻沒有標準答案"],motto:"瀏覽器問，伺服器答。",drop:"線索：信封"},
-{id:"pro-03",name:"地圖室",icon:"🗺",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
-{id:"pro-04",name:"分揀室",icon:"📮",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
-{id:"pro-05",name:"回信室",icon:"💌",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
+{id:"pro-01",name:"城門",topic:"規則說明",story:"斷線之夜之後，城裡的信使都迷路了。",q:"你每天用的 App 裡，哪一個最常向遠方要東西？",reveal:"城門規則：答錯不扣血、開口有經驗；被點到可召喚援軍或用跳過卡；Boss全班一起打；每堂結束前存檔。",basic:"分隊（每4人一隊），看分隊表，選好職業與外觀。",challenge:"幫小隊取一個隊名並說出理由。",hints:["先想你每天打開的第一個App","任何App都算對","說得出理由再加EXP"],motto:"答錯不扣血，開口有經驗。",drop:"稱號：見習建城師"},
+{id:"pro-02",name:"信使大廳",topic:"用戶端與伺服器",story:"大廳裡的信件只有寄出，沒有回信。",q:"點外送時，哪一步像「請求」，哪一步像「回應」？",reveal:"瀏覽器送出請求，伺服器處理後回應；就像點餐與送餐。",basic:"人體網路演出：4人扮瀏覽器、DNS、伺服器、信差，用信封傳「請給我首頁」。",challenge:"加一個壞掉的伺服器，回傳500。",hints:["請求是主動要東西","回應是把東西送回來","比喻沒有標準答案"],motto:"瀏覽器問，伺服器答。",drop:"線索：信封"},
+{id:"pro-03",name:"地圖室",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
+{id:"pro-04",name:"分揀室",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
+{id:"pro-05",name:"回信室",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
 let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[]};
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
 const $=id=>document.getElementById(id);
 function save(){localStorage.setItem("wangcheng",JSON.stringify(S))}
-function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="face">${j.icon}</div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：${j.weapon}<br>HP ${j.hp}・攻擊 ${j.atk}・暴擊 ${Math.round(j.crit*100)}%</p></div>`).join("")}
+function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.round(val/max*100)}%"></div></div><b>${show}</b></div>`}
+function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="portrait">${SVG_JOB[k]}</div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：<b>${j.weapon}</b></p>${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,14,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}</div>`).join("")}
 function pickJob(k){pickedJob=k;renderJobs()}
 function pickGender(g,btn){pickedGender=g;document.querySelectorAll("#scr-select button").forEach(b=>b.style.outline="");btn.style.outline="3px solid #f3d27a"}
 function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;save();showMain()}
 function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
 function showMain(){$("scr-select").classList.add("hidden");$("scr-main").classList.remove("hidden");
- const j=JOBS[S.job];$("charTitle").textContent=`${j.icon} ${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
+ const j=JOBS[S.job];$("charTitle").textContent=`${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
- $("equip").innerHTML=equipList().map(e=>`<div>${e[0]}<br><b>${e[1]}</b></div>`).join("");
+ $("equip").innerHTML=equipList().map(e=>`<div><div class="slot">${e[0]}</div><b>${e[1]}</b></div>`).join("");
  renderMap();renderClues();renderExp()}
 function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
  const open=i===0||S.lit.includes(ROOMS[i-1].id);const lit=S.lit.includes(r.id);
- return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}"><div style="font-size:40px">${open?r.icon:'🔒'}</div>${r.name}<span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
- +`<div class="card room locked"><div style="font-size:40px">🏰</div>石骨迴廊<span class="small">HTML・需信使之印</span></div>`}
+ return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}">${open?SVG_ROOM[r.id]:SVG_ROOM.locked}<b>${r.name}</b><span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
+ +`<div class="card room locked">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">HTML・需信使之印</span></div>`}
 function showMap(){$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");renderMap()}
-function showBoss(){$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");bossUI()}
+function showBoss(){$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");
+ const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";bossUI()}
 function openRoom(id){currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
  $("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-room").classList.remove("hidden");
- $("view-room").innerHTML=`<div class="card"><h2>${r.icon} ${r.name}｜${r.topic}</h2>
- <p>📖 ${r.story}</p><h3>❓ 猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
+ $("view-room").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜${r.topic}</h2>
+ <p class="story">${r.story}</p><h3>猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
  <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
- <p class="hidden">💡 ${r.reveal}</p>
- <h3>🛠 房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
+ <p class="hidden">揭曉：${r.reveal}</p>
+ <h3>房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
  <button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button>
- <p id="hintOut"></p><h3>口訣</h3><p>「${r.motto}」</p>
+ <p id="hintOut"></p><p class="motto">「${r.motto}」</p>
  <p>掉落：${r.drop}</p>
- <button onclick="finishRoom(false)">完成房間（問答闖關）</button>
- <button onclick="finishRoom(true)">完成並進戰鬥獎勵 ⚔</button>
- <button onclick="showMap()">回地圖</button></div>`}
+ <button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
+ <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button>
+ <button onclick="showMap()">回地圖</button></div>`;
+ $("view-room").scrollIntoView({behavior:"smooth"})}
 function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
 function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();showMain();
  if(battle)startBattle();else showMap()}
@@ -163,7 +237,7 @@ function rollDice(){const min=+$("seatMin").value,max=+$("seatMax").value;
  let pool=[];for(let i=min;i<=max;i++)if(!S.used.includes(i))pool.push(i);
  if(!pool.length){$("diceOut").textContent="全班都點過了，重置";S.used=[];save();return}
  const n=pool[Math.floor(Math.random()*pool.length)];S.used.push(n);save();
- $("diceOut").textContent="🎲 "+n+" 號";$("expSeat").value=n}
+ $("diceOut").textContent=n+" 號";$("expSeat").value=n}
 function summon(){$("diceOut").textContent+=" ＋援軍一位，兩人各+2 EXP"}
 function skipCard(){$("diceOut").textContent+="（使用跳過卡，不扣分）"}
 function addExp(n,why){const seat=$("expSeat").value;if(!seat){alert("先填座號");return}
@@ -173,8 +247,9 @@ function addClue(){const v=$("clueIn").value.trim();if(!v)return;S.clues.push(v)
 function renderClues(){$("clues").innerHTML=S.clues.map(c=>"• "+c).join("<br>")||"（空）"}
 function bossUI(){$("bossHpBar").style.width=Math.max(0,S.boss)+"%";$("bossHpText").textContent=`HP ${Math.max(0,S.boss)} / 100`}
 function bossHit(n,why){S.boss=Math.max(0,S.boss-n);save();bossUI();
+ const f=$("bossFace");f.classList.remove("hit");void f.offsetWidth;f.classList.add("hit");
  $("bossMsg").textContent=why+"，Boss -"+n+" HP";
- if(S.boss<=0){$("bossFace").classList.add("fallen");$("bossMsg").innerHTML="🎉 Boss倒下！掉落遺物「信使之印」，石骨迴廊大門開啟！全班取得稱號。"}}
+ if(S.boss<=0){f.classList.add("fallen");$("bossMsg").innerHTML="Boss倒下！掉落遺物「信使之印」，石骨迴廊大門開啟！全班取得稱號。"}}
 function bossSubmit(){const r=Math.min(100,Math.max(0,+$("submitRate").value||0));bossHit(Math.round(S.boss*r/100),"階段三繳交率"+r+"%")}
 function timerStart(sec){timerStop();let t=sec;const tick=()=>{$("timer").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");if(t--<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
 function timerStop(){if(timerInt)clearInterval(timerInt)}
@@ -184,12 +259,13 @@ function exportCSV(){let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.ma
 function importCSV(){$("csvFile").click()}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{alert("已讀取CSV（"+t.split("\n").length+"行），正式版將寫入Sheets存檔。")})};
 function resetAll(){if(confirm("確定重置進度？")){localStorage.removeItem("wangcheng");location.reload()}}
+$("bossFace").innerHTML=SVG_BOSS;
 /* 學生模式 */
 const params=new URLSearchParams(location.search);
 if(params.get("mode")==="student"){
  const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
  $("scr-select").classList.add("hidden");$("scr-student").classList.remove("hidden");
- $("scr-student").innerHTML=`<div class="card"><h2>${r.icon} ${r.name}｜學生模式</h2>
+ $("scr-student").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜學生模式</h2>
  <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
  <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
  <button onclick="document.getElementById('sh').textContent='${r.hints[1]}'">提示二</button>
@@ -197,7 +273,7 @@ if(params.get("mode")==="student"){
  <p id="sh"></p><h3>HTML 沙盒</h3>
  <textarea id="code"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
  <iframe id="prev"></iframe><br>
- <button onclick="dl()">下載我的作品 .html</button></div>`;
+ <button class="primary" onclick="dl()">下載我的作品 .html</button></div>`;
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
  window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
 }else{renderJobs()}
@@ -205,7 +281,7 @@ if(params.get("mode")==="student"){
 let B=null,keys={},battleInt=null;
 function startBattle(){const j=JOBS[S.job];
  $("scr-main").classList.add("hidden");$("scr-battle").classList.remove("hidden");
- B={x:80,y:280,vy:0,hp:j.hp,maxhp:j.hp,face:1,lastAtk:0,form:"人",formUntil:0,
+ B={x:80,y:280,vy:0,hp:j.hp,maxhp:j.hp,face:1,lastAtk:0,form:"人",formUntil:0,walk:0,
     mobs:[{x:520,hp:40,dir:-1},{x:760,hp:40,dir:1}],candles:[{x:340,on:true},{x:640,on:true}],dmg:[],hearts:0,kills:0,cam:0};
  let t=180;$("battleMsg").textContent=`${j.name} HP ${j.hp} 攻擊 ${j.atk} 暴擊 ${Math.round(j.crit*100)}%。打骷髏、打破燭台掉愛心。`;
  battleInt=setInterval(()=>{t--;$("battleTimer").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");if(t<=0)endBattle()},1000);
@@ -217,29 +293,130 @@ function endBattle(){if(battleInt)clearInterval(battleInt);B=null;
  $("scr-battle").classList.add("hidden");$("scr-main").classList.remove("hidden");showMain();showMap()}
 addEventListener("keydown",e=>{keys[e.key]=true;if(B&&["ArrowUp","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault()});
 addEventListener("keyup",e=>keys[e.key]=false);
+function px(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function drawBG(c,cam,now){
+ const g=c.createLinearGradient(0,0,0,360);g.addColorStop(0,"#141a44");g.addColorStop(.65,"#0d1130");g.addColorStop(1,"#1a1230");
+ c.fillStyle=g;c.fillRect(0,0,960,360);
+ /* 彩繪玻璃拱窗（視差慢） */
+ const cols=["#7a1f3d","#1f4d7a","#2e6e4e","#5b2a86"];
+ for(let i=-1;i<6;i++){const wx=i*220-(cam*.45%220)+40;
+  c.beginPath();c.moveTo(wx,210);c.lineTo(wx,86);c.quadraticCurveTo(wx+45,26,wx+90,86);c.lineTo(wx+90,210);c.closePath();
+  c.fillStyle="#0a0d2b";c.fill();c.strokeStyle="#c9a227";c.lineWidth=3;c.stroke();
+  c.save();c.clip();
+  for(let r=0;r<4;r++)for(let q=0;q<3;q++){c.fillStyle=cols[(i+r+q+8)%4]+"cc";c.fillRect(wx+q*30,44+r*42,30,42)}
+  c.fillStyle="#f3d27a55";c.beginPath();c.arc(wx+45,96,17,0,7);c.fill();
+  c.restore();
+  c.strokeStyle="#000a";c.lineWidth=2;c.beginPath();c.moveTo(wx+30,40);c.lineTo(wx+30,210);c.moveTo(wx+60,40);c.lineTo(wx+60,210);c.stroke()}
+ /* 月光 */
+ const mg=c.createRadialGradient(830,52,6,830,52,120);mg.addColorStop(0,"#f3d27a66");mg.addColorStop(1,"transparent");
+ c.fillStyle=mg;c.fillRect(680,0,280,220);c.fillStyle="#f3d27a";c.beginPath();c.arc(830,52,24,0,7);c.fill();
+ c.fillStyle="#141a44";c.beginPath();c.arc(820,45,21,0,7);c.fill();
+ /* 柱子（視差快） */
+ for(let i=-1;i<5;i++){const pxX=i*300-(cam%300)+10;
+  const pg=c.createLinearGradient(pxX,0,pxX+54,0);pg.addColorStop(0,"#05060f");pg.addColorStop(.5,"#2c3468");pg.addColorStop(1,"#05060f");
+  c.fillStyle=pg;c.fillRect(pxX,0,54,322);
+  c.fillStyle="#c9a227";c.fillRect(pxX-5,34,64,10);c.fillRect(pxX-5,292,64,10);
+  c.fillStyle="#0007";c.fillRect(pxX+12,44,5,248);c.fillRect(pxX+36,44,5,248)}
+ /* 地板 */
+ c.fillStyle="#241a3d";c.fillRect(0,320,960,40);
+ for(let i=-1;i<13;i++){const fx=i*90-(cam%90);c.fillStyle=i%2?"#2e2150":"#1d1536";c.fillRect(fx,322,88,36)}
+ c.fillStyle="#c9a227";c.fillRect(0,318,960,3);
+ /* 燭光暈 */
+ B.candles.forEach(cd=>{if(!cd.on)return;const cx=cd.x-cam;
+  const fl=1+Math.sin(now/90+cd.x)*.12;
+  const cg=c.createRadialGradient(cx,282,4,cx,282,74*fl);cg.addColorStop(0,"#ffb84d88");cg.addColorStop(1,"transparent");
+  c.fillStyle=cg;c.fillRect(cx-80,200,160,140)})}
+function drawCandle(c,x,now){
+ px(c,x-14,306,28,6,"#8a6410");px(c,x-3,282,6,26,"#3a2a1a");
+ px(c,x-7,262,14,22,"#e9e2cf");px(c,x-7,262,4,22,"#cbbfa0");
+ const fl=Math.sin(now/80+x)*2;
+ c.fillStyle="#ffb84d";c.beginPath();c.ellipse(x+fl*.4,252,6,11+fl,0,0,7);c.fill();
+ c.fillStyle="#fff3c4";c.beginPath();c.ellipse(x+fl*.4,256,3,6,0,0,7);c.fill()}
+function drawSkeleton(c,m,cam,now){
+ const x=m.x-cam,step=Math.sin(now/130+m.x)*5;
+ px(c,x-14,296+Math.max(0,step),9,24,"#d8d2c0");px(c,x+6,296+Math.max(0,-step),9,24,"#c9c2ae");
+ px(c,x-16,262,34,36,"#e4ddca");px(c,x-16,272,34,4,"#8a8474");px(c,x-16,282,34,4,"#8a8474");
+ px(c,x-15,226,32,32,"#efe9d8");px(c,x-15,250,32,8,"#d8d2c0");
+ px(c,x-9,238,8,10,"#0a0718");px(c,x+4,238,8,10,"#0a0718");
+ px(c,x-7,241,3,3,"#ffdf6b");px(c,x+6,241,3,3,"#ffdf6b");
+ px(c,x-6,252,3,6,"#8a8474");px(c,x,252,3,6,"#8a8474");px(c,x+6,252,3,6,"#8a8474");
+ const dir=m.dir;px(c,x+dir*16,266,8,26,"#d8d2c0");
+ c.strokeStyle="#cfd8ff";c.lineWidth=5;c.beginPath();c.moveTo(x+dir*22,288);c.lineTo(x+dir*44,258);c.stroke();
+ c.fillStyle="#900";c.fillRect(x-18,214,40,7);c.fillStyle="#f44";c.fillRect(x-18,214,40*Math.max(0,m.hp)/40,7)}
+function drawHero(c,now){
+ const j=JOBS[S.job],x=B.x-B.cam,y=B.y,dir=B.face;
+ const bob=B.y>=280&&Math.abs(B.walk)>0?Math.abs(Math.sin(B.walk))*3:0;
+ const top=y-24-bob;
+ if(B.form==="狼"){
+  px(c,x-30,top+34,52,20,"#4a4a66");px(c,x+dir*18,top+24,24,18,"#5a5a7a");
+  px(c,x+dir*36,top+32,12,8,"#3a3a52");px(c,x+dir*24,top+16,7,12,"#4a4a66");
+  px(c,x+dir*28,top+30,4,4,"#ffdf6b");
+  px(c,x-24,top+52,9,14,"#3a3a52");px(c,x+12,top+52,9,14,"#3a3a52");
+  px(c,x-dir*40,top+28,16,7,"#5a5a7a");return}
+ if(B.form==="蝙蝠"){
+  const flap=Math.sin(now/70)*14;
+  c.fillStyle="#2a1c5e";
+  c.beginPath();c.moveTo(x,top+30);c.lineTo(x-46,top+8-flap);c.lineTo(x-30,top+34);c.lineTo(x-44,top+40-flap);c.lineTo(x,top+44);c.closePath();c.fill();
+  c.beginPath();c.moveTo(x,top+30);c.lineTo(x+46,top+8-flap);c.lineTo(x+30,top+34);c.lineTo(x+44,top+40-flap);c.lineTo(x,top+44);c.closePath();c.fill();
+  px(c,x-11,top+20,22,26,"#3a2a7a");px(c,x-8,top+8,6,12,"#3a2a7a");px(c,x+3,top+8,6,12,"#3a2a7a");
+  px(c,x-6,top+28,4,4,"#ffdf6b");px(c,x+3,top+28,4,4,"#ffdf6b");return}
+ c.save();if(B.form==="霧")c.globalAlpha=.45;
+ /* 斗篷 */
+ c.fillStyle=j.cape;c.beginPath();c.moveTo(x-dir*6,top+16);
+ c.quadraticCurveTo(x-dir*36,top+34+Math.sin(now/160)*4,x-dir*26,y+40);
+ c.lineTo(x+dir*4,y+40);c.closePath();c.fill();
+ /* 腿 */
+ const step=B.y>=280?Math.sin(B.walk)*7:5;
+ px(c,x-13,top+46+Math.max(0,step)*.4,10,18,"#1c2148");px(c,x+4,top+46+Math.max(0,-step)*.4,10,18,"#232a5c");
+ px(c,x-15,y+34,14,6,"#3a2a1a");px(c,x+3,y+34,14,6,"#3a2a1a");
+ /* 身體盔甲 */
+ px(c,x-15,top+16,30,34,j.color);px(c,x-15,top+16,30,7,"#ffffff33");
+ px(c,x-3,top+16,6,34,"#c9a227");px(c,x-15,top+42,30,6,"#5b3a1a");
+ /* 頭與頭髮（男女外觀） */
+ px(c,x-11,top-8,22,24,"#e8c39a");
+ if(S.gender==="女版"){px(c,x-14,top-12,28,12,"#6e3a1e");px(c,x-14,top-4,7,34,"#6e3a1e");px(c,x+7,top-4,7,26,"#5c2f16")}
+ else{px(c,x-12,top-12,24,10,"#241a2e");px(c,x-12,top-4,5,10,"#241a2e")}
+ px(c,x+dir*4,top+2,4,5,"#14101e");
+ /* 武器揮擊 */
+ const swing=now-B.lastAtk<190;
+ c.strokeStyle="#e8eeff";c.lineWidth=6;c.lineCap="round";c.beginPath();
+ if(swing){c.arc(x+dir*16,top+30,44,dir>0?-1.5:Math.PI-1.1,dir>0?.7:Math.PI+1.9,dir<0);c.stroke();
+  c.strokeStyle="#7ab8ff88";c.lineWidth=12;c.stroke()}
+ else{c.moveTo(x+dir*16,top+38);c.lineTo(x+dir*38,top+12);c.stroke()}
+ px(c,x+dir*12,top+34,10,6,"#c9a227");
+ c.restore()}
+function drawHeart(c,x,y,s){c.fillStyle="#e5484d";c.beginPath();
+ c.moveTo(x,y+s);c.bezierCurveTo(x-s*1.4,y-s*.2,x-s*.6,y-s*1.2,x,y-s*.4);
+ c.bezierCurveTo(x+s*.6,y-s*1.2,x+s*1.4,y-s*.2,x,y+s);c.fill()}
 function battleLoop(){if(!B)return;const cv=$("cv"),c=cv.getContext("2d"),j=JOBS[S.job],now=Date.now();
  if(B.form!=="人"&&now>B.formUntil)B.form="人";
- const sp=j.speed*(B.form==="狼"?2:1);
- if(keys.ArrowLeft){B.x-=sp;B.face=-1} if(keys.ArrowRight){B.x+=sp;B.face=1}
+ const sp=j.speed*(B.form==="狼"?2:1);let moving=false;
+ if(keys.ArrowLeft){B.x-=sp;B.face=-1;moving=true} if(keys.ArrowRight){B.x+=sp;B.face=1;moving=true}
+ B.walk=moving?B.walk+.32:0;
  if((keys.ArrowUp||keys[" "])&&B.y>=280)B.vy=B.form==="蝙蝠"?-15:-12;
  B.vy+=0.7;B.y+=B.vy;if(B.y>280){B.y=280;B.vy=0}
  B.x=Math.max(20,Math.min(1500,B.x));B.cam=Math.max(0,Math.min(600,B.x-300));
  if((keys.z||keys.Z)&&now-B.lastAtk>j.cd){B.lastAtk=now;
-  B.mobs.forEach(m=>{if(m.hp>0&&Math.abs(m.x-B.x)<85){const crit=Math.random()<j.crit;const d=Math.round(j.atk*(crit?2:1)*(0.8+Math.random()*0.5));m.hp-=d;B.dmg.push({x:m.x,y:210,t:now,txt:(crit?"暴擊 ":"")+d});if(m.hp<=0)B.kills++}});
-  B.candles.forEach(cd=>{if(cd.on&&Math.abs(cd.x-B.x)<70){cd.on=false;B.hearts++;B.hp=Math.min(B.maxhp,B.hp+20);B.dmg.push({x:cd.x,y:230,t:now,txt:"❤+20"})}})}
+  B.mobs.forEach(m=>{if(m.hp>0&&Math.abs(m.x-B.x)<85){const crit=Math.random()<j.crit;const d=Math.round(j.atk*(crit?2:1)*(0.8+Math.random()*0.5));m.hp-=d;B.dmg.push({x:m.x,y:210,t:now,txt:(crit?"暴擊 ":"")+d,crit});if(m.hp<=0)B.kills++}});
+  B.candles.forEach(cd=>{if(cd.on&&Math.abs(cd.x-B.x)<70){cd.on=false;B.hearts++;B.hp=Math.min(B.maxhp,B.hp+20);B.dmg.push({x:cd.x,y:230,t:now,txt:"+20",heart:true})}})}
  B.mobs.forEach(m=>{if(m.hp<=0)return;m.x+=m.dir*1.2;if(m.x<300||m.x>1450)m.dir*=-1;
-  if(Math.abs(m.x-B.x)<45&&B.form!=="霧"&&now-(B.lastHurt||0)>900){B.lastHurt=now;B.hp-=8;B.dmg.push({x:B.x,y:B.y-70,t:now,txt:"-8"})}});
- c.clearRect(0,0,960,360);
- c.fillStyle="#f3d27a";for(let i=0;i<8;i++){const wx=i*220-B.cam%220;c.fillRect(wx,40,90,150);c.fillStyle="#7ab8ff";c.fillRect(wx+8,48,74,134);c.fillStyle="#f3d27a"}
- c.fillStyle="#241a3d";c.fillRect(0,320,960,40);c.fillStyle="#c9a227";c.fillRect(0,318,960,3);
- c.font="44px serif";B.candles.forEach(cd=>{if(cd.on)c.fillText("🕯",cd.x-B.cam,315)});
- B.mobs.forEach(m=>{if(m.hp>0){c.fillText("💀",m.x-B.cam,315);c.fillStyle="#900";c.fillRect(m.x-B.cam,255,44,7);c.fillStyle="#f44";c.fillRect(m.x-B.cam,255,44*Math.max(0,m.hp)/40,7);c.fillStyle="#fff"}});
- const icon=B.form==="狼"?"🐺":B.form==="蝙蝠"?"🦇":B.form==="霧"?"🌫":j.icon;
- c.font="56px serif";c.fillText(icon,B.x-B.cam-24,B.y+40);
+  if(Math.abs(m.x-B.x)<45&&B.form!=="霧"&&now-(B.lastHurt||0)>900){B.lastHurt=now;B.hp-=8;B.dmg.push({x:B.x,y:B.y-70,t:now,txt:"-8",hurt:true})}});
+ drawBG(c,B.cam,now);
+ B.candles.forEach(cd=>{if(cd.on)drawCandle(c,cd.x-B.cam,now)});
+ B.mobs.forEach(m=>{if(m.hp>0)drawSkeleton(c,m,B.cam,now)});
+ drawHero(c,now);
  c.font="bold 24px sans-serif";B.dmg=B.dmg.filter(d=>now-d.t<900);
- B.dmg.forEach(d=>{c.fillStyle="#ffe27a";c.fillText(d.txt,d.x-B.cam,d.y-(now-d.t)/18)});
- c.fillStyle="#fff";c.font="22px sans-serif";
- c.fillText(`HP ${Math.max(0,B.hp)}/${B.maxhp}　擊殺 ${B.kills}　愛心 ${B.hearts}　形態 ${B.form}`,16,30);
+ B.dmg.forEach(d=>{const dy=d.y-(now-d.t)/18;
+  if(d.heart)drawHeart(c,d.x-B.cam-16,dy,11);
+  c.fillStyle=d.hurt?"#ff8a8a":d.crit?"#ffb84d":"#ffe27a";
+  c.strokeStyle="#000";c.lineWidth=4;c.strokeText(d.txt,d.x-B.cam+(d.heart?2:-10),dy);c.fillText(d.txt,d.x-B.cam+(d.heart?2:-10),dy)});
+ /* HUD */
+ c.fillStyle="#000a";c.fillRect(10,10,430,40);c.strokeStyle="#c9a227";c.lineWidth=2;c.strokeRect(10,10,430,40);
+ c.fillStyle="#3a0a12";c.fillRect(18,24,180,14);
+ const hg=c.createLinearGradient(18,0,198,0);hg.addColorStop(0,"#c0273d");hg.addColorStop(1,"#ff7a7a");
+ c.fillStyle=hg;c.fillRect(18,24,180*Math.max(0,B.hp)/B.maxhp,14);
+ c.fillStyle="#fff";c.font="bold 19px sans-serif";
+ c.fillText(`HP ${Math.max(0,B.hp)}/${B.maxhp}  擊殺 ${B.kills}  形態 ${B.form}`,206,37);
  if(B.hp<=0){$("battleMsg").textContent="倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。";setTimeout(endBattle,1500);return}
  requestAnimationFrame(battleLoop)}
 
