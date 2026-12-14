@@ -12,8 +12,8 @@
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (!hadController || reloading) return;
       try {
-        if (sessionStorage.getItem("yuexia-sw-reloaded-v3")) return;
-        sessionStorage.setItem("yuexia-sw-reloaded-v3", "1");
+        if (sessionStorage.getItem("yuexia-sw-reloaded-v4")) return;
+        sessionStorage.setItem("yuexia-sw-reloaded-v4", "1");
       } catch (e) { /* sessionStorage 不可用時靠 reloading 旗標防迴圈 */ }
       reloading = true;
       window.location.reload();

@@ -44,21 +44,21 @@ function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
 function hasSave(){try{const o=JSON.parse(localStorage.getItem("wangcheng")||"null");return !!(o&&(o.started||(o.lit&&o.lit.length)))}catch(e){return false}}
 function refreshTitle(){$("btnContinue").disabled=!hasSave();
  $("btnContinue").textContent=hasSave()?`繼續冒險（${JOBS[S.job].name}・已點亮 ${S.lit.length}/5 房）`:"繼續冒險（尚無存檔）"}
-function showTitle(){setBg("title");["scr-select","scr-game","scr-main"].forEach(id=>$(id).classList.add("hidden"));
- $("scr-title").classList.remove("hidden");$("topbar").classList.add("hidden");refreshTitle()}
+const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
+function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
+function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function backToTitle(){if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
-function showSelect(){setBg("select");$("scr-title").classList.add("hidden");$("scr-select").classList.remove("hidden");
+function showSelect(){setBg("select");showScreen("scr-select");
  $("topbar").classList.add("hidden");pickedJob=S.job;pickedGender=S.gender;$("cls").value=S.cls||"112";renderJobs();renderPreview()}
 function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;S.started=true;S.posX=120;save();enterExplore(true)}
 function continueGame(){if(!hasSave())return;enterExplore()}
-function enterExplore(force){setBg("battle");$("scr-title").classList.add("hidden");$("scr-select").classList.add("hidden");
- $("scr-main").classList.add("hidden");$("scr-game").classList.remove("hidden");$("topbar").classList.add("hidden");
+function enterExplore(force){setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
  refreshChar();startExplore(force)}
 function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
 function refreshChar(){const j=JOBS[S.job];
  $("gameHud").textContent=`${j.name}（${S.gender}）・${S.cls}班・已點亮 ${S.lit.length}/5 房・Boss HP ${S.boss}`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`}
-function showMain(){$("scr-main").classList.remove("hidden");$("topbar").classList.remove("hidden");
+function showMain(){showScreen("scr-main");$("topbar").classList.remove("hidden");
  const j=JOBS[S.job];$("charTitle").textContent=`${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
  $("equip").innerHTML=equipList().map(e=>`<div><div class="slot">${e[0]}</div><b>${e[1]}</b></div>`).join("");
@@ -74,7 +74,7 @@ function openTools(view){pauseExplore();showMain();
  $("view-tools").classList.toggle("hidden",view!=="tools");
  $("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");
  if(view==="map"){setBg("map");renderMap()}}
-function closeTools(){$("scr-main").classList.add("hidden");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar()}
+function closeTools(){showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){pauseExplore();showMain();setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
 function showBoss(){pauseExplore();showMain();setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";bossUI()}
@@ -126,7 +126,7 @@ $("bossFace").innerHTML=SVG_BOSS;
 const params=new URLSearchParams(location.search);
 if(params.get("mode")==="student"){
  const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
- setBg("room");$("scr-title").classList.add("hidden");$("topbar").classList.remove("hidden");$("scr-student").classList.remove("hidden");
+ setBg("room");showScreen("scr-student");$("topbar").classList.remove("hidden");
  $("scr-student").innerHTML=`<div class="card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜學生模式</h2>
  <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
  <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
@@ -186,7 +186,7 @@ function startExplore(force){
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多骷髏＋Boss 守衛），結束回探索 */
 function startBattle(){
-  $("scr-main").classList.add("hidden");$("scr-game").classList.remove("hidden");$("topbar").classList.add("hidden");setBg("battle");
+  showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
   if(typeof Phaser==="undefined"||!phaserGame){startExplore();return}
   battleActive=true;$("battleTimer").textContent="03:00";
   phaserGame.scene.start("Explore",sceneData("battle"));

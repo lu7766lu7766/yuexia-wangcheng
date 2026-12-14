@@ -1,16 +1,16 @@
 /* 月下網城 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v3";
+const CACHE_VERSION = "yuexia-v4";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
 const PHASER_CDN = "https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js";
 const PRECACHE = [
   "./",
-  "index.html?v=3",
-  "style.css?v=3",
-  "game.js?v=3",
-  "pwa.js?v=3",
-  "manifest.webmanifest?v=3",
+  "index.html?v=4",
+  "style.css?v=4",
+  "game.js?v=4",
+  "pwa.js?v=4",
+  "manifest.webmanifest?v=4",
   "assets/bg2/boss-clean.webp",
   "assets/bg2/corridor-far.webp",
   "assets/bg2/corridor-fore.png",
@@ -123,17 +123,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html?v=3", fresh.clone());
+        cache.put("index.html?v=4", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=3")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=4")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=3 仍命中舊快取），離線才退回快取
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=4 仍命中舊快取），離線才退回快取
   if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
