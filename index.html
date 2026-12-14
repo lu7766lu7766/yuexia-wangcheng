@@ -4,7 +4,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="月下網城">
+<meta name="theme-color" content="#070b1e">
+<meta name="description" content="惡魔城式探索課程遊戲：序章・信使驛站">
 <title>月下網城｜序章・信使驛站</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-bg="title">
@@ -30,7 +36,38 @@
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
   <button onclick="document.getElementById('studentMenu').classList.toggle('hidden')">學生模式</button>
   <button onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg> 全螢幕</button>
+  <button id="btnInstall" onclick="showInstallHelp()">加入主畫面（全螢幕遊玩）</button>
  </nav>
+ <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+  <div class="install-card">
+   <h2 id="installTitle">加入主畫面，滿版遊玩</h2>
+   <p class="small">手機瀏覽器的工具列會吃掉橫向畫面。把《月下網城》加入主畫面後，從圖示開啟就是全螢幕橫向、沒有工具列，還能離線玩。</p>
+   <div id="installIOS" class="hidden">
+    <p><b>iPhone／iPad（Safari）</b></p>
+    <ol>
+     <li>點 Safari 下方（或上方）的「分享」按鈕（方框加向上箭頭）</li>
+     <li>往下滑，點「加入主畫面」</li>
+     <li>點右上角「加入」，回到主畫面點「月下網城」圖示開啟</li>
+    </ol>
+    <p class="small">注意：要用 Safari 開這個頁面才有「加入主畫面」；從其他 App 內建瀏覽器開啟時，先複製網址到 Safari。</p>
+   </div>
+   <div id="installAndroid" class="hidden">
+    <p><b>Android（Chrome）</b></p>
+    <ol>
+     <li>點右上角「⋮」選單</li>
+     <li>點「安裝應用程式」或「加入主畫面」</li>
+     <li>確認安裝後，從主畫面點「月下網城」圖示開啟</li>
+    </ol>
+   </div>
+   <div id="installGeneric" class="hidden">
+    <p>在瀏覽器選單裡找「安裝應用程式」或「加入主畫面」，安裝後從主畫面圖示開啟即可全螢幕橫向遊玩。</p>
+   </div>
+   <p>
+    <button id="btnInstallNative" class="primary hidden" onclick="installNative()">立即安裝</button>
+    <button onclick="closeInstallHelp()">知道了</button>
+   </p>
+  </div>
+ </div>
  <div id="studentMenu" class="hidden student-menu">
   <p class="small">學生模式（只開任務與沙盒，不劇透）：</p>
   <a href="?mode=student&amp;room=pro-01">城門</a>
@@ -161,6 +198,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
 <script src="game.js"></script>
+<script src="pwa.js"></script>
 <script>
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
    HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */
