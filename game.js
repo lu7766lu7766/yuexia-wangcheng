@@ -1,0 +1,777 @@
+"use strict";
+/* 《月下網城》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
+const SVG_JOB={
+builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
+mechanic:`<svg viewBox="0 0 120 130"><g fill="#c9a227"><circle cx="60" cy="34" r="24"/><g><rect x="55" y="2" width="10" height="14"/><rect x="55" y="52" width="10" height="14"/><rect x="28" y="29" width="14" height="10"/><rect x="78" y="29" width="14" height="10"/><rect x="36" y="10" width="10" height="14" transform="rotate(-45 41 17)"/><rect x="74" y="10" width="10" height="14" transform="rotate(45 79 17)"/></g></g><circle cx="60" cy="34" r="13" fill="#10163c"/><circle cx="60" cy="34" r="8" fill="#7ab8ff"/><path d="M28 122 V78 C28 64 42 58 60 58 C78 58 92 64 92 78 V122 Z" fill="#1f4d7a" stroke="#f3d27a" stroke-width="3"/><path d="M38 84 h44 M38 98 h44" stroke="#7ab8ff" stroke-width="4"/></svg>`,
+appraiser:`<svg viewBox="0 0 120 130"><path d="M14 58 C34 26 86 26 106 58 C86 90 34 90 14 58Z" fill="#2a1450" stroke="#f3d27a" stroke-width="4"/><circle cx="60" cy="58" r="21" fill="#7ab8ff"/><circle cx="60" cy="58" r="10" fill="#0a0d2b"/><circle cx="66" cy="51" r="4" fill="#fff"/><path d="M60 92 V124 M44 108 h32" stroke="#c9a227" stroke-width="6"/><path d="M30 104 l-12 18 M90 104 l12 18" stroke="#5b2a86" stroke-width="7"/></svg>`};
+const SVG_ROOM={
+"pro-01":`<svg viewBox="0 0 60 60"><path d="M14 56 V22 a16 16 0 0 1 32 0 V56" fill="#24306e" stroke="#f3d27a" stroke-width="3"/><path d="M30 8 V56" stroke="#c9a227" stroke-width="2"/><circle cx="24" cy="34" r="3" fill="#f3d27a"/><circle cx="36" cy="34" r="3" fill="#f3d27a"/></svg>`,
+"pro-02":`<svg viewBox="0 0 60 60"><rect x="7" y="15" width="46" height="32" rx="3" fill="#e9e2cf" stroke="#c9a227" stroke-width="3"/><path d="M8 17 L30 34 L52 17" fill="none" stroke="#7a1f3d" stroke-width="3"/><circle cx="30" cy="40" r="5" fill="#c0273d"/></svg>`,
+"pro-03":`<svg viewBox="0 0 60 60"><path d="M8 12 l14-5 16 5 14-5 v41 l-14 5-16-5-14 5z" fill="#d8cfb2" stroke="#c9a227" stroke-width="3"/><path d="M22 7v41M38 12v41" stroke="#8a7a4a" stroke-width="2"/><path d="M14 34 c8-10 14 4 22-6" fill="none" stroke="#c0273d" stroke-width="3" stroke-dasharray="4 3"/><circle cx="40" cy="24" r="4" fill="#c0273d"/></svg>`,
+"pro-04":`<svg viewBox="0 0 60 60"><rect x="10" y="8" width="40" height="44" rx="4" fill="#24306e" stroke="#f3d27a" stroke-width="3"/><path d="M10 22h40M10 36h40" stroke="#c9a227" stroke-width="2"/><circle cx="30" cy="15" r="4" fill="#e5484d"/><circle cx="30" cy="29" r="4" fill="#f3d27a"/><circle cx="30" cy="44" r="4" fill="#5ec98a"/></svg>`,
+"pro-05":`<svg viewBox="0 0 60 60"><path d="M14 6 h26 l8 10 v38 H14z" fill="#e9e2cf" stroke="#c9a227" stroke-width="3"/><path d="M18 22 l6-5 6 5 M18 34 l6-5 6 5" fill="none" stroke="#1f4d7a" stroke-width="3"/><path d="M36 44 h8 M36 50 h8" stroke="#7a1f3d" stroke-width="3"/></svg>`,
+locked:`<svg viewBox="0 0 60 60"><rect x="14" y="26" width="32" height="26" rx="4" fill="#2a2f4a" stroke="#8a93b8" stroke-width="3"/><path d="M21 26v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#8a93b8" stroke-width="4"/><circle cx="30" cy="38" r="4" fill="#f3d27a"/></svg>`,
+castle:`<svg viewBox="0 0 60 60"><path d="M10 54V26h8V14h6v8h12v-8h6v12h8v28z" fill="#1a2050" stroke="#f3d27a" stroke-width="3"/><path d="M25 54v-12a5 5 0 0 1 10 0v12" fill="#05060f"/><rect x="16" y="32" width="5" height="8" fill="#f3d27a"/><rect x="40" y="32" width="5" height="8" fill="#f3d27a"/></svg>`};
+const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L34 178 H166 L154 84 C158 48 142 12 100 12Z" fill="#1c1440" stroke="#c9a227" stroke-width="4"/><path d="M100 30 C74 30 62 54 64 80 C66 104 82 118 100 118 C118 118 134 104 136 80 C138 54 126 30 100 30Z" fill="#0a0718"/><circle cx="84" cy="76" r="6" fill="#ffdf6b"/><circle cx="116" cy="76" r="6" fill="#ffdf6b"/><path d="M84 98 q16 10 32 0" stroke="#8a93b8" stroke-width="3" fill="none"/><path d="M52 128 L148 160 L140 184 L46 152Z" fill="#5b3a1a" stroke="#c9a227" stroke-width="3"/><rect x="78" y="132" width="46" height="30" rx="3" transform="rotate(14 101 147)" fill="#e9e2cf" stroke="#7a1f3d" stroke-width="3"/><path d="M82 136 L102 152 L122 140" fill="none" stroke="#7a1f3d" stroke-width="3"/><path d="M40 70 l-22 44 M160 70 l22 44" stroke="#2a1c5e" stroke-width="14" stroke-linecap="round"/></svg>`;
+const JOBS={
+ builder:{name:"建城師",role:"坦克・結構流",desc:"血厚防高，HTML/CSS專精，作品重結構與排版，新手友善。",weapon:"標記之劍",hp:160,atk:12,speed:3,crit:.05,cd:420,color:"#3b5bdb",cape:"#7a1f3d"},
+ mechanic:{name:"機關師",role:"連招・邏輯流",desc:"攻速最快、連招段數多，JS專精，上限高。",weapon:"機關咒文書",hp:110,atk:10,speed:4,crit:.12,cd:220,color:"#1f8a70",cape:"#1f4d7a"},
+ appraiser:{name:"鑑定師",role:"暴擊・AI流",desc:"血薄暴擊高、掉寶加成，AI＋行銷專精，玻璃大砲。",weapon:"鑑定之眼杖",hp:85,atk:14,speed:3.5,crit:.35,cd:340,color:"#7b3fd4",cape:"#2a1450"}};
+const ROOMS=[
+{id:"pro-01",name:"城門",topic:"規則說明",story:"斷線之夜之後，城裡的信使都迷路了。",q:"你每天用的 App 裡，哪一個最常向遠方要東西？",reveal:"城門規則：答錯不扣血、開口有經驗；被點到可召喚援軍或用跳過卡；Boss全班一起打；每堂結束前存檔。",basic:"分隊（每4人一隊），看分隊表，選好職業與外觀。",challenge:"幫小隊取一個隊名並說出理由。",hints:["先想你每天打開的第一個App","任何App都算對","說得出理由再加EXP"],motto:"答錯不扣血，開口有經驗。",drop:"稱號：見習建城師"},
+{id:"pro-02",name:"信使大廳",topic:"用戶端與伺服器",story:"大廳裡的信件只有寄出，沒有回信。",q:"點外送時，哪一步像「請求」，哪一步像「回應」？",reveal:"瀏覽器送出請求，伺服器處理後回應；就像點餐與送餐。",basic:"人體網路演出：4人扮瀏覽器、DNS、伺服器、信差，用信封傳「請給我首頁」。",challenge:"加一個壞掉的伺服器，回傳500。",hints:["請求是主動要東西","回應是把東西送回來","比喻沒有標準答案"],motto:"瀏覽器問，伺服器答。",drop:"線索：信封"},
+{id:"pro-03",name:"地圖室",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
+{id:"pro-04",name:"分揀室",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
+{id:"pro-05",name:"回信室",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
+let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[]};
+if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：機關師 sprite 代號 mechanic */
+let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
+const $=id=>document.getElementById(id);
+function setBg(n){document.body.dataset.bg=n}
+function save(){localStorage.setItem("wangcheng",JSON.stringify(S))}
+function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.round(val/max*100)}%"></div></div><b>${show}</b></div>`}
+function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="portrait">${SVG_JOB[k]}</div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：<b>${j.weapon}</b></p>${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,14,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}</div>`).join("")}
+function pickJob(k){pickedJob=k;renderJobs()}
+function pickGender(g,btn){pickedGender=g;document.querySelectorAll("#scr-select button").forEach(b=>b.style.outline="");btn.style.outline="3px solid #f3d27a"}
+function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;save();showMain()}
+function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
+function showMain(){$("scr-select").classList.add("hidden");$("scr-main").classList.remove("hidden");
+ const j=JOBS[S.job];$("charTitle").textContent=`${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
+ $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
+ $("equip").innerHTML=equipList().map(e=>`<div><div class="slot">${e[0]}</div><b>${e[1]}</b></div>`).join("");
+ renderMap();renderClues();renderExp()}
+function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
+ const open=i===0||S.lit.includes(ROOMS[i-1].id);const lit=S.lit.includes(r.id);
+ return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}">${open?SVG_ROOM[r.id]:SVG_ROOM.locked}<b>${r.name}</b><span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
+ +`<div class="card room locked">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">HTML・需信使之印</span></div>`}
+function showMap(){setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");renderMap()}
+function showBoss(){setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");
+ const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";bossUI()}
+function openRoom(id){setBg("room");currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
+ $("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-room").classList.remove("hidden");
+ $("view-room").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜${r.topic}</h2>
+ <p class="story">${r.story}</p><h3>猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
+ <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
+ <p class="hidden">揭曉：${r.reveal}</p>
+ <h3>房間任務</h3><p>基本：${r.basic}</p><p>挑戰：${r.challenge}</p>
+ <button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button>
+ <p id="hintOut"></p><p class="motto">「${r.motto}」</p>
+ <p>掉落：${r.drop}</p>
+ <button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
+ <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button>
+ <button onclick="showMap()">回地圖</button></div>`;
+ $("view-room").scrollIntoView({behavior:"smooth"})}
+function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
+function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();showMain();
+ if(battle)startBattle();else showMap()}
+function rollDice(){const min=+$("seatMin").value,max=+$("seatMax").value;
+ let pool=[];for(let i=min;i<=max;i++)if(!S.used.includes(i))pool.push(i);
+ if(!pool.length){$("diceOut").textContent="全班都點過了，重置";S.used=[];save();return}
+ const n=pool[Math.floor(Math.random()*pool.length)];S.used.push(n);save();
+ $("diceOut").textContent=n+" 號";$("expSeat").value=n}
+function summon(){$("diceOut").textContent+=" ＋援軍一位，兩人各+2 EXP"}
+function skipCard(){$("diceOut").textContent+="（使用跳過卡，不扣分）"}
+function addExp(n,why){const seat=$("expSeat").value;if(!seat){alert("先填座號");return}
+ S.exp[seat]=(S.exp[seat]||0)+n;S.log.push([new Date().toISOString().slice(0,10),S.cls,seat,currentRoom?currentRoom.name:"",why,n]);save();renderExp()}
+function renderExp(){$("expLog").innerHTML=Object.entries(S.exp).map(([k,v])=>`${k}號：${v} EXP`).join("｜")||"尚無紀錄"}
+function addClue(){const v=$("clueIn").value.trim();if(!v)return;S.clues.push(v);$("clueIn").value="";save();renderClues()}
+function renderClues(){$("clues").innerHTML=S.clues.map(c=>"• "+c).join("<br>")||"（空）"}
+function bossUI(){$("bossHpBar").style.width=Math.max(0,S.boss)+"%";$("bossHpText").textContent=`HP ${Math.max(0,S.boss)} / 100`}
+function bossHit(n,why){S.boss=Math.max(0,S.boss-n);save();bossUI();
+ const f=$("bossFace");f.classList.remove("hit");void f.offsetWidth;f.classList.add("hit");
+ $("bossMsg").textContent=why+"，Boss -"+n+" HP";
+ if(S.boss<=0){f.classList.add("fallen");$("bossMsg").innerHTML="Boss倒下！掉落遺物「信使之印」，石骨迴廊大門開啟！全班取得稱號。"}}
+function bossSubmit(){const r=Math.min(100,Math.max(0,+$("submitRate").value||0));bossHit(Math.round(S.boss*r/100),"階段三繳交率"+r+"%")}
+function timerStart(sec){timerStop();let t=sec;const tick=()=>{$("timer").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0");if(t--<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
+function timerStop(){if(timerInt)clearInterval(timerInt)}
+function exportCSV(){let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.map(r=>r.join(",")).join("\n");
+ csv+="\n\n座號,總EXP\n"+Object.entries(S.exp).map(([k,v])=>k+","+v).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="月下網城_EXP紀錄.csv";a.click()}
+function importCSV(){$("csvFile").click()}
+$("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{alert("已讀取CSV（"+t.split("\n").length+"行），正式版將寫入Sheets存檔。")})};
+function resetAll(){if(confirm("確定重置進度？")){localStorage.removeItem("wangcheng");location.reload()}}
+$("bossFace").innerHTML=SVG_BOSS;
+/* 學生模式 */
+const params=new URLSearchParams(location.search);
+if(params.get("mode")==="student"){
+ const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
+ setBg("room");$("scr-select").classList.add("hidden");$("scr-student").classList.remove("hidden");
+ $("scr-student").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜學生模式</h2>
+ <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[1]}'">提示二</button>
+ <button onclick="document.getElementById('sh').textContent='${r.hints[2]}'">提示三</button>
+ <p id="sh"></p><h3>HTML 沙盒</h3>
+ <textarea id="code"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
+ <iframe id="prev"></iframe><br>
+ <button class="primary" onclick="dl()">下載我的作品 .html</button></div>`;
+ const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
+ window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
+}else{renderJobs()}
+
+/* ================= ARPG 戰鬥（Phaser 3.60，960×540，pixelArt，FIT） =================
+   素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
+   hero-{builder,mechanic,appraiser}-{m,f}.png 96×96：idle0-3 walk4-11 jump12-13 attack14-19 hurt20-21
+   skeleton.png 96×96：walk0-5 attack6-9 hurt10 die11-14
+   boss-messenger.png 128×128：idle0-3 attack4-7 hurt8-9 die10-15
+   wolf.png 6幀 / bat.png 4幀 / mist.png 2幀 / candle.png 2幀 / heart.png 1幀
+   背景 assets/bg/corridor-far.webp（視差0.3）＋corridor-near.webp（視差0.6）
+   任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
+const BattleInput = { left: false, right: false, jump: false, attack: false };
+let phaserGame = null, battleScene = null, battleActive = false;
+
+function heroSheetKey() {
+  return "hero-" + S.job + "-" + (S.gender === "男版" ? "m" : "f");
+}
+function startBattle() {
+  const j = JOBS[S.job];
+  setBg("battle");
+  $("scr-main").classList.add("hidden");
+  $("scr-battle").classList.remove("hidden");
+  $("battleTimer").textContent = "03:00";
+  $("battleMsg").textContent = j.name + " HP " + j.hp + " 攻擊 " + j.atk +
+    " 暴擊 " + Math.round(j.crit * 100) + "%。打骷髏、打破燭台掉愛心，走到長廊盡頭有迷途信使。載入戰鬥素材中…";
+  if (typeof Phaser === "undefined") {
+    $("battleMsg").textContent = "Phaser CDN 載入失敗（學校網路可能擋 CDN）。課程功能不受影響，按「結束戰鬥回地圖」繼續上課，不扣分。";
+    return;
+  }
+  battleActive = true;
+  const data = {
+    jobKey: S.job, sheet: heroSheetKey(),
+    stats: { hp: j.hp, atk: j.atk, speed: j.speed, crit: j.crit, cd: j.cd, color: j.color, cape: j.cape, name: j.name }
+  };
+  if (!phaserGame) {
+    phaserGame = new Phaser.Game({
+      type: Phaser.AUTO, parent: "phaser-wrap", width: 960, height: 540,
+      pixelArt: true, backgroundColor: "#0a0d2b",
+      physics: { default: "arcade", arcade: { gravity: { y: 1200 }, debug: false } },
+      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+      scene: [BattleScene]
+    });
+    phaserGame.registry.set("battleData", data);
+  } else {
+    phaserGame.scale.refresh();
+    phaserGame.scene.start("Battle", data);
+  }
+}
+function transform(f) {
+  if (battleScene && battleActive) battleScene.transform(f);
+}
+function endBattle(result) {
+  if (!battleActive && !result) { /* CDN 失敗時仍可回地圖 */ }
+  battleActive = false;
+  Object.keys(BattleInput).forEach(k => BattleInput[k] = false);
+  if (phaserGame && phaserGame.scene.isActive("Battle")) phaserGame.scene.stop("Battle");
+  battleScene = null;
+  if (result) {
+    $("battleResult").textContent = "戰鬥結算：" + result.reason + "｜擊殺 " + result.kills +
+      "｜愛心 " + result.hearts + (result.bossDown ? "｜擊退迷途信使！" : "") + "（戰鬥不扣分，EXP 照常發放）";
+  }
+  setBg("map");
+  $("scr-battle").classList.add("hidden");
+  $("scr-main").classList.remove("hidden");
+  showMain(); showMap();
+}
+addEventListener("keydown", e => {
+  if (battleActive && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+});
+/* DOM 觸控按鈕 → BattleInput（鍵盤在 Phaser 場景內讀取，雙輸入並行） */
+function bindTouch(id, prop) {
+  const el = $(id); if (!el) return;
+  const on = e => { e.preventDefault(); BattleInput[prop] = true; };
+  const off = e => { e.preventDefault(); BattleInput[prop] = false; };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("contextmenu", e => e.preventDefault());
+}
+bindTouch("tLeft", "left"); bindTouch("tRight", "right");
+bindTouch("tJump", "jump"); bindTouch("tAtk", "attack");
+
+/* ---------- fallback 色塊 sprite 繪製（素材缺失時） ---------- */
+function fbCanvas(frames, fw, fh, painter) {
+  const c = document.createElement("canvas");
+  c.width = fw * frames; c.height = fh;
+  const x = c.getContext("2d");
+  for (let i = 0; i < frames; i++) { x.save(); x.translate(i * fw, 0); painter(x, i, fw, fh); x.restore(); }
+  return c;
+}
+const FB = {
+  hero: (color, cape) => (x, i, w, h) => {
+    const bob = i < 4 ? Math.sin(i / 4 * 6.28) * 2 : 0;
+    const leg = i >= 4 && i < 12 ? Math.sin((i - 4) / 8 * 6.28) * 10 : (i >= 12 && i < 14 ? 8 : 3);
+    x.fillStyle = cape; x.beginPath(); x.moveTo(w * .42, h * .3 + bob);
+    x.lineTo(w * .12, h * .92); x.lineTo(w * .45, h * .92); x.closePath(); x.fill();
+    x.fillStyle = "#1c2148";
+    x.fillRect(w * .38 - leg * .4, h * .68, w * .13, h * .26);
+    x.fillRect(w * .52 + leg * .4, h * .68, w * .13, h * .26);
+    x.fillStyle = color; x.fillRect(w * .34, h * .3 + bob, w * .32, h * .4);
+    x.fillStyle = "#c9a227"; x.fillRect(w * .47, h * .3 + bob, w * .06, h * .4);
+    x.fillStyle = "#e8c39a"; x.fillRect(w * .38, h * .1 + bob, w * .24, h * .22);
+    x.fillStyle = "#3a2a1a"; x.fillRect(w * .36, h * .06 + bob, w * .28, h * .1);
+    if (i >= 14 && i < 20) { /* 攻擊揮劍弧 */
+      const a = -1.9 + (i - 14) / 5 * 2.6;
+      x.strokeStyle = "#cfd8ff"; x.lineWidth = 5; x.beginPath();
+      x.moveTo(w * .62, h * .42);
+      x.lineTo(w * .62 + Math.cos(a) * w * .34, h * .42 + Math.sin(a) * h * .34); x.stroke();
+      x.strokeStyle = "#7ab8ff88"; x.lineWidth = 9; x.beginPath();
+      x.arc(w * .62, h * .42, w * .3, a - .5, a); x.stroke();
+    } else { x.strokeStyle = "#cfd8ff"; x.lineWidth = 4; x.beginPath();
+      x.moveTo(w * .64, h * .5); x.lineTo(w * .8, h * .72); x.stroke(); }
+    if (i >= 20) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
+  },
+  skeleton: (x, i, w, h) => {
+    if (i >= 11) { const k = (i - 11) / 3; x.globalAlpha = 1 - k * .6;
+      x.fillStyle = "#e4ddca"; x.fillRect(w * .15, h * (.55 + k * .3), w * .7, h * .14);
+      x.beginPath(); x.arc(w * .22, h * (.5 + k * .3), w * .15, 0, 7); x.fill(); return; }
+    const leg = i < 6 ? Math.sin(i / 6 * 6.28) * 9 : 3;
+    x.fillStyle = "#d8d2c0";
+    x.fillRect(w * .38 - leg * .4, h * .68, w * .12, h * .26);
+    x.fillRect(w * .52 + leg * .4, h * .68, w * .12, h * .26);
+    x.fillStyle = "#e4ddca"; x.fillRect(w * .33, h * .36, w * .34, h * .34);
+    x.fillStyle = "#8a8474"; x.fillRect(w * .33, h * .46, w * .34, 4); x.fillRect(w * .33, h * .56, w * .34, 4);
+    x.fillStyle = "#efe9d8"; x.fillRect(w * .35, h * .08, w * .3, h * .28);
+    x.fillStyle = "#0a0718"; x.fillRect(w * .4, h * .18, w * .08, h * .1); x.fillRect(w * .54, h * .18, w * .08, h * .1);
+    x.fillStyle = "#ffdf6b"; x.fillRect(w * .42, h * .21, 3, 3); x.fillRect(w * .56, h * .21, 3, 3);
+    const a = i >= 6 && i < 10 ? -2 + (i - 6) / 3 * 2.4 : .7;
+    x.strokeStyle = "#cfd8ff"; x.lineWidth = 5; x.beginPath();
+    x.moveTo(w * .66, h * .44);
+    x.lineTo(w * .66 + Math.cos(a) * w * .3, h * .44 + Math.sin(a) * h * .3); x.stroke();
+    if (i === 10) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
+  },
+  boss: (x, i, w, h) => {
+    if (i >= 10) { const k = (i - 10) / 5; x.globalAlpha = 1 - k * .75;
+      x.translate(0, k * h * .35); }
+    const bob = Math.sin((i % 4) / 4 * 6.28) * 4;
+    x.fillStyle = "#1c1440"; x.beginPath();
+    x.moveTo(w * .5, h * .05 + bob); x.lineTo(w * .78, h * .3 + bob);
+    x.lineTo(w * .85, h * .95); x.lineTo(w * .15, h * .95); x.lineTo(w * .22, h * .3 + bob);
+    x.closePath(); x.fill();
+    x.strokeStyle = "#c9a227"; x.lineWidth = 3; x.stroke();
+    x.fillStyle = "#0a0718"; x.beginPath(); x.arc(w * .5, h * .3 + bob, w * .17, 0, 7); x.fill();
+    x.fillStyle = "#ffdf6b";
+    x.beginPath(); x.arc(w * .44, h * .3 + bob, 4, 0, 7); x.fill();
+    x.beginPath(); x.arc(w * .56, h * .3 + bob, 4, 0, 7); x.fill();
+    x.fillStyle = "#5b3a1a"; x.fillRect(w * .3, h * .62, w * .42, h * .2);
+    x.fillStyle = "#e9e2cf"; x.fillRect(w * .4, h * .58, w * .24, h * .15);
+    x.strokeStyle = "#7a1f3d"; x.lineWidth = 2; x.strokeRect(w * .4, h * .58, w * .24, h * .15);
+    if (i >= 4 && i < 8) { x.fillStyle = "#e9e2cf";
+      x.fillRect(w * .72 + (i - 4) * 6, h * .42, w * .18, h * .11); }
+    if (i >= 8 && i < 10) { x.fillStyle = "#ff000055"; x.fillRect(w * .15, h * .05, w * .7, h * .9); }
+  },
+  wolf: (x, i, w, h) => {
+    const leg = Math.sin(i / 6 * 6.28) * 8;
+    x.fillStyle = "#4a4a66"; x.beginPath(); x.ellipse(w * .45, h * .58, w * .32, h * .17, 0, 0, 7); x.fill();
+    x.fillStyle = "#5a5a7a"; x.fillRect(w * .68, h * .4, w * .2, h * .18);
+    x.fillRect(w * .84, h * .5, w * .13, h * .09);
+    x.beginPath(); x.moveTo(w * .7, h * .42); x.lineTo(w * .74, h * .28); x.lineTo(w * .8, h * .42); x.fill();
+    x.fillStyle = "#ffdf6b"; x.fillRect(w * .76, h * .47, 4, 4);
+    x.fillStyle = "#3a3a52";
+    x.fillRect(w * .24 - leg * .4, h * .7, w * .09, h * .24);
+    x.fillRect(w * .6 + leg * .4, h * .7, w * .09, h * .24);
+    x.strokeStyle = "#5a5a7a"; x.lineWidth = 7; x.beginPath();
+    x.moveTo(w * .14, h * .52); x.lineTo(w * .02, h * .4); x.stroke();
+  },
+  bat: (x, i, w, h) => {
+    const flap = Math.sin(i / 4 * 6.28) * h * .16;
+    x.fillStyle = "#2a1c5e";
+    x.beginPath(); x.moveTo(w * .5, h * .45); x.lineTo(w * .04, h * .2 - flap);
+    x.lineTo(w * .2, h * .52); x.lineTo(w * .06, h * .6 - flap); x.lineTo(w * .5, h * .62); x.closePath(); x.fill();
+    x.beginPath(); x.moveTo(w * .5, h * .45); x.lineTo(w * .96, h * .2 - flap);
+    x.lineTo(w * .8, h * .52); x.lineTo(w * .94, h * .6 - flap); x.lineTo(w * .5, h * .62); x.closePath(); x.fill();
+    x.fillStyle = "#3a2a7a"; x.fillRect(w * .4, h * .36, w * .2, h * .3);
+    x.beginPath(); x.moveTo(w * .42, h * .38); x.lineTo(w * .44, h * .22); x.lineTo(w * .5, h * .38); x.fill();
+    x.beginPath(); x.moveTo(w * .5, h * .38); x.lineTo(w * .56, h * .22); x.lineTo(w * .58, h * .38); x.fill();
+    x.fillStyle = "#ffdf6b"; x.fillRect(w * .44, h * .46, 4, 4); x.fillRect(w * .53, h * .46, 4, 4);
+  },
+  mist: (x, i, w, h) => {
+    x.globalAlpha = .55; x.fillStyle = "#aeb8dd";
+    for (let k = 0; k < 5; k++) { x.beginPath();
+      x.ellipse(w * (.3 + k * .11), h * (.55 + Math.sin(i * 3 + k) * .08), w * .17, h * .2, 0, 0, 7); x.fill(); }
+    x.globalAlpha = .9; x.fillStyle = "#0a0718";
+    x.fillRect(w * .44, h * .48, 5, 7); x.fillRect(w * .55, h * .48, 5, 7);
+  },
+  candle: (x, i, w, h) => {
+    x.fillStyle = "#8a6410"; x.fillRect(w * .2, h * .9, w * .6, h * .07);
+    x.fillStyle = "#3a2a1a"; x.fillRect(w * .46, h * .62, w * .08, h * .3);
+    x.fillStyle = "#e9e2cf"; x.fillRect(w * .36, h * .34, w * .28, h * .3);
+    x.fillStyle = "#cbbfa0"; x.fillRect(w * .36, h * .34, w * .09, h * .3);
+    const fl = i ? 3 : -3;
+    x.fillStyle = "#ffb84d"; x.beginPath();
+    x.ellipse(w * .5 + fl * .4, h * .22, w * .11, h * .14 + fl, 0, 0, 7); x.fill();
+    x.fillStyle = "#fff3c4"; x.beginPath();
+    x.ellipse(w * .5 + fl * .4, h * .26, w * .05, h * .08, 0, 0, 7); x.fill();
+  },
+  heart: (x, i, w, h) => {
+    x.fillStyle = "#e5484d"; x.beginPath();
+    x.moveTo(w * .5, h * .88);
+    x.bezierCurveTo(w * .05, h * .55, w * .12, h * .12, w * .34, h * .14);
+    x.bezierCurveTo(w * .46, h * .15, w * .5, h * .26, w * .5, h * .32);
+    x.bezierCurveTo(w * .5, h * .26, w * .54, h * .15, w * .66, h * .14);
+    x.bezierCurveTo(w * .88, h * .12, w * .95, h * .55, w * .5, h * .88); x.fill();
+    x.fillStyle = "#ffffffaa"; x.beginPath(); x.arc(w * .32, h * .32, w * .09, 0, 7); x.fill();
+  }
+};
+function fbBg(far) {
+  const c = document.createElement("canvas"); c.width = 960; c.height = 540;
+  const x = c.getContext("2d");
+  if (far) {
+    const g = x.createLinearGradient(0, 0, 0, 540);
+    g.addColorStop(0, "#141a44"); g.addColorStop(.7, "#0d1130"); g.addColorStop(1, "#1a1230");
+    x.fillStyle = g; x.fillRect(0, 0, 960, 540);
+    const cols = ["#7a1f3d", "#1f4d7a", "#2e6e4e", "#5b2a86"];
+    for (let i = 0; i < 4; i++) {
+      const wx = 60 + i * 240;
+      x.beginPath(); x.moveTo(wx, 400); x.lineTo(wx, 150);
+      x.quadraticCurveTo(wx + 60, 60, wx + 120, 150); x.lineTo(wx + 120, 400); x.closePath();
+      x.save(); x.clip();
+      for (let r = 0; r < 6; r++) for (let q = 0; q < 3; q++) {
+        x.fillStyle = cols[(i + r + q) % 4] + "bb"; x.fillRect(wx + q * 40, 80 + r * 56, 40, 56);
+      }
+      x.fillStyle = "#f3d27a66"; x.beginPath(); x.arc(wx + 60, 170, 24, 0, 7); x.fill();
+      x.restore(); x.strokeStyle = "#c9a227"; x.lineWidth = 4; x.stroke();
+    }
+    x.fillStyle = "#f3d27a"; x.beginPath(); x.arc(880, 70, 30, 0, 7); x.fill();
+    x.fillStyle = "#141a44"; x.beginPath(); x.arc(866, 60, 26, 0, 7); x.fill();
+  } else {
+    x.clearRect(0, 0, 960, 540);
+    for (let i = 0; i < 4; i++) {
+      const pxX = 20 + i * 260;
+      const pg = x.createLinearGradient(pxX, 0, pxX + 64, 0);
+      pg.addColorStop(0, "rgba(5,6,15,.92)"); pg.addColorStop(.5, "rgba(44,52,104,.92)");
+      pg.addColorStop(1, "rgba(5,6,15,.92)");
+      x.fillStyle = pg; x.fillRect(pxX, 0, 64, 470);
+      x.fillStyle = "#c9a227"; x.fillRect(pxX - 6, 44, 76, 12); x.fillRect(pxX - 6, 428, 76, 12);
+    }
+    x.fillStyle = "#241a3d"; x.fillRect(0, 470, 960, 70);
+    for (let i = 0; i < 11; i++) {
+      x.fillStyle = i % 2 ? "#2e2150" : "#1d1536"; x.fillRect(i * 90, 474, 88, 62);
+    }
+    x.fillStyle = "#c9a227"; x.fillRect(0, 468, 960, 4);
+  }
+  return c;
+}
+
+/* ---------- Phaser 戰鬥場景 ---------- */
+const WORLD_W = 1920, GROUND_Y = 470;
+const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
+  constructor() { super("Battle"); }
+  init(data) {
+    this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
+    this.missing = [];
+  }
+  preload() {
+    const sheet = this.cfg.sheet;
+    this.load.on("loaderror", f => this.missing.push(f.key));
+    this.load.on("progress", v => {
+      $("battleMsg").textContent = "載入戰鬥素材中… " + Math.round(v * 100) + "%";
+    });
+    const loadImg = (key, path) => { if (!this.textures.exists(key)) this.load.image(key, path); };
+    loadImg("raw-bg-far", "assets/bg/corridor-far.webp");
+    loadImg("raw-bg-near", "assets/bg/corridor-near.webp");
+    loadImg("raw-" + sheet, "assets/sprites/" + sheet + ".png");
+    ["skeleton", "boss-messenger", "wolf", "bat", "mist", "candle", "heart"].forEach(k =>
+      loadImg("raw-" + k, "assets/sprites/" + k + ".png"));
+  }
+  /* 原圖存在→依實際尺寸切幀；缺失→色塊 fallback。expect=預期幀寬（grid 偵測用） */
+  ensureSheet(key, frames, expect, painter) {
+    if (this.textures.exists(key)) return;
+    const raw = "raw-" + key;
+    if (this.textures.exists(raw)) {
+      const img = this.textures.get(raw).getSourceImage();
+      if (img && img.width >= frames) {
+        let fw = Math.floor(img.width / frames), fh = img.height;
+        if (fh > expect * 1.6) { fw = expect; fh = expect; } /* grid 排版 */
+        this.textures.addSpriteSheet(key, img, { frameWidth: fw, frameHeight: fh });
+        return;
+      }
+    }
+    this.textures.addSpriteSheet(key, fbCanvas(frames, expect, expect, painter),
+      { frameWidth: expect, frameHeight: expect });
+  }
+  ensureBg(key, far) {
+    if (this.textures.exists(key)) return;
+    const raw = "raw-" + key;
+    if (this.textures.exists(raw)) {
+      const img = this.textures.get(raw).getSourceImage();
+      if (img && img.width > 0) { this.textures.addImage(key, img); return; }
+    }
+    this.textures.addCanvas(key, fbBg(far));
+  }
+  anim(key, sheet, start, end, rate, repeat) {
+    if (this.anims.exists(key)) return;
+    this.anims.create({ key, frames: this.anims.generateFrameNumbers(sheet, { start, end }),
+      frameRate: rate, repeat: repeat === undefined ? -1 : repeat });
+  }
+  create() {
+    battleScene = this;
+    const st = this.cfg.stats, sheet = this.cfg.sheet;
+    this.ensureBg("bg-far", true); this.ensureBg("bg-near", false);
+    this.ensureSheet(sheet, 22, 96, FB.hero(st.color, st.cape));
+    this.ensureSheet("skeleton", 15, 96, FB.skeleton);
+    this.ensureSheet("boss-messenger", 16, 128, FB.boss);
+    this.ensureSheet("wolf", 6, 96, FB.wolf);
+    this.ensureSheet("bat", 4, 96, FB.bat);
+    this.ensureSheet("mist", 2, 96, FB.mist);
+    this.ensureSheet("candle", 2, 64, FB.candle);
+    this.ensureSheet("heart", 1, 48, FB.heart);
+    const H = sheet + "-";
+    this.anim(H + "idle", sheet, 0, 3, 6); this.anim(H + "walk", sheet, 4, 11, 12);
+    this.anim(H + "jump", sheet, 12, 13, 6); this.anim(H + "attack", sheet, 14, 19, 18, 0);
+    this.anim(H + "hurt", sheet, 20, 21, 10, 0);
+    this.anim("sk-walk", "skeleton", 0, 5, 8); this.anim("sk-attack", "skeleton", 6, 9, 12, 0);
+    this.anim("sk-hurt", "skeleton", 10, 10, 6, 0); this.anim("sk-die", "skeleton", 11, 14, 8, 0);
+    this.anim("boss-idle", "boss-messenger", 0, 3, 5);
+    this.anim("boss-attack", "boss-messenger", 4, 7, 10, 0);
+    this.anim("boss-hurt", "boss-messenger", 8, 9, 8, 0);
+    this.anim("boss-die", "boss-messenger", 10, 15, 7, 0);
+    this.anim("wolf-run", "wolf", 0, 5, 12); this.anim("bat-fly", "bat", 0, 3, 10);
+    this.anim("mist-drift", "mist", 0, 1, 4); this.anim("candle-flicker", "candle", 0, 1, 6);
+
+    /* 視差背景：遠景0.3 / 近景0.6 */
+    this.bgFar = this.add.tileSprite(480, 270, 960, 540, "bg-far").setScrollFactor(0).setDepth(0);
+    this.bgNear = this.add.tileSprite(480, 270, 960, 540, "bg-near").setScrollFactor(0).setDepth(1);
+    [this.bgFar, this.bgNear].forEach(bg => {
+      const src = this.textures.get(bg.texture.key).getSourceImage();
+      if (src && src.height) { const s = 540 / src.height; bg.tileScaleX = s; bg.tileScaleY = s; }
+    });
+
+    this.physics.world.setBounds(0, 0, WORLD_W, 540);
+    const ground = this.add.zone(WORLD_W / 2, GROUND_Y + 35, WORLD_W, 70);
+    this.physics.add.existing(ground, true);
+    this.ground = ground;
+
+    /* 主角 */
+    this.hp = st.hp; this.maxhp = st.hp; this.kills = 0; this.hearts = 0;
+    this.form = "人"; this.formUntil = 0; this.face = 1;
+    this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
+    this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
+    this.hero = this.physics.add.sprite(120, GROUND_Y - 60, sheet, 0).setDepth(10);
+    this.hero.setCollideWorldBounds(true);
+    this.setBody(42, 74);
+    this.hero.play(H + "idle");
+    this.physics.add.collider(this.hero, ground);
+
+    /* 骷髏兵（巡邏／追擊／攻擊 AI） */
+    this.mobs = this.physics.add.group();
+    [520, 820, 1120, 1420].forEach((mx, idx) => {
+      const m = this.mobs.create(mx, GROUND_Y - 60, "skeleton", 0).setDepth(9);
+      m.setCollideWorldBounds(true);
+      m.body.setSize(42, 74); m.body.setOffset(27, 20);
+      m.setData({ hp: 40, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0, dead: false, lockUntil: 0 });
+      m.play("sk-walk");
+    });
+    this.physics.add.collider(this.mobs, ground);
+
+    /* 燭台（打破掉愛心） */
+    this.candles = [];
+    [340, 680, 1000, 1300, 1580].forEach(cx => {
+      const cd = this.add.sprite(cx, GROUND_Y - 30, "candle", 0).setDepth(8);
+      cd.setDisplaySize(44, 60); cd.play("candle-flicker");
+      cd.setData("on", true); this.candles.push(cd);
+    });
+    this.heartsGroup = this.physics.add.group();
+    this.physics.add.collider(this.heartsGroup, ground);
+    this.physics.add.overlap(this.hero, this.heartsGroup, (hero, heart) => {
+      heart.destroy(); this.hearts++;
+      this.hp = Math.min(this.maxhp, this.hp + 20);
+      this.floatText(hero.x, hero.y - 70, "+20", "#ff9db0", 26, true);
+      this.drawHud();
+    });
+
+    /* Boss：迷途信使（長廊盡頭，投信攻擊） */
+    this.boss = this.physics.add.sprite(1760, 330, "boss-messenger", 0).setDepth(9);
+    this.boss.body.setAllowGravity(false);
+    this.boss.body.setSize(72, 104); this.boss.body.setOffset(28, 22);
+    this.boss.setData({ hp: 120, dead: false });
+    this.boss.play("boss-idle");
+    this.tweens.add({ targets: this.boss, y: 312, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    this.letters = this.physics.add.group();
+    this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
+      letter.destroy(); this.hurtHero(10, letter.x);
+    });
+    this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
+
+    /* 鏡頭 */
+    this.cameras.main.setBounds(0, 0, WORLD_W, 540);
+    this.cameras.main.startFollow(this.hero, true, 0.08, 0.08);
+    this.cameras.main.setDeadzone(220, 160);
+
+    /* 輸入：方向鍵/WASD＋空白跳＋Z/J 攻擊（觸控走 BattleInput） */
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys("W,A,S,D,Z,J,SPACE");
+    this.input.keyboard.on("keydown-Z", () => this.attack());
+    this.input.keyboard.on("keydown-J", () => this.attack());
+
+    /* HUD */
+    this.hudG = this.add.graphics().setScrollFactor(0).setDepth(50);
+    this.hudT = this.add.text(216, 18, "", { fontSize: "20px", fontStyle: "bold",
+      color: "#ffffff", stroke: "#000000", strokeThickness: 4 }).setScrollFactor(0).setDepth(51);
+    this.drawHud();
+
+    /* 3 分鐘計時（同步 DOM） */
+    this.time.addEvent({ delay: 1000, loop: true, callback: () => {
+      if (this.ended || this.dead) return;
+      this.timeLeft--;
+      $("battleTimer").textContent = String(Math.floor(Math.max(0, this.timeLeft) / 60)).padStart(2, "0") +
+        ":" + String(Math.max(0, this.timeLeft) % 60).padStart(2, "0");
+      if (this.timeLeft <= 0) this.finish("時間到，戰鬥結束");
+    }});
+    const missNote = this.missing.length ?
+      "（" + this.missing.length + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
+    $("battleMsg").textContent = st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
+      Math.round(st.crit * 100) + "%。←→移動 ↑/空白跳 Z攻擊；打骷髏、打破燭台掉愛心，盡頭有迷途信使。" + missNote;
+    this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
+  }
+  setBody(w, h) {
+    const fw = this.hero.frame.width, fh = this.hero.frame.height;
+    this.hero.body.setSize(w, h);
+    this.hero.body.setOffset((fw - w) / 2, fh - h - 2);
+  }
+  drawHud() {
+    const g = this.hudG; if (!g) return;
+    g.clear();
+    g.fillStyle(0x000000, .65); g.fillRect(10, 10, 560, 42);
+    g.lineStyle(2, 0xc9a227); g.strokeRect(10, 10, 560, 42);
+    g.fillStyle(0x3a0a12); g.fillRect(18, 24, 190, 15);
+    g.fillStyle(0xc0273d); g.fillRect(18, 24, 190 * Math.max(0, this.hp) / this.maxhp, 15);
+    this.hudT.setText("HP " + Math.max(0, this.hp) + "/" + this.maxhp +
+      "  擊殺 " + this.kills + "  愛心 " + this.hearts + "  形態 " + this.form);
+  }
+  floatText(x, y, txt, color, size, heartIcon) {
+    if (heartIcon) {
+      const im = this.add.image(x - 34, y - 12, "heart", 0).setDepth(60).setDisplaySize(26, 26);
+      this.tweens.add({ targets: im, y: y - 70, alpha: 0, duration: 900, onComplete: () => im.destroy() });
+    }
+    const t = this.add.text(x, y, txt, { fontSize: (size || 24) + "px", fontStyle: "bold",
+      color: color || "#ffe27a", stroke: "#000000", strokeThickness: 5 }).setDepth(60).setOrigin(.5);
+    this.tweens.add({ targets: t, y: y - 58, alpha: 0, duration: 900, onComplete: () => t.destroy() });
+  }
+  transform(f) {
+    if (this.ended || this.dead || !this.hero) return;
+    const now = this.time.now, sheet = this.cfg.sheet;
+    this.form = f; this.formUntil = now + 4000;
+    this.hero.clearTint(); this.hero.setAlpha(f === "霧" ? .55 : 1);
+    if (f === "狼") {
+      this.hero.setTexture("wolf", 0); this.hero.play("wolf-run"); this.setBody(64, 44);
+      this.hero.setVelocityX(this.face * 560);
+    } else if (f === "蝙蝠") {
+      this.hero.setTexture("bat", 0); this.hero.play("bat-fly"); this.setBody(48, 44);
+      this.hero.setVelocityY(-460);
+    } else if (f === "霧") {
+      this.hero.setTexture("mist", 0); this.hero.play("mist-drift"); this.setBody(48, 72);
+    }
+    this.hero.setFlipX(this.face < 0);
+    $("battleMsg").textContent = "變身：" + f +
+      (f === "霧" ? "（穿牆無敵4秒）" : f === "狼" ? "（衝刺加速4秒）" : "（連按跳躍飛行4秒）");
+    this.drawHud();
+  }
+  revertForm() {
+    this.form = "人"; this.hero.setAlpha(1);
+    this.hero.setTexture(this.cfg.sheet, 0);
+    this.hero.play(this.cfg.sheet + "-idle");
+    this.setBody(42, 74); this.hero.setFlipX(this.face < 0);
+    this.drawHud();
+  }
+  attack() {
+    if (this.ended || this.dead || !this.hero) return;
+    const now = this.time.now, st = this.cfg.stats;
+    if (now - this.lastAtk < st.cd) return; /* 職業攻速差異：機關師 cd220 最快 */
+    this.lastAtk = now;
+    if (this.form === "人") {
+      this.hero.play(this.cfg.sheet + "-attack", true);
+      this.lockUntil = now + 240;
+    } else if (this.form === "狼") {
+      this.hero.setVelocityX(this.face * 620);
+    }
+    this.time.delayedCall(70, () => this.hitCheck());
+  }
+  hitCheck() {
+    if (this.ended || this.dead) return;
+    const st = this.cfg.stats, hx = this.hero.x, hy = this.hero.y;
+    const inFront = (x, range) => Math.abs(x - hx) < 42 ||
+      (Math.abs(x - hx) < range && Math.sign(x - hx) === this.face);
+    this.mobs.getChildren().forEach(m => {
+      if (m.getData("dead") || !inFront(m.x, 98) || Math.abs(m.y - hy) > 85) return;
+      const crit = Math.random() < st.crit; /* 鑑定師暴擊35% */
+      const dmg = Math.round(st.atk * (crit ? 2 : 1) * (0.8 + Math.random() * 0.5));
+      m.setData("hp", m.getData("hp") - dmg);
+      this.floatText(m.x, m.y - 72, (crit ? "暴擊 " : "") + dmg, crit ? "#ffb84d" : "#ffe27a", crit ? 32 : 24);
+      m.setTintFill(0xff5555);
+      this.time.delayedCall(110, () => m.active && m.clearTint());
+      if (m.getData("hp") <= 0) {
+        m.setData("dead", true); this.kills++;
+        m.setVelocityX(0); m.body.enable = false;
+        m.play("sk-die", true);
+        this.time.delayedCall(750, () => m.active && m.destroy());
+        this.drawHud();
+      } else {
+        m.play("sk-hurt", true);
+        m.setData("lockUntil", this.time.now + 260);
+        m.setVelocityX(this.face * 180);
+      }
+    });
+    if (this.boss && !this.boss.getData("dead") && inFront(this.boss.x, 115) &&
+        Math.abs(this.boss.y - hy) < 130) {
+      const crit = Math.random() < st.crit;
+      const dmg = Math.round(st.atk * (crit ? 2 : 1) * (0.8 + Math.random() * 0.5));
+      this.boss.setData("hp", this.boss.getData("hp") - dmg);
+      this.floatText(this.boss.x, this.boss.y - 86, (crit ? "暴擊 " : "") + dmg,
+        crit ? "#ffb84d" : "#ffe27a", crit ? 32 : 24);
+      this.boss.setTintFill(0xff5555);
+      this.time.delayedCall(110, () => this.boss.active && this.boss.clearTint());
+      if (this.boss.getData("hp") <= 0) {
+        this.boss.setData("dead", true); this.bossDown = true; this.kills++;
+        this.boss.play("boss-die", true);
+        this.tweens.killTweensOf(this.boss);
+        $("battleMsg").textContent = "迷途信使被擊退了！（正式封印還是要靠全班問答喔）";
+        this.time.delayedCall(1100, () => this.boss.active && this.boss.setAlpha(.35));
+        this.drawHud();
+      } else {
+        this.boss.play("boss-hurt", true);
+        this.time.delayedCall(320, () => {
+          if (this.boss.active && !this.boss.getData("dead")) this.boss.play("boss-idle", true);
+        });
+      }
+    }
+    this.candles.forEach(cd => {
+      if (!cd.getData("on") || !inFront(cd.x, 82)) return;
+      cd.setData("on", false);
+      this.tweens.add({ targets: cd, alpha: 0, y: cd.y + 14, duration: 300,
+        onComplete: () => cd.destroy() });
+      const heart = this.heartsGroup.create(cd.x, cd.y - 46, "heart", 0).setDepth(9);
+      heart.setDisplaySize(34, 34);
+      heart.body.setSize(30, 30);
+      heart.setVelocity(Phaser.Math.Between(-40, 40), -190);
+      heart.setBounce(.45);
+      this.tweens.add({ targets: heart, scaleX: heart.scaleX * 1.18, scaleY: heart.scaleY * 1.18,
+        duration: 320, yoyo: true, repeat: -1 });
+    });
+  }
+  hurtHero(dmg, fromX) {
+    const now = this.time.now;
+    if (this.ended || this.dead || this.form === "霧" || now < this.invulnUntil) return;
+    this.invulnUntil = now + 900;
+    this.hp -= dmg;
+    this.floatText(this.hero.x, this.hero.y - 76, "-" + dmg, "#ff8a8a", 26);
+    this.hero.setVelocityX((this.hero.x < fromX ? -1 : 1) * 230);
+    this.hero.setVelocityY(-240);
+    if (this.form === "人") { this.hero.play(this.cfg.sheet + "-hurt", true); this.lockUntil = now + 300; }
+    this.hero.setTintFill(0xff5555);
+    this.time.delayedCall(120, () => this.hero.active && this.hero.clearTint());
+    this.tweens.add({ targets: this.hero, alpha: .35, duration: 90, yoyo: true, repeat: 4,
+      onComplete: () => this.hero.active && this.hero.setAlpha(this.form === "霧" ? .55 : 1) });
+    this.drawHud();
+    if (this.hp <= 0) this.die();
+  }
+  die() {
+    this.dead = true; this.hp = 0; this.drawHud();
+    $("battleMsg").textContent = "倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。";
+    this.hero.setVelocityX(0); this.hero.setTint(0x888888);
+    this.tweens.add({ targets: this.hero, angle: this.face * 82, y: GROUND_Y - 26, duration: 650 });
+    this.time.delayedCall(1600, () => this.finish("倒下讀檔重打"));
+  }
+  bossThrow() {
+    if (this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
+    if (Math.abs(this.boss.x - this.hero.x) > 560) return;
+    this.boss.play("boss-attack", true);
+    this.time.delayedCall(360, () => {
+      if (this.ended || this.boss.getData("dead")) return;
+      this.boss.play("boss-idle", true);
+      const letter = this.add.text(this.boss.x - 40, this.boss.y, "✉",
+        { fontSize: "30px", color: "#e9e2cf", stroke: "#7a1f3d", strokeThickness: 3 }).setDepth(11);
+      this.physics.add.existing(letter);
+      letter.body.setAllowGravity(false);
+      letter.body.setSize(30, 24);
+      const ang = Math.atan2(this.hero.y - letter.y, this.hero.x - letter.x);
+      letter.body.setVelocity(Math.cos(ang) * 270, Math.sin(ang) * 270);
+      this.letters.add(letter);
+      this.tweens.add({ targets: letter, angle: 360, duration: 900, repeat: -1 });
+      this.time.delayedCall(2600, () => letter.active && letter.destroy());
+    });
+  }
+  finish(reason) {
+    if (this.ended) return;
+    this.ended = true;
+    endBattle({ reason, kills: this.kills, hearts: this.hearts, bossDown: this.bossDown });
+  }
+  update(time) {
+    if (!this.hero || this.ended) return;
+    const cam = this.cameras.main;
+    this.bgFar.tilePositionX = cam.scrollX * 0.3;
+    this.bgNear.tilePositionX = cam.scrollX * 0.6;
+    if (this.dead) return;
+    if (this.form !== "人" && time > this.formUntil) this.revertForm();
+
+    const st = this.cfg.stats;
+    const left = this.cursors.left.isDown || this.keys.A.isDown || BattleInput.left;
+    const right = this.cursors.right.isDown || this.keys.D.isDown || BattleInput.right;
+    const jump = this.cursors.up.isDown || this.keys.W.isDown ||
+      this.keys.SPACE.isDown || BattleInput.jump;
+    if (BattleInput.attack) this.attack();
+
+    let speed = st.speed * 80;
+    if (this.form === "狼") speed *= 1.9;
+    else if (this.form === "蝙蝠") speed *= 1.2;
+    else if (this.form === "霧") speed *= 1.1;
+    const onFloor = this.hero.body.blocked.down || this.hero.body.touching.down;
+    if (left) { this.hero.setVelocityX(-speed); this.face = -1; }
+    else if (right) { this.hero.setVelocityX(speed); this.face = 1; }
+    else if (onFloor || this.form === "蝙蝠" || this.form === "霧") this.hero.setVelocityX(0);
+    this.hero.setFlipX(this.face < 0);
+
+    if (this.form === "蝙蝠") {
+      this.hero.body.setGravityY(-1050); /* 抵銷重力緩降，連按跳躍拍翅上升 */
+      if (jump && time - (this.lastFlap || 0) > 240) {
+        this.lastFlap = time; this.hero.setVelocityY(-400);
+      }
+    } else if (this.form === "霧") {
+      this.hero.body.setGravityY(-700);
+      if (jump) this.hero.setVelocityY(-230);
+    } else {
+      this.hero.body.setGravityY(0);
+      if (jump && onFloor) this.hero.setVelocityY(this.form === "狼" ? -580 : -640);
+    }
+
+    if (time > this.lockUntil) {
+      const H = this.cfg.sheet + "-";
+      if (this.form === "狼") this.hero.play("wolf-run", true);
+      else if (this.form === "蝙蝠") this.hero.play("bat-fly", true);
+      else if (this.form === "霧") this.hero.play("mist-drift", true);
+      else if (!onFloor) this.hero.play(H + "jump", true);
+      else if (left || right) this.hero.play(H + "walk", true);
+      else this.hero.play(H + "idle", true);
+    }
+
+    /* 骷髏 AI：巡邏 → 追擊（<340）→ 攻擊（<72，冷卻900ms） */
+    this.mobs.getChildren().forEach(m => {
+      if (m.getData("dead") || !m.body || !m.body.enable) return;
+      if (time < m.getData("lockUntil")) return;
+      const dx = this.hero.x - m.x, adx = Math.abs(dx);
+      if (adx < 72 && Math.abs(this.hero.y - m.y) < 80) {
+        m.setVelocityX(0); m.setFlipX(dx < 0);
+        if (time - m.getData("lastAtk") > 900) {
+          m.setData("lastAtk", time);
+          m.play("sk-attack", true);
+          m.setData("lockUntil", time + 380);
+          this.time.delayedCall(210, () => {
+            if (!m.getData("dead") && Math.abs(this.hero.x - m.x) < 88)
+              this.hurtHero(8, m.x);
+          });
+        }
+      } else if (adx < 340) {
+        const dir = Math.sign(dx) || 1;
+        m.setVelocityX(dir * 98); m.setFlipX(dir < 0); m.play("sk-walk", true);
+      } else {
+        let dir = m.getData("dir");
+        if (m.x < m.getData("home") - 140) dir = 1;
+        if (m.x > m.getData("home") + 140) dir = -1;
+        m.setData("dir", dir);
+        m.setVelocityX(dir * 55); m.setFlipX(dir < 0); m.play("sk-walk", true);
+      }
+    });
+    if (this.boss && !this.boss.getData("dead"))
+      this.boss.setFlipX(this.hero.x > this.boss.x);
+  }
+};
