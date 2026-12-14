@@ -23,32 +23,61 @@ const ROOMS=[
 {id:"pro-03",name:"地圖室",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
 {id:"pro-04",name:"分揀室",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
 {id:"pro-05",name:"回信室",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
-let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[]};
+let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
 if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：機關師 sprite 代號 mechanic */
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
 const $=id=>document.getElementById(id);
 function setBg(n){document.body.dataset.bg=n}
 function save(){localStorage.setItem("wangcheng",JSON.stringify(S))}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.round(val/max*100)}%"></div></div><b>${show}</b></div>`}
-function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="portrait">${SVG_JOB[k]}</div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：<b>${j.weapon}</b></p>${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,14,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}</div>`).join("")}
-function pickJob(k){pickedJob=k;renderJobs()}
-function pickGender(g,btn){pickedGender=g;document.querySelectorAll("#scr-select button").forEach(b=>b.style.outline="");btn.style.outline="3px solid #f3d27a"}
-function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;save();showMain()}
+function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
+function renderPreview(){const j=JOBS[pickedJob];
+ $("heroPreview").style.backgroundImage=`url("assets/sprites/${heroSheetOf(pickedJob,pickedGender)}.png")`;
+ $("previewName").textContent=j.name+"（"+pickedGender+"）";$("previewRole").textContent=j.role+"・初始武器："+j.weapon;
+ $("btnMale").classList.toggle("sel-gender",pickedGender==="男版");
+ $("btnFemale").classList.toggle("sel-gender",pickedGender==="女版")}
+function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="portrait"><div class="mini-hero" style="background-image:url('assets/sprites/${heroSheetOf(k,pickedGender)}.png')"></div></div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p>初始武器：<b>${j.weapon}</b></p>${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,14,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}</div>`).join("")}
+function pickJob(k){pickedJob=k;renderJobs();renderPreview()}
+function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
+function hasSave(){try{const o=JSON.parse(localStorage.getItem("wangcheng")||"null");return !!(o&&(o.started||(o.lit&&o.lit.length)))}catch(e){return false}}
+function refreshTitle(){$("btnContinue").disabled=!hasSave();
+ $("btnContinue").textContent=hasSave()?`繼續冒險（${JOBS[S.job].name}・已點亮 ${S.lit.length}/5 房）`:"繼續冒險（尚無存檔）"}
+function showTitle(){setBg("title");["scr-select","scr-game","scr-main"].forEach(id=>$(id).classList.add("hidden"));
+ $("scr-title").classList.remove("hidden");$("topbar").classList.add("hidden");refreshTitle()}
+function backToTitle(){if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
+function showSelect(){setBg("select");$("scr-title").classList.add("hidden");$("scr-select").classList.remove("hidden");
+ $("topbar").classList.remove("hidden");pickedJob=S.job;pickedGender=S.gender;$("cls").value=S.cls||"112";renderJobs();renderPreview()}
+function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;S.started=true;S.posX=120;save();enterExplore(true)}
+function continueGame(){if(!hasSave())return;enterExplore()}
+function enterExplore(force){setBg("battle");$("scr-title").classList.add("hidden");$("scr-select").classList.add("hidden");
+ $("scr-main").classList.add("hidden");$("scr-game").classList.remove("hidden");$("topbar").classList.remove("hidden");
+ refreshChar();startExplore(force)}
 function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
-function showMain(){$("scr-select").classList.add("hidden");$("scr-main").classList.remove("hidden");
+function refreshChar(){const j=JOBS[S.job];
+ $("gameHud").textContent=`${j.name}（${S.gender}）・${S.cls}班・已點亮 ${S.lit.length}/5 房・Boss HP ${S.boss}`;
+ $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`}
+function showMain(){$("scr-main").classList.remove("hidden");
  const j=JOBS[S.job];$("charTitle").textContent=`${j.name}（${S.gender}）・${S.cls}班・見習建城師`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
  $("equip").innerHTML=equipList().map(e=>`<div><div class="slot">${e[0]}</div><b>${e[1]}</b></div>`).join("");
- renderMap();renderClues();renderExp()}
+ renderMap();renderClues();renderExp();refreshChar()}
 function renderMap(){$("map").innerHTML=ROOMS.map((r,i)=>{
  const open=i===0||S.lit.includes(ROOMS[i-1].id);const lit=S.lit.includes(r.id);
  return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:''}">${open?SVG_ROOM[r.id]:SVG_ROOM.locked}<b>${r.name}</b><span class="small">${r.topic}${lit?' ✓已點亮':''}</span></div>`}).join("")
  +`<div class="card room locked">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">HTML・需信使之印</span></div>`}
-function showMap(){setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");renderMap()}
-function showBoss(){setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");
+function pauseExplore(){if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
+function resumeExplore(){if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
+function openTools(view){pauseExplore();showMain();
+ $("view-map").classList.toggle("hidden",view!=="map");
+ $("view-tools").classList.toggle("hidden",view!=="tools");
+ $("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");
+ if(view==="map"){setBg("map");renderMap()}}
+function closeTools(){$("scr-main").classList.add("hidden");setBg("battle");resumeExplore();refreshChar()}
+function showMap(){pauseExplore();showMain();setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
+function showBoss(){pauseExplore();showMain();setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";bossUI()}
 function openRoom(id){setBg("room");currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
- $("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-room").classList.remove("hidden");
+ pauseExplore();showMain();$("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");$("view-room").classList.remove("hidden");
  $("view-room").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜${r.topic}</h2>
  <p class="story">${r.story}</p><h3>猜測題</h3><p class="big" style="font-size:22px">${r.q}</p>
  <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
@@ -59,11 +88,11 @@ function openRoom(id){setBg("room");currentRoom=ROOMS.find(r=>r.id===id);const r
  <p>掉落：${r.drop}</p>
  <button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
  <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button>
- <button onclick="showMap()">回地圖</button></div>`;
+ <button onclick="closeTools()">回探索</button><button onclick="showMap()">地圖</button></div>`;
  $("view-room").scrollIntoView({behavior:"smooth"})}
 function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
-function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();showMain();
- if(battle)startBattle();else showMap()}
+function finishRoom(battle){if(!S.lit.includes(currentRoom.id))S.lit.push(currentRoom.id);save();refreshChar();
+ if(battle)startBattle();else closeTools()}
 function rollDice(){const min=+$("seatMin").value,max=+$("seatMax").value;
  let pool=[];for(let i=min;i<=max;i++)if(!S.used.includes(i))pool.push(i);
  if(!pool.length){$("diceOut").textContent="全班都點過了，重置";S.used=[];save();return}
@@ -95,7 +124,7 @@ $("bossFace").innerHTML=SVG_BOSS;
 const params=new URLSearchParams(location.search);
 if(params.get("mode")==="student"){
  const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
- setBg("room");$("scr-select").classList.add("hidden");$("scr-student").classList.remove("hidden");
+ setBg("room");$("scr-title").classList.add("hidden");$("topbar").classList.remove("hidden");$("scr-student").classList.remove("hidden");
  $("scr-student").innerHTML=`<div class="card"><h2><span class="dia">◆</span> ${r.name}｜學生模式</h2>
  <p>基本任務：${r.basic}</p><p>挑戰任務：${r.challenge}</p>
  <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
@@ -107,7 +136,7 @@ if(params.get("mode")==="student"){
  <button class="primary" onclick="dl()">下載我的作品 .html</button></div>`;
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
  window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
-}else{renderJobs()}
+}else{showTitle()}
 
 /* ================= ARPG 戰鬥（Phaser 3.60，960×540，pixelArt，FIT） =================
    素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
@@ -123,54 +152,50 @@ let phaserGame = null, battleScene = null, battleActive = false;
 function heroSheetKey() {
   return "hero-" + S.job + "-" + (S.gender === "男版" ? "m" : "f");
 }
-function startBattle() {
-  const j = JOBS[S.job];
-  setBg("battle");
-  $("scr-main").classList.add("hidden");
-  $("scr-battle").classList.remove("hidden");
-  $("battleTimer").textContent = "03:00";
-  $("battleMsg").textContent = j.name + " HP " + j.hp + " 攻擊 " + j.atk +
-    " 暴擊 " + Math.round(j.crit * 100) + "%。打骷髏、打破燭台掉愛心，走到長廊盡頭有迷途信使。載入戰鬥素材中…";
-  if (typeof Phaser === "undefined") {
-    $("battleMsg").textContent = "Phaser CDN 載入失敗（學校網路可能擋 CDN）。課程功能不受影響，按「結束戰鬥回地圖」繼續上課，不扣分。";
-    return;
+function sceneData(mode){
+  const j=JOBS[S.job];
+  return {jobKey:S.job,sheet:heroSheetKey(),mode:mode||"explore",
+    startX:Math.min(3200,Math.max(80,S.posX||120)),
+    stats:{hp:j.hp,atk:j.atk,speed:j.speed,crit:j.crit,cd:j.cd,color:j.color,cape:j.cape,name:j.name}};
+}
+function startExplore(force){
+  const j=JOBS[S.job]; setBg("battle");
+  $("battleMsg").textContent=j.name+" HP "+j.hp+" 攻擊 "+j.atk+" 暴擊 "+Math.round(j.crit*100)+
+    "%。沿長廊往右探索，走到房間門口按 ↑ 或「進門」答題。載入素材中…";
+  if(typeof Phaser==="undefined"){
+    $("battleMsg").textContent="Phaser CDN 載入失敗（學校網路可能擋 CDN）。可用上方「地圖」按鈕進房間上課，不扣分。";
+    $("tutorialMsg").textContent=""; return;
   }
-  battleActive = true;
-  const data = {
-    jobKey: S.job, sheet: heroSheetKey(),
-    stats: { hp: j.hp, atk: j.atk, speed: j.speed, crit: j.crit, cd: j.cd, color: j.color, cape: j.cape, name: j.name }
-  };
-  if (!phaserGame) {
-    phaserGame = new Phaser.Game({
-      type: Phaser.AUTO, parent: "phaser-wrap", width: 960, height: 540,
-      pixelArt: true, backgroundColor: "#0a0d2b",
-      physics: { default: "arcade", arcade: { gravity: { y: 1200 }, debug: false } },
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-      scene: [BattleScene]
-    });
-    phaserGame.registry.set("battleData", data);
-  } else {
+  battleActive=true;
+  const data=sceneData("explore");
+  if(!phaserGame){
+    phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:960,height:540,
+      pixelArt:true,backgroundColor:"#0a0d2b",
+      physics:{default:"arcade",arcade:{gravity:{y:1200},debug:false}},
+      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[BattleScene]});
+    phaserGame.registry.set("battleData",data);
+  }else{
     phaserGame.scale.refresh();
-    phaserGame.scene.start("Battle", data);
+    if(!force&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore");
+    else phaserGame.scene.start("Explore",data);
   }
 }
-function transform(f) {
-  if (battleScene && battleActive) battleScene.transform(f);
+/* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多骷髏＋Boss 守衛），結束回探索 */
+function startBattle(){
+  $("scr-main").classList.add("hidden");$("scr-game").classList.remove("hidden");setBg("battle");
+  if(typeof Phaser==="undefined"||!phaserGame){startExplore();return}
+  battleActive=true;$("battleTimer").textContent="03:00";
+  phaserGame.scene.start("Explore",sceneData("battle"));
 }
-function endBattle(result) {
-  if (!battleActive && !result) { /* CDN 失敗時仍可回地圖 */ }
-  battleActive = false;
-  Object.keys(BattleInput).forEach(k => BattleInput[k] = false);
-  if (phaserGame && phaserGame.scene.isActive("Battle")) phaserGame.scene.stop("Battle");
-  battleScene = null;
-  if (result) {
-    $("battleResult").textContent = "戰鬥結算：" + result.reason + "｜擊殺 " + result.kills +
-      "｜愛心 " + result.hearts + (result.bossDown ? "｜擊退迷途信使！" : "") + "（戰鬥不扣分，EXP 照常發放）";
-  }
-  setBg("map");
-  $("scr-battle").classList.add("hidden");
-  $("scr-main").classList.remove("hidden");
-  showMain(); showMap();
+function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
+function tryEnterDoor(){if(battleScene&&battleActive)battleScene.tryEnterDoor()}
+function endBattle(result){
+  Object.keys(BattleInput).forEach(k=>BattleInput[k]=false);
+  if(result)$("battleResult").textContent="戰鬥結算："+result.reason+"｜擊殺 "+result.kills+
+    "｜愛心 "+result.hearts+(result.bossDown?"｜擊退迷途信使！":"")+"（戰鬥不扣分，EXP 照常發放）";
+  $("battleTimer").textContent="";
+  /* 回到探索模式（同場景重啟、保留位置） */
+  if(phaserGame&&typeof Phaser!=="undefined")phaserGame.scene.start("Explore",sceneData("explore"));
 }
 addEventListener("keydown", e => {
   if (battleActive && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
@@ -354,9 +379,10 @@ function fbBg(far) {
 }
 
 /* ---------- Phaser 戰鬥場景 ---------- */
-const WORLD_W = 1920, GROUND_Y = 470;
+const WORLD_W = 3400, GROUND_Y = 470;
+const DOORS=[{id:"pro-01",x:700},{id:"pro-02",x:1200},{id:"pro-03",x:1700},{id:"pro-04",x:2200},{id:"pro-05",x:2700},{id:"boss",x:3150}];
 const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
-  constructor() { super("Battle"); }
+  constructor() { super("Explore"); }
   init(data) {
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
@@ -447,7 +473,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.form = "人"; this.formUntil = 0; this.face = 1;
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
-    this.hero = this.physics.add.sprite(120, GROUND_Y - 60, sheet, 0).setDepth(10);
+    this.mode=this.cfg.mode||"explore";
+    this.tutorial=!S.tutorialDone&&this.mode==="explore";
+    this.tutStep=0;
+    this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y - 60, sheet, 0).setDepth(10);
     this.hero.setCollideWorldBounds(true);
     this.setBody(42, 74);
     this.hero.play(H + "idle");
@@ -455,18 +484,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 骷髏兵（巡邏／追擊／攻擊 AI） */
     this.mobs = this.physics.add.group();
-    [520, 820, 1120, 1420].forEach((mx, idx) => {
+    const mobXs=this.tutorial?[460]:(this.mode==="battle"?[520,1100,1700,2300]:[950,1950,2450]);
+    mobXs.forEach((mx, idx) => {
       const m = this.mobs.create(mx, GROUND_Y - 60, "skeleton", 0).setDepth(9);
       m.setCollideWorldBounds(true);
       m.body.setSize(42, 74); m.body.setOffset(27, 20);
-      m.setData({ hp: 40, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0, dead: false, lockUntil: 0 });
+      m.setData({ hp: this.tutorial?25:40, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0, dead: false, lockUntil: 0 });
       m.play("sk-walk");
     });
     this.physics.add.collider(this.mobs, ground);
 
     /* 燭台（打破掉愛心） */
     this.candles = [];
-    [340, 680, 1000, 1300, 1580].forEach(cx => {
+    [320,900,1450,1950,2450,2950].forEach(cx => {
       const cd = this.add.sprite(cx, GROUND_Y - 30, "candle", 0).setDepth(8);
       cd.setDisplaySize(44, 60); cd.play("candle-flicker");
       cd.setData("on", true); this.candles.push(cd);
@@ -481,7 +511,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
 
     /* Boss：迷途信使（長廊盡頭，投信攻擊） */
-    this.boss = this.physics.add.sprite(1760, 330, "boss-messenger", 0).setDepth(9);
+    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3350, 330, "boss-messenger", 0).setDepth(9);
+    if(this.mode!=="battle"){this.boss.setVisible(false);this.boss.body.enable=false}
     this.boss.body.setAllowGravity(false);
     this.boss.body.setSize(72, 104); this.boss.body.setOffset(28, 22);
     this.boss.setData({ hp: 120, dead: false });
@@ -493,6 +524,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
+    /* 房間門（探索核心）：走到門口按 ↑／觸控進門 */
+    this.doorSprites=DOORS.map(d=>{
+      const room=ROOMS.find(r=>r.id===d.id);
+      const lit=d.id!=="boss"&&S.lit.includes(d.id);
+      const g=this.add.graphics().setDepth(7);
+      g.fillStyle(0x0a0718,1);g.fillRect(d.x-42,GROUND_Y-168,84,168);
+      g.lineStyle(5,lit?0xf3d27a:0xc9a227);g.strokeRect(d.x-42,GROUND_Y-168,84,168);
+      g.lineStyle(2,0x7a1f3d);g.strokeRect(d.x-32,GROUND_Y-158,64,158);
+      g.fillStyle(lit?0xf3d27a:0x46539b,1);g.fillCircle(d.x,GROUND_Y-92,7);
+      const label=this.add.text(d.x,GROUND_Y-196,(d.id==="boss"?"Boss：迷途信使":room.name)+(lit?" ✓":""),
+        {fontSize:"21px",fontStyle:"bold",color:lit?"#f3d27a":"#ffffff",stroke:"#000",strokeThickness:4}).setOrigin(.5).setDepth(8);
+      const sub=this.add.text(d.x,GROUND_Y-172,d.id==="boss"?"全班封印戰":room.topic,
+        {fontSize:"15px",color:"#aeb8dd",stroke:"#000",strokeThickness:3}).setOrigin(.5).setDepth(8);
+      return {...d,label,sub};
+    });
+    this.nearDoor=null;
+    this.doorPrompt=this.add.text(480,492,"",{fontSize:"24px",fontStyle:"bold",color:"#f3d27a",
+      stroke:"#000",strokeThickness:5,backgroundColor:"#000000aa",padding:{x:14,y:6}})
+      .setOrigin(.5).setScrollFactor(0).setDepth(55).setVisible(false);
     /* 鏡頭 */
     this.cameras.main.setBounds(0, 0, WORLD_W, 540);
     this.cameras.main.startFollow(this.hero, true, 0.08, 0.08);
@@ -512,6 +562,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 3 分鐘計時（同步 DOM） */
     this.time.addEvent({ delay: 1000, loop: true, callback: () => {
+      if (this.mode!=="battle"){$("battleTimer").textContent="";return}
       if (this.ended || this.dead) return;
       this.timeLeft--;
       $("battleTimer").textContent = String(Math.floor(Math.max(0, this.timeLeft) / 60)).padStart(2, "0") +
@@ -521,8 +572,27 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const missNote = this.missing.length ?
       "（" + this.missing.length + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     $("battleMsg").textContent = st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
-      Math.round(st.crit * 100) + "%。←→移動 ↑/空白跳 Z攻擊；打骷髏、打破燭台掉愛心，盡頭有迷途信使。" + missNote;
+      Math.round(st.crit * 100) + "%。←→移動 空白跳 Z攻擊 ↑進門；打破燭台掉愛心。" + missNote;
+    this.tutMsg();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
+  }
+  tutMsg(){
+    const el=$("tutorialMsg"); if(!el)return;
+    if(!this.tutorial){el.textContent=this.mode==="battle"?"戰鬥獎勵：限時3分鐘，打骷髏與盡頭的迷途信使！":"沿長廊往右探索，走到門口按 ↑ 進房間答題。";return}
+    const steps=["練習戰鬥 1/5：按 ← → 移動（手機按左／右）",
+      "練習戰鬥 2/5：按空白鍵跳躍（手機按「跳」）",
+      "練習戰鬥 3/5：按 Z 攻擊，揮揮看武器（手機按「攻」）",
+      "練習戰鬥 4/5：按「狼衝刺／蝙蝠／霧」變身一次",
+      "練習戰鬥 5/5：打倒前方的骷髏！"];
+    el.textContent=steps[Math.min(this.tutStep,4)];
+  }
+  tutAdvance(step){if(this.tutorial&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
+  tryEnterDoor(){
+    if(this.ended||this.dead)return;
+    if(this.tutorial){$("tutorialMsg").textContent="先完成練習戰鬥，打倒骷髏後城門才開啟！";return}
+    if(!this.nearDoor){$("battleMsg").textContent="附近沒有門，沿長廊走到房間門口再按進門。";return}
+    S.posX=Math.round(this.hero.x);save();
+    if(this.nearDoor.id==="boss")showBoss();else openRoom(this.nearDoor.id);
   }
   setBody(w, h) {
     const fw = this.hero.frame.width, fh = this.hero.frame.height;
@@ -563,6 +633,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.hero.setTexture("mist", 0); this.hero.play("mist-drift"); this.setBody(48, 72);
     }
     this.hero.setFlipX(this.face < 0);
+    this.tutAdvance(3);
     $("battleMsg").textContent = "變身：" + f +
       (f === "霧" ? "（穿牆無敵4秒）" : f === "狼" ? "（衝刺加速4秒）" : "（連按跳躍飛行4秒）");
     this.drawHud();
@@ -578,7 +649,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (this.ended || this.dead || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats;
     if (now - this.lastAtk < st.cd) return; /* 職業攻速差異：機關師 cd220 最快 */
-    this.lastAtk = now;
+    this.lastAtk = now; this.tutAdvance(2);
     if (this.form === "人") {
       this.hero.play(this.cfg.sheet + "-attack", true);
       this.lockUntil = now + 240;
@@ -602,6 +673,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.time.delayedCall(110, () => m.active && m.clearTint());
       if (m.getData("hp") <= 0) {
         m.setData("dead", true); this.kills++;
+        if(this.tutorial){this.tutorial=false;S.tutorialDone=true;save();
+          $("tutorialMsg").textContent="練習完成！城門開啟，沿長廊往右，走到門口按 ↑ 進第一個房間。";
+          this.floatText(this.hero.x,this.hero.y-110,"練習完成！","#f3d27a",34);}
         m.setVelocityX(0); m.body.enable = false;
         m.play("sk-die", true);
         this.time.delayedCall(750, () => m.active && m.destroy());
@@ -612,7 +686,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         m.setVelocityX(this.face * 180);
       }
     });
-    if (this.boss && !this.boss.getData("dead") && inFront(this.boss.x, 115) &&
+    if (this.mode==="battle" && this.boss && !this.boss.getData("dead") && inFront(this.boss.x, 115) &&
         Math.abs(this.boss.y - hy) < 130) {
       const crit = Math.random() < st.crit;
       const dmg = Math.round(st.atk * (crit ? 2 : 1) * (0.8 + Math.random() * 0.5));
@@ -670,10 +744,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     $("battleMsg").textContent = "倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。";
     this.hero.setVelocityX(0); this.hero.setTint(0x888888);
     this.tweens.add({ targets: this.hero, angle: this.face * 82, y: GROUND_Y - 26, duration: 650 });
-    this.time.delayedCall(1600, () => this.finish("倒下讀檔重打"));
+    this.time.delayedCall(1600, () => {
+      if(this.mode==="battle")this.finish("倒下讀檔重打");
+      else{this.dead=false;this.hp=this.maxhp;this.hero.clearTint();this.hero.setAngle(0);
+        this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.drawHud();
+        $("battleMsg").textContent="在城門口讀檔重生，不扣分，繼續探索。";}
+    });
   }
   bossThrow() {
-    if (this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
+    if (this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
     if (Math.abs(this.boss.x - this.hero.x) > 560) return;
     this.boss.play("boss-attack", true);
     this.time.delayedCall(360, () => {
@@ -702,14 +781,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.bgFar.tilePositionX = cam.scrollX * 0.3;
     this.bgNear.tilePositionX = cam.scrollX * 0.6;
     if (this.dead) return;
+    this.nearDoor=this.doorSprites.find(d=>Math.abs(d.x-this.hero.x)<62)||null;
+    if(this.nearDoor&&!this.tutorial){
+      const nm=this.nearDoor.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===this.nearDoor.id).name;
+      this.doorPrompt.setText("↑ 進入 "+nm).setVisible(true);
+    }else this.doorPrompt.setVisible(false);
+    if(Phaser.Input.Keyboard.JustDown(this.cursors.up))this.tryEnterDoor();
     if (this.form !== "人" && time > this.formUntil) this.revertForm();
 
     const st = this.cfg.stats;
     const left = this.cursors.left.isDown || this.keys.A.isDown || BattleInput.left;
     const right = this.cursors.right.isDown || this.keys.D.isDown || BattleInput.right;
-    const jump = this.cursors.up.isDown || this.keys.W.isDown ||
+    const jump = this.keys.W.isDown ||
       this.keys.SPACE.isDown || BattleInput.jump;
     if (BattleInput.attack) this.attack();
+    if(left||right)this.tutAdvance(0);
+    if(jump&&(this.hero.body.blocked.down||this.hero.body.touching.down))this.tutAdvance(1);
 
     let speed = st.speed * 80;
     if (this.form === "狼") speed *= 1.9;

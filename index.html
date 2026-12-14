@@ -1,43 +1,101 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>月下網城｜序章・信使驛站 v2.0</title>
+<title>月下網城｜序章・信使驛站</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-bg="select">
-<header>
-<svg class="castle" viewBox="0 0 1200 90" preserveAspectRatio="none" aria-hidden="true">
-<circle cx="1055" cy="26" r="21" fill="#f3d27a"/><circle cx="1046" cy="20" r="18" fill="#0d1236"/>
-<g fill="#05060f">
-<path d="M0 90V58h70V40h16V26h10v14h14v18h60V34h14V18h10v16h14v24h90V48h50V30h14V14h10v16h14v18h70v10h80V38h16V22h10v16h16v20h90V50h60V32h14V16h10v16h14v18h80v8h90V40h16V24h10v16h16v18h80v32z"/>
-</g>
-<g fill="#f3d27a" opacity=".9">
-<rect x="96" y="48" width="7" height="11"/><rect x="238" y="42" width="7" height="11"/><rect x="430" y="56" width="7" height="11"/>
-<rect x="612" y="46" width="7" height="11"/><rect x="800" y="58" width="7" height="11"/><rect x="962" y="44" width="7" height="11"/>
-</g></svg>
+<body data-bg="title">
+<header id="topbar" class="hidden">
 <div class="head-in"><h1>月下網城<small>序章・信使驛站</small></h1>
-<div><div id="hud" class="small">高品質版 v2.0（Phaser 戰鬥）</div>
+<div><div id="hud" class="small"></div>
 <span class="timer" id="timer">00:00</span>
-<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></div></div>
+<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button>
+<button onclick="backToTitle()">主選單</button></div></div>
 <div class="glass-strip"></div></header>
 <main>
-<section id="scr-select">
-<h2><span class="dia">◆</span> 選角：選擇你的職業與外觀</h2>
-<div class="grid" id="jobs"></div>
-<div class="card"><h3>外觀（數值相同，隨時可換）</h3>
-<button onclick="pickGender('男版',this)">♂ 男版</button><button onclick="pickGender('女版',this)">♀ 女版</button>
-<p>班級 <input id="cls" value="112" size="6"> 座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></p>
-<button class="big primary" onclick="startGame()">進入城堡 ▶</button>
-<button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
-</div></section>
 
+<!-- 1) 主選單 -->
+<section id="scr-title" class="title-screen">
+ <div class="title-moon" aria-hidden="true"></div>
+ <p class="title-sub">— 惡魔城式探索課程 —</p>
+ <h1 class="game-title">月下網城</h1>
+ <p class="title-chapter">序 章 ・ 信 使 驛 站</p>
+ <nav class="title-menu">
+  <button class="primary" onclick="showSelect()">▶ 開始遊戲</button>
+  <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
+  <button onclick="document.getElementById('studentMenu').classList.toggle('hidden')">學生模式</button>
+ </nav>
+ <div id="studentMenu" class="hidden student-menu">
+  <p class="small">學生模式（只開任務與沙盒，不劇透）：</p>
+  <a href="?mode=student&amp;room=pro-01">城門</a>
+  <a href="?mode=student&amp;room=pro-02">信使大廳</a>
+  <a href="?mode=student&amp;room=pro-03">地圖室</a>
+  <a href="?mode=student&amp;room=pro-04">分揀室</a>
+  <a href="?mode=student&amp;room=pro-05">回信室</a>
+ </div>
+ <p class="small title-foot">答錯不扣血，開口有經驗。鍵盤 ←→ 移動・↑ 進門・空白跳・Z 攻擊，手機用觸控鈕。</p>
+</section>
+
+<!-- 2) 選職業＋性別（即時立繪） -->
+<section id="scr-select" class="hidden">
+<h2><span class="dia">◆</span> 選擇職業</h2>
+<div class="select-layout">
+ <div class="card preview-card">
+  <div id="heroPreview" class="hero-preview" role="img" aria-label="人物立繪預覽"></div>
+  <h2 id="previewName"></h2><p id="previewRole" class="small"></p>
+  <div class="gender-row">
+   <button id="btnMale" onclick="pickGender('男版')">♂ 男版</button>
+   <button id="btnFemale" onclick="pickGender('女版')">♀ 女版</button>
+  </div>
+  <p class="small">切換男女，立繪即時更換；數值相同。</p>
+ </div>
+ <div>
+  <div class="grid" id="jobs"></div>
+  <div class="card">
+   <p>班級 <input id="cls" value="112" size="6"> 座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></p>
+   <button class="big primary" onclick="startGame()">進入城堡 ▶</button>
+   <button onclick="backToTitle()">回主選單</button>
+   <button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
+  </div>
+ </div>
+</div>
+</section>
+
+<!-- 3) 遊戲畫面：橫向捲軸探索（Phaser） -->
+<section id="scr-game" class="hidden">
+ <div class="game-top">
+  <span id="gameHud" class="small"></span>
+  <span>
+   <button onclick="openTools('map')">地圖</button>
+   <button onclick="openTools('tools')">命運骰／EXP</button>
+   <button onclick="openTools('equip')">裝備</button>
+   <button onclick="backToTitle()">主選單</button>
+  </span>
+ </div>
+ <p id="tutorialMsg" class="tutorial-msg"></p>
+ <div id="phaser-wrap" aria-label="月下網城探索畫面"></div>
+ <div class="touch">
+  <button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button>
+  <button id="tJump">⬆ 跳</button><button id="tAtk">⚔ 攻</button>
+  <button id="tEnter" class="wide primary" onclick="tryEnterDoor()">🚪 進門（↑）</button>
+  <button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠</button><button onclick="transform('霧')">霧</button>
+ </div>
+ <p class="small"><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">空白</span> 跳 <span class="kbd">Z</span> 攻擊 <span class="kbd">↑</span> 進門
+ <button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠飛</button><button onclick="transform('霧')">霧穿牆</button>
+ <span class="timer" id="battleTimer"></span></p>
+ <p id="battleMsg" class="small"></p>
+ <p id="battleResult" class="small"></p>
+</section>
+
+<!-- 課程面板（房間／Boss／地圖／工具，蓋在遊戲上，關閉回探索） -->
 <section id="scr-main" class="hidden">
-<div class="card"><h2 id="charTitle"></h2><div class="eq" id="equip"></div>
-<p><button onclick="showMap()">城堡地圖</button><button onclick="showBoss()">Boss：迷途信使</button>
-<button onclick="exportCSV()">匯出CSV</button><p id="battleResult" class="small"></p><button onclick="resetAll()">重置進度</button></p></div>
+<div class="card" id="charCard"><h2 id="charTitle"></h2><div class="eq" id="equip"></div>
+<p><button class="primary" onclick="closeTools()">▶ 回到城堡探索</button>
+<button onclick="showMap()">城堡地圖</button><button onclick="showBoss()">Boss：迷途信使</button>
+<button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
 
-<div id="view-map"><h2><span class="dia">◆</span> 城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
-<p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。</p></div>
+<div id="view-map" class="hidden"><h2><span class="dia">◆</span> 城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
+<p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。也可以直接在探索畫面走到門口按 ↑ 進房間。</p></div>
 
 <div id="view-room" class="hidden"></div>
 
@@ -53,8 +111,10 @@
 <p>階段三 個人封印：依全班繳交率扣血<br>
 繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %
 <button onclick="bossSubmit()">依繳交率扣血</button></p>
-<p id="bossMsg"></p></div></div>
+<p id="bossMsg"></p>
+<p><button class="primary" onclick="closeTools()">▶ 回到城堡探索</button></p></div></div>
 
+<div id="view-tools">
 <div class="grid">
 <div class="card"><h3>命運骰</h3><p class="big" id="diceOut">？</p>
 <button onclick="rollDice()">擲骰點人</button>
@@ -71,19 +131,8 @@
 </div>
 <div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
 <input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button></div>
-</section>
-
-<section id="scr-battle" class="hidden"><div class="card">
-<h2><span class="dia">◆</span> 戰鬥獎勵階段（限時3分鐘）</h2>
-<p><span class="kbd">←</span><span class="kbd">→</span> 移動 <span class="kbd">↑</span>/空白 跳躍 <span class="kbd">Z</span> 攻擊
-<button onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠飛</button><button onclick="transform('霧')">霧穿牆</button>
-<button onclick="endBattle()">結束戰鬥回地圖</button></p>
-<p class="timer" id="battleTimer">03:00</p><div id="phaser-wrap" aria-label="ARPG 戰鬥畫面"></div>
-<div class="touch">
-<button id="tLeft">◀ 左</button><button id="tRight">右 ▶</button><button id="tJump">⬆ 跳</button><button id="tAtk">攻</button>
-<button class="wide" onclick="transform('狼')">狼衝刺</button><button onclick="transform('蝙蝠')">蝙蝠</button><button onclick="transform('霧')">霧</button>
 </div>
-<p id="battleMsg" class="small"></p></div></section>
+</section>
 
 <section id="scr-student" class="hidden"></section>
 </main>
