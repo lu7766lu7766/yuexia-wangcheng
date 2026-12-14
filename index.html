@@ -35,7 +35,7 @@
   <button class="primary" onclick="showSelect()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2h2v2h2v2h2v2H7v2H5V8H3z" fill="currentColor"/></svg> 開始遊戲</button>
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
   <button onclick="document.getElementById('studentMenu').classList.toggle('hidden')">學生模式</button>
-  <button onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg> 全螢幕</button>
+  <button class="btn-fullscreen" onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg> 全螢幕</button>
   <button id="btnInstall" onclick="showInstallHelp()">加入主畫面（全螢幕遊玩）</button>
  </nav>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
@@ -112,7 +112,7 @@
    <button onclick="openTools('map')">地圖</button>
    <button onclick="openTools('tools')">命運骰／EXP</button>
    <button onclick="openTools('equip')">裝備</button>
-   <button onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button><button onclick="backToTitle()">主選單</button>
+   <button class="btn-fullscreen" onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button><button onclick="backToTitle()">主選單</button>
   </span>
  </div>
  <div id="domHud" aria-label="角色狀態">

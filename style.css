@@ -606,3 +606,125 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
  .install-card{padding:10px 16px}
  .install-card ol{line-height:1.45}
 }
+
+/* ===== v10 手機橫向不超出螢幕 + 觸控裝置隱藏全螢幕鈕 =====
+   病灶：主選單 5 顆鈕直列、選角內容總高 > 矮螢幕可視高，又 overflow:hidden 直接裁切；
+   計時工具列在選角/探索出現再吃一截高度。修法：工具列只在課程面板顯示（game.js），
+   矮橫向改緊湊排版，主選單/選角保留捲動保底，Phaser canvas 不得超出父層。 */
+
+/* 觸控裝置（手機/平板）不顯示全螢幕按鈕：PWA 加入主畫面即滿版 */
+@media(pointer:coarse){
+ .btn-fullscreen{display:none!important}
+}
+
+/* 可視範圍鎖定：dvh 隨瀏覽器工具列伸縮，內容不被工具列蓋住 */
+html,body{width:100%;max-width:100dvw}
+main{min-width:0}
+main>section{box-sizing:border-box;max-width:100%}
+#phaser-wrap{max-width:100%;max-height:100%}
+#phaser-wrap canvas{max-width:100%;max-height:100%}
+
+/* 主選單/選角：矮螢幕可捲動保底（safe center 避免捲動時頂部被裁） */
+#scr-title,#scr-select{overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.title-screen{justify-content:center;justify-content:safe center;
+ padding-left:calc(12px + env(safe-area-inset-left));
+ padding-right:calc(12px + env(safe-area-inset-right))}
+.select-layout{flex:1 0 auto}
+.game-top>span:last-child{display:flex;flex:0 0 auto;align-items:center}
+#gameHud{min-width:0}
+#battleMsg,#battleResult{white-space:normal}
+
+/* 矮橫向（手機橫向含瀏覽器工具列，可視高約 320–430px）：緊湊排版塞進一屏 */
+@media(orientation:landscape) and (max-height:520px){
+ /* 主選單：標題縮小、選單改兩欄（開始/繼續、學生/加入主畫面） */
+ .title-screen{padding-top:calc(4px + env(safe-area-inset-top));
+  padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+ .title-moon{width:38px;height:38px}
+ .title-sub{margin:0;font-size:11px;letter-spacing:4px}
+ .game-title{font-size:clamp(32px,9.5dvh,48px);margin:0;line-height:1.15}
+ .title-rule{height:14px;margin:0}
+ .title-chapter{margin:0 0 6px;font-size:13px;letter-spacing:6px}
+ .title-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(560px,94vw)}
+ .title-menu button{min-height:42px;font-size:16px;letter-spacing:2px;padding:4px 10px}
+ .title-menu button.primary{grid-column:1/-1;min-height:46px;font-size:18px}
+ #btnInstall{grid-column:1/-1}
+ .student-menu{margin-top:6px;padding:6px 10px}
+ .student-menu a{min-height:36px;font-size:15px;padding:2px 10px}
+ .title-foot{display:none}
+
+ /* 計時工具列（只在課程面板出現）壓扁，不搶答題區 */
+ .head-in{flex-wrap:nowrap;padding-top:calc(3px + env(safe-area-inset-top));padding-bottom:3px}
+ .head-in h1{font-size:16px;letter-spacing:2px}
+ .head-in h1 small{display:none}
+ #hud{display:none}
+ .head-in .timer{font-size:15px}
+ .head-in button{min-height:38px;padding:3px 9px;font-size:13px;margin:1px}
+ .glass-strip{height:5px}
+
+ /* 選角：藏裝飾線、立繪/職業卡/底部列全壓縮，一屏看完 */
+ #scr-select{padding-top:calc(4px + env(safe-area-inset-top));
+  padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+ #scr-select>h2{font-size:16px;margin:0}
+ #scr-select>.h2-rule{display:none}
+ .select-layout{gap:8px}
+ .select-layout>div:last-child{gap:6px}
+ .preview-card{padding:4px}
+ .arch-wrap{padding:4px 18px 0}
+ .hero-preview{width:min(140px,28dvh);height:min(170px,34dvh)}
+ .preview-card h2{font-size:16px;margin:0}
+ .preview-card .weapon-ico{width:20px;height:20px}
+ .preview-card .small{display:none}
+ .gender-row{display:flex;gap:6px}
+ .gender-row button{min-height:40px;min-width:88px;font-size:15px;margin:0}
+ #jobs{gap:6px}
+ #jobs .job{padding:4px 6px;justify-content:flex-start}
+ .job .portrait{margin:-4px -6px 2px;padding:4px 4px 0}
+ .job .mini-hero{width:min(72px,18dvh);height:min(92px,22dvh)}
+ .job h2{font-size:16px;margin:0}
+ .job p{font-size:13px;margin:0;line-height:1.35}
+ .job .weapon-line{font-size:12px;margin:2px 0}
+ .job .weapon-ico{width:18px;height:18px}
+ .job .stat{font-size:12px;margin:1px 0;grid-template-columns:40px 1fr 34px;gap:5px}
+ .job .stat .track{height:11px}
+ .select-layout .card:last-child{display:flex;flex-wrap:wrap;align-items:center;
+  gap:6px;padding:6px 10px}
+ .select-layout .card:last-child p{margin:0;font-size:14px}
+ .select-layout .card:last-child button{min-height:42px;margin:0;padding:4px 12px;font-size:15px}
+ .select-layout .card:last-child .big{font-size:17px}
+ .select-layout input{min-height:40px;padding:3px 6px;font-size:15px}
+
+ /* 探索：頂列/HUD/虛擬鍵盤不超出、不互相壓死 */
+ .game-top{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:2px}
+ .game-top button{min-height:38px;padding:3px 9px;font-size:13px;margin:1px}
+ #gameHud{font-size:12px;padding:3px 8px}
+ #domHud{top:calc(46px + env(safe-area-inset-top));width:min(260px,36vw);
+  padding:5px 14px 6px}
+ .hud-name{font-size:12px;margin-bottom:2px}
+ .hud-bar{height:15px;margin:4px 4px}
+ .hud-bar span{line-height:9px;font-size:11px}
+ .tutorial-msg{top:calc(46px + env(safe-area-inset-top));max-width:40vw;
+  font-size:13px;padding:4px 12px}
+ .pad{bottom:calc(8px + env(safe-area-inset-bottom));gap:8px}
+ .pad-left{left:calc(10px + env(safe-area-inset-left))}
+ .pad-right{right:calc(10px + env(safe-area-inset-right))}
+ .pad-left button{width:clamp(54px,17dvh,76px);height:clamp(54px,17dvh,76px);font-size:24px}
+ .pad-right .pad-atk{width:clamp(60px,18dvh,80px);height:clamp(60px,18dvh,80px);font-size:20px}
+ .pad-right .pad-jump{width:clamp(50px,15dvh,66px);height:clamp(50px,15dvh,66px);
+  font-size:18px;margin-bottom:min(24px,6dvh)}
+ .pad-right .pad-enter{width:clamp(46px,13dvh,56px);height:clamp(46px,13dvh,56px);font-size:16px}
+ .pad-transform{bottom:calc(clamp(60px,18dvh,80px) + 8px);gap:6px}
+ .pad-transform button{width:clamp(42px,10.5dvh,50px);height:clamp(42px,10.5dvh,50px);font-size:14px}
+ #battleMsg{bottom:calc(4px + env(safe-area-inset-bottom));font-size:12px;max-width:46vw}
+ #battleResult{bottom:calc(24px + env(safe-area-inset-bottom));font-size:13px;max-width:46vw}
+
+ /* 課程/答題面板：本來可捲，再壓大圖與格線減少捲動量 */
+ #scr-main,#scr-student{padding-top:6px}
+ .eq{grid-template-columns:repeat(4,1fr)}
+ #bossFace{width:110px}
+ .boss-bar{height:34px;margin:8px 14px}
+ .dice-out{height:104px;width:min(170px,50vw)}
+ .room{min-height:104px}
+ textarea{height:110px}iframe{height:130px}
+ .card{margin:8px 0}
+}
