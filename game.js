@@ -443,7 +443,7 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}se
  <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button></div></div></div>`}
 function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
 function finishRoom(battle){const first=!S.lit.includes(currentRoom.id);
- if(first)S.lit.push(currentRoom.id);
+ if(first){S.lit.push(currentRoom.id);battleScene?.syncDoors()}
  const got=grantDrop(currentRoom);
  if(got)setMsg("取得掉落："+got.name+"（已放入裝備欄「"+got.slot+"」）");
  playSfx('reveal');save();refreshChar();showMainEquipRefresh();
@@ -544,7 +544,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
   if(kv["職業"]&&JOBS[kv["職業"][0]])S.job=kv["職業"][0];
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
-  S.started=true;applyClass(cls);checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
+  S.started=true;applyClass(cls);battleScene?.syncDoors();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}})};
 function resetAll(){if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
@@ -1232,26 +1232,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 房間門（探索核心）：走到門口按上方向／觸控進門 */
     this.doorSprites=DOORS.map(d=>{
-      const room=ROOMS.find(r=>r.id===d.id);
-      const bossOpen=d.id==="boss"&&roomUnlock("boss").open;const lit=(d.id!=="boss"&&S.lit.includes(d.id))||bossOpen; /* v28 Boss已解鎖=敞開發光 */
-      const doorKey=bossOpen&&this.textures.exists("door-lit")?"door-lit":d.id==="boss"&&this.textures.exists("door-boss")?"door-boss":(lit&&this.textures.exists("door-lit"))?"door-lit":(this.textures.exists("door")?"door":null);
-      let dm=null; if(doorKey){dm=this.add.image(d.x,GROUND_Y+8,doorKey) /* v27 完整拱門圖、等比顯示不拉伸/不裁角，門檻貼地 */.setOrigin(.5,1).setDepth(7);
-        dm.setDisplaySize(Math.round(236*dm.width/dm.height),236); if(bossOpen)dm.setTint(0xd8b0ff);else if(lit)dm.setTint(0xfff2c0);}
-      else{const g=this.add.graphics().setDepth(7);
+      const dm=this.textures.exists("door")?this.add.image(d.x,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(7):null;
+      if(!dm){const g=this.add.graphics().setDepth(7);
         g.fillStyle(0x0a0718,1);g.fillRect(d.x-42,GROUND_Y-168,84,168);
-        g.lineStyle(5,lit?0xf3d27a:0xc9a227);g.strokeRect(d.x-42,GROUND_Y-168,84,168);}
-      const lockU=roomUnlock(d.id);
-      const label=this.add.text(d.x,GROUND_Y-286, /* v27 文字上移，不遮門拱頂 */(lockU.open?"":"🔒 ")+(d.id==="boss"?"Boss：迷途信使":room.name)+(bossOpen?" 已開啟":lit?" 完成":""),
-        {fontSize:"21px",fontStyle:"bold",color:lit?"#f3d27a":"#ffffff",stroke:"#000",strokeThickness:4}).setOrigin(.5).setDepth(8);
-      const sub=this.add.text(d.x,GROUND_Y-262,lockU.open?(d.id==="boss"?"全班封印戰":room.topic):lockU.reason,
+        g.lineStyle(5,0xc9a227);g.strokeRect(d.x-42,GROUND_Y-168,84,168);}
+      const label=this.add.text(d.x,GROUND_Y-286,"" /* v27 文字上移，不遮門拱頂 */,
+        {fontSize:"21px",fontStyle:"bold",color:"#ffffff",stroke:"#000",strokeThickness:4}).setOrigin(.5).setDepth(8);
+      const sub=this.add.text(d.x,GROUND_Y-262,"",
         {fontSize:"15px",color:"#aeb8dd",stroke:"#000",strokeThickness:3,align:"center",wordWrap:{width:340}}).setOrigin(.5).setDepth(8);
-      let glow=null;
-      if(lit){glow=this.add.sprite(d.x,GROUND_Y+8,"fx-door-glow",0).setOrigin(.5,1)
-        .setDisplaySize(108,210).setDepth(7).setAlpha(.16)
-        .setBlendMode(Phaser.BlendModes.ADD);glow.play("fx-door-glow-play");
-        this.tweens.add({targets:glow,alpha:.09,duration:1100,yoyo:true,repeat:-1,ease:"Sine.InOut"});}
-      return {...d,label,sub,glow,dm,lockU};
+      return {...d,label,sub,glow:null,dm,sig:""};
     });
+    this.syncDoors();
     this.nearDoor=null;
     this.doorPrompt=this.add.text(585,124,"" /* v27 提示上移，不遮門名/拱頂 */,{fontSize:"24px",fontStyle:"bold",color:"#f3d27a",
       stroke:"#000",strokeThickness:5,backgroundColor:"#000000aa",padding:{x:14,y:6}})
@@ -1391,6 +1382,28 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     el.textContent=steps[Math.min(this.tutStep,4)];
   }
   tutAdvance(step){if(this.practicing&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
+  /* v32 門牌狀態同步：只在 解鎖/完成 狀態改變時更新貼圖、字色、標題/副標、發光（不重建場景、不每幀重設） */
+  syncDoors(){
+    for(const d of this.doorSprites||[]){
+      const isBoss=d.id==="boss",room=ROOMS.find(r=>r.id===d.id),u=roomUnlock(d.id);
+      const bossOpen=isBoss&&u.open,lit=(!isBoss&&S.lit.includes(d.id))||bossOpen;
+      const sig=[u.open?1:0,lit?1:0,bossOpen?1:0,u.reason].join("|");
+      if(sig===d.sig)continue;d.sig=sig;
+      if(d.dm){
+        const key=bossOpen&&this.textures.exists("door-lit")?"door-lit":isBoss&&this.textures.exists("door-boss")?"door-boss":(lit&&this.textures.exists("door-lit"))?"door-lit":"door";
+        if(d.dm.texture.key!==key)d.dm.setTexture(key);
+        d.dm.setDisplaySize(Math.round(236*d.dm.width/d.dm.height),236);
+        if(bossOpen)d.dm.setTint(0xd8b0ff);else if(lit)d.dm.setTint(0xfff2c0);else d.dm.clearTint();}
+      d.label.setText((u.open?"":"🔒 ")+(isBoss?"Boss：迷途信使":room.name)+(bossOpen?" 已開啟":lit?" 完成":"")).setColor(lit?"#f3d27a":"#ffffff");
+      d.sub.setText(u.open?(isBoss?"全班封印戰":room.topic):u.reason);
+      if(!lit&&d.glow){this.tweens.killTweensOf(d.glow);d.glow.destroy();d.glow=null}
+      if(lit&&!d.glow){
+        d.glow=this.add.sprite(d.x,GROUND_Y+8,"fx-door-glow",0).setOrigin(.5,1)
+          .setDisplaySize(108,210).setDepth(7).setAlpha(.16).setBlendMode(Phaser.BlendModes.ADD);
+        d.glow.play("fx-door-glow-play");
+        this.tweens.add({targets:d.glow,alpha:.09,duration:1100,yoyo:true,repeat:-1,ease:"Sine.InOut"});}
+    }
+  }
   tryEnterDoor(){
     if(this.ended||this.dead)return;
     if(this.practicing){$("tutorialMsg").textContent="先完成練習戰鬥，打倒石像鬼後城門才開啟！";return}
