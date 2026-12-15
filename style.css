@@ -2029,3 +2029,8 @@ body[data-input="touch"] .touch{display:block}
  .hero-preview{height:min(700px,65dvh);width:min(525px,49dvh)}
  #jobs .job .mini-hero{height:min(650px,60dvh);width:min(488px,45dvh)}
 }
+
+/* 手感優化：效能：遊戲畫面內的 backdrop-filter 會在 canvas 每幀重繪時逐幀重新模糊底下內容（搖桿、技能鍵、頂部按鈕共 8+ 處），
+   手機/平板 GPU 負擔大；底色本來就是半透明深色，2~3px 模糊肉眼幾乎看不出，直接關閉換穩定幀率。 */
+#scr-game .game-top button,#scr-game .skill,#scr-game #joyBase,#scr-game .touch button,#scr-game #domHud *{
+ -webkit-backdrop-filter:none;backdrop-filter:none}
