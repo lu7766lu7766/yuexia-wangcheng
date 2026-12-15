@@ -1941,3 +1941,47 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
  #relicPanel>p{margin:7px 0}
  #relicPanel .relic-head button{min-height:40px;margin:0}
 }
+
+/* ===== v24 Gemini複驗退件修復 ===== */
+/* HUD 班字不裁：加寬、mask 後移、字級微收 */
+#domHud{width:242px;padding-right:20px;
+ -webkit-mask-image:linear-gradient(180deg,#000 82%,transparent 100%),linear-gradient(90deg,#000 93%,transparent 100%);
+ mask-image:linear-gradient(180deg,#000 82%,transparent 100%),linear-gradient(90deg,#000 93%,transparent 100%)}
+#domHud .hud-name{font-size:16.5px;white-space:nowrap;overflow:visible}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){#domHud{width:340px}#domHud .hud-name{font-size:18px}}
+/* 膠囊間距：變身鍵拉開、標籤/徽章不互壓 */
+.skill-cluster{--cluster:min(62dvh,272px)}
+.t-mist{right:0!important}.t-bat{right:calc(var(--cluster)*.30)!important}.t-wolf{right:calc(var(--cluster)*.60)!important}
+.skill small.skill-label{top:calc(100% + 6px);padding:1px 6px 2px}
+.skill .skill-state{top:-12px;padding:1px 8px}
+.t-mist small.skill-label{transform:translateX(-58%)}
+.t-wolf small.skill-label{transform:translateX(-42%)}
+/* 電腦熱鍵列與觸控顯示統一：body[data-input] 單一邏輯 */
+.hotkey-row{display:none}
+body[data-input="keyboard"] .touch{display:none!important}
+body[data-input="keyboard"] .hotkey-row{display:flex;position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);z-index:7;gap:8px;align-items:center;pointer-events:none;
+ background:rgba(5,6,20,.72);border:1px solid rgba(201,162,39,.65);border-radius:999px;padding:7px 14px;
+ color:#fff4d6;font-size:14.5px;font-weight:700;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+body[data-input="keyboard"] .hotkey-row i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;
+ min-width:24px;height:24px;padding:0 6px;margin-right:4px;border-radius:5px;color:#201503;
+ background:linear-gradient(180deg,#fff3c4,#e8c65a);border:1px solid #fff0b8;font-weight:900}
+body[data-input="touch"] .hotkey-row{display:none!important}
+body[data-input="touch"] .touch{display:block}
+@media(hover:none),(pointer:coarse){.hotkey-row{display:none!important}}
+
+/* ===== v25 Gemini v24退件修復 ===== */
+/* 手機橫幅右移，不壓HUD房數字（844x390實測起點>330px） */
+@media(orientation:landscape) and (max-height:520px){
+ .tutorial-msg{left:calc(50% + 54px);max-width:min(430px,52vw)}
+ /* 霧膠囊貼攻擊鍵：變身列整體上移18px，霧標籤與攻擊鍵拉開 */
+ .skill-transform{bottom:calc(var(--cluster)*.50 + 18px)}
+}
+/* 跳躍圖示置中：雙箭頭在圓內水平垂直置中 */
+.skill-jump{display:flex;align-items:center;justify-content:center}
+.skill-jump .ico-jump{position:relative;left:0;right:0;margin:0 auto;flex:0 0 auto}
+.skill-jump .ico-jump::before,.skill-jump .ico-jump::after{left:6%}
+/* 熱鍵鍵帽色統一：hotkey-row與help .kbd同金底深字 */
+.hotkey-row i,.help-card .kbd,.kbd{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
+ color:#201503!important;border:1px solid #fff0b8!important;border-bottom:3px solid #b97f14!important;
+ border-radius:5px;font-weight:900;text-shadow:none}
