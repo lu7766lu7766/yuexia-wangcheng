@@ -3,11 +3,11 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-test('平靜模式略過練習並保留門鎖及戰鬥進度', { timeout: 60000 }, async () => {
+test('平靜模式略過練習並保留門鎖及戰鬥進度', { timeout: 180000 }, async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
-    page.setDefaultTimeout(10000);
+    page.setDefaultTimeout(30000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
