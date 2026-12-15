@@ -1801,3 +1801,143 @@ button.primary,.title-menu button.primary,.big.primary{
  .tools-pane[data-tools-pane="exp"]{align-items:flex-start;overflow-y:auto!important}
 }
 @media(min-width:900px){#view-room .room-q,#scr-student .room-q{font-size:40px!important}}
+
+/* ===== v23 變身遺物/技能四態/操作彈窗/右鍵鎖 ===== */
+#scr-game,#scr-title,#scr-select{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#scr-game img,#scr-title img,#scr-select img{-webkit-user-drag:none;user-drag:none}
+input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+.skill .skill-state{position:absolute;left:50%;top:-9px;transform:translateX(-50%);white-space:nowrap;
+ font-size:10px;font-weight:900;letter-spacing:1px;color:#fff4d6;background:rgba(5,6,20,.88);
+ border:1px solid rgba(243,210,122,.75);border-radius:999px;padding:1px 7px;pointer-events:none;z-index:3}
+.skill-transform.state-locked{filter:grayscale(.9) brightness(.55)}
+.skill-transform.state-locked .skill-state{color:#c8cede;border-color:#8a93b8}
+.skill-transform.state-nomana{filter:saturate(.45) brightness(.75) hue-rotate(18deg)}
+.skill-transform.state-nomana .skill-state{color:#9fd8ff;border-color:#7ab8ff}
+.skill-transform.state-cooldown{filter:brightness(.65)}
+.skill-transform.state-cooldown .skill-state{color:#ffb84d;border-color:#ffb84d}
+.skill-transform.state-available{box-shadow:0 6px 18px rgba(0,0,0,.62),0 0 14px rgba(243,210,122,.45),inset 0 0 0 3px rgba(10,13,43,.85),inset 0 0 0 5px rgba(201,162,39,.55)}
+.skill-transform.state-active{background:radial-gradient(circle at 42% 32%,#fff4d6,#e8c65a 52%,#8a6410);color:#201503}
+.skill-transform.state-active .skill-state{background:#7a1f3d;color:#fff;border-color:#f3d27a}
+.help-panel{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+ background:rgba(3,4,14,.72);padding:16px}
+.help-panel.hidden{display:none!important}
+.help-card{width:min(860px,96vw);max-height:92dvh;overflow-y:auto;background:linear-gradient(180deg,#141a44,#0a0f2e);
+ border:2px solid var(--gold);border-radius:10px;padding:18px 22px;box-shadow:0 18px 60px #000c;text-align:center}
+.help-card h2{margin:2px 0 12px}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;text-align:left}
+.help-grid p{background:rgba(7,11,30,.55);border:1px solid rgba(201,162,39,.4);border-radius:8px;padding:12px;margin:0;line-height:1.75}
+.relic-pane-card{width:min(980px,98%)!important}
+.relic-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+.relic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;width:100%}
+.relic-card{background:rgba(7,11,30,.55);border:1.5px solid rgba(201,162,39,.65);border-radius:8px;padding:12px;text-align:left}
+.relic-card.locked{filter:saturate(.55) brightness(.82)}
+.relic-card h3{margin:2px 0 6px}
+.relic-card .small{font-size:15px!important;line-height:1.55}
+.tier-pips{float:right}
+.tier-pip{display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;
+ border:1.5px solid #8a93b8;color:#8a93b8;font-size:13px;margin-left:4px}
+.tier-pip.on{background:radial-gradient(circle at 38% 30%,#fff4d6,#c9a227);color:#201503;border-color:#f3d27a}
+.relic-actions{display:flex;flex-wrap:wrap;gap:4px}
+.relic-actions button{min-height:40px;font-size:15px;padding:4px 10px;margin:0}
+@media(orientation:landscape) and (max-height:520px){
+ .relic-card .small{font-size:13.5px!important}
+ .help-card{padding:12px 16px}.help-grid p{line-height:1.55}
+}
+
+/* ===== v23 電腦版全面修版（1366x768/1920x1080/1280x720/1024x768 不重疊不裁切） ===== */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ /* 主畫面：選單兩欄齊寬、頁腳不裁 */
+ .title-screen{justify-content:center;padding:14px 16px;gap:2px}
+ .title-moon{width:54px;height:54px}
+ .game-title{font-size:clamp(54px,9dvh,92px);margin:0;line-height:1.12}
+ .title-chapter{margin:2px 0 12px}
+ .title-menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(620px,92vw)}
+ .title-menu button{width:100%;min-height:54px;font-size:19px;letter-spacing:2px;margin:0;padding:6px 12px}
+ .title-menu button.primary{grid-column:1/-1;min-height:60px;font-size:23px}
+ #btnInstall{grid-column:auto}
+ .title-foot{display:block;margin:10px 0 0;font-size:14.5px}
+ /* 選角：標題不裁、卡片內容填滿、說明顯示、能力條不溢 */
+ #scr-select{padding:12px 18px 14px}
+ #scr-select>h2{font-size:27px;margin:0 0 2px;text-align:center;line-height:1.25}
+ #scr-select>.h2-rule{margin:0 auto 8px}
+ .select-layout{grid-template-columns:minmax(270px,25%) 1fr;gap:14px;min-height:0}
+ .preview-card{justify-content:center;padding:12px}
+ .hero-preview{width:min(230px,32dvh);height:min(320px,46dvh)}
+ .preview-card h2{font-size:24px}
+ .preview-card .small:last-child{display:block;font-size:14px}
+ #jobs{gap:12px;min-height:0}
+ #jobs .job{justify-content:flex-start;padding:10px 14px;overflow:hidden}
+ .job .portrait{margin:-10px -14px 6px;padding:10px 8px 2px}
+ .job .mini-hero{width:min(120px,20dvh);height:min(165px,27dvh)}
+ .job h2{font-size:24px;margin:3px 0}
+ .job p{font-size:15.5px;line-height:1.4;margin:2px 0}
+ .job .small{display:block;font-size:14.5px;line-height:1.5;min-height:44px}
+ .job .weapon-line{font-size:15px;margin:4px 0}
+ .job .stat{font-size:14px;margin:5px 0;grid-template-columns:52px 1fr 44px;gap:8px}
+ .job .stat .track{height:15px;overflow:hidden}
+ .select-actions{justify-content:center;padding:10px 14px;gap:8px}
+ .select-actions button{min-height:48px;font-size:16.5px;padding:4px 16px}
+ .select-actions .big{font-size:20px}
+ /* 遊戲 HUD：放大可讀、不與頂欄重疊 */
+ .game-top{padding:10px 14px;gap:10px}
+ .game-top button{min-height:42px;font-size:15.5px;padding:4px 13px;margin:0}
+ .persistent-hud{font-size:16.5px;padding:7px 14px;gap:12px}
+ #domHud{top:62px;left:14px;width:330px;padding:9px 20px 11px}
+ #domHud .hud-name{font-size:18px;margin-bottom:3px}
+ .hud-bar{height:24px;margin:7px 4px}
+ .hud-bar span{font-size:14.5px;line-height:18px}
+ .tutorial-msg{top:112px;font-size:19px;max-width:min(820px,92vw)}
+ /* 課程面板：頂欄壓扁、工具/遺物字級回正常、可捲不裁 */
+ .head-in{padding:8px 18px;align-items:center}
+ .head-in h1{font-size:25px;margin:0}
+ .head-in button{min-height:40px;font-size:15px;margin:2px;padding:4px 13px}
+ #scr-main{padding:10px 16px 14px;gap:9px;overflow:hidden}
+ #charCard{padding:9px 16px}
+ #charTitle{font-size:21px}
+ .main-tabs button,.sub-tabs button{min-height:44px;font-size:16px;padding:4px 17px}
+ .char-actions button{min-height:44px;font-size:15.5px}
+ #view-tools p,#view-tools .card p{font-size:18px;line-height:1.55}
+ #view-map,#view-tools,#view-room,#view-boss{overflow-y:auto;min-height:0}
+ .tools-pane{overflow-y:auto;align-items:flex-start}
+ .tools-pane .card{max-height:none}
+ .relic-pane-card{overflow-y:auto;max-height:100%}
+ .relic-card .small{font-size:15px!important}
+ #relicPanel>p.small{font-size:15.5px!important;line-height:1.6}
+ .map{gap:12px}
+ .map .room{min-height:150px;justify-content:center}
+ #equip{gap:12px;align-content:center;overflow-y:auto}
+ .help-card{width:min(920px,94vw)}
+ .help-grid p{font-size:17px}
+}
+@media(min-width:900px) and (max-width:1180px) and (hover:hover) and (pointer:fine){
+ /* 1024x768：頂欄不擠爆，次要資訊收起 */
+ .game-top button{font-size:13.5px;padding:3px 8px}
+ .persistent-hud{font-size:14.5px;gap:8px;padding:6px 10px}
+ .persistent-hud #hudGoal,.persistent-hud #hudClues{display:none}
+ #domHud{width:290px}
+ .select-layout{grid-template-columns:minmax(235px,24%) 1fr}
+ .job .small{min-height:66px}
+ .main-tabs button,.sub-tabs button{font-size:14.5px;padding:3px 11px}
+ #charTitle{font-size:18px}
+}
+@media(min-width:900px) and (max-height:760px) and (hover:hover) and (pointer:fine){
+ /* 1280x720/1366x768 矮桌面：立繪與標題再收一階，一屏看完 */
+ .game-title{font-size:clamp(48px,8dvh,72px)}
+ .title-menu button{min-height:48px}
+ .title-menu button.primary{min-height:54px}
+ .hero-preview{height:min(270px,40dvh)}
+ .job .mini-hero{height:min(140px,23dvh)}
+ .job .small{min-height:40px}
+}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ #scr-select{padding-top:16px}
+ #jobs .job{justify-content:space-evenly}
+ .job .mini-hero{height:min(190px,30dvh)}
+ .exp-bar.hud-bar{height:20px}
+ .exp-bar.hud-bar span{font-size:12.5px;line-height:15px}
+ .relic-pane-card{padding:12px 16px!important;width:min(1180px,98%)!important}
+ .relic-card{padding:10px 12px}
+ .relic-actions button{min-height:38px}
+ #relicPanel>p{margin:7px 0}
+ #relicPanel .relic-head button{min-height:40px;margin:0}
+}

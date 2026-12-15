@@ -1,17 +1,17 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v22";
+const CACHE_VERSION = "yuexia-v23";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
-const PHASER_CDN = "assets/phaser.min.js?v=22";
+const PHASER_CDN = "assets/phaser.min.js?v=23";
 const PRECACHE = [
   "./",
-  "index.html?v=22",
-  "style.css?v=22",
-  "game.js?v=22",
-  "pwa.js?v=22",
-  "manifest.webmanifest?v=22",
-  "assets/phaser.min.js?v=22",
+  "index.html?v=23",
+  "style.css?v=23",
+  "game.js?v=23",
+  "pwa.js?v=23",
+  "manifest.webmanifest?v=23",
+  "assets/phaser.min.js?v=23",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -71,6 +71,21 @@ const PRECACHE = [
   "assets/hd20/hero-mechanic-m-walk.webp",
   "assets/hd20/hero-mechanic-m-attack.webp",
   "assets/hd20/hero-mechanic-m-hurt.webp",
+  "assets/hd23/hero-builder-m-jump.webp",
+  "assets/hd23/hero-builder-m-attack2.webp",
+  "assets/hd23/hero-builder-f-jump.webp",
+  "assets/hd23/hero-builder-f-attack2.webp",
+  "assets/hd23/hero-mechanic-m-jump.webp",
+  "assets/hd23/hero-mechanic-m-attack2.webp",
+  "assets/hd23/hero-mechanic-f-jump.webp",
+  "assets/hd23/hero-mechanic-f-attack2.webp",
+  "assets/hd23/hero-appraiser-m-jump.webp",
+  "assets/hd23/hero-appraiser-m-attack2.webp",
+  "assets/hd23/hero-appraiser-f-jump.webp",
+  "assets/hd23/hero-appraiser-f-attack2.webp",
+  "assets/hd23/form-wolf-run.webp",
+  "assets/hd23/form-bat-fly.webp",
+  "assets/hd23/form-mist-drift.webp",
   "assets/ui/icon-192.png",
   "assets/ui/icon-512.png",
   "assets/ui/icon-maskable-512.png",
@@ -115,17 +130,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html?v=22", fresh.clone());
+        cache.put("index.html?v=23", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=22")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=23")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=22 仍命中舊快取），離線才退回快取
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=23 仍命中舊快取），離線才退回快取
   if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
