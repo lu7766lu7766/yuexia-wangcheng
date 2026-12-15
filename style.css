@@ -187,8 +187,8 @@ main>section{height:100%;max-height:100%}
 @keyframes heroIdleSm{from{background-position:0 0}to{background-position:calc(var(--mh)*-4) 0}}
 .job h3{margin:2px 0;font-size:clamp(15px,3dvh,19px)}
 .job p{margin:2px 0}
-.select-layout .card:last-child{margin:0;padding:10px 14px}
-.select-layout .card:last-child p{margin:4px 0}
+.select-layout .select-actions{margin:0;padding:10px 14px}
+.select-layout .select-actions p{margin:4px 0}
 .select-layout input{min-height:42px;padding:6px 8px}
 
 /* 遊戲畫面：Phaser 鋪滿，HUD 與虛擬鍵盤浮在上面 */
@@ -586,7 +586,7 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
  .job .weapon-line{margin:3px 0 2px;font-size:14px}
  .job .weapon-ico{width:24px;height:24px}
  .job .stat{margin:2px 0}
- .select-layout .card:last-child{padding:6px 10px}
+ .select-layout .select-actions{padding:6px 10px}
 }
 .select-layout input{min-height:48px}
 
@@ -687,11 +687,11 @@ main>section{box-sizing:border-box;max-width:100%}
  .job .weapon-ico{width:18px;height:18px}
  .job .stat{font-size:12px;margin:1px 0;grid-template-columns:40px 1fr 34px;gap:5px}
  .job .stat .track{height:11px}
- .select-layout .card:last-child{display:flex;flex-wrap:wrap;align-items:center;
+ .select-layout .select-actions{display:flex;flex-wrap:wrap;align-items:center;
   gap:6px;padding:6px 10px}
- .select-layout .card:last-child p{margin:0;font-size:14px}
- .select-layout .card:last-child button{min-height:42px;margin:0;padding:4px 12px;font-size:15px}
- .select-layout .card:last-child .big{font-size:17px}
+ .select-layout .select-actions p{margin:0;font-size:14px}
+ .select-layout .select-actions button{min-height:42px;margin:0;padding:4px 12px;font-size:15px}
+ .select-layout .select-actions .big{font-size:17px}
  .select-layout input{min-height:40px;padding:3px 6px;font-size:15px}
 
  /* 探索：頂列/HUD/虛擬鍵盤不超出、不互相壓死 */
@@ -804,11 +804,11 @@ main>section{height:100%;max-height:100dvh;min-height:0}
 .job .weapon-ico{width:20px;height:20px}
 .job .stat{font-size:12px;margin:2px 0;grid-template-columns:36px 1fr 32px;gap:5px}
 .job .stat .track{height:12px}
-.select-layout .card:last-child{flex:0 0 auto;margin:0;padding:6px 12px;
+.select-layout .select-actions{flex:0 0 auto;margin:0;padding:6px 12px;
  display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.select-layout .card:last-child p{margin:0;font-size:14px}
-.select-layout .card:last-child button{min-height:44px;margin:0;padding:2px 14px;font-size:15px}
-.select-layout .card:last-child .big{font-size:18px}
+.select-layout .select-actions p{margin:0;font-size:14px}
+.select-layout .select-actions button{min-height:44px;margin:0;padding:2px 14px;font-size:15px}
+.select-layout .select-actions .big{font-size:18px}
 .select-layout input{min-height:40px;padding:2px 6px;font-size:15px}
 
 /* ---- 課程面板：頂部角色列 + 頁籤 + 內容區一屏 ---- */
@@ -1207,10 +1207,10 @@ button.primary,.title-menu button.primary{
  #jobs .job p{margin:0;font-size:12px;line-height:1.3}
  #jobs .job .desc,#jobs .job .role{display:none}
  #jobs .stat{width:100%;grid-template-columns:34px 1fr 30px;font-size:12px;margin:2px 0;gap:4px}
- .select-layout .card:last-child{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 10px}
- .select-layout .card:last-child p{margin:0;font-size:13px;white-space:nowrap}
- .select-layout .card:last-child input{width:52px!important}
- .select-layout .card:last-child .big{font-size:16px}
+ .select-layout .select-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 10px}
+ .select-layout .select-actions p{margin:0;font-size:13px;white-space:nowrap}
+ .select-layout .select-actions input{width:52px!important}
+ .select-layout .select-actions .big{font-size:16px}
  /* 課程面板 */
  #scr-main{display:flex;flex-direction:column;gap:6px}
  #charCard{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 10px;flex-wrap:nowrap}
@@ -1262,8 +1262,8 @@ button.primary,.title-menu button.primary{
  #jobs .job{min-width:0}
  #jobs .weapon-line{font-size:11px;white-space:normal;text-align:center}
  .select-layout>div:last-child{min-width:0}
- .select-layout .card:last-child{overflow:hidden}
- .select-layout .card:last-child button:last-of-type{display:none}
+ .select-layout .select-actions{overflow:hidden}
+ .select-layout .select-actions button:last-of-type{display:none}
  #bossWrap>h2{position:static!important;transform:none!important;text-align:center}
  .boss-right p{justify-content:flex-start}
  #charTitle{padding-left:14px}
@@ -1288,9 +1288,9 @@ button.primary,.title-menu button.primary{
  .tools-pane .card p{margin:2px 0}
  #jobs .job .portrait{height:30%}
  #jobs .job p:nth-of-type(1){display:none}
- .select-layout .card:last-child{gap:4px;padding:5px 8px}
- .select-layout .card:last-child button{padding:4px 8px;font-size:13px}
- .select-layout .card:last-child input{width:44px!important}
+ .select-layout .select-actions{gap:4px;padding:5px 8px}
+ .select-layout .select-actions button{padding:4px 8px;font-size:13px}
+ .select-layout .select-actions input{width:44px!important}
 }
 @media (max-height:520px){
  .dice-card h3,.dice-card .small{display:none}
@@ -1731,3 +1731,73 @@ button.primary,.title-menu button.primary,.big.primary{
 .t-bat{right:calc(var(--cluster)*.255)!important}
 .t-wolf{right:calc(var(--cluster)*.51)!important}
 .t-mist small.skill-label{transform:translateX(-62%)}
+
+/* ===== v20 多幀動畫/武器冷卻/移除進門鍵 ===== */
+.skill-atk{overflow:visible}
+.skill-atk .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
+ background:conic-gradient(rgba(3,5,18,.72) var(--cd-pct,0%),transparent 0);
+ transition:none}
+.skill-atk.cooling{filter:saturate(.55) brightness(.82)}
+.skill-atk.cooling .skill-label{opacity:.75}
+.skill-enter{display:none!important}
+
+/* ===== v21 A-D 修復 ===== */
+/* 21 鑑定師卡壞版：舊 .select-layout .select-actions 誤套職業卡，改專屬 class 覆蓋 */
+.select-layout .select-actions{flex:0 0 auto;margin:0;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.select-layout .select-actions p{margin:0}
+.select-layout .select-actions button{min-height:44px}
+/* 3 電腦變身提示/倒數獨立顯示 */
+.kb-help{display:none}
+@media(hover:hover) and (pointer:fine){
+ .kb-help{display:block!important;position:absolute;top:calc(92px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;margin:0;background:rgba(5,6,20,.72);border:1px solid #c9a22777;padding:5px 14px;font-size:15px;white-space:nowrap}
+ .touch{opacity:.55}
+}
+.battle-countdown{color:#ffb84d;font-weight:900;min-width:86px;text-align:center}
+.battle-countdown:empty{display:none}
+/* 19 常駐 HUD */
+.persistent-hud{display:inline-flex;gap:10px;align-items:center;background:rgba(5,6,20,.72);border:1px solid #c9a22766;padding:4px 10px;font-size:15px;white-space:nowrap}
+#domHud .hud-name{font-size:18px}
+.hud-bar span{font-size:14px}
+/* 14 單一提示框 */
+#battleMsg{display:none!important}
+.tutorial-msg{opacity:1!important}
+.tutorial-msg.hint-dim{opacity:1!important}
+/* 20 投影字級（電腦/投影） */
+@media(min-width:900px){
+ #scr-main .card p,#scr-student .card p,#view-room p,#view-tools p,#view-boss p{font-size:28px;line-height:1.45}
+ #view-room .room-q,#scr-student .room-q{font-size:40px;line-height:1.35}
+ #scr-main .small,#scr-student .small{font-size:20px}
+ #domHud .hud-name,.persistent-hud{font-size:18px}
+ #scr-main,#scr-student{overflow-y:auto}
+ .room-pane,.student-pane,.tools-pane{overflow-y:auto;min-height:0}
+}
+/* 22 手機橫向 EXP 分頁：可捲動、不重疊 */
+@media(orientation:landscape) and (max-height:520px){
+ #scr-main{overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+ .tools-pane{overflow-y:auto!important;min-height:0;padding-bottom:18px}
+ .tools-pane .card{position:relative}
+ #expLog{white-space:normal;word-break:break-word;line-height:1.6;margin-top:8px}
+ .sub-tabs{position:sticky;top:0;z-index:5;background:rgba(7,11,30,.94)}
+ .exp-bar.tools-exp{margin:10px 0}
+}
+/* v21 QA修正：EXP分頁內容不裁切、按鈕橫排 */
+@media(orientation:landscape) and (max-height:520px){
+ .tools-pane .card{text-align:center;padding:8px 14px}
+ .tools-pane .card h3{margin:2px 0 6px;font-size:20px}
+ .tools-pane .card button{display:inline-flex;margin:3px;min-height:42px}
+ #expSeat{min-height:42px}
+}
+@media(min-width:900px){#jobs .job{display:block}}
+/* v21 QA修正2 */
+#gameHud{display:none!important}
+.game-top{gap:8px;align-items:flex-start}
+#domHud{top:calc(54px + env(safe-area-inset-top))!important}
+@media(orientation:landscape) and (max-height:520px){
+ .persistent-hud{font-size:13px;gap:6px;padding:3px 7px;max-width:46vw;overflow:hidden}
+ .persistent-hud #hudGoal{display:none}
+ .game-top button{min-height:36px;padding:2px 7px;font-size:12.5px}
+ #domHud{top:calc(48px + env(safe-area-inset-top))!important}
+ .tools-pane[data-tools-pane="exp"] .card{display:block!important;height:auto!important;max-height:none!important;overflow:visible;text-align:center}
+ .tools-pane[data-tools-pane="exp"]{align-items:flex-start;overflow-y:auto!important}
+}
+@media(min-width:900px){#view-room .room-q,#scr-student .room-q{font-size:40px!important}}

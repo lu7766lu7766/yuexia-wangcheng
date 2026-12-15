@@ -1,17 +1,17 @@
 /* 月下網城 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v19";
+const CACHE_VERSION = "yuexia-v21";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
-const PHASER_CDN = "assets/phaser.min.js?v=19";
+const PHASER_CDN = "assets/phaser.min.js?v=21";
 const PRECACHE = [
   "./",
-  "index.html?v=19",
-  "style.css?v=19",
-  "game.js?v=19",
-  "pwa.js?v=19",
-  "manifest.webmanifest?v=19",
-  "assets/phaser.min.js?v=19",
+  "index.html?v=21",
+  "style.css?v=21",
+  "game.js?v=21",
+  "pwa.js?v=21",
+  "manifest.webmanifest?v=21",
+  "assets/phaser.min.js?v=21",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -53,12 +53,24 @@ const PRECACHE = [
   "assets/hd14/weapon-builder.webp",
   "assets/hd14/weapon-mechanic.webp",
   "assets/hd12/wolf.webp",
-  "assets/hd19/hero-appraiser-f-atk.webp",
-  "assets/hd19/hero-appraiser-m-atk.webp",
-  "assets/hd19/hero-builder-f-atk.webp",
-  "assets/hd19/hero-builder-m-atk.webp",
-  "assets/hd19/hero-mechanic-f-atk.webp",
-  "assets/hd19/hero-mechanic-m-atk.webp",
+  "assets/hd20/hero-appraiser-f-walk.webp",
+  "assets/hd20/hero-appraiser-f-attack.webp",
+  "assets/hd20/hero-appraiser-f-hurt.webp",
+  "assets/hd20/hero-appraiser-m-walk.webp",
+  "assets/hd20/hero-appraiser-m-attack.webp",
+  "assets/hd20/hero-appraiser-m-hurt.webp",
+  "assets/hd20/hero-builder-f-walk.webp",
+  "assets/hd20/hero-builder-f-attack.webp",
+  "assets/hd20/hero-builder-f-hurt.webp",
+  "assets/hd20/hero-builder-m-walk.webp",
+  "assets/hd20/hero-builder-m-attack.webp",
+  "assets/hd20/hero-builder-m-hurt.webp",
+  "assets/hd20/hero-mechanic-f-walk.webp",
+  "assets/hd20/hero-mechanic-f-attack.webp",
+  "assets/hd20/hero-mechanic-f-hurt.webp",
+  "assets/hd20/hero-mechanic-m-walk.webp",
+  "assets/hd20/hero-mechanic-m-attack.webp",
+  "assets/hd20/hero-mechanic-m-hurt.webp",
   "assets/ui/icon-192.png",
   "assets/ui/icon-512.png",
   "assets/ui/icon-maskable-512.png",
@@ -103,17 +115,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html?v=19", fresh.clone());
+        cache.put("index.html?v=21", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=19")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=21")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=19 仍命中舊快取），離線才退回快取
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=21 仍命中舊快取），離線才退回快取
   if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
