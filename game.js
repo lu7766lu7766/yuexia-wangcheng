@@ -1076,13 +1076,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.anims.create({ key, frames: [{ key: sheet }], frameRate: rate,
       repeat: repeat === undefined ? -1 : repeat }); /* v12 HD 單圖，動態靠程序化 bob/lean */
   }
-  /* v21 單張圖程序化多幀：怪物/Boss/變身形態以位移/縮放/傾斜/透明度做走動、拍翅、漂移、受擊幀 */
-  makeMotionSheet(srcKey,outKey,frames,mode){
-    if(this.textures.exists(outKey)||!this.textures.exists(srcKey))return outKey;
-    const img=this.textures.get(srcKey).getSourceImage();
-    if(!img||!img.width)return srcKey;
-    const fw=img.width,fh=img.height,c=document.createElement("canvas");
+  /* v21 單張圖程序化多幀：怪物/Boss/變身形態以位移/縮放/傾斜/透明度做走動、拍翅、漂移、受擊幀；
+     依顯示高度上限（約1.75倍）等比高品質縮繪並共用同源同參數貼圖，降低記憶體與初次進城卡頓 */
+  makeMotionSheet(srcKey,outKey,frames,mode,maxH){
+    if(this.textures.exists(outKey))return outKey;
+    if(!this.textures.exists(srcKey))return srcKey;
+    const tex=this.textures.get(srcKey),img=tex.getSourceImage();
+    if(!img||!img.width||!img.height)return srcKey;
+    const f0=tex.has(0)?tex.get(0):tex.get();
+    const sx0=f0?f0.cutX:0,sy0=f0?f0.cutY:0,sw=(f0&&f0.cutWidth)||img.width,sh=(f0&&f0.cutHeight)||img.height;
+    const cap=maxH>0?maxH:(srcKey==="boss-messenger"?434:/^(wolf|bat|mist)$/.test(srcKey)?512:224);
+    const sc=cap>0&&sh>cap?cap/sh:1;
+    const fw=Math.max(1,Math.round(sw*sc)),fh=Math.max(1,Math.round(sh*sc));
+    const cache=this.textures._motionCache||(this.textures._motionCache={});
+    const srcId=img.tagName==="IMG"&&(srcKey==="skeleton"||srcKey==="enemy-gargoyle")?"hd12:enemy-gargoyle":srcKey;
+    const sig=`${srcId}:${sx0},${sy0},${sw}x${sh}|${frames}|${mode}|${fw}x${fh}`;
+    if(cache[sig]&&this.textures.exists(cache[sig]))return cache[sig];
+    const c=document.createElement("canvas");
     c.width=fw*frames;c.height=fh;const x=c.getContext("2d");
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
     for(let i=0;i<frames;i++){const t=i/Math.max(1,frames-1),ph=i/frames*Math.PI*2;
       let dx=0,dy=0,sx=1,sy=1,rot=0,alpha=1;
       if(mode==="walk"){dy=-Math.abs(Math.sin(ph))*fh*.035;rot=Math.sin(ph)*.045;sx=1+Math.sin(ph*2)*.02;sy=1-Math.sin(ph*2)*.02}
@@ -1092,9 +1104,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else if(mode==="hurt"){dx=-Math.sin(t*Math.PI)*fw*.06;rot=-Math.sin(t*Math.PI)*.14;alpha=1-Math.sin(t*Math.PI)*.25}
       else if(mode==="die"){dy=t*fh*.16;rot=t*.5;alpha=1-t*.75}
       else if(mode==="mist"){dx=Math.sin(ph)*fw*.04;dy=Math.cos(ph)*fh*.035;sx=1+Math.sin(ph)*.10;sy=1+Math.cos(ph)*.07;alpha=.72+Math.sin(ph)*.2}
-      x.save();x.globalAlpha=alpha;x.translate(i*fw+fw/2+dx,fh/2+dy);x.rotate(rot);x.scale(sx,sy);
-      x.drawImage(img,-fw/2,-fh/2,fw,fh);x.restore()}
+      x.save();x.beginPath();x.rect(i*fw,0,fw,fh);x.clip();
+      x.globalAlpha=alpha;x.translate(i*fw+fw/2+dx,fh/2+dy);x.rotate(rot);x.scale(sx,sy);
+      x.drawImage(img,sx0,sy0,sw,sh,-fw/2,-fh/2,fw,fh);x.restore()}
     this.textures.addSpriteSheet(outKey,c,{frameWidth:fw,frameHeight:fh});
+    cache[sig]=outKey;
     return outKey}
   /* v23 strip 切幀：幀寬=圖寬/幀數動態讀，圖高=幀高；缺圖回傳 null 走 fallback */
   makeStripSheet(rawKey,sheetKey,frames){
@@ -1143,14 +1157,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.ensureSheet(k, 20, 96, FB.skeleton));
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet） */
     this.mobSheets={};
-    [["sk","skeleton","walk"],["grimoire","enemy-grimoire","fly"],["gargoyle","enemy-gargoyle","fly"],["imp","enemy-letter-imp","fly"]].forEach(([pre,sh,mode])=>{
+    [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
       this.mobSheets[pre]={};
       [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
-        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,md);
+        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,md,maxH);
         this.mobSheets[pre][act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)})});
     this.bossSheets={};
     [["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
-      const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md);
+      const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
       this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
     this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",6);
@@ -1172,7 +1186,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.motionAnim(base+"23",strip,rate,-1);
       }else{
         const image=this.textures.get(form).frameTotal===1;
-        const fallback=image?this.makeMotionSheet(form,form+"-motion",6,mode):form;
+        const fallback=image?this.makeMotionSheet(form,form+"-motion",6,mode,512):form;
         const frame=this.textures.get(fallback).get(0);
         const spec=FORM_BODY[RELICS[form].form];
         this.heroPoses[fallback]=[frame.height,[frame.width/2,image?Math.min(frame.height,spec.contentBottom):frame.height*.9]];
