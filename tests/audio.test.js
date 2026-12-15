@@ -711,16 +711,22 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       S.lit = ["pro-01", "pro-02", "pro-03", "pro-04", "pro-05"];
       enterExplore(true);
     })()`, true);
-    await evalJs(`new Promise((resolve, reject) => {
-      const t0 = Date.now();
-      const poll = () => {
-        if (typeof battleScene !== "undefined" && battleScene && battleScene.hero && battleScene.hero.body) resolve(true);
-        else if (Date.now() - t0 > 8000) reject(new Error("BattleScene load timeout"));
-        else setTimeout(poll, 60);
+    // 等待真實物理狀態，避免負載較高時在第一個遊戲幀前放開按鍵。
+    await evalJs(`(async () => {
+      window.__waitPhysics = async (label, ready) => {
+        const deadline = performance.now() + 30000;
+        while (!ready()) {
+          if (performance.now() > deadline)
+            throw new Error(label + " timeout, sounds=" + JSON.stringify(window.__sfxLog));
+          await new Promise(requestAnimationFrame);
+        }
       };
-      poll();
-    })`);
-    await new Promise((r) => setTimeout(r, 200));
+      window.__onFloor = () => {
+        const body = battleScene?.hero?.body;
+        return body && (body.blocked.down || body.touching.down) && Math.abs(body.bottom - GROUND_Y) < .1;
+      };
+      await __waitPhysics("spawn", __onFloor);
+    })()`);
 
     // Verify spawn does NOT misfire land SFX
     const spawnLandCount = await evalJs(`window.__sfxLog.filter(x => x.kind === "land").length`);
@@ -730,15 +736,16 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
     const jumpLandResult = await evalJs(`(async () => {
       window.__sfxLog = [];
       BattleInput.jump = true;
-      await new Promise(r => setTimeout(r, 180));
+      await __waitPhysics("jump", () => battleScene.hero.body.bottom < GROUND_Y - 50);
       BattleInput.jump = false;
-      await new Promise(r => setTimeout(r, 950));
+      await __waitPhysics("land", __onFloor);
       const jumps = window.__sfxLog.filter(x => x.kind === "jump");
       const lands = window.__sfxLog.filter(x => x.kind === "land");
-      return { jumps: jumps.length, lands: lands.length, landOpts: lands[0] ? lands[0].opts : null };
+      return { jumps: jumps.length, lands: lands.length, log: window.__sfxLog };
     })()`);
-    assert.equal(jumpLandResult.jumps, 1, "Single jump press must play jump SFX once");
-    assert.equal(jumpLandResult.lands, 1, "Landing from jump must play land SFX once");
+    assert.equal(jumpLandResult.jumps, 1, JSON.stringify(jumpLandResult.log));
+    assert.equal(jumpLandResult.lands, 1, JSON.stringify(jumpLandResult.log));
+    assert.ok(jumpLandResult.log.every(entry => entry.ok), JSON.stringify(jumpLandResult.log));
 
     // 3b) Verify hard landing from height & bridge pit rescue does NOT misfire land SFX
     const hardAndBridge = await evalJs(`(async () => {
@@ -746,7 +753,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.hero.setPosition(400, GROUND_Y - 240);
       battleScene.hero.setVelocity(0, 0);
       battleScene.syncHeroBody();
-      await new Promise(r => setTimeout(r, 750));
+      await __waitPhysics("hard landing", __onFloor);
       const hardLands = window.__sfxLog.filter(x => x.kind === "land" && x.opts && x.opts.hard === true).length;
 
       // Bridge pit rescue check via real physics drop into bridge gap (3600..3780)
@@ -755,7 +762,8 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.hero.setPosition(3690, GROUND_Y - 10);
       battleScene.hero.setVelocity(0, 320);
       battleScene.syncHeroBody();
-      await new Promise(r => setTimeout(r, 450));
+      await __waitPhysics("bridge rescue", () => battleScene.hero.x < 3600 && __onFloor());
+      await new Promise(requestAnimationFrame);
       const pitLands = window.__sfxLog.filter(x => x.kind === "land").length;
       return { hardLands, pitLands, rescuedX: Math.round(battleScene.hero.x) };
     })()`);
