@@ -1,4 +1,4 @@
-/* 月下網城 PWA：service worker 註冊、加入主畫面提示、全螢幕強化。
+/* 雲城協奏曲 PWA：service worker 註冊、加入主畫面提示、全螢幕強化。
    目的：手機橫向時避開瀏覽器工具列，加入主畫面後以 fullscreen 啟動。 */
 (function () {
   "use strict";
@@ -12,8 +12,8 @@
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (!hadController || reloading) return;
       try {
-        if (sessionStorage.getItem("yuexia-sw-reloaded-v21")) return;
-        sessionStorage.setItem("yuexia-sw-reloaded-v21", "1");
+        if (sessionStorage.getItem("yuexia-sw-reloaded-v22")) return;
+        sessionStorage.setItem("yuexia-sw-reloaded-v22", "1");
       } catch (e) { /* sessionStorage 不可用時靠 reloading 旗標防迴圈 */ }
       reloading = true;
       window.location.reload();

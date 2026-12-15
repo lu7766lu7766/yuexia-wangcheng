@@ -4,14 +4,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="月下網城">
+<meta name="apple-mobile-web-app-title" content="雲城協奏曲">
 <meta name="theme-color" content="#070b1e">
-<meta name="description" content="惡魔城式探索課程遊戲：序章・信使驛站">
-<title>月下網城｜序章・信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=21">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=21">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=21">
-<link rel="stylesheet" href="style.css?v=21">
+<meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
+<title>雲城協奏曲｜序曲・月下信使驛站</title>
+<link rel="manifest" href="manifest.webmanifest?v=22">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=22">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=22">
+<link rel="stylesheet" href="style.css?v=22">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，新 SW 接管後自動 reload 一次。 */
@@ -20,8 +20,8 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (!__hadController) return;
     try {
-      if (sessionStorage.getItem("yuexia-sw-reloaded-v21")) return;
-      sessionStorage.setItem("yuexia-sw-reloaded-v21", "1");
+      if (sessionStorage.getItem("yuexia-sw-reloaded-v22")) return;
+      sessionStorage.setItem("yuexia-sw-reloaded-v22", "1");
     } catch (e) {}
     window.location.reload();
   });
@@ -33,13 +33,13 @@ if ("serviceWorker" in navigator) {
 </head>
 <body data-bg="title">
 <header id="topbar" class="hidden">
-<div class="head-in"><h1>月下網城<small>序章・信使驛站</small></h1>
+<div class="head-in"><h1>雲城協奏曲<small>序曲・月下信使驛站</small></h1>
 <div><div id="hud" class="small"></div>
 <span class="timer" id="timer">00:00</span>
 <button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button>
 <button onclick="backToTitle()">主選單</button></div></div>
 <div class="glass-strip"></div></header>
-<div id="rotateHint" aria-hidden="true"><div class="rotate-phone" aria-hidden="true"><span></span></div><p>請將手機轉為橫向</p><span>月下網城以橫向畫面遊玩</span></div>
+<div id="rotateHint" aria-hidden="true"><div class="rotate-phone" aria-hidden="true"><span></span></div><p>請將手機轉為橫向</p><span>雲城協奏曲以橫向畫面遊玩</span></div>
 <main>
 <div id="loadingOverlay" role="alert" aria-live="polite">
  <div class="load-card"><div class="load-moon" aria-hidden="true"></div>
@@ -51,10 +51,10 @@ if ("serviceWorker" in navigator) {
 <!-- 1) 主選單 -->
 <section id="scr-title" class="title-screen">
  <div class="title-moon" aria-hidden="true"></div>
- <p class="title-sub">— 惡魔城式探索課程 —</p>
- <h1 class="game-title">月下網城</h1>
+ <p class="title-sub">— 哥德城堡探索課程 —</p>
+ <h1 class="game-title">雲城協奏曲</h1>
  <div class="title-rule" aria-hidden="true"></div>
- <p class="title-chapter">序 章 ・ 信 使 驛 站</p>
+ <p class="title-chapter">序 曲 ・ 月 下 信 使 驛 站</p>
  <nav class="title-menu">
   <button class="primary" onclick="showSelect()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg> 選擇職業</button>
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
@@ -65,13 +65,13 @@ if ("serviceWorker" in navigator) {
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
    <h2 id="installTitle">加入主畫面，滿版遊玩</h2>
-   <p class="small">手機瀏覽器的工具列會吃掉橫向畫面。把《月下網城》加入主畫面後，從圖示開啟就是全螢幕橫向、沒有工具列，還能離線玩。</p>
+   <p class="small">手機瀏覽器的工具列會吃掉橫向畫面。把《雲城協奏曲》加入主畫面後，從圖示開啟就是全螢幕橫向、沒有工具列，還能離線玩。</p>
    <div id="installIOS" class="hidden">
     <p><b>iPhone／iPad（Safari）</b></p>
     <ol>
      <li>點 Safari 下方（或上方）的「分享」按鈕（方框加向上箭頭）</li>
      <li>往下滑，點「加入主畫面」</li>
-     <li>點右上角「加入」，回到主畫面點「月下網城」圖示開啟</li>
+     <li>點右上角「加入」，回到主畫面點「雲城協奏曲」圖示開啟</li>
     </ol>
     <p class="small">注意：要用 Safari 開這個頁面才有「加入主畫面」；從其他 App 內建瀏覽器開啟時，先複製網址到 Safari。</p>
    </div>
@@ -80,7 +80,7 @@ if ("serviceWorker" in navigator) {
     <ol>
      <li>點右上角「⋮」選單</li>
      <li>點「安裝應用程式」或「加入主畫面」</li>
-     <li>確認安裝後，從主畫面點「月下網城」圖示開啟</li>
+     <li>確認安裝後，從主畫面點「雲城協奏曲」圖示開啟</li>
     </ol>
    </div>
    <div id="installGeneric" class="hidden">
@@ -144,13 +144,13 @@ if ("serviceWorker" in navigator) {
   </span>
  </div>
  <div id="domHud" aria-label="角色狀態">
-  <div class="hud-name" id="hudName">月下網城</div>
+  <div class="hud-name" id="hudName">雲城協奏曲</div>
   <div class="bar hud-bar hp-bar" id="hudHpBarWrap" role="progressbar" aria-label="血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-ghost" id="hudHpGhost" style="width:100%"></div><div class="bar-fill" id="hudHpFill" style="width:100%"></div><span id="hudHpText">HP —</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
   <div class="bar hud-bar mp-bar" role="progressbar" aria-label="魔力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" id="hudMpFill" style="width:100%"></div><span id="hudMpText">魔力・變身</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
   <div class="bar hud-bar exp-bar" role="progressbar" aria-label="經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
  </div>
  <p id="tutorialMsg" class="tutorial-msg"></p>
- <div id="phaser-wrap" aria-label="月下網城探索畫面"></div>
+ <div id="phaser-wrap" aria-label="雲城協奏曲探索畫面"></div>
  <div class="touch" aria-label="虛擬鍵盤">
   <div id="joyZone" aria-label="虛擬搖桿區"><div id="joyBase"><div id="joyKnob"></div></div><span class="joy-hint">搖桿</span></div>
   <div class="skill-cluster" aria-label="技能鍵群">
@@ -179,7 +179,7 @@ if ("serviceWorker" in navigator) {
 <button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
 <div class="eq hidden" id="equip"></div>
 
-<div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序章・信使驛站</h2><div class="map" id="map"></div>
+<div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
 <p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。也可以直接在探索畫面走到門口按上／搖桿上推進房間。</p></div>
 
 <div id="view-room" class="hidden"></div>
@@ -224,9 +224,9 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
-<script src="assets/phaser.min.js?v=21"></script>
-<script src="game.js?v=21"></script>
-<script src="pwa.js?v=21"></script>
+<script src="assets/phaser.min.js?v=22"></script>
+<script src="game.js?v=22"></script>
+<script src="pwa.js?v=22"></script>
 <script>
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
    HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */

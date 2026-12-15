@@ -1,5 +1,5 @@
 "use strict";
-/* 《月下網城》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
+/* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
 mechanic:`<svg viewBox="0 0 120 130"><g fill="#c9a227"><circle cx="60" cy="34" r="24"/><g><rect x="55" y="2" width="10" height="14"/><rect x="55" y="52" width="10" height="14"/><rect x="28" y="29" width="14" height="10"/><rect x="78" y="29" width="14" height="10"/><rect x="36" y="10" width="10" height="14" transform="rotate(-45 41 17)"/><rect x="74" y="10" width="10" height="14" transform="rotate(45 79 17)"/></g></g><circle cx="60" cy="34" r="13" fill="#10163c"/><circle cx="60" cy="34" r="8" fill="#7ab8ff"/><path d="M28 122 V78 C28 64 42 58 60 58 C78 58 92 64 92 78 V122 Z" fill="#1f4d7a" stroke="#f3d27a" stroke-width="3"/><path d="M38 84 h44 M38 98 h44" stroke="#7ab8ff" stroke-width="4"/></svg>`,
@@ -131,7 +131,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(resolve)};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=21"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=22"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -273,14 +273,14 @@ function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace
 function exportCSV(){syncClass();
  let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.map(r=>r.map(csvCell).join(",")).join("\n");
  csv+="\n\n座號,總EXP\n"+Object.entries(S.exp).map(([k,v])=>k+","+v).join("\n");
- csv+="\n\n#月下網城存檔（匯入可還原）\n";
+ csv+="\n\n#雲城協奏曲存檔（匯入可還原）\n";
  csv+="班級,"+csvCell(S.cls)+"\n職業,"+S.job+"\n外觀,"+S.gender+"\n";
  csv+="已點亮房間,"+S.lit.join("|")+"\nBossHP,"+S.boss+"\n";
  csv+="座號範圍,"+S.seatMin+","+S.seatMax+"\n已點座號,"+S.used.join("|")+"\n";
  csv+="線索,"+S.clues.map(csvCell).join("|")+"\n";
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="月下網城_"+S.cls+"班_存檔.csv";a.click()}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="雲城協奏曲_"+S.cls+"班_存檔.csv";a.click()}
 function importCSV(){$("csvFile").click()}
 function parseCSV(t){const rows=[];let row=[],cell="",q=false;
  for(let i=0;i<t.length;i++){const ch=t[i];
@@ -294,7 +294,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;
   const rows=parseCSV(t.replace(/^\ufeff/,""));
   const kv={};let log=[],exp={},section="log";
   rows.forEach(r=>{if(!r.length||!r[0])return;
-   if(r[0]==="日期"||r[0]==="#月下網城存檔（匯入可還原）")return;
+   if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
    if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
