@@ -58,7 +58,7 @@ const CRITICAL_ASSETS=[...new Set([
  "assets/hd12/enemy-gargoyle.webp","assets/hd12/enemy-grimoire.webp","assets/hd12/enemy-letter-imp.webp","assets/hd12/boss-messenger.webp",
  "assets/hd12/wolf.webp","assets/hd12/bat.webp","assets/hd12/mist.webp","assets/hd12/candle.webp","assets/hd12/heart.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
-   `assets/hd12/hero-${j}-${g}.webp`,`assets/hd14/portrait-${j}-${g}.webp`])),
+   `assets/hd12/hero-${j}-${g}.webp`,`assets/hd19/hero-${j}-${g}-atk.webp`,`assets/hd14/portrait-${j}-${g}.webp`])),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`),
  "assets/hd14/ico-wolf.webp","assets/hd14/ico-bat.webp","assets/hd14/ico-mist.webp",
 ])];
@@ -70,7 +70,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(resolve)};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=18"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=19"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -220,6 +220,10 @@ let phaserGame = null, battleScene = null, battleActive = false;
 function heroSheetKey() {
   return "hero-" + S.job + "-" + (S.gender === "男版" ? "m" : "f");
 }
+/* v19 攻擊範圍單一真相：刀光視覺外緣 = 命中判定距離（主角中心→怪中心）
+   刀光峰值幀亮部右緣在 384 框 x=342，display 260 時距弧心 (342-192)/384*260≈102px，
+   弧心置於主角前方 ATK_RANGE-102，使外緣恰落在 ATK_RANGE。 */
+const ATK_RANGE=150, ATK_SLASH_DISPLAY=260, ATK_SLASH_EDGE=102;
 function sceneData(mode){
   const j=JOBS[S.job];
   return {jobKey:S.job,sheet:heroSheetKey(),mode:mode||"explore",
@@ -555,6 +559,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg("door-lit", "assets/hd12/door-lit.webp");
     loadImg("door-boss", "assets/hd12/door-boss.webp");
     loadImg(sheet, "assets/hd12/" + sheet + ".webp");
+    loadImg(sheet+"-atk", "assets/hd19/" + sheet + "-atk.webp"); /* v19 同人揮擊姿勢 */
     loadImg("skeleton", "assets/hd12/enemy-gargoyle.webp");
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
@@ -922,14 +927,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setBlendMode(Phaser.BlendModes.ADD).setTint(this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
   }
   fxSlash(){
-    const job=this.fxJob(),fx=this.hero.x+this.face*82,fy=this.hero.y-44; /* v14 上移胸肩 */
+    const job=this.fxJob(),fx=this.atkOriginX+this.face*(ATK_RANGE-ATK_SLASH_EDGE),fy=this.hero.y-44; /* v19 弧外緣=ATK_RANGE */
     const tint=this.cfg.jobKey==="mechanic"?0x9fd8ff:this.cfg.jobKey==="appraiser"?0xd8b0ff:undefined;
     if(this.textures.exists("fx-slash-hd")){
       /* v14 大月牙放大1.4倍(287px)、下劈傾角，弧心對齊胸肩生成點 */
-      this.fxOneShot("fx-slash-hd",fx,fy,{flip:this.face<0,depth:12,display:287,life:420,tint,angle:this.face*24});
+      this.fxOneShot("fx-slash-hd",fx,fy,{flip:this.face<0,depth:12,display:ATK_SLASH_DISPLAY,life:420,tint,angle:this.face*24});
       this.time.delayedCall(55,()=>{if(this.hero&&!this.ended)
         this.fxOneShot("fx-slash-hd",fx-this.face*18,fy+10,
-          {flip:this.face<0,depth:11,alpha:.45,display:255,life:420,tint,angle:this.face*30})});
+          {flip:this.face<0,depth:11,alpha:.45,display:232,life:420,tint,angle:this.face*30})});
     }else this.fxOneShot(job.slash,fx,fy,{flip:this.face<0,depth:12,life:520});
     [0,70,140].forEach((d,i)=>this.time.delayedCall(d,()=>this.fxGhost(.4-i*.11)));
     if(this.cfg.jobKey==="appraiser")this.fxMagicOrb();
@@ -942,7 +947,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setDepth(12).setFlipX(this.face<0).setBlendMode(Phaser.BlendModes.ADD);
     orb.play("fx-magic-orb-play");
     let lastTrail=0;
-    this.tweens.add({targets:orb,x:orb.x+this.face*205,y:orb.y-26,duration:340,ease:"Quad.Out",
+    this.tweens.add({targets:orb,x:this.atkOriginX+this.face*(ATK_RANGE-8),y:orb.y-26,duration:340,ease:"Quad.Out",
       onUpdate:()=>{const now=this.time.now;
         if(now-lastTrail>34){lastTrail=now;
           this.fxParticle({x:orb.x-this.face*16,y:orb.y+Phaser.Math.Between(-7,7),
@@ -1099,17 +1104,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (now - this.lastAtk < st.cd) { this.atkBufferUntil = now + 140; return; }
     this.lastAtk = now; this.tutAdvance(2);
     if (this.form === "人") {
-      /* v17 不換揮擊圖：hd15六圖職業性別對應正確，但長相服裝與idle不同人；
-         保留同一主角貼圖，用前傾+突進+刀光表現揮擊 */
-      this.hero.play(this.cfg.sheet + "-attack", true);
+      /* v19 同人揮擊姿勢（media 以 idle 圖編輯產出，長相服裝逐一核對一致） */
+      this.atkOriginX=this.hero.x;
+      const atkKey=this.cfg.sheet+"-atk", token=(this.atkPoseToken=(this.atkPoseToken||0)+1);
+      if(this.textures.exists(atkKey)){
+        this.hero.stop(); this.hero.setTexture(atkKey,0); this.hdFit(this.hero,152); this.setBody(42,74);
+        this.atkPoseUntil=now+430; this.time.delayedCall(430,()=>{ if(token!==this.atkPoseToken||!this.hero.active||this.form!=="人"||this.dead)return;
+          this.hero.setTexture(this.cfg.sheet,0); this.hdFit(this.hero,152); this.setBody(42,74);
+          this.hero.setFlipX(this.face<0); this.hero.play(this.cfg.sheet+"-idle",true); });
+      } else this.hero.play(this.cfg.sheet + "-attack", true);
       this.hero.setFlipX(this.face<0);
       if(this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down))
         this.hero.setVelocityX(this.face*190);
-      this.tweens.add({targets:this.hero,angle:this.face*13,duration:110,yoyo:true,ease:"Quad.Out",
+      this.tweens.add({targets:this.hero,angle:this.face*7,duration:110,yoyo:true,ease:"Quad.Out",
         onComplete:()=>this.hero.active&&this.hero.setAngle(0)});
-      this.lockUntil = now + 320; this.atkRecoverUntil = now + 340;
+      this.lockUntil = now + 430; this.atkRecoverUntil = now + 340;
       this.fxSlash();
-    } else if (this.form === "狼") {
+    } else if (this.form === "狼") { this.atkOriginX=this.hero.x;
       this.hero.setVelocityX(this.face * 620);
       this.fxGhost(.45);this.fxDust(this.hero.x-this.face*24,GROUND_Y+2,1.2,.65);
       this.fxBurst(this.hero.x+this.face*34,this.hero.y,{n:8,
@@ -1123,11 +1134,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   hitCheck() {
     if (this.ended || this.dead) return;
-    const st = this.cfg.stats, hx = this.hero.x, hy = this.hero.y;
+    const st = this.cfg.stats, hx = (this.atkOriginX!==undefined?this.atkOriginX:this.hero.x), hy = this.hero.y; /* v19 以出手原點判定，與刀光外緣一致 */
     const inFront = (x, range) => Math.abs(x - hx) < 42 ||
       (Math.abs(x - hx) < range && Math.sign(x - hx) === this.face);
     this.mobs.getChildren().forEach(m => {
-      if (m.getData("dead") || !inFront(m.x, 118) || Math.abs(m.y - hy) > 85) return;
+      if (m.getData("dead") || !inFront(m.x, ATK_RANGE) || Math.abs(m.y - hy) > 85) return;
       const crit = Math.random() < st.crit; /* 鑑定師暴擊35% */
       const dmg = Math.round(st.atk * (crit ? 2 : 1) * (0.8 + Math.random() * 0.5));
       m.setData("hp", m.getData("hp") - dmg);
@@ -1160,7 +1171,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.time.delayedCall(230,()=>{if(m.active&&m.body)m.body.setDragX(0)});
       }
     });
-    if (this.mode==="battle" && this.boss && !this.boss.getData("dead") && inFront(this.boss.x, 115) &&
+    if (this.mode==="battle" && this.boss && !this.boss.getData("dead") && inFront(this.boss.x, ATK_RANGE) &&
         Math.abs(this.boss.y - hy) < 130) {
       const crit = Math.random() < st.crit;
       const dmg = Math.round(st.atk * (crit ? 2 : 1) * (0.8 + Math.random() * 0.5));
@@ -1368,7 +1379,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.hero.body.setGravityY(this.hero.body.velocity.y>0 ? 520 : 0);
     }
 
-    if (time > this.lockUntil) {
+    if (time > this.lockUntil && time > (this.atkPoseUntil||0)) { /* v19 出手姿勢期間不被 idle/walk 覆蓋 */
       const H = this.cfg.sheet + "-";
       if (this.form === "狼") this.hero.play("wolf-run", true);
       else if (this.form === "蝙蝠") this.hero.play("bat-fly", true);

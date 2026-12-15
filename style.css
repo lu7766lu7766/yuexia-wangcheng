@@ -1725,3 +1725,9 @@ button.primary,.title-menu button.primary,.big.primary{
 /* ===== v18 載入畫面簡化：移除標題與說明，只留月亮/進度/百分比/失敗重試 ===== */
 .load-card .load-moon{margin-bottom:18px}
 #loadText{margin:0 0 4px}
+
+/* ===== v19 變身鍵右緣與攻擊鍵右緣齊平（最右霧鍵 right:0，同攻擊鍵） ===== */
+.t-mist{right:0!important}
+.t-bat{right:calc(var(--cluster)*.255)!important}
+.t-wolf{right:calc(var(--cluster)*.51)!important}
+.t-mist small.skill-label{transform:translateX(-62%)}
