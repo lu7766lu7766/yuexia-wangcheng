@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="惡魔城式探索課程遊戲：序章・信使驛站">
 <title>月下網城｜序章・信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=17">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=17">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=17">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="manifest" href="manifest.webmanifest?v=18">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=18">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=18">
+<link rel="stylesheet" href="style.css?v=18">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，新 SW 接管後自動 reload 一次。 */
@@ -20,8 +20,8 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", function () {
     if (!__hadController) return;
     try {
-      if (sessionStorage.getItem("yuexia-sw-reloaded-v17")) return;
-      sessionStorage.setItem("yuexia-sw-reloaded-v17", "1");
+      if (sessionStorage.getItem("yuexia-sw-reloaded-v18")) return;
+      sessionStorage.setItem("yuexia-sw-reloaded-v18", "1");
     } catch (e) {}
     window.location.reload();
   });
@@ -43,9 +43,8 @@ if ("serviceWorker" in navigator) {
 <main>
 <div id="loadingOverlay" role="alert" aria-live="polite">
  <div class="load-card"><div class="load-moon" aria-hidden="true"></div>
- <h2>月下網城</h2><p id="loadText">載入城堡素材中… 0%</p>
+ <p id="loadText">載入城堡素材中… 0%</p>
  <div class="load-bar"><i id="loadFill"></i></div>
- <p class="small">圖片全部載入完成後才能開始，避免進遊戲一片空白。</p>
  <button id="loadRetry" class="primary hidden" onclick="retryPreload()">重新載入失敗的圖片</button></div>
 </div>
 
@@ -224,9 +223,9 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
-<script src="assets/phaser.min.js?v=17"></script>
-<script src="game.js?v=17"></script>
-<script src="pwa.js?v=17"></script>
+<script src="assets/phaser.min.js?v=18"></script>
+<script src="game.js?v=18"></script>
+<script src="pwa.js?v=18"></script>
 <script>
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
    HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */

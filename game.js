@@ -49,7 +49,7 @@ function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function backToTitle(){if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
 
-/* ===== v17 素材預載閘門：全部關鍵圖片載完才可開始，失敗可重試 ===== */
+/* ===== v18 素材預載閘門（只留實際關鍵 hd 素材，舊 bg2/ui/sprites2 殘留已移除）：全部關鍵圖片載完才可開始，失敗可重試 ===== */
 const CRITICAL_ASSETS=[...new Set([
  "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd12/room-clean.webp","assets/hd12/boss-clean.webp",
  "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp","assets/hd13/ui-stone.webp",
@@ -61,10 +61,7 @@ const CRITICAL_ASSETS=[...new Set([
    `assets/hd12/hero-${j}-${g}.webp`,`assets/hd14/portrait-${j}-${g}.webp`])),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`),
  "assets/hd14/ico-wolf.webp","assets/hd14/ico-bat.webp","assets/hd14/ico-mist.webp",
- "assets/bg2/menu-castle.webp","assets/bg2/select-hall.webp","assets/bg2/corridor-mid.webp","assets/bg2/room-clean.webp","assets/bg2/boss-clean.webp",
- "assets/ui/frame-panel.png","assets/ui/frame-button.png","assets/ui/stone-tile.png","assets/ui/stone-gold-tile.png",
- "assets/ui/arch-frame.png","assets/ui/stained-glass.png","assets/ui/moon-emblem.png","assets/ui/divider.png",
- "assets/sprites2/wolf.png","assets/sprites2/bat.png","assets/sprites2/mist.png"])];
+])];
 let preloadState={done:false,failed:[],promise:null,loaded:0};
 function loadOneAsset(src){return new Promise((resolve,reject)=>{
  let tries=0;const attempt=()=>{const im=new Image();let settled=false;
@@ -73,7 +70,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(resolve)};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=17"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=18"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -214,7 +211,7 @@ if(params.get("mode")==="student"){
    skeleton.png 96×96：walk0-5 attack6-9 hurt10 die11-14
    boss-messenger.png 128×128：idle0-3 attack4-7 hurt8-9 die10-15
    wolf.png 6幀 / bat.png 4幀 / mist.png 2幀 / candle.png 2幀 / heart.png 1幀
-   背景 assets/bg2 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
+   背景 assets/hd12 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
    任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
 const BattleInput = { left: false, right: false, jump: false, attack: false, axisX: 0, axisY: 0, joyActive: false };
 function resetBattleInput(){BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=false;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}

@@ -86,11 +86,11 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 /* ===== 高品質版：概念圖背景（assets/bg/*.webp，缺圖時漸層底色自動接手）＋半透明面板 ===== */
 body{background-color:#070818;background-size:cover;background-position:center top;background-attachment:fixed;
  transition:background-image .5s}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/bg2/select-hall.webp")}
-body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("assets/bg2/room-clean.webp")}
-body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/bg2/room-clean.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("assets/bg2/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("assets/bg2/corridor-mid.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/hd12/select-hall.webp")}
+body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("assets/hd12/room-clean.webp")}
+body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("assets/hd12/corridor-mid.webp")}
 header{background:linear-gradient(180deg,rgba(19,26,68,.82),rgba(10,14,46,.88));}
 .card{background:linear-gradient(180deg,rgba(23,30,74,.86),rgba(14,19,52,.9));}
 .sel{background:linear-gradient(180deg,rgba(35,44,104,.92),rgba(20,27,72,.94))}
@@ -113,7 +113,7 @@ h2{text-shadow:0 2px 6px #000}
 }
 
 /* ===== v3 流程：主選單 / 立繪選角 / 探索 ===== */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("assets/bg2/menu-castle.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("assets/hd12/menu-castle.webp")}
 .title-screen{min-height:calc(100vh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 12px;position:relative}
 .title-moon{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff6d8,#f3d27a 55%,#c9a227);box-shadow:0 0 60px #f3d27a99,0 0 140px #f3d27a55;margin-bottom:6px}
 .title-sub{letter-spacing:6px;color:var(--mut);margin:10px 0 0}
@@ -994,11 +994,11 @@ main>section{height:100%;max-height:100dvh;min-height:0}
    本層在手機版明確重申並放大紋理對比，不用扁平色塊。 */
 
 /* ---- 背景：降低暗覆蓋，讓挖空透月/彩繪玻璃/城堡滿月真的看得見 ---- */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("assets/bg2/menu-castle.webp")}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("assets/bg2/select-hall.webp")}
-body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("assets/bg2/room-clean.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("assets/bg2/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("assets/bg2/corridor-mid.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("assets/hd12/menu-castle.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("assets/hd12/select-hall.webp")}
+body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("assets/hd12/corridor-mid.webp")}
 
 /* ---- 石板面板/按鈕：雕花金框 border-image + 石紋放大、覆蓋減半 ---- */
 button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button{
@@ -1426,9 +1426,9 @@ button.primary,.title-menu button.primary{
  .boss-bar{height:24px}
 }
 /* v17b icon專屬檔 + 立繪黑底融合去矩形 */
-.ico-wolf{background-image:url("assets/ui/ico-wolf.png");background-size:contain;background-position:center;width:86%;height:68%}
-.ico-bat{background-image:url("assets/ui/ico-bat.png");background-size:contain;background-position:center;width:86%;height:68%}
-.ico-mist{background-image:url("assets/ui/ico-mist.png");background-size:contain;background-position:center;width:86%;height:68%}
+.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp");background-size:contain;background-position:center;width:86%;height:68%}
+.ico-bat{background-image:url("assets/hd14/ico-bat.webp");background-size:contain;background-position:center;width:86%;height:68%}
+.ico-mist{background-image:url("assets/hd14/ico-mist.webp");background-size:contain;background-position:center;width:86%;height:68%}
 .hero-preview,#jobs .mini-hero{mix-blend-mode:screen;background-color:transparent!important}
 /* v17c 740矮屏Boss壓縮 + icon放大 + 小圖不洗淡 */
 #jobs .mini-hero{mix-blend-mode:normal}
@@ -1697,7 +1697,7 @@ button.primary,.title-menu button.primary,.big.primary{
 
 /* ===== v17 真機回報：載入閘門 + 變身鍵平均排在跳躍/攻擊上方 ===== */
 #loadingOverlay{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;
- background:radial-gradient(ellipse at 50% 32%,rgba(24,32,78,.985),rgba(5,7,20,.995) 70%);padding:20px}
+ background:radial-gradient(ellipse at 50% 32%,#18204e,#050714 70%);padding:20px}
 #loadingOverlay.hidden{display:none!important}
 .load-card{text-align:center;color:#fff4d6;max-width:420px;width:100%}
 .load-moon{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;
@@ -1721,3 +1721,7 @@ button.primary,.title-menu button.primary,.big.primary{
  right:calc(var(--cluster)*.40);bottom:calc(var(--cluster)*.76)}
 @media(orientation:landscape) and (max-height:430px){
  .skill-cluster{--cluster:min(56dvh,232px)}}
+
+/* ===== v18 載入畫面簡化：移除標題與說明，只留月亮/進度/百分比/失敗重試 ===== */
+.load-card .load-moon{margin-bottom:18px}
+#loadText{margin:0 0 4px}
