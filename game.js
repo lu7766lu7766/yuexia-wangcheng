@@ -1470,12 +1470,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroAttack2Sheet=this.makeStripSheet(sheet+"-attack2-strip",sheet+"-attack2-sheet",12);
     if(this.heroJumpSheet)this.heroPoses[this.heroJumpSheet]=poses.jump;
     if(this.heroAttack2Sheet)this.heroPoses[this.heroAttack2Sheet]=poses.attack2;
-    if(this.heroAttack2Sheet)[0,1,2].forEach(stage=>{
-      const ak=sheet+"-attack2-"+stage;
-      if(!this.anims.exists(ak)){const fr=this.cfg.jobKey==="builder"
-        ?[stage*4+1,stage*4+1,stage*4+2,stage*4+2].map(f=>({key:this.heroAttack2Sheet,frame:f})) /* v28 建城師停在前傾下劈幀，不回扛錘站姿 */
-        :this.anims.generateFrameNumbers(this.heroAttack2Sheet,{start:stage*4,end:stage*4+3});
-        this.anims.create({key:ak,frames:fr,frameRate:12,repeat:0})}});
     this.formAnims={};
     [["wolf",14,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
       const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",8);
@@ -1540,7 +1534,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroVisualFrame=null;
     this.heroAttackLean=null;
     this.heroLean=0;this.landSquashUntil=0;
-    this.atkGroundPeakAt=0;this.atkPoseUntil=0;this.hurtUntil=0;
+    this.atkPoseUntil=0;this.hurtUntil=0;
     this.setHeroBody(FORM_BODY["人"]);
     this.hero.setVelocity(0,0);
     this.restoreHeroIdle();
@@ -1872,7 +1866,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   restoreHeroIdle(){
     if(!this.heroVisual?.active||this.form!=="人"||this.dead)return;
-    if(this.atkGroundPeakAt&&this.time.now<this.atkPoseUntil)return;
+    if(this.time.now<this.atkPoseUntil)return;
     if(!this.playHeroAnim("idle"))this.setHeroFrame(this.cfg.sheet,"__BASE");
   }
   applyFormVisual(form){
@@ -2213,7 +2207,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       :{n:16,speed:[50,230],grav:120,ttl:[340,720]});
     this.fxGhost(f==="狼"?.32:.5);
     this.atkPoseToken=(this.atkPoseToken||0)+1;
-    this.atkGroundPeakAt=0;this.atkPoseUntil=0;this.hurtUntil=0;this.landSquashUntil=0;
+    this.atkPoseUntil=0;this.hurtUntil=0;this.landSquashUntil=0;
     this.comboStage=-1;this.comboQueued=false;this.atkHit=null;this.jumpLaunchAt=0;this.jumpPhase=null;
     this.form=f;this.formUntil=0;
     const auto=S.transformMode!=="manual";
@@ -2334,13 +2328,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.atkHit={id:++this.atkSeq,stage,hitSet:new Set(),originX:this.atkOriginX,
       originY:this.atkOriginY,face:this.face,range:w.range,dmgMul:tm.dmgMul,
       hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd};
-    const token=(this.atkPoseToken=(this.atkPoseToken||0)+1);
-    const poseHold=this.cfg.jobKey==="builder"?320:0; /* v28 下劈幀停留 */ /* v26 揮錘收勢延後回 idle，與刀光尾同步 */
-    this.atkPoseUntil=this.comboStageEnd+poseHold;this.lockUntil=now+tm.dur+poseHold;
-    if(this.heroAttack2Sheet){ /* 12幀：第stage段4幀，速率對齊段落長度 */
-      this.playHeroPose(this.cfg.sheet+"-attack2-"+stage,(4000/tm.dur)/(this.cfg.jobKey==="builder"?6:12));
-    }else if(!this.playHeroAnim("attack",Math.max(.75,430/w.lock)))this.restoreHeroIdle();
-    this.time.delayedCall(tm.dur+poseHold,()=>{if(token===this.atkPoseToken&&this.form==="人")this.restoreHeroIdle()});
+    this.atkPoseToken=(this.atkPoseToken||0)+1;
+    if(this.heroAttack2Sheet)this.setHeroFrame(this.heroAttack2Sheet,tm.frameStart);
+    else if(!this.playHeroAnim("attack",Math.max(.75,430/w.lock)))this.restoreHeroIdle();
+    this.atkPoseUntil=this.comboStageEnd;
+    this.lockUntil=this.comboStageEnd+(this.cfg.jobKey==="builder"?320:0);
     if(this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down))
       this.hero.setVelocityX(this.face*(150+stage*60)*(w.combo?1.3:1)); /* 連段前踏，第三段最遠 */
     this.resetHeroLean();
@@ -2348,18 +2340,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       duration:Math.min(150,tm.dur*.35),yoyo:true,ease:"Quad.Out"});
     /* v26 刀光只在 startup 與揮錘命中幀同步；update 觸發避免 delayedCall 被 hitstop/低幀率吞掉 */
     this.pendingSlash={at:now+w.startup,id:this.atkHit.id};
-    /* v29 地面攻擊下劈峰值幀：startup 起強制前傾下劈幀至 pose 結束，
-       update 每幀校正，idle/walk/jump 不得覆蓋（建城師三段峰值幀 1/6/8） */
-    const groundedAtk=!!(this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down||this.hero.body.bottom>=GROUND_Y-3));
-    this.atkGroundPeakAt=groundedAtk?now+w.startup:0;
-    this.atkGroundPeakFrame=this.cfg.jobKey==="builder"?[1,6,8][stage]:stage*4+2;
     this.updateCooldownUI();
   }
-  enforceGroundAtkPeak(time){
-    if(!this.atkGroundPeakAt||time<this.atkGroundPeakAt||time>=this.atkPoseUntil)return;
-    if(this.form!=="人"||this.dead||!this.heroAttack2Sheet)return;
-    this.setHeroFrame(this.heroAttack2Sheet,this.atkGroundPeakFrame);
-    this.resetHeroLean();
+  updateHeroAttackFrame(time){
+    if(!this.heroAttack2Sheet)return;
+    const strikeAt=this.comboStageStart+this.weapon().startup;
+    const swingAt=(this.comboStageStart+strikeAt)/2;
+    /* 刀光觸發的幀顯示出手。頓幀期間仍依段落時鐘收勢，趕在連段取消窗前。 */
+    const recoverAt=(strikeAt+this.comboCancelAt)/2;
+    let frame=0;
+    if(time>=recoverAt&&!this.pendingSlash)frame=3;
+    else if(time>=strikeAt)frame=2;
+    else if(time>=swingAt)frame=1;
+    this.setHeroFrame(this.heroAttack2Sheet,this.comboStage*4+frame);
   }
   /* v23 判定窗：窗內每幀檢查，hitSet 保證每擊每目標只中一次；原點/朝向以出手瞬間為準 */
   hitCheck(){this.hitCheckWindow()}
@@ -2508,7 +2501,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hero.setVelocityX((this.hero.x < fromX ? -1 : 1) * 230);
     this.hero.setVelocityY(-240);
     if(this.form==="人"){
-      this.atkGroundPeakAt=0;this.atkPoseUntil=0;
+      this.atkPoseUntil=0;
       this.resetHeroLean();
       if(!this.playHeroAnim("hurt",1.15))this.restoreHeroIdle();
       this.hurtUntil=now+360;this.lockUntil=now+360;
@@ -2656,10 +2649,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.comboQueued=false;this.startComboStage(this.comboStage+1);}
     else if(this.atkBufferUntil&&time<this.atkBufferUntil&&time-this.lastAtk>=st.cd){
       this.atkBufferUntil=0;this.attack();}
+    if(this.form==="人"&&time<this.atkPoseUntil)this.updateHeroAttackFrame(time);
     if(this.pendingSlash&&time>=this.pendingSlash.at){
       if(this.atkHit&&this.atkHit.id===this.pendingSlash.id)this.fxSlash();
       this.pendingSlash=null;}
-    this.enforceGroundAtkPeak(time); /* v29 峰值幀校正（在 idle/walk 選擇之前） */
     if(this.atkHit&&time>=this.atkHit.hitStart&&time<=this.atkHit.hitEnd)this.hitCheckWindow();
     if(this.atkHit&&time>this.atkHit.hitEnd)this.atkHit=null;
     if(this.comboStage>=0&&time>this.comboGraceUntil&&time>this.comboStageEnd){
@@ -2740,14 +2733,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     this.updateCooldownUI();
     if(!this.skillUiAt||time-this.skillUiAt>150){this.skillUiAt=time;updateSkillUI()}
-    if (time > this.lockUntil && time > (this.atkPoseUntil||0) && time > (this.hurtUntil||0)) {
+    /* 人形收勢結束就能顯示步態，原本的 lockUntil 仍處理傾斜與變身。 */
+    if (time >= this.atkPoseUntil && time > this.hurtUntil && (this.form==="人"||time>this.lockUntil)) {
+      const {velocity,blocked}=this.hero.body;
+      const walkSpeed=Math.abs(velocity.x);
+      const walking=walkSpeed>12&&(velocity.x>0
+        ?!blocked.right&&this.hero.x<WORLD_W-36
+        :!blocked.left&&this.hero.x>36);
       if (this.form !== "人") this.playFormAnim();
       else if (this.jumpPhase==="crouch"){this.setJumpFrame(0)}
-      else if (this.jumpPhase==="land"&&time<this.landUntil&&!(left||right)) this.setJumpFrame(5);
-      else if (!onFloor) this.setJumpFrame(V23Logic.jumpFrame(this.hero.body.velocity.y,null));
-      else if (left || right) {
-        const ratio=Math.min(1,Math.abs(this.hero.body.velocity.x)/Math.max(1,speed));
-        if(!this.playHeroAnim("walk",.65+ratio*1.15))this.restoreHeroIdle();
+      else if (this.jumpPhase==="land"&&time<this.landUntil&&!walking) this.setJumpFrame(5);
+      else if (!onFloor) this.setJumpFrame(V23Logic.jumpFrame(velocity.y,null));
+      else if (walking) {
+        const ratio=Math.min(1,walkSpeed/speed);
+        if(!this.playHeroAnim("walk",ratio*1.8))this.restoreHeroIdle();
       }
       else this.restoreHeroIdle();
     }

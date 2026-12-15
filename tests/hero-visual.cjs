@@ -39,6 +39,10 @@ function groundedAt(sample, y = 470) {
   assert.ok(Math.abs(sample.artY - y) < 0.01);
 }
 
+function frameChanges(frames) {
+  return frames.filter((frame, index) => index === 0 || frame !== frames[index - 1]);
+}
+
 async function select(page, job, gender) {
   const key = `hero-${job}-${gender === '男版' ? 'm' : 'f'}`;
   await page.evaluate(([job, gender]) => {
@@ -51,6 +55,130 @@ async function select(page, job, gender) {
     battleScene.heroVisual?.texture.key === key && battleScene.hero.body.blocked.down, key);
   await page.evaluate(() => battleScene.mobs.clear(true, true));
   return key;
+}
+
+async function checkWalkAndCombo(page, key) {
+  // Drive whole Phaser frames at 60 Hz so browser load cannot skip a sampled pose.
+  const trace = await page.evaluate(() => {
+    const scene = battleScene;
+    const game = phaserGame;
+    const hero = scene.hero;
+    const body = hero.body;
+    const art = scene.heroVisual;
+    const delta = 1000 / 60;
+    const weapon = scene.weapon();
+    const slash = scene.fxSlash;
+    const strikes = [];
+    const stages = [];
+    let time = scene.time.now;
+    const step = () => {
+      time += delta;
+      game.step(time, delta);
+      const pose = scene.heroPoses[art.texture.key];
+      const index = 2 * Number(art.frame.name);
+      return {
+        time, x: hero.x, y: hero.y, vx: body.velocity.x,
+        width: body.width, height: body.height, centerX: body.center.x, bottom: body.bottom,
+        grounded: body.blocked.down || body.touching.down,
+        key: art.texture.key, frame: art.frame.name, artY: art.y, originY: art.displayOriginY,
+        supportX: pose?.[1][index], supportY: pose?.[1][index + 1],
+        artX: art.x, frameWidth: art.frame.width, scale: art.scaleX,
+      };
+    };
+    game.loop.sleep();
+    scene.fxSlash = function () {
+      strikes.push({ time: this.time.now, frame: art.frame.name });
+      slash.call(this);
+    };
+    try {
+      while (time - scene.lastAtk < weapon.cd) step();
+      BattleInput.axisX = 1;
+      const walking = Array.from({ length: 48 }, step);
+      BattleInput.axisX = 0;
+      const braking = Array.from({ length: 10 }, step);
+      BattleInput.axisX = 1;
+      BattleInput.attackTap = true;
+      const firstSeq = scene.atkSeq + 1;
+      let afterAttack;
+      for (let i = 0; i < 120; i++) {
+        const sample = step();
+        const index = scene.atkSeq - firstSeq;
+        if (index < 0) continue;
+        if (!stages[index]) {
+          stages[index] = {
+            start: scene.comboStageStart, end: scene.comboStageEnd, cancel: scene.comboCancelAt,
+            grace: scene.comboGraceUntil, lock: scene.lockUntil, lastAtk: scene.lastAtk,
+            hitStart: scene.atkHit.hitStart, hitEnd: scene.atkHit.hitEnd, dmgMul: scene.atkHit.dmgMul,
+            frames: [],
+          };
+          // Queue both links before their cancel windows open.
+          if (index < 2) BattleInput.attackTap = true;
+        }
+        if (index === 2 && sample.time >= stages[index].end) {
+          afterAttack = sample;
+          break;
+        }
+        stages[index].frames.push(sample);
+      }
+      return { walking, braking, stages, strikes, afterAttack };
+    } finally {
+      scene.fxSlash = slash;
+      BattleInput.axisX = 0;
+      BattleInput.attackTap = false;
+      game.loop.wake();
+    }
+  });
+
+  const walkKey = key + '-walk-sheet';
+  assert.ok(trace.walking.every(frame => frame.key === walkKey));
+  assert.ok(trace.walking.slice(1).every((frame, index) => frame.x > trace.walking[index].x));
+  const walkFrames = frameChanges(trace.walking.map(frame => frame.frame));
+  assert.ok(walkFrames.length > 6);
+  assert.ok(walkFrames.slice(1).every((frame, index) => frame === (walkFrames[index] + 1) % 6));
+  assert.equal(new Set(trace.walking.map(frame => frame.scale)).size, 1);
+  const decelerating = trace.braking.filter(frame => frame.vx > 12);
+  assert.ok(decelerating.length > 0);
+  assert.ok(decelerating.every(frame => frame.key === walkKey));
+  assert.equal(trace.braking.at(-1).key, key);
+
+  const job = key.split('-')[1];
+  const [startup, lock, cooldown] = {
+    builder: [150, 560, 650],
+    mechanic: [55, 260, 240],
+    appraiser: [210, 470, 460],
+  }[job];
+  assert.equal(trace.stages.length, 3);
+  assert.equal(trace.strikes.length, 3);
+  for (const [index, stage] of trace.stages.entries()) {
+    const duration = index === 2 ? Math.round(lock * 1.18) : lock;
+    const cancel = Math.max(Math.round(duration * 0.55), Math.round(cooldown * 0.62));
+    assert.equal(stage.end, stage.start + duration);
+    assert.equal(stage.cancel, stage.start + cancel);
+    assert.equal(stage.grace, stage.end + 350);
+    assert.equal(stage.lock, stage.end + (job === 'builder' ? 320 : 0));
+    assert.equal(stage.lastAtk, stage.start);
+    assert.equal(stage.hitStart, stage.start + startup);
+    assert.equal(stage.hitEnd, stage.hitStart + 130);
+    assert.equal(stage.dmgMul, [1, 1.1, 1.35][index]);
+    if (index > 0) {
+      const previous = trace.stages[index - 1];
+      assert.ok(stage.start >= previous.cancel && stage.start < previous.cancel + 17);
+    }
+
+    const first = index * 4;
+    assert.ok(stage.frames.every(frame => frame.key === key + '-attack2-sheet'));
+    assert.deepEqual(frameChanges(stage.frames.map(frame => frame.frame)), [first, first + 1, first + 2, first + 3]);
+    const strike = trace.strikes[index];
+    assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17);
+    assert.equal(strike.frame, first + 2);
+  }
+  assert.equal(trace.afterAttack.key, walkKey);
+
+  for (const frame of [...trace.walking, ...trace.stages.flatMap(stage => stage.frames), trace.afterAttack]) {
+    groundedAt(frame);
+    assert.equal(frame.originY, frame.supportY);
+    assert.ok(Math.abs(frame.artX + (frame.supportX - frame.frameWidth / 2) * frame.scale - frame.x) < 0.01);
+  }
 }
 
 async function checkHuman(page, key) {
@@ -70,6 +198,8 @@ async function checkHuman(page, key) {
   await page.keyboard.up('ArrowLeft');
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
 
+  await checkWalkAndCombo(page, key);
+  await until(page, key => battleScene.heroVisual.texture.key === key, key);
   await page.keyboard.down('Space');
   const jumping = await until(page, key => battleScene.heroVisual.texture.key === key &&
     battleScene.heroVisual.frame.name === 3, key + '-jump-sheet');
@@ -82,6 +212,7 @@ async function checkHuman(page, key) {
   groundedAt(land);
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
 
+  await until(page, () => battleScene.time.now - battleScene.lastAtk >= battleScene.weapon().cd);
   await page.keyboard.press('z');
   const attack = await until(page, key => battleScene.heroVisual.texture.key === key &&
     !battleScene.heroVisual.anims.isPlaying, key + '-attack2-sheet');
@@ -125,7 +256,12 @@ async function checkForms(page, fallback) {
     });
     assert.equal(reverted, feet);
     assert.equal(position, feet);
-    const human = await until(page, () => battleScene.form === '人' && battleScene.hero.body.blocked.down);
+    const human = await until(page, () => {
+      const { hero, heroVisual, cfg, form } = battleScene;
+      return form === '人' && hero.body.blocked.down && hero.body.velocity.x === 0 &&
+        heroVisual.texture.key === cfg.sheet &&
+        (heroVisual.frame.name === '__BASE' || heroVisual.anims.currentAnim?.key === cfg.sheet + '-idle');
+    });
     groundedAt(human);
     assert.equal(human.rate, 1);
   }
@@ -182,7 +318,7 @@ async function main() {
       for (const gender of ['男版','女版']) {
         const key = await select(page, job, gender);
         await checkHuman(page, key);
-        console.log(`${key} idle / walk / jump / attack / hurt passed`);
+        console.log(`${key} idle / walk / jump / three attack stages / hurt passed`);
       }
     }
     await checkForms(page, false);
