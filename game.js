@@ -176,26 +176,300 @@ function setInGameFlag(on){try{on?sessionStorage.setItem("wangcheng-ingame","1")
 function backToTitle(){setInGameFlag(false);if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
 
 
-/* v21 WebAudio 合成音效（無外部檔）＋靜音 */
-let audioCtx=null,muted=localStorage.getItem("wangcheng-muted")==="1";
-function refreshMuteUI(){const b=$("btnMute");if(b){b.textContent=muted?"音效關":"音效開";b.setAttribute("aria-pressed",muted?"true":"false")}}
-function toggleMute(){muted=!muted;localStorage.setItem("wangcheng-muted",muted?"1":"0");refreshMuteUI();if(!muted)playSfx("reveal")}
-function playSfx(kind){if(muted)return;try{
- audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
- if(audioCtx.state==="suspended")audioCtx.resume();
- const t=audioCtx.currentTime,notes={attack:[520,240,.09,"sawtooth",.05],hit:[180,70,.12,"square",.07],
-  hurt:[300,110,.18,"sawtooth",.07],door:[392,587,.28,"sine",.06],reveal:[523,784,.34,"sine",.06],
-  transform:[330,660,.25,"triangle",.06]}[kind]||[440,440,.1,"sine",.04];
- const o=audioCtx.createOscillator(),g=audioCtx.createGain();
- o.type=notes[3];o.frequency.setValueAtTime(notes[0],t);
- o.frequency.exponentialRampToValueAtTime(Math.max(30,notes[1]),t+notes[2]);
- g.gain.setValueAtTime(notes[4],t);g.gain.exponentialRampToValueAtTime(.0001,t+notes[2]);
- o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+notes[2]+.02);
- if(kind==="reveal"){const o2=audioCtx.createOscillator(),g2=audioCtx.createGain();
-  o2.type="sine";o2.frequency.value=1046;g2.gain.setValueAtTime(.035,t+.12);
-  g2.gain.exponentialRampToValueAtTime(.0001,t+.42);o2.connect(g2).connect(audioCtx.destination);
-  o2.start(t+.12);o2.stop(t+.45)}
-}catch(e){}}
+/* v21 WebAudio 合成音效（無外部檔）＋靜音（v31 強化：首次手勢解鎖、背景/中斷恢復、Master匯流排防爆音疊音、立即靜音、動作回饋與跳躍落地音） */
+function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1"}catch(e){return false}}
+function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
+let audioCtx=null,muted=readMutedPref();
+const AudioSfx=(()=>{
+ const MAX_VOICES=10,MASTER_LEVEL=.9;
+ const COOLDOWN_MS={attack:45,hit:38,hurt:90,jump:75,land:110,door:180,reveal:140,transform:90,heal:80};
+ let masterGain=null,limiter=null,noiseBuf=null,boundCtx=null,unlocked=false,lastGestureAt=0,pending=null,resuming=null;
+ const activeVoices=new Set(),lastPlayedAt={};
+ const nowMs=()=>typeof performance!=="undefined"&&performance.now?performance.now():Date.now();
+ const isRunning=ctx=>!!ctx&&ctx.state==="running";
+ const needsResume=ctx=>!!ctx&&ctx.state!=="running"&&ctx.state!=="closed";
+ function buildNoise(ctx){
+  if(typeof ctx.createBuffer!=="function")return null;
+  try{
+   const sr=ctx.sampleRate||44100,len=Math.max(64,Math.floor(sr*.16));
+   const buf=ctx.createBuffer(1,len,sr),ch=buf.getChannelData(0);
+   let prev=0;
+   for(let i=0;i<len;i++){prev=prev*.62+(Math.random()*2-1)*.38;ch[i]=prev}
+   return buf;
+  }catch(e){return null}
+ }
+ function flushPending(){
+  if(!pending||muted||!isRunning(audioCtx))return;
+  const item=pending;pending=null;
+  if(nowMs()-item.at<=160)dispatch(item.kind,item.opts,true);
+ }
+ function ensureBus(){
+  try{
+   if(audioCtx&&audioCtx.state==="closed"){audioCtx=null;boundCtx=null;masterGain=null;limiter=null;noiseBuf=null;unlocked=false}
+   if(!audioCtx){
+    const AC=typeof window!=="undefined"&&(window.AudioContext||window.webkitAudioContext);
+    if(!AC)return null;
+    audioCtx=new AC();
+   }
+   if(boundCtx!==audioCtx||!masterGain){
+    boundCtx=audioCtx;
+    masterGain=audioCtx.createGain();
+    masterGain.gain.setValueAtTime(muted?0:MASTER_LEVEL,audioCtx.currentTime||0);
+    limiter=null;
+    if(typeof audioCtx.createDynamicsCompressor==="function"){
+     try{
+      const c=audioCtx.createDynamicsCompressor(),t=audioCtx.currentTime||0;
+      c.threshold.setValueAtTime(-8,t);c.knee.setValueAtTime(10,t);c.ratio.setValueAtTime(12,t);
+      c.attack.setValueAtTime(.002,t);c.release.setValueAtTime(.08,t);
+      masterGain.connect(c);c.connect(audioCtx.destination);limiter=c;
+     }catch(e){limiter=null;masterGain.connect(audioCtx.destination)}
+    }else masterGain.connect(audioCtx.destination);
+    noiseBuf=buildNoise(audioCtx);
+    const onState=()=>{if(isRunning(audioCtx)){unlocked=true;syncMasterGain(false);flushPending()}};
+    if(typeof audioCtx.addEventListener==="function")audioCtx.addEventListener("statechange",onState);
+    else audioCtx.onstatechange=onState;
+   }
+   return audioCtx;
+  }catch(e){return null}
+ }
+ function syncMasterGain(immediateMute){
+  if(!audioCtx||!masterGain)return;
+  try{
+   const t=audioCtx.currentTime||0,g=masterGain.gain;
+   if(!isRunning(audioCtx)){g.cancelScheduledValues(t);g.setValueAtTime(muted||immediateMute?0:MASTER_LEVEL,t);return}
+   if(typeof g.cancelAndHoldAtTime==="function")g.cancelAndHoldAtTime(t);
+   else{const cur=Math.max(0,typeof g.value==="number"?g.value:(muted?0:MASTER_LEVEL));g.cancelScheduledValues(t);g.setValueAtTime(cur,t)}
+   if(muted||immediateMute){g.linearRampToValueAtTime(0,t+.008);g.setValueAtTime(0,t+.0085)}
+   else g.linearRampToValueAtTime(MASTER_LEVEL,t+.012);
+  }catch(e){}
+ }
+ function killVoice(v,fast){
+  activeVoices.delete(v);
+  if(!v||v.stopped)return;
+  v.stopped=true;
+  try{
+   const t=v.ctx.currentTime||0,fade=fast?.008:.014,g=v.gain.gain;
+   if(typeof g.cancelAndHoldAtTime==="function")g.cancelAndHoldAtTime(t);
+   else{const cur=Math.max(0,g.value||0);g.cancelScheduledValues(t);g.setValueAtTime(cur,t)}
+   g.linearRampToValueAtTime(0,t+fade);
+   v.src.stop(t+fade+.002);
+  }catch(e){try{v.src.stop()}catch(_){}v.cleanup()}
+ }
+ function stopAllVoices(fast){
+  Array.from(activeVoices).forEach(v=>killVoice(v,fast));
+  activeVoices.clear();
+ }
+ function trimPolyphony(need){
+  while(activeVoices.size+need>MAX_VOICES){
+   const oldest=activeVoices.values().next().value;
+   if(!oldest)break;
+   killVoice(oldest,false);
+  }
+ }
+ function registerVoice(ctx,src,gain,nodes){
+  if(ctx!==audioCtx)return null;
+  const v={ctx,src,gain,stopped:false,cleanup(){
+   activeVoices.delete(v);
+   for(const n of nodes){try{if(n&&n.disconnect)n.disconnect()}catch(e){}}
+  }};
+  activeVoices.add(v);
+  const done=()=>v.cleanup();
+  if(typeof src.addEventListener==="function")src.addEventListener("ended",done,{once:true});
+  else src.onended=done;
+  return v;
+ }
+ function scheduleEnv(g,t0,atk,dur,peak){
+  const a=Math.max(.003,atk||.005),d=Math.max(a+.012,dur||.08),p=Math.max(.0005,peak||.04);
+  g.gain.setValueAtTime(0,t0);
+  g.gain.linearRampToValueAtTime(p,t0+a);
+  g.gain.setValueAtTime(p,t0+a);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+  g.gain.linearRampToValueAtTime(0,t0+d+.01);
+  return t0+d+.012;
+ }
+ function tone(ctx,dest,o){
+  if(typeof ctx.createOscillator!=="function")return;
+  if(ctx===audioCtx)trimPolyphony(1);
+  const t0=Math.max((ctx.currentTime||0)+.0015,o.at||(ctx.currentTime||0)+.0015);
+  const osc=ctx.createOscillator(),g=ctx.createGain(),nodes=[osc,g];
+  osc.type=o.type||"triangle";
+  const f0=Math.max(24,o.f0||440),f1=o.f1?Math.max(24,o.f1):f0,dur=Math.max(.02,o.dur||.09);
+  osc.frequency.setValueAtTime(f0,t0);
+  if(Math.abs(f1-f0)>.5)osc.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+  let tail=osc;
+  if(o.filter&&typeof ctx.createBiquadFilter==="function"){
+   const bf=ctx.createBiquadFilter();
+   bf.type=o.filter;bf.frequency.setValueAtTime(Math.max(40,o.ff0||900),t0);
+   if(o.ff1)bf.frequency.exponentialRampToValueAtTime(Math.max(40,o.ff1),t0+dur);
+   if(o.q)bf.Q.setValueAtTime(o.q,t0);
+   tail.connect(bf);tail=bf;nodes.push(bf);
+  }
+  const stopAt=scheduleEnv(g,t0,o.atk,dur,o.gain);
+  tail.connect(g);g.connect(dest);
+  registerVoice(ctx,osc,g,nodes);
+  osc.start(t0);osc.stop(stopAt);
+ }
+ function burstNoise(ctx,dest,buf,o){
+  if(!buf||typeof ctx.createBufferSource!=="function")return false;
+  if(ctx===audioCtx)trimPolyphony(1);
+  const t0=Math.max((ctx.currentTime||0)+.0015,o.at||(ctx.currentTime||0)+.0015);
+  const src=ctx.createBufferSource(),g=ctx.createGain(),nodes=[src,g];
+  src.buffer=buf;
+  if(o.rate&&src.playbackRate)src.playbackRate.setValueAtTime(o.rate,t0);
+  const dur=Math.max(.02,Math.min(buf.duration-.012,o.dur||.06));
+  let tail=src;
+  if(typeof ctx.createBiquadFilter==="function"){
+   const bf=ctx.createBiquadFilter();
+   bf.type=o.filter||"bandpass";
+   bf.frequency.setValueAtTime(Math.max(50,o.ff0||800),t0);
+   if(o.ff1)bf.frequency.exponentialRampToValueAtTime(Math.max(50,o.ff1),t0+dur);
+   bf.Q.setValueAtTime(o.q||1.4,t0);
+   tail.connect(bf);tail=bf;nodes.push(bf);
+  }
+  const stopAt=scheduleEnv(g,t0,o.atk||.004,dur,o.gain||.035);
+  tail.connect(g);g.connect(dest);
+  registerVoice(ctx,src,g,nodes);
+  src.start(t0,0,dur+.014);src.stop(stopAt);
+  return true;
+ }
+ function synth(ctx,dest,buf,kind,opts){
+  opts=opts||{};
+  const base=(ctx.currentTime||0)+.0015;
+  if(kind==="attack"){
+   const job=opts.job||(typeof S!=="undefined"&&S&&S.job)||"builder";
+   const stage=opts.stage>0?Math.min(2,opts.stage):0;
+   const mul=(1+stage*.075)*(.985+Math.random()*.03);
+   if(job==="mechanic"){
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:1180*mul,ff1:440*mul,q:1.9,dur:.072,atk:.005,gain:.044});
+    tone(ctx,dest,{at:base,type:"triangle",f0:390*mul,f1:185*mul,dur:.068,atk:.004,gain:.04});
+   }else if(job==="appraiser"){
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:960*mul,ff1:380*mul,q:2.1,dur:.088,atk:.007,gain:.04});
+    tone(ctx,dest,{at:base,type:"sine",f0:620*mul,f1:340*mul,dur:.095,atk:.005,gain:.042});
+   }else{
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:640*mul,ff1:210*mul,q:1.6,dur:.105,atk:.009,gain:.052});
+    tone(ctx,dest,{at:base,type:"triangle",f0:235*mul,f1:96*mul,dur:.095,atk:.005,gain:.048});
+   }
+  }else if(kind==="hit"){
+   const crit=!!opts.crit,light=!!opts.light;
+   tone(ctx,dest,{at:base,type:"triangle",f0:crit?245:light?260:195,f1:light?110:56,dur:crit?.11:light?.072:.09,atk:.003,gain:crit?.08:light?.046:.068});
+   burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:crit?1450:light?1750:1050,ff1:420,q:1.5,dur:.048,atk:.003,gain:crit?.052:.04});
+   if(crit)tone(ctx,dest,{at:base+.006,type:"sine",f0:880,f1:587.3,dur:.085,atk:.004,gain:.035});
+  }else if(kind==="hurt"){
+   tone(ctx,dest,{at:base,type:"sawtooth",f0:265,f1:102,dur:.16,atk:.005,gain:.05,filter:"lowpass",ff0:880,ff1:320});
+   tone(ctx,dest,{at:base,type:"triangle",f0:136,f1:54,dur:.14,atk:.004,gain:.05});
+  }else if(kind==="jump"){
+   const form=opts.form||"人";
+   if(form==="霧"){
+    tone(ctx,dest,{at:base,type:"sine",f0:280,f1:470,dur:.1,atk:.012,gain:.032});
+   }else{
+    const wolf=form==="狼";
+    tone(ctx,dest,{at:base,type:"triangle",f0:wolf?195:235,f1:wolf?395:465,dur:.082,atk:.005,gain:wolf?.044:.04});
+    burstNoise(ctx,dest,buf,{at:base,filter:"highpass",ff0:1250,ff1:700,q:.9,dur:.042,atk:.004,gain:.018});
+   }
+  }else if(kind==="land"){
+   const hard=!!opts.hard;
+   tone(ctx,dest,{at:base,type:hard?"triangle":"sine",f0:hard?148:118,f1:hard?45:54,dur:hard?.095:.065,atk:.004,gain:hard?.056:.035});
+   burstNoise(ctx,dest,buf,{at:base,filter:"lowpass",ff0:hard?680:500,ff1:220,q:1,dur:hard?.066:.042,atk:.004,gain:hard?.035:.022});
+  }else if(kind==="door"){
+   tone(ctx,dest,{at:base,type:"triangle",f0:196,f1:146.8,dur:.2,atk:.01,gain:.048});
+   tone(ctx,dest,{at:base+.03,type:"sine",f0:392,f1:392,dur:.16,atk:.008,gain:.04});
+   tone(ctx,dest,{at:base+.09,type:"sine",f0:587.33,f1:587.33,dur:.2,atk:.008,gain:.042});
+  }else if(kind==="reveal"){
+   tone(ctx,dest,{at:base,type:"triangle",f0:523.25,f1:523.25,dur:.22,atk:.007,gain:.044});
+   tone(ctx,dest,{at:base+.065,type:"triangle",f0:659.25,f1:659.25,dur:.24,atk:.007,gain:.042});
+   tone(ctx,dest,{at:base+.13,type:"sine",f0:783.99,f1:783.99,dur:.28,atk:.008,gain:.044});
+   tone(ctx,dest,{at:base+.135,type:"sine",f0:1046.5,f1:1046.5,dur:.24,atk:.008,gain:.024});
+  }else if(kind==="transform"){
+   if(opts.revert){
+    tone(ctx,dest,{at:base,type:"triangle",f0:493.88,f1:293.66,dur:.15,atk:.008,gain:.036});
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:720,ff1:320,q:1.4,dur:.11,atk:.008,gain:.022});
+   }else{
+    const f=opts.form||"狼";
+    const f0=f==="蝙蝠"?370:f==="霧"?311.13:293.66,f1=f==="蝙蝠"?740:f==="霧"?523.25:587.33;
+    tone(ctx,dest,{at:base,type:"triangle",f0,f1,dur:.19,atk:.008,gain:.046});
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:420,ff1:1100,q:1.6,dur:.14,atk:.01,gain:.028});
+   }
+  }else if(kind==="heal"){
+   tone(ctx,dest,{at:base,type:"sine",f0:587.33,f1:587.33,dur:.11,atk:.006,gain:.034});
+   tone(ctx,dest,{at:base+.055,type:"sine",f0:880,f1:880,dur:.13,atk:.006,gain:.034});
+  }else{
+   tone(ctx,dest,{at:base,type:"sine",f0:440,f1:440,dur:.09,atk:.005,gain:.035});
+  }
+ }
+ function resumeCtx(ctx,fromGesture){
+  if(!needsResume(ctx)||typeof ctx.resume!=="function")return Promise.resolve();
+  if(resuming&&!fromGesture)return resuming;
+  try{
+   const p=ctx.resume();
+   if(p&&typeof p.then==="function"){
+    const tracked=p.then(()=>{if(resuming===tracked)resuming=null;if(isRunning(ctx)){unlocked=true;syncMasterGain(false);flushPending()}})
+                   .catch(()=>{if(resuming===tracked)resuming=null});
+    resuming=tracked;
+    return tracked;
+   }
+   if(isRunning(ctx)){unlocked=true;syncMasterGain(false);flushPending()}
+  }catch(e){resuming=null}
+  return Promise.resolve();
+ }
+ function unlock(){
+  lastGestureAt=nowMs();
+  if(muted||(typeof document!=="undefined"&&document.hidden))return;
+  if(isRunning(audioCtx)&&unlocked)return;
+  const ctx=ensureBus();if(!ctx)return;
+  if((!unlocked||needsResume(ctx))&&typeof ctx.createBuffer==="function"&&typeof ctx.createBufferSource==="function"){
+   try{
+    const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();
+    s.buffer=b;s.connect(masterGain||ctx.destination);s.start(0);
+   }catch(e){}
+  }
+  if(needsResume(ctx))resumeCtx(ctx,true);
+  else if(isRunning(ctx)){unlocked=true;syncMasterGain(false);flushPending()}
+ }
+ function dispatch(kind,opts,fromPending){
+  if(muted||(typeof document!=="undefined"&&document.hidden))return false;
+  const now=nowMs(),cd=COOLDOWN_MS[kind]||35;
+  if(!fromPending&&lastPlayedAt[kind]&&now-lastPlayedAt[kind]<cd)return false;
+  const ctx=ensureBus();if(!ctx)return false;
+  if(!isRunning(ctx)){
+   if(now-lastGestureAt<=250)pending={kind,opts,at:now};
+   if(needsResume(ctx))resumeCtx(ctx);
+   if(!isRunning(ctx))return false;
+   pending=null;
+  }
+  lastPlayedAt[kind]=now;
+  syncMasterGain(false);
+  synth(ctx,masterGain||ctx.destination,noiseBuf,kind,opts);
+  return true;
+ }
+ function setMuted(next){
+  muted=!!next;writeMutedPref(muted);
+  if(muted){pending=null;syncMasterGain(true);stopAllVoices(true)}
+  else{unlock();syncMasterGain(false)}
+ }
+ function suspend(){
+  pending=null;stopAllVoices(true);
+  if(audioCtx&&isRunning(audioCtx)&&typeof audioCtx.suspend==="function"){
+   try{const p=audioCtx.suspend();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  }
+ }
+ function resume(){
+  if(muted||(typeof document!=="undefined"&&document.hidden)||!audioCtx)return;
+  if(needsResume(audioCtx))resumeCtx(audioCtx);
+ }
+ if(typeof window!=="undefined"&&window.addEventListener){
+  ["pointerdown","pointerup","touchend","mousedown","keydown","click"].forEach(ev=>
+   window.addEventListener(ev,unlock,{capture:true,passive:true}));
+ }
+ return{play:(k,o)=>dispatch(k,o,false),setMuted,unlock,suspend,resume,stopAll:()=>stopAllVoices(true),
+  synthOffline:(ctx,kind,opts)=>synth(ctx,ctx.destination,buildNoise(ctx),kind,opts),
+  activeCount:()=>activeVoices.size,masterValue:()=>masterGain?masterGain.gain.value:0};
+})();
+function refreshMuteUI(){const b=$("btnMute");if(!b)return;
+ b.textContent=muted?"音效關":"音效開";b.setAttribute("aria-pressed",muted?"true":"false");
+ b.setAttribute("aria-label",muted?"音效已關閉，點擊開啟音效":"音效已開啟，點擊靜音");
+ b.classList.toggle("sel-tab",muted)}
+function toggleMute(){AudioSfx.setMuted(!muted);refreshMuteUI();if(!muted)playSfx("reveal")}
+function playSfx(kind,opts){if(muted)return false;try{return AudioSfx.play(kind,opts)}catch(e){return false}}
 function revealAnswer(btn){btn.nextElementSibling.classList.remove("hidden");playSfx("reveal")}
 /* v21 平靜模式：投影上課無怪 */
 function refreshCalmUI(){["btnCalm","btnCalmSelect"].forEach(id=>{const b=$(id);if(!b)return;
@@ -439,7 +713,7 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}se
  <button data-room-tab="finish" onclick="roomTab('finish')">完成・掉落</button></nav>
  <div class="room-pane" data-room-pane="story"><p class="story">${r.story}</p>
  <p class="room-q">${r.q}</p>
- <button onclick="this.nextElementSibling.classList.remove('hidden')">揭曉</button>
+ <button onclick="revealAnswer(this)">揭曉</button>
  <p class="hidden reveal">${r.reveal}</p></div>
  <div class="room-pane hidden" data-room-pane="task"><p><b>基本：</b>${r.basic}</p><p><b>挑戰：</b>${r.challenge}</p>
  <p class="motto">「${r.motto}」</p></div>
@@ -689,6 +963,7 @@ function startExplore(force){
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
+      audio:{noAudio:true},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:1200},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -1319,6 +1594,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.add.overlap(this.hero, this.heartsGroup, (hero, heart) => {
       heart.destroy(); this.hearts++;
       this.hp = Math.min(this.maxhp, this.hp + 20);
+      playSfx("heal");
       this.fxHeartFlash(hero.x,hero.y-34);
       this.floatText(hero.x, hero.y - 70, "+20", "#ff9db0", 26, true);
       this.drawHud();
@@ -1375,7 +1651,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.input.keyboard.on("keydown-ONE", e => {if(!typing()&&!(e&&e.repeat))this.transform("狼")});
     this.input.keyboard.on("keydown-TWO", e => {if(!typing()&&!(e&&e.repeat))this.transform("蝙蝠")});
     this.input.keyboard.on("keydown-THREE", e => {if(!typing()&&!(e&&e.repeat))this.transform("霧")});
-    this.input.keyboard.on("keydown-UP", () => {if(!typing())this.tryEnterDoor()});
+    this.input.keyboard.on("keydown-UP", e => {if(!typing()&&!(e&&e.repeat)&&this.form!=="蝙蝠")this.tryEnterDoor()});
     /* 手感優化：跳躍 Tap 旗標：鍵盤按下→放開若發生在同一幀內（isDown 會讀到 false），update 仍能消耗此旗標起跳 */
     this.kbJumpTap=false;this._cdPct=null;this._cdCooling=null;this._cdLabel=null;this._hudTxt={};
     ["keydown-SPACE","keydown-W"].forEach(ev=>this.input.keyboard.on(ev,e=>{if(!typing()&&!e.repeat)this.kbJumpTap=true}));
@@ -1520,13 +1796,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   tryEnterDoor(){
-    if(this.ended||this.dead)return;
+    if(this.ended||this.dead||this.form==="蝙蝠"||!canResumeExplore()||this.scene.isPaused())return;
     if(this.practicing){$("tutorialMsg").textContent="先完成練習戰鬥，打倒石像鬼後城門才開啟！";return}
     if(!this.nearDoor){setMsg(isDesktop()?"附近沒有門，沿長廊走到房間門口再按上。":"附近沒有門，沿長廊走到房間門口再搖桿上推。");return}
     const u=roomUnlock(this.nearDoor.id);
     if(!u.open){setMsg("🔒 "+u.reason);this.doorPrompt.setText("🔒 "+u.reason).setVisible(true);return}
-    playSfx("door");S.posX=Math.round(this.hero.x);save();
-    if(this.nearDoor.id==="boss")showBoss();else openRoom(this.nearDoor.id);
+    S.posX=Math.round(this.hero.x);save();
+    if(this.nearDoor.id==="boss"){playSfx("door");showBoss()}else openRoom(this.nearDoor.id);
   }
   weapon(){return this.cfg.stats.weapon||WEAPONS.builder}
   syncHeroBody(){
@@ -1929,7 +2205,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       setMsg("魔力不足：變身"+f+"需要 "+st.entry+" 魔力（目前 "+Math.floor(this.mana)+"）。");
       updateSkillUI();return}
     if(chained){const prev=this.autoForm.form;this.transformCdUntilByForm[prev]=now+(AUTO_FORM_CD[prev]||1200);this.autoForm=null}
-    this.mana-=st.entry;this.lastTransformAt=now;playSfx("transform");
+    this.mana-=st.entry;this.lastTransformAt=now;playSfx("transform",{form:f});
     this.fxSmoke(this.hero.x,this.hero.body.center.y,f==="狼"?.9:1.2);
     /* v27 狼衝刺起點：銀藍+淡金、無白光、alpha收斂 */
     this.fxBurst(this.hero.x,this.hero.body.center.y,f==="狼"
@@ -1965,7 +2241,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.autoForm=null;
     this.fxSmoke(this.hero.x,this.hero.body.center.y,1.05);
     this.fxBurst(this.hero.x,this.hero.body.center.y,{n:14,speed:[45,200],grav:110,ttl:[320,680]});
-    this.fxGhost(.45);playSfx("transform");
+    this.fxGhost(.45);playSfx("transform",{revert:true,form:prevForm});
     this.form="人";this.formUntil=0;this.batRising=false;
     this.comboStage=-1;this.comboQueued=false;this.atkHit=null;this.jumpLaunchAt=0;this.jumpPhase=null;
     this.applyFormVisual("人");
@@ -2012,7 +2288,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
     if (this.form !== "人") {
       if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
-      this.lastAtk = now; this.tutAdvance(2); playSfx("attack");
+      this.lastAtk = now; this.tutAdvance(2); playSfx("attack",{job:this.cfg.jobKey,form:this.form});
       this.atkOriginX=this.hero.x;this.atkOriginY=this.hero.body.center.y;
       this.atkHit={id:++this.atkSeq,stage:0,hitSet:new Set(),originX:this.atkOriginX,
         originY:this.atkOriginY,face:this.face,
@@ -2053,7 +2329,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
     this.comboCancelAt=now+tm.cancelAt;this.comboGraceUntil=this.comboStageEnd+tm.grace;
-    this.lastAtk=now;this.tutAdvance(2);playSfx("attack");
+    this.lastAtk=now;this.tutAdvance(2);playSfx("attack",{job:this.cfg.jobKey,stage});
     this.atkOriginX=this.hero.x;this.atkOriginY=this.hero.body.center.y-12;
     this.atkHit={id:++this.atkSeq,stage,hitSet:new Set(),originX:this.atkOriginX,
       originY:this.atkOriginY,face:this.face,range:w.range,dmgMul:tm.dmgMul,
@@ -2113,6 +2389,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
          Math.abs(cd.y-hy)>110)return;
       hit.hitSet.add(cd);
       cd.setData("on",false);
+      playSfx("hit",{light:true});
       this.fxSpark(cd.x,cd.y-24,1.05);
       this.fxBurst(cd.x,cd.y-22,{n:12,speed:[50,240],grav:340,tex:"fx-ember",
         frames:[0,1,2,3],colors:[0xffd76a,0xc9a227,0x69d98a],ttl:[300,300],alpha:.65,shrink:.5});
@@ -2142,7 +2419,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxShake(killed?150:100,killed?.0034:crit?.003:.0022);
     this.floatText(m.x,m.y-96,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
       crit?"#ffb84d":"#ffe27a",crit?36:24);
-    this.hurtFlash(m,120);playSfx("hit");
+    this.hurtFlash(m,120);playSfx("hit",{crit});
     if(killed){
       m.setData("dead",true);this.kills++;
       if(this.tutorial){this.tutorial=false;S.tutorialDone=true;save();updateSkillUI();
@@ -2176,7 +2453,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxShake(killed?260:120,killed?.004:.003);
     this.floatText(this.boss.x,this.boss.y-110,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
       crit?"#ffb84d":"#ffe27a",crit?38:26);
-    this.hurtFlash(this.boss,120);playSfx("hit");
+    this.hurtFlash(this.boss,120);playSfx("hit",{crit});
     if(killed){
       this.boss.setData("dead",true);this.boss.body.enable=false;this.bossDown=true;this.kills++;
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
@@ -2264,7 +2541,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.time.delayedCall(1600, () => {
       if(this.mode==="battle")this.finish("倒下讀檔重打");
       else{this.dead=false;this.hp=this.maxhp;this.heroVisual.clearTint();this.resetHeroLean();this.restoreHeroIdle();
-        this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.syncHeroBody();this.drawHud();
+        this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.syncHeroBody();this.suppressLandUntil=this.time.now+500;this.drawHud();
         this.fxPillar(this.hero.x,.9);
         setMsg("在城門口讀檔重生，不扣分，繼續探索。");}
     });
@@ -2304,6 +2581,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const floorNow=this.hero.body.blocked.down||this.hero.body.touching.down;
     if(!this.fxWasFloor&&floorNow){
       this.landUntil=time+150;this.jumpPhase="land";
+      const inBridgeGap=this.hero.x>DEMO.bridgeGap[0]+4&&this.hero.x<DEMO.bridgeGap[1]-4;
+      if(!this.dead&&this.form!=="霧"&&!inBridgeGap&&time>=(this.suppressLandUntil||0)&&this.fxPrevVy>185)
+        playSfx("land",{hard:this.fxPrevVy>640});
       if(this.fxPrevVy>270){
         const hard=this.fxPrevVy>640,by=this.hero.body.bottom;
         this.fxDust(this.hero.x,by+3,hard?1.7:1.3,hard?.9:.7);
@@ -2337,7 +2617,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const u=roomUnlock(this.nearDoor.id);
       this.doorPrompt.setText(u.open?((isDesktop()?"↑ 按上 進入 ":"搖桿上推 進入 ")+nm):("🔒 "+u.reason)).setVisible(true); /* v26 手機只提示搖桿上推 */
     }else this.doorPrompt.setVisible(false);
-    if(Phaser.Input.Keyboard.JustDown(this.cursors.up)&&this.form!=="蝙蝠")this.tryEnterDoor();
     /* v23 無變身到期：只耗魔（見下方魔力結算） */
 
     const st = this.cfg.stats;
@@ -2429,7 +2708,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     } else if (!this.autoForm && this.form === "霧") {
       /* 霧：低重力緩降、地面起跳漂移，不能無限爬高（穿柵欄靠碰撞豁免） */
       this.hero.body.setAllowGravity(true);this.hero.body.setGravityY(-600);
-      if(jumpPressed&&onFloor){this.hero.setVelocityY(-380);
+      if(jumpPressed&&onFloor){this.hero.setVelocityY(-380);playSfx("jump",{form:"霧"});
         this.fxBurst(this.hero.x,this.hero.body.bottom-8,{n:7,dir:Math.PI/2,spread:1.6,
           speed:[30,110],grav:-40,colors:[0xaeb8dd,0x8a93b8],blend:"NORMAL",ttl:[300,600]});}
       if(this.hero.body.velocity.y>150)this.hero.setVelocityY(150);
@@ -2445,6 +2724,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const canJump = onFloor || time < (this.coyoteUntil||0);
       if (canJump && time < (this.jumpBufferUntil||0) && !this.jumpLaunchAt) {
         this.jumpBufferUntil=0;this.coyoteUntil=0;
+        playSfx("jump",{form:this.form});
         if(this.form==="人"&&this.heroJumpSheet){
           this.jumpPhase="crouch";this.jumpLaunchAt=time+45;
         }else{
@@ -2483,6 +2763,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
        this.hero.body.bottom>GROUND_Y+30){
       if(this.autoForm)this.revertForm("auto");
       this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;
+      this.fxWasFloor=true;this.fxPrevVy=0;this.suppressLandUntil=time+320;
       this.hero.setPosition(DEMO.bridgeCheckpoint,GROUND_Y);
       this.hero.setVelocity(0,0);this.syncHeroBody();
       this.restoreHeroIdle();
@@ -2601,9 +2882,12 @@ addEventListener("resize",refreshScale);
 addEventListener("orientationchange",()=>setTimeout(refreshScale,120));
 if(window.visualViewport)visualViewport.addEventListener("resize",refreshScale);
 addEventListener("blur",()=>{resetBattleInput();resetSceneKeys()});
+addEventListener("focus",()=>AudioSfx.resume());
+addEventListener("pagehide",()=>AudioSfx.suspend());
+addEventListener("pageshow",()=>AudioSfx.resume());
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){resetBattleInput();pauseExplore()}
-  else resumeExplore(); /* 手感優化：canResumeExplore：說明面板開著/不在遊戲畫面時不恢復 */
+  if(document.hidden){pauseExplore();AudioSfx.suspend()}
+  else{AudioSfx.resume();resumeExplore()}
 });
 /* 手感優化：遊戲中焦點若停在按鈕（點過靜音/地圖/技能鍵），按空白跳躍會同時「按下」那顆按鈕（靜音被切、跳到地圖）。
    遊戲畫面內的按鈕吃掉空白鍵的預設動作；輸入欄與說明面板不受影響，Phaser 仍照常收到跳躍。 */
