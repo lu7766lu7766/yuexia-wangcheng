@@ -98,15 +98,13 @@ const PRECACHE = [
 ];
 
 self.addEventListener("install", (event) => {
-  // 立刻接管：不要等預快取跑完，否則手機會繼續被舊 SW 餵舊版畫面
-  self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 僅 v31 → v32 已確認素材相同。之後改版預設重新下載，避免沿用舊圖。
     const oldCache = CACHE_VERSION === "yuexia-v32" && await caches.has("yuexia-v31-core")
       ? await caches.open("yuexia-v31-core") : null;
-    // 逐檔快取：單檔失敗不拖垮整包安裝
-    await Promise.allSettled(PRECACHE.map(async (url) => {
+    // 等所有寫入結束再判斷，避免不完整的新版取代可離線啟動的舊版。
+    const results = await Promise.allSettled(PRECACHE.map(async (url) => {
       const versioned = url === "./" || url.includes("?v=");
       if (!versioned && oldCache) {
         const hit = await oldCache.match(url);
@@ -115,6 +113,12 @@ self.addEventListener("install", (event) => {
       // 版本化檔案與首頁繞過 HTTP 快取，確保 v32 拿到新版
       await cache.add(versioned ? new Request(url, { cache: "reload" }) : url);
     }));
+    const failure = results.find(result => result.status === "rejected");
+    if (failure) {
+      await caches.delete(CORE_CACHE);
+      throw failure.reason;
+    }
+    await self.skipWaiting();
   })());
 });
 
