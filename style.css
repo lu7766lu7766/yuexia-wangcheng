@@ -1985,3 +1985,12 @@ body[data-input="touch"] .touch{display:block}
 .hotkey-row i,.help-card .kbd,.kbd{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
  color:#201503!important;border:1px solid #fff0b8!important;border-bottom:3px solid #b97f14!important;
  border-radius:5px;font-weight:900;text-shadow:none}
+
+/* ===== v30 手機回報：開始遊戲兩個箭頭 =====
+   主選單「選擇職業」與選角「進入城堡」已有 SVG 播放箭頭，
+   hover/focus 的 ::before 三角在 iOS 點按後 focus 黏住不消失，
+   變成兩個箭頭並排。移除該裝飾箭頭，只留 SVG 一個。 */
+.title-menu button.primary::before,.big.primary::before{display:none!important;content:none!important}
+/* 跳躍鍵雙箭頭改單箭頭，避免畫面中兩個箭頭 */
+.ico-jump::after{display:none!important}
+.ico-jump::before{top:26%!important;height:52%!important}

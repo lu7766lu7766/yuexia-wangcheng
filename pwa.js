@@ -7,17 +7,7 @@
   if ("serviceWorker" in navigator) {
     // 新 SW 接管後自動 reload 一次拿新版；防迴圈：只在原本已有 controller
     // （=更新而非首次安裝）時 reload，且同一版本只 reload 一次
-    var hadController = !!navigator.serviceWorker.controller;
-    var reloading = false;
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (!hadController || reloading) return;
-      try {
-        if (sessionStorage.getItem("yuexia-sw-reloaded-v27")) return;
-        sessionStorage.setItem("yuexia-sw-reloaded-v27", "1");
-      } catch (e) { /* sessionStorage 不可用時靠 reloading 旗標防迴圈 */ }
-      reloading = true;
-      window.location.reload();
-    });
+    /* v30：不自動 reload（見 index.html 註解），避免遊戲中閃退回主選單 */
     window.addEventListener("load", function () {
       // updateViaCache:"none"：SW 腳本本身不吃 HTTP 快取，避免手機卡舊 sw.js 查不到更新
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {

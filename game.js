@@ -173,7 +173,8 @@ function refreshTitle(){$("btnContinue").disabled=!hasSave();
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
-function backToTitle(){if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
+function setInGameFlag(on){try{on?sessionStorage.setItem("wangcheng-ingame","1"):sessionStorage.removeItem("wangcheng-ingame")}catch(e){}}
+function backToTitle(){setInGameFlag(false);if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
 
 
 /* v21 WebAudio 合成音效（無外部檔）＋靜音 */
@@ -226,7 +227,7 @@ const CRITICAL_ASSETS=[...new Set([
  "assets/hd12/enemy-gargoyle.webp","assets/hd12/enemy-grimoire.webp","assets/hd12/enemy-letter-imp.webp","assets/hd12/boss-messenger.webp",
  "assets/hd12/wolf.webp","assets/hd12/bat.webp","assets/hd12/mist.webp","assets/hd12/candle.webp","assets/hd12/heart.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
-   `assets/hd12/hero-${j}-${g}.webp`,...["walk","attack","hurt"].map(a=>`assets/hd20/hero-${j}-${g}-${a}.webp`),`assets/hd14/portrait-${j}-${g}.webp`])),
+   `assets/hd14/portrait-${j}-${g}.webp`])), /* v30 只預載立繪；六主角動畫條全 decode 逾百MB，iOS 會殺頁重載。選定角色的條由 Phaser 只載該員 */
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`),
  "assets/hd14/ico-wolf.webp","assets/hd14/ico-bat.webp","assets/hd14/ico-mist.webp",
 ])];
@@ -243,9 +244,9 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{if(!settled){settled=true;fail()}},20000);
   const fail=()=>{clearTimeout(timer);if(++tries<3)setTimeout(attempt,400*tries);else reject(src)};
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
-    (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(resolve)};
+    resolve() /* v30 不 decode()：避免六主角大圖解碼常駐記憶體 */};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=29"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=30"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -262,19 +263,25 @@ function preloadAssets(list){
 function ensurePreloaded(){
  if(preloadState.done)return Promise.resolve(true);
  if(!preloadState.promise)preloadState.promise=preloadAssets(CRITICAL_ASSETS)
-   .then(()=>{ /* hd23 背景預載：失敗只記錄，不擋開始（fallback 見 BattleScene） */
-     HD23_ASSETS.forEach(src=>loadOneAsset(src).catch(()=>hd23Missing.push(src)));return true})
+   .then(()=>true) /* v30 不背景預載 hd23 全員（15條解碼逾150MB）；Phaser 只載選定角色+變身 */
    .catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise}
 function retryPreload(){const list=preloadState.failed.length?preloadState.failed.slice():CRITICAL_ASSETS;
  preloadState.promise=preloadAssets(list).catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise.catch(()=>{})}
-async function showSelect(){try{await ensurePreloaded()}catch(e){return}setBg("select");showScreen("scr-select");
+async function showSelect(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();try{await ensurePreloaded()}catch(e){return}setBg("select");showScreen("scr-select");
  $("topbar").classList.add("hidden");pickedJob=S.job;pickedGender=S.gender;applyClass(S.cls);renderJobs();renderPreview();refreshCalmUI()}
-function startGame(){S.job=pickedJob;S.gender=pickedGender;syncClass();applyClass(($("cls").value||"112").trim()||"112");S.started=true;S.posX=300;save();enterExplore(true)}
+function startGame(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();S.job=pickedJob;S.gender=pickedGender;syncClass();applyClass(($("cls").value||"112").trim()||"112");S.started=true;S.posX=300;save();enterExplore(true)}
 function continueGame(){if(!hasSave())return;enterExplore()}
-async function enterExplore(force){try{await ensurePreloaded()}catch(e){return}setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
- refreshChar();startExplore(force)}
+let enteringExplore=false;
+async function enterExplore(force){if(enteringExplore)return;enteringExplore=true;
+ try{await ensurePreloaded()}catch(e){enteringExplore=false;return}
+ setInGameFlag(true); /* v30 就算 iOS 殺頁重載，也直接回遊戲不回主選單 */
+ setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
+ try{refreshChar();startExplore(force)}catch(err){console.error(err);
+  setMsg("進入城堡時出了點狀況，正在重新嘗試…");
+  setTimeout(()=>{try{startExplore(true)}catch(e2){setMsg("探索畫面啟動失敗，請按上方「地圖」進房間上課，不扣分。")}},600)}
+ finally{setTimeout(()=>enteringExplore=false,800)}}
 const DROP_SLOT={"pro-01":["徽記","稱號：見習建城師"],"pro-02":["魔導書","線索：信封"],"pro-03":["副手","線索：地圖碎片"],"pro-04":["眼鏡","遺物：檢查之眼"],"pro-05":["斗篷","存檔點完成，解鎖Boss"]};
 function equipList(){const j=JOBS[S.job];const base=[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]];
  (S.equipment||[]).forEach(it=>{const row=base.find(r=>r[0]===it.slot);if(row)row[1]=it.name;else base.push([it.slot,it.name])});
@@ -564,7 +571,8 @@ if(params.get("mode")==="student"){
  <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div>`;
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
  window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
-}else{showTitle();ensurePreloaded().catch(()=>{})}
+}else{let resume=false;try{resume=sessionStorage.getItem("wangcheng-ingame")==="1"&&hasSave()}catch(e){}
+ if(resume){showTitle();enterExplore()}else{showTitle();ensurePreloaded().catch(()=>{})}}
 
 /* ================= ARPG 戰鬥（Phaser 3.60，1170×540，平滑抗鋸齒，FIT） =================
    素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
@@ -2433,6 +2441,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
 };
 
+/* v30 錯誤防護：遊戲中任何未捕捉錯誤只提示，不跳回主選單 */
+addEventListener("error",e=>{if(!$("scr-game").classList.contains("hidden")){console.error(e.error||e.message);
+ setMsg("畫面小狀況已攔截，繼續探索即可；若卡住請按上方「地圖」。")}});
+addEventListener("unhandledrejection",e=>{if(!$("scr-game").classList.contains("hidden"))console.error(e.reason)});
 /* ===== v4 手機全螢幕：防捲動/下拉刷新/雙指縮放、虛擬鍵盤按壓回饋 ===== */
 function goFullscreen(){
   const el=document.documentElement;
@@ -2453,7 +2465,8 @@ addEventListener("orientationchange",()=>setTimeout(refreshScale,120));
 if(window.visualViewport)visualViewport.addEventListener("resize",refreshScale);
 addEventListener("blur",resetBattleInput);
 document.addEventListener("visibilitychange",()=>{
-  if(document.hidden)resetBattleInput();
+  if(document.hidden){resetBattleInput();pauseExplore()}
+  else if(!$("scr-game").classList.contains("hidden"))resumeExplore();
 });
 document.querySelectorAll(".touch button").forEach(b=>{
   const on=e=>{b.classList.add("pressed")};
