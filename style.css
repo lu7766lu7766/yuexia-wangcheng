@@ -1994,3 +1994,38 @@ body[data-input="touch"] .touch{display:block}
 /* 跳躍鍵雙箭頭改單箭頭，避免畫面中兩個箭頭 */
 .ico-jump::after{display:none!important}
 .ico-jump::before{top:26%!important;height:52%!important}
+
+/* ===== v31 選角頁桌面留白：立繪放大、卡片內容填滿高度 ===== */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ #scr-select>h2{font-size:clamp(20px,3.2dvh,30px);margin:2px 0 8px}
+ .preview-card{justify-content:center;gap:8px;padding:14px}
+ .preview-card .arch-wrap{flex:1 1 auto;min-height:0;display:flex;align-items:flex-end;justify-content:center;width:100%}
+ .hero-preview{height:min(600px,62dvh);width:min(450px,46dvh);max-height:100%}
+ .preview-card h2{font-size:clamp(20px,3dvh,28px)}
+ .preview-card .weapon-line{font-size:16px}
+ .preview-card .small:last-child{display:block;font-size:14px;margin:0}
+ .gender-row button{min-height:48px;min-width:118px;font-size:18px}
+ #jobs .job{justify-content:flex-start;gap:4px;padding:12px 16px 18px}
+ #jobs .job .portrait{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center;width:100%}
+ #jobs .job .mini-hero{height:min(470px,47dvh);width:min(353px,35dvh)}
+ #jobs .job h2{font-size:clamp(20px,3dvh,28px);margin:4px 0 2px}
+ #jobs .job p{font-size:16px;line-height:1.45;margin:2px 0}
+ #jobs .job .small{display:block;font-size:15px;min-height:0}
+ #jobs .job .weapon-line{font-size:16px;margin:6px 0}
+ #jobs .job .stat{font-size:15px;margin:6px 0;grid-template-columns:44px 1fr 40px}
+ #jobs .job .stat .track{height:16px}
+ .select-layout .select-actions{padding:10px 16px}
+ .select-layout .select-actions p{font-size:16px}
+ .select-layout .select-actions button{min-height:50px;font-size:17px}
+ .select-layout .select-actions .big{font-size:20px}
+}
+@media(min-width:900px) and (max-height:760px) and (hover:hover) and (pointer:fine){
+ .hero-preview{height:min(380px,52dvh);width:min(285px,39dvh)}
+ #jobs .job .mini-hero{height:min(300px,40dvh);width:min(225px,30dvh)}
+ #jobs .job p{font-size:14px}
+ #jobs .job .stat{margin:3px 0}
+}
+@media(min-width:900px) and (min-height:900px) and (hover:hover) and (pointer:fine){
+ .hero-preview{height:min(700px,65dvh);width:min(525px,49dvh)}
+ #jobs .job .mini-hero{height:min(650px,60dvh);width:min(488px,45dvh)}
+}

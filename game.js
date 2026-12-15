@@ -246,7 +246,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     resolve() /* v30 不 decode()：避免六主角大圖解碼常駐記憶體 */};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=30"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=31"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -376,7 +376,7 @@ function teleportGate(){teleportHero(300,"回到城門口。")}
 function teleportHero(x,msg){
  S.posX=x;save();
  if(battleScene&&battleScene.hero&&battleActive){
-  battleScene.hero.setPosition(x,GROUND_Y-90);battleScene.hero.setVelocity(0,0);
+  battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
   closeTools();}
  setMsg(msg);
@@ -1150,7 +1150,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mode=this.cfg.mode||"explore";
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
-    this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y - 92, sheet, 0).setDepth(10).setOrigin(.5,1); /* v27 idle靴底=hero.y */
+    this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y, sheet, 0).setDepth(10).setOrigin(.5,1); /* v31 出生靴底貼地，不再從空中掉下 */
     this.hdFit(this.hero,152);
     this.hero.setCollideWorldBounds(true);
     this.setBody(42, 74);
@@ -1162,8 +1162,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(h&&this.form==="人"&&!this.jumpLaunchAt&&h.body&&h.body.bottom>=GROUND_Y-3&&h.body.velocity.y>=-40&&
          !(h.x>DEMO.bridgeGap[0]&&h.x<DEMO.bridgeGap[1])&&Math.abs(h.y-h.body.bottom)>.5){
         h.y=h.body.bottom;this.syncHeroBody();}});
-    this.physics.add.collider(this.hero, this.grounds);
-    this.physics.add.collider(this.hero, this.platformZone);
+    /* v31 地面/高台只從上方承接：走出斷橋邊緣直接掉下，
+       不被地面側面碰撞推擠卡在洞邊彈跳 */
+    this.physics.add.collider(this.hero, this.grounds, null,
+      ()=>this.hero.body.velocity.y>=-20&&this.hero.body.bottom<=GROUND_Y+14, this);
+    this.physics.add.collider(this.hero, this.platformZone, null,
+      ()=>this.hero.body.velocity.y>=-20&&this.hero.body.bottom<=DEMO.platform.top+14, this);
     /* v23 鐵柵欄：霧穿過，其餘形態擋住（蝠可飛越200高柵欄） */
     this.physics.add.collider(this.hero, this.fenceZone, null,
       ()=>this.form!=="霧", this);
@@ -1405,14 +1409,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 切換貼圖保留腳底與中心：不同圖腳底偏移不同，body底不跳位（防地面彈跳） */
   withFeetPreserved(mutator){
-    const feet=this.hero.body.bottom;
+    const feet=this.hero.body.bottom,cx=this.hero.body.center.x;
     const vx=this.hero.body.velocity.x,vy=this.hero.body.velocity.y;
     mutator();
     this.hero.setOrigin(this.hero.originX,this.hero.originY); /* v27 刷新 displayOrigin 至新幀 */
     this.syncHeroBody();
-    const dy=feet-this.hero.body.bottom; /* 只校腳底；水平校正會與body.reset同步打架而漂移 */
-    this.hero.setPosition(this.hero.x,this.hero.y+dy);
-    this.hero.body.reset(this.hero.x,this.hero.y); /* v27 切幀後重同步 body，避免物理步把 sprite 拉偏28px一幀 */
+    /* v31 禁用 body.reset：它以舊 displayOrigin/offset 重算 body，
+       切幀（往左走/掉洞切跳幀）時把 body 拉偏數十px，sprite 跟著漂移卡住。
+       改以 syncHeroBody 公式同時校正中心x與腳底。 */
+    const dx=cx-this.hero.body.center.x,dy=feet-this.hero.body.bottom;
+    if(dx||dy)this.hero.setPosition(this.hero.x+dx,this.hero.y+dy);
     this.syncHeroBody();
     this.hero.setVelocity(vx,vy);
   }
@@ -2055,7 +2061,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.play(m.getData("pre")+"-hurt",true);
       m.setData("lockUntil",this.time.now+200);
       const knock=(this.cfg.jobKey==="builder"?[240,285,360]:this.cfg.jobKey==="appraiser"?[160,190,240]:[125,155,200])[stage]||190;
-      m.body.reset(m.x+face*(this.cfg.jobKey==="builder"?16:8),m.y);m.body.setDragX(950);m.setVelocityX(face*knock);
+      m.setPosition(m.x+face*(this.cfg.jobKey==="builder"?16:8),m.y);m.body.setDragX(950);m.setVelocityX(face*knock); /* v31 不用body.reset免漂移 */
       this.time.delayedCall(230,()=>{if(m.active&&m.body)m.body.setDragX(0)});
     }
   }
@@ -2082,7 +2088,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
       this.drawHud();
     }else{
-      this.boss.body.reset(this.boss.x+face*7,this.boss.y);
+      this.boss.setPosition(this.boss.x+face*7,this.boss.y); /* v31 不用body.reset免漂移 */
       this.boss.body.setDragX(800);this.boss.setVelocityX(face*105);
       this.time.delayedCall(260,()=>{if(this.boss.active){this.boss.setVelocityX(0);this.boss.body.setDragX(0)}});
       this.boss.play("boss-hurt",true);
@@ -2364,11 +2370,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else if(this.hero.texture.key!==this.cfg.sheet)this.restoreHeroIdle();
     }
 
-    /* 斷橋掉坑救援：送回橋頭不扣血 */
-    if(this.hero.x>DEMO.bridgeGap[0]+6&&this.hero.x<DEMO.bridgeGap[1]-6&&
-       this.hero.body.bottom>GROUND_Y+46){
-      this.hero.setPosition(DEMO.bridgeCheckpoint,GROUND_Y-90);
+    /* v31 世界左右邊界夾制：往左走到底停住，不出界/不被相機甩掉 */
+    if(this.hero.x<36||this.hero.x>WORLD_W-36){
+      this.hero.setPosition(Phaser.Math.Clamp(this.hero.x,36,WORLD_W-36),this.hero.y);
+      if((this.hero.x<=36&&this.hero.body.velocity.x<0)||
+         (this.hero.x>=WORLD_W-36&&this.hero.body.velocity.x>0))this.hero.setVelocityX(0);
+      this.syncHeroBody();}
+    /* 斷橋掉坑救援：送回橋頭不扣血（v31 提早觸發、靴底貼地落點、不再空中掉落） */
+    if(this.hero.body.center.x>DEMO.bridgeGap[0]+4&&this.hero.body.center.x<DEMO.bridgeGap[1]-4&&
+       this.hero.body.bottom>GROUND_Y+30){
+      if(this.autoForm)this.revertForm("auto");
+      this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;
+      this.hero.setPosition(DEMO.bridgeCheckpoint,GROUND_Y);
       this.hero.setVelocity(0,0);this.syncHeroBody();
+      this.restoreHeroIdle();
       this.fxPillar(DEMO.bridgeCheckpoint,.9);
       setMsg("掉下斷橋了，讀檔回橋頭，不扣血。狼疾行跳躍或蝠飛越可過橋。");
     }
