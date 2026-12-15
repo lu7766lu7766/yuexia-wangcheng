@@ -1,88 +1,68 @@
 /* 月下網城 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v7";
+const CACHE_VERSION = "yuexia-v16";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
-const PHASER_CDN = "https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js";
+const PHASER_CDN = "assets/phaser.min.js?v=16";
 const PRECACHE = [
   "./",
-  "index.html?v=7",
-  "style.css?v=7",
-  "game.js?v=7",
-  "pwa.js?v=7",
-  "manifest.webmanifest?v=7",
-  "assets/bg2/boss-clean.webp",
-  "assets/bg2/corridor-far.webp",
-  "assets/bg2/corridor-fore.png",
-  "assets/bg2/corridor-mid.png",
-  "assets/bg2/door-lit.png",
-  "assets/bg2/door.png",
-  "assets/bg2/floor.png",
-  "assets/bg2/menu-castle.webp",
-  "assets/bg2/room-clean.webp",
-  "assets/bg2/select-hall.webp",
-  "assets/sprites2/README.md",
-  "assets/sprites2/atlas.json",
-  "assets/sprites2/bat.png",
-  "assets/sprites2/boss-messenger.png",
-  "assets/sprites2/candle.png",
-  "assets/sprites2/enemies85.json",
-  "assets/sprites2/enemy-gargoyle.png",
-  "assets/sprites2/enemy-grimoire.png",
-  "assets/sprites2/enemy-letter-imp.png",
-  "assets/sprites2/fx-atlas.json",
-  "assets/sprites2/fx-door-glow.png",
-  "assets/sprites2/fx-dust.png",
-  "assets/sprites2/fx-ember.png",
-  "assets/sprites2/fx-heart-flash.png",
-  "assets/sprites2/fx-hit-spark.png",
-  "assets/sprites2/fx-impact-ring.png",
-  "assets/sprites2/fx-letter-trail.png",
-  "assets/sprites2/fx-light-pillar.png",
-  "assets/sprites2/fx-magic-orb.png",
-  "assets/sprites2/fx-particle.png",
-  "assets/sprites2/fx-slash-appraiser.png",
-  "assets/sprites2/fx-slash-builder.png",
-  "assets/sprites2/fx-slash-mechanic.png",
-  "assets/sprites2/fx-smoke.png",
-  "assets/sprites2/heart.png",
-  "assets/sprites2/hero-appraiser-f.png",
-  "assets/sprites2/hero-appraiser-m.png",
-  "assets/sprites2/hero-builder-f.png",
-  "assets/sprites2/hero-builder-m.png",
-  "assets/sprites2/hero-mechanic-f.png",
-  "assets/sprites2/hero-mechanic-m.png",
-  "assets/sprites2/mist.png",
-  "assets/sprites2/skeleton.png",
-  "assets/sprites2/wolf.png",
-  "assets/portraits/appraiser-f.webp",
-  "assets/portraits/appraiser-m.webp",
-  "assets/portraits/builder-f.webp",
-  "assets/portraits/builder-m.webp",
-  "assets/portraits/mechanic-f.webp",
-  "assets/portraits/mechanic-m.webp",
-  "assets/ui/apple-touch-icon.png",
-  "assets/ui/arch-frame.png",
-  "assets/ui/dice-medallion.png",
-  "assets/ui/divider.png",
-  "assets/ui/frame-button.png",
-  "assets/ui/frame-panel.png",
-  "assets/ui/gem-blue.png",
-  "assets/ui/gem-gold.png",
-  "assets/ui/gem-green.png",
-  "assets/ui/gem-purple.png",
-  "assets/ui/gem-red.png",
+  "index.html?v=16",
+  "style.css?v=16",
+  "game.js?v=16",
+  "pwa.js?v=16",
+  "manifest.webmanifest?v=16",
+  "assets/phaser.min.js?v=16",
+  "assets/hd12/bat.webp",
+  "assets/hd12/boss-clean.webp",
+  "assets/hd12/boss-messenger.webp",
+  "assets/hd12/candle.webp",
+  "assets/hd12/corridor-far.webp",
+  "assets/hd12/corridor-fore.webp",
+  "assets/hd12/corridor-mid.webp",
+  "assets/hd12/door-boss.webp",
+  "assets/hd12/door-lit.webp",
+  "assets/hd12/door.webp",
+  "assets/hd12/enemy-gargoyle.webp",
+  "assets/hd12/enemy-grimoire.webp",
+  "assets/hd12/enemy-letter-imp.webp",
+  "assets/hd14/fx-slash-hd.webp",
+  "assets/hd14/fx-hit-hd.webp",
+  "assets/hd13/floor-hd.webp",
+  "assets/hd13/ui-stone.webp",
+  "assets/hd12/heart.webp",
+  "assets/hd12/hero-appraiser-f.webp",
+  "assets/hd12/hero-appraiser-m.webp",
+  "assets/hd12/hero-builder-f.webp",
+  "assets/hd12/hero-builder-m.webp",
+  "assets/hd12/hero-mechanic-f.webp",
+  "assets/hd12/hero-mechanic-m.webp",
+  "assets/hd14/ico-bat.webp",
+  "assets/hd14/ico-mist.webp",
+  "assets/hd14/ico-wolf.webp",
+  "assets/hd12/menu-castle.webp",
+  "assets/hd12/mist.webp",
+  "assets/hd14/portrait-appraiser-f.webp",
+  "assets/hd14/portrait-appraiser-m.webp",
+  "assets/hd14/portrait-builder-f.webp",
+  "assets/hd14/portrait-builder-m.webp",
+  "assets/hd14/portrait-mechanic-f.webp",
+  "assets/hd14/portrait-mechanic-m.webp",
+  "assets/hd12/room-clean.webp",
+  "assets/hd12/select-hall.webp",
+  "assets/hd14/weapon-appraiser.webp",
+  "assets/hd14/weapon-builder.webp",
+  "assets/hd14/weapon-mechanic.webp",
+  "assets/hd12/wolf.webp",
+  "assets/hd15/hero-builder-m-atk.webp",
+  "assets/hd15/hero-builder-f-atk.webp",
+  "assets/hd15/hero-mechanic-m-atk.webp",
+  "assets/hd15/hero-mechanic-f-atk.webp",
+  "assets/hd15/hero-appraiser-m-atk.webp",
+  "assets/hd15/hero-appraiser-f-atk.webp",
   "assets/ui/icon-192.png",
   "assets/ui/icon-512.png",
   "assets/ui/icon-maskable-512.png",
-  "assets/ui/moon-emblem.png",
-  "assets/ui/parchment.png",
-  "assets/ui/stained-glass.png",
-  "assets/ui/stone-gold-tile.png",
-  "assets/ui/stone-tile.png",
-  "assets/ui/weapon-appraiser.png",
-  "assets/ui/weapon-builder.png",
-  "assets/ui/weapon-mechanic.png"
+  "assets/ui/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -123,17 +103,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html?v=7", fresh.clone());
+        cache.put("index.html?v=16", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=7")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=16")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=7 仍命中舊快取），離線才退回快取
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=16 仍命中舊快取），離線才退回快取
   if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
