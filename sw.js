@@ -1,17 +1,16 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
-const CACHE_VERSION = "yuexia-v31";
+const CACHE_PREFIX = "yuexia-v";
+const CACHE_VERSION = CACHE_PREFIX + "32";
 const CORE_CACHE = CACHE_VERSION + "-core";
-const RUNTIME_CACHE = CACHE_VERSION + "-runtime";
-const PHASER_CDN = "assets/phaser.min.js?v=31";
 const PRECACHE = [
   "./",
-  "index.html?v=31",
-  "style.css?v=31",
-  "game.js?v=31",
-  "pwa.js?v=31",
-  "manifest.webmanifest?v=31",
-  "assets/phaser.min.js?v=31",
+  "index.html?v=32",
+  "style.css?v=32",
+  "game.js?v=32",
+  "pwa.js?v=32",
+  "manifest.webmanifest?v=32",
+  "assets/phaser.min.js?v=32",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -97,10 +96,21 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
+    // 找本專案舊版快取：未帶版本參數的靜態素材（assets/hdNN/ 等）直接沿用，不重抓
+    const oldKeys = (await caches.keys()).filter((k) => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-"));
+    const oldCaches = await Promise.all(oldKeys.map((k) => caches.open(k)));
     // 逐檔快取：單檔失敗不拖垮整包安裝
-    await Promise.allSettled(PRECACHE.map((url) => cache.add(url)));
-    // Phaser CDN 一併預快取，離線也能進探索畫面
-    try { await cache.add(PHASER_CDN); } catch (e) { /* 首次連線時 runtime 再補 */ }
+    await Promise.allSettled(PRECACHE.map(async (url) => {
+      const versioned = url === "./" || url.includes("?v=");
+      if (!versioned) {
+        for (const oc of oldCaches) {
+          const hit = await oc.match(url);
+          if (hit) { await cache.put(url, hit); return; }
+        }
+      }
+      // 版本化檔案與首頁繞過 HTTP 快取，確保 v32 拿到新版
+      await cache.add(versioned ? new Request(url, { cache: "reload" }) : url);
+    }));
   })());
 });
 
@@ -111,7 +121,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => !k.startsWith(CACHE_VERSION)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-")).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -120,9 +130,7 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  const sameOrigin = url.origin === self.location.origin;
-  const isPhaser = req.url === PHASER_CDN;
-  if (!sameOrigin && !isPhaser) return;
+  if (url.origin !== self.location.origin) return;
 
   // 導覽請求（含 ?mode=student）：網路優先拿新版，離線退回快取首頁
   if (req.mode === "navigate") {
@@ -130,17 +138,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CORE_CACHE);
-        cache.put("index.html?v=31", fresh.clone());
+        if (fresh && fresh.ok) cache.put("index.html?v=32", fresh.clone());
         return fresh;
       } catch (e) {
         const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=31")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
+        return (await cache.match("index.html?v=32")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
       }
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=31 仍命中舊快取），離線才退回快取
+  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=32 仍命中舊快取），離線才退回快取
   if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
@@ -155,14 +163,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 其餘靜態檔案（圖片等）：快取優先，背景更新（stale-while-revalidate）
+  // 其餘靜態檔案（圖片、Phaser 等）：快取優先，命中即不再連網重抓；未命中才抓並補進快取
   event.respondWith((async () => {
-    const cache = await caches.open(sameOrigin ? CORE_CACHE : RUNTIME_CACHE);
+    const cache = await caches.open(CORE_CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
-    const network = fetch(req).then((res) => {
-      if (res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
-      return res;
-    }).catch(() => cached);
-    return cached || network;
+    if (cached) return cached;
+    const res = await fetch(req);
+    if (res && res.status === 200) cache.put(req, res.clone());
+    return res;
   })());
 });

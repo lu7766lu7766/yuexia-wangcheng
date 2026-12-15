@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=31">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=31">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=31">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="manifest" href="manifest.webmanifest?v=32">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=32">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=32">
+<link rel="stylesheet" href="style.css?v=32">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，新 SW 接管後自動 reload 一次。 */
@@ -246,9 +246,9 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
-<script src="assets/phaser.min.js?v=31"></script>
-<script src="game.js?v=31"></script>
-<script src="pwa.js?v=31"></script>
+<script src="assets/phaser.min.js?v=32"></script>
+<script src="game.js?v=32"></script>
+<script src="pwa.js?v=32"></script>
 <script>
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
    HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */
@@ -272,32 +272,41 @@ if ("serviceWorker" in navigator) {
      hpWrap=document.getElementById('hudHpBarWrap'),hpText=document.getElementById('hudHpText'),
      mpFill=document.getElementById('hudMpFill'),mpText=document.getElementById('hudMpText'),
      hudName=document.getElementById('hudName'),lastHp=null;
+ function setT(el,v){if(el&&el.textContent!==v)el.textContent=v}
+ function setW(el,v){if(el&&el.style.width!==v)el.style.width=v}
+ function setA(el,v){v=String(v);if(el&&el.getAttribute('aria-valuenow')!==v)el.setAttribute('aria-valuenow',v)}
+ var expFills=[],expTexts=[];
+ function liveList(list,sel){for(var i=0;i<list.length;i++)if(!list[i].isConnected){list=[];break}
+   return list.length?list:Array.prototype.slice.call(document.querySelectorAll(sel))}
  function syncHud(){
+   if(document.hidden)return;
    try{
      if(typeof S!=='undefined'&&typeof JOBS!=='undefined'&&JOBS[S.job]&&hudName)
-       hudName.textContent=JOBS[S.job].name+'（'+S.gender+'）・'+S.cls+'班・'+S.lit.length+'/5房';var hc=document.getElementById('hudClues');if(hc)hc.textContent='線索 '+(S.clues?S.clues.length:0);
+       setT(hudName,JOBS[S.job].name+'（'+S.gender+'）・'+S.cls+'班・'+S.lit.length+'/5房');
+     if(typeof S!=='undefined'){var hc=document.getElementById('hudClues');setT(hc,'線索 '+(S.clues?S.clues.length:0))}
      if(typeof battleScene!=='undefined'&&battleScene&&battleScene.maxhp){
        var hp=Math.max(0,battleScene.hp),pct=Math.round(hp/battleScene.maxhp*100);
-       if(hpFill)hpFill.style.width=pct+'%';
-       if(hpGhost)hpGhost.style.width=pct+'%';
-       if(hpText)hpText.textContent='HP '+hp+' / '+battleScene.maxhp;
+       setW(hpFill,pct+'%');setW(hpGhost,pct+'%');
+       setT(hpText,'HP '+hp+' / '+battleScene.maxhp);
        if(hpWrap){hpWrap.classList.toggle('bar-low',pct>0&&pct<=30);
-         hpWrap.setAttribute('aria-valuenow',pct);
+         setA(hpWrap,pct);
          if(lastHp!==null&&hp<lastHp)flash(hpWrap)}
        lastHp=hp;
        var mp=Math.round(battleScene.mana==null?100:battleScene.mana);
-       if(mpFill)mpFill.style.width=mp+'%';
-       if(mpText)mpText.textContent='MP '+mp+' / 100'; /* v26 魔力文字精簡 */
+       setW(mpFill,mp+'%');
+       setT(mpText,'MP '+mp+' / 100'); /* v26 魔力文字精簡 */
      }
      if(typeof S!=='undefined'&&S.exp){
        var total=Object.values(S.exp).reduce(function(a,b){return a+(+b||0)},0),
            cyc=total%20;
-       document.querySelectorAll('[data-exp-fill]').forEach(function(el){el.style.width=(cyc/20*100)+'%'});
-       document.querySelectorAll('[data-exp-text]').forEach(function(el){el.textContent='EXP '+total+'（'+cyc+' / 20）'});
+       expFills=liveList(expFills,'[data-exp-fill]');expTexts=liveList(expTexts,'[data-exp-text]');
+       var w=(cyc/20*100)+'%',t='EXP '+total+'（'+cyc+' / 20）';
+       expFills.forEach(function(el){setW(el,w)});expTexts.forEach(function(el){setT(el,t)});
      }
    }catch(e){/* 同步失敗不影響遊戲 */}
  }
  syncHud();setInterval(syncHud,200);
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)syncHud()});
 })();
 </script>
 </body></html>

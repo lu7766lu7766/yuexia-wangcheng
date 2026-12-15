@@ -246,7 +246,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     resolve() /* v30 不 decode()：避免六主角大圖解碼常駐記憶體 */};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=31"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+"?v=32"+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
