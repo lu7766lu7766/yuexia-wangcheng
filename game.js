@@ -48,11 +48,58 @@ const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function backToTitle(){if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
-function showSelect(){setBg("select");showScreen("scr-select");
+
+/* ===== v17 素材預載閘門：全部關鍵圖片載完才可開始，失敗可重試 ===== */
+const CRITICAL_ASSETS=[...new Set([
+ "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd12/room-clean.webp","assets/hd12/boss-clean.webp",
+ "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp","assets/hd13/ui-stone.webp",
+ "assets/hd12/door.webp","assets/hd12/door-lit.webp","assets/hd12/door-boss.webp",
+ "assets/hd14/fx-slash-hd.webp","assets/hd14/fx-hit-hd.webp",
+ "assets/hd12/enemy-gargoyle.webp","assets/hd12/enemy-grimoire.webp","assets/hd12/enemy-letter-imp.webp","assets/hd12/boss-messenger.webp",
+ "assets/hd12/wolf.webp","assets/hd12/bat.webp","assets/hd12/mist.webp","assets/hd12/candle.webp","assets/hd12/heart.webp",
+ ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
+   `assets/hd12/hero-${j}-${g}.webp`,`assets/hd14/portrait-${j}-${g}.webp`])),
+ ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`),
+ "assets/hd14/ico-wolf.webp","assets/hd14/ico-bat.webp","assets/hd14/ico-mist.webp",
+ "assets/bg2/menu-castle.webp","assets/bg2/select-hall.webp","assets/bg2/corridor-mid.webp","assets/bg2/room-clean.webp","assets/bg2/boss-clean.webp",
+ "assets/ui/frame-panel.png","assets/ui/frame-button.png","assets/ui/stone-tile.png","assets/ui/stone-gold-tile.png",
+ "assets/ui/arch-frame.png","assets/ui/stained-glass.png","assets/ui/moon-emblem.png","assets/ui/divider.png",
+ "assets/sprites2/wolf.png","assets/sprites2/bat.png","assets/sprites2/mist.png"])];
+let preloadState={done:false,failed:[],promise:null,loaded:0};
+function loadOneAsset(src){return new Promise((resolve,reject)=>{
+ let tries=0;const attempt=()=>{const im=new Image();let settled=false;
+  const timer=setTimeout(()=>{if(!settled){settled=true;fail()}},20000);
+  const fail=()=>{clearTimeout(timer);if(++tries<3)setTimeout(attempt,400*tries);else reject(src)};
+  im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
+    (im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(resolve)};
+  im.onerror=()=>{if(!settled){settled=true;fail()}};
+  im.src=src+"?v=17"+(tries?"&retry="+tries:"")};attempt()})}
+function preloadAssets(list){
+ const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
+ const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
+ let done=0;const failed=[];
+ const upd=()=>{const pct=Math.round(done/list.length*100);
+   if($("loadFill"))$("loadFill").style.width=pct+"%";
+   if($("loadText"))$("loadText").textContent=`載入城堡素材中… ${pct}%（${done}/${list.length}）`};
+ upd();
+ return Promise.all(list.map(src=>loadOneAsset(src).catch(()=>failed.push(src)).then(()=>{done++;upd()})))
+  .then(()=>{preloadState.loaded+=list.length-failed.length;preloadState.failed=failed;
+   if(failed.length){if($("loadText"))$("loadText").textContent=`有 ${failed.length} 張圖片載入失敗，請檢查網路後重試。`;
+     if(retry)retry.classList.remove("hidden");throw failed}
+   preloadState.done=true;if(ov)ov.classList.add("hidden");return true})}
+function ensurePreloaded(){
+ if(preloadState.done)return Promise.resolve(true);
+ if(!preloadState.promise)preloadState.promise=preloadAssets(CRITICAL_ASSETS)
+   .catch(e=>{preloadState.promise=null;throw e});
+ return preloadState.promise}
+function retryPreload(){const list=preloadState.failed.length?preloadState.failed.slice():CRITICAL_ASSETS;
+ preloadState.promise=preloadAssets(list).catch(e=>{preloadState.promise=null;throw e});
+ return preloadState.promise.catch(()=>{})}
+async function showSelect(){try{await ensurePreloaded()}catch(e){return}setBg("select");showScreen("scr-select");
  $("topbar").classList.add("hidden");pickedJob=S.job;pickedGender=S.gender;$("cls").value=S.cls||"112";renderJobs();renderPreview()}
 function startGame(){S.job=pickedJob;S.gender=pickedGender;S.cls=$("cls").value;S.started=true;S.posX=300;save();enterExplore(true)}
 function continueGame(){if(!hasSave())return;enterExplore()}
-function enterExplore(force){setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
+async function enterExplore(force){try{await ensurePreloaded()}catch(e){return}setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
  refreshChar();startExplore(force)}
 function equipList(){const j=JOBS[S.job];return[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]]}
 function refreshChar(){const j=JOBS[S.job];const ai=$("atkIcon");if(ai)ai.src="assets/hd14/weapon-"+S.job+".webp";
@@ -159,7 +206,7 @@ if(params.get("mode")==="student"){
  <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div>`;
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
  window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
-}else{showTitle()}
+}else{showTitle();ensurePreloaded().catch(()=>{})}
 
 /* ================= ARPG 戰鬥（Phaser 3.60，1170×540，平滑抗鋸齒，FIT） =================
    素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
@@ -511,7 +558,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg("door-lit", "assets/hd12/door-lit.webp");
     loadImg("door-boss", "assets/hd12/door-boss.webp");
     loadImg(sheet, "assets/hd12/" + sheet + ".webp");
-    loadImg(sheet + "-atk", "assets/hd15/" + sheet + "-atk.webp"); /* v15 Gemini揮擊姿勢 */
     loadImg("skeleton", "assets/hd12/enemy-gargoyle.webp");
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
@@ -596,6 +642,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.world.setBounds(0, 0, WORLD_W, 540);
     const ground = this.add.zone(WORLD_W / 2, GROUND_Y + 35, WORLD_W, 70);
     this.physics.add.existing(ground, true);
+    ground.body.setSize(WORLD_W,70); ground.body.reset(WORLD_W/2,GROUND_Y+35); /* v17 靜態地板body明確尺寸 */
     this.ground = ground;
 
     /* 主角 */
@@ -606,10 +653,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mode=this.cfg.mode||"explore";
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
-    this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y - 76, sheet, 0).setDepth(10);
+    this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y - 92, sheet, 0).setDepth(10); /* v17 出生抬高16px，腳底不壓地板線 */
     this.hdFit(this.hero,152);
     this.hero.setCollideWorldBounds(true);
     this.setBody(42, 74);
+    this.hero.setVelocity(0,0); if(this.hero.body)this.hero.body.reset(this.hero.x,this.hero.y);
     this.hero.play(H + "idle");
     this.heroShadow=this.add.ellipse(this.hero.x,GROUND_Y+6,54,12,0x000000,0.45).setDepth(3);
     this.physics.add.collider(this.hero, ground);
@@ -1054,16 +1102,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (now - this.lastAtk < st.cd) { this.atkBufferUntil = now + 140; return; }
     this.lastAtk = now; this.tutAdvance(2);
     if (this.form === "人") {
-      const atkKey=this.cfg.sheet+"-atk";
-      if(this.textures.exists(atkKey)){ /* v15 換Gemini揮擊姿勢，320ms後回idle */
-        this.atkPoseToken=(this.atkPoseToken||0)+1; const tok=this.atkPoseToken;
-        this.hero.anims.stop(); this.hero.setTexture(atkKey,0);
-        this.hdFit(this.hero,188); this.setBody(42,74); this.hero.setFlipX(this.face<0);
-        this.time.delayedCall(320,()=>{ if(tok!==this.atkPoseToken||!this.hero.active||this.dead||this.form!=="人")return;
-          this.hero.setTexture(this.cfg.sheet,0); this.hdFit(this.hero,152); this.setBody(42,74);
-          this.hero.setFlipX(this.face<0); this.hero.play(this.cfg.sheet+"-idle",true); });
-      } else this.hero.play(this.cfg.sheet + "-attack", true);
-      this.tweens.add({targets:this.hero,angle:this.face*10,duration:110,yoyo:true,ease:"Quad.Out",
+      /* v17 不換揮擊圖：hd15六圖職業性別對應正確，但長相服裝與idle不同人；
+         保留同一主角貼圖，用前傾+突進+刀光表現揮擊 */
+      this.hero.play(this.cfg.sheet + "-attack", true);
+      this.hero.setFlipX(this.face<0);
+      if(this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down))
+        this.hero.setVelocityX(this.face*190);
+      this.tweens.add({targets:this.hero,angle:this.face*13,duration:110,yoyo:true,ease:"Quad.Out",
         onComplete:()=>this.hero.active&&this.hero.setAngle(0)});
       this.lockUntil = now + 320; this.atkRecoverUntil = now + 340;
       this.fxSlash();
@@ -1336,6 +1381,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else { this.hero.play(H + "idle", true); this.hero.anims.timeScale=1; }
     }
 
+    /* v17 防掉地板下：body底穿過地面線就拉回站好（變身飛行形態除外） */
+    if(this.hero.body&&this.form!=="蝙蝠"&&this.form!=="霧"&&this.hero.body.bottom>GROUND_Y+6&&this.hero.body.velocity.y>=0){
+      this.hero.y-=this.hero.body.bottom-GROUND_Y; this.hero.setVelocityY(0);
+      if(this.hero.body)this.hero.body.reset(this.hero.x,this.hero.y);}
     /* 骷髏 AI：巡邏 → 追擊（<340）→ 攻擊（<78，冷卻900ms，v16近戰最小間距+6） */
     this.mobs.getChildren().forEach(m => {
       if (m.getData("dead") || !m.body || !m.body.enable) return;
@@ -1345,7 +1394,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (time < m.getData("lockUntil")) return;
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
       if (adx < 78 && Math.abs(this.hero.y - m.y) < 80) {
-        m.setVelocityX(0); m.setFlipX(dx < 0);
+        m.setVelocityX(0); m.setFlipX(dx > 0); /* v17 敵圖原朝左 */
         if (time - m.getData("lastAtk") > 900) {
           m.setData("lastAtk", time);
           m.play(m.getData("pre")+"-attack", true);
@@ -1357,13 +1406,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       } else if (adx < 340) {
         const dir = Math.sign(dx) || 1;
-        m.setVelocityX(dir * 98); m.setFlipX(dir < 0); m.play(m.getData("pre")+"-walk", true);
+        m.setVelocityX(dir * 98); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       } else {
         let dir = m.getData("dir");
         if (m.x < m.getData("home") - 140) dir = 1;
         if (m.x > m.getData("home") + 140) dir = -1;
         m.setData("dir", dir);
-        m.setVelocityX(dir * 55); m.setFlipX(dir < 0); m.play(m.getData("pre")+"-walk", true);
+        m.setVelocityX(dir * 55); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       }
     });
     if (this.boss && !this.boss.getData("dead"))

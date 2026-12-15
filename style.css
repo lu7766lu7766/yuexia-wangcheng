@@ -1694,3 +1694,30 @@ button.primary,.title-menu button.primary,.big.primary{
 .boss-rate{justify-content:flex-start}
 @keyframes barWhiteFlash{0%{filter:brightness(1.65) sepia(.45) saturate(1.5)}100%{filter:brightness(1)}}
 @keyframes bossIn{0%{transform:translateY(-46px) scale(1.25);opacity:0;filter:brightness(1.8) sepia(.4)}60%{transform:translateY(6px) scale(.98);opacity:1}100%{transform:none}}
+
+/* ===== v17 真機回報：載入閘門 + 變身鍵平均排在跳躍/攻擊上方 ===== */
+#loadingOverlay{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse at 50% 32%,rgba(24,32,78,.985),rgba(5,7,20,.995) 70%);padding:20px}
+#loadingOverlay.hidden{display:none!important}
+.load-card{text-align:center;color:#fff4d6;max-width:420px;width:100%}
+.load-moon{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;
+ background:radial-gradient(circle at 38% 34%,#fff8dc,#f3d27a 55%,#b97f14);
+ box-shadow:0 0 34px rgba(243,210,122,.75);animation:loadPulse 1.2s ease-in-out infinite}
+@keyframes loadPulse{50%{transform:scale(1.08);box-shadow:0 0 52px rgba(243,210,122,.95)}}
+.load-bar{height:16px;border:2px solid rgba(243,210,122,.85);border-radius:999px;overflow:hidden;background:rgba(7,8,24,.8);margin:12px 0}
+.load-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b97f14,#f3d27a,#fff3c4);transition:width .25s ease}
+#loadText{font-size:18px;font-weight:800}
+/* 右鍵群：下排跳躍+攻擊，上排狼/蝠/霧均勻一排 */
+.skill-cluster{--cluster:min(58dvh,252px);width:var(--cluster);height:calc(var(--cluster)*.86);
+ right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+.skill-atk{--sz:calc(var(--cluster)*.34);width:var(--sz);height:var(--sz);right:0;bottom:14px}
+.skill-jump{--sz:calc(var(--cluster)*.27);width:var(--sz);height:var(--sz);right:calc(var(--cluster)*.38);bottom:14px}
+.skill-transform{--sz:calc(var(--cluster)*.21);width:var(--sz);height:var(--sz);bottom:calc(var(--cluster)*.50)}
+.t-wolf{right:calc(var(--cluster)*.72)!important}
+.t-bat{right:calc(var(--cluster)*.42)!important}
+.t-mist{right:calc(var(--cluster)*.12)!important}
+.t-wolf small.skill-label{transform:translateX(-50%)}
+.skill-enter{--sz:calc(var(--cluster)*.23);width:var(--sz);height:var(--sz);
+ right:calc(var(--cluster)*.40);bottom:calc(var(--cluster)*.76)}
+@media(orientation:landscape) and (max-height:430px){
+ .skill-cluster{--cluster:min(56dvh,232px)}}
