@@ -2034,3 +2034,17 @@ body[data-input="touch"] .touch{display:block}
    手機/平板 GPU 負擔大；底色本來就是半透明深色，2~3px 模糊肉眼幾乎看不出，直接關閉換穩定幀率。 */
 #scr-game .game-top button,#scr-game .skill,#scr-game #joyBase,#scr-game .touch button,#scr-game #domHud *{
  -webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ===== 電腦版：全螢幕／安裝 PWA 改成右上角小圖示（觸控裝置維持原按鈕） ===== */
+.title-tools{display:none}
+@media(pointer:fine){
+ .title-tools{display:flex;gap:8px;position:absolute;top:10px;right:12px;z-index:5}
+ .tool-ico{width:36px;height:36px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;
+  align-items:center;justify-content:center;font-size:18px;letter-spacing:0;line-height:1;opacity:.75;cursor:pointer}
+ .tool-ico:hover,.tool-ico:focus-visible{opacity:1}
+ .tool-ico svg{width:18px;height:18px;display:block}
+ .tool-ico.hidden{display:none!important}
+ .title-menu #btnInstall{display:none!important}
+ .title-menu button:last-child{grid-column:1/-1}
+}
+@media(pointer:coarse){.title-tools{display:none!important}}

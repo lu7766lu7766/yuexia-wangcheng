@@ -55,10 +55,11 @@
   });
 
   function refreshInstallUI() {
-    var btn = document.getElementById("btnInstall");
-    if (!btn) return;
     // 已是全螢幕 App 模式就不用再提示安裝
-    btn.classList.toggle("hidden", isStandalone);
+    ["btnInstall", "btnInstallIco"].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) btn.classList.toggle("hidden", isStandalone);
+    });
   }
 
   function openInstallPanel() {

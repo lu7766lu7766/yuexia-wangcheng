@@ -44,6 +44,10 @@ if ("serviceWorker" in navigator) {
 
 <!-- 1) 主選單 -->
 <section id="scr-title" class="title-screen">
+ <div class="title-tools" role="toolbar" aria-label="視窗工具">
+  <button type="button" class="tool-ico tool-fs" onclick="goFullscreen()" title="全螢幕" aria-label="全螢幕"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button>
+  <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="安裝為應用程式（PWA）" aria-label="安裝為應用程式"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1h2v5h2.2L6 9.4 2.8 6H5zM1.5 10h9v1.5h-9z" fill="currentColor"/></svg></button>
+ </div>
  <div class="title-moon" aria-hidden="true"></div>
  <p class="title-sub">— 哥德城堡探索課程 —</p>
  <h1 class="game-title">雲城協奏曲</h1>
@@ -53,7 +57,6 @@ if ("serviceWorker" in navigator) {
   <button class="primary" onclick="showSelect()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg> 選擇職業</button>
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
   <button onclick="document.getElementById('studentMenu').classList.toggle('hidden')">學生模式</button>
-  <button class="btn-fullscreen" onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg> 全螢幕</button>
   <button id="btnInstall" onclick="showInstallHelp()">加入主畫面（全螢幕遊玩）</button>
   <button onclick="toggleHelp(true)">操作說明</button>
  </nav>
