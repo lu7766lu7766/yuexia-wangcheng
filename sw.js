@@ -85,6 +85,12 @@ const PRECACHE = [
   "assets/hd23/form-wolf-run.webp",
   "assets/hd23/form-bat-fly.webp",
   "assets/hd23/form-mist-drift.webp",
+  "assets/ui/moon-emblem.png",
+  "assets/ui/divider.png",
+  "assets/ui/arch-frame.png",
+  "assets/ui/gem-blue.png",
+  "assets/ui/gem-green.png",
+  "assets/ui/gem-purple.png",
   "assets/ui/icon-192.png",
   "assets/ui/icon-512.png",
   "assets/ui/icon-maskable-512.png",
@@ -96,17 +102,15 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
-    // 找本專案舊版快取：未帶版本參數的靜態素材（assets/hdNN/ 等）直接沿用，不重抓
-    const oldKeys = (await caches.keys()).filter((k) => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-"));
-    const oldCaches = await Promise.all(oldKeys.map((k) => caches.open(k)));
+    // 僅 v31 → v32 已確認素材相同。之後改版預設重新下載，避免沿用舊圖。
+    const oldCache = CACHE_VERSION === "yuexia-v32" && await caches.has("yuexia-v31-core")
+      ? await caches.open("yuexia-v31-core") : null;
     // 逐檔快取：單檔失敗不拖垮整包安裝
     await Promise.allSettled(PRECACHE.map(async (url) => {
       const versioned = url === "./" || url.includes("?v=");
-      if (!versioned) {
-        for (const oc of oldCaches) {
-          const hit = await oc.match(url);
-          if (hit) { await cache.put(url, hit); return; }
-        }
+      if (!versioned && oldCache) {
+        const hit = await oldCache.match(url);
+        if (hit && hit.ok) { await cache.put(url, hit); return; }
       }
       // 版本化檔案與首頁繞過 HTTP 快取，確保 v32 拿到新版
       await cache.add(versioned ? new Request(url, { cache: "reload" }) : url);
