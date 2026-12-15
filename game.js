@@ -2890,13 +2890,14 @@ document.addEventListener("visibilitychange",()=>{
   else{AudioSfx.resume();resumeExplore()}
 });
 /* 手感優化：遊戲中焦點若停在按鈕（點過靜音/地圖/技能鍵），按空白跳躍會同時「按下」那顆按鈕（靜音被切、跳到地圖）。
-   遊戲畫面內的按鈕吃掉空白鍵的預設動作；輸入欄與說明面板不受影響，Phaser 仍照常收到跳躍。 */
+   移開遊戲按鈕的焦點，讓 Phaser 收到未被 preventDefault 攔截的按下和放開事件。 */
 (function initSpaceGuard(){
   const guard=e=>{
     if(e.code!=="Space"&&e.key!==" ")return;
-    const g=$("scr-game");if(!g||g.classList.contains("hidden"))return;
+    if(!canResumeExplore())return;
+    const g=$("scr-game");
     const t=e.target;if(!t||t.tagName!=="BUTTON"||!g.contains(t))return;
-    e.preventDefault()};
+    t.blur()};
   document.addEventListener("keydown",guard,true);
   document.addEventListener("keyup",guard,true);
 })();

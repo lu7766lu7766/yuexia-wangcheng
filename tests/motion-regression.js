@@ -155,12 +155,20 @@ async function boot(pw,url,opts){
     await page.waitForTimeout(600);
 
     /* ---------- 5 焦點在按鈕時按空白不誤觸 ---------- */
-    const sp=await page.evaluate(()=>{window.__before=muted;document.getElementById("btnMute").focus();return{focus:document.activeElement.id}});
-    await page.keyboard.press("Space");await page.waitForTimeout(250);
-    const sp2=await page.evaluate(()=>({muted:muted===window.__before?"unchanged":"toggled",screen:!document.getElementById("scr-game").classList.contains("hidden"),
-      active:document.activeElement&&document.activeElement.tagName}));
-    check("5 空白鍵不會誤按焦點按鈕",sp2.muted==="unchanged"&&sp2.screen,`靜音按鈕=${sp2.muted} 仍在遊戲畫面=${sp2.screen}`);
-    await page.evaluate(()=>{if(muted!==true){toggleMute()}});await page.waitForTimeout(100);
+    await page.evaluate(()=>{window.__before=muted;document.getElementById("btnMute").focus()});
+    await page.keyboard.press("Space");
+    await page.waitForFunction(()=>battleScene.hero.body.bottom<GROUND_Y-25,null,{timeout:3000});
+    const sp2=await page.evaluate(()=>({muted:muted===window.__before?"unchanged":"toggled",
+      screen:!document.getElementById("scr-game").classList.contains("hidden"),jump:GROUND_Y-battleScene.hero.body.bottom}));
+    check("5a 按鈕聚焦後空白鍵仍能跳躍且不會切換靜音",sp2.muted==="unchanged"&&sp2.screen&&sp2.jump>0,JSON.stringify(sp2));
+    await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
+    await page.keyboard.down("Space");
+    await page.waitForFunction(()=>battleScene.keys.SPACE.isDown);
+    await page.locator("#btnMute").focus();
+    await page.keyboard.up("Space");
+    await page.waitForFunction(()=>!battleScene.keys.SPACE.isDown,null,{timeout:3000});
+    check("5b 按住空白鍵移焦至靜音鈕後放開不會卡鍵",await page.evaluate(()=>!battleScene.keys.SPACE.isDown&&muted===window.__before));
+    await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
 
     /* ---------- 6 暫停期間放開方向鍵，恢復後不卡鍵 ---------- */
     await page.evaluate(()=>{battleScene.hero.setPosition(500,GROUND_Y);battleScene.syncHeroBody();battleScene.hero.setVelocity(0,0)});
