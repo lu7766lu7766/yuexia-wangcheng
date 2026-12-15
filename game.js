@@ -203,8 +203,8 @@ function refreshCalmUI(){["btnCalm","btnCalmSelect"].forEach(id=>{const b=$(id);
  b.textContent=S.calmMode?"平靜模式：開":"平靜模式";b.setAttribute("aria-pressed",S.calmMode?"true":"false");
  b.classList.toggle("sel-tab",!!S.calmMode)})}
 function toggleCalm(){S.calmMode=!S.calmMode;save();refreshCalmUI();
- setMsg(S.calmMode?"平靜模式開啟：長廊沒有怪，專心上課。":"平靜模式關閉：怪物回到長廊。");
- if(battleScene&&battleScene.applyCalm)battleScene.applyCalm()}
+ if(battleScene&&battleScene.applyCalm)battleScene.applyCalm();
+ else setMsg(S.calmMode?"平靜模式開啟：長廊沒有怪，專心上課。":"平靜模式關閉：怪物回到長廊。")}
 /* v21 單一提示框：所有 battleMsg 訊息改寫 tutorialMsg */
 function setMsg(txt){const el=$("tutorialMsg");if(el)el.textContent=txt;
  const old=$("battleMsg");if(old)old.textContent=txt}
@@ -386,7 +386,7 @@ function updateSkillUI(){
  document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const form=btn.dataset.form,key=FORM_RELIC[form],st=relicStats(key);
   const active=!!(battleScene&&battleScene.form===form);
-  const borrow=!!(battleScene&&battleScene.tutorial&&form==="狼");
+  const borrow=!!(battleScene&&battleScene.practicing&&form==="狼");
   const unlocked=relicUnlocked(key)||borrow;
   const mana=battleScene?battleScene.mana:100;
   const cdLeft=battleScene?Math.max(0,(((battleScene.transformCdUntilByForm||{})[form])||0)-battleScene.time.now):0; /* v25 各形態獨立冷卻 */
@@ -1150,6 +1150,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mode=this.cfg.mode||"explore";
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
+    this.calmRevision=0;
     this.hero = this.physics.add.sprite(this.cfg.startX||120, GROUND_Y, sheet, 0).setDepth(10).setOrigin(.5,1); /* v31 出生靴底貼地，不再從空中掉下 */
     this.hdFit(this.hero,152);
     this.hero.setCollideWorldBounds(true);
@@ -1178,7 +1179,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
       gargoyle:{sheet:"enemy-gargoyle",pre:"gargoyle",hp:58,fly:true},
       imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
-    const mobDefs=S.calmMode?[]:this.tutorial?[[620,"skeleton"]]
+    const mobDefs=this.tutorial?[[620,"skeleton"]]
       :(this.mode==="battle"?[[520,"skeleton"],[1100,"grimoire"],[1700,"gargoyle"],[2300,"imp"],[2650,"skeleton"]]
         :[[950,"skeleton"],[1450,"grimoire"],[1950,"imp"],[2450,"gargoyle"],[2900,"skeleton"]]);
     mobDefs.forEach(([mx,kind], idx) => {
@@ -1217,7 +1218,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||"boss-messenger", 0).setDepth(9);
     this.hdFit(this.boss,248);
     this.bossShadow=this.add.ellipse(this.boss.x,GROUND_Y+6,86,14,0x000000,.45).setDepth(3);
-    if(this.mode!=="battle"){this.boss.setVisible(false);this.boss.body.enable=false}
     this.boss.body.setAllowGravity(false);
     {const bs=this.boss.scaleX;this.boss.body.setSize(76/bs,150/bs);
      this.boss.body.setOffset((this.boss.frame.width-76/bs)/2,this.boss.frame.height-150/bs);}
@@ -1294,7 +1294,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       "（" + missN + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
       Math.round(st.crit * 100) + "%。"+(isDesktop()?"方向鍵移動・空白跳・Z 攻擊・↑ 進門・1/2/3 變身":"左手搖桿移動・右手攻擊・跳躍鍵跳・搖桿上推進門")+"；打破燭台掉愛心。" + missNote);
-    this.tutMsg();checkRelicUnlocks(false);updateSkillUI();
+    checkRelicUnlocks(false);this.applyCalm();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
   }
 
@@ -1370,9 +1370,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.fxHeartFlash(d.x,d.y);playSfx("reveal");
         grantMoonShards(1,"示範區拾取");save();
       }}}
+  get practicing(){return this.tutorial&&!S.calmMode}
   tutMsg(){
     const el=$("tutorialMsg"); if(!el)return;
-    if(!this.tutorial){el.textContent=this.mode==="battle"?"戰鬥獎勵：限時3分鐘，打石像鬼與盡頭的迷途信使！":(isDesktop()?"沿長廊往右探索，走到門口按 ↑ 進房間答題。":"沿長廊往右探索，走到門口搖桿上推進房間答題。");return}
+    if(this.mode==="battle"){
+      el.textContent=S.calmMode?"平靜模式開啟：戰鬥怪物暫停，計時繼續。":"戰鬥獎勵：限時3分鐘，打石像鬼與盡頭的迷途信使！";return}
+    if(!this.practicing){
+      const direction=isDesktop()?"按 ↑":"搖桿上推";
+      el.textContent=(S.calmMode?"平靜模式：":"")+"沿長廊往右探索，走到門口"+direction+"進房間答題。";return}
     const steps=isDesktop()?["練習戰鬥 1/5：按 ← → 方向鍵移動",
       "練習戰鬥 2/5：按空白鍵跳躍",
       "練習戰鬥 3/5：按 Z 攻擊，揮揮看武器",
@@ -1385,10 +1390,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       "練習戰鬥 5/5：打倒前方的石像鬼！"];
     el.textContent=steps[Math.min(this.tutStep,4)];
   }
-  tutAdvance(step){if(this.tutorial&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
+  tutAdvance(step){if(this.practicing&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
   tryEnterDoor(){
     if(this.ended||this.dead)return;
-    if(this.tutorial){$("tutorialMsg").textContent="先完成練習戰鬥，打倒石像鬼後城門才開啟！";return}
+    if(this.practicing){$("tutorialMsg").textContent="先完成練習戰鬥，打倒石像鬼後城門才開啟！";return}
     if(!this.nearDoor){setMsg(isDesktop()?"附近沒有門，沿長廊走到房間門口再按上。":"附近沒有門，沿長廊走到房間門口再搖桿上推。");return}
     const u=roomUnlock(this.nearDoor.id);
     if(!u.open){setMsg("🔒 "+u.reason);this.doorPrompt.setText("🔒 "+u.reason).setVisible(true);return}
@@ -1807,7 +1812,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(S.transformMode==="manual")this.revertForm("toggle");
       return; }
     const key=FORM_RELIC[f]; if(!key)return;
-    const borrow=this.tutorial&&f==="狼"; /* 練習戰鬥借用獸印，不寫入存檔 */
+    const borrow=this.practicing&&f==="狼"; /* 練習戰鬥借用獸印，不寫入存檔 */
     if(!relicUnlocked(key)&&!borrow){
       setMsg("🔒 遺物「"+RELICS[key].name+"」尚未解鎖（"+RELICS[key].unlockDesc+"）。");
       updateSkillUI();return}
@@ -1995,14 +2000,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const inFront=(x,range)=>Math.abs(x-hx)<42||
       (Math.abs(x-hx)<range&&Math.sign(x-hx)===face);
     this.mobs.getChildren().forEach(m=>{
-      if(m.getData("dead")||hit.hitSet.has(m)||!inFront(m.x,hit.range)||
+      if(!m.body.enable||hit.hitSet.has(m)||!inFront(m.x,hit.range)||
          Math.abs(m.body.center.y-hy)>98)return;
       hit.hitSet.add(m);
       const crit=Math.random()<st.crit;
       const dmg=Math.max(1,Math.round(st.atk*hit.dmgMul*(crit?2:1)*(.8+Math.random()*.5)));
       this.damageMob(m,dmg,face,crit,hit.stage);
     });
-    if(this.mode==="battle"&&this.boss&&!this.boss.getData("dead")&&
+    if(this.boss?.body.enable&&
        !hit.hitSet.has(this.boss)&&inFront(this.boss.x,hit.range)&&
        Math.abs(this.boss.body.center.y-hy)<140){
       hit.hitSet.add(this.boss);
@@ -2031,7 +2036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
   }
   damageMob(m,dmg,face,crit,stage){
-    if(m.getData("dead"))return;
+    if(!m.body?.enable||m.getData("dead"))return;
     m.setData("hp",m.getData("hp")-dmg);
     const killed=m.getData("hp")<=0;
     const builderHit=this.cfg.jobKey==="builder";
@@ -2055,7 +2060,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.clearTint();this.fxDissolve(m.x,m.y-12,false);
       m.play(m.getData("pre")+"-die",true);
       this.tweens.add({targets:m,alpha:0,angle:face*24,y:m.y+10,duration:700,ease:"Quad.In"});
-      this.time.delayedCall(750,()=>m.active&&m.destroy());
+      this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
       this.drawHud();
     }else{
       m.play(m.getData("pre")+"-hurt",true);
@@ -2066,7 +2071,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   damageBoss(dmg,face,crit){
-    if(!this.boss||this.boss.getData("dead"))return;
+    if(!this.boss?.body.enable||this.boss.getData("dead"))return;
     this.boss.setData("hp",this.boss.getData("hp")-dmg);
     const killed=this.boss.getData("hp")<=0;
     this.fxSpark(this.boss.x-face*34,this.boss.y-34,crit?1.7:1.3);
@@ -2080,7 +2085,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       crit?"#ffb84d":"#ffe27a",crit?38:26);
     this.hurtFlash(this.boss,120);playSfx("hit");
     if(killed){
-      this.boss.setData("dead",true);this.bossDown=true;this.kills++;
+      this.boss.setData("dead",true);this.boss.body.enable=false;this.bossDown=true;this.kills++;
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
       this.fxPillar(this.boss.x,1.7);this.boss.play("boss-die",true);
       this.tweens.killTweensOf(this.boss);
@@ -2101,7 +2106,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.form!=="狼"||Math.abs(this.hero.body.velocity.x)<320)return;
     const st=relicStats("wolf"),face=Math.sign(this.hero.body.velocity.x)||this.face;
     this.mobs.getChildren().forEach(m=>{
-      if(m.getData("dead")||time<(m.getData("ramUntil")||0))return;
+      if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
       if(Math.abs(m.x-this.hero.x)<62&&Math.abs(m.body.center.y-this.hero.body.center.y)<72){
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
@@ -2109,7 +2114,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.damageMob(m,st.ramDmg,face,false,2);
         if(m.active&&m.body&&!m.getData("dead"))m.setVelocityX(face*st.ramKnock);
       }});
-    if(this.mode==="battle"&&this.boss&&!this.boss.getData("dead")&&
+    if(this.boss?.body.enable&&
        time>=(this.boss.getData("ramUntil")||0)&&
        Math.abs(this.boss.x-this.hero.x)<78&&
        Math.abs(this.boss.body.center.y-this.hero.body.center.y)<110){
@@ -2163,8 +2168,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxBurst(this.boss.x-36,this.boss.y,{n:10,dir:Math.PI,spread:2.4,
       speed:[30,120],grav:-60,colors:[0xe5484d,0xf3d27a,0xc9a0ff],ttl:[300,560],shrink:.6});
     this.fxRing(this.boss.x-36,this.boss.y,0x7a1f3d,.8);
+    const revision=this.calmRevision;
     this.time.delayedCall(360, () => {
-      if (this.ended || this.boss.getData("dead")) return;
+      if (revision!==this.calmRevision || this.ended || this.dead || !this.boss?.body.enable) return;
       this.boss.play("boss-idle", true);
       const letter = this.add.text(this.boss.x - 40, this.boss.y, "信",
         { fontSize: "30px", color: "#e9e2cf", stroke: "#7a1f3d", strokeThickness: 3 }).setDepth(11);
@@ -2222,7 +2228,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(d.dm)d.dm.setVisible(vis);if(d.glow)d.glow.setVisible(vis)}
     if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>230&&vx<940)}); /* v28 示範牌半截字隱藏 */
     this.nearDoor=this.doorSprites.find(d=>Math.abs(d.x-this.hero.x)<62)||null;
-    const doorNear=!!(this.nearDoor&&!this.tutorial);
+    const doorNear=!!(this.nearDoor&&!this.practicing);
     if(doorNear){
       const nm=this.nearDoor.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===this.nearDoor.id).name;
       const u=roomUnlock(this.nearDoor.id);
@@ -2410,8 +2416,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           m.setData("lastAtk", time);
           m.play(m.getData("pre")+"-attack", true);
           m.setData("lockUntil", time + 380);
+          const revision=this.calmRevision;
           this.time.delayedCall(210, () => {
-            if (!m.getData("dead") && Math.abs(this.hero.x - m.x) < 88 &&
+            if (revision===this.calmRevision && m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92)
               this.hurtHero(8, m.x);
           });
@@ -2441,14 +2448,31 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxUpdate(time,delta);
   }
   applyCalm(){
-    if(S.calmMode&&this.mobs)this.mobs.getChildren().forEach(m=>{const sh=m.getData("shadow");if(sh)sh.destroy();m.destroy()});
-    if(S.calmMode&&this.boss&&this.mode==="battle"){this.boss.setVisible(false);if(this.boss.body)this.boss.body.enable=false}
+    if(!this.mobs||!this.boss||!this.letters)return;
+    const calm=S.calmMode;
+    this.calmRevision++;
+    // 保留原怪物與血量，避免反覆切換重生或重複計分。
+    this.mobs.getChildren().forEach(m=>{
+      m.setVisible(!calm);
+      m.getData("shadow").setVisible(!calm);
+      m.body.enable=!calm&&!m.getData("dead");
+    });
+    const bossVisible=this.mode==="battle"&&!calm;
+    this.boss.setVisible(bossVisible);
+    this.boss.body.enable=bossVisible&&!this.boss.getData("dead");
+    this.bossShadow.setVisible(bossVisible);
+    if(calm){
+      if(this.boss.anims.currentAnim?.key==="boss-attack")this.boss.play("boss-idle",true);
+      this.tweens.killTweensOf(this.letters.getChildren());
+      this.letters.clear(true,true);
+    }
+    this.tutMsg();this.updatePersistentHud();updateSkillUI();
   }
   updatePersistentHud(){
     const roomEl=$("hudRoom"),goalEl=$("hudGoal");if(!roomEl)return;
     const near=this.nearDoor;
     roomEl.textContent=near?(near.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊");
-    if(goalEl)goalEl.textContent=this.tutorial?"目標：完成練習戰鬥":
+    if(goalEl)goalEl.textContent=this.practicing?"目標：完成練習戰鬥":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":
       S.calmMode?"目標：平靜探索（無怪）":
       "目標：點亮 "+S.lit.length+"/5 房"+(S.lit.length>=5?"，挑戰 Boss":"");
