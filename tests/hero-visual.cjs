@@ -67,7 +67,7 @@ async function checkWalkAndCombo(page, key) {
     const art = scene.heroVisual;
     const delta = 1000 / 60;
     const weapon = scene.weapon();
-    const slash = scene.fxSlash;
+    const attackFx = scene.fxAttack;
     const strikes = [];
     const stages = [];
     let time = scene.time.now;
@@ -86,9 +86,9 @@ async function checkWalkAndCombo(page, key) {
       };
     };
     game.loop.sleep();
-    scene.fxSlash = function () {
-      strikes.push({ time: this.time.now, frame: art.frame.name });
-      slash.call(this);
+    scene.fxAttack = function (hit, shape) {
+      if (!hit.fx) strikes.push({ time: this.time.now, frame: art.frame.name });
+      attackFx.call(this, hit, shape);
     };
     try {
       while (time - scene.lastAtk < weapon.cd) step();
@@ -105,10 +105,11 @@ async function checkWalkAndCombo(page, key) {
         const index = scene.atkSeq - firstSeq;
         if (index < 0) continue;
         if (!stages[index]) {
+          const hit = scene.attacks.at(-1);
           stages[index] = {
             start: scene.comboStageStart, end: scene.comboStageEnd, cancel: scene.comboCancelAt,
             grace: scene.comboGraceUntil, lock: scene.lockUntil, lastAtk: scene.lastAtk,
-            hitStart: scene.atkHit.hitStart, hitEnd: scene.atkHit.hitEnd, dmgMul: scene.atkHit.dmgMul,
+            hitStart: hit.hitStart, hitEnd: hit.hitEnd, dmgMul: hit.dmgMul,
             frames: [],
           };
           // Queue both links before their cancel windows open.
@@ -122,7 +123,7 @@ async function checkWalkAndCombo(page, key) {
       }
       return { walking, braking, stages, strikes, afterAttack };
     } finally {
-      scene.fxSlash = slash;
+      scene.fxAttack = attackFx;
       BattleInput.axisX = 0;
       BattleInput.attackTap = false;
       game.loop.wake();
