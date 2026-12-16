@@ -97,6 +97,11 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
           try {
             game.loop.sleep();
             s.tweens.killTweensOf(boss);
+            // 取各怪原始高度與真實碰撞框，依飛行速度 36*sin(t/420) 的振幅取樣一圈。
+            const natural = s.mobs.getChildren().map(m => ({
+              name: m.getData('pre'), fly: m.getData('fly'),
+              top: m.getData('baseY') + m.body.top - m.y, height: m.body.height,
+            }));
             const shots = [];
             for (const face of [1, -1]) {
               reset();
@@ -143,6 +148,18 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
               if (hits.length < 3) s.attack();
             }
             at(hits[2].hitEnd);
+            for (const h of hits) {
+              const from = weaponAttackShape(h, h.hitStart);
+              const to = weaponAttackShape(h, h.hitEnd);
+              for (const mob of natural) {
+                for (let phase = 0; phase < 24; phase++) {
+                  const top = mob.top + (mob.fly ? 36 * .42 * Math.cos(phase * Math.PI / 12) : 0);
+                  const bounds = { left: h.originX + 67, right: h.originX + 113, top, bottom: top + mob.height };
+                  if (!weaponAttackTouches(from, to, bounds, bounds, 0, 1))
+                    throw Error([job, h.stage, mob.name, phase, top, from.y].join(' '));
+                }
+              }
+            }
             const combo = {
               contacts: hits.map(hit => hit.hitSet.has(edge)),
               sets: hits.map(hit => hit.hitSet.size),

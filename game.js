@@ -883,10 +883,10 @@ const WEAPONS={
   shapes:[{kind:"hammer",start:54,lift:30,rx:46,ry:32}]},
  mechanic:{cd:240,range:132,startup:55,lock:260,lunge:1.3,
   shapes:[{kind:"gear",start:37,lift:30,rx:26,ry:25},
-          {kind:"spark",start:36,lift:20,rx:27,ry:22}]},
+          {kind:"spark",start:36,lift:34,rx:27,ry:22}]},
  appraiser:{cd:460,range:190,startup:210,lock:470,lunge:1,
   shapes:[{kind:"orb",start:57,lift:39,rx:24,ry:24},
-          {kind:"orb",start:49,lift:-12,rx:24,ry:24},
+          {kind:"orb",start:49,lift:39,rx:24,ry:24},
           {kind:"orb",start:62,lift:39,rx:24,ry:24}]}};
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
 function weaponAttackShape(hit,time){
