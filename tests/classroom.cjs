@@ -176,6 +176,7 @@ test('投影切工具保留揭曉與線索，學生三題網址只在本機回�
     assert.equal(await p.isVisible('#topbar'),false);
     assert.equal(await p.isVisible('#scr-main'),false);
     if(i!==3)continue;
+    await p.setViewportSize({width:740,height:360});
     const rows=p.locator('.url-row');
     assert.equal(await rows.count(),3);
     for(let j=0;j<3;j++){
@@ -186,6 +187,10 @@ test('投影切工具保留揭曉與線索，學生三題網址只在本機回�
       for(let k=0;k<3;k++)await row.locator('input').nth(k).fill(answers[k]);
       await row.locator('button').click();
       assert.match(await row.locator('output').textContent(),/✓/);
+      assert.equal(await row.locator('output').evaluate(el=>{
+        const bounds=el.getBoundingClientRect(),pane=el.closest('.student-pane').getBoundingClientRect();
+        return bounds.top>=pane.top-1 && bounds.bottom<=pane.bottom+1;
+      }),true);
     }
   }
   await p.click('[data-student-tab=sandbox]');

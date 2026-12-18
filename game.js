@@ -1027,6 +1027,7 @@ function bindUrlPractice(row,i){
    host.toLowerCase()===url.hostname,path===url.pathname];
   const tips=["協定在 :// 前","保留完整網域","路徑從 / 到 ? 之前"];
   out.textContent=checks.every(Boolean)?"✓ 三項都找到了！":tips.filter((_,i)=>!checks[i]).join("、");
+  out.scrollIntoView({block:"nearest"});
  };
  fields.forEach(input=>input.oninput=()=>{out.textContent=""});
 }
