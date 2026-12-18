@@ -459,6 +459,55 @@ for (const job of ['builder','mechanic','appraiser']) {
   });
 }
 
+test('Boss 信件碰撞當幀可閃，命中後才按或冷卻中仍扣血，連續傷害依序判定', {timeout:90000}, async t => {
+  const p = await game(t);
+  const trials = await p.evaluate(async () => {
+    const {s,h,b,frame,place} = driver;
+    const hurt = s.hurtHero, results = [];
+    let hits;
+    s.hurtHero = function(damage, x) {
+      const before = this.hp;
+      hurt.call(this,damage,x);
+      hits.push([damage,before-this.hp]);
+    };
+    for (const hz of [30,60,120]) {
+      const dt = 1000/hz;
+      for (const when of ['before','impact','after','cooldown']) {
+        if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume',resolve));
+        s.dash = null;
+        s.dashReadyAt = s.hurtUntil = s.invulnUntil = 0;
+        s.hp = s.maxhp;
+        place();
+        hits = [];
+        if (when === 'before') BattleInput.dashTap = 1;
+        frame(dt);
+        // 信件放在角色碰撞框內，走正式的 Arcade overlap，兩封同幀接觸。
+        const letters = [1,2].map(() => {
+          const letter = s.letters.create(h.x,b.center.y,'__WHITE');
+          letter.body.setAllowGravity(false).setSize(30,24);
+          return letter;
+        });
+        if (when === 'cooldown') s.dashReadyAt = s.time.now + 500;
+        if (when === 'impact' || when === 'cooldown') s.kbDashTap = s.dashDirection();
+        frame(dt);
+        if (letters.some(letter => letter.active)) throw Error('信件未碰撞');
+        s.hurtHero(8,h.x+20); // 接著的近戰沿用閃避或第一封信的受傷保護
+        if (when === 'after') {
+          BattleInput.dashTap = 1;
+          frame(dt);
+        }
+        results.push({hz,when,hits,dashed:!!s.dash});
+      }
+    }
+    return results;
+  });
+  for (const r of trials) {
+    const evaded = ['before','impact'].includes(r.when);
+    assert.deepEqual(r.hits,[[10,evaded?0:10],[10,0],[8,0]],JSON.stringify(r));
+    assert.equal(r.dashed,evaded,JSON.stringify(r));
+  }
+});
+
 test('石像鬼近戰從看見出招到命中前一幀逐點按閃避，命中後才按仍受傷', {timeout:90000}, async t => {
   const p = await game(t);
   const trials = await p.evaluate(async () => {

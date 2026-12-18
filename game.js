@@ -1917,6 +1917,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     this.letters = this.physics.add.group();
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
+      // 物理碰撞早於場景 update，與近戰一樣先讀當幀的閃避。
+      this.readDashInput();
       letter.destroy(); this.hurtHero(10, letter.x);
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
