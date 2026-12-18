@@ -216,7 +216,7 @@ test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台',
   assert.equal(await p.evaluate(() => S.shardsCollected.includes('demo-platform') || battleScene.hero.x>=4150), true);
 });
 
-test('預先合成三段攻擊和命中，播放不再建立振盪器，靜音仍立即停止', async t => {
+test('預先合成三段攻擊、命中和閃避，播放不再建立振盪器或濾波器，靜音仍立即停止', async t => {
   const p = await classroom(t);
   await p.click('[onclick="showSelect()"]');
   await p.evaluate(() => {
@@ -229,16 +229,18 @@ test('預先合成三段攻擊和命中，播放不再建立振盪器，靜音�
     };
     AudioSfx.prepare(S.job);
   });
-  await p.waitForFunction(()=>window.prepared===6&&audioCtx.state==='running');
+  await p.waitForFunction(()=>window.prepared===7&&audioCtx.state==='running');
   assert.deepEqual(await p.evaluate(()=>{
     let created=0;
     const osc=audioCtx.createOscillator.bind(audioCtx);
+    const filter=audioCtx.createBiquadFilter.bind(audioCtx);
     audioCtx.createOscillator=()=>{created++;return osc()};
-    playSfx("attack",{job:S.job,stage:2});playSfx("hit",{crit:true});
+    audioCtx.createBiquadFilter=()=>{created++;return filter()};
+    playSfx("attack",{job:S.job,stage:2});playSfx("hit",{crit:true});playSfx("dash");
     const live=AudioSfx.activeCount();
     toggleMute();
     return [created, live,AudioSfx.activeCount(),muted];
-  }),[0,2,0,true]);
+  }),[0,3,0,true]);
 });
 
 test('投影切工具保留揭曉與線索，學生三題網址只在本機回饋', async t => {

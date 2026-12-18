@@ -1,0 +1,552 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function game(t, mobile = false, job = 'mechanic') {
+  const browser = await chromium.launch(process.env.PW_CHROME ?
+    { executablePath: process.env.PW_CHROME } : { channel: 'chrome' });
+  t.after(() => browser.close());
+  const p = await browser.newPage({
+    serviceWorkers: 'block', hasTouch: mobile, isMobile: mobile, reducedMotion: 'no-preference',
+    viewport: mobile ? {width: 844, height: 390} : {width: 1280, height: 720},
+  });
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await p.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
+  });
+  await p.goto('http://localhost/');
+  await p.evaluate(async ({mobile,job}) => {
+    await showSelect();
+    pickJob(job);
+    S.tutorialDone = !mobile;
+    S.calmMode = !mobile;
+    startGame();
+    await Promise.resolve(); // enterExplore 等待已載入的素材
+    await new Promise(resolve => {
+      function ready() {
+        if (!battleScene?.hero?.body.blocked.down) return;
+        phaserGame.events.off('postrender', ready);
+        phaserGame.loop.sleep();
+        resolve();
+      }
+      phaserGame.events.on('postrender', ready);
+    });
+
+    // 真實輸入進入 Phaser 的事件佇列，之後由測試控制每次渲染間隔，直到觀察到指定狀態。
+    const s = battleScene, h = s.hero, b = h.body;
+    let time = s.time.now;
+    const frame = (dt = 1000 / 60) => phaserGame.step(time += dt, dt);
+    const until = (predicate, dt, label = '物理狀態') => {
+      const limit = time + 2400;
+      while (!predicate()) {
+        if (time >= limit) throw Error(label + ' 逾時 ' + JSON.stringify([h.x, h.y, s.form, s.dash]));
+        frame(dt);
+      }
+    };
+    const place = (x = 300, y = GROUND_Y) => {
+      resetBattleInput();
+      resetSceneKeys();
+      h.setPosition(x, y).setVelocity(0, 0);
+      s.syncHeroBody();
+      s.face = 1;
+      frame();
+      until(() => b.blocked.down && !s.dash && s.time.now >= s.dashReadyAt, 100);
+    };
+    const tap = (dt) => {
+      BattleInput.dashTap = s.dashDirection();
+      frame(dt);
+    };
+    window.driver = {s, h, b, frame, until, place, tap};
+  }, {mobile,job});
+  return p;
+}
+
+test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀的固定距離', {timeout: 90000}, async t => {
+  const p = await game(t);
+  for (const hz of [30, 60, 120, 4]) {
+    for (const side of [-1, 1]) {
+      await p.evaluate(() => driver.place());
+      if (side < 0) await p.keyboard.down('ArrowLeft');
+      await p.keyboard.press(side < 0 ? 'k' : 'x');
+      if (side < 0) await p.keyboard.up('ArrowLeft');
+      const result = await p.evaluate(hz => {
+        const {frame, s, h, b} = driver, v = s.heroVisual;
+        const dt = 1000 / hz, start = h.x, samples = [];
+        frame(dt);
+        const face = s.face, mana = s.mana;
+        BattleInput.axisX = -face; // 途中反推不可改向
+        for (let i = 0; s.dash && i < hz; i++) {
+          const pose = s.heroPoses[v.texture.key];
+          samples.push([s.dash.phase, v.scaleY, v.y, b.bottom, b.width, b.height,
+            v.displayOriginY === pose[1][2 * v.frame.name + 1], v.flipX, h.x]);
+          frame(dt);
+        }
+        BattleInput.axisX = 0;
+        return {face, samples, done: !s.dash, distance: h.x - start, mana: s.mana - mana};
+      }, hz);
+      const label = JSON.stringify({hz, side, result});
+      assert.equal(result.face, side, label);
+      assert.ok(result.done && result.samples.length, label);
+      assert.ok(Math.abs(result.distance - side * 96) < .001, label);
+      assert.equal(result.mana, 0);
+      const samples = result.samples;
+      if (hz >= 30) assert.deepEqual([...new Set(samples.map(row => row[0]))], [0,1,2,3,4]);
+      assert.equal(new Set(samples.map(row => row[1])).size, 1);
+      for (const row of samples) assert.deepEqual(row.slice(2, 8), [470,470,42,74,true,side < 0]);
+    }
+  }
+});
+
+test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動態及選用教學', {timeout: 90000}, async t => {
+  const p = await game(t, true);
+  for (const [width, height] of [[844,390],[740,360]]) {
+    await p.setViewportSize({width, height});
+    const layout = await p.evaluate(() => {
+      const buttons = [...document.querySelectorAll('.skill')];
+      const bounds = buttons.map(b => b.getBoundingClientRect());
+      const clear = bounds.every((r, i) => {
+        const hit = document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
+        return buttons[i].contains(hit) && r.left >= 0 && r.right <= innerWidth &&
+          r.bottom < innerHeight && bounds.every((q, j) =>
+            i === j || r.bottom <= q.top || q.bottom <= r.top || r.right <= q.left || q.right <= r.left);
+      });
+      const dash = document.querySelector('#tDash').getBoundingClientRect();
+      const protectedAreas = ['#joyZone','#joyBase','.game-top','.game-top > span:last-child',
+        '#gameTimer','#btnMute','#btnCalm'];
+      const obstacles = protectedAreas.filter(selector => {
+        const q = document.querySelector(selector).getBoundingClientRect();
+        return !q.width || !q.height ||
+          (dash.left < q.right && dash.right > q.left && dash.top < q.bottom && dash.bottom > q.top);
+      });
+      return [clear, buttons.length, dash.width, dash.height, obstacles];
+    });
+    assert.deepEqual(layout[4], [], width+'×'+height+' 閃避鍵與常駐操作區');
+    assert.deepEqual(layout.slice(0, 2), [true, 6]);
+    assert.ok(Math.min(layout[2], layout[3]) >= 48);
+  }
+  await p.locator('#tDash').tap();
+  const first = await p.evaluate(() => {
+    const {s, h, frame, until} = driver;
+    frame();
+    const cd = s.dashReadyAt, start = s.time.now;
+    until(() => s.dash?.phase === 2);
+    const ghosts = s.fxGhosts.filter(g => g.active).length;
+    until(() => !s.dash);
+    return [cd === start + 900, h.x, ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel];
+  });
+  assert.deepEqual(first, [true,396,2,0,true,'閃避冷卻中']);
+  await p.locator('#tDash').tap();
+  assert.deepEqual(await p.evaluate(() => {
+    const {s,h,frame,until} = driver;
+    frame();
+    until(() => s.time.now >= s.dashReadyAt);
+    return [s.dash,h.x,tDash.style.getPropertyValue('--cd-pct'),tDash.ariaLabel];
+  }), [null,396,'0%','閃避']);
+  await p.evaluate(() => {
+    window.motionChanged = new Promise(resolve =>
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resolve, {once:true}));
+  });
+  await p.emulateMedia({reducedMotion:'reduce'});
+  const result = await p.evaluate(async () => {
+    const {s,h,frame,until} = driver;
+    await window.motionChanged;
+    const send = (el, type, pointerId, clientX = 0) => el.dispatchEvent(new PointerEvent(type,
+      {pointerId, clientX, clientY:260, pointerType:'touch', bubbles:true, cancelable:true}));
+    send(tDash, 'pointerdown', 1);
+    send(tDash, 'pointercancel', 1);
+    frame();
+    const cancelled = !s.dash;
+    send(joyZone, 'pointerdown', 2, 160);
+    send(joyZone, 'pointermove', 2, 95);
+    send(tDash, 'pointerdown', 3);
+    send(joyZone, 'pointerup', 2, 95);
+    frame();
+    const face = s.face, end = s.dashReadyAt + 100;
+    until(() => s.dash?.phase === 2);
+    const ghost = s.fxGhosts.some(g => g.active);
+    until(() => s.time.now > end);
+    send(tDash, 'pointerup', 3);
+    return [cancelled,face,h.x,ghost,s.fxReduced,s.tutStep];
+  });
+  assert.deepEqual(result,[true,-1,300,false,true,0]);
+});
+
+test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍、攻擊或變身', {timeout: 90000}, async t => {
+  const p = await game(t);
+  const trace = await p.evaluate(() => {
+    const {s, frame, until, tap} = driver;
+    until(() => s.time.now >= s.weapon().cd);
+    const stages = [];
+    for (let stage = 0; stage < 3; stage++) {
+      s.attack();
+      const seq = s.atkSeq;
+      tap();
+      until(() => s.time.now >= s.comboCancelAt);
+      tap();
+      stages.push([s.comboStage, s.atkSeq === seq, s.dash, s.dashReadyAt]);
+    }
+    until(() => s.time.now >= s.atkPoseUntil);
+    const last = s.lastAtk, seq = s.atkSeq;
+    tap();
+    const active = !!s.dash;
+    S.relicOverride.wolf = true;
+    BattleInput.attackTap = BattleInput.jumpTap = true;
+    s.attack();
+    s.transform('狼');
+    frame();
+    until(() => !s.dash);
+    frame();
+    const end = [active, s.atkSeq === seq, s.comboStage, s.lastAtk === last, s.hero.y, s.jumpLaunchAt, s.form];
+    s.attack();
+    return [stages, end, s.comboStage];
+  });
+  assert.deepEqual(trace, [[[0,true,null,0],[1,true,null,0],[2,true,null,0]],
+    [true,true,-1,true,470,0,'人'],0]);
+});
+
+test('起手即免傷，240 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
+  const p = await game(t);
+  const result = await p.evaluate(async () => {
+    const {s,h,b,frame,until,tap} = driver;
+    const startHp = s.hp;
+    tap();
+    const start = s.time.now, cd = s.dashReadyAt;
+    const damage = () => { s.hurtHero(8, h.x + 60); return startHp - s.hp; };
+    const hits = [damage()];
+    frame(199);
+    hits.push(damage());
+    frame(start + 200 - s.time.now);
+    hits.push(damage());
+    frame(start + 239 - s.time.now);
+    hits.push(damage());
+    frame(start + 240 - s.time.now);
+    hits.push(damage());
+    const ended = !s.dash;
+    const protection = s.invulnUntil;
+    if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume', resolve));
+    // 隔離硬直條件，排除尚未著地與冷卻造成的假陽性。
+    s.dashReadyAt = 0;
+    h.setPosition(300, GROUND_Y).setVelocity(0,0);
+    s.syncHeroBody();
+    tap();
+    const stunned = [b.blocked.down, s.time.now < s.hurtUntil, s.dash];
+    until(() => s.time.now >= s.hurtUntil);
+    tap();
+    return [hits,cd === start + 900,ended,stunned,!!s.dash,protection === start + 240 + 900,s.invulnUntil === protection];
+  });
+  assert.deepEqual(result, [[0,0,0,0,8],true,true,[true,true,null],true,true,true]);
+});
+
+test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可通行', {timeout: 90000}, async t => {
+  const p = await game(t);
+  const result = await p.evaluate(() => {
+    const {s,h,b,frame,until,place,tap} = driver;
+    const hp = s.hp, trials = [];
+    const locked = ['wolf','mist','bat'].every(key => !relicUnlocked(key));
+    const run = (kind, dt) => {
+      place(kind === '閃後跳' ? DEMO.bridgeCheckpoint - 96 : DEMO.bridgeCheckpoint);
+      const previousRescue = s.suppressLandUntil;
+      let max = h.x, low = h.y;
+      const track = () => {max = Math.max(max,b.center.x); low = Math.max(low,b.bottom)};
+      s.physics.world.on('worldstep',track);
+      if (kind === '霧') s.transform('霧');
+      else if (kind !== '跑跳') {
+        tap(dt);
+        if (!s.dash) throw Error('橋頭閃避未起動');
+        until(() => !s.dash,dt);
+      }
+      if (kind === '跑跳' || kind === '閃後跳') {
+        BattleInput.axisX = 1;
+        BattleInput.jump = true;
+        until(() => h.y < GROUND_Y - 60, dt);
+        const previous = s.dashReadyAt;
+        tap(dt);
+        if (s.dash || s.dashReadyAt !== previous) throw Error('空中閃避');
+      }
+      until(() => s.suppressLandUntil !== previousRescue && h.x === DEMO.bridgeCheckpoint, dt, kind);
+      s.physics.world.off('worldstep',track);
+      trials.push([kind,dt,max,low,h.y,hp === s.hp]);
+    };
+    for (const dt of [1000/30,1000/60,1000/120,250]) run('短閃',dt);
+    run('跑跳',1000/60);
+    run('閃後跳',1000/30);
+    S.relicOverride.mist = true;
+    run('霧',100);
+    const passed = [];
+    for (const [key,form] of [['wolf','狼'],['bat','蝙蝠']]) {
+      place(DEMO.bridgeCheckpoint);
+      S.relicOverride[key] = true;
+      s.transform(form);
+      const cd = s.dashReadyAt;
+      tap();
+      if (s.dash || s.dashReadyAt !== cd || s.form !== form) throw Error('變身中誤啟動');
+      BattleInput.axisX = 1;
+      until(() => !s.autoForm && b.blocked.down && h.x > DEMO.bridgeGap[1], 1000/30, form);
+      passed.push(form);
+    }
+    return {locked,trials,passed};
+  });
+  assert.ok(result.locked);
+  for (const row of result.trials) {
+    assert.ok(row[2] > 3621 && row[2] <= 3690.001 && row[3] > 500, JSON.stringify(row));
+    assert.deepEqual(row.slice(4), [470,true]);
+  }
+  assert.deepEqual(result.passed,['狼','蝙蝠']);
+});
+
+test('高速閃避仍受柵欄、地板、高台、世界邊界、房門與封印限制', {timeout: 90000}, async t => {
+  const p = await game(t);
+  const trace = await p.evaluate(() => {
+    const {s,h,b,place,frame,until,tap} = driver;
+    const trials = [];
+    for (const [x,dir,y] of [[3850,1,470],[4050,-1,470],[80,-1,470],[4320,1,470],[4190,1,210]]) {
+      place(x,y);
+      s.face = dir;
+      tap();
+      if (!s.dash) throw Error('閃避未起動 '+x);
+      let through = false;
+      const check = () => {
+        if (b.bottom > y+.001 || b.left < 0 || b.right > WORLD_W ||
+            (b.left < s.fenceZone.body.right-.001 && b.right > s.fenceZone.body.left+.001)) through = true;
+      };
+      s.physics.world.on('worldstep',check);
+      until(() => !s.dash, 300);
+      s.physics.world.off('worldstep',check);
+      frame();
+      trials.push([through,Math.round(h.x),h.y]);
+    }
+    const doors = [];
+    for (const id of ['pro-02','boss']) {
+      const door = s.doorSprites.find(d => d.id === id);
+      place(door.x-96);
+      tap();
+      until(() => !s.dash);
+      s.tryEnterDoor();
+      doors.push([s.nearDoor?.id,roomUnlock(id).open,canResumeExplore(),hasSeal(),tutorialMsg.textContent.includes('🔒')]);
+    }
+    return [trials,doors];
+  });
+  assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4286,210]],
+    [['pro-02',false,true,false,true],['boss',false,true,false,true]]]);
+});
+
+for (const job of ['builder','mechanic','appraiser']) {
+  test(job + ' 收招預輸入、六秒免傷上限及 30 Hz 助跑跳橋', {timeout:120000}, async t => {
+    const p = await game(t, false, job);
+    const queue = await p.evaluate(() => {
+      const {s,h,frame,until,tap} = driver;
+      until(() => s.time.now >= s.weapon().cd);
+      frame(Math.ceil(s.time.now) + 16 - s.time.now);
+      s.attack();
+      const end = s.atkPoseUntil, seq = s.atkSeq, last = s.lastAtk;
+      tap(end - 121 - s.time.now);
+      const early = [dashHint.textContent, s.queuedDash, s.dash, s.invulnUntil, s.dashReadyAt];
+      BattleInput.axisX = -1;
+      tap(1);
+      BattleInput.axisX = 1;
+      frame(119);
+      const before = [dashHint.textContent, s.queuedDash, s.dash, s.atkSeq === seq,
+        s.atkPoseUntil === end, s.invulnUntil, s.dashReadyAt];
+      frame(1);
+      const after = [s.time.now === end, s.dash?.phase, s.face, s.lastAtk === last,
+        s.comboStage, s.queuedDash, s.invulnUntil === end + 240, s.dashReadyAt === end + 900];
+      BattleInput.axisX = 0;
+      until(() => !s.dash);
+      tap(end + 800 - s.time.now);
+      const cooling = !s.dash && s.dashReadyAt === end + 900;
+      tap(100);
+      const ready = !!s.dash;
+      until(() => s.time.now >= s.dashReadyAt && !s.dash);
+      s.attack();
+      tap(s.atkPoseUntil - 80 - s.time.now);
+      const buffered = !!s.queuedDash;
+      window.dispatchEvent(new Event('blur'));
+      frame(100);
+      return {early,before,after,cooling,ready,buffered,cleared:!s.dash && !s.queuedDash,feet:h.y};
+    });
+    assert.match(queue.early[0], /還不能閃/);
+    assert.deepEqual(queue.early.slice(1), [0,null,0,0]);
+    assert.deepEqual(queue.before, ['',-1,null,true,true,0,0]);
+    assert.deepEqual(queue.after, [true,0,-1,true,-1,0,true,true]);
+    assert.ok(queue.cooling && queue.ready && queue.buffered && queue.cleared);
+    assert.equal(queue.feet,470);
+
+    const spam = await p.evaluate(() => {
+      const {s,frame,place,until} = driver;
+      s.candles.forEach(c => c.setData('on',false));
+      return ['alternating','both','dash'].map(kind => {
+        until(() => s.time.now >= s.lastAtk + 1000 && !s.dash && !s.queuedDash);
+        place(500);
+        const seq = s.atkSeq, first = Math.ceil(s.time.now) + 17, windows = [];
+        for (let i = 0; i < 360; i++) {
+          if (kind !== 'alternating' || i % 6 === 0) BattleInput.dashTap = s.dashDirection();
+          if (kind === 'both' || (kind === 'alternating' && i % 6 === 3)) BattleInput.attackTap = true;
+          const previous = s.invulnUntil;
+          frame(first + i * 1000 / 60 - s.time.now);
+          if (s.invulnUntil !== previous) windows.push([s.time.now-first,s.invulnUntil-first]);
+        }
+        return {kind,attacks:s.atkSeq-seq,windows};
+      });
+    });
+    for (const {kind,attacks,windows} of spam) {
+      assert.ok(windows.length && windows.length <= 7);
+      if (kind === 'dash') assert.equal(windows.length,7);
+      else assert.ok(attacks > 0);
+      for (const [i,[start,end]] of windows.entries()) {
+        assert.ok(Math.abs(end-start-240) < .001);
+        if (i) assert.ok(start - windows[i-1][1] >= 660 - .001);
+      }
+      const protectedMs = windows.reduce((sum,[start,end]) => sum + Math.min(6000,end)-start,0);
+      assert.ok(protectedMs <= 1680 + .001, job+' '+kind+' '+protectedMs);
+      t.diagnostic(job+' '+kind+' '+windows.length+' 次，免傷 '+(protectedMs/60).toFixed(2)+'%');
+    }
+
+    const crossings = await p.evaluate(() => {
+      const {s,h,b,frame,until,place} = driver;
+      if (['wolf','bat','mist'].some(relicUnlocked)) throw Error('測試需無遺物');
+      const dt = 1000/30;
+      const results = [];
+      for (let target = 3560; target <= 3630; target += 10) {
+        place(3300);
+        BattleInput.axisX = 1;
+        until(() => h.x >= target,dt,'助跑');
+        const x = h.x, speed = b.velocity.x, previous = s.suppressLandUntil;
+        let minY = h.y, maxX = h.x, contacts = 0;
+        const track = () => {
+          minY = Math.min(minY,b.bottom);
+          maxX = Math.max(maxX,b.center.x);
+          if (b.center.x === BRIDGE_MID) contacts++;
+        };
+        s.physics.world.on('worldstep', track);
+        BattleInput.jump = true;
+        until(() => s.suppressLandUntil !== previous,dt,'助跑後回橋頭 '+target);
+        s.physics.world.off('worldstep', track);
+        results.push({target,x,speed,minY,maxX,contacts,back:h.x,hp:s.hp===s.maxhp,
+          collected:S.shardsCollected.includes('demo-bridge')});
+      }
+      return results;
+    });
+    for (const r of crossings) {
+      assert.ok(r.x >= r.target && r.x < r.target+11 && r.speed >= 240, JSON.stringify(r));
+      assert.ok(r.minY < 350 && r.maxX === 3690 && r.contacts > 1, JSON.stringify(r));
+      assert.ok(r.back === 3540 && r.hp && !r.collected);
+    }
+  });
+}
+
+test('石像鬼近戰從看見出招到命中前一幀逐點按閃避，命中後才按仍受傷', {timeout:90000}, async t => {
+  const p = await game(t);
+  const trials = await p.evaluate(async () => {
+    const {s,h,frame} = driver;
+    const m = s.mobs.getChildren().find(m => m.getData('pre') === 'gargoyle');
+    S.calmMode = false;
+    m.body.enable = true;
+    m.setVisible(true);
+    const hurt = s.hurtHero, results = [];
+    let calls = 0, impact;
+    s.hurtHero = function(...args) {
+      calls++;
+      impact = this.time.now;
+      return hurt.apply(this,args);
+    };
+    for (const hz of [30,60,120]) {
+      const dt = 1000/hz, n = Math.ceil(210/dt);
+      // -1 代表敵我同幀起動，0 是第一張出招畫面顯示後，n 是已命中才按。
+      for (let i = -1; i <= n; i++) {
+        if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume', resolve));
+        s.dash = null;
+        s.dashReadyAt = s.hurtUntil = s.invulnUntil = 0;
+        s.hp = s.maxhp;
+        h.setPosition(300,470).setVelocity(0,0);
+        s.syncHeroBody();
+        m.body.reset(340,425); // 閃完仍在 88 px 內，排除單純跑出射程
+        m.setData({lastAtk:-1000,lockUntil:0});
+        if (i === -1) BattleInput.dashTap = 1;
+        frame(Math.ceil(s.time.now)+Math.round(dt)-s.time.now);
+        const start = m.getData('lastAtk'), previous = calls;
+        if (start !== s.time.now) throw Error('未觸發石像鬼攻擊');
+        for (let f = 0; f <= n; f++) {
+          if (f === i) BattleInput.dashTap = s.dashDirection();
+          frame(start+(f+1)*dt-s.time.now);
+        }
+        results.push({hz,i,n,delay:impact-start,calls:calls-previous,damage:s.maxhp-s.hp});
+      }
+    }
+    return results;
+  });
+  for (const r of trials) {
+    assert.equal(r.calls,1);
+    assert.ok(Math.abs(r.delay - r.n*1000/r.hz) < .001, JSON.stringify(r));
+    assert.equal(r.damage,r.i === r.n ? 8 : 0,JSON.stringify(r));
+  }
+});
+
+test('手機提早按有提示，預輸入被受傷取消，減少動態時中線只提示一次且蝠須向右', {timeout:90000}, async t => {
+  const p = await game(t,true);
+  await p.evaluate(() => {
+    const {s,frame,until} = driver;
+    S.calmMode = true;
+    s.applyCalm();
+    until(() => s.time.now >= s.weapon().cd);
+    s.attack();
+    frame();
+  });
+  await p.locator('#tDash').tap();
+  const hint = await p.evaluate(() => {
+    const {s,frame} = driver;
+    frame();
+    const result = [dashHint.textContent,getComputedStyle(tDash).outlineStyle,s.queuedDash];
+    frame(s.atkPoseUntil - 100 - s.time.now);
+    return result;
+  });
+  assert.deepEqual(hint,['還不能閃，等收招','solid',0]);
+  await p.locator('#tDash').tap();
+  const cancelled = await p.evaluate(async () => {
+    const {s,frame,until} = driver;
+    frame();
+    const queued = s.queuedDash;
+    s.hurtHero(5,s.hero.x + 20);
+    if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume',resolve));
+    until(() => s.time.now >= s.hurtUntil && s.hero.body.blocked.down);
+    window.reduced = new Promise(resolve =>
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',resolve,{once:true}));
+    return [queued,s.queuedDash,s.dash,s.dashReadyAt];
+  });
+  assert.deepEqual(cancelled,[1,0,null,0]);
+  await p.emulateMedia({reducedMotion:'reduce'});
+  const result = await p.evaluate(async () => {
+    await window.reduced;
+    const {s,h,frame,until,place} = driver;
+    place(DEMO.bridgeCheckpoint);
+    const observer = new MutationObserver(()=>{});
+    observer.observe(tutorialMsg,{childList:true});
+    BattleInput.axisX = 1;
+    BattleInput.jump = true;
+    until(() => s.bridgeBarrier.visible);
+    const contact = [s.fxReduced,Math.round(h.x),tutorialMsg.textContent,!s.tweens.isTweening(s.bridgeBarrier)];
+    frame(100);
+    const repeated = [s.bridgeBarrier.alpha,observer.takeRecords().length];
+    observer.disconnect();
+    until(() => h.x === DEMO.bridgeCheckpoint);
+    const rescue = tutorialMsg.textContent;
+    place(DEMO.bridgeCheckpoint);
+    until(() => !s.bridgeBarrier.visible);
+    S.relicOverride.bat = true;
+    s.transform('蝙蝠');
+    const flight = tutorialMsg.textContent;
+    until(() => !s.autoForm);
+    const endX = h.x;
+    until(() => h.x === DEMO.bridgeCheckpoint);
+    return {contact,repeated,rescue,flight,endX};
+  });
+  assert.deepEqual(result.contact,[true,3690,'人形跳不過，請用狼或蝠',true]);
+  assert.deepEqual(result.repeated,[1,1]);
+  assert.match(result.rescue,/推搖桿往右/);
+  assert.match(result.flight,/推搖桿往右/);
+  assert.equal(result.endX,3710);
+});

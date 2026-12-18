@@ -1712,6 +1712,7 @@ button.primary,.title-menu button.primary,.big.primary{
  right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
 .skill-atk{--sz:calc(var(--cluster)*.34);width:var(--sz);height:var(--sz);right:0;bottom:14px}
 .skill-jump{--sz:calc(var(--cluster)*.27);width:var(--sz);height:var(--sz);right:calc(var(--cluster)*.38);bottom:14px}
+.skill-dash{--sz:max(48px,calc(var(--cluster)*.25));width:var(--sz);height:var(--sz);right:calc(var(--cluster)*.70);bottom:14px}
 .skill-transform{--sz:calc(var(--cluster)*.21);width:var(--sz);height:var(--sz);bottom:calc(var(--cluster)*.50)}
 .t-wolf{right:calc(var(--cluster)*.72)!important}
 .t-bat{right:calc(var(--cluster)*.42)!important}
@@ -1734,11 +1735,16 @@ button.primary,.title-menu button.primary,.big.primary{
 
 /* ===== v20 多幀動畫/武器冷卻/移除進門鍵 ===== */
 .skill-atk{overflow:visible}
-.skill-atk .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
+.skill .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
  background:conic-gradient(rgba(3,5,18,.72) var(--cd-pct,0%),transparent 0);
  transition:none}
-.skill-atk.cooling{filter:saturate(.55) brightness(.82)}
-.skill-atk.cooling .skill-label{opacity:.75}
+.skill.cooling{filter:saturate(.55) brightness(.82)}
+.skill.cooling .skill-label{opacity:.75}
+#dashHint:not(:empty){position:absolute;z-index:8;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);pointer-events:none;padding:5px 12px;border:1px solid #ffba79;border-radius:8px;
+ background:#311324ed;color:#ffdbac;font-size:16px;font-weight:800;white-space:nowrap}
+body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px}
+#dashHint:not(:empty) ~ .touch #tDash{outline:3px solid #ffae70;outline-offset:2px}
 .skill-enter{display:none!important}
 
 /* ===== v21 A-D 修復 ===== */
