@@ -2721,6 +2721,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   attack() {
     if (this.ended || this.dead || this.dash || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
+    // 防呆：正常更新會先消耗收招後的閃避，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。
     if(this.queuedDash&&now>=this.atkPoseUntil)return;
     if (this.form !== "人") {
       if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
