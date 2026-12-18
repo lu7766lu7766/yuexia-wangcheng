@@ -110,3 +110,28 @@ test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台',
     Math.abs(battleScene.hero.body.bottom-DEMO.platform.top)<1);
   assert.equal(await p.evaluate(() => S.shardsCollected.includes('demo-platform') || battleScene.hero.x>=4150), true);
 });
+
+test('預先合成三段攻擊和命中，播放不再建立振盪器，靜音仍立即停止', async t => {
+  const p = await classroom(t);
+  await p.click('[onclick="showSelect()"]');
+  await p.evaluate(() => {
+    window.prepared=0;
+    const render=OfflineAudioContext.prototype.startRendering;
+    OfflineAudioContext.prototype.startRendering=async function(){
+      const result=await render.call(this);
+      if(result.getChannelData(0).some(x=>Math.abs(x)>.005))window.prepared++;
+      return result;
+    };
+    AudioSfx.prepare(S.job);
+  });
+  await p.waitForFunction(()=>window.prepared===6&&audioCtx.state==='running');
+  assert.deepEqual(await p.evaluate(()=>{
+    let created=0;
+    const osc=audioCtx.createOscillator.bind(audioCtx);
+    audioCtx.createOscillator=()=>{created++;return osc()};
+    playSfx("attack",{job:S.job,stage:2});playSfx("hit",{crit:true});
+    const live=AudioSfx.activeCount();
+    toggleMute();
+    return [created, live,AudioSfx.activeCount(),muted];
+  }),[0,2,0,true]);
+});

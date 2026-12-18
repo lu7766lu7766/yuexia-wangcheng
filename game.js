@@ -426,6 +426,39 @@ const AudioSfx=(()=>{
   if(needsResume(ctx))resumeCtx(ctx,true);
   else if(isRunning(ctx)){unlocked=true;syncMasterGain(false);flushPending()}
  }
+ // 戰鬥常用的短音，僅在瀏覽器有空時逐個預先合成。未就緒或不支援時照常即時合成。
+ const samples=new Map(),preparing=new Set();
+ function sampleKey(kind,opts={}){
+  if(kind==="attack")return (opts.job||S.job)+"-"+(opts.stage||0);
+  if(kind==="hit")return opts.crit?"critical":opts.light?"light":"hit";
+ }
+ function prepare(job){
+  if(muted||!window.OfflineAudioContext||!window.requestIdleCallback)return;
+  const queue=[["attack",{job}],["hit",{}],["attack",{job,stage:1}],["attack",{job,stage:2}],["hit",{crit:true}],["hit",{light:true}]];
+  const next=()=>{
+   if(!queue.length||muted)return;
+   const [kind,opts]=queue.shift(),key=sampleKey(kind,opts);
+   if(samples.has(key)||preparing.has(key))return next();
+   preparing.add(key);
+   window.requestIdleCallback(async()=>{
+    try{
+     if(muted)return;
+     const rate=audioCtx?.sampleRate||44100;
+     const ctx=new window.OfflineAudioContext(1,Math.ceil(rate*.16),rate);
+     synth(ctx,ctx.destination,buildNoise(ctx),kind,opts);
+     const buffer=await ctx.startRendering();
+     if(buffer)samples.set(key,buffer);
+    }catch{}finally{preparing.delete(key);next()}
+   });
+  };
+  next();
+ }
+ function playSample(ctx,buffer){
+  trimPolyphony(1);
+  const src=ctx.createBufferSource(),gain=ctx.createGain();
+  src.buffer=buffer;src.connect(gain);gain.connect(masterGain);
+  registerVoice(ctx,src,gain,[src,gain]);src.start();
+ }
  function dispatch(kind,opts,fromPending){
   if(muted||(typeof document!=="undefined"&&document.hidden))return false;
   const now=nowMs(),cd=COOLDOWN_MS[kind]||35;
@@ -439,13 +472,15 @@ const AudioSfx=(()=>{
   }
   lastPlayedAt[kind]=now;
   syncMasterGain(false);
-  synth(ctx,masterGain||ctx.destination,noiseBuf,kind,opts);
+  const sample=samples.get(sampleKey(kind,opts));
+  if(sample)playSample(ctx,sample);
+  else synth(ctx,masterGain||ctx.destination,noiseBuf,kind,opts);
   return true;
  }
  function setMuted(next){
   muted=!!next;writeMutedPref(muted);
   if(muted){pending=null;syncMasterGain(true);stopAllVoices(true)}
-  else{unlock();syncMasterGain(false)}
+  else{unlock();syncMasterGain(false);prepare(S.job)}
  }
  function suspend(){
   pending=null;stopAllVoices(true);
@@ -461,7 +496,7 @@ const AudioSfx=(()=>{
   ["pointerdown","pointerup","touchend","mousedown","keydown","click"].forEach(ev=>
    window.addEventListener(ev,unlock,{capture:true,passive:true}));
  }
- return{play:(k,o)=>dispatch(k,o,false),setMuted,unlock,suspend,resume,stopAll:()=>stopAllVoices(true),
+ return{play:(k,o)=>dispatch(k,o,false),prepare,setMuted,unlock,suspend,resume,stopAll:()=>stopAllVoices(true),
   synthOffline:(ctx,kind,opts)=>synth(ctx,ctx.destination,buildNoise(ctx),kind,opts),
   activeCount:()=>activeVoices.size,masterValue:()=>masterGain?masterGain.gain.value:0};
 })();
@@ -1087,6 +1122,7 @@ function sceneData(mode){
     stats:{hp:j.hp,atk:j.atk,speed:j.speed,crit:j.crit,cd:WEAPONS[S.job].cd,weapon:WEAPONS[S.job],color:j.color,cape:j.cape,name:j.name}};
 }
 function startExplore(force){
+  AudioSfx.prepare(S.job);
   const j=JOBS[S.job]; setBg("battle");
   setMsg(j.name+" HP "+j.hp+" 攻擊 "+j.atk+" 暴擊 "+Math.round(j.crit*100)+
     "%。沿長廊往右探索，走到門口按上／搖桿上推答題。載入素材中…");
