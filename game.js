@@ -393,6 +393,8 @@ const AudioSfx=(()=>{
   }else if(kind==="hurt"){
    tone(ctx,dest,{at:base,type:"sawtooth",f0:265,f1:102,dur:.16,atk:.005,gain:.05,filter:"lowpass",ff0:880,ff1:320});
    tone(ctx,dest,{at:base,type:"triangle",f0:136,f1:54,dur:.14,atk:.004,gain:.05});
+  }else if(kind==="dash"){
+   burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:1750,ff1:370,q:1.1,dur:.138,atk:.033,gain:.085});
   }else if(kind==="jump"){
    const form=opts.form||"人";
    if(form==="霧"){
@@ -464,12 +466,13 @@ const AudioSfx=(()=>{
  // 戰鬥常用的短音，僅在瀏覽器有空時逐個預先合成。未就緒或不支援時照常即時合成。
  const samples=new Map(),preparing=new Set();
  function sampleKey(kind,opts={}){
+  if(kind==="dash")return "dash";
   if(kind==="attack")return (opts.job||S.job)+"-"+(opts.stage||0);
   if(kind==="hit")return opts.crit?"critical":opts.light?"light":"hit";
  }
  function prepare(job){
   if(muted||!window.OfflineAudioContext||!window.requestIdleCallback)return;
-  const queue=[["attack",{job}],["hit",{}],["attack",{job,stage:1}],["attack",{job,stage:2}],["hit",{crit:true}],["hit",{light:true}]];
+  const queue=[["attack",{job}],["hit",{}],["dash",{}],["attack",{job,stage:1}],["attack",{job,stage:2}],["hit",{crit:true}],["hit",{light:true}]];
   const next=()=>{
    if(!queue.length||muted)return;
    const [kind,opts]=queue.shift(),key=sampleKey(kind,opts);
@@ -755,6 +758,7 @@ function teleportHero(x,msg){
  S.posX=x;save();
  if(battleScene&&battleScene.hero&&battleActive){
   if(battleScene.autoForm)battleScene.revertForm("teacher");
+  battleScene.dash=null;
   battleScene.face=1;
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
@@ -1107,12 +1111,14 @@ if(params.get("mode")==="student"){
    背景 assets/hd12 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
    任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
 const resetTouchControls=[];
-const BattleInput = { left: false, right: false, jump: false, attack: false, axisX: 0, axisY: 0, joyActive: false,
-  jumpTap: false, attackTap: false }; /* 手感優化：Tap 旗標：按下→放開發生在同一幀內也不會被吞，由 update 消耗 */
+const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, axisX: 0, axisY: 0, joyActive: false,
+  jumpTap: false, attackTap: false, dashTap: false }; /* 閃避在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(){
  for(const reset of resetTouchControls)reset();
- if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0}
- BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=false;BattleInput.jumpTap=BattleInput.attackTap=false;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
+ if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false}
+ BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=false;
+ BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=false;
+ BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
 let phaserGame = null, battleScene = null, battleActive = false;
 
 function heroSheetKey() {
@@ -1286,6 +1292,7 @@ function bindTouch(id, prop) {
   resetTouchControls.push(()=>{pointers.clear();el.classList.remove("pressed")});
   const on = e => { e.preventDefault(); pointers.add(e.pointerId);
     try{el.setPointerCapture(e.pointerId)}catch(_){}
+    if(prop==="dash"&&!BattleInput.dash)BattleInput.dashTap=battleScene?.dashDirection()||false;
     BattleInput[prop] = true; if(prop==="jump")BattleInput.jumpTap=true; else if(prop==="attack")BattleInput.attackTap=true;
     el.classList.add("pressed"); };
   const off = e => { e.preventDefault(); pointers.delete(e.pointerId);
@@ -1296,7 +1303,7 @@ function bindTouch(id, prop) {
   el.addEventListener("pointercancel", off);
   el.addEventListener("contextmenu", e => e.preventDefault());
 }
-bindTouch("tJump", "jump"); bindTouch("tAtk", "attack");
+bindTouch("tJump", "jump"); bindTouch("tAtk", "attack"); bindTouch("tDash", "dash");
 /* v23 變身鍵 pointerdown 觸發（不等 click）：搖桿＋攻擊＋變身可同時多指；同鍵再按切回人形。
    click 只處理鍵盤 Enter/Space（detail=0），避免 pointerdown 後 click 二次切換。 */
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
@@ -1543,6 +1550,15 @@ const WORLD_W = 4400, GROUND_Y = 470;
 /* v23 變身示範區（Boss門後，選修不擋主線）：斷橋3600-3780(狼) → 鐵柵欄3950(霧穿/蝠越) → 高台4150(蝠) */
 const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:200,
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
+const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
+/* 每段 12 個 240 Hz 物理步，起手／40 + 36 + 20 px／收勢。 */
+const DASH={phaseSteps:12,speeds:[0,800,720,400,0],cooldown:800,invulnerable:200};
+/* 挑選各職業步態中的蓄步、跨步與支撐姿勢，全程沿用同一組身高和靴底校準。 */
+const DASH_FRAMES={
+  "builder-m":[1,0,2,4,5],"builder-f":[1,0,2,4,5],
+  "mechanic-m":[0,1,3,4,0],"mechanic-f":[1,0,2,3,1],
+  "appraiser-m":[1,0,2,4,5],"appraiser-f":[1,0,3,5,1]
+};
 const DOORS=[{id:"pro-01",x:700},{id:"pro-02",x:1200},{id:"pro-03",x:1700},{id:"pro-04",x:2200},{id:"pro-05",x:2700},{id:"boss",x:3150}];
 /* ===== FX 特效系統（攻擊/粒子/殘影/hitstop/shake，素材 assets/sprites2/fx-*.png，
    規格見 fx-atlas.json；素材缺失時 ensureFx 以色塊 fallback，不崩潰） ===== */
@@ -1761,6 +1777,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     });
     this.fxInit();
+    for(let i=0;i<2;i++)this.fxGhosts.push({active:false,
+      spr:this.add.sprite(0,0,sheet).setActive(false).setVisible(false)});
     // 首擊前逐批補足常用的命中粒子，未用到的槽不參與更新或繪製。
     this.time.addEvent({delay:50,repeat:5,callback:()=>{
       for(let i=0;i<3&&this.fxParts.length<18;i++){
@@ -1801,6 +1819,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attackSample=null;
     this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;this.prevAttackInput=false;
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
+    this.dash=null;this.dashReadyAt=0;this.kbDashTap=false;this._dashPct=null;
+    BattleInput.dashTap=false;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     this.mode=this.cfg.mode||"explore";
     $("leaveBattle").classList.toggle("hidden",this.mode!=="battle");
@@ -1831,6 +1851,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v23 鐵柵欄：霧穿過，其餘形態擋住（蝠可飛越200高柵欄） */
     this.physics.add.collider(this.hero, this.fenceZone, null,
       ()=>this.form!=="霧", this);
+    const world=this.physics.world;
+    world.on("worldstep",this.stepHeroMotion,this);
+    this.events.once("shutdown",()=>world.off("worldstep",this.stepHeroMotion,this));
 
     /* 石像鬼等怪物（巡邏／追擊／攻擊 AI） */
     this.mobs = this.physics.add.group();
@@ -1917,11 +1940,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 輸入：方向鍵/WASD＋空白跳＋Z/J 攻擊（觸控走 BattleInput） */
     this.input.keyboard.disableGlobalCapture();
     this.cursors = this.input.keyboard.createCursorKeys(false);
-    this.keys = this.input.keyboard.addKeys("W,A,S,D,Z,J,SPACE,ONE,TWO,THREE",false);
-    this.input.keyboard.removeCapture("W,A,S,D,Z,J,SPACE,ONE,TWO,THREE,UP,DOWN,LEFT,RIGHT");
+    this.keys = this.input.keyboard.addKeys("W,A,S,D,Z,J,X,K,SPACE,ONE,TWO,THREE",false);
+    this.input.keyboard.removeCapture("W,A,S,D,Z,J,X,K,SPACE,ONE,TWO,THREE,UP,DOWN,LEFT,RIGHT");
     const typing=()=>{const a=document.activeElement;return a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
     this.input.keyboard.on("keydown-Z", () => {if(!typing())this.attack()});
     this.input.keyboard.on("keydown-J", () => {if(!typing())this.attack()});
+    for(const key of ["X","K"])this.input.keyboard.on("keydown-"+key,e=>{
+      if(!typing()&&!e.repeat)this.kbDashTap=this.dashDirection();
+    });
     this.input.keyboard.on("keydown-ONE", e => {if(!typing()&&!(e&&e.repeat))this.transform("狼")});
     this.input.keyboard.on("keydown-TWO", e => {if(!typing()&&!(e&&e.repeat))this.transform("蝙蝠")});
     this.input.keyboard.on("keydown-THREE", e => {if(!typing()&&!(e&&e.repeat))this.transform("霧")});
@@ -1996,7 +2022,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       stroke:"#000",strokeThickness:4,backgroundColor:"#000000aa",padding:{x:12,y:7},
       align:"center",wordWrap:{width:300}}).setOrigin(.5).setDepth(8);
     this.demoSigns=[];const sign2=(x,y,txt)=>{const t=sign(x,y,txt);this.demoSigns.push(t);return t};
-    sign2((gx1+gx2)/2,240,"斷橋 · 狼衝\n在橋頭起步，掉落不扣血");
+    g.lineStyle(2,0xf3d27a,.55);
+    for(let y=280;y<GROUND_Y;y+=16)g.lineBetween(BRIDGE_MID,y,BRIDGE_MID,y+8);
+    sign2(BRIDGE_MID,240,"斷橋 · 狼衝或蝠飛\n在橋頭起步，掉落不扣血");
     sign2(fx,GROUND_Y-fh-42,"鐵柵 · 霧穿");
     sign2(pf.x1-38,pf.top+58,"高台 · 蝠升");
     /* 月光碎片拾取（分班記錄，拾過不再生） */
@@ -2079,6 +2107,59 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.nearDoor.id==="boss"){playSfx("door");showBoss()}else openRoom(this.nearDoor.id);
   }
   weapon(){return this.cfg.stats.weapon||WEAPONS.builder}
+  moveAxis(){
+    const keys=(this.cursors.right.isDown||this.keys.D.isDown?1:0)-(this.cursors.left.isDown||this.keys.A.isDown?1:0);
+    return keys||BattleInput.axisX;
+  }
+  dashDirection(){
+    if(!this.keys||this.dash||!canResumeExplore()||this.scene.isPaused())return false;
+    const axis=this.moveAxis();
+    return Math.abs(axis)>.05?Math.sign(axis):this.face;
+  }
+  startDash(face){
+    const now=this.time.now,b=this.hero.body;
+    if(this.dash||this.form!=="人"||this.autoForm||this.dead||this.ended||
+       now<this.dashReadyAt||now<this.hurtUntil||now<this.atkPoseUntil||
+       this.jumpLaunchAt||!(b.blocked.down||b.touching.down)||b.velocity.y!==0)return;
+    this.face=face;
+    this.dash={step:0,phase:-1};
+    this.dashReadyAt=now+DASH.cooldown;
+    this.invulnUntil=Math.max(this.invulnUntil,now+DASH.invulnerable);
+    this.comboQueued=false;this.comboStage=-1;this.atkBufferUntil=0;
+    this.jumpPhase=null;this.jumpBufferUntil=0;this.coyoteUntil=0;this.landSquashUntil=0;
+    this.resetHeroLean();
+    this.hero.setVelocityX(0);
+    playSfx("dash");
+  }
+  stepHeroMotion(){
+    const b=this.hero.body;
+    /* 原有全跳就能越過缺口。只擋向右穿越中線的非通行形態，保留重力與回程。 */
+    if(b.prev.x+b.halfWidth<=BRIDGE_MID&&b.center.x>BRIDGE_MID&&this.form!=="狼"&&this.form!=="蝙蝠"){
+      b.position.x=BRIDGE_MID-b.halfWidth;b.updateCenter();b.setVelocityX(0);
+    }
+    const d=this.dash;
+    if(!d||++d.step%DASH.phaseSteps!==0)return;
+    const phase=d.step/DASH.phaseSteps;
+    if(phase===DASH.speeds.length){this.dash=null;return}
+    this.hero.setVelocityX(this.face*DASH.speeds[phase]);
+  }
+  updateDashPose(){
+    const d=this.dash,phase=Math.floor(d.step/DASH.phaseSteps);
+    if(phase===d.phase)return;
+    d.phase=phase;
+    const key=this.cfg.sheet+"-walk-sheet";
+    if(this.textures.exists(key))this.setHeroFrame(key,DASH_FRAMES[this.cfg.sheet.slice(5)][phase]);
+    else if(!this.playHeroAnim("walk",1.8))this.restoreHeroIdle();
+    if(this.fxReduced||phase<1||phase>2)return;
+    const b=this.hero.body;
+    if(b.velocity.x===0)return;
+    this.fxGhost(phase===1?.32:.23,125);
+    if(phase===1&&(b.blocked.down||b.touching.down)){
+      this.fxBurst(b.center.x-this.face*16,b.bottom-3,{n:3,dir:this.face>0?Math.PI+.38:-.38,
+        spread:.6,speed:[70,155],grav:220,ttl:[100,180],alpha:.65,
+        colors:[0xfff4d6,0xaeb8dd],blend:"NORMAL"});
+    }
+  }
   syncHeroBody(){
     const b=this.hero.body;
     if(!b)return;
@@ -2179,6 +2260,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else if(!this.playHeroAnim("jump"))this.restoreHeroIdle();
   }
   updateCooldownUI(){
+    const dash=$("tDash");
+    const remaining=Math.max(0,this.dashReadyAt-this.time.now);
+    const dashPct=Math.ceil(remaining/DASH.cooldown*100);
+    if(dash&&dashPct!==this._dashPct){
+      this._dashPct=dashPct;
+      dash.style.setProperty("--cd-pct",dashPct+"%");
+      dash.classList.toggle("cooling",dashPct>0);
+      dash.setAttribute("aria-label",dashPct?"閃避冷卻中":"閃避");
+    }
     const el=$("tAtk");if(!el)return;
     const cd=this.weapon().cd,left=Math.max(0,cd-(this.time.now-this.lastAtk));
     const pct=left?Math.round(left/cd*100):0;
@@ -2228,7 +2318,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxParts=[];this.fxGhosts=[];this.fxFreezeUntil=0;this.fxShakeUntil=0;
     this.fxLastAmbient=0;this.fxLastTrail=0;this.fxLastGhost=0;this.fxLastDust=0;
     this.fxWasFloor=true;this.fxPrevVy=0;
-    this.fxReduced=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const readMotion=()=>{this.fxReduced=!!reduced?.matches};
+    readMotion();
+    reduced?.addEventListener?.("change",readMotion);
+    this.events.once("shutdown",()=>reduced?.removeEventListener?.("change",readMotion));
     FX_DEFS.forEach(d=>{
       if(!this.textures.exists(d.key)){ /* fallback 色塊 strip */
         const col=d.key.includes("smoke")||d.key.includes("dust")?"#8a93b8":"#f3d27a";
@@ -2463,7 +2557,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* v23 變身：同鍵開關、他鍵直接切換、無到期只耗魔；遺物未解鎖/冷卻/缺魔擋下並提示 */
   transform(f) {
-    if (this.ended || this.dead || !this.hero) return;
+    if (this.ended || this.dead || this.dash || !this.hero) return;
     const now = this.time.now;
     if(this.autoForm&&this.form===f)return; /* v25 同形態連點忽略；他形態可連招接續 */
     const chained=!!(this.autoForm&&this.form!==f);
@@ -2566,7 +2660,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v23 攻擊：人形12幀三連段（取消窗接續、判定窗hitSet每擊一次、連段外武器冷卻保留）；
      變身形態攻擊保留武器冷卻，狼撲擊/蝠霧放射，判定窗同樣hitSet。 */
   attack() {
-    if (this.ended || this.dead || !this.hero) return;
+    if (this.ended || this.dead || this.dash || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
     if (this.form !== "人") {
       if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
@@ -2820,6 +2914,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   hurtHero(dmg, fromX) {
     const now = this.time.now;
     if (this.ended || this.dead || now < this.invulnUntil) return;
+    this.dash=null;
     this.invulnUntil = now + 900;
     if(this.form==="霧")dmg=Math.max(1,Math.round(dmg*relicStats("mist").takenMul)); /* 霧減傷依階，非無敵 */
     this.comboStage=-1;this.comboQueued=false;this.clearAttacks();this.jumpLaunchAt=0;this.jumpPhase=null;
@@ -2946,8 +3041,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v23 無變身到期：只耗魔（見下方魔力結算） */
 
     const st = this.cfg.stats;
-    const keyAxis=(this.cursors.right.isDown||this.keys.D.isDown?1:0)-(this.cursors.left.isDown||this.keys.A.isDown?1:0);
-    const axis=keyAxis!==0?keyAxis:BattleInput.axisX;
+    const axis=this.moveAxis();
     const left = axis<-.05, right = axis>.05;
     const jump = this.keys.W.isDown || this.keys.SPACE.isDown || BattleInput.jump;
     const jumpTapped=this.kbJumpTap||BattleInput.jumpTap; /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
@@ -2957,17 +3051,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 攻擊改邊緣觸發：連段要一下一下按，取消窗排隊才有意義（鍵盤 Z/J 本來就是 keydown） */
     const atkPressed=(BattleInput.attack&&!this.prevAttackInput)||BattleInput.attackTap;
     this.prevAttackInput=BattleInput.attack;BattleInput.attackTap=false;
-    if(left||right)this.tutAdvance(0);
-    if((jump||jumpTapped)&&(this.hero.body.blocked.down||this.hero.body.touching.down))this.tutAdvance(1);
+    const dashTap=this.kbDashTap||BattleInput.dashTap;
+    this.kbDashTap=BattleInput.dashTap=false;
+    if(dashTap)this.startDash(dashTap);
+    if(!this.dash&&(left||right))this.tutAdvance(0);
+    if(!this.dash&&(jump||jumpTapped)&&floorNow)this.tutAdvance(1);
 
     const fst=formStats(this.form);
     let speed = st.speed * 80 * (fst?fst.speedMul:1);
     const onFloor = floorNow ||
       (this.hero.body.bottom>=GROUND_Y-3&&this.hero.body.velocity.y>=-40&&
        !(this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1]));
-    if (left) this.face = -1; else if (right) this.face = 1;
+    if(!this.dash){if (left) this.face = -1; else if (right) this.face = 1}
     if (atkPressed) this.attack();
-    if(!this.autoForm){ /* v24 自動軌跡期間不被一般移動減速吃掉 */
+    if(!this.autoForm&&!this.dash){ /* 自動軌跡及短閃由各自的速度控制 */
       const targetVx=axis*speed, curVx=this.hero.body.velocity.x;
       const turning = axis!==0 && Math.sign(axis)!==Math.sign(curVx) && Math.abs(curVx)>40;
       const rate = turning ? (onFloor?5200:2600) : axis!==0 ? (onFloor?3400:2100) : (onFloor?2600:700);
@@ -2989,11 +3086,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!this.autoForm)this.wolfRamCheck(time);
     this.collectShards();
 
-    if(onFloor)this.coyoteUntil=time+110;
-    const jumpPressed = (jump && !this.prevJump)||jumpTapped;
+    if(onFloor&&!this.dash)this.coyoteUntil=time+110;
+    const jumpPressed = !this.dash&&((jump && !this.prevJump)||jumpTapped);
     if(jumpPressed)this.jumpBufferUntil=time+130;
     this.prevJump=jump;
-    if(time>this.lockUntil)this.heroLean=Phaser.Math.DegToRad(
+    if(!this.dash&&time>this.lockUntil)this.heroLean=Phaser.Math.DegToRad(
       Phaser.Math.Clamp(this.hero.body.velocity.x/90,-4,4)*(onFloor?1:.5));
 
     /* ===== 形態移動 ===== */
@@ -3015,7 +3112,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const lift=Math.max(0,af.startY-(GROUND_Y-fst.cap));
         this.hero.setPosition(af.startX+af.face*170*ease,af.startY-lift*Math.sin(pr*Math.PI*.62));
         this.batRising=pr<.5/.62;
-      }else this.hero.setPosition(af.startX+af.face*210*ease,af.startY);
+      }else{
+        const x=af.startX+af.face*210*ease;
+        this.hero.setPosition(af.startX<=BRIDGE_MID?Math.min(BRIDGE_MID,x):x,af.startY);
+      }
       this.hero.setVelocity(0,0);this.syncHeroBody();
       if(af.form==="狼")this.wolfRamCheck(time,fromX);
       if(pr>=1)this.revertForm("auto");
@@ -3069,7 +3169,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateCooldownUI();
     if(!this.skillUiAt||time-this.skillUiAt>150){this.skillUiAt=time;updateSkillUI()}
     /* 人形收勢結束就能顯示步態，原本的 lockUntil 仍處理傾斜與變身。 */
-    if (time >= this.atkPoseUntil && time > this.hurtUntil && (this.form==="人"||time>this.lockUntil)) {
+    if(this.dash)this.updateDashPose();
+    else if (time >= this.atkPoseUntil && time > this.hurtUntil && (this.form==="人"||time>this.lockUntil)) {
       const {velocity,blocked}=this.hero.body;
       const walkSpeed=Math.abs(velocity.x);
       const walking=walkSpeed>12&&(velocity.x>0
@@ -3096,6 +3197,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.hero.body.center.x>DEMO.bridgeGap[0]+4&&this.hero.body.center.x<DEMO.bridgeGap[1]-4&&
        this.hero.body.bottom>GROUND_Y+30){
       if(this.autoForm)this.revertForm("auto");
+      this.dash=null;this.jumpBufferUntil=0;this.coyoteUntil=0;
       this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;
       this.fxWasFloor=true;this.fxPrevVy=0;this.suppressLandUntil=time+320;
       this.hero.setPosition(DEMO.bridgeCheckpoint,GROUND_Y);
@@ -3147,7 +3249,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     if (this.boss && !this.boss.getData("dead"))
       this.boss.setFlipX(this.hero.x > this.boss.x);
-    if(onFloor&&(left||right)&&time-this.fxLastDust>(this.form==="狼"?130:230)){
+    if(!this.dash&&onFloor&&(left||right)&&time-this.fxLastDust>(this.form==="狼"?130:230)){
       this.fxLastDust=time;
       this.fxDust(this.hero.x-this.face*20,this.hero.body.bottom+3,this.form==="狼"?1.15:.8,.42);
     }
