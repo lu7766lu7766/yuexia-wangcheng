@@ -3,10 +3,11 @@ const { test } = require('node:test');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-async function classroom(t, query = '') {
+async function classroom(t, query = '', time) {
   const browser = await chromium.launch({channel: 'chrome'});
   t.after(() => browser.close());
-  const page = await browser.newPage({serviceWorkers: 'block'});
+  const page = await browser.newPage({serviceWorkers: 'block', timezoneId:'Asia/Taipei'});
+  if(time)await page.clock.setFixedTime(new Date(time));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
@@ -102,6 +103,86 @@ test('分班、首次開口、上限、援軍、跳過卡和本堂抽籤', async
   });
   assert.deepEqual(result,{invalid:0,granted:[2,2,2],exhausted:[2,null],first:5,total:12,
     logs:[2,2,3,2,2,2,1],skipped:1,classA:[3,4],classB:[11,20,{},[],null]});
+});
+
+const beforeMidnight='2026-12-17T23:59:59+08:00';
+const afterMidnight='2026-12-18T00:00:01+08:00';
+
+async function speak(p,seat=5){
+  return p.evaluate(n=>{
+    $('expSeat').value=n;addExp(2,'開口回答');
+    return [S.exp[n],$('expFeedback').textContent];
+  },seat);
+}
+
+test('v32 分班與更早單班存檔的 24 EXP 全留在歷史，同日舊紀錄不占首答',async t=>{
+  const p=await classroom(t,'',beforeMidnight);
+  const history=Array.from({length:12},(_,i)=>['2026-12-'+(14+Math.floor(i/3)),'203','5','城門','開口回答',2]);
+  history.push(['2026-12-17','203','1','戰鬥獎勵','擊殺3',6]);
+  const c={log:history,exp:{5:24,1:6},lit:['pro-01'],used:[5]};
+  for(const data of [{classes:{203:c}},c]){
+    await p.evaluate(data=>localStorage.setItem('wangcheng',JSON.stringify({cls:'203',...data})),data);
+    await p.reload();
+    assert.deepEqual(await p.evaluate(()=>[classState(S.cls).lessonFrom,S.used,S.log]),[13,[],history]);
+    assert.deepEqual(await speak(p),[27,'5 號 +3 EXP（含首答 +1）']);
+    await p.reload();
+    assert.deepEqual(await speak(p),[29,'5 號 +2 EXP']);
+    assert.deepEqual(await p.evaluate(()=>[S.exp[1],S.lit,S.log.slice(0,13)]),[6,['pro-01'],history]);
+  }
+});
+
+test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同堂上限',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  const rows='日期,班級,座號,房間,事件,EXP\n'+'2026-12-18,203,5,城門,開口回答,2\n'.repeat(6);
+  const meta='\n座號,總EXP\n5,12\n\n#雲城協奏曲存檔（匯入可還原）\n班級,203\n已點亮房間,pro-01\n已點座號,5\n';
+  for(const text of [rows+meta,rows]){
+    await p.setInputFiles('#csvFile',{name:'old.csv',mimeType:'text/csv',buffer:Buffer.from(text)});
+    await p.waitForFunction(()=>S.cls==='203'&&S.log.length===6);
+    assert.deepEqual(await p.evaluate(()=>[classState(S.cls).lessonFrom,S.used]),[6,[]]);
+    assert.deepEqual(await speak(p),[15,'5 號 +3 EXP（含首答 +1）']);
+  }
+  for(let i=0;i<4;i++)await speak(p);
+  const [file]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>exportCSV())]);
+  await p.evaluate(()=>newLesson());
+  assert.equal((await speak(p))[0],25);
+  await p.setInputFiles('#csvFile',await file.path());
+  await p.waitForFunction(()=>S.exp[5]===22);
+  assert.deepEqual(await speak(p),[22,'5 號 +0 EXP（本堂已滿 10）']);
+});
+
+test('同日滿 10 擋下第六次，換堂恢復首答，午夜不重整也會換日並重抽',async t=>{
+  const p=await classroom(t,'',beforeMidnight);
+  for(const exp of [3,5,7,9,10])assert.equal((await speak(p))[0],exp);
+  assert.deepEqual(await speak(p),[10,'5 號 +0 EXP（本堂已滿 10）']);
+  assert.equal(await p.evaluate(()=>S.log.length),5);
+  await p.evaluate(()=>{rollDice();skipCard();newLesson()});
+  assert.deepEqual(await speak(p),[13,'5 號 +3 EXP（含首答 +1）']);
+  await p.evaluate(()=>{S.seatMin=5;S.seatMax=5;rollDice()});
+  await p.clock.setFixedTime(new Date(afterMidnight));
+  // 台北已跨午夜，此時 UTC 仍在同一天。
+  assert.deepEqual(await speak(p),[16,'5 號 +3 EXP（含首答 +1）']);
+  assert.deepEqual(await p.evaluate(()=>{
+    const c=classState(S.cls);
+    return [c.lessonFrom,c.lessonDate,S.log.at(-1)[0],S.used,rolledSeat,c.skipped.length];
+  }),[6,'2026-12-18','2026-12-18',[],null,1]);
+  assert.equal(await p.evaluate(()=>{rollDice();return rolledSeat}),5);
+  await p.clock.setFixedTime(new Date('2026-12-18T08:00:01+08:00'));
+  assert.deepEqual(await speak(p),[18,'5 號 +2 EXP']);
+  await p.evaluate(()=>{newLesson();rollDice()});
+  await p.clock.setFixedTime(new Date('2026-12-19T09:00:00+08:00'));
+  await p.reload();
+  assert.deepEqual(await p.evaluate(()=>[S.used,classState(S.cls).skipped.length]),[[],1]);
+});
+
+test('只有本堂起點的存檔只計入今天的紀錄，保留早期版本的合法起點 0',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  await p.evaluate(()=>{
+    const log=[['2026-12-17','203','5','城門','開口回答',10],['2026-12-18','203','5','城門','挑戰完成',2]];
+    localStorage.setItem('wangcheng',JSON.stringify({cls:'203',classes:{203:{log,exp:{5:12},lessonFrom:0}}}));
+  });
+  await p.reload();
+  assert.deepEqual(await speak(p),[15,'5 號 +3 EXP（含首答 +1）']);
+  assert.deepEqual(await p.evaluate(()=>[classState(S.cls).lessonFrom,participation().points.get(5)]),[0,5]);
 });
 
 test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台', async t => {

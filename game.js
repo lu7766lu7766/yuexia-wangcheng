@@ -108,7 +108,24 @@ if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：機關師 sprite �
 if(!JOBS[S.job])S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
-function blankClass(){return{lessonFrom:0,skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
+function localDay(){
+ const now=new Date();
+ return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+function beginLesson(c,day){
+ c.lessonFrom=c.log.length;c.lessonDate=day;c.used.length=0;
+}
+function ensureLesson(c,day){
+ const from=c.lessonFrom;
+ if(Number.isSafeInteger(from)&&from>=0&&from<=c.log.length){
+  // 早期有起點但沒有日期的存檔，從這堂最後一筆推算，保留同日重開的上限。
+  if(!c.lessonDate)c.lessonDate=from<c.log.length?c.log.at(-1)[0]:day;
+  if(c.lessonDate===day)return false;
+ }
+ // 舊版沒有起點，連今天的舊紀錄也只能視為歷史。不可用預設 0 混同第一堂。
+ beginLesson(c,day);return true;
+}
 function classState(cls){cls=String(cls||"112");if(!S.classes)S.classes={};
  if(!Object.hasOwn(S.classes,cls))Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
@@ -119,6 +136,7 @@ function classState(cls){cls=String(cls||"112");if(!S.classes)S.classes={};
  c.moonShards=Math.max(0,+c.moonShards||0);
  return c}
 function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cls);
+ ensureLesson(c,localDay());
  S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
  S.relics=c.relics;S.relicOverride=c.relicOverride;S.relicLevels=c.relicLevels;
@@ -840,12 +858,21 @@ function resetClassPanel(){
 }
 function newLesson(){
  if(!confirm("開始新的一堂？保留累計 EXP、跳過卡使用紀錄與房間進度，重新抽座號。"))return;
- classState(S.cls).lessonFrom=S.log.length;S.used=[];resetRoll("新的一堂開始了，先和鄰座討論 30 秒。");save();renderExp();
+ beginLesson(classState(S.cls),localDay());resetRoll("新的一堂開始了，先和鄰座討論 30 秒。");
+ $("expFeedback").textContent="";save();renderExp();
 }
-function participation(){
+function currentLesson(day=localDay()){
+ const c=classState(S.cls);
+ if(ensureLesson(c,day)){
+  resetRoll("已跨日，本堂重新抽籤及計分。");$("expFeedback").textContent="";save();
+ }
+ return c;
+}
+function participation(day=localDay()){
  const points=new Map(),spoken=new Set();
- for(const row of S.log.slice(classState(S.cls).lessonFrom)){
-  const seat=+row[2];if(row[3]==="戰鬥獎勵")continue;
+ for(const row of S.log.slice(currentLesson(day).lessonFrom)){
+  if(row[0]!==day||row[3]==="戰鬥獎勵")continue;
+  const seat=+row[2];
   points.set(seat,(points.get(seat)||0)+Number(row[5]));
   if(row[4]==="開口回答"||row[4]==="召喚援軍")spoken.add(seat);
  }
@@ -865,32 +892,33 @@ function rollDice(){
 }
 function validSeat(seat){return Number.isInteger(seat)&&seat>=S.seatMin&&seat<=S.seatMax}
 function summon(){
+ currentLesson();
  if(rolledSeat===null){$("diceNote").textContent="請先擲骰點人。";return}
  $("allyForm").classList.remove("hidden");$("allySeat").value="";$("allySeat").focus();
 }
 function confirmAlly(){
+ const day=localDay();currentLesson(day);
  const ally=+$("allySeat").value;
  if(rolledSeat===null||!validSeat(ally)||ally===rolledSeat){
   $("diceNote").textContent="請填另一位班內同學的座號。";return;
  }
- const results=[rolledSeat,ally].map(seat=>award(seat,2,"召喚援軍"));
+ const results=[rolledSeat,ally].map(seat=>award(seat,2,"召喚援軍",day));
  finishRoll(results.join("、"));
 }
 function finishRoll(note){
  rolledSeat=null;$("allyForm").classList.add("hidden");$("diceNote").textContent=note;save();renderExp();
 }
 function skipCard(){
- const skipped=classState(S.cls).skipped;
+ const skipped=currentLesson().skipped;
  if(rolledSeat===null){$("diceNote").textContent="請先擲骰點人。";return}
  if(skipped.includes(rolledSeat)){$("diceNote").textContent="本區已用過跳過卡，可以請援軍一起回答。";return}
  skipped.push(rolledSeat);finishRoll(rolledSeat+" 號使用跳過卡，不扣分。");
 }
-function award(seat,n,why){
- const {points,spoken}=participation();
+function award(seat,n,why,date=localDay()){
+ const {points,spoken}=participation(date);
  const first=why==="開口回答"&&!spoken.has(seat);
  const allowed=Math.max(0,10-(points.get(seat)||0)),amount=Math.min(n+(first?1:0),allowed);
  if(amount){
-  const now=new Date(),date=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   S.exp[seat]=(+S.exp[seat]||0)+amount;
   S.log.push([date,S.cls,String(seat),currentRoom?.name||"",why,amount]);
  }
@@ -940,7 +968,7 @@ function timerStart(sec){timerStop();const deadline=Date.now()+sec*1000;
  if(timerLeft<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
 function timerStop(){$("mobileTimer").open=false;if(timerInt)clearInterval(timerInt)}
 function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
-function exportCSV(){syncClass();
+function exportCSV(){syncClass();const c=currentLesson();
  let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.map(r=>r.map(csvCell).join(",")).join("\n");
  csv+="\n\n座號,總EXP\n"+Object.entries(S.exp).map(([k,v])=>k+","+v).join("\n");
  csv+="\n\n#雲城協奏曲存檔（匯入可還原）\n";
@@ -955,8 +983,7 @@ function exportCSV(){syncClass();
  csv+="遺物等級,"+Object.keys(RELICS).map(k=>k+":"+relicLevel(k)).join("|")+"\n";
  csv+="月光碎片,"+(S.moonShards||0)+"\n";
  csv+="已拾碎片,"+(S.shardsCollected||[]).join("|")+"\n";
- const c=classState(S.cls);
- csv+="本堂起點,"+c.lessonFrom+"\n跳過卡,"+c.skipped.join("|")+"\n封印碎片已領,"+Number(c.bossShardGranted)+"\n";
+ csv+="本堂起點,"+c.lessonFrom+"\n本堂日期,"+c.lessonDate+"\n跳過卡,"+c.skipped.join("|")+"\n封印碎片已領,"+Number(c.bossShardGranted)+"\n";
  csv+="線索原文,"+csvCell(JSON.stringify(S.clues))+"\n";
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="雲城協奏曲_"+S.cls+"班_存檔.csv";a.click()}
 function importCSV(){$("csvFile").click()}
@@ -974,7 +1001,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   rows.forEach(r=>{if(!r.length||!r[0])return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(r.length>=6&&/^\d{4}-/.test(r[0]))log.push(r.slice(0,6))});
   const cls=(kv["班級"]&&kv["班級"][0])||(log[0]&&log[0][1])||S.cls;
@@ -982,10 +1009,14 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["已點亮房間"]){
    Object.assign(c,blankClass());
    c.skipped=(kv["跳過卡"]?.[0]||"").split("|").filter(Boolean).map(Number);
-   c.lessonFrom=Math.min(log.length,Math.max(0,parseInt(kv["本堂起點"]?.[0],10)||0));
    c.bossShardGranted=kv["封印碎片已領"]?kv["封印碎片已領"][0]==="1":kv["BossHP"]?.[0]==="0";
   }
   if(log.length)c.log=log;
+  if(kv["已點亮房間"]||log.length){
+   const from=kv["本堂起點"]?.[0]?.trim();
+   c.lessonFrom=from?Number(from):undefined;
+   c.lessonDate=kv["本堂日期"]?.[0];
+  }
   if(Object.keys(exp).length)c.exp=exp;
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}
   if(kv["已點亮房間"])c.lit=kv["已點亮房間"].join(",").split("|").filter(id=>ROOMS.some(r=>r.id===id));
