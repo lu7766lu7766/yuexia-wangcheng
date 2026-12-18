@@ -1,0 +1,86 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const http=require('node:http');
+const fs=require('node:fs');
+const path=require('node:path');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+
+test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班存檔與靜音', {timeout:120000}, async t=>{
+  const root=path.resolve(__dirname,'..');
+  const mime={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
+    '.webmanifest':'application/manifest+json','.html':'text/html'};
+  const current=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "(\d+)"/)[1];
+  const old=String(+current-1);
+  let version=old,broken=false,edited=false;
+  const server=http.createServer((req,res)=>{
+    const url=new URL(req.url,'http://localhost');
+    const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
+    const name=path.join(root,file),ext=path.extname(file);
+    if(!mime[ext]||!fs.existsSync(name)||(broken&&file==='prologue.js')){
+      res.writeHead(404);res.end();return;
+    }
+    let bytes=fs.readFileSync(name);
+    if(['sw.js','index.html','game.js'].includes(file)){
+      bytes=bytes.toString().replaceAll('?v='+current,'?v='+version)
+        .replace('CACHE_PREFIX + "'+current+'"','CACHE_PREFIX + "'+version+'"');
+    }
+    if(edited&&file==='prologue.js')bytes=bytes.toString().replace('分隊（','課前活動（');
+    res.writeHead(200,{'Content-Type':mime[ext],'Cache-Control':'no-store'});
+    res.end(bytes);
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const ctx=await browser.newContext(),page=await ctx.newPage();
+  const base='http://127.0.0.1:'+server.address().port+'/';
+  await page.goto(base);
+  await page.waitForFunction(()=>navigator.serviceWorker.controller&&preloadState.done);
+  await page.evaluate(()=>{
+    localStorage.setItem('wangcheng',JSON.stringify({cls:'203',job:'engineer',gender:'男版',started:true,
+      exp:{3:9},lit:['pro-01','pro-02'],clues:['線索'],boss:100,seatMin:1,seatMax:32}));
+    localStorage.setItem('wangcheng-muted','1');
+    window.stillHere=true;
+  });
+  const update=()=>page.evaluate(async()=>{
+    const reg=await navigator.serviceWorker.ready;
+    const state=new Promise(resolve=>reg.addEventListener('updatefound',()=>{
+      const worker=reg.installing;
+      worker.addEventListener('statechange',()=>{
+        if(['activated','redundant'].includes(worker.state))resolve(worker.state);
+      });
+    },{once:true}));
+    await reg.update();
+    return state;
+  });
+  const keys=()=>page.evaluate(()=>caches.keys());
+  const snapshot=()=>page.evaluate(()=>[S.cls,S.job,S.exp,S.lit,S.clues,S.seatMax,muted]);
+  const expected=['203','mechanic',{'3':9},['pro-01','pro-02'],['線索'],32,true];
+  version=current;broken=true;
+  assert.equal(await update(),'redundant');
+  assert.deepEqual(await keys(),['yuexia-v'+old+'-core']);
+  assert.equal(await page.evaluate(()=>window.stillHere),true);
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(()=>preloadState.done);
+  assert.deepEqual(await snapshot(),expected);
+  await page.click('#btnContinue');
+  await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
+  await page.evaluate(()=>{backToTitle();window.stillHere=true});
+  await ctx.setOffline(false);broken=false;
+  assert.equal(await update(),'activated');
+  assert.equal(await page.evaluate(()=>window.stillHere),true);
+  assert.deepEqual(await keys(),['yuexia-v'+current+'-core']);
+  edited=true;
+  await page.goto(base+'?mode=student&room=pro-01');
+  assert.match(await page.textContent('#scr-student'),/課前活動/);
+  await ctx.setOffline(true);
+  await page.reload();
+  assert.match(await page.textContent('#scr-student'),/課前活動/);
+  await page.goto(base);
+  await page.waitForFunction(()=>preloadState.done);
+  await page.click('#btnContinue');
+  await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
+  assert.deepEqual(await snapshot(),expected);
+  assert.deepEqual(await page.evaluate(()=>battleScene.missing),[]);
+});
