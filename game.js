@@ -151,14 +151,34 @@ function setBg(n){document.body.dataset.bg=n}
 function save(){syncClass();localStorage.setItem("wangcheng",JSON.stringify(S))}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
+function portrait(job){
+ const art=job+"-"+(pickedGender==="男版"?"m":"f");
+ return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp" alt="">`;
+}
 function renderPreview(){const j=JOBS[pickedJob];
- $("heroPreview").style.backgroundImage=`url("assets/hd14/portrait-${pickedJob}-${pickedGender==="男版"?"m":"f"}.webp")`;
- $("previewName").textContent=j.name+"（"+pickedGender+"）";$("previewRoleText").textContent=j.role+"・初始武器："+j.weapon;
+ $("heroPreview").innerHTML=portrait(pickedJob);
+ $("previewName").textContent=j.name+"（"+pickedGender+"）";$("previewRoleText").textContent=j.role+"・"+j.weapon;
  $("previewWeapon").src="assets/hd14/weapon-"+pickedJob+".webp";
  $("btnMale").classList.toggle("sel-gender",pickedGender==="男版");
  $("btnFemale").classList.toggle("sel-gender",pickedGender==="女版")}
-function renderJobs(){$("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`<div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')"><div class="portrait"><div class="mini-hero" style="background-image:url('assets/hd14/portrait-${k}-${pickedGender==="男版"?"m":"f"}.webp')"></div></div><h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p><p class="weapon-line"><img class="weapon-ico" src="assets/hd14/weapon-${k}.webp" alt="" aria-hidden="true"><span><b>${j.weapon}</b></span></p>${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,20,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}</div>`).join("")}
-function pickJob(k){pickedJob=k;renderJobs();renderPreview()}
+function renderJobs(){
+ $("jobs").innerHTML=Object.entries(JOBS).map(([k,j])=>`
+  <div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')" role="button" tabindex="0"
+    aria-pressed="${k===pickedJob}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+   <div class="portrait"><div class="mini-hero">${portrait(k)}</div></div>
+   <h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p>
+   <p class="weapon-line"><span class="weapon-icon"><img class="weapon-ico" src="assets/hd14/weapon-${k}.webp" alt=""></span><b>${j.weapon}</b></p>
+   ${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,20,j.atk)}${statBar("","暴擊",j.crit,.35,Math.round(j.crit*100)+"%")}
+  </div>`).join("");
+}
+function pickJob(k){
+ pickedJob=k;
+ document.querySelectorAll("#jobs .job").forEach((el,i)=>{
+  const selected=Object.keys(JOBS)[i]===k;
+  el.classList.toggle("sel",selected);el.setAttribute("aria-pressed",String(selected));
+ });
+ renderPreview();
+}
 function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
 function hasSave(){try{const o=JSON.parse(localStorage.getItem("wangcheng")||"null");if(!o)return false;
  if(o.started||(o.lit&&o.lit.length))return true;
@@ -169,7 +189,7 @@ const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function setInGameFlag(on){try{on?sessionStorage.setItem("wangcheng-ingame","1"):sessionStorage.removeItem("wangcheng-ingame")}catch(e){}}
-function backToTitle(){setInGameFlag(false);if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
+function backToTitle(){$("battleResult").textContent="";setInGameFlag(false);if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
 
 
 /* v21 WebAudio 合成音效（無外部檔）＋靜音（v31 強化：首次手勢解鎖、背景/中斷恢復、Master匯流排防爆音疊音、立即靜音、動作回饋與跳躍落地音） */
@@ -1198,6 +1218,7 @@ function startExplore(force){
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多石像鬼＋Boss 守衛），結束回探索 */
 function startBattle(){
+  $("battleResult").textContent="";
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
   if(typeof Phaser==="undefined"||!phaserGame){startExplore();return}
   battleActive=true;const bc=$("battleCountdown");if(bc)bc.textContent="戰鬥 03:00";
@@ -1941,7 +1962,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.demoSigns=[];const sign2=(x,y,txt)=>{const t=sign(x,y,txt);this.demoSigns.push(t);return t};
     sign2((gx1+gx2)/2,240,"斷橋 · 狼衝\n在橋頭起步，掉落不扣血");
     sign2(fx,GROUND_Y-fh-42,"鐵柵 · 霧穿");
-    sign2(pf.x1+42,pf.top-52,"高台 · 蝠升");
+    sign2(pf.x1-38,pf.top+58,"高台 · 蝠升");
     /* 月光碎片拾取（分班記錄，拾過不再生） */
     this.shardPickups=[
       {id:"demo-bridge",x:3860,y:GROUND_Y-48},

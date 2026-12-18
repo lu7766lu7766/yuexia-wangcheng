@@ -107,7 +107,7 @@ if ("serviceWorker" in navigator) {
 <div class="select-layout">
  <div class="card preview-card">
   <div class="arch-wrap"><div id="heroPreview" class="hero-preview" role="img" aria-label="人物立繪預覽"></div></div>
-  <h2 id="previewName"></h2><p id="previewRole" class="small weapon-line"><img id="previewWeapon" class="weapon-ico" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"><span id="previewRoleText"></span></p>
+  <h2 id="previewName"></h2><p id="previewRole" class="small weapon-line"><span class="weapon-icon"><img id="previewWeapon" class="weapon-ico" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><span id="previewRoleText"></span></p>
   <div class="gender-row">
    <button id="btnMale" onclick="pickGender('男版')"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1h4v4H9V3L6 6 8 8 7 9 5 7 3 9a3 3 0 1 1 2-5l2-2H7z" fill="currentColor"/></svg> 男版</button>
    <button id="btnFemale" onclick="pickGender('女版')"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM5 7h2v2h2v2H7v1H5v-1H3V9h2z" fill="currentColor"/></svg> 女版</button>
@@ -121,7 +121,7 @@ if ("serviceWorker" in navigator) {
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
    <button id="btnCalmSelect" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
-   <button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
+   <button onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
 </div>
@@ -158,7 +158,7 @@ if ("serviceWorker" in navigator) {
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
-   <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"><small class="skill-label"><b>攻擊</b></small></button>
+   <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><span class="weapon-icon"><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><small class="skill-label"><b>攻擊</b></small></button>
   </div>
  </div>
  <div class="hotkey-row" aria-label="電腦熱鍵列">
