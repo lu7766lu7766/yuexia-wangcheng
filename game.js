@@ -1115,7 +1115,10 @@ const BattleInput = { left: false, right: false, jump: false, attack: false, das
   jumpTap: false, attackTap: false, dashTap: false }; /* 閃避在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(){
  for(const reset of resetTouchControls)reset();
- if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false;battleScene.queuedDash=0}
+ if(battleScene){
+  battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false;battleScene.queuedDash=0;
+  battleScene.showDashHint(""); // 暫停探索與戰鬥結算都會重設輸入，不能等下一幀清提示。
+ }
  BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=false;
  BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=false;
  BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
@@ -1822,6 +1825,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dash=null;this.dashReadyAt=0;this.kbDashTap=false;this._dashPct=null;
     this.queuedDash=0;this.dashHintUntil=0;
     this.showDashHint("");
+    const clearDashHint=()=>this.showDashHint("");
+    this.events.on("pause",clearDashHint);
+    this.events.once("shutdown",()=>this.events.off("pause",clearDashHint));
     BattleInput.dashTap=false;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     this.mode=this.cfg.mode||"explore";
@@ -3001,6 +3007,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (this.hp <= 0) this.die();
   }
   die() {
+    this.showDashHint("");
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
     this.fxSmoke(this.hero.x,this.hero.y+6,1.3);this.fxDissolve(this.hero.x,this.hero.y-10,false);

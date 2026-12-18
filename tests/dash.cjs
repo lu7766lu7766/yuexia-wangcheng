@@ -209,6 +209,26 @@ test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍�
     [true,true,-1,true,470,0,'人'],0]);
 });
 
+test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除閃避提示', {timeout:90000}, async t => {
+  const p = await game(t);
+  const result = await p.evaluate(() => {
+    const {s} = driver;
+    const check = action => {
+      s.showDashHint('還不能閃，等收招');
+      if (!dashHint.textContent || !s.dashHintUntil) throw Error('缺少提示');
+      action();
+      return [dashHint.textContent,s.dashHintUntil];
+    };
+    const reset = check(resetBattleInput);
+    const paused = check(() => phaserGame.scene.pause('Explore'));
+    phaserGame.scene.resume('Explore');
+    const dead = check(() => s.die());
+    const ended = check(() => s.finish('測試結束'));
+    return [reset,paused,dead,ended];
+  });
+  assert.deepEqual(result,Array(4).fill(['',0]));
+});
+
 test('起手即免傷，240 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(async () => {
