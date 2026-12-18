@@ -8,13 +8,13 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=32">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=32">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=32">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="manifest" href="manifest.webmanifest?v=34">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=34">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=34">
+<link rel="stylesheet" href="style.css?v=34">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
-   但導覽請求網路優先、這段一定是新版。主動查更新，新 SW 接管後自動 reload 一次。 */
+   但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
 if ("serviceWorker" in navigator) {
   /* v30：新 SW 接管絕不自動 reload。舊版在選角/進遊戲途中 reload，
      畫面閃一下就跳回主選單（使用者手機回報）。程式檔網路優先、
@@ -107,7 +107,7 @@ if ("serviceWorker" in navigator) {
 <div class="select-layout">
  <div class="card preview-card">
   <div class="arch-wrap"><div id="heroPreview" class="hero-preview" role="img" aria-label="人物立繪預覽"></div></div>
-  <h2 id="previewName"></h2><p id="previewRole" class="small weapon-line"><img id="previewWeapon" class="weapon-ico" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"><span id="previewRoleText"></span></p>
+  <h2 id="previewName"></h2><p id="previewRole" class="small weapon-line"><span class="weapon-icon"><img id="previewWeapon" class="weapon-ico" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><span id="previewRoleText"></span></p>
   <div class="gender-row">
    <button id="btnMale" onclick="pickGender('男版')"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M7 1h4v4H9V3L6 6 8 8 7 9 5 7 3 9a3 3 0 1 1 2-5l2-2H7z" fill="currentColor"/></svg> 男版</button>
    <button id="btnFemale" onclick="pickGender('女版')"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM5 7h2v2h2v2H7v1H5v-1H3V9h2z" fill="currentColor"/></svg> 女版</button>
@@ -121,7 +121,7 @@ if ("serviceWorker" in navigator) {
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
    <button id="btnCalmSelect" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
-   <button onclick="importCSV()">匯入CSV存檔</button><input type="file" id="csvFile" accept=".csv" class="hidden">
+   <button onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
 </div>
@@ -133,6 +133,7 @@ if ("serviceWorker" in navigator) {
   <span id="gameHud" class="small"></span>
   <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom">長廊</b><span id="hudGoal">目標：探索房間</span><span id="gameTimer">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues">線索 0</span></span>
   <span>
+   <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
    <button id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
    <button onclick="openTools('map')">地圖</button>
@@ -157,7 +158,7 @@ if ("serviceWorker" in navigator) {
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
-   <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"><small class="skill-label"><b>攻擊</b></small></button>
+   <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><span class="weapon-icon"><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><small class="skill-label"><b>攻擊</b></small></button>
   </div>
  </div>
  <div class="hotkey-row" aria-label="電腦熱鍵列">
@@ -191,9 +192,13 @@ if ("serviceWorker" in navigator) {
 <!-- 課程面板（房間／Boss／地圖／工具，蓋在遊戲上，關閉回探索） -->
 <section id="scr-main" class="hidden">
 <div class="card" id="charCard"><h2 id="charTitle"></h2>
+<details id="mobileTimer"><summary aria-label="計時器" id="timerSmall">00:00</summary>
+ <div><button onclick="timerStart(300)">5 分</button><button onclick="timerStart(1200)">20 分</button><button onclick="timerStop()">停止</button></div>
+</details>
 <nav class="main-tabs" aria-label="課程面板頁籤">
+<button class="hidden" id="returnRoom" onclick="returnToRoom()">回房間</button>
 <button data-main-tab="map" onclick="showMap()">地圖</button>
-<button data-main-tab="boss" onclick="showBoss()">Boss</button>
+<button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
 <button data-main-tab="tools" onclick="openTools('tools')">命運骰／EXP</button>
 <button data-main-tab="equip" onclick="openTools('equip')">裝備・遺物</button>
 </nav>
@@ -211,10 +216,10 @@ if ("serviceWorker" in navigator) {
 <div class="boss-left"><div id="bossFace"></div>
 <div class="bar boss-bar" id="bossBarWrap" role="progressbar" aria-label="Boss 血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-ghost" id="bossHpGhost" style="width:100%"></div><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <p id="bossMsg"></p></div>
-<div class="boss-right"><p>階段一 全班猜測：每個「不同」的合理觀點扣 10<br>
-<button onclick="bossHit(10,'階段一不同觀點')">不同觀點 -10</button></p>
-<p class="boss-phase2"><span>階段二 小隊任務：每完成一隊扣 10，不同修法再扣 5</span><span class="boss-btns"><button onclick="bossHit(10,'階段二小隊完成')">小隊完成 -10</button><button onclick="bossHit(5,'階段二不同修法')">不同修法 -5</button></span></p>
-<p class="boss-phase3"><span>階段三 個人封印：依全班繳交率扣血</span><span class="boss-rate">繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %（達 <input id="bossThreshold" type="number" value="80" min="1" max="100" style="width:70px" aria-label="封印門檻百分比"> % 扣完） <button id="btnBossSubmit" onclick="bossSubmit()">依繳交率扣血</button> <button id="btnBossUndo" onclick="bossUndoSubmit()">復原結算</button> <span id="bossSubmitState" class="small"></span></span></p>
+<div class="boss-right"><p><b>一 · 全班猜測</b><span class="boss-task"></span>
+<button onclick="bossHit(10,'階段一不同觀點')">新觀點 −10</button></p>
+<p class="boss-phase2"><b>二 · 小隊任務</b><span class="boss-task"></span><span class="boss-btns"><button onclick="bossHit(10,'階段二小隊完成')">小隊完成 -10</button><button onclick="bossHit(5,'階段二不同修法')">不同修法 -5</button></span></p>
+<p class="boss-phase3"><b>三 · 全班繳交率</b><span class="boss-task"></span><span class="boss-rate">繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %（達 <input id="bossThreshold" type="number" value="80" min="1" max="100" style="width:70px" aria-label="封印門檻百分比"> % 扣完） <button id="btnBossSubmit" onclick="bossSubmit()">依繳交率扣血</button> <button id="btnBossUndo" onclick="bossUndoSubmit()">復原結算</button> <span id="bossSubmitState" class="small"></span></span></p>
 <p><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button></p></div></div></div>
 
 <div id="view-tools">
@@ -225,18 +230,30 @@ if ("serviceWorker" in navigator) {
 <button data-tools-tab="relics" onclick="toolsTab('relics')">遺物・升級（老師）</button>
 </nav>
 <div class="tools-pane" data-tools-pane="dice">
-<div class="card dice-card"><h3>命運骰</h3><p class="big dice-out" id="diceOut">？</p>
-<button onclick="rollDice()">擲骰點人</button>
-<button onclick="summon()">召喚援軍</button>
-<button onclick="skipCard()">跳過卡</button>
-<p class="small">本堂不重複；被點到可回答、召喚援軍或用跳過卡。</p></div></div>
+<div class="card dice-card">
+ <p class="big dice-out" id="diceOut">？</p>
+ <div class="dice-controls">
+  <button class="primary" onclick="rollDice()">擲骰點人</button>
+  <button onclick="summon()">召喚援軍</button>
+  <button onclick="skipCard()">跳過卡</button>
+  <button onclick="newLesson()">新的一堂</button>
+ </div>
+ <div id="allyForm" class="hidden">
+  <label>援軍座號 <input id="allySeat" type="number" inputmode="numeric"></label>
+  <button id="allyConfirm" onclick="confirmAlly()">兩人各 +2</button>
+ </div>
+ <div id="diceNote" role="status">先擲骰，再選擇回答、援軍或跳過。</div>
+</div></div>
 <div class="tools-pane hidden" data-tools-pane="exp">
 <div class="card"><h3>EXP 發放</h3>
-座號 <input id="expSeat" type="number" style="width:90px"><br>
+<label>座號 <input id="expSeat" type="number" style="width:90px"></label><div class="dice-controls">
 <button onclick="addExp(2,'開口回答')">開口 +2</button>
 <button onclick="addExp(1,'說出理由')">理由 +1</button>
 <button onclick="addExp(1,'表態')">表態 +1</button>
 <button onclick="addExp(2,'召喚援軍')">援軍 +2</button>
+<button onclick="addExp(2,'冒險日誌')">日誌 +2</button>
+<button onclick="addExp(2,'挑戰完成')">挑戰 +2</button></div>
+<div id="expFeedback" role="status"></div><div class="small">首答另加 1，每堂上限 10 EXP。同日再上課請按「新的一堂」。</div>
 <div class="bar exp-bar tools-exp" role="progressbar" aria-label="全班經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <div id="expLog" class="small"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="clues">
@@ -249,10 +266,26 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
-<script src="assets/phaser.min.js?v=32"></script>
-<script src="game.js?v=32"></script>
-<script src="pwa.js?v=32"></script>
+<dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
+ style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
+ <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
+ <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
+ <form method="dialog"><button type="submit">我知道了</button></form>
+</dialog>
+<script src="assets/phaser.min.js?v=34"></script>
+<script src="prologue.js?v=34"></script>
+<script id="gameScript" src="game.js?v=34"></script>
+<script src="pwa.js?v=34"></script>
 <script>
+// v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
+(function(){
+ const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE)return;
+ const notice=document.getElementById("updateNotice");
+ document.getElementById("mobileTimer").classList.add("hidden");
+ if(notice.showModal){notice.hidden=false;notice.showModal()}
+ else alert(notice.textContent.trim());
+})();
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
    HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */
 (function(){

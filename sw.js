@@ -1,16 +1,17 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "32";
+const CACHE_VERSION = CACHE_PREFIX + "34";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=32",
-  "style.css?v=32",
-  "game.js?v=32",
-  "pwa.js?v=32",
-  "manifest.webmanifest?v=32",
-  "assets/phaser.min.js?v=32",
+  "index.html?v=34",
+  "style.css?v=34",
+  "prologue.js?v=34",
+  "game.js?v=34",
+  "pwa.js?v=34",
+  "manifest.webmanifest?v=34",
+  "assets/phaser.min.js?v=34",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -85,6 +86,26 @@ const PRECACHE = [
   "assets/hd23/form-wolf-run.webp",
   "assets/hd23/form-bat-fly.webp",
   "assets/hd23/form-mist-drift.webp",
+  "assets/sprites2/boss-messenger.png",
+  "assets/sprites2/fx-door-glow.png",
+  "assets/sprites2/fx-dust.png",
+  "assets/sprites2/fx-ember.png",
+  "assets/sprites2/fx-heart-flash.png",
+  "assets/sprites2/fx-hit-spark.png",
+  "assets/sprites2/fx-impact-ring.png",
+  "assets/sprites2/fx-letter-trail.png",
+  "assets/sprites2/fx-light-pillar.png",
+  "assets/sprites2/fx-particle.png",
+  "assets/sprites2/fx-smoke.png",
+  "assets/ui/dice-medallion.png",
+  "assets/ui/frame-button.png",
+  "assets/ui/frame-panel.png",
+  "assets/ui/gem-gold.png",
+  "assets/ui/gem-red.png",
+  "assets/ui/parchment.png",
+  "assets/ui/stained-glass.png",
+  "assets/ui/stone-gold-tile.png",
+  "assets/ui/stone-tile.png",
   "assets/ui/moon-emblem.png",
   "assets/ui/divider.png",
   "assets/ui/arch-frame.png",
@@ -100,19 +121,10 @@ const PRECACHE = [
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
-    // 僅 v31 → v32 已確認素材相同。之後改版預設重新下載，避免沿用舊圖。
-    const oldCache = CACHE_VERSION === "yuexia-v32" && await caches.has("yuexia-v31-core")
-      ? await caches.open("yuexia-v31-core") : null;
-    // 等所有寫入結束再判斷，避免不完整的新版取代可離線啟動的舊版。
-    const results = await Promise.allSettled(PRECACHE.map(async (url) => {
-      const versioned = url === "./" || url.includes("?v=");
-      if (!versioned && oldCache) {
-        const hit = await oldCache.match(url);
-        if (hit && hit.ok) { await cache.put(url, hit); return; }
-      }
-      // 版本化檔案與首頁繞過 HTTP 快取，確保 v32 拿到新版
-      await cache.add(versioned ? new Request(url, { cache: "reload" }) : url);
-    }));
+    // 新版全部寫入成功後才接管，失敗時僅刪除此版本。
+    const results = await Promise.allSettled(PRECACHE.map(url =>
+      cache.add(new Request(url, { cache: "reload" }))
+    ));
     const failure = results.find(result => result.status === "rejected");
     if (failure) {
       await caches.delete(CORE_CACHE);
@@ -144,29 +156,30 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith((async () => {
       try {
+        // 不用下一版 HTML 覆寫目前安裝完成的離線首頁。
         const fresh = await fetch(req);
-        const cache = await caches.open(CORE_CACHE);
-        if (fresh && fresh.ok) cache.put("index.html?v=32", fresh.clone());
-        return fresh;
-      } catch (e) {
-        const cache = await caches.open(CORE_CACHE);
-        return (await cache.match("index.html?v=32")) || (await cache.match("index.html", { ignoreSearch: true })) || (await cache.match("./")) || Response.error();
-      }
+        if (fresh.ok) return fresh;
+      } catch {}
+      const cache = await caches.open(CORE_CACHE);
+      return (await cache.match("index.html?v=34")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
-  // 程式碼檔案：網路優先拿新版（舊策略 ignoreSearch 會讓 ?v=32 仍命中舊快取），離線才退回快取
-  if (/\/(style\.css|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
+  if (/\/(style\.css|prologue\.js|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
         const fresh = await fetch(req);
-        if (fresh && fresh.ok) cache.put(req, fresh.clone());
-        return fresh;
-      } catch (e) {
-        return (await cache.match(req, { ignoreSearch: true })) || Response.error();
-      }
+        if (fresh.ok) {
+          if (url.pathname.endsWith("/prologue.js") && await cache.match(req)) {
+            await cache.put(req, fresh.clone()).catch(() => {});
+          }
+          return fresh;
+        }
+      } catch {}
+      return (await cache.match(req)) || (await cache.match(req, { ignoreSearch: true })) || Response.error();
     })());
     return;
   }
