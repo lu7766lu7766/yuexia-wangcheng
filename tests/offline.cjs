@@ -5,6 +5,18 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 
+test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
+  const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  const sw=read('sw.js'),html=read('index.html');
+  const current=sw.match(/CACHE_PREFIX \+ "(\d+)"/)[1];
+  assert.equal(read('game.js').match(/const GAME_VERSION="(\d+)"/)[1],current);
+  for(const source of [html,sw]){
+    const versions=Array.from(source.matchAll(/\?v=(\d+)/g),match=>match[1]);
+    assert.deepEqual([...new Set(versions)],[current]);
+  }
+  assert.ok(sw.includes('cache.match("index.html?v='+current+'")'));
+});
+
 test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班存檔與靜音', {timeout:120000}, async t=>{
   const root=path.resolve(__dirname,'..');
   const mime={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
