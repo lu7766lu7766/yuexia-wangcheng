@@ -129,7 +129,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     until(() => s.dash?.phase === 2);
     const ghosts = s.fxGhosts.filter(g => g.active).length;
     until(() => !s.dash);
-    return [cd === start + 800, h.x, ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel];
+    return [cd === start + 900, h.x, ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel];
   });
   assert.deepEqual(first, [true,396,2,0,true,'閃避冷卻中']);
   await p.locator('#tDash').tap();
@@ -201,7 +201,7 @@ test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍�
     [true,true,-1,true,470,0,'人'],0]);
 });
 
-test('起手即免傷，200 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
+test('起手即免傷，240 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(async () => {
     const {s,h,b,frame,until,tap} = driver;
@@ -214,6 +214,10 @@ test('起手即免傷，200 ms 可受傷，受傷硬直無法閃避，原保護�
     hits.push(damage());
     frame(start + 200 - s.time.now);
     hits.push(damage());
+    frame(start + 239 - s.time.now);
+    hits.push(damage());
+    frame(start + 240 - s.time.now);
+    hits.push(damage());
     const ended = !s.dash;
     const protection = s.invulnUntil;
     if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume', resolve));
@@ -225,9 +229,9 @@ test('起手即免傷，200 ms 可受傷，受傷硬直無法閃避，原保護�
     const stunned = [b.blocked.down, s.time.now < s.hurtUntil, s.dash];
     until(() => s.time.now >= s.hurtUntil);
     tap();
-    return [hits,cd === start + 800,ended,stunned,!!s.dash,protection === start + 200 + 900,s.invulnUntil === protection];
+    return [hits,cd === start + 900,ended,stunned,!!s.dash,protection === start + 240 + 900,s.invulnUntil === protection];
   });
-  assert.deepEqual(result, [[0,0,8],true,true,[true,true,null],true,true,true]);
+  assert.deepEqual(result, [[0,0,0,0,8],true,true,[true,true,null],true,true,true]);
 });
 
 test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可通行', {timeout: 90000}, async t => {

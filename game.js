@@ -1552,7 +1552,7 @@ const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fence
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
 const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
 /* 每段 12 個 240 Hz 物理步，起手／40 + 36 + 20 px／收勢。 */
-const DASH={phaseSteps:12,speeds:[0,800,720,400,0],cooldown:800,invulnerable:200,buffer:120};
+const DASH={phaseSteps:12,speeds:[0,800,720,400,0],cooldown:900,invulnerable:240,buffer:120};
 /* 挑選各職業步態中的蓄步、跨步與支撐姿勢，全程沿用同一組身高和靴底校準。 */
 const DASH_FRAMES={
   "builder-m":[1,0,2,4,5],"builder-f":[1,0,2,4,5],
@@ -3261,8 +3261,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           const revision=this.calmRevision;
           this.time.delayedCall(210, () => {
             if (revision===this.calmRevision && m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
-                Math.abs(this.hero.body.center.y-m.body.center.y)<92)
+                Math.abs(this.hero.body.center.y-m.body.center.y)<92){
+              /* Phaser 計時器早於場景 update。命中這一幀已收到的閃避要先判，仍受冷卻與攻擊鎖限制。 */
+              this.readDashInput();
               this.hurtHero(8, m.x);
+            }
           });
         }
       } else if (adx < 340) {
