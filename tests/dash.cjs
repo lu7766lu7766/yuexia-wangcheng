@@ -209,6 +209,25 @@ test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍�
     [true,true,-1,true,470,0,'人'],0]);
 });
 
+test('收招後連段寬限內閃避會取消已排隊的下一擊', {timeout:90000}, async t => {
+  const p = await game(t,false,'builder'); // 建城師收招後仍有 90 ms 武器冷卻
+  const trace = await p.evaluate(() => {
+    const {s,frame,until,tap} = driver;
+    until(() => s.time.now >= s.weapon().cd);
+    s.attack();
+    frame(s.comboStageEnd-s.time.now+1);
+    s.attack();
+    const queued = [s.time.now<s.comboGraceUntil,s.comboQueued,s.atkBufferUntil>s.time.now];
+    tap();
+    const cancelled = [!!s.dash,s.comboQueued,s.atkBufferUntil];
+    until(() => !s.dash && s.time.now>s.comboGraceUntil);
+    const attacks = s.atkSeq;
+    s.attack();
+    return [queued,cancelled,attacks,s.comboStage];
+  });
+  assert.deepEqual(trace,[[true,true,true],[true,false,0],1,0]);
+});
+
 test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除閃避提示', {timeout:90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(() => {
