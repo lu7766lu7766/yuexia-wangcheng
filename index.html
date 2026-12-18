@@ -193,7 +193,7 @@ if ("serviceWorker" in navigator) {
 <div class="card" id="charCard"><h2 id="charTitle"></h2>
 <nav class="main-tabs" aria-label="課程面板頁籤">
 <button data-main-tab="map" onclick="showMap()">地圖</button>
-<button data-main-tab="boss" onclick="showBoss()">Boss</button>
+<button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
 <button data-main-tab="tools" onclick="openTools('tools')">命運骰／EXP</button>
 <button data-main-tab="equip" onclick="openTools('equip')">裝備・遺物</button>
 </nav>
@@ -225,18 +225,30 @@ if ("serviceWorker" in navigator) {
 <button data-tools-tab="relics" onclick="toolsTab('relics')">遺物・升級（老師）</button>
 </nav>
 <div class="tools-pane" data-tools-pane="dice">
-<div class="card dice-card"><h3>命運骰</h3><p class="big dice-out" id="diceOut">？</p>
-<button onclick="rollDice()">擲骰點人</button>
-<button onclick="summon()">召喚援軍</button>
-<button onclick="skipCard()">跳過卡</button>
-<p class="small">本堂不重複；被點到可回答、召喚援軍或用跳過卡。</p></div></div>
+<div class="card dice-card">
+ <p class="big dice-out" id="diceOut">？</p>
+ <div class="dice-controls">
+  <button class="primary" onclick="rollDice()">擲骰點人</button>
+  <button onclick="summon()">召喚援軍</button>
+  <button onclick="skipCard()">跳過卡</button>
+  <button onclick="newLesson()">新的一堂</button>
+ </div>
+ <div id="allyForm" class="hidden">
+  <label>援軍座號 <input id="allySeat" type="number" inputmode="numeric"></label>
+  <button id="allyConfirm" onclick="confirmAlly()">兩人各 +2</button>
+ </div>
+ <div id="diceNote" role="status">先擲骰，再選擇回答、援軍或跳過。</div>
+</div></div>
 <div class="tools-pane hidden" data-tools-pane="exp">
 <div class="card"><h3>EXP 發放</h3>
-座號 <input id="expSeat" type="number" style="width:90px"><br>
+<label>座號 <input id="expSeat" type="number" style="width:90px"></label><div class="dice-controls">
 <button onclick="addExp(2,'開口回答')">開口 +2</button>
 <button onclick="addExp(1,'說出理由')">理由 +1</button>
 <button onclick="addExp(1,'表態')">表態 +1</button>
 <button onclick="addExp(2,'召喚援軍')">援軍 +2</button>
+<button onclick="addExp(2,'冒險日誌')">日誌 +2</button>
+<button onclick="addExp(2,'挑戰完成')">挑戰 +2</button></div>
+<div id="expFeedback" role="status"></div><div class="small">本堂首次開口另加 1，每人每堂上限 10 EXP。</div>
 <div class="bar exp-bar tools-exp" role="progressbar" aria-label="全班經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <div id="expLog" class="small"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="clues">

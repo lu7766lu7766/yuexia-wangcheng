@@ -1,0 +1,81 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function classroom(t, query = '') {
+  const browser = await chromium.launch({channel: 'chrome'});
+  t.after(() => browser.close());
+  const page = await browser.newPage({serviceWorkers: 'block'});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
+  });
+  await page.goto('http://localhost/' + query);
+  await page.waitForFunction(() => preloadState.done);
+  t.after(() => assert.deepEqual(errors, []));
+  return page;
+}
+
+test('課堂封印不可繞過五房，獎勵不記到學生，匯入後不重領', async t => {
+  const p = await classroom(t);
+  assert.deepEqual(await p.evaluate(() => {
+    showMap();showBoss();bossHit(10,'測試');bossSubmit();
+    return [$('bossTab').disabled, $('view-boss').classList.contains('hidden'), S.boss, S.bossSubmit];
+  }), [true,true,100,null]);
+  assert.deepEqual(await p.evaluate(() => {
+    endBattle({kills:2, bossDown:true, hearts:0, reason:'測試'});
+    return [S.log, S.exp, S.moonShards];
+  }), [[],{},2]);
+  await p.evaluate(() => {
+    for (const room of ROOMS) {openRoom(room.id);finishRoom(false)}
+    showBoss();bossHit(10,'全班');bossSubmit();
+    $('clueIn').value = '<b>猜測</b> | "甲,乙"';addClue();
+  });
+  const state = () => p.evaluate(() => [S.boss,hasSeal(),S.moonShards,S.lit.length,S.equipment.length,S.clues,$('clues').childElementCount]);
+  const expected = [0,true,10,5,5,['<b>猜測</b> | "甲,乙"'],0];
+  assert.deepEqual(await state(),expected);
+  const [file] = await Promise.all([p.waitForEvent('download'),p.evaluate(() => exportCSV())]);
+  await p.evaluate(() => {localStorage.clear();localStorage.setItem('wangcheng-muted','1')});
+  await p.reload();
+  await p.setInputFiles('#csvFile',await file.path());
+  await p.waitForFunction(() => S.bossSubmit?.done);
+  assert.deepEqual(await state(),expected);
+  await p.evaluate(() => {bossUndoSubmit();bossSubmit()});
+  assert.deepEqual(await state(),expected);
+  assert.equal(await p.evaluate(() => muted),true);
+});
+
+test('分班、首次開口、上限、援軍、跳過卡和本堂抽籤', async t => {
+  const p = await classroom(t);
+  const result=await p.evaluate(() => {
+    startGameWithoutScene();
+    function startGameWithoutScene(){
+      enterExplore=()=>{};
+      $('cls').value='甲';$('seatMin').value=3;$('seatMax').value=4;startGame();
+    }
+    openRoom('pro-01');rollDice();
+    const n=rolledSeat,other=7-n;
+    summon();$('allySeat').value=n;confirmAlly();
+    const invalid=S.log.length;
+    $('allySeat').value=other;confirmAlly();confirmAlly();
+    const granted=[S.exp[n],S.exp[other],S.log.length];
+    rollDice();skipCard();rollDice();
+    const exhausted=[S.used.length,rolledSeat];
+    newLesson();$('expSeat').value=n;addExp(2,'開口回答');
+    const first=S.exp[n];
+    for(let i=0;i<6;i++)addExp(2,'開口回答');
+    $('expSeat').value=99;addExp(1,'表態');
+    const total=S.exp[n];
+    $('cls').value='乙';$('seatMin').value=11;$('seatMax').value=20;startGame();
+    return {invalid,granted,exhausted,first,total,
+      logs:S.classes['甲'].log.map(row=>row[5]),skipped:S.classes['甲'].skipped.length,
+      classA:[S.classes['甲'].seatMin,S.classes['甲'].seatMax],classB:[S.seatMin,S.seatMax,S.exp,S.used,currentRoom]};
+  });
+  assert.deepEqual(result,{invalid:0,granted:[2,2,2],exhausted:[2,null],first:5,total:12,
+    logs:[2,2,3,2,2,2,1],skipped:1,classA:[3,4],classB:[11,20,{},[],null]});
+});

@@ -2048,3 +2048,27 @@ body[data-input="touch"] .touch{display:block}
  .title-menu button:last-child{grid-column:1/-1}
 }
 @media(pointer:coarse){.title-tools{display:none!important}}
+
+/* 課堂工具保留骰面給座號，結果另列，完整紀錄可上下捲動。 */
+#view-tools .tools-pane{align-items:center;justify-content:safe center;overflow-y:auto}
+#view-tools .tools-pane>.card{height:auto;max-height:none;flex:none;width:min(920px,98%);text-align:center}
+#view-tools .dice-card{display:grid;justify-items:center;gap:10px}
+#view-tools #diceOut{font-size:clamp(22px,3.5dvh,38px);margin:0}
+#allySeat{width:5em}
+#expFeedback,#diceNote{color:#ffe59a;font-weight:700}
+#expFeedback:empty{display:none}
+#expLog,#clues{overflow-y:auto;overflow-wrap:anywhere}
+#clues{max-height:28dvh}
+.dice-controls{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.dice-controls button{margin:0}
+#bossTab:disabled{opacity:.77;cursor:default}
+#view-map .room.locked{opacity:1;filter:none;background:#0d1229ed}
+#view-map .room.locked b,#view-map .room.locked .small{color:#c9cee2}
+#view-map .room.locked svg{opacity:.7}
+@media(max-height:520px){
+ #view-tools .dice-card{grid-template-columns:100px 1fr;gap:5px}
+ #view-tools #diceOut{grid-row:1/4;height:90px;width:96px}
+ .dice-controls{gap:2px}
+ #allySeat{min-height:38px}
+ #diceNote,#expFeedback{font-size:15px}
+}
