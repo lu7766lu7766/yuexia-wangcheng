@@ -131,6 +131,48 @@ test('v32 分班與更早單班存檔的 24 EXP 全留在歷史，同日舊紀�
   }
 });
 
+test('損壞的分班欄位可重新開啟、抽籤計分及切班，保留其他進度',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  const valid=['2026-12-18','205','5','城門','開口回答',3];
+  const classes={
+    203:{log:null,used:null,exp:{5:7},lit:['pro-01'],seatMin:5,seatMax:5,lessonFrom:1,
+      clues:{},skipped:'錯',equipment:false,relics:[],relicOverride:'錯',relicLevels:{wolf:'錯'},shardsCollected:1},
+    204:{log:{},used:'5',exp:[],lit:null,seatMin:-1,seatMax:5000,boss:'錯',moonShards:null,bossSubmit:'錯'},
+    205:{log:[null,valid,null],lessonFrom:1,used:[5],exp:{5:3},equipment:[null]},
+    206:null
+  };
+  await p.evaluate(classes=>localStorage.setItem('wangcheng',JSON.stringify({cls:'203',started:true,classes})),classes);
+  await p.reload();
+  await p.click('#btnContinue');
+  await p.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
+  assert.deepEqual(await p.evaluate(()=>{
+    showMap();renderRelicPanel();rollDice();skipCard();
+    return [S.log,S.used,S.lit,S.equipment,S.clues,S.shardsCollected,relicLevel('wolf'),classState('203').skipped];
+  }),[[],[5],['pro-01'],[],[],[],1,[5]]);
+  assert.deepEqual(await speak(p),[10,'5 號 +3 EXP（含首答 +1）']);
+  assert.deepEqual(await p.evaluate(()=>{
+    $('cls').value='206';$('cls').dispatchEvent(new Event('change'));
+    applyClass('204');
+    return [S.log,S.used,S.exp,S.lit,S.seatMin,S.seatMax,S.boss,S.moonShards,S.bossSubmit,S.classes[206].used];
+  }),[[],[],{},[],1,40,100,0,null,[]]);
+  assert.deepEqual(await p.evaluate(()=>{
+    const c=applyClass('205');
+    return [c.lessonFrom,S.log,S.used,S.equipment];
+  }),[0,[valid],[5],[]]);
+  assert.deepEqual(await speak(p),[5,'5 號 +2 EXP']);
+  assert.deepEqual(await p.evaluate(()=>[S.classes[203].exp,S.classes[203].lit]),[{5:10},['pro-01']]);
+});
+
+test('無法解析的本機 JSON 仍可進入標題且不立即覆寫原始內容',async t=>{
+  const p=await classroom(t);
+  await p.evaluate(()=>localStorage.setItem('wangcheng','{'));
+  const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.reload()]);
+  assert.match(dialog.message(),/無法讀取本機存檔/);
+  await p.waitForFunction(()=>preloadState.done);
+  assert.equal(await p.isVisible('#scr-title'),true);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('wangcheng')),'{');
+});
+
 test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同堂上限',async t=>{
   const p=await classroom(t,'',afterMidnight);
   const rows='日期,班級,座號,房間,事件,EXP\n'+'2026-12-18,203,5,城門,開口回答,2\n'.repeat(6);

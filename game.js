@@ -104,9 +104,13 @@ function checkRelicUnlocks(announce){
 function grantMoonShards(n,why){
  if(!n)return;S.moonShards=(S.moonShards||0)+n;save();renderRelicPanel();
  setMsg("取得月光碎片 ×"+n+"（"+why+"），目前 "+S.moonShards+" 枚；3 枚可升一階遺物。")}
-let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
+function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)}
+let S;
+try{S=JSON.parse(localStorage.getItem("wangcheng")||"null")}
+catch{alert("無法讀取本機存檔。請先備份原始資料，再開新局或匯入 CSV，以免覆蓋進度。")}
+if(!isRecord(S))S={job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
 if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：機關師 sprite 代號 mechanic */
-if(!JOBS[S.job])S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
+if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
 function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
@@ -127,16 +131,37 @@ function ensureLesson(c,day){
  // 舊版沒有起點，連今天的舊紀錄也只能視為歷史。不可用預設 0 混同第一堂。
  beginLesson(c,day);return true;
 }
-function classState(cls){cls=String(cls||"112");if(!S.classes)S.classes={};
- if(!Object.hasOwn(S.classes,cls))Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
+function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classes={};
+ if(!Object.hasOwn(S.classes,cls)||!isRecord(S.classes[cls]))
+  Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
- for(const k in b)if(c[k]===undefined)c[k]=b[k];
- ["relics","relicOverride","relicLevels"].forEach(k=>{if(!c[k]||typeof c[k]!=="object")c[k]=b[k];
-  for(const kk in b[k])if(c[k][kk]===undefined)c[k][kk]=b[k][kk]});
- if(!Array.isArray(c.shardsCollected))c.shardsCollected=[];
- c.moonShards=Math.max(0,+c.moonShards||0);
+ for(const k of ["log","used","skipped","lit","clues","equipment","shardsCollected"])
+  if(!Array.isArray(c[k]))c[k]=b[k];
+ for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
+ for(const key of Object.keys(RELICS)){
+  if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
+  if(typeof c.relicOverride[key]!=="boolean")c.relicOverride[key]=null;
+  if(![1,2,3].includes(c.relicLevels[key]))c.relicLevels[key]=1;
+ }
+ c.seatMin??=b.seatMin;c.seatMax??=b.seatMax;
+ if(!seatRangeValid(c.seatMin,c.seatMax)){c.seatMin=b.seatMin;c.seatMax=b.seatMax}
+ if(!Number.isFinite(c.boss)||c.boss<0||c.boss>100)c.boss=b.boss;
+ if(!isRecord(c.bossSubmit))c.bossSubmit=null;
+ c.bossShardGranted=c.bossShardGranted===true;
+ if(typeof c.moonShards==="string")c.moonShards=Number(c.moonShards);
+ if(!Number.isFinite(c.moonShards)||c.moonShards<0)c.moonShards=0;
  return c}
 function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cls);
+ // 只在載入班級時檢查明細。略過壞列時同步調整起點，避免把本堂紀錄移到歷史。
+ const from=c.lessonFrom;
+ if(c.log.some(row=>!Array.isArray(row)||row.length<6)){
+  c.log=c.log.filter((row,i)=>{
+   if(Array.isArray(row)&&row.length>=6)return true;
+   if(Number.isSafeInteger(from)&&i<from)c.lessonFrom--;
+   return false;
+  });
+ }
+ if(c.equipment.some(it=>!isRecord(it)))c.equipment=c.equipment.filter(isRecord);
  ensureLesson(c,localDay());
  S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
@@ -152,7 +177,7 @@ function syncClass(){const c=classState(S.cls);
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
  c.relicLevels=S.relicLevels||c.relicLevels;c.moonShards=S.moonShards||0;
  c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted}
-if(!S.classes){const legacy=blankClass();
+if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.lit=S.lit||[];legacy.exp=S.exp||{};legacy.log=S.log||[];legacy.clues=S.clues||[];
  legacy.bossSubmit=S.bossSubmit||null;legacy.bossShardGranted=!!S.bossShardGranted;
  legacy.boss=S.boss==null?100:S.boss;legacy.used=S.used||[];
@@ -160,7 +185,7 @@ if(!S.classes){const legacy=blankClass();
  if(S.relics)legacy.relics=S.relics;if(S.relicOverride)legacy.relicOverride=S.relicOverride;
  if(S.relicLevels)legacy.relicLevels=S.relicLevels;legacy.moonShards=S.moonShards||0;
  legacy.shardsCollected=S.shardsCollected||[];legacy.bossShardGranted=!!S.bossShardGranted;
- S.classes={};S.classes[String(S.cls||"112")]=legacy}
+ S.classes={[String(S.cls||"112")]:legacy}}
 S.calmMode=!!S.calmMode;
 function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
@@ -628,7 +653,7 @@ function seatRangeValid(min,max){return Number.isSafeInteger(min)&&Number.isSafe
 $("cls").addEventListener("change",()=>{
  const cls=$("cls").value.trim();
  if(Object.hasOwn(S.classes,cls)){
-  $("seatMin").value=S.classes[cls].seatMin;$("seatMax").value=S.classes[cls].seatMax;
+  const c=classState(cls);$("seatMin").value=c.seatMin;$("seatMax").value=c.seatMax;
  }
 });
 function startGame(){
