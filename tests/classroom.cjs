@@ -79,3 +79,34 @@ test('分班、首次開口、上限、援軍、跳過卡和本堂抽籤', async
   assert.deepEqual(result,{invalid:0,granted:[2,2,2],exhausted:[2,null],first:5,total:12,
     logs:[2,2,3,2,2,2,1],skipped:1,classA:[3,4],classB:[11,20,{},[],null]});
 });
+
+test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台', async t => {
+  const p = await classroom(t);
+  await p.evaluate(() => { S.tutorialDone=true;startGame() });
+  await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
+  const ram = await p.evaluate(() => {
+    const s=battleScene;
+    for(const key of ['wolf','bat','mist'])teacherRelic(key,'grant');
+    const m=s.mobs.getChildren()[0];
+    m.setPosition(s.hero.x+140,GROUND_Y-64);m.body.updateFromGameObject();
+    const before=m.getData('hp');
+    s.transform('狼');
+    s.update(s.autoForm.until+1,500);
+    const delta=before-m.getData('hp');
+    s.transformCdUntilByForm['狼']=0;
+    teleportHero(3850,'');s.transform('狼');s.update(s.autoForm.until+1,500);
+    return [delta,s.hero.x<DEMO.fenceX-38];
+  });
+  assert.deepEqual(ram,[8,true]);
+  await p.evaluate(() => {
+    toggleCalm();teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
+  });
+  await p.keyboard.press('1');
+  await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3780);
+  await p.keyboard.press('3');
+  await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3990);
+  await p.keyboard.press('2');
+  await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.body.blocked.down&&
+    Math.abs(battleScene.hero.body.bottom-DEMO.platform.top)<1);
+  assert.equal(await p.evaluate(() => S.shardsCollected.includes('demo-platform') || battleScene.hero.x>=4150), true);
+});

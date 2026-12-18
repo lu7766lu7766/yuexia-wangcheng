@@ -133,6 +133,7 @@ if ("serviceWorker" in navigator) {
   <span id="gameHud" class="small"></span>
   <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom">長廊</b><span id="hudGoal">目標：探索房間</span><span id="gameTimer">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues">線索 0</span></span>
   <span>
+   <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
    <button id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
    <button onclick="openTools('map')">地圖</button>

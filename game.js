@@ -671,13 +671,16 @@ function upgradeRelic(key){
  playSfx("reveal");
  setMsg(RELICS[key].name+" 升級 Lv"+(lv+1)+"："+RELICS[key].tiers[lv].desc+"（消耗 "+UPGRADE_COST+" 碎片，剩 "+S.moonShards+"）");
 }
-function teleportDemo(){teleportHero(3420,"變身示範區：斷橋（狼）→ 鐵柵欄（霧）→ 高台（蝠）。遺物未解鎖可先在老師面板補發試玩。")}
+function teleportDemo(){teleportHero(DEMO.bridgeCheckpoint,"示範區 · 向右依序使用狼、霧、蝠，缺少的遺物可由老師補發。")}
 function teleportGate(){teleportHero(300,"回到城門口。")}
 function teleportHero(x,msg){
  S.posX=x;save();
  if(battleScene&&battleScene.hero&&battleActive){
+  if(battleScene.autoForm)battleScene.revertForm("teacher");
+  battleScene.face=1;
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
+  battleScene.cameras.main.centerOn(x,GROUND_Y);
   closeTools();}
  setMsg(msg);
 }
@@ -1119,6 +1122,9 @@ function startBattle(){
 }
 function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
 function tryEnterDoor(){if(battleScene&&battleActive)battleScene.tryEnterDoor()}
+function finishBonus(){
+ if(battleScene?.mode==="battle"&&!battleScene.dead&&canResumeExplore())battleScene.finish("提前返回");
+}
 function endBattle(result){
   resetBattleInput();
   if(result){
@@ -1615,6 +1621,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     });
     this.fxInit();
+    // 首擊前逐批補足常用的命中粒子，未用到的槽不參與更新或繪製。
+    this.time.addEvent({delay:50,repeat:5,callback:()=>{
+      for(let i=0;i<3&&this.fxParts.length<18;i++){
+        this.fxParts.push({active:false,spr:this.add.sprite(0,0,"fx-particle",0).setActive(false).setVisible(false)});
+      }
+    }});
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
@@ -1651,6 +1663,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     this.mode=this.cfg.mode||"explore";
+    $("leaveBattle").classList.toggle("hidden",this.mode!=="battle");
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
     this.calmRevision=0;
@@ -1843,10 +1856,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       stroke:"#000",strokeThickness:4,backgroundColor:"#000000aa",padding:{x:12,y:7},
       align:"center",wordWrap:{width:300}}).setOrigin(.5).setDepth(8);
     this.demoSigns=[];const sign2=(x,y,txt)=>{const t=sign(x,y,txt);this.demoSigns.push(t);return t};
-    sign2(DEMO.x+40,300,"變身示範區（選修）\n斷橋→柵欄→高台\n遺物未解鎖：老師面板可補發");
-    sign2(DEMO.bridgeCheckpoint+30,GROUND_Y-150,"斷橋：狼疾行跳躍\n或蝠飛越（掉下不扣血）");
-    sign2(fx,GROUND_Y-fh-64,"鐵柵欄：霧可穿過\n蝠可飛越");
-    sign2((pf.x1+pf.x2)/2,pf.top-96,"高台：蝠飛上去\n（高度上限 320 起）");
+    sign2((gx1+gx2)/2,240,"斷橋 · 狼衝\n在橋頭起步，掉落不扣血");
+    sign2(fx,GROUND_Y-fh-42,"鐵柵 · 霧穿");
+    sign2(pf.x1+42,pf.top-52,"高台 · 蝠升");
     /* 月光碎片拾取（分班記錄，拾過不再生） */
     this.shardPickups=[
       {id:"demo-bridge",x:3860,y:GROUND_Y-48},
@@ -1877,19 +1889,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   tutMsg(){
     const el=$("tutorialMsg"); if(!el)return;
     if(this.mode==="battle"){
-      el.textContent=S.calmMode?"平靜模式開啟：戰鬥怪物暫停，計時繼續。":"戰鬥獎勵：限時3分鐘，打石像鬼與盡頭的迷途信使！";return}
+      el.textContent=S.calmMode?"平靜模式開啟：戰鬥怪物暫停，計時繼續。":"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。";return}
     if(!this.practicing){
       const direction=isDesktop()?"按 ↑":"搖桿上推";
       el.textContent=(S.calmMode?"平靜模式：":"")+"沿長廊往右探索，走到門口"+direction+"進房間答題。";return}
+    const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
     const steps=isDesktop()?["練習戰鬥 1/5：按 ← → 方向鍵移動",
       "練習戰鬥 2/5：按空白鍵跳躍",
       "練習戰鬥 3/5：按 Z 攻擊，揮揮看武器",
-      "練習戰鬥 4/5：按 1 借用疾行獸印變身狼（同鍵再按變回）",
+      "練習戰鬥 4/5：按 1 變狼，"+wolfTip,
       "練習戰鬥 5/5：打倒前方的石像鬼！"]
      :["練習戰鬥 1/5：推動左下搖桿移動",
       "練習戰鬥 2/5：按「跳躍」鍵跳",
       "練習戰鬥 3/5：按「攻擊」鍵，揮揮看武器",
-      "練習戰鬥 4/5：按「狼」借用疾行獸印變身（同鍵再按變回）",
+      "練習戰鬥 4/5：按「狼」衝刺，"+wolfTip,
       "練習戰鬥 5/5：打倒前方的石像鬼！"];
     el.textContent=steps[Math.min(this.tutStep,4)];
   }
@@ -1917,7 +1930,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   tryEnterDoor(){
-    if(this.ended||this.dead||this.form==="蝙蝠"||!canResumeExplore()||this.scene.isPaused())return;
+    if(this.ended||this.dead||this.form==="蝙蝠"||!canResumeExplore()||this.scene.isPaused()||this.mode==="battle")return;
     if(this.practicing){$("tutorialMsg").textContent="先完成練習戰鬥，打倒石像鬼後城門才開啟！";return}
     if(!this.nearDoor){setMsg(isDesktop()?"附近沒有門，沿長廊走到房間門口再按上。":"附近沒有門，沿長廊走到房間門口再搖桿上推。");return}
     const u=roomUnlock(this.nearDoor.id);
@@ -2327,7 +2340,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(now<cdUntil){
       setMsg(f+"冷卻中，還要 "+Math.ceil((cdUntil-now)/1000)+" 秒（其他形態可連招）。");
       updateSkillUI();return}
-    if(!chained&&now-this.lastTransformAt<180)return; /* 防連點誤觸；連招不受限 */
+    if(S.transformMode==="manual"&&now-this.lastTransformAt<180)return; /* 防連點誤觸；連招不受限 */
     const st=relicStats(key);
     if(this.mana<st.entry){
       setMsg("魔力不足：變身"+f+"需要 "+st.entry+" 魔力（目前 "+Math.floor(this.mana)+"）。");
@@ -2394,6 +2407,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           this.fxGhost(.28-i*.08,170)}}));
         this.fxDust(this.hero.x-autoDone.face*30,this.hero.y+3,1,.38);}}
     this.lastTransformAt=now;
+    if(autoDone&&this.practicing)this.tutMsg();
     if(reason==="mana")setMsg("魔力耗盡，變回人形（變身冷卻 3 秒，人形回復 25/s）。");
     else if(reason==="toggle")setMsg("變回人形。");
     /* v24 auto 結束不跳「變回人形」提示，避免誤觸感 */
@@ -2641,12 +2655,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   /* v23 狼高速衝撞：速度夠快撞到怪造成衝撞傷害（依階），每怪有冷卻不連刷 */
-  wolfRamCheck(time){
-    if(this.form!=="狼"||Math.abs(this.hero.body.velocity.x)<320)return;
-    const st=relicStats("wolf"),face=Math.sign(this.hero.body.velocity.x)||this.face;
+  wolfRamCheck(time,fromX=this.hero.x){
+    if(this.form!=="狼"||(!this.autoForm&&Math.abs(this.hero.body.velocity.x)<320))return;
+    // 一鍵位移由軌跡指定，物理速度為零。檢查這一幀實際走過的整段。
+    const st=relicStats("wolf"),face=this.autoForm?.face||Math.sign(this.hero.body.velocity.x)||this.face;
+    const distance=x=>Math.max(Math.min(fromX,this.hero.x)-x,x-Math.max(fromX,this.hero.x),0);
     this.mobs.getChildren().forEach(m=>{
       if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
-      if(Math.abs(m.x-this.hero.x)<62&&Math.abs(m.body.center.y-this.hero.body.center.y)<72){
+      if(distance(m.x)<62&&Math.abs(m.body.center.y-this.hero.body.center.y)<72){
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
           speed:[90,300],grav:300,colors:[0xaeb8dd,0xf3d27a]});
@@ -2655,7 +2671,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }});
     if(this.boss?.body.enable&&
        time>=(this.boss.getData("ramUntil")||0)&&
-       Math.abs(this.boss.x-this.hero.x)<78&&
+       distance(this.boss.x)<78&&
        Math.abs(this.boss.body.center.y-this.hero.body.center.y)<110){
       this.boss.setData("ramUntil",time+st.ramCd);
       this.damageBoss(st.ramDmg,face,false);
@@ -2776,11 +2792,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
     if (this.dead) return;
     for(const d of this.doorSprites){const vx=d.x-cam.scrollX;const vis=vx>-100&&vx<1270; /* v27 門在畫面邊緣不提早消失/缺角 */
-      const labelVis=vx>190&&vx<980; /* v28 右緣/左上半截門牌隱藏 */
+      const labelVis=this.mode!=="battle"&&vx>190&&vx<980; /* v28 右緣/左上半截門牌隱藏 */
       if(d.label)d.label.setVisible(labelVis);if(d.sub)d.sub.setVisible(labelVis);
       if(d.dm)d.dm.setVisible(vis);if(d.glow)d.glow.setVisible(vis)}
-    if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>230&&vx<940)}); /* v28 示範牌半截字隱藏 */
-    this.nearDoor=this.doorSprites.find(d=>Math.abs(d.x-this.hero.x)<62)||null;
+    if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>t.width/2+6&&vx<1164-t.width/2)}); /* v28 示範牌半截字隱藏 */
+    this.nearDoor=this.mode==="battle"?null:this.doorSprites.find(d=>Math.abs(d.x-this.hero.x)<62)||null;
     const doorNear=!!(this.nearDoor&&!this.practicing);
     if(doorNear){
       const nm=this.nearDoor.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===this.nearDoor.id).name;
@@ -2830,7 +2846,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateAttacks(time);
     if(this.comboStage>=0&&time>this.comboGraceUntil&&time>this.comboStageEnd){
       this.comboStage=-1;this.comboQueued=false;}
-    this.wolfRamCheck(time);
+    if(!this.autoForm)this.wolfRamCheck(time);
     this.collectShards();
 
     if(onFloor)this.coyoteUntil=time+110;
@@ -2843,21 +2859,27 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* ===== 形態移動 ===== */
     this.batRising=false;
     if(this.autoForm){
-      const af=this.autoForm,elapsed=time-af.start;
-      if(time>=af.until){this.revertForm("auto")}
-      else{
-        this.face=af.face;
-        const pr=Math.min(1,elapsed/Math.max(1,af.until-af.start)),ease=1-Math.pow(1-pr,2);
-        /* v24 位置插值：低幀率也保證衝280/升130+150/穿210距離 */
-        if(af.form==="狼")this.hero.setPosition(af.startX+af.face*280*ease,af.startY);
-        else if(af.form==="蝙蝠"){this.hero.body.setAllowGravity(false);
-          this.hero.setPosition(af.startX+af.face*130*ease,
-            af.startY-150*Math.sin(Math.min(1,pr*1.15)*Math.PI*.72));this.batRising=pr<.5}
-        else if(af.form==="霧"){this.hero.body.setAllowGravity(false);
-          this.hero.setPosition(af.startX+af.face*210*ease,af.startY)}
-        this.hero.setVelocity(0,0);this.syncHeroBody();
-        this.playFormAnim(); /* v25 升空/衝刺/穿牆全程渲染形態幀，不被lockUntil擋 */
-      }
+      const af=this.autoForm,pr=Phaser.Math.Clamp((time-af.start)/(af.until-af.start),0,1);
+      const ease=1-(1-pr)**2,fromX=this.hero.x;
+      this.face=af.face;
+      if(af.form==="狼"){
+        let x=af.startX+af.face*280*ease;
+        // 自動移動也要守住柵欄，不讓低幀率下的狼穿牆。
+        if(af.startY>GROUND_Y-DEMO.fenceH&&(DEMO.fenceX-af.startX)*af.face>0){
+          const stop=DEMO.fenceX-af.face*(18+FORM_BODY["狼"].w/2);
+          x=af.face>0?Math.min(x,Math.max(af.startX,stop)):Math.max(x,Math.min(af.startX,stop));
+        }
+        this.hero.setPosition(x,af.startY);
+      }else if(af.form==="蝙蝠"){
+        // 最高點受遺物限制，收勢仍高於 260px 台面，讓物理系統接手落地。
+        const lift=Math.max(0,af.startY-(GROUND_Y-fst.cap));
+        this.hero.setPosition(af.startX+af.face*170*ease,af.startY-lift*Math.sin(pr*Math.PI*.62));
+        this.batRising=pr<.5/.62;
+      }else this.hero.setPosition(af.startX+af.face*210*ease,af.startY);
+      this.hero.setVelocity(0,0);this.syncHeroBody();
+      if(af.form==="狼")this.wolfRamCheck(time,fromX);
+      if(pr>=1)this.revertForm("auto");
+      else this.playFormAnim();
     }
     if (!this.autoForm && this.form === "蝙蝠") {
       /* 關重力直接控速：上=上升、下=下降、放開=滑翔緩降；高度上限依階（320起） */
@@ -3023,7 +3045,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 手感優化：textContent 同值也會重建文字節點；改為變動才寫 */
     const put=(key,el,txt)=>{if(el&&cache[key]!==txt){cache[key]=txt;el.textContent=txt}};
     put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
-    put("goal",goalEl,this.practicing?"目標：完成練習戰鬥":
+    put("goal",goalEl,this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：完成練習戰鬥":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":
       S.calmMode?"目標：平靜探索（無怪）":
       "目標：點亮 "+S.lit.length+"/5 房"+(S.lit.length>=5?"，挑戰 Boss":""));
