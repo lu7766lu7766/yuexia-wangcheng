@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="34";
+const GAME_VERSION="35";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1975,7 +1975,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const missNote = missN ?
       "（" + missN + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
-      Math.round(st.crit * 100) + "%。"+(isDesktop()?"方向鍵移動・空白跳・Z 攻擊・↑ 進門・1/2/3 變身":"左手搖桿移動・右手攻擊・跳躍鍵跳・搖桿上推進門")+"；打破燭台掉愛心。" + missNote);
+      Math.round(st.crit * 100) + "%。"+(isDesktop()?"方向鍵移動・空白跳・Z 攻擊・X 閃避・↑ 進門・1/2/3 變身":"左手搖桿移動・右手閃避・跳躍・攻擊・搖桿上推進門")+"；打破燭台掉愛心。" + missNote);
     checkRelicUnlocks(false);this.applyCalm();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
   }
@@ -2066,12 +2066,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       "練習戰鬥 2/5：按空白鍵跳躍",
       "練習戰鬥 3/5：按 Z 攻擊，揮揮看武器",
       "練習戰鬥 4/5：按 1 變狼，"+wolfTip,
-      "練習戰鬥 5/5：打倒前方的石像鬼！"]
+      "練習戰鬥 5/5：打倒石像鬼！可按 X 往前閃"]
      :["練習戰鬥 1/5：推動左下搖桿移動",
       "練習戰鬥 2/5：按「跳躍」鍵跳",
       "練習戰鬥 3/5：按「攻擊」鍵，揮揮看武器",
       "練習戰鬥 4/5：按「狼」衝刺，"+wolfTip,
-      "練習戰鬥 5/5：打倒前方的石像鬼！"];
+      "練習戰鬥 5/5：打倒石像鬼！可按「閃避」往前閃"];
     el.textContent=steps[Math.min(this.tutStep,4)];
   }
   tutAdvance(step){if(this.practicing&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
