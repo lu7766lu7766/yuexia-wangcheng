@@ -999,16 +999,34 @@ function parseCSV(t){const rows=[];let row=[],cell="",q=false;
   else if(ch==="\n"){row.push(cell);rows.push(row);row=[];cell=""}
   else if(ch!=="\r")cell+=ch}
  if(cell||row.length){row.push(cell);rows.push(row)}return rows}
+function csvDay(value,label){
+ const match=/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(value?.trim());
+ if(match){
+  const day=match[1]+"-"+match[3].padStart(2,"0")+"-"+match[4].padStart(2,"0");
+  const date=new Date(day+"T00:00:00Z");
+  if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day)return day;
+ }
+ throw Error(label+"無法辨識，請填有效日期（例如 2026-12-18 或 2026/12/18）。");
+}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
  f.text().then(t=>{try{
   const rows=parseCSV(t.replace(/^\ufeff/,""));
   const kv={};let log=[],exp={},section="log";
-  rows.forEach(r=>{if(!r.length||!r[0])return;
+  rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
    if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
-   else if(r.length>=6&&/^\d{4}-/.test(r[0]))log.push(r.slice(0,6))});
+   else if(section==="log"){
+    const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
+    if(r.length<6)throw Error("第 "+(i+1)+" 列的紀錄不完整，請保留日期至 EXP 共六欄。");
+    log.push([date,...r.slice(1,6)]);
+   }});
+  // 完整驗證後才覆寫班級。舊版可缺堂次欄位，只有起點時由 ensureLesson 推算日期。
+  const lessonDate=kv["本堂日期"]?csvDay(kv["本堂日期"][0],"本堂日期"):undefined;
+  const from=kv["本堂起點"]?.[0]?.trim();
+  if((kv["本堂起點"]||lessonDate)&&(!/^\d+(?:\.0+)?$/.test(from)||Number(from)>log.length))
+   throw Error("本堂起點須為 0 到 "+log.length+" 的整數，請確認原始存檔的紀錄筆數。");
   const cls=(kv["班級"]&&kv["班級"][0])||(log[0]&&log[0][1])||S.cls;
   syncClass();const c=classState(cls);
   if(kv["已點亮房間"]){
@@ -1018,9 +1036,8 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   }
   if(log.length)c.log=log;
   if(kv["已點亮房間"]||log.length){
-   const from=kv["本堂起點"]?.[0]?.trim();
    c.lessonFrom=from?Number(from):undefined;
-   c.lessonDate=kv["本堂日期"]?.[0];
+   c.lessonDate=lessonDate;
   }
   if(Object.keys(exp).length)c.exp=exp;
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}

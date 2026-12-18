@@ -150,6 +150,45 @@ test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同�
   assert.deepEqual(await speak(p),[22,'5 號 +0 EXP（本堂已滿 10）']);
 });
 
+test('CSV 正規化試算表日期與整數起點，同日保留首答、上限及已抽座號',async t=>{
+  const p=await classroom(t,'','2026-02-08T09:00:00+08:00');
+  const rows='日期,班級,座號,房間,事件,EXP\n2026/2/8,203,5,城門,開口回答,10\n2026-2-8,203,5,城門,開口回答,3\n';
+  const meta='班級,203\n已點亮房間,pro-01\n已點座號,5\n本堂起點,1.00\n';
+  for(const date of ['本堂日期, 2026/2/8 ','本堂日期,2026-2-8','']){
+    const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.setInputFiles('#csvFile',
+      {name:'lesson.csv',mimeType:'text/csv',buffer:Buffer.from(rows+meta+date)})]);
+    assert.match(dialog.message(),/已還原 203/);
+    assert.deepEqual(await p.evaluate(()=>{
+      const c=classState(S.cls);
+      return [c.lessonDate,c.lessonFrom,S.log.map(r=>r[0]),S.used];
+    }),['2026-02-08',1,['2026-02-08','2026-02-08'],[5]]);
+    assert.deepEqual(await speak(p),[15,'5 號 +2 EXP']);
+    for(let i=0;i<3;i++)await speak(p);
+    assert.deepEqual(await speak(p),[20,'5 號 +0 EXP（本堂已滿 10）']);
+  }
+});
+
+test('CSV 錯誤日期或起點提示欄位並保留原存檔',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  await speak(p);
+  const snapshot=()=>p.evaluate(()=>[JSON.stringify(S),localStorage.getItem('wangcheng')]);
+  const before=await snapshot();
+  const valid='日期,班級,座號,房間,事件,EXP\n2026/12/18,112,5,城門,開口回答,10\n班級,112\n已點亮房間,pro-01\n本堂日期,2026-12-18\n本堂起點,0';
+  for(const [text,label] of [
+    [valid.replace('2026/12/18','2026/2/29'),'第 2 列的日期'],
+    [valid.replace('2026/12/18',''),'第 2 列的日期'],
+    [valid.replace('2026-12-18','46374'),'本堂日期'],
+    [valid.replace('2026-12-18',''),'本堂日期'],
+    [valid.split('本堂起點')[0],'本堂起點'],
+    ...['','-1','2','0.5','2026/12/18'].map(from=>[valid.slice(0,-1)+from,'本堂起點'])
+  ]){
+    const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.setInputFiles('#csvFile',
+      {name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from(text)})]);
+    assert.ok(dialog.message().startsWith('CSV 還原失敗：'+label),dialog.message());
+    assert.deepEqual(await snapshot(),before);
+  }
+});
+
 test('同日滿 10 擋下第六次，換堂恢復首答，午夜不重整也會換日並重抽',async t=>{
   const p=await classroom(t,'',beforeMidnight);
   for(const exp of [3,5,7,9,10])assert.equal((await speak(p))[0],exp);
