@@ -21,6 +21,30 @@ async function classroom(t, query = '') {
   return page;
 }
 
+test('選角切換六款外觀時，首幀使用已預載立繪', async t => {
+  const p = await classroom(t);
+  const refetches = [];
+  p.on('request', req => {if(req.url().includes('/portrait-'))refetches.push(req.url())});
+  await p.click('[onclick="showSelect()"]');
+  for(const [width,height] of [[740,360],[1280,720]]){
+    await p.setViewportSize({width,height});
+    for(const gender of ['男版','女版']){
+      for(const job of ['builder','mechanic','appraiser']){
+        const view = await p.evaluate(async ({gender,job}) => {
+          pickGender(gender);pickJob(job);
+          await new Promise(requestAnimationFrame);
+          const portraits = Array.from(document.querySelectorAll('.portrait-art'));
+          const visible = portraits.filter(el=>el.getBoundingClientRect().height>0);
+          return [portraits.length,visible.length>0,portraits.every(el=>el.complete&&el.naturalWidth>0),
+            document.querySelector('#heroPreview img').dataset.art];
+        },{gender,job});
+        assert.deepEqual(view,[4,true,true,job+(gender==='男版'?'-m':'-f')]);
+      }
+    }
+  }
+  assert.deepEqual(refetches,[]);
+});
+
 test('課堂封印不可繞過五房，獎勵不記到學生，匯入後不重領', async t => {
   const p = await classroom(t);
   assert.deepEqual(await p.evaluate(() => {

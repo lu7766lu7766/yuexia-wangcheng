@@ -151,9 +151,10 @@ function setBg(n){document.body.dataset.bg=n}
 function save(){syncClass();localStorage.setItem("wangcheng",JSON.stringify(S))}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
+const assetVersion="?v=33";
 function portrait(job){
  const art=job+"-"+(pickedGender==="男版"?"m":"f");
- return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp" alt="">`;
+ return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp${assetVersion}" decoding="sync" alt="">`;
 }
 function renderPreview(){const j=JOBS[pickedJob];
  $("heroPreview").innerHTML=portrait(pickedJob);
@@ -572,9 +573,11 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{if(!settled){settled=true;fail()}},20000);
   const fail=()=>{clearTimeout(timer);if(++tries<3)setTimeout(attempt,400*tries);else reject(src)};
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
-    resolve() /* v30 不 decode()：避免六主角大圖解碼常駐記憶體 */};
+    // 只解碼選角的六張小立繪，角色動畫長圖仍由 Phaser 按需載入。
+    if(src.includes("/portrait-")&&im.decode)im.decode().then(resolve,resolve);
+    else resolve()};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+"?v=33"+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+assetVersion+(tries?"&retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
