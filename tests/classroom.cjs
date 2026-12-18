@@ -135,3 +135,41 @@ test('預先合成三段攻擊和命中，播放不再建立振盪器，靜音�
     return [created, live,AudioSfx.activeCount(),muted];
   }),[0,2,0,true]);
 });
+
+test('投影切工具保留揭曉與線索，學生三題網址只在本機回饋', async t => {
+  const p=await classroom(t);
+  await p.evaluate(()=>openRoom('pro-01'));
+  await p.click('[onclick="revealAnswer(this)"]');
+  await p.click('#lessonClue');
+  await p.fill('#clueIn','DNS 像什麼？');
+  await p.click('[onclick="addClue()"]');
+  await p.click('#returnRoom');
+  assert.equal(await p.isVisible('.reveal'),true);
+  assert.match(await p.textContent('#lessonClue'),/DNS/);
+  for(let i=1;i<=5;i++){
+    await p.goto('http://localhost/?mode=student&room=pro-0'+i);
+    assert.equal(await p.isVisible('#scr-student'),true);
+    assert.equal(await p.isVisible('#topbar'),false);
+    assert.equal(await p.isVisible('#scr-main'),false);
+    if(i!==3)continue;
+    const rows=p.locator('.url-row');
+    assert.equal(await rows.count(),3);
+    for(let j=0;j<3;j++){
+      const row=rows.nth(j),target=new URL(await row.locator('code').textContent());
+      await row.locator('button').click();
+      assert.match(await row.locator('output').textContent(),/協定/);
+      const answers=[target.protocol.slice(0,-1),target.hostname,target.pathname];
+      for(let k=0;k<3;k++)await row.locator('input').nth(k).fill(answers[k]);
+      await row.locator('button').click();
+      assert.match(await row.locator('output').textContent(),/✓/);
+    }
+  }
+  await p.click('[data-student-tab=sandbox]');
+  await p.fill('#code','<h1>測試回信</h1>');
+  const [file]=await Promise.all([p.waitForEvent('download'),p.click('[onclick="dl()"]')]);
+  await p.fill('#code','');
+  await p.setInputFiles('#htmlFile',await file.path());
+  await p.frameLocator('#prev').getByText('測試回信').waitFor();
+  assert.equal(await p.inputValue('#code'),'<h1>測試回信</h1>');
+  assert.equal(await p.getAttribute('#prev','sandbox'),'');
+});

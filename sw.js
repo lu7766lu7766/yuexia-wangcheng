@@ -7,6 +7,7 @@ const PRECACHE = [
   "./",
   "index.html?v=32",
   "style.css?v=32",
+  "prologue.js?v=32",
   "game.js?v=32",
   "pwa.js?v=32",
   "manifest.webmanifest?v=32",

@@ -2072,3 +2072,78 @@ body[data-input="touch"] .touch{display:block}
  #allySeat{min-height:38px}
  #diceNote,#expFeedback{font-size:15px}
 }
+
+/* 投影與橫向教室。短螢幕由內文捲動，房間、目標與頁籤固定。 */
+.lesson-strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:4px 0 10px;font-size:clamp(17px,2.55dvh,28px)}
+.lesson-strip h2{color:var(--gold2);font-size:1.1em;margin:0;padding-right:14px;border-right:1px solid #caa55799}
+#lessonClue{white-space:nowrap;max-width:35vw;overflow:hidden;text-overflow:ellipsis;margin:0;color:#ffda8c}
+.room-pane,.student-pane{justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.room-pane>*,.student-pane:not([data-student-pane="sandbox"])>*{flex-shrink:0}
+.room-pane p,.student-pane p{max-width:min(95%,1150px);text-wrap:pretty}
+.room-q{text-wrap:balance}
+#sh{color:var(--gold2);font-size:clamp(16px,2.5dvh,26px)}
+#sh:empty{display:none}
+#view-room .room-card,#scr-student .student-card,#bossWrap{
+ background-image:radial-gradient(ellipse at 50% 15%,#22315dd4 0%,#0e1534ed 57%,#090d22f5 100%),url("assets/hd12/room-clean.webp")!important;
+ background-size:cover!important;background-position:center}
+#view-room .reveal{padding:.55em 1em;border:1px solid #edc77888;border-radius:6px;background:#0c11299e}
+#view-room .story{color:#392817}
+#view-room .room-pane,#scr-student .student-pane{gap:clamp(8px,1.8dvh,24px)}
+#scr-student .sandbox-grid textarea{background:#080f26!important;color:#f5f0d8;font:clamp(16px,2.3dvh,24px)/1.6 monospace;padding:16px;touch-action:auto}
+.url-practice{width:min(100%,1120px);display:grid;gap:7px;text-align:left}
+.url-row{display:grid;grid-template-columns:1fr 2fr 1.6fr auto;gap:5px 10px;align-items:center;padding:12px;background:#080e25b8;border:1px solid #a38d5c66;border-radius:6px}
+.url-row input,.url-row button{min-width:0;width:100%;margin:0;font-size:clamp(16px,2.1dvh,24px)}
+.url-row input{background:#080f26!important}
+.url-row input::placeholder{color:#bdc5e0}
+.url-row code,.url-row output{grid-column:1/-1;font-size:clamp(16px,2.2dvh,24px);overflow-wrap:anywhere}
+.url-row code{color:#99daff}
+.url-row output{color:#ffdc88}
+.url-row output:empty{display:none}
+#bossWrap{grid-template-columns:minmax(170px,27%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:10px}
+#bossWrap .boss-right{overflow-y:auto;justify-content:safe center;gap:9px;touch-action:pan-y;text-align:left}
+#bossWrap .boss-right p:not(:last-child){display:grid;flex:none;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;
+ width:100%;padding:12px;margin:0;border-block-start:1px solid #f0ce8744;font-size:clamp(18px,2.5dvh,28px);line-height:1.45}
+#bossWrap .boss-right b{color:var(--gold2);font-size:.85em}
+.boss-task{grid-column:1/2}
+#bossWrap .boss-right p>button,.boss-btns{grid-row:1/3;grid-column:2}
+#bossWrap .boss-btns{flex-wrap:wrap;justify-content:flex-end}
+#bossWrap .boss-rate{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#bossWrap .boss-left{justify-content:center;align-items:center;padding:0 16px}
+#bossWrap #bossFace{margin:0 auto;max-height:38dvh}
+#bossWrap #bossMsg{font-size:clamp(16px,2.3dvh,26px)}
+#bossWrap .boss-right p:last-child,#mobileTimer{display:none}
+@media(min-width:900px){
+ #timer{font-size:24px;font-variant-numeric:tabular-nums}
+ #view-map .room{font-size:clamp(20px,2.6dvh,28px);gap:6px}
+ #view-map .room .small{font-size:clamp(17px,2.2dvh,24px)}
+ #view-tools button,#view-room .room-pane button,.student-pane button,#bossWrap button{font-size:clamp(16px,2dvh,22px);min-height:46px}
+ #view-room .room-card,#scr-student .student-card,#bossWrap{padding:clamp(12px,2.1dvh,30px)}
+}
+@media(max-height:520px){
+ #charCard{z-index:8;overflow:visible;padding:4px 8px;gap:5px}
+ #charTitle{display:none}
+ #charCard .main-tabs{flex:1;flex-wrap:nowrap}
+ #charCard button{font-size:13px;min-height:38px;letter-spacing:0;padding:3px 7px}
+ #mobileTimer{display:block;position:relative;z-index:10}
+ #mobileTimer summary{cursor:pointer;color:#ffe39b;line-height:38px;padding:0 6px;font-variant-numeric:tabular-nums}
+ #mobileTimer>div{position:absolute;top:100%;left:0;display:flex;white-space:nowrap;padding:6px;background:#0a1026;box-shadow:0 4px 16px #000b}
+ .char-actions button:nth-child(2){display:inline-flex}
+ .lesson-strip{gap:7px;font-size:15px;margin:0 0 3px}
+ #lessonClue{min-height:34px;padding:0 8px;font-size:14px}
+ .sub-tabs{margin-bottom:4px}
+ .room-card .sub-tabs button,.student-card .sub-tabs button{min-height:38px}
+ #view-room .room-pane,#scr-student .student-pane{gap:5px;padding:3px 0}
+ #view-room .room-pane p,#scr-student .student-pane p{font-size:16px;line-height:1.4}
+ #view-room .room-pane .room-q{font-size:19px}
+ #view-room .story,#view-room .reveal{padding:6px 12px}
+ #view-room .room-pane button,#scr-student .student-pane button{min-height:38px;margin:0}
+ #bossWrap{grid-template-columns:175px minmax(0,1fr)}
+ #bossWrap .boss-right p:not(:last-child){padding:6px 0;gap:4px;font-size:15px}
+ #bossWrap .boss-right p>button,#bossWrap .boss-btns{grid-column:1;grid-row:auto;margin:0;justify-self:start}
+ #bossWrap button{min-height:36px;font-size:14px}
+ #bossWrap #bossFace{max-height:30dvh;width:56px}
+ #bossWrap #bossMsg{font-size:14px}
+ #view-map .room .small{font-size:13px;line-height:1.25}
+ .url-row{gap:4px;padding:6px}
+ .url-row input{min-height:38px;padding:5px}
+}

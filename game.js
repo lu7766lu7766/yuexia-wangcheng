@@ -17,12 +17,7 @@ const JOBS={
  builder:{name:"建城師",role:"坦克・結構流",desc:"血厚防高，HTML/CSS專精，作品重結構與排版，新手友善。",weapon:"標記戰錘",hp:160,atk:18,speed:3,crit:.05,cd:650,color:"#3b5bdb",cape:"#7a1f3d"},
  mechanic:{name:"機關師",role:"連招・邏輯流",desc:"攻速最快、連招段數多，JS專精，上限高。",weapon:"機關雙扳手",hp:110,atk:8,speed:4,crit:.12,cd:240,color:"#1f8a70",cape:"#1f4d7a"},
  appraiser:{name:"鑑定師",role:"暴擊・AI流",desc:"血薄暴擊高、掉寶加成，AI＋行銷專精，玻璃大砲。",weapon:"鑑定之眼杖",hp:85,atk:15,speed:3.5,crit:.35,cd:460,color:"#7b3fd4",cape:"#2a1450"}};
-const ROOMS=[
-{id:"pro-01",name:"城門",topic:"規則說明",story:"斷線之夜之後，城裡的信使都迷路了。",q:"你每天用的 App 裡，哪一個最常向遠方要東西？",reveal:"城門規則：答錯不扣血、開口有經驗；被點到可召喚援軍或用跳過卡；Boss全班一起打；每堂結束前存檔。",basic:"分隊（每4人一隊），看分隊表，選好職業與外觀。",challenge:"幫小隊取一個隊名並說出理由。",hints:["先想你每天打開的第一個App","任何App都算對","說得出理由再加EXP"],motto:"答錯不扣血，開口有經驗。",drop:"稱號：見習建城師"},
-{id:"pro-02",name:"信使大廳",topic:"用戶端與伺服器",story:"大廳裡的信件只有寄出，沒有回信。",q:"點外送時，哪一步像「請求」，哪一步像「回應」？",reveal:"瀏覽器送出請求，伺服器處理後回應；就像點餐與送餐。",basic:"人體網路演出：4人扮瀏覽器、DNS、伺服器、信差，用信封傳「請給我首頁」。",challenge:"加一個壞掉的伺服器，回傳500。",hints:["請求是主動要東西","回應是把東西送回來","比喻沒有標準答案"],motto:"瀏覽器問，伺服器答。",drop:"線索：信封"},
-{id:"pro-03",name:"地圖室",topic:"網址、網域、DNS",story:"信封上只寫了名字，沒有地址。",q:"如果網址是地址，DNS 像生活中的什麼？",reveal:"DNS把好記的網域名稱翻成IP位址，像通訊錄或查號台。網址由協定、網域、路徑組成。",basic:"在學生模式拆解3個網址（協定／網域／路徑）。",challenge:"找一個有問號的網址，猜問號後面在做什麼。",hints:["https是協定",".tw前面是網域","/後面是路徑"],motto:"網址是地址，DNS是通訊錄。",drop:"線索：地圖碎片"},
-{id:"pro-04",name:"分揀室",topic:"HTTP狀態碼",story:"信件堆成山，每封信上都蓋著一個三位數的章。",q:"404 是你打錯了，還是網站壞了？舉左手或右手表態。",reveal:"2開頭成功、4開頭多半請求端問題、5開頭伺服器問題。用F12→Network看Status欄。",basic:"截圖學校首頁回傳的200。",challenge:"故意打錯網址，找到404；或找到301。",hints:["Status在Network第二欄","看不到就重新整理","F12被鎖用老師截圖作答"],motto:"2成功，4先檢查自己，5是網站的事。",drop:"遺物：檢查之眼"},
-{id:"pro-05",name:"回信室",topic:"伺服器回傳HTML",story:"終於有回信了，但信上寫滿奇怪的尖括號。",q:"瀏覽器收到的其實是一堆文字，它怎麼知道哪裡要變大字？",reveal:"伺服器回傳HTML文字，瀏覽器依標籤把文字畫成畫面；h1就是大標題。",basic:"存檔點：在沙盒寫「我的第一封回信」，含h1暱稱與p一句話，下載上傳。",challenge:"多加一個清單ul/li。",hints:["看老師範例改文字","標籤要成對","暱稱不用真名"],motto:"伺服器回的是文字，瀏覽器把它畫出來。",drop:"存檔點完成，解鎖Boss"}];
+const ROOMS=window.PROLOGUE.rooms;
 
 /* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
    狼=疾行獸印（序章Boss後/五房全亮）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
@@ -506,7 +501,11 @@ function refreshMuteUI(){const b=$("btnMute");if(!b)return;
  b.classList.toggle("sel-tab",muted)}
 function toggleMute(){AudioSfx.setMuted(!muted);refreshMuteUI();if(!muted)playSfx("reveal")}
 function playSfx(kind,opts){if(muted)return false;try{return AudioSfx.play(kind,opts)}catch(e){return false}}
-function revealAnswer(btn){btn.nextElementSibling.classList.remove("hidden");playSfx("reveal")}
+function revealAnswer(btn){
+ const answer=btn.nextElementSibling;
+ answer.classList.remove("hidden");btn.classList.add("hidden");playSfx("reveal");
+ answer.scrollIntoView({block:"nearest"});
+}
 /* v21 平靜模式：投影上課無怪 */
 function refreshCalmUI(){["btnCalm","btnCalmSelect"].forEach(id=>{const b=$(id);if(!b)return;
  b.textContent=S.calmMode?"平靜模式：開":"平靜模式";b.setAttribute("aria-pressed",S.calmMode?"true":"false");
@@ -635,7 +634,7 @@ function renderMap(){
  tab.textContent=boss.open?"Boss":"Boss · "+S.lit.length+"/5";
  $("map").innerHTML=ROOMS.map(r=>{
  const u=roomUnlock(r.id),open=u.open;const lit=S.lit.includes(r.id);
- return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:`lockedMsg('${r.id}')`}">${open?SVG_ROOM[r.id]:SVG_ROOM.locked}<b>${r.name}</b><span class="small">${open?(lit?'✓ '+htmlText(r.motto):htmlText(r.topic)):'🔒 '+u.reason}</span></div>`}).join("")
+ return `<div class="card room ${lit?'lit':''} ${open?'':'locked'}" onclick="${open?`openRoom('${r.id}')`:`lockedMsg('${r.id}')`}">${open?SVG_ROOM[r.id]:SVG_ROOM.locked}<b>${htmlText(r.name)}</b><span class="small">${open?(lit?'✓ '+htmlText(r.motto):htmlText(r.topic)):'🔒 '+htmlText(u.reason)}</span></div>`}).join("")
  +`<div class="card room ${hasSeal()?'lit':'locked'}">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">${hasSeal()?'已取得信使之印 · 下章待開放':'HTML · 需信使之印'}</span></div>`}
 function lockedMsg(id){const u=roomUnlock(id);setMsg("🔒 "+u.reason);alert("🔒 "+u.reason)}
 /* 手感優化：暫停時清空所有輸入（觸控軸＋Phaser 鍵盤狀態），暫停期間放開的鍵不會在恢復後卡成持續移動 */
@@ -647,7 +646,9 @@ function canResumeExplore(){const g=$("scr-game"),h=$("helpPanel");
  return !!g&&!g.classList.contains("hidden")&&!(h&&!h.classList.contains("hidden"))}
 function resumeExplore(){if(!canResumeExplore())return;
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
-function mainTab(name){document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
+function mainTab(name){
+ $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
+ document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
 function toolsTab(name){const main=$("scr-main");if(main)main.scrollTop=0;document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
  document.querySelectorAll("[data-tools-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.toolsPane!==name));
  if(name==="relics")renderRelicPanel()}
@@ -758,12 +759,23 @@ function openTools(view){pauseExplore();showMain();mainTab(view);
  if(view==="map"){setBg("map");renderMap()}}
 function closeTools(){showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
-function showBoss(){if(!roomUnlock("boss").open)return;currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
+function showBoss(){if(!roomUnlock("boss").open)return;
+ document.querySelectorAll(".boss-task").forEach((el,i)=>el.textContent=window.PROLOGUE.boss[i]);currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";$("bossMsg").textContent="";bossUI()}
-function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}setBg("room");playSfx('door');currentRoom=ROOMS.find(r=>r.id===id);const r=currentRoom;
+function returnToRoom(){
+ if(!currentRoom||!roomUnlock(currentRoom.id).open)return;
+ setBg("room");mainTab("");
+ for(const id of ["equip","view-tools","view-map","view-boss"])$(id).classList.add("hidden");
+ $("view-room").classList.remove("hidden");renderClues();
+}
+function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}setBg("room");playSfx('door');currentRoom=ROOMS.find(r=>r.id===id);const r=Object.fromEntries(Object.entries(currentRoom).map(([k,v])=>[k,htmlText(v)]));
  pauseExplore();showMain();$("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");$("view-room").classList.remove("hidden");
  $("equip").classList.add("hidden");mainTab("");
- $("view-room").innerHTML=`<div class="card room-card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜${r.topic}</h2>
+ $("view-room").innerHTML=`<div class="card room-card">
+ <div class="lesson-strip">
+  <h2>${r.name}</h2><span>${r.goal}</span>
+  <button id="lessonClue" onclick="openTools('tools');toolsTab('clues')"></button>
+ </div>
  <nav class="sub-tabs" aria-label="房間頁籤">
  <button class="sel-tab" data-room-tab="story" onclick="roomTab('story')">劇情・猜測</button>
  <button data-room-tab="task" onclick="roomTab('task')">房間任務</button>
@@ -776,14 +788,14 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}se
  <div class="room-pane hidden" data-room-pane="task"><p><b>基本：</b>${r.basic}</p><p><b>挑戰：</b>${r.challenge}</p>
  <p class="motto">「${r.motto}」</p></div>
  <div class="room-pane hidden" data-room-pane="hint">
- <button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button>
+ <div><button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button></div>
  <p id="hintOut" class="hint-out">卡住再開提示，不扣分。</p></div>
  <div class="room-pane hidden" data-room-pane="finish"><p class="drop-line">掉落：${r.drop}</p>
  <p class="motto">「${r.motto}」</p>
  <div class="room-actions"><button class="primary" onclick="finishRoom(false)">完成房間（問答闖關）</button>
- <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button></div></div></div>`}
+ <button onclick="finishRoom(true)">完成並進戰鬥獎勵</button></div></div></div>`;renderClues()}
 function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
-function finishRoom(battle){const first=!S.lit.includes(currentRoom.id);
+function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)return;const first=!S.lit.includes(currentRoom.id);
  if(first){S.lit.push(currentRoom.id);battleScene?.syncDoors()}
  const got=grantDrop(currentRoom);
  if(got)setMsg("取得掉落："+got.name+"（已放入裝備欄「"+got.slot+"」）");
@@ -870,7 +882,10 @@ function addExp(n,why){
 }
 function renderExp(){$("expLog").textContent=Object.entries(S.exp).map(([k,v])=>`${k}號：${v} EXP`).join("｜")||"尚無紀錄"}
 function addClue(){const v=$("clueIn").value.trim();if(!v)return;S.clues.push(v);$("clueIn").value="";save();renderClues()}
-function renderClues(){$("clues").innerHTML=S.clues.map(c=>"• "+htmlText(c)).join("<br>")||"（空）"}
+function renderClues(){
+ const button=$("lessonClue");
+ if(button)button.textContent=S.clues.length?"線索 "+S.clues.length+" · "+S.clues.at(-1):"＋ 記下線索";
+ $("clues").innerHTML=S.clues.map(c=>"• "+htmlText(c)).join("<br>")||"（空）"}
 function bossUI(){
  $("bossFace").classList.toggle("fallen",hasSeal());
  if(hasSeal())$("bossMsg").textContent="封印完成！全班取得信使之印，可通往下一章。";
@@ -896,10 +911,11 @@ function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSub
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
 function fmtTime(t){return String(Math.floor(Math.max(0,t)/60)).padStart(2,"0")+":"+String(Math.max(0,t)%60).padStart(2,"0")}
-function timerStart(sec){timerStop();timerLeft=sec;const tick=()=>{const txt=fmtTime(timerLeft);
- $("timer").textContent=txt;const gt=$("gameTimer");if(gt)gt.textContent="計時 "+txt;
- if(timerLeft--<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
-function timerStop(){if(timerInt)clearInterval(timerInt)}
+function timerStart(sec){timerStop();const deadline=Date.now()+sec*1000;
+ const tick=()=>{timerLeft=Math.max(0,Math.ceil((deadline-Date.now())/1000));const txt=fmtTime(timerLeft);
+ $("timer").textContent=txt;$("timerSmall").textContent=txt;const gt=$("gameTimer");if(gt)gt.textContent="計時 "+txt;
+ if(timerLeft<=0)timerStop()};tick();timerInt=setInterval(tick,1000)}
+function timerStop(){$("mobileTimer").open=false;if(timerInt)clearInterval(timerInt)}
 function csvCell(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function exportCSV(){syncClass();
  let csv="日期,班級,座號,房間,事件,EXP\n"+S.log.map(r=>r.map(csvCell).join(",")).join("\n");
@@ -971,27 +987,58 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
 function resetAll(){if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
  const cls=S.cls;S.classes[cls]=blankClass();applyClass(cls);S.tutorialDone=false;save();location.reload()}}
 $("bossFace").setAttribute("role","img");$("bossFace").setAttribute("aria-label","迷途信使");
-/* 學生模式 */
+/* 學生模式：網域練習在本機核對，不讀取班級成績。 */
+function urlPractice(){
+ const labels=["協定","網域","路徑"];
+ return `<div class="url-practice">${window.PROLOGUE.urls.map((url,i)=>`
+  <div class="url-row"><code>${htmlText(url)}</code>
+   ${labels.map(label=>`<input aria-label="第 ${i+1} 題${label}" placeholder="${label}" autocapitalize="none" spellcheck="false">`).join("")}
+   <button type="button">核對</button><output aria-live="polite"></output>
+  </div>`).join("")}</div>`;
+}
+function bindUrlPractice(row,i){
+ const url=new URL(window.PROLOGUE.urls[i]),fields=row.querySelectorAll("input"),out=row.querySelector("output");
+ row.querySelector("button").onclick=()=>{
+  const [scheme,host,path]=Array.from(fields,input=>input.value.trim());
+  const checks=[scheme.toLowerCase().replace(/:(\/\/)?$/,"")===url.protocol.slice(0,-1),
+   host.toLowerCase()===url.hostname,path===url.pathname];
+  const tips=["協定在 :// 前","保留完整網域","路徑從 / 到 ? 之前"];
+  out.textContent=checks.every(Boolean)?"✓ 三項都找到了！":tips.filter((_,i)=>!checks[i]).join("、");
+ };
+ fields.forEach(input=>input.oninput=()=>{out.textContent=""});
+}
 const params=new URLSearchParams(location.search);
 if(params.get("mode")==="student"){
  $("loadingOverlay").classList.add("hidden");preloadState.done=true;
  const r=ROOMS.find(x=>x.id===params.get("room"))||ROOMS[0];
- setBg("room");showScreen("scr-student");$("topbar").classList.remove("hidden");
- $("scr-student").innerHTML=`<div class="card student-card"><h2><span class="dia" aria-hidden="true"></span> ${r.name}｜學生模式</h2>
+ setBg("room");showScreen("scr-student");
+ $("scr-student").innerHTML=`<div class="card student-card"><h2><span class="dia" aria-hidden="true"></span> ${htmlText(r.name)}｜學生模式</h2>
  <nav class="sub-tabs" aria-label="學生模式頁籤">
  <button class="sel-tab" data-student-tab="task" onclick="studentTab('task')">任務・提示</button>
  <button data-student-tab="sandbox" onclick="studentTab('sandbox')">HTML 沙盒</button></nav>
- <div class="student-pane" data-student-pane="task"><p><b>基本任務：</b>${r.basic}</p><p><b>挑戰任務：</b>${r.challenge}</p>
- <button onclick="document.getElementById('sh').textContent='${r.hints[0]}'">提示一</button>
- <button onclick="document.getElementById('sh').textContent='${r.hints[1]}'">提示二</button>
- <button onclick="document.getElementById('sh').textContent='${r.hints[2]}'">提示三</button>
- <p id="sh" class="hint-out"></p></div>
+ <div class="student-pane" data-student-pane="task">
+ <p><b>基本任務：</b>${htmlText(r.basic)}</p><p><b>挑戰任務：</b>${htmlText(r.challenge)}</p>
+ <div class="hints"><button>提示一</button><button>提示二</button><button>提示三</button></div>
+ <div id="sh" role="status"></div>
+ ${r.id==="pro-03"?urlPractice():""}</div>
  <div class="student-pane hidden" data-student-pane="sandbox"><div class="sandbox-grid">
  <textarea id="code" aria-label="HTML 程式碼"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
- <iframe id="prev" title="作品預覽"></iframe></div>
- <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div>`;
+ <iframe id="prev" sandbox="" title="作品預覽"></iframe></div>
+ <div><button id="openHtml">開啟作品</button><input class="hidden" type="file" id="htmlFile" accept=".htm,.html,text/html">
+ <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div></div>`;
+ document.querySelectorAll(".hints button").forEach((btn,i)=>btn.onclick=()=>{$("sh").textContent=r.hints[i]});
+ document.querySelectorAll(".url-row").forEach(bindUrlPractice);
  const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
- window.dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("code").value],{type:"text/html"}));a.download="我的第一封回信.html";a.click()};
+ $("openHtml").onclick=()=>$("htmlFile").click();
+ $("htmlFile").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;e.target.value="";
+  try{$("code").value=await file.text();upd()}catch{alert("作品讀取失敗，請重新選擇 HTML 檔。")}
+ };
+ window.dl=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff",$("code").value],{type:"text/html;charset=utf-8"}));
+  a.download="我的第一封回信.html";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ };
 }else{let resume=false;try{resume=sessionStorage.getItem("wangcheng-ingame")==="1"&&hasSave()}catch(e){}
  if(resume){showTitle();enterExplore()}else{showTitle();ensurePreloaded().catch(()=>{})}}
 
