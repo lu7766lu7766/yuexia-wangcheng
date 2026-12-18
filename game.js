@@ -2036,7 +2036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(let y=302;y<GROUND_Y;y+=66){
       this.bridgeBarrier.strokePoints([{x:0,y:y-15},{x:10,y},{x:0,y:y+15},{x:-10,y}],true);
     }
-    sign2(BRIDGE_MID,240,"斷橋 · 狼衝或蝠飛\n在橋頭起步，掉落不扣血");
+    sign2(BRIDGE_MID,240,"斷橋 · 狼衝或蝠飛\n蝠飛時"+(isDesktop()?"按住 →":"推搖桿往右")+"直到落地");
     sign2(fx,GROUND_Y-fh-42,"鐵柵 · 霧穿");
     sign2(pf.x1-38,pf.top+58,"高台 · 蝠升");
     /* 月光碎片拾取（分班記錄，拾過不再生） */
@@ -2650,7 +2650,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else if(f==="霧"){this.hero.setVelocityY(0);
       if(auto)this.hero.setVelocityX(this.face*380)}
     this.tutAdvance(3);
-    setMsg(auto?("一鍵變身："+f+"（"+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
+    if(f==="蝙蝠"&&this.hero.x>=DEMO.x&&this.hero.x<DEMO.bridgeGap[1]){
+      setMsg("蝠飛過橋時，"+(isDesktop()?"按住 →":"推搖桿往右")+"，到對岸落地再放開。");
+    }else setMsg(auto?("一鍵變身："+f+"（"+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
       (f==="狼"?"衝刺0.45秒":f==="蝙蝠"?"升空0.7秒":"穿牆0.55秒")+"，自動變回人形。")
       :("手動變身："+f+"（"+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
       (f==="狼"?"高速衝撞，魔力回復中":f==="蝙蝠"?"關重力直接控速，上升耗魔較多":"穿牆、受傷減輕，持續耗魔")+
@@ -3255,7 +3257,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.hero.setVelocity(0,0);this.syncHeroBody();
       this.restoreHeroIdle();
       this.fxPillar(DEMO.bridgeCheckpoint,.9);
-      setMsg("掉下斷橋了，讀檔回橋頭，不扣血。狼疾行跳躍或蝠飛越可過橋。");
+      setMsg("掉下斷橋了，讀檔回橋頭，不扣血。用狼衝，或蝠飛時"+(isDesktop()?"按住 →":"推搖桿往右")+"。");
     }
     /* 防掉地板下（斷橋缺口與飛行形態除外） */
     if(this.hero.body&&this.form!=="蝙蝠"&&this.form!=="霧"&&
