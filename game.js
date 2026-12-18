@@ -2026,6 +2026,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.demoSigns=[];const sign2=(x,y,txt)=>{const t=sign(x,y,txt);this.demoSigns.push(t);return t};
     g.lineStyle(2,0xf3d27a,.55);
     for(let y=280;y<GROUND_Y;y+=16)g.lineBetween(BRIDGE_MID,y,BRIDGE_MID,y+8);
+    /* 接觸時才點亮中線。共用同一面光牆，不讓物理子步重複建立特效。 */
+    this.bridgeBarrier=this.add.graphics().setPosition(BRIDGE_MID,0).setDepth(9).setVisible(false);
+    for(const [width,alpha] of [[42,.12],[24,.2],[12,.55],[4,1]]){
+      this.bridgeBarrier.fillStyle(width===4?0xfff4d6:0x7cdaff,alpha);
+      this.bridgeBarrier.fillRect(-width/2,276,width,GROUND_Y-276);
+    }
+    this.bridgeBarrier.lineStyle(3,0xffdf84,1);
+    for(let y=302;y<GROUND_Y;y+=66){
+      this.bridgeBarrier.strokePoints([{x:0,y:y-15},{x:10,y},{x:0,y:y+15},{x:-10,y}],true);
+    }
     sign2(BRIDGE_MID,240,"斷橋 · 狼衝或蝠飛\n在橋頭起步，掉落不扣血");
     sign2(fx,GROUND_Y-fh-42,"鐵柵 · 霧穿");
     sign2(pf.x1-38,pf.top+58,"高台 · 蝠升");
@@ -2159,11 +2169,21 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hero.setVelocityX(0);
     playSfx("dash");
   }
+  showBridgeBarrier(){
+    const wall=this.bridgeBarrier;
+    if(wall.visible)return;
+    wall.setVisible(true).setAlpha(1);
+    setMsg(this.form==="霧"?"霧穿不過斷橋，請用狼或蝠":"人形跳不過，請用狼或蝠");
+    const hide=()=>wall.setVisible(false);
+    if(this.fxReduced)this.time.delayedCall(750,hide);
+    else this.tweens.add({targets:wall,alpha:0,delay:300,duration:450,onComplete:hide});
+  }
   stepHeroMotion(){
     const b=this.hero.body;
     /* 原有全跳就能越過缺口。只擋向右穿越中線的非通行形態，保留重力與回程。 */
     if(b.prev.x+b.halfWidth<=BRIDGE_MID&&b.center.x>BRIDGE_MID&&this.form!=="狼"&&this.form!=="蝙蝠"){
       b.position.x=BRIDGE_MID-b.halfWidth;b.updateCenter();b.setVelocityX(0);
+      this.showBridgeBarrier();
     }
     const d=this.dash;
     if(!d||++d.step%DASH.phaseSteps!==0)return;
@@ -3143,7 +3163,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.batRising=pr<.5/.62;
       }else{
         const x=af.startX+af.face*210*ease;
-        this.hero.setPosition(af.startX<=BRIDGE_MID?Math.min(BRIDGE_MID,x):x,af.startY);
+        const blocked=af.startX<=BRIDGE_MID&&x>BRIDGE_MID;
+        if(blocked)this.showBridgeBarrier();
+        this.hero.setPosition(blocked?BRIDGE_MID:x,af.startY);
       }
       this.hero.setVelocity(0,0);this.syncHeroBody();
       if(af.form==="狼")this.wolfRamCheck(time,fromX);
