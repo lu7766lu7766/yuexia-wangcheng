@@ -150,6 +150,7 @@ if ("serviceWorker" in navigator) {
   <div class="bar hud-bar exp-bar" role="progressbar" aria-label="經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
  </div>
  <p id="tutorialMsg" class="tutorial-msg"></p>
+ <span id="dashHint" role="status"></span>
  <div id="phaser-wrap" aria-label="雲城協奏曲探索畫面"></div>
  <div class="touch" aria-label="虛擬鍵盤">
   <div id="joyZone" aria-label="虛擬搖桿區"><div id="joyBase"><div id="joyKnob"></div></div><span class="joy-hint">搖桿</span></div>
@@ -182,7 +183,7 @@ if ("serviceWorker" in navigator) {
    <p><b>手機</b><br>左手浮動搖桿移動（上推進門，蝠形態上推上升／下推下降）<br>
    右手按閃避、跳躍、攻擊或變身。按「閃避」沿面向短閃，推搖桿可指定左右。<br>
    變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；技能鍵顯示鎖定／可用／冷卻／缺魔／變身中</p>
-   <p><b>閃避與變身</b><br>閃避可躲招 0.2 秒，不耗魔，冷卻 0.8 秒。等攻擊收招再閃。過斷橋請用狼或蝠。<br>
+   <p><b>閃避與變身</b><br>閃避可躲招 0.2 秒，不耗魔，冷卻 0.8 秒。可在收招最後 0.12 秒先按，收招後自動閃。過斷橋請用狼或蝠。<br>
    狼・疾行獸印：序章 Boss 後或五房全亮解鎖，一鍵衝刺撞怪<br>
    霧・透明薄紗：穿牆（鐵柵欄）、受傷減輕<br>
    蝠・天空羽翼：一鍵升空越過高台（手動模式可自由飛行）<br>

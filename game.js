@@ -758,7 +758,7 @@ function teleportHero(x,msg){
  S.posX=x;save();
  if(battleScene&&battleScene.hero&&battleActive){
   if(battleScene.autoForm)battleScene.revertForm("teacher");
-  battleScene.dash=null;
+  battleScene.dash=null;battleScene.queuedDash=0;
   battleScene.face=1;
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
@@ -1115,7 +1115,7 @@ const BattleInput = { left: false, right: false, jump: false, attack: false, das
   jumpTap: false, attackTap: false, dashTap: false }; /* 閃避在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(){
  for(const reset of resetTouchControls)reset();
- if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false}
+ if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false;battleScene.queuedDash=0}
  BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=false;
  BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=false;
  BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
@@ -1552,7 +1552,7 @@ const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fence
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
 const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
 /* 每段 12 個 240 Hz 物理步，起手／40 + 36 + 20 px／收勢。 */
-const DASH={phaseSteps:12,speeds:[0,800,720,400,0],cooldown:800,invulnerable:200};
+const DASH={phaseSteps:12,speeds:[0,800,720,400,0],cooldown:800,invulnerable:200,buffer:120};
 /* 挑選各職業步態中的蓄步、跨步與支撐姿勢，全程沿用同一組身高和靴底校準。 */
 const DASH_FRAMES={
   "builder-m":[1,0,2,4,5],"builder-f":[1,0,2,4,5],
@@ -1820,6 +1820,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;this.prevAttackInput=false;
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
     this.dash=null;this.dashReadyAt=0;this.kbDashTap=false;this._dashPct=null;
+    this.queuedDash=0;this.dashHintUntil=0;
+    this.showDashHint("");
     BattleInput.dashTap=false;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     this.mode=this.cfg.mode||"explore";
@@ -2116,11 +2118,37 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const axis=this.moveAxis();
     return Math.abs(axis)>.05?Math.sign(axis):this.face;
   }
-  startDash(face){
+  readDashInput(){
+    const tap=this.kbDashTap||BattleInput.dashTap;
+    this.kbDashTap=BattleInput.dashTap=false;
+    if(this.dashHintUntil&&this.time.now>=this.dashHintUntil)this.showDashHint("");
+    if(tap||this.queuedDash)this.startDash(tap);
+  }
+  showDashHint(text){
+    if(text&&this.time.now<this.dashHintUntil)return;
+    this.dashHintUntil=text?this.time.now+450:0;
+    const el=$("dashHint");
+    if(el&&el.textContent!==text)el.textContent=text;
+  }
+  startDash(tap){
     const now=this.time.now,b=this.hero.body;
-    if(this.dash||this.form!=="人"||this.autoForm||this.dead||this.ended||
-       now<this.dashReadyAt||now<this.hurtUntil||now<this.atkPoseUntil||
-       this.jumpLaunchAt||!(b.blocked.down||b.touching.down)||b.velocity.y!==0)return;
+    if(this.dash||this.form!=="人"||this.autoForm||this.dead||this.ended||now<this.hurtUntil||
+       this.jumpLaunchAt||!(b.blocked.down||b.touching.down)||b.velocity.y!==0){
+      this.queuedDash=0;return;
+    }
+    if(now<this.atkPoseUntil){
+      if(!tap)return;
+      if(this.atkPoseUntil-now>DASH.buffer){this.showDashHint("還不能閃，等收招");return}
+      if(this.dashReadyAt>this.atkPoseUntil){this.showDashHint("閃避冷卻中");return}
+      /* 只保留本段最後一次方向。先前排隊的下一擊讓位，新的明確出招則可改回連段。 */
+      this.queuedDash=tap;this.comboQueued=false;this.atkBufferUntil=0;
+      this.showDashHint("");
+      return;
+    }
+    const face=tap||this.queuedDash;
+    this.queuedDash=0;
+    if(!face||now<this.dashReadyAt)return;
+    this.showDashHint("");
     this.face=face;
     this.dash={step:0,phase:-1};
     this.dashReadyAt=now+DASH.cooldown;
@@ -2590,6 +2618,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.atkPoseToken=(this.atkPoseToken||0)+1;
     this.atkPoseUntil=0;this.hurtUntil=0;this.landSquashUntil=0;
     this.comboStage=-1;this.comboQueued=false;this.clearAttacks();this.jumpLaunchAt=0;this.jumpPhase=null;
+    this.queuedDash=0;
     this.form=f;this.formUntil=0;
     const auto=S.transformMode!=="manual";
     this.autoForm=auto?{form:f,start:now,until:now+AUTO_FORM_MS[f],face:this.face,startX:this.hero.x,startY:this.hero.y}:null;
@@ -2662,6 +2691,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   attack() {
     if (this.ended || this.dead || this.dash || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
+    if(this.queuedDash&&now>=this.atkPoseUntil)return;
     if (this.form !== "人") {
       if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
       this.lastAtk = now; this.tutAdvance(2); playSfx("attack",{job:this.cfg.jobKey,form:this.form});
@@ -2702,6 +2732,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   startComboStage(stage){
     const now=this.time.now,w=this.weapon(),tm=V23Logic.comboTiming(w,stage);
+    this.queuedDash=0;
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
     this.comboCancelAt=now+tm.cancelAt;this.comboGraceUntil=this.comboStageEnd+tm.grace;
@@ -2914,7 +2945,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   hurtHero(dmg, fromX) {
     const now = this.time.now;
     if (this.ended || this.dead || now < this.invulnUntil) return;
-    this.dash=null;
+    this.dash=null;this.queuedDash=0;
     this.invulnUntil = now + 900;
     if(this.form==="霧")dmg=Math.max(1,Math.round(dmg*relicStats("mist").takenMul)); /* 霧減傷依階，非無敵 */
     this.comboStage=-1;this.comboQueued=false;this.clearAttacks();this.jumpLaunchAt=0;this.jumpPhase=null;
@@ -3051,9 +3082,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 攻擊改邊緣觸發：連段要一下一下按，取消窗排隊才有意義（鍵盤 Z/J 本來就是 keydown） */
     const atkPressed=(BattleInput.attack&&!this.prevAttackInput)||BattleInput.attackTap;
     this.prevAttackInput=BattleInput.attack;BattleInput.attackTap=false;
-    const dashTap=this.kbDashTap||BattleInput.dashTap;
-    this.kbDashTap=BattleInput.dashTap=false;
-    if(dashTap)this.startDash(dashTap);
+    this.readDashInput();
     if(!this.dash&&(left||right))this.tutAdvance(0);
     if(!this.dash&&(jump||jumpTapped)&&floorNow)this.tutAdvance(1);
 
@@ -3197,7 +3226,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.hero.body.center.x>DEMO.bridgeGap[0]+4&&this.hero.body.center.x<DEMO.bridgeGap[1]-4&&
        this.hero.body.bottom>GROUND_Y+30){
       if(this.autoForm)this.revertForm("auto");
-      this.dash=null;this.jumpBufferUntil=0;this.coyoteUntil=0;
+      this.dash=null;this.queuedDash=0;this.jumpBufferUntil=0;this.coyoteUntil=0;
       this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;
       this.fxWasFloor=true;this.fxPrevVy=0;this.suppressLandUntil=time+320;
       this.hero.setPosition(DEMO.bridgeCheckpoint,GROUND_Y);

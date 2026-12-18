@@ -1740,6 +1740,11 @@ button.primary,.title-menu button.primary,.big.primary{
  transition:none}
 .skill.cooling{filter:saturate(.55) brightness(.82)}
 .skill.cooling .skill-label{opacity:.75}
+#dashHint:not(:empty){position:absolute;z-index:8;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);pointer-events:none;padding:5px 12px;border:1px solid #ffba79;border-radius:8px;
+ background:#311324ed;color:#ffdbac;font-size:16px;font-weight:800;white-space:nowrap}
+body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px}
+#dashHint:not(:empty) ~ .touch #tDash{outline:3px solid #ffae70;outline-offset:2px}
 .skill-enter{display:none!important}
 
 /* ===== v21 A-D 修復 ===== */
