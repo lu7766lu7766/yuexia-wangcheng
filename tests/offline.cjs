@@ -22,6 +22,7 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
     let bytes=fs.readFileSync(name);
     if(['sw.js','index.html','game.js'].includes(file)){
       bytes=bytes.toString().replaceAll('?v='+current,'?v='+version)
+        .replace('const GAME_VERSION="'+current+'"','const GAME_VERSION="'+version+'"')
         .replace('CACHE_PREFIX + "'+current+'"','CACHE_PREFIX + "'+version+'"');
     }
     if(edited&&file==='prologue.js')bytes=bytes.toString().replace('分隊（','課前活動（');
@@ -36,6 +37,7 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   const base='http://127.0.0.1:'+server.address().port+'/';
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller&&preloadState.done);
+  assert.equal(await page.isVisible('#updateNotice'),false);
   await page.evaluate(()=>{
     localStorage.setItem('wangcheng',JSON.stringify({cls:'203',job:'engineer',gender:'男版',started:true,
       exp:{3:9},lit:['pro-01','pro-02'],clues:['線索'],boss:100,seatMin:1,seatMax:32}));
@@ -79,8 +81,37 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   assert.match(await page.textContent('#scr-student'),/課前活動/);
   await page.goto(base);
   await page.waitForFunction(()=>preloadState.done);
+  assert.equal(await page.evaluate(()=>GAME_VERSION),current);
+  assert.equal(await page.isVisible('#updateNotice'),false);
+  assert.equal(await page.evaluate(async()=>{
+    const res=await caches.match('assets/sprites2/boss-messenger.png');
+    return res?.ok && res.headers.get('content-type')==='image/png' && (await res.blob()).size>0;
+  }),true);
   await page.click('#btnContinue');
   await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
   assert.deepEqual(await snapshot(),expected);
   assert.deepEqual(await page.evaluate(()=>battleScene.missing),[]);
+});
+
+test('新首頁遇到無版號或不同版號的遊戲會提醒連網，關閉提示不會重載',async t=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:740,height:360},hasTouch:true});
+  let script;
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!=='http://localhost')return route.abort();
+    if(url.pathname==='/game.js')return route.fulfill({contentType:'text/javascript',body:script});
+    return route.fulfill({path:path.join(__dirname,'..',url.pathname==='/'?'index.html':url.pathname)});
+  });
+  for(script of ['/* 舊版沒有 GAME_VERSION */','const GAME_VERSION="0";']){
+    await page.goto('http://localhost/');
+    assert.equal(await page.isVisible('#updateNotice'),true);
+    assert.match(await page.textContent('#updateNotice'),/連網後重新開啟/);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('mobileTimer')).display),'none');
+    await page.evaluate(()=>{window.stillHere=true});
+    await page.click('#updateNotice button');
+    assert.equal(await page.isVisible('#updateNotice'),false);
+    assert.equal(await page.evaluate(()=>window.stillHere),true);
+  }
 });
