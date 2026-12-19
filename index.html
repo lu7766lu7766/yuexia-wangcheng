@@ -337,6 +337,7 @@ if ("serviceWorker" in navigator) {
        lastHp=hp;
        var mp=Math.round(battleScene.mana==null?100:battleScene.mana);
        setW(mpFill,mp+'%');
+       setA(mpFill?.parentElement,mp);
        setT(mpText,'MP '+mp+' / 100'); /* v26 魔力文字精簡 */
      }
      if(typeof S!=='undefined'&&S.exp){
