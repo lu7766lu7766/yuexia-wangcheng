@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="36";
+const GAME_VERSION="37";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -104,9 +104,13 @@ function checkRelicUnlocks(announce){
 function grantMoonShards(n,why){
  if(!n)return;S.moonShards=(S.moonShards||0)+n;save();renderRelicPanel();
  setMsg("取得月光碎片 ×"+n+"（"+why+"），目前 "+S.moonShards+" 枚；3 枚可升一階遺物。")}
-let S=JSON.parse(localStorage.getItem("wangcheng")||"null")||{job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
+function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)}
+let S;
+try{S=JSON.parse(localStorage.getItem("wangcheng")||"null")}
+catch{alert("無法讀取本機存檔。請先備份原始資料，再開新局或匯入 CSV，以免覆蓋進度。")}
+if(!isRecord(S))S={job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
 if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：機關師 sprite 代號 mechanic */
-if(!JOBS[S.job])S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
+if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
 function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
@@ -127,16 +131,37 @@ function ensureLesson(c,day){
  // 舊版沒有起點，連今天的舊紀錄也只能視為歷史。不可用預設 0 混同第一堂。
  beginLesson(c,day);return true;
 }
-function classState(cls){cls=String(cls||"112");if(!S.classes)S.classes={};
- if(!Object.hasOwn(S.classes,cls))Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
+function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classes={};
+ if(!Object.hasOwn(S.classes,cls)||!isRecord(S.classes[cls]))
+  Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
- for(const k in b)if(c[k]===undefined)c[k]=b[k];
- ["relics","relicOverride","relicLevels"].forEach(k=>{if(!c[k]||typeof c[k]!=="object")c[k]=b[k];
-  for(const kk in b[k])if(c[k][kk]===undefined)c[k][kk]=b[k][kk]});
- if(!Array.isArray(c.shardsCollected))c.shardsCollected=[];
- c.moonShards=Math.max(0,+c.moonShards||0);
+ for(const k of ["log","used","skipped","lit","clues","equipment","shardsCollected"])
+  if(!Array.isArray(c[k]))c[k]=b[k];
+ for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
+ for(const key of Object.keys(RELICS)){
+  if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
+  if(typeof c.relicOverride[key]!=="boolean")c.relicOverride[key]=null;
+  if(![1,2,3].includes(c.relicLevels[key]))c.relicLevels[key]=1;
+ }
+ c.seatMin??=b.seatMin;c.seatMax??=b.seatMax;
+ if(!seatRangeValid(c.seatMin,c.seatMax)){c.seatMin=b.seatMin;c.seatMax=b.seatMax}
+ if(!Number.isFinite(c.boss)||c.boss<0||c.boss>100)c.boss=b.boss;
+ if(!isRecord(c.bossSubmit))c.bossSubmit=null;
+ c.bossShardGranted=c.bossShardGranted===true;
+ if(typeof c.moonShards==="string")c.moonShards=Number(c.moonShards);
+ if(!Number.isFinite(c.moonShards)||c.moonShards<0)c.moonShards=0;
  return c}
 function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cls);
+ // 只在載入班級時檢查明細。略過壞列時同步調整起點，避免把本堂紀錄移到歷史。
+ const from=c.lessonFrom;
+ if(c.log.some(row=>!Array.isArray(row)||row.length<6)){
+  c.log=c.log.filter((row,i)=>{
+   if(Array.isArray(row)&&row.length>=6)return true;
+   if(Number.isSafeInteger(from)&&i<from)c.lessonFrom--;
+   return false;
+  });
+ }
+ if(c.equipment.some(it=>!isRecord(it)))c.equipment=c.equipment.filter(isRecord);
  ensureLesson(c,localDay());
  S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
@@ -152,7 +177,7 @@ function syncClass(){const c=classState(S.cls);
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
  c.relicLevels=S.relicLevels||c.relicLevels;c.moonShards=S.moonShards||0;
  c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted}
-if(!S.classes){const legacy=blankClass();
+if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.lit=S.lit||[];legacy.exp=S.exp||{};legacy.log=S.log||[];legacy.clues=S.clues||[];
  legacy.bossSubmit=S.bossSubmit||null;legacy.bossShardGranted=!!S.bossShardGranted;
  legacy.boss=S.boss==null?100:S.boss;legacy.used=S.used||[];
@@ -160,7 +185,7 @@ if(!S.classes){const legacy=blankClass();
  if(S.relics)legacy.relics=S.relics;if(S.relicOverride)legacy.relicOverride=S.relicOverride;
  if(S.relicLevels)legacy.relicLevels=S.relicLevels;legacy.moonShards=S.moonShards||0;
  legacy.shardsCollected=S.shardsCollected||[];legacy.bossShardGranted=!!S.bossShardGranted;
- S.classes={};S.classes[String(S.cls||"112")]=legacy}
+ S.classes={[String(S.cls||"112")]:legacy}}
 S.calmMode=!!S.calmMode;
 function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
@@ -628,7 +653,7 @@ function seatRangeValid(min,max){return Number.isSafeInteger(min)&&Number.isSafe
 $("cls").addEventListener("change",()=>{
  const cls=$("cls").value.trim();
  if(Object.hasOwn(S.classes,cls)){
-  $("seatMin").value=S.classes[cls].seatMin;$("seatMax").value=S.classes[cls].seatMax;
+  const c=classState(cls);$("seatMin").value=c.seatMin;$("seatMax").value=c.seatMax;
  }
 });
 function startGame(){
@@ -999,16 +1024,34 @@ function parseCSV(t){const rows=[];let row=[],cell="",q=false;
   else if(ch==="\n"){row.push(cell);rows.push(row);row=[];cell=""}
   else if(ch!=="\r")cell+=ch}
  if(cell||row.length){row.push(cell);rows.push(row)}return rows}
+function csvDay(value,label){
+ const match=/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(value?.trim());
+ if(match){
+  const day=match[1]+"-"+match[3].padStart(2,"0")+"-"+match[4].padStart(2,"0");
+  const date=new Date(day+"T00:00:00Z");
+  if(Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day)return day;
+ }
+ throw Error(label+"無法辨識，請填有效日期（例如 2026-12-18 或 2026/12/18）。");
+}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
  f.text().then(t=>{try{
   const rows=parseCSV(t.replace(/^\ufeff/,""));
   const kv={};let log=[],exp={},section="log";
-  rows.forEach(r=>{if(!r.length||!r[0])return;
+  rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
    if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
-   else if(r.length>=6&&/^\d{4}-/.test(r[0]))log.push(r.slice(0,6))});
+   else if(section==="log"){
+    const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
+    if(r.length<6)throw Error("第 "+(i+1)+" 列的紀錄不完整，請保留日期至 EXP 共六欄。");
+    log.push([date,...r.slice(1,6)]);
+   }});
+  // 完整驗證後才覆寫班級。舊版可缺堂次欄位，只有起點時由 ensureLesson 推算日期。
+  const lessonDate=kv["本堂日期"]?csvDay(kv["本堂日期"][0],"本堂日期"):undefined;
+  const from=kv["本堂起點"]?.[0]?.trim();
+  if((kv["本堂起點"]||lessonDate)&&(!/^\d+(?:\.0+)?$/.test(from)||Number(from)>log.length))
+   throw Error("本堂起點須為 0 到 "+log.length+" 的整數，請確認原始存檔的紀錄筆數。");
   const cls=(kv["班級"]&&kv["班級"][0])||(log[0]&&log[0][1])||S.cls;
   syncClass();const c=classState(cls);
   if(kv["已點亮房間"]){
@@ -1018,9 +1061,8 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   }
   if(log.length)c.log=log;
   if(kv["已點亮房間"]||log.length){
-   const from=kv["本堂起點"]?.[0]?.trim();
    c.lessonFrom=from?Number(from):undefined;
-   c.lessonDate=kv["本堂日期"]?.[0];
+   c.lessonDate=lessonDate;
   }
   if(Object.keys(exp).length)c.exp=exp;
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}
@@ -1115,7 +1157,10 @@ const BattleInput = { left: false, right: false, jump: false, attack: false, das
   jumpTap: false, attackTap: false, dashTap: false }; /* 閃避在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(){
  for(const reset of resetTouchControls)reset();
- if(battleScene){battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false;battleScene.queuedDash=0}
+ if(battleScene){
+  battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;battleScene.kbDashTap=false;battleScene.queuedDash=0;
+  battleScene.showDashHint(""); // 暫停探索與戰鬥結算都會重設輸入，不能等下一幀清提示。
+ }
  BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=false;
  BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=false;
  BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
@@ -1822,6 +1867,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dash=null;this.dashReadyAt=0;this.kbDashTap=false;this._dashPct=null;
     this.queuedDash=0;this.dashHintUntil=0;
     this.showDashHint("");
+    const clearDashHint=()=>this.showDashHint("");
+    this.events.on("pause",clearDashHint);
+    this.events.once("shutdown",()=>this.events.off("pause",clearDashHint));
     BattleInput.dashTap=false;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     this.mode=this.cfg.mode||"explore";
@@ -1911,6 +1959,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     this.letters = this.physics.add.group();
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
+      // 物理碰撞早於場景 update，與近戰一樣先讀當幀的閃避。
+      this.readDashInput();
       letter.destroy(); this.hurtHero(10, letter.x);
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
@@ -2713,6 +2763,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   attack() {
     if (this.ended || this.dead || this.dash || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
+    // 防呆：正常更新會先消耗收招後的閃避，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。
     if(this.queuedDash&&now>=this.atkPoseUntil)return;
     if (this.form !== "人") {
       if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
@@ -3001,6 +3052,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (this.hp <= 0) this.die();
   }
   die() {
+    this.showDashHint("");
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
     this.fxSmoke(this.hero.x,this.hero.y+6,1.3);this.fxDissolve(this.hero.x,this.hero.y-10,false);

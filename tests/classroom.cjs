@@ -131,6 +131,48 @@ test('v32 分班與更早單班存檔的 24 EXP 全留在歷史，同日舊紀�
   }
 });
 
+test('損壞的分班欄位可重新開啟、抽籤計分及切班，保留其他進度',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  const valid=['2026-12-18','205','5','城門','開口回答',3];
+  const classes={
+    203:{log:null,used:null,exp:{5:7},lit:['pro-01'],seatMin:5,seatMax:5,lessonFrom:1,
+      clues:{},skipped:'錯',equipment:false,relics:[],relicOverride:'錯',relicLevels:{wolf:'錯'},shardsCollected:1},
+    204:{log:{},used:'5',exp:[],lit:null,seatMin:-1,seatMax:5000,boss:'錯',moonShards:null,bossSubmit:'錯'},
+    205:{log:[null,valid,null],lessonFrom:1,used:[5],exp:{5:3},equipment:[null]},
+    206:null
+  };
+  await p.evaluate(classes=>localStorage.setItem('wangcheng',JSON.stringify({cls:'203',started:true,classes})),classes);
+  await p.reload();
+  await p.click('#btnContinue');
+  await p.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
+  assert.deepEqual(await p.evaluate(()=>{
+    showMap();renderRelicPanel();rollDice();skipCard();
+    return [S.log,S.used,S.lit,S.equipment,S.clues,S.shardsCollected,relicLevel('wolf'),classState('203').skipped];
+  }),[[],[5],['pro-01'],[],[],[],1,[5]]);
+  assert.deepEqual(await speak(p),[10,'5 號 +3 EXP（含首答 +1）']);
+  assert.deepEqual(await p.evaluate(()=>{
+    $('cls').value='206';$('cls').dispatchEvent(new Event('change'));
+    applyClass('204');
+    return [S.log,S.used,S.exp,S.lit,S.seatMin,S.seatMax,S.boss,S.moonShards,S.bossSubmit,S.classes[206].used];
+  }),[[],[],{},[],1,40,100,0,null,[]]);
+  assert.deepEqual(await p.evaluate(()=>{
+    const c=applyClass('205');
+    return [c.lessonFrom,S.log,S.used,S.equipment];
+  }),[0,[valid],[5],[]]);
+  assert.deepEqual(await speak(p),[5,'5 號 +2 EXP']);
+  assert.deepEqual(await p.evaluate(()=>[S.classes[203].exp,S.classes[203].lit]),[{5:10},['pro-01']]);
+});
+
+test('無法解析的本機 JSON 仍可進入標題且不立即覆寫原始內容',async t=>{
+  const p=await classroom(t);
+  await p.evaluate(()=>localStorage.setItem('wangcheng','{'));
+  const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.reload()]);
+  assert.match(dialog.message(),/無法讀取本機存檔/);
+  await p.waitForFunction(()=>preloadState.done);
+  assert.equal(await p.isVisible('#scr-title'),true);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('wangcheng')),'{');
+});
+
 test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同堂上限',async t=>{
   const p=await classroom(t,'',afterMidnight);
   const rows='日期,班級,座號,房間,事件,EXP\n'+'2026-12-18,203,5,城門,開口回答,2\n'.repeat(6);
@@ -148,6 +190,45 @@ test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同�
   await p.setInputFiles('#csvFile',await file.path());
   await p.waitForFunction(()=>S.exp[5]===22);
   assert.deepEqual(await speak(p),[22,'5 號 +0 EXP（本堂已滿 10）']);
+});
+
+test('CSV 正規化試算表日期與整數起點，同日保留首答、上限及已抽座號',async t=>{
+  const p=await classroom(t,'','2026-02-08T09:00:00+08:00');
+  const rows='日期,班級,座號,房間,事件,EXP\n2026/2/8,203,5,城門,開口回答,10\n2026-2-8,203,5,城門,開口回答,3\n';
+  const meta='班級,203\n已點亮房間,pro-01\n已點座號,5\n本堂起點,1.00\n';
+  for(const date of ['本堂日期, 2026/2/8 ','本堂日期,2026-2-8','']){
+    const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.setInputFiles('#csvFile',
+      {name:'lesson.csv',mimeType:'text/csv',buffer:Buffer.from(rows+meta+date)})]);
+    assert.match(dialog.message(),/已還原 203/);
+    assert.deepEqual(await p.evaluate(()=>{
+      const c=classState(S.cls);
+      return [c.lessonDate,c.lessonFrom,S.log.map(r=>r[0]),S.used];
+    }),['2026-02-08',1,['2026-02-08','2026-02-08'],[5]]);
+    assert.deepEqual(await speak(p),[15,'5 號 +2 EXP']);
+    for(let i=0;i<3;i++)await speak(p);
+    assert.deepEqual(await speak(p),[20,'5 號 +0 EXP（本堂已滿 10）']);
+  }
+});
+
+test('CSV 錯誤日期或起點提示欄位並保留原存檔',async t=>{
+  const p=await classroom(t,'',afterMidnight);
+  await speak(p);
+  const snapshot=()=>p.evaluate(()=>[JSON.stringify(S),localStorage.getItem('wangcheng')]);
+  const before=await snapshot();
+  const valid='日期,班級,座號,房間,事件,EXP\n2026/12/18,112,5,城門,開口回答,10\n班級,112\n已點亮房間,pro-01\n本堂日期,2026-12-18\n本堂起點,0';
+  for(const [text,label] of [
+    [valid.replace('2026/12/18','2026/2/29'),'第 2 列的日期'],
+    [valid.replace('2026/12/18',''),'第 2 列的日期'],
+    [valid.replace('2026-12-18','46374'),'本堂日期'],
+    [valid.replace('2026-12-18',''),'本堂日期'],
+    [valid.split('本堂起點')[0],'本堂起點'],
+    ...['','-1','2','0.5','2026/12/18'].map(from=>[valid.slice(0,-1)+from,'本堂起點'])
+  ]){
+    const [dialog]=await Promise.all([p.waitForEvent('dialog'),p.setInputFiles('#csvFile',
+      {name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from(text)})]);
+    assert.ok(dialog.message().startsWith('CSV 還原失敗：'+label),dialog.message());
+    assert.deepEqual(await snapshot(),before);
+  }
 });
 
 test('同日滿 10 擋下第六次，換堂恢復首答，午夜不重整也會換日並重抽',async t=>{

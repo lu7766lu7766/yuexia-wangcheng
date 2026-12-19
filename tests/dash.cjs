@@ -209,6 +209,45 @@ test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍�
     [true,true,-1,true,470,0,'人'],0]);
 });
 
+test('收招後連段寬限內閃避會取消已排隊的下一擊', {timeout:90000}, async t => {
+  const p = await game(t,false,'builder'); // 建城師收招後仍有 90 ms 武器冷卻
+  const trace = await p.evaluate(() => {
+    const {s,frame,until,tap} = driver;
+    until(() => s.time.now >= s.weapon().cd);
+    s.attack();
+    frame(s.comboStageEnd-s.time.now+1);
+    s.attack();
+    const queued = [s.time.now<s.comboGraceUntil,s.comboQueued,s.atkBufferUntil>s.time.now];
+    tap();
+    const cancelled = [!!s.dash,s.comboQueued,s.atkBufferUntil];
+    until(() => !s.dash && s.time.now>s.comboGraceUntil);
+    const attacks = s.atkSeq;
+    s.attack();
+    return [queued,cancelled,attacks,s.comboStage];
+  });
+  assert.deepEqual(trace,[[true,true,true],[true,false,0],1,0]);
+});
+
+test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除閃避提示', {timeout:90000}, async t => {
+  const p = await game(t);
+  const result = await p.evaluate(() => {
+    const {s} = driver;
+    const check = action => {
+      s.showDashHint('還不能閃，等收招');
+      if (!dashHint.textContent || !s.dashHintUntil) throw Error('缺少提示');
+      action();
+      return [dashHint.textContent,s.dashHintUntil];
+    };
+    const reset = check(resetBattleInput);
+    const paused = check(() => phaserGame.scene.pause('Explore'));
+    phaserGame.scene.resume('Explore');
+    const dead = check(() => s.die());
+    const ended = check(() => s.finish('測試結束'));
+    return [reset,paused,dead,ended];
+  });
+  assert.deepEqual(result,Array(4).fill(['',0]));
+});
+
 test('起手即免傷，240 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(async () => {
@@ -438,6 +477,55 @@ for (const job of ['builder','mechanic','appraiser']) {
     }
   });
 }
+
+test('Boss 信件碰撞當幀可閃，命中後才按或冷卻中仍扣血，連續傷害依序判定', {timeout:90000}, async t => {
+  const p = await game(t);
+  const trials = await p.evaluate(async () => {
+    const {s,h,b,frame,place} = driver;
+    const hurt = s.hurtHero, results = [];
+    let hits;
+    s.hurtHero = function(damage, x) {
+      const before = this.hp;
+      hurt.call(this,damage,x);
+      hits.push([damage,before-this.hp]);
+    };
+    for (const hz of [30,60,120]) {
+      const dt = 1000/hz;
+      for (const when of ['before','impact','after','cooldown']) {
+        if (s.fxFrozen) await new Promise(resolve => s.physics.world.once('resume',resolve));
+        s.dash = null;
+        s.dashReadyAt = s.hurtUntil = s.invulnUntil = 0;
+        s.hp = s.maxhp;
+        place();
+        hits = [];
+        if (when === 'before') BattleInput.dashTap = 1;
+        frame(dt);
+        // 信件放在角色碰撞框內，走正式的 Arcade overlap，兩封同幀接觸。
+        const letters = [1,2].map(() => {
+          const letter = s.letters.create(h.x,b.center.y,'__WHITE');
+          letter.body.setAllowGravity(false).setSize(30,24);
+          return letter;
+        });
+        if (when === 'cooldown') s.dashReadyAt = s.time.now + 500;
+        if (when === 'impact' || when === 'cooldown') s.kbDashTap = s.dashDirection();
+        frame(dt);
+        if (letters.some(letter => letter.active)) throw Error('信件未碰撞');
+        s.hurtHero(8,h.x+20); // 接著的近戰沿用閃避或第一封信的受傷保護
+        if (when === 'after') {
+          BattleInput.dashTap = 1;
+          frame(dt);
+        }
+        results.push({hz,when,hits,dashed:!!s.dash});
+      }
+    }
+    return results;
+  });
+  for (const r of trials) {
+    const evaded = ['before','impact'].includes(r.when);
+    assert.deepEqual(r.hits,[[10,evaded?0:10],[10,0],[8,0]],JSON.stringify(r));
+    assert.equal(r.dashed,evaded,JSON.stringify(r));
+  }
+});
 
 test('石像鬼近戰從看見出招到命中前一幀逐點按閃避，命中後才按仍受傷', {timeout:90000}, async t => {
   const p = await game(t);
