@@ -21,9 +21,9 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
     assert.match(await page.locator('#jobs .job').nth(1).textContent(), /機關雙扳手/);
 
     for (const [job, reach, kinds] of [
-      ['builder', 170, ['hammer', 'hammer', 'hammer']],
-      ['mechanic', 132, ['gear', 'spark', 'gear']],
-      ['appraiser', 190, ['orb', 'orb', 'orb']],
+      ['builder', 205, ['hammer', 'quake', 'shock']],
+      ['mechanic', 116, ['cross', 'cross2', 'cross3']],
+      ['appraiser', 330, ['orb', 'orb2', 'orb3']],
     ]) {
       await t.test(job, async () => {
         await page.waitForFunction(() => !enteringExplore);
@@ -57,9 +57,9 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
               rx: shape.rx, ry: shape.ry, stage: hit.stage, face: shape.face,
               drawn: hit.fx.visible && hit.fx.commandBuffer.length > 0 });
           };
-          s.damageMob = function (target, damage, face, crit, stage) {
+          s.damageMob = function (target, damage, face, crit, stage, knock) {
             if (target === edge) edgeHits.push(stage);
-            damageMob.call(this, target, damage, face, crit, stage);
+            damageMob.call(this, target, damage, face, crit, stage, knock);
           };
 
           function place(target, x, y, face = 1) {
@@ -76,6 +76,7 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
             s.comboQueued = false;
             s.atkBufferUntil = 0;
             s.lastAtk = -Infinity;
+            s.hurtUntil = 0;
             s.hero.setPosition(heroX, heroY).setVelocity(0, 0);
             s.syncHeroBody();
             s.hero.body.moves = false;
