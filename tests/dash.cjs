@@ -82,7 +82,7 @@ test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀
         BattleInput.axisX = -face; // 途中反推不可改向
         for (let i = 0; s.dash && i < hz; i++) {
           const pose = s.heroPoses[v.texture.key];
-          samples.push([s.dash.phase, v.scaleY, v.y, b.bottom, b.width, b.height,
+          samples.push([s.dash.phase, v.scaleY, h.y, b.bottom, b.width, b.height,
             v.displayOriginY === pose[1][2 * v.frame.name + 1], v.flipX, h.x]);
           frame(dt);
         }
@@ -92,11 +92,11 @@ test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀
       const label = JSON.stringify({hz, side, result});
       assert.equal(result.face, side, label);
       assert.ok(result.done && result.samples.length, label);
-      assert.ok(Math.abs(result.distance - side * 96) < .001, label);
+      assert.ok(Math.abs(result.distance - side * 150) < .001, label);
       assert.equal(result.mana, 0);
       const samples = result.samples;
-      if (hz >= 30) assert.deepEqual([...new Set(samples.map(row => row[0]))], [0,1,2,3,4]);
-      assert.equal(new Set(samples.map(row => row[1])).size, 1);
+      if (hz >= 30) assert.deepEqual([...new Set(samples.map(row => row[0]))], [0,1,2,3]);
+      assert.ok(Math.max(...samples.map(row => row[1])) / Math.min(...samples.map(row => row[1])) < 1.1);
       for (const row of samples) assert.deepEqual(row.slice(2, 8), [470,470,42,74,true,side < 0]);
     }
   }
@@ -115,18 +115,22 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
           r.bottom < innerHeight && bounds.every((q, j) =>
             i === j || r.bottom <= q.top || q.bottom <= r.top || r.right <= q.left || q.right <= r.left);
       });
-      const dash = document.querySelector('#tDash').getBoundingClientRect();
+      const minWidth = Math.min(...bounds.map(r => r.width));
+      const minHeight = Math.min(...bounds.map(r => r.height));
       const protectedAreas = ['#joyZone','#joyBase','.game-top','.game-top > span:last-child',
         '#gameTimer','#btnMute','#btnCalm'];
       const obstacles = protectedAreas.filter(selector => {
         const q = document.querySelector(selector).getBoundingClientRect();
         return !q.width || !q.height ||
-          (dash.left < q.right && dash.right > q.left && dash.top < q.bottom && dash.bottom > q.top);
+          bounds.some(r => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top);
       });
-      return [clear, buttons.length, dash.width, dash.height, obstacles];
+      return [clear, buttons.length, minWidth, minHeight, obstacles, bounds.map((r,i) => [
+        buttons[i].id || buttons[i].dataset.form, r.x,r.y,r.width,r.height,
+        document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML.slice(0,150),
+      ])];
     });
-    assert.deepEqual(layout[4], [], width+'×'+height+' 閃避鍵與常駐操作區');
-    assert.deepEqual(layout.slice(0, 2), [true, 6]);
+    assert.deepEqual(layout[4], [], width+'×'+height+' 職技鍵與常駐操作區');
+    assert.deepEqual(layout.slice(0, 2), [true, 7],JSON.stringify(layout[5]));
     assert.ok(Math.min(layout[2], layout[3]) >= 48);
   }
   await p.locator('#tDash').tap();
@@ -137,16 +141,16 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     until(() => s.dash?.phase === 2);
     const ghosts = s.fxGhosts.filter(g => g.active).length;
     until(() => !s.dash);
-    return [cd === start + 900, h.x, ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel];
+    return [cd === start + 900, Math.round(h.x), ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel.startsWith('爆衝，冷卻')];
   });
-  assert.deepEqual(first, [true,396,2,0,true,'閃避冷卻中']);
+  assert.deepEqual(first, [true,450,2,0,true,true]);
   await p.locator('#tDash').tap();
   assert.deepEqual(await p.evaluate(() => {
     const {s,h,frame,until} = driver;
     frame();
     until(() => s.time.now >= s.dashReadyAt);
-    return [s.dash,h.x,tDash.style.getPropertyValue('--cd-pct'),tDash.ariaLabel];
-  }), [null,396,'0%','閃避']);
+    return [s.dash,Math.round(h.x),tDash.style.getPropertyValue('--cd-pct'),tDash.ariaLabel];
+  }), [null,450,'0%','爆衝，可用']);
   await p.evaluate(() => {
     window.motionChanged = new Promise(resolve =>
       matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resolve, {once:true}));
@@ -171,12 +175,12 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     const ghost = s.fxGhosts.some(g => g.active);
     until(() => s.time.now > end);
     send(tDash, 'pointerup', 3);
-    return [cancelled,face,h.x,ghost,s.fxReduced,s.tutStep];
+    return [cancelled,face,Math.round(h.x),ghost,s.fxReduced,s.tutStep];
   });
   assert.deepEqual(result,[true,-1,300,false,true,0]);
 });
 
-test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍、攻擊或變身', {timeout: 90000}, async t => {
+test('三段攻擊保留動作鎖和武器冷卻，職技期間不排隊跳躍、攻擊或變身', {timeout: 90000}, async t => {
   const p = await game(t);
   const trace = await p.evaluate(() => {
     const {s, frame, until, tap} = driver;
@@ -209,7 +213,7 @@ test('三段攻擊保留動作鎖和武器冷卻，閃避期間不排隊跳躍�
     [true,true,-1,true,470,0,'人'],0]);
 });
 
-test('收招後連段寬限內閃避會取消已排隊的下一擊', {timeout:90000}, async t => {
+test('收招後連段寬限內職技會取消已排隊的下一擊', {timeout:90000}, async t => {
   const p = await game(t,false,'builder'); // 建城師收招後仍有 90 ms 武器冷卻
   const trace = await p.evaluate(() => {
     const {s,frame,until,tap} = driver;
@@ -228,12 +232,12 @@ test('收招後連段寬限內閃避會取消已排隊的下一擊', {timeout:90
   assert.deepEqual(trace,[[true,true,true],[true,false,0],1,0]);
 });
 
-test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除閃避提示', {timeout:90000}, async t => {
+test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除職技提示', {timeout:90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(() => {
     const {s} = driver;
     const check = action => {
-      s.showDashHint('還不能閃，等收招');
+      s.showDashHint('還不能用職技，等收招');
       if (!dashHint.textContent || !s.dashHintUntil) throw Error('缺少提示');
       action();
       return [dashHint.textContent,s.dashHintUntil];
@@ -248,7 +252,7 @@ test('輸入重設、場景暫停、死亡與戰鬥結束會立即清除閃避�
   assert.deepEqual(result,Array(4).fill(['',0]));
 });
 
-test('起手即免傷，240 ms 可受傷，受傷硬直無法閃避，原保護不縮短', {timeout: 90000}, async t => {
+test('起手即免傷，240 ms 可受傷，受傷硬直無法職技，原保護不縮短', {timeout: 90000}, async t => {
   const p = await game(t);
   const result = await p.evaluate(async () => {
     const {s,h,b,frame,until,tap} = driver;
@@ -288,7 +292,7 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
     const hp = s.hp, trials = [];
     const locked = ['wolf','mist','bat'].every(key => !relicUnlocked(key));
     const run = (kind, dt) => {
-      place(kind === '閃後跳' ? DEMO.bridgeCheckpoint - 96 : DEMO.bridgeCheckpoint);
+      place(kind === '閃後跳' ? DEMO.bridgeCheckpoint - 150 : DEMO.bridgeCheckpoint);
       const previousRescue = s.suppressLandUntil;
       let max = h.x, low = h.y;
       const track = () => {max = Math.max(max,b.center.x); low = Math.max(low,b.bottom)};
@@ -296,7 +300,7 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
       if (kind === '霧') s.transform('霧');
       else if (kind !== '跑跳') {
         tap(dt);
-        if (!s.dash) throw Error('橋頭閃避未起動');
+        if (!s.dash) throw Error('橋頭職技未起動');
         until(() => !s.dash,dt);
       }
       if (kind === '跑跳' || kind === '閃後跳') {
@@ -305,7 +309,11 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
         until(() => h.y < GROUND_Y - 60, dt);
         const previous = s.dashReadyAt;
         tap(dt);
-        if (s.dash || s.dashReadyAt !== previous) throw Error('空中閃避');
+        if (s.dash || s.dashReadyAt !== previous) throw Error('空中職技');
+      }
+      if(kind==='短閃'){
+        if(Math.abs(h.x-3592)>.001||h.y!==GROUND_Y)throw Error('職技應在橋緣剎停 '+JSON.stringify([h.x,h.y]));
+        BattleInput.axisX=1; // 繼續走下斷橋，原路徑仍須救援。
       }
       until(() => s.suppressLandUntil !== previousRescue && h.x === DEMO.bridgeCheckpoint, dt, kind);
       s.physics.world.off('worldstep',track);
@@ -338,7 +346,7 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
   assert.deepEqual(result.passed,['狼','蝙蝠']);
 });
 
-test('高速閃避仍受柵欄、地板、高台、世界邊界、房門與封印限制', {timeout: 90000}, async t => {
+test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封印限制', {timeout: 90000}, async t => {
   const p = await game(t);
   const trace = await p.evaluate(() => {
     const {s,h,b,place,frame,until,tap} = driver;
@@ -347,7 +355,7 @@ test('高速閃避仍受柵欄、地板、高台、世界邊界、房門與封�
       place(x,y);
       s.face = dir;
       tap();
-      if (!s.dash) throw Error('閃避未起動 '+x);
+      if (!s.dash) throw Error('職技未起動 '+x);
       let through = false;
       const check = () => {
         if (b.bottom > y+.001 || b.left < 0 || b.right > WORLD_W ||
@@ -362,7 +370,7 @@ test('高速閃避仍受柵欄、地板、高台、世界邊界、房門與封�
     const doors = [];
     for (const id of ['pro-02','boss']) {
       const door = s.doorSprites.find(d => d.id === id);
-      place(door.x-96);
+      place(door.x-150);
       tap();
       until(() => !s.dash);
       s.tryEnterDoor();
@@ -370,7 +378,7 @@ test('高速閃避仍受柵欄、地板、高台、世界邊界、房門與封�
     }
     return [trials,doors];
   });
-  assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4286,210]],
+  assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4340,210]],
     [['pro-02',false,true,false,true],['boss',false,true,false,true]]]);
 });
 
@@ -408,7 +416,7 @@ for (const job of ['builder','mechanic','appraiser']) {
       frame(100);
       return {early,before,after,cooling,ready,buffered,cleared:!s.dash && !s.queuedDash,feet:h.y};
     });
-    assert.match(queue.early[0], /還不能閃/);
+    assert.match(queue.early[0], /還不能用職技/);
     assert.deepEqual(queue.early.slice(1), [0,null,0,0]);
     assert.deepEqual(queue.before, ['',-1,null,true,true,0,0]);
     assert.deepEqual(queue.after, [true,0,-1,true,-1,0,true,true]);
@@ -510,7 +518,7 @@ test('Boss 信件碰撞當幀可閃，命中後才按或冷卻中仍扣血，連
         if (when === 'impact' || when === 'cooldown') s.kbDashTap = s.dashDirection();
         frame(dt);
         if (letters.some(letter => letter.active)) throw Error('信件未碰撞');
-        s.hurtHero(8,h.x+20); // 接著的近戰沿用閃避或第一封信的受傷保護
+        s.hurtHero(8,h.x+20); // 接著的近戰沿用職技或第一封信的受傷保護
         if (when === 'after') {
           BattleInput.dashTap = 1;
           frame(dt);
@@ -527,7 +535,7 @@ test('Boss 信件碰撞當幀可閃，命中後才按或冷卻中仍扣血，連
   }
 });
 
-test('石像鬼近戰從看見出招到命中前一幀逐點按閃避，命中後才按仍受傷', {timeout:90000}, async t => {
+test('石像鬼近戰從看見出招到命中前一幀逐點按職技，命中後才按仍受傷', {timeout:90000}, async t => {
   const p = await game(t);
   const trials = await p.evaluate(async () => {
     const {s,h,frame} = driver;
@@ -552,7 +560,7 @@ test('石像鬼近戰從看見出招到命中前一幀逐點按閃避，命中�
         s.hp = s.maxhp;
         h.setPosition(300,470).setVelocity(0,0);
         s.syncHeroBody();
-        m.body.reset(340,425); // 閃完仍在 88 px 內，排除單純跑出射程
+        m.body.reset(372,425); // 即使完整爆衝 150 px，也仍在近戰射程內
         m.setData({lastAtk:-1000,lockUntil:0});
         if (i === -1) BattleInput.dashTap = 1;
         frame(Math.ceil(s.time.now)+Math.round(dt)-s.time.now);
@@ -592,7 +600,7 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
     frame(s.atkPoseUntil - 100 - s.time.now);
     return result;
   });
-  assert.deepEqual(hint,['還不能閃，等收招','solid',0]);
+  assert.deepEqual(hint,['還不能用職技，等收招','solid',0]);
   await p.locator('#tDash').tap();
   const cancelled = await p.evaluate(async () => {
     const {s,frame,until} = driver;
@@ -637,4 +645,168 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
   assert.match(result.rescue,/推搖桿往右/);
   assert.match(result.flight,/推搖桿往右/);
   assert.equal(result.endX,3710);
+});
+
+for (const [job, cost, cooldown, hits, kind, distance] of [
+  ['builder',52,1900,1,'fissure',0],
+  ['mechanic',36,1300,2,'blade',150],
+  ['appraiser',65,2300,1,'star',-120],
+]) {
+  test(job + ' 職技定向、魔法共用 MP、動作互斥及掉幀傷害', {timeout:90000}, async t => {
+    const p = await game(t,false,job);
+    const skill = await p.evaluate(() => {
+      const {s,h,b,place,until} = driver;
+      place();
+      s.mana = 88;
+      s.startDash(-1);
+      const [spent,face] = [s.mana,s.face];
+      const hp = s.hp;
+      s.hurtHero(8,h.x-50);
+      s.hurtHero(8,h.x+50);
+      const protectedBoth = s.hp === hp;
+      const feedback = s.dash.guardAt === s.time.now;
+      s.startMagic(1);
+      const blocked = !s.cast;
+      until(() => !s.dash);
+      return {spent,face,protectedBoth,feedback,blocked,offset:h.x-300,feet:b.bottom};
+    });
+    assert.equal(skill.spent, job === 'appraiser' ? 100 : 88);
+    assert.equal(skill.face, -1);
+    assert.ok(skill.protectedBoth && skill.blocked);
+    assert.equal(skill.feedback, job === 'builder');
+    assert.ok(Math.abs(skill.offset + distance) < .001);
+    assert.equal(skill.feet, 470);
+
+    const spell = await p.evaluate(({cost,kind}) => {
+      const {s,h,b,frame,place,until} = driver;
+      place();
+      s.hurtUntil=0;
+      s.invulnUntil=0;
+      const target=s.mobs.getChildren()[0];
+      target.setPosition(438,416).setData({hp:1000,lockUntil:Infinity});
+      target.body.updateFromGameObject();
+      target.body.moves=false;
+      target.body.enable=true;
+      s.fxHitstop=()=>{};
+      S.relicOverride.wolf=true;
+      s.mana=cost-1;
+      s.startMagic(1);
+      s.updateCooldownUI();
+      const low=[!s.cast,dashHint.textContent,tMagic.ariaLabel];
+      s.mana=100;
+      s.startMagic(1);
+      const cast=s.cast, spent=s.mana, start=s.time.now, seq=s.atkSeq;
+      const charge=[target.getData('hp'),s.attacks.length];
+      BattleInput.jumpTap=true;
+      s.attack();
+      s.startDash(-1);
+      s.transform('狼');
+      frame();
+      const blocks=[s.atkSeq===seq,!s.dash,s.form,s.jumpLaunchAt,b.bottom];
+      frame(cast.release-s.time.now);
+      const active=s.attacks.filter(hit=>hit.profile?.kind===kind);
+      frame(750);
+      const count=active.filter(hit=>hit.hitSet.has(target)).map(hit=>hit.hitSet);
+      const result={low,spent,charge,blocks,count:new Set(count).size,active:active.length,
+        hp:target.getData('hp'),finished:!s.cast&&!s.attacks.length,
+        cd:s.magicReadyAt-start,refill:s.mana>spent};
+      s.startMagic(1);
+      result.cooling=!s.cast&&dashHint.textContent.includes('冷卻');
+      until(()=>s.time.now>=s.magicReadyAt);
+      s.startMagic(-1);
+      const second=s.cast;
+      s.hurtHero(1,h.x+70);
+      result.cancelled=!!second&&!s.cast&&!s.attacks.length;
+      return result;
+    }, {cost,kind});
+    assert.ok(spell.low[0]);
+    assert.match(spell.low[1], /魔力不足/);
+    assert.match(spell.low[2], /魔力不足/);
+    assert.deepEqual(spell.charge, [1000,0]);
+    assert.equal(spell.spent, 100-cost);
+    assert.deepEqual(spell.blocks,[true,true,'人',0,470]);
+    assert.equal(spell.active,job === 'mechanic' ? 2 : 3);
+    assert.equal(spell.count,hits);
+    assert.ok(spell.hp < 1000 && spell.finished && spell.refill);
+    assert.ok(Math.abs(spell.cd-cooldown)<.001);
+    assert.ok(spell.cooling && spell.cancelled);
+  });
+}
+
+test('魔法觸控、C／L、打字、失焦及平靜模式', {timeout:90000}, async t => {
+  const p = await game(t,true);
+  await p.locator('#tMagic').tap();
+  assert.ok(await p.evaluate(() => {
+    const {s,frame,until}=driver;
+    frame();
+    const started=!!s.cast;
+    frame(s.cast.release-s.time.now);
+    const effects=s.attacks.filter(hit=>hit.magic);
+    dispatchEvent(new Event('blur'));
+    const cleaned=!s.cast&&!s.attacks.some(hit=>hit.magic)&&effects.every(hit=>!hit.fx?.active);
+    until(()=>s.time.now>=s.magicReadyAt);
+    return started&&cleaned;
+  }));
+  await p.evaluate(() => {
+    const input=document.createElement('input');
+    input.id='magicTyping';
+    document.body.append(input);
+    input.focus();
+  });
+  await p.keyboard.press('c');
+  assert.equal(await p.evaluate(() => {driver.frame();return battleScene.cast}),null);
+  await p.evaluate(() => magicTyping.remove());
+  await p.keyboard.down('l');
+  assert.ok(await p.evaluate(() => {driver.frame();return !!battleScene.cast}));
+  await p.evaluate(() => {
+    const {s,frame,until}=driver;
+    S.calmMode=true;
+    s.applyCalm();
+    if(s.cast||s.attacks.some(hit=>hit.magic))throw Error('平靜模式未清除魔法');
+    until(()=>s.time.now>=s.magicReadyAt);
+    frame();
+  });
+  await p.keyboard.down('l'); // auto-repeat
+  assert.equal(await p.evaluate(() => {driver.frame();return battleScene.cast}),null);
+  await p.keyboard.up('l');
+  await p.keyboard.press('c');
+  assert.ok(await p.evaluate(() => {driver.frame();return !!battleScene.cast}));
+});
+
+test('法球與星落受橋中線和柵欄限制，掉幀掃掠仍保護牆後目標', {timeout:90000}, async t => {
+  const p = await game(t,false,'appraiser');
+  const blocked=await p.evaluate(() => {
+    const {s,h,place,frame}=driver;
+    const [near,far]=s.mobs.getChildren();
+    const placeTarget=(m,x,y)=>{
+      m.setPosition(x,y).setData({hp:1000,lockUntil:Infinity});
+      m.body.updateFromGameObject();m.body.moves=false;m.body.enable=true;
+    };
+    s.fxHitstop=()=>{};
+    const checks=[];
+    for(const [x,nearX,farX] of [[3520,3650,3775],[3870,3890,4000],[4060,4008,3890]]){
+      place(x);
+      s.clearAttacks();s.atkPoseUntil=0;s.comboStage=-1;s.lastAtk=-Infinity;
+      const face=Math.sign(farX-x);
+      placeTarget(near,nearX,390);placeTarget(far,farX,390);
+      s.face=face;
+      s.startComboStage(0);
+      const hit=s.attacks[0];
+      frame(hit.hitEnd+25-s.time.now);
+      const farHp=far.getData('hp');
+      const shape=weaponAttackShape(hit,hit.hitEnd);
+      const edge=shape.x+face*shape.rx;
+      const stop=x<3600?3690:x<3950?s.fenceZone.body.left:s.fenceZone.body.right;
+      checks.push([near.getData('hp')<1000,farHp===1000,Math.abs(edge-stop)<.001]);
+      place(x);
+      placeTarget(far,farX,416);
+      s.atkPoseUntil=0;s.magicReadyAt=0;s.mana=100;
+      s.startMagic(face);
+      const cast=s.cast;
+      frame(cast.release+900-s.time.now);
+      checks.push([far.getData('hp')===1000,!s.attacks.length]);
+    }
+    return checks;
+  });
+  assert.deepEqual(blocked,Array.from({length:3},()=>[[true,true,true],[true,true]]).flat());
 });

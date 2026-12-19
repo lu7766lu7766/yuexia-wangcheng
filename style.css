@@ -1744,7 +1744,8 @@ button.primary,.title-menu button.primary,.big.primary{
  transform:translateX(-50%);pointer-events:none;padding:5px 12px;border:1px solid #ffba79;border-radius:8px;
  background:#311324ed;color:#ffdbac;font-size:16px;font-weight:800;white-space:nowrap}
 body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px}
-#dashHint:not(:empty) ~ .touch #tDash{outline:3px solid #ffae70;outline-offset:2px}
+#dashHint[data-action="dash"]:not(:empty) ~ .touch #tDash,
+#dashHint[data-action="magic"]:not(:empty) ~ .touch #tMagic{outline:3px solid #ffae70;outline-offset:2px}
 .skill-enter{display:none!important}
 
 /* ===== v21 A-D 修復 ===== */
@@ -2214,3 +2215,21 @@ body[data-input="touch"] .touch{display:block}
 @media(max-height:520px){
  #battleResult{top:calc(47px + env(safe-area-inset-top));left:calc(50% + 54px);max-width:50vw;font-size:14px}
 }
+
+/* v39 觸控七鍵，底列是人形動作。 */
+.skill-cluster{--action-size:clamp(48px,14dvh,68px);--action-gap:12px;
+ width:calc(4 * var(--action-size) + 3 * var(--action-gap))}
+.skill-cluster .skill{--sz:var(--action-size);width:var(--sz);height:var(--sz)}
+.skill-cluster .skill-atk,.skill-cluster .skill-jump,
+.skill-cluster .skill-dash,.skill-cluster .skill-magic{bottom:14px}
+.skill-cluster .skill-atk{right:0}
+.skill-cluster .skill-jump{right:calc(var(--action-size) + var(--action-gap))}
+.skill-cluster .skill-dash{right:calc(2 * (var(--action-size) + var(--action-gap)))}
+.skill-cluster .skill-magic{right:calc(3 * (var(--action-size) + var(--action-gap)))}
+.skill-cluster .skill-transform{bottom:calc(var(--action-size) + 54px)}
+.skill-cluster .t-mist{right:0!important}
+.skill-cluster .t-bat{right:calc(1.5 * (var(--action-size) + var(--action-gap)))!important}
+.skill-cluster .t-wolf{right:calc(3 * (var(--action-size) + var(--action-gap)))!important}
+.skill-cluster .skill-label{transform:translateX(-50%)}
+.skill-magic.state-nomana{filter:saturate(.44) brightness(.8)}
+.skill-magic .skill-state{top:-11px;padding:0 4px}

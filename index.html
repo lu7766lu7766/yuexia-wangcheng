@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=37">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=37">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=37">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="manifest" href="manifest.webmanifest?v=39">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=39">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=39">
+<link rel="stylesheet" href="style.css?v=39">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -98,7 +98,7 @@ if ("serviceWorker" in navigator) {
   <a href="?mode=student&amp;room=pro-04">分揀室</a>
   <a href="?mode=student&amp;room=pro-05">回信室</a>
  </div>
- <p class="small title-foot">答錯不扣血，開口有經驗。左右移動・上方向進門・空白跳・Z 攻擊・X 閃避，手機左手搖桿、右手技能鍵。</p>
+ <p class="small title-foot">答錯不扣血，開口有經驗。左右移動・上方向進門・空白跳・Z 攻擊・X 職技・C 魔法，手機左手搖桿、右手技能鍵。</p>
 </section>
 
 <!-- 2) 選職業＋性別（即時立繪） -->
@@ -158,13 +158,14 @@ if ("serviceWorker" in navigator) {
    <button class="skill skill-transform t-wolf" data-form="狼" aria-label="變身狼衝刺"><span class="skill-ico ico-wolf" aria-hidden="true"></span><small class="skill-label"><b>狼</b><i>・</i><span>衝刺</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button id="tDash" class="skill skill-dash" aria-label="閃避"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>閃避</b></small></button>
+   <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small></button>
+   <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3l3.8 10.8L33 18l-11.2 4.2L18 33l-3.8-10.8L3 18l11.2-4.2Z" fill="#9365d1" stroke="#f0dbff" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#fff0b8"/></svg><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
    <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><span class="weapon-icon"><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><small class="skill-label"><b>攻擊</b></small></button>
   </div>
  </div>
  <div class="hotkey-row" aria-label="電腦熱鍵列">
-  <span><i>←→</i>移動</span><span><i>空白</i>跳</span><span><i>Z</i>攻擊</span><span><i>X</i>閃避</span><span><i>↑</i>進門</span>
+  <span><i>←→</i>移動</span><span><i>空白</i>跳</span><span><i>Z</i>攻擊</span><span><i>X／K</i>職技</span><span><i>C／L</i>魔法</span><span><i>↑</i>進門</span>
   <span><i>1</i>狼衝</span><span><i>2</i>蝠升</span><span><i>3</i>霧穿</span>
  </div>
  <!-- v23 操作說明改選單彈窗，不常駐畫面 -->
@@ -178,12 +179,14 @@ if ("serviceWorker" in navigator) {
    <p><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
    <span class="kbd">空白</span>／<span class="kbd">W</span> 跳躍（蝠：上升）<span class="kbd">S</span> 蝠下降<br>
    <span class="kbd">Z</span>／<span class="kbd">J</span> 攻擊（連按三連段，取消窗接續）<br>
-   <span class="kbd">X</span>／<span class="kbd">K</span> 閃避（人形著地時往前一步，可按左右指定方向）<br>
+   <span class="kbd">X</span>／<span class="kbd">K</span> 職技（人形著地，可用方向鍵指定面向）<br>
+   <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
    <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠升 <span class="kbd">3</span> 霧穿（點按自動變回；老師面板可切手動）</p>
    <p><b>手機</b><br>左手浮動搖桿移動（上推進門，蝠形態上推上升／下推下降）<br>
-   右手按閃避、跳躍、攻擊或變身。按「閃避」沿面向短閃，推搖桿可指定左右。<br>
+   右手操作職技、魔法、跳躍、攻擊和變身；推搖桿可指定職技方向。<br>
    變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；技能鍵顯示鎖定／可用／冷卻／缺魔／變身中</p>
-   <p><b>閃避與變身</b><br>閃避可躲招 0.24 秒，不耗魔，冷卻 0.9 秒。可在收招最後 0.12 秒先按，收招後自動閃。過斷橋請用狼或蝠。<br>
+   <p><b>職技與魔法</b><br>建城師原地格擋，魔法地裂；架構師向前爆衝 150 px，魔法迴旋刃；鑑定師向後撤 120 px 並回復 25 MP，魔法星落。<br>
+   職技免傷 0.24 秒、冷卻 0.9 秒，可在普攻收招最後 0.12 秒先按。人形每秒回復 25 MP。過斷橋請用狼或蝠。<br>
    狼・疾行獸印：序章 Boss 後或五房全亮解鎖，一鍵衝刺撞怪<br>
    霧・透明薄紗：穿牆（鐵柵欄）、受傷減輕<br>
    蝠・天空羽翼：一鍵升空（手動可自由飛行）。過橋時推搖桿往右或按住 →，到對岸落地再放開。<br>
@@ -276,10 +279,10 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=37"></script>
-<script src="prologue.js?v=37"></script>
-<script id="gameScript" src="game.js?v=37"></script>
-<script src="pwa.js?v=37"></script>
+<script src="assets/phaser.min.js?v=39"></script>
+<script src="prologue.js?v=39"></script>
+<script id="gameScript" src="game.js?v=39"></script>
+<script src="pwa.js?v=39"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

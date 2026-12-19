@@ -6,7 +6,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 async function classroom(t, query = '', time) {
   const browser = await chromium.launch({channel: 'chrome'});
   t.after(() => browser.close());
-  const page = await browser.newPage({serviceWorkers: 'block', timezoneId:'Asia/Taipei'});
+  const page = await browser.newPage({timezoneId:'Asia/Taipei'});
+  // Playwright 的 block 選項會在不透明來源的 sandbox iframe 讀取 serviceWorker 並拋錯。
+  // 路由測試只需封鎖外層註冊，學生的預覽沙盒及頁面錯誤檢查照常執行。
+  await page.addInitScript(() => {
+    if (window.top !== window || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.register = async () => {
+      throw new DOMException('Service worker is disabled for routed classroom tests', 'NotAllowedError');
+    };
+  });
   if(time)await page.clock.setFixedTime(new Date(time));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

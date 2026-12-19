@@ -14,7 +14,8 @@ async function sample(page) {
       x: h.x, y: h.y, width: body.width, height: body.height,
       centerX: body.center.x, bottom: body.bottom, grounded: body.blocked.down || body.touching.down,
       form: scene.form, key: art.texture.key, frame: art.frame.name,
-      artY: art.y, originY: art.displayOriginY, flip: art.flipX, rate: art.anims.timeScale,
+      artY: art.y - (art.flipX ? -1 : 1) * scene.heroVisualShift * art.scaleX * Math.sin(art.rotation),
+      originY: art.displayOriginY, flip: art.flipX, rate: art.anims.timeScale,
     };
   });
 }
@@ -80,7 +81,8 @@ async function checkWalkAndCombo(page, key) {
         time, x: hero.x, y: hero.y, vx: body.velocity.x,
         width: body.width, height: body.height, centerX: body.center.x, bottom: body.bottom,
         grounded: body.blocked.down || body.touching.down,
-        key: art.texture.key, frame: art.frame.name, artY: art.y, originY: art.displayOriginY,
+        key: art.texture.key, frame: art.frame.name, originY: art.displayOriginY,
+        artY: art.y - scene.heroVisualShift * art.scaleX * Math.sin(art.rotation), tilt: art.rotation,
         supportX: pose?.[1][index], supportY: pose?.[1][index + 1],
         artX: art.x, frameWidth: art.frame.width, scale: art.scaleX,
       };
@@ -95,12 +97,12 @@ async function checkWalkAndCombo(page, key) {
       BattleInput.axisX = 1;
       const walking = Array.from({ length: 48 }, step);
       BattleInput.axisX = 0;
-      const braking = Array.from({ length: 10 }, step);
+      const braking = Array.from({ length: 12 }, step);
       BattleInput.axisX = 1;
       BattleInput.attackTap = true;
       const firstSeq = scene.atkSeq + 1;
       let afterAttack;
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 160; i++) {
         const sample = step();
         const index = scene.atkSeq - firstSeq;
         if (index < 0) continue;
@@ -131,36 +133,44 @@ async function checkWalkAndCombo(page, key) {
   });
 
   const walkKey = key + '-walk-sheet';
-  assert.ok(trace.walking.every(frame => frame.key === walkKey));
+  const first = trace.walking.findIndex(frame => frame.key === walkKey);
+  assert.ok(first >= 0 && first <= 2);
+  assert.ok(trace.walking.slice(first).every(frame => frame.key === walkKey));
   assert.ok(trace.walking.slice(1).every((frame, index) => frame.x > trace.walking[index].x));
-  const walkFrames = frameChanges(trace.walking.map(frame => frame.frame));
+  const walking = trace.walking.slice(first);
+  const seq = {
+    'hero-builder-m': [0,1,2,5], 'hero-builder-f': [0,1,2,5],
+    'hero-mechanic-m': [2,1,5,4], 'hero-mechanic-f': [0,1,2,3,4,5],
+    'hero-appraiser-m': [0,1,2,5,3,4], 'hero-appraiser-f': [0,3,4,1,5,2],
+  }[key];
+  const walkFrames = frameChanges(walking.map(frame => frame.frame));
   assert.ok(walkFrames.length > 6);
-  assert.ok(walkFrames.slice(1).every((frame, index) => frame === (walkFrames[index] + 1) % 6));
-  assert.equal(new Set(trace.walking.map(frame => frame.scale)).size, 1);
+  assert.ok(walkFrames.slice(1).every((frame, index) => frame === seq[(seq.indexOf(walkFrames[index])+1) % seq.length]));
+  assert.equal(new Set(walking.map(frame => frame.scale)).size, 1);
   const decelerating = trace.braking.filter(frame => frame.vx > 12);
   assert.ok(decelerating.length > 0);
   assert.ok(decelerating.every(frame => frame.key === walkKey));
   assert.equal(trace.braking.at(-1).key, key);
 
   const job = key.split('-')[1];
-  const [startup, lock, cooldown] = {
-    builder: [150, 560, 650],
-    mechanic: [55, 260, 240],
-    appraiser: [210, 470, 460],
+  const { cooldown, stages } = {
+    builder: {cooldown:780, stages:[[230,600,140,1.45],[250,640,150,1.6],[320,860,180,2.25]]},
+    mechanic: {cooldown:220, stages:[[50,230,110,.95],[50,230,110,1],[70,300,130,1.5]]},
+    appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
   for (const [index, stage] of trace.stages.entries()) {
-    const duration = index === 2 ? Math.round(lock * 1.18) : lock;
-    const cancel = Math.max(Math.round(duration * 0.55), Math.round(cooldown * 0.62));
+    const [startup, duration, span, damage] = stages[index];
+    const cancel = Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
     assert.equal(stage.end, stage.start + duration);
     assert.equal(stage.cancel, stage.start + cancel);
     assert.equal(stage.grace, stage.end + 350);
-    assert.equal(stage.lock, stage.end + (job === 'builder' ? 320 : 0));
+    assert.equal(stage.lock, stage.end + (job === 'builder' ? 260 : 0));
     assert.equal(stage.lastAtk, stage.start);
     assert.equal(stage.hitStart, stage.start + startup);
-    assert.equal(stage.hitEnd, stage.hitStart + 130);
-    assert.equal(stage.dmgMul, [1, 1.1, 1.35][index]);
+    assert.equal(stage.hitEnd, stage.hitStart + span);
+    assert.equal(stage.dmgMul, damage);
     if (index > 0) {
       const previous = trace.stages[index - 1];
       assert.ok(stage.start >= previous.cancel && stage.start < previous.cancel + 17);
@@ -175,10 +185,10 @@ async function checkWalkAndCombo(page, key) {
   }
   assert.equal(trace.afterAttack.key, walkKey);
 
-  for (const frame of [...trace.walking, ...trace.stages.flatMap(stage => stage.frames), trace.afterAttack]) {
+  for (const frame of [...walking, ...trace.stages.flatMap(stage => stage.frames), trace.afterAttack]) {
     groundedAt(frame);
-    assert.equal(frame.originY, frame.supportY);
-    assert.ok(Math.abs(frame.artX + (frame.supportX - frame.frameWidth / 2) * frame.scale - frame.x) < 0.01);
+    assert.ok(Math.abs(frame.originY - frame.supportY) < .001);
+    assert.ok(Math.abs(frame.artX + (frame.supportX - frame.frameWidth / 2) * frame.scale * Math.cos(frame.tilt) - frame.x) < 0.01);
   }
 }
 
@@ -190,7 +200,7 @@ async function checkHuman(page, key) {
     battleScene.heroVisual.frame.name === 2, key + '-walk-sheet');
   groundedAt(walk);
   assert.ok(walk.x > idle.x);
-  if (key === 'hero-mechanic-m') assert.equal(walk.originY, 368);
+  if (key === 'hero-mechanic-m') assert.ok(Math.abs(walk.originY - 405) < .001);
   await page.keyboard.up('ArrowRight');
 
   await page.keyboard.down('ArrowLeft');
