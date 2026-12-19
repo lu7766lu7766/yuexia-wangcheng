@@ -2233,3 +2233,59 @@ body[data-input="touch"] .touch{display:block}
 .skill-cluster .skill-label{transform:translateX(-50%)}
 .skill-magic.state-nomana{filter:saturate(.44) brightness(.8)}
 .skill-magic .skill-state{top:-11px;padding:0 4px}
+.skill .skill-state:empty{display:none}
+
+/* ===== v40 設定面板、齒輪按鈕、觸控版面編輯 ===== */
+.gear-ico{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:6;
+ width:40px;height:40px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;
+ border-radius:50%;opacity:.85;cursor:pointer}
+.gear-ico:hover,.gear-ico:focus-visible{opacity:1}
+.gear-ico svg,.btn-gear svg{width:20px;height:20px;display:block}
+@media(pointer:fine){.title-tools{right:60px!important}}
+.btn-gear{display:inline-flex;align-items:center;justify-content:center}
+.settings-card{width:min(680px,96vw);text-align:left}
+.settings-card h2{text-align:center}
+.set-sec{margin:0 0 10px;background:rgba(7,11,30,.55);border:1px solid rgba(201,162,39,.4);border-radius:8px;padding:8px 12px}
+.set-sec>summary{cursor:pointer;font-weight:900;font-size:1.05em;padding:4px 0}
+.set-note{margin:4px 0 8px;opacity:.85;line-height:1.5}
+.key-rows{display:grid;gap:6px}
+.key-row{display:grid;grid-template-columns:1fr minmax(84px,auto) minmax(84px,auto);gap:8px;align-items:center}
+.key-name{font-weight:700}
+.key-slot{min-height:38px;margin:0;padding:4px 10px;font-weight:900;letter-spacing:0}
+.key-slot.empty{opacity:.65}
+.key-slot.capturing{outline:3px solid #ffd36a;outline-offset:1px;animation:keyBlink 1s steps(2) infinite}
+@keyframes keyBlink{50%{filter:brightness(1.5)}}
+@media(prefers-reduced-motion:reduce){.key-slot.capturing{animation:none}}
+.set-status{min-height:1.4em;margin:8px 0 4px;font-weight:700;color:#bff2c9}
+.set-status.bad{color:#ffb4a8}
+.set-line{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.set-radios{border:0;padding:0}
+.set-radios legend{padding:0;font-weight:700;margin-bottom:4px}
+.set-radios label{display:inline-flex;gap:6px;align-items:center}
+.settings-card input[type=range]{min-width:140px;flex:1 1 140px;max-width:260px}
+.layout-bar{position:fixed;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-wrap:wrap;
+ gap:6px 12px;align-items:center;justify-content:center;max-width:calc(100vw - 16px);padding:6px 12px;border-radius:12px;
+ background:rgba(5,6,20,.9);border:1px solid rgba(243,210,122,.85);color:#fff4d6;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.layout-bar.hidden{display:none!important}
+.layout-bar button{min-height:34px;margin:0;padding:2px 12px}
+.layout-bar input[type=range]{width:96px;vertical-align:middle}
+.layout-bar output{display:inline-block;min-width:3.2em}
+body.layout-editing #scr-game .game-top,body.layout-editing #scr-game #domHud,body.layout-editing #scr-game .tutorial-msg,
+body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleResult{visibility:hidden!important}
+#scr-game.layout-preview #phaser-wrap{visibility:hidden}
+#scr-game.layout-edit::before{content:"";position:absolute;inset:0;z-index:6;background:rgba(2,4,16,.5);pointer-events:auto}
+#scr-game.layout-edit [data-ctl]{outline:2px dashed rgba(140,225,255,.95)!important;outline-offset:3px}
+#scr-game.layout-edit .ctl-selected{outline:3px solid #ffd36a!important;outline-offset:4px;filter:brightness(1.2)}
+#scr-game.layout-edit .skill:active,#scr-game.layout-edit .skill.pressed{transform:none;filter:none}
+.set-foot{position:sticky;bottom:-12px;margin:6px -4px -4px;padding:8px 0 4px;text-align:center;background:linear-gradient(180deg,rgba(10,15,46,0),#0a0f2e 40%)}
+.key-row{gap:6px 8px}.key-slot{min-height:34px}
+/* 窄螢幕（舊手機橫放）頂欄按鈕壓縮，讓右上角齒輪和主選單鈕都在畫面內 */
+@media(max-width:760px) and (orientation:landscape){
+ #scr-game .game-top>span:last-child{gap:3px!important}
+ #scr-game .game-top button{padding:2px 5px!important;font-size:12px!important;letter-spacing:0!important;min-width:0!important}
+ #scr-game .game-top .btn-gear{width:30px;padding:0!important}
+ #scr-game .game-top .btn-gear svg{width:16px;height:16px}
+}
+#joyBase{transform:translate(-50%,-50%) scale(var(--joy-scale,1))}
+#joyBase{opacity:calc(.58*var(--ctl-o,1))}
+#joyBase.active{opacity:calc(.6*var(--ctl-o,1))}

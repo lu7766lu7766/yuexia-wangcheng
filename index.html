@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=39">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=39">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=39">
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="manifest" href="manifest.webmanifest?v=40">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=40">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=40">
+<link rel="stylesheet" href="style.css?v=40">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -44,6 +44,7 @@ if ("serviceWorker" in navigator) {
 
 <!-- 1) 主選單 -->
 <section id="scr-title" class="title-screen">
+ <button type="button" id="btnTitleSettings" class="gear-ico" onclick="openSettings()" title="設定（按鍵・觸控鍵位置）" aria-label="設定"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
  <div class="title-tools" role="toolbar" aria-label="視窗工具">
   <button type="button" class="tool-ico tool-fs" onclick="goFullscreen()" title="全螢幕" aria-label="全螢幕"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button>
   <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="安裝為應用程式（PWA）" aria-label="安裝為應用程式"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1h2v5h2.2L6 9.4 2.8 6H5zM1.5 10h9v1.5h-9z" fill="currentColor"/></svg></button>
@@ -139,6 +140,7 @@ if ("serviceWorker" in navigator) {
    <button onclick="openTools('map')">地圖</button>
    <button onclick="openTools('tools')">命運骰／EXP</button>
    <button onclick="openTools('equip')">裝備・遺物</button>
+   <button class="btn-gear" onclick="openSettings()" title="設定（按鍵・觸控鍵位置）" aria-label="設定"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
    <button onclick="toggleHelp(true)">操作</button>
    <button class="btn-fullscreen" onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button><button onclick="backToTitle()">主選單</button>
   </span>
@@ -158,7 +160,7 @@ if ("serviceWorker" in navigator) {
    <button class="skill skill-transform t-wolf" data-form="狼" aria-label="變身狼衝刺"><span class="skill-ico ico-wolf" aria-hidden="true"></span><small class="skill-label"><b>狼</b><i>・</i><span>衝刺</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small></button>
+   <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3l3.8 10.8L33 18l-11.2 4.2L18 33l-3.8-10.8L3 18l11.2-4.2Z" fill="#9365d1" stroke="#f0dbff" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#fff0b8"/></svg><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
    <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><span class="weapon-icon"><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><small class="skill-label"><b>攻擊</b></small></button>
@@ -176,24 +178,58 @@ if ("serviceWorker" in navigator) {
  <div class="help-card">
   <h2 id="helpTitle">操作說明</h2>
   <div class="help-grid">
-   <p><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
+   <p id="helpKeys"><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
    <span class="kbd">空白</span>／<span class="kbd">W</span> 跳躍（蝠：上升）<span class="kbd">S</span> 蝠下降<br>
    <span class="kbd">Z</span>／<span class="kbd">J</span> 攻擊（連按三連段，取消窗接續）<br>
-   <span class="kbd">X</span>／<span class="kbd">K</span> 職技（人形著地，可用方向鍵指定面向）<br>
+   <span class="kbd">X</span>／<span class="kbd">K</span> 職技（人形著地，可用方向鍵指定面向；鐵壁與聚氣要按住）<br>
    <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
    <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠升 <span class="kbd">3</span> 霧穿（點按自動變回；老師面板可切手動）</p>
    <p><b>手機</b><br>左手浮動搖桿移動（上推進門，蝠形態上推上升／下推下降）<br>
-   右手操作職技、魔法、跳躍、攻擊和變身；推搖桿可指定職技方向。<br>
+   右手操作職技、魔法、跳躍、攻擊和變身；推搖桿可指定職技方向。<br>右上角「設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
    變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；技能鍵顯示鎖定／可用／冷卻／缺魔／變身中</p>
-   <p><b>職技與魔法</b><br>建城師原地格擋，魔法地裂；架構師向前爆衝 150 px，魔法迴旋刃；鑑定師向後撤 120 px 並回復 25 MP，魔法星落。<br>
-   職技免傷 0.24 秒、冷卻 0.9 秒，可在普攻收招最後 0.12 秒先按。人形每秒回復 25 MP。過斷橋請用狼或蝠。<br>
+   <p><b>職技與魔法</b><br>建城師按住格擋，放開才解除，魔法神羅天征把兩側敵人轟開；架構師向前爆衝 150 px，魔法瞬殺穿過前方敵人；鑑定師按住聚氣持續回魔，魔法星落。<br>
+   三職職技都沒有冷卻；爆衝起手 0.24 秒免傷，可在普攻收招最後 0.12 秒先按。人形每秒回復 8 MP，鑑定師聚氣每秒再加 34 MP。過斷橋請用狼或蝠。<br>
    狼・疾行獸印：序章 Boss 後或五房全亮解鎖，一鍵衝刺撞怪<br>
    霧・透明薄紗：穿牆（鐵柵欄）、受傷減輕<br>
-   蝠・天空羽翼：一鍵升空（手動可自由飛行）。過橋時推搖桿往右或按住 →，到對岸落地再放開。<br>
+   蝠・天空羽翼：一鍵升空（手動可自由飛行）。過橋時推搖桿往右或按住「向右」鍵，到對岸落地再放開。<br>
    月光碎片 3 枚可在老師面板升一階遺物</p>
   </div>
   <p><button class="primary" onclick="toggleHelp(false)">關閉</button></p>
  </div>
+</div>
+
+<!-- v40 設定：電腦按鍵設定＋手機觸控鍵位置（主選單右上角與遊戲中都能開） -->
+<div id="settingsPanel" class="hidden help-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+ <div class="help-card settings-card">
+  <h2 id="settingsTitle">設定</h2>
+  <details id="setKeys" class="set-sec" open>
+   <summary>電腦按鍵設定</summary>
+   <p class="small set-note">點一下按鍵格，再按想要的新按鍵。Esc 取消，Backspace 清除該格；按鍵已被別的動作使用時會互換。設定會自動存在這台裝置。</p>
+   <div id="keyRows" class="key-rows" role="list" aria-label="動作與按鍵"></div>
+   <p id="keyStatus" class="set-status" role="status" aria-live="polite"></p>
+   <p><button type="button" id="keyReset">還原預設按鍵</button></p>
+  </details>
+  <details id="setTouch" class="set-sec">
+   <summary>手機／平板觸控鍵</summary>
+   <p id="touchNote" class="small set-note"></p>
+   <p class="set-line"><button type="button" id="layoutEditBtn" class="primary">調整按鍵位置</button>
+    <button type="button" id="layoutResetBtn">還原預設位置</button></p>
+   <fieldset class="set-line set-radios"><legend>搖桿類型</legend>
+    <label><input type="radio" name="joyMode" value="float"> 浮動（手指落點即底座）</label>
+    <label><input type="radio" name="joyMode" value="fixed"> 固定（只在底座上推）</label></fieldset>
+   <p class="set-line"><label for="setAlpha">整體透明度</label>
+    <input id="setAlpha" type="range" min="35" max="100" step="5" value="100"> <output id="setAlphaVal">100%</output></p>
+  </details>
+  <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
+ </div>
+</div>
+<div id="layoutBar" class="layout-bar hidden" role="toolbar" aria-label="調整按鍵位置">
+ <span class="layout-hint">拖曳按鍵到順手的位置</span>
+ <span class="layout-sel">選取：<b id="layoutSelName">攻擊</b></span>
+ <label>大小 <input id="layoutSize" type="range" min="60" max="160" step="5" value="100" aria-label="選取按鍵的大小"> <output id="layoutSizeVal">100%</output></label>
+ <label>透明度 <input id="layoutAlpha" type="range" min="35" max="100" step="5" value="100" aria-label="選取按鍵的透明度"> <output id="layoutAlphaVal">100%</output></label>
+ <button type="button" id="layoutReset">還原預設</button>
+ <button type="button" id="layoutDone" class="primary">完成</button>
 </div>
 
 <!-- 課程面板（房間／Boss／地圖／工具，蓋在遊戲上，關閉回探索） -->
@@ -279,10 +315,10 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=39"></script>
-<script src="prologue.js?v=39"></script>
-<script id="gameScript" src="game.js?v=39"></script>
-<script src="pwa.js?v=39"></script>
+<script src="assets/phaser.min.js?v=40"></script>
+<script src="prologue.js?v=40"></script>
+<script id="gameScript" src="game.js?v=40"></script>
+<script src="pwa.js?v=40"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

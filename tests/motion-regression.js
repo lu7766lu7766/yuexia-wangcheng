@@ -163,11 +163,11 @@ async function boot(pw,url,opts){
     check("5a 按鈕聚焦後空白鍵仍能跳躍且不會切換靜音",sp2.muted==="unchanged"&&sp2.screen&&sp2.jump>0,JSON.stringify(sp2));
     await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
     await page.keyboard.down("Space");
-    await page.waitForFunction(()=>battleScene.keys.SPACE.isDown);
+    await page.waitForFunction(()=>KeyInput.isDown("jump"));
     await page.locator("#btnMute").focus();
     await page.keyboard.up("Space");
-    await page.waitForFunction(()=>!battleScene.keys.SPACE.isDown,null,{timeout:3000});
-    check("5b 按住空白鍵移焦至靜音鈕後放開不會卡鍵",await page.evaluate(()=>!battleScene.keys.SPACE.isDown&&muted===window.__before));
+    await page.waitForFunction(()=>!KeyInput.isDown("jump"),null,{timeout:3000});
+    check("5b 按住空白鍵移焦至靜音鈕後放開不會卡鍵",await page.evaluate(()=>!KeyInput.isDown("jump")&&muted===window.__before));
     await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
 
     /* ---------- 6 暫停期間放開方向鍵，恢復後不卡鍵 ---------- */
@@ -175,14 +175,14 @@ async function boot(pw,url,opts){
     await page.waitForTimeout(300);
     await page.keyboard.down("ArrowRight");await page.waitForTimeout(500);
     await page.evaluate(()=>openTools("map"));await page.waitForTimeout(200);
-    const atPause=await page.evaluate(()=>({right:battleScene.cursors.right.isDown,axis:BattleInput.axisX}));
+    const atPause=await page.evaluate(()=>({right:KeyInput.isDown("right"),axis:BattleInput.axisX}));
     check("6a 進入選單即清空方向鍵／搖桿狀態",!atPause.right&&atPause.axis===0,JSON.stringify(atPause));
     await page.keyboard.up("ArrowRight");await page.waitForTimeout(200);
     await page.evaluate(()=>closeTools());
     /* 無頭軟體渲染恢復後幀率低，輪詢最多 4s 等待停下 */
     let rest=null;
     for(let i=0;i<40;i++){await page.waitForTimeout(100);
-      const st=await page.evaluate(()=>({vx:battleScene.hero.body.velocity.x,x:battleScene.hero.x,right:battleScene.cursors.right.isDown}));
+      const st=await page.evaluate(()=>({vx:battleScene.hero.body.velocity.x,x:battleScene.hero.x,right:KeyInput.isDown("right")}));
       if(Math.abs(st.vx)<5){rest=st;break}}
     await page.waitForTimeout(600);
     const xEnd=await page.evaluate(()=>battleScene.hero.x);

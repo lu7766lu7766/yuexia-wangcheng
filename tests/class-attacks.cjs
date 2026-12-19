@@ -22,7 +22,7 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
 
     for (const [job, reach, kinds] of [
       ['builder', 205, ['hammer', 'quake', 'shock']],
-      ['mechanic', 116, ['cross', 'cross2', 'cross3']],
+      ['mechanic', 172, ['cross', 'cross2', 'cross3']],
       ['appraiser', 330, ['orb', 'orb2', 'orb3']],
     ]) {
       await t.test(job, async () => {
@@ -52,8 +52,20 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
           const frames = [];
           const edgeHits = [];
           s.fxAttack = function (hit, shape) {
+            // 記錄這一幀畫出的所有多邊形頂點，檢查可見斬擊不會超出判定射程。
+            hit.fx ??= this.add.graphics().setDepth(12);
+            if (!hit.fx.recordPoints) {
+              const graphic = hit.fx, fillPoints = graphic.fillPoints;
+              graphic.recordPoints = [];
+              graphic.fillPoints = function (points, ...rest) {
+                graphic.recordPoints.push(...points);
+                return fillPoints.call(this, points, ...rest);
+              };
+            }
+            hit.fx.recordPoints.length = 0;
             hitFx.call(this, hit, shape);
-            frames.push({ kind: shape.kind, x: hit.fx.x, y: hit.fx.y,
+            const forward = Math.max(-Infinity, ...hit.fx.recordPoints.map(point => shape.face * point.x));
+            frames.push({ kind: shape.kind, x: hit.fx.x, y: hit.fx.y, forward,
               rx: shape.rx, ry: shape.ry, stage: hit.stage, face: shape.face,
               drawn: hit.fx.visible && hit.fx.commandBuffer.length > 0 });
           };
@@ -201,7 +213,8 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
                 expired: s.attacks.length === 0 && frames.length === first,
                 candle: candle.getData('on'), hearts: s.heartsGroup.getLength() - heartCount };
             }
-            return { shots, combo, skipped, movingCast, sharedSlash: s.textures.exists('fx-slash-hd') };
+            return { shots, combo, skipped, movingCast, sharedSlash: s.textures.exists('fx-slash-hd'),
+              overshoot: Math.max(...frames.map(frame => frame.forward - frame.rx)) };
           } finally {
             s.fxAttack = hitFx;
             s.damageMob = damageMob;
@@ -236,6 +249,7 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
           damageStages: [0, 1, 2],
         });
         assert.equal(result.sharedSlash, false);
+        assert.ok(result.overshoot <= .5, '可見斬擊超出判定前緣 ' + result.overshoot);
         if (job === 'appraiser') {
           assert.equal(result.movingCast.launched.x, 800 + 32 + result.shots[0].start);
           assert.equal(result.movingCast.launched.y, result.shots[0].launch.frame.y - 21);

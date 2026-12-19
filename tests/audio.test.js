@@ -254,6 +254,7 @@ function createMockAudioEnv(options = {}) {
     documentElement: {},
     getElementById: (id) => elements.get(id) || makeEl(id),
     querySelectorAll: () => [],
+    querySelector: () => null,
     createElement: () => makeEl("dyn"),
     addEventListener: (t, fn) => addEv(docListeners, t, fn)
   };
