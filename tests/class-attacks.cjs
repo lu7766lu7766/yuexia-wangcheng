@@ -1473,7 +1473,10 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
         s.startComboStage(stage);
         const hit = s.attacks[0];
         let maxArc = 0, samples = 0;
-        for (let t = hit.hitStart; t <= hit.hitEnd; t += 2) {
+        const times = [];
+        for (let t = hit.hitStart; t < hit.hitEnd; t += 2) times.push(t);
+        times.push(hit.hitEnd);
+        for (const t of times) {
           const shape = s.meleeShape(hit, t, b.center.x, b.bottom);
           const slash = shape.wind?.polys.find(p => p.kind === 'slash');
           if (!slash) continue;
@@ -1487,7 +1490,7 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
           if (arc > maxArc) maxArc = arc;
           samples++;
         }
-        rows.push({ face, stage, isNew: !!hit.motion?.isNew, samples, maxArc: +maxArc.toFixed(2) });
+        rows.push({ face, stage, isNew: !!hit.motion?.isNew, samples, maxArc });
       }
       return rows;
     });
