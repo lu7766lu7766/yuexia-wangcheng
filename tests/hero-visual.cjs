@@ -183,7 +183,7 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:780, stages:[[210,580,140,1.45],[240,640,150,1.6],[300,840,160,2.25]]},
+    builder: {cooldown:780, stages:[[210,580,175,1.45],[240,640,150,1.6],[240,840,170,2.25]]},
     mechanic: {cooldown:220, stages:[[45,240,85,.95],[45,250,90,1],[90,480,320,1.5]]},
     appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
   }[job];

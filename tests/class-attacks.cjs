@@ -336,7 +336,9 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
             g.fillPoints = fill;
             drawn = pts.length ? { forward: Math.max(...pts.map(p => hit.face * (p.x - b.center.x))),
               hitFront: hit.face * (shape.ring.cx - b.center.x) + shape.ring.rx,
-              rootGap: Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))),
+              /* 戰士鎚風從鎚頭最前位置甩出後留在原路徑上；盜賊殘影接在當下的武器端 */
+              rootGap: Math.min(...pts.map(p => Math.min(...(hit.gust ? hit.motion.ms.map((_, i) => i).filter(i => i <= s.motionFrameAt(hit.motion, shape.tau - hit.startedAt))
+                .map(i => s.motionTip(hit.motion, i, b.center.x, b.bottom, hit.face)) : [shape.tip]).map(q => Math.hypot(p.x - q.x, p.y - q.y))))),
               cy: shape.ring.cy, cx: shape.ring.cx, rx: shape.ring.rx, tip: shape.tip,
               ymin: Math.min(...pts.map(p => p.y)), ymax: Math.max(...pts.map(p => p.y)) } : null;
           };
@@ -441,7 +443,7 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           const m = JSON.stringify(r);
           assert.ok(r.front > 0, '要畫出外緣 ' + m);
           assert.ok(Math.abs(r.seen - r.front) <= 8, '可見最前端＝判定外緣（≤8px） ' + m);
-          assert.ok(r.worstRoot <= 8, '風痕根部接在該時刻的武器端 ' + m);
+          assert.ok(r.worstRoot <= 8, '風痕根部接在武器端走過的位置 ' + m);
           assert.equal(r.circles, 0, '揮空不得出現封閉圓圈或橢圓 ' + m);
           assert.equal(r.inside, true, '外緣內 1px 要命中 ' + m);
           assert.equal(r.outside, false, '外緣外 1px 不命中 ' + m);
@@ -681,6 +683,61 @@ test('戰士拖影前緣貼著實際錘頭座標，揮空不停格、命中才�
   }
   assert.ok(result.hitFreezes >= 1, '命中要停格');
   assert.deepEqual(errors, []);
+});
+
+test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方向（男女、左右）', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const gender of ['男版', '女版']) {
+    const { page, errors } = await openJob(browser, 'builder', gender);
+    const rows = await page.evaluate(() => {
+      phaserGame.loop.sleep();
+      const s = battleScene, b = s.hero.body, out = [];
+      s.invulnUntil = Infinity;
+      let now = s.time.now;
+      const step = dt => phaserGame.step(now += dt, dt);
+      s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1);
+        let sharpest = 0, gap = 0, headOff = 0, seen = 0, points = 0;
+        while (now < hit.hitEnd) {
+          step(1000 / 60);
+          const raw = s.trail?.pts;
+          if (!(raw?.length > 1)) continue;
+          const p = s.smoothTrail(raw);
+          if (p.length < 4) continue;
+          seen++; points = Math.max(points, p.length);
+          headOff = Math.max(headOff, Math.hypot(p[0].x - raw[0].x, p[0].y - raw[0].y));
+          for (let i = 1; i < p.length; i++) gap = Math.max(gap, Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
+          for (let i = 1; i < p.length - 1; i++) {
+            const u = [p[i].x - p[i - 1].x, p[i].y - p[i - 1].y], v = [p[i + 1].x - p[i].x, p[i + 1].y - p[i].y];
+            if (Math.hypot(...u) < 3 || Math.hypot(...v) < 3) continue;
+            sharpest = Math.max(sharpest, Math.abs(Phaser.Math.RadToDeg(Phaser.Math.Angle.Wrap(Math.atan2(v[1], v[0]) - Math.atan2(u[1], u[0])))));
+          }
+        }
+        /* 鎚風中心線：從鎚頭最前位置到外緣的方向（度，往上為正） */
+        const g = s.gustShape(hit, .6, b.center.x, b.bottom), root = { x: b.center.x + face * hit.gust.fwd, y: b.bottom + hit.gust.dy };
+        const deg = Phaser.Math.RadToDeg(Math.atan2(root.y - g.ring.cy, face * (g.wind.front - root.x)));
+        const behind = Math.max(...g.wind.polys.flatMap(q => q.pts).map(q => face * (root.x - q.x)));
+        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      return out;
+    });
+    await page.close();
+    for (const r of rows) {
+      const m = gender + JSON.stringify(r), [lo, hi] = [[-40, -10], [-55, -20], [30, 50]][r.stage];
+      assert.ok(r.seen > 2 && r.points >= 12, '弧線要細分 ' + m);
+      assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
+      assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
+      assert.ok(r.deg >= lo && r.deg <= hi, '鎚風順著揮擊方向 ' + m);
+      assert.ok(r.behind <= 12, '鎚風從鎚頭往前散開 ' + m);
+    }
+    assert.deepEqual(errors, []);
+  }
 });
 
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */

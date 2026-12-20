@@ -1459,9 +1459,17 @@ test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後�
     const queued=s.atkBufferUntil>s.time.now;
     resetBattleInput();resetSceneKeys(); /* 暫停、失焦走的清理 */
     for(let i=0;i<60;i++)frame(16);
-    return {rows,queued,after:s.atkSeq-seq};
+    const after=s.atkSeq-seq;
+    /* 停格最後一刻按跳、接著受擊：排隊的跳躍作廢，受擊後不會自己起跳 */
+    arm(55);BattleInput.jumpTap=true;frame(16);
+    const jumpQueued=s.jumpBufferUntil>s.time.now;
+    s.invulnUntil=0;s.hurtHero(1,s.hero.x+20);
+    let launched=false;
+    for(let i=0;i<60;i++){frame(16);launched||=!!s.jumpLaunchAt}
+    return {rows,queued,after,jumpQueued,launched};
   });
   for(const row of r.rows)assert.ok(row.frozen&&row.ok,JSON.stringify(row));
   assert.ok(r.queued);
   assert.equal(r.after,0,'暫停清理後不可自動打出排隊的攻擊');
+  assert.ok(r.jumpQueued&&!r.launched,'受擊後不可用先前排隊的輸入起跳 '+JSON.stringify([r.jumpQueued,r.launched]));
 });

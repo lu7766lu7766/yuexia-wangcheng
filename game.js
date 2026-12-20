@@ -1262,11 +1262,13 @@ function heroSheetKey() {
 const WEAPONS={
  /* v42 近戰：判定＝武器端掃掠膠囊＋出手就看得見的氣壓區（橢圓，由武器端向前擴到 front）＋武器柄。
     lunge＝[前踏 px, 起, 止 ms]，依進度累積位移；ring＝{front 前緣離角色中心 px, r 半徑, ry 縱向半徑, cy 離地高度（null 跟著武器端）}。
-    總觸及（起手點算）＝前踏＋front，不得短於 v41（165/185/215、172/186/214）。 */
+    總觸及（起手點算）＝前踏＋front，不得短於 v41（165/185/215、172/186/214）。
+    戰士的 gust＝鎚頭掃到最前面那一刻（at ms）順著揮擊切線（deg 度，往上為正）甩出的短促氣流，bend 是沿途再彎的角度；
+    dust＝上挑時鎚頭從地面帶起的塵團 [沿途位置, 離地高度, 半徑]，涵蓋前方地面的敵人。 */
  builder:{cd:780,tail:260,formRange:170,formKnock:240,stages:[
-  {dur:580,startup:210,span:140,dmg:1.45,knock:280,lunge:[22,130,270],ring:{front:150,r:54,ry:30,cy:70},stop:35,kick:[3,0,80]},
-  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[26,160,300],ring:{front:170,r:56,ry:28,cy:45},stop:50,kick:[0,5,110]},
-  {dur:840,startup:300,span:160,dmg:2.25,knock:450,lunge:[34,220,400],ring:{front:200,r:66,ry:38,cy:85},stop:70,kick:[4,-5,130]}]},
+  {dur:580,startup:210,span:175,dmg:1.45,knock:280,lunge:[32,120,290],ring:{front:136,r:54,ry:24,cy:70},gust:{at:306,deg:-24,bend:-12},stop:35,kick:[3,0,80]},
+  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[38,150,320],ring:{front:152,r:56,ry:24,cy:45},gust:{at:291,deg:-38,bend:6},stop:50,kick:[0,5,110]},
+  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,130,330],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,deg:34,bend:12,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
   {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[46,0,75],ring:{front:140,r:30,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[54,0,80],ring:{front:150,r:32,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
@@ -1429,8 +1431,8 @@ const HERO_MOTION=(()=>{
 })();
 /* 舊圖壞格：離線修圖在載入時以區塊清除（x,y,w,h 皆為該格素材像素）。 */
 const OLD_ERASE={
-  "hero-mechanic-m-attack2-strip":[[10,418,128,82,80]],
-  "hero-mechanic-f-attack2-strip":[[10,448,138,84,92]]};
+  "hero-mechanic-m-attack2-strip":[[10,418,128,222,104],[10,335,232,305,60],[8,130,318,30,34],[8,214,388,16,14],[8,468,262,50,56],[8,432,392,80,20]],
+  "hero-mechanic-f-attack2-strip":[[10,448,138,84,92],[10,484,200,156,60],[10,415,254,225,40]]};
 function sceneData(mode){
   const j=JOBS[S.job];
   return {jobKey:S.job,sheet:heroSheetKey(),mode:mode||"explore",
@@ -2563,6 +2565,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
     this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
+    this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;
     this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;this.prevAttackInput=false;
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
@@ -4293,16 +4296,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.contactFwd=t?t.x:70;
     hit.contactDy=t?t.y:-84; /* 相對地面線，往上為負：氣壓環從武器端高度長出來，再收斂到固定高度 */
     hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
-    hit.wind={puffs:[[.3,-.2,13],[.52,.35,18],[.72,-.3,15],[.95,.2,12],[.62,-.55,10]].map(([t,dy,s])=>({t,dy,s,j:Array.from({length:9},()=>.75+Math.random()*.45)}))};
+if(st.gust){
+      /* 鎚頭掃到最前方的位置：氣流從這裡順切線甩出去，之後鎚頭繼續揮，氣流留在原路徑上散開 */
+      const e=motion&&this.motionTip(motion,this.motionFrameAt(motion,st.gust.at),0,0,1,0)||{x:78,y:-84};
+      const jit=()=>Array.from({length:8},()=>.7+Math.random()*.5);
+      hit.gust={...st.gust,fwd:e.x,dy:e.y,low:(st.gust.dust||[]).map(([t,h,r])=>({t,h,r,j:jit()})),puffs:[[.5,-.55,9],[.62,.5,12],[.8,-.2,13],[.86,.45,9]].map(([t,off,r])=>({t,off,r,j:jit()}))};
+    }
     return hit;
   }
   /* 時刻 tau 的近戰形狀：武器端、前一個取樣的武器端、武器柄起點與可見氣壓區（橢圓）。 */
   meleeShape(hit,tau,x,foot,prevTip){
     const m=hit.motion,dt=tau-hit.startedAt,face=hit.face;
     const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),x,foot,face))||{x:x+face*70,y:foot-84};
-    let ring=null;
-    const p=(tau-hit.hitStart)/(hit.hitEnd-hit.hitStart),r=hit.ring;
-    if(p>=0&&p<=1){
+    let ring=null,shape0=null;
+    const gust=hit.gust,r=hit.ring,from=gust?hit.startedAt+gust.at:hit.hitStart,p=(tau-from)/(hit.hitEnd-from);
+    if(gust){
+      if(p>=-1e-6&&tau<=hit.hitEnd+1e-6)shape0=this.gustShape(hit,Math.max(0,p),x,foot);
+    }else if(p>=0&&p<=1){
       const e=1-(1-Math.min(1,p/.65))**2;
       const rx=Phaser.Math.Linear(16,r.r,e);
       const frontEnd=Math.max(r.front,hit.contactFwd+r.r*.9);
@@ -4314,9 +4324,55 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     const clipX=px=>hit.stopX===undefined?px:face>0?Math.min(px,hit.stopX):Math.max(px,hit.stopX);
     tip.x=clipX(tip.x);
-    const shape={tau,tip,prev:prevTip||tip,chest:{x,y:foot-70},ring};
-    shape.wind=this.windGeometry(hit,shape);
+    const shape={tau,tip,prev:prevTip||tip,chest:{x,y:foot-70},ring:shape0?.ring||ring};
+    shape.wind=shape0?shape0.wind:this.windGeometry(hit,shape);
     return shape;
+  }
+  /* 戰士鎚風：從鎚頭最前位置順揮擊切線甩出的短弧氣流。中心線是一條緩彎曲線，
+     圓頭的散開氣團＋三道長短不一、兩端收尖的弧紋＋小塵團；最前端正好是判定外緣。 */
+  gustShape(hit,p,x,foot){
+    const g=hit.gust,r=hit.ring,face=hit.face,e=1-(1-Math.min(1,p/.55))**2,rad=Math.PI/180;
+    const E={x:x+face*g.fwd,y:foot+g.dy},full=Math.max(r.front-g.fwd,44),D=Phaser.Math.Linear(24,full,e);
+    const k0=Math.tan(g.deg*rad),k1=(Math.tan((g.deg+g.bend)*rad)-k0)/2,H=Phaser.Math.Linear(8,r.ry,e);
+    const mid=s=>({x:E.x+face*D*s,y:Math.min(E.y-D*(k0*s+k1*s*s),foot-6)});
+    const nrm=s=>{const m=k0+2*k1*s,l=Math.hypot(1,m);return {x:face*m/l,y:1/l}}; /* 朝下的法線 */
+    const half=s=>Phaser.Math.Linear(5,H,s**.8)*Math.sqrt(Math.max(0,1-Math.max(0,(s-.62)/.38)**2));
+    const front=E.x+face*D,edge=hit.stopX===undefined?front:face>0?Math.min(front,hit.stopX):Math.max(front,hit.stopX);
+    const clip=pts=>pts.map(q=>({x:face>0?Math.min(q.x,edge):Math.max(q.x,edge),y:Math.min(q.y,foot+2)}));
+    const ribbon=(s0,s1,w,off=0)=>{
+      const up=[],down=[],n=12;
+      for(let i=0;i<=n;i++){
+        const s=s0+(s1-s0)*i/n,c=mid(s),q=nrm(s),o=off*half(s),h=w(s,i/n);
+        up.push({x:c.x+q.x*(o-h),y:c.y+q.y*(o-h)});down.unshift({x:c.x+q.x*(o+h),y:c.y+q.y*(o+h)});
+      }
+      return clip([...up,...down]);
+    };
+    const polys=[{kind:"cone",pts:ribbon(0,1,half)},{kind:"cone",pts:ribbon(.12,.86,s=>half(s)*.6)}];
+    for(const [s0,s1,w,off] of [[.22,.74,2.2,-.62],[.16,.94,3.2,.02],[.34,.8,1.8,.6]])
+      polys.push({kind:"streak",pts:ribbon(s0,s1,(s,u)=>w*Math.sin(Math.PI*(.06+.88*u)),off)});
+    const puff=(cx,cy,R,j)=>{
+      let pts=this.smoothLoop(j.map((k,i)=>{const a=i/j.length*Math.PI*2;return {x:cx+Math.cos(a)*R*k,y:cy+Math.sin(a)*R*k*.8}}),3);
+      const over=Math.max(...pts.map(q=>face*(q.x-front))); /* 整團往回推到前緣內，不切平 */
+      if(over>0)pts=pts.map(q=>({x:q.x-face*over,y:q.y}));
+      polys.push({kind:"puff",pts:clip(pts)});
+    };
+    for(const q of g.puffs){
+      const c=mid(q.t),n=nrm(q.t),o=q.off*half(q.t);
+      puff(c.x+n.x*o,c.y+n.y*o,q.r*(.6+.6*e),q.j);
+    }
+    for(const q of g.low)puff(E.x+face*D*q.t,foot-q.h*(.6+.4*e)-6*p,q.r*(.7+.5*e),q.j);
+    const rx=Math.min(r.r,D/2);
+    return {ring:{cx:edge-face*rx,cy:mid(1).y,rx,ry:H,p},wind:{polys,front:edge}};
+  }
+  /* 封閉 Catmull-Rom：把控制點細分成圓滑輪廓 */
+  smoothLoop(c,k){
+    const n=c.length,out=[];
+    for(let i=0;i<n;i++)for(let j=0;j<k;j++){
+      const t=j/k,[a,b,d,e]=[c[(i+n-1)%n],c[i],c[(i+1)%n],c[(i+2)%n]];
+      const h=(p0,p1,p2,p3)=>.5*(2*p1+(p2-p0)*t+(2*p0-5*p1+4*p2-p3)*t*t+(3*p1-p0-3*p2+p3)*t*t*t);
+      out.push({x:h(a.x,b.x,d.x,e.x),y:h(a.y,b.y,d.y,e.y)});
+    }
+    return out;
   }
   /* 矩形到線段（含掉幀補掃）與到橢圓的接觸；contact 回傳矩形上最靠近形狀的點，供命中特效定位。 */
   meleeTouches(shape,rect,r,contact){
@@ -4398,9 +4454,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(time>=hit.hitStart&&show){
       /* 整段出手窗被一個長幀跨過：補畫窗口中段的真實形狀（淡度不為 0），畫的與判定掃過的是同一份幾何 */
       const catchup=time>hit.hitEnd;
-      const tau=catchup?hit.hitStart+(hit.hitEnd-hit.hitStart)*.5:Math.min(time,hit.hitEnd),p=at(tau);
+      const from=hit.gust?hit.startedAt+hit.gust.at:hit.hitStart;
+      const tau=catchup?from+(hit.hitEnd-from)*.5:Math.min(time,hit.hitEnd),p=at(tau);
       const shape=(!catchup&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
-      if(catchup){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
+      if(catchup&&shape.ring){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
       this.drawMeleeEdge(hit,shape);
       hit.fxAt??=time;
     }
@@ -4409,43 +4466,26 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* v42 修正：不畫任何封閉圓圈。戰士＝「鎚風」（從鎚頭沿揮擊方向推出的暖灰風痕與塵團），盜賊＝「甩動殘影」（兩條細銀灰線）。
      最前端一律夾在判定外緣（ring 前緣）上；根部接在該時刻的武器端座標。 */
-  windCapsule(A,B,w,taper){
+  windCapsule(A,B,w){
     const n=Math.max(1,Math.hypot(B.x-A.x,B.y-A.y)),dx=(B.x-A.x)/n,dy=(B.y-A.y)/n,nx=-dy,ny=dx,pts=[];
-    const steps=7,wid=u=>taper?w*Math.sin(Math.PI*Math.min(1,Math.max(.12,u)))/2:w/2;
+    const steps=7,wid=u=>w*Math.sin(Math.PI*Math.min(1,Math.max(.12,u)))/2;
     for(let i=0;i<=steps;i++){const u=i/steps,x=A.x+dx*n*u,y=A.y+dy*n*u;pts.push({x:x+nx*wid(u),y:y+ny*wid(u)})}
     for(let i=steps;i>=0;i--){const u=i/steps,x=A.x+dx*n*u,y=A.y+dy*n*u;pts.push({x:x-nx*wid(u),y:y-ny*wid(u)})}
-    if(!taper){ /* 圓頭 */
-      const r=w/2,a0=Math.atan2(dy,dx);
-      for(let i=1;i<4;i++){const a=a0-Math.PI/2+Math.PI*i/4;pts.push({x:B.x+Math.cos(a)*r,y:B.y+Math.sin(a)*r})}
-      for(let i=1;i<4;i++){const a=a0+Math.PI/2+Math.PI*i/4;pts.unshift({x:A.x+Math.cos(a)*r,y:A.y+Math.sin(a)*r})}
-    }
     return pts;
   }
-  /* 鎚風／甩動殘影的幾何：畫出來的多邊形就是碰撞用的多邊形（一份資料兩邊共用）。
-     組成：淡色風錐（從武器端到判定外緣，高度＝判定高度）＋風痕＋塵團。所有點的 x 都夾在判定外緣內。 */
   windGeometry(hit,shape){
     const r=shape.ring;
     if(!r)return null;
-    const face=hit.face,builder=hit.job==="builder",R=shape.tip;
+    const face=hit.face,R=shape.tip,H=r.ry;
     const front=r.cx+face*r.rx;
     const clamp=pts=>pts.map(p=>({x:face>0?Math.min(p.x,front):Math.max(p.x,front),y:p.y}));
     let dx=front-R.x,dy=r.cy-R.y,dist=Math.hypot(dx,dy);
     if(dist<4||dx*face<0){dx=face;dy=0;dist=Math.max(4,Math.abs(front-R.x))}
     const d={x:dx/dist,y:dy/dist},n={x:-d.y,y:d.x},F={x:R.x+d.x*dist,y:R.y+d.y*dist};
-    const polys=[];
-    const H=r.ry;
-    polys.push({kind:"cone",pts:clamp([{x:R.x,y:R.y-5},{x:front,y:F.y-H},{x:front,y:F.y+H},{x:R.x,y:R.y+5}])});
-    if(builder){
-      for(const p of hit.wind.puffs){
-        const grow=1+r.p*.5,cx=R.x+d.x*dist*p.t+n.x*p.dy*H,cy=R.y+d.y*dist*p.t+n.y*p.dy*H,rad=p.s*grow;
-        polys.push({kind:"puff",pts:clamp(p.j.map((j,i)=>({x:cx+Math.cos(i/9*Math.PI*2)*rad*j*1.25,y:cy+Math.sin(i/9*Math.PI*2)*rad*j*.8})))});
-      }
-    }
-    const streaks=builder?[[5,60,-.38],[8,400,0],[4,85,.34]]:[[3,120,-.1],[1.5,100,.1]];
-    for(const [w,len,off] of streaks){
+    const polys=[{kind:"cone",pts:clamp([{x:R.x,y:R.y-5},{x:front,y:F.y-H},{x:front,y:F.y+H},{x:R.x,y:R.y+5}])}];
+    for(const [w,len,off] of [[3,120,-.1],[1.5,100,.1]]){
       const B={x:F.x+n.x*off*H,y:F.y+n.y*off*H},L=Math.min(dist,len),A={x:B.x-d.x*L,y:B.y-d.y*L};
-      const Bf=builder?{x:B.x-d.x*w/2,y:B.y-d.y*w/2}:B;
-      polys.push({kind:"streak",w,pts:clamp(this.windCapsule(A,Bf,w,!builder))});
+      polys.push({kind:"streak",pts:clamp(this.windCapsule(A,B,w))});
     }
     return {polys,front};
   }
@@ -4454,11 +4494,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     g.clear();
     const r=shape.ring,wind=shape.wind;
     if(!r||!wind)return;
-    const builder=hit.job==="builder",fade=Math.max(.2,1-r.p)**1.1*(shape.catchup?.8:1);
+    const builder=hit.job==="builder",fade=(builder?Math.max(.12,1-r.p):Math.max(.2,1-r.p))**1.1*(shape.catchup?.8:1);
     for(const poly of wind.polys){
-      if(poly.kind==="cone")g.fillStyle(builder?0x8a8074:0xc9d1d6,(builder?.16:.09)*fade);
-      else if(poly.kind==="puff")g.fillStyle(0x8a8074,.28*fade);
-      else g.fillStyle(builder?0xc8b99b:0xc9d1d6,(builder?.5:.6)*fade);
+      if(poly.kind==="cone")g.fillStyle(builder?0xa39a8c:0xc9d1d6,(builder?.15:.09)*fade);
+      else if(poly.kind==="puff")g.fillStyle(0x9a8f80,.2*fade);
+      else g.fillStyle(builder?0xd8cbb2:0xc9d1d6,(builder?.42:.6)*fade);
       g.fillPoints(poly.pts,true);
     }
     hit.edgeFront=wind.front;
@@ -4482,7 +4522,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const tr=this.trail??=this.makeTrail();
     const last=tr.pts[0];
     if(last&&Math.hypot(last.x-tip.x,last.y-tip.y)<.5)return;
-    tr.pts.unshift({x:tip.x,y:tip.y,t:time});
+    const b=this.hero.body;
+    /* 同時記住當下的肩膀位置：補點時繞肩膀走圓弧，揮過頭頂不會切成直線尖角 */
+    tr.pts.unshift({x:tip.x,y:tip.y,t:time,ox:b.center.x,oy:b.bottom-85});
     tr.kind=hit.job;
   }
   makeTrail(){return {g:this.add.graphics().setDepth(9),pts:[],kind:"builder"}}
@@ -4494,30 +4536,57 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const g=tr.g;
     g.clear();
     if(tr.pts.length<2)return;
-    const pts=tr.pts,n=pts.length;
-    const u=i=>(time-pts[i].t)/life;
-    const width=i=>W*(1+.22*Math.sin(Math.PI*u(i))-.1*u(i));
-    const norm=i=>{
+    const pts=this.smoothTrail(tr.pts),n=pts.length;
+    if(n<2)return;
+    const u=pts.map(p=>Math.min(1,(time-p.t)/life)),nm=pts.map((_,i)=>{
       const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
       return {x:-dy/l,y:dx/l};
+    });
+    /* 鎚頭端最寬、往後漸細漸淡；沒有任何東西畫到鎚頭前面 */
+    const width=i=>W*(1-.6*u[i]);
+    const band=(off,wid,color,alpha,tail)=>{
+      for(let i=0;i<n-1;i++){
+        const f0=Math.max(0,1-(u[i]+u[i+1])/2/tail);
+        if(f0<=0)break;
+        const at=(k,side)=>{const o=off*width(k)+side*wid(k);return {x:pts[k].x+nm[k].x*o,y:pts[k].y+nm[k].y*o}};
+        g.fillStyle(color,alpha*f0**1.2).fillPoints([at(i,1),at(i+1,1),at(i+1,-1),at(i,-1)],true);
+      }
     };
-    const edge=(i,k)=>{const nm=norm(i),w=width(i)*k/2;return [{x:pts[i].x+nm.x*w,y:pts[i].y+nm.y*w},{x:pts[i].x-nm.x*w,y:pts[i].y-nm.y*w}]};
-    const layers=builder?[[1.25,.26,0x3b3835],[1,.52,0x6e6860]]:[[1,.5,0x7a8288]];
-    for(const [k,alpha,color] of layers)for(let i=0;i<n-1;i++){
-      const [a1,a2]=edge(i,k),[b1,b2]=edge(i+1,k),fade=(1-(u(i)+u(i+1))/2)**1.2;
-      g.fillStyle(color,alpha*fade).fillPoints([a1,b1,b2,a2],true);
+    if(builder){
+      band(0,i=>width(i)*.62,0x3b3835,.3,1);
+      band(0,i=>width(i)*.48,0x8d8375,.5,1);
+      band(-.3,i=>2.2*(1-u[i]),0xc8b99b,.5,.8);
+      band(.02,i=>3*(1-u[i]),0xc8b99b,.5,1);
+      band(.3,i=>1.7*(1-u[i]),0xc8b99b,.5,.65);
+    }else{
+      band(0,i=>width(i)*.5,0x7a8288,.5,1);
+      band(0,i=>1.6*(1-u[i]*.6),0xdce4e8,.65,1);
     }
-    const lines=builder?[[-.38,4],[0,6],[.38,3]]:[[0,3]];
-    g.lineStyle(1,0,0);
-    for(const [off,lw] of lines)for(let i=0;i<n-1;i++){
-      const fade=(1-(u(i)+u(i+1))/2)**1.2,na=norm(i),nb=norm(i+1);
-      g.lineStyle(lw,builder?0xc8b99b:0xdce4e8,(builder?.55:.65)*fade);
-      g.lineBetween(pts[i].x+na.x*off*width(i),pts[i].y+na.y*off*width(i),pts[i+1].x+nb.x*off*width(i+1),pts[i+1].y+nb.y*off*width(i+1));
+  }
+  /* 把逐格的武器端座標補成平滑弧線：以肩膀為圓心內插角度與半徑（單調三次），每 ≤7 px 一點。第 0 點就是現在的武器端。 */
+  smoothTrail(raw){
+    const key=[raw[0]];
+    for(let i=1;i<raw.length;i++){
+      const a=key.at(-1),b=raw[i];
+      if(Math.hypot(a.x-a.ox-(b.x-b.ox),a.y-a.oy-(b.y-b.oy))>=5)key.push(b);
     }
-    if(builder&&time-pts[0].t<70){
-      const nm=norm(0),w=W/2,cap=.65*(1-(time-pts[0].t)/70);
-      g.lineStyle(5,0xefe6d5,cap).lineBetween(pts[0].x+nm.x*w,pts[0].y+nm.y*w,pts[0].x-nm.x*w,pts[0].y-nm.y*w);
+    if(key.length<2)return key;
+    const K=key.map(p=>({t:p.t,ox:p.ox,oy:p.oy,r:Math.hypot(p.x-p.ox,p.y-p.oy),a:Math.atan2(p.y-p.oy,p.x-p.ox)}));
+    for(let i=1;i<K.length;i++)K[i].a=K[i-1].a+Phaser.Math.Angle.Wrap(K[i].a-K[i-1].a);
+    const slope=f=>{
+      const m=K.map((_,i)=>i<K.length-1?f(K[i+1])-f(K[i]):0);
+      return K.map((_,i)=>i===0?m[0]:i===K.length-1?m[i-1]:m[i-1]*m[i]<=0?0:2*m[i-1]*m[i]/(m[i-1]+m[i]));
+    };
+    const sa=slope(p=>p.a),sr=slope(p=>p.r),out=[];
+    for(let i=0;i<K.length-1;i++){
+      const p=K[i],q=K[i+1],arc=Math.abs(q.a-p.a)*(p.r+q.r)/2+Math.abs(q.r-p.r),n=Math.max(1,Math.ceil(arc/7));
+      const herm=(v0,v1,m0,m1,t)=>v0+(v1-v0)*t*t*(3-2*t)+m0*t*(1-t)**2-m1*t*t*(1-t);
+      for(let j=i?1:0;j<=n;j++){
+        const t=j/n,a=herm(p.a,q.a,sa[i],sa[i+1],t),r=herm(p.r,q.r,sr[i],sr[i+1],t),L=Phaser.Math.Linear;
+        out.push({x:L(p.ox,q.ox,t)+Math.cos(a)*r,y:L(p.oy,q.oy,t)+Math.sin(a)*r,t:L(p.t,q.t,t)});
+      }
     }
+    return out;
   }
   clearTrail(){
     this.trail?.g.destroy();
@@ -4960,6 +5029,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.invulnUntil = now + 900;
     if(this.form==="霧")dmg=Math.max(1,Math.round(dmg*relicStats("mist").takenMul)); /* 霧減傷依階，非無敵 */
     this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;this.clearAttacks();this.jumpLaunchAt=0;this.jumpPhase=null;
+    this.jumpBufferUntil=0; /* 受擊後不自動補跳先前排隊的跳躍 */
     this.hp -= dmg; playSfx("hurt");
     this.fxRing(this.hero.x,this.hero.y-10,0xe5484d,1.1);
     this.fxSpark(this.hero.x,this.hero.y-18,1.05);
