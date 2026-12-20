@@ -1440,6 +1440,18 @@ function sceneData(mode){
     startX:Math.min(4300,Math.max(80,S.posX||120)),
     stats:{hp:j.hp,atk:j.atk,speed:j.speed,crit:j.crit,cd:WEAPONS[S.job].cd,weapon:WEAPONS[S.job],color:j.color,cape:j.cape,name:j.name}};
 }
+/* 遊戲時間與物理走同一個時鐘。Phaser 把瀏覽器時間直接交給場景，物理用的卻是平滑過、卡頓時會截短的間隔：
+   瀏覽器卡住 0.4 秒時，攻擊動作會跳過 0.4 秒而人物只走一格，前踏與揮擊就對不上。改成場景時間＋物理間隔，
+   卡頓等於整個遊戲停一下再接著走。panicMax:0＝不在每次取得焦點後的 120 幀內硬壓間隔（30 fps 裝置會變半速）。 */
+function syncGameClock(game){
+  const loop=game.loop,start=loop.start;
+  loop.start=function(step){
+    return start.call(loop,(time,delta)=>{
+      const now=battleScene?.sys.isActive()?battleScene.time.now:0;
+      step(now>0?now+delta:time,delta);
+    });
+  };
+}
 function startExplore(force){
   AudioSfx.prepare(S.job);
   const j=JOBS[S.job]; setBg("battle");
@@ -1453,7 +1465,7 @@ function startExplore(force){
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:syncGameClock},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:1200},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -4262,7 +4274,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   clearAttacks(){
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
-    this.attackSample=null;
+    this.attackSample=null;this.heroPath.length=0;
     this.clearBoomerang();this.endLunge();
     if(this.trail)this.trail.pts.length=0;
   }
@@ -4486,8 +4498,8 @@ if(st.gust){
       const open=hit.gust?hit.startedAt+hit.gust.at:hit.hitStart;
       const tau=late?open+(hit.hitEnd-open)*.65:time,p=at(tau);
       const shape=(!late&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
+      if(late&&shape.ring){shape.catchup=true;shape.ring.p=Math.max(.5,hit.drawnP||0)} /* 不比上一張亮，淡出不回頭 */
       if(shape.ring)hit.drawnP=late?1:shape.ring.p;
-      if(late&&shape.ring){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
       this.drawMeleeEdge(hit,shape);
       if(shape.wind?.polys.length)hit.fxAt=time;
     }

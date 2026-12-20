@@ -872,6 +872,71 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
   }
 });
 
+test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不短於 v41；低更新率淡出不回亮', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const limits = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1] };
+  for (const job of ['builder', 'mechanic']) {
+    const { page, errors } = await openJob(browser, job);
+    const r = await page.evaluate(async limits => {
+      const s = battleScene, b = s.hero.body, m = s.mobs.getChildren()[0], out = { freeze: [], fade: [] };
+      s.fxHitstop = () => {}; s.invulnUntil = Infinity;
+      const sleep = ms => new Promise(done => setTimeout(done, ms));
+      const frame = () => new Promise(done => s.events.once('postupdate', done));
+      const until = async ok => { for (let i = 0; i < 900 && !ok(); i++) await frame(); };
+      /* 真實 requestAnimationFrame：起手後堵住主執行緒 */
+      for (const block of [180, 420]) for (const face of [1, -1]) for (const [stage, limit] of limits.entries()) {
+        s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.atkPoseUntil = 0; s.lastAtk = -Infinity;
+        s.mobs.getChildren().forEach(q => { q.body.enable = false; });
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
+        await frame(); await until(() => b.blocked.down); await frame();
+        s.face = face;
+        const x0 = b.center.x;
+        m.body.enable = true; m.body.moves = false; m.body.updateFromGameObject();
+        m.setPosition(m.x + x0 + face * limit - (face > 0 ? m.body.left : m.body.right), m.y + b.center.y - m.body.center.y);
+        m.body.updateFromGameObject(); m.setData({ hp: 1e6, lockUntil: Infinity });
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1), t0 = s.time.now;
+        let physics = 0, skew = 0;
+        const count = dt => { physics += dt * 1000; };
+        s.physics.world.on('worldstep', count);
+        const end = performance.now() + block;
+        while (performance.now() < end);
+        await until(() => { skew = Math.max(skew, Math.abs(s.time.now - t0 - physics)); return s.time.now > hit.hitEnd + 60; });
+        s.physics.world.off('worldstep', count);
+        out.freeze.push({ block, face, stage, hit: hit.hitSet.has(m), skew });
+      }
+      /* 各種低更新率相位：濃度只會往下 */
+      phaserGame.loop.sleep();
+      let now = s.time.now;
+      const step = dt => phaserGame.step(now += dt, dt);
+      s.mobs.getChildren().forEach(q => { q.body.enable = false; });
+      const g = Phaser.GameObjects.Graphics.prototype, style = g.fillStyle;
+      for (const dt of [1000 / 60, 1000 / 30, 50]) for (let phase = 0; phase < dt; phase += 3) for (const stage of limits.keys()) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1), alphas = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) {
+          let top = 0;
+          g.fillStyle = function (c, a, ...rest) { top = Math.max(top, a); return style.call(this, c, a, ...rest); };
+          draw.call(this, h, shape); g.fillStyle = style;
+          if (h === hit && top) alphas.push(top);
+        };
+        if (phase) step(phase);
+        while (now < hit.hitEnd + 120) step(dt);
+        s.drawMeleeEdge = draw;
+        out.fade.push({ dt, phase, stage, n: alphas.length, rise: Math.max(0, ...alphas.slice(1).map((a, i) => a - alphas[i])) });
+      }
+      return out;
+    }, limits[job]);
+    await page.close();
+    for (const x of r.freeze) assert.ok(x.hit && x.skew < 10, '卡頓時時間與物理同步、打得到 ' + job + JSON.stringify(x));
+    for (const x of r.fade) assert.ok(x.n > 0 && x.rise < 1e-6, '淡出不回亮 ' + job + JSON.stringify(x));
+    assert.deepEqual(errors, []);
+  }
+});
+
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
 const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1, 245.3] };
 
