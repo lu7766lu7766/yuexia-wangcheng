@@ -2567,7 +2567,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
-    this.attackSample=null;
+    this.attackSample=null;this.heroPath=[];
     this.jumpPhase=null;this.jumpLaunchAt=0;this.landUntil=0;this.prevAttackInput=false;
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
     this.dash=null;this.kbDashTap=false;
@@ -3008,6 +3008,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       }
     }
+    if(this.attacks.length)this.heroPath.push(b.center.x,b.center.y); /* 兩次更新之間的實際路徑：長幀時照這條路取樣，不用直線估 */
     const d=this.dash;
     if(!d)return;
     if(d.hold){d.step++;this.hero.setVelocityX(0);return}
@@ -3801,7 +3802,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(fx&&h.fxAt===now)this.time.delayedCall(34,()=>fx.destroy());else fx?.destroy();
       return false});
     if(st.boomerang)this.startBoomerang(st,motion,now);
-    else if(st.ring)this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
+    else if(st.ring)this.heroPath.length=0,this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
     else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
       originY:this.hero.body.center.y,face:this.face,range:st.range,dmgMul:tm.dmgMul,knock:st.knock,
       profile:st.shape,projectile:st.proj,job:this.cfg.jobKey,
@@ -4424,7 +4425,14 @@ if(st.gust){
     const clip=Phaser.Math.Clamp,lerp=Phaser.Math.Linear,half=this.hero.body.halfHeight;
     const t0=Math.max(previous?.time??hit.startedAt,hit.startedAt),span=time-t0;
     const from=previous?.hero||{x:hit.originX,y:hit.originY};
-    const at=tau=>{const f=span>0?clip((tau-t0)/span,0,1):1;return {x:lerp(from.x,hero.x,f),foot:lerp(from.y,hero.y,f)+half}};
+    const path=this.heroPath,steps=path.length>>1;
+    const at=tau=>{
+      const f=span>0?clip((tau-t0)/span,0,1):1;
+      if(steps<2)return {x:lerp(from.x,hero.x,f),foot:lerp(from.y,hero.y,f)+half};
+      const k=Math.min(steps-1,Math.floor(f*steps)),r=f*steps-k; /* 第 k 步到第 k+1 步之間；最後一步以現在位置收尾 */
+      const ax=k?path[2*k-2]:from.x,ay=k?path[2*k-1]:from.y,end=k===steps-1;
+      return {x:lerp(ax,end?hero.x:path[2*k],r),foot:lerp(ay,end?hero.y:path[2*k+1],r)+half};
+    };
     /* 軌跡：揮動期間每個更新取樣一次當下顯示格的武器端 */
     if(time>=hit.trailFrom&&time<=hit.hitEnd+25&&hit.job){
       const m=hit.motion,now=at(time),dt=time-hit.startedAt;
@@ -4471,17 +4479,17 @@ if(st.gust){
       });
       this.meleeEdge=shapes.at(-1);
     }
-    /* 可見外緣＝判定外緣：氣壓區從出手窗一開始就畫出，掉幀跨過整段時仍補畫一張。 */
-    const show=time<=hit.hitEnd||!hit.drawn; /* 出風前只有空圖層，不算畫過 */
+    /* 可見外緣＝判定外緣。長幀跨過出手窗尾端時，若畫面上還沒出現過完全展開的風痕，補畫一張完全展開的
+       （判定已掃到那裡）；淡度至少一半，看得見。 */
+    const late=time>hit.hitEnd,show=!late||!(hit.drawnP>=.65);
     if(time>=hit.hitStart&&show){
-      /* 整段出手窗被一個長幀跨過：補畫窗口中段的真實形狀（淡度不為 0），畫的與判定掃過的是同一份幾何 */
-      const catchup=time>hit.hitEnd;
-      const from=hit.gust?hit.startedAt+hit.gust.at:hit.hitStart;
-      const tau=catchup?from+(hit.hitEnd-from)*.5:Math.min(time,hit.hitEnd),p=at(tau);
-      const shape=(!catchup&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
-      if(catchup&&shape.ring){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
+      const open=hit.gust?hit.startedAt+hit.gust.at:hit.hitStart;
+      const tau=late?open+(hit.hitEnd-open)*.65:time,p=at(tau);
+      const shape=(!late&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
+      if(shape.ring)hit.drawnP=late?1:shape.ring.p;
+      if(late&&shape.ring){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
       this.drawMeleeEdge(hit,shape);
-      if(shape.ring){hit.drawn=true;hit.fxAt??=time}
+      if(shape.wind?.polys.length)hit.fxAt=time;
     }
     if(!show)hit.fx?.destroy();
     return show;
@@ -4870,6 +4878,7 @@ if(st.gust){
       return false;
     });
     this.attackSample=this.attacks.length?{time,hero,bodies}:null;
+    this.heroPath.length=0;
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats;

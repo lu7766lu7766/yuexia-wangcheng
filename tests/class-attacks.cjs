@@ -766,7 +766,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     const { page, errors } = await openJob(browser, 'builder', gender);
     await page.evaluate(setup);
     const r = await page.evaluate(() => {
-      const { s, b, step, at, begin } = fxd, out = { late: [], air: [], wall: [] };
+      const { s, b, step, at, begin } = fxd, out = { late: [], warm: [], long: [], air: [], wall: [] };
       for (const stage of [0, 1, 2]) {
         /* 出手窗已開、氣流還沒出現時，一個長幀跨過整段 */
         const hit = begin(stage, 1, 700);
@@ -775,6 +775,36 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
         step(300);
         out.late.push({ stage, opened, before, after: hit.fx?.active ? hit.fx.commandBuffer.length : 0 });
         for (let i = 0; i < 40; i++) step(16);
+      }
+      /* 氣流剛出現就掉幀、又預輸入下一段：判定掃到的最前緣要上過畫面 */
+      for (const stage of [0, 1]) {
+        const hit = begin(stage, 1, 700), drawn = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) { if (h === hit && shape.ring) drawn.push(shape.wind.front); return draw.call(this, h, shape); };
+        at(hit.startedAt + hit.gust.at + 8);
+        s.attack();
+        const first = Math.max(...drawn);
+        step(260);
+        s.drawMeleeEdge = draw;
+        const kept = !!hit.fx?.active && hit.fx.commandBuffer.length > 0, next = s.comboStage;
+        const full = s.gustShape(hit, 1, 0, 0).wind.front;
+        for (let i = 0; i < 6; i++) step(16);
+        out.warm.push({ stage, next, first: full - first, gap: full - Math.max(...drawn), kept, gone: !hit.fx?.active });
+        for (let i = 0; i < 60; i++) step(16);
+      }
+      /* 起手後一個長幀跨過前踏與出風：出風位置＝物理步當下的位置，觸及不短於 v41 */
+      const m = s.mobs.getChildren()[0];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.clearAttacks(); s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
+        for (let i = 0; i < 20; i++) step(16);
+        const hit = begin(stage, face, 800), limit = [162.5, 185.9, 222.7][stage], x0 = b.center.x;
+        m.body.enable = true; m.body.moves = false; m.body.updateFromGameObject();
+        const edge = face > 0 ? m.body.left : m.body.right;
+        m.setPosition(m.x + x0 + face * limit - edge, m.y + b.center.y - m.body.center.y); m.body.updateFromGameObject();
+        m.setData({ hp: 1e6, lockUntil: Infinity });
+        step(420);
+        out.long.push({ face, stage, hit: hit.hitSet.has(m), anchor: face * (hit.gust.world.x - x0), lunge: WEAPONS.builder.stages[stage].lunge[0] });
+        m.body.enable = false;
+        for (let i = 0; i < 60; i++) step(16);
       }
       /* 空中邊移動邊揮：甩出去的氣流留在世界座標原地 */
       for (const face of [1, -1]) {
@@ -813,6 +843,8 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     });
     await page.close();
     for (const x of r.late) assert.ok(x.opened && x.before === 0 && x.after > 0, '掉幀仍要補畫鎚風 ' + gender + JSON.stringify(x));
+    for (const x of r.warm) assert.ok(x.first > 5 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
+    for (const x of r.long) assert.ok(x.hit && x.anchor >= x.lunge - 3, '長幀不縮短觸及 ' + gender + JSON.stringify(x));
     for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
     for (const x of r.wall) assert.ok(x.stop && x.n > 0 && x.over <= .01 && !x.ghost, '不畫過柵欄 ' + gender + JSON.stringify(x));
     assert.deepEqual(errors, []);
