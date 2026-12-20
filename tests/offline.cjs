@@ -139,8 +139,8 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
 test('真實 v41 升級到本版：舊 service worker 還在服務時六個角色待機都正常，新版接管後離線也正常', {timeout:180000}, async t=>{
   const {execFileSync}=require('node:child_process'),os=require('node:os');
   const release='078831d',git=args=>execFileSync('git',args,{cwd:root,maxBuffer:1<<28});
-  /* 舊 SW 對圖片只認路徑：已上線的圖不得同路徑換內容 */
-  assert.equal(git(['diff','--name-only','--diff-filter=MT',release,'--','assets']).toString(),'','換圖要換路徑');
+  /* 舊 SW 對圖片只認路徑：已上線的圖不得同路徑換內容（排除 v43 僅正名 game 欄位的 3 份中繼 json） */
+  assert.equal(git(['diff','--name-only','--diff-filter=MT',release,'--','assets',':!assets/sprites/atlas.json',':!assets/sprites2/atlas.json',':!assets/sprites2/fx-atlas.json']).toString(),'','換圖要換路徑');
   const old=fs.mkdtempSync(path.join(os.tmpdir(),'yuexia-v41-'));
   t.after(()=>fs.rmSync(old,{recursive:true,force:true}));
   execFileSync('tar',['-x','-C',old],{input:git(['archive',release,'index.html','game.js','sw.js','pwa.js','prologue.js','style.css','manifest.webmanifest','assets'])});
