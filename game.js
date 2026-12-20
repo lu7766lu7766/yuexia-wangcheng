@@ -3842,7 +3842,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.endLunge();
     this.lunge=st.lunge&&st.lunge[0]&&this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down)
       ?{face:this.face,px:st.lunge[0],delay:Math.round(st.lunge[1]*.24),total:Math.max(1,Math.round((st.lunge[2]-st.lunge[1])*.24)),step:0,distance:null}:null;
-    this.resetHeroLean();
+    this.resetHeroLean();this.gait.lean=0; /* 跑步接攻擊：第一幀就不帶步態傾斜 */
     this.heroAttackLean=this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*(stage===1?-8:7+stage*2)),
       duration:Math.min(150,tm.dur*.35),yoyo:true,ease:"Quad.Out"});
     this.updateCooldownUI();
@@ -4370,8 +4370,10 @@ if(st.gust){
   gustShape(hit,p,x,foot){
     if(hit.gust.world)({x,foot}=hit.gust.world); /* 甩出去之後留在原地，不跟著人走 */
     const g=hit.gust,r=hit.ring,face=hit.face,e=1-(1-Math.min(1,p/.55))**2,rad=Math.PI/180;
-    const full=Math.max(r.front-g.fwd,44),D0=Phaser.Math.Linear(24,full,e),front=x+face*(g.fwd+D0);
-    const root=g.root||g,E={x:x+face*Math.min(root.fwd,g.fwd+D0-8),y:foot+root.dy},D=Math.abs(front-E.x);
+    const root=g.root||g,full=Math.max(r.front-g.fwd,44);
+    /* 一出現就蓋過實際鎚頭（空中傾斜會讓鎚頭更往前），判定不超出看得見的前緣 */
+    const D0=Math.max(Phaser.Math.Linear(24,full,e),Math.min(full,root.fwd-g.fwd+hit.tipR+1)),front=x+face*(g.fwd+D0);
+    const E={x:x+face*Math.min(root.fwd,g.fwd+D0-8),y:foot+root.dy},D=Math.abs(front-E.x);
     const k0=Math.tan(g.deg*rad),k1=(Math.tan((g.deg+g.bend)*rad)-k0)/2,H=Phaser.Math.Linear(8,r.ry,e),off0=g.dy-root.dy;
     /* 起點是實際鎚頭，落點固定不隨傾斜改變 */
     const mid=s=>({x:E.x+face*D*s,y:Math.min(E.y+off0*s-D0*(k0*s+k1*s*s),foot-6)});

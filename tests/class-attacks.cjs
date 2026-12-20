@@ -767,7 +767,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     const { page, errors } = await openJob(browser, 'builder', gender);
     await page.evaluate(setup);
     const r = await page.evaluate(() => {
-      const { s, b, step, at, begin } = fxd, out = { late: [], warm: [], long: [], air: [], wall: [] };
+      const { s, b, step, at, begin } = fxd, out = { late: [], warm: [], long: [], air: [], tilt: [], wall: [] };
       for (const stage of [0, 1, 2]) {
         /* 出手窗已開、氣流還沒出現時，一個長幀跨過整段 */
         const hit = begin(stage, 1, 700);
@@ -821,6 +821,23 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
           drift: Math.max(...roots.map(p => Math.hypot(p[0] - roots[0][0], p[1] - roots[0][1]))) });
         for (let i = 0; i < 60; i++) step(16);
       }
+      /* 跳起來揮（身體傾斜）：鎚風在畫面上時，鎚頭判定不超出它的前緣 */
+      for (const dt of [1000 / 120, 1000 / 60, 1000 / 33, 31, 1000 / 30]) for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const delay of [0, 100, 200]) {
+        for (let i = 0; i < 12; i++) step(dt);
+        b.moves = true;
+        const hit = begin(stage, face, 800), draw = s.drawMeleeEdge;
+        for (let i = 0; i * dt < delay; i++) step(dt);
+        s.hero.setVelocityY(-520);
+        let over = -Infinity, lean = 0;
+        s.drawMeleeEdge = function (h, shape) {
+          if (h === hit && shape.ring) { over = Math.max(over, face * (shape.tip.x - shape.wind.front) + hit.tipR); lean = Math.max(lean, Math.abs(s.heroTilt())); }
+          return draw.call(this, h, shape);
+        };
+        while (s.time.now < hit.hitEnd) step(dt);
+        s.drawMeleeEdge = draw;
+        out.tilt.push({ dt, face, stage, delay, over, lean });
+        for (let i = 0; i < 50; i++) step(16);
+      }
       /* 貼柵欄：拖影與鎚風都不得畫過去，被切成零面積的風痕也打不到另一側 */
       const fence = s.fenceZone.body, fill = Phaser.GameObjects.Graphics.prototype.fillPoints;
       for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
@@ -847,6 +864,8 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     for (const x of r.warm) assert.ok(x.first > 5 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
     for (const x of r.long) assert.ok(x.hit && x.anchor >= x.lunge - 3, '長幀不縮短觸及 ' + gender + JSON.stringify(x));
     for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
+    for (const x of r.tilt) assert.ok(x.over <= 2, '鎚頭判定不超出鎚風前緣 ' + gender + JSON.stringify(x));
+    assert.ok(r.tilt.some(x => x.lean > .05), '要涵蓋身體傾斜的情況');
     for (const x of r.wall) assert.ok(x.stop && x.n > 0 && x.over <= .01 && !x.ghost, '不畫過柵欄 ' + gender + JSON.stringify(x));
     assert.deepEqual(errors, []);
 
@@ -949,12 +968,15 @@ test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步�
     await frame(); await frame();
     /* 補間與 delayedCall 用同一個時鐘 */
     const t0 = s.time.now;
-    let tween = 0, call = 0;
-    s.tweens.add({ targets: { v: 0 }, v: 1, duration: 600, onComplete: () => { tween = s.time.now - t0; } });
-    s.time.delayedCall(600, () => { call = s.time.now - t0; });
+    let tween = 0, call = 0, n = 0, tweenN = 0, callN = 0;
+    const count = () => n++;
+    s.events.on('postupdate', count);
+    s.tweens.add({ targets: { v: 0 }, v: 1, duration: 600, onComplete: () => { tween = s.time.now - t0; tweenN = n; } });
+    s.time.delayedCall(600, () => { call = s.time.now - t0; callN = n; });
     await frame(); stall(420);
     for (let i = 0; i < 300 && !(tween && call); i++) await frame();
-    out.tween = tween; out.call = call;
+    s.events.off('postupdate', count);
+    out.tween = tween; out.call = call; out.lag = tweenN - callN;
     /* 卡頓後重選角色：時間延續，不把卡掉的時間補回來 */
     await frame(); stall(420); await frame();
     const before = s.time.now, hero = s.hero;
@@ -980,7 +1002,8 @@ test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步�
   });
   await page.close();
   const m = JSON.stringify(r);
-  assert.ok(Math.abs(r.tween - r.call) <= 40 && r.tween >= 580, '補間與場景計時同步 ' + m);
+  /* 啟動、收尾與 16.66／16.67 ms 的捨入會差 1～3 幀；以幀數比，忙碌時單幀變長也不誤判（脫節會差二十幾幀） */
+  assert.ok(r.lag >= -1 && r.lag <= 3 && r.tween >= 580 && r.call >= 580, '補間與場景計時同步 ' + m);
   assert.ok(r.jump >= 0 && r.jump < 200, '重選角色時間不跳 ' + m);
   assert.ok(r.steps.every(d => d >= 0 && d < 200), '時間只往前 ' + m);
   assert.ok(r.speed > .85 && r.speed < 1.15, '失焦時不變慢 ' + m);
