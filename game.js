@@ -3126,18 +3126,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const now=this.time.now,g=this.actionFx,b=this.hero.body,face=this.face;
     g.setPosition(b.center.x,b.bottom);
     if(d.hold==="guard"){
-      this.actionLean=face*.05;
-      const walk=this.cfg.sheet+"-walk-sheet";
-      if(this.textures.exists(walk))this.setHeroFrame(walk,3);
-      else if(this.heroJumpSheet)this.setJumpFrame(5);
+      this.actionLean=face*.03;
+      this.restoreHeroIdle(); /* v44 鐵壁改用挺立站姿，不再蹲下或借用走路／落地蹲姿幀 */
       const color=0xffcb55,flicker=d.guardAt!==undefined&&now-d.guardAt<110;
       const shield=(x,scale)=>[[0,-46],[22,-39],[19,-18],[0,-5],[-19,-18],[-22,-39]]
-        .map(([dx,y])=>({x:x+dx*scale,y:y*scale-12}));
-      g.fillStyle(color,flicker?.3:.16).fillPoints(shield(face*33,1.25),true);
-      g.lineStyle(3,color,.88).strokePoints(shield(face*33,1.25),true);
-      g.lineStyle(1,0xfff3cf,.83).strokePoints(shield(face*33,1),true);
-      g.lineBetween(face*33,-51,face*33,-24);
-      g.lineBetween(face*33-9,-42,face*33+9,-42);
+        .map(([dx,y])=>({x:x+dx*scale,y:y*scale-48}));
+      g.fillStyle(color,flicker?.3:.16).fillPoints(shield(face*36,1.35),true);
+      g.lineStyle(3,color,.88).strokePoints(shield(face*36,1.35),true);
+      g.lineStyle(1,0xfff3cf,.83).strokePoints(shield(face*36,1.08),true);
+      g.lineBetween(face*36,-89,face*36,-59);
+      g.lineBetween(face*36-10,-78,face*36+10,-78);
       g.lineStyle(2,color,.57).strokeEllipse(0,-3,82,18);
       return;
     }
@@ -4736,9 +4734,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   slashPolys(hit,shape,R,F,dist,clamp){
     const face=hit.face,C=shape.chest,rawLen=Math.max(4,dist);
     const dir={x:(F.x-R.x)/rawLen,y:(F.y-R.y)/rawLen};
-    const oldBehind=!hit.motion?.isNew&&(face*(R.x-C.x)<12||rawLen>75);
-    const len=oldBehind?Math.min(rawLen,58):rawLen;
-    const R0=oldBehind&&rawLen>len?{x:F.x-dir.x*len,y:F.y-dir.y*len}:R;
+    const isOld=!hit.motion?.isNew;
+    /* v44 舊圖退回：一律將月牙弦長收斂至 54 px，使彎曲中心線總弧長嚴格 ≤ 58 px（新圖維持緊接扳手尖端 R） */
+    const len=isOld?Math.min(rawLen,54):rawLen;
+    const R0=isOld&&rawLen>len?{x:F.x-dir.x*len,y:F.y-dir.y*len}:R;
     let nx=-dir.y,ny=dir.x;
     const mx=(R0.x+F.x)/2-C.x,my=(R0.y+F.y)/2-C.y;
     if(nx*mx+ny*my<0){nx=-nx;ny=-ny} /* 弧線朝遠離肩膀的一側微彎 */

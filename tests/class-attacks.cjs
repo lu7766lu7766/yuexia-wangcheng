@@ -1445,3 +1445,57 @@ test('長幀預輸入時前段補畫至少上一次畫面才清除；扳手不�
   for (const e of r.edge) assert.ok(e.seen > 0 && e.lo >= 0 && e.hi <= e.w, JSON.stringify(e));
   assert.deepEqual(errors, []);
 });
+
+test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58 px（男女、左右、完整命中窗）', { timeout: 90000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const gender of ['男版', '女版']) {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      if (/\/assets\/hd4[24]\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
+      const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+      if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+      route.fulfill({ path: file });
+    });
+    await page.goto('http://localhost');
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('mechanic'); pickGender(g); startGame(); }, gender);
+    await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+    const res = await page.evaluate(() => {
+      const s = battleScene, b = s.hero.body;
+      const rows = [];
+      for (const face of [1, -1]) for (const stage of [0, 1]) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.face = face;
+        s.hero.setPosition(700, GROUND_Y); s.hero.setVelocity(0, 0); b.updateFromGameObject();
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        let maxArc = 0, samples = 0;
+        for (let t = hit.hitStart; t <= hit.hitEnd; t += 2) {
+          const shape = s.meleeShape(hit, t, b.center.x, b.bottom);
+          const slash = shape.wind?.polys.find(p => p.kind === 'slash');
+          if (!slash) continue;
+          const n = slash.pts.length / 2;
+          const mid = Array.from({ length: n }, (_, i) => {
+            const a = slash.pts[i], c = slash.pts[slash.pts.length - 1 - i];
+            return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
+          });
+          let arc = 0;
+          for (let i = 1; i < mid.length; i++) arc += Math.hypot(mid[i].x - mid[i - 1].x, mid[i].y - mid[i - 1].y);
+          if (arc > maxArc) maxArc = arc;
+          samples++;
+        }
+        rows.push({ face, stage, isNew: !!hit.motion?.isNew, samples, maxArc: +maxArc.toFixed(2) });
+      }
+      return rows;
+    });
+    await page.close();
+    assert.deepEqual(errors, []);
+    for (const r of res) {
+      assert.equal(r.isNew, false, '必須確定退回舊圖 ' + gender + JSON.stringify(r));
+      assert.ok(r.samples > 10 && r.maxArc <= 58, '舊圖月牙中心線應 ≤ 58 px ' + gender + JSON.stringify(r));
+    }
+  }
+});
