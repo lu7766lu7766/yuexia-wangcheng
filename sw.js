@@ -1,17 +1,17 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "43";
+const CACHE_VERSION = CACHE_PREFIX + "44";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=43",
-  "style.css?v=43",
-  "prologue.js?v=43",
-  "game.js?v=43",
-  "pwa.js?v=43",
-  "manifest.webmanifest?v=43",
-  "assets/phaser.min.js?v=43",
+  "index.html?v=44",
+  "style.css?v=44",
+  "prologue.js?v=44",
+  "game.js?v=44",
+  "pwa.js?v=44",
+  "manifest.webmanifest?v=44",
+  "assets/phaser.min.js?v=44",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -124,15 +124,15 @@ const OPTIONAL_PRECACHE = [
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
   "assets/hd42/wrench.webp",
   "assets/hd42/hero-builder-m-run.webp",
-  "assets/hd42/hero-builder-m-atk1.webp",
-  "assets/hd42/hero-builder-m-atk2.webp",
-  "assets/hd42/hero-builder-m-atk3.webp",
-  "assets/hd42/hero-builder-m-quake.webp",
+  "assets/hd44/hero-builder-m-atk1.webp",
+  "assets/hd44/hero-builder-m-atk2.webp",
+  "assets/hd44/hero-builder-m-atk3.webp",
+  "assets/hd44/hero-builder-m-quake.webp",
   "assets/hd42/hero-builder-f-run.webp",
-  "assets/hd42/hero-builder-f-atk1.webp",
-  "assets/hd42/hero-builder-f-atk2.webp",
-  "assets/hd42/hero-builder-f-atk3.webp",
-  "assets/hd42/hero-builder-f-quake.webp",
+  "assets/hd44/hero-builder-f-atk1.webp",
+  "assets/hd44/hero-builder-f-atk2.webp",
+  "assets/hd44/hero-builder-f-atk3.webp",
+  "assets/hd44/hero-builder-f-quake.webp",
   "assets/hd42/hero-mechanic-m-run.webp",
   "assets/hd42/hero-mechanic-m-atk1.webp",
   "assets/hd42/hero-mechanic-m-atk2.webp",
@@ -190,7 +190,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=43")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=44")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
