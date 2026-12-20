@@ -1264,11 +1264,12 @@ const WEAPONS={
     lunge＝[前踏 px, 起, 止 ms]，依進度累積位移；ring＝{front 前緣離角色中心 px, r 半徑, ry 縱向半徑, cy 離地高度（null 跟著武器端）}。
     總觸及（起手點算）＝前踏＋front，不得短於 v41（165/185/215、172/186/214）。
     戰士的 gust＝鎚頭掃到最前面那一刻（at ms）順著揮擊切線（deg 度，往上為正）甩出的短促氣流，bend 是沿途再彎的角度；
+    rise＝鎚頭要先揚到這個高度（px）氣流才甩出，trail＝拖影從這一刻才開始記（避免把前踏的平移畫進拖影）；
     dust＝上挑時鎚頭從地面帶起的塵團 [沿途位置, 離地高度, 半徑]，涵蓋前方地面的敵人。 */
  builder:{cd:780,tail:260,formRange:170,formKnock:240,stages:[
   {dur:580,startup:210,span:175,dmg:1.45,knock:280,lunge:[32,120,290],ring:{front:136,r:54,ry:24,cy:70},gust:{at:306,deg:-24,bend:-12},stop:35,kick:[3,0,80]},
   {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[38,150,320],ring:{front:152,r:56,ry:24,cy:45},gust:{at:291,deg:-38,bend:6},stop:50,kick:[0,5,110]},
-  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,130,330],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,deg:34,bend:12,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
+  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,130,330],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,rise:70,trail:232,deg:24,bend:34,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
   {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[46,0,75],ring:{front:140,r:30,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[54,0,80],ring:{front:150,r:32,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
@@ -4298,9 +4299,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
 if(st.gust){
       /* 鎚頭掃到最前方的位置：氣流從這裡順切線甩出去，之後鎚頭繼續揮，氣流留在原路徑上散開 */
-      const e=motion&&this.motionTip(motion,this.motionFrameAt(motion,st.gust.at),0,0,1,0)||{x:78,y:-84};
+      let at=st.gust.at,i=motion?this.motionFrameAt(motion,at):0;
+      const tipAt=k=>motion&&this.motionTip(motion,k,0,0,1,0);
+      if(st.gust.rise&&motion){
+        while(i<motion.n-1&&tipAt(i)&&tipAt(i).y>-st.gust.rise&&this.motionStarts(motion)[i+1]<tm.hitEnd-90)i++;
+        at=Math.max(at,this.motionStarts(motion)[i]+8);
+      }
+      if(st.gust.trail)hit.trailFrom=now+st.gust.trail;
+      const e=tipAt(i)||{x:78,y:-84};
       const jit=()=>Array.from({length:8},()=>.7+Math.random()*.5);
-      hit.gust={...st.gust,fwd:e.x,dy:e.y,low:(st.gust.dust||[]).map(([t,h,r])=>({t,h,r,j:jit()})),puffs:[[.5,-.55,9],[.62,.5,12],[.8,-.2,13],[.86,.45,9]].map(([t,off,r])=>({t,off,r,j:jit()}))};
+      hit.gust={...st.gust,at,fwd:e.x,dy:e.y,low:(st.gust.dust||[]).map(([t,h,r])=>({t,h,r,j:jit()})),puffs:[[.42,.55,8],[.5,-.55,9],[.62,.5,12],[.72,-.6,10],[.8,-.1,13],[.88,.5,9]].map(([t,off,r])=>({t,off,r,j:jit()}))};
     }
     return hit;
   }
@@ -4349,7 +4357,8 @@ if(st.gust){
     };
     const polys=[{kind:"cone",pts:ribbon(0,1,half)},{kind:"cone",pts:ribbon(.12,.86,s=>half(s)*.6)}];
     for(const [s0,s1,w,off] of [[.22,.74,2.2,-.62],[.16,.94,3.2,.02],[.34,.8,1.8,.6]])
-      polys.push({kind:"streak",pts:ribbon(s0,s1,(s,u)=>w*Math.sin(Math.PI*(.06+.88*u)),off)});
+      for(const [end,a] of [[1,.62],[.72,.35],[.45,.3]]) /* 三層由短到長疊起來：根部實、尾端淡 */
+        polys.push({kind:"streak",a,pts:ribbon(s0,s0+(s1-s0)*end,(s,u)=>w*Math.sin(Math.PI*(.06+.88*u)),off)});
     const puff=(cx,cy,R,j)=>{
       let pts=this.smoothLoop(j.map((k,i)=>{const a=i/j.length*Math.PI*2;return {x:cx+Math.cos(a)*R*k,y:cy+Math.sin(a)*R*k*.8}}),3);
       const over=Math.max(...pts.map(q=>face*(q.x-front))); /* 整團往回推到前緣內，不切平 */
@@ -4494,11 +4503,11 @@ if(st.gust){
     g.clear();
     const r=shape.ring,wind=shape.wind;
     if(!r||!wind)return;
-    const builder=hit.job==="builder",fade=(builder?Math.max(.12,1-r.p):Math.max(.2,1-r.p))**1.1*(shape.catchup?.8:1);
+    const builder=hit.job==="builder",fade=Math.max(.2,1-r.p)**1.1*(shape.catchup?.8:1);
     for(const poly of wind.polys){
       if(poly.kind==="cone")g.fillStyle(builder?0xa39a8c:0xc9d1d6,(builder?.15:.09)*fade);
       else if(poly.kind==="puff")g.fillStyle(0x9a8f80,.2*fade);
-      else g.fillStyle(builder?0xd8cbb2:0xc9d1d6,(builder?.42:.6)*fade);
+      else g.fillStyle(builder?0xd8cbb2:0xc9d1d6,(builder?.42*(poly.a||1):.6)*fade);
       g.fillPoints(poly.pts,true);
     }
     hit.edgeFront=wind.front;

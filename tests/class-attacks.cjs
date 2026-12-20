@@ -722,7 +722,9 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
         const g = s.gustShape(hit, .6, b.center.x, b.bottom), root = { x: b.center.x + face * hit.gust.fwd, y: b.bottom + hit.gust.dy };
         const deg = Phaser.Math.RadToDeg(Math.atan2(root.y - g.ring.cy, face * (g.wind.front - root.x)));
         const behind = Math.max(...g.wind.polys.flatMap(q => q.pts).map(q => face * (root.x - q.x)));
-        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind });
+        /* 氣流甩出時鎚頭的高度；拖影裡不得有「跟著身體平移」的舊點 */
+        const at = s.motionTip(hit.motion, s.motionFrameAt(hit.motion, hit.gust.at), 0, 0, 1, 0);
+        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind, rise: -at.y, trailLead: hit.trailFrom - hit.startedAt });
         for (let i = 0; i < 40; i++) step(16);
       }
       return out;
@@ -734,6 +736,7 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
       assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
       assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
       assert.ok(r.deg >= lo && r.deg <= hi, '鎚風順著揮擊方向 ' + m);
+      if (r.stage === 2) assert.ok(r.rise >= 70 && r.trailLead >= 225, '上挑時鎚頭揚起後才甩出氣流，拖影不含前踏平移 ' + m);
       assert.ok(r.behind <= 12, '鎚風從鎚頭往前散開 ' + m);
     }
     assert.deepEqual(errors, []);
