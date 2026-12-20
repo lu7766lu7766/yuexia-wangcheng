@@ -1050,3 +1050,46 @@ test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白�
   assert.ok(!isPurple(r.ghost) && !isCyan(r.ghost), '殘影顏色不偏紫 ' + r.ghost.toString(16));
   assert.deepEqual(errors, []);
 });
+
+test('長幀預輸入時前段補畫至少上一次畫面才清除；扳手不飛出世界邊界', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'mechanic');
+  const r = await page.evaluate(() => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    s.invulnUntil = Infinity;
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    let now = s.time.now;
+    const step = (dt = 8) => phaserGame.step(now += dt, dt);
+    const reset = (x, face) => {
+      s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.lastAtk = -Infinity; s.atkPoseUntil = 0;
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+    };
+    reset(600, 1);
+    s.attack();
+    const first = s.attacks.find(h => h.melee);
+    let shown = 0;
+    phaserGame.events.on('postrender', () => { if (first.fx?.active && first.fx.visible && first.fx.alpha > 0) shown++; });
+    for (let i = 0; i < 3; i++) step(10);
+    s.attack();                      // 預輸入
+    const before = shown;
+    step(250);
+    const out = { stage: s.comboStage, drawn: !!first.fx, shown: shown - before };
+    for (let i = 0; i < 12; i++) step(16);
+    out.cleared = !first.fx?.active;
+    out.edge = [[WORLD_W - 30, 1], [30, -1]].map(([x, face]) => {
+      reset(x, face); b.moves = false; s.startComboStage(2);
+      let lo = Infinity, hi = -Infinity, seen = 0;
+      for (let i = 0; i < 70; i++) { step(); const q = s.boomerang?.pos; if (q) { seen++; lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); } }
+      b.moves = true;
+      return { seen, lo, hi, w: WORLD_W };
+    });
+    return out;
+  });
+  assert.equal(r.stage, 1);
+  assert.ok(r.drawn && r.shown >= 1, JSON.stringify(r));
+  assert.ok(r.cleared, '補畫之後仍要清除');
+  for (const e of r.edge) assert.ok(e.seen > 0 && e.lo >= 0 && e.hi <= e.w, JSON.stringify(e));
+  assert.deepEqual(errors, []);
+});

@@ -1430,3 +1430,38 @@ test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受�
   assert.ok(r.cancel.castGone&&r.cancel.noQuake&&r.cancel.hp&&!r.cancel.paused,'落地前受擊整招取消 '+JSON.stringify(r.cancel));
   assert.ok(r.settle.hp&&!r.settle.paused&&!r.settle.freeze,'落地後受擊仍結算 '+JSON.stringify(r.settle));
 });
+
+test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後不自動補打', {timeout:90000}, async t=>{
+  const p=await game(t,false,'builder');
+  const r=await p.evaluate(()=>{
+    const {s,place,frame}=driver;
+    s.mobs.getChildren().forEach(m=>{m.body.enable=false});
+    const arm=phase=>{
+      resetBattleInput();resetSceneKeys();place(600);
+      s.hurtUntil=s.magicReadyAt=s.atkPoseUntil=0;s.invulnUntil=Infinity;s.mana=100;s.lastAtk=-Infinity;
+      s.clearAttacks();s.comboStage=-1;s.jumpLaunchAt=0;s.cast=null;
+      s.startMagic(1);frame(s.cast.startup+phase);
+      return !!s.quakeFreeze;
+    };
+    const press={
+      鍵盤攻擊:()=>s.attack(),觸控攻擊:()=>{BattleInput.attackTap=true},
+      鍵盤跳躍:()=>{s.kbJumpTap=true},觸控跳躍:()=>{BattleInput.jumpTap=true}};
+    const rows=[];
+    for(const [name,fn] of Object.entries(press))for(const [phase,dt] of [[5,10],[55,16]]){
+      const frozen=arm(phase),seq=s.atkSeq;
+      fn();frame(dt);
+      let vy=0;
+      for(let i=0;i<60;i++){frame(16);vy=Math.min(vy,s.hero.body.velocity.y)}
+      rows.push({name,phase,frozen,ok:name.includes('攻擊')?s.atkSeq===seq+1:vy<-100});
+    }
+    arm(5);const seq=s.atkSeq;
+    BattleInput.attackTap=true;frame(10);
+    const queued=s.atkBufferUntil>s.time.now;
+    resetBattleInput();resetSceneKeys(); /* 暫停、失焦走的清理 */
+    for(let i=0;i<60;i++)frame(16);
+    return {rows,queued,after:s.atkSeq-seq};
+  });
+  for(const row of r.rows)assert.ok(row.frozen&&row.ok,JSON.stringify(row));
+  assert.ok(r.queued);
+  assert.equal(r.after,0,'暫停清理後不可自動打出排隊的攻擊');
+});

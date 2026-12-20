@@ -1247,6 +1247,7 @@ function resetBattleInput(clearScene=true){
  if(clearScene&&battleScene){
   battleScene.holdSoundPlayed=false;battleScene.holdFace=0;
   battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;
+  battleScene.atkBufferUntil=0;battleScene.comboQueued=false; /* 暫停、失焦後不自動打出先前排隊的攻擊 */
   battleScene.clearClassActions();battleScene.clearQuake();
  }
  BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=BattleInput.magic=false;
@@ -3736,6 +3737,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.face=this.dashDirection(true)||this.face;
       this.endHold();
     }
+    if(this.cast&&this.quakeFreeze&&!this.ended&&!this.dead){this.atkBufferUntil=this.cast.end+160;return} /* 地裂停格中按攻擊：收招後接上（鍵盤直接進這裡） */
     if (this.ended || this.dead || this.dash || this.cast || this.time.now<this.hurtUntil || !this.hero) return;
     const now = this.time.now, st = this.cfg.stats, w=this.weapon();
     // 防呆：正常更新會先消耗收招後的職技，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。
@@ -3790,7 +3792,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 取消接下一段前，先把前一段補掃到命中窗尾端或現在（長幀不漏判），再讓它結束，兩段不重疊 */
     if(this.attacks.some(h=>h.melee))this.updateAttacks(this.time.now);
     /* 前一段剩下的近戰判定與軌跡立刻結束 */
-    this.attacks=this.attacks.filter(h=>{if(!h.melee)return true;h.fx?.destroy();return false});
+    this.attacks=this.attacks.filter(h=>{if(!h.melee)return true;
+      const fx=h.fx; /* 這一幀才畫出來的補畫還沒上過畫面：留到至少顯示一次再清 */
+      if(fx&&h.fxAt===now)this.time.delayedCall(34,()=>fx.destroy());else fx?.destroy();
+      return false});
     if(st.boomerang)this.startBoomerang(st,motion,now);
     else if(st.ring)this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
     else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
@@ -4397,6 +4402,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const shape=(!catchup&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
       if(catchup){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
       this.drawMeleeEdge(hit,shape);
+      hit.fxAt??=time;
     }
     if(!show)hit.fx?.destroy();
     return show;
@@ -4632,7 +4638,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       /* 從實際握點出手；起點、目標都限制在柵欄／橋中線同側；飛行高度從握點降到身體高度 */
       bm.released=true;
       const h=heroAt(tRel),hand=this.boomHand(bm,st.release,h),flightY=h.foot-60;
-      bm.stop=this.attackBarrier(h.x,flightY,bm.face,40);
+      bm.stop=this.attackBarrier(h.x,flightY,bm.face,40)??(bm.face>0?WORLD_W:0); /* 沒有柵欄時以世界邊界為限，扳手不飛出畫面 */
       let tx=h.x+bm.face*(st.reach-R);
       if(bm.stop!==undefined)tx=bm.face>0?Math.min(tx,bm.stop-R):Math.max(tx,bm.stop+R);
       let sx=hand.x;
@@ -5092,9 +5098,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateHold(time,jumpEdge||atkPressed);
     this.readMagicInput();
     this.actionFx.clear().setAlpha(1);this.actionLean=0;
+    const wasFrozen=!!this.quakeFreeze; /* 按下時仍在停格：這一幀剛好走完停格也要算 */
     this.updateMagicPose(time);
     this.updateQuake(time);
-    if(this.quakeFreeze&&this.cast){ /* 停格中的按鍵排隊：收招後接上 */
+    if((wasFrozen||this.quakeFreeze)&&this.cast){ /* 停格中的按鍵排隊：收招後接上 */
       if(atkPressed)this.atkBufferUntil=this.cast.end+160;
       if(jumpEdge)this.jumpBufferUntil=this.cast.end+130;
     }
