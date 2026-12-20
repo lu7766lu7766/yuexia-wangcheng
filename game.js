@@ -749,7 +749,7 @@ let enteringExplore=false;
 async function enterExplore(force){if(enteringExplore)return;enteringExplore=true;
  try{await ensurePreloaded()}catch(e){enteringExplore=false;return}
  setInGameFlag(true); /* v30 就算 iOS 殺頁重載，也直接回遊戲不回主選單 */
- setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");
+ setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");applySkillIcons(S.job);
  try{refreshChar();startExplore(force)}catch(err){console.error(err);
   setMsg("進入城堡時出了點狀況，正在重新嘗試…");
   setTimeout(()=>{try{startExplore(true)}catch(e2){setMsg("探索畫面啟動失敗，請按上方「地圖」進房間上課，不扣分。")}},600)}
@@ -2137,6 +2137,20 @@ const CLASS_SKILLS={
   appraiser:{name:"聚氣",hold:"charge",minHold:120,cooldown:0,distance:0,rate:34,phases:[9,27,53,68]}
 };
 const BLINK_DISTANCE=320;
+/* v42 職技／魔法鍵圖示：viewBox 0 0 36 36，依職業換圖，鍵名 {job}-{skill|magic}。 */
+const SKILL_ICONS={
+ "builder-skill":"<path d='M18 2.5 31 7v10.5c0 7.6-5.2 13-13 16.2C10.2 30.5 5 25.1 5 17.5V7Z' fill='#f3c94f' stroke='#4a3208' stroke-width='1.5'/><path d='M18 6.2 27.7 9.5v8c0 5.6-3.7 9.7-9.7 12.5Z' fill='#8fa6cf'/><path d='M18 6.2 8.3 9.5v8c0 5.6 3.7 9.7 9.7 12.5Z' fill='#dfe8fa'/><path d='M11 11h3.5v2.5h1.8V11h3.4v2.5h1.8V11H25v6l-1.8 1.5V25H12.8v-6.5L11 17Z' fill='#f3c94f' stroke='#4a3208' stroke-width='1.1' stroke-linejoin='round'/>",
+ "builder-magic":"<g transform='rotate(24 20 13)'><rect x='18.3' y='-4' width='3.6' height='17' rx='1.5' fill='#a8692a' stroke='#3a2106' stroke-width='1'/><rect x='9.6' y='9.6' width='20.8' height='13.4' rx='2.2' fill='#f3c94f' stroke='#4a3208' stroke-width='1.7'/><path d='M10.6 10.8h4v11h-4zM25.4 10.8h4v11h-4z' fill='#fff3c4'/></g><path d='M1 26.5h12l3 3.5 3-3.5h16V35H1Z' fill='#77839f' stroke='#1b2030' stroke-width='1'/><path d='M16.5 24.5 13.5 29l3.5 1.5-2.5 5M19 26l5 3.5-1 2.5 4.5 3M13 28l-6 2.5 1 4.5' fill='none' stroke='#1a0d05' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/><path d='M16.5 24.5 13.5 29l3.5 1.5-2.5 5M19 26l5 3.5-1 2.5 4.5 3M13 28l-6 2.5 1 4.5' fill='none' stroke='#ff9a3d' stroke-width='1.9' stroke-linejoin='round' stroke-linecap='round'/>",
+ "mechanic-skill":"<path d='M15 4h10.5v13.5l7 4.2c1.5.9 2 2.3 2 4.3v2.5H13.5V20Z' fill='#c98a45' stroke='#33200c' stroke-width='1.5' stroke-linejoin='round'/><path d='M13.5 28.5h21V32h-21z' fill='#f3c94f' stroke='#33200c' stroke-width='1.2'/><path d='M15 4h10.5v4H15z' fill='#f3c94f' stroke='#33200c' stroke-width='1.2'/><path d='M1.5 12.5h10M3.5 19.5h8M.8 26.5h10' stroke='#7df3ea' stroke-width='3' stroke-linecap='round'/>",
+ "mechanic-magic":"<path d='M0 7 17 10.5v2.5L0 10ZM0 29l17-3.5V23L0 26Z' fill='#7cf0e6'/><path d='M-1 16 20 15.2v5.6L-1 20Z' fill='#7cf0e6'/><path d='M9 15.6 20 15v6l-11-.6Z' fill='#e9f3fb'/><path d='M34.5 9.8C32.4 7.8 29.9 6.8 27 6.8c-5.2 0-9 3.6-10 8.2v6c1 4.6 4.8 8.2 10 8.2 2.9 0 5.4-1 7.5-3l-2-3.7h-5L25 18l2.5-4.5h5Z' fill='#f4f9ff' stroke='#1d2836' stroke-width='1.6' stroke-linejoin='round'/><path d='M8 14.4h13v7.2H8z' fill='#cfd9e3' stroke='#1d2836' stroke-width='1.2' stroke-linejoin='round'/><path d='M31 1.5l1.3 3.2 3.2 1.3-3.2 1.3L31 10.5l-1.3-3.2L26.5 6l3.2-1.3z' fill='#fff6b8' stroke='#6b4a0a' stroke-width='.8'/>",
+ "appraiser-skill":"<circle cx='18' cy='18' r='15.5' fill='#4b1f8f' stroke='#e6c8ff' stroke-width='2.4'/><path d='M27.7 22L31.9 23.7M22 27.7L23.7 31.9M14 27.7L12.3 31.9M8.3 22L4.1 23.7M8.3 14L4.1 12.3M14 8.3L12.3 4.1M22 8.3L23.7 4.1M27.7 14L31.9 12.3' stroke='#c58cff' stroke-width='2'/><circle cx='18' cy='18' r='10.5' fill='#2c0f5e' stroke='#d59bff' stroke-width='1.6'/><path d='M18 8L20.5 15.5L28 18L20.5 20.5L18 28L15.5 20.5L8 18L15.5 15.5Z' fill='#f0d8ff'/><circle cx='18' cy='18' r='2.4' fill='#ffe27a'/>",
+ "appraiser-magic":"<path d='M1 1 23 15l-8 8Z' fill='#8f4fe0'/><path d='M7 0 24 14l-4 4ZM0 8l14 14 4-4Z' fill='#dcb0ff'/><path d='m22 10.5 3.3 8.2 8.2 3.3-8.2 3.3L22 33.5l-3.3-8.2L10.5 22l8.2-3.3Z' fill='#ffe27a' stroke='#4a2a08' stroke-width='1.5' stroke-linejoin='round'/><path d='m30 5 1.2 2.8L34 9l-2.8 1.2L30 13l-1.2-2.8L26 9l2.8-1.2Z' fill='#fff3c4'/>"};
+function applySkillIcons(job){
+  for(const [id,kind] of [["tDash","skill"],["tMagic","magic"]]){
+    const svg=document.querySelector("#"+id+" .skill-ico"),body=SKILL_ICONS[job+"-"+kind];
+    if(svg&&body&&svg.dataset.icon!==job+"-"+kind){svg.innerHTML=body;svg.dataset.icon=job+"-"+kind}
+  }
+}
 const MAGIC={
   builder:{name:"地裂",cost:50,cd:2200,startup:420,recover:440,pose:4},
   mechanic:{name:"瞬殺",cost:40,cd:1800,startup:150,recover:320,color:0xe8fbff,pose:8},
@@ -3209,6 +3223,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   updateCooldownUI(){
     const skill=CLASS_SKILLS[this.cfg.jobKey], spell=MAGIC[this.cfg.jobKey], now=this.time.now;
+    applySkillIcons(this.cfg.jobKey);
     this.updateActionButton("tDash",skill.name,0,1,0,skill.hold?"按住":"");
     this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,spell.cost);
     const el=$("tAtk");if(!el)return;
