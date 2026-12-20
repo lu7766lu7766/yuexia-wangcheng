@@ -327,11 +327,11 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
       const c = await centerOf(p, '.t-wolf');
       assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, tag + ' 狼鍵跑位 ' + JSON.stringify([target, c]));
     }
-    /* 未自訂的鍵照列排列：靠右、貼齊，同一個高度 */
-    const row = [];
-    for (const [on, sel] of [[b, '.t-bat'], [m, '.t-mist']]) if (on) row.push(await centerOf(p, sel));
-    if (row.length === 2) assert.ok(Math.abs(row[0].y - row[1].y) <= .5 && Math.abs(row[1].x - row[0].x - 46) <= 1.5, tag + JSON.stringify(row));
-    if (row.length && row[row.length - 1].x + 22 + 12 > 844 + 1) assert.fail(tag + ' 變身列超出右側');
+    /* 未自訂的鍵各有固定格位：不論解鎖組合都與編輯時相同 */
+    for (const [on, sel, at] of [[b, '.t-bat', rowInEdit[0]], [m, '.t-mist', rowInEdit[1]]]) if (on) {
+      const c = await centerOf(p, sel);
+      assert.ok(Math.abs(c.x - at.x) <= 1 && Math.abs(c.y - at.y) <= 1, tag + sel + JSON.stringify([c, at]));
+    }
   }
   /* 編輯中（全部顯示）與離開後、全部解鎖時，bat／mist 的位置一致 */
   await unlock(p, true);
@@ -355,6 +355,24 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   const c = await centerOf(p, '.t-wolf');
   assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '教學借用狼 ' + JSON.stringify([target, c]));
   assert.deepEqual((await measure(p)).overlaps, []);
+});
+
+test('未自訂的變身鍵：部分解鎖時，編輯前、編輯中、離開後位置相同，狼在最右', {timeout: 120000}, async t => {
+  const {p} = await open(t);
+  await enterGame(p);
+  for (const [form, sel] of [['wolf', '.t-wolf'], ['bat', '.t-bat'], ['mist', '.t-mist']]) {
+    await p.evaluate(form => { S.relicOverride = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
+    const before = await centerOf(p, sel);
+    await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+    await p.waitForFunction(() => document.querySelector('#scr-game').classList.contains('layout-edit'));
+    const editing = await centerOf(p, sel);
+    const row = await Promise.all(['.t-mist', '.t-bat', '.t-wolf'].map(s => centerOf(p, s)));
+    assert.ok(row[0].x < row[1].x && row[1].x < row[2].x, JSON.stringify(row));
+    await p.click('#layoutDone');
+    await p.waitForFunction(() => !document.querySelector('#scr-game').classList.contains('layout-edit'));
+    const after = await centerOf(p, sel);
+    for (const c of [editing, after]) assert.ok(Math.abs(c.x - before.x) <= 1 && Math.abs(c.y - before.y) <= 1, form + JSON.stringify([before, editing, after]));
+  }
 });
 
 test('命中區任何時候至少 44px：縮到 60%、按下只縮圓面；放大重疊時由圓心較近的鍵接收，不會兩顆同時觸發', {timeout: 150000}, async t => {

@@ -1987,7 +1987,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
  pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
  opacity:calc(var(--rest-o)*var(--ctl-o,1)*var(--all-o,1));
  transition:opacity .08s}
-/* 玩家自訂過位置的鍵：用相對遊戲區的圓心座標（left/top 由 JS 寫入），脫離變身列的排列，不受其他鍵是否顯示影響 */
+/* 玩家自訂過位置的鍵：用相對遊戲區的圓心座標（left/top 由 JS 寫入），不受其他鍵是否顯示影響 */
 .touch .skill.ctl-custom{position:fixed;right:auto;bottom:auto;translate:-50% -50%}
 .touch .skill::before{content:"";position:absolute;box-sizing:border-box;inset:var(--inset);border-radius:50%;pointer-events:none;transition:scale .06s;
  border:2px solid rgba(232,198,90,.92);
@@ -2006,9 +2006,11 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .skill-magic{right:calc(8px*var(--u));bottom:calc(78px*var(--u))}
 .touch .skill-atk::before{background:radial-gradient(circle at 36% 28%,rgba(232,96,116,.95),rgba(160,24,48,.92) 56%,rgba(56,4,18,.95));
  border-color:rgba(255,217,204,.95)}
-/* 變身鍵：36px 圓鍵、44px 觸控外框，一排放在弧形上方（未解鎖的不佔位） */
-.tf-row{position:absolute;right:0;bottom:calc(128px*var(--u));display:flex;gap:calc(2px*var(--u));pointer-events:none}
-.tf-row .skill{position:relative;flex:none}
+/* 變身鍵：36px 圓鍵、44px 觸控外框，弧形上方各有固定格位，解鎖幾顆、是否在編輯都不移位；最早解鎖的狼在最右 */
+.tf-row{position:absolute;right:0;bottom:calc(128px*var(--u));pointer-events:none}
+.tf-row .skill{--slot:0;right:calc(var(--slot)*(var(--H) + 2px*var(--u)));bottom:0}
+.tf-row .t-bat{--slot:1}
+.tf-row .t-mist{--slot:2}
 .touch .skill-transform{--disc:var(--T)}
 .touch .skill-transform::before{
  background:radial-gradient(circle at 36% 28%,rgba(150,120,230,.95),rgba(58,26,110,.92) 58%,rgba(20,8,44,.95))}
