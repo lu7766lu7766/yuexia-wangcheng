@@ -183,20 +183,20 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:780, stages:[[210,580,175,1.45],[240,640,150,1.6],[240,840,170,2.25]]},
+    builder: {cooldown:500, stages:[[140,390,127,1.45],[156,420,116,1.6],[156,530,126,2.25]]},
     mechanic: {cooldown:220, stages:[[45,240,85,.95],[45,250,90,1],[90,480,320,1.5]]},
     appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
-  const stageCancel = { mechanic: [140, 145] }[job] || [];
+  const stageCancel = { builder: [310, 340], mechanic: [140, 145] }[job] || [];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
     assert.equal(stage.end, stage.start + duration);
     assert.equal(stage.cancel, stage.start + cancel);
     assert.equal(stage.grace, stage.end + 350);
-    assert.equal(stage.lock, stage.end + (job === 'builder' ? 260 : 0));
+    assert.equal(stage.lock, stage.end + (job === 'builder' ? 90 : 0));
     assert.equal(stage.lastAtk, stage.start);
     assert.equal(stage.hitStart, stage.start + startup);
     assert.equal(stage.hitEnd, job === 'mechanic' && index === 2 ? stage.start + 410 : stage.hitStart + span);

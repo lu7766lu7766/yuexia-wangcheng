@@ -725,7 +725,7 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
         const behind = Math.max(...g.wind.polys.flatMap(q => q.pts).map(q => face * (root.x - q.x)));
         /* 氣流甩出時鎚頭的高度；拖影裡不得有「跟著身體平移」的舊點 */
         const at = s.motionTip(hit.motion, s.motionFrameAt(hit.motion, hit.gust.at), 0, 0, 1, 0);
-        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind, rise: -at.y, trailLead: hit.trailFrom - hit.startedAt });
+        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind, rise: -at.y, trailLead: hit.trailFrom - hit.startedAt, lungeEnd: WEAPONS.builder.stages[stage].lunge[2] });
         for (let i = 0; i < 40; i++) step(16);
       }
       return out;
@@ -737,7 +737,7 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
       assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
       assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
       assert.ok(r.deg >= lo && r.deg <= hi, '鎚風順著揮擊方向 ' + m);
-      if (r.stage === 2) assert.ok(r.rise >= 70 && r.trailLead >= 225, '上挑時鎚頭揚起後才甩出氣流，拖影不含前踏平移 ' + m);
+      if (r.stage === 2) assert.ok(r.rise >= 70 && r.trailLead >= r.lungeEnd, '上挑時鎚頭揚起後才甩出氣流，拖影不含前踏平移 ' + m);
       assert.ok(r.behind <= 12, '鎚風從鎚頭往前散開 ' + m);
     }
     assert.deepEqual(errors, []);
@@ -784,7 +784,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
         at(hit.startedAt + hit.gust.at + 8);
         s.attack();
         const first = Math.max(...drawn);
-        step(260);
+        step(s.comboCancelAt - s.time.now + 5);
         s.drawMeleeEdge = draw;
         const kept = !!hit.fx?.active && hit.fx.commandBuffer.length > 0, next = s.comboStage;
         const full = s.gustShape(hit, 1, 0, 0).wind.front;
@@ -1326,7 +1326,8 @@ test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一�
     assert.ok(r.normal.hit && r.normal.stage === 1, job + ' 逐幀對照組 ' + JSON.stringify(r.normal));
     assert.ok(r.big.hit && r.big.stage === 1, job + ' 長幀也要先打到第一段再接第二段 ' + JSON.stringify(r.big));
     if (job === 'mechanic') assert.deepEqual(r.cancel, [140, 145]);
-    assert.ok(r.moving > 60, job + ' 前踏中 ' + r.moving);
+    if (job === 'builder') assert.ok(r.moving > 60, job + ' 前踏中 ' + r.moving);
+    else assert.equal(r.moving, 0, '盜賊普攻不前踏');
     assert.ok(r.drift < 1, job + ' 暫停恢復後不再滑動 ' + r.drift);
     assert.deepEqual(errors, []);
   }

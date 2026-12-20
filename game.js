@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="42";
+const GAME_VERSION="43";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1266,13 +1266,13 @@ const WEAPONS={
     戰士的 gust＝鎚頭掃到最前面那一刻（at ms）順著揮擊切線（deg 度，往上為正）甩出的短促氣流，bend 是沿途再彎的角度；
     rise＝鎚頭要先揚到這個高度（px）氣流才甩出，trail＝拖影從這一刻才開始記（避免把前踏的平移畫進拖影）；
     dust＝上挑時鎚頭從地面帶起的塵團 [沿途位置, 離地高度, 半徑]，涵蓋前方地面的敵人。 */
- builder:{cd:780,tail:260,formRange:170,formKnock:240,stages:[
-  {dur:580,startup:210,span:175,dmg:1.45,knock:280,lunge:[32,120,290],ring:{front:136,r:54,ry:24,cy:70},gust:{at:306,deg:-24,bend:-12},stop:35,kick:[3,0,80]},
-  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[38,120,290],ring:{front:152,r:56,ry:24,cy:45},gust:{at:291,deg:-38,bend:6},stop:50,kick:[0,5,110]},
-  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,80,245],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,rise:70,trail:232,deg:24,bend:34,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
+ builder:{cd:500,tail:90,formRange:170,formKnock:240,stages:[
+  {dur:390,startup:140,span:127,cancel:310,dmg:1.45,knock:280,lunge:[32,72,187],ring:{front:136,r:54,ry:24,cy:70},gust:{at:205,deg:-24,bend:-12},stop:25,kick:[3,0,80]},
+  {dur:420,startup:156,span:116,cancel:340,dmg:1.6,knock:330,lunge:[38,70,184],ring:{front:152,r:56,ry:24,cy:45},gust:{at:190,trail:135,deg:-38,bend:6},stop:35,kick:[0,5,110]},
+  {dur:530,startup:156,span:126,dmg:2.25,knock:450,lunge:[50,42,148],ring:{front:178,r:66,ry:28,cy:85},gust:{at:158,rise:70,trail:149,deg:24,bend:34,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:50,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
-  {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[46,0,75],ring:{front:140,r:30,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
-  {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[54,0,80],ring:{front:150,r:32,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
+  {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:178,r:30,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
+  {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[0,0,0],ring:{front:200,r:32,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
   {dur:480,startup:90,span:320,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
  appraiser:{cd:520,tail:0,formRange:190,formKnock:160,stages:[
   {dur:590,startup:165,span:360,range:330,dmg:1,lunge:0,knock:170,proj:true,
@@ -1316,12 +1316,13 @@ function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
 const HERO_ANIM_FRAMES={builder:{walk:6,attack:5,hurt:4},mechanic:{walk:6,attack:6,hurt:6},appraiser:{walk:6,attack:6,hurt:4}};
 /* 髮頂、頭身、骨盆與靴底以素材像素離線量測。每列為估算站高、各幀 [對齊軸 X, 靴底 Y]；走路與近戰攻擊（戰士、盜賊）的對齊軸 v42 起是骨盆 X，其餘仍是支撐腳 X，
    走路圖的離地幀以頭身高度補償靴底落差，支撐幀仍貼地。
+   跳躍使用各格與待機的頭身比例估算站高，屈膝或斜身仍保留姿勢的高度差。
    最後一項（若有）是獨立繪製的收勢站姿高度。武器、髮尾與光效不計入身高或落點。 */
 const HERO_POSES={
   "builder-m":{
     idle:[300,[89,305]],
     walk:[428,[262,451, 246,432, 262,446, 232,432, 252,432, 232,439]],
-    jump:[406,[260,494, 243,458, 256,426, 265,402, 273,444, 260,494]],
+    jump:[[360,318,315,315,325,360],[260,494, 243,458, 256,426, 265,402, 273,444, 260,494]],
     attack2:[386,[340,489, 302,490, 282,490, 300,490, 360,489, 300,490, 285,489, 322,489, 307,489, 330,490, 325,490, 339,489],438],
     attack:[412,[231,432, 256,432, 256,432, 248,432, 277,432]],
     hurt:[421,[273,432, 256,432, 248,432, 227,432]],
@@ -1329,7 +1330,7 @@ const HERO_POSES={
   "builder-f":{
     idle:[300,[102,310]],
     walk:[432,[265,436, 255,432, 260,436, 270,432, 255,383, 250,444]],
-    jump:[405,[256,494, 239,458, 243,426, 252,401, 269,443, 265,494]],
+    jump:[[357,334,346,340,328,337],[256,494, 239,458, 243,426, 252,401, 269,443, 265,494]],
     attack2:[386,[372,489, 290,489, 292,490, 345,490, 366,489, 320,490, 275,482, 322,490, 335,489, 344,489, 360,490, 327,489],431],
     attack:[415,[227,432, 248,432, 244,432, 215,432, 219,432]],
     hurt:[421,[240,431, 248,432, 240,432, 252,432]],
@@ -1337,7 +1338,7 @@ const HERO_POSES={
   "mechanic-m":{
     idle:[300,[78,304]],
     walk:[429,[255,432, 258,433, 260,405, 262,432, 260,433, 250,415]],
-    jump:[430,[247,494, 235,458, 252,426, 256,402, 243,444, 265,494]],
+    jump:[[383,355,356,355,351,382],[247,494, 235,458, 252,426, 256,402, 243,444, 265,494]],
     attack2:[409,[320,490, 320,489, 290,490, 331,489, 322,490, 295,489, 295,490, 300,490, 330,490, 310,489, 240,489, 339,489],472],
     attack:[414,[244,434, 244,433, 231,433, 248,434, 240,434, 244,434]],
     hurt:[404,[240,434, 236,433, 223,434, 244,433, 244,433, 248,433]],
@@ -1345,7 +1346,7 @@ const HERO_POSES={
   "mechanic-f":{
     idle:[300,[70,307]],
     walk:[416,[265,427, 262,435, 268,423, 262,439, 268,445, 270,417]],
-    jump:[417,[243,494, 256,458, 252,425, 256,402, 247,444, 260,494]],
+    jump:[[390,350,355,329,323,369],[243,494, 256,458, 252,425, 256,402, 247,444, 260,494]],
     attack2:[400,[330,490, 325,489, 305,490, 315,490, 340,490, 305,489, 300,465, 340,490, 335,490, 300,490, 295,489, 335,489],463],
     attack:[415,[203,434, 215,426, 215,433, 215,435, 219,434, 236,433]],
     hurt:[410,[227,434, 231,433, 252,432, 231,434, 236,435, 240,433]],
@@ -1354,7 +1355,7 @@ const HERO_POSES={
     charge:[457,[320,490]],
     idle:[300,[107,303]],
     walk:[518,[345,553, 380,577, 345,563, 400,576, 340,561, 395,575]],
-    jump:[430,[243,494, 230,456, 239,426, 243,402, 256,444, 256,494]],
+    jump:[[355,313,314,319,329,351],[243,494, 230,456, 239,426, 243,402, 256,444, 256,494]],
     attack2:[399,[336,490, 299,490, 315,489, 272,490, 293,489, 320,430, 272,464, 299,490, 277,490, 304,490, 309,490, 277,490],466],
     attack:[501,[400,553, 380,558, 373,555, 327,553, 300,554, 387,557]],
     hurt:[484,[433,554, 373,539, 420,559, 367,554]],
@@ -1363,7 +1364,7 @@ const HERO_POSES={
     charge:[403,[320,490]],
     idle:[300,[115,302]],
     walk:[519,[335,553, 375,567, 335,554, 385,572, 360,570, 385,563]],
-    jump:[417,[243,494, 247,453, 243,412, 235,402, 235,444, 256,494]],
+    jump:[[368,344,312,316,326,351],[243,494, 247,453, 243,412, 235,402, 235,444, 256,494]],
     attack2:[403,[304,490, 299,489, 267,489, 299,440, 309,490, 283,489, 272,451, 336,489, 299,490, 299,489, 272,489, 293,490]],
     attack:[489,[420,563, 380,560, 353,566, 347,566, 320,568, 387,559]],
     hurt:[479,[387,554, 407,555, 380,559, 373,554]],
@@ -1400,14 +1401,14 @@ const OLD_TIPS={
 /* 盜賊第三段放手點（舊圖第 10 格主手握處）；回程與接住都追這個點 */
 const OLD_HAND={"mechanic-m":[379,170],"mechanic-f":[422,220]};
 const OLD_STAGES={
-  builder:{atk1:{map:[0,1,2,3],ms:[165,45,140,230]},atk2:{map:[4,6,7],ms:[240,150,250]},
-    atk3:{map:[8,9,10,11],ms:[250,50,160,380]},
+  builder:{atk1:{map:[0,1,2,3],ms:[110,30,93,157]},atk2:{map:[4,6,7],ms:[156,113,151]},
+    atk3:{map:[8,9,10,11],ms:[160,32,102,236]},
     quake:{map:[8,4,4,4,6,6,7,7],ms:[90,120,110,80,130,120,110,90],events:{impact:4},grounded:[1,0,0,0,1,1,1,1]}},
   mechanic:{atk1:{map:[0,1,2,3],ms:[25,20,85,110]},atk2:{map:[4,5,6,7],ms:[25,20,90,115]},
     atk3:{map:[8,10,11],ms:[90,320,70],events:{release:1,catch:2}}}};
-/* ===== v42 新圖動作資料（整段由 new.json 產生，要換版時整行替換 NEW_JSON 兩個標記之間即可，不要手改數值） =====
+/* ===== v42 新圖動作資料（以 new.json 為基礎；v43 戰士男女 atk1/2/3.ms 隨武器節奏縮短，更新素材時須保留同步時序） =====
    格式：HERO_NEW_MOTION[角色][action]={n,stature,pivot,grounded,tip,hand,ms|stride,events}；沒有的角色或 action 走舊圖。 */
-const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[90,110,25,25,25,30,30,30,75,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[122,305,0],[128,310,0],[275,163,0],[326,200,0],[340,215,0],[356,251,0],[362,268,0],[364,291,0],[362,311,0],[358,321,0]]},"atk2":{"n":10,"stature":300,"ms":[110,90,40,25,25,30,40,60,100,120],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[155,179,0],[164,207,0],[177,195,0],[231,174,0],[288,179,0],[370,285,0],[367,368,0],[357,395,0],[343,417,0],[350,401,0]]},"atk3":{"n":10,"stature":300,"ms":[150,90,40,35,30,30,35,50,120,260],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[356,395,0],[360,386,0],[369,367,0],[375,326,0],[372,308,0],[364,271,0],[356,250,0],[326,199,0],[267,149,0],[208,139,0]]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[157,185,0],[175,133,0],[223,82,0],[271,76,0],[289,96,0],[326,178,0],[336,318,0],[318,400,0],[308,459,0],[301,456,0],[299,456,0]],"events":{"impact":8}}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[207,215,0],[183,228,0],[181,245,0],[289,240,0],[316,246,0],[354,243,0],[369,245,0],[389,256,0],[391,273,0],[386,276,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[384,267,0],[381,250,0],[373,231,0],[372,230,0],[361,213,0],[341,195,0],[330,188,0],[308,185,0],[263,194,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[200,207,0],[138,226,0],[124,264,0],[161,285,0],null,null,null,[329,188,0],[371,230,0],[383,260,0]],"events":{"release":4,"catch":7},"hand":[[147,288],[170,303],[208,290],[274,250],[331,238],[336,260],[324,290],[352,288],[338,328],[323,343]]}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[194,187,0],[178,221,0],[192,228,0],[255,220,0],[289,214,0],[329,217,0],[366,240,0],[397,250,0],[403,247,0],[386,253,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[36,243,0],[66,239,0],[240,236,0],[296,239,0],[307,241,0],[335,246,0],[356,251,0],[368,254,0],[386,256,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[22,245,0],[38,265,0],[84,273,0],[97,275,0],null,null,null,[383,247,0],[403,247,0],[386,253,0]],"events":{"release":4,"catch":7},"hand":[[77,257],[96,267],[136,272],[152,272],[342,226],[353,221],[331,269],[364,266],[362,276],[340,286]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[168,158,0],[196,124,0],[246,78,0],[296,72,0],[325,93,0],[338,110,0],[361,205,0],[359,338,0],[268,470,0],[268,470,0],[269,471,0]],"events":{"impact":8}},"atk1":{"n":10,"stature":300,"ms":[90,110,25,25,25,30,30,30,75,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[139,217,0],[160,200,0],[196,158,0],[252,145,0],[305,168,0],[346,218,0],[363,278,0],[357,305,0],[346,323,0],[336,332,0]]},"atk2":{"n":10,"stature":300,"ms":[110,90,40,25,25,30,40,60,100,120],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[172,165,0],[212,120,0],[261,98,0],[333,112,0],[388,176,0],[402,248,0],[400,291,0],[386,338,0],[382,350,0],[383,346,0]]},"atk3":{"n":10,"stature":300,"ms":[150,90,40,35,30,30,35,50,120,260],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[383,346,0],[398,306,0],[398,262,0],[394,222,0],[391,208,0],[382,166,0],[349,107,0],[320,78,0],[216,62,0],[139,124,0]]}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0]}},"appraiser-f":{"run":{"n":32,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1]}}}/*NEW_JSON_END*/;
+const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[60,73,17,17,17,20,20,20,50,96],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[122,305,0],[128,310,0],[275,163,0],[326,200,0],[340,215,0],[356,251,0],[362,268,0],[364,291,0],[362,311,0],[358,321,0]]},"atk2":{"n":10,"stature":300,"ms":[72,59,26,16,16,20,26,39,65,81],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[155,179,0],[164,207,0],[177,195,0],[231,174,0],[288,179,0],[370,285,0],[367,368,0],[357,395,0],[343,417,0],[350,401,0]]},"atk3":{"n":10,"stature":300,"ms":[96,58,26,22,19,19,22,47,61,160],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[356,395,0],[360,386,0],[369,367,0],[375,326,0],[372,308,0],[364,271,0],[356,250,0],[326,199,0],[267,149,0],[208,139,0]]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[157,185,0],[175,133,0],[223,82,0],[271,76,0],[289,96,0],[326,178,0],[336,318,0],[318,400,0],[308,459,0],[301,456,0],[299,456,0]],"events":{"impact":8}}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[207,215,0],[183,228,0],[181,245,0],[289,240,0],[316,246,0],[354,243,0],[369,245,0],[389,256,0],[391,273,0],[386,276,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[384,267,0],[381,250,0],[373,231,0],[372,230,0],[361,213,0],[341,195,0],[330,188,0],[308,185,0],[263,194,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[200,207,0],[138,226,0],[124,264,0],[161,285,0],null,null,null,[329,188,0],[371,230,0],[383,260,0]],"events":{"release":4,"catch":7},"hand":[[147,288],[170,303],[208,290],[274,250],[331,238],[336,260],[324,290],[352,288],[338,328],[323,343]]}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[194,187,0],[178,221,0],[192,228,0],[255,220,0],[289,214,0],[329,217,0],[366,240,0],[397,250,0],[403,247,0],[386,253,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[36,243,0],[66,239,0],[240,236,0],[296,239,0],[307,241,0],[335,246,0],[356,251,0],[368,254,0],[386,256,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[22,245,0],[38,265,0],[84,273,0],[97,275,0],null,null,null,[383,247,0],[403,247,0],[386,253,0]],"events":{"release":4,"catch":7},"hand":[[77,257],[96,267],[136,272],[152,272],[342,226],[353,221],[331,269],[364,266],[362,276],[340,286]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[168,158,0],[196,124,0],[246,78,0],[296,72,0],[325,93,0],[338,110,0],[361,205,0],[359,338,0],[268,470,0],[268,470,0],[269,471,0]],"events":{"impact":8}},"atk1":{"n":10,"stature":300,"ms":[60,73,17,17,17,20,20,20,50,96],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[139,217,0],[160,200,0],[196,158,0],[252,145,0],[305,168,0],[346,218,0],[363,278,0],[357,305,0],[346,323,0],[336,332,0]]},"atk2":{"n":10,"stature":300,"ms":[72,59,26,16,16,20,26,39,65,81],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[172,165,0],[212,120,0],[261,98,0],[333,112,0],[388,176,0],[402,248,0],[400,291,0],[386,338,0],[382,350,0],[383,346,0]]},"atk3":{"n":10,"stature":300,"ms":[96,58,26,22,19,19,22,47,61,160],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[383,346,0],[398,306,0],[398,262,0],[394,222,0],[391,208,0],[382,166,0],[349,107,0],[320,78,0],[216,62,0],[139,124,0]]}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0]}},"appraiser-f":{"run":{"n":32,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1]}}}/*NEW_JSON_END*/;
 const HERO_MOTION=(()=>{
   const out={};
   for(const art of Object.keys(HERO_POSES)){
@@ -2181,6 +2182,8 @@ const MAGIC={
   mechanic:{name:"瞬殺",cost:40,cd:1800,startup:150,recover:320,color:0xe8fbff,pose:8},
   appraiser:{name:"星落",cost:65,cd:2300,startup:360,recover:430,color:0xc498ff,pose:0}
 };
+const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
+const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
 /* 每格的位移為順滑曲線相鄰兩點的差，總和等於可用距離。 */
 function dashSpeed(distance,step,start,end){
   const u=Math.max(0,Math.min(1,(step-start)/(end-start)));
@@ -2599,7 +2602,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.actionFx=this.add.graphics().setDepth(11);
     this.chargeFx=this.chargeText=this.chargeBounds=null;
     if(this.cfg.jobKey==="appraiser"){
-      this.chargeFx=this.add.graphics().setDepth(9);
+      const light="arcane-light";
+      if(!this.textures.exists(light))this.textures.addCanvas(light,fbCanvas(1,128,128,ctx=>{
+        const glow=ctx.createRadialGradient(64,64,0,64,64,64);
+        glow.addColorStop(0,"rgba(255,224,193,0.9)");
+        glow.addColorStop(.24,"rgba(218,169,255,0.64)");
+        glow.addColorStop(.61,"rgba(143,72,255,0.21)");
+        glow.addColorStop(1,"rgba(143,72,255,0)");
+        ctx.fillStyle=glow;ctx.fillRect(0,0,128,128);
+      }));
+      const add=Phaser.BlendModes.ADD;
+      this.chargeFx=this.add.graphics().setDepth(9).setBlendMode(add);
+      this.chargeGlow=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
+      this.chargeColumn=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
+      this.starCastFx=this.add.graphics().setDepth(9).setBlendMode(add);
       const curve=Phaser.Math.Interpolation.CatmullRom;
       const sample=heights=>Array.from({length:CHARGE_TONGUE_STEPS+1},(_,i)=>curve(heights,i/CHARGE_TONGUE_STEPS));
       this.chargeOuterY=sample(CHARGE_OUTER_HEIGHTS);this.chargeInnerY=sample(CHARGE_INNER_HEIGHTS);
@@ -3058,9 +3074,40 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dash=null;this.actionLean=0;
     this.hero.setVelocityX(0);
     this.actionFx?.clear();
-    this.chargeFx?.clear();this.chargeText?.setVisible(false);
+    this.clearChargeFx();
     this.gait.x=this.hero.body.center.x;this.gait.lean=0;
     this.restoreHeroIdle();
+  }
+  clearChargeFx(){
+    this.chargeFx?.clear();this.chargeText?.setVisible(false);
+    this.chargeGlow?.setVisible(false);this.chargeColumn?.setVisible(false);
+  }
+  /* 光暈線、金色亮芯、內外兩道交錯星紋。aspect 1 是天幕，較扁是地面。 */
+  astralSeal(g,x,y,r,aspect,phase,alpha,marks=12){
+    const point=(a,k)=>({x:x+Math.cos(a)*r*k,y:y+Math.sin(a)*r*aspect*k});
+    for(const [width,color,opacity] of [[5,STAR_VIOLET,.26],[1,STAR_GOLD,.84]]){
+      g.lineStyle(width,color,alpha*opacity)
+        .strokeEllipse(x,y,r*2,r*2*aspect).strokeEllipse(x,y,r*1.67,r*1.67*aspect);
+      for(const [k,spin] of [[.78,phase],[.52,-phase+Math.PI/6]]){
+        for(let side=0;side<2;side++){
+          const a=spin+side*Math.PI;
+          g.strokePoints([point(a,k),point(a+2*Math.PI/3,k),point(a+4*Math.PI/3,k)],true,true);
+        }
+      }
+    }
+    g.lineStyle(1,STAR_CORE,alpha*.76).beginPath();
+    for(let i=0;i<marks;i++){
+      const a=i*2*Math.PI/marks-phase*.5,p=point(a,.87),q=point(a+.035,.965),z=point(a+.09,.9);
+      g.moveTo(p.x,p.y).lineTo(q.x,q.y).lineTo(z.x,z.y);
+    }
+    g.strokePath();
+  }
+  astralFlare(g,x,y,w,h,color,alpha){
+    const a=w*.13,b=h*.13;
+    g.fillStyle(color,alpha).fillPoints([
+      {x,y:y-h},{x:x+a,y:y-b},{x:x+w,y},{x:x+a,y:y+b},
+      {x,y:y+h},{x:x-a,y:y+b},{x:x-w,y},{x:x-a,y:y-b}
+    ],true);
   }
   /* 按住型職技的維持與結束：放開、跳躍、離地或受傷才解除。 */
   holdActive(time=this.time.now){
@@ -3124,35 +3171,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const t=reduced?0:age/1000, rise=reduced?1:Phaser.Math.Clamp(age/120,0,1);
     g.clear().setPosition(center,b.bottom+2).setAlpha(.32+.68*rise);
     front.setPosition(center,b.bottom+2).setAlpha(rise);
-    g.lineStyle(2,0xceb5ff,.8).strokeEllipse(0,0,140,39.2);
-    g.lineStyle(1,0x9c73dc,.8).strokeEllipse(0,0,112,31.36);
-    g.lineStyle(1.5,0xe1caff,.69);
-    for(let i=0;i<2;i++){
-      const center=t*.72+i*Math.PI;
-      g.beginPath().moveTo(Math.cos(center)*51,Math.sin(center)*14.28);
-      for(let j=1;j<3;j++){
-        const a=center+2*j*Math.PI/3;
-        g.lineTo(Math.cos(a)*51,Math.sin(a)*14.28);
-      }
-      g.closePath().strokePath();
-    }
-    g.lineStyle(1,0xe3d2ff,.73).beginPath();
-    for(let i=0;i<18;i++){
-      const a=i*Math.PI/9-t*.4;
-      g.moveTo(Math.cos(a)*61,Math.sin(a)*17.08);
-      g.lineTo(Math.cos(a+.015)*65,Math.sin(a+.015)*18.2);
-      g.lineTo(Math.cos(a+.045)*62,Math.sin(a+.045)*17.36);
-    }
-    g.strokePath();
+    const pulse=reduced?1:.9+.1*Math.sin(t*4);
+    this.chargeGlow.setPosition(center,b.bottom+2).setDisplaySize(199,64).setAlpha(rise*pulse*.83).setVisible(true);
+    this.chargeColumn.setPosition(center,b.bottom-height*.37).setDisplaySize(126,height*1.18)
+      .setAlpha(rise*pulse*.34).setVisible(true);
+    this.astralSeal(g,0,0,72,.28,t*.72,pulse,18);
     for(let dir=-1;dir<=1;dir+=2){
-      for(let i=0;i<(reduced?2:5);i++){
+      for(let i=0;i<(reduced?2:4);i++){
         const h=(height+50)*CHARGE_TONGUE_HEIGHTS[i];
         const phase=i*1.66+(dir<0?1.7:0);
-        this.drawChargeTongue(g,dir,58-i*9,53-i*9,h,12,phase,CHARGE_TONGUE_COLORS[i],reduced?.18:.46,t,rise);
+        this.drawChargeTongue(g,dir,58-i*9,53-i*9,h*.88,12,phase,CHARGE_TONGUE_COLORS[i],reduced?.14:.28,t,rise);
       }
       if(!reduced){
-        this.drawChargeTongue(front,dir,59,66,height*.65,7,dir*1.6,0xc191ff,.26,t,rise);
-        this.drawChargeTongue(front,dir,32,53,height*.38,10,dir*2.9,0xe2c9ff,.22,t,rise);
+        this.drawChargeTongue(front,dir,59,66,height*.65,7,dir*1.6,0xc191ff,.16,t,rise);
+        this.drawChargeTongue(front,dir,32,53,height*.38,10,dir*2.9,0xe2c9ff,.14,t,rise);
       }
     }
     if(reduced)return;
@@ -3163,7 +3195,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const size=3+i%3;
         g.fillStyle(0xa491b7,.88*(1-p)).fillTriangle(x-size,y+2,x+size,y+1,x+dir*p*5,y-size);
       }else{
-        g.fillStyle(0xe3caff,.82*(1-p)*rise).fillRect(x,y,i%3===0?3:2,i%3===0?6:4);
+        this.astralFlare(g,x,y,2+i%3,4+i%4,i%3?0xe3caff:STAR_GOLD,.82*(1-p)*rise);
       }
     }
     if(age<260){
@@ -3246,7 +3278,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.queuedDash=0;
     this.kbDashTap=this.kbMagicTap=BattleInput.dashTap=BattleInput.magicTap=false;
     this.actionFx?.clear();
-    this.chargeFx?.clear();this.chargeText?.setVisible(false);
+    this.clearChargeFx();this.starCastFx?.clear();
     if(this.attacks?.some(hit=>hit.magic)){
       this.attacks=this.attacks.filter(hit=>{
         if(hit.magic)hit.fx?.destroy();
@@ -3284,7 +3316,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const i=pose&&2*number<pose[1].length?2*number:0;
       const x=pose?pose[1][i]:frame.width/2;
       const y=pose?pose[1][i+1]:frame.height;
-      const stature=pose?(i===pose[1].length-2&&pose[2]||pose[0]):frame.height;
+      const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.height;
       this.heroVisualScale=FORM_BODY[this.form].display/stature;
       this.heroVisualShift=frame.width/2-x;
       this.heroVisualLift=v.texture.key===this.heroJumpSheet?HERO_JUMP_LIFT[number]:0;
@@ -3292,7 +3324,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     const time=this.time.now, human=this.form==="人";
     const grounded=h.body.blocked.down||h.body.touching.down;
-    const base=this.heroVisualScale;
+    /* 職技用跳躍圖的靜止格，整段共用比例；跳躍時才套用各格頭身校正。 */
+    const base=this.dash&&v.texture.key===this.heroJumpSheet
+      ?FORM_BODY[this.form].display/this.heroPoses[this.heroJumpSheet][0][3]:this.heroVisualScale;
     const stillImage=human&&v.texture.key===this.cfg.sheet&&v.frame.name==="__BASE";
     const moving=Math.abs(h.body.velocity.x)>24;
     const charge=this.dash?.hold==="charge";
@@ -3525,34 +3559,21 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setBlendMode(Phaser.BlendModes.ADD).setTint(this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
   }
   fxAttack(hit,shape){
+    if(shape.kind==="star"){this.drawStarImpact(hit,shape);return}
     const {kind,x,y,rx,ry,progress,face}=shape;
     const g=hit.fx??=this.add.graphics().setDepth(12);
     const fade=1-progress*.48;
     g.clear().setPosition(x,y).setAlpha(fade);
-    if(kind==="star"){
-      const spin=this.fxReduced?0:progress*Math.PI*2*face;
-      const teeth=Array.from({length:12},(_,i)=>{
-        const angle=i*2*Math.PI/12+spin,r=i%2===0?.94:.29;
-        return {x:Math.cos(angle)*rx*r,y:Math.sin(angle)*ry*r};
-      });
-      g.fillStyle(0xb981ff,.42).fillEllipse(0,0,rx*2,ry*2);
-      g.lineStyle(2,0xb981ff,.86).strokeEllipse(0,0,rx*2-2,ry*2-2);
-      g.fillStyle(0xe4cdff,.85).fillPoints(teeth,true);
-      g.fillStyle(0x9c63dc,.88).fillCircle(0,0,ry*.31);
-      g.lineStyle(2,0xfff2cc).strokeCircle(0,0,ry*.34);
-      g.strokeEllipse(0,0,rx*1.45,ry*1.45);
-    }else{
-      g.fillStyle(0xb981ff,.42).fillEllipse(0,0,rx*2,ry*2);
-      g.lineStyle(2,0xb981ff,.86).strokeEllipse(0,0,rx*2-2,ry*2-2);
-      g.fillStyle(0x8443db,.8).fillCircle(0,0,rx*.77);
-      const gems=kind==="orb3"?3:kind==="orb2"?2:1;
-      for(let i=0;i<gems;i++){
-        const x=(i-(gems-1)/2)*rx*.42,w=rx*(gems===1?.62:.32);
-        g.fillStyle(i===1?0xe1b8ff:0xf3dfff,.92)
-          .fillPoints([{x,y:-ry*.72},{x:x+w,y:0},{x,y:ry*.71},{x:x-w,y:0}],true);
-      }
-      g.lineStyle(2,0xf4e2ff,.66).strokeEllipse(0,0,rx*1.6,ry*1.6);
+    g.fillStyle(0xb981ff,.42).fillEllipse(0,0,rx*2,ry*2);
+    g.lineStyle(2,0xb981ff,.86).strokeEllipse(0,0,rx*2-2,ry*2-2);
+    g.fillStyle(0x8443db,.8).fillCircle(0,0,rx*.77);
+    const gems=kind==="orb3"?3:kind==="orb2"?2:1;
+    for(let i=0;i<gems;i++){
+      const x=(i-(gems-1)/2)*rx*.42,w=rx*(gems===1?.62:.32);
+      g.fillStyle(i===1?0xe1b8ff:0xf3dfff,.92)
+        .fillPoints([{x,y:-ry*.72},{x:x+w,y:0},{x,y:ry*.71},{x:x-w,y:0}],true);
     }
+    g.lineStyle(2,0xf4e2ff,.66).strokeEllipse(0,0,rx*1.6,ry*1.6);
   }
   fxSpark(x,y,scale,tint,alpha){ /* 接觸後的命中星爆 */
     if(this.textures.exists("fx-hit-hd")){
@@ -3902,6 +3923,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.cast={spell,face,start:now,release:now+startup,freezeEnd:now+startup+freeze,
       end:now+startup+freeze+recover,t:0,startup,recover,freezeMs:freeze};
+    if(this.cfg.jobKey==="appraiser")this.cast.stars=this.prepareStars(this.cast,b);
     this.quakeClockAt=now;
     this.face=face;
     this.comboQueued=false;this.comboStage=-1;this.queuedDash=0;this.atkBufferUntil=0;
@@ -3910,24 +3932,26 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.showDashHint("");
     playSfx("transform",{form:"霧"});
   }
+  prepareStars(cast,b){
+    const hitSet=new Set();
+    return [168,227,286].map((distance,i)=>{
+      const hitStart=cast.release+i*110+165;
+      const hit={magic:true,face:cast.face,originX:b.center.x,originY:b.bottom,startedAt:cast.start,
+        stage:0,launched:true,barrier:true,starWave:i,hitSet,dmgMul:3,knock:260,range:distance+61,
+        profile:{kind:"star",start:distance,lift:44,rx:61,ry:58},hitStart,hitEnd:hitStart+170};
+      this.setAttackBarrier(hit);
+      return hit;
+    });
+  }
   launchMagic(cast){
-    const b=this.hero.body, job=this.cfg.jobKey;
-    const face=cast.face, now=cast.release;
-    const base={magic:true,face,originX:b.center.x,startedAt:cast.start,stage:0,launched:true};
-    const add=(kind,start,end,lift,rx,ry,delay,duration,dmgMul,knock,options={})=>{
-      this.attacks.push({...base,originY:b.bottom,hitSet:new Set(),dmgMul,knock,
-        profile:{kind,start,lift,rx,ry},range:end+rx,hitStart:now+delay,hitEnd:now+delay+duration,...options});
-    };
+    const b=this.hero.body,job=this.cfg.jobKey,face=cast.face;
     if(job==="builder"){
       this.launchQuake(face,b);
     }else if(job==="mechanic"){
       this.shadowBlink(face);
     }else{
-      const hitSet=new Set();
-      for(let i=0;i<3;i++){
-        const x=168+i*59;
-        add("star",x,x,44,61,58,i*110+165,170,3,260,{hitSet,barrier:true});
-      }
+      this.starCastFx.clear();
+      this.attacks.push(...cast.stars);
     }
     this.tutAdvance(2);
     playSfx(job==="mechanic"?"dash":"attack",{job,stage:2});
@@ -4225,20 +4249,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.heroAttack2Sheet)this.setHeroFrame(this.heroAttack2Sheet,cast.spell.pose+phase);
     else if(phase<2&&this.heroJumpSheet)this.setJumpFrame(0);
     else if(!this.playHeroAnim("attack"))this.restoreHeroIdle();
-    const b=this.hero.body,g=this.actionFx,color=cast.spell.color;
-    g.setPosition(b.center.x,b.bottom);
-    if(this.cfg.jobKey!=="appraiser")return;
-    g.lineStyle(2,color,.8).strokeEllipse(0,-4,70,20);
-    g.lineStyle(1,color,.66).strokeEllipse(0,-4,56,13);
-    if(phase<2){
-      const r=9+Math.min(1,progress)*10,x=this.face*31,y=-49;
-      g.fillStyle(color,.32).fillCircle(x,y,r);
-      g.lineStyle(2,color,.92).strokeCircle(x,y,r);
-      if(!this.fxReduced)for(let i=0;i<4;i++){
-        const a=time/170+i*Math.PI/2;
-        g.fillStyle(color,.9).fillCircle(x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6),2);
-      }
-    }
+    if(cast.stars&&phase<2)this.drawStarCast(cast,phase,progress);
   }
   /* 步伐選格：先乘再除並加極小 epsilon，22～30 格每格等距，不因浮點誤差在邊界上少一格或重複一格 */
   runFrameAt(run,distance){return Math.max(0,Math.min(run.n-1,Math.floor(distance*run.n/run.stride+1e-9)))}
@@ -4277,17 +4288,109 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(span<2*hit.profile.rx)hit.profile={...hit.profile,rx:Math.max(1,span/2)};
     }
   }
+  drawStarCast(cast,phase,progress){
+    const g=this.starCastFx.clear(),b=this.hero.body,reduced=this.fxReduced;
+    const spin=reduced?0:progress*1.7,glow=reduced?.72:Math.min(1,.3+progress);
+    this.astralSeal(g,b.center.x,b.bottom+2,56+glow*19,.27,spin,glow);
+    const targets=cast.stars.map(hit=>weaponAttackShape(hit,hit.hitStart));
+    const middle=targets[1],portalY=middle.y-198,wide=Math.min(119,Math.abs(targets[2].x-targets[0].x)/2+44),middleX=middle.x-cast.face*18;
+    const portalR=Math.min(wide,Math.abs(middleX-(cast.stars[1].stopX??Infinity)));
+    g.fillStyle(STAR_VIOLET,.15*glow).fillEllipse(middleX,portalY,portalR*2,portalR*.57);
+    this.astralSeal(g,middleX,portalY,portalR,.33,-spin,glow,18);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+spin*.45;
+      this.astralFlare(g,middleX+Math.cos(a)*portalR*.95,portalY+Math.sin(a)*portalR*.31,
+        i%2?3:7,i%2?5:12,i%2?STAR_CORE:STAR_GOLD,glow*.8);
+    }
+    for(const [i,target] of targets.entries()){
+      const lock=reduced?.66:Phaser.Math.Clamp((progress-i*.2)*3,0,1);
+      if(lock>.01)this.astralSeal(g,target.x,target.y+44,Math.min(26,target.rx),.32,spin,lock*.8,6);
+    }
+    this.syncHeroVisual();
+    const v=this.heroVisual, [sx,sy]=STAR_CRYSTALS[this.cfg.sheet.slice(-1)][phase];
+    const dx=(sx-v.displayOriginX)*v.scaleX*cast.face,dy=(sy-v.displayOriginY)*v.scaleY;
+    const x=v.x+(v.texture.key===this.heroAttack2Sheet?dx*Math.cos(v.rotation)-dy*Math.sin(v.rotation):cast.face*30);
+    const y=v.y+(v.texture.key===this.heroAttack2Sheet?dx*Math.sin(v.rotation)+dy*Math.cos(v.rotation):-60);
+    g.fillStyle(STAR_VIOLET,glow*.37).fillCircle(x,y,10+glow*7);
+    this.astralFlare(g,x,y,12+10*glow,16+14*glow,STAR_CORE,.85*glow);
+    if(phase===1){
+      g.lineStyle(5,STAR_VIOLET,.28*glow).lineBetween(x,y,middleX,portalY);
+      g.lineStyle(1,STAR_CORE,.76*glow).lineBetween(x,y,middleX,portalY);
+      this.astralFlare(g,middleX,portalY,20,16,STAR_GOLD,glow);
+    }
+  }
+  starGraphic(hit,shape){
+    if(!hit.fx){
+      const add=Phaser.BlendModes.ADD;
+      hit.glow=this.add.image(0,0,"arcane-light").setDepth(12).setBlendMode(add);
+      hit.fx=this.add.graphics().setDepth(12).setBlendMode(add);
+      hit.fx.once("destroy",()=>hit.glow.destroy());
+    }
+    return hit.fx.clear().setPosition(shape.x,shape.y+44);
+  }
   drawFallingStar(hit,shape,progress){
-    const g=hit.fx??=this.add.graphics().setDepth(12);
-    g.clear().setPosition(shape.x,shape.y).setAlpha(1);
-    g.lineStyle(1,0xb08cff,.52).strokeEllipse(0,0,shape.rx*2,shape.ry*2);
-    const y=this.fxReduced?-42:-42-(1-progress)*168;
-    g.fillStyle(0xe3d0ff,.9).fillPoints([{x:0,y:y-14},{x:11,y},{x:0,y:y+17},{x:-11,y}],true);
-    if(!this.fxReduced)g.lineStyle(3,0xba8dff,.6).lineBetween(0,y-15,0,y-53);
+    const g=this.starGraphic(hit,shape),reduced=this.fxReduced,last=hit.starWave===2;
+    const width=Math.min(shape.rx,last?36:26),p=reduced?.58:progress**1.5;
+    const x=-hit.face*Math.min(29,shape.rx*.52)*(1-p),y=-228*(1-p)-8;
+    const glow=reduced?.6:Math.min(1,.46+progress);
+    hit.glow.setPosition(g.x+x,g.y+y).setDisplaySize(width*2,width*2.3).setAlpha(glow);
+    this.astralSeal(g,0,0,Math.min(shape.rx,31),.31,reduced?0:progress,.66,8);
+    this.astralSeal(g,-hit.face*Math.min(24,shape.rx*.5),-208,Math.min(shape.rx*.5,32),.4,
+      reduced?0:-progress*1.4,.55*(1-progress*.65),8);
+    if(!reduced){
+      /* 兩層彗尾沿不同弧度收束，根部飽和，尾端碎成微光。 */
+      for(const [breadth,length,bend,color,alpha] of [[.77,86,.63,STAR_VIOLET,.53],[.4,63,.42,STAR_GOLD,.68]]){
+        for(let i=0;i<6;i++){
+          const p=i/6,q=(i+1)/6,w=width*breadth*(1-p),u=width*breadth*(1-q);
+          const a=x-hit.face*width*bend*p*p,b=x-hit.face*width*bend*q*q;
+          g.fillStyle(color,alpha*(1-p)**1.1).fillPoints([
+            {x:a-w,y:y-length*p},{x:a+w,y:y-length*p},
+            {x:b+u,y:y-length*q},{x:b-u,y:y-length*q}
+          ],true);
+        }
+      }
+      for(let i=1;i<=9;i++){
+        const q=(i*.231+progress*.75)%1;
+        const px=Phaser.Math.Clamp(x+(i%2?1:-1)*width*q*.84-hit.face*q*width*.3,-shape.rx,shape.rx);
+        this.astralFlare(g,px,y-q*87,1+q*3,3+q*6,i%2?STAR_GOLD:STAR_VIOLET,.81*(1-q));
+      }
+    }
+    g.fillStyle(STAR_VIOLET,.43*glow).fillEllipse(x,y,width*1.44,width*1.62);
+    g.fillStyle(STAR_GOLD,.65*glow).fillEllipse(x,y,width*.84,width);
+    this.astralFlare(g,x,y,width*.61,width*.66,STAR_CORE,glow);
+    if(last){
+      g.lineStyle(4,STAR_VIOLET,.61*glow).strokeEllipse(x,y,width*1.8,width*1.72);
+      g.lineStyle(1,STAR_GOLD,glow).strokeEllipse(x,y,width*1.88,width*1.75);
+    }
+  }
+  drawStarImpact(hit,shape){
+    const g=this.starGraphic(hit,shape),reduced=this.fxReduced,last=hit.starWave===2;
+    const p=shape.progress,fade=(1-p)**.85,energy=fade*(reduced?.62:1),r=shape.rx;
+    const wave=reduced?.87:1-(1-p)**2;
+    for(const [delay,color] of [[0,STAR_GOLD],[.21,STAR_VIOLET]]){
+      const width=r*2*Math.max(.2,wave-delay);
+      g.lineStyle(5,color,energy*.24).strokeEllipse(0,0,width,width*.32);
+      g.lineStyle(1,STAR_CORE,energy*.86).strokeEllipse(0,0,width,width*.32);
+    }
+    const height=reduced?80:(last?213:155)*fade,width=Math.min(r,last?52:36)*(reduced?.65:fade);
+    hit.glow.setPosition(g.x,g.y-height*.36).setDisplaySize(width*2,height*1.4).setAlpha(energy);
+    g.fillStyle(STAR_VIOLET,energy*.27).fillTriangle(-width,0,width,0,0,-height);
+    g.fillStyle(STAR_GOLD,energy*.39).fillTriangle(-width*.42,0,width*.42,0,0,-height*.96);
+    this.astralFlare(g,0,-12,Math.min(r,last?57:41)*fade,(last?91:67)*fade,STAR_GOLD,energy*.74);
+    this.astralFlare(g,0,-10,width*.72,height*.31,STAR_CORE,energy);
+    if(!reduced){
+      for(let i=1;i<=(last?16:11);i++){
+        const angle=i*2.39996,px=Math.cos(angle)*r*wave,py=-wave*(27+i*5)+Math.sin(angle)*p*31;
+        this.astralFlare(g,px,py,2+fade*2,2+i%4,i%3?STAR_VIOLET:STAR_GOLD,fade);
+      }
+      if(!hit.starFlashed&&p<.66)this.fxShake(last?135:80,last?.004:.002);
+    }
+    hit.starFlashed=true;
   }
   clearAttacks(){
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
+    this.starCastFx?.clear();this.clearChargeFx();
     this.attackSample=null;this.heroPath.length=0;
     this.clearBoomerang();this.endLunge();
     if(this.trail){this.trail.pts.length=0;this.trail.g.clear()} /* 死亡後 update 不再重畫，當場清掉 */
@@ -4324,7 +4427,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.contactFwd=t?t.x:70;
     hit.contactDy=t?t.y:-84; /* 相對地面線，往上為負：氣壓環從武器端高度長出來，再收斂到固定高度 */
     hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
-if(st.gust){
+    if(st.gust){
       /* 鎚頭掃到最前方的位置：氣流從這裡順切線甩出去，之後鎚頭繼續揮，氣流留在原路徑上散開 */
       /* 出風格跟著實際載入的動作資料（新圖或退回的舊圖）：出手窗內第一個鎚頭已掃到前方、且揚起夠高的格 */
       const tipAt=k=>motion&&this.motionTip(motion,k,0,0,1,0),g=st.gust;
@@ -4543,8 +4646,9 @@ if(st.gust){
     if(dist<4||dx*face<0){dx=face;dy=0;dist=Math.max(4,Math.abs(front-R.x))}
     const d={x:dx/dist,y:dy/dist},n={x:-d.y,y:d.x},F={x:R.x+d.x*dist,y:R.y+d.y*dist};
     const polys=[{kind:"cone",pts:clamp([{x:R.x,y:R.y-5},{x:front,y:F.y-H},{x:front,y:F.y+H},{x:R.x,y:R.y+5}])}];
-    for(const [w,len,off] of [[3,120,-.1],[1.5,100,.1]]){
-      const B={x:F.x+n.x*off*H,y:F.y+n.y*off*H},L=Math.min(dist,len),A={x:B.x-d.x*L,y:B.y-d.y*L};
+    for(const [w,start,off] of [[3,0,-.1],[1.5,.16,.1]]){
+      const B={x:F.x+n.x*off*H,y:F.y+n.y*off*H};
+      const A={x:R.x+d.x*dist*start,y:R.y+d.y*dist*start};
       polys.push({kind:"streak",pts:clamp(this.windCapsule(A,B,w))});
     }
     return {polys,front};
@@ -4591,7 +4695,7 @@ if(st.gust){
   drawTrail(time){
     const tr=this.trail;
     if(!tr)return;
-    const builder=tr.kind==="builder",life=builder?125:85,W=builder?34:16;
+    const builder=tr.kind==="builder",life=builder?86:85,W=builder?34:16;
     tr.pts=tr.pts.filter(p=>time-p.t<life);
     const g=tr.g;
     g.clear();
