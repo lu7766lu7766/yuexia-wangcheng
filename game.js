@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="41";
+const GAME_VERSION="42";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -58,7 +58,7 @@ const V23Logic={
  comboTiming(weapon,stage){
   const st=weapon.stages[Math.min(Math.max(0,stage),weapon.stages.length-1)];
   return{dur:st.dur,frameStart:stage*4,hitStart:st.startup,hitEnd:st.startup+st.span,
-   cancelAt:Math.max(st.startup+50,Math.round(st.dur*.62),Math.round(weapon.cd*.62)),
+   cancelAt:st.cancel??Math.max(st.startup+50,Math.round(st.dur*.62),Math.round(weapon.cd*.62)),
    grace:350,dmgMul:st.dmg}},
  /* 魔力變化率（/s，正=回復）：人8（鑑定師聚氣另加）、狼15（依階）、蝠上升/滑翔分開、霧持續耗 */
  manaRate(form,stats,rising){
@@ -1259,14 +1259,17 @@ function heroSheetKey() {
 }
 /* 近戰各段的 range 是刀弧最外緣，遠程法球仍從出手點向前飛行。 */
 const WEAPONS={
+ /* v42 近戰：判定＝武器端掃掠膠囊＋出手就看得見的氣壓區（橢圓，由武器端向前擴到 front）＋武器柄。
+    lunge＝[前踏 px, 起, 止 ms]，依進度累積位移；ring＝{front 前緣離角色中心 px, r 半徑, ry 縱向半徑, cy 離地高度（null 跟著武器端）}。
+    總觸及（起手點算）＝前踏＋front，不得短於 v41（165/185/215、172/186/214）。 */
  builder:{cd:780,tail:260,formRange:170,formKnock:240,stages:[
-  {dur:600,startup:230,span:158,range:165,dmg:1.45,lunge:.55,knock:280},
-  {dur:640,startup:250,span:164,range:185,dmg:1.6,lunge:.65,knock:330},
-  {dur:860,startup:320,span:170,range:215,dmg:2.25,lunge:.8,knock:450}]},
+  {dur:580,startup:210,span:140,dmg:1.45,knock:280,lunge:[22,130,270],ring:{front:150,r:54,ry:46,cy:70},stop:35,kick:[3,0,80]},
+  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[26,160,300],ring:{front:170,r:56,ry:44,cy:45},stop:50,kick:[0,5,110]},
+  {dur:840,startup:300,span:160,dmg:2.25,knock:450,lunge:[34,220,400],ring:{front:200,r:66,ry:60,cy:85},stop:70,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
-  {dur:230,startup:50,span:150,range:172,dmg:.95,lunge:1.1,knock:120},
-  {dur:230,startup:50,span:155,range:186,dmg:1,lunge:1.2,knock:140},
-  {dur:300,startup:70,span:160,range:214,dmg:1.5,lunge:1.5,knock:210}]},
+  {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[46,0,75],ring:{front:130,r:30,ry:15,cy:null},stop:0,kick:[1.5,0,50]},
+  {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[54,0,80],ring:{front:136,r:32,ry:15,cy:null},stop:0,kick:[1.5,0,50]},
+  {dur:480,startup:90,span:320,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:214}]},
  appraiser:{cd:520,tail:0,formRange:190,formKnock:160,stages:[
   {dur:590,startup:165,span:360,range:330,dmg:1,lunge:0,knock:170,proj:true,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
@@ -1284,55 +1287,6 @@ function weaponAttackShape(hit,time){
   return {kind,progress,rx,ry,face:hit.face,
     x:hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx),
     y:hit.originY-lift};
-}
-/* 從持武器的肩部量角。每組為起角、收角、擊出幀角度及過渡幀的掃掠比例。 */
-const SLASH_CENTER=107,SLASH_FLATTEN=.85,SLASH_SWEEP=60,SLASH_TRANSITION=22,SLASH_STEPS=36,SLASH_RENDER_STEPS=18;
-const SLASH_POSES={
-  "builder-m":[[-60,25,25,.55],[-111,50,50,.18],[48,-108,-44,.55]],
-  "builder-f":[[-60,25,10,.60],[-108,51,51,.20],[51,-108,-45,.56]],
-  "mechanic-m":[[-64,25,6,.61],[-108,49,48,.63],[51,-104,-2,.34]],
-  "mechanic-f":[[-60,25,4,.58],[-110,49,49,.65],[55,-101,4,.31]]
-};
-function slashPoint(hit,t,radius=hit.range){
-  const [start,end]=hit.slash;
-  const angle=Phaser.Math.DegToRad(Phaser.Math.Linear(start,end,t));
-  return {x:radius*Math.cos(angle),y:radius*Math.sin(angle)*SLASH_FLATTEN};
-}
-function slashProgress(hit,ms){
-  const atTransition=hit.slash[3];
-  return ms<=SLASH_TRANSITION?ms/SLASH_TRANSITION*atTransition:
-    Phaser.Math.Linear(atTransition,1,(ms-SLASH_TRANSITION)/(SLASH_SWEEP-SLASH_TRANSITION));
-}
-function slashSweepTime(slash,progress){
-  const atTransition=slash[3];
-  return progress<=atTransition?SLASH_TRANSITION*progress/atTransition:
-    Phaser.Math.Linear(SLASH_TRANSITION,SLASH_SWEEP,(progress-atTransition)/(1-atTransition));
-}
-function slashSamples(hit,tail,head,steps=SLASH_STEPS){
-  const [start,end]=hit.slash;
-  const forward=-start/(end-start),samples=[tail,head];
-  if(tail<forward&&forward<head)samples.push(forward);
-  for(let i=Math.floor(tail*steps)+1;i/steps<head;i++)samples.push(i/steps);
-  return samples.sort((a,b)=>a-b);
-}
-/* 判定與描邊取樣同一條外緣，判定保留較密的取樣。每片三角形沿相對運動做分離軸掃掠，
-   讓掉幀時移入／移出的目標及向前踏步的角色都按時間差結算。 */
-function slashTriangleTouches(a,b,from,to){
-  let enter=0,exit=1;
-  const dx=to.left-from.left,dy=to.top-from.top;
-  const cx=(from.left+from.right)/2,cy=(from.top+from.bottom)/2;
-  const w=(from.right-from.left)/2,h=(from.bottom-from.top)/2;
-  for(const [x,y] of [[1,0],[0,1],[-a.y,a.x],[a.y-b.y,b.x-a.x],[b.y,-b.x]]){
-    const pa=x*a.x+y*a.y,pb=x*b.x+y*b.y;
-    const r=Math.abs(x)*w+Math.abs(y)*h,center=x*cx+y*cy;
-    const lo=Math.min(0,pa,pb)-r-center,hi=Math.max(0,pa,pb)+r-center;
-    const speed=x*dx+y*dy,eps=1e-7;
-    if(Math.abs(speed)<eps){if(lo>eps||hi<-eps)return false;continue}
-    const t1=lo/speed,t2=hi/speed;
-    enter=Math.max(enter,Math.min(t1,t2));exit=Math.min(exit,Math.max(t1,t2));
-    if(enter>exit+eps)return false;
-  }
-  return true;
 }
 /* 在目標的相對座標把橢圓縮放成單位圓。線段碰矩形、端點或角點相距一半徑都算接觸。 */
 function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
@@ -1356,46 +1310,46 @@ function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
   });
 }
 const HERO_ANIM_FRAMES={builder:{walk:6,attack:5,hurt:4},mechanic:{walk:6,attack:6,hurt:6},appraiser:{walk:6,attack:6,hurt:4}};
-/* 髮頂、頭身、骨盆與靴底以素材像素離線量測。每列為估算站高、各幀 [支撐軸 X, 靴底 Y]，
+/* 髮頂、頭身、骨盆與靴底以素材像素離線量測。每列為估算站高、各幀 [對齊軸 X, 靴底 Y]；走路與近戰攻擊（戰士、盜賊）的對齊軸 v42 起是骨盆 X，其餘仍是支撐腳 X，
    走路圖的離地幀以頭身高度補償靴底落差，支撐幀仍貼地。
    最後一項（若有）是獨立繪製的收勢站姿高度。武器、髮尾與光效不計入身高或落點。 */
 const HERO_POSES={
   "builder-m":{
     idle:[852,[250,863]],
-    walk:[428,[248,451, 236,432, 248,446, 273,432, 256,432, 211,439]],
+    walk:[428,[262,451, 246,432, 262,446, 232,432, 252,432, 232,439]],
     jump:[406,[260,494, 243,458, 256,426, 265,402, 273,444, 260,494]],
-    attack2:[386,[320,489, 309,490, 320,490, 309,490, 341,489, 315,490, 299,489, 293,489, 325,489, 320,490, 315,490, 315,489],438],
+    attack2:[386,[340,489, 302,490, 282,490, 300,490, 360,489, 300,490, 285,489, 322,489, 307,489, 330,490, 325,490, 339,489],438],
     attack:[412,[231,432, 256,432, 256,432, 248,432, 277,432]],
     hurt:[421,[273,432, 256,432, 248,432, 227,432]],
   },
   "builder-f":{
     idle:[769,[260,791]],
-    walk:[432,[231,436, 236,432, 227,436, 252,432, 260,383, 256,444]],
+    walk:[432,[265,436, 255,432, 260,436, 270,432, 255,383, 250,444]],
     jump:[405,[256,494, 239,458, 243,426, 252,401, 269,443, 265,494]],
-    attack2:[386,[363,489, 277,489, 304,490, 320,490, 304,489, 283,490, 309,482, 320,490, 320,489, 320,489, 325,490, 299,489],431],
+    attack2:[386,[372,489, 290,489, 292,490, 345,490, 366,489, 320,490, 275,482, 322,490, 335,489, 344,489, 360,490, 327,489],431],
     attack:[415,[227,432, 248,432, 244,432, 215,432, 219,432]],
     hurt:[421,[240,431, 248,432, 240,432, 252,432]],
   },
   "mechanic-m":{
     idle:[862,[220,871]],
-    walk:[429,[252,432, 227,433, 236,405, 252,432, 223,433, 236,415]],
+    walk:[429,[255,432, 258,433, 260,405, 262,432, 260,433, 250,415]],
     jump:[430,[247,494, 235,458, 252,426, 256,402, 243,444, 265,494]],
-    attack2:[409,[277,490, 283,489, 304,490, 304,489, 293,490, 267,489, 283,490, 267,490, 283,490, 299,489, 299,489, 315,489],472],
+    attack2:[409,[320,490, 320,489, 290,490, 331,489, 322,490, 295,489, 295,490, 300,490, 330,490, 310,489, 240,489, 339,489],472],
     attack:[414,[244,434, 244,433, 231,433, 248,434, 240,434, 244,434]],
     hurt:[404,[240,434, 236,433, 223,434, 244,433, 244,433, 248,433]],
   },
   "mechanic-f":{
     idle:[785,[181,801]],
-    walk:[416,[248,427, 252,435, 252,423, 248,439, 256,445, 248,417]],
+    walk:[416,[265,427, 262,435, 268,423, 262,439, 268,445, 270,417]],
     jump:[417,[243,494, 256,458, 252,425, 256,402, 247,444, 260,494]],
-    attack2:[400,[309,490, 272,489, 277,490, 299,490, 304,490, 293,489, 256,465, 315,490, 320,490, 304,490, 325,489, 320,489],463],
+    attack2:[400,[330,490, 325,489, 305,490, 315,490, 340,490, 305,489, 300,465, 340,490, 335,490, 300,490, 295,489, 335,489],463],
     attack:[415,[203,434, 215,426, 215,433, 215,435, 219,434, 236,433]],
     hurt:[410,[227,434, 231,433, 252,432, 231,434, 236,435, 240,433]],
   },
   "appraiser-m":{
     charge:[457,[320,490]],
     idle:[853,[190,860]],
-    walk:[518,[353,553, 387,577, 353,563, 367,576, 380,561, 360,575]],
+    walk:[518,[345,553, 380,577, 345,563, 400,576, 340,561, 395,575]],
     jump:[430,[243,494, 230,456, 239,426, 243,402, 256,444, 256,494]],
     attack2:[399,[336,490, 299,490, 315,489, 272,490, 293,489, 320,430, 272,464, 299,490, 277,490, 304,490, 309,490, 277,490],466],
     attack:[501,[400,553, 380,558, 373,555, 327,553, 300,554, 387,557]],
@@ -1404,7 +1358,7 @@ const HERO_POSES={
   "appraiser-f":{
     charge:[403,[320,490]],
     idle:[763,[197,766]],
-    walk:[519,[367,553, 393,567, 367,554, 333,572, 360,570, 367,563]],
+    walk:[519,[335,553, 375,567, 335,554, 385,572, 360,570, 385,563]],
     jump:[417,[243,494, 247,453, 243,412, 235,402, 235,444, 256,494]],
     attack2:[403,[304,490, 299,489, 267,489, 299,440, 309,490, 283,489, 272,451, 336,489, 299,490, 299,489, 272,489, 293,490]],
     attack:[489,[420,563, 380,560, 353,566, 347,566, 320,568, 387,559]],
@@ -1427,6 +1381,51 @@ const FORM_POSES={
 };
 const FORM_ANIMS={wolf:"wolf-run",bat:"bat-fly",mist:"mist-drift"};
 const HERO_JUMP_LIFT=[0,3,7,9,5,0];
+
+/* ===== v42 動作資料表 HERO_MOTION[art][action] =====
+   每個 action 各有 old（hd20 走路／hd23 攻擊舊圖的實測資料）與 new（assets/hd42 新圖，null＝尚未提供）。
+   兩者同格式，載入時各 action 獨立選用：new 檔缺、載入失敗或資料與圖不成對就退回 old。
+   欄位：n 格數；stature 站高（素材 px）；pivot [骨盆X,虛擬地面Y,…]；tip [[x,y,度]|null,…] 武器打擊端；
+   hand [[x,y],…] 主手握點；grounded 有無腳著地；ms 每格毫秒（run 改用 stride，位移驅動）；events。
+   old 另有 strip（舊圖條）與 map（本 action 第 i 格取條上第 map[i] 格）；new 另有 file。 */
+const OLD_TIPS={
+  "builder-m":[[200,260],[435,188],[505,262],[437,329],[279,101],null,[469,419],[435,312],[220,371],[400,126],[441,95],[401,76]],
+  "builder-f":[[269,148],[479,319],[501,225],[444,326],[254,70],null,[475,431],[435,362],[276,238],[444,133],[447,76],[226,76]],
+  "mechanic-m":[[431,198],[479,206],[501,200],[250,275],[379,45],[470,383],[465,416],[450,400],[476,337],[431,289],[460,170],[220,81]],
+  "mechanic-f":[[288,94],[260,230],[440,232],[231,276],[425,64],[251,239],[402,431],[370,219],[215,300],[195,224],[516,211],[264,76]]};
+/* 盜賊第三段放手點（舊圖第 10 格主手握處）；回程與接住都追這個點 */
+const OLD_HAND={"mechanic-m":[379,170],"mechanic-f":[422,220]};
+const OLD_STAGES={
+  builder:{atk1:{map:[0,1,2,3],ms:[165,45,140,230]},atk2:{map:[4,6,7],ms:[240,150,250]},
+    atk3:{map:[8,9,10,11],ms:[250,50,160,380]},
+    quake:{map:[8,4,4,4,6,6,7,7],ms:[90,120,110,80,130,120,110,90],events:{impact:4},grounded:[1,0,0,0,1,1,1,1]}},
+  mechanic:{atk1:{map:[0,1,2,3],ms:[25,20,85,110]},atk2:{map:[4,5,6,7],ms:[25,20,90,115]},
+    atk3:{map:[8,10,11],ms:[90,320,70],events:{release:1,catch:2}}}};
+const HERO_MOTION=(()=>{
+  const out={};
+  for(const art of Object.keys(HERO_POSES)){
+    const poses=HERO_POSES[art],job=art.split("-")[0],tips=OLD_TIPS[art],m=out[art]={};
+    const flat=(pose,i)=>[pose[1][2*i],pose[1][2*i+1]];
+    const gait=HERO_GAIT[art];
+    m.run={new:null,old:{strip:"walk",map:gait.frames,n:gait.frames.length,stature:poses.walk[0],
+      pivot:gait.frames.flatMap(i=>flat(poses.walk,i)),grounded:gait.frames.map(()=>1),stride:gait.step*gait.frames.length}};
+    for(const action of ["atk1","atk2","atk3","quake"]){
+      const def=OLD_STAGES[job]?.[action];
+      if(!def||!tips){m[action]={new:null,old:null};continue}
+      const hand=OLD_HAND[art],isThrow=action==="atk3"&&job==="mechanic";
+      m[action]={new:null,old:{strip:"attack2",map:def.map,n:def.map.length,ms:def.ms,events:def.events,
+        stature:poses.attack2[0],statures:def.map.map(i=>i===11&&poses.attack2[2]||poses.attack2[0]),
+        pivot:def.map.flatMap(i=>flat(poses.attack2,i)),grounded:def.grounded||def.map.map(()=>1),
+        tip:def.map.map((i,k)=>isThrow&&k>=1&&k<def.map.length-1?null:tips[i]&&[...tips[i],0]),
+        hand:isThrow?def.map.map(()=>hand):undefined}};
+    }
+  }
+  return out;
+})();
+/* 舊圖壞格：離線修圖在載入時以區塊清除（x,y,w,h 皆為該格素材像素）。 */
+const OLD_ERASE={
+  "hero-mechanic-m-attack2-strip":[[10,418,128,82,80]],
+  "hero-mechanic-f-attack2-strip":[[10,448,138,84,92]]};
 function sceneData(mode){
   const j=JOBS[S.job];
   return {jobKey:S.job,sheet:heroSheetKey(),mode:mode||"explore",
@@ -2152,7 +2151,7 @@ function applySkillIcons(job){
   }
 }
 const MAGIC={
-  builder:{name:"地裂",cost:50,cd:2200,startup:420,recover:440,pose:4},
+  builder:{name:"地裂",cost:50,cd:2200,startup:400,recover:450,freeze:60,pose:4},
   mechanic:{name:"瞬殺",cost:40,cd:1800,startup:150,recover:320,color:0xe8fbff,pose:8},
   appraiser:{name:"星落",cost:65,cd:2300,startup:360,recover:430,color:0xc498ff,pose:0}
 };
@@ -2230,6 +2229,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg(sheet+"-jump-strip","assets/hd23/"+sheet+"-jump.webp");
     loadImg(sheet+"-attack2-strip","assets/hd23/"+sheet+"-attack2.webp");
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);
+    /* v42 新動作圖：只載選定角色、且 HERO_MOTION 已填 new 資料的 action（格狀 512×512） */
+    for(const [action,entry] of Object.entries(HERO_MOTION[sheet.slice(5)]||{})){
+      const key="hero42-"+sheet.slice(5)+"-"+action;
+      if(entry.new&&!this.textures.exists(key))
+        this.load.spritesheet(key,entry.new.file||"assets/hd42/hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
+    }
     loadImg("raw-form-wolf","assets/hd23/form-wolf-run.webp");
     loadImg("raw-form-bat","assets/hd23/form-bat-fly.webp");
     loadImg("raw-form-mist","assets/hd23/form-mist-drift.webp");
@@ -2316,9 +2321,38 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     let img=this.textures.get(rawKey).getSourceImage();
     if(!img||img.width<frames)return null;
     if(/^hero-(mechanic-[mf]|builder-f)-attack2-strip$/.test(rawKey))img=this.cleanAttackSheet(img,rawKey);
+    if(OLD_ERASE[rawKey])img=this.eraseCells(img,frames,OLD_ERASE[rawKey]);
     this.textures.addSpriteSheet(sheetKey,img,
       {frameWidth:Math.floor(img.width/frames),frameHeight:img.height});
     return sheetKey}
+  /* 舊圖壞格離線修圖：清掉指定格內的矩形（多餘的第二把扳手、投擲期間仍握在手上的扳手）。 */
+  eraseCells(img,frames,cells){
+    const canvas=document.createElement("canvas");
+    canvas.width=img.width;canvas.height=img.height;
+    const ctx=canvas.getContext("2d"),width=Math.floor(img.width/frames);
+    ctx.drawImage(img,0,0);
+    for(const [frame,x,y,w,h] of cells)ctx.clearRect(frame*width+x,y,w,h);
+    return canvas;
+  }
+  /* 走路圖：每格平移到骨盆在格子正中央（外加左右留白），換格時人物不橫跳；站高與腳底線不變。 */
+  makeWalkSheet(rawKey,sheetKey,frames,pivots,stature){
+    if(this.textures.exists(sheetKey))return sheetKey;
+    if(!this.textures.exists(rawKey))return null;
+    const img=this.textures.get(rawKey).getSourceImage();
+    if(!img||img.width<frames)return null;
+    const fw=Math.floor(img.width/frames),pad=Math.round(fw*.1),W=fw+2*pad,H=img.height;
+    const canvas=document.createElement("canvas");
+    canvas.width=W*frames;canvas.height=H;
+    const ctx=canvas.getContext("2d");
+    for(let i=0;i<frames;i++){
+      ctx.save();ctx.beginPath();ctx.rect(i*W,0,W,H);ctx.clip();
+      ctx.drawImage(img,i*fw,0,fw,H,i*W+W/2-pivots[2*i],0,fw,H);
+      ctx.restore();
+    }
+    this.textures.addSpriteSheet(sheetKey,canvas,{frameWidth:W,frameHeight:H});
+    this.heroPoses[sheetKey]=[stature,pivots.map((v,i)=>i%2?v:W/2)];
+    return sheetKey;
+  }
   cleanAttackSheet(img,key){
     // 圖集內的光色只在原特效區去除，實際掃擊與落點統一由 Graphics 繪製。
     const canvas=document.createElement("canvas");
@@ -2356,6 +2390,31 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     return canvas;
   }
+  /* v42 每個 action 各自選新圖或舊圖：新圖須檔案載入成功且圖與資料成對（寬高為 512 的倍數、格數夠、各陣列長度＝n），否則該 action 退回舊圖。 */
+  validNewMotion(key,d){
+    if(!this.textures.exists(key)||!d||!(d.n>0))return false;
+    const img=this.textures.get(key).getSourceImage();
+    if(!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<d.n)return false;
+    const n=d.n;
+    return d.pivot?.length===2*n&&d.grounded?.length===n&&d.tip?.length===n&&
+      (d.stride>0||d.ms?.length===n)&&(!d.hand||d.hand.length===n)&&d.stature>0;
+  }
+  buildMotion(){
+    const art=this.cfg.sheet.slice(5),table=HERO_MOTION[art]||{},sheet=this.cfg.sheet;
+    this.motion={};
+    for(const action of ["run","atk1","atk2","atk3","quake"]){
+      const entry=table[action];
+      if(!entry)continue;
+      const key="hero42-"+art+"-"+action;
+      if(entry.new&&this.validNewMotion(key,entry.new)){
+        this.motion[action]={...entry.new,key,isNew:true,frame:i=>i};
+        this.heroPoses[key]=[entry.new.stature,entry.new.pivot];
+      }else if(entry.old){
+        const strip=entry.old.strip==="walk"?sheet+"-walk-sheet":this.heroAttack2Sheet;
+        if(strip&&this.textures.exists(strip))this.motion[action]={...entry.old,key:strip,isNew:false,frame:i=>entry.old.map[i]};
+      }
+    }
+  }
   motionAnim(key,sheet,rate,repeat){
     if(!this.anims.exists(key)&&this.textures.exists(sheet)){
       const n=this.textures.get(sheet).frameTotal-1;
@@ -2366,9 +2425,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const poses=HERO_POSES[sheet.slice(5)]||{};
     this.heroPoses={[sheet]:poses.idle};
     Object.entries(HERO_ANIM_FRAMES[this.cfg.jobKey]||HERO_ANIM_FRAMES.builder).forEach(([action,frames])=>{
-      const key=this.makeStripSheet(sheet+"-"+action+"-strip",sheet+"-"+action+"-sheet",frames);
+      const key=action==="walk"
+        ?this.makeWalkSheet(sheet+"-walk-strip",sheet+"-walk-sheet",frames,poses.walk[1],poses.walk[0])
+        :this.makeStripSheet(sheet+"-"+action+"-strip",sheet+"-"+action+"-sheet",frames);
       if(!key)return;
-      this.heroPoses[key]=poses[action];
+      if(action!=="walk")this.heroPoses[key]=poses[action];
       const anim=sheet+"-"+action+"-anim";
       if(!this.anims.exists(anim))this.anims.create({key:anim,frames:this.anims.generateFrameNumbers(key,{start:0,end:frames-1}),
         frameRate:action==="walk"?10:action==="attack"?12:10,repeat:action==="walk"?-1:0});
@@ -2410,6 +2471,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroAttack2Sheet=this.makeStripSheet(sheet+"-attack2-strip",sheet+"-attack2-sheet",12);
     if(this.heroJumpSheet)this.heroPoses[this.heroJumpSheet]=poses.jump;
     if(this.heroAttack2Sheet)this.heroPoses[this.heroAttack2Sheet]=poses.attack2;
+    this.buildMotion();
     this.formAnims={};
     [["wolf",14,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
       const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",8);
@@ -2473,7 +2535,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dash=null;this.kbDashTap=false;
     this.holdSoundPlayed=false;this.holdFace=0;
     this.queuedDash=0;this.dashHintUntil=0;
-    this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
+    this.actionLift=0;this.lunge=null;this.boomerang=null;this.trail=null;this.meleeContact=null;this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
     this.actionFx=this.add.graphics().setDepth(11);
     this.chargeFx=this.chargeText=this.chargeBounds=null;
@@ -2516,7 +2578,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroShadow=this.add.ellipse(this.hero.x,GROUND_Y+6,54,12,0x000000,0.45).setDepth(3);
     this.syncHeroVisual();
     this.events.on("prerender",this.syncHeroVisual,this);
-    this.events.once("shutdown",()=>this.events.off("prerender",this.syncHeroVisual,this));
+    this.events.once("shutdown",()=>{this.events.off("prerender",this.syncHeroVisual,this);this.clearBoomerang();this.trail=null});
     /* v31 地面/高台只從上方承接：走出斷橋邊緣直接掉下，
        不被地面側面碰撞推擠卡在洞邊彈跳 */
     this.physics.add.collider(this.hero, this.grounds, null,
@@ -2894,6 +2956,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       b.position.x=BRIDGE_MID-b.halfWidth;b.updateCenter();b.setVelocityX(0);
       this.showBridgeBarrier();
     }
+    const lg=this.lunge;
+    if(lg){
+      if(this.dash||this.cast||this.dead||this.form!=="人")this.lunge=null;
+      else{
+        lg.step++;
+        if(lg.step>lg.delay){
+          if(lg.distance===null)lg.distance=this.limitDash(lg.face*lg.px);
+          const k=lg.step-lg.delay,f=t=>1-(1-t)**2;
+          this.hero.setVelocityX(lg.distance*(f(Math.min(1,k/lg.total))-f((k-1)/lg.total))*240);
+          lg.active=true;
+          if(k>=lg.total)this.lunge=null;
+        }
+      }
+    }
     const d=this.dash;
     if(!d)return;
     if(d.hold){d.step++;this.hero.setVelocityX(0);return}
@@ -3100,6 +3176,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   clearClassActions(){
+    this.clearBoomerang();this.lunge=null;
     if(this.dash||this.cast){
       this.hero?.setVelocityX(0);
       this.dash=this.cast=null;
@@ -3165,7 +3242,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const tilt=human&&grounded&&!this.dead?(this.actionLean||this.gait.lean||0):this.heroLean;
     v.setRotation(tilt);
     const shift=face*this.heroVisualShift*v.scaleX;
-    v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)+shift*Math.sin(tilt));
+    v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt));
   }
   playHeroPose(key,rate=1){
     const v=this.heroVisual;
@@ -3382,54 +3459,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setRotation(v.rotation).setAlpha(g.alpha0)
       .setBlendMode(Phaser.BlendModes.ADD).setTint(this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
   }
-  drawSlash(hit,anchor,tail,head,limits,alpha){
-    const g=hit.fx??=this.add.graphics().setDepth(12);
-    const steel=hit.job==="builder",formed=.34+.66*Math.min(1,head/.92);
-    const width=(steel?[43,49,54]:[29,33,35])[hit.stage]*formed;
-    // 邊界裁切時保留判定步長，讓弧線在牆緣的轉角也一致。
-    const steps=limits[0]===-hit.range&&limits[1]===hit.range?SLASH_RENDER_STEPS:SLASH_STEPS;
-    const samples=slashSamples(hit,tail,head,steps);
-    g.clear().setPosition(anchor.x,anchor.y).setAlpha(alpha);
-    const point=(t,radius)=>{
-      const p=slashPoint(hit,t,radius);
-      p.x=hit.face*Phaser.Math.Clamp(p.x,...limits);
-      return p;
-    };
-    // 離肩較近的淡扇面填滿錘頭與外刃之間的距離。每片色塊由掃過的尾端向前加深。
-    const fill=steel?0xe6ebf6:0xc3f4ff;
-    for(let i=1;i<samples.length;i++){
-      const a=samples[i-1],b=samples[i],p=((a+b)*.5-tail)/(head-tail);
-      g.fillStyle(fill,.045+.12*p).fillPoints([
-        point(a,22),point(a,hit.range-3),point(b,hit.range-3),point(b,22)
-      ],true);
-    }
-    for(let i=0;i<4;i++){
-      const r=hit.range-width-12-i*12;
-      const from=Phaser.Math.Linear(tail,head,.09+i*.09),to=Phaser.Math.Linear(tail,head,.8-i*.06);
-      g.lineStyle(1,fill,.26-i*.035).strokePoints(slashSamples(hit,from,to,steps).map(t=>point(t,r)),false);
-    }
-    // 前端內側的光帶沿著同一取樣角度落到武器頭，跨越刀風與實際武器長度的距離。
-    const lead=slashSamples(hit,Phaser.Math.Linear(tail,head,.70),head,steps);
-    const innerRadius=steel?[91,104,105][hit.stage]:[72,78,84][hit.stage];
-    g.fillStyle(fill,.15).fillPoints(
-      lead.map(t=>point(t,hit.range-2)).concat(lead.slice().reverse().map(t=>point(t,innerRadius))),true
-    );
-    const band=(outer,inner,color,opacity)=>{
-      const path=samples.map(t=>point(t,hit.range-outer((t-tail)/(head-tail))));
-      for(let i=samples.length-1;i>=0;i--){
-        const t=samples[i];
-        path.push(point(t,hit.range-inner((t-tail)/(head-tail))));
-      }
-      g.fillStyle(color,opacity).fillPoints(path,true);
-    };
-    const taper=p=>Math.sin(p*Math.PI)**.72;
-    if(!steel){
-      band(p=>6+width*.75*taper(p),p=>6+width*1.24*taper(p),0xc9f9ff,.55);
-    }
-    band(()=>0,p=>width*.72*taper(p),steel?0xeef3f8:0xd9faff,.83*formed);
-    band(()=>0,p=>2.3*taper(p),steel?0xd4bc8d:0x9de4ec,.82*formed);
-    band(p=>width*.72*taper(p),p=>width*taper(p),steel?0xe1e8ef:0xc7f3fa,.40*formed);
-  }
   fxAttack(hit,shape){
     const {kind,x,y,rx,ry,progress,face}=shape;
     const g=hit.fx??=this.add.graphics().setDepth(12);
@@ -3460,14 +3489,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       g.lineStyle(2,0xf4e2ff,.66).strokeEllipse(0,0,rx*1.6,ry*1.6);
     }
   }
-  fxSteelHit(x,y,face){
-    const g=this.add.graphics().setDepth(14).setPosition(x,y);
-    g.fillStyle(0xf3f6fb,.92);
-    g.fillTriangle(-19*face,14,7*face,-10,24*face,-15);
-    g.fillTriangle(-8*face,-9,8*face,2,19*face,8);
-    g.fillTriangle(6*face,15,16*face,12,21*face,15);
-    this.tweens.add({targets:g,alpha:0,duration:110,onComplete:()=>g.destroy()});
-  }
   fxSpark(x,y,scale,tint,alpha){ /* 接觸後的命中星爆 */
     if(this.textures.exists("fx-hit-hd")){
       this.fxOneShot("fx-hit-hd",x,y,{display:Math.round(118*(scale||1)),depth:14,life:300,alpha:alpha===undefined?.55:Math.max(alpha,.5),tint:tint||0xffd76a});
@@ -3482,7 +3503,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   fxPillar(x,scale){this.fxOneShot("fx-light-pillar",x,GROUND_Y+4,
     {scale:scale||1,originY:1,depth:11,life:820})}
   fxHeartFlash(x,y){
-    this.fxOneShot("fx-heart-flash",x,y,{life:560});
+    this.fxOneShot("fx-heart-flash",x,y,{life:420,scale:.7,alpha:.4});
     this.fxBurst(x,y,{n:10,dir:-Math.PI/2,spread:2.2,speed:[40,150],grav:-150,
       colors:[0xff9db0,0xe5484d,0xf3d27a],ttl:[420,780],shrink:.6});
   }
@@ -3725,43 +3746,53 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   startComboStage(stage){
     const now=this.time.now,w=this.weapon(),st=w.stages[stage],tm=V23Logic.comboTiming(w,stage);
+    const melee=!!(st.ring||st.boomerang),motion=melee?this.motion?.["atk"+(stage+1)]:null;
     this.queuedDash=0;
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
     this.comboCancelAt=now+tm.cancelAt;this.comboGraceUntil=this.comboStageEnd+tm.grace;
     this.lastAtk=now;this.tutAdvance(2);playSfx("attack",{job:this.cfg.jobKey,stage});
     this.atkSeq++;
-    this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
+    /* 取消接下一段時，前一段剩下的近戰判定與軌跡立刻結束，兩段不重疊 */
+    this.attacks=this.attacks.filter(h=>{if(!h.melee)return true;h.fx?.destroy();return false});
+    if(st.boomerang)this.startBoomerang(st,motion,now);
+    else if(st.ring)this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
+    else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
       originY:this.hero.body.center.y,face:this.face,range:st.range,dmgMul:tm.dmgMul,knock:st.knock,
-      profile:st.shape,projectile:st.proj,job:this.cfg.jobKey,slash:SLASH_POSES[this.cfg.sheet.slice(5)]?.[stage],
+      profile:st.shape,projectile:st.proj,job:this.cfg.jobKey,
       startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd});
     this.atkPoseFace=this.face;this.comboStrikeShown=false;
     this.atkPoseToken=(this.atkPoseToken||0)+1;
-    if(this.heroAttack2Sheet)this.setHeroFrame(this.heroAttack2Sheet,tm.frameStart);
+    if(motion)this.setHeroFrame(motion.key,motion.frame(0));
+    else if(this.heroAttack2Sheet)this.setHeroFrame(this.heroAttack2Sheet,tm.frameStart);
     else if(!this.playHeroAnim("attack",Math.max(.75,430/st.dur)))this.restoreHeroIdle();
     this.atkPoseUntil=this.comboStageEnd;
     this.lockUntil=this.comboStageEnd+w.tail;
-    if(this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down))
-      this.hero.setVelocityX(this.face*(150+stage*60)*st.lunge); /* 連段前踏，第三段最遠 */
+    /* 前踏：依攻擊進度累積位移（在 stepHeroMotion 逐物理步套用），不再設一次速度被加減速吃掉 */
+    this.lunge=st.lunge&&st.lunge[0]&&this.hero.body&&(this.hero.body.blocked.down||this.hero.body.touching.down)
+      ?{face:this.face,px:st.lunge[0],delay:Math.round(st.lunge[1]*.24),total:Math.max(1,Math.round((st.lunge[2]-st.lunge[1])*.24)),step:0,distance:null}:null;
     this.resetHeroLean();
     this.heroAttackLean=this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*(stage===1?-8:7+stage*2)),
       duration:Math.min(150,tm.dur*.35),yoyo:true,ease:"Quad.Out"});
     this.updateCooldownUI();
   }
   updateHeroAttackFrame(time){
-    if(!this.heroAttack2Sheet||this.comboStage<0)return;
-    const stage=this.comboStage,strikeAt=this.comboStageStart+this.weapon().stages[stage].startup;
-    const slash=SLASH_POSES[this.cfg.sheet.slice(5)]?.[stage];
-    const swingAt=slash?strikeAt-16:(this.comboStageStart+strikeAt)/2;
-    const contactAt=slash
-      ?strikeAt+slashSweepTime(slash,Math.min(.95,(slash[2]-slash[0])/(slash[1]-slash[0])))
-      :strikeAt;
+    if(this.comboStage<0)return;
+    const stage=this.comboStage,w=this.weapon(),st=w.stages[stage];
+    const motion=(st.ring||st.boomerang)&&this.motion?.["atk"+(stage+1)];
+    if(motion){
+      this.setHeroFrame(motion.key,motion.frame(this.motionFrameAt(motion,time-this.comboStageStart)));
+      return;
+    }
+    if(!this.heroAttack2Sheet)return;
+    const strikeAt=this.comboStageStart+st.startup;
+    const swingAt=(this.comboStageStart+strikeAt)/2,contactAt=strikeAt;
     const recoverAt=Math.max(strikeAt+90,(strikeAt+this.comboCancelAt)/2);
     let frame=0;
     if(time>=recoverAt&&this.comboStrikeShown)frame=3;
     else if(time>=contactAt){frame=2;this.comboStrikeShown=true}
     else if(time>=swingAt)frame=1;
-    this.setHeroFrame(this.heroAttack2Sheet,this.comboStage*4+frame);
+    this.setHeroFrame(this.heroAttack2Sheet,stage*4+frame);
   }
   attackBarrier(x,y,face,ry){
     let stop=(x<=BRIDGE_MID?face>0:face<0)?BRIDGE_MID:undefined;
@@ -3788,7 +3819,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.dash)this.endHold(); /* 按住鐵壁／聚氣時可直接接魔法 */
     this.mana-=spell.cost;
     this.magicReadyAt=now+spell.cd;
-    this.cast={spell,face,start:now,release:now+spell.startup,end:now+spell.startup+spell.recover};
+    /* 地裂的統一動作時鐘：鎚頭觸地（release）後整個動作凍結 freeze ms（姿勢、判定、裂痕都不前進），之後才收招 */
+    const freeze=spell.freeze&&!this.fxReduced?spell.freeze:0;
+    this.cast={spell,face,start:now,release:now+spell.startup,freezeEnd:now+spell.startup+freeze,
+      end:now+spell.startup+freeze+spell.recover};
     this.face=face;
     this.comboQueued=false;this.comboStage=-1;this.queuedDash=0;this.atkBufferUntil=0;
     this.jumpBufferUntil=0;this.coyoteUntil=0;this.jumpPhase=null;
@@ -3805,7 +3839,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         profile:{kind,start,lift,rx,ry},range:end+rx,hitStart:now+delay,hitEnd:now+delay+duration,...options});
     };
     if(job==="builder"){
-      this.launchQuake(face,b);
+      this.launchQuake(face,b,cast.freezeEnd);
     }else if(job==="mechanic"){
       this.shadowBlink(face);
     }else{
@@ -3818,6 +3852,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tutAdvance(2);
     playSfx(job==="mechanic"?"dash":"attack",{job,stage:2});
   }
+  /* 地裂起跳：蓄力下沉→躍起→最高點停頓→急速下砸（視覺抬升，物理身體不離地） */
+  quakeLift(t){
+    const k=[[0,0],[90,-6],[200,44],[320,52],[372,28],[400,0]];
+    for(let i=1;i<k.length;i++)if(t<=k[i][0])return Phaser.Math.Linear(k[i-1][1],k[i][1],(t-k[i-1][0])/(k[i][0]-k[i-1][0]));
+    return 0;
+  }
   quakeSurface(x,y){
     const {x1,x2,top}=DEMO.platform,[bridgeLeft,bridgeRight]=DEMO.bridgeGap;
     if(Math.abs(y-top)<2)return [x1,x2];
@@ -3827,13 +3867,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(x<fence.right)return [x,x];
     return [fence.right,WORLD_W];
   }
-  launchQuake(face,b){
+  launchQuake(face,b,startAt){
     this.clearQuake();
     const x=b.center.x,y=b.bottom;
     const [left,right]=this.quakeSurface(x,y);
     const clamp=px=>Math.max(left,Math.min(right,px));
     const rear=clamp(x-face*80),front=clamp(x+face*300);
-    const impact=clamp(x+face*(this.cfg.sheet.endsWith("-m")?68:57));
+    const qm=this.motion?.quake,qt=qm&&this.motionTip(qm,qm.events?.impact??0,x,y,face,0);
+    const reachDx=qt?Phaser.Math.Clamp((qt.x-x)*face,30,140):this.cfg.sheet.endsWith("-m")?68:57;
+    const impact=clamp(x+face*reachDx);
     const edges=[Math.min(rear,front),Math.max(rear,front)];
     const depth=Math.abs(y-DEMO.platform.top)<2?25:40;
     const bound=px=>Phaser.Math.Clamp(px,...edges);
@@ -3877,22 +3919,30 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       y:Phaser.Math.Between(2,16),delay:Phaser.Math.Between(0,90)
     }));
     this.quake={fx:this.add.graphics().setDepth(7).setPosition(0,y),debris:this.add.graphics().setDepth(9).setPosition(impact,y),
-      paths,pit,slabs,shards,dust,start:this.time.now,edges,depth};
+      paths,pit,slabs,shards,dust,start:startAt??this.time.now,edges,depth};
     const hit={hitSet:new Set(),face,originX:x,dmgMul:2.4,knock:125,stage:0,quake:true};
-    this.hitAttackTargets(hit,target=>{
+    /* 傷害與震動等凍結結束、裂痕開始延伸時才結算 */
+    this.quake.pending={hit,touches:target=>{
       const body=target.body;
       const min=body?.left??target.x,max=body?.right??target.x;
       const height=target===this.boss?130:95;
       return edges[0]<edges[1]&&max>edges[0]&&min<edges[1]&&
         (body?.top??target.y-36)<=y&&(body?.bottom??target.y)>=y-height;
-    });
-    this.fxHitstop(60);
-    this.fxShake(170,.0055);
+    }};
+    if(!this.fxReduced)this.fxHitstop(60);
   }
   updateQuake(time){
     const q=this.quake;
     if(!q)return;
-    const age=time-q.start,progress=this.fxReduced?1:Math.min(1,age/180);
+    const age=time-q.start;
+    if(age<0)return; /* 凍結中：裂痕尚未開始延伸 */
+    if(q.pending){
+      const {hit,touches}=q.pending;
+      q.pending=null;
+      this.hitAttackTargets(hit,touches);
+      this.fxShake(170,.0055);
+    }
+    const progress=this.fxReduced?1:Math.min(1,age/180);
     if(age>=1500){this.clearQuake();return}
     q.fx.setAlpha(1-Math.max(0,age-1200)/300);
     if(!q.groundDone){
@@ -4003,6 +4053,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   updateMagicPose(time){
     const cast=this.cast;
+    this.actionLift=0;
     if(!cast)return;
     const landed=time>=cast.release&&!cast.released;
     const builder=this.cfg.jobKey==="builder";
@@ -4011,6 +4062,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.launchMagic(cast);
     }
     if(time>=cast.end&&!(landed&&builder)){this.cast=null;this.actionLean=0;return}
+    const quakeMotion=builder&&this.motion?.quake;
+    if(quakeMotion){
+      /* 動作時鐘：觸地凍結期間停在鎚頭著地那一格，凍結結束才往後走 */
+      const clock=time<cast.release?time-cast.start:time<cast.freezeEnd?cast.release-cast.start:time-cast.start-(cast.freezeEnd-cast.release);
+      this.setHeroFrame(quakeMotion.key,quakeMotion.frame(this.motionFrameAt(quakeMotion,clock)));
+      this.actionLean=0;
+      this.actionLift=clock<cast.spell.startup?this.quakeLift(clock):0;
+      return;
+    }
     const progress=(time-cast.start)/cast.spell.startup;
     const recovery=(time-cast.release)/cast.spell.recover;
     const phase=landed&&builder?2:progress<.52?0:progress<1?1:recovery<(builder?.72:.42)?2:3;
@@ -4039,24 +4099,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     gait.x=x;
     const vx=b.velocity.x, gap=Math.abs(dx);
     const walking=floor&&gap>.02&&gap<speed*.3&&Math.abs(vx)>6;
-    const art=this.cfg.sheet.slice(5), spec=HERO_GAIT[art],sheet=this.cfg.sheet+"-walk-sheet";
+    const run=this.motion?.run;
     const ratio=Math.min(1,Math.abs(vx)/speed);
     const tilt=walking?vx/speed*.055:0;
     gait.lean+=(tilt-gait.lean)*Math.min(1,dt/65);
     if(!walking){
       // 物理可能未執行子步。停下時讓最後一個支撐姿勢短暫定住。
-      const settling=this.time.now-gait.movedAt<48&&this.heroVisual.texture.key===sheet;
+      const settling=this.time.now-gait.movedAt<48&&run&&this.heroVisual.texture.key===run.key;
       if(!settling)this.restoreHeroIdle();
       return;
     }
     gait.movedAt=this.time.now;
-    gait.distance=(gait.distance+gap)%(spec.frames.length*spec.step);
-    if(!this.textures.exists(sheet)){
+    if(!run){
       if(!this.playHeroAnim("walk",Math.max(.45,ratio*1.6)))this.restoreHeroIdle();
       return;
     }
-    const frame=spec.frames[Math.floor(gait.distance/spec.step)];
-    this.setHeroFrame(sheet,frame);
+    /* 步伐由位移驅動：一輪的世界位移＝stride，格數 n 以資料為準 */
+    gait.distance=(gait.distance+gap)%run.stride;
+    const i=Math.min(run.n-1,Math.floor(gait.distance/run.stride*run.n));
+    this.setHeroFrame(run.key,run.frame(i));
   }
   setAttackBarrier(hit){
     if(hit.barrierChecked||!(hit.projectile||hit.barrier))return;
@@ -4079,54 +4140,346 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
     this.attackSample=null;
+    this.clearBoomerang();this.lunge=null;
+    if(this.trail)this.trail.pts.length=0;
   }
-  updateSlash(hit,time,hero,bodies,previous){
-    const anchor={x:hero.x,y:hero.y+this.hero.body.halfHeight-SLASH_CENTER};
-    const limits=[-1,1].map(direction=>{
-      const stop=this.attackBarrier(anchor.x,anchor.y,hit.face*direction,hit.range*SLASH_FLATTEN);
-      return stop===undefined?direction*hit.range:Phaser.Math.Clamp((stop-anchor.x)*hit.face,-hit.range,hit.range);
-    });
-    const age=time-hit.hitStart,span=hit.hitEnd-hit.hitStart;
-    // 就算整段被長幀跨過，仍送出一張已出手的刀弧。
-    const show=age<=span||!hit.fx;
-    if(show){
-      const head=Math.min(1,Math.max(1/SLASH_STEPS,slashProgress(hit,age)));
-      const tail=!hit.fx?0:Math.min(.99,Math.max(0,(age-SLASH_SWEEP)/(span-SLASH_SWEEP)));
-      this.drawSlash(hit,anchor,tail,head,limits,Math.max(.08,1-Math.max(0,(age-SLASH_SWEEP)/(span-SLASH_SWEEP))*.92));
+  /* ===== v42 近戰：武器端座標、掃掠判定與可見外緣（氣壓環／風壓鞭）、拖影 ===== */
+  motionStarts(motion){
+    if(!motion.starts){
+      let t=0;
+      motion.starts=motion.ms.map(ms=>{const s=t;t+=ms;return s});
+      motion.total=t;
     }
-    const start=previous?.time??hit.startedAt;
-    const clip=Phaser.Math.Clamp;
-    const sample=at=>time>start?clip((at-start)/(time-start),0,1):1;
-    const first=clip((start-hit.hitStart-SLASH_SWEEP)/(span-SLASH_SWEEP),0,1);
-    const last=clip(slashProgress(hit,age),0,1);
-    const samples=first<last?slashSamples(hit,first,last):[];
-    const points=samples.map(t=>{
-      const p=slashPoint(hit,t);
-      p.x=clip(p.x,...limits);
-      return p;
-    });
+    return motion.starts;
+  }
+  motionFrameAt(motion,dt){
+    const starts=this.motionStarts(motion);
+    let i=0;
+    while(i+1<starts.length&&dt>=starts[i+1])i++;
+    return i;
+  }
+  /* 第 i 格的武器端世界座標。與角色圖共用縮放、翻面、旋轉與原點：骨盆在 (x,foot)，素材 y 以虛擬地面線 footY 為 0。 */
+  motionTip(motion,i,x,foot,face,tilt=this.heroVisual?.rotation||0,field="tip"){
+    const t=motion[field]?.[i];
+    if(!t)return null;
+    const k=FORM_BODY["人"].display/(motion.statures?.[i]??motion.stature);
+    const lx=face*(t[0]-motion.pivot[2*i])*k,ly=(t[1]-motion.pivot[2*i+1])*k,c=Math.cos(tilt),s=Math.sin(tilt);
+    return {x:x+lx*c-ly*s,y:foot+lx*s+ly*c};
+  }
+  makeMeleeHit(stage,st,tm,motion,now){
+    const b=this.hero.body,face=this.face,job=this.cfg.jobKey;
+    const hit={melee:true,stage,hitSet:new Set(),originX:b.center.x,originY:b.center.y,face,dmgMul:tm.dmgMul,knock:st.knock,
+      job,impact:job==="builder"?"hammer":"wrench",ring:st.ring,motion,startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd,
+      range:st.ring.front+st.lunge[0],tipR:job==="builder"?22:14,trailFrom:now+Math.max(0,tm.hitStart-100)};
+    const t=motion&&this.motionTip(motion,this.motionFrameAt(motion,tm.hitStart),0,0,1,0);
+    hit.contactFwd=t?t.x:70;
+    hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
+    return hit;
+  }
+  /* 時刻 tau 的近戰形狀：武器端、前一個取樣的武器端、武器柄起點與可見氣壓區（橢圓）。 */
+  meleeShape(hit,tau,x,foot,prevTip){
+    const m=hit.motion,dt=tau-hit.startedAt,face=hit.face;
+    const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),x,foot,face))||{x:x+face*70,y:foot-84};
+    let ring=null;
+    const p=(tau-hit.hitStart)/(hit.hitEnd-hit.hitStart),r=hit.ring;
+    if(p>=0&&p<=1){
+      const e=1-(1-Math.min(1,p/.65))**2;
+      const rx=Phaser.Math.Linear(16,r.r,e);
+      const frontEnd=Math.max(r.front,hit.contactFwd+r.r*.9);
+      const front=Phaser.Math.Linear(hit.contactFwd+16,frontEnd,e);
+      let cx=x+face*(front-rx);
+      if(hit.stopX!==undefined)cx=face>0?Math.min(cx,hit.stopX-rx):Math.max(cx,hit.stopX+rx);
+      ring={cx,cy:r.cy==null?tip.y:foot-r.cy,rx,ry:Phaser.Math.Linear(Math.min(10,r.ry),r.ry,e),p};
+    }
+    const clipX=px=>hit.stopX===undefined?px:face>0?Math.min(px,hit.stopX):Math.max(px,hit.stopX);
+    tip.x=clipX(tip.x);
+    return {tau,tip,prev:prevTip||tip,chest:{x,y:foot-70},ring};
+  }
+  /* 矩形到線段（含掉幀補掃）與到橢圓的接觸；contact 回傳矩形上最靠近形狀的點，供命中特效定位。 */
+  meleeTouches(shape,rect,r,contact){
+    const near=(px,py)=>{
+      const x=Phaser.Math.Clamp(px,rect.left,rect.right),y=Phaser.Math.Clamp(py,rect.top,rect.bottom);
+      return (x-px)**2+(y-py)**2<=r*r?{x,y}:null;
+    };
+    const along=(a,b,radius)=>{
+      const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6));
+      for(let i=0;i<=n;i++){
+        const x=Phaser.Math.Linear(a.x,b.x,i/n),y=Phaser.Math.Linear(a.y,b.y,i/n);
+        const px=Phaser.Math.Clamp(x,rect.left,rect.right),py=Phaser.Math.Clamp(y,rect.top,rect.bottom);
+        if((px-x)**2+(py-y)**2<=radius*radius){contact.x=px;contact.y=py;return true}
+      }
+      return false;
+    };
+    if(along(shape.prev,shape.tip,r))return true;
+    if(along(shape.chest,shape.tip,12))return true;
+    const g=shape.ring;
+    if(g){
+      const px=Phaser.Math.Clamp(g.cx,rect.left,rect.right),py=Phaser.Math.Clamp(g.cy,rect.top,rect.bottom);
+      if(((px-g.cx)/g.rx)**2+((py-g.cy)/g.ry)**2<=1){contact.x=px;contact.y=py;return true}
+    }
+    return false;
+  }
+  updateMelee(hit,time,hero,bodies,previous){
+    const clip=Phaser.Math.Clamp,lerp=Phaser.Math.Linear,half=this.hero.body.halfHeight;
+    const t0=Math.max(previous?.time??hit.startedAt,hit.startedAt),span=time-t0;
+    const from=previous?.hero||{x:hit.originX,y:hit.originY};
+    const at=tau=>{const f=span>0?clip((tau-t0)/span,0,1):1;return {x:lerp(from.x,hero.x,f),foot:lerp(from.y,hero.y,f)+half}};
+    /* 軌跡：揮動期間每個更新取樣一次當下顯示格的武器端 */
+    if(time>=hit.trailFrom&&time<=hit.hitEnd+25&&hit.job){
+      const m=hit.motion,now=at(time),dt=time-hit.startedAt;
+      const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),now.x,now.foot,hit.face))||null;
+      if(tip)this.trailAdd(hit,tip,time);
+    }
+    const a=Math.max(t0,hit.hitStart),b=Math.min(time,hit.hitEnd);
+    const shapes=[];
+    if(time>=hit.hitStart&&b>=a&&(!previous||previous.time<=hit.hitEnd)){
+      const taus=new Set([a,b]);
+      const n=Math.max(1,Math.ceil((b-a)/8));
+      for(let i=1;i<n;i++)taus.add(a+(b-a)*i/n);
+      if(hit.motion)for(const s of this.motionStarts(hit.motion)){const tau=hit.startedAt+s;if(tau>a&&tau<b)taus.add(tau)}
+      let prev=null;
+      for(const tau of [...taus].sort((x,y)=>x-y)){
+        const p=at(tau);
+        if(!prev){
+          const q=at(tau-1);
+          prev=this.meleeShape(hit,tau-1,q.x,q.foot).tip;
+        }
+        const shape=this.meleeShape(hit,tau,p.x,p.foot,prev);
+        prev=shape.tip;
+        shapes.push(shape);
+      }
+    }
+    if(shapes.length){
+      const contact={};
+      this.hitAttackTargets(hit,target=>{
+        const rect=bodies.get(target);
+        if(!rect)return false;
+        const past=previous?.bodies.get(target)||rect;
+        if(hit.stopX!==undefined){
+          const edge=hit.face>0?"left":"right";
+          if((rect[edge]-hit.stopX)*hit.face>=0&&(past[edge]-hit.stopX)*hit.face>=0)return false;
+        }
+        for(const shape of shapes){
+          const f=span>0?clip((shape.tau-t0)/span,0,1):1;
+          const box={left:lerp(past.left,rect.left,f),right:lerp(past.right,rect.right,f),
+            top:lerp(past.top,rect.top,f),bottom:lerp(past.bottom,rect.bottom,f)};
+          if(this.meleeTouches(shape,box,hit.tipR,contact)){this.meleeContact={x:contact.x,y:contact.y,tip:shape.tip};return true}
+        }
+        return false;
+      });
+      this.meleeEdge=shapes.at(-1);
+    }
+    /* 可見外緣＝判定外緣：氣壓區從出手窗一開始就畫出，掉幀跨過整段時仍補畫一張。 */
+    const show=time<=hit.hitEnd||!hit.fx;
+    if(time>=hit.hitStart&&show){
+      const tau=Math.min(time,hit.hitEnd),p=at(tau);
+      const shape=shapes.at(-1)||this.meleeShape(hit,tau,p.x,p.foot);
+      this.drawMeleeEdge(hit,shape);
+    }
+    if(!show)hit.fx?.destroy();
+    return show;
+  }
+  /* 氣壓環（戰士）與風壓鞭（盜賊）：畫的就是判定用的橢圓，不多不少。 */
+  drawMeleeEdge(hit,shape){
+    const g=hit.fx??=this.add.graphics().setDepth(11);
+    const r=shape.ring;
+    g.clear();
+    if(!r)return;
+    const builder=hit.job==="builder",fade=1-r.p*.7;
+    const pts=Array.from({length:28},(_,i)=>({x:r.cx+Math.cos(i/28*Math.PI*2)*r.rx,y:r.cy+Math.sin(i/28*Math.PI*2)*r.ry}));
+    g.fillStyle(builder?0xcfc3ae:0x9aa4aa,(builder?.2:.16)*fade).fillPoints(pts,true);
+    g.lineStyle(builder?Math.max(2,10-8*r.p):2.5,builder?0xe8dfce:0xdce4e8,(builder?.7:.6)*fade).strokePoints(pts,true);
+    if(builder)g.lineStyle(2,0x6e6860,.45*fade).strokeEllipse(r.cx,r.cy,r.rx*1.55,r.ry*1.55);
+    else g.lineStyle(2,0x7a8288,.4*fade).lineBetween(shape.tip.x,shape.tip.y,r.cx+hit.face*r.rx,r.cy);
+  }
+  /* ---- 拖影：沿武器端逐格實際座標內插的鈍頭條帶，畫在角色後方 ---- */
+  trailAdd(hit,tip,time){
+    const tr=this.trail??=this.makeTrail();
+    const last=tr.pts[0];
+    if(last&&Math.hypot(last.x-tip.x,last.y-tip.y)<.5)return;
+    tr.pts.unshift({x:tip.x,y:tip.y,t:time});
+    tr.kind=hit.job;
+  }
+  makeTrail(){return {g:this.add.graphics().setDepth(9),pts:[],kind:"builder"}}
+  drawTrail(time){
+    const tr=this.trail;
+    if(!tr)return;
+    const builder=tr.kind==="builder",life=builder?125:85,W=builder?34:16;
+    tr.pts=tr.pts.filter(p=>time-p.t<life);
+    const g=tr.g;
+    g.clear();
+    if(tr.pts.length<2)return;
+    const pts=tr.pts,n=pts.length;
+    const u=i=>(time-pts[i].t)/life;
+    const width=i=>W*(1+.22*Math.sin(Math.PI*u(i))-.1*u(i));
+    const norm=i=>{
+      const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;
+      return {x:-dy/l,y:dx/l};
+    };
+    const edge=(i,k)=>{const nm=norm(i),w=width(i)*k/2;return [{x:pts[i].x+nm.x*w,y:pts[i].y+nm.y*w},{x:pts[i].x-nm.x*w,y:pts[i].y-nm.y*w}]};
+    const layers=builder?[[1.25,.18,0x3b3835],[1,.38,0x6e6860]]:[[1,.42,0x7a8288]];
+    for(const [k,alpha,color] of layers)for(let i=0;i<n-1;i++){
+      const [a1,a2]=edge(i,k),[b1,b2]=edge(i+1,k),fade=(1-(u(i)+u(i+1))/2)**1.2;
+      g.fillStyle(color,alpha*fade).fillPoints([a1,b1,b2,a2],true);
+    }
+    const lines=builder?[[-.38,4],[0,6],[.38,3]]:[[0,3]];
+    g.lineStyle(1,0,0);
+    for(const [off,lw] of lines)for(let i=0;i<n-1;i++){
+      const fade=(1-(u(i)+u(i+1))/2)**1.2,na=norm(i),nb=norm(i+1);
+      g.lineStyle(lw,builder?0xc8b99b:0xdce4e8,(builder?.55:.65)*fade);
+      g.lineBetween(pts[i].x+na.x*off*width(i),pts[i].y+na.y*off*width(i),pts[i+1].x+nb.x*off*width(i+1),pts[i+1].y+nb.y*off*width(i+1));
+    }
+    if(builder&&time-pts[0].t<70){
+      const nm=norm(0),w=W/2,cap=.65*(1-(time-pts[0].t)/70);
+      g.lineStyle(5,0xefe6d5,cap).lineBetween(pts[0].x+nm.x*w,pts[0].y+nm.y*w,pts[0].x-nm.x*w,pts[0].y-nm.y*w);
+    }
+  }
+  clearTrail(){
+    this.trail?.g.destroy();
+    this.trail=null;
+  }
+  /* ---- 命中特效：鈍擊（氣壓環、撞擊斑、碎屑）與金屬火花，停格與方向性震動 ---- */
+  fxMeleeHit(kind,x,y,face,stage){
+    if(kind==="hammer"){
+      const g=this.add.graphics().setDepth(14).setPosition(x,y);
+      this.tweens.addCounter({from:0,to:1,duration:130,onUpdate:tw=>{
+        const p=tw.getValue(),rx=Phaser.Math.Linear(18,60+stage*10,1-(1-p)**2),ry=rx*.5;
+        g.clear().lineStyle(Math.max(2,10-8*p),0xe8dfce,.7*(1-p)).strokeEllipse(0,0,rx*2,ry*2);
+        g.lineStyle(2,0x9c8e82,.35*(1-p)).strokeEllipse(0,0,rx*2.5,ry*2.5);
+        if(p<.26){
+          g.fillStyle(0xfff4d6,.9).fillPoints([{x:-12,y:3},{x:-7,y:-10},{x:4,y:-13},{x:14,y:-4},{x:11,y:8},{x:-2,y:12}],true);
+          for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.4;g.lineStyle(5,0xe8dfce,.8).lineBetween(Math.cos(a)*14,Math.sin(a)*12,Math.cos(a)*(14+22),Math.sin(a)*(12+18))}
+        }
+      },onComplete:()=>g.destroy()});
+      if(!this.fxReduced){
+        this.fxBurst(x,y,{n:8,dir:face>0?-.5:Math.PI+.5,spread:2,speed:[90,300],grav:520,colors:[0xffb84d,0xfff0c8],ttl:[260,520],shrink:.8});
+        this.fxBurst(x,y,{n:5,dir:-Math.PI/2,spread:2.4,speed:[60,200],grav:620,colors:[0x4a4642,0x78726b],blend:"NORMAL",ttl:[300,600],scale:1.2});
+      }
+    }else{
+      if(!this.fxReduced)this.fxBurst(x,y,{n:6,dir:face>0?-.3:Math.PI+.3,spread:1.6,speed:[150,380],grav:420,colors:[0xffe3a3,0xff8c2e],ttl:[90,150],shrink:1});
+      const g=this.add.graphics().setDepth(14).setPosition(x,y);
+      g.fillStyle(0xfff6e0,.9).fillCircle(0,0,16);
+      this.tweens.add({targets:g,alpha:0,duration:30,onComplete:()=>g.destroy()});
+    }
+  }
+  /* 命中的手感：只在打到敵人時停格與震動（揮空不停格）；減少動態效果時全部省略。 */
+  meleeFeel(impact,stage,killed){
+    if(this.fxReduced)return;
+    const w=WEAPONS[this.cfg.jobKey]?.stages[stage];
+    const stop=impact==="throw"?0:impact==="throwBack"?35:(w?.stop||0);
+    if(stop||killed&&impact!=="throw")this.fxHitstop(Math.max(stop,killed?60:0));
+    const k=impact==='throw'||impact==='throwBack'?null:w?.kick,now=this.time.now;
+    if(k&&now>=this.fxShakeUntil){
+      this.fxShakeUntil=now+110;
+      this.cameras.main.shake(k[2]||60,new Phaser.Math.Vector2(Math.abs(k[0])/1170,Math.abs(k[1])/540));
+    }
+  }
+  /* ===== v42 盜賊第三段：真的丟出去的扳手（獨立物件）去程→折返→回手接住 ===== */
+  attackBodies(){
+    const bodies=new Map();
+    for(const target of [...this.mobs.getChildren(),this.boss]){
+      if(!target?.body?.enable||target.getData("dead"))continue;
+      const {left,top,right,bottom}=target.body;
+      bodies.set(target,{left,top,right,bottom});
+    }
+    for(const cd of this.candles){
+      if(!cd.active||!cd.getData("on"))continue;
+      const halfWidth=cd.displayWidth*.24,halfHeight=cd.displayHeight*.5;
+      bodies.set(cd,{left:cd.x-halfWidth,right:cd.x+halfWidth,top:cd.y-halfHeight,bottom:cd.y+halfHeight});
+    }
+    return bodies;
+  }
+  startBoomerang(st,motion,now){
+    this.clearBoomerang();
+    const b=this.hero.body,face=this.face;
+    this.boomerang={face,startedAt:now,motion,st,shared:new Map(),
+      out:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.outKnock,impact:"throw",part:0,face},
+      back:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.knock,impact:"throwBack",part:1,face},
+      released:false,pos:null,prev:null,target:null,spin:0,lastHeroX:b.center.x,dt:0,trail:[]};
+    this.boomerang.out.shared=this.boomerang.back.shared=this.boomerang.shared;
+    this.boomerang.out.originX=this.boomerang.back.originX=b.center.x;
+  }
+  clearBoomerang(){
+    const bm=this.boomerang;
+    if(!bm)return;
+    bm.fx?.destroy();
+    this.boomerang=null;
+  }
+  boomHand(bm,dt){
+    const b=this.hero.body,foot=b.bottom,m=bm.motion;
+    const hand=m&&m.hand?this.motionTip(m,this.motionFrameAt(m,dt),b.center.x,foot,bm.face,undefined,"hand"):null;
+    return hand||{x:b.center.x+bm.face*34,y:foot-88};
+  }
+  updateBoomerang(time){
+    const bm=this.boomerang;
+    if(!bm)return;
+    const st=bm.st,b=this.hero.body;
+    if(this.dead||this.ended||this.form!=="人"||Math.abs(b.center.x-bm.lastHeroX)>260){this.clearBoomerang();return}
+    bm.lastHeroX=b.center.x;
+    const dt=time-bm.startedAt;
+    if(dt<st.release)return;
+    const R=34;
+    if(!bm.released){
+      bm.released=true;
+      const h=this.boomHand(bm,st.release);
+      bm.start={x:h.x,y:b.bottom-90};
+      let tx=b.center.x+bm.face*(st.reach-R);
+      const stop=this.attackBarrier(b.center.x,b.bottom-90,bm.face,40);
+      if(stop!==undefined)tx=bm.face>0?Math.min(tx,stop-R):Math.max(tx,stop+R);
+      if((tx-bm.start.x)*bm.face<0)tx=bm.start.x;
+      bm.target={x:tx,y:bm.start.y};
+      bm.pos={...bm.start};bm.prev={...bm.start};
+    }
+    if(dt>=st.catch){
+      const hand=this.boomHand(bm,st.catch);
+      if(!this.fxReduced)this.fxBurst(hand.x,hand.y,{n:4,dir:-Math.PI/2,spread:2.4,speed:[60,160],grav:300,colors:[0xffe3a3,0xdce4e8],ttl:[100,160],shrink:1});
+      this.clearBoomerang();
+      return;
+    }
+    bm.prev={...bm.pos};
+    let phase;
+    if(dt<st.arrive){
+      const p=(dt-st.release)/(st.arrive-st.release),e=1-(1-p)**2;
+      bm.pos={x:Phaser.Math.Linear(bm.start.x,bm.target.x,e),y:bm.start.y};phase="out";
+    }else if(dt<st.turn){
+      bm.pos={...bm.target};phase="turn";
+    }else{
+      /* 回程追著「現在」的手，而不是出手時的位置 */
+      const hand=this.boomHand(bm,dt),p=(dt-st.turn)/(st.catch-st.turn),e=p*p;
+      bm.pos={x:Phaser.Math.Linear(bm.target.x,hand.x,e),y:Phaser.Math.Linear(bm.target.y,hand.y,e)};phase="back";
+    }
+    bm.spin=(dt-st.release)*Math.PI*2*3/1000; /* 1080°/s */
+    bm.trail.unshift({x:bm.pos.x,y:bm.pos.y,t:time});
+    bm.trail=bm.trail.filter(p=>time-p.t<70);
+    const hit=phase==="back"?bm.back:bm.out;
+    const bodies=this.attackBodies(),from=bm.prev,to=bm.pos;
+    const n=Math.max(1,Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/10));
     this.hitAttackTargets(hit,target=>{
-      const bounds=bodies.get(target);
-      if(!bounds)return false;
-      const past=previous?.bodies.get(target)||bounds;
-      const fromHero=previous?.hero||{x:hit.originX,y:hit.originY};
-      const yOffset=this.hero.body.halfHeight-SLASH_CENTER;
-      const relative=(t)=>{
-        const x=Phaser.Math.Linear(fromHero.x,hero.x,t),y=Phaser.Math.Linear(fromHero.y,hero.y,t)+yOffset;
-        const a=(Phaser.Math.Linear(past.left,bounds.left,t)-x)*hit.face;
-        const b=(Phaser.Math.Linear(past.right,bounds.right,t)-x)*hit.face;
-        return {left:Math.min(a,b),right:Math.max(a,b),
-          top:Phaser.Math.Linear(past.top,bounds.top,t)-y,bottom:Phaser.Math.Linear(past.bottom,bounds.bottom,t)-y};
-      };
-      for(let i=1;i<samples.length;i++){
-        const from=relative(sample(hit.hitStart+slashSweepTime(hit.slash,samples[i-1])));
-        const to=relative(sample(hit.hitStart+SLASH_SWEEP+samples[i]*(span-SLASH_SWEEP)));
-        if(slashTriangleTouches(points[i-1],points[i],from,to))return true;
+      const rect=bodies.get(target);
+      if(!rect)return false;
+      for(let i=0;i<=n;i++){
+        const x=Phaser.Math.Linear(from.x,to.x,i/n),y=Phaser.Math.Linear(from.y,to.y,i/n);
+        const px=Phaser.Math.Clamp(x,rect.left,rect.right),py=Phaser.Math.Clamp(y,rect.top,rect.bottom);
+        if((px-x)**2+(py-y)**2<=R*R){this.meleeContact={x:px,y:py};return true}
       }
       return false;
     });
-    if(!show)hit.fx.destroy();
-    return show;
+    this.drawBoomerang(bm,time);
+  }
+  drawBoomerang(bm,time){
+    const g=bm.fx??=this.add.graphics().setDepth(12);
+    g.clear();
+    const {x,y}=bm.pos,a=bm.spin,c=Math.cos(a),s=Math.sin(a);
+    const P=pts=>pts.map(([px,py])=>({x:x+px*c-py*s,y:y+px*s+py*c}));
+    if(!this.fxReduced){
+      bm.trail.slice(1).forEach((p,i)=>g.fillStyle(0xdce4e8,.22*(1-i/bm.trail.length)).fillCircle(p.x,p.y,10));
+      g.lineStyle(3,0xdce4e8,.28).strokeCircle(x,y,32);
+      g.lineStyle(2,0x7a8288,.2).strokeCircle(x,y,35);
+    }
+    g.fillStyle(0x9aa4aa,1).fillPoints(P([[-26,-4],[10,-4],[10,4],[-26,4]]),true);
+    g.fillStyle(0xdce4e8,1).fillPoints(P([[8,-10],[26,-10],[26,-4],[17,-4],[17,4],[26,4],[26,10],[8,10]]),true);
+    g.lineStyle(1.5,0x3a4046,.9).strokePoints(P([[8,-10],[26,-10],[26,-4],[17,-4],[17,4],[26,4],[26,10],[8,10]]),true);
+    g.fillStyle(0xc9a227,1).fillCircle(x-c*20,y-s*20,2.5);
   }
   updateAttacks(time){
     if(!this.attacks.length)return;
@@ -4143,6 +4496,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       bodies.set(cd,{left:cd.x-halfWidth,right:cd.x+halfWidth,top:cd.y-halfHeight,bottom:cd.y+halfHeight});
     }
     this.attacks=this.attacks.filter(hit=>{
+      if(hit.melee)return this.updateMelee(hit,time,hero,bodies,previous);
       if(time<hit.hitStart){
         if(hit.profile?.kind==="star"&&time>=hit.hitStart-165){
           this.setAttackBarrier(hit);
@@ -4151,7 +4505,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
         return true;
       }
-      if(hit.slash)return this.updateSlash(hit,time,hero,bodies,previous);
       if(hit.profile&&(!previous||previous.time<hit.hitEnd)){
         /* 掉幀時補掃上一幀到本幀的路徑，起訖都裁在出手窗內。 */
         const sampleStart=previous?.time??hit.startedAt;
@@ -4201,10 +4554,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const target of [...this.mobs.getChildren(),this.boss]){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
       hit.hitSet.add(target);
-      const crit=Math.random()<st.crit;
-      const dmg=Math.max(1,Math.round(st.atk*hit.dmgMul*(crit?2:1)*(.8+Math.random()*.5)));
+      let crit,dmg;
+      if(hit.shared){
+        /* 回力鏢去程與回程共用同一次暴擊／傷害骰：去程拿一半、回程拿其餘。 */
+        let roll=hit.shared.get(target);
+        if(!roll){
+          const c=Math.random()<st.crit;
+          roll={crit:c,total:Math.max(2,Math.round(st.atk*hit.dmgMul*(c?2:1)*(.8+Math.random()*.5)))};
+          hit.shared.set(target,roll);
+        }
+        crit=roll.crit;
+        const first=Math.max(1,Math.floor(roll.total/2));
+        dmg=hit.part===0?first:Math.max(1,roll.total-first);
+      }else{
+        crit=Math.random()<st.crit;
+        dmg=Math.max(1,Math.round(st.atk*hit.dmgMul*(crit?2:1)*(.8+Math.random()*.5)));
+      }
       const kd=hit.quake?(Math.sign(target.x-hit.originX)||hit.face):hit.face;
-      const impact=hit.slash?"slash":hit.quake?"quake":null;
+      const impact=hit.impact||(hit.quake?"quake":null);
+      this.meleeStage=hit.stage;
       if(target===this.boss)this.damageBoss(dmg,kd,crit,impact);
       else this.damageMob(target,dmg,kd,crit,hit.stage,hit.knock,impact);
       if(hit.quake&&target!==this.boss&&target.body.enable){
@@ -4220,9 +4588,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       hit.hitSet.add(cd);
       cd.setData("on",false);
       playSfx("hit",{light:true});
-      if(hit.slash)this.fxSteelHit(cd.x,cd.y-24,hit.face);
+      const meleeImpact=hit.impact==="hammer"||hit.impact==="wrench"||hit.impact==="throw"||hit.impact==="throwBack";
+      if(meleeImpact)this.fxMeleeHit(hit.impact==="hammer"?"hammer":"wrench",cd.x,cd.y-24,hit.face,hit.stage||0);
       else if(!hit.quake)this.fxSpark(cd.x,cd.y-24,1.05);
-      if(!hit.slash&&!hit.quake)this.fxBurst(cd.x,cd.y-22,{n:12,speed:[50,240],grav:340,tex:"fx-ember",
+      if(!meleeImpact&&!hit.quake)this.fxBurst(cd.x,cd.y-22,{n:12,speed:[50,240],grav:340,tex:"fx-ember",
         frames:[0,1,2,3],colors:[0xffd76a,0xc9a227,0x69d98a],ttl:[300,300],alpha:.65,shrink:.5});
       this.fxBurst(cd.x,cd.y-10,{n:7,speed:[40,150],grav:420,frames:[2,5],
         colors:[0xffd76a,0x69d98a,0x2e8a5a],ttl:[300,300],alpha:.6});
@@ -4240,8 +4609,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!m.body?.enable||m.getData("dead"))return;
     m.setData("hp",m.getData("hp")-dmg);
     const killed=m.getData("hp")<=0;
-    if(impact==="slash")this.fxSteelHit(m.x-face*20,m.body.center.y,face);
-    else if(!impact){
+    const melee=impact==="hammer"||impact==="wrench"||impact==="throw"||impact==="throwBack";
+    if(melee){
+      const c=this.meleeContact;
+      this.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:m.x-face*20,c?c.y:m.body.center.y,face,this.meleeStage||0);
+    }else if(!impact){
       const builderHit=this.cfg.jobKey==="builder";
       this.fxSpark(m.x-face*20,m.y-38,(crit?1.2:1)*(builderHit?1.12:1),builderHit?0xffc93c:undefined,builderHit?.55:undefined);
       this.fxBurst(m.x,m.y-24,{n:crit?14:8,dir:face>0?-.35:Math.PI+.35,
@@ -4249,7 +4621,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         colors:builderHit?[0xffd76a,0xc9a227,0x69d98a,0x2e8a5a]:undefined});
       if(crit)this.fxRing(m.x,m.y-14,0xffb84d,1.15);
     }
-    if(impact!=="quake"){
+    if(melee)this.meleeFeel(impact,this.meleeStage||0,killed);
+    else if(impact!=="quake"){
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,false));
       this.fxShake(killed?150:100,killed?.0034:crit?.003:.0022);
     }
@@ -4279,15 +4652,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!this.boss?.body.enable||this.boss.getData("dead"))return;
     this.boss.setData("hp",this.boss.getData("hp")-dmg);
     const killed=this.boss.getData("hp")<=0;
-    if(impact==="slash")this.fxSteelHit(this.boss.x-face*30,this.boss.body.center.y,face);
-    else if(!impact){
+    const melee=impact==="hammer"||impact==="wrench"||impact==="throw"||impact==="throwBack";
+    if(melee){
+      const c=this.meleeContact;
+      this.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:this.boss.x-face*30,c?c.y:this.boss.body.center.y,face,this.meleeStage||0);
+    }else if(!impact){
       this.fxSpark(this.boss.x-face*34,this.boss.y-34,crit?1.7:1.3);
       this.fxBurst(this.boss.x,this.boss.y-8,{n:crit?22:13,
         dir:face>0?-.3:Math.PI+.3,spread:1.8,speed:[100,420],grav:430,
         colors:[0xf3d27a,0xfff4d6,0xc9a0ff,0xe5484d]});
       this.fxRing(this.boss.x,this.boss.y-8,crit?0xffb84d:0xc9a0ff,crit?1.6:1.25);
     }
-    if(impact!=="quake"){
+    if(melee)this.meleeFeel(impact,this.meleeStage||0,killed);
+    else if(impact!=="quake"){
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,true));
       this.fxShake(killed?260:120,killed?.004:.003);
     }
@@ -4303,7 +4680,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
       this.drawHud();
     }else{
-      if(impact!=="quake"){
+      if(impact!=="quake"&&impact!=="throw"){
         this.boss.setPosition(this.boss.x+face*7,this.boss.y); /* v31 不用body.reset免漂移 */
         this.boss.body.setDragX(800);this.boss.setVelocityX(face*105);
         this.time.delayedCall(260,()=>{if(this.boss.active){this.boss.setVelocityX(0);this.boss.body.setDragX(0)}});
@@ -4507,7 +4884,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!classAction){const vx=this.hero.body.velocity.x;
       if((left||right)&&(!floorNow||Math.abs(vx)<24||Math.sign(vx)===Math.sign(axis)))this.face=Math.sign(axis)}
     if (atkPressed) this.attack();
-    if(!this.autoForm&&!classAction){ /* 自動軌跡及職技由各自的速度控制 */
+    if(!this.autoForm&&!classAction&&!this.lunge?.active){ /* 自動軌跡及職技由各自的速度控制；前踏期間由累積位移接管 */
       const targetVx=axis*speed, curVx=this.hero.body.velocity.x;
       const turning = axis!==0 && Math.sign(axis)!==Math.sign(curVx) && Math.abs(curVx)>40;
       const rate = turning ? (onFloor?5200:2600) : axis!==0 ? (onFloor?3400:2100) : (onFloor?2600:700);
@@ -4524,6 +4901,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.atkBufferUntil=0;this.attack();}
     if(this.form==="人"&&time<this.atkPoseUntil)this.updateHeroAttackFrame(time);
     this.updateAttacks(time);
+    this.updateBoomerang(time);this.drawTrail(time);
     if(this.comboStage>=0&&time>this.comboGraceUntil&&time>this.comboStageEnd){
       this.comboStage=-1;this.comboQueued=false;}
     if(!this.autoForm)this.wolfRamCheck(time);
