@@ -157,7 +157,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     until(() => !s.dash);
     return [started, Math.round(h.x), ghosts, s.tutStep, tDash.classList.contains('cooling'), tDash.ariaLabel.startsWith('爆衝，可用')];
   });
-  assert.deepEqual(first, [true,450,2,0,false,true]);
+  assert.deepEqual(first, [true,500,2,0,false,true]);
   await p.locator('#tDash').tap();
   assert.deepEqual(await p.evaluate(() => {
     const {s,h,frame,until} = driver;
@@ -165,7 +165,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     const restarted = !!s.dash; // 沒有冷卻，上一段結束後可立刻再衝
     until(() => !s.dash);
     return [restarted,s.dash,Math.round(h.x),tDash.style.getPropertyValue('--cd-pct'),tDash.ariaLabel];
-  }), [true,null,600,'0%','爆衝，可用']);
+  }), [true,null,700,'0%','爆衝，可用']);
   await p.evaluate(() => {
     window.motionChanged = new Promise(resolve =>
       matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resolve, {once:true}));
@@ -192,7 +192,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     send(tDash, 'pointerup', 3);
     return [cancelled,face,Math.round(h.x),ghost,s.fxReduced,s.tutStep];
   });
-  assert.deepEqual(result,[true,-1,450,false,true,0]);
+  assert.deepEqual(result,[true,-1,500,false,true,0]);
 });
 
 test('三段攻擊保留動作鎖和武器冷卻，職技期間不排隊跳躍、攻擊或變身', {timeout: 90000}, async t => {
@@ -390,7 +390,7 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
     }
     return [trials,doors];
   });
-  assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4340,210]],
+  assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4352,210]],
     [['pro-02',false,true,false,true],['boss',false,true,false,true]]]);
 });
 
@@ -559,6 +559,8 @@ test('石像鬼近戰從看見出招到命中前一幀逐點按職技，命中�
     m.setVisible(true);
     const hurt = s.hurtHero, results = [];
     let calls = 0, impact;
+    // 用世界邊界截短爆衝，怪物同時在起手和命中所需的距離內。
+    const worldStop=WORLD_W-36, nearEdge=worldStop-150;
     s.hurtHero = function(...args) {
       calls++;
       impact = this.time.now;
@@ -572,9 +574,10 @@ test('石像鬼近戰從看見出招到命中前一幀逐點按職技，命中�
         s.dash = null;
         s.hurtUntil = s.invulnUntil = 0;
         s.hp = s.maxhp;
-        h.setPosition(300,470).setVelocity(0,0);
+        h.setPosition(nearEdge,GROUND_Y).setVelocity(0,0);
+        s.face=1;
         s.syncHeroBody();
-        m.body.reset(400,425); // 即使完整爆衝 200 px，也仍在近戰射程內
+        m.body.reset(nearEdge+74,425);
         m.setData({lastAtk:-1000,lockUntil:0});
         if (i === -1) BattleInput.dashTap = 1;
         frame(Math.ceil(s.time.now)+Math.round(dt)-s.time.now);
