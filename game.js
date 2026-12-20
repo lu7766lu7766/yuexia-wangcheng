@@ -3734,7 +3734,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateCooldownUI();
   }
   updateHeroAttackFrame(time){
-    if(!this.heroAttack2Sheet)return;
+    if(!this.heroAttack2Sheet||this.comboStage<0)return;
     const stage=this.comboStage,strikeAt=this.comboStageStart+this.weapon().stages[stage].startup;
     const slash=SLASH_POSES[this.cfg.sheet.slice(5)]?.[stage];
     const swingAt=slash?strikeAt-16:(this.comboStageStart+strikeAt)/2;
