@@ -336,11 +336,11 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
             g.fillPoints = fill;
             drawn = pts.length ? { forward: Math.max(...pts.map(p => hit.face * (p.x - b.center.x))),
               hitFront: hit.face * (shape.ring.cx - b.center.x) + shape.ring.rx,
-              /* 戰士鎚風從鎚頭最前位置甩出後留在原路徑上；盜賊殘影接在當下的武器端 */
-              rootGap: Math.min(...pts.map(p => Math.min(...(hit.gust ? hit.motion.ms.map((_, i) => i).filter(i => i <= s.motionFrameAt(hit.motion, shape.tau - hit.startedAt))
-                .map(i => s.motionTip(hit.motion, i, b.center.x, b.bottom, hit.face)) : [shape.tip]).map(q => Math.hypot(p.x - q.x, p.y - q.y))))),
+              /* 戰士鎚風第一次畫出時接在畫面上的鎚頭，之後留在原地；盜賊殘影一直接在武器端 */
+              rootGap: hit.gust && hit.rootSeen ? 0 : Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))),
               cy: shape.ring.cy, cx: shape.ring.cx, rx: shape.ring.rx, tip: shape.tip,
               ymin: Math.min(...pts.map(p => p.y)), ymax: Math.max(...pts.map(p => p.y)) } : null;
+            if (pts.length) hit.rootSeen = true;
           };
           const begin = (stage, face, x) => {
             s.clearAttacks();
@@ -937,6 +937,55 @@ test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不短於 v41；�
   }
 });
 
+test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步、失焦低更新率不變慢', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'builder');
+  const r = await page.evaluate(async () => {
+    const out = {}, frame = () => new Promise(done => battleScene.events.once('postupdate', done));
+    const stall = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+    let s = battleScene;
+    await frame(); await frame();
+    /* 補間與 delayedCall 用同一個時鐘 */
+    const t0 = s.time.now;
+    let tween = 0, call = 0;
+    s.tweens.add({ targets: { v: 0 }, v: 1, duration: 600, onComplete: () => { tween = s.time.now - t0; } });
+    s.time.delayedCall(600, () => { call = s.time.now - t0; });
+    await frame(); stall(420);
+    for (let i = 0; i < 300 && !(tween && call); i++) await frame();
+    out.tween = tween; out.call = call;
+    /* 卡頓後重選角色：時間延續，不把卡掉的時間補回來 */
+    await frame(); stall(420); await frame();
+    const before = s.time.now, hero = s.hero;
+    pickJob('mechanic'); pickGender('男版'); startExplore(true);
+    const stamps = [];
+    for (let i = 0; i < 900 && stamps.length < 5; i++) {
+      await new Promise(done => requestAnimationFrame(done));
+      if (battleScene.hero !== hero && battleScene.sys.isActive()) stamps.push(battleScene.time.now);
+    }
+    out.jump = stamps[0] - before;
+    out.steps = stamps.slice(1).map((v, i) => v - stamps[i]);
+    /* 視窗失焦、每幀約 30 ms：遊戲速度仍跟著真實時間 */
+    s = battleScene;
+    phaserGame.loop.blur();
+    const busy = () => stall(28);
+    s.events.on('postupdate', busy);
+    for (let i = 0; i < 15; i++) await frame();
+    const w0 = performance.now(), g0 = s.time.now;
+    for (let i = 0; i < 40; i++) await frame();
+    out.speed = (s.time.now - g0) / (performance.now() - w0);
+    s.events.off('postupdate', busy);
+    return out;
+  });
+  await page.close();
+  const m = JSON.stringify(r);
+  assert.ok(Math.abs(r.tween - r.call) <= 40 && r.tween >= 580, '補間與場景計時同步 ' + m);
+  assert.ok(r.jump >= 0 && r.jump < 200, '重選角色時間不跳 ' + m);
+  assert.ok(r.steps.every(d => d >= 0 && d < 200), '時間只往前 ' + m);
+  assert.ok(r.speed > .85 && r.speed < 1.15, '失焦時不變慢 ' + m);
+  assert.deepEqual(errors, []);
+});
+
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
 const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1, 245.3] };
 
@@ -1175,8 +1224,8 @@ test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、�
   assert.ok(r.fence.maxX <= r.fence.wall - 1, '起點與飛行都在柵欄同側 ' + JSON.stringify(r.fence));
   assert.ok(!r.fence.behind, '牆後目標不受傷 ' + JSON.stringify(r.fence));
   assert.ok(r.fence.front, '牆前目標仍被打到 ' + JSON.stringify(r.fence));
-  assert.ok(Math.abs(r.grip.startY - r.grip.handY) < 1 && Math.abs(r.grip.handY - r.grip.bodyY) > 5, '出手高度＝握點 ' + JSON.stringify(r.grip));
-  assert.ok(Math.abs(r.grip.startX - r.grip.handX) < 1, JSON.stringify(r.grip));
+  assert.ok(Math.abs(r.grip.startY - r.grip.handY) < 2.5 && /* 測試角色懸空，量測晚一幀，傾斜補間已多走一步 */ Math.abs(r.grip.handY - r.grip.bodyY) > 5, '出手高度＝握點 ' + JSON.stringify(r.grip));
+  assert.ok(Math.abs(r.grip.startX - r.grip.handX) < 2.5, JSON.stringify(r.grip));
   assert.deepEqual(errors, []);
 });
 

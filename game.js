@@ -1442,13 +1442,19 @@ function sceneData(mode){
 }
 /* 遊戲時間與物理走同一個時鐘。Phaser 把瀏覽器時間直接交給場景，物理用的卻是平滑過、卡頓時會截短的間隔：
    瀏覽器卡住 0.4 秒時，攻擊動作會跳過 0.4 秒而人物只走一格，前踏與揮擊就對不上。改成場景時間＋物理間隔，
-   卡頓等於整個遊戲停一下再接著走。panicMax:0＝不在每次取得焦點後的 120 幀內硬壓間隔（30 fps 裝置會變半速）。 */
+   卡頓等於整個遊戲停一下再接著走。載入與重選角色時也延續同一個時鐘，不跳回瀏覽器時間。
+   panicMax:0 與不理會失焦＝不把間隔硬壓在 1/60 秒（否則 30 fps 裝置切回遊戲後或失焦時會變半速）。 */
+let simDelta=0; /* 這一幀的遊戲時間間隔；補間動畫也用它（Phaser 預設用系統時間，卡頓後會比角色動作先走完） */
 function syncGameClock(game){
   const loop=game.loop,start=loop.start;
+  let now=0;
+  game.events.on("prestep",(_,delta)=>{simDelta=delta});
+  loop.blur=()=>{};
   loop.start=function(step){
     return start.call(loop,(time,delta)=>{
-      const now=battleScene?.sys.isActive()?battleScene.time.now:0;
-      step(now>0?now+delta:time,delta);
+      const base=battleScene?.sys.isActive()?battleScene.time.now:now;
+      now=base>0?base+delta:time;
+      step(now,delta);
     });
   };
 }
@@ -2470,6 +2476,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.anims.create({key,frames:this.anims.generateFrameNumbers(sheet,{start:0,end:Math.max(0,n-1)}),frameRate:rate,repeat:repeat===undefined?-1:repeat})}}
   create() {
     battleScene = this;
+    this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     const poses=HERO_POSES[sheet.slice(5)]||{};
     this.heroPoses={[sheet]:poses.idle};
@@ -4358,12 +4365,14 @@ if(st.gust){
   gustShape(hit,p,x,foot){
     if(hit.gust.world)({x,foot}=hit.gust.world); /* 甩出去之後留在原地，不跟著人走 */
     const g=hit.gust,r=hit.ring,face=hit.face,e=1-(1-Math.min(1,p/.55))**2,rad=Math.PI/180;
-    const E={x:x+face*g.fwd,y:foot+g.dy},full=Math.max(r.front-g.fwd,44),D=Phaser.Math.Linear(24,full,e);
-    const k0=Math.tan(g.deg*rad),k1=(Math.tan((g.deg+g.bend)*rad)-k0)/2,H=Phaser.Math.Linear(8,r.ry,e);
-    const mid=s=>({x:E.x+face*D*s,y:Math.min(E.y-D*(k0*s+k1*s*s),foot-6)});
-    const nrm=s=>{const m=k0+2*k1*s,l=Math.hypot(1,m);return {x:face*m/l,y:1/l}}; /* 朝下的法線 */
+    const full=Math.max(r.front-g.fwd,44),D0=Phaser.Math.Linear(24,full,e),front=x+face*(g.fwd+D0);
+    const root=g.root||g,E={x:x+face*Math.min(root.fwd,g.fwd+D0-8),y:foot+root.dy},D=Math.abs(front-E.x);
+    const k0=Math.tan(g.deg*rad),k1=(Math.tan((g.deg+g.bend)*rad)-k0)/2,H=Phaser.Math.Linear(8,r.ry,e),off0=g.dy-root.dy;
+    /* 起點是實際鎚頭，落點固定不隨傾斜改變 */
+    const mid=s=>({x:E.x+face*D*s,y:Math.min(E.y+off0*s-D0*(k0*s+k1*s*s),foot-6)});
+    const nrm=s=>{const m=(D0*(k0+2*k1*s)-off0)/D,l=Math.hypot(1,m);return {x:face*m/l,y:1/l}}; /* 朝下的法線 */
     const half=s=>Phaser.Math.Linear(5,H,s**.8)*Math.sqrt(Math.max(0,1-Math.max(0,(s-.62)/.38)**2));
-    const front=E.x+face*D,edge=hit.stopX===undefined?front:face>0?Math.min(front,hit.stopX):Math.max(front,hit.stopX);
+    const edge=hit.stopX===undefined?front:face>0?Math.min(front,hit.stopX):Math.max(front,hit.stopX);
     const clip=pts=>pts.map(q=>({x:face>0?Math.min(q.x,edge):Math.max(q.x,edge),y:Math.min(q.y,foot+2)}));
     const ribbon=(s0,s1,w,off=0,n=8)=>{
       const up=[],down=[];
@@ -4451,7 +4460,11 @@ if(st.gust){
       const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),now.x,now.foot,hit.face))||null;
       if(tip)this.trailAdd(hit,tip,time);
     }
-    if(hit.gust&&!hit.gust.world&&time>=hit.startedAt+hit.gust.at)hit.gust.world=at(hit.startedAt+hit.gust.at);
+    if(hit.gust&&!hit.gust.world&&time>=hit.startedAt+hit.gust.at){
+      const g=hit.gust,t=hit.motion&&this.motionTip(hit.motion,this.motionFrameAt(hit.motion,g.at),0,0,hit.face); /* 空中揮擊時身體會傾斜：根部取當下畫面上的鎚頭 */
+      g.world=at(hit.startedAt+g.at);
+      if(t)g.root={fwd:hit.face*t.x,dy:t.y};
+    }
     const a=Math.max(t0,hit.hitStart),b=Math.min(time,hit.hitEnd);
     const shapes=[];
     if(time>=hit.hitStart&&b>=a&&(!previous||previous.time<=hit.hitEnd)){
