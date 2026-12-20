@@ -1,9 +1,10 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 120000 }, async t => {
+test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     const page = await browser.newPage({ serviceWorkers: 'block' });
@@ -14,6 +15,7 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (file.startsWith('assets/hd41/') && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await page.goto(origin);
@@ -21,8 +23,6 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
     assert.match(await page.locator('#jobs .job').nth(1).textContent(), /機關雙扳手/);
 
     for (const [job, reach, kinds] of [
-      ['builder', 205, ['hammer', 'quake', 'shock']],
-      ['mechanic', 172, ['cross', 'cross2', 'cross3']],
       ['appraiser', 330, ['orb', 'orb2', 'orb3']],
     ]) {
       await t.test(job, async () => {
@@ -269,5 +269,127 @@ test('三職普攻的可見邊緣、方向鎖定、連段與掉幀判定', { tim
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
+  }
+});
+
+test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮擋與掉幀', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [172,186,214]]]) {
+    for (const gender of ['男版', '女版']) {
+      await t.test(job + ' ' + gender, async () => {
+        const page = await browser.newPage({ serviceWorkers: 'block' });
+        await page.route('**/*', route => {
+          const url = new URL(route.request().url());
+          if (url.origin !== 'http://localhost') return route.abort();
+          return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
+        });
+        await page.goto('http://localhost');
+        await page.evaluate(async ({ job, gender }) => {
+          await showSelect();
+          S.tutorialDone = true;
+          S.calmMode = false;
+          pickJob(job);
+          pickGender(gender);
+          startGame();
+        }, { job, gender });
+        await page.waitForFunction(job => battleScene?.cfg.jobKey === job &&
+          battleScene.sys.isActive() && battleScene.hero?.body.blocked.down, job);
+        const result = await page.evaluate(ranges => {
+          const s = battleScene, b = s.hero.body, game = phaserGame;
+          const [edge, beyond, near, behind, high] = s.mobs.getChildren();
+          const enemies = [edge, beyond, near, behind, high];
+          game.loop.sleep();
+          s.fxHitstop = () => {};
+          s.fxShake = () => {};
+          s.invulnUntil = Infinity;
+          let now = s.time.now, drawn;
+          const step = (dt = 1000/30) => game.step(now += dt, dt);
+          const move = (x,y) => {
+            s.hero.setPosition(x,y).setVelocity(0,0);
+            s.syncHeroBody();
+            b.moves = false;
+          };
+          const place = (m,x,y,face) => {
+            m.body.updateFromGameObject();
+            m.setPosition(m.x + x - (face > 0 ? m.body.left : m.body.right), m.y + y - m.body.top);
+            m.body.updateFromGameObject();
+            m.body.enable = true;
+            m.body.moves = false;
+            m.setData({hp:1000,lockUntil:Infinity});
+          };
+          const begin = (stage,face,x) => {
+            s.clearAttacks();
+            move(x,GROUND_Y);
+            s.face = face;
+            s.startComboStage(stage);
+            return s.attacks.at(-1);
+          };
+          const drawSlash = s.drawSlash;
+          s.drawSlash = function(hit, anchor, ...args) {
+            const g = hit.fx ??= this.add.graphics().setDepth(12);
+            const fill = g.fillPoints, points = [];
+            g.fillPoints = function(path, ...rest) { points.push(...path); return fill.call(this,path,...rest); };
+            drawSlash.call(this,hit,anchor,...args);
+            g.fillPoints = fill;
+            drawn = { ...anchor, extent: Math.max(...points.map(p => p.x * hit.face)) };
+          };
+          const scenarios = [];
+          for (const face of [1,-1]) {
+            for (const [stage,range] of ranges.entries()) {
+              const x = face > 0 ? 600 : 780;
+              const hit = begin(stage,face,x);
+              const y = b.bottom - SLASH_CENTER + slashPoint(hit,.5).y;
+              place(edge,x+face*range,y-16,face);
+              place(beyond,x+face*(range+.5),y-16,face);
+              place(near,x+face*8,b.bottom-SLASH_CENTER-22,face);
+              place(behind,x-face*58,b.bottom-SLASH_CENTER-22,-face);
+              place(high,x+face*85,b.bottom-315,face);
+              step(hit.hitStart-1-now);
+              const clean = !hit.fx && enemies.every(m=>m.getData('hp')===1000);
+              s.face = -face;
+              step(1000/30);
+              step(1000/30);
+              const peak = drawn.extent;
+              const direction = s.heroVisual.flipX;
+              const damage = enemies.map(m=>hit.hitSet.has(m));
+              const hps = enemies.map(m=>m.getData('hp'));
+              move(x+face*42,GROUND_Y-25);
+              step();
+              const anchored = drawn.x === b.center.x && drawn.y === b.bottom-SLASH_CENTER && s.heroVisual.flipX===direction;
+              step(hit.hitEnd-now+1);
+              const expired = !hit.fx.active;
+              const once = hps.every((hp,i)=> i===1 || hp===enemies[i].getData('hp'));
+              scenarios.push({clean,peak,direction,damage,anchored,expired,once,range,face});
+              const skip = begin(stage,face,x);
+              place(edge,x+face*range,y-16,face);
+              step(skip.hitStart-1-now);
+              step(250);
+              scenarios.push({dropped:skip.hitSet.has(edge),shown:skip.fx.active && skip.fx.commandBuffer.length>0});
+              step();
+              scenarios.at(-1).disposed = !skip.fx.active;
+            }
+          }
+          const cut = begin(1,1,3880);
+          const wall = s.fenceZone.body.left;
+          place(edge,wall-3,GROUND_Y-90,1);
+          place(beyond,wall+.5,GROUND_Y-90,1);
+          step(cut.hitStart-now+60);
+          const barrier = [drawn.x+drawn.extent,wall,cut.hitSet.has(edge),cut.hitSet.has(beyond)];
+          return {scenarios,barrier};
+        }, ranges);
+        await page.close();
+        for (const trial of result.scenarios) {
+          if ('dropped' in trial) assert.deepEqual(trial, {dropped:true,shown:true,disposed:true});
+          else {
+            assert.equal(trial.peak,trial.range,JSON.stringify(trial));
+            assert.equal(trial.direction,trial.face < 0);
+            assert.deepEqual(trial.damage,[true,false,true,false,false],JSON.stringify(trial));
+            assert.ok(trial.clean && trial.anchored && trial.expired && trial.once,JSON.stringify(trial));
+          }
+        }
+        assert.deepEqual(result.barrier,[result.barrier[1],result.barrier[1],true,false]);
+      });
+    }
   }
 });
