@@ -2130,7 +2130,7 @@ const DASH={invulnerable:240,buffer:120};
 /* 三職職技都沒有冷卻。hold 技按住持續生效，放開才結束；minHold 讓極短按也有一小段動作。 */
 const CLASS_SKILLS={
   builder:{name:"鐵壁",hold:"guard",minHold:150,cooldown:0,distance:0,phases:[16,48,58,76]},
-  mechanic:{name:"爆衝",cooldown:0,distance:150,phases:[12,35,62,76]},
+  mechanic:{name:"爆衝",cooldown:0,distance:200,phases:[12,35,62,76]},
   appraiser:{name:"聚氣",hold:"charge",minHold:120,cooldown:0,distance:0,rate:34,phases:[9,27,53,68]}
 };
 const BLINK_DISTANCE=320;
