@@ -1,6 +1,6 @@
 {
   "meta": {
-    "game": "月下網城",
+    "game": "雲城協奏曲",
     "version": 1,
     "note": "橫向 sprite sheet，幀由左至右排列；animations 的 start/end 為幀索引（含端點）。角色面朝右，腳底基準約在幀高 93/96（boss 124/128）。",
     "method": "AI 產圖（純洋紅底）色鍵去背切角色，動畫以挑幀+補間（位移/傾斜/腿部擺動/揮擊弧光/閃色/旋轉淡出）生成；mist/candle/heart 為程序化像素圖。"

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "game": "月下網城",
+    "game": "雲城協奏曲",
     "version": 1,
     "note": "特效 sprite：橫向 strip，幀由左至右；邏輯像素=顯示2px（半解析繪製最近鄰放大），硬邊 alpha 0/255，半透明感=Bayer 網點抖動；每表<=40色；origin 皆中心 (0.5,0.5)，光柱/門光建議 origin (0.5,1) 貼地。",
     "generator": "tools/fx_sprint.py",
