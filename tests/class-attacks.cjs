@@ -335,6 +335,8 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
             drawEdge.call(this, hit, shape);
             g.fillPoints = fill;
             drawn = pts.length ? { forward: Math.max(...pts.map(p => hit.face * (p.x - b.center.x))),
+              hitFront: hit.face * (shape.ring.cx - b.center.x) + shape.ring.rx,
+              rootGap: Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))),
               cy: shape.ring.cy, cx: shape.ring.cx, rx: shape.ring.rx, tip: shape.tip,
               ymin: Math.min(...pts.map(p => p.y)), ymax: Math.max(...pts.map(p => p.y)) } : null;
           };
@@ -350,29 +352,39 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           const probe = (stage, face, x) => {
             park();
             const hit = begin(stage, face, x);
-            let best = null;
+            let best = null, worstRoot = 0;
             for (let tt = hit.hitStart; tt <= hit.hitEnd + 9; tt += 8) {
               at(tt);
-              if (drawn && (!best || drawn.forward > best.forward)) best = { ...drawn };
+              if (drawn) worstRoot = Math.max(worstRoot, drawn.rootGap);
+              if (drawn && (!best || drawn.hitFront > best.hitFront)) best = { ...drawn };
             }
             at(hit.hitEnd + 60);
-            return { best, tipR: hit.tipR };
+            return { best, tipR: hit.tipR, worstRoot };
           };
+          const proto = Phaser.GameObjects.Graphics.prototype, circles = { n: 0 }, orig = {};
+          for (const name of ['strokeEllipse', 'strokeCircle', 'fillCircle', 'fillEllipse']) {
+            orig[name] = proto[name];
+            proto[name] = function (...a) { circles.n++; return orig[name].apply(this, a); };
+          }
+          const strokePoints = proto.strokePoints;
+          proto.strokePoints = function (pts, closed, ...a) { if (closed) circles.n++; return strokePoints.call(this, pts, closed, ...a); };
           const scenarios = [];
           for (const face of [1, -1]) {
             for (const [stage, v41] of ranges.entries()) {
               if (WEAPONS[job].stages[stage].boomerang) continue; /* 擲出的扳手另有測試 */
               const x = face > 0 ? 600 : 780;
-              const { best, tipR } = probe(stage, face, x);
+              circles.n = 0;
+              const { best, tipR, worstRoot } = probe(stage, face, x);
+              const circlesSeen = circles.n;
               const lunge = WEAPONS[job].stages[stage].lunge[0];
-              const rec = { face, stage, v41, front: best?.forward, lunge, tipReach: best ? face * (best.tip.x - x) + tipR : 0 };
+              const rec = { face, stage, v41, front: best?.hitFront, seen: best?.forward, lunge, tipReach: best ? face * (best.tip.x - x) + tipR : 0, circles: circlesSeen, worstRoot };
               if (!best) { scenarios.push(rec); continue; }
               const cy = best.cy;
               /* 外緣內 1px 必中、外緣外 1px 必不中 */
               for (const [name, delta] of [['inside', -1], ['outside', 1]]) {
                 park();
                 const hit = begin(stage, face, x);
-                place(edge, x + face * (best.forward + delta), cy, face);
+                place(edge, x + face * (best.hitFront + delta), cy, face);
                 at(hit.hitEnd + 60);
                 rec[name] = hit.hitSet.has(edge);
               }
@@ -381,13 +393,13 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
               let hit = begin(stage, face, x);
               place(near, x + face * 8, GROUND_Y - 50, face);
               place(behind, x - face * 58, GROUND_Y - 50, -face);
-              place(beyond, x + face * (best.forward + 1), cy, face);
+              place(beyond, x + face * (best.hitFront + 1), cy, face);
               at(hit.hitEnd + 60);
               rec.near = hit.hitSet.has(near); rec.behind = hit.hitSet.has(behind);
               /* 掉幀：整個出手窗被單一大步吃掉，仍命中且畫出一次 */
               park();
               hit = begin(stage, face, x);
-              place(edge, x + face * (best.forward - 1), cy, face);
+              place(edge, x + face * (best.hitFront - 1), cy, face);
               at(hit.hitStart - 1);
               step(250);
               rec.dropped = hit.hitSet.has(edge);
@@ -428,6 +440,9 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
         for (const r of result.scenarios) {
           const m = JSON.stringify(r);
           assert.ok(r.front > 0, '要畫出外緣 ' + m);
+          assert.ok(Math.abs(r.seen - r.front) <= 8, '可見最前端＝判定外緣（≤8px） ' + m);
+          assert.ok(r.worstRoot <= 8, '風痕根部接在該時刻的武器端 ' + m);
+          assert.equal(r.circles, 0, '揮空不得出現封閉圓圈或橢圓 ' + m);
           assert.equal(r.inside, true, '外緣內 1px 要命中 ' + m);
           assert.equal(r.outside, false, '外緣外 1px 不命中 ' + m);
           assert.ok(r.tipReach <= r.front + 2, '武器端不超出可見外緣 ' + m);
@@ -512,11 +527,16 @@ test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限�
       const t0 = begin(x, face);
       out['noObject' + face] = s.boomerang && !s.boomerang.released;
       const snap = [];
+      const proto = Phaser.GameObjects.Graphics.prototype, seen = { n: 0 };
+      const orig = { strokeCircle: proto.strokeCircle, strokeEllipse: proto.strokeEllipse, fillCircle: proto.fillCircle };
+      for (const k of Object.keys(orig)) proto[k] = function (...a) { seen.n++; return orig[k].apply(this, a); };
+      out['circles' + face] = seen;
       for (let tt = 0; tt <= 500; tt += 8) {
         at(t0 + tt);
         const bm = s.boomerang;
         snap.push({ tt, has: !!bm, x: bm?.pos ? face * (bm.pos.x - x) : null, drawn: !!bm?.fx && bm.fx.commandBuffer.length > 0 });
       }
+      Object.assign(proto, orig);
       out['snap' + face] = snap;
     }
     /* 命中：路徑中段與最遠端的敵人各被打兩次（去程、回程），共用一次暴擊骰 */
@@ -565,6 +585,7 @@ test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限�
   await page.close();
   for (const face of [1, -1]) {
     assert.ok(result['noObject' + face], '出手前扳手還在手上');
+    assert.equal(result['circles' + face].n, 0, '飛行扳手周圍不得有圓環框線');
     const snap = result['snap' + face];
     const at = tt => snap.find(f => f.tt >= tt);
     assert.ok(!at(80).has || at(80).x === null, '90ms 前尚未離手');

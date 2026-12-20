@@ -122,6 +122,7 @@ const OPTIONAL_PRECACHE = [
   "assets/hd41/hero-appraiser-m-charge.webp",
   "assets/hd41/hero-appraiser-f-charge.webp",
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
+  "assets/hd42/wrench.webp",
   "assets/hd42/hero-builder-m-run.webp",
   "assets/hd42/hero-builder-m-atk1.webp",
   "assets/hd42/hero-builder-m-atk2.webp",
