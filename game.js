@@ -2600,7 +2600,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.actionLift=0;this.lunge=null;this.boomerang=null;this.trail=null;this.meleeContact=null;this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
     this.actionFx=this.add.graphics().setDepth(11);
-    this.chargeFx=this.chargeText=this.chargeBounds=null;
+    this.chargeFx=this.chargeGlow=this.chargeColumn=this.starCastFx=this.starCastFront=this.chargeText=this.chargeBounds=null;
     if(this.cfg.jobKey==="appraiser"){
       const light="arcane-light";
       if(!this.textures.exists(light))this.textures.addCanvas(light,fbCanvas(1,128,128,ctx=>{
@@ -2616,6 +2616,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.chargeGlow=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
       this.chargeColumn=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
       this.starCastFx=this.add.graphics().setDepth(9).setBlendMode(add);
+      this.starCastFront=this.add.graphics().setDepth(11).setBlendMode(add);
       const curve=Phaser.Math.Interpolation.CatmullRom;
       const sample=heights=>Array.from({length:CHARGE_TONGUE_STEPS+1},(_,i)=>curve(heights,i/CHARGE_TONGUE_STEPS));
       this.chargeOuterY=sample(CHARGE_OUTER_HEIGHTS);this.chargeInnerY=sample(CHARGE_INNER_HEIGHTS);
@@ -3102,11 +3103,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     g.strokePath();
   }
-  astralFlare(g,x,y,w,h,color,alpha){
-    const a=w*.13,b=h*.13;
+  astralFlare(g,x,y,w,h,color,alpha,down=h){
+    const a=w*.13,b=Math.min(h,down)*.13;
     g.fillStyle(color,alpha).fillPoints([
       {x,y:y-h},{x:x+a,y:y-b},{x:x+w,y},{x:x+a,y:y+b},
-      {x,y:y+h},{x:x-a,y:y+b},{x:x-w,y},{x:x-a,y:y-b}
+      {x,y:y+down},{x:x-a,y:y+b},{x:x-w,y},{x:x-a,y:y-b}
     ],true);
   }
   /* 按住型職技的維持與結束：放開、跳躍、離地或受傷才解除。 */
@@ -3278,7 +3279,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.queuedDash=0;
     this.kbDashTap=this.kbMagicTap=BattleInput.dashTap=BattleInput.magicTap=false;
     this.actionFx?.clear();
-    this.clearChargeFx();this.starCastFx?.clear();
+    this.clearChargeFx();this.starCastFx?.clear();this.starCastFront?.clear();
     if(this.attacks?.some(hit=>hit.magic)){
       this.attacks=this.attacks.filter(hit=>{
         if(hit.magic)hit.fx?.destroy();
@@ -3950,7 +3951,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }else if(job==="mechanic"){
       this.shadowBlink(face);
     }else{
-      this.starCastFx.clear();
+      this.starCastFx.clear();this.starCastFront?.clear();
       this.attacks.push(...cast.stars);
     }
     this.tutAdvance(2);
@@ -4289,7 +4290,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   drawStarCast(cast,phase,progress){
-    const g=this.starCastFx.clear(),b=this.hero.body,reduced=this.fxReduced;
+    const g=this.starCastFx.clear(),front=this.starCastFront.clear(),b=this.hero.body,reduced=this.fxReduced;
     const spin=reduced?0:progress*1.7,glow=reduced?.72:Math.min(1,.3+progress);
     this.astralSeal(g,b.center.x,b.bottom+2,56+glow*19,.27,spin,glow);
     const targets=cast.stars.map(hit=>weaponAttackShape(hit,hit.hitStart));
@@ -4311,18 +4312,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const dx=(sx-v.displayOriginX)*v.scaleX*cast.face,dy=(sy-v.displayOriginY)*v.scaleY;
     const x=v.x+(v.texture.key===this.heroAttack2Sheet?dx*Math.cos(v.rotation)-dy*Math.sin(v.rotation):cast.face*30);
     const y=v.y+(v.texture.key===this.heroAttack2Sheet?dx*Math.sin(v.rotation)+dy*Math.cos(v.rotation):-60);
-    g.fillStyle(STAR_VIOLET,glow*.37).fillCircle(x,y,10+glow*7);
-    this.astralFlare(g,x,y,12+10*glow,16+14*glow,STAR_CORE,.85*glow);
+    front.fillStyle(STAR_VIOLET,glow*.37).fillCircle(x,y,10+glow*7);
+    this.astralFlare(front,x,y,12+10*glow,16+14*glow,STAR_CORE,.85*glow);
     if(phase===1){
-      g.lineStyle(5,STAR_VIOLET,.28*glow).lineBetween(x,y,middleX,portalY);
-      g.lineStyle(1,STAR_CORE,.76*glow).lineBetween(x,y,middleX,portalY);
-      this.astralFlare(g,middleX,portalY,20,16,STAR_GOLD,glow);
+      front.lineStyle(5,STAR_VIOLET,.28*glow).lineBetween(x,y,middleX,portalY);
+      front.lineStyle(1,STAR_CORE,.76*glow).lineBetween(x,y,middleX,portalY);
+      this.astralFlare(front,middleX,portalY,20,16,STAR_GOLD,glow);
     }
   }
   starGraphic(hit,shape){
     if(!hit.fx){
       const add=Phaser.BlendModes.ADD;
-      hit.glow=this.add.image(0,0,"arcane-light").setDepth(12).setBlendMode(add);
+      hit.glow=this.add.image(0,0,"arcane-light").setDepth(11.5).setBlendMode(add);
       hit.fx=this.add.graphics().setDepth(12).setBlendMode(add);
       hit.fx.once("destroy",()=>hit.glow.destroy());
     }
@@ -4372,12 +4373,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       g.lineStyle(5,color,energy*.24).strokeEllipse(0,0,width,width*.32);
       g.lineStyle(1,STAR_CORE,energy*.86).strokeEllipse(0,0,width,width*.32);
     }
-    const height=reduced?80:(last?213:155)*fade,width=Math.min(r,last?52:36)*(reduced?.65:fade);
-    hit.glow.setPosition(g.x,g.y-height*.36).setDisplaySize(width*2,height*1.4).setAlpha(energy);
-    g.fillStyle(STAR_VIOLET,energy*.27).fillTriangle(-width,0,width,0,0,-height);
-    g.fillStyle(STAR_GOLD,energy*.39).fillTriangle(-width*.42,0,width*.42,0,0,-height*.96);
-    this.astralFlare(g,0,-12,Math.min(r,last?57:41)*fade,(last?91:67)*fade,STAR_GOLD,energy*.74);
-    this.astralFlare(g,0,-10,width*.72,height*.31,STAR_CORE,energy);
+    const height=reduced?100:(last?245:185)*(.72+.28*fade),width=Math.min(r,last?48:34)*(reduced?.65:.7+.3*fade);
+    hit.glow.setPosition(g.x,g.y-height*.32).setDisplaySize(width*3.1,height*1.35).setAlpha(energy*.92);
+    /* 分段漸隱直柱光束（底略寬、向上微收羽化），避免直邊三角錐的生硬感 */
+    for(const [wScale,color,alpha] of [[1,STAR_VIOLET,.24],[.54,STAR_GOLD,.32],[.22,STAR_CORE,.46]]){
+      const segs=6;
+      for(let s=0;s<segs;s++){
+        const t0=s/segs,t1=(s+1)/segs;
+        const w0=width*wScale*(1-.34*t0**1.2),w1=width*wScale*(1-.34*t1**1.2);
+        const y0=-height*t0,y1=-height*t1;
+        g.fillStyle(color,energy*alpha*(1-t0*.92)).fillPoints([
+          {x:-w0,y:y0},{x:w0,y:y0},{x:w1,y:y1},{x:-w1,y:y1}
+        ],true);
+      }
+    }
+    const flareY=-10,down=10;
+    this.astralFlare(g,0,flareY,Math.min(r,last?56:40)*fade,(last?72:54)*fade,STAR_GOLD,energy*.76,down*fade);
+    this.astralFlare(g,0,flareY,width*.78,height*.24,STAR_CORE,energy*.95,Math.max(4,down*.7*fade));
     if(!reduced){
       for(let i=1;i<=(last?16:11);i++){
         const angle=i*2.39996,px=Math.cos(angle)*r*wave,py=-wave*(27+i*5)+Math.sin(angle)*p*31;
@@ -4390,7 +4402,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   clearAttacks(){
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
-    this.starCastFx?.clear();this.clearChargeFx();
+    this.starCastFx?.clear();this.starCastFront?.clear();this.clearChargeFx();
     this.attackSample=null;this.heroPath.length=0;
     this.clearBoomerang();this.endLunge();
     if(this.trail){this.trail.pts.length=0;this.trail.g.clear()} /* 死亡後 update 不再重畫，當場清掉 */
