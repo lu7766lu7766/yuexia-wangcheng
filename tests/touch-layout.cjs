@@ -412,6 +412,14 @@ test('命中區任何時候至少 44px：縮到 60%、按下只縮圓面；放�
   assert.deepEqual(await press(a.x - 18), [true, false], '靠近攻擊圓心');
   assert.deepEqual(await press(a.x - 10), [true, false], '攻擊鍵獨有的區域');
   assert.deepEqual(await press(a.x - 45), [false, true], '跳躍鍵獨有的區域');
+  /* 斜放：落點在跳躍鍵的方形外角（圓外）、攻擊鍵圓內，雖然離跳躍圓心較近，仍是攻擊 */
+  const px = Math.floor(a.x - 17.5), py = Math.floor(a.y - 17.5);
+  await p.evaluate(([x, y]) => TouchLayout.move('jump', x, y), [px - 17, py - 17]);
+  const k = await centerOf(p, '#tJump'), dj = Math.hypot(px - k.x, py - k.y), da = Math.hypot(px - a.x, py - a.y);
+  assert.ok(dj > 23 && dj < da && da < 29, JSON.stringify([dj, da]));
+  await p.mouse.move(px, py); await p.mouse.down();
+  const corner = await inputs(); await p.mouse.up();
+  assert.deepEqual(corner, [true, false], '方形外角不搶別顆鍵');
 });
 
 test('變身冷卻顯示與攻擊鍵相同的扇形遮罩，和缺魔（變灰＋紅框）分得開；魔法冷卻時 MP 數字在遮罩上層', {timeout: 120000}, async t => {

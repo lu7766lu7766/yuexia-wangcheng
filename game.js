@@ -1498,6 +1498,7 @@ document.querySelector(".skill-cluster")?.addEventListener("pointerdown",e=>{
     const r=el.getBoundingClientRect();
     if(!r.width||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)continue;
     const d=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
+    if(d>Math.min(r.width,r.height)/2)continue; /* 圓鍵的方形外角不搶別顆鍵 */
     if(d<bd){bd=d;best=el}}
   e.stopPropagation();skillDown.get(best)?.(e)});
 function bindTouch(id, prop) {
@@ -1534,13 +1535,15 @@ for(const [id,prop] of [["tDash","dashTap"],["tMagic","magicTap"]]){
    click 只處理鍵盤 Enter/Space（detail=0），避免 pointerdown 後 click 二次切換。 */
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const pointers=new Set();
-  resetTouchControls.push(()=>{pointers.clear();btn.classList.remove("pressed")});
+  resetTouchControls.push(()=>{
+    for(const id of pointers){try{if(btn.hasPointerCapture(id))btn.releasePointerCapture(id)}catch(_){}}
+    pointers.clear();btn.classList.remove("pressed")});
   skillDown.set(btn,e=>{
-    e.preventDefault();pointers.add(e.pointerId);
+    e.preventDefault();if(!keyGameActive())return;pointers.add(e.pointerId);
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     btn.classList.add("pressed");transform(btn.dataset.form);});
-  ["pointerup","pointercancel"].forEach(t=>btn.addEventListener(t,e=>{
-    e.preventDefault();pointers.delete(e.pointerId);
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,e=>{
+    e.preventDefault();if(!pointers.delete(e.pointerId))return;
     if(!pointers.size)btn.classList.remove("pressed");
     if(btn.blur)btn.blur();}));
   btn.addEventListener("click",e=>{if(e.detail===0)transform(btn.dataset.form)});
