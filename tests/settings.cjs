@@ -260,7 +260,10 @@ test('手機版：主選單齒輪就能進入調整，完成後回主選單並�
   assert.equal(await p.locator('#scr-game').isVisible(), false);
   assert.equal(await p.evaluate(() => document.body.classList.contains('layout-editing')), false);
   await p.reload();
-  assert.ok(await p.evaluate(() => TouchLayout.data.btn.atk.x < 0));
+  /* 存的是相對遊戲區的圓心比例：攻擊鍵被往左拖了 100px，圓心比例對得上 */
+  const saved = await p.evaluate(() => TouchLayout.data.btn.atk);
+  const vp = p.viewportSize();
+  assert.ok(Math.abs(saved.x * vp.width - (b.x + b.w / 2)) <= 2 && Math.abs(saved.y * vp.height - (b.y + b.h / 2)) <= 2, JSON.stringify([saved, b]));
 });
 
 test('電腦版沒有觸控鍵：設定裡的觸控版面按鈕停用', {timeout: 60000}, async t => {
