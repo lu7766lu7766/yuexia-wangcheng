@@ -17,36 +17,67 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
   assert.ok(sw.includes('cache.match("index.html?v='+current+'")'));
 });
 
-test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班存檔與靜音', {timeout:120000}, async t=>{
-  const root=path.resolve(__dirname,'..');
-  const mime={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
-    '.webmanifest':'application/manifest+json','.html':'text/html'};
-  const current=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "(\d+)"/)[1];
-  const old=String(+current-1);
-  let version=old,broken=false,edited=false;
+const root=path.resolve(__dirname,'..');
+const mime={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
+  '.webmanifest':'application/manifest+json','.html':'text/html'};
+const current=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "(\d+)"/)[1];
+
+async function serveGame(t,{missing=()=>false,transform=(_file,bytes)=>bytes}={}){
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost');
     const file=url.pathname==='/'?'index.html':url.pathname.slice(1);
     const name=path.join(root,file),ext=path.extname(file);
-    if(!mime[ext]||!fs.existsSync(name)||(broken&&file==='prologue.js')){
+    if(missing(file)||!mime[ext]||!fs.existsSync(name)){
       res.writeHead(404);res.end();return;
     }
-    let bytes=fs.readFileSync(name);
-    if(['sw.js','index.html','game.js'].includes(file)){
-      bytes=bytes.toString().replaceAll('?v='+current,'?v='+version)
-        .replace('const GAME_VERSION="'+current+'"','const GAME_VERSION="'+version+'"')
-        .replace('CACHE_PREFIX + "'+current+'"','CACHE_PREFIX + "'+version+'"');
-    }
-    if(edited&&file==='prologue.js')bytes=bytes.toString().replace('分隊（','課前活動（');
     res.writeHead(200,{'Content-Type':mime[ext],'Cache-Control':'no-store'});
-    res.end(bytes);
+    res.end(transform(file,fs.readFileSync(name)));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
+  return 'http://127.0.0.1:'+server.address().port+'/';
+}
+
+test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可離線載入', {timeout:120000}, async t=>{
+  const missing=new Set();
+  const base=await serveGame(t,{missing:file=>{
+    if(!file.startsWith('assets/hd41/'))return false;
+    missing.add(file);
+    return true;
+  }});
   const browser=await chromium.launch({channel:'chrome'});
   t.after(()=>browser.close());
   const ctx=await browser.newContext(),page=await ctx.newPage();
-  const base='http://127.0.0.1:'+server.address().port+'/';
+  await page.goto(base);
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
+  assert.deepEqual([...missing].sort(),[
+    'assets/hd41/hero-appraiser-f-charge.webp',
+    'assets/hd41/hero-appraiser-m-charge.webp'
+  ]);
+  assert.deepEqual(await page.evaluate(()=>caches.keys()),['yuexia-v'+current+'-core']);
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(()=>preloadState.done);
+  assert.equal(await page.evaluate(()=>GAME_VERSION),current);
+});
+
+test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班存檔與靜音', {timeout:120000}, async t=>{
+  const old=String(+current-1);
+  let version=old,broken=false,edited=false;
+  const base=await serveGame(t,{
+    missing:file=>broken&&file==='prologue.js',
+    transform:(file,bytes)=>{
+      if(['sw.js','index.html','game.js'].includes(file)){
+        return bytes.toString().replaceAll('?v='+current,'?v='+version)
+          .replace('const GAME_VERSION="'+current+'"','const GAME_VERSION="'+version+'"')
+          .replace('CACHE_PREFIX + "'+current+'"','CACHE_PREFIX + "'+version+'"');
+      }
+      return edited&&file==='prologue.js'?bytes.toString().replace('分隊（','課前活動（'):bytes;
+    }
+  });
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const ctx=await browser.newContext(),page=await ctx.newPage();
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller&&preloadState.done);
   assert.equal(await page.isVisible('#updateNotice'),false);
