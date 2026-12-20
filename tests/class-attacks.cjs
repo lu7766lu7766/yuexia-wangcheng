@@ -826,7 +826,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
         for (let i = 0; i < 60; i++) step(16);
       }
       /* 跳起來揮（身體傾斜）：鎚風在畫面上時，鎚頭判定不超出它的前緣 */
-      for (const dt of [1000 / 120, 1000 / 60, 1000 / 33, 31, 1000 / 30]) for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const delay of [0, 100, 200]) {
+      for (const dt of [1000 / 120, 1000 / 60, 1000 / 33, 31, 1000 / 30]) for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const delay of [0, 60, 120]) {
         for (let i = 0; i < 12; i++) step(dt);
         b.moves = true;
         const hit = begin(stage, face, 800), draw = s.drawMeleeEdge;
