@@ -1268,8 +1268,8 @@ const WEAPONS={
     dust＝上挑時鎚頭從地面帶起的塵團 [沿途位置, 離地高度, 半徑]，涵蓋前方地面的敵人。 */
  builder:{cd:780,tail:260,formRange:170,formKnock:240,stages:[
   {dur:580,startup:210,span:175,dmg:1.45,knock:280,lunge:[32,120,290],ring:{front:136,r:54,ry:24,cy:70},gust:{at:306,deg:-24,bend:-12},stop:35,kick:[3,0,80]},
-  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[38,150,320],ring:{front:152,r:56,ry:24,cy:45},gust:{at:291,deg:-38,bend:6},stop:50,kick:[0,5,110]},
-  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,130,330],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,rise:70,trail:232,deg:24,bend:34,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
+  {dur:640,startup:240,span:150,dmg:1.6,knock:330,lunge:[38,120,290],ring:{front:152,r:56,ry:24,cy:45},gust:{at:291,deg:-38,bend:6},stop:50,kick:[0,5,110]},
+  {dur:840,startup:240,span:170,dmg:2.25,knock:450,lunge:[50,80,245],ring:{front:178,r:66,ry:28,cy:85},gust:{at:242,rise:70,trail:232,deg:24,bend:34,dust:[[.2,9,8],[.36,17,10],[.5,11,8],[.62,27,11],[.74,17,8],[.84,40,11],[.92,28,8],[1,55,10]]},stop:70,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
   {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[46,0,75],ring:{front:140,r:30,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[54,0,80],ring:{front:150,r:32,ry:30,cy:50},stop:0,kick:[1.5,0,50]},
@@ -4299,11 +4299,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
 if(st.gust){
       /* 鎚頭掃到最前方的位置：氣流從這裡順切線甩出去，之後鎚頭繼續揮，氣流留在原路徑上散開 */
-      let at=st.gust.at,i=motion?this.motionFrameAt(motion,at):0;
-      const tipAt=k=>motion&&this.motionTip(motion,k,0,0,1,0);
-      if(st.gust.rise&&motion){
-        while(i<motion.n-1&&tipAt(i)&&tipAt(i).y>-st.gust.rise&&this.motionStarts(motion)[i+1]<tm.hitEnd-90)i++;
-        at=Math.max(at,this.motionStarts(motion)[i]+8);
+      /* 出風格跟著實際載入的動作資料（新圖或退回的舊圖）：出手窗內第一個鎚頭已掃到前方、且揚起夠高的格 */
+      const tipAt=k=>motion&&this.motionTip(motion,k,0,0,1,0),g=st.gust;
+      let at=g.at,i=motion?this.motionFrameAt(motion,at):0;
+      if(motion){
+        const starts=this.motionStarts(motion),cand=[];
+        for(let k=i;k<motion.n&&(k===i||starts[k]<tm.hitEnd-60);k++)if(tipAt(k))cand.push(k);
+        const far=Math.max(...cand.map(k=>tipAt(k).x)),front=cand.filter(k=>tipAt(k).x>=far*.8);
+        i=front.find(k=>!g.rise||-tipAt(k).y>=g.rise)??front[0]??i;
+        at=Math.max(at,starts[i]+(g.rise?8:0));
       }
       if(st.gust.trail)hit.trailFrom=now+st.gust.trail;
       const e=tipAt(i)||{x:78,y:-84};
@@ -4319,7 +4323,7 @@ if(st.gust){
     let ring=null,shape0=null;
     const gust=hit.gust,r=hit.ring,from=gust?hit.startedAt+gust.at:hit.hitStart,p=(tau-from)/(hit.hitEnd-from);
     if(gust){
-      if(p>=-1e-6&&tau<=hit.hitEnd+1e-6)shape0=this.gustShape(hit,Math.max(0,p),x,foot);
+      if(p>=-1e-6&&tau<=hit.hitEnd+1e-6)shape0=this.gustShape(hit,Phaser.Math.Clamp(p,0,1),x,foot);
     }else if(p>=0&&p<=1){
       const e=1-(1-Math.min(1,p/.65))**2;
       const rx=Phaser.Math.Linear(16,r.r,e);
@@ -4339,6 +4343,7 @@ if(st.gust){
   /* 戰士鎚風：從鎚頭最前位置順揮擊切線甩出的短弧氣流。中心線是一條緩彎曲線，
      圓頭的散開氣團＋三道長短不一、兩端收尖的弧紋＋小塵團；最前端正好是判定外緣。 */
   gustShape(hit,p,x,foot){
+    if(hit.gust.world)({x,foot}=hit.gust.world); /* 甩出去之後留在原地，不跟著人走 */
     const g=hit.gust,r=hit.ring,face=hit.face,e=1-(1-Math.min(1,p/.55))**2,rad=Math.PI/180;
     const E={x:x+face*g.fwd,y:foot+g.dy},full=Math.max(r.front-g.fwd,44),D=Phaser.Math.Linear(24,full,e);
     const k0=Math.tan(g.deg*rad),k1=(Math.tan((g.deg+g.bend)*rad)-k0)/2,H=Phaser.Math.Linear(8,r.ry,e);
@@ -4347,20 +4352,20 @@ if(st.gust){
     const half=s=>Phaser.Math.Linear(5,H,s**.8)*Math.sqrt(Math.max(0,1-Math.max(0,(s-.62)/.38)**2));
     const front=E.x+face*D,edge=hit.stopX===undefined?front:face>0?Math.min(front,hit.stopX):Math.max(front,hit.stopX);
     const clip=pts=>pts.map(q=>({x:face>0?Math.min(q.x,edge):Math.max(q.x,edge),y:Math.min(q.y,foot+2)}));
-    const ribbon=(s0,s1,w,off=0)=>{
-      const up=[],down=[],n=12;
+    const ribbon=(s0,s1,w,off=0,n=8)=>{
+      const up=[],down=[];
       for(let i=0;i<=n;i++){
         const s=s0+(s1-s0)*i/n,c=mid(s),q=nrm(s),o=off*half(s),h=w(s,i/n);
         up.push({x:c.x+q.x*(o-h),y:c.y+q.y*(o-h)});down.unshift({x:c.x+q.x*(o+h),y:c.y+q.y*(o+h)});
       }
       return clip([...up,...down]);
     };
-    const polys=[{kind:"cone",pts:ribbon(0,1,half)},{kind:"cone",pts:ribbon(.12,.86,s=>half(s)*.6)}];
+    const polys=[{kind:"cone",pts:ribbon(0,1,half,0,12)},{kind:"cone",pts:ribbon(.12,.86,s=>half(s)*.6)}];
     for(const [s0,s1,w,off] of [[.22,.74,2.2,-.62],[.16,.94,3.2,.02],[.34,.8,1.8,.6]])
       for(const [end,a] of [[1,.62],[.72,.35],[.45,.3]]) /* 三層由短到長疊起來：根部實、尾端淡 */
         polys.push({kind:"streak",a,pts:ribbon(s0,s0+(s1-s0)*end,(s,u)=>w*Math.sin(Math.PI*(.06+.88*u)),off)});
     const puff=(cx,cy,R,j)=>{
-      let pts=this.smoothLoop(j.map((k,i)=>{const a=i/j.length*Math.PI*2;return {x:cx+Math.cos(a)*R*k,y:cy+Math.sin(a)*R*k*.8}}),3);
+      let pts=this.smoothLoop(j.map((k,i)=>{const a=i/j.length*Math.PI*2;return {x:cx+Math.cos(a)*R*k,y:cy+Math.sin(a)*R*k*.8}}),2);
       const over=Math.max(...pts.map(q=>face*(q.x-front))); /* 整團往回推到前緣內，不切平 */
       if(over>0)pts=pts.map(q=>({x:q.x-face*over,y:q.y}));
       polys.push({kind:"puff",pts:clip(pts)});
@@ -4371,7 +4376,13 @@ if(st.gust){
     }
     for(const q of g.low)puff(E.x+face*D*q.t,foot-q.h*(.6+.4*e)-6*p,q.r*(.7+.5*e),q.j);
     const rx=Math.min(r.r,D/2);
-    return {ring:{cx:edge-face*rx,cy:mid(1).y,rx,ry:H,p},wind:{polys,front:edge}};
+    /* 貼牆時被切成一條線的部分沒有面積：不畫也不判定 */
+    const kept=polys.filter(q=>{
+      const xs=q.pts.map(v=>v.x),ys=q.pts.map(v=>v.y);
+      q.x0=Math.min(...xs);q.x1=Math.max(...xs);q.y0=Math.min(...ys);q.y1=Math.max(...ys);
+      return q.x1-q.x0>.5;
+    });
+    return {ring:{cx:edge-face*rx,cy:mid(1).y,rx,ry:H,p},wind:{polys:kept,front:edge}};
   }
   /* 封閉 Catmull-Rom：把控制點細分成圓滑輪廓 */
   smoothLoop(c,k){
@@ -4401,6 +4412,7 @@ if(st.gust){
     if(along(shape.prev,shape.tip,r))return true;
     if(along(shape.chest,shape.tip,12))return true;
     if(shape.wind)for(const poly of shape.wind.polys){
+      if(poly.x0!==undefined&&(poly.x1<rect.left||poly.x0>rect.right||poly.y1<rect.top||poly.y0>rect.bottom))continue;
       if(this.polyHitsRect(poly.pts,rect)){
         contact.x=Phaser.Math.Clamp(shape.wind.front,rect.left,rect.right);contact.y=Phaser.Math.Clamp(shape.ring.cy,rect.top,rect.bottom);
         return true;
@@ -4419,6 +4431,7 @@ if(st.gust){
       const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),now.x,now.foot,hit.face))||null;
       if(tip)this.trailAdd(hit,tip,time);
     }
+    if(hit.gust&&!hit.gust.world&&time>=hit.startedAt+hit.gust.at)hit.gust.world=at(hit.startedAt+hit.gust.at);
     const a=Math.max(t0,hit.hitStart),b=Math.min(time,hit.hitEnd);
     const shapes=[];
     if(time>=hit.hitStart&&b>=a&&(!previous||previous.time<=hit.hitEnd)){
@@ -4459,7 +4472,7 @@ if(st.gust){
       this.meleeEdge=shapes.at(-1);
     }
     /* 可見外緣＝判定外緣：氣壓區從出手窗一開始就畫出，掉幀跨過整段時仍補畫一張。 */
-    const show=time<=hit.hitEnd||!hit.fx;
+    const show=time<=hit.hitEnd||!hit.drawn; /* 出風前只有空圖層，不算畫過 */
     if(time>=hit.hitStart&&show){
       /* 整段出手窗被一個長幀跨過：補畫窗口中段的真實形狀（淡度不為 0），畫的與判定掃過的是同一份幾何 */
       const catchup=time>hit.hitEnd;
@@ -4468,7 +4481,7 @@ if(st.gust){
       const shape=(!catchup&&shapes.at(-1))||this.meleeShape(hit,tau,p.x,p.foot);
       if(catchup&&shape.ring){shape.catchup=true;shape.ring.p=Math.min(shape.ring.p,.5)}
       this.drawMeleeEdge(hit,shape);
-      hit.fxAt??=time;
+      if(shape.ring){hit.drawn=true;hit.fxAt??=time}
     }
     if(!show)hit.fx?.destroy();
     return show;
@@ -4533,7 +4546,7 @@ if(st.gust){
     if(last&&Math.hypot(last.x-tip.x,last.y-tip.y)<.5)return;
     const b=this.hero.body;
     /* 同時記住當下的肩膀位置：補點時繞肩膀走圓弧，揮過頭頂不會切成直線尖角 */
-    tr.pts.unshift({x:tip.x,y:tip.y,t:time,ox:b.center.x,oy:b.bottom-85});
+    tr.pts.unshift({x:tip.x,y:tip.y,t:time,ox:b.center.x,oy:b.bottom-85,stopX:hit.stopX,face:hit.face});
     tr.kind=hit.job;
   }
   makeTrail(){return {g:this.add.graphics().setDepth(9),pts:[],kind:"builder"}}
@@ -4553,11 +4566,12 @@ if(st.gust){
     });
     /* 鎚頭端最寬、往後漸細漸淡；沒有任何東西畫到鎚頭前面 */
     const width=i=>W*(1-.6*u[i]);
+    const clipX=(p,x)=>p.stopX===undefined?x:p.face>0?Math.min(x,p.stopX):Math.max(x,p.stopX); /* 不畫過柵欄與橋中線 */
     const band=(off,wid,color,alpha,tail)=>{
       for(let i=0;i<n-1;i++){
         const f0=Math.max(0,1-(u[i]+u[i+1])/2/tail);
         if(f0<=0)break;
-        const at=(k,side)=>{const o=off*width(k)+side*wid(k);return {x:pts[k].x+nm[k].x*o,y:pts[k].y+nm[k].y*o}};
+        const at=(k,side)=>{const o=off*width(k)+side*wid(k);return {x:clipX(pts[k],pts[k].x+nm[k].x*o),y:pts[k].y+nm[k].y*o}};
         g.fillStyle(color,alpha*f0**1.2).fillPoints([at(i,1),at(i+1,1),at(i+1,-1),at(i,-1)],true);
       }
     };
@@ -4580,7 +4594,7 @@ if(st.gust){
       if(Math.hypot(a.x-a.ox-(b.x-b.ox),a.y-a.oy-(b.y-b.oy))>=5)key.push(b);
     }
     if(key.length<2)return key;
-    const K=key.map(p=>({t:p.t,ox:p.ox,oy:p.oy,r:Math.hypot(p.x-p.ox,p.y-p.oy),a:Math.atan2(p.y-p.oy,p.x-p.ox)}));
+    const K=key.map(p=>({stopX:p.stopX,face:p.face,t:p.t,ox:p.ox,oy:p.oy,r:Math.hypot(p.x-p.ox,p.y-p.oy),a:Math.atan2(p.y-p.oy,p.x-p.ox)}));
     for(let i=1;i<K.length;i++)K[i].a=K[i-1].a+Phaser.Math.Angle.Wrap(K[i].a-K[i-1].a);
     const slope=f=>{
       const m=K.map((_,i)=>i<K.length-1?f(K[i+1])-f(K[i]):0);
@@ -4592,7 +4606,7 @@ if(st.gust){
       const herm=(v0,v1,m0,m1,t)=>v0+(v1-v0)*t*t*(3-2*t)+m0*t*(1-t)**2-m1*t*t*(1-t);
       for(let j=i?1:0;j<=n;j++){
         const t=j/n,a=herm(p.a,q.a,sa[i],sa[i+1],t),r=herm(p.r,q.r,sr[i],sr[i+1],t),L=Phaser.Math.Linear;
-        out.push({x:L(p.ox,q.ox,t)+Math.cos(a)*r,y:L(p.oy,q.oy,t)+Math.sin(a)*r,t:L(p.t,q.t,t)});
+        out.push({x:L(p.ox,q.ox,t)+Math.cos(a)*r,y:L(p.oy,q.oy,t)+Math.sin(a)*r,t:L(p.t,q.t,t),stopX:p.stopX,face:p.face});
       }
     }
     return out;

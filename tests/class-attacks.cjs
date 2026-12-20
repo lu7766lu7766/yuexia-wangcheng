@@ -743,6 +743,103 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
   }
 });
 
+test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原地、拖影不過柵欄、缺新圖也從前方出風', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const setup = () => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    let now = s.time.now;
+    s.invulnUntil = Infinity; s.fxHitstop = () => {};
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    const step = dt => phaserGame.step(now += dt, dt);
+    const at = time => { while (now < time - .01) step(Math.min(1000 / 60, time - now)); };
+    const begin = (stage, face, x, y = GROUND_Y) => {
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.jumpLaunchAt = 0;
+      s.hero.setPosition(x, y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+      s.startComboStage(stage);
+      return s.attacks.at(-1);
+    };
+    window.fxd = { s, b, step, at, begin };
+  };
+  for (const gender of ['男版', '女版']) {
+    const { page, errors } = await openJob(browser, 'builder', gender);
+    await page.evaluate(setup);
+    const r = await page.evaluate(() => {
+      const { s, b, step, at, begin } = fxd, out = { late: [], air: [], wall: [] };
+      for (const stage of [0, 1, 2]) {
+        /* 出手窗已開、氣流還沒出現時，一個長幀跨過整段 */
+        const hit = begin(stage, 1, 700);
+        at(hit.startedAt + hit.gust.at - 3);
+        const before = hit.fx?.commandBuffer.length || 0, opened = s.time.now >= hit.hitStart;
+        step(300);
+        out.late.push({ stage, opened, before, after: hit.fx?.active ? hit.fx.commandBuffer.length : 0 });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      /* 空中邊移動邊揮：甩出去的氣流留在世界座標原地 */
+      for (const face of [1, -1]) {
+        const hit = begin(2, face, 800, GROUND_Y - 120);
+        const roots = [], hero = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) {
+          if (h === hit && shape.ring) { const q = shape.wind.polys[0].pts, a = q[0], z = q.at(-1); roots.push([(a.x + z.x) / 2, (a.y + z.y) / 2]); hero.push(b.center.x); }
+          return draw.call(this, h, shape);
+        };
+        while (s.time.now < hit.hitEnd) { s.hero.setVelocityX(face * 240); step(1000 / 60); }
+        s.drawMeleeEdge = draw;
+        out.air.push({ face, n: roots.length, moved: Math.abs(hero.at(-1) - hero[0]),
+          drift: Math.max(...roots.map(p => Math.hypot(p[0] - roots[0][0], p[1] - roots[0][1]))) });
+        for (let i = 0; i < 60; i++) step(16);
+      }
+      /* 貼柵欄：拖影與鎚風都不得畫過去，被切成零面積的風痕也打不到另一側 */
+      const fence = s.fenceZone.body, fill = Phaser.GameObjects.Graphics.prototype.fillPoints;
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        const wall = face > 0 ? fence.left : fence.right;
+        const hit = begin(stage, face, wall - face * 24);
+        let over = -Infinity, n = 0, ghost = false;
+        Phaser.GameObjects.Graphics.prototype.fillPoints = function (pts, ...a) {
+          if (this === s.trail?.g || this === hit.fx) for (const p of pts) { n++; over = Math.max(over, face * (p.x - wall)); }
+          return fill.call(this, pts, ...a);
+        };
+        while (s.time.now < hit.hitEnd) {
+          step(1000 / 60);
+          const shape = s.meleeShape(hit, Math.min(s.time.now, hit.hitEnd), b.center.x, b.bottom);
+          for (const q of shape.wind?.polys || []) if (Math.max(...q.pts.map(p => p.x)) - Math.min(...q.pts.map(p => p.x)) <= .5) ghost = true;
+        }
+        Phaser.GameObjects.Graphics.prototype.fillPoints = fill;
+        out.wall.push({ face, stage, n, over, ghost, stop: hit.stopX === wall });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      return out;
+    });
+    await page.close();
+    for (const x of r.late) assert.ok(x.opened && x.before === 0 && x.after > 0, '掉幀仍要補畫鎚風 ' + gender + JSON.stringify(x));
+    for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
+    for (const x of r.wall) assert.ok(x.stop && x.n > 0 && x.over <= .01 && !x.ghost, '不畫過柵欄 ' + gender + JSON.stringify(x));
+    assert.deepEqual(errors, []);
+
+    /* 新圖載入失敗：退回舊圖，出風格要跟著舊圖的動作 */
+    const old = await browser.newPage({ serviceWorkers: 'block' });
+    await old.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (/hd42\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
+      return route.fulfill({ path: path.join(__dirname, '..', file) });
+    });
+    await old.goto('http://localhost');
+    await old.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob('builder'); pickGender(g); startGame(); }, gender);
+    await old.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+    await old.evaluate(setup);
+    const fb = await old.evaluate(() => [0, 1, 2].map(stage => {
+      const hit = fxd.begin(stage, 1, 700), m = hit.motion;
+      return { stage, old: m.n < 6, at: hit.gust.at, fwd: hit.gust.fwd, inWindow: hit.startedAt + hit.gust.at < hit.hitEnd - 50,
+        same: Math.abs(fxd.s.motionTip(m, fxd.s.motionFrameAt(m, hit.gust.at), 0, 0, 1, 0).x - hit.gust.fwd) < .01 };
+    }));
+    await old.close();
+    for (const x of fb) assert.ok(x.old && x.fwd > 30 && x.inWindow && x.same, '舊圖也從鎚頭前方出風 ' + gender + JSON.stringify(x));
+  }
+});
+
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
 const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1, 245.3] };
 
