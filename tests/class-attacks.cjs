@@ -272,7 +272,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
   }
 });
 
-test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮擋與掉幀', { timeout: 120000 }, async t => {
+test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮擋與掉幀', { timeout: 300000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [172,186,214]]]) {

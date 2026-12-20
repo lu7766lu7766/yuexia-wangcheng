@@ -2527,7 +2527,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
      this.boss.body.setOffset((this.boss.frame.width-76/bs)/2,this.boss.frame.height-150/bs);}
     this.boss.setData({ hp: 120, dead: false });
     this.boss.play("boss-idle");
-    this.bossHover=this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
+    this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     this.letters = this.physics.add.group();
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
       // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
@@ -3728,8 +3728,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const fence=this.fenceZone.body;
     if(x<fence.left)return [x<=bridgeLeft?0:bridgeRight, x<=bridgeLeft?bridgeLeft:fence.left];
     if(x<fence.right)return [x,x];
-    if(x>=x2)return [x2,WORLD_W];
-    return x>=x1?[x1,x2]:[fence.right,x1];
+    return [fence.right,WORLD_W];
   }
   launchQuake(face,b){
     this.clearQuake();
@@ -3786,8 +3785,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hitAttackTargets(hit,target=>{
       const body=target.body;
       const min=body?.left??target.x,max=body?.right??target.x;
+      const height=target===this.boss?130:95;
       return edges[0]<edges[1]&&max>edges[0]&&min<edges[1]&&
-        (body?.top??target.y-36)<=y&&(body?.bottom??target.y)>=y-95;
+        (body?.top??target.y-36)<=y&&(body?.bottom??target.y)>=y-height;
     });
     this.fxHitstop(60);
     this.fxShake(170,.0055);
@@ -4098,17 +4098,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const impact=hit.slash?"slash":hit.quake?"quake":null;
       if(target===this.boss)this.damageBoss(dmg,kd,crit,impact);
       else this.damageMob(target,dmg,kd,crit,hit.stage,hit.knock,impact);
-      if(hit.quake&&target.body.enable){
+      if(hit.quake&&target!==this.boss&&target.body.enable){
         target.setVelocityY(-310);
         if(!target.body.allowGravity){
           target.setData("quakeAir",true);
           target.body.setGravityY(550).setAllowGravity(true);
-          if(target===this.boss)this.bossHover.pause();
           this.time.delayedCall(350,()=>{
             if(!target.body)return;
             target.setData("quakeAir",false).setVelocityY(0);
             target.body.setAllowGravity(false).setGravityY(0);
-            if(target===this.boss&&!target.getData("dead"))this.bossHover.resume();
           });
         }
       }
@@ -4201,9 +4199,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
       this.drawHud();
     }else{
-      this.boss.setPosition(this.boss.x+face*7,this.boss.y); /* v31 不用body.reset免漂移 */
-      this.boss.body.setDragX(800);this.boss.setVelocityX(face*105);
-      this.time.delayedCall(260,()=>{if(this.boss.active){this.boss.setVelocityX(0);this.boss.body.setDragX(0)}});
+      if(impact!=="quake"){
+        this.boss.setPosition(this.boss.x+face*7,this.boss.y); /* v31 不用body.reset免漂移 */
+        this.boss.body.setDragX(800);this.boss.setVelocityX(face*105);
+        this.time.delayedCall(260,()=>{if(this.boss.active){this.boss.setVelocityX(0);this.boss.body.setDragX(0)}});
+      }
       this.boss.play("boss-hurt",true);
       this.time.delayedCall(320,()=>{
         if(this.boss.active&&!this.boss.getData("dead"))this.boss.play("boss-idle",true)});

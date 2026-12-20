@@ -1020,6 +1020,9 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       {x:3530,edge:[3450,3600],targets:[[3560,416],[3650,416]], hits:[1,0,0,0,0]},
       {x:3820,face:-1,edge:[3780,3900],targets:[[3803,416],[3745,416]], hits:[1,0,0,0,0]},
       {x:3880,edge:[3800,3932],targets:[[3907,416],[3985,416]], hits:[1,0,0,0,0]},
+      // 同一座高台下方的地面是連續的。前方仍可延伸至世界邊界。
+      {x:4140,edge:[4060,WORLD_W],targets:[[4280,416],[4080,416],[4375,416],[4280,155]], hits:[1,1,1,0,0]},
+      {x:4250,edge:[4170,WORLD_W],targets:[[4390,416],[4200,416],[4100,416],[4360,155]], hits:[1,1,0,0,0]},
       {x:4300,y:DEMO.platform.top,edge:[4220,4360],targets:[[4340,155],[4390,155],[4320,416]], hits:[1,0,0,0,0]},
     ];
     return landscape.map(({x,y=GROUND_Y,face=1,edge,targets,hits:expected},i)=>{
@@ -1043,16 +1046,18 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       const within=p=>p.x>=edge[0]&&p.x<=edge[1];
       const clipped=crack.paths.every(({points,start})=>points.every(within)&&start>=0)&&crack.pit.every(within);
       const pitWidth=Math.max(...crack.pit.map(p=>p.x))-Math.min(...crack.pit.map(p=>p.x));
+      const pathX=crack.paths.flatMap(({points})=>points.map(p=>p.x));
+      const extent=[Math.min(...pathX),Math.max(...pathX)];
       const hold=s.heroVisual.frame.name;
       frame(170);
       const recover=s.heroVisual.frame.name;
       const counts=mobs.map(m=>hits.get(m)||0);
       if(i===0)frame(1200); // 自然淡出
       else if(i===1)dispatchEvent(new Event('blur'));
-      else if(i===4)s.die();
+      else if(i===landscape.length-1)s.die();
       else resetBattleInput();
       return {spent,frames:[windup,swing,strike,hold,recover],early,pop,dark,clipped,pitWidth,
-        edges:crack.edges,edge,counts,expected,hitstop:impacts.at(-1),
+        edges:crack.edges,extent,edge,counts,expected,hitstop:impacts.at(-1),
         disposed:!crack.fx.active&&!crack.debris.active&&s.quake===null};
     });
   });
@@ -1062,10 +1067,76 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
     assert.deepEqual(scenario.frames,[4,5,6,6,7]);
     assert.deepEqual(scenario.early,Array(5).fill(1000));
     assert.deepEqual(scenario.edges,scenario.edge);
+    assert.deepEqual(scenario.extent,scenario.edge);
     assert.deepEqual(scenario.counts,scenario.expected,JSON.stringify(scenario));
     assert.equal(scenario.pop,-310);
     assert.equal(scenario.hitstop,60);
     assert.ok(scenario.dark&&scenario.clipped&&scenario.disposed);
+  }
+});
+
+test('地裂命中 Boss 懸停高低兩端各一次，懸停持續且不擊退', {timeout:90000}, async t=>{
+  const p=await game(t,false,'builder');
+  const result=await p.evaluate(()=>{
+    const {s,place,frame}=driver;
+    const boss=s.boss,body=boss.body;
+    const dt=1000/60;
+    s.tweens.getDelta=()=>dt;
+    s.fxHitstop=()=>{};
+    boss.setVisible(true).setData('hp',1000);
+    body.enable=true;
+    const hover=s.tweens.getTweensOf(boss)[0],damageBoss=s.damageBoss;
+    let hits=0;
+    s.damageBoss=(...args)=>{hits++;return damageBoss.apply(s,args)};
+    const x=boss.x;
+    place(x-200);
+    const baseline=Array.from({length:180},()=>{
+      frame(dt);
+      return body.bottom;
+    });
+    const top=Math.min(...baseline),bottom=Math.max(...baseline);
+    const hit=(holdAt)=>{
+      s.mana=100;s.magicReadyAt=0;
+      s.startMagic(1);
+      const cast=s.cast;
+      if(!cast)throw Error('地裂未開始');
+      const hp=boss.getData('hp'),hitsBefore=hits,positions=[boss.y];
+      frame(cast.release-s.time.now+1);
+      const first=boss.getData('hp'),at=body.bottom;
+      const hurt=boss.anims.currentAnim.key==='boss-hurt';
+      positions.push(boss.y);
+      for(let i=0;i<42;i++){
+        frame(dt);
+        positions.push(boss.y);
+      }
+      return {hp,first,after:boss.getData('hp'),hits:hits-hitsBefore,at,holdAt,hurt,hovering:hover.isPlaying(),
+        movedX:boss.x-x,vx:body.velocity.x,vy:body.velocity.y,gravity:body.allowGravity,
+        travel:Math.max(...positions)-Math.min(...positions),
+        maxStep:Math.max(...positions.slice(1).map((y,i)=>Math.abs(y-positions[i])))};
+    };
+    const ends=[top,bottom].map(edge=>{
+      for(let i=0;i<180&&Math.abs(body.bottom-edge)>.025;i++)frame(dt);
+      return hit(edge);
+    });
+    // 懸停資產或高度可變，另外覆蓋高於普通敵人 95px 判定的 Boss。
+    hover.pause();
+    const hoverHeight=119;
+    boss.setY(boss.y+GROUND_Y-hoverHeight-body.bottom);
+    body.updateFromGameObject();
+    const higher=hit(GROUND_Y-hoverHeight);
+    return {top,bottom,ground:GROUND_Y,ends,higher};
+  });
+  assert.ok(result.bottom-result.top>=10,JSON.stringify(result));
+  assert.ok(result.ground-result.top<=130,JSON.stringify(result));
+  for(const phase of [...result.ends,result.higher]){
+    assert.ok(Math.abs(phase.at-phase.holdAt)<.25,JSON.stringify(phase));
+    assert.ok(phase.first<phase.hp && phase.hurt,JSON.stringify(phase));
+    assert.equal(phase.hits,1);
+    assert.equal(phase.after,phase.first);
+    assert.deepEqual([phase.movedX,phase.vx,phase.vy,phase.gravity],[0,0,0,false]);
+  }
+  for(const phase of result.ends){
+    assert.ok(phase.hovering&&phase.travel>3&&phase.maxStep<.3,JSON.stringify(phase));
   }
 });
 
@@ -1172,7 +1243,8 @@ test('觸控拖出按鍵範圍仍持續鐵壁，pointercancel 清除短按保留
   await send('touchStart',[{x,y,id:1}]);
   assert.ok(await p.evaluate(()=>{driver.frame();return driver.s.dash?.hold==='guard'}));
   await send('touchCancel',[]);
-  assert.ok(await p.evaluate(()=>!driver.s.dash&&!BattleInput.dash));
+  await p.waitForFunction(()=>!BattleInput.dash);
+  assert.ok(await p.evaluate(()=>{driver.frame();return !driver.s.dash&&!BattleInput.dash}));
 });
 
 test('爆衝按住只衝一次，動作尾端再按可接下一次', {timeout:90000}, async t=>{
