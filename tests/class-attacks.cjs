@@ -337,7 +337,8 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
             drawn = pts.length ? { forward: Math.max(...pts.map(p => hit.face * (p.x - b.center.x))),
               hitFront: hit.face * (shape.ring.cx - b.center.x) + shape.ring.rx,
               /* 戰士鎚風第一次畫出時接在畫面上的鎚頭，之後留在原地；盜賊殘影一直接在武器端 */
-              rootGap: hit.gust && hit.rootSeen ? 0 : Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))),
+              rootGap: !hit.gust ? Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))) : hit.rootSeen ? 0 :
+                (q => Math.hypot((q[0].x + q.at(-1).x) / 2 - shape.tip.x, (q[0].y + q.at(-1).y) / 2 - shape.tip.y))(shape.wind.polys[0].pts),
               cy: shape.ring.cy, cx: shape.ring.cx, rx: shape.ring.rx, tip: shape.tip,
               ymin: Math.min(...pts.map(p => p.y)), ymax: Math.max(...pts.map(p => p.y)) } : null;
             if (pts.length) hit.rootSeen = true;
@@ -1206,14 +1207,16 @@ test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、�
     let maxX = -Infinity;
     for (let tt = 0; tt <= 520; tt += 4) { at(t1 + tt); if (s.boomerang?.pos) maxX = Math.max(maxX, s.boomerang.pos.x, s.boomerang.start?.x ?? -Infinity); }
     out.fence = { maxX, wall, behind: damage.some(d => d.m === 1), front: damage.some(d => d.m === 2) };
-    /* 3. 出手點＝實際握點，不是身體高度 */
-    park();
-    const t2 = begin(600, 1);
-    at(t2 + 100);
-    const bm = s.boomerang, m = bm.motion;
-    const rel = s.motionStarts(m)[m.events.release];
-    const hand = s.motionTip(m, m.events.release, b.center.x, b.bottom, 1, undefined, 'hand');
-    out.grip = { startY: bm.start.y, handY: hand.y, startX: bm.start.x, handX: hand.x, bodyY: b.bottom - 60, rel };
+    /* 3. 出手點＝離手那一幀畫面上的握點，不是身體高度（角色懸空，身體正在傾斜；各種更新率） */
+    out.grip = [];
+    for (const face of [1, -1]) for (const dt of [1000 / 120, 1000 / 60, 1000 / 30]) {
+      park();
+      begin(600, face);
+      for (let i = 0; i < 60 && !s.boomerang?.released; i++) step(dt);
+      const bm = s.boomerang, m = bm.motion, rot = s.heroVisual.rotation;
+      const hand = s.motionTip(m, m.events.release, b.center.x, b.bottom, face, rot, 'hand');
+      out.grip.push({ face, dt, rot, gap: Math.hypot(bm.start.x - hand.x, bm.start.y - hand.y), lift: Math.abs(hand.y - (b.bottom - 60)) });
+    }
     return out;
   });
   await page.close();
@@ -1224,8 +1227,7 @@ test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、�
   assert.ok(r.fence.maxX <= r.fence.wall - 1, '起點與飛行都在柵欄同側 ' + JSON.stringify(r.fence));
   assert.ok(!r.fence.behind, '牆後目標不受傷 ' + JSON.stringify(r.fence));
   assert.ok(r.fence.front, '牆前目標仍被打到 ' + JSON.stringify(r.fence));
-  assert.ok(Math.abs(r.grip.startY - r.grip.handY) < 2.5 && /* 測試角色懸空，量測晚一幀，傾斜補間已多走一步 */ Math.abs(r.grip.handY - r.grip.bodyY) > 5, '出手高度＝握點 ' + JSON.stringify(r.grip));
-  assert.ok(Math.abs(r.grip.startX - r.grip.handX) < 2.5, JSON.stringify(r.grip));
+  for (const g of r.grip) assert.ok(g.gap < 1 && g.lift > 5 && Math.abs(g.rot) > .05, '出手點＝離手當幀的握點 ' + JSON.stringify(g));
   assert.deepEqual(errors, []);
 });
 

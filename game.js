@@ -3269,6 +3269,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.syncHeroBody();
   }
   /* Phaser 已完成物理更新與動畫換幀，再將目前幀的支撐軸與腳底投影到世界座標。 */
+  /* 這一刻的身體傾斜。角色圖到這一幀最後才套用，武器端與握點要用同一個值，不能讀圖上一幀的旋轉。 */
+  heroTilt(){
+    const b=this.hero.body,grounded=b.blocked.down||b.touching.down;
+    return this.form==="人"&&grounded&&!this.dead?(this.actionLean||this.gait.lean||0):this.heroLean;
+  }
   syncHeroVisual(){
     const h=this.hero, v=this.heroVisual, frame=v.frame;
     if(frame!==this.heroVisualFrame){
@@ -3297,7 +3302,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const face=human&&time<this.atkPoseUntil?this.atkPoseFace:this.face;
     v.setFlipX(face<0);
     /* 貼地的素材幀已有傾斜姿勢。空中傾斜時以支撐點為旋轉中心。 */
-    const tilt=human&&grounded&&!this.dead?(this.actionLean||this.gait.lean||0):this.heroLean;
+    const tilt=this.heroTilt();
     v.setRotation(tilt);
     const shift=face*this.heroVisualShift*v.scaleX;
     v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt));
@@ -4301,7 +4306,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return i;
   }
   /* 第 i 格的武器端世界座標。與角色圖共用縮放、翻面、旋轉與原點：骨盆在 (x,foot)，素材 y 以虛擬地面線 footY 為 0。 */
-  motionTip(motion,i,x,foot,face,tilt=this.heroVisual?.rotation||0,field="tip"){
+  motionTip(motion,i,x,foot,face,tilt=this.heroTilt(),field="tip"){
     const t=motion[field]?.[i];
     if(!t)return null;
     const k=FORM_BODY["人"].display/(motion.statures?.[i]??motion.stature);
