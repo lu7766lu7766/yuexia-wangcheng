@@ -3172,15 +3172,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const t=reduced?0:age/1000, rise=reduced?1:Phaser.Math.Clamp(age/120,0,1);
     g.clear().setPosition(center,b.bottom+2).setAlpha(.32+.68*rise);
     front.setPosition(center,b.bottom+2).setAlpha(rise);
-    /* v44 聚氣：紫金奧術「爆氣」。三頻脈動（約 3.2／4.7／6 Hz，亮度 .58～1.0）疊一個 1.8 Hz 的短促亮峰，
-       底部魔法陣、半身光柱、尖銳氣焰與氣電弧同步呼嘯閃爍。減少動態效果時全部定格成靜態柔光（無閃爍、無電弧）。 */
+    /* v44 聚氣：紫金奧術「爆氣」。低頻脈動（1.2 Hz，1 秒 ≤2 個局部峰）疊柔和亮峰，
+       嚴格低於 WCAG 每秒 3 次強閃門檻。底部魔法陣、半身光柱、尖銳氣焰與低頻氣電弧同步呼吸閃爍。
+       減少動態效果時全部定格成靜態柔光（無閃爍、無電弧）。 */
     const fl=this.chargeFlicker(t,reduced),pulse=fl.glow;
     const colH=height*.68; /* 光柱涵蓋腳下到胸肩高度 */
     this.chargeGlow.setPosition(center,b.bottom+2).setDisplaySize(214,70).setAlpha(rise*pulse*.9).setVisible(true);
     this.chargeColumn.setPosition(center,b.bottom-height*.4).setDisplaySize(150,height*1.3)
       .setAlpha(rise*(.16+.24*pulse)).setVisible(true);
-    /* 半身光柱：由下往上逐段變淡的三層（紫、亮紫金、星白芯），向上微縮 */
-    const bands=12;
+    /* 半身光柱：由下往上逐段變淡的四層（紫、亮紫金、星白芯），向上微縮（6 段兼顧平滑與手機效能） */
+    const bands=6;
     for(const [color,wBot,wTop,reach,alpha] of [[0x9a55ec,50,34,1,.2],[0xc9a0ff,36,22,.86,.14],[0xffd9a0,22,12,.7,.09],[0xfff4e6,11,6,.5,.05]]){
       for(let i=0;i<bands;i++){
         const u0=i/bands,u1=(i+1)/bands,y0=-colH*reach*u0,y1=-colH*reach*u1;
@@ -3191,7 +3192,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 身前一層很淡的光幕（一般混色，不洗白剪影）：半身以下微微泛紫金，輪廓與臉部仍清楚 */
     for(let i=0;i<bands;i++){
       const u0=i/bands,u1=(i+1)/bands,y0=-colH*.8*u0,y1=-colH*.8*u1,w=Phaser.Math.Linear(40,26,u0);
-      front.fillStyle(i<4?0xdcc0ff:0xc9a6ff,.08*pulse*(1-u0)**1.5*rise).fillPoints([{x:-w,y:y0},{x:w,y:y0},{x:w*.9,y:y1},{x:-w*.9,y:y1}],true);
+      front.fillStyle(i<2?0xdcc0ff:0xc9a6ff,.08*pulse*(1-u0)**1.5*rise).fillPoints([{x:-w,y:y0},{x:w,y:y0},{x:w*.9,y:y1},{x:-w*.9,y:y1}],true);
     }
     this.astralSeal(g,0,0,76,.28,t*.9,Math.min(1,pulse*1.08),18);
     if(!reduced&&fl.peak>.05){
@@ -3223,8 +3224,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.drawChargeTongue(g,dir,22,6,(height+50)*1.06,16,dir*.9,0x8f4bff,.36*pulse,t,rise,hk*j);
       this.drawChargeTongue(g,dir,12,4,(height+50)*.86,8,dir*1.9,0xffe3a3,.26*pulse,t,rise,hk*j);
     }
-    /* 氣電弧：紫白／淡金折線，每約 70 ms 換位置，短閃即逝 */
-    const slot=Math.floor(t*14);
+    /* 氣電弧：紫白／淡金折線，每 400 ms 換位置（2.5 Hz < 3 Hz 光敏門檻），在時槽內自然淡入淡出 */
+    const arcHz=2.5,phaseArc=t*arcHz,slot=Math.floor(phaseArc),slotEnv=Math.sin(Math.PI*(phaseArc-slot));
     for(let k=0;k<4;k++){
       const seed=slot*5+k*17,r1=this.chargeRand(seed),r2=this.chargeRand(seed+1),r3=this.chargeRand(seed+2);
       if(r3<.18)continue; /* 偶爾少一道，節奏不呆板 */
@@ -3235,9 +3236,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         x+=(this.chargeRand(seed+10+i)-.45)*dir*16;y-=9+this.chargeRand(seed+20+i)*15;
         pts.push({x,y});
       }
-      const gold=k%2===1;
-      front.lineStyle(3.2,gold?0xffc65a:0xb98cff,.3*pulse*rise).strokePoints(pts,false);
-      front.lineStyle(1.7,gold?0xfff0c4:0xf3eaff,.95*pulse*rise).strokePoints(pts,false);
+      const gold=k%2===1,env=slotEnv*pulse*rise;
+      front.lineStyle(3.2,gold?0xffc65a:0xb98cff,.26*env).strokePoints(pts,false);
+      front.lineStyle(1.6,gold?0xfff0c4:0xf3eaff,.68*env).strokePoints(pts,false);
     }
     for(let i=0;i<17;i++){
       const p=(t*(.65+i%3*.16)+i/17)%1;
@@ -3254,13 +3255,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       g.lineStyle(2,0xe3cbff,.68*(1-p)).strokeEllipse(0,0,r*2,r*.56);
     }
   }
-  /* 聚氣閃爍：三個頻率的正弦疊加加一個短促亮峰；亮度 glow 限制在 .58～1，單次亮峰 1.8 Hz（遠低於每秒 3 次的光敏閃爍門檻）。 */
+  /* 聚氣閃爍：1.2 Hz 低頻脈動疊柔和亮峰（20 秒內任意 1 秒視窗最多 2 個局部峰值，嚴格低於 WCAG 每秒 3 次強閃門檻）。 */
   chargeFlicker(t,reduced){
     if(reduced)return {glow:.78,spike:1,peak:0};
     const w=2*Math.PI,s=(hz,ph)=>.5+.5*Math.sin(t*w*hz+ph);
-    const peak=Math.max(0,Math.sin(t*w*1.8))**8;
-    return {glow:Math.min(1,.58+.2*s(3.2,0)+.12*s(4.7,1.1)+.06*s(6,2.4)+.04*peak),
-      spike:.86+.1*s(4.7,.6)+.06*s(6,1.7)+.1*peak,peak};
+    const peak=Math.max(0,Math.sin(t*w*1.2+.3))**4;
+    return {glow:Math.min(1,.66+.22*s(1.2,0)+.12*peak),
+      spike:.86+.12*s(1.2,.6)+.1*peak,peak};
   }
   /* 決定性偽亂數（同一個時槽同一組形狀，換槽就換形狀；不用 Math.random，離開重進不留狀態） */
   chargeRand(n){
@@ -4498,7 +4499,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const b=this.hero.body,face=this.face,job=this.cfg.jobKey;
     const hit={melee:true,stage,hitSet:new Set(),originX:b.center.x,originY:b.center.y,face,dmgMul:tm.dmgMul,knock:st.knock,
       job,impact:job==="builder"?"hammer":"wrench",ring:st.ring,motion,startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd,
-      range:st.ring.front+st.lunge[0],tipR:job==="builder"?17:10,trailFrom:now+Math.max(0,tm.hitStart-100)};
+      range:st.ring.front+st.lunge[0],tipR:job==="builder"?17:10,trailFrom:now+tm.hitStart};
     const t=motion&&this.motionTip(motion,this.motionFrameAt(motion,tm.hitStart),0,0,1,0);
     hit.contactFwd=t?t.x:70;
     hit.contactDy=t?t.y:-84; /* 相對地面線，往上為負：氣壓環從武器端高度長出來，再收斂到固定高度 */
@@ -4515,7 +4516,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         i=front.find(k=>!g.rise||-tipAt(k).y>=g.rise)??front[0]??i;
         at=Math.max(at,starts[i]+(g.rise?8:0));
       }
-      if(st.gust.trail)hit.trailFrom=now+st.gust.trail;
+      if(st.gust.trail)hit.trailFrom=now+Math.max(tm.hitStart,st.gust.trail);
       const e=tipAt(i)||{x:78,y:-84};
       const jit=()=>Array.from({length:8},()=>.7+Math.random()*.5);
       hit.gust={...st.gust,at,fwd:e.x,dy:e.y,low:(st.gust.dust||[]).map(([t,h,r])=>({t,h,r,j:jit()})),puffs:[[.42,.55,8],[.5,-.55,9],[.62,.5,12],[.72,-.6,10],[.8,-.1,13],[.88,.5,9]].map(([t,off,r])=>({t,off,r,j:jit()}))};
@@ -4733,13 +4734,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v44 刺客第 1、2 段：貼身近戰「揮擊殘影」。沿扳手實際揮動方向，從扳手端畫一道短而柔的青藍弧形（兩端收尖的月牙），
      內側再一條更細的銀白弧線；弧線繞著肩膀向外微彎，末端剛好停在判定外緣（front）。不再畫兩道從手上射向遠方的斜長線／錐形。 */
   slashPolys(hit,shape,R,F,dist,clamp){
-    const face=hit.face,C=shape.chest,len=Math.max(4,dist);
-    const dir={x:(F.x-R.x)/len,y:(F.y-R.y)/len};
+    const face=hit.face,C=shape.chest,rawLen=Math.max(4,dist);
+    const dir={x:(F.x-R.x)/rawLen,y:(F.y-R.y)/rawLen};
+    const oldBehind=!hit.motion?.isNew&&(face*(R.x-C.x)<12||rawLen>75);
+    const len=oldBehind?Math.min(rawLen,58):rawLen;
+    const R0=oldBehind&&rawLen>len?{x:F.x-dir.x*len,y:F.y-dir.y*len}:R;
     let nx=-dir.y,ny=dir.x;
-    const mx=(R.x+F.x)/2-C.x,my=(R.y+F.y)/2-C.y;
+    const mx=(R0.x+F.x)/2-C.x,my=(R0.y+F.y)/2-C.y;
     if(nx*mx+ny*my<0){nx=-nx;ny=-ny} /* 弧線朝遠離肩膀的一側微彎 */
     const arc=(bulge,half,from)=>{
-      const Q={x:(R.x+F.x)/2+nx*bulge,y:(R.y+F.y)/2+ny*bulge},A={x:Phaser.Math.Linear(R.x,F.x,from),y:Phaser.Math.Linear(R.y,F.y,from)};
+      const Q={x:(R0.x+F.x)/2+nx*bulge,y:(R0.y+F.y)/2+ny*bulge},A={x:Phaser.Math.Linear(R0.x,F.x,from),y:Phaser.Math.Linear(R0.y,F.y,from)};
       const P0={x:A.x+nx*bulge*from*.6,y:A.y+ny*bulge*from*.6},pts=[],steps=8,L=[],Rr=[];
       for(let i=0;i<=steps;i++){
         const u=i/steps,v=1-u;

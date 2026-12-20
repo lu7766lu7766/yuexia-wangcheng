@@ -411,13 +411,18 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
               rec.shown = !!hit.fx && hit.fx.commandBuffer.length > 0;
               step();
               rec.disposed = !hit.fx.active;
-              /* 同一個目標只吃一次 */
+              /* 同一個目標只吃一次（同時驗證扣血函式只觸發一次） */
               park();
+              let dmgCalls = 0;
+              const origDmg = s.damageMob;
+              s.damageMob = function (t, ...a) { if (t === edge) dmgCalls++; return origDmg.call(this, t, ...a); };
               hit = begin(stage, face, x);
               /* v44 原地出招：改放在正前方 40px 的地面敵人高度（原本取外緣最遠點的高度 cy，戰士第 3 段上挑時 cy=85 是空中，前踏 50px 才掃得到） */
               place(edge, x + face * 40, GROUND_Y - 60, face);
               at(hit.hitEnd + 60);
-              rec.once = hit.hitSet.size === 1;
+              s.damageMob = origDmg;
+              rec.once = hit.hitSet.size === 1 && dmgCalls === 1;
+              rec.trailInWindow = hit.trailFrom >= hit.hitStart;
               /* 前踏：實際位移要跟資料一致（範圍內累積，不被加減速吃掉） */
               park();
               s.clearAttacks();
@@ -454,6 +459,7 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           assert.ok(r.tipReach <= r.front + 2, '武器端不超出可見外緣 ' + m);
           assert.ok(r.near && !r.behind, m);
           assert.ok(r.dropped && r.shown && r.disposed && r.once, m);
+          assert.equal(r.trailInWindow, true, '拖影不早於命中窗 ' + m);
           assert.ok(r.lunge + r.seen >= r.v41, '畫面上的風痕前緣加前踏不得短於 v41 ' + m);
           assert.ok(r.lungeMoved >= r.lunge * .8 && r.lungeMoved <= r.lunge + 6, '前踏位移 ' + m);
           if (r.lunge === 0) assert.ok(Math.abs(r.lungeMoved) <= 1, 'v44 原地出招：三連擊 X 位移 0 px ' + m);
@@ -892,10 +898,10 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
         same: Math.abs(fxd.s.motionTip(m, fxd.s.motionFrameAt(m, hit.gust.at), 0, 0, 1, 0).x - hit.gust.fwd) < .01 };
     }));
     const note = await old.evaluate(() => ({ missing: battleScene.missing.filter(k => k.startsWith('hero42-')).length, text: $('battleMsg').textContent }));
-    /* 揮到一半死亡：拖影當場清掉，不留在畫面上 */
+    /* 揮到一半死亡：拖影當場清掉，不留在畫面上（舊圖 atk1 第 2 格停 85 ms，過 95 ms 才有兩點形成拖影） */
     const trail = await old.evaluate(() => {
       const { s, begin, step } = fxd, hit = begin(0, 1, 800);
-      while (s.time.now < hit.hitStart + 40) step(1000 / 60);
+      while (s.time.now < hit.hitStart + 95) step(1000 / 60);
       const before = s.trail.g.commandBuffer.length;
       s.die(); step(1000 / 60);
       return { before, after: s.trail.g.commandBuffer.length };
