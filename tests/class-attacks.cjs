@@ -340,6 +340,13 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
             for (const [stage,range] of ranges.entries()) {
               const x = face > 0 ? 600 : 780;
               const hit = begin(stage,face,x);
+              const render=slashSamples(hit,0,1,SLASH_RENDER_STEPS);
+              let renderError=0;
+              for(let i=1;i<render.length;i++){
+                const [a,c]=[slashPoint(hit,render[i-1]),slashPoint(hit,render[i])];
+                const mid=slashPoint(hit,(render[i-1]+render[i])/2);
+                renderError=Math.max(renderError,Math.hypot(mid.x-(a.x+c.x)/2,mid.y-(a.y+c.y)/2));
+              }
               const y = b.bottom - SLASH_CENTER;
               place(edge,x+face*range,y-16,face);
               place(beyond,x+face*(range+.5),y-16,face);
@@ -361,7 +368,7 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
               step(hit.hitEnd-now+1);
               const expired = !hit.fx.active;
               const once = hps.every((hp,i)=> !damage[i] || hp===enemies[i].getData('hp'));
-              scenarios.push({clean,peak,radius,direction,damage,anchored,expired,once,range,face});
+              scenarios.push({clean,peak,radius,renderError,direction,damage,anchored,expired,once,range,face});
               const skip = begin(stage,face,x);
               place(edge,x+face*range,y-16,face);
               step(skip.hitStart-1-now);
@@ -384,7 +391,7 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
           if ('dropped' in trial) assert.deepEqual(trial, {dropped:true,shown:true,disposed:true});
           else {
             assert.equal(trial.peak,trial.range,JSON.stringify(trial));
-            assert.ok(Math.abs(trial.radius-trial.range)<.001,JSON.stringify(trial));
+            assert.ok(Math.abs(trial.radius-trial.range)<.001 && trial.renderError<2,JSON.stringify(trial));
             assert.equal(trial.direction,trial.face < 0);
             assert.deepEqual(trial.damage,[true,false,true,false,false],JSON.stringify(trial));
             assert.ok(trial.clean && trial.anchored && trial.expired && trial.once,JSON.stringify(trial));
