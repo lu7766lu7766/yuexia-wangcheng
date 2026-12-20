@@ -864,7 +864,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     for (const x of r.warm) assert.ok(x.first > 5 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
     for (const x of r.long) assert.ok(x.hit && x.anchor >= x.lunge - 3, '長幀不縮短觸及 ' + gender + JSON.stringify(x));
     for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
-    for (const x of r.tilt) assert.ok(x.over <= 2, '鎚頭判定不超出鎚風前緣 ' + gender + JSON.stringify(x));
+    for (const x of r.tilt) assert.ok(Number.isFinite(x.over) && x.over <= 2, '鎚頭判定不超出鎚風前緣 ' + gender + JSON.stringify(x));
     assert.ok(r.tilt.some(x => x.lean > .05), '要涵蓋身體傾斜的情況');
     for (const x of r.wall) assert.ok(x.stop && x.n > 0 && x.over <= .01 && !x.ghost, '不畫過柵欄 ' + gender + JSON.stringify(x));
     assert.deepEqual(errors, []);
