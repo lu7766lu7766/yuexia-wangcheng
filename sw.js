@@ -1,17 +1,17 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "40";
+const CACHE_VERSION = CACHE_PREFIX + "41";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=40",
-  "style.css?v=40",
-  "prologue.js?v=40",
-  "game.js?v=40",
-  "pwa.js?v=40",
-  "manifest.webmanifest?v=40",
-  "assets/phaser.min.js?v=40",
+  "index.html?v=41",
+  "style.css?v=41",
+  "prologue.js?v=41",
+  "game.js?v=41",
+  "pwa.js?v=41",
+  "manifest.webmanifest?v=41",
+  "assets/phaser.min.js?v=41",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -118,6 +118,11 @@ const PRECACHE = [
   "assets/ui/apple-touch-icon.png"
 ];
 
+const OPTIONAL_PRECACHE = [
+  "assets/hd41/hero-appraiser-m-charge.webp",
+  "assets/hd41/hero-appraiser-f-charge.webp"
+];
+
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
@@ -130,6 +135,8 @@ self.addEventListener("install", (event) => {
       await caches.delete(CORE_CACHE);
       throw failure.reason;
     }
+    // 聚氣有內建替代姿勢，缺圖時仍可安裝這一版。
+    await Promise.allSettled(OPTIONAL_PRECACHE.map(url=>cache.add(new Request(url,{cache:"reload"}))));
     await self.skipWaiting();
   })());
 });
@@ -161,7 +168,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=40")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=41")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

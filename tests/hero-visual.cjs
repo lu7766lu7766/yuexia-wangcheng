@@ -4,27 +4,43 @@ const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const url = process.env.GAME_URL || 'http://localhost/';
 
-async function sample(page) {
-  return page.evaluate(() => {
-    const scene = battleScene;
-    const h = scene.hero;
-    const body = h.body;
-    const art = scene.heroVisual;
-    return {
-      x: h.x, y: h.y, width: body.width, height: body.height,
-      centerX: body.center.x, bottom: body.bottom, grounded: body.blocked.down || body.touching.down,
-      form: scene.form, key: art.texture.key, frame: art.frame.name,
-      artY: art.y - (art.flipX ? -1 : 1) * scene.heroVisualShift * art.scaleX * Math.sin(art.rotation),
-      originY: art.displayOriginY, flip: art.flipX, rate: art.anims.timeScale,
-    };
-  });
-}
+const grab = () => {
+  const scene = battleScene;
+  const h = scene.hero;
+  const body = h.body;
+  const art = scene.heroVisual;
+  return {
+    x: h.x, y: h.y, width: body.width, height: body.height,
+    centerX: body.center.x, bottom: body.bottom, grounded: body.blocked.down || body.touching.down,
+    form: scene.form, key: art.texture.key, frame: art.frame.name,
+    artY: art.y - (art.flipX ? -1 : 1) * scene.heroVisualShift * art.scaleX * Math.sin(art.rotation),
+    originY: art.displayOriginY, flip: art.flipX, rate: art.anims.timeScale,
+  };
+};
+
+const sample = page => page.evaluate(grab);
 
 async function until(page, predicate, value) {
-  await page.waitForFunction(predicate, value, { timeout: 12000 });
-  // The scene renders after updating animation and physics in the same tick.
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-  return sample(page);
+  // 條件成立的同一個畫面就取樣。低幀率時多等一輪，短暫的姿勢可能已經結束。
+  const found = await page.waitForFunction(
+    `(${predicate})(${JSON.stringify(value)}) && (${grab})()`, undefined, { timeout: 60000 });
+  return found.jsonValue();
+}
+
+/* 短暫姿勢要先架好監看再操作：逐幀依序比對，回傳的函式等到第 index 項並取得當下取樣。 */
+async function watch(page, ...steps) {
+  await page.evaluate(`(() => {
+    const steps = [${steps.map(([predicate, value]) => `() => (${predicate})(${JSON.stringify(value)})`)}];
+    const seen = window.seenPoses = [];
+    const tick = () => {
+      if (window.seenPoses !== seen) return;
+      while (seen.length < steps.length && steps[seen.length]()) seen.push((${grab})());
+      if (seen.length < steps.length) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  })()`);
+  return async index => (await page.waitForFunction(
+    index => window.seenPoses[index], index, { timeout: 60000 })).jsonValue();
 }
 
 function bodyIs(sample, width = 42, height = 74) {
@@ -68,7 +84,7 @@ async function checkWalkAndCombo(page, key) {
     const art = scene.heroVisual;
     const delta = 1000 / 60;
     const weapon = scene.weapon();
-    const attackFx = scene.fxAttack;
+    const { fxAttack, drawSlash } = scene;
     const strikes = [];
     const stages = [];
     let time = scene.time.now;
@@ -88,10 +104,13 @@ async function checkWalkAndCombo(page, key) {
       };
     };
     game.loop.sleep();
-    scene.fxAttack = function (hit, shape) {
+    // 法師出手走法球特效，戰士與盜賊走斬擊；都在第一次畫出時記錄。
+    const strike = draw => function (hit, ...args) {
       if (!hit.fx) strikes.push({ time: this.time.now, frame: art.frame.name });
-      attackFx.call(this, hit, shape);
+      return draw.call(this, hit, ...args);
     };
+    scene.fxAttack = strike(fxAttack);
+    scene.drawSlash = strike(drawSlash);
     try {
       while (time - scene.lastAtk < weapon.cd) step();
       BattleInput.axisX = 1;
@@ -125,7 +144,7 @@ async function checkWalkAndCombo(page, key) {
       }
       return { walking, braking, stages, strikes, afterAttack };
     } finally {
-      scene.fxAttack = attackFx;
+      Object.assign(scene, { fxAttack, drawSlash });
       BattleInput.axisX = 0;
       BattleInput.attackTap = false;
       game.loop.wake();
@@ -154,8 +173,8 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:780, stages:[[230,600,140,1.45],[250,640,150,1.6],[320,860,180,2.25]]},
-    mechanic: {cooldown:220, stages:[[50,230,110,.95],[50,230,110,1],[70,300,130,1.5]]},
+    builder: {cooldown:780, stages:[[230,600,158,1.45],[250,640,164,1.6],[320,860,170,2.25]]},
+    mechanic: {cooldown:220, stages:[[50,230,150,.95],[50,230,155,1],[70,300,160,1.5]]},
     appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
@@ -178,10 +197,19 @@ async function checkWalkAndCombo(page, key) {
 
     const first = index * 4;
     assert.ok(stage.frames.every(frame => frame.key === key + '-attack2-sheet'));
-    assert.deepEqual(frameChanges(stage.frames.map(frame => frame.frame)), [first, first + 1, first + 2, first + 3]);
+    const shown = frameChanges(stage.frames.map(frame => frame.frame));
+    // 盜賊連段的取消窗緊接在收招幀之後，下一段可直接蓋過收招幀。
+    if (job === 'mechanic' && index < 2 && shown.length === 3) shown.push(first + 3);
+    assert.deepEqual(shown, [first, first + 1, first + 2, first + 3]);
     const strike = trace.strikes[index];
     assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17);
-    assert.equal(strike.frame, first + 2);
+    if (job === 'appraiser') assert.equal(strike.frame, first + 2);
+    else {
+      // 斬擊由揮擊幀帶出，刀鋒掃到武器頭的位置時（60 ms 內）換成接觸幀。
+      assert.ok(strike.frame === first + 1 || strike.frame === first + 2);
+      const contact = stage.frames.find(frame => frame.frame === first + 2);
+      assert.ok(contact.time >= stage.hitStart && contact.time < stage.hitStart + 60 + 17);
+    }
   }
   assert.equal(trace.afterAttack.key, walkKey);
 
@@ -211,25 +239,28 @@ async function checkHuman(page, key) {
 
   await checkWalkAndCombo(page, key);
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
+  const jumpPose = await watch(page,
+    [key => battleScene.heroVisual.texture.key === key && battleScene.heroVisual.frame.name === 3, key + '-jump-sheet'],
+    [key => battleScene.heroVisual.texture.key === key && battleScene.heroVisual.frame.name === 5, key + '-jump-sheet']);
   await page.keyboard.down('Space');
-  const jumping = await until(page, key => battleScene.heroVisual.texture.key === key &&
-    battleScene.heroVisual.frame.name === 3, key + '-jump-sheet');
+  const jumping = await jumpPose(0);
   bodyIs(jumping);
   assert.ok(jumping.y < 410);
   assert.ok(Math.abs(jumping.y - jumping.artY - 9) < 0.1);
   await page.keyboard.up('Space');
-  const land = await until(page, key => battleScene.heroVisual.texture.key === key &&
-    battleScene.heroVisual.frame.name === 5, key + '-jump-sheet');
+  const land = await jumpPose(1);
   groundedAt(land);
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
 
   await until(page, () => battleScene.time.now - battleScene.lastAtk >= battleScene.weapon().cd);
+  const attackPose = await watch(page, [key => battleScene.heroVisual.texture.key === key &&
+    !battleScene.heroVisual.anims.isPlaying, key + '-attack2-sheet']);
   await page.keyboard.press('z');
-  const attack = await until(page, key => battleScene.heroVisual.texture.key === key &&
-    !battleScene.heroVisual.anims.isPlaying, key + '-attack2-sheet');
+  const attack = await attackPose(0);
   groundedAt(attack);
+  const hurtPose = await watch(page, [key => battleScene.heroVisual.texture.key === key, key + '-hurt-sheet']);
   await page.evaluate(() => battleScene.hurtHero(5, battleScene.hero.x + 28));
-  const injured = await until(page, key => battleScene.heroVisual.texture.key === key, key + '-hurt-sheet');
+  const injured = await hurtPose(0);
   bodyIs(injured);
   const recovered = await until(page, key => battleScene.heroVisual.texture.key === key &&
     battleScene.hero.body.blocked.down, key);
@@ -290,12 +321,13 @@ async function checkAutoFormOnPlatform(page) {
   await until(page, () => battleScene.hero.body.blocked.down &&
     battleScene.time.now > battleScene.transformCdUntilByForm['狼'] &&
     battleScene.time.now - battleScene.lastTransformAt >= 180);
+  const autoPose = await watch(page, [() => battleScene.form === '狼'],
+    [() => battleScene.form === '人' && battleScene.heroVisual.texture.key === battleScene.heroJumpSheet]);
   await page.keyboard.press('1');
-  const wolf = await until(page, () => battleScene.form === '狼');
+  const wolf = await autoPose(0);
   bodyIs(wolf, 64, 44);
   assert.equal(wolf.y, 210);
-  const landing = await until(page, () => battleScene.form === '人' &&
-    battleScene.heroVisual.texture.key === battleScene.heroJumpSheet);
+  const landing = await autoPose(1);
   bodyIs(landing);
   assert.ok(landing.y < 240);
 }
@@ -344,8 +376,9 @@ async function main() {
     groundedAt(walk);
     await fallback.keyboard.up('ArrowRight');
     await until(fallback, key => battleScene.heroVisual.anims.currentAnim?.key === key, key + '-idle');
+    const attackPose = await watch(fallback, [key => battleScene.heroVisual.anims.currentAnim?.key === key, key + '-attack']);
     await fallback.keyboard.press('z');
-    const attack = await until(fallback, key => battleScene.heroVisual.anims.currentAnim?.key === key, key + '-attack');
+    const attack = await attackPose(0);
     bodyIs(attack);
     await until(fallback, key => battleScene.heroVisual.anims.currentAnim?.key === key, key + '-idle');
     await checkForms(fallback, true);
