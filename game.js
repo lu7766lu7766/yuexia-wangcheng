@@ -4329,7 +4329,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return {x:-dy/l,y:dx/l};
     };
     const edge=(i,k)=>{const nm=norm(i),w=width(i)*k/2;return [{x:pts[i].x+nm.x*w,y:pts[i].y+nm.y*w},{x:pts[i].x-nm.x*w,y:pts[i].y-nm.y*w}]};
-    const layers=builder?[[1.25,.18,0x3b3835],[1,.38,0x6e6860]]:[[1,.42,0x7a8288]];
+    const layers=builder?[[1.25,.26,0x3b3835],[1,.52,0x6e6860]]:[[1,.5,0x7a8288]];
     for(const [k,alpha,color] of layers)for(let i=0;i<n-1;i++){
       const [a1,a2]=edge(i,k),[b1,b2]=edge(i+1,k),fade=(1-(u(i)+u(i+1))/2)**1.2;
       g.fillStyle(color,alpha*fade).fillPoints([a1,b1,b2,a2],true);
