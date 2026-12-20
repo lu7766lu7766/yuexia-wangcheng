@@ -169,8 +169,8 @@ test('手機版：遊戲中可拖曳每顆觸控鍵、調大小與透明度，�
   assert.ok(edge.x >= 0 && edge.y >= 0 && edge.x + edge.w <= vp.width && edge.y + edge.h <= vp.height, JSON.stringify(edge));
   // 透明度
   await p.locator('#layoutAlpha').fill('60');
-  assert.equal(await p.evaluate(() => document.querySelector('#tAtk').style.opacity), '0.6');
-  assert.equal(await p.evaluate(() => document.querySelector('#tJump').style.opacity), '', '其他鍵不受影響');
+  assert.equal(await p.evaluate(() => document.querySelector('#tAtk').style.getPropertyValue('--ctl-o')), '0.6');
+  assert.equal(await p.evaluate(() => document.querySelector('#tJump').style.getPropertyValue('--ctl-o')), '', '其他鍵不受影響');
   // 方向鍵微調
   await p.evaluate(() => document.activeElement.blur());
   const k0 = await rect(p, '#tAtk');
@@ -363,9 +363,11 @@ test('清除主鍵後重新整理，副鍵留在原格；設定中的整體透�
   await p.locator('input[name="joyMode"][value="fixed"]').check();
   assert.equal(await p.locator('#layoutResetBtn').isDisabled(), false);
   await p.locator('#setAlpha').fill('50');
-  assert.equal(await p.evaluate(() => document.querySelector('.touch').style.opacity), '0.5');
-  await p.click('#layoutResetBtn');
+  /* 整體透明度不再套在父層 .touch 的 opacity，而是變數，由每顆鍵自己乘上去 */
+  assert.equal(await p.evaluate(() => document.querySelector('.touch').style.getPropertyValue('--all-o')), '0.5');
   assert.equal(await p.evaluate(() => document.querySelector('.touch').style.opacity), '');
+  await p.click('#layoutResetBtn');
+  assert.equal(await p.evaluate(() => document.querySelector('.touch').style.getPropertyValue('--all-o')), '');
   assert.equal(await p.locator('#layoutResetBtn').isDisabled(), true);
 });
 

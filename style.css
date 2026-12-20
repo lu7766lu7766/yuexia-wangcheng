@@ -69,9 +69,7 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 #bossFace{width:190px;max-width:70vw;margin:auto;animation:bossFloat 3.2s ease-in-out infinite;filter:drop-shadow(0 14px 18px #000)}
 #bossFace.hit{animation:shake .32s}
 .kbd{background:#1a1a2e;border:1px solid #888;border-bottom-width:3px;padding:1px 8px;border-radius:4px;font-size:15px}
-.touch{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
-.touch button{min-height:64px;font-size:20px;margin:0;user-select:none;-webkit-user-select:none}
-.touch .wide{grid-column:span 2}
+
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .story{font-style:italic;color:#d8cfb2;border-left:3px solid #5b2a86;padding-left:12px}
 .motto{text-align:center;font-size:20px;color:var(--gold2);letter-spacing:1px}
@@ -101,11 +99,10 @@ h2{text-shadow:0 2px 6px #000}
 #phaser-wrap{width:100%;max-width:960px;margin:auto;aspect-ratio:16/9;border:3px double var(--gold);border-radius:6px;
  overflow:hidden;background:#0a0d2b;box-shadow:0 12px 30px #000d;touch-action:none}
 #phaser-wrap canvas{display:block;margin:auto;touch-action:none}
-.touch button{touch-action:none;-webkit-tap-highlight-color:transparent}
+
 @media(max-width:699px){
  body{background-attachment:scroll}
- .touch{grid-template-columns:repeat(4,1fr)}
- .touch button{min-height:60px;font-size:18px;padding:8px 4px}
+
  main{padding:8px}.card{padding:12px}
 }
 @media(orientation:portrait) and (max-width:699px){
@@ -210,22 +207,6 @@ main>section{height:100%;max-height:100%}
 .kb-help{display:none}
 @media(hover:hover) and (pointer:fine){.kb-help{display:block;position:absolute;top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;margin:0;text-shadow:0 1px 4px #000}}
 
-/* 虛擬鍵盤：左手移動、右手動作，固定底部兩側 */
-.touch{display:block;position:absolute;inset:auto 0 0 0;z-index:6;margin:0;pointer-events:none}
-.pad{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:12px;pointer-events:none}
-.pad-left{left:calc(16px + env(safe-area-inset-left))}
-.pad-right{right:calc(16px + env(safe-area-inset-right))}
-.touch button{pointer-events:auto;margin:0;border-radius:50%;background:rgba(20,27,72,.55);border:2px solid rgba(243,210,122,.75);
- color:#fff;font-weight:bold;text-shadow:0 1px 3px #000;touch-action:none;
- -webkit-tap-highlight-color:transparent;box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.35)}
-.touch button:active,.touch button.pressed{background:rgba(201,162,39,.75);transform:scale(.94)}
-.pad-left button{width:min(84px,19dvh);height:min(84px,19dvh);min-height:0;font-size:30px}
-.pad-right .pad-atk{width:min(88px,20dvh);height:min(88px,20dvh);min-height:0;font-size:24px;background:rgba(122,18,38,.6)}
-.pad-right .pad-jump{width:min(72px,16.5dvh);height:min(72px,16.5dvh);min-height:0;font-size:21px;margin-bottom:min(34px,8dvh)}
-.pad-right .pad-enter{width:min(60px,14dvh);height:min(60px,14dvh);min-height:0;font-size:19px;margin-bottom:min(8px,2dvh);background:rgba(138,100,16,.65)}
-.pad-transform{position:absolute;right:0;bottom:calc(min(96px,22dvh) + 10px);display:flex;gap:8px}
-.pad-transform button{width:min(48px,11dvh);height:min(48px,11dvh);min-height:0;font-size:16px}
-
 /* 直式提示轉橫向（觸控裝置） */
 #rotateHint{display:none}
 @media(orientation:portrait) and (pointer:coarse){
@@ -259,8 +240,7 @@ input,select,textarea{border-radius:2px}
 @keyframes portraitIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .job .mini-hero{width:min(150px,26dvh);height:min(200px,34dvh);background-size:contain;
  background-position:center bottom;background-repeat:no-repeat;image-rendering:auto;animation:none}
-.touch button{border-radius:50%;background:radial-gradient(circle at 38% 32%,rgba(70,83,155,.75),rgba(13,18,51,.72) 70%);
- border:2px solid rgba(243,210,122,.9);box-shadow:0 0 0 2px #000a,0 5px 16px #000b,inset 0 0 12px #0008}
+
 .stat .track{border-radius:2px}.bar{border-radius:2px}
 
 /* ===== v6 Gemini複審修復：統一2px像素網格/色盤 ===== */
@@ -543,21 +523,6 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .room.lit{filter:brightness(1.18)}
 .room.locked{filter:grayscale(.75) brightness(.75)}
 
-/* ---- 虛擬鍵盤：石紋圓鈕金環 + 鉚釘感 + 按下態；觸控目標 ≥48px ---- */
-.touch button{border:3px solid var(--gold2);border-image:none;outline:2px solid #000;border-radius:50%;
- background:radial-gradient(circle at 38% 30%,rgba(84,100,178,.82),rgba(16,20,56,.78) 62%,rgba(7,8,24,.85)),
-            url("assets/ui/stone-tile.png");background-size:auto,128px 128px;
- font-family:"Noto Serif TC",serif;letter-spacing:1px;
- box-shadow:0 6px 18px #000c,inset 0 0 0 3px #0a0d2b,inset 0 0 0 5px #c9a22788,inset 0 -10px 16px #000a,inset 0 3px 0 #ffffff44}
-.touch button:active,.touch button.pressed{background:radial-gradient(circle at 42% 34%,#f3d27a,#a87c18 62%,#7a5608);
- color:#201503;transform:scale(.93);text-shadow:none}
-.pad-left button{width:clamp(64px,19dvh,88px);height:clamp(64px,19dvh,88px)}
-.pad-right .pad-atk{width:clamp(72px,20dvh,92px);height:clamp(72px,20dvh,92px);
- background:radial-gradient(circle at 38% 30%,rgba(196,60,80,.85),rgba(122,18,38,.8) 62%,rgba(42,4,14,.88)),
-            url("assets/ui/stone-tile.png");background-size:auto,128px 128px}
-.pad-right .pad-jump{width:clamp(60px,16.5dvh,76px);height:clamp(60px,16.5dvh,76px)}
-.pad-right .pad-enter{width:clamp(52px,14dvh,64px);height:clamp(52px,14dvh,64px)}
-.pad-transform button{width:clamp(48px,11dvh,56px);height:clamp(48px,11dvh,56px)}
 #phaser-wrap{box-shadow:inset 0 0 0 3px #000}
 #rotateHint{background:radial-gradient(420px 300px at 50% 38%,#1a2050,#05060f)}
 .rotate-phone{border-color:var(--gold);background:#10163c url("assets/ui/stone-tile.png");background-size:128px 128px}
@@ -705,16 +670,7 @@ main>section{box-sizing:border-box;max-width:100%}
  .hud-bar span{line-height:9px;font-size:11px}
  .tutorial-msg{top:calc(46px + env(safe-area-inset-top));max-width:40vw;
   font-size:13px;padding:4px 12px}
- .pad{bottom:calc(8px + env(safe-area-inset-bottom));gap:8px}
- .pad-left{left:calc(10px + env(safe-area-inset-left))}
- .pad-right{right:calc(10px + env(safe-area-inset-right))}
- .pad-left button{width:clamp(54px,17dvh,76px);height:clamp(54px,17dvh,76px);font-size:24px}
- .pad-right .pad-atk{width:clamp(60px,18dvh,80px);height:clamp(60px,18dvh,80px);font-size:20px}
- .pad-right .pad-jump{width:clamp(50px,15dvh,66px);height:clamp(50px,15dvh,66px);
-  font-size:18px;margin-bottom:min(24px,6dvh)}
- .pad-right .pad-enter{width:clamp(46px,13dvh,56px);height:clamp(46px,13dvh,56px);font-size:16px}
- .pad-transform{bottom:calc(clamp(60px,18dvh,80px) + 8px);gap:6px}
- .pad-transform button{width:clamp(42px,10.5dvh,50px);height:clamp(42px,10.5dvh,50px);font-size:14px}
+
  #battleMsg{bottom:calc(4px + env(safe-area-inset-bottom));font-size:12px;max-width:46vw}
  #battleResult{bottom:calc(24px + env(safe-area-inset-bottom));font-size:13px;max-width:46vw}
 
@@ -928,53 +884,11 @@ main>section{height:100%;max-height:100dvh;min-height:0}
  background:radial-gradient(circle at 36% 30%,rgba(255,244,214,.95),rgba(201,162,39,.92) 48%,rgba(90,61,4,.95) 100%);
  border:2px solid rgba(255,244,214,.9);
  box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 -8px 14px rgba(0,0,0,.45),inset 0 3px 6px rgba(255,255,255,.7)}
-.joy-hint{position:absolute;left:calc(76px + env(safe-area-inset-left));
- bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
- color:rgba(243,210,122,.75);font-size:11px;letter-spacing:3px;pointer-events:none;
- text-shadow:0 1px 3px #000}
-.skill-cluster{position:absolute;pointer-events:none;
- right:calc(12px + env(safe-area-inset-right));
- bottom:calc(12px + env(safe-area-inset-bottom));
- width:clamp(196px,50dvh,248px);height:clamp(196px,50dvh,248px)}
-.skill{position:absolute;pointer-events:auto;margin:0;padding:0;border-radius:50%;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
- color:#fff;font-family:"Noto Serif TC",serif;font-weight:900;line-height:1.05;
- border:2.5px solid rgba(243,210,122,.88);outline:2px solid rgba(0,0,0,.75);
- background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.88),rgba(20,27,72,.82) 58%,rgba(7,8,24,.9));
- box-shadow:0 6px 18px rgba(0,0,0,.62),inset 0 0 0 3px rgba(10,13,43,.85),
-  inset 0 0 0 5px rgba(201,162,39,.55),inset 0 -10px 16px rgba(0,0,0,.55),
-  inset 0 3px 0 rgba(255,255,255,.4);
- text-shadow:0 2px 4px #000;touch-action:none;-webkit-tap-highlight-color:transparent;
- transition:transform .07s,filter .07s}
-.skill span{font-size:1.45em}
-.skill small{font-size:.62em;letter-spacing:2px;color:var(--gold2);font-weight:700}
-.skill:active,.skill.pressed{transform:scale(.9);filter:brightness(1.5);
- background:radial-gradient(circle at 42% 32%,#fff4d6,#e8c65a 52%,#8a6410);color:#201503}
-.skill:active small,.skill.pressed small{color:#5a3d04}
-/* 大攻擊鍵：右下錨點，最好按 */
-.skill-atk{right:0;bottom:0;width:44%;height:44%;font-size:clamp(19px,5dvh,26px);
- background:radial-gradient(circle at 36% 28%,rgba(232,96,116,.94),rgba(160,24,48,.9) 56%,rgba(56,4,18,.94));
- border-color:rgba(255,217,204,.95);
- box-shadow:0 8px 24px rgba(0,0,0,.68),0 0 22px rgba(229,72,77,.45),
-  inset 0 0 0 3px rgba(42,4,14,.9),inset 0 0 0 6px rgba(243,210,122,.7),
-  inset 0 -12px 18px rgba(0,0,0,.55),inset 0 3px 0 rgba(255,255,255,.5)}
-/* 跳躍/進門：攻擊鍵左上扇形 */
-.skill-jump{right:47%;bottom:16%;width:31%;height:31%;font-size:clamp(15px,3.8dvh,20px)}
-.skill-enter{right:30%;bottom:52%;width:27%;height:27%;font-size:clamp(14px,3.5dvh,18px);
- background:radial-gradient(circle at 36% 28%,rgba(232,198,90,.94),rgba(168,124,24,.9) 58%,rgba(58,38,4,.94));
- color:#201503}
-.skill-enter small{color:#5a3d04}
-/* 變身小鍵：外圈弧形排列 */
-.skill-transform{width:23%;height:23%;font-size:clamp(13px,3.2dvh,17px);
- background:radial-gradient(circle at 36% 28%,rgba(140,110,220,.9),rgba(58,26,110,.86) 58%,rgba(20,8,44,.92))}
-.t-wolf{right:74%;bottom:38%}
-.t-bat{right:62%;bottom:66%}
-.t-mist{right:34%;bottom:80%}
+
 /* 桌機（精確指標）：隱藏觸控層，鍵盤操作 */
 @media(hover:hover) and (pointer:fine){.touch{display:none}}
 /* 矮橫向再壓：320-430px 可視高 */
 @media(orientation:landscape) and (max-height:430px){
- .skill-cluster{width:clamp(178px,52dvh,220px);height:clamp(178px,52dvh,220px)}
  #joyBase{width:clamp(96px,28dvh,118px);height:clamp(96px,28dvh,118px)}
  #domHud{width:min(238px,32vw)}
  .tutorial-msg{top:calc(46px + env(safe-area-inset-top))}
@@ -983,7 +897,7 @@ main>section{height:100%;max-height:100dvh;min-height:0}
  .hero-preview{height:min(210px,40dvh)}
  #bossFace{width:min(140px,32dvh)}
 }
-@media(prefers-reduced-motion:reduce){.skill,#joyBase{transition:none}}
+@media(prefers-reduced-motion:reduce){#joyBase{transition:none}}
 .boss-left,.boss-right{display:flex;flex-direction:column;justify-content:center;min-height:0}
 #submitRate{min-height:40px;padding:2px 6px}
 
@@ -1073,56 +987,11 @@ button.primary,.title-menu button.primary{
  box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 0 0 3px rgba(90,61,4,.45),
   inset 0 -8px 14px rgba(0,0,0,.38),inset 0 3px 6px rgba(255,255,255,.55)}
 
-/* ---- 技能鍵群：整體縮小約17%、拉開間距、半透明45-60% + 金屬環 + 專屬icon ---- */
-.skill-cluster{width:clamp(164px,42dvh,208px);height:clamp(164px,42dvh,208px);
- right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}
-.skill{border:3px solid rgba(243,210,122,.82);outline:2px solid rgba(0,0,0,.55);
- background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.55),rgba(20,27,72,.50) 58%,rgba(7,8,24,.58));
- box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 0 0 3px rgba(10,13,43,.55),
-  inset 0 0 0 6px rgba(201,162,39,.48),inset 0 -10px 16px rgba(0,0,0,.42),
-  inset 0 3px 0 rgba(255,255,255,.32);
- backdrop-filter:blur(2px) saturate(1.15);gap:1px}
-.skill small{font-size:.58em;text-shadow:0 1px 3px #000}
-.skill-ico{display:block;width:52%;height:52%;background-repeat:no-repeat;
- background-position:center;background-size:contain;image-rendering:auto;
- filter:drop-shadow(0 2px 3px rgba(0,0,0,.8))}
-.skill-ico-img{display:block;width:56%;height:56%;object-fit:contain;image-rendering:auto;
- filter:drop-shadow(0 2px 3px rgba(0,0,0,.85))}
-.ico-wolf{background-image:url("assets/sprites2/wolf.png");background-size:auto 100%;background-position:0 center;width:64%;height:56%}
-.ico-bat{background-image:url("assets/sprites2/bat.png");background-size:auto 100%;background-position:0 center;width:64%;height:56%}
-.ico-mist{background-image:url("assets/sprites2/mist.png");background-size:auto 100%;background-position:0 center;width:64%;height:56%}
-.ico-enter{background-image:url("assets/ui/moon-emblem.png")}
-.ico-jump{background-image:url("assets/ui/gem-blue.png")}
-.skill-atk{right:0;bottom:0;width:42%;height:42%;
- background:radial-gradient(circle at 36% 28%,rgba(232,96,116,.60),rgba(160,24,48,.55) 56%,rgba(56,4,18,.60));
- box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 20px rgba(229,72,77,.35),
-  inset 0 0 0 3px rgba(42,4,14,.55),inset 0 0 0 6px rgba(243,210,122,.55),
-  inset 0 -12px 18px rgba(0,0,0,.42),inset 0 3px 0 rgba(255,255,255,.4)}
-.skill-jump{right:50%;bottom:13%;width:29%;height:29%}
-.skill-enter{right:31%;bottom:55%;width:25%;height:25%;color:#fff4d6;
- background:radial-gradient(circle at 36% 28%,rgba(232,198,90,.58),rgba(168,124,24,.52) 58%,rgba(58,38,4,.58));
- opacity:0;transform:scale(.55);pointer-events:none;
- transition:opacity .25s ease,transform .25s ease}
-.skill-enter small{color:#fff4d6}
-/* 門鍵情境浮現：靠近門（game.js 加 .door-near）才浮現脈動，離開即消失不遮畫面 */
-.skill-enter.door-near{opacity:1;transform:scale(1);pointer-events:auto;
- animation:doorKeyPulse 1.1s ease-in-out infinite}
-@keyframes doorKeyPulse{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 10px rgba(243,210,122,.45),inset 0 0 0 3px rgba(58,38,4,.55),inset 0 0 0 6px rgba(255,244,214,.55)}
- 50%{box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 28px rgba(243,210,122,.9),inset 0 0 0 3px rgba(58,38,4,.55),inset 0 0 0 6px rgba(255,244,214,.8)}}
-.skill-transform{width:21%;height:21%;
- background:radial-gradient(circle at 36% 28%,rgba(140,110,220,.56),rgba(58,26,110,.52) 58%,rgba(20,8,44,.58))}
-.t-wolf{right:78%;bottom:36%}
-.t-bat{right:65%;bottom:68%}
-.t-mist{right:36%;bottom:82%}
-.skill:active,.skill.pressed{transform:scale(.9)}
-.skill-enter:active,.skill-enter.pressed{transform:scale(.9)}
 @media(orientation:landscape) and (max-height:430px){
- .skill-cluster{width:clamp(150px,44dvh,186px);height:clamp(150px,44dvh,186px)}
  #joyBase{width:clamp(92px,26dvh,112px);height:clamp(92px,26dvh,112px)}
 }
 @media(prefers-reduced-motion:reduce){
- .skill-enter.door-near{animation:none}
- .tutorial-msg,#battleMsg,#battleResult,.skill-enter{transition:none}
+ .tutorial-msg,#battleMsg,#battleResult{transition:none}
 }
 
 /* ===== v14 Gemini 9.2 退件微調衝 9.5 =====
@@ -1145,20 +1014,11 @@ button.primary,.title-menu button.primary{
 .job .weapon-line b{color:#fff4d6;text-shadow:0 0 8px rgba(243,210,122,.65)}
 .job .stat b{color:#fff4d6;font-size:1.08em;text-shadow:0 1px 3px #000;white-space:nowrap}
 .job .stat.atk b{color:#bfe0ff;text-shadow:0 0 8px rgba(122,184,255,.8)}
-/* --- 3) 技能鍵：圖示上移、副標膠囊底條 --- */
-.skill{justify-content:flex-start;padding-top:9%}
-.skill-ico,.skill-ico-img{transform:translateY(-6%)}
-.skill small{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);
- max-width:88%;white-space:nowrap;line-height:1.25;
- padding:1px 8px 2px;border-radius:999px;
- background:rgba(5,6,20,.72);border:1px solid rgba(243,210,122,.55);
- box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,244,214,.25);
- color:#fff4d6;text-shadow:0 1px 2px #000}
-.skill:active small,.skill.pressed small{background:rgba(58,38,4,.85);color:#fff4d6}
-/* --- 4) 搖桿 + 攻擊鍵群上移 8px 避 Home Indicator --- */
-.skill-cluster{bottom:calc(22px + env(safe-area-inset-bottom))}
+
+/* --- 4) 搖桿上移避 Home Indicator --- */
+
 #joyBase{top:calc(100% - 92px - env(safe-area-inset-bottom))}
-.joy-hint{bottom:calc(18px + env(safe-area-inset-bottom))}
+
 /* --- 5) 搖桿球頭像素質感：金石像素紋理 + 硬邊高光 --- */
 #joyKnob{image-rendering:auto;
  background-image:radial-gradient(circle at 36% 30%,rgba(255,244,214,.55),rgba(201,162,39,.28) 52%,rgba(90,61,4,.5) 100%),
@@ -1252,8 +1112,7 @@ button.primary,.title-menu button.primary{
  .game-top>span:last-child{margin-left:auto}
  #domHud{top:44px;left:8px;width:230px;padding:4px 10px}
  .hud-bar{height:16px;margin:2px 0}
- .skill{aspect-ratio:1/1;border-radius:50%}
- .skill small{white-space:nowrap;font-size:10px}
+
  .kb-help{display:none}
 }
 @media (max-height:520px){
@@ -1276,9 +1135,7 @@ button.primary,.title-menu button.primary{
  .boss-right p button{flex:0 0 auto}
  #submitRate{width:64px!important}
  .stat .fill::after{display:none}
- .skill-cluster{aspect-ratio:1/1}
- .skill{height:auto!important;aspect-ratio:1/1}
- .skill small{bottom:4%}
+
  #joyBase{aspect-ratio:1/1}
 }
 @media (max-height:520px){
@@ -1317,17 +1174,9 @@ button.primary,.title-menu button.primary{
  .hint-dim{opacity:.55!important}
  .tutorial-msg{background-color:rgba(5,6,20,.88);color:#fff4d6;font-weight:700;
   text-shadow:0 1px 3px #000;z-index:9}
- /* 技能鍵鎖正圓：顯式等寬高，膠囊副標在圓內 */
- .skill-cluster{--cluster:min(48dvh,196px);width:var(--cluster);height:var(--cluster)}
- .skill{width:var(--sz);height:var(--sz);min-width:var(--sz);min-height:var(--sz);
-  flex:none;padding:0;justify-content:center;overflow:visible}
- .skill-atk{--sz:calc(var(--cluster)*.42);right:0;bottom:0}
- .skill-jump{--sz:calc(var(--cluster)*.30);right:46%;bottom:9%}
- .skill-enter{--sz:calc(var(--cluster)*.26);right:27%;bottom:53%}
- .skill-transform{--sz:calc(var(--cluster)*.22)}
- .t-wolf{right:77%;bottom:33%}.t-bat{right:65%;bottom:63%}.t-mist{right:37%;bottom:79%}
- .skill-ico,.skill-ico-img{width:52%;height:46%;transform:translateY(-14%)}
- .skill small{bottom:5%;font-size:10px;padding:0 6px 1px;letter-spacing:0;max-width:94%}
+
+ 
+
  /* 選角：立繪去方框/倒三角、未選提亮、性別鈕不裁切 */
  #jobs .job .portrait{background:none!important;box-shadow:none!important;border:0!important}
  #jobs .job .portrait::after,.job.sel .portrait::before{display:none!important}
@@ -1342,7 +1191,6 @@ button.primary,.title-menu button.primary{
  .hud-name{white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:13px}
 }
 @media (max-height:520px){
- .touch button.skill{min-height:var(--sz);height:var(--sz);width:var(--sz)}
  #scr-game{margin:-6px -10px;height:100dvh}
  .gender-row button{font-size:13px}
  .gender-row button svg{display:none}
@@ -1362,9 +1210,7 @@ button.primary,.title-menu button.primary{
 .preview-card::before,.preview-card::after{display:none!important}
 .hero-preview{filter:drop-shadow(0 14px 14px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(243,210,122,.18))}
 /* 搖桿標籤襯底膠囊 */
-.joy-hint{padding:2px 10px 3px;border-radius:999px;letter-spacing:2px;
- background:rgba(5,6,20,.66);border:1px solid rgba(243,210,122,.5);
- color:#fff4d6;font-weight:700;backdrop-filter:blur(2px)}
+
 @media (max-height:520px){
  /* --- HUD 重新設計：哥德寶石刻度、半透明融入場景、精簡 --- */
  #domHud{top:calc(6px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
@@ -1392,27 +1238,7 @@ button.primary,.title-menu button.primary{
  .hud-bar .bar-gem{width:19px;height:19px;top:50%;transform:translateY(-50%);z-index:2;
   filter:drop-shadow(0 2px 3px rgba(0,0,0,.8))}
  .hud-bar .gem-l{left:-10px}.hud-bar .gem-r{right:-10px}
- /* --- 技能鍵群重新設計：等距扇形、半透明金屬環、icon放大、膠囊短標 --- */
- .skill-cluster{--cluster:min(44dvh,178px);width:var(--cluster);height:var(--cluster);
-  right:calc(12px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom))}
- .skill{border:2.5px solid rgba(243,210,122,.78);outline:1.5px solid rgba(0,0,0,.6);
-  background:radial-gradient(circle at 36% 28%,rgba(110,128,210,.42),rgba(20,27,72,.40) 58%,rgba(7,8,24,.50));
-  box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 0 0 2.5px rgba(10,13,43,.5),
-   inset 0 0 0 5px rgba(201,162,39,.42),inset 0 -9px 14px rgba(0,0,0,.38),
-   inset 0 3px 0 rgba(255,255,255,.28);backdrop-filter:blur(2.5px) saturate(1.2)}
- .skill-atk{--sz:calc(var(--cluster)*.40);right:0;bottom:0;
-  background:radial-gradient(circle at 36% 28%,rgba(232,96,116,.48),rgba(160,24,48,.44) 56%,rgba(56,4,18,.52))}
- .skill-jump{--sz:calc(var(--cluster)*.28);right:47%;bottom:8%}
- .skill-enter{--sz:calc(var(--cluster)*.25);right:28%;bottom:52%}
- .skill-transform{--sz:calc(var(--cluster)*.23);
-  background:radial-gradient(circle at 36% 28%,rgba(150,120,230,.44),rgba(58,26,110,.42) 58%,rgba(20,8,44,.50))}
- .t-wolf{right:76%;bottom:34%}.t-bat{right:64%;bottom:64%}.t-mist{right:34%;bottom:80%}
- .skill-ico{width:66%;height:58%;transform:translateY(-16%)}
- .ico-wolf,.ico-bat,.ico-mist{width:74%;height:60%}
- .skill-ico-img{width:64%;height:58%;transform:translateY(-16%)}
- .skill small{bottom:3%;font-size:9px;padding:1px 6px 2px;letter-spacing:.02em;max-width:none;
-  background:rgba(5,6,20,.78);border:1px solid rgba(243,210,122,.6)}
- .skill-atk small,.skill-jump small,.skill-enter small{font-size:10px}
+
  /* --- Boss：名稱標題回歸、sprite放大1.2、階段三換行 --- */
  #bossWrap{grid-template-rows:auto minmax(0,1fr);grid-template-columns:238px minmax(0,1fr)}
  #bossWrap>h2{display:block!important;font-size:17px;margin:0;text-align:center;line-height:1.25;
@@ -1426,13 +1252,11 @@ button.primary,.title-menu button.primary{
  .boss-bar{height:24px}
 }
 /* v17b icon專屬檔 + 立繪黑底融合去矩形 */
-.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp");background-size:contain;background-position:center;width:86%;height:68%}
-.ico-bat{background-image:url("assets/hd14/ico-bat.webp");background-size:contain;background-position:center;width:86%;height:68%}
-.ico-mist{background-image:url("assets/hd14/ico-mist.webp");background-size:contain;background-position:center;width:86%;height:68%}
+
 .hero-preview,#jobs .mini-hero{mix-blend-mode:screen;background-color:transparent!important}
 /* v17c 740矮屏Boss壓縮 + icon放大 + 小圖不洗淡 */
 #jobs .mini-hero{mix-blend-mode:normal}
-.ico-wolf,.ico-bat,.ico-mist{width:96%;height:76%;background-size:138% auto;background-position:center 42%}
+
 @media (max-height:380px){
  #bossWrap{padding:5px 12px;column-gap:10px}
  #bossWrap>h2{font-size:15px;line-height:1.15}
@@ -1446,10 +1270,8 @@ button.primary,.title-menu button.primary{
  .hud-bar{height:13px;margin:2px}
  .hud-name{font-size:11.5px}
 }
-/* v17d Boss矮屏不溢出 + 變身icon置頂不被膠囊蓋 */
-.skill{justify-content:flex-start;padding-top:7%}
-.ico-wolf,.ico-bat,.ico-mist{height:54%;transform:none;background-size:128% auto;background-position:center 38%}
-.skill-ico,.skill-ico-img{transform:none}
+/* v17d Boss矮屏不溢出 */
+
 @media (max-height:380px){
  #bossWrap{align-content:stretch}
  .boss-right{justify-content:space-evenly;overflow:hidden}
@@ -1458,7 +1280,6 @@ button.primary,.title-menu button.primary{
  #bossWrap p{font-size:12.5px;line-height:1.25;margin:0}
  #bossMsg{min-height:0}
 }
-.ico-wolf,.ico-bat,.ico-mist{filter:brightness(1.75) saturate(1.35) drop-shadow(0 1px 2px #000) drop-shadow(0 0 4px rgba(243,210,122,.45))}
 
 /* ===== v11 血量/右方鍵盤重新設計：HUD無框漸層浮層 + 技能圖文分離 ===== */
 /* --- HUD：去厚框(border-image/寶石外凸全撤)，無框漸層浮層，寬224→168收窄25%，一行小字 --- */
@@ -1478,29 +1299,7 @@ button.primary,.title-menu button.primary{
 .hud-bar span{font-size:8.5px;font-weight:700;letter-spacing:.04em;line-height:1;color:#fff4d6;
  text-shadow:0 1px 2px #000,0 0 5px rgba(0,0,0,.9)}
 .hud-bar .bar-gem{display:none}
-/* --- 技能鍵：圖文分離(icon置中獨佔圓)，膠囊下移圓外2px，主次字級，暗金像素雙層邊框 --- */
-.skill-cluster{bottom:calc(24px + env(safe-area-inset-bottom))}
-.skill{justify-content:center;padding:0;overflow:visible;
- border:2px solid #8a6410;outline:1px solid rgba(0,0,0,.88);outline-offset:0;
- box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 0 0 2px rgba(10,8,2,.68),
-  inset 0 0 0 3px rgba(201,162,39,.45),inset 0 -9px 14px rgba(0,0,0,.38),
-  inset 0 3px 0 rgba(255,255,255,.24)}
-.skill-ico,.skill-ico-img{transform:none;margin:0}
-.ico-wolf,.ico-bat,.ico-mist{width:78%;height:66%;background-size:132% auto;background-position:center 42%}
-.skill-ico{width:62%;height:62%}
-.skill-ico-img{width:62%;height:62%}
-.skill small.skill-label{position:absolute;left:50%;top:calc(100% + 2px);bottom:auto;
- transform:translateX(-50%);white-space:nowrap;line-height:1.3;max-width:none;
- display:flex;align-items:baseline;gap:0;padding:1px 7px 2px;border-radius:3px;
- background:rgba(5,6,20,.82);border:1px solid #8a6410;outline:1px solid rgba(0,0,0,.88);
- box-shadow:inset 0 0 0 1px rgba(201,162,39,.4),0 2px 6px rgba(0,0,0,.55);
- color:#fff4d6;text-shadow:0 1px 2px #000;pointer-events:none}
-.skill small.skill-label b{font-size:11px;font-weight:900;letter-spacing:.02em}
-.skill small.skill-label i{font-style:normal;font-size:8px;color:#c9a227;margin:0 1px}
-.skill small.skill-label span{font-size:9px;font-weight:700;color:#f3d27a;letter-spacing:.06em}
-.skill-atk small.skill-label b,.skill-jump small.skill-label b,.skill-enter small.skill-label b{font-size:11px}
-.skill:active small.skill-label,.skill.pressed small.skill-label{background:rgba(58,38,4,.9);color:#fff4d6}
-.skill:active small.skill-label span,.skill.pressed small.skill-label span{color:#ffe9a8}
+
 /* --- 搖桿同步：暗金像素雙層邊框 + 同款膠囊標籤 --- */
 #joyBase{border:2px solid #8a6410;outline:1px solid rgba(0,0,0,.88);
  box-shadow:inset 0 0 0 2px rgba(10,8,2,.68),inset 0 0 0 3px rgba(201,162,39,.45),
@@ -1509,10 +1308,7 @@ button.primary,.title-menu button.primary{
  box-shadow:inset 0 0 0 2px rgba(10,8,2,.68),inset 0 0 0 3px rgba(243,210,122,.6),
   inset 0 0 26px rgba(0,0,0,.65),0 0 24px rgba(201,162,39,.55)}
 #joyKnob{border:2px solid #8a6410;outline:1px solid rgba(0,0,0,.88)}
-.joy-hint{padding:1px 9px 2px;border-radius:3px;letter-spacing:2px;font-size:11px;font-weight:900;
- background:rgba(5,6,20,.82);border:1px solid #8a6410;outline:1px solid rgba(0,0,0,.88);
- box-shadow:inset 0 0 0 1px rgba(201,162,39,.4),0 2px 6px rgba(0,0,0,.55);
- color:#fff4d6;backdrop-filter:none}
+
 /* --- Boss sprite放大1.15 + 下移(浮動動畫同步下移基準) --- */
 @keyframes bossFloat{0%,100%{transform:translateY(6px)}50%{transform:translateY(-3px)}}
 #bossFace{margin-top:8px}
@@ -1526,8 +1322,8 @@ button.primary,.title-menu button.primary{
  .hud-bar.exp-bar{height:8.5px}
  #bossFace{width:min(124px,34.5dvh);margin-top:6px}
 }
-/* v11b QA修正：膠囊實測圓外2px(扣border)、EXP字不裁、Boss血字置中 */
-.skill small.skill-label{top:calc(100% + 5px);padding:1px 5px 2px}
+/* v11b QA修正：EXP字不裁、Boss血字置中 */
+
 .hud-name{font-weight:900}
 .hud-bar{height:12px}.hud-bar.exp-bar{height:11px}
 .hud-bar span{font-size:9px}
@@ -1537,15 +1333,9 @@ button.primary,.title-menu button.primary{
 /* ===== v11c 現代精緻高解析：平滑抗鋸齒，撤像素階梯邊框，精緻金屬哥德細節 ===== */
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #phaser-wrap canvas{image-rendering:auto;filter:contrast(1.04) saturate(1.07) brightness(1.02)}
-.hero-preview,.job .mini-hero,#bossFace,.skill-ico,.skill-ico-img,img{image-rendering:auto}
+.hero-preview,.job .mini-hero,#bossFace,img{image-rendering:auto}
 #bossFace{filter:contrast(1.05) saturate(1.06) drop-shadow(0 12px 16px rgba(0,0,0,.75))}
-.skill{border:1.5px solid rgba(232,198,90,.82);outline:none;
- box-shadow:0 6px 18px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5),
-  inset 0 1px 0 rgba(255,244,214,.45),inset 0 0 0 1px rgba(255,244,214,.16),
-  inset 0 0 0 5px rgba(90,61,4,.26),inset 0 -12px 18px rgba(0,0,0,.34)}
-.skill small.skill-label,.joy-hint{border-radius:999px;border:1px solid rgba(201,162,39,.72);outline:none;
- background:linear-gradient(180deg,rgba(38,30,12,.9),rgba(5,6,20,.9));
- box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,244,214,.35)}
+
 #joyBase{border:1.5px solid rgba(232,198,90,.7);outline:none;
  box-shadow:inset 0 0 0 1px rgba(255,244,214,.16),inset 0 0 0 5px rgba(90,61,4,.24),
   inset 0 0 26px rgba(0,0,0,.6),0 5px 18px rgba(0,0,0,.45)}
@@ -1562,16 +1352,11 @@ body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),r
 body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.32),rgba(7,8,24,.66) 82%),url("assets/hd12/room-clean.webp")}
 body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.2),rgba(7,8,24,.55) 82%),url("assets/hd12/boss-clean.webp")}
 body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("assets/hd12/select-hall.webp")}
-.ico-wolf{background-image:url("assets/hd12/ico-wolf.webp");background-size:contain;background-position:center;filter:drop-shadow(0 1px 3px #000)}
-.ico-bat{background-image:url("assets/hd12/ico-bat.webp");background-size:contain;background-position:center;filter:drop-shadow(0 1px 3px #000)}
-.ico-mist{background-image:url("assets/hd12/ico-mist.webp");background-size:contain;background-position:center;filter:drop-shadow(0 1px 3px #000)}
+
 #bossFace{aspect-ratio:426/900;background-image:url("assets/hd12/boss-messenger.webp");background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 12px 16px rgba(0,0,0,.75))}
 .hero-preview,.job .mini-hero{background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 8px 12px rgba(0,0,0,.65))}
-img,.skill-ico{image-rendering:auto}
+img{image-rendering:auto}
 #bossFace{width:min(104px,26dvh)}
-.ico-wolf{background-size:auto 168%;background-position:center 38%}
-.ico-bat{background-size:168% auto;background-position:center}
-.ico-mist{background-size:auto 158%;background-position:center 42%}
 
 /* ===== v13 Gemini nano banana + v12退件修復 ===== */
 /* UI材質高解析化：撤像素border-image/stone-tile，HD石紋+精緻金邊 */
@@ -1590,11 +1375,7 @@ input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.web
 .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#e5484d 45%,#7a0f24 100%)!important;border-radius:50%}
 .mp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff,#a87ef0 45%,#3b1d7a 100%)!important}
 .exp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#f3d27a 45%,#7a5608 100%)!important}
-.ico-jump{background-image:none!important;background:linear-gradient(135deg,#d6ecff,#7ab8ff 45%,#2456a8);
- clip-path:polygon(50% 0,92% 38%,50% 100%,8% 38%);width:44%!important;height:52%!important;
- filter:drop-shadow(0 0 6px rgba(122,184,255,.8)) drop-shadow(0 2px 3px #000)}
-.ico-enter{background-image:none!important;background:radial-gradient(circle at 62% 38%,transparent 52%,#f3d27a 54%,#c9a227 72%,transparent 74%);
- border-radius:50%;filter:drop-shadow(0 0 6px rgba(243,210,122,.7))}
+
 /* HUD：漸層消散無硬邊、銳利金邊條、間距拉開 */
 #domHud{border:0!important;border-radius:0;box-shadow:none!important;
  background:linear-gradient(100deg,rgba(5,7,24,.78) 0%,rgba(5,7,24,.52) 55%,rgba(5,7,24,.14) 82%,rgba(5,7,24,0) 100%),
@@ -1605,12 +1386,7 @@ input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.web
  box-shadow:inset 0 1px 3px #000,0 0 0 1px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.4)}
 .hud-bar.exp-bar{height:11px}
 @media (max-height:380px){.hud-bar{height:12px;margin:4px 0}.hud-bar.exp-bar{height:10px}}
-/* 技能icon提亮描邊、攻擊icon放大、膠囊主次、攻擊鍵上移10px */
-.skill-cluster{bottom:calc(34px + env(safe-area-inset-bottom))}
-.ico-wolf,.ico-bat,.ico-mist{filter:brightness(1.9) saturate(1.4) drop-shadow(0 0 5px rgba(243,210,122,.75)) drop-shadow(0 2px 3px #000)}
-.skill-atk .skill-ico-img{width:82%;height:82%;filter:brightness(1.25) drop-shadow(0 0 7px rgba(243,210,122,.65)) drop-shadow(0 2px 3px #000)}
-.skill small.skill-label b{font-size:12px;color:#fff;font-weight:900}
-.skill small.skill-label span{font-size:9px;color:#f3d27a;font-weight:700}
+
 /* Boss血條加高、文字完整容納 */
 .boss-bar{height:32px!important}.boss-bar span{line-height:1;font-size:15px}
 @media (max-height:520px){.boss-bar{height:30px!important}}
@@ -1623,15 +1399,12 @@ input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.web
 #domHud{width:196px;padding:8px 32px 24px 10px;
  -webkit-mask-image:linear-gradient(180deg,#000 74%,transparent 100%),linear-gradient(90deg,#000 84%,transparent 100%);
  -webkit-mask-composite:source-in;mask-image:linear-gradient(180deg,#000 74%,transparent 100%),linear-gradient(90deg,#000 84%,transparent 100%);mask-composite:intersect}
-.ico-jump{clip-path:none;width:36%!important;height:36%!important;transform:rotate(45deg);border-radius:5px;
- background:linear-gradient(135deg,#eaf6ff,#7ab8ff 45%,#2456a8);box-shadow:0 0 10px rgba(122,184,255,.85)}
-.ico-bat{background-size:230% auto!important;filter:brightness(2.4) saturate(1.5) drop-shadow(0 0 6px rgba(180,140,255,.9)) drop-shadow(0 2px 3px #000)}
+
 /* v13c Boss血條寶石縮小、跳躍鑽石提亮、蝠icon滿框 */
 .boss-bar .bar-gem{width:18px!important;height:18px!important;top:50%;transform:translateY(-50%)}
 .boss-bar .gem-l{left:-9px}.boss-bar .gem-r{right:-9px}
 .boss-bar{overflow:visible}
-.ico-jump{background:linear-gradient(135deg,#ffffff,#aee2ff 40%,#4d9be8 75%,#2456a8)}
-.ico-bat{width:112%!important;height:92%!important;background-size:cover!important;background-position:center 40%!important}
+
 .boss-left .boss-bar{flex:none!important;height:30px!important;width:100%}
 @media (max-height:380px){.boss-left .boss-bar{height:26px!important}}
 
@@ -1647,23 +1420,7 @@ button.primary,.title-menu button.primary,.big.primary{
  border:1.5px solid #fff0b8!important;
  box-shadow:inset 0 1px 0 #fffbe8,inset 0 -8px 14px rgba(122,86,8,.45),0 0 14px rgba(243,210,122,.55),0 6px 16px rgba(0,0,0,.5)!important;
  text-shadow:0 1px 0 rgba(255,244,200,.9);font-weight:900}
-/* 技能膠囊主次字級強化 */
-.skill small.skill-label b{font-size:12.5px;color:#ffffff;font-weight:900;letter-spacing:.02em}
-.skill small.skill-label i{font-size:8px;color:#c9a227}
-.skill small.skill-label span{font-size:8.5px;color:#f3d27a;font-weight:700;letter-spacing:.08em}
-/* 狼膠囊左移6px（避開跳躍鍵） */
-.t-wolf small.skill-label{transform:translateX(calc(-50% - 6px))}
-/* 蝠 icon 縮15%置中（原112%滿框過大貼邊） */
-.ico-bat{width:95%!important;height:78%!important;background-image:url("assets/hd14/ico-bat.webp")!important;
- background-size:contain!important;background-position:center!important;background-repeat:no-repeat;margin:auto}
-.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp")!important;background-size:contain!important;background-position:center!important}
-.ico-mist{background-image:url("assets/hd14/ico-mist.webp")!important;background-size:contain!important;background-position:center!important}
-/* 跳躍：金色雙箭頭羽翼（取代藍鑽石） */
-.ico-jump{width:62%!important;height:50%!important;transform:none!important;border-radius:0!important;
- background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14)!important;
- clip-path:polygon(50% 0,78% 26%,100% 14%,88% 44%,66% 34%,50% 52%,34% 34%,12% 44%,0 14%,22% 26%,
-   50% 58%,78% 84%,100% 72%,88% 100%,50% 84%,12% 100%,0 72%,22% 84%);
- filter:drop-shadow(0 0 6px rgba(243,210,122,.8)) drop-shadow(0 2px 3px #000);box-shadow:none!important}
+
 /* Boss 階段二按鈕並排不換行 */
 .boss-right p.boss-phase2{display:flex;align-items:center;gap:8px;flex-wrap:nowrap!important}
 .boss-right .boss-btns{display:flex;gap:6px;flex:0 0 auto;margin-left:auto}
@@ -1674,28 +1431,19 @@ button.primary,.title-menu button.primary,.big.primary{
 }
 /* v14b 親看修正：畫布 fixed 鋪滿視口（原824寬右側20px黑邊）、跳躍雙箭頭重畫 */
 #scr-game{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important}
-.ico-jump{background:none!important;clip-path:none!important;filter:none!important;position:relative}
-.ico-jump::before,.ico-jump::after{content:"";position:absolute;left:6%;width:88%;height:46%;
- background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);
- clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);
- filter:drop-shadow(0 0 5px rgba(243,210,122,.75)) drop-shadow(0 2px 2px #000)}
-.ico-jump::before{top:2%}
-.ico-jump::after{top:48%;opacity:.92}
+
 /* v14c：100dvh 在部分裝置少12px，fixed inset 拉伸鋪滿 */
 #scr-game{height:auto!important;max-height:none!important}
 
-/* ===== v15 修退件：狼鍵左移8/膠囊主次/CTA平滑/Boss輸入置中/血條暖金閃 ===== */
-.t-wolf{right:calc(76% + 8px)} /* 狼鍵左移8px，與跳躍鍵間隙>=5px */
-.skill small.skill-label b{font-size:13px;color:#ffffff;font-weight:900;letter-spacing:.02em}
-.skill small.skill-label i{font-size:8px;color:#c9a227;margin:0 1px}
-.skill small.skill-label span{font-size:8.5px;color:#f3d27a;font-weight:700;letter-spacing:.08em}
+/* ===== v15 修退件：CTA平滑/Boss輸入置中/血條暖金閃 ===== */
+
 .px-ico{width:1em;height:1em;vertical-align:-.12em;image-rendering:auto;filter:drop-shadow(0 1px 1px rgba(90,61,4,.55))}
 #submitRate{text-align:center;font-weight:800;color:#fff4d6}
 .boss-rate{justify-content:flex-start}
 @keyframes barWhiteFlash{0%{filter:brightness(1.65) sepia(.45) saturate(1.5)}100%{filter:brightness(1)}}
 @keyframes bossIn{0%{transform:translateY(-46px) scale(1.25);opacity:0;filter:brightness(1.8) sepia(.4)}60%{transform:translateY(6px) scale(.98);opacity:1}100%{transform:none}}
 
-/* ===== v17 真機回報：載入閘門 + 變身鍵平均排在跳躍/攻擊上方 ===== */
+/* ===== v17 真機回報：載入閘門 ===== */
 #loadingOverlay{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;
  background:radial-gradient(ellipse at 50% 32%,#18204e,#050714 70%);padding:20px}
 #loadingOverlay.hidden{display:none!important}
@@ -1707,46 +1455,19 @@ button.primary,.title-menu button.primary,.big.primary{
 .load-bar{height:16px;border:2px solid rgba(243,210,122,.85);border-radius:999px;overflow:hidden;background:rgba(7,8,24,.8);margin:12px 0}
 .load-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b97f14,#f3d27a,#fff3c4);transition:width .25s ease}
 #loadText{font-size:18px;font-weight:800}
-/* 右鍵群：下排跳躍+攻擊，上排狼/蝠/霧均勻一排 */
-.skill-cluster{--cluster:min(58dvh,252px);width:var(--cluster);height:calc(var(--cluster)*.86);
- right:calc(12px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
-.skill-atk{--sz:calc(var(--cluster)*.34);width:var(--sz);height:var(--sz);right:0;bottom:14px}
-.skill-jump{--sz:calc(var(--cluster)*.27);width:var(--sz);height:var(--sz);right:calc(var(--cluster)*.38);bottom:14px}
-.skill-dash{--sz:max(48px,calc(var(--cluster)*.25));width:var(--sz);height:var(--sz);right:calc(var(--cluster)*.70);bottom:14px}
-.skill-transform{--sz:calc(var(--cluster)*.21);width:var(--sz);height:var(--sz);bottom:calc(var(--cluster)*.50)}
-.t-wolf{right:calc(var(--cluster)*.72)!important}
-.t-bat{right:calc(var(--cluster)*.42)!important}
-.t-mist{right:calc(var(--cluster)*.12)!important}
-.t-wolf small.skill-label{transform:translateX(-50%)}
-.skill-enter{--sz:calc(var(--cluster)*.23);width:var(--sz);height:var(--sz);
- right:calc(var(--cluster)*.40);bottom:calc(var(--cluster)*.76)}
-@media(orientation:landscape) and (max-height:430px){
- .skill-cluster{--cluster:min(56dvh,232px)}}
 
 /* ===== v18 載入畫面簡化：移除標題與說明，只留月亮/進度/百分比/失敗重試 ===== */
 .load-card .load-moon{margin-bottom:18px}
 #loadText{margin:0 0 4px}
 
-/* ===== v19 變身鍵右緣與攻擊鍵右緣齊平（最右霧鍵 right:0，同攻擊鍵） ===== */
-.t-mist{right:0!important}
-.t-bat{right:calc(var(--cluster)*.255)!important}
-.t-wolf{right:calc(var(--cluster)*.51)!important}
-.t-mist small.skill-label{transform:translateX(-62%)}
-
 /* ===== v20 多幀動畫/武器冷卻/移除進門鍵 ===== */
-.skill-atk{overflow:visible}
-.skill .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
- background:conic-gradient(rgba(3,5,18,.72) var(--cd-pct,0%),transparent 0);
- transition:none}
-.skill.cooling{filter:saturate(.55) brightness(.82)}
-.skill.cooling .skill-label{opacity:.75}
+
 #dashHint:not(:empty){position:absolute;z-index:8;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));
  transform:translateX(-50%);pointer-events:none;padding:5px 12px;border:1px solid #ffba79;border-radius:8px;
  background:#311324ed;color:#ffdbac;font-size:16px;font-weight:800;white-space:nowrap}
 body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px}
 #dashHint[data-action="dash"]:not(:empty) ~ .touch #tDash,
 #dashHint[data-action="magic"]:not(:empty) ~ .touch #tMagic{outline:3px solid #ffae70;outline-offset:2px}
-.skill-enter{display:none!important}
 
 /* ===== v21 A-D 修復 ===== */
 /* 21 鑑定師卡壞版：舊 .select-layout .select-actions 誤套職業卡，改專屬 class 覆蓋 */
@@ -1757,7 +1478,6 @@ body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom
 .kb-help{display:none}
 @media(hover:hover) and (pointer:fine){
  .kb-help{display:block!important;position:absolute;top:calc(92px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;margin:0;background:rgba(5,6,20,.72);border:1px solid #c9a22777;padding:5px 14px;font-size:15px;white-space:nowrap}
- .touch{opacity:.55}
 }
 .battle-countdown{color:#ffb84d;font-weight:900;min-width:86px;text-align:center}
 .battle-countdown:empty{display:none}
@@ -1813,18 +1533,7 @@ body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom
 #scr-game,#scr-title,#scr-select{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #scr-game img,#scr-title img,#scr-select img{-webkit-user-drag:none;user-drag:none}
 input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
-.skill .skill-state{position:absolute;left:50%;top:-9px;transform:translateX(-50%);white-space:nowrap;
- font-size:10px;font-weight:900;letter-spacing:1px;color:#fff4d6;background:rgba(5,6,20,.88);
- border:1px solid rgba(243,210,122,.75);border-radius:999px;padding:1px 7px;pointer-events:none;z-index:3}
-.skill-transform.state-locked{filter:grayscale(.9) brightness(.55)}
-.skill-transform.state-locked .skill-state{color:#c8cede;border-color:#8a93b8}
-.skill-transform.state-nomana{filter:saturate(.45) brightness(.75) hue-rotate(18deg)}
-.skill-transform.state-nomana .skill-state{color:#9fd8ff;border-color:#7ab8ff}
-.skill-transform.state-cooldown{filter:brightness(.65)}
-.skill-transform.state-cooldown .skill-state{color:#ffb84d;border-color:#ffb84d}
-.skill-transform.state-available{box-shadow:0 6px 18px rgba(0,0,0,.62),0 0 14px rgba(243,210,122,.45),inset 0 0 0 3px rgba(10,13,43,.85),inset 0 0 0 5px rgba(201,162,39,.55)}
-.skill-transform.state-active{background:radial-gradient(circle at 42% 32%,#fff4d6,#e8c65a 52%,#8a6410);color:#201503}
-.skill-transform.state-active .skill-state{background:#7a1f3d;color:#fff;border-color:#f3d27a}
+
 .help-panel{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
  background:rgba(3,4,14,.72);padding:16px}
 .help-panel.hidden{display:none!important}
@@ -1956,13 +1665,7 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
  mask-image:linear-gradient(180deg,#000 82%,transparent 100%),linear-gradient(90deg,#000 93%,transparent 100%)}
 #domHud .hud-name{font-size:16.5px;white-space:nowrap;overflow:visible}
 @media(min-width:900px) and (hover:hover) and (pointer:fine){#domHud{width:340px}#domHud .hud-name{font-size:18px}}
-/* 膠囊間距：變身鍵拉開、標籤/徽章不互壓 */
-.skill-cluster{--cluster:min(62dvh,272px)}
-.t-mist{right:0!important}.t-bat{right:calc(var(--cluster)*.30)!important}.t-wolf{right:calc(var(--cluster)*.60)!important}
-.skill small.skill-label{top:calc(100% + 6px);padding:1px 6px 2px}
-.skill .skill-state{top:-12px;padding:1px 8px}
-.t-mist small.skill-label{transform:translateX(-58%)}
-.t-wolf small.skill-label{transform:translateX(-42%)}
+
 /* 電腦熱鍵列與觸控顯示統一：body[data-input] 單一邏輯 */
 .hotkey-row{display:none}
 body[data-input="keyboard"] .touch{display:none!important}
@@ -1981,13 +1684,9 @@ body[data-input="touch"] .touch{display:block}
 /* 手機橫幅右移，不壓HUD房數字（844x390實測起點>330px） */
 @media(orientation:landscape) and (max-height:520px){
  .tutorial-msg{left:calc(50% + 54px);max-width:min(430px,52vw)}
- /* 霧膠囊貼攻擊鍵：變身列整體上移18px，霧標籤與攻擊鍵拉開 */
- .skill-transform{bottom:calc(var(--cluster)*.50 + 18px)}
+
 }
-/* 跳躍圖示置中：雙箭頭在圓內水平垂直置中 */
-.skill-jump{display:flex;align-items:center;justify-content:center}
-.skill-jump .ico-jump{position:relative;left:0;right:0;margin:0 auto;flex:0 0 auto}
-.skill-jump .ico-jump::before,.skill-jump .ico-jump::after{left:6%}
+
 /* 熱鍵鍵帽色統一：hotkey-row與help .kbd同金底深字 */
 .hotkey-row i,.help-card .kbd,.kbd{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
  color:#201503!important;border:1px solid #fff0b8!important;border-bottom:3px solid #b97f14!important;
@@ -1998,9 +1697,6 @@ body[data-input="touch"] .touch{display:block}
    hover/focus 的 ::before 三角在 iOS 點按後 focus 黏住不消失，
    變成兩個箭頭並排。移除該裝飾箭頭，只留 SVG 一個。 */
 .title-menu button.primary::before,.big.primary::before{display:none!important;content:none!important}
-/* 跳躍鍵雙箭頭改單箭頭，避免畫面中兩個箭頭 */
-.ico-jump::after{display:none!important}
-.ico-jump::before{top:26%!important;height:52%!important}
 
 /* ===== v31 選角頁桌面留白：立繪放大、卡片內容填滿高度 ===== */
 @media(min-width:900px) and (hover:hover) and (pointer:fine){
@@ -2039,7 +1735,7 @@ body[data-input="touch"] .touch{display:block}
 
 /* 手感優化：效能：遊戲畫面內的 backdrop-filter 會在 canvas 每幀重繪時逐幀重新模糊底下內容（搖桿、技能鍵、頂部按鈕共 8+ 處），
    手機/平板 GPU 負擔大；底色本來就是半透明深色，2~3px 模糊肉眼幾乎看不出，直接關閉換穩定幀率。 */
-#scr-game .game-top button,#scr-game .skill,#scr-game #joyBase,#scr-game .touch button,#scr-game #domHud *{
+#scr-game .game-top button,#scr-game #joyBase,#scr-game #domHud *{
  -webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* ===== 電腦版：全螢幕／安裝 PWA 改成右上角小圖示（觸控裝置維持原按鈕） ===== */
@@ -2217,23 +1913,6 @@ body[data-input="touch"] .touch{display:block}
 }
 
 /* v39 觸控七鍵，底列是人形動作。 */
-.skill-cluster{--action-size:clamp(48px,14dvh,68px);--action-gap:12px;
- width:calc(4 * var(--action-size) + 3 * var(--action-gap))}
-.skill-cluster .skill{--sz:var(--action-size);width:var(--sz);height:var(--sz)}
-.skill-cluster .skill-atk,.skill-cluster .skill-jump,
-.skill-cluster .skill-dash,.skill-cluster .skill-magic{bottom:14px}
-.skill-cluster .skill-atk{right:0}
-.skill-cluster .skill-jump{right:calc(var(--action-size) + var(--action-gap))}
-.skill-cluster .skill-dash{right:calc(2 * (var(--action-size) + var(--action-gap)))}
-.skill-cluster .skill-magic{right:calc(3 * (var(--action-size) + var(--action-gap)))}
-.skill-cluster .skill-transform{bottom:calc(var(--action-size) + 54px)}
-.skill-cluster .t-mist{right:0!important}
-.skill-cluster .t-bat{right:calc(1.5 * (var(--action-size) + var(--action-gap)))!important}
-.skill-cluster .t-wolf{right:calc(3 * (var(--action-size) + var(--action-gap)))!important}
-.skill-cluster .skill-label{transform:translateX(-50%)}
-.skill-magic.state-nomana{filter:saturate(.44) brightness(.8)}
-.skill-magic .skill-state{top:-11px;padding:0 4px}
-.skill .skill-state:empty{display:none}
 
 /* ===== v40 設定面板、齒輪按鈕、觸控版面編輯 ===== */
 .gear-ico{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:6;
@@ -2276,7 +1955,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 #scr-game.layout-edit::before{content:"";position:absolute;inset:0;z-index:6;background:rgba(2,4,16,.5);pointer-events:auto}
 #scr-game.layout-edit [data-ctl]{outline:2px dashed rgba(140,225,255,.95)!important;outline-offset:3px}
 #scr-game.layout-edit .ctl-selected{outline:3px solid #ffd36a!important;outline-offset:4px;filter:brightness(1.2)}
-#scr-game.layout-edit .skill:active,#scr-game.layout-edit .skill.pressed{transform:none;filter:none}
+
 .set-foot{position:sticky;bottom:-12px;margin:6px -4px -4px;padding:8px 0 4px;text-align:center;background:linear-gradient(180deg,rgba(10,15,46,0),#0a0f2e 40%)}
 .key-row{gap:6px 8px}.key-slot{min-height:34px}
 /* 窄螢幕（舊手機橫放）頂欄按鈕壓縮，讓右上角齒輪和主選單鈕都在畫面內 */
@@ -2286,6 +1965,102 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
  #scr-game .game-top .btn-gear{width:30px;padding:0!important}
  #scr-game .game-top .btn-gear svg{width:16px;height:16px}
 }
+
+/* ===== v41 觸控鍵縮小：右下角弧形，平時半透明，只留必要的鍵 =====
+   攻擊 58px 在最右下，跳躍／職技／魔法各 46px 沿弧形排開（外框彼此不重疊）；
+   已解鎖的變身鍵是一排 36px 圓鍵（觸控外框 44px）在弧形上方，未解鎖的完全不顯示；
+   文字名稱預設隱藏（名稱在 aria-label），只有「調整按鍵位置」時才顯示。
+   透明度只套在各按鍵自己身上（--all-o 整體 × --ctl-o 單鍵 × 平時 .5／按下 .95），不套父層。 */
+.touch{--all-o:1}
+.skill-cluster{--u:1;position:absolute;pointer-events:none;
+ right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));
+ width:calc(136px*var(--u));height:calc(172px*var(--u))}
+@media(min-height:600px){.skill-cluster{--u:1.3}}
+.touch .skill{--rest-o:.5;--down-o:.95;
+ position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+ width:var(--sz);height:var(--sz);min-width:0;min-height:0;margin:0;padding:0;
+ border:0!important;border-radius:50%;outline:0;background:none!important;background-image:none!important;box-shadow:none;
+ color:#fff;font-family:inherit;font-weight:900;text-shadow:0 1px 2px #000;filter:none;
+ pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+ opacity:calc(var(--rest-o)*var(--ctl-o,1)*var(--all-o,1));
+ transition:opacity .08s,transform .06s}
+.touch .skill::before{content:"";position:absolute;box-sizing:border-box;inset:0;border-radius:50%;pointer-events:none;
+ border:2px solid rgba(232,198,90,.92);
+ background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.92),rgba(20,27,72,.9) 58%,rgba(7,8,24,.94));
+ box-shadow:0 3px 9px rgba(0,0,0,.55),inset 0 0 0 2px rgba(10,13,43,.7),inset 0 -6px 10px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.28)}
+.touch .skill>*{position:relative;z-index:1}
+.touch .skill:active,.touch .skill.pressed{opacity:calc(var(--down-o)*var(--ctl-o,1)*var(--all-o,1));transform:scale(.92)}
+.touch .skill:active::before,.touch .skill.pressed::before{
+ background:radial-gradient(circle at 42% 34%,#fff4d6,#e8c65a 55%,#8a6410);border-color:#fff0b8}
+/* 位置：以攻擊鍵圓心為原點，跳躍在左、職技在左上、魔法在正上方 */
+.skill-atk{--sz:calc(58px*var(--u));right:0;bottom:0}
+.skill-jump,.skill-dash,.skill-magic{--sz:calc(46px*var(--u))}
+.skill-jump{right:calc(78px*var(--u));bottom:calc(10px*var(--u))}
+.skill-dash{right:calc(58px*var(--u));bottom:calc(62px*var(--u))}
+.skill-magic{right:calc(8px*var(--u));bottom:calc(78px*var(--u))}
+.touch .skill-atk::before{background:radial-gradient(circle at 36% 28%,rgba(232,96,116,.95),rgba(160,24,48,.92) 56%,rgba(56,4,18,.95));
+ border-color:rgba(255,217,204,.95)}
+/* 變身鍵：36px 圓鍵、44px 觸控外框，一排放在弧形上方（未解鎖的不佔位） */
+.tf-row{position:absolute;right:0;bottom:calc(128px*var(--u));display:flex;gap:calc(2px*var(--u));pointer-events:none}
+.tf-row .skill{position:relative;flex:none}
+.skill-transform{--sz:calc(44px*var(--u))}
+.touch .skill-transform::before{inset:calc(4px*var(--u));
+ background:radial-gradient(circle at 36% 28%,rgba(150,120,230,.95),rgba(58,26,110,.92) 58%,rgba(20,8,44,.95))}
+.skill-transform.state-locked{display:none}
+.touch .skill-transform.state-available::before{box-shadow:0 3px 9px rgba(0,0,0,.55),0 0 10px rgba(243,210,122,.5),inset 0 0 0 2px rgba(10,13,43,.7),inset 0 -6px 10px rgba(0,0,0,.4)}
+.skill-transform.state-cooldown{filter:brightness(.6) saturate(.7)}
+.skill-transform.state-nomana{filter:saturate(.3) brightness(.7)}
+.touch .skill-transform.state-nomana::before{border-color:#ff9a8a}
+.touch .skill-transform.state-active::before{background:radial-gradient(circle at 42% 32%,#fff4d6,#e8c65a 52%,#8a6410);border-color:#fff0b8}
+/* 圖示 */
+.skill-ico,.skill-ico-img{display:block;width:58%;height:58%;pointer-events:none;object-fit:contain;
+ filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+.skill-transform .skill-ico{width:62%;height:62%}
+.ico-wolf,.ico-bat,.ico-mist{background:center/contain no-repeat;
+ filter:brightness(1.8) saturate(1.4) drop-shadow(0 0 4px rgba(243,210,122,.7)) drop-shadow(0 1px 2px #000)}
+.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp")}
+.ico-bat{background-image:url("assets/hd14/ico-bat.webp")}
+.ico-mist{background-image:url("assets/hd14/ico-mist.webp")}
+.skill-jump .ico-jump{position:relative;width:50%;height:50%;filter:none}
+.skill-jump .ico-jump::before{content:"";position:absolute;left:6%;top:12%;width:88%;height:76%;
+ background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);
+ filter:drop-shadow(0 0 5px rgba(243,210,122,.75)) drop-shadow(0 2px 2px #000)}
+/* 冷卻 */
+.touch .skill .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
+ background:conic-gradient(rgba(3,5,18,.72) var(--cd-pct,0%),transparent 0)}
+.skill.cooling{filter:saturate(.55) brightness(.82)}
+/* 魔法鍵只留很小的 MP 數字；MP 不足時整顆變灰、數字轉紅 */
+.skill .skill-state{display:none}
+.skill-magic .skill-state{display:block;position:absolute;left:50%;bottom:calc(3px*var(--u));transform:translateX(-50%);
+ font-size:calc(10px*var(--u));line-height:1;font-weight:900;color:#e6d8ff;letter-spacing:0;white-space:nowrap;pointer-events:none}
+.skill-magic .skill-state:empty{display:none}
+.skill-magic .skill-ico{transform:translateY(-12%)}
+.skill-magic.state-nomana{filter:grayscale(.75) brightness(.8)}
+.touch .skill-magic.state-nomana::before{border-color:#ff8a7a}
+.skill-magic.state-nomana .skill-state{color:#ff9a8a}
+/* 名稱膠囊預設隱藏（職技、魔法名稱在 aria-label） */
+.skill .skill-label{display:none}
+/* 搖桿文字預設隱藏，編輯時才顯示 */
+.joy-hint{display:none}
+/* 搖桿：整體透明度同樣乘在自己身上 */
 #joyBase{transform:translate(-50%,-50%) scale(var(--joy-scale,1))}
-#joyBase{opacity:calc(.58*var(--ctl-o,1))}
-#joyBase.active{opacity:calc(.6*var(--ctl-o,1))}
+#joyBase{opacity:calc(.58*var(--ctl-o,1)*var(--all-o,1))}
+#joyBase.active{opacity:calc(.6*var(--ctl-o,1)*var(--all-o,1))}
+/* 調整按鍵位置：所有鍵都顯示（含未解鎖的變身鍵）並標名稱，稍微不透明方便看 */
+#scr-game.layout-edit .skill{--rest-o:.85;--down-o:.85}
+#scr-game.layout-edit .skill:active,#scr-game.layout-edit .skill.pressed{transform:none}
+#scr-game.layout-edit .skill:active::before,#scr-game.layout-edit .skill.pressed::before{background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.92),rgba(20,27,72,.9) 58%,rgba(7,8,24,.94));border-color:rgba(232,198,90,.92)}
+#scr-game.layout-edit .skill-transform.state-locked{display:flex;filter:grayscale(.8)}
+#scr-game.layout-edit .skill-transform.state-cooldown,#scr-game.layout-edit .skill-transform.state-nomana{filter:none}
+#scr-game.layout-edit .skill.cooling{filter:none}
+#scr-game.layout-edit .skill-ico,#scr-game.layout-edit .skill-ico-img{opacity:.3}
+#scr-game.layout-edit .skill .skill-label{display:flex;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
+ padding:1px 4px;border-radius:999px;background:rgba(5,6,20,.72);color:#fff;font-size:calc(10px*var(--u));line-height:1.2;
+ white-space:nowrap;pointer-events:none}
+#scr-game.layout-edit .skill .skill-label b{font-weight:900}
+#scr-game.layout-edit .skill .skill-label i,#scr-game.layout-edit .skill .skill-label span{display:none}
+#scr-game.layout-edit .joy-hint{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ padding:1px 8px;border-radius:999px;background:rgba(5,6,20,.72);color:#fff;font-size:11px;font-weight:900;letter-spacing:1px;
+ white-space:nowrap;pointer-events:none}
+#scr-game.layout-edit #joyBase{opacity:calc(.85*var(--ctl-o,1)*var(--all-o,1))}
+@media(prefers-reduced-motion:reduce){.touch .skill{transition:none}}

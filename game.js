@@ -873,6 +873,7 @@ function teleportHero(x,msg){
 }
 /* 技能鍵四態：鎖定/可用/冷卻/缺魔（目前形態=可用且高亮，同鍵切回人形） */
 function updateSkillUI(){
+ let lockChanged=false;
  document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const form=btn.dataset.form,key=FORM_RELIC[form],st=relicStats(key);
   const active=!!(battleScene&&battleScene.form===form);
@@ -883,7 +884,7 @@ function updateSkillUI(){
   const state=V23Logic.skillState({active,unlocked,cdLeft,mana,entry:st.entry});
   /* 手感優化：DOM 只在值變動時寫入：同值 setAttribute/dataset 也會觸發 MutationObserver 與樣式重算 */
   if(btn.dataset.state!==state)btn.dataset.state=state;
-  btn.classList.toggle("state-locked",state==="locked");
+  if(btn.classList.contains("state-locked")!==(state==="locked")){btn.classList.toggle("state-locked",state==="locked");lockChanged=true} /* 未解鎖的變身鍵不顯示也不佔位，解鎖時要重新套用位置 */
   btn.classList.toggle("state-cooldown",state==="cooldown");
   btn.classList.toggle("state-nomana",state==="nomana");
   btn.classList.toggle("state-available",state==="available");
@@ -897,6 +898,7 @@ function updateSkillUI(){
   const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"?"，變身中，再按變回人形":"，變身中，自動變回人形"):"，"+label);
   if(btn.getAttribute("aria-label")!==al)btn.setAttribute("aria-label",al);
  });
+ if(lockChanged)dispatchEvent(new Event("touch-layout-refresh"));
 }
 function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.roomTab===name));
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
@@ -1597,13 +1599,15 @@ function renderKeyHints(){
    kbHint("skill")+"職技・"+kbHint("magic")+"魔法，手機左手搖桿、右手技能鍵。"}
  if(battleScene&&battleScene.kbReady){try{battleScene.tutMsg()}catch(_){}try{battleScene.bridgeSign?.setText(bridgeSignText())}catch(_){}}}
 
-/* ===== v40 手機觸控鍵位置：每顆鍵／搖桿可拖曳、縮放、調透明度，存 localStorage；設定畫面與遊戲中都可進入調整 ===== */
+/* ===== v40 手機觸控鍵位置：每顆鍵／搖桿可拖曳、縮放、調透明度，存 localStorage；設定畫面與遊戲中都可進入調整 =====
+   v41 右下弧形新版面：存檔加 v:2，舊版（無 v）的按鍵位移對不上新位置，載入時只丟掉按鍵位移，搖桿與透明度設定保留。 */
 const TouchLayout=(()=>{
  const STORE="yuexia-touch-layout-v1";
  const SEL={joy:"#joyBase",jump:"#tJump",atk:"#tAtk",dash:"#tDash",magic:"#tMagic",wolf:".skill-transform.t-wolf",bat:".skill-transform.t-bat",mist:".skill-transform.t-mist"};
  const NAMES={joy:"搖桿",jump:"跳躍",atk:"攻擊",dash:"職技",magic:"魔法",wolf:"狼",bat:"蝠",mist:"霧"};
  const BTN=["jump","atk","dash","magic","wolf","bat","mist"];
- const fresh=()=>({alpha:1,joyMode:"float",joy:null,btn:{}});
+ const VERSION=2;
+ const fresh=()=>({v:VERSION,alpha:1,joyMode:"float",joy:null,btn:{}});
  const lim=(v,lo,hi,d)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
  function sanitize(raw){
   const d=fresh();
@@ -1611,6 +1615,7 @@ const TouchLayout=(()=>{
   d.alpha=lim(raw.alpha,.35,1,1);
   d.joyMode=raw.joyMode==="fixed"?"fixed":"float";
   if(raw.joy&&typeof raw.joy==="object")d.joy={x:lim(raw.joy.x,0,1,.1),y:lim(raw.joy.y,0,1,.8),s:lim(raw.joy.s,.6,1.6,1),o:lim(raw.joy.o,.35,1,1)};
+  if(raw.v!==VERSION)return d; /* 舊版位置資料：按鍵位移作廢，直接重置 */
   for(const id of BTN){const b=raw.btn?.[id];
    if(b&&typeof b==="object")d.btn[id]={x:lim(b.x,-1,1,0),y:lim(b.y,-1,1,0),s:lim(b.s,.6,1.6,1),o:lim(b.o,.35,1,1)}}
   return d}
@@ -1634,18 +1639,18 @@ const TouchLayout=(()=>{
   let T=g.top+i.t+48;
   const bar=$("layoutBar");
   if(bar&&!bar.classList.contains("hidden"))T=Math.max(T,bar.getBoundingClientRect().bottom+6); /* 編輯中別讓按鍵跑到工具列底下 */
-  return{W:g.width,H:g.height,L:g.left+i.l+4,R:g.right-i.r-4,T,B:g.bottom-i.b-22}}
+  return{W:g.width,H:g.height,L:g.left+i.l+4,R:g.right-i.r-4,T,B:g.bottom-i.b-22,BB:g.bottom-i.b-4}} /* B：搖桿用；BB：觸控鍵可貼近底邊（預設位置就在這裡） */
  const clamp=(v,lo,hi)=>hi<lo?(lo+hi)/2:Math.min(hi,Math.max(lo,v));
  function placeBtn(id,b){
   const e=el(id);if(!e)return null;
   const d=data.btn[id];
   e.style.translate="";
-  e.style.opacity=d&&d.o<1?String(d.o):"";
+  if(d&&d.o<1)e.style.setProperty("--ctl-o",String(d.o));else e.style.removeProperty("--ctl-o"); /* 單鍵透明度用變數，與整體透明度、平時／按下的透明度相乘 */
   if(!d){e.style.scale="";return null}
   e.style.scale=d.s!==1?String(d.s):"";
   const r=e.getBoundingClientRect();if(!r.width)return null;
   const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const dx=clamp(d.x*b.W,b.L+r.width/2-cx,b.R-r.width/2-cx),dy=clamp(d.y*b.H,b.T+r.height/2-cy,b.B-r.height/2-cy);
+  const dx=clamp(d.x*b.W,b.L+r.width/2-cx,b.R-r.width/2-cx),dy=clamp(d.y*b.H,b.T+r.height/2-cy,b.BB-r.height/2-cy);
   e.style.translate=dx+"px "+dy+"px";
   applied[id]={dx,dy};
   return{dx,dy}}
@@ -1666,7 +1671,7 @@ const TouchLayout=(()=>{
   return{cx,cy}}
  function apply(){
   insetCache=null; /* 版面變動（縮放、旋轉）才重量安全區，遊玩中的按下／拖曳直接用快取 */
-  const t=document.querySelector(".touch");if(t)t.style.opacity=data.alpha<1?String(data.alpha):"";
+  const t=document.querySelector(".touch");if(t){if(data.alpha<1)t.style.setProperty("--all-o",String(data.alpha));else t.style.removeProperty("--all-o")} /* 整體透明度不套父層，由每顆鍵自己乘上去 */
   const g=game();if(!g||!supported)return;
   if(g.classList.contains("hidden")||!g.getBoundingClientRect().width)return;
   const b=bounds();for(const id of BTN)placeBtn(id,b);placeJoy(b)}
@@ -1675,6 +1680,7 @@ const TouchLayout=(()=>{
   const base=$("joyBase");if(!base)return;
   if(joyPos){base.style.left=joyPos.l+"px";base.style.top=joyPos.t+"px"}else{base.style.left=base.style.top=""}}
  for(const id of Object.keys(SEL)){const e=el(id);if(e)e.dataset.ctl=id}
+ addEventListener("touch-layout-refresh",()=>apply());
  return{
   get data(){return data},supported,NAMES,BTN,SEL,el,apply,save,joyCenter,homeJoy,bounds,
   isCustom:()=>!!data.joy||Object.keys(data.btn).length>0||data.alpha<1||data.joyMode!=="float",
@@ -1710,11 +1716,14 @@ const LayoutEditor=(()=>{
  let editing=false,sel="atk",drag=null,fromTitle=false;
  const bar=()=>$("layoutBar"),touch=()=>document.querySelector(".touch");
  function hit(x,y){
-  const order=[...TouchLayout.BTN].reverse().concat("joy");
-  for(const id of order){
-   const e=TouchLayout.el(id);if(!e)continue;const r=e.getBoundingClientRect(),p=6;
-   if(x>=r.left-p&&x<=r.right+p&&y>=r.top-p&&y<=r.bottom+p)return id}
-  return null}
+  /* 鍵很貼近：落在多顆鍵的範圍內時，選圓心最近的那顆；看不到（寬度 0）的鍵不算 */
+  let best=null,bd=Infinity;
+  for(const id of [...TouchLayout.BTN,"joy"]){
+   const e=TouchLayout.el(id);if(!e)continue;const r=e.getBoundingClientRect(),p=4;
+   if(!r.width||!(x>=r.left-p&&x<=r.right+p&&y>=r.top-p&&y<=r.bottom+p))continue;
+   const d=Math.hypot(x-(r.left+r.width/2),y-(r.top+r.height/2));
+   if(d<bd){bd=d;best=id}}
+  return best}
  function select(id){
   sel=id;
   for(const k of Object.keys(TouchLayout.SEL)){const e=TouchLayout.el(k);if(e)e.classList.toggle("ctl-selected",k===id)}
@@ -2956,7 +2965,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     button.classList.toggle("state-nomana",low);
     button.querySelector(".skill-label b").textContent=name;
     const stateText=button.querySelector(".skill-state");
-    if(stateText)stateText.textContent=low?"MP不足":cost?cost+" MP":badge;
+    if(stateText)stateText.textContent=cost?String(cost):""; /* 觸控鍵只留很小的 MP 數字；不足與否看 state-nomana 與 aria-label（badge 仍寫進 aria-label） */
   }
   hdFit(obj,h){const s=h/obj.frame.height;obj.setScale(s);obj.setData("baseScale",s);return s}
   drawHud() {
