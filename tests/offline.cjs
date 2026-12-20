@@ -136,6 +136,80 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   assert.deepEqual(await page.evaluate(()=>battleScene.missing),[]);
 });
 
+test('真實 v41 升級到本版：舊 service worker 還在服務時六個角色待機都正常，新版接管後離線也正常', {timeout:180000}, async t=>{
+  const {execFileSync}=require('node:child_process'),os=require('node:os');
+  const release='078831d',git=args=>execFileSync('git',args,{cwd:root,maxBuffer:1<<28});
+  /* 舊 SW 對圖片只認路徑：已上線的圖不得同路徑換內容 */
+  assert.equal(git(['diff','--name-only','--diff-filter=MT',release,'--','assets']).toString(),'','換圖要換路徑');
+  const old=fs.mkdtempSync(path.join(os.tmpdir(),'yuexia-v41-'));
+  t.after(()=>fs.rmSync(old,{recursive:true,force:true}));
+  execFileSync('tar',['-x','-C',old],{input:git(['archive',release,'index.html','game.js','sw.js','pwa.js','prologue.js','style.css','manifest.webmanifest','assets'])});
+  /* 這張圖舊 SW 有快取，只有新 SW 安裝時才會連網抓；扣住它，新版就停在「尚未接管」 */
+  let from=old,open_,held=0;
+  const gate=new Promise(resolve=>{open_=resolve});
+  const server=http.createServer(async(req,res)=>{
+    const url=new URL(req.url,'http://localhost'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);
+    if(from===root&&file==='assets/hd12/bat.webp'){held++;await gate}
+    const name=path.join(from,file);
+    if(!mime[path.extname(file)]||!fs.existsSync(name)){res.writeHead(404);res.end();return}
+    res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store'});
+    res.end(fs.readFileSync(name));
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>{open_();server.closeAllConnections();server.close()});
+  const base='http://127.0.0.1:'+server.address().port+'/';
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const ctx=await browser.newContext(),page=await ctx.newPage(),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(base);
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
+  assert.equal(await page.evaluate(()=>GAME_VERSION),'41');
+  const idle=async()=>{
+    await page.evaluate(()=>{S.tutorialDone=true;S.calmMode=false});
+    const out=[];
+    for(const job of ['builder','mechanic','appraiser'])for(const gender of ['男版','女版']){
+      await page.waitForFunction(()=>!enteringExplore);
+      await page.evaluate(async([job,gender])=>{
+        window.lastHero=battleScene?.hero;await showSelect();pickJob(job);pickGender(gender);startGame();
+      },[job,gender]);
+      await page.waitForFunction(()=>battleScene?.hero&&battleScene.hero!==window.lastHero&&battleScene.sys.isActive()&&
+        battleScene.hero.body.blocked.down&&battleScene.heroVisual.texture.key===battleScene.cfg.sheet);
+      await page.evaluate(()=>new Promise(done=>battleScene.events.once('postupdate',done)));
+      out.push(await page.evaluate(()=>{
+        const v=battleScene.heroVisual;
+        return {sheet:battleScene.cfg.sheet,height:v.displayHeight,sunk:v.y+(1-v.originY)*v.displayHeight-GROUND_Y,missing:battleScene.missing};
+      }));
+    }
+    return out;
+  };
+  const check=(list,when)=>{
+    assert.equal(list.length,6);
+    for(const x of list){
+      assert.ok(x.height>130&&x.height<190&&Math.abs(x.sunk)<12,when+JSON.stringify(x));
+      assert.deepEqual(x.missing,[],when+JSON.stringify(x));
+    }
+  };
+  from=root;
+  await page.goto(base);
+  await page.waitForFunction(()=>preloadState.done);
+  assert.equal(await page.evaluate(()=>GAME_VERSION),current);
+  check(await idle(),'舊 SW 服務中 ');
+  assert.ok(held>0,'新版確實還在安裝');
+  assert.ok((await page.evaluate(()=>caches.keys())).includes('yuexia-v41-core'),'舊快取仍在服務');
+  open_();
+  /* 在頁面裡逐次等到接管完成（waitForFunction 不會等非同步條件的結果，會太早斷網） */
+  await page.evaluate(async current=>{
+    while((await caches.keys()).join()!=='yuexia-v'+current+'-core'||navigator.serviceWorker.controller?.state!=='activated')
+      await new Promise(done=>setTimeout(done,50));
+  },current);
+  await ctx.setOffline(true);
+  await page.goto(base);
+  await page.waitForFunction(()=>preloadState.done);
+  check(await idle(),'新版離線 ');
+  assert.deepEqual(errors,[]);
+});
+
 test('新首頁遇到無版號或不同版號的遊戲會提醒連網，關閉提示不會重載',async t=>{
   const browser=await chromium.launch({channel:'chrome'});
   t.after(()=>browser.close());

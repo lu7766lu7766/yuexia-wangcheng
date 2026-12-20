@@ -247,8 +247,11 @@ test('手機版：主選單齒輪就能進入調整，完成後回主選單並�
   const {p} = await open(t, true);
   await p.click('#btnTitleSettings');
   assert.equal(await p.evaluate(() => document.querySelector('#setTouch').open), true);
+  await p.evaluate(() => { S.job = 'appraiser'; });
   await p.click('#layoutEditBtn');
   assert.equal(await p.locator('#scr-game').isVisible(), true);
+  assert.deepEqual(await p.evaluate(() => ['tDash', 'tMagic'].map(id => document.querySelector('#' + id + ' .skill-ico').dataset.icon)),
+    ['appraiser-skill', 'appraiser-magic'], '還沒進城堡也顯示目前職業的圖示');
   assert.equal(await p.locator('#tAtk').isVisible(), true);
   assert.equal(await p.locator('#layoutBar').isVisible(), true);
   const a = await rect(p, '#tAtk'), c = {x: a.x + a.w / 2, y: a.y + a.h / 2};

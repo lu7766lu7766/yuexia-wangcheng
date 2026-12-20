@@ -1867,7 +1867,7 @@ const LayoutEditor=(()=>{
   fromTitle=g.classList.contains("hidden");
   document.body.classList.add("layout-editing");
   $("settingsPanel").classList.add("hidden");
-  if(fromTitle){showScreen("scr-game");g.classList.add("layout-preview")}
+  if(fromTitle){applySkillIcons(S.job||"builder");showScreen("scr-game");g.classList.add("layout-preview")}
   g.classList.add("layout-edit");
   editing=true;bar().classList.remove("hidden");
   requestAnimationFrame(()=>{TouchLayout.apply();select(sel||"atk")});
@@ -2236,6 +2236,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   preload() {
     const sheet = this.cfg.sheet;
+    this.load.off("loaderror").off("progress"); /* 重進場景時 loader 沿用，不重複註冊 */
     this.load.on("loaderror", f => this.missing.push(f.key));
     this.load.on("progress", v => {
       setMsg("載入戰鬥素材中… " + Math.round(v * 100) + "%");
@@ -2249,7 +2250,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg("door", "assets/hd27/door.webp");
     loadImg("door-lit", "assets/hd27/door-lit.webp");
     loadImg("door-boss", "assets/hd27/door-boss.webp");
-    loadImg(sheet, "assets/hd12/" + sheet + ".webp");
+    /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
+    loadImg(sheet, "assets/hd42/" + sheet + "-idle.webp");
     ["walk","attack","hurt"].forEach(a=>loadImg(sheet+"-"+a+"-strip","assets/hd20/"+sheet+"-"+a+".webp")); /* v20 同人多幀 */
     /* v23 hd23：跳躍6幀/攻擊12幀/變身8幀（缺圖走 fallback，不覆蓋 hd23） */
     loadImg(sheet+"-jump-strip","assets/hd23/"+sheet+"-jump.webp");
@@ -2761,7 +2763,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         ":" + String(Math.max(0, this.timeLeft) % 60).padStart(2, "0");
       if (this.timeLeft <= 0) this.finish("時間到，戰鬥結束");
     }});
-    const missN=this.missing.filter(k=>!k.startsWith("fx-")&&k!==sheet+"-charge").length;
+    const missN=this.missing.filter(k=>!k.startsWith("fx-")&&!k.startsWith("hero42-")&&k!==sheet+"-charge").length;
     const missNote = missN ?
       "（" + missN + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
@@ -3234,7 +3236,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   clearClassActions(){
-    this.clearBoomerang();this.endLunge();
+    this.clearBoomerang();this.endLunge();this.actionLift=0;
     if(this.dash||this.cast){
       this.hero?.setVelocityX(0);
       this.dash=this.cast=null;
@@ -4288,7 +4290,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attacks.length=0;
     this.attackSample=null;this.heroPath.length=0;
     this.clearBoomerang();this.endLunge();
-    if(this.trail)this.trail.pts.length=0;
+    if(this.trail){this.trail.pts.length=0;this.trail.g.clear()} /* 死亡後 update 不再重畫，當場清掉 */
   }
   /* ===== v42 近戰：武器端座標、掃掠判定與可見外緣（氣壓環／風壓鞭）、拖影 ===== */
   motionStarts(motion){
@@ -4425,10 +4427,6 @@ if(st.gust){
   }
   /* 矩形到線段（含掉幀補掃）與到橢圓的接觸；contact 回傳矩形上最靠近形狀的點，供命中特效定位。 */
   meleeTouches(shape,rect,r,contact){
-    const near=(px,py)=>{
-      const x=Phaser.Math.Clamp(px,rect.left,rect.right),y=Phaser.Math.Clamp(py,rect.top,rect.bottom);
-      return (x-px)**2+(y-py)**2<=r*r?{x,y}:null;
-    };
     const along=(a,b,radius)=>{
       const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/6));
       for(let i=0;i<=n;i++){
