@@ -887,7 +887,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
       return { stage, old: m.n < 6, at: hit.gust.at, fwd: hit.gust.fwd, inWindow: hit.startedAt + hit.gust.at < hit.hitEnd - 50,
         same: Math.abs(fxd.s.motionTip(m, fxd.s.motionFrameAt(m, hit.gust.at), 0, 0, 1, 0).x - hit.gust.fwd) < .01 };
     }));
-    const note = await old.evaluate(() => ({ missing: battleScene.missing.filter(k => k.startsWith('hero42-')).length, text: $('hitMsg')?.textContent || document.body.innerText }));
+    const note = await old.evaluate(() => ({ missing: battleScene.missing.filter(k => k.startsWith('hero42-')).length, text: $('battleMsg').textContent }));
     /* 揮到一半死亡：拖影當場清掉，不留在畫面上 */
     const trail = await old.evaluate(() => {
       const { s, begin, step } = fxd, hit = begin(0, 1, 800);
@@ -898,6 +898,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     });
     await old.close();
     assert.equal(note.missing, 3);
+    assert.match(note.text, /HP \d+ 攻擊/);
     assert.ok(!note.text.includes('色塊'), '有舊圖可用就不說用色塊替代');
     assert.ok(trail.before > 0 && trail.after === 0, '死亡清掉拖影 ' + JSON.stringify(trail));
     for (const x of fb) assert.ok(x.old && x.fwd > 30 && x.inWindow && x.same, '舊圖也從鎚頭前方出風 ' + gender + JSON.stringify(x));
