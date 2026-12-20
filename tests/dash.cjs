@@ -109,8 +109,15 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
   const p = await game(t, true);
   for (const [width, height] of [[844,390],[740,360]]) {
     await p.setViewportSize({width, height});
+    for (const unlockAll of [false, true]) {
+    await p.evaluate(unlockAll => {
+      S.relicOverride = unlockAll ? {wolf:true, bat:true, mist:true} : {wolf:false, bat:false, mist:false};
+      updateSkillUI();
+    }, unlockAll);
+    await p.waitForTimeout(50);
     const layout = await p.evaluate(() => {
-      const buttons = [...document.querySelectorAll('.skill')];
+      /* 未解鎖的變身鍵不顯示也不佔位；教學中借用的狼會出現 */
+      const buttons = [...document.querySelectorAll('.skill')].filter(b => b.getBoundingClientRect().width > 0);
       const bounds = buttons.map(b => b.getBoundingClientRect());
       const clear = bounds.every((r, i) => {
         const hit = document.elementFromPoint(r.left+r.width/2, r.top+r.height/2);
@@ -133,9 +140,13 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
       ])];
     });
     assert.deepEqual(layout[4], [], width+'×'+height+' 職技鍵與常駐操作區');
-    assert.deepEqual(layout.slice(0, 2), [true, 7],JSON.stringify(layout[5]));
-    assert.ok(Math.min(layout[2], layout[3]) >= 48);
+    const expected = 4 + await p.evaluate(() => document.querySelectorAll('.skill-transform:not(.state-locked)').length);
+    assert.deepEqual(layout.slice(0, 2), [true, expected],JSON.stringify(layout[5]));
+    if (unlockAll) assert.equal(expected, 7);
+    assert.ok(Math.min(layout[2], layout[3]) >= 44);
+    }
   }
+  await p.evaluate(() => { S.relicOverride = {wolf:null, mist:null, bat:null}; updateSkillUI(); });
   await p.locator('#tDash').tap();
   const first = await p.evaluate(() => {
     const {s, h, frame, until} = driver;

@@ -155,11 +155,13 @@ if ("serviceWorker" in navigator) {
  <span id="dashHint" role="status"></span>
  <div id="phaser-wrap" aria-label="雲城協奏曲探索畫面"></div>
  <div class="touch" aria-label="虛擬鍵盤">
-  <div id="joyZone" aria-label="虛擬搖桿區"><div id="joyBase"><div id="joyKnob"></div></div><span class="joy-hint">搖桿</span></div>
+  <div id="joyZone" aria-label="虛擬搖桿區"><div id="joyBase"><div id="joyKnob"></div><span class="joy-hint">搖桿</span></div></div>
   <div class="skill-cluster" aria-label="技能鍵群">
+   <div class="tf-row" aria-label="變身鍵">
    <button class="skill skill-transform t-wolf" data-form="狼" aria-label="變身狼衝刺"><span class="skill-ico ico-wolf" aria-hidden="true"></span><small class="skill-label"><b>狼</b><i>・</i><span>衝刺</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
+   </div>
    <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3l3.8 10.8L33 18l-11.2 4.2L18 33l-3.8-10.8L3 18l11.2-4.2Z" fill="#9365d1" stroke="#f0dbff" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#fff0b8"/></svg><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
@@ -217,7 +219,7 @@ if ("serviceWorker" in navigator) {
    <fieldset class="set-line set-radios"><legend>搖桿類型</legend>
     <label><input type="radio" name="joyMode" value="float"> 浮動（手指落點即底座）</label>
     <label><input type="radio" name="joyMode" value="fixed"> 固定（只在底座上推）</label></fieldset>
-   <p class="set-line"><label for="setAlpha">整體透明度</label>
+   <p class="set-line"><label for="setAlpha">整體透明度<small>（按鍵平時半透明，按下變清楚；這裡再整體調淡）</small></label>
     <input id="setAlpha" type="range" min="35" max="100" step="5" value="100"> <output id="setAlphaVal">100%</output></p>
   </details>
   <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
