@@ -92,7 +92,7 @@ test('新圖（男戰士、男盜賊）：每個 action 都用新圖，格數與
     const run = info.data.run;
     assert.deepEqual(trace.keys, ['hero42-' + info.art + '-run']);
     assert.ok(new Set(trace.frames).size === run.n, '全部 ' + run.n + ' 格都出現');
-    for (const { d, f } of trace.steps) assert.equal(f, Math.min(run.n - 1, Math.floor(d / run.stride * run.n)), JSON.stringify({ d, f }));
+    for (const { d, f } of trace.steps) assert.ok(Math.abs(f - Math.min(run.n - 1, d * run.n / run.stride)) < 1 + 1e-6 && f <= d * run.n / run.stride + 1e-6, JSON.stringify({ d, f }));
     const { std, max } = stats(trace.dev);
     assert.ok(std <= 1.5 && max <= 3, `${job} std=${std} max=${max}`);
     assert.deepEqual(errors, []);
@@ -137,4 +137,112 @@ test('資料驅動的換格：每個 action 每一格的骨盆對齊到角色中
     for (const x of r) assert.ok(Number.isFinite(x.pelvis) && x.pelvis > 0 && x.pelvis < x.width && x.foot > 0, job + gender + JSON.stringify(x));
     await page.close();
   }
+});
+
+test('動作資料驗證：缺 ms、缺 stride、事件越界、事件缺漏逐 action 退回舊圖，不拋錯，其餘照用新圖', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  /* 男戰士：atk1 缺 ms、run 缺 stride、quake 事件越界；atk2 / atk3 好資料照用 */
+  {
+    const { page, errors } = await open(browser, 'builder', '男版', () => {
+      const d = HERO_NEW_MOTION['builder-m'], m = HERO_MOTION['builder-m'];
+      const a1 = { ...d.atk1 }; delete a1.ms; m.atk1.new = a1;
+      const run = { ...d.run }; delete run.stride; m.run.new = run;
+      m.quake.new = { ...d.quake, events: { impact: 99 } };
+    });
+    const r = await page.evaluate(() => {
+      const s = battleScene, out = Object.fromEntries(Object.entries(s.motion).map(([a, m]) => [a, m.isNew]));
+      /* 真的出招、真的地裂，不可拋 TypeError */
+      s.attack(); phaserGame.step(s.time.now + 16, 16); phaserGame.step(s.time.now + 200, 200);
+      s.hurtUntil = s.magicReadyAt = 0; s.mana = 100; s.comboStage = -1; s.atkPoseUntil = 0;
+      s.cast = null; s.dash = null;
+      s.startMagic(1);
+      for (let i = 0; i < 40; i++) phaserGame.step(s.time.now + 16, 16);
+      return out;
+    });
+    assert.deepEqual(r, { run: false, atk1: false, atk2: true, atk3: true, quake: false });
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+  /* 男盜賊：飛行扳手缺 catch 事件／release 越界／缺 hand → atk3 舊圖；負數 ms、長度不符的 tip 同樣退回 */
+  for (const [label, patch] of [
+    ['缺 catch', a => { a.events = { release: 4 }; }],
+    ['release 越界', a => { a.events = { release: 40, catch: 7 }; }],
+    ['release 在 catch 之後', a => { a.events = { release: 8, catch: 7 }; }],
+    ['缺 hand', a => { delete a.hand; }],
+    ['ms 含負數', a => { a.ms = a.ms.map((v, i) => i === 2 ? -5 : v); }],
+    ['tip 長度不符', a => { a.tip = a.tip.slice(1); }],
+  ]) {
+    const { page, errors } = await open(browser, 'mechanic', '男版', `(() => {
+      const a = JSON.parse(JSON.stringify(HERO_NEW_MOTION['mechanic-m'].atk3));
+      (${patch.toString()})(a);
+      HERO_MOTION['mechanic-m'].atk3.new = a;
+    })()`);
+    const r = await page.evaluate(() => Object.fromEntries(Object.entries(battleScene.motion).map(([a, m]) => [a, m.isNew])));
+    assert.deepEqual(r, { run: true, atk1: true, atk2: true, atk3: false }, label);
+    assert.deepEqual(errors, [], label);
+    await page.close();
+  }
+});
+
+test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資料不遺失，換角色釋放前一位的新圖貼圖', { timeout: 60000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await open(browser, 'builder', '女版');
+  const first = await page.evaluate(() => {
+    const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
+    return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };
+  });
+  assert.equal(first.pose, true);
+  /* 同一個頁面再開一場：Phaser 貼圖快取仍在，heroPoses 是新物件，仍須有走路對齊資料 */
+  const second = await page.evaluate(async () => {
+    const prev = battleScene.heroPoses;
+    await new Promise(r => setTimeout(r, 900)); /* enterExplore 有 800 ms 防連點 */
+    await showSelect(); pickJob('builder'); pickGender('女版'); startGame();
+    await new Promise(resolve => { const tick = () => battleScene?.heroPoses && battleScene.heroPoses !== prev && battleScene.hero?.body.blocked.down && battleScene.kbReady ? resolve() : setTimeout(tick, 30); tick(); });
+    const s = battleScene, key = s.cfg.sheet + '-walk-sheet', pose = s.heroPoses[key];
+    return { same: s.heroPoses === prev, pose: !!pose && pose[1].length > 0 && pose[1].every(Number.isFinite), run: s.motion.run.key, key };
+  });
+  assert.equal(second.same, false);
+  assert.equal(second.pose, true, '快取命中也要登記對齊資料');
+  assert.equal(second.run, second.key);
+  /* 換成男戰士再換盜賊：前一位的 hero42 貼圖被釋放，現任的還在 */
+  const swap = await page.evaluate(async () => {
+    const wait = prev => new Promise(resolve => { const tick = () => battleScene?.heroPoses && battleScene.heroPoses !== prev && battleScene.hero?.body.blocked.down && battleScene.kbReady ? resolve() : setTimeout(tick, 30); tick(); });
+    let prev = battleScene.heroPoses;
+    await new Promise(r => setTimeout(r, 900));
+    await showSelect(); pickJob('builder'); pickGender('男版'); startGame(); await wait(prev);
+    const hasBuilder = battleScene.textures.exists('hero42-builder-m-atk1');
+    prev = battleScene.heroPoses;
+    await new Promise(r => setTimeout(r, 900));
+    await showSelect(); pickJob('mechanic'); pickGender('男版'); startGame(); await wait(prev);
+    const s = battleScene, keys = s.textures.getTextureKeys().filter(k => k.startsWith('hero42-'));
+    return { hasBuilder, keys, motion: Object.fromEntries(Object.entries(s.motion).map(([a, m]) => [a, m.isNew])) };
+  });
+  assert.equal(swap.hasBuilder, true);
+  assert.ok(swap.keys.length > 0 && swap.keys.every(k => k.startsWith('hero42-mechanic-m-')), JSON.stringify(swap.keys));
+  assert.deepEqual(swap.motion, { run: true, atk1: true, atk2: true, atk3: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test('跑步選格：22～30 格每格等距，邊界不因浮點誤差少一格或多一格', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page } = await open(browser, 'builder', '男版');
+  const bad = await page.evaluate(() => {
+    const s = battleScene, out = [];
+    for (const stride of [233, 266, 240.5, 251.3]) for (let n = 22; n <= 30; n++) {
+      const run = { n, stride };
+      for (let k = 0; k < n; k++) {
+        const edge = k * stride / n;
+        const got = [s.runFrameAt(run, edge), s.runFrameAt(run, edge + stride / n * .5), s.runFrameAt(run, edge + stride / n - 1e-4)];
+        if (got.some(f => f !== k)) out.push({ stride, n, k, got });
+        if (k > 0 && s.runFrameAt(run, edge - 1e-4) !== k - 1) out.push({ stride, n, k, before: s.runFrameAt(run, edge - 1e-4) });
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(bad, []);
+  await page.close();
 });
