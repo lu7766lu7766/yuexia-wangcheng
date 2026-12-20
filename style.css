@@ -1175,7 +1175,7 @@ button.primary,.title-menu button.primary{
  .tutorial-msg{background-color:rgba(5,6,20,.88);color:#fff4d6;font-weight:700;
   text-shadow:0 1px 3px #000;z-index:9}
 
- 
+
 
  /* 選角：立繪去方框/倒三角、未選提亮、性別鈕不裁切 */
  #jobs .job .portrait{background:none!important;box-shadow:none!important;border:0!important}
@@ -1862,7 +1862,7 @@ body[data-input="touch"] .touch{display:block}
  content:"";grid-area:1/1;width:100%;height:100%;background:center/contain no-repeat url("assets/hd14/weapon-mechanic.webp");
  transform:rotate(-37deg)}
 .weapon-icon img[src$="weapon-mechanic.webp"]{transform:rotate(37deg)}
-#tAtk .weapon-icon{height:76%;width:76%}
+#tAtk .weapon-icon{height:calc(var(--vis)*.76);width:calc(var(--vis)*.76)}
 #tAtk .skill-ico-img{height:100%;width:100%;min-height:0}
 #jobs .job:not(.sel){filter:brightness(.89) saturate(.92)}
 #jobs .job:focus-visible{outline:3px solid #ffdc81;outline-offset:-4px}
@@ -1972,29 +1972,35 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
    文字名稱預設隱藏（名稱在 aria-label），只有「調整按鍵位置」時才顯示。
    透明度只套在各按鍵自己身上（--all-o 整體 × --ctl-o 單鍵 × 平時 .5／按下 .95），不套父層。 */
 .touch{--all-o:1}
-.skill-cluster{--u:1;position:absolute;pointer-events:none;
- right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));
+.skill-cluster{--u:1;--A:calc(58px*var(--u));--K:calc(46px*var(--u));--T:calc(36px*var(--u));--H:max(44px,calc(44px*var(--u)));
+ position:absolute;pointer-events:none;
+ right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));
  width:calc(136px*var(--u));height:calc(172px*var(--u))}
-@media(min-height:600px){.skill-cluster{--u:1.3}}
-.touch .skill{--rest-o:.5;--down-o:.95;
+/* 平板沿用同一配置，只略放大：攻擊鍵 ≤64px、動作鍵 ≤50px、變身鍵 ≤40px，觸控外框不小於 44px */
+@media(min-height:600px){.skill-cluster{--u:1.08}}
+/* 圓面直徑 --disc，玩家縮放 --s 只縮放圓面；觸控外框 --hit 任何時候至少 44px（按下的縮小效果也只縮圓面） */
+.touch .skill{--rest-o:.5;--down-o:.95;--s:1;--disc:var(--K);--vis:calc(var(--disc)*var(--s));--hit:max(var(--H),var(--vis));--inset:calc((var(--hit) - var(--vis))/2);
  position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
- width:var(--sz);height:var(--sz);min-width:0;min-height:0;margin:0;padding:0;
+ width:var(--hit);height:var(--hit);min-width:0;min-height:0;margin:0;padding:0;
  border:0!important;border-radius:50%;outline:0;background:none!important;background-image:none!important;box-shadow:none;
  color:#fff;font-family:inherit;font-weight:900;text-shadow:0 1px 2px #000;filter:none;
  pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
  opacity:calc(var(--rest-o)*var(--ctl-o,1)*var(--all-o,1));
- transition:opacity .08s,transform .06s}
-.touch .skill::before{content:"";position:absolute;box-sizing:border-box;inset:0;border-radius:50%;pointer-events:none;
+ transition:opacity .08s}
+/* 玩家自訂過位置的鍵：用相對遊戲區的圓心座標（left/top 由 JS 寫入），脫離變身列的排列，不受其他鍵是否顯示影響 */
+.touch .skill.ctl-custom{position:fixed;right:auto;bottom:auto;translate:-50% -50%}
+.touch .skill::before{content:"";position:absolute;box-sizing:border-box;inset:var(--inset);border-radius:50%;pointer-events:none;transition:scale .06s;
  border:2px solid rgba(232,198,90,.92);
  background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.92),rgba(20,27,72,.9) 58%,rgba(7,8,24,.94));
  box-shadow:0 3px 9px rgba(0,0,0,.55),inset 0 0 0 2px rgba(10,13,43,.7),inset 0 -6px 10px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.28)}
 .touch .skill>*{position:relative;z-index:1}
-.touch .skill:active,.touch .skill.pressed{opacity:calc(var(--down-o)*var(--ctl-o,1)*var(--all-o,1));transform:scale(.92)}
+.touch .skill:active,.touch .skill.pressed{opacity:calc(var(--down-o)*var(--ctl-o,1)*var(--all-o,1));transform:none} /* 蓋掉全域 button:active 的位移：按下不動命中框 */
+.touch .skill:active::before,.touch .skill.pressed::before,.touch .skill.pressed>.skill-ico,.touch .skill.pressed>.weapon-icon{scale:.92}
 .touch .skill:active::before,.touch .skill.pressed::before{
  background:radial-gradient(circle at 42% 34%,#fff4d6,#e8c65a 55%,#8a6410);border-color:#fff0b8}
 /* 位置：以攻擊鍵圓心為原點，跳躍在左、職技在左上、魔法在正上方 */
-.skill-atk{--sz:calc(58px*var(--u));right:0;bottom:0}
-.skill-jump,.skill-dash,.skill-magic{--sz:calc(46px*var(--u))}
+.touch .skill-atk{--disc:var(--A)}
+.skill-atk{right:0;bottom:0}
 .skill-jump{right:calc(78px*var(--u));bottom:calc(10px*var(--u))}
 .skill-dash{right:calc(58px*var(--u));bottom:calc(62px*var(--u))}
 .skill-magic{right:calc(8px*var(--u));bottom:calc(78px*var(--u))}
@@ -2003,35 +2009,35 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 /* 變身鍵：36px 圓鍵、44px 觸控外框，一排放在弧形上方（未解鎖的不佔位） */
 .tf-row{position:absolute;right:0;bottom:calc(128px*var(--u));display:flex;gap:calc(2px*var(--u));pointer-events:none}
 .tf-row .skill{position:relative;flex:none}
-.skill-transform{--sz:calc(44px*var(--u))}
-.touch .skill-transform::before{inset:calc(4px*var(--u));
+.touch .skill-transform{--disc:var(--T)}
+.touch .skill-transform::before{
  background:radial-gradient(circle at 36% 28%,rgba(150,120,230,.95),rgba(58,26,110,.92) 58%,rgba(20,8,44,.95))}
 .skill-transform.state-locked{display:none}
 .touch .skill-transform.state-available::before{box-shadow:0 3px 9px rgba(0,0,0,.55),0 0 10px rgba(243,210,122,.5),inset 0 0 0 2px rgba(10,13,43,.7),inset 0 -6px 10px rgba(0,0,0,.4)}
-.skill-transform.state-cooldown{filter:brightness(.6) saturate(.7)}
+.skill-transform.state-cooldown{filter:brightness(.85)}
 .skill-transform.state-nomana{filter:saturate(.3) brightness(.7)}
 .touch .skill-transform.state-nomana::before{border-color:#ff9a8a}
 .touch .skill-transform.state-active::before{background:radial-gradient(circle at 42% 32%,#fff4d6,#e8c65a 52%,#8a6410);border-color:#fff0b8}
 /* 圖示 */
-.skill-ico,.skill-ico-img{display:block;width:58%;height:58%;pointer-events:none;object-fit:contain;
+.skill-ico,.skill-ico-img{display:block;width:calc(var(--vis)*.58);height:calc(var(--vis)*.58);pointer-events:none;object-fit:contain;
  filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
-.skill-transform .skill-ico{width:62%;height:62%}
+.skill-transform .skill-ico{width:calc(var(--vis)*.62);height:calc(var(--vis)*.62)}
 .ico-wolf,.ico-bat,.ico-mist{background:center/contain no-repeat;
  filter:brightness(1.8) saturate(1.4) drop-shadow(0 0 4px rgba(243,210,122,.7)) drop-shadow(0 1px 2px #000)}
 .ico-wolf{background-image:url("assets/hd14/ico-wolf.webp")}
 .ico-bat{background-image:url("assets/hd14/ico-bat.webp")}
 .ico-mist{background-image:url("assets/hd14/ico-mist.webp")}
-.skill-jump .ico-jump{position:relative;width:50%;height:50%;filter:none}
+.skill-jump .ico-jump{position:relative;width:calc(var(--vis)*.5);height:calc(var(--vis)*.5);filter:none}
 .skill-jump .ico-jump::before{content:"";position:absolute;left:6%;top:12%;width:88%;height:76%;
  background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);
  filter:drop-shadow(0 0 5px rgba(243,210,122,.75)) drop-shadow(0 2px 2px #000)}
 /* 冷卻 */
-.touch .skill .cd-mask{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:3;
+.touch .skill .cd-mask{position:absolute;inset:var(--inset);border-radius:50%;pointer-events:none;z-index:3;
  background:conic-gradient(rgba(3,5,18,.72) var(--cd-pct,0%),transparent 0)}
 .skill.cooling{filter:saturate(.55) brightness(.82)}
 /* 魔法鍵只留很小的 MP 數字；MP 不足時整顆變灰、數字轉紅 */
 .skill .skill-state{display:none}
-.skill-magic .skill-state{display:block;position:absolute;left:50%;bottom:calc(3px*var(--u));transform:translateX(-50%);
+.skill-magic .skill-state{display:block;position:absolute;left:50%;bottom:calc(var(--inset) + 3px*var(--u));transform:translateX(-50%);z-index:4;
  font-size:calc(10px*var(--u));line-height:1;font-weight:900;color:#e6d8ff;letter-spacing:0;white-space:nowrap;pointer-events:none}
 .skill-magic .skill-state:empty{display:none}
 .skill-magic .skill-ico{transform:translateY(-12%)}
@@ -2048,11 +2054,12 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 #joyBase.active{opacity:calc(.6*var(--ctl-o,1)*var(--all-o,1))}
 /* 調整按鍵位置：所有鍵都顯示（含未解鎖的變身鍵）並標名稱，稍微不透明方便看 */
 #scr-game.layout-edit .skill{--rest-o:.85;--down-o:.85}
-#scr-game.layout-edit .skill:active,#scr-game.layout-edit .skill.pressed{transform:none}
+#scr-game.layout-edit .skill.pressed::before,#scr-game.layout-edit .skill.pressed>.skill-ico,#scr-game.layout-edit .skill.pressed>.weapon-icon{scale:none}
 #scr-game.layout-edit .skill:active::before,#scr-game.layout-edit .skill.pressed::before{background:radial-gradient(circle at 36% 28%,rgba(96,114,196,.92),rgba(20,27,72,.9) 58%,rgba(7,8,24,.94));border-color:rgba(232,198,90,.92)}
 #scr-game.layout-edit .skill-transform.state-locked{display:flex;filter:grayscale(.8)}
-#scr-game.layout-edit .skill-transform.state-cooldown,#scr-game.layout-edit .skill-transform.state-nomana{filter:none}
+#scr-game.layout-edit .skill-transform.state-nomana{filter:none}
 #scr-game.layout-edit .skill.cooling{filter:none}
+#scr-game.layout-edit .skill .cd-mask{display:none}
 #scr-game.layout-edit .skill-ico,#scr-game.layout-edit .skill-ico-img{opacity:.3}
 #scr-game.layout-edit .skill .skill-label{display:flex;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;
  padding:1px 4px;border-radius:999px;background:rgba(5,6,20,.72);color:#fff;font-size:calc(10px*var(--u));line-height:1.2;

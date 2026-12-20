@@ -889,6 +889,10 @@ function updateSkillUI(){
   btn.classList.toggle("state-nomana",state==="nomana");
   btn.classList.toggle("state-available",state==="available");
   btn.classList.toggle("state-active",active);
+  /* 變身冷卻：和攻擊鍵一樣的扇形遮罩（以看到冷卻時的剩餘時間為滿格），與缺魔（變灰＋紅框）分得開 */
+  if(state==="cooldown"){btn._cdTotal=Math.max(btn._cdTotal||0,cdLeft)}else btn._cdTotal=0;
+  const cdPct=state==="cooldown"?Math.round(cdLeft/btn._cdTotal*100):0;
+  if(btn._cdPct!==cdPct){btn._cdPct=cdPct;btn.style.setProperty("--cd-pct",cdPct+"%")}
   const dis=state==="locked"?"true":"false";
   if(btn.getAttribute("aria-disabled")!==dis)btn.setAttribute("aria-disabled",dis);
   const badge=btn.querySelector(".skill-state");
@@ -1438,6 +1442,17 @@ function endBattle(result){
 }
 /* v21 鍵盤全交 Phaser（disableGlobalCapture），不再 window preventDefault 擋方向鍵/輸入欄 */
 /* DOM 觸控按鈕 → BattleInput（鍵盤在 Phaser 場景內讀取，雙輸入並行） */
+/* 觸控鍵的按下統一由 .skill-cluster 派送：外框（尤其玩家放大後）重疊時，由圓心離手指最近的鍵接收，不會兩顆同時觸發 */
+const skillDown=new Map();
+document.querySelector(".skill-cluster")?.addEventListener("pointerdown",e=>{
+  const own=e.target.closest?.(".skill");if(!own)return;
+  let best=own,bd=Infinity;
+  for(const el of skillDown.keys()){
+    const r=el.getBoundingClientRect();
+    if(!r.width||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)continue;
+    const d=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
+    if(d<bd){bd=d;best=el}}
+  e.stopPropagation();skillDown.get(best)?.(e)});
 function bindTouch(id, prop) {
   const el = $(id); if (!el) return;
   const pointers=new Set(); /* v23 多指：同鍵多指按住，放開一指不誤放 */
@@ -1450,7 +1465,7 @@ function bindTouch(id, prop) {
   const off = e => { e.preventDefault(); pointers.delete(e.pointerId);
     if(!pointers.size){if(e.type==="pointercancel")BattleInput[prop+"Tap"]=false;BattleInput[prop] = false; el.classList.remove("pressed");}
     if(el.blur)el.blur(); /* 手感優化：放開即失焦：焦點留在按鈕上，之後按空白鍵會誤按它 */ };
-  el.addEventListener("pointerdown", on);
+  skillDown.set(el,on);
   el.addEventListener("pointerup", off);
   el.addEventListener("pointercancel", off);
   el.addEventListener("contextmenu", e => e.preventDefault());
@@ -1464,7 +1479,7 @@ for(const [id,prop] of [["tDash","dashTap"],["tMagic","magicTap"]]){
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const pointers=new Set();
   resetTouchControls.push(()=>{pointers.clear();btn.classList.remove("pressed")});
-  btn.addEventListener("pointerdown",e=>{
+  skillDown.set(btn,e=>{
     e.preventDefault();pointers.add(e.pointerId);
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     btn.classList.add("pressed");transform(btn.dataset.form);});
@@ -1600,13 +1615,14 @@ function renderKeyHints(){
  if(battleScene&&battleScene.kbReady){try{battleScene.tutMsg()}catch(_){}try{battleScene.bridgeSign?.setText(bridgeSignText())}catch(_){}}}
 
 /* ===== v40 手機觸控鍵位置：每顆鍵／搖桿可拖曳、縮放、調透明度，存 localStorage；設定畫面與遊戲中都可進入調整 =====
-   v41 右下弧形新版面：存檔加 v:2，舊版（無 v）的按鍵位移對不上新位置，載入時只丟掉按鍵位移，搖桿與透明度設定保留。 */
+   v41 右下弧形新版面：按鍵位置一律存「相對遊戲區的圓心座標（比例）」，不受其他鍵是否顯示、變身列怎麼排影響；
+   存檔 v:3，舊版（無 v 或舊座標意義）的按鍵位置作廢，載入時只丟掉按鍵位置，搖桿與透明度設定保留。 */
 const TouchLayout=(()=>{
  const STORE="yuexia-touch-layout-v1";
  const SEL={joy:"#joyBase",jump:"#tJump",atk:"#tAtk",dash:"#tDash",magic:"#tMagic",wolf:".skill-transform.t-wolf",bat:".skill-transform.t-bat",mist:".skill-transform.t-mist"};
  const NAMES={joy:"搖桿",jump:"跳躍",atk:"攻擊",dash:"職技",magic:"魔法",wolf:"狼",bat:"蝠",mist:"霧"};
  const BTN=["jump","atk","dash","magic","wolf","bat","mist"];
- const VERSION=2;
+ const VERSION=3;
  const fresh=()=>({v:VERSION,alpha:1,joyMode:"float",joy:null,btn:{}});
  const lim=(v,lo,hi,d)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
  function sanitize(raw){
@@ -1617,14 +1633,16 @@ const TouchLayout=(()=>{
   if(raw.joy&&typeof raw.joy==="object")d.joy={x:lim(raw.joy.x,0,1,.1),y:lim(raw.joy.y,0,1,.8),s:lim(raw.joy.s,.6,1.6,1),o:lim(raw.joy.o,.35,1,1)};
   if(raw.v!==VERSION)return d; /* 舊版位置資料：按鍵位移作廢，直接重置 */
   for(const id of BTN){const b=raw.btn?.[id];
-   if(b&&typeof b==="object")d.btn[id]={x:lim(b.x,-1,1,0),y:lim(b.y,-1,1,0),s:lim(b.s,.6,1.6,1),o:lim(b.o,.35,1,1)}}
+   if(b&&typeof b==="object"){
+    const at=Number.isFinite(b.x)&&Number.isFinite(b.y); /* 只調大小或透明度的鍵沒有位置（x、y 為 null），照變身列排列 */
+    d.btn[id]={x:at?lim(b.x,0,1,.5):null,y:at?lim(b.y,0,1,.5):null,s:lim(b.s,.6,1.6,1),o:lim(b.o,.35,1,1)}}}
   return d}
  let data=fresh();
  try{const raw=localStorage.getItem(STORE);if(raw)data=sanitize(JSON.parse(raw))}catch(_){data=fresh()}
  const el=id=>document.querySelector?.(SEL[id]);
  const game=()=>$("scr-game");
- let joyPos=null;const applied={};
- const supported=!!(window.CSS&&CSS.supports&&CSS.supports("translate","1px 1px")&&CSS.supports("scale","1.5"));
+ let joyPos=null;
+ const supported=!!(window.CSS&&CSS.supports&&CSS.supports("translate","1px 1px")&&CSS.supports("scale","1.5")&&CSS.supports("width","max(1px,2px)"));
  function save(){try{localStorage.setItem(STORE,JSON.stringify(data))}catch(_){}}
  let insetCache=null;
  function insets(){
@@ -1639,21 +1657,21 @@ const TouchLayout=(()=>{
   let T=g.top+i.t+48;
   const bar=$("layoutBar");
   if(bar&&!bar.classList.contains("hidden"))T=Math.max(T,bar.getBoundingClientRect().bottom+6); /* 編輯中別讓按鍵跑到工具列底下 */
-  return{W:g.width,H:g.height,L:g.left+i.l+4,R:g.right-i.r-4,T,B:g.bottom-i.b-22,BB:g.bottom-i.b-4}} /* B：搖桿用；BB：觸控鍵可貼近底邊（預設位置就在這裡） */
+  /* L／R／B：搖桿用；L2／R2／BB：觸控鍵，離邊與安全區至少 12px（預設位置也是這個距離） */
+  return{X:g.left,Y:g.top,W:g.width,H:g.height,L:g.left+i.l+4,R:g.right-i.r-4,T,B:g.bottom-i.b-22,L2:g.left+i.l+12,R2:g.right-i.r-12,BB:g.bottom-i.b-12}}
  const clamp=(v,lo,hi)=>hi<lo?(lo+hi)/2:Math.min(hi,Math.max(lo,v));
+ /* 按鍵：沒自訂位置就照 CSS（弧形／變身列）；自訂過的用 fixed 的圓心座標（left/top＋translate -50%），脫離變身列 */
  function placeBtn(id,b){
   const e=el(id);if(!e)return null;
   const d=data.btn[id];
-  e.style.translate="";
   if(d&&d.o<1)e.style.setProperty("--ctl-o",String(d.o));else e.style.removeProperty("--ctl-o"); /* 單鍵透明度用變數，與整體透明度、平時／按下的透明度相乘 */
-  if(!d){e.style.scale="";return null}
-  e.style.scale=d.s!==1?String(d.s):"";
-  const r=e.getBoundingClientRect();if(!r.width)return null;
-  const cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const dx=clamp(d.x*b.W,b.L+r.width/2-cx,b.R-r.width/2-cx),dy=clamp(d.y*b.H,b.T+r.height/2-cy,b.BB-r.height/2-cy);
-  e.style.translate=dx+"px "+dy+"px";
-  applied[id]={dx,dy};
-  return{dx,dy}}
+  if(d&&d.s!==1)e.style.setProperty("--s",String(d.s));else e.style.removeProperty("--s"); /* 只縮放圓面，觸控外框仍 ≥44px */
+  if(!d||d.x==null||d.y==null){e.classList.remove("ctl-custom");e.style.left=e.style.top="";return null}
+  e.classList.add("ctl-custom");
+  const hw=e.offsetWidth/2,hh=e.offsetHeight/2; /* 隱藏中（未解鎖）寬度為 0，解鎖顯示時會再套用一次 */
+  const cx=clamp(b.X+d.x*b.W,b.L2+hw,b.R2-hw),cy=clamp(b.Y+d.y*b.H,b.T+hh,b.BB-hh);
+  e.style.left=cx+"px";e.style.top=cy+"px";
+  return{cx,cy}}
  function placeJoy(b){
   const zone=$("joyZone"),base=$("joyBase"),d=data.joy;if(!zone||!base)return null;
   if(!d){
@@ -1691,25 +1709,26 @@ const TouchLayout=(()=>{
    v=lim(v,.35,1,1);const b=bounds();
    /* 只改透明度：保留存檔座標（畫面上的位置可能被編輯工具列暫時推開），不把夾制後的位置寫回去 */
    if(id==="joy"){const c=data.joy?{...data.joy}:(()=>{const j=joyCenter();return{x:j.x/b.W,y:j.y/b.H,s:1,o:1}})();c.o=v;data.joy=c;placeJoy(b);return}
-   const c=data.btn[id]||{x:0,y:0,s:1,o:1};c.o=v;data.btn[id]=c;placeBtn(id,b)},
+   const c=data.btn[id]||{x:null,y:null,s:1,o:1};c.o=v;data.btn[id]=c;placeBtn(id,b)},
   setAlpha(v){data.alpha=lim(v,.35,1,1);apply();save()},
   setJoyMode(m){data.joyMode=m==="fixed"?"fixed":"float";save()},
   reset(){data=fresh();apply();save()},
-  /* 把控制項放到指定位置（btn：位移像素；joy：圓心像素），回傳實際落點並記錄成畫面比例 */
+  /* 把控制項放到指定圓心（視窗像素），回傳實際落點並記錄成相對遊戲區的比例 */
   move(id,x,y,s){
    const b=bounds();
    if(id==="joy"){
     const cur=data.joy||{x:0,y:0,s:1,o:1};data.joy={x:x/b.W,y:y/b.H,s:s??cur.s,o:cur.o??1};
     const r=placeJoy(b);if(r){data.joy.x=r.cx/b.W;data.joy.y=r.cy/b.H}return}
-   const cur=data.btn[id]||{x:0,y:0,s:1,o:1};data.btn[id]={x:x/b.W,y:y/b.H,s:s??cur.s,o:cur.o??1};
-   const r=placeBtn(id,b);if(r){data.btn[id].x=r.dx/b.W;data.btn[id].y=r.dy/b.H}},
+   const cur=data.btn[id]||{x:null,y:null,s:1,o:1};data.btn[id]={x:(x-b.X)/b.W,y:(y-b.Y)/b.H,s:s??cur.s,o:cur.o??1};
+   const r=placeBtn(id,b);if(r){data.btn[id].x=(r.cx-b.X)/b.W;data.btn[id].y=(r.cy-b.Y)/b.H}},
   setScale(id,s){
    s=lim(s,.6,1.6,1);const b=bounds();
    if(id==="joy"){const c=data.joy?{...data.joy}:(()=>{const j=joyCenter();return{x:j.x/b.W,y:j.y/b.H,s:1,o:1}})();
     c.s=s;data.joy=c;const r=placeJoy(b);if(r){data.joy.x=r.cx/b.W;data.joy.y=r.cy/b.H}return}
-   const c=data.btn[id]||{x:0,y:0,s:1,o:1};c.s=s;data.btn[id]=c;
-   const r=placeBtn(id,b);if(r){c.x=r.dx/b.W;c.y=r.dy/b.H}},
-  offsetOf(id){const b=bounds();const d=data.btn[id];return applied[id]&&d?{x:applied[id].dx,y:applied[id].dy}:d?{x:d.x*b.W,y:d.y*b.H}:{x:0,y:0}}}})();
+   const c=data.btn[id]||{x:null,y:null,s:1,o:1};c.s=s;data.btn[id]=c;
+   const r=placeBtn(id,b);if(r){c.x=(r.cx-b.X)/b.W;c.y=(r.cy-b.Y)/b.H}},
+  /* 目前圓心（視窗像素）：不論有沒有自訂位置，量實際畫面 */
+  centerOf(id){const e=el(id);if(!e)return{x:0,y:0};const r=e.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2}}}})();
 
 /* ===== v40 觸控版面編輯器（拖曳＋大小＋透明度，方向鍵可微調） ===== */
 const LayoutEditor=(()=>{
@@ -1733,7 +1752,7 @@ const LayoutEditor=(()=>{
   const al=$("layoutAlpha");if(al){al.disabled=!id;al.value=Math.round((id?TouchLayout.opacityOf(id):1)*100);$("layoutAlphaVal").textContent=al.value+"%"}}
  function current(id){
   if(id==="joy"){const c=TouchLayout.joyCenter();return{x:c.x,y:c.y}}
-  return TouchLayout.offsetOf(id)}
+  return TouchLayout.centerOf(id)}
  function onDown(e){
   if(!editing)return;
   e.preventDefault();e.stopPropagation();

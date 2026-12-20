@@ -92,16 +92,18 @@ test('觸控鍵：未解鎖的變身鍵不顯示不佔位，面積與外框比 v
     assert.deepEqual(all.overlaps, [], tag + ' 全部解鎖也不可重疊');
     assert.ok(all.inView && all.minHit >= 44, tag + JSON.stringify(all));
     const size = id => all.discs.find(x => x.id === id).d;
-    const u = height >= 600 ? 1.3 : 1;
+    const u = height >= 600 ? 1.08 : 1;
     assert.equal(Math.round(size('tAtk') / u), 58, tag);
     for (const id of ['tJump', 'tDash', 'tMagic']) assert.equal(Math.round(size(id) / u), 46, tag + id);
+    /* 任何視窗：攻擊鍵 ≤64、其餘動作鍵 ≤50、變身鍵 ≤40 */
+    assert.ok(size('tAtk') <= 64 && ['tJump', 'tDash', 'tMagic'].every(id => size(id) <= 50) && ['狼', '蝙蝠', '霧'].every(id => size(id) <= 40), tag + JSON.stringify(all.discs));
     for (const id of ['狼', '蝙蝠', '霧']) assert.equal(Math.round(size(id) / u), 36, tag + id);
     for (const id of ['狼', '蝙蝠', '霧']) {
       const r = await rect(p, `.skill-transform[data-form="${id}"]`);
-      assert.ok(r.w >= 44 * u - .5 && r.h >= 44 * u - .5, tag + id + JSON.stringify(r));
+      assert.ok(r.w >= 44 && r.h >= 44, tag + id + JSON.stringify(r));
     }
     /* 貼近右下角（含安全區），不再佔滿右側 */
-    assert.ok(all.rightGap <= 16 * u && all.bottomGap <= 16 * u, tag + JSON.stringify([all.rightGap, all.bottomGap]));
+    assert.ok(all.rightGap >= 12 && all.bottomGap >= 12 && all.rightGap <= 20 && all.bottomGap <= 20, tag + JSON.stringify([all.rightGap, all.bottomGap]));
     if (width === 844) {
       assert.ok(locked.area <= V40.area / 2 && locked.bbox <= V40.bbox / 2, JSON.stringify([locked, V40]));
       assert.ok(all.area <= V40.area / 2 && all.bbox <= V40.bbox / 2, JSON.stringify([all, V40]));
@@ -274,7 +276,7 @@ test('教學練習借用狼時狼鍵才出現；舊版位置存檔重置（保�
   await unlock(p, true);
   const w2 = await rect(p, '.t-wolf');
   assert.ok(Math.abs(w2.x - w1.x) <= 1.5 && Math.abs(w2.y - w1.y) <= 1.5, '解鎖後套回自訂位置 ' + JSON.stringify([w1, w2]));
-  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('yuexia-touch-layout-v1')).v), 2);
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('yuexia-touch-layout-v1')).v), 3);
   await reloadInGame(p);
   await unlock(p, true);
   const w3 = await rect(p, '.t-wolf');
@@ -287,9 +289,143 @@ test('教學練習借用狼時狼鍵才出現；舊版位置存檔重置（保�
   await reloadInGame(p);
   const data = await p.evaluate(() => JSON.parse(JSON.stringify(TouchLayout.data)));
   assert.deepEqual(data.btn, {});
-  assert.equal(data.v, 2); assert.equal(data.alpha, .7); assert.equal(data.joyMode, 'fixed'); assert.equal(data.joy.s, 1.2);
-  const atk = await p.evaluate(() => { const b = document.querySelector('#tAtk'); return [b.style.translate, b.style.scale, b.style.getPropertyValue('--ctl-o')]; });
-  assert.deepEqual(atk, ['', '', ''], '攻擊鍵回到預設位置與大小');
+  assert.equal(data.v, 3); assert.equal(data.alpha, .7); assert.equal(data.joyMode, 'fixed'); assert.equal(data.joy.s, 1.2);
+  const atk = await p.evaluate(() => { const b = document.querySelector('#tAtk'); return [b.classList.contains('ctl-custom'), b.style.left, b.style.getPropertyValue('--s'), b.style.getPropertyValue('--ctl-o')]; });
+  assert.deepEqual(atk, [false, '', '', ''], '攻擊鍵回到預設位置與大小');
   const m = await measure(p);
-  assert.ok(m.rightGap <= 16 && m.bottomGap <= 16, JSON.stringify(m));
+  assert.ok(m.rightGap >= 12 && m.rightGap <= 20 && m.bottomGap >= 12 && m.bottomGap <= 20, JSON.stringify(m));
+});
+
+const centerOf = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height}; }, sel);
+const dragIn = async (p, sel, dx, dy) => {
+  const c = await centerOf(p, sel);
+  await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + dx / 2, c.y + dy / 2, {steps: 3}); await p.mouse.move(c.x + dx, c.y + dy, {steps: 3}); await p.mouse.up();
+};
+
+test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖與否、教學借用狼、改視窗尺寸都不跑位、不壓到其他鍵', {timeout: 240000}, async t => {
+  const {p} = await open(t);
+  await enterGame(p);
+  await unlock(p, true);
+  /* 編輯模式把狼鍵往左拖到職技鍵左邊的空地 */
+  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.waitForTimeout(200);
+  await dragIn(p, '.t-wolf', -150, 20);
+  const target = await centerOf(p, '.t-wolf');
+  const saved = await p.evaluate(() => JSON.parse(JSON.stringify(TouchLayout.data.btn.wolf)));
+  assert.ok(saved.x > 0 && saved.x < 1 && saved.y > 0 && saved.y < 1, '存的是比例圓心 ' + JSON.stringify(saved));
+  /* 編輯中：另外兩顆未自訂的鍵照變身列排列，不受狼影響 */
+  const rowInEdit = await Promise.all(['.t-bat', '.t-mist'].map(s => centerOf(p, s)));
+  await p.click('#layoutDone');
+  const combos = [[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1], [0, 1, 0], [0, 0, 1], [0, 1, 1], [0, 0, 0]];
+  for (const [w, b, m] of combos) {
+    await p.evaluate(([w, b, m]) => { S.relicOverride = {wolf: !!w, bat: !!b, mist: !!m}; updateSkillUI(); }, [w, b, m]);
+    const tag = '解鎖 ' + [w, b, m];
+    const info = await measure(p);
+    assert.deepEqual(info.overlaps, [], tag + ' 不可重疊 ' + JSON.stringify(info.ids));
+    assert.equal(info.ids.length, 4 + w + b + m, tag);
+    if (w) {
+      const c = await centerOf(p, '.t-wolf');
+      assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, tag + ' 狼鍵跑位 ' + JSON.stringify([target, c]));
+    }
+    /* 未自訂的鍵照列排列：靠右、貼齊，同一個高度 */
+    const row = [];
+    for (const [on, sel] of [[b, '.t-bat'], [m, '.t-mist']]) if (on) row.push(await centerOf(p, sel));
+    if (row.length === 2) assert.ok(Math.abs(row[0].y - row[1].y) <= .5 && Math.abs(row[1].x - row[0].x - 46) <= 1.5, tag + JSON.stringify(row));
+    if (row.length && row[row.length - 1].x + 22 + 12 > 844 + 1) assert.fail(tag + ' 變身列超出右側');
+  }
+  /* 編輯中（全部顯示）與離開後、全部解鎖時，bat／mist 的位置一致 */
+  await unlock(p, true);
+  const rowAfter = await Promise.all(['.t-bat', '.t-mist'].map(s => centerOf(p, s)));
+  rowInEdit.forEach((c, i) => assert.ok(Math.abs(c.x - rowAfter[i].x) <= 1 && Math.abs(c.y - rowAfter[i].y) <= 1, '編輯中與離開後一致 ' + JSON.stringify([rowInEdit, rowAfter])));
+  /* 改視窗尺寸／旋轉：比例位置跟著走，仍在畫面內 */
+  for (const [width, height] of [[667, 375], [932, 430], [390, 844], [1024, 768], [844, 390]]) {
+    await p.setViewportSize({width, height});
+    await p.waitForTimeout(200);
+    const c = await centerOf(p, '.t-wolf');
+    const exp = {x: saved.x * width, y: saved.y * height};
+    assert.ok(c.x - c.w / 2 >= 11.5 && c.x + c.w / 2 <= width - 11.5 && c.y - c.h / 2 >= 0 && c.y + c.h / 2 <= height - 11.5, width + '×' + height + ' 在畫面內 ' + JSON.stringify(c));
+    const free = exp.x - c.w / 2 >= 12 && exp.x + c.w / 2 <= width - 12 && exp.y - c.h / 2 >= 48 && exp.y + c.h / 2 <= height - 12;
+    if (free) assert.ok(Math.abs(c.x - exp.x) <= 1.5 && Math.abs(c.y - exp.y) <= 1.5, width + '×' + height + ' 比例位置 ' + JSON.stringify([c, exp]));
+  }
+  await p.setViewportSize({width: 844, height: 390});
+  await p.waitForTimeout(200);
+  /* 教學練習只借用狼：同一位置 */
+  await p.evaluate(() => { S.relicOverride = {wolf: null, bat: null, mist: null}; battleScene.tutorial = true; S.calmMode = false; updateSkillUI(); });
+  assert.equal(await p.evaluate(() => battleScene.practicing), true);
+  const c = await centerOf(p, '.t-wolf');
+  assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '教學借用狼 ' + JSON.stringify([target, c]));
+  assert.deepEqual((await measure(p)).overlaps, []);
+});
+
+test('命中區任何時候至少 44px：縮到 60%、按下只縮圓面；放大重疊時由圓心較近的鍵接收，不會兩顆同時觸發', {timeout: 150000}, async t => {
+  const {p} = await open(t);
+  await enterGame(p);
+  await unlock(p, true);
+  await p.evaluate(() => { for (const id of ['atk', 'jump', 'dash', 'magic', 'wolf', 'bat', 'mist']) TouchLayout.setScale(id, .6); });
+  await p.addStyleTag({content: '.touch .skill,.touch .skill::before{transition:none!important}'});
+  const small = await p.evaluate(() => [...document.querySelectorAll('.touch .skill')].map(b => {
+    const r = b.getBoundingClientRect(), cs = getComputedStyle(b, '::before');
+    return [b.id || b.dataset.form, Math.round(r.width), Math.round(r.height), Math.round(parseFloat(cs.width))];
+  }));
+  for (const [id, w, h, disc] of small) {
+    assert.ok(w >= 44 && h >= 44, id + ' 命中框 ' + w + '×' + h);
+    const full = {tAtk: 58, tJump: 46, tDash: 46, tMagic: 46}[id] ?? 36;
+    assert.equal(disc, Math.round(full * .6), id + ' 只縮圓面');
+  }
+  assert.deepEqual((await measure(p)).overlaps, []);
+  /* 按下：命中框不變，圓面縮 */
+  const before = await p.evaluate(() => { const b = document.querySelector('#tAtk'); b.classList.add('pressed'); const r = b.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(b, '::before').scale]; });
+  assert.ok(before[0] >= 44 && before[1] >= 44 && before[2] === '0.92', JSON.stringify(before));
+  await p.evaluate(() => document.querySelector('#tAtk').classList.remove('pressed'));
+  await p.evaluate(() => TouchLayout.reset());
+  /* 玩家把跳躍鍵拖到攻擊鍵旁邊，兩顆外框重疊 12px：重疊處由圓心較近的鍵接收（DOM 上較後面的攻擊鍵不會搶走） */
+  const a = await centerOf(p, '#tAtk');
+  await p.evaluate(([x, y]) => TouchLayout.move('jump', x - 40, y), [a.x, a.y]);
+  const j = await centerOf(p, '#tJump');
+  assert.ok(Math.abs(j.x - (a.x - 40)) <= .5 && Math.abs(j.y - a.y) <= .5, JSON.stringify([a, j]));
+  const overlapW = await p.evaluate(() => {
+    const A = document.querySelector('#tAtk').getBoundingClientRect(), J = document.querySelector('#tJump').getBoundingClientRect();
+    return Math.min(A.right, J.right) - Math.max(A.left, J.left);
+  });
+  assert.ok(overlapW >= 10, '外框重疊 ' + overlapW);
+  const inputs = () => p.evaluate(() => [BattleInput.attack, BattleInput.jump]);
+  const press = async x => { await p.mouse.move(x, a.y); await p.mouse.down(); const r = await inputs(); await p.mouse.up(); return r; };
+  assert.deepEqual(await press(a.x - 26), [false, true], '靠近跳躍圓心');
+  assert.deepEqual(await press(a.x - 18), [true, false], '靠近攻擊圓心');
+  assert.deepEqual(await press(a.x - 10), [true, false], '攻擊鍵獨有的區域');
+  assert.deepEqual(await press(a.x - 45), [false, true], '跳躍鍵獨有的區域');
+});
+
+test('變身冷卻顯示與攻擊鍵相同的扇形遮罩，和缺魔（變灰＋紅框）分得開；魔法冷卻時 MP 數字在遮罩上層', {timeout: 120000}, async t => {
+  const {p} = await open(t);
+  await enterGame(p);
+  await unlock(p, true);
+  await p.addStyleTag({content: '.touch .skill,.touch .skill::before{transition:none!important}'});
+  await p.evaluate(() => { battleScene.transformCdUntilByForm['狼'] = battleScene.time.now + 60000; updateSkillUI(); });
+  await p.waitForFunction(() => document.querySelector('.t-wolf').classList.contains('state-cooldown'), null, {timeout: 5000});
+  const cd = await p.evaluate(() => {
+    const b = document.querySelector('.t-wolf'), m = b.querySelector('.cd-mask');
+    return {pct: parseFloat(b.style.getPropertyValue('--cd-pct')), bg: getComputedStyle(m).backgroundImage, z: +getComputedStyle(m).zIndex,
+      ring: getComputedStyle(b, '::before').borderTopColor, filter: getComputedStyle(b).filter};
+  });
+  assert.ok(cd.pct > 50 && cd.pct <= 100, JSON.stringify(cd));
+  assert.match(cd.bg, /conic-gradient/);
+  /* 缺魔（狼進場不耗魔，改用霧）：變灰＋紅框，沒有遮罩比例 */
+  await p.evaluate(() => { battleScene.transformCdUntilByForm['狼'] = 0; battleScene.mana = 0; updateSkillUI(); });
+  await p.waitForFunction(() => document.querySelector('.t-mist').classList.contains('state-nomana'), null, {timeout: 5000});
+  const nm = await p.evaluate(() => {
+    const b = document.querySelector('.t-mist');
+    return {pct: b.style.getPropertyValue('--cd-pct'), ring: getComputedStyle(b, '::before').borderTopColor, filter: getComputedStyle(b).filter};
+  });
+  assert.equal(nm.pct, '0%');
+  assert.match(nm.filter, /saturate/);
+  assert.notEqual(nm.ring, cd.ring, '缺魔與冷卻的外圈顏色不同');
+  const [rr, gg] = nm.ring.match(/\d+/g).map(Number);
+  assert.ok(rr > 200 && gg < 200, '缺魔紅框 ' + nm.ring);
+  /* 魔法鍵：MP 數字 z-index 高於冷卻遮罩 */
+  const z = await p.evaluate(() => {
+    const m = document.querySelector('#tMagic');
+    return [+getComputedStyle(m.querySelector('.skill-state')).zIndex, +getComputedStyle(m.querySelector('.cd-mask')).zIndex];
+  });
+  assert.ok(z[0] > z[1], JSON.stringify(z));
 });

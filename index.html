@@ -158,9 +158,9 @@ if ("serviceWorker" in navigator) {
   <div id="joyZone" aria-label="虛擬搖桿區"><div id="joyBase"><div id="joyKnob"></div><span class="joy-hint">搖桿</span></div></div>
   <div class="skill-cluster" aria-label="技能鍵群">
    <div class="tf-row" aria-label="變身鍵">
-   <button class="skill skill-transform t-wolf" data-form="狼" aria-label="變身狼衝刺"><span class="skill-ico ico-wolf" aria-hidden="true"></span><small class="skill-label"><b>狼</b><i>・</i><span>衝刺</span></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
+   <button class="skill skill-transform t-wolf" data-form="狼" aria-label="變身狼衝刺"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico ico-wolf" aria-hidden="true"></span><small class="skill-label"><b>狼</b><i>・</i><span>衝刺</span></small><span class="skill-state" aria-hidden="true"></span></button>
+   <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠升空"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>升空</span></small><span class="skill-state" aria-hidden="true"></span></button>
+   <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
    </div>
    <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small><span class="skill-state" aria-hidden="true"></span></button>
    <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3l3.8 10.8L33 18l-11.2 4.2L18 33l-3.8-10.8L3 18l11.2-4.2Z" fill="#9365d1" stroke="#f0dbff" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#fff0b8"/></svg><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
@@ -188,7 +188,7 @@ if ("serviceWorker" in navigator) {
    <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠升 <span class="kbd">3</span> 霧穿（點按自動變回；老師面板可切手動）</p>
    <p><b>手機</b><br>左手浮動搖桿移動（上推進門，蝠形態上推上升／下推下降）<br>
    右手操作職技、魔法、跳躍、攻擊和變身；推搖桿可指定職技方向。<br>右上角「設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
-   變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；技能鍵顯示鎖定／可用／冷卻／缺魔／變身中</p>
+   變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住格擋，放開才解除，魔法神羅天征把兩側敵人轟開；架構師向前爆衝 150 px，魔法瞬殺穿過前方敵人；鑑定師按住聚氣持續回魔，魔法星落。<br>
    三職職技都沒有冷卻；爆衝起手 0.24 秒免傷，可在普攻收招最後 0.12 秒先按。人形每秒回復 8 MP，鑑定師聚氣每秒再加 34 MP。過斷橋請用狼或蝠。<br>
    狼・疾行獸印：序章 Boss 後或五房全亮解鎖，一鍵衝刺撞怪<br>
