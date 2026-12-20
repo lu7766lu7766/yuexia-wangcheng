@@ -275,7 +275,9 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
 test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短於 v41、貼身、遮擋、掉幀與前踏', { timeout: 420000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [172,186,214]]]) {
+  /* v44 依使用者回饋：戰士三段與刺客前兩段都改為原地（lunge=0）；戰士沿用 v43 總觸及 168/190/228（不短於 v41 的 165/185/215），
+     刺客前兩段改為貼身短距近戰揮擊（118/130，不再硬拉到 v41 的 172/186 射出長線）；刺客第 3 段擲出的遠程觸及另有測試（≥214）。 */
+  for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [118,130,214]]]) {
     for (const gender of ['男版', '女版']) {
       await t.test(job + ' ' + gender, async () => {
         const page = await browser.newPage({ serviceWorkers: 'block' });
@@ -285,7 +287,7 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           const url = new URL(route.request().url());
           if (url.origin !== 'http://localhost') return route.abort();
           const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-          if (file.startsWith('assets/hd42/') && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
+          if (/^assets\/hd4[24]\//.test(file) && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
           return route.fulfill({ path: path.join(__dirname, '..', file) });
         });
         await page.goto('http://localhost');
@@ -412,7 +414,8 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
               /* 同一個目標只吃一次 */
               park();
               hit = begin(stage, face, x);
-              place(edge, x + face * 40, cy, face);
+              /* v44 原地出招：改放在正前方 40px 的地面敵人高度（原本取外緣最遠點的高度 cy，戰士第 3 段上挑時 cy=85 是空中，前踏 50px 才掃得到） */
+              place(edge, x + face * 40, GROUND_Y - 60, face);
               at(hit.hitEnd + 60);
               rec.once = hit.hitSet.size === 1;
               /* 前踏：實際位移要跟資料一致（範圍內累積，不被加減速吃掉） */
@@ -453,6 +456,7 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           assert.ok(r.dropped && r.shown && r.disposed && r.once, m);
           assert.ok(r.lunge + r.seen >= r.v41, '畫面上的風痕前緣加前踏不得短於 v41 ' + m);
           assert.ok(r.lungeMoved >= r.lunge * .8 && r.lungeMoved <= r.lunge + 6, '前踏位移 ' + m);
+          if (r.lunge === 0) assert.ok(Math.abs(r.lungeMoved) <= 1, 'v44 原地出招：三連擊 X 位移 0 px ' + m);
         }
         assert.ok(result.barrier.hitNear && !result.barrier.hitFar, JSON.stringify(result.barrier));
         assert.deepEqual(errors, []);
@@ -469,7 +473,7 @@ async function openJob(browser, job, gender = '男版') {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (file.startsWith('assets/hd42/') && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
+    if (/^assets\/hd4[24]\//.test(file) && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
   await page.goto('http://localhost');
@@ -875,7 +879,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-      if (/hd42\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
+      if (/hd4[24]\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await old.goto('http://localhost');
@@ -908,7 +912,8 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
 test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不短於 v41；低更新率淡出不回亮', { timeout: 180000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  const limits = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1] };
+  /* v44：刺客前兩段改為貼身短距近戰（front 118／130），不再要求 v41 的 174.2／196.1 */
+  const limits = { builder: [162.5, 185.9, 222.7], mechanic: [116, 128] };
   for (const job of ['builder', 'mechanic']) {
     const { page, errors } = await openJob(browser, job);
     const r = await page.evaluate(async limits => {
@@ -1024,7 +1029,7 @@ test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步�
 });
 
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
-const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1, 245.3] };
+const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [116, 128, 245.3] }; /* v44：刺客前兩段改為貼身近戰 118／130（原 v41 174.2／196.1）；第 3 段擲出仍 ≥ 245.3 */
 
 test('三段普攻實際觸及不短於 v41：同高度靜止起手，真的放怪、60 Hz 逐幀、左右兩向（男女、戰士盜賊）', { timeout: 420000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
@@ -1289,7 +1294,7 @@ test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一�
         s.clearAttacks(); s.comboStage = -1; s.lastAtk = -1e9; s.atkBufferUntil = 0; s.hurtUntil = 0; s.atkPoseUntil = 0;
         s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
         for (let i = 0; i < 20; i++) step();
-        place(b.center.x + 120);
+        place(b.center.x + (s.cfg.jobKey === 'mechanic' ? 100 : 120)); /* v44：刺客第 1 段改為貼身近戰（觸及 118），敵人放 100 */
         const hp0 = m.getData('hp');
         s.startComboStage(0);
         step(30);
@@ -1326,8 +1331,7 @@ test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一�
     assert.ok(r.normal.hit && r.normal.stage === 1, job + ' 逐幀對照組 ' + JSON.stringify(r.normal));
     assert.ok(r.big.hit && r.big.stage === 1, job + ' 長幀也要先打到第一段再接第二段 ' + JSON.stringify(r.big));
     if (job === 'mechanic') assert.deepEqual(r.cancel, [140, 145]);
-    if (job === 'builder') assert.ok(r.moving > 60, job + ' 前踏中 ' + r.moving);
-    else assert.equal(r.moving, 0, '盜賊普攻不前踏');
+    assert.equal(r.moving, 0, 'v44：戰士與盜賊普攻都原地不前踏 ' + job); /* v44：戰士原本 moving>60，依使用者回饋改為原地 */
     assert.ok(r.drift < 1, job + ' 暫停恢復後不再滑動 ' + r.drift);
     assert.deepEqual(errors, []);
   }

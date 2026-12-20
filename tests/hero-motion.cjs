@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (file.startsWith('assets/hd42/') && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd4[24]\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -110,7 +110,7 @@ test('壞資料或缺圖：只有該 action 退回舊圖，其他 action 照用�
     bad.atk3 = { ...bad.atk3, n: 99, ms: Array(99).fill(10), pivot: Array(198).fill(0), grounded: Array(99).fill(1), tip: Array(99).fill([0, 0, 0]) };
     HERO_MOTION['builder-m'].atk1.new = bad.atk1;
     HERO_MOTION['builder-m'].atk3.new = bad.atk3;
-  }, ['assets/hd42/hero-builder-m-atk2.webp']);
+  }, ['assets/hd44/hero-builder-m-atk2.webp']  /* v44：戰士攻擊／地裂圖移到 assets/hd44 */);
   const r = await page.evaluate(() => Object.fromEntries(Object.entries(battleScene.motion).map(([a, m]) => [a, m.isNew])));
   assert.deepEqual(r, { run: true, atk1: false, atk2: false, atk3: false, quake: true });
   assert.deepEqual(errors, []);
@@ -190,7 +190,7 @@ test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資�
   t.after(() => browser.close());
   /* 擋掉女戰士的新圖，強制走舊圖退回路徑 */
   const { page, errors } = await open(browser, 'builder', '女版', undefined,
-    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd42/hero-builder-f-${a}.webp`));
+    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd4${a === 'run' ? 2 : 4}/hero-builder-f-${a}.webp`));
   const first = await page.evaluate(() => {
     const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
     return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };
