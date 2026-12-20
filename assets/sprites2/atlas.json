@@ -1,6 +1,6 @@
 {
   "meta": {
-    "game": "月下網城",
+    "game": "雲城協奏曲",
     "version": 2,
     "note": "橫向 sprite sheet，幀由左至右排列；animations 的 start/end 為幀索引（含端點）。角色面朝右，腳底基準約在幀高 93/96（boss 124/128）。",
     "method": "英雄 walk8/jump3 骨骼式變形(idle0幀:髖膝旋轉/長袍剪切/武器overlay)，AI試產幀一致性失敗見 raw-ai/；全表硬邊alpha+1px輪廓+降色<=63。英雄23幀 idle0-3 walk4-11 jump12-14 attack15-20 hurt21-22，game.js 需改 jump12-14/attack15-20/hurt21-22 與路徑 sprites2/。"

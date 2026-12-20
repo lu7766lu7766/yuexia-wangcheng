@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 月下網城 手感／流暢度迴歸測試（真遊戲 + 真瀏覽器，無套件建置）
+/* 雲城協奏曲 手感／流暢度迴歸測試（真遊戲 + 真瀏覽器，無套件建置）
    用法：node tests/motion-regression.js
    環境變數：
      PW_MODULE  playwright / playwright-core 模組路徑（預設自動尋找 ~/.npm/_npx、全域、本地）
