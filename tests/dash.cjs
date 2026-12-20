@@ -1084,7 +1084,7 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       }else if(i===1)dispatchEvent(new Event('blur'));
       else if(i===landscape.length-1)s.die();
       else resetBattleInput();
-      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,stillFrozen,dark,clipped,pitWidth,
+      return {spent,impact:s.motion.quake?.isNew?s.motion.quake.events.impact:null,frames:[windup,swing,strike,hold,recover],early,pop,stillFrozen,dark,clipped,pitWidth,
         edges:crack.edges,extent,edge,counts,expected,rendering,worldPaused,resumed,
         disposed:!crack.fx.active&&!crack.debris.active&&s.quake===null};
     });
@@ -1093,8 +1093,11 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
   assert.deepEqual(result[0].rendering,[0,1,true]);
   for(const scenario of result){
     assert.equal(scenario.spent,50);
-    assert.deepEqual(scenario.frames,[4,4,6,6,7]);
-    assert.deepEqual(scenario.stillFrozen,[6,true,true],'觸地凍結期間姿勢、傷害、裂痕都不前進');
+    /* 落錘格從動作資料讀：舊圖固定第 6 格，新圖為 events.impact */
+    const impact=scenario.impact??6,f=scenario.frames;
+    if(scenario.impact===null)assert.deepEqual(f,[4,4,6,6,7]);
+    else assert.ok(f[0]<f[1]&&f[1]<impact&&f[2]===impact&&f[3]>=impact&&f[4]>=f[3],JSON.stringify([impact,f]));
+    assert.deepEqual(scenario.stillFrozen,[impact,true,true],'觸地凍結期間姿勢、傷害、裂痕都不前進');
     assert.deepEqual(scenario.early,Array(5).fill(1000));
     assert.deepEqual(scenario.edges,scenario.edge);
     assert.deepEqual(scenario.extent,scenario.edge);

@@ -188,7 +188,9 @@ test('動作資料驗證：缺 ms、缺 stride、事件越界、事件缺漏逐 
 test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資料不遺失，換角色釋放前一位的新圖貼圖', { timeout: 60000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  const { page, errors } = await open(browser, 'builder', '女版');
+  /* 擋掉女戰士的新圖，強制走舊圖退回路徑 */
+  const { page, errors } = await open(browser, 'builder', '女版', undefined,
+    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd42/hero-builder-f-${a}.webp`));
   const first = await page.evaluate(() => {
     const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
     return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };
