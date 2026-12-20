@@ -1,17 +1,17 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "41";
+const CACHE_VERSION = CACHE_PREFIX + "42";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=41",
-  "style.css?v=41",
-  "prologue.js?v=41",
-  "game.js?v=41",
-  "pwa.js?v=41",
-  "manifest.webmanifest?v=41",
-  "assets/phaser.min.js?v=41",
+  "index.html?v=42",
+  "style.css?v=42",
+  "prologue.js?v=42",
+  "game.js?v=42",
+  "pwa.js?v=42",
+  "manifest.webmanifest?v=42",
+  "assets/phaser.min.js?v=42",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -30,12 +30,12 @@ const PRECACHE = [
   "assets/hd13/floor-hd.webp",
   "assets/hd13/ui-stone.webp",
   "assets/hd12/heart.webp",
-  "assets/hd12/hero-appraiser-f.webp",
-  "assets/hd12/hero-appraiser-m.webp",
-  "assets/hd12/hero-builder-f.webp",
-  "assets/hd12/hero-builder-m.webp",
-  "assets/hd12/hero-mechanic-f.webp",
-  "assets/hd12/hero-mechanic-m.webp",
+  "assets/hd42/hero-appraiser-f-idle.webp",
+  "assets/hd42/hero-appraiser-m-idle.webp",
+  "assets/hd42/hero-builder-f-idle.webp",
+  "assets/hd42/hero-builder-m-idle.webp",
+  "assets/hd42/hero-mechanic-f-idle.webp",
+  "assets/hd42/hero-mechanic-m-idle.webp",
   "assets/hd14/ico-bat.webp",
   "assets/hd14/ico-mist.webp",
   "assets/hd14/ico-wolf.webp",
@@ -120,7 +120,29 @@ const PRECACHE = [
 
 const OPTIONAL_PRECACHE = [
   "assets/hd41/hero-appraiser-m-charge.webp",
-  "assets/hd41/hero-appraiser-f-charge.webp"
+  "assets/hd41/hero-appraiser-f-charge.webp",
+  /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
+  "assets/hd42/wrench.webp",
+  "assets/hd42/hero-builder-m-run.webp",
+  "assets/hd42/hero-builder-m-atk1.webp",
+  "assets/hd42/hero-builder-m-atk2.webp",
+  "assets/hd42/hero-builder-m-atk3.webp",
+  "assets/hd42/hero-builder-m-quake.webp",
+  "assets/hd42/hero-builder-f-run.webp",
+  "assets/hd42/hero-builder-f-atk1.webp",
+  "assets/hd42/hero-builder-f-atk2.webp",
+  "assets/hd42/hero-builder-f-atk3.webp",
+  "assets/hd42/hero-builder-f-quake.webp",
+  "assets/hd42/hero-mechanic-m-run.webp",
+  "assets/hd42/hero-mechanic-m-atk1.webp",
+  "assets/hd42/hero-mechanic-m-atk2.webp",
+  "assets/hd42/hero-mechanic-m-atk3.webp",
+  "assets/hd42/hero-mechanic-f-run.webp",
+  "assets/hd42/hero-mechanic-f-atk1.webp",
+  "assets/hd42/hero-mechanic-f-atk2.webp",
+  "assets/hd42/hero-mechanic-f-atk3.webp",
+  "assets/hd42/hero-appraiser-m-run.webp",
+  "assets/hd42/hero-appraiser-f-run.webp"
 ];
 
 self.addEventListener("install", (event) => {
@@ -168,7 +190,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=41")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=42")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

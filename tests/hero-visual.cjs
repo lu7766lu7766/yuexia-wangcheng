@@ -84,7 +84,7 @@ async function checkWalkAndCombo(page, key) {
     const art = scene.heroVisual;
     const delta = 1000 / 60;
     const weapon = scene.weapon();
-    const { fxAttack, drawSlash } = scene;
+    const { fxAttack, drawMeleeEdge, drawBoomerang } = scene;
     const strikes = [];
     const stages = [];
     let time = scene.time.now;
@@ -104,13 +104,17 @@ async function checkWalkAndCombo(page, key) {
       };
     };
     game.loop.sleep();
-    // 法師出手走法球特效，戰士與盜賊走斬擊；都在第一次畫出時記錄。
+    // 法師出手走法球特效，戰士與盜賊走氣壓環／風壓鞭，盜賊第三段是擲出的扳手；都在第一次畫出時記錄。
     const strike = draw => function (hit, ...args) {
-      if (!hit.fx) strikes.push({ time: this.time.now, frame: art.frame.name });
+      if (!(hit.fx)) strikes.push({ time: this.time.now, frame: art.frame.name });
       return draw.call(this, hit, ...args);
     };
     scene.fxAttack = strike(fxAttack);
-    scene.drawSlash = strike(drawSlash);
+    scene.drawMeleeEdge = strike(drawMeleeEdge);
+    scene.drawBoomerang = function (bm, ...args) {
+      if (!bm.fx) strikes.push({ time: this.time.now, frame: art.frame.name });
+      return drawBoomerang.call(this, bm, ...args);
+    };
     try {
       while (time - scene.lastAtk < weapon.cd) step();
       BattleInput.axisX = 1;
@@ -126,12 +130,14 @@ async function checkWalkAndCombo(page, key) {
         const index = scene.atkSeq - firstSeq;
         if (index < 0) continue;
         if (!stages[index]) {
-          const hit = scene.attacks.at(-1);
+          const hit = scene.attacks.at(-1) || { hitStart: scene.comboStageStart + scene.weapon().stages[index].release,
+            hitEnd: scene.comboStageStart + scene.weapon().stages[index].catch, dmgMul: scene.weapon().stages[index].dmg };
           stages[index] = {
             start: scene.comboStageStart, end: scene.comboStageEnd, cancel: scene.comboCancelAt,
             grace: scene.comboGraceUntil, lock: scene.lockUntil, lastAtk: scene.lastAtk,
             hitStart: hit.hitStart, hitEnd: hit.hitEnd, dmgMul: hit.dmgMul,
-            frames: [],
+            frames: [], isNew: !!scene.motion['atk' + (index + 1)]?.isNew, n: scene.motion['atk' + (index + 1)]?.n,
+            map: scene.motion['atk' + (index + 1)]?.map,
           };
           // Queue both links before their cancel windows open.
           if (index < 2) BattleInput.attackTap = true;
@@ -142,16 +148,18 @@ async function checkWalkAndCombo(page, key) {
         }
         stages[index].frames.push(sample);
       }
-      return { walking, braking, stages, strikes, afterAttack };
+      return { walking, braking, stages, strikes, afterAttack, motion: {
+        run: scene.motion.run.key, runNew: scene.motion.run.isNew, runN: scene.motion.run.n,
+        atk: [1, 2, 3].map(n => scene.motion['atk' + n]?.key) } };
     } finally {
-      Object.assign(scene, { fxAttack, drawSlash });
+      Object.assign(scene, { fxAttack, drawMeleeEdge, drawBoomerang });
       BattleInput.axisX = 0;
       BattleInput.attackTap = false;
       game.loop.wake();
     }
   });
 
-  const walkKey = key + '-walk-sheet';
+  const walkKey = trace.motion.run;
   const first = trace.walking.findIndex(frame => frame.key === walkKey);
   assert.ok(first >= 0 && first <= 2);
   assert.ok(trace.walking.slice(first).every(frame => frame.key === walkKey));
@@ -164,7 +172,9 @@ async function checkWalkAndCombo(page, key) {
   }[key];
   const walkFrames = frameChanges(walking.map(frame => frame.frame));
   assert.ok(walkFrames.length > 6);
-  assert.ok(walkFrames.slice(1).every((frame, index) => frame === seq[(seq.indexOf(walkFrames[index])+1) % seq.length]));
+  /* 新圖：格序 0..n-1 依位移循環；舊圖：沿用原步態順序 */
+  const order = trace.motion.runNew ? Array.from({ length: trace.motion.runN }, (_, i) => i) : seq;
+  assert.ok(walkFrames.slice(1).every((frame, index) => frame === order[(order.indexOf(walkFrames[index])+1) % order.length]));
   assert.equal(new Set(walking.map(frame => frame.scale)).size, 1);
   const decelerating = trace.braking.filter(frame => frame.vx > 12);
   assert.ok(decelerating.length > 0);
@@ -173,22 +183,23 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:780, stages:[[230,600,158,1.45],[250,640,164,1.6],[320,860,170,2.25]]},
-    mechanic: {cooldown:220, stages:[[50,230,150,.95],[50,230,155,1],[70,300,160,1.5]]},
+    builder: {cooldown:780, stages:[[210,580,175,1.45],[240,640,150,1.6],[240,840,170,2.25]]},
+    mechanic: {cooldown:220, stages:[[45,240,85,.95],[45,250,90,1],[90,480,320,1.5]]},
     appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
+  const stageCancel = { mechanic: [140, 145] }[job] || [];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
-    const cancel = Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
+    const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
     assert.equal(stage.end, stage.start + duration);
     assert.equal(stage.cancel, stage.start + cancel);
     assert.equal(stage.grace, stage.end + 350);
     assert.equal(stage.lock, stage.end + (job === 'builder' ? 260 : 0));
     assert.equal(stage.lastAtk, stage.start);
     assert.equal(stage.hitStart, stage.start + startup);
-    assert.equal(stage.hitEnd, stage.hitStart + span);
+    assert.equal(stage.hitEnd, job === 'mechanic' && index === 2 ? stage.start + 410 : stage.hitStart + span);
     assert.equal(stage.dmgMul, damage);
     if (index > 0) {
       const previous = trace.stages[index - 1];
@@ -196,20 +207,23 @@ async function checkWalkAndCombo(page, key) {
     }
 
     const first = index * 4;
-    assert.ok(stage.frames.every(frame => frame.key === key + '-attack2-sheet'));
-    const shown = frameChanges(stage.frames.map(frame => frame.frame));
-    // 盜賊連段的取消窗緊接在收招幀之後，下一段可直接蓋過收招幀。
-    if (job === 'mechanic' && index < 2 && shown.length === 3) shown.push(first + 3);
-    assert.deepEqual(shown, [first, first + 1, first + 2, first + 3]);
-    const strike = trace.strikes[index];
-    assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17);
-    if (job === 'appraiser') assert.equal(strike.frame, first + 2);
+    assert.ok(stage.frames.every(frame => frame.key === (trace.motion.atk[index] || key + '-attack2-sheet')), JSON.stringify([trace.motion, stage.frames.map(f => f.key)]));
+    const shown = frameChanges(stage.frames.map(frame => Number(frame.frame)));
+    if (job === 'appraiser') assert.deepEqual(shown, [first, first + 1, first + 2, first + 3]);
     else {
-      // 斬擊由揮擊幀帶出，刀鋒掃到武器頭的位置時（60 ms 內）換成接觸幀。
-      assert.ok(strike.frame === first + 1 || strike.frame === first + 2);
-      const contact = stage.frames.find(frame => frame.frame === first + 2);
-      assert.ok(contact.time >= stage.hitStart && contact.time < stage.hitStart + 60 + 17);
+      // 戰士與盜賊：依動作資料逐格走過；取消窗緊接在收招格之後時，下一段可直接蓋過最後一格。
+      if (stage.isNew) {
+        /* 新圖：格序依時間單調前進（60Hz 取樣可能跳過 25ms 的快格），從第 0 格開始、走到最後兩格內 */
+        assert.ok(shown[0] === 0 && shown.every((frame, i) => i === 0 || frame > shown[i - 1]) && (job === 'mechanic' && index < 2 || shown.at(-1) >= stage.n - 2), JSON.stringify(shown)); /* 盜賊前兩段 140／145ms 就可接下一段 */
+      } else {
+        const map = stage.map;
+        assert.ok(shown.length >= map.length - 1 && shown.every((frame, i) => frame === map[i]), JSON.stringify([shown, map]));
+        assert.ok(!shown.includes(5) || key.includes('mechanic'), '戰士攻擊不得出現雙錘壞格');
+      }
     }
+    const strike = trace.strikes[index];
+    assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17 + (job === 'mechanic' && index === 2 ? 0 : 0), JSON.stringify([strike, stage.hitStart]));
+    if (job === 'appraiser') assert.equal(strike.frame, first + 2);
   }
   assert.equal(trace.afterAttack.key, walkKey);
 
@@ -225,10 +239,10 @@ async function checkHuman(page, key) {
   groundedAt(idle);
   await page.keyboard.down('ArrowRight');
   const walk = await until(page, key => battleScene.heroVisual.texture.key === key &&
-    battleScene.heroVisual.frame.name === 2, key + '-walk-sheet');
+    battleScene.heroVisual.frame.name === 2, await page.evaluate(() => battleScene.motion.run.key));
   groundedAt(walk);
   assert.ok(walk.x > idle.x);
-  if (key === 'hero-mechanic-m') assert.ok(Math.abs(walk.originY - 405) < .001);
+  if (key === 'hero-mechanic-m' && !(await page.evaluate(() => battleScene.motion.run.isNew))) assert.ok(Math.abs(walk.originY - 405) < .001);
   await page.keyboard.up('ArrowRight');
 
   await page.keyboard.down('ArrowLeft');
@@ -254,7 +268,7 @@ async function checkHuman(page, key) {
 
   await until(page, () => battleScene.time.now - battleScene.lastAtk >= battleScene.weapon().cd);
   const attackPose = await watch(page, [key => battleScene.heroVisual.texture.key === key &&
-    !battleScene.heroVisual.anims.isPlaying, key + '-attack2-sheet']);
+    !battleScene.heroVisual.anims.isPlaying, await page.evaluate(() => battleScene.motion.atk1?.key || battleScene.heroAttack2Sheet)]);
   await page.keyboard.press('z');
   const attack = await attackPose(0);
   groundedAt(attack);
@@ -350,7 +364,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

@@ -272,17 +272,21 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
   }
 });
 
-test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮擋與掉幀', { timeout: 300000 }, async t => {
+test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短於 v41、貼身、遮擋、掉幀與前踏', { timeout: 420000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [172,186,214]]]) {
     for (const gender of ['男版', '女版']) {
       await t.test(job + ' ' + gender, async () => {
         const page = await browser.newPage({ serviceWorkers: 'block' });
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
         await page.route('**/*', route => {
           const url = new URL(route.request().url());
           if (url.origin !== 'http://localhost') return route.abort();
-          return route.fulfill({ path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname) });
+          const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+          if (file.startsWith('assets/hd42/') && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
+          return route.fulfill({ path: path.join(__dirname, '..', file) });
         });
         await page.goto('http://localhost');
         await page.evaluate(async ({ job, gender }) => {
@@ -296,109 +300,1137 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
         await page.waitForFunction(job => battleScene?.cfg.jobKey === job &&
           battleScene.sys.isActive() && battleScene.hero?.body.blocked.down, job);
         const result = await page.evaluate(ranges => {
-          const s = battleScene, b = s.hero.body, game = phaserGame;
+          const s = battleScene, b = s.hero.body, game = phaserGame, job = s.cfg.jobKey;
           const [edge, beyond, near, behind, high] = s.mobs.getChildren();
           const enemies = [edge, beyond, near, behind, high];
           game.loop.sleep();
           s.fxHitstop = () => {};
           s.fxShake = () => {};
+          s.cameras.main.shake = () => {};
           s.invulnUntil = Infinity;
-          let now = s.time.now, drawn;
+          let now = s.time.now, drawn = null;
           const step = (dt = 1000/30) => game.step(now += dt, dt);
-          const move = (x,y) => {
-            s.hero.setPosition(x,y).setVelocity(0,0);
+          const at = time => step(Math.max(0, time - now));
+          const move = (x, y, moves = false) => {
+            s.hero.setPosition(x, y).setVelocity(0, 0);
             s.syncHeroBody();
-            b.moves = false;
+            b.moves = moves;
           };
-          const place = (m,x,y,face) => {
+          const place = (m, x, cy, face) => {
             m.body.updateFromGameObject();
-            m.setPosition(m.x + x - (face > 0 ? m.body.left : m.body.right), m.y + y - m.body.top);
+            const edgeX = face > 0 ? m.body.left : m.body.right;
+            m.setPosition(m.x + x - edgeX, m.y + cy - m.body.height / 2 - m.body.top);
             m.body.updateFromGameObject();
             m.body.enable = true;
             m.body.moves = false;
-            m.setData({hp:1000,lockUntil:Infinity});
+            m.setData({ hp: 1000, lockUntil: Infinity });
           };
-          const begin = (stage,face,x) => {
+          const park = () => enemies.forEach((m, i) => place(m, 3000 + i * 200, GROUND_Y - 60, 1));
+          /* 錄下實際畫出的外緣多邊形（與判定橢圓同一份資料） */
+          const drawEdge = s.drawMeleeEdge;
+          s.drawMeleeEdge = function (hit, shape) {
+            const g = hit.fx ??= this.add.graphics().setDepth(11);
+            const fill = g.fillPoints, pts = [];
+            g.fillPoints = function (p, ...rest) { pts.push(...p); return fill.call(this, p, ...rest); };
+            drawEdge.call(this, hit, shape);
+            g.fillPoints = fill;
+            drawn = pts.length ? { forward: Math.max(...pts.map(p => hit.face * (p.x - b.center.x))),
+              hitFront: hit.face * (shape.ring.cx - b.center.x) + shape.ring.rx,
+              /* 戰士鎚風第一次畫出時接在畫面上的鎚頭，之後留在原地；盜賊殘影一直接在武器端 */
+              rootGap: !hit.gust ? Math.min(...pts.map(p => Math.hypot(p.x - shape.tip.x, p.y - shape.tip.y))) : hit.rootSeen ? 0 :
+                (q => Math.hypot((q[0].x + q.at(-1).x) / 2 - shape.tip.x, (q[0].y + q.at(-1).y) / 2 - shape.tip.y))(shape.wind.polys[0].pts),
+              cy: shape.ring.cy, cx: shape.ring.cx, rx: shape.ring.rx, tip: shape.tip,
+              ymin: Math.min(...pts.map(p => p.y)), ymax: Math.max(...pts.map(p => p.y)) } : null;
+            if (pts.length) hit.rootSeen = true;
+          };
+          const begin = (stage, face, x) => {
             s.clearAttacks();
-            move(x,GROUND_Y);
+            s.comboStage = -1; s.lastAtk = -Infinity; s.atkBufferUntil = 0;
+            move(x, GROUND_Y);
             s.face = face;
             s.startComboStage(stage);
             return s.attacks.at(-1);
           };
-          const drawSlash = s.drawSlash;
-          s.drawSlash = function(hit, anchor, ...args) {
-            const g = hit.fx ??= this.add.graphics().setDepth(12);
-            const fill = g.fillPoints, points = [];
-            g.fillPoints = function(path, ...rest) { points.push(...path); return fill.call(this,path,...rest); };
-            drawSlash.call(this,hit,anchor,...args);
-            g.fillPoints = fill;
-            drawn = { ...anchor, extent: Math.max(...points.map(p => p.x * hit.face)),
-              radius: Math.max(...points.map(p=>Math.hypot(p.x,p.y/SLASH_FLATTEN))) };
+          /* 乾跑一次，找出外緣最遠點與當時的高度 */
+          const probe = (stage, face, x) => {
+            park();
+            const hit = begin(stage, face, x);
+            let best = null, worstRoot = 0;
+            for (let tt = hit.hitStart; tt <= hit.hitEnd + 9; tt += 8) {
+              at(tt);
+              if (drawn) worstRoot = Math.max(worstRoot, drawn.rootGap);
+              if (drawn && (!best || drawn.hitFront > best.hitFront)) best = { ...drawn };
+            }
+            at(hit.hitEnd + 60);
+            return { best, tipR: hit.tipR, worstRoot };
           };
+          const proto = Phaser.GameObjects.Graphics.prototype, circles = { n: 0 }, orig = {};
+          for (const name of ['strokeEllipse', 'strokeCircle', 'fillCircle', 'fillEllipse']) {
+            orig[name] = proto[name];
+            proto[name] = function (...a) { circles.n++; return orig[name].apply(this, a); };
+          }
+          const strokePoints = proto.strokePoints;
+          proto.strokePoints = function (pts, closed, ...a) { if (closed) circles.n++; return strokePoints.call(this, pts, closed, ...a); };
           const scenarios = [];
-          for (const face of [1,-1]) {
-            for (const [stage,range] of ranges.entries()) {
+          for (const face of [1, -1]) {
+            for (const [stage, v41] of ranges.entries()) {
+              if (WEAPONS[job].stages[stage].boomerang) continue; /* 擲出的扳手另有測試 */
               const x = face > 0 ? 600 : 780;
-              const hit = begin(stage,face,x);
-              const render=slashSamples(hit,0,1,SLASH_RENDER_STEPS);
-              let renderError=0;
-              for(let i=1;i<render.length;i++){
-                const [a,c]=[slashPoint(hit,render[i-1]),slashPoint(hit,render[i])];
-                const mid=slashPoint(hit,(render[i-1]+render[i])/2);
-                renderError=Math.max(renderError,Math.hypot(mid.x-(a.x+c.x)/2,mid.y-(a.y+c.y)/2));
+              circles.n = 0;
+              const { best, tipR, worstRoot } = probe(stage, face, x);
+              const circlesSeen = circles.n;
+              const lunge = WEAPONS[job].stages[stage].lunge[0];
+              const rec = { face, stage, v41, front: best?.hitFront, seen: best?.forward, lunge, tipReach: best ? face * (best.tip.x - x) + tipR : 0, circles: circlesSeen, worstRoot };
+              if (!best) { scenarios.push(rec); continue; }
+              const cy = best.cy;
+              /* 外緣內 1px 必中、外緣外 1px 必不中 */
+              for (const [name, delta] of [['inside', -1], ['outside', 1]]) {
+                park();
+                const hit = begin(stage, face, x);
+                place(edge, x + face * (best.hitFront + delta), cy, face);
+                at(hit.hitEnd + 60);
+                rec[name] = hit.hitSet.has(edge);
               }
-              const y = b.bottom - SLASH_CENTER;
-              place(edge,x+face*range,y-16,face);
-              place(beyond,x+face*(range+.5),y-16,face);
-              place(near,x+face*8,b.bottom-SLASH_CENTER-22,face);
-              place(behind,x-face*58,b.bottom-SLASH_CENTER-22,-face);
-              place(high,x+face*85,y-range*SLASH_FLATTEN-high.body.height-1,face);
-              step(hit.hitStart-1-now);
-              const clean = !hit.fx && enemies.every(m=>m.getData('hp')===1000);
-              s.face = -face;
-              step(1000/30);
-              step(1000/30);
-              const peak = drawn.extent, radius=drawn.radius;
-              const direction = s.heroVisual.flipX;
-              const damage = enemies.map(m=>hit.hitSet.has(m));
-              const hps = enemies.map(m=>m.getData('hp'));
-              move(x+face*42,GROUND_Y-25);
-              step();
-              const anchored = drawn.x === b.center.x && drawn.y === b.bottom-SLASH_CENTER && s.heroVisual.flipX===direction;
-              step(hit.hitEnd-now+1);
-              const expired = !hit.fx.active;
-              const once = hps.every((hp,i)=> !damage[i] || hp===enemies[i].getData('hp'));
-              scenarios.push({clean,peak,radius,renderError,direction,damage,anchored,expired,once,range,face});
-              const skip = begin(stage,face,x);
-              place(edge,x+face*range,y-16,face);
-              step(skip.hitStart-1-now);
+              /* 貼身與背後 */
+              park();
+              let hit = begin(stage, face, x);
+              place(near, x + face * 8, GROUND_Y - 50, face);
+              place(behind, x - face * 58, GROUND_Y - 50, -face);
+              place(beyond, x + face * (best.hitFront + 1), cy, face);
+              at(hit.hitEnd + 60);
+              rec.near = hit.hitSet.has(near); rec.behind = hit.hitSet.has(behind);
+              /* 掉幀：整個出手窗被單一大步吃掉，仍命中且畫出一次 */
+              park();
+              hit = begin(stage, face, x);
+              place(edge, x + face * (best.hitFront - 1), cy, face);
+              at(hit.hitStart - 1);
               step(250);
-              scenarios.push({dropped:skip.hitSet.has(edge),shown:skip.fx.active && skip.fx.commandBuffer.length>0});
+              rec.dropped = hit.hitSet.has(edge);
+              rec.shown = !!hit.fx && hit.fx.commandBuffer.length > 0;
               step();
-              scenarios.at(-1).disposed = !skip.fx.active;
+              rec.disposed = !hit.fx.active;
+              /* 同一個目標只吃一次 */
+              park();
+              hit = begin(stage, face, x);
+              place(edge, x + face * 40, cy, face);
+              at(hit.hitEnd + 60);
+              rec.once = hit.hitSet.size === 1;
+              /* 前踏：實際位移要跟資料一致（範圍內累積，不被加減速吃掉） */
+              park();
+              s.clearAttacks();
+              move(x, GROUND_Y, true);
+              s.face = face; s.comboStage = -1; s.lastAtk = -Infinity;
+              for (let i = 0; i < 4; i++) step(16);
+              const x0 = b.center.x;
+              s.startComboStage(stage);
+              for (let i = 0; i < 40; i++) step(16);
+              rec.lungeMoved = face * (b.center.x - x0);
+              s.clearAttacks();
+              scenarios.push(rec);
             }
           }
-          const cut = begin(1,1,3880);
+          /* 柵欄擋住：外緣不得畫過柵欄，柵欄另一側的敵人打不到 */
+          park();
           const wall = s.fenceZone.body.left;
-          place(edge,wall-3,GROUND_Y-90,1);
-          place(beyond,wall+.5,GROUND_Y-90,1);
-          step(cut.hitStart-now+60);
-          const barrier = [drawn.x+drawn.extent,wall,cut.hitSet.has(edge),cut.hitSet.has(beyond)];
-          return {scenarios,barrier};
+          const cut = begin(1, 1, 3880);
+          place(edge, wall - 3, GROUND_Y - 90, 1);
+          place(beyond, wall + .5, GROUND_Y - 90, 1);
+          at(cut.hitEnd + 40);
+          const barrier = { wall, hitNear: cut.hitSet.has(edge), hitFar: cut.hitSet.has(beyond) };
+          return { scenarios, barrier };
         }, ranges);
         await page.close();
-        for (const trial of result.scenarios) {
-          if ('dropped' in trial) assert.deepEqual(trial, {dropped:true,shown:true,disposed:true});
-          else {
-            assert.equal(trial.peak,trial.range,JSON.stringify(trial));
-            assert.ok(Math.abs(trial.radius-trial.range)<.001 && trial.renderError<2,JSON.stringify(trial));
-            assert.equal(trial.direction,trial.face < 0);
-            assert.deepEqual(trial.damage,[true,false,true,false,false],JSON.stringify(trial));
-            assert.ok(trial.clean && trial.anchored && trial.expired && trial.once,JSON.stringify(trial));
-          }
+        for (const r of result.scenarios) {
+          const m = JSON.stringify(r);
+          assert.ok(r.front > 0, '要畫出外緣 ' + m);
+          assert.ok(Math.abs(r.seen - r.front) <= 8, '可見最前端＝判定外緣（≤8px） ' + m);
+          assert.ok(r.worstRoot <= 8, '風痕根部接在武器端走過的位置 ' + m);
+          assert.equal(r.circles, 0, '揮空不得出現封閉圓圈或橢圓 ' + m);
+          assert.equal(r.inside, true, '外緣內 1px 要命中 ' + m);
+          assert.equal(r.outside, false, '外緣外 1px 不命中 ' + m);
+          assert.ok(r.tipReach <= r.front + 2, '武器端不超出可見外緣 ' + m);
+          assert.ok(r.near && !r.behind, m);
+          assert.ok(r.dropped && r.shown && r.disposed && r.once, m);
+          assert.ok(r.lunge + r.seen >= r.v41, '畫面上的風痕前緣加前踏不得短於 v41 ' + m);
+          assert.ok(r.lungeMoved >= r.lunge * .8 && r.lungeMoved <= r.lunge + 6, '前踏位移 ' + m);
         }
-        assert.deepEqual(result.barrier,[result.barrier[1],result.barrier[1],true,false]);
+        assert.ok(result.barrier.hitNear && !result.barrier.hitFar, JSON.stringify(result.barrier));
+        assert.deepEqual(errors, []);
       });
     }
   }
+});
+
+async function openJob(browser, job, gender = '男版') {
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    if (file.startsWith('assets/hd42/') && !fs.existsSync(path.join(__dirname, '..', file))) return route.fulfill({ status: 404 });
+    return route.fulfill({ path: path.join(__dirname, '..', file) });
+  });
+  await page.goto('http://localhost');
+  await page.evaluate(async ({ job, gender }) => {
+    await showSelect();
+    S.tutorialDone = true;
+    S.calmMode = false;
+    pickJob(job);
+    pickGender(gender);
+    startGame();
+  }, { job, gender });
+  await page.waitForFunction(job => battleScene?.cfg.jobKey === job &&
+    battleScene.sys.isActive() && battleScene.hero?.body.blocked.down, job);
+  return { page, errors };
+}
+
+test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限制與中斷收回', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'mechanic');
+  const result = await page.evaluate(() => {
+    const s = battleScene, b = s.hero.body, game = phaserGame;
+    const [edge, mid, far] = s.mobs.getChildren();
+    const all = s.mobs.getChildren();
+    game.loop.sleep();
+    s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {};
+    s.invulnUntil = 0;
+    let now = s.time.now;
+    const step = (dt = 8) => game.step(now += dt, dt);
+    const at = time => { while (now < time) step(Math.min(8, time - now)); };
+    const place = (m, x, cy) => {
+      m.body.updateFromGameObject();
+      m.setPosition(m.x + x - m.body.left, m.y + cy - m.body.height / 2 - m.body.top);
+      m.body.updateFromGameObject();
+      m.body.enable = true; m.body.moves = false;
+      m.setData({ hp: 1000, lockUntil: Infinity });
+    };
+    const park = () => all.forEach((m, i) => place(m, 3000 + i * 200, GROUND_Y - 60));
+    const begin = (x, face) => {
+      s.clearAttacks();
+      s.comboStage = -1; s.lastAtk = -Infinity;
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); b.moves = false;
+      s.face = face;
+      s.startComboStage(2);
+      return now;
+    };
+    const out = {};
+    const track = [];
+    const damage = [];
+    const damageMob = s.damageMob;
+    s.damageMob = function (m, dmg, face, crit, stage, knock, impact) {
+      damage.push({ m: all.indexOf(m), dmg, crit, impact, knock });
+      return damageMob.call(this, m, dmg, face, crit, stage, knock, impact);
+    };
+    for (const face of [1, -1]) {
+      park();
+      const x = face > 0 ? 600 : 800;
+      const t0 = begin(x, face);
+      out['noObject' + face] = s.boomerang && !s.boomerang.released;
+      const snap = [];
+      const proto = Phaser.GameObjects.Graphics.prototype, seen = { n: 0 };
+      const orig = { strokeCircle: proto.strokeCircle, strokeEllipse: proto.strokeEllipse, fillCircle: proto.fillCircle };
+      for (const k of Object.keys(orig)) proto[k] = function (...a) { seen.n++; return orig[k].apply(this, a); };
+      out['circles' + face] = seen;
+      for (let tt = 0; tt <= 500; tt += 8) {
+        at(t0 + tt);
+        const bm = s.boomerang;
+        snap.push({ tt, has: !!bm, x: bm?.pos ? face * (bm.pos.x - x) : null, drawn: !!bm?.fx && bm.fx.commandBuffer.length > 0 });
+      }
+      Object.assign(proto, orig);
+      out['snap' + face] = snap;
+    }
+    /* 命中：路徑中段與最遠端的敵人各被打兩次（去程、回程），共用一次暴擊骰 */
+    park();
+    damage.length = 0;
+    const x = 600, t0 = begin(x, 1);
+    place(mid, x + 100, GROUND_Y - 90);
+    place(far, x + 205, GROUND_Y - 90);
+    at(t0 + 520);
+    out.hits = damage.map(d => ({ ...d }));
+    out.boomNull = s.boomerang === null;
+    /* 貼著出手點的敵人：去程剛離手就碰到，最多仍只吃兩下 */
+    park();
+    damage.length = 0;
+    const t1 = begin(x, 1);
+    place(edge, x + 12, GROUND_Y - 90);
+    at(t1 + 520);
+    out.nearHits = damage.map(d => ({ ...d }));
+    /* 柵欄：飛行距離被擋 */
+    park();
+    const wall = s.fenceZone.body.left;
+    const t2 = begin(wall - 120, 1);
+    let maxX = -Infinity;
+    for (let tt = 0; tt <= 300; tt += 8) { at(t2 + tt); if (s.boomerang?.pos) maxX = Math.max(maxX, s.boomerang.pos.x); }
+    out.fence = { maxX, wall };
+    /* 中斷：受傷、變身、死亡、切換平靜模式、落坑救援都立刻收回 */
+    const interrupts = {};
+    const arm = () => { park(); const t = begin(600, 1); at(t + 150); return !!s.boomerang; };
+    interrupts.hurt = [arm(), (s.invulnUntil = 0, s.hurtUntil = 0, s.hurtHero(1, 900), s.boomerang === null)];
+    interrupts.calm = [arm(), (s.applyCalm(), s.boomerang === null)];
+    interrupts.transform = [arm(), (s.clearAttacks(), s.boomerang === null)];
+    arm(); s.hero.setPosition(DEMO.bridgeGap[0] + 30, GROUND_Y + 80); s.syncHeroBody(); at(now + 40);
+    interrupts.pit = [true, s.boomerang === null];
+    out.interrupts = interrupts;
+    /* 取消窗：第一、二段 140／145ms 可接下一段 */
+    const cancel = [];
+    for (const stage of [0, 1]) {
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+      s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
+      s.face = 1; s.startComboStage(stage);
+      cancel.push(Math.round(s.comboCancelAt - s.comboStageStart));
+    }
+    out.cancel = cancel;
+    out.reach = WEAPONS.mechanic.stages[2].reach;
+    return out;
+  });
+  await page.close();
+  for (const face of [1, -1]) {
+    assert.ok(result['noObject' + face], '出手前扳手還在手上');
+    assert.equal(result['circles' + face].n, 0, '飛行扳手周圍不得有圓環框線');
+    const snap = result['snap' + face];
+    const at = tt => snap.find(f => f.tt >= tt);
+    assert.ok(!at(80).has || at(80).x === null, '90ms 前尚未離手');
+    assert.ok(at(100).x !== null && at(100).drawn, '出手後有獨立畫面物件');
+    const far = Math.max(...snap.filter(f => f.x !== null).map(f => f.x));
+    assert.ok(far >= result.reach - 34 - 1 && far <= result.reach - 34 + 1, '最遠位置＝資料總觸及扣掉判定半徑 ' + far + ' / ' + result.reach);
+    assert.ok(result.reach >= 214, '總觸及不得短於 v41 的 214');
+    assert.ok(Math.abs(at(224).x - far) <= 1 && Math.abs(at(256).x - far) <= 1, '去程在 225ms 抵達、停到 260ms');
+    assert.ok(at(300).x < far - 5 && at(400).x < at(300).x, '260ms 後折返');
+    assert.ok(at(408).has && !at(416).has, '410ms 接住後消失');
+  }
+  const [first, second] = result.hits.filter(h => h.m === 1);
+  assert.equal(result.hits.length, 4, JSON.stringify(result.hits));
+  const pairs = [1, 2].map(m => result.hits.filter(h => h.m === m));
+  for (const pair of pairs) {
+    assert.equal(pair.length, 2, '同一敵人最多吃兩下');
+    assert.deepEqual(pair.map(h => h.impact), ['throw', 'throwBack']);
+    assert.equal(pair[0].crit, pair[1].crit, '去回程共用一次暴擊骰');
+    assert.ok(pair[1].dmg - pair[0].dmg === 0 || pair[1].dmg - pair[0].dmg === 1, '總傷害拆成兩半 ' + JSON.stringify(pair));
+    assert.ok(pair[0].knock < pair[1].knock, '去程擊退較輕');
+  }
+  assert.ok(result.nearHits.length >= 1 && result.nearHits.length <= 2, '貼身敵人最多兩下 ' + JSON.stringify(result.nearHits));
+  assert.ok(result.boomNull);
+  assert.ok(result.fence.maxX <= result.fence.wall - 34 + 1, JSON.stringify(result.fence));
+  for (const [name, [armed, cleared]] of Object.entries(result.interrupts)) {
+    assert.ok(armed && cleared, name + ' ' + JSON.stringify(result.interrupts));
+  }
+  assert.deepEqual(result.cancel, [140, 145]);
+  assert.deepEqual(errors, []);
+});
+
+test('戰士拖影前緣貼著實際錘頭座標，揮空不停格、命中才停格', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'builder');
+  const result = await page.evaluate(() => {
+    const s = battleScene, b = s.hero.body, game = phaserGame;
+    const [edge] = s.mobs.getChildren();
+    game.loop.sleep();
+    s.fxShake = () => {}; s.cameras.main.shake = () => {};
+    let freezes = 0; s.fxHitstop = () => { freezes++; };
+    let now = s.time.now, tweenDt = 8;
+    s.tweens.getDelta = () => tweenDt; /* 補間與場景時間同步，不受機器負載影響 */
+    const step = (dt = 8) => { tweenDt = dt; return game.step(now += dt, dt); };
+    const at = time => { while (now < time) step(Math.min(8, time - now)); };
+    const park = () => s.mobs.getChildren().forEach((m, i) => {
+      m.body.updateFromGameObject();
+      m.setPosition(m.x + 3000 + i * 200 - m.body.left, m.y); m.body.updateFromGameObject(); m.body.moves = false;
+    });
+    const out = [];
+    for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+      park();
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+      s.hero.setPosition(face > 0 ? 600 : 800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); b.moves = false;
+      s.face = face;
+      freezes = 0;
+      s.startComboStage(stage);
+      const motion = s.motion['atk' + (stage + 1)], t0 = now;
+      let worst = 0, samples = 0, ribbon = 0;
+      for (let tt = 0; tt <= s.weapon().stages[stage].dur; tt += 4) {
+        at(t0 + tt);
+        const pts = s.trail?.pts;
+        if (!pts?.length || now - pts[0].t > 12) continue;
+        const shown = s.heroVisual.frame.name;
+        let i = 0; for (let k = 0; k < motion.n; k++) if (String(motion.frame(k)) === String(shown)) i = k;
+        const tip = s.motionTip(motion, i, b.center.x, b.bottom, face);
+        if (!tip) continue;
+        worst = Math.max(worst, Math.hypot(pts[0].x - tip.x, pts[0].y - tip.y));
+        samples++; ribbon = Math.max(ribbon, pts.length);
+      }
+      at(t0 + 700);
+      out.push({ face, stage, worst, samples, ribbon, missFreezes: freezes, depth: s.trail.g.depth, hero: s.heroVisual.depth });
+    }
+    /* 命中才停格 */
+    park();
+    s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+    s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); b.moves = false; s.face = 1;
+    edge.body.updateFromGameObject();
+    edge.setPosition(edge.x + 690 - edge.body.left, edge.y + (GROUND_Y - 60 - edge.body.height / 2) - edge.body.top);
+    edge.body.updateFromGameObject(); edge.body.moves = false; edge.setData({ hp: 1000, lockUntil: Infinity });
+    freezes = 0;
+    s.startComboStage(0);
+    at(now + 700);
+    return { out, hitFreezes: freezes };
+  });
+  await page.close();
+  for (const r of result.out) {
+    assert.ok(r.samples > 5, '拖影要有取樣 ' + JSON.stringify(r));
+    assert.ok(r.worst <= 8, '拖影前緣離錘頭座標 ≤8px ' + JSON.stringify(r));
+    assert.equal(r.missFreezes, 0, '揮空不停格');
+    assert.ok(r.depth < r.hero, '拖影在角色後方');
+  }
+  assert.ok(result.hitFreezes >= 1, '命中要停格');
+  assert.deepEqual(errors, []);
+});
+
+test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方向（男女、左右）', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const gender of ['男版', '女版']) {
+    const { page, errors } = await openJob(browser, 'builder', gender);
+    const rows = await page.evaluate(() => {
+      phaserGame.loop.sleep();
+      const s = battleScene, b = s.hero.body, out = [];
+      s.invulnUntil = Infinity;
+      let now = s.time.now;
+      const step = dt => phaserGame.step(now += dt, dt);
+      s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1);
+        let sharpest = 0, gap = 0, headOff = 0, seen = 0, points = 0;
+        while (now < hit.hitEnd) {
+          step(1000 / 60);
+          const raw = s.trail?.pts;
+          if (!(raw?.length > 1)) continue;
+          const p = s.smoothTrail(raw);
+          if (p.length < 4) continue;
+          seen++; points = Math.max(points, p.length);
+          headOff = Math.max(headOff, Math.hypot(p[0].x - raw[0].x, p[0].y - raw[0].y));
+          for (let i = 1; i < p.length; i++) gap = Math.max(gap, Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
+          for (let i = 1; i < p.length - 1; i++) {
+            const u = [p[i].x - p[i - 1].x, p[i].y - p[i - 1].y], v = [p[i + 1].x - p[i].x, p[i + 1].y - p[i].y];
+            if (Math.hypot(...u) < 3 || Math.hypot(...v) < 3) continue;
+            sharpest = Math.max(sharpest, Math.abs(Phaser.Math.RadToDeg(Phaser.Math.Angle.Wrap(Math.atan2(v[1], v[0]) - Math.atan2(u[1], u[0])))));
+          }
+        }
+        /* 鎚風中心線：從鎚頭最前位置到外緣的方向（度，往上為正） */
+        const g = s.gustShape(hit, .6, b.center.x, b.bottom), root = { x: b.center.x + face * hit.gust.fwd, y: b.bottom + hit.gust.dy };
+        const deg = Phaser.Math.RadToDeg(Math.atan2(root.y - g.ring.cy, face * (g.wind.front - root.x)));
+        const behind = Math.max(...g.wind.polys.flatMap(q => q.pts).map(q => face * (root.x - q.x)));
+        /* 氣流甩出時鎚頭的高度；拖影裡不得有「跟著身體平移」的舊點 */
+        const at = s.motionTip(hit.motion, s.motionFrameAt(hit.motion, hit.gust.at), 0, 0, 1, 0);
+        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind, rise: -at.y, trailLead: hit.trailFrom - hit.startedAt });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      return out;
+    });
+    await page.close();
+    for (const r of rows) {
+      const m = gender + JSON.stringify(r), [lo, hi] = [[-40, -10], [-55, -20], [30, 50]][r.stage];
+      assert.ok(r.seen > 2 && r.points >= 12, '弧線要細分 ' + m);
+      assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
+      assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
+      assert.ok(r.deg >= lo && r.deg <= hi, '鎚風順著揮擊方向 ' + m);
+      if (r.stage === 2) assert.ok(r.rise >= 70 && r.trailLead >= 225, '上挑時鎚頭揚起後才甩出氣流，拖影不含前踏平移 ' + m);
+      assert.ok(r.behind <= 12, '鎚風從鎚頭往前散開 ' + m);
+    }
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原地、拖影不過柵欄、缺新圖也從前方出風', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const setup = () => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    let now = s.time.now;
+    s.invulnUntil = Infinity; s.fxHitstop = () => {};
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    const step = dt => phaserGame.step(now += dt, dt);
+    const at = time => { while (now < time - .01) step(Math.min(1000 / 60, time - now)); };
+    const begin = (stage, face, x, y = GROUND_Y) => {
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.jumpLaunchAt = 0;
+      s.hero.setPosition(x, y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+      s.startComboStage(stage);
+      return s.attacks.at(-1);
+    };
+    window.fxd = { s, b, step, at, begin };
+  };
+  for (const gender of ['男版', '女版']) {
+    const { page, errors } = await openJob(browser, 'builder', gender);
+    await page.evaluate(setup);
+    const r = await page.evaluate(() => {
+      const { s, b, step, at, begin } = fxd, out = { late: [], warm: [], long: [], air: [], tilt: [], wall: [] };
+      for (const stage of [0, 1, 2]) {
+        /* 出手窗已開、氣流還沒出現時，一個長幀跨過整段 */
+        const hit = begin(stage, 1, 700);
+        at(hit.startedAt + hit.gust.at - 3);
+        const before = hit.fx?.commandBuffer.length || 0, opened = s.time.now >= hit.hitStart;
+        step(300);
+        out.late.push({ stage, opened, before, after: hit.fx?.active ? hit.fx.commandBuffer.length : 0 });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      /* 氣流剛出現就掉幀、又預輸入下一段：判定掃到的最前緣要上過畫面 */
+      for (const stage of [0, 1]) {
+        const hit = begin(stage, 1, 700), drawn = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) { if (h === hit && shape.ring) drawn.push(shape.wind.front); return draw.call(this, h, shape); };
+        at(hit.startedAt + hit.gust.at + 8);
+        s.attack();
+        const first = Math.max(...drawn);
+        step(260);
+        s.drawMeleeEdge = draw;
+        const kept = !!hit.fx?.active && hit.fx.commandBuffer.length > 0, next = s.comboStage;
+        const full = s.gustShape(hit, 1, 0, 0).wind.front;
+        for (let i = 0; i < 6; i++) step(16);
+        out.warm.push({ stage, next, first: full - first, gap: full - Math.max(...drawn), kept, gone: !hit.fx?.active });
+        for (let i = 0; i < 60; i++) step(16);
+      }
+      /* 起手後一個長幀跨過前踏與出風：出風位置＝物理步當下的位置，觸及不短於 v41 */
+      const m = s.mobs.getChildren()[0];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.clearAttacks(); s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
+        for (let i = 0; i < 20; i++) step(16);
+        const hit = begin(stage, face, 800), limit = [162.5, 185.9, 222.7][stage], x0 = b.center.x;
+        m.body.enable = true; m.body.moves = false; m.body.updateFromGameObject();
+        const edge = face > 0 ? m.body.left : m.body.right;
+        m.setPosition(m.x + x0 + face * limit - edge, m.y + b.center.y - m.body.center.y); m.body.updateFromGameObject();
+        m.setData({ hp: 1e6, lockUntil: Infinity });
+        step(420);
+        out.long.push({ face, stage, hit: hit.hitSet.has(m), anchor: face * (hit.gust.world.x - x0), lunge: WEAPONS.builder.stages[stage].lunge[0] });
+        m.body.enable = false;
+        for (let i = 0; i < 60; i++) step(16);
+      }
+      /* 空中邊移動邊揮：甩出去的氣流留在世界座標原地 */
+      for (const face of [1, -1]) {
+        const hit = begin(2, face, 800, GROUND_Y - 120);
+        const roots = [], hero = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) {
+          if (h === hit && shape.ring) { const q = shape.wind.polys[0].pts, a = q[0], z = q.at(-1); roots.push([(a.x + z.x) / 2, (a.y + z.y) / 2]); hero.push(b.center.x); }
+          return draw.call(this, h, shape);
+        };
+        while (s.time.now < hit.hitEnd) { s.hero.setVelocityX(face * 240); step(1000 / 60); }
+        s.drawMeleeEdge = draw;
+        out.air.push({ face, n: roots.length, moved: Math.abs(hero.at(-1) - hero[0]),
+          drift: Math.max(...roots.map(p => Math.hypot(p[0] - roots[0][0], p[1] - roots[0][1]))) });
+        for (let i = 0; i < 60; i++) step(16);
+      }
+      /* 跳起來揮（身體傾斜）：鎚風在畫面上時，鎚頭判定不超出它的前緣 */
+      for (const dt of [1000 / 120, 1000 / 60, 1000 / 33, 31, 1000 / 30]) for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const delay of [0, 100, 200]) {
+        for (let i = 0; i < 12; i++) step(dt);
+        b.moves = true;
+        const hit = begin(stage, face, 800), draw = s.drawMeleeEdge;
+        for (let i = 0; i * dt < delay; i++) step(dt);
+        s.hero.setVelocityY(-520);
+        let over = -Infinity, lean = 0;
+        s.drawMeleeEdge = function (h, shape) {
+          if (h === hit && shape.ring) { over = Math.max(over, face * (shape.tip.x - shape.wind.front) + hit.tipR); lean = Math.max(lean, Math.abs(s.heroTilt())); }
+          return draw.call(this, h, shape);
+        };
+        while (s.time.now < hit.hitEnd) step(dt);
+        s.drawMeleeEdge = draw;
+        out.tilt.push({ dt, face, stage, delay, over, lean });
+        for (let i = 0; i < 50; i++) step(16);
+      }
+      /* 貼柵欄：拖影與鎚風都不得畫過去，被切成零面積的風痕也打不到另一側 */
+      const fence = s.fenceZone.body, fill = Phaser.GameObjects.Graphics.prototype.fillPoints;
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        const wall = face > 0 ? fence.left : fence.right;
+        const hit = begin(stage, face, wall - face * 24);
+        let over = -Infinity, n = 0, ghost = false;
+        Phaser.GameObjects.Graphics.prototype.fillPoints = function (pts, ...a) {
+          if (this === s.trail?.g || this === hit.fx) for (const p of pts) { n++; over = Math.max(over, face * (p.x - wall)); }
+          return fill.call(this, pts, ...a);
+        };
+        while (s.time.now < hit.hitEnd) {
+          step(1000 / 60);
+          const shape = s.meleeShape(hit, Math.min(s.time.now, hit.hitEnd), b.center.x, b.bottom);
+          for (const q of shape.wind?.polys || []) if (Math.max(...q.pts.map(p => p.x)) - Math.min(...q.pts.map(p => p.x)) <= .5) ghost = true;
+        }
+        Phaser.GameObjects.Graphics.prototype.fillPoints = fill;
+        out.wall.push({ face, stage, n, over, ghost, stop: hit.stopX === wall });
+        for (let i = 0; i < 40; i++) step(16);
+      }
+      return out;
+    });
+    await page.close();
+    for (const x of r.late) assert.ok(x.opened && x.before === 0 && x.after > 0, '掉幀仍要補畫鎚風 ' + gender + JSON.stringify(x));
+    for (const x of r.warm) assert.ok(x.first > 5 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
+    for (const x of r.long) assert.ok(x.hit && x.anchor >= x.lunge - 3, '長幀不縮短觸及 ' + gender + JSON.stringify(x));
+    for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
+    for (const x of r.tilt) assert.ok(Number.isFinite(x.over) && x.over <= 2, '鎚頭判定不超出鎚風前緣 ' + gender + JSON.stringify(x));
+    assert.ok(r.tilt.some(x => x.lean > .05), '要涵蓋身體傾斜的情況');
+    for (const x of r.wall) assert.ok(x.stop && x.n > 0 && x.over <= .01 && !x.ghost, '不畫過柵欄 ' + gender + JSON.stringify(x));
+    assert.deepEqual(errors, []);
+
+    /* 新圖載入失敗：退回舊圖，出風格要跟著舊圖的動作 */
+    const old = await browser.newPage({ serviceWorkers: 'block' });
+    await old.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+      if (/hd42\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
+      return route.fulfill({ path: path.join(__dirname, '..', file) });
+    });
+    await old.goto('http://localhost');
+    await old.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob('builder'); pickGender(g); startGame(); }, gender);
+    await old.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+    await old.evaluate(setup);
+    const fb = await old.evaluate(() => [0, 1, 2].map(stage => {
+      const hit = fxd.begin(stage, 1, 700), m = hit.motion;
+      return { stage, old: m.n < 6, at: hit.gust.at, fwd: hit.gust.fwd, inWindow: hit.startedAt + hit.gust.at < hit.hitEnd - 50,
+        same: Math.abs(fxd.s.motionTip(m, fxd.s.motionFrameAt(m, hit.gust.at), 0, 0, 1, 0).x - hit.gust.fwd) < .01 };
+    }));
+    const note = await old.evaluate(() => ({ missing: battleScene.missing.filter(k => k.startsWith('hero42-')).length, text: $('battleMsg').textContent }));
+    /* 揮到一半死亡：拖影當場清掉，不留在畫面上 */
+    const trail = await old.evaluate(() => {
+      const { s, begin, step } = fxd, hit = begin(0, 1, 800);
+      while (s.time.now < hit.hitStart + 40) step(1000 / 60);
+      const before = s.trail.g.commandBuffer.length;
+      s.die(); step(1000 / 60);
+      return { before, after: s.trail.g.commandBuffer.length };
+    });
+    await old.close();
+    assert.equal(note.missing, 3);
+    assert.match(note.text, /HP \d+ 攻擊/);
+    assert.ok(!note.text.includes('色塊'), '有舊圖可用就不說用色塊替代');
+    assert.ok(trail.before > 0 && trail.after === 0, '死亡清掉拖影 ' + JSON.stringify(trail));
+    for (const x of fb) assert.ok(x.old && x.fwd > 30 && x.inWindow && x.same, '舊圖也從鎚頭前方出風 ' + gender + JSON.stringify(x));
+  }
+});
+
+test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不短於 v41；低更新率淡出不回亮', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const limits = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1] };
+  for (const job of ['builder', 'mechanic']) {
+    const { page, errors } = await openJob(browser, job);
+    const r = await page.evaluate(async limits => {
+      const s = battleScene, b = s.hero.body, m = s.mobs.getChildren()[0], out = { freeze: [], fade: [] };
+      s.fxHitstop = () => {}; s.invulnUntil = Infinity;
+      const sleep = ms => new Promise(done => setTimeout(done, ms));
+      const frame = () => new Promise(done => s.events.once('postupdate', done));
+      const until = async ok => { for (let i = 0; i < 900 && !ok(); i++) await frame(); };
+      /* 真實 requestAnimationFrame：起手後堵住主執行緒 */
+      for (const block of [180, 420]) for (const face of [1, -1]) for (const [stage, limit] of limits.entries()) {
+        s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.atkPoseUntil = 0; s.lastAtk = -Infinity;
+        s.mobs.getChildren().forEach(q => { q.body.enable = false; });
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
+        await frame(); await until(() => b.blocked.down); await frame();
+        s.face = face;
+        const x0 = b.center.x;
+        m.body.enable = true; m.body.moves = false; m.body.updateFromGameObject();
+        m.setPosition(m.x + x0 + face * limit - (face > 0 ? m.body.left : m.body.right), m.y + b.center.y - m.body.center.y);
+        m.body.updateFromGameObject(); m.setData({ hp: 1e6, lockUntil: Infinity });
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1), t0 = s.time.now;
+        let physics = 0, skew = 0;
+        const count = dt => { physics += dt * 1000; };
+        s.physics.world.on('worldstep', count);
+        const end = performance.now() + block;
+        while (performance.now() < end);
+        await until(() => { skew = Math.max(skew, Math.abs(s.time.now - t0 - physics)); return s.time.now > hit.hitEnd + 60; });
+        s.physics.world.off('worldstep', count);
+        out.freeze.push({ block, face, stage, hit: hit.hitSet.has(m), skew });
+      }
+      /* 各種低更新率相位：濃度只會往下 */
+      phaserGame.loop.sleep();
+      let now = s.time.now;
+      const step = dt => phaserGame.step(now += dt, dt);
+      s.mobs.getChildren().forEach(q => { q.body.enable = false; });
+      const g = Phaser.GameObjects.Graphics.prototype, style = g.fillStyle;
+      for (const dt of [1000 / 60, 1000 / 30, 50]) for (let phase = 0; phase < dt; phase += 3) for (const stage of limits.keys()) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+        s.startComboStage(stage);
+        const hit = s.attacks.at(-1), alphas = [], draw = s.drawMeleeEdge;
+        s.drawMeleeEdge = function (h, shape) {
+          let top = 0;
+          g.fillStyle = function (c, a, ...rest) { top = Math.max(top, a); return style.call(this, c, a, ...rest); };
+          draw.call(this, h, shape); g.fillStyle = style;
+          if (h === hit && top) alphas.push(top);
+        };
+        if (phase) step(phase);
+        while (now < hit.hitEnd + 120) step(dt);
+        s.drawMeleeEdge = draw;
+        out.fade.push({ dt, phase, stage, n: alphas.length, rise: Math.max(0, ...alphas.slice(1).map((a, i) => a - alphas[i])) });
+      }
+      return out;
+    }, limits[job]);
+    await page.close();
+    for (const x of r.freeze) assert.ok(x.hit && x.skew < 10, '卡頓時時間與物理同步、打得到 ' + job + JSON.stringify(x));
+    for (const x of r.fade) assert.ok(x.n > 0 && x.rise < 1e-6, '淡出不回亮 ' + job + JSON.stringify(x));
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步、失焦低更新率不變慢', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'builder');
+  const r = await page.evaluate(async () => {
+    const out = {}, frame = () => new Promise(done => battleScene.events.once('postupdate', done));
+    const stall = ms => { const end = performance.now() + ms; while (performance.now() < end); };
+    let s = battleScene;
+    await frame(); await frame();
+    /* 補間與 delayedCall 用同一個時鐘 */
+    const t0 = s.time.now;
+    let tween = 0, call = 0, n = 0, tweenN = 0, callN = 0;
+    const count = () => n++;
+    s.events.on('postupdate', count);
+    s.tweens.add({ targets: { v: 0 }, v: 1, duration: 600, onComplete: () => { tween = s.time.now - t0; tweenN = n; } });
+    s.time.delayedCall(600, () => { call = s.time.now - t0; callN = n; });
+    await frame(); stall(420);
+    for (let i = 0; i < 300 && !(tween && call); i++) await frame();
+    s.events.off('postupdate', count);
+    out.tween = tween; out.call = call; out.lag = tweenN - callN;
+    /* 卡頓後重選角色：時間延續，不把卡掉的時間補回來 */
+    await frame(); stall(420); await frame();
+    const before = s.time.now, hero = s.hero;
+    pickJob('mechanic'); pickGender('男版'); startExplore(true);
+    const stamps = [];
+    for (let i = 0; i < 900 && stamps.length < 5; i++) {
+      await new Promise(done => requestAnimationFrame(done));
+      if (battleScene.hero !== hero && battleScene.sys.isActive()) stamps.push(battleScene.time.now);
+    }
+    out.jump = stamps[0] - before;
+    out.steps = stamps.slice(1).map((v, i) => v - stamps[i]);
+    /* 視窗失焦、每幀約 30 ms：遊戲速度仍跟著真實時間 */
+    s = battleScene;
+    phaserGame.loop.blur();
+    const busy = () => stall(28);
+    s.events.on('postupdate', busy);
+    for (let i = 0; i < 15; i++) await frame();
+    const w0 = performance.now(), g0 = s.time.now;
+    for (let i = 0; i < 40; i++) await frame();
+    out.speed = (s.time.now - g0) / (performance.now() - w0);
+    s.events.off('postupdate', busy);
+    return out;
+  });
+  await page.close();
+  const m = JSON.stringify(r);
+  /* 啟動、收尾與 16.66／16.67 ms 的捨入會差 1～3 幀；以幀數比，忙碌時單幀變長也不誤判（脫節會差二十幾幀） */
+  assert.ok(r.lag >= -1 && r.lag <= 3 && r.tween >= 580 && r.call >= 580, '補間與場景計時同步 ' + m);
+  assert.ok(r.jump >= 0 && r.jump < 200, '重選角色時間不跳 ' + m);
+  assert.ok(r.steps.every(d => d >= 0 && d < 200), '時間只往前 ' + m);
+  assert.ok(r.speed > .85 && r.speed < 1.15, '失焦時不變慢 ' + m);
+  assert.deepEqual(errors, []);
+});
+
+/* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
+const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [174.2, 196.1, 245.3] };
+
+test('三段普攻實際觸及不短於 v41：同高度靜止起手，真的放怪、60 Hz 逐幀、左右兩向（男女、戰士盜賊）', { timeout: 420000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const job of ['builder', 'mechanic']) for (const gender of ['男版', '女版']) {
+    const { page, errors } = await openJob(browser, job, gender);
+    const reach = await page.evaluate(() => {
+      phaserGame.loop.sleep();
+      const s = battleScene, b = s.hero.body;
+      let T = s.time.now;
+      const go = ms => { for (let r = ms; r > .01;) { const d = Math.min(r, 1000 / 60); T += d; phaserGame.step(T, d); r -= d; } };
+      s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {}; s.invulnUntil = Infinity;
+      const mobs = s.mobs.getChildren(), m = mobs[0];
+      const place = (x, face) => {
+        mobs.forEach((q, i) => { q.body.updateFromGameObject(); q.setPosition(q.x + 3000 + i * 200 - q.body.left, q.y); q.body.updateFromGameObject(); q.body.moves = false; q.setData({ hp: 1e6, lockUntil: Infinity }); });
+        m.body.updateFromGameObject();
+        const edge = face > 0 ? m.body.left : m.body.right;
+        m.setPosition(m.x + x - edge, m.y + (b.center.y - m.body.center.y));
+        m.body.updateFromGameObject(); m.body.moves = false; m.body.enable = true; m.setData({ hp: 1e6, lockUntil: Infinity });
+      };
+      const tryHit = (stage, face, d) => {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -1e9; s.atkBufferUntil = 0; s.hurtUntil = 0;
+        s.hero.setPosition(face > 0 ? 700 : 900, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face; go(300);
+        const sx = b.center.x; place(sx + face * d, face);
+        const hp0 = m.getData('hp');
+        s.startComboStage(stage); go(900);
+        const hit = m.getData('hp') < hp0;
+        s.clearAttacks();
+        return hit;
+      };
+      const out = {};
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        let lo = 0, hi = 400;
+        for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (tryHit(stage, face, mid)) lo = mid; else hi = mid; }
+        out[face + '_' + stage] = Math.round(lo * 10) / 10;
+      }
+      return out;
+    });
+    await page.close();
+    const v41 = V41_REACH[job];
+    for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+      const got = reach[face + '_' + stage];
+      assert.ok(got >= v41[stage], `${job} ${gender} 面向${face} 第${stage + 1}段 實測 ${got} < v41 ${v41[stage]}`);
+    }
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('近戰可見風痕與命中共用同一份幾何：46×80 測試框、外緣容差、補畫看得見、浮空怪各相位', { timeout: 420000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const [job, gender] of [['builder', '男版'], ['builder', '女版'], ['mechanic', '男版'], ['mechanic', '女版']]) {
+    const { page, errors } = await openJob(browser, job, gender);
+    const r = await page.evaluate(() => {
+      phaserGame.loop.sleep();
+      const s = battleScene, b = s.hero.body, job = s.cfg.jobKey;
+      s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {}; s.invulnUntil = Infinity;
+      let now = s.time.now;
+      const step = (dt = 1000 / 60) => phaserGame.step(now += dt, dt);
+      const at = time => { while (now < time) step(Math.min(1000 / 60, time - now)); };
+      const mobs = s.mobs.getChildren();
+      const park = () => mobs.forEach((m, i) => { m.body.updateFromGameObject(); m.setPosition(m.x + 3000 + i * 200 - m.body.left, m.y); m.body.updateFromGameObject(); m.body.moves = false; m.setData({ hp: 1000, lockUntil: Infinity }); });
+      const begin = (stage, face, x) => {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.atkBufferUntil = 0;
+        s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); b.moves = false; s.face = face;
+        s.startComboStage(stage);
+        return s.attacks.at(-1);
+      };
+      /* 獨立於引擎的幾何：多邊形（取畫出的點）與矩形距離、線段膠囊與矩形距離 */
+      const inPoly = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i].y > y) !== (pts[j].y > y) && x < (pts[j].x - pts[i].x) * (y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) c = !c; return c; };
+      const polyTouch = (pts, R) => {
+        if (pts.some(p => p.x >= R.left && p.x <= R.right && p.y >= R.top && p.y <= R.bottom)) return true;
+        if (inPoly(pts, R.left, R.top) || inPoly(pts, R.right, R.top) || inPoly(pts, R.left, R.bottom) || inPoly(pts, R.right, R.bottom)) return true;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const a = pts[j], c = pts[i], n = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y)));
+          for (let k = 0; k <= n; k++) { const x = a.x + (c.x - a.x) * k / n, y = a.y + (c.y - a.y) * k / n; if (x >= R.left && x <= R.right && y >= R.top && y <= R.bottom) return true; }
+        }
+        return false;
+      };
+      const segTouch = (a, c, rad, R) => {
+        const n = Math.max(1, Math.ceil(Math.hypot(c.x - a.x, c.y - a.y) / 2));
+        for (let k = 0; k <= n; k++) {
+          const x = a.x + (c.x - a.x) * k / n, y = a.y + (c.y - a.y) * k / n;
+          const px = Math.min(Math.max(x, R.left), R.right), py = Math.min(Math.max(y, R.top), R.bottom);
+          if ((px - x) ** 2 + (py - y) ** 2 <= rad * rad) return true;
+        }
+        return false;
+      };
+      const grow = (R, d) => ({ left: R.left - d, right: R.right + d, top: R.top - d, bottom: R.bottom + d });
+      const proto = Phaser.GameObjects.Graphics.prototype, fillPoints = proto.fillPoints, fillStyle = proto.fillStyle;
+      const out = { geometry: [], catchup: [], floating: [] };
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        if (WEAPONS[job].stages[stage].boomerang) continue;
+        const x = face > 0 ? 700 : 900;
+        park();
+        const hit = begin(stage, face, x);
+        const foot = b.bottom, bx = b.center.x;
+        let prevTip = null, mism = [], drawnEqual = true, polysSeen = 0;
+        for (let tt = hit.hitStart - hit.startedAt; tt <= hit.hitEnd - hit.startedAt; tt += 10) {
+          const tau = hit.startedAt + tt;
+          const q = s.meleeShape(hit, tau - 1, bx, foot);
+          const shape = s.meleeShape(hit, tau, bx, foot, q.tip);
+          if (!shape.ring) continue;
+          /* 實際畫出去的多邊形＝碰撞用的多邊形 */
+          const drawn = [], alphas = [];
+          proto.fillPoints = function (p, ...a) { drawn.push(p.map(v => ({ x: v.x, y: v.y }))); return fillPoints.call(this, p, ...a); };
+          proto.fillStyle = function (c, a, ...rest) { alphas.push(a); return fillStyle.call(this, c, a, ...rest); };
+          s.drawMeleeEdge(hit, shape);
+          proto.fillPoints = fillPoints; proto.fillStyle = fillStyle;
+          polysSeen += drawn.length;
+          if (drawn.length !== shape.wind.polys.length || !drawn.every((p, i) => p.length === shape.wind.polys[i].pts.length && p.every((v, k) => v.x === shape.wind.polys[i].pts[k].x && v.y === shape.wind.polys[i].pts[k].y))) drawnEqual = false;
+          if (!alphas.some(a => a > .04)) drawnEqual = false;
+          /* 46×80 測試框掃過整個區域：引擎的接觸判定與畫出來的幾何一致（容差 1px） */
+          for (let dx = -40; dx <= 330; dx += 7) for (let cy = foot - 190; cy <= foot + 10; cy += 9) {
+            const cx = bx + face * dx, R = { left: cx - 23, right: cx + 23, top: cy - 40, bottom: cy + 40 };
+            const eng = s.meleeTouches(shape, R, hit.tipR, {});
+            const geo = (R2, d) => drawn.some(p => polyTouch(p, R2)) || segTouch(shape.prev, shape.tip, hit.tipR + d, R2) || segTouch(shape.chest, shape.tip, 12 + d, R2);
+            if (eng && !geo(grow(R, 1.5), 1.5)) mism.push(['engine-only', tt, dx, Math.round(cy - foot)]);
+            if (!eng && geo({ left: R.left + 1.5, right: R.right - 1.5, top: R.top + 1.5, bottom: R.bottom - 1.5 }, -1.5)) mism.push(['draw-only', tt, dx, Math.round(cy - foot)]);
+          }
+        }
+        out.geometry.push({ face, stage, drawnEqual, polysSeen, mism: mism.slice(0, 4), mismCount: mism.length });
+        /* 整段出手窗被一個長幀跨過：補畫的圖形不透明度大於 0 且就是真實形狀 */
+        park();
+        const hit2 = begin(stage, face, x);
+        at(hit2.hitStart - 1);
+        const alphas = [];
+        proto.fillStyle = function (c, a, ...rest) { alphas.push(a); return fillStyle.call(this, c, a, ...rest); };
+        step(250);
+        proto.fillStyle = fillStyle;
+        out.catchup.push({ face, stage, drawn: !!hit2.fx && hit2.fx.commandBuffer.length > 0, maxAlpha: Math.max(0, ...alphas) });
+      }
+      /* 浮空小鬼：第一、二段貼 100px，各相位（出手時刻在 60Hz 幀內的位置）都要命中 */
+      if (job === 'builder') {
+        const imp = mobs.find(m => m.getData('fly')) || mobs[0];
+        for (const face of [1, -1]) for (const stage of [0, 1]) {
+          const x = face > 0 ? 700 : 900;
+          const res = [];
+          for (let phase = 0; phase < 16; phase += 2) {
+            park();
+            imp.body.updateFromGameObject();
+            const cx = x + face * 100, cy = GROUND_Y - 70;
+            imp.setPosition(imp.x + cx - imp.body.center.x, imp.y + cy - imp.body.center.y);
+            imp.body.updateFromGameObject(); imp.body.moves = false; imp.body.enable = true; imp.setData({ hp: 1000, lockUntil: Infinity });
+            now += phase;
+            const hit = begin(stage, face, x);
+            at(hit.hitEnd + 80);
+            res.push(hit.hitSet.has(imp));
+          }
+          out.floating.push({ face, stage, res });
+        }
+      }
+      return out;
+    });
+    await page.close();
+    for (const g of r.geometry) {
+      const m = JSON.stringify(g);
+      assert.ok(g.drawnEqual && g.polysSeen > 0, '畫出的多邊形＝碰撞多邊形，且不透明度大於 0 ' + m + job + gender);
+      assert.equal(g.mismCount, 0, '測試框接觸判定與畫出的幾何一致（容差 1.5px） ' + job + gender + m);
+    }
+    for (const c of r.catchup) assert.ok(c.drawn && c.maxAlpha > .05, '長幀補畫看得見 ' + job + gender + JSON.stringify(c));
+    for (const f of r.floating) assert.ok(f.res.every(Boolean), '浮空小鬼各相位都命中 ' + job + gender + JSON.stringify(f));
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、從實際握點出手', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'mechanic');
+  const r = await page.evaluate(() => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {}; s.invulnUntil = Infinity;
+    let now = s.time.now;
+    const step = (dt = 8) => phaserGame.step(now += dt, dt);
+    const at = time => { while (now < time) step(Math.min(8, time - now)); };
+    const all = s.mobs.getChildren(), [, mid, far] = all;
+    const place = (m, x, cy) => {
+      m.body.updateFromGameObject();
+      m.setPosition(m.x + x - m.body.left, m.y + cy - m.body.height / 2 - m.body.top);
+      m.body.updateFromGameObject(); m.body.enable = true; m.body.moves = false;
+      m.setData({ hp: 1000, lockUntil: Infinity });
+    };
+    const park = () => all.forEach((m, i) => place(m, 3000 + i * 200, GROUND_Y - 60));
+    const begin = (x, face = 1) => {
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); b.moves = false; s.face = face;
+      s.startComboStage(2);
+      return now;
+    };
+    const damage = [], damageMob = s.damageMob;
+    s.damageMob = function (m, dmg, face, crit, stage, knock, impact) {
+      damage.push({ m: all.indexOf(m), impact });
+      return damageMob.call(this, m, dmg, face, crit, stage, knock, impact);
+    };
+    const out = {};
+    /* 1. 離手後下一幀直接跳 250 ms（以及一次吃掉整個去回）：去程與回程都要補掃到 */
+    const gaps = {};
+    for (const [label, plan] of [['release+250', t0 => { at(t0 + 96); step(250); at(t0 + 520); }],
+                                 ['整段一幀', t0 => { at(t0 + 40); step(480); }],
+                                 ['去程中跳過折返', t0 => { at(t0 + 100); step(180); step(60); at(t0 + 520); }]]) {
+      park(); damage.length = 0;
+      const t0 = begin(600);
+      place(mid, 700, GROUND_Y - 60); place(far, 805, GROUND_Y - 60);
+      plan(t0);
+      gaps[label] = { hits: damage.map(d => d.m + ':' + d.impact).sort(), done: s.boomerang === null };
+    }
+    out.gaps = gaps;
+    /* 2. 柵欄前 36px 出手：起點、去程、回程都在柵欄同側，牆後目標不受傷 */
+    park(); damage.length = 0;
+    const wall = s.fenceZone.body.left;
+    const t1 = begin(wall - 36);
+    place(mid, wall + 24, GROUND_Y - 60);        // 牆後
+    place(far, wall - 70, GROUND_Y - 60);        // 牆前
+    let maxX = -Infinity;
+    for (let tt = 0; tt <= 520; tt += 4) { at(t1 + tt); if (s.boomerang?.pos) maxX = Math.max(maxX, s.boomerang.pos.x, s.boomerang.start?.x ?? -Infinity); }
+    out.fence = { maxX, wall, behind: damage.some(d => d.m === 1), front: damage.some(d => d.m === 2) };
+    /* 3. 出手點＝離手那一幀畫面上的握點，不是身體高度（角色懸空，身體正在傾斜；各種更新率） */
+    out.grip = [];
+    for (const face of [1, -1]) for (const dt of [1000 / 120, 1000 / 60, 1000 / 30]) {
+      park();
+      begin(600, face);
+      for (let i = 0; i < 60 && !s.boomerang?.released; i++) step(dt);
+      const bm = s.boomerang, m = bm.motion, rot = s.heroVisual.rotation;
+      const hand = s.motionTip(m, m.events.release, b.center.x, b.bottom, face, rot, 'hand');
+      out.grip.push({ face, dt, rot, gap: Math.hypot(bm.start.x - hand.x, bm.start.y - hand.y), lift: Math.abs(hand.y - (b.bottom - 60)) });
+    }
+    return out;
+  });
+  await page.close();
+  for (const [label, g] of Object.entries(r.gaps)) {
+    assert.deepEqual(g.hits, ['1:throw', '1:throwBack', '2:throw', '2:throwBack'], label + ' ' + JSON.stringify(g));
+    assert.ok(g.done, label + ' 結算到接住後才銷毀');
+  }
+  assert.ok(r.fence.maxX <= r.fence.wall - 1, '起點與飛行都在柵欄同側 ' + JSON.stringify(r.fence));
+  assert.ok(!r.fence.behind, '牆後目標不受傷 ' + JSON.stringify(r.fence));
+  assert.ok(r.fence.front, '牆前目標仍被打到 ' + JSON.stringify(r.fence));
+  for (const g of r.grip) assert.ok(g.gap < 1 && g.lift > 5 && Math.abs(g.rot) > .05, '出手點＝離手當幀的握點 ' + JSON.stringify(g));
+  assert.deepEqual(errors, []);
+});
+
+test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一段；暫停清前踏同時清速度', { timeout: 180000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const job of ['builder', 'mechanic']) {
+    const { page, errors } = await openJob(browser, job);
+    const r = await page.evaluate(() => {
+      phaserGame.loop.sleep();
+      const s = battleScene, b = s.hero.body;
+      s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {}; s.invulnUntil = Infinity;
+      let now = s.time.now;
+      const step = (dt = 1000 / 60) => phaserGame.step(now += dt, dt);
+      const mobs = s.mobs.getChildren(), m = mobs[0];
+      const place = x => {
+        mobs.forEach((q, i) => { q.body.updateFromGameObject(); q.setPosition(q.x + 3000 + i * 200 - q.body.left, q.y); q.body.updateFromGameObject(); q.body.moves = false; q.setData({ hp: 1e6, lockUntil: Infinity }); });
+        m.body.updateFromGameObject();
+        m.setPosition(m.x + x - m.body.left, m.y + (b.center.y - m.body.center.y));
+        m.body.updateFromGameObject(); m.body.moves = false; m.body.enable = true;
+      };
+      const run = bigFrame => {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -1e9; s.atkBufferUntil = 0; s.hurtUntil = 0; s.atkPoseUntil = 0;
+        s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+        for (let i = 0; i < 20; i++) step();
+        place(b.center.x + 120);
+        const hp0 = m.getData('hp');
+        s.startComboStage(0);
+        step(30);
+        BattleInput.attackTap = true;
+        const need = s.comboCancelAt - s.comboStageStart - 30 + 20; /* 跨過取消點 */
+        if (bigFrame) step(need); else for (let t = 0; t < need; t += 1000 / 60) step();
+        const result = { hit: m.getData('hp') < hp0, stage: s.comboStage };
+        for (let i = 0; i < 30; i++) step();
+        return result;
+      };
+      const normal = run(false), big = run(true);
+      /* 取消窗仍是 140／145 ms */
+      const cancel = [];
+      for (const stage of [0, 1]) {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.startComboStage(stage);
+        cancel.push(Math.round(s.comboCancelAt - s.comboStageStart));
+      }
+      /* 暫停（resetBattleInput 與暫停同一路徑）清前踏：恢復後第一個 16ms 幀不再滑動 */
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.atkBufferUntil = 0;
+      b.moves = true;
+      s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+      for (let i = 0; i < 20; i++) step();
+      s.startComboStage(0);
+      for (let i = 0; i < 60 && !(s.lunge?.active && Math.abs(b.velocity.x) > 60); i++) step();
+      const moving = Math.abs(b.velocity.x);
+      resetBattleInput();
+      const x0 = b.center.x;
+      step(16);
+      const drift = Math.abs(b.center.x - x0);
+      return { normal, big, cancel, moving, drift };
+    });
+    await page.close();
+    assert.ok(r.normal.hit && r.normal.stage === 1, job + ' 逐幀對照組 ' + JSON.stringify(r.normal));
+    assert.ok(r.big.hit && r.big.stage === 1, job + ' 長幀也要先打到第一段再接第二段 ' + JSON.stringify(r.big));
+    if (job === 'mechanic') assert.deepEqual(r.cancel, [140, 145]);
+    assert.ok(r.moving > 60, job + ' 前踏中 ' + r.moving);
+    assert.ok(r.drift < 1, job + ' 暫停恢復後不再滑動 ' + r.drift);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白色粗線與矩形，殘影不偏紫，減少動態也簡化', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'mechanic');
+  const r = await page.evaluate(() => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    s.fxHitstop = () => {}; s.fxShake = () => {}; s.cameras.main.shake = () => {}; s.invulnUntil = Infinity;
+    let now = s.time.now;
+    const step = (dt = 1000 / 60) => phaserGame.step(now += dt, dt);
+    const proto = Phaser.GameObjects.Graphics.prototype, names = ['fillStyle', 'lineStyle', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse', 'strokeEllipse', 'fillPoints', 'strokePoints', 'lineBetween'];
+    const orig = Object.fromEntries(names.map(n => [n, proto[n]]));
+    const run = reduced => {
+      const rec = { colors: [], calls: Object.fromEntries(names.map(n => [n, 0])), widths: [], closed: 0, durations: [] };
+      for (const n of names) proto[n] = function (...a) {
+        rec.calls[n]++;
+        if (n === 'fillStyle') rec.colors.push(a[0]);
+        if (n === 'lineStyle') { rec.colors.push(a[1]); rec.widths.push(a[0]); }
+        if (n === 'strokePoints' && a[1]) rec.closed++;
+        return orig[n].apply(this, a);
+      };
+      const tweenAdd = s.tweens.add;
+      s.tweens.add = function (cfg) { if (cfg && cfg.targets && cfg.targets.commandBuffer) rec.durations.push(cfg.duration); return tweenAdd.call(this, cfg); };
+      s.fxReduced = reduced;
+      const mobs = s.mobs.getChildren(), m = mobs[0];
+      mobs.forEach((q, i) => { q.body.updateFromGameObject(); q.setPosition(q.x + 3000 + i * 200 - q.body.left, q.y); q.body.updateFromGameObject(); q.body.moves = false; q.setData({ hp: 1000, lockUntil: Infinity }); });
+      s.hero.setPosition(600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.invulnUntil = 0;
+      m.body.updateFromGameObject();
+      m.setPosition(m.x + 700 - m.body.center.x, m.y + (b.center.y - m.body.center.y));
+      m.body.updateFromGameObject(); m.body.moves = false; m.body.enable = true; m.setData({ hp: 1000, lockUntil: Infinity });
+      const hp0 = m.getData('hp'), x0 = b.center.x;
+      s.shadowBlink(1);
+      const result = { hit: m.getData('hp') < hp0, moved: b.center.x - x0, invuln: s.invulnUntil - s.time.now };
+      for (let i = 0; i < 30; i++) step();
+      Object.assign(proto, orig);
+      s.tweens.add = tweenAdd;
+      s.fxReduced = false;
+      return { ...rec, ...result };
+    };
+    return { normal: run(false), reduced: run(true), ghost: s.fxJob().ghost, dist: BLINK_DISTANCE };
+  });
+  await page.close();
+  const isCyan = c => { const R = c >> 16 & 255, G = c >> 8 & 255, B = c & 255; return G > R + 40 && B > R + 40; };
+  const isPurple = c => { const R = c >> 16 & 255, G = c >> 8 & 255, B = c & 255; return B > G + 40 && R > G + 20; };
+  for (const [label, x] of [['一般', r.normal], ['減少動態', r.reduced]]) {
+    assert.ok(x.hit && x.moved > 100, label + ' 判定與距離不變 ' + JSON.stringify({ hit: x.hit, moved: x.moved }));
+    assert.ok(x.invuln > 250, label + ' 無敵時間不變 ' + x.invuln);
+    assert.equal(x.calls.fillRect + x.calls.strokeRect + x.calls.fillRoundedRect + x.calls.strokeRoundedRect, 0, label + ' 不用矩形');
+    assert.equal(x.calls.fillCircle + x.calls.strokeCircle + x.calls.fillEllipse + x.calls.strokeEllipse + x.closed, 0, label + ' 不用圓圈');
+    assert.ok(!x.colors.some(isCyan), label + ' 不用青色 ' + x.colors.map(c => c.toString(16)));
+    assert.ok(!x.colors.some(c => c === 0xffffff), label + ' 不用純白');
+    assert.ok(!x.widths.some(w => w >= 4), label + ' 不用粗線');
+    assert.ok(x.calls.fillPoints >= 3, label + ' 速度線與火花用漸尖多邊形');
+    assert.ok(x.durations.length >= 2 && x.durations.every(d => d <= 260), label + ' 淡出不超過 260 ms ' + x.durations);
+  }
+  assert.ok(r.reduced.calls.fillPoints < r.normal.calls.fillPoints, '減少動態更簡化');
+  assert.ok(!isPurple(r.ghost) && !isCyan(r.ghost), '殘影顏色不偏紫 ' + r.ghost.toString(16));
+  assert.deepEqual(errors, []);
+});
+
+test('長幀預輸入時前段補畫至少上一次畫面才清除；扳手不飛出世界邊界', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const { page, errors } = await openJob(browser, 'mechanic');
+  const r = await page.evaluate(() => {
+    phaserGame.loop.sleep();
+    const s = battleScene, b = s.hero.body;
+    s.invulnUntil = Infinity;
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    let now = s.time.now;
+    const step = (dt = 8) => phaserGame.step(now += dt, dt);
+    const reset = (x, face) => {
+      s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.lastAtk = -Infinity; s.atkPoseUntil = 0;
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
+    };
+    reset(600, 1);
+    s.attack();
+    const first = s.attacks.find(h => h.melee);
+    let shown = 0;
+    phaserGame.events.on('postrender', () => { if (first.fx?.active && first.fx.visible && first.fx.alpha > 0) shown++; });
+    for (let i = 0; i < 3; i++) step(10);
+    s.attack();                      // 預輸入
+    const before = shown;
+    step(250);
+    const out = { stage: s.comboStage, drawn: !!first.fx, shown: shown - before };
+    for (let i = 0; i < 12; i++) step(16);
+    out.cleared = !first.fx?.active;
+    out.edge = [[WORLD_W - 30, 1], [30, -1]].map(([x, face]) => {
+      reset(x, face); b.moves = false; s.startComboStage(2);
+      let lo = Infinity, hi = -Infinity, seen = 0;
+      for (let i = 0; i < 70; i++) { step(); const q = s.boomerang?.pos; if (q) { seen++; lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); } }
+      b.moves = true;
+      return { seen, lo, hi, w: WORLD_W };
+    });
+    return out;
+  });
+  assert.equal(r.stage, 1);
+  assert.ok(r.drawn && r.shown >= 1, JSON.stringify(r));
+  assert.ok(r.cleared, '補畫之後仍要清除');
+  for (const e of r.edge) assert.ok(e.seen > 0 && e.lo >= 0 && e.hi <= e.w, JSON.stringify(e));
+  assert.deepEqual(errors, []);
 });

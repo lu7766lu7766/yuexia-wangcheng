@@ -455,3 +455,31 @@ test('變身冷卻顯示與攻擊鍵相同的扇形遮罩，和缺魔（變灰�
   });
   assert.ok(z[0] > z[1], JSON.stringify(z));
 });
+
+/* v42 職技／魔法鍵圖示依職業換：六個圖互不相同，換角色即時更新，點陣內容不是空的 */
+test('職技與魔法鍵圖示隨職業切換', async t => {
+  const {p} = await open(t);
+  await enterGame(p);
+  const ids = ['builder-skill', 'builder-magic', 'mechanic-skill', 'mechanic-magic', 'appraiser-skill', 'appraiser-magic'];
+  const seen = new Map();
+  for (const job of ['builder', 'mechanic', 'appraiser']) {
+    await p.waitForFunction(() => !enteringExplore, null, {timeout: 5000});
+    await p.evaluate(async job => {
+      backToTitle();
+      await showSelect(); pickJob(job); pickGender('男版'); S.tutorialDone = true; S.calmMode = true; startGame();
+      await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down && battleScene.cfg.jobKey === job) { clearInterval(t); r(); } }, 50); });
+    }, job);
+    const got = await p.evaluate(() => ['tDash', 'tMagic'].map(id => {
+      const svg = document.querySelector('#' + id + ' .skill-ico');
+      return {icon: svg.dataset.icon, html: svg.innerHTML, box: svg.getBoundingClientRect().width};
+    }));
+    assert.equal(got[0].icon, job + '-skill');
+    assert.equal(got[1].icon, job + '-magic');
+    for (const g of got) {
+      assert.ok(g.html.length > 150 && g.box > 10, g.icon);
+      assert.ok(!seen.has(g.html), g.icon + ' 與 ' + seen.get(g.html) + ' 相同');
+      seen.set(g.html, g.icon);
+    }
+  }
+  assert.deepEqual([...seen.values()].sort(), ids.sort());
+});

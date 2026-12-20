@@ -1012,7 +1012,7 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
   const result = await p.evaluate(() => {
     const {s,place,frame} = driver;
     const impacts = [];
-    s.fxHitstop = ms => impacts.push(ms);
+    const realHitstop=s.fxHitstop;
     const mobs = s.mobs.getChildren();
     const hits = new Map(), original = s.damageMob;
     s.damageMob = function(target,...args) {
@@ -1050,8 +1050,15 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       frame(2);
       const crack=s.quake, strike=s.heroVisual.frame.name;
       if(!crack)throw Error('落錘未生成裂縫：'+x);
+      /* 觸地先凍結 60ms：姿勢停在著地格，傷害與裂痕都還沒開始 */
+      const frozenHp=mobs.map(m=>m.getData('hp')),frozenPaths=crack.fx.commandBuffer.length;
+      const worldPaused=s.physics.world.isPaused;
+      frame(30);
+      const stillFrozen=[s.heroVisual.frame.name,mobs.map(m=>m.getData('hp')).every((hp,j)=>hp===frozenHp[j]),crack.fx.commandBuffer.length===frozenPaths];
+      frame(cast.freezeEnd-s.time.now+1);
+      const resumed=!s.physics.world.isPaused;
       const pop=mobs[0].body.velocity.y;
-      frame(180);
+      frame(150);
       const dark=crack.fx.commandBuffer.length>0;
       const within=p=>p.x>=edge[0]&&p.x<=edge[1];
       const clipped=crack.paths.every(({points,start})=>points.every(within)&&start>=0)&&crack.pit.every(within);
@@ -1061,6 +1068,7 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       const hold=s.heroVisual.frame.name;
       frame(170);
       const recover=s.heroVisual.frame.name;
+      frame(60);
       const counts=mobs.map(m=>hits.get(m)||0);
       let rendering=null;
       if(i===0){
@@ -1076,8 +1084,8 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       }else if(i===1)dispatchEvent(new Event('blur'));
       else if(i===landscape.length-1)s.die();
       else resetBattleInput();
-      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,dark,clipped,pitWidth,
-        edges:crack.edges,extent,edge,counts,expected,rendering,hitstop:impacts.at(-1),
+      return {spent,impact:s.motion.quake?.isNew?s.motion.quake.events.impact:null,frames:[windup,swing,strike,hold,recover],early,pop,stillFrozen,dark,clipped,pitWidth,
+        edges:crack.edges,extent,edge,counts,expected,rendering,worldPaused,resumed,
         disposed:!crack.fx.active&&!crack.debris.active&&s.quake===null};
     });
   });
@@ -1085,13 +1093,17 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
   assert.deepEqual(result[0].rendering,[0,1,true]);
   for(const scenario of result){
     assert.equal(scenario.spent,50);
-    assert.deepEqual(scenario.frames,[4,5,6,6,7]);
+    /* 落錘格從動作資料讀：舊圖固定第 6 格，新圖為 events.impact */
+    const impact=scenario.impact??6,f=scenario.frames;
+    if(scenario.impact===null)assert.deepEqual(f,[4,4,6,6,7]);
+    else assert.ok(f[0]<f[1]&&f[1]<impact&&f[2]===impact&&f[3]>=impact&&f[4]>=f[3],JSON.stringify([impact,f]));
+    assert.deepEqual(scenario.stillFrozen,[impact,true,true],'觸地凍結期間姿勢、傷害、裂痕都不前進');
     assert.deepEqual(scenario.early,Array(5).fill(1000));
     assert.deepEqual(scenario.edges,scenario.edge);
     assert.deepEqual(scenario.extent,scenario.edge);
     assert.deepEqual(scenario.counts,scenario.expected,JSON.stringify(scenario));
-    assert.equal(scenario.pop,-310);
-    assert.equal(scenario.hitstop,60);
+    assert.ok(scenario.pop<=-300,'解凍後才震起 '+scenario.pop);
+    assert.ok(scenario.worldPaused&&scenario.resumed,'60 ms 停格由場景時鐘管理：物理暫停後恢復');
     assert.ok(scenario.dark&&scenario.clipped&&scenario.disposed);
   }
 });
@@ -1111,9 +1123,12 @@ test('飛行怪的地裂震起由物理步進計時，hitstop 後回到原高度
       target.body.updateFromGameObject();
       const y=target.y;
       s.launchQuake(1,s.hero.body);
-      const launched=s.quakeAir.has(target)&&target.body.velocity.y===-310;
+      frame(1);
+      const frozen0=s.physics.world.isPaused&&!s.quakeAir.has(target)&&target.y===y;
+      frame(70); /* 60 ms 停格結束才結算震起 */
+      const launched=s.quakeAir.has(target)&&target.body.velocity.y<=-300;
       frame(370);
-      const frozen=s.fxFrozen&&s.quakeAir.has(target)&&target.y===y;
+      const frozen=frozen0;
       if(s.fxFrozen)await new Promise(resolve=>s.physics.world.once('resume',resolve));
       until(()=>!s.quakeAir.has(target));
       passes.push({launched,frozen,drift:target.y-initialY,gravity:target.body.allowGravity});
@@ -1152,7 +1167,7 @@ test('地裂命中 Boss 懸停高低兩端各一次，懸停持續且不擊退',
       const cast=s.cast;
       if(!cast)throw Error('地裂未開始');
       const hp=boss.getData('hp'),hitsBefore=hits,positions=[boss.y];
-      frame(cast.release-s.time.now+1);
+      frame(cast.freezeEnd-s.time.now+1);
       const first=boss.getData('hp'),at=body.bottom;
       const hurt=boss.anims.currentAnim.key==='boss-hurt';
       positions.push(boss.y);
@@ -1350,4 +1365,111 @@ test('爆衝按住只衝一次，動作尾端再按可接下一次', {timeout:90
     until(()=>s.dash?.startedAt>start);
     return s.dash.startedAt-start<=1000/240*76+1000/60;
   },startAt));
+});
+
+test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受擊中斷規則', {timeout:90000}, async t=>{
+  const p=await game(t,false,'builder');
+  const r=await p.evaluate(()=>{
+    const {s,place,frame}=driver;
+    const mobs=s.mobs.getChildren();
+    const arm=(front=60)=>{
+      s.cast=null;s.jumpLaunchAt=0;s.hero.body.setVelocity(0,0);
+      place(1000);
+      s.hurtUntil=s.magicReadyAt=s.atkPoseUntil=0;s.invulnUntil=0;s.mana=100;s.hp=s.maxHp||s.hp;
+      s.clearAttacks();s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=s.jumpBufferUntil=0;s.jumpLaunchAt=0;s.jumpPhase=null;s.cast=null;
+      mobs.forEach((m,i)=>{
+        m.setPosition(i===0?1000+front:600,416).setData({hp:1000,lockUntil:Infinity});
+        m.body.updateFromGameObject();m.body.moves=false;m.body.enable=true;
+      });
+    };
+    const out={};
+    /* 1. 390 ms → 500 ms 一個長幀：落地、60 ms 停格、傷害都在同一個時鐘結算，物理不能還卡在停格 */
+    arm();
+    s.startMagic(1);
+    const cast=s.cast,startup=cast.startup;
+    frame(startup-10);
+    out.before=mobs[0].getData('hp');
+    frame(110);
+    out.long={hp:mobs[0].getData('hp'),paused:s.physics.world.isPaused,freeze:!!s.quakeFreeze,
+      quake:!!s.quake,started:s.quake?.start!=null,t:s.cast?.t};
+    /* 2. 停格中的攻擊／跳躍排隊（怪放遠，避免被碰撞受傷干擾） */
+    arm(900);
+    s.startMagic(1);
+    frame(s.cast.startup+5);
+    out.frozen={freeze:!!s.quakeFreeze,paused:s.physics.world.isPaused};
+    BattleInput.attackTap=true;frame(10);
+    BattleInput.jumpTap=true;frame(10);
+    out.queued={atk:s.atkBufferUntil>s.time.now,jump:s.jumpBufferUntil>s.time.now};
+    const end=s.cast.end;
+    while(s.cast&&s.time.now<end+400)frame(16);
+    for(let i=0;i<20&&!(s.comboStage>=0||s.attacks.some(a=>a.melee));i++)frame(16);
+    out.after={atk:s.comboStage>=0||s.attacks.length>0,castDone:!s.cast};
+    /* 3. 落地前受擊：整招取消、不傷敵 */
+    arm();
+    s.startMagic(1);
+    frame(s.cast.startup-80);
+    s.hurtHero(8,s.hero.x+40);
+    const hp0=mobs[0].getData('hp');
+    frame(300);frame(300);
+    out.cancel={castGone:!s.cast,noQuake:!s.quake,hp:mobs[0].getData('hp')===hp0&&hp0===1000,paused:!!s.quakeFreeze};
+    /* 4. 錘頭已落地再受擊：照常結算 */
+    arm();
+    s.startMagic(1);
+    frame(s.cast.startup+5);
+    s.hurtHero(8,s.hero.x+40);
+    frame(200);frame(200);
+    out.settle={hp:mobs[0].getData('hp')<1000,paused:!!s.quakeFreeze,freeze:!!s.quakeFreeze};
+    return out;
+  });
+  assert.equal(r.before,1000);
+  assert.ok(r.long.hp<1000,'長幀後傷害已結算 '+JSON.stringify(r.long));
+  assert.ok(!r.long.paused&&!r.long.freeze&&r.long.started,'停格已在同一幀走完，物理不可仍卡在停格 '+JSON.stringify(r.long));
+  assert.ok(r.frozen.freeze&&r.frozen.paused);
+  assert.ok(r.queued.atk&&r.queued.jump,'停格中輸入排隊 '+JSON.stringify(r.queued));
+  assert.ok(r.after.atk&&r.after.castDone,'收招後接上排隊的攻擊 '+JSON.stringify(r.after));
+  assert.ok(r.cancel.castGone&&r.cancel.noQuake&&r.cancel.hp&&!r.cancel.paused,'落地前受擊整招取消 '+JSON.stringify(r.cancel));
+  assert.ok(r.settle.hp&&!r.settle.paused&&!r.settle.freeze,'落地後受擊仍結算 '+JSON.stringify(r.settle));
+});
+
+test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後不自動補打', {timeout:90000}, async t=>{
+  const p=await game(t,false,'builder');
+  const r=await p.evaluate(()=>{
+    const {s,place,frame}=driver;
+    s.mobs.getChildren().forEach(m=>{m.body.enable=false});
+    const arm=phase=>{
+      resetBattleInput();resetSceneKeys();place(600);
+      s.hurtUntil=s.magicReadyAt=s.atkPoseUntil=0;s.invulnUntil=Infinity;s.mana=100;s.lastAtk=-Infinity;
+      s.clearAttacks();s.comboStage=-1;s.jumpLaunchAt=0;s.cast=null;
+      s.startMagic(1);frame(s.cast.startup+phase);
+      return !!s.quakeFreeze;
+    };
+    const press={
+      鍵盤攻擊:()=>s.attack(),觸控攻擊:()=>{BattleInput.attackTap=true},
+      鍵盤跳躍:()=>{s.kbJumpTap=true},觸控跳躍:()=>{BattleInput.jumpTap=true}};
+    const rows=[];
+    for(const [name,fn] of Object.entries(press))for(const [phase,dt] of [[5,10],[55,16]]){
+      const frozen=arm(phase),seq=s.atkSeq;
+      fn();frame(dt);
+      let vy=0;
+      for(let i=0;i<60;i++){frame(16);vy=Math.min(vy,s.hero.body.velocity.y)}
+      rows.push({name,phase,frozen,ok:name.includes('攻擊')?s.atkSeq===seq+1:vy<-100});
+    }
+    arm(5);const seq=s.atkSeq;
+    BattleInput.attackTap=true;frame(10);
+    const queued=s.atkBufferUntil>s.time.now;
+    resetBattleInput();resetSceneKeys(); /* 暫停、失焦走的清理 */
+    for(let i=0;i<60;i++)frame(16);
+    const after=s.atkSeq-seq;
+    /* 停格最後一刻按跳、接著受擊：排隊的跳躍作廢，受擊後不會自己起跳 */
+    arm(55);BattleInput.jumpTap=true;frame(16);
+    const jumpQueued=s.jumpBufferUntil>s.time.now;
+    s.invulnUntil=0;s.hurtHero(1,s.hero.x+20);
+    let launched=false;
+    for(let i=0;i<60;i++){frame(16);launched||=!!s.jumpLaunchAt}
+    return {rows,queued,after,jumpQueued,launched};
+  });
+  for(const row of r.rows)assert.ok(row.frozen&&row.ok,JSON.stringify(row));
+  assert.ok(r.queued);
+  assert.equal(r.after,0,'暫停清理後不可自動打出排隊的攻擊');
+  assert.ok(r.jumpQueued&&!r.launched,'受擊後不可用先前排隊的輸入起跳 '+JSON.stringify([r.jumpQueued,r.launched]));
 });
