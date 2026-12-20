@@ -1050,8 +1050,13 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       frame(2);
       const crack=s.quake, strike=s.heroVisual.frame.name;
       if(!crack)throw Error('落錘未生成裂縫：'+x);
+      /* 觸地先凍結 60ms：姿勢停在著地格，傷害與裂痕都還沒開始 */
+      const frozenHp=mobs.map(m=>m.getData('hp')),frozenPaths=crack.fx.commandBuffer.length;
+      frame(30);
+      const stillFrozen=[s.heroVisual.frame.name,mobs.map(m=>m.getData('hp')).every((hp,j)=>hp===frozenHp[j]),crack.fx.commandBuffer.length===frozenPaths];
+      frame(cast.freezeEnd-s.time.now+1);
       const pop=mobs[0].body.velocity.y;
-      frame(180);
+      frame(150);
       const dark=crack.fx.commandBuffer.length>0;
       const within=p=>p.x>=edge[0]&&p.x<=edge[1];
       const clipped=crack.paths.every(({points,start})=>points.every(within)&&start>=0)&&crack.pit.every(within);
@@ -1061,6 +1066,7 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       const hold=s.heroVisual.frame.name;
       frame(170);
       const recover=s.heroVisual.frame.name;
+      frame(60);
       const counts=mobs.map(m=>hits.get(m)||0);
       let rendering=null;
       if(i===0){
@@ -1076,7 +1082,7 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       }else if(i===1)dispatchEvent(new Event('blur'));
       else if(i===landscape.length-1)s.die();
       else resetBattleInput();
-      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,dark,clipped,pitWidth,
+      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,stillFrozen,dark,clipped,pitWidth,
         edges:crack.edges,extent,edge,counts,expected,rendering,hitstop:impacts.at(-1),
         disposed:!crack.fx.active&&!crack.debris.active&&s.quake===null};
     });
@@ -1085,12 +1091,13 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
   assert.deepEqual(result[0].rendering,[0,1,true]);
   for(const scenario of result){
     assert.equal(scenario.spent,50);
-    assert.deepEqual(scenario.frames,[4,5,6,6,7]);
+    assert.deepEqual(scenario.frames,[4,4,6,6,7]);
+    assert.deepEqual(scenario.stillFrozen,[6,true,true],'觸地凍結期間姿勢、傷害、裂痕都不前進');
     assert.deepEqual(scenario.early,Array(5).fill(1000));
     assert.deepEqual(scenario.edges,scenario.edge);
     assert.deepEqual(scenario.extent,scenario.edge);
     assert.deepEqual(scenario.counts,scenario.expected,JSON.stringify(scenario));
-    assert.equal(scenario.pop,-310);
+    assert.ok(scenario.pop<=-300,'解凍後才震起 '+scenario.pop);
     assert.equal(scenario.hitstop,60);
     assert.ok(scenario.dark&&scenario.clipped&&scenario.disposed);
   }
@@ -1111,7 +1118,8 @@ test('飛行怪的地裂震起由物理步進計時，hitstop 後回到原高度
       target.body.updateFromGameObject();
       const y=target.y;
       s.launchQuake(1,s.hero.body);
-      const launched=s.quakeAir.has(target)&&target.body.velocity.y===-310;
+      frame(1);
+      const launched=s.quakeAir.has(target)&&target.body.velocity.y<=-300;
       frame(370);
       const frozen=s.fxFrozen&&s.quakeAir.has(target)&&target.y===y;
       if(s.fxFrozen)await new Promise(resolve=>s.physics.world.once('resume',resolve));
@@ -1152,7 +1160,7 @@ test('地裂命中 Boss 懸停高低兩端各一次，懸停持續且不擊退',
       const cast=s.cast;
       if(!cast)throw Error('地裂未開始');
       const hp=boss.getData('hp'),hitsBefore=hits,positions=[boss.y];
-      frame(cast.release-s.time.now+1);
+      frame(cast.freezeEnd-s.time.now+1);
       const first=boss.getData('hp'),at=body.bottom;
       const hurt=boss.anims.currentAnim.key==='boss-hurt';
       positions.push(boss.y);

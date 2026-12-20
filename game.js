@@ -1401,19 +1401,23 @@ const OLD_STAGES={
     quake:{map:[8,4,4,4,6,6,7,7],ms:[90,120,110,80,130,120,110,90],events:{impact:4},grounded:[1,0,0,0,1,1,1,1]}},
   mechanic:{atk1:{map:[0,1,2,3],ms:[25,20,85,110]},atk2:{map:[4,5,6,7],ms:[25,20,90,115]},
     atk3:{map:[8,10,11],ms:[90,320,70],events:{release:1,catch:2}}}};
+/* ===== v42 新圖動作資料（整段由 new.json 產生，要換版時整行替換 NEW_JSON 兩個標記之間即可，不要手改數值） =====
+   格式：HERO_NEW_MOTION[角色][action]={n,stature,pivot,grounded,tip,hand,ms|stride,events}；沒有的角色或 action 走舊圖。 */
+const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":13,"stature":300,"stride":266,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,0,1,1,1,1,1,0]},"atk1":{"n":10,"stature":300,"ms":[90,110,25,25,25,30,30,30,75,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[122,305,0],[128,310,0],[275,163,0],[326,200,0],[340,215,0],[356,251,0],[362,268,0],[364,291,0],[362,311,0],[358,321,0]]},"atk2":{"n":10,"stature":300,"ms":[110,90,40,25,25,30,40,60,100,120],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[155,179,0],[164,207,0],[177,195,0],[231,174,0],[288,179,0],[370,285,0],[367,368,0],[357,395,0],[343,417,0],[350,401,0]]},"atk3":{"n":10,"stature":300,"ms":[150,90,40,35,30,30,35,50,120,260],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[356,395,0],[360,386,0],[369,367,0],[375,326,0],[372,308,0],[364,271,0],[356,250,0],[326,199,0],[267,149,0],[208,139,0]]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[157,185,0],[175,133,0],[223,82,0],[271,76,0],[289,96,0],[326,178,0],[336,318,0],[318,400,0],[308,459,0],[301,456,0],[299,456,0]],"events":{"impact":8}}},"mechanic-m":{"run":{"n":15,"stature":300,"stride":233,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,0,1,1,1,1,1]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[207,215,0],[183,228,0],[181,245,0],[289,240,0],[316,246,0],[354,243,0],[369,245,0],[389,256,0],[391,273,0],[386,276,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[384,267,0],[381,250,0],[373,231,0],[372,230,0],[361,213,0],[341,195,0],[330,188,0],[308,185,0],[263,194,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[200,207,0],[138,226,0],[124,264,0],[161,285,0],null,null,null,[329,188,0],[371,230,0],[383,260,0]],"events":{"release":4,"catch":7},"hand":[[147,288],[170,303],[208,290],[274,250],[331,238],[336,260],[324,290],[352,288],[338,328],[323,343]]}}}/*NEW_JSON_END*/;
 const HERO_MOTION=(()=>{
   const out={};
   for(const art of Object.keys(HERO_POSES)){
     const poses=HERO_POSES[art],job=art.split("-")[0],tips=OLD_TIPS[art],m=out[art]={};
+    const fresh=action=>HERO_NEW_MOTION[art]?.[action]||null;
     const flat=(pose,i)=>[pose[1][2*i],pose[1][2*i+1]];
     const gait=HERO_GAIT[art];
-    m.run={new:null,old:{strip:"walk",map:gait.frames,n:gait.frames.length,stature:poses.walk[0],
+    m.run={new:fresh("run"),old:{strip:"walk",map:gait.frames,n:gait.frames.length,stature:poses.walk[0],
       pivot:gait.frames.flatMap(i=>flat(poses.walk,i)),grounded:gait.frames.map(()=>1),stride:gait.step*gait.frames.length}};
     for(const action of ["atk1","atk2","atk3","quake"]){
       const def=OLD_STAGES[job]?.[action];
-      if(!def||!tips){m[action]={new:null,old:null};continue}
+      if(!def||!tips){m[action]={new:fresh(action),old:null};continue}
       const hand=OLD_HAND[art],isThrow=action==="atk3"&&job==="mechanic";
-      m[action]={new:null,old:{strip:"attack2",map:def.map,n:def.map.length,ms:def.ms,events:def.events,
+      m[action]={new:fresh(action),old:{strip:"attack2",map:def.map,n:def.map.length,ms:def.ms,events:def.events,
         stature:poses.attack2[0],statures:def.map.map(i=>i===11&&poses.attack2[2]||poses.attack2[0]),
         pivot:def.map.flatMap(i=>flat(poses.attack2,i)),grounded:def.grounded||def.map.map(()=>1),
         tip:def.map.map((i,k)=>isThrow&&k>=1&&k<def.map.length-1?null:tips[i]&&[...tips[i],0]),
@@ -2391,12 +2395,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return canvas;
   }
   /* v42 每個 action 各自選新圖或舊圖：新圖須檔案載入成功且圖與資料成對（寬高為 512 的倍數、格數夠、各陣列長度＝n），否則該 action 退回舊圖。 */
-  validNewMotion(key,d){
+  validNewMotion(key,d,action){
     if(!this.textures.exists(key)||!d||!(d.n>0))return false;
     const img=this.textures.get(key).getSourceImage();
     if(!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<d.n)return false;
     const n=d.n;
-    return d.pivot?.length===2*n&&d.grounded?.length===n&&d.tip?.length===n&&
+    return d.pivot?.length===2*n&&d.grounded?.length===n&&(action==="run"||d.tip?.length===n)&&
       (d.stride>0||d.ms?.length===n)&&(!d.hand||d.hand.length===n)&&d.stature>0;
   }
   buildMotion(){
@@ -2406,7 +2410,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const entry=table[action];
       if(!entry)continue;
       const key="hero42-"+art+"-"+action;
-      if(entry.new&&this.validNewMotion(key,entry.new)){
+      if(entry.new&&this.validNewMotion(key,entry.new,action)){
         this.motion[action]={...entry.new,key,isNew:true,frame:i=>i};
         this.heroPoses[key]=[entry.new.stature,entry.new.pivot];
       }else if(entry.old){
@@ -3821,8 +3825,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.magicReadyAt=now+spell.cd;
     /* 地裂的統一動作時鐘：鎚頭觸地（release）後整個動作凍結 freeze ms（姿勢、判定、裂痕都不前進），之後才收招 */
     const freeze=spell.freeze&&!this.fxReduced?spell.freeze:0;
-    this.cast={spell,face,start:now,release:now+spell.startup,freezeEnd:now+spell.startup+freeze,
-      end:now+spell.startup+freeze+spell.recover};
+    let startup=spell.startup,recover=spell.recover;
+    const qm=this.cfg.jobKey==="builder"&&this.motion?.quake;
+    if(qm&&qm.events?.impact!=null){ /* 落地格與收招長度以動作資料為準（不含凍結） */
+      const starts=this.motionStarts(qm);
+      startup=starts[qm.events.impact];recover=qm.total-startup;
+    }
+    this.cast={spell,face,start:now,release:now+startup,freezeEnd:now+startup+freeze,
+      end:now+startup+freeze+recover};
     this.face=face;
     this.comboQueued=false;this.comboStage=-1;this.queuedDash=0;this.atkBufferUntil=0;
     this.jumpBufferUntil=0;this.coyoteUntil=0;this.jumpPhase=null;
@@ -3853,8 +3863,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     playSfx(job==="mechanic"?"dash":"attack",{job,stage:2});
   }
   /* 地裂起跳：蓄力下沉→躍起→最高點停頓→急速下砸（視覺抬升，物理身體不離地） */
-  quakeLift(t){
-    const k=[[0,0],[90,-6],[200,44],[320,52],[372,28],[400,0]];
+  quakeLift(t,total=400){
+    if(this.motion?.quake?.isNew)return 0; /* 新圖自己畫了躍起，不再另外抬升 */
+    const r=total/400,k=[[0,0],[90,-6],[200,44],[320,52],[372,28],[400,0]].map(([a,b])=>[a*r,b]);
     for(let i=1;i<k.length;i++)if(t<=k[i][0])return Phaser.Math.Linear(k[i-1][1],k[i][1],(t-k[i-1][0])/(k[i][0]-k[i-1][0]));
     return 0;
   }
@@ -4068,7 +4079,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const clock=time<cast.release?time-cast.start:time<cast.freezeEnd?cast.release-cast.start:time-cast.start-(cast.freezeEnd-cast.release);
       this.setHeroFrame(quakeMotion.key,quakeMotion.frame(this.motionFrameAt(quakeMotion,clock)));
       this.actionLean=0;
-      this.actionLift=clock<cast.spell.startup?this.quakeLift(clock):0;
+      this.actionLift=clock<cast.release-cast.start?this.quakeLift(clock,cast.release-cast.start):0;
       return;
     }
     const progress=(time-cast.start)/cast.spell.startup;
@@ -4155,7 +4166,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   motionFrameAt(motion,dt){
     const starts=this.motionStarts(motion);
     let i=0;
-    while(i+1<starts.length&&dt>=starts[i+1])i++;
+    while(i+1<starts.length&&dt+1e-4>=starts[i+1])i++; /* 容許浮點誤差（scene 時間是小數） */
     return i;
   }
   /* 第 i 格的武器端世界座標。與角色圖共用縮放、翻面、旋轉與原點：骨盆在 (x,foot)，素材 y 以虛擬地面線 footY 為 0。 */
@@ -4173,6 +4184,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       range:st.ring.front+st.lunge[0],tipR:job==="builder"?22:14,trailFrom:now+Math.max(0,tm.hitStart-100)};
     const t=motion&&this.motionTip(motion,this.motionFrameAt(motion,tm.hitStart),0,0,1,0);
     hit.contactFwd=t?t.x:70;
+    hit.contactDy=t?t.y:-84; /* 相對地面線，往上為負：氣壓環從武器端高度長出來，再收斂到固定高度 */
     hit.stopX=this.attackBarrier(hit.originX,b.bottom-70,face,60);
     return hit;
   }
@@ -4189,7 +4201,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const front=Phaser.Math.Linear(hit.contactFwd+16,frontEnd,e);
       let cx=x+face*(front-rx);
       if(hit.stopX!==undefined)cx=face>0?Math.min(cx,hit.stopX-rx):Math.max(cx,hit.stopX+rx);
-      ring={cx,cy:r.cy==null?tip.y:foot-r.cy,rx,ry:Phaser.Math.Linear(Math.min(10,r.ry),r.ry,e),p};
+      ring={cx,cy:r.cy==null?tip.y:foot+Phaser.Math.Linear(hit.contactDy,-r.cy,e),rx,ry:Phaser.Math.Linear(Math.min(10,r.ry),r.ry,e),p};
     }
     const clipX=px=>hit.stopX===undefined?px:face>0?Math.min(px,hit.stopX):Math.max(px,hit.stopX);
     tip.x=clipX(tip.x);
@@ -4392,7 +4404,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   startBoomerang(st,motion,now){
     this.clearBoomerang();
     const b=this.hero.body,face=this.face;
-    this.boomerang={face,startedAt:now,motion,st,shared:new Map(),
+    /* 時間點以動作資料的 release／catch 事件為準（舊圖資料剛好是 90／410）；去程 42%、折返停留 11%、回程 47% */
+    const starts=motion?this.motionStarts(motion):null,ev=motion?.events;
+    const release=ev?.release!=null?starts[ev.release]:st.release,catchAt=ev?.catch!=null?starts[ev.catch]:st.catch;
+    const span=catchAt-release,tm={release,catch:catchAt,arrive:release+span*.422,turn:release+span*.531};
+    this.boomerang={face,startedAt:now,motion,st:{...st,...tm},shared:new Map(),
       out:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.outKnock,impact:"throw",part:0,face},
       back:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.knock,impact:"throwBack",part:1,face},
       released:false,pos:null,prev:null,target:null,spin:0,lastHeroX:b.center.x,dt:0,trail:[]};
