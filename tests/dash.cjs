@@ -906,11 +906,16 @@ test('聚氣按住持續回魔，放開恢復基礎回魔，受傷與離地會�
     const hold = s.dash?.hold, start = s.mana;
     const text = s.chargeText;
     for (let i = 0; i < 120; i++) frame();
-    return {hold,gain:s.mana-start,ready:s.dashReadyAt<=s.time.now,same:text===s.chargeText,label:text.text};
+    return {hold,gain:s.mana-start,ready:s.dashReadyAt<=s.time.now,same:text===s.chargeText,label:text.text,
+      aligned:s.chargeFx.x===s.actionFx.x&&s.chargeFx.x===text.x,
+      layers:s.chargeFx.depth<s.heroVisual.depth&&s.heroVisual.depth<s.actionFx.depth,
+      font:text.style.fontFamily,stroke:text.style.strokeThickness};
   });
   assert.equal(charged.hold,'charge');
   assert.ok(Math.abs(charged.gain - 84) < 1,'聚氣 2 秒回 84：' + charged.gain);
-  assert.equal(charged.same,true);
+  assert.ok(charged.same && charged.aligned && charged.layers);
+  assert.match(charged.font,/Noto Serif TC/);
+  assert.equal(charged.stroke,5);
   assert.match(charged.label,/^\+3[34] MP$/);
   assert.equal(charged.ready,true);
   await p.keyboard.up('x');
@@ -1035,7 +1040,9 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       const pop=mobs[0].body.velocity.y;
       frame(180);
       const dark=crack.fx.commandBuffer.length>0;
-      const clipped=crack.paths.every(({points, start})=>points.every(p=>p.x>=edge[0]&&p.x<=edge[1])&&start>=0);
+      const within=p=>p.x>=edge[0]&&p.x<=edge[1];
+      const clipped=crack.paths.every(({points,start})=>points.every(within)&&start>=0)&&crack.pit.every(within);
+      const pitWidth=Math.max(...crack.pit.map(p=>p.x))-Math.min(...crack.pit.map(p=>p.x));
       const hold=s.heroVisual.frame.name;
       frame(170);
       const recover=s.heroVisual.frame.name;
@@ -1044,11 +1051,12 @@ test('地裂逐幀落錘、前後貼地震起一次、橋緣柵欄與高台裁�
       else if(i===1)dispatchEvent(new Event('blur'));
       else if(i===4)s.die();
       else resetBattleInput();
-      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,dark,clipped,
+      return {spent,frames:[windup,swing,strike,hold,recover],early,pop,dark,clipped,pitWidth,
         edges:crack.edges,edge,counts,expected,hitstop:impacts.at(-1),
-        disposed:!crack.fx.active&&s.quake===null};
+        disposed:!crack.fx.active&&!crack.debris.active&&s.quake===null};
     });
   });
+  assert.ok(result[0].pitWidth>=90&&result[0].pitWidth<=110);
   for(const scenario of result){
     assert.equal(scenario.spent,50);
     assert.deepEqual(scenario.frames,[4,5,6,6,7]);

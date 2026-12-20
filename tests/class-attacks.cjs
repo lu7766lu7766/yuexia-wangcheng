@@ -332,25 +332,26 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
             g.fillPoints = function(path, ...rest) { points.push(...path); return fill.call(this,path,...rest); };
             drawSlash.call(this,hit,anchor,...args);
             g.fillPoints = fill;
-            drawn = { ...anchor, extent: Math.max(...points.map(p => p.x * hit.face)) };
+            drawn = { ...anchor, extent: Math.max(...points.map(p => p.x * hit.face)),
+              radius: Math.max(...points.map(p=>Math.hypot(p.x,p.y/SLASH_FLATTEN))) };
           };
           const scenarios = [];
           for (const face of [1,-1]) {
             for (const [stage,range] of ranges.entries()) {
               const x = face > 0 ? 600 : 780;
               const hit = begin(stage,face,x);
-              const y = b.bottom - SLASH_CENTER + slashPoint(hit,.5).y;
+              const y = b.bottom - SLASH_CENTER;
               place(edge,x+face*range,y-16,face);
               place(beyond,x+face*(range+.5),y-16,face);
               place(near,x+face*8,b.bottom-SLASH_CENTER-22,face);
               place(behind,x-face*58,b.bottom-SLASH_CENTER-22,-face);
-              place(high,x+face*85,b.bottom-315,face);
+              place(high,x+face*85,y-range*SLASH_FLATTEN-high.body.height-1,face);
               step(hit.hitStart-1-now);
               const clean = !hit.fx && enemies.every(m=>m.getData('hp')===1000);
               s.face = -face;
               step(1000/30);
               step(1000/30);
-              const peak = drawn.extent;
+              const peak = drawn.extent, radius=drawn.radius;
               const direction = s.heroVisual.flipX;
               const damage = enemies.map(m=>hit.hitSet.has(m));
               const hps = enemies.map(m=>m.getData('hp'));
@@ -359,8 +360,8 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
               const anchored = drawn.x === b.center.x && drawn.y === b.bottom-SLASH_CENTER && s.heroVisual.flipX===direction;
               step(hit.hitEnd-now+1);
               const expired = !hit.fx.active;
-              const once = hps.every((hp,i)=> i===1 || hp===enemies[i].getData('hp'));
-              scenarios.push({clean,peak,direction,damage,anchored,expired,once,range,face});
+              const once = hps.every((hp,i)=> !damage[i] || hp===enemies[i].getData('hp'));
+              scenarios.push({clean,peak,radius,direction,damage,anchored,expired,once,range,face});
               const skip = begin(stage,face,x);
               place(edge,x+face*range,y-16,face);
               step(skip.hitStart-1-now);
@@ -383,6 +384,7 @@ test('男女近戰三段刀弧跟隨角色，同步判定外緣、貼身、遮�
           if ('dropped' in trial) assert.deepEqual(trial, {dropped:true,shown:true,disposed:true});
           else {
             assert.equal(trial.peak,trial.range,JSON.stringify(trial));
+            assert.ok(Math.abs(trial.radius-trial.range)<.001,JSON.stringify(trial));
             assert.equal(trial.direction,trial.face < 0);
             assert.deepEqual(trial.damage,[true,false,true,false,false],JSON.stringify(trial));
             assert.ok(trial.clean && trial.anchored && trial.expired && trial.once,JSON.stringify(trial));
