@@ -95,7 +95,7 @@ test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀
       const label = JSON.stringify({hz, side, result});
       assert.equal(result.face, side, label);
       assert.ok(result.done && result.samples.length, label);
-      assert.ok(Math.abs(result.distance - side * 150) < .001, label);
+      assert.ok(Math.abs(result.distance - side * 200) < .001, label);
       assert.equal(result.mana, 0);
       const samples = result.samples;
       if (hz >= 30) assert.deepEqual([...new Set(samples.map(row => row[0]))], [0,1,2,3]);
@@ -295,7 +295,7 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
     const hp = s.hp, trials = [];
     const locked = ['wolf','mist','bat'].every(key => !relicUnlocked(key));
     const run = (kind, dt) => {
-      place(kind === '閃後跳' ? DEMO.bridgeCheckpoint - 150 : DEMO.bridgeCheckpoint);
+      place(kind === '閃後跳' ? DEMO.bridgeCheckpoint - 200 : DEMO.bridgeCheckpoint);
       const previousRescue = s.suppressLandUntil;
       let max = h.x, low = h.y;
       const track = () => {max = Math.max(max,b.center.x); low = Math.max(low,b.bottom)};
@@ -563,7 +563,7 @@ test('石像鬼近戰從看見出招到命中前一幀逐點按職技，命中�
         s.hp = s.maxhp;
         h.setPosition(300,470).setVelocity(0,0);
         s.syncHeroBody();
-        m.body.reset(372,425); // 即使完整爆衝 150 px，也仍在近戰射程內
+        m.body.reset(400,425); // 即使完整爆衝 200 px，也仍在近戰射程內
         m.setData({lastAtk:-1000,lockUntil:0});
         if (i === -1) BattleInput.dashTap = 1;
         frame(Math.ceil(s.time.now)+Math.round(dt)-s.time.now);
@@ -652,7 +652,7 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
 
 for (const [job, cost, cooldown, hits, kind, distance, protects] of [
   ['builder',50,2200,0,null,0,true],
-  ['mechanic',40,1800,0,null,150,true],
+  ['mechanic',40,1800,0,null,200,true],
   ['appraiser',65,2300,1,'star',0,false],
 ]) {
   test(job + ' 職技定向、魔法共用 MP、動作互斥及掉幀傷害', {timeout:90000}, async t => {
@@ -1326,7 +1326,7 @@ test('爆衝按住只衝一次，動作尾端再按可接下一次', {timeout:90
     const start=h.x;
     for(let i=0;i<24;i++)frame(100);
     return [Math.round(h.x-start),s.dash,tDash.style.getPropertyValue('--cd-pct')];
-  }),[150,null,'0%']);
+  }),[200,null,'0%']);
   await p.keyboard.up('x');
   await p.keyboard.press('x');
   const startAt=await p.evaluate(()=>{driver.frame();return driver.s.dash.startedAt});
