@@ -4392,13 +4392,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.trail=null;
   }
   /* ---- 命中特效：鈍擊（氣壓環、撞擊斑、碎屑）與金屬火花，停格與方向性震動 ---- */
-  fxPoseFade(){
-    const v=this.heroVisual;
-    if(!v?.active)return;
-    const ghost=this.add.sprite(v.x,v.y,v.texture.key,v.frame.name).setDepth(9.5)
-      .setOrigin(v.originX,v.originY).setScale(v.scaleX,v.scaleY).setFlipX(v.flipX).setRotation(v.rotation).setAlpha(.55);
-    this.tweens.add({targets:ghost,alpha:0,duration:70,onComplete:()=>ghost.destroy()});
-  }
   fxMeleeHit(kind,x,y,face,stage){
     if(kind==="hammer"){
       /* 朝打擊方向的不規則塵爆扇形（約 120°）＋鈍圓白斑，沒有完整圓環 */
@@ -5067,10 +5060,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
 
     if(!this.skillUiAt||time-this.skillUiAt>150){this.skillUiAt=time;updateSkillUI()}
-    /* 收招接回站姿：收招末格留一張殘影淡出 70ms（不影響輸入與判定；減少動態時省略；跑步↔站立不加） */
-    const acting=this.form==="人"&&(time<this.atkPoseUntil||!!this.cast);
-    if(this.wasActing&&!acting&&!this.fxReduced&&!this.dead&&!this.dash&&time>=this.hurtUntil)this.fxPoseFade();
-    this.wasActing=acting;
     if(this.dash)this.updateDashPose();
     else if(!this.cast&&time>=this.atkPoseUntil&&time>this.hurtUntil){
       const walking=Math.abs(this.hero.body.velocity.x)>12;
