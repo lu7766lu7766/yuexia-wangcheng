@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd4[24]\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd4[245]\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -135,6 +135,31 @@ test('資料驅動的換格：每個 action 每一格的骨盆對齊到角色中
       return out;
     });
     for (const x of r) assert.ok(Number.isFinite(x.pelvis) && x.pelvis > 0 && x.pelvis < x.width && x.foot > 0, job + gender + JSON.stringify(x));
+    await page.close();
+  }
+});
+
+test('法師新圖 404 時，男女各段用 hd23 舊圖和原法球起點', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
+    const paths = [1, 2, 3].map(n => `assets/hd45/hero-appraiser-${suffix}-atk${n}.webp`);
+    const { page, errors } = await open(browser, 'appraiser', gender, null, paths);
+    const poses = await page.evaluate(() => {
+      const s = battleScene;
+      phaserGame.loop.sleep();
+      return [0, 1, 2].map(stage => {
+        s.clearAttacks();
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        s.updateHeroAttackFrame(hit.hitStart);
+        s.updateAttacks(hit.hitStart);
+        const art = s.heroVisual, shape = weaponAttackShape(hit, hit.hitStart);
+        return [art.texture.key, Number(art.frame.name), Math.abs(shape.x - hit.originX), hit.originY - shape.y];
+      });
+    });
+    assert.deepEqual(poses, [58, 56, 62].map((start, stage) => [`hero-appraiser-${suffix}-attack2-sheet`, stage * 4 + 2, start, 40]));
+    assert.deepEqual(errors, []);
     await page.close();
   }
 });

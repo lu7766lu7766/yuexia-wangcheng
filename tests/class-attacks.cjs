@@ -51,6 +51,16 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           const damageMob = s.damageMob;
           const frames = [];
           const edgeHits = [];
+          function renderedCrystal(hit) {
+            const v = s.heroVisual;
+            const [tx, ty] = hit.motion.tip[Number(v.frame.name)];
+            const x = (tx - v.displayOriginX) * v.scaleX * (v.flipX ? -1 : 1);
+            const y = (ty - v.displayOriginY) * v.scaleY;
+            return {
+              x: v.x + x * Math.cos(v.rotation) - y * Math.sin(v.rotation),
+              y: v.y + x * Math.sin(v.rotation) + y * Math.cos(v.rotation),
+            };
+          }
           s.fxAttack = function (hit, shape) {
             // 記錄這一幀畫出的所有多邊形頂點，檢查可見斬擊不會超出判定射程。
             hit.fx ??= this.add.graphics().setDepth(12);
@@ -120,7 +130,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               reset();
               const first = frames.length;
               const hit = attack(face);
-              const { rx, ry, lift, start } = hit.profile;
+              const { rx, ry, lift } = hit.profile;
               const y = hit.originY - lift;
               place(edge, heroX + face * reach, y - 10, face);
               place(boss, heroX + face * reach, y - 128, face);
@@ -133,7 +143,8 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               const windup = { hp: targets.map(lastHp), drawn: !!hit.fx };
               BattleInput.axisX = -face;
               at(hit.hitStart);
-              const launch = { hp: targets.map(lastHp), frame: frames[first], flipped: s.heroVisual.flipX };
+              const launch = { hp: targets.map(lastHp), frame: frames[first], flipped: s.heroVisual.flipX,
+                crystal: renderedCrystal(hit) };
               at(hit.hitEnd - 1);
               const beforeContact = targets.map(lastHp);
               at(hit.hitEnd);
@@ -141,7 +152,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               const once = [...hit.hitSet].filter(target => targets.includes(target)).length;
               const final = frames.at(-1);
               at(hit.hitEnd + 1);
-              shots.push({ face, start, contactBodies, windup, launch, beforeContact, contact, once, final,
+              shots.push({ face, contactBodies, windup, launch, beforeContact, contact, once, final,
                 removed: !hit.fx.active && s.attacks.length === 0 });
             }
 
@@ -162,14 +173,13 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
             }
             at(hits[2].hitEnd);
             for (const h of hits) {
-              const from = weaponAttackShape(h, h.hitStart);
-              const to = weaponAttackShape(h, h.hitEnd);
+              const path = [h.hitStart, h.hitStart + 50, h.hitEnd].map(t => weaponAttackShape(h, t));
               for (const mob of natural) {
                 for (let phase = 0; phase < 24; phase++) {
                   const top = mob.top + (mob.fly ? 36 * .42 * Math.cos(phase * Math.PI / 12) : 0);
                   const bounds = { left: h.originX + 67, right: h.originX + 113, top, bottom: top + mob.height };
-                  if (!weaponAttackTouches(from, to, bounds, bounds, 0, 1))
-                    throw Error([job, h.stage, mob.name, phase, top, from.y].join(' '));
+                  if (!path.slice(1).some((to, i) => weaponAttackTouches(path[i], to, bounds, bounds, 0, 1)))
+                    throw Error([job, h.stage, mob.name, phase, top, path[0].y].join(' '));
                 }
               }
             }
@@ -188,12 +198,13 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               s.syncHeroBody();
               at(cast.hitStart);
               const launched = frames.at(-1);
+              const crystal = renderedCrystal(cast);
               s.hero.setPosition(heroX + 64, heroY - 45);
               s.syncHeroBody();
               at(cast.hitStart + 20);
               const travelling = frames.at(-1);
               s.hurtHero(1, s.hero.x + 10);
-              movingCast = { launched, travelling, cancelled: !cast.fx.active && s.attacks.length === 0 };
+              movingCast = { launched, crystal, travelling, cancelled: !cast.fx.active && s.attacks.length === 0 };
 
               reset();
               const hit = attack(1);
@@ -231,9 +242,10 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           assert.deepEqual(shot.launch.hp, fullHp);
           assert.deepEqual(shot.beforeContact, fullHp);
           assert.equal(shot.launch.flipped, shot.face < 0, '移動反向時維持原出手朝向');
-          assert.equal(shot.launch.frame.x, 800 + shot.face * shot.start);
+          assert.ok(Math.abs(shot.launch.frame.x - shot.launch.crystal.x) < .001);
+          assert.ok(Math.abs(shot.launch.frame.y - shot.launch.crystal.y) < .001);
           assert.equal(shot.final.x + shot.face * shot.final.rx, 800 + shot.face * reach);
-          assert.equal(shot.final.y, shot.launch.frame.y);
+          assert.equal(shot.final.y, 393);
           assert.equal(shot.final.kind, kinds[0]);
           assert.ok(shot.final.drawn && shot.launch.frame.drawn);
           assert.ok(shot.contact[0] < 1000, '碰到小怪 body 邊緣即命中');
@@ -251,9 +263,9 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
         assert.equal(result.sharedSlash, false);
         assert.ok(result.overshoot <= .5, '可見斬擊超出判定前緣 ' + result.overshoot);
         if (job === 'appraiser') {
-          assert.equal(result.movingCast.launched.x, 800 + 32 + result.shots[0].start);
-          assert.equal(result.movingCast.launched.y, result.shots[0].launch.frame.y - 21);
-          assert.equal(result.movingCast.travelling.y, result.movingCast.launched.y);
+          assert.ok(Math.abs(result.movingCast.launched.x - result.movingCast.crystal.x) < .001);
+          assert.ok(Math.abs(result.movingCast.launched.y - result.movingCast.crystal.y) < .001);
+          assert.ok(result.movingCast.travelling.y > result.movingCast.launched.y, '離開晶石後落向原有命中高度');
           assert.ok(result.movingCast.travelling.x > result.movingCast.launched.x);
           assert.ok(result.movingCast.cancelled);
           assert.ok(result.skipped.hp[0] < 1000 && result.skipped.hp[5] < 1000);
