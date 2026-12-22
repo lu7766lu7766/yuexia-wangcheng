@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="47";
+const GAME_VERSION="48";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -24,10 +24,10 @@ function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
 function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
 
 /* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
-   狼=疾行獸印（序章Boss後/五房全亮）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
+   狼=疾行獸印（序章Boss後/完成任2房）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
    取消4秒到期，只耗魔：狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
 const RELICS={
- wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或五房全亮",tiers:[
+ wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或完成任 2 房",tiers:[
   {entry:0,regen:15,speedMul:2.0,ramDmg:8,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞8"},
   {entry:0,regen:15,speedMul:2.2,ramDmg:14,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞14"},
   {entry:0,regen:18,speedMul:2.45,ramDmg:22,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞22、回復18/s"}]},
@@ -90,11 +90,11 @@ function relicSource(key){
  const ov=S.relicOverride?S.relicOverride[key]:null;
  if(ov===true)return "老師補發"; if(ov===false)return "老師收回";
  return (S.relics&&S.relics[key])?"自動解鎖":"未解鎖"}
-/* 自然解鎖檢查：狼=五房全亮或Boss倒下；霧/蝠為後續章節（自然條件未到，老師補發走 override） */
+/* 自然解鎖檢查：狼=完成任2間有效房或Boss倒下；霧/蝠為後續章節（自然條件未到，老師補發走 override） */
 function checkRelicUnlocks(announce){
  if(!S.relics)S.relics={wolf:false,mist:false,bat:false};
  const newly=[];
- if(!S.relics.wolf&&(S.lit.length>=ROOMS.length||S.boss<=0)){
+ if(!S.relics.wolf&&(validLit(S.lit).length>=2||S.boss<=0)){
   S.relics.wolf=true;
   if(relicUnlocked("wolf"))newly.push("wolf");}
  if(newly.length&&announce){
@@ -116,7 +116,8 @@ if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：職業代號維持 
 if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
-function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
+function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
 function localDay(){
  const now=new Date();
  return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -138,8 +139,9 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
  if(!Object.hasOwn(S.classes,cls)||!isRecord(S.classes[cls]))
   Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
- for(const k of ["log","used","skipped","lit","clues","equipment","shardsCollected"])
+ for(const k of ["log","used","skipped","lit","bossStages","clues","equipment","shardsCollected"])
   if(!Array.isArray(c[k]))c[k]=b[k];
+ c.bossStages=validBossStages(c.bossStages);
  for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
  for(const key of Object.keys(RELICS)){
   if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
@@ -166,8 +168,8 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  }
  if(c.equipment.some(it=>!isRecord(it)))c.equipment=c.equipment.filter(isRecord);
  ensureLesson(c,localDay());
- c.lit=validLit(c.lit);
- S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.used=c.used;
+ c.lit=validLit(c.lit);c.bossStages=validBossStages(c.bossStages);
+ S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.bossStages=c.bossStages;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
  S.relics=c.relics;S.relicOverride=c.relicOverride;S.relicLevels=c.relicLevels;
  S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;
@@ -175,7 +177,7 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  if(sm)sm.value=c.seatMin;if(sx)sx.value=c.seatMax;if(ci)ci.value=S.cls;
  return c}
 function syncClass(){const c=classState(S.cls);
- c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.used=S.used;
+ c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.bossStages=validBossStages(S.bossStages);S.bossStages=c.bossStages;c.used=S.used;
  c.seatMin=S.seatMin;c.seatMax=S.seatMax;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;c.equipment=S.equipment||[];c.bossSubmit=S.bossSubmit||null;
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
@@ -946,10 +948,28 @@ function openTools(view){$("courseMsg").textContent=roomExitNotice();pauseExplor
  if(view==="map"){setBg("map");renderMap()}}
 function closeTools(){const notice=roomExitNotice();if(notice)setMsg(notice);showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
+let roomLessonMode="teacher";
+function roomModeSet(mode){
+ roomLessonMode=mode==="student"?"student":"teacher";
+ if(currentRoom&&!$("view-room").classList.contains("hidden"))openRoom(currentRoom.id);
+}
 function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}
  $("courseMsg").textContent=roomExitNotice();
  document.querySelectorAll(".boss-task").forEach((el,i)=>el.textContent=window.PROLOGUE.boss[i]);currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
- const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";$("bossMsg").textContent="";bossUI()}
+ const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";$("bossMsg").textContent="";
+ const host=$("bossInteractiveHost");
+ if(host&&window.LessonEngine){
+  S.bossStages=validBossStages(S.bossStages);
+  if(S.boss>=100&&S.bossStages.length&&!S.bossSubmit){S.bossStages.length=0;save()}
+  window.LessonEngine.mountBoss(host,{
+   isPhaseDone:id=>S.bossStages.includes(id),
+   markPhaseDone:id=>{
+    if(!S.bossStages.includes(id)){S.bossStages=validBossStages([...S.bossStages,id]);save()}
+   },
+   onDamage:(dmg,why)=>{bossHit(dmg,why)}
+  });
+ }
+ bossUI()}
 function returnToRoom(){
  if(!currentRoom||!roomUnlock(currentRoom.id).open)return;
  $("courseMsg").textContent="";setBg("room");mainTab("");
@@ -963,32 +983,31 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}$(
  $("view-room").innerHTML=`<div class="card room-card">
  <div class="lesson-strip">
   <h2>${r.name}</h2><span>${r.goal}</span>
+  <div class="ls-mode-row" role="group" aria-label="上課模式切換">
+   <button type="button" class="ls-mode-pill${roomLessonMode==="teacher"?" is-active":""}" onclick="roomModeSet('teacher')">教師帶領</button>
+   <button type="button" class="ls-mode-pill${roomLessonMode==="student"?" is-active":""}" onclick="roomModeSet('student')">個人闖關</button>
+  </div>
   <button id="lessonClue" onclick="openTools('tools');toolsTab('clues')"></button>
  </div>
- <nav class="sub-tabs" aria-label="房間頁籤">
- <button class="sel-tab" data-room-tab="story" onclick="roomTab('story')">劇情・猜測</button>
- <button data-room-tab="task" onclick="roomTab('task')">房間任務</button>
- <button data-room-tab="hint" onclick="roomTab('hint')">提示</button>
- <button data-room-tab="finish" onclick="roomTab('finish')">完成・掉落</button></nav>
- <div class="room-pane" data-room-pane="story"><p class="story">${r.story}</p>
- <p class="room-q">${r.q}</p>
- <button class="${revealed?"hidden":""}" onclick="revealAnswer(this)">揭曉</button>
- <p class="${revealed?"":"hidden "}reveal">${r.reveal}</p></div>
- <div class="room-pane hidden" data-room-pane="task"><p><b>基本：</b>${r.basic}</p><p><b>挑戰：</b>${r.challenge}</p>
- <p class="motto">「${r.motto}」</p></div>
- <div class="room-pane hidden" data-room-pane="hint">
- <div><button onclick="hint(0)">提示一</button><button onclick="hint(1)">提示二</button><button onclick="hint(2)">提示三</button></div>
- <p id="hintOut" class="hint-out">卡住再開提示，不扣分。</p></div>
- <div class="room-pane hidden" data-room-pane="finish"><p class="drop-line">掉落：${r.drop}</p>
- <p class="motto">「${r.motto}」</p>
- <div class="room-actions"><button onclick="finishRoom(true)">完成並進戰鬥獎勵</button></div></div>
- <footer class="room-completion"><button class="primary" onclick="finishRoom(false)">${lit?"✓ 完成・回長廊":"完成並點亮房間"}</button></footer></div>`;renderClues()}
-function hint(i){$("hintOut").textContent="提示："+currentRoom.hints[i]}
+ <div id="lessonHost" class="ls-root"></div>
+</div>`;
+ if(window.LessonEngine){
+  window.LessonEngine.mountRoom($("lessonHost"),currentRoom,{
+   mode:roomLessonMode,
+   lit,
+   revealed,
+   onFinish:(battle)=>finishRoom(battle),
+   onBattle:()=>finishRoom(true)
+  });
+ }
+ renderClues()}
+function hint(i){const out=$("hintOut");if(out)out.textContent="提示："+currentRoom.hints[i]}
 function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)return;const first=!S.lit.includes(currentRoom.id);
  if(first){S.lit.push(currentRoom.id);battleScene?.syncDoors()}
  const got=grantDrop(currentRoom);
  if(first)grantMoonShards(1,"完成"+currentRoom.name,false);
  const relics=checkRelicUnlocks(false),next=nextRoom();
+ const topic=currentRoom.topic;
  const parts=[currentRoom.name+(first?"點亮！":"已點亮")];
  if(got)parts.push("獲得「"+got.name.replace(/^稱號：/,"")+"」");
  if(first)parts.push("月光碎片 +1");
@@ -996,7 +1015,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
  const message=parts.join("・");
- if(battle)startBattle(message);else{closeTools();setMsg(message)}
+ if(battle)startBattle(message,first?topic:"");else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
 function showMainEquipRefresh(){const eq=$("equip");if(eq)eq.innerHTML=equipList().map(e=>`<div><div class="slot">${htmlText(e[0])}</div><b>${htmlText(e[1])}</b></div>`).join("")}
 let rolledSeat=null;
@@ -1105,14 +1124,23 @@ function bossHit(n,why){if(!roomUnlock("boss").open||S.boss<=0||n<=0){bossUI();r
  if(S.boss<=0){bossUI();renderMap();
    if(!S.bossShardGranted){S.bossShardGranted=true;grantMoonShards(3,"擊退序章 Boss")}
    checkRelicUnlocks(true);updateSkillUI()}}
+const BOSS_PHASE_DMG=[30,30,40];
 function bossSubmit(){if(!roomUnlock("boss").open||S.boss<=0)return;if(S.bossSubmit&&S.bossSubmit.done){$("bossMsg").textContent="本班階段三已結算過，不會重複扣血；需要重算請按「復原結算」。";bossUI();return}
  const r=Math.min(100,Math.max(0,+$("submitRate").value||0));
  const th=Math.min(100,Math.max(1,+$("bossThreshold").value||80));
  const before=S.boss,damage=r>=th?before:Math.round(before*r/100);
- S.bossSubmit={done:true,rate:r,threshold:th,before,damage,at:new Date().toISOString()};
+ S.bossSubmit={done:true,rate:r,threshold:th,before,damage,stagesBefore:validBossStages(S.bossStages),at:new Date().toISOString()};
  save();bossHit(damage,"階段三繳交率"+r+"%（門檻"+th+"%"+(r>=th?"，達標封印扣完":"，未達門檻按比例")+"）");bossUI()}
 function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSubmit.done)return;
- S.boss=S.bossSubmit.before;S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
+ const sub=S.bossSubmit;
+ let extraDmg=0;
+ if(Array.isArray(sub.stagesBefore)){
+  const prev=new Set(validBossStages(sub.stagesBefore));
+  extraDmg=validBossStages(S.bossStages).filter(id=>!prev.has(id)).reduce((sum,id)=>sum+(BOSS_PHASE_DMG[id]||0),0);
+ }else if(Number.isFinite(sub.damage)&&Number.isFinite(sub.before)){
+  extraDmg=Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss);
+ }
+ S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
 function fmtTime(t){return String(Math.floor(Math.max(0,t)/60)).padStart(2,"0")+":"+String(Math.max(0,t)%60).padStart(2,"0")}
@@ -1128,6 +1156,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="\n\n#雲城協奏曲存檔（匯入可還原）\n";
  csv+="班級,"+csvCell(S.cls)+"\n職業,"+S.job+"\n外觀,"+S.gender+"\n";
  csv+="已點亮房間,"+S.lit.join("|")+"\nBossHP,"+S.boss+"\n";
+ csv+="Boss互動階段,"+validBossStages(S.bossStages).join("|")+"\n";
  csv+="座號範圍,"+S.seatMin+","+S.seatMax+"\n已點座號,"+S.used.join("|")+"\n";
  csv+="線索,"+S.clues.map(csvCell).join("|")+"\n";
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
@@ -1164,7 +1193,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -1192,6 +1221,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}
   if(kv["已點亮房間"])c.lit=validLit(kv["已點亮房間"].join(",").split("|"));
   if(kv["BossHP"])c.boss=Math.max(0,Math.min(100,+kv["BossHP"][0]||0));
+  if(kv["Boss互動階段"])c.bossStages=validBossStages(kv["Boss互動階段"].join(",").split("|").filter(Boolean));
   if(kv["座號範圍"]&&seatRangeValid(...kv["座號範圍"].map(Number))){c.seatMin=+kv["座號範圍"][0]||1;c.seatMax=+kv["座號範圍"][1]||40}
   if(kv["已點座號"])c.used=kv["已點座號"].join(",").split("|").filter(Boolean).map(Number);
   if(kv["線索"])c.clues=kv["線索"].join(",").split("|").filter(Boolean);
@@ -1240,21 +1270,23 @@ if(params.get("mode")==="student"){
  setBg("room");showScreen("scr-student");
  $("scr-student").innerHTML=`<div class="card student-card"><h2><span class="dia" aria-hidden="true"></span> ${htmlText(r.name)}｜學生模式</h2>
  <nav class="sub-tabs" aria-label="學生模式頁籤">
- <button class="sel-tab" data-student-tab="task" onclick="studentTab('task')">任務・提示</button>
+ <button class="sel-tab" data-student-tab="task" onclick="studentTab('task')">互動闖關・任務</button>
  <button data-student-tab="sandbox" onclick="studentTab('sandbox')">HTML 沙盒</button></nav>
  <div class="student-pane" data-student-pane="task">
- <p><b>基本任務：</b>${htmlText(r.basic)}</p><p><b>挑戰任務：</b>${htmlText(r.challenge)}</p>
- <div class="hints"><button>提示一</button><button>提示二</button><button>提示三</button></div>
- <div id="sh" role="status"></div>
- ${r.id==="pro-03"?urlPractice():""}</div>
+ <div id="studentLessonHost" class="ls-root"></div>
+ <details class="ls-details ls-student-brief"><summary>本關課堂任務</summary><p><b>基本：</b>${htmlText(r.basic)}</p><p><b>挑戰：</b>${htmlText(r.challenge)}</p></details>
+ ${r.id==="pro-03"?`<details class="ls-legacy-url" open><summary>進階延伸：鍵盤手打核對網址</summary>${urlPractice()}</details>`:""}</div>
  <div class="student-pane hidden" data-student-pane="sandbox"><div class="sandbox-grid">
  <textarea id="code" aria-label="HTML 程式碼"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
  <iframe id="prev" sandbox="" title="作品預覽"></iframe></div>
  <div><button id="openHtml">開啟作品</button><input class="hidden" type="file" id="htmlFile" accept=".htm,.html,text/html">
  <button class="primary" onclick="dl()">下載我的作品 .html</button></div></div></div>`;
- document.querySelectorAll(".hints button").forEach((btn,i)=>btn.onclick=()=>{$("sh").textContent=r.hints[i]});
+ if(window.LessonEngine){
+  window.LessonEngine.mountRoom($("studentLessonHost"),r,{mode:"student"});
+ }
  document.querySelectorAll(".url-row").forEach(bindUrlPractice);
- const upd=()=>{$("prev").srcdoc=$("code").value};$("code").oninput=upd;upd();
+ const upd=()=>{const safe=window.LessonEngine?window.LessonEngine.sanitizeHtml($("code").value):htmlText($("code").value);$("prev").srcdoc="<!DOCTYPE html><meta charset=\"utf-8\"><body>"+safe+"</body>"};
+ $("code").oninput=upd;upd();
  $("openHtml").onclick=()=>$("htmlFile").click();
  $("htmlFile").onchange=async e=>{
   const file=e.target.files[0];if(!file)return;e.target.value="";
@@ -1534,12 +1566,12 @@ function startExplore(force){
   }
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多石像鬼＋Boss 守衛），結束回探索 */
-function startBattle(entryMessage){
+function startBattle(entryMessage,buffTopic=""){
   $("battleResult").textContent="";
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
   if(typeof Phaser==="undefined"||!phaserGame){startExplore();return}
   battleActive=true;const bc=$("battleCountdown");if(bc)bc.textContent="戰鬥 03:00";
-  phaserGame.scene.start("Explore",{...sceneData("battle"),entryMessage});
+  phaserGame.scene.start("Explore",{...sceneData("battle"),entryMessage,buffTopic});
 }
 function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
 function tryEnterDoor(){if(keyGameActive())battleScene.tryEnterDoor()}
@@ -2768,6 +2800,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
     this.calmRevision=0;
+    this.knowledgeBuffUntil=0;this.knowledgeBuffTopic="";
+    this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
+      .setStrokeStyle(3.5,0xffdf6b,.82).setDepth(9).setVisible(false);
+    /* v48 平靜模式可拾取信封線索 */
+    this.calmClueItem=this.add.text(920,GROUND_Y-76,"✉️",{fontSize:"36px",padding:{top:2,bottom:2}})
+      .setOrigin(.5).setDepth(9).setInteractive({useHandCursor:true}).setVisible(!!S.calmMode&&this.mode==="explore");
+    this.calmClueItem.on("pointerdown",()=>this.collectCalmClue());
+    this.tweens.add({targets:this.calmClueItem,y:GROUND_Y-90,duration:950,yoyo:true,repeat:-1,ease:"Sine.InOut"});
     /* 物理錨點與畫面分開，換幀、呼吸、傾斜或壓縮不會改碰撞尺寸。 */
     this.hero=this.physics.add.image(this.cfg.startX||120,GROUND_Y,"__WHITE").setVisible(false)
       .setOrigin(.5,1).setCollideWorldBounds(true);
@@ -2896,6 +2936,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote);
     checkRelicUnlocks(false);this.applyCalm();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage);
+    if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
       if(!this.game.renderer?.gl?.isContextLost?.())setBooting(false); /* 第一次有效畫出才算進場成功 */
@@ -3003,13 +3044,38 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const ms=this.hdFit(m,mh);
       m.body.setSize(46/ms, 80/ms); m.body.setOffset((m.frame.width-46/ms)/2, m.frame.height-80/ms);
       const msh=this.add.ellipse(mx,GROUND_Y+6,52,11,0x000000,.42).setDepth(3); m.setData("shadow",msh);
+      const hpBg=this.add.rectangle(mx,m.y-76,46,6,0x070a14,.94).setStrokeStyle(1.5,0xf3d27a,.82).setDepth(14).setVisible(false);
+      const hpFill=this.add.rectangle(mx-22,m.y-76,44,4,0xe5484d,1).setOrigin(0,.5).setDepth(15).setVisible(false);
+      const warnTxt=this.add.text(mx,m.y-96,"!",{fontSize:"28px",fontStyle:"bold",color:"#ffdf6b",stroke:"#b81d2c",strokeThickness:4})
+        .setOrigin(.5).setDepth(16).setVisible(false);
       if(kd.fly){m.body.setAllowGravity(false);m.body.checkCollision.down=false;}
-      m.setData({ hp: practice?25:kd.hp, practice, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
-        dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7 });
+      const maxhp=practice?25:kd.hp;
+      m.setData({ hp: maxhp, maxhp, practice, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
+        dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
+        hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       m.setVisible(!S.calmMode);msh.setVisible(!S.calmMode);
       m.body.enable=!S.calmMode;
       m.play(kd.pre+"-walk");
     });
+  }
+  activateKnowledgeBuff(topic){
+    if(!this.hero||this.ended)return;
+    this.knowledgeBuffTopic=topic||"網路知識";
+    this.knowledgeBuffUntil=this.time.now+20000;
+    if(this.knowledgeAura)this.knowledgeAura.setVisible(true);
+    this.floatText(this.hero.x,this.hero.y-192,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe694",19,false,"rgba(10,12,28,.86)");
+    this.fxRing(this.hero.x,this.hero.y-50,0xf3d27a,1.35);
+    playSfx("reveal");
+    this.updatePersistentHud();
+  }
+  collectCalmClue(){
+    if(!this.calmClueItem||!this.calmClueItem.visible)return;
+    const tip="信箱彩蛋：網址查 DNS 拿 IP，2xx 成功／4xx 查請求／5xx 網站壞了";
+    this.calmClueItem.setVisible(false);
+    if(!S.clues.includes(tip)){S.clues.push(tip);save();renderClues()}
+    this.floatText(this.calmClueItem.x,this.calmClueItem.y-24,"拾獲線索信封！","#f3d27a",22);
+    playSfx("reveal");
+    this.updatePersistentHud();
   }
   finishPractice(skipped=false){
     if(!this.tutorial)return;
@@ -3017,7 +3083,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(skipped){
       for(const mob of this.mobs.getChildren().slice()){
         if(!mob.getData("practice"))continue;
-        mob.getData("shadow").destroy();mob.destroy();
+        mob.getData("shadow").destroy();mob.getData("hpBg")?.destroy();mob.getData("hpFill")?.destroy();mob.getData("warnTxt")?.destroy();mob.destroy();
       }
     }
     this.spawnCorridorMobs();
@@ -3696,19 +3762,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hudT.setText("HP " + Math.max(0, this.hp) + "/" + this.maxhp +
       "  擊殺 " + this.kills + "  愛心 " + this.hearts + "  形態 " + this.form);
   }
-  floatText(x, y, txt, color, size, heartIcon) {
+  floatText(x, y, txt, color, size, heartIcon, bg) {
     if (heartIcon) {
       const im = this.add.image(x - 34, y - 12, "heart", 0).setDepth(60).setDisplaySize(26, 26);
       this.tweens.add({ targets: im, y: y - 70, alpha: 0, duration: 900, onComplete: () => im.destroy() });
     }
     const crit=String(txt).includes("暴擊")||(size||0)>=34;
     this.floatSeq=(this.floatSeq||0)+1; /* v15 跳字錯開：左右交替+高度階梯，連擊不疊字 */
-    const jx=x+(this.floatSeq%2?14:-14)+Phaser.Math.Between(-4,4);
-    y-=(this.floatSeq%3)*10;
-    const t = this.add.text(jx, y, txt, { fontFamily: FLOAT_FONT, fontSize: (size || 24) + "px", fontStyle: "bold",
+    const jx=bg?x:x+(this.floatSeq%2?14:-14)+Phaser.Math.Between(-4,4);
+    if(!bg)y-=(this.floatSeq%3)*10;
+    const style={ fontFamily: FLOAT_FONT, fontSize: (size || 24) + "px", fontStyle: "bold",
       color: color || "#ffe27a", stroke: "#14081e", strokeThickness: crit?7:5,
-      shadow:FLOAT_SHADOW })
-      .setDepth(60).setOrigin(.5).setScale(.5).setAngle(Phaser.Math.Between(-4,4));
+      shadow:FLOAT_SHADOW };
+    if(bg){style.backgroundColor=bg;style.padding={x:10,y:4}}
+    const t = this.add.text(jx, y, txt, style)
+      .setDepth(60).setOrigin(.5).setScale(.5).setAngle(bg?0:Phaser.Math.Between(-4,4));
+    if(bg&&this.cameras?.main){
+      const cam=this.cameras.main,half=t.width/2+16;
+      t.setX(Phaser.Math.Clamp(t.x,cam.scrollX+half,cam.scrollX+cam.width-half));
+    }
     /* 彈跳：先放大過衝再回穩，同時上飄淡出；暴擊更大更久 */
     this.tweens.add({targets:t,scaleX:crit?1.22:1.12,scaleY:crit?1.22:1.12,
       duration:120,ease:"Back.Out",onComplete:()=>{
@@ -5412,6 +5484,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         crit=Math.random()<st.crit;
         dmg=Math.max(1,Math.round(st.atk*hit.dmgMul*(crit?2:1)*(.8+Math.random()*.5)));
       }
+      if(this.time.now<(this.knowledgeBuffUntil||0))dmg=Math.max(1,Math.round(dmg*1.25));
       const kd=hit.quake?(Math.sign(target.x-hit.originX)||hit.face):hit.face;
       const impact=hit.impact||(hit.quake?"quake":null);
       this.meleeStage=hit.stage;
@@ -5450,6 +5523,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   damageMob(m,dmg,face,crit,stage,knock=190,impact){
     if(!m.body?.enable||m.getData("dead"))return;
     m.setData("hp",m.getData("hp")-dmg);
+    m.setData("hpUntil",this.time.now+3000);
     const killed=m.getData("hp")<=0;
     const melee=impact==="hammer"||impact==="wrench"||impact==="throw"||impact==="throwBack";
     if(melee){
@@ -5479,6 +5553,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.fxPillar(this.hero.x,1);this.fxHeartFlash(this.hero.x,this.hero.y-70);}
       m.setVelocityX(0);if(m.body)m.body.enable=false;
       m.clearTint();this.fxDissolve(m.x,m.y-12,false);
+      m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
+      m.setData({hpBg:null,hpFill:null,warnTxt:null});
+      if(!m.getData("practice")){
+        const eggs={
+          imp:["404","#f3d27a","彩蛋 404：找不到路徑先檢查拼字"],
+          grimoire:["500","#ff7b82","彩蛋 500：伺服器收到但內部出錯，不是你的錯"],
+          gargoyle:["200","#5ec98a","彩蛋 200：請求成功收到完整回應"],
+          sk:["200","#5ec98a","彩蛋 200：瀏覽器問、伺服器答"]
+        };
+        const egg=eggs[m.getData("pre")]||eggs.sk;
+        this.floatText(m.x,m.y-72,"["+egg[0]+"]",egg[1],20);
+        if(S.clues&&!S.clues.includes(egg[2])){S.clues.push(egg[2]);save();renderClues()}
+      }
       m.play(m.getData("pre")+"-die",true);
       this.tweens.add({targets:m,alpha:0,angle:face*24,y:m.y+10,duration:700,ease:"Quad.In"});
       this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
@@ -5537,6 +5624,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.form!=="狼"||(!this.autoForm&&Math.abs(this.hero.body.velocity.x)<320))return;
     // 一鍵位移由軌跡指定，物理速度為零。檢查這一幀實際走過的整段。
     const st=relicStats("wolf"),face=this.autoForm?.face||Math.sign(this.hero.body.velocity.x)||this.face;
+    const ramDmg=time<(this.knowledgeBuffUntil||0)?Math.max(1,Math.round(st.ramDmg*1.25)):st.ramDmg;
     const distance=x=>Math.max(Math.min(fromX,this.hero.x)-x,x-Math.max(fromX,this.hero.x),0);
     this.mobs.getChildren().forEach(m=>{
       if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
@@ -5544,7 +5632,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
           speed:[90,300],grav:300,colors:[0xaeb8dd,0xf3d27a]});
-        this.damageMob(m,st.ramDmg,face,false,2);
+        this.damageMob(m,ramDmg,face,false,2);
         if(m.active&&m.body&&!m.getData("dead"))m.setVelocityX(face*st.ramKnock);
       }});
     if(this.boss?.body.enable&&
@@ -5552,7 +5640,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
        distance(this.boss.x)<78&&
        Math.abs(this.boss.body.center.y-this.hero.body.center.y)<110){
       this.boss.setData("ramUntil",time+st.ramCd);
-      this.damageBoss(st.ramDmg,face,false);
+      this.damageBoss(ramDmg,face,false);
     }
   }
   hurtHero(dmg, fromX) {
@@ -5725,7 +5813,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!classAction&&(jump||jumpTapped)&&floorNow)this.tutAdvance(1);
 
     const fst=formStats(this.form);
-    let speed = st.speed * 80 * (fst?fst.speedMul:1);
+    const buffActive=time<(this.knowledgeBuffUntil||0);
+    let speed = st.speed * 80 * (fst?fst.speedMul:1) * (buffActive?1.10:1);
+    if(this.knowledgeAura){
+      this.knowledgeAura.setVisible(buffActive&&!this.dead);
+      if(buffActive){
+        this.knowledgeAura.setPosition(this.hero.x,this.hero.y-52);
+        const pulse=1+Math.sin(time/160)*.07;
+        this.knowledgeAura.setScale(pulse,pulse).setAlpha(.28+Math.sin(time/180)*.08);
+      }
+    }
     const onFloor = floorNow ||
       (this.hero.body.bottom>=GROUND_Y-3&&this.hero.body.velocity.y>=-40&&
        !(this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1]));
@@ -5882,6 +5979,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (m.getData("fly")&&!this.quakeAir.has(m)) m.setVelocityY(Math.sin(this.time.now/420+m.getData("phase"))*36);
       m.setAngle(Math.sin(this.time.now/460+m.getData("phase"))*2.2);
       {const sh=m.getData("shadow");if(sh){sh.x=m.x;sh.setAlpha(m.getData("fly")?.25:.42)}}
+      {const hb=m.getData("hpBg"),hf=m.getData("hpFill"),wt=m.getData("warnTxt");
+        const hpLeft=(m.getData("hpUntil")||0)-time;
+        const showHp=hpLeft>0&&m.getData("hp")>0;
+        const hpAlpha=showHp?(hpLeft<500?Math.max(0,hpLeft/500):1):0;
+        const barY=m.y-(m.getData("fly")?64:74);
+        if(hb){hb.setVisible(showHp).setAlpha(hpAlpha*.94).setPosition(m.x,barY)}
+        if(hf){const pct=Math.max(0,Math.min(1,m.getData("hp")/(m.getData("maxhp")||40)));
+          hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
+        const showWarn=time<(m.getData("telegraphUntil")||0);
+        if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-20)}}
       if (time < m.getData("lockUntil")) return;
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
       if (m.getData("practice") && adx < 150) {
@@ -5889,11 +5996,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       } else if (adx < 78 && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
         m.setVelocityX(0); m.setFlipX(dx > 0);
         if (time - m.getData("lastAtk") > 900) {
+          /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
+          const atkDelay=m.getData("pre")==="gargoyle"?210:320;
           m.setData("lastAtk", time);
+          m.setData("telegraphUntil", time + atkDelay);
+          m.setTint(0xff8088);
           m.play(m.getData("pre")+"-attack", true);
-          m.setData("lockUntil", time + 380);
+          m.setData("lockUntil", time + atkDelay + 140);
           const revision=this.calmRevision;
-          this.time.delayedCall(210, () => {
+          this.time.delayedCall(atkDelay, () => {
+            if (m.active&&!m.getData("dead")) m.clearTint();
             if (revision===this.calmRevision && m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
@@ -5939,8 +6051,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mobs.getChildren().forEach(m=>{
       m.setVisible(!calm);
       m.getData("shadow").setVisible(!calm);
+      if(calm){m.getData("hpBg")?.setVisible(false);m.getData("hpFill")?.setVisible(false);m.getData("warnTxt")?.setVisible(false);m.setData("telegraphUntil",0);m.clearTint()}
       m.body.enable=!calm&&!m.getData("dead");
     });
+    if(this.calmClueItem){
+      const taken=S.clues.includes("信箱彩蛋：網址查 DNS 拿 IP，2xx 成功／4xx 查請求／5xx 網站壞了");
+      this.calmClueItem.setVisible(calm&&this.mode==="explore"&&!taken);
+    }
     const bossVisible=this.mode==="battle"&&!calm;
     this.boss.setVisible(bossVisible);
     this.boss.body.enable=bossVisible&&!this.boss.getData("dead");
@@ -5958,10 +6075,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 手感優化：textContent 同值也會重建文字節點；改為變動才寫 */
     const put=(key,el,txt)=>{if(el&&cache[key]!==txt){cache[key]=txt;el.textContent=txt}};
     put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
-    put("goal",goalEl,this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":
+    const buffLeft=Math.max(0,Math.ceil(((this.knowledgeBuffUntil||0)-this.time.now)/1000));
+    put("goal",goalEl,(this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":
       S.calmMode?"目標：平靜探索（無怪）":
-      "目標：點亮 "+S.lit.length+"/5 房"+(S.lit.length>=5?"，挑戰 Boss":""));
+      "目標：點亮 "+S.lit.length+"/5 房"+(S.lit.length>=5?"，挑戰 Boss":""))+(buffLeft>0?" · ✦知識之力 "+buffLeft+"s":""));
     put("clues",$("hudClues"),"線索 "+S.clues.length);
   }
 };

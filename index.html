@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=47">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=47">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=47">
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="manifest" href="manifest.webmanifest?v=48">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=48">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=48">
+<link rel="stylesheet" href="style.css?v=48">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -193,7 +193,7 @@ if ("serviceWorker" in navigator) {
    變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住鐵壁擋傷，魔法地裂躍起重砸、從落點裂地震起附近敵人；架構師向前爆衝 200 px，第三段會擲出扳手再接回，魔法瞬殺穿過前方敵人；鑑定師按住聚氣，每秒共回復 42 MP，魔法星落。<br>
    跳躍、攻擊或施法可打斷鐵壁和聚氣，動作結束且仍按著就會自動恢復。爆衝起手 0.24 秒免傷，可在普攻收招最後 0.12 秒先按。人形每秒回復 8 MP。過斷橋請用狼或蝠。<br>
-   狼・疾行獸印：序章 Boss 後或五房全亮解鎖，一鍵衝刺撞怪<br>
+   狼・疾行獸印：序章 Boss 後或完成任 2 房解鎖，一鍵衝刺撞怪<br>
    霧・透明薄紗：穿牆（鐵柵欄）、受傷減輕<br>
    蝠・天空羽翼：一鍵升空（手動可自由飛行）。過橋時推搖桿往右或按住「向右」鍵，到對岸落地再放開。<br>
    月光碎片 3 枚可在老師面板升一階遺物</p>
@@ -264,10 +264,13 @@ if ("serviceWorker" in navigator) {
 <div class="boss-left"><div id="bossFace"></div>
 <div class="bar boss-bar" id="bossBarWrap" role="progressbar" aria-label="Boss 血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-ghost" id="bossHpGhost" style="width:100%"></div><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <p id="bossMsg"></p></div>
-<div class="boss-right"><p><b>一 · 全班猜測</b><span class="boss-task"></span>
+<div class="boss-right"><div id="bossInteractiveHost"></div>
+<details class="boss-teacher-tools"><summary>教師課堂工具（全班猜測／小隊任務／繳交率結算）</summary>
+<p><b>一 · 全班猜測</b><span class="boss-task"></span>
 <button onclick="bossHit(10,'階段一不同觀點')">新觀點 −10</button></p>
 <p class="boss-phase2"><b>二 · 小隊任務</b><span class="boss-task"></span><span class="boss-btns"><button onclick="bossHit(10,'階段二小隊完成')">小隊完成 -10</button><button onclick="bossHit(5,'階段二不同修法')">不同修法 -5</button></span></p>
 <p class="boss-phase3"><b>三 · 全班繳交率</b><span class="boss-task"></span><span class="boss-rate">繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %（達 <input id="bossThreshold" type="number" value="80" min="1" max="100" style="width:70px" aria-label="封印門檻百分比"> % 扣完） <button id="btnBossSubmit" onclick="bossSubmit()">依繳交率扣血</button> <button id="btnBossUndo" onclick="bossUndoSubmit()">復原結算</button> <span id="bossSubmitState" class="small"></span></span></p>
+</details>
 <p><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button></p></div></div></div>
 
 <div id="view-tools">
@@ -320,15 +323,16 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=47"></script>
-<script src="prologue.js?v=47"></script>
-<script id="gameScript" src="game.js?v=47"></script>
-<script src="pwa.js?v=47"></script>
+<script src="assets/phaser.min.js?v=48"></script>
+<script src="prologue.js?v=48"></script>
+<script src="lesson.js?v=48"></script>
+<script id="gameScript" src="game.js?v=48"></script>
+<script src="pwa.js?v=48"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE)return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine)return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

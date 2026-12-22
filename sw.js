@@ -1,17 +1,18 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "47";
+const CACHE_VERSION = CACHE_PREFIX + "48";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=47",
-  "style.css?v=47",
-  "prologue.js?v=47",
-  "game.js?v=47",
-  "pwa.js?v=47",
-  "manifest.webmanifest?v=47",
-  "assets/phaser.min.js?v=47",
+  "index.html?v=48",
+  "style.css?v=48",
+  "prologue.js?v=48",
+  "lesson.js?v=48",
+  "game.js?v=48",
+  "pwa.js?v=48",
+  "manifest.webmanifest?v=48",
+  "assets/phaser.min.js?v=48",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -196,13 +197,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=47")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=48")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|lesson\.js|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
