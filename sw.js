@@ -1,18 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "49";
+const CACHE_VERSION = CACHE_PREFIX + "50";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=49",
-  "style.css?v=49",
-  "prologue.js?v=49",
-  "lesson.js?v=49",
-  "game.js?v=49",
-  "pwa.js?v=49",
-  "manifest.webmanifest?v=49",
-  "assets/phaser.min.js?v=49",
+  "index.html?v=50",
+  "style.css?v=50",
+  "prologue.js?v=50",
+  "lesson.js?v=50",
+  "game.js?v=50",
+  "boss.js?v=50",
+  "pwa.js?v=50",
+  "manifest.webmanifest?v=50",
+  "assets/phaser.min.js?v=50",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -35,8 +36,8 @@ const PRECACHE = [
   "assets/hd42/hero-appraiser-m-idle.webp",
   "assets/hd42/hero-builder-f-idle.webp",
   "assets/hd42/hero-builder-m-idle.webp",
-  "assets/hd42/hero-mechanic-f-idle.webp",
-  "assets/hd42/hero-mechanic-m-idle.webp",
+  "assets/hd50/hero-mechanic-f-idle.webp",
+  "assets/hd50/hero-mechanic-m-idle.webp",
   "assets/hd14/ico-bat.webp",
   "assets/hd14/ico-mist.webp",
   "assets/hd14/ico-wolf.webp",
@@ -56,33 +57,33 @@ const PRECACHE = [
   "assets/hd12/wolf.webp",
   "assets/hd20/hero-appraiser-f-walk.webp",
   "assets/hd20/hero-appraiser-f-attack.webp",
-  "assets/hd20/hero-appraiser-f-hurt.webp",
+  "assets/hd50/hero-appraiser-f-hurt.webp",
   "assets/hd20/hero-appraiser-m-walk.webp",
   "assets/hd20/hero-appraiser-m-attack.webp",
-  "assets/hd20/hero-appraiser-m-hurt.webp",
+  "assets/hd50/hero-appraiser-m-hurt.webp",
   "assets/hd20/hero-builder-f-walk.webp",
   "assets/hd20/hero-builder-f-attack.webp",
-  "assets/hd20/hero-builder-f-hurt.webp",
+  "assets/hd50/hero-builder-f-hurt.webp",
   "assets/hd20/hero-builder-m-walk.webp",
   "assets/hd20/hero-builder-m-attack.webp",
-  "assets/hd20/hero-builder-m-hurt.webp",
+  "assets/hd50/hero-builder-m-hurt.webp",
   "assets/hd20/hero-mechanic-f-walk.webp",
   "assets/hd20/hero-mechanic-f-attack.webp",
-  "assets/hd20/hero-mechanic-f-hurt.webp",
+  "assets/hd50/hero-mechanic-f-hurt.webp",
   "assets/hd20/hero-mechanic-m-walk.webp",
   "assets/hd20/hero-mechanic-m-attack.webp",
-  "assets/hd20/hero-mechanic-m-hurt.webp",
+  "assets/hd50/hero-mechanic-m-hurt.webp",
   "assets/hd23/hero-builder-m-jump.webp",
   "assets/hd23/hero-builder-m-attack2.webp",
   "assets/hd23/hero-builder-f-jump.webp",
   "assets/hd23/hero-builder-f-attack2.webp",
-  "assets/hd23/hero-mechanic-m-jump.webp",
+  "assets/hd50/hero-mechanic-m-jump.webp",
   "assets/hd23/hero-mechanic-m-attack2.webp",
-  "assets/hd23/hero-mechanic-f-jump.webp",
+  "assets/hd50/hero-mechanic-f-jump.webp",
   "assets/hd23/hero-mechanic-f-attack2.webp",
-  "assets/hd23/hero-appraiser-m-jump.webp",
+  "assets/hd50/hero-appraiser-m-jump.webp",
   "assets/hd23/hero-appraiser-m-attack2.webp",
-  "assets/hd23/hero-appraiser-f-jump.webp",
+  "assets/hd50/hero-appraiser-f-jump.webp",
   "assets/hd23/hero-appraiser-f-attack2.webp",
   "assets/hd23/form-wolf-run.webp",
   "assets/hd23/form-bat-fly.webp",
@@ -120,37 +121,43 @@ const PRECACHE = [
 ];
 
 const OPTIONAL_PRECACHE = [
+  /* v50 信使姿勢與骷髏兵：缺圖時遊戲退回舊圖 */
+  "assets/hd50/boss-messenger-idle.webp",
+  "assets/hd50/boss-messenger-throw.webp",
+  "assets/hd50/boss-messenger-charge.webp",
+  "assets/hd50/boss-messenger-kneel.webp",
+  "assets/hd50/enemy-skeleton.webp",
   "assets/hd49/hero-appraiser-m-charge.webp",
   "assets/hd49/hero-appraiser-f-charge.webp",
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
-  "assets/hd42/wrench.webp",
+  "assets/hd50/wrench.webp",
   "assets/hd42/hero-builder-m-run.webp",
-  "assets/hd49/hero-builder-m-atk1.webp",
-  "assets/hd49/hero-builder-m-atk2.webp",
-  "assets/hd49/hero-builder-m-atk3.webp",
-  "assets/hd49/hero-builder-m-guard-v2.webp",
-  "assets/hd49/hero-builder-m-quake.webp",
+  "assets/hd50/hero-builder-m-atk1.webp",
+  "assets/hd50/hero-builder-m-atk2.webp",
+  "assets/hd50/hero-builder-m-atk3.webp",
+  "assets/hd50/hero-builder-m-guard.webp",
+  "assets/hd50/hero-builder-m-quake.webp",
   "assets/hd42/hero-builder-f-run.webp",
   "assets/hd49/hero-builder-f-atk1.webp",
   "assets/hd49/hero-builder-f-atk2.webp",
   "assets/hd49/hero-builder-f-atk3.webp",
-  "assets/hd49/hero-builder-f-guard.webp",
+  "assets/hd50/hero-builder-f-guard.webp",
   "assets/hd49/hero-builder-f-quake.webp",
   "assets/hd42/hero-mechanic-m-run.webp",
-  "assets/hd49/hero-mechanic-m-atk1.webp",
-  "assets/hd49/hero-mechanic-m-atk2.webp",
-  "assets/hd49/hero-mechanic-m-atk3.webp",
+  "assets/hd50/hero-mechanic-m-atk1.webp",
+  "assets/hd50/hero-mechanic-m-atk2.webp",
+  "assets/hd50/hero-mechanic-m-atk3.webp",
   "assets/hd49/hero-mechanic-f-run-v2.webp",
-  "assets/hd49/hero-mechanic-f-atk1.webp",
-  "assets/hd49/hero-mechanic-f-atk2.webp",
-  "assets/hd49/hero-mechanic-f-atk3.webp",
+  "assets/hd50/hero-mechanic-f-atk1.webp",
+  "assets/hd50/hero-mechanic-f-atk2.webp",
+  "assets/hd50/hero-mechanic-f-atk3.webp",
   "assets/hd49/hero-appraiser-m-atk1.webp",
   "assets/hd49/hero-appraiser-m-atk2.webp",
   "assets/hd49/hero-appraiser-m-atk3.webp",
   "assets/hd49/hero-appraiser-f-atk1.webp",
   "assets/hd49/hero-appraiser-f-atk2.webp",
   "assets/hd49/hero-appraiser-f-atk3.webp",
-  "assets/hd42/hero-appraiser-m-run.webp",
+  "assets/hd50/hero-appraiser-m-run.webp",
   "assets/hd49/hero-appraiser-f-run.webp"
 ];
 
@@ -199,13 +206,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=49")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=50")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|lesson\.js|game\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|lesson\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

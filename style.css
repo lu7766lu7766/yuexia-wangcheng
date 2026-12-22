@@ -2078,7 +2078,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
  max-width:min(90vw,28rem);touch-action:manipulation;border-radius:999px
 }
 #scr-game #doorEntry{
- top:35%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
+ top:36.5%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
  border:2px solid var(--gold2);letter-spacing:.03em;
  box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 16px rgba(243,210,122,.28)
 }
@@ -2286,4 +2286,122 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
   .ls-compare-grid,.ls-bucket-grid,.ls-match-grid,.ls-html-compare,.ls-sandbox-grid,.ls-stamp-guide{grid-template-columns:1fr}
   .ls-step-lbl{display:none}
   .ls-step.is-active .ls-step-lbl{display:inline}
+}
+
+/* ===== v50 一般探索提示約 6 秒淡出（練習、錯誤、教師提示不加此類別） ===== */
+.tutorial-msg.hint-faded{opacity:0!important;visibility:hidden;transition:opacity .8s ease,visibility 0s .8s}
+
+/* ===== v50 正式 Boss 戰：DOM 橫幅（字級一律 ≥14px） ===== */
+:root{--boss-css:50} /* game.js 開戰前檢查：舊快取樣式沒有這個標記就不顯示開戰鈕 */
+#btnBossBattle[hidden]{display:none}
+#btnBossBattle{display:block;margin:8px auto 0;min-height:44px;padding:6px 18px;font-size:16px;font-weight:800}
+#scr-game.boss-mode .game-top,#scr-game.boss-mode #doorEntry,#scr-game.boss-mode #battleResult{display:none!important}
+#scr-game.boss-mode.boss-quiz #domHud,#scr-game.boss-mode.boss-quiz .tf-row,
+#scr-game.boss-mode.boss-quiz #tDash,#scr-game.boss-mode.boss-quiz #tMagic,
+#scr-game.boss-mode.boss-quiz #tutorialMsg{visibility:hidden}
+#scr-game.boss-mode.boss-over #domHud{visibility:hidden}
+#scr-game.boss-mode .tutorial-msg{top:auto;bottom:calc(58px + env(safe-area-inset-bottom));left:50%}
+#bossUi{position:absolute;z-index:9;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ box-sizing:border-box;width:min(560px,calc(100% - 16px));padding:8px 12px;border-radius:12px;border:2px solid #c9a227;
+ background:rgba(9,11,34,.93);color:#fff4d6;font-size:15px;line-height:1.35;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5);
+ max-height:61%;overflow-y:auto;overscroll-behavior:contain} /* 不往下壓到答題卡片 */
+#bossUi[hidden],#bossUi [hidden]{display:none!important}
+#bossUi.is-wide{width:min(860px,calc(100% - 16px))}
+#bossUi .bf-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bossUi #bfTitle{color:#f3d27a;font-size:17px}
+#bossUi #bfStatus{font-size:14px;color:#cfe4ff}
+#bossUi .bf-ctrl{margin-left:auto;display:flex;gap:4px}
+#bossUi button{margin:0;min-height:36px;padding:3px 10px;font-size:14px;border-radius:8px}
+#bossUi p{margin:4px 0 0;font-size:15px;text-wrap:balance}
+#bossUi #bfText,#bossUi #bfFeedback{white-space:pre-line}
+#bossUi:not(.is-wide):not(.is-over) #bfText{word-break:keep-all;overflow-wrap:anywhere} /* 破盾說明只在標點後換行 */
+/* 第三階段的公告板預覽：框線標出大標題與段落，沒收尾的標籤看得出包住了什麼。 */
+#bossUi .bf-preview{display:flex;gap:6px;margin:4px 0 0;text-align:left}
+#bossUi .bf-preview code{flex:1 1 44%;min-width:0;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.45);color:#d9ecff;
+ font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+#bossUi .bf-page{flex:1 1 56%;min-width:0;padding:2px 8px;border-radius:8px;border:3px solid #c9a227;background:#f4ead2;
+ color:#241c13;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+#bossUi .bf-page h1,#bossUi .bf-page h2,#bossUi .bf-page p,#bossUi .bf-page li{margin:2px 0;padding:0 3px;color:inherit;
+ text-shadow:none;letter-spacing:0;text-wrap:wrap;line-height:inherit}
+#bossUi .bf-page h1,#bossUi .bf-page h2{font-size:1.5em;font-weight:900;outline:2px dashed #b0601a;outline-offset:-1px}
+#bossUi .bf-page p{font-size:inherit;outline:2px dashed #3f6cb0;outline-offset:-1px}
+#bossUi .bf-page h1::before,#bossUi .bf-page h2::before,#bossUi .bf-page p::before{font-size:14px;font-weight:400;margin-right:6px}
+#bossUi .bf-page h1::before,#bossUi .bf-page h2::before{content:"大標題";color:#8f4a0e}
+#bossUi .bf-page p::before{content:"段落";color:#2b5394}
+/* 明體的中文常沒有粗體字型：換黑體、細描邊加寬筆畫，再掛標籤，粗體停在哪裡一眼看得出。 */
+#bossUi .bf-page b,#bossUi .bf-page strong{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+ font-weight:900;-webkit-text-stroke:.4px currentColor;letter-spacing:.5px;background:rgba(122,59,143,.16);padding:0 3px}
+#bossUi .bf-page b::before,#bossUi .bf-page strong::before{content:"粗體";font-size:14px;font-weight:400;
+ color:#7a3b8f;margin-right:4px;-webkit-text-stroke:0}
+#bossUi ol,#bossUi ul{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+#bossUi #bfSlots li{min-width:104px;padding:2px 6px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
+#bossUi #bfRemain,#bossUi #bfPraise{margin-top:2px;font-size:14px;color:#cfe4ff}
+#bossUi #bfPraise{color:#c9f2bd}
+#bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:800}
+#bossUi #bfOptions li{padding:2px 8px;border-radius:6px;background:rgba(28,36,84,.9);font-size:14px}
+#bossUi #bfOptions b{color:#f3d27a}
+/* 選項裡的網址與標籤用等寬字：同字數就同寬，看長度猜不出答案，網址也好逐字比對。 */
+#bossUi #bfOptions{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
+#bossUi #bfFeedback{padding:4px 8px;border-radius:8px;background:rgba(68,42,16,.94);border:1px solid #f0a850;color:#ffebd0}
+#bossUi #bfHintOut{color:#ffe694;font-size:14px}
+#bossUi #bfConfirm{position:sticky;bottom:0;margin-top:5px;min-height:40px;padding:4px 20px;font-size:15px}
+#bossUi #bfConfirm:disabled{opacity:.55}
+/* 完成畫面：先讀說明，按鈕放最後。 */
+#bossUi.is-over{top:22%;display:flex;flex-direction:column;align-items:center}
+#bossUi.is-over .bf-head{display:contents}
+#bossUi.is-over .bf-ctrl{order:5;margin:8px 0 0;justify-content:center}
+#bossUi.is-over .bf-ctrl button{min-height:44px;padding:6px 20px;font-size:16px}
+@media(min-width:900px) and (min-height:600px){
+ #bossUi{font-size:18px;width:660px}
+ #bossUi.is-wide{width:min(940px,calc(100% - 32px))}
+ #bossUi p{font-size:18px}
+ #bossUi #bfTitle{font-size:21px}
+ #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfRemain,#bossUi #bfPraise,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
+ #bossUi #bfSlots li{min-width:134px}
+}
+@media(max-height:520px){
+ /* 破盾時左上角留給血條 */
+ #bossUi:not(.is-wide):not(.is-over){left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;width:min(520px,calc(100% - 264px))}
+ #bossUi{padding:4px 8px}
+ #bossUi p{margin-top:2px;font-size:14px}
+ #bossUi #bfTitle{font-size:15px}
+ #bossUi button{min-height:32px}
+ /* 破盾橫幅：夠寬時標題、血量與按鈕同一行；放不下就整組按鈕換到第二行（字不縮、按鈕不裁掉） */
+ #bossUi:not(.is-wide):not(.is-over) .bf-head{gap:2px 6px;white-space:nowrap}
+ #bossUi:not(.is-wide):not(.is-over) .bf-head button{padding:3px 7px;letter-spacing:0}
+ #bossUi:not(.is-wide):not(.is-over) .bf-ctrl{gap:3px}
+ #bossUi ol,#bossUi ul{margin-top:3px;gap:3px}
+ #bossUi #bfSlots li{min-width:92px}
+ #bossUi #bfConfirm{min-height:34px;margin-top:3px}
+ /* 完成畫面沒有卡片要讓：往上放、可以長高，說明與按鈕不用捲動 */
+ #bossUi.is-over{top:calc(6px + env(safe-area-inset-top));max-height:calc(100% - 12px)}
+ /* 公告板預覽在矮螢幕縮排版 */
+ #bossUi.is-wide{max-height:64%}
+ #bossUi .bf-preview{margin-top:2px}
+ #bossUi .bf-preview code{padding:2px 6px;line-height:1.25}
+ #bossUi .bf-page{padding:0 6px;line-height:1.1;border-width:2px;font-size:14px}
+ #bossUi .bf-page h1,#bossUi .bf-page h2,#bossUi .bf-page p{margin:1px 0}
+ #bossUi .bf-page h1,#bossUi .bf-page h2{font-size:1.3em}
+ #bossUi.has-preview #bfFeedback,#bossUi.has-preview #bfHintOut{margin-top:2px;line-height:1.25}
+ /* 錯因＋提示同時出現：提示取代次要內容（選項全文已在答錯時收起），再收一點留白，題目與按鈕不讓 */
+ #bossUi.is-crowded{padding-top:2px;padding-bottom:2px}
+ #bossUi.is-crowded #bfFeedback{padding-top:1px;padding-bottom:1px;line-height:1.25}
+ #bossUi.is-crowded #bfHintOut{line-height:1.2;margin-top:1px}
+ #bossUi.is-crowded #bfConfirm{min-height:32px;margin-top:2px}
+ #bossUi.is-crowded #bfText,#bossUi.is-crowded .bf-preview{margin-top:0}
+ #bossUi.is-crowded .bf-head button{min-height:28px}
+ #bossUi.is-crowded .bf-page h1,#bossUi.is-crowded .bf-page h2{font-size:1.2em}
+}
+/* 破盾橫幅讓開左上角血條：電腦寬螢幕的血條右緣約 354px，其餘約 250px。 */
+@media(min-height:521px) and (orientation:landscape){
+ #bossUi:not(.is-wide):not(.is-over){transform:none;left:max(258px,calc(50% - 280px));width:min(560px,calc(100% - 266px))}
+}
+@media(min-width:900px) and (min-height:600px) and (orientation:landscape){
+ #bossUi:not(.is-wide):not(.is-over){left:max(258px,calc(50% - 330px));width:min(660px,calc(100% - 266px))}
+}
+@media(min-width:900px) and (min-height:521px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
+ #bossUi:not(.is-wide):not(.is-over){left:max(362px,calc(50% - 280px));width:min(560px,calc(100% - 370px))}
+}
+@media(min-width:900px) and (min-height:600px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
+ #bossUi:not(.is-wide):not(.is-over){left:max(362px,calc(50% - 330px));width:min(660px,calc(100% - 370px))}
 }

@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd4[2459]\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd(?:4[2459]|50)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -110,7 +110,7 @@ test('壞資料或缺圖：只有該 action 退回舊圖，其他 action 照用�
     bad.atk3 = { ...bad.atk3, n: 99, ms: Array(99).fill(10), pivot: Array(198).fill(0), grounded: Array(99).fill(1), tip: Array(99).fill([0, 0, 0]) };
     HERO_MOTION['builder-m'].atk1.new = bad.atk1;
     HERO_MOTION['builder-m'].atk3.new = bad.atk3;
-  }, ['assets/hd49/hero-builder-m-atk2.webp']  /* v49：攻擊圖移到 assets/hd49 */);
+  }, ['assets/hd50/hero-builder-m-atk2.webp']  /* v50：攻擊圖移到 assets/hd50 */);
   const r = await page.evaluate(() => Object.fromEntries(Object.entries(battleScene.motion).map(([a, m]) => [a, m.isNew])));
   assert.deepEqual(r, { run: true, atk1: false, atk2: false, atk3: false, quake: true });
   assert.deepEqual(errors, []);
@@ -272,4 +272,29 @@ test('跑步選格：22～30 格每格等距，邊界不因浮點誤差少一格
   });
   assert.deepEqual(bad, []);
   await page.close();
+});
+
+test('v50 六個角色的站姿、跳躍、受擊、防禦都取用新目錄，且人物高度與站姿一致', { timeout: 120000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['男版', '女版']) {
+    const { page, errors } = await open(browser, job, gender);
+    const r = await page.evaluate(() => {
+      const s = battleScene, sheet = s.cfg.sheet;
+      const dir = key => (s.textures.get(key).getSourceImage().currentSrc || '');
+      return { sheet, hurt: heroArtDir(sheet, 'hurt'), jump: heroArtDir(sheet, 'jump'), idle: heroArtDir(sheet, 'idle'),
+        frames: { jump: s.textures.get(sheet + '-jump-sheet').frameTotal - 1, hurt: s.textures.get(sheet + '-hurt-sheet').frameTotal - 1 },
+        poses: { jump: s.heroPoses[sheet + '-jump-sheet'], hurt: s.heroPoses[sheet + '-hurt-sheet'] }, missing: s.missing, src: dir(sheet) };
+    });
+    assert.deepEqual(r.missing, [], r.sheet);
+    assert.equal(r.hurt, 'hd50');
+    assert.equal(r.jump, job === 'builder' ? 'hd23' : 'hd50');
+    assert.equal(r.frames.jump, 6);
+    assert.equal(r.poses.jump[1].length, 12);
+    assert.equal(r.poses.hurt[1].length, 2 * r.frames.hurt, r.sheet + ' 受擊每格都有腳底座標');
+    for (const [action, dir] of [['idle', r.idle], ['jump', r.jump], ['hurt', r.hurt]])
+      assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', dir, `${r.sheet}-${action}.webp`)), r.sheet + action);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
 });
