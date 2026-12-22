@@ -2580,7 +2580,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.textures.exists("form-"+form+"-sheet"))
         loadImg("raw-form-"+form,"assets/hd23/form-"+["wolf-run","bat-fly","mist-drift"][i]+".webp");
     });
-    loadImg("skeleton", "assets/hd12/enemy-gargoyle.webp");
+    loadImg("skeleton", "assets/hd50/enemy-skeleton.webp");
+    /* 信使新姿勢只給 Boss 戰場（離場在 create 的 shutdown 釋放） */
+    if(this.cfg.mode==="boss")for(const n of BOSS_ART.names){
+      const key="boss-"+n+"-v50";
+      if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
+    }
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
       loadImg(k, "assets/hd12/" + k + ".webp"));
@@ -2649,6 +2654,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* v21 單張圖程序化多幀：怪物/Boss/變身形態以位移/縮放/傾斜/透明度做走動、拍翅、漂移、受擊幀；
      依顯示高度上限（約1.75倍）等比高品質縮繪並共用同源同參數貼圖，降低記憶體與初次進城卡頓 */
+  usesGargoyleArt(key){
+    return this.textures.exists(key)&&this.textures.exists("enemy-gargoyle")
+      &&this.textures.get(key).getSourceImage()===this.textures.get("enemy-gargoyle").getSourceImage();
+  }
   makeMotionSheet(srcKey,outKey,frames,mode,maxH){
     if(this.textures.exists(outKey))return outKey;
     if(!this.textures.exists(srcKey))return srcKey;
@@ -2660,11 +2669,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const sc=cap>0&&sh>cap?cap/sh:1;
     const fw=Math.max(1,Math.round(sw*sc)),fh=Math.max(1,Math.round(sh*sc));
     const cache=this.textures._motionCache||(this.textures._motionCache={});
-    const srcId=img.tagName==="IMG"&&(srcKey==="skeleton"||srcKey==="enemy-gargoyle")?"hd12:enemy-gargoyle":srcKey;
+    const srcId=img.tagName==="IMG"&&(srcKey==="enemy-gargoyle"||srcKey==="skeleton"&&this.usesGargoyleArt(srcKey))?"hd12:enemy-gargoyle":srcKey;
+    /* 腳底軸動作左右要留白（各動作格寬一致，碰撞框才不會換格時移位） */
+    const foot=mode.startsWith("foot-"),pad=foot?Math.round(fw*.25):0,cw=fw+pad*2;
     const sig=`${srcId}:${sx0},${sy0},${sw}x${sh}|${frames}|${mode}|${fw}x${fh}`;
     if(cache[sig]&&this.textures.exists(cache[sig]))return cache[sig];
     const c=document.createElement("canvas");
-    c.width=fw*frames;c.height=fh;const x=c.getContext("2d");
+    c.width=cw*frames;c.height=fh;const x=c.getContext("2d");
     x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
     for(let i=0;i<frames;i++){const t=i/Math.max(1,frames-1),ph=i/frames*Math.PI*2;
       let dx=0,dy=0,sx=1,sy=1,rot=0,alpha=1;
@@ -2675,10 +2686,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else if(mode==="hurt"){dx=-Math.sin(t*Math.PI)*fw*.06;rot=-Math.sin(t*Math.PI)*.14;alpha=1-Math.sin(t*Math.PI)*.25}
       else if(mode==="die"){dy=t*fh*.16;rot=t*.5;alpha=1-t*.75}
       else if(mode==="mist"){dx=Math.sin(ph)*fw*.04;dy=Math.cos(ph)*fh*.035;sx=1+Math.sin(ph)*.10;sy=1+Math.cos(ph)*.07;alpha=.72+Math.sin(ph)*.2}
-      x.save();x.beginPath();x.rect(i*fw,0,fw,fh);x.clip();
-      x.globalAlpha=alpha;x.translate(i*fw+fw/2+dx,fh/2+dy);x.rotate(rot);x.scale(sx,sy);
-      x.drawImage(img,sx0,sy0,sw,sh,-fw/2,-fh/2,fw,fh);x.restore()}
-    this.textures.addSpriteSheet(outKey,c,{frameWidth:fw,frameHeight:fh});
+      else if(mode==="foot-walk"){rot=Math.sin(ph)*.06;sy=1-Math.abs(Math.sin(ph))*.035;dx=Math.sin(ph)*fw*.02}
+      else if(mode==="foot-attack"){ /* 面向左：先後仰舉劍，再向左壓上劈出，收回 */
+        const back=t<.4?Math.sin(t/.4*Math.PI/2):0,hit=t<.4?0:Math.sin((t-.4)/.6*Math.PI);
+        rot=back*.14-hit*.2;dx=back*fw*.05-hit*fw*.14;sy=1-hit*.04}
+      else if(mode==="foot-hurt"){rot=Math.sin(t*Math.PI)*.16;dx=Math.sin(t*Math.PI)*fw*.05;alpha=1-Math.sin(t*Math.PI)*.25}
+      else if(mode==="foot-die"){rot=t*.7;sy=1-t*.45;alpha=1-t*.75}
+      x.save();x.beginPath();x.rect(i*cw,0,cw,fh);x.clip();
+      x.globalAlpha=alpha;x.translate(i*cw+cw/2+dx,(foot?fh:fh/2)+dy);x.rotate(rot);x.scale(sx,sy);
+      x.drawImage(img,sx0,sy0,sw,sh,-fw/2,foot?-fh:-fh/2,fw,fh);x.restore()}
+    this.textures.addSpriteSheet(outKey,c,{frameWidth:cw,frameHeight:fh});
     cache[sig]=outKey;
     return outKey}
   /* v23 strip 切幀：幀寬=圖寬/幀數動態讀，圖高=幀高；缺圖回傳 null 走 fallback */
@@ -2812,6 +2829,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.anims.create({key,frames:this.anims.generateFrameNumbers(sheet,{start:0,end:Math.max(0,n-1)}),frameRate:rate,repeat:repeat===undefined?-1:repeat})}}
   create() {
     battleScene = this;
+    /* 戰場素材還在載就離場：那次重開會被載入中的場景忽略，這裡改建長廊 */
+    if(this.cfg.mode==="boss"&&!bossArenaOn)this.cfg=sceneData("explore");
     /* 場景物件會重用：每次建立都重設模式專屬的東西 */
     this.mode=this.cfg.mode||"explore";
     const arena=this.mode==="boss";
@@ -2847,6 +2866,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers(sheet,{start,end}),frameRate:rate,repeat});
       }
     }
+    /* 骷髏圖缺檔時照舊借用石像鬼，不退成方塊 */
+    if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
+      this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
     this.ensureSheet("skeleton", 15, 96, FB.skeleton);
     this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("wolf", 6, 96, FB.wolf);
@@ -2860,9 +2882,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mobSheets={};
     [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
       this.mobSheets[pre]={};
+      /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
+      const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
       [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
-        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,md,maxH);
+        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,foot?"foot-"+act:md,maxH);
         this.mobSheets[pre][act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)})});
+    /* Boss 戰場的真姿勢：四張齊全才登記；離場把貼圖與動畫一起放掉。 */
+    const keys=typeof BOSS_ART!=="undefined"?BOSS_ART.names.map(n=>"boss-"+n+"-v50"):[];
+    if(!arena)keys.forEach(k=>this.dropTexture(k));
+    else{
+      if(keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5))
+        keys.forEach((k,i)=>this.motionAnim(k,k,[5,8,8,7][i],i?0:-1));
+      this.events.once("shutdown",()=>keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)}));
+    }
     this.bossSheets={};
     [["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
       const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);

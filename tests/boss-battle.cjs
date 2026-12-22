@@ -187,7 +187,8 @@ async function enterBoss(page) {
 }
 
 async function bossReady(page) {
-  await page.waitForFunction(() => battleScene.mode === 'boss' && battleScene.bossFight &&
+  /* 戰場要載自己的圖：載入中場景還沒建立 */
+  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight &&
     battleScene.hero.body.blocked.down && battleScene.kbReady && !document.querySelector('#bossUi').hidden);
   await page.evaluate(() => T.pause());
 }
@@ -196,7 +197,7 @@ async function bossReady(page) {
 async function leave(page, action = () => quitBossArena()) {
   await page.evaluate(() => T.wake());
   await page.evaluate(action);
-  await page.waitForFunction(() => battleScene.mode === 'explore' && battleScene.sys.isActive() &&
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.sys.isActive() &&
     battleScene.hero.body.blocked.down && battleScene.kbReady);
 }
 
@@ -299,13 +300,13 @@ test('真實按鍵完整通關第一階段：過追問才扣 30，不動座號 E
   assert.ok(await page.locator('#bossUi').isHidden());
   /* 再開戰：第一階段已封印，從第二階段破盾打起，不再扣血 */
   await page.locator('#btnBossBattle').click();
-  await page.waitForFunction(() => battleScene.mode === 'boss' && battleScene.bossFight?.phase === 'break' &&
+  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight?.phase === 'break' &&
     !$('bossUi').hidden);
   assert.equal(await page.evaluate(() => battleScene.bossFight.stage), 1);
   assert.match(await page.locator('#bfTitle').textContent(), /第二階段/);
   assert.deepEqual(await formal(page), { boss: 70, stages: [0] });
   await page.locator('#bfLeave').click();
-  await page.waitForFunction(() => battleScene.mode === 'explore' && battleScene.hero.body.blocked.down);
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero.body.blocked.down);
   await page.evaluate(() => T.wake());
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1500) < 2);
   assert.deepEqual(errors, []);
@@ -556,7 +557,7 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   const { page, errors } = await open(t);
   await start(page);
   const corridor = async (x = 1500) => {
-    await page.waitForFunction(() => battleScene.mode === 'explore' && battleScene.sys.isActive() &&
+    await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.sys.isActive() &&
       battleScene.hero.body.blocked.down && battleScene.kbReady);
     await page.evaluate(() => window.T && T.wake());
     /* 長廊本來就有怪，先開無敵才不會被怪推走 */
@@ -658,7 +659,7 @@ test('獎勵戰不影響正式血量；平靜模式與無 Phaser 只有黑板', 
   const { page, errors } = await open(t);
   await start(page);
   await page.evaluate(() => startBattle('', ''));
-  await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down);
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down);
   const bonus = await page.evaluate(async () => {
     const s = battleScene;
     s.invulnUntil = Infinity;
@@ -1371,7 +1372,7 @@ test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題�
   assert.equal(await tweens(), 0, '離場後');
 
   await page.evaluate(() => startBattle('', ''));
-  await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {
     const s = battleScene;
     s.invulnUntil = 0; s.hp = s.maxhp = 9999;
@@ -1413,7 +1414,7 @@ test('獎勵戰的信朝主角飛過去：左右兩側都追得到，且不受�
   const { page, errors } = await open(t);
   await start(page);
   await page.evaluate(() => startBattle('', ''));
-  await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
   for (const offset of [-320, 160]) {
     await page.evaluate(offset => {
       const s = battleScene;
@@ -1879,7 +1880,7 @@ test('第二、三階段中斷：倒下、離場、返回黑板、切平靜模�
   assert.equal(await page.evaluate(() => T.f.stage), 2);
   /* HTML 組到一半切平靜模式 */
   await page.evaluate(async () => { await T.toAnswer(); await T.fill(['<h1>雲城公告']); T.wake(); toggleCalm(); });
-  await page.waitForFunction(() => battleScene.mode === 'explore');
+  await page.waitForFunction(() => battleScene?.mode === 'explore');
   await page.evaluate(() => { toggleCalm(); closeTools(); });
   await quiet();
   /* 封印收尾演出中離場（燈與公告板的延遲事件） */
@@ -2398,3 +2399,175 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true], [667
     assert.deepEqual(errors, []);
   });
 }
+
+/* ---------- v50 信使四姿勢與骷髏兵 ---------- */
+/* 碰撞框相對信使的位置大小（和舊圖相同：-38,-26,76,150），以及新圖的腳底與站高。 */
+const geometry = page => page.evaluate(() => {
+  const b = battleScene.boss;
+  b.body.updateFromGameObject();
+  return { body: [b.body.x - b.x, b.body.y - b.y, b.body.width, b.body.height].map(v => Math.round(v * 10) / 10),
+    feet: Math.round((b.y + (488 - b.originY * 512) * b.scaleY) * 10) / 10,
+    stature: Math.round(442 * b.scaleY * 10) / 10, angle: b.angle };
+});
+/* 推進到 done 為止，逐格記下貼圖與畫格、碰撞框、腳底。 */
+const film = (page, begin, done) => page.evaluate(([begin, done]) => {
+  const f = T.f, b = battleScene.boss, shots = [];
+  eval(begin);
+  for (let i = 0; i < 600 && !eval(done); i++) {
+    T.step();
+    b.body.updateFromGameObject();
+    shots.push({ key: b.texture.key, frame: +b.frame.name, letters: f.letters().length, flip: b.flipX, stage: f.attack?.stage || f.phase,
+      body: [b.body.x - b.x, b.body.y - b.y, b.body.width, b.body.height].map(v => Math.round(v)).join(),
+      feet: Math.round(b.y + (488 - b.originY * 512) * b.scaleY), angle: b.angle });
+  }
+  return shots;
+}, [begin, done]);
+const cuts = shots => shots.map(s => s.key.replace(/^boss-|-v50$/g, '') + s.frame).filter((x, i, a) => x !== a[i - 1]);
+const artKeys = ['idle', 'throw', 'charge', 'kneel'].map(n => 'boss-' + n + '-v50');
+const loadedArt = page => page.evaluate(keys => ({ textures: keys.filter(k => phaserGame.textures.exists(k)),
+  anims: keys.filter(k => phaserGame.anims.exists(k)) }), artKeys);
+const textureMB = page => page.evaluate(() => Object.values(phaserGame.textures.list)
+  .reduce((sum, t) => sum + t.source.reduce((a, s) => a + s.width * s.height * 4 / 1048576, 0), 0));
+
+test('信使四姿勢：出手格對齊信件、衝鋒四格、跪地停末格；腳底貼地、碰撞框與舊圖相同；只在戰場載入、離場釋放', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  assert.deepEqual(await loadedArt(page), { textures: [], anims: [] }, '長廊不載');
+  await enterBoss(page);
+  assert.deepEqual(await loadedArt(page), { textures: artKeys, anims: artKeys });
+  assert.ok(await textureMB(page) < 210, '貼圖 ' + await textureMB(page));
+  await page.evaluate(() => { battleScene.invulnUntil = Infinity; T.stand(150); });
+  const check = (shots, label) => {
+    assert.deepEqual([...new Set(shots.map(s => s.body))], ['-38,-26,76,150'], label + ' 碰撞框');
+    assert.ok(shots.every(s => Math.abs(s.feet - 470) <= 1), label + ' 腳底 ' + [...new Set(shots.map(s => s.feet))]);
+    assert.ok(shots.every(s => s.angle === 0), label + ' 不傾斜');
+  };
+  const g = await geometry(page);
+  assert.deepEqual([g.body, g.feet, g.stature], [[-38, -26, 76, 150], 470, 248]);
+  const idle = await film(page, 'f.clearAttack(); f.attack.until = Infinity', 'shots.length >= 90');
+  assert.deepEqual([...new Set(cuts(idle))].sort(), ['idle0', 'idle1', 'idle2', 'idle3'], '待機循環');
+  check(idle, '待機');
+  for (const x of [150, 1100]) { /* 兩個方向 */
+    await page.evaluate(x => { T.stand(x); T.f.clearLetters(); T.f.boss.x = 585; T.f.home.x = 585; }, x);
+    const letter = await film(page, "f.clearAttack(); f.nextAttack = 'letter'; f.attack.until = 0", "shots.length > 5 && f.attack.type === 'rest'");
+    assert.deepEqual(cuts(letter).slice(0, 4), ['throw0', 'throw1', 'throw2', 'throw3'], '投信 ' + cuts(letter));
+    const first = letter.find(s => s.letters > 0);
+    assert.equal(first.key + first.frame, 'boss-throw-v502', '信件出手那一格是甩出格');
+    assert.ok(letter.slice(0, letter.indexOf(first)).every(s => s.key !== 'boss-throw-v50' || s.frame < 2), '出手前只抽信與蓄力');
+    assert.ok(letter.filter(s => s.stage === 'wind').every(s => s.flip === x > 585), '面向主角');
+    check(letter, '投信');
+    await page.evaluate(x => { T.stand(x); T.f.clearLetters(); T.f.boss.x = 585; T.f.home.x = 585; }, x);
+    const charge = await film(page, "f.clearAttack(); f.nextAttack = 'charge'; f.attack.until = 0", "shots.length > 5 && f.attack.type === 'rest'");
+    assert.deepEqual(cuts(charge).slice(0, 4), ['charge0', 'charge1', 'charge2', 'charge3'], '衝鋒 ' + cuts(charge));
+    for (const [stage, frames] of [['wind', [0, 1]], ['dash', [2]], ['stun', [3]]])
+      assert.deepEqual([...new Set(charge.filter(s => s.stage === stage && s.key === 'boss-charge-v50').map(s => s.frame))], frames, stage);
+    assert.equal(charge.at(-1).key, 'boss-idle-v50');
+    check(charge, '衝鋒');
+  }
+  /* 出招被打斷回待機 */
+  await film(page, "f.clearAttack(); f.nextAttack = 'charge'; f.attack.until = 0", 'shots.length >= 10');
+  assert.equal(await page.evaluate(() => { T.f.clearAttack(); return battleScene.boss.texture.key; }), 'boss-idle-v50');
+  /* 破盾：跪下後整段答題停在末格 */
+  const kneel = await film(page, 'T.shatter()', 'shots.length >= 200');
+  assert.deepEqual(cuts(kneel), ['kneel0', 'kneel1', 'kneel2', 'kneel3'], '破盾跪地不重播');
+  assert.equal(kneel.at(-1).stage, 'answer');
+  check(kneel, '破盾');
+  /* 重創從後仰重演一次，最後停在低頭 */
+  const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "shots.length >= 200");
+  assert.deepEqual(cuts(heavy), ['kneel0', 'kneel1', 'kneel2', 'kneel3'], '重創');
+  assert.equal(heavy.at(-1).stage, 'done');
+  check(heavy, '重創與封印');
+  await leave(page);
+  assert.deepEqual(await loadedArt(page), { textures: [], anims: [] }, '離場釋放');
+  /* 再開一局：重新載入、再次釋放 */
+  await page.evaluate(() => { S.boss = 100; S.bossStages = []; });
+  await enterBoss(page);
+  assert.deepEqual(await loadedArt(page), { textures: artKeys, anims: artKeys });
+  assert.equal((await geometry(page)).feet, 470);
+  await leave(page);
+  assert.deepEqual(errors, []);
+});
+
+test('信使新圖缺一張：整組退回舊圖，招式照打、碰撞框相同', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t, { block: ['assets/hd50/boss-messenger-charge.webp'] });
+  await start(page);
+  await enterBoss(page);
+  await page.evaluate(() => { battleScene.invulnUntil = Infinity; T.stand(150); });
+  const body = () => page.evaluate(() => { const b = battleScene.boss; b.body.updateFromGameObject();
+    return [b.body.x - b.x, b.body.y - b.y, b.body.width, b.body.height].map(v => Math.round(v)); });
+  assert.deepEqual(await body(), [-38, -26, 76, 150]);
+  for (const type of ['letter', 'charge']) {
+    const shots = await film(page, `f.clearAttack(); f.nextAttack = '${type}'; f.attack.until = 0`, "shots.length > 5 && f.attack.type === 'rest'");
+    assert.ok(shots.every(s => /^boss-\w+-motion$/.test(s.key)), type + ' ' + [...new Set(shots.map(s => s.key))]);
+  }
+  const shots = await film(page, 'T.shatter()', 'shots.length >= 100');
+  assert.equal(shots.at(-1).stage, 'answer');
+  assert.ok(shots.every(s => /^boss-\w+-motion$/.test(s.key)));
+  await leave(page);
+  assert.deepEqual(errors, []);
+});
+
+/* 每張骷髏動作圖逐格量最低與左右邊的不透明像素 */
+const skeletonCells = page => page.evaluate(() => {
+  const out = {};
+  for (const act of ['walk', 'attack', 'hurt']) {
+    const tex = battleScene.textures.get(battleScene.mobSheets.sk[act]), c = tex.getSourceImage(), g = c.getContext('2d');
+    out[act] = Object.values(tex.frames).filter(f => f.name !== '__BASE').map(f => {
+      const d = g.getImageData(f.cutX, f.cutY, f.cutWidth, f.cutHeight).data;
+      let low = 0, edge = 0;
+      for (let y = 0; y < f.cutHeight; y++) for (let x = 0; x < f.cutWidth; x++) if (d[(y * f.cutWidth + x) * 4 + 3] > 128) {
+        low = Math.max(low, y); if (x === 0 || x === f.cutWidth - 1) edge++;
+      }
+      return { gap: f.cutHeight - 1 - low, edge };
+    });
+  }
+  return out;
+});
+
+for (const missing of [false, true]) {
+  test(missing ? '骷髏新圖缺檔：借用石像鬼舊圖，照常走動' : '骷髏兵用新圖：高度 128、腳底貼地、走路與攻擊不切邊；石像鬼不變', { timeout: 300000 }, async t => {
+    const { page, errors } = await open(t, { block: missing ? ['assets/hd50/enemy-skeleton.webp'] : [] });
+    await start(page);
+    await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.getData('pre') === 'sk' && m.body.blocked.down || m.getData('pre') === 'sk'));
+    await page.waitForTimeout(1500);
+    const info = await page.evaluate(() => {
+      const s = battleScene, mobs = s.mobs.getChildren();
+      const src = k => s.textures.get(k).getSourceImage();
+      const sk = mobs.find(m => m.getData('pre') === 'sk'), gargoyle = mobs.find(m => m.getData('pre') === 'gargoyle');
+      sk.body.updateFromGameObject();
+      return { size: [src('skeleton').width, src('skeleton').height], shared: src('skeleton') === src('enemy-gargoyle'),
+        same: s.mobSheets.sk.walk === s.mobSheets.gargoyle.walk, height: sk.displayHeight,
+        body: [sk.body.width, sk.body.height, sk.body.center.x - sk.x, sk.body.bottom - (sk.y + sk.displayHeight / 2)].map(v => Math.round(v)),
+        floor: Math.round(sk.y + sk.displayHeight / 2 - GROUND_Y), gargoyle: gargoyle && [gargoyle.displayHeight, gargoyle.frame.width] };
+    });
+    assert.equal(info.height, 128);
+    assert.deepEqual(info.body, [46, 80, 0, 0]);
+    assert.ok(Math.abs(info.floor) <= 2, '腳底 ' + info.floor);
+    if (missing) assert.ok(info.shared);
+    else {
+      assert.deepEqual([info.size, info.shared, info.same], [[410, 700], false, false]);
+      for (const [act, frames] of Object.entries(await skeletonCells(page))) {
+        assert.equal(frames.length, 6, act);
+        assert.ok(frames.every(f => f.gap <= 3), act + ' 腳底 ' + JSON.stringify(frames));
+        assert.ok(frames.every(f => !f.edge), act + ' 切邊 ' + JSON.stringify(frames));
+      }
+    }
+    assert.ok(await textureMB(page) < 210);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('戰場新圖還沒載完就離場或回黑板：不會跳回戰場，圖不留下', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await page.route('**/assets/hd50/boss-*', async route => { await new Promise(r => setTimeout(r, 600)); await route.fallback(); });
+  for (const action of ['quitBossArena()', 'returnBossToBoard()']) {
+    await page.evaluate(() => { T.wake(); showBoss(); });
+    await page.locator('#btnBossBattle').click();
+    assert.ok(await page.evaluate(action => { const loading = phaserGame.scene.getScene('Explore').load.isLoading(); eval(action); return loading; }, action), '趁載入中離開');
+    await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body);
+    assert.deepEqual(await page.evaluate(() => [bossArenaOn, $('bossUi').hidden, $('scr-game').classList.contains('boss-mode')]), [false, true, false], action);
+    assert.deepEqual(await loadedArt(page), { textures: [], anims: [] });
+  }
+  assert.deepEqual(errors, []);
+});

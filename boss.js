@@ -16,6 +16,9 @@ const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,shieldIcd:380,opening:800,minR
 const BOSS_STAGE={num:["一","二","三"],why:["實戰封印第一階段：六步旅程與情境追問完成",
   "實戰封印第二階段：故障診斷與情境題完成","實戰封印第三階段：HTML 公告板修復完成"]};
 /* 信使四種姿勢的切換點。新美術到位後登記同名動畫鍵即可；缺圖時退回現有動畫。 */
+/* 信使新姿勢圖（assets/hd50）：4 格一列、單格 512、腳底 y=488、中心 x=256、站高約 442、面向左。
+   只在 Boss 戰場載入；四張缺任何一張就整組退回舊圖。 */
+const BOSS_ART={names:["idle","throw","charge","kneel"],cell:512,feet:488,stature:442,height:248};
 const BOSS_POSES={idle:["boss-idle-v50","boss-idle"],throw:["boss-throw-v50","boss-attack"],
   charge:["boss-charge-v50","boss-attack"],kneel:["boss-kneel-v50","boss-hurt"]};
 
@@ -93,6 +96,7 @@ class BossFight{
     this.boss=scene.boss;
     this.boss.setPosition(BOSS_ARENA.bossX,BOSS_ARENA.bossY);
     this.baseScale={x:this.boss.scaleX,y:this.boss.scaleY};
+    this.art=BOSS_ART.names.every(n=>scene.anims.exists("boss-"+n+"-v50"));
     this.home={x:BOSS_ARENA.bossX};
     scene.bossShadow.x=this.boss.x;
     this.buildArena();
@@ -102,7 +106,7 @@ class BossFight{
     this.capsule=scene.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#fff4d6",
       padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(12.6).setVisible(false);
     if(this.stage<0)this.enterBoard();
-    else{this.attack={type:"rest",until:scene.time.now+BOSS_RULE.opening}}
+    else{this.pose("idle");this.attack={type:"rest",until:scene.time.now+BOSS_RULE.opening}}
     this.render();
   }
   /* 第一個未完成的階段（黑板或教師結算做過的跳過）；全部完成回 -1。 */
@@ -128,10 +132,29 @@ class BossFight{
     this.home.x=BOSS_ARENA.bossX;
     this.attack={type:"rest",until:this.s.time.now+BOSS_RULE.opening};
   }
-  pose(name){
-    const key=BOSS_POSES[name].find(k=>this.s.anims.exists(k));
-    if(key)this.boss.play(key,true);
+  /* 跪地停在末格，重複呼叫不從頭演（restart 才重演）。投信、衝鋒由出招進度逐格指定。 */
+  pose(name,restart){
+    const key=BOSS_POSES[name].find(k=>this.s.anims.exists(k)),b=this.boss;
+    if(!key)return;
+    if(restart||!(key==="boss-kneel-v50"&&b.anims.currentAnim?.key===key))b.play(key,!restart);
+    if(name==="throw"||name==="charge")this.frame(name,0);
+    this.ground();
   }
+  frame(name,i){
+    if(!this.art)return;
+    this.boss.anims.stop();this.boss.setTexture("boss-"+name+"-v50",i);this.ground();
+  }
+  /* 物理錨點與畫面分開：碰撞框只跟著 boss.x／y（位置、大小和舊圖相同），
+     新圖靠原點把腳底固定在地面，浮動、衝刺、答題移位都不浮不沉。 */
+  ground(){
+    if(!this.art)return;
+    const b=this.boss,k=BOSS_ART.height/BOSS_ART.stature;
+    b.setScale(k).setOrigin(.5,(BOSS_ART.feet-(GROUND_Y-b.y)/k)/BOSS_ART.cell);
+    b.body.setSize(76/k,150/k,false);
+    b.body.setOffset(b.displayOriginX-38/k,b.displayOriginY-26/k);
+  }
+  /* 舊圖靠傾斜、壓扁裝動作；新圖有真姿勢，保持直立。 */
+  tilt(deg){this.boss.setAngle(this.art?0:deg)}
   get answering(){return this.phase==="answer"||this.phase==="followup"||this.phase==="wrong"}
   /* 破盾演出到答題結束：職技、魔法、變身一律不收 */
   get locked(){return this.phase==="shatter"||this.answering}
@@ -189,6 +212,9 @@ class BossFight{
     this.attack={type:"rest",until:this.s.time.now+BOSS_RULE.rest};
     this.fx.clear();this.warn.setVisible(false);
     this.boss.setScale(this.baseScale.x,this.baseScale.y).setAngle(0);
+    const key=this.boss.anims.currentAnim?.key; /* 出招中斷：不停在出招格 */
+    if(this.art&&(key==="boss-throw-v50"||key==="boss-charge-v50"))this.pose("idle");
+    this.ground();
   }
   clearLetters(){
     for(const l of [...this.s.letters.getChildren()])this.s.destroyLetter(l);
@@ -310,16 +336,18 @@ class BossFight{
           fx.clear();this.warn.setVisible(false);
           this.throwLetter(from,ang,a.low);this.seen.add("letter");
           a.stage="recover";a.start=time;
-          this.pose("idle");
-        }
-      }else if(age>=500)this.clearAttack();
+          if(this.art)this.frame("throw",2);else this.pose("idle"); /* 甩出格＝信件出手 */
+        }else this.frame("throw",locked?1:0); /* 抽信→蓄力（鎖定瞄準時拉臂） */
+      }else if(age>=500){this.pose("idle");this.clearAttack()}
+      else if(age>=180)this.frame("throw",3);
       return;
     }
     const low=GROUND_Y-100;
     if(a.stage==="wind"){
       const p=Math.min(1,age/250);
       b.y+=(low-b.y)*Math.min(1,dt/90);
-      b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
+      if(this.art)this.frame("charge",age<BOSS_RULE.chargeWind-220?0:1); /* 蓄力→起步 */
+      else b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
       const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad,pulse=.3+.25*Math.abs(Math.sin(age/90));
       fx.clear();
       fx.fillStyle(0xff2d45,pulse);fx.fillRect(Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+6);
@@ -328,7 +356,7 @@ class BossFight{
         fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
       this.warn.setText("衝撞！跳開或上平台").setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-138).setVisible(true);
       if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.seen.add("charge");
-        this.warn.setVisible(false);fx.clear()}
+        this.warn.setVisible(false);fx.clear();this.frame("charge",2)}
     }else if(a.stage==="dash"){
       const wall=this.wall(a.dir);
       b.x+=a.dir*BOSS_RULE.chargeSpeed*dt/1000;b.y=low;
@@ -336,11 +364,11 @@ class BossFight{
       /* 判定高度等於紅光帶：腳高過光帶（含輕點小跳）或站在浮台上就不會中。 */
       if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-BOSS_RULE.chargeHigh){a.hit=true;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40)}
       if((b.x-wall)*a.dir>=0){
-        b.x=wall;a.stage="stun";a.start=time;this.home.x=wall;
+        b.x=wall;a.stage="stun";a.start=time;this.home.x=wall;this.frame("charge",3);
         s.fxShake(200,.007);s.fxDust(wall+a.dir*40,GROUND_Y,1.6,.8);playSfx("land",{hard:true});
       }
     }else{
-      b.setAngle(Math.sin(time/45)*5);
+      this.frame("charge",3);this.tilt(Math.sin(time/45)*5);
       this.warn.setText("✶ 撞暈了 ✶").setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-138).setVisible(true);
       if(age>=BOSS_RULE.stun){this.pose("idle");this.clearAttack()}
     }
@@ -371,7 +399,7 @@ class BossFight{
   quietBoss(){
     this.clearAttack();this.attack=null;this.clearLetters();this.shieldFx.clear();
     this.boss.body.enable=false;
-    this.pose("idle");
+    this.pose(this.art?"kneel":"idle");
     this.boss.anims.timeScale=.4;
     this.boss.setTint(0x8fa0d8).setFlipX(false).setDepth(7); /* 退到卡片後面 */
   }
@@ -724,7 +752,7 @@ class BossFight{
     const got=(S.moonShards||0)-before; /* 碎片獎勵寫進結算面板，戰鬥中不另外跳字 */
     this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
     this.lightBoard();
-    b.anims.timeScale=1;b.clearTint();this.pose("kneel");
+    b.anims.timeScale=1;b.clearTint();this.pose("kneel",true);
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);
     if(this.nextStage()<0)this.finale();else s.fxPillar(585,1.3);
     const hit=s.floatText(830,330,"重創！-"+BOSS_PHASE_DMG[stage],"#fff06a",48);
@@ -735,14 +763,14 @@ class BossFight{
       s.tweens.add({targets:hit,y:296,duration:1700,ease:"Quad.Out"});
       s.tweens.add({targets:hit,alpha:0,delay:1350,duration:350,onComplete:()=>hit.destroy()});
     }
-    s.tweens.add({targets:b,angle:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
+    s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
     s.time.delayedCall(2000,()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()});
     this.render();
   }
   canContinue(){return this.phase==="done"&&this.nextStage()>=0}
   enterBoard(){
     this.phase="board";this.quietBoss();this.pose("kneel");
-    this.boss.setPosition(BOSS_ARENA.bossX,GROUND_Y-124).setAngle(12);
+    this.boss.setPosition(BOSS_ARENA.bossX,GROUND_Y-124);this.tilt(12);this.ground();
     this.s.bossShadow.x=this.boss.x;
   }
 
@@ -772,7 +800,7 @@ class BossFight{
       }
     }else if(this.answering){
       const l=1-Math.exp(-dt/220);
-      b.x+=(BOSS_ARENA.answerX-b.x)*l;b.y+=(GROUND_Y-124+Math.sin(time/900)*3-b.y)*l;b.setAngle(10);
+      b.x+=(BOSS_ARENA.answerX-b.x)*l;b.y+=(GROUND_Y-124+Math.sin(time/900)*3-b.y)*l;this.tilt(10);
       const target=this.pending||this.targetCard(s.face);
       for(const c of this.cards){
         const lit=c===target&&time>=c.armedAt,armed=time>=c.armedAt;
@@ -784,6 +812,7 @@ class BossFight{
       if(this.phase==="wrong")this.render();
     }else if(this.phase==="done")this.render();
     this.drawCapsule(this.strikeTarget());
+    this.ground();
     s.bossShadow.x=b.x;
   }
   view(){

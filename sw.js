@@ -121,6 +121,12 @@ const PRECACHE = [
 ];
 
 const OPTIONAL_PRECACHE = [
+  /* v50 信使姿勢與骷髏兵：缺圖時遊戲退回舊圖 */
+  "assets/hd50/boss-messenger-idle.webp",
+  "assets/hd50/boss-messenger-throw.webp",
+  "assets/hd50/boss-messenger-charge.webp",
+  "assets/hd50/boss-messenger-kneel.webp",
+  "assets/hd50/enemy-skeleton.webp",
   "assets/hd49/hero-appraiser-m-charge.webp",
   "assets/hd49/hero-appraiser-f-charge.webp",
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
