@@ -189,6 +189,41 @@ test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續�
 
   /* 繪圖環境遺失時給提示，不是只剩黑畫面 */
   await page.evaluate(() => phaserGame.renderer.gl.getExtension('WEBGL_lose_context').loseContext());
-  await page.waitForFunction(() => document.getElementById('battleMsg').textContent.includes('請重新整理'));
+  await page.waitForFunction(() => document.getElementById('tutorialMsg').textContent.includes('請重新整理'));
   assert.deepEqual(errors, []);
+});
+
+test('HTTP 200 損毀 WebP 解碼失敗時仍補載舊圖並建立第二段動作', { timeout: 60000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const errors = [], reqs = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    reqs.push(rel);
+    if (rel === 'assets/hd44/hero-builder-m-atk2.webp') {
+      return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('not-a-real-webp-12345') });
+    }
+    const file = path.join(__dirname, '..', rel);
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ path: file });
+  });
+  await page.goto('http://localhost');
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('builder'); pickGender('男版'); startGame(); });
+  await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+  const res = await page.evaluate(() => ({
+    atk2IsNew: !!battleScene.motion.atk2?.isNew,
+    atk2Key: battleScene.motion.atk2?.key,
+    hasAttack2Sheet: !!battleScene.heroAttack2Sheet,
+  }));
+  await page.close();
+  assert.deepEqual(errors, []);
+  assert.equal(res.atk2IsNew, false);
+  assert.equal(res.atk2Key, 'hero-builder-m-attack2-sheet');
+  assert.equal(res.hasAttack2Sheet, true);
+  assert.ok(reqs.includes('assets/hd23/hero-builder-m-attack2.webp'), '應補載舊 attack2 圖');
+  assert.ok(reqs.includes('assets/hd20/hero-builder-m-attack.webp'), '應補載舊 attack 圖');
 });

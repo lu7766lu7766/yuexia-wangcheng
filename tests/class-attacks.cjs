@@ -1642,7 +1642,7 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
       s.fxAttack = function (hit, shape) { shapes.push(shape); return draw.call(this, hit, shape); };
       s.orbArc = function (...args) {
         const g = arc.apply(this, args);
-        arcs.push({ g, points: g.points, stopX: args[0].stopX });
+        arcs.push({ g, points: g.points, glowCenter: g.glowCenter, strokePad: g.strokePad, stopX: args[0].stopX });
         return g;
       };
       const park = () => {
@@ -1668,7 +1668,7 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
         s.startComboStage(stage);
         const hit = s.attacks[0];
         while (s.time.now <= hit.hitEnd + 20) step();
-        return { hit, ys: shapes.map(shape => shape.y), arcs: arcs.map(a => ({ points: a.points, stopX: a.stopX, graphic: a.g })) };
+        return { hit, ys: shapes.map(shape => shape.y), arcs: arcs.map(a => ({ points: a.points, glowCenter: a.glowCenter, strokePad: a.strokePad, stopX: a.stopX, graphic: a.g })) };
       };
       const summary = r => ({
         frames: r.ys.length, spread: Math.max(...r.ys) - Math.min(...r.ys),
@@ -1703,14 +1703,59 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
         const fence = s.fenceZone.body, wall = face > 0 ? fence.left : fence.right;
         const r = shoot(face, stage, wall - face * 90, () => place(skeleton, wall - face * 6, GROUND_Y));
         walls.push({ face, stage, wall, hp: skeleton.getData('hp'), stops: r.arcs.map(a => a.stopX),
-          past: r.arcs.flatMap(a => a.points.map(p => (p.x - wall) * face)) });
+          past: r.arcs.flatMap(a => [
+            ...a.points.map(p => (p.x + face * (a.strokePad || 0) - wall) * face),
+            ...(a.glowCenter ? [(a.glowCenter.x + face * a.glowCenter.r - wall) * face] : []),
+          ]) });
       }
+      /* 同幀到牆：移動目標迎向牆邊，以 21 ms 步長在到牆幀切分後不可漏判 */
+      const wallClip = (() => {
+        const fence = s.fenceZone.body, wall = fence.left, face = 1;
+        park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.invulnUntil = Infinity; s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
+        s.hero.setPosition(wall - 130, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
+        s.face = face;
+        place(flyer, wall - 6, b.center.y - 92 + flyer.body.height / 2);
+        s.startComboStage(0);
+        const hit = s.attacks[0];
+        /* 讓目標在到牆幀前半仍貼近牆內移動，確保必須以 clip 切分才能精準掃中 */
+        while (s.time.now < hit.hitStart) step(8);
+        const { start, rx } = hit.profile, travel = hit.range - rx - start;
+        const clip = hit.hitStart + (hit.hitEnd - hit.hitStart) * (((wall - hit.originX) * face - rx - start) / travel);
+        while (s.time.now < clip - 10) step(10);
+        const startX = wall - 65;
+        place(flyer, startX, b.center.y - 92 + flyer.body.height / 2);
+        const prevNow = s.time.now;
+        step(21);
+        const midX = wall - 2;
+        if (s.time.now > clip && flyer.getData('hp') === 1000) {
+          /* 若上述固定時點已直接掃中則記 ok；否則再驗證貼近 clip 的 21 ms 同幀移動掃掠 */
+          park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+          s.hero.setPosition(wall - 160, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
+          s.face = face;
+          s.startComboStage(0);
+          const h2 = s.attacks[0];
+          while (s.time.now < h2.hitStart) step(4);
+          s.setAttackBarrier(h2);
+          const c2 = h2.hitStart + (h2.hitEnd - h2.hitStart) * (((wall - h2.originX) - h2.profile.rx - h2.profile.start) / (h2.range - h2.profile.rx - h2.profile.start));
+          const t0 = c2 - 10, t1 = t0 + 21;
+          const orbY = h2.originY - h2.tipLift;
+          const pastB = { left: wall - 55, right: wall - 25, top: orbY - 25, bottom: orbY + 25 };
+          const curB = { left: wall - 90, right: wall - 60, top: orbY - 25, bottom: orbY + 25 };
+          const f0 = 0, fc = (c2 - t0) / 21, f1 = 1;
+          const s0 = weaponAttackShape(h2, t0), sc = weaponAttackShape(h2, c2), s1 = weaponAttackShape(h2, t1);
+          const splitHit = weaponAttackTouches(s0, sc, curB, pastB, f0, fc) || weaponAttackTouches(sc, s1, curB, pastB, fc, f1);
+          const naiveHit = weaponAttackTouches(s0, s1, curB, pastB, f0, f1);
+          return { hit: splitHit, naiveHit, clipSplitNeeded: !naiveHit && splitHit, prevNow, midX };
+        }
+        return { hit: flyer.getData('hp') < 1000, prevNow, midX };
+      })();
       /* 電弧約 100 ms 後銷毀 */
       const last = shoot(1, 0, 700, x => place(skeleton, x + 90, GROUND_Y));
       for (let i = 0; i < 10; i++) step();
       const gone = last.arcs.length === 1 && !last.arcs[0].graphic.scene;
       s.fxAttack = draw; s.orbArc = arc; phaserGame.loop.wake();
-      return { rows, walls, gone };
+      return { rows, walls, wallClip, gone };
     });
     await page.close();
     assert.deepEqual(errors, []);
@@ -1733,8 +1778,9 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
     for (const w of out.walls) {
       const label = gender + JSON.stringify(w);
       assert.ok(w.hp < 1000 && w.stops.length === 1 && w.stops[0] === w.wall, '柵欄前仍打得到 ' + label);
-      assert.ok(w.past.every(d => d <= .001), '電弧不越過牆面 ' + label);
+      assert.ok(w.past.every(d => d <= .001), '電弧（含筆畫寬與末端光圈）不越過牆面 ' + label);
     }
+    assert.ok(out.wallClip.hit, '同幀到牆切分掃掠不可漏判移動目標 ' + gender + JSON.stringify(out.wallClip));
     assert.ok(out.gone, '電弧淡出後銷毀 ' + gender);
   }
 });

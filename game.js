@@ -2257,7 +2257,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   preload() {
     const sheet = this.cfg.sheet;
-    this.load.off("loaderror").off("progress").off("filecomplete"); /* 重進場景時 loader 沿用，不重複註冊 */
+    this.load.off("loaderror").off("progress").off("filecomplete").off("load"); /* 重進場景時 loader 沿用，不重複註冊 */
     this.releaseOtherHeroes(); /* 先釋放前一位角色，再載入新角色 */
     this.load.on("progress", v => {
       setMsg("載入戰鬥素材中… " + Math.round(v * 100) + "%");
@@ -2273,14 +2273,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(action!=="quake")loadStrip("attack","hd20");
       if(this.cfg.jobKey==="builder")loadStrip("attack2","hd23");
     };
-    /* 新圖要載完才能驗證；loader 進行中可以再排檔案，404 與資料壞掉都在同一輪補載舊圖。 */
+    /* 新圖要載完才能驗證；404 走 loaderror、HTTP 200 損毀 WebP 走 onProcessError（不觸發 loaderror/filecomplete），
+       兩者都在 fileProcessComplete 結束載入之前補排舊圖，讓同一輪 loader 完成退回。 */
     const pending=new Map();
     const settle=key=>{
       const action=pending.get(key);
-      if(action&&!this.hasNewMotion(action))loadOld(action);
+      if(!action)return;
+      pending.delete(key);
+      if(!this.hasNewMotion(action))loadOld(action);
     };
     this.load.on("loaderror", f => { this.missing.push(f.key); settle(f.key); });
     this.load.on("filecomplete", settle);
+    this.load.on("load", file => {
+      if(!pending.has(file.key))return;
+      const prev=file.onProcessError;
+      file.onProcessError=function(){
+        settle(this.key);
+        prev.call(this);
+      };
+    });
     ["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
@@ -2858,7 +2869,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・搖桿上推進門")+"；打破燭台掉愛心。" + missNote);
     checkRelicUnlocks(false);this.applyCalm();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
-    this.game.events.once("postrender",()=>setBooting(false)); /* 第一次畫得出來才算進場成功 */
+    this.game.events.once("postrender",()=>{
+      if(!this.game.renderer?.gl?.isContextLost?.())setBooting(false); /* 第一次有效畫出才算進場成功 */
+    });
   }
 
   /* v23 示範區物件：斷橋/鐵柵欄/高台/月光碎片/提示牌（程序化繪製，不需新素材） */
@@ -5178,8 +5191,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
         this.setAttackBarrier(hit);
         const to=weaponAttackShape(hit,toTime);
-        /* 本幀要檢查的高位路徑 [起, 訖, 起比例, 訖比例]；低位路徑是同樣的 x、換成地面高度。 */
-        const sweeps=[[weaponAttackShape(hit,fromTime),to,fromFraction,toFraction]];
+        /* 本幀要檢查的高位路徑 [起, 訖, 起比例, 訖比例]；同幀到牆時在 clip 切開，避免把「飛到牆邊再停住」誤拉成整幀等速。 */
+        const {start,rx}=hit.profile,travel=hit.range-rx-start;
+        const clip=hit.stopX!==undefined&&travel>0
+          ?hit.hitStart+(hit.hitEnd-hit.hitStart)*(((hit.stopX-hit.originX)*hit.face-rx-start)/travel):NaN;
+        const clipFraction=span>0?(clip-sampleStart)/span:1;
+        const sweeps=clip>fromTime&&clip<toTime
+          ?[[weaponAttackShape(hit,fromTime),weaponAttackShape(hit,clip),fromFraction,clipFraction],
+            [weaponAttackShape(hit,clip),to,clipFraction,toFraction]]
+          :[[weaponAttackShape(hit,fromTime),to,fromFraction,toFraction]];
         if(!hit.closeChecked&&hit.baseStart!==undefined){
           hit.closeChecked=true; /* 杖尖到角色之間的貼身補掃，只做一次 */
           const {rx}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
@@ -5221,33 +5241,35 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attackSample=this.attacks.length?{time,hero,bodies}:null;
     this.heroPath.length=0;
   }
-  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；不越過牆面。 */
+  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；筆畫與光圈一併夾在牆內。 */
   orbArc(hit,[from,to],bounds){
-    const {face,rx,ry}=to;
-    const wall=x=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX):Math.max(x,hit.stopX);
+    const {face,rx,ry}=to,reduced=this.fxReduced;
+    const strokePad=reduced?1:4.5,glowPad=7,corePad=3;
+    const clampWall=(x,pad)=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX-pad):Math.max(x,hit.stopX+pad);
     /* 接觸當下的球心 x：長幀時主球早已飛遠，電弧仍從碰到目標的位置劈下 */
     const orbX=Phaser.Math.Clamp((face>0?bounds.left:bounds.right)-face*rx*.6,Math.min(from.x,to.x),Math.max(from.x,to.x));
-    const x0=wall(orbX),y0=hit.originY-hit.tipLift+ry*.7;
-    const x1=wall(Phaser.Math.Clamp(orbX+face*rx*.5,bounds.left,bounds.right));
+    const x0=clampWall(orbX,strokePad),y0=hit.originY-hit.tipLift+ry*.7;
+    const x1Raw=Phaser.Math.Clamp(orbX+face*rx*.5,bounds.left,bounds.right);
+    const x1=clampWall(x1Raw,strokePad);
     const y1=Phaser.Math.Clamp(to.y,bounds.top+3,bounds.bottom-3);
     const points=[{x:x0,y:y0}];
-    if(!this.fxReduced){
+    if(!reduced){
       const length=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/length,ny=(x1-x0)/length;
       for(let i=1;i<5;i++){
         const off=(i%2?1:-1)*Phaser.Math.FloatBetween(6,11);
-        points.push({x:wall(x0+(x1-x0)*i/5+nx*off),y:y0+(y1-y0)*i/5+ny*off});
+        points.push({x:clampWall(x0+(x1-x0)*i/5+nx*off,strokePad),y:y0+(y1-y0)*i/5+ny*off});
       }
     }
     points.push({x:x1,y:y1});
     const g=this.add.graphics().setDepth(12.5);
-    const layers=this.fxReduced?[[2,0xf3d27a,.55]]:[[9,0x8443db,.6],[4.5,0xf3d27a,.95],[1.5,0xfff4d6,1]];
+    const layers=reduced?[[2,0xf3d27a,.55]]:[[9,0x8443db,.6],[4.5,0xf3d27a,.95],[1.5,0xfff4d6,1]];
     for(const [width,color,alpha] of layers)g.lineStyle(width,color,alpha).strokePoints(points,false);
-    if(!this.fxReduced){
-      g.fillStyle(0xb981ff,.7).fillCircle(x1,y1,7);
-      g.fillStyle(0xfff4d6,1).fillCircle(x1,y1,3);
+    if(!reduced){
+      g.fillStyle(0xb981ff,.7).fillCircle(clampWall(x1Raw,glowPad),y1,glowPad);
+      g.fillStyle(0xfff4d6,1).fillCircle(clampWall(x1Raw,corePad),y1,corePad);
     }
     this.tweens.add({targets:g,alpha:0,duration:100,ease:"Quad.In",onComplete:()=>g.destroy()});
-    return Object.assign(g,{points});
+    return Object.assign(g,{points,glowCenter:{x:clampWall(x1Raw,glowPad),r:glowPad},strokePad});
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats;
