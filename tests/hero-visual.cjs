@@ -191,6 +191,9 @@ async function checkWalkAndCombo(page, key) {
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
   const stageCancel = { builder: [195, 210], mechanic: [140, 145], appraiser: [270, 300] }[job] || [];
+  const casterStages = key === 'hero-appraiser-m'
+    ? [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 8, shown: 8, release: 4 }]
+    : [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 6, shown: 6, release: 2 }];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
@@ -211,8 +214,9 @@ async function checkWalkAndCombo(page, key) {
     const shown = frameChanges(stage.frames.map(frame => Number(frame.frame)));
     if (job === 'appraiser') {
       assert.equal(stage.isNew, true);
-      assert.equal(stage.n, 4);
-      assert.deepEqual(shown, [0, 1, 2, 3]);
+      const expected = casterStages[index];
+      assert.equal(stage.n, expected.count);
+      assert.deepEqual(shown, Array.from({ length: expected.shown }, (_, frame) => frame));
     }
     else {
       // 戰士與盜賊：依動作資料逐格走過；取消窗緊接在收招格之後時，下一段可直接蓋過最後一格。
@@ -227,7 +231,7 @@ async function checkWalkAndCombo(page, key) {
     }
     const strike = trace.strikes[index];
     assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17 + (job === 'mechanic' && index === 2 ? 0 : 0), JSON.stringify([strike, stage.hitStart]));
-    if (job === 'appraiser') assert.equal(Number(strike.frame), 2);
+    if (job === 'appraiser') assert.equal(Number(strike.frame), casterStages[index].release);
   }
   assert.equal(trace.afterAttack.key, walkKey);
 

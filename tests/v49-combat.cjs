@@ -2,7 +2,7 @@
    1. 三職業地面普攻期間（含連段與收招、架構師飛扳手等待期間）按住方向不移動（速度歸零）。
    2. 起手瞬間依輸入決定面向，攻擊結束後若仍按著方向立即恢復移動；空中攻擊保留拋物線。
    3. 戰士男女「鐵壁」按住切換為實體盾牌防禦姿勢（hero-builder-{m,f}-guard），放開回站姿、格擋免傷不變。
-   4. 四個近戰角色新圖每格時長 ≥33ms 且 ≤120ms（無定格、無 60Hz 跳格），總時長不慢於 v48。 */
+   4. 六個角色新圖每格時長 ≥33ms 且 ≤120ms（無定格、無 60Hz 跳格），總時長不得比 v48 慢超過 10%。 */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -136,7 +136,7 @@ for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
   });
 }
 
-test('v49 戰士與架構師新圖時序檢查：無 60Hz 跳格 (<33ms)、無 >120ms 定格、總時長不慢於 v48', () => {
+test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% 內', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
   const m = src.match(/\/\*NEW_JSON_BEGIN\*\/(.*?)\/\*NEW_JSON_END\*\//s);
   assert.ok(m);
@@ -144,6 +144,7 @@ test('v49 戰士與架構師新圖時序檢查：無 60Hz 跳格 (<33ms)、無 >
   const budget = {
     builder: { atk1: 290, atk2: 310, atk3: 400 },
     mechanic: { atk1: 240, atk2: 250, atk3: 480 },
+    appraiser: { atk1: 420, atk2: 460, atk3: 540 },
   };
   for (const [job, limits] of Object.entries(budget)) {
     for (const g of ['m', 'f']) {
