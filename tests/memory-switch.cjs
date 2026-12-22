@@ -1,0 +1,194 @@
+/* v46 換角貼圖記憶體與自動續玩斷路器（iOS 殺頁重載迴歸）。
+   設 MEMORY_JSON=<路徑> 會把每站的量測值寫成 JSON。 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function open(t, { hold = () => false } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const errors = [], requests = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    requests.push(file);
+    if (hold(file)) return; /* 不回應：停在載入中 */
+    const name = path.join(__dirname, '..', file);
+    if (!fs.existsSync(name)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ path: name });
+  });
+  await page.goto('http://localhost');
+  return { page, errors, requests };
+}
+
+const inGame = () => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady &&
+  !document.getElementById('scr-game').classList.contains('hidden');
+
+/* 回主選單 → 選角 → 開始，等新場景站定 */
+async function switchTo(page, job, gender) {
+  await page.waitForFunction(() => !enteringExplore);
+  await page.evaluate(async ([job, gender]) => {
+    if (battleScene) backToTitle();
+    window.lastHero = battleScene?.hero;
+    await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(job); pickGender(gender); startGame();
+  }, [job, gender]);
+  await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero &&
+    battleScene.sys.isActive() && battleScene.hero.body.blocked.down && battleScene.kbReady);
+}
+
+const measure = page => page.evaluate(() => {
+  const s = battleScene, T = s.textures, mb = i => i.width * i.height * 4 / 1048576;
+  const keys = T.getTextureKeys(), sheet = s.cfg.sheet, art = sheet.slice(5);
+  let total = 0;
+  const unique = new Set();
+  for (const k of keys) for (const src of T.get(k).source) { total += mb(src); unique.add(src.image); }
+  const staleAnims = Object.values(s.anims.anims.entries).filter(a => a.frames.some(f =>
+    !T.exists(f.textureKey) || f.frame.texture !== T.get(f.textureKey))).map(a => a.key);
+  return {
+    hero: art, count: keys.length, totalMB: +total.toFixed(1),
+    uniqueSourceMB: +[...unique].reduce((a, i) => a + mb(i), 0).toFixed(1), staleAnims,
+    oldHeroKeys: keys.filter(k => /^hero(42)?-/.test(k) && k !== sheet && !k.startsWith(sheet + '-') && !k.startsWith('hero42-' + art + '-')),
+    middleKeys: keys.filter(k => /-strip$/.test(k) || (/^raw-/.test(k) && k !== 'raw-floor' && !k.endsWith('-seamless'))),
+  };
+});
+
+/* 職技、魔法、三種變身都實際跑一輪，回傳過程中用過的主角貼圖；任何一格指向已銷毀貼圖就記下來 */
+const exercise = page => page.evaluate(() => {
+  const s = battleScene, used = new Set(), broken = [];
+  phaserGame.loop.sleep();
+  let now = s.time.now;
+  const step = (frames = 1) => {
+    for (let i = 0; i < frames; i++) {
+      phaserGame.step(now += 16, 16);
+      const v = s.heroVisual;
+      used.add(v.texture.key);
+      if (v.frame.texture !== s.textures.get(v.texture.key) || !v.frame.source?.image?.width) broken.push(v.texture.key);
+    }
+  };
+  s.mobs.clear(true, true);
+  s.fxHitstop = () => {};
+  const reset = () => {
+    s.hurtUntil = 0; s.atkPoseUntil = 0; s.lockUntil = 0; s.magicReadyAt = 0; s.mana = 100;
+    s.cast = null; s.dash = null; s.comboStage = -1;
+  };
+  for (let stage = 0; stage < 3; stage++) { reset(); s.lastAtk = -Infinity; s.startComboStage(stage); step(40); }
+  reset(); step(5);
+  let blinked = 0;
+  const from = s.hero.x;
+  s.startMagic(1); step(100);
+  if (s.cfg.jobKey === 'mechanic') blinked = s.hero.x - from;
+  reset(); step(30);
+  if (s.cfg.jobKey === 'appraiser') {
+    BattleInput.dash = true; BattleInput.dashTap = 1; step(40);
+    BattleInput.dash = false; step(20);
+  }
+  S.relicOverride = { wolf: true, bat: true, mist: true };
+  for (const form of ['狼', '蝙蝠', '霧']) {
+    reset(); s.transformCdUntilByForm = {}; s.lastTransformAt = 0;
+    s.transform(form); step(30);
+    s.revertForm('toggle'); step(30);
+  }
+  phaserGame.loop.wake();
+  return { used: [...used], broken, blinked };
+});
+
+test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回同角不成長、技能與變身正常', { timeout: 300000 }, async t => {
+  const { page, errors, requests } = await open(t);
+  const rows = [];
+  for (const [job, gender] of [['appraiser', '男版'], ['mechanic', '男版'], ['builder', '男版'], ['appraiser', '女版'], ['appraiser', '男版']]) {
+    requests.length = 0;
+    await switchTo(page, job, gender);
+    const row = await measure(page);
+    rows.push(row);
+    assert.deepEqual(row.oldHeroKeys, [], row.hero);
+    assert.deepEqual(row.staleAnims, [], row.hero);
+    assert.deepEqual(row.middleKeys, [], row.hero + ' 中繼原圖要移除');
+    assert.ok(row.totalMB <= 210, row.hero + ' ' + row.totalMB + ' MB');
+    const old = requests.filter(f => /^assets\/hd(20|23)\/hero-/.test(f)).map(f => f.replace(/^.*hero-[a-z]+-[mf]-|\.webp$/g, ''));
+    assert.deepEqual(old.sort(), job === 'builder' ? ['hurt', 'jump'] : ['attack2', 'hurt', 'jump'], row.hero + ' 只載需要的舊圖');
+
+    const r = await exercise(page);
+    const sheet = 'hero-' + row.hero;
+    assert.deepEqual(r.broken, [], row.hero);
+    for (const key of ['form-wolf-sheet', 'form-bat-sheet', 'form-mist-sheet']) assert.ok(r.used.includes(key), row.hero + ' ' + key);
+    if (job === 'appraiser') for (const key of [sheet + '-attack2-sheet', sheet + '-charge'])
+      assert.ok(r.used.includes(key), row.hero + ' 星落／聚氣 ' + key + ' ' + r.used);
+    if (job === 'mechanic') assert.ok(r.used.includes(sheet + '-attack2-sheet') && r.blinked > 100, row.hero + ' 瞬殺 ' + r.blinked);
+  }
+  assert.ok(Math.abs(rows.at(-1).totalMB - rows[0].totalMB) <= 5, rows[0].totalMB + ' → ' + rows.at(-1).totalMB);
+  if (process.env.MEMORY_JSON) fs.writeFileSync(process.env.MEMORY_JSON, JSON.stringify(rows, null, 1));
+
+  /* 探索 ↔ 戰鬥來回 5 次：不重載中繼圖、貼圖不成長 */
+  const base = await measure(page);
+  requests.length = 0;
+  for (let i = 0; i < 5; i++) for (const mode of ['battle', 'explore']) {
+    await page.evaluate(mode => {
+      window.lastHero = battleScene.hero;
+      mode === 'battle' ? startBattle() : endBattle();
+    }, mode);
+    await page.waitForFunction(mode => battleScene?.hero && battleScene.hero !== window.lastHero &&
+      battleScene.mode === mode && battleScene.kbReady && battleScene.hero.body.blocked.down, mode);
+    const row = await measure(page);
+    assert.ok(row.totalMB <= base.totalMB && row.count <= base.count, mode + i + ' ' + JSON.stringify([base.totalMB, row.totalMB, base.count, row.count]));
+    assert.ok(await page.evaluate(() => battleScene.bgFar.displayTexture.key === 'raw-bg-far-seamless' &&
+      battleScene.bgFore.displayTexture.key === 'raw-bg-fore-seamless'), '背景沿用拼好的圖，不退回色塊');
+  }
+  assert.deepEqual(requests.filter(f => f.startsWith('assets/')), []);
+  assert.deepEqual(errors, []);
+});
+
+const state = page => page.evaluate(() => ({
+  title: !document.getElementById('scr-title').classList.contains('hidden'),
+  ingame: sessionStorage.getItem('wangcheng-ingame'), booting: sessionStorage.getItem('wangcheng-booting'),
+  save: !!localStorage.getItem('wangcheng'), continueOk: !document.getElementById('btnContinue').disabled,
+}));
+const stopped = { title: true, ingame: null, booting: null, save: true, continueOk: true };
+
+test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續玩，都停在主選單且保留存檔', { timeout: 180000 }, async t => {
+  let stall = true;
+  const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd20/hero-mechanic-m-hurt.webp' });
+  /* 進場途中（素材還沒載完）就被重載 */
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); startGame(); });
+  await page.waitForFunction(() => phaserGame?.scene.getScene('Explore')?.load.isLoading());
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('wangcheng-booting')), '1');
+  stall = false;
+  await page.reload();
+  await page.waitForFunction(() => preloadState.done);
+  assert.deepEqual(await state(page), stopped);
+
+  /* 使用者自己按「繼續」可以進場，進場成功後清掉旗標 */
+  await page.click('#btnContinue');
+  await page.waitForFunction(inGame);
+  await page.waitForFunction(() => !sessionStorage.getItem('wangcheng-booting'));
+  /* 一般重新整理：第一次自動續玩 */
+  await page.reload();
+  await page.waitForFunction(inGame);
+  await page.waitForFunction(() => !sessionStorage.getItem('wangcheng-booting'));
+  /* 緊接著第二次：停在主選單 */
+  await page.reload();
+  await page.waitForFunction(() => preloadState.done);
+  assert.deepEqual(await state(page), stopped);
+
+  /* 超過 60 秒就照常續玩 */
+  await page.click('#btnContinue');
+  await page.waitForFunction(inGame);
+  await page.waitForFunction(() => !sessionStorage.getItem('wangcheng-booting'));
+  await page.evaluate(() => sessionStorage.setItem('wangcheng-autoreload-at', String(Date.now() - 61000)));
+  await page.reload();
+  await page.waitForFunction(inGame);
+
+  /* 沿用暫停中的場景（沒有載入）不可留下 booting */
+  await page.waitForFunction(() => !enteringExplore);
+  await page.evaluate(() => { backToTitle(); continueGame(); });
+  await page.waitForFunction(() => battleActive && !phaserGame.scene.isPaused('Explore') && !sessionStorage.getItem('wangcheng-booting'));
+
+  /* 繪圖環境遺失時給提示，不是只剩黑畫面 */
+  await page.evaluate(() => phaserGame.renderer.gl.getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForFunction(() => document.getElementById('battleMsg').textContent.includes('請重新整理'));
+  assert.deepEqual(errors, []);
+});

@@ -30,8 +30,9 @@ async function enterGame(p, {tutorial = false} = {}) {
     await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down) { clearInterval(t); r(); } }, 50); });
   }, tutorial);
 }
-/* 遊戲中重新整理會直接回到遊戲 */
+/* 遊戲中重新整理會直接回到遊戲（清掉時間戳＝模擬隔超過 60 秒才重整，不觸發重載斷路器） */
 async function reloadInGame(p) {
+  await p.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at'));
   await p.reload();
   await p.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !document.getElementById('scr-game').classList.contains('hidden'), null, {timeout: 30000});
 }
