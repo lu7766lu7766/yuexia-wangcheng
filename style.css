@@ -2190,12 +2190,14 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .ls-net-row.is-ok{background:rgba(18,46,34,.8);color:#d7ffea}
 .ls-net-row.is-err{background:rgba(82,22,30,.9);color:#ffd2d8;cursor:pointer}
 .badge-200{color:#5ec98a;font-weight:800}.badge-404{color:#ff7b82;font-weight:800}
-.ls-code-pane,.ls-editor{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid rgba(243,210,122,.4);background:#0c1228;color:#eef3ff;font-family:ui-monospace,monospace;font-size:14px;padding:10px;margin:0;white-space:pre-wrap}
-.ls-parchment-pane{border-radius:10px;border:3px solid #c9a227;background:#f4ead2;color:#241c13;padding:12px 14px;min-height:110px;overflow-wrap:anywhere}
-.ls-parchment-pane h1{font-size:24px;margin:0 0 6px;color:#3d2410}
-.ls-parchment-pane h2{font-size:19px;margin:0 0 5px;color:#4e2f16}
-.ls-parchment-pane p{margin:4px 0;font-size:15px;color:#2b2016}
-.ls-parchment-pane ul{margin:6px 0 0 18px;padding:0;font-size:14.5px}
+.ls-editor,.ls-code-pane{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid rgba(243,210,122,.45)!important;background:#0c1228!important;background-image:none!important;color:#eef3ff!important;font-family:ui-monospace,monospace;font-size:13.5px!important;line-height:1.45!important;padding:10px!important;margin:0;white-space:pre-wrap}
+.ls-parchment-pane{border-radius:10px;border:3px solid #c9a227!important;background:#f4ead2!important;background-image:none!important;color:#241c13!important;padding:10px 14px;min-height:92px;overflow-wrap:anywhere}
+#scr-main .ls-parchment-pane h1,#scr-student .ls-parchment-pane h1,#view-boss .ls-parchment-pane h1{font-size:22px!important;line-height:1.25!important;margin:0 0 4px!important;color:#3d2410!important;text-shadow:none!important}
+#scr-main .ls-parchment-pane h2,#scr-student .ls-parchment-pane h2,#view-boss .ls-parchment-pane h2{font-size:18px!important;line-height:1.25!important;margin:0 0 4px!important;color:#4e2f16!important;text-shadow:none!important}
+#scr-main .ls-parchment-pane p,#scr-student .ls-parchment-pane p,#view-boss .ls-parchment-pane p,#view-boss .ls-boss-wrap .ls-boss-board p{display:block!important;margin:3px 0!important;font-size:15px!important;line-height:1.4!important;color:#2b2016!important;text-shadow:none!important}
+#view-boss #bossWrap .boss-right .ls-boss-wrap p{display:block!important;padding:0!important;border:0!important}
+#view-boss #bossWrap .boss-right .ls-boss-wrap p:last-child{display:block!important}
+#scr-main .ls-parchment-pane ul,#scr-student .ls-parchment-pane ul,#view-boss .ls-parchment-pane ul{margin:4px 0 0 18px!important;padding:0!important;font-size:14px!important;color:#2b2016!important}
 .ls-bug-line{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px;border-radius:12px;background:#0c1228;border:2px solid rgba(243,210,122,.4)}
 .ls-bug-tok{min-height:46px;padding:6px 14px;border-radius:8px;border:2px solid rgba(174,184,221,.45);background:rgba(28,36,78,.9);color:#fff6da;font-family:ui-monospace,monospace;font-size:20px}
 .ls-sandbox-left{display:flex;flex-direction:column;gap:8px}
@@ -2231,14 +2233,32 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .boss-teacher-tools>summary{cursor:pointer;color:#f3d27a;font-size:13.5px;font-weight:700}
 /* 知識光環 HUD 狀態 */
 .knowledge-buff-pill{display:inline-flex;align-items:center;padding:1px 8px;border-radius:999px;background:rgba(243,210,122,.22);border:1px solid #f3d27a;color:#ffe694;font-size:12px;font-weight:700;margin-left:6px}
+/* 壓過 #scr-main .card p 全域 28px 規則，讓課程排版在桌機與手機橫式都能一屏看全 */
+#scr-main .ls-root p,#scr-student .ls-root p,#view-boss .ls-boss-wrap p{font-size:15px!important;line-height:1.4!important;margin:0!important}
+#scr-main .ls-root .ls-q,#scr-student .ls-root .ls-q,#view-boss .ls-boss-wrap .ls-q{font-size:clamp(15px,1.7vw,18px)!important;font-weight:700!important;line-height:1.35!important}
+#scr-main .ls-root .ls-letter-text,#scr-student .ls-root .ls-letter-text{font-size:clamp(15px,1.8vw,18px)!important;color:#1f160d!important;margin:4px 0 0!important}
+#scr-student .student-pane[data-student-pane="task"]{justify-content:flex-start!important;gap:4px;overflow-y:auto}
+#scr-student .ls-root{flex:0 0 auto;min-height:auto;overflow:visible}
+#scr-student .ls-stage{overflow:visible}
+#scr-student .student-card{display:flex;flex-direction:column;height:100%;box-sizing:border-box}
+.ls-flow-stage{padding:4px 8px}
+.ls-lane{min-height:42px;padding:3px 8px}
+.ls-letter-card{background:#efe6cf!important;background-image:none!important}
+.ls-quick-sub{min-height:36px!important;padding:3px 12px!important;font-size:13px!important}
+.ls-student-brief{flex:0 0 auto;max-width:none;padding:4px 10px!important;font-size:12.5px!important}
+.ls-student-brief p{font-size:13px!important;margin:2px 0!important}
 @media(max-height:460px){
-  .ls-arc{font-size:11.5px;padding:3px 8px}
-  .ls-step{min-height:30px;font-size:12px;padding:2px 6px}
-  .ls-q{font-size:15px}
-  .ls-choice-card{min-height:76px;padding:8px}
-  .ls-card-btn,.ls-target-btn,.ls-opt-btn,.ls-stamp-btn{min-height:34px;font-size:13px;padding:4px 10px}
-  .ls-bucket{min-height:76px;padding:6px 8px}
-  .ls-nav-btn{min-height:34px;font-size:13px;padding:2px 12px}
+  .ls-arc{font-size:11px;padding:2px 8px;line-height:1.25}
+  .ls-step{min-height:28px;font-size:12px;padding:2px 6px}
+  #scr-main .ls-root .ls-q,#scr-student .ls-root .ls-q{font-size:14px!important}
+  #scr-main .ls-root p,#scr-student .ls-root p{font-size:13px!important}
+  .ls-choice-card{min-height:68px;padding:6px}
+  .ls-card-btn,.ls-target-btn,.ls-opt-btn,.ls-stamp-btn{min-height:32px;font-size:12.5px;padding:3px 9px}
+  .ls-bucket{min-height:68px;padding:6px 8px}
+  .ls-nav-btn{min-height:32px;font-size:12.5px;padding:2px 12px}
+  .ls-dns-env{padding:6px 10px;font-size:13.5px}
+  .ls-dns-btn{min-height:34px!important;font-size:13.5px!important;padding:4px 12px!important}
+  .ls-footer{padding-top:4px}
 }
 @media(max-width:680px){
   .ls-compare-grid,.ls-bucket-grid,.ls-match-grid,.ls-html-compare,.ls-sandbox-grid,.ls-stamp-guide{grid-template-columns:1fr}

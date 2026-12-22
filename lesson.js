@@ -1158,20 +1158,21 @@
       updateFooter();
     }
 
-    footer.append(prevBtn, footerHint, nextBtn);
+    footer.append(prevBtn);
     if (!isStudent && typeof opts.onFinish === "function") {
       const quickBar = makeEl("div", "ls-teacher-quick");
       const quickDone = makeEl("button", "primary ls-quick-btn", opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間");
       quickDone.type = "button";
       quickDone.onclick = () => opts.onFinish(false);
-      const battleBtn = makeEl("button", "ls-opt-btn", "進戰鬥獎勵");
+      const battleBtn = makeEl("button", "ls-opt-btn ls-quick-sub", "進戰鬥獎勵");
       battleBtn.type = "button";
       battleBtn.onclick = () => opts.onBattle && opts.onBattle();
       quickBar.append(quickDone, battleBtn);
-      root.append(footer, quickBar);
+      footer.append(quickBar, nextBtn);
     } else {
-      root.appendChild(footer);
+      footer.append(footerHint, nextBtn);
     }
+    root.appendChild(footer);
 
     container.appendChild(root);
     go(step);

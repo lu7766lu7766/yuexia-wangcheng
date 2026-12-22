@@ -15,8 +15,9 @@
 - 問答解鎖 ARPG 戰鬥，學生自選闖關或打怪
 - 存檔：Google OAuth＋Sheets＋Apps Script，還原卡環境雲端存檔
 
-## 試玩序章 v47
+## 試玩序章 v48
 
+- v48：全新獨立互動課程模組 `lesson.js`（四步線性關卡：暖身體驗→概念建構→動手闖關→通關領獎；三層漸進提示與連錯自動提示；點卡片→點目標免拖曳；HTML 沙盒嚴格白名單 DOM 過濾零 XSS）；五房全面升級（城門火炬配對、信使大廳雙向送信、地圖室 DNS 通訊錄＋網址解剖檯＋假網址辨識、分揀室郵局蓋章＋模擬 Network 404→200、回信室 HTML 積木即時預覽），以及三階段互動 Boss（六步排序 −30／故障診斷 −30／HTML 修復 −40，保留教師繳交率結算）。學生模式獨立存檔於 `yuexia-student-v1`，不污染班級進度。長廊完成任 2 房提早解鎖「狼・疾行獸印」，完成房間獲得 20 秒金色知識光環（攻 +25%、速 +10%），怪物新增受擊頭頂血條、出招前 320 ms 預警、擊倒彩蛋印章與平靜模式可拾取信封線索。
 - v47：五間普通房可自由進入，Boss 仍需點亮五房。靠近門可直接點按，地圖與門牌會標出推薦下一站。練習可略過，離開練習後長廊有五隻怪物。人形立即起跳，手機搖桿更快到滿速，近戰鎖定當次出招方向，鏡頭平滑前視。
 - v46：修正 iPhone／iPad Safari 換角色時記憶體暴增而重新載入的問題（換角會釋放前一位的貼圖；連續重載會停在主選單，存檔保留）。法師法球改為在法杖晶石高度水平直飛，打到低處的敵人或燭台時劈出紫金電弧。
 
@@ -56,7 +57,7 @@
 在有 Google Chrome、Node.js 24 和 Playwright 的環境下執行。測試自帶本機頁面，不必另開伺服器。
 
 ```sh
-node --check game.js && node --check sw.js && node --check pwa.js && node --check prologue.js
+node --check game.js && node --check lesson.js && node --check sw.js && node --check pwa.js && node --check prologue.js
 node --test --test-concurrency=1 tests/*.js tests/*.cjs
 ```
 

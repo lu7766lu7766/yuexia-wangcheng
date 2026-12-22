@@ -15,6 +15,8 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
     assert.deepEqual([...new Set(versions)],[current]);
   }
   assert.ok(sw.includes('cache.match("index.html?v='+current+'")'));
+  assert.ok(sw.includes('"lesson.js?v='+current+'"'),'sw.js PRECACHE 必須包含 lesson.js');
+  assert.ok(html.includes('src="lesson.js?v='+current+'"'),'index.html 必須載入同版號 lesson.js');
 });
 
 const root=path.resolve(__dirname,'..');

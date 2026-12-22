@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="47";
+const GAME_VERSION="48";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1014,7 +1014,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
  const message=parts.join("・");
- if(battle)startBattle(message);else{closeTools();battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
+ if(battle)startBattle(message);else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
 function showMainEquipRefresh(){const eq=$("equip");if(eq)eq.innerHTML=equipList().map(e=>`<div><div class="slot">${htmlText(e[0])}</div><b>${htmlText(e[1])}</b></div>`).join("")}
 let rolledSeat=null;
@@ -1262,6 +1262,7 @@ if(params.get("mode")==="student"){
  <button data-student-tab="sandbox" onclick="studentTab('sandbox')">HTML 沙盒</button></nav>
  <div class="student-pane" data-student-pane="task">
  <div id="studentLessonHost" class="ls-root"></div>
+ <details class="ls-details ls-student-brief"><summary>本關課堂任務</summary><p><b>基本：</b>${htmlText(r.basic)}</p><p><b>挑戰：</b>${htmlText(r.challenge)}</p></details>
  ${r.id==="pro-03"?`<details class="ls-legacy-url" open><summary>進階延伸：鍵盤手打核對網址</summary>${urlPractice()}</details>`:""}</div>
  <div class="student-pane hidden" data-student-pane="sandbox"><div class="sandbox-grid">
  <textarea id="code" aria-label="HTML 程式碼"><h1>我的暱稱</h1>\n<p>我覺得伺服器像＿＿，因為＿＿。</p></textarea>
@@ -2788,8 +2789,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tutStep=0;
     this.calmRevision=0;
     this.knowledgeBuffUntil=0;this.knowledgeBuffTopic="";
-    this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,96,124,0xf3d27a,.16)
-      .setStrokeStyle(3,0xf3d27a,.62).setDepth(9).setVisible(false);
+    this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
+      .setStrokeStyle(3.5,0xffdf6b,.82).setDepth(9).setVisible(false);
     /* v48 平靜模式可拾取信封線索 */
     this.calmClueItem=this.add.text(920,GROUND_Y-76,"✉️",{fontSize:"36px",padding:{top:2,bottom:2}})
       .setOrigin(.5).setDepth(9).setInteractive({useHandCursor:true}).setVisible(!!S.calmMode&&this.mode==="explore");
@@ -5798,8 +5799,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.knowledgeAura.setVisible(buffActive&&!this.dead);
       if(buffActive){
         this.knowledgeAura.setPosition(this.hero.x,this.hero.y-52);
-        const pulse=1+Math.sin(time/160)*.08;
-        this.knowledgeAura.setScale(pulse,pulse).setAlpha(.18+Math.sin(time/180)*.06);
+        const pulse=1+Math.sin(time/160)*.07;
+        this.knowledgeAura.setScale(pulse,pulse).setAlpha(.28+Math.sin(time/180)*.08);
       }
     }
     const onFloor = floorNow ||
