@@ -983,7 +983,10 @@ function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}
   if(S.boss>=100&&S.bossStages.length&&!S.bossSubmit){S.bossStages.length=0;save()}
   window.LessonEngine.mountBoss(host,{
    isPhaseDone:id=>S.bossStages.includes(id),
-   completePhase:completeBossStage
+   completePhase:completeBossStage,
+   /* 快取還是舊版 lesson.js 時只會呼叫這兩個：扣血一樣收斂到 completeBossStage。 */
+   markPhaseDone:()=>{},
+   onDamage:(dmg,why,id)=>completeBossStage(id,why)
   });
  }
  bossUI()}
@@ -1618,7 +1621,8 @@ function finishBonus(){
 }
 /* ===== 正式 Boss 戰入口與離場：不寫 posX、不發碎片，HP 只由 completeBossStage 改變 ===== */
 /* 戰場需要 boss.js 與 lesson.js 的題庫；缺任一個就只留黑板與長廊。 */
-function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!!window.LessonEngine?.BOSS_BANK&&!S.calmMode&&roomUnlock("boss").open}
+function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!!BossFight.ready?.(window.LessonEngine?.BOSS_BANK)&&
+  /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&!S.calmMode&&roomUnlock("boss").open}
 function startBossBattle(){
   if(!canStartBossBattle()||bossArenaOn||S.boss<=0)return;
   if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x);save()} /* 離場回到原地 */

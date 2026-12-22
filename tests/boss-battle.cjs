@@ -25,7 +25,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();
     const name = path.join(__dirname, '..', file);
-    if (rewrite[file]) return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: rewrite[file](fs.readFileSync(name, 'utf8')) });
+    if (rewrite[file]) return route.fulfill({ contentType: (file.endsWith('.css') ? 'text/css' : 'text/javascript') + '; charset=utf-8', body: rewrite[file](fs.readFileSync(name, 'utf8')) });
     return fs.existsSync(name) ? route.fulfill({ path: name }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost');
@@ -2193,3 +2193,208 @@ test('740×360：擊倒怪物蓋上 200／404／500 印章，代碼與說明都 
   for (const x of stamps) assert.ok(x.px >= 14 && x.alpha === 1 && x.scale === 1 && x.gone, JSON.stringify(x));
   assert.deepEqual(errors, []);
 });
+
+for (const [width, height, touch] of [[1280, 720, false], [740, 360, true], [667, 375, true], [568, 320, true]]) {
+  test(`${width}×${height}：破盾、答題、答錯、階段完成、結算的每顆橫幅按鈕都完整落在橫幅與畫面內、點得到`, { timeout: 300000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch });
+    await start(page);
+    await enterBoss(page);
+    const run = await page.evaluate(async () => {
+      const f = T.f, B = window.LessonEngine.BOSS_BANK, el = $('bossUi'), bad = [], seen = new Set();
+      T.pause();
+      const measure = async tag => {
+        f.shown = null; f.render(); el.scrollTop = 0;
+        const u = el.getBoundingClientRect();
+        if (u.left < 0 || u.right > innerWidth + .5 || u.top < 0 || u.bottom > innerHeight + .5) bad.push(tag + '：橫幅超出畫面');
+        for (const btn of el.querySelectorAll('button')) {
+          if (!btn.getClientRects().length) continue;
+          seen.add(btn.id);
+          const r = btn.getBoundingClientRect(), why = [];
+          if (r.left < u.left - .5 || r.right > u.right + .5 || r.top < u.top - .5 || r.bottom > u.bottom + .5) why.push('超出橫幅 ' + Math.round(r.right - u.right) + '/' + Math.round(r.bottom - u.bottom));
+          if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) why.push('超出畫面 ' + Math.round(r.right - innerWidth));
+          for (const [x, y] of [[.5, .5], [.08, .2], [.92, .8]]) {
+            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+            if (hit !== btn) { why.push('被擋 ' + (hit?.id || hit?.className || hit?.tagName)); break; }
+          }
+          if (parseFloat(getComputedStyle(btn).fontSize) < 14) why.push('字縮小');
+          if (btn.scrollWidth > btn.clientWidth + 1 || r.height < 28) why.push('按鈕被壓扁 ' + Math.round(r.height));
+          if (why.length) bad.push(tag + ' ' + btn.id + '：' + why.join('、'));
+        }
+      };
+      const reset = stage => { f.resetStage(stage); f.after = null; f.removeCards(); f.userPaused = false; };
+      for (let stage = 0; stage < 3; stage++) {
+        reset(stage); f.phase = 'break'; await measure('破盾' + stage);
+        f.userPaused = true; await measure('暫停' + stage); f.userPaused = false;
+        f.phase = 'shatter'; await measure('碎盾' + stage);
+        reset(stage); f.phase = 'answer'; stage === 1 ? (f.diag = null, f.enterDiag(0)) : f.dealSteps(); f.hintLevel = 0; await measure('答題' + stage);
+        f.hintLevel = 3; await measure('答題提示' + stage);
+        f.feedback = B.diagnosis.questions[1].variants[1].answers.find(a => !a.ok).why + '\n' + B.diagnosis.questions[1].variants[1].reasons.find(a => !a.ok).why;
+        f.submitted = []; f.phase = 'wrong'; f.lockUntil = 0; await measure('答錯' + stage);
+        reset(stage); f.phase = 'done'; f.lockUntil = 0; await measure('階段完成' + stage);
+      }
+      reset(2); f.phase = 'board'; f.reward = '獲得碎月 3'; await measure('結算');
+      f.phase = 'heavy'; f.feedback = '漂亮！'; await measure('重創');
+      return { bad, seen: [...seen].sort() };
+    });
+    assert.deepEqual(run.bad.slice(0, 10), [], '共 ' + run.bad.length);
+    assert.deepEqual(run.seen, ['bfBoard', 'bfConfirm', 'bfHint', 'bfLeave', 'bfPause']);
+    assert.deepEqual(errors, []);
+  });
+}
+
+/* 反例：只靠長短猜。用正式的出題、換題、送出流程，看通關率有沒有比亂猜高。 */
+test('固定選最長、最短、中間長度：第一到三階段的通關率都不明顯高於亂猜', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  const run = await page.evaluate(() => {
+    const B = window.LessonEngine.BOSS_BANK, ruler = document.createElement('ul'), host = document.createElement('div');
+    /* 用橫幅實際的選項樣式量寬度 */
+    host.id = 'bossUi'; const real = $('bossUi'); real.id = 'bossUiAway'; ruler.id = 'bfOptions'; host.append(ruler); document.body.append(host);
+    const cache = new Map();
+    const width = o => {
+      const key = o.card + o.text;
+      if (!cache.has(key)) {
+        const li = document.createElement('li'), b = document.createElement('b');
+        li.style.cssText = 'display:inline-block;white-space:nowrap';
+        b.textContent = o.card; li.append(b, '：' + o.text); ruler.append(li);
+        cache.set(key, li.getBoundingClientRect().width); li.remove();
+      }
+      return cache.get(key);
+    };
+    const chars = o => [...(o.card + '：' + o.text)].length, card = o => [...o.card].length;
+    let seed = 1;
+    const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    /* 同長時看哪張先出現（位置本來就洗牌過） */
+    const by = (measure, kind) => list => {
+      const v = list.map(measure), order = v.map((x, i) => i).sort((a, b) => v[a] - v[b]);
+      const want = v[order[kind === 'long' ? 2 : kind === 'short' ? 0 : 1]];
+      const tied = order.filter(i => v[i] === want);
+      return tied[Math.floor(random() * tied.length)];
+    };
+    const strategies = { 亂猜: () => Math.floor(random() * 3) };
+    for (const [m, measure] of [['寬度', width], ['字數', chars], ['卡片字數', card]])
+      for (const [k, kind] of [['最長', 'long'], ['最短', 'short'], ['中間', 'middle']]) strategies[m + k] = by(measure, kind);
+    const record = classState(S.cls), keep = { random: Math.random, save: window.save, seen: record.bossSeen };
+    const fake = Object.assign(Object.create(BossFight.prototype), { bank: B, s: { time: { now: 0 } },
+      dealPicks() {}, removeCards() {}, optionCards() {}, render() {}, drawCapsule() {}, complete() { this.phase = 'done'; } });
+    const X = BOSS_RULE.optionX, bins = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 20], N = 2000, out = {};
+    window.save = () => {};
+    Math.random = random;
+    try {
+      for (const [name, pick] of Object.entries(strategies)) {
+        out[name] = {};
+        for (const stage of [0, 1, 2]) {
+          seed = 73519;
+          const counts = bins.map(() => 0);
+          for (let n = 0; n < N; n++) {
+            record.bossSeen = []; fake.resetStage(stage); fake.after = null; fake.diag = fake.question = null;
+            if (stage === 1) { fake.phase = 'answer'; fake.enterDiag(0); } else fake.enterFollowup();
+            for (let i = 0; i < 20; i++) {
+              if (fake.phase === 'answer') {
+                for (const part of ['answer', 'reason']) {
+                  const list = fake.diag[part + 's'], r = pick(list);
+                  fake.diag[part] = { o: list[r], x: X[r] };
+                }
+                fake.submitDiag();
+              } else {
+                const list = fake.question.options, r = pick(list);
+                fake.submitOption({ option: list[r], x: X[r] });
+              }
+              if (fake.phase === 'done') { bins.forEach((b, j) => { if (i < b) counts[j]++; }); break; }
+              if (fake.phase === 'wrong') { const after = fake.after; fake.after = null; after(); }
+            }
+          }
+          out[name]['階段' + (stage + 1)] = counts.map(c => c / N);
+        }
+      }
+    } finally {
+      Math.random = keep.random; window.save = keep.save; record.bossSeen = keep.seen; host.remove(); real.id = 'bossUi';
+    }
+    return { out, bins };
+  });
+  const base = run.out['亂猜'], over = [];
+  for (const [name, stages] of Object.entries(run.out))
+    for (const [stage, rates] of Object.entries(stages))
+      rates.forEach((r, i) => { if (r > base[stage][i] + .05) over.push(`${name} ${stage} ${run.bins[i]} 次內 ${r}（亂猜 ${base[stage][i]}）`); });
+  t.diagnostic(JSON.stringify({ bins: run.bins, guess: base, 寬度最長: run.out['寬度最長'] }));
+  assert.ok(base['階段2'][9] > .2 && base['階段1'][2] > .6, JSON.stringify(base));
+  assert.deepEqual(over.slice(0, 8), [], '共 ' + over.length);
+  assert.deepEqual(errors, []);
+});
+
+/* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：黑板答對照樣扣血，一次只扣一條路、獎勵只領一次。 */
+const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + file], { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
+for (const file of ['lesson.js', 'game.js', 'style.css']) {
+  test(`新舊檔混用：只有 ${file} 還是 v49，黑板三階段照樣扣血、不重複、不顯示開戰鈕`, { timeout: 240000 }, async t => {
+    const { page, errors } = await open(t, { rewrite: { [file]: () => v49(file) } });
+    await page.waitForFunction(() => preloadState.done);
+    await page.evaluate(() => {
+      $('updateNotice').close();
+      S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); showScreen('scr-game'); showBoss();
+    });
+    const state = () => page.evaluate(() => ({ boss: S.boss, stages: [...S.bossStages].sort(), shards: S.moonShards || 0,
+      start: !!$('btnBossBattle') && $('btnBossBattle').getClientRects().length > 0 }));
+    const tab = n => page.locator(`[data-boss-phase="${n}"]`).click();
+    const solve = [
+      async () => { for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) await page.locator(`[data-seq="${s}"]`).click(); },
+      async () => { for (const q of ['q1', 'q2']) await page.locator(`[data-boss-diag="${q}:ok"]`).click(); },
+      () => page.locator('[data-boss-html="ok"]').click()
+    ];
+    assert.deepEqual(await state(), { boss: 100, stages: [], shards: 0, start: false });
+    await tab(2); await solve[2]();
+    assert.deepEqual(await state(), { boss: 60, stages: [2], shards: 0, start: false });
+    await tab(0); await solve[0]();
+    assert.deepEqual(await state(), { boss: 30, stages: [0, 2], shards: 0, start: false });
+    await tab(1); await solve[1]();
+    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3, start: false });
+    /* 重開黑板再點一輪：已完成的不再扣、不再給 */
+    await page.evaluate(() => showBoss());
+    for (const n of [0, 1, 2]) { await tab(n); assert.match(await page.locator(`[data-boss-phase="${n}"]`).textContent(), /✓/); }
+    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3, start: false });
+    assert.deepEqual(errors, []);
+  });
+}
+
+for (const [width, height, touch] of [[1280, 720, false], [740, 360, true], [667, 375, true], [568, 320, true]]) {
+  test(`${width}×${height}：答題時目標膠囊不被上方橫幅蓋住，也不蓋卡片文字與箭頭`, { timeout: 300000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch });
+    await start(page);
+    await enterBoss(page);
+    await page.evaluate(() => T.toAnswer());
+    const run = await page.evaluate(async () => {
+      const f = T.f, s = battleScene, bad = [], places = new Set();
+      T.pause();
+      const check = async tag => {
+        for (const card of f.cards.slice()) {
+          T.stand(card.x - BOSS_RULE.aim);
+          await T.idle(card); await T.frame();
+          if (!f.capsule.visible) { bad.push(tag + ' ' + card.label + '：沒有膠囊'); continue; }
+          const cap = f.capsule.getBounds(), view = s.scale.canvasBounds, world = s.cameras.main.worldView;
+          const u = $('bossUi').getBoundingClientRect(), k = view.height / world.height;
+          const top = view.y + (cap.y - 4 - world.y) * k, left = view.x + (cap.x - 14 - world.x) * k;
+          const right = view.x + (cap.right + 14 - world.x) * k, bottom = view.y + (cap.bottom + 4 - world.y) * k;
+          if (left < u.right && right > u.left && top < u.bottom) bad.push(tag + ' ' + card.label + '：被橫幅蓋住 ' + Math.round(u.bottom - top));
+          if (bottom > view.y + view.height) bad.push(tag + ' ' + card.label + '：掉出畫面');
+          if (f.cards.some(c => (c.t.visible && Phaser.Geom.Rectangle.Overlaps(cap, c.t.getBounds())) ||
+            (c.mark.visible && Phaser.Geom.Rectangle.Overlaps(cap, c.mark.getBounds())))) bad.push(tag + ' ' + card.label + '：蓋到卡片');
+          places.add(f.capsule.y > BOSS_RULE.cardY ? '卡片下' : '頭上');
+        }
+      };
+      const reset = stage => { f.resetStage(stage); f.after = null; f.removeCards(); };
+      reset(0); f.phase = 'answer'; f.dealSteps(); f.render(); await check('排序');
+      reset(0); f.enterFollowup(); await check('追問');
+      reset(1); f.phase = 'answer'; f.diag = null; f.enterDiag(0); f.render(); await check('診斷');
+      reset(2); f.phase = 'answer'; f.dealSteps(); f.render(); await check('組磚');
+      reset(2); f.enterFollowup(); await check('修復');
+      /* 提示全開、橫幅最高的時候 */
+      for (const [stage, start, name] of [[0, () => f.enterFollowup(), '追問'], [1, () => { f.phase = 'answer'; f.diag = null; f.enterDiag(0); }, '診斷'],
+        [2, () => f.enterFollowup(), '修復']]) {
+        reset(stage); start(); f.hintLevel = 3; f.shown = null; f.render(); await check(name + '提示');
+      }
+      return { bad, places: [...places] };
+    });
+    assert.deepEqual(run.bad.slice(0, 8), [], '共 ' + run.bad.length);
+    if (height <= 375) assert.ok(run.places.includes('卡片下'), '矮螢幕有用到卡片下方 ' + run.places);
+    assert.deepEqual(errors, []);
+  });
+}

@@ -75,6 +75,11 @@ function bossCardLabel(text){
 }
 
 class BossFight{
+  /* 新舊快取混用時：題庫缺任何一塊就不開戰，退回黑板。 */
+  static ready(b){
+    return !!(b&&b.premise&&b.lessons&&b.order?.firstWrong&&b.followups?.length&&b.diagnosis?.followups?.length
+      &&b.diagnosis.questions?.every(q=>q.hints&&q.variants?.length)&&b.html?.goal&&b.html.answer&&b.html.followups?.length);
+  }
   constructor(scene){
     this.s=scene;
     this.bank=window.LessonEngine.BOSS_BANK;
@@ -504,10 +509,20 @@ class BossFight{
     t.setText("打："+card.label);
     const w=t.width+28,h=t.height+8;
     /* 腳底往上 168：在頭頂與金色箭頭之上，不壓到卡片；也不高過 245 以免鑽進橫幅。 */
-    const x=Phaser.Math.Clamp(s.hero.x,120,BOSS_ARENA.width-120),y=Math.max(245,s.hero.y-168);
+    let x=Phaser.Math.Clamp(s.hero.x,120,BOSS_ARENA.width-120),y=Math.max(245,s.hero.y-168);
+    if(this.underBanner(x,y,w,h)){ /* 矮螢幕橫幅長到這裡：改掛在目標卡片下面 */
+      x=Phaser.Math.Clamp(card.x,120,BOSS_ARENA.width-120);y=card.y+BOSS_RULE.cardH/2+h/2+4;
+    }
     t.setPosition(x,y);
     g.fillStyle(0x2a1458,.96);g.fillRoundedRect(x-w/2,y-h/2,w,h,h/2);
     g.lineStyle(3,0xf3d27a,1);g.strokeRoundedRect(x-w/2,y-h/2,w,h,h/2);
+  }
+  /* 這塊場景座標有沒有被 DOM 橫幅蓋住。 */
+  underBanner(x,y,w,h){
+    const ui=$("bossUi"),view=this.s.scale.canvasBounds,world=this.s.cameras.main.worldView;
+    if(!ui||ui.hidden||!view?.height)return false;
+    const u=ui.getBoundingClientRect(),kx=world.width/view.width,ky=world.height/view.height;
+    return x-w/2<world.x+(u.right-view.x)*kx&&x+w/2>world.x+(u.left-view.x)*kx&&y-h/2<world.y+(u.bottom-view.y)*ky+4;
   }
   /* 現在按下去會放進哪張：有目標、已解鎖、主角閒著。 */
   strikeTarget(){
@@ -662,7 +677,7 @@ class BossFight{
   submitDiag(){
     const {index,answer,reason}=this.diag;
     if(answer.o.ok&&reason.o.ok){
-      this.streak=0;this.hintLevel=0;this.praise="第 "+(index+1)+" 題答對！"+answer.o.why;
+      this.streak=0;this.hintLevel=0;this.praise="第 "+(index+1)+" 題答對！"+reason.o.why;
       if(index+1<this.bank.diagnosis.questions.length)this.enterDiag(index+1);else this.enterFollowup();
       return;
     }
@@ -818,7 +833,7 @@ class BossFight{
     const html=this.bank.html,need=html.answer.length,wrong=this.phase==="wrong";
     const shown=wrong?this.submitted:this.picked,full=this.picked.length===need;
     return {title:"HTML 封印（不會受傷）",
-      text:wrong?"大標題「雲城公告」在上，段落「恢復連線」在下。":full?"打「送出」檢查，或打「重排」重來。":"大標題「雲城公告」在上，段落「恢復連線」在下。依序打 4 塊磚（有 2 塊陷阱）。",
+      text:wrong?html.goal:full?"打「送出」檢查，或打「重排」重來。":html.goal+"依序打 4 塊磚（2 塊陷阱）。",
       preview:{code:shown.concat(Array(need-shown.length).fill("□")).join("　"),html:shown.join("")},
       remain:this.phase==="answer"&&!full?this.remaining("剩下的磚："):""};
   }

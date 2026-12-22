@@ -2292,6 +2292,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .tutorial-msg.hint-faded{opacity:0!important;visibility:hidden;transition:opacity .8s ease,visibility 0s .8s}
 
 /* ===== v50 正式 Boss 戰：DOM 橫幅（字級一律 ≥14px） ===== */
+:root{--boss-css:50} /* game.js 開戰前檢查：舊快取樣式沒有這個標記就不顯示開戰鈕 */
 #btnBossBattle[hidden]{display:none}
 #btnBossBattle{display:block;margin:8px auto 0;min-height:44px;padding:6px 18px;font-size:16px;font-weight:800}
 #scr-game.boss-mode .game-top,#scr-game.boss-mode #doorEntry,#scr-game.boss-mode #battleResult{display:none!important}
@@ -2339,6 +2340,8 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:800}
 #bossUi #bfOptions li{padding:2px 8px;border-radius:6px;background:rgba(28,36,84,.9);font-size:14px}
 #bossUi #bfOptions b{color:#f3d27a}
+/* 選項裡的網址與標籤用等寬字：同字數就同寬，看長度猜不出答案，網址也好逐字比對。 */
+#bossUi #bfOptions{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 #bossUi #bfFeedback{padding:4px 8px;border-radius:8px;background:rgba(68,42,16,.94);border:1px solid #f0a850;color:#ffebd0}
 #bossUi #bfHintOut{color:#ffe694;font-size:14px}
 #bossUi #bfConfirm{position:sticky;bottom:0;margin-top:5px;min-height:40px;padding:4px 20px;font-size:15px}
@@ -2363,13 +2366,15 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi p{margin-top:2px;font-size:14px}
  #bossUi #bfTitle{font-size:15px}
  #bossUi button{min-height:32px}
- /* 破盾橫幅的標題、血量與按鈕排成一行 */
- #bossUi:not(.is-wide):not(.is-over) .bf-head{flex-wrap:nowrap;gap:6px;white-space:nowrap}
+ /* 破盾橫幅：夠寬時標題、血量與按鈕同一行；放不下就整組按鈕換到第二行（字不縮、按鈕不裁掉） */
+ #bossUi:not(.is-wide):not(.is-over) .bf-head{gap:2px 6px;white-space:nowrap}
  #bossUi:not(.is-wide):not(.is-over) .bf-head button{padding:3px 7px;letter-spacing:0}
  #bossUi:not(.is-wide):not(.is-over) .bf-ctrl{gap:3px}
  #bossUi ol,#bossUi ul{margin-top:3px;gap:3px}
  #bossUi #bfSlots li{min-width:92px}
  #bossUi #bfConfirm{min-height:34px;margin-top:3px}
+ /* 完成畫面沒有卡片要讓：往上放、可以長高，說明與按鈕不用捲動 */
+ #bossUi.is-over{top:calc(6px + env(safe-area-inset-top));max-height:calc(100% - 12px)}
  /* 公告板預覽在矮螢幕縮排版 */
  #bossUi.is-wide{max-height:64%}
  #bossUi .bf-preview{margin-top:2px}
