@@ -3470,7 +3470,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateActionButton("tDash",skill.name,0,1,0,skill.hold?"按住":"");
     this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,spell.cost);
     const el=$("tAtk");if(!el)return;
-    const cd=this.weapon().cd,left=Math.max(0,cd-(this.time.now-this.lastAtk));
+    const w=this.weapon(),cd=this.form==="人"?w.cd:(w.formCd||w.cd),left=Math.max(0,cd-(this.time.now-this.lastAtk));
     const pct=left?Math.round(left/cd*100):0;
     /* 手感優化：只在值變動時寫 DOM（修前每幀 setAttribute/style 約 140 次/秒的無效樣式重算） */
     if(this._cdPct!==pct){this._cdPct=pct;el.style.setProperty("--cd-pct",pct+"%")}
