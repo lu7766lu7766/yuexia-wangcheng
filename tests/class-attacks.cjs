@@ -779,7 +779,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     const step = dt => phaserGame.step(now += dt, dt);
     const at = time => { while (now < time - .01) step(Math.min(1000 / 60, time - now)); };
     const begin = (stage, face, x, y = GROUND_Y) => {
-      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.jumpLaunchAt = 0;
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
       s.hero.setPosition(x, y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
       s.startComboStage(stage);
       return s.attacks.at(-1);

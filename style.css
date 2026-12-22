@@ -2072,3 +2072,28 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
  white-space:nowrap;pointer-events:none}
 #scr-game.layout-edit #joyBase{opacity:calc(.85*var(--ctl-o,1)*var(--all-o,1))}
 @media(prefers-reduced-motion:reduce){.touch .skill{transition:none}}
+
+#doorEntry,#skipPractice{
+ position:absolute;left:50%;translate:-50% 0;z-index:8;margin:0;
+ max-width:min(90vw,28rem);touch-action:manipulation;border-radius:999px
+}
+#scr-game #doorEntry{
+ top:35%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
+ background:linear-gradient(180deg,rgba(32,26,74,.94),rgba(14,12,38,.94));
+ border:2px solid var(--gold2);color:#fff6da;letter-spacing:.03em;
+ box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 16px rgba(243,210,122,.28)
+}
+#scr-game #doorEntry:hover,#scr-game #doorEntry:focus-visible{filter:brightness(1.12);box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 22px rgba(243,210,122,.45)}
+#skipPractice{
+ top:calc(92px + env(safe-area-inset-top));bottom:auto;min-height:32px;padding:3px 14px;
+ font-size:13px;background:rgba(16,20,52,.86);border:1px solid rgba(243,210,122,.5);color:var(--gold2)
+}
+body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-top))}
+#doorEntry[hidden],#skipPractice[hidden],body.layout-editing #doorEntry,body.layout-editing #skipPractice,
+#courseMsg:empty,#bossMapStatus:empty{display:none}
+#courseMsg,#bossMapStatus{color:var(--gold2);text-align:center;margin:0}
+#view-map .room.recommended{border-color:var(--gold2);box-shadow:inset 0 0 18px #f3d27a42,0 0 14px #f3d27a66}
+#view-map .room.recommended .small{color:var(--gold2);font-weight:bold}
+.room-completion{flex:none;display:flex;justify-content:center;padding-top:5px}
+.room-completion button{min-height:40px}
+.touch #tAtk.combo-ready::before{outline:3px solid #ffdf84;box-shadow:0 0 14px #ffcf64}

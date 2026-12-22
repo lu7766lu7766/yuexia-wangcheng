@@ -1,41 +1,146 @@
-// 門牌同步實測：node tests/doors.test.js（需 playwright，可用 PLAYWRIGHT_MODULE 指定）
-const path=require('node:path');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=path.join(__dirname,'..');
-const ok=(c,m)=>{if(!c){console.error('FAIL',m);process.exitCode=1;throw new Error(m)}console.log('ok',m)};
-(async()=>{const url='http://localhost/';
- const br=await chromium.launch({channel:'chrome'});const pg=await br.newPage({serviceWorkers:'block'});const errs=[];
- await pg.route('**/*',route=>{
-   const req=new URL(route.request().url());
-   if(req.origin!=='http://localhost')return route.abort();
-   return route.fulfill({path:path.join(root,req.pathname==='/'?'index.html':req.pathname)});
- });
- pg.on('pageerror',e=>errs.push(String(e)));
- await pg.goto(url);await pg.evaluate(()=>{localStorage.clear()});await pg.reload();
- await pg.evaluate(()=>startGame());
- await pg.waitForFunction(()=>phaserGame&&phaserGame.scene.getScene('Explore')&&phaserGame.scene.getScene('Explore').doorSprites,null,{timeout:30000});
- const snap=()=>pg.evaluate(()=>{const sc=phaserGame.scene.getScene('Explore');return sc.doorSprites.map(d=>({id:d.id,tex:d.dm.texture.key,label:d.label.text,color:d.label.style.color,sub:d.sub.text,glow:!!d.glow}))});
- const tweens=()=>pg.evaluate(()=>phaserGame.scene.getScene('Explore').tweens.getTweens().length);
- let s=await snap();ok(s[0].tex==='door'&&!s[0].glow&&!s[1].label.includes('完成')&&s[1].label.startsWith('🔒'),'初始：pro-01 未亮、pro-02 鎖定');
- // 完成房間（問答）返回探索
- const finish=id=>pg.evaluate(id=>{pauseExplore();currentRoom=ROOMS.find(r=>r.id===id);finishRoom(false)},id);
- const posBefore=await pg.evaluate(()=>({x:phaserGame.scene.getScene('Explore').hero.x,hp:battleScene.hp}));
- await finish('pro-01');await pg.waitForTimeout(400);
- s=await snap();const t1=await tweens();
- ok(s[0].tex==='door-lit'&&s[0].glow&&s[0].label.includes('完成')&&s[0].color==='#f3d27a','pro-01 立即亮：貼圖/字色/標題/發光');
- ok(!s[1].label.includes('🔒')&&s[1].sub===(await pg.evaluate(()=>ROOMS[1].topic)),'pro-02 解鎖：鎖頭移除、副標改主題');
- await pg.waitForTimeout(100);
- // 重複完成不重建動畫
- await finish('pro-01');await pg.waitForTimeout(300);const t2=await tweens();
- ok(t1===t2,'重複完成不增加 tween（'+t1+'→'+t2+'）');
- const same=await pg.evaluate(()=>{const sc=phaserGame.scene.getScene('Explore');return sc.scene.isActive()||sc.scene.isPaused()});ok(same,'場景仍存在未重啟');
- const posAfter=await pg.evaluate(()=>({x:phaserGame.scene.getScene('Explore').hero.x}));
- ok(Math.abs(posAfter.x-posBefore.x)<5,'玩家位置未變');
- for(const id of ['pro-02','pro-03','pro-04']){await finish(id)}
- s=await snap();ok(!s[5].label.includes('已開啟'),'Boss 在第五間前仍鎖');
- await finish('pro-05');await pg.evaluate(()=>closeTools());await pg.waitForTimeout(400);
- s=await snap();const b=s[5];
- ok(b.tex==='door-lit'&&b.glow&&b.label.includes('已開啟')&&!b.label.includes('🔒')&&b.sub==='全班封印戰','Boss 解鎖：貼圖/標題/副標/發光');
- ok(s.slice(0,5).every(d=>d.glow&&d.tex==='door-lit'),'五間房皆亮');
- ok(errs.length===0,'無頁面錯誤 '+errs.join(';'));
- await br.close();console.log('ALL PASS')})().catch(e=>{console.error(e);process.exit(1)});
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function enterCastle(t, mobile = false) {
+  const browser = await chromium.launch({channel: 'chrome'});
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    serviceWorkers: 'block', hasTouch: mobile, isMobile: mobile,
+    viewport: mobile ? {width: 844, height: 390} : {width: 1280, height: 720},
+  });
+  const errors = [];
+  const dialogs = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => { dialogs.push(dialog.message()); return dialog.dismiss(); });
+  t.after(() => {
+    assert.deepEqual(errors, []);
+    assert.deepEqual(dialogs, []);
+  });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
+  });
+  await page.goto('http://localhost/');
+  await page.locator('[onclick="showSelect()"]').click();
+  await page.locator('#btnCalmSelect').click();
+  await page.locator('[onclick="startGame()"]').click();
+  await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && !document.body.classList.contains('game-booting'));
+  return page;
+}
+
+const room = p => p.locator('#view-room');
+const snap = p => p.evaluate(() => battleScene.doorSprites.map(d => ({
+  id: d.id, texture: d.dm.texture.key, label: d.label.text, color: d.label.style.color,
+  sub: d.sub.text, glow: !!d.glow,
+})));
+const place = (p, x) => p.evaluate(x => {
+  battleScene.hero.setPosition(x, GROUND_Y).setVelocity(0, 0);
+  battleScene.syncHeroBody();
+}, x);
+
+test('844×390：從城門一路走過第一間房，關平靜後仍能觸控進信使大廳', {timeout: 90000}, async t => {
+  const p = await enterCastle(t, true);
+  const enter = p.locator('#doorEntry');
+  assert.equal(await enter.isVisible(), false);
+  assert.ok(await p.evaluate(() => battleScene.hero.x < 350));
+  await p.locator('#btnCalm').tap();
+  assert.ok(await p.evaluate(() => battleScene.practicing));
+
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{x, y, id: 1}],
+  });
+  await touch('touchStart', 145, 270);
+  await touch('touchMove', 220, 270);
+  await p.waitForFunction(() => battleScene.hero.x >= 1120);
+  await touch('touchEnd');
+  await p.waitForFunction(() => battleScene.nearDoor?.id === 'pro-02');
+  assert.equal(await enter.textContent(), '進入「信使大廳」');
+  assert.ok((await enter.boundingBox()).height >= 56);
+  if(process.env.V47_SHOTS)await p.screenshot({path: path.join(process.env.V47_SHOTS, 'mobile-door-844x390.png')});
+  await enter.tap();
+  assert.equal(await room(p).isVisible(), true);
+  assert.deepEqual(await p.evaluate(() => [currentRoom.id, S.lit, S.tutorialDone]), ['pro-02', [], false]);
+  await p.getByRole('button', {name: '揭曉'}).tap();
+  await p.getByRole('button', {name: '回到城堡探索'}).tap();
+  assert.match(await p.locator('#tutorialMsg').textContent(), /進度已保留，尚未點亮/);
+
+  await p.evaluate(() => { teacherRelic('bat','grant'); S.transformMode='manual'; transform('蝙蝠'); });
+  await p.waitForFunction(() => $('doorEntry').textContent === '變回人形才能進門');
+  await enter.tap();
+  assert.equal(await room(p).isVisible(), false);
+  assert.equal(await p.locator('#tutorialMsg').textContent(), '變回人形才能進門');
+  await p.evaluate(() => battleScene.revertForm('toggle'));
+  await p.getByRole('button', {name: '進入「信使大廳」'}).tap();
+  assert.equal(await p.locator('.reveal').isVisible(), true);
+  await p.getByRole('button', {name: '完成並點亮房間'}).tap();
+  assert.match(await p.locator('#tutorialMsg').textContent(), /信使大廳點亮.*信封.*碎片 \+1.*下一站：城門/);
+  assert.deepEqual(await p.evaluate(() => [S.lit, S.moonShards, S.tutorialDone]), [['pro-02'], 1, false]);
+
+  await p.getByRole('button', {name: '略過練習'}).tap();
+  assert.deepEqual(await p.evaluate(() => [
+    S.tutorialDone, S.lit, battleScene.mobs.getChildren().filter(m => m.body.enable).map(m => m.getData('home')),
+  ]), [true, ['pro-02'], [950, 1450, 1950, 2450, 2900]]);
+});
+
+test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {timeout: 90000}, async t => {
+  const p = await enterCastle(t, true);
+  const enter = p.locator('#doorEntry');
+  const countTweens = () => p.evaluate(() => battleScene.tweens.getTweens().length);
+  let doors = await snap(p);
+  assert.ok(doors[0].glow && doors[0].sub === '★ 推薦下一站');
+  assert.ok(doors.slice(0,5).every(d => !d.label.includes('🔒') && d.texture === 'door'));
+  assert.match(doors[5].label, /🔒/);
+  await place(p, 600);
+  await p.waitForFunction(() => battleScene.hero.x === 600);
+  assert.equal(await enter.isVisible(), false);
+  await place(p, 610);
+  await enter.waitFor();
+  await place(p, 585);
+  await p.waitForFunction(() => battleScene.hero.x === 585 && battleScene.nearDoor?.id === 'pro-01');
+  assert.equal(await enter.isVisible(), true);
+  await place(p, 584);
+  await enter.waitFor({state: 'hidden'});
+
+  const gesture = (p, type, x, y) => p.dispatchEvent('#joyZone', type, {
+    pointerId: 9, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true,
+  });
+  await gesture(p, 'pointerdown', 150, 270);
+  await gesture(p, 'pointermove', 150, 218); // 有上推但當下沒有房門
+  await place(p, 700);
+  await enter.waitFor();
+  await gesture(p, 'pointermove', 185, 231); // 在門口斜推，方向比例仍不足
+  assert.equal(await room(p).isVisible(), false);
+  await gesture(p, 'pointermove', 150, 218);
+  await room(p).waitFor();
+  assert.equal(await p.evaluate(() => currentRoom.id), 'pro-01');
+
+  await p.getByRole('button', {name: '完成並點亮房間'}).click();
+  doors = await snap(p);
+  assert.deepEqual([doors[0].texture, doors[0].color, doors[0].glow], ['door-lit', '#f3d27a', true]);
+  assert.match(doors[0].label, /✓ 完成/);
+  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站', true]);
+  const tweens = await countTweens();
+  await p.keyboard.press('ArrowUp');
+  await p.getByRole('button', {name: '✓ 完成・回長廊'}).click();
+  assert.equal(await countTweens(), tweens);
+
+  await p.evaluate(() => showMap());
+  assert.match(await p.locator('.room.recommended').textContent(), /信使大廳.*★ 推薦下一站/);
+  assert.match(await p.locator('#bossMapStatus').textContent(), /等 4 間/);
+  assert.equal(await p.locator('#bossTab').isDisabled(), true);
+  for (const id of ['pro-05', 'pro-04', 'pro-03', 'pro-02']) {
+    await p.locator(`#map button[onclick="openRoom('${id}')"]`).click();
+    await p.getByRole('button', {name: '完成並點亮房間'}).click();
+    await p.evaluate(() => showMap());
+    assert.equal(await p.locator('#bossTab').isEnabled(), id === 'pro-02');
+  }
+  doors = await snap(p);
+  assert.ok(doors.slice(0,5).every(d => d.glow && d.texture === 'door-lit' && d.label.includes('✓ 完成')));
+  assert.deepEqual([doors[5].texture, doors[5].sub, doors[5].glow], ['door-lit', '全班封印戰', true]);
+  await p.getByRole('button', {name: 'Boss', exact: true}).click();
+  assert.equal(await p.locator('#view-boss').isVisible(), true);
+});
