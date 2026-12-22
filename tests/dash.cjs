@@ -220,7 +220,7 @@ test('三段攻擊保留動作鎖和武器冷卻，職技期間不排隊跳躍�
     frame();
     until(() => !s.dash);
     frame();
-    const end = [active, s.atkSeq === seq, s.comboStage, s.lastAtk === last, s.hero.y, s.jumpLaunchAt, s.form];
+    const end = [active, s.atkSeq === seq, s.comboStage, s.lastAtk === last, s.hero.y, s.hero.body.velocity.y, s.form];
     s.attack();
     return [stages, end, s.comboStage];
   });
@@ -387,11 +387,15 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       until(() => !s.dash);
       s.tryEnterDoor();
       doors.push([s.nearDoor?.id,roomUnlock(id).open,canResumeExplore(),hasSeal(),tutorialMsg.textContent.includes('🔒')]);
+      if(id==='pro-02'){
+        if(currentRoom?.id!==id||$('view-room').classList.contains('hidden'))throw Error('普通房未開啟');
+        closeTools();frame();
+      }
     }
     return [trials,doors];
   });
   assert.deepEqual(trace, [[[false,3911,470],[false,3989,470],[false,36,470],[false,4364,470],[false,4352,210]],
-    [['pro-02',false,true,false,true],['boss',false,true,false,true]]]);
+    [['pro-02',true,false,false,false],['boss',false,true,false,true]]]);
 });
 
 for (const job of ['builder','mechanic','appraiser']) {
@@ -723,7 +727,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
       s.startDash(-1);
       s.transform('狼');
       frame();
-      const blocks=[s.atkSeq===seq,!s.dash,s.form,s.jumpLaunchAt,b.bottom];
+      const blocks=[s.atkSeq===seq,!s.dash,s.form,b.velocity.y,b.bottom];
       frame(cast.release-s.time.now);
       const active=s.attacks.filter(hit=>hit.profile?.kind===kind);
       const landed = kind===null && cost===50 ? !!s.quake : true;
@@ -877,7 +881,7 @@ test('鐵壁按住持續格擋，放開才解除，無冷卻，攻擊與跳躍�
   await p.keyboard.up('x');
   await p.evaluate(() => {
     driver.place();
-    Object.assign(driver.s,{atkPoseUntil:0,comboStage:-1,hurtUntil:0,invulnUntil:0,jumpLaunchAt:0,jumpPhase:null,jumpBufferUntil:0});
+    Object.assign(driver.s,{atkPoseUntil:0,comboStage:-1,hurtUntil:0,invulnUntil:0,jumpPhase:null,jumpBufferUntil:0});
   });
   await p.keyboard.down('x');
   const jumped = await p.evaluate(() => {
@@ -894,7 +898,7 @@ test('鐵壁按住持續格擋，放開才解除，無冷卻，攻擊與跳躍�
   const tapped = await p.evaluate(() => {
     const {s,frame,until,place} = driver;
     place();
-    Object.assign(s,{atkPoseUntil:0,comboStage:-1,hurtUntil:0,invulnUntil:0,jumpLaunchAt:0,jumpPhase:null,jumpBufferUntil:0});
+    Object.assign(s,{atkPoseUntil:0,comboStage:-1,hurtUntil:0,invulnUntil:0,jumpPhase:null,jumpBufferUntil:0});
     BattleInput.dashTap = s.dashDirection();
     frame();
     const started = s.dash?.hold;
@@ -1234,7 +1238,7 @@ for(const [job,hold] of [['builder','guard'],['appraiser','charge']]){
     assert.deepEqual(await p.evaluate(()=>{
       const {s,frame,until}=driver;
       frame();
-      const jumping=!s.dash && !!s.jumpLaunchAt;
+      const jumping=!s.dash && s.hero.body.velocity.y<0;
       until(()=>s.dash?.hold);
       return [jumping,s.dash?.hold,dashSounds];
     }),[true,hold,1]);
@@ -1373,10 +1377,10 @@ test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受�
     const {s,place,frame}=driver;
     const mobs=s.mobs.getChildren();
     const arm=(front=60)=>{
-      s.cast=null;s.jumpLaunchAt=0;s.hero.body.setVelocity(0,0);
+      s.cast=null;s.hero.body.setVelocity(0,0);
       place(1000);
       s.hurtUntil=s.magicReadyAt=s.atkPoseUntil=0;s.invulnUntil=0;s.mana=100;s.hp=s.maxHp||s.hp;
-      s.clearAttacks();s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=s.jumpBufferUntil=0;s.jumpLaunchAt=0;s.jumpPhase=null;s.cast=null;
+      s.clearAttacks();s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=s.jumpBufferUntil=0;s.jumpPhase=null;s.cast=null;
       mobs.forEach((m,i)=>{
         m.setPosition(i===0?1000+front:600,416).setData({hp:1000,lockUntil:Infinity});
         m.body.updateFromGameObject();m.body.moves=false;m.body.enable=true;
@@ -1439,7 +1443,7 @@ test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後�
     const arm=phase=>{
       resetBattleInput();resetSceneKeys();place(600);
       s.hurtUntil=s.magicReadyAt=s.atkPoseUntil=0;s.invulnUntil=Infinity;s.mana=100;s.lastAtk=-Infinity;
-      s.clearAttacks();s.comboStage=-1;s.jumpLaunchAt=0;s.cast=null;
+      s.clearAttacks();s.comboStage=-1;s.cast=null;
       s.startMagic(1);frame(s.cast.startup+phase);
       return !!s.quakeFreeze;
     };
@@ -1465,7 +1469,8 @@ test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後�
     const jumpQueued=s.jumpBufferUntil>s.time.now;
     s.invulnUntil=0;s.hurtHero(1,s.hero.x+20);
     let launched=false;
-    for(let i=0;i<60;i++){frame(16);launched||=!!s.jumpLaunchAt}
+    // 受擊彈起只有 -240 px/s，這裡檢查是否誤發人形起跳。
+    for(let i=0;i<60;i++){frame(16);launched||=s.hero.body.velocity.y < -400}
     return {rows,queued,after,jumpQueued,launched};
   });
   for(const row of r.rows)assert.ok(row.frozen&&row.ok,JSON.stringify(row));

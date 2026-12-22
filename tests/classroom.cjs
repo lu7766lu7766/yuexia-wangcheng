@@ -374,3 +374,30 @@ test('投影切工具保留揭曉與線索，學生三題網址只在本機回�
   assert.equal(await p.inputValue('#code'),'<h1>測試回信</h1>');
   assert.equal(await p.getAttribute('#prev','sandbox'),'');
 });
+
+test('分班存檔與 CSV 只計入有效且不重複的房間，練習與班級進度獨立', async t => {
+  const p = await classroom(t);
+  const badLit = ['pro-05','pro-05','pro-05','pro-05','pro-05','boss','無效房間'];
+  const state = () => p.evaluate(() => {
+    renderMap();refreshChar();checkRelicUnlocks(false);
+    return [S.lit, roomUnlock('boss').open, S.relics.wolf, $('bossTab').textContent, S.tutorialDone,
+      ROOMS.every(r => roomUnlock(r.id).open), $('gameHud').textContent.includes(`已點亮 ${S.lit.length}/5`)];
+  });
+  for(const data of [{lit:badLit}, {classes:{112:{lit:badLit}}}]){
+    await p.evaluate(data => localStorage.setItem('wangcheng',JSON.stringify({cls:'112',tutorialDone:true,...data})),data);
+    await p.reload();
+    assert.deepEqual(await state(),[['pro-05'],false,false,'Boss · 1/5',true,true,true]);
+  }
+  const importLit = async lit => {
+    await p.setInputFiles('#csvFile', {
+      name:'rooms.csv',mimeType:'text/csv',
+      buffer:Buffer.from('#雲城協奏曲存檔（匯入可還原）\n班級,205\n已點亮房間,'+lit.join('|')+'\nBossHP,100\n'),
+    });
+    await p.waitForFunction(expected => S.cls==='205' && S.lit.length===expected,
+      new Set(lit.filter(id => /^pro-0[1-5]$/.test(id))).size);
+  };
+  await importLit(badLit);
+  assert.deepEqual(await state(),[['pro-05'],false,false,'Boss · 1/5',true,true,true]);
+  await importLit([...badLit,'pro-02','pro-01','pro-03','pro-04','pro-03']);
+  assert.deepEqual(await state(),[['pro-05','pro-02','pro-01','pro-03','pro-04'],true,true,'Boss',true,true,true]);
+});

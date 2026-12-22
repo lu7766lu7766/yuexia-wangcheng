@@ -24,7 +24,7 @@ test('平靜模式略過練習並保留門鎖及戰鬥進度', { timeout: 180000
     await page.locator('[onclick="showSelect()"]').click();
     await page.locator('#btnCalmSelect').click();
     await page.locator('[onclick="startGame()"]').click();
-    await page.waitForFunction(() => battleScene?.doorPrompt);
+    await page.waitForFunction(() => battleScene?.hero?.body.blocked.down);
     const mobStates = () => page.evaluate(() => battleScene.mobs.getChildren().map(m => ({
       visible: m.visible, shadow: m.getData('shadow').visible, enabled: m.body.enable
     })));
@@ -50,13 +50,15 @@ test('平靜模式略過練習並保留門鎖及戰鬥進度', { timeout: 180000
     };
     await moveTo(1200);
     await page.keyboard.press('ArrowUp');
-    await page.waitForFunction(() => document.querySelector('#tutorialMsg').textContent.includes('先完成前一間'));
+    await page.waitForFunction(() => currentRoom?.id === 'pro-02' && !$('view-room').classList.contains('hidden'));
+    await page.evaluate(() => closeTools());
 
     await moveTo(700);
     await page.locator('#btnCalm').click();
     assert.deepEqual(await mobStates(), [shown]);
     await page.keyboard.press('ArrowUp');
-    await page.waitForFunction(() => document.querySelector('#tutorialMsg').textContent.includes('先完成練習戰鬥'));
+    await page.waitForFunction(() => currentRoom?.id === 'pro-01' && !$('view-room').classList.contains('hidden'));
+    await page.evaluate(() => closeTools());
 
     assert.deepEqual(await page.evaluate(() => {
       const s = battleScene;
@@ -77,8 +79,9 @@ test('平靜模式略過練習並保留門鎖及戰鬥進度', { timeout: 180000
       toggleCalm();
       toggleCalm();
     });
-    await page.waitForFunction(() => battleScene.mobs.getLength() === 0);
+    await page.waitForFunction(() => battleScene.mobs.getLength() === 5);
     assert.equal(await page.evaluate(() => S.tutorialDone && battleScene.kills === 1), true);
+    assert.deepEqual(await mobStates(), Array(5).fill(shown));
 
     // 已完成教學的探索場景與戰鬥獎勵各有自己的怪物配置。
     await page.evaluate(() => { toggleCalm(); startExplore(true); });

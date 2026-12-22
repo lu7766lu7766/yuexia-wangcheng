@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=46">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=46">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=46">
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="manifest" href="manifest.webmanifest?v=47">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=47">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=47">
+<link rel="stylesheet" href="style.css?v=47">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -151,7 +151,9 @@ if ("serviceWorker" in navigator) {
   <div class="bar hud-bar mp-bar" role="progressbar" aria-label="魔力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" id="hudMpFill" style="width:100%"></div><span id="hudMpText">MP 100 / 100</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
   <div class="bar hud-bar exp-bar" role="progressbar" aria-label="經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
  </div>
- <p id="tutorialMsg" class="tutorial-msg"></p>
+ <p id="tutorialMsg" class="tutorial-msg" role="status"></p>
+ <button type="button" id="doorEntry" class="primary" onclick="tryEnterDoor()" hidden></button>
+ <button type="button" id="skipPractice" onclick="skipPractice()" hidden>略過練習</button>
  <span id="dashHint" role="status"></span>
  <div id="phaser-wrap" aria-label="雲城協奏曲探索畫面"></div>
  <div class="touch" aria-label="虛擬鍵盤">
@@ -186,7 +188,7 @@ if ("serviceWorker" in navigator) {
    <span class="kbd">X</span>／<span class="kbd">K</span> 職技（人形著地，無冷卻。按住鐵壁／聚氣；爆衝每按一次衝一次）<br>
    <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
    <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠升 <span class="kbd">3</span> 霧穿（點按自動變回；老師面板可切手動）</p>
-   <p><b>手機</b><br>左手浮動搖桿移動（上推進門，蝠形態上推上升／下推下降）<br>
+   <p><b>手機</b><br>左手浮動搖桿移動，靠近房門可點按進入或上推搖桿。蝠形態上推上升／下推下降。<br>
    右手操作職技、魔法、跳躍、攻擊和變身；推搖桿可指定職技方向。<br>右上角「設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
    變身一鍵自動化：狼衝0.45秒／蝠升0.7秒／霧穿0.55秒自動變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住鐵壁擋傷，魔法地裂躍起重砸、從落點裂地震起附近敵人；架構師向前爆衝 200 px，第三段會擲出扳手再接回，魔法瞬殺穿過前方敵人；鑑定師按住聚氣，每秒共回復 42 MP，魔法星落。<br>
@@ -249,10 +251,11 @@ if ("serviceWorker" in navigator) {
 </nav>
 <p class="char-actions"><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button>
 <button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
+<p id="courseMsg" role="status"></p>
 <div class="eq hidden" id="equip"></div>
 
 <div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
-<p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。也可以直接在探索畫面走到門口按上／搖桿上推進房間。</p></div>
+<p class="small">完成房間會點亮；石骨迴廊（HTML）需取得「信使之印」才開啟。也可以走到門口點按進門，或按 ↑／上推搖桿。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
 
@@ -317,10 +320,10 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=46"></script>
-<script src="prologue.js?v=46"></script>
-<script id="gameScript" src="game.js?v=46"></script>
-<script src="pwa.js?v=46"></script>
+<script src="assets/phaser.min.js?v=47"></script>
+<script src="prologue.js?v=47"></script>
+<script id="gameScript" src="game.js?v=47"></script>
+<script src="pwa.js?v=47"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
