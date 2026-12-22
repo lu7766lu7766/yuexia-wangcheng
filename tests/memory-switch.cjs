@@ -121,14 +121,14 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
         file: isMechanic ? 'assets/hd49/hero-mechanic-f-run-v2.webp' : 'assets/hd49/hero-appraiser-f-run.webp',
         n: isMechanic ? 30 : 32, stride: isMechanic ? 304 : 168,
       });
-      assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49)\/hero-.*-run(?:-v2)?\.webp$/.test(f)), [run.file]);
+      assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49|50)\/hero-.*-run(?:-v2)?\.webp$/.test(f)), [run.file]);
     }
     assert.deepEqual(row.oldHeroKeys, [], row.hero);
     assert.deepEqual(row.staleAnims, [], row.hero);
     assert.deepEqual(row.middleKeys, [], row.hero + ' 中繼原圖要移除');
     assert.ok(row.totalMB <= 210, row.hero + ' ' + row.totalMB + ' MB');
     const old = requests.filter(f => /^assets\/hd(20|23)\/hero-/.test(f)).map(f => f.replace(/^.*hero-[a-z]+-[mf]-|\.webp$/g, ''));
-    assert.deepEqual(old.sort(), job === 'builder' ? ['hurt', 'jump'] : ['attack2', 'hurt', 'jump'], row.hero + ' 只載需要的舊圖');
+    assert.deepEqual(old.sort(), job === 'builder' ? ['jump'] : ['attack2'], row.hero + ' 只載需要的舊圖');
 
     const r = await exercise(page);
     const sheet = 'hero-' + row.hero;
@@ -174,7 +174,7 @@ const stopped = { title: true, ingame: null, booting: null, save: true, continue
 
 test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續玩，都停在主選單且保留存檔', { timeout: 180000 }, async t => {
   let stall = true;
-  const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd20/hero-mechanic-m-hurt.webp' });
+  const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd50/hero-mechanic-m-hurt.webp' });
   /* 進場途中（素材還沒載完）就被重載 */
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => phaserGame?.scene.getScene('Explore')?.load.isLoading());
@@ -227,7 +227,7 @@ test('HTTP 200 損毀 WebP 解碼失敗時仍補載舊圖並建立第二段動�
     if (url.origin !== 'http://localhost') return route.abort();
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     reqs.push(rel);
-    if (rel === 'assets/hd49/hero-builder-m-atk2.webp') {
+    if (rel === 'assets/hd50/hero-builder-m-atk2.webp') {
       return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('not-a-real-webp-12345') });
     }
     const file = path.join(__dirname, '..', rel);

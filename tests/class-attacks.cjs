@@ -901,7 +901,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-      if (/hd4[249]\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
+      if (/hd(?:4[249]|50)\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await old.goto('http://localhost');
@@ -1472,7 +1472,7 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
-      if (/\/assets\/hd4[249]\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
+      if (/\/assets\/hd(?:4[249]|50)\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
       const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
       if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
       route.fulfill({ path: file });
