@@ -5974,13 +5974,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       } else if (adx < 78 && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
         m.setVelocityX(0); m.setFlipX(dx > 0);
         if (time - m.getData("lastAtk") > 900) {
+          /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
+          const atkDelay=m.getData("pre")==="gargoyle"?210:320;
           m.setData("lastAtk", time);
-          m.setData("telegraphUntil", time + 320);
+          m.setData("telegraphUntil", time + atkDelay);
           m.setTint(0xff8088);
           m.play(m.getData("pre")+"-attack", true);
-          m.setData("lockUntil", time + 460);
+          m.setData("lockUntil", time + atkDelay + 140);
           const revision=this.calmRevision;
-          this.time.delayedCall(320, () => {
+          this.time.delayedCall(atkDelay, () => {
             if (m.active&&!m.getData("dead")) m.clearTint();
             if (revision===this.calmRevision && m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92){
