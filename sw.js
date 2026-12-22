@@ -140,7 +140,7 @@ const OPTIONAL_PRECACHE = [
   "assets/hd49/hero-mechanic-m-atk1.webp",
   "assets/hd49/hero-mechanic-m-atk2.webp",
   "assets/hd49/hero-mechanic-m-atk3.webp",
-  "assets/hd49/hero-mechanic-f-run.webp",
+  "assets/hd49/hero-mechanic-f-run-v2.webp",
   "assets/hd49/hero-mechanic-f-atk1.webp",
   "assets/hd49/hero-mechanic-f-atk2.webp",
   "assets/hd49/hero-mechanic-f-atk3.webp",
