@@ -2079,8 +2079,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 }
 #scr-game #doorEntry{
  top:35%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
- background:linear-gradient(180deg,rgba(32,26,74,.94),rgba(14,12,38,.94));
- border:2px solid var(--gold2);color:#fff6da;letter-spacing:.03em;
+ border:2px solid var(--gold2);letter-spacing:.03em;
  box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 16px rgba(243,210,122,.28)
 }
 #scr-game #doorEntry:hover,#scr-game #doorEntry:focus-visible{filter:brightness(1.12);box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 22px rgba(243,210,122,.45)}
