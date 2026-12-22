@@ -117,7 +117,9 @@ if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gen
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
 function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
-function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
+function validBossSeen(ids){const known=window.LessonEngine?.BOSS_BANK.followups.map(q=>q.id);
+ return [...new Set((Array.isArray(ids)?ids:[]).map(String).filter(id=>known?known.includes(id):!!id))]}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[]}}
 function localDay(){
  const now=new Date();
  return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -142,6 +144,7 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
  for(const k of ["log","used","skipped","lit","bossStages","clues","equipment","shardsCollected"])
   if(!Array.isArray(c[k]))c[k]=b[k];
  c.bossStages=validBossStages(c.bossStages);
+ c.bossSeen=validBossSeen(c.bossSeen);
  for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
  for(const key of Object.keys(RELICS)){
   if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
@@ -1182,6 +1185,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="班級,"+csvCell(S.cls)+"\n職業,"+S.job+"\n外觀,"+S.gender+"\n";
  csv+="已點亮房間,"+S.lit.join("|")+"\nBossHP,"+S.boss+"\n";
  csv+="Boss互動階段,"+validBossStages(S.bossStages).join("|")+"\n";
+ csv+="Boss已見題,"+validBossSeen(c.bossSeen).join("|")+"\n";
  csv+="座號範圍,"+S.seatMin+","+S.seatMax+"\n已點座號,"+S.used.join("|")+"\n";
  csv+="線索,"+S.clues.map(csvCell).join("|")+"\n";
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
@@ -1218,7 +1222,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -1247,6 +1251,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["已點亮房間"])c.lit=validLit(kv["已點亮房間"].join(",").split("|"));
   if(kv["BossHP"])c.boss=Math.max(0,Math.min(100,+kv["BossHP"][0]||0));
   if(kv["Boss互動階段"])c.bossStages=validBossStages(kv["Boss互動階段"].join(",").split("|").filter(Boolean));
+  if(kv["Boss已見題"])c.bossSeen=validBossSeen(kv["Boss已見題"].join(",").split("|"));
   if(kv["座號範圍"]&&seatRangeValid(...kv["座號範圍"].map(Number))){c.seatMin=+kv["座號範圍"][0]||1;c.seatMax=+kv["座號範圍"][1]||40}
   if(kv["已點座號"])c.used=kv["已點座號"].join(",").split("|").filter(Boolean).map(Number);
   if(kv["線索"])c.clues=kv["線索"].join(",").split("|").filter(Boolean);
@@ -2942,7 +2947,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
       // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
       this.readDashInput();
-      letter.destroy(); this.hurtHero(10, letter.x);
+      const dmg=letter.isBossLetter?BOSS_RULE.letterDamage:10;
+      letter.destroy(); this.hurtHero(dmg, letter.x);
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
@@ -3185,7 +3191,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       showTip(el,S.calmMode?"平靜模式開啟：戰鬥怪物暫停，計時繼續。":"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。");return}
     if(!this.practicing){
       const direction=isDesktop()?"按 "+KeyInput.first("door"):"點進門按鈕";
-      showTip(el,(S.calmMode?"平靜模式：":"")+"沿長廊往右探索，走到門口"+direction+"進房間答題。",true);return}
+      /* 依當下目標給提示：五房都點亮後不再叫人去找房間 */
+      const goal=hasSeal()?"封印完成！可回房複習，或逛逛示範區。":
+        roomUnlock("boss").open?"五房全亮！走到 Boss 門口挑戰封印。":
+        "沿長廊往右探索，走到門口"+direction+"進房間答題。";
+      showTip(el,(S.calmMode?"平靜模式：":"")+goal,true);return}
     const skillTip=(CLASS_SKILLS[this.cfg.jobKey].hold?"按住":"按下")+CLASS_SKILLS[this.cfg.jobKey].name;
     const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
     const steps=isDesktop()?["練習戰鬥 1/5：按 "+KeyInput.first("left")+" "+KeyInput.first("right")+" 鍵移動",
@@ -3298,6 +3308,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(el&&el.textContent!==text){el.dataset.action=action;el.textContent=text}
   }
   startDash(tap,held=false){
+    if(this.bossFight?.locked){this.queuedDash=0;return}
     const now=this.time.now,b=this.hero.body,skill=CLASS_SKILLS[this.cfg.jobKey];
     if(this.cast||this.form!=="人"||this.autoForm||this.dead||this.ended||
        this.scene.isPaused()||!canResumeExplore()||now<this.hurtUntil||
@@ -3883,6 +3894,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tweens.add({ targets: t, y: y-(crit?76:58), alpha: 0,
       duration: crit?1150:900, delay:crit?180:60, ease:"Quad.Out",
       onComplete: () => t.destroy() });
+    return t;
   }
   /* ---------- FX 實作 ---------- */
   fxInit(){
@@ -4106,6 +4118,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* v23 變身：同鍵開關、他鍵直接切換、無到期只耗魔；遺物未解鎖/冷卻/缺魔擋下並提示 */
   transform(f) {
+    if (this.bossFight?.locked) return;
     if (this.ended || this.dead || (this.dash&&!this.dash.hold) || this.cast || !this.hero) return;
     const now = this.time.now;
     if(this.autoForm&&this.form===f)return; /* v25 同形態連點忽略；他形態可連招接續 */
@@ -4334,6 +4347,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(face)this.startMagic(face);
   }
   startMagic(face){
+    if(this.bossFight?.locked)return;
     const now=this.time.now, b=this.hero.body;
     if(this.cast||(this.dash&&!this.dash.hold)||this.dead||this.ended||this.form!=="人"||
        now<this.hurtUntil||now<this.atkPoseUntil||

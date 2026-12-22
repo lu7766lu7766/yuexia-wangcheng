@@ -2340,6 +2340,10 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi p{margin-top:2px;font-size:14px}
  #bossUi #bfTitle{font-size:15px}
  #bossUi button{min-height:32px}
+ /* 破盾橫幅的標題、血量與按鈕排成一行 */
+ #bossUi:not(.is-wide):not(.is-over) .bf-head{flex-wrap:nowrap;gap:6px;white-space:nowrap}
+ #bossUi:not(.is-wide):not(.is-over) .bf-head button{padding:3px 7px;letter-spacing:0}
+ #bossUi:not(.is-wide):not(.is-over) .bf-ctrl{gap:3px}
  #bossUi ol,#bossUi ul{margin-top:3px;gap:3px}
  #bossUi #bfSlots li{min-width:92px}
  #bossUi #bfConfirm{min-height:34px;margin-top:3px}
