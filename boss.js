@@ -1,0 +1,577 @@
+/* 《雲城協奏曲》v50 正式 Boss 戰（第一階段原型）。
+   場地由 game.js 的 BattleScene（mode "boss"）建立；這裡管理戰鬥流程、戰場卡片答題與 DOM 橫幅。
+   流程：破盾 → 安全答題（六步排序）→ 情境追問 → 完成階段（與黑板共用 completeBossStage）→ 重創演出。 */
+const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,
+  platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
+const BOSS_RULE={shield:50,hitCap:17, /* 單次最多削 17：至少三次命中，看得到兩種招式 */
+  letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,
+  chargeWind:750,chargeSpeed:950,chargeDamage:18,stun:400,rest:1100,
+  pickGap:350,readLock:1500,armMs:700,aim:78,tolerance:54,
+  stepX:[296,410,524,638,752,866],optionX:[353,581,809],resetX:467,submitX:695,
+  cardY:GROUND_Y-80,cardH:64};
+
+/* 站定左右掃場（含中途折返）能依序打到的位置順序；排序題的正解不可落在這些順序上。 */
+function bossSweepOrders(n){
+  const out=[];
+  for(let k=0;k<n;k++)for(const d of [1,-1]){
+    const seq=[];
+    for(let i=k;i>=0&&i<n;i+=d)seq.push(i);
+    for(let i=k-d;i>=0&&i<n;i-=d)seq.push(i);
+    out.push(seq.join());
+  }
+  return out;
+}
+function bossShuffle(list){
+  const a=list.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
+/* 回傳每個步驟要放在第幾格位置。 */
+function bossStepLayout(n){
+  const banned=new Set(bossSweepOrders(n));
+  let layout;
+  do layout=bossShuffle([...Array(n).keys()]);while(banned.has(layout.join()));
+  return layout;
+}
+function bossCardLabel(text){
+  if([...text].length<=4)return text;
+  if(text.includes(" "))return text.replace(" ","\n");
+  return [...text].slice(0,3).join("")+"\n"+[...text].slice(3).join("");
+}
+
+class BossFight{
+  constructor(scene){
+    this.s=scene;
+    this.bank=window.LessonEngine.BOSS_BANK;
+    this.phase="break";this.userPaused=false;
+    this.shield=BOSS_RULE.shield;this.attack=null;this.nextAttack="letter";
+    this.cards=[];this.picked=[];this.pending=null;this.lastPickAt=-Infinity;
+    this.streak=0;this.hintLevel=0;this.feedback=null;this.question=null;
+    this.lockUntil=0;this.after=null;this.shown=null;
+    this.fx=scene.add.graphics().setDepth(8.5);
+    this.shieldFx=scene.add.graphics().setDepth(9.5);
+    this.warn=scene.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#fff2c4",
+      stroke:"#7a0f1c",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(13).setVisible(false);
+    this.boss=scene.boss;
+    this.boss.setPosition(BOSS_ARENA.bossX,BOSS_ARENA.bossY);
+    this.baseScale={x:this.boss.scaleX,y:this.boss.scaleY};
+    this.home={x:BOSS_ARENA.bossX};
+    scene.bossShadow.x=this.boss.x;
+    this.buildArena();
+    scene.events.once("shutdown",()=>BossUi.hide());
+    if(S.bossStages.includes(0)||S.boss<=0)this.enterBoard();
+    else{this.attack={type:"rest",until:scene.time.now+1600}}
+    this.render();
+  }
+  get answering(){return this.phase==="answer"||this.phase==="followup"||this.phase==="wrong"}
+  letters(){return this.s.letters.getChildren().filter(l=>l.active)}
+
+  /* ---------- 場地 ---------- */
+  buildArena(){
+    const s=this.s;
+    s.bgFar.setTint(0x8d79d8);s.bgMid?.setTint(0xa996f0);s.bgFore?.setVisible(false);
+    const arch=s.add.graphics().setDepth(3),x=585;
+    arch.fillStyle(0x140f3a,.72);arch.fillRect(x-150,190,300,160);arch.fillTriangle(x-150,191,x,96,x+150,191);
+    arch.lineStyle(5,0xc9a227,.85);
+    arch.strokePoints([{x:x-150,y:350},{x:x-150,y:190},{x,y:96},{x:x+150,y:190},{x:x+150,y:350}]);
+    arch.fillStyle(0xbfb0ff,.2);arch.fillCircle(x,158,34);
+    const board=s.add.graphics().setDepth(4);
+    board.fillStyle(0x5b3a1a,1);board.fillRoundedRect(x-126,214,252,100,10);
+    board.fillStyle(0xf1e2bd,1);board.fillRoundedRect(x-118,222,236,84,6);
+    s.add.text(x,244,"雲城公告板",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#3d2410",
+      padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(5);
+    this.lamps=["一","二","三"].map((n,i)=>{
+      const g=s.add.graphics().setDepth(5);
+      const t=s.add.text(x-64+i*64,280,n,{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",color:"#f1e2bd",
+        padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(6);
+      return {g,t,x:x-64+i*64};
+    });
+    this.lightBoard();
+  }
+  lightBoard(){
+    this.lamps.forEach((l,i)=>{
+      const on=S.bossStages.includes(i)||S.boss<=0;
+      l.g.clear();
+      if(on){l.g.fillStyle(0xffdf6b,.35);l.g.fillCircle(l.x,280,27)}
+      l.g.fillStyle(on?0xe0a52a:0x6d6257,1);l.g.fillCircle(l.x,280,19);
+      l.t.setColor(on?"#3d2410":"#f1e2bd");
+    });
+  }
+
+  /* ---------- 破盾 ---------- */
+  clearAttack(){
+    this.attack={type:"rest",until:this.s.time.now+BOSS_RULE.rest};
+    this.fx.clear();this.warn.setVisible(false);
+    this.boss.setScale(this.baseScale.x,this.baseScale.y).setAngle(0);
+  }
+  clearLetters(){
+    this.s.tweens.killTweensOf(this.s.letters.getChildren());
+    this.s.letters.clear(true,true);
+  }
+  breakLetter(letter){
+    const s=this.s;
+    if(!letter.active)return;
+    s.fxSpark(letter.x,letter.y,1,0xffe3a3);
+    s.fxBurst(letter.x,letter.y,{n:8,speed:[60,200],grav:300,colors:[0xf1e2bd,0xc9a227,0xe5484d],ttl:[200,420]});
+    s.tweens.killTweensOf(letter);letter.destroy();
+    s.mana=Math.min(100,s.mana+BOSS_RULE.letterMana);
+    s.floatText(s.hero.x,s.hero.y-150,"打碎信件 +"+BOSS_RULE.letterMana+" MP","#cbb6ff",20);
+    playSfx("hit",{light:true});
+  }
+  /* 浮字：靠左時往下放，避開左上角的血條。 */
+  textAt(dy){
+    const b=this.boss,y=b.y-dy;
+    return [Phaser.Math.Clamp(b.x,120,BOSS_ARENA.width-120),b.x<440?Math.max(y,300):y];
+  }
+  hitShield(dmg,face,crit,impact){
+    const s=this.s,b=this.boss;
+    if(this.phase!=="break"||!b.body.enable)return;
+    const amount=Math.min(BOSS_RULE.hitCap,dmg);
+    this.shield=Math.max(0,this.shield-amount);
+    const melee=impact==="hammer"||impact==="wrench"||impact==="throw"||impact==="throwBack";
+    if(melee){
+      const c=s.meleeContact;
+      s.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:b.x-face*30,c?c.y:b.body.center.y,face,s.meleeStage||0);
+      s.meleeFeel(impact,s.meleeStage||0,this.shield<=0);
+    }else if(impact!=="quake"){
+      s.fxSpark(b.x-face*34,b.y-30,1.3);s.fxRing(b.x,b.y-8,0x9fd8ff,1.3);
+      s.fxHitstop(FxUtil.hitstopMs(crit,this.shield<=0,true));s.fxShake(120,.003);
+    }
+    s.floatText(...this.textAt(120),"護盾 -"+amount,"#9fe0ff",28);
+    s.hurtFlash(b,120);playSfx("hit",{crit});
+    if(this.shield<=0)this.shatter();
+    this.render();
+  }
+  shatter(){
+    const s=this.s,b=this.boss;
+    this.phase="shatter";this.clearAttack();this.shieldFx.clear();
+    b.body.enable=false;
+    s.fxRing(b.x,b.y,0x9fd8ff,2.2);
+    s.fxBurst(b.x,b.y,{n:30,speed:[120,420],grav:200,colors:[0x9fe0ff,0xffffff,0xc9a0ff],ttl:[300,700]});
+    s.floatText(BOSS_ARENA.width/2,370,"護盾破裂！","#fff2c4",34);
+    b.play("boss-hurt",true);
+    s.time.delayedCall(700,()=>this.enterAnswer());
+  }
+  startAttack(){
+    const s=this.s,b=this.boss,type=this.nextAttack;
+    this.nextAttack=type==="letter"?"charge":"letter";
+    const dir=Math.sign(s.hero.x-b.x)||-1;
+    this.attack={type,stage:"wind",start:s.time.now,dir,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
+    b.play("boss-attack",true);
+    playSfx("reveal");
+  }
+  updateAttack(time,dt){
+    const s=this.s,b=this.boss,a=this.attack,fx=this.fx;
+    if(a.type==="rest"){
+      fx.clear();
+      const bob=Math.sin(time/450)*6,l=1-Math.exp(-dt/160);
+      this.home.x=Phaser.Math.Clamp(this.home.x,200,970);
+      b.x+=(this.home.x-b.x)*l;b.y+=(BOSS_ARENA.bossY+bob-b.y)*l;
+      b.setAngle(0);
+      if(time>=a.until)this.startAttack();
+      return;
+    }
+    const age=time-a.start;
+    b.setFlipX(a.dir>0);
+    if(a.type==="letter"){
+      if(a.stage==="wind"){
+        const from={x:b.x+a.dir*46,y:GROUND_Y-112};
+        const locked=age>=BOSS_RULE.letterWind-BOSS_RULE.letterLock;
+        if(!locked)a.aim={x:s.hero.x,y:s.hero.body.center.y-20};
+        const ang=Math.atan2(a.aim.y-from.y,a.aim.x-from.x);
+        fx.clear();
+        fx.lineStyle(locked?4:2,locked?0xff4d5e:0xf3d27a,locked?.9:.65);
+        for(let d=0;d<520;d+=34)fx.lineBetween(from.x+Math.cos(ang)*d,from.y+Math.sin(ang)*d,
+          from.x+Math.cos(ang)*(d+20),from.y+Math.sin(ang)*(d+20));
+        fx.fillStyle(0xf1e2bd,1);fx.fillRect(from.x-18,from.y-13,36,26);
+        fx.lineStyle(3,0x7a1f3d,1);fx.strokeRect(from.x-18,from.y-13,36,26);
+        fx.lineBetween(from.x-18,from.y-13,from.x,from.y+2);fx.lineBetween(from.x,from.y+2,from.x+18,from.y-13);
+        this.warn.setText("投信！打碎它").setPosition(b.x,b.y-148).setVisible(true);
+        if(age>=BOSS_RULE.letterWind){
+          fx.clear();this.warn.setVisible(false);
+          this.throwLetter(from,ang);
+          a.stage="recover";a.start=time;
+          b.play("boss-idle",true);
+        }
+      }else if(age>=500)this.clearAttack();
+      return;
+    }
+    const low=GROUND_Y-100;
+    if(a.stage==="wind"){
+      const p=Math.min(1,age/250);
+      b.y+=(low-b.y)*Math.min(1,dt/90);
+      b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
+      const end=a.dir>0?BOSS_ARENA.width:0,pulse=.3+.25*Math.abs(Math.sin(age/90));
+      fx.clear();
+      fx.fillStyle(0xff2d45,pulse);fx.fillRect(Math.min(b.x,end),GROUND_Y-72,Math.abs(end-b.x),78);
+      fx.fillStyle(0xffd0d6,.9);
+      for(let x=b.x+a.dir*90;a.dir>0?x<end-20:x>end+20;x+=a.dir*84)
+        fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      this.warn.setText("衝撞！跳開或上平台").setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-138).setVisible(true);
+      if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.warn.setVisible(false);fx.clear()}
+    }else if(a.stage==="dash"){
+      const wall=a.dir>0?1070:100;
+      b.x+=a.dir*BOSS_RULE.chargeSpeed*dt/1000;b.y=low;
+      if(time-(a.dustAt||0)>50){a.dustAt=time;s.fxDust(b.x-a.dir*50,GROUND_Y+2,1,.45)}
+      /* 判定只看貼地那一段：跳過去或站在浮台上（腳高於 90px）就不會中。 */
+      if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-90){a.hit=true;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40)}
+      if((b.x-wall)*a.dir>=0){
+        b.x=wall;a.stage="stun";a.start=time;this.home.x=wall;
+        s.fxShake(200,.007);s.fxDust(wall+a.dir*40,GROUND_Y,1.6,.8);playSfx("land",{hard:true});
+      }
+    }else{
+      b.setAngle(Math.sin(time/45)*5);
+      this.warn.setText("✶ 撞暈了 ✶").setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-138).setVisible(true);
+      if(age>=BOSS_RULE.stun){b.play("boss-idle",true);this.clearAttack()}
+    }
+  }
+  throwLetter(from,ang){
+    const s=this.s;
+    const letter=s.add.text(from.x,from.y,"信",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#7a1f3d",
+      backgroundColor:"#f1e2bd",padding:{x:7,y:4}}).setOrigin(.5).setDepth(11);
+    letter.isBossLetter=true;
+    s.physics.add.existing(letter);
+    s.letters.add(letter);
+    letter.body.setAllowGravity(false);
+    letter.body.setVelocity(Math.cos(ang)*BOSS_RULE.letterSpeed,Math.sin(ang)*BOSS_RULE.letterSpeed);
+    s.tweens.add({targets:letter,angle:{from:-14,to:14},duration:160,yoyo:true,repeat:-1});
+    s.time.delayedCall(2800,()=>{if(letter.active){s.tweens.killTweensOf(letter);letter.destroy()}});
+  }
+  onHeroDown(){
+    this.clearLetters();this.pending=null;
+    if(this.phase==="break")this.clearAttack();
+  }
+  onHeroRevive(){
+    if(this.phase==="break")this.attack={type:"rest",until:this.s.time.now+1800};
+  }
+
+  /* ---------- 安全答題 ---------- */
+  quietBoss(){
+    this.clearAttack();this.attack=null;this.clearLetters();this.shieldFx.clear();
+    this.boss.body.enable=false;
+    this.boss.play("boss-idle",true);
+    this.boss.anims.timeScale=.4;
+    this.boss.setTint(0x8fa0d8).setFlipX(false);
+  }
+  enterAnswer(){
+    const s=this.s;
+    this.quietBoss();
+    s.clearQuake();s.comboQueued=false;s.atkBufferUntil=0;
+    this.phase="answer";this.streak=0;this.hintLevel=0;this.feedback=null;this.picked=[];
+    this.dealSteps();
+    this.render();
+  }
+  makeCard(kind,label,x,width){
+    const s=this.s,y=BOSS_RULE.cardY;
+    const g=s.add.graphics();
+    const t=s.add.text(x,y,kind==="step"?bossCardLabel(label):label,{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",
+      color:"#2a1a0c",align:"center",padding:{top:3,bottom:2}}).setOrigin(.5);
+    const mark=s.add.text(x,y-BOSS_RULE.cardH/2-18,"▼",{fontSize:"26px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4})
+      .setOrigin(.5).setDepth(12).setVisible(false);
+    const card={kind,label,x,y,width,g,t,mark,placed:false,lit:false,armedAt:s.time.now+(kind==="step"?250:BOSS_RULE.armMs)};
+    this.cards.push(card);this.drawCard(card);
+    return card;
+  }
+  drawCard(card){
+    const {g,x,y,width,kind,lit,placed}=card,h=BOSS_RULE.cardH,armed=this.s.time.now>=card.armedAt;
+    /* 整張卡畫在主角（depth 10）前面：站位一定會壓到鄰卡，文字不可被身體遮住。 */
+    g.clear().setDepth(lit?11:10.4);card.t.setDepth(lit?11.1:10.45).setPosition(x,y);card.mark.setPosition(x,y-h/2-18);
+    card.t.setVisible(!placed);card.mark.setVisible(lit&&!placed);
+    if(placed){
+      g.lineStyle(2,0xe9d9ac,.55);
+      for(let dx=-width/2;dx<width/2;dx+=18){g.lineBetween(x+dx,y-h/2,x+Math.min(dx+10,width/2),y-h/2);g.lineBetween(x+dx,y+h/2,x+Math.min(dx+10,width/2),y+h/2)}
+      return;
+    }
+    const fill=kind==="submit"?0xb9e6b4:kind==="reset"?0xc9d3ee:0xf4e6c2;
+    g.fillStyle(0x000000,.4);g.fillRoundedRect(x-width/2+4,y-h/2+6,width,h,9);
+    g.fillStyle(lit?0xfff6d8:fill,armed?1:.55);g.fillRoundedRect(x-width/2,y-h/2,width,h,9);
+    g.lineStyle(lit?6:3,lit?0xffc93c:0x8a6410,1);g.strokeRoundedRect(x-width/2,y-h/2,width,h,9);
+    card.armed=armed;
+  }
+  removeCards(filter=()=>true){
+    this.cards=this.cards.filter(c=>{
+      if(!filter(c))return true;
+      c.g.destroy();c.t.destroy();c.mark.destroy();return false;
+    });
+  }
+  dealSteps(){
+    this.removeCards();
+    const steps=this.bank.order.steps,layout=bossStepLayout(steps.length);
+    steps.forEach((label,i)=>this.makeCard("step",label,BOSS_RULE.stepX[layout[i]],106));
+    this.syncSteps();
+  }
+  reshuffleSteps(){
+    const cards=this.cards.filter(c=>c.kind==="step"),layout=bossStepLayout(cards.length);
+    cards.forEach((c,i)=>{c.x=BOSS_RULE.stepX[layout[i]];this.drawCard(c)});
+  }
+  /* 依已放入的格子更新卡片；六格滿了才出現「送出／重排」。 */
+  syncSteps(){
+    const full=this.picked.length===this.bank.order.steps.length;
+    this.cards.filter(c=>c.kind==="step").forEach(c=>{
+      c.placed=this.picked.includes(c.label);c.g.setVisible(!full);
+      this.drawCard(c);
+      if(full){c.t.setVisible(false);c.mark.setVisible(false)}
+    });
+    this.removeCards(c=>c.kind==="submit"||c.kind==="reset");
+    if(full){
+      this.makeCard("reset","重排",BOSS_RULE.resetX,150);
+      this.makeCard("submit","送出",BOSS_RULE.submitX,150);
+    }
+  }
+  grounded(){
+    const b=this.s.hero.body;
+    return (b.blocked.down||b.touching.down)&&b.bottom>=GROUND_Y-10;
+  }
+  targetCard(face){
+    if(this.phase!=="answer"&&this.phase!=="followup")return null;
+    if(this.s.form!=="人"||!this.grounded())return null;
+    const aim=this.s.hero.x+face*BOSS_RULE.aim;
+    let best=null,bestD=BOSS_RULE.tolerance+.01;
+    for(const c of this.cards){
+      if(c.placed||!c.t.visible)continue;
+      const d=Math.abs(c.x-aim);
+      if(d<bestD){bestD=d;best=c}
+    }
+    return best;
+  }
+  /* 每次「新按下」普攻：揮一次第一段，最多提交一個高亮目標。連段、扳手回程、穿透、職技與魔法都不經過這裡。 */
+  answerAttack(face){
+    const s=this.s,now=s.time.now;
+    if(this.phase!=="answer"&&this.phase!=="followup")return;
+    if(this.pending||now-this.lastPickAt<BOSS_RULE.pickGap||s.dead||s.cast||s.dash||s.form!=="人"||
+       now<s.hurtUntil||now<s.atkPoseUntil||!this.grounded())return;
+    s.face=face;s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=0;
+    const card=this.targetCard(face);
+    this.lastPickAt=now;
+    s.startComboStage(0,face);
+    if(!card||now<card.armedAt)return;
+    this.pending=card;
+    s.time.delayedCall(V23Logic.comboTiming(s.weapon(),0).hitStart+40,()=>this.commit(card));
+  }
+  commit(card){
+    if(this.pending!==card)return;
+    this.pending=null;
+    if((this.phase!=="answer"&&this.phase!=="followup")||!this.cards.includes(card))return;
+    const s=this.s,top=card.y-BOSS_RULE.cardH/2;
+    if(s.cfg.jobKey==="appraiser"){ /* 法球從卡片上方飛過，補一道劈到卡片的電弧 */
+      const arc=s.add.graphics().setDepth(12);
+      const pts=[[card.x-10,GROUND_Y-134],[card.x+9,GROUND_Y-124],[card.x-7,GROUND_Y-116],[card.x,top+6]];
+      for(const [w,color] of [[9,0x8443db],[4,0xf3d27a],[1.5,0xfff4d6]]){
+        arc.lineStyle(w,color,.95);
+        for(let i=0;i<pts.length-1;i++)arc.lineBetween(...pts[i],...pts[i+1]);
+      }
+      s.tweens.add({targets:arc,alpha:0,duration:180,onComplete:()=>arc.destroy()});
+    }
+    s.fxSpark(card.x,top+8,.9,0xffd76a);playSfx("hit",{light:true});
+    if(card.kind==="step"){
+      this.picked.push(card.label);
+      this.syncSteps();
+      s.floatText(card.x,top-22,"第 "+this.picked.length+" 格","#ffe27a",22);
+    }else if(card.kind==="reset"){
+      this.picked=[];this.syncSteps();
+    }else if(card.kind==="submit")this.submitOrder();
+    else this.submitOption(card);
+    this.render();
+  }
+  submitOrder(){
+    const order=this.bank.order,wrong=order.firstWrong(this.picked);
+    if(wrong<0){this.streak=0;this.hintLevel=0;this.enterFollowup();return}
+    const reason=order.reason(this.picked,wrong);
+    this.picked=this.picked.slice(0,wrong); /* 保留正確的前段 */
+    this.syncSteps();
+    this.lock(reason+(wrong?"　前 "+wrong+" 格正確，幫你保留。":""),()=>{
+      this.phase="answer";
+      if(this.streak>=2)this.reshuffleSteps();
+    });
+  }
+  lock(reason,after){
+    this.streak++;
+    if(this.streak>=2)this.hintLevel=Math.min(3,Math.max(this.hintLevel,this.streak-1));
+    this.phase="wrong";this.after=after;this.feedback=reason;
+    this.lockUntil=this.s.time.now+BOSS_RULE.readLock;
+  }
+  /* 閱讀鎖定後的確認：只接受橫幅上的按鈕或非攻擊鍵。 */
+  confirm(){
+    if(this.phase!=="wrong"||this.userPaused||this.s.time.now<this.lockUntil)return;
+    const after=this.after;this.after=null;this.feedback=null;
+    after();
+    this.cards.forEach(c=>{c.armedAt=Math.max(c.armedAt,this.s.time.now+350);this.drawCard(c);
+      if(this.picked.length===this.bank.order.steps.length&&c.kind==="step"){c.t.setVisible(false);c.mark.setVisible(false)}});
+    this.lastPickAt=this.s.time.now;
+    this.render();
+  }
+  hint(){
+    if(!this.answering)return;
+    this.hintLevel=Math.min(3,this.hintLevel+1);
+    this.render();
+  }
+  hintText(){
+    if(!this.hintLevel)return "";
+    const h=this.phase==="followup"||this.question?
+      {where:"先找出題目說的是旅程中的哪一步。",how:"每一步都要等前一步的結果：沒拿到結果，下一步就不能開始。",
+       example:"順序：輸入網址→查 DNS→送出請求→伺服器處理→回傳 HTML→畫出畫面。"}:this.bank.order.hints;
+    return [h.where,h.how,h.example].slice(0,this.hintLevel).join("　／　");
+  }
+
+  /* ---------- 情境追問 ---------- */
+  pickFollowup(exclude){
+    const record=classState(S.cls),pool=this.bank.followups;
+    const seen=(Array.isArray(record.bossSeen)?record.bossSeen:[]).filter(id=>pool.some(q=>q.id===id));
+    const fresh=pool.filter(q=>!seen.includes(q.id)&&q.id!==exclude);
+    const q=fresh.length?fresh[Math.floor(Math.random()*fresh.length)]
+      :pool.find(x=>x.id===seen.find(id=>id!==exclude));
+    record.bossSeen=[...seen.filter(id=>id!==q.id),q.id];save();
+    return q;
+  }
+  enterFollowup(){
+    const q=this.pickFollowup(this.question?.id);
+    this.question={...q,options:bossShuffle(q.options)};
+    this.phase="followup";this.feedback=null;
+    this.removeCards();
+    this.question.options.forEach((o,i)=>{this.makeCard("option",o.card,BOSS_RULE.optionX[i],196).option=o});
+    this.render();
+  }
+  submitOption(card){
+    const o=card.option;
+    if(o.ok){this.complete();return}
+    this.lock("「"+o.card+"」不對："+o.why+"　換一題再試。",()=>this.enterFollowup());
+  }
+
+  /* ---------- 完成 ---------- */
+  complete(){
+    const s=this.s,b=this.boss;
+    const why=this.question.options.find(o=>o.ok).why;
+    this.phase="heavy";this.removeCards();this.feedback="答對了！"+why;
+    completeBossStage(0,"實戰封印第一階段：六步旅程與情境追問完成");
+    this.lightBoard();
+    b.anims.timeScale=1;b.clearTint();b.play("boss-hurt",true);
+    s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);
+    s.fxPillar(585,1.3);
+    s.floatText(b.x,b.y-150,"重創！-"+BOSS_PHASE_DMG[0],"#ffdf6b",40);
+    s.tweens.add({targets:b,angle:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
+    s.time.delayedCall(2000,()=>{this.phase="done";this.render()});
+    this.render();
+  }
+  enterBoard(){
+    this.phase="board";this.quietBoss();
+    this.boss.setPosition(BOSS_ARENA.bossX,GROUND_Y-124).setAngle(12);
+    this.s.bossShadow.x=this.boss.x;
+  }
+
+  /* ---------- 暫停 ---------- */
+  togglePause(){
+    this.userPaused=!this.userPaused;
+    if(this.userPaused)pauseExplore();else resumeExplore();
+    this.render();
+  }
+
+  update(time,dt){
+    const s=this.s,b=this.boss;
+    if(this.phase==="break"){
+      this.updateAttack(time,dt);
+      if(this.phase==="break"){
+        const g=this.shieldFx,k=this.shield/BOSS_RULE.shield;
+        g.clear();g.lineStyle(4,0x9fe0ff,.35+.5*k);g.fillStyle(0x6fc6ff,.06+.1*k);
+        g.fillEllipse(b.x,b.y+8,170+Math.sin(time/240)*6,250);g.strokeEllipse(b.x,b.y+8,170+Math.sin(time/240)*6,250);
+      }
+      for(const l of this.letters())if(l.x<-60||l.x>BOSS_ARENA.width+60||l.y>GROUND_Y+20){s.tweens.killTweensOf(l);l.destroy()}
+    }else if(this.answering){
+      const l=1-Math.exp(-dt/220);
+      b.x+=(1046-b.x)*l;b.y+=(GROUND_Y-124+Math.sin(time/900)*3-b.y)*l;b.setAngle(10);
+      const target=this.pending||this.targetCard(s.face);
+      for(const c of this.cards){
+        const lit=c===target&&time>=c.armedAt,armed=time>=c.armedAt;
+        if(c.lit!==lit||(c.armed!==armed&&!c.placed)){
+          c.lit=lit;this.drawCard(c);
+          if(c.kind==="step"&&this.picked.length===this.bank.order.steps.length){c.t.setVisible(false);c.mark.setVisible(false)}
+        }
+      }
+      if(this.phase==="wrong")this.render();
+    }
+    s.bossShadow.x=b.x;
+  }
+  view(){
+    const hp="信使 HP "+S.boss;
+    if(this.userPaused)return {title:"已暫停",status:hp,text:"按「繼續」回到戰場。"};
+    if(this.phase==="break")return {title:"第一階段 · 破盾",status:hp+"　護盾 "+this.shield+" / "+BOSS_RULE.shield,
+      text:"打掉護盾！信件可打碎回 MP；地面亮紅光就跳開或跳上平台。"};
+    if(this.phase==="shatter")return {title:"護盾破裂",status:hp,text:"信使停下來了，接下來是安全答題。"};
+    if(this.phase==="board")return {title:"封印戰",status:hp,
+      text:S.boss<=0?"本班已完成封印。":"第一階段已封印。第二、三階段請用黑板完成。"};
+    if(this.phase==="heavy")return {title:"重創！",status:hp,text:this.feedback};
+    if(this.phase==="done")return {title:"第一階段完成！",status:hp,
+      text:S.boss<=0?"本班已完成封印。":"第二、三階段請用黑板完成。"};
+    const followup=!!this.question&&(this.phase==="followup"||this.phase==="wrong");
+    const full=this.picked.length===this.bank.order.steps.length;
+    return {
+      title:followup?"情境追問（不會受傷）":"安全答題（不會受傷）",status:hp,
+      text:followup?this.question.text:full?"六格滿了：打「送出」檢查，或打「重排」重來。"
+        :"照「輸入網址→看到畫面」的順序，走到卡片旁按攻擊放進格子（金框是目標）。",
+      slots:followup?null:this.bank.order.steps.map((_,i)=>this.picked[i]||""),
+      options:followup?this.question.options.map(o=>({card:o.card,text:o.text})):null,
+      feedback:this.phase==="wrong"?this.feedback:"",
+      hint:this.hintText(),canHint:this.hintLevel<3,
+      confirm:this.phase==="wrong"?{ready:this.s.time.now>=this.lockUntil}:null
+    };
+  }
+  render(){
+    const view=this.view();
+    view.quiz=view.wide=this.answering;
+    view.paused=this.userPaused;view.over=this.phase==="done"||this.phase==="board";
+    const sig=JSON.stringify(view);
+    if(sig===this.shown)return;
+    this.shown=sig;BossUi.show(view);
+  }
+}
+
+/* DOM 橫幅：題幹、進度、完整選項與錯因都在這裡（至少 14 CSS px）。 */
+const BossUi={
+  show(v){
+    const root=$("bossUi"),game=$("scr-game");
+    root.hidden=false;
+    game.classList.add("boss-mode");game.classList.toggle("boss-quiz",!!v.quiz);
+    root.classList.toggle("is-wide",!!v.wide);root.classList.toggle("is-over",!!v.over);
+    game.classList.toggle("boss-over",!!v.over);
+    root.classList.toggle("is-crowded",!!(v.feedback&&v.hint));
+    $("bfTitle").textContent=v.title;$("bfStatus").textContent=v.status||"";
+    $("bfText").textContent=v.text||"";
+    const list=(el,items,fill)=>{
+      el.hidden=!items;el.textContent="";
+      (items||[]).forEach((item,i)=>{const li=document.createElement("li");fill(li,item,i);el.appendChild(li)});
+    };
+    list($("bfSlots"),v.slots,(li,label,i)=>{li.textContent=(i+1)+" "+(label||"？");li.classList.toggle("is-filled",!!label)});
+    list($("bfOptions"),v.options,(li,o)=>{const b=document.createElement("b");b.textContent=o.card;li.append(b,"："+o.text)});
+    for(const [id,text] of [["bfFeedback",v.feedback],["bfHintOut",v.hint?"提示："+v.hint:""]]){
+      $(id).textContent=text||"";$(id).hidden=!text;
+    }
+    const confirm=$("bfConfirm");
+    confirm.hidden=!v.confirm;
+    if(v.confirm){confirm.disabled=!v.confirm.ready;
+      confirm.textContent=v.confirm.ready?(isDesktop()?"知道了，繼續（Enter）":"知道了，繼續"):"先讀一下原因…"}
+    $("bfHint").hidden=!v.quiz||!v.canHint;
+    $("bfPause").hidden=!!v.over;$("bfPause").textContent=v.paused?"繼續":"暫停";
+  },
+  hide(){
+    const root=$("bossUi");if(!root)return;
+    root.hidden=true;$("scr-game").classList.remove("boss-mode","boss-quiz","boss-over");
+  }
+};
+(function initBossUi(){
+  const fight=()=>bossArenaOn&&battleScene?.mode==="boss"?battleScene.bossFight:null;
+  const actions={bfHint:()=>fight()?.hint(),bfPause:()=>fight()?.togglePause(),bfConfirm:()=>fight()?.confirm(),
+    bfBoard:()=>returnBossToBoard(),bfLeave:()=>quitBossArena()};
+  for(const [id,run] of Object.entries(actions)){
+    const el=$(id);if(!el)continue;
+    el.addEventListener("click",()=>{el.blur();run()});
+    /* 另一指按著搖桿時，第二指不會產生 click */
+    el.addEventListener("pointerup",e=>{if(!e.isPrimary){e.preventDefault();if(!el.disabled)run()}});
+  }
+  addEventListener("keydown",e=>{
+    const f=fight();
+    if(!f||f.phase!=="wrong"||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!keyGameActive())return;
+    const acts=KeyInput.actionsFor(e.code);
+    if(acts.includes("attack"))return;
+    if(e.code==="Enter"||e.code==="NumpadEnter"){if(e.target?.tagName!=="BUTTON")f.confirm()}
+    else if(acts.includes("door"))f.confirm();
+  });
+})();

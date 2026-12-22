@@ -2078,7 +2078,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
  max-width:min(90vw,28rem);touch-action:manipulation;border-radius:999px
 }
 #scr-game #doorEntry{
- top:35%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
+ top:36.5%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
  border:2px solid var(--gold2);letter-spacing:.03em;
  box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 16px rgba(243,210,122,.28)
 }
@@ -2286,4 +2286,63 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
   .ls-compare-grid,.ls-bucket-grid,.ls-match-grid,.ls-html-compare,.ls-sandbox-grid,.ls-stamp-guide{grid-template-columns:1fr}
   .ls-step-lbl{display:none}
   .ls-step.is-active .ls-step-lbl{display:inline}
+}
+
+/* ===== v50 一般探索提示約 6 秒淡出（練習、錯誤、教師提示不加此類別） ===== */
+.tutorial-msg.hint-faded{opacity:0!important;visibility:hidden;transition:opacity .8s ease,visibility 0s .8s}
+
+/* ===== v50 正式 Boss 戰：DOM 橫幅（字級一律 ≥14px） ===== */
+#btnBossBattle[hidden]{display:none}
+#btnBossBattle{display:block;margin:8px auto 0;min-height:44px;padding:6px 18px;font-size:16px;font-weight:800}
+#scr-game.boss-mode .game-top,#scr-game.boss-mode #doorEntry,#scr-game.boss-mode #battleResult{display:none!important}
+#scr-game.boss-mode.boss-quiz #domHud,#scr-game.boss-mode.boss-quiz .tf-row,
+#scr-game.boss-mode.boss-quiz #tDash,#scr-game.boss-mode.boss-quiz #tMagic{visibility:hidden}
+#scr-game.boss-mode.boss-over #domHud{visibility:hidden}
+#scr-game.boss-mode .tutorial-msg{top:auto;bottom:calc(58px + env(safe-area-inset-bottom));left:50%}
+#bossUi{position:absolute;z-index:9;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ box-sizing:border-box;width:min(560px,calc(100% - 16px));padding:8px 12px;border-radius:12px;border:2px solid #c9a227;
+ background:rgba(9,11,34,.93);color:#fff4d6;font-size:15px;line-height:1.35;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.5);
+ max-height:61%;overflow-y:auto;overscroll-behavior:contain} /* 不往下壓到答題卡片 */
+#bossUi[hidden],#bossUi [hidden]{display:none!important}
+#bossUi.is-wide{width:min(860px,calc(100% - 16px))}
+#bossUi .bf-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#bossUi #bfTitle{color:#f3d27a;font-size:17px}
+#bossUi #bfStatus{font-size:14px;color:#cfe4ff}
+#bossUi .bf-ctrl{margin-left:auto;display:flex;gap:4px}
+#bossUi button{margin:0;min-height:36px;padding:3px 10px;font-size:14px;border-radius:8px}
+#bossUi p{margin:4px 0 0;font-size:15px}
+#bossUi ol,#bossUi ul{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+#bossUi #bfSlots li{min-width:104px;padding:2px 6px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
+#bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:800}
+#bossUi #bfOptions li{padding:2px 8px;border-radius:6px;background:rgba(28,36,84,.9);font-size:14px}
+#bossUi #bfOptions b{color:#f3d27a}
+#bossUi #bfFeedback{padding:4px 8px;border-radius:8px;background:rgba(68,42,16,.94);border:1px solid #f0a850;color:#ffebd0}
+#bossUi #bfHintOut{color:#ffe694;font-size:14px}
+#bossUi #bfConfirm{margin-top:5px;min-height:40px;padding:4px 20px;font-size:15px}
+#bossUi #bfConfirm:disabled{opacity:.55}
+/* 完成畫面：先讀說明，按鈕放最後。 */
+#bossUi.is-over{top:22%;display:flex;flex-direction:column;align-items:center}
+#bossUi.is-over .bf-head{display:contents}
+#bossUi.is-over .bf-ctrl{order:5;margin:8px 0 0;justify-content:center}
+#bossUi.is-over .bf-ctrl button{min-height:44px;padding:6px 20px;font-size:16px}
+@media(min-width:900px) and (min-height:600px){
+ #bossUi{font-size:18px;width:660px}
+ #bossUi.is-wide{width:min(940px,calc(100% - 32px))}
+ #bossUi p{font-size:18px}
+ #bossUi #bfTitle{font-size:21px}
+ #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
+ #bossUi #bfSlots li{min-width:134px}
+}
+@media(max-height:520px){
+ /* 破盾時左上角留給血條 */
+ #bossUi:not(.is-wide):not(.is-over){left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;width:min(520px,calc(100% - 264px))}
+ #bossUi{padding:4px 8px}
+ #bossUi p{margin-top:2px;font-size:14px}
+ #bossUi #bfTitle{font-size:15px}
+ #bossUi button{min-height:32px}
+ #bossUi ol,#bossUi ul{margin-top:3px;gap:3px}
+ #bossUi #bfSlots li{min-width:92px}
+ #bossUi #bfConfirm{min-height:34px;margin-top:3px}
+ /* 矮螢幕讀錯因＋提示時先收起選項，換回作答就再出現，橫幅不用捲動 */
+ #bossUi.is-crowded #bfOptions{display:none}
 }

@@ -1249,12 +1249,98 @@
     return { go, getStep: () => step };
   }
 
+  /* ===== Boss 題庫與判定（黑板與實戰共用） ===== */
+  const BOSS_BANK = {
+    order: {
+      steps: ["輸入網址", "查 DNS", "送出請求", "伺服器處理", "回傳 HTML", "畫出畫面"],
+      // 某一步被放得太早時，說明它缺了哪個前因。
+      needs: {
+        "輸入網址": "要先有網址，瀏覽器才知道你想看哪一頁。",
+        "查 DNS": "要先有網址裡的網域名稱，DNS 才有東西可以查。",
+        "送出請求": "還沒查到伺服器的 IP 位址，請求不知道要送去哪裡。",
+        "伺服器處理": "伺服器還沒收到請求，沒有事情可以處理。",
+        "回傳 HTML": "伺服器還沒處理完，沒有 HTML 可以回傳。",
+        "畫出畫面": "瀏覽器還沒收到 HTML，沒有東西可以畫。"
+      },
+      hints: {
+        where: "先想你坐在電腦前的第一個動作是什麼？",
+        how: "口訣：先有目標與地址，再發出請求、等待處理、收到檔案，最後才畫出來。",
+        example: "點餐例子：看菜單→查電話→打電話→廚房煮→送餐→吃飯。"
+      },
+      // 回傳第一個放錯的格子；全部正確回 -1。
+      firstWrong(picked) {
+        for (let i = 0; i < picked.length; i++) if (picked[i] !== this.steps[i]) return i;
+        return -1;
+      },
+      reason(picked, index) {
+        const wrong = picked[index];
+        return `第 ${index + 1} 格「${wrong}」太早了：${this.needs[wrong]}`;
+      }
+    },
+    // 第一階段情境追問（單選）。同一概念的不同情境，答錯就換一題。card 是戰場卡片上的 2–10 字。
+    followups: [
+      {
+        id: "p1-dns-fail",
+        text: "DNS 查不到這個網域時，下列哪一步還不能開始？",
+        options: [
+          { card: "送出請求", text: "向伺服器送出請求", ok: true, why: "沒有 IP 位址，請求不知道要送給誰。" },
+          { card: "檢查拼字", text: "檢查網域有沒有打錯字", why: "檢查拼字現在就能做，不必等 DNS。" },
+          { card: "重新輸入", text: "重新輸入一次網址", why: "輸入網址在查 DNS 之前，隨時可以重打。" }
+        ]
+      },
+      {
+        id: "p1-server-busy",
+        text: "請求已經送到，伺服器還在處理中。瀏覽器這時還拿不到什麼？",
+        options: [
+          { card: "回傳的HTML", text: "伺服器回傳的 HTML", ok: true, why: "要等伺服器處理完，才會回傳 HTML。" },
+          { card: "你打的網址", text: "自己輸入的網址", why: "網址是第一步就有的。" },
+          { card: "查到的IP", text: "DNS 查到的 IP 位址", why: "能把請求送到，代表 IP 早就查到了。" }
+        ]
+      },
+      {
+        id: "p1-got-html",
+        text: "瀏覽器剛收到伺服器回傳的 HTML，這趟旅程接下來要做什麼？",
+        options: [
+          { card: "畫出畫面", text: "照著 HTML 把畫面畫出來", ok: true, why: "收到檔案之後，瀏覽器才能畫出畫面。" },
+          { card: "再查DNS", text: "回頭重查同一個網域的 IP", why: "IP 在送出請求前就查好了。" },
+          { card: "再打網址", text: "請使用者再輸入一次網址", why: "網址只要在一開始輸入。" }
+        ]
+      },
+      {
+        id: "p1-offline",
+        text: "第一次造訪某網站，手機卻完全沒有網路。旅程最先卡在哪一步？",
+        options: [
+          { card: "查DNS", text: "查 DNS 找 IP 位址", ok: true, why: "沒網路就問不到通訊錄，拿不到 IP。" },
+          { card: "畫出畫面", text: "瀏覽器畫出畫面", why: "畫面在最後一步，前面早就卡住了。" },
+          { card: "伺服器處理", text: "伺服器處理請求", why: "請求根本送不出去，輪不到伺服器。" }
+        ]
+      },
+      {
+        id: "p1-before-work",
+        text: "伺服器開始「處理」之前，一定要先發生哪件事？",
+        options: [
+          { card: "收到請求", text: "伺服器收到瀏覽器的請求", ok: true, why: "先收到請求，伺服器才知道要做什麼。" },
+          { card: "畫出畫面", text: "瀏覽器先畫出畫面", why: "畫面要等回傳之後才畫得出來。" },
+          { card: "回傳HTML", text: "先把 HTML 回傳給瀏覽器", why: "回傳是處理完之後的事。" }
+        ]
+      },
+      {
+        id: "p1-draw-first",
+        text: "小明說：「瀏覽器先把網頁畫好，再向伺服器要 HTML。」哪裡錯了？",
+        options: [
+          { card: "要先拿HTML", text: "要先拿到 HTML，才能畫出網頁", ok: true, why: "HTML 是畫面的內容，沒拿到就畫不出來。" },
+          { card: "不用伺服器", text: "畫網頁完全不需要伺服器", why: "第一次看網頁，內容要向伺服器拿。" },
+          { card: "先畫再查址", text: "應該畫好以後才查 DNS", why: "查 DNS 是送出請求之前的事。" }
+        ]
+      }
+    ]
+  };
+
   /* ===== Boss 三階段互動封印 ===== */
   function mountBoss(container, opts) {
     if (!container) return;
-    const onDamage = opts?.onDamage || (() => {});
     const isPhaseDone = opts?.isPhaseDone || (() => false);
-    const markPhaseDone = opts?.markPhaseDone || (() => {});
+    const completePhase = opts?.completePhase || (() => {});
 
     container.textContent = "";
     const wrap = makeEl("div", "ls-boss-wrap");
@@ -1270,10 +1356,9 @@
     ];
     let cur = 0;
 
-    function hitOnce(phaseId, dmg, why) {
+    function hitOnce(phaseId, why) {
       if (isPhaseDone(phaseId)) return;
-      markPhaseDone(phaseId);
-      onDamage(dmg, why, phaseId);
+      completePhase(phaseId, why);
       renderTabs();
     }
 
@@ -1293,18 +1378,14 @@
       renderTabs();
       body.textContent = "";
       if (cur === 0) {
-        const correctOrder = ["輸入網址", "查 DNS", "送出請求", "伺服器處理", "回傳 HTML", "畫出畫面"];
+        const correctOrder = BOSS_BANK.order.steps;
         const shuffled = ["回傳 HTML", "查 DNS", "畫出畫面", "送出請求", "輸入網址", "伺服器處理"];
         const picked = [];
         const pWrap = makeEl("div", "ls-body");
         pWrap.appendChild(makeEl("p", "ls-q", "依序點選 6 個步驟，完成「從輸入網址到看到畫面」旅程（−30 HP）："));
         const seqOut = makeEl("div", "ls-seq-out");
         const pool = makeEl("div", "ls-chip-pool");
-        const fb = createFeedbackBox({
-          where: "先想你坐在電腦前的第一個動作是什麼？",
-          how: "口訣：先有目標與地址，再發出請求、等待處理、收到檔案，最後才畫出來。",
-          example: "點餐例子：看菜單→查電話→打電話→廚房煮→送餐→吃飯。"
-        });
+        const fb = createFeedbackBox(BOSS_BANK.order.hints);
         function refreshSeq() {
           seqOut.textContent = picked.length ? picked.map((t, i) => `${i + 1}. ${t}`).join(" → ") : "（請依序點選下方步驟）";
         }
@@ -1314,15 +1395,14 @@
           b.dataset.seq = stepTxt;
           b.onclick = () => {
             if (isPhaseDone(0)) return;
-            const expected = correctOrder[picked.length];
-            if (stepTxt === expected) {
+            if (BOSS_BANK.order.firstWrong([...picked, stepTxt]) < 0) {
               picked.push(stepTxt);
               b.disabled = true;
               b.classList.add("is-done");
               refreshSeq();
               fb.ok(`第 ${picked.length} 步「${stepTxt}」正確！`);
               if (picked.length === correctOrder.length) {
-                hitOnce(0, 30, "互動階段一：六步旅程排序完成");
+                hitOnce(0, "互動階段一：六步旅程排序完成");
                 fb.ok("六步旅程封印成功！迷途信使 −30 HP。");
               }
             } else {
@@ -1376,7 +1456,7 @@
                 row.querySelectorAll("button").forEach(x => { x.disabled = true; });
                 fb.ok(why);
                 if (solved.size === qs.length) {
-                  hitOnce(1, 30, "互動階段二：緊急故障診斷完成");
+                  hitOnce(1, "互動階段二：緊急故障診斷完成");
                   fb.ok("故障診斷全部過關！迷途信使 −30 HP。");
                 }
               } else {
@@ -1419,7 +1499,7 @@
               renderSafeDom(ch.label, preview);
               preview.classList.add("is-lit");
               row.querySelectorAll("button").forEach(x => { x.disabled = true; });
-              hitOnce(2, 40, "互動階段三：HTML 修復封印完成");
+              hitOnce(2, "互動階段三：HTML 修復封印完成");
               fb.ok(ch.why);
             } else {
               b.classList.add("is-wrong");
@@ -1447,6 +1527,7 @@
     ALLOWED_TAGS: Array.from(ALLOWED_TAGS),
     mountRoom,
     mountBoss,
+    BOSS_BANK,
     sanitizeHtml,
     renderSafeDom,
     readStudentState,
