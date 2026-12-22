@@ -267,21 +267,20 @@
           row.append(c1, c2);
           wrap.appendChild(makeEl("p", "ls-q", "猜猜看：斷線之夜時，哪一個依然能打開使用？"));
           wrap.appendChild(row);
-          const msg = makeEl("div", "ls-feedback", "點一張卡片試試看！");
+          const fb = createFeedbackBox(room.progressiveHints, on => wrap.classList.toggle("ls-hint-glow", on));
+          fb.info("點一張卡片試試看！");
           c1.onclick = () => {
             c1.classList.add("is-correct");
             c2.classList.remove("is-correct");
-            msg.className = "ls-feedback is-ok";
-            msg.textContent = "✓ 答對了！計算機靠自己運算就能用；查天氣與看影片才要向遠方伺服器要資料。";
+            fb.ok("答對了！計算機靠自己運算就能用；查天氣與看影片才要向遠方伺服器要資料。");
             ctx.markReady(0);
           };
           c2.onclick = () => {
             c2.classList.add("is-wrong");
             setTimeout(() => c2.classList.remove("is-wrong"), 450);
-            msg.className = "ls-feedback is-wrong";
-            msg.textContent = "↺ 天氣資料住在遠方伺服器，斷線就拿不到最新預報！試試看另一張。";
+            fb.wrong("天氣資料住在遠方伺服器，斷線就拿不到最新預報！試試看另一張。");
           };
-          wrap.appendChild(msg);
+          wrap.appendChild(fb.el);
           // 保留教師投影「揭曉」按鈕以相容課堂帶領與既有回歸測試
           wrap.appendChild(ctx.teacherRevealBlock());
           container.appendChild(wrap);
@@ -417,6 +416,7 @@
           return;
         }
         renderRewardStep(room, container, ctx, {
+          hasTeacherTasks: true,
           extra: `<details class="ls-details" open><summary>課堂規則備忘（點擊收合）</summary><p>${esc(room.reveal)}</p><p><b>基本任務：</b>${esc(room.basic)}<br><b>挑戰任務：</b>${esc(room.challenge)}</p></details>`
         });
       }
@@ -869,6 +869,7 @@
           return;
         }
         renderRewardStep(room, container, ctx, {
+          hasTeacherTasks: true,
           extra: `<details class="ls-details"><summary>電腦教室 F12 加分題（折疊延伸）</summary><p><b>基本：</b>${esc(room.basic)}<br><b>挑戰：</b>${esc(room.challenge)}</p></details>`
         });
       }
@@ -1001,6 +1002,11 @@
             if (info.hasH1 && hasRealP) {
               fb.ok("太棒了！標題與說明都寫好了，公告板已重新亮起！");
               ctx.markReady(2);
+            } else {
+              ctx.clearReady?.(2);
+              if (!info.strippedDanger) {
+                fb.info("還缺 <h1> 標題或 <p> 自己寫的說明文字，補齊後才能前往通關領獎。");
+              }
             }
           }
           area.oninput = updatePreview;
@@ -1037,11 +1043,21 @@
       ex.innerHTML = opts.extra;
       wrap.appendChild(ex);
     }
+    if (!ctx.isStudent && !(opts && opts.hasTeacherTasks)) {
+      const taskBox = makeEl("details", "ls-details ls-teacher-tasks");
+      taskBox.open = true;
+      taskBox.innerHTML = `<summary>教師課堂任務（基本／挑戰）</summary><p><b>基本任務：</b>${esc(room.basic)}<br><b>挑戰任務：</b>${esc(room.challenge)}</p>`;
+      wrap.appendChild(taskBox);
+    }
     if (ctx.isStudent) {
-      const st = markStudentComplete(room.id, room.drop);
-      wrap.appendChild(makeEl("p", "ls-student-note", `個人闖關紀錄已存本機（已完成 ${st.completed.length}/5 房，不影響班級存檔、EXP 或 Boss HP）。`));
+      if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
+        wrap.appendChild(makeEl("p", "ls-student-note", "尚有未完成的闖關步驟，請先完成前面三步再來領取獎勵！"));
+      } else {
+        const st = markStudentComplete(room.id, room.drop);
+        wrap.appendChild(makeEl("p", "ls-student-note", `個人闖關紀錄已存本機（已完成 ${st.completed.length}/5 房，不影響班級存檔、EXP 或 Boss HP）。`));
+      }
     } else {
-      wrap.appendChild(makeEl("p", "ls-student-note", "教師帶領：按下方「完成並點亮房間」即可點亮長廊並獲得 20 秒金色知識光環！"));
+      wrap.appendChild(makeEl("p", "ls-student-note", "教師帶領：按下方「確認全班演練完成 → 完成並點亮房間」即可點亮長廊並獲得 20 秒金色知識光環！"));
     }
     container.appendChild(wrap);
   }
@@ -1063,7 +1079,17 @@
     const savedStudent = isStudent ? readStudentState() : null;
     let step = 0;
     if (isStudent && savedStudent.steps[room.id] >= 3) step = 3;
-    const ready = new Set([0, 3]); // 暖身與領獎隨時可往下；②③也可讓教師快速切換
+    const ready = new Set();
+    if (isStudent && savedStudent.completed.includes(room.id)) {
+      ready.add(0); ready.add(1); ready.add(2); ready.add(3);
+    }
+    const canComplete = () => !isStudent || (ready.has(0) && ready.has(1) && ready.has(2));
+    const firstMissingBefore = target => {
+      for (let k = 0; k < target; k++) {
+        if (!ready.has(k)) return k;
+      }
+      return -1;
+    };
 
     container.textContent = "";
     const root = makeEl("div", "ls-root" + (isStudent ? " ls-mode-student" : " ls-mode-teacher"));
@@ -1082,10 +1108,12 @@
       b.dataset.step = String(i);
       b.innerHTML = `<span class="ls-step-num">${i + 1}</span><span class="ls-step-lbl">${label}</span>`;
       b.onclick = () => {
-        if (isStudent && i > step && !ready.has(step)) {
-          // 學生模式需完成目前挑戰（①可點過，②③須闖關完成）
-          footerHint.textContent = "先完成這一步的小任務，就能解鎖下一步喔！";
-          return;
+        if (isStudent && i > step) {
+          const miss = firstMissingBefore(i);
+          if (miss >= 0) {
+            footerHint.textContent = `先依序完成「${STEP_LABELS[miss]}」小任務，就能解鎖這一步喔！`;
+            return;
+          }
         }
         go(i);
       };
@@ -1143,9 +1171,14 @@
 
     const ctx = {
       isStudent,
+      canComplete,
       markReady(s) {
         ready.add(s);
         if (isStudent) markStudentStep(room.id, s);
+        updateFooter();
+      },
+      clearReady(s) {
+        ready.delete(s);
         updateFooter();
       },
       teacherRevealBlock
@@ -1153,6 +1186,15 @@
 
     function go(i) {
       step = Math.max(0, Math.min(3, i));
+      if (isStudent && step === 3 && !canComplete()) {
+        const miss = firstMissingBefore(3);
+        step = miss >= 0 ? miss : 0;
+        stage.textContent = "";
+        cfg.renderStep(step, stage, ctx);
+        updateFooter();
+        footerHint.textContent = `先依序完成「${STEP_LABELS[step]}」小任務，才能領獎喔！`;
+        return;
+      }
       stage.textContent = "";
       cfg.renderStep(step, stage, ctx);
       updateFooter();
@@ -1161,13 +1203,14 @@
     footer.append(prevBtn);
     if (!isStudent && typeof opts.onFinish === "function") {
       const quickBar = makeEl("div", "ls-teacher-quick");
+      const confirmLbl = makeEl("span", "ls-teacher-confirm-lbl", "確認全班演練完成：");
       const quickDone = makeEl("button", "primary ls-quick-btn", opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間");
       quickDone.type = "button";
       quickDone.onclick = () => opts.onFinish(false);
       const battleBtn = makeEl("button", "ls-opt-btn ls-quick-sub", "進戰鬥獎勵");
       battleBtn.type = "button";
       battleBtn.onclick = () => opts.onBattle && opts.onBattle();
-      quickBar.append(quickDone, battleBtn);
+      quickBar.append(confirmLbl, quickDone, battleBtn);
       footer.append(quickBar, nextBtn);
     } else {
       footer.append(footerHint, nextBtn);

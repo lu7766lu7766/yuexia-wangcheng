@@ -24,10 +24,10 @@ function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
 function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
 
 /* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
-   狼=疾行獸印（序章Boss後/五房全亮）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
+   狼=疾行獸印（序章Boss後/完成任2房）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
    取消4秒到期，只耗魔：狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
 const RELICS={
- wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或五房全亮",tiers:[
+ wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或完成任 2 房",tiers:[
   {entry:0,regen:15,speedMul:2.0,ramDmg:8,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞8"},
   {entry:0,regen:15,speedMul:2.2,ramDmg:14,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞14"},
   {entry:0,regen:18,speedMul:2.45,ramDmg:22,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞22、回復18/s"}]},
@@ -116,7 +116,8 @@ if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：職業代號維持 
 if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
-function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
+function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false}}
 function localDay(){
  const now=new Date();
  return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -138,8 +139,9 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
  if(!Object.hasOwn(S.classes,cls)||!isRecord(S.classes[cls]))
   Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
- for(const k of ["log","used","skipped","lit","clues","equipment","shardsCollected"])
+ for(const k of ["log","used","skipped","lit","bossStages","clues","equipment","shardsCollected"])
   if(!Array.isArray(c[k]))c[k]=b[k];
+ c.bossStages=validBossStages(c.bossStages);
  for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
  for(const key of Object.keys(RELICS)){
   if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
@@ -166,8 +168,8 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  }
  if(c.equipment.some(it=>!isRecord(it)))c.equipment=c.equipment.filter(isRecord);
  ensureLesson(c,localDay());
- c.lit=validLit(c.lit);
- S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.used=c.used;
+ c.lit=validLit(c.lit);c.bossStages=validBossStages(c.bossStages);
+ S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.bossStages=c.bossStages;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
  S.relics=c.relics;S.relicOverride=c.relicOverride;S.relicLevels=c.relicLevels;
  S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;
@@ -175,7 +177,7 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  if(sm)sm.value=c.seatMin;if(sx)sx.value=c.seatMax;if(ci)ci.value=S.cls;
  return c}
 function syncClass(){const c=classState(S.cls);
- c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.used=S.used;
+ c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.bossStages=validBossStages(S.bossStages);S.bossStages=c.bossStages;c.used=S.used;
  c.seatMin=S.seatMin;c.seatMax=S.seatMax;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;c.equipment=S.equipment||[];c.bossSubmit=S.bossSubmit||null;
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
@@ -947,7 +949,6 @@ function openTools(view){$("courseMsg").textContent=roomExitNotice();pauseExplor
 function closeTools(){const notice=roomExitNotice();if(notice)setMsg(notice);showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
 let roomLessonMode="teacher";
-const bossInteractiveDone=new Map();
 function roomModeSet(mode){
  roomLessonMode=mode==="student"?"student":"teacher";
  if(currentRoom&&!$("view-room").classList.contains("hidden"))openRoom(currentRoom.id);
@@ -958,13 +959,13 @@ function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";$("bossMsg").textContent="";
  const host=$("bossInteractiveHost");
  if(host&&window.LessonEngine){
-  const cls=S.cls;
-  if(!bossInteractiveDone.has(cls))bossInteractiveDone.set(cls,new Set());
-  const set=bossInteractiveDone.get(cls);
-  if(S.boss>=100&&set.size&&!S.bossSubmit)set.clear();
+  S.bossStages=validBossStages(S.bossStages);
+  if(S.boss>=100&&S.bossStages.length&&!S.bossSubmit){S.bossStages.length=0;save()}
   window.LessonEngine.mountBoss(host,{
-   isPhaseDone:id=>set.has(id),
-   markPhaseDone:id=>set.add(id),
+   isPhaseDone:id=>S.bossStages.includes(id),
+   markPhaseDone:id=>{
+    if(!S.bossStages.includes(id)){S.bossStages=validBossStages([...S.bossStages,id]);save()}
+   },
    onDamage:(dmg,why)=>{bossHit(dmg,why)}
   });
  }
@@ -1014,7 +1015,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
  const message=parts.join("・");
- if(battle)startBattle(message);else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
+ if(battle)startBattle(message,first?topic:"");else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
 function showMainEquipRefresh(){const eq=$("equip");if(eq)eq.innerHTML=equipList().map(e=>`<div><div class="slot">${htmlText(e[0])}</div><b>${htmlText(e[1])}</b></div>`).join("")}
 let rolledSeat=null;
@@ -1130,7 +1131,8 @@ function bossSubmit(){if(!roomUnlock("boss").open||S.boss<=0)return;if(S.bossSub
  S.bossSubmit={done:true,rate:r,threshold:th,before,damage,at:new Date().toISOString()};
  save();bossHit(damage,"階段三繳交率"+r+"%（門檻"+th+"%"+(r>=th?"，達標封印扣完":"，未達門檻按比例")+"）");bossUI()}
 function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSubmit.done)return;
- S.boss=S.bossSubmit.before;S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
+ const sub=S.bossSubmit,extraDmg=Number.isFinite(sub.damage)&&Number.isFinite(sub.before)?Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss):0;
+ S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
 function fmtTime(t){return String(Math.floor(Math.max(0,t)/60)).padStart(2,"0")+":"+String(Math.max(0,t)%60).padStart(2,"0")}
@@ -1146,6 +1148,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="\n\n#雲城協奏曲存檔（匯入可還原）\n";
  csv+="班級,"+csvCell(S.cls)+"\n職業,"+S.job+"\n外觀,"+S.gender+"\n";
  csv+="已點亮房間,"+S.lit.join("|")+"\nBossHP,"+S.boss+"\n";
+ csv+="Boss互動階段,"+validBossStages(S.bossStages).join("|")+"\n";
  csv+="座號範圍,"+S.seatMin+","+S.seatMax+"\n已點座號,"+S.used.join("|")+"\n";
  csv+="線索,"+S.clues.map(csvCell).join("|")+"\n";
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
@@ -1182,7 +1185,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -1210,6 +1213,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}
   if(kv["已點亮房間"])c.lit=validLit(kv["已點亮房間"].join(",").split("|"));
   if(kv["BossHP"])c.boss=Math.max(0,Math.min(100,+kv["BossHP"][0]||0));
+  if(kv["Boss互動階段"])c.bossStages=validBossStages(kv["Boss互動階段"].join(",").split("|").filter(Boolean));
   if(kv["座號範圍"]&&seatRangeValid(...kv["座號範圍"].map(Number))){c.seatMin=+kv["座號範圍"][0]||1;c.seatMax=+kv["座號範圍"][1]||40}
   if(kv["已點座號"])c.used=kv["已點座號"].join(",").split("|").filter(Boolean).map(Number);
   if(kv["線索"])c.clues=kv["線索"].join(",").split("|").filter(Boolean);
@@ -1554,12 +1558,12 @@ function startExplore(force){
   }
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多石像鬼＋Boss 守衛），結束回探索 */
-function startBattle(entryMessage){
+function startBattle(entryMessage,buffTopic=""){
   $("battleResult").textContent="";
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
   if(typeof Phaser==="undefined"||!phaserGame){startExplore();return}
   battleActive=true;const bc=$("battleCountdown");if(bc)bc.textContent="戰鬥 03:00";
-  phaserGame.scene.start("Explore",{...sceneData("battle"),entryMessage});
+  phaserGame.scene.start("Explore",{...sceneData("battle"),entryMessage,buffTopic});
 }
 function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
 function tryEnterDoor(){if(keyGameActive())battleScene.tryEnterDoor()}
@@ -2924,6 +2928,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote);
     checkRelicUnlocks(false);this.applyCalm();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage);
+    if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
       if(!this.game.renderer?.gl?.isContextLost?.())setBooting(false); /* 第一次有效畫出才算進場成功 */
@@ -3031,7 +3036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const ms=this.hdFit(m,mh);
       m.body.setSize(46/ms, 80/ms); m.body.setOffset((m.frame.width-46/ms)/2, m.frame.height-80/ms);
       const msh=this.add.ellipse(mx,GROUND_Y+6,52,11,0x000000,.42).setDepth(3); m.setData("shadow",msh);
-      const hpBg=this.add.rectangle(mx,m.y-76,46,6,0x111524,.88).setStrokeStyle(1,0xf3d27a,.55).setDepth(14).setVisible(false);
+      const hpBg=this.add.rectangle(mx,m.y-76,46,6,0x070a14,.94).setStrokeStyle(1.5,0xf3d27a,.82).setDepth(14).setVisible(false);
       const hpFill=this.add.rectangle(mx-22,m.y-76,44,4,0xe5484d,1).setOrigin(0,.5).setDepth(15).setVisible(false);
       const warnTxt=this.add.text(mx,m.y-96,"!",{fontSize:"28px",fontStyle:"bold",color:"#ffdf6b",stroke:"#b81d2c",strokeThickness:4})
         .setOrigin(.5).setDepth(16).setVisible(false);
@@ -3050,7 +3055,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.knowledgeBuffTopic=topic||"網路知識";
     this.knowledgeBuffUntil=this.time.now+20000;
     if(this.knowledgeAura)this.knowledgeAura.setVisible(true);
-    this.floatText(this.hero.x,this.hero.y-126,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe27a",24);
+    this.floatText(this.hero.x,this.hero.y-148,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe694",19,false,"rgba(10,12,28,.82)");
     this.fxRing(this.hero.x,this.hero.y-50,0xf3d27a,1.35);
     playSfx("reveal");
     this.updatePersistentHud();
@@ -3749,19 +3754,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hudT.setText("HP " + Math.max(0, this.hp) + "/" + this.maxhp +
       "  擊殺 " + this.kills + "  愛心 " + this.hearts + "  形態 " + this.form);
   }
-  floatText(x, y, txt, color, size, heartIcon) {
+  floatText(x, y, txt, color, size, heartIcon, bg) {
     if (heartIcon) {
       const im = this.add.image(x - 34, y - 12, "heart", 0).setDepth(60).setDisplaySize(26, 26);
       this.tweens.add({ targets: im, y: y - 70, alpha: 0, duration: 900, onComplete: () => im.destroy() });
     }
     const crit=String(txt).includes("暴擊")||(size||0)>=34;
     this.floatSeq=(this.floatSeq||0)+1; /* v15 跳字錯開：左右交替+高度階梯，連擊不疊字 */
-    const jx=x+(this.floatSeq%2?14:-14)+Phaser.Math.Between(-4,4);
-    y-=(this.floatSeq%3)*10;
-    const t = this.add.text(jx, y, txt, { fontFamily: FLOAT_FONT, fontSize: (size || 24) + "px", fontStyle: "bold",
+    const jx=bg?x:x+(this.floatSeq%2?14:-14)+Phaser.Math.Between(-4,4);
+    if(!bg)y-=(this.floatSeq%3)*10;
+    const style={ fontFamily: FLOAT_FONT, fontSize: (size || 24) + "px", fontStyle: "bold",
       color: color || "#ffe27a", stroke: "#14081e", strokeThickness: crit?7:5,
-      shadow:FLOAT_SHADOW })
-      .setDepth(60).setOrigin(.5).setScale(.5).setAngle(Phaser.Math.Between(-4,4));
+      shadow:FLOAT_SHADOW };
+    if(bg){style.backgroundColor=bg;style.padding={x:10,y:4}}
+    const t = this.add.text(jx, y, txt, style)
+      .setDepth(60).setOrigin(.5).setScale(.5).setAngle(bg?0:Phaser.Math.Between(-4,4));
+    if(bg&&this.cameras?.main){
+      const cam=this.cameras.main,half=t.width/2+16;
+      t.setX(Phaser.Math.Clamp(t.x,cam.scrollX+half,cam.scrollX+cam.width-half));
+    }
     /* 彈跳：先放大過衝再回穩，同時上飄淡出；暴擊更大更久 */
     this.tweens.add({targets:t,scaleX:crit?1.22:1.12,scaleY:crit?1.22:1.12,
       duration:120,ease:"Back.Out",onComplete:()=>{
@@ -5605,6 +5616,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.form!=="狼"||(!this.autoForm&&Math.abs(this.hero.body.velocity.x)<320))return;
     // 一鍵位移由軌跡指定，物理速度為零。檢查這一幀實際走過的整段。
     const st=relicStats("wolf"),face=this.autoForm?.face||Math.sign(this.hero.body.velocity.x)||this.face;
+    const ramDmg=time<(this.knowledgeBuffUntil||0)?Math.max(1,Math.round(st.ramDmg*1.25)):st.ramDmg;
     const distance=x=>Math.max(Math.min(fromX,this.hero.x)-x,x-Math.max(fromX,this.hero.x),0);
     this.mobs.getChildren().forEach(m=>{
       if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
@@ -5612,7 +5624,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
           speed:[90,300],grav:300,colors:[0xaeb8dd,0xf3d27a]});
-        this.damageMob(m,st.ramDmg,face,false,2);
+        this.damageMob(m,ramDmg,face,false,2);
         if(m.active&&m.body&&!m.getData("dead"))m.setVelocityX(face*st.ramKnock);
       }});
     if(this.boss?.body.enable&&
@@ -5620,7 +5632,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
        distance(this.boss.x)<78&&
        Math.abs(this.boss.body.center.y-this.hero.body.center.y)<110){
       this.boss.setData("ramUntil",time+st.ramCd);
-      this.damageBoss(st.ramDmg,face,false);
+      this.damageBoss(ramDmg,face,false);
     }
   }
   hurtHero(dmg, fromX) {
@@ -5960,11 +5972,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.setAngle(Math.sin(this.time.now/460+m.getData("phase"))*2.2);
       {const sh=m.getData("shadow");if(sh){sh.x=m.x;sh.setAlpha(m.getData("fly")?.25:.42)}}
       {const hb=m.getData("hpBg"),hf=m.getData("hpFill"),wt=m.getData("warnTxt");
-        const showHp=time<(m.getData("hpUntil")||0)&&m.getData("hp")>0;
+        const hpLeft=(m.getData("hpUntil")||0)-time;
+        const showHp=hpLeft>0&&m.getData("hp")>0;
+        const hpAlpha=showHp?(hpLeft<500?Math.max(0,hpLeft/500):1):0;
         const barY=m.y-(m.getData("fly")?64:74);
-        if(hb){hb.setVisible(showHp).setPosition(m.x,barY)}
+        if(hb){hb.setVisible(showHp).setAlpha(hpAlpha*.94).setPosition(m.x,barY)}
         if(hf){const pct=Math.max(0,Math.min(1,m.getData("hp")/(m.getData("maxhp")||40)));
-          hf.setVisible(showHp).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
+          hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
         const showWarn=time<(m.getData("telegraphUntil")||0);
         if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-20)}}
       if (time < m.getData("lockUntil")) return;

@@ -149,10 +149,21 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   assert.match(await p.locator('.ls-live-preview').textContent(), /星河見習生/);
   await saveShot(p, 'room-pro05-html.png');
   await p.locator('.ls-nav-btn.primary').click();
-  assert.match(await p.locator('.ls-bulletin-lit').textContent(), /公告板重新亮起/);
+  assert.equal(await p.locator('.ls-bulletin-lit').textContent().then(t => /公告板重新亮起/.test(t)), true);
+  // M3: 教師模式顯示「確認全班演練完成」與基本／挑戰任務（含 pro-02 / pro-03 / pro-05）
+  assert.match(await p.locator('.ls-teacher-confirm-lbl').textContent(), /確認全班演練完成/);
+  assert.match(await p.locator('.ls-teacher-tasks').textContent(), /基本任務/);
+  assert.match(await p.locator('.ls-teacher-tasks').textContent(), /挑戰任務/);
   await p.locator('.ls-nav-btn.primary').click();
 
   assert.equal(await p.evaluate(() => S.lit.length), 5);
+  // M3: 抽查 pro-02 與 pro-03 教師結尾頁亦顯示舊版基本／挑戰任務
+  for (const rid of ['pro-02', 'pro-03']) {
+    await p.evaluate(id => openRoom(id), rid);
+    await p.locator('[data-step="3"]').click();
+    assert.match(await p.locator('.ls-teacher-tasks').textContent(), /基本任務/, rid + ' 教師應可見基本任務');
+    assert.match(await p.locator('.ls-teacher-tasks').textContent(), /挑戰任務/, rid + ' 教師應可見挑戰任務');
+  }
 });
 
 test('v48 三階段互動 Boss（六步排序 -30 → 故障診斷 -30 → HTML 修復 -40）', { timeout: 120000 }, async t => {
@@ -185,6 +196,42 @@ test('v48 三階段互動 Boss（六步排序 -30 → 故障診斷 -30 → HTML 
   assert.equal(await p.evaluate(() => hasSeal()), true);
   assert.equal(await p.locator('.ls-boss-board.is-lit').isVisible(), true);
   await saveShot(p, 'room-boss.png');
+
+  // M1: 重整後 Boss 互動階段與 HP 仍保留，不可重複扣血
+  await p.evaluate(() => {
+    S.boss = 70; S.bossStages = [0]; S.bossSubmit = null; save();
+  });
+  await p.reload();
+  await p.waitForFunction(() => preloadState.done);
+  await p.evaluate(() => { startGame(); showBoss(); });
+  assert.equal(await p.evaluate(() => S.boss), 70);
+  assert.deepEqual(await p.evaluate(() => S.bossStages), [0]);
+  assert.match(await p.locator('[data-boss-phase="0"]').textContent(), /✓/);
+  // 再點階段一也不會重複扣血
+  for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) {
+    await p.locator(`[data-seq="${s}"]`).click();
+  }
+  assert.equal(await p.evaluate(() => S.boss), 70, '重整後不可重複扣除已完成的 Boss 階段一');
+
+  // M1: CSV 匯出/匯入保留 Boss互動階段
+  const [csvFile] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => exportCSV())]);
+  const csvText = fs.readFileSync(await csvFile.path(), 'utf8');
+  assert.match(csvText, /Boss互動階段,0/);
+
+  // M1: 結算後若又完成互動階段，復原結算必須保留該互動扣血
+  await p.evaluate(() => {
+    S.boss = 100; S.bossStages = []; S.bossSubmit = null;
+    $('submitRate').value = '50'; $('bossThreshold').value = '80';
+    bossSubmit(); // 100 -> 50 (扣 50)
+    showBoss();
+  });
+  assert.equal(await p.evaluate(() => S.boss), 50);
+  for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) {
+    await p.locator(`[data-seq="${s}"]`).click();
+  }
+  assert.equal(await p.evaluate(() => S.boss), 20);
+  await p.evaluate(() => bossUndoSubmit());
+  assert.equal(await p.evaluate(() => S.boss), 70, '復原結算後應保留互動階段一扣除的 30 HP');
 });
 
 test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 零執行與手機橫式截圖', { timeout: 120000 }, async t => {
@@ -210,9 +257,28 @@ test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 
   assert.deepEqual(afterTeacher, seed, '學生模式絕不能改動教師存檔 wangcheng');
   assert.ok(studentSave.completed.includes('pro-03'), '學生模式應寫入獨立 yuexia-student-v1');
 
-  // pro-05 XSS 攔截驗證（沙盒 iframe 與羊皮紙 DOM 雙重零執行）
+  // M2: 學生模式 pro-01 跳點「通關領獎」必須被擋且不寫入完成；暖身連錯 2 次自動開提示一
+  await p.goto('http://localhost/?mode=student&room=pro-01');
+  await p.waitForFunction(() => !!window.LessonEngine);
+  await p.evaluate(() => localStorage.removeItem('yuexia-student-v1'));
+  await p.locator('[data-step="3"]').click();
+  assert.equal(await p.locator('[data-step="0"].is-active').count(), 1, '不可直接跳到通關領獎');
+  assert.equal(await p.evaluate(() => localStorage.getItem('yuexia-student-v1')), null, '未完成前不可寫入完成紀錄');
+  await p.locator('.ls-choice-card').nth(1).click();
+  await p.locator('.ls-choice-card').nth(1).click();
+  assert.equal(await p.locator('.ls-hint-out').isVisible(), true, 'pro-01 暖身連錯 2 次應自動開啟提示一');
+  assert.match(await p.locator('.ls-hint-out').textContent(), /提示一：看哪裡/);
+
+  // pro-05 XSS 攔截驗證（沙盒 iframe 與羊皮紙 DOM 雙重零執行）＋ M2 刪除必填內容阻擋前進
   await p.goto('http://localhost/?mode=student&room=pro-05');
   await p.waitForFunction(() => !!window.LessonEngine);
+  await p.locator('[data-step="1"]').click();
+  await p.locator('[data-bug="closing"]').click();
+  await p.locator('.ls-nav-btn.primary').click(); // -> step 2 HTML 工坊
+  await p.locator('.ls-block-btn').nth(3).click();
+  assert.equal(await p.locator('.ls-nav-btn.primary').isDisabled(), false, '填完必填 HTML 應可前進');
+  await p.fill('#lessonCode', '');
+  assert.equal(await p.locator('.ls-nav-btn.primary').isDisabled(), true, '清空必填 HTML 後應再次阻擋前進');
   await p.locator('[data-student-tab="sandbox"]').click();
   const payload = '<h1>安全測試</h1><script>window.__xss=1;alert(1)</script><img src=x onerror="window.__xss=2"><p>內文</p>';
   await p.fill('#code', payload);
@@ -228,33 +294,61 @@ test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 
   assert.equal(/<script|onerror|<img/i.test(domCheck.html), false);
 });
 
-test('v48 長廊知識光環 Buff、怪物頭頂血條、320 ms 預警與實機截圖', { timeout: 120000 }, async t => {
+test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成與戰鬥獎勵接續 Buff', { timeout: 120000 }, async t => {
   const p = await openApp(t, '', { width: 1280, height: 720 }, false);
   await p.evaluate(() => {
     S.calmMode = false; S.tutorialDone = true;
-    S.lit = ['pro-01'];
+    S.lit = [];
     startGame();
   });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down && battleScene.mobs.getLength() >= 5);
-  const state = await p.evaluate(() => {
-    const s = battleScene;
-    const mob = s.mobs.getChildren()[0];
+  // M4: 經由真實 pro-01 通關流程觸發金色知識光環（確保門牌與光環主題一致）
+  await p.evaluate(() => {
+    const s = battleScene, mob = s.mobs.getChildren()[0];
     s.hero.setPosition(mob.x - 110, GROUND_Y).setVelocity(0, 0);
     s.syncHeroBody();
     s.cameras.main.centerOn(mob.x - 40, GROUND_Y - 120);
-    s.activateKnowledgeBuff('HTTP 狀態碼');
+    openRoom('pro-01');
+  });
+  await p.locator('.ls-quick-btn').click();
+  await p.waitForFunction(() => battleScene && battleScene.time.now < battleScene.knowledgeBuffUntil);
+  const state = await p.evaluate(() => {
+    const s = battleScene;
+    const mob = s.mobs.getChildren()[0];
+    s.cameras.main.centerOn(mob.x - 40, GROUND_Y - 120);
     s.damageMob(mob, 8, 1, false, 0);
     mob.setData('telegraphUntil', s.time.now + 320);
     mob.setTint(0xff8088);
     s.update(s.time.now, 16);
     const hb = mob.getData('hpBg'), wt = mob.getData('warnTxt');
+    const topic = s.knowledgeBuffTopic;
+    // 測試血條最後 500ms 淡出（模擬剩餘 200ms）
+    const origUntil = mob.getData('hpUntil');
+    mob.setData('hpUntil', s.time.now + 200);
+    s.update(s.time.now, 16);
+    const fadeAlpha = mob.getData('hpFill').alpha;
+    mob.setData('hpUntil', origUntil);
+    s.update(s.time.now, 16);
+    // 測試狼 Lv1 衝撞受知識光環 +25% 加成（8 -> 10）
+    s.form = '狼'; s.autoForm = { face: 1 };
+    const beforeHp = mob.getData('hp');
+    mob.setData('ramUntil', 0);
+    s.hero.setPosition(mob.x - 10, mob.body.center.y);
+    s.wolfRamCheck(s.time.now, mob.x - 30);
+    const ramDealt = beforeHp - mob.getData('hp');
+    s.form = '人'; s.autoForm = null;
+    s.hero.setPosition(mob.x - 110, GROUND_Y).setVelocity(0, 0);
+    s.syncHeroBody();
     return {
       auraVis: s.knowledgeAura.visible,
       buffActive: s.time.now < s.knowledgeBuffUntil,
       hpBarVis: hb.visible,
       hpBarWidth: hb.width,
       warnVis: wt.visible,
-      goalText: $('hudGoal').textContent
+      goalText: $('hudGoal').textContent,
+      topic,
+      fadeAlpha,
+      ramDealt
     };
   });
   assert.equal(state.auraVis, true);
@@ -263,5 +357,14 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條、320 ms 預警與實機�
   assert.equal(state.hpBarWidth, 46);
   assert.equal(state.warnVis, true);
   assert.match(state.goalText, /知識之力/);
+  assert.equal(state.topic, '誰在向遠方要東西', '知識光環主題應與實際通關房間 pro-01 相符');
+  assert.ok(state.fadeAlpha > 0 && state.fadeAlpha < 0.6, '血條在最後 500ms 應平滑淡出，目前 alpha=' + state.fadeAlpha);
+  assert.equal(state.ramDealt, 10, '狼 Lv1 衝撞在知識光環期間應造成 8×1.25=10 傷害');
   await saveShot(p, 'corridor-buff-and-hp.png');
+
+  // M4: 首次完成房間選擇「進戰鬥獎勵」仍須啟動 20s 知識光環
+  await p.evaluate(() => openRoom('pro-02'));
+  await p.locator('.ls-quick-sub').click();
+  await p.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.knowledgeBuffUntil > battleScene.time.now);
+  assert.equal(await p.evaluate(() => battleScene.knowledgeAura.visible), true, '進戰鬥獎勵時仍應啟動金色知識光環');
 });
