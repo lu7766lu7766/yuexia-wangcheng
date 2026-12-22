@@ -143,7 +143,8 @@ async function checkWalkAndCombo(page, key) {
           if (index < 2) BattleInput.attackTap = true;
         }
         if (index === 2 && sample.time >= stages[index].end) {
-          afterAttack = sample;
+          // v49 地面普攻期間完全原地（速度 0），收招完成後下一幀才開始加速進入跑步姿勢。
+          afterAttack = step();
           break;
         }
         stages[index].frames.push(sample);
@@ -183,13 +184,16 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[100,400,110,2.25]]},
-    mechanic: {cooldown:220, stages:[[45,240,85,.95],[45,250,90,1],[90,480,320,1.5]]},
+    builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[105,400,105,2.25]]},
+    mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,1.5]]},
     appraiser: {cooldown:400, stages:[[120,420,320,1],[145,460,340,1.15],[185,540,380,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
   const stageCancel = { builder: [195, 210], mechanic: [140, 145], appraiser: [270, 300] }[job] || [];
+  const casterStages = key === 'hero-appraiser-m'
+    ? [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 8, shown: 8, release: 4 }]
+    : [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 6, shown: 6, release: 2 }];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
@@ -210,11 +214,16 @@ async function checkWalkAndCombo(page, key) {
     const shown = frameChanges(stage.frames.map(frame => Number(frame.frame)));
     if (job === 'appraiser') {
       assert.equal(stage.isNew, true);
-      assert.equal(stage.n, 4);
-      assert.deepEqual(shown, [0, 1, 2, 3]);
-    }
-    else {
-      // 戰士與盜賊：依動作資料逐格走過；取消窗緊接在收招格之後時，下一段可直接蓋過最後一格。
+      const expected = casterStages[index];
+      assert.equal(stage.n, expected.count);
+      assert.deepEqual(shown, Array.from({ length: expected.shown }, (_, frame) => frame));
+    } else if (job === 'builder' && stage.isNew) {
+      const expected = [5, 6, 7][index];
+      assert.equal(stage.n, 7);
+      // 排隊接段時只覆蓋單獨出招才播放的起身格。
+      assert.deepEqual(shown, Array.from({ length: expected }, (_, frame) => frame));
+    } else {
+      // 盜賊依動作資料逐格走過，取消窗允許提早接續下一段。
       if (stage.isNew) {
         /* 新圖：格序依時間單調前進（60Hz 取樣可能跳過 25ms 的快格），從第 0 格開始、走到最後兩格內 */
         assert.ok(shown[0] === 0 && shown.every((frame, i) => i === 0 || frame > shown[i - 1]) && (job === 'mechanic' && index < 2 || shown.at(-1) >= stage.n - 2), JSON.stringify(shown)); /* 盜賊前兩段 140／145ms 就可接下一段 */
@@ -226,7 +235,7 @@ async function checkWalkAndCombo(page, key) {
     }
     const strike = trace.strikes[index];
     assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17 + (job === 'mechanic' && index === 2 ? 0 : 0), JSON.stringify([strike, stage.hitStart]));
-    if (job === 'appraiser') assert.equal(Number(strike.frame), 2);
+    if (job === 'appraiser') assert.equal(Number(strike.frame), casterStages[index].release);
   }
   assert.equal(trace.afterAttack.key, walkKey);
 
@@ -367,7 +376,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

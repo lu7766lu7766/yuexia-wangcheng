@@ -117,9 +117,8 @@ test('v47 跳躍首幀離地、普通全跳不震；跑步反打當下方向、�
   assert.deepEqual(fall,{onPlatform:true,landed:true,shakes:1});
   assert.equal(attack.face,-1);
   assert.equal(attack.before.facing,-1);
-  assert.ok(attack.before.velocity>0, '反向攻擊時仍有向右慣性');
-  assert.ok(Math.abs(attack.before.velocity)<=attack.speed*.3+.01);
-  assert.ok(Math.abs(attack.vx)<=attack.speed*.3+.01);
+  assert.equal(attack.before.velocity, 0, 'v49 地面普攻起手瞬間速度歸零');
+  assert.equal(attack.vx, 0, 'v49 地面普攻期間不可水平移動');
   assert.equal(attack.lunge,false);
   assert.equal(combo.locked,-1);
   assert.equal(combo.initial[0],true);
