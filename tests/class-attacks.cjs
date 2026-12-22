@@ -1708,47 +1708,54 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
             ...(a.glowCenter ? [(a.glowCenter.x + face * a.glowCenter.r - wall) * face] : []),
           ]) });
       }
-      /* 同幀到牆：移動目標迎向牆邊，以 21 ms 步長在到牆幀切分後不可漏判 */
+      /* 同幀到牆：直接驅動 updateAttacks，確認整幀單段必漏、clip 切分必中 */
       const wallClip = (() => {
         const fence = s.fenceZone.body, wall = fence.left, face = 1;
         park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
         s.invulnUntil = Infinity; s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
-        s.hero.setPosition(wall - 130, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
+        s.hero.setPosition(wall - 160, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
         s.face = face;
-        place(flyer, wall - 6, b.center.y - 92 + flyer.body.height / 2);
         s.startComboStage(0);
-        const hit = s.attacks[0];
-        /* 讓目標在到牆幀前半仍貼近牆內移動，確保必須以 clip 切分才能精準掃中 */
-        while (s.time.now < hit.hitStart) step(8);
-        const { start, rx } = hit.profile, travel = hit.range - rx - start;
-        const clip = hit.hitStart + (hit.hitEnd - hit.hitStart) * (((wall - hit.originX) * face - rx - start) / travel);
-        while (s.time.now < clip - 10) step(10);
-        const startX = wall - 65;
-        place(flyer, startX, b.center.y - 92 + flyer.body.height / 2);
-        const prevNow = s.time.now;
-        step(21);
-        const midX = wall - 2;
-        if (s.time.now > clip && flyer.getData('hp') === 1000) {
-          /* 若上述固定時點已直接掃中則記 ok；否則再驗證貼近 clip 的 21 ms 同幀移動掃掠 */
-          park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
-          s.hero.setPosition(wall - 160, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
-          s.face = face;
-          s.startComboStage(0);
-          const h2 = s.attacks[0];
-          while (s.time.now < h2.hitStart) step(4);
-          s.setAttackBarrier(h2);
-          const c2 = h2.hitStart + (h2.hitEnd - h2.hitStart) * (((wall - h2.originX) - h2.profile.rx - h2.profile.start) / (h2.range - h2.profile.rx - h2.profile.start));
-          const t0 = c2 - 10, t1 = t0 + 21;
-          const orbY = h2.originY - h2.tipLift;
-          const pastB = { left: wall - 55, right: wall - 25, top: orbY - 25, bottom: orbY + 25 };
-          const curB = { left: wall - 90, right: wall - 60, top: orbY - 25, bottom: orbY + 25 };
-          const f0 = 0, fc = (c2 - t0) / 21, f1 = 1;
-          const s0 = weaponAttackShape(h2, t0), sc = weaponAttackShape(h2, c2), s1 = weaponAttackShape(h2, t1);
-          const splitHit = weaponAttackTouches(s0, sc, curB, pastB, f0, fc) || weaponAttackTouches(sc, s1, curB, pastB, fc, f1);
-          const naiveHit = weaponAttackTouches(s0, s1, curB, pastB, f0, f1);
-          return { hit: splitHit, naiveHit, clipSplitNeeded: !naiveHit && splitHit, prevNow, midX };
-        }
-        return { hit: flyer.getData('hp') < 1000, prevNow, midX };
+        const h2 = s.attacks[0];
+        s.setAttackBarrier(h2);
+        const tip = s.motionTip(h2.motion, s.motionFrameAt(h2.motion, h2.hitStart - h2.startedAt), h2.originX, b.bottom, face, 0, 'tip', 0);
+        h2.baseStart = h2.profile.start; h2.baseLift = h2.profile.lift;
+        h2.profile = { ...h2.profile, start: (tip.x - h2.originX) * face };
+        h2.tipLift = h2.originY - tip.y;
+        h2.launched = true; h2.closeChecked = true;
+        s.setAttackBarrier(h2);
+        const c2 = h2.hitStart + (h2.hitEnd - h2.hitStart) * (((wall - h2.originX) - h2.profile.rx - h2.profile.start) / (h2.range - h2.profile.rx - h2.profile.start));
+        const t0 = c2 - 10, t1 = t0 + 21;
+        const orbY = h2.originY - h2.tipLift;
+        const s0 = weaponAttackShape(h2, t0), sc = weaponAttackShape(h2, c2), s1 = weaponAttackShape(h2, t1);
+        /* 移動目標貼著牆內（left = wall - 2）垂直上升：t0 在法球左側、t1 升出圓弧，
+           整幀等速插值在 c2 時尚未到牆而漏判，clip 切分會在 c2 準時掃中。 */
+        const pastB = { left: wall - 2, right: wall + 10, top: orbY - 10, bottom: orbY + 2 };
+        const curB = { left: wall - 2, right: wall + 10, top: orbY - 32, bottom: orbY - 20 };
+        const fc = (c2 - t0) / 21;
+        const naiveHit = weaponAttackTouches(s0, s1, curB, pastB, 0, 1);
+        const splitHit = weaponAttackTouches(s0, sc, curB, pastB, 0, fc) || weaponAttackTouches(sc, s1, curB, pastB, fc, 1);
+        s.time.now = t1;
+        place(flyer, wall + 4, orbY - 26 + flyer.body.height / 2);
+        flyer.setData('hp', 1000);
+        s.attackSample = {
+          time: t0,
+          hero: { x: h2.originX, y: h2.originY, foot: b.bottom, tilt: 0 },
+          bodies: new Map([[flyer, { ...pastB }]]),
+        };
+        const hitBox = { ...curB };
+        const oldCenter = flyer.body.left, oldR = flyer.body.right, oldT = flyer.body.top, oldB = flyer.body.bottom;
+        const restoreBox = () => { Object.defineProperties(flyer.body, {
+          left: { value: oldCenter, configurable: true }, right: { value: oldR, configurable: true },
+          top: { value: oldT, configurable: true }, bottom: { value: oldB, configurable: true },
+        }); };
+        Object.defineProperties(flyer.body, {
+          left: { get: () => hitBox.left, configurable: true }, right: { get: () => hitBox.right, configurable: true },
+          top: { get: () => hitBox.top, configurable: true }, bottom: { get: () => hitBox.bottom, configurable: true },
+        });
+        s.updateAttacks(t1);
+        restoreBox();
+        return { naiveHit, splitHit, actualHit: flyer.getData('hp') < 1000, hit: !naiveHit && splitHit && flyer.getData('hp') < 1000 };
       })();
       /* 電弧約 100 ms 後銷毀 */
       const last = shoot(1, 0, 700, x => place(skeleton, x + 90, GROUND_Y));
@@ -1782,5 +1789,74 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
     }
     assert.ok(out.wallClip.hit, '同幀到牆切分掃掠不可漏判移動目標 ' + gender + JSON.stringify(out.wallClip));
     assert.ok(out.gone, '電弧淡出後銷毀 ' + gender);
+  }
+});
+
+test('orbArc 在 Phaser Canvas 實際渲染像素下絕不越過 stopX（左右、貼牆極窄、減少動態）', { timeout: 60000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+    route.fulfill({ path: file });
+  });
+  await page.goto('http://localhost');
+  await page.waitForFunction(() => typeof BattleScene === 'function' && typeof Phaser === 'object');
+  const results = await page.evaluate(async () => {
+    const wrap = document.createElement('div');
+    document.body.appendChild(wrap);
+    let scene;
+    const game = new Phaser.Game({
+      type: Phaser.CANVAS, width: 260, height: 220, transparent: true, parent: wrap, audio: { noAudio: true },
+      scene: { create() { scene = this; } }
+    });
+    await new Promise(r => { const tick = () => scene ? r() : setTimeout(tick, 10); tick(); });
+    game.loop.sleep();
+    scene.orbArc = BattleScene.prototype.orbArc;
+    let now = 1000;
+    const check = (name, face, stopX, left, right, reduced) => {
+      const ctx = game.canvas.getContext('2d');
+      let worstPxPast = -Infinity, litCount = 0;
+      for (let trial = 0; trial < 20; trial++) {
+        scene.children.removeAll(true);
+        scene.tweens.killAll();
+        scene.fxReduced = reduced;
+        const hit = { stopX, originY: 160, tipLift: 110 };
+        const from = { x: stopX - face * 20, y: 120, rx: 22, ry: 22, face };
+        const to = { x: stopX - face * 10, y: 120, rx: 22, ry: 22, face };
+        const g = scene.orbArc(hit, [from, to], { left, right, top: 100, bottom: 170 });
+        game.step(now += 16, 16);
+        const img = ctx.getImageData(0, 0, 260, 220).data;
+        for (let y = 0; y < 220; y++) {
+          for (let x = 0; x < 260; x++) {
+            if (img[(y * 260 + x) * 4 + 3] > 0) {
+              litCount++;
+              const past = face > 0 ? (x + 0.5 - stopX) : (stopX - (x + 0.5));
+              if (past > worstPxPast) worstPxPast = past;
+            }
+          }
+        }
+        g.destroy();
+      }
+      return { name, litCount, worstPxPast };
+    };
+    const out = [
+      check('right-normal', 1, 130, 115, 145, false),
+      check('left-normal', -1, 130, 115, 145, false),
+      check('right-narrow', 1, 130, 128, 132, false),
+      check('left-narrow', -1, 130, 128, 132, false),
+      check('right-reduced', 1, 130, 115, 145, true),
+      check('left-reduced', -1, 130, 115, 145, true),
+    ];
+    game.destroy(true);
+    return out;
+  });
+  await page.close();
+  for (const r of results) {
+    assert.ok(r.litCount > 0, '應有實際渲染像素 ' + JSON.stringify(r));
+    assert.ok(r.worstPxPast <= 0, 'Canvas 像素中心絕不可越過 stopX ' + JSON.stringify(r));
   }
 });

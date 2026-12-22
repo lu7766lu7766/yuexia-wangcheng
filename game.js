@@ -5241,10 +5241,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attackSample=this.attacks.length?{time,hero,bodies}:null;
     this.heroPath.length=0;
   }
-  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；筆畫與光圈一併夾在牆內。 */
+  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；逐段繪製＋圓形接點避免 Canvas miter 尖角越過牆面。 */
   orbArc(hit,[from,to],bounds){
     const {face,rx,ry}=to,reduced=this.fxReduced;
-    const strokePad=reduced?1:4.5,glowPad=7,corePad=3;
+    const strokePad=reduced?1.5:5,glowPad=7.5,corePad=3.5;
     const clampWall=(x,pad)=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX-pad):Math.max(x,hit.stopX+pad);
     /* 接觸當下的球心 x：長幀時主球早已飛遠，電弧仍從碰到目標的位置劈下 */
     const orbX=Phaser.Math.Clamp((face>0?bounds.left:bounds.right)-face*rx*.6,Math.min(from.x,to.x),Math.max(from.x,to.x));
@@ -5263,13 +5263,20 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     points.push({x:x1,y:y1});
     const g=this.add.graphics().setDepth(12.5);
     const layers=reduced?[[2,0xf3d27a,.55]]:[[9,0x8443db,.6],[4.5,0xf3d27a,.95],[1.5,0xfff4d6,1]];
-    for(const [width,color,alpha] of layers)g.lineStyle(width,color,alpha).strokePoints(points,false);
+    for(const [width,color,alpha] of layers){
+      g.lineStyle(width,color,alpha);
+      for(let i=0;i<points.length-1;i++)g.lineBetween(points[i].x,points[i].y,points[i+1].x,points[i+1].y);
+      if(!reduced&&points.length>2){
+        g.fillStyle(color,alpha);
+        for(let i=1;i<points.length-1;i++)g.fillCircle(points[i].x,points[i].y,width/2);
+      }
+    }
     if(!reduced){
-      g.fillStyle(0xb981ff,.7).fillCircle(clampWall(x1Raw,glowPad),y1,glowPad);
-      g.fillStyle(0xfff4d6,1).fillCircle(clampWall(x1Raw,corePad),y1,corePad);
+      g.fillStyle(0xb981ff,.7).fillCircle(clampWall(x1Raw,glowPad),y1,7);
+      g.fillStyle(0xfff4d6,1).fillCircle(clampWall(x1Raw,corePad),y1,3);
     }
     this.tweens.add({targets:g,alpha:0,duration:100,ease:"Quad.In",onComplete:()=>g.destroy()});
-    return Object.assign(g,{points,glowCenter:{x:clampWall(x1Raw,glowPad),r:glowPad},strokePad});
+    return Object.assign(g,{points,glowCenter:{x:clampWall(x1Raw,glowPad),r:7},strokePad});
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats;
