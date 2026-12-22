@@ -2352,6 +2352,8 @@ for (const file of ['lesson.js', 'game.js', 'style.css']) {
     await page.evaluate(() => showBoss());
     for (const n of [0, 1, 2]) { await tab(n); assert.match(await page.locator(`[data-boss-phase="${n}"]`).textContent(), /✓/); }
     assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3, start: false });
+    /* 新 boss.js 的鍵盤監聽遇到舊 game.js 也不可以報錯 */
+    for (const key of ['ArrowRight', 'Space', 'z', 'Enter']) await page.keyboard.press(key);
     assert.deepEqual(errors, []);
   });
 }

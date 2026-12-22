@@ -927,7 +927,8 @@ const BossUi={
   }
 };
 (function initBossUi(){
-  const fight=()=>bossArenaOn&&battleScene?.mode==="boss"?battleScene.bossFight:null;
+  /* 舊快取的 game.js 沒有宣告 bossArenaOn，直接讀會報錯 */
+  const fight=()=>typeof bossArenaOn!=="undefined"&&bossArenaOn&&battleScene?.mode==="boss"?battleScene.bossFight:null;
   const actions={bfHint:()=>fight()?.hint(),bfPause:()=>fight()?.togglePause(),bfConfirm:()=>fight()?.confirm(),
     bfBoard:()=>returnBossToBoard(),bfLeave:()=>quitBossArena()};
   for(const [id,run] of Object.entries(actions)){
