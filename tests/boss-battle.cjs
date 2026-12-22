@@ -2081,3 +2081,115 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
     assert.deepEqual(errors, []);
   });
 }
+
+/* ===== v50 長廊石陽台、示範區與 Boss 浮台石作、擊倒印章 ===== */
+const stepUntil = (page, condition, ms = 4000) => page.evaluate(([condition, ms]) =>
+  T.until(new Function('return ' + condition), ms), [condition, ms]);
+const calmMobs = page => page.evaluate(() => {
+  T.pause();
+  battleScene.invulnUntil = Infinity;
+  battleScene.mobs.getChildren().forEach(m => { if (m.body) m.body.enable = false; });
+});
+
+test('長廊石陽台：避開門、門牌、線索與示範區；示範區與 Boss 浮台碰撞範圍不變', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  const layout = await page.evaluate(() => {
+    const s = battleScene;
+    const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const rects = BALCONIES.map(p => ({ left: p.x1, right: p.x2, top: p.top - 22, bottom: GROUND_Y }));
+    const blockers = s.doorSprites.flatMap(d => [d.dm, d.label, d.sub]).filter(o => o && o.width)
+      .map(o => o.getBounds()).map(b => ({ left: b.x, right: b.right, top: b.y, bottom: b.bottom }));
+    const clue = s.calmClueItem.getBounds();
+    blockers.push({ left: clue.x, right: clue.right, top: clue.y - 14, bottom: clue.bottom + 14 });
+    const box = z => [z.body.x, z.body.y, z.body.width, z.body.height];
+    return { count: BALCONIES.length, gaps: BALCONIES.slice(1).map((p, i) => p.x1 - BALCONIES[i].x1),
+      overlaps: rects.filter(r => blockers.some(b => hit(r, b))).length, blockers: blockers.length,
+      beforeDemo: BALCONIES.every(p => p.x2 < DEMO.bridgeGap[0] - 100),
+      zones: s.balconyZones.map(box), demo: [box(s.platformZone), box(s.fenceZone)],
+      grounds: s.grounds.map(box).map(([x, , w]) => [x, x + w]),
+      mobBlocked: s.physics.world.colliders.getActive().some(c => [c.object1, c.object2].includes(s.mobs) &&
+        [c.object1, c.object2].some(o => s.balconyZones.includes(o) || Array.isArray(o) && o.some(z => s.balconyZones.includes(z)))),
+      candles: s.candles.length, high: s.candles.filter(c => c.y < GROUND_Y - 60).length };
+  });
+  assert.ok(layout.count >= 2 && layout.count <= 3);
+  assert.deepEqual(layout.gaps, [500, 500], '對齊門柱的節奏');
+  assert.ok(layout.blockers >= 12);
+  assert.equal(layout.overlaps, 0, '不擋門、門牌與線索信封');
+  assert.ok(layout.beforeDemo);
+  assert.deepEqual(layout.zones, [[1370, 348, 160, 20], [1870, 348, 160, 20], [2370, 348, 160, 20]]);
+  assert.deepEqual(layout.demo, [[4150, 210, 210, 26], [3932, 270, 36, 200]], '高台與鐵柵碰撞不變');
+  assert.deepEqual(layout.grounds, [[0, 3600], [3780, 4400]], '斷橋缺口不變');
+  assert.equal(layout.mobBlocked, false, '怪物照走地面');
+  assert.deepEqual([layout.candles, layout.high], [7, 0], '可打的燭台仍是地面那七盞');
+  await enterBoss(page);
+  assert.deepEqual(await page.evaluate(() => battleScene.arenaPlatforms.map(z => [z.body.x, z.body.y, z.body.width, z.body.height])),
+    [[40, 348, 192, 22], [938, 348, 192, 22]]);
+  assert.deepEqual(errors, []);
+});
+
+test('六角色單段跳上得去石陽台、走得下來；地面路線直接穿過；台上衝刺不掉出去', { timeout: 600000 }, async t => {
+  const { page, errors } = await open(t);
+  const feet = () => page.evaluate(() => Math.round(battleScene.hero.body.bottom));
+  for (const [index, [job, gender]] of ROSTER.entries()) {
+    await start(page, job, gender);
+    await calmMobs(page);
+    for (const [n, x] of [1450, 1950, 2450].entries()) {
+      const who = `${job}${gender} ${x}`;
+      await page.evaluate(x => T.stand(x), x);
+      await page.evaluate(() => T.sleep(300));
+      await page.keyboard.down('Space');
+      await page.evaluate(() => T.sleep(520));
+      await page.keyboard.up('Space');
+      await stepUntil(page, 'battleScene.hero.body.blocked.down');
+      await page.evaluate(() => T.sleep(200));
+      assert.ok(Math.abs(await feet() - 348) <= 2, who + ' 跳上陽台 ' + await feet());
+      assert.ok(await page.evaluate(() => {
+        const x = battleScene.hero.body.center.x, stop = x + battleScene.limitDash(400), back = x + battleScene.limitDash(-400);
+        return stop <= x + 72.5 && back >= x - 72.5;
+      }), who + ' 台上衝刺停在邊內');
+      const key = (index + n) % 2 ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(key);
+      await stepUntil(page, 'battleScene.hero.body.bottom > 468 && battleScene.hero.body.blocked.down');
+      await page.keyboard.up(key);
+      assert.ok(Math.abs(await feet() - 470) <= 2, who + ' 走下來');
+    }
+    await page.evaluate(() => T.stand(1330));
+    await page.keyboard.down('ArrowRight');
+    const lowest = await page.evaluate(async () => {
+      let min = Infinity;
+      for (let i = 0; i < 600 && battleScene.hero.x < 1580; i++) { T.step(); min = Math.min(min, battleScene.hero.body.bottom); }
+      return [Math.round(min), battleScene.hero.x >= 1580];
+    });
+    await page.keyboard.up('ArrowRight');
+    assert.ok(lowest[0] >= 468 && lowest[1], `${job}${gender} 地面路線穿過陽台下方 ${lowest}`);
+    await page.evaluate(() => T.wake());
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('740×360：擊倒怪物蓋上 200／404／500 印章，代碼與說明都 ≥14px，停住後才消失', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t, { viewport: { width: 740, height: 360 }, touch: true });
+  await start(page);
+  await page.evaluate(() => { T.pause(); battleScene.invulnUntil = Infinity; });
+  const stamps = await page.evaluate(async () => {
+    const s = battleScene, out = [];
+    const scale = s.game.canvas.getBoundingClientRect().height / s.scale.height;
+    for (const pre of ['imp', 'grimoire', 'gargoyle', 'sk']) {
+      const m = s.mobs.getChildren().find(m => !m.getData('dead'));
+      m.setData('pre', pre); m.setData('hp', 1);
+      s.damageMob(m, 5, 1, false, 0);
+      await T.sleep(700);
+      const stamp = s.children.list.filter(o => o.name === 'ko-stamp').at(-1);
+      const texts = stamp.list.filter(o => o.type === 'Text');
+      out.push({ text: texts.map(o => o.text), px: Math.min(...texts.map(o => parseFloat(o.style.fontSize) * scale)),
+        alpha: stamp.alpha, scale: stamp.scaleX });
+      await T.sleep(1500);
+      out.at(-1).gone = !stamp.active;
+    }
+    return out;
+  });
+  assert.deepEqual(stamps.map(x => x.text), [['404', '找不到'], ['500', '伺服器出錯'], ['200', '請求成功'], ['200', '請求成功']]);
+  for (const x of stamps) assert.ok(x.px >= 14 && x.alpha === 1 && x.scale === 1 && x.gone, JSON.stringify(x));
+  assert.deepEqual(errors, []);
+});

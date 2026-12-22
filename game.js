@@ -2307,6 +2307,130 @@ const WORLD_W = 4400, GROUND_Y = 470;
 const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:200,
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
 const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
+/* v50 長廊石陽台：站在兩扇門正中間（門距 500＝柱距節奏），避開門牌與線索信封；
+   只從上方承接，地面路線照走，三職單段跳上得去、走出邊緣就下來。 */
+const BALCONIES=[1450,1950,2450].map(x=>({x1:x-80,x2:x+80,top:GROUND_Y-122}));
+/* ===== 城堡石作：從地板素材裁石塊與銅飾帶烘成貼圖（2 倍解析度），素材缺失時退回石色 ===== */
+function stoneArt(scene,key,w,h,paint){
+  if(!scene.textures.exists(key)){
+    const c=document.createElement("canvas");c.width=w*2;c.height=h*2;
+    const ctx=c.getContext("2d");ctx.scale(2,2);
+    const floor=scene.textures.exists("raw-floor")?scene.textures.get("raw-floor").getSourceImage():null;
+    /* 裁地板素材（原圖 1360×340）的一塊貼到指定矩形 */
+    const cut=(sx,sy,sw,sh,x,y,dw,dh)=>{
+      if(floor)ctx.drawImage(floor,sx,sy,sw,sh,x,y,dw,dh);
+      else{ctx.fillStyle="#3d4672";ctx.fillRect(x,y,dw,dh)}};
+    const fill=(style,x,y,dw,dh)=>{ctx.fillStyle=style;ctx.fillRect(x,y,dw,dh)};
+    const fade=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);
+      stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));return g};
+    paint({ctx,cut,fill,fade});
+    scene.textures.addCanvas(key,c);
+  }
+  return key;
+}
+const stoneImage=(scene,key,x,y,depth=6)=>scene.add.image(x,y,key).setOrigin(0).setScale(.5).setDepth(depth);
+function softShadow(scene,x,y,w,h,alpha){
+  if(!scene.textures.exists("stone-shadow"))scene.textures.addCanvas("stone-shadow",fbCanvas(1,64,64,ctx=>{
+    const g=ctx.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,"rgba(0,0,0,.9)");g.addColorStop(.55,"rgba(0,0,0,.55)");g.addColorStop(1,"rgba(0,0,0,0)");
+    ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+  }));
+  return scene.add.image(x,y,"stone-shadow").setDisplaySize(w,h).setAlpha(alpha).setDepth(5);
+}
+/* 石板：h 是可站的厚度（等於碰撞高度），下面再加 8px 線腳；頂緣一條月光冷白邊。 */
+function stoneSlab(scene,x1,top,w,h){
+  const key=stoneArt(scene,"stone-slab-"+w+"x"+h,w,h+8,({cut,fill,fade})=>{
+    cut(525,38,w*2.4,h*2.4,0,0,w,h);
+    fill("rgba(150,170,235,.22)",0,0,w,h);
+    fill(fade(0,0,0,h,["rgba(0,0,0,0)","rgba(0,0,0,.05)","rgba(0,0,0,.45)"]),0,0,w,h);
+    cut(572,274,218,34,8,h-9,w-16,7);                         /* 銅飾帶 */
+    fill("#0b0e24",0,h-1,w,2);
+    cut(525,120,w*2.4,20,6,h+1,w-12,7);fill("rgba(5,6,20,.45)",6,h+1,w-12,7);
+    fill("#eaf3ff",0,0,w,3);fill("rgba(196,218,255,.5)",0,3,w,2);
+    fill("rgba(230,240,255,.55)",0,0,1.5,h);fill("rgba(0,0,0,.55)",w-2,3,2,h-3);
+  });
+  return stoneImage(scene,key,x1,top);
+}
+/* 尖拱：掛在石板下、兩柱之間，拱內鏤空；讓平台讀成城堡的石廊而不是桌子。 */
+function stoneArch(scene,x1,top,w,h){
+  const key=stoneArt(scene,"stone-arch-"+w+"x"+h,w,h,({ctx,cut,fill,fade})=>{
+    const spandrel=()=>{ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(w,0);ctx.lineTo(w,h);
+      ctx.quadraticCurveTo(w*.9,h*.2,w/2,4);ctx.quadraticCurveTo(w*.1,h*.2,0,h);ctx.closePath()};
+    ctx.save();spandrel();ctx.clip();
+    cut(525,120,w*2.2,h*2.2,0,0,w,h);fill("rgba(150,170,235,.18)",0,0,w,h);
+    fill(fade(0,0,0,h,["rgba(0,0,0,.45)","rgba(0,0,0,.1)","rgba(0,0,0,.35)"]),0,0,w,h);
+    ctx.restore();
+    ctx.lineWidth=1.5;ctx.strokeStyle="rgba(206,222,255,.55)";
+    ctx.beginPath();ctx.moveTo(0,h);ctx.quadraticCurveTo(w*.1,h*.2,w/2,4);ctx.quadraticCurveTo(w*.9,h*.2,w,h);ctx.stroke();
+  });
+  return stoneImage(scene,key,x1,top,5.9);
+}
+/* 矮欄杆：站在主角身後，扶手刻意不打亮，免得被看成可站的面。 */
+function stoneRail(scene,x1,top,w){
+  const key=stoneArt(scene,"stone-rail-"+w,w,22,({cut,fill,fade})=>{
+    for(let x=6;x<w-8;x+=16){
+      cut(60,0,30,120,x+2,4,5,18);cut(640,45,40,30,x,9,9,7);
+      fill(fade(x,0,x+9,0,["rgba(190,208,255,.25)","rgba(0,0,0,.25)","rgba(0,0,0,.6)"]),x,4,9,18);
+    }
+    cut(525,38,w*2.4,14,0,0,w,6);fill("rgba(5,7,24,.3)",0,0,w,6);fill("rgba(196,214,255,.45)",0,0,w,1);
+  });
+  return stoneImage(scene,key,x1,top-22,5.9);
+}
+/* 銅燭架（裝飾）：三支蠟燭加一圈暖光。和地面可打破的燭台長得不一樣，免得學生去打它。 */
+function stoneCandelabra(scene,cx,base){
+  const key=stoneArt(scene,"stone-candelabra",36,44,({ctx,fill})=>{
+    const bronze="#b08a45",dark="#3a2a10";
+    ctx.lineCap="round";
+    for(const [width,color] of [[4.5,dark],[2.2,bronze]]){
+      ctx.lineWidth=width;ctx.strokeStyle=color;
+      ctx.beginPath();ctx.moveTo(18,42);ctx.lineTo(18,18);
+      ctx.moveTo(6,20);ctx.quadraticCurveTo(6,30,18,30);ctx.quadraticCurveTo(30,30,30,20);ctx.stroke();
+    }
+    fill(dark,10,40,16,4);fill(bronze,11,40,14,2);
+    for(const [x,y] of [[6,20],[18,18],[30,20]]){
+      fill(dark,x-4,y-1,8,3);fill("#f2e4c0",x-2,y-9,4,8);
+      const g=ctx.createRadialGradient(x,y-12,0,x,y-12,5);
+      g.addColorStop(0,"#fffbe0");g.addColorStop(.5,"#ffc04d");g.addColorStop(1,"rgba(255,120,20,0)");
+      ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y-12,3.2,5.5,0,0,Math.PI*2);ctx.fill();
+    }
+  });
+  const glow=scene.add.ellipse(cx,base-30,62,52,0xffb45e,.14).setDepth(6.1).setBlendMode(Phaser.BlendModes.ADD);
+  scene.tweens.add({targets:glow,alpha:.55,scale:1.08,duration:520,yoyo:true,repeat:-1,ease:"Sine.InOut"});
+  return scene.add.image(cx,base+1,key).setOrigin(.5,1).setScale(.5).setDepth(6.2);
+}
+/* 石柱：cx 為柱心，柱頭、柱身、柱礎加柱腳柔影。 */
+function stonePillar(scene,cx,top,width){
+  const h=GROUND_Y-top,w=width+10;
+  const key=stoneArt(scene,"stone-pillar-"+width+"x"+h,w,h,({cut,fill,fade})=>{
+    cut(60,0,width*3,340,5,0,width,h);
+    fill(fade(5,0,5+width,0,["rgba(200,218,255,.38)","rgba(120,140,210,.14)","rgba(0,0,0,.2)","rgba(0,0,0,.6)"]),5,0,width,h);
+    for(const [y,dh] of [[0,9],[h-12,12]]){
+      cut(640,45,120,40,0,y,w,dh);
+      fill(fade(0,0,w,0,["rgba(190,208,255,.3)","rgba(0,0,0,.1)","rgba(0,0,0,.55)"]),0,y,w,dh);
+      fill("rgba(226,238,255,.7)",0,y,w,1.5);
+    }
+  });
+  softShadow(scene,cx,GROUND_Y+3,w*2.1,16,.75);
+  return stoneImage(scene,key,cx-w/2,top);
+}
+/* 斷橋端的短石柱 */
+function stonePillarStub(scene,cx,top,h){
+  const key=stoneArt(scene,"stone-stub",16,h,({cut,fill,fade})=>{
+    cut(60,0,40,120,2,0,12,h);cut(640,45,90,40,0,0,16,8);
+    fill(fade(0,0,16,0,["rgba(200,218,255,.35)","rgba(0,0,0,.1)","rgba(0,0,0,.6)"]),0,0,16,h);
+    fill("#eaf3ff",0,0,16,2);
+  });
+  return stoneImage(scene,key,cx-8,top);
+}
+/* 托座：浮台兩端下方的楔形石，讓石台像是從城堡牆面挑出來的。 */
+function stoneCorbel(scene,cx,top){
+  const key=stoneArt(scene,"stone-corbel",26,22,({ctx,cut,fill,fade})=>{
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(26,0);ctx.lineTo(19,13);ctx.lineTo(13,22);ctx.lineTo(7,13);ctx.closePath();ctx.clip();
+    cut(640,45,100,85,0,0,26,22);
+    fill(fade(0,0,26,0,["rgba(190,208,255,.3)","rgba(0,0,0,.15)","rgba(0,0,0,.6)"]),0,0,26,22);
+  });
+  return stoneImage(scene,key,cx-13,top);
+}
 /* 物理步固定為 240 Hz。每職獨立起手、爆發、煞停與收勢。 */
 const DASH={invulnerable:240,buffer:120};
 /* 三職職技都沒有冷卻。hold 技按住持續生效，放開才結束；minHold 讓極短按也有一小段動作。 */
@@ -2804,7 +2928,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.physics.add.existing(g,true);
       g.body.setSize(x2-x1,70);g.body.reset((x1+x2)/2,GROUND_Y+35);return g});
     this.ground = this.grounds[0];
-    if(arena)this.buildBossZone();else this.buildDemoZone();
+    if(arena)this.buildBossZone();else{this.buildDemoZone();this.buildBalconies()}
 
     /* 主角 */
     this.hp = st.hp; this.maxhp = st.hp; this.kills = 0; this.hearts = 0;
@@ -2898,8 +3022,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
        不被地面側面碰撞推擠卡在洞邊彈跳 */
     this.physics.add.collider(this.hero, this.grounds, null,
       ()=>this.hero.body.velocity.y>=-20&&this.hero.body.bottom<=GROUND_Y+14, this);
-    for(const zone of arena?this.arenaPlatforms:[this.platformZone]){
-      const top=arena?zone.body.top:DEMO.platform.top;
+    for(const zone of arena?this.arenaPlatforms:[this.platformZone,...this.balconyZones]){
+      const top=zone.body.top;
       this.physics.add.collider(this.hero, zone, null,
         ()=>this.hero.body.velocity.y>=-20&&this.hero.body.bottom<=top+14, this);
     }
@@ -3023,39 +3147,59 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
   }
 
-  /* v23 示範區物件：斷橋/鐵柵欄/高台/月光碎片/提示牌（程序化繪製，不需新素材） */
+  /* v23 示範區物件：斷橋/鐵柵欄/高台/月光碎片/提示牌；v50 換城堡石作，碰撞與流程不變 */
   buildDemoZone(){
-    const g=this.add.graphics().setDepth(6);
-    const [gx1,gx2]=DEMO.bridgeGap;
-    /* 斷橋：深坑+兩側斷裂木板 */
-    g.fillStyle(0x05060f,1);g.fillRect(gx1,GROUND_Y,gx2-gx1,70);
-    g.fillStyle(0x5b3a1a,1);
-    g.fillRect(gx1-70,GROUND_Y-8,74,10);g.fillRect(gx2-4,GROUND_Y-8,74,10);
-    g.lineStyle(4,0x8a6410,1);
-    g.lineBetween(gx1-66,GROUND_Y-34,gx1+2,GROUND_Y-6);
-    g.lineBetween(gx2+66,GROUND_Y-34,gx2-2,GROUND_Y-6);
-    g.lineStyle(3,0xc9a227,.8);
-    for(let i=0;i<5;i++){g.lineBetween(gx1-58+i*14,GROUND_Y-8,gx1-58+i*14,GROUND_Y+2);
-      g.lineBetween(gx2+8+i*14,GROUND_Y-8,gx2+8+i*14,GROUND_Y+2)}
-    /* 鐵柵欄：直條+橫桿+尖頂 */
+    const g=this.add.graphics().setDepth(6.2);
+    const [gx1,gx2]=DEMO.bridgeGap,gap=gx2-gx1;
+    /* 斷橋：深坑兩壁是石塊，橋面是斷裂的石板，端柱垂著斷掉的鐵鏈 */
+    stoneImage(this,stoneArt(this,"stone-pit",gap,70,({cut,fill,fade})=>{
+      fill(fade(0,0,0,70,["#141938","#070916","#010104"]),0,0,gap,70);
+      for(const [x,dir] of [[0,1],[gap,-1]])for(let i=0;i<4;i++){
+        const w=[24,17,21,12][i],left=dir>0?x:x-w;
+        cut(540+i*90,50,w*3,54,left,i*18,w,17);fill("rgba(4,6,20,"+(.3+i*.17)+")",left,i*18,w,17);
+      }
+    }),gx1,GROUND_Y);
+    for(const [end,dir] of [[gx1,1],[gx2,-1]]){ /* dir：往缺口的方向 */
+      const slab=stoneArt(this,"stone-broken"+dir,78,18,({ctx,cut,fill,fade})=>{
+        if(dir<0){ctx.translate(78,0);ctx.scale(-1,1)}
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(78,0);ctx.lineTo(70,5);ctx.lineTo(74,9);ctx.lineTo(62,13);ctx.lineTo(64,18);ctx.lineTo(0,18);ctx.closePath();ctx.clip();
+        cut(525,38,190,44,0,0,78,18);fill("rgba(150,170,235,.22)",0,0,78,18);
+        fill(fade(0,0,0,18,["rgba(0,0,0,0)","rgba(0,0,0,.5)"]),0,0,78,18);
+        fill("#eaf3ff",0,0,78,2.5);fill("rgba(196,218,255,.45)",0,2.5,78,2);
+      });
+      stoneImage(this,slab,dir>0?end-74:end-4,GROUND_Y-8);
+      const post=end-dir*66;
+      stonePillarStub(this,post,GROUND_Y-48,40);
+      for(let i=0;i<=9;i++){ /* 垂下的鐵鏈：從柱頂掛到斷口 */
+        const u=i/9,x=post+dir*u*74,y=GROUND_Y-44+u*34+Math.sin(u*Math.PI)*9+(u>.85?(u-.85)*60:0);
+        g.lineStyle(2,0x120c06,1);g.strokeEllipse(x,y,i%2?9:6,i%2?5:8);
+        g.lineStyle(1.2,0xc39a52,1);g.strokeEllipse(x,y-.5,i%2?9:6,i%2?5:8);
+      }
+    }
+    /* 鐵柵欄：石基座與石楣之間的鐵條，月光從左側打亮，橫桿是銅飾帶 */
     const fx=DEMO.fenceX,fh=DEMO.fenceH;
-    g.fillStyle(0x1a2050,1);g.fillRect(fx-22,GROUND_Y-fh-14,44,14);
-    g.lineStyle(5,0x8a93b8,1);
-    for(let i=-2;i<=2;i++){g.lineBetween(fx+i*9,GROUND_Y,fx+i*9,GROUND_Y-fh);
-      g.fillStyle(0xc9a227,1);g.fillTriangle(fx+i*9-5,GROUND_Y-fh,fx+i*9+5,GROUND_Y-fh,fx+i*9,GROUND_Y-fh-16)}
-    g.lineStyle(6,0x3a4470,1);
-    g.lineBetween(fx-20,GROUND_Y-40,fx+20,GROUND_Y-40);
-    g.lineBetween(fx-20,GROUND_Y-fh+36,fx+20,GROUND_Y-fh+36);
+    stoneImage(this,stoneArt(this,"stone-fence",52,fh+22,({ctx,cut,fill,fade})=>{
+      const base=fh+22;
+      for(let i=-2;i<=2;i++){const x=26+i*9;
+        fill(fade(x-3,0,x+3,0,["#252b46","#8894bc","#343b5c","#0a0c18"]),x-3,22,6,base-22);}
+      for(const y of [base-44,58]){cut(572,274,218,34,4,y,44,9);fill("rgba(255,214,140,.14)",4,y,44,9);fill("#1a1208",4,y+9,44,1.5)}
+      for(const [y,h] of [[22,14],[base-13,13]]){
+        cut(640,45,130,40,2,y,48,h);fill("rgba(150,170,235,.2)",2,y,48,h);
+        fill("#eaf3ff",2,y,48,2);fill("rgba(0,0,0,.55)",2,y+h-2,48,2);
+      }
+      for(let i=-2;i<=2;i++){const x=26+i*9;
+        ctx.fillStyle=fade(x-5,0,x+5,0,["#fff0b4","#d5ab3c","#6e5110"]);
+        ctx.beginPath();ctx.moveTo(x-5,22);ctx.lineTo(x,4);ctx.lineTo(x+5,22);ctx.closePath();ctx.fill();}
+    }),fx-26,GROUND_Y-fh-22);
+    softShadow(this,fx,GROUND_Y+3,80,16,.7);
     this.fenceZone=this.add.zone(fx,GROUND_Y-fh/2,36,fh);
     this.physics.add.existing(this.fenceZone,true);
     this.fenceZone.body.setSize(36,fh);this.fenceZone.body.reset(fx,GROUND_Y-fh/2);
-    /* 高台：石台+支柱 */
+    /* 高台：石台+兩根石柱 */
     const pf=DEMO.platform;
-    g.fillStyle(0x24306e,1);g.fillRect(pf.x1,pf.top,pf.x2-pf.x1,26);
-    g.lineStyle(3,0xc9a227,1);g.strokeRect(pf.x1,pf.top,pf.x2-pf.x1,26);
-    g.fillStyle(0x141a44,1);
-    g.fillRect(pf.x1+18,pf.top+26,26,GROUND_Y-pf.top-26);
-    g.fillRect(pf.x2-44,pf.top+26,26,GROUND_Y-pf.top-26);
+    for(const cx of [pf.x1+31,pf.x2-31])stonePillar(this,cx,pf.top+26,26);
+    stoneArch(this,pf.x1+44,pf.top+33,pf.x2-pf.x1-88,54);
+    stoneSlab(this,pf.x1,pf.top,pf.x2-pf.x1,26);
     this.platformZone=this.add.zone((pf.x1+pf.x2)/2,pf.top+13,pf.x2-pf.x1,26);
     this.physics.add.existing(this.platformZone,true);
     this.platformZone.body.setSize(pf.x2-pf.x1,26);
@@ -3095,20 +3239,33 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       else this.tweens.add({targets:[t,glow],y:"-=8",duration:900,yoyo:true,repeat:-1,ease:"Sine.InOut"});
       return{...d,taken,glow,t,lab}});
   }
+  /* 長廊石陽台：石柱撐起，台上一座裝飾銅燭架（打不掉、不掉心，燭台獎勵仍只在地面）。 */
+  buildBalconies(){
+    this.ledges=[DEMO.platform,...BALCONIES];
+    this.balconyZones=BALCONIES.map((p,i)=>{
+      const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
+      for(const x of [p.x1+18,p.x2-18])stonePillar(this,x,p.top+20,20);
+      stoneArch(this,p.x1+28,p.top+27,w-56,38);
+      stoneRail(this,p.x1,p.top,w);
+      stoneSlab(this,p.x1,p.top,w,20);
+      stoneCandelabra(this,i%2?p.x2-22:p.x1+22,p.top);
+      const zone=this.add.zone(cx,p.top+10,w,20);
+      this.physics.add.existing(zone,true);
+      return zone;
+    });
+  }
   /* 正式戰場地：一屏寬、左右各一座浮台。長廊專屬物件全部清空。 */
   buildBossZone(){
     this.shardPickups=null;this.demoSigns=[];this.bridgeBarrier=null;this.bridgeSign=null;
     this.platformZone=null;this.nearDoor=null;
     this.fenceZone=this.add.zone(DEMO.fenceX,GROUND_Y-DEMO.fenceH/2,36,DEMO.fenceH); /* 在場外，只供既有位移判定讀取 */
     this.physics.add.existing(this.fenceZone,true);
+    this.ledges=BOSS_ARENA.platforms;this.balconyZones=[];
     this.arenaPlatforms=BOSS_ARENA.platforms.map(p=>{
-      const w=p.x2-p.x1,cx=(p.x1+p.x2)/2,g=this.add.graphics().setDepth(6);
-      g.fillStyle(0x05040f,.4);g.fillRect(p.x1+10,p.top+22,w-20,8);
-      g.fillStyle(0x3d4672,1);g.fillRect(p.x1,p.top,w,22);
-      g.fillStyle(0xd6e6ff,.95);g.fillRect(p.x1,p.top,w,3);
-      g.lineStyle(2,0x171b38,.9);
-      for(let x=p.x1+32;x<p.x2;x+=32)g.lineBetween(x,p.top+4,x,p.top+22);
-      g.strokeRect(p.x1,p.top,w,22);
+      const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
+      softShadow(this,cx,p.top+36,w*1.1,22,.55);
+      for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
+      stoneSlab(this,p.x1,p.top,w,22);
       const zone=this.add.zone(cx,p.top+11,w,22);
       this.physics.add.existing(zone,true);
       return zone;
@@ -3362,9 +3519,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     // 停在支撐面內，保留重力與正常步行掉落。
     if(dir>0&&x<BRIDGE_MID)stop=Math.min(stop,left-8);
     if(dir<0&&x>BRIDGE_MID)stop=Math.max(stop,right+8);
-    if(Math.abs(b.bottom-DEMO.platform.top)<2){
-      stop=dir>0?Math.min(stop,DEMO.platform.x2-8):Math.max(stop,DEMO.platform.x1+8);
-    }
+    const ledge=this.ledges.find(p=>Math.abs(b.bottom-p.top)<2&&x>=p.x1-20&&x<=p.x2+20);
+    if(ledge)stop=dir>0?Math.min(stop,ledge.x2-8):Math.max(stop,ledge.x1+8);
     const fence=this.fenceZone.body;
     if(b.bottom>fence.top){
       if(dir>0&&x<fence.center.x)stop=Math.min(stop,fence.left-b.halfWidth);
@@ -4380,12 +4536,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return 0;
   }
   quakeSurface(x,y){
-    if(this.mode==="boss"){
-      const p=BOSS_ARENA.platforms.find(p=>Math.abs(y-p.top)<2&&x>=p.x1-20&&x<=p.x2+20);
-      return p?[p.x1,p.x2]:Math.abs(y-GROUND_Y)<2?[0,this.worldW]:[x,x];
-    }
-    const {x1,x2,top}=DEMO.platform,[bridgeLeft,bridgeRight]=DEMO.bridgeGap;
-    if(Math.abs(y-top)<2)return [x1,x2];
+    const ledge=this.ledges.find(p=>Math.abs(y-p.top)<2&&x>=p.x1-20&&x<=p.x2+20);
+    if(ledge)return [ledge.x1,ledge.x2];
+    if(this.mode==="boss")return Math.abs(y-GROUND_Y)<2?[0,this.worldW]:[x,x];
+    const [bridgeLeft,bridgeRight]=DEMO.bridgeGap;
     if(Math.abs(y-GROUND_Y)>=2||x>bridgeLeft&&x<bridgeRight)return [x,x];
     const fence=this.fenceZone.body;
     if(x<fence.left)return [x<=bridgeLeft?0:bridgeRight, x<=bridgeLeft?bridgeLeft:fence.left];
@@ -4402,7 +4556,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const reachDx=qt?Phaser.Math.Clamp((qt.x-x)*face,30,140):this.cfg.sheet.endsWith("-m")?68:57;
     const impact=clamp(x+face*reachDx);
     const edges=[Math.min(rear,front),Math.max(rear,front)];
-    const depth=Math.abs(y-DEMO.platform.top)<2?25:40;
+    const depth=y<GROUND_Y-2?25:40; /* 站在石台上，裂紋不往下穿出太多 */
     const bound=px=>Phaser.Math.Clamp(px,...edges);
     const offset=(dx,dy)=>({x:bound(impact+dx),y:Math.min(depth,dy)});
     const pit=[[-53,12],[-39,4],[-25,5],[-17,1],[5,4],[16,0],[23,6],[43,6],[52,13],
@@ -5669,13 +5823,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.setData({hpBg:null,hpFill:null,warnTxt:null});
       if(!m.getData("practice")){
         const eggs={
-          imp:["404","#f3d27a","彩蛋 404：找不到路徑先檢查拼字"],
-          grimoire:["500","#ff7b82","彩蛋 500：伺服器收到但內部出錯，不是你的錯"],
-          gargoyle:["200","#5ec98a","彩蛋 200：請求成功收到完整回應"],
-          sk:["200","#5ec98a","彩蛋 200：瀏覽器問、伺服器答"]
+          imp:["404","#ffd766","彩蛋 404：找不到路徑先檢查拼字","找不到"],
+          grimoire:["500","#ff8f96","彩蛋 500：伺服器收到但內部出錯，不是你的錯","伺服器出錯"],
+          gargoyle:["200","#7fe3a4","彩蛋 200：請求成功收到完整回應","請求成功"],
+          sk:["200","#7fe3a4","彩蛋 200：瀏覽器問、伺服器答","請求成功"]
         };
         const egg=eggs[m.getData("pre")]||eggs.sk;
-        this.floatText(m.x,m.y-72,"["+egg[0]+"]",egg[1],20);
+        this.koStamp(m.x,m.y-28,egg[0],egg[1],egg[3]);
         if(S.clues&&!S.clues.includes(egg[2])){S.clues.push(egg[2]);save();renderClues()}
       }
       m.play(m.getData("pre")+"-die",true);
@@ -5688,6 +5842,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.setPosition(m.x+face*(this.cfg.jobKey==="builder"?16:8),m.y);m.body.setDragX(950);m.setVelocityX(face*knock); /* v31 不用body.reset免漂移 */
       this.time.delayedCall(230,()=>{if(m.active&&m.body)m.body.setDragX(0)});
     }
+  }
+  /* 擊倒印章：雙框圓角章蓋下來、停住看清楚再淡出。字級 ×手機縮放後仍 ≥14px。 */
+  koStamp(x,y,code,color,label){
+    const tint=Phaser.Display.Color.HexStringToColor(color).color;
+    const text=(dy,txt,size)=>this.add.text(0,dy,txt,{fontFamily:FLOAT_FONT,fontSize:size+"px",fontStyle:"bold",color,
+      stroke:"#14081e",strokeThickness:4,padding:{top:3,bottom:2}}).setOrigin(.5);
+    const top=text(-14,code,36),sub=text(19,label,22);
+    const w=Math.max(104,sub.width+28,top.width+28),g=this.add.graphics();
+    g.fillStyle(0x140a24,.9);g.fillRoundedRect(-w/2,-38,w,74,12);
+    g.lineStyle(5,tint,1);g.strokeRoundedRect(-w/2,-38,w,74,12);
+    g.lineStyle(1.5,tint,.8);g.strokeRoundedRect(-w/2+6,-32,w-12,62,8);
+    const cam=this.cameras.main;
+    const stamp=this.add.container(Phaser.Math.Clamp(x,cam.scrollX+w/2+6,cam.scrollX+cam.width-w/2-6),y,[g,top,sub])
+      .setName("ko-stamp").setDepth(59).setScale(2.1).setAlpha(0).setAngle(-9);
+    this.tweens.add({targets:stamp,scale:1,alpha:1,duration:150,ease:"Quad.In"});
+    this.tweens.add({targets:stamp,alpha:0,y:y-24,delay:1350,duration:320,onComplete:()=>stamp.destroy()});
+    return stamp;
   }
   damageBoss(dmg,face,crit,impact){
     if(this.bossFight){this.bossFight.hitShield(dmg,face,crit,impact);return}
