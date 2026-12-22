@@ -2353,3 +2353,16 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  /* 矮螢幕讀錯因＋提示時先收起選項，換回作答就再出現，橫幅不用捲動 */
  #bossUi.is-crowded #bfOptions{display:none}
 }
+/* 破盾橫幅讓開左上角血條：電腦寬螢幕的血條右緣約 354px，其餘約 250px。 */
+@media(min-height:521px) and (orientation:landscape){
+ #bossUi:not(.is-wide):not(.is-over){transform:none;left:max(258px,calc(50% - 280px));width:min(560px,calc(100% - 266px))}
+}
+@media(min-width:900px) and (min-height:600px) and (orientation:landscape){
+ #bossUi:not(.is-wide):not(.is-over){left:max(258px,calc(50% - 330px));width:min(660px,calc(100% - 266px))}
+}
+@media(min-width:900px) and (min-height:521px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
+ #bossUi:not(.is-wide):not(.is-over){left:max(362px,calc(50% - 280px));width:min(560px,calc(100% - 370px))}
+}
+@media(min-width:900px) and (min-height:600px) and (orientation:landscape) and (hover:hover) and (pointer:fine){
+ #bossUi:not(.is-wide):not(.is-over){left:max(362px,calc(50% - 330px));width:min(660px,calc(100% - 370px))}
+}

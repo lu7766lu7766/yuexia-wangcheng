@@ -10,7 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const ROSTER = ['builder', 'appraiser', 'mechanic'].flatMap(job => ['男版', '女版'].map(gender => [job, gender]));
 
-async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, block = [] } = {}) {
+async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, block = [], rewrite = {} } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
@@ -25,6 +25,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();
     const name = path.join(__dirname, '..', file);
+    if (rewrite[file]) return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: rewrite[file](fs.readFileSync(name, 'utf8')) });
     return fs.existsSync(name) ? route.fulfill({ path: name }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost');
@@ -1263,6 +1264,7 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
         await T.until(() => !!f.warn.visible);
         const warn = f.warn.text;
         await T.until(() => f.letters().length > 0);
+        f.clearAttack(); f.attack.until = Infinity; /* 只量這一封信，不讓下一招混進傷害 */
         let broke = false;
         const original = f.breakLetter.bind(f);
         f.breakLetter = l => { original(l); if (!l.active) broke = true; };
@@ -1275,7 +1277,7 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
         return out;
       };
       const spam = () => { let last = 0; return () => { if (s.time.now - last > 200) { s.attack(1); last = s.time.now; } }; };
-      const jump = (l, st) => { if (!st.j && l.x - s.hero.x <= 150) { st.j = s.time.now; BattleInput.jumpTap = true; BattleInput.jump = true; } };
+      const jump = (l, st) => { if (!st.j && l.x - s.hero.x <= 130) { st.j = s.time.now; BattleInput.jumpTap = true; BattleInput.jump = true; } };
       const out = { stand: [], jump: null, slam: null, plain: null };
       for (const x of [60, 85, 105]) out.stand.push(await throwOne(x, true, spam()));
       out.jump = await throwOne(300, true, jump);
@@ -1347,11 +1349,10 @@ test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題�
 
   await page.evaluate(() => startBattle('', ''));
   await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
-  /* 獎勵戰的信是從信使腳邊直直落下（v49 起如此），站在下面接 */
   await page.evaluate(() => {
     const s = battleScene;
     s.invulnUntil = 0; s.hp = s.maxhp = 9999;
-    s.hero.setPosition(s.boss.x - 40, GROUND_Y); s.syncHeroBody();
+    s.hero.setPosition(s.boss.x - 300, GROUND_Y); s.syncHeroBody();
     s.bossThrow();
   });
   await page.waitForFunction(() => battleScene.letters.getChildren().length > 0);
@@ -1384,3 +1385,115 @@ test('boss.js 或 lesson.js 單檔載入失敗：長廊與黑板照常可用', {
     assert.deepEqual(errors, [], file);
   }
 });
+
+test('獎勵戰的信朝主角飛過去：左右兩側都追得到，且不受重力下墜', { timeout: 180000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await page.evaluate(() => startBattle('', ''));
+  await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
+  for (const offset of [-320, 160]) {
+    await page.evaluate(offset => {
+      const s = battleScene;
+      s.letters.clear(true, true);
+      s.invulnUntil = Infinity;
+      s.hero.setPosition(s.boss.x + offset, GROUND_Y); s.syncHeroBody();
+      s.bossThrow();
+    }, offset);
+    await page.waitForFunction(() => battleScene.letters.getChildren().length > 0);
+    const run = await page.evaluate(() => {
+      const s = battleScene, l = s.letters.getChildren()[0];
+      return { vx: l.body.velocity.x, vy: l.body.velocity.y, gravity: l.body.allowGravity,
+        dx: s.hero.body.center.x - l.x, dy: s.hero.body.center.y - l.y };
+    });
+    assert.equal(run.gravity, false);
+    assert.ok(Math.abs(Math.hypot(run.vx, run.vy) - 270) < 1, `速度 ${run.vx},${run.vy}`);
+    assert.ok(Math.sign(run.vx) === Math.sign(run.dx) && Math.abs(run.vx * run.dy - run.vy * run.dx) < 270 * 40,
+      `方向要朝主角 ${JSON.stringify(run)}`);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('急件前搖 750ms、一般信 650ms；手機點一下跳躍的躲避窗約 0.4 秒', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t, { viewport: { width: 740, height: 360 }, touch: true });
+  await start(page);
+  await enterBoss(page);
+  const run = await page.evaluate(async () => {
+    const s = battleScene, f = T.f;
+    const reset = async urgent => {
+      f.clearLetters(); f.clearAttack(); f.nextAttack = 'letter'; f.letterCount = urgent ? 0 : 1; f.attack.until = 0;
+      s.invulnUntil = 0; s.hp = s.maxhp; f.shield = 50;
+      s.boss.x = f.home.x = BOSS_ARENA.bossX;
+      T.stand(300);
+      await T.until(() => f.grounded() && s.time.now >= Math.max(s.hurtUntil, s.atkPoseUntil) && !BattleInput.jump);
+      await T.until(() => !!f.warn.visible);
+    };
+    const wind = {};
+    for (const urgent of [true, false]) {
+      await reset(urgent);
+      const from = s.time.now;
+      await T.until(() => f.letters().length > 0);
+      wind[urgent ? 'urgent' : 'plain'] = s.time.now - from;
+    }
+    /* 逐格改變「信離主角多遠時點一下跳」，量出沒被打中的時間範圍 */
+    const safe = [];
+    for (let lead = 16; lead <= 340; lead += 6) {
+      await reset(true);
+      let tapped = false;
+      await T.until(() => f.letters().length > 0);
+      f.clearAttack(); f.attack.until = Infinity; /* 只量這一封信 */
+      await T.until(() => {
+        const l = f.letters()[0];
+        if (l && !tapped && l.x - s.hero.x <= lead) { tapped = true; BattleInput.jumpTap = true; BattleInput.jump = true; return false; }
+        if (tapped) BattleInput.jump = false; /* 只點一下，不長按 */
+        return !l;
+      });
+      BattleInput.jump = false;
+      if (s.hp === s.maxhp) safe.push(lead);
+      await T.until(() => !s.dead && s.time.now >= s.hurtUntil);
+    }
+    return { wind, safe, speed: BOSS_RULE.lowSpeed };
+  });
+  /* 從看到預警那一格起算，比設定值少一格（16.7ms） */
+  assert.ok(Math.abs(run.wind.urgent - 750) <= 20, JSON.stringify(run.wind));
+  assert.ok(Math.abs(run.wind.plain - 650) <= 20, JSON.stringify(run.wind));
+  const window_ = run.safe.length * 6 / run.speed;
+  t.diagnostic(`躲避窗 ${(window_ * 1000).toFixed(0)}ms（距離 ${run.safe[0]}–${run.safe.at(-1)}）`);
+  assert.ok(window_ >= .37 && window_ <= .55, `躲避窗 ${window_}s ${run.safe}`);
+  assert.deepEqual(errors, []);
+});
+
+test('新版 game.js 配舊版 lesson.js（沒有 Boss 題庫）：長廊、黑板照常可用', { timeout: 180000 }, async t => {
+  const { page, errors } = await open(t, { rewrite: { 'lesson.js': code => code.replace(/\n\s*BOSS_BANK,(?=\r?\n)/, '') } });
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.lit = ROOMS.map(r => r.id); save(); startGame(); });
+  await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && battleScene.kbReady, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => !!window.LessonEngine && !window.LessonEngine.BOSS_BANK), true);
+  assert.deepEqual(await page.evaluate(() => {
+    classState(S.cls).bossSeen = ['p1-dns-fail', 'bogus'];
+    save();
+    return classState(S.cls).bossSeen;
+  }), ['p1-dns-fail', 'bogus'], '沒有題庫時原樣保留，不丟紀錄');
+  await page.evaluate(() => { const n = $('updateNotice'); if (n.open) n.close(); battleScene.invulnUntil = Infinity; showBoss(); });
+  assert.ok(await page.locator('#view-boss').isVisible());
+  assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
+  assert.ok(await page.locator('#btnBossBattle').isHidden(), '沒有題庫就沒有開戰鈕');
+  assert.deepEqual(errors, []);
+});
+
+for (const [width, height, touch] of [[1280, 720, false], [1024, 560, false], [900, 600, false], [1280, 800, true], [740, 360, true], [844, 390, true]]) {
+  test(`${width}×${height}${touch ? ' 觸控' : ''}：破盾橫幅不壓到左上角血條`, { timeout: 180000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch });
+    await start(page);
+    await enterBoss(page);
+    const boxes = await page.evaluate(() => {
+      const box = e => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+      const hud = document.querySelector('#domHud');
+      const bars = [...hud.querySelectorAll('*')].filter(e => e.getBoundingClientRect().width > 0).map(box);
+      return { banner: box(document.querySelector('#bossUi')), hudRight: Math.max(...bars.map(b => b.right)),
+        hudTop: Math.min(...bars.map(b => b.top)), view: innerWidth };
+    });
+    assert.ok(boxes.banner.left >= boxes.hudRight, JSON.stringify(boxes));
+    assert.ok(boxes.banner.right <= boxes.view + .5, JSON.stringify(boxes));
+    assert.deepEqual(errors, []);
+  });
+}

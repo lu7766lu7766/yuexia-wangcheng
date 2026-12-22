@@ -7,7 +7,7 @@ const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRigh
 const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,shieldIcd:380,opening:800,minRun:160,
   letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,
   /* 投信隔一發改成貼地飛的紅色急件：腳踩地面打不掉，跳起來（或站上浮台）就躲得掉，空中揮擊也能打破。 */
-  lowSpeed:360,lowHeight:18,slamReach:170,
+  lowWind:750,lowSpeed:315,lowHeight:18,lowCore:12,slamReach:170,
   chargeWind:750,chargeSpeed:950,chargeDamage:18,chargeHigh:72,stun:700,rest:900,
   pickGap:350,readLock:1500,armMs:700,aim:78,tolerance:54,
   stepX:[276,390,504,618,732,846],optionX:[353,581,809],resetX:467,submitX:695,
@@ -22,6 +22,12 @@ function bossSweepOrders(n){
     for(let i=k-d;i>=0&&i<n;i-=d)seq.push(i);
     out.push(seq.join());
   }
+  return out;
+}
+/* 從任一格起、固定方向繞一圈（含反向）的位置順序；「每輪換下一個起點繞場」走的就是這些。 */
+function bossCycleOrders(n){
+  const out=[];
+  for(let k=0;k<n;k++)for(const d of [1,-1])out.push(Array.from({length:n},(_,i)=>((k+d*i)%n+n)%n).join());
   return out;
 }
 function bossShuffle(list){
@@ -41,14 +47,16 @@ function bossPositionHabit(picks,history){
     history.slice(-2).some(h=>h.filter(x=>picks.includes(x)).join()===picks.join());
 }
 /* 回傳值第 i 項＝（依正解順序）第 i 個待排步驟放在由左數來第幾個可用位置。
-   avoid 依重要性排列：下一步正解不放在這些位置；接著排除「掃場能一路打對」與和上次相同的排法。
-   每個條件只在還有排法可選時套用。 */
+   avoid 依重要性排列：下一步正解不放在這些位置；接著排除「掃場或繞圈能一路打對」與和上次相同的排法。
+   每個條件只在還有排法可選時套用。剩三張以下不排除掃場：全部排除後只剩一兩種排法，正解位置反而固定。 */
 function bossStepLayout(n,{avoid=[],previous}={}){
   let pool=bossPermutations(n);
   const narrow=keep=>{const next=pool.filter(keep);if(next.length)pool=next};
   for(const i of avoid)narrow(p=>p[0]!==i);
-  const swept=new Set(bossSweepOrders(n));
-  narrow(p=>!swept.has(p.join()));
+  if(n>3){
+    const swept=new Set([...bossSweepOrders(n),...bossCycleOrders(n)]);
+    narrow(p=>!swept.has(p.join()));
+  }
   narrow(p=>p.join()!==previous);
   return pool[Math.floor(Math.random()*pool.length)];
 }
@@ -221,7 +229,7 @@ class BossFight{
     b.setFlipX(a.dir>0);
     if(a.type==="letter"){
       if(a.stage==="wind"){
-        const locked=age>=BOSS_RULE.letterWind-BOSS_RULE.letterLock;
+        const wind=a.low?BOSS_RULE.lowWind:BOSS_RULE.letterWind,locked=age>=wind-BOSS_RULE.letterLock;
         if(!locked)a.aim={x:s.hero.x,y:s.hero.body.center.y-20};
         const from={x:b.x+a.dir*46,y:GROUND_Y-(a.low?BOSS_RULE.lowHeight:112)};
         const ang=a.low?(a.dir>0?0:Math.PI):Math.atan2(a.aim.y-from.y,a.aim.x-from.x);
@@ -235,7 +243,7 @@ class BossFight{
         fx.lineBetween(from.x-18,from.y-13,from.x,from.y+2);fx.lineBetween(from.x,from.y+2,from.x+18,from.y-13);
         this.warn.setText(a.low?"貼地急件！跳起來":"投信！打碎它")
           .setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-148).setVisible(true);
-        if(age>=BOSS_RULE.letterWind){
+        if(age>=wind){
           fx.clear();this.warn.setVisible(false);
           this.throwLetter(from,ang,a.low);this.seen.add("letter");
           a.stage="recover";a.start=time;
@@ -286,7 +294,7 @@ class BossFight{
     if(urgent)letter.body.setSize(26,22); /* 判定比畫面小，輕點小跳的時機也寬一點 */
     letter.body.setVelocity(Math.cos(ang)*speed,Math.sin(ang)*speed);
     s.tweens.add({targets:letter,angle:{from:urgent?-5:-14,to:urgent?5:14},duration:160,yoyo:true,repeat:-1});
-    s.time.delayedCall(2800,()=>{if(letter.active)s.destroyLetter(letter)});
+    s.time.delayedCall(3200,()=>{if(letter.active)s.destroyLetter(letter)}); /* 急件較慢，也要飛得完整個場地 */
   }
   onHeroDown(){
     this.clearLetters();this.pending=null;
@@ -371,15 +379,26 @@ class BossFight{
     const layout=bossStepLayout(cards.length,{avoid:avoid.map(x=>slots.indexOf(x)),previous});
     cards.forEach((c,i)=>{c.x=slots[layout[i]];this.drawCard(c)});
   }
-  /* 結束一輪（送出或重排）：看得出是照位置按時，回傳下一步正解要避開的位置（本輪第一個放錯、最後放的）；
-     認真讀題的按法跟位置無關，照常完全隨機。 */
+  /* 結束一輪（送出或重排）：回傳重排時下一步正解要避開的位置。picks 是本輪依序按的 x。
+     剩四張以上：看得出照位置按（掃場、重複前兩輪）時，避開第一個放錯與最後放的兩格。
+     剩三張：最多避開第一個放錯的那一格，而且只在直線掃過去或重複前兩輪時避開；避開兩格會讓正解固定在中間。
+     剩兩張：兩種排法只能挑一種，看前一輪的先後猜這次會照舊還是反過來。 */
   endRound(miss){
     const picks=this.picked.slice(this.kept).map(label=>this.cards.find(c=>c.label===label).x);
-    const habit=bossPositionHabit(picks,this.history);
+    const left=picks.length-miss,recent=this.history.slice(-2);
+    const habit=bossPositionHabit(picks,recent);
     this.history.push(picks);
-    if(habit)return [picks[miss],picks.at(-1)];
-    /* 只剩兩張時兩個方向必有一個對：剛才的先後順序不能直接變正解。 */
-    return picks.length-miss===2?[picks[miss]]:[];
+    if(left>3)return habit?[picks[miss],picks.at(-1)]:[];
+    if(left===3){
+      const straight=picks.every((x,i)=>!i||x>picks[i-1])||picks.every((x,i)=>!i||x<picks[i-1]);
+      const repeat=recent.some(h=>h.filter(x=>picks.includes(x)).join()===picks.join());
+      return straight||repeat?[picks[miss]]:[];
+    }
+    if(left===2){
+      const rest=picks.slice(miss),before=(recent.at(-1)||[]).filter(x=>rest.includes(x));
+      return [before.length&&before[0]!==rest[0]?before[0]:rest[0]];
+    }
+    return [];
   }
   /* 依已放入的格子更新卡片；六格滿了才出現「送出／重排」。 */
   syncSteps(){
@@ -464,10 +483,11 @@ class BossFight{
       this.syncSteps();
       s.floatText(card.x,top-22,"第 "+this.picked.length+" 格","#ffe27a",22);
     }else if(card.kind==="reset"){
-      /* 全部重排：照位置按的話，剛才的起點、終點與左右兩端都不放第一步。 */
+      /* 全部重排：照位置按的話，剛才的起點、終點與左右兩端都不放第一步（剩三張以下只避開起點）。 */
+      const left=this.bank.order.steps.length-this.kept;
       const [from,to]=this.endRound(0);
       this.picked=[];this.kept=0;this.syncSteps();
-      this.reshuffleSteps(from===undefined?[]:[from,BOSS_RULE.stepX[0],BOSS_RULE.stepX.at(-1),to]);
+      this.reshuffleSteps(from===undefined?[]:left>3?[from,BOSS_RULE.stepX[0],BOSS_RULE.stepX.at(-1),to]:[from]);
     }else if(card.kind==="submit")this.submitOrder();
     else this.submitOption(card);
     this.render();

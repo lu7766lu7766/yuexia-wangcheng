@@ -117,7 +117,7 @@ if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gen
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
 function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
-function validBossSeen(ids){const known=window.LessonEngine?.BOSS_BANK.followups.map(q=>q.id);
+function validBossSeen(ids){const known=window.LessonEngine?.BOSS_BANK?.followups?.map(q=>q.id);
  return [...new Set((Array.isArray(ids)?ids:[]).map(String).filter(id=>known?known.includes(id):!!id))]}
 function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[]}}
 function localDay(){
@@ -2953,6 +2953,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
       // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
       this.readDashInput();
+      /* 貼地急件飛到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
+      if(letter.urgent&&Math.abs(hero.body.center.x-letter.x)>BOSS_RULE.lowCore)return;
       const dmg=letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x;
       this.destroyLetter(letter); this.hurtHero(dmg, x);
     });
@@ -5843,11 +5845,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const letter = this.add.text(this.boss.x - 40, this.boss.y, "信",
         { fontSize: "30px", color: "#e9e2cf", stroke: "#7a1f3d", strokeThickness: 3 }).setDepth(11);
       this.physics.add.existing(letter);
+      this.letters.add(letter); /* 群組 add 會把速度、重力設回預設，一定要先入群組再設定 */
       letter.body.setAllowGravity(false);
       letter.body.setSize(30, 24);
       const ang = Math.atan2(this.hero.y - letter.y, this.hero.x - letter.x);
       letter.body.setVelocity(Math.cos(ang) * 270, Math.sin(ang) * 270);
-      this.letters.add(letter);
       this.tweens.add({ targets: letter, angle: 360, duration: 900, repeat: -1 });
       this.time.delayedCall(2600, () => letter.active && this.destroyLetter(letter));
     });
