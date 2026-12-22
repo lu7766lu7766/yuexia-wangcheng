@@ -217,9 +217,13 @@ async function checkWalkAndCombo(page, key) {
       const expected = casterStages[index];
       assert.equal(stage.n, expected.count);
       assert.deepEqual(shown, Array.from({ length: expected.shown }, (_, frame) => frame));
-    }
-    else {
-      // 戰士與盜賊：依動作資料逐格走過；取消窗緊接在收招格之後時，下一段可直接蓋過最後一格。
+    } else if (job === 'builder' && stage.isNew) {
+      const expected = [5, 6, 7][index];
+      assert.equal(stage.n, 7);
+      // 排隊接段時只覆蓋單獨出招才播放的起身格。
+      assert.deepEqual(shown, Array.from({ length: expected }, (_, frame) => frame));
+    } else {
+      // 盜賊依動作資料逐格走過，取消窗允許提早接續下一段。
       if (stage.isNew) {
         /* 新圖：格序依時間單調前進（60Hz 取樣可能跳過 25ms 的快格），從第 0 格開始、走到最後兩格內 */
         assert.ok(shown[0] === 0 && shown.every((frame, i) => i === 0 || frame > shown[i - 1]) && (job === 'mechanic' && index < 2 || shown.at(-1) >= stage.n - 2), JSON.stringify(shown)); /* 盜賊前兩段 140／145ms 就可接下一段 */

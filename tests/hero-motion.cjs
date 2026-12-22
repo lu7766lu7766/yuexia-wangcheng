@@ -215,7 +215,7 @@ test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資�
   t.after(() => browser.close());
   /* 擋掉女戰士的新圖，強制走舊圖退回路徑 */
   const { page, errors } = await open(browser, 'builder', '女版', undefined,
-    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd4${a === 'run' ? 2 : a === 'quake' ? 4 : 9}/hero-builder-f-${a}.webp`));
+    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd4${a === 'run' ? 2 : 9}/hero-builder-f-${a}.webp`));
   const first = await page.evaluate(() => {
     const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
     return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };

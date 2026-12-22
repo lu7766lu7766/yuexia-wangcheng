@@ -72,6 +72,7 @@ const exercise = page => page.evaluate(() => {
   };
   s.mobs.clear(true, true);
   s.fxHitstop = () => {};
+  const magicUsed = new Set();
   const reset = () => {
     s.hurtUntil = 0; s.atkPoseUntil = 0; s.lockUntil = 0; s.magicReadyAt = 0; s.mana = 100;
     s.cast = null; s.dash = null; s.comboStage = -1;
@@ -80,7 +81,11 @@ const exercise = page => page.evaluate(() => {
   reset(); step(5);
   let blinked = 0;
   const from = s.hero.x;
-  s.startMagic(1); step(100);
+  s.startMagic(1);
+  for (let i = 0; i < 100; i++) {
+    step();
+    if (s.cast) magicUsed.add(s.heroVisual.texture.key);
+  }
   if (s.cfg.jobKey === 'mechanic') blinked = s.hero.x - from;
   reset(); step(30);
   if (s.cfg.jobKey === 'appraiser') {
@@ -94,17 +99,29 @@ const exercise = page => page.evaluate(() => {
     s.revertForm('toggle'); step(30);
   }
   phaserGame.loop.wake();
-  return { used: [...used], broken, blinked };
+  return { used: [...used], magicUsed: [...magicUsed], broken, blinked };
 });
 
 test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回同角不成長、技能與變身正常', { timeout: 300000 }, async t => {
   const { page, errors, requests } = await open(t);
   const rows = [];
-  for (const [job, gender] of [['appraiser', '男版'], ['mechanic', '男版'], ['builder', '男版'], ['appraiser', '女版'], ['appraiser', '男版']]) {
+  for (const [job, gender] of [['appraiser', '男版'], ['mechanic', '男版'], ['builder', '男版'], ['mechanic', '女版'], ['appraiser', '女版'], ['appraiser', '男版']]) {
     requests.length = 0;
     await switchTo(page, job, gender);
     const row = await measure(page);
     rows.push(row);
+    if (gender === '女版') {
+      const run = await page.evaluate(() => {
+        const s = battleScene, m = s.motion.run;
+        return { key: m.key, file: m.file, n: m.n, stride: m.stride };
+      });
+      const isMechanic = job === 'mechanic';
+      assert.deepEqual(run, {
+        key: 'hero42-' + row.hero + '-run', file: 'assets/hd49/hero-' + row.hero + '-run.webp',
+        n: isMechanic ? 30 : 32, stride: isMechanic ? 304 : 168,
+      });
+      assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49)\/hero-.*-run\.webp$/.test(f)), [run.file]);
+    }
     assert.deepEqual(row.oldHeroKeys, [], row.hero);
     assert.deepEqual(row.staleAnims, [], row.hero);
     assert.deepEqual(row.middleKeys, [], row.hero + ' 中繼原圖要移除');
@@ -116,9 +133,14 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
     const sheet = 'hero-' + row.hero;
     assert.deepEqual(r.broken, [], row.hero);
     for (const key of ['form-wolf-sheet', 'form-bat-sheet', 'form-mist-sheet']) assert.ok(r.used.includes(key), row.hero + ' ' + key);
-    if (job === 'appraiser') for (const key of [sheet + '-attack2-sheet', sheet + '-charge'])
-      assert.ok(r.used.includes(key), row.hero + ' 星落／聚氣 ' + key + ' ' + r.used);
-    if (job === 'mechanic') assert.ok(r.used.includes(sheet + '-attack2-sheet') && r.blinked > 100, row.hero + ' 瞬殺 ' + r.blinked);
+    if (job === 'appraiser') {
+      assert.deepEqual(r.magicUsed, ['hero42-' + row.hero + '-atk3'], row.hero + ' 星落全程用同一套法杖與袍裝');
+      assert.ok(r.used.includes(sheet + '-charge'), row.hero + ' 聚氣 ' + r.used);
+    }
+    if (job === 'mechanic') {
+      assert.deepEqual(r.magicUsed, ['hero42-' + row.hero + '-atk2'], row.hero + ' 瞬殺全程用同一套角色圖');
+      assert.ok(r.blinked > 100, row.hero + ' 瞬殺 ' + r.blinked);
+    }
   }
   assert.ok(Math.abs(rows.at(-1).totalMB - rows[0].totalMB) <= 5, rows[0].totalMB + ' → ' + rows.at(-1).totalMB);
   if (process.env.MEMORY_JSON) fs.writeFileSync(process.env.MEMORY_JSON, JSON.stringify(rows, null, 1));
@@ -153,7 +175,7 @@ test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續�
   let stall = true;
   const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd20/hero-mechanic-m-hurt.webp' });
   /* 進場途中（素材還沒載完）就被重載 */
-  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => phaserGame?.scene.getScene('Explore')?.load.isLoading());
   assert.equal(await page.evaluate(() => sessionStorage.getItem('wangcheng-booting')), '1');
   stall = false;

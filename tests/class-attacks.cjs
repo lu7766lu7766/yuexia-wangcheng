@@ -709,7 +709,7 @@ test('戰士拖影前緣貼著實際錘頭座標，揮空不停格、命中才�
   assert.deepEqual(errors, []);
 });
 
-test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方向（男女、左右）', { timeout: 120000 }, async t => {
+test('戰士鎚頭弧線與橫掃、上撩、重砸方向相符，遠端塵浪貼地（男女、左右）', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const gender of ['男版', '女版']) {
@@ -742,26 +742,29 @@ test('戰士拖影是鎚頭後方的平滑弧線，鎚風順著各段揮擊方�
             sharpest = Math.max(sharpest, Math.abs(Phaser.Math.RadToDeg(Phaser.Math.Angle.Wrap(Math.atan2(v[1], v[0]) - Math.atan2(u[1], u[0])))));
           }
         }
-        /* 鎚風中心線：從鎚頭最前位置到外緣的方向（度，往上為正） */
-        const g = s.gustShape(hit, .6, b.center.x, b.bottom), root = { x: b.center.x + face * hit.gust.fwd, y: b.bottom + hit.gust.dy };
-        const deg = Phaser.Math.RadToDeg(Math.atan2(root.y - g.ring.cy, face * (g.wind.front - root.x)));
-        const behind = Math.max(...g.wind.polys.flatMap(q => q.pts).map(q => face * (root.x - q.x)));
-        /* 氣流甩出時鎚頭的高度；拖影裡不得有「跟著身體平移」的舊點 */
-        const at = s.motionTip(hit.motion, s.motionFrameAt(hit.motion, hit.gust.at), 0, 0, 1, 0);
-        out.push({ face, stage, seen, points, sharpest, gap, headOff, deg, behind, rise: -at.y, trailLead: hit.trailFrom - hit.startedAt, lungeEnd: WEAPONS.builder.stages[stage].lunge[2] });
+        const dust = s.gustShape(hit, .6, b.center.x, b.bottom);
+        const rootX = hit.gust.fwd + b.center.x * face;
+        const farDust = dust.wind.polys.flatMap(p => p.pts).filter(p => p.x * face - rootX > 28);
+        const dustHeight = Math.max(...farDust.map(p => b.bottom - p.y));
+        const nearFloor = farDust.some(p => b.bottom - p.y <= 5);
+        const swingFrames = [[2, 3], [1, 4], [1, hit.motion.events.impact]][stage];
+        const [from, to] = swingFrames.map(i => s.motionTip(hit.motion, i, 0, 0, face, 0));
+        out.push({ face, stage, seen, points, sharpest, gap, headOff, dustHeight, nearFloor,
+          dx: face * (to.x - from.x), dy: to.y - from.y, slamHeight: -to.y });
         for (let i = 0; i < 40; i++) step(16);
       }
       return out;
     });
     await page.close();
     for (const r of rows) {
-      const m = gender + JSON.stringify(r), [lo, hi] = [[-40, -10], [-55, -20], [30, 50]][r.stage];
+      const m = gender + JSON.stringify(r);
       assert.ok(r.seen > 2 && r.points >= 12, '弧線要細分 ' + m);
       assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
       assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
-      assert.ok(r.deg >= lo && r.deg <= hi, '鎚風順著揮擊方向 ' + m);
-      if (r.stage === 2) assert.ok(r.rise >= 70 && r.trailLead >= r.lungeEnd, '上挑時鎚頭揚起後才甩出氣流，拖影不含前踏平移 ' + m);
-      assert.ok(r.behind <= 12, '鎚風從鎚頭往前散開 ' + m);
+      assert.ok(r.nearFloor && r.dustHeight <= 56, '離開鎚頭的打擊外緣必須是貼地塵浪 ' + m);
+      if (r.stage === 0) assert.ok(Math.abs(r.dy) <= 20, '第一段出手是橫掃 ' + m);
+      if (r.stage === 1) assert.ok(r.dy <= -75, '第二段從低處向上撩 ' + m);
+      if (r.stage === 2) assert.ok(r.dy >= 90 && r.slamHeight <= 25, '第三段由頭頂向地面砸落 ' + m);
     }
     assert.deepEqual(errors, []);
   }

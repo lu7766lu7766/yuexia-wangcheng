@@ -120,27 +120,27 @@ const PRECACHE = [
 ];
 
 const OPTIONAL_PRECACHE = [
-  "assets/hd41/hero-appraiser-m-charge.webp",
-  "assets/hd41/hero-appraiser-f-charge.webp",
+  "assets/hd49/hero-appraiser-m-charge.webp",
+  "assets/hd49/hero-appraiser-f-charge.webp",
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
   "assets/hd42/wrench.webp",
   "assets/hd42/hero-builder-m-run.webp",
   "assets/hd49/hero-builder-m-atk1.webp",
   "assets/hd49/hero-builder-m-atk2.webp",
   "assets/hd49/hero-builder-m-atk3.webp",
-  "assets/hd49/hero-builder-m-guard.webp",
-  "assets/hd44/hero-builder-m-quake.webp",
+  "assets/hd49/hero-builder-m-guard-v2.webp",
+  "assets/hd49/hero-builder-m-quake.webp",
   "assets/hd42/hero-builder-f-run.webp",
   "assets/hd49/hero-builder-f-atk1.webp",
   "assets/hd49/hero-builder-f-atk2.webp",
   "assets/hd49/hero-builder-f-atk3.webp",
   "assets/hd49/hero-builder-f-guard.webp",
-  "assets/hd44/hero-builder-f-quake.webp",
+  "assets/hd49/hero-builder-f-quake.webp",
   "assets/hd42/hero-mechanic-m-run.webp",
   "assets/hd49/hero-mechanic-m-atk1.webp",
   "assets/hd49/hero-mechanic-m-atk2.webp",
   "assets/hd49/hero-mechanic-m-atk3.webp",
-  "assets/hd42/hero-mechanic-f-run.webp",
+  "assets/hd49/hero-mechanic-f-run.webp",
   "assets/hd49/hero-mechanic-f-atk1.webp",
   "assets/hd49/hero-mechanic-f-atk2.webp",
   "assets/hd49/hero-mechanic-f-atk3.webp",
@@ -151,7 +151,7 @@ const OPTIONAL_PRECACHE = [
   "assets/hd49/hero-appraiser-f-atk2.webp",
   "assets/hd49/hero-appraiser-f-atk3.webp",
   "assets/hd42/hero-appraiser-m-run.webp",
-  "assets/hd42/hero-appraiser-f-run.webp"
+  "assets/hd49/hero-appraiser-f-run.webp"
 ];
 
 self.addEventListener("install", (event) => {
