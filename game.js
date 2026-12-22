@@ -1362,10 +1362,10 @@ const WEAPONS={
  builder:{cd:360,tail:50,formRange:170,formKnock:240,stages:[
   {dur:290,startup:85,span:105,cancel:195,dmg:1.45,knock:280,lunge:[0,0,0],ring:{front:168,r:54,ry:24,cy:70},gust:{at:132},stop:25,kick:[3,0,80]},
   {dur:310,startup:95,span:100,cancel:210,dmg:1.6,knock:330,lunge:[0,0,0],ring:{front:190,r:56,ry:24,cy:45},gust:{at:138,trail:92},stop:35,kick:[0,5,110]},
-  {dur:400,startup:100,span:110,dmg:2.25,knock:450,lunge:[0,0,0],ring:{front:228,r:66,ry:28,cy:85},gust:{at:120,trail:96},stop:50,kick:[4,-5,130]}]},
+  {dur:400,startup:105,span:105,dmg:2.25,knock:450,lunge:[0,0,0],ring:{front:228,r:66,ry:28,cy:85},gust:{at:120,trail:96},stop:50,kick:[4,-5,130]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
-  {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:118,r:26,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
-  {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
+  {dur:240,startup:66,span:64,cancel:140,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:118,r:26,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
+  {dur:250,startup:68,span:67,cancel:145,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:480,startup:90,span:320,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
  appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
   {dur:420,startup:120,span:320,cancel:270,range:330,dmg:1,lunge:0,knock:170,proj:true,
@@ -3468,6 +3468,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(this.heroGuard)this.setHeroFrame(this.heroGuard,"__BASE");
       else this.restoreHeroIdle();
       const color=0xffcb55,flicker=d.guardAt!==undefined&&now-d.guardAt<130;
+      if(!this.heroGuard){
+        /* 盾牌圖沒載到：手繪一面盾，玩家仍看得出正在防禦 */
+        const shield=k=>[[0,-46],[22,-39],[19,-18],[0,-5],[-19,-18],[-22,-39]].map(([x,y])=>({x:face*36+x*k,y:-50+y*k}));
+        g.fillStyle(0x24345e,.95).fillPoints(shield(1.35),true);
+        g.lineStyle(3,color,.95).strokePoints(shield(1.35),true);
+      }
       g.lineStyle(2,color,flicker?.85:.42).strokeEllipse(0,-3,78,16);
       if(flicker&&this.heroGuard){
         const p=1-(now-d.guardAt)/130,sx=face*34,sy=-95;
@@ -4894,7 +4900,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         i=cand.find(k=>tipAt(k).x>=far*.8)??i;
         at=Math.max(at,starts[i]);
       }
-      if(g.trail)hit.trailFrom=now+Math.max(tm.hitStart,g.trail);
+      if(g.trail)hit.trailPose=g.trail; /* 弧線起點取蓄力尾端的鎚頭；光痕仍等命中窗開始才出現 */
       const e=tipAt(i)||{x:78,y:-84};
       hit.gust={at,fwd:e.x,dy:e.y,rough:Array.from({length:9},()=>Phaser.Math.FloatBetween(.65,1.25))};
     }
@@ -5021,7 +5027,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const m=hit.motion,now=at(time),dt=time-hit.startedAt;
       if(m&&hit.job==="builder"&&!hit.trailSeeded){
         /* 首個畫面可能已跳到砸落格，先補記出手時的錘頭，弧線才會從過頭起點開始。 */
-        const start=at(hit.trailFrom),frame=this.motionFrameAt(m,hit.trailFrom-hit.startedAt);
+        const start=at(hit.trailFrom),frame=this.motionFrameAt(m,hit.trailPose??hit.trailFrom-hit.startedAt);
         const first=this.motionTip(m,frame,start.x,start.foot,hit.face);
         if(first)this.trailAdd(hit,first,hit.trailFrom);
         hit.trailSeeded=true;
@@ -5191,7 +5197,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return {x:-dy/l,y:dx/l};
     });
     /* 鎚頭端最寬、往後漸細漸淡；沒有任何東西畫到鎚頭前面 */
-    const width=i=>W*(1-u[i])**1.2;
+    const arc=[0];
+    for(let i=1;i<n;i++)arc.push(arc[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+    /* 粗細同時看時間與弧長：短時間掃過長弧時，尾端仍會收尖，不會像被切斷 */
+    const width=i=>W*(1-u[i])**1.2*(1-arc[i]/(arc[n-1]||1))**.7;
     const clipX=(p,x)=>p.stopX===undefined?x:p.face>0?Math.min(x,p.stopX):Math.max(x,p.stopX); /* 不畫過柵欄與橋中線 */
     const band=(off,wid,color,alpha,tail)=>{
       for(let i=0;i<n-1;i++){

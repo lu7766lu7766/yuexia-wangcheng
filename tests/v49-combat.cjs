@@ -157,3 +157,26 @@ test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% �
     }
   }
 });
+
+test('v49 近戰命中窗不早於揮出：窗口開始時武器端已在身前，且比蓄力格更靠前', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
+  const data = JSON.parse(src.match(/\/\*NEW_JSON_BEGIN\*\/(.*?)\/\*NEW_JSON_END\*\//s)[1]);
+  const stagesOf = job => [...src.match(new RegExp('\\n ' + job + ':\\{cd:.*?\\n(?= \\w+:\\{|\\};)', 's'))[0]
+    .matchAll(/\{dur:(\d+),startup:(\d+),span:(\d+)/g)].map(m => m.slice(1).map(Number));
+  for (const [job, count] of [['builder', 3], ['mechanic', 2]]) {
+    const stages = stagesOf(job);
+    assert.equal(stages.length, 3, job);
+    for (const g of ['m', 'f']) for (let i = 0; i < count; i++) {
+      const motion = data[`${job}-${g}`]['atk' + (i + 1)], [, startup] = stages[i];
+      let end = 0;
+      const frame = motion.ms.findIndex(ms => (end += ms) > startup);
+      const fwd = k => motion.tip[k][0] - motion.pivot[k * 2];
+      const label = `${job}-${g} 第 ${i + 1} 段第 ${frame} 格`;
+      if (job === 'mechanic') {
+        assert.ok(frame >= 2, label + ' 仍在蓄力');
+        assert.ok(fwd(frame) > 100, label + ' 扳手尚未伸到身前：' + fwd(frame));
+      }
+      assert.ok(fwd(frame) > 60, label + ' 武器端不在身前：' + fwd(frame));
+    }
+  }
+});
