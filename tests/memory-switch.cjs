@@ -204,7 +204,7 @@ test('HTTP 200 損毀 WebP 解碼失敗時仍補載舊圖並建立第二段動�
     if (url.origin !== 'http://localhost') return route.abort();
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     reqs.push(rel);
-    if (rel === 'assets/hd44/hero-builder-m-atk2.webp') {
+    if (rel === 'assets/hd49/hero-builder-m-atk2.webp') {
       return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('not-a-real-webp-12345') });
     }
     const file = path.join(__dirname, '..', rel);

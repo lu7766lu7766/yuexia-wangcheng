@@ -143,7 +143,8 @@ async function checkWalkAndCombo(page, key) {
           if (index < 2) BattleInput.attackTap = true;
         }
         if (index === 2 && sample.time >= stages[index].end) {
-          afterAttack = sample;
+          // v49 地面普攻期間完全原地（速度 0），收招完成後下一幀才開始加速進入跑步姿勢。
+          afterAttack = step();
           break;
         }
         stages[index].frames.push(sample);
@@ -367,7 +368,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);
