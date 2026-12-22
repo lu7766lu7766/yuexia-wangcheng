@@ -1817,12 +1817,13 @@ test('orbArc 在 Phaser Canvas 實際渲染像素下絕不越過 stopX（左右�
     game.loop.sleep();
     scene.orbArc = BattleScene.prototype.orbArc;
     let now = 1000;
-    const check = (name, face, stopX, left, right, reduced) => {
+    const check = (name, face, stopX, left, right, reduced, scrollX = 0) => {
       const ctx = game.canvas.getContext('2d');
       let worstPxPast = -Infinity, litCount = 0;
       for (let trial = 0; trial < 20; trial++) {
         scene.children.removeAll(true);
         scene.tweens.killAll();
+        scene.cameras.main.setScroll(scrollX, 0);
         scene.fxReduced = reduced;
         const hit = { stopX, originY: 160, tipLift: 110 };
         const from = { x: stopX - face * 20, y: 120, rx: 22, ry: 22, face };
@@ -1834,22 +1835,25 @@ test('orbArc 在 Phaser Canvas 實際渲染像素下絕不越過 stopX（左右�
           for (let x = 0; x < 260; x++) {
             if (img[(y * 260 + x) * 4 + 3] > 0) {
               litCount++;
-              const past = face > 0 ? (x + 0.5 - stopX) : (stopX - (x + 0.5));
+              const worldX = x + 0.5 + scrollX;
+              const past = face > 0 ? (worldX - stopX) : (stopX - worldX);
               if (past > worstPxPast) worstPxPast = past;
             }
           }
         }
         g.destroy();
       }
-      return { name, litCount, worstPxPast };
+      return { name, scrollX, litCount, worstPxPast };
     };
     const out = [
-      check('right-normal', 1, 130, 115, 145, false),
-      check('left-normal', -1, 130, 115, 145, false),
-      check('right-narrow', 1, 130, 128, 132, false),
-      check('left-narrow', -1, 130, 128, 132, false),
-      check('right-reduced', 1, 130, 115, 145, true),
-      check('left-reduced', -1, 130, 115, 145, true),
+      check('right-normal', 1, 130, 115, 145, false, 0),
+      check('left-normal', -1, 130, 115, 145, false, 0),
+      check('right-scroll-0.51', 1, 130, 115, 145, false, 0.51),
+      check('left-scroll-0.49', -1, 130, 115, 145, false, 0.49),
+      check('right-narrow', 1, 130, 128, 132, false, 0.51),
+      check('left-narrow', -1, 130, 128, 132, false, 0.49),
+      check('right-reduced', 1, 130, 115, 145, true, 0.51),
+      check('left-reduced', -1, 130, 115, 145, true, 0.49),
     ];
     game.destroy(true);
     return out;

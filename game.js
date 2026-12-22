@@ -5244,7 +5244,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；逐段繪製＋圓形接點避免 Canvas miter 尖角越過牆面。 */
   orbArc(hit,[from,to],bounds){
     const {face,rx,ry}=to,reduced=this.fxReduced;
-    const strokePad=reduced?1.5:5,glowPad=7.5,corePad=3.5;
+    const strokePad=reduced?2.5:6,glowPad=8.5,corePad=4.5;
     const clampWall=(x,pad)=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX-pad):Math.max(x,hit.stopX+pad);
     /* 接觸當下的球心 x：長幀時主球早已飛遠，電弧仍從碰到目標的位置劈下 */
     const orbX=Phaser.Math.Clamp((face>0?bounds.left:bounds.right)-face*rx*.6,Math.min(from.x,to.x),Math.max(from.x,to.x));
