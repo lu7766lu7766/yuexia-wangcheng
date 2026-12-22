@@ -2308,10 +2308,6 @@ const FX_DEFS=[
  {key:"fx-smoke",file:"assets/sprites2/fx-smoke.png",fw:96,fh:96,frames:6,rate:16,blend:"NORMAL"},
  {key:"fx-particle",file:"assets/sprites2/fx-particle.png",fw:16,fh:16,frames:8,rate:0,blend:"ADD"},
  {key:"fx-door-glow",file:"assets/sprites2/fx-door-glow.png",fw:96,fh:160,frames:4,rate:6,blend:"ADD"}];
-const CHARGE_TONGUE_STEPS=8;
-const CHARGE_OUTER_HEIGHTS=[0,-.14,-.38,-.72,-1],CHARGE_INNER_HEIGHTS=[0,-.23,-.51,-.77,-1];
-const CHARGE_TONGUE_HEIGHTS=[.53,.73,.91,1,.80];
-const CHARGE_TONGUE_COLORS=[0x7a36c6,0x9a55ec,0xc68eff,0xb37dff,0xe5c7ff];
 const FLOAT_FONT='"Noto Serif TC","PMingLiU","Songti TC",serif';
 const FLOAT_SHADOW={offsetX:2,offsetY:3,color:"#000000",blur:0,fill:true};
 const FX_MAX_PARTICLES=140,FX_MAX_GHOSTS=24; /* 效能上限：粒子/殘影物件池重用，滿了回收最舊 */
@@ -2770,7 +2766,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.actionLift=0;this.lunge=null;this.boomerang=null;this.trail=null;this.meleeContact=null;this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
     this.actionFx=this.add.graphics().setDepth(11);
-    this.chargeFx=this.chargeGlow=this.chargeColumn=this.starCastFx=this.starCastFront=this.chargeText=this.chargeBounds=null;
+    this.chargeFlames=this.chargeFx=this.chargeGlow=this.chargeColumn=this.starCastFx=this.starCastFront=this.chargeText=this.chargeBounds=null;
     if(this.cfg.jobKey==="appraiser"){
       const light="arcane-light";
       if(!this.textures.exists(light))this.textures.addCanvas(light,fbCanvas(1,128,128,ctx=>{
@@ -2785,13 +2781,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.chargeFx=this.add.graphics().setDepth(9).setBlendMode(add);
       this.chargeGlow=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
       this.chargeColumn=this.add.image(0,0,light).setDepth(8).setBlendMode(add).setVisible(false);
+      /* 火舌貼圖：S 形水滴，邊緣柔、尖端細，白底靠 tint 上色 */
+      const flame="arcane-flame";
+      if(!this.textures.exists(flame))this.textures.addCanvas(flame,fbCanvas(1,64,160,ctx=>{
+        for(let i=0;i<=90;i++){
+          const u=i/90,r=25*Math.min(1,.45+u*2.6)*(1-u)**.85+.6;
+          const cx=32+6*Math.sin(u*4.4)*u,cy=132-u*130;
+          const soft=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+          soft.addColorStop(0,"rgba(255,255,255,.17)");soft.addColorStop(.55,"rgba(255,255,255,.10)");soft.addColorStop(1,"rgba(255,255,255,0)");
+          ctx.fillStyle=soft;ctx.fillRect(cx-r,cy-r,r*2,r*2);
+        }
+      }));
+      this.chargeFlames=Array.from({length:38},(_,i)=>this.add.image(0,0,flame).setOrigin(.5,.94)
+        .setDepth(i<33?9:11).setBlendMode(add).setVisible(false)
+        .setTint(i<16?(i%3?0x9440ff:0x7038f0):i<28?0xc07aff:i<33?0xffcf8a:0xb98cff));
       this.starCastFx=this.add.graphics().setDepth(9).setBlendMode(add);
       this.starCastFront=this.add.graphics().setDepth(11).setBlendMode(add);
-      const curve=Phaser.Math.Interpolation.CatmullRom;
-      const sample=heights=>Array.from({length:CHARGE_TONGUE_STEPS+1},(_,i)=>curve(heights,i/CHARGE_TONGUE_STEPS));
-      this.chargeOuterY=sample(CHARGE_OUTER_HEIGHTS);this.chargeInnerY=sample(CHARGE_INNER_HEIGHTS);
-      this.chargeOuterX=new Float32Array(CHARGE_TONGUE_STEPS+1);
-      this.chargeRail=new Float32Array(5);
       this.chargeText=this.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"20px",fontStyle:"bold",
         color:"#e7cfff",stroke:"#14081e",strokeThickness:5,shadow:FLOAT_SHADOW})
         .setOrigin(.5).setDepth(60).setVisible(false);
@@ -3343,6 +3348,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   clearChargeFx(){
     this.chargeFx?.clear();this.chargeText?.setVisible(false);
+    this.chargeFlames?.forEach(flame=>flame.setVisible(false));
     this.chargeGlow?.setVisible(false);this.chargeColumn?.setVisible(false);
   }
   /* 光暈線、金色亮芯、內外兩道交錯星紋。aspect 1 是天幕，較扁是地面。 */
@@ -3436,99 +3442,64 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const height=(v.displayOriginY-bounds.y)*v.scaleY;
     d.textX=center;d.textY=b.bottom-height-20;
     const g=this.chargeFx,front=this.actionFx,age=now-d.startedAt,reduced=this.fxReduced;
-    const t=reduced?0:age/1000, rise=reduced?1:Phaser.Math.Clamp(age/120,0,1);
+    /* 減少動態效果：不閃、不抖、沒有電弧，但氣焰仍緩慢上升，不會看成一張靜態圖 */
+    const t=age/1000*(reduced?.3:1), rise=reduced?1:Phaser.Math.Clamp(age/120,0,1);
     g.clear().setPosition(center,b.bottom+2).setAlpha(.32+.68*rise);
     front.setPosition(center,b.bottom+2).setAlpha(rise);
-    /* v44 聚氣：紫金奧術「爆氣」。低頻脈動（1.2 Hz，1 秒 ≤2 個局部峰）疊柔和亮峰，
-       嚴格低於 WCAG 每秒 3 次強閃門檻。底部魔法陣、半身光柱、尖銳氣焰與低頻氣電弧同步呼吸閃爍。
-       減少動態效果時全部定格成靜態柔光（無閃爍、無電弧）。 */
-    const fl=this.chargeFlicker(t,reduced),pulse=fl.glow;
-    const colH=height*.68; /* 光柱涵蓋腳下到胸肩高度 */
-    this.chargeGlow.setPosition(center,b.bottom+2).setDisplaySize(214,70).setAlpha(rise*pulse*.9).setVisible(true);
-    this.chargeColumn.setPosition(center,b.bottom-height*.4).setDisplaySize(150,height*1.3)
-      .setAlpha(rise*(.16+.24*pulse)).setVisible(true);
-    /* 半身光柱：由下往上逐段變淡的四層（紫、亮紫金、星白芯），向上微縮（6 段兼顧平滑與手機效能） */
-    const bands=6;
-    for(const [color,wBot,wTop,reach,alpha] of [[0x9a55ec,50,34,1,.2],[0xc9a0ff,36,22,.86,.14],[0xffd9a0,22,12,.7,.09],[0xfff4e6,11,6,.5,.05]]){
-      for(let i=0;i<bands;i++){
-        const u0=i/bands,u1=(i+1)/bands,y0=-colH*reach*u0,y1=-colH*reach*u1;
-        const w0=Phaser.Math.Linear(wBot,wTop,u0),w1=Phaser.Math.Linear(wBot,wTop,u1);
-        g.fillStyle(color,alpha*pulse*(1-u0)**1.35).fillPoints([{x:-w0,y:y0},{x:w0,y:y0},{x:w1,y:y1},{x:-w1,y:y1}],true);
-      }
+    /* 紫金「爆氣」：火舌一道接一道從腳底往上竄，長短與左右每格都在變，看起來一直在閃。
+       整體亮度只以 1.9 Hz 起伏，低於 WCAG 每秒 3 次強閃門檻；快速的部分是火舌形狀，不是整片明暗。 */
+    const fl=this.chargeFlicker(t,reduced),pulse=fl.glow,top=(height+46)*fl.spike*rise;
+    this.chargeGlow.setPosition(center,b.bottom+2).setDisplaySize(196+34*fl.peak,64+10*fl.peak).setAlpha(rise*pulse*.8).setVisible(true);
+    this.chargeColumn.setPosition(center,b.bottom-height*.45).setDisplaySize(170+30*fl.peak,height*1.5)
+      .setAlpha(rise*.42*pulse).setVisible(true);
+    this.placeChargeFlames(center,b.bottom+4,top,pulse*rise,t);
+    this.astralSeal(g,0,0,76,.28,t*1.3,Math.min(1,pulse*1.08),18);
+    /* 地面氣浪：一圈接一圈往外推 */
+    for(let i=0;i<2;i++){
+      const p=(t*.95+i/2)%1,r=58+52*p;
+      g.lineStyle(2.5*(1-p)+.5,i?0xe3cbff:0xffe3a3,.6*Math.sin(Math.PI*p)*rise).strokeEllipse(0,0,r*2,r*.56);
     }
-    /* 身前一層很淡的光幕（一般混色，不洗白剪影）：半身以下微微泛紫金，輪廓與臉部仍清楚 */
-    for(let i=0;i<bands;i++){
-      const u0=i/bands,u1=(i+1)/bands,y0=-colH*.8*u0,y1=-colH*.8*u1,w=Phaser.Math.Linear(40,26,u0);
-      front.fillStyle(i<2?0xdcc0ff:0xc9a6ff,.08*pulse*(1-u0)**1.5*rise).fillPoints([{x:-w,y:y0},{x:w,y:y0},{x:w*.9,y:y1},{x:-w*.9,y:y1}],true);
-    }
-    this.astralSeal(g,0,0,76,.28,t*.9,Math.min(1,pulse*1.08),18);
-    if(!reduced&&fl.peak>.05){
-      const r=64+fl.peak*26;
-      g.lineStyle(2.5,0xffe3a3,.55*fl.peak).strokeEllipse(0,0,r*2,r*.56);
-    }
-    const hk=reduced?1:fl.spike;
-    for(let dir=-1;dir<=1;dir+=2){
-      for(let i=0;i<(reduced?2:5);i++){
-        const h=(height+50)*CHARGE_TONGUE_HEIGHTS[i];
-        const phase=i*1.66+(dir<0?1.7:0);
-        const jump=reduced?1:1+.2*(this.chargeRand(Math.floor(t*15)+i*7+(dir<0?3:0))-.5);
-        this.drawChargeTongue(g,dir,58-i*9,53-i*9,h*.9,12,phase,CHARGE_TONGUE_COLORS[i],reduced?.16:.34*pulse,t,rise,hk*jump);
-      }
-      if(!reduced){
-        /* 尖銳翻騰的氣焰：紫金主焰＋淡金細焰＋星白芯，左右環繞，隨時間快速向上竄 */
-        for(const [foot,tip,hh,w,color,alpha,ph,hz] of [[52,66,.78,9,0xffd2a6,.4,2.2,17],[40,46,.62,7,0xfff0e0,.3,4.1,21],[26,30,.46,6,0xffffff,.18,5.3,24]]){
-          const j=1+.24*(this.chargeRand(Math.floor(t*hz)+Math.round(ph*5)+(dir<0?11:0))-.5);
-          this.drawChargeTongue(g,dir,foot,tip,(height+50)*hh,w,ph*dir,color,alpha*pulse,t,rise,hk*j);
+    if(!reduced){
+      /* 氣電弧：紫白／淡金折線，每 400 ms 換位置（2.5 Hz < 3 Hz 光敏門檻），在時槽內自然淡入淡出 */
+      const arcHz=2.5,phaseArc=t*arcHz,slot=Math.floor(phaseArc),slotEnv=Math.sin(Math.PI*(phaseArc-slot));
+      for(let k=0;k<4;k++){
+        const seed=slot*5+k*17,r1=this.chargeRand(seed),r2=this.chargeRand(seed+1),r3=this.chargeRand(seed+2);
+        if(r3<.18)continue; /* 偶爾少一道，節奏不呆板 */
+        const dir=r1<.5?-1:1;
+        let x=dir*(30+r2*34),y=-(6+this.chargeRand(seed+3)*height*.42);
+        const pts=[{x,y}],segs=4+Math.floor(this.chargeRand(seed+4)*3);
+        for(let i=0;i<segs;i++){
+          x+=(this.chargeRand(seed+10+i)-.45)*dir*16;y-=9+this.chargeRand(seed+20+i)*15;
+          pts.push({x,y});
         }
-        this.drawChargeTongue(front,dir,59,66,height*.65,7,dir*1.6,0xc191ff,.2*pulse,t,rise,hk);
-        this.drawChargeTongue(front,dir,32,53,height*.38,10,dir*2.9,0xe2c9ff,.18*pulse,t,rise,hk);
+        const gold=k%2===1,env=slotEnv*pulse*rise;
+        front.lineStyle(3.2,gold?0xffc65a:0xb98cff,.26*env).strokePoints(pts,false);
+        front.lineStyle(1.6,gold?0xfff0c4:0xf3eaff,.68*env).strokePoints(pts,false);
       }
-    }
-    if(reduced)return;
-    /* 身後主焰：最高的兩道，從背後竄到肩頭以上 */
-    for(const dir of [-1,1]){
-      const j=1+.2*(this.chargeRand(Math.floor(t*13)+dir*5+40)-.5);
-      this.drawChargeTongue(g,dir,22,6,(height+50)*1.06,16,dir*.9,0x8f4bff,.36*pulse,t,rise,hk*j);
-      this.drawChargeTongue(g,dir,12,4,(height+50)*.86,8,dir*1.9,0xffe3a3,.26*pulse,t,rise,hk*j);
-    }
-    /* 氣電弧：紫白／淡金折線，每 400 ms 換位置（2.5 Hz < 3 Hz 光敏門檻），在時槽內自然淡入淡出 */
-    const arcHz=2.5,phaseArc=t*arcHz,slot=Math.floor(phaseArc),slotEnv=Math.sin(Math.PI*(phaseArc-slot));
-    for(let k=0;k<4;k++){
-      const seed=slot*5+k*17,r1=this.chargeRand(seed),r2=this.chargeRand(seed+1),r3=this.chargeRand(seed+2);
-      if(r3<.18)continue; /* 偶爾少一道，節奏不呆板 */
-      const dir=r1<.5?-1:1;
-      let x=dir*(30+r2*34),y=-(6+this.chargeRand(seed+3)*height*.42);
-      const pts=[{x,y}],segs=4+Math.floor(this.chargeRand(seed+4)*3);
-      for(let i=0;i<segs;i++){
-        x+=(this.chargeRand(seed+10+i)-.45)*dir*16;y-=9+this.chargeRand(seed+20+i)*15;
-        pts.push({x,y});
-      }
-      const gold=k%2===1,env=slotEnv*pulse*rise;
-      front.lineStyle(3.2,gold?0xffc65a:0xb98cff,.26*env).strokePoints(pts,false);
-      front.lineStyle(1.6,gold?0xfff0c4:0xf3eaff,.68*env).strokePoints(pts,false);
     }
     for(let i=0;i<17;i++){
-      const p=(t*(.65+i%3*.16)+i/17)%1;
-      const dir=i%2===0?1:-1,x=dir*(46+19*Math.sin(i*2+p*2)),y=-p*(i<5?54:height+24)-5;
+      const p=(t*(1.05+i%3*.28)+i/17)%1;
+      const dir=i%2===0?1:-1,x=dir*(44+24*Math.sin(i*2+p*2)),y=-p*(i<5?70:height+40)-5;
       if(i<5){
         const size=3+i%3;
         g.fillStyle(0xa491b7,.88*(1-p)).fillTriangle(x-size,y+2,x+size,y+1,x+dir*p*5,y-size);
+      }else if(i<11){
+        /* 光絲：拉長的上衝線條，讓向上的速度看得見 */
+        g.lineStyle(2,i%3?0xe3caff:0xffe3a3,.8*Math.sin(Math.PI*p)*rise).lineBetween(x,y,x*.97,y-16-i%4*5);
       }else{
         this.astralFlare(g,x,y,2+i%3,4+i%4,i%3?0xe3caff:STAR_GOLD,.82*(1-p)*rise);
       }
     }
-    if(age<260){
+    if(!reduced&&age<260){
       const p=age/260,r=24+108*p;
       g.lineStyle(2,0xe3cbff,.68*(1-p)).strokeEllipse(0,0,r*2,r*.56);
     }
   }
-  /* 聚氣閃爍：1.2 Hz 低頻脈動疊柔和亮峰（20 秒內任意 1 秒視窗最多 2 個局部峰值，嚴格低於 WCAG 每秒 3 次強閃門檻）。 */
+  /* 聚氣明暗：1.9 Hz（任意 1 秒視窗最多 2 個亮峰，低於 WCAG 每秒 3 次強閃門檻）。 */
   chargeFlicker(t,reduced){
-    if(reduced)return {glow:.78,spike:1,peak:0};
-    const w=2*Math.PI,s=(hz,ph)=>.5+.5*Math.sin(t*w*hz+ph);
-    const peak=Math.max(0,Math.sin(t*w*1.2+.3))**4;
-    return {glow:Math.min(1,.66+.22*s(1.2,0)+.12*peak),
-      spike:.86+.12*s(1.2,.6)+.1*peak,peak};
+    if(reduced)return {glow:.8,spike:1,peak:0};
+    const s=.5+.5*Math.sin(t*2*Math.PI*1.9);
+    return {glow:.62+.38*s,spike:.92+.14*s,peak:s**3};
   }
   /* 決定性偽亂數（同一個時槽同一組形狀，換槽就換形狀；不用 Math.random，離開重進不留狀態） */
   chargeRand(n){
@@ -3536,26 +3507,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     x=((x^(x>>>15))*2246822519)>>>0;x=((x^(x>>>13))*3266489917)>>>0;
     return ((x^(x>>>16))>>>0)/4294967296;
   }
-  drawChargeTongue(layer,dir,foot,tip,height,width,phase,color,alpha,t,rise,kick=1){
-    const reduced=this.fxReduced,steps=CHARGE_TONGUE_STEPS;
-    const flicker=reduced?0:4*Math.sin(t*23+phase)+3*Math.sin(t*38+phase);
-    const liveTip=tip+flicker,h=(height*kick+(reduced?0:8*Math.sin(t*13+phase)))*rise;
-    const rail=this.chargeRail,outerX=this.chargeOuterX,outerY=this.chargeOuterY,innerY=this.chargeInnerY;
-    const curve=Phaser.Math.Interpolation.CatmullRom;
-    rail[0]=foot+width;rail[1]=rail[0];rail[2]=foot*.87+width;rail[3]=liveTip-3;rail[4]=liveTip;
-    layer.fillStyle(color,alpha).beginPath().moveTo(dir*rail[0],0);
-    for(let i=1;i<=steps;i++){
-      outerX[i]=dir*curve(rail,i/steps);
-      layer.lineTo(outerX[i],h*outerY[i]);
-    }
-    rail[0]=foot-width*.65;rail[1]=foot-width*.58;rail[2]=foot*.64-width*.42;rail[3]=liveTip-12;
-    for(let i=steps-1;i>=0;i--)layer.lineTo(dir*curve(rail,i/steps),h*innerY[i]);
-    layer.closePath().fillPath();
-    if(!reduced){
-      layer.lineStyle(1.2,0xe7cfff,alpha*.70).beginPath().moveTo(outerX[2],h*outerY[2]);
-      for(let i=3;i<steps;i++)layer.lineTo(outerX[i],h*outerY[i]);
-      layer.strokePath();
-    }
+  /* 氣焰：重用同一批火舌貼圖。每道有自己的速度與編號，從腳底生起、拉長、往中間收攏、在頭頂散掉後換一道新的。
+     前 16 道是外圈深紫，中 12 道亮紫，再來 5 道淡金貼身，最後 5 道在人像前面蓋過衣襬。 */
+  placeChargeFlames(x,y,height,power,t){
+    const reduced=this.fxReduced;
+    this.chargeFlames.forEach((flame,i)=>{
+      const layer=i<16?0:i<28?1:i<33?2:3;
+      const run=t*([1.5,1.9,2.2,1.4][layer]+i%4*.17)+this.chargeRand(i+900),p=run%1,id=Math.floor(run)*41+i;
+      const r=n=>this.chargeRand(id*7+n),jitter=reduced?.5:this.chargeRand(Math.floor(t*20)*29+i);
+      const dir=i%2?1:-1,spread=[30+38*r(1),4+46*r(1),4+36*r(1),8+38*r(1)][layer];
+      const edge=spread/64,grow=Math.sin(Math.PI*Math.min(1,p*.92+.08));
+      const sway=reduced?0:4*Math.sin(t*12+i*1.7)*p;
+      const tall=height*[.98,.96,.8,.34][layer]*(1.12-.42*edge)*(.8+.4*r(2));
+      flame.setPosition(x+dir*spread*(1-.62*p*p)+sway,y-p*height*[.34,.36,.36,.42][layer]*(1.15-.5*edge))
+        .setDisplaySize([66,54,38,22][layer]*(.8+.4*r(3))*(1-.4*p),tall*(.35+.65*grow)*(.86+.28*jitter))
+        .setRotation(dir*(.13*edge-.2*p*edge)+(reduced?0:.05*Math.sin(t*9+i)))
+        .setFlipX(r(4)<.5).setAlpha(power*[.72,.46,.46,.36][layer]*Math.min(1,p*8)*Math.min(1,(1-p)*2.2)).setVisible(true);
+    });
   }
   updateChargeText(d,time,gain){
     d.manaGain=(d.manaGain||0)+gain;
@@ -3666,7 +3634,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const moving=Math.abs(h.body.velocity.x)>24;
     const charge=this.dash?.hold==="charge";
     const age=charge?time-this.dash.startedAt:0;
-    const breathe=charge?(this.fxReduced?0:Math.sin(age/190)*.015*Math.min(1,age/120)):
+    const breathe=charge?(this.fxReduced?0:Math.sin(age/95)*.014*Math.min(1,age/120)):
       stillImage&&!this.dead?(moving?Math.sin(time/78)*.01:Math.sin(time/520)*.006):0;
     const squash=human&&!this.dead?Math.max(0,(this.landSquashUntil-time)/110)*.025:0;
     const stretch=human&&!this.dead&&!this.fxReduced?Math.max(0,(this.jumpStretchUntil-time)/70)*.05:0;

@@ -180,3 +180,47 @@ test('v49 近戰命中窗不早於揮出：窗口開始時武器端已在身前�
     }
   }
 });
+
+test('v49 法師聚氣：氣焰持續竄動（減少動態效果時仍緩慢上升），整片明暗每秒不超過 3 次，放開後全部消失', { timeout: 90000 }, async t => {
+  const p = await openHero(t, 'appraiser', '女版');
+  const run = reduced => p.evaluate(reduced => {
+    const { s, step } = v49, W = 200, H = 230;
+    const q = document.createElement('canvas'); q.width = W; q.height = H;
+    const ctx = q.getContext('2d', { willReadFrequently: true });
+    const linear = Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+    s.fxReduced = reduced; s.mana = 0;
+    BattleInput.dash = true; BattleInput.dashTap = 1; step(20);
+    const hold = s.dash?.hold, light = [], moved = [];
+    let prev = null;
+    for (let i = 0; i < 180; i++) {
+      s.mana = 20; step();
+      ctx.drawImage(phaserGame.canvas, s.hero.x - s.cameras.main.worldView.x - W / 2, 310, W, H, 0, 0, W, H);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      let sum = 0;
+      for (let k = 0; k < d.length; k += 4) sum += .2126 * linear[d[k]] + .7152 * linear[d[k + 1]] + .0722 * linear[d[k + 2]];
+      light.push(sum / (W * H));
+      if (i % 4 === 0) {
+        if (prev) { let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - prev[k]) + Math.abs(d[k + 1] - prev[k + 1]) + Math.abs(d[k + 2] - prev[k + 2]) > 45) n++; moved.push(100 * n / (W * H)); }
+        prev = d;
+      }
+    }
+    BattleInput.dash = false; step(30);
+    const left = s.chargeFlames.filter(f => f.visible).length;
+    // 強閃＝整片相對亮度先升後降（或反之）各達 0.1；記下每次轉折的時間
+    let low = light[0], high = light[0], dir = 0; const turns = [];
+    light.forEach((v, i) => {
+      low = Math.min(low, v); high = Math.max(high, v);
+      if (dir <= 0 && v - low >= .1) { dir = 1; turns.push(i); high = v; }
+      else if (dir >= 0 && high - v >= .1) { dir = -1; turns.push(i); low = v; }
+    });
+    const worst = Math.max(0, ...turns.map(a => turns.filter(b => b >= a && b < a + 60).length)) / 2;
+    return { hold, left, worst, min: Math.min(...moved), mean: moved.reduce((a, b) => a + b, 0) / moved.length, range: Math.max(...light) - Math.min(...light) };
+  }, reduced);
+  const live = await run(false), calm = await run(true);
+  t.diagnostic(JSON.stringify({ live, calm }));
+  assert.equal(live.hold, 'charge');
+  assert.ok(live.min > 15 && live.mean > 22, '氣焰每 67ms 都要明顯變化：' + JSON.stringify(live));
+  assert.ok(live.worst <= 3 && calm.worst <= 1, '整片強閃每秒不得超過 3 次：' + live.worst);
+  assert.ok(calm.mean > 1.5 && calm.mean < live.mean * .6, '減少動態效果時只緩慢流動：' + JSON.stringify(calm));
+  assert.equal(live.left + calm.left, 0, '放開後火舌要收掉');
+});
