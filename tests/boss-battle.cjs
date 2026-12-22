@@ -636,8 +636,11 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   assert.deepEqual(await formal(page), { boss: 20, stages: [0] });
   await page.evaluate(() => { T.wake(); returnBossToBoard(); bossUndoSubmit(); });
   assert.deepEqual(await formal(page), { boss: 70, stages: [0] });
+  await page.evaluate(() => { const real = setMsg; window.said = []; window.setMsg = text => { window.said.push(text); real(text); }; });
   assert.deepEqual(await page.evaluate(() => [completeBossStage(0, '重複'), completeBossStage(1, '黑板二'),
     completeBossStage(2, '黑板三'), S.boss, S.bossShardGranted, S.moonShards]), [false, true, true, 0, true, 3]);
+  assert.equal(await page.evaluate(() => window.said.filter(x => x.includes('取得月光碎片 ×3（擊退序章 Boss）')).length), 1,
+    '黑板完成的碎片提示維持原樣');
   assert.ok(await page.locator('#btnBossBattle').isDisabled());
   await page.evaluate(() => closeTools());
 
@@ -1529,7 +1532,9 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
   const { page, errors } = await open(t);
   for (const [index, [job, gender]] of ROSTER.entries()) {
     await start(page, job, gender);
-    await page.evaluate(() => { S.boss = 100; S.bossStages = []; S.moonShards = 0; S.bossShardGranted = false; save(); });
+    await page.evaluate(() => { S.boss = 100; S.bossStages = []; S.moonShards = 0; S.bossShardGranted = false; save();
+      if (!window.said) { const real = setMsg; window.said = []; window.setMsg = text => { window.said.push(text); real(text); }; }
+      window.said.length = 0; });
     await enterBoss(page);
     for (const [stage, hp] of [[0, 70], [1, 40], [2, 0]]) {
       const state = await page.evaluate(async real => {
@@ -1558,7 +1563,10 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
     }
     const end = await page.evaluate(() => ({ text: $('bfText').textContent, confirm: $('bfConfirm').hidden,
       board: T.f.boardTitle.text, lamps: T.f.lamps.map(l => l.t.style.color),
-      again: [0, 1, 2].map(i => completeBossStage(i, '重複')), shards: S.moonShards }));
+      again: [0, 1, 2].map(i => completeBossStage(i, '重複')), shards: S.moonShards,
+      toasts: window.said.filter(x => x.includes('取得月光碎片')) }));
+    assert.match(end.text, /取得月光碎片 ×3，目前 3 枚/, '碎片寫在結算面板');
+    assert.deepEqual(end.toasts, [], '戰鬥中不另外跳出');
     for (const lesson of (await bankOf(page)).lessons) assert.ok(end.text.includes(lesson), '收尾列出學到的三件事');
     assert.deepEqual([end.confirm, end.board, end.again, end.shards], [true, '恢復連線！', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#3d2410', '#3d2410', '#3d2410'], '三燈全亮');
@@ -1630,6 +1638,7 @@ test('診斷題整組送出才判定：任一樣錯就換變體重洗、連錯�
     assert.notEqual(r.next, r.variant, '換變體');
   }
   assert.deepEqual(run.map(r => r.wrong.hint > 0), [false, true, true, true]);
+  assert.deepEqual(run.map(r => r.wrong.hint), [0, 2, 3, 3], '第二次錯開兩句，第三次全開');
   assert.equal(new Set(run.map(r => r.variant)).size, 4, '四個變體出完才重複');
   /* 送出前重選：回到答案卡，同一題 */
   const reset = await page.evaluate(async () => {
@@ -1901,21 +1910,39 @@ test('第三階段兩招混用：順序不固定、同一招最多連兩次，�
   assert.deepEqual(errors, []);
 });
 
-for (const [width, height] of [[740, 360], [667, 375]]) {
-  test(`${width}×${height}：每一題每種答錯加三段提示，橫幅都裝得下且不蓋卡片`, { timeout: 300000 }, async t => {
-    const { page, errors } = await open(t, { viewport: { width, height }, touch: true });
+for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280, 720, false]]) {
+  test(`${width}×${height}：每一題每種答錯、有沒有提示，「繼續」鈕都完整可點，橫幅裝得下且不蓋卡片`, { timeout: 300000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch });
     await start(page);
     await enterBoss(page);
     await page.evaluate(() => T.toAnswer());
-    const run = await page.evaluate(level => {
-  const f = T.f, B = window.LessonEngine.BOSS_BANK, el = document.querySelector('#bossUi'), worst = {};
+    const run = await page.evaluate(levels => {
+  const f = T.f, B = window.LessonEngine.BOSS_BANK, el = document.querySelector('#bossUi'), worst = {}, bad = [];
   let count = 0;
+  /* 「繼續」鈕整顆落在橫幅可視範圍與畫面內、點得到它，橫幅不必捲動，也不壓到卡片 */
   const measure = tag => {
-    f.hintLevel = level; f.shown = null; f.render();
-    count++;
-    const over = el.scrollHeight - el.clientHeight;
-    const key = tag.split(' ')[0];
-    if (!worst[key] || over > worst[key].over) worst[key] = { over, h: el.clientHeight, tag };
+    for (const level of levels) {
+      f.hintLevel = level; f.shown = null; f.render();
+      el.scrollTop = 0;
+      count++;
+      const over = el.scrollHeight - el.clientHeight;
+      const key = tag.split(' ')[0] + ' ' + level;
+      if (!worst[key] || over > worst[key].over) worst[key] = { over, h: el.clientHeight, tag };
+      const btn = $('bfConfirm'), r = btn.getBoundingClientRect(), u = el.getBoundingClientRect();
+      const why = [];
+      if (btn.hidden || r.height < 30) why.push('沒有按鈕 ' + r.height);
+      if (r.top < u.top || r.bottom > u.top + el.clientTop + el.clientHeight + .5 || r.bottom > innerHeight
+        || r.left < u.left || r.right > u.right) why.push('按鈕超出橫幅 ' + Math.round(r.bottom - u.bottom));
+      for (const [x, y] of [[.5, .5], [.1, .15], [.9, .85]]) {
+        if (document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) !== btn) { why.push('按鈕被擋 ' + x); break; }
+      }
+      const view = battleScene.scale.canvasBounds;
+      if (u.bottom > view.top + (BOSS_RULE.cardY - BOSS_RULE.cardH / 2) * view.height / 540) why.push('橫幅壓到卡片');
+      if (!$('bfOptions').hidden) why.push('答錯時選項全文沒收起');
+      if (!$('bfText').getClientRects().length || !$('bfText').textContent.trim()) why.push('題目不見了');
+      if (level && $('bfHintOut').textContent.split('　／　').length !== level) why.push('提示句數不對');
+      if (why.length) bad.push(tag + ' 提示' + level + '：' + why.join('、'));
+    }
   };
   const reset = stage => { f.resetStage(stage); f.after = null; f.removeCards(); };
   for (const [index, q] of B.diagnosis.questions.entries()) for (const v of q.variants)
@@ -1944,10 +1971,12 @@ for (const [width, height] of [[740, 360], [667, 375]]) {
       f.syncSteps(); f.submitOrder(); measure('seq' + stage + ' ' + i + wrong);
     }
   }
-  return { count, worst };
-}, 3);
-    assert.ok(run.count > 100, String(run.count));
+  return { count, worst, bad };
+}, [0, 1, 2, 3]);
+    assert.ok(run.count > 300, String(run.count));
     for (const [key, v] of Object.entries(run.worst)) assert.ok(v.over <= 0, key + ' ' + JSON.stringify(v));
+    assert.deepEqual(run.bad.slice(0, 8), [], '共 ' + run.bad.length);
+    if (width < 900) {
     const gap = await page.evaluate(() => {
       const view = battleScene.scale.canvasBounds;
       const top = view.top + (BOSS_RULE.cardY - BOSS_RULE.cardH / 2) * view.height / 540;
@@ -1955,6 +1984,100 @@ for (const [width, height] of [[740, 360], [667, 375]]) {
       return top - ($('bossUi').getBoundingClientRect().top + max);
     });
     assert.ok(gap >= 0, '橫幅撐到最高也不壓到卡片 ' + gap);
+    }
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('連錯兩次開兩句、第三次全開：第一階段排序與第三階段組磚一致', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await enterBoss(page);
+  await page.evaluate(() => T.toAnswer());
+  const levels = await page.evaluate(() => {
+    const f = T.f, B = window.LessonEngine.BOSS_BANK;
+    return [[0, B.order.steps], [2, B.html.bricks]].map(([stage, labels]) => {
+      f.resetStage(stage); f.after = null; f.removeCards(); f.phase = 'answer'; f.dealSteps();
+      return [0, 1, 2].map(() => {
+        const answer = stage ? B.html.answer : B.order.steps;
+        const rest = labels.filter(x => !f.picked.includes(x));
+        const next = rest.find(x => x !== answer[f.picked.length]);
+        f.picked = [...f.picked, next, ...rest.filter(x => x !== next)].slice(0, answer.length);
+        f.syncSteps(); f.submitOrder();
+        const shown = f.hintLevel ? f.hintText().split('　／　').length : 0;
+        f.lockUntil = 0; f.confirm();
+        return shown;
+      });
+    });
+  });
+  assert.deepEqual(levels, [[0, 2, 3], [0, 2, 3]]);
+  assert.deepEqual(errors, []);
+});
+
+for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280, 720, false]]) {
+  test(`${width}×${height}：破盾說明只在標點後換行；預覽裡的粗體筆畫明顯較粗並掛標籤`, { timeout: 300000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch });
+    await start(page);
+    await enterBoss(page);
+    for (const stage of [0, 1, 2]) {
+      const lines = await page.evaluate(stage => {
+        const f = T.f; f.resetStage(stage); f.phase = 'break'; f.shown = null; f.render();
+        const node = $('bfText').firstChild, range = document.createRange(), out = [''];
+        let top = null;
+        for (let i = 0; i < node.length; i++) {
+          range.setStart(node, i); range.setEnd(node, i + 1);
+          const r = range.getClientRects()[0];
+          if (r && top !== null && r.top > top + 4) out.push('');
+          if (r) top = r.top;
+          out[out.length - 1] += node.data[i];
+        }
+        return out;
+      }, stage);
+      for (const line of lines.slice(0, -1)) assert.match(line.trimEnd(), /[！；，。、：？]$/, `階段 ${stage + 1} 斷在詞中：${lines.join(' / ')}`);
+      assert.ok(lines.join('').includes('紅色急件'));
+    }
+    await page.evaluate(() => T.toAnswer());
+    /* 取某段文字的實際像素，數深色筆畫點（避開外框上下緣） */
+    const ink = async (code, word) => {
+      const clip = await page.evaluate(async ([code, word]) => {
+        const f = T.f; f.resetStage(2); f.after = null; f.removeCards();
+        f.question = Object.assign({}, window.LessonEngine.BOSS_BANK.html.followups.find(q => q.id === 'p3-fix-bold'), { code });
+        f.phase = 'followup'; f.shown = null; f.render();
+        await document.fonts.ready;
+        const walker = document.createTreeWalker($('bfPage'), NodeFilter.SHOW_TEXT);
+        for (let n; (n = walker.nextNode());) {
+          const i = n.data.indexOf(word);
+          if (i < 0) continue;
+          const range = document.createRange(); range.setStart(n, i); range.setEnd(n, i + word.length);
+          const r = range.getBoundingClientRect();
+          return { x: r.left + 1, y: r.top + 3, width: r.width - 2, height: r.height - 6 };
+        }
+      }, [code, word]);
+      const data = 'data:image/png;base64,' + (await page.screenshot({ clip })).toString('base64');
+      return page.evaluate(async src => {
+        const img = new Image(); img.src = src; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let dark = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 < 140) dark++;
+        return dark / (d.length / 4);
+      }, data);
+    };
+    const q = await page.evaluate(() => window.LessonEngine.BOSS_BANK.html.followups.find(q => q.id === 'p3-fix-bold'));
+    for (const word of ['停課', '請留在家']) {
+      const bold = await ink(q.code, word), plain = await ink('<p>明天停課</p><p>請留在家</p>', word);
+      assert.ok(plain > .05 && bold >= plain * 1.4, `${word} 粗 ${bold.toFixed(3)}／一般 ${plain.toFixed(3)}`);
+    }
+    /* 修好前後看得出差別：第二行不再是粗體、也沒有「粗體」標籤 */
+    assert.ok(await ink(q.code, '請留在家') >= await ink(q.fixed, '請留在家') * 1.4);
+    const tags = code => page.evaluate(code => {
+      const box = $('bfPage'); window.LessonEngine.renderSafeDom(code, box);
+      return [...box.querySelectorAll('b')].map(b => [b.textContent, getComputedStyle(b, '::before').content,
+        parseFloat(getComputedStyle(b, '::before').fontSize)]);
+    }, code);
+    assert.deepEqual(await tags(q.code), [['停課', '"粗體"', 14], ['請留在家', '"粗體"', 14]]);
+    assert.deepEqual(await tags(q.fixed), [['停課', '"粗體"', 14]]);
     assert.deepEqual(errors, []);
   });
 }

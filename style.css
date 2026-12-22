@@ -2313,6 +2313,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi button{margin:0;min-height:36px;padding:3px 10px;font-size:14px;border-radius:8px}
 #bossUi p{margin:4px 0 0;font-size:15px;text-wrap:balance}
 #bossUi #bfText,#bossUi #bfFeedback{white-space:pre-line}
+#bossUi:not(.is-wide):not(.is-over) #bfText{word-break:keep-all;overflow-wrap:anywhere} /* 破盾說明只在標點後換行 */
 /* 第三階段的公告板預覽：框線標出大標題與段落，沒收尾的標籤看得出包住了什麼。 */
 #bossUi .bf-preview{display:flex;gap:6px;margin:4px 0 0;text-align:left}
 #bossUi .bf-preview code{flex:1 1 44%;min-width:0;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.45);color:#d9ecff;
@@ -2326,6 +2327,11 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi .bf-page h1::before,#bossUi .bf-page h2::before,#bossUi .bf-page p::before{font-size:14px;font-weight:400;margin-right:6px}
 #bossUi .bf-page h1::before,#bossUi .bf-page h2::before{content:"大標題";color:#8f4a0e}
 #bossUi .bf-page p::before{content:"段落";color:#2b5394}
+/* 明體的中文常沒有粗體字型：換黑體、細描邊加寬筆畫，再掛標籤，粗體停在哪裡一眼看得出。 */
+#bossUi .bf-page b,#bossUi .bf-page strong{font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+ font-weight:900;-webkit-text-stroke:.4px currentColor;letter-spacing:.5px;background:rgba(122,59,143,.16);padding:0 3px}
+#bossUi .bf-page b::before,#bossUi .bf-page strong::before{content:"粗體";font-size:14px;font-weight:400;
+ color:#7a3b8f;margin-right:4px;-webkit-text-stroke:0}
 #bossUi ol,#bossUi ul{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 #bossUi #bfSlots li{min-width:104px;padding:2px 6px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
 #bossUi #bfRemain,#bossUi #bfPraise{margin-top:2px;font-size:14px;color:#cfe4ff}
@@ -2335,7 +2341,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi #bfOptions b{color:#f3d27a}
 #bossUi #bfFeedback{padding:4px 8px;border-radius:8px;background:rgba(68,42,16,.94);border:1px solid #f0a850;color:#ffebd0}
 #bossUi #bfHintOut{color:#ffe694;font-size:14px}
-#bossUi #bfConfirm{margin-top:5px;min-height:40px;padding:4px 20px;font-size:15px}
+#bossUi #bfConfirm{position:sticky;bottom:0;margin-top:5px;min-height:40px;padding:4px 20px;font-size:15px}
 #bossUi #bfConfirm:disabled{opacity:.55}
 /* 完成畫面：先讀說明，按鈕放最後。 */
 #bossUi.is-over{top:22%;display:flex;flex-direction:column;align-items:center}
@@ -2364,17 +2370,22 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi ol,#bossUi ul{margin-top:3px;gap:3px}
  #bossUi #bfSlots li{min-width:92px}
  #bossUi #bfConfirm{min-height:34px;margin-top:3px}
- /* 矮螢幕讀錯因＋提示時先收起選項，換回作答就再出現，橫幅不用捲動 */
- #bossUi.is-crowded #bfOptions{display:none}
- /* 公告板預覽在矮螢幕縮排版；答錯時讓位給錯因：題幹收起，仍放不下時程式碼與畫面照舊可看 */
+ /* 公告板預覽在矮螢幕縮排版 */
  #bossUi.is-wide{max-height:64%}
  #bossUi .bf-preview{margin-top:2px}
  #bossUi .bf-preview code{padding:2px 6px;line-height:1.25}
  #bossUi .bf-page{padding:0 6px;line-height:1.1;border-width:2px;font-size:14px}
  #bossUi .bf-page h1,#bossUi .bf-page h2,#bossUi .bf-page p{margin:1px 0}
  #bossUi .bf-page h1,#bossUi .bf-page h2{font-size:1.3em}
- #bossUi.is-crowded.has-preview #bfText{display:none}
  #bossUi.has-preview #bfFeedback,#bossUi.has-preview #bfHintOut{margin-top:2px;line-height:1.25}
+ /* 錯因＋提示同時出現：提示取代次要內容（選項全文已在答錯時收起），再收一點留白，題目與按鈕不讓 */
+ #bossUi.is-crowded{padding-top:2px;padding-bottom:2px}
+ #bossUi.is-crowded #bfFeedback{padding-top:1px;padding-bottom:1px;line-height:1.25}
+ #bossUi.is-crowded #bfHintOut{line-height:1.2;margin-top:1px}
+ #bossUi.is-crowded #bfConfirm{min-height:32px;margin-top:2px}
+ #bossUi.is-crowded #bfText,#bossUi.is-crowded .bf-preview{margin-top:0}
+ #bossUi.is-crowded .bf-head button{min-height:28px}
+ #bossUi.is-crowded .bf-page h1,#bossUi.is-crowded .bf-page h2{font-size:1.2em}
 }
 /* 破盾橫幅讓開左上角血條：電腦寬螢幕的血條右緣約 354px，其餘約 250px。 */
 @media(min-height:521px) and (orientation:landscape){

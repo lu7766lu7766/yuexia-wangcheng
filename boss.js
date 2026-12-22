@@ -584,7 +584,7 @@ class BossFight{
   }
   lock(reason,after){
     this.streak++;
-    if(this.streak>=2)this.hintLevel=Math.min(3,Math.max(this.hintLevel,this.streak-1));
+    if(this.streak>=2)this.hintLevel=Math.min(3,Math.max(this.hintLevel,this.streak)); /* 第二次錯開兩句，第三次全開 */
     this.phase="wrong";this.after=after;this.feedback=reason;this.drawCapsule(null);
     this.lockUntil=this.s.time.now+BOSS_RULE.readLock;
   }
@@ -704,7 +704,10 @@ class BossFight{
     const s=this.s,b=this.boss,stage=this.stage;
     const why=this.question.options.find(o=>o.ok).why;
     this.phase="heavy";this.removeCards();this.drawCapsule(null);this.feedback="答對了！"+why;
-    completeBossStage(stage,BOSS_STAGE.why[stage]);
+    const before=S.moonShards||0;
+    completeBossStage(stage,BOSS_STAGE.why[stage],true);
+    const got=(S.moonShards||0)-before; /* 碎片獎勵寫進結算面板，戰鬥中不另外跳字 */
+    this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
     this.lightBoard();
     b.anims.timeScale=1;b.clearTint();this.pose("kneel");
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);
@@ -773,13 +776,13 @@ class BossFight{
     const lessons=this.bank.lessons.map((t,i)=>"①②③"[i]+" "+t).join("\n");
     if(this.userPaused)return {title:"已暫停",status:hp,text:"按「繼續」回到戰場。"};
     if(this.phase==="break")return {title:"第"+num[this.stage]+"階段 · 破盾",status:hp+"　護盾 "+this.shield+"/"+BOSS_RULE.shield,
-      text:(this.stage===2?"兩招混著來，看清楚是信還是紅光！":"打掉護盾！")+"信件可打碎回 MP；紅色急件貼地飛，跳起來躲或跳起來打；整排紅光就跳開或上平台。"};
+      text:(this.stage===2?"兩招混著來，看清楚是信還是紅光！":"打掉護盾！")+"信件可打碎回\u00a0MP；紅色急件貼地飛，跳起來躲或跳起來打；整排紅光就跳開或上平台。"};
     if(this.phase==="shatter")return {title:"護盾破裂",status:hp,text:"信使停下來了，接下來是安全答題。"};
     if(this.phase==="board")return {title:"封印完成！",status:hp,text:"本班已完成封印。\n"+lessons};
     if(this.phase==="heavy")return {title:"重創！",status:hp,text:this.feedback};
     if(this.phase==="done"){
       const next=this.nextStage();
-      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons};
+      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")};
       return {title:"第"+num[this.stage]+"階段完成！",status:hp,text:"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }
@@ -796,7 +799,8 @@ class BossFight{
   orderView(){
     const full=this.picked.length===this.bank.order.steps.length;
     return {title:"安全答題（不會受傷）",
-      text:full?"六格滿了：打「送出」檢查，或打「重排」重來。"
+      text:this.phase==="wrong"?this.bank.premise /* 答錯時只留題目，讓錯因和按鈕放得下 */
+        :full?"六格滿了：打「送出」檢查，或打「重排」重來。"
         :this.bank.premise+"\n排好「輸入網址→看到畫面」，走到卡片旁按攻擊（金框是目標）。",
       slots:this.bank.order.steps.map((_,i)=>this.picked[i]||""),
       remain:this.phase==="answer"&&!full?this.remaining("剩餘步驟："):""};
@@ -808,13 +812,13 @@ class BossFight{
       text:d.variant.text+(wrong?"":"\n"+(chosen?"打「送出」檢查，或打「重選」。":d.answer?"再打一張「原因」卡。":"先打「答案」卡，再打「原因」卡。")),
       slots:[slot("答案",d.answer),slot("原因",d.reason)],
       options:chosen?null:(d.answer?d.reasons:d.answers).map(o=>({card:o.card,text:o.text})),
-      praise:this.praise};
+      praise:wrong?"":this.praise};
   }
   buildView(){
     const html=this.bank.html,need=html.answer.length,wrong=this.phase==="wrong";
     const shown=wrong?this.submitted:this.picked,full=this.picked.length===need;
     return {title:"HTML 封印（不會受傷）",
-      text:wrong?"":full?"打「送出」檢查，或打「重排」重來。":"大標題「雲城公告」在上，段落「恢復連線」在下。依序打 4 塊磚（有 2 塊陷阱）。",
+      text:wrong?"大標題「雲城公告」在上，段落「恢復連線」在下。":full?"打「送出」檢查，或打「重排」重來。":"大標題「雲城公告」在上，段落「恢復連線」在下。依序打 4 塊磚（有 2 塊陷阱）。",
       preview:{code:shown.concat(Array(need-shown.length).fill("□")).join("　"),html:shown.join("")},
       remain:this.phase==="answer"&&!full?this.remaining("剩下的磚："):""};
   }
@@ -823,7 +827,7 @@ class BossFight{
     return {title:this.stage===2?"修好它（不會受傷）":"情境追問（不會受傷）",
       text:this.stage===0?this.bank.premise+"\n"+q.text:q.text,
       preview:q.code?{code:q.code,html:q.code}:null,
-      options:q.options.map(o=>({card:o.card,text:o.text})),
+      options:this.phase==="wrong"?null:q.options.map(o=>({card:o.card,text:o.text})), /* 選項全文在答錯時收起 */
       praise:this.phase==="followup"?this.praise:""};
   }
   render(){
