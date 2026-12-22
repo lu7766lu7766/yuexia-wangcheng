@@ -1689,8 +1689,8 @@ updateSkillUI();
     const ay=Math.abs(rawY)<.18?0:rawY;
     BattleInput.axisX=ax;BattleInput.axisY=ay;
     BattleInput.left=ax<-.05;BattleInput.right=ax>.05;
-    // 以原始方向判斷上推角度，水平快啟曲線只控制移動速度。
-    if(doorArmed&&ay<-.60&&Math.abs(ay)>1.2*magnitude&&keyGameActive()){
+    // 以原始方向判斷上推角度（收窄至約 ±29°），水平快啟曲線只控制移動速度。
+    if(doorArmed&&ay<-.60&&Math.abs(ay)>1.8*Math.abs(rawX)&&keyGameActive()){
       const door=battleScene.doorInRange();
       if(door&&battleScene.form!=="蝙蝠"&&roomUnlock(door.id).open){
         doorArmed=false;tryEnterDoor();
@@ -1702,6 +1702,11 @@ updateSkillUI();
     if(e.pointerId===pid){e.preventDefault();release()}}));
   zone.addEventListener("contextmenu",e=>e.preventDefault());
 })();
+/* 雙指按住搖桿時，第二指點擊 DOM 按鈕只會發 pointerup 而不會發 click，這裡補觸發避免靜默失效。 */
+[["doorEntry",tryEnterDoor],["skipPractice",skipPractice]].forEach(([id,fn])=>{
+  const el=$(id);if(!el)return;
+  el.addEventListener("pointerup",e=>{if(!e.isPrimary){e.preventDefault();fn()}});
+});
 
 /* ===== v40 鍵盤事件派發：全域 keydown/keyup → KeyInput 狀態＋場景動作（鍵位來自設定） ===== */
 const KeyCapture={slot:null};
@@ -3016,6 +3021,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     }
     this.spawnCorridorMobs();
+    if(this.hero)this.invulnUntil=Math.max(this.invulnUntil||0,this.time.now+1500);
     this.tutMsg();updateSkillUI();
     setMsg((skipped?"已略過練習！":"練習完成！")+"沿長廊往右，靠近房門即可進入。");
   }
@@ -3034,12 +3040,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       "練習戰鬥 2/5：按 "+KeyInput.first("jump")+" 跳躍",
       "練習戰鬥 3/5：按 "+KeyInput.first("attack")+" 攻擊，或按 "+KeyInput.first("magic")+" 試試魔法",
       "練習戰鬥 4/5：按 "+KeyInput.first("wolf")+" 變狼，"+wolfTip,
-      "練習戰鬥 5/5：打倒骷髏！"+KeyInput.first("skill")+" "+skillTip+"／"+KeyInput.first("magic")+" "+MAGIC[this.cfg.jobKey].name]
+      "練習戰鬥 5/5：打倒石像鬼！"+KeyInput.first("skill")+" "+skillTip+"／"+KeyInput.first("magic")+" "+MAGIC[this.cfg.jobKey].name]
      :["練習戰鬥 1/5：推動左下搖桿移動",
       "練習戰鬥 2/5：按「跳躍」鍵跳",
       "練習戰鬥 3/5：按「攻擊」或「魔法」",
       "練習戰鬥 4/5：按「狼」衝刺，"+wolfTip,
-      "練習戰鬥 5/5：打倒骷髏！"+skillTip+"，或試試「"+MAGIC[this.cfg.jobKey].name+"」"];
+      "練習戰鬥 5/5：打倒石像鬼！"+skillTip+"，或試試「"+MAGIC[this.cfg.jobKey].name+"」"];
     el.textContent=steps[Math.min(this.tutStep,4)];
   }
   tutAdvance(step){if(this.practicing&&this.tutStep===step){this.tutStep++;this.tutMsg()}}
@@ -5652,7 +5658,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 落地偵測：空中→著地 → 落地幀+塵土（平台/地面皆以 body.bottom 為準） */
     const floorNow=this.hero.body.blocked.down||this.hero.body.touching.down;
     if(!this.fxWasFloor&&floorNow){
-      const hard=this.hero.body.bottom-this.fallPeakY>220;
+      const hard=this.hero.body.bottom-this.fallPeakY>220&&this.fxPrevVy>640;
       this.landUntil=time+150;this.jumpPhase="land";
       const inBridgeGap=this.hero.x>DEMO.bridgeGap[0]+4&&this.hero.x<DEMO.bridgeGap[1]-4;
       if(!this.dead&&this.form!=="霧"&&!inBridgeGap&&time>=(this.suppressLandUntil||0)&&this.fxPrevVy>185)

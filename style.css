@@ -2075,10 +2075,20 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 
 #doorEntry,#skipPractice{
  position:absolute;left:50%;translate:-50% 0;z-index:8;margin:0;
- max-width:min(90vw,32rem);touch-action:manipulation
+ max-width:min(90vw,28rem);touch-action:manipulation;border-radius:999px
 }
-#doorEntry{top:43%;min-height:56px;padding:8px 20px;font-size:clamp(16px,2.5vw,22px)}
-#skipPractice{bottom:max(38px,env(safe-area-inset-bottom));min-height:38px}
+#scr-game #doorEntry{
+ top:35%;min-height:56px;padding:8px 24px;font-size:clamp(15px,2.2vw,18px);font-weight:800;
+ background:linear-gradient(180deg,rgba(32,26,74,.94),rgba(14,12,38,.94));
+ border:2px solid var(--gold2);color:#fff6da;letter-spacing:.03em;
+ box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 16px rgba(243,210,122,.28)
+}
+#scr-game #doorEntry:hover,#scr-game #doorEntry:focus-visible{filter:brightness(1.12);box-shadow:0 8px 24px rgba(0,0,0,.6),0 0 22px rgba(243,210,122,.45)}
+#skipPractice{
+ top:calc(92px + env(safe-area-inset-top));bottom:auto;min-height:32px;padding:3px 14px;
+ font-size:13px;background:rgba(16,20,52,.86);border:1px solid rgba(243,210,122,.5);color:var(--gold2)
+}
+body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-top))}
 #doorEntry[hidden],#skipPractice[hidden],body.layout-editing #doorEntry,body.layout-editing #skipPractice,
 #courseMsg:empty,#bossMapStatus:empty{display:none}
 #courseMsg,#bossMapStatus{color:var(--gold2);text-align:center;margin:0}
