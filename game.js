@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="45";
+const GAME_VERSION="46";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1293,18 +1293,19 @@ const WEAPONS={
   {dur:540,startup:185,span:380,range:360,dmg:1.6,lunge:0,knock:260,proj:true,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
-const ORB_SETTLE_MS=50; /* 法球離開晶石後，沿短斜線落到原本能打中地面敵人的高度。 */
+/* 法球主球全程維持出手瞬間晶石的高度，水平直飛（沒有杖尖資料的舊圖維持原本高度）。 */
 function weaponAttackShape(hit,time){
   const {kind,start,lift,rx,ry}=hit.profile;
   const progress=Math.max(0,Math.min(1,(time-hit.hitStart)/(hit.hitEnd-hit.hitStart)));
   const end=hit.range-rx;
   const travel=start+(end-start)*progress;
   const x=hit.originX+hit.face*travel;
-  const descent=Math.max(0,1-(time-hit.hitStart)/ORB_SETTLE_MS);
   return {kind,progress,rx,ry,face:hit.face,
     x:hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx),
-    y:hit.originY-lift-((hit.tipLift??lift)-lift)*descent};
+    y:hit.originY-(hit.tipLift??lift)};
 }
+/* 低位判定：與主球同 x、同半徑，固定在打得到地面敵人與燭台的高度（沒有杖尖資料時兩者重合）。 */
+function weaponAttackLowShape(hit,shape){return {...shape,y:hit.originY-hit.profile.lift}}
 /* 在目標的相對座標把橢圓縮放成單位圓。線段碰矩形、端點或角點相距一半徑都算接觸。 */
 function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
   const {left,top,right,bottom}=bounds,{rx,ry}=to;
@@ -5176,28 +5177,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           hit.launched=true;
         }
         this.setAttackBarrier(hit);
-        const samples=[fromTime,toTime];
-        if(hit.tipLift!==undefined){
-          const settle=hit.hitStart+ORB_SETTLE_MS;
-          if(settle>fromTime&&settle<toTime)samples.splice(1,0,settle);
-          if(hit.stopX!==undefined){
-            const {start,rx}=hit.profile,travel=hit.range-rx-start;
-            const wall=((hit.stopX-hit.originX)*hit.face-rx-start)/travel;
-            const clip=hit.hitStart+(hit.hitEnd-hit.hitStart)*wall;
-            if(clip>fromTime&&clip<Math.min(settle,toTime)){
-              samples.splice(1,0,clip);
-            }
-          }
-        }
-        const shapes=samples.map(t=>weaponAttackShape(hit,t)),ends=shapes.slice(1),to=shapes.at(-1);
-        const fractions=samples.map(t=>span>0?(t-sampleStart)/span:1);
-        let closeFrom=null,closeTo=null;
+        const to=weaponAttackShape(hit,toTime);
+        /* 本幀要檢查的高位路徑 [起, 訖, 起比例, 訖比例]；低位路徑是同樣的 x、換成地面高度。 */
+        const sweeps=[[weaponAttackShape(hit,fromTime),to,fromFraction,toFraction]];
         if(!hit.closeChecked&&hit.baseStart!==undefined){
-          hit.closeChecked=true;
-          const {rx,ry}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
-          closeFrom={x:clamp(hit.originX+hit.face*hit.baseStart),y:hit.originY-hit.baseLift,rx,ry};
-          closeTo=weaponAttackShape(hit,hit.hitStart);
+          hit.closeChecked=true; /* 杖尖到角色之間的貼身補掃，只做一次 */
+          const {rx}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
+          const close=weaponAttackShape(hit,hit.hitStart);
+          sweeps.push([{...close,x:clamp(hit.originX+hit.face*hit.baseStart)},close,fromFraction,fromFraction]);
         }
+        const lows=hit.tipLift===undefined?[]:sweeps.map(([a,b,fa,fb])=>
+          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]);
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         this.hitAttackTargets(hit,(target)=>{
           const bounds=bodies.get(target);
@@ -5208,8 +5198,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             const edge=hit.face>0?"left":"right";
             if((bounds[edge]-hit.stopX)*hit.face>=0&&(past[edge]-hit.stopX)*hit.face>=0)return false;
           }
-          if(closeFrom&&weaponAttackTouches(closeFrom,closeTo,bounds,past,fromFraction,fromFraction))return true;
-          return ends.some((shape,i)=>weaponAttackTouches(shapes[i],shape,bounds,past,fractions[i],fractions[i+1]));
+          const touching=([a,b,fa,fb])=>weaponAttackTouches(a,b,bounds,past,fa,fb);
+          if(sweeps.some(touching))return true;
+          const low=lows.find(touching);
+          if(low)this.orbArc(hit,low,bounds); /* 只有低位打到：主球從頭上飛過，補一道看得見的電弧 */
+          return !!low;
         });
       }else if(!hit.profile&&time<=hit.hitEnd){
         /* 變身攻擊沿用原本撲擊／放射範圍。 */
@@ -5227,6 +5220,34 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     this.attackSample=this.attacks.length?{time,hero,bodies}:null;
     this.heroPath.length=0;
+  }
+  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；不越過牆面。 */
+  orbArc(hit,[from,to],bounds){
+    const {face,rx,ry}=to;
+    const wall=x=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX):Math.max(x,hit.stopX);
+    /* 接觸當下的球心 x：長幀時主球早已飛遠，電弧仍從碰到目標的位置劈下 */
+    const orbX=Phaser.Math.Clamp((face>0?bounds.left:bounds.right)-face*rx*.6,Math.min(from.x,to.x),Math.max(from.x,to.x));
+    const x0=wall(orbX),y0=hit.originY-hit.tipLift+ry*.7;
+    const x1=wall(Phaser.Math.Clamp(orbX+face*rx*.5,bounds.left,bounds.right));
+    const y1=Phaser.Math.Clamp(to.y,bounds.top+3,bounds.bottom-3);
+    const points=[{x:x0,y:y0}];
+    if(!this.fxReduced){
+      const length=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/length,ny=(x1-x0)/length;
+      for(let i=1;i<5;i++){
+        const off=(i%2?1:-1)*Phaser.Math.FloatBetween(6,11);
+        points.push({x:wall(x0+(x1-x0)*i/5+nx*off),y:y0+(y1-y0)*i/5+ny*off});
+      }
+    }
+    points.push({x:x1,y:y1});
+    const g=this.add.graphics().setDepth(12.5);
+    const layers=this.fxReduced?[[2,0xf3d27a,.55]]:[[9,0x8443db,.6],[4.5,0xf3d27a,.95],[1.5,0xfff4d6,1]];
+    for(const [width,color,alpha] of layers)g.lineStyle(width,color,alpha).strokePoints(points,false);
+    if(!this.fxReduced){
+      g.fillStyle(0xb981ff,.7).fillCircle(x1,y1,7);
+      g.fillStyle(0xfff4d6,1).fillCircle(x1,y1,3);
+    }
+    this.tweens.add({targets:g,alpha:0,duration:100,ease:"Quad.In",onComplete:()=>g.destroy()});
+    return Object.assign(g,{points});
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats;
