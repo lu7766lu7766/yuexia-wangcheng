@@ -156,8 +156,10 @@ if ("serviceWorker" in navigator) {
   <div class="bf-head"><b id="bfTitle"></b><span id="bfStatus"></span>
    <span class="bf-ctrl"><button type="button" id="bfHint">提示</button><button type="button" id="bfPause">暫停</button><button type="button" id="bfBoard">返回黑板</button><button type="button" id="bfLeave">離場</button></span></div>
   <p id="bfText" role="status"></p>
+  <div id="bfPreview" class="bf-preview" hidden><code id="bfCode"></code><div id="bfPage" class="bf-page" aria-label="公告板預覽"></div></div>
   <ol id="bfSlots" aria-label="已放入的步驟"></ol>
  <p id="bfRemain"></p>
+  <p id="bfPraise" hidden></p>
   <ul id="bfOptions" aria-label="選項"></ul>
   <p id="bfFeedback" role="alert"></p>
   <p id="bfHintOut"></p>

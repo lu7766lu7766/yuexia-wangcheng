@@ -2312,10 +2312,24 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi .bf-ctrl{margin-left:auto;display:flex;gap:4px}
 #bossUi button{margin:0;min-height:36px;padding:3px 10px;font-size:14px;border-radius:8px}
 #bossUi p{margin:4px 0 0;font-size:15px;text-wrap:balance}
-#bossUi #bfText{white-space:pre-line}
+#bossUi #bfText,#bossUi #bfFeedback{white-space:pre-line}
+/* 第三階段的公告板預覽：框線標出大標題與段落，沒收尾的標籤看得出包住了什麼。 */
+#bossUi .bf-preview{display:flex;gap:6px;margin:4px 0 0;text-align:left}
+#bossUi .bf-preview code{flex:1 1 44%;min-width:0;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.45);color:#d9ecff;
+ font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+#bossUi .bf-page{flex:1 1 56%;min-width:0;padding:2px 8px;border-radius:8px;border:3px solid #c9a227;background:#f4ead2;
+ color:#241c13;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+#bossUi .bf-page h1,#bossUi .bf-page h2,#bossUi .bf-page p,#bossUi .bf-page li{margin:2px 0;padding:0 3px;color:inherit;
+ text-shadow:none;letter-spacing:0;text-wrap:wrap;line-height:inherit}
+#bossUi .bf-page h1,#bossUi .bf-page h2{font-size:1.5em;font-weight:900;outline:2px dashed #b0601a;outline-offset:-1px}
+#bossUi .bf-page p{font-size:inherit;outline:2px dashed #3f6cb0;outline-offset:-1px}
+#bossUi .bf-page h1::before,#bossUi .bf-page h2::before,#bossUi .bf-page p::before{font-size:14px;font-weight:400;margin-right:6px}
+#bossUi .bf-page h1::before,#bossUi .bf-page h2::before{content:"大標題";color:#8f4a0e}
+#bossUi .bf-page p::before{content:"段落";color:#2b5394}
 #bossUi ol,#bossUi ul{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 #bossUi #bfSlots li{min-width:104px;padding:2px 6px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
-#bossUi #bfRemain{margin-top:2px;font-size:14px;color:#cfe4ff}
+#bossUi #bfRemain,#bossUi #bfPraise{margin-top:2px;font-size:14px;color:#cfe4ff}
+#bossUi #bfPraise{color:#c9f2bd}
 #bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:800}
 #bossUi #bfOptions li{padding:2px 8px;border-radius:6px;background:rgba(28,36,84,.9);font-size:14px}
 #bossUi #bfOptions b{color:#f3d27a}
@@ -2333,7 +2347,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi.is-wide{width:min(940px,calc(100% - 32px))}
  #bossUi p{font-size:18px}
  #bossUi #bfTitle{font-size:21px}
- #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfRemain,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
+ #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfRemain,#bossUi #bfPraise,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
  #bossUi #bfSlots li{min-width:134px}
 }
 @media(max-height:520px){
@@ -2352,6 +2366,15 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi #bfConfirm{min-height:34px;margin-top:3px}
  /* 矮螢幕讀錯因＋提示時先收起選項，換回作答就再出現，橫幅不用捲動 */
  #bossUi.is-crowded #bfOptions{display:none}
+ /* 公告板預覽在矮螢幕縮排版；答錯時讓位給錯因：題幹收起，仍放不下時程式碼與畫面照舊可看 */
+ #bossUi.is-wide{max-height:64%}
+ #bossUi .bf-preview{margin-top:2px}
+ #bossUi .bf-preview code{padding:2px 6px;line-height:1.25}
+ #bossUi .bf-page{padding:0 6px;line-height:1.1;border-width:2px;font-size:14px}
+ #bossUi .bf-page h1,#bossUi .bf-page h2,#bossUi .bf-page p{margin:1px 0}
+ #bossUi .bf-page h1,#bossUi .bf-page h2{font-size:1.3em}
+ #bossUi.is-crowded.has-preview #bfText{display:none}
+ #bossUi.has-preview #bfFeedback,#bossUi.has-preview #bfHintOut{margin-top:2px;line-height:1.25}
 }
 /* 破盾橫幅讓開左上角血條：電腦寬螢幕的血條右緣約 354px，其餘約 250px。 */
 @media(min-height:521px) and (orientation:landscape){

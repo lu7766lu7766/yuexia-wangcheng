@@ -1279,6 +1279,11 @@
         return `第 ${index + 1} 格「${wrong}」太早了：${this.needs[wrong]}`;
       }
     },
+    followupHints: {
+      where: "先找出題目說的是旅程中的哪一步。",
+      how: "每一步都要等前一步的結果：沒拿到結果，下一步就不能開始。",
+      example: "順序：輸入網址→查 DNS→送出請求→伺服器處理→回傳 HTML→畫出畫面。"
+    },
     // 第一階段情境追問（單選）。同一概念的不同情境，答錯就換一題。card 是戰場卡片上的 2–10 字。
     followups: [
       {
@@ -1335,7 +1340,301 @@
           { card: "先畫再查址", text: "應該畫好以後才查 DNS", why: "查 DNS 是送出請求之前的事。" }
         ]
       }
-    ]
+    ],
+    // 第二階段故障診斷：每題先選答案、再選原因，兩樣一起送出才判定。任一樣錯就換一個變體。
+    diagnosis: {
+      questions: [
+        {
+          key: "domain",
+          title: "看網域",
+          hints: {
+            where: "先找到 https:// 後面、第一個 / 前面的那一段。",
+            how: "那一段就是網域。真正的主人看最右邊兩節，叫主網域（台灣的 .edu.tw、.com.tw 要看三節）。",
+            example: "例如 news.park.test/a 的主網域是 park.test。"
+          },
+          variants: [
+            {
+              id: "p2-dom-prefix",
+              text: "雲城學校的官方主網域是 sky.example。有人傳來 https://sky.example.gift.test/login，它真正連到哪裡？",
+              answers: [
+                { card: "gift.test", text: "gift.test 的網站", ok: true, why: "第一個 / 前面的最後兩節是 gift.test。" },
+                { card: "學校", text: "學校 sky.example 的網站", why: "sky.example 只是放在左邊的名字，右邊還接著 .gift.test。" },
+                { card: "login", text: "login 的網站", why: "login 在 / 後面，只是網頁的路徑，不是網域。" }
+              ],
+              reasons: [
+                { card: "看最後兩節", text: "第一個 / 前面，最右邊兩節才是主網域", ok: true, why: "網站的主人由主網域決定。" },
+                { card: "開頭有校名", text: "網址一開頭寫著 sky.example，就是學校的", why: "左邊的名字誰都可以自己取，不能當證明。" },
+                { card: "看斜線後面", text: "第一個 / 後面的字決定是誰的網站", why: "/ 後面是路徑，只是那個網站裡的某一頁。" }
+              ]
+            },
+            {
+              id: "p2-dom-path",
+              text: "雲城學校的官方主網域是 sky.example。https://gift.test/sky.example/pay 是誰的網站？",
+              answers: [
+                { card: "gift.test", text: "gift.test 的網站", ok: true, why: "第一個 / 前面只有 gift.test。" },
+                { card: "學校", text: "學校 sky.example 的網站", why: "sky.example 出現在 / 後面，只是資料夾的名字。" },
+                { card: "pay", text: "pay 的網站", why: "pay 是路徑的最後一段，不是網域。" }
+              ],
+              reasons: [
+                { card: "斜線後是路徑", text: "sky.example 在第一個 / 後面，只是路徑", ok: true, why: "網域只看第一個 / 前面。" },
+                { card: "有校名就對", text: "網址裡出現 sky.example，就是學校的", why: "/ 後面想寫什麼都可以，不代表是誰的網站。" },
+                { card: "https官方", text: "開頭是 https，一定是學校官方網站", why: "https 只代表傳輸有加密，詐騙網站也能用。" }
+              ]
+            },
+            {
+              id: "p2-dom-sub",
+              text: "雲城學校的官方主網域是 sky.example。https://pay.sky.example/fee 是誰的網站？",
+              answers: [
+                { card: "學校的", text: "學校 sky.example 的網站", ok: true, why: "第一個 / 前面最後兩節就是 sky.example。" },
+                { card: "陌生人的", text: "pay.test 這個陌生網站", why: "網址裡沒有 pay.test；pay 後面接的是 sky.example。" },
+                { card: "fee的", text: "fee 的網站", why: "fee 在 / 後面，只是路徑。" }
+              ],
+              reasons: [
+                { card: "是子網域", text: "主網域是 sky.example，pay 是學校自己加的子網域", ok: true, why: "左邊加上子網域，主人還是同一個。" },
+                { card: "開頭要是sky", text: "網址不是 sky 開頭，一定是假的", why: "要從右邊看主網域，左邊可以有不同的子網域。" },
+                { card: "收費是詐騙", text: "網址有 fee，要收錢一定是詐騙", why: "路徑叫什麼名字和真假無關，要看主網域。" }
+              ]
+            },
+            {
+              id: "p2-dom-dash",
+              text: "雲城學校的官方主網域是 sky.example。https://sky-example.login.test/ 是學校網站嗎？",
+              answers: [
+                { card: "不是學校", text: "不是，它的主網域是 login.test", ok: true, why: "第一個 / 前面最後兩節是 login.test。" },
+                { card: "是學校", text: "是，sky-example 就是 sky.example", why: "sky-example 中間是 - 連字號，和 sky.example 不一樣。" },
+                { card: "無法判斷", text: "名字太像，沒辦法判斷", why: "看第一個 / 前面最後兩節，就能判斷。" }
+              ],
+              reasons: [
+                { card: "主人是login", text: "最後兩節是 login.test，sky-example 只是子網域", ok: true, why: "子網域名稱可以取得很像別人。" },
+                { card: "很像就算", text: "名字看起來像官方，就是官方", why: "詐騙網站常故意取很像的名字。" },
+                { card: "-就是點", text: "- 和 . 在網址裡意思一樣", why: "只有 . 會把網域分節，- 只是名字的一部分。" }
+              ]
+            }
+          ]
+        },
+        {
+          key: "status",
+          title: "看狀態碼",
+          hints: {
+            where: "先看狀態碼的第一個數字。",
+            how: "4 開頭：你要的東西有問題（404 找不到、403 沒權限）；5 開頭：伺服器自己出錯（500 內部錯誤）。",
+            example: "例如打錯路徑會看到 404；伺服器的程式當掉會看到 500。"
+          },
+          variants: [
+            {
+              id: "p2-code-typo",
+              text: "小美想看社團頁 https://sky.example/club，打成 /clbu，畫面顯示 404。是哪裡出問題？",
+              answers: [
+                { card: "路徑找不到", text: "伺服器上找不到她打的那個路徑", ok: true, why: "/clbu 不存在，伺服器回答找不到。" },
+                { card: "伺服器出錯", text: "伺服器內部的程式出錯", why: "內部出錯會是 500，404 只是找不到。" },
+                { card: "沒有網路", text: "電腦沒有連上網路", why: "沒網路就連不到伺服器，收不到任何狀態碼。" }
+              ],
+              reasons: [
+                { card: "404找不到", text: "404 代表伺服器收到請求，但找不到你要的資源", ok: true, why: "有回狀態碼，代表請求有送到。" },
+                { card: "404是當機", text: "404 代表伺服器自己出錯了", why: "伺服器自己出錯是 5 開頭的 500。" },
+                { card: "DNS失敗", text: "404 代表 DNS 查不到網域", why: "DNS 查不到就連不到伺服器，不會有 404。" }
+              ]
+            },
+            {
+              id: "p2-code-500",
+              text: "按下「送出報名」後，畫面顯示 500。是哪裡出問題？",
+              answers: [
+                { card: "伺服器出錯", text: "伺服器處理時內部出錯", ok: true, why: "500 是伺服器端的錯誤。" },
+                { card: "網址打錯", text: "網址拼字打錯了", why: "找不到網頁是 404，500 不是拼字問題。" },
+                { card: "沒有網路", text: "手機沒有連上網路", why: "沒網路收不到任何狀態碼。" }
+              ],
+              reasons: [
+                { card: "收到但出錯", text: "500 代表伺服器收到請求，自己處理時出錯", ok: true, why: "所以要等網站那邊修好。" },
+                { card: "是找不到", text: "500 代表找不到這個網頁", why: "找不到是 404。" },
+                { card: "瀏覽器壞了", text: "500 代表瀏覽器畫不出畫面", why: "狀態碼是伺服器回給瀏覽器的，不是瀏覽器壞掉。" }
+              ]
+            },
+            {
+              id: "p2-code-first",
+              text: "首頁昨天還正常，今天網址一字沒改卻出現 500。現在最合理的做法？",
+              answers: [
+                { card: "告訴站方", text: "告訴老師或站方，等他們修好", ok: true, why: "問題在伺服器那邊，使用者改不了。" },
+                { card: "改網址", text: "把網址改一改再試", why: "網址沒有錯，改拼字沒有用。" },
+                { card: "換DNS", text: "換一個 DNS 重新查 IP", why: "能收到 500，代表早就查到 IP、連上伺服器了。" }
+              ],
+              reasons: [
+                { card: "伺服器的事", text: "500 是伺服器端的問題", ok: true, why: "5 開頭代表伺服器那邊出錯。" },
+                { card: "網址不存在", text: "500 代表網址不存在", why: "網址找不到才是 404。" },
+                { card: "請求沒送到", text: "500 代表請求根本沒送出去", why: "有收到回應，代表請求有送到。" }
+              ]
+            },
+            {
+              id: "p2-code-old",
+              text: "點舊的公告連結出現 404，但學校首頁打得開。最可能是什麼狀況？",
+              answers: [
+                { card: "那頁不見了", text: "那一頁被移走或刪掉了", ok: true, why: "舊的路徑上已經沒有東西。" },
+                { card: "整站壞了", text: "整個學校網站都壞掉了", why: "首頁打得開，代表網站還在運作。" },
+                { card: "網路斷了", text: "自己的網路斷了", why: "網路斷了，連首頁都打不開。" }
+              ],
+              reasons: [
+                { card: "路徑沒東西", text: "404 表示這個路徑找不到資源", ok: true, why: "伺服器還在，只是沒有那一頁。" },
+                { card: "內部錯誤", text: "404 表示伺服器內部出錯", why: "內部出錯是 500。" },
+                { card: "沒有權限", text: "404 表示你沒有權限看", why: "沒有權限是 403。" }
+              ]
+            }
+          ]
+        }
+      ],
+      // 兩題都答對後的情境題（單選），concept 決定提示內容。
+      followups: [
+        {
+          id: "p2-s-sms", concept: "domain",
+          text: "簡訊說「包裹卡住了」，要你開 https://post.example.parcel.test/pay 刷卡。郵局的官方主網域是 post.example，該怎麼做？",
+          options: [
+            { card: "不要點", text: "不要點，自己打官方網址去查", ok: true, why: "真正的主網域是 parcel.test，不是郵局。" },
+            { card: "放心填", text: "網址裡有 post.example，可以放心填", why: "post.example 只是左邊的名字，主網域是 parcel.test。" },
+            { card: "有https就刷", text: "開頭是 https，可以直接刷卡", why: "https 只代表傳輸加密，不代表對方是郵局。" }
+          ]
+        },
+        {
+          id: "p2-s-zoo", concept: "domain",
+          text: "動物園的官方主網域是 zoo.test。下面哪一個網址真的是動物園的？",
+          options: [
+            { card: "map開頭", text: "https://map.zoo.test/today", ok: true, why: "第一個 / 前面最後兩節是 zoo.test。" },
+            { card: "ticket網址", text: "https://zoo.test.ticket.example/", why: "主網域是 ticket.example。" },
+            { card: "free網址", text: "https://free.example/zoo.test/", why: "zoo.test 在 / 後面，只是路徑。" }
+          ]
+        },
+        {
+          id: "p2-s-prize", concept: "domain",
+          text: "朋友傳來抽獎網址 https://news.sky.example.coupon.test/sky。發出這個網頁的主網域是哪一個？",
+          options: [
+            { card: "coupon網站", text: "coupon.test", ok: true, why: "第一個 / 前面最後兩節是 coupon.test。" },
+            { card: "學校網域", text: "sky.example", why: "sky.example 後面還有 .coupon.test，只是左邊的名字。" },
+            { card: "news", text: "news", why: "news 是最左邊的子網域名稱。" }
+          ]
+        },
+        {
+          id: "p2-s-offline", concept: "status",
+          text: "同學說：「畫面出現 404，一定是網路斷了。」哪裡說錯？",
+          options: [
+            { card: "有連到站", text: "能收到 404，代表請求有送到伺服器", ok: true, why: "沒網路時收不到任何狀態碼。" },
+            { card: "應該是500", text: "應該說是伺服器內部出錯", why: "內部出錯是 500，和 404 不一樣。" },
+            { card: "沒有說錯", text: "沒說錯，404 就是斷網", why: "404 是伺服器回答「找不到」，有回答就代表連上了。" }
+          ]
+        },
+        {
+          id: "p2-s-ticket", concept: "status",
+          text: "很多人同時搶票，網頁回了 500。哪一句正確？",
+          options: [
+            { card: "站方出錯", text: "伺服器收到請求，但內部出錯", ok: true, why: "5 開頭是伺服器端的問題。" },
+            { card: "我打錯字", text: "是我的網址打錯了", why: "打錯路徑通常看到 404。" },
+            { card: "根本沒收到", text: "伺服器完全沒收到請求", why: "它回了 500，代表有收到。" }
+          ]
+        },
+        {
+          id: "p2-s-map", concept: "status",
+          text: "老師給的網址是 https://sky.example/map，小華打開卻是 404。最該先做什麼？",
+          options: [
+            { card: "核對網址", text: "對照老師的網址，看有沒有打錯", ok: true, why: "404 先檢查網址和路徑。" },
+            { card: "重裝瀏覽器", text: "把瀏覽器刪掉重新安裝", why: "瀏覽器有收到伺服器的回覆，表示它正常。" },
+            { card: "修伺服器", text: "請學校修伺服器的程式", why: "程式出錯是 500；404 要先確認網址。" }
+          ]
+        }
+      ]
+    },
+    // 第三階段 HTML 封印：四塊正解＋兩塊陷阱磚。公告板用瀏覽器本身的解析結果即時預覽。
+    html: {
+      bricks: ["<h1>雲城公告", "</h1>", "<p>恢復連線", "</p>", "<h1>", "<p>"],
+      answer: ["<h1>雲城公告", "</h1>", "<p>恢復連線", "</p>"],
+      hints: {
+        where: "先看要求：大標題「雲城公告」在上面，段落「恢復連線」在下面。",
+        how: "標籤要成對：<標籤> 開始，</標籤>（有斜線）結束。",
+        example: "例如 <h2>社團</h2> 是一對，<p>歡迎</p> 是另一對。"
+      },
+      firstWrong(picked) {
+        for (let i = 0; i < picked.length; i++) if (picked[i] !== this.answer[i]) return i;
+        return -1;
+      },
+      reason(picked, index) {
+        const wrong = picked[index], head = `第 ${index + 1} 塊「${wrong}」放錯了：`;
+        const open = wrong === "<h1>" || wrong === "<p>";
+        if (index === 0) {
+          if (wrong.startsWith("</")) return head + "還沒開始任何標籤，沒有東西可以結束。";
+          if (open) return head + "這塊只有開始標籤、沒有文字，要放寫著「雲城公告」的那塊。";
+          return head + "大標題要放在最上面，段落排在它下面。";
+        }
+        if (index === 1) {
+          if (wrong === "<h1>") return head + "少了斜線 /，這是「再開一個大標題」，不是結束。";
+          if (wrong === "</p>") return head + "</p> 是段落的結尾，大標題要用 </h1> 結束。";
+          return head + "大標題還沒用 </h1> 結束，段落會被包進大標題，字跟著變大。";
+        }
+        if (index === 2) {
+          if (wrong === "</p>") return head + "段落要先用 <p> 開始，才能結束。";
+          if (wrong === "<h1>") return head + "大標題只要一個，接下來該寫段落了。";
+          return head + "這塊沒有文字，段落要寫出「恢復連線」。";
+        }
+        if (wrong === "<p>") return head + "少了斜線 /，瀏覽器以為又開了一個新段落（預覽多出一個空框）。";
+        return head + "段落要用 </p> 結束。";
+      },
+      // 組好後的「這段錯的 HTML 怎麼修」（單選），code 是壞掉的原始碼，fixed 是修好後的樣子。
+      fixHints: {
+        where: "找找看哪一個標籤開了卻沒有結束。",
+        how: "結束標籤要和開始標籤同名，而且多一條斜線 /。",
+        example: "例如 <li>牛奶</li> 是對的，<li>牛奶<li> 是錯的。"
+      },
+      followups: [
+        {
+          id: "p3-fix-h1",
+          text: "公告整塊都變成超大字了。怎麼修？",
+          code: "<h1>天氣預報<p>今天有雨</p>",
+          fixed: "<h1>天氣預報</h1><p>今天有雨</p>",
+          options: [
+            { card: "標題後補", text: "在「天氣預報」後面加 </h1>", ok: true, why: "大標題在這裡結束，後面的段落回到一般大小。" },
+            { card: "最後面補", text: "在整段最後面加 </h1>", why: "這樣段落還是包在大標題裡，字一樣超大。" },
+            { card: "刪掉</p>", text: "把 </p> 刪掉", why: "段落的結尾沒有問題，壞的是大標題沒結束。" }
+          ]
+        },
+        {
+          id: "p3-fix-bold",
+          text: "只想讓「停課」變粗，結果下一行也變粗了。怎麼修？",
+          code: "<p>明天<b>停課</p><p>請留在家</p>",
+          fixed: "<p>明天<b>停課</b></p><p>請留在家</p>",
+          options: [
+            { card: "補</b>", text: "在「停課」後面加 </b>", ok: true, why: "<b> 要用 </b> 結束，粗體才會停下來。" },
+            { card: "再加<b>", text: "在「停課」後面再加一個 <b>", why: "少了斜線就不是結束，粗體還是停不下來。" },
+            { card: "刪掉<p>", text: "把第二個 <p> 刪掉", why: "段落沒有問題，是粗體沒有結束。" }
+          ]
+        },
+        {
+          id: "p3-fix-slash",
+          text: "下面的段落也變成標題的大字。怎麼修？",
+          code: "<h2>社團招生<h2><p>歡迎加入</p>",
+          fixed: "<h2>社團招生</h2><p>歡迎加入</p>",
+          options: [
+            { card: "第二個加/", text: "把第二個 <h2> 改成 </h2>", ok: true, why: "結束標籤要有斜線 /。" },
+            { card: "兩個都加/", text: "把兩個 <h2> 都改成 </h2>", why: "開頭的 <h2> 不能有斜線，不然大標題根本沒開始。" },
+            { card: "改成<p>", text: "把第二個 <h2> 改成 <p>", why: "大標題還是沒有用 </h2> 結束。" }
+          ]
+        },
+        {
+          id: "p3-fix-p",
+          text: "公告板最下面多出一個空白段落。怎麼修？",
+          code: "<h1>午餐菜單</h1><p>今天吃麵<p>",
+          fixed: "<h1>午餐菜單</h1><p>今天吃麵</p>",
+          options: [
+            { card: "最後加/", text: "把最後的 <p> 改成 </p>", ok: true, why: "少了斜線，瀏覽器以為又開了一個新段落。" },
+            { card: "刪掉</h1>", text: "把 </h1> 刪掉", why: "大標題結束得很好，刪掉反而全部變大。" },
+            { card: "再加<p>", text: "最後面再加一個 <p>", why: "只會多出更多空白段落。" }
+          ]
+        }
+      ]
+    },
+    // 封印完成時告訴學生學到的三件事。
+    lessons: [
+      "打開網頁有順序：查 DNS 拿到 IP，送出請求，伺服器處理後回傳 HTML，瀏覽器才畫得出畫面。",
+      "看網址認主網域；404 是找不到資源，500 是伺服器內部出錯。",
+      "HTML 標籤要成對，結束標籤多一條斜線 /。"
+    ],
+    // 存檔的「已見題」只認這些 id。
+    get ids() {
+      return [this.followups, ...this.diagnosis.questions.map(q => q.variants), this.diagnosis.followups, this.html.followups]
+        .flat().map(q => q.id);
+    }
   };
 
   /* ===== Boss 三階段互動封印 ===== */
