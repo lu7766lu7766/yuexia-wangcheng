@@ -1251,6 +1251,8 @@
 
   /* ===== Boss 題庫與判定（黑板與實戰共用） ===== */
   const BOSS_BANK = {
+    // 第一階段所有題幹共用的前提：有快取時部分步驟可以省略，先講清楚。
+    premise: "假設第一次開這個網站（沒快取），簡化流程：",
     order: {
       steps: ["輸入網址", "查 DNS", "送出請求", "伺服器處理", "回傳 HTML", "畫出畫面"],
       // 某一步被放得太早時，說明它缺了哪個前因。
@@ -1308,7 +1310,7 @@
       },
       {
         id: "p1-offline",
-        text: "第一次造訪某網站，手機卻完全沒有網路。旅程最先卡在哪一步？",
+        text: "手機卻完全沒有網路。旅程最先卡在哪一步？",
         options: [
           { card: "查DNS", text: "查 DNS 找 IP 位址", ok: true, why: "沒網路就問不到通訊錄，拿不到 IP。" },
           { card: "畫出畫面", text: "瀏覽器畫出畫面", why: "畫面在最後一步，前面早就卡住了。" },
@@ -1382,7 +1384,7 @@
         const shuffled = ["回傳 HTML", "查 DNS", "畫出畫面", "送出請求", "輸入網址", "伺服器處理"];
         const picked = [];
         const pWrap = makeEl("div", "ls-body");
-        pWrap.appendChild(makeEl("p", "ls-q", "依序點選 6 個步驟，完成「從輸入網址到看到畫面」旅程（−30 HP）："));
+        pWrap.appendChild(makeEl("p", "ls-q", BOSS_BANK.premise + "依序點選 6 個步驟，完成「從輸入網址到看到畫面」旅程（−30 HP）："));
         const seqOut = makeEl("div", "ls-seq-out");
         const pool = makeEl("div", "ls-chip-pool");
         const fb = createFeedbackBox(BOSS_BANK.order.hints);

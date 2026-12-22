@@ -492,7 +492,8 @@ test('兩招可受傷、信件可打碎回 MP；倒下原地復活且保留進�
     out.ruleDamage = s.maxhp - s.hp;
     BOSS_RULE.letterDamage = 10;
     await T.until(() => f.attack.type === 'rest' && s.time.now >= s.hurtUntil && f.grounded());
-    /* 打碎信件 */
+    /* 打碎信件（一般信件；站著打不掉的急件另有測試） */
+    f.letterCount = 1;
     await cast('letter');
     s.invulnUntil = Infinity; s.mana = 20; T.stand(300);
     await T.until(() => f.letters().length > 0);
@@ -725,7 +726,8 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
           return { label: card.label, left: c.left + r.x * kx, right: c.left + r.right * kx,
             top: c.top + r.y * ky, bottom: c.top + r.bottom * ky, size: parseFloat(card.t.style.fontSize) };
         });
-        const controls = [...document.querySelectorAll('#scr-game .skill, #scr-game .joystick, #tJoy, #bossUi, #domHud')].filter(visible);
+        const controls = [...document.querySelectorAll('#scr-game .skill, #scr-game .joystick, #tJoy, #bossUi, #domHud, #tutorialMsg')]
+          .filter(el => visible(el) && (el.id !== 'tutorialMsg' || el.textContent.trim()));
         const out = [];
         for (const text of texts) {
           if (text.size < 24) out.push(text.label + ' 字太小');
@@ -743,7 +745,7 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
     };
     await check('破盾');
     const labels = await steps(page);
-    await page.evaluate(() => T.toAnswer());
+    await page.evaluate(() => { setMsg('魔力不足：變身蝙蝠需要 10 魔力（目前 0）。'); return T.toAnswer(); });
     await check('排序');
     await page.evaluate(async order => { await T.fill(order); await T.hit(c => c.kind === 'submit'); }, [...labels].reverse());
     await page.evaluate(() => { T.f.hintLevel = 3; T.f.render(); });
@@ -1073,4 +1075,312 @@ test('Boss 已見題隨班級存檔與 CSV 往返；舊 CSV 可匯入、未知 i
   await load(csv.replace('p1-dns-fail|p1-offline', 'nope|p1-offline|<b>'));
   assert.deepEqual(await seen(), ['p1-offline']);
   assert.deepEqual(errors, []);
+});
+
+/* 固定亂數種子：版面抽樣可重現 */
+const seedRandom = (page, seed) => page.evaluate(seed => {
+  let a = seed >>> 0;
+  Math.random = () => {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}, seed);
+
+test('多輪掃場＋每次確認（左→右、右→左、來回交替，實際出手，多組種子）：12 輪內過不了排序', { timeout: 600000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page, 'mechanic', '女版');
+  await enterBoss(page);
+  await page.evaluate(() => T.toAnswer());
+  for (const seed of [11, 2026, 77]) for (const mode of ['ltr', 'rtl', 'alt']) {
+    await seedRandom(page, seed);
+    const run = await page.evaluate(async mode => {
+      const f = T.f, rounds = [];
+      f.enterAnswer();
+      for (let r = 0; r < 12 && f.phase === 'answer'; r++) {
+        const dir = mode === 'ltr' ? 1 : mode === 'rtl' ? -1 : r % 2 ? -1 : 1;
+        const xs = f.cards.filter(c => c.kind === 'step' && !c.placed).map(c => c.x).sort((a, b) => dir * (a - b));
+        for (const x of xs) await T.hit(c => c.kind === 'step' && c.x === x, dir);
+        await T.hit(c => c.kind === 'submit', dir);
+        rounds.push(f.phase + ':' + f.picked.length);
+        if (f.phase === 'wrong') await T.confirm();
+      }
+      return rounds;
+    }, mode);
+    assert.equal(run.length, 12, `${mode} 種子 ${seed}：${run}`);
+    assert.ok(run.every(x => x.startsWith('wrong')), `${mode} 種子 ${seed}：${run}`);
+  }
+  assert.deepEqual(await formal(page), untouched);
+  assert.deepEqual(errors, []);
+});
+
+test('固定按法大量種子與追問固定位置：不能靠位置規律通關；讀懂的人一次就過', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await enterBoss(page);
+  await page.evaluate(() => T.toAnswer());
+  await seedRandom(page, 4242);
+  /* 直接呼叫正式的送出與確認，只省掉走位與揮擊 */
+  const result = await page.evaluate(() => {
+    const f = T.f, order = window.LessonEngine.BOSS_BANK.order.steps, X = BOSS_RULE.stepX;
+    const left = () => f.cards.filter(c => c.kind === 'step' && !c.placed).sort((a, b) => a.x - b.x);
+    const submit = cards => { f.picked = f.picked.concat(cards.map(c => c.label)); f.syncSteps(); f.submitOrder(); };
+    const next = () => { const after = f.after; f.after = f.feedback = null; after(); };
+    const run = pick => {
+      f.enterAnswer();
+      for (let r = 0; r < 12; r++) {
+        submit(pick(left(), r));
+        if (f.phase === 'followup') return true;
+        next();
+      }
+      return false;
+    };
+    const by = p => cards => p.map(i => cards.find(c => c.x === X[i])).filter(Boolean);
+    const middle = by([2, 3, 1, 4, 0, 5]);
+    const turn = (s, d) => {
+      const k = s.length >> 1, o = [];
+      for (let i = k; i >= 0 && i < s.length; i += d) o.push(s[i]);
+      for (let i = k - d; i >= 0 && i < s.length; i -= d) o.push(s[i]);
+      return o;
+    };
+    const strategies = {
+      '左→右': s => s, '右→左': s => [...s].reverse(), '交替先左': (s, r) => r % 2 ? [...s].reverse() : s,
+      '交替先右': (s, r) => r % 2 ? s : [...s].reverse(), '中間折返掃': (s, r) => turn(s, r % 2 ? 1 : -1),
+      '固定中間往外': middle
+    };
+    const passes = {};
+    for (const [name, pick] of Object.entries(strategies)) {
+      passes[name] = 0;
+      for (let n = 0; n < 400; n++) if (run(pick)) passes[name]++;
+    }
+    /* 只剩兩張：上一輪的方向不會直接變正解 */
+    let sameDirection = 0;
+    for (let n = 0; n < 300; n++) {
+      f.enterAnswer();
+      const byLabel = label => f.cards.find(c => c.label === label);
+      const cards = [...order.slice(0, 4), order[5], order[4]].map(byLabel);
+      const dir = Math.sign(cards[5].x - cards[4].x);
+      submit(cards); next();
+      if (f.picked.length !== 4) return { error: '沒有保留前四格' };
+      const rest = left().sort((a, b) => dir * (a.x - b.x));
+      if (rest[0].label === order[4]) sameDirection++;
+    }
+    /* 追問一直打同一格：只有第一題剛好放在那格才會中 */
+    const firstTry = [0, 0, 0];
+    let later = 0;
+    for (let spot = 0; spot < 3; spot++) for (let n = 0; n < 200; n++) {
+      f.question = null; f.enterFollowup();
+      for (let r = 0; r < 12; r++) {
+        const card = f.cards.find(c => c.x === BOSS_RULE.optionX[spot]);
+        if (card.option.ok) { r ? later++ : firstTry[spot]++; break; }
+        f.submitOption(card); next();
+      }
+    }
+    /* 讀懂的人：第一次就過；錯一次則保留前段、照剩下的排完就過 */
+    let reader = 0, fixed = 0;
+    for (let n = 0; n < 100; n++) {
+      f.enterAnswer();
+      submit(order.map(label => f.cards.find(c => c.label === label)));
+      if (f.phase === 'followup') reader++;
+      f.enterAnswer();
+      submit([0, 1, 3, 2, 4, 5].map(i => f.cards.find(c => c.label === order[i])));
+      next();
+      const kept = f.picked.join() === order.slice(0, 2).join();
+      submit(order.slice(2).map(label => f.cards.find(c => c.label === label)));
+      if (kept && f.phase === 'followup') fixed++;
+    }
+    return { passes, sameDirection, firstTry, later, reader, fixed };
+  });
+  assert.equal(result.passes['左→右'], 0, JSON.stringify(result.passes));
+  assert.equal(result.passes['右→左'], 0, JSON.stringify(result.passes));
+  for (const [name, count] of Object.entries(result.passes)) {
+    assert.ok(count <= 12, `${name} 12 輪內通過 ${count}/400（上限 3%）`);
+  }
+  assert.equal(result.sameDirection, 0);
+  assert.equal(result.later, 0, '答錯後正解不回到剛選錯的位置');
+  assert.ok(result.firstTry.every(n => n > 40 && n < 95), '第一題各位置約三分之一：' + result.firstTry);
+  assert.deepEqual([result.reader, result.fixed], [100, 100]);
+  assert.deepEqual(errors, []);
+});
+
+test('提示不帶進答題、題幹註明前提、剩餘步驟照場上順序列出', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t, { viewport: { width: 740, height: 360 }, touch: true });
+  await start(page);
+  await unlockForms(page);
+  await enterBoss(page);
+  const tip = () => page.evaluate(() => [$('tutorialMsg').textContent, getComputedStyle($('tutorialMsg')).visibility]);
+  await page.evaluate(async () => {
+    battleScene.invulnUntil = Infinity; T.hold(); T.stand(420); await T.idle();
+    battleScene.mana = 0; transform('蝙蝠');
+  });
+  assert.match((await tip())[0], /魔力不足/);
+  await page.evaluate(() => T.toAnswer());
+  assert.deepEqual(await tip(), ['', 'hidden']);
+  await page.evaluate(() => setMsg('不是答題的提示'));
+  assert.equal((await tip())[1], 'hidden', '答題期間非答題提示不顯示');
+
+  const premise = await page.evaluate(() => window.LessonEngine.BOSS_BANK.premise);
+  assert.match(premise, /第一次.*沒快取.*簡化流程/);
+  const text = () => page.locator('#bfText').textContent();
+  const remain = () => page.evaluate(() => ({ shown: !$('bfRemain').hidden, text: $('bfRemain').textContent,
+    field: T.f.cards.filter(c => c.kind === 'step' && !c.placed).sort((a, b) => a.x - b.x).map(c => c.label),
+    size: parseFloat(getComputedStyle($('bfRemain')).fontSize) }));
+  assert.ok((await text()).startsWith(premise));
+  const all = await remain();
+  assert.ok(all.shown && all.size >= 14);
+  assert.equal(all.field.length, 6);
+  assert.equal(all.text, '剩餘步驟：' + all.field.join('、'));
+  const labels = await steps(page);
+  await page.evaluate(async label => { await T.hit(c => c.label === label); }, labels[0]);
+  const five = await remain();
+  assert.equal(five.text, '剩餘步驟：' + five.field.join('、'));
+  assert.ok(five.field.length === 5 && !five.field.includes(labels[0]));
+  await page.evaluate(async rest => { await T.fill(rest); }, labels.slice(1));
+  assert.equal((await remain()).shown, false, '六格滿了不列');
+  await page.evaluate(async () => { await T.hit(c => c.kind === 'submit'); });
+  assert.equal(await page.evaluate(() => T.f.phase), 'followup');
+  assert.equal((await remain()).shown, false);
+  assert.ok((await text()).startsWith(premise));
+  await page.evaluate(() => { T.wake(); returnBossToBoard(); });
+  await page.waitForFunction(() => !$('view-boss').classList.contains('hidden'));
+  assert.ok((await page.locator('#bossInteractiveHost .ls-q').first().textContent()).startsWith(premise), '黑板題幹也註明');
+  assert.deepEqual(errors, []);
+});
+
+test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或跳起來打；一般信件照舊打得碎', { timeout: 600000 }, async t => {
+  const { page, errors } = await open(t);
+  for (const [job, gender] of ROSTER) {
+    await start(page, job, gender);
+    await enterBoss(page);
+    const run = await page.evaluate(async () => {
+      const s = battleScene, f = T.f;
+      const throwOne = async (x, urgent, act) => {
+        f.clearLetters(); f.clearAttack(); f.nextAttack = 'letter'; f.letterCount = urgent ? 0 : 1; f.attack.until = 0;
+        s.invulnUntil = 0; s.hp = s.maxhp; s.hurtUntil = 0; f.shield = 50;
+        s.boss.x = f.home.x = BOSS_ARENA.bossX;
+        T.stand(x);
+        await T.until(() => !!f.warn.visible);
+        const warn = f.warn.text;
+        await T.until(() => f.letters().length > 0);
+        let broke = false;
+        const original = f.breakLetter.bind(f);
+        f.breakLetter = l => { original(l); if (!l.active) broke = true; };
+        const state = {};
+        await T.until(() => { const l = f.letters()[0]; if (l) act(l, state); return !l; });
+        f.breakLetter = original;
+        BattleInput.jump = false;
+        const out = { hit: s.hp < s.maxhp, broke, warn };
+        await T.until(() => f.grounded() && s.time.now >= Math.max(s.hurtUntil, s.atkPoseUntil) + 400);
+        return out;
+      };
+      const spam = () => { let last = 0; return () => { if (s.time.now - last > 200) { s.attack(1); last = s.time.now; } }; };
+      const jump = (l, st) => { if (!st.j && l.x - s.hero.x <= 150) { st.j = s.time.now; BattleInput.jumpTap = true; BattleInput.jump = true; } };
+      const out = { stand: [], jump: null, slam: null, plain: null };
+      for (const x of [60, 85, 105]) out.stand.push(await throwOne(x, true, spam()));
+      out.jump = await throwOne(300, true, jump);
+      out.slam = await throwOne(300, true, (l, st) => {
+        jump(l, st);
+        if (st.j && !st.a && s.time.now - st.j >= 120) { st.a = 1; s.attack(1); }
+      });
+      out.plain = await throwOne(300, false, spam());
+      return out;
+    });
+    const name = job + gender;
+    for (const r of run.stand) assert.deepEqual([r.hit, r.broke], [true, false], name + ' 站著按擋不掉急件');
+    assert.deepEqual([run.jump.hit, run.jump.broke], [false, false], name + ' 跳過急件');
+    assert.deepEqual([run.slam.hit, run.slam.broke], [false, true], name + ' 跳起來打碎急件');
+    assert.deepEqual([run.plain.hit, run.plain.broke], [false, true], name + ' 一般信件打得碎');
+    assert.match(run.jump.warn, /急件.*跳起來/);
+    assert.match(run.plain.warn, /投信/);
+    await leave(page);
+  }
+  /* 角落站樁打到破盾：不再無傷；第一封就是急件，之後一低一高輪流 */
+  for (const job of ['builder', 'appraiser', 'mechanic']) {
+    await start(page, job, '男版');
+    await enterBoss(page);
+    const run = await page.evaluate(async () => {
+      const s = battleScene, f = T.f, kinds = [], throwLetter = f.throwLetter.bind(f);
+      f.throwLetter = (from, ang, urgent) => { kinds.push(!!urgent); throwLetter(from, ang, urgent); };
+      let damage = 0, hp = s.hp, last = 0;
+      await T.until(() => {
+        if (s.hp < hp) damage += hp - s.hp;
+        hp = s.hp;
+        if (f.phase !== 'break') return true;
+        if (Math.abs(s.hero.x - 85) > 20 && s.time.now >= s.hurtUntil && f.grounded()) T.stand(85);
+        if (s.time.now - last > 200) { s.face = 1; s.attack(1); last = s.time.now; }
+        return false;
+      }, 60000);
+      return { damage, kinds };
+    });
+    assert.ok(run.damage > 0, job + ' 角落站樁會受傷');
+    assert.deepEqual(run.kinds, run.kinds.map((_, i) => i % 2 === 0), job + ' 一低一高');
+    await leave(page);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題、離場、獎勵戰', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  const tweens = () => page.evaluate(() => battleScene.tweens.getTweens()
+    .filter(t => t.targets?.some(x => x?.type === 'Text' && (x.isBossLetter || x.text === '信'))).length);
+  await start(page);
+  await enterBoss(page);
+  await page.evaluate(async () => {
+    const s = battleScene, f = T.f;
+    for (let i = 0; i < 4; i++) {
+      f.clearLetters(); f.clearAttack(); f.nextAttack = 'letter'; f.attack.until = 0;
+      s.invulnUntil = 0; s.hp = i === 3 ? 1 : s.maxhp; s.boss.x = f.home.x = BOSS_ARENA.bossX;
+      T.stand(300);
+      await T.until(() => f.letters().length > 0);
+      await T.until(() => !f.letters().length);
+      if (i === 3 && !s.dead) throw new Error('沒有倒下');
+      await T.until(() => !s.dead && s.time.now >= s.hurtUntil);
+    }
+    await T.sleep(100);
+  });
+  assert.equal(await tweens(), 0, '復活後');
+  await page.evaluate(async () => { await T.toAnswer(); await T.sleep(100); });
+  assert.equal(await tweens(), 0, '答題中');
+  await leave(page);
+  assert.equal(await tweens(), 0, '離場後');
+
+  await page.evaluate(() => startBattle('', ''));
+  await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.boss && battleScene.hero.body.blocked.down && battleScene.kbReady);
+  /* 獎勵戰的信是從信使腳邊直直落下（v49 起如此），站在下面接 */
+  await page.evaluate(() => {
+    const s = battleScene;
+    s.invulnUntil = 0; s.hp = s.maxhp = 9999;
+    s.hero.setPosition(s.boss.x - 40, GROUND_Y); s.syncHeroBody();
+    s.bossThrow();
+  });
+  await page.waitForFunction(() => battleScene.letters.getChildren().length > 0);
+  await page.evaluate(() => { window.firstLetter = battleScene.letters.getChildren()[0]; });
+  await page.waitForFunction(() => !window.firstLetter.active);
+  await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp < 9999, battleScene.tweens.getTweensOf(window.firstLetter).length]),
+    [true, 0], '獎勵戰');
+  assert.deepEqual(errors, []);
+});
+
+test('boss.js 或 lesson.js 單檔載入失敗：長廊與黑板照常可用', { timeout: 240000 }, async t => {
+  for (const file of ['boss.js', 'lesson.js']) {
+    const { page, errors } = await open(t, { block: [file] });
+    await page.waitForFunction(() => preloadState.done);
+    await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.lit = ROOMS.map(r => r.id); save(); startGame(); });
+    await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && battleScene.kbReady, null, { timeout: 20000 });
+    await page.evaluate(() => { const n = $('updateNotice'); if (n.open) n.close(); battleScene.invulnUntil = Infinity; });
+    const x = await page.evaluate(() => battleScene.hero.x);
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(x => battleScene.hero.x > x + 60, x);
+    await page.keyboard.up('ArrowRight');
+    await page.evaluate(() => showBoss());
+    assert.ok(await page.locator('#view-boss').isVisible(), file + ' 黑板開得了');
+    assert.ok(await page.locator('#btnBossBattle').isHidden(), file + ' 沒有開戰鈕');
+    assert.equal(await page.evaluate(() => { startBossBattle(); return bossArenaOn; }), false);
+    if (file === 'boss.js') assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
+    await page.evaluate(() => closeTools());
+    await page.waitForFunction(() => !battleScene.scene.isPaused());
+    assert.deepEqual(errors, [], file);
+  }
 });

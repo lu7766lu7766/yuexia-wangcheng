@@ -1617,7 +1617,8 @@ function finishBonus(){
  if(battleScene?.mode==="battle"&&!battleScene.dead&&canResumeExplore())battleScene.finish("提前返回");
 }
 /* ===== 正式 Boss 戰入口與離場：不寫 posX、不發碎片，HP 只由 completeBossStage 改變 ===== */
-function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!S.calmMode&&roomUnlock("boss").open}
+/* 戰場需要 boss.js 與 lesson.js 的題庫；缺任一個就只留黑板與長廊。 */
+function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!!window.LessonEngine?.BOSS_BANK&&!S.calmMode&&roomUnlock("boss").open}
 function startBossBattle(){
   if(!canStartBossBattle()||bossArenaOn||S.boss<=0)return;
   if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x);save()} /* 離場回到原地 */
@@ -2866,7 +2867,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     BattleInput.dashTap=BattleInput.magicTap=false;
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     $("leaveBattle").classList.toggle("hidden",this.mode!=="battle");
-    if(!arena)BossUi.hide();
+    if(!arena&&typeof BossUi!=="undefined")BossUi.hide(); /* boss.js 沒載到時長廊照常 */
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
     this.calmRevision=0;
@@ -2952,8 +2953,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
       // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
       this.readDashInput();
-      const dmg=letter.isBossLetter?BOSS_RULE.letterDamage:10;
-      letter.destroy(); this.hurtHero(dmg, letter.x);
+      const dmg=letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x;
+      this.destroyLetter(letter); this.hurtHero(dmg, x);
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
@@ -5826,6 +5827,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         setMsg("在城門口讀檔重生，不扣分，繼續探索。",true);}
     });
   }
+  /* 所有信件（獎勵戰與 Boss 戰）都由這裡銷毀：旋轉用的循環 Tween 要一起收掉。 */
+  destroyLetter(letter){this.tweens.killTweensOf(letter);letter.destroy()}
   bossThrow() {
     if (S.calmMode || this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
     if (Math.abs(this.boss.x - this.hero.x) > 560) return;
@@ -5846,7 +5849,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       letter.body.setVelocity(Math.cos(ang) * 270, Math.sin(ang) * 270);
       this.letters.add(letter);
       this.tweens.add({ targets: letter, angle: 360, duration: 900, repeat: -1 });
-      this.time.delayedCall(2600, () => letter.active && letter.destroy());
+      this.time.delayedCall(2600, () => letter.active && this.destroyLetter(letter));
     });
   }
   finish(reason) {
@@ -6185,8 +6188,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.bossShadow.setVisible(bossVisible);
     if(calm){
       if(this.boss.anims.currentAnim?.key==="boss-attack")this.boss.play("boss-idle",true);
-      this.tweens.killTweensOf(this.letters.getChildren());
-      this.letters.clear(true,true);
+      for(const l of [...this.letters.getChildren()])this.destroyLetter(l);
     }
     this.tutMsg();this.updatePersistentHud();updateSkillUI();
   }

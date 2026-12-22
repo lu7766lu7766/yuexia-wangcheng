@@ -6,6 +6,8 @@ const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRigh
   platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
 const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,shieldIcd:380,opening:800,minRun:160,
   letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,
+  /* 投信隔一發改成貼地飛的紅色急件：腳踩地面打不掉，跳起來（或站上浮台）就躲得掉，空中揮擊也能打破。 */
+  lowSpeed:360,lowHeight:18,slamReach:170,
   chargeWind:750,chargeSpeed:950,chargeDamage:18,chargeHigh:72,stun:700,rest:900,
   pickGap:350,readLock:1500,armMs:700,aim:78,tolerance:54,
   stepX:[276,390,504,618,732,846],optionX:[353,581,809],resetX:467,submitX:695,
@@ -27,13 +29,28 @@ function bossShuffle(list){
   for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
-/* 回傳每個步驟要放在第幾格位置。 */
-function bossStepLayout(n,previous){
-  const banned=new Set(bossSweepOrders(n));
-  if(previous)banned.add(previous);
-  let layout;
-  do layout=bossShuffle([...Array(n).keys()]);while(banned.has(layout.join()));
-  return layout;
+/* 全排列（六步最多 720 種）。 */
+function bossPermutations(n){
+  if(n<=1)return [[...Array(n).keys()]];
+  return bossPermutations(n-1).flatMap(p=>Array.from({length:n},(_,i)=>[...p.slice(0,i),n-1,...p.slice(i)]));
+}
+/* 這一輪是不是「看位置按」：單向或折返掃場，或重複前兩輪的同一套位置順序。picks 是這一輪依序按的 x。 */
+function bossPositionHabit(picks,history){
+  const slots=[...picks].sort((a,b)=>a-b);
+  return bossSweepOrders(slots.length).includes(picks.map(x=>slots.indexOf(x)).join())||
+    history.slice(-2).some(h=>h.filter(x=>picks.includes(x)).join()===picks.join());
+}
+/* 回傳值第 i 項＝（依正解順序）第 i 個待排步驟放在由左數來第幾個可用位置。
+   avoid 依重要性排列：下一步正解不放在這些位置；接著排除「掃場能一路打對」與和上次相同的排法。
+   每個條件只在還有排法可選時套用。 */
+function bossStepLayout(n,{avoid=[],previous}={}){
+  let pool=bossPermutations(n);
+  const narrow=keep=>{const next=pool.filter(keep);if(next.length)pool=next};
+  for(const i of avoid)narrow(p=>p[0]!==i);
+  const swept=new Set(bossSweepOrders(n));
+  narrow(p=>!swept.has(p.join()));
+  narrow(p=>p.join()!==previous);
+  return pool[Math.floor(Math.random()*pool.length)];
 }
 function bossCardLabel(text){
   if([...text].length<=4)return text;
@@ -46,7 +63,7 @@ class BossFight{
     this.s=scene;
     this.bank=window.LessonEngine.BOSS_BANK;
     this.phase="break";this.userPaused=false;
-    this.shield=BOSS_RULE.shield;this.attack=null;this.nextAttack="letter";
+    this.shield=BOSS_RULE.shield;this.attack=null;this.nextAttack="letter";this.letterCount=0;this.kept=0;this.history=[];
     this.cards=[];this.picked=[];this.pending=null;this.lastPickAt=-Infinity;
     this.lastShieldHit=-Infinity;this.seen=new Set(); /* 破盾前兩招都要出過 */
     this.streak=0;this.hintLevel=0;this.feedback=null;this.question=null;
@@ -114,15 +131,23 @@ class BossFight{
     this.boss.setScale(this.baseScale.x,this.baseScale.y).setAngle(0);
   }
   clearLetters(){
-    this.s.tweens.killTweensOf(this.s.letters.getChildren());
-    this.s.letters.clear(true,true);
+    for(const l of [...this.s.letters.getChildren()])this.s.destroyLetter(l);
   }
   breakLetter(letter){
     const s=this.s;
     if(!letter.active)return;
+    const body=s.hero.body;
+    /* 急件要跳起來打：站在地上（或浮台上）揮到只彈開，不碎。 */
+    if(letter.urgent&&(body.blocked.down||body.touching.down)){
+      if(!letter.bounced){
+        letter.bounced=true;s.fxSpark(letter.x,letter.y,.8,0xff8a8a);playSfx("hit",{light:true});
+        s.floatText(Phaser.Math.Clamp(s.hero.x,140,BOSS_ARENA.width-140),s.hero.y-180,"急件要跳起來打！","#ffc4c4",22);
+      }
+      return;
+    }
     s.fxSpark(letter.x,letter.y,1,0xffe3a3);
     s.fxBurst(letter.x,letter.y,{n:8,speed:[60,200],grav:300,colors:[0xf1e2bd,0xc9a227,0xe5484d],ttl:[200,420]});
-    s.tweens.killTweensOf(letter);letter.destroy();
+    s.destroyLetter(letter);
     s.mana=Math.min(100,s.mana+BOSS_RULE.letterMana);
     s.floatText(s.hero.x,s.hero.y-150,"打碎信件 +"+BOSS_RULE.letterMana+" MP","#cbb6ff",20);
     playSfx("hit",{light:true});
@@ -160,7 +185,7 @@ class BossFight{
   }
   shatter(){
     const s=this.s,b=this.boss;
-    this.phase="shatter";this.clearAttack();this.clearLetters();this.shieldFx.clear();
+    this.phase="shatter";this.clearAttack();this.clearLetters();this.shieldFx.clear();this.clearTips();
     b.body.enable=false;
     s.fxRing(b.x,b.y,0x9fd8ff,2.2);
     s.fxBurst(b.x,b.y,{n:30,speed:[120,420],grav:200,colors:[0x9fe0ff,0xffffff,0xc9a0ff],ttl:[300,700]});
@@ -174,7 +199,9 @@ class BossFight{
     let dir=Math.sign(s.hero.x-b.x)||-1;
     /* 主角那側已經沒有衝刺距離（信使停在端點）時改往另一側衝，招式仍看得見 */
     if(type==="charge"&&(this.wall(dir)-b.x)*dir<BOSS_RULE.minRun)dir=-dir;
-    this.attack={type,stage:"wind",start:s.time.now,dir,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
+    /* 投信一低一高輪流，第一封是貼地急件：站著不動一定會遇到。 */
+    const low=type==="letter"&&this.letterCount++%2===0;
+    this.attack={type,stage:"wind",start:s.time.now,dir,low,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
     b.play("boss-attack",true);
     playSfx("reveal");
   }
@@ -194,21 +221,23 @@ class BossFight{
     b.setFlipX(a.dir>0);
     if(a.type==="letter"){
       if(a.stage==="wind"){
-        const from={x:b.x+a.dir*46,y:GROUND_Y-112};
         const locked=age>=BOSS_RULE.letterWind-BOSS_RULE.letterLock;
         if(!locked)a.aim={x:s.hero.x,y:s.hero.body.center.y-20};
-        const ang=Math.atan2(a.aim.y-from.y,a.aim.x-from.x);
+        const from={x:b.x+a.dir*46,y:GROUND_Y-(a.low?BOSS_RULE.lowHeight:112)};
+        const ang=a.low?(a.dir>0?0:Math.PI):Math.atan2(a.aim.y-from.y,a.aim.x-from.x);
+        const reach=a.low?Math.abs((a.dir>0?BOSS_ARENA.width:0)-from.x):520;
         fx.clear();
-        fx.lineStyle(locked?4:2,locked?0xff4d5e:0xf3d27a,locked?.9:.65);
-        for(let d=0;d<520;d+=34)fx.lineBetween(from.x+Math.cos(ang)*d,from.y+Math.sin(ang)*d,
+        fx.lineStyle(locked?4:2,locked||a.low?0xff4d5e:0xf3d27a,locked?.9:.65);
+        for(let d=0;d<reach;d+=34)fx.lineBetween(from.x+Math.cos(ang)*d,from.y+Math.sin(ang)*d,
           from.x+Math.cos(ang)*(d+20),from.y+Math.sin(ang)*(d+20));
-        fx.fillStyle(0xf1e2bd,1);fx.fillRect(from.x-18,from.y-13,36,26);
-        fx.lineStyle(3,0x7a1f3d,1);fx.strokeRect(from.x-18,from.y-13,36,26);
+        fx.fillStyle(a.low?0xb4232f:0xf1e2bd,1);fx.fillRect(from.x-18,from.y-13,36,26);
+        fx.lineStyle(3,a.low?0xf3d27a:0x7a1f3d,1);fx.strokeRect(from.x-18,from.y-13,36,26);
         fx.lineBetween(from.x-18,from.y-13,from.x,from.y+2);fx.lineBetween(from.x,from.y+2,from.x+18,from.y-13);
-        this.warn.setText("投信！打碎它").setPosition(b.x,b.y-148).setVisible(true);
+        this.warn.setText(a.low?"貼地急件！跳起來":"投信！打碎它")
+          .setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-148).setVisible(true);
         if(age>=BOSS_RULE.letterWind){
           fx.clear();this.warn.setVisible(false);
-          this.throwLetter(from,ang);this.seen.add("letter");
+          this.throwLetter(from,ang,a.low);this.seen.add("letter");
           a.stage="recover";a.start=time;
           b.play("boss-idle",true);
         }
@@ -245,17 +274,19 @@ class BossFight{
       if(age>=BOSS_RULE.stun){b.play("boss-idle",true);this.clearAttack()}
     }
   }
-  throwLetter(from,ang){
-    const s=this.s;
-    const letter=s.add.text(from.x,from.y,"信",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#7a1f3d",
-      backgroundColor:"#f1e2bd",padding:{x:7,y:4}}).setOrigin(.5).setDepth(11);
-    letter.isBossLetter=true;
+  throwLetter(from,ang,urgent=false){
+    const s=this.s,speed=urgent?BOSS_RULE.lowSpeed:BOSS_RULE.letterSpeed;
+    const letter=s.add.text(from.x,from.y,urgent?"急":"信",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",
+      color:urgent?"#fff4d6":"#7a1f3d",backgroundColor:urgent?"#b4232f":"#f1e2bd",
+      padding:{x:7,y:urgent?0:4}}).setOrigin(.5).setDepth(11);
+    letter.isBossLetter=true;letter.urgent=urgent;
     s.physics.add.existing(letter);
     s.letters.add(letter);
     letter.body.setAllowGravity(false);
-    letter.body.setVelocity(Math.cos(ang)*BOSS_RULE.letterSpeed,Math.sin(ang)*BOSS_RULE.letterSpeed);
-    s.tweens.add({targets:letter,angle:{from:-14,to:14},duration:160,yoyo:true,repeat:-1});
-    s.time.delayedCall(2800,()=>{if(letter.active){s.tweens.killTweensOf(letter);letter.destroy()}});
+    if(urgent)letter.body.setSize(26,22); /* 判定比畫面小，輕點小跳的時機也寬一點 */
+    letter.body.setVelocity(Math.cos(ang)*speed,Math.sin(ang)*speed);
+    s.tweens.add({targets:letter,angle:{from:urgent?-5:-14,to:urgent?5:14},duration:160,yoyo:true,repeat:-1});
+    s.time.delayedCall(2800,()=>{if(letter.active)s.destroyLetter(letter)});
   }
   onHeroDown(){
     this.clearLetters();this.pending=null;
@@ -281,11 +312,14 @@ class BossFight{
     s.holdFace=0;s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=0;s.atkPoseUntil=0;s.lockUntil=0;
     s.restoreHeroIdle();
   }
+  /* 戰鬥中的提示（變身說明、魔力不足等）不帶進答題，免得蓋住卡片。 */
+  clearTips(){setMsg("");this.s.showDashHint("")}
   enterAnswer(){
     const s=this.s;
     this.quietBoss();
     this.settleHero();
-    this.phase="answer";this.streak=0;this.hintLevel=0;this.feedback=null;this.picked=[];
+    this.clearTips();
+    this.phase="answer";this.streak=0;this.hintLevel=0;this.feedback=null;this.picked=[];this.kept=0;
     this.dealSteps();
     this.render();
   }
@@ -325,13 +359,27 @@ class BossFight{
   dealSteps(){
     this.removeCards();
     const steps=this.bank.order.steps,layout=bossStepLayout(steps.length);
+    this.kept=0;this.history=[];
     steps.forEach((label,i)=>this.makeCard("step",label,BOSS_RULE.stepX[layout[i]],106));
     this.syncSteps();
   }
-  reshuffleSteps(){
-    const cards=this.cards.filter(c=>c.kind==="step");
-    const previous=cards.map(c=>BOSS_RULE.stepX.indexOf(c.x)).join(),layout=bossStepLayout(cards.length,previous);
-    cards.forEach((c,i)=>{c.x=BOSS_RULE.stepX[layout[i]];this.drawCard(c)});
+  /* 只重排還沒放對的卡（保留的前段不動）。cards 依正解順序建立；avoid 是不可放下一步正解的 x。 */
+  reshuffleSteps(avoid=[]){
+    const cards=this.cards.filter(c=>c.kind==="step"&&!this.picked.includes(c.label));
+    const slots=cards.map(c=>c.x).sort((a,b)=>a-b);
+    const previous=cards.map(c=>slots.indexOf(c.x)).join();
+    const layout=bossStepLayout(cards.length,{avoid:avoid.map(x=>slots.indexOf(x)),previous});
+    cards.forEach((c,i)=>{c.x=slots[layout[i]];this.drawCard(c)});
+  }
+  /* 結束一輪（送出或重排）：看得出是照位置按時，回傳下一步正解要避開的位置（本輪第一個放錯、最後放的）；
+     認真讀題的按法跟位置無關，照常完全隨機。 */
+  endRound(miss){
+    const picks=this.picked.slice(this.kept).map(label=>this.cards.find(c=>c.label===label).x);
+    const habit=bossPositionHabit(picks,this.history);
+    this.history.push(picks);
+    if(habit)return [picks[miss],picks.at(-1)];
+    /* 只剩兩張時兩個方向必有一個對：剛才的先後順序不能直接變正解。 */
+    return picks.length-miss===2?[picks[miss]]:[];
   }
   /* 依已放入的格子更新卡片；六格滿了才出現「送出／重排」。 */
   syncSteps(){
@@ -416,7 +464,10 @@ class BossFight{
       this.syncSteps();
       s.floatText(card.x,top-22,"第 "+this.picked.length+" 格","#ffe27a",22);
     }else if(card.kind==="reset"){
-      this.picked=[];this.syncSteps();
+      /* 全部重排：照位置按的話，剛才的起點、終點與左右兩端都不放第一步。 */
+      const [from,to]=this.endRound(0);
+      this.picked=[];this.kept=0;this.syncSteps();
+      this.reshuffleSteps(from===undefined?[]:[from,BOSS_RULE.stepX[0],BOSS_RULE.stepX.at(-1),to]);
     }else if(card.kind==="submit")this.submitOrder();
     else this.submitOption(card);
     this.render();
@@ -425,11 +476,12 @@ class BossFight{
     const order=this.bank.order,wrong=order.firstWrong(this.picked);
     if(wrong<0){this.streak=0;this.hintLevel=0;this.enterFollowup();return}
     const reason=order.reason(this.picked,wrong);
-    this.picked=this.picked.slice(0,wrong); /* 保留正確的前段 */
+    const avoid=this.endRound(wrong-this.kept); /* 重排時不讓同一套按法直接變正解 */
+    this.picked=this.picked.slice(0,wrong);this.kept=wrong; /* 保留正確的前段 */
     this.syncSteps();
     this.lock(reason+(wrong?"　前 "+wrong+" 格正確，幫你保留。":""),()=>{
       this.phase="answer";
-      if(this.streak>=2)this.reshuffleSteps();
+      this.reshuffleSteps(avoid);
     });
   }
   lock(reason,after){
@@ -471,9 +523,15 @@ class BossFight{
     record.bossSeen=[...seen.filter(id=>id!==q.id),q.id];save();
     return q;
   }
-  enterFollowup(){
+  /* missedX：上一題選錯的位置；新題的正解不放回那裡，一直打同一格不會中。 */
+  enterFollowup(missedX){
     const q=this.pickFollowup(this.question?.id);
-    this.question={...q,options:bossShuffle(q.options)};
+    const options=bossShuffle(q.options),missed=BOSS_RULE.optionX.indexOf(missedX);
+    if(missed>=0&&options[missed].ok){
+      const other=(missed+1+Math.floor(Math.random()*2))%options.length;
+      [options[missed],options[other]]=[options[other],options[missed]];
+    }
+    this.question={...q,options};
     this.phase="followup";this.feedback=null;
     this.removeCards();
     this.question.options.forEach((o,i)=>{this.makeCard("option",o.card,BOSS_RULE.optionX[i],196).option=o});
@@ -482,7 +540,8 @@ class BossFight{
   submitOption(card){
     const o=card.option;
     if(o.ok){this.complete();return}
-    this.lock("「"+o.card+"」不對："+o.why+"　換一題再試。",()=>this.enterFollowup());
+    const x=card.x;
+    this.lock("「"+o.card+"」不對："+o.why+"　換一題再試。",()=>this.enterFollowup(x));
   }
 
   /* ---------- 完成 ---------- */
@@ -529,7 +588,14 @@ class BossFight{
         g.clear();g.lineStyle(4,0x9fe0ff,.35+.5*k);g.fillStyle(0x6fc6ff,.06+.1*k);
         g.fillEllipse(b.x,b.y+8,170+Math.sin(time/240)*6,250);g.strokeEllipse(b.x,b.y+8,170+Math.sin(time/240)*6,250);
       }
-      for(const l of this.letters())if(l.x<-60||l.x>BOSS_ARENA.width+60||l.y>GROUND_Y+20){s.tweens.killTweensOf(l);l.destroy()}
+      /* 跳起來揮擊會一路劈到腳下：身前近處的急件一併打碎（貼地的信，空中的武器本身碰不到）。 */
+      const h=s.hero.body,slam=!h.blocked.down&&!h.touching.down&&s.comboStage>=0&&time<s.atkPoseUntil;
+      for(const l of this.letters()){
+        const ahead=(l.x-s.hero.x)*s.face;
+        if(slam&&l.urgent&&ahead>-40&&ahead<BOSS_RULE.slamReach){this.breakLetter(l);continue}
+        if(l.urgent&&time-(l.dustAt||0)>60){l.dustAt=time;s.fxDust(l.x,GROUND_Y+2,1,.35)}
+        if(l.x<-60||l.x>BOSS_ARENA.width+60||l.y>GROUND_Y+20)s.destroyLetter(l);
+      }
     }else if(this.answering){
       const l=1-Math.exp(-dt/220);
       b.x+=(BOSS_ARENA.answerX-b.x)*l;b.y+=(GROUND_Y-124+Math.sin(time/900)*3-b.y)*l;b.setAngle(10);
@@ -550,7 +616,7 @@ class BossFight{
     const hp="信使 HP "+S.boss;
     if(this.userPaused)return {title:"已暫停",status:hp,text:"按「繼續」回到戰場。"};
     if(this.phase==="break")return {title:"第一階段 · 破盾",status:hp+"　護盾 "+this.shield+"/"+BOSS_RULE.shield,
-      text:"打掉護盾！信件可打碎回 MP；地面亮紅光就跳開或跳上平台。"};
+      text:"打掉護盾！信件可打碎回 MP；紅色急件貼地飛，跳起來躲或跳起來打；整排紅光就跳開或上平台。"};
     if(this.phase==="shatter")return {title:"護盾破裂",status:hp,text:"信使停下來了，接下來是安全答題。"};
     if(this.phase==="board")return {title:"封印戰",status:hp,
       text:S.boss<=0?"本班已完成封印。":"第一階段已封印。第二、三階段請用黑板完成。"};
@@ -561,9 +627,12 @@ class BossFight{
     const full=this.picked.length===this.bank.order.steps.length;
     return {
       title:followup?"情境追問（不會受傷）":"安全答題（不會受傷）",status:hp,
-      text:followup?this.question.text:full?"六格滿了：打「送出」檢查，或打「重排」重來。"
-        :"照「輸入網址→看到畫面」的順序，走到卡片旁按攻擊放進格子（金框是目標）。",
+      text:followup?this.bank.premise+"\n"+this.question.text:full?"六格滿了：打「送出」檢查，或打「重排」重來。"
+        :this.bank.premise+"\n排好「輸入網址→看到畫面」，走到卡片旁按攻擊（金框是目標）。",
       slots:followup?null:this.bank.order.steps.map((_,i)=>this.picked[i]||""),
+      /* 主角會擋住身後那張卡：剩下的步驟照場上左到右列出來，不必走開就看得到。 */
+      remain:!followup&&this.phase==="answer"&&!full?"剩餘步驟："+this.cards.filter(c=>c.kind==="step"&&!c.placed)
+        .sort((a,b)=>a.x-b.x).map(c=>c.label).join("、"):"",
       options:followup?this.question.options.map(o=>({card:o.card,text:o.text})):null,
       feedback:this.phase==="wrong"?this.feedback:"",
       hint:this.hintText(),canHint:this.hintLevel<3,
@@ -597,6 +666,7 @@ const BossUi={
     };
     list($("bfSlots"),v.slots,(li,label,i)=>{li.textContent=(i+1)+" "+(label||"？");li.classList.toggle("is-filled",!!label)});
     list($("bfOptions"),v.options,(li,o)=>{const b=document.createElement("b");b.textContent=o.card;li.append(b,"："+o.text)});
+    $("bfRemain").textContent=v.remain||"";$("bfRemain").hidden=!v.remain;
     for(const [id,text] of [["bfFeedback",v.feedback],["bfHintOut",v.hint?"提示："+v.hint:""]]){
       $(id).textContent=text||"";$(id).hidden=!text;
     }

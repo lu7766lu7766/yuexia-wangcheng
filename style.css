@@ -2296,7 +2296,8 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #btnBossBattle{display:block;margin:8px auto 0;min-height:44px;padding:6px 18px;font-size:16px;font-weight:800}
 #scr-game.boss-mode .game-top,#scr-game.boss-mode #doorEntry,#scr-game.boss-mode #battleResult{display:none!important}
 #scr-game.boss-mode.boss-quiz #domHud,#scr-game.boss-mode.boss-quiz .tf-row,
-#scr-game.boss-mode.boss-quiz #tDash,#scr-game.boss-mode.boss-quiz #tMagic{visibility:hidden}
+#scr-game.boss-mode.boss-quiz #tDash,#scr-game.boss-mode.boss-quiz #tMagic,
+#scr-game.boss-mode.boss-quiz #tutorialMsg{visibility:hidden}
 #scr-game.boss-mode.boss-over #domHud{visibility:hidden}
 #scr-game.boss-mode .tutorial-msg{top:auto;bottom:calc(58px + env(safe-area-inset-bottom));left:50%}
 #bossUi{position:absolute;z-index:9;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
@@ -2310,9 +2311,11 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 #bossUi #bfStatus{font-size:14px;color:#cfe4ff}
 #bossUi .bf-ctrl{margin-left:auto;display:flex;gap:4px}
 #bossUi button{margin:0;min-height:36px;padding:3px 10px;font-size:14px;border-radius:8px}
-#bossUi p{margin:4px 0 0;font-size:15px}
+#bossUi p{margin:4px 0 0;font-size:15px;text-wrap:balance}
+#bossUi #bfText{white-space:pre-line}
 #bossUi ol,#bossUi ul{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
 #bossUi #bfSlots li{min-width:104px;padding:2px 6px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
+#bossUi #bfRemain{margin-top:2px;font-size:14px;color:#cfe4ff}
 #bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:800}
 #bossUi #bfOptions li{padding:2px 8px;border-radius:6px;background:rgba(28,36,84,.9);font-size:14px}
 #bossUi #bfOptions b{color:#f3d27a}
@@ -2330,7 +2333,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  #bossUi.is-wide{width:min(940px,calc(100% - 32px))}
  #bossUi p{font-size:18px}
  #bossUi #bfTitle{font-size:21px}
- #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
+ #bossUi #bfStatus,#bossUi #bfSlots li,#bossUi #bfRemain,#bossUi #bfOptions li,#bossUi #bfHintOut{font-size:16px}
  #bossUi #bfSlots li{min-width:134px}
 }
 @media(max-height:520px){
