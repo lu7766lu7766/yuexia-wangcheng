@@ -1124,14 +1124,22 @@ function bossHit(n,why){if(!roomUnlock("boss").open||S.boss<=0||n<=0){bossUI();r
  if(S.boss<=0){bossUI();renderMap();
    if(!S.bossShardGranted){S.bossShardGranted=true;grantMoonShards(3,"擊退序章 Boss")}
    checkRelicUnlocks(true);updateSkillUI()}}
+const BOSS_PHASE_DMG=[30,30,40];
 function bossSubmit(){if(!roomUnlock("boss").open||S.boss<=0)return;if(S.bossSubmit&&S.bossSubmit.done){$("bossMsg").textContent="本班階段三已結算過，不會重複扣血；需要重算請按「復原結算」。";bossUI();return}
  const r=Math.min(100,Math.max(0,+$("submitRate").value||0));
  const th=Math.min(100,Math.max(1,+$("bossThreshold").value||80));
  const before=S.boss,damage=r>=th?before:Math.round(before*r/100);
- S.bossSubmit={done:true,rate:r,threshold:th,before,damage,at:new Date().toISOString()};
+ S.bossSubmit={done:true,rate:r,threshold:th,before,damage,stagesBefore:validBossStages(S.bossStages),at:new Date().toISOString()};
  save();bossHit(damage,"階段三繳交率"+r+"%（門檻"+th+"%"+(r>=th?"，達標封印扣完":"，未達門檻按比例")+"）");bossUI()}
 function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSubmit.done)return;
- const sub=S.bossSubmit,extraDmg=Number.isFinite(sub.damage)&&Number.isFinite(sub.before)?Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss):0;
+ const sub=S.bossSubmit;
+ let extraDmg=0;
+ if(Array.isArray(sub.stagesBefore)){
+  const prev=new Set(validBossStages(sub.stagesBefore));
+  extraDmg=validBossStages(S.bossStages).filter(id=>!prev.has(id)).reduce((sum,id)=>sum+(BOSS_PHASE_DMG[id]||0),0);
+ }else if(Number.isFinite(sub.damage)&&Number.isFinite(sub.before)){
+  extraDmg=Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss);
+ }
  S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
@@ -3055,7 +3063,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.knowledgeBuffTopic=topic||"網路知識";
     this.knowledgeBuffUntil=this.time.now+20000;
     if(this.knowledgeAura)this.knowledgeAura.setVisible(true);
-    this.floatText(this.hero.x,this.hero.y-148,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe694",19,false,"rgba(10,12,28,.82)");
+    this.floatText(this.hero.x,this.hero.y-192,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe694",19,false,"rgba(10,12,28,.86)");
     this.fxRing(this.hero.x,this.hero.y-50,0xf3d27a,1.35);
     playSfx("reveal");
     this.updatePersistentHud();
@@ -5550,7 +5558,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!m.getData("practice")){
         const eggs={
           imp:["404","#f3d27a","彩蛋 404：找不到路徑先檢查拼字"],
-          grimoire:["500","#ff7b82","彩蛋 500：伺服器壞了不是你的錯"],
+          grimoire:["500","#ff7b82","彩蛋 500：伺服器收到但內部出錯，不是你的錯"],
           gargoyle:["200","#5ec98a","彩蛋 200：請求成功收到完整回應"],
           sk:["200","#5ec98a","彩蛋 200：瀏覽器問、伺服器答"]
         };
@@ -6046,7 +6054,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(calm){m.getData("hpBg")?.setVisible(false);m.getData("hpFill")?.setVisible(false);m.getData("warnTxt")?.setVisible(false);m.setData("telegraphUntil",0);m.clearTint()}
       m.body.enable=!calm&&!m.getData("dead");
     });
-    if(this.calmClueItem)this.calmClueItem.setVisible(calm&&this.mode==="explore");
+    if(this.calmClueItem){
+      const taken=S.clues.includes("信箱彩蛋：網址查 DNS 拿 IP，2xx 成功／4xx 查請求／5xx 網站壞了");
+      this.calmClueItem.setVisible(calm&&this.mode==="explore"&&!taken);
+    }
     const bossVisible=this.mode==="battle"&&!calm;
     this.boss.setVisible(bossVisible);
     this.boss.body.enable=bossVisible&&!this.boss.getData("dead");

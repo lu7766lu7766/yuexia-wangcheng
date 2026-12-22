@@ -176,6 +176,8 @@
       hintOut.appendChild(makeEl("b", "ls-hint-tag", labels[idx] + "："));
       hintOut.appendChild(document.createTextNode(texts[idx]));
       if (idx === 0 && typeof onHintHighlight === "function") onHintHighlight(true);
+      const st = box.closest(".ls-stage");
+      if (st) st.scrollTop = 0; else box.scrollIntoView?.({ block: "nearest" });
     }
 
     hintWrap.appendChild(hintBar);
@@ -202,6 +204,8 @@
           showHint(0);
           msg.textContent += " — 已自動打開「提示一：看哪裡」幫你找線索！";
         }
+        const st = box.closest(".ls-stage");
+        if (st) st.scrollTop = 0; else box.scrollIntoView?.({ block: "nearest" });
       },
       info(text) {
         msg.className = "ls-feedback";
@@ -266,9 +270,10 @@
           c2.innerHTML = `<div class="ls-big-ico">🌤️</div><b>查今天天氣</b><span>得上網問遠方伺服器</span>`;
           row.append(c1, c2);
           wrap.appendChild(makeEl("p", "ls-q", "猜猜看：斷線之夜時，哪一個依然能打開使用？"));
-          wrap.appendChild(row);
           const fb = createFeedbackBox(room.progressiveHints, on => wrap.classList.toggle("ls-hint-glow", on));
           fb.info("點一張卡片試試看！");
+          wrap.appendChild(fb.el);
+          wrap.appendChild(row);
           c1.onclick = () => {
             c1.classList.add("is-correct");
             c2.classList.remove("is-correct");
@@ -280,7 +285,6 @@
             setTimeout(() => c2.classList.remove("is-wrong"), 450);
             fb.wrong("天氣資料住在遠方伺服器，斷線就拿不到最新預報！試試看另一張。");
           };
-          wrap.appendChild(fb.el);
           // 保留教師投影「揭曉」按鈕以相容課堂帶領與既有回歸測試
           wrap.appendChild(ctx.teacherRevealBlock());
           container.appendChild(wrap);
@@ -347,7 +351,7 @@
             });
           }
           buckets.append(bLocal.el, bRemote.el);
-          wrap.append(pool, buckets, fb.el);
+          wrap.append(fb.el, pool, buckets);
           render();
           container.appendChild(wrap);
           return;
@@ -410,7 +414,7 @@
             });
           }
           grid.append(leftCol, rightCol);
-          wrap.append(torches, grid, fb.el);
+          wrap.append(fb.el, torches, grid);
           render();
           container.appendChild(wrap);
           return;
@@ -452,7 +456,7 @@
           a.onclick = () => { a.classList.add("is-correct"); seen |= 1; msg.className = "ls-feedback is-ok"; msg.textContent = "✓ 「點餐」＝瀏覽器發出【請求 Request】！"; if (seen === 3) ctx.markReady(0); };
           b.onclick = () => { b.classList.add("is-correct"); seen |= 2; msg.className = "ls-feedback is-ok"; msg.textContent = "✓ 「送餐」＝伺服器送回【回應 Response】！"; if (seen === 3) ctx.markReady(0); };
           row.append(a, b);
-          wrap.append(row, msg, ctx.teacherRevealBlock());
+          wrap.append(msg, row, ctx.teacherRevealBlock());
           container.appendChild(wrap);
           return;
         }
@@ -520,7 +524,7 @@
               pool.appendChild(b);
             });
           }
-          wrap.append(stage, pool, fb.el);
+          wrap.append(fb.el, stage, pool);
           renderPool();
           container.appendChild(wrap);
           return;
@@ -567,7 +571,7 @@
             card.appendChild(row);
             list.appendChild(card);
           });
-          wrap.append(list, fb.el);
+          wrap.append(fb.el, list);
           container.appendChild(wrap);
           return;
         }
@@ -607,7 +611,7 @@
             ctx.markReady(0);
           };
           dnsBox.append(envLine, btn, table);
-          wrap.append(dnsBox, msg, ctx.teacherRevealBlock());
+          wrap.append(msg, dnsBox, ctx.teacherRevealBlock());
           container.appendChild(wrap);
           return;
         }
@@ -678,7 +682,7 @@
             row.appendChild(line);
             urlList.appendChild(row);
           });
-          wrap.append(brushBar, urlList, fb.el);
+          wrap.append(fb.el, brushBar, urlList);
           container.appendChild(wrap);
           return;
         }
@@ -715,7 +719,7 @@
             };
             row.appendChild(b);
           });
-          wrap.append(row, fb.el);
+          wrap.append(fb.el, row);
           container.appendChild(wrap);
           return;
         }
@@ -731,14 +735,14 @@
       { id: "l301", code: "3xx", ans: "301", text: "「公告欄搬家了，請改走新走廊轉過去。」", why: "網頁永久搬家轉址，蓋藍章 301（3xx 轉址）。" },
       { id: "l403", code: "4xx", ans: "403", text: "「門存在，但你沒有通行證不准進入！」", why: "伺服器聽懂了但拒絕存取（權限不足），蓋黃章 403（4xx 請求端問題）。" },
       { id: "l404", code: "4xx", ans: "404", text: "「你寫的路徑 /noce 拼錯了，查無這份公告。」", why: "找不到你請求的路徑，先檢查自己打的網址，蓋黃章 404！" },
-      { id: "l500", code: "5xx", ans: "500", text: "「網站伺服器突然當機冒煙，無法處理。」", why: "這不是你的錯，是網站伺服器壞了，蓋紅章 500（5xx）。" }
+      { id: "l500", code: "5xx", ans: "500", text: "「伺服器收到信了，但內部程式出錯，回信說處理失敗！」", why: "伺服器有收到也能回信，但內部程式出錯了，蓋紅章 500（5xx）。有收到 500 代表伺服器還能回信；完全沒回信才是斷線或當機。" }
     ];
     const stamps = [
       { code: "200", cls: "st-2xx", label: "200 成功" },
       { code: "301", cls: "st-3xx", label: "301 轉址" },
       { code: "403", cls: "st-4xx", label: "403 沒權限" },
       { code: "404", cls: "st-4xx", label: "404 找不到" },
-      { code: "500", cls: "st-5xx", label: "500 壞了" }
+      { code: "500", cls: "st-5xx", label: "500 內部出錯" }
     ];
 
     return {
@@ -752,19 +756,30 @@
             ["st-2xx", "2xx 綠", "成功拿到資料（例：200）"],
             ["st-3xx", "3xx 藍", "搬家轉址（例：301）"],
             ["st-4xx", "4xx 黃", "找不到或沒權限（先檢查請求：403/404）"],
-            ["st-5xx", "5xx 紅", "網站伺服器壞了（例：500）"]
+            ["st-5xx", "5xx 紅", "伺服器收到但內部出錯（例：500）"]
           ];
+          const guideMsg = makeEl("div", "ls-feedback", "請點完 4 張口訣卡（0 / 4），記住顏色意義後解鎖郵局分揀機！");
           let seen = 0;
           defs.forEach(([cls, head, body], i) => {
             const c = makeEl("button", "ls-guide-card " + cls);
             c.type = "button";
             c.appendChild(makeEl("b", "", head));
             c.appendChild(makeEl("span", "", body));
-            c.onclick = () => { c.classList.add("is-correct"); seen |= (1 << i); if (seen === 15) ctx.markReady(0); };
+            c.onclick = () => {
+              c.classList.add("is-correct");
+              seen |= (1 << i);
+              const count = ((seen & 1) ? 1 : 0) + ((seen & 2) ? 1 : 0) + ((seen & 4) ? 1 : 0) + ((seen & 8) ? 1 : 0);
+              if (count === 4) {
+                guideMsg.className = "ls-feedback is-ok";
+                guideMsg.textContent = "✓ 4 張口訣卡都讀完了！注意：收到 500 代表伺服器還能回信，完全沒回信才是斷線或當機。";
+                ctx.markReady(0);
+              } else {
+                guideMsg.textContent = `已點選 ${count} / 4 張口訣卡，繼續點完剩下的顏色卡！`;
+              }
+            };
             grid.appendChild(c);
           });
-          wrap.append(grid, makeEl("div", "ls-feedback is-ok", "4 張口訣卡都點過，就可以開啟信使郵局分揀機！（也可直接按底部按鈕前往）"), ctx.teacherRevealBlock());
-          ctx.markReady(0);
+          wrap.append(guideMsg, grid, ctx.teacherRevealBlock());
           container.appendChild(wrap);
           return;
         }
@@ -806,23 +821,23 @@
                 const detail = st.code === "403" ? "403 是「有這個門但沒權限」。"
                   : st.code === "404" ? "404 是「網址或檔案找不到」。"
                   : st.code === "301" ? "301 是「已經搬家要轉去別處」。"
-                  : st.code === "500" ? "500 是「伺服器自己故障當機」。"
+                  : st.code === "500" ? "500 是「伺服器收到請求，但內部程式出錯」。"
                   : "200 是「順利找到並成功送達」。";
                 fb.wrong(`蓋 ${st.code} 不太對喔！${detail} 再讀一次信件內容。`);
               }
             };
             stampRow.appendChild(b);
           });
-          wrap.append(letterCard, stampRow, fb.el);
+          wrap.append(fb.el, letterCard, stampRow);
           renderLetter();
           container.appendChild(wrap);
           return;
         }
         if (step === 2) {
           const wrap = makeEl("div", "ls-body");
-          wrap.appendChild(makeEl("p", "ls-q", "離線模擬 Network 清單：點紅字 404 失敗請求，選對修正路徑重送！"));
+          wrap.appendChild(makeEl("p", "ls-q", "離線模擬 Network 清單：點黃章 404 失敗請求（瀏覽器工具常標紅），選對修正路徑重送！"));
           const fb = createFeedbackBox({
-            where: "看清單裡紅字那一列的路徑：/noce 少打了一個字母。",
+            where: "看清單裡 404 那一列的路徑：/noce 少打了一個字母。",
             how: "404 通常是我們自己請求的路徑拼錯，改成正確拼字就會變綠 200！",
             example: "另一個例子：/hom 拼錯會 404，修正為 /home 重送就變綠 200。"
           }, on => wrap.classList.toggle("ls-hint-glow", on));
@@ -837,7 +852,7 @@
           fixBox.appendChild(makeEl("p", "", "找到問題了！路徑 /noce 找不到，要改成哪一個重送？"));
           const opts = [
             ["/noce", false, "還是原本拼錯的 /noce，重送一樣 404 喔！"],
-            ["/notice", true, "修正為 /notice 重送成功！狀態碼從紅字 404 變成綠字 200。"],
+            ["/notice", true, "修正為 /notice 重送成功！狀態碼從 404 變成綠字 200。"],
             ["/500", false, "/500 不是公告路徑，也不需要手動改數字！"]
           ];
           const optRow = makeEl("div", "ls-btn-row");
@@ -864,7 +879,7 @@
             fb.info("已選取 404 失敗請求，請在下方選正確路徑重送！");
           };
           net.appendChild(badRow);
-          wrap.append(net, fixBox, fb.el);
+          wrap.append(fb.el, net, fixBox);
           container.appendChild(wrap);
           return;
         }
@@ -889,23 +904,27 @@
           const bRen = makeEl("button", "ls-opt-btn", "瀏覽器渲染畫面");
           bRaw.type = bRen.type = "button";
           const pair = makeEl("div", "ls-html-compare");
+          pair.dataset.focus = "raw";
           const rawPane = makeEl("pre", "ls-code-pane", "<h1>雲城公告</h1>\n<p>信使驛站今天恢復連線！</p>\n<ul>\n  <li>記得檢查網址</li>\n  <li>看到 200 代表成功</li>\n</ul>");
           const renPane = makeEl("div", "ls-parchment-pane");
           renderSafeDom(rawPane.textContent, renPane);
+          const msg = makeEl("div", "ls-feedback", "點「瀏覽器渲染畫面」，親眼看看純文字 HTML 怎麼畫成公告板！");
           bRaw.onclick = () => {
             bRaw.classList.add("is-selected"); bRen.classList.remove("is-selected");
             pair.dataset.focus = "raw";
-            ctx.markReady(0);
+            msg.className = "ls-feedback";
+            msg.textContent = "目前對焦在「純文字 HTML」：尖括號只是給瀏覽器讀的指令。";
           };
           bRen.onclick = () => {
             bRen.classList.add("is-selected"); bRaw.classList.remove("is-selected");
             pair.dataset.focus = "render";
+            msg.className = "ls-feedback is-ok";
+            msg.textContent = "✓ 看到了！瀏覽器依照成對標籤，把 HTML 文字畫成大標題、段落與清單！";
             ctx.markReady(0);
           };
           pair.append(rawPane, renPane);
           toggleRow.append(bRaw, bRen);
-          wrap.append(toggleRow, pair, ctx.teacherRevealBlock());
-          ctx.markReady(0);
+          wrap.append(toggleRow, msg, pair, ctx.teacherRevealBlock());
           container.appendChild(wrap);
           return;
         }
@@ -937,7 +956,7 @@
             return b;
           }
           codeLine.append(p1, p2, p3);
-          wrap.append(codeLine, fb.el);
+          wrap.append(fb.el, codeLine);
           container.appendChild(wrap);
           return;
         }
@@ -985,11 +1004,16 @@
           checks.append(cH1, cP, cSafe);
 
           function updatePreview() {
-            const info = renderSafeDom(area.value, right);
-            const hasRealP = info.hasP && !/^我覺得伺服器像＿＿，因為＿＿。?$/.test(info.pText);
-            cH1.textContent = (info.hasH1 ? "☑" : "☐") + " 有 <h1> 標題文字";
-            cH1.classList.toggle("is-ok", info.hasH1);
-            cP.textContent = (hasRealP ? "☑" : "☐") + " 有 <p> 自己寫的說明";
+            const raw = String(area.value || "");
+            const info = renderSafeDom(raw, right);
+            const hasH1Pair = /<h1(?:\s[^>]*)?>[\s\S]*?<\/h1>/i.test(raw);
+            const hasPPair = /<p(?:\s[^>]*)?>[\s\S]*?<\/p>/i.test(raw);
+            const hasPlaceholder = /＿＿|__/.test(info.h1Text) || /＿＿|__/.test(info.pText);
+            const hasRealH1 = info.hasH1 && hasH1Pair;
+            const hasRealP = info.hasP && hasPPair && !hasPlaceholder;
+            cH1.textContent = (hasRealH1 ? "☑" : "☐") + " 有成對 <h1>…</h1> 標題";
+            cH1.classList.toggle("is-ok", hasRealH1);
+            cP.textContent = (hasRealP ? "☑" : "☐") + " 有成對 <p>…</p> 說明（無＿＿）";
             cP.classList.toggle("is-ok", hasRealP);
             if (info.strippedDanger) {
               cSafe.textContent = "🛡️ 已攔截危險標籤或事件（零執行）";
@@ -999,13 +1023,16 @@
               cSafe.textContent = "🛡️ 安全白名單過濾中";
               cSafe.className = "ls-chk is-ok";
             }
-            if (info.hasH1 && hasRealP) {
-              fb.ok("太棒了！標題與說明都寫好了，公告板已重新亮起！");
+            if (hasRealH1 && hasRealP) {
+              fb.ok("太棒了！成對的標題與說明都寫好了，公告板已重新亮起！");
               ctx.markReady(2);
             } else {
               ctx.clearReady?.(2);
               if (!info.strippedDanger) {
-                fb.info("還缺 <h1> 標題或 <p> 自己寫的說明文字，補齊後才能前往通關領獎。");
+                if (info.hasH1 && !hasH1Pair) fb.info("標題 <h1> 缺少結尾標籤 </h1> 喔！加上斜線 / 才算關起來。");
+                else if (info.hasP && !hasPPair) fb.info("說明段落 <p> 缺少結尾標籤 </p> 喔！加上斜線 / 才算關起來。");
+                else if (hasPlaceholder) fb.info("還有「＿＿」尚未換成自己寫的句子喔！");
+                else fb.info("還缺成對的 <h1>…</h1> 標題或 <p>…</p> 自己寫的說明文字，補齊後才能前往通關領獎。");
               }
             }
           }
@@ -1022,7 +1049,7 @@
           };
           left.append(blocks, area, dlBtn);
           grid.append(left, right);
-          wrap.append(grid, checks, fb.el);
+          wrap.append(fb.el, grid, checks);
           updatePreview();
           container.appendChild(wrap);
           return;
@@ -1275,7 +1302,7 @@
         const pool = makeEl("div", "ls-chip-pool");
         const fb = createFeedbackBox({
           where: "先想你坐在電腦前的第一個動作是什麼？",
-          how: "口訣：打網址 → 查地址(DNS) → 送請求 → 處理 → 回 HTML → 畫畫面。",
+          how: "口訣：先有目標與地址，再發出請求、等待處理、收到檔案，最後才畫出來。",
           example: "點餐例子：看菜單→查電話→打電話→廚房煮→送餐→吃飯。"
         });
         function refreshSeq() {
@@ -1309,7 +1336,7 @@
           fb.ok("本階段已完成封印（−30 HP）。");
         }
         refreshSeq();
-        pWrap.append(seqOut, pool, fb.el);
+        pWrap.append(fb.el, seqOut, pool);
         body.appendChild(pWrap);
       } else if (cur === 1) {
         const qs = [
@@ -1321,7 +1348,7 @@
           {
             id: "q2",
             text: "第 2 題：打開 /noce 跳出 404，打開首頁卻跳出 500，哪一句判斷正確？",
-            opts: [["兩個都是網站壞了", false, "404 通常是自己打錯路徑找不到，500 才是網站壞了！"], ["404 先查路徑拼字，500 是伺服器故障", true, "完全正確！2成功、4先檢查請求、5網站壞了。"], ["兩個都要重查 DNS", false, "既然已收到狀態碼，代表已經連到伺服器了！"]]
+            opts: [["兩個都是網站壞了", false, "404 通常是自己打錯路徑找不到，500 是伺服器收到請求但內部程式出錯！"], ["404 先查路徑拼字，500 是伺服器故障", true, "完全正確！2成功、4先檢查請求、5伺服器內部出錯。"], ["兩個都要重查 DNS", false, "既然已收到狀態碼，代表已經連到伺服器了！"]]
           }
         ];
         const solved = new Set();
@@ -1329,9 +1356,10 @@
         pWrap.appendChild(makeEl("p", "ls-q", "緊急故障診斷：答對 2 題擊破 Boss 護盾（−30 HP）！"));
         const fb = createFeedbackBox({
           where: "注意假網址 / 左邊最後段，以及狀態碼第一位數字。",
-          how: "4 開頭先查自己請求；5 開頭才是網站伺服器壞了。",
-          example: "另一個例子：打錯 /abct 跳 404 → 檢查拼字；全校網站維修中跳 500 → 等站方修復。"
+          how: "4 開頭先查自己請求；5 開頭才是伺服器內部出錯（仍還能回信）。",
+          example: "另一個例子：打錯 /abct 跳 404 → 檢查拼字；伺服器收到請求但程式出錯跳 500 → 等站方修復。"
         });
+        pWrap.appendChild(fb.el);
         qs.forEach(q => {
           const card = makeEl("div", "ls-quiz-card");
           card.appendChild(makeEl("p", "ls-quiz-text", q.text));
@@ -1363,7 +1391,6 @@
           pWrap.appendChild(card);
         });
         if (isPhaseDone(1)) fb.ok("本階段已完成封印（−30 HP）。");
-        pWrap.appendChild(fb.el);
         body.appendChild(pWrap);
       } else {
         const pWrap = makeEl("div", "ls-body");
@@ -1407,7 +1434,7 @@
           preview.classList.add("is-lit");
           fb.ok("公告板已重新亮起！本階段已完成封印（−40 HP）。");
         }
-        pWrap.append(preview, row, fb.el);
+        pWrap.append(fb.el, preview, row);
         body.appendChild(pWrap);
       }
     }
