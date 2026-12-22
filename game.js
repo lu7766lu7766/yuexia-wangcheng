@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="45";
+const GAME_VERSION="46";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -235,6 +235,16 @@ const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function setInGameFlag(on){try{on?sessionStorage.setItem("wangcheng-ingame","1"):sessionStorage.removeItem("wangcheng-ingame")}catch(e){}}
+/* 自動續玩斷路器：記憶體不足時 iOS 會殺頁重載。進場還沒完成就被重載，或 60 秒內第 2 次自動續玩，
+   就停在主選單讓使用者自己按「繼續」（存檔都保留），避免重載死循環。 */
+function setBooting(on){try{on?sessionStorage.setItem("wangcheng-booting","1"):sessionStorage.removeItem("wangcheng-booting")}catch(e){}}
+function takeAutoResume(){
+ try{
+  if(sessionStorage.getItem("wangcheng-ingame")!=="1"||!hasSave())return false;
+  const now=Date.now(),last=+sessionStorage.getItem("wangcheng-autoreload-at")||0;
+  if(sessionStorage.getItem("wangcheng-booting")==="1"||now-last<60000){setInGameFlag(false);setBooting(false);return false}
+  sessionStorage.setItem("wangcheng-autoreload-at",String(now));return true;
+ }catch(e){return false}}
 function backToTitle(){$("battleResult").textContent="";setInGameFlag(false);if(battleScene&&battleScene.hero)S.posX=Math.round(battleScene.hero.x);save();pauseExplore();showTitle()}
 
 
@@ -749,6 +759,7 @@ let enteringExplore=false;
 async function enterExplore(force){if(enteringExplore)return;enteringExplore=true;
  try{await ensurePreloaded()}catch(e){enteringExplore=false;return}
  setInGameFlag(true); /* v30 就算 iOS 殺頁重載，也直接回遊戲不回主選單 */
+ setBooting(true); /* 場景建立完成才清掉 */
  setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");applySkillIcons(S.job);
  try{refreshChar();startExplore(force)}catch(err){console.error(err);
   setMsg("進入城堡時出了點狀況，正在重新嘗試…");
@@ -1228,7 +1239,7 @@ if(params.get("mode")==="student"){
   a.href=URL.createObjectURL(new Blob(["\ufeff",$("code").value],{type:"text/html;charset=utf-8"}));
   a.download="我的第一封回信.html";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
  };
-}else{let resume=false;try{resume=sessionStorage.getItem("wangcheng-ingame")==="1"&&hasSave()}catch(e){}
+}else{const resume=takeAutoResume();
  if(resume){showTitle();enterExplore()}else{showTitle();ensurePreloaded().catch(()=>{})}}
 
 /* ================= ARPG 戰鬥（Phaser 3.60，1170×540，平滑抗鋸齒，FIT） =================
@@ -1282,18 +1293,19 @@ const WEAPONS={
   {dur:540,startup:185,span:380,range:360,dmg:1.6,lunge:0,knock:260,proj:true,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
-const ORB_SETTLE_MS=50; /* 法球離開晶石後，沿短斜線落到原本能打中地面敵人的高度。 */
+/* 法球主球全程維持出手瞬間晶石的高度，水平直飛（沒有杖尖資料的舊圖維持原本高度）。 */
 function weaponAttackShape(hit,time){
   const {kind,start,lift,rx,ry}=hit.profile;
   const progress=Math.max(0,Math.min(1,(time-hit.hitStart)/(hit.hitEnd-hit.hitStart)));
   const end=hit.range-rx;
   const travel=start+(end-start)*progress;
   const x=hit.originX+hit.face*travel;
-  const descent=Math.max(0,1-(time-hit.hitStart)/ORB_SETTLE_MS);
   return {kind,progress,rx,ry,face:hit.face,
     x:hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx),
-    y:hit.originY-lift-((hit.tipLift??lift)-lift)*descent};
+    y:hit.originY-(hit.tipLift??lift)};
 }
+/* 低位判定：與主球同 x、同半徑，固定在打得到地面敵人與燭台的高度（沒有杖尖資料時兩者重合）。 */
+function weaponAttackLowShape(hit,shape){return {...shape,y:hit.originY-hit.profile.lift}}
 /* 在目標的相對座標把橢圓縮放成單位圓。線段碰矩形、端點或角點相距一半徑都算接觸。 */
 function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
   const {left,top,right,bottom}=bounds,{rx,ry}=to;
@@ -1443,6 +1455,10 @@ function sceneData(mode){
     startX:Math.min(4300,Math.max(80,S.posX||120)),
     stats:{hp:j.hp,atk:j.atk,speed:j.speed,crit:j.crit,cd:WEAPONS[S.job].cd,weapon:WEAPONS[S.job],color:j.color,cape:j.cape,name:j.name}};
 }
+/* 繪圖環境被系統收回時畫面會全黑，至少告訴使用者怎麼辦。 */
+function watchContextLoss(game){
+  game.canvas.addEventListener("webglcontextlost",()=>setMsg("畫面中斷，請重新整理。"));
+}
 /* 遊戲時間與物理走同一個時鐘。Phaser 把瀏覽器時間直接交給場景，物理用的卻是平滑過、卡頓時會截短的間隔：
    瀏覽器卡住 0.4 秒時，攻擊動作會跳過 0.4 秒而人物只走一格，前踏與揮擊就對不上。改成場景時間＋物理間隔，
    卡頓等於整個遊戲停一下再接著走。載入與重選角色時也延續同一個時鐘，不跳回瀏覽器時間。
@@ -1474,7 +1490,7 @@ function startExplore(force){
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:syncGameClock},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{syncGameClock(game);watchContextLoss(game)}},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:1200},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -1485,7 +1501,7 @@ function startExplore(force){
   }else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
-    if(!force&&phaserGame.scene.isPaused("Explore"))resumeExplore();
+    if(!force&&phaserGame.scene.isPaused("Explore")){setBooting(false);resumeExplore()} /* 沿用現有場景，沒有載入 */
     else phaserGame.scene.start("Explore",data);
   }
 }
@@ -2241,15 +2257,44 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   preload() {
     const sheet = this.cfg.sheet;
-    this.load.off("loaderror").off("progress"); /* 重進場景時 loader 沿用，不重複註冊 */
-    this.load.on("loaderror", f => this.missing.push(f.key));
+    this.load.off("loaderror").off("progress").off("filecomplete").off("load"); /* 重進場景時 loader 沿用，不重複註冊 */
+    this.releaseOtherHeroes(); /* 先釋放前一位角色，再載入新角色 */
     this.load.on("progress", v => {
       setMsg("載入戰鬥素材中… " + Math.round(v * 100) + "%");
     });
     const loadImg = (key, path) => { if (!this.textures.exists(key)) this.load.image(key, path); };
-    loadImg("raw-bg-far", "assets/hd12/corridor-far.webp");
-    loadImg("raw-bg-mid", "assets/hd12/corridor-mid.webp");
-    loadImg("raw-bg-fore", "assets/hd12/corridor-fore.webp");
+    /* 舊版動作圖：sheet 已經建好就不必重載原條 */
+    const loadStrip=(action,dir)=>{
+      if(!this.textures.exists(sheet+"-"+action+"-sheet"))loadImg(sheet+"-"+action+"-strip","assets/"+dir+"/"+sheet+"-"+action+".webp");
+    };
+    /* 某個 action 的新圖用不了時，補上它退回時要用的舊圖 */
+    const loadOld=action=>{
+      if(action==="run"){loadStrip("walk","hd20");return}
+      if(action!=="quake")loadStrip("attack","hd20");
+      if(this.cfg.jobKey==="builder")loadStrip("attack2","hd23");
+    };
+    /* 新圖要載完才能驗證；404 走 loaderror、HTTP 200 損毀 WebP 走 onProcessError（不觸發 loaderror/filecomplete），
+       兩者都在 fileProcessComplete 結束載入之前補排舊圖，讓同一輪 loader 完成退回。 */
+    const pending=new Map();
+    const settle=key=>{
+      const action=pending.get(key);
+      if(!action)return;
+      pending.delete(key);
+      if(!this.hasNewMotion(action))loadOld(action);
+    };
+    this.load.on("loaderror", f => { this.missing.push(f.key); settle(f.key); });
+    this.load.on("filecomplete", settle);
+    this.load.on("load", file => {
+      if(!pending.has(file.key))return;
+      const prev=file.onProcessError;
+      file.onProcessError=function(){
+        settle(this.key);
+        prev.call(this);
+      };
+    });
+    ["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
+      if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
+    });
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
     if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
     loadImg("door", "assets/hd27/door.webp");
@@ -2257,32 +2302,54 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg("door-boss", "assets/hd27/door-boss.webp");
     /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
     loadImg(sheet, "assets/hd42/" + sheet + "-idle.webp");
-    ["walk","attack","hurt"].forEach(a=>loadImg(sheet+"-"+a+"-strip","assets/hd20/"+sheet+"-"+a+".webp")); /* v20 同人多幀 */
+    loadStrip("hurt","hd20"); /* v20 同人多幀 */
     /* v23 hd23：跳躍6幀/攻擊12幀/變身8幀（缺圖走 fallback，不覆蓋 hd23） */
-    loadImg(sheet+"-jump-strip","assets/hd23/"+sheet+"-jump.webp");
-    loadImg(sheet+"-attack2-strip","assets/hd23/"+sheet+"-attack2.webp");
+    loadStrip("jump","hd23");
+    if(this.cfg.jobKey!=="builder")loadStrip("attack2","hd23"); /* 盜賊瞬殺、法師星落與聚氣仍用舊 12 幀 */
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);
     loadImg("fx-wrench","assets/hd42/wrench.webp"); /* v42 飛行扳手真圖（缺檔退回手繪版） */
-    /* 換角色時釋放前一位的 hd42 大張動作圖（本場景剛啟動，舊場景已 shutdown，沒有 sprite 還在引用；動畫若引用也一併移除） */
-    for(const key of this.textures.getTextureKeys().filter(k=>k.startsWith("hero42-")&&!k.startsWith("hero42-"+sheet.slice(5)+"-"))){
-      for(const anim of [...(this.anims.anims?.entries?.values?.()||[])])
-        if(anim.frames?.some(f=>f.textureKey===key))this.anims.remove(anim.key);
-      this.textures.remove(key);
-    }
     /* v42 新動作圖：只載選定角色、且 HERO_MOTION 已填 new 資料的 action（格狀 512×512） */
     for(const [action,entry] of Object.entries(HERO_MOTION[sheet.slice(5)]||{})){
       const key="hero42-"+sheet.slice(5)+"-"+action;
-      if(entry.new&&!this.textures.exists(key))
+      if(entry.new&&!this.textures.exists(key)){
+        pending.set(key,action);
         this.load.spritesheet(key,entry.new.file||"assets/hd42/hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
+      }else if(!this.hasNewMotion(action))loadOld(action);
     }
-    loadImg("raw-form-wolf","assets/hd23/form-wolf-run.webp");
-    loadImg("raw-form-bat","assets/hd23/form-bat-fly.webp");
-    loadImg("raw-form-mist","assets/hd23/form-mist-drift.webp");
+    ["wolf","bat","mist"].forEach((form,i)=>{
+      if(!this.textures.exists("form-"+form+"-sheet"))
+        loadImg("raw-form-"+form,"assets/hd23/form-"+["wolf-run","bat-fly","mist-drift"][i]+".webp");
+    });
     loadImg("skeleton", "assets/hd12/enemy-gargoyle.webp");
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
       loadImg(k, "assets/hd12/" + k + ".webp"));
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
+  }
+  /* 移除一張貼圖。先讓 Phaser 釋放 GL 貼圖；沒有其他貼圖共用同一張 canvas 才把畫布歸零
+     （iOS 回收 canvas 很慢）。<img> 可能共用，不碰 src。 */
+  dropTexture(key){
+    if(!this.textures.exists(key))return;
+    const images=this.textures.get(key).source.map(s=>s.image);
+    this.textures.remove(key);
+    const shared=img=>this.textures.getTextureKeys().some(k=>this.textures.get(k).source.some(s=>s.image===img));
+    for(const img of images)if(img instanceof HTMLCanvasElement&&!shared(img))img.width=img.height=0;
+  }
+  /* 換角色時釋放其他角色的所有貼圖與引用它們的動畫（本場景剛啟動，舊場景已 shutdown，沒有 sprite 還在引用） */
+  releaseOtherHeroes(){
+    const sheet=this.cfg.sheet,own="hero42-"+sheet.slice(5)+"-";
+    const stale=new Set(this.textures.getTextureKeys().filter(k=>
+      /^hero(42)?-/.test(k)&&k!==sheet&&!k.startsWith(sheet+"-")&&!k.startsWith(own)));
+    if(!stale.size)return;
+    /* anims.entries 是一般物件，不是 Map */
+    for(const anim of Object.values(this.anims.anims?.entries||{}))
+      if(anim.frames.some(f=>stale.has(f.textureKey)))this.anims.remove(anim.key);
+    stale.forEach(k=>this.dropTexture(k));
+  }
+  /* 這個 action 有沒有可用的新圖：preload 決定要不要補舊圖、create 決定要不要建舊圖 sheet，用同一個判斷 */
+  hasNewMotion(action){
+    const art=this.cfg.sheet.slice(5),d=HERO_MOTION[art]?.[action]?.new;
+    return !!d&&this.validNewMotion("hero42-"+art+"-"+action,d,action);
   }
   /* 原圖存在→依實際尺寸切幀；缺失→色塊 fallback。expect=預期幀寬（grid 偵測用） */
   ensureSheet(key, frames, expect, painter) {
@@ -2314,7 +2381,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const img=this.textures.get(raw).getSourceImage(); if(!img||!img.width)return raw;
     const c=document.createElement("canvas");c.width=img.width*2;c.height=img.height;
     const x=c.getContext("2d");x.drawImage(img,0,0);x.save();x.translate(img.width*2,0);x.scale(-1,1);x.drawImage(img,0,0);x.restore();
-    this.textures.addCanvas(out,c);return out}
+    this.textures.addCanvas(out,c);this.dropTexture(raw);return out}
   anim(key, sheet, start, end, rate, repeat) {
     if (this.anims.exists(key)) return;
     this.anims.create({ key, frames: [{ key: sheet }], frameRate: rate,
@@ -2367,10 +2434,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return sheetKey}
   /* 舊圖壞格離線修圖：清掉指定格內的矩形（多餘的第二把扳手、投擲期間仍握在手上的扳手）。 */
   eraseCells(img,frames,cells){
-    const canvas=document.createElement("canvas");
-    canvas.width=img.width;canvas.height=img.height;
+    /* 傳進來已經是畫布（cleanAttackSheet 的產出）就原地改，不再多開一張十幾 MB 的複本 */
+    const copy=!(img instanceof HTMLCanvasElement),canvas=copy?document.createElement("canvas"):img;
+    if(copy){canvas.width=img.width;canvas.height=img.height}
     const ctx=canvas.getContext("2d"),width=Math.floor(img.width/frames);
-    ctx.drawImage(img,0,0);
+    if(copy)ctx.drawImage(img,0,0);
     for(const [frame,x,y,w,h] of cells)ctx.clearRect(frame*width+x,y,w,h);
     return canvas;
   }
@@ -2488,11 +2556,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     const poses=HERO_POSES[sheet.slice(5)]||{};
     this.heroPoses={[sheet]:poses.idle};
+    /* 先驗新圖：新圖齊全的舊版 sheet 不建，省下整張畫布與 GL 貼圖 */
+    const fresh=actions=>actions.every(a=>this.hasNewMotion(a));
+    const unused={walk:fresh(["run"]),attack:fresh(["atk1","atk2","atk3"]),
+      attack2:this.cfg.jobKey==="builder"&&fresh(["atk1","atk2","atk3","quake"])};
     Object.entries(HERO_ANIM_FRAMES[this.cfg.jobKey]||HERO_ANIM_FRAMES.builder).forEach(([action,frames])=>{
+      if(unused[action]){this.dropTexture(sheet+"-"+action+"-strip");return}
       const key=action==="walk"
         ?this.makeWalkSheet(sheet+"-walk-strip",sheet+"-walk-sheet",frames,poses.walk[1],poses.walk[0])
         :this.makeStripSheet(sheet+"-"+action+"-strip",sheet+"-"+action+"-sheet",frames);
       if(!key)return;
+      this.dropTexture(sheet+"-"+action+"-strip");
       if(action!=="walk")this.heroPoses[key]=poses[action];
       const anim=sheet+"-"+action+"-anim";
       if(!this.anims.exists(anim))this.anims.create({key:anim,frames:this.anims.generateFrameNumbers(key,{start:0,end:frames-1}),
@@ -2532,7 +2606,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",6);
     this.heroCharge=this.textures.exists(sheet+"-charge")?sheet+"-charge":null;
     if(this.heroCharge)this.heroPoses[this.heroCharge]=poses.charge;
-    this.heroAttack2Sheet=this.makeStripSheet(sheet+"-attack2-strip",sheet+"-attack2-sheet",12);
+    this.heroAttack2Sheet=unused.attack2?null:this.makeStripSheet(sheet+"-attack2-strip",sheet+"-attack2-sheet",12);
+    if(this.heroJumpSheet)this.dropTexture(sheet+"-jump-strip");
+    if(unused.attack2||this.heroAttack2Sheet)this.dropTexture(sheet+"-attack2-strip");
     if(this.heroJumpSheet)this.heroPoses[this.heroJumpSheet]=poses.jump;
     if(this.heroAttack2Sheet)this.heroPoses[this.heroAttack2Sheet]=poses.attack2;
     this.buildMotion();
@@ -2540,6 +2616,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     [["wolf",14,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
       const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",8);
       if(strip){
+        this.dropTexture("raw-form-"+form);
         this.formAnims[form]=base+"23";
         this.heroPoses[strip]=FORM_POSES[form];
         this.motionAnim(base+"23",strip,rate,-1);
@@ -2565,7 +2642,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
-    const bgKey=(raw,far)=>this.textures.exists(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
+    /* raw 原圖拼完就移除，重進場景時看拼好的 seamless */
+    const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
+    const bgKey=(raw,far)=>hasBg(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
     this.bgFar = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-far",true)).setScrollFactor(0).setDepth(0); /* v14 加寬鋪滿右緣 */
     this.bgMid = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-mid",false)).setScrollFactor(0).setDepth(1);
     [this.bgFar, this.bgMid].forEach(bg=>{bg.tileScaleX=.95;bg.tileScaleY=.95});
@@ -2576,7 +2655,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
         ft.tileScaleX=0.21;ft.tileScaleY=0.21;ft.setAlpha(1)});
     }
-    this.bgFore = this.add.tileSprite(585, 270, 1290, 540, this.textures.exists("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
+    this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
     this.physics.world.setBounds(0, 0, WORLD_W, 540);
@@ -2790,6 +2869,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・搖桿上推進門")+"；打破燭台掉愛心。" + missNote);
     checkRelicUnlocks(false);this.applyCalm();
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
+    this.game.events.once("postrender",()=>{
+      if(!this.game.renderer?.gl?.isContextLost?.())setBooting(false); /* 第一次有效畫出才算進場成功 */
+    });
   }
 
   /* v23 示範區物件：斷橋/鐵柵欄/高台/月光碎片/提示牌（程序化繪製，不需新素材） */
@@ -3152,6 +3234,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const ctx=canvas.getContext("2d",{willReadFrequently:true});
     ctx.drawImage(frame.source.image,cutX,cutY,w,h,0,0,w,h);
     const pixels=ctx.getImageData(0,0,w,h).data;
+    canvas.width=canvas.height=0;
     let left=w,right=-1,top=h;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
       if(pixels[4*(y*w+x)+3]<96)continue;
@@ -5107,28 +5190,24 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           hit.launched=true;
         }
         this.setAttackBarrier(hit);
-        const samples=[fromTime,toTime];
-        if(hit.tipLift!==undefined){
-          const settle=hit.hitStart+ORB_SETTLE_MS;
-          if(settle>fromTime&&settle<toTime)samples.splice(1,0,settle);
-          if(hit.stopX!==undefined){
-            const {start,rx}=hit.profile,travel=hit.range-rx-start;
-            const wall=((hit.stopX-hit.originX)*hit.face-rx-start)/travel;
-            const clip=hit.hitStart+(hit.hitEnd-hit.hitStart)*wall;
-            if(clip>fromTime&&clip<Math.min(settle,toTime)){
-              samples.splice(1,0,clip);
-            }
-          }
-        }
-        const shapes=samples.map(t=>weaponAttackShape(hit,t)),ends=shapes.slice(1),to=shapes.at(-1);
-        const fractions=samples.map(t=>span>0?(t-sampleStart)/span:1);
-        let closeFrom=null,closeTo=null;
+        const to=weaponAttackShape(hit,toTime);
+        /* 本幀要檢查的高位路徑 [起, 訖, 起比例, 訖比例]；同幀到牆時在 clip 切開，避免把「飛到牆邊再停住」誤拉成整幀等速。 */
+        const {start,rx}=hit.profile,travel=hit.range-rx-start;
+        const clip=hit.stopX!==undefined&&travel>0
+          ?hit.hitStart+(hit.hitEnd-hit.hitStart)*(((hit.stopX-hit.originX)*hit.face-rx-start)/travel):NaN;
+        const clipFraction=span>0?(clip-sampleStart)/span:1;
+        const sweeps=clip>fromTime&&clip<toTime
+          ?[[weaponAttackShape(hit,fromTime),weaponAttackShape(hit,clip),fromFraction,clipFraction],
+            [weaponAttackShape(hit,clip),to,clipFraction,toFraction]]
+          :[[weaponAttackShape(hit,fromTime),to,fromFraction,toFraction]];
         if(!hit.closeChecked&&hit.baseStart!==undefined){
-          hit.closeChecked=true;
-          const {rx,ry}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
-          closeFrom={x:clamp(hit.originX+hit.face*hit.baseStart),y:hit.originY-hit.baseLift,rx,ry};
-          closeTo=weaponAttackShape(hit,hit.hitStart);
+          hit.closeChecked=true; /* 杖尖到角色之間的貼身補掃，只做一次 */
+          const {rx}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
+          const close=weaponAttackShape(hit,hit.hitStart);
+          sweeps.push([{...close,x:clamp(hit.originX+hit.face*hit.baseStart)},close,fromFraction,fromFraction]);
         }
+        const lows=hit.tipLift===undefined?[]:sweeps.map(([a,b,fa,fb])=>
+          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]);
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         this.hitAttackTargets(hit,(target)=>{
           const bounds=bodies.get(target);
@@ -5139,8 +5218,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             const edge=hit.face>0?"left":"right";
             if((bounds[edge]-hit.stopX)*hit.face>=0&&(past[edge]-hit.stopX)*hit.face>=0)return false;
           }
-          if(closeFrom&&weaponAttackTouches(closeFrom,closeTo,bounds,past,fromFraction,fromFraction))return true;
-          return ends.some((shape,i)=>weaponAttackTouches(shapes[i],shape,bounds,past,fractions[i],fractions[i+1]));
+          const touching=([a,b,fa,fb])=>weaponAttackTouches(a,b,bounds,past,fa,fb);
+          if(sweeps.some(touching))return true;
+          const low=lows.find(touching);
+          if(low)this.orbArc(hit,low,bounds); /* 只有低位打到：主球從頭上飛過，補一道看得見的電弧 */
+          return !!low;
         });
       }else if(!hit.profile&&time<=hit.hitEnd){
         /* 變身攻擊沿用原本撲擊／放射範圍。 */
@@ -5158,6 +5240,43 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     this.attackSample=this.attacks.length?{time,hero,bodies}:null;
     this.heroPath.length=0;
+  }
+  /* 從主球下緣劈到接觸點的紫金折線電弧，約 100 ms 淡出；逐段繪製＋圓形接點避免 Canvas miter 尖角越過牆面。 */
+  orbArc(hit,[from,to],bounds){
+    const {face,rx,ry}=to,reduced=this.fxReduced;
+    const strokePad=reduced?2.5:6,glowPad=8.5,corePad=4.5;
+    const clampWall=(x,pad)=>hit.stopX===undefined?x:face>0?Math.min(x,hit.stopX-pad):Math.max(x,hit.stopX+pad);
+    /* 接觸當下的球心 x：長幀時主球早已飛遠，電弧仍從碰到目標的位置劈下 */
+    const orbX=Phaser.Math.Clamp((face>0?bounds.left:bounds.right)-face*rx*.6,Math.min(from.x,to.x),Math.max(from.x,to.x));
+    const x0=clampWall(orbX,strokePad),y0=hit.originY-hit.tipLift+ry*.7;
+    const x1Raw=Phaser.Math.Clamp(orbX+face*rx*.5,bounds.left,bounds.right);
+    const x1=clampWall(x1Raw,strokePad);
+    const y1=Phaser.Math.Clamp(to.y,bounds.top+3,bounds.bottom-3);
+    const points=[{x:x0,y:y0}];
+    if(!reduced){
+      const length=Math.hypot(x1-x0,y1-y0)||1,nx=-(y1-y0)/length,ny=(x1-x0)/length;
+      for(let i=1;i<5;i++){
+        const off=(i%2?1:-1)*Phaser.Math.FloatBetween(6,11);
+        points.push({x:clampWall(x0+(x1-x0)*i/5+nx*off,strokePad),y:y0+(y1-y0)*i/5+ny*off});
+      }
+    }
+    points.push({x:x1,y:y1});
+    const g=this.add.graphics().setDepth(12.5);
+    const layers=reduced?[[2,0xf3d27a,.55]]:[[9,0x8443db,.6],[4.5,0xf3d27a,.95],[1.5,0xfff4d6,1]];
+    for(const [width,color,alpha] of layers){
+      g.lineStyle(width,color,alpha);
+      for(let i=0;i<points.length-1;i++)g.lineBetween(points[i].x,points[i].y,points[i+1].x,points[i+1].y);
+      if(!reduced&&points.length>2){
+        g.fillStyle(color,alpha);
+        for(let i=1;i<points.length-1;i++)g.fillCircle(points[i].x,points[i].y,width/2);
+      }
+    }
+    if(!reduced){
+      g.fillStyle(0xb981ff,.7).fillCircle(clampWall(x1Raw,glowPad),y1,7);
+      g.fillStyle(0xfff4d6,1).fillCircle(clampWall(x1Raw,corePad),y1,3);
+    }
+    this.tweens.add({targets:g,alpha:0,duration:100,ease:"Quad.In",onComplete:()=>g.destroy()});
+    return Object.assign(g,{points,glowCenter:{x:clampWall(x1Raw,glowPad),r:7},strokePad});
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats;
