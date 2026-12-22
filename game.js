@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="44";
+const GAME_VERSION="45";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1274,23 +1274,25 @@ const WEAPONS={
   {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:118,r:26,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:480,startup:90,span:320,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
- appraiser:{cd:520,tail:0,formRange:190,formKnock:160,stages:[
-  {dur:590,startup:165,span:360,range:330,dmg:1,lunge:0,knock:170,proj:true,
+ appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
+  {dur:420,startup:120,span:320,cancel:270,range:330,dmg:1,lunge:0,knock:170,proj:true,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
-  {dur:620,startup:180,span:380,range:344,dmg:1.15,lunge:0,knock:200,proj:true,
+  {dur:460,startup:145,span:340,cancel:300,range:344,dmg:1.15,lunge:0,knock:200,proj:true,
    shape:{kind:"orb2",start:56,lift:40,rx:26,ry:26}},
-  {dur:690,startup:220,span:400,range:360,dmg:1.6,lunge:0,knock:260,proj:true,
+  {dur:540,startup:185,span:380,range:360,dmg:1.6,lunge:0,knock:260,proj:true,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
+const ORB_SETTLE_MS=50; /* 法球離開晶石後，沿短斜線落到原本能打中地面敵人的高度。 */
 function weaponAttackShape(hit,time){
   const {kind,start,lift,rx,ry}=hit.profile;
   const progress=Math.max(0,Math.min(1,(time-hit.hitStart)/(hit.hitEnd-hit.hitStart)));
   const end=hit.range-rx;
   const travel=start+(end-start)*progress;
   const x=hit.originX+hit.face*travel;
+  const descent=Math.max(0,1-(time-hit.hitStart)/ORB_SETTLE_MS);
   return {kind,progress,rx,ry,face:hit.face,
     x:hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx),
-    y:hit.originY-lift};
+    y:hit.originY-lift-((hit.tipLift??lift)-lift)*descent};
 }
 /* 在目標的相對座標把橢圓縮放成單位圓。線段碰矩形、端點或角點相距一半徑都算接觸。 */
 function weaponAttackTouches(from,to,bounds,previous,fromFraction,toFraction){
@@ -1408,7 +1410,7 @@ const OLD_STAGES={
     atk3:{map:[8,10,11],ms:[90,320,70],events:{release:1,catch:2}}}};
 /* ===== v42 新圖動作資料（以 new.json 為基礎；v43 戰士男女 atk1/2/3.ms 隨武器節奏縮短，更新素材時須保留同步時序） =====
    格式：HERO_NEW_MOTION[角色][action]={n,stature,pivot,grounded,tip,hand,ms|stride,events}；沒有的角色或 action 走舊圖。 */
-const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[36,42,13,13,13,14,15,16,42,86],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[122,305,0],[128,310,0],[275,163,0],[326,200,0],[340,215,0],[356,251,0],[362,268,0],[364,291,0],[362,311,0],[358,321,0]],"file":"assets/hd44/hero-builder-m-atk1.webp"},"atk2":{"n":10,"stature":300,"ms":[40,42,18,12,12,14,18,24,52,78],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[155,179,0],[164,207,0],[177,195,0],[231,174,0],[288,179,0],[370,285,0],[367,368,0],[357,395,0],[343,417,0],[350,401,0]],"file":"assets/hd44/hero-builder-m-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[56,40,18,16,14,14,16,32,50,144],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[356,395,0],[360,386,0],[369,367,0],[375,326,0],[372,308,0],[364,271,0],[356,250,0],[326,199,0],[267,149,0],[208,139,0]],"file":"assets/hd44/hero-builder-m-atk3.webp"},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[157,185,0],[175,133,0],[223,82,0],[271,76,0],[289,96,0],[326,178,0],[336,318,0],[318,400,0],[311,447,0],[309,443,0],[303,445,0]],"events":{"impact":8},"file":"assets/hd44/hero-builder-m-quake.webp"}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[207,215,0],[183,228,0],[181,245,0],[289,240,0],[316,246,0],[354,243,0],[369,245,0],[389,256,0],[391,273,0],[386,276,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[384,267,0],[381,250,0],[373,231,0],[372,230,0],[361,213,0],[341,195,0],[330,188,0],[308,185,0],[263,194,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[200,207,0],[138,226,0],[124,264,0],[161,285,0],null,null,null,[329,188,0],[371,230,0],[383,260,0]],"events":{"release":4,"catch":7},"hand":[[147,288],[170,303],[208,290],[274,250],[331,238],[336,260],[324,290],[352,288],[338,328],[323,343]]}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[194,187,0],[178,221,0],[192,228,0],[255,220,0],[289,214,0],[329,217,0],[366,240,0],[397,250,0],[403,247,0],[386,253,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[36,243,0],[66,239,0],[240,236,0],[296,239,0],[307,241,0],[335,246,0],[356,251,0],[368,254,0],[386,256,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[22,245,0],[38,265,0],[84,273,0],[97,275,0],null,null,null,[383,247,0],[403,247,0],[386,253,0]],"events":{"release":4,"catch":7},"hand":[[77,257],[96,267],[136,272],[152,272],[342,226],[353,221],[331,269],[364,266],[362,276],[340,286]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[168,158,0],[196,124,0],[246,78,0],[296,72,0],[325,93,0],[338,110,0],[361,205,0],[359,338,0],[268,462,0],[268,462,0],[270,464,0]],"events":{"impact":8},"file":"assets/hd44/hero-builder-f-quake.webp"},"atk1":{"n":10,"stature":300,"ms":[36,42,13,13,13,14,15,16,42,86],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[139,217,0],[160,200,0],[196,158,0],[252,145,0],[305,168,0],[346,218,0],[363,278,0],[357,305,0],[346,323,0],[336,332,0]],"file":"assets/hd44/hero-builder-f-atk1.webp"},"atk2":{"n":10,"stature":300,"ms":[40,42,18,12,12,14,18,24,52,78],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[172,165,0],[212,120,0],[261,98,0],[333,112,0],[388,176,0],[402,248,0],[400,291,0],[386,338,0],[382,350,0],[383,346,0]],"file":"assets/hd44/hero-builder-f-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[56,40,18,16,14,14,16,32,50,144],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[383,346,0],[398,306,0],[398,262,0],[394,222,0],[391,208,0],[382,166,0],[349,107,0],[320,78,0],[216,62,0],[139,124,0]],"file":"assets/hd44/hero-builder-f-atk3.webp"}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0]}},"appraiser-f":{"run":{"n":32,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1]}}}/*NEW_JSON_END*/;
+const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[36,42,13,13,13,14,15,16,42,86],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[122,305,0],[128,310,0],[275,163,0],[326,200,0],[340,215,0],[356,251,0],[362,268,0],[364,291,0],[362,311,0],[358,321,0]],"file":"assets/hd44/hero-builder-m-atk1.webp"},"atk2":{"n":10,"stature":300,"ms":[40,42,18,12,12,14,18,24,52,78],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[155,179,0],[164,207,0],[177,195,0],[231,174,0],[288,179,0],[370,285,0],[367,368,0],[357,395,0],[343,417,0],[350,401,0]],"file":"assets/hd44/hero-builder-m-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[56,40,18,16,14,14,16,32,50,144],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[356,395,0],[360,386,0],[369,367,0],[375,326,0],[372,308,0],[364,271,0],[356,250,0],[326,199,0],[267,149,0],[208,139,0]],"file":"assets/hd44/hero-builder-m-atk3.webp"},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[157,185,0],[175,133,0],[223,82,0],[271,76,0],[289,96,0],[326,178,0],[336,318,0],[318,400,0],[311,447,0],[309,443,0],[303,445,0]],"events":{"impact":8},"file":"assets/hd44/hero-builder-m-quake.webp"}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[207,215,0],[183,228,0],[181,245,0],[289,240,0],[316,246,0],[354,243,0],[369,245,0],[389,256,0],[391,273,0],[386,276,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[384,267,0],[381,250,0],[373,231,0],[372,230,0],[361,213,0],[341,195,0],[330,188,0],[308,185,0],[263,194,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[200,207,0],[138,226,0],[124,264,0],[161,285,0],null,null,null,[329,188,0],[371,230,0],[383,260,0]],"events":{"release":4,"catch":7},"hand":[[147,288],[170,303],[208,290],[274,250],[331,238],[336,260],[324,290],[352,288],[338,328],[323,343]]}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":10,"stature":300,"ms":[15,15,15,15,15,20,25,25,45,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[194,187,0],[178,221,0],[192,228,0],[255,220,0],[289,214,0],[329,217,0],[366,240,0],[397,250,0],[403,247,0],[386,253,0]]},"atk2":{"n":9,"stature":300,"ms":[20,15,15,20,20,25,35,50,50],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1],"tip":[[36,243,0],[66,239,0],[240,236,0],[296,239,0],[307,241,0],[335,246,0],[356,251,0],[368,254,0],[386,256,0]]},"atk3":{"n":10,"stature":300,"ms":[20,20,25,25,60,170,90,25,20,25],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[22,245,0],[38,265,0],[84,273,0],[97,275,0],null,null,null,[383,247,0],[403,247,0],[386,253,0]],"events":{"release":4,"catch":7},"hand":[[77,257],[96,267],[136,272],[152,272],[342,226],[353,221],[331,269],[364,266],[362,276],[340,286]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":11,"stature":300,"ms":[80,90,70,50,35,30,25,20,140,140,140],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1],"tip":[[168,158,0],[196,124,0],[246,78,0],[296,72,0],[325,93,0],[338,110,0],[361,205,0],[359,338,0],[268,462,0],[268,462,0],[270,464,0]],"events":{"impact":8},"file":"assets/hd44/hero-builder-f-quake.webp"},"atk1":{"n":10,"stature":300,"ms":[36,42,13,13,13,14,15,16,42,86],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[139,217,0],[160,200,0],[196,158,0],[252,145,0],[305,168,0],[346,218,0],[363,278,0],[357,305,0],[346,323,0],[336,332,0]],"file":"assets/hd44/hero-builder-f-atk1.webp"},"atk2":{"n":10,"stature":300,"ms":[40,42,18,12,12,14,18,24,52,78],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[172,165,0],[212,120,0],[261,98,0],[333,112,0],[388,176,0],[402,248,0],[400,291,0],[386,338,0],[382,350,0],[383,346,0]],"file":"assets/hd44/hero-builder-f-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[56,40,18,16,14,14,16,32,50,144],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[383,346,0],[398,306,0],[398,262,0],[394,222,0],[391,208,0],[382,166,0],[349,107,0],[320,78,0],[216,62,0],[139,124,0]],"file":"assets/hd44/hero-builder-f-atk3.webp"}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0]},"atk1":{"file":"assets/hd45/hero-appraiser-m-atk1.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[251,210,0],[321,220,0],[323,222,0],[314,229,0]],"ms":[50,70,120,180]},"atk2":{"file":"assets/hd45/hero-appraiser-m-atk2.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[266,206,0],[322,225,0],[322,227,0],[316,228,0]],"ms":[60,85,130,185]},"atk3":{"file":"assets/hd45/hero-appraiser-m-atk3.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[269,202,0],[318,227,0],[330,220,0],[318,223,0]],"ms":[80,105,150,205]}},"appraiser-f":{"run":{"n":32,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1]},"atk1":{"file":"assets/hd45/hero-appraiser-f-atk1.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[248,211,0],[314,230,0],[315,221,0],[316,224,0]],"ms":[50,70,120,180]},"atk2":{"file":"assets/hd45/hero-appraiser-f-atk2.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[248,211,0],[314,230,0],[304,219,0],[316,224,0]],"ms":[60,85,130,185]},"atk3":{"file":"assets/hd45/hero-appraiser-f-atk3.webp","n":4,"stature":300,"pivot":[200,480,200,480,200,480,200,480],"grounded":[1,1,1,1],"tip":[[247,211,0],[294,229,0],[304,219,0],[316,224,0]],"ms":[80,105,150,205]}}}/*NEW_JSON_END*/;
 const HERO_MOTION=(()=>{
   const out={};
   for(const art of Object.keys(HERO_POSES)){
@@ -2456,6 +2458,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(action==="quake")return idx(ev.impact);
       const stage=this.weapon?.().stages?.[Number(action.slice(3))-1];
       if(stage?.boomerang)return idx(ev.release)&&idx(ev.catch)&&ev.release<ev.catch&&!!d.hand&&d.hand.some(p=>p);
+      if(stage?.proj)return !!d.tip[this.motionFrameAt(d,stage.startup)];
       return true;
     }catch(e){return false}
   }
@@ -3467,7 +3470,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateActionButton("tDash",skill.name,0,1,0,skill.hold?"按住":"");
     this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,spell.cost);
     const el=$("tAtk");if(!el)return;
-    const cd=this.weapon().cd,left=Math.max(0,cd-(this.time.now-this.lastAtk));
+    const w=this.weapon(),cd=this.form==="人"?w.cd:(w.formCd||w.cd),left=Math.max(0,cd-(this.time.now-this.lastAtk));
     const pct=left?Math.round(left/cd*100):0;
     /* 手感優化：只在值變動時寫 DOM（修前每幀 setAttribute/style 約 140 次/秒的無效樣式重算） */
     if(this._cdPct!==pct){this._cdPct=pct;el.style.setProperty("--cd-pct",pct+"%")}
@@ -3859,7 +3862,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     // 防呆：正常更新會先消耗收招後的職技，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。
     if(this.queuedDash&&now>=this.atkPoseUntil)return;
     if (this.form !== "人") {
-      if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
+      if (now - this.lastAtk < (w.formCd || w.cd)) { this.atkBufferUntil = now + 160; return; }
       this.lastAtk = now; this.tutAdvance(2); playSfx("attack",{job:this.cfg.jobKey,form:this.form});
       this.atkSeq++;
       this.attacks.push({stage:0,hitSet:new Set(),originX:this.hero.x,
@@ -3898,7 +3901,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   startComboStage(stage){
     const now=this.time.now,w=this.weapon(),st=w.stages[stage],tm=V23Logic.comboTiming(w,stage);
-    const melee=!!(st.ring||st.boomerang),motion=melee?this.motion?.["atk"+(stage+1)]:null;
+    const motion=this.motion?.["atk"+(stage+1)];
     this.queuedDash=0;
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
@@ -3916,7 +3919,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else if(st.ring)this.heroPath.length=0,this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
     else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
       originY:this.hero.body.center.y,face:this.face,range:st.range,dmgMul:tm.dmgMul,knock:st.knock,
-      profile:st.shape,projectile:st.proj,job:this.cfg.jobKey,
+      profile:st.shape,projectile:st.proj,motion,job:this.cfg.jobKey,launchFoot:this.hero.y,
       startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd});
     this.atkPoseFace=this.face;this.comboStrikeShown=false;
     this.atkPoseToken=(this.atkPoseToken||0)+1;
@@ -3937,7 +3940,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   updateHeroAttackFrame(time){
     if(this.comboStage<0)return;
     const stage=this.comboStage,w=this.weapon(),st=w.stages[stage];
-    const motion=(st.ring||st.boomerang)&&this.motion?.["atk"+(stage+1)];
+    const motion=this.motion?.["atk"+(stage+1)];
     if(motion){
       this.setHeroFrame(motion.key,motion.frame(this.motionFrameAt(motion,time-this.comboStageStart)));
       return;
@@ -4346,7 +4349,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   setAttackBarrier(hit){
     if(hit.barrierChecked||!(hit.projectile||hit.barrier))return;
     hit.barrierChecked=true;
-    hit.stopX=this.attackBarrier(hit.originX,hit.originY-hit.profile.lift,hit.face,hit.profile.ry);
+    const {lift,ry}=hit.profile,extra=(hit.tipLift??lift)-lift;
+    hit.stopX=this.attackBarrier(hit.originX,hit.originY-lift-extra/2,hit.face,ry+Math.abs(extra)/2);
     if(hit.stopX!==undefined){
       const span=(hit.stopX-hit.originX)*hit.face;
       if(span<2*hit.profile.rx)hit.profile={...hit.profile,rx:Math.max(1,span/2)};
@@ -4486,11 +4490,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return i;
   }
   /* 第 i 格的武器端世界座標。與角色圖共用縮放、翻面、旋轉與原點：骨盆在 (x,foot)，素材 y 以虛擬地面線 footY 為 0。 */
-  motionTip(motion,i,x,foot,face,tilt=this.heroTilt(),field="tip"){
+  motionTip(motion,i,x,foot,face,tilt=this.heroTilt(),field="tip",squash=0){
     const t=motion[field]?.[i];
     if(!t)return null;
     const k=FORM_BODY["人"].display/(motion.statures?.[i]??motion.stature);
-    const lx=face*(t[0]-motion.pivot[2*i])*k,ly=(t[1]-motion.pivot[2*i+1])*k,c=Math.cos(tilt),s=Math.sin(tilt);
+    const lx=face*(t[0]-motion.pivot[2*i])*k*(1+squash*.5);
+    const ly=(t[1]-motion.pivot[2*i+1])*k*(1-squash),c=Math.cos(tilt),s=Math.sin(tilt);
     return {x:x+lx*c-ly*s,y:foot+lx*s+ly*c};
   }
   makeMeleeHit(stage,st,tm,motion,now){
@@ -5051,7 +5056,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   updateAttacks(time){
     if(!this.attacks.length)return;
     const previous=this.attackSample,bodies=new Map();
-    const hero={x:this.hero.body.center.x,y:this.hero.body.center.y};
+    const hero={x:this.hero.body.center.x,y:this.hero.body.center.y,
+      foot:this.hero.y-this.actionLift,tilt:this.heroTilt()};
     for(const target of [...this.mobs.getChildren(),this.boss]){
       if(!target?.body?.enable||target.getData("dead"))continue;
       const {left,top,right,bottom}=target.body;
@@ -5081,13 +5087,48 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const toFraction=span>0?(toTime-sampleStart)/span:1;
         if(!hit.launched){
           /* 前搖期間仍可走跳，主特效以武器實際出手時的位置發出。 */
-          const start=previous?.hero||{x:hit.originX,y:hit.originY};
-          hit.originX=Phaser.Math.Linear(start.x,hero.x,fromFraction);
-          hit.originY=Phaser.Math.Linear(start.y,hero.y,fromFraction);
+          const start=previous?.hero||{x:hit.originX,y:hit.originY,foot:hit.launchFoot,tilt:0};
+          const lerp=Phaser.Math.Linear;
+          hit.originX=lerp(start.x,hero.x,fromFraction);
+          hit.originY=lerp(start.y,hero.y,fromFraction);
+          if(hit.projectile&&hit.motion){
+            const frame=this.motionFrameAt(hit.motion,hit.hitStart-hit.startedAt);
+            const foot=lerp(start.foot,hero.foot,fromFraction),tilt=lerp(start.tilt,hero.tilt,fromFraction);
+            const squash=Math.max(0,(this.landSquashUntil-hit.hitStart)/110)*.025;
+            const tip=this.motionTip(hit.motion,frame,hit.originX,foot,hit.face,tilt,"tip",squash);
+            if(tip){
+              hit.baseStart=hit.profile.start;
+              hit.baseLift=hit.profile.lift;
+              hit.profile={...hit.profile,start:(tip.x-hit.originX)*hit.face};
+              hit.tipLift=hit.originY-tip.y;
+            }
+            /* 障礙物仍從角色一側查起，杖尖即使伸過牆面，法球也會貼著近側截止。 */
+          }
           hit.launched=true;
         }
         this.setAttackBarrier(hit);
-        const from=weaponAttackShape(hit,fromTime),to=weaponAttackShape(hit,toTime);
+        const samples=[fromTime,toTime];
+        if(hit.tipLift!==undefined){
+          const settle=hit.hitStart+ORB_SETTLE_MS;
+          if(settle>fromTime&&settle<toTime)samples.splice(1,0,settle);
+          if(hit.stopX!==undefined){
+            const {start,rx}=hit.profile,travel=hit.range-rx-start;
+            const wall=((hit.stopX-hit.originX)*hit.face-rx-start)/travel;
+            const clip=hit.hitStart+(hit.hitEnd-hit.hitStart)*wall;
+            if(clip>fromTime&&clip<Math.min(settle,toTime)){
+              samples.splice(1,0,clip);
+            }
+          }
+        }
+        const shapes=samples.map(t=>weaponAttackShape(hit,t)),ends=shapes.slice(1),to=shapes.at(-1);
+        const fractions=samples.map(t=>span>0?(t-sampleStart)/span:1);
+        let closeFrom=null,closeTo=null;
+        if(!hit.closeChecked&&hit.baseStart!==undefined){
+          hit.closeChecked=true;
+          const {rx,ry}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
+          closeFrom={x:clamp(hit.originX+hit.face*hit.baseStart),y:hit.originY-hit.baseLift,rx,ry};
+          closeTo=weaponAttackShape(hit,hit.hitStart);
+        }
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         this.hitAttackTargets(hit,(target)=>{
           const bounds=bodies.get(target);
@@ -5098,7 +5139,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             const edge=hit.face>0?"left":"right";
             if((bounds[edge]-hit.stopX)*hit.face>=0&&(past[edge]-hit.stopX)*hit.face>=0)return false;
           }
-          return weaponAttackTouches(from,to,bounds,past,fromFraction,toFraction);
+          if(closeFrom&&weaponAttackTouches(closeFrom,closeTo,bounds,past,fromFraction,fromFraction))return true;
+          return ends.some((shape,i)=>weaponAttackTouches(shapes[i],shape,bounds,past,fractions[i],fractions[i+1]));
         });
       }else if(!hit.profile&&time<=hit.hitEnd){
         /* 變身攻擊沿用原本撲擊／放射範圍。 */

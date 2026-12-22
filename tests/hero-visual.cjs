@@ -185,11 +185,11 @@ async function checkWalkAndCombo(page, key) {
   const { cooldown, stages } = {
     builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[100,400,110,2.25]]},
     mechanic: {cooldown:220, stages:[[45,240,85,.95],[45,250,90,1],[90,480,320,1.5]]},
-    appraiser: {cooldown:520, stages:[[165,590,360,1],[180,620,380,1.15],[220,690,400,1.6]]},
+    appraiser: {cooldown:400, stages:[[120,420,320,1],[145,460,340,1.15],[185,540,380,1.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
-  const stageCancel = { builder: [195, 210], mechanic: [140, 145] }[job] || [];
+  const stageCancel = { builder: [195, 210], mechanic: [140, 145], appraiser: [270, 300] }[job] || [];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
@@ -206,10 +206,13 @@ async function checkWalkAndCombo(page, key) {
       assert.ok(stage.start >= previous.cancel && stage.start < previous.cancel + 17);
     }
 
-    const first = index * 4;
     assert.ok(stage.frames.every(frame => frame.key === (trace.motion.atk[index] || key + '-attack2-sheet')), JSON.stringify([trace.motion, stage.frames.map(f => f.key)]));
     const shown = frameChanges(stage.frames.map(frame => Number(frame.frame)));
-    if (job === 'appraiser') assert.deepEqual(shown, [first, first + 1, first + 2, first + 3]);
+    if (job === 'appraiser') {
+      assert.equal(stage.isNew, true);
+      assert.equal(stage.n, 4);
+      assert.deepEqual(shown, [0, 1, 2, 3]);
+    }
     else {
       // 戰士與盜賊：依動作資料逐格走過；取消窗緊接在收招格之後時，下一段可直接蓋過最後一格。
       if (stage.isNew) {
@@ -223,7 +226,7 @@ async function checkWalkAndCombo(page, key) {
     }
     const strike = trace.strikes[index];
     assert.ok(strike.time >= stage.hitStart && strike.time < stage.hitStart + 17 + (job === 'mechanic' && index === 2 ? 0 : 0), JSON.stringify([strike, stage.hitStart]));
-    if (job === 'appraiser') assert.equal(strike.frame, first + 2);
+    if (job === 'appraiser') assert.equal(Number(strike.frame), 2);
   }
   assert.equal(trace.afterAttack.key, walkKey);
 

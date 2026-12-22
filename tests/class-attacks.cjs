@@ -51,6 +51,16 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           const damageMob = s.damageMob;
           const frames = [];
           const edgeHits = [];
+          function renderedCrystal(hit) {
+            const v = s.heroVisual;
+            const [tx, ty] = hit.motion.tip[Number(v.frame.name)];
+            const x = (tx - v.displayOriginX) * v.scaleX * (v.flipX ? -1 : 1);
+            const y = (ty - v.displayOriginY) * v.scaleY;
+            return {
+              x: v.x + x * Math.cos(v.rotation) - y * Math.sin(v.rotation),
+              y: v.y + x * Math.sin(v.rotation) + y * Math.cos(v.rotation),
+            };
+          }
           s.fxAttack = function (hit, shape) {
             // 記錄這一幀畫出的所有多邊形頂點，檢查可見斬擊不會超出判定射程。
             hit.fx ??= this.add.graphics().setDepth(12);
@@ -120,7 +130,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               reset();
               const first = frames.length;
               const hit = attack(face);
-              const { rx, ry, lift, start } = hit.profile;
+              const { rx, ry, lift } = hit.profile;
               const y = hit.originY - lift;
               place(edge, heroX + face * reach, y - 10, face);
               place(boss, heroX + face * reach, y - 128, face);
@@ -133,7 +143,8 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               const windup = { hp: targets.map(lastHp), drawn: !!hit.fx };
               BattleInput.axisX = -face;
               at(hit.hitStart);
-              const launch = { hp: targets.map(lastHp), frame: frames[first], flipped: s.heroVisual.flipX };
+              const launch = { hp: targets.map(lastHp), frame: frames[first], flipped: s.heroVisual.flipX,
+                crystal: renderedCrystal(hit) };
               at(hit.hitEnd - 1);
               const beforeContact = targets.map(lastHp);
               at(hit.hitEnd);
@@ -141,7 +152,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               const once = [...hit.hitSet].filter(target => targets.includes(target)).length;
               const final = frames.at(-1);
               at(hit.hitEnd + 1);
-              shots.push({ face, start, contactBodies, windup, launch, beforeContact, contact, once, final,
+              shots.push({ face, contactBodies, windup, launch, beforeContact, contact, once, final,
                 removed: !hit.fx.active && s.attacks.length === 0 });
             }
 
@@ -162,14 +173,13 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
             }
             at(hits[2].hitEnd);
             for (const h of hits) {
-              const from = weaponAttackShape(h, h.hitStart);
-              const to = weaponAttackShape(h, h.hitEnd);
+              const path = [h.hitStart, h.hitStart + 50, h.hitEnd].map(t => weaponAttackShape(h, t));
               for (const mob of natural) {
                 for (let phase = 0; phase < 24; phase++) {
                   const top = mob.top + (mob.fly ? 36 * .42 * Math.cos(phase * Math.PI / 12) : 0);
                   const bounds = { left: h.originX + 67, right: h.originX + 113, top, bottom: top + mob.height };
-                  if (!weaponAttackTouches(from, to, bounds, bounds, 0, 1))
-                    throw Error([job, h.stage, mob.name, phase, top, from.y].join(' '));
+                  if (!path.slice(1).some((to, i) => weaponAttackTouches(path[i], to, bounds, bounds, 0, 1)))
+                    throw Error([job, h.stage, mob.name, phase, top, path[0].y].join(' '));
                 }
               }
             }
@@ -188,12 +198,13 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               s.syncHeroBody();
               at(cast.hitStart);
               const launched = frames.at(-1);
+              const crystal = renderedCrystal(cast);
               s.hero.setPosition(heroX + 64, heroY - 45);
               s.syncHeroBody();
               at(cast.hitStart + 20);
               const travelling = frames.at(-1);
               s.hurtHero(1, s.hero.x + 10);
-              movingCast = { launched, travelling, cancelled: !cast.fx.active && s.attacks.length === 0 };
+              movingCast = { launched, crystal, travelling, cancelled: !cast.fx.active && s.attacks.length === 0 };
 
               reset();
               const hit = attack(1);
@@ -231,9 +242,10 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           assert.deepEqual(shot.launch.hp, fullHp);
           assert.deepEqual(shot.beforeContact, fullHp);
           assert.equal(shot.launch.flipped, shot.face < 0, '移動反向時維持原出手朝向');
-          assert.equal(shot.launch.frame.x, 800 + shot.face * shot.start);
+          assert.ok(Math.abs(shot.launch.frame.x - shot.launch.crystal.x) < .001);
+          assert.ok(Math.abs(shot.launch.frame.y - shot.launch.crystal.y) < .001);
           assert.equal(shot.final.x + shot.face * shot.final.rx, 800 + shot.face * reach);
-          assert.equal(shot.final.y, shot.launch.frame.y);
+          assert.equal(shot.final.y, 393);
           assert.equal(shot.final.kind, kinds[0]);
           assert.ok(shot.final.drawn && shot.launch.frame.drawn);
           assert.ok(shot.contact[0] < 1000, '碰到小怪 body 邊緣即命中');
@@ -251,9 +263,9 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
         assert.equal(result.sharedSlash, false);
         assert.ok(result.overshoot <= .5, '可見斬擊超出判定前緣 ' + result.overshoot);
         if (job === 'appraiser') {
-          assert.equal(result.movingCast.launched.x, 800 + 32 + result.shots[0].start);
-          assert.equal(result.movingCast.launched.y, result.shots[0].launch.frame.y - 21);
-          assert.equal(result.movingCast.travelling.y, result.movingCast.launched.y);
+          assert.ok(Math.abs(result.movingCast.launched.x - result.movingCast.crystal.x) < .001);
+          assert.ok(Math.abs(result.movingCast.launched.y - result.movingCast.crystal.y) < .001);
+          assert.ok(result.movingCast.travelling.y > result.movingCast.launched.y, '離開晶石後落向原有命中高度');
           assert.ok(result.movingCast.travelling.x > result.movingCast.launched.x);
           assert.ok(result.movingCast.cancelled);
           assert.ok(result.skipped.hp[0] < 1000 && result.skipped.hp[5] < 1000);
@@ -1500,5 +1512,103 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
       assert.equal(r.isNew, false, '必須確定退回舊圖 ' + gender + JSON.stringify(r));
       assert.ok(r.samples > 10 && r.maxArc <= 58, '舊圖月牙中心線應 ≤ 58 px ' + gender + JSON.stringify(r));
     }
+  }
+});
+
+test('法師貼身射擊不漏判（男女、左右、三段 20–50 px）且杖尖跨柵欄不傷牆後、變身冷卻維持 520 ms', { timeout: 90000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const gender of ['男版', '女版']) {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+      if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+      route.fulfill({ path: file });
+    });
+    await page.goto('http://localhost');
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
+    await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+    const out = await page.evaluate(() => {
+      const s = battleScene, b = s.hero.body, mob = s.mobs.getChildren()[0];
+      const origStop = s.fxHitstop, origInvuln = s.invulnUntil;
+      s.fxHitstop = () => {}; s.fxShake = () => {};
+      const step = (ms = 16) => s.sys.step(s.time.now + ms, ms);
+      const park = m => { m.setPosition(-900, 300).setData({ hp: 1000, dead: false, lockUntil: Infinity }); m.body.moves = false; m.body.enable = true; m.body.updateFromGameObject(); };
+      const resetHero = x => {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.invulnUntil = Infinity; s.hurtUntil = 0; s.lockUntil = 0; s.atkPoseUntil = 0; s.dead = false;
+        s.hero.setPosition(x, GROUND_Y); s.hero.setVelocity(0, 0); b.updateFromGameObject();
+      };
+      const placeGround = x => {
+        mob.setPosition(x, GROUND_Y - mob.displayHeight / 2);
+        mob.setData({ hp: 1000, dead: false, lockUntil: Infinity });
+        mob.body.moves = false; mob.body.enable = true; mob.body.updateFromGameObject();
+        mob.y += GROUND_Y - mob.body.bottom; mob.body.updateFromGameObject();
+      };
+      const rows = [];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const dist of [20, 30, 40, 50]) {
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(700);
+        placeGround(b.center.x + face * dist);
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        while (s.time.now <= hit.hitEnd + 20) step(16);
+        rows.push({ face, stage, dist, launched: !!hit.launched, hit: mob.getData('hp') < 1000, bottom: mob.body.bottom });
+      }
+      /* 單幀掉幀跨過 ORB_SETTLE_MS（50 ms）仍必中貼身地面怪 */
+      const lagRows = [];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(700);
+        placeGround(b.center.x + face * 20);
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        step(Math.max(16, hit.hitStart + ORB_SETTLE_MS + 30 - s.time.now));
+        lagRows.push({ face, stage, launched: !!hit.launched, hit: mob.getData('hp') < 1000 });
+      }
+      /* 杖尖跨過柵欄：牆後敵人仍不可受傷 */
+      const fence = s.fenceZone.body;
+      const wallRows = [];
+      for (const face of [1, -1]) {
+        const wall = face > 0 ? fence.left : fence.right;
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(wall - face * 26);
+        placeGround(wall + face * 30);
+        s.startComboStage(0);
+        const hit = s.attacks[0];
+        while (s.time.now <= hit.hitEnd + 20) step(16);
+        wallRows.push({ face, launched: !!hit.launched, hitBehind: mob.getData('hp') < 1000 });
+      }
+      /* 變身攻擊冷卻維持 520 ms */
+      s.clearAttacks(); s.form = '狼'; s.lastAtk = 1000;
+      const savedNow = s.time.now;
+      s.time.now = 1450; s.attack();
+      const blockedAt450 = s.lastAtk === 1000;
+      s.time.now = 1520; s.attack();
+      const allowedAt520 = s.lastAtk === 1520;
+      s.time.now = savedNow; s.form = '人'; s.invulnUntil = origInvuln; s.fxHitstop = origStop;
+      return { rows, lagRows, wallRows, blockedAt450, allowedAt520, groundY: GROUND_Y };
+    });
+    await page.close();
+    assert.deepEqual(errors, []);
+    for (const r of out.rows) {
+      assert.equal(r.launched, true, '應成功出手 ' + gender + JSON.stringify(r));
+      assert.equal(r.bottom, out.groundY, '怪物腳底應貼地 ' + gender + JSON.stringify(r));
+      assert.equal(r.hit, true, '貼身必中 ' + gender + JSON.stringify(r));
+    }
+    for (const r of out.lagRows) {
+      assert.equal(r.launched, true, '單幀掉幀應成功出手 ' + gender + JSON.stringify(r));
+      assert.equal(r.hit, true, '單幀跨過 settle 貼身必中 ' + gender + JSON.stringify(r));
+    }
+    for (const w of out.wallRows) {
+      assert.equal(w.launched, true, '柵欄前應成功出手 ' + gender + JSON.stringify(w));
+      assert.equal(w.hitBehind, false, '杖尖跨柵欄不傷牆後 ' + gender + JSON.stringify(w));
+    }
+    assert.equal(out.blockedAt450, true, '變身攻擊 450 ms 內仍冷卻');
+    assert.equal(out.allowedAt520, true, '變身攻擊滿 520 ms 可出手');
   }
 });
