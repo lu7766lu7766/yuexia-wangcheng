@@ -1274,7 +1274,7 @@ const WEAPONS={
   {dur:240,startup:45,span:85,cancel:140,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:118,r:26,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:45,span:90,cancel:145,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:480,startup:90,span:320,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
- appraiser:{cd:400,tail:0,formRange:190,formKnock:160,stages:[
+ appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
   {dur:420,startup:120,span:320,cancel:270,range:330,dmg:1,lunge:0,knock:170,proj:true,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
   {dur:460,startup:145,span:340,cancel:300,range:344,dmg:1.15,lunge:0,knock:200,proj:true,
@@ -3862,7 +3862,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     // 防呆：正常更新會先消耗收招後的職技，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。
     if(this.queuedDash&&now>=this.atkPoseUntil)return;
     if (this.form !== "人") {
-      if (now - this.lastAtk < w.cd) { this.atkBufferUntil = now + 160; return; }
+      if (now - this.lastAtk < (w.formCd || w.cd)) { this.atkBufferUntil = now + 160; return; }
       this.lastAtk = now; this.tutAdvance(2); playSfx("attack",{job:this.cfg.jobKey,form:this.form});
       this.atkSeq++;
       this.attacks.push({stage:0,hitSet:new Set(),originX:this.hero.x,
@@ -5097,6 +5097,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             const squash=Math.max(0,(this.landSquashUntil-hit.hitStart)/110)*.025;
             const tip=this.motionTip(hit.motion,frame,hit.originX,foot,hit.face,tilt,"tip",squash);
             if(tip){
+              hit.baseStart=hit.profile.start;
+              hit.baseLift=hit.profile.lift;
               hit.profile={...hit.profile,start:(tip.x-hit.originX)*hit.face};
               hit.tipLift=hit.originY-tip.y;
             }
@@ -5120,6 +5122,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
         const shapes=samples.map(t=>weaponAttackShape(hit,t)),ends=shapes.slice(1),to=shapes.at(-1);
         const fractions=samples.map(t=>span>0?(t-sampleStart)/span:1);
+        let closeFrom=null,closeTo=null;
+        if(!hit.closeChecked&&hit.baseStart!==undefined){
+          hit.closeChecked=true;
+          const {rx,ry}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
+          closeFrom={x:clamp(hit.originX+hit.face*hit.baseStart),y:hit.originY-hit.baseLift,rx,ry};
+          closeTo=weaponAttackShape(hit,hit.hitStart);
+        }
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         this.hitAttackTargets(hit,(target)=>{
           const bounds=bodies.get(target);
@@ -5130,6 +5139,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             const edge=hit.face>0?"left":"right";
             if((bounds[edge]-hit.stopX)*hit.face>=0&&(past[edge]-hit.stopX)*hit.face>=0)return false;
           }
+          if(closeFrom&&weaponAttackTouches(closeFrom,closeTo,bounds,past,fromFraction,fromFraction))return true;
           return ends.some((shape,i)=>weaponAttackTouches(shapes[i],shape,bounds,past,fractions[i],fractions[i+1]));
         });
       }else if(!hit.profile&&time<=hit.hitEnd){

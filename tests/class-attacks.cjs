@@ -1514,3 +1514,101 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
     }
   }
 });
+
+test('法師貼身射擊不漏判（男女、左右、三段 20–50 px）且杖尖跨柵欄不傷牆後、變身冷卻維持 520 ms', { timeout: 90000 }, async t => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  for (const gender of ['男版', '女版']) {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'http://localhost') return route.abort();
+      const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+      if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+      route.fulfill({ path: file });
+    });
+    await page.goto('http://localhost');
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
+    await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
+    const out = await page.evaluate(() => {
+      const s = battleScene, b = s.hero.body, mob = s.mobs.getChildren()[0];
+      const origStop = s.fxHitstop, origInvuln = s.invulnUntil;
+      s.fxHitstop = () => {}; s.fxShake = () => {};
+      const step = (ms = 16) => s.sys.step(s.time.now + ms, ms);
+      const park = m => { m.setPosition(-900, 300).setData({ hp: 1000, dead: false, lockUntil: Infinity }); m.body.moves = false; m.body.enable = true; m.body.updateFromGameObject(); };
+      const resetHero = x => {
+        s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
+        s.invulnUntil = Infinity; s.hurtUntil = 0; s.lockUntil = 0; s.atkPoseUntil = 0; s.dead = false;
+        s.hero.setPosition(x, GROUND_Y); s.hero.setVelocity(0, 0); b.updateFromGameObject();
+      };
+      const placeGround = x => {
+        mob.setPosition(x, GROUND_Y - mob.displayHeight / 2);
+        mob.setData({ hp: 1000, dead: false, lockUntil: Infinity });
+        mob.body.moves = false; mob.body.enable = true; mob.body.updateFromGameObject();
+        mob.y += GROUND_Y - mob.body.bottom; mob.body.updateFromGameObject();
+      };
+      const rows = [];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const dist of [20, 30, 40, 50]) {
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(700);
+        placeGround(b.center.x + face * dist);
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        while (s.time.now <= hit.hitEnd + 20) step(16);
+        rows.push({ face, stage, dist, launched: !!hit.launched, hit: mob.getData('hp') < 1000, bottom: mob.body.bottom });
+      }
+      /* 單幀掉幀跨過 ORB_SETTLE_MS（50 ms）仍必中貼身地面怪 */
+      const lagRows = [];
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(700);
+        placeGround(b.center.x + face * 20);
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        step(Math.max(16, hit.hitStart + ORB_SETTLE_MS + 30 - s.time.now));
+        lagRows.push({ face, stage, launched: !!hit.launched, hit: mob.getData('hp') < 1000 });
+      }
+      /* 杖尖跨過柵欄：牆後敵人仍不可受傷 */
+      const fence = s.fenceZone.body;
+      const wallRows = [];
+      for (const face of [1, -1]) {
+        const wall = face > 0 ? fence.left : fence.right;
+        s.mobs.getChildren().forEach(park);
+        s.face = face; resetHero(wall - face * 26);
+        placeGround(wall + face * 30);
+        s.startComboStage(0);
+        const hit = s.attacks[0];
+        while (s.time.now <= hit.hitEnd + 20) step(16);
+        wallRows.push({ face, launched: !!hit.launched, hitBehind: mob.getData('hp') < 1000 });
+      }
+      /* 變身攻擊冷卻維持 520 ms */
+      s.clearAttacks(); s.form = '狼'; s.lastAtk = 1000;
+      const savedNow = s.time.now;
+      s.time.now = 1450; s.attack();
+      const blockedAt450 = s.lastAtk === 1000;
+      s.time.now = 1520; s.attack();
+      const allowedAt520 = s.lastAtk === 1520;
+      s.time.now = savedNow; s.form = '人'; s.invulnUntil = origInvuln; s.fxHitstop = origStop;
+      return { rows, lagRows, wallRows, blockedAt450, allowedAt520, groundY: GROUND_Y };
+    });
+    await page.close();
+    assert.deepEqual(errors, []);
+    for (const r of out.rows) {
+      assert.equal(r.launched, true, '應成功出手 ' + gender + JSON.stringify(r));
+      assert.equal(r.bottom, out.groundY, '怪物腳底應貼地 ' + gender + JSON.stringify(r));
+      assert.equal(r.hit, true, '貼身必中 ' + gender + JSON.stringify(r));
+    }
+    for (const r of out.lagRows) {
+      assert.equal(r.launched, true, '單幀掉幀應成功出手 ' + gender + JSON.stringify(r));
+      assert.equal(r.hit, true, '單幀跨過 settle 貼身必中 ' + gender + JSON.stringify(r));
+    }
+    for (const w of out.wallRows) {
+      assert.equal(w.launched, true, '柵欄前應成功出手 ' + gender + JSON.stringify(w));
+      assert.equal(w.hitBehind, false, '杖尖跨柵欄不傷牆後 ' + gender + JSON.stringify(w));
+    }
+    assert.equal(out.blockedAt450, true, '變身攻擊 450 ms 內仍冷卻');
+    assert.equal(out.allowedAt520, true, '變身攻擊滿 520 ms 可出手');
+  }
+});
