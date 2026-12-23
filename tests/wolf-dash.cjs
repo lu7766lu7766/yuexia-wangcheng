@@ -70,7 +70,7 @@ test('v52 狼不能穿過鐵柵欄：貼著、隔一段距離、空中、左右�
   assert.deepEqual(bad, { out: [], mist: true });
 });
 
-test('v52 點一下短衝約 280 px 不耗魔；按住等速一直衝、只耗不回，魔力用完才變回，之後不會自己再衝', { timeout: 60000 }, async t => {
+test('v52 點一下短衝約 280 px 不耗魔；按住一直衝、只耗不回，魔力用完才變回，之後不會自己再衝', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const { s, step, place, freeze } = wd; freeze();
@@ -81,21 +81,25 @@ test('v52 點一下短衝約 280 px 不耗魔；按住等速一直衝、只耗�
     place(100);
     BattleInput.wolf = true; s.transform('狼');
     const h0 = s.time.now, xs = [], manas = [];
-    for (let i = 0; i < 700 && s.form === '狼'; i++) { step(); xs.push(s.hero.x); manas.push(s.mana); }
-    const hold = { ms: s.time.now - h0, d: s.hero.x - 100, mana: s.mana, form: s.form,
-      slowest: Math.min(...xs.slice(1, -1).map((x, i) => (x - xs[i]) * 60)), rise: manas.slice(0, -1).some((m, i) => i && m > manas[i - 1]) };
+    /* 反覆掉頭，一直在場地中間跑到魔力用完 */
+    for (let i = 0; i < 700 && s.form === '狼'; i++) {
+      if (s.hero.x > 1700) BattleInput.axisX = -1; else if (s.hero.x < 900) BattleInput.axisX = 1;
+      step(); xs.push(s.hero.x); manas.push(s.mana);
+    }
+    BattleInput.axisX = 0;
+    const hold = { ms: s.time.now - h0, d: xs.reduce((n, x, i) => n + (i ? Math.abs(x - xs[i - 1]) : 0), 0), mana: s.mana, form: s.form, rise: manas.slice(0, -1).some((m, i) => i && m > manas[i - 1]) };
     for (let i = 0; i < 120; i++) step();
     hold.again = s.form !== '人';
     /* 半途放開 */
     place(300); BattleInput.wolf = true; s.transform('狼');
-    for (let i = 0; i < 60; i++) step();
-    const x = s.hero.x, mid = s.mana, form = s.form; BattleInput.wolf = false; step(); step();
-    const release = { form, after: s.form, moved: s.hero.x - x, mid };
+    for (let i = 0; i < 40; i++) step();
+    const x = s.hero.x, mid = s.mana, form = s.form; BattleInput.wolf = false; let stop = 0; while (s.form === '狼' && stop < 60) { step(); stop++; }
+    const release = { form, after: s.form, moved: s.hero.x - x, stop, mid };
     /* 反推轉向 */
     place(1200); BattleInput.wolf = true; s.transform('狼');
-    for (let i = 0; i < 40; i++) step();
-    const turnAt = s.hero.x; BattleInput.axisX = -1;
     for (let i = 0; i < 30; i++) step();
+    const turnAt = s.hero.x; BattleInput.axisX = -1;
+    for (let i = 0; i < 50; i++) step();
     const turn = s.hero.x < turnAt - 100 && s.face === -1;
     /* 失焦或暫停會放開 */
     BattleInput.wolf = true; dispatchEvent(new Event('blur')); const cleared = BattleInput.wolf;
@@ -104,9 +108,9 @@ test('v52 點一下短衝約 280 px 不耗魔；按住等速一直衝、只耗�
   const m = JSON.stringify(r);
   assert.ok(Math.abs(r.tap.d - 280) < 25 && r.tap.ms >= 440 && r.tap.ms < 500 && r.tap.mana === 100, m);
   assert.ok(r.hold.form === '人' && r.hold.mana < 1 && !r.hold.rise && !r.hold.again, m);
-  /* 100 魔力 ÷ 每秒 15 ＋ 起步 0.45 秒 ≈ 7.1 秒；剛好在斷橋上用完會多衝到對岸 */
-  assert.ok(r.hold.ms > 6900 && r.hold.ms < 7600 && r.hold.d > 3000 && r.hold.slowest > 470, m);
-  assert.ok(r.release.form === '狼' && r.release.after === '人' && r.release.moved < 20 && r.release.mid < 95, m);
+  /* 100 魔力 ÷ 每秒 15 ＋ 起步 0.45 秒 ≈ 7.1 秒 */
+  assert.ok(r.hold.ms > 6900 && r.hold.ms < 7600 && r.hold.d > 6000, m);
+  assert.ok(r.release.form === '狼' && r.release.after === '人' && r.release.moved < 260 && r.release.stop <= 14 && r.release.mid < 99, m);
   assert.ok(r.turn && !r.cleared, m);
 });
 

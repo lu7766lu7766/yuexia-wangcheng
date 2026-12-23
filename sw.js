@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "53";
+const CACHE_VERSION = CACHE_PREFIX + "54";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=53",
-  "style.css?v=53",
-  "prologue.js?v=53",
-  "lesson.js?v=53",
-  "game.js?v=53",
-  "boss.js?v=53",
-  "pwa.js?v=53",
-  "manifest.webmanifest?v=53",
-  "assets/phaser.min.js?v=53",
+  "index.html?v=54",
+  "style.css?v=54",
+  "prologue.js?v=54",
+  "lesson.js?v=54",
+  "game.js?v=54",
+  "boss.js?v=54",
+  "pwa.js?v=54",
+  "manifest.webmanifest?v=54",
+  "assets/phaser.min.js?v=54",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -208,7 +208,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=53")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=54")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
