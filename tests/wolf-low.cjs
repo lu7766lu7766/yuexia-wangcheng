@@ -128,14 +128,14 @@ test('v53 狼衝撞傷每一種小怪（含飛行），撞擊時不會反被近�
   assert.equal(r.letter, 10);
 });
 
-test('v53 狼衝殘影：點一下和按住都有，等距、銀藍色、停下後消失；減少動態效果時不畫', { timeout: 60000 }, async t => {
+test('v54 狼影只在急速時出現：等距、銀藍色、停下後消失；減少動態效果時不畫', { timeout: 60000 }, async t => {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const page = await open(t, 'mechanic', { reducedMotion });
     const r = await page.evaluate(() => {
       const { s, step, place } = wl, out = {};
       s.mobs.getChildren().forEach(m => m.body.enable = false);
-      const trail = () => s.fxGhosts.filter(g => g.active && g.spr.tintTopLeft === 0x6f9dff && g.ttl === 480).sort((a, b) => a.born - b.born || a.spr.x - b.spr.x);
-      for (const [name, dt, frames, hold] of [['點一下', 1000 / 60, 20, false], ['按住', 1000 / 60, 60, true], ['低幀', 100, 9, true]]) {
+      const trail = () => s.fxGhosts.filter(g => g.active && g.spr.tintTopLeft === 0x6f9dff && g.ttl >= 260).sort((a, b) => a.born - b.born || a.spr.x - b.spr.x);
+      for (const [name, dt, frames, hold] of [['點一下', 1000 / 60, 20, false], ['加速中', 1000 / 60, 40, true], ['按住', 1000 / 60, 58, true], ['低幀', 100, 10, true]]) {
         place(300); BattleInput.wolf = hold; s.transform('狼');
         for (let i = 0; i < frames; i++) step(dt);
         const g = trail(), xs = g.map(g => g.spr.x);
@@ -152,10 +152,10 @@ test('v53 狼衝殘影：點一下和按住都有，等距、銀藍色、停下�
       return out;
     });
     const m = reducedMotion + JSON.stringify(r);
-    for (const name of ['點一下', '按住', '低幀']) {
-      if (reducedMotion === 'reduce') { assert.equal(r[name].n, 0, m); continue; }
+    for (const name of ['點一下', '加速中', '按住', '低幀']) {
+      if (reducedMotion === 'reduce' || name === '點一下' || name === '加速中') { assert.equal(r[name].n, 0, m); continue; }
       assert.ok(r[name].n >= 2 && r[name].wolf && r[name].behind && r[name].fade, m);
-      assert.ok(r[name].gaps.every(g => Math.abs(g - 84) <= 2), m);
+      assert.ok(r[name].gaps.every(g => Math.abs(g - 150) <= 2), m);
     }
     assert.equal(r.left, 0, m);
     if (reducedMotion === 'reduce') assert.equal(r.manual.any, 0, m);
