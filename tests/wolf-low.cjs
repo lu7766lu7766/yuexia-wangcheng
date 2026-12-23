@@ -193,8 +193,12 @@ test('v55 助跑途中碰到怪會受傷、狼衝中斷；背後的怪、無敵�
     for (const d of [220, 1100]) { place(1000); s.face = 1; s.hp = s.maxhp; s.invulnUntil = 0;
       s.boss.body.enable = true; s.boss.setData({ hp: 500, dead: false, ramUntil: 0 }); BattleInput.wolf = true; s.transform('狼');
       for (let i = 0; i < 60 && s.form === '狼'; i++) { s.boss.setPosition(1000 + d, 370).setVelocity(0, 0); s.boss.body.updateFromGameObject(); step(); }
-      boss.push([s.form, s.maxhp - s.hp, 500 - s.boss.getData('hp'), s.hero.x < 1000 + d]); BattleInput.wolf = false; s.boss.body.enable = false; for (let i = 0; i < 40; i++) step(); }
-    return { out, behind, safe, low, boss };
+      boss.push([s.form, s.maxhp - s.hp, 500 - s.boss.getData('hp'), s.hero.x < 1000 + d, s.hero.body.velocity.x < -100]); BattleInput.wolf = false; s.boss.body.enable = false; for (let i = 0; i < 40; i++) step(); }
+    /* 急速中倒下：狼影馬上收掉 */
+    place(100); s.invulnUntil = 0; BattleInput.wolf = true; s.transform('狼'); for (let i = 0; i < 70; i++) step();
+    const ghosts = (s.wolfEcho?.spr || []).slice(), live = ghosts.filter(g => g.visible).length;
+    s.hurtHero(999, 0); step(); const fallen = [live, ghosts.filter(g => g.visible).length];
+    return { out, behind, safe, low, boss, fallen };
   });
   for (const o of r.out) {
     const m = JSON.stringify(o);
@@ -203,5 +207,6 @@ test('v55 助跑途中碰到怪會受傷、狼衝中斷；背後的怪、無敵�
   assert.deepEqual([r.behind.hurt, r.behind.dealt, r.behind.form], [0, 0, '狼'], JSON.stringify(r.behind));
   assert.ok(r.safe.form === '狼' && !r.safe.hurt && !r.safe.dealt && r.safe.x > 2000, JSON.stringify(r.safe));
   assert.ok(r.low <= 471, '不能掉進斷橋 ' + r.low);
-  for (const b of r.boss) assert.deepEqual(b, ['人', 8, 0, true], JSON.stringify(r.boss));
+  for (const b of r.boss) assert.deepEqual(b, ['人', 8, 0, true, true], '要被撞退 ' + JSON.stringify(r.boss));
+  assert.deepEqual(r.fallen, [5, 0], '急速中倒下，狼影不能定格 ' + r.fallen);
 });

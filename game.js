@@ -3001,7 +3001,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.queuedDash=0;this.dashHintUntil=0;
     this.actionLift=0;this.comboRestUntil=0;this.comboRestFrom=0;this.sweatAt=0;this.effortSeq=-1;this.lunge=null;this.boomerang=null;this.trail=null;this.meleeContact=null;this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
-    this.actionFx=this.add.graphics().setDepth(11);
+    this.actionFx=this.add.graphics().setDepth(11);this.effortFx=this.add.graphics().setDepth(11); /* 職技會移動 actionFx 的原點，普攻蓄力與喘息條另用一層 */
     this.chargeFlames=this.chargeFx=this.chargeGlow=this.chargeColumn=this.starCastFx=this.starCastFront=this.chargeText=this.chargeBounds=null;
     if(this.cfg.jobKey==="appraiser"){
       const light="arcane-light";
@@ -3548,7 +3548,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.showDashHint("");
       return;
     }
-    if(held&&(this.comboQueued||now<this.atkBufferUntil))return;
+    if(held&&(this.comboQueued||now<this.atkBufferUntil)){
+      if(!tap)return;
+      this.comboQueued=false;this.atkBufferUntil=0; /* 喘息中先按了攻擊又改按職技：以後按的為準 */
+    }
     const face=tap||this.queuedDash||(held&&(this.holdFace||this.dashDirection(true)));
     this.queuedDash=0;
     if(!face)return;
@@ -4190,7 +4193,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(Math.abs(v.x-first[0])<d){g.setVisible(false);continue} /* 還沒跑過的地方不放分身 */
       let y=v.y;
       for(let i=1;i<pool.path.length;i++){const [px,py]=pool.path[i];if(Math.abs(v.x-px)>=d){y=py;break}}
-      g.setTexture(v.texture.key,n>1?(now-(k+1)+n*2)%n:v.frame.name).setVisible(true).setDepth(9-k*.01)
+      g.setTexture(v.texture.key,n>1?((now-(k+1))%n+n)%n:v.frame.name).setVisible(true).setDepth(9-k*.01)
         .setPosition(v.x-af.face*d,y).setOrigin(v.originX,v.originY).setFlipX(v.flipX).setScale(v.scaleX,v.scaleY)
         .setRotation(v.rotation).setAlpha(E.alpha[k]).setTint(E.tint[k]);
     }
@@ -4721,7 +4724,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 普攻的「使勁」：鑑定師蓄力時杖尖聚光、推出時後腳揚塵、重擊後冒汗喘氣；三職重擊後腳下有喘息條，走完才能再打 */
   drawEffort(time){
     if(this.form!=="人"||this.dead||this.cast)return;
-    const g=this.actionFx,b=this.hero.body,stage=this.comboStage,w=this.weapon(),reduced=this.fxReduced;
+    const g=this.effortFx,b=this.hero.body,stage=this.comboStage,w=this.weapon(),reduced=this.fxReduced;
     const motion=this.motion?.["atk"+(stage+1)],st=w.stages[stage];
     if(st?.proj&&motion&&time<this.atkPoseUntil){
       const dt=time-this.comboStageStart,face=this.atkPoseFace,q=dt/st.startup;
@@ -5303,6 +5306,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.starFlashed=true;
   }
   clearAttacks(){
+    this.comboRestUntil=0;this.effortFx?.clear(); /* 受擊、變身、進答題都不帶著喘息 */
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
     this.starCastFx?.clear();this.starCastFront?.clear();this.clearChargeFx();
@@ -6339,6 +6343,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     resetBattleInput();resetSceneKeys();this.clearAttacks();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
+    this.wolfEcho?.spr.forEach(g=>g.setVisible(false));this.wolfEcho=null; /* 倒下後畫面不再更新，狼影不能定格 */
     this.updateDoorPrompt();$("skipPractice").hidden=true;
     this.fxSmoke(this.hero.x,this.hero.y+6,1.3);this.fxDissolve(this.hero.x,this.hero.y-10,false);
     this.fxShake(260,.008);
@@ -6449,7 +6454,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const jumpEdge=jumpTapped||(jump&&!this.prevJump);
     this.updateHold(time,jumpEdge||atkPressed);
     this.readMagicInput();
-    this.actionFx.clear().setAlpha(1);this.actionLean=0;
+    this.actionFx.clear().setAlpha(1);this.effortFx.clear();this.actionLean=0;
     const wasFrozen=!!this.quakeFreeze; /* 按下時仍在停格：這一幀剛好走完停格也要算 */
     this.updateMagicPose(time);
     this.updateQuake(time);
@@ -6535,7 +6540,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(blocked)this.showBridgeBarrier();
         this.hero.setPosition(blocked?BRIDGE_MID:x,af.startY);
       }
-      this.hero.setVelocity(0,0);this.syncHeroBody();
+      if(this.autoForm===af){this.hero.setVelocity(0,0);this.syncHeroBody()} /* 撞 Boss 受傷已變回人形時，保留擊退 */
       if(af.form==="狼"&&this.autoForm===af&&!this.wolfStumble(af,fromX))this.wolfRamCheck(time,fromX);
       if(this.autoForm!==af);/* 撞到怪受傷，已經變回人形 */
       else if(af.form==="狼"?af.done:pr>=1)this.revertForm("auto");

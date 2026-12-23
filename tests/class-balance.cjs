@@ -115,6 +115,15 @@ test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝�
       /* 喘息中可以用職技、可以變身攻擊 */
       third(); s.kbDash = false; s.startDash?.(1); out.dash = !!s.dash; s.clearClassActions();
       end = third(); s.applyFormVisual('蝙蝠'); s.form = '蝙蝠'; s.lastAtk = 0; seq = s.atkSeq; s.attack(1); out.form = s.atkSeq - seq; s.revertForm('teacher');
+      /* 用過職技後，喘息條仍畫在腳下（職技會移動自己的圖層原點） */
+      for (let i = 0; i < 60; i++) step();
+      const sk = BattleInput; sk.dash = true; sk.dashTap = 1; for (let i = 0; i < 20; i++) step(); sk.dash = false; for (let i = 0; i < 60; i++) step();
+      third(); step(); out.bar = [s.effortFx.x, s.effortFx.y, s.effortFx.commandBuffer.length > 0];
+      /* 喘息中先按攻擊、再改按職技：職技馬上出來 */
+      s.attack(1); sk.dash = true; sk.dashTap = 1; for (let i = 0; i < 3; i++) step(); out.swap = !!s.dash; sk.dash = false; for (let i = 0; i < 60; i++) step();
+      /* 重擊出手前挨打：不罰喘息 */
+      s.invulnUntil = 0; s.attack(1); let g2 = 0; while (s.comboStage !== 2 && g2++ < 200) { s.attack(1); step(); }
+      out.hadRest = s.comboRestUntil > 0; s.hurtHero(1, s.hero.x + 50); out.hurtRest = s.comboRestUntil; for (let i = 0; i < 90; i++) step();
       /* 前兩下之後沒有喘息 */
       for (let i = 0; i < 90; i++) step(); s.attack(1); out.first = s.comboRestUntil;
       return out;
@@ -126,6 +135,8 @@ test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝�
     assert.deepEqual([r.idle, r.after, r.stage, r.blocked], [0, 1, 0, 0], m);
     assert.ok(r.queued[0] >= r.rest - 1 && r.queued[0] < r.rest + 34 && r.queued[1] === 0, m);
     assert.deepEqual([r.dash, r.form, r.first], [true, 1, 0], m);
+    assert.deepEqual(r.bar, [0, 0, true], m);
+    assert.deepEqual([r.swap, r.hadRest, r.hurtRest], [true, true, 0], m);
     await page.close();
   }
 });
