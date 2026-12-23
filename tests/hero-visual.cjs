@@ -191,7 +191,8 @@ async function checkWalkAndCombo(page, key) {
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
   const stageCancel = { builder: [225, 240], mechanic: [130, 135], appraiser: [310, 340] }[job] || [];
-  const casterStages = [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 9, shown: 9, release: 4 }];
+  /* v57：連按時前兩下播到可接段為止（310／340ms 前的 7 格），重擊出招 13 格，後 7 格是喘息 */
+  const casterStages = [{ count: 10, shown: 7, release: 4 }, { count: 10, shown: 7, release: 4 }, { count: 20, shown: 13, release: 6 }];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));

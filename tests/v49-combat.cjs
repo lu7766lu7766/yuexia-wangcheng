@@ -149,8 +149,9 @@ test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% �
   for (const [job, limits] of Object.entries(budget)) {
     for (const g of ['m', 'f']) {
       for (const [act, maxTotal] of Object.entries(limits)) {
-        const ms = data[`${job}-${g}`][act].ms;
-        const total = ms.reduce((a, b) => a + b, 0);
+        const { ms, events } = data[`${job}-${g}`][act];
+        /* v57 鑑定師重擊的後半是喘息格，不算出招時間 */
+        const total = ms.slice(0, events?.pant ?? ms.length).reduce((a, b) => a + b, 0);
         assert.ok(total <= maxTotal * 1.1, `${job}-${g} ${act} total=${total}`);
         assert.ok(ms.every(v => v >= 33 && v <= 120), `${job}-${g} ${act} ms=${JSON.stringify(ms)}`);
       }

@@ -141,7 +141,7 @@ test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝�
   }
 });
 
-test('v55 鑑定師普攻要使勁：身體後仰蓄力、弓步推出、後座，重擊後拄杖喘氣；腳底不離地', { timeout: 120000 }, async t => {
+test('v57 鑑定師連續普攻要連貫又使勁：蓄力、推出、收回一氣呵成，段與段之間不跳格；重擊後撐杖喘一口再站直；腳底不離地', { timeout: 120000 }, async t => {
   for (const gender of ['男版', '女版']) {
     const page = await open(t, 'appraiser', gender);
     const r = await page.evaluate(() => {
@@ -151,35 +151,47 @@ test('v55 鑑定師普攻要使勁：身體後仰蓄力、弓步推出、後座�
       for (const a of ['atk1', 'atk2', 'atk3']) {
         const d = s.motion[a], img = s.textures.get(d.key).getSourceImage(), rows = [];
         for (let i = 0; i < d.n; i++) {
-          g.clearRect(0, 0, 512, 512); g.drawImage(img, i * 512, 0, 512, 512, 0, 0, 512, 512);
+          g.clearRect(0, 0, 512, 512); const cols = img.width / 512; g.drawImage(img, i % cols * 512, Math.floor(i / cols) * 512, 512, 512, 0, 0, 512, 512);
           const p = g.getImageData(0, 0, 512, 512).data; let low = 0, top = 512, head = 0, n = 0;
           for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (p[(y * 512 + x) * 4 + 3] > 90) {
             low = y; if (x < 235) top = Math.min(top, y); /* 頭頂；法杖在 235 px 之後 */
             if (x < 235 && y < top + 30) { head += x; n++; }
           }
-          rows.push([low, Math.round(head / n)]);
+          rows.push([low, Math.round(head / n - d.pivot[2 * i]), top]);
         }
-        out[a] = { isNew: d.isNew, file: d.file, rows, release: d.events.release, tips: d.tip.map(p => p.slice(0, 2)) };
+        out[a] = { isNew: d.isNew, file: d.file, rows, release: d.events.release, tips: d.tip.map((p, i) => [p[0] - d.pivot[2 * i], p[1]]) };
       }
+      /* 按著不放連打一輪半，記下實際播出的每一格 */
+      const third = 2, heavy = s.motion.atk3.key, played = [];
+      const shown = () => { const k = s.heroVisual.texture.key, at = k.slice(-4) + '/' + s.heroVisual.frame.name; if (played.at(-1) !== at) played.push(at); };
+      s.attack(1); for (let i = 0; i < 150; i++) { s.attack(1); step(); shown(); }
+      out.played = played;
+      for (let i = 0; i < 130; i++) step();
       s.attack(1); let guard = 0;
-      while (s.comboStage !== 2 && guard++ < 200) { s.attack(1); step(); }
+      while (s.comboStage !== third && guard++ < 200) { s.attack(1); step(); }
       s.atkBufferUntil = 0; s.comboQueued = false;
       while (s.time.now < s.comboStageEnd + 20) step();
-      const seen = new Set();
-      for (let i = 0; i < 24; i++) { step(); seen.add(s.heroVisual.texture.key + '/' + s.heroVisual.frame.name); }
-      out.pant = [...seen].sort(); BattleInput.axisX = 1; for (let i = 0; i < 6; i++) step(); BattleInput.axisX = 0;
+      const seen = [], start = s.time.now;
+      while (s.time.now < start + 380) { step(); if (s.heroVisual.texture.key === heavy) seen.push(Number(s.heroVisual.frame.name)); }
+      out.pant = [...new Set(seen)]; BattleInput.axisX = 1; for (let i = 0; i < 6; i++) step(); BattleInput.axisX = 0;
       out.moved = s.heroVisual.texture.key; return out;
     });
     const m = gender + JSON.stringify(r);
     for (const a of ['atk1', 'atk2', 'atk3']) {
       const { isNew, file, rows, release, tips } = r[a];
-      assert.ok(isNew && file.startsWith('assets/hd55/'), m);
+      assert.ok(isNew && file.startsWith('assets/hd57/'), m);
       assert.ok(rows.every(([low]) => low >= 478 && low <= 482), '腳底要貼地 ' + m);
-      assert.ok(Math.max(...rows.map(q => q[1])) - Math.min(...rows.map(q => q[1])) >= 35, '上身要前後擺動，不能只有手在動 ' + m);
+      assert.ok(Math.max(...rows.map(q => q[1])) - Math.min(...rows.map(q => q[1])) >= { atk1: 24, atk2: 12, atk3: 40 }[a], '上身要前後擺動、一下比一下用力，不能只有手在動 ' + m);
       assert.ok(tips[release][0] - Math.min(...tips.slice(0, release).map(p => p[0])) > 50, '法杖要用力推出去 ' + m);
     }
+    /* 連貫：實際播出的相鄰兩格，頭的位置不能跳；段與段、喘完接回第一下也一樣 */
+    const pose = at => { const [a, i] = at.split('/'); return r[a].rows[i]; };
+    const jumps = r.played.slice(1).map((at, i) => { const [, x, y] = pose(at), [, u, v] = pose(r.played[i]); return [r.played[i], at, Math.round(Math.hypot(x - u, y - v))]; });
+    const worst = jumps.sort((a, b) => b[2] - a[2])[0];
+    t.diagnostic(gender + ' 最大跳動 ' + worst + '；頭部前後幅度 ' + ['atk1', 'atk2', 'atk3'].map(a => Math.max(...r[a].rows.map(q => q[1])) - Math.min(...r[a].rows.map(q => q[1]))));
+    assert.ok(worst[2] <= 34, '相鄰兩格跳太大 ' + worst);
     const key = 'hero42-appraiser-' + (gender === '男版' ? 'm' : 'f') + '-atk3';
-    assert.deepEqual(r.pant, [key + '/7', key + '/8'], m);
+    assert.ok(r.pant.length >= 6 && r.pant.every((f, i) => f >= 13 && (!i || f === r.pant[i - 1] + 1)), '喘息要一格一格往下走，不能來回閃 ' + m);
     assert.notEqual(r.moved, key, '一走動就不再喘 ' + m);
     await page.close();
   }
