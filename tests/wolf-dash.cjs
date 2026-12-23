@@ -78,11 +78,11 @@ test('v52 點一下短衝約 280 px 不耗魔；按住等速一直衝、只耗�
     BattleInput.wolf = true; s.transform('狼'); step(); step(); BattleInput.wolf = false;
     const t0 = s.autoForm.start; while (s.form === '狼') step();
     const tap = { d: s.hero.x - 400, ms: s.time.now - t0, mana: s.mana };
-    place(300);
+    place(100);
     BattleInput.wolf = true; s.transform('狼');
     const h0 = s.time.now, xs = [], manas = [];
-    for (let i = 0; i < 400 && s.form === '狼'; i++) { step(); xs.push(s.hero.x); manas.push(s.mana); }
-    const hold = { ms: s.time.now - h0, d: s.hero.x - 300, mana: s.mana, form: s.form,
+    for (let i = 0; i < 700 && s.form === '狼'; i++) { step(); xs.push(s.hero.x); manas.push(s.mana); }
+    const hold = { ms: s.time.now - h0, d: s.hero.x - 100, mana: s.mana, form: s.form,
       slowest: Math.min(...xs.slice(1, -1).map((x, i) => (x - xs[i]) * 60)), rise: manas.slice(0, -1).some((m, i) => i && m > manas[i - 1]) };
     for (let i = 0; i < 120; i++) step();
     hold.again = s.form !== '人';
@@ -104,8 +104,9 @@ test('v52 點一下短衝約 280 px 不耗魔；按住等速一直衝、只耗�
   const m = JSON.stringify(r);
   assert.ok(Math.abs(r.tap.d - 280) < 25 && r.tap.ms >= 440 && r.tap.ms < 500 && r.tap.mana === 100, m);
   assert.ok(r.hold.form === '人' && r.hold.mana < 1 && !r.hold.rise && !r.hold.again, m);
-  assert.ok(r.hold.ms > 3500 && r.hold.ms < 4000 && r.hold.d > 1700 && r.hold.slowest > 470, m);
-  assert.ok(r.release.form === '狼' && r.release.after === '人' && r.release.moved < 20 && r.release.mid < 90, m);
+  /* 100 魔力 ÷ 每秒 15 ＋ 起步 0.45 秒 ≈ 7.1 秒；剛好在斷橋上用完會多衝到對岸 */
+  assert.ok(r.hold.ms > 6900 && r.hold.ms < 7600 && r.hold.d > 3000 && r.hold.slowest > 470, m);
+  assert.ok(r.release.form === '狼' && r.release.after === '人' && r.release.moved < 20 && r.release.mid < 95, m);
   assert.ok(r.turn && !r.cleared, m);
 });
 

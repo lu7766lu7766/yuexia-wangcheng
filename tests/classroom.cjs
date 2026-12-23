@@ -291,7 +291,7 @@ test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台',
     teleportHero(3850,'');s.transform('狼');s.update(s.autoForm.until+1,500);
     return [delta,s.hero.x<DEMO.fenceX-38];
   });
-  assert.deepEqual(ram,[8,true]);
+  assert.deepEqual(ram,[12,true]);
   await p.evaluate(() => {
     toggleCalm();teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
   });

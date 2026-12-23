@@ -91,14 +91,19 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   });
   const update=()=>page.evaluate(async()=>{
     const reg=await navigator.serviceWorker.ready;
-    const state=new Promise(resolve=>reg.addEventListener('updatefound',()=>{
-      const worker=reg.installing;
-      worker.addEventListener('statechange',()=>{
+    let seen=false;
+    const state=new Promise(resolve=>{
+      const watch=worker=>{seen=true;worker.addEventListener('statechange',()=>{
         if(['activated','redundant'].includes(worker.state))resolve(worker.state);
-      });
-    },{once:true}));
+      })};
+      /* 瀏覽器可能已搶先自己開始更新，這時不會再有 updatefound */
+      const running=reg.installing||reg.waiting;
+      if(running)watch(running);
+      else reg.addEventListener('updatefound',()=>watch(reg.installing),{once:true});
+    });
     await reg.update();
-    return state;
+    await new Promise(r=>setTimeout(r,1000));
+    return seen?state:reg.active.state; /* 沒有新的安裝＝掛監聽前就更新完了，快取名稱由後面的斷言把關 */
   });
   const keys=()=>page.evaluate(()=>caches.keys());
   const snapshot=()=>page.evaluate(()=>[S.cls,S.job,S.exp,S.lit,S.clues,S.seatMax,muted]);
@@ -115,7 +120,10 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
   await page.evaluate(()=>{backToTitle();window.stillHere=true});
   await ctx.setOffline(false);broken=false;
-  assert.equal(await update(),'activated');
+  /* 缺檔期間瀏覽器自動開始的那一輪可能這時才失敗收尾；檔案補齊後再更新一次就要成功 */
+  let state=await update();
+  if(state==='redundant')state=await update();
+  assert.equal(state,'activated');
   assert.equal(await page.evaluate(()=>window.stillHere),true);
   assert.deepEqual(await keys(),['yuexia-v'+current+'-core']);
   edited=true;

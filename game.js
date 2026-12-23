@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="52";
+const GAME_VERSION="53";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -29,9 +29,9 @@ function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
    取消4秒到期，只耗魔：手動狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
 const RELICS={
  wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或完成任 2 房",tiers:[
-  {entry:0,regen:15,drain:30,speedMul:2.0,ramDmg:8,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞8、按住耗魔30/s"},
-  {entry:0,regen:15,drain:26,speedMul:2.2,ramDmg:14,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞14、按住耗魔26/s"},
-  {entry:0,regen:18,drain:22,speedMul:2.45,ramDmg:22,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞22、按住耗魔22/s"}]},
+  {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞12、按住耗魔15/s"},
+  {entry:0,regen:15,drain:12,speedMul:2.2,ramDmg:18,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞18、按住耗魔12/s"},
+  {entry:0,regen:18,drain:9,speedMul:2.45,ramDmg:26,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞26、按住耗魔9/s"}]},
  mist:{form:"霧",name:"透明薄紗",unlockDesc:"後續章節解鎖（老師面板可補發試玩）",tiers:[
   {entry:15,drain:15,speedMul:1.1,takenMul:.5,desc:"進場15、耗魔15/s、受傷減半"},
   {entry:12,drain:11,speedMul:1.18,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
@@ -43,6 +43,7 @@ const RELICS={
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
 const FORM_BODY={"人":{w:42,h:74,display:150},"狼":{w:64,h:44,display:152,contentBottom:490},
  "蝙蝠":{w:40,h:32,display:205,contentBottom:455},"霧":{w:40,h:56,display:205,contentBottom:445}};
+const WOLF_REACH={up:122,down:64}; /* 狼衝撞的上下範圍：飛行小怪飄到最高點時身體中心比狼高約 118；往下收窄，陽台上的狼不會隔著石板撞到地面小怪 */
 const AUTO_FORM_MS={"狼":450,"蝙蝠":700,"霧":550};
 const AUTO_FORM_CD={"狼":1200,"蝙蝠":1500,"霧":2000};
 const UPGRADE_COST=3; /* 每升一階消耗3月光碎片 */
@@ -733,7 +734,7 @@ const heroArtDir=(sheet,action)=>{
 const HD23_ASSETS=[
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
    `assets/${heroArtDir(`hero-${j}-${g}`,"jump")}/hero-${j}-${g}-jump.webp`,`assets/hd23/hero-${j}-${g}-attack2.webp`])),
- "assets/hd23/form-wolf-run.webp","assets/hd23/form-bat-fly.webp","assets/hd23/form-mist-drift.webp"];
+ "assets/hd53/form-wolf-low.webp","assets/hd23/form-bat-fly.webp","assets/hd23/form-mist-drift.webp"];
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,"assets/hd49/hero-appraiser-"+g+"-charge.webp"]));
 const GUARD_ASSETS={
@@ -922,7 +923,7 @@ function teleportHero(x,msg){
   if(battleScene.autoForm)battleScene.revertForm("teacher");
   battleScene.clearClassActions();
   battleScene.face=1;
-  battleScene.fallPeakY=GROUND_Y;
+  battleScene.fallPeakY=GROUND_Y;battleScene.wolfRun=null; /* 殘影不從舊位置拉過來 */
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
   battleScene.cameras.main.centerOn(x,GROUND_Y);
@@ -1499,7 +1500,7 @@ const HERO_GAIT={
 };
 /* 形態保持原等比尺寸，依各幀的腳掌、蝠腹與霧底定位。蝠翼留少量高低變化。 */
 const FORM_POSES={
-  wolf:[512,[331,490, 331,489, 330,489, 328,490, 329,490, 331,489, 332,490, 331,490]],
+  wolf:[512,[320,490, 320,490, 320,490, 320,490, 320,490, 320,490]], /* v53 低姿態六格：頭背同高，只有腿在動 */
   bat:[512,[335,455, 343,393, 321,435, 322,447, 345,398, 320,451, 329,450, 328,415]],
   mist:[512,[256,381, 255,360, 260,360, 254,445, 256,412, 256,409, 244,354, 256,368]],
 };
@@ -2592,7 +2593,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     ["wolf","bat","mist"].forEach((form,i)=>{
       if(!this.textures.exists("form-"+form+"-sheet"))
-        loadImg("raw-form-"+form,"assets/hd23/form-"+["wolf-run","bat-fly","mist-drift"][i]+".webp");
+        loadImg("raw-form-"+form,"assets/"+["hd53/form-wolf-low","hd23/form-bat-fly","hd23/form-mist-drift"][i]+".webp");
     });
     loadImg("skeleton", "assets/hd50/enemy-skeleton.webp");
     /* 信使新姿勢只給 Boss 戰場（離場在 create 的 shutdown 釋放） */
@@ -2926,8 +2927,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.heroAttack2Sheet)this.heroPoses[this.heroAttack2Sheet]=poses.attack2;
     this.buildMotion();
     this.formAnims={};
-    [["wolf",14,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
-      const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",8);
+    [["wolf",17,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
+      const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2);
       if(strip){
         this.dropTexture("raw-form-"+form);
         this.formAnims[form]=base+"23";
@@ -4153,7 +4154,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         shrink:o.shrink===undefined?.9:o.shrink,depth:o.depth});
     }
   }
-  fxGhost(alpha,ttl,pos){
+  /* v53 狼衝殘影：依走過的距離等距留下銀藍色狼影（快慢都一樣密），越舊越淡 */
+  wolfTrail(af,fromX,fromY){
+    if(this.fxReduced)return;
+    const now=this.time.now,dt=Math.min(250,now-(af.trailAt??now));af.trailAt=now;
+    const dx=this.hero.x-fromX,len=Math.abs(dx),gap=84;
+    let at=gap-(af.trail||0);
+    for(let n=0;at<=len&&n<8;at+=gap,n++){
+      const k=at/len;
+      this.fxGhost(.78,480,{x:fromX+dx*k,y:fromY+(this.hero.y-fromY)*k},0x6f9dff,(1-k)*dt); /* 卡頓時一次補多道，較早經過的也較淡 */
+    }
+    af.trail=((af.trail||0)+len)%gap;
+  }
+  fxGhost(alpha,ttl,pos,tint,age=0){
     if(!this.heroVisual)return;
     this.syncHeroVisual();
     const v=this.heroVisual;
@@ -4161,12 +4174,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     let g;
     if(idx===-1){g={spr:this.add.sprite(0,0,v.texture.key,0)};this.fxGhosts.push(g)}
     else g=this.fxGhosts[idx];
-    Object.assign(g,{active:true,born:this.time.now,ttl:ttl||280,alpha0:alpha||.42});
+    Object.assign(g,{active:true,born:this.time.now-age,ttl:ttl||280,alpha0:alpha||.42});
     g.spr.setTexture(v.texture.key,v.frame.name)
       .setPosition(v.x+(pos?pos.x-this.hero.x:0),v.y+(pos?pos.y-this.hero.y:0)).setDepth(9).setVisible(true).setActive(true)
       .setOrigin(v.originX,v.originY).setFlipX(v.flipX).setScale(v.scaleX,v.scaleY)
       .setRotation(v.rotation).setAlpha(g.alpha0)
-      .setBlendMode(Phaser.BlendModes.ADD).setTint(this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
+      .setBlendMode(Phaser.BlendModes.ADD).setTint(tint??this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
   }
   fxAttack(hit,shape){
     if(shape.kind==="star"){this.drawStarImpact(hit,shape);return}
@@ -4274,6 +4287,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(k>=1){g.active=false;g.spr.setVisible(false);return}
       g.spr.setAlpha(g.alpha0*(1-k))
         .setScale(g.spr.scaleX*1.003,g.spr.scaleY*1.003);});
+    /* 手動狼形跑起來時，殘影和一鍵狼衝相同 */
+    if(this.form==="狼"&&!this.autoForm&&Math.abs(this.hero.body.velocity.x)>260){
+      const run=this.wolfRun;
+      if(run&&time-run.trailAt<250)this.wolfTrail(run,run.x,run.y);
+      else this.wolfRun={trailAt:time};
+      this.wolfRun.x=this.hero.x;this.wolfRun.y=this.hero.y;this.wolfRun.trailAt=time;
+    }else this.wolfRun=null;
     this.fxAmbient(time);
     /* Boss 投信軌跡：紙屑粒子 */
     if(time-this.fxLastTrail>52){
@@ -4288,7 +4308,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           vx:-this.face*30,vy:12,grav:-24,ttl:520,frame:1,
           tint:this.form==="霧"?0xaeb8dd:0x6a3fd4,scale:1.1,alpha:.55,shrink:.8});
       if(this.form==="狼"&&Math.abs(this.hero.body.velocity.x)>260){
-        this.fxGhost(.3);
         if(this.hero.body.blocked.down)this.fxDust(this.hero.x-this.face*26,this.hero.body.bottom+2,1.05,.55);
       }
     }
@@ -4389,7 +4408,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(fenced!==want&&!af.told){af.told=true;setMsg("鐵柵欄擋住了狼：用霧穿過去，或用蝠飛越。")}
     }
     if(over&&running&&!this.fxReduced&&time-(af.fxAt||0)>75){
-      af.fxAt=time;this.fxGhost(.3,200);
+      af.fxAt=time;
       if(y>=GROUND_Y-2)this.fxDust(x-af.face*30,y+3,1.05,.5);
     }
     if(!over)return false;
@@ -6066,9 +6085,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const st=relicStats("wolf"),face=this.autoForm?.face||Math.sign(this.hero.body.velocity.x)||this.face;
     const ramDmg=time<(this.knowledgeBuffUntil||0)?Math.max(1,Math.round(st.ramDmg*1.25)):st.ramDmg;
     const distance=x=>Math.max(Math.min(fromX,this.hero.x)-x,x-Math.max(fromX,this.hero.x),0);
+    const reach=m=>{const up=this.hero.body.center.y-m.body.center.y;return up<WOLF_REACH.up&&up>-WOLF_REACH.down};
     this.mobs.getChildren().forEach(m=>{
       if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
-      if(distance(m.x)<62&&Math.abs(m.body.center.y-this.hero.body.center.y)<72){
+      if(distance(m.x)<62&&reach(m)){
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
           speed:[90,300],grav:300,colors:[0xaeb8dd,0xf3d27a]});
@@ -6317,7 +6337,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const ease=1-(1-pr)**2,fromX=this.hero.x;
       this.face=af.face;
       if(af.form==="狼"){
+        const fromY=this.hero.y;
         af.done=this.stepWolfDash(af,time,speed);this.face=af.face;
+        this.wolfTrail(af,fromX,fromY);
       }else if(af.form==="蝙蝠"){
         // 最高點受遺物限制，收勢仍高於 260px 台面，讓物理系統接手落地。
         const lift=Math.max(0,af.startY-(GROUND_Y-fst.cap));
@@ -6453,7 +6475,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
               this.readDashInput();
-              this.hurtHero(8, m.x);
+              if(this.autoForm?.form!=="狼")this.hurtHero(8, m.x); /* 狼衝中是狼撞飛小怪，不會反被近身打傷；信件與 Boss 照樣會痛 */
             }
           });
         }

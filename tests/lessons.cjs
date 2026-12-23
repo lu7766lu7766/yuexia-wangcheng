@@ -347,7 +347,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
     const fadeAlpha = mob.getData('hpFill').alpha;
     mob.setData('hpUntil', origUntil);
     s.update(s.time.now, 16);
-    // 測試狼 Lv1 衝撞受知識光環 +25% 加成（8 -> 10）
+    // 測試狼 Lv1 衝撞受知識光環 +25% 加成（12 -> 15）
     s.form = '狼'; s.autoForm = { face: 1 };
     const beforeHp = mob.getData('hp');
     mob.setData('ramUntil', 0);
@@ -377,7 +377,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
   assert.match(state.goalText, /知識之力/);
   assert.equal(state.topic, '誰在向遠方要東西', '知識光環主題應與實際通關房間 pro-01 相符');
   assert.ok(state.fadeAlpha > 0 && state.fadeAlpha < 0.6, '血條在最後 500ms 應平滑淡出，目前 alpha=' + state.fadeAlpha);
-  assert.equal(state.ramDealt, 10, '狼 Lv1 衝撞在知識光環期間應造成 8×1.25=10 傷害');
+  assert.equal(state.ramDealt, 15, '狼 Lv1 衝撞在知識光環期間應造成 12×1.25=15 傷害');
   await saveShot(p, 'corridor-buff-and-hp.png');
 
   // M4: 首次完成房間選擇「進戰鬥獎勵」仍須啟動 20s 知識光環
