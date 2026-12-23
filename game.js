@@ -923,7 +923,7 @@ function teleportHero(x,msg){
   if(battleScene.autoForm)battleScene.revertForm("teacher");
   battleScene.clearClassActions();
   battleScene.face=1;
-  battleScene.fallPeakY=GROUND_Y;
+  battleScene.fallPeakY=GROUND_Y;battleScene.wolfRun=null; /* 殘影不從舊位置拉過來 */
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
   battleScene.cameras.main.centerOn(x,GROUND_Y);
