@@ -184,7 +184,7 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[105,400,105,2.25]]},
+    builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[105,430,130,2.25]]},
     mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,1.5]]},
     appraiser: {cooldown:400, stages:[[120,420,320,1],[145,460,340,1.15],[185,540,380,1.6]]},
   }[job];
@@ -218,8 +218,8 @@ async function checkWalkAndCombo(page, key) {
       assert.equal(stage.n, expected.count);
       assert.deepEqual(shown, Array.from({ length: expected.shown }, (_, frame) => frame));
     } else if (job === 'builder' && stage.isNew) {
-      const expected = [5, 6, 7][index];
-      assert.equal(stage.n, 7);
+      const expected = [5, 6, 8][index];
+      assert.equal(stage.n, [7, 7, 8][index]);
       // 排隊接段時只覆蓋單獨出招才播放的起身格。
       assert.deepEqual(shown, Array.from({ length: expected }, (_, frame) => frame));
     } else {
@@ -376,7 +376,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51)\/hero-|hd(?:12|23)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

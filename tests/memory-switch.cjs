@@ -121,7 +121,7 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
         file: isMechanic ? 'assets/hd49/hero-mechanic-f-run-v2.webp' : 'assets/hd49/hero-appraiser-f-run.webp',
         n: isMechanic ? 30 : 32, stride: isMechanic ? 304 : 168,
       });
-      assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49|50)\/hero-.*-run(?:-v2)?\.webp$/.test(f)), [run.file]);
+      assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49|50|51)\/hero-.*-run(?:-v2)?\.webp$/.test(f)), [run.file]);
     }
     assert.deepEqual(row.oldHeroKeys, [], row.hero);
     assert.deepEqual(row.staleAnims, [], row.hero);
@@ -227,7 +227,7 @@ test('HTTP 200 損毀 WebP 解碼失敗時仍補載舊圖並建立第二段動�
     if (url.origin !== 'http://localhost') return route.abort();
     const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     reqs.push(rel);
-    if (rel === 'assets/hd50/hero-builder-m-atk2.webp') {
+    if (rel === 'assets/hd51/hero-builder-m-atk2.webp') {
       return route.fulfill({ status: 200, contentType: 'image/webp', body: Buffer.from('not-a-real-webp-12345') });
     }
     const file = path.join(__dirname, '..', rel);

@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "50";
+const CACHE_VERSION = CACHE_PREFIX + "51";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=50",
-  "style.css?v=50",
-  "prologue.js?v=50",
-  "lesson.js?v=50",
-  "game.js?v=50",
-  "boss.js?v=50",
-  "pwa.js?v=50",
-  "manifest.webmanifest?v=50",
-  "assets/phaser.min.js?v=50",
+  "index.html?v=51",
+  "style.css?v=51",
+  "prologue.js?v=51",
+  "lesson.js?v=51",
+  "game.js?v=51",
+  "boss.js?v=51",
+  "pwa.js?v=51",
+  "manifest.webmanifest?v=51",
+  "assets/phaser.min.js?v=51",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -131,18 +131,20 @@ const OPTIONAL_PRECACHE = [
   "assets/hd49/hero-appraiser-f-charge.webp",
   /* v42 新圖：尚未出圖時 404 會被 allSettled 吃掉，之後補圖免改程式 */
   "assets/hd50/wrench.webp",
+  "assets/hd51/hammer-m.webp",
+  "assets/hd51/hammer-f.webp",
   "assets/hd42/hero-builder-m-run.webp",
-  "assets/hd50/hero-builder-m-atk1.webp",
-  "assets/hd50/hero-builder-m-atk2.webp",
-  "assets/hd50/hero-builder-m-atk3.webp",
+  "assets/hd51/hero-builder-m-atk1.webp",
+  "assets/hd51/hero-builder-m-atk2.webp",
+  "assets/hd51/hero-builder-m-atk3.webp",
   "assets/hd50/hero-builder-m-guard.webp",
-  "assets/hd50/hero-builder-m-quake.webp",
+  "assets/hd51/hero-builder-m-quake.webp",
   "assets/hd42/hero-builder-f-run.webp",
-  "assets/hd49/hero-builder-f-atk1.webp",
-  "assets/hd49/hero-builder-f-atk2.webp",
-  "assets/hd49/hero-builder-f-atk3.webp",
+  "assets/hd51/hero-builder-f-atk1.webp",
+  "assets/hd51/hero-builder-f-atk2.webp",
+  "assets/hd51/hero-builder-f-atk3.webp",
   "assets/hd50/hero-builder-f-guard.webp",
-  "assets/hd49/hero-builder-f-quake.webp",
+  "assets/hd51/hero-builder-f-quake.webp",
   "assets/hd42/hero-mechanic-m-run.webp",
   "assets/hd50/hero-mechanic-m-atk1.webp",
   "assets/hd50/hero-mechanic-m-atk2.webp",
@@ -206,7 +208,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=50")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=51")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
