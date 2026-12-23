@@ -2987,7 +2987,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 主角 */
     this.hp = st.hp; this.maxhp = st.hp; this.kills = 0; this.hearts = 0;
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
-    this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.formGlow=null;
+    this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;this.heroPath=[];
@@ -4390,7 +4390,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 一鍵狼衝：點一下是 0.45 秒、約 280px 的短衝，不耗魔。按住則越衝越快，0.8 秒後到 10 倍急速，0.45 秒後開始耗魔。
      反推先煞車再掉頭；放開或魔力用完會煞車滑一小段；人在斷橋上方時先衝到對岸才結束，不會半路掉下去。
      高速撞到柵欄、場地盡頭或 Boss 會彈回來，仍按著就重新起跑；低速碰到就直接停下。 */
-  stepWolfDash(af,time,base){
+  stepWolfDash(af,time,base,delta=16){
+    /* 暫停、切分頁或長卡頓回來時，中間那段時間不算進衝刺，只走正常的一幀，否則會瞬移 */
+    const wait=time-(af.last??af.start),lost=wait>Math.max(250,delta*1.5)?wait-delta:0;
+    if(lost){
+      af.start+=lost;af.until+=lost;af.last=(af.last??af.start-lost)+lost;
+      if(af.tap)af.tap.at+=lost;
+      if(af.bounce)af.bounce.at+=lost;
+    }
     const R=WOLF_RUN,last=af.last??af.start,dt=Math.max(0,time-last)/1000,over=time>=af.until;
     af.last=time;af.top=base*R.top;af.v??=base;af.run??=0;af.gone??=0;
     if(af.hold&&!this.wolfHeld())af.hold=false;
@@ -4472,7 +4479,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroLean=-af.face*.42*Math.sin(q*Math.PI); /* 仰頭往後彈 */
     if(q<1)return false;
     af.bounce=null;this.heroLean=0;
-    this.fxDust(this.hero.x,this.hero.y+3,1,.5);
+    if(this.hero.y>=GROUND_Y-2)this.fxDust(this.hero.x,this.hero.y+3,1,.5);
     return !(af.hold&&this.mana>0);
   }
   /* 急速時鏡頭跟緊（0→1），狼才不會衝出畫面；停下後慢慢放回平常的跟隨 */
@@ -6402,7 +6409,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.face=af.face;
       if(af.form==="狼"){
         const fromY=this.hero.y;
-        af.done=this.stepWolfDash(af,time,speed);this.face=af.face;
+        af.done=this.stepWolfDash(af,time,speed,delta);this.face=af.face;
         /* 到急速才拖出殘影，停下就不再留 */
         if(!af.bounce&&af.v>=af.top*WOLF_RUN.ghost)this.wolfTrail(af,fromX,fromY,150,260);
         else af.trailAt=time;
