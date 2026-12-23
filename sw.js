@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "57";
+const CACHE_VERSION = CACHE_PREFIX + "58";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=57",
-  "style.css?v=57",
-  "prologue.js?v=57",
-  "lesson.js?v=57",
-  "game.js?v=57",
-  "boss.js?v=57",
-  "pwa.js?v=57",
-  "manifest.webmanifest?v=57",
-  "assets/phaser.min.js?v=57",
+  "index.html?v=58",
+  "style.css?v=58",
+  "prologue.js?v=58",
+  "lesson.js?v=58",
+  "game.js?v=58",
+  "boss.js?v=58",
+  "pwa.js?v=58",
+  "manifest.webmanifest?v=58",
+  "assets/phaser.min.js?v=58",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -121,6 +121,79 @@ const PRECACHE = [
 ];
 
 const OPTIONAL_PRECACHE = [
+  /* v58 音效：缺檔時遊戲用內建合成音 */
+  "assets/sfx58/bat-1.wav",
+  "assets/sfx58/blades-1.wav",
+  "assets/sfx58/boom-1.wav",
+  "assets/sfx58/cast-bolt-1.wav",
+  "assets/sfx58/cast-bolt-2.wav",
+  "assets/sfx58/cast-bolt-3.wav",
+  "assets/sfx58/cast-bolt-4.wav",
+  "assets/sfx58/cast-heavy-1.wav",
+  "assets/sfx58/cast-heavy-2.wav",
+  "assets/sfx58/charge-1.wav",
+  "assets/sfx58/charge-2.wav",
+  "assets/sfx58/charge-3.wav",
+  "assets/sfx58/crash-1.wav",
+  "assets/sfx58/crit-1.wav",
+  "assets/sfx58/crit-2.wav",
+  "assets/sfx58/dash-1.wav",
+  "assets/sfx58/dash-2.wav",
+  "assets/sfx58/dash-3.wav",
+  "assets/sfx58/door-1.wav",
+  "assets/sfx58/guard-1.wav",
+  "assets/sfx58/guard-2.wav",
+  "assets/sfx58/guard-3.wav",
+  "assets/sfx58/hit-claw-1.wav",
+  "assets/sfx58/hit-claw-2.wav",
+  "assets/sfx58/hit-claw-3.wav",
+  "assets/sfx58/hit-hammer-1.wav",
+  "assets/sfx58/hit-hammer-2.wav",
+  "assets/sfx58/hit-hammer-3.wav",
+  "assets/sfx58/hit-hammer-4.wav",
+  "assets/sfx58/hit-magic-1.wav",
+  "assets/sfx58/hit-magic-2.wav",
+  "assets/sfx58/hit-magic-3.wav",
+  "assets/sfx58/hit-magic-4.wav",
+  "assets/sfx58/hit-wrench-1.wav",
+  "assets/sfx58/hit-wrench-2.wav",
+  "assets/sfx58/hit-wrench-3.wav",
+  "assets/sfx58/hit-wrench-4.wav",
+  "assets/sfx58/hurt-1.wav",
+  "assets/sfx58/hurt-2.wav",
+  "assets/sfx58/hurt-3.wav",
+  "assets/sfx58/jump-1.wav",
+  "assets/sfx58/jump-2.wav",
+  "assets/sfx58/jump-3.wav",
+  "assets/sfx58/kill-1.wav",
+  "assets/sfx58/kill-2.wav",
+  "assets/sfx58/kill-3.wav",
+  "assets/sfx58/land-1.wav",
+  "assets/sfx58/land-2.wav",
+  "assets/sfx58/land-3.wav",
+  "assets/sfx58/land-hard-1.wav",
+  "assets/sfx58/land-hard-2.wav",
+  "assets/sfx58/light-1.wav",
+  "assets/sfx58/light-2.wav",
+  "assets/sfx58/light-3.wav",
+  "assets/sfx58/mist-1.wav",
+  "assets/sfx58/quake-1.wav",
+  "assets/sfx58/revert-1.wav",
+  "assets/sfx58/stars-1.wav",
+  "assets/sfx58/swing-claw-1.wav",
+  "assets/sfx58/swing-claw-2.wav",
+  "assets/sfx58/swing-claw-3.wav",
+  "assets/sfx58/swing-hammer-1.wav",
+  "assets/sfx58/swing-hammer-2.wav",
+  "assets/sfx58/swing-hammer-3.wav",
+  "assets/sfx58/swing-hammer-4.wav",
+  "assets/sfx58/swing-wrench-1.wav",
+  "assets/sfx58/swing-wrench-2.wav",
+  "assets/sfx58/swing-wrench-3.wav",
+  "assets/sfx58/swing-wrench-4.wav",
+  "assets/sfx58/throw-wrench-1.wav",
+  "assets/sfx58/throw-wrench-2.wav",
+  "assets/sfx58/wolf-1.wav",
   /* v50 信使姿勢與骷髏兵：缺圖時遊戲退回舊圖 */
   "assets/hd50/boss-messenger-idle.webp",
   "assets/hd50/boss-messenger-throw.webp",
@@ -219,7 +292,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=57")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=58")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
