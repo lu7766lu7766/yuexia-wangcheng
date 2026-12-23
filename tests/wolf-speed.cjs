@@ -170,7 +170,7 @@ test('v54 衝刺、煞車、彈回途中暫停或卡住數秒，回來不會瞬�
       const from = s.hero.x, bounce = !!s.autoForm.bounce, gap = s.overBridgeGap(from), v = s.autoForm.v;
       if (!keep) BattleInput.wolf = false;
       jump(5000);
-      out.push({ name, bounce, gap, moved: Math.abs(s.hero.x - from), limit: Math.max(960, v) / 60 * 1.3 });
+      out.push({ name, bounce, gap, moved: Math.abs(s.hero.x - from), limit: Math.max(1500, v * 1.3) / 60 /* 正常一幀的距離；短衝起步約 21 px */ });
       BattleInput.wolf = false; let low = 0;
       for (let i = 0; i < 90; i++) { step(); low = Math.max(low, s.hero.body.bottom); }
       Object.assign(out.at(-1), { low, form: s.form });
