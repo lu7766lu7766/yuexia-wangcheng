@@ -709,7 +709,7 @@ test('戰士拖影前緣貼著實際錘頭座標，揮空不停格、命中才�
   assert.deepEqual(errors, []);
 });
 
-test('戰士鎚頭弧線與橫掃、上撩、重砸方向相符，遠端塵浪貼地（男女、左右）', { timeout: 120000 }, async t => {
+test('戰士鎚頭弧線與斜劈、上撩、重砸方向相符，遠端塵浪貼地（男女、左右）', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const gender of ['男版', '女版']) {
@@ -747,7 +747,7 @@ test('戰士鎚頭弧線與橫掃、上撩、重砸方向相符，遠端塵浪�
         const farDust = dust.wind.polys.flatMap(p => p.pts).filter(p => p.x * face - rootX > 28);
         const dustHeight = Math.max(...farDust.map(p => b.bottom - p.y));
         const nearFloor = farDust.some(p => b.bottom - p.y <= 5);
-        const swingFrames = [[2, 3], [1, 4], [1, hit.motion.events.impact]][stage];
+        const swingFrames = [[1, 4], [2, 5], [2, hit.motion.events.impact]][stage];
         const [from, to] = swingFrames.map(i => s.motionTip(hit.motion, i, 0, 0, face, 0));
         out.push({ face, stage, seen, points, sharpest, gap, headOff, dustHeight, nearFloor,
           dx: face * (to.x - from.x), dy: to.y - from.y, slamHeight: -to.y });
@@ -762,7 +762,7 @@ test('戰士鎚頭弧線與橫掃、上撩、重砸方向相符，遠端塵浪�
       assert.ok(r.sharpest <= 30, '沒有尖角 ' + m);
       assert.ok(r.gap <= 12 && r.headOff < .5, '弧線連續、起點就在鎚頭 ' + m);
       assert.ok(r.nearFloor && r.dustHeight <= 56, '離開鎚頭的打擊外緣必須是貼地塵浪 ' + m);
-      if (r.stage === 0) assert.ok(Math.abs(r.dy) <= 20, '第一段出手是橫掃 ' + m);
+      if (r.stage === 0) assert.ok(r.dx >= 130 && r.dy >= 40, 'v51 第一段從背後掄過頭頂、斜劈到身前 ' + m);
       if (r.stage === 1) assert.ok(r.dy <= -75, '第二段從低處向上撩 ' + m);
       if (r.stage === 2) assert.ok(r.dy >= 90 && r.slamHeight <= 25, '第三段由頭頂向地面砸落 ' + m);
     }
@@ -901,7 +901,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-      if (/hd(?:4[249]|50)\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
+      if (/hd(?:4[249]|5[01])\/hero-builder-.-atk/.test(file)) return route.fulfill({ status: 404 });
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await old.goto('http://localhost');
@@ -1472,7 +1472,7 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
-      if (/\/assets\/hd(?:4[249]|50)\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
+      if (/\/assets\/hd(?:4[249]|5[01])\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
       const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
       if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
       route.fulfill({ path: file });
