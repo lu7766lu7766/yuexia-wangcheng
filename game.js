@@ -43,7 +43,7 @@ const RELICS={
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
 const FORM_BODY={"人":{w:42,h:74,display:150},"狼":{w:64,h:44,display:152,contentBottom:490},
  "蝙蝠":{w:40,h:32,display:205,contentBottom:455},"霧":{w:40,h:56,display:205,contentBottom:445}};
-const WOLF_REACH=96; /* 狼衝撞的上下範圍：飛行小怪的身體中心比狼高 80～88，要撞得到 */
+const WOLF_REACH={up:122,down:64}; /* 狼衝撞的上下範圍：飛行小怪飄到最高點時身體中心比狼高約 118；往下收窄，陽台上的狼不會隔著石板撞到地面小怪 */
 const AUTO_FORM_MS={"狼":450,"蝙蝠":700,"霧":550};
 const AUTO_FORM_CD={"狼":1200,"蝙蝠":1500,"霧":2000};
 const UPGRADE_COST=3; /* 每升一階消耗3月光碎片 */
@@ -4157,15 +4157,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v53 狼衝殘影：依走過的距離等距留下銀藍色狼影（快慢都一樣密），越舊越淡 */
   wolfTrail(af,fromX,fromY){
     if(this.fxReduced)return;
+    const now=this.time.now,dt=Math.min(250,now-(af.trailAt??now));af.trailAt=now;
     const dx=this.hero.x-fromX,len=Math.abs(dx),gap=84;
     let at=gap-(af.trail||0);
     for(let n=0;at<=len&&n<8;at+=gap,n++){
       const k=at/len;
-      this.fxGhost(.78,480,{x:fromX+dx*k,y:fromY+(this.hero.y-fromY)*k},0x6f9dff);
+      this.fxGhost(.78,480,{x:fromX+dx*k,y:fromY+(this.hero.y-fromY)*k},0x6f9dff,(1-k)*dt); /* 卡頓時一次補多道，較早經過的也較淡 */
     }
     af.trail=((af.trail||0)+len)%gap;
   }
-  fxGhost(alpha,ttl,pos,tint){
+  fxGhost(alpha,ttl,pos,tint,age=0){
     if(!this.heroVisual)return;
     this.syncHeroVisual();
     const v=this.heroVisual;
@@ -4173,7 +4174,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     let g;
     if(idx===-1){g={spr:this.add.sprite(0,0,v.texture.key,0)};this.fxGhosts.push(g)}
     else g=this.fxGhosts[idx];
-    Object.assign(g,{active:true,born:this.time.now,ttl:ttl||280,alpha0:alpha||.42});
+    Object.assign(g,{active:true,born:this.time.now-age,ttl:ttl||280,alpha0:alpha||.42});
     g.spr.setTexture(v.texture.key,v.frame.name)
       .setPosition(v.x+(pos?pos.x-this.hero.x:0),v.y+(pos?pos.y-this.hero.y:0)).setDepth(9).setVisible(true).setActive(true)
       .setOrigin(v.originX,v.originY).setFlipX(v.flipX).setScale(v.scaleX,v.scaleY)
@@ -4286,6 +4287,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(k>=1){g.active=false;g.spr.setVisible(false);return}
       g.spr.setAlpha(g.alpha0*(1-k))
         .setScale(g.spr.scaleX*1.003,g.spr.scaleY*1.003);});
+    /* 手動狼形跑起來時，殘影和一鍵狼衝相同 */
+    if(this.form==="狼"&&!this.autoForm&&Math.abs(this.hero.body.velocity.x)>260){
+      const run=this.wolfRun;
+      if(run&&time-run.trailAt<250)this.wolfTrail(run,run.x,run.y);
+      else this.wolfRun={trailAt:time};
+      this.wolfRun.x=this.hero.x;this.wolfRun.y=this.hero.y;this.wolfRun.trailAt=time;
+    }else this.wolfRun=null;
     this.fxAmbient(time);
     /* Boss 投信軌跡：紙屑粒子 */
     if(time-this.fxLastTrail>52){
@@ -4300,7 +4308,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           vx:-this.face*30,vy:12,grav:-24,ttl:520,frame:1,
           tint:this.form==="霧"?0xaeb8dd:0x6a3fd4,scale:1.1,alpha:.55,shrink:.8});
       if(this.form==="狼"&&Math.abs(this.hero.body.velocity.x)>260){
-        this.fxGhost(.62,430,undefined,0x6f9dff);
         if(this.hero.body.blocked.down)this.fxDust(this.hero.x-this.face*26,this.hero.body.bottom+2,1.05,.55);
       }
     }
@@ -6078,9 +6085,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const st=relicStats("wolf"),face=this.autoForm?.face||Math.sign(this.hero.body.velocity.x)||this.face;
     const ramDmg=time<(this.knowledgeBuffUntil||0)?Math.max(1,Math.round(st.ramDmg*1.25)):st.ramDmg;
     const distance=x=>Math.max(Math.min(fromX,this.hero.x)-x,x-Math.max(fromX,this.hero.x),0);
+    const reach=m=>{const up=this.hero.body.center.y-m.body.center.y;return up<WOLF_REACH.up&&up>-WOLF_REACH.down};
     this.mobs.getChildren().forEach(m=>{
       if(!m.body.enable||time<(m.getData("ramUntil")||0))return;
-      if(distance(m.x)<62&&Math.abs(m.body.center.y-this.hero.body.center.y)<WOLF_REACH){
+      if(distance(m.x)<62&&reach(m)){
         m.setData("ramUntil",time+st.ramCd);
         this.fxBurst(m.x,m.body.center.y,{n:10,dir:face>0?0:Math.PI,spread:1.4,
           speed:[90,300],grav:300,colors:[0xaeb8dd,0xf3d27a]});

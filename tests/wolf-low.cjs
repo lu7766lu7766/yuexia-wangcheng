@@ -91,6 +91,24 @@ test('v53 狼衝撞傷每一種小怪（含飛行），撞擊時不會反被近�
       for (let t = 0; t < 430; t += dt) step(dt);
       out.push([pre, Math.round(dt), hold, 500 - m.getData('hp'), hp0 - s.hp]);
     }
+    /* 自然漂浮一整個週期，任何高度都撞得到（漂浮速度相位不同，最高會比出生點高約 30） */
+    const drift = [];
+    for (const pre of kinds.filter(k => k !== 'sk')) for (const up of [-30, -20, -10, 0, 10]) {
+      const m = all.find(m => m.active && m.getData('pre') === pre);
+      place(300);
+      m.body.enable = true; m.setPosition(500, m.getData('baseY') + up); m.body.updateFromGameObject();
+      m.setData({ hp: 500, home: 500, lastAtk: 0, lockUntil: s.time.now + 5000, ramUntil: 0 }); m.setVelocity(0, 0);
+      s.transform('狼');
+      for (let i = 0; i < 26; i++) step();
+      drift.push([pre, up, 500 - m.getData('hp')]); m.body.enable = false;
+    }
+    /* 陽台上的狼不會隔著石板撞到地面的骷髏 */
+    const ledge = s.ledges.find(p => GROUND_Y - p.top > 100), sk = all.find(m => m.active && m.getData('pre') === 'sk');
+    place(300); s.hero.setPosition(ledge.x1 + 20, ledge.top); s.syncHeroBody(); for (let i = 0; i < 4; i++) step();
+    sk.body.enable = true; sk.setPosition((ledge.x1 + ledge.x2) / 2, sk.getData('baseY')); sk.body.updateFromGameObject();
+    sk.setData({ hp: 500, lockUntil: s.time.now + 5000, ramUntil: 0 });
+    const stood = s.hero.y === ledge.top; s.transform('狼'); for (let i = 0; i < 20; i++) step();
+    const through = [stood, 500 - sk.getData('hp')]; sk.body.enable = false;
     /* 狼壓著小怪來回衝一秒，也不會被近身打傷 */
     all.forEach(m => { if (m.body) m.body.enable = false; });
     const m = all.find(m => m.active && m.getData('pre') === 'sk');
@@ -100,10 +118,12 @@ test('v53 狼衝撞傷每一種小怪（含飛行），撞擊時不會反被近�
     const brawl = { form: s.form, hurt: s.maxhp - s.hp, dealt: 500 - m.getData('hp') };
     BattleInput.axisX = 0; m.body.enable = false;
     place(300); BattleInput.wolf = true; s.transform('狼'); step(); s.hurtHero(10, 999);
-    return { kinds, out, brawl, letter: s.maxhp - s.hp };
+    return { kinds, out, drift, through, brawl, letter: s.maxhp - s.hp };
   });
   assert.deepEqual([...r.kinds].sort(), ['gargoyle', 'grimoire', 'imp', 'sk'], JSON.stringify(r.kinds));
   for (const row of r.out) assert.deepEqual(row.slice(3), [12, 0], JSON.stringify(row));
+  for (const row of r.drift) assert.equal(row[2], 12, '飄到高點也要撞得到 ' + JSON.stringify(row));
+  assert.deepEqual(r.through, [true, 0], '陽台上不能撞到樓下 ' + JSON.stringify(r.through));
   assert.ok(r.brawl.form === '狼' && r.brawl.hurt === 0 && r.brawl.dealt >= 24, JSON.stringify(r.brawl));
   assert.equal(r.letter, 10);
 });
@@ -114,7 +134,7 @@ test('v53 狼衝殘影：點一下和按住都有，等距、銀藍色、停下�
     const r = await page.evaluate(() => {
       const { s, step, place } = wl, out = {};
       s.mobs.getChildren().forEach(m => m.body.enable = false);
-      const trail = () => s.fxGhosts.filter(g => g.active && g.spr.tintTopLeft !== undefined && g.ttl === 480).sort((a, b) => a.born - b.born || a.spr.x - b.spr.x);
+      const trail = () => s.fxGhosts.filter(g => g.active && g.spr.tintTopLeft === 0x6f9dff && g.ttl === 480).sort((a, b) => a.born - b.born || a.spr.x - b.spr.x);
       for (const [name, dt, frames, hold] of [['點一下', 1000 / 60, 20, false], ['按住', 1000 / 60, 60, true], ['低幀', 100, 9, true]]) {
         place(300); BattleInput.wolf = hold; s.transform('狼');
         for (let i = 0; i < frames; i++) step(dt);
@@ -124,6 +144,11 @@ test('v53 狼衝殘影：點一下和按住都有，等距、銀藍色、停下�
       }
       BattleInput.wolf = false; for (let i = 0; i < 60; i++) step();
       out.left = trail().length;
+      /* 手動形態跑起來也是同一種殘影 */
+      S.transformMode = 'manual'; place(300); s.transform('狼'); BattleInput.axisX = 1;
+      for (let i = 0; i < 60; i++) step();
+      const xs = trail().map(g => g.spr.x); out.manual = { n: xs.length, gaps: xs.slice(1).map((x, i) => Math.round(x - xs[i])), any: s.fxGhosts.filter(g => g.active).length };
+      BattleInput.axisX = 0; s.revertForm('toggle'); S.transformMode = 'auto';
       return out;
     });
     const m = reducedMotion + JSON.stringify(r);
@@ -133,5 +158,7 @@ test('v53 狼衝殘影：點一下和按住都有，等距、銀藍色、停下�
       assert.ok(r[name].gaps.every(g => Math.abs(g - 84) <= 2), m);
     }
     assert.equal(r.left, 0, m);
+    if (reducedMotion === 'reduce') assert.equal(r.manual.any, 0, m);
+    else assert.ok(r.manual.n >= 2 && r.manual.gaps.every(g => Math.abs(g - 84) <= 2), m);
   }
 });
