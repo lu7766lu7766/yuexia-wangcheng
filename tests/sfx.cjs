@@ -20,6 +20,7 @@ async function open(t, job, { noFiles = false } = {}) {
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
     return fs.existsSync(file) && !(noFiles && file.endsWith('.wav')) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
+  await page.addInitScript(() => { window.offline = 0; const O = window.OfflineAudioContext; window.OfflineAudioContext = class extends O { constructor(...a) { super(...a); window.offline++; } }; });
   await page.goto('http://localhost');
   await page.evaluate(async job => {
     await showSelect();
@@ -117,6 +118,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
   await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
+  assert.ok(await ok.evaluate(() => offline) <= 1, '解碼共用一個環境，iPhone 才不會撞到數量上限');
   const play = p => p.evaluate(async () => {
     playSfx('reveal'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
     return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });

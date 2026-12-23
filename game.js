@@ -271,7 +271,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_DIR="assets/sfx58/",SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder"},"swing-wrench":{"n":4,"job":"mechanic"},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3},"cast-bolt":{"n":4,"job":"appraiser"},"cast-heavy":{"n":2,"job":"appraiser"},"hit-hammer":{"n":4},"hit-wrench":{"n":4},"hit-magic":{"n":4},"hit-claw":{"n":3},"crit":{"n":2},"kill":{"n":3},"light":{"n":3},"guard":{"n":3,"job":"builder"},"hurt":{"n":3},"dash":{"n":3},"jump":{"n":3},"land":{"n":3},"land-hard":{"n":2},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic"},"stars":{"n":1,"job":"appraiser"},"swing-claw":{"n":3},"wolf":{"n":1},"bat":{"n":1},"mist":{"n":1},"revert":{"n":1},"boom":{"n":1},"crash":{"n":1},"door":{"n":1}}/*SFX*/;
+const SFX_DIR="assets/sfx58/",SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder"},"swing-wrench":{"n":4,"job":"mechanic"},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3},"cast-bolt":{"n":4,"job":"appraiser"},"cast-heavy":{"n":2,"job":"appraiser"},"hit-hammer":{"n":4,"job":"builder"},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4},"hit-claw":{"n":3},"crit":{"n":2},"kill":{"n":3},"light":{"n":3},"guard":{"n":3,"job":"builder"},"hurt":{"n":3},"dash":{"n":3},"jump":{"n":3},"land":{"n":3},"land-hard":{"n":2},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic"},"stars":{"n":1,"job":"appraiser"},"swing-claw":{"n":3},"wolf":{"n":1},"bat":{"n":1},"mist":{"n":1},"revert":{"n":1},"boom":{"n":1},"crash":{"n":1},"door":{"n":1}}/*SFX*/;
 /* 遊戲事件 → 要播的檔案 [名稱, 音量, 音高]；命中可以疊暴擊與擊破 */
 function sfxCues(kind,opts={}){
   const {job=S.job,stage=0,form,src}=opts;
@@ -280,7 +280,7 @@ function sfxCues(kind,opts={}){
       if(form==="狼")return [["swing-claw",.9]];
       if(form==="蝙蝠")return [["bat",.7,1.1]];
       if(form==="霧")return [["mist",.7,1.15]];
-      if(job==="appraiser")return [["charge",[.5,.55,.8][stage],[1.12,1.04,.9][stage]]];
+      if(job==="appraiser")return [["charge",[.3,.34,.6][stage],[1.12,1.04,.9][stage]]];
       if(job==="mechanic")return stage===2?[["throw-wrench"]]:[["swing-wrench",.9,stage?.95:1.05]];
       return [["swing-hammer",[.8,.88,1][stage],[1.1,1.02,.88][stage]]];
     case "cast":return stage===2?[["cast-heavy"]]:[["cast-bolt",.9,stage?.95:1.04]]; /* 法球離開杖尖的那一刻 */
@@ -559,18 +559,22 @@ const AudioSfx=(()=>{
  // 錄音檔音效：進場時載入該職業與共用的；還沒載好或載入失敗時，用上面的合成音頂替。
  const SFX_LEVEL=.5; /* 連打疊音時仍留餘裕，重擊不會被限幅器壓扁 */
  const bank=new Map(),loading=new Set(),lastVariant={};
+ /* 解碼共用一個環境（iPhone 同時開太多個會失敗）；舊版 Safari 只支援回呼形式 */
+ let decodeCtx=null;
+ const OfflineCtx=()=>window.OfflineAudioContext||window.webkitOfflineAudioContext;
  function decode(data){
-  const rate=audioCtx?.sampleRate||44100;
-  return new window.OfflineAudioContext(1,1,rate).decodeAudioData(data);
+  let ctx=audioCtx&&audioCtx.state!=="closed"?audioCtx:decodeCtx;
+  if(!ctx)ctx=decodeCtx=new (OfflineCtx())(1,1,44100);
+  return new Promise((ok,fail)=>{const p=ctx.decodeAudioData(data,ok,fail);if(p&&p.then)p.then(ok,fail)});
  }
  function prepare(job){
-  if(muted||typeof fetch!=="function"||!window.OfflineAudioContext)return;
+  if(muted||typeof fetch!=="function"||!(audioCtx||OfflineCtx()))return;
   const queue=Object.keys(SFX_FILES).filter(name=>!SFX_FILES[name].job||SFX_FILES[name].job===job)
    .flatMap(name=>Array.from({length:SFX_FILES[name].n},(_,i)=>[name,i]))
-   .filter(([name,i])=>!bank.get(name)?.[i]&&!loading.has(name+i));
+   .filter(([name,i])=>!bank.get(name)?.[i]&&!loading.has(name+"-"+i));
   const next=async()=>{
    while(queue.length&&!muted){
-    const [name,i]=queue.shift(),id=name+i;
+    const [name,i]=queue.shift(),id=name+"-"+i;
     loading.add(id);
     try{
      const r=await fetch(SFX_DIR+name+"-"+(i+1)+".wav");
@@ -4513,7 +4517,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxGhost(f==="狼"?.32:.5);
     this.atkPoseToken=(this.atkPoseToken||0)+1;
     this.atkPoseUntil=0;this.hurtUntil=0;this.landSquashUntil=0;
-    this.comboStage=-1;this.comboQueued=false;this.clearClassActions();this.clearAttacks();this.jumpPhase=null;
+    this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;this.clearClassActions();this.clearAttacks();this.jumpPhase=null;
     this.form=f;this.formUntil=0;
     const auto=S.transformMode!=="manual";
     this.autoForm=auto?{form:f,start:now,until:now+AUTO_FORM_MS[f],face:this.face,startX:this.hero.x,startY:this.hero.y,hold:f==="狼"}:null;
@@ -4692,7 +4696,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxBurst(this.hero.x,this.hero.body.center.y,{n:14,speed:[45,200],grav:110,ttl:[320,680]});
     this.fxGhost(.45);playSfx("transform",{revert:true,form:prevForm});
     this.form="人";this.formUntil=0;this.batRising=false;
-    this.comboStage=-1;this.comboQueued=false;this.clearAttacks();this.jumpPhase=null;
+    this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;this.clearAttacks();this.jumpPhase=null;
     this.applyFormVisual("人");
     /* 霧在柵欄內變回：推到最近一側，不卡牆 */
     const fx=DEMO.fenceX;
