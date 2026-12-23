@@ -237,7 +237,7 @@ test('六角色左右向地面第一段普攻都能選到每張卡，近距與�
       await targets();
       return { presses, log, extra };
     }, job === 'builder' && gender === '男版' ? [0, -45, 45] : [0]);
-    assert.ok(result.presses >= 9, `${job}${gender} 至少九次有效命中才破盾`);
+    assert.ok(result.presses >= 7, `${job}${gender} 至少七次有效命中才破盾（第三下重擊扣得多）`);
     assert.ok(result.log.length >= 12 && result.log.every(Boolean), `${job}${gender} 每張卡左右向`);
     assert.equal(result.extra.length, 10);
     assert.ok(result.extra.every(Boolean), `${job}${gender} 送出／重排／追問卡`);
@@ -936,8 +936,8 @@ test('護盾規則與破盾節奏：單次上限、暈眩加成、受擊間隔�
   await start(page);
   await enterBoss(page);
   assert.deepEqual(await page.evaluate(() => Object.fromEntries(
-    ['shield', 'hitCap', 'stunHitCap', 'shieldIcd', 'opening', 'rest', 'stun'].map(k => [k, BOSS_RULE[k]]))),
-    { shield: 50, hitCap: 6, stunHitCap: 10, shieldIcd: 380, opening: 800, rest: 900, stun: 700 });
+    ['shield', 'hitCap', 'stunHitCap', 'heavyCap', 'shieldIcd', 'opening', 'rest', 'stun'].map(k => [k, BOSS_RULE[k]]))),
+    { shield: 50, hitCap: 6, stunHitCap: 10, heavyCap: 5, shieldIcd: 380, opening: 800, rest: 900, stun: 700 });
   assert.deepEqual(await page.evaluate(async () => {
     const s = battleScene, f = T.f, out = [];
     s.invulnUntil = Infinity; T.hold();
@@ -1309,7 +1309,8 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
         jump(l, st);
         if (st.j && !st.a && s.time.now - st.j >= 120) { st.a = 1; s.attack(1); }
       });
-      out.plain = await throwOne(300, false, spam());
+      /* 第三下之後要喘息，所以看準了再連按，不是從頭亂按 */
+      const mash = spam(); out.plain = await throwOne(300, false, l => { if (l.x - s.hero.x <= 190) mash(); });
       return out;
     });
     const name = job + gender;

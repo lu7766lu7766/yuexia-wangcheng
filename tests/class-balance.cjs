@@ -1,0 +1,186 @@
+/* v55 三職差異與平衡、第三下重擊後喘息、鑑定師使勁的動作 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function open(t, job, gender = '男版') {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto('http://localhost');
+  await page.evaluate(async ([job, gender]) => {
+    await showSelect();
+    S.tutorialDone = true; S.calmMode = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    pickJob(job); pickGender(gender); startGame();
+  }, [job, gender]);
+  await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  await page.evaluate(() => {
+    const s = battleScene;
+    phaserGame.loop.sleep();
+    s.fxHitstop = () => {};
+    let now = s.time.now;
+    const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    s.hero.setPosition(900, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+    for (let i = 0; i < 60; i++) step();
+    window.cb = { s, step };
+  });
+  return page;
+}
+
+test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法師最遠但傷害最低', { timeout: 120000 }, async t => {
+  const rows = {};
+  await Promise.all(['builder', 'mechanic', 'appraiser'].map(async job => {
+    const page = await open(t, job);
+    rows[job] = await page.evaluate(() => {
+      const { s, step } = cb, m = s.mobs.getChildren().find(m => m.getData('pre') === 'sk');
+      const put = x => {
+        m.body.enable = true; m.setPosition(x, m.getData('baseY')).setVelocity(0, 0); m.body.updateFromGameObject();
+        m.setData({ hp: 1e6, maxhp: 1e6, home: x, dead: false, lockUntil: Infinity });
+      };
+      /* 去掉運氣：先量不爆擊的傷害，再乘上爆擊的期望值 */
+      const st = s.cfg.stats, luck = 1 + st.crit * ((st.critMul || 2) - 1), crit = st.crit, random = Math.random; st.crit = 0; Math.random = () => .5;
+      const hits = []; const old = s.damageMob;
+      s.damageMob = function (t, dmg, face, crit, stage) { hits.push([s.time.now, dmg, crit, stage]); return old.call(this, t, dmg, face, crit, stage, 0); };
+      const settle = () => { for (let i = 0; i < 130; i++) step(); };
+      /* 連按不停 24 秒 */
+      const t0 = s.time.now; let swings = s.atkSeq;
+      while (s.time.now - t0 < 24000) { put(s.hero.x + 85); s.attack(1); step(); }
+      swings = s.atkSeq - swings;
+      const dealt = hits.reduce((n, h) => n + h[1], 0) * luck; Math.random = random;
+      settle();
+      /* 三段各自的最遠觸及 */
+      const reach = [0, 1, 2].map(stage => {
+        let far = 0;
+        for (let d = 60; d <= 640; d += 10) {
+          hits.length = 0; s.comboRestUntil = 0; s.comboStage = stage - 1; put(s.hero.x + d); s.startComboStage(stage, 1);
+          for (let i = 0; i < 48; i++) { put(s.hero.x + d); step(); }
+          if (hits.length) far = d;
+          s.clearBoomerang(); s.clearAttacks(); s.atkPoseUntil = 0;
+        }
+        return far;
+      });
+      return { dps: dealt / 24, rate: swings / 24, hit: dealt / swings, crits: crit, luck, reach, atk: s.cfg.stats.atk };
+    });
+  }));
+  const { builder: b, mechanic: m, appraiser: a } = rows, info = JSON.stringify(rows);
+  t.diagnostic(info);
+  assert.ok(b.atk > m.atk && m.atk > a.atk, info);
+  assert.ok(b.hit > m.hit * 1.3 && m.hit > a.hit * 1.1, '單下傷害：戰士 > 刺客 > 法師 ' + info);
+  assert.ok(m.rate > b.rate * 1.2 && b.rate > a.rate * 1.1 && b.rate > 2, '攻速：刺客最快，戰士只稍慢 ' + info);
+  assert.ok(b.dps > m.dps && m.dps > a.dps * 1.6, '每秒傷害 ' + info);
+  assert.ok(m.crits > .3 && m.crits > b.crits * 3 && m.crits > a.crits * 2, '刺客爆擊最高 ' + info);
+  assert.ok(m.luck > 1.5 && b.luck < 1.1 && a.luck < 1.2, info);
+  for (const i of [0, 1, 2]) {
+    assert.ok(a.reach[i] > b.reach[i] * 1.6 && a.reach[i] >= 440, '法師最遠 ' + info);
+    if (i < 2) assert.ok(b.reach[i] > m.reach[i] * 1.2, '戰士揮擊範圍大於刺客 ' + info);
+  }
+});
+
+test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝刺，先按會在喘完時接上，攻擊鍵顯示冷卻', { timeout: 120000 }, async t => {
+  for (const job of ['builder', 'mechanic', 'appraiser']) {
+    const page = await open(t, job);
+    const r = await page.evaluate(() => {
+      const { s, step } = cb, w = s.weapon(), out = { rest: w.stages[2].rest };
+      const third = () => {
+        s.comboRestUntil = 0; for (let i = 0; i < 70; i++) step();
+        s.attack(1); let guard = 0;
+        while (s.comboStage !== 2 && guard++ < 200) { s.attack(1); step(); }
+        s.atkBufferUntil = 0; s.comboQueued = false;
+        const end = s.comboStageEnd; while (s.time.now < end + 20) step();
+        return end;
+      };
+      /* 不按就不會自己打；喘完才能打 */
+      let end = third(), seq = s.atkSeq;
+      out.early = s.comboRestUntil - end;
+      s.updateCooldownUI(); out.label = document.getElementById('tAtk').getAttribute('aria-label');
+      const x = s.hero.x; BattleInput.axisX = -1; for (let i = 0; i < 8; i++) step(); BattleInput.axisX = 0; out.walk = x - s.hero.x;
+      while (s.time.now < end + out.rest + 100) step();
+      out.idle = s.atkSeq - seq; s.attack(1); out.after = s.atkSeq - seq; out.stage = s.comboStage;
+      /* 喘息中先按：剛好在喘完那一刻接上第一段 */
+      end = third(); seq = s.atkSeq; s.attack(1); out.blocked = s.atkSeq - seq;
+      while (s.atkSeq === seq && s.time.now < end + 2000) step();
+      out.queued = [s.lastAtk - end, s.comboStage];
+      /* 喘息中可以用職技、可以變身攻擊 */
+      third(); s.kbDash = false; s.startDash?.(1); out.dash = !!s.dash; s.clearClassActions();
+      end = third(); s.applyFormVisual('蝙蝠'); s.form = '蝙蝠'; s.lastAtk = 0; seq = s.atkSeq; s.attack(1); out.form = s.atkSeq - seq; s.revertForm('teacher');
+      /* 用過職技後，喘息條仍畫在腳下（職技會移動自己的圖層原點） */
+      for (let i = 0; i < 60; i++) step();
+      const sk = BattleInput; sk.dash = true; sk.dashTap = 1; for (let i = 0; i < 20; i++) step(); sk.dash = false; for (let i = 0; i < 60; i++) step();
+      third(); step(); out.bar = [s.effortFx.x, s.effortFx.y, s.effortFx.commandBuffer.length > 0];
+      /* 喘息中先按攻擊、再改按職技：職技馬上出來 */
+      s.attack(1); sk.dash = true; sk.dashTap = 1; for (let i = 0; i < 3; i++) step(); out.swap = !!s.dash; sk.dash = false; for (let i = 0; i < 60; i++) step();
+      /* 重擊出手前挨打：不罰喘息 */
+      s.invulnUntil = 0; s.attack(1); let g2 = 0; while (s.comboStage !== 2 && g2++ < 200) { s.attack(1); step(); }
+      out.hadRest = s.comboRestUntil > 0; s.hurtHero(1, s.hero.x + 50); out.hurtRest = s.comboRestUntil; for (let i = 0; i < 90; i++) step();
+      /* 前兩下之後沒有喘息 */
+      for (let i = 0; i < 90; i++) step(); s.attack(1); out.first = s.comboRestUntil;
+      return out;
+    });
+    const m = job + JSON.stringify(r);
+    assert.ok(r.rest >= 200 && r.rest <= 500 && Math.abs(r.early - r.rest) < 1, m);
+    assert.match(r.label, /冷卻中/, m);
+    assert.ok(r.walk > 5, '喘息時可以走動 ' + m);
+    assert.deepEqual([r.idle, r.after, r.stage, r.blocked], [0, 1, 0, 0], m);
+    assert.ok(r.queued[0] >= r.rest - 1 && r.queued[0] < r.rest + 34 && r.queued[1] === 0, m);
+    assert.deepEqual([r.dash, r.form, r.first], [true, 1, 0], m);
+    assert.deepEqual(r.bar, [0, 0, true], m);
+    assert.deepEqual([r.swap, r.hadRest, r.hurtRest], [true, true, 0], m);
+    await page.close();
+  }
+});
+
+test('v55 鑑定師普攻要使勁：身體後仰蓄力、弓步推出、後座，重擊後拄杖喘氣；腳底不離地', { timeout: 120000 }, async t => {
+  for (const gender of ['男版', '女版']) {
+    const page = await open(t, 'appraiser', gender);
+    const r = await page.evaluate(() => {
+      const { s, step } = cb, out = {};
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      for (const a of ['atk1', 'atk2', 'atk3']) {
+        const d = s.motion[a], img = s.textures.get(d.key).getSourceImage(), rows = [];
+        for (let i = 0; i < d.n; i++) {
+          g.clearRect(0, 0, 512, 512); g.drawImage(img, i * 512, 0, 512, 512, 0, 0, 512, 512);
+          const p = g.getImageData(0, 0, 512, 512).data; let low = 0, top = 512, head = 0, n = 0;
+          for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (p[(y * 512 + x) * 4 + 3] > 90) {
+            low = y; if (x < 235) top = Math.min(top, y); /* 頭頂；法杖在 235 px 之後 */
+            if (x < 235 && y < top + 30) { head += x; n++; }
+          }
+          rows.push([low, Math.round(head / n)]);
+        }
+        out[a] = { isNew: d.isNew, file: d.file, rows, release: d.events.release, tips: d.tip.map(p => p.slice(0, 2)) };
+      }
+      s.attack(1); let guard = 0;
+      while (s.comboStage !== 2 && guard++ < 200) { s.attack(1); step(); }
+      s.atkBufferUntil = 0; s.comboQueued = false;
+      while (s.time.now < s.comboStageEnd + 20) step();
+      const seen = new Set();
+      for (let i = 0; i < 24; i++) { step(); seen.add(s.heroVisual.texture.key + '/' + s.heroVisual.frame.name); }
+      out.pant = [...seen].sort(); BattleInput.axisX = 1; for (let i = 0; i < 6; i++) step(); BattleInput.axisX = 0;
+      out.moved = s.heroVisual.texture.key; return out;
+    });
+    const m = gender + JSON.stringify(r);
+    for (const a of ['atk1', 'atk2', 'atk3']) {
+      const { isNew, file, rows, release, tips } = r[a];
+      assert.ok(isNew && file.startsWith('assets/hd55/'), m);
+      assert.ok(rows.every(([low]) => low >= 478 && low <= 482), '腳底要貼地 ' + m);
+      assert.ok(Math.max(...rows.map(q => q[1])) - Math.min(...rows.map(q => q[1])) >= 35, '上身要前後擺動，不能只有手在動 ' + m);
+      assert.ok(tips[release][0] - Math.min(...tips.slice(0, release).map(p => p[0])) > 50, '法杖要用力推出去 ' + m);
+    }
+    const key = 'hero42-appraiser-' + (gender === '男版' ? 'm' : 'f') + '-atk3';
+    assert.deepEqual(r.pant, [key + '/7', key + '/8'], m);
+    assert.notEqual(r.moved, key, '一走動就不再喘 ' + m);
+    await page.close();
+  }
+});
