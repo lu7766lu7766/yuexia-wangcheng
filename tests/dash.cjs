@@ -1316,13 +1316,11 @@ test('鐵壁按住時若被打斷連段，受傷後直接恢復且不補揮', {t
     s.attack();
     s.attack();
     until(()=>s.comboStage===1);
-    s.attack();
-    until(()=>s.comboStage===2);
-    s.attack();
-    const seq=s.atkSeq,buffered=s.atkBufferUntil>s.time.now;
+    s.attack(); /* 第三下已排隊時挨打（v58 起重擊揮出中多按的本來就不記） */
+    const seq=s.atkSeq,buffered=s.comboQueued&&s.comboStage===1;
     const hp=s.hp;
     s.hurtHero(5,h.x+50);
-    const cleared=s.atkBufferUntil===0;
+    const cleared=s.atkBufferUntil===0&&!s.comboQueued;
     until(()=>s.time.now>=s.hurtUntil&&h.body.blocked.down);
     frame();
     const resumed=s.dash?.hold==='guard';
