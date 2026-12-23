@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="55";
+const GAME_VERSION="56";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -805,7 +805,7 @@ async function enterExplore(force){if(enteringExplore)return;enteringExplore=tru
  setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");applySkillIcons(S.job);
  try{refreshChar();startExplore(force)}catch(err){console.error(err);
   setMsg("進入城堡時出了點狀況，正在重新嘗試…");
-  setTimeout(()=>{try{startExplore(true)}catch(e2){setMsg("探索畫面啟動失敗，請按上方「地圖」進房間上課，不扣分。")}},600)}
+  setTimeout(()=>{try{startExplore(true)}catch(e2){console.error(e2);bootFailed()}},600)}
  finally{setTimeout(()=>enteringExplore=false,800)}}
 const DROP_SLOT={"pro-01":["徽記","稱號：見習建城師"],"pro-02":["魔導書","線索：信封"],"pro-03":["副手","線索：地圖碎片"],"pro-04":["眼鏡","遺物：檢查之眼"],"pro-05":["斗篷","存檔點完成，解鎖Boss"]};
 function equipList(){const j=JOBS[S.job];const base=[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]];
@@ -857,7 +857,7 @@ function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHi
 function overlayOpen(){return ["helpPanel","settingsPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
-function resumeExplore(){if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
+function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
@@ -1573,9 +1573,50 @@ function sceneData(mode){
     startX:mode==="boss"?BOSS_ARENA.heroX:Math.min(4300,Math.max(80,S.posX||120)),
     stats:{hp:j.hp,atk:j.atk,speed:j.speed,crit:j.crit,critMul:j.critMul||2,weapon:WEAPONS[S.job],color:j.color,cape:j.cape,name:j.name}};
 }
-/* 繪圖環境被系統收回時畫面會全黑，至少告訴使用者怎麼辦。 */
+/* ===== v56 進場與畫面自救 =====
+   iPhone 會在記憶體吃緊或切到背景時收回繪圖環境，也會有圖片下載／解碼一直不回應的情況；
+   以前這兩種都會停在空畫面，而且 Phaser 對「載入中」的場景會忽略 scene.start，回主選單再進來也救不回。
+   現在：畫面被收回、進場停住、或載入中又重新進場，都把 Phaser 整個拆掉重建。 */
+const BOOT_STALL=15,LOAD_STALL=10,LOAD_RETRY=2,REBUILD_MAX=2; /* 秒、秒、每張圖重試次數、一分鐘內自動重建次數 */
+let bootTimer=0,bootIdle=0,rebuildAt=[];
+function gameLost(){return !!phaserGame?.renderer?.gl?.isContextLost?.()}
+/* 場景還沒跑起來（引擎沒開好、載入中、建立中）；5＝Phaser 的 RUNNING */
+function exploreBooting(){return !!phaserGame&&!(phaserGame.scene.getScene("Explore")?.sys.settings.status>=5)}
+function gameOnScreen(){return !document.hidden&&!$("scr-game").classList.contains("hidden")}
+/* 以「前景中連續幾秒沒有進展」計算：主執行緒忙著編譯時計時器只會補一次，不會誤判 */
+function watchBoot(){
+  clearInterval(bootTimer);bootIdle=0;
+  bootTimer=setInterval(()=>{if(gameOnScreen()&&++bootIdle>=BOOT_STALL)recoverGame()},1000);
+}
+function bootDone(){clearInterval(bootTimer);bootTimer=0}
+function bootFailed(){
+  bootDone();setMsg("畫面啟動失敗，進度都有保留。請重新整理，或先按上方「地圖」進房間上課。");
+  const b=document.createElement("button");
+  b.type="button";b.id="bootReload";b.textContent="重新整理";b.style.cssText="margin-left:8px;pointer-events:auto";
+  b.onclick=()=>location.reload();$("tutorialMsg").append(b);
+}
+/* 拆掉整個 Phaser。迴圈可能已經停了，所以不等下一幀，直接執行它的銷毀流程 */
+function destroyGame(){
+  const old=phaserGame,s=battleScene;if(!old)return;
+  if(s?.mode==="explore"&&s.hero?.active){S.posX=Math.round(s.hero.x);save()}
+  resetBattleInput();
+  for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
+    try{step()}catch(e){console.warn("拆除舊畫面",e)}
+  old.canvas?.remove();
+  phaserGame=null;battleScene=null;
+  if(bossArenaOn){bossArenaOn=false;BossUi.hide()}
+  const bc=$("battleCountdown");if(bc)bc.textContent="";
+}
+function recoverGame(){
+  const now=Date.now();rebuildAt=rebuildAt.filter(t=>now-t<60000);
+  if(rebuildAt.length>=REBUILD_MAX){bootFailed();return}
+  rebuildAt.push(now);
+  try{destroyGame();startExplore(true)}catch(e){console.error(e);bootFailed()}
+}
+/* 看不到遊戲時先不重建（iOS 在背景拿不到新的繪圖環境），回到遊戲畫面再做 */
+function recoverIfLost(){if(!gameLost()||!gameOnScreen())return false;recoverGame();return true}
 function watchContextLoss(game){
-  game.canvas.addEventListener("webglcontextlost",()=>setMsg("畫面中斷，請重新整理。"));
+  game.canvas.addEventListener("webglcontextlost",()=>setTimeout(()=>{if(game===phaserGame)recoverIfLost()},0));
 }
 /* 遊戲時間與物理走同一個時鐘。Phaser 把瀏覽器時間直接交給場景，物理用的卻是平滑過、卡頓時會截短的間隔：
    瀏覽器卡住 0.4 秒時，攻擊動作會跳過 0.4 秒而人物只走一格，前踏與揮擊就對不上。改成場景時間＋物理間隔，
@@ -1606,21 +1647,24 @@ function startExplore(force){
     showTip($("tutorialMsg"),""); return;
   }
   battleActive=true;
+  if(gameLost()||exploreBooting())destroyGame(); /* 沿用不了：重新開一個 */
+  watchBoot();
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{syncGameClock(game);watchContextLoss(game)}},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:syncGameClock},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
                       240Hz 步進每幀至少一步、位移均勻，縮短步長以降低穿地風險 */
       scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[BattleScene]});
+    watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
     phaserGame.registry.set("battleData",data);
     requestAnimationFrame(()=>refreshScale());
   }else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
-    if(!force&&phaserGame.scene.isPaused("Explore")){setBooting(false);resumeExplore();
+    if(!force&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();
       if(battleScene?.mode==="explore")battleScene.tutMsg()} /* 沿用現有場景，沒有載入 */
     else phaserGame.scene.start("Explore",data);
   }
@@ -2536,7 +2580,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   preload() {
     const sheet = this.cfg.sheet;
-    this.load.off("loaderror").off("progress").off("filecomplete").off("load"); /* 重進場景時 loader 沿用，不重複註冊 */
+    this.load.off("loaderror").off("progress").off("filecomplete").off("load").off("fileprogress"); /* 重進場景時 loader 沿用，不重複註冊 */
     this.releaseOtherHeroes(); /* 先釋放前一位角色，再載入新角色 */
     this.load.on("progress", v => {
       setMsg("載入戰鬥素材中… " + Math.round(v * 100) + "%");
@@ -2611,6 +2655,33 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
       loadImg(k, "assets/hd12/" + k + ".webp"));
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
+    this.guardLoad();
+  }
+  /* v56 載入看門狗：Phaser 對沒有回應的圖片會永遠等下去。連續 LOAD_STALL 秒完全沒有進展，
+     就把卡住的那幾張放棄重抓；重抓 LOAD_RETRY 次仍不行就當成缺圖，走既有的替代圖，至少進得了遊戲。 */
+  guardLoad(){
+    const load=this.load,tries=new Map();let idle=0;
+    const alive=()=>{idle=0};
+    load.on("progress",alive).on("fileprogress",alive).on("filecomplete",alive);
+    const timer=setInterval(()=>{
+      if(!load.isLoading())return;
+      bootIdle=0; /* 載入期間由這裡負責，不用整個重建 */
+      if(document.hidden||++idle<LOAD_STALL)return;
+      idle=0;
+      for(const file of [...load.inflight.entries,...load.queue.entries]){
+        const n=tries.get(file.key)||0,waiting=load.inflight.contains(file);
+        tries.set(file.key,n+1);
+        file.resetXHR();file.xhrLoader?.abort?.();
+        if(file.data instanceof HTMLImageElement)file.data.onload=file.data.onerror=null;
+        if(n<LOAD_RETRY){
+          load.inflight.delete(file);load.queue.delete(file);
+          load[file.type](file.key,file.url.split("?")[0]+"?retry="+(n+1),file.config);
+        }else if(waiting)load.nextFile(file,false);
+        else file.onProcessError();
+      }
+    },1000);
+    const stop=()=>clearInterval(timer);
+    load.once("complete",stop);this.events.once("shutdown",stop);this.events.once("destroy",stop);
   }
   /* 移除一張貼圖。先讓 Phaser 釋放 GL 貼圖；沒有其他貼圖共用同一張 canvas 才把畫布歸零
      （iOS 回收 canvas 很慢）。<img> 可能共用，不碰 src。 */
@@ -3200,7 +3271,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
-      if(!this.game.renderer?.gl?.isContextLost?.())setBooting(false); /* 第一次有效畫出才算進場成功 */
+      if(!this.game.renderer?.gl?.isContextLost?.()){setBooting(false);bootDone()} /* 第一次有效畫出才算進場成功 */
     });
   }
 
