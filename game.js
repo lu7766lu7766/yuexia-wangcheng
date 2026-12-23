@@ -4593,12 +4593,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.clearTrail();
     const tr=this.trail=this.makeTrail();
     tr.quake=true;tr.stage=2;tr.atkSeq=this.atkSeq;
+    const stopX=this.attackBarrier(b.center.x,b.bottom-70,face,60); /* 弧線與鎚頭殘影不畫過柵欄與橋中線 */
     const oy=b.bottom-120; /* 起跳到落地共用一個圓心，弧線才不會折一下 */
     for(let i=ev.swing;i<=ev.impact;i++){
       if(i===ev.impact-1)continue;
       const at=i===ev.swing?starts[i+1]-1:starts[i],lift=this.quakeLift(at,land);
       const p=this.motionTip(m,i,b.center.x,b.bottom-lift,face,0),off=this.headOffset(m,i,face);
-      if(p)tr.pts.unshift({x:p.x,y:p.y,t:now-(land-at)*.6,ox:b.center.x,oy,face,sweep:1,floor:b.bottom,hx:off[0],hy:off[1]});
+      if(p)tr.pts.unshift({x:p.x,y:p.y,t:now-(land-at)*.6,ox:b.center.x,oy,stopX,face,sweep:1,floor:b.bottom,hx:off[0],hy:off[1]});
     }
   }
   quakeSurface(x,y){
@@ -5264,7 +5265,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const p=at(tau);
         if(!prev){
           /* 有完整蓄力格的揮擊：窗口前一刻鎚子還在背後，不能拿來當掃掠起點，否則會打到身後 */
-          const own=hit.motion?.events?.swing!==undefined&&tau<=hit.hitStart+1e-6?tau:tau-1,q=at(own);
+          const own=hit.motion?.events?.swing!==undefined?Math.max(hit.hitStart,tau-1):tau-1,q=at(own);
           prev=this.meleeShape(hit,own,q.x,q.foot).tip;
         }
         const shape=this.meleeShape(hit,tau,p.x,p.foot,prev);
@@ -5439,7 +5440,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       band(0,i=>width(i)*.44,0x9c6a36,.30,1);
       band(0,i=>width(i)*.29,0xc8924a,.34,1);
       band(0,i=>width(i)*.15,0xe8c07a,.36,1);
-      this.drawHammerHeads(tr,pts,u,arc,clipX);
+      this.drawHammerHeads(tr,pts,u,arc);
     }else{
       /* v49 扳手：短而利落的冷銀金屬殘影 */
       band(0,i=>width(i)*.46,0x94a8b4,.36,1);
@@ -5447,7 +5448,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   /* v51 沿弧線留下幾顆漸淡的鎚頭（減少動態效果時不畫），一眼看得出是鐵鎚掄過去，不是刀光。 */
-  drawHammerHeads(tr,pts,u,arc,clipX){
+  drawHammerHeads(tr,pts,u,arc){
     const spec=HAMMER_ASSETS[this.cfg.sheet],key="fx-hammer-"+this.cfg.sheet.slice(-1);
     if(!spec||this.fxReduced||!this.textures.exists(key))return;
     const total=arc.at(-1),k=FORM_BODY["人"].display/300;
@@ -5458,7 +5459,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(j<0)return;
       const p=pts[j],dx=p.x-p.ox,dy=p.y-p.oy,d=Math.hypot(dx,dy)||1;
       const x=p.x+dx/d*spec.inset,y=p.y+dy/d*spec.inset; /* 鎚頭中心在帶子上，尖端朝外 */
-      if(clipX(p,x)!==x)return; /* 不越過柵欄與橋中線 */
+      if(p.stopX!==undefined&&(p.stopX-x)*p.face<20)return; /* 連鎚頭半寬都不越過柵欄與橋中線 */
       img.setPosition(x,y).setRotation(Math.atan2(dy,dx)).setAlpha((.8-i*.14)*Math.max(0,1-u[j])).setVisible(true);
     });
   }
