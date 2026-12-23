@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "52";
+const CACHE_VERSION = CACHE_PREFIX + "53";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=52",
-  "style.css?v=52",
-  "prologue.js?v=52",
-  "lesson.js?v=52",
-  "game.js?v=52",
-  "boss.js?v=52",
-  "pwa.js?v=52",
-  "manifest.webmanifest?v=52",
-  "assets/phaser.min.js?v=52",
+  "index.html?v=53",
+  "style.css?v=53",
+  "prologue.js?v=53",
+  "lesson.js?v=53",
+  "game.js?v=53",
+  "boss.js?v=53",
+  "pwa.js?v=53",
+  "manifest.webmanifest?v=53",
+  "assets/phaser.min.js?v=53",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -85,7 +85,7 @@ const PRECACHE = [
   "assets/hd23/hero-appraiser-m-attack2.webp",
   "assets/hd50/hero-appraiser-f-jump.webp",
   "assets/hd23/hero-appraiser-f-attack2.webp",
-  "assets/hd23/form-wolf-run.webp",
+  "assets/hd53/form-wolf-low.webp",
   "assets/hd23/form-bat-fly.webp",
   "assets/hd23/form-mist-drift.webp",
   "assets/sprites2/boss-messenger.png",
@@ -208,7 +208,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=52")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=53")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
