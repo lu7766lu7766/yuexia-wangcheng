@@ -237,7 +237,7 @@ test('六角色左右向地面第一段普攻都能選到每張卡，近距與�
       await targets();
       return { presses, log, extra };
     }, job === 'builder' && gender === '男版' ? [0, -45, 45] : [0]);
-    assert.ok(result.presses >= 9, `${job}${gender} 至少九次有效命中才破盾`);
+    assert.ok(result.presses >= 7, `${job}${gender} 至少七次有效命中才破盾（第三下重擊扣得多）`);
     assert.ok(result.log.length >= 12 && result.log.every(Boolean), `${job}${gender} 每張卡左右向`);
     assert.equal(result.extra.length, 10);
     assert.ok(result.extra.every(Boolean), `${job}${gender} 送出／重排／追問卡`);

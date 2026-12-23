@@ -184,16 +184,14 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:360, stages:[[85,290,105,1.45],[95,310,100,1.6],[105,430,130,2.25]]},
+    builder: {cooldown:360, stages:[[85,290,105,1.4],[95,310,100,1.55],[105,430,130,2.5]]},
     mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,1.5]]},
-    appraiser: {cooldown:400, stages:[[120,420,320,1],[145,460,340,1.15],[185,540,380,1.6]]},
+    appraiser: {cooldown:400, stages:[[155,460,440,1.2],[175,500,460,1.35],[255,680,500,2.2]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
-  const stageCancel = { builder: [195, 210], mechanic: [140, 145], appraiser: [270, 300] }[job] || [];
-  const casterStages = key === 'hero-appraiser-m'
-    ? [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 8, shown: 8, release: 4 }]
-    : [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 6, shown: 6, release: 2 }];
+  const stageCancel = { builder: [225, 240], mechanic: [130, 135], appraiser: [310, 340] }[job] || [];
+  const casterStages = [{ count: 7, shown: 6, release: 3 }, { count: 7, shown: 6, release: 3 }, { count: 9, shown: 9, release: 4 }];
   for (const [index, stage] of trace.stages.entries()) {
     const [startup, duration, span, damage] = stages[index];
     const cancel = stageCancel[index] ?? Math.max(startup + 50, Math.round(duration * 0.62), Math.round(cooldown * 0.62));
@@ -218,7 +216,7 @@ async function checkWalkAndCombo(page, key) {
       assert.equal(stage.n, expected.count);
       assert.deepEqual(shown, Array.from({ length: expected.shown }, (_, frame) => frame));
     } else if (job === 'builder' && stage.isNew) {
-      const expected = [5, 6, 8][index];
+      const expected = [6, 7, 8][index];
       assert.equal(stage.n, [7, 7, 8][index]);
       // 排隊接段時只覆蓋單獨出招才播放的起身格。
       assert.deepEqual(shown, Array.from({ length: expected }, (_, frame) => frame));
