@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "56";
+const CACHE_VERSION = CACHE_PREFIX + "57";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=56",
-  "style.css?v=56",
-  "prologue.js?v=56",
-  "lesson.js?v=56",
-  "game.js?v=56",
-  "boss.js?v=56",
-  "pwa.js?v=56",
-  "manifest.webmanifest?v=56",
-  "assets/phaser.min.js?v=56",
+  "index.html?v=57",
+  "style.css?v=57",
+  "prologue.js?v=57",
+  "lesson.js?v=57",
+  "game.js?v=57",
+  "boss.js?v=57",
+  "pwa.js?v=57",
+  "manifest.webmanifest?v=57",
+  "assets/phaser.min.js?v=57",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -153,12 +153,12 @@ const OPTIONAL_PRECACHE = [
   "assets/hd50/hero-mechanic-f-atk1.webp",
   "assets/hd50/hero-mechanic-f-atk2.webp",
   "assets/hd50/hero-mechanic-f-atk3.webp",
-  "assets/hd55/hero-appraiser-m-atk1.webp",
-  "assets/hd55/hero-appraiser-m-atk2.webp",
-  "assets/hd55/hero-appraiser-m-atk3.webp",
-  "assets/hd55/hero-appraiser-f-atk1.webp",
-  "assets/hd55/hero-appraiser-f-atk2.webp",
-  "assets/hd55/hero-appraiser-f-atk3.webp",
+  "assets/hd57/hero-appraiser-m-atk1.webp",
+  "assets/hd57/hero-appraiser-m-atk2.webp",
+  "assets/hd57/hero-appraiser-m-atk3.webp",
+  "assets/hd57/hero-appraiser-f-atk1.webp",
+  "assets/hd57/hero-appraiser-f-atk2.webp",
+  "assets/hd57/hero-appraiser-f-atk3.webp",
   "assets/hd50/hero-appraiser-m-run.webp",
   "assets/hd49/hero-appraiser-f-run.webp"
 ];
@@ -219,7 +219,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=56")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=57")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
