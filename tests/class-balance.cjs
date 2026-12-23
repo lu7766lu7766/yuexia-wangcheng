@@ -88,7 +88,7 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
   }
 });
 
-test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝刺，先按會在喘完時接上，攻擊鍵顯示冷卻', { timeout: 120000 }, async t => {
+test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝刺，早按不會自己補打、快喘完才按會接上，攻擊鍵顯示冷卻', { timeout: 120000 }, async t => {
   for (const job of ['builder', 'mechanic', 'appraiser']) {
     const page = await open(t, job);
     const r = await page.evaluate(() => {
@@ -108,10 +108,32 @@ test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝�
       const x = s.hero.x; BattleInput.axisX = -1; for (let i = 0; i < 8; i++) step(); BattleInput.axisX = 0; out.walk = x - s.hero.x;
       while (s.time.now < end + out.rest + 100) step();
       out.idle = s.atkSeq - seq; s.attack(1); out.after = s.atkSeq - seq; out.stage = s.comboStage;
-      /* 喘息中先按：剛好在喘完那一刻接上第一段 */
-      end = third(); seq = s.atkSeq; s.attack(1); out.blocked = s.atkSeq - seq;
+      /* v58 重擊揮出中、喘息前段亂按：不記住，放手後不會自己多打一發（鍵盤與觸控鍵各走一次） */
+      s.comboRestUntil = 0; for (let i = 0; i < 70; i++) step();
+      s.attack(1); let g0 = 0; while (s.comboStage !== 2 && g0++ < 200) { s.attack(1); step(); }
+      end = s.comboStageEnd; seq = s.atkSeq;
+      for (let i = 0; s.time.now < end + out.rest - 180; i++) {
+        if (i % 6 === 0) { if (i % 12) { BattleInput.attack = true; BattleInput.attackTap = 1; } else s.attack(1); out.mashed = (out.mashed || 0) + 1; }
+        step(); BattleInput.attack = false;
+      }
+      while (s.time.now < end + out.rest + 1200) step();
+      out.ghost = s.atkSeq - seq;
+      /* 快喘完時才按：剛好在喘完那一刻接上第一段 */
+      end = third(); while (s.time.now < end + out.rest - 120) step();
+      seq = s.atkSeq; s.attack(1); out.blocked = s.atkSeq - seq;
       while (s.atkSeq === seq && s.time.now < end + 2000) step();
       out.queued = [s.lastAtk - end, s.comboStage];
+      /* 快喘完時按了攻擊、馬上變身或變回人形：不會跨形態自己補打一發 */
+      out.cross = [];
+      for (const back of [false, true]) {
+        end = third(); while (s.time.now < end + out.rest - 100) step();
+        if (back) { s.form = '蝙蝠'; s.applyFormVisual('蝙蝠'); s.lastAtk = s.time.now - (w.formCd || w.cd) + 80; s.atkBufferUntil = 0; }
+        s.attack(1); const held = s.atkBufferUntil > s.time.now; seq = s.atkSeq;
+        if (back) s.revertForm('toggle'); else { S.transformMode = 'manual'; s.mana = 100; s.transform('蝙蝠'); }
+        const form = s.form; for (let i = 0; i < 60; i++) step();
+        out.cross.push([held, form, s.atkSeq - seq]);
+        if (s.form !== '人') s.revertForm('toggle'); for (let i = 0; i < 90; i++) step();
+      }
       /* 喘息中可以用職技、可以變身攻擊 */
       third(); s.kbDash = false; s.startDash?.(1); out.dash = !!s.dash; s.clearClassActions();
       end = third(); s.applyFormVisual('蝙蝠'); s.form = '蝙蝠'; s.lastAtk = 0; seq = s.atkSeq; s.attack(1); out.form = s.atkSeq - seq; s.revertForm('teacher');
@@ -133,6 +155,8 @@ test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝�
     assert.match(r.label, /冷卻中/, m);
     assert.ok(r.walk > 5, '喘息時可以走動 ' + m);
     assert.deepEqual([r.idle, r.after, r.stage, r.blocked], [0, 1, 0, 0], m);
+    assert.ok(r.mashed >= 5 && r.ghost === 0, '沒再按就不能自己多打一發 ' + m);
+    assert.deepEqual(r.cross, [[true, '蝙蝠', 0], [true, '人', 0]], '變身前後不能自己補打 ' + m);
     assert.ok(r.queued[0] >= r.rest - 1 && r.queued[0] < r.rest + 34 && r.queued[1] === 0, m);
     assert.deepEqual([r.dash, r.form, r.first], [true, 1, 0], m);
     assert.deepEqual(r.bar, [0, 0, true], m);

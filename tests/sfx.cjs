@@ -1,0 +1,129 @@
+/* v58 音效檔：檔案品質、離線快取、對準動作的時機、各職業與命中來源、缺檔時的替代音 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/sfx58');
+const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
+
+async function open(t, job, { noFiles = false } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    return fs.existsSync(file) && !(noFiles && file.endsWith('.wav')) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.addInitScript(() => { window.offline = 0; const O = window.OfflineAudioContext; window.OfflineAudioContext = class extends O { constructor(...a) { super(...a); window.offline++; } }; });
+  await page.goto('http://localhost');
+  await page.evaluate(async job => {
+    await showSelect();
+    S.tutorialDone = true; S.calmMode = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    pickJob(job); pickGender('男版'); startGame();
+  }, job);
+  await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  await page.evaluate(() => {
+    const s = battleScene; phaserGame.loop.sleep(); s.fxHitstop = () => {};
+    let now = s.time.now;
+    const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
+    s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+    s.hero.setPosition(900, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;
+    for (let i = 0; i < 60; i++) step();
+    window.log = []; const play = window.playSfx;
+    window.playSfx = (kind, opts) => { log.push({ kind, ...opts, at: s.time.now }); return play(kind, opts); };
+    window.cb = { s, step };
+  });
+  return page;
+}
+
+function wav(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWAVE', file);
+  let at = 12, fmt, data;
+  while (at + 8 <= b.length) {
+    const id = b.toString('latin1', at, at + 4), size = b.readUInt32LE(at + 4);
+    if (id === 'fmt ') fmt = { ch: b.readUInt16LE(at + 10), rate: b.readUInt32LE(at + 12), bits: b.readUInt16LE(at + 22) };
+    if (id === 'data') data = b.subarray(at + 8, at + 8 + size);
+    at += 8 + size + size % 2;
+  }
+  return { ...fmt, x: Float32Array.from({ length: data.length / 2 }, (_, i) => data.readInt16LE(i * 2) / 32768) };
+}
+
+test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音、大小適合手機，也都放進離線快取', () => {
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), expected = [];
+  let bytes = 0;
+  for (const [name, { n }] of Object.entries(FILES)) for (let i = 1; i <= n; i++) {
+    const f = `${name}-${i}.wav`, file = path.join(DIR, f), { ch, rate, bits, x } = wav(file); expected.push(f); bytes += fs.statSync(file).size;
+    assert.ok(sw.includes(`"assets/sfx58/${f}"`), '離線快取漏了 ' + f);
+    assert.deepEqual([ch, bits], [1, 16], f); assert.ok(rate >= 32000, f);
+    const abs = x.map(Math.abs), peak = Math.max(...abs), from = abs.findIndex(v => v > peak * .3) / rate;
+    assert.ok(peak > .2 && peak <= .98, f + ' 峰值 ' + peak);
+    assert.ok(abs[0] < .02 && Math.max(...abs.slice(-32)) < .02, f + ' 頭尾要收乾淨');
+    if (/^(hit-|crit|guard|hurt|land|quake|light|cast)/.test(name)) assert.ok(from < .02, f + ' 起音太慢 ' + from);
+  }
+  assert.deepEqual(fs.readdirSync(DIR).filter(f => f.endsWith('.wav')).sort(), expected.sort());
+  assert.ok(bytes < 3e6, '總大小 ' + bytes);
+  for (const name of ['swing-hammer', 'swing-wrench', 'cast-bolt', 'hit-hammer', 'hit-wrench', 'hit-magic']) assert.ok(FILES[name].n >= 3, name + ' 連打要有多個版本');
+});
+
+test('v58 三職普攻的聲音各自不同，法師的出手聲對準法球離杖，命中聲跟著武器走', { timeout: 120000 }, async t => {
+  await Promise.all([['builder', 'hammer'], ['mechanic', 'wrench'], ['appraiser', 'magic']].map(async ([job, src]) => {
+    const page = await open(t, job);
+    const r = await page.evaluate(() => {
+      const { s, step } = cb, m = s.mobs.getChildren().find(m => m.getData('pre') === 'sk'), out = { stages: [] };
+      for (let i = 0; i < 3; i++) {
+        log.length = 0; s.comboRestUntil = 0; s.comboStage = i - 1; const at = s.time.now; s.startComboStage(i, 1);
+        const start = s.weapon().stages[i].startup;
+        for (let k = 0; k < 70; k++) step();
+        out.stages.push({ start, log: log.map(l => ({ ...l, at: l.at - at })) });
+      }
+      /* 打中 */
+      m.body.enable = true; m.setPosition(s.hero.x + 70, m.getData('baseY')).setVelocity(0, 0); m.body.updateFromGameObject();
+      m.setData({ hp: 1, maxhp: 9, home: m.x, dead: false, lockUntil: Infinity });
+      log.length = 0; s.comboRestUntil = 0; s.comboStage = -1; s.lastAtk = 0; s.attack(1); for (let k = 0; k < 60; k++) step();
+      out.hit = log.filter(l => l.kind === 'hit');
+      s.mobs.getChildren().forEach(m => { m.body.enable = false; });
+      out.cues = [0, 1, 2].map(stage => sfxCues('attack', { stage })[0][0]);
+      return out;
+    });
+    const m = job + JSON.stringify(r);
+    r.stages.forEach(({ start, log }, stage) => {
+      const press = log.filter(l => l.kind === 'attack'), cast = log.filter(l => l.kind === 'cast');
+      assert.ok(press.length === 1 && press[0].at === 0 && press[0].stage === stage, '按下立刻有聲音 ' + m);
+      assert.equal(cast.length, job === 'appraiser' ? 1 : 0, m);
+      if (cast.length) assert.ok(cast[0].at >= start - 1 && cast[0].at < start + 34 && cast[0].stage === stage, '出手聲對準法球 ' + m);
+    });
+    assert.ok(r.hit.length === 1 && r.hit[0].src === src && r.hit[0].killed === true, m);
+    assert.deepEqual(r.cues, { builder: ['swing-hammer', 'swing-hammer', 'swing-hammer'], mechanic: ['swing-wrench', 'swing-wrench', 'throw-wrench'], appraiser: ['charge', 'charge', 'charge'] }[job]);
+  }));
+});
+
+test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內建合成音，不會變成沒聲音', { timeout: 120000 }, async t => {
+  const [ok, none] = await Promise.all([open(t, 'mechanic'), open(t, 'mechanic', { noFiles: true })]);
+  const cues = await ok.evaluate(() => {
+    const names = [];
+    for (const job of ['builder', 'mechanic', 'appraiser']) for (const stage of [0, 1, 2]) for (const k of ['attack', 'cast', 'magic', 'magicStart']) names.push(...sfxCues(k, { job, stage }));
+    for (const form of ['狼', '蝙蝠', '霧']) names.push(...sfxCues('attack', { form }), ...sfxCues('jump', { form }), ...sfxCues('transform', { form }));
+    for (const src of ['hammer', 'wrench', 'magic', 'claw']) names.push(...sfxCues('hit', { src, crit: true, killed: true }));
+    names.push(...sfxCues('hit', { light: true }), ...sfxCues('hit', { guard: true }), ...sfxCues('hit', { crash: true }), ...sfxCues('transform', { revert: true }));
+    for (const k of ['hurt', 'dash', 'boom', 'jump', 'door']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
+    return names.map(c => c[0]);
+  });
+  assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
+  await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
+  assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
+  assert.ok(await ok.evaluate(() => offline) <= 1, '解碼共用一個環境，iPhone 才不會撞到數量上限');
+  const play = p => p.evaluate(async () => {
+    playSfx('reveal'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
+    return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
+  });
+  assert.deepEqual(await play(ok), Array(6).fill(true));
+  assert.equal(await none.evaluate(() => AudioSfx.loaded('swing-wrench')), 0);
+  assert.deepEqual(await play(none), Array(6).fill(true));
+});

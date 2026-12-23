@@ -266,7 +266,7 @@ class BossFight{
     }
     s.floatText(...this.textAt(120),amount>0?"護盾 -"+amount:"護盾撐住了！先看清招式",
       amount>0?"#9fe0ff":"#fff2c4",amount>0?28:22);
-    s.hurtFlash(b,120);playSfx("hit",{crit});
+    s.hurtFlash(b,120);playSfx("hit",{crit,src:s.hitSource(impact),stage:s.meleeStage||0});
     if(this.shield<=0)this.shatter();
     this.render();
   }
