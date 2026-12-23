@@ -893,7 +893,7 @@ function renderRelicPanel(){
 function toggleTransformMode(){
  S.transformMode=S.transformMode==="manual"?"auto":"manual";save();renderRelicPanel();updateSkillUI();
  if(battleScene&&battleScene.autoForm&&S.transformMode==="manual")battleScene.autoForm=null;
- setMsg(S.transformMode==="manual"?"已切換手動形態模式（老師示範）：同鍵再按變回人形。":"已切回一鍵自動化：點按自動衝／升／穿並變回人形。");}
+ setMsg(S.transformMode==="manual"?"已切換手動形態模式（老師示範）：同鍵再按變回人形。":"已切回一鍵自動化：點一下自動衝／升／穿並變回人形，按住狼鍵一直衝到魔力用完。");}
 function teacherRelic(key,act){
  if(!S.relicOverride)S.relicOverride={wolf:null,mist:null,bat:null};
  S.relicOverride[key]=act==="grant"?true:act==="revoke"?false:null;
@@ -1865,7 +1865,7 @@ function renderKeyHints(){
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
-  kbd("door")+' 進門　'+kbd("wolf")+' 狼衝　'+kbd("bat")+' 蝠升　'+kbd("mist")+' 霧穿（點按自動變回；老師面板可切手動）<br>'+
+  kbd("door")+' 進門　'+kbd("wolf")+' 狼衝　'+kbd("bat")+' 蝠升　'+kbd("mist")+' 霧穿（點一下自動變回，按住狼鍵一直衝；老師面板可切手動）<br>'+
   '<span class="small">按鍵可在右上角「設定」自行更換。</span>';
  const foot=document.querySelector(".title-foot");
  if(foot){const door=KeyInput.first("door");
