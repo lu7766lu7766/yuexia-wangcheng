@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "55";
+const CACHE_VERSION = CACHE_PREFIX + "56";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=55",
-  "style.css?v=55",
-  "prologue.js?v=55",
-  "lesson.js?v=55",
-  "game.js?v=55",
-  "boss.js?v=55",
-  "pwa.js?v=55",
-  "manifest.webmanifest?v=55",
-  "assets/phaser.min.js?v=55",
+  "index.html?v=56",
+  "style.css?v=56",
+  "prologue.js?v=56",
+  "lesson.js?v=56",
+  "game.js?v=56",
+  "boss.js?v=56",
+  "pwa.js?v=56",
+  "manifest.webmanifest?v=56",
+  "assets/phaser.min.js?v=56",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -163,20 +163,31 @@ const OPTIONAL_PRECACHE = [
   "assets/hd49/hero-appraiser-f-run.webp"
 ];
 
+/* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
+async function addAll(cache, urls) {
+  const results = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (next < urls.length) {
+      const i = next++;
+      [results[i]] = await Promise.allSettled([cache.add(new Request(urls[i], { cache: "reload" }))]);
+    }
+  }));
+  return results;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 新版全部寫入成功後才接管，失敗時僅刪除此版本。
-    const results = await Promise.allSettled(PRECACHE.map(url =>
-      cache.add(new Request(url, { cache: "reload" }))
-    ));
+    const results = await addAll(cache, PRECACHE);
     const failure = results.find(result => result.status === "rejected");
     if (failure) {
       await caches.delete(CORE_CACHE);
       throw failure.reason;
     }
     // 聚氣有內建替代姿勢，缺圖時仍可安裝這一版。
-    await Promise.allSettled(OPTIONAL_PRECACHE.map(url=>cache.add(new Request(url,{cache:"reload"}))));
+    await addAll(cache, OPTIONAL_PRECACHE);
     await self.skipWaiting();
   })());
 });
@@ -208,7 +219,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=55")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=56")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

@@ -210,9 +210,11 @@ test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續�
   await page.evaluate(() => { backToTitle(); continueGame(); });
   await page.waitForFunction(() => battleActive && !phaserGame.scene.isPaused('Explore') && !sessionStorage.getItem('wangcheng-booting'));
 
-  /* 繪圖環境遺失時給提示，不是只剩黑畫面 */
-  await page.evaluate(() => phaserGame.renderer.gl.getExtension('WEBGL_lose_context').loseContext());
-  await page.waitForFunction(() => document.getElementById('tutorialMsg').textContent.includes('請重新整理'));
+  /* v56 繪圖環境遺失時自動重建並回到遊戲，不留下 booting */
+  await page.evaluate(() => { window.lostGame = phaserGame; phaserGame.renderer.gl.getExtension('WEBGL_lose_context').loseContext(); });
+  await page.waitForFunction(() => phaserGame && phaserGame !== window.lostGame && !gameLost());
+  await page.waitForFunction(inGame);
+  await page.waitForFunction(() => !sessionStorage.getItem('wangcheng-booting'));
   assert.deepEqual(errors, []);
 });
 
