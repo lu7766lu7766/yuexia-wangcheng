@@ -144,7 +144,7 @@ test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% �
   const budget = {
     builder: { atk1: 290, atk2: 310, atk3: 400 },
     mechanic: { atk1: 240, atk2: 250, atk3: 480 },
-    appraiser: { atk1: 420, atk2: 460, atk3: 540 },
+    appraiser: { atk1: 460, atk2: 500, atk3: 680 },
   };
   for (const [job, limits] of Object.entries(budget)) {
     for (const g of ['m', 'f']) {

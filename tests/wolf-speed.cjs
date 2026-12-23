@@ -45,7 +45,7 @@ async function open(t, job = 'builder', level = 1) {
   return page;
 }
 
-test('v54 按住越衝越快，0.8 秒到原速 10 倍；各職業與等級、各種幀率走的距離一致；鏡頭一直看得到狼', { timeout: 90000 }, async t => {
+test('v54 按住越衝越快，0.92 秒到原速 10 倍，助跑比 v54 略長；各職業與等級、各種幀率走的距離一致；鏡頭一直看得到狼', { timeout: 90000 }, async t => {
   for (const [job, base, level] of [['builder', 480, 1], ['mechanic', 640, 1], ['appraiser', 560, 1], ['mechanic', 784, 3]]) {
     const page = await open(t, job, level);
     const r = await page.evaluate(() => {
@@ -59,7 +59,7 @@ test('v54 按住越衝越快，0.8 秒到原速 10 倍；各職業與等級、�
       out.width = s.cameras.main.width;
       for (const dt of [1000 / 144, 1000 / 60, 1000 / 20, 100]) {
         place(100); BattleInput.wolf = true; s.transform('狼');
-        const t0 = s.time.now; while (s.time.now - t0 < 800) step(dt);
+        const t0 = s.time.now; while (s.time.now - t0 < 920) step(dt);
         out.at[Math.round(dt)] = [s.time.now - t0, s.hero.x];
       }
       return out;
@@ -71,8 +71,10 @@ test('v54 按住越衝越快，0.8 秒到原速 10 倍；各職業與等級、�
     assert.ok(rising.every((v, i) => !i || v > rising[i - 1]), '要一路變快 ' + m);
     assert.ok(r.off.every(x => x > 40 && x < r.width - 40), '狼不能衝出畫面 ' + m);
     /* 同一時間點推算回來的位置相同（急速段每毫秒走 base/100） */
-    const ref = Object.values(r.at).map(([ms, x]) => x - (ms - 800) * base / 100);
+    const ref = Object.values(r.at).map(([ms, x]) => x - (ms - 920) * base / 100);
     assert.ok(Math.max(...ref) - Math.min(...ref) < 4, '距離不能隨幀率改變 ' + JSON.stringify(r.at));
+    /* v54 助跑 3.2 倍原速（0.8 秒）；現在約 3.7 倍，只多一點點 */
+    const runup = (ref[0] - 100) / base; assert.ok(runup > 3.5 && runup < 3.9, runup + m);
     await page.close();
   }
 });
@@ -116,21 +118,20 @@ test('v54 高速撞到鐵柵欄與場地盡頭會彈回來，不穿牆、不掉�
   assert.deepEqual([r.slow, r.push, r.form], [false, false, '人']);
 });
 
-test('v54 高速撞到 Boss 會造成傷害並彈回來，不會穿過去', { timeout: 60000 }, async t => {
+test('v54 急速撞到 Boss 會造成傷害並彈回來，不會穿過去', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const { s, step, place } = ws, out = [];
     s.tweens.killTweensOf(s.boss);
     for (const dt of [1000 / 60, 100]) for (const face of [1, -1]) {
       s.boss.body.enable = true; s.boss.setData({ hp: 500, dead: false, ramUntil: 0 });
-      s.boss.setPosition(2000, 370).setVelocity(0, 0); s.boss.body.updateFromGameObject();
-      place(2000 - face * 1100, face); s.boss.setPosition(2000, 370); s.boss.body.updateFromGameObject();
+      const bx = face > 0 ? 2100 : 1400; place(face > 0 ? 150 : 3350, face); s.boss.setPosition(bx, 370); s.boss.body.updateFromGameObject();
       BattleInput.wolf = true; s.transform('狼');
       let hit = null, through = false;
-      for (let t = 0; t < 1300; t += dt) {
-        s.boss.setPosition(2000, 370).setVelocity(0, 0); step(dt);
+      for (let t = 0; t < 1500; t += dt) {
+        s.boss.setPosition(bx, 370).setVelocity(0, 0); step(dt);
         if (s.autoForm?.bounce && hit === null) { hit = s.autoForm.bounce.x; BattleInput.wolf = false; }
-        through ||= (s.hero.x - 2000) * face > 0;
+        through ||= (s.hero.x - bx) * face > 0;
       }
       out.push({ dt: Math.round(dt), face, hit, through, dealt: 500 - s.boss.getData('hp') });
     }
@@ -146,25 +147,25 @@ test('v54 急速衝過小怪：撞傷並直接穿過，不會彈回', { timeout:
     const all = s.mobs.getChildren().slice(), kinds = [...new Set(all.map(m => m.getData('pre')))];
     for (const pre of kinds) for (const dt of [1000 / 60, 100]) {
       const m = all.find(m => m.getData('pre') === pre);
-      place(300); m.body.enable = true; m.setPosition(2300, m.getData('baseY')); m.body.updateFromGameObject();
-      m.setData({ hp: 500, maxhp: 500, home: 2300, lastAtk: 0, lockUntil: s.time.now + 5000, ramUntil: 0 });
+      place(300); m.body.enable = true; m.setPosition(2700, m.getData('baseY')); m.body.updateFromGameObject();
+      m.setData({ hp: 500, maxhp: 500, home: 2700, lastAtk: 0, lockUntil: s.time.now + 5000, ramUntil: 0 });
       BattleInput.wolf = true; s.transform('狼');
       let bounced = false, v = 0;
-      while (s.hero.x < 2600 && s.form === '狼') { step(dt); bounced ||= !!s.autoForm?.bounce; v = s.autoForm?.v / s.autoForm?.top; }
+      while (s.hero.x < 3000 && s.form === '狼') { step(dt); bounced ||= !!s.autoForm?.bounce; v = s.autoForm?.v / s.autoForm?.top; }
       out.push({ pre, dt: Math.round(dt), x: s.hero.x, bounced, v, dealt: 500 - m.getData('hp') });
       m.body.enable = false;
     }
     return out;
   });
   assert.equal(r.length, 8);
-  for (const o of r) assert.ok(o.x >= 2600 && !o.bounced && o.v > .95 && o.dealt === 12, JSON.stringify(o));
+  for (const o of r) assert.ok(o.x >= 3000 && !o.bounced && o.v > .95 && o.dealt === 12, JSON.stringify(o));
 });
 
 test('v54 衝刺、煞車、彈回途中暫停或卡住數秒，回來不會瞬移；換場景鏡頭狀態歸零', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const { s, step, place, jump } = ws, out = [];
-    for (const [name, x, frames, keep] of [['起步', 300, 5, true], ['急速', 300, 55, true], ['急速後放開', 300, 55, false], ['斷橋上', 3540, 12, false], ['彈回中', 1300, 66, true]]) {
+    for (const [name, x, frames, keep] of [['起步', 300, 5, true], ['急速', 300, 58, true], ['急速後放開', 300, 58, false], ['斷橋上', 3540, 12, false], ['彈回中', 1300, 66, true]]) {
       place(x); BattleInput.wolf = true; s.transform('狼');
       for (let i = 0; i < frames; i++) step();
       const from = s.hero.x, bounce = !!s.autoForm.bounce, gap = s.overBridgeGap(from), v = s.autoForm.v;

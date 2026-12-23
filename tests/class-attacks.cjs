@@ -23,7 +23,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
     assert.match(await page.locator('#jobs .job').nth(1).textContent(), /機關雙扳手/);
 
     for (const [job, reach, kinds] of [
-      ['appraiser', 330, ['orb', 'orb2', 'orb3']],
+      ['appraiser', 470, ['orb', 'orb2', 'orb3']],
     ]) {
       await t.test(job, async () => {
         await page.waitForFunction(() => !enteringExplore);
@@ -98,6 +98,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
             s.comboQueued = false;
             s.atkBufferUntil = 0;
             s.lastAtk = -Infinity;
+            s.comboRestUntil = 0;
             s.hurtUntil = 0;
             s.hero.setPosition(heroX, heroY).setVelocity(0, 0);
             s.syncHeroBody();
@@ -640,7 +641,7 @@ test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限�
   for (const [name, [armed, cleared]] of Object.entries(result.interrupts)) {
     assert.ok(armed && cleared, name + ' ' + JSON.stringify(result.interrupts));
   }
-  assert.deepEqual(result.cancel, [140, 145]);
+  assert.deepEqual(result.cancel, [130, 135]);
   assert.deepEqual(errors, []);
 });
 
@@ -1352,7 +1353,7 @@ test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一�
     await page.close();
     assert.ok(r.normal.hit && r.normal.stage === 1, job + ' 逐幀對照組 ' + JSON.stringify(r.normal));
     assert.ok(r.big.hit && r.big.stage === 1, job + ' 長幀也要先打到第一段再接第二段 ' + JSON.stringify(r.big));
-    if (job === 'mechanic') assert.deepEqual(r.cancel, [140, 145]);
+    if (job === 'mechanic') assert.deepEqual(r.cancel, [130, 135]);
     assert.equal(r.moving, 0, 'v44：戰士與盜賊普攻都原地不前踏 ' + job); /* v44：戰士原本 moving>60，依使用者回饋改為原地 */
     assert.ok(r.drift < 1, job + ' 暫停恢復後不再滑動 ' + r.drift);
     assert.deepEqual(errors, []);
@@ -1431,7 +1432,7 @@ test('長幀預輸入時前段補畫至少上一次畫面才清除；扳手不�
     let now = s.time.now;
     const step = (dt = 8) => phaserGame.step(now += dt, dt);
     const reset = (x, face) => {
-      s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.lastAtk = -Infinity; s.atkPoseUntil = 0;
+      s.clearAttacks(); s.comboStage = -1; s.comboQueued = false; s.lastAtk = -Infinity; s.comboRestUntil = 0; s.atkPoseUntil = 0;
       s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = face;
     };
     reset(600, 1);

@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd(?:4[2459]|5[01])\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd(?:4[2459]|5[015])\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -143,7 +143,7 @@ test('法師新圖 404 時，男女各段用 hd23 舊圖和原法球起點', { t
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
-    const paths = [1, 2, 3].map(n => `assets/hd49/hero-appraiser-${suffix}-atk${n}.webp`);
+    const paths = [1, 2, 3].map(n => `assets/hd55/hero-appraiser-${suffix}-atk${n}.webp`);
     const { page, errors } = await open(browser, 'appraiser', gender, null, paths);
     const poses = await page.evaluate(() => {
       const s = battleScene;

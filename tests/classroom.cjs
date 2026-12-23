@@ -274,7 +274,7 @@ test('只有本堂起點的存檔只計入今天的紀錄，保留早期版本�
   assert.deepEqual(await p.evaluate(()=>[classState(S.cls).lessonFrom,participation().points.get(5)]),[0,5]);
 });
 
-test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台', async t => {
+test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）、撞柵停下，接霧與蝠可抵達高台', async t => {
   const p = await classroom(t);
   await p.evaluate(() => { S.tutorialDone=true;startGame() });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
@@ -286,12 +286,12 @@ test('一鍵狼低幀掃過怪物、撞柵停下，接霧與蝠可抵達高台',
     const before=m.getData('hp');
     s.transform('狼');
     s.update(s.autoForm.until+1,500);
-    const delta=before-m.getData('hp');
+    const delta=[before-m.getData('hp'),s.maxhp-s.hp,s.form];
     s.transformCdUntilByForm['狼']=0;
     teleportHero(3850,'');s.transform('狼');s.update(s.autoForm.until+1,500);
-    return [delta,s.hero.x<DEMO.fenceX-38];
+    return [...delta,s.hero.x<DEMO.fenceX-38];
   });
-  assert.deepEqual(ram,[12,true]);
+  assert.deepEqual(ram,[0,8,'人',true]);
   await p.evaluate(() => {
     toggleCalm();teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
   });

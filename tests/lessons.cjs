@@ -348,7 +348,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
     mob.setData('hpUntil', origUntil);
     s.update(s.time.now, 16);
     // 測試狼 Lv1 衝撞受知識光環 +25% 加成（12 -> 15）
-    s.form = '狼'; s.autoForm = { face: 1 };
+    s.form = '狼'; s.autoForm = { face: 1, rush: true };
     const beforeHp = mob.getData('hp');
     mob.setData('ramUntil', 0);
     s.hero.setPosition(mob.x - 10, mob.body.center.y);

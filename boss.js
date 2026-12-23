@@ -5,7 +5,7 @@
 /* stopLeft／stopRight 是衝撞停點與信使活動範圍（內縮到 740×360 的觸控鍵之外）；bandPad 讓紅光帶蓋到身體外緣。 */
 const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:920,bandPad:60,answerX:960,
   platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
-const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,shieldIcd:380,opening:800,minRun:160,
+const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,heavyCap:5,shieldIcd:380,opening:800,minRun:160,
   letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,
   /* 投信隔一發改成貼地飛的紅色急件：腳踩地面打不掉，跳起來（或站上浮台）就躲得掉，空中揮擊也能打破。 */
   lowWind:750,lowSpeed:315,lowHeight:18,lowCore:12,slamReach:170,
@@ -250,7 +250,8 @@ class BossFight{
       s.fxSpark(b.x-face*34,b.y-20,.6,0x9fd8ff);return;
     }
     this.lastShieldHit=now;
-    const cap=this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap;
+    /* 第三下重擊（含瞬殺）單次上限再加 heavyCap：喘息換來的破盾力 */
+    const cap=(this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(this.s.meleeStage===2?BOSS_RULE.heavyCap:0);
     const floor=this.seen.size<2?1:0;
     const amount=Math.min(cap,dmg,this.shield-floor);
     this.shield-=amount;
