@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="51";
+const GAME_VERSION="52";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -25,12 +25,13 @@ function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
 
 /* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
    狼=疾行獸印（序章Boss後/完成任2房）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
-   取消4秒到期，只耗魔：狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
+   一鍵狼：點一下衝 0.45 秒（不耗魔），按住就一直衝、每秒耗 drain 魔力，放開或魔力用完才變回。
+   取消4秒到期，只耗魔：手動狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
 const RELICS={
  wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或完成任 2 房",tiers:[
-  {entry:0,regen:15,speedMul:2.0,ramDmg:8,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞8"},
-  {entry:0,regen:15,speedMul:2.2,ramDmg:14,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞14"},
-  {entry:0,regen:18,speedMul:2.45,ramDmg:22,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞22、回復18/s"}]},
+  {entry:0,regen:15,drain:30,speedMul:2.0,ramDmg:8,ramKnock:180,ramCd:700,desc:"衝速×2.0、衝撞8、按住耗魔30/s"},
+  {entry:0,regen:15,drain:26,speedMul:2.2,ramDmg:14,ramKnock:260,ramCd:550,desc:"衝速×2.2、衝撞14、按住耗魔26/s"},
+  {entry:0,regen:18,drain:22,speedMul:2.45,ramDmg:22,ramKnock:360,ramCd:420,desc:"衝速×2.45、衝撞22、按住耗魔22/s"}]},
  mist:{form:"霧",name:"透明薄紗",unlockDesc:"後續章節解鎖（老師面板可補發試玩）",tiers:[
   {entry:15,drain:15,speedMul:1.1,takenMul:.5,desc:"進場15、耗魔15/s、受傷減半"},
   {entry:12,drain:11,speedMul:1.18,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
@@ -99,7 +100,7 @@ function checkRelicUnlocks(announce){
   if(relicUnlocked("wolf"))newly.push("wolf");}
  if(newly.length&&announce){
   playSfx("reveal");
-  setMsg("遺物解鎖：疾行獸印！按 "+KeyInput.first("wolf")+"／狼鍵一鍵衝刺，自動變回人形。");
+  setMsg("遺物解鎖：疾行獸印！按 "+KeyInput.first("wolf")+"／狼鍵點一下衝刺，按住就一直衝到魔力用完。");
   if(battleScene&&battleScene.floatText&&battleScene.hero)
    battleScene.floatText(battleScene.hero.x,battleScene.hero.y-120,"遺物解鎖：疾行獸印","#f3d27a",30);}
  if(newly.length){save();renderRelicPanel();updateSkillUI()}
@@ -878,7 +879,7 @@ function renderRelicPanel(){
    </p></div>`}).join("");
  el.innerHTML=`<p class="relic-head"><b>變身模式：${S.transformMode==="manual"?"手動形態（示範）":"一鍵自動化"}</b>
   <button onclick="toggleTransformMode()">${S.transformMode==="manual"?"切回一鍵自動化":"切換手動形態（老師示範）"}</button></p>
-  <p class="small">一鍵自動化（預設）：點按狼衝0.45秒／蝠升0.7秒／霧穿0.55秒，自動變回人形。手動形態保留同鍵開關與自由操控，供老師示範。</p>
+  <p class="small">一鍵自動化（預設）：點一下狼衝0.45秒／蝠升0.7秒／霧穿0.55秒，自動變回人形；按住狼鍵會一直衝，直到放開或魔力用完。手動形態保留同鍵開關與自由操控，供老師示範。</p>
   <p class="relic-head"><b>${htmlText(S.cls)} 班</b>・月光碎片 <b>${S.moonShards||0}</b> 枚
   <button onclick="teacherShards(1)">碎片 +1</button>
   <button onclick="teacherShards(3)">碎片 +3</button>
@@ -956,7 +957,7 @@ function updateSkillUI(){
   const label=active?"變身中":state==="locked"?"🔒未解鎖":state==="cooldown"?Math.ceil(cdLeft/1000)+"秒冷卻":
    state==="nomana"?"MP不足":borrow?"借用試變":(st.entry?"MP"+st.entry:"可用");
   if(badge&&badge.textContent!==label)badge.textContent=label;
-  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"?"，變身中，再按變回人形":"，變身中，自動變回人形"):"，"+label);
+  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"?"，變身中，再按變回人形":form==="狼"?"，變身中，按住持續衝刺，放開變回人形":"，變身中，自動變回人形"):"，"+label);
   if(btn.getAttribute("aria-label")!==al)btn.setAttribute("aria-label",al);
  });
  if(lockChanged)dispatchEvent(new Event("touch-layout-refresh"));
@@ -1348,7 +1349,7 @@ if(params.get("mode")==="student"){
    背景 assets/hd12 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
    任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
 const resetTouchControls=[];
-const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, axisX: 0, axisY: 0, joyActive: false,
+const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, wolf: false, axisX: 0, axisY: 0, joyActive: false,
   jumpTap: false, attackTap: false, dashTap: false, magicTap: false }; /* 職技在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(clearScene=true){
  for(const reset of resetTouchControls)reset();
@@ -1358,7 +1359,7 @@ function resetBattleInput(clearScene=true){
   battleScene.atkBufferUntil=0;battleScene.comboQueued=false; /* 暫停、失焦後不自動打出先前排隊的攻擊 */
   battleScene.clearClassActions();battleScene.clearQuake();
  }
- BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=BattleInput.magic=false;
+ BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=BattleInput.magic=BattleInput.wolf=false;
  BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=BattleInput.magicTap=false;
  BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
 let phaserGame = null, battleScene = null, battleActive = false;
@@ -1720,10 +1721,10 @@ document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   skillDown.set(btn,e=>{
     e.preventDefault();if(!keyGameActive())return;pointers.add(e.pointerId);
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
-    btn.classList.add("pressed");transform(btn.dataset.form);});
+    btn.classList.add("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=true;transform(btn.dataset.form);});
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,e=>{
     e.preventDefault();if(!pointers.delete(e.pointerId))return;
-    if(!pointers.size)btn.classList.remove("pressed");
+    if(!pointers.size){btn.classList.remove("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=false}
     if(btn.blur)btn.blur();}));
   btn.addEventListener("click",e=>{if(e.detail===0)transform(btn.dataset.form)});
   btn.addEventListener("contextmenu",e=>e.preventDefault());
@@ -4330,8 +4331,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboStage=-1;this.comboQueued=false;this.clearClassActions();this.clearAttacks();this.jumpPhase=null;
     this.form=f;this.formUntil=0;
     const auto=S.transformMode!=="manual";
-    this.autoForm=auto?{form:f,start:now,until:now+AUTO_FORM_MS[f],face:this.face,startX:this.hero.x,startY:this.hero.y}:null;
+    this.autoForm=auto?{form:f,start:now,until:now+AUTO_FORM_MS[f],face:this.face,startX:this.hero.x,startY:this.hero.y,hold:f==="狼"}:null;
     this.applyFormVisual(f);
+    /* 狼的身體比人寬：貼著柵欄變身會卡進柵欄，先退回自己那一側，才不會被推到對面 */
+    if(f==="狼"){
+      const x=this.fenceClamp(this.hero.x,this.hero.x,this.hero.y);
+      if(x!==this.hero.x){this.hero.setPosition(x,this.hero.y);this.syncHeroBody()}
+    }
     if(this.autoForm){this.autoForm.startX=this.hero.x;this.autoForm.startY=this.hero.y} /* v27 衝刺起點以貼地後位置為準 */
     if(f==="狼")this.hero.setVelocityX(this.face*Math.max(Math.abs(this.hero.body.velocity.x),
       this.cfg.stats.speed*80*st.speedMul*.85)); /* 狼高速衝起步 */
@@ -4342,11 +4348,55 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(f==="蝙蝠"&&this.hero.x>=DEMO.x&&this.hero.x<DEMO.bridgeGap[1]){
       setMsg("蝠飛過橋時，"+(isDesktop()?"按住 "+KeyInput.first("right"):"推搖桿往右")+"，到對岸落地再放開。");
     }else setMsg(auto?("一鍵變身："+f+"（"+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
-      (f==="狼"?"衝刺0.45秒":f==="蝙蝠"?"升空0.7秒":"穿牆0.55秒")+"，自動變回人形。")
+      (f==="狼"?"按住不放會一直衝，直到魔力用完":f==="蝙蝠"?"升空0.7秒":"穿牆0.55秒")+(f==="狼"?"。":"，自動變回人形。"))
       :("手動變身："+f+"（"+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
       (f==="狼"?"高速衝撞，魔力回復中":f==="蝙蝠"?"關重力直接控速，上升耗魔較多":"穿牆、受傷減輕，持續耗魔")+
       "；同鍵再按變回人形。"),true);
     updateSkillUI();this.drawHud();
+  }
+  /* 狼在柵欄高度內：從哪一側來就停在哪一側（fromX＝這一步之前的位置） */
+  fenceClamp(fromX,x,bottom){
+    const fence=this.fenceZone.body;
+    if(this.mode==="boss"||bottom<=fence.top)return x;
+    const side=fromX<fence.center.x?-1:1,edge=fence.center.x+side*(fence.halfWidth+FORM_BODY["狼"].w/2);
+    return side<0?Math.min(x,edge):Math.max(x,edge);
+  }
+  wolfHeld(){return KeyInput.isDown("wolf")||BattleInput.wolf}
+  overBridgeGap(x){return this.mode!=="boss"&&x>DEMO.bridgeGap[0]-8&&x<DEMO.bridgeGap[1]+8}
+  /* 一鍵狼衝：前 0.45 秒是起步爆發（點一下就這樣，不耗魔）；按住則接著等速奔跑、持續耗魔，可反推轉向。
+     放開、魔力用完、撞到柵欄或邊界就結束；人在斷橋上方時先衝到對岸再結束，不會半路掉下去。 */
+  stepWolfDash(af,time,speed){
+    const last=af.last??af.start,dt=Math.max(0,time-last)/1000,fence=this.fenceZone.body;
+    af.last=time;
+    if(af.hold&&!this.wolfHeld())af.hold=false;
+    const over=time>=af.until,axis=this.moveAxis(),running=af.hold&&this.mana>0;
+    if(over&&running&&Math.abs(axis)>.3)af.face=Math.sign(axis);
+    const ease=t=>1-(1-Phaser.Math.Clamp((t-af.start)/(af.until-af.start),0,1))**2;
+    let step=280*(ease(time)-ease(last));
+    if(running||over&&this.overBridgeGap(this.hero.x))step=Math.max(step,speed*dt);
+    const from=this.hero.x,want=from+af.face*step;
+    let y=this.hero.y;
+    const fenced=this.fenceClamp(from,want,y),x=Phaser.Math.Clamp(fenced,36,this.worldW-36);
+    if(over){ /* 起步爆發維持高度；之後離開平台就會落下，斷橋上方照樣踏得過去 */
+      let floor=GROUND_Y;
+      for(const p of this.ledges)if(y<=p.top+2&&x>=p.x1-20&&x<=p.x2+20)floor=Math.min(floor,p.top);
+      if(this.mode!=="boss"&&y<=fence.top+2&&Math.abs(x-fence.center.x)<fence.halfWidth+FORM_BODY["狼"].w/2)floor=Math.min(floor,fence.top);
+      if(y<floor){af.vy=Math.min(900,(af.vy||0)+1720*dt);y=Math.min(floor,y+af.vy*dt)}
+      if(y>=floor)af.vy=0;
+    }
+    this.hero.setPosition(x,y);
+    if(x!==want&&(over||af.hold)){
+      if(fenced!==want&&!af.told){af.told=true;setMsg("鐵柵欄擋住了狼：用霧穿過去，或用蝠飛越。")}
+    }
+    if(over&&running&&!this.fxReduced&&time-(af.fxAt||0)>75){
+      af.fxAt=time;this.fxGhost(.3,200);
+      if(y>=GROUND_Y-2)this.fxDust(x-af.face*30,y+3,1.05,.5);
+    }
+    if(!over)return false;
+    if(x!==want)return true;
+    if(running||this.overBridgeGap(x))return false;
+    if(af.hold)setMsg("魔力用完，狼衝結束。人形每秒回復 8 魔力。");
+    return true;
   }
   /* v23 變回人形：煙霧粒子；魔力耗盡冷卻3秒、手動切回0.8秒、死亡/老師收回不冷卻 */
   revertForm(reason) {
@@ -4363,7 +4413,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 霧在柵欄內變回：推到最近一側，不卡牆 */
     const fx=DEMO.fenceX;
     if(Math.abs(this.hero.x-fx)<44&&this.hero.body.bottom>GROUND_Y-DEMO.fenceH){
-      const side=autoDone?autoDone.face:(this.hero.x<fx?-1:1); /* 自動穿牆落在前方，不退回 */
+      const side=autoDone&&autoDone.form!=="狼"?autoDone.face:(this.hero.x<fx?-1:1); /* 自動穿牆落在前方，不退回 */
       this.hero.setPosition(fx+side*46,this.hero.y);
       this.syncHeroBody();}
     const cdForm=autoDone?autoDone.form:prevForm;
@@ -6267,13 +6317,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const ease=1-(1-pr)**2,fromX=this.hero.x;
       this.face=af.face;
       if(af.form==="狼"){
-        let x=af.startX+af.face*280*ease;
-        // 自動移動也要守住柵欄，不讓低幀率下的狼穿牆。
-        if(af.startY>GROUND_Y-DEMO.fenceH&&(DEMO.fenceX-af.startX)*af.face>0){
-          const stop=DEMO.fenceX-af.face*(18+FORM_BODY["狼"].w/2);
-          x=af.face>0?Math.min(x,Math.max(af.startX,stop)):Math.max(x,Math.min(af.startX,stop));
-        }
-        this.hero.setPosition(x,af.startY);
+        af.done=this.stepWolfDash(af,time,speed);this.face=af.face;
       }else if(af.form==="蝙蝠"){
         // 最高點受遺物限制，收勢仍高於 260px 台面，讓物理系統接手落地。
         const lift=Math.max(0,af.startY-(GROUND_Y-fst.cap));
@@ -6287,7 +6331,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
       this.hero.setVelocity(0,0);this.syncHeroBody();
       if(af.form==="狼")this.wolfRamCheck(time,fromX);
-      if(pr>=1)this.revertForm("auto");
+      if(af.form==="狼"?af.done:pr>=1)this.revertForm("auto");
       else this.playFormAnim();
     }
     if (!this.autoForm && this.form === "蝙蝠") {
@@ -6436,7 +6480,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     /* v23 魔力結算：人+8/s、狼+15/s、蝠上升/滑翔分開扣、霧持續扣；耗盡變回人形 */
     const charge=this.dash?.hold==="charge"&&this.holdActive(time)?this.dash.skill.rate:0;
-    const manaRate=this.autoForm?0:V23Logic.manaRate(this.form,fst,this.batRising)+charge;
+    const af=this.autoForm,wolfDrain=af?.form==="狼"&&af.hold&&time>=af.until?-fst.drain:0; /* 狼衝起步不耗魔，按住續衝才耗 */
+    const manaRate=af?wolfDrain:V23Logic.manaRate(this.form,fst,this.batRising)+charge;
     const manaBefore=this.mana;
     this.mana=Math.max(0,Math.min(100,this.mana+manaRate*Math.min(delta||16,250)/1000));
     if(charge)this.updateChargeText(this.dash,time,this.mana-manaBefore);
