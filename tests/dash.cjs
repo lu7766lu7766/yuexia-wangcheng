@@ -743,7 +743,8 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
       s.startMagic(-1);
       const second=s.cast;
       s.hurtHero(1,h.x+70);
-      result.cancelled=!!second&&!s.cast&&!s.attacks.length;
+      /* v60 施放中挨打照樣扣血，招式不中斷、人不被打退 */
+      result.kept=!!second&&s.cast===second&&s.hp<s.maxhp&&b.velocity.x===0&&b.velocity.y===0;
       return result;
     }, {cost,kind});
     assert.ok(spell.low[0]);
@@ -756,7 +757,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
     assert.equal(spell.count,hits);
     assert.ok(spell.hp < 1000 && spell.landed && spell.finished && spell.refill);
     assert.ok(Math.abs(spell.cd-cooldown)<.001);
-    assert.ok(spell.cooling && spell.cancelled);
+    assert.ok(spell.cooling && spell.kept);
   });
 }
 
@@ -1369,7 +1370,7 @@ test('爆衝按住只衝一次，動作尾端再按可接下一次', {timeout:90
   },startAt));
 });
 
-test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受擊中斷規則', {timeout:90000}, async t=>{
+test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受擊不中斷', {timeout:90000}, async t=>{
   const p=await game(t,false,'builder');
   const r=await p.evaluate(()=>{
     const {s,place,frame}=driver;
@@ -1406,14 +1407,14 @@ test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受�
     while(s.cast&&s.time.now<end+400)frame(16);
     for(let i=0;i<20&&!(s.comboStage>=0||s.attacks.some(a=>a.melee));i++)frame(16);
     out.after={atk:s.comboStage>=0||s.attacks.length>0,castDone:!s.cast};
-    /* 3. 落地前受擊：整招取消、不傷敵 */
+    /* 3. v60 落地前受擊：扣血但招式照樣砸下去、照常結算 */
     arm();
     s.startMagic(1);
     frame(s.cast.startup-80);
     s.hurtHero(8,s.hero.x+40);
-    const hp0=mobs[0].getData('hp');
+    const hp0=mobs[0].getData('hp'),kept=!!s.cast;
     frame(300);frame(300);
-    out.cancel={castGone:!s.cast,noQuake:!s.quake,hp:mobs[0].getData('hp')===hp0&&hp0===1000,paused:!!s.quakeFreeze};
+    out.armored={kept,hp:hp0===1000&&mobs[0].getData('hp')<1000,paused:!!s.quakeFreeze};
     /* 4. 錘頭已落地再受擊：照常結算 */
     arm();
     s.startMagic(1);
@@ -1429,7 +1430,7 @@ test('地裂時鐘：長幀跨過落地與停格、停格中輸入排隊、受�
   assert.ok(r.frozen.freeze&&r.frozen.paused);
   assert.ok(r.queued.atk&&r.queued.jump,'停格中輸入排隊 '+JSON.stringify(r.queued));
   assert.ok(r.after.atk&&r.after.castDone,'收招後接上排隊的攻擊 '+JSON.stringify(r.after));
-  assert.ok(r.cancel.castGone&&r.cancel.noQuake&&r.cancel.hp&&!r.cancel.paused,'落地前受擊整招取消 '+JSON.stringify(r.cancel));
+  assert.ok(r.armored.kept&&r.armored.hp&&!r.armored.paused,'落地前受擊不中斷 '+JSON.stringify(r.armored));
   assert.ok(r.settle.hp&&!r.settle.paused&&!r.settle.freeze,'落地後受擊仍結算 '+JSON.stringify(r.settle));
 });
 
@@ -1462,17 +1463,25 @@ test('地裂停格到最後一刻的鍵盤與觸控輸入都排隊，暫停後�
     resetBattleInput();resetSceneKeys(); /* 暫停、失焦走的清理 */
     for(let i=0;i<60;i++)frame(16);
     const after=s.atkSeq-seq;
-    /* 停格最後一刻按跳、接著受擊：排隊的跳躍作廢，受擊後不會自己起跳 */
+    /* v60 停格最後一刻按跳、接著受擊：招式不中斷，收招後照樣起跳 */
     arm(55);BattleInput.jumpTap=true;frame(16);
     const jumpQueued=s.jumpBufferUntil>s.time.now;
+    s.invulnUntil=0;s.hurtHero(1,s.hero.x+20);
+    let kept=!!s.cast,jumped=false;
+    for(let i=0;i<60;i++){frame(16);jumped||=s.hero.body.velocity.y < -400}
+    kept&&=jumped;
+    /* 沒在施法時排隊的跳躍遇到受擊就作廢，受擊後不會自己起跳 */
+    arm(55);for(let i=0;i<60;i++)frame(16);
+    s.jumpBufferUntil=s.time.now+600;
     s.invulnUntil=0;s.hurtHero(1,s.hero.x+20);
     let launched=false;
     // 受擊彈起只有 -240 px/s，這裡檢查是否誤發人形起跳。
     for(let i=0;i<60;i++){frame(16);launched||=s.hero.body.velocity.y < -400}
-    return {rows,queued,after,jumpQueued,launched};
+    return {rows,queued,after,jumpQueued,kept,launched};
   });
   for(const row of r.rows)assert.ok(row.frozen&&row.ok,JSON.stringify(row));
   assert.ok(r.queued);
   assert.equal(r.after,0,'暫停清理後不可自動打出排隊的攻擊');
-  assert.ok(r.jumpQueued&&!r.launched,'受擊後不可用先前排隊的輸入起跳 '+JSON.stringify([r.jumpQueued,r.launched]));
+  assert.ok(r.jumpQueued&&r.kept,'施放中受擊不影響排隊的跳躍 '+JSON.stringify([r.jumpQueued,r.kept]));
+  assert.ok(!r.launched,'受擊後不可用先前排隊的輸入起跳');
 });
