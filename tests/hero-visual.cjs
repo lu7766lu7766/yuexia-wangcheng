@@ -264,14 +264,16 @@ async function checkHuman(page, key) {
 
   await checkWalkAndCombo(page, key);
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
+  /* v60 鑑定師用新的 10 格跳躍圖：頂點是第 3／4 格、蹲落是第 9 格，以腰為軸抬升 85 */
+  const mage = key.includes('appraiser');
   const jumpPose = await watch(page,
-    [key => battleScene.heroVisual.texture.key === key && battleScene.heroVisual.frame.name === 3, key + '-jump-sheet'],
-    [key => battleScene.heroVisual.texture.key === key && battleScene.heroVisual.frame.name === 5, key + '-jump-sheet']);
+    [([key, frames]) => battleScene.heroVisual.texture.key === key && frames.includes(battleScene.heroVisual.frame.name), [key + '-jump-sheet', mage ? [3, 4] : [3]]],
+    [([key, frame]) => battleScene.heroVisual.texture.key === key && battleScene.heroVisual.frame.name === frame, [key + '-jump-sheet', mage ? 9 : 5]]);
   await page.keyboard.down('Space');
   const jumping = await jumpPose(0);
   bodyIs(jumping);
   assert.ok(jumping.y < 410);
-  assert.ok(Math.abs(jumping.y - jumping.artY - 9) < 0.1);
+  assert.ok(Math.abs(jumping.y - jumping.artY - (mage ? 85 : 9)) < 0.1, `${jumping.y - jumping.artY}`);
   await page.keyboard.up('Space');
   const land = await jumpPose(1);
   groundedAt(land);

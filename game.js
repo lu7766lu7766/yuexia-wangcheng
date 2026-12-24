@@ -40,6 +40,10 @@ const RELICS={
   {entry:10,riseDrain:20,glideDrain:8,cap:320,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・滑翔8/s、高度上限320"},
   {entry:10,riseDrain:16,glideDrain:6.5,cap:360,riseSpeed:330,speedMul:1.32,desc:"上升16/s・滑翔6.5/s、高度上限360"},
   {entry:8,riseDrain:13,glideDrain:5,cap:400,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・滑翔5/s、高度上限400"}]}};
+/* 二段跳：正式版完成 rooms 間房取得（六個角色都一樣）。trial=true 是測試期間先全開，正式上課前改成 false。 */
+const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
+function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
+function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
 const FORM_BODY={"人":{w:42,h:74,display:150},"狼":{w:64,h:44,display:152,contentBottom:490},
  "蝙蝠":{w:40,h:32,display:205,contentBottom:455},"霧":{w:40,h:56,display:205,contentBottom:445}};
@@ -961,6 +965,7 @@ function renderRelicPanel(){
   <button onclick="teacherShards(3)">碎片 +3</button>
   <button onclick="teacherShards(-1)">碎片 −1</button></p>
   <div class="relic-grid">${cards}</div>
+  <p class="small"><b>二段跳・${AIR_JUMP.name}</b>：${airJumpUnlocked()?"可以使用":"未取得"}｜${AIR_JUMP.trial?"測試期間全部開放，正式版改為":""}完成任 ${AIR_JUMP.rooms} 房取得，六個角色都能用。</p>
   <p class="small">補發／收回只影響目前班級；收回後即使自然條件已達成也不會自動再解鎖，按「恢復自動」才回到自然判定。
   碎片來源：完成房間 +1、擊退序章 Boss +3、示範區拾取。升級立即生效（狼衝撞／霧減耗／蝠高度上限）。</p>
   <p><button onclick="teleportDemo()">前往變身示範區（斷橋／柵欄／高台）</button>
@@ -1106,6 +1111,7 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}$(
  renderClues()}
 function hint(i){const out=$("hintOut");if(out)out.textContent="提示："+currentRoom.hints[i]}
 function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)return;const first=!S.lit.includes(currentRoom.id);
+ const hadAirJump=airJumpUnlocked();
  if(first){S.lit.push(currentRoom.id);battleScene?.syncDoors()}
  const got=grantDrop(currentRoom);
  if(first)grantMoonShards(1,"完成"+currentRoom.name,false);
@@ -1115,6 +1121,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  if(got)parts.push("獲得「"+got.name.replace(/^稱號：/,"")+"」");
  if(first)parts.push("月光碎片 +1");
  for(const k of relics)parts.push("解鎖「"+RELICS[k].name+"」（"+relicHowTo(k)+"）");
+ if(!hadAirJump&&airJumpUnlocked())parts.push("取得「"+AIR_JUMP.name+"」（空中再按一次跳，二段跳）");
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
  const message=parts.join("・");
@@ -2602,10 +2609,11 @@ function applySkillIcons(job){
     if(svg&&body&&svg.dataset.icon!==job+"-"+kind){svg.innerHTML=body;svg.dataset.icon=job+"-"+kind}
   }
 }
+/* recover＝招式放出後還站著的時間；星落要等第三顆星落完（放出後 555 ms）才能走動。strike＝維持施法姿勢的比例。 */
 const MAGIC={
   builder:{name:"地裂",cost:50,cd:2200,startup:400,recover:450,freeze:60,pose:4},
   mechanic:{name:"瞬殺",cost:40,cd:1800,startup:150,recover:320,color:0xe8fbff,pose:8},
-  appraiser:{name:"星落",cost:65,cd:2300,startup:360,recover:430,color:0xc498ff,pose:0}
+  appraiser:{name:"星落",cost:65,cd:2300,startup:360,recover:560,strike:.69,color:0xc498ff,pose:0}
 };
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
@@ -3352,7 +3360,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote,
       !missN);
     const relics=checkRelicUnlocks(false);this.applyCalm();
-    if(relics.length&&this.mode!=="boss")setMsg("新的變身可以用了！"+relics.map(relicHowTo).join("；")+"。",true); /* 舊存檔補解鎖時告訴玩家 */
+    if(relics.length&&this.mode!=="boss"&&!this.practicing) /* 舊存檔補解鎖時告訴玩家：一行講完 */
+      setMsg("新變身可以用了："+relics.map(k=>RELICS[k].form+(isDesktop()?" "+KeyInput.first(k):"")).join("・"),true);
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(arena)this.bossFight=new BossFight(this);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
@@ -3634,7 +3643,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(button.textContent!==label)button.textContent=label;
   }
   tryEnterDoor(){
-    if(this.ended||this.dead||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore")return;
+    if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore")return; /* 大絕放完才能進門 */
     const door=this.doorInRange();
     if(!door){setMsg("附近沒有門，沿長廊走到房間門口即可進入。");return}
     const u=roomUnlock(door.id);
@@ -5437,7 +5446,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(time>=cast.end&&!(landed&&builder)){this.cast=null;this.actionLean=0;return}
     const progress=(time-cast.start)/cast.spell.startup;
     const recovery=(time-cast.release)/cast.spell.recover;
-    const phase=landed&&builder?2:progress<.52?0:progress<1?1:recovery<(builder?.72:.42)?2:3;
+    const phase=landed&&builder?2:progress<.52?0:progress<1?1:recovery<(builder?.72:cast.spell.strike||.42)?2:3;
     this.actionLean=builder?0:this.face*(phase===0?-.08:phase===1?-.13:phase===2?.16:.04);
     const art=this.magicMotionPose(phase);
     if(art)this.setHeroFrame(art.motion.key,art.motion.frame(art.frame));
@@ -6615,6 +6624,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return;
     }
     if(now<this.invulnUntil)return;
+    if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
+      this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
+      this.fxSpark(this.hero.x,this.hero.body.center.y,.9);
+      this.floatText(this.hero.x,this.hero.y-100,"-"+dmg,"#ff8a8a",26);
+      this.hurtFlash(this.heroVisual,130,()=>{if(!this.dead)this.heroVisual.clearTint()});
+      this.drawHud();
+      return;
+    }
     this.clearClassActions();
     this.invulnUntil = now + 900;
     if(this.form==="霧")dmg=Math.max(1,Math.round(dmg*relicStats("mist").takenMul)); /* 霧減傷依階，非無敵 */
@@ -6891,7 +6908,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(human){this.jumpStretchUntil=time+70;
           if(onFloor){this.takeoffAt=time;this.takeoffY=this.hero.y}}
         this.fxDust(this.hero.x,this.hero.body.bottom+3,1,.55);
-      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&time>=this.hurtUntil&&!this.landingSoon()){
+      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&airJumpUnlocked()&&time>=this.hurtUntil&&!this.landingSoon()){
         this.airJump(time,jump); /* v60 二段跳：空中再按一次，落地才會恢復 */
       }
       if(!jump&&!onFloor&&this.hero.body.velocity.y<-(human?280:220)&&!this.jumpCut){

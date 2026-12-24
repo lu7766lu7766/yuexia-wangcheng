@@ -65,7 +65,7 @@ test('v60 鑑定師跳躍圖缺圖時照樣能跳、能二段跳', { timeout: 60
   assert.ok(top > 220, String(top));
 });
 
-for (const [job, gender] of [['builder', '男版'], ['mechanic', '女版'], ['appraiser', '女版']]) test(`v60 二段跳（${job}）：空中再按一次、每次離地只有一次、落地恢復，高度到不了蝠的平台`, { timeout: 60000 }, async t => {
+for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['男版', '女版']) test(`v60 二段跳（${gender}${job}）：空中再按一次、每次離地只有一次、落地恢復，高度到不了蝠的平台`, { timeout: 60000 }, async t => {
   const page = await open(t, job, gender);
   const r = await page.evaluate(() => {
     const { s, step, settle, press, high } = cb, out = {};
@@ -128,4 +128,18 @@ test('v60 變身：完成 1／2／3 間房依序解鎖狼、霧、蝠；老師�
     return out;
   });
   assert.deepEqual(r, [0, 1, 2, 3, false, true]);
+});
+
+test('v60 二段跳的取得條件：測試期間全開；關掉測試開關後，完成 4 間房（或 Boss 倒下）才有', { timeout: 60000 }, async t => {
+  const page = await open(t, 'builder', '女版');
+  const r = await page.evaluate(() => {
+    const { s, step, settle, press } = cb, all = ROOMS.map(r => r.id), out = {};
+    const can = () => { settle(); press(); for (let i = 0; i < 20; i++) step(); press(); const used = s.airJumped; for (let i = 0; i < 90; i++) step(); return used; };
+    S.lit.length = 0; S.boss = 100; out.trial = [AIR_JUMP.trial, can()];
+    AIR_JUMP.trial = false; S.lit.push(...all.slice(0, 3)); out.three = can();
+    currentRoom = ROOMS[3]; finishRoom(false); out.said = $('tutorialMsg').textContent; out.four = can();
+    S.lit.length = 0; S.boss = 0; out.boss = can(); renderRelicPanel(); out.panel = $('relicPanel').textContent; return out;
+  });
+  assert.deepEqual([r.trial, r.three, r.four, r.boss], [[true, true], false, true, true], JSON.stringify(r));
+  assert.match(r.said, /月影之靴/); assert.match(r.panel, /二段跳・月影之靴：可以使用/);
 });

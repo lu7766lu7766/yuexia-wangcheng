@@ -527,7 +527,7 @@ test('兩招可受傷、信件可打碎回 MP；倒下原地復活且保留進�
   assert.equal(moves.letter, 10);
   assert.equal(moves.charge, 18);
   assert.deepEqual(moves.leftLedge, { lost: 0, stop: 250 });
-  assert.deepEqual(moves.rightLedge, { lost: 0, stop: 920 });
+  assert.deepEqual(moves.rightLedge, { lost: 0, stop: 880 });
   assert.deepEqual(moves.corner, { lost: 0, stop: 250 });
   assert.equal(moves.tapJump, 0);
   assert.equal(moves.flipped, 1);
@@ -724,7 +724,7 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
       return parseFloat(T.f.capsule.style.fontSize) * k >= 14;
     }), '目標膠囊換算後 ≥14px');
     /* 衝撞停點上的信使身體不被觸控鍵蓋住，看得到反打時機 */
-    for (const x of [250, 920]) {
+    for (const x of [250, 880]) {
       assert.deepEqual(await page.evaluate(async x => {
         const s = battleScene, f = T.f;
         s.invulnUntil = Infinity;
