@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/sfx58');
+const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name].v || 58}`;
 const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
 async function open(t, job, { noFiles = false } = {}) {
@@ -59,15 +59,16 @@ test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音�
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), expected = [];
   let bytes = 0;
   for (const [name, { n }] of Object.entries(FILES)) for (let i = 1; i <= n; i++) {
-    const f = `${name}-${i}.wav`, file = path.join(DIR, f), { ch, rate, bits, x } = wav(file); expected.push(f); bytes += fs.statSync(file).size;
-    assert.ok(sw.includes(`"assets/sfx58/${f}"`), '離線快取漏了 ' + f);
+    const f = `${dirOf(name)}/${name}-${i}.wav`, file = path.join(ROOT, f), { ch, rate, bits, x } = wav(file); expected.push(f); bytes += fs.statSync(file).size;
+    assert.ok(sw.includes(`"${f}"`), '離線快取漏了 ' + f);
     assert.deepEqual([ch, bits], [1, 16], f); assert.ok(rate >= 32000, f);
     const abs = x.map(Math.abs), peak = Math.max(...abs), from = abs.findIndex(v => v > peak * .3) / rate;
     assert.ok(peak > .2 && peak <= .98, f + ' 峰值 ' + peak);
     assert.ok(abs[0] < .02 && Math.max(...abs.slice(-32)) < .02, f + ' 頭尾要收乾淨');
     if (/^(hit-|crit|guard|hurt|land|quake|light|cast)/.test(name)) assert.ok(from < .02, f + ' 起音太慢 ' + from);
   }
-  assert.deepEqual(fs.readdirSync(DIR).filter(f => f.endsWith('.wav')).sort(), expected.sort());
+  /* 離線快取只列用得到的檔，換掉的舊檔不佔玩家空間 */
+  assert.deepEqual([...sw.matchAll(/"(assets\/sfx\d+\/[^"]+)"/g)].map(m => m[1]).sort(), expected.sort());
   assert.ok(bytes < 3e6, '總大小 ' + bytes);
   for (const name of ['swing-hammer', 'swing-wrench', 'cast-bolt', 'hit-hammer', 'hit-wrench', 'hit-magic']) assert.ok(FILES[name].n >= 3, name + ' 連打要有多個版本');
 });
@@ -111,6 +112,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     for (const job of ['builder', 'mechanic', 'appraiser']) for (const stage of [0, 1, 2]) for (const k of ['attack', 'cast', 'magic', 'magicStart']) names.push(...sfxCues(k, { job, stage }));
     for (const form of ['狼', '蝙蝠', '霧']) names.push(...sfxCues('attack', { form }), ...sfxCues('jump', { form }), ...sfxCues('transform', { form }));
     for (const src of ['hammer', 'wrench', 'magic', 'claw']) names.push(...sfxCues('hit', { src, crit: true, killed: true }));
+    names.push(...sfxCues('hit', { src: 'magic', job: 'appraiser', stage: 2 }));
     names.push(...sfxCues('hit', { light: true }), ...sfxCues('hit', { guard: true }), ...sfxCues('hit', { crash: true }), ...sfxCues('transform', { revert: true }));
     for (const k of ['hurt', 'dash', 'boom', 'jump', 'door']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
     return names.map(c => c[0]);

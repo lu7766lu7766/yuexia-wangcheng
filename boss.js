@@ -260,13 +260,15 @@ class BossFight{
       const c=s.meleeContact;
       s.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:b.x-face*30,c?c.y:b.body.center.y,face,s.meleeStage||0);
       s.meleeFeel(impact,s.meleeStage||0,this.shield<=0);
+    }else if(s.magicBlast){
+      s.fxRing(b.x,b.y-8,0xc9a0ff,1.3);s.meleeFeel(impact,s.meleeStage||0,this.shield<=0,crit);
     }else if(impact!=="quake"){
       s.fxSpark(b.x-face*34,b.y-30,1.3);s.fxRing(b.x,b.y-8,0x9fd8ff,1.3);
       s.fxHitstop(FxUtil.hitstopMs(crit,this.shield<=0,true));s.fxShake(120,.003);
     }
     s.floatText(...this.textAt(120),amount>0?"護盾 -"+amount:"護盾撐住了！先看清招式",
       amount>0?"#9fe0ff":"#fff2c4",amount>0?28:22);
-    s.hurtFlash(b,120);playSfx("hit",{crit,src:s.hitSource(impact),stage:s.meleeStage||0});
+    s.hurtFlash(b,120,null,s.hitSource(impact)==="magic");playSfx("hit",{crit,src:s.hitSource(impact),stage:s.meleeStage||0});
     if(this.shield<=0)this.shatter();
     this.render();
   }

@@ -77,7 +77,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
             const forward = Math.max(-Infinity, ...hit.fx.recordPoints.map(point => shape.face * point.x));
             frames.push({ kind: shape.kind, x: hit.fx.x, y: hit.fx.y, forward,
               rx: shape.rx, ry: shape.ry, stage: hit.stage, face: shape.face,
-              drawn: hit.fx.visible && hit.fx.commandBuffer.length > 0 });
+              drawn: hit.fx.visible && (hit.orb ? hit.orb.every(o => o.visible && o.active) : hit.fx.commandBuffer.length > 0) });
           };
           s.damageMob = function (target, damage, face, crit, stage, knock) {
             if (target === edge) edgeHits.push(stage);
@@ -155,6 +155,15 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               at(hit.hitEnd + 1);
               shots.push({ face, contactBodies, windup, launch, beforeContact, contact, once, final,
                 removed: !hit.fx.active && s.attacks.length === 0 });
+              /* 同樣擺法但拿掉真正碰得到的兩個：差半個像素、斜角擦過與背後的都不會引爆 */
+              reset();
+              const miss = attack(face);
+              place(beyond, heroX + face * (reach + .5), y - 10, face);
+              place(behind, heroX - face * 42, y - 10, -face);
+              place(high, heroX + face * (reach - rx), y + ry + .5, face);
+              place(corner, heroX + face * (reach - rx * .1), y + ry * .65, face);
+              at(miss.hitStart); at(miss.hitEnd); at(miss.hitEnd + 1);
+              shots.at(-1).miss = targets.map(lastHp);
             }
 
             reset();
@@ -214,13 +223,13 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               place(edge, heroX + 112, y - 20);
               place(boss, heroX + 144, y - 118);
               place(high, heroX + 107, y - high.body.height - 75);
-              place(beyond, heroX + 150, y + 114);
+              place(beyond, heroX + 380, y + 114);
               candle.setPosition(heroX + 131, y + 30).setData('on', true);
               const heartCount = s.heartsGroup.getLength();
               const first = frames.length;
               at(hit.hitStart - 1);
               place(high, heroX + 107, y + 51);
-              place(beyond, heroX + 150, y + 10);
+              place(beyond, heroX + 380, y + 10);
               at(hit.hitEnd + 90);
               skipped = { hp: targets.map(lastHp), hits: hit.hitSet.size,
                 expired: s.attacks.length === 0 && frames.length === first,
@@ -247,13 +256,14 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           assert.ok(Math.abs(shot.launch.frame.x - shot.launch.crystal.x) < .001);
           assert.ok(Math.abs(shot.launch.frame.y - shot.launch.crystal.y) < .001);
           assert.equal(shot.final.x + shot.face * shot.final.rx, 800 + shot.face * reach);
-          assert.ok(Math.abs(shot.final.y - shot.launch.crystal.y) < .001, '主球停在晶石高度');
+          assert.ok(shot.final.y >= shot.launch.crystal.y - .001, 'v59 法球由晶石高度彎向目標');
           assert.equal(shot.final.kind, kinds[0]);
           assert.ok(shot.final.drawn && shot.launch.frame.drawn);
           assert.ok(shot.contact[0] < 1000, '碰到小怪 body 邊緣即命中');
           assert.ok(shot.contact[5] < 1000, '碰到 Boss body 邊緣即命中');
-          assert.deepEqual(shot.contact.slice(1, 5), fullHp.slice(1, 5));
-          assert.equal(shot.once, 2);
+          assert.deepEqual(shot.miss, fullHp, '沒碰到就不引爆');
+          assert.ok(shot.contact[1] < 1000, '貼在旁邊的被爆風波及');
+          assert.equal(shot.contact[2], 1000, '背後的不受波及');
           assert.ok(shot.removed, '判定窗結束立即移除主特效');
         }
         assert.deepEqual(result.combo, {
@@ -272,7 +282,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           assert.ok(result.movingCast.cancelled);
           assert.ok(result.skipped.hp[0] < 1000 && result.skipped.hp[5] < 1000);
           assert.ok(result.skipped.hp[3] < 1000, '目標在掉幀期間穿過法球仍命中');
-          assert.equal(result.skipped.hp[1], 1000, '窗口結束後才接近法球路徑不受傷');
+          assert.equal(result.skipped.hp[1], 1000, '法球已在前面炸開，後方的不受傷');
           assert.equal(result.skipped.hits, 4);
           assert.ok(result.skipped.expired);
           assert.equal(result.skipped.candle, false);
@@ -1618,7 +1628,7 @@ test('法師貼身射擊不漏判（男女、左右、三段 20–50 px）且杖
   }
 });
 
-test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧、不越牆，空揮與高位命中沒有電弧（男女、左右、三段）', { timeout: 180000 }, async t => {
+test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身上，在接觸點炸開後消失，燭台擋不住，爆點不越牆（男女、左右、三段）', { timeout: 180000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const gender of ['男版', '女版']) {
@@ -1641,14 +1651,10 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
       phaserGame.loop.sleep();
       let now = s.time.now;
       const step = (ms = 16) => phaserGame.step(now += ms, ms);
-      const shapes = [], arcs = [];
-      const draw = s.fxAttack, arc = s.orbArc;
-      s.fxAttack = function (hit, shape) { shapes.push(shape); return draw.call(this, hit, shape); };
-      s.orbArc = function (...args) {
-        const g = arc.apply(this, args);
-        arcs.push({ g, points: g.points, glowCenter: g.glowCenter, strokePad: g.strokePad, stopX: args[0].stopX });
-        return g;
-      };
+      const drawn = [], blasts = [];
+      const draw = s.fxAttack, blast = s.fxMagicHit;
+      s.fxAttack = function (hit, shape) { draw.call(this, hit, shape); drawn.push(hit.fx.y); };
+      s.fxMagicHit = function (x, y, ...rest) { blasts.push({ x, y, at: s.time.now, hp: s.mobs.getChildren().map(m => m.getData('hp')) }); return blast.call(this, x, y, ...rest); };
       const park = () => {
         s.mobs.getChildren().forEach(m => {
           m.body.moves = false; m.setPosition(-900, 300).setData({ hp: 1000, dead: false, lockUntil: Infinity });
@@ -1667,17 +1673,23 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
         park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
         s.invulnUntil = Infinity; s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
         s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
-        s.face = face; shapes.length = arcs.length = 0;
+        s.face = face; drawn.length = blasts.length = 0;
         setup?.(b.center.x);
         s.startComboStage(stage);
         const hit = s.attacks[0];
-        while (s.time.now <= hit.hitEnd + 20) step();
-        return { hit, ys: shapes.map(shape => shape.y), arcs: arcs.map(a => ({ points: a.points, glowCenter: a.glowCenter, strokePad: a.strokePad, stopX: a.stopX, graphic: a.g })) };
+        let endedAt = 0, hurtAt = 0;
+        const boxes = s.mobs.getChildren().slice(0, 2).map(({ body: { left, right, top, bottom } }) => ({ left, right, top, bottom }));
+        while (s.time.now <= hit.hitEnd + 20) {
+          step();
+          if (!endedAt && !s.attacks.includes(hit)) endedAt = s.time.now;
+          if (!hurtAt && s.mobs.getChildren().some(m => m.getData('hp') < 1000)) hurtAt = s.time.now;
+        }
+        return { hit, ys: [...drawn], blasts: [...blasts], boxes, endedAt, hurtAt };
       };
       const summary = r => ({
-        frames: r.ys.length, spread: Math.max(...r.ys) - Math.min(...r.ys),
-        lift: r.hit.originY - r.ys[0], tipLift: r.hit.tipLift,
-        arcs: r.arcs.length, arcBottom: r.arcs.map(a => a.points.at(-1).y), arcTop: r.arcs.map(a => a.points[0].y),
+        frames: r.ys.length, spread: Math.max(...r.ys) - Math.min(...r.ys), rise: Math.min(0, ...r.ys.slice(1).map((y, i) => y - r.ys[i])),
+        lift: r.hit.originY - r.ys[0], tipLift: r.hit.tipLift, blasts: r.blasts, boxes: r.boxes,
+        early: r.endedAt < r.hit.hitEnd, same: r.blasts.length === 1 && r.blasts[0].at === r.hurtAt && r.endedAt === r.hurtAt,
       });
       const rows = [];
       for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
@@ -1696,21 +1708,17 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
           });
           row.ground.push({ dist: near, candle: !!candle.getData('on'), ...summary(c) }); /* 命中後銷毀，資料會是 undefined */
         }
-        /* 飛行怪浮在晶石高度：主球直接打中，沒有電弧 */
+        /* 飛行怪浮在晶石高度：直直打中，不必彎 */
         const high = shoot(face, stage, 700, x => place(flyer, x + face * 180, b.center.y - row.whiff.lift + flyer.body.height / 2));
         row.high = { hp: flyer.getData('hp'), ...summary(high) };
         rows.push(row);
       }
-      /* 緊貼柵欄近側的地面怪：打得到，電弧不越過牆面 */
+      /* 緊貼柵欄近側的地面怪：打得到，爆點不越過牆面，牆後的不受波及 */
       const walls = [];
       for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
         const fence = s.fenceZone.body, wall = face > 0 ? fence.left : fence.right;
-        const r = shoot(face, stage, wall - face * 90, () => place(skeleton, wall - face * 6, GROUND_Y));
-        walls.push({ face, stage, wall, hp: skeleton.getData('hp'), stops: r.arcs.map(a => a.stopX),
-          past: r.arcs.flatMap(a => [
-            ...a.points.map(p => (p.x + face * (a.strokePad || 0) - wall) * face),
-            ...(a.glowCenter ? [(a.glowCenter.x + face * a.glowCenter.r - wall) * face] : []),
-          ]) });
+        const r = shoot(face, stage, wall - face * 90, () => { place(skeleton, wall - face * 6, GROUND_Y); place(flyer, wall + face * 60, GROUND_Y); });
+        walls.push({ face, stage, hp: skeleton.getData('hp'), behind: flyer.getData('hp'), past: r.blasts.map(p => (p.x - wall) * face) });
       }
       /* 同幀到牆：直接驅動 updateAttacks，確認整幀單段必漏、clip 切分必中 */
       const wallClip = (() => {
@@ -1761,12 +1769,22 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
         restoreBox();
         return { naiveHit, splitHit, actualHit: flyer.getData('hp') < 1000, hit: !naiveHit && splitHit && flyer.getData('hp') < 1000 };
       })();
-      /* 電弧約 100 ms 後銷毀 */
-      const last = shoot(1, 0, 700, x => place(skeleton, x + 90, GROUND_Y));
-      for (let i = 0; i < 10; i++) step();
-      const gone = last.arcs.length === 1 && !last.arcs[0].graphic.scene;
-      s.fxAttack = draw; s.orbArc = arc; phaserGame.loop.wake();
-      return { rows, walls, wallClip, gone };
+      /* 炸開後只波及附近：緊跟在後的受傷，隔太遠的、站在法師背後的不受傷；一個長幀跨過整段也一樣 */
+      const splash = [];
+      const [, , third, fourth, second] = s.mobs.getChildren();
+      for (const face of [1, -1]) for (const stage of [0, 1, 2]) for (const lag of [16, 90, 420]) {
+        park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
+        s.hero.setPosition(1000, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject(); s.face = face; blasts.length = 0;
+        const x = b.center.x;
+        place(skeleton, x + face * 140, GROUND_Y); place(second, x + face * 200, GROUND_Y);
+        place(third, x + face * 400, GROUND_Y); place(fourth, x - face * 40, GROUND_Y);
+        s.startComboStage(stage);
+        const hit = s.attacks[0];
+        while (s.time.now <= hit.hitEnd + 20) step(lag);
+        splash.push({ face, stage, lag, blasts: blasts.length, hurt: [skeleton, second, third, fourth].map(m => m.getData('hp') < 1000) });
+      }
+      s.fxAttack = draw; s.fxMagicHit = blast; phaserGame.loop.wake();
+      return { rows, walls, wallClip, splash };
     });
     await page.close();
     assert.deepEqual(errors, []);
@@ -1774,97 +1792,28 @@ test('法球在晶石高度水平直飛；只有低位打到時劈紫金電弧�
       const where = gender + ' face=' + row.face + ' stage=' + row.stage;
       assert.ok(row.whiff.frames > 5 && row.whiff.spread < .001, '空揮全程水平 ' + where + JSON.stringify(row.whiff));
       assert.ok(Math.abs(row.whiff.lift - row.whiff.tipLift) < .001 && row.whiff.lift > 40, '主球在晶石高度 ' + where);
-      assert.equal(row.whiff.arcs, 0, '空揮沒有電弧 ' + where);
+      assert.equal(row.whiff.blasts.length, 0, '空揮不會炸開 ' + where);
       for (const g of row.ground) {
         const label = where + ' ' + JSON.stringify(g);
-        assert.ok(g.frames > 0 && g.spread < .001, '命中時主球也水平 ' + label);
-        if ('candle' in g) assert.equal(g.candle, false, '燭台命中 ' + label);
-        else assert.ok(g.hp < 1000, '地面怪命中 ' + label);
-        assert.equal(g.arcs, 1, '只有低位打到時劈一道電弧 ' + label);
-        assert.ok(g.arcBottom[0] > g.arcTop[0], '電弧往下劈 ' + label);
+        assert.ok(g.frames > 0 && g.rise > -.001, '只會往目標彎下去，不會上下亂飄 ' + label);
+        if ('candle' in g) {
+          assert.equal(g.candle, false, '燭台命中 ' + label);
+          assert.ok(!g.blasts.length && !g.early && g.spread < .001, '燭台擋不住法球 ' + label);
+          continue;
+        }
+        assert.ok(g.hp < 1000, '地面怪命中 ' + label);
+        assert.ok(g.same && g.early, '炸開、扣血、法球消失在同一刻 ' + label);
+        const [{ x, y }] = g.blasts, box = g.boxes[0];
+        assert.ok(x >= box.left - 1 && x <= box.right + 1 && y > box.top && y < box.bottom, '爆點在怪物身上 ' + label);
+        if (g.dist >= 180) assert.ok(g.spread > 15, '法球彎向地面怪 ' + label);
       }
-      assert.ok(row.high.hp < 1000, '高位飛行怪命中 ' + where);
-      assert.equal(row.high.arcs, 0, '主球打中沒有電弧 ' + where);
+      assert.ok(row.high.hp < 1000 && row.high.same && row.high.spread < 6, '高位飛行怪直直命中 ' + where + JSON.stringify(row.high));
     }
     for (const w of out.walls) {
       const label = gender + JSON.stringify(w);
-      assert.ok(w.hp < 1000 && w.stops.length === 1 && w.stops[0] === w.wall, '柵欄前仍打得到 ' + label);
-      assert.ok(w.past.every(d => d <= .001), '電弧（含筆畫寬與末端光圈）不越過牆面 ' + label);
+      assert.ok(w.hp < 1000 && w.behind === 1000 && w.past.length === 1 && w.past[0] <= 0, '柵欄前打得到、爆點不越牆、不波及牆後 ' + label);
     }
+    for (const x of out.splash) assert.deepEqual([x.blasts, x.hurt], [1, [true, true, false, false]], '只波及附近 ' + gender + JSON.stringify(x));
     assert.ok(out.wallClip.hit, '同幀到牆切分掃掠不可漏判移動目標 ' + gender + JSON.stringify(out.wallClip));
-    assert.ok(out.gone, '電弧淡出後銷毀 ' + gender);
-  }
-});
-
-test('orbArc 在 Phaser Canvas 實際渲染像素下絕不越過 stopX（左右、貼牆極窄、減少動態）', { timeout: 60000 }, async t => {
-  const browser = await chromium.launch({ channel: 'chrome' });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ serviceWorkers: 'block' });
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== 'http://localhost') return route.abort();
-    const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
-    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
-    route.fulfill({ path: file });
-  });
-  await page.goto('http://localhost');
-  await page.waitForFunction(() => typeof BattleScene === 'function' && typeof Phaser === 'object');
-  const results = await page.evaluate(async () => {
-    const wrap = document.createElement('div');
-    document.body.appendChild(wrap);
-    let scene;
-    const game = new Phaser.Game({
-      type: Phaser.CANVAS, width: 260, height: 220, transparent: true, parent: wrap, audio: { noAudio: true },
-      scene: { create() { scene = this; } }
-    });
-    await new Promise(r => { const tick = () => scene ? r() : setTimeout(tick, 10); tick(); });
-    game.loop.sleep();
-    scene.orbArc = BattleScene.prototype.orbArc;
-    let now = 1000;
-    const check = (name, face, stopX, left, right, reduced, scrollX = 0) => {
-      const ctx = game.canvas.getContext('2d');
-      let worstPxPast = -Infinity, litCount = 0;
-      for (let trial = 0; trial < 20; trial++) {
-        scene.children.removeAll(true);
-        scene.tweens.killAll();
-        scene.cameras.main.setScroll(scrollX, 0);
-        scene.fxReduced = reduced;
-        const hit = { stopX, originY: 160, tipLift: 110 };
-        const from = { x: stopX - face * 20, y: 120, rx: 22, ry: 22, face };
-        const to = { x: stopX - face * 10, y: 120, rx: 22, ry: 22, face };
-        const g = scene.orbArc(hit, [from, to], { left, right, top: 100, bottom: 170 });
-        game.step(now += 16, 16);
-        const img = ctx.getImageData(0, 0, 260, 220).data;
-        for (let y = 0; y < 220; y++) {
-          for (let x = 0; x < 260; x++) {
-            if (img[(y * 260 + x) * 4 + 3] > 0) {
-              litCount++;
-              const worldX = x + 0.5 + scrollX;
-              const past = face > 0 ? (worldX - stopX) : (stopX - worldX);
-              if (past > worstPxPast) worstPxPast = past;
-            }
-          }
-        }
-        g.destroy();
-      }
-      return { name, scrollX, litCount, worstPxPast };
-    };
-    const out = [
-      check('right-normal', 1, 130, 115, 145, false, 0),
-      check('left-normal', -1, 130, 115, 145, false, 0),
-      check('right-scroll-0.51', 1, 130, 115, 145, false, 0.51),
-      check('left-scroll-0.49', -1, 130, 115, 145, false, 0.49),
-      check('right-narrow', 1, 130, 128, 132, false, 0.51),
-      check('left-narrow', -1, 130, 128, 132, false, 0.49),
-      check('right-reduced', 1, 130, 115, 145, true, 0.51),
-      check('left-reduced', -1, 130, 115, 145, true, 0.49),
-    ];
-    game.destroy(true);
-    return out;
-  });
-  await page.close();
-  for (const r of results) {
-    assert.ok(r.litCount > 0, '應有實際渲染像素 ' + JSON.stringify(r));
-    assert.ok(r.worstPxPast <= 0, 'Canvas 像素中心絕不可越過 stopX ' + JSON.stringify(r));
   }
 });
