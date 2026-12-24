@@ -527,7 +527,7 @@ test('兩招可受傷、信件可打碎回 MP；倒下原地復活且保留進�
   assert.equal(moves.letter, 10);
   assert.equal(moves.charge, 18);
   assert.deepEqual(moves.leftLedge, { lost: 0, stop: 250 });
-  assert.deepEqual(moves.rightLedge, { lost: 0, stop: 920 });
+  assert.deepEqual(moves.rightLedge, { lost: 0, stop: 880 });
   assert.deepEqual(moves.corner, { lost: 0, stop: 250 });
   assert.equal(moves.tapJump, 0);
   assert.equal(moves.flipped, 1);
@@ -724,7 +724,7 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
       return parseFloat(T.f.capsule.style.fontSize) * k >= 14;
     }), '目標膠囊換算後 ≥14px');
     /* 衝撞停點上的信使身體不被觸控鍵蓋住，看得到反打時機 */
-    for (const x of [250, 920]) {
+    for (const x of [250, 880]) {
       assert.deepEqual(await page.evaluate(async x => {
         const s = battleScene, f = T.f;
         s.invulnUntil = Infinity;
@@ -2120,7 +2120,7 @@ test('長廊石陽台：避開門、門牌、線索與示範區；示範區與 B
   assert.equal(layout.overlaps, 0, '不擋門、門牌與線索信封');
   assert.ok(layout.beforeDemo);
   assert.deepEqual(layout.zones, [[1370, 348, 160, 20], [1870, 348, 160, 20], [2370, 348, 160, 20]]);
-  assert.deepEqual(layout.demo, [[4150, 210, 210, 26], [3932, 270, 36, 200]], '高台與鐵柵碰撞不變');
+  assert.deepEqual(layout.demo, [[4150, 210, 210, 26], [3932, 214, 36, 256]], '高台不變；v60 鐵柵加高，二段跳翻不過去');
   assert.deepEqual(layout.grounds, [[0, 3600], [3780, 4400]], '斷橋缺口不變');
   assert.equal(layout.mobBlocked, false, '怪物照走地面');
   assert.deepEqual([layout.candles, layout.high], [7, 0], '可打的燭台仍是地面那七盞');

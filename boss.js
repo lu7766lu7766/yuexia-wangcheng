@@ -2,8 +2,8 @@
    場地由 game.js 的 BattleScene（mode "boss"）建立；這裡管理戰鬥流程、戰場卡片答題與 DOM 橫幅。
    每階段：破盾 → 安全答題 → 情境追問 → 完成階段（與黑板共用 completeBossStage）→ 重創演出。
    一、六步排序；二、故障診斷（答案＋原因一起送出）；三、組 HTML 再修 HTML。從第一個未完成的階段開打。 */
-/* stopLeft／stopRight 是衝撞停點與信使活動範圍（內縮到 740×360 的觸控鍵之外）；bandPad 讓紅光帶蓋到身體外緣。 */
-const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:920,bandPad:60,answerX:960,
+/* stopLeft／stopRight 是衝撞停點與信使活動範圍（內縮到 667×375、740×360 的觸控鍵之外，含霧鍵）；bandPad 讓紅光帶蓋到身體外緣。 */
+const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:880,bandPad:60,answerX:960,
   platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
 const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,heavyCap:5,shieldIcd:380,opening:800,minRun:160,
   letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,

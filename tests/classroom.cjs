@@ -377,7 +377,7 @@ test('分班存檔與 CSV 只計入有效且不重複的房間，練習與班級
   for(const data of [{lit:badLit}, {classes:{112:{lit:badLit}}}]){
     await p.evaluate(data => localStorage.setItem('wangcheng',JSON.stringify({cls:'112',tutorialDone:true,...data})),data);
     await p.reload();
-    assert.deepEqual(await state(),[['pro-05'],false,false,'Boss · 1/5',true,true,true]);
+    assert.deepEqual(await state(),[['pro-05'],false,true,'Boss · 1/5',true,true,true]);
   }
   const importLit = async lit => {
     await p.setInputFiles('#csvFile', {
@@ -388,7 +388,7 @@ test('分班存檔與 CSV 只計入有效且不重複的房間，練習與班級
       new Set(lit.filter(id => /^pro-0[1-5]$/.test(id))).size);
   };
   await importLit(badLit);
-  assert.deepEqual(await state(),[['pro-05'],false,false,'Boss · 1/5',true,true,true]);
+  assert.deepEqual(await state(),[['pro-05'],false,true,'Boss · 1/5',true,true,true]);
   await importLit([...badLit,'pro-02','pro-01','pro-03','pro-04','pro-03']);
   assert.deepEqual(await state(),[['pro-05','pro-02','pro-01','pro-03','pro-04'],true,true,'Boss',true,true,true]);
 });

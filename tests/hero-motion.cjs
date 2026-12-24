@@ -288,9 +288,10 @@ test('v50 六個角色的站姿、跳躍、受擊、防禦都取用新目錄，�
     });
     assert.deepEqual(r.missing, [], r.sheet);
     assert.equal(r.hurt, 'hd50');
-    assert.equal(r.jump, job === 'builder' ? 'hd23' : 'hd50');
-    assert.equal(r.frames.jump, 6);
-    assert.equal(r.poses.jump[1].length, 12);
+    const cells = job === 'appraiser' ? 10 : 6; /* v60 鑑定師跳躍重做成 10 格 */
+    assert.equal(r.jump, { builder: 'hd23', mechanic: 'hd50', appraiser: 'hd60' }[job]);
+    assert.equal(r.frames.jump, cells);
+    assert.equal(r.poses.jump[1].length, 2 * cells);
     assert.equal(r.poses.hurt[1].length, 2 * r.frames.hurt, r.sheet + ' 受擊每格都有腳底座標');
     for (const [action, dir] of [['idle', r.idle], ['jump', r.jump], ['hurt', r.hurt]])
       assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', dir, `${r.sheet}-${action}.webp`)), r.sheet + action);

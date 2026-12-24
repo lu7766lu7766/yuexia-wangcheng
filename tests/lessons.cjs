@@ -99,8 +99,8 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
     await p.locator(`[data-break="${id}"] [data-val="${val}"]`).click();
   }
   await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-nav-btn.primary').click(); // 2 房完成 -> 應提早解鎖狼遺物!
-  assert.equal(await p.evaluate(() => relicUnlocked('wolf')), true, '完成 2 房應提早解鎖狼・疾行獸印');
+  await p.locator('.ls-nav-btn.primary').click(); // 2 房完成 -> 狼、霧
+  assert.deepEqual(await p.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [true, true, false], '完成 2 房解鎖狼與霧');
 
   // --- pro-03 地圖室 ---
   await p.evaluate(() => openRoom('pro-03'));
