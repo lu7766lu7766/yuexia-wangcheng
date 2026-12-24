@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="59";
+const GAME_VERSION="60";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -24,19 +24,19 @@ function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
 function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
 
 /* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
-   狼=疾行獸印（序章Boss後/完成任2房）／霧=透明薄紗／蝠=天空羽翼（後續章節，老師可補發試玩）。
+   v60 起完成 1／2／3 間房依序解鎖：狼=疾行獸印、霧=透明薄紗、蝠=天空羽翼（Boss 倒下則全部解鎖；老師仍可補發或收回）。
    一鍵狼：點一下衝 0.45 秒（不耗魔），按住就越衝越快、每秒耗 drain 魔力，放開或魔力用完才變回。
    取消4秒到期，只耗魔：手動狼進場0且回復15/s、人回復8/s、蝠進場10+上升20/s・滑翔8/s、霧進場15+15/s（升級減耗）。 */
 const RELICS={
- wolf:{form:"狼",name:"疾行獸印",unlockDesc:"序章 Boss 後，或完成任 2 房",tiers:[
+ wolf:{form:"狼",name:"疾行獸印",rooms:1,unlockDesc:"完成任 1 房",tiers:[
   {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"起步×2.0・急速×20、急速衝撞12、按住耗魔15/s"},
   {entry:0,regen:15,drain:12,speedMul:2.2,ramDmg:18,ramKnock:260,ramCd:550,desc:"起步×2.2・急速×22、急速衝撞18、按住耗魔12/s"},
   {entry:0,regen:18,drain:9,speedMul:2.45,ramDmg:26,ramKnock:360,ramCd:420,desc:"起步×2.45・急速×24.5、急速衝撞26、按住耗魔9/s"}]},
- mist:{form:"霧",name:"透明薄紗",unlockDesc:"後續章節解鎖（老師面板可補發試玩）",tiers:[
+ mist:{form:"霧",name:"透明薄紗",rooms:2,unlockDesc:"完成任 2 房",tiers:[
   {entry:15,drain:15,speedMul:1.1,takenMul:.5,desc:"進場15、耗魔15/s、受傷減半"},
   {entry:12,drain:11,speedMul:1.18,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
   {entry:10,drain:8,speedMul:1.28,takenMul:.35,desc:"進場10、耗魔8/s、受傷×0.35"}]},
- bat:{form:"蝙蝠",name:"天空羽翼",unlockDesc:"後續章節解鎖（老師面板可補發試玩）",tiers:[
+ bat:{form:"蝙蝠",name:"天空羽翼",rooms:3,unlockDesc:"完成任 3 房",tiers:[
   {entry:10,riseDrain:20,glideDrain:8,cap:320,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・滑翔8/s、高度上限320"},
   {entry:10,riseDrain:16,glideDrain:6.5,cap:360,riseSpeed:330,speedMul:1.32,desc:"上升16/s・滑翔6.5/s、高度上限360"},
   {entry:8,riseDrain:13,glideDrain:5,cap:400,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・滑翔5/s、高度上限400"}]}};
@@ -97,18 +97,24 @@ function relicSource(key){
  const ov=S.relicOverride?S.relicOverride[key]:null;
  if(ov===true)return "老師補發"; if(ov===false)return "老師收回";
  return (S.relics&&S.relics[key])?"自動解鎖":"未解鎖"}
-/* 自然解鎖檢查：狼=完成任2間有效房或Boss倒下；霧/蝠為後續章節（自然條件未到，老師補發走 override） */
+/* 自然解鎖檢查：完成的有效房數達到各遺物的 rooms，或 Boss 倒下。老師補發／收回走 override，不受影響。 */
+function relicHowTo(key){
+ const k=KeyInput.first(key);
+ return key==="wolf"?"狼・按 "+k+"／狼鍵點一下衝刺，按住就越衝越快":
+  key==="mist"?"霧・按 "+k+"／霧鍵化成霧，可以穿過鐵柵欄":"蝠・按 "+k+"／蝠鍵升空，可以飛到高處"}
 function checkRelicUnlocks(announce){
  if(!S.relics)S.relics={wolf:false,mist:false,bat:false};
  const newly=[];
- if(!S.relics.wolf&&(validLit(S.lit).length>=2||S.boss<=0)){
-  S.relics.wolf=true;
-  if(relicUnlocked("wolf"))newly.push("wolf");}
+ const rooms=validLit(S.lit).length;
+ for(const key of Object.keys(RELICS))if(!S.relics[key]&&(rooms>=RELICS[key].rooms||S.boss<=0)){
+  S.relics[key]=true;
+  if(relicUnlocked(key))newly.push(key);}
  if(newly.length&&announce){
   playSfx("reveal");
-  setMsg("遺物解鎖：疾行獸印！按 "+KeyInput.first("wolf")+"／狼鍵點一下衝刺，按住就越衝越快，直到魔力用完。");
+  const names=newly.map(k=>RELICS[k].name).join("、");
+  setMsg("遺物解鎖："+names+"！"+newly.map(relicHowTo).join("；")+"。");
   if(battleScene&&battleScene.floatText&&battleScene.hero)
-   battleScene.floatText(battleScene.hero.x,battleScene.hero.y-120,"遺物解鎖：疾行獸印","#f3d27a",30);}
+   battleScene.floatText(battleScene.hero.x,battleScene.hero.y-120,"遺物解鎖："+names,"#f3d27a",30);}
  if(newly.length){save();renderRelicPanel();updateSkillUI()}
  return newly}
 function grantMoonShards(n,why,announce=true){
@@ -299,7 +305,7 @@ function sfxCues(kind,opts={}){
     case "hurt":return [["hurt"]];
     case "dash":return [["dash",.8]];
     case "boom":return [["boom"]];
-    case "jump":return form==="霧"?[["mist",.4,1.3]]:[["jump",.6,form==="狼"?.9:1]];
+    case "jump":return form==="霧"?[["mist",.4,1.3]]:opts.air?[["jump",.6,1.28],["dash",.3,1.35]]:[["jump",.6,form==="狼"?.9:1]];
     case "land":return opts.hard?[["land-hard",.85]]:[["land",.5]];
     case "door":return [["door",.8]];
     case "transform":return opts.revert?[["revert",.7]]:[[{狼:"wolf",蝙蝠:"bat",霧:"mist"}[form]||"mist",.85]];
@@ -798,7 +804,7 @@ const CRITICAL_ASSETS=[...new Set([
 const heroArtDir=(sheet,action)=>{
  const job=sheet.split("-")[1];
  if(action==="idle")return job==="mechanic"?"hd50":"hd42";
- if(action==="jump")return job==="builder"?"hd23":"hd50";
+ if(action==="jump")return job==="builder"?"hd23":job==="appraiser"?"hd60":"hd50";
  return "hd50"}; /* hurt */
 const HD23_ASSETS=[
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
@@ -1108,7 +1114,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  const parts=[currentRoom.name+(first?"點亮！":"已點亮")];
  if(got)parts.push("獲得「"+got.name.replace(/^稱號：/,"")+"」");
  if(first)parts.push("月光碎片 +1");
- if(relics.length)parts.push("解鎖「疾行獸印」");
+ for(const k of relics)parts.push("解鎖「"+RELICS[k].name+"」（"+relicHowTo(k)+"）");
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
  const message=parts.join("・");
@@ -1465,7 +1471,8 @@ const MELEE_FX_TINTS={
   slash:[0xc9e3ed,.35],impact:[0xbe9b72,.38],
   dust:[0x927860,.49],dustCore:[0xd0ac80,.36],grit:[0xddbd94,.58]
 };
-const HUMAN_JUMP={velocity:810,riseGravity:2000,fallGravity:2350,apexGravity:1700};
+/* air＝二段跳的速度：全跳加二段最高約 250px，260px 高的平台仍要靠蝠 */
+const HUMAN_JUMP={velocity:810,air:590,riseGravity:2000,fallGravity:2350,apexGravity:1700};
 const WORLD_GRAVITY=1200;
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
 /* 法球的判定路徑：維持出手瞬間晶石的高度水平直飛（沒有杖尖資料的舊圖維持原本高度）；畫面上接近目標時會彎進牠身上，見 orbDrawY。 */
@@ -1507,7 +1514,14 @@ const HERO_ANIM_FRAMES={builder:{walk:6,attack:5,hurt:4},mechanic:{walk:6,attack
    走路圖的離地幀以頭身高度補償靴底落差，支撐幀仍貼地。
    跳躍使用各格與待機的頭身比例估算站高，屈膝或斜身仍保留姿勢的高度差。
    最後一項（若有）是獨立繪製的收勢站姿高度。武器、髮尾與光效不計入身高或落點。 */
-/* v59 女鑑定師的跑步與跳躍圖人物畫得較小（同一張臉只有站姿的 91%），站高填 273 才會和站姿一樣大 */
+/* v59 女鑑定師的跑步圖人物畫得較小（同一張臉只有站姿的 91%），站高填 273 才會和站姿一樣大；v60 跳躍圖已在素材裡換算好 */
+/* v60 鑑定師跳躍圖（assets/hd60，5×2 格）：0 蹲、1-2 躍起、3-4 頂點、5-6 下落、7-8 俯身、9 蹲落；成對的兩格是頭髮與衣襬飄動。
+   空中格以腰（256,300）為軸、離腳底 lift px，換姿勢時身體不會上下跳；蹲與落地以腳底為軸。
+   tilt 是各姿勢的傾角（度，正＝往前倒），隨跳躍過程連續變化。 */
+const HERO_AIR_POSE=[300,[256,480, 256,300, 256,300, 256,300, 256,300, 256,300, 256,300, 256,300, 256,300, 256,480]];
+const HERO_JUMP_ART={cell:512,crouch:0,land:9,leap:[1,2],apex:[3,4],fall:[5,6],dive:[7,8],
+  lift:[0,80,80,85,85,82,82,80,80,0],flap:90,push:45,release:50,
+  tilt:{"appraiser-m":{leap:-7,apex:1,fall:5,dive:-5},"appraiser-f":{leap:-21,apex:-5,fall:5,dive:-14}}};
 const HERO_POSES={
   "builder-m":{
     guard:[300,[210,480]],
@@ -1547,7 +1561,7 @@ const HERO_POSES={
     charge:[300,[210,480]],
     idle:[300,[107,303]],
     walk:[518,[345,553, 380,577, 345,563, 400,576, 340,561, 395,575]],
-    jump:[[300,300,300,300,300,300],[256,480, 256,480, 256,480, 256,480, 256,480, 256,480]],
+    jump:HERO_AIR_POSE,
     attack2:[399,[336,490, 299,490, 315,489, 272,490, 293,489, 320,430, 272,464, 299,490, 277,490, 304,490, 309,490, 277,490],466],
     attack:[501,[400,553, 380,558, 373,555, 327,553, 300,554, 387,557]],
     hurt:[300,[256,480, 256,480, 256,480, 256,480]],
@@ -1556,7 +1570,7 @@ const HERO_POSES={
     charge:[300,[210,480]],
     idle:[300,[115,302]],
     walk:[519,[335,553, 375,567, 335,554, 385,572, 360,570, 385,563]],
-    jump:[[273,273,273,273,273,273],[256,480, 256,480, 256,480, 256,480, 256,480, 256,480]],
+    jump:HERO_AIR_POSE,
     attack2:[403,[304,490, 299,489, 267,489, 299,440, 309,490, 283,489, 272,451, 336,489, 299,490, 299,489, 272,489, 293,490]],
     attack:[489,[420,563, 380,560, 353,566, 347,566, 320,568, 387,559]],
     hurt:[300,[256,480, 256,480, 256,480, 256,480]],
@@ -1978,7 +1992,7 @@ function renderKeyHints(){
    i(KeyInput.first("wolf"),"狼衝")+i(KeyInput.first("bat"),"蝠升")+i(KeyInput.first("mist"),"霧穿")}
  const help=$("helpKeys");
  if(help)help.innerHTML='<b>電腦</b><br>左 '+kbd("left")+'　右 '+kbd("right")+' 移動<br>'+
-  kbd("jump")+' 跳躍（蝠：上升）　'+kbd("down")+' 蝠下降<br>'+
+  kbd("jump")+' 跳躍，空中再按一次二段跳（蝠：上升）　'+kbd("down")+' 蝠下降<br>'+
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
@@ -2865,10 +2879,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.textures.exists(sheetKey))return sheetKey;
     if(!this.textures.exists(rawKey))return null;
     let img=this.textures.get(rawKey).getSourceImage();
-    if(!img||img.width<frames)return null;
+    if(!img||img.width<frames||frames===HERO_JUMP_ART.cell&&img.width<frames*5)return null;
     if(/^hero-(mechanic-[mf]|builder-f)-attack2-strip$/.test(rawKey))img=this.cleanAttackSheet(img,rawKey);
     if(OLD_ERASE[rawKey])img=this.eraseCells(img,frames,OLD_ERASE[rawKey]);
-    this.textures.addSpriteSheet(sheetKey,img,
+    /* frames 是格數（單列）；給 HERO_JUMP_ART.cell 則是方格邊長（多列） */
+    this.textures.addSpriteSheet(sheetKey,img,frames===HERO_JUMP_ART.cell?{frameWidth:frames,frameHeight:frames}:
       {frameWidth:Math.floor(img.width/frames),frameHeight:img.height});
     return sheetKey}
   /* 舊圖壞格離線修圖：清掉指定格內的矩形（多餘的第二把扳手、投擲期間仍握在手上的扳手）。 */
@@ -3062,7 +3077,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
       this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
-    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",6);
+    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6);
+    this.jumpTilts=this.heroJumpSheet&&poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.tilt[sheet.slice(5)]:null;
     this.heroCharge=this.textures.exists(sheet+"-charge")?sheet+"-charge":null;
     if(this.heroCharge)this.heroPoses[this.heroCharge]=poses.charge;
     this.heroGuard=this.textures.exists(sheet+"-guard")?sheet+"-guard":null;
@@ -3135,7 +3151,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;this.heroPath=[];
-    this.jumpPhase=null;this.landUntil=0;this.prevAttackInput=false;
+    this.jumpPhase=null;this.landUntil=0;this.prevAttackInput=false;this.resetAirJump();
     this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
     this.dash=null;this.kbDashTap=false;
     this.holdSoundPlayed=false;this.holdFace=0;
@@ -3335,7 +3351,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.mode!=="boss")setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote,
       !missN);
-    checkRelicUnlocks(false);this.applyCalm();
+    const relics=checkRelicUnlocks(false);this.applyCalm();
+    if(relics.length&&this.mode!=="boss")setMsg("新的變身可以用了！"+relics.map(relicHowTo).join("；")+"。",true); /* 舊存檔補解鎖時告訴玩家 */
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(arena)this.bossFight=new BossFight(this);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
@@ -4056,6 +4073,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 這一刻的身體傾斜。角色圖到這一幀最後才套用，武器端與握點要用同一個值，不能讀圖上一幀的旋轉。 */
   heroTilt(){
     const b=this.hero.body,grounded=b.blocked.down||b.touching.down;
+    if(this.airTilt!==null&&this.airTilt!==undefined&&!grounded&&!this.dead&&this.form==="人"&&this.heroVisual.texture.key===this.heroJumpSheet)return this.airTilt;
     return this.form==="人"&&grounded&&!this.dead?(this.actionLean||this.gait.lean||0):this.heroLean;
   }
   syncHeroVisual(){
@@ -4069,7 +4087,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.height;
       this.heroVisualScale=FORM_BODY[this.form].display/stature;
       this.heroVisualShift=frame.width/2-x;
-      this.heroVisualLift=v.texture.key===this.heroJumpSheet?HERO_JUMP_LIFT[number]:0;
+      this.heroVisualLift=v.texture.key===this.heroJumpSheet?(this.jumpTilts?HERO_JUMP_ART.lift:HERO_JUMP_LIFT)[number]:0;
       v.setOrigin(.5,y/frame.height);
     }
     const time=this.time.now, human=this.form==="人";
@@ -4092,7 +4110,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const tilt=this.heroTilt();
     v.setRotation(tilt);
     const shift=face*this.heroVisualShift*v.scaleX;
-    v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt));
+    v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt)+this.takeoffLag(time));
+    this.applyAirSpin(time);
   }
   playHeroPose(key,rate=1){
     const v=this.heroVisual;
@@ -4152,8 +4171,77 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 無 hd23 跳躍素材時沿用基礎動畫或待機圖。 */
   setJumpFrame(n){
+    if(this.jumpTilts)n=this.jumpArtFrame(n);
+    else if(this.time.now<this.airPoseUntil&&n&&n<5)n=this.cfg.jobKey==="mechanic"?2:0; /* 二段跳：架構師縮身翻一圈，建城師先屈膝再蹬 */
     if(this.heroJumpSheet)this.setHeroFrame(this.heroJumpSheet,n);
     else if(!this.playHeroAnim("jump"))this.restoreHeroIdle();
+  }
+  /* v60 鑑定師的跳躍：先蹲再躍起、頂點收腿、下落、俯身伸腳、蹲落。同一姿勢的兩格輪流出，頭髮與衣襬會飄。 */
+  jumpArtFrame(n){
+    const A=HERO_JUMP_ART,now=this.time.now;
+    if(n===0||n===5){this.airTilt=null;return n?A.land:A.crouch}
+    if(now-this.takeoffAt<A.push&&n<3){this.airTilt=0;this.airTiltAt=now;return A.crouch}
+    const pose=now<this.airPoseUntil?"apex":n<3?"leap":n===3?"apex":this.hero.body.velocity.y>540?"dive":"fall";
+    const goal=this.face*Phaser.Math.DegToRad(this.jumpTilts[pose]);
+    const dt=Math.min(50,now-(this.airTiltAt||now));this.airTiltAt=now;
+    this.airTilt=this.airTilt==null?goal:this.airTilt+(goal-this.airTilt)*(1-Math.exp(-dt/55));
+    return A[pose][this.fxReduced?0:Math.floor(now/A.flap)%2];
+  }
+  /* 起跳時身體已經在上升，畫面上的腳先留在地上蹬一下再追上去：不拖慢操作，但看得出是「跳」出去的。 */
+  takeoffLag(time){
+    const A=HERO_JUMP_ART,age=time-this.takeoffAt;
+    if(!this.jumpTilts||this.form!=="人"||this.dead||age<0||age>=A.push+A.release||this.heroVisual.texture.key!==this.heroJumpSheet)return 0;
+    return Math.max(0,this.takeoffY-this.hero.y)*Math.min(1,1-(age-A.push)/A.release);
+  }
+  /* 架構師二段跳：以身體中心翻一圈 */
+  applyAirSpin(time){
+    const age=time-this.airSpinAt,v=this.heroVisual;
+    if(!(age>=0&&age<320)||this.fxReduced||this.form!=="人"||this.dead||v.texture.key!==this.heroJumpSheet)return;
+    const p=age/320,a=this.airSpinFace*Math.PI*2*(1-(1-p)**2),c=Math.cos(a),s=Math.sin(a);
+    const cx=this.hero.x,cy=this.hero.y-66,dx=v.x-cx,dy=v.y-cy;
+    v.setPosition(cx+dx*c-dy*s,cy+dx*s+dy*c).setRotation(v.rotation+a);
+  }
+  resetAirJump(){this.airJumped=false;this.airPoseUntil=0;this.airSpinAt=this.takeoffAt=-1e9;this.takeoffY=0;this.airTilt=null}
+  /* 快落地時按跳，留給落地後的那一跳，不浪費二段跳 */
+  landingSoon(){
+    const b=this.hero.body,x=this.hero.x;
+    if(b.velocity.y<=0)return false;
+    let floor=this.mode!=="boss"&&this.overBridgeGap(x)?Infinity:GROUND_Y;
+    for(const p of this.ledges||[])if(b.bottom<=p.top+2&&x>=p.x1-20&&x<=p.x2+20)floor=Math.min(floor,p.top);
+    return floor-b.bottom<b.velocity.y*.09;
+  }
+  airJump(time,held){
+    const h=this.hero,job=this.cfg.jobKey,y=h.body.bottom+2;
+    this.airJumped=true;this.jumpBufferUntil=0;this.coyoteUntil=0;
+    this.jumpPhase="air";this.jumpCut=!held;
+    h.setVelocityY(-HUMAN_JUMP.air*(held?1:JUMP_TAP_MUL));
+    this.fallPeakY=Math.min(this.fallPeakY,h.body.bottom);
+    this.jumpStretchUntil=time+90;this.takeoffAt=-1e9;
+    this.airPoseUntil=time+(job==="mechanic"?320:job==="builder"?75:70);
+    if(job==="mechanic"){this.airSpinAt=time;this.airSpinFace=this.face}
+    playSfx("jump",{form:this.form,air:true});
+    this.airStep(h.x,y,job);
+  }
+  /* 二段跳腳下的踏點：三職各自的顏色，鑑定師是魔法陣 */
+  airStep(x,y,job){
+    const color=job==="builder"?0xffd070:job==="mechanic"?0x61eadd:0xb98cff,light=job==="builder"?0xfff0c4:job==="mechanic"?0xd6fffa:0xf0e2ff;
+    const g=this.add.graphics().setDepth(8).setBlendMode(Phaser.BlendModes.ADD).setPosition(x,y).setName("air-step");
+    g.fillStyle(color,.28).fillEllipse(0,0,92,22);
+    g.lineStyle(3,color,.95).strokeEllipse(0,0,92,22).lineStyle(1.5,light,.95).strokeEllipse(0,0,78,18);
+    if(job==="appraiser"){
+      /* 兩個交疊的三角形，壓扁成地上的六芒星 */
+      for(const o of [0,Math.PI/3]){
+        const p=[0,1,2].map(i=>{const a=o+i*Math.PI*2/3;return [Math.cos(a)*37,Math.sin(a)*8.6]});
+        g.lineStyle(1.8,light,.9);p.forEach((q,i)=>{const r=p[(i+1)%3];g.lineBetween(q[0],q[1],r[0],r[1])});
+      }
+    }
+    g.setScale(.45);
+    this.tweens.add({targets:g,scale:this.fxReduced?1:1.35,duration:150,ease:"Cubic.easeOut"});
+    this.tweens.add({targets:g,alpha:0,delay:120,duration:230,onComplete:()=>g.destroy()});
+    if(job==="builder")this.fxDust(x,y+4,1.25,.6);
+    this.fxBurst(x,y,{n:job==="mechanic"?8:12,dir:Math.PI/2,spread:2.4,speed:[50,190],grav:120,
+      colors:[color,light],ttl:[240,480],shrink:.8});
+    if(!this.fxReduced)this.fxGhost(.3,170);
   }
   updateCooldownUI(){
     const skill=CLASS_SKILLS[this.cfg.jobKey], spell=MAGIC[this.cfg.jobKey], now=this.time.now;
@@ -6641,7 +6729,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(time<(this.jumpBufferUntil||0))this.coyoteUntil=time+110;
       }
     }
-    if(floorNow)this.fallPeakY=this.hero.body.bottom;
+    if(floorNow){this.fallPeakY=this.hero.body.bottom;
+      if(this.airJumped&&this.hero.body.velocity.y>=0){this.airJumped=false;this.airPoseUntil=0;this.airSpinAt=-1e9}}
     if(floorNow&&time>this.landUntil&&this.jumpPhase==="land")this.jumpPhase=null;
     this.fxWasFloor=floorNow;this.fxPrevVy=this.hero.body.velocity.y;
     const cam = this.cameras.main;
@@ -6799,8 +6888,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         playSfx("jump",{form:this.form});
         this.jumpPhase="air";this.jumpCut=!jump;
         this.hero.setVelocityY(-(human?HUMAN_JUMP.velocity:580)*(jump?1:JUMP_TAP_MUL));
-        if(human)this.jumpStretchUntil=time+70;
+        if(human){this.jumpStretchUntil=time+70;
+          if(onFloor){this.takeoffAt=time;this.takeoffY=this.hero.y}}
         this.fxDust(this.hero.x,this.hero.body.bottom+3,1,.55);
+      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&time>=this.hurtUntil&&!this.landingSoon()){
+        this.airJump(time,jump); /* v60 二段跳：空中再按一次，落地才會恢復 */
       }
       if(!jump&&!onFloor&&this.hero.body.velocity.y<-(human?280:220)&&!this.jumpCut){
         this.jumpCut=true;this.hero.setVelocityY(this.hero.body.velocity.y*JUMP_TAP_MUL);
@@ -6818,7 +6910,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else if(!this.cast&&time>=this.atkPoseUntil&&time>this.hurtUntil){
       const walking=Math.abs(this.hero.body.velocity.x)>12;
       if(this.form!=="人")this.playFormAnim();
-      else if(this.jumpPhase==="land"&&time<this.landUntil&&!walking)this.setJumpFrame(5);
+      else if(this.jumpPhase==="land"&&time<this.landUntil-(walking?80:0)&&(!walking||this.jumpTilts))this.setJumpFrame(5); /* 鑑定師跑著落地也先蹲一下再起步 */
       else if(!onFloor||this.hero.body.velocity.y<0)this.setJumpFrame(V23Logic.jumpFrame(this.hero.body.velocity.y,null));
       else this.updateGait(dt,floorNow,speed);
     }

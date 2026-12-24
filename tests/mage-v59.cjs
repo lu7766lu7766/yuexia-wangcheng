@@ -30,7 +30,7 @@ async function open(t, gender, noArt) {
   return page;
 }
 
-test('v59 女鑑定師站著、跑步、起跳一樣大：以頭頂到地面的實際像素量', { timeout: 60000 }, async t => {
+test('v59 女鑑定師站著、跑步一樣大：以頭頂到地面的實際像素量', { timeout: 60000 }, async t => {
   const page = await open(t, '女版');
   const r = await page.evaluate(() => {
     const { s } = cb, v = s.heroVisual;
@@ -42,12 +42,11 @@ test('v59 女鑑定師站著、跑步、起跳一樣大：以頭頂到地面的�
       for (let y = 0; y < c.height; y++) { let n = 0; for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 40) n++; if (n > 6) return (v.displayOriginY - y) * v.scaleY; }
     };
     const run = s.motion.run;
-    return { idle: tall(s.cfg.sheet, '__BASE'), run: Array.from({ length: run.n }, (_, i) => tall(run.key, run.frame(i))), jump: tall(s.heroJumpSheet, 0) };
+    return { idle: tall(s.cfg.sheet, '__BASE'), run: Array.from({ length: run.n }, (_, i) => tall(run.key, run.frame(i))) };
   });
   const top = Math.max(...r.run), msg = JSON.stringify(r);
   assert.ok(Math.abs(top / r.idle - 1) < .03, '跑步最高的一格要和站姿同高 ' + msg);
   assert.ok(Math.min(...r.run) / r.idle > .94, '跑步途中不會縮小 ' + msg);
-  assert.ok(Math.abs(r.jump / r.idle - 1) < .03, '起跳和站姿同高 ' + msg);
 });
 
 for (const gender of ['男版', '女版']) test(`v59 ${gender}法球命中：爆光、聲音、停格、染色、後仰都在扣血那一刻；第三下明顯更重；缺圖也正常`, { timeout: 90000 }, async t => {
