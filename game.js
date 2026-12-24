@@ -4437,7 +4437,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.tweens.add({targets:g,alpha:0,duration:130,onComplete:()=>g.destroy()});
     }
     if(this.textures.exists("fx-magic-hit")){
-      const sp=this.fxOneShot("fx-magic-hit",x,y,{display:size,depth:14,life:420,alpha:reduced?.6:1,flip:face<0});
+      const sp=this.fxOneShot("fx-magic-hit",x,y,{display:size,depth:14,life:420,alpha:reduced?.6:stage===2?.84:1,flip:face<0});
       if(!reduced){const k=sp.scaleX;sp.setScale(k*.72);this.tweens.add({targets:sp,scaleX:k*1.12,scaleY:k*1.12,duration:210,ease:"Cubic.Out"})}
     }else this.fxSpark(x,y,size/118,0xc79bff,.9);
     if(reduced)return;
@@ -4450,7 +4450,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     },onComplete:()=>ring.destroy()});
     this.fxBurst(x,y,{n:[12,15,26][stage],dir:face>0?0:Math.PI,spread:2.3,speed:[130,[380,420,560][stage]],grav:520,
       colors:[0xffffff,0xd9b0ff,0x9a5cff,0xffe2a0],ttl:[260,560],scale:1.25,shrink:1});
-    if(stage===2)this.fxDust(x,this.hero.body.bottom+2,1.6,.6);
   }
   fxSpark(x,y,scale,tint,alpha){ /* 接觸後的命中星爆 */
     if(this.textures.exists("fx-hit-hd")){
@@ -6291,6 +6290,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return ahead&&Math.hypot(dx,dy*1.25)<=radius;
     };
     this.fxMagicHit(x,y,face,hit.stage,(x-from.x)*face>0?from:null);
+    if(hit.stage===2&&first.m!==this.boss&&!first.m.getData("fly"))this.fxDust(x,box.bottom+2,1.6,.6); /* 塵土揚在怪物腳下 */
     this.magicBlast=hit;
     try{this.hitAttackTargets(hit,t=>t===first.m||inBlast(t)||(t.isBossLetter||!t.body)&&reaches(t))}
     finally{this.magicBlast=null}
