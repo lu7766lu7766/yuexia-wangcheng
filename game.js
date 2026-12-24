@@ -2459,7 +2459,7 @@ function fbBg(far) {
 /* ---------- Phaser 戰鬥場景 ---------- */
 const WORLD_W = 4400, GROUND_Y = 470;
 /* v23 變身示範區（Boss門後，選修不擋主線）：斷橋3600-3780(狼) → 鐵柵欄3950(霧穿/蝠越) → 高台4150(蝠) */
-const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:264, /* 要高過全跳加二段（約 250），柵欄才非用霧不可 */
+const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:256, /* 高過全跳加二段（最高 248），非用霧不可；低於高台 260，狼從高台衝出去不會撞到 */
 
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
 const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
