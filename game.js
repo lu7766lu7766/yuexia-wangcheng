@@ -2459,7 +2459,8 @@ function fbBg(far) {
 /* ---------- Phaser 戰鬥場景 ---------- */
 const WORLD_W = 4400, GROUND_Y = 470;
 /* v23 變身示範區（Boss門後，選修不擋主線）：斷橋3600-3780(狼) → 鐵柵欄3950(霧穿/蝠越) → 高台4150(蝠) */
-const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:200,
+const DEMO={x:3420,bridgeGap:[3600,3780],bridgeCheckpoint:3540,fenceX:3950,fenceH:264, /* 要高過全跳加二段（約 250），柵欄才非用霧不可 */
+
  platform:{x1:4150,x2:4360,top:GROUND_Y-260}};
 const BRIDGE_MID=(DEMO.bridgeGap[0]+DEMO.bridgeGap[1])/2;
 /* v50 長廊石陽台：站在兩扇門正中間（門距 500＝柱距節奏），避開門牌與線索信封；
@@ -4103,7 +4104,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const grounded=h.body.blocked.down||h.body.touching.down;
     /* 職技用跳躍圖的靜止格，整段共用比例；跳躍時才套用各格頭身校正。 */
     const base=this.dash&&v.texture.key===this.heroJumpSheet
-      ?FORM_BODY[this.form].display/this.heroPoses[this.heroJumpSheet][0][3]:this.heroVisualScale;
+      ?FORM_BODY[this.form].display/(this.heroPoses[this.heroJumpSheet][0][3]||this.heroPoses[this.heroJumpSheet][0]):this.heroVisualScale;
     const stillImage=human&&v.texture.key===this.cfg.sheet&&v.frame.name==="__BASE";
     const moving=Math.abs(h.body.velocity.x)>24;
     const charge=this.dash?.hold==="charge";
@@ -6628,7 +6629,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
       this.fxSpark(this.hero.x,this.hero.body.center.y,.9);
       this.floatText(this.hero.x,this.hero.y-100,"-"+dmg,"#ff8a8a",26);
-      this.hurtFlash(this.heroVisual,130,()=>{if(!this.dead)this.heroVisual.clearTint()});
+      this.hurtFlash(this.heroVisual,130,()=>{if(!this.dead&&this.form==="人")this.heroVisual.clearTint()});
       this.drawHud();
       return;
     }

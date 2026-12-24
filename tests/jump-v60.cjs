@@ -143,3 +143,22 @@ test('v60 二段跳的取得條件：測試期間全開；關掉測試開關後�
   assert.deepEqual([r.trial, r.three, r.four, r.boss], [[true, true], false, true, true], JSON.stringify(r));
   assert.match(r.said, /月影之靴/); assert.match(r.panel, /二段跳・月影之靴：可以使用/);
 });
+
+test('v60 二段跳翻不過鐵柵欄，也跳不過斷橋（仍要靠霧與狼／蝠）', { timeout: 60000 }, async t => {
+  const page = await open(t, 'mechanic', '男版');
+  const r = await page.evaluate(() => {
+    const { s, step } = cb;
+    const go = x0 => {
+      let best = -1e9;
+      for (const run of [20, 60, 100, 140]) for (const at of [18, 24, 30]) {
+        BattleInput.jump = false; BattleInput.axisX = 0; s.hero.setPosition(x0 - run, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); for (let i = 0; i < 12; i++) step();
+        BattleInput.axisX = 1; for (let i = 0; i < 6; i++) step(); BattleInput.jump = BattleInput.jumpTap = true; for (let i = 0; i < at; i++) step();
+        BattleInput.jump = false; step(); BattleInput.jump = BattleInput.jumpTap = true;
+        for (let i = 0; i < 80; i++) { step(); best = Math.max(best, s.hero.x); }
+      }
+      return best;
+    };
+    return { fence: go(DEMO.fenceX - 40), wall: s.fenceZone.body.left, bridge: go(DEMO.bridgeGap[0] - 20), mid: BRIDGE_MID };
+  });
+  assert.ok(r.fence < r.wall && r.bridge <= r.mid + 1, JSON.stringify(r));
+});
