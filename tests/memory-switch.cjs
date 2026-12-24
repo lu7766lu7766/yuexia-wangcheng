@@ -119,7 +119,7 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
       assert.deepEqual(run, {
         key: 'hero42-' + row.hero + '-run',
         file: isMechanic ? 'assets/hd49/hero-mechanic-f-run-v2.webp' : 'assets/hd49/hero-appraiser-f-run.webp',
-        n: isMechanic ? 30 : 32, stride: isMechanic ? 304 : 168,
+        n: isMechanic ? 30 : 32, stride: isMechanic ? 304 : 185,
       });
       assert.deepEqual(requests.filter(f => /^assets\/hd(?:42|49|50|51)\/hero-.*-run(?:-v2)?\.webp$/.test(f)), [run.file]);
     }
