@@ -40,6 +40,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           const [edge, beyond, behind, high, corner] = s.mobs.getChildren();
           const boss = s.boss;
           const candle = s.candles[0];
+          candle.setData('on', false); /* 後面才用到：先熄掉，免得被前幾發的爆風打掉 */
           const heroX = 800;
           const heroY = GROUND_Y;
           const targets = [edge, beyond, behind, high, corner, boss];
