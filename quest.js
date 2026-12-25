@@ -10,7 +10,7 @@ const QUEST_PROPS=[
   {id:"clock",name:"自鳴鐘",x:470,base:GROUND_Y+4,h:196,say:"噹——噹——路斷了，它靠裡頭的發條還是準時報時。",note:"自鳴鐘：靠自己就會響"},
   {id:"mirror",name:"傳訊水鏡",x:670,base:GROUND_Y-113,h:176,say:"平常會映出遠方港口的天氣，現在路斷了，只剩一片灰霧。",note:"傳訊水鏡：得問遠方才看得到"},
   {id:"lamp",name:"石油燈",x:865,base:GROUND_Y+4,h:168,say:"火石和燈油都在燈裡，一擦就亮，不必等外面送什麼來。",note:"石油燈：靠自己就能亮"},
-  {id:"dovecote",name:"信鴿架",x:1060,base:GROUND_Y-113,h:176,say:"鴿子飛不出迷霧，帶不回別城的最新消息，只能空手飛回來。",note:"信鴿架：得靠遠方回信"}];
+  {id:"dovecote",name:"信鴿架",x:1060,base:GROUND_Y-113,h:150,say:"鴿子飛不出迷霧，帶不回別城的最新消息，只能空手飛回來。",note:"信鴿架：得靠遠方回信"}];
 const QUEST_ITEMS=[
   {id:"hourglass",name:"沙漏",far:false,why:"沙子就在玻璃瓶裡，倒過來就能計時，哪需要去問遠方？"},
   {id:"abacus",name:"口袋算盤",far:false,why:"算珠就在你指尖，自己撥一撥就算出來了，不必問遠方！"},
@@ -201,7 +201,7 @@ class QuestRoom{
     this.plate(QUEST.exit,GROUND_Y-222,"返回長廊");
     this.keeper=this.pic("quest-keeper",QUEST.keeper,GROUND_Y+5,172,8.4);
     s.add.ellipse(QUEST.keeper,GROUND_Y+6,78,12,0x000000,.42).setDepth(3);
-    this.keeperGlow=this.glow(QUEST.keeper-34,GROUND_Y-112,0xffb24a,3,8.3).setAlpha(.5);
+    this.keeperGlow=this.glow(QUEST.keeper,GROUND_Y-46,0xffb24a,2.6,8.5).setAlpha(.5);
     this.plate(QUEST.keeper,GROUND_Y-192,QUEST_TALK.keeper);
     this.mark=s.add.text(QUEST.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
     this.props=QUEST_PROPS.map(p=>{
@@ -209,6 +209,8 @@ class QuestRoom{
       const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-16,p.name),angle:0};
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
       im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im); /* 沿用燭台的命中判定：揮武器敲得到 */
+      if(p.id==="lamp")im.setTint(0x6d7490); /* 還沒點亮 */
+      if(p.id==="dovecote")this.dove=this.pic("quest-dove",p.x-6,p.base-p.h+8,35,7.5);
       if(q.found.includes(p.id))this.settle(o);
       return o});
     /* 城門廣場：大門、兩座吊火盆、石像底座 */
@@ -288,14 +290,18 @@ class QuestRoom{
       s.tweens.add({targets:t,y:t.y-56,alpha:0,delay:260,duration:900,onComplete:()=>t.destroy()});
     }else if(p.id==="lamp"){
       playSfx("hit",{light:true});s.fxSpark(p.x,p.base-p.h*.74,1.2,0xffe27a);
-      this.later(260,()=>{playSfx("heal");s.fxBurst(p.x,p.base-p.h*.74,{n:14,dir:-Math.PI/2,spread:2.2,speed:[30,150],grav:-60,colors:[0xffe27a,0xffb24a,0xffffff],ttl:[380,760]});p.lit=true});
+      this.later(260,()=>{playSfx("heal");s.fxBurst(p.x,p.base-p.h*.74,{n:14,dir:-Math.PI/2,spread:2.2,speed:[30,150],grav:-60,colors:[0xffe27a,0xffb24a,0xffffff],ttl:[380,760]});p.im.clearTint();p.lit=true});
     }else{
       playSfx("jump",{air:true});
-      const t=s.add.text(p.x,p.base-p.h*.86,"🕊️",{fontSize:"36px",padding:{top:4,bottom:4}}).setOrigin(.5).setDepth(12);
-      s.tweens.add({targets:t,x:p.x+210,y:t.y-70,alpha:.25,duration:480,ease:"Quad.Out",yoyo:true,hold:120,onYoyo:()=>s.fxSmoke(t.x,t.y,.8),onComplete:()=>{t.destroy();s.fxDust(p.x,p.base-p.h*.8,.7,.4)}});
+      const d=this.dove;if(!d)return;
+      const x=d.x,y0=d.y,k=d.getData("baseScale");s.tweens.killTweensOf(d);d.setPosition(x,y0).setAlpha(1).setFlipX(false);
+      /* 撲翅飛進霧裡，又空手折回來 */
+      s.tweens.add({targets:d,scaleY:{from:k*.72,to:k*1.18},duration:75,yoyo:true,repeat:6,onComplete:()=>d.setScale(k)});
+      s.tweens.add({targets:d,x:x+190,y:y0-62,angle:-12,alpha:.2,duration:480,ease:"Quad.Out",yoyo:true,hold:120,
+        onYoyo:()=>{s.fxSmoke(d.x,d.y-14,.9);d.setFlipX(true)},onComplete:()=>{d.setPosition(x,y0).setAngle(0).setAlpha(1).setFlipX(false);s.fxDust(x,y0,.6,.4)}});
     }}
   /* 看過的樣子 */
-  settle(p){p.plate.setText("✓ "+p.name).setColor("#ffdf6b");p.glow.setVisible(p.id==="lamp");if(p.id==="lamp"){p.lit=true;p.glow.setTint(0xffb24a).setScale(4.6).setPosition(p.x,p.base-p.h*.74)}}
+  settle(p){p.plate.setText("✓ "+p.name).setColor("#ffdf6b");p.glow.setVisible(p.id==="lamp");if(p.id==="lamp"){p.im.clearTint();p.lit=true;p.glow.setTint(0xffb24a).setScale(4.6).setPosition(p.x,p.base-p.h*.74)}}
   tip(){
     const q=S.quest,n=questLeft(),talk=isDesktop()?"按 "+KeyInput.first("door"):"點按鈕";
     if(this.phase!=="explore")return;
@@ -536,7 +542,7 @@ class QuestRoom{
     const s=this.s,b=this.boss,calm=s.fxReduced;
     /* 守門人：呼吸、提燈火光、轉頭看人 */
     if(this.keeper){this.keeper.setFlipX(s.hero.x>QUEST.keeper);const k=this.keeper.getData("baseScale");this.keeper.setScale(k,k*(1+.008*Math.sin(time/520)))}
-    this.keeperGlow.setX(QUEST.keeper+(s.hero.x>QUEST.keeper?34:-34)).setAlpha(.42+.1*Math.sin(time/170));
+    this.keeperGlow.setAlpha(.42+.1*Math.sin(time/170));
     this.mark.setY(GROUND_Y-226+Math.sin(time/220)*5);
     for(const p of this.props){
       const seen=S.quest.found.includes(p.id);
@@ -564,5 +570,5 @@ class QuestRoom{
   }
 }
 /* 只給城門關卡用的圖，離場就釋放 */
-const QUEST_TEX=Object.fromEntries([["keeper","keeper"],...QUEST_PROPS.map(p=>[p.id,p.id]),["gate","gate"],["plinth","plinth"],["brazier","brazier"]].map(([k,f])=>["quest-"+k,questImg(f)]));
+const QUEST_TEX=Object.fromEntries([["keeper","keeper"],...QUEST_PROPS.map(p=>[p.id,p.id]),["dove","dove"],["gate","gate"],["plinth","plinth"],["brazier","brazier"]].map(([k,f])=>["quest-"+k,questImg(f)]));
 if(BattleScene)Object.assign(BattleScene.prototype,QUEST_SCENE);

@@ -81,7 +81,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
     const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
-    openRoom('pro-01'); out.room = shown(); out.quick = document.querySelectorAll('.ls-teacher-quick,.ls-reveal-btn,.ls-teacher-tasks').length;
+    openLesson('pro-01'); out.room = shown(); out.quick = document.querySelectorAll('.ls-teacher-quick,.ls-reveal-btn,.ls-teacher-tasks').length;
     document.getElementById('lessonClue').click(); out.clue = shown(); out.pane = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     toolsTab('dice'); out.dice = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     openTools('tools'); out.tools = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
@@ -96,7 +96,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
 test('v67 學生自己闖關：不能跳關、中途離開進度還在、完成三步才點亮；五間房走完可以打 Boss，不寫入單頁教材的紀錄', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page);
-  const room = id => page.evaluate(id => openRoom(id), id), lit = () => page.evaluate(() => S.lit.length);
+  const room = id => page.evaluate(id => openLesson(id), id), lit = () => page.evaluate(() => S.lit.length);
   await room('pro-01');
   await tap(page, '[data-step="3"]'); assert.match(await page.textContent('.ls-footer-hint'), /先依序完成/);
   assert.equal(await page.locator('.ls-nav-btn.primary').isDisabled(), true); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false);
@@ -161,21 +161,21 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click(); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.getByRole('button', { name: '離開教師版' }).click();
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, phaserGame.scene.isPaused('Explore')]), [false, 'student', false]);
-  assert.equal(await page.evaluate(() => { openRoom('pro-01'); return document.querySelectorAll('.ls-teacher-quick').length; }), 0);
+  assert.equal(await page.evaluate(() => { openLesson('pro-01'); return document.querySelectorAll('.ls-teacher-quick').length; }), 0);
 });
 
 test('v67 老師開過的房間，離開教師版後不會留給學生；還原存檔後從第一步重新闖關；學生從選單看得到線索', { timeout: 90000 }, async t => {
   const page = await open(t);
   await login(page); await page.click('#teacherClose'); await play(page);
-  await page.evaluate(() => { openRoom('pro-01'); closeTools(); openTeacher(); }); await page.getByRole('button', { name: '離開教師版' }).click();
+  await page.evaluate(() => { openLesson('pro-01'); closeTools(); openTeacher(); }); await page.getByRole('button', { name: '離開教師版' }).click();
   await page.click('#btnMap'); assert.equal(await page.locator('#returnRoom').isVisible(), false);
   assert.equal(await page.evaluate(() => { returnToRoom(); return document.querySelectorAll('.ls-mode-teacher,.ls-reveal-btn,.ls-teacher-quick').length; }), 0);
   /* 點亮前先匯出，點亮後再進一次房間，再匯入舊存檔 */
   const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
-  await page.evaluate(() => { openRoom('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openRoom('pro-01'); });
-  await next(page); await page.evaluate(() => { openRoom('pro-01'); closeTools(); });
+  await page.evaluate(() => { openLesson('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); });
+  await next(page); await page.evaluate(() => { openLesson('pro-01'); closeTools(); });
   await page.setInputFiles('#csvFile', await file.path()); await page.waitForFunction(() => S.lit.length === 0);
-  await page.evaluate(() => openRoom('pro-01'));
+  await page.evaluate(() => openLesson('pro-01'));
   assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '0'); assert.equal(await page.locator('.ls-reward').count(), 0);
   await page.evaluate(() => { closeTools(); S.clues.push('長廊撿到的線索'); }); await page.click('#btnMenu');
   await page.locator('#pausePanel').getByRole('button', { name: '線索', exact: true }).click(); assert.match(await page.textContent('#clues'), /長廊撿到的線索/);
@@ -242,7 +242,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await page.click('#btnTeacher'); await check('登入', '#teacherPanel button,#teacherPw', '.teacher-card');
   await page.keyboard.press('Escape'); await login(page); await check('專區', '#teacherPanel button,#teacherZone p,#teacherZone a', '.teacher-card');
   await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); await check('選單', '#pausePanel button', '#pausePanel .help-card');
-  await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openRoom('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
+  await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
   await page.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); checkRelicUnlocks(false); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
   assert.equal(await page.locator('.gear-relic .up').count(), 3);
   for (let i = 0; i < 3; i++) assert.equal(await page.evaluate(i => { const c = document.querySelectorAll('.gear-relic')[i].getBoundingClientRect(), b = document.querySelectorAll('.gear-relic .up')[i], r = b.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && b.scrollWidth <= b.clientWidth + 1; }, i), true, '升級鈕在卡片內 ' + i);

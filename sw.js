@@ -65,6 +65,7 @@ const PRECACHE = [
   "assets/hd72/mirror.webp",
   "assets/hd72/lamp.webp",
   "assets/hd72/dovecote.webp",
+  "assets/hd72/dove.webp",
   "assets/hd72/gate.webp",
   "assets/hd72/plinth.webp",
   "assets/hd72/brazier.webp",
