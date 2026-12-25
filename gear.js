@@ -199,7 +199,7 @@ const GEAR_SCENE={
   /* 武器附帶的額外傷害：不停格、不擊退，也不搶主攻擊的聲音 */
   procHit(m,mul,face){
     const buff=this.time.now<(this.knowledgeBuffUntil||0)?1.25:1;
-    const dmg=Math.max(1,Math.round(this.cfg.stats.atk*this.gear.atk*mul*buff*(.9+Math.random()*.2)));
+    const dmg=Math.max(1,Math.round(this.cfg.stats.atk*this.gear.atk*this.lvMul*mul*buff*(.9+Math.random()*.2)));
     if(m===this.boss){if(!this.bossFight)this.damageBoss(dmg,face,false,"proc")}
     else this.damageMob(m,dmg,face,false,0,0,"proc")},
   /* 打中之後：各武器的特殊效果，和扣血同一刻發生 */
@@ -268,7 +268,7 @@ const GEAR_SCENE={
     if(this.drops.length)this.drops=this.drops.filter(d=>this.stepDrop(d,time));
     if(this.respawns.length&&!S.calmMode)this.respawns=this.respawns.filter(r=>{
       if(time<r.at||Math.abs(r.home-this.hero.x)<LOOT.away)return true;
-      this.spawnMobs([[r.home,r.kind]]);
+      this.spawnMobs([[r.home,r.kind,!this.eliteAlive()&&Math.random()<eliteChance(heroLv())]]);
       const m=this.mobs.getChildren().at(-1);m.setAlpha(0);this.tweens.add({targets:m,alpha:1,duration:500});
       this.fxSmoke(r.home,m.y+10,.9);return false})},
   poisonHit(m,dmg){const f=Math.sign(m.x-this.hero.x)||1;m===this.boss?this.damageBoss(dmg,f,false,"proc"):this.damageMob(m,dmg,f,false,0,0,"proc")},

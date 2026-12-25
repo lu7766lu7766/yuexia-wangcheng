@@ -133,7 +133,7 @@ test('文字膠囊預設隱藏（名稱仍在 aria-label），魔法鍵只留 MP
   assert.deepEqual(a.states, ['tMagic:40'], '只有魔法鍵留 MP 數字');
   assert.match(a.aria[0], /^爆衝，/);
   assert.match(a.aria[1], /^瞬殺，.*消耗 40 MP/);
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   const e = await measure(p);
@@ -267,7 +267,7 @@ test('教學練習借用狼時狼鍵才出現；舊版位置存檔重置（保�
   await p.evaluate(() => { battleScene.tutorial = false; updateSkillUI(); });
   assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
   /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   const w0 = await rect(p, '.t-wolf');
   const c = {x: w0.x + w0.w / 2, y: w0.y + w0.h / 2};
@@ -310,7 +310,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await enterGame(p);
   await unlock(p, true);
   /* 編輯模式把狼鍵往左拖到職技鍵左邊的空地 */
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   await dragIn(p, '.t-wolf', -150, 20);
   const target = await centerOf(p, '.t-wolf');
@@ -366,7 +366,7 @@ test('未自訂的變身鍵：部分解鎖時，編輯前、編輯中、離開�
   for (const [form, sel] of [['wolf', '.t-wolf'], ['bat', '.t-bat'], ['mist', '.t-mist']]) {
     await p.evaluate(form => { S.relicOverride = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
     const before = await centerOf(p, sel);
-    await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+    await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
     await p.waitForFunction(() => document.querySelector('#scr-game').classList.contains('layout-edit'));
     const editing = await centerOf(p, sel);
     const row = await Promise.all(['.t-mist', '.t-bat', '.t-wolf'].map(s => centerOf(p, s)));

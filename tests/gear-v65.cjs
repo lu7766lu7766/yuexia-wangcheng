@@ -228,7 +228,7 @@ test('v65 擊倒掉寶當下就存檔；走近撿到有提示與「新」；不�
   const r = await page.evaluate(() => {
     const { s, step } = ws, out = {}, run = n => { for (let i = 0; i < n; i++) { s.invulnUntil = 1e12; step(); } }; s.fxHitstop = () => {};
     s.dropLoot(500, 500, { kind: 'imp', force: true }); out.calm = [S.loot.own.length, s.drops.length];
-    S.calmMode = false; s.applyCalm(); S.gearSeen = 65; S.loot.fresh.length = 0; refreshChar(); out.badge = [$('btnEquip').classList.contains('has-new')]; s.hero.setPosition(300, GROUND_Y); s.syncHeroBody();
+    S.calmMode = false; s.applyCalm(); S.gearSeen = 66; S.loot.fresh.length = 0; refreshChar(); out.badge = [$('btnEquip').classList.contains('has-new')]; s.hero.setPosition(300, GROUND_Y); s.syncHeroBody();
     const real = Math.random; Math.random = () => .01; const mob = s.mobs.getChildren()[0]; mob.setPosition(950, mob.y); s.damageMob(mob, 999, 1, false, 0); Math.random = real;
     out.saved = JSON.parse(localStorage.getItem('wangcheng')).loot.own.length; out.drops = s.drops.length; out.kind = GEAR_BY_ID.get(S.loot.own[0]).rare; run(60); out.stay = s.drops.length;
     s.hero.setPosition(s.drops[0].x - 20, GROUND_Y); s.syncHeroBody(); run(3); out.took = s.drops.length; out.msg = $('tutorialMsg').textContent; out.badge.push($('btnEquip').classList.contains('has-new'));
@@ -296,11 +296,11 @@ test('v65 換武器時畫面上還有爆光與法球：來回換十八次不當�
   assert.ok(r[1] <= r[0] + 1, String(r));
 });
 
-test('v64 右上角四顆圖示鍵與選單：Esc 開關、暫停與恢復、各項都通；手機不裁切、不蓋住提示', { timeout: 90000 }, async t => {
+test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開關、暫停與恢復、各項都通；手機不裁切、不蓋住提示', { timeout: 90000 }, async t => {
   const page = await open(t);
   await page.evaluate(() => phaserGame.loop.wake());
   const paused = () => page.evaluate(() => phaserGame.scene.isPaused('Explore')), shown = id => page.locator(id).isVisible();
-  assert.deepEqual(await page.locator('.game-top .hud-ico:visible').evaluateAll(a => a.map(b => b.getAttribute('aria-label'))), ['地圖', '裝備', '設定', '選單']);
+  assert.deepEqual(await page.locator('.game-top .hud-ico:visible').evaluateAll(a => a.map(b => b.getAttribute('aria-label'))), ['地圖', '裝備', '選單']);
   await page.keyboard.press('Escape'); assert.ok(await shown('#pausePanel') && await paused());
   await page.keyboard.press('Escape'); assert.ok(!await shown('#pausePanel') && !await paused());
   await page.click('#btnMenu'); await page.click('#menuResume'); assert.ok(!await shown('#pausePanel') && !await paused());
