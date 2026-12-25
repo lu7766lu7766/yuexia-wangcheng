@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="67";
+const GAME_VERSION="68";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1240,7 +1240,6 @@ async function drawDoll(){
  const glow=(x,y,rx,ry,color,a)=>{ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.globalCompositeOperation="lighter";const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,color);g.addColorStop(1,color+"00");ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()};
  ctx.clearRect(0,0,cv.width,cv.height);
  glow(X,Y,120,26,"#4a62c8",.5);
- const aura=tone("aura");if(aura){glow(X,Y,120,34,aura,.75);ctx.strokeStyle=aura;for(const [r,w] of [[104,3],[84,1.5]]){ctx.lineWidth=w;ctx.beginPath();ctx.ellipse(X,Y,r,r*.27,0,0,7);ctx.stroke()}}
  const own=document.createElement("canvas");own.width=body.width;own.height=body.height;
  const o=own.getContext("2d",{willReadFrequently:true});o.drawImage(body,0,0);
  if(dye){const d=o.getImageData(0,0,own.width,own.height);dyePixels(d.data,S.job,dye);o.putImageData(d,0,0)}
@@ -4352,7 +4351,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.applyAirSpin(time);
     this.syncDress(time);
   }
-  /* ===== v65 紙娃娃：武器是獨立的一層，跟著每一格的握點；衣服換色；靴子、光靈、光環各有光 ===== */
+  /* ===== v65 紙娃娃：武器是獨立的一層，跟著每一格的握點；衣服換色；靴子、光靈各有光；光環只有數值，腳下不畫圈（v68） ===== */
   buildDress(){
     const sheet=this.cfg.sheet,art=sheet.slice(5),A=WEAPON_ANCHORS[art]||{};
     this.weaponMap=new Map([[sheet,A.idle],[sheet+"-hurt-sheet",A.hurt],[this.heroJumpSheet,A.jump],[this.heroCharge,A.charge],[this.heroGuard,A.guard],
@@ -4364,14 +4363,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const g=x.createRadialGradient(32,32,0,32,32,32);
       g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.18,"rgba(255,255,255,.85)");g.addColorStop(.42,"rgba(255,255,255,.28)");g.addColorStop(1,"rgba(255,255,255,0)");
       x.fillStyle=g;x.fillRect(0,0,64,64)}));
-    if(!this.textures.exists("dress-ring"))this.textures.addCanvas("dress-ring",fbCanvas(1,192,64,x=>{
-      const oval=(rx,ry,w,a)=>{x.strokeStyle="rgba(255,255,255,"+a+")";x.lineWidth=w;x.beginPath();x.ellipse(96,32,rx,ry,0,0,7);x.stroke()};
-      const g=x.createRadialGradient(96,96,20,96,96,92);x.save();x.scale(1,1/3);g.addColorStop(0,"rgba(255,255,255,.34)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,192,192);x.restore();
-      oval(86,24,7,.16);oval(86,24,2.4,.95);oval(68,19,1.4,.8);
-      for(let i=0;i<12;i++){const a=i*Math.PI/6;x.fillStyle="rgba(255,255,255,.95)";x.beginPath();x.ellipse(96+Math.cos(a)*77,32+Math.sin(a)*21.5,3.4,1.7,0,0,7);x.fill()}}));
     const add=Phaser.BlendModes.ADD,glow=(key,depth)=>this.add.image(0,0,key).setDepth(depth).setBlendMode(add).setVisible(false);
     this.gearSceneInit();
-    this.dress={ring:glow("dress-ring",8.4),orb:glow("dress-glow",9.6),core:glow("dress-glow",9.7),step:0};
+    this.dress={orb:glow("dress-glow",9.6),core:glow("dress-glow",9.7),step:0};
     this.dressHero();
   }
   /* 手拿的扳手中間要露出手套：把握把那一小段挖掉，丟出去時仍用完整的圖 */
@@ -4400,10 +4394,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.syncCloth();
     const tone=slot=>gearById(wornId(slot))?.tone;
-    this.dress.boots=tone("boots");this.dress.charm=tone("charm");this.dress.aura=tone("aura");
+    this.dress.boots=tone("boots");this.dress.charm=tone("charm");
     this.toneMagic();
     if(this.dress.charm)this.dress.orb.setTint(this.dress.charm);
-    if(this.dress.aura)this.dress.ring.setTint(this.dress.aura);
   }
   /* 換色只用在人形：狼、蝙蝠、霧維持自己的顏色 */
   syncCloth(){
@@ -4423,8 +4416,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(v.isTinted)w.setTint(v.tintTopLeft);else w.clearTint();
     }
     const h=this.hero,show=human&&!this.dead,still=this.fxReduced;
-    d.ring.setVisible(show&&!!d.aura);
-    if(show&&d.aura)d.ring.setPosition(h.x,h.y+1).setAlpha(.62+(still?0:.16*Math.sin(time/420))).setScale(.62+(still?0:.02*Math.sin(time/420)),.6);
     d.orb.setVisible(show&&!!d.charm);d.core.setVisible(show&&!!d.charm);
     if(show&&d.charm){
       const goal=h.x-this.face*46,gone=d.ox===undefined||Math.abs(goal-d.ox)>220; /* 慢半拍跟在身後 */

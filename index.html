@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=67">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=67">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=67">
-<link rel="stylesheet" href="style.css?v=67">
+<link rel="manifest" href="manifest.webmanifest?v=68">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=68">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=68">
+<link rel="stylesheet" href="style.css?v=68">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -60,6 +60,7 @@ if ("serviceWorker" in navigator) {
   <button id="btnTeacher" onclick="openTeacher()">教師版</button>
   <button id="btnInstall" onclick="showInstallHelp()">加入主畫面（全螢幕遊玩）</button>
   <button onclick="toggleHelp(true)">操作說明</button>
+  <button id="btnTitleClear" onclick="askClearDevice()">清除本機紀錄</button>
  </nav>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
@@ -233,7 +234,7 @@ if ("serviceWorker" in navigator) {
   <h2 id="teacherTitle"><span class="dia" aria-hidden="true"></span> 教師版</h2>
   <form id="teacherLogin" onsubmit="teacherLogin(event)" autocomplete="off">
    <label for="teacherPw">請輸入教師密碼</label>
-   <div class="teacher-pw"><input id="teacherPw" type="password" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64"><button type="button" id="teacherPwShow" aria-pressed="false" onclick="showTeacherPw(this.getAttribute('aria-pressed')!=='true')">顯示</button></div>
+   <div class="teacher-pw"><input id="teacherPw" type="password" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64"><button type="button" id="teacherPwShow" aria-pressed="false" onmousedown="event.preventDefault()" onclick="toggleTeacherPw()">顯示</button></div>
    <div class="teacher-row"><button type="submit" id="teacherEnter" class="primary">進入</button><button type="button" onclick="closeTeacher()">取消</button></div>
   </form>
   <div id="teacherZone" class="hidden">
@@ -375,15 +376,15 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=67"></script>
-<script src="prologue.js?v=67"></script>
-<script src="lesson.js?v=67"></script>
-<script src="gear.js?v=67"></script>
-<script src="level.js?v=67"></script>
-<script src="teacher.js?v=67"></script>
-<script id="gameScript" src="game.js?v=67"></script>
-<script src="boss.js?v=67"></script>
-<script src="pwa.js?v=67"></script>
+<script src="assets/phaser.min.js?v=68"></script>
+<script src="prologue.js?v=68"></script>
+<script src="lesson.js?v=68"></script>
+<script src="gear.js?v=68"></script>
+<script src="level.js?v=68"></script>
+<script src="teacher.js?v=68"></script>
+<script id="gameScript" src="game.js?v=68"></script>
+<script src="boss.js?v=68"></script>
+<script src="pwa.js?v=68"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
