@@ -33,7 +33,8 @@ const QUEST_TALK={
   lost:"不敵城門守衛…已通過的考驗會保留，這次守衛的體力變弱了，再來一次！",
   help:"老守門人會在途中拋進愛心幫你！"};
 /* 守衛的三招。每個數字是［第一階段, 半血後］；時間是毫秒。躲法都只要走開或跳一次。 */
-const QUEST_BOSS={hp:1000,weaken:.15,weakest:.55,height:230,left:1400,right:2040,
+/* 每個人都要打贏才過關，所以守衛的血量依職業的輸出調整、對血少的職業下手輕一點，讓三職花的力氣差不多 */
+const QUEST_BOSS={hp:{builder:2000,mechanic:1650,appraiser:800},soft:{mechanic:.9,appraiser:.65},weaken:.15,weakest:.55,height:230,left:1400,right:2040,
   gap:[850,550],roar:800,mercy:300,heart:40,
   dive:{wind:[900,800],lock:350,fall:150,half:78,dmg:16,open:[1300,1150],top:185},
   charge:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2200,2000],run:200},
@@ -47,7 +48,7 @@ function dealQuest(fails=0,last=[]){
   const n=fails>=3?1:2,pick=far=>bossShuffle(QUEST_ITEMS.filter(i=>i.far===far)).sort((a,b)=>last.includes(a.id)-last.includes(b.id)).slice(0,n);
   return bossShuffle([...pick(false),...pick(true)]);
 }
-function questBossHp(lose){return Math.round(QUEST_BOSS.hp*Math.max(QUEST_BOSS.weakest,1-QUEST_BOSS.weaken*lose))}
+function questBossHp(lose){return Math.round((QUEST_BOSS.hp[S.job]||QUEST_BOSS.hp.builder)*Math.max(QUEST_BOSS.weakest,1-QUEST_BOSS.weaken*lose))}
 /* 場景、樣式或引擎少一樣（舊快取、沒網路）就退回原本的教材頁 */
 function canStartQuest(){return !!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&!!$("questUi")&&
   getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()==="72"}
@@ -206,7 +207,7 @@ class QuestRoom{
     this.mark=s.add.text(QUEST.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
     this.props=QUEST_PROPS.map(p=>{
       const im=this.pic("quest-"+p.id,p.x,p.base,p.h,7.4)||s.add.image(p.x,p.base,"dress-glow").setOrigin(.5,1).setDepth(7.4).setDisplaySize(90,p.h);
-      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-16,p.name),angle:0};
+      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.id==="dovecote"?42:16),p.name),angle:0};
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
       im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im); /* 沿用燭台的命中判定：揮武器敲得到 */
       if(p.id==="lamp")im.setTint(0x6d7490); /* 還沒點亮 */
@@ -228,7 +229,7 @@ class QuestRoom{
     const s=this.s,b=this.boss,k=QUEST_BOSS.height/s.textures.get("enemy-gargoyle").get().height;
     b.anims.stop();b.setTexture("enemy-gargoyle").setOrigin(.5,.5);this.k=k;
     b.body.setSize(112/k,184/k,false).setOffset((b.frame.width-112/k)/2,(b.frame.height-184/k)/2+10/k);
-    b.body.setAllowGravity(false);b.setData({hp:QUEST_BOSS.hp,dead:false});
+    b.body.setAllowGravity(false);b.setData({hp:questBossHp(0),dead:false});
     this.eye=this.glow(0,0,0xffb24a,.9,9.3).setVisible(false);
     this.perch();
   }
@@ -393,7 +394,7 @@ class QuestRoom{
   say(text,color="#fff2c4"){
     const b=this.boss;
     this.warn.setText(text).setColor(color).setPosition(Phaser.Math.Clamp(b.x,QUEST.gate+190,QUEST.width-190),Math.max(b.y-QUEST_BOSS.height/2-24,132)).setVisible(true)}
-  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(dmg,x)}
+  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*(QUEST_BOSS.soft[S.job]||1)),x)}
   /* 傷害已經扣好、特效已經出來之後由 damageBoss 呼叫 */
   struck(){
     const hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
@@ -522,7 +523,7 @@ class QuestRoom{
   result(first,list,got){
     const table=[["self","自己就行＝本機","裝置自己就能處理","自鳴鐘、石油燈、沙漏、口袋算盤、隨身筆記本、紙本相簿","手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片","就算拔掉網路線，裝置靠自己也能照常用。"],
       ["far","要問遠方＝伺服器","向遠方的電腦要資料","傳訊水鏡、信鴿架、他城菜價、別城朋友的話、商船位置、王都告示","查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況","資料住在遠方的電腦裡，必須連線才能拿到。"]];
-    const home=()=>leaveQuest({entryMessage:got.message,buffTopic:first?ROOMS.find(r=>r.id===QUEST.room).topic:""});
+    const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(r=>r.id===QUEST.room).topic:""});
     QuestUi.card("城門點亮！守衛已退讓",`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
      <h3>剛才學到的其實就是——本機與伺服器</h3>
      <div class="q-map">${table.map(([k,t,sub,castle,life,mem])=>`<section class="is-${k}"><h4>${QUEST_ICON[k]}${t}</h4><p class="q-sub">${sub}</p><p><b>城堡裡</b>${castle}</p><p><b>生活中</b>${life}</p><p class="q-mem">${mem}</p></section>`).join("")}</div>`,

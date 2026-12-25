@@ -2669,7 +2669,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #teacherZone{gap:5px 16px}
  #teacherZone>.teacher-pages{grid-column:auto;align-content:center;margin:0;padding:0;border:0;gap:0 7px;font-size:13px}.teacher-pages span{width:100%}.teacher-pages a{padding:3px 0}
 }
-#teacherZone .teacher-row{position:sticky;bottom:0;z-index:1}
+#teacherZone .teacher-row{position:sticky;bottom:0;z-index:1;background:#0c1134}
 /* 還不能進的門：暗色提示，不要像可以按的金色按鈕 */
 #scr-game #doorEntry.is-shut{min-height:44px;padding:6px 18px;border:1px solid #6b7196;border-radius:8px;background:rgba(16,20,46,.92)!important;color:#d5daf0!important;font-weight:600;box-shadow:0 6px 16px rgba(0,0,0,.5)}
 
@@ -2759,7 +2759,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .quest-bar i{display:block;height:100%;background:linear-gradient(180deg,#ff9a6a,#c22a3f 55%,#7a1020);transition:width .18s}
 .room-kind{display:inline-block;margin-top:3px;padding:0 8px;border:1px solid #59638f;border-radius:9px;color:#c9d2f5;font-size:13px;font-style:normal;line-height:1.5}
 .room-kind.is-quest{border-color:#d9b14a;color:#ffe08a}
-#roomPanel .menu-card{display:grid;gap:10px;text-align:center}
+#roomPanel .menu-card{display:grid;gap:10px;text-align:center}#roomPanel button{min-height:46px}
 #roomNote{margin:0;font-size:15.5px}
 @media(max-height:520px){
  #questUi{padding-bottom:calc(5px + env(safe-area-inset-bottom))}

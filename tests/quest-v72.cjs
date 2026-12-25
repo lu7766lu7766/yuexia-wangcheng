@@ -63,8 +63,8 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   await answer(page, true); assert.deepEqual(await page.evaluate(() => [S.quest.pass, S.lit.length, S.moonShards || 0]), [true, 0, 0], '答對只是取得挑戰資格');
   await fight(page);
   const before = await page.evaluate(() => ({ hp: battleScene.boss.getData('hp'), xp: S.hero.xp, lv: S.hero.lv, arena: battleScene.worldL }));
-  assert.deepEqual([before.hp, before.arena], [1000, 1160]);
-  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(520, 1, true); }); assert.equal(await page.evaluate(() => battleScene.quest.shield), true, '半血怒吼時打不動');
+  assert.deepEqual([before.hp, before.arena], [2000, 1160]);
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); }); assert.equal(await page.evaluate(() => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await page.evaluate(() => battleScene.damageBoss(9999, 1, true));
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
   const got = await page.evaluate(() => ({ lit: S.lit, quest: S.quest, gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
@@ -88,7 +88,7 @@ test('v72 答錯會說原因並換題；第二次起守門人提示；連錯三�
     await primary(page); const now = await page.evaluate(() => battleScene.quest.deal.map(i => i.id)); assert.equal(now.length, n < 3 ? 4 : 2);
     assert.notDeepEqual([...now].sort(), [...last].sort(), '換一批'); last = now;
   }
-  assert.deepEqual(await page.evaluate(() => [battleScene.hp, questBossHp(S.quest.lose), S.quest.pass]), [hp, 1000, false]);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp, questBossHp(S.quest.lose), S.quest.pass]), [hp, 2000, false]);
 });
 
 test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下限；三次後守門人幫忙', { timeout: 90000 }, async t => {
@@ -101,7 +101,7 @@ test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下�
     await primary(page); await page.waitForFunction(() => battleScene.quest.phase === 'fight' && !battleScene.dead && battleScene.hp === battleScene.maxhp, null, { timeout: 8000 });
   }
   seen.push(await page.evaluate(() => battleScene.quest.maxhp));
-  assert.ok(seen.every((h, i) => !i || h < seen[i - 1] || h === seen.at(-1)), seen.join()); assert.equal(await page.evaluate(() => questBossHp(99) >= 600 && questBossHp(99) === questBossHp(50)), true);
+  assert.ok(seen.every((h, i) => !i || h < seen[i - 1] || h === seen.at(-1)), seen.join()); assert.equal(await page.evaluate(() => questBossHp(99) >= questBossHp(0) / 2 && questBossHp(99) === questBossHp(50)), true);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(battleScene.quest.maxhp * .55, 1, true); }); assert.ok(await page.evaluate(() => battleScene.heartsGroup.countActive() > 0), '丟補血');
 });
 

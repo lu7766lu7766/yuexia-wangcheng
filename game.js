@@ -1205,7 +1205,7 @@ function awardRoom(room,xp=0){
  const parts=[room.name+(first?"點亮！":"已點亮"),...list];
  parts.push("下一站："+(next?.name||(S.lit.length<ROOMS.length?"等老師開放下一關":S.boss>0?"Boss 封印戰":"已完成序章")));
  if(first)parts.push("記得到選單存檔");
- return {first,list,message:parts.join("・")}}
+ return {first,list,message:parts.join("・"),short:[parts[0],...parts.slice(1+list.length)].join("・")}}
 function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)return;
  const topic=currentRoom.topic,{first,message}=awardRoom(currentRoom);
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
