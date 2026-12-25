@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="63";
+const GAME_VERSION="64";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -43,6 +43,29 @@ const RELICS={
   {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・平飛5/s、速度×1.4"}]}};
 /* 二段跳：正式版完成 rooms 間房取得（六個角色都一樣）。trial=true 是測試期間先全開，正式上課前改成 false。 */
 const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
+/* 測試期間：全部裝備與變身都已取得，變身等級可直接切換。正式上課前把 on 改成 false，回到過關取得。 */
+const TRIAL={on:true};
+/* ===== v64 裝備：附錄 C 的八個欄位。穿脫只改數值，不改角色外觀（角色與武器一致性）。
+   mod：atk／magic／cost／speed／rest／taken／hp 是倍率，crit／critMul／regen 是加值；shield＝對 Boss 護盾的單次上限倍率，critShield＝暴擊時再加。
+   room＝正式版在哪一間房取得；沒有 room 的看 owned。 */
+const GEAR=[
+ {id:"weapon",slot:"武器",icon:"whetstone",name:"淬火符石",desc:"攻擊 +30%",how:"擊敗迷途信使",owned:()=>S.boss<=0,mod:{atk:1.3,shield:1.35}},
+ {id:"shield",slot:"副手",icon:"shield",name:"彩繪之盾",desc:"受到的傷害 −40%",room:"pro-03",mod:{taken:.6}},
+ {id:"tome",slot:"魔導書",icon:"tome",name:"機關咒文書",desc:"魔法 +50%、耗魔 −30%",room:"pro-02",mod:{magic:1.5,cost:.7}},
+ {id:"cloak",slot:"斗篷",icon:"cloak",name:"時光斗篷",desc:"重擊後的喘息減半",room:"pro-05",mod:{rest:.5}},
+ {id:"boots",slot:"靴子",icon:"boots",name:"月影之靴",desc:"移動速度 +20%",how:"完成任 4 房",owned:()=>airJumpEarned(),mod:{speed:1.2}},
+ {id:"lens",slot:"眼鏡",icon:"lens",name:"鑑定之眼",desc:"暴擊 +15% 且更痛",room:"pro-04",mod:{crit:.15,critMul:.4,critShield:4}},
+ {id:"emblem",slot:"徽記",icon:"emblem",name:"燈塔徽記",desc:"生命上限 +40%",room:"pro-01",mod:{hp:1.4}},
+ {id:"amulet",slot:"護符",icon:"amulet",name:"提問護符",desc:"回魔每秒 +6",how:"一開始就有",owned:()=>true,mod:{regen:6}}];
+const GEAR_BASE={atk:1,shield:1,taken:1,magic:1,cost:1,rest:1,speed:1,hp:1,crit:0,critMul:0,critShield:0,regen:0};
+const GEAR_ADD=new Set(["crit","critMul","critShield","regen"]);
+function gearOwned(g){return TRIAL.on||(g.room?(S.equipment||[]).some(it=>it.room===g.room):g.owned())}
+function gearWorn(id){const g=GEAR.find(g=>g.id===id);return !!g&&(S.gearOn||[]).includes(id)&&gearOwned(g)}
+function gearMods(ids){
+ const m={...GEAR_BASE};
+ for(const g of GEAR)if(ids?ids.includes(g.id):gearWorn(g.id))
+  for(const [k,v] of Object.entries(g.mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
+ return m}
 function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
 function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
 /* 平靜模式在長廊撿得到的信；舊存檔撿過舊版的也算撿過。 */
@@ -95,17 +118,19 @@ const V23Logic={
   if(o.mana<o.entry)return "nomana";
   return "available"}
 };
-function relicLevel(key){const lv=S.relicLevels&&S.relicLevels[key];return Math.min(3,Math.max(1,lv||1))}
+/* 存檔裡真正升到的等級；測試期間切換的等級另外記，不動到存檔 */
+function relicLevel(key){const t=TRIAL.on&&isRecord(S.trialLevels)?S.trialLevels[key]:0;return [1,2,3].includes(t)?t:savedRelicLevel(key)}
+function savedRelicLevel(key){const lv=S.relicLevels&&S.relicLevels[key];return Math.min(3,Math.max(1,lv||1))}
 function relicStats(key){return RELICS[key].tiers[relicLevel(key)-1]}
 function formStats(form){const k=FORM_RELIC[form];return k?relicStats(k):null}
 function relicUnlocked(key){
  const ov=S.relicOverride?S.relicOverride[key]:null;
  if(ov===true)return true; if(ov===false)return false;
- return !!(S.relics&&S.relics[key])}
+ return TRIAL.on||!!(S.relics&&S.relics[key])}
 function relicSource(key){
  const ov=S.relicOverride?S.relicOverride[key]:null;
  if(ov===true)return "老師補發"; if(ov===false)return "老師收回";
- return (S.relics&&S.relics[key])?"自動解鎖":"未解鎖"}
+ return (S.relics&&S.relics[key])?"自動解鎖":TRIAL.on?"測試開放":"未解鎖"}
 /* 自然解鎖檢查：完成的有效房數達到各遺物的 rooms，或 Boss 倒下。老師補發／收回走 override，不受影響。 */
 function relicHowTo(key){
  const k=KeyInput.first(key);
@@ -218,6 +243,7 @@ if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.shardsCollected=S.shardsCollected||[];legacy.bossShardGranted=!!S.bossShardGranted;
  S.classes={[String(S.cls||"112")]:legacy}}
 S.calmMode=!!S.calmMode;
+S.gearOn=Array.isArray(S.gearOn)?GEAR.map(g=>g.id).filter(id=>S.gearOn.includes(id)):[];
 function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
@@ -709,7 +735,19 @@ function setMsg(txt,fade=false){showTip($("tutorialMsg"),txt,fade);
 function toggleHelp(show){const el=$("helpPanel");if(!el)return;
  el.classList.toggle("hidden",show===undefined?!el.classList.contains("hidden"):!show);
  if(!el.classList.contains("hidden")){if(battleScene)pauseExplore()}else resumeExplore()}
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){toggleHelp(false);if(typeof closeSettings==="function"&&!KeyCapture.slot)closeSettings()}});
+/* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
+let menuReturnFocus=null;
+function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden"))return;
+ menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();p.classList.remove("hidden");if(battleScene)pauseExplore();
+ $("menuResume").focus({preventScroll:true})}
+function closeMenu(){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
+ p.classList.add("hidden");menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();resumeExplore()}
+function menuGo(fn){closeMenu();fn()}
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
+ if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
+ if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();return}
+ toggleHelp(false);
+ if(!$("scr-game").classList.contains("hidden")&&!bossArenaOn)openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
 function refreshInputMode(){document.body.dataset.input=isDesktop()?"keyboard":"touch"}
 refreshInputMode();
@@ -886,24 +924,19 @@ async function enterExplore(force){if(enteringExplore)return;enteringExplore=tru
   setMsg("進入城堡時出了點狀況，正在重新嘗試…");
   setTimeout(()=>{try{startExplore(true)}catch(e2){console.error(e2);bootFailed()}},600)}
  finally{setTimeout(()=>enteringExplore=false,800)}}
-const DROP_SLOT={"pro-01":["徽記","稱號：見習建城師"],"pro-02":["魔導書","線索：信封"],"pro-03":["副手","線索：地圖碎片"],"pro-04":["眼鏡","遺物：檢查之眼"],"pro-05":["斗篷","存檔點完成，解鎖Boss"]};
-function equipList(){const j=JOBS[S.job];const base=[["武器",j.weapon],["副手","—"],["魔導書","—"],["斗篷","—"],["靴子","—"],["眼鏡","—"],["徽記","—"],["護符","提問護符"]];
- (S.equipment||[]).forEach(it=>{const row=base.find(r=>r[0]===it.slot);if(row)row[1]=it.name;else base.push([it.slot,it.name])});
- Object.entries(RELICS).forEach(([k,r])=>base.push(["遺物・"+r.form,
-   relicUnlocked(k)?r.name+" Lv"+relicLevel(k):r.name+"（未解鎖）"]));
- base.push(["月光碎片",(S.moonShards||0)+" 枚（3 枚升一階）"]);
- return base}
-function grantDrop(room){const d=DROP_SLOT[room.id];if(!d)return null;
+function equipList(){return GEAR.map(g=>[g.slot,gearOwned(g)?g.name:"未取得"])}
+function grantDrop(room){const g=GEAR.find(g=>g.room===room.id);if(!g)return null;
  if(!S.equipment)S.equipment=[];
  if(S.equipment.some(it=>it.room===room.id))return null;
- const it={slot:d[0],name:d[1],room:room.id};S.equipment.push(it);return it}
-function refreshChar(){const j=JOBS[S.job];const ai=$("atkIcon");if(ai)ai.src="assets/hd14/weapon-"+S.job+".webp";
+ const it={slot:g.slot,name:g.name,room:room.id};S.equipment.push(it);return it}
+function refreshChar(){$("btnEquip")?.classList.toggle("has-new",TRIAL.on&&!S.gearSeen); /* 測試期間第一次提醒去看裝備 */
+ const j=JOBS[S.job];const ai=$("atkIcon");if(ai)ai.src="assets/hd14/weapon-"+S.job+".webp";
  $("gameHud").textContent=`${j.name}（${S.gender}）・${S.cls}班・已點亮 ${S.lit.length}/5 房・Boss HP ${S.boss}`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`}
 function showMain(){showScreen("scr-main");$("topbar").classList.remove("hidden");
  const j=JOBS[S.job];$("charTitle").textContent=`${j.name}（${S.gender}）・${S.cls}班`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`;
- $("equip").innerHTML=equipList().map(e=>`<div><div class="slot">${htmlText(e[0])}</div><b>${htmlText(e[1])}</b></div>`).join("");
+ renderEquip();
  renderMap();renderClues();renderExp();refreshChar();renderRelicPanel();updateSkillUI()}
 function roomUnlock(id){if(id==="boss"){const miss=ROOMS.filter(r=>!S.lit.includes(r.id));
    return miss.length?{open:false,reason:"先完成「"+miss[0].name+"」等 "+miss.length+" 間房間，解鎖 Boss 封印戰"}:{open:true,reason:""}}
@@ -933,7 +966,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["helpPanel","settingsPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
@@ -949,7 +982,7 @@ function toolsTab(name){const main=$("scr-main");if(main)main.scrollTop=0;docume
 function renderRelicPanel(){
  const el=$("relicPanel");if(!el)return;
  const cards=Object.entries(RELICS).map(([k,r])=>{
-  const lv=relicLevel(k),un=relicUnlocked(k),st=r.tiers[lv-1],next=r.tiers[lv];
+  const lv=savedRelicLevel(k),un=relicUnlocked(k),st=r.tiers[lv-1],next=r.tiers[lv];
   const pips=[1,2,3].map(i=>`<span class="tier-pip${i<=lv?" on":""}">${i}</span>`).join("");
   const canUp=un&&lv<3&&(S.moonShards||0)>=UPGRADE_COST;
   return `<div class="relic-card${un?"":" locked"}">
@@ -992,11 +1025,11 @@ function teacherRelic(key,act){
 }
 function teacherShards(n){S.moonShards=Math.max(0,(S.moonShards||0)+n);save();renderRelicPanel()}
 function upgradeRelic(key){
- const lv=relicLevel(key);
+ const lv=savedRelicLevel(key);
  if(!relicUnlocked(key)){setMsg(RELICS[key].name+" 尚未解鎖，不能升級。");return}
  if(lv>=3){setMsg(RELICS[key].name+" 已滿階。");return}
  if((S.moonShards||0)<UPGRADE_COST){setMsg("月光碎片不足：升級需要 "+UPGRADE_COST+" 枚（目前 "+(S.moonShards||0)+"）。");return}
- S.moonShards-=UPGRADE_COST;S.relicLevels[key]=lv+1;save();renderRelicPanel();updateSkillUI();showMainEquipRefresh();
+ S.moonShards-=UPGRADE_COST;S.relicLevels[key]=lv+1;if(isRecord(S.trialLevels))delete S.trialLevels[key];save();renderRelicPanel();updateSkillUI();showMainEquipRefresh();
  playSfx("reveal");
  setMsg(RELICS[key].name+" 升級 Lv"+(lv+1)+"："+RELICS[key].tiers[lv].desc+"（消耗 "+UPGRADE_COST+" 碎片，剩 "+S.moonShards+"）");
 }
@@ -1052,7 +1085,7 @@ function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
 function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
  document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
-function openTools(view){$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
+function openTools(view){if(view==="equip")S.gearSeen=true;$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
  $("equip").classList.toggle("hidden",view!=="equip");
  $("view-map").classList.toggle("hidden",view!=="map");
  $("view-tools").classList.toggle("hidden",view!=="tools");
@@ -1132,7 +1165,39 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  const message=parts.join("・");
  if(battle)startBattle(message,first?topic:"");else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
-function showMainEquipRefresh(){const eq=$("equip");if(eq)eq.innerHTML=equipList().map(e=>`<div><div class="slot">${htmlText(e[0])}</div><b>${htmlText(e[1])}</b></div>`).join("")}
+function showMainEquipRefresh(){renderEquip()}
+/* ===== v64 裝備畫面：左邊角色與數值（基本 → 現在），右邊八格裝備，下面三個變身遺物 ===== */
+function heroNumbers(m){
+ const j=JOBS[S.job],spell=MAGIC[S.job],rest=(WEAPONS[S.job].stages.at(-1).rest||0)*m.rest,pct=v=>Math.round(v*100)+"%";
+ return [["生命",Math.round(j.hp*m.hp)],["攻擊",Math.round(j.atk*m.atk)],["暴擊率",pct(j.crit+m.crit)],
+  ["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動速度",pct(m.speed)],
+  ["重擊喘息",(rest/1000).toFixed(2)+" 秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell.cost*m.cost)],["每秒回魔",8+m.regen]]}
+function renderEquip(){
+ const el=$("equip");if(!el)return;
+ const base=heroNumbers(gearMods([])),now=heroNumbers(gearMods()),j=JOBS[S.job],worn=GEAR.filter(g=>gearWorn(g.id)).length,owned=GEAR.filter(gearOwned).length;
+ const from=g=>g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how+(g.id==="amulet"?"":"取得");
+ el.innerHTML=`<section class="gear-hero" aria-label="角色數值">
+  <img class="gear-portrait" src="assets/hd14/portrait-${S.job}-${S.gender==="男版"?"m":"f"}.webp" alt="">
+  <div class="gear-sum"><h3>${j.name}<small>已穿 ${worn}/${owned}</small></h3>
+  <dl class="gear-stats">${now.map(([k,v],i)=>`<div class="${v!==base[i][1]?"up":""}"><dt>${k}</dt><dd>${v!==base[i][1]?`<s>${base[i][1]}</s>`:""}<b>${v}</b></dd></div>`).join("")}</dl></div>
+  <div class="gear-all"><button type="button" class="primary" onclick="wearAll(true)" ${worn>=owned?"disabled":""}>全部穿上</button><button type="button" onclick="wearAll(false)" ${worn?"":"disabled"}>全部卸下</button></div>
+ </section>
+ <section class="gear-main">
+  <div class="gear-grid" role="group" aria-label="裝備，點一下穿上或卸下">${GEAR.map(g=>{const on=gearWorn(g.id),has=gearOwned(g);
+   return `<button type="button" class="gear-slot${on?" on":""}" data-gear="${g.id}" aria-pressed="${on}" ${has?"":"disabled"} onclick="toggleGear('${g.id}')"><img src="assets/hd64/gear-${g.icon}.webp" alt=""><span class="gear-kind">${g.slot}</span><b>${g.name}</b><em>${has?g.desc:from(g)}</em><i class="gear-tag">${on?"已穿上":has?"未穿":"未取得"}</i></button>`}).join("")}</div>
+  <div class="gear-relics" role="group" aria-label="變身遺物">${Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
+   return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:r.unlockDesc+"解鎖"}</em></p>
+    <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv:""}</span></div>`}).join("")}</div>
+  <p class="gear-foot">${TRIAL.on?"測試期間全部裝備都已取得，變身等級可直接切換。":"月光碎片 "+(S.moonShards||0)+" 枚（3 枚升一階變身遺物）。"}裝備只影響戰鬥，不影響答題與分數。</p>
+ </section>`;}
+function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
+ if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
+function toggleGear(id){const g=GEAR.find(g=>g.id===id);if(!g||!gearOwned(g))return;
+ const on=gearWorn(id);S.gearOn=GEAR.map(g=>g.id).filter(x=>x===id?!on:S.gearOn.includes(x));
+ playSfx("reveal");gearChanged(`[data-gear="${id}"]`)}
+function wearAll(on){S.gearOn=on?GEAR.filter(gearOwned).map(g=>g.id):[];playSfx("reveal");gearChanged()}
+function setTrialLevel(key,lv){if(!TRIAL.on||!RELICS[key]||![1,2,3].includes(lv))return;
+ S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playSfx("reveal");gearChanged();renderRelicPanel()}
 let rolledSeat=null;
 function resetRoll(message="先擲骰，再選擇回答、援軍或跳過。"){
  rolledSeat=null;
@@ -1290,7 +1355,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
  csv+="遺物,"+Object.keys(RELICS).map(k=>k+":"+(S.relics&&S.relics[k]?1:0)).join("|")+"\n";
  csv+="遺物覆寫,"+Object.keys(RELICS).map(k=>k+":"+(S.relicOverride&&S.relicOverride[k]===true?1:S.relicOverride&&S.relicOverride[k]===false?0:"")).join("|")+"\n";
- csv+="遺物等級,"+Object.keys(RELICS).map(k=>k+":"+relicLevel(k)).join("|")+"\n";
+ csv+="遺物等級,"+Object.keys(RELICS).map(k=>k+":"+savedRelicLevel(k)).join("|")+"\n";
  csv+="月光碎片,"+(S.moonShards||0)+"\n";
  csv+="已拾碎片,"+(S.shardsCollected||[]).join("|")+"\n";
  csv+="本堂起點,"+c.lessonFrom+"\n本堂日期,"+c.lessonDate+"\n跳過卡,"+c.skipped.join("|")+"\n封印碎片已領,"+Number(c.bossShardGranted)+"\n";
@@ -2278,7 +2343,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=$("settingsPanel");if(!p||p.classList.contains("hidden"))return;
+  const p=["pausePanel","settingsPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
@@ -3169,7 +3234,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena)this.buildBossZone();else{this.buildDemoZone();this.buildBalconies()}
 
     /* 主角 */
-    this.hp = st.hp; this.maxhp = st.hp; this.kills = 0; this.hearts = 0;
+    this.gear=gearMods();this.maxhp=Math.round(st.hp*this.gear.hp);this.hp=this.maxhp; this.kills = 0; this.hearts = 0;
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
     this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
@@ -3673,6 +3738,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(door.id==="boss"){playSfx("door");showBoss()}else openRoom(door.id);
   }
   weapon(){return this.cfg.stats.weapon||WEAPONS.builder}
+  /* v64 穿脫裝備立即生效：血量照原本的比例換算，不會因此倒下或回滿 */
+  applyGear(){
+    const rate=this.maxhp?this.hp/this.maxhp:1;
+    this.gear=gearMods();this.maxhp=Math.round(this.cfg.stats.hp*this.gear.hp);
+    if(!this.dead)this.hp=Math.max(1,Math.round(this.maxhp*rate));
+    this.drawHud();
+  }
+  spellCost(){return Math.round(MAGIC[this.cfg.jobKey].cost*this.gear.cost)}
   moveAxis(){
     const keys=(KeyInput.isDown("right")?1:0)-(KeyInput.isDown("left")?1:0);
     return keys||BattleInput.axisX;
@@ -4284,7 +4357,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const skill=CLASS_SKILLS[this.cfg.jobKey], spell=MAGIC[this.cfg.jobKey], now=this.time.now;
     applySkillIcons(this.cfg.jobKey);
     this.updateActionButton("tDash",skill.name,0,1,0,skill.hold?"按住":"");
-    this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,spell.cost);
+    this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,this.spellCost());
     const el=$("tAtk");if(!el)return;
     const w=this.weapon(),cd=this.form==="人"?w.cd:(w.formCd||w.cd);
     const chaining=this.comboCanContinue(now);
@@ -5048,7 +5121,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
     this.comboCancelAt=now+tm.cancelAt;this.comboGraceUntil=this.comboStageEnd+tm.grace;
-    this.comboRestUntil=st.rest?this.comboStageEnd+st.rest:0;this.comboRestFrom=now;
+    this.comboRestUntil=st.rest?this.comboStageEnd+st.rest*this.gear.rest:0;this.comboRestFrom=now;
     this.lastAtk=now;this.tutAdvance(2);playSfx("attack",{job:this.cfg.jobKey,stage});
     this.atkSeq++;
     /* 取消接下一段前，先把前一段補掃到命中窗尾端或現在（長幀不漏判），再讓它結束，兩段不重疊 */
@@ -5164,9 +5237,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
        !(b.blocked.down||b.touching.down)||b.velocity.y!==0)return;
     const spell=MAGIC[this.cfg.jobKey];
     if(now<this.magicReadyAt){this.showDashHint(spell.name+"冷卻中","magic");return}
-    if(this.mana<spell.cost){this.showDashHint("魔力不足，"+spell.name+"需要 "+spell.cost+" MP","magic");return}
+    const cost=this.spellCost();
+    if(this.mana<cost){this.showDashHint("魔力不足，"+spell.name+"需要 "+cost+" MP","magic");return}
     if(this.dash)this.endHold(); /* 按住鐵壁／聚氣時可直接接魔法 */
-    this.mana-=spell.cost;
+    this.mana-=cost;
     this.magicReadyAt=now+spell.cd;
     /* 地裂的統一動作時鐘：鎚頭觸地（release）後整個動作凍結 freeze ms（姿勢、判定、裂痕都不前進），之後才收招 */
     const freeze=spell.freeze&&!this.fxReduced?spell.freeze:0;
@@ -5192,7 +5266,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return [168,227,286].map((distance,i)=>{
       const hitStart=cast.release+i*110+165;
       const hit={magic:true,face:cast.face,originX:b.center.x,originY:b.bottom,startedAt:cast.start,
-        stage:0,launched:true,barrier:true,starWave:i,hitSet,dmgMul:4.2,knock:260,range:distance+61,
+        stage:0,launched:true,barrier:true,starWave:i,hitSet,spell:true,dmgMul:4.2,knock:260,range:distance+61,
         profile:{kind:"star",start:distance,lift:44,rx:61,ry:58},hitStart,hitEnd:hitStart+170};
       this.setAttackBarrier(hit);
       return hit;
@@ -5300,7 +5374,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }));
     this.quake={fx:this.add.graphics().setDepth(7).setPosition(0,y),debris:this.add.graphics().setDepth(9).setPosition(impact,y),
       paths,pit,slabs,shards,dust,start:null,edges,depth};
-    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.4,knock:125,stage:0,quake:true};
+    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.4,knock:125,stage:0,quake:true,spell:true};
     /* 傷害與震動等凍結結束、裂痕開始延伸時才結算 */
     this.quake.pending={hit,touches:target=>{
       const body=target.body;
@@ -5402,7 +5476,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const dist=this.limitDash(face*BLINK_DISTANCE);
     if(!this.fxReduced)for(let i=0;i<=5;i++)this.fxGhost(Math.max(.14,.52-i*.07),360,{x:x0+dist*i/5,y:this.hero.y});
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,dmgMul:2.4,knock:300,stage:2};
+    const hit={hitSet:new Set(),face,dmgMul:2.4,knock:300,stage:2,spell:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
@@ -6478,7 +6552,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return true;
   }
   hitAttackTargets(hit,touches){
-    const st=this.cfg.stats;
+    const st=this.cfg.stats,G=this.gear,critRate=st.crit+G.crit,critMul=(st.critMul||2)+G.critMul,power=G.atk*(hit.spell?G.magic:1);
+    this.gearShield=G.shield*(hit.spell?G.magic:1);
     for(const target of this.foes()){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
       hit.hitSet.add(target);
@@ -6488,16 +6563,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         /* 回力鏢去程與回程共用同一次暴擊／傷害骰：去程拿一半、回程拿其餘。 */
         let roll=hit.shared.get(target);
         if(!roll){
-          const c=Math.random()<st.crit;
-          roll={crit:c,total:Math.max(2,Math.round(st.atk*hit.dmgMul*(c?st.critMul||2:1)*(.8+Math.random()*.5)))};
+          const c=Math.random()<critRate;
+          roll={crit:c,total:Math.max(2,Math.round(st.atk*power*hit.dmgMul*(c?critMul:1)*(.8+Math.random()*.5)))};
           hit.shared.set(target,roll);
         }
         crit=roll.crit;
         const first=Math.max(1,Math.floor(roll.total/2));
         dmg=hit.part===0?first:Math.max(1,roll.total-first);
       }else{
-        crit=Math.random()<st.crit;
-        dmg=Math.max(1,Math.round(st.atk*hit.dmgMul*(crit?st.critMul||2:1)*(.8+Math.random()*.5)));
+        crit=Math.random()<critRate;
+        dmg=Math.max(1,Math.round(st.atk*power*hit.dmgMul*(crit?critMul:1)*(.8+Math.random()*.5)));
       }
       if(this.time.now<(this.knowledgeBuffUntil||0))dmg=Math.max(1,Math.round(dmg*1.25));
       const kd=hit.quake?(Math.sign(target.x-hit.originX)||hit.face):hit.face;
@@ -6513,6 +6588,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       }
     }
+    this.gearShield=1;
     this.candles.forEach(cd=>{
       if(!cd.active||!cd.getData("on")||hit.hitSet.has(cd)||!touches(cd))return;
       hit.hitSet.add(cd);
@@ -6685,6 +6761,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return;
     }
     if(now<this.invulnUntil)return;
+    dmg=Math.max(1,Math.round(dmg*this.gear.taken));
     if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
       this.fxSpark(this.hero.x,this.hero.body.center.y,.9);
@@ -6876,7 +6953,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     const fst=formStats(this.form);
     const buffActive=time<(this.knowledgeBuffUntil||0);
-    let speed = st.speed * 80 * (fst?fst.speedMul:1) * (buffActive?1.10:1);
+    let speed = st.speed * 80 * (fst?fst.speedMul:this.gear.speed) * (buffActive?1.10:1);
     if(this.knowledgeAura){
       this.knowledgeAura.setVisible(buffActive&&!this.dead);
       if(buffActive){
@@ -7077,7 +7154,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v23 魔力結算：人+8/s、狼+15/s、蝠上升/平飛分開扣、霧持續扣；耗盡變回人形 */
     const charge=this.dash?.hold==="charge"&&this.holdActive(time)?this.dash.skill.rate:0;
     const af=this.autoForm,wolfDrain=af?.form==="狼"&&af.hold&&!af.bounce&&time>=af.until?-fst.drain:0; /* 狼衝起步不耗魔，按住續衝才耗 */
-    const manaRate=af?wolfDrain:V23Logic.manaRate(this.form,fst,this.batRising)+charge;
+    const manaRate=af?wolfDrain:V23Logic.manaRate(this.form,fst,this.batRising)+(this.form==="人"?this.gear.regen:0)+charge;
     const manaBefore=this.mana;
     this.mana=Math.max(0,Math.min(100,this.mana+manaRate*Math.min(delta||16,250)/1000));
     if(charge)this.updateChargeText(this.dash,time,this.mana-manaBefore);

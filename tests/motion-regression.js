@@ -155,19 +155,19 @@ async function boot(pw,url,opts){
     await page.waitForTimeout(600);
 
     /* ---------- 5 焦點在按鈕時按空白不誤觸 ---------- */
-    await page.evaluate(()=>{window.__before=muted;document.getElementById("btnMute").focus()});
+    await page.evaluate(()=>{window.__before=muted;document.getElementById("btnMap").focus()});
     await page.keyboard.press("Space");
     await page.waitForFunction(()=>battleScene.hero.body.bottom<GROUND_Y-25,null,{timeout:3000});
     const sp2=await page.evaluate(()=>({muted:muted===window.__before?"unchanged":"toggled",
       screen:!document.getElementById("scr-game").classList.contains("hidden"),jump:GROUND_Y-battleScene.hero.body.bottom}));
-    check("5a 按鈕聚焦後空白鍵仍能跳躍且不會切換靜音",sp2.muted==="unchanged"&&sp2.screen&&sp2.jump>0,JSON.stringify(sp2));
+    check("5a 按鈕聚焦後空白鍵仍能跳躍且不會打開地圖",sp2.muted==="unchanged"&&sp2.screen&&sp2.jump>0,JSON.stringify(sp2));
     await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
     await page.keyboard.down("Space");
     await page.waitForFunction(()=>KeyInput.isDown("jump"));
-    await page.locator("#btnMute").focus();
+    await page.locator("#btnMap").focus();
     await page.keyboard.up("Space");
     await page.waitForFunction(()=>!KeyInput.isDown("jump"),null,{timeout:3000});
-    check("5b 按住空白鍵移焦至靜音鈕後放開不會卡鍵",await page.evaluate(()=>!KeyInput.isDown("jump")&&muted===window.__before));
+    check("5b 按住空白鍵移焦至地圖鈕後放開不會卡鍵",await page.evaluate(()=>!KeyInput.isDown("jump")&&muted===window.__before));
     await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
 
     /* ---------- 6 暫停期間放開方向鍵，恢復後不卡鍵 ---------- */

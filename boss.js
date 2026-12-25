@@ -251,7 +251,7 @@ class BossFight{
     }
     this.lastShieldHit=now;
     /* 第三下重擊（含瞬殺）單次上限再加 heavyCap：喘息換來的破盾力 */
-    const cap=(this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(this.s.meleeStage===2?BOSS_RULE.heavyCap:0);
+    const cap=Math.round(((this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(s.meleeStage===2?BOSS_RULE.heavyCap:0))*(s.gearShield||1))+(crit?s.gear.critShield:0); /* v64 裝備也讓破盾變快 */
     const floor=this.seen.size<2?1:0;
     const amount=Math.min(cap,dmg,this.shield-floor);
     this.shield-=amount;

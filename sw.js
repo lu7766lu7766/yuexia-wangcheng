@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "63";
+const CACHE_VERSION = CACHE_PREFIX + "64";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=63",
-  "style.css?v=63",
-  "prologue.js?v=63",
-  "lesson.js?v=63",
-  "game.js?v=63",
-  "boss.js?v=63",
-  "pwa.js?v=63",
-  "manifest.webmanifest?v=63",
-  "assets/phaser.min.js?v=63",
+  "index.html?v=64",
+  "style.css?v=64",
+  "prologue.js?v=64",
+  "lesson.js?v=64",
+  "game.js?v=64",
+  "boss.js?v=64",
+  "pwa.js?v=64",
+  "manifest.webmanifest?v=64",
+  "assets/phaser.min.js?v=64",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -200,6 +200,14 @@ const OPTIONAL_PRECACHE = [
   "assets/hd59/fx-orb.webp",
   "assets/hd59/fx-shard.webp",
   "assets/hd59/fx-magic-hit.webp",
+  "assets/hd64/gear-whetstone.webp",
+  "assets/hd64/gear-shield.webp",
+  "assets/hd64/gear-tome.webp",
+  "assets/hd64/gear-cloak.webp",
+  "assets/hd64/gear-boots.webp",
+  "assets/hd64/gear-lens.webp",
+  "assets/hd64/gear-emblem.webp",
+  "assets/hd64/gear-amulet.webp",
   "assets/hd62/fx-boss-scroll.webp",
   "assets/hd62/fx-boss-flame.webp",
   /* v50 信使姿勢與骷髏兵：缺圖時遊戲退回舊圖 */
@@ -300,7 +308,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=63")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=64")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

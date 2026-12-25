@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=63">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=63">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=63">
-<link rel="stylesheet" href="style.css?v=63">
+<link rel="manifest" href="manifest.webmanifest?v=64">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=64">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=64">
+<link rel="stylesheet" href="style.css?v=64">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -135,14 +135,10 @@ if ("serviceWorker" in navigator) {
   <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom">長廊</b><span id="hudGoal">目標：探索房間</span><span id="gameTimer">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues">線索 0</span></span>
   <span>
    <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
-   <button id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
-   <button id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
-   <button onclick="openTools('map')">地圖</button>
-   <button onclick="openTools('tools')">命運骰／EXP</button>
-   <button onclick="openTools('equip')">裝備・遺物</button>
-   <button class="btn-gear" onclick="openSettings()" title="設定（按鍵・觸控鍵位置）" aria-label="設定"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
-   <button onclick="toggleHelp(true)">操作</button>
-   <button class="btn-fullscreen" onclick="goFullscreen()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button><button onclick="backToTitle()">主選單</button>
+   <button type="button" class="hud-ico " id="btnMap" onclick="openTools('map')" aria-label="地圖"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.2 8.6 4l6.8 2.4L21 4.2v13.6L15.4 20l-6.8-2.4L3 19.8z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 4v13.6M15.4 6.4V20" stroke="currentColor" stroke-width="1.3"/><path d="m11 10 2.4 2.6M13.4 10 11 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><small>地圖</small></button>
+   <button type="button" class="hud-ico " id="btnEquip" onclick="openTools('equip')" aria-label="裝備"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20 5v6.4c0 5-3.3 8.3-8 10-4.700-1.700-8-5-8-10V5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.400v11M8 10.200h8" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></span><small>裝備</small></button>
+   <button type="button" class="hud-ico btn-gear" onclick="openSettings()" aria-label="設定" title="設定（按鍵・觸控鍵位置）"><span class="hud-gem"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span><small>設定</small></button>
+   <button type="button" class="hud-ico btn-menu" id="btnMenu" onclick="openMenu()" aria-label="選單" aria-haspopup="dialog"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="m12 2.600 1.300 1.300L12 5.200l-1.300-1.300z" fill="currentColor"/></svg></span><small>選單</small></button>
   </span>
  </div>
  <div id="domHud" aria-label="角色狀態">
@@ -216,6 +212,28 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
+<!-- v64 遊戲選單：右上角「選單」或 Esc -->
+<div id="pausePanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+ <div class="help-card menu-card">
+  <h2 id="menuTitle"><span class="dia" aria-hidden="true"></span> 選單</h2>
+  <button type="button" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
+  <div class="menu-grid">
+   <button type="button" onclick="menuGo(()=>openTools('map'))">地圖</button>
+   <button type="button" onclick="menuGo(()=>openTools('equip'))">裝備</button>
+   <button type="button" onclick="menuGo(openSettings)">設定</button>
+   <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
+   <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
+   <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
+   <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen)">全螢幕</button>
+   <button type="button" onclick="menuGo(backToTitle)">回主選單</button>
+  </div>
+  <div class="menu-class"><span>課堂工具</span>
+   <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('dice')})">命運骰</button>
+   <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('exp')})">EXP 發放</button>
+   <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('relics')})">遺物管理</button></div>
+ </div>
+</div>
+
 <!-- v40 設定：電腦按鍵設定＋手機觸控鍵位置（主選單右上角與遊戲中都能開） -->
 <div id="settingsPanel" class="hidden help-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
  <div class="help-card settings-card">
@@ -261,12 +279,12 @@ if ("serviceWorker" in navigator) {
 <button data-main-tab="map" onclick="showMap()">地圖</button>
 <button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
 <button data-main-tab="tools" onclick="openTools('tools')">命運骰／EXP</button>
-<button data-main-tab="equip" onclick="openTools('equip')">裝備・遺物</button>
+<button data-main-tab="equip" onclick="openTools('equip')">裝備</button>
 </nav>
 <p class="char-actions"><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button>
 <button onclick="exportCSV()">匯出CSV</button><button onclick="resetAll()">重置進度</button></p></div>
 <p id="courseMsg" role="status"></p>
-<div class="eq hidden" id="equip"></div>
+<div class="gear-view hidden" id="equip"></div>
 
 <div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
 <p class="small">完成房間會點亮；石骨迴廊需取得「信使之印」才開啟。也可以走到門口點按進門，或按 ↑／上推搖桿。</p><p id="bossMapStatus" class="small"></p></div>
@@ -338,12 +356,12 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=63"></script>
-<script src="prologue.js?v=63"></script>
-<script src="lesson.js?v=63"></script>
-<script id="gameScript" src="game.js?v=63"></script>
-<script src="boss.js?v=63"></script>
-<script src="pwa.js?v=63"></script>
+<script src="assets/phaser.min.js?v=64"></script>
+<script src="prologue.js?v=64"></script>
+<script src="lesson.js?v=64"></script>
+<script id="gameScript" src="game.js?v=64"></script>
+<script src="boss.js?v=64"></script>
+<script src="pwa.js?v=64"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

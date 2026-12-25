@@ -116,7 +116,7 @@ test('掉幀也守得住高度與地面；霧換狼再二段跳、二段跳頂�
       const at = high(); s.transform('霧'); best = at; for (let i = 0; i < 1500 / dt; i++) { step(1, dt); best = Math.max(best, high()); } out.jump.push([at, best]);
     }
     out.shard = shard.taken; place(1200); s.transform('蝙蝠'); stick(0, -1); step(120); s.mana = 100; const c = document.querySelector('#phaser-wrap canvas').getBoundingClientRect(), cam = s.cameras.main;
-    out.batY = c.top + (s.hero.body.center.y - cam.worldView.y) * c.height / cam.worldView.height; out.bar = $('btnCalm').getBoundingClientRect().bottom; out.high = high();
+    out.batY = c.top + (s.hero.body.center.y - cam.worldView.y) * c.height / cam.worldView.height; out.bar = $('btnMenu').getBoundingClientRect().bottom; out.high = high();
     return out;
   });
   const m = JSON.stringify(r);
