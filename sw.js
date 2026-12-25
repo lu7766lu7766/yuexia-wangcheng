@@ -1,22 +1,22 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "68";
+const CACHE_VERSION = CACHE_PREFIX + "69";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=68",
-  "style.css?v=68",
-  "prologue.js?v=68",
-  "lesson.js?v=68",
-  "gear.js?v=68",
-  "level.js?v=68",
-  "teacher.js?v=68",
-  "game.js?v=68",
-  "boss.js?v=68",
-  "pwa.js?v=68",
-  "manifest.webmanifest?v=68",
-  "assets/phaser.min.js?v=68",
+  "index.html?v=69",
+  "style.css?v=69",
+  "prologue.js?v=69",
+  "lesson.js?v=69",
+  "gear.js?v=69",
+  "level.js?v=69",
+  "teacher.js?v=69",
+  "game.js?v=69",
+  "boss.js?v=69",
+  "pwa.js?v=69",
+  "manifest.webmanifest?v=69",
+  "assets/phaser.min.js?v=69",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -340,7 +340,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=68")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=69")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

@@ -91,11 +91,20 @@ const LEVEL_SCENE={
   },
   /* ---------- 菁英怪 ---------- */
   eliteAlive(){return this.mobs.getChildren().filter(m=>m.active&&m.elite&&!m.getData("dead")).length},
+  /* 菁英怪腳下的標記圈（只給怪用，主角腳下不畫圈） */
+  eliteRingTexture(){
+    const key="elite-ring";
+    if(!this.textures.exists(key))this.textures.addCanvas(key,fbCanvas(1,192,64,x=>{
+      const oval=(rx,ry,w,a)=>{x.strokeStyle="rgba(255,255,255,"+a+")";x.lineWidth=w;x.beginPath();x.ellipse(96,32,rx,ry,0,0,7);x.stroke()};
+      const g=x.createRadialGradient(96,96,20,96,96,92);x.save();x.scale(1,1/3);g.addColorStop(0,"rgba(255,255,255,.34)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,192,192);x.restore();
+      oval(86,24,7,.16);oval(86,24,2.4,.95);oval(68,19,1.4,.8);
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;x.fillStyle="rgba(255,255,255,.95)";x.beginPath();x.ellipse(96+Math.cos(a)*77,32+Math.sin(a)*21.5,3.4,1.7,0,0,7);x.fill()}}));
+    return key},
   makeElite(m,kind){
     const d=ELITES[kind],st=eliteStats(heroLv()),add=Phaser.BlendModes.ADD;
     const e=m.elite={...d,dmg:st.dmg,act:null,wait:900,every:d.wait,back:false,
       glow:this.add.image(m.x,m.y,"dress-glow").setDepth(8.5).setBlendMode(add).setTint(d.color).setScale(3.4),
-      ring:this.add.image(m.x,GROUND_Y+3,"dress-ring").setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
+      ring:this.add.image(m.x,GROUND_Y+3,this.eliteRingTexture()).setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
     m.setData({hp:st.hp,maxhp:st.hp});
     m.once("destroy",()=>this.dropEliteLook(m));
