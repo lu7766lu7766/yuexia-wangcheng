@@ -2435,6 +2435,7 @@ function refreshTouchSettings(){
  const note=$("touchNote");if(note)note.textContent=isDesktop()?"電腦版以鍵盤操作；這一區在手機或平板上才會用到。":"在手機上按「調整按鍵位置」，拖曳每顆鍵到順手的地方。"}
 function syncResetBtn(){const rb=$("layoutResetBtn");if(rb)rb.disabled=!TouchLayout.isCustom()}
 function openSettings(){
+ $("appVersion").textContent="版本 "+GAME_VERSION;
  const p=$("settingsPanel");if(!p||!p.classList.contains("hidden"))return;
  settingsReturnFocus=document.activeElement;settingsKeyboardOpen=!!settingsReturnFocus?.matches?.(":focus-visible");
  const help=$("helpPanel");if(help&&!help.classList.contains("hidden"))help.classList.add("hidden");

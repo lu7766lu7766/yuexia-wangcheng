@@ -219,9 +219,9 @@ class QuestRoom{
     this.gateGlow=this.glow(QUEST.statue,GROUND_Y-170,0xffd98a,9,4.2).setAlpha(0);
     this.plinth=this.pic("quest-plinth",QUEST.statue,GROUND_Y+6,QUEST.plinth+6,6.6);
     if(!this.plinth){this.plinth=s.add.graphics().setDepth(6.6);this.plinth.fillStyle(0x3b4060,1).fillRect(QUEST.statue-110,GROUND_Y-QUEST.plinth,220,QUEST.plinth+4).fillStyle(0x6c7398,1).fillRect(QUEST.statue-122,GROUND_Y-QUEST.plinth,244,12)}
-    else this.plinth.setDisplaySize(250,QUEST.plinth+6);
+    else this.plinth.setDisplaySize(262,QUEST.plinth+12);
     this.bowls=QUEST.braziers.map((x,i)=>{
-      const im=this.pic("quest-brazier",x,QUEST.brazierY+62,186,5.6);
+      const im=this.pic("quest-brazier",x,QUEST.brazierY+84,200,5.4);
       return {x,im,glow:this.glow(x,QUEST.brazierY,i?0x7fc4ff:0xffb24a,4,5.5).setAlpha(.12)}});
   }
   /* ---------- 石像 ---------- */
@@ -340,7 +340,7 @@ class QuestRoom{
       [["再試一次",()=>this.ask()],["先去看看那四樣東西",()=>{this.look1745(false);this.tip()}]])}
   passed(){
     const s=this.s,q=S.quest;
-    q.pass=true;save();QuestUi.close();this.busy=true;playSfx("reveal");
+    q.pass=true;save();QuestUi.close();setMsg("");this.busy=true;playSfx("reveal");
     QUEST.braziers.forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,QUEST.brazierY,i?0x7fc4ff:0xffb24a,1.5,12);
       s.tweens.add({targets:o,x:this.boss.x,y:this.boss.y-20,scaleX:.5,scaleY:.5,delay:n*70,duration:430,ease:"Quad.In",onComplete:()=>{o.destroy();s.fxSpark(this.boss.x+Phaser.Math.Between(-40,40),this.boss.y+Phaser.Math.Between(-60,40),1,i?0x9fd4ff:0xffd98a)}})}});

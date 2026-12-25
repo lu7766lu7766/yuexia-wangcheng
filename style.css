@@ -2787,3 +2787,4 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #scr-game:has(#questUi.q-quiz) #domHud{visibility:hidden}
  .quest-bar{top:calc(8px + env(safe-area-inset-top));left:calc(246px + env(safe-area-inset-left));right:calc(186px + env(safe-area-inset-right));width:auto;transform:none}.quest-bar b{font-size:14px}.quest-bar span{height:12px}
 }
+#appVersion{margin-left:.5em;font-size:14px;font-weight:400;letter-spacing:.04em;opacity:.75}
