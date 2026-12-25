@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=70">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=70">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=70">
-<link rel="stylesheet" href="style.css?v=70">
+<link rel="manifest" href="manifest.webmanifest?v=71">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=71">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=71">
+<link rel="stylesheet" href="style.css?v=71">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -48,21 +48,19 @@ if ("serviceWorker" in navigator) {
  <div class="title-tools" role="toolbar" aria-label="視窗工具">
   <button type="button" class="tool-ico tool-fs" onclick="goFullscreen()" title="全螢幕" aria-label="全螢幕"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button>
   <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="安裝為應用程式（PWA）" aria-label="安裝為應用程式"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1h2v5h2.2L6 9.4 2.8 6H5zM1.5 10h9v1.5h-9z" fill="currentColor"/></svg></button>
+  <button type="button" class="tool-ico" onclick="toggleHelp(true)" title="操作說明" aria-label="操作說明"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 4.2a2.8 2.8 0 1 1 4.1 2.5c-.5.3-.6.5-.6 1.1H5.2c0-1.2.3-1.7 1.2-2.2a1.2 1.2 0 1 0-1.7-1.4zM5.2 8.8h1.6v1.6H5.2z" fill="currentColor"/></svg></button>
  </div>
  <div class="title-moon" aria-hidden="true"></div>
  <p class="title-sub">— 哥德城堡探索課程 —</p>
  <h1 class="game-title">雲城協奏曲</h1>
  <div class="title-rule" aria-hidden="true"></div>
  <p class="title-chapter">序 曲 ・ 月 下 信 使 驛 站 <b id="teacherBadge" hidden>教師版</b></p>
- <nav class="title-menu">
-  <button class="primary" onclick="newAdventure()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg> 新的冒險</button>
-  <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
-  <button id="btnLoad" onclick="openSlots('load')">讀取紀錄</button>
-  <button id="btnTeacher" onclick="openTeacher()">教師版</button>
-  <button id="btnTitleClear" onclick="askClearDevice()">清除本機紀錄</button>
-  <button id="btnInstall" onclick="showInstallHelp()">加入主畫面</button>
-  <button onclick="toggleHelp(true)">操作說明</button>
+ <nav class="title-main" aria-label="主選單">
+  <button type="button" id="btnNew" class="primary" onclick="newAdventure()"><b>踏入雲城</b><small>開始新遊戲</small></button>
+  <button type="button" id="btnLoad" onclick="openSlots('load')"><b>翻開旅誌</b><small id="loadNote">讀取紀錄</small></button>
+  <button type="button" id="btnContinue" class="title-back" onclick="continueGame()" hidden></button>
  </nav>
+ <button type="button" id="btnTeacher" class="key-ico" onclick="openTeacher()" title="教師版" aria-label="教師版"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.5 5.5a4.5 4.5 0 0 1 4.3 3.2H19v2.6h-1.6V14h-2.6v-2.7h-4a4.5 4.5 0 1 1-4.3-5.8zm0 2.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg></button>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
    <h2 id="installTitle">加入主畫面，滿版遊玩</h2>
@@ -183,6 +181,7 @@ if ("serviceWorker" in navigator) {
 <div id="helpPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
  <div class="help-card">
   <h2 id="helpTitle">操作說明</h2>
+  <p class="help-save"><b>記得存檔</b>：遊戲不會自動存檔，關掉分頁進度就沒了。打開右上角「選單 → 存檔」選一格，共有 10 格；選單上出現紅點，代表有新的進度還沒存。</p>
   <div class="help-grid">
    <p id="helpKeys"><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
    <span class="kbd">空白</span>／<span class="kbd">W</span> 跳躍，空中再按一次二段跳（蝠、霧：上升，↑ 也可以）<span class="kbd">S</span> 蝠、霧下降<br>
@@ -243,6 +242,9 @@ if ("serviceWorker" in navigator) {
   </form>
   <div id="teacherZone" class="hidden">
    <p id="teacherInfo"></p>
+   <section class="gate-box"><button type="button" id="btnGates" onclick="reloadGates()">更新關卡開關</button>
+    <p><a href="https://docs.google.com/spreadsheets/d/13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4/edit" target="_blank" rel="noopener">到試算表打勾</a>決定哪一班開放哪一關，學生不用重開遊戲。<span id="gateInfo"></span></p>
+    <ul id="gateList"></ul></section>
    <section><button type="button" id="btnTrial" aria-pressed="false" onclick="setTrial(!TRIAL.on)"></button>
     <p>裝備、變身、二段跳全部先開放，還能試各個等級。正式上課請關掉。</p></section>
    <section><button type="button" id="btnClearDevice" class="danger" onclick="clearDevice()">清除本機紀錄</button>
@@ -388,21 +390,22 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=70"></script>
-<script src="prologue.js?v=70"></script>
-<script src="lesson.js?v=70"></script>
-<script src="gear.js?v=70"></script>
-<script src="level.js?v=70"></script>
-<script src="teacher.js?v=70"></script>
-<script src="slots.js?v=70"></script>
-<script id="gameScript" src="game.js?v=70"></script>
-<script src="boss.js?v=70"></script>
-<script src="pwa.js?v=70"></script>
+<script src="assets/phaser.min.js?v=71"></script>
+<script src="prologue.js?v=71"></script>
+<script src="lesson.js?v=71"></script>
+<script src="gear.js?v=71"></script>
+<script src="level.js?v=71"></script>
+<script src="teacher.js?v=71"></script>
+<script src="slots.js?v=71"></script>
+<script src="gates.js?v=71"></script>
+<script id="gameScript" src="game.js?v=71"></script>
+<script src="boss.js?v=71"></script>
+<script src="pwa.js?v=71"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof BossFight!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

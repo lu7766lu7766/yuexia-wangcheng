@@ -55,7 +55,7 @@ test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可
   }});
   const browser=await chromium.launch({channel:'chrome'});
   t.after(()=>browser.close());
-  const ctx=await browser.newContext(),page=await ctx.newPage();
+  const ctx=await browser.newContext(); await ctx.route('https://docs.google.com/**',r=>r.fulfill({contentType:'text/csv',body:''})); /* 測試不連真的試算表 */ const page=await ctx.newPage();
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
   assert.deepEqual([...missing].sort(),[
@@ -85,7 +85,7 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   });
   const browser=await chromium.launch({channel:'chrome'});
   t.after(()=>browser.close());
-  const ctx=await browser.newContext(),page=await ctx.newPage();
+  const ctx=await browser.newContext(); await ctx.route('https://docs.google.com/**',r=>r.fulfill({contentType:'text/csv',body:''})); /* 測試不連真的試算表 */ const page=await ctx.newPage();
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller&&preloadState.done);
   assert.equal(await page.isVisible('#updateNotice'),false);
@@ -121,7 +121,7 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForFunction(()=>preloadState.done);
-  await page.click('#btnContinue'); /* v70 舊的自動存檔已搬進第一格，按繼續就接回來 */
+  await page.click('#btnLoad'); await page.click('#slotList .slot'); /* v70 舊的自動存檔已搬進第一格 */
   await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
   assert.deepEqual(await snapshot(),expected);
   await page.evaluate(()=>{backToTitle();window.stillHere=true});
@@ -176,7 +176,7 @@ test('真實 v41 升級到本版：舊 service worker 還在服務時六個角�
   const base='http://127.0.0.1:'+server.address().port+'/';
   const browser=await chromium.launch({channel:'chrome'});
   t.after(()=>browser.close());
-  const ctx=await browser.newContext(),page=await ctx.newPage(),errors=[];
+  const ctx=await browser.newContext(); await ctx.route('https://docs.google.com/**',r=>r.fulfill({contentType:'text/csv',body:''})); /* 測試不連真的試算表 */ const page=await ctx.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);

@@ -71,8 +71,8 @@ test('v67 程式裡只有加鹽雜湊；換密碼工具會寫入新的雜湊、�
 test('v67 打開就是學生版：主選單、選角、選單、房間、線索、Boss 都看不到老師工具，直接呼叫也不動作', { timeout: 90000 }, async t => {
   const page = await open(t);
   assert.deepEqual(await seen(page, '.teacher-only,#teacherBadge'), []);
-  assert.equal(await page.textContent('#btnTeacher'), '教師版');
-  await page.click('[onclick="newAdventure()"]');
+  assert.equal(await page.getAttribute('#btnTeacher', 'aria-label'), '教師版');
+  await page.click('#btnNew');
   assert.deepEqual(await seen(page, '.teacher-only'), []); assert.equal(await page.locator('#cls').isVisible(), true);
   await play(page);
   await page.click('#btnMenu');
@@ -152,7 +152,7 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   await login(page, 'TESTPASS99');
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, $('teacherPw').value, $('teacherPw').type]), [true, 'teacher', '', 'password']);
   assert.equal(await page.locator('#teacherZone').isVisible(), true); await page.click('#teacherClose');
-  assert.equal(await page.textContent('#btnTeacher'), '教師專區'); assert.equal(await page.locator('#teacherBadge').isVisible(), true);
+  assert.equal(await page.getAttribute('#btnTeacher', 'aria-label'), '教師專區'); assert.equal(await page.locator('#teacherBadge').isVisible(), true);
   await page.reload(); await page.waitForFunction(() => preloadState.done); assert.equal(await page.evaluate(() => Teacher.is()), true);
   const other = await page.context().newPage(); await other.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.slice(1) || 'index.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
   await other.goto('http://localhost'); assert.equal(await other.evaluate(() => Teacher.is()), false, '新分頁是學生版'); await other.close();
@@ -194,7 +194,7 @@ test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵�
   assert.match(await page.evaluate(() => asked), /10 個紀錄格（目前有 2 個）/); assert.equal(await page.evaluate(() => !!sessionStorage.getItem('wangcheng-live') && readSlots().filter(Boolean).length === 2 && !deviceWiped), true);
   await Promise.all([page.waitForNavigation(), page.click('#btnClearDevice')]);
   await page.waitForFunction(() => preloadState.done);
-  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('wangcheng-slots'), localStorage.getItem('yuexia-student-v1'), localStorage.getItem('yuexia-keymap-v1') !== null, localStorage.getItem('wangcheng-muted'), $('btnContinue').disabled, !$('scr-title').classList.contains('hidden')]),
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('wangcheng-slots'), localStorage.getItem('yuexia-student-v1'), localStorage.getItem('yuexia-keymap-v1') !== null, localStorage.getItem('wangcheng-muted'), $('btnContinue').hidden, !$('scr-title').classList.contains('hidden')]),
     [null, null, true, '1', true, true]);
   assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, S.lit, S.hero.lv, S.moonShards, S.boss, Object.keys(S.classes)]), [false, false, [], 1, 0, 100, ['112']]);
   await play(page);
@@ -248,24 +248,17 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   for (let i = 0; i < 3; i++) assert.equal(await page.evaluate(i => { const c = document.querySelectorAll('.gear-relic')[i].getBoundingClientRect(), b = document.querySelectorAll('.gear-relic .up')[i], r = b.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && b.scrollWidth <= b.clientWidth + 1; }, i), true, '升級鈕在卡片內 ' + i);
 });
 
-test('v68 主選單的「清除本機紀錄」：先問教師密碼，通過才清除並回到學生版；關掉或取消就不清', { timeout: 60000 }, async t => {
-  const page = await open(t);
+test('v71 主選單只有開始與讀取；教師入口是右下角半透明的鑰匙，清除紀錄收在教師專區，取消就不清', { timeout: 60000 }, async t => {
+  const page = await open(t, { accept: false });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.title-main button')].filter(b => b.getClientRects().length).map(b => b.querySelector('b').textContent)), ['踏入雲城', '翻開旅誌']);
+  const key = await page.evaluate(() => { const e = $('btnTeacher'), r = e.getBoundingClientRect(); return [e.textContent.trim(), +getComputedStyle(e).opacity < .5, r.right > innerWidth - 30, r.bottom > innerHeight - 30, r.width >= 44 && r.height >= 44]; });
+  assert.deepEqual(key, ['', true, true, true, true]);
   await page.evaluate(() => { S.lit.push('pro-01'); S.started = true; saveToSlot(0); });
-  const lit = () => page.evaluate(() => readSlots()[0]?.lit || 0);
-  await page.click('#btnTitleClear'); assert.match(await page.textContent('#teacherStatus'), /請先輸入教師密碼/); assert.deepEqual(page.dialogs, []);
-  await page.fill('#teacherPw', 'nope'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /密碼不對/.test($('teacherStatus').textContent)); assert.deepEqual(page.dialogs, []);
-  /* 關掉視窗就忘記要清除，之後一般登入不會跳出清除 */
-  await page.keyboard.press('Escape'); await login(page); assert.equal(await page.evaluate(() => Teacher.is()), true); assert.deepEqual(page.dialogs, []); assert.equal(await lit(), 1);
-  await page.getByRole('button', { name: '離開教師版' }).click();
-  await page.click('#btnTitleClear'); await page.fill('#teacherPw', PW);
-  await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]); await page.waitForFunction(() => preloadState.done);
+  assert.equal(await page.locator('#btnClearDevice').isVisible(), false); await page.evaluate(() => clearDevice()); assert.deepEqual(page.dialogs, []);
+  await login(page); await page.click('#btnClearDevice');
   assert.equal(page.dialogs.length, 1); assert.match(page.dialogs[0], /清除這台裝置上的全部紀錄/);
-  assert.deepEqual(await page.evaluate(() => [S.lit.length, Teacher.is(), TRIAL.on, $('btnContinue').disabled]), [0, false, false, true]);
-  const no = await open(t, { accept: false });
-  await no.evaluate(() => { S.lit.push('pro-01'); save(); }); await no.click('#btnTitleClear'); await no.fill('#teacherPw', PW); await no.keyboard.press('Enter'); await no.waitForFunction(() => Teacher.is());
-  assert.equal(no.dialogs.length, 1); assert.equal(await no.evaluate(() => S.lit.length), 1);
+  assert.equal(await page.evaluate(() => readSlots()[0].lit), 1);
 });
-
 test('v68 穿上光環腳下沒有圈，數值照舊', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page);
   const r = await page.evaluate(() => {

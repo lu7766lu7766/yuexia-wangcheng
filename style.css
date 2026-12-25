@@ -116,9 +116,6 @@ body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),r
 .title-sub{letter-spacing:6px;color:var(--mut);margin:10px 0 0}
 .game-title{font-size:clamp(52px,13vw,104px);letter-spacing:14px;margin:4px 0;color:var(--gold2);font-family:"Noto Serif TC","PMingLiU",serif;text-shadow:0 3px 0 #000,0 0 34px #c9a22788;white-space:nowrap}
 .title-chapter{letter-spacing:10px;color:var(--ink);font-size:clamp(15px,3.4vw,21px);margin:2px 0 26px}
-.title-menu{display:flex;flex-direction:column;gap:10px;width:min(340px,88vw)}
-.title-menu button{font-size:22px;min-height:60px;letter-spacing:4px}
-.title-menu button:disabled{opacity:.38}
 .student-menu{margin-top:14px;background:rgba(14,19,52,.88);border:1px solid var(--gold);border-radius:8px;padding:12px 16px}
 .student-menu a{color:var(--gold2);margin:0 8px;font-size:18px}
 .title-foot{margin-top:26px;max-width:560px}
@@ -159,8 +156,6 @@ main>section{height:100%;max-height:100%}
 .title-sub{margin:4px 0 0;font-size:clamp(12px,2.6dvh,17px)}
 .game-title{font-size:clamp(40px,12dvh,104px)}
 .title-chapter{margin:2px 0 clamp(8px,2.6dvh,26px);font-size:clamp(13px,3dvh,21px)}
-.title-menu{gap:clamp(5px,1.4dvh,10px);width:min(340px,88vw)}
-.title-menu button{min-height:clamp(42px,8.5dvh,60px);font-size:clamp(17px,3.6dvh,22px);margin:0}
 .student-menu{margin-top:8px;padding:8px 12px}
 .title-foot{margin-top:clamp(6px,2dvh,26px);font-size:clamp(12px,2.4dvh,15px)}
 
@@ -336,13 +331,11 @@ button:disabled{filter:grayscale(.75) brightness(.72);cursor:not-allowed}
 /* 開始遊戲對比修正：低對比金石紋理、無格線、深色粗字 */
 button.primary{background-color:#c9a227;background-image:linear-gradient(180deg,rgba(255,244,200,.28),rgba(122,86,8,.18)),url("assets/ui/stone-gold-tile.png");
  background-size:auto,128px 128px;color:#201503;font-weight:900;text-shadow:0 1px 0 #fff3c4}
-.title-menu button::before,.big.primary::before{content:"";position:absolute;left:12px;top:50%;width:0;height:0;
+.big.primary::before{content:"";position:absolute;left:12px;top:50%;width:0;height:0;
  border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:13px solid var(--gold2);
  transform:translate(-6px,-50%);opacity:0;transition:opacity .15s,transform .15s;filter:drop-shadow(0 2px 2px #000)}
-.title-menu button.primary::before{border-left-color:#5a3d04}
-.title-menu button:hover::before,.title-menu button:focus-visible::before,
+
 .big.primary:hover::before,.big.primary:focus-visible::before{opacity:1;transform:translate(0,-50%)}
-.title-menu button{min-height:clamp(48px,8.5dvh,62px)}
 
 /* ---- 面板：雙線金框雕花角 + 鉚釘 + 石板紋理 + 內陰影 ---- */
 .card,.student-menu{border:13px solid transparent;border-radius:2px;outline:1px solid #000;outline-offset:-1px;
@@ -610,10 +603,6 @@ main>section{box-sizing:border-box;max-width:100%}
  .game-title{font-size:clamp(32px,9.5dvh,48px);margin:0;line-height:1.15}
  .title-rule{height:14px;margin:0}
  .title-chapter{margin:0 0 6px;font-size:13px;letter-spacing:6px}
- .title-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(560px,94vw)}
- .title-menu button{min-height:42px;font-size:16px;letter-spacing:2px;padding:4px 10px}
- .title-menu button.primary{grid-column:1/-1;min-height:46px;font-size:18px}
- #btnInstall{grid-column:1/-1}
  .student-menu{margin-top:6px;padding:6px 10px}
  .student-menu a{min-height:36px;font-size:15px;padding:2px 10px}
  .title-foot{display:none}
@@ -711,13 +700,6 @@ main>section{height:100%;max-height:100dvh;min-height:0}
 .game-title{font-size:clamp(40px,12.5dvh,92px);line-height:1.08;margin:0}
 .title-rule{height:clamp(14px,3dvh,26px);margin:0}
 .title-chapter{margin:0 0 clamp(6px,1.8dvh,16px);font-size:clamp(13px,3dvh,19px)}
-.title-menu{display:grid;grid-template-columns:1fr 1fr;gap:clamp(5px,1.4dvh,9px);
- width:min(520px,92vw)}
-.title-menu button{min-height:clamp(42px,8.6dvh,56px);font-size:clamp(15px,3.4dvh,20px);
- margin:0;padding:2px 10px;letter-spacing:2px}
-.title-menu button.primary{grid-column:1/-1;min-height:clamp(46px,9.6dvh,62px);
- font-size:clamp(18px,4.2dvh,24px)}
-#btnInstall{grid-column:1/-1}
 .title-foot{display:none}
 .student-menu{position:absolute;z-index:20;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));
  transform:translateX(-50%);margin:0;padding:8px 12px;width:max-content;max-width:94vw;
@@ -921,7 +903,7 @@ button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button{
  background-image:linear-gradient(180deg,rgba(66,82,160,.34),rgba(8,10,34,.48)),url("assets/ui/stone-tile.png");
  background-size:auto,96px 96px;
  box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -8px 14px rgba(0,0,0,.62),0 4px 10px rgba(0,0,0,.55)}
-button.primary,.title-menu button.primary{
+button.primary{
  background-color:rgba(168,124,24,.9);
  background-image:linear-gradient(180deg,rgba(255,244,200,.34),rgba(122,86,8,.22)),url("assets/ui/stone-gold-tile.png");
  background-size:auto,96px 96px}
@@ -1043,9 +1025,6 @@ button.primary,.title-menu button.primary{
  .title-moon{width:44px;height:44px;margin:0}
  .game-title{font-size:44px;letter-spacing:8px;margin:0;line-height:1.1}
  .title-sub{margin:0;font-size:12px}.title-chapter{margin:0;font-size:13px}.title-rule{display:none}
- .title-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(560px,92vw)}
- .title-menu button{margin:0;min-height:40px;font-size:16px}
- .title-menu .primary,.title-menu #btnInstall{grid-column:1/-1}
  .title-foot{display:none}
  /* 選角重做 */
  #scr-select{display:flex;flex-direction:column}
@@ -1367,7 +1346,7 @@ button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button,
  background-image:linear-gradient(180deg,rgba(28,36,88,.55),rgba(7,9,32,.72)),url("assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;
  box-shadow:inset 0 1px 0 rgba(255,244,214,.28),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.5)}
-button.primary,.title-menu button.primary{
+button.primary{
  background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;border-color:rgba(255,244,214,.9)!important}
 input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
@@ -1414,7 +1393,7 @@ input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.web
 #phaser-wrap{position:absolute;inset:0;width:100%!important;height:100%!important}
 #phaser-wrap canvas{display:block;width:100%!important;height:100%!important}
 /* 主 CTA 亮鎏金（覆蓋 v13 石紋暗版） */
-button.primary,.title-menu button.primary,.big.primary{
+button.primary,.big.primary{
  background-image:linear-gradient(180deg,#fff3c4 0%,#f6d365 34%,#e0aa2e 62%,#b97f14 100%)!important;
  background-color:#e8c65a!important;color:#2a1c02!important;
  border:1.5px solid #fff0b8!important;
@@ -1567,10 +1546,6 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
  .title-moon{width:54px;height:54px}
  .game-title{font-size:clamp(54px,9dvh,92px);margin:0;line-height:1.12}
  .title-chapter{margin:2px 0 12px}
- .title-menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(620px,92vw)}
- .title-menu button{width:100%;min-height:54px;font-size:19px;letter-spacing:2px;margin:0;padding:6px 12px}
- .title-menu button.primary{grid-column:1/-1;min-height:60px;font-size:23px}
- #btnInstall{grid-column:auto}
  .title-foot{display:block;margin:10px 0 0;font-size:14.5px}
  /* 選角：標題不裁、卡片內容填滿、說明顯示、能力條不溢 */
  #scr-select{padding:12px 18px 14px}
@@ -1639,8 +1614,6 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
 @media(min-width:900px) and (max-height:760px) and (hover:hover) and (pointer:fine){
  /* 1280x720/1366x768 矮桌面：立繪與標題再收一階，一屏看完 */
  .game-title{font-size:clamp(48px,8dvh,72px)}
- .title-menu button{min-height:48px}
- .title-menu button.primary{min-height:54px}
  .hero-preview{height:min(270px,40dvh)}
  .job .mini-hero{height:min(140px,23dvh)}
  .job .small{min-height:40px}
@@ -1696,7 +1669,7 @@ body[data-input="touch"] .touch{display:block}
    主選單「選擇職業」與選角「進入城堡」已有 SVG 播放箭頭，
    hover/focus 的 ::before 三角在 iOS 點按後 focus 黏住不消失，
    變成兩個箭頭並排。移除該裝飾箭頭，只留 SVG 一個。 */
-.title-menu button.primary::before,.big.primary::before{display:none!important;content:none!important}
+.big.primary::before{display:none!important;content:none!important}
 
 /* ===== v31 選角頁桌面留白：立繪放大、卡片內容填滿高度 ===== */
 @media(min-width:900px) and (hover:hover) and (pointer:fine){
@@ -1747,10 +1720,7 @@ body[data-input="touch"] .touch{display:block}
  .tool-ico:hover,.tool-ico:focus-visible{opacity:1}
  .tool-ico svg{width:18px;height:18px;display:block}
  .tool-ico.hidden{display:none!important}
- .title-menu #btnInstall{display:none!important}
- .title-menu button:last-child{grid-column:1/-1}
 }
-@media(pointer:coarse){.title-tools{display:none!important}}
 
 /* 課堂工具保留骰面給座號，結果另列，完整紀錄可上下捲動。 */
 #view-tools .tools-pane{align-items:center;justify-content:safe center;overflow-y:auto}
@@ -1886,7 +1856,6 @@ body[data-input="touch"] .touch{display:block}
  .select-layout .select-actions{padding:6px 12px}
 }
 @media(pointer:coarse){
- .title-menu button:last-child{grid-column:1/-1}
  #joyBase.active{opacity:.6}
 }
 @media(max-height:520px){
@@ -2663,11 +2632,6 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 #teacherPwShow{width:auto;min-width:72px}
 #teacherPwShow[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
 #teacherPw::selection{background:#d9b14a;color:#14100a}
-/* v70 主選單：第一顆獨佔一列，其餘兩兩並排；「加入主畫面」不在時，操作說明獨佔最後一列 */
-.title-menu #btnInstall{grid-column:auto}
-.title-menu button:last-child{grid-column:auto}
-.title-menu #btnInstall.hidden+button{grid-column:1/-1}
-@media(hover:hover) and (pointer:fine){.title-menu button:last-child{grid-column:1/-1}}
 .slot-card{width:min(860px,95vw)}
 .slot-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 10px}
 .slot-list .slot{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;min-height:54px;margin:0;padding:4px 10px;white-space:normal;text-align:left;letter-spacing:0;font-size:15.5px;line-height:1.35}
@@ -2686,3 +2650,33 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  .slot-list .slot small{font-size:12.5px}
  .slot-card #slotClose{min-height:44px;margin:0;padding:4px}
 }
+
+/* v71 教師專區的關卡開關：一列一班，亮起來的是已開放 */
+.gate-box ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0;max-height:150px;overflow:auto;font-size:14.5px}
+.gate-box li{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;padding:3px 0}
+.gate-box li b{min-width:4.6em;color:var(--gold2)}
+.gate-box li span{padding:1px 7px;border:1px solid #56618f;border-radius:4px;color:#98a2c9}
+.gate-box li span.is-open{border-color:#d9b14a;color:#1a1230;background:#e9c766}
+.gate-box a{color:#f3e3b8}
+#btnGates{letter-spacing:.02em}
+@media(max-height:520px){#teacherZone .gate-box{grid-column:1/-1}.gate-box ul{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;max-height:84px}.gate-box li{gap:2px 4px;font-size:13px}.gate-box li b{min-width:3.6em}.gate-box li span{padding:0 4px}}
+
+.hud-ico.needs-save::after{content:"";position:absolute;top:0;right:2px;width:12px;height:12px;border-radius:50%;background:#c22a3f;border:1px solid #ffd9a0}
+.help-save{margin:0 0 10px;padding:7px 12px;border:1px solid #d9b14a;border-radius:6px;background:rgba(217,177,74,.14);text-align:left}
+/* v71 主選單：只留開始與讀取兩件事；說明、安裝、設定在右上角小圖示，教師入口是右下角的鑰匙 */
+.title-main{display:grid;gap:clamp(8px,2dvh,14px);width:min(360px,80vw)}
+.title-main button{display:grid;gap:1px;justify-items:center;align-content:center;width:100%;margin:0;min-height:clamp(54px,12.5dvh,76px);padding:4px 16px;line-height:1.2}
+.title-main b{font-size:clamp(20px,4.8dvh,27px);letter-spacing:.32em;text-indent:.32em;font-weight:700}
+.title-main small{font-size:clamp(13px,2.5dvh,15px);letter-spacing:.14em;opacity:.82}
+.title-main button:disabled{opacity:.5}
+.title-main .title-back{min-height:44px;background:none!important;border:0!important;box-shadow:none!important;color:#f3dfae;font-size:clamp(15px,2.8dvh,17px);letter-spacing:.06em;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(243,210,122,.5)}
+.title-main .title-back[hidden]{display:none}
+.title-tools{display:flex;gap:8px;position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right));z-index:5}
+@media(pointer:coarse){.title-tools{right:calc(66px + env(safe-area-inset-right))}.tool-ico{width:44px;height:44px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;opacity:.75}
+ .tool-ico svg{width:19px;height:19px}.tool-ico.hidden,.tool-fs{display:none!important}}
+.key-ico{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;color:#e9d7a4;opacity:.32}
+.key-ico::before,.key-ico::after,.title-back::before,.title-back::after{content:none!important}
+.key-ico:not(:focus-visible),.title-main .title-back:not(:focus-visible){outline:0!important}
+.key-ico svg{width:22px;height:22px}
+.key-ico:hover,.key-ico:focus-visible{opacity:.85}
+.key-ico[aria-pressed="true"]{opacity:1;color:#ffd76a}

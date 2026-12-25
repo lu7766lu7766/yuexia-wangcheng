@@ -1,0 +1,56 @@
+"use strict";
+/* v71 關卡開關：老師在試算表的「關卡開關」分頁打勾，每一列一個班、每一欄一關；遊戲只讀不寫，也不送出任何學生資料。
+   還沒有這個分頁＝全部開放。讀不到（斷網、學校擋住）就沿用這台裝置上次讀到的內容。 */
+const GATE_SHEET="13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4",GATE_TAB="關卡開關",GATE_STORE="wangcheng-gates";
+const GATE_COLUMNS={"城門":"pro-01","信使大廳":"pro-02","地圖室":"pro-03","分揀室":"pro-04","回信室":"pro-05","Boss":"boss"};
+const Gates={
+ data:null,failed:false,busy:null,last:0,entered:new Set(),
+ url(){return "https://docs.google.com/spreadsheets/d/"+GATE_SHEET+"/gviz/tq?tqx=out:csv&headers=1&sheet="+encodeURIComponent(GATE_TAB)},
+ /* 找不到分頁時試算表會回傳第一個分頁，所以一定要核對欄名 */
+ parse(text){
+  const [head=[],...rows]=parseCSV(text),name=head.map(s=>s.trim()),at=name.indexOf("班級");
+  if(at<0||!Object.keys(GATE_COLUMNS).every(k=>name.includes(k)))return null;
+  const classes={};
+  for(const row of rows){
+   const cls=(row[at]||"").trim();if(!cls)continue;
+   classes[cls]=Object.entries(GATE_COLUMNS).filter(([k])=>/^(true|1|v|✓|✔|是|開)$/i.test((row[name.indexOf(k)]||"").trim())).map(([,id])=>id);
+  }
+  return {at:Date.now(),classes}},
+ restore(){try{const d=JSON.parse(localStorage.getItem(GATE_STORE)||"null");if(isRecord(d)&&isRecord(d.classes)&&Object.values(d.classes).every(Array.isArray))this.data=d}catch(e){}},
+ refresh(wait=60000){
+  if(this.busy)return this.busy;
+  if(Date.now()-this.last<wait)return Promise.resolve();
+  this.last=Date.now();
+  return this.busy=(async()=>{
+   let timer=0;
+   try{
+    const stop=new AbortController();timer=setTimeout(()=>stop.abort(),8000);
+    const res=await fetch(this.url(),{cache:"no-store",credentials:"omit",signal:stop.signal});
+    if(!res.ok||!/csv/.test(res.headers.get("content-type")||""))throw Error("讀不到關卡開關");
+    this.data=this.parse(await res.text());this.failed=false;
+    try{this.data?localStorage.setItem(GATE_STORE,JSON.stringify(this.data)):localStorage.removeItem(GATE_STORE)}catch(e){}
+   }catch(e){this.failed=true}
+   finally{clearTimeout(timer);this.busy=null}
+   gatesChanged();
+  })()},
+ /* 關著就回傳原因，開著回傳空字串。老師、已經點亮的、這次已經進去的都不擋 */
+ closed(id){
+  if(!this.data||Teacher.is()||(id==="boss"?S.boss<=0:S.lit.includes(id))||this.entered.has(S.cls+"/"+id))return "";
+  const open=Object.hasOwn(this.data.classes,S.cls)?this.data.classes[S.cls]:null;
+  if(!open)return "還沒有開放給「"+S.cls+"」班，請確認班級有沒有選對";
+  return open.includes(id)?"":"老師還沒開放這一關";},
+ enter(id){this.entered.add(S.cls+"/"+id)}
+};
+function gatesChanged(){battleScene?.syncDoors?.();renderMap();renderGates()}
+/* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
+function renderGates(){
+ const box=$("gateInfo");if(!box||!Teacher.is())return;
+ const d=Gates.data,names=Object.entries(GATE_COLUMNS);
+ $("gateList").innerHTML=!d?"":Object.entries(d.classes).map(([cls,open])=>`<li><b>${htmlText(cls)} 班</b>${names.map(([n,id])=>`<span class="${open.includes(id)?"is-open":""}">${n}</span>`).join("")}</li>`).join("");
+ box.textContent=(d?"":Gates.failed?"現在連不上試算表，先全部開放。":"試算表還沒有「"+GATE_TAB+"」分頁，目前每一關都開放。")
+  +(d&&Gates.failed?"現在連不上試算表，沿用上次讀到的內容。":"")+(d?"亮起來的是已開放，"+slotTime(d.at)+" 讀取。":"");
+}
+async function reloadGates(){const b=$("btnGates");b.disabled=true;$("gateInfo").textContent="讀取中…";await Gates.refresh(0);b.disabled=false;renderGates()}
+addEventListener("load",()=>{Gates.restore();gatesChanged();Gates.refresh();
+ setInterval(()=>{if(!document.hidden)Gates.refresh()},180000)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)Gates.refresh()});

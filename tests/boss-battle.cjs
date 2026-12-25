@@ -21,6 +21,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
   page.on('console', m => { if (m.type() === 'error' && !block.length) errors.push(m.text()); });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
+    if (url.hostname === 'docs.google.com') return route.fulfill({ contentType: 'text/csv', body: '' }); /* 關卡開關：沒有設定 */
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();

@@ -168,7 +168,7 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
 const state = page => page.evaluate(() => ({
   title: !document.getElementById('scr-title').classList.contains('hidden'),
   ingame: sessionStorage.getItem('wangcheng-ingame'), booting: sessionStorage.getItem('wangcheng-booting'),
-  save: !!sessionStorage.getItem('wangcheng-live'), continueOk: !document.getElementById('btnContinue').disabled,
+  save: !!sessionStorage.getItem('wangcheng-live'), continueOk: !document.getElementById('btnContinue').hidden,
 }));
 const stopped = { title: true, ingame: null, booting: null, save: true, continueOk: true };
 

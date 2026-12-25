@@ -27,7 +27,7 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
   const errors = [];
   const dialogs = [];
   page.on('pageerror', err => errors.push(err.message));
-  page.on('dialog', d => { dialogs.push(d.message()); return d.dismiss(); });
+  page.on('dialog', d => { if (d.type() === 'beforeunload') return d.accept(); dialogs.push(d.message()); return d.dismiss(); }); /* v70 離開前的未存檔提醒 */
   t.after(() => {
     assert.deepEqual(errors, []);
     assert.deepEqual(dialogs, []);

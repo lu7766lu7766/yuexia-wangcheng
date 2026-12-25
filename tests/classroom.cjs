@@ -35,7 +35,7 @@ test('選角切換六款外觀時，首幀使用已預載立繪', async t => {
   const p = await classroom(t);
   const refetches = [];
   p.on('request', req => {if(req.url().includes('/portrait-'))refetches.push(req.url())});
-  await p.click('[onclick="newAdventure()"]');
+  await p.click('#btnNew');
   for(const [width,height] of [[740,360],[1280,720]]){
     await p.setViewportSize({width,height});
     for(const gender of ['男版','女版']){
@@ -315,7 +315,7 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
 
 test('進場先載好音效檔，攻擊、命中和閃避直接播檔案，不再即時合成；靜音仍立即停止', async t => {
   const p = await classroom(t);
-  await p.click('[onclick="newAdventure()"]');
+  await p.click('#btnNew');
   await p.evaluate(() => AudioSfx.prepare(S.job));
   await p.waitForFunction(()=>Object.entries(SFX_FILES).every(([name,f])=>f.job&&f.job!==S.job||AudioSfx.loaded(name)===f.n)&&audioCtx.state==='running');
   assert.deepEqual(await p.evaluate(()=>{
