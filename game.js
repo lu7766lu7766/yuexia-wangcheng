@@ -985,10 +985,11 @@ function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHi
 function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
-function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
+/* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
+function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&(battleScene.stale||battleScene.cfg.sheet!==heroSheetKey())}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
  /* 匯入存檔換了職業或外觀：背後還是原本那個人，用新的角色重開長廊 */
- if(!bossArenaOn&&!enteringExplore&&(heroChanged()||battleScene?.stale)&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
+ if(!bossArenaOn&&!enteringExplore&&heroChanged()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */

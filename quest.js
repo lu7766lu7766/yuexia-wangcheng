@@ -356,7 +356,8 @@ class QuestRoom{
   startFight(){
     if(S.calmMode){this.ready();return} /* 倒下後才開平靜模式，也不可以直接開打 */
     const s=this.s,b=this.boss,h=s.hero,w=s.physics.world;
-    this.phase="intro";this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
+    this.phase="intro";const turn=this.turn=(this.turn||0)+1,off=()=>this.phase!=="intro"||turn!==this.turn; /* 快速停手又開戰：上一次的演出不算數 */
+    this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
     this.maxhp=questBossHp(S.quest.lose);b.setData({hp:this.maxhp,dead:false,poison:null,slowUntil:0});
     s.mana=100;s.hp=s.maxhp;s.drawHud();setMsg("");$("scr-game").classList.add("quest-fight");QuestUi.bar(this.maxhp,this.maxhp);
     if(h.x<QUEST.gate+70)h.setPosition(QUEST.gate+90,h.y);
@@ -368,13 +369,13 @@ class QuestRoom{
     /* 石殼碎裂 → 躍下底座 */
     const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
     crack(16);
-    this.later(420,()=>{if(this.phase!=="intro")return;crack(26);playSfx("hit",{killed:true});
+    this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
       const dir=h.x<QUEST.statue?1:-1,x=QUEST.statue+dir*230;
       b.setFlipX(dir<0);b.setDepth(9);
       s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
       s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
         this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
-    this.later(1500,()=>{if(this.phase!=="intro")return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)})}
+    this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)})}
   candle(i){const x=QUEST.candles[i];if(!this.s.candles.some(c=>c.active&&c.x===x&&c.getData("on")))this.s.addCandle(x)}
   squash(){const b=this.boss;this.s.tweens.add({targets:b,scaleX:{from:this.k*1.1,to:this.k},scaleY:{from:this.k*.86,to:this.k},duration:220,ease:"Back.Out"})}
   v(pair){return pair[this.second?1:0]}

@@ -150,6 +150,21 @@ test('v72 在城門裡匯入別的進度：回遊戲從長廊重新開始，不�
   await page.evaluate(() => openRoom('pro-01')); await inQuest(page); assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore');
 });
 
+for (const lost of [false, true]) test(`v72 ${lost ? '倒下後' : '開戰中'}換職業頁匯入別班進度、回主選單再按「回到剛才的冒險」，也從長廊重新開始`, { timeout: 60000 }, async t => {
+  const page = await open(t); await toPass(page); await fight(page);
+  if (lost) { await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 }); }
+  await page.evaluate(() => { openMenu(); }); await page.evaluate(async () => { closeMenu(false); await showSelect(); applyClass('301'); afterStateChange(); backToTitle(); });
+  await page.evaluate(() => continueGame());
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(() => [S.cls, S.lit.length, QuestUi.open, battleScene.stale]), ['301', 0, false, false]);
+});
+
+test('v72 前搖中很快地停手又開戰，不會提早開打', { timeout: 60000 }, async t => {
+  const page = await open(t); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say');
+  await page.evaluate(() => { QuestUi.close(); battleScene.quest.startFight(); }); await page.waitForTimeout(900);
+  assert.equal(await page.evaluate(async () => { const q = battleScene.quest, t0 = battleScene.time.now; toggleCalm(); toggleCalm(); q.startFight(); while (q.phase === 'intro') await new Promise(r => setTimeout(r, 20)); return q.phase === 'fight' && battleScene.time.now - t0 >= 1450; }), true);
+});
+
 test('v72 只用鍵盤就能答題', { timeout: 60000 }, async t => {
   const page = await open(t); await lookAll(page); await ask(page); await page.waitForTimeout(300);
   await page.evaluate(() => QuestUi.notes()); await page.keyboard.press('ArrowLeft'); assert.equal(await page.evaluate(() => QuestUi.state.picks.every(p => p === null)), true, '看線索時不會動到答案');
