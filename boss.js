@@ -251,7 +251,7 @@ class BossFight{
     }
     this.lastShieldHit=now;
     /* 第三下重擊（含瞬殺）單次上限再加 heavyCap：喘息換來的破盾力 */
-    const cap=Math.round(((this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(s.meleeStage===2?BOSS_RULE.heavyCap:0))*(s.gearShield||1))+(crit?s.gear.critShield:0); /* v64 裝備也讓破盾變快 */
+    const cap=Math.round(((this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(s.meleeStage===2?BOSS_RULE.heavyCap:0))*(s.gearShield||1)*(s.hitCap?.mul||1))+(s.hitCap?.add||0)+(crit?s.gear.critShield:0); /* v64 裝備也讓破盾變快 */
     const floor=this.seen.size<2?1:0;
     const amount=Math.min(cap,dmg,this.shield-floor);
     this.shield-=amount;
@@ -271,6 +271,20 @@ class BossFight{
     s.hurtFlash(b,120,null,s.hitSource(impact)==="magic");playSfx("hit",{crit,src:s.hitSource(impact),stage:s.meleeStage||0});
     if(this.shield<=0)this.shatter();
     this.render();
+  }
+  /* 中毒慢慢磨掉護盾，但最後一下要自己打 */
+  drainShield(n){
+    const amount=Math.min(n,this.shield-1);
+    if(this.phase!=="break"||amount<=0)return;
+    this.shield-=amount;this.s.floatText(...this.textAt(96),"毒 -"+amount,"#b6ff7a",20);this.render();
+  }
+  /* 每過一個階段送一件稀有以上的裝備，封印完成送傳說；傳說都有了改送碎片 */
+  giveLoot(){
+    const last=this.nextStage()<0,left=GEAR.filter(g=>g.from&&g.rare===3&&!S.loot.own.includes(g.id));
+    if(last&&!left.length){S.loot.scraps+=8;save();return "鍛造碎片 +8。"}
+    const g=last?left.find(g=>g.job===S.job)||left[0]:rollLoot(S.loot,{kind:"boss",job:S.job,force:true,min:2,legend:0}),got=gainLoot(S.loot,g);
+    save();refreshChar();
+    return got.scraps?"「"+g.name+"」重複，換成鍛造碎片 +"+got.scraps+"。":"獲得"+GEAR_RARE[g.rare].name+"裝備「"+g.name+"」！到「裝備」換上。";
   }
   shatter(){
     const s=this.s,b=this.boss;
@@ -762,6 +776,7 @@ class BossFight{
     completeBossStage(stage,BOSS_STAGE.why[stage],true);
     const got=(S.moonShards||0)-before; /* 碎片獎勵寫進結算面板，戰鬥中不另外跳字 */
     this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
+    this.reward+=(this.reward?"\n":"")+this.giveLoot();
     this.lightBoard();
     b.anims.timeScale=1;b.clearTint();this.pose("kneel",true);
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);
@@ -840,7 +855,7 @@ class BossFight{
     if(this.phase==="done"){
       const next=this.nextStage();
       if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")};
-      return {title:"第"+num[this.stage]+"階段完成！",status:hp,text:"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
+      return {title:"第"+num[this.stage]+"階段完成！",status:hp,text:(this.reward?this.reward+"\n":"")+"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }
     const view=this.question&&this.phase!=="answer"?this.followupView():
