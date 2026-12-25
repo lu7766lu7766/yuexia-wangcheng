@@ -6,7 +6,8 @@ const GATE_COLUMNS={"城門":"pro-01","信使大廳":"pro-02","地圖室":"pro-0
 /* 老師可能寫「112」「１１２」「112 班」，都當成同一班 */
 const gateClass=v=>String(v??"").normalize("NFKC").replace(/\s+/g,"").replace(/班$/,"");
 const Gates={
- data:null,failed:false,busy:null,last:0,entered:new Set(),
+ data:null,failed:false,note:null, /* note＝最近一次「進不去」的提示，開放後要收掉 */
+ busy:null,last:0,entered:new Set(),
  url(){return "https://docs.google.com/spreadsheets/d/"+GATE_SHEET+"/gviz/tq?tqx=out:csv&headers=1&sheet="+encodeURIComponent(GATE_TAB)},
  /* 找不到分頁時試算表會回傳第一個分頁，所以一定要核對欄名 */
  parse(text){
@@ -47,7 +48,7 @@ const Gates={
 /* 開關或身分改變後，門牌、地圖、提示一起更新；剛開放的關不留著「還沒開放」的舊提示 */
 function gatesChanged(){
  battleScene?.syncDoors?.();renderMap();renderGates();
- if(lockedNote&&roomUnlock(lockedNote.id).open){for(const id of ["tutorialMsg","courseMsg"])if($(id).textContent===lockedNote.text)$(id).textContent="";lockedNote=null}
+ if(Gates.note&&roomUnlock(Gates.note.id).open){for(const id of ["tutorialMsg","courseMsg"])if($(id).textContent===Gates.note.text)$(id).textContent="";Gates.note=null}
 }
 /* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
 function renderGates(){

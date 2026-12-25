@@ -971,12 +971,11 @@ function roomExitNotice(){
  return currentRoom&&!$("scr-main").classList.contains("hidden")&&!S.lit.includes(currentRoom.id)
   ?"進度已保留，尚未點亮":"";
 }
-let lockedNote=null; /* 最近一次「進不去」的提示，之後開放了要收掉 */
 function lockedMsg(id){
  Gates.refresh(10000); /* 老師可能剛開放：順便再讀一次 */
  const message="🔒 "+roomUnlock(id).reason;
  $("courseMsg").textContent=message;
- setMsg(message);lockedNote={id,text:message};
+ setMsg(message);Gates.note={id,text:message};
 }
 /* 手感優化：暫停時清空所有輸入（觸控軸＋Phaser 鍵盤狀態），暫停期間放開的鍵不會在恢復後卡成持續移動 */
 function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input&&battleScene.input.keyboard)battleScene.input.keyboard.resetKeys()}catch(e){}}
