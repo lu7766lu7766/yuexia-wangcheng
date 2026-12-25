@@ -967,11 +967,12 @@ function roomExitNotice(){
  return currentRoom&&!$("scr-main").classList.contains("hidden")&&!S.lit.includes(currentRoom.id)
   ?"進度已保留，尚未點亮":"";
 }
+let lockedNote=null; /* 最近一次「進不去」的提示，之後開放了要收掉 */
 function lockedMsg(id){
  Gates.refresh(10000); /* 老師可能剛開放：順便再讀一次 */
  const message="🔒 "+roomUnlock(id).reason;
  $("courseMsg").textContent=message;
- setMsg(message);
+ setMsg(message);lockedNote={id,text:message};
 }
 /* 手感優化：暫停時清空所有輸入（觸控軸＋Phaser 鍵盤狀態），暫停期間放開的鍵不會在恢復後卡成持續移動 */
 function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input&&battleScene.input.keyboard)battleScene.input.keyboard.resetKeys()}catch(e){}}
@@ -1464,7 +1465,7 @@ function csvDay(value,label){
  throw Error(label+"無法辨識，請填有效日期（例如 2026-12-18 或 2026/12/18）。");
 }
 /* 換了一份進度（匯入 CSV、讀取紀錄、新的冒險）：所有畫面跟著更新 */
-function afterStateChange(){revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
+function afterStateChange(){Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
 function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
  f.text().then(t=>{try{
@@ -3853,7 +3854,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const u=roomUnlock(door.id);
     const name=door.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===door.id).name;
     const label=this.flying?"變回人形才能進門":u.open?`進入「${name}」`:"🔒 "+u.reason;
-    if(button.textContent!==label)button.textContent=label;
+    if(button.textContent!==label){button.textContent=label;button.classList.toggle("is-shut",this.flying||!u.open)}
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore")return; /* 大絕放完才能進門 */
