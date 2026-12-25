@@ -303,7 +303,7 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
   await p.keyboard.up('ArrowRight');await p.keyboard.press('3');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3990);
   await p.keyboard.press('2');await p.keyboard.down('ArrowUp');
-  await p.waitForFunction(() => GROUND_Y-battleScene.hero.body.bottom>290);
+  await p.waitForFunction(() => GROUND_Y-battleScene.hero.body.bottom>280);
   await p.keyboard.up('ArrowUp');await p.keyboard.down('ArrowRight');
   await p.waitForFunction(() => battleScene.hero.x>4200);
   await p.keyboard.up('ArrowRight');await p.keyboard.press('2');

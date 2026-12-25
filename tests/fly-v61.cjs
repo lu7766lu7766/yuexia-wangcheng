@@ -102,6 +102,29 @@ test('三種變身各有用處：霧穿柵欄但上不了高台、過不了斷�
   assert.equal(r.platform, 260, m); assert.ok(r.stuck.every(Boolean), m); assert.ok(r.ledge.every(Boolean), m); assert.equal(r.stand, 0, m);
 });
 
+test('掉幀也守得住高度與地面；霧換狼再二段跳、二段跳頂點變霧都上不了高台；蝠最高不被上方按鈕遮住', { timeout: 60000 }, async t => {
+  const page = await open(t, 'mechanic', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const r = await page.evaluate(() => {
+    const { s, step, stick, place, high } = fl, out = { cap: [], sink: [], wolf: [], jump: [] }, shard = s.shardPickups.find(p => p.id === 'demo-platform');
+    S.relicLevels.mist = S.relicLevels.bat = 3; let peak = 0, low = 0; s.physics.world.on('worldstep', () => { if (s.flying) { peak = Math.max(peak, high()); low = Math.min(low, high()); } });
+    for (const dt of [1000 / 60, 50, 100, 150]) {
+      place(4170); s.transform('霧'); stick(0, -1); peak = 0; for (let i = 0; i < 3000 / dt; i++) { s.mana = 100; step(1, dt); } out.cap.push(peak);
+      place(3560); s.transform('蝙蝠'); stick(1, 0); while (s.hero.x < DEMO.bridgeGap[0] + 40) step(); stick(0, 1); low = 0; for (let i = 0; i < 2000 / dt; i++) { s.mana = 100; step(1, dt); } out.sink.push(low); s.transform('蝙蝠');
+      place(4060); s.transform('霧'); stick(0, -1); for (let i = 0; i < 2200 / dt; i++) { s.mana = 100; step(1, dt); } s.face = 1; stick(1, 0); s.transform('狼');
+      let best = 0; for (let i = 0; i < 1500 / dt; i++) { if (s.form === '人') BattleInput.jumpTap = true; step(1, dt); best = Math.max(best, high()); } out.wolf.push(best);
+      place(4200); BattleInput.jump = BattleInput.jumpTap = true; step(20); BattleInput.jump = false; step(); BattleInput.jump = BattleInput.jumpTap = true; let vy = -1; for (let i = 0; i < 40 && vy < 0; i++) { step(); vy = s.hero.body.velocity.y; } BattleInput.jump = false;
+      const at = high(); s.transform('霧'); best = at; for (let i = 0; i < 1500 / dt; i++) { step(1, dt); best = Math.max(best, high()); } out.jump.push([at, best]);
+    }
+    out.shard = shard.taken; place(1200); s.transform('蝙蝠'); stick(0, -1); step(120); s.mana = 100; const c = document.querySelector('#phaser-wrap canvas').getBoundingClientRect(), cam = s.cameras.main;
+    out.batY = c.top + (s.hero.body.center.y - cam.worldView.y) * c.height / cam.worldView.height; out.bar = $('btnCalm').getBoundingClientRect().bottom; out.high = high();
+    return out;
+  });
+  const m = JSON.stringify(r);
+  assert.ok(r.cap.every(v => v > 230 && v < 241), m); assert.ok(r.sink.every(v => v > -1), m);
+  assert.ok(r.wolf.every(v => v < 256), m); assert.ok(r.jump.every(([a, b]) => a > 235 && b < 256), m);
+  assert.equal(r.shard, false, m); assert.ok(r.high > 290 && r.high < 301 && r.batY > r.bar + 20, m);
+});
+
 test('飛行中上推搖桿、按 ↑ 是往上飛，不會進門；變回人形才能進門', { timeout: 60000 }, async t => {
   const page = await open(t);
   const setup = form => page.evaluate(form => { const { s, step, place } = fl, d = s.doorSprites.find(d => roomUnlock(d.id).open); place(d.x); s.transform(form); step(20); s.updateDoorPrompt(); return fl.high(); }, form);

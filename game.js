@@ -27,7 +27,7 @@ function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id))}
    v60 起完成 1／2／3 間房依序解鎖：狼=疾行獸印、霧=透明薄紗、蝠=天空羽翼（Boss 倒下則全部解鎖；老師仍可補發或收回）。
    一鍵狼：點一下衝 0.45 秒（不耗魔），按住就越衝越快、每秒耗 drain 魔力，放開或魔力用完才變回。
    v61 蝠與霧是開關式：點一下變身、上下左右自由飛（放開就停在空中），一直耗魔；再點一次或魔力用完才變回人形。
-   霧比蝠慢，最高只飄到 cap（低於 260 的高台），所以高台與斷橋仍要靠蝠。人回復8/s、手動狼回復15/s。 */
+   蝠最高 300（再高會被上方按鈕遮住）；霧比蝠慢，最高只飄到 240（低於 260 的高台），所以高台與斷橋仍要靠蝠。人回復8/s、手動狼回復15/s。 */
 const RELICS={
  wolf:{form:"狼",name:"疾行獸印",rooms:1,unlockDesc:"完成任 1 房",tiers:[
   {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"起步×2.0・急速×20、急速衝撞12、按住耗魔15/s"},
@@ -38,9 +38,9 @@ const RELICS={
   {entry:12,drain:11,speedMul:.78,riseSpeed:185,cap:240,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
   {entry:10,drain:8,speedMul:.84,riseSpeed:200,cap:240,takenMul:.35,desc:"進場10、耗魔8/s、受傷×0.35"}]},
  bat:{form:"蝙蝠",name:"天空羽翼",rooms:3,unlockDesc:"完成任 3 房",tiers:[
-  {entry:10,riseDrain:20,glideDrain:8,cap:320,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・平飛8/s、高度上限320"},
-  {entry:10,riseDrain:16,glideDrain:6.5,cap:360,riseSpeed:330,speedMul:1.32,desc:"上升16/s・平飛6.5/s、高度上限360"},
-  {entry:8,riseDrain:13,glideDrain:5,cap:400,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・平飛5/s、高度上限400"}]}};
+  {entry:10,riseDrain:20,glideDrain:8,cap:300,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・平飛8/s、速度×1.25"},
+  {entry:10,riseDrain:16,glideDrain:6.5,cap:300,riseSpeed:330,speedMul:1.32,desc:"上升16/s・平飛6.5/s、速度×1.32"},
+  {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・平飛5/s、速度×1.4"}]}};
 /* 二段跳：正式版完成 rooms 間房取得（六個角色都一樣）。trial=true 是測試期間先全開，正式上課前改成 false。 */
 const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
 function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
@@ -88,9 +88,7 @@ const V23Logic={
   if(!o.unlocked)return "locked";
   if(o.cdLeft>0)return "cooldown";
   if(o.mana<o.entry)return "nomana";
-  return "available"},
- /* 蝠高度上限：body底不得高於地面 cap px，回傳需下壓的 px（0=未超） */
- batCapPush(bodyBottom,groundY,cap){return Math.max(0,(groundY-cap)-bodyBottom)}
+  return "available"}
 };
 function relicLevel(key){const lv=S.relicLevels&&S.relicLevels[key];return Math.min(3,Math.max(1,lv||1))}
 function relicStats(key){return RELICS[key].tiers[relicLevel(key)-1]}
@@ -969,7 +967,7 @@ function renderRelicPanel(){
   <div class="relic-grid">${cards}</div>
   <p class="small"><b>二段跳・${AIR_JUMP.name}</b>：${airJumpUnlocked()?"可以使用":"未取得"}｜${AIR_JUMP.trial?"測試期間全部開放，正式版改為":""}完成任 ${AIR_JUMP.rooms} 房取得，六個角色都能用。</p>
   <p class="small">補發／收回只影響目前班級；收回後即使自然條件已達成也不會自動再解鎖，按「恢復自動」才回到自然判定。
-  碎片來源：完成房間 +1、擊退序章 Boss +3、示範區拾取。升級立即生效（狼衝撞／霧減耗／蝠高度上限）。</p>
+  碎片來源：完成房間 +1、擊退序章 Boss +3、示範區拾取。升級立即生效（狼衝撞／霧減耗／蝠減耗加速）。</p>
   <p><button onclick="teleportDemo()">前往變身示範區（斷橋／柵欄／高台）</button>
   <button onclick="teleportGate()">回城門口</button></p>`;
 }
@@ -1939,7 +1937,8 @@ updateSkillUI();
     // 以原始方向判斷上推角度（收窄至約 ±29°），水平快啟曲線只控制移動速度。
     if(doorArmed&&ay<-.60&&Math.abs(ay)>1.8*Math.abs(rawX)&&keyGameActive()){
       const door=battleScene.doorInRange();
-      if(door&&!battleScene.flying&&roomUnlock(door.id).open){
+      if(battleScene.flying)doorArmed=false; /* 往上飛時變回人形，要先放開再上推才進門 */
+      else if(door&&roomUnlock(door.id).open){
         doorArmed=false;tryEnterDoor();
       }
     }
@@ -3775,6 +3774,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   stepHeroMotion(){
     this.fallPeakY=Math.min(this.fallPeakY,this.hero.body.bottom);
     const b=this.hero.body;
+    if(this.flying){ /* 每個物理子步都守住上下界，掉幀時也不會衝過頭 */
+      const top=GROUND_Y-formStats(this.form).cap;
+      if(b.bottom>GROUND_Y){b.position.y=GROUND_Y-b.height;b.updateCenter();if(b.velocity.y>0)b.setVelocityY(0)}
+      else if(b.velocity.y<0&&b.bottom<top){
+        if(b.prev.y+b.height>=top){b.position.y=top-b.height;b.updateCenter()}
+        b.setVelocityY(0);
+      }
+    }
     /* 原有全跳就能越過缺口。只擋向右穿越中線的非通行形態，保留重力與回程。 */
     if(b.prev.x+b.halfWidth<=BRIDGE_MID&&b.center.x>BRIDGE_MID&&this.form!=="狼"&&this.form!=="蝙蝠"){
       b.position.x=BRIDGE_MID-b.halfWidth;b.updateCenter();b.setVelocityX(0);
@@ -4720,7 +4727,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.autoForm){this.autoForm.startX=this.hero.x;this.autoForm.startY=this.hero.y} /* v27 衝刺起點以貼地後位置為準 */
     if(f==="狼")this.hero.setVelocityX(this.face*Math.max(Math.abs(this.hero.body.velocity.x),
       this.cfg.stats.speed*80*st.speedMul*.85)); /* 狼高速衝起步 */
-    else this.hero.setVelocityY(f==="蝙蝠"?-430:-250); /* 變身先離地一點，再由玩家控制 */
+    else this.hero.setVelocityY(this.hero.body.bottom<=GROUND_Y-st.cap+2?0:f==="蝙蝠"?-430:-310); /* 變身先離地一點，再由玩家控制 */
     this.tutAdvance(3);
     const right=isDesktop()?"按住 "+KeyInput.first("right"):"推搖桿往右";
     if(f==="狼")setMsg((auto?"一鍵變身：狼（":"手動變身：狼（")+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
@@ -4732,7 +4739,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 不是霧的形態不能留在柵欄裡：推到最近一側 */
   leaveFence(){
     const fx=DEMO.fenceX;
-    if(Math.abs(this.hero.x-fx)>=44||this.hero.body.bottom<=GROUND_Y-DEMO.fenceH)return;
+    if(this.mode==="boss"||Math.abs(this.hero.x-fx)>=44||this.hero.body.bottom<=GROUND_Y-DEMO.fenceH)return;
     this.hero.setPosition(fx+(this.hero.x<fx?-1:1)*46,this.hero.y);this.syncHeroBody();
   }
   /* v61 蝠與霧：上下左右直接控速，放開就停在空中輕輕浮動；不低於地面，斷橋上方也不會沉下去。 */
@@ -4755,6 +4762,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }else if(v>0)v=Math.min(v,(GROUND_Y-b.bottom)*1000/dt);
     this.hero.setVelocityY(v);
     this.batRising=this.form==="蝙蝠"&&y<0;
+    if(this.form==="霧"&&b.bottom<GROUND_Y-8&&!b.blocked.down)this.airJumped=true; /* 飄過霧就要落地才能再二段跳（中途換成狼也一樣），否則不用蝠也上得了高台 */
     if(this.mana<FLY_LOW_MANA&&!this.flyLowTold){this.flyLowTold=true;setMsg("魔力快用完了，用完會變回人形掉下去。",true)}
   }
   /* 狼在柵欄高度內：從哪一側來就停在哪一側（fromX＝這一步之前的位置） */
@@ -4914,7 +4922,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.applyFormVisual("人");
     this.leaveFence(); /* 霧在柵欄內變回：推到最近一側，不卡牆 */
     this.jumpBufferUntil=0; /* 飛行中按住的「上」不能變成一次跳躍 */
-    if(prevForm==="霧"&&!this.hero.body.blocked.down&&this.hero.body.bottom<GROUND_Y-8)this.airJumped=true; /* 從霧變回要落地才能再跳，否則霧加二段跳就上得了高台 */
     const cdForm=autoDone?autoDone.form:prevForm;
     if(cdForm&&cdForm!=="人")this.transformCdUntilByForm[cdForm]=now+(reason==="auto"?(AUTO_FORM_CD[cdForm]||1200):reason==="mana"?3000:reason==="death"||reason==="teacher"?0:800);
     this.transformCdUntil=this.transformCdUntilByForm[cdForm]||0;

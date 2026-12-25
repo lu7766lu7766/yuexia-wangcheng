@@ -63,8 +63,9 @@ test('v52 狼不能穿過鐵柵欄：貼著、隔一段距離、空中、左右�
       }
     S.transformMode = 'auto';
     /* 霧照樣能穿過 */
-    place(c - 60); s.transformCdUntilByForm['霧'] = 0; s.transform('霧');
+    place(c - 60); s.transformCdUntilByForm['霧'] = 0; s.transform('霧'); BattleInput.axisX = 1;
     for (let i = 0; i < 60; i++) step();
+    BattleInput.axisX = 0;
     return { out, mist: s.hero.x > c };
   });
   assert.deepEqual(bad, { out: [], mist: true });
