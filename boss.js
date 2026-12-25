@@ -776,7 +776,8 @@ class BossFight{
     completeBossStage(stage,BOSS_STAGE.why[stage],true);
     const got=(S.moonShards||0)-before; /* 碎片獎勵寫進結算面板，戰鬥中不另外跳字 */
     this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
-    this.reward+=(this.reward?"\n":"")+this.giveLoot();
+    const leveled=gainHeroXp(HERO_LEVEL.boss);
+    this.reward+=(this.reward?"\n":"")+this.giveLoot()+(leveled?"升到 Lv "+leveled+"！":"");
     this.lightBoard();
     b.anims.timeScale=1;b.clearTint();this.pose("kneel",true);
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);

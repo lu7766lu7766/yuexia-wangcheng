@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=65">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=65">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=65">
-<link rel="stylesheet" href="style.css?v=65">
+<link rel="manifest" href="manifest.webmanifest?v=66">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=66">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=66">
+<link rel="stylesheet" href="style.css?v=66">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -137,7 +137,6 @@ if ("serviceWorker" in navigator) {
    <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
    <button type="button" class="hud-ico " id="btnMap" onclick="openTools('map')" aria-label="地圖"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.2 8.6 4l6.8 2.4L21 4.2v13.6L15.4 20l-6.8-2.4L3 19.8z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 4v13.6M15.4 6.4V20" stroke="currentColor" stroke-width="1.3"/><path d="m11 10 2.4 2.6M13.4 10 11 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><small>地圖</small></button>
    <button type="button" class="hud-ico " id="btnEquip" onclick="openTools('equip')" aria-label="裝備"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20 5v6.4c0 5-3.3 8.3-8 10-4.700-1.700-8-5-8-10V5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.400v11M8 10.200h8" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></span><small>裝備</small></button>
-   <button type="button" class="hud-ico btn-gear" onclick="openSettings()" aria-label="設定" title="設定（按鍵・觸控鍵位置）"><span class="hud-gem"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></span><small>設定</small></button>
    <button type="button" class="hud-ico btn-menu" id="btnMenu" onclick="openMenu()" aria-label="選單" aria-haspopup="dialog"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="m12 2.600 1.300 1.300L12 5.200l-1.300-1.300z" fill="currentColor"/></svg></span><small>選單</small></button>
   </span>
  </div>
@@ -145,7 +144,7 @@ if ("serviceWorker" in navigator) {
   <div class="hud-name" id="hudName">雲城協奏曲</div>
   <div class="bar hud-bar hp-bar" id="hudHpBarWrap" role="progressbar" aria-label="血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-ghost" id="hudHpGhost" style="width:100%"></div><div class="bar-fill" id="hudHpFill" style="width:100%"></div><span id="hudHpText">HP —</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
   <div class="bar hud-bar mp-bar" role="progressbar" aria-label="魔力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" id="hudMpFill" style="width:100%"></div><span id="hudMpText">MP 100 / 100</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
-  <div class="bar hud-bar exp-bar" role="progressbar" aria-label="經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
+  <div class="bar hud-bar exp-bar" id="hudLvBar" role="progressbar" aria-label="戰鬥經驗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" id="hudLvFill" style="width:0%"></div><span id="hudLvText">Lv 1</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
  </div>
  <p id="tutorialMsg" class="tutorial-msg" role="status"></p>
  <div id="bossUi" role="region" aria-label="Boss 封印戰" hidden>
@@ -198,7 +197,7 @@ if ("serviceWorker" in navigator) {
    <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
    <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠飛 <span class="kbd">3</span> 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）</p>
    <p><b>手機</b><br>左手浮動搖桿移動，靠近房門可點按進入或上推搖桿。變成蝠或霧時，搖桿上下左右就是飛的方向。<br>
-   右手操作職技、魔法、跳躍（空中再按一次是二段跳）、攻擊和變身；推搖桿可指定職技方向。<br>右上角「設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
+   右手操作職技、魔法、跳躍（空中再按一次是二段跳）、攻擊和變身；推搖桿可指定職技方向。<br>「選單 → 設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
    狼點一下短衝，按住會越衝越快，直到放開或魔力用完；蝠和霧點一下變身、持續耗魔，再點一次或魔力用完就變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住鐵壁擋傷，魔法地裂躍起重砸、從落點裂地震起附近敵人；架構師向前爆衝 200 px，第三段會擲出扳手再接回，魔法瞬殺穿過前方敵人；鑑定師按住聚氣，每秒共回復 42 MP，魔法星落。<br>
    跳躍、攻擊或施法可打斷鐵壁和聚氣，動作結束且仍按著就會自動恢復。爆衝起手 0.24 秒免傷，可在普攻收招最後 0.12 秒先按。人形每秒回復 8 MP。過斷橋請用狼或蝠。<br>
@@ -220,7 +219,7 @@ if ("serviceWorker" in navigator) {
   <div class="menu-grid">
    <button type="button" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" onclick="menuGo(()=>openTools('equip'))">裝備</button>
-   <button type="button" onclick="menuGo(openSettings)">設定</button>
+   <button type="button" id="menuSettings" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
    <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
@@ -234,7 +233,7 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
-<!-- v40 設定：電腦按鍵設定＋手機觸控鍵位置（主選單右上角與遊戲中都能開） -->
+<!-- v40 設定：電腦按鍵設定＋手機觸控鍵位置（主選單右上角、遊戲中的「選單」都能開） -->
 <div id="settingsPanel" class="hidden help-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
  <div class="help-card settings-card">
   <h2 id="settingsTitle">設定</h2>
@@ -356,13 +355,14 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=65"></script>
-<script src="prologue.js?v=65"></script>
-<script src="lesson.js?v=65"></script>
-<script src="gear.js?v=65"></script>
-<script id="gameScript" src="game.js?v=65"></script>
-<script src="boss.js?v=65"></script>
-<script src="pwa.js?v=65"></script>
+<script src="assets/phaser.min.js?v=66"></script>
+<script src="prologue.js?v=66"></script>
+<script src="lesson.js?v=66"></script>
+<script src="gear.js?v=66"></script>
+<script src="level.js?v=66"></script>
+<script id="gameScript" src="game.js?v=66"></script>
+<script src="boss.js?v=66"></script>
+<script src="pwa.js?v=66"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
@@ -374,7 +374,7 @@ if ("serviceWorker" in navigator) {
  else alert(notice.textContent.trim());
 })();
 /* UI 8.5 血條同步層（不改 game.js）：鏡射既有寬度到延遲扣血 ghost、受傷白閃、低血脈動；
-   HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、EXP 讀存檔總和。任一來源缺失時安全略過。 */
+   HUD 血量讀 Phaser 場景狀態、魔力讀變身剩餘時間、戰鬥等級與課堂 EXP 各讀各的存檔。任一來源缺失時安全略過。 */
 (function(){
  var bossFill=document.getElementById('bossHpBar'),bossGhost=document.getElementById('bossHpGhost'),
      bossWrap=document.getElementById('bossBarWrap'),lastBoss=100;
@@ -419,6 +419,12 @@ if ("serviceWorker" in navigator) {
        setW(mpFill,mp+'%');
        setA(mpFill?.parentElement,mp);
        setT(mpText,'MP '+mp+' / 100'); /* v26 魔力文字精簡 */
+     }
+     if(typeof S!=='undefined'&&S.hero&&typeof heroBar==='function'){ /* v66 戰鬥等級；課堂 EXP 只在老師工具顯示 */
+       var hb=heroBar(),lvFill=document.getElementById('hudLvFill');
+       setW(lvFill,hb.pct+'%');setA(lvFill?.parentElement,hb.pct);setT(document.getElementById('hudLvText'),hb.text);
+       document.getElementById('hudLvBar')?.classList.toggle('lv-max',hb.lv>=20);
+       hudName?.classList.toggle('lv-max',hb.lv>=20);
      }
      if(typeof S!=='undefined'&&S.exp){
        var total=Object.values(S.exp).reduce(function(a,b){return a+(+b||0)},0),

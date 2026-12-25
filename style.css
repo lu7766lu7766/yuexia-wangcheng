@@ -1919,9 +1919,8 @@ body[data-input="touch"] .touch{display:block}
  width:40px;height:40px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;
  border-radius:50%;opacity:.85;cursor:pointer}
 .gear-ico:hover,.gear-ico:focus-visible{opacity:1}
-.gear-ico svg,.btn-gear svg{width:20px;height:20px;display:block}
+.gear-ico svg{width:20px;height:20px;display:block}
 @media(pointer:fine){.title-tools{right:60px!important}}
-.btn-gear{display:inline-flex;align-items:center;justify-content:center}
 .settings-card{width:min(680px,96vw);text-align:left}
 .settings-card h2{text-align:center}
 .set-sec{margin:0 0 10px;background:rgba(7,11,30,.55);border:1px solid rgba(201,162,39,.4);border-radius:8px;padding:8px 12px}
@@ -1958,12 +1957,10 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 
 .set-foot{position:sticky;bottom:-12px;margin:6px -4px -4px;padding:8px 0 4px;text-align:center;background:linear-gradient(180deg,rgba(10,15,46,0),#0a0f2e 40%)}
 .key-row{gap:6px 8px}.key-slot{min-height:34px}
-/* 窄螢幕（舊手機橫放）頂欄按鈕壓縮，讓右上角齒輪和主選單鈕都在畫面內 */
+/* 窄螢幕（舊手機橫放）頂欄按鈕壓縮，讓右上角的圖示鍵都在畫面內 */
 @media(max-width:760px) and (orientation:landscape){
  #scr-game .game-top>span:last-child{gap:3px!important}
  #scr-game .game-top button{padding:2px 5px!important;font-size:12px!important;letter-spacing:0!important;min-width:0!important}
- #scr-game .game-top .btn-gear{width:30px;padding:0!important}
- #scr-game .game-top .btn-gear svg{width:16px;height:16px}
 }
 
 /* ===== v41 觸控鍵縮小：右下角弧形，平時半透明，只留必要的鍵 =====
@@ -2470,7 +2467,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .gear-stats .up b{color:#8ff0a4}
 .gear-stats .down b{color:#ff9d8a}
 .gear-main{display:flex;flex-direction:column;gap:9px}
-.gear-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.gear-tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 #equip .gear-tab{margin:0;min-width:0;min-height:44px;padding:3px 4px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:15.5px;letter-spacing:0;border-radius:7px}
 .gear-tab img{width:32px;height:32px;object-fit:contain}
 .gear-none{width:20px;height:20px;border:1.5px dashed #8a93c8;border-radius:50%}
@@ -2552,13 +2549,13 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 /* 提示條讓開右上角圖示鍵 */
 @media(max-height:520px) and (orientation:landscape){
  /* 夾在左上血條與右上圖示鍵之間，往下長也不會壓到門名 */
- #scr-game:not(.boss-mode) .tutorial-msg{--l:calc(256px + env(safe-area-inset-left));--r:calc(250px + env(safe-area-inset-right));
+ #scr-game:not(.boss-mode) .tutorial-msg{--l:calc(256px + env(safe-area-inset-left));--r:calc(194px + env(safe-area-inset-right));
   top:calc(9px + env(safe-area-inset-top));left:calc((100% + var(--l) - var(--r))/2);width:max-content;max-width:calc(100% - var(--l) - var(--r));padding-left:8px;padding-right:8px}
 }
 @media(max-width:760px) and (max-height:520px){
  #scr-game:not(.boss-mode) .tutorial-msg{font-size:12.5px;line-height:1.35}
  .gear-relic b{font-size:12px;line-height:1.2}
- #equip .gear-tab img,#equip .gear-tab .gear-none{display:none}
+ #equip .gear-tab img,#equip .gear-tab .gear-none,#equip .gear-tab .gear-lvico{display:none}
  #equip .gear-card{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;justify-items:center;text-align:center;min-height:0}
  .gear-card img{grid-row:auto;width:36px;height:36px}.gear-card b{font-size:13px}.gear-card em{font-size:11px;line-height:1.2}
  .gear-detail .from{display:none}
@@ -2590,3 +2587,40 @@ body:is([data-tab="map"],[data-tab="equip"]) #charCard .char-actions{grid-column
  #equip .gear-lv button{min-height:30px}
 }
 .tutorial-msg{text-wrap:balance}
+
+/* ===== v66 等級頁與戰鬥經驗條 ===== */
+.gear-lvico{min-width:28px;height:28px;padding:0 3px;display:grid;place-items:center;border:1.5px solid #ffd97a;border-radius:50%;background:radial-gradient(circle at 40% 30%,#5a3f12,#1d1430);color:#ffe9a8;font:700 14px/1 inherit;font-style:normal}
+.level-pane{display:flex;flex-direction:column;gap:9px;min-height:0;overflow:auto}
+.level-pane p{margin:0;font-size:14.5px;line-height:1.5;color:#dfe2f8}
+.level-top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.level-now{font-size:34px;line-height:1.1;color:#ffe9a8;text-shadow:0 0 12px rgba(255,205,96,.45)}
+.level-bar{height:14px;margin-bottom:4px;border:1px solid #c9a227;border-radius:8px;background:#0b0d1c;overflow:hidden}
+.level-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a5608,#c9a227 45%,#f3d27a)}
+.level-perks{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.level-perks li{display:flex;gap:8px;align-items:baseline;padding:7px 10px;border:1px solid rgba(150,120,220,.45);border-radius:7px;background:rgba(28,18,62,.6);font-size:14px;line-height:1.4;color:#a9aed0}
+.level-perks b{white-space:nowrap;color:#cfd3ee}
+.level-perks .on{border-color:#c9a227;color:#fff4d6}.level-perks .on b{color:#ffd97a}
+.level-trial span{font-size:13.5px;color:#cfd3ee;white-space:nowrap}
+#equip .level-trial button:not(.lv)::before{content:none}
+#domHud #hudLvBar.lv-max .bar-fill{background:linear-gradient(90deg,#c9a227,#fff2b8 50%,#c9a227)}
+@media (max-height:480px){
+ .gear-lvico{min-width:22px;height:22px;font-size:12px}
+ .level-pane{gap:5px}.level-pane p{font-size:12.5px;line-height:1.4}.level-now{font-size:25px}.level-bar{height:11px;margin-bottom:2px}
+ .level-perks{gap:4px}.level-perks li{padding:3px 7px;font-size:12px;gap:6px}.level-trial span{font-size:12px}
+}
+@media (min-height:521px){
+ .level-pane{gap:14px;padding-top:6px}.level-pane p{font-size:17px}.level-now{font-size:44px}.level-bar{height:18px}
+ .level-perks{gap:9px}.level-perks li{padding:12px 14px;font-size:16.5px}.level-trial span{font-size:15.5px}#equip .level-trial button{min-height:42px;font-size:16px}
+}
+@media (max-height:520px){
+ #domHud #hudLvBar{height:13px}#domHud #hudLvBar span{font-size:11px;line-height:10px}
+}
+/* 等級文字會壓在金色條上：深色描邊才看得清楚 */
+#domHud #hudLvBar .bar-fill{background:linear-gradient(90deg,#6b4c0a,#a37d18 60%,#c99f2e)}
+#domHud #hudLvBar #hudLvText{color:#fffaf0;font-weight:700;text-shadow:0 0 2px #120a00,0 0 2px #120a00,0 0 3px #120a00,0 1px 2px #000}
+/* 滿級的金色徽記：八角星 */
+.hud-name.lv-max::before,.level-now.lv-max::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.25em;vertical-align:-.12em;
+ background:radial-gradient(circle,#fffbe6 12%,#ffdf6b 42%,#c98a12 100%);filter:drop-shadow(0 0 3px rgba(255,205,96,.9));
+ clip-path:polygon(50% 0,61% 24%,85% 15%,76% 39%,100% 50%,76% 61%,85% 85%,61% 76%,50% 100%,39% 76%,15% 85%,24% 61%,0 50%,24% 39%,15% 15%,39% 24%)}
+#domHud #hudLvBar.lv-max #hudLvText{color:#2a1500;text-shadow:0 0 2px #fff2c0,0 0 3px #fff2c0}
+@media (max-height:520px){#domHud .hud-name.lv-max{font-size:14.5px}}

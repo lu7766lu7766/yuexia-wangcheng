@@ -109,7 +109,7 @@ test('遊戲中齒輪暫停並可改鍵；新鍵生效、舊鍵失效、放開�
   await p.keyboard.press('KeyZ');
   assert.equal(await p.evaluate(() => window.__atk), 1);
   // 遊戲中右上角齒輪開設定 → 遊戲暫停，按鍵不會驅動遊戲
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   assert.equal(await p.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await slot(p, 'attack', 0).click(); await p.keyboard.press('KeyG');
   await slot(p, 'left', 0).click(); await p.keyboard.press('KeyQ');
@@ -127,7 +127,7 @@ test('遊戲中齒輪暫停並可改鍵；新鍵生效、舊鍵失效、放開�
   assert.equal(await p.evaluate(() => battleScene.moveAxis()), 0);
   // 按住期間開設定再放開，不會卡成持續移動
   await p.keyboard.down('KeyD');
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   await p.keyboard.up('KeyD');
   await p.click('#settingsClose');
   assert.equal(await p.evaluate(() => battleScene.moveAxis()), 0);
@@ -139,7 +139,7 @@ test('手機版：遊戲中可拖曳每顆觸控鍵、調大小與透明度，�
   const {p, ctx, browser} = await open(t, true);
   await enterGame(p);
   const before = {atk: await rect(p, '#tAtk'), jump: await rect(p, '#tJump'), mist: await rect(p, '.t-mist')};
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   assert.equal(await p.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   assert.equal(await p.locator('#setTouch').getAttribute('open') !== null, true);
   await p.click('#layoutEditBtn');
@@ -194,7 +194,7 @@ test('手機版：遊戲中可拖曳每顆觸控鍵、調大小與透明度，�
   const again = await rect(p, '#tAtk');
   assert.ok(Math.abs(again.x - fin.x) <= 1.5 && Math.abs(again.y - fin.y) <= 1.5 && Math.abs(again.w - fin.w) <= 1.5, JSON.stringify([fin, again]));
   // 還原預設位置
-  await p.click('.game-top .btn-gear'); await p.click('#layoutResetBtn'); await p.click('#settingsClose');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutResetBtn'); await p.click('#settingsClose');
   const back = await rect(p, '#tAtk');
   assert.ok(Math.abs(back.x - before.atk.x) <= 1 && Math.abs(back.y - before.atk.y) <= 1 && Math.abs(back.w - before.atk.w) <= 1, JSON.stringify([before.atk, back]));
   assert.equal(await p.evaluate(() => localStorage.getItem('yuexia-touch-layout-v1') !== null && JSON.parse(localStorage.getItem('yuexia-touch-layout-v1')).joy), null);
@@ -204,7 +204,7 @@ test('手機版：搖桿位置可搬、浮動／固定兩種模式、放開回�
   const {p} = await open(t, true);
   await enterGame(p);
   const home0 = await rect(p, '#joyBase');
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   const c = {x: home0.x + home0.w / 2, y: home0.y + home0.h / 2};
   await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + 120, c.y - 50, {steps: 6}); await p.mouse.up();
   const home1 = await rect(p, '#joyBase');
@@ -238,7 +238,7 @@ test('手機版：搖桿位置可搬、浮動／固定兩種模式、放開回�
   await p.mouse.up();
   assert.equal(await p.evaluate(() => BattleInput.axisX), 0);
   // 設定頁的模式選項會存下來
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   await p.locator('input[name="joyMode"][value="float"]').check();
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('yuexia-touch-layout-v1')).joyMode), 'float');
 });
@@ -279,7 +279,7 @@ test('設定開著時按住的鍵、長按攻擊與 Ctrl 組合鍵不會漏進�
   const {p} = await open(t, false);
   await enterGame(p);
   await p.evaluate(() => { window.__atk = 0; const o = battleScene.attack; battleScene.attack = function () { window.__atk++; return o.apply(this, arguments); }; });
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   await p.keyboard.down('KeyD');          // 設定中按下，關閉後不應變成持續移動
   await p.click('#settingsClose');
   assert.equal(await p.evaluate(() => KeyInput.isDown('right')), false);
@@ -299,7 +299,7 @@ test('設定開著時按住的鍵、長按攻擊與 Ctrl 組合鍵不會漏進�
 test('設定卡片內 Tab 不會跑到背後；手機放大搖桿時搖桿頭位移與感應半徑一致；編輯時按鍵不會被夾到工具列下', {timeout: 120000}, async t => {
   const {p} = await open(t, true);
   await enterGame(p);
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   for (let i = 0; i < 40; i++) {
     await p.keyboard.press(i % 2 ? 'Tab' : 'Shift+Tab');
     assert.equal(await p.evaluate(() => !!document.activeElement.closest('#settingsPanel')), true, '第 ' + i + ' 次 Tab 焦點離開設定');
@@ -317,7 +317,7 @@ test('設定卡片內 Tab 不會跑到背後；手機放大搖桿時搖桿頭位
   assert.ok(Math.abs(shift - Math.max(34, Math.min(52, 132 / 2)) * 1.6) <= Math.max(34, Math.min(52, 66)) * 1.6 * 0.3 + 6, '位移約等於縮放後半徑 ' + shift);
   await p.mouse.up();
   // 把攻擊鍵拖到最上方中間：不會被夾到工具列底下
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   const a = await rect(p, '#tAtk');
   await p.mouse.move(a.x + a.w / 2, a.y + a.h / 2); await p.mouse.down(); await p.mouse.move(420, 0, {steps: 8}); await p.mouse.up();
   const top = await rect(p, '#tAtk'), bar = await rect(p, '#layoutBar');
@@ -330,7 +330,7 @@ test('手機版：搖桿縮放以中心為準；縮放後重拖不瞬移；浮�
   const center = async () => { const r = await rect(p, '#joyBase'); return {x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w}; };
   await p.evaluate(() => TouchLayout.move('joy', 220, 250)); // 離邊緣夠遠，放大不會被夾制
   const c0 = await center();
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.evaluate(() => { LayoutEditor.select('joy'); });
   await p.locator('#layoutSize').fill('160');
   const c1 = await center();
@@ -353,7 +353,7 @@ test('手機版：搖桿縮放以中心為準；縮放後重拖不瞬移；浮�
   // 進出編輯器不改位置（頂端按鍵被工具列暫時推開後會回原位）
   await p.evaluate(() => TouchLayout.move('jump', 0, -2000));
   const jumpSaved = await rect(p, '#tJump');
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn'); await p.click('#layoutDone');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn'); await p.click('#layoutDone');
   const jumpAfter = await rect(p, '#tJump');
   assert.ok(Math.abs(jumpAfter.y - jumpSaved.y) <= 1, JSON.stringify([jumpSaved, jumpAfter]));
 });
@@ -380,7 +380,7 @@ test('清除主鍵後重新整理，副鍵留在原格；設定中的整體透�
 test('設定中按住的鍵關閉後靠系統自動重複也不會自己動起來', {timeout: 90000}, async t => {
   const {p} = await open(t, false);
   await enterGame(p);
-  await p.click('.game-top .btn-gear');
+  await p.click('#btnMenu'); await p.click('#menuSettings');
   await p.keyboard.down('KeyD');
   await p.click('#settingsClose');
   await p.keyboard.down('KeyD'); // 同鍵再次 keydown（repeat:true）
@@ -416,7 +416,7 @@ test('只調整透明度不會改掉按鍵位置（編輯工具列暫時推開�
   await enterGame(p);
   await p.evaluate(() => { TouchLayout.move('jump', 0, -2000); TouchLayout.save(); });
   const saved = await p.evaluate(() => TouchLayout.data.btn.jump.y);
-  await p.click('.game-top .btn-gear'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.evaluate(() => LayoutEditor.select('jump'));
   await p.locator('#layoutAlpha').fill('50');
   await p.click('#layoutDone');
