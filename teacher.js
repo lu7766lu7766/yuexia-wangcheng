@@ -82,13 +82,13 @@ async function teacherLogin(event){
  let why;try{why=await Teacher.check($("teacherPw").value)}catch(e){why="驗證時出錯，請再試一次。"}
  if(turn!==teacherTry)return;
  btn.disabled=false;
- if(!why){$("teacherPw").value="";Teacher.enter();dropRoomView();showTeacherPw(false)}
+ if(!why){$("teacherPw").value="";Teacher.enter();dropRoomView();showTeacherPw(false);gatesChanged()}
  renderTeacher(why);
  if(why)$("teacherPw").select(); /* 打錯先留著，按「顯示」看得到錯在哪；直接重打會整個蓋掉 */
 }
 /* 換身分時收掉剛才開著的房間，「回房間」才不會露出另一種身分的畫面 */
 function dropRoomView(){currentRoom=null;$("view-room").textContent=""}
-function teacherLeave(){Teacher.leave();dropRoomView();closeTeacher();renderTeacher();toolsTab("clues")}
+function teacherLeave(){Teacher.leave();dropRoomView();closeTeacher();renderTeacher();gatesChanged();toolsTab("clues")}
 /* 測試模式：全部裝備、變身、二段跳先開放，可以試等級。關掉後回到靠過關與打怪取得 */
 function setTrial(on){
  if(!Teacher.is())return;
