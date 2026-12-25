@@ -2113,6 +2113,12 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .ls-stage{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 2px}
 .ls-body{display:flex;flex-direction:column;gap:6px;max-width:980px;margin:0 auto;padding:2px 6px}
 .ls-story{margin:0;color:#cbd4ee;font-size:15px;line-height:1.45}
+/* v62 答題前的重點卡 */
+.ls-primer{border-left:4px solid #5ec9b0;border-radius:0 8px 8px 0;background:rgba(18,54,62,.78);padding:5px 10px}
+.ls-primer p{margin:0;color:#e4fbf4;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.ls-primer .ls-primer-ex{color:#b9dcd4;font-size:14px}
+.ls-primer-tag{display:inline-block;margin-right:8px;color:#8ff0d4}
+.ls-arc[hidden]{display:none}
 .ls-q{margin:0;color:#fff4d6;font-size:clamp(16px,2.2vw,21px);font-weight:700;line-height:1.35}
 .ls-compare-grid,.ls-bucket-grid,.ls-match-grid,.ls-html-compare,.ls-sandbox-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ls-choice-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:112px;padding:12px;border-radius:12px;border:2px solid rgba(243,210,122,.4);background:rgba(20,27,68,.9);color:#fff5df;font-size:16px}
@@ -2267,6 +2273,14 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
   .ls-step{min-height:26px;font-size:11.5px;padding:2px 5px}
   #scr-main .ls-root .ls-q,#scr-student .ls-root .ls-q{font-size:13.5px!important}
   #scr-main .ls-root p,#scr-student .ls-root p{font-size:12.5px!important}
+  #scr-main .ls-root .ls-primer p,#scr-student .ls-root .ls-primer p,#view-boss .ls-primer p{font-size:13.5px!important;line-height:1.35!important}
+  .ls-primer{padding:3px 8px}
+  /* 手機高度有限：重點卡取代故事，還沒解鎖的提示先不佔位，讓題目和選項靠上來 */
+  .ls-body:has(.ls-primer) .ls-story{display:none}
+  .ls-feedback-area{flex-flow:row wrap;gap:4px 8px;align-items:center}
+  .ls-feedback-area>.ls-feedback{flex:1 1 300px;min-width:0}
+  .ls-feedback-area>.ls-hints{flex:0 1 auto}
+  .ls-feedback-area .ls-hint-btn:disabled{display:none}
   .ls-torch-row{gap:14px;padding:0}
   .ls-torch{font-size:20px}
   .ls-choice-card{min-height:60px;padding:5px}
@@ -2307,6 +2321,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  max-height:61%;overflow-y:auto;overscroll-behavior:contain} /* 不往下壓到答題卡片 */
 #bossUi[hidden],#bossUi [hidden]{display:none!important}
 #bossUi.is-wide{width:min(860px,calc(100% - 16px))}
+#bossUi.is-brief #bfText{text-align:left;color:#e4fbf4;line-height:1.5} /* v62 答題前的重點 */
 #bossUi .bf-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #bossUi #bfTitle{color:#f3d27a;font-size:17px}
 #bossUi #bfStatus{font-size:14px;color:#cfe4ff}

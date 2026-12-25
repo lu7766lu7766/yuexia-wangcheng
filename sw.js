@@ -1,19 +1,19 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "61";
+const CACHE_VERSION = CACHE_PREFIX + "62";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=61",
-  "style.css?v=61",
-  "prologue.js?v=61",
-  "lesson.js?v=61",
-  "game.js?v=61",
-  "boss.js?v=61",
-  "pwa.js?v=61",
-  "manifest.webmanifest?v=61",
-  "assets/phaser.min.js?v=61",
+  "index.html?v=62",
+  "style.css?v=62",
+  "prologue.js?v=62",
+  "lesson.js?v=62",
+  "game.js?v=62",
+  "boss.js?v=62",
+  "pwa.js?v=62",
+  "manifest.webmanifest?v=62",
+  "assets/phaser.min.js?v=62",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -200,6 +200,8 @@ const OPTIONAL_PRECACHE = [
   "assets/hd59/fx-orb.webp",
   "assets/hd59/fx-shard.webp",
   "assets/hd59/fx-magic-hit.webp",
+  "assets/hd62/fx-boss-scroll.webp",
+  "assets/hd62/fx-boss-flame.webp",
   /* v50 信使姿勢與骷髏兵：缺圖時遊戲退回舊圖 */
   "assets/hd50/boss-messenger-idle.webp",
   "assets/hd50/boss-messenger-throw.webp",
@@ -298,7 +300,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=61")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=62")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

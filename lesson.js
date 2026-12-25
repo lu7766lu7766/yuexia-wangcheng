@@ -125,6 +125,52 @@
     saveStudentState(st);
   }
 
+  /* ===== 答題前的重點卡：先教一句規則＋一個（和題目不同的）例子，最多兩行，免按就看得到 ===== */
+  const PRIMERS = {
+    "pro-01": [
+      ["有些工具自己就能算；有些要上網，請遠方的電腦（伺服器）把資料送過來。", "鬧鐘靠手機自己響；即時新聞要上網拿。"],
+      ["斷網還能用＝「本機自己算」；斷網就沒有新內容＝「向遠方要資料」。", "離線筆記本 → 本機；線上翻譯 → 遠方。"],
+      ["每個 App 向遠方要的東西不同：想想你打開它，最想看到什麼。", "天氣 App → 氣溫和降雨機率。"]
+    ],
+    "pro-02": [
+      ["瀏覽器開口要東西，叫「請求」；伺服器把東西交回來，叫「回應」。", "「可以借橡皮擦嗎？」是請求；「給你！」是回應。"],
+      ["去程（瀏覽器→伺服器）是要東西；回程（伺服器→瀏覽器）是送回來。", "「我要一杯紅茶」走去程；「紅茶好了」走回程。"],
+      ["一趟有三種結果：信沒寄出去、寄到了但對方沒回、順利收到回信。", "開著飛航模式按搜尋 → 信沒寄出去。"]
+    ],
+    "pro-03": [
+      ["電腦靠數字門牌（IP 位址）找對方；DNS 是通訊錄，把名字換成門牌。", "像在手機通訊錄用名字查電話。"],
+      ["網址分四段：:// 前是協定；接著到第一條 / 前是網域；從 / 開始是路徑；? 後面是查詢參數。", "https:// ｜ park.example.net ｜ /map ｜ ?area=north"],
+      ["這裡的網址，主人要看網域「最右邊兩節」；左邊的名字誰都可以自己取。", "https://bank.example.org.fake.example/pay → 主人是 fake.example"]
+    ],
+    "pro-04": [
+      ["伺服器的每封回信都蓋著三位數的狀態碼，看第一個數字就知道結果。", "2 開頭就是順利成功。"],
+      ["2 成功、3 搬家、4 先檢查請求（403 不准進、404 找不到）、5 伺服器出錯。", "圖書館的書搬到二樓，請你改去二樓 → 301。"],
+      ["清單的一列就是一次請求。404 多半是路徑打錯，改對再送一次就會變成 200。", "/hom 打錯 → 404；改成 /home → 200。"]
+    ],
+    "pro-05": [
+      ["伺服器送回來的是文字，叫做 HTML；尖括號裡的標籤告訴瀏覽器要怎麼畫。", "<b>雲城</b> 會把「雲城」畫成粗體。"],
+      ["標籤要寫成一對：<標籤> 開始，</標籤> 結束。結束的那個多一條斜線 /。", "<b>雲城</b> 有關好，所以只有「雲城」變粗。"],
+      ["<h1> 放大標題，<p> 放一段說明，兩種都要寫成一對。", "<h1>星光小隊</h1> 就是一個大標題。"]
+    ]
+  };
+  function primerCard(lines, example) {
+    const card = makeEl("div", "ls-primer");
+    card.setAttribute("role", "note");
+    [].concat(lines).forEach((text, i) => {
+      const p = makeEl("p", "");
+      if (!i) p.appendChild(makeEl("b", "ls-primer-tag", "先看重點"));
+      p.appendChild(document.createTextNode(text));
+      card.appendChild(p);
+    });
+    if (example) {
+      const p = makeEl("p", "ls-primer-ex");
+      p.appendChild(makeEl("b", "ls-primer-tag", "例子"));
+      p.appendChild(document.createTextNode(example));
+      card.appendChild(p);
+    }
+    return card;
+  }
+
   /* ===== 共用 UI：回饋條 ＋ 三層漸進提示盒 ===== */
   function createFeedbackBox(hints, onHintHighlight) {
     const box = makeEl("div", "ls-feedback-area");
@@ -158,6 +204,15 @@
       return b;
     });
 
+    /* 答錯後讓整塊回饋與提示看得到：從頂端算起，只捲剛好需要的距離 */
+    function reveal() {
+      const st = box.closest(".ls-stage");
+      if (!st) { box.scrollIntoView?.({ block: "nearest" }); return; }
+      st.scrollTop = 0;
+      const v = st.getBoundingClientRect(), r = box.getBoundingClientRect();
+      if (r.bottom > v.bottom) st.scrollTop = Math.min(r.bottom - v.bottom + 6, Math.max(0, r.top - v.top));
+    }
+
     function refreshButtons() {
       buttons.forEach((b, idx) => {
         const open = idx <= unlocked;
@@ -176,8 +231,7 @@
       hintOut.appendChild(makeEl("b", "ls-hint-tag", labels[idx] + "："));
       hintOut.appendChild(document.createTextNode(texts[idx]));
       if (idx === 0 && typeof onHintHighlight === "function") onHintHighlight(true);
-      const st = box.closest(".ls-stage");
-      if (st) st.scrollTop = 0; else box.scrollIntoView?.({ block: "nearest" });
+      reveal();
     }
 
     hintWrap.appendChild(hintBar);
@@ -204,8 +258,7 @@
           showHint(0);
           msg.textContent += " — 已自動打開「提示一：看哪裡」幫你找線索！";
         }
-        const st = box.closest(".ls-stage");
-        if (st) st.scrollTop = 0; else box.scrollIntoView?.({ block: "nearest" });
+        reveal();
       },
       info(text) {
         msg.className = "ls-feedback";
@@ -1211,6 +1264,15 @@
       teacherRevealBlock
     };
 
+    /* 重點卡放在題目上面；故事只在第一步出現，後面把位置讓給題目 */
+    function addPrimer() {
+      arc.hidden = step > 0;
+      const data = PRIMERS[room.id]?.[step], body = stage.querySelector(".ls-body");
+      if (!data || !body) return;
+      const card = primerCard(data[0], data[1]), story = body.querySelector(".ls-story");
+      if (story) story.after(card); else body.prepend(card);
+    }
+
     function go(i) {
       step = Math.max(0, Math.min(3, i));
       if (isStudent && step === 3 && !canComplete()) {
@@ -1218,12 +1280,14 @@
         step = miss >= 0 ? miss : 0;
         stage.textContent = "";
         cfg.renderStep(step, stage, ctx);
+        addPrimer();
         updateFooter();
         footerHint.textContent = `先依序完成「${STEP_LABELS[step]}」小任務，才能領獎喔！`;
         return;
       }
       stage.textContent = "";
       cfg.renderStep(step, stage, ctx);
+      addPrimer();
       updateFooter();
     }
 
@@ -1252,6 +1316,16 @@
   /* ===== Boss 題庫與判定（黑板與實戰共用） ===== */
   const BOSS_BANK = {
     // 第一階段所有題幹共用的前提：有快取時部分步驟可以省略，先講清楚。
+    /* 每一段答題前先看的重點（戰場與黑板共用）：用過的概念濃縮成兩三句，例子不和題目重複。 */
+    briefs: [
+      ["打開網頁就像寄信：",
+        "・先寫好要找誰（網址），查到門牌（DNS），信才寄得出去（請求）。",
+        "・對方收到、處理好才會回信（HTML）；拿到信，才看得到內容（畫面）。"],
+      ["・看網址：先略過 https://，下一條斜線前「最右兩節」才是主人。例：https://news.park.test/a → park.test。",
+        "・看狀態碼：404 是找不到，先核對網址；500 是伺服器處理時出錯。收得到數字，代表有連到對方。"],
+      ["・標籤要寫成一對：<h2>社團</h2>、<p>歡迎</p>，結束的那個多一條斜線 /。",
+        "・先關好一個，再開下一個。忘了關，後面的字會跟著變樣。"]
+    ],
     premise: "假設第一次開這個網站（沒快取），簡化流程：",
     order: {
       steps: ["輸入網址", "查 DNS", "送出請求", "伺服器處理", "回傳 HTML", "畫出畫面"],
@@ -1726,6 +1800,7 @@
         const shuffled = ["回傳 HTML", "查 DNS", "畫出畫面", "送出請求", "輸入網址", "伺服器處理"];
         const picked = [];
         const pWrap = makeEl("div", "ls-body");
+        pWrap.appendChild(primerCard(BOSS_BANK.briefs[cur]));
         pWrap.appendChild(makeEl("p", "ls-q", BOSS_BANK.premise + "依序點選 6 個步驟，完成「從輸入網址到看到畫面」旅程（−30 HP）："));
         const seqOut = makeEl("div", "ls-seq-out");
         const pool = makeEl("div", "ls-chip-pool");
@@ -1766,6 +1841,7 @@
         const bank = BOSS_BANK.diagnosis, qs = bank.board.questions;
         const solved = new Set();
         const pWrap = makeEl("div", "ls-body");
+        pWrap.appendChild(primerCard(BOSS_BANK.briefs[cur]));
         pWrap.appendChild(makeEl("p", "ls-q", bank.board.lead));
         pWrap.appendChild(makeEl("p", "ls-quiz-text", bank.board.example));
         const [domain, status] = bank.questions.map(x => x.hints);
@@ -1809,6 +1885,7 @@
         body.appendChild(pWrap);
       } else {
         const pWrap = makeEl("div", "ls-body");
+        pWrap.appendChild(primerCard(BOSS_BANK.briefs[cur]));
         const html = BOSS_BANK.html;
         pWrap.appendChild(makeEl("p", "ls-q", html.board.lead));
         pWrap.appendChild(makeEl("p", "ls-quiz-text", "這次練習：" + html.goal));
