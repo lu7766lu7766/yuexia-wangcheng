@@ -235,7 +235,7 @@ class BossFight{
     s.fxBurst(letter.x,letter.y,{n:12,speed:[60,220],grav:160,colors:letter.urgent?[0xff5a3c,0xffb84d,0xffe2a8]:[0xa45cff,0xd9b0ff,0xf3d27a],ttl:[200,460]});
     s.destroyLetter(letter);
     s.mana=Math.min(100,s.mana+BOSS_RULE.letterMana);
-    s.floatText(s.hero.x,s.hero.y-150,"擊碎咒卷 +"+BOSS_RULE.letterMana+" MP","#cbb6ff",20);
+    s.floatText(s.hero.x,s.hero.y-150,(letter.urgent?"擊散赤焰 +":"擊碎咒卷 +")+BOSS_RULE.letterMana+" MP","#cbb6ff",20);
     playSfx("hit",{light:true});
   }
   /* 浮字：靠左時往下放，避開左上角的血條。 */

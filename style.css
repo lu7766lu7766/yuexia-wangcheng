@@ -2277,6 +2277,7 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
   .ls-primer{padding:3px 8px}
   /* 手機高度有限：重點卡取代故事，還沒解鎖的提示先不佔位，讓題目和選項靠上來 */
   .ls-body:has(.ls-primer) .ls-story{display:none}
+  #courseMsg{font-size:12px;line-height:1.2}
   .ls-feedback-area{flex-flow:row wrap;gap:4px 8px;align-items:center}
   .ls-feedback-area>.ls-feedback{flex:1 1 300px;min-width:0}
   .ls-feedback-area>.ls-hints{flex:0 1 auto}

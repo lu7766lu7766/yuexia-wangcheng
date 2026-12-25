@@ -4544,7 +4544,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const {left,right}=m.body,edge=face>0?left:right,far=face>0?right:left,gap=(edge-x)*face-rx;
       if((far-x)*face<0||(edge-hit.originX)*face>hit.range||gap>=near)continue;
       if(hit.stopX!==undefined&&(edge-hit.stopX)*face>=0)continue;
-      if(Math.abs(this.orbAimY(y,m.body)-y)>Math.max(0,gap)*ORB_TURN+m.body.height/2+rx)continue;
+      /* 到牠後緣之前追得上才鎖定；中途才換目標要先轉向，少給一點餘裕 */
+      if(Math.abs(this.orbAimY(y,m.body)-y)>(far-x)*face*ORB_TURN+(hit.target===undefined||hit.target===m?rx:0))continue;
       near=gap;best=m;
     }
     return best;
@@ -4553,15 +4554,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   steerOrb(hit,shape){
     const fly=hit.fly??={x:shape.x,y:shape.y,slope:null},dx=Math.abs(shape.x-fly.x);
     const target=hit.target=this.orbTarget(hit,fly.x,fly.y,shape.rx);
-    let step=dx,want=0;
+    let want=0,aim=null;
     if(target){
       const b=target.body,gap=((hit.face>0?b.left:b.right)-fly.x)*hit.face-shape.rx,run=Math.max(gap,1);
-      want=Phaser.Math.Clamp((this.orbAimY(fly.y,b)-fly.y)/run,-ORB_TURN,ORB_TURN);
-      step=Math.min(dx,run);
+      aim=this.orbAimY(fly.y,b);want=Phaser.Math.Clamp((aim-fly.y)/run,-ORB_TURN,ORB_TURN);
     }
     /* 出手就對準；途中換方向則在 40 px 內轉過去 */
     fly.slope=fly.slope===null?want:fly.slope+(want-fly.slope)*Math.min(1,dx/40);
-    fly.x=shape.x;fly.y+=fly.slope*step;
+    let dy=fly.slope*dx;
+    if(aim!==null&&dy*(aim-fly.y)>=0&&Math.abs(dy)>Math.abs(aim-fly.y))dy=aim-fly.y; /* 到了目標高度就不再往上／往下 */
+    fly.x=shape.x;fly.y+=dy;
     return {...shape,y:fly.y};
   }
   orbAimY(y,{top,bottom}){const h=bottom-top;return Phaser.Math.Clamp(y,top+h*.12,bottom-h*.2)}
@@ -6387,19 +6389,25 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         const clip=hit.stopX!==undefined&&travel>0
           ?hit.hitStart+(hit.hitEnd-hit.hitStart)*(((hit.stopX-hit.originX)*hit.face-rx-start)/travel):NaN;
         const clipFraction=span>0?(clip-sampleStart)/span:1;
-        const from=steer(weaponAttackShape(hit,fromTime));
-        const mid=clip>fromTime&&clip<toTime?steer(weaponAttackShape(hit,clip)):null;
-        const to=steer(weaponAttackShape(hit,toTime));
-        const sweeps=mid?[[from,mid,fromFraction,clipFraction],[mid,to,clipFraction,toFraction]]
-          :[[from,to,fromFraction,toFraction]];
+        /* 卡頓時一幀會飛很遠：切成每段最多 24 px 逐段追蹤，才不會跨過近處的目標。 */
+        const cuts=[[fromTime,fromFraction]],leg=(t,f)=>{
+          const [t0,f0]=cuts.at(-1),n=hit.projectile?Math.max(1,Math.ceil(Math.abs(weaponAttackShape(hit,t).x-weaponAttackShape(hit,t0).x)/24)):1;
+          for(let i=1;i<=n;i++)cuts.push([t0+(t-t0)*i/n,f0+(f-f0)*i/n]);
+        };
+        if(clip>fromTime&&clip<toTime)leg(clip,clipFraction);
+        leg(toTime,toFraction);
+        const path=cuts.map(([t,f])=>[steer(weaponAttackShape(hit,t)),f]),to=path.at(-1)[0];
+        const sweeps=path.slice(1).map(([b,fb],i)=>[path[i][0],b,path[i][1],fb]);
+        let close=null;
         if(!hit.closeChecked&&hit.baseStart!==undefined){
           hit.closeChecked=true; /* 杖尖到角色之間的貼身補掃，只做一次 */
           const {rx}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
-          const close=weaponAttackShape(hit,hit.hitStart);
+          close=weaponAttackShape(hit,hit.hitStart);
           sweeps.push([{...close,x:clamp(hit.originX+hit.face*hit.baseStart)},close,fromFraction,fromFraction]);
         }
+        /* 低位補掃：飛行中只用來點燭台；敵人與飛彈只在貼身那一段補掃，不會被看不見的低線隔空打到。 */
         const lows=hit.tipLift===undefined?[]:sweeps.map(([a,b,fa,fb])=>
-          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]);
+          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]),nearLows=close?lows.slice(-1):[];
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         const reaches=target=>{
           const bounds=bodies.get(target);
@@ -6412,7 +6420,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           }
           const touching=([a,b,fa,fb])=>weaponAttackTouches(a,b,bounds,past,fa,fb);
           if(sweeps.some(touching))return true;
-          return lows.some(touching);
+          return (target.body?nearLows:lows).some(touching);
         };
         if(hit.projectile){if(this.detonateOrb(hit,to,reaches,bodies))return false}
         else this.hitAttackTargets(hit,reaches);
@@ -6765,14 +6773,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.time.delayedCall(360, () => {
       if (revision!==this.calmRevision || this.ended || this.dead || !this.boss?.body.enable) return;
       this.boss.play("boss-idle", true);
-      const face=this.hero.x>this.boss.x?1:-1,letter=this.makeBolt(this.boss.x-40,this.boss.y,false,face);
+      const face=this.hero.x>this.boss.x?1:-1,letter=this.makeBolt(this.boss.x+face*40,this.boss.y,false,face);
       this.physics.add.existing(letter);
       this.letters.add(letter); /* 群組 add 會把速度、重力設回預設，一定要先入群組再設定 */
       letter.body.setAllowGravity(false);
       this.boltBody(letter,30,24);
       const ang = Math.atan2(this.hero.y - letter.y, this.hero.x - letter.x);
       letter.body.setVelocity(Math.cos(ang) * 270, Math.sin(ang) * 270);
-      letter.setRotation(face>0?ang:ang-Math.PI);
+      const right=Math.cos(ang)>0; /* 貼得很近時方向可能相反，圖跟著實際飛的方向 */
+      if(right!==face>0)letter.setFlipX(right).setOrigin(1-letter.originX,.5),this.boltBody(letter,30,24);
+      letter.setRotation(right?ang:ang-Math.PI);
       this.time.delayedCall(2600, () => letter.active && this.destroyLetter(letter));
     });
   }

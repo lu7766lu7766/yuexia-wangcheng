@@ -1318,13 +1318,12 @@
     // 第一階段所有題幹共用的前提：有快取時部分步驟可以省略，先講清楚。
     /* 每一段答題前先看的重點（戰場與黑板共用）：用過的概念濃縮成兩三句，例子不和題目重複。 */
     briefs: [
-      ["打開網頁就像寄信：",
-        "・先寫好要找誰（網址），查到門牌（DNS），信才寄得出去（請求）。",
-        "・對方收到、處理好才會回信（HTML）；拿到信，才看得到內容（畫面）。"],
-      ["・看網址：先略過 https://，下一條斜線前「最右兩節」才是主人。例：https://news.park.test/a → park.test。",
+      ["打開網頁就像寄信：DNS 是查門牌，請求是寄信，HTML 是對方的回信。",
+        "・排順序時問自己：少了哪一步，下一步就做不了？例：不知道門牌，信就寄不出去。"],
+      ["・看網址：先略過 https://，下一條斜線前「最右兩節」是這裡網址的主人。例：https://news.park.test/a → park.test。",
         "・看狀態碼：404 是找不到，先核對網址；500 是伺服器處理時出錯。收得到數字，代表有連到對方。"],
       ["・標籤要寫成一對：<h2>社團</h2>、<p>歡迎</p>，結束的那個多一條斜線 /。",
-        "・先關好一個，再開下一個。忘了關，後面的字會跟著變樣。"]
+        "・每個開頭標籤都要關好，包在裡面的先關。忘了關，後面的字會跟著變樣。"]
     ],
     premise: "假設第一次開這個網站（沒快取），簡化流程：",
     order: {
@@ -1614,7 +1613,6 @@
       // 黑板快速作答用的基礎題；提示與戰場共用上面兩組。
       board: {
         lead: "緊急故障診斷：答對 2 題擊破 Boss 護盾（−30 HP）！",
-        example: "拆解範例：https://news.park.test/a → 斜線前是 news.park.test → 主網域是 park.test。",
         questions: [
           {
             id: "q1",
@@ -1843,7 +1841,6 @@
         const pWrap = makeEl("div", "ls-body");
         pWrap.appendChild(primerCard(BOSS_BANK.briefs[cur]));
         pWrap.appendChild(makeEl("p", "ls-q", bank.board.lead));
-        pWrap.appendChild(makeEl("p", "ls-quiz-text", bank.board.example));
         const [domain, status] = bank.questions.map(x => x.hints);
         const fb = createFeedbackBox({
           where: `${domain.where} ${status.where}`,

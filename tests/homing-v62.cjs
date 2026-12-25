@@ -67,6 +67,41 @@ test('法球追著移動的目標跑：往上飛、往下逃、走開、從高�
   }
 });
 
+test('鎖定了就打得到、沒碰到就不會炸：各種遠近高低的目標，途中目標消失也不會隔空打到地面的怪', { timeout: 90000 }, async t => {
+  const page = await open(t, 'appraiser', '女版');
+  const r = await page.evaluate(() => {
+    const { s, step } = hm, mobs = s.mobs.getChildren(), [a, c] = mobs, b = s.hero.body, G = GROUND_Y, bad = [], n = { shot: 0, lock: 0, hurt: 0, ghost: 0, late: 0 };
+    const put = (o, x, cy) => { o.body.updateFromGameObject(); o.setPosition(o.x + x - o.body.center.x, o.y + cy - o.body.center.y); o.body.updateFromGameObject(); };
+    const shoot = (face, stage, hz, x, cy, vanish) => {
+      s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.comboRestUntil = s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
+      mobs.forEach(o => { o.body.moves = false; o.body.enable = o === a || vanish && o === c; put(o, -900, 300); o.setData({ hp: 1000, dead: false, lockUntil: Infinity }); });
+      s.hero.setPosition(1000, G).setVelocity(0, 0); s.syncHeroBody(); b.moves = false; s.face = face;
+      const x0 = b.center.x; put(a, x0 + face * x, cy); if (vanish) put(c, x0 + face * 330, G - 45);
+      s.startComboStage(stage, face); const hit = s.attacks.at(-1); let locked = false, last = null, at = null;
+      const hurt = () => a.getData('hp') < 1000 || c.getData('hp') < 1000;
+      for (let i = 0; i < 90 && s.time.now < hit.hitEnd + 30; i++) {
+        step(1000 / hz); if (hit.fly) last = { ...hit.fly }; locked ||= !!hit.target;
+        if (vanish && s.time.now > hit.hitStart + vanish) a.body.enable = false;
+        if (hurt()) { at = last; break; }
+      }
+      n.shot++; const m = { face, stage, hz, x, cy, vanish, locked, hurt: hurt(), at };
+      if (locked) n.lock++; if (at) n.hurt++;
+      if (!vanish && locked && !at) bad.push(['鎖定卻沒打到', m]);
+      if (at) { /* 爆開時法球要真的碰到其中一隻（貼身那一段除外） */
+        const ry = hit.profile.ry, rx = hit.profile.rx, touch = [a, c].filter(o => o.getData('hp') < 1000).some(({ body }) => at.y + ry + 3 >= body.top && at.y - ry - 3 <= body.bottom);
+        if (!touch && x > 130) bad.push(['沒碰到就炸', m]);
+      }
+      if (vanish && c.getData('hp') === 1000) n.ghost++;
+    };
+    for (const face of [1, -1]) for (const stage of [0, 2]) {
+      for (const hz of [60, 24]) for (const x of [70, 110, 145, 190, 250, 330]) for (const up of [45, 110, 170, 230, 290]) shoot(face, stage, hz, x, G - up);
+      for (const v of [40, 80, 120]) shoot(face, stage, 60, 210, G - 270, v);
+    }
+    b.moves = true; return { bad: bad.slice(0, 6), count: bad.length, n };
+  });
+  assert.equal(r.count, 0, JSON.stringify(r)); assert.ok(r.n.lock > 120 && r.n.hurt > 120 && r.n.ghost > 0, JSON.stringify(r.n));
+});
+
 test('蝙蝠大小：身長連翼約為人身高的四成到一半，貼合碰撞框，其他形態不變', { timeout: 60000 }, async t => {
   const page = await open(t, 'builder');
   const r = await page.evaluate(() => {
