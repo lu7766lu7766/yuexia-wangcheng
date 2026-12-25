@@ -108,6 +108,8 @@ test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀
 
 test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動態及選用教學', {timeout: 90000}, async t => {
   const p = await game(t, true);
+  assert.equal(await p.locator('#gameTimer').isVisible(), false, '學生版沒有計時器');
+  await p.evaluate(() => { document.body.dataset.role = 'teacher'; }); /* 教師版多了計時器，用東西最多的版面檢查 */
   for (const [width, height] of [[844,390],[740,360]]) {
     await p.setViewportSize({width, height});
     for (const unlockAll of [false, true]) {

@@ -15,6 +15,7 @@ async function classroom(t, query = '', time) {
       throw new DOMException('Service worker is disabled for routed classroom tests', 'NotAllowedError');
     };
   });
+  await page.addInitScript(() => {try{sessionStorage.setItem('wangcheng-role','teacher')}catch(e){}}); // 課堂工具屬於教師版
   if(time)await page.clock.setFixedTime(new Date(time));
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

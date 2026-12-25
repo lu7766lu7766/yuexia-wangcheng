@@ -10,6 +10,7 @@ async function enterCastle(t, mobile = false) {
     serviceWorkers: 'block', hasTouch: mobile, isMobile: mobile,
     viewport: mobile ? {width: 844, height: 390} : {width: 1280, height: 720},
   });
+  await page.addInitScript(() => { try { sessionStorage.setItem('wangcheng-role', 'teacher'); } catch (e) {} });
   const errors = [];
   const dialogs = [];
   page.on('pageerror', error => errors.push(error.message));

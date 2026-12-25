@@ -1,0 +1,242 @@
+/* v67 教師版／學生版分開、清除本機紀錄 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+/* 只在測試裡用的密碼：載入時把程式裡的雜湊換掉，正式密碼不寫在任何地方 */
+const PW = 'Test-pass 99', SALT = '00112233445566778899aabbccddeeff';
+const KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkdf2Sync('testpass99', Buffer.from(SALT, 'hex'), 1000, 32, 'sha256').toString('hex') });
+const teacherSource = fs.readFileSync(path.join(ROOT, 'teacher.js'), 'utf8');
+
+async function open(t, { w = 1280, h = 720, touch = false, live = true, accept = true } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
+  const page = await ctx.newPage(), errors = [];
+  page.dialogs = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => { page.dialogs.push(d.message()); return accept ? d.accept() : d.dismiss(); });
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const js = body => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body });
+    if (url.pathname === '/teacher.js') return js(teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, KEY));
+    if (live && url.pathname === '/game.js') return js(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}').replace('trial:true}', 'trial:false}')); /* 正式版的解鎖規則 */
+    const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto('http://localhost');
+  await page.waitForFunction(() => preloadState.done);
+  return page;
+}
+const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady && !enteringExplore, null, { timeout: 30000 });
+async function play(page) {
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('builder'); pickGender('男版'); startGame(); });
+  await ready(page);
+}
+async function login(page, pw = PW) {
+  await page.click('#btnTeacher');
+  await page.fill('#teacherPw', pw);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.getElementById('teacherEnter').disabled);
+}
+const seen = (page, sel) => page.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).map(e => e.textContent.trim() || e.id), sel);
+const tap = (page, sel) => page.locator(sel).click();
+const next = page => page.locator('.ls-nav-btn.primary').click();
+
+test('v67 程式裡只有加鹽雜湊；換密碼工具會寫入新的雜湊、不留下密碼，太短不接受', () => {
+  const key = teacherSource.match(/\/\*KEY\*\/(.*?)\/\*KEY\*\//)[1];
+  assert.match(key, /^\{salt:"[0-9a-f]{32}",rounds:600000,hash:"[0-9a-f]{64}"\}$/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teacher-'));
+  try {
+    fs.mkdirSync(dir + '/tools');
+    fs.copyFileSync(path.join(ROOT, 'tools/teacher-password.cjs'), dir + '/tools/teacher-password.cjs');
+    fs.writeFileSync(dir + '/teacher.js', teacherSource);
+    const run = input => execFileSync(process.execPath, [dir + '/tools/teacher-password.cjs'], { input, stdio: ['pipe', 'pipe', 'pipe'] });
+    assert.throws(() => run('ab-12\n'));
+    assert.equal(fs.readFileSync(dir + '/teacher.js', 'utf8'), teacherSource);
+    run('Moon Light-2026\n');
+    const out = fs.readFileSync(dir + '/teacher.js', 'utf8'), k = out.match(/\/\*KEY\*\/\{salt:"(\w+)",rounds:(\d+),hash:"(\w+)"\}/);
+    assert.equal(k[3], crypto.pbkdf2Sync('moonlight2026', Buffer.from(k[1], 'hex'), +k[2], 32, 'sha256').toString('hex'));
+    assert.doesNotMatch(out, /moon ?light/i);
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+test('v67 打開就是學生版：主選單、選角、選單、房間、線索、Boss 都看不到老師工具，直接呼叫也不動作', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  assert.deepEqual(await seen(page, '.teacher-only,#teacherBadge'), []);
+  assert.equal(await page.textContent('#btnTeacher'), '教師版');
+  await page.click('[onclick="showSelect()"]');
+  assert.deepEqual(await seen(page, '.teacher-only'), []); assert.equal(await page.locator('#cls').isVisible(), true);
+  await play(page);
+  await page.click('#btnMenu');
+  assert.deepEqual(await seen(page, '.teacher-only'), []);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '地圖', '裝備', '線索', '設定', '操作說明', '音效開', '平靜模式：開', '全螢幕', '回主選單']);
+  await page.keyboard.press('Escape');
+  const r = await page.evaluate(() => {
+    const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
+    openRoom('pro-01'); out.room = shown(); out.quick = document.querySelectorAll('.ls-teacher-quick,.ls-reveal-btn,.ls-teacher-tasks').length;
+    document.getElementById('lessonClue').click(); out.clue = shown(); out.pane = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
+    toolsTab('dice'); out.dice = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
+    openTools('tools'); out.tools = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
+    S.lit.push('pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'); showBoss(); out.boss = shown(); out.board = document.querySelectorAll('#bossInteractiveHost button').length > 0;
+    save(); resetAll(); clearDevice(); setTrial(true); out.lit = S.lit.length; out.trial = TRIAL.on; out.saved = !!localStorage.getItem('wangcheng');
+    return out;
+  });
+  assert.deepEqual(r, { room: [], quick: 0, clue: [], pane: 'clues', dice: 'clues', tools: 'clues', boss: [], board: true, lit: 5, trial: false, saved: true });
+  assert.deepEqual(page.dialogs, []);
+});
+
+test('v67 學生自己闖關：不能跳關、中途離開進度還在、完成三步才點亮；五間房走完可以打 Boss，不寫入單頁教材的紀錄', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await play(page);
+  const room = id => page.evaluate(id => openRoom(id), id), lit = () => page.evaluate(() => S.lit.length);
+  await room('pro-01');
+  await tap(page, '[data-step="3"]'); assert.match(await page.textContent('.ls-footer-hint'), /先依序完成/);
+  assert.equal(await page.locator('.ls-nav-btn.primary').isDisabled(), true); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false);
+  await page.locator('.ls-choice-card').first().click(); await next(page);
+  for (const [a, b] of [['video', 'remote'], ['weather', 'remote'], ['chat', 'remote'], ['calc', 'local'], ['torch', 'local'], ['photo', 'local']]) { await tap(page, `[data-item="${a}"]`); await tap(page, `[data-bucket="${b}"]`); }
+  await page.evaluate(() => closeTools()); assert.equal(await lit(), 0);
+  await room('pro-01'); assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '2', '回來直接接第三步');
+  for (const id of ['map', 'media', 'msg']) { await tap(page, `[data-app="${id}"]`); await tap(page, `[data-need="${id}"]`); }
+  await next(page); assert.match(await page.textContent('.ls-reward'), /點亮房間/); await next(page);
+  assert.equal(await lit(), 1);
+  assert.deepEqual(await page.evaluate(() => [relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [true, false, 1, true, true]);
+  await room('pro-02'); await page.locator('.ls-choice-card').nth(0).click(); await page.locator('.ls-choice-card').nth(1).click(); await next(page);
+  for (const [m, d] of [['req', 'to-server'], ['res', 'to-client']]) { await tap(page, `[data-msg="${m}"]`); await tap(page, `[data-dir="${d}"]`); }
+  await next(page); for (const [id, v] of [['b1', 'req'], ['b2', 'srv'], ['b3', 'ok']]) await tap(page, `[data-break="${id}"] [data-val="${v}"]`);
+  await next(page); await next(page); assert.equal(await lit(), 2);
+  await room('pro-03'); await tap(page, '.ls-dns-btn'); await next(page);
+  for (const key of ['protocol', 'host', 'path', 'query']) { await tap(page, `[data-brush="${key}"]`); for (const tok of await page.locator(`[data-part-key="${key}"]`).all()) await tok.click(); }
+  await next(page); await tap(page, '[data-fake-opt="real-prize"]'); await next(page); await next(page); assert.equal(await lit(), 3);
+  await room('pro-04'); for (const c of await page.locator('.ls-guide-card').all()) await c.click(); await next(page);
+  for (const c of ['200', '301', '403', '404', '500']) await tap(page, `[data-stamp="${c}"]`);
+  await next(page); await tap(page, '[data-net="bad"]'); await tap(page, '[data-fix-path="/notice"]'); await next(page); await next(page); assert.equal(await lit(), 4);
+  await room('pro-05'); await page.getByRole('button', { name: '瀏覽器渲染畫面' }).click(); await next(page); await tap(page, '[data-bug="closing"]'); await next(page);
+  await page.locator('.ls-block-btn').nth(3).click(); await next(page);
+  await tap(page, '.ls-battle-btn'); /* 最後一間改按「點亮並挑戰獎勵戰」 */
+  await page.waitForFunction(() => battleScene?.mode === 'battle');
+  assert.deepEqual(await page.evaluate(() => [S.lit.length, roomUnlock('boss').open, localStorage.getItem('yuexia-student-v1'), S.exp]), [5, true, null, {}]);
+  await page.evaluate(() => { finishBonus(); openRoom('pro-02'); });
+  await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '✓ 完成・回長廊'); assert.equal(await page.textContent('.ls-battle-btn'), '獎勵戰');
+  await next(page); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [5, 5], '再過一次不會重複領碎片');
+});
+
+test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號不計較；重新整理還在、離開或新分頁就回學生版', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await login(page, ''); assert.match(await page.textContent('#teacherStatus'), /請輸入密碼/);
+  await page.keyboard.press('Escape'); assert.equal(await page.locator('#teacherPanel').isVisible(), false);
+  for (let i = 0; i < 5; i++) { await login(page, 'nope' + i); assert.match(await page.textContent('#teacherStatus'), i < 4 ? /密碼不對/ : /等 30 秒/); assert.equal(await page.evaluate(() => Teacher.is()), false); await page.keyboard.press('Escape'); }
+  await login(page); assert.match(await page.textContent('#teacherStatus'), /請等 \d+ 秒/, '等待期間連正確的也不收'); assert.equal(await page.evaluate(() => Teacher.is()), false);
+  await page.reload(); await page.waitForFunction(() => preloadState.done);
+  await login(page); assert.match(await page.textContent('#teacherStatus'), /請等 \d+ 秒/, '重新整理不能跳過等待'); await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('wangcheng-teacher-wait', JSON.stringify({ fails: 0, until: Date.now() - 1 }))); await page.reload(); await page.waitForFunction(() => preloadState.done);
+  /* 驗證途中關掉又立刻重開，舊的那次不算 */
+  assert.deepEqual(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); openTeacher(); await p; const r = [Teacher.is(), $('teacherEnter').disabled]; closeTeacher(); return r; }), [false, false]);
+  /* 驗證途中關掉視窗就是取消 */
+  assert.equal(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); await p; return Teacher.is(); }), false);
+  await page.click('#btnTeacher'); await page.click('#teacherPwShow'); assert.equal(await page.getAttribute('#teacherPw', 'type'), 'text'); await page.keyboard.press('Escape');
+  await login(page, 'TESTPASS99');
+  assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, $('teacherPw').value, $('teacherPw').type]), [true, 'teacher', '', 'password']);
+  assert.equal(await page.locator('#teacherZone').isVisible(), true); await page.click('#teacherClose');
+  assert.equal(await page.textContent('#btnTeacher'), '教師專區'); assert.equal(await page.locator('#teacherBadge').isVisible(), true);
+  await page.reload(); await page.waitForFunction(() => preloadState.done); assert.equal(await page.evaluate(() => Teacher.is()), true);
+  const other = await page.context().newPage(); await other.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.slice(1) || 'index.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
+  await other.goto('http://localhost'); assert.equal(await other.evaluate(() => Teacher.is()), false, '新分頁是學生版'); await other.close();
+  await play(page); await page.click('#btnMenu');
+  assert.deepEqual(await seen(page, '.menu-class button'), ['命運骰', 'EXP 發放', '遺物管理', '教師專區']);
+  await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click(); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
+  await page.getByRole('button', { name: '離開教師版' }).click();
+  assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, phaserGame.scene.isPaused('Explore')]), [false, 'student', false]);
+  assert.equal(await page.evaluate(() => { openRoom('pro-01'); return document.querySelectorAll('.ls-teacher-quick').length; }), 0);
+});
+
+test('v67 老師開過的房間，離開教師版後不會留給學生；還原存檔後從第一步重新闖關；學生從選單看得到線索', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await login(page); await page.click('#teacherClose'); await play(page);
+  await page.evaluate(() => { openRoom('pro-01'); closeTools(); openTeacher(); }); await page.getByRole('button', { name: '離開教師版' }).click();
+  await page.click('#btnMap'); assert.equal(await page.locator('#returnRoom').isVisible(), false);
+  assert.equal(await page.evaluate(() => { returnToRoom(); return document.querySelectorAll('.ls-mode-teacher,.ls-reveal-btn,.ls-teacher-quick').length; }), 0);
+  /* 點亮前先匯出，點亮後再進一次房間，再匯入舊存檔 */
+  const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
+  await page.evaluate(() => { openRoom('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openRoom('pro-01'); });
+  await next(page); await page.evaluate(() => { openRoom('pro-01'); closeTools(); });
+  await page.setInputFiles('#csvFile', await file.path()); await page.waitForFunction(() => S.lit.length === 0);
+  await page.evaluate(() => openRoom('pro-01'));
+  assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '0'); assert.equal(await page.locator('.ls-reward').count(), 0);
+  await page.evaluate(() => { closeTools(); S.clues.push('長廊撿到的線索'); }); await page.click('#btnMenu');
+  await page.locator('#pausePanel').getByRole('button', { name: '線索', exact: true }).click(); assert.match(await page.textContent('#clues'), /長廊撿到的線索/);
+});
+
+test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵與音效設定留著，之後不會被寫回；取消就什麼都不動', { timeout: 90000 }, async t => {
+  const page = await open(t, { live: false }); /* 用測試版的預設：全部開放 */
+  await login(page); await page.click('#teacherClose'); await play(page);
+  await page.evaluate(() => {
+    for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 12; S.moonShards = 9; S.boss = 0; save(); applyClass('301'); S.lit.push('pro-01'); save();
+    localStorage.setItem('yuexia-student-v1', '{"completed":["pro-01"]}'); localStorage.setItem('yuexia-keymap-v1', '{"keep":1}'); localStorage.setItem('wangcheng-muted', '1');
+  });
+  assert.deepEqual(await page.evaluate(() => [TRIAL.on, relicUnlocked('bat'), airJumpUnlocked()]), [true, true, true]);
+  await page.evaluate(() => openMenu()); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
+  await page.evaluate(() => { window.yes = confirm; window.confirm = m => { window.asked = m; return false; }; clearDevice(); window.confirm = yes; });
+  assert.match(await page.evaluate(() => asked), /112、301 班/); assert.equal(await page.evaluate(() => !!localStorage.getItem('wangcheng') && !deviceWiped), true);
+  await Promise.all([page.waitForNavigation(), page.click('#btnClearDevice')]);
+  await page.waitForFunction(() => preloadState.done);
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('wangcheng'), localStorage.getItem('yuexia-student-v1'), localStorage.getItem('yuexia-keymap-v1') !== null, localStorage.getItem('wangcheng-muted'), $('btnContinue').disabled, !$('scr-title').classList.contains('hidden')]),
+    [null, null, true, '1', true, true]);
+  assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, S.lit, S.hero.lv, S.moonShards, S.boss, Object.keys(S.classes)]), [false, false, [], 1, 0, 100, ['112']]);
+  await play(page);
+  assert.deepEqual(await page.evaluate(() => [relicUnlocked('wolf'), relicUnlocked('mist'), relicUnlocked('bat'), airJumpUnlocked(), GEAR.filter(gearOwned).every(g => g.base)]), [false, false, false, false, true]);
+  assert.equal(await page.evaluate(() => { deviceWiped = true; const old = localStorage.getItem('wangcheng'); S.hero.lv = 9; save(); return localStorage.getItem('wangcheng') === old; }), true, '清除後離開頁面前的存檔不會寫回');
+});
+
+test('v67 測試模式開關：遊戲中切換立刻生效、變身會變回、沒取得的裝備脫下；重新整理照舊', { timeout: 90000 }, async t => {
+  const page = await open(t, { live: false });
+  await login(page); await page.click('#teacherClose'); await play(page);
+  await page.evaluate(() => { wearGear('b-moon', 'boots'); wearGear('w-builder-3', 'weapon'); S.trialHeroLv = 20; gearChanged(); battleScene.mana = 100; transform('蝙蝠'); });
+  assert.deepEqual(await page.evaluate(() => [battleScene.form, wornId('boots'), heroLv(), airJumpUnlocked()]), ['蝙蝠', 'b-moon', 20, true]);
+  await page.evaluate(() => openTeacher()); assert.equal(await page.textContent('#btnTrial'), '測試模式：開'); await page.click('#btnTrial');
+  assert.equal(await page.textContent('#btnTrial'), '測試模式：關');
+  const off = () => page.evaluate(() => [TRIAL.on, battleScene?.form, wornId('boots'), wornId('weapon'), heroLv(), airJumpUnlocked(), relicUnlocked('bat')]);
+  assert.deepEqual(await off(), [false, '人', 'b0', 'w-builder-0', 1, false, false]);
+  assert.equal(await page.evaluate(() => battleScene.maxhp === heroMaxHp(gearMods(wornGear()))), true);
+  await page.evaluate(() => { closeTeacher(); backToTitle(); }); await page.reload(); await page.waitForFunction(() => preloadState.done);
+  assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial]), [false, false]);
+  await page.click('#btnTeacher'); await page.click('#btnTrial');
+  assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, relicUnlocked('bat')]), [true, true, true]);
+});
+
+test('v67 學生在「裝備 → 變身」用月光碎片升級；碎片不夠、還沒解鎖都不能按', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  await play(page);
+  await page.evaluate(() => { S.lit.push('pro-01'); checkRelicUnlocks(false); S.moonShards = 4; openTools('equip'); gearTabSet('relic'); });
+  assert.equal(await page.locator('.gear-relic .up').count(), 1);
+  await page.click('.gear-relic .up');
+  assert.deepEqual(await page.evaluate(() => [relicLevel('wolf'), S.moonShards]), [2, 1]);
+  assert.equal(await page.locator('.gear-relic .up').isDisabled(), true);
+  await page.evaluate(() => { S.moonShards = 3; renderEquip(); }); await page.click('.gear-relic .up');
+  assert.deepEqual([await page.evaluate(() => relicLevel('wolf')), await page.locator('.gear-relic .up').count()], [3, 0]);
+});
+
+for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) test(`v67 ${w}×${h} 教師專區、選單、變身升級與領獎列都在畫面內、字不被切`, { timeout: 60000 }, async t => {
+  const page = await open(t, { w, h, touch });
+  const check = async (what, sel, box) => assert.deepEqual(await page.evaluate(([sel, box]) => {
+    const out = [], b = document.querySelector(box).getBoundingClientRect();
+    for (const e of document.querySelectorAll(sel)) { if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect(), n = e.textContent.trim() || e.id;
+      if (r.left < -.5 || r.top < -.5 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) out.push('超出畫面 ' + n);
+      if (r.left < b.left - .5 || r.right > b.right + .5) out.push('超出外框 ' + n);
+      if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push('字被切 ' + n); }
+    return out; }, [sel, box]), [], what);
+  await page.click('#btnTeacher'); await check('登入', '#teacherPanel button,#teacherPw', '.teacher-card');
+  await page.keyboard.press('Escape'); await login(page); await check('專區', '#teacherPanel button,#teacherZone p,#teacherZone a', '.teacher-card');
+  await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); await check('選單', '#pausePanel button', '#pausePanel .help-card');
+  await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openRoom('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
+  await page.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); checkRelicUnlocks(false); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
+  assert.equal(await page.locator('.gear-relic .up').count(), 3);
+  for (let i = 0; i < 3; i++) assert.equal(await page.evaluate(i => { const c = document.querySelectorAll('.gear-relic')[i].getBoundingClientRect(), b = document.querySelectorAll('.gear-relic .up')[i], r = b.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && b.scrollWidth <= b.clientWidth + 1; }, i), true, '升級鈕在卡片內 ' + i);
+});

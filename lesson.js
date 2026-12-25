@@ -1130,7 +1130,9 @@
       wrap.appendChild(taskBox);
     }
     if (ctx.isStudent) {
-      if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
+      if (ctx.inGame) {
+        wrap.appendChild(makeEl("p", "ls-student-note", ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
+      } else if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
         wrap.appendChild(makeEl("p", "ls-student-note", "尚有未完成的闖關步驟，請先完成前面三步再來領取獎勵！"));
       } else {
         const st = markStudentComplete(room.id, room.drop);
@@ -1151,15 +1153,18 @@
       revealed: false,
       onFinish: null,
       onBattle: null,
-      onSwitchMode: null
+      onSwitchMode: null,
+      progress: null // 遊戲內闖關：呼叫端保管的已完成步驟（Set）
     }, options || {});
 
     const isStudent = opts.mode === "student";
     const cfg = buildRoomConfig(room);
-    const savedStudent = isStudent ? readStudentState() : null;
+    /* 遊戲裡的學生版：完成三步就點亮房間，進度跟著班級存檔；單頁教材（?mode=student）才用獨立紀錄 */
+    const inGame = isStudent && typeof opts.onFinish === "function";
+    const savedStudent = inGame ? { completed: opts.lit ? [room.id] : [], steps: {} } : isStudent ? readStudentState() : null;
     let step = 0;
     if (isStudent && savedStudent.steps[room.id] >= 3) step = 3;
-    const ready = new Set();
+    const ready = inGame && !opts.lit && opts.progress instanceof Set ? opts.progress : new Set();
     if (isStudent && savedStudent.completed.includes(room.id)) {
       ready.add(0); ready.add(1); ready.add(2); ready.add(3);
     }
@@ -1170,6 +1175,8 @@
       }
       return -1;
     };
+
+    if (inGame && !opts.lit) step = [0, 1, 2].find(k => !ready.has(k)) ?? 3;
 
     container.textContent = "";
     const root = makeEl("div", "ls-root" + (isStudent ? " ls-mode-student" : " ls-mode-teacher"));
@@ -1212,6 +1219,9 @@
     const footerHint = makeEl("span", "ls-footer-hint", "");
     const nextBtn = makeEl("button", "primary ls-nav-btn", "下一步 →");
     nextBtn.type = "button";
+    const battleBtn = makeEl("button", "ls-nav-btn ls-battle-btn", opts.lit ? "獎勵戰" : "點亮並挑戰獎勵戰");
+    battleBtn.type = "button";
+    battleBtn.onclick = () => opts.onBattle?.();
 
     function updateFooter() {
       stepBtns.forEach((b, i) => {
@@ -1220,6 +1230,7 @@
       });
       prevBtn.disabled = step === 0;
       footerHint.textContent = "";
+      battleBtn.hidden = !inGame || step < 3;
       if (step < 3) {
         nextBtn.textContent = `下一步：${STEP_LABELS[step + 1]} →`;
         nextBtn.disabled = isStudent && !ready.has(step);
@@ -1227,7 +1238,7 @@
           if (isStudent && !ready.has(step)) return;
           go(step + 1);
         };
-      } else if (isStudent) {
+      } else if (isStudent && !inGame) {
         nextBtn.textContent = "✓ 個人闖關已完成（再玩一次）";
         nextBtn.disabled = false;
         nextBtn.onclick = () => go(0);
@@ -1251,10 +1262,12 @@
 
     const ctx = {
       isStudent,
+      inGame,
+      lit: opts.lit,
       canComplete,
       markReady(s) {
         ready.add(s);
-        if (isStudent) markStudentStep(room.id, s);
+        if (isStudent && !inGame) markStudentStep(room.id, s);
         updateFooter();
       },
       clearReady(s) {
@@ -1298,13 +1311,13 @@
       const quickDone = makeEl("button", "primary ls-quick-btn", opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間");
       quickDone.type = "button";
       quickDone.onclick = () => opts.onFinish(false);
-      const battleBtn = makeEl("button", "ls-opt-btn ls-quick-sub", "進戰鬥獎勵");
-      battleBtn.type = "button";
-      battleBtn.onclick = () => opts.onBattle && opts.onBattle();
-      quickBar.append(confirmLbl, quickDone, battleBtn);
+      const quickBattle = makeEl("button", "ls-opt-btn ls-quick-sub", "進戰鬥獎勵");
+      quickBattle.type = "button";
+      quickBattle.onclick = () => opts.onBattle && opts.onBattle();
+      quickBar.append(confirmLbl, quickDone, quickBattle);
       footer.append(quickBar, nextBtn);
     } else {
-      footer.append(footerHint, nextBtn);
+      footer.append(footerHint, battleBtn, nextBtn);
     }
     root.appendChild(footer);
 
