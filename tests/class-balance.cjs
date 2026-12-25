@@ -203,7 +203,7 @@ test('v57 鑑定師連續普攻要連貫又使勁：蓄力、推出、收回一�
     const m = gender + JSON.stringify(r);
     for (const a of ['atk1', 'atk2', 'atk3']) {
       const { isNew, file, rows, release, tips } = r[a];
-      assert.ok(isNew && file.startsWith('assets/hd57/'), m);
+      assert.ok(isNew && file.startsWith('assets/hd65/'), m);
       assert.ok(rows.every(([low]) => low >= 478 && low <= 482), '腳底要貼地 ' + m);
       assert.ok(Math.max(...rows.map(q => q[1])) - Math.min(...rows.map(q => q[1])) >= { atk1: 24, atk2: 12, atk3: 40 }[a], '上身要前後擺動、一下比一下用力，不能只有手在動 ' + m);
       assert.ok(tips[release][0] - Math.min(...tips.slice(0, release).map(p => p[0])) > 50, '法杖要用力推出去 ' + m);

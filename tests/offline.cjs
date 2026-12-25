@@ -43,7 +43,7 @@ async function serveGame(t,{missing=()=>false,transform=(_file,bytes)=>bytes}={}
 test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可離線載入', {timeout:120000}, async t=>{
   const missing=new Set();
   const base=await serveGame(t,{missing:file=>{
-    if(!/^assets\/hd49\/hero-appraiser-[mf]-charge\.webp$/.test(file))return false;
+    if(!/^assets\/hd65\/hero-appraiser-[mf]-charge\.webp$/.test(file))return false;
     missing.add(file);
     return true;
   }});
@@ -53,8 +53,8 @@ test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
   assert.deepEqual([...missing].sort(),[
-    'assets/hd49/hero-appraiser-f-charge.webp',
-    'assets/hd49/hero-appraiser-m-charge.webp'
+    'assets/hd65/hero-appraiser-f-charge.webp',
+    'assets/hd65/hero-appraiser-m-charge.webp'
   ]);
   assert.deepEqual(await page.evaluate(()=>caches.keys()),['yuexia-v'+current+'-core']);
   await ctx.setOffline(true);

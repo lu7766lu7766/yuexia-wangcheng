@@ -77,7 +77,7 @@ test('844×390：從城門一路走過第一間房，關平靜後仍能觸控進
   await p.getByRole('button', {name: '進入「信使大廳」'}).tap();
   assert.equal(await p.locator('.reveal').isVisible(), true);
   await p.getByRole('button', {name: '完成並點亮房間'}).tap();
-  assert.match(await p.locator('#tutorialMsg').textContent(), /信使大廳點亮.*機關咒文書.*碎片 \+1.*下一站：城門/);
+  assert.match(await p.locator('#tutorialMsg').textContent(), /信使大廳點亮.*翠金學者袍.*碎片 \+1.*下一站：城門/);
   assert.deepEqual(await p.evaluate(() => [S.lit, S.moonShards, S.tutorialDone]), [['pro-02'], 1, false]);
 
   await p.getByRole('button', {name: '略過練習'}).tap();

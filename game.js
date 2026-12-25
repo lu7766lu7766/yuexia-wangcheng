@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="64";
+const GAME_VERSION="65";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -45,29 +45,25 @@ const RELICS={
 const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
 /* 測試期間：全部裝備與變身都已取得，變身等級可直接切換。正式上課前把 on 改成 false，回到過關取得。 */
 const TRIAL={on:true};
-/* ===== v64 裝備：附錄 C 的八個欄位。穿脫只改數值，不改角色外觀（角色與武器一致性）。
-   mod：atk／magic／cost／speed／rest／taken／hp 是倍率，crit／critMul／regen 是加值；shield＝對 Boss 護盾的單次上限倍率，critShield＝暴擊時再加。
-   room＝正式版在哪一間房取得；沒有 room 的看 owned。 */
-const GEAR=[
- {id:"weapon",slot:"武器",icon:"whetstone",name:"淬火符石",desc:"攻擊 +30%",how:"擊敗迷途信使",owned:()=>S.boss<=0,mod:{atk:1.3,shield:1.35}},
- {id:"shield",slot:"副手",icon:"shield",name:"彩繪之盾",desc:"受到的傷害 −40%",room:"pro-03",mod:{taken:.6}},
- {id:"tome",slot:"魔導書",icon:"tome",name:"機關咒文書",desc:"魔法 +50%、耗魔 −30%",room:"pro-02",mod:{magic:1.5,cost:.7}},
- {id:"cloak",slot:"斗篷",icon:"cloak",name:"時光斗篷",desc:"重擊後的喘息減半",room:"pro-05",mod:{rest:.5}},
- {id:"boots",slot:"靴子",icon:"boots",name:"月影之靴",desc:"移動速度 +20%",how:"完成任 4 房",owned:()=>airJumpEarned(),mod:{speed:1.2}},
- {id:"lens",slot:"眼鏡",icon:"lens",name:"鑑定之眼",desc:"暴擊 +15% 且更痛",room:"pro-04",mod:{crit:.15,critMul:.4,critShield:4}},
- {id:"emblem",slot:"徽記",icon:"emblem",name:"燈塔徽記",desc:"生命上限 +40%",room:"pro-01",mod:{hp:1.4}},
- {id:"amulet",slot:"護符",icon:"amulet",name:"提問護符",desc:"回魔每秒 +4",how:"一開始就有",owned:()=>true,mod:{regen:4}}];
-const GEAR_BASE={atk:1,shield:1,taken:1,magic:1,cost:1,rest:1,speed:1,hp:1,crit:0,critMul:0,critShield:0,regen:0};
-const GEAR_ADD=new Set(["crit","critMul","critShield","regen"]);
-function gearOwned(g){return TRIAL.on||(g.room?(S.equipment||[]).some(it=>it.room===g.room):g.owned())}
-function gearWorn(id){const g=GEAR.find(g=>g.id===id);return !!g&&(S.gearOn||[]).includes(id)&&gearOwned(g)}
+/* ===== v65 紙娃娃裝備：清單與純邏輯在 gear.js，這裡接上存檔。每班一份 S.loot＝{own 打到的, wear 各部位穿的, scraps 鍛造碎片, …} ===== */
+function gearOwned(g){return !!g&&(TRIAL.on||!!g.base||(g.room?(S.equipment||[]).some(it=>it.room===g.room):!!g.owned?.())||S.loot.own.includes(g.id))}
+/* 這個部位現在穿的：沒穿、沒取得就回到一開始的那件（光靈與光環可以空著） */
+function wornId(slot,job=S.job){
+ const w=S.loot.wear,g=gearById(slot==="weapon"?w.weapon[job]:w[slot]);
+ if(g&&g.slot===slot&&(!g.job||g.job===job)&&gearOwned(g))return g.id;
+ return slot==="weapon"?"w-"+job+"-0":slot==="outfit"?"o0":slot==="boots"?"b0":null}
+function wornGear(){return GEAR_SLOTS.map(([slot])=>gearById(wornId(slot))).filter(Boolean)}
+function gearWorn(id){const g=gearById(id);return !!g&&wornId(g.slot)===id}
 /* 載入、換班、還原、Boss 復原後：沒取得的裝備不留在身上，免得之後過關時自己穿上 */
-function pruneGear(){if(!TRIAL.on)S.gearOn=(S.gearOn||[]).filter(gearWorn)}
+function pruneGear(){
+ if(TRIAL.on)return;const w=S.loot.wear;
+ for(const [slot] of GEAR_SLOTS)if(slot!=="weapon"&&w[slot]&&!gearOwned(gearById(w[slot])))w[slot]=freshLoot().wear[slot];
+ for(const job of Object.keys(w.weapon))if(!gearOwned(gearById(w.weapon[job])))delete w.weapon[job]}
 function syncGear(){pruneGear();if(battleScene?.hero?.active)battleScene.applyGear()}
-function gearMods(ids){
+function gearSets(list=wornGear()){const ids=new Set(list.map(g=>g.id));return GEAR_SETS.filter(t=>t.need.every(id=>ids.has(id)))}
+function gearMods(list=wornGear()){
  const m={...GEAR_BASE};
- for(const g of GEAR)if(ids?ids.includes(g.id):gearWorn(g.id))
-  for(const [k,v] of Object.entries(g.mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
+ for(const {mod} of [...list,...gearSets(list)])for(const [k,v] of Object.entries(mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
  return m}
 function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
 function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
@@ -169,7 +165,7 @@ if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gen
 function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
 function validBossSeen(ids){const known=window.LessonEngine?.BOSS_BANK?.ids;
  return [...new Set((Array.isArray(ids)?ids:[]).map(String).filter(id=>known?known.includes(id):!!id))]}
-function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[]}}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[],loot:freshLoot()}}
 function localDay(){
  const now=new Date();
  return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -208,6 +204,7 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
  c.bossShardGranted=c.bossShardGranted===true;
  if(typeof c.moonShards==="string")c.moonShards=Number(c.moonShards);
  if(!Number.isFinite(c.moonShards)||c.moonShards<0)c.moonShards=0;
+ c.loot=checkedLoot(c.loot);
  return c}
 function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cls);
  // 只在載入班級時檢查明細。略過壞列時同步調整起點，避免把本堂紀錄移到歷史。
@@ -225,7 +222,7 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.bossStages=c.bossStages;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
  S.relics=c.relics;S.relicOverride=c.relicOverride;S.relicLevels=c.relicLevels;
- S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;
+ S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;S.loot=c.loot;
  const sm=document.getElementById("seatMin"),sx=document.getElementById("seatMax"),ci=document.getElementById("cls");
  if(sm)sm.value=c.seatMin;if(sx)sx.value=c.seatMax;if(ci)ci.value=S.cls;
  pruneGear();
@@ -236,7 +233,7 @@ function syncClass(){const c=classState(S.cls);
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;c.equipment=S.equipment||[];c.bossSubmit=S.bossSubmit||null;
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
  c.relicLevels=S.relicLevels||c.relicLevels;c.moonShards=S.moonShards||0;
- c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted}
+ c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted;c.loot=S.loot=checkedLoot(S.loot)}
 if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.lit=S.lit||[];legacy.exp=S.exp||{};legacy.log=S.log||[];legacy.clues=S.clues||[];
  legacy.bossSubmit=S.bossSubmit||null;legacy.bossShardGranted=!!S.bossShardGranted;
@@ -247,7 +244,9 @@ if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.shardsCollected=S.shardsCollected||[];legacy.bossShardGranted=!!S.bossShardGranted;
  S.classes={[String(S.cls||"112")]:legacy}}
 S.calmMode=!!S.calmMode;
-S.gearOn=Array.isArray(S.gearOn)?GEAR.map(g=>g.id).filter(id=>S.gearOn.includes(id)):[];
+/* v64 的八件裝備搬進新的部位（每班各一份） */
+for(const c of Object.values(S.classes))if(isRecord(c)&&!isRecord(c.loot))c.loot=freshLoot(S.gearOn);
+delete S.gearOn;S.loot=classState(S.cls).loot;
 function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
@@ -853,20 +852,17 @@ const CRITICAL_ASSETS=[...new Set([
 /* v23 hd23 新素材（跳躍6幀/攻擊12幀/變身8幀，幀寬=圖寬/幀數動態讀）：預載但不擋開始，
    素材未到位時以舊圖 fallback 驗邏輯，齊了自動改用真幀（勿以佔位覆蓋 hd23）。 */
 /* v50 角色與武器一致性：站姿、跳躍、受擊各角色實際取用的目錄。換圖一律換目錄（舊 service worker 對同一路徑會一直給舊圖）。 */
-const heroArtDir=(sheet,action)=>{
- const job=sheet.split("-")[1];
- if(action==="idle")return job==="mechanic"?"hd50":"hd42";
- if(action==="jump")return job==="builder"?"hd23":job==="appraiser"?"hd60":"hd50";
- return "hd50"}; /* hurt */
+/* v65 動作圖改成「手上沒有武器」的底圖（assets/hd65），武器是另一層，換武器不必重載動作。 */
+const HERO_DIR="assets/hd65/";
 const HD23_ASSETS=[
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
-   `assets/${heroArtDir(`hero-${j}-${g}`,"jump")}/hero-${j}-${g}-jump.webp`,`assets/hd23/hero-${j}-${g}-attack2.webp`])),
+   `${HERO_DIR}hero-${j}-${g}-jump.webp`])),
  "assets/hd53/form-wolf-low.webp","assets/hd23/form-bat-fly.webp","assets/hd23/form-mist-drift.webp"];
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
-  ["hero-appraiser-"+g,"assets/hd49/hero-appraiser-"+g+"-charge.webp"]));
+  ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
 const GUARD_ASSETS={
-  "hero-builder-m":"assets/hd50/hero-builder-m-guard.webp",
-  "hero-builder-f":"assets/hd50/hero-builder-f-guard.webp"
+  "hero-builder-m":HERO_DIR+"hero-builder-m-guard.webp",
+  "hero-builder-f":HERO_DIR+"hero-builder-f-guard.webp"
 };
 let preloadState={done:false,failed:[],promise:null,loaded:0};
 function loadOneAsset(src){return new Promise((resolve,reject)=>{
@@ -929,12 +925,11 @@ async function enterExplore(force){if(enteringExplore)return;enteringExplore=tru
   setMsg("進入城堡時出了點狀況，正在重新嘗試…");
   setTimeout(()=>{try{startExplore(true)}catch(e2){console.error(e2);bootFailed()}},600)}
  finally{setTimeout(()=>enteringExplore=false,800)}}
-function equipList(){return GEAR.map(g=>[g.slot,gearOwned(g)?g.name:"未取得"])}
 function grantDrop(room){const g=GEAR.find(g=>g.room===room.id);if(!g)return null;
  if(!S.equipment)S.equipment=[];
  if(S.equipment.some(it=>it.room===room.id))return null;
- const it={slot:g.slot,name:g.name,room:room.id};S.equipment.push(it);return it}
-function refreshChar(){$("btnEquip")?.classList.toggle("has-new",TRIAL.on&&!S.gearSeen); /* 測試期間第一次提醒去看裝備 */
+ const it={slot:g.slot,name:g.name,room:room.id};S.equipment.push(it);if(!S.loot.fresh.includes(g.id))S.loot.fresh.push(g.id);return it}
+function refreshChar(){$("btnEquip")?.classList.toggle("has-new",S.loot.fresh.length>0||TRIAL.on&&S.gearSeen!==65); /* 拿到新裝備、或測試期間還沒看過新的裝備頁 */
  const j=JOBS[S.job];const ai=$("atkIcon");if(ai)ai.src="assets/hd14/weapon-"+S.job+".webp";
  $("gameHud").textContent=`${j.name}（${S.gender}）・${S.cls}班・已點亮 ${S.lit.length}/5 房・Boss HP ${S.boss}`;
  $("hud").textContent=`${j.name}｜已點亮 ${S.lit.length}/5 房｜Boss HP ${S.boss}`}
@@ -974,7 +969,10 @@ function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHi
 function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
+function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
+ /* 匯入存檔換了職業或外觀：背後還是原本那個人，用新的角色重開長廊 */
+ if(!bossArenaOn&&!enteringExplore&&heroChanged()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
@@ -1091,7 +1089,10 @@ function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
 function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
  document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
-function openTools(view){if(view==="equip"&&!S.gearSeen){S.gearSeen=true;save()}$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
+function openTools(view){if(view==="equip"){ /* 新拿到的標「新」，並直接翻到那一頁 */
+  gearNew=new Set(S.loot.fresh);const g=S.loot.fresh.map(gearById).find(g=>!g.job||g.job===S.job);if(g){gearTab=g.slot;gearPick=null}
+  if(S.gearSeen!==65||S.loot.fresh.length){S.gearSeen=65;S.loot.fresh.length=0;save()}}
+ $("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
  $("equip").classList.toggle("hidden",view!=="equip");
  $("view-map").classList.toggle("hidden",view!=="map");
  $("view-tools").classList.toggle("hidden",view!=="tools");
@@ -1172,36 +1173,85 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  if(battle)startBattle(message,first?topic:"");else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
 function showMainEquipRefresh(){renderEquip()}
-/* ===== v64 裝備畫面：左邊角色與數值（基本 → 現在），右邊八格裝備，下面三個變身遺物 ===== */
-function heroNumbers(m){
- const j=JOBS[S.job],spell=MAGIC[S.job],rest=(WEAPONS[S.job].stages.at(-1).rest||0)*m.rest,pct=v=>Math.round(v*100)+"%";
- return [["生命",Math.round(j.hp*m.hp)],["攻擊",Math.round(j.atk*m.atk)],["暴擊率",pct(j.crit+m.crit)],
-  ["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動速度",pct(m.speed)],
-  ["重擊喘息",(rest/1000).toFixed(2)+" 秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell.cost*m.cost)],["每秒回魔",8+m.regen]]}
+/* ===== v65 裝備畫面：左邊是穿好裝備的角色與數值，右邊選部位、點一下就換上；沒拿到的看得到從哪裡來 ===== */
+let gearTab="weapon",gearPick=null,gearNew=new Set();
+function heroNumbers(m,weaponId){
+ const j=JOBS[S.job],tune=WEAPON_TUNE[weaponId],w=tuneWeapon(WEAPONS[S.job],tune),base=WEAPONS[S.job],pct=v=>Math.round(v*100)+"%";
+ const spell=tune?.magicCost||MAGIC[S.job].cost,rest=w.stages[2].rest*m.rest,power=w.stages[0].dmg/base.stages[0].dmg;
+ return [["生命",Math.round(j.hp*m.hp)],["攻擊",Math.round(j.atk*m.atk*power)],["攻速",pct(base.stages[0].dur/w.stages[0].dur)],
+  ["暴擊率",pct(Math.max(0,j.crit+m.crit+(tune?.crit||0)))],["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動",pct(m.speed)],
+  ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost)],["每秒回魔",8+m.regen],["掉寶率",Math.round((LOOT.rate+m.luck)*100)+"%"]]}
+const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
+const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"信使封印戰、獎勵戰守衛"};
+function gearFrom(g){return g.base?"一開始就有":g.rare===3&&g.from==="boss"?MOB_NAME.boss+"會掉落，長廊的怪偶爾也有":g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how?g.how+"取得":MOB_NAME[g.from]+"會掉落"}
+function gearSetOf(id){return GEAR_SETS.find(t=>t.need.includes(id))}
 function renderEquip(){
  const el=$("equip");if(!el)return;
- const base=heroNumbers(gearMods([])),now=heroNumbers(gearMods()),j=JOBS[S.job],worn=GEAR.filter(g=>gearWorn(g.id)).length,owned=GEAR.filter(gearOwned).length;
- const from=g=>g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how+(g.id==="amulet"?"":"取得");
- el.innerHTML=`<section class="gear-hero" aria-label="角色數值">
-  <img class="gear-portrait" src="assets/hd14/portrait-${S.job}-${S.gender==="男版"?"m":"f"}.webp" alt="">
-  <div class="gear-sum"><h3>${j.name}<small>已穿 ${worn}/${owned}</small></h3>
-  <dl class="gear-stats">${now.map(([k,v],i)=>`<div class="${v!==base[i][1]?"up":""}"><dt>${k}</dt><dd>${v!==base[i][1]?`<s>${base[i][1]}</s>`:""}<b>${v}</b></dd></div>`).join("")}</dl></div>
-  <div class="gear-all"><button type="button" class="primary" onclick="wearAll(true)" ${worn>=owned?"disabled":""}>全部穿上</button><button type="button" onclick="wearAll(false)" ${worn?"":"disabled"}>全部卸下</button></div>
+ const j=JOBS[S.job],worn=wornGear(),wid=wornId("weapon"),base=heroNumbers(GEAR_BASE,"w-"+S.job+"-0"),now=heroNumbers(gearMods(worn),wid),sets=gearSets(worn);
+ const list=GEAR.filter(g=>g.slot===gearTab&&(!g.job||g.job===S.job)),pick=list.find(g=>g.id===gearPick)||list.find(g=>gearWorn(g.id))||list[0];
+ const tabs=[...GEAR_SLOTS,["relic","變身"]].map(([slot,label])=>{
+  const g=slot==="relic"?null:gearById(wornId(slot)),n=GEAR.filter(x=>x.slot===slot&&(!x.job||x.job===S.job)&&gearNew.has(x.id)).length;
+  const img=slot==="relic"?"assets/hd14/ico-wolf.webp":g?gearIcon(g):"";
+  return `<button type="button" role="tab" data-gear-tab="${slot}" class="gear-tab${slot===gearTab?" on":""}" aria-selected="${slot===gearTab}" onclick="gearTabSet('${slot}')">${img?`<img src="${img}" alt="">`:`<i class="gear-none"></i>`}<span>${label}${n?`<sup>${n}</sup>`:""}</span></button>`}).join("");
+ const card=g=>{const on=gearWorn(g.id),has=gearOwned(g);
+  return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${has?"":" lack"}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${has?g.good:gearFrom(g)}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:has?"":`<i class="gear-tag">未取得</i>`}</button>`};
+ const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
+  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:r.unlockDesc+"解鎖"}</em></p>
+   <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv:""}</span></div>`}).join("");
+ const detail=g=>{const on=gearWorn(g.id),has=gearOwned(g),set=gearSetOf(g.id),cost=LOOT.craft[g.rare],mate=set&&gearById(set.need.find(id=>id!==g.id));
+  const act=has?on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`
+   :g.from?`<button type="button" class="primary" onclick="craftGear('${g.id}')" ${S.loot.scraps>=cost?"":"disabled"}>鍛造（${cost} 片）</button>`:"";
+  return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="plus">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
+ el.innerHTML=`<section class="gear-hero" aria-label="角色與數值">
+  <h3>${j.name}<small>${sets.map(t=>"套裝・"+t.name).join(" ")}</small></h3>
+  <canvas class="gear-doll" id="gearDoll" width="300" height="330" role="img" aria-label="${j.name}穿著${worn.map(g=>g.name).join("、")}"></canvas>
+  <dl class="gear-stats">${now.map(([k,v],i)=>`<div class="${v===base[i][1]?"":better(k,v,base[i][1])?"up":"down"}"><dt>${k}</dt><dd><b>${v}</b></dd></div>`).join("")}</dl>
  </section>
  <section class="gear-main">
-  <div class="gear-grid" role="group" aria-label="裝備，點一下穿上或卸下">${GEAR.map(g=>{const on=gearWorn(g.id),has=gearOwned(g);
-   return `<button type="button" class="gear-slot${on?" on":""}" data-gear="${g.id}" aria-pressed="${on}" ${has?"":"disabled"} onclick="toggleGear('${g.id}')"><img src="assets/hd64/gear-${g.icon}.webp" alt=""><span class="gear-kind">${g.slot}</span><b>${g.name}</b><em>${has?g.desc:from(g)}</em><i class="gear-tag">${on?"已穿上":has?"未穿":"未取得"}</i></button>`}).join("")}</div>
-  <div class="gear-relics" role="group" aria-label="變身遺物">${Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
-   return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:r.unlockDesc+"解鎖"}</em></p>
-    <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv:""}</span></div>`}).join("")}</div>
-  <p class="gear-foot">${TRIAL.on?"測試期間全部裝備都已取得，變身等級可直接切換。":"月光碎片 "+(S.moonShards||0)+" 枚（3 枚升一階變身遺物）。"}裝備只影響戰鬥，不影響答題與分數。</p>
- </section>`;}
+  <div class="gear-tabs" role="tablist" aria-label="裝備部位">${tabs}</div>
+  ${gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div>`:`<div class="gear-cards" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
+  <p class="gear-foot">鍛造碎片 ${S.loot.scraps} 片（重複的裝備會變成碎片）。${gearTab==="relic"&&!TRIAL.on?"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。":TRIAL.on?"測試期間全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>
+ </section>`;
+ drawDoll();}
+/* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
+const dollImages=new Map();
+function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();im.onload=()=>done(im);im.onerror=()=>{dollImages.delete(src);done(null)};im.src=src+assetVersion}));return p}
+let dollTurn=0;
+async function drawDoll(){
+ const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
+ if(!cv)return;
+ const [body,arm]=await Promise.all([dollImage(GEAR_DIR+sheet+"-idle.webp"),dollImage(GEAR_DIR+weaponTexture(wid,sheet)+".webp")]);
+ if(turn!==dollTurn||!cv.isConnected||!body)return;
+ const ctx=cv.getContext("2d"),k=.86,[fx,fy]=HERO_POSES[art].idle[1],X=152,Y=304,tone=slot=>{const t=gearById(wornId(slot))?.tone;return t===undefined?null:"#"+t.toString(16).padStart(6,"0")};
+ const glow=(x,y,rx,ry,color,a)=>{ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.globalCompositeOperation="lighter";const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,color);g.addColorStop(1,color+"00");ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()};
+ ctx.clearRect(0,0,cv.width,cv.height);
+ glow(X,Y,120,26,"#4a62c8",.5);
+ const aura=tone("aura");if(aura){glow(X,Y,120,34,aura,.75);ctx.strokeStyle=aura;for(const [r,w] of [[104,3],[84,1.5]]){ctx.lineWidth=w;ctx.beginPath();ctx.ellipse(X,Y,r,r*.27,0,0,7);ctx.stroke()}}
+ const own=document.createElement("canvas");own.width=body.width;own.height=body.height;
+ const o=own.getContext("2d",{willReadFrequently:true});o.drawImage(body,0,0);
+ if(dye){const d=o.getImageData(0,0,own.width,own.height);dyePixels(d.data,S.job,dye);o.putImageData(d,0,0)}
+ const [ax,ay,deg]=WEAPON_ANCHORS[art].idle[0],drawArm=()=>{if(!arm)return;
+  const t=document.createElement("canvas");t.width=t.height=192;const q=t.getContext("2d");q.drawImage(arm,0,0);if(S.job==="mechanic")q.clearRect(83,0,26,192);
+  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore()};
+ const front=WEAPON_FRONT[art]===true;
+ if(!front)drawArm();
+ ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
+ if(front)drawArm();
+ const boots=tone("boots");if(boots)glow(X,Y-12,62,22,boots,.6);
+ const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,1);glow(X-104,Y-232,13,13,"#ffffff",.95)}
+}
+function gearTabSet(slot){gearTab=slot;gearPick=null;renderEquip();$("equip").querySelector(`[data-gear-tab="${slot}"]`)?.focus({preventScroll:true})}
 function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
  if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
-function toggleGear(id){const g=GEAR.find(g=>g.id===id);if(!g||!gearOwned(g))return;
- const on=gearWorn(id);S.gearOn=GEAR.map(g=>g.id).filter(x=>x===id?!on:S.gearOn.includes(x));
- playSfx("reveal");gearChanged(`[data-gear="${id}"]`)}
-function wearAll(on){S.gearOn=on?GEAR.filter(gearOwned).map(g=>g.id):[];playSfx("reveal");gearChanged()}
+/* 點裝備卡：有的就換上；光靈與光環再點一次卸下；沒有的只看說明 */
+function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)return;
+ gearPick=id;gearTab=g.slot;
+ const focus=`[data-gear="${id}"]`;
+ if(!gearOwned(g)||gearWorn(id)&&!["charm","aura"].includes(g.slot)){renderEquip();$("equip").querySelector(focus)?.focus({preventScroll:true});return}
+ wearGear(gearWorn(id)?null:id,g.slot);playSfx("reveal");gearChanged(focus)}
+function wearGear(id,slot){const w=S.loot.wear;if(slot==="weapon")w.weapon[S.job]=id;else w[slot]=id}
+function craftGear(id){const g=gearById(id),cost=LOOT.craft[g?.rare];if(!g?.from||gearOwned(g)||S.loot.scraps<cost)return;
+ S.loot.scraps-=cost;S.loot.own.push(id);gearNew.add(id);playSfx("reveal");gearPick=id;gearChanged(`[data-gear="${id}"]`)}
 function setTrialLevel(key,lv){if(!TRIAL.on||!RELICS[key]||![1,2,3].includes(lv))return;
  S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playSfx("reveal");gearChanged();renderRelicPanel()}
 let rolledSeat=null;
@@ -1358,6 +1408,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="座號範圍,"+S.seatMin+","+S.seatMax+"\n已點座號,"+S.used.join("|")+"\n";
  csv+="線索,"+S.clues.map(csvCell).join("|")+"\n";
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
+ csv+="裝備庫,"+csvCell(JSON.stringify(S.loot))+"\n";
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
  csv+="遺物,"+Object.keys(RELICS).map(k=>k+":"+(S.relics&&S.relics[k]?1:0)).join("|")+"\n";
  csv+="遺物覆寫,"+Object.keys(RELICS).map(k=>k+":"+(S.relicOverride&&S.relicOverride[k]===true?1:S.relicOverride&&S.relicOverride[k]===false?0:"")).join("|")+"\n";
@@ -1391,7 +1442,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -1426,6 +1477,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["線索"])c.clues=kv["線索"].join(",").split("|").filter(Boolean);
   if(kv["線索原文"]){try{const clues=JSON.parse(kv["線索原文"][0]);if(Array.isArray(clues))c.clues=clues.map(String)}catch{}}
   if(kv["裝備"])c.equipment=kv["裝備"].join(",").split("|").filter(Boolean).map(x=>{const[a,b,room]=x.split(":");return{slot:a,name:b,room}});
+  if(kv["裝備庫"]){try{c.loot=validLoot(JSON.parse(kv["裝備庫"][0]))}catch{c.loot=freshLoot()}}
   if(kv["Boss結算"]&&kv["Boss結算"][0]){try{c.bossSubmit=JSON.parse(kv["Boss結算"].join(","))}catch(_){c.bossSubmit=null}}
   const parseKvList=(v)=>{const o={};(v||[]).join(",").split("|").filter(Boolean).forEach(x=>{const i=x.indexOf(":");if(i>0)o[x.slice(0,i)]=x.slice(i+1)});return o};
   if(kv["遺物"]){const o=parseKvList(kv["遺物"]);Object.keys(RELICS).forEach(k=>{if(o[k]!==undefined)c.relics[k]=o[k]==="1"})}
@@ -1704,7 +1756,7 @@ const OLD_STAGES={
     atk3:{map:[8,10,11],ms:[90,320,70],events:{release:1,catch:2}}}};
 /* ===== v42 新圖動作資料（以 new.json 為基礎；v43 戰士男女 atk1/2/3.ms 隨武器節奏縮短，更新素材時須保留同步時序） =====
    格式：HERO_NEW_MOTION[角色][action]={n,stature,pivot,grounded,tip,hand,ms|stride,events}；沒有的角色或 action 走舊圖。 */
-const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":7,"stature":300,"ms":[45,40,33,33,50,45,44],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[110,224,0],[79,260,0],[395,191,0],[480,333,0],[396,422,0],[382,349,0],[318,212,0]],"hand":[[223,190],[180,190],[314,249],[365,332],[276,369],[325,333],[205,234]],"events":{"impact":3,"swing":1,"end":4},"file":"assets/hd51/hero-builder-m-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[45,50,33,33,33,33,80],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[83,346,0],[75,346,0],[393,452,0],[409,271,0],[395,191,0],[368,147,0],[89,237,0]],"hand":[[221,334],[212,334],[262,383],[310,316],[314,249],[276,170],[200,190]],"events":{"impact":3,"swing":1,"end":6},"file":"assets/hd51/hero-builder-m-atk2.webp"},"atk3":{"n":8,"stature":300,"ms":[45,60,33,33,70,60,65,65],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1],"tip":[[89,237,0],[56,281,0],[388,147,0],[427,429,0],[470,447,0],[443,444,0],[382,349,0],[318,212,0]],"hand":[[200,190],[176,213],[295,170],[329,381],[348,428],[324,395],[325,333],[205,234]],"events":{"impact":4,"swing":1,"end":4},"file":"assets/hd51/hero-builder-m-atk3.webp"},"quake":{"n":10,"stature":300,"ms":[55,75,80,105,30,25,30,160,130,130],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,0,0,0,1,1,1],"tip":[[318,212,0],[78,346,0],[56,281,0],[79,260,0],[395,147,0],[418,191,0],[429,429,0],[470,447,0],[443,444,0],[382,349,0]],"hand":[[205,234],[215,334],[176,213],[180,190],[301,170],[332,249],[333,381],[348,428],[324,395],[325,333]],"events":{"impact":7,"swing":3,"end":7},"file":"assets/hd51/hero-builder-m-quake.webp","lift":[[0,0],[210,0],[290,66],[345,82],[375,58],[400,0]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":10,"stature":300,"ms":[55,75,80,105,30,25,30,160,130,130],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,0,0,0,1,1,1],"tip":[[191,201,0],[134,336,0],[103,199,0],[103,199,0],[327,160,0],[401,212,0],[430,438,0],[443,439,0],[452,426,0],[406,341,0]],"hand":[[304,243],[182,322],[161,187],[161,187],[295,192],[336,249],[343,395],[348,434],[337,401],[337,319]],"events":{"impact":7,"swing":3,"end":7},"file":"assets/hd51/hero-builder-f-quake.webp","lift":[[0,0],[210,0],[290,66],[345,82],[375,58],[400,0]]},"atk1":{"n":7,"stature":300,"ms":[45,40,33,33,50,45,44],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[145,199,0],[103,199,0],[380,212,0],[430,338,0],[408,402,0],[406,341,0],[191,201,0]],"hand":[[205,187],[161,187],[318,249],[354,331],[336,373],[337,319],[304,243]],"events":{"impact":3,"swing":1,"end":4},"file":"assets/hd51/hero-builder-f-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[45,50,33,33,33,33,80],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[139,336,0],[131,336,0],[389,425,0],[392,285,0],[380,212,0],[301,160,0],[123,199,0]],"hand":[[189,322],[179,322],[310,376],[325,308],[318,249],[272,192],[182,187]],"events":{"impact":3,"swing":1,"end":6},"file":"assets/hd51/hero-builder-f-atk2.webp"},"atk3":{"n":8,"stature":300,"ms":[45,60,33,33,70,60,65,65],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1],"tip":[[123,199,0],[103,199,0],[320,160,0],[428,438,0],[443,439,0],[452,426,0],[406,341,0],[191,201,0]],"hand":[[182,187],[161,187],[289,192],[340,395],[348,434],[337,401],[337,319],[304,243]],"events":{"impact":4,"swing":1,"end":4},"file":"assets/hd51/hero-builder-f-atk3.webp"}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":7,"stature":300,"ms":[33,33,34,34,34,34,38],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[197,318,0],[192,296,0],[401,274,0],[358,394,0],[358,394,0],[257,318,0],[197,318,0]],"hand":[[164,320],[161,296],[362,284],[327,372],[327,372],[224,324],[164,320]],"file":"assets/hd50/hero-mechanic-m-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[34,34,34,34,36,38,40],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[358,394,0],[242,276,0],[347,217,0],[401,274,0],[347,217,0],[347,217,0],[257,318,0]],"hand":[[327,372],[213,290],[321,242],[362,284],[321,242],[321,242],[224,324]],"file":"assets/hd50/hero-mechanic-m-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[33,33,33,62,62,63,62,62,35,35],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[347,217,0],[242,276,0],[170,193,0],null,null,null,null,null,[401,274,0],[257,318,0]],"hand":[[321,242],[213,290],[139,211],[340,249],[336,253],[332,258],[330,260],[337,254],[362,284],[224,324]],"file":"assets/hd50/hero-mechanic-m-atk3.webp","events":{"release":3,"catch":8}}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0],"file":"assets/hd49/hero-mechanic-f-run-v2.webp"},"atk1":{"n":7,"stature":300,"ms":[33,33,34,34,34,34,38],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[197,330,0],[168,304,0],[373,287,0],[358,398,0],[358,398,0],[196,329,0],[197,330,0]],"hand":[[166,331],[140,300],[338,295],[330,380],[330,380],[165,329],[166,331]],"file":"assets/hd50/hero-mechanic-f-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[34,34,34,34,36,38,40],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[358,398,0],[200,274,0],[345,198,0],[373,287,0],[345,198,0],[345,198,0],[196,329,0]],"hand":[[330,380],[174,290],[318,213],[338,295],[318,213],[318,213],[165,329]],"file":"assets/hd50/hero-mechanic-f-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[33,33,33,62,62,63,62,62,35,35],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[345,198,0],[200,274,0],[174,194,0],null,null,null,null,null,[373,287,0],[196,329,0]],"hand":[[318,213],[174,290],[156,226],[331,246],[327,250],[323,255],[321,257],[328,251],[338,295],[165,329]],"file":"assets/hd50/hero-mechanic-f-atk3.webp","events":{"release":3,"catch":8}}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0],"file":"assets/hd50/hero-appraiser-m-run.webp"},"atk1":{"file":"assets/hd57/hero-appraiser-m-atk1.webp","n":10,"stature":300,"ms":[40,40,40,35,45,50,60,50,50,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[286,206,0],[277,207,0],[278,213,0],[375,233,0],[406,243,0],[391,221,0],[364,229,0],[334,235,0],[305,234,0],[294,215,0]],"hand":[[264,284],[261,286],[261,291],[306,285],[317,281],[310,274],[299,286],[284,297],[268,303],[266,291]],"events":{"release":4}},"atk2":{"file":"assets/hd57/hero-appraiser-m-atk2.webp","n":10,"stature":300,"ms":[45,45,45,40,45,55,65,55,55,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[351,229,0],[321,252,0],[315,259,0],[395,237,0],[408,244,0],[390,224,0],[351,221,0],[318,235,0],[300,228,0],[293,214,0]],"hand":[[292,292],[275,315],[270,322],[312,289],[318,280],[307,274],[294,286],[276,301],[267,300],[266,290]],"events":{"release":4}},"atk3":{"file":"assets/hd57/hero-appraiser-m-atk3.webp","n":20,"stature":300,"ms":[50,50,45,42,35,33,55,50,55,55,60,75,75,63,63,63,63,63,63,62],"pivot":[210.0,480,212.9,480,214.4,480,215.0,480,211.3,480,207.6,480,207.0,480,210.2,480,217.6,480,218.6,480,216.9,480,215.0,480,212.9,480,211.3,480,210.1,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"tip":[[330,232,0],[318,195,0],[303,180,0],[295,175,0],[349,192,0],[407,232,0],[413,242,0],[404,238,0],[378,210,0],[356,215,0],[344,229,0],[320,254,0],[302,249,0],[296,248,0],[295,251,0],[295,249,0],[294,241,0],[293,238,0],[294,229,0],[289,211,0]],"hand":[[283,296],[287,275],[285,265],[285,261],[306,267],[325,284],[327,288],[317,282],[301,269],[295,276],[289,296],[274,317],[271,322],[271,324],[272,327],[272,325],[271,318],[270,314],[269,306],[265,288]],"events":{"release":6,"pant":13}}},"appraiser-f":{"run":{"n":32,"stature":273,"stride":185,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1],"file":"assets/hd49/hero-appraiser-f-run.webp"},"atk1":{"file":"assets/hd57/hero-appraiser-f-atk1.webp","n":10,"stature":300,"ms":[40,40,40,35,45,50,60,50,50,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[270,190,0],[259,191,0],[260,194,0],[373,222,0],[399,243,0],[384,217,0],[361,216,0],[326,212,0],[290,203,0],[278,193,0]],"hand":[[270,266],[266,267],[265,270],[310,272],[320,269],[313,261],[305,273],[291,277],[274,276],[272,269]],"events":{"release":4}},"atk2":{"file":"assets/hd57/hero-appraiser-f-atk2.webp","n":10,"stature":300,"ms":[45,45,45,40,45,55,65,55,55,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[345,211,0],[309,222,0],[302,226,0],[387,230,0],[400,243,0],[383,219,0],[345,206,0],[306,208,0],[284,201,0],[277,193,0]],"hand":[[298,276],[282,291],[278,296],[316,275],[321,269],[311,261],[299,272],[281,278],[273,275],[272,268]],"events":{"release":4}},"atk3":{"file":"assets/hd57/hero-appraiser-f-atk3.webp","n":20,"stature":300,"ms":[50,50,45,42,35,33,55,50,55,55,60,75,75,63,63,63,63,63,63,62],"pivot":[210.0,480,212.9,480,214.4,480,215.0,480,211.3,480,207.6,480,207.0,480,210.2,480,217.6,480,218.6,480,216.9,480,215.0,480,212.9,480,211.3,480,210.1,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"tip":[[321,209,0],[306,181,0],[289,170,0],[280,167,0],[343,184,0],[399,231,0],[405,243,0],[397,238,0],[372,206,0],[353,203,0],[335,210,0],[309,223,0],[290,225,0],[283,232,0],[282,237,0],[282,234,0],[281,226,0],[280,222,0],[280,212,0],[273,194,0]],"hand":[[289,277],[288,259],[285,250],[283,247],[307,256],[326,272],[329,276],[320,270],[304,256],[299,263],[294,279],[282,293],[280,300],[281,305],[281,309],[281,307],[280,300],[279,296],[277,288],[272,270]],"events":{"release":6,"pant":13}}}}/*NEW_JSON_END*/;
+const HERO_NEW_MOTION=/*NEW_JSON_BEGIN*/{"builder-m":{"run":{"n":26,"stature":300,"stride":228,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"atk1":{"n":7,"stature":300,"ms":[45,40,33,33,50,45,44],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[110,224,0],[79,260,0],[395,191,0],[480,333,0],[396,422,0],[382,349,0],[318,212,0]],"hand":[[223,190],[180,190],[314,249],[365,332],[276,369],[325,333],[205,234]],"events":{"impact":3,"swing":1,"end":4},"file":"assets/hd65/hero-builder-m-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[45,50,33,33,33,33,80],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[83,346,0],[75,346,0],[393,452,0],[409,271,0],[395,191,0],[368,147,0],[89,237,0]],"hand":[[221,334],[212,334],[262,383],[310,316],[314,249],[276,170],[200,190]],"events":{"impact":3,"swing":1,"end":6},"file":"assets/hd65/hero-builder-m-atk2.webp"},"atk3":{"n":8,"stature":300,"ms":[45,60,33,33,70,60,65,65],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1],"tip":[[89,237,0],[56,281,0],[388,147,0],[427,429,0],[470,447,0],[443,444,0],[382,349,0],[318,212,0]],"hand":[[200,190],[176,213],[295,170],[329,381],[348,428],[324,395],[325,333],[205,234]],"events":{"impact":4,"swing":1,"end":4},"file":"assets/hd65/hero-builder-m-atk3.webp"},"quake":{"n":10,"stature":300,"ms":[55,75,80,105,30,25,30,160,130,130],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,0,0,0,1,1,1],"tip":[[318,212,0],[78,346,0],[56,281,0],[79,260,0],[395,147,0],[418,191,0],[429,429,0],[470,447,0],[443,444,0],[382,349,0]],"hand":[[205,234],[215,334],[176,213],[180,190],[301,170],[332,249],[333,381],[348,428],[324,395],[325,333]],"events":{"impact":7,"swing":3,"end":7},"file":"assets/hd65/hero-builder-m-quake.webp","lift":[[0,0],[210,0],[290,66],[345,82],[375,58],[400,0]]}},"builder-f":{"run":{"n":24,"stature":300,"stride":174,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,0,0,0]},"quake":{"n":10,"stature":300,"ms":[55,75,80,105,30,25,30,160,130,130],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,0,0,0,1,1,1],"tip":[[191,201,0],[134,336,0],[103,199,0],[103,199,0],[327,160,0],[401,212,0],[430,438,0],[443,439,0],[452,426,0],[406,341,0]],"hand":[[304,243],[182,322],[161,187],[161,187],[295,192],[336,249],[343,395],[348,434],[337,401],[337,319]],"events":{"impact":7,"swing":3,"end":7},"file":"assets/hd65/hero-builder-f-quake.webp","lift":[[0,0],[210,0],[290,66],[345,82],[375,58],[400,0]]},"atk1":{"n":7,"stature":300,"ms":[45,40,33,33,50,45,44],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[145,199,0],[103,199,0],[380,212,0],[430,338,0],[408,402,0],[406,341,0],[191,201,0]],"hand":[[205,187],[161,187],[318,249],[354,331],[336,373],[337,319],[304,243]],"events":{"impact":3,"swing":1,"end":4},"file":"assets/hd65/hero-builder-f-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[45,50,33,33,33,33,80],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1],"tip":[[139,336,0],[131,336,0],[389,425,0],[392,285,0],[380,212,0],[301,160,0],[123,199,0]],"hand":[[189,322],[179,322],[310,376],[325,308],[318,249],[272,192],[182,187]],"events":{"impact":3,"swing":1,"end":6},"file":"assets/hd65/hero-builder-f-atk2.webp"},"atk3":{"n":8,"stature":300,"ms":[45,60,33,33,70,60,65,65],"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1],"tip":[[123,199,0],[103,199,0],[320,160,0],[428,438,0],[443,439,0],[452,426,0],[406,341,0],[191,201,0]],"hand":[[182,187],[161,187],[289,192],[340,395],[348,434],[337,401],[337,319],[304,243]],"events":{"impact":4,"swing":1,"end":4},"file":"assets/hd65/hero-builder-f-atk3.webp"}},"mechanic-m":{"run":{"n":30,"stature":300,"stride":218,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1]},"atk1":{"n":7,"stature":300,"ms":[33,33,34,34,34,34,38],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[197,318,0],[192,296,0],[401,274,0],[358,394,0],[358,394,0],[257,318,0],[197,318,0]],"hand":[[164,320],[161,296],[362,284],[327,372],[327,372],[224,324],[164,320]],"file":"assets/hd65/hero-mechanic-m-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[34,34,34,34,36,38,40],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[358,394,0],[242,276,0],[347,217,0],[401,274,0],[347,217,0],[347,217,0],[257,318,0]],"hand":[[327,372],[213,290],[321,242],[362,284],[321,242],[321,242],[224,324]],"file":"assets/hd65/hero-mechanic-m-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[33,33,33,62,62,63,62,62,35,35],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[347,217,0],[242,276,0],[170,193,0],null,null,null,null,null,[401,274,0],[257,318,0]],"hand":[[321,242],[213,290],[139,211],[340,249],[336,253],[332,258],[330,260],[337,254],[362,284],[224,324]],"file":"assets/hd65/hero-mechanic-m-atk3.webp","events":{"release":3,"catch":8}}},"mechanic-f":{"run":{"n":30,"stature":300,"stride":304,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0],"file":"assets/hd65/hero-mechanic-f-run.webp"},"atk1":{"n":7,"stature":300,"ms":[33,33,34,34,34,34,38],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[197,330,0],[168,304,0],[373,287,0],[358,398,0],[358,398,0],[196,329,0],[197,330,0]],"hand":[[166,331],[140,300],[338,295],[330,380],[330,380],[165,329],[166,331]],"file":"assets/hd65/hero-mechanic-f-atk1.webp"},"atk2":{"n":7,"stature":300,"ms":[34,34,34,34,36,38,40],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1],"tip":[[358,398,0],[200,274,0],[345,198,0],[373,287,0],[345,198,0],[345,198,0],[196,329,0]],"hand":[[330,380],[174,290],[318,213],[338,295],[318,213],[318,213],[165,329]],"file":"assets/hd65/hero-mechanic-f-atk2.webp"},"atk3":{"n":10,"stature":300,"ms":[33,33,33,62,62,63,62,62,35,35],"pivot":[210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480,210,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[345,198,0],[200,274,0],[174,194,0],null,null,null,null,null,[373,287,0],[196,329,0]],"hand":[[318,213],[174,290],[156,226],[331,246],[327,250],[323,255],[321,257],[328,251],[338,295],[165,329]],"file":"assets/hd65/hero-mechanic-f-atk3.webp","events":{"release":3,"catch":8}}},"appraiser-m":{"run":{"n":20,"stature":300,"stride":168,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,0,0],"file":"assets/hd65/hero-appraiser-m-run.webp"},"atk1":{"file":"assets/hd65/hero-appraiser-m-atk1.webp","n":10,"stature":300,"ms":[40,40,40,35,45,50,60,50,50,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[286,206,0],[277,207,0],[278,213,0],[375,233,0],[406,243,0],[391,221,0],[364,229,0],[334,235,0],[305,234,0],[294,215,0]],"hand":[[264,284],[261,286],[261,291],[306,285],[317,281],[310,274],[299,286],[284,297],[268,303],[266,291]],"events":{"release":4}},"atk2":{"file":"assets/hd65/hero-appraiser-m-atk2.webp","n":10,"stature":300,"ms":[45,45,45,40,45,55,65,55,55,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[351,229,0],[321,252,0],[315,259,0],[395,237,0],[408,244,0],[390,224,0],[351,221,0],[318,235,0],[300,228,0],[293,214,0]],"hand":[[292,292],[275,315],[270,322],[312,289],[318,280],[307,274],[294,286],[276,301],[267,300],[266,290]],"events":{"release":4}},"atk3":{"file":"assets/hd65/hero-appraiser-m-atk3.webp","n":20,"stature":300,"ms":[50,50,45,42,35,33,55,50,55,55,60,75,75,63,63,63,63,63,63,62],"pivot":[210.0,480,212.9,480,214.4,480,215.0,480,211.3,480,207.6,480,207.0,480,210.2,480,217.6,480,218.6,480,216.9,480,215.0,480,212.9,480,211.3,480,210.1,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"tip":[[330,232,0],[318,195,0],[303,180,0],[295,175,0],[349,192,0],[407,232,0],[413,242,0],[404,238,0],[378,210,0],[356,215,0],[344,229,0],[320,254,0],[302,249,0],[296,248,0],[295,251,0],[295,249,0],[294,241,0],[293,238,0],[294,229,0],[289,211,0]],"hand":[[283,296],[287,275],[285,265],[285,261],[306,267],[325,284],[327,288],[317,282],[301,269],[295,276],[289,296],[274,317],[271,322],[271,324],[272,327],[272,325],[271,318],[270,314],[269,306],[265,288]],"events":{"release":6,"pant":13}}},"appraiser-f":{"run":{"n":32,"stature":273,"stride":185,"pivot":[256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480,256,480],"grounded":[1,1,1,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,0,0,0,0,0,1,1],"file":"assets/hd65/hero-appraiser-f-run.webp"},"atk1":{"file":"assets/hd65/hero-appraiser-f-atk1.webp","n":10,"stature":300,"ms":[40,40,40,35,45,50,60,50,50,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[270,190,0],[259,191,0],[260,194,0],[373,222,0],[399,243,0],[384,217,0],[361,216,0],[326,212,0],[290,203,0],[278,193,0]],"hand":[[270,266],[266,267],[265,270],[310,272],[320,269],[313,261],[305,273],[291,277],[274,276],[272,269]],"events":{"release":4}},"atk2":{"file":"assets/hd65/hero-appraiser-f-atk2.webp","n":10,"stature":300,"ms":[45,45,45,40,45,55,65,55,55,50],"pivot":[210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1],"tip":[[345,211,0],[309,222,0],[302,226,0],[387,230,0],[400,243,0],[383,219,0],[345,206,0],[306,208,0],[284,201,0],[277,193,0]],"hand":[[298,276],[282,291],[278,296],[316,275],[321,269],[311,261],[299,272],[281,278],[273,275],[272,268]],"events":{"release":4}},"atk3":{"file":"assets/hd65/hero-appraiser-f-atk3.webp","n":20,"stature":300,"ms":[50,50,45,42,35,33,55,50,55,55,60,75,75,63,63,63,63,63,63,62],"pivot":[210.0,480,212.9,480,214.4,480,215.0,480,211.3,480,207.6,480,207.0,480,210.2,480,217.6,480,218.6,480,216.9,480,215.0,480,212.9,480,211.3,480,210.1,480,210.0,480,210.0,480,210.0,480,210.0,480,210.0,480],"grounded":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"tip":[[321,209,0],[306,181,0],[289,170,0],[280,167,0],[343,184,0],[399,231,0],[405,243,0],[397,238,0],[372,206,0],[353,203,0],[335,210,0],[309,223,0],[290,225,0],[283,232,0],[282,237,0],[282,234,0],[281,226,0],[280,222,0],[280,212,0],[273,194,0]],"hand":[[289,277],[288,259],[285,250],[283,247],[307,256],[326,272],[329,276],[320,270],[304,256],[299,263],[294,279],[282,293],[280,300],[281,305],[281,309],[281,307],[280,300],[279,296],[277,288],[272,270]],"events":{"release":6,"pant":13}}}}/*NEW_JSON_END*/;
 const HERO_MOTION=(()=>{
   const out={};
   for(const art of Object.keys(HERO_POSES)){
@@ -1828,9 +1880,10 @@ function startExplore(force){
   }else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
-    if(!force&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();
+    if(!force&&!heroChanged()&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();
       if(battleScene?.mode==="explore")battleScene.tutMsg()} /* 沿用現有場景，沒有載入 */
-    else phaserGame.scene.start("Explore",data);
+    else{const c=$("battleCountdown");if(c)c.textContent=""; /* 從獎勵戰直接換角色回長廊，倒數不殘留 */
+      phaserGame.scene.start("Explore",data)}
   }
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多石像鬼＋Boss 守衛），結束回探索 */
@@ -2747,6 +2800,14 @@ const FxUtil={
  hitstopMs(crit,kill,boss){return boss?90:kill?90:crit?80:60} /* v14 頓幀60-90ms */
 };
 
+/* 衣服換色：同一時間只有主角使用，換裝時改 cloth */
+const HeroClothPipeline = typeof Phaser === "undefined" ? null : class extends Phaser.Renderer.WebGL.Pipelines.SinglePipeline {
+  constructor(game){super({game,fragShader:CLOTH_FRAG});this.cloth=null}
+  onBind(){
+    super.onBind?.();const c=this.cloth;
+    this.set4f("uCloth",...(c?c.slice(0,4):[0,0,0,0]));this.set2f("uTone",...(c?c.slice(4):[1,1]));
+  }
+};
 const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
   constructor() { super("Explore"); }
   init(data) {
@@ -2769,7 +2830,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const loadOld=action=>{
       if(action==="run"){loadStrip("walk","hd20");return}
       if(action!=="quake")loadStrip("attack","hd20");
-      if(this.cfg.jobKey==="builder")loadStrip("attack2","hd23");
+      loadStrip("attack2","hd23"); /* 舊 12 幀只在新圖用不了時才載 */
     };
     /* 新圖要載完才能驗證；404 走 loaderror、HTTP 200 損毀 WebP 走 onProcessError（不觸發 loaderror/filecomplete），
        兩者都在 fileProcessComplete 結束載入之前補排舊圖，讓同一輪 loader 完成退回。 */
@@ -2803,22 +2864,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg("door-lit", "assets/hd27/door-lit.webp");
     loadImg("door-boss", "assets/hd27/door-boss.webp");
     /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
-    loadImg(sheet, "assets/" + heroArtDir(sheet,"idle") + "/" + sheet + "-idle.webp");
-    loadStrip("hurt",heroArtDir(sheet,"hurt")); /* v20 同人多幀 */
+    loadImg(sheet, HERO_DIR + sheet + "-idle.webp");
+    loadStrip("hurt","hd65"); /* v20 同人多幀 */
     /* v23 hd23：跳躍6幀/攻擊12幀/變身8幀（缺圖走 fallback，不覆蓋 hd23） */
-    loadStrip("jump",heroArtDir(sheet,"jump"));
-    if(this.cfg.jobKey!=="builder")loadStrip("attack2","hd23"); /* 盜賊瞬殺、法師星落與聚氣仍用舊 12 幀 */
+    loadStrip("jump","hd65");
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);
     if(GUARD_ASSETS[sheet])loadImg(sheet+"-guard",GUARD_ASSETS[sheet]);
     if(HAMMER_ASSETS[sheet])loadImg("fx-hammer-"+sheet.slice(-1),HAMMER_ASSETS[sheet].file); /* v51 揮鎚殘影用的鎚頭（缺檔只少殘影） */
-    loadImg("fx-wrench","assets/hd50/wrench.webp"); /* v42 飛行扳手真圖（缺檔退回手繪版） */
+    for(const g of GEAR)if(g.job===this.cfg.jobKey)loadImg(weaponTexture(g.id,sheet),HERO_DIR+weaponTexture(g.id,sheet)+".webp");
+    for(const g of GEAR)if(g.from)loadImg("i-"+g.id,gearIcon(g)); /* 掉在地上的裝備 */
     /* v42 新動作圖：只載選定角色、且 HERO_MOTION 已填 new 資料的 action（格狀 512×512） */
     for(const [action,entry] of Object.entries(HERO_MOTION[sheet.slice(5)]||{})){
       const key="hero42-"+sheet.slice(5)+"-"+action;
       if(entry.new&&!this.textures.exists(key)){
         pending.set(key,action);
-        this.load.spritesheet(key,entry.new.file||"assets/hd42/hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
-      }else if(!this.hasNewMotion(action))loadOld(action);
+        this.load.spritesheet(key,entry.new.file||HERO_DIR+"hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
+      }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
     ["wolf","bat","mist"].forEach((form,i)=>{
       if(!this.textures.exists("form-"+form+"-sheet"))
@@ -2877,6 +2938,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const sheet=this.cfg.sheet,own="hero42-"+sheet.slice(5)+"-";
     const stale=new Set(this.textures.getTextureKeys().filter(k=>
       /^hero(42)?-/.test(k)&&k!==sheet&&!k.startsWith(sheet+"-")&&!k.startsWith(own)));
+    for(const k of this.textures.getTextureKeys())if(k.startsWith("w-")&&!k.startsWith("w-"+this.cfg.jobKey+"-"))stale.add(k);
+    /* 法杖換色的法球、晶石、爆光也是鑑定師專用 */
+    if(this.cfg.jobKey!=="appraiser")for(const k of this.textures.getTextureKeys())if(/^fx-(orb|shard|magic-hit)-w-/.test(k))stale.add(k);
     if(!stale.size)return;
     /* anims.entries 是一般物件，不是 Map */
     for(const anim of Object.values(this.anims.anims?.entries||{}))
@@ -3074,7 +3138,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const ev=d.events||{};
       for(const name of Object.keys(ev))if(!idx(ev[name]))return false;
       if(action==="quake")return idx(ev.impact);
-      const stage=this.weapon?.().stages?.[Number(action.slice(3))-1];
+      const stage=WEAPONS[this.cfg.jobKey].stages[Number(action.slice(3))-1];
       if(stage?.boomerang)return idx(ev.release)&&idx(ev.catch)&&ev.release<ev.catch&&!!d.hand&&d.hand.some(p=>p);
       if(stage?.proj)return !!d.tip[this.motionFrameAt(d,stage.startup)];
       return true;
@@ -3088,13 +3152,31 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!entry)continue;
       const key="hero42-"+art+"-"+action;
       if(entry.new&&this.validNewMotion(key,entry.new,action)){
-        this.motion[action]={...entry.new,key,isNew:true,frame:i=>i};
+        this.motion[action]=this.paceMotion(action,{...entry.new,key,isNew:true,frame:i=>i});
         this.heroPoses[key]=[entry.new.stature,entry.new.pivot];
       }else if(entry.old){
         const strip=entry.old.strip==="walk"?sheet+"-walk-sheet":this.heroAttack2Sheet;
-        if(strip&&this.textures.exists(strip))this.motion[action]={...entry.old,key:strip,isNew:false,frame:i=>entry.old.map[i]};
+        if(strip&&this.textures.exists(strip))this.motion[action]=this.paceMotion(action,{...entry.old,key:strip,isNew:false,frame:i=>entry.old.map[i]});
       }
     }
+    if(this.arm.tune?.fx==="cleave")this.cleaveMotion();
+  }
+  /* 武器的節奏直接改每格毫秒：圖、判定、拖影、聲音都讀同一份，不會對不上 */
+  paceMotion(action,m){
+    const k=this.arm.tune?.pace?.[Number(action.slice(3))-1]||1;
+    if(m.ms)m.starts=undefined;
+    if(m.ms&&action.startsWith("atk")&&k!==1)m.ms=m.ms.map(v=>v*k);
+    return m;
+  }
+  /* 斬切扳第三下：第一下的揮擊接第二下的回斬，兩段原有動作連成一招 */
+  cleaveMotion(){
+    const {atk1:a,atk2:b}=this.motion,lead=this.arm.weapon.stages[2].lead;
+    if(!a?.isNew||!b?.isNew)return;
+    let cut=0;for(let t=0;cut<a.n&&t<lead;cut++)t+=a.ms[cut];
+    const ms=a.ms.slice(0,cut);ms[cut-1]-=ms.reduce((n,v)=>n+v,0)-lead;
+    const join=(k,w=1)=>[...a[k].slice(0,cut*w),...b[k]],list=[...Array.from({length:cut},(_,i)=>[a,i]),...Array.from({length:b.n},(_,i)=>[b,i])];
+    this.motion.atk3={key:a.key,sheets:list.map(([m])=>m.key),isNew:true,frame:i=>list[i][1],n:list.length,stature:300,
+      statures:list.map(([m,i])=>m.statures?.[i]??m.stature),pivot:join("pivot",2),grounded:join("grounded"),tip:join("tip"),hand:a.hand&&b.hand&&join("hand"),ms:[...ms,...b.ms],events:{}};
   }
   motionAnim(key,sheet,rate,repeat){
     if(!this.anims.exists(key)&&this.textures.exists(sheet)){
@@ -3111,12 +3193,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.bossFight=null;
     this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
+    this.setArm();
     const poses=HERO_POSES[sheet.slice(5)]||{};
     this.heroPoses={[sheet]:poses.idle};
     /* 先驗新圖：新圖齊全的舊版 sheet 不建，省下整張畫布與 GL 貼圖 */
     const fresh=actions=>actions.every(a=>this.hasNewMotion(a));
-    const unused={walk:fresh(["run"]),attack:fresh(["atk1","atk2","atk3"]),
-      attack2:this.cfg.jobKey==="builder"&&fresh(["atk1","atk2","atk3","quake"])};
+    const strikes=["atk1","atk2","atk3",...(this.cfg.jobKey==="builder"?["quake"]:[])];
+    const unused={walk:fresh(["run"]),attack:fresh(["atk1","atk2","atk3"]),attack2:fresh(strikes)};
     Object.entries(HERO_ANIM_FRAMES[this.cfg.jobKey]||HERO_ANIM_FRAMES.builder).forEach(([action,frames])=>{
       if(unused[action]){this.dropTexture(sheet+"-"+action+"-strip");return}
       const key=action==="walk"
@@ -3318,6 +3401,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setOrigin(.5,1).setCollideWorldBounds(true);
     this.heroVisual=this.add.sprite(this.hero.x,this.hero.y,sheet,0).setDepth(10);
     this.heroVisualFrame=null;
+    this.buildDress();
     this.heroAttackLean=null;
     this.heroLean=0;this.landSquashUntil=0;
     this.atkPoseUntil=0;this.hurtUntil=0;
@@ -3622,7 +3706,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         .setOrigin(.5).setDepth(16).setVisible(false);
       if(kd.fly){m.body.setAllowGravity(false);m.body.checkCollision.down=false;}
       const maxhp=practice?25:kd.hp;
-      m.setData({ hp: maxhp, maxhp, practice, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
+      m.setData({ hp: maxhp, maxhp, practice, kind, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       m.setVisible(!S.calmMode);msh.setVisible(!S.calmMode);
@@ -3744,15 +3828,28 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     S.posX=Math.round(this.hero.x);save();
     if(door.id==="boss"){playSfx("door");showBoss()}else openRoom(door.id);
   }
-  weapon(){return this.cfg.stats.weapon||WEAPONS.builder}
+  weapon(){return this.arm?.weapon||this.cfg.stats.weapon||WEAPONS.builder}
+  /* 目前拿的武器：g＝裝備資料、tune＝效果與數值、weapon＝調整後的三段普攻 */
+  setArm(){
+    const g=gearById(wornId("weapon",this.cfg.jobKey))||gearById("w-"+this.cfg.jobKey+"-0"),tune=WEAPON_TUNE[g.id]||null;
+    this.arm={g,tune,fx:tune?.fx||"",weapon:tuneWeapon(WEAPONS[this.cfg.jobKey],tune)};
+  }
   /* v64 穿脫裝備立即生效：血量照原本的比例換算，不會因此倒下或回滿 */
   applyGear(){
-    const rate=this.maxhp?this.hp/this.maxhp:1;
+    const rate=this.maxhp?this.hp/this.maxhp:1,old=this.arm.g.id;
+    this.setArm();
+    if(this.arm.g.id!==old){ /* 換武器：手上的招式先收掉，動作節奏換成新武器的 */
+      this.clearClassActions();this.clearAttacks();this.clearQuake();this.empower=null;
+      this.atkPoseUntil=0;this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;
+      this.buildMotion();this.heroVisualFrame=null;this.restoreHeroIdle();
+    }
     this.gear=gearMods();this.maxhp=Math.round(this.cfg.stats.hp*this.gear.hp);
     if(!this.dead)this.hp=Math.max(1,Math.round(this.maxhp*rate));
+    this.dressHero();this.syncHeroVisual();
     this.drawHud();this.updateCooldownUI(); /* 魔法鍵上的耗魔跟著換 */
   }
-  spellCost(){return Math.round(MAGIC[this.cfg.jobKey].cost*this.gear.cost)}
+  spellCost(){return Math.round((this.arm.tune?.magicCost||MAGIC[this.cfg.jobKey].cost)*this.gear.cost)}
+  spellCd(){return this.arm.tune?.magicCd||MAGIC[this.cfg.jobKey].cd}
   moveAxis(){
     const keys=(KeyInput.isDown("right")?1:0)-(KeyInput.isDown("left")?1:0);
     return keys||BattleInput.axisX;
@@ -4229,6 +4326,96 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const shift=face*this.heroVisualShift*v.scaleX;
     v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt)+this.takeoffLag(time));
     this.applyAirSpin(time);
+    this.syncDress(time);
+  }
+  /* ===== v65 紙娃娃：武器是獨立的一層，跟著每一格的握點；衣服換色；靴子、光靈、光環各有光 ===== */
+  buildDress(){
+    const sheet=this.cfg.sheet,art=sheet.slice(5),A=WEAPON_ANCHORS[art]||{};
+    this.weaponMap=new Map([[sheet,A.idle],[sheet+"-hurt-sheet",A.hurt],[this.heroJumpSheet,A.jump],[this.heroCharge,A.charge],[this.heroGuard,A.guard],
+      ...["run","atk1","atk2","atk3","quake"].map(k=>["hero42-"+art+"-"+k,A[k]])].filter(([k,v])=>k&&v));
+    const front=WEAPON_FRONT[art]||[],keys={guard:this.heroGuard,run:"hero42-"+art+"-run"};
+    this.weaponFront=front===true?new Set(this.weaponMap.keys()):new Set(front.map(k=>keys[k]));
+    this.heroWeapon=this.add.image(0,0,"__WHITE").setVisible(false).setDepth(9.9);
+    if(!this.textures.exists("dress-glow"))this.textures.addCanvas("dress-glow",fbCanvas(1,64,64,x=>{
+      const g=x.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.18,"rgba(255,255,255,.85)");g.addColorStop(.42,"rgba(255,255,255,.28)");g.addColorStop(1,"rgba(255,255,255,0)");
+      x.fillStyle=g;x.fillRect(0,0,64,64)}));
+    if(!this.textures.exists("dress-ring"))this.textures.addCanvas("dress-ring",fbCanvas(1,192,64,x=>{
+      const oval=(rx,ry,w,a)=>{x.strokeStyle="rgba(255,255,255,"+a+")";x.lineWidth=w;x.beginPath();x.ellipse(96,32,rx,ry,0,0,7);x.stroke()};
+      const g=x.createRadialGradient(96,96,20,96,96,92);x.save();x.scale(1,1/3);g.addColorStop(0,"rgba(255,255,255,.34)");g.addColorStop(1,"rgba(255,255,255,0)");x.fillStyle=g;x.fillRect(0,0,192,192);x.restore();
+      oval(86,24,7,.16);oval(86,24,2.4,.95);oval(68,19,1.4,.8);
+      for(let i=0;i<12;i++){const a=i*Math.PI/6;x.fillStyle="rgba(255,255,255,.95)";x.beginPath();x.ellipse(96+Math.cos(a)*77,32+Math.sin(a)*21.5,3.4,1.7,0,0,7);x.fill()}}));
+    const add=Phaser.BlendModes.ADD,glow=(key,depth)=>this.add.image(0,0,key).setDepth(depth).setBlendMode(add).setVisible(false);
+    this.gearSceneInit();
+    this.dress={ring:glow("dress-ring",8.4),orb:glow("dress-glow",9.6),core:glow("dress-glow",9.7),step:0};
+    this.dressHero();
+  }
+  /* 手拿的扳手中間要露出手套：把握把那一小段挖掉，丟出去時仍用完整的圖 */
+  gripTexture(key){
+    if(this.cfg.jobKey!=="mechanic"||!this.textures.exists(key))return key;
+    const grip=key+"-grip";
+    if(!this.textures.exists(grip)){
+      const c=document.createElement("canvas");c.width=c.height=192;const x=c.getContext("2d");
+      x.drawImage(this.textures.get(key).getSourceImage(),0,0);x.clearRect(83,0,26,192);
+      this.textures.addCanvas(grip,c);
+    }
+    return grip;
+  }
+  /* 換裝：武器圖、衣服顏色、光的顏色 */
+  dressHero(){
+    if(!this.heroWeapon)return;
+    const job=this.cfg.jobKey,key=weaponTexture(this.arm.g.id,this.cfg.sheet),base=weaponTexture("w-"+job+"-0",this.cfg.sheet);
+    const use=this.textures.exists(key)?key:base;
+    this.weaponKey=this.textures.exists(use)?use:null;
+    if(this.weaponKey)this.heroWeapon.setTexture(this.gripTexture(this.weaponKey));
+    const dye=gearById(wornId("outfit"))?.dye,pipes=this.renderer?.pipelines,band=CLOTH_HUE[job];
+    if(pipes?.add){
+      if(!pipes.has("HeroCloth")){try{pipes.add("HeroCloth",new HeroClothPipeline(this.game))}catch(e){console.warn("換色著色器無法使用",e)}}
+      const p=pipes.has("HeroCloth")&&pipes.get("HeroCloth");
+      if(p)p.cloth=dye?[...band,dye[0],1,dye[1],dye[2]]:null;
+    }
+    this.syncCloth();
+    const tone=slot=>gearById(wornId(slot))?.tone;
+    this.dress.boots=tone("boots");this.dress.charm=tone("charm");this.dress.aura=tone("aura");
+    this.toneMagic();
+    if(this.dress.charm)this.dress.orb.setTint(this.dress.charm);
+    if(this.dress.aura)this.dress.ring.setTint(this.dress.aura);
+  }
+  /* 換色只用在人形：狼、蝙蝠、霧維持自己的顏色 */
+  syncCloth(){
+    const pipes=this.renderer?.pipelines,p=pipes?.has?.("HeroCloth")&&pipes.get("HeroCloth");
+    if(p&&p.cloth&&this.form==="人")this.heroVisual.setPipeline("HeroCloth");
+    else if(pipes)this.heroVisual.resetPipeline();
+  }
+  syncDress(time){
+    const w=this.heroWeapon,v=this.heroVisual,d=this.dress;
+    if(!w||!d)return;
+    const human=this.form==="人",a=human&&this.weaponKey&&this.weaponMap.get(v.texture.key)?.[Number(v.frame.name)||0];
+    w.setVisible(!!a&&v.visible);
+    if(a){
+      const f=v.flipX?-1:1,dx=(a[0]-v.displayOriginX)*v.scaleX*f,dy=(a[1]-v.displayOriginY)*v.scaleY,c=Math.cos(v.rotation),s=Math.sin(v.rotation);
+      w.setPosition(v.x+dx*c-dy*s,v.y+dx*s+dy*c).setFlipX(f<0).setScale(WEAPON_SCALE*(this.arm.tune?.size||1))
+        .setRotation(v.rotation+f*Phaser.Math.DegToRad(a[2])).setAlpha(v.alpha).setDepth(this.weaponFront.has(v.texture.key)?10.1:9.9);
+      if(v.isTinted)w.setTint(v.tintTopLeft);else w.clearTint();
+    }
+    const h=this.hero,show=human&&!this.dead,still=this.fxReduced;
+    d.ring.setVisible(show&&!!d.aura);
+    if(show&&d.aura)d.ring.setPosition(h.x,h.y+1).setAlpha(.62+(still?0:.16*Math.sin(time/420))).setScale(.62+(still?0:.02*Math.sin(time/420)),.6);
+    d.orb.setVisible(show&&!!d.charm);d.core.setVisible(show&&!!d.charm);
+    if(show&&d.charm){
+      const goal=h.x-this.face*46,gone=d.ox===undefined||Math.abs(goal-d.ox)>220; /* 慢半拍跟在身後 */
+      d.ox=gone?goal:d.ox+(goal-d.ox)*.14;d.oy=gone?h.y-136:d.oy+(h.y-136-d.oy)*.2;
+      const y=d.oy+(still?0:7*Math.sin(time/380)),k=still?1:1+.1*Math.sin(time/170);
+      d.orb.setPosition(d.ox,y).setScale(.92*k);d.core.setPosition(d.ox,y).setScale(.3*k);
+    }
+  }
+  /* 靴子：跑動時腳邊留下一點光 */
+  bootsTrail(time){
+    const d=this.dress,b=this.hero.body;
+    if(!d?.boots||this.form!=="人"||this.fxReduced||Math.abs(b.velocity.x)<60||time-d.step<46)return;
+    d.step=time;
+    this.fxParticle({x:this.hero.x-this.face*Phaser.Math.Between(4,26),y:b.bottom-Phaser.Math.Between(2,20),vx:-this.face*46,vy:-14,grav:-30,ttl:430,
+      frame:3,tint:d.boots,scale:1.5,alpha:.85,shrink:1.6,depth:9.5});
   }
   playHeroPose(key,rate=1){
     const v=this.heroVisual;
@@ -4246,6 +4433,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(v.texture.key!==key||String(v.frame.name)!==String(frame)||v.anims.isPlaying)v.stop().setTexture(key,frame);
     v.anims.timeScale=1;
   }
+  setMotionFrame(motion,i){this.setHeroFrame(motion.sheets?motion.sheets[i]:motion.key,motion.frame(i))}
   resetHeroLean(){
     if(this.heroAttackLean)this.heroAttackLean.stop();
     this.heroAttackLean=null;
@@ -4268,6 +4456,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     v.stop().clearTint().setAlpha(form==="霧"?.8:1);
     if(this.formGlow&&v.postFX)v.postFX.remove(this.formGlow);
     this.formGlow=null;
+    this.syncCloth();
     if(form==="人")this.restoreHeroIdle();
     else{
       this.playFormAnim();
@@ -4364,7 +4553,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const skill=CLASS_SKILLS[this.cfg.jobKey], spell=MAGIC[this.cfg.jobKey], now=this.time.now;
     applySkillIcons(this.cfg.jobKey);
     this.updateActionButton("tDash",skill.name,0,1,0,skill.hold?"按住":"");
-    this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,spell.cd,this.spellCost());
+    this.updateActionButton("tMagic",spell.name,this.magicReadyAt-now,this.spellCd(),this.spellCost());
     const el=$("tAtk");if(!el)return;
     const w=this.weapon(),cd=this.form==="人"?w.cd:(w.formCd||w.cd);
     const chaining=this.comboCanContinue(now);
@@ -4571,7 +4760,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       .setPosition(v.x+(pos?pos.x-this.hero.x:0),v.y+(pos?pos.y-this.hero.y:0)).setDepth(9).setVisible(true).setActive(true)
       .setOrigin(v.originX,v.originY).setFlipX(v.flipX).setScale(v.scaleX,v.scaleY)
       .setRotation(v.rotation).setAlpha(g.alpha0)
-      .setBlendMode(Phaser.BlendModes.ADD).setTint(tint??this.fxJob().ghost); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
+      .setBlendMode(Phaser.BlendModes.ADD).setTint(tint??this.fxJob().ghost);
+    const w=this.heroWeapon,on=!!w?.visible;
+    if(on){
+      g.arm??=this.add.image(0,0,w.texture.key).setBlendMode(Phaser.BlendModes.ADD);
+      g.arm.setTexture(w.texture.key).setPosition(w.x+(pos?pos.x-this.hero.x:0),w.y+(pos?pos.y-this.hero.y:0)).setDepth(9)
+        .setFlipX(w.flipX).setScale(w.scaleX,w.scaleY).setRotation(w.rotation).setAlpha(g.alpha0).setTint(tint??this.fxJob().ghost);
+    }
+    g.arm?.setVisible(on); /* v15 殘影不用tintFill死色塊，multiply保留細節 */
   }
   fxAttack(hit,shape){
     if(shape.kind==="star"){this.drawStarImpact(hit,shape);return}
@@ -4579,15 +4775,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const {kind,x,rx,ry,face}=shape,y=shape.y,reduced=this.fxReduced;
     const g=hit.fx??=this.add.graphics().setDepth(12);
     const shards=kind==="orb3"?3:kind==="orb2"?2:1;
+    const skin=this.magicSkin||"",glow=this.tone(0,0x7a35e0),pale=this.tone(1,0xd9b0ff);
     if(!hit.orb&&this.textures.exists("fx-orb")&&this.textures.exists("fx-shard")){
-      hit.orb=[this.add.image(x,y,"fx-orb").setDepth(12.1).setBlendMode(Phaser.BlendModes.ADD),
-        ...Array.from({length:shards},()=>this.add.image(x,y,"fx-shard").setDepth(12.2))];
+      hit.orb=[this.add.image(x,y,"fx-orb"+skin).setDepth(12.1).setBlendMode(Phaser.BlendModes.ADD),
+        ...Array.from({length:shards},()=>this.add.image(x,y,"fx-shard"+skin).setDepth(12.2))];
       g.once("destroy",()=>hit.orb.forEach(o=>o.destroy()));
     }
     g.clear().setPosition(x,y);
     if(hit.target?.body?.enable){ /* 被追蹤的目標身上轉著一圈細光弧，看得出法球鎖定誰 */
       const c=hit.target.body.center,r=Math.min(58,Math.max(hit.target.body.width,hit.target.body.height)*.62),spin=reduced?0:this.time.now*.006;
-      g.lineStyle(2,0xd9b0ff,.6);
+      g.lineStyle(2,pale,.6);
       for(let i=0;i<3;i++)g.beginPath().arc(c.x-x,c.y-y,r,spin+i*2.094,spin+i*2.094+1.1).strokePath();
     }
     const path=hit.orbPath??=[];
@@ -4595,7 +4792,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!reduced)for(let i=path.length-1;i>0;i--){
       const a=path[i],b=path[i-1],k=1-i/path.length,w=ry*.85*k;
       const len=Math.hypot(b.x-a.x,b.y-a.y)||1,nx=-(b.y-a.y)/len,ny=(b.x-a.x)/len,w0=ry*.85*Math.max(0,k-1/path.length);
-      for(const [wide,color,alpha] of [[1,0x7a35e0,.34],[.45,0xd9b0ff,.55]])
+      for(const [wide,color,alpha] of [[1,glow,.34],[.45,pale,.55]])
         g.fillStyle(color,alpha*k).fillPoints([{x:a.x-x+nx*w0*wide,y:a.y-y+ny*w0*wide},{x:b.x-x+nx*w*wide,y:b.y-y+ny*w*wide},
           {x:b.x-x-nx*w*wide,y:b.y-y-ny*w*wide},{x:a.x-x-nx*w0*wide,y:a.y-y-ny*w0*wide}],true);
     }
@@ -4614,12 +4811,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     if(!reduced&&this.time.now-(hit.dustAt||0)>28){
       hit.dustAt=this.time.now;
-      this.fxBurst(x-face*rx*.6,y,{n:shards,dir:face>0?Math.PI:0,spread:1.4,speed:[20,90],grav:60,colors:[0xd9b0ff,0x9a5cff,0xffe9c2],ttl:[180,360],scale:.8});
+      this.fxBurst(x-face*rx*.6,y,{n:shards,dir:face>0?Math.PI:0,spread:1.4,speed:[20,90],grav:60,colors:[pale,this.tone(0,0x9a5cff),0xffe9c2],ttl:[180,360],scale:.8});
     }
   }
   /* v62 追蹤：前方射程內、轉得過去的最近一個敵人或咒卷；背後、牆後、射程外的與赤焰（要跳起來打）不追。 */
   orbTarget(hit,x,y,rx){
-    const {face}=hit;let best=null,near=Infinity;
+    const {face}=hit,ORB_TURN=this.orbTurn();let best=null,near=Infinity;
     for(const m of this.foes()){
       if(!m?.body?.enable||m.urgent||hit.hitSet.has(m)||m.getData("dead"))continue;
       const {left,right}=m.body,edge=face>0?left:right,far=face>0?right:left,gap=(edge-x)*face-rx;
@@ -4633,8 +4830,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return best;
   }
   /* 法球從杖尖朝目標走直線（目標移動就跟著修正）；沒有目標就維持高度水平飛。判定與畫面用同一條路。 */
+  orbTurn(){return this.arm.tune?.turn??ORB_TURN}
   steerOrb(hit,shape){
-    const fly=hit.fly??={x:shape.x,y:shape.y,slope:null},dx=Math.abs(shape.x-fly.x);
+    const fly=hit.fly??={x:shape.x,y:shape.y,slope:null},dx=Math.abs(shape.x-fly.x),ORB_TURN=this.orbTurn();
+    if(ORB_TURN<1&&hit.tipLift!==undefined){ /* 不太會轉彎的杖：先從杖尖降到胸口高度，再直直飛出去 */
+      const left=hit.profile.start+110-Math.abs(fly.x-hit.originX),low=hit.originY-hit.profile.lift;
+      if(left>0){fly.y+=Phaser.Math.Clamp((low-fly.y)*Math.min(1,dx/left),-dx,dx);fly.x=shape.x;fly.slope=0;hit.target=null;return {...shape,y:fly.y}}
+    }
     const target=hit.target=this.orbTarget(hit,fly.x,fly.y,shape.rx);
     let want=0,aim=null;
     if(target){
@@ -4654,12 +4856,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const size=[140,162,232][stage]||140,reduced=this.fxReduced;
     if(from&&!reduced){ /* 最後一小段路補成光痕，近身或掉幀時也看得到法球飛過去 */
       const g=this.add.graphics().setDepth(12),dx=x-from.x,dy=y-from.y,len=Math.hypot(dx,dy)||1,w=[9,11,16][stage];
-      for(const [k,c,a] of [[1,0x8a45f0,.6],[.45,0xf0dcff,.95]])
+      for(const [k,c,a] of [[1,this.tone(0,0x8a45f0),.6],[.45,this.tone(1,0xf0dcff),.95]])
         g.fillStyle(c,a).fillPoints([{x:from.x,y:from.y},{x:x-dy/len*w*k,y:y+dx/len*w*k},{x:x+dy/len*w*k,y:y-dx/len*w*k}],true);
       this.tweens.add({targets:g,alpha:0,duration:130,onComplete:()=>g.destroy()});
     }
     if(this.textures.exists("fx-magic-hit")){
-      const sp=this.fxOneShot("fx-magic-hit",x,y,{display:size,depth:14,life:420,alpha:reduced?.6:stage===2?.84:1,flip:face<0});
+      const sp=this.fxOneShot("fx-magic-hit"+(this.magicSkin||""),x,y,{display:size,depth:14,life:420,alpha:reduced?.6:stage===2?.84:1,flip:face<0});
       if(!reduced){const k=sp.scaleX;sp.setScale(k*.72);this.tweens.add({targets:sp,scaleX:k*1.12,scaleY:k*1.12,duration:210,ease:"Cubic.Out"})}
     }else this.fxSpark(x,y,size/118,0xc79bff,.9);
     if(reduced)return;
@@ -4667,11 +4869,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const ring=this.add.graphics().setDepth(13).setPosition(x,y).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.addCounter({from:0,to:1,duration:[210,230,330][stage],onUpdate:tw=>{
       const p=tw.getValue(),e=1-(1-p)**3,r=size*(.12+.34*e),q=(1-p)**1.5;
-      ring.clear().lineStyle(2+[12,14,22][stage]*q,0x8f4dff,.6*q).strokeEllipse(0,0,r*1.8,r*1.9);
-      ring.lineStyle(1+[4,5,8][stage]*q,0xe6ccff,.8*q).strokeEllipse(0,0,r*1.8,r*1.9);
+      ring.clear().lineStyle(2+[12,14,22][stage]*q,this.tone(0,0x8f4dff),.6*q).strokeEllipse(0,0,r*1.8,r*1.9);
+      ring.lineStyle(1+[4,5,8][stage]*q,this.tone(1,0xe6ccff),.8*q).strokeEllipse(0,0,r*1.8,r*1.9);
     },onComplete:()=>ring.destroy()});
     this.fxBurst(x,y,{n:[12,15,26][stage],dir:face>0?0:Math.PI,spread:2.3,speed:[130,[380,420,560][stage]],grav:520,
-      colors:[0xffffff,0xd9b0ff,0x9a5cff,0xffe2a0],ttl:[260,560],scale:1.25,shrink:1});
+      colors:[0xffffff,this.tone(1,0xd9b0ff),this.tone(0,0x9a5cff),0xffe2a0],ttl:[260,560],scale:1.25,shrink:1});
   }
   fxSpark(x,y,scale,tint,alpha){ /* 接觸後的命中星爆 */
     if(this.textures.exists("fx-hit-hd")){
@@ -4765,7 +4967,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         .setAlpha(p.fade?p.alpha0*Math.max(0,1-p.life/p.ttl):p.alpha0);});
     this.fxGhosts.forEach(g=>{if(!g.active)return;
       const k=(time-g.born)/g.ttl;
-      if(k>=1){g.active=false;g.spr.setVisible(false);return}
+      if(k>=1){g.active=false;g.spr.setVisible(false);g.arm?.setVisible(false);return}
+      g.arm?.setAlpha(g.alpha0*(1-k));
       g.spr.setAlpha(g.alpha0*(1-k))
         .setScale(g.spr.scaleX*1.003,g.spr.scaleY*1.003);});
     /* 手動狼形跑起來時，殘影和一鍵狼衝相同 */
@@ -4776,6 +4979,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.wolfRun.x=this.hero.x;this.wolfRun.y=this.hero.y;this.wolfRun.trailAt=time;
     }else this.wolfRun=null;
     this.wolfEchoes(delta);
+    this.bootsTrail(time);
     this.fxAmbient(time);
     /* 信使飛彈的尾焰：咒卷紫、赤焰紅 */
     if(time-this.fxLastTrail>52){
@@ -5062,9 +5266,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   hurtFlash(obj,ms,restoreTint,magic){ /* v15 受擊暖金：multiply tint(藍通道70%)保留細節+暖金glow提亮，不用fill死白 */
     if(!obj||!obj.active)return;
-    obj.setTint(magic?0xcf9dff:0xffd9a3); /* 法術染紫晶光 */
+    obj.setTint(magic?this.tone(1,0xcf9dff):0xffd9a3); /* 法術染紫晶光 */
     let glow=null;
-    try{if(obj.postFX)glow=obj.postFX.addGlow(magic?0xa85cff:0xffb84d,magic?2.4:.55,0,false,.12,10)}catch(e){}
+    try{if(obj.postFX)glow=obj.postFX.addGlow(magic?this.tone(0,0xa85cff):0xffb84d,magic?2.4:.55,0,false,.12,10)}catch(e){}
     this.time.delayedCall(ms||120,()=>{ if(!obj.active)return;
       if(restoreTint)restoreTint();
       else if(!obj.getData||!obj.getData("dead"))obj.clearTint();
@@ -5128,7 +5332,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboStage=stage;this.comboQueued=false;this.atkBufferUntil=0;
     this.comboStageStart=now;this.comboStageEnd=now+tm.dur;
     this.comboCancelAt=now+tm.cancelAt;this.comboGraceUntil=this.comboStageEnd+tm.grace;
-    this.comboRestUntil=st.rest?this.comboStageEnd+st.rest*this.gear.rest:0;this.comboRestFrom=now;
+    this.comboRestUntil=st.rest&&!(this.empower?.kind==="phantom"&&now<this.empower.until)?this.comboStageEnd+st.rest*this.gear.rest:0;this.comboRestFrom=now;
     this.lastAtk=now;this.tutAdvance(2);playSfx("attack",{job:this.cfg.jobKey,stage});
     this.atkSeq++;
     /* 取消接下一段前，先把前一段補掃到命中窗尾端或現在（長幀不漏判），再讓它結束，兩段不重疊 */
@@ -5140,14 +5344,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return false});
     this.face=direction;
     if(st.boomerang)this.startBoomerang(st,motion,now);
-    else if(st.ring)this.heroPath.length=0,this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
+    else if(st.hits){ /* 斬切扳第三段：一口氣兩下 */
+      this.heroPath.length=0;const seq=this.atkSeq;
+      for(const [at,span] of st.hits)this.attacks.push(this.makeMeleeHit(stage,st,{...tm,hitStart:at,hitEnd:at+span},motion,now));
+      this.time.delayedCall(st.lead,()=>{if(this.atkSeq===seq&&this.comboStage===2)playSfx("attack",{job:this.cfg.jobKey,stage:1})});
+    }else if(st.ring)this.heroPath.length=0,this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
     else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
       originY:this.hero.body.center.y,face:this.face,range:st.range,dmgMul:tm.dmgMul,knock:st.knock,
       profile:st.shape,projectile:st.proj,motion,job:this.cfg.jobKey,launchFoot:this.hero.y,
       startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd});
+    if(this.arm.fx==="double"){const a=this.attacks.at(-1);this.attacks.push({...a,hitSet:new Set(),hitStart:a.hitStart+90,hitEnd:a.hitEnd+90})}
     this.atkPoseFace=this.face;this.comboStrikeShown=false;
     this.atkPoseToken=(this.atkPoseToken||0)+1;
-    if(motion)this.setHeroFrame(motion.key,motion.frame(0));
+    if(motion)this.setMotionFrame(motion,0);
     else if(this.heroAttack2Sheet)this.setHeroFrame(this.heroAttack2Sheet,tm.frameStart);
     else if(!this.playHeroAnim("attack",Math.max(.75,430/st.dur)))this.restoreHeroIdle();
     this.atkPoseUntil=this.comboStageEnd;
@@ -5170,7 +5379,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const stage=this.comboStage,w=this.weapon(),st=w.stages[stage];
     const motion=this.motion?.["atk"+(stage+1)];
     if(motion){
-      this.setHeroFrame(motion.key,motion.frame(this.motionFrameAt(motion,time-this.comboStageStart)));
+      this.setMotionFrame(motion,this.motionFrameAt(motion,time-this.comboStageStart));
       return;
     }
     if(!this.heroAttack2Sheet)return;
@@ -5248,7 +5457,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.mana<cost){this.showDashHint("魔力不足，"+spell.name+"需要 "+cost+" MP","magic");return}
     if(this.dash)this.endHold(); /* 按住鐵壁／聚氣時可直接接魔法 */
     this.mana-=cost;
-    this.magicReadyAt=now+spell.cd;
+    this.magicReadyAt=now+this.spellCd();
     /* 地裂的統一動作時鐘：鎚頭觸地（release）後整個動作凍結 freeze ms（姿勢、判定、裂痕都不前進），之後才收招 */
     const freeze=spell.freeze&&!this.fxReduced?spell.freeze:0;
     let startup=spell.startup,recover=spell.recover;
@@ -5333,7 +5542,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x=b.center.x,y=b.bottom;
     const [left,right]=this.quakeSurface(x,y);
     const clamp=px=>Math.max(left,Math.min(right,px));
-    const rear=clamp(x-face*80),front=clamp(x+face*300);
+    const rear=clamp(x-face*80),front=clamp(x+face*(this.arm.tune?.quake||300));
     const qm=this.motion?.quake,qt=qm&&this.motionTip(qm,qm.events?.impact??0,x,y,face,0);
     const reachDx=qt?Phaser.Math.Clamp((qt.x-x)*face,30,140):this.cfg.sheet.endsWith("-m")?68:57;
     const impact=clamp(x+face*reachDx);
@@ -5497,6 +5706,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hero.setVelocityX(0);
     this.syncHeroBody();
     this.invulnUntil=Math.max(this.invulnUntil,now+320);
+    if(this.arm.fx==="phantom")this.empowerUp("phantom");
     this.fxGhost(.38,260);
   }
   /* 瞬殺命中：扳手重擊的感覺——小範圍橘金金屬火花＋兩道短促銀灰鈍擊痕；沒有長直刀光、沒有封閉圓圈、沒有青白色 */
@@ -5774,6 +5984,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.attacks.length=0;
     this.starCastFx?.clear();this.starCastFront?.clear();this.clearChargeFx();
     this.attackSample=null;this.heroPath.length=0;
+    this.meteors?.forEach(t=>this.dropMeteor(t));if(this.meteors)this.meteors.length=0;
     this.clearBoomerang();this.endLunge();
     if(this.trail){this.trail.pts.length=0;this.trail.g.clear();this.trail.heads?.forEach(h=>h.setVisible(false))} /* 死亡後 update 不再重畫，當場清掉 */
   }
@@ -6152,29 +6363,32 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     };
     if(builder){
       /* v51 重鎚：整顆鎚頭寬的掄動殘影。兩側柔、中間實，沒有任何細亮邊（細亮邊看起來像刀光）；再疊上同一把鎚的鎚頭 */
-      band(0,i=>width(i)*.58,0x6e4a2c,.26,1);
-      band(0,i=>width(i)*.44,0x9c6a36,.30,1);
-      band(0,i=>width(i)*.29,0xc8924a,.34,1);
-      band(0,i=>width(i)*.15,0xe8c07a,.36,1);
+      const own=this.arm.g.tone,mix=k=>{const c=Phaser.Display.Color.Interpolate.ColorWithColor(...own.map(v=>Phaser.Display.Color.IntegerToColor(v)),3,k);return Phaser.Display.Color.GetColor(c.r,c.g,c.b)};
+      const hue=own?[0,1,2,3].map(mix):[0x6e4a2c,0x9c6a36,0xc8924a,0xe8c07a];
+      band(0,i=>width(i)*.58,hue[0],.26,1);
+      band(0,i=>width(i)*.44,hue[1],.30,1);
+      band(0,i=>width(i)*.29,hue[2],.34,1);
+      band(0,i=>width(i)*.15,hue[3],.36,1);
       this.drawHammerHeads(tr,pts,u,arc);
     }else{
       /* v49 扳手：短而利落的冷銀金屬殘影 */
-      band(0,i=>width(i)*.46,0x94a8b4,.36,1);
-      band(0,i=>width(i)*.19,0xe0ecf2,.62,.85);
+      band(0,i=>width(i)*.46,this.tone(0,0x94a8b4),.36,1);
+      band(0,i=>width(i)*.19,this.tone(1,0xe0ecf2),.62,.85);
     }
   }
   /* v51 沿弧線留下幾顆漸淡的鎚頭（減少動態效果時不畫），一眼看得出是鐵鎚掄過去，不是刀光。 */
   drawHammerHeads(tr,pts,u,arc){
-    const spec=HAMMER_ASSETS[this.cfg.sheet],key="fx-hammer-"+this.cfg.sheet.slice(-1);
+    const spec=HAMMER_ASSETS[this.cfg.sheet],own=!!this.arm.g.tone&&this.weaponKey,key=own||"fx-hammer-"+this.cfg.sheet.slice(-1); /* 換了鎚子，殘影也是同一把 */
     if(!spec||this.fxReduced||!this.textures.exists(key))return;
     const total=arc.at(-1),k=FORM_BODY["人"].display/300;
     if(total<90)return;
-    tr.heads??=Array.from({length:4},()=>this.add.image(0,0,key).setDepth(9).setOrigin(spec.tipX/128,.5).setScale(k).setVisible(false));
+    if(tr.headKey!==key){tr.heads?.forEach(h=>h.destroy());tr.heads=null;tr.headKey=key}
+    tr.heads??=Array.from({length:4},()=>this.add.image(0,0,key).setDepth(9).setOrigin(own?.5:spec.tipX/128,.5).setScale(own?WEAPON_SCALE*(this.arm.tune.size||1):k).setVisible(false));
     tr.heads.forEach((img,i)=>{
       const want=total*(.17+i*.19),j=arc.findIndex(a=>a>=want);
       if(j<0)return;
       const p=pts[j],dx=p.x-p.ox,dy=p.y-p.oy,d=Math.hypot(dx,dy)||1;
-      const x=p.x+dx/d*spec.inset,y=p.y+dy/d*spec.inset; /* 鎚頭中心在帶子上，尖端朝外 */
+      const inset=own?0:spec.inset,x=p.x+dx/d*inset,y=p.y+dy/d*inset; /* 鎚頭中心在帶子上，尖端朝外 */
       if(p.stopX!==undefined&&(p.stopX-x)*p.face<20)return; /* 連鎚頭半寬都不越過柵欄與橋中線 */
       img.setPosition(x,y).setRotation(Math.atan2(dy,dx)).setAlpha((.8-i*.14)*Math.max(0,1-u[j])).setVisible(true);
     });
@@ -6249,7 +6463,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* 命中的手感：只在打到敵人時停格與震動（揮空不停格）；減少動態效果時全部省略。 */
   meleeFeel(impact,stage,killed,crit){
     if(this.fxReduced)return;
-    const w=WEAPONS[this.cfg.jobKey]?.stages[stage];
+    const w=this.weapon().stages[stage];
     const stop=impact==="throw"?0:impact==="throwBack"?35:(w?.stop||0);
     const magic=this.magicBlast?killed?35:crit?25:0:0;
     if(stop||killed&&impact!=="throw")this.fxHitstop(Math.max(stop,killed?60:0)+magic);
@@ -6298,7 +6512,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   clearBoomerang(){
     const bm=this.boomerang;
     if(!bm)return;
-    bm.fx?.destroy();bm.img?.destroy();
+    bm.fx?.destroy();bm.img?.destroy();bm.twin?.destroy();
     this.boomerang=null;
   }
   boomHand(bm,dt,hero){
@@ -6321,6 +6535,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     return {x:clampX(x),y};
   }
+  /* 雙飛齒輪扳的第二把：走上方的弧線，出手與接住時和第一把會合 */
+  boomArc(bm,tau){const {release,catch:end}=bm.st;return 74*Math.sin(Math.PI*Phaser.Math.Clamp((tau-bm.startedAt-release)/(end-release),0,1))}
   updateBoomerang(time){
     const bm=this.boomerang;
     if(!bm)return;
@@ -6355,14 +6571,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       for(const part of [bm.out,bm.back]){
         const seg=pts.filter(q=>part===bm.back?q.tau-bm.startedAt>st.turn:q.tau-bm.startedAt<=st.turn);
         if(!seg.length)continue;
-        this.hitAttackTargets(part,target=>{
+        this.hitAttackTargets(part,target=>[0,...(this.arm.fx==="twin"?[1]:[])].some(lane=>{
           const rect=bodies.get(target);
           if(!rect)return false;
           const past=prev.bodies.get(target)||rect;
           for(let i=0;i<seg.length;i++){
             const f=span>0?Phaser.Math.Clamp((seg[i].tau-t0)/span,0,1):1;
             const box={left:lerp(past.left,rect.left,f),right:lerp(past.right,rect.right,f),top:lerp(past.top,rect.top,f),bottom:lerp(past.bottom,rect.bottom,f)};
-            const a=i?seg[i-1].pos:seg[0].pos,c=seg[i].pos,m=Math.max(1,Math.ceil(Math.hypot(c.x-a.x,c.y-a.y)/10));
+            const at=q=>lane?{x:q.pos.x,y:q.pos.y-this.boomArc(bm,q.tau)}:q.pos;
+            const a=at(seg[i?i-1:0]),c=at(seg[i]),m=Math.max(1,Math.ceil(Math.hypot(c.x-a.x,c.y-a.y)/10));
             for(let k=0;k<=m;k++){
               const x=lerp(a.x,c.x,k/m),y=lerp(a.y,c.y,k/m);
               const px=Phaser.Math.Clamp(x,box.left,box.right),py=Phaser.Math.Clamp(y,box.top,box.bottom);
@@ -6370,7 +6587,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             }
           }
           return false;
-        });
+        }));
       }
       bm.pos=pts.at(-1).pos;
       bm.spin=(tEnd-tRel)*Math.PI*2*3/1000; /* 1080°/s */
@@ -6388,20 +6605,27 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const g=bm.fx??=this.add.graphics().setDepth(12);
     g.clear();
     const {x,y}=bm.pos,a=bm.spin,c=Math.cos(a),s=Math.sin(a);
-    const real=this.textures.exists("fx-wrench")&&this.textures.get("fx-wrench").key!=="__MISSING";
+    const real=!!this.weaponKey;
     const half=real?31:30;
-    if(!this.fxReduced){
+    const lanes=this.arm.fx==="twin"?[[y,a],[y-this.boomArc(bm,Math.min(time,bm.startedAt+bm.st.catch)),-a]]:[[y,a]];
+    if(this.arm.fx==="chain"){ /* 鎖鏈：手到扳手之間一節一節的鍊環 */
+      const h=this.boomHand(bm,time-bm.startedAt,bm.sample.hero),d=Math.hypot(x-h.x,y-h.y),n=Math.floor(d/13),r=Math.atan2(y-h.y,x-h.x);
+      for(let i=1;i<n;i++){const t=i/n,px=h.x+(x-h.x)*t,py=h.y+(y-h.y)*t+Math.sin(Math.PI*t)*10,w=i%2?6:2.4;
+        g.lineStyle(2.4,i%2?this.tone(1):this.tone(0),1).strokePoints(Array.from({length:9},(_,k)=>{const q=k*Math.PI/4,u=Math.cos(q)*7,v=Math.sin(q)*w*.6;return {x:px+u*Math.cos(r)-v*Math.sin(r),y:py+u*Math.sin(r)+v*Math.cos(r)}}),false)}
+    }
+    if(!this.fxReduced)for(const [y,a] of lanes){
       /* 兩道短弧殘影，跟著兩端開口、各約 60°，由濃到淡 */
       for(const end of [0,Math.PI]){
         for(let k=0;k<6;k++){
           const a0=a+end-k*Math.PI/18,a1=a+end-(k+1)*Math.PI/18;
-          g.lineStyle(3,0xb8c2c8,.35*(1-k/6)).lineBetween(x+Math.cos(a0)*half,y+Math.sin(a0)*half,x+Math.cos(a1)*half,y+Math.sin(a1)*half);
+          g.lineStyle(3,this.tone(1,0xb8c2c8),.35*(1-k/6)).lineBetween(x+Math.cos(a0)*half,y+Math.sin(a0)*half,x+Math.cos(a1)*half,y+Math.sin(a1)*half);
         }
       }
     }
     if(real){
-      const sp=bm.img??=this.add.image(x,y,"fx-wrench").setDepth(12.5);
-      sp.setPosition(x,y).setRotation(a).setDisplaySize(36,36*54/318);
+      const sp=bm.img??=this.add.image(x,y,this.weaponKey).setDepth(12.5).setScale(WEAPON_SCALE);
+      sp.setPosition(x,y).setRotation(a);
+      if(lanes[1])(bm.twin??=this.add.image(x,y,this.weaponKey).setDepth(12.4).setScale(WEAPON_SCALE)).setPosition(x,lanes[1][0]).setRotation(lanes[1][1]);
       return;
     }
     const P=pts=>pts.map(([px,py])=>({x:x+px*c-py*s,y:y+px*s+py*c}));
@@ -6464,7 +6688,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           if(hit.projectile){
             playSfx("cast",{stage:hit.stage});
             const at=weaponAttackShape(hit,hit.hitStart);
-            if(this.textures.exists("fx-magic-hit"))this.fxOneShot("fx-magic-hit",at.x,at.y,{display:[52,60,88][hit.stage],depth:12.4,life:110,alpha:.75});
+            if(this.textures.exists("fx-magic-hit"))this.fxOneShot("fx-magic-hit"+(this.magicSkin||""),at.x,at.y,{display:[52,60,88][hit.stage],depth:12.4,life:110,alpha:.75});
           }
         }
         this.setAttackBarrier(hit);
@@ -6521,7 +6745,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
       if(time<=hit.hitEnd)return true;
       if(hit.projectile&&hit.fx&&!this.fxReduced) /* 飛到射程盡頭：散成光屑 */
-        this.fxBurst(hit.fly.x,hit.fly.y,{n:7,dir:hit.face>0?0:Math.PI,spread:2.6,speed:[20,110],grav:20,colors:[0xd9b0ff,0x9a5cff,0xffe9c2],ttl:[180,380]});
+        this.fxBurst(hit.fly.x,hit.fly.y,{n:7,dir:hit.face>0?0:Math.PI,spread:2.6,speed:[20,110],grav:20,colors:[this.tone(1,0xd9b0ff),this.tone(0,0x9a5cff),0xffe9c2],ttl:[180,380]});
       hit.fx?.destroy();
       return false;
     });
@@ -6538,7 +6762,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!first||(box[edge]-first.box[edge])*face<0)first={m,box};
     }
     if(!first){this.hitAttackTargets(hit,reaches);return false}
-    const {box}=first,w=box.right-box.left,radius=WEAPONS.appraiser.stages[hit.stage].blast;
+    if(this.arm.fx==="pierce")return this.pierceOrb(hit,reaches,bodies);
+    const {box}=first,w=box.right-box.left,radius=this.weapon().stages[hit.stage].blast;
     /* 爆點在目標靠近法師的那一側、身體裡面一點；貼身時不跑到法師背後 */
     let x=box[edge]+face*Math.min(30,w*.45);
     if((x-hit.originX)*face<10)x=hit.originX+face*10;
@@ -6548,7 +6773,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const b=bodies.get(target);if(!b||target.isBossLetter)return false;
       if(hit.stopX!==undefined&&(b[edge]-hit.stopX)*face>=0)return false;
       const dx=Math.max(b.left-x,0,x-b.right),dy=Math.max(b.top-y,0,y-b.bottom),ahead=((b.left+b.right)/2-x)*face>-w/2;
-      return ahead&&Math.hypot(dx,dy*1.25)<=radius;
+      return radius>0&&ahead&&Math.hypot(dx,dy*1.25)<=radius;
     };
     this.fxMagicHit(x,y,face,hit.stage,(x-from.x)*face>0?from:null);
     if(hit.stage===2&&first.m!==this.boss&&!first.m.getData("fly"))this.fxDust(x,box.bottom+2,1.6,.6); /* 塵土揚在怪物腳下 */
@@ -6558,8 +6783,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     hit.fx?.destroy();
     return true;
   }
+  /* 貫星雷棱杖：不爆炸，由近到遠一隻一隻貫穿，每多穿一隻更痛 */
+  pierceOrb(hit,reaches,bodies){
+    const {face}=hit,base=hit.baseMul??=hit.dmgMul,edge=face>0?"left":"right";
+    const line=this.foes().filter(m=>bodies.has(m)&&!m.isBossLetter&&m.body.enable&&!hit.hitSet.has(m)&&reaches(m)).sort((a,b)=>(bodies.get(a)[edge]-bodies.get(b)[edge])*face);
+    this.magicBlast=hit;
+    try{for(const m of line){
+      const b=bodies.get(m);hit.dmgMul=base*(1+.1*(hit.pierced||0));hit.pierced=(hit.pierced||0)+1;
+      this.fxMagicHit((b.left+b.right)/2,this.orbAimY(hit.fly.y,b),face,hit.stage===2?1:0,null);
+      this.hitAttackTargets(hit,t=>t===m);
+    }}finally{this.magicBlast=null}
+    this.hitAttackTargets(hit,t=>(t.isBossLetter||!t.body)&&reaches(t));
+    return false;
+  }
   hitAttackTargets(hit,touches){
-    const st=this.cfg.stats,G=this.gear,critRate=st.crit+G.crit,critMul=(st.critMul||2)+G.critMul,power=G.atk*(hit.spell?G.magic:1);
+    const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15:0),
+      critMul=(st.critMul||2)+G.critMul,power=G.atk*(hit.spell?G.magic:1);
     this.gearShield=Math.max(G.shield,hit.spell?G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */
     for(const target of this.foes()){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
@@ -6570,21 +6809,21 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         /* 回力鏢去程與回程共用同一次暴擊／傷害骰：去程拿一半、回程拿其餘。 */
         let roll=hit.shared.get(target);
         if(!roll){
-          const c=Math.random()<critRate;
-          roll={crit:c,total:Math.max(2,Math.round(st.atk*power*hit.dmgMul*(c?critMul:1)*(.8+Math.random()*.5)))};
+          const c=critOf(target);
+          roll={crit:c,total:Math.max(2,Math.round(st.atk*power*arm.mul*hit.dmgMul*(c?critMul:1)*(.8+Math.random()*.5)))};
           hit.shared.set(target,roll);
         }
         crit=roll.crit;
         const first=Math.max(1,Math.floor(roll.total/2));
         dmg=hit.part===0?first:Math.max(1,roll.total-first);
       }else{
-        crit=Math.random()<critRate;
-        dmg=Math.max(1,Math.round(st.atk*power*hit.dmgMul*(crit?critMul:1)*(.8+Math.random()*.5)));
+        crit=critOf(target);
+        dmg=Math.max(1,Math.round(st.atk*power*arm.mul*hit.dmgMul*(crit?critMul:1)*(.8+Math.random()*.5)));
       }
       if(this.time.now<(this.knowledgeBuffUntil||0))dmg=Math.max(1,Math.round(dmg*1.25));
       const kd=hit.quake?(Math.sign(target.x-hit.originX)||hit.face):hit.face;
       const impact=hit.impact||(hit.quake?"quake":null);
-      this.meleeStage=hit.stage;
+      this.meleeStage=hit.stage;landed.push(target);
       if(target===this.boss)this.damageBoss(dmg,kd,crit,impact);
       else this.damageMob(target,dmg,kd,crit,hit.stage,hit.knock,impact);
       if(hit.quake&&target!==this.boss&&target.body.enable){
@@ -6595,7 +6834,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       }
     }
-    this.gearShield=1;
+    this.gearShield=1;this.hitCap=null;
+    if(landed.length&&arm.fx)this.armEffect(hit,landed,arm);
     this.candles.forEach(cd=>{
       if(!cd.active||!cd.getData("on")||hit.hitSet.has(cd)||!touches(cd))return;
       hit.hitSet.add(cd);
@@ -6644,14 +6884,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         colors:builderHit?[0xffd76a,0xc9a227,0x69d98a,0x2e8a5a]:undefined});
       if(crit)this.fxRing(m.x,m.y-14,0xffb84d,1.15);
     }
-    if(melee||this.magicBlast)this.meleeFeel(impact,this.meleeStage||0,killed,crit);
+    if(impact==="proc");
+    else if(melee||this.magicBlast)this.meleeFeel(impact,this.meleeStage||0,killed,crit);
     else if(impact!=="quake"){
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,false));
       this.fxShake(killed?150:100,killed?.0034:crit?.003:.0022);
     }
     this.floatText(m.x,m.y-96,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
-      crit?"#ffb84d":"#ffe27a",crit?36:24);
-    this.hurtFlash(m,this.magicBlast?170:120,null,this.hitSource(impact)==="magic");playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
+      crit?"#ffb84d":impact==="proc"?"#bfe8ff":"#ffe27a",crit?36:impact==="proc"?19:24);
+    if(impact==="proc"){if(killed)playSfx("hit",{light:true})}
+    else this.hurtFlash(m,this.magicBlast?170:120,null,this.hitSource(impact)==="magic"),playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
     if(killed){
       m.setData("dead",true);this.kills++;m.recoil?.stop();
       if(m.getData("practice")&&this.tutorial){
@@ -6665,8 +6907,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.play(m.getData("pre")+"-die",true);
       this.tweens.add({targets:m,alpha:0,angle:face*24,y:m.y+10,duration:700,ease:"Quad.In"});
       this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
+      if(!m.getData("practice")){
+        this.dropLoot(m.x,m.y,{kind:m.getData("kind")});
+        if(this.mode==="explore")this.respawns.push({kind:m.getData("kind"),home:m.getData("home"),at:this.time.now+LOOT.respawn});
+      }
       this.drawHud();
-    }else{
+    }else if(impact!=="proc"){
       m.play(m.getData("pre")+"-hurt",true);
       m.setData("lockUntil",this.time.now+200);
       if(this.magicBlast&&!this.fxReduced){ /* 被炸得往後仰，再站回來 */
@@ -6695,14 +6941,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         colors:[0xf3d27a,0xfff4d6,0xc9a0ff,0xe5484d]});
       this.fxRing(this.boss.x,this.boss.y-8,crit?0xffb84d:0xc9a0ff,crit?1.6:1.25);
     }
-    if(melee||this.magicBlast)this.meleeFeel(impact,this.meleeStage||0,killed,crit);
+    if(impact==="proc");
+    else if(melee||this.magicBlast)this.meleeFeel(impact,this.meleeStage||0,killed,crit);
     else if(impact!=="quake"){
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,true));
       this.fxShake(killed?260:120,killed?.004:.003);
     }
     this.floatText(this.boss.x,this.boss.y-110,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
-      crit?"#ffb84d":"#ffe27a",crit?38:26);
-    this.hurtFlash(this.boss,120,null,this.hitSource(impact)==="magic");playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
+      crit?"#ffb84d":"#ffe27a",crit?38:impact==="proc"?20:26);
+    if(impact!=="proc"||killed){
+      this.hurtFlash(this.boss,120,null,this.hitSource(impact)==="magic");playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0})}
     if(killed){
       this.boss.setData("dead",true);this.boss.body.enable=false;this.bossDown=true;this.kills++;
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
@@ -6710,8 +6958,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.tweens.killTweensOf(this.boss);
       setMsg("迷途信使被擊退了！（正式封印還是要靠全班問答喔）");
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
+      this.dropLoot(this.boss.x,this.boss.y,{kind:"boss",force:true,min:2,legend:.35}); /* 獎勵戰守衛必掉稀有以上 */
       this.drawHud();
-    }else{
+    }else if(impact!=="proc"){
       if(impact!=="quake"&&impact!=="throw"){
         this.boss.setPosition(this.boss.x+face*7,this.boss.y); /* v31 不用body.reset免漂移 */
         this.boss.body.setDragX(800);this.boss.setVelocityX(face*105);
@@ -6763,12 +7012,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(this.dash.guardAt===undefined||now-this.dash.guardAt>140){
         playSfx("hit",{light:true,guard:true});
         this.fxSpark(this.hero.x+this.face*30,this.hero.body.center.y-8,.85,0xffd76a,.5);
+        if(this.arm.fx==="counter")this.empowerUp("counter");
       }
       this.dash.guardAt=now;
       return;
     }
-    if(now<this.invulnUntil)return;
-    dmg=Math.max(1,Math.round(dmg*this.gear.taken));
+    if(now<this.invulnUntil){
+      if(this.arm.fx==="phantom"&&this.dash&&!this.dash.hold)this.empowerUp("phantom"); /* 爆衝閃過攻擊 */
+      return;
+    }
+    dmg=Math.max(1,Math.round(dmg*this.gear.taken*(this.arm.fx==="meteor"&&this.dash?.hold==="charge"?.7:1)));
     if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
       this.fxSpark(this.hero.x,this.hero.body.center.y,.9);
@@ -6998,7 +7251,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.form==="人"&&time<this.atkPoseUntil)this.updateHeroAttackFrame(time);
     this.drawEffort(time);
     this.updateAttacks(time);
-    this.updateBoomerang(time);this.drawTrail(time);
+    this.updateBoomerang(time);this.drawTrail(time);this.gearUpdate(time);
     if(this.comboStage>=0&&time>this.comboGraceUntil&&time>this.comboStageEnd){
       this.comboStage=-1;this.comboQueued=false;}
     if(!this.autoForm)this.wolfRamCheck(time);
@@ -7112,13 +7365,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
         const showWarn=time<(m.getData("telegraphUntil")||0);
         if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-20)}}
+      const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
+      if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
+      else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}
       if (time < m.getData("lockUntil")) return;
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
       if (m.getData("practice") && adx < 150) {
         m.setVelocityX(dx>0?-34:34); m.setFlipX(dx<0); m.play(m.getData("pre")+"-walk", true);
       } else if (adx < 78 && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
         m.setVelocityX(0); m.setFlipX(dx > 0);
-        if (time - m.getData("lastAtk") > 900) {
+        if (time - m.getData("lastAtk") > 900/slow) {
           /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
           const atkDelay=m.getData("pre")==="gargoyle"?210:320;
           m.setData("lastAtk", time);
@@ -7139,13 +7395,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       } else if (adx < 340) {
         const dir = Math.sign(dx) || 1;
-        m.setVelocityX(dir * 98); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
+        m.setVelocityX(dir * 98 * slow); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       } else {
         let dir = m.getData("dir");
         if (m.x < m.getData("home") - 140) dir = 1;
         if (m.x > m.getData("home") + 140) dir = -1;
         m.setData("dir", dir);
-        m.setVelocityX(dir * 55); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
+        m.setVelocityX(dir * 55 * slow); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       }
     });
     if (this.boss && !this.boss.getData("dead") && !this.bossFight)
@@ -7211,6 +7467,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     put("clues",$("hudClues"),"線索 "+S.clues.length);
   }
 };
+
+if(BattleScene)Object.assign(BattleScene.prototype,GEAR_SCENE); /* 裝備效果與打寶在 gear.js */
 
 /* v30 錯誤防護：遊戲中任何未捕捉錯誤只提示，不跳回主選單 */
 addEventListener("error",e=>{if(!$("scr-game").classList.contains("hidden")){console.error(e.error||e.message);
