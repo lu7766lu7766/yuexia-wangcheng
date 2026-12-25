@@ -2626,3 +2626,41 @@ test('戰場新圖還沒載完就離場或回黑板：不會跳回戰場，圖�
   }
   assert.deepEqual(errors, []);
 });
+
+test('v63 急速狼衝在 Boss 場衝得到：起點按住就能撞傷信使並彈回；咒卷、赤焰、突進都傷不到', { timeout: 120000 }, async t => {
+  const { page, errors } = await open(t);
+  for (const job of ['builder', 'mechanic', 'appraiser']) {
+    await start(page, job); await enterBoss(page);
+    const r = await page.evaluate(async () => {
+      const s = battleScene, f = T.f, out = {};
+      const wolf = () => { s.hp = s.maxhp; s.invulnUntil = 0; s.mana = 100; s.transformCdUntilByForm['狼'] = 0; s.lastTransformAt = -1e9;
+        S.relicOverride = { wolf: true, bat: true, mist: true }; BattleInput.wolf = true; s.transform('狼'); };
+      const end = async () => { BattleInput.wolf = false; await T.until(() => s.form === '人' && f.grounded()); await T.sleep(500); };
+      /* 從開場位置直接衝向信使 */
+      T.hold(); await T.until(() => Math.abs(s.boss.x - BOSS_ARENA.bossX) < 3);
+      T.stand(BOSS_ARENA.heroX, 1); wolf(); const shield = f.shield;
+      await T.until(() => s.autoForm?.bounce || s.form !== '狼', 3000);
+      out.ram = [s.form, s.maxhp - s.hp, f.shield < shield, s.hero.x < s.boss.x]; await end();
+      /* 急速途中迎面來襲：從右側牆邊往左衝，信使移開 */
+      for (const kind of ['scroll', 'flame', 'charge']) {
+        T.hold(); s.boss.body.enable = false; s.boss.setPosition(300, 340); T.stand(1120, -1); wolf();
+        await T.until(() => s.autoForm?.rush, 3000);
+        const x = s.hero.x;
+        if (kind === 'charge') { s.boss.setPosition(x - 60, GROUND_Y - 100); f.attack = { type: 'charge', stage: 'dash', start: T.now, dir: 1, hit: false }; T.step(); out.charged = f.attack?.hit; }
+        else f.throwLetter({ x: x - 120, y: kind === 'flame' ? GROUND_Y - BOSS_RULE.lowHeight : s.hero.body.center.y }, 0, kind === 'flame');
+        const thrown = f.letters().length;
+        for (let i = 0; i < 8; i++) T.step();
+        out[kind] = [s.form, s.maxhp - s.hp]; out[kind + 'Hit'] = thrown - f.letters().length; await end(); f.clearLetters();
+        s.boss.body.enable = true;
+      }
+      return out;
+    });
+    const m = job + JSON.stringify(r);
+    assert.deepEqual(r.ram, ['狼', 0, true, true], m);
+    assert.equal(r.charged, true, m);
+    assert.equal(r.scrollHit, 1, m); /* 赤焰判定很窄，急速有時整個跑過去 */
+    assert.deepEqual([r.scroll, r.flame, r.charge], [['狼', 0], ['狼', 0], ['狼', 0]], m);
+    await leave(page);
+  }
+  assert.deepEqual(errors, []);
+});
