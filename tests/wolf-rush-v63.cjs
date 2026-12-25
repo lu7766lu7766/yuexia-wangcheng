@@ -110,3 +110,30 @@ test('v63 急速時任何傷害都無效且不中斷；助跑、煞車停下後�
   assert.deepEqual([r.bounce, r.bounced, r.again], [true, ['狼', 0], ['人', 18]], m);
   assert.deepEqual([r.turn, r.turned], [[-1, false], 18], m);
 });
+
+test('v63 急速放開或魔力用完：煞車每一格都不受傷，停在小怪面前也不會被判成助跑撞怪', { timeout: 90000 }, async t => {
+  const page = await open(t); await live(page);
+  const r = await page.evaluate(() => {
+    const { s, step, place } = ws, out = [], m = ws.init[0][0];
+    ws.init.forEach(([o]) => { o.body.enable = false; });
+    const run = (dt, extra, dry, foe) => {
+      place(100); s.hp = s.maxhp; s.invulnUntil = 0; BattleInput.wolf = true; s.transform('狼');
+      while (!s.autoForm.rush) step(dt);
+      for (let i = 0; i < extra; i++) step(dt);
+      if (dry) s.mana = 0; else BattleInput.wolf = false;
+      if (foe) { m.body.enable = true; m.setPosition(foe, GROUND_Y - 40).setVelocity(0, 0); m.body.updateFromGameObject();
+        m.setData({ hp: 500, maxhp: 500, dead: false, home: foe, ramUntil: 0, lastAtk: 0, lockUntil: Infinity }); }
+      let n = 0; while (s.form === '狼' && n++ < 200) { if (!foe) s.hurtHero(18, 0); step(dt); }
+      const o = { x: s.hero.x, form: s.form, hurt: s.maxhp - s.hp }; m.body.enable = false;
+      BattleInput.wolf = false; for (let i = 0; i < 40; i++) step(); return o;
+    };
+    for (const dt of [1000 / 144, 1000 / 60, 1000 / 30]) for (const dry of [false, true]) for (const extra of [0, 2, 5]) {
+      const free = run(dt, extra, dry, 0); out.push({ dt: Math.round(dt), dry, extra, ...free });
+      /* 小怪擺在停點前後，讓最後幾格剛好碰上 */
+      for (const d of [20, 40, 52, 60, 68]) out.push({ dt: Math.round(dt), dry, extra, d, ...run(dt, extra, dry, free.x + d) });
+    }
+    return out;
+  });
+  const bad = r.filter(o => o.hurt || o.form !== '人');
+  assert.equal(r.length, 108); assert.deepEqual(bad, []);
+});

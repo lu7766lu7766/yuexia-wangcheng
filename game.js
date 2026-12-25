@@ -4853,7 +4853,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(boss)x=boss;
     /* 用擋住後實際跑到的距離判定，低幀才不會在牆前多算；急速一直保持到煞車停下 */
     if(af.ran-(step-Math.abs(x-from))>=R.rush){if(!af.rush)this.wolfRushFx(af);af.rush=af.ranRush=true}
-    else if(af.v<=base*1.5)af.rush=false;
+    else if(running&&af.v<=base*1.5)af.rush=false;
     if(x!==want&&step>0)af.v=v0+(af.v-v0)*Phaser.Math.Clamp(Math.abs(x-from)/step,0,1); /* 碰到那一刻的速度，低幀也不高估 */
     const fast=af.v>=base*R.bounce||running&&af.rush;
     if(over){ /* 起步維持高度；之後離開平台就會落下，斷橋上方照樣踏得過去 */
