@@ -34,6 +34,7 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
+    if (url.pathname === '/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });

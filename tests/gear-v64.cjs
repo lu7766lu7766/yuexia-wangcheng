@@ -92,7 +92,7 @@ test('v64 每件裝備在戰鬥中都有效：傷害、減傷、速度、喘息�
   near(r.tome[1] / r.none[0], 1.5, .05); assert.equal(r.tome[0], r.none[0], m);
   near(r.lens / r.plain, 2.4, .1); assert.deepEqual([r.hurt, r.shield], [10, 6], m);
   near(r.boots / r.walk, 1.2, .03); assert.ok(r.rest > 0 && r.cloak === r.rest / 2, m);
-  near(r.mana, 8, .3); near(r.amulet, 14, .4); near(r.bat, 240 * 1.25, 8);
+  near(r.mana, 8, .3); near(r.amulet, 12, .4); near(r.bat, 240 * 1.25, 8);
 });
 
 test('v64 正式版（TRIAL.on＝false）照房間取得；變身等級的測試切換不動到存檔', { timeout: 60000 }, async t => {
@@ -145,4 +145,42 @@ test('v64 右上角四顆圖示鍵與選單：Esc 開關、暫停與恢復、各
     });
     assert.deepEqual(r, [], w + '×' + h);
   }
+});
+
+test('v64 地圖與裝備頁不放老師工具（計時、匯出、重置、命運骰），課堂工具頁照常', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  for (const [w, h] of [[1280, 720], [844, 390]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const seen = await page.evaluate(() => Object.fromEntries(['map', 'equip', 'tools'].map(v => {
+      openMenu(); menuGo(() => openTools(v)); if (v === 'tools') toolsTab('dice');
+      const vis = q => [...document.querySelectorAll(q)].some(e => e.getClientRects().length > 0);
+      const o = [vis('[onclick^="timerStart"],#timerSmall'), vis('[onclick^="exportCSV"]'), vis('[data-main-tab="tools"]'), vis('#charCard [onclick^="closeTools"]')];
+      closeTools(); return [v, o];
+    })));
+    assert.deepEqual(seen, { map: [false, false, false, true], equip: [false, false, false, true], tools: [true, true, true, true] }, `${w}x${h}`);
+  }
+});
+
+test('v64 終審修正：魔法鍵耗魔跟著換裝、未取得的裝備不會過關後自己穿上、選單點背景關閉、「新」看過就記住', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const r = await page.evaluate(() => {
+    const { s, step } = ws, out = {}, cost = () => document.querySelector('#tMagic .skill-state').textContent;
+    s.mana = 100; step(); out.cost = [cost()]; toggleGear('tome'); out.cost.push(cost()); toggleGear('tome'); out.cost.push(cost());
+    out.isNew = [btnEquip.classList.contains('has-new')]; openTools('equip'); closeTools(); out.isNew.push(btnEquip.classList.contains('has-new'), JSON.parse(localStorage.getItem('wangcheng')).gearSeen);
+    openMenu(); const open = () => !pausePanel.classList.contains('hidden'); out.menu = [open()]; document.querySelector('.menu-card').click(); out.menu.push(open()); pausePanel.click(); out.menu.push(open(), s.scene.isPaused());
+    toggleHelp(true); openMenu(); out.menu.push(open()); toggleHelp(false);
+    /* 正式版：測試期穿過的在載入班級時就脫掉，之後過關也不會自己穿上 */
+    wearAll(true); TRIAL.on = false; applyClass(S.cls); syncGear(); out.worn = [S.gearOn.slice(), s.maxhp];
+    const room = ROOMS.find(x => x.id === GEAR.find(g => g.id === 'emblem').room);
+    openRoom(room.id); finishRoom(false); out.after = [gearOwned(GEAR.find(g => g.id === 'emblem')), gearWorn('emblem'), s.maxhp, gearMods().hp];
+    toggleGear('emblem'); out.wear = s.maxhp; TRIAL.on = true; return out;
+  });
+  assert.deepEqual(r, { cost: ['50', '35', '50'], isNew: [true, false, true], menu: [true, true, false, false, false], worn: [['amulet'], 160], after: [true, false, 160, 1], wear: 224 }, JSON.stringify(r));
+});
+
+test('v64 667×375 裝備頁一屏放得下，不必捲動也不裁切', { timeout: 60000 }, async t => {
+  const page = await open(t); await page.setViewportSize({ width: 667, height: 375 });
+  const r = await page.evaluate(() => { openTools('equip'); wearAll(true); const e = document.getElementById('equip');
+    return { over: e.scrollHeight - e.clientHeight, foot: Math.round(document.querySelector('.gear-foot').getBoundingClientRect().bottom), low: Math.round(e.querySelector('.gear-main').getBoundingClientRect().bottom) }; });
+  assert.ok(r.over <= 1 && r.foot < 370 && r.low <= 375, JSON.stringify(r));
 });

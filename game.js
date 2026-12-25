@@ -56,11 +56,14 @@ const GEAR=[
  {id:"boots",slot:"靴子",icon:"boots",name:"月影之靴",desc:"移動速度 +20%",how:"完成任 4 房",owned:()=>airJumpEarned(),mod:{speed:1.2}},
  {id:"lens",slot:"眼鏡",icon:"lens",name:"鑑定之眼",desc:"暴擊 +15% 且更痛",room:"pro-04",mod:{crit:.15,critMul:.4,critShield:4}},
  {id:"emblem",slot:"徽記",icon:"emblem",name:"燈塔徽記",desc:"生命上限 +40%",room:"pro-01",mod:{hp:1.4}},
- {id:"amulet",slot:"護符",icon:"amulet",name:"提問護符",desc:"回魔每秒 +6",how:"一開始就有",owned:()=>true,mod:{regen:6}}];
+ {id:"amulet",slot:"護符",icon:"amulet",name:"提問護符",desc:"回魔每秒 +4",how:"一開始就有",owned:()=>true,mod:{regen:4}}];
 const GEAR_BASE={atk:1,shield:1,taken:1,magic:1,cost:1,rest:1,speed:1,hp:1,crit:0,critMul:0,critShield:0,regen:0};
 const GEAR_ADD=new Set(["crit","critMul","critShield","regen"]);
 function gearOwned(g){return TRIAL.on||(g.room?(S.equipment||[]).some(it=>it.room===g.room):g.owned())}
 function gearWorn(id){const g=GEAR.find(g=>g.id===id);return !!g&&(S.gearOn||[]).includes(id)&&gearOwned(g)}
+/* 載入、換班、還原、Boss 復原後：沒取得的裝備不留在身上，免得之後過關時自己穿上 */
+function pruneGear(){if(!TRIAL.on)S.gearOn=(S.gearOn||[]).filter(gearWorn)}
+function syncGear(){pruneGear();if(battleScene?.hero?.active)battleScene.applyGear()}
 function gearMods(ids){
  const m={...GEAR_BASE};
  for(const g of GEAR)if(ids?ids.includes(g.id):gearWorn(g.id))
@@ -225,6 +228,7 @@ function applyClass(cls){S.cls=String(cls||S.cls||"112");const c=classState(S.cl
  S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;
  const sm=document.getElementById("seatMin"),sx=document.getElementById("seatMax"),ci=document.getElementById("cls");
  if(sm)sm.value=c.seatMin;if(sx)sx.value=c.seatMax;if(ci)ci.value=S.cls;
+ pruneGear();
  return c}
 function syncClass(){const c=classState(S.cls);
  c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.bossStages=validBossStages(S.bossStages);S.bossStages=c.bossStages;c.used=S.used;
@@ -737,12 +741,13 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
  if(!el.classList.contains("hidden")){if(battleScene)pauseExplore()}else resumeExplore()}
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
-function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden"))return;
+function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
  menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();p.classList.remove("hidden");if(battleScene)pauseExplore();
  $("menuResume").focus({preventScroll:true})}
-function closeMenu(){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
- p.classList.add("hidden");menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();resumeExplore()}
-function menuGo(fn){closeMenu();fn()}
+function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
+ p.classList.add("hidden");menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
+/* 換到別的畫面時維持暫停，由那個畫面關閉時恢復 */
+function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
  if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();return}
@@ -972,6 +977,7 @@ function canResumeExplore(){const g=$("scr-game");
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
+ document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
  $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
  document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
 function toolsTab(name){const main=$("scr-main");if(main)main.scrollTop=0;document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
@@ -1085,7 +1091,7 @@ function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
 function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
  document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
-function openTools(view){if(view==="equip")S.gearSeen=true;$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
+function openTools(view){if(view==="equip"&&!S.gearSeen){S.gearSeen=true;save()}$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
  $("equip").classList.toggle("hidden",view!=="equip");
  $("view-map").classList.toggle("hidden",view!=="map");
  $("view-tools").classList.toggle("hidden",view!=="tools");
@@ -1306,7 +1312,7 @@ function bossHit(n,why,inBattle){if(!roomUnlock("boss").open||S.boss<=0||n<=0){b
  $("bossMsg").textContent=why+"，Boss -"+n+" HP";
  if(S.boss<=0){bossUI();renderMap();
    if(!S.bossShardGranted){S.bossShardGranted=true;grantMoonShards(3,"擊退序章 Boss",!inBattle)}
-   checkRelicUnlocks(true);updateSkillUI()}}
+   checkRelicUnlocks(true);syncGear();updateSkillUI()}}
 const BOSS_PHASE_DMG=[30,30,40];
 /* 黑板與實戰共用的唯一「完成階段」入口：檢查未完成→寫階段→扣血→首次獎勵→儲存。 */
 function completeBossStage(id,why,inBattle){
@@ -1331,7 +1337,7 @@ function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSub
  }else if(Number.isFinite(sub.damage)&&Number.isFinite(sub.before)){
   extraDmg=Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss);
  }
- S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;save();bossUI();refreshChar();renderMap();
+ S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;syncGear();save();bossUI();refreshChar();renderMap();
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
 function fmtTime(t){return String(Math.floor(Math.max(0,t)/60)).padStart(2,"0")+":"+String(Math.max(0,t)%60).padStart(2,"0")}
@@ -1429,7 +1435,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
-  S.started=true;applyClass(cls);resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
+  S.started=true;applyClass(cls);resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}})};
 function resetAll(){if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
@@ -2362,6 +2368,7 @@ function closeSettings(){
  $("layoutResetBtn")?.addEventListener("click",()=>{TouchLayout.reset();refreshTouchSettings()});
  $("settingsClose")?.addEventListener("click",closeSettings);
  $("settingsPanel")?.addEventListener("pointerdown",e=>{if(e.target===$("settingsPanel"))closeSettings()});
+ $("pausePanel")?.addEventListener("click",e=>{if(e.target===$("pausePanel"))closeMenu()}); /* 用 click：放開後才關，不會誤按到底下的攻擊鍵 */
  renderKeyHints()})();
 
 /* ---------- fallback 色塊 sprite 繪製（素材缺失時） ---------- */
@@ -3743,7 +3750,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const rate=this.maxhp?this.hp/this.maxhp:1;
     this.gear=gearMods();this.maxhp=Math.round(this.cfg.stats.hp*this.gear.hp);
     if(!this.dead)this.hp=Math.max(1,Math.round(this.maxhp*rate));
-    this.drawHud();
+    this.drawHud();this.updateCooldownUI(); /* 魔法鍵上的耗魔跟著換 */
   }
   spellCost(){return Math.round(MAGIC[this.cfg.jobKey].cost*this.gear.cost)}
   moveAxis(){
@@ -4378,7 +4385,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const label=name+"，"+status+(cost?"，消耗 "+cost+" MP":badge?"，"+badge+"使用":"");
     if(button.getAttribute("aria-label")!==label)button.setAttribute("aria-label",label);
     const cache=this.actionButtonState??={};
-    const state=name+"/"+pct+"/"+low+"/"+badge;
+    const state=name+"/"+pct+"/"+low+"/"+cost+"/"+badge;
     if(cache[id]===state)return;
     cache[id]=state;
     button.style.setProperty("--cd-pct",pct+"%");
@@ -6553,7 +6560,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats,G=this.gear,critRate=st.crit+G.crit,critMul=(st.critMul||2)+G.critMul,power=G.atk*(hit.spell?G.magic:1);
-    this.gearShield=G.shield*(hit.spell?G.magic:1);
+    this.gearShield=Math.max(G.shield,hit.spell?G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */
     for(const target of this.foes()){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
       hit.hitSet.add(target);
