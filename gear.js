@@ -238,7 +238,7 @@ const GEAR_SCENE={
   /* 拉過來的落點：不出場地、不穿過柵欄，也不會把怪拉到斷橋上方 */
   pullX(m,x){
     x=this.fenceClamp(m.x,Phaser.Math.Clamp(x,40,this.worldW-40),m.body.bottom);
-    const [a,b]=DEMO.bridgeGap;return this.mode==="explore"&&x>a-30&&x<b+30?m.x<(a+b)/2?a-30:b+30:x},
+    const [a,b]=DEMO.bridgeGap;return this.mode!=="boss"&&x>a-30&&x<b+30?m.x<(a+b)/2?a-30:b+30:x},
   /* 強化狀態：counter＝擋下攻擊後的下一擊；phantom＝閃過攻擊或瞬殺後的一小段時間 */
   empowerUp(kind){
     const now=this.time.now,fresh=!this.empower||now>=this.empower.until;
@@ -340,7 +340,7 @@ const GEAR_SCENE={
   spawnDrop(got,x,y){
     const {g}=got,key="i-"+g.id,color=GEAR_RARE[g.rare].hex,add=Phaser.BlendModes.ADD,[a,b]=DEMO.bridgeGap;
     x=Phaser.Math.Clamp(x,50,this.worldW-50);
-    if(this.mode==="explore"&&x>a-40&&x<b+40)x=x<(a+b)/2?a-40:b+40;
+    if(this.mode!=="boss"&&x>a-40&&x<b+40)x=x<(a+b)/2?a-40:b+40;
     const ledge=this.ledges.find(p=>x>p.x1&&x<p.x2&&y<=p.top+4),beam=this.add.image(x,y,"dress-glow").setBlendMode(add).setTint(color).setDepth(8.6).setVisible(false);
     this.drops.push({...got,x,y,vx:Phaser.Math.Between(-40,40),vy:-380,floor:(ledge?ledge.top:GROUND_Y)-24,born:this.time.now,last:this.time.now,color,beam,
       glow:this.add.image(x,y,"dress-glow").setBlendMode(add).setTint(color).setDepth(10.4).setScale(1.5),

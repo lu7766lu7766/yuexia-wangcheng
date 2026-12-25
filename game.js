@@ -969,9 +969,10 @@ function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHi
 function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
+function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
  /* 匯入存檔換了職業或外觀：背後還是原本那個人，用新的角色重開長廊 */
- if(!bossArenaOn&&!enteringExplore&&battleScene?.mode==="explore"&&battleScene.cfg.sheet!==heroSheetKey()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
+ if(!bossArenaOn&&!enteringExplore&&heroChanged()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
@@ -1879,9 +1880,10 @@ function startExplore(force){
   }else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
-    if(!force&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();
+    if(!force&&!heroChanged()&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();
       if(battleScene?.mode==="explore")battleScene.tutMsg()} /* 沿用現有場景，沒有載入 */
-    else phaserGame.scene.start("Explore",data);
+    else{const c=$("battleCountdown");if(c)c.textContent=""; /* 從獎勵戰直接換角色回長廊，倒數不殘留 */
+      phaserGame.scene.start("Explore",data)}
   }
 }
 /* 戰鬥獎勵：同一探索場景切換成限時戰鬥（多石像鬼＋Boss 守衛），結束回探索 */

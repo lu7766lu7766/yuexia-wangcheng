@@ -384,23 +384,31 @@ test('v65 換成別的職業後，法杖換色的貼圖與動畫都釋放', { ti
   assert.deepEqual(await page.evaluate(`(${tinted})()`), [0, 0]);
 });
 
-test('v65 匯入別的職業的存檔：背後的角色不會拿到別職武器，回到遊戲就換成新角色', { timeout: 90000 }, async t => {
-  const page = await open(t);
-  page.on('dialog', d => d.accept());
-  const csv = await page.evaluate(async () => {
-    let text; const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
-    URL.createObjectURL = b => { text = b.text(); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {};
-    S.job = 'mechanic'; S.gender = '女版'; wearGear('w-mechanic-3', 'weapon'); exportCSV();
-    S.job = 'builder'; S.gender = '男版'; URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click;
-    phaserGame.loop.wake(); showMap(); return text;
+for (const [name, mode] of [['從工具頁回遊戲', 'tools'], ['回主選單再繼續冒險', 'title'], ['獎勵戰打到一半去匯入', 'battle']])
+  test('v65 匯入別的職業的存檔（' + name + '）：背後的角色不會拿到別職武器，回到遊戲就換成新角色', { timeout: 90000 }, async t => {
+    const page = await open(t);
+    page.on('dialog', d => d.accept());
+    const csv = await page.evaluate(async () => {
+      let text; const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = b => { text = b.text(); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {};
+      S.job = 'mechanic'; S.gender = '女版'; wearGear('w-mechanic-3', 'weapon'); exportCSV();
+      S.job = 'builder'; S.gender = '男版'; save(); URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click;
+      phaserGame.loop.wake(); return text;
+    });
+    if (mode === 'battle') {
+      await page.evaluate(() => { window.lastHero = battleScene.hero; startBattle(''); });
+      await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
+    }
+    if (mode === 'tools') await page.evaluate(() => showMap());
+    else await page.evaluate(async () => { backToTitle(); await showSelect(); });
+    await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await page.waitForFunction(() => S.job === 'mechanic');
+    assert.deepEqual(await page.evaluate(() => [battleScene.cfg.jobKey, battleScene.arm.g.job]), ['builder', 'builder']);
+    await page.waitForFunction(() => !enteringExplore);
+    await page.evaluate(m => { window.lastHero = battleScene.hero; if (m === 'tools') closeTools(); else { showTitle(); continueGame(); } }, mode);
+    await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
+    assert.deepEqual(await page.evaluate(() => [battleScene.mode, battleScene.cfg.sheet, battleScene.arm.g.id, document.getElementById('battleCountdown').textContent]), ['explore', 'hero-mechanic-f', 'w-mechanic-3', '']);
   });
-  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await page.waitForFunction(() => S.job === 'mechanic');
-  assert.deepEqual(await page.evaluate(() => [battleScene.cfg.jobKey, battleScene.arm.g.job]), ['builder', 'builder']);
-  await page.evaluate(() => { window.lastHero = battleScene.hero; closeTools(); });
-  await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
-  assert.deepEqual(await page.evaluate(() => [battleScene.cfg.sheet, battleScene.arm.g.id]), ['hero-mechanic-f', 'w-mechanic-3']);
-});
 
 test('v65 地裂敲到一半換武器：裂痕、停格與還沒算的傷害都收掉', { timeout: 60000 }, async t => {
   const page = await open(t);
