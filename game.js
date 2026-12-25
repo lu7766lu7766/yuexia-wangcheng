@@ -4881,7 +4881,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 還沒到急速就碰到怪：受傷、狼衝中斷。只看前方，背後的怪不算；斷橋上方不中斷，免得半路掉下去。 */
   wolfStumble(af,fromX){
-    if(af.rush||af.bounce||this.time.now<this.invulnUntil||this.overBridgeGap(this.hero.x))return false;
+    if(af.rush||af.bounce||af.done&&af.ranRush||this.time.now<this.invulnUntil||this.overBridgeGap(this.hero.x))return false;
     const h=this.hero,dir=af.face,b=h.body;let near=null,stop=Infinity;
     for(const m of this.foes()){
       if(!m?.body?.enable||m.isBossLetter||m.getData("dead")||m.getData("practice"))continue;

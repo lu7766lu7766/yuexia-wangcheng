@@ -137,3 +137,22 @@ test('v63 急速放開或魔力用完：煞車每一格都不受傷，停在小�
   const bad = r.filter(o => o.hurt || o.form !== '人');
   assert.equal(r.length, 108); assert.deepEqual(bad, []);
 });
+
+test('v63 急速撞牆彈回：落地那一格前方貼著小怪也不受傷', { timeout: 60000 }, async t => {
+  const page = await open(t); await live(page);
+  const r = await page.evaluate(() => {
+    const { s, step, place } = ws, out = [], m = ws.init[0][0];
+    ws.init.forEach(([o]) => { o.body.enable = false; });
+    for (const dt of [1000 / 144, 1000 / 60, 1000 / 30]) for (const d of [10, 30, 50]) {
+      place(1500, -1); s.hp = s.maxhp; s.invulnUntil = 0; BattleInput.wolf = true; s.transform('狼');
+      while (!s.autoForm.bounce) step(dt);
+      BattleInput.wolf = false; const x = s.autoForm.bounce.to - d;
+      m.body.enable = true; m.setPosition(x, GROUND_Y - 40).setVelocity(0, 0); m.body.updateFromGameObject();
+      m.setData({ hp: 500, maxhp: 500, dead: false, home: x, ramUntil: 0, lastAtk: 0, lockUntil: Infinity });
+      let n = 0; while (s.form === '狼' && n++ < 200) step(dt);
+      out.push([Math.round(dt), d, s.form, s.maxhp - s.hp]); m.body.enable = false; for (let i = 0; i < 40; i++) step();
+    }
+    return out;
+  });
+  assert.equal(r.length, 9); for (const o of r) assert.deepEqual(o.slice(2), ['人', 0], JSON.stringify(r));
+});
