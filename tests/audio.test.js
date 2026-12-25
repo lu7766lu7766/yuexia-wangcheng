@@ -872,6 +872,6 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
     if (cdp) cdp.close();
     proc.kill("SIGKILL");
     srv.close();
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); // Chrome 子程序收尾要一點時間
   }
 });
