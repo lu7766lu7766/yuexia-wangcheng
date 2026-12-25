@@ -988,7 +988,7 @@ function canResumeExplore(){const g=$("scr-game");
 function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
  /* 匯入存檔換了職業或外觀：背後還是原本那個人，用新的角色重開長廊 */
- if(!bossArenaOn&&!enteringExplore&&heroChanged()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
+ if(!bossArenaOn&&!enteringExplore&&(heroChanged()||battleScene?.stale)&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
@@ -1158,7 +1158,7 @@ function openRoomPanel(){
  const p=$("roomPanel");if(!p.classList.contains("hidden"))return;
  const lit=S.lit.includes("pro-01");roomReturnFocus=document.activeElement;
  $("roomQuest").textContent=lit?"再次挑戰守衛":"進入探索關卡";$("roomLesson").textContent=lit?"複習城門教材":"開啟城門教材";
- $("roomNote").textContent=lit?"重打會再考一題，打贏守衛拿裝備或鍛造碎片。":"學生點城門會直接進探索關卡；上課講解用教材。";
+ $("roomNote").textContent=lit?"重打會再接受一次考驗，打贏守衛拿裝備或鍛造碎片。":"學生點城門會直接進探索關卡；上課講解用教材。";
  p.classList.remove("hidden");if(battleScene)pauseExplore();$("roomQuest").focus({preventScroll:true})}
 function closeRoomPanel(resume=true){
  const p=$("roomPanel");if(!p||p.classList.contains("hidden"))return;
@@ -1485,7 +1485,9 @@ function csvDay(value,label){
  throw Error(label+"無法辨識，請填有效日期（例如 2026-12-18 或 2026/12/18）。");
 }
 /* 換了一份進度（匯入 CSV、讀取紀錄、新的冒險）：所有畫面跟著更新 */
-function afterStateChange(){Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
+function afterStateChange(){
+ if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
+ Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
 function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
  f.text().then(t=>{try{
@@ -3243,7 +3245,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mode=this.cfg.mode||"explore";
     const arena=this.mode==="boss",field=this.openField;
     this.worldL=0;this.worldW=arena?BOSS_ARENA.width:field?QUEST.width:WORLD_W;
-    this.bossFight=null;this.quest=null;
+    this.bossFight=null;this.quest=null;this.stale=false;
     this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     this.setArm();

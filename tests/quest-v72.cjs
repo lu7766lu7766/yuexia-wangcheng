@@ -127,8 +127,33 @@ test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏�
   assert.deepEqual(await page.evaluate(() => validQuest({ talk: 1, found: ['clock', 'x', 'clock'], pass: 'y', lose: -3 }).found), ['clock'], '壞資料會整理');
 });
 
+test('v72 開戰前搖中切平靜模式，石像留在底座；倒下後才開平靜模式，「立刻再戰」不會硬開打', { timeout: 90000 }, async t => {
+  const page = await open(t); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say');
+  await page.evaluate(() => { QuestUi.close(); window.perched = [battleScene.boss.x, battleScene.boss.y]; });
+  for (const ms of [150, 650, 1100]) {
+    await page.evaluate(() => battleScene.quest.startFight()); await page.waitForTimeout(ms); await page.evaluate(() => toggleCalm()); await page.waitForTimeout(1700);
+    assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.boss.x === perched[0] && battleScene.boss.y === perched[1], battleScene.boss.body.enable]), ['explore', true, false], ms + ' 毫秒');
+    await page.evaluate(() => toggleCalm());
+  }
+  await page.evaluate(() => battleScene.quest.startFight()); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+  await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 });
+  await page.evaluate(() => toggleCalm()); await primary(page);
+  assert.deepEqual(await page.evaluate(() => [QuestUi.mode, S.calmMode, battleScene.quest.phase === 'fight' || battleScene.quest.phase === 'intro']), ['card', true, false]);
+  await primary(page); await page.waitForFunction(() => battleScene.quest.phase === 'fight' && !S.calmMode, null, { timeout: 8000 });
+});
+
+test('v72 在城門裡匯入別的進度：回遊戲從長廊重新開始，不能接著打殘血的守衛', { timeout: 60000 }, async t => {
+  const page = await open(t); await toPass(page); await fight(page);
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(500, 1, true); openTools('map'); S.classes = S.classes || {}; applyClass('301'); afterStateChange(); closeTools(); });
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(() => [S.cls, S.lit.length, S.quest.found.length, S.quest.pass, battleScene.stale]), ['301', 0, 0, false, false]);
+  await page.evaluate(() => openRoom('pro-01')); await inQuest(page); assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore');
+});
+
 test('v72 只用鍵盤就能答題', { timeout: 60000 }, async t => {
   const page = await open(t); await lookAll(page); await ask(page); await page.waitForTimeout(300);
+  await page.evaluate(() => QuestUi.notes()); await page.keyboard.press('ArrowLeft'); assert.equal(await page.evaluate(() => QuestUi.state.picks.every(p => p === null)), true, '看線索時不會動到答案');
+  await page.keyboard.press('Enter'); assert.equal(await page.locator('.q-items').isVisible(), true);
   for (const far of await page.evaluate(() => battleScene.quest.deal.map(i => i.far))) await page.keyboard.press(far ? 'ArrowRight' : 'ArrowLeft');
   await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => S.quest.pass), true);
 });

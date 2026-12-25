@@ -143,6 +143,8 @@ const QuestUi={
     if(e.code==="Tab")return;
     if(this.mode==="say"){if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
     if(this.mode==="card"){if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary").click()}return}
+    /* 正在看線索：不可以動到後面的答案，按確定就回考驗 */
+    if(!this.root().querySelector(".q-notes").hidden){if(ok||is("left","ArrowLeft")||is("right","ArrowRight")||/^Arrow/.test(e.code)){eat();if(ok&&!e.repeat)this.notes()}return}
     const s=this.state,n=s.items.length;
     if(is("left","ArrowLeft")||is("right","ArrowRight")){eat();if(!e.repeat)this.choose(s.at,!is("left","ArrowLeft"))}
     else if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){eat();s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.mark()}
@@ -176,7 +178,7 @@ class QuestRoom{
   constructor(scene){
     const s=this.s=scene,q=S.quest;
     this.phase="explore";this.fails=0;this.last=[];this.act=null;this.waves=[];this.second=false;this.fires=[0,0];this.busy=false;
-    this.boss=s.boss;this.timers=[];
+    this.boss=s.boss;
     this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.top=s.add.graphics().setDepth(11.5);
     this.warn=s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"27px",fontStyle:"bold",color:"#fff2c4",stroke:"#7a0f1c",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(13).setVisible(false);
     this.buildRoom();this.buildStatue();
@@ -235,7 +237,7 @@ class QuestRoom{
   }
   get floorY(){return GROUND_Y+4-QUEST_BOSS.height/2}
   perch(){
-    const b=this.boss;
+    const b=this.boss;this.s.tweens.killTweensOf(b);
     b.setPosition(QUEST.statue,this.floorY-QUEST.plinth).setScale(this.k).setAngle(0).setFlipX(false).setAlpha(1).setVisible(true).setDepth(7).setVelocity(0,0);
     b.body.enable=false;b.setTint(S.quest.pass?0xffffff:0x8d95ac);this.eye.setVisible(!!S.quest.pass);this.placeEye();
     this.s.bossShadow.setVisible(false);
@@ -272,7 +274,7 @@ class QuestRoom{
     this.busy=true;p.im.setData("on",false);
     this.play(p);
     if(first){q.found.push(id);const note="城門・"+p.note;if(!S.clues.includes(note))S.clues.push(note);save();renderClues()}
-    s.floatText(p.x,p.base-p.h-44,first?"線索 "+q.found.length+" / "+QUEST_PROPS.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
+    s.floatText(p.x,p.base<GROUND_Y?p.base+54:p.base-p.h-44,first?"線索 "+q.found.length+" / "+QUEST_PROPS.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
     this.later(id==="dovecote"?1150:750,()=>{
       this.busy=false;this.settle(p);
       QuestUi.say(id,p.say,()=>{this.tip();if(first&&!questLeft())QuestUi.say("keeper",QUEST_TALK.done,()=>this.tip())})});
@@ -352,6 +354,7 @@ class QuestRoom{
       [["關閉平靜模式，立刻迎戰",()=>{toggleCalm();this.startFight()}],["先回長廊",()=>leaveQuest()]])}
   /* ---------- 對戰 ---------- */
   startFight(){
+    if(S.calmMode){this.ready();return} /* 倒下後才開平靜模式，也不可以直接開打 */
     const s=this.s,b=this.boss,h=s.hero,w=s.physics.world;
     this.phase="intro";this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
     this.maxhp=questBossHp(S.quest.lose);b.setData({hp:this.maxhp,dead:false,poison:null,slowUntil:0});
@@ -365,7 +368,7 @@ class QuestRoom{
     /* 石殼碎裂 → 躍下底座 */
     const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
     crack(16);
-    this.later(420,()=>{crack(26);playSfx("hit",{killed:true});
+    this.later(420,()=>{if(this.phase!=="intro")return;crack(26);playSfx("hit",{killed:true});
       const dir=h.x<QUEST.statue?1:-1,x=QUEST.statue+dir*230;
       b.setFlipX(dir<0);b.setDepth(9);
       s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
@@ -524,7 +527,7 @@ class QuestRoom{
     const table=[["self","自己就行＝本機","裝置自己就能處理","自鳴鐘、石油燈、沙漏、口袋算盤、隨身筆記本、紙本相簿","手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片","就算拔掉網路線，裝置靠自己也能照常用。"],
       ["far","要問遠方＝伺服器","向遠方的電腦要資料","傳訊水鏡、信鴿架、他城菜價、別城朋友的話、商船位置、王都告示","查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況","資料住在遠方的電腦裡，必須連線才能拿到。"]];
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(r=>r.id===QUEST.room).topic:""});
-    QuestUi.card("城門點亮！守衛已退讓",`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
+    QuestUi.card(first?"城門點亮！守衛已退讓":"再次擊敗城門守衛！",`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
      <h3>剛才學到的其實就是——本機與伺服器</h3>
      <div class="q-map">${table.map(([k,t,sub,castle,life,mem])=>`<section class="is-${k}"><h4>${QUEST_ICON[k]}${t}</h4><p class="q-sub">${sub}</p><p><b>城堡裡</b>${castle}</p><p><b>生活中</b>${life}</p><p class="q-mem">${mem}</p></section>`).join("")}</div>`,
       [["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]],"is-result")}
@@ -533,7 +536,7 @@ class QuestRoom{
   lost(){
     S.quest.lose++;save();this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${QUEST_TALK.lost}</p>${S.quest.lose>=3?`<p class="q-hint">${QUEST_TALK.help}</p>`:""}`,
-      [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]])}
+      [["立刻再戰",()=>this.ready()],["先回長廊",()=>leaveQuest()]])}
   /* 選單切換平靜模式：打到一半就停手，考驗照樣算通過 */
   applyCalm(){
     if(S.calmMode&&(this.phase==="fight"||this.phase==="intro")){this.phase="explore";this.unlock();this.perch();setMsg("平靜模式開啟：守衛停手了，考驗已通過會保留。")}
