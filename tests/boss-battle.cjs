@@ -563,11 +563,13 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   const { page, errors } = await open(t);
   await start(page);
   const corridor = async (x = 1500) => {
-    await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.sys.isActive() &&
-      battleScene.hero.body.blocked.down && battleScene.kbReady);
+    /* 長廊本來就有怪：場景一就緒、人還沒落地就開無敵，忙碌時才不會先被怪推走 */
+    await page.waitForFunction(() => {
+      if (battleScene?.mode !== 'explore' || !battleScene.sys.isActive() || !battleScene.hero?.body) return false;
+      battleScene.invulnUntil = Infinity;
+      return battleScene.hero.body.blocked.down && battleScene.kbReady;
+    });
     await page.evaluate(() => window.T && T.wake());
-    /* 長廊本來就有怪，先開無敵才不會被怪推走 */
-    await page.evaluate(() => { battleScene.invulnUntil = Infinity; });
     await page.waitForTimeout(2600); /* 超過所有 Boss 延遲事件 */
     const state = await page.evaluate(() => ({ x: Math.round(battleScene.hero.x), posX: S.posX, fight: battleScene.bossFight,
       letters: battleScene.letters.getChildren().length, mode: battleScene.mode,
