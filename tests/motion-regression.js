@@ -63,12 +63,12 @@ async function boot(pw,url,opts){
   const browser=await pw.chromium.launch({headless:!headed,executablePath:exe,
     args:headed?["--disable-background-timer-throttling","--disable-renderer-backgrounding"]
       :["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]});
-  const ctx=await browser.newContext({viewport:{width:1170,height:540},hasTouch:true});
+  const ctx=await browser.newContext({viewport:{width:1170,height:540},hasTouch:true}); await ctx.route('https://docs.google.com/**',r=>r.fulfill({contentType:'text/csv',body:''})); /* 測試不連真的試算表 */
   const page=await ctx.newPage();
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   const save=Object.assign({job:"mechanic",gender:"女版",cls:"112",started:true,tutorialDone:true,posX:400,
     lit:[],exp:{},log:[],clues:[],boss:100,used:[]},opts&&opts.save||{});
-  await page.addInitScript(s=>{localStorage.setItem("wangcheng",JSON.stringify(s));localStorage.setItem("wangcheng-muted","1")},save);
+  await page.addInitScript(s=>{sessionStorage.setItem("wangcheng-live",JSON.stringify(s));localStorage.setItem("wangcheng-muted","1")},save);
   await page.goto(url);await page.waitForTimeout(400);
   await page.evaluate(()=>{continueGame()});
   await page.waitForFunction(()=>typeof battleScene!=="undefined"&&battleScene&&battleScene.hero&&battleScene.hero.body,null,{timeout:60000});

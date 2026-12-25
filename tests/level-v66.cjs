@@ -87,7 +87,7 @@ test('v66 打倒小怪得經驗並升級：血魔全滿、傷害變重；課堂 
     const m = arena('skeleton', 200, false); s.hp = 30; s.mana = 5;
     s.damageMob(m, 999, 1, false, 0);
     out.up = [S.hero.lv, S.hero.xp, s.hp, s.maxhp, s.mana, s.lvMul];
-    out.text = [heroBar().text, S.classes[S.cls].hero === S.hero, JSON.parse(localStorage.getItem('wangcheng')).classes[S.cls].hero];
+    out.text = [heroBar().text, S.classes[S.cls].hero === S.hero, JSON.parse(sessionStorage.getItem('wangcheng-live')).classes[S.cls].hero];
     out.same = before === JSON.stringify([S.exp, S.log, S.used, S.lit, S.boss, S.moonShards]);
     addExp(0, '測試'); out.hero = { ...S.hero };
     /* 傷害倍率：固定亂數比同一下 */

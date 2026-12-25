@@ -54,7 +54,7 @@
 
   function refreshInstallUI() {
     // 已是全螢幕 App 模式就不用再提示安裝
-    ["btnInstall", "btnInstallIco"].forEach(function (id) {
+    ["btnInstallIco"].forEach(function (id) {
       var btn = document.getElementById(id);
       if (btn) btn.classList.toggle("hidden", isStandalone);
     });

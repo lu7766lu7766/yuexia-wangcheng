@@ -35,7 +35,7 @@ test('選角切換六款外觀時，首幀使用已預載立繪', async t => {
   const p = await classroom(t);
   const refetches = [];
   p.on('request', req => {if(req.url().includes('/portrait-'))refetches.push(req.url())});
-  await p.click('[onclick="showSelect()"]');
+  await p.click('#btnNew');
   for(const [width,height] of [[740,360],[1280,720]]){
     await p.setViewportSize({width,height});
     for(const gender of ['男版','女版']){
@@ -74,7 +74,7 @@ test('課堂封印不可繞過五房，獎勵不記到學生，匯入後不重�
   const expected = [0,true,10,5,5,['<b>猜測</b> | "甲,乙"'],0];
   assert.deepEqual(await state(),expected);
   const [file] = await Promise.all([p.waitForEvent('download'),p.evaluate(() => exportCSV())]);
-  await p.evaluate(() => {localStorage.clear();localStorage.setItem('wangcheng-muted','1')});
+  await p.evaluate(() => {localStorage.clear();sessionStorage.clear();localStorage.setItem('wangcheng-muted','1')});
   await p.reload();
   await p.setInputFiles('#csvFile',await file.path());
   await p.waitForFunction(() => S.bossSubmit?.done);
@@ -130,7 +130,7 @@ test('v32 分班與更早單班存檔的 24 EXP 全留在歷史，同日舊紀�
   history.push(['2026-12-17','203','1','戰鬥獎勵','擊殺3',6]);
   const c={log:history,exp:{5:24,1:6},lit:['pro-01'],used:[5]};
   for(const data of [{classes:{203:c}},c]){
-    await p.evaluate(data=>localStorage.setItem('wangcheng',JSON.stringify({cls:'203',...data})),data);
+    await p.evaluate(data=>sessionStorage.setItem('wangcheng-live',JSON.stringify({cls:'203',...data})),data);
     await p.reload();
     assert.deepEqual(await p.evaluate(()=>[classState(S.cls).lessonFrom,S.used,S.log]),[13,[],history]);
     assert.deepEqual(await speak(p),[27,'5 號 +3 EXP（含首答 +1）']);
@@ -150,7 +150,7 @@ test('損壞的分班欄位可重新開啟、抽籤計分及切班，保留其�
     205:{log:[null,valid,null],lessonFrom:1,used:[5],exp:{5:3},equipment:[null]},
     206:null
   };
-  await p.evaluate(classes=>localStorage.setItem('wangcheng',JSON.stringify({cls:'203',started:true,classes})),classes);
+  await p.evaluate(classes=>sessionStorage.setItem('wangcheng-live',JSON.stringify({cls:'203',started:true,classes})),classes);
   await p.reload();
   await p.click('#btnContinue');
   await p.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
@@ -179,7 +179,7 @@ test('無法解析的本機 JSON 仍可進入標題且不立即覆寫原始內�
   assert.match(dialog.message(),/無法讀取本機存檔/);
   await p.waitForFunction(()=>preloadState.done);
   assert.equal(await p.isVisible('#scr-title'),true);
-  assert.equal(await p.evaluate(()=>localStorage.getItem('wangcheng')),'{');
+  assert.deepEqual(await p.evaluate(()=>[localStorage.getItem('wangcheng-broken'),localStorage.getItem('wangcheng'),readSlots().some(Boolean)]),['{',null,false]);
 });
 
 test('無本堂起點的舊 CSV 與純紀錄從末尾計分，新 CSV 還原同堂上限',async t=>{
@@ -222,7 +222,7 @@ test('CSV 正規化試算表日期與整數起點，同日保留首答、上限�
 test('CSV 錯誤日期或起點提示欄位並保留原存檔',async t=>{
   const p=await classroom(t,'',afterMidnight);
   await speak(p);
-  const snapshot=()=>p.evaluate(()=>[JSON.stringify(S),localStorage.getItem('wangcheng')]);
+  const snapshot=()=>p.evaluate(()=>[JSON.stringify(S),sessionStorage.getItem('wangcheng-live')]);
   const before=await snapshot();
   const valid='日期,班級,座號,房間,事件,EXP\n2026/12/18,112,5,城門,開口回答,10\n班級,112\n已點亮房間,pro-01\n本堂日期,2026-12-18\n本堂起點,0';
   for(const [text,label] of [
@@ -268,7 +268,7 @@ test('只有本堂起點的存檔只計入今天的紀錄，保留早期版本�
   const p=await classroom(t,'',afterMidnight);
   await p.evaluate(()=>{
     const log=[['2026-12-17','203','5','城門','開口回答',10],['2026-12-18','203','5','城門','挑戰完成',2]];
-    localStorage.setItem('wangcheng',JSON.stringify({cls:'203',classes:{203:{log,exp:{5:12},lessonFrom:0}}}));
+    sessionStorage.setItem('wangcheng-live',JSON.stringify({cls:'203',classes:{203:{log,exp:{5:12},lessonFrom:0}}}));
   });
   await p.reload();
   assert.deepEqual(await speak(p),[15,'5 號 +3 EXP（含首答 +1）']);
@@ -315,7 +315,7 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
 
 test('進場先載好音效檔，攻擊、命中和閃避直接播檔案，不再即時合成；靜音仍立即停止', async t => {
   const p = await classroom(t);
-  await p.click('[onclick="showSelect()"]');
+  await p.click('#btnNew');
   await p.evaluate(() => AudioSfx.prepare(S.job));
   await p.waitForFunction(()=>Object.entries(SFX_FILES).every(([name,f])=>f.job&&f.job!==S.job||AudioSfx.loaded(name)===f.n)&&audioCtx.state==='running');
   assert.deepEqual(await p.evaluate(()=>{
@@ -383,7 +383,7 @@ test('分班存檔與 CSV 只計入有效且不重複的房間，練習與班級
       ROOMS.every(r => roomUnlock(r.id).open), $('gameHud').textContent.includes(`已點亮 ${S.lit.length}/5`)];
   });
   for(const data of [{lit:badLit}, {classes:{112:{lit:badLit}}}]){
-    await p.evaluate(data => localStorage.setItem('wangcheng',JSON.stringify({cls:'112',tutorialDone:true,...data})),data);
+    await p.evaluate(data => sessionStorage.setItem('wangcheng-live',JSON.stringify({cls:'112',tutorialDone:true,...data})),data);
     await p.reload();
     assert.deepEqual(await state(),[['pro-05'],false,true,'Boss · 1/5',true,true,true]);
   }

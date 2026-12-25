@@ -25,7 +25,7 @@ async function enterCastle(t, mobile = false) {
     return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
   });
   await page.goto('http://localhost/');
-  await page.locator('[onclick="showSelect()"]').click();
+  await page.locator('#btnNew').click();
   await page.locator('#btnCalmSelect').click();
   await page.locator('[onclick="startGame()"]').click();
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && !document.body.classList.contains('game-booting'));

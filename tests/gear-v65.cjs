@@ -58,7 +58,7 @@ test('v65 舊存檔穿著的八件搬進新部位；CSV 匯出再匯入，收藏
   for (const l of r.bad.slice(0, 5)) assert.deepEqual([l.own, l.wear, l.scraps], [[], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }, 0]);
   assert.deepEqual([r.bad[5].own, r.bad[5].wear], [['o1'], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }]);
   /* 真的從 v64 存檔重新整理進來 */
-  await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('wangcheng')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; localStorage.setItem('wangcheng', JSON.stringify(d)); });
+  await page.evaluate(() => { const d = JSON.parse(sessionStorage.getItem('wangcheng-live')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; sessionStorage.setItem('wangcheng-live', JSON.stringify(d)); });
   await page.reload();
   assert.deepEqual(await page.evaluate(() => [S.loot.wear.aura, S.loot.wear.outfit, 'gearOn' in S, S.loot === S.classes[S.cls].loot]), ['a-tower', 'o4', false, true]);
   const csv = await page.evaluate(async () => {
@@ -231,7 +231,7 @@ test('v65 擊倒掉寶當下就存檔；走近撿到有提示與「新」；不�
     s.dropLoot(500, 500, { kind: 'imp', force: true }); out.calm = [S.loot.own.length, s.drops.length];
     S.calmMode = false; s.applyCalm(); S.gearSeen = 66; S.loot.fresh.length = 0; refreshChar(); out.badge = [$('btnEquip').classList.contains('has-new')]; s.hero.setPosition(300, GROUND_Y); s.syncHeroBody();
     const real = Math.random; Math.random = () => .01; const mob = s.mobs.getChildren()[0]; mob.setPosition(950, mob.y); s.damageMob(mob, 999, 1, false, 0); Math.random = real;
-    out.saved = JSON.parse(localStorage.getItem('wangcheng')).loot.own.length; out.drops = s.drops.length; out.kind = GEAR_BY_ID.get(S.loot.own[0]).rare; run(60); out.stay = s.drops.length;
+    out.saved = JSON.parse(sessionStorage.getItem('wangcheng-live')).loot.own.length; out.drops = s.drops.length; out.kind = GEAR_BY_ID.get(S.loot.own[0]).rare; run(60); out.stay = s.drops.length;
     s.hero.setPosition(s.drops[0].x - 20, GROUND_Y); s.syncHeroBody(); run(3); out.took = s.drops.length; out.msg = $('tutorialMsg').textContent; out.badge.push($('btnEquip').classList.contains('has-new'));
     openTools('equip'); out.tab = [gearTab, document.querySelectorAll('.gear-tag.new').length, S.loot.fresh.length]; closeTools(); out.badge.push($('btnEquip').classList.contains('has-new'));
     s.spawnDrop(gainLoot(S.loot, gearById('o1')), 1500, GROUND_Y - 90); run(420); out.fly = s.drops.length;

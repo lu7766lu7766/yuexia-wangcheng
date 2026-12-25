@@ -15,13 +15,14 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     const origin = 'http://localhost';
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
+      if (url.hostname === 'docs.google.com') return route.fulfill({ contentType: 'text/csv', body: '' });
       if (url.origin !== origin) return route.abort();
       const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await page.goto(origin);
-    assert.equal(await page.evaluate(() => localStorage.getItem('wangcheng')), null);
-    await page.locator('[onclick="showSelect()"]').click();
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('wangcheng-live')), null);
+    await page.locator('#btnNew').click();
     await page.locator('#btnCalmSelect').click();
     await page.locator('[onclick="startGame()"]').click();
     await page.waitForFunction(() => battleScene?.hero?.body.blocked.down);
@@ -38,7 +39,7 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     await page.keyboard.up('ArrowRight');
     await page.keyboard.press('ArrowUp');
     await page.waitForFunction(() => currentRoom?.id === 'pro-01' && !document.querySelector('#view-room').classList.contains('hidden'));
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.wangcheng).tutorialDone), false);
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('wangcheng-live')).tutorialDone), false);
 
     await page.evaluate(() => closeTools());
     const moveTo = async x => {
