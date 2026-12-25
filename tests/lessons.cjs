@@ -23,6 +23,7 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
       throw new DOMException('disabled for routed test', 'NotAllowedError');
     };
   });
+  await page.addInitScript(() => { try { sessionStorage.setItem('wangcheng-role', 'teacher'); } catch (e) {} }); // 教師帶領屬於教師版
   const errors = [];
   const dialogs = [];
   page.on('pageerror', err => errors.push(err.message));

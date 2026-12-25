@@ -11,6 +11,7 @@ async function open(t, job, gender = '男版', opt = {}) {
   t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'block', ...opt }), errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => { try { sessionStorage.setItem('wangcheng-role', 'teacher'); } catch (e) {} }); /* 教師帶領可以直接翻各步驟 */
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());

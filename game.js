@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="66";
+const GAME_VERSION="67";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -45,6 +45,7 @@ const RELICS={
 const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
 /* 測試期間：全部裝備與變身都已取得，變身等級可直接切換。正式上課前把 on 改成 false，回到過關取得。 */
 const TRIAL={on:true};
+{const saved=Teacher.savedTrial();if(saved!==null)TRIAL.on=AIR_JUMP.trial=saved} /* 教師專區切換過就照這台裝置記的 */
 /* ===== v65 紙娃娃裝備：清單與純邏輯在 gear.js，這裡接上存檔。每班一份 S.loot＝{own 打到的, wear 各部位穿的, scraps 鍛造碎片, …} ===== */
 function gearOwned(g){return !!g&&(TRIAL.on||!!g.base||(g.room?(S.equipment||[]).some(it=>it.room===g.room):!!g.owned?.())||S.loot.own.includes(g.id))}
 /* 這個部位現在穿的：沒穿、沒取得就回到一開始的那件（光靈與光環可以空著） */
@@ -253,7 +254,7 @@ let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
 const revealedRooms=new Map();
 const $=id=>document.getElementById(id);
 function setBg(n){document.body.dataset.bg=n}
-function save(){syncClass();localStorage.setItem("wangcheng",JSON.stringify(S))}
+function save(){if(deviceWiped)return;syncClass();localStorage.setItem("wangcheng",JSON.stringify(S))}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
 const assetVersion="?v="+GAME_VERSION;
@@ -290,7 +291,7 @@ function hasSave(){try{const o=JSON.parse(localStorage.getItem("wangcheng")||"nu
  if(o.started||(o.lit&&o.lit.length))return true;
  return !!(o.classes&&Object.values(o.classes).some(c=>c&&(c.lit&&c.lit.length||c.exp&&Object.keys(c.exp).length)))}catch(e){return false}}
 function refreshTitle(){$("btnContinue").disabled=!hasSave();
- $("btnContinue").textContent=hasSave()?`繼續冒險（已點亮 ${S.lit.length}/5 房）`:"繼續冒險（尚無存檔）"}
+ $("btnContinue").textContent=hasSave()?`繼續冒險（已點亮 ${S.lit.length}/5 房）`:"繼續冒險（尚無存檔）";renderTeacher()}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
@@ -749,7 +750,7 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
 function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
- if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();return}
+ if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();return}
  toggleHelp(false);
  if(!$("scr-game").classList.contains("hidden")&&!bossArenaOn)openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
@@ -966,7 +967,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
@@ -978,7 +979,8 @@ function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
  $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
  document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
-function toolsTab(name){const main=$("scr-main");if(main)main.scrollTop=0;document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
+function toolsTab(name){if(!Teacher.is())name="clues"; /* 學生版只有線索欄 */
+ const main=$("scr-main");if(main)main.scrollTop=0;document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
  document.querySelectorAll("[data-tools-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.toolsPane!==name));
  if(name==="relics")renderRelicPanel()}
 
@@ -1089,7 +1091,7 @@ function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
 function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
  document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
-function openTools(view){if(view==="equip"){ /* 新拿到的標「新」，並直接翻到那一頁 */
+function openTools(view){if(view==="tools"&&!Teacher.is())toolsTab("clues");if(view==="equip"){ /* 新拿到的標「新」，並直接翻到那一頁 */
   gearNew=new Set(S.loot.fresh);const g=S.loot.fresh.map(gearById).find(g=>!g.job||g.job===S.job);if(g){gearTab=g.slot;gearPick=null}
   if(S.gearSeen!==66||S.loot.fresh.length){S.gearSeen=66;S.loot.fresh.length=0;save()}}
  $("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
@@ -1100,7 +1102,9 @@ function openTools(view){if(view==="equip"){ /* 新拿到的標「新」，並�
  if(view==="map"){setBg("map");renderMap()}}
 function closeTools(){const notice=roomExitNotice();if(notice)setMsg(notice);showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
-let roomLessonMode="teacher";
+let roomLessonMode="teacher"; /* 只有教師版能選「教師帶領」；學生版一律自己闖關 */
+const roomReady=new Map(); /* 學生中途離開房間再回來，已完成的步驟還在（重新整理就重來） */
+function roomProgress(id){const key=S.cls+"/"+id;if(!roomReady.has(key))roomReady.set(key,new Set());return roomReady.get(key)}
 function roomModeSet(mode){
  roomLessonMode=mode==="student"?"student":"teacher";
  if(currentRoom&&!$("view-room").classList.contains("hidden"))openRoom(currentRoom.id);
@@ -1136,7 +1140,7 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}$(
  $("view-room").innerHTML=`<div class="card room-card">
  <div class="lesson-strip">
   <h2>${r.name}</h2><span>${r.goal}</span>
-  <div class="ls-mode-row" role="group" aria-label="上課模式切換">
+  <div class="ls-mode-row teacher-only" role="group" aria-label="上課模式切換">
    <button type="button" class="ls-mode-pill${roomLessonMode==="teacher"?" is-active":""}" onclick="roomModeSet('teacher')">教師帶領</button>
    <button type="button" class="ls-mode-pill${roomLessonMode==="student"?" is-active":""}" onclick="roomModeSet('student')">個人闖關</button>
   </div>
@@ -1146,7 +1150,8 @@ function openRoom(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}$(
 </div>`;
  if(window.LessonEngine){
   window.LessonEngine.mountRoom($("lessonHost"),currentRoom,{
-   mode:roomLessonMode,
+   mode:Teacher.is()?roomLessonMode:"student",
+   progress:roomProgress(id),
    lit,
    revealed,
    onFinish:(battle)=>finishRoom(battle),
@@ -1198,7 +1203,7 @@ function renderEquip(){
   return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${has?"":" lack"}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${has?g.good:gearFrom(g)}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:has?"":`<i class="gear-tag">未取得</i>`}</button>`};
  const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
   return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:r.unlockDesc+"解鎖"}</em></p>
-   <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv:""}</span></div>`}).join("");
+   <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
  const detail=g=>{const on=gearWorn(g.id),has=gearOwned(g),set=gearSetOf(g.id),cost=LOOT.craft[g.rare],mate=set&&gearById(set.need.find(id=>id!==g.id));
   const act=has?on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`
    :g.from?`<button type="button" class="primary" onclick="craftGear('${g.id}')" ${S.loot.scraps>=cost?"":"disabled"}>鍛造（${cost} 片）</button>`:"";
@@ -1503,7 +1508,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   S.started=true;applyClass(cls);resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}})};
-function resetAll(){if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
+function resetAll(){if(!Teacher.is())return;if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
  const cls=S.cls;S.classes[cls]=blankClass();applyClass(cls);save();location.reload()}}
 $("bossFace").setAttribute("role","img");$("bossFace").setAttribute("aria-label","迷途信使");
 /* 學生模式：網域練習在本機核對，不讀取班級成績。 */

@@ -1,0 +1,93 @@
+/* ===== v67 教師版：學生版是預設，教師版要輸入密碼 =====
+   身分只記在這個分頁（sessionStorage），關掉分頁或按「離開教師版」就回到學生版。
+   這裡只放加鹽雜湊，不放密碼；換密碼請執行 node tools/teacher-password.cjs，它會直接改好下面的 KEY。
+   這是單機網頁，密碼用來擋誤按與好奇，懂開發者工具的人仍可繞過；真正的成績以老師手上的紀錄為準。 */
+const Teacher=(()=>{
+ const KEY=/*KEY*/{salt:"9e869410ab8128c855e8cb2c83ff8189",rounds:600000,hash:"a2e3ad14efc429aa111338634db7ee7d6bc896ed3c9d53b53f01e21c96f4a969"}/*KEY*/;
+ const ROLE="wangcheng-role",TRIAL_STORE="wangcheng-trial",LIMIT=5,WAIT=30000;
+ let on=false,fails=0,lockedUntil=0;
+ try{on=sessionStorage.getItem(ROLE)==="teacher"}catch(e){}
+ const mark=()=>{if(typeof document!=="undefined"&&document.body)document.body.dataset.role=on?"teacher":"student"};
+ const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,"0")).join("");
+ const bytes=text=>Uint8Array.from(text.match(/../g)||[],h=>parseInt(h,16));
+ /* 大小寫、空白、連字號都不計較，手機比較好打 */
+ const clean=text=>String(text).toLowerCase().replace(/[^a-z0-9]/g,"");
+ async function digest(text,key){
+  const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(clean(text)),"PBKDF2",false,["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes(key.salt),iterations:key.rounds},raw,256));
+ }
+ function set(value){on=!!value;try{on?sessionStorage.setItem(ROLE,"teacher"):sessionStorage.removeItem(ROLE)}catch(e){}mark()}
+ mark();
+ return {KEY,
+  is:()=>on,
+  leave:()=>set(false),
+  /* 回傳空字串＝通過，否則是給人看的原因 */
+  async login(text){
+   const left=Math.ceil((lockedUntil-Date.now())/1000);
+   if(left>0)return "輸入錯誤太多次，請等 "+left+" 秒再試。";
+   if(!clean(text))return "請輸入密碼。";
+   if(typeof crypto==="undefined"||!crypto.subtle)return "這個瀏覽器無法驗證密碼，請改用正式網址（https）開啟。";
+   if(await digest(text,KEY)===KEY.hash){fails=0;set(true);return ""}
+   if(++fails>=LIMIT){fails=0;lockedUntil=Date.now()+WAIT;return "輸入錯誤太多次，請等 "+WAIT/1000+" 秒再試。"}
+   return "密碼不對，再試一次。";
+  },
+  /* 測試模式存在這台裝置；沒設定過就用程式裡的預設 */
+  savedTrial(){try{const v=localStorage.getItem(TRIAL_STORE);return v==="1"?true:v==="0"?false:null}catch(e){return null}},
+  saveTrial(v){try{localStorage.setItem(TRIAL_STORE,v?"1":"0")}catch(e){}}
+ };
+})();
+
+/* ===== 教師專區畫面：沒登入顯示密碼，登入後顯示工具（主選單與遊戲中的「選單」都能開） ===== */
+let teacherReturnFocus=null;
+function openTeacher(){
+ const p=$("teacherPanel");if(!p||!p.classList.contains("hidden"))return;
+ teacherReturnFocus=document.activeElement;p.classList.remove("hidden");
+ if(battleScene)pauseExplore();
+ renderTeacher();
+}
+function closeTeacher(){
+ const p=$("teacherPanel");if(!p||p.classList.contains("hidden"))return;
+ $("teacherPw").value="";p.classList.add("hidden");
+ teacherReturnFocus?.blur?.();teacherReturnFocus=null;document.activeElement?.blur?.();resumeExplore();
+}
+function renderTeacher(message=""){
+ const on=Teacher.is();
+ $("teacherLogin").classList.toggle("hidden",on);$("teacherZone").classList.toggle("hidden",!on);
+ $("teacherStatus").textContent=message;
+ $("btnTeacher").textContent=on?"教師專區":"教師版";$("teacherBadge").hidden=!on;
+ if(on){
+  $("teacherInfo").textContent=S.cls+" 班・已點亮 "+S.lit.length+"/5 房・戰鬥等級 "+S.hero.lv;
+  $("btnTrial").textContent="測試模式："+(TRIAL.on?"開":"關");$("btnTrial").setAttribute("aria-pressed",String(TRIAL.on));
+  $("btnResetClass").textContent="重置 "+S.cls+" 班";
+ }
+ if(!$("teacherPanel").classList.contains("hidden"))$(on?"teacherClose":"teacherPw").focus({preventScroll:true});
+}
+async function teacherLogin(event){
+ event.preventDefault();
+ const btn=$("teacherEnter");if(btn.disabled)return;
+ btn.disabled=true;$("teacherStatus").textContent="確認中…";
+ let why;try{why=await Teacher.login($("teacherPw").value)}catch(e){why="驗證時出錯，請再試一次。"}
+ btn.disabled=false;$("teacherPw").value="";
+ /* 等待驗證時關掉了視窗：當作取消，不留在教師版 */
+ if($("teacherPanel").classList.contains("hidden")){if(!why)Teacher.leave();renderTeacher();return}
+ renderTeacher(why);
+}
+function teacherLeave(){Teacher.leave();closeTeacher();renderTeacher();toolsTab("clues")}
+/* 測試模式：全部裝備、變身、二段跳先開放，可以試等級。關掉後回到靠過關與打怪取得 */
+function setTrial(on){
+ if(!Teacher.is())return;
+ TRIAL.on=AIR_JUMP.trial=!!on;Teacher.saveTrial(TRIAL.on);
+ pruneGear();if(battleScene?.form&&battleScene.form!=="人")battleScene.revertForm("teacher");
+ gearChanged();renderRelicPanel();refreshChar();renderTeacher();
+}
+/* 清掉這台裝置上的全部遊戲紀錄（每一班），按鍵與觸控鍵位置、音效開關留著 */
+let deviceWiped=false;
+function clearDevice(){
+ if(!Teacher.is())return;
+ const names=Object.keys(S.classes||{}).join("、");
+ if(!confirm("清除這台裝置上的全部紀錄？\n\n"+(names?"會刪掉 "+names+" 班的":"會刪掉")+"房間進度、裝備、等級、EXP 與線索，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先按「匯出 CSV」。"))return;
+ deviceWiped=true; /* 之後的 save() 不可以把舊紀錄寫回去 */
+ for(const key of ["wangcheng","yuexia-student-v1"])localStorage.removeItem(key);
+ for(const key of ["wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
+ Teacher.saveTrial(false);location.reload();
+}
