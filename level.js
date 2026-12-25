@@ -2,7 +2,7 @@
 /* v66 打怪升級與菁英怪：升級公式、存檔檢查的純邏輯，以及場景裡的經驗、升級演出與四種菁英招式。
    這裡的等級只影響戰鬥。課堂的 EXP（S.exp，老師發的）是另一份紀錄，兩邊互不加減，也不影響答題與 Boss 階段扣血。 */
 const HERO_LEVEL={max:20,step:.02,cap0:5,capRoom:3,room:35,guard:60,boss:80,trial:[1,5,10,15,20]};
-const LEVEL_PERKS=[[5,"擊倒怪物，回復 4 點生命"],[10,"擊倒菁英怪，再回復 12 點生命、15 點魔力"],[15,"愛心回復 20 → 28 點生命"],[20,"滿級，金色徽記"]];
+const LEVEL_PERKS=[[5,"擊倒怪物，回復 4 點生命"],[10,"擊倒菁英怪，再回復 12 點生命、15 點魔力"],[15,"愛心回復 20 → 28 點生命"],[20,"滿級，名字前有金色徽記"]];
 const MOB_XP={imp:[1,8],skeleton:[1,10],grimoire:[3,12],gargoyle:[5,16]}; /* [怪的等級, 經驗] */
 /* 升下一級要多少經驗；一路到 20 級共 3,040 */
 function heroNeed(lv){return 25+15*(lv-1)}
@@ -60,7 +60,7 @@ const LEVEL_SCENE={
   heroLevelUp(before){
     if(!this.hero?.active||this.ended)return;
     const lv=heroLv(),old=this.maxhp;
-    this.lvMul=levelMul(lv);this.maxhp=heroMaxHp(this.gear);
+    this.capTold=false;this.lvMul=levelMul(lv);this.maxhp=heroMaxHp(this.gear);
     if(!this.dead){this.hp=this.maxhp;this.mana=100}
     this.drawHud();
     const x=this.hero.x,gold=lv>=HERO_LEVEL.max;
@@ -122,6 +122,7 @@ const LEVEL_SCENE={
     this.endEliteAct(m,1400)},
   clearElites(){
     this.mobs?.getChildren().forEach(m=>this.endEliteAct(m,1200));
+    for(const l of this.eliteBolts())this.destroyLetter(l);
     this.eliteG?.clear();this.eliteDrawn=false},
   eliteBolts(){return this.letters?this.letters.getChildren().filter(l=>l.active&&l.eliteBolt):[]},
   breakEliteBolt(l){
@@ -135,7 +136,7 @@ const LEVEL_SCENE={
   /* 每幀一次。回傳 true＝這一幀由菁英招式控制，不走一般小怪的動作 */
   stepElite(m,time,dt,slow){
     const e=m.elite,R=ELITE_RULE,h=this.hero,dx=h.x-m.x,adx=Math.abs(dx);
-    if(this.physics.world.isPaused)return !!e.act; /* 停格中不計時 */
+    if(this.physics.world.isPaused){if(e.act?.stage==="wind")this.warnElite(m,e.act,Math.min(1,e.act.age/e.wind));return !!e.act} /* 停格中不計時，紅光留著 */
     if(e.act){this.stepEliteAct(m,e.act,time,dt*slow);return true}
     e.wait-=dt;
     if(time<m.getData("lockUntil"))return false;

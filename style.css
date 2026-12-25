@@ -2618,3 +2618,9 @@ body:is([data-tab="map"],[data-tab="equip"]) #charCard .char-actions{grid-column
 /* 等級文字會壓在金色條上：深色描邊才看得清楚 */
 #domHud #hudLvBar .bar-fill{background:linear-gradient(90deg,#6b4c0a,#a37d18 60%,#c99f2e)}
 #domHud #hudLvBar #hudLvText{color:#fffaf0;font-weight:700;text-shadow:0 0 2px #120a00,0 0 2px #120a00,0 0 3px #120a00,0 1px 2px #000}
+/* 滿級的金色徽記：八角星 */
+.hud-name.lv-max::before,.level-now.lv-max::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.25em;vertical-align:-.12em;
+ background:radial-gradient(circle,#fffbe6 12%,#ffdf6b 42%,#c98a12 100%);filter:drop-shadow(0 0 3px rgba(255,205,96,.9));
+ clip-path:polygon(50% 0,61% 24%,85% 15%,76% 39%,100% 50%,76% 61%,85% 85%,61% 76%,50% 100%,39% 76%,15% 85%,24% 61%,0 50%,24% 39%,15% 15%,39% 24%)}
+#domHud #hudLvBar.lv-max #hudLvText{color:#2a1500;text-shadow:0 0 2px #fff2c0,0 0 3px #fff2c0}
+@media (max-height:520px){#domHud .hud-name.lv-max{font-size:14.5px}}

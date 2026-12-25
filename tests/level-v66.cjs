@@ -242,6 +242,9 @@ test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲�
     { const m = arena('imp', 230); windup(m); run(3); const hp = s.hp; ws.s.time.now += 5000; step(); out.pause = [m.elite.act?.stage, s.hp === hp]; }
     { const m = arena('grimoire', 260); windup(m); while (!s.eliteBolts().length) step(); S.calmMode = true; s.applyCalm(); out.calm = [!!m.elite.act, s.eliteBolts().length, m.elite.glow.visible, m.elite.label.visible, m.elite.ring.visible, s.eliteDrawn]; S.calmMode = false; s.applyCalm(); step(); out.wake = m.elite.glow.visible; }
     { const m = arena('imp', 230); windup(m); run(4); s.invulnUntil = 0; s.hp = 1; s.hurtHero(99, 1200); const x = m.x; out.die = [s.dead, !!m.elite.act, s.eliteDrawn]; run(30); out.still = Math.abs(m.x - x) < 5; run(100); out.revive = !s.dead; }
+    { const m = arena('grimoire', 260); windup(m); while (!s.eliteBolts().length) step(); s.invulnUntil = 0; s.hp = 1; s.hurtHero(99, 1200); out.bolts = s.eliteBolts().length; run(130); }
+    { const m = arena('imp', 230); windup(m); run(6); s.physics.world.pause(); const age = m.elite.act.age; step(); step(); out.freeze = [m.elite.act.age === age, s.eliteDrawn]; s.physics.world.resume(); }
+    { const m = arena('imp', 230); windup(m); m.setData('slowUntil', s.time.now + 9000); run(44); out.iced = [m.elite.act?.stage, m.getData('warnTxt').visible]; }
     { const m = arena('imp', 300), e = m.elite, parts = [e.glow, e.ring, e.label]; m.destroy(); out.parts = parts.map(o => o.active); }
     return out;
   });
@@ -251,6 +254,7 @@ test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲�
   assert.deepEqual(r.calm, [false, 0, false, false, false, false]); assert.ok(r.wake);
   assert.deepEqual(r.die, [true, false, false]); assert.ok(r.still); assert.ok(r.revive);
   assert.deepEqual(r.parts, [false, false, false]);
+  assert.equal(r.bolts, 0, '倒下時飛行中的咒彈一起收掉'); assert.deepEqual(r.freeze, [true, true], '停格中紅光留著'); assert.deepEqual(r.iced, ['wind', true], '冰凍時驚嘆號和紅光一起');
   /* 獎勵戰：12 級起兩隻，守衛給經驗；回長廊沒有殘留 */
   await page.evaluate(() => { S.hero.lv = 12; S.hero.xp = 0; phaserGame.loop.wake(); startBattle(''); });
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero?.body.blocked.down && battleScene.kbReady);
@@ -271,7 +275,7 @@ test('v66 戰鬥畫面只有等級、沒有 EXP 字樣；課堂 EXP 留在老師
   });
   assert.match(r.hud, /Lv 5　40 \/ 85/); assert.doesNotMatch(r.hud, /EXP/);
   assert.equal(r.bar, '47%'); assert.equal(r.tool, 'EXP 12（12 / 20）');
-  assert.match(r.pane, /再 45 經驗升級|目前最高 Lv 5/); assert.deepEqual([r.on, r.btn, r.live], [1, 6, 0]);
+  assert.match(r.pane, /還能再存 44 經驗；目前最高 Lv 5，再點亮一間房可到 Lv 8/); assert.deepEqual([r.on, r.btn, r.live], [1, 6, 0]);
 });
 
 test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成新角色與新等級', { timeout: 90000 }, async t => {

@@ -424,6 +424,7 @@ if ("serviceWorker" in navigator) {
        var hb=heroBar(),lvFill=document.getElementById('hudLvFill');
        setW(lvFill,hb.pct+'%');setA(lvFill?.parentElement,hb.pct);setT(document.getElementById('hudLvText'),hb.text);
        document.getElementById('hudLvBar')?.classList.toggle('lv-max',hb.lv>=20);
+       hudName?.classList.toggle('lv-max',hb.lv>=20);
      }
      if(typeof S!=='undefined'&&S.exp){
        var total=Object.values(S.exp).reduce(function(a,b){return a+(+b||0)},0),
