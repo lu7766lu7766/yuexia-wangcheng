@@ -2635,7 +2635,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 #teacherPanel{background:rgba(3,4,14,.72)}
 .teacher-card{width:min(560px,94vw)}
 #teacherLogin label{display:block;margin:6px 0 8px;font-size:17px}
-#teacherPw{width:100%;box-sizing:border-box;min-height:48px;font-size:20px;letter-spacing:.12em;text-align:center}
+#teacherPw{width:100%;box-sizing:border-box;min-height:48px;font-size:22px;letter-spacing:.12em;text-align:center;background:#0a0c1c!important;color:#fff3cf}
 .teacher-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 #teacherInfo{margin:0 0 8px;color:var(--gold2);font-size:16px;text-align:center}
 #teacherZone section{display:grid;grid-template-columns:172px 1fr;gap:12px;align-items:center;margin-top:8px}
@@ -2661,3 +2661,4 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 }
 .teacher-pw{display:grid;grid-template-columns:1fr auto;gap:8px}
 #teacherPwShow{width:auto;min-width:72px}
+#teacherPwShow[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}

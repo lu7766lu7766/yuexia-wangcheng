@@ -3,7 +3,7 @@
    這裡只放加鹽雜湊，不放密碼；換密碼請執行 node tools/teacher-password.cjs，它會直接改好下面的 KEY。
    這是單機網頁，密碼用來擋誤按與好奇，懂開發者工具的人仍可繞過；真正的成績以老師手上的紀錄為準。 */
 const Teacher=(()=>{
- const KEY=/*KEY*/{salt:"9e869410ab8128c855e8cb2c83ff8189",rounds:600000,hash:"a2e3ad14efc429aa111338634db7ee7d6bc896ed3c9d53b53f01e21c96f4a969"}/*KEY*/;
+ const KEY=/*KEY*/{salt:"1c5f30249b3cd95651aa5460a2c93a04",rounds:600000,hash:"ab5f455bd9aac8c736a7b6f394742e037e36c3fd353c03b2c06870a5cc78e33b"}/*KEY*/;
  const ROLE="wangcheng-role",TRIAL_STORE="wangcheng-trial",WAIT_STORE="wangcheng-teacher-wait",LIMIT=5,WAIT=30000;
  let on=false,fails=0,lockedUntil=0;
  /* 錯誤次數記在這台裝置，重新整理不能跳過等待 */
@@ -66,6 +66,12 @@ function renderTeacher(message=""){
  }
  if(!$("teacherPanel").classList.contains("hidden"))$(on?"teacherClose":"teacherPw").focus({preventScroll:true});
 }
+/* 還沒輸入時按「顯示」不會有變化，改成提醒先輸入 */
+function toggleTeacherPw(){
+ const pw=$("teacherPw"),show=pw.type==="password";
+ if(show&&!pw.value){$("teacherStatus").textContent="先輸入密碼，再按「顯示」就看得到內容。";pw.focus({preventScroll:true});return}
+ $("teacherStatus").textContent="";showTeacherPw(show);
+}
 function showTeacherPw(show){
  $("teacherPw").type=show?"text":"password";$("teacherPwShow").textContent=show?"隱藏":"顯示";$("teacherPwShow").setAttribute("aria-pressed",String(show));
 }
@@ -75,9 +81,10 @@ async function teacherLogin(event){
  btn.disabled=true;$("teacherStatus").textContent="確認中…";
  let why;try{why=await Teacher.check($("teacherPw").value)}catch(e){why="驗證時出錯，請再試一次。"}
  if(turn!==teacherTry)return;
- btn.disabled=false;$("teacherPw").value="";
- if(!why){Teacher.enter();dropRoomView();showTeacherPw(false)}
+ btn.disabled=false;
+ if(!why){$("teacherPw").value="";Teacher.enter();dropRoomView();showTeacherPw(false)}
  renderTeacher(why);
+ if(why)$("teacherPw").select(); /* 打錯先留著，按「顯示」看得到錯在哪；直接重打會整個蓋掉 */
 }
 /* 換身分時收掉剛才開著的房間，「回房間」才不會露出另一種身分的畫面 */
 function dropRoomView(){currentRoom=null;$("view-room").textContent=""}

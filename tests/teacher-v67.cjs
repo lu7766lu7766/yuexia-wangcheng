@@ -141,7 +141,14 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   assert.deepEqual(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); openTeacher(); await p; const r = [Teacher.is(), $('teacherEnter').disabled]; closeTeacher(); return r; }), [false, false]);
   /* 驗證途中關掉視窗就是取消 */
   assert.equal(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); await p; return Teacher.is(); }), false);
-  await page.click('#btnTeacher'); await page.click('#teacherPwShow'); assert.equal(await page.getAttribute('#teacherPw', 'type'), 'text'); await page.keyboard.press('Escape');
+  /* 顯示／隱藏：空的時候提醒先輸入；打錯時留著內容可以看，重打會整個蓋掉；關掉視窗就清空 */
+  const pw = () => page.evaluate(() => [$('teacherPw').type, $('teacherPw').value, $('teacherPwShow').textContent, document.activeElement.id]);
+  await page.click('#btnTeacher'); await page.click('#teacherPwShow'); assert.deepEqual(await pw(), ['password', '', '顯示', 'teacherPw']); assert.match(await page.textContent('#teacherStatus'), /先輸入密碼/);
+  await page.keyboard.type('wrong-1'); await page.click('#teacherPwShow'); assert.deepEqual(await pw(), ['text', 'wrong-1', '隱藏', 'teacherPw']); assert.equal(await page.textContent('#teacherStatus'), '');
+  await page.click('#teacherPwShow'); assert.deepEqual(await pw(), ['password', 'wrong-1', '顯示', 'teacherPw']);
+  await page.keyboard.press('Enter'); await page.waitForFunction(() => /密碼不對/.test($('teacherStatus').textContent)); assert.equal((await pw())[1], 'wrong-1');
+  await page.click('#teacherPwShow'); assert.deepEqual((await pw()).slice(0, 2), ['text', 'wrong-1']);
+  await page.keyboard.press('Escape'); assert.deepEqual((await pw()).slice(0, 3), ['password', '', '顯示']);
   await login(page, 'TESTPASS99');
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, $('teacherPw').value, $('teacherPw').type]), [true, 'teacher', '', 'password']);
   assert.equal(await page.locator('#teacherZone').isVisible(), true); await page.click('#teacherClose');
