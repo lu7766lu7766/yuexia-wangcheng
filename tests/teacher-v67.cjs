@@ -247,3 +247,32 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   assert.equal(await page.locator('.gear-relic .up').count(), 3);
   for (let i = 0; i < 3; i++) assert.equal(await page.evaluate(i => { const c = document.querySelectorAll('.gear-relic')[i].getBoundingClientRect(), b = document.querySelectorAll('.gear-relic .up')[i], r = b.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && b.scrollWidth <= b.clientWidth + 1; }, i), true, '升級鈕在卡片內 ' + i);
 });
+
+test('v68 主選單的「清除本機紀錄」：先問教師密碼，通過才清除並回到學生版；關掉或取消就不清', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { S.lit.push('pro-01'); save(); });
+  const lit = () => page.evaluate(() => (JSON.parse(localStorage.getItem('wangcheng') || '{}').classes?.[S.cls]?.lit || []).length);
+  await page.click('#btnTitleClear'); assert.match(await page.textContent('#teacherStatus'), /請先輸入教師密碼/); assert.deepEqual(page.dialogs, []);
+  await page.fill('#teacherPw', 'nope'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /密碼不對/.test($('teacherStatus').textContent)); assert.deepEqual(page.dialogs, []);
+  /* 關掉視窗就忘記要清除，之後一般登入不會跳出清除 */
+  await page.keyboard.press('Escape'); await login(page); assert.equal(await page.evaluate(() => Teacher.is()), true); assert.deepEqual(page.dialogs, []); assert.equal(await lit(), 1);
+  await page.getByRole('button', { name: '離開教師版' }).click();
+  await page.click('#btnTitleClear'); await page.fill('#teacherPw', PW);
+  await Promise.all([page.waitForNavigation(), page.keyboard.press('Enter')]); await page.waitForFunction(() => preloadState.done);
+  assert.equal(page.dialogs.length, 1); assert.match(page.dialogs[0], /清除這台裝置上的全部紀錄/);
+  assert.deepEqual(await page.evaluate(() => [S.lit.length, Teacher.is(), TRIAL.on, $('btnContinue').disabled]), [0, false, false, true]);
+  const no = await open(t, { accept: false });
+  await no.evaluate(() => { S.lit.push('pro-01'); save(); }); await no.click('#btnTitleClear'); await no.fill('#teacherPw', PW); await no.keyboard.press('Enter'); await no.waitForFunction(() => Teacher.is());
+  assert.equal(no.dialogs.length, 1); assert.equal(await no.evaluate(() => S.lit.length), 1);
+});
+
+test('v68 穿上光環腳下沒有圈，數值照舊', { timeout: 60000 }, async t => {
+  const page = await open(t); await play(page);
+  const r = await page.evaluate(() => {
+    const s = battleScene; TRIAL.on = true; s.scene.pause();
+    const look = id => { S.loot.wear.aura = id; s.applyGear(); s.syncDress(s.time.now); return [s.children.list.filter(o => o.visible).length, s.maxhp, !!s.dress.ring, s.textures.exists('dress-ring')]; };
+    return [null, 'a-tower', 'a-frost', 'a-forge'].map(look);
+  });
+  for (const x of r) assert.deepEqual([x[0], x[2], x[3]], [r[0][0], false, false]);
+  assert.ok(r[1][1] > r[0][1] * 1.3, '燈塔徽記仍加生命');
+});

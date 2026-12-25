@@ -2663,3 +2663,6 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 #teacherPwShow{width:auto;min-width:72px}
 #teacherPwShow[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
 #teacherPw::selection{background:#d9b14a;color:#14100a}
+/* v68 主選單：操作說明與清除本機紀錄並排一列 */
+.title-menu button:last-child{grid-column:auto}
+.title-menu #btnInstall{grid-column:1/-1}

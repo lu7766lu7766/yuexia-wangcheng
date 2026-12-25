@@ -42,7 +42,7 @@ const Teacher=(()=>{
 })();
 
 /* ===== 教師專區畫面：沒登入顯示密碼，登入後顯示工具（主選單與遊戲中的「選單」都能開） ===== */
-let teacherReturnFocus=null,teacherTry=0;
+let teacherReturnFocus=null,teacherTry=0,teacherNext=null;
 function openTeacher(){
  const p=$("teacherPanel");if(!p||!p.classList.contains("hidden"))return;
  teacherReturnFocus=document.activeElement;p.classList.remove("hidden");$("teacherEnter").disabled=false;
@@ -51,7 +51,7 @@ function openTeacher(){
 }
 function closeTeacher(){
  const p=$("teacherPanel");if(!p||p.classList.contains("hidden"))return;
- teacherTry++;$("teacherPw").value="";showTeacherPw(false);p.classList.add("hidden"); /* 關掉視窗＝取消還在進行的驗證 */
+ teacherTry++;teacherNext=null;$("teacherPw").value="";showTeacherPw(false);p.classList.add("hidden"); /* 關掉視窗＝取消還在進行的驗證 */
  teacherReturnFocus?.blur?.();teacherReturnFocus=null;document.activeElement?.blur?.();resumeExplore();
 }
 function renderTeacher(message=""){
@@ -84,6 +84,7 @@ async function teacherLogin(event){
  btn.disabled=false;
  if(!why){$("teacherPw").value="";Teacher.enter();dropRoomView();showTeacherPw(false)}
  renderTeacher(why);
+ if(!why&&teacherNext){const next=teacherNext;teacherNext=null;next()}
  if(why)$("teacherPw").select(); /* 打錯先留著，按「顯示」看得到錯在哪；直接重打會整個蓋掉 */
 }
 /* 換身分時收掉剛才開著的房間，「回房間」才不會露出另一種身分的畫面 */
@@ -98,12 +99,19 @@ function setTrial(on){
 }
 /* 清掉這台裝置上的全部遊戲紀錄（每一班），按鍵與觸控鍵位置、音效開關留著 */
 let deviceWiped=false;
-function clearDevice(){
+/* 主選單的「清除本機紀錄」：先問教師密碼，通過後直接詢問是否清除；清完回到學生版從頭開始 */
+function askClearDevice(){
+ const go=()=>clearDevice(true);
+ if(Teacher.is())return go();
+ openTeacher();teacherNext=go;$("teacherStatus").textContent="清除紀錄要老師同意，請先輸入教師密碼。";
+}
+function clearDevice(backToStudent=false){
  if(!Teacher.is())return;
  const names=Object.keys(S.classes||{}).join("、");
  if(!confirm("清除這台裝置上的全部紀錄？\n\n"+(names?"會刪掉 "+names+" 班的":"會刪掉")+"房間進度、裝備、等級、EXP 與線索，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先按「匯出 CSV」，一次只匯出目前這一班（"+S.cls+" 班）。"))return;
  deviceWiped=true; /* 之後的 save() 不可以把舊紀錄寫回去 */
  for(const key of ["wangcheng","yuexia-student-v1"])localStorage.removeItem(key);
  for(const key of ["wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
+ if(backToStudent)Teacher.leave();
  Teacher.saveTrial(false);location.reload();
 }
