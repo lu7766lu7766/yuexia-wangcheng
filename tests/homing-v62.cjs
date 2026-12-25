@@ -70,7 +70,7 @@ test('法球追著移動的目標跑：往上飛、往下逃、走開、從高�
 test('鎖定了就打得到、沒碰到就不會炸：各種遠近高低的目標，途中目標消失也不會隔空打到地面的怪', { timeout: 90000 }, async t => {
   const page = await open(t, 'appraiser', '女版');
   const r = await page.evaluate(() => {
-    const { s, step } = hm, mobs = s.mobs.getChildren(), [a, c] = mobs, b = s.hero.body, G = GROUND_Y, bad = [], n = { shot: 0, lock: 0, hurt: 0, ghost: 0, late: 0 };
+    const { s, step } = hm, mobs = s.mobs.getChildren(), [a, c] = mobs, b = s.hero.body, G = GROUND_Y, bad = [], n = { shot: 0, lock: 0, hurt: 0, ghost: 0 };
     const put = (o, x, cy) => { o.body.updateFromGameObject(); o.setPosition(o.x + x - o.body.center.x, o.y + cy - o.body.center.y); o.body.updateFromGameObject(); };
     const shoot = (face, stage, hz, x, cy, vanish) => {
       s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity; s.comboRestUntil = s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
@@ -100,6 +100,38 @@ test('鎖定了就打得到、沒碰到就不會炸：各種遠近高低的目�
     b.moves = true; return { bad: bad.slice(0, 6), count: bad.length, n };
   });
   assert.equal(r.count, 0, JSON.stringify(r)); assert.ok(r.n.lock > 120 && r.n.hurt > 120 && r.n.ghost > 0, JSON.stringify(r.n));
+});
+
+test('法球攔截信使的咒卷：遠近都打得碎，畫面真的碰到；赤焰不追、站著打不碎', { timeout: 90000 }, async t => {
+  const page = await open(t, 'appraiser', '女版');
+  await page.evaluate(() => { phaserGame.loop.wake(); S.lit = ROOMS.map(r => r.id); showBoss(); startBossBattle(); });
+  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && battleScene.hero?.body.blocked.down);
+  const rows = await page.evaluate(() => {
+    const s = battleScene, f = s.bossFight, out = []; phaserGame.loop.sleep(); s.fxHitstop = () => {}; let now = s.time.now;
+    const step = d => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
+    let broke = false; const original = f.breakLetter.bind(f); f.breakLetter = l => { original(l); if (!l.active) broke = true; }; /* 撞到主角也會消失，只算被打碎的 */
+    for (const urgent of [false, true]) for (const x of [230, 300, 400]) for (const stage of [0, 1, 2]) for (const dist of [120, 160, 205, 250, 290, 330]) {
+      f.clearLetters(); f.clearAttack(); f.attack.until = Infinity; f.shield = 50; s.clearAttacks(); s.invulnUntil = Infinity;
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.comboStage = -1; s.lastAtk = -Infinity; s.comboRestUntil = s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
+      const from = { x: 834, y: GROUND_Y - (urgent ? BOSS_RULE.lowHeight : 112) };
+      f.throwLetter(from, urgent ? Math.PI : Math.atan2(s.hero.body.center.y - 20 - from.y, x - from.x), urgent);
+      const l = f.letters()[0]; let hit = null, near = null; broke = false; let at = 0;
+      for (let i = 0; i < 200 && l.active && l.x > x - 40; i++) {
+        if (!hit && l.x - x <= dist) { s.startComboStage(stage, 1); hit = s.attacks.at(-1); }
+        const b = l.body, box = [b.top, b.bottom]; if (!hit || s.time.now < hit.hitStart) at = b.left - s.hero.body.right; step(1000 / 60);
+        if (hit?.fly) near = Math.max(0, box[0] - hit.fly.y, hit.fly.y - box[1]) - hit.profile.ry;
+      }
+      out.push({ urgent, x, stage, dist, broke, late: at < 30, near, chased: urgent && hit.target === l });
+    }
+    phaserGame.loop.wake(); return out;
+  });
+  assert.ok(rows.filter(r => !r.urgent && !r.late).length >= 36, '大多數距離都來得及攔');
+  for (const r of rows) {
+    const m = JSON.stringify(r); if (process.env.SHOW) console.log(m);
+    if (r.urgent || !r.late) assert.equal(r.broke, !r.urgent, m); /* 法球離杖時咒卷已貼到身上（不到 30 px）算出手太晚 */
+    assert.equal(r.chased, false, m);
+    if (!r.urgent && r.dist >= 205) assert.ok(r.near < 4, '畫面要碰到 ' + m);
+  }
 });
 
 test('蝙蝠大小：身長連翼約為人身高的四成到一半，貼合碰撞框，其他形態不變', { timeout: 60000 }, async t => {

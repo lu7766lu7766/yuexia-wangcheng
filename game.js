@@ -4536,16 +4536,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.fxBurst(x-face*rx*.6,y,{n:shards,dir:face>0?Math.PI:0,spread:1.4,speed:[20,90],grav:60,colors:[0xd9b0ff,0x9a5cff,0xffe9c2],ttl:[180,360],scale:.8});
     }
   }
-  /* v62 追蹤：前方射程內、轉得過去的最近一個敵人；背後、牆後與射程外的不追。 */
+  /* v62 追蹤：前方射程內、轉得過去的最近一個敵人或咒卷；背後、牆後、射程外的與赤焰（要跳起來打）不追。 */
   orbTarget(hit,x,y,rx){
     const {face}=hit;let best=null,near=Infinity;
     for(const m of this.foes()){
-      if(!m?.body?.enable||m.isBossLetter||m.getData("dead"))continue;
+      if(!m?.body?.enable||m.urgent||hit.hitSet.has(m)||m.getData("dead"))continue;
       const {left,right}=m.body,edge=face>0?left:right,far=face>0?right:left,gap=(edge-x)*face-rx;
       if((far-x)*face<0||(edge-hit.originX)*face>hit.range||gap>=near)continue;
       if(hit.stopX!==undefined&&(edge-hit.stopX)*face>=0)continue;
-      /* 到牠後緣之前追得上才鎖定；中途才換目標要先轉向，少給一點餘裕 */
-      if(Math.abs(this.orbAimY(y,m.body)-y)>(far-x)*face*ORB_TURN+(hit.target===undefined||hit.target===m?rx:0))continue;
+      /* 飛到牠後緣（或射程盡頭、牆邊）之前追得上才鎖定；中途才換目標要先轉向，少給一點餘裕 */
+      const reach=Math.max(0,Math.min((far-x)*face,hit.range-rx-(x-hit.originX)*face,hit.stopX===undefined?Infinity:(hit.stopX-x)*face-rx));
+      if(Math.abs(this.orbAimY(y,m.body)-y)>reach*ORB_TURN+(hit.target===undefined||hit.target===m?rx:0))continue;
       near=gap;best=m;
     }
     return best;
@@ -6766,9 +6767,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (S.calmMode || this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
     if (Math.abs(this.boss.x - this.hero.x) > 560) return;
     this.boss.play("boss-attack", true);
-    this.fxBurst(this.boss.x-36,this.boss.y,{n:10,dir:Math.PI,spread:2.4,
+    const side=this.hero.x>this.boss.x?1:-1;
+    this.fxBurst(this.boss.x+side*36,this.boss.y,{n:10,dir:side>0?0:Math.PI,spread:2.4,
       speed:[30,120],grav:-60,colors:[0xe5484d,0xf3d27a,0xc9a0ff],ttl:[300,560],shrink:.6});
-    this.fxRing(this.boss.x-36,this.boss.y,0x7a1f3d,.8);
+    this.fxRing(this.boss.x+side*36,this.boss.y,0x7a1f3d,.8);
     const revision=this.calmRevision;
     this.time.delayedCall(360, () => {
       if (revision!==this.calmRevision || this.ended || this.dead || !this.boss?.body.enable) return;
