@@ -1,24 +1,25 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "71";
+const CACHE_VERSION = CACHE_PREFIX + "72";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "./",
-  "index.html?v=71",
-  "style.css?v=71",
-  "prologue.js?v=71",
-  "lesson.js?v=71",
-  "gear.js?v=71",
-  "level.js?v=71",
-  "teacher.js?v=71",
-  "slots.js?v=71",
-  "gates.js?v=71",
-  "game.js?v=71",
-  "boss.js?v=71",
-  "pwa.js?v=71",
-  "manifest.webmanifest?v=71",
-  "assets/phaser.min.js?v=71",
+  "index.html?v=72",
+  "style.css?v=72",
+  "prologue.js?v=72",
+  "lesson.js?v=72",
+  "gear.js?v=72",
+  "level.js?v=72",
+  "teacher.js?v=72",
+  "slots.js?v=72",
+  "gates.js?v=72",
+  "game.js?v=72",
+  "boss.js?v=72",
+  "quest.js?v=72",
+  "pwa.js?v=72",
+  "manifest.webmanifest?v=72",
+  "assets/phaser.min.js?v=72",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -57,6 +58,24 @@ const PRECACHE = [
   "assets/hd53/form-wolf-low.webp",
   "assets/hd23/form-bat-fly.webp",
   "assets/hd23/form-mist-drift.webp",
+  "assets/hd72/face-keeper.webp",
+  "assets/hd72/face-statue.webp",
+  "assets/hd72/keeper.webp",
+  "assets/hd72/clock.webp",
+  "assets/hd72/mirror.webp",
+  "assets/hd72/lamp.webp",
+  "assets/hd72/dovecote.webp",
+  "assets/hd72/gate.webp",
+  "assets/hd72/plinth.webp",
+  "assets/hd72/brazier.webp",
+  "assets/hd72/item-hourglass.webp",
+  "assets/hd72/item-abacus.webp",
+  "assets/hd72/item-notebook.webp",
+  "assets/hd72/item-album.webp",
+  "assets/hd72/item-market.webp",
+  "assets/hd72/item-friend.webp",
+  "assets/hd72/item-ship.webp",
+  "assets/hd72/item-notice.webp",
   "assets/sprites2/boss-messenger.png",
   "assets/sprites2/fx-door-glow.png",
   "assets/sprites2/fx-dust.png",
@@ -342,7 +361,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=71")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=72")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

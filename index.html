@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=71">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=71">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=71">
-<link rel="stylesheet" href="style.css?v=71">
+<link rel="manifest" href="manifest.webmanifest?v=72">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=72">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=72">
+<link rel="stylesheet" href="style.css?v=72">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -152,6 +152,8 @@ if ("serviceWorker" in navigator) {
   <p id="bfHintOut"></p>
   <button type="button" id="bfConfirm" class="primary">知道了，繼續</button>
  </div>
+ <div id="questBar" class="quest-bar" role="progressbar" aria-label="城門守衛" aria-valuemin="0" aria-valuemax="100" hidden><b>城門守衛</b><span><i></i></span></div>
+ <div id="questUi" hidden></div>
  <button type="button" id="doorEntry" class="primary" onclick="tryEnterDoor()" hidden></button>
  <button type="button" id="skipPractice" onclick="skipPractice()" hidden>略過練習</button>
  <span id="dashHint" role="status"></span>
@@ -258,6 +260,17 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
+<!-- v72 城門：點亮過或老師，選擇再打一次還是看教材 -->
+<div id="roomPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="roomTitle">
+ <div class="help-card menu-card">
+  <h2 id="roomTitle"><span class="dia" aria-hidden="true"></span> 城門</h2>
+  <button type="button" id="roomQuest" class="primary" onclick="closeRoomPanel(false);startQuest()"></button>
+  <button type="button" id="roomLesson" onclick="closeRoomPanel(false);openLesson('pro-01')"></button>
+  <p id="roomNote"></p>
+  <button type="button" onclick="closeRoomPanel()">返回</button>
+ </div>
+</div>
+
 <!-- v70 存檔與讀取：10 個紀錄格 -->
 <div id="slotPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="slotTitle">
  <div class="help-card menu-card slot-card">
@@ -321,7 +334,7 @@ if ("serviceWorker" in navigator) {
 <div class="gear-view hidden" id="equip"></div>
 
 <div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
-<p class="small">完成房間會點亮；石骨迴廊需取得「信使之印」才開啟。也可以走到門口點按進門，或按 ↑／上推搖桿。</p><p id="bossMapStatus" class="small"></p></div>
+<p class="small">城門是探索關卡，其餘房間目前以互動教材闖關，探索關卡會陸續開放。完成房間會點亮；石骨迴廊需取得「信使之印」才開啟。也可以走到門口點按進門，或按 ↑／上推搖桿。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
 
@@ -390,17 +403,18 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=71"></script>
-<script src="prologue.js?v=71"></script>
-<script src="lesson.js?v=71"></script>
-<script src="gear.js?v=71"></script>
-<script src="level.js?v=71"></script>
-<script src="teacher.js?v=71"></script>
-<script src="slots.js?v=71"></script>
-<script src="gates.js?v=71"></script>
-<script id="gameScript" src="game.js?v=71"></script>
-<script src="boss.js?v=71"></script>
-<script src="pwa.js?v=71"></script>
+<script src="assets/phaser.min.js?v=72"></script>
+<script src="prologue.js?v=72"></script>
+<script src="lesson.js?v=72"></script>
+<script src="gear.js?v=72"></script>
+<script src="level.js?v=72"></script>
+<script src="teacher.js?v=72"></script>
+<script src="slots.js?v=72"></script>
+<script src="gates.js?v=72"></script>
+<script id="gameScript" src="game.js?v=72"></script>
+<script src="boss.js?v=72"></script>
+<script src="quest.js?v=72"></script>
+<script src="pwa.js?v=72"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
