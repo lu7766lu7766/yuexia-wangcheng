@@ -254,7 +254,7 @@ test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 
   const p = await openApp(t, '?mode=student&room=pro-03', { width: 844, height: 390 }, true);
   // 先預埋一份教師班級存檔，驗證學生模式絕不改動它
   const seed = { cls: '301', classes: { '301': { lit: ['pro-01'], exp: { 1: 5 }, boss: 85, log: [], clues: ['老師線索'], used: [], seatMin: 1, seatMax: 30, equipment: [], bossSubmit: null, relics: { wolf: false, mist: false, bat: false }, relicOverride: { wolf: null, mist: null, bat: null }, relicLevels: { wolf: 1, mist: 1, bat: 1 }, moonShards: 2, shardsCollected: [], bossShardGranted: false } } };
-  await p.evaluate(data => localStorage.setItem('wangcheng', JSON.stringify(data)), seed);
+  await p.evaluate(data => sessionStorage.setItem('wangcheng-live', JSON.stringify(data)), seed);
   await saveShot(p, 'mobile-room-844x390.png');
   // 驗證學生模式完成 pro-03 不影響 wangcheng
   await p.locator('.ls-dns-btn').click();
@@ -268,7 +268,7 @@ test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 
   await p.locator('.ls-nav-btn.primary').click();
   await p.locator('[data-fake-opt="real-prize"]').click();
   await p.locator('.ls-nav-btn.primary').click();
-  const afterTeacher = await p.evaluate(() => JSON.parse(localStorage.getItem('wangcheng')));
+  const afterTeacher = await p.evaluate(() => JSON.parse(sessionStorage.getItem('wangcheng-live')));
   const studentSave = await p.evaluate(() => JSON.parse(localStorage.getItem('yuexia-student-v1')));
   assert.deepEqual(afterTeacher, seed, '學生模式絕不能改動教師存檔 wangcheng');
   assert.ok(studentSave.completed.includes('pro-03'), '學生模式應寫入獨立 yuexia-student-v1');

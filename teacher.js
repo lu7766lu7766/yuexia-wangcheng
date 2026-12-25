@@ -62,7 +62,6 @@ function renderTeacher(message=""){
  if(on){
   $("teacherInfo").textContent=S.cls+" 班・已點亮 "+S.lit.length+"/5 房・戰鬥等級 "+S.hero.lv;
   $("btnTrial").textContent="測試模式："+(TRIAL.on?"開":"關");$("btnTrial").setAttribute("aria-pressed",String(TRIAL.on));
-  $("btnResetClass").textContent="重置 "+S.cls+" 班";
  }
  if(!$("teacherPanel").classList.contains("hidden"))$(on?"teacherClose":"teacherPw").focus({preventScroll:true});
 }
@@ -97,7 +96,7 @@ function setTrial(on){
  pruneGear();if(battleScene?.form&&battleScene.form!=="人")battleScene.revertForm("teacher");
  gearChanged();renderRelicPanel();refreshChar();renderTeacher();
 }
-/* 清掉這台裝置上的全部遊戲紀錄（每一班），按鍵與觸控鍵位置、音效開關留著 */
+/* 學期末清掉這台裝置上的全部紀錄格與正在玩的這一局，按鍵與觸控鍵位置、音效開關留著 */
 let deviceWiped=false;
 /* 主選單的「清除本機紀錄」：先問教師密碼，通過後直接詢問是否清除；清完回到學生版從頭開始 */
 function askClearDevice(){
@@ -107,11 +106,11 @@ function askClearDevice(){
 }
 function clearDevice(backToStudent=false){
  if(!Teacher.is())return;
- const names=Object.keys(S.classes||{}).join("、");
- if(!confirm("清除這台裝置上的全部紀錄？\n\n"+(names?"會刪掉 "+names+" 班的":"會刪掉")+"房間進度、裝備、等級、EXP 與線索，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先按「匯出 CSV」，一次只匯出目前這一班（"+S.cls+" 班）。"))return;
+ const used=readSlots().filter(Boolean).length;
+ if(!confirm("清除這台裝置上的全部紀錄？\n\n會刪掉 "+SLOT_COUNT+" 個紀錄格（目前有 "+used+" 個）和正在玩的這一局，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先讀取那一格，再按「匯出 CSV」。"))return;
  deviceWiped=true; /* 之後的 save() 不可以把舊紀錄寫回去 */
- for(const key of ["wangcheng","yuexia-student-v1"])localStorage.removeItem(key);
- for(const key of ["wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
+ for(const key of [OLD_STORE,OLD_STORE+"-broken",SLOT_STORE,SLOT_STORE+"-broken","yuexia-student-v1"])localStorage.removeItem(key);
+ for(const key of [LIVE_STORE,"wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
  if(backToStudent)Teacher.leave();
  Teacher.saveTrial(false);location.reload();
 }

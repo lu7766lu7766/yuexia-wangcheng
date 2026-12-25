@@ -72,12 +72,12 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   const page = await open(t);
   assert.deepEqual(await seen(page, '.teacher-only,#teacherBadge'), []);
   assert.equal(await page.textContent('#btnTeacher'), '教師版');
-  await page.click('[onclick="showSelect()"]');
+  await page.click('[onclick="newAdventure()"]');
   assert.deepEqual(await seen(page, '.teacher-only'), []); assert.equal(await page.locator('#cls').isVisible(), true);
   await play(page);
   await page.click('#btnMenu');
   assert.deepEqual(await seen(page, '.teacher-only'), []);
-  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '地圖', '裝備', '線索', '設定', '操作說明', '音效開', '平靜模式：開', '全螢幕', '回主選單']);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '讀取紀錄', '地圖', '裝備', '線索', '設定', '操作說明', '換職業', '音效開', '平靜模式：開', '全螢幕', '回主選單']);
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
     const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
@@ -86,7 +86,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
     toolsTab('dice'); out.dice = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     openTools('tools'); out.tools = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     S.lit.push('pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'); showBoss(); out.boss = shown(); out.board = document.querySelectorAll('#bossInteractiveHost button').length > 0;
-    save(); resetAll(); clearDevice(); setTrial(true); out.lit = S.lit.length; out.trial = TRIAL.on; out.saved = !!localStorage.getItem('wangcheng');
+    save(); clearDevice(); setTrial(true); out.lit = S.lit.length; out.trial = TRIAL.on; out.saved = !!sessionStorage.getItem('wangcheng-live');
     return out;
   });
   assert.deepEqual(r, { room: [], quick: 0, clue: [], pane: 'clues', dice: 'clues', tools: 'clues', boss: [], board: true, lit: 5, trial: false, saved: true });
@@ -185,21 +185,21 @@ test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵�
   const page = await open(t, { live: false }); /* 用測試版的預設：全部開放 */
   await login(page); await page.click('#teacherClose'); await play(page);
   await page.evaluate(() => {
-    for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 12; S.moonShards = 9; S.boss = 0; save(); applyClass('301'); S.lit.push('pro-01'); save();
+    for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 12; S.moonShards = 9; S.boss = 0; save(); applyClass('301'); S.lit.push('pro-01'); saveToSlot(0); applyClass('112'); saveToSlot(6);
     localStorage.setItem('yuexia-student-v1', '{"completed":["pro-01"]}'); localStorage.setItem('yuexia-keymap-v1', '{"keep":1}'); localStorage.setItem('wangcheng-muted', '1');
   });
   assert.deepEqual(await page.evaluate(() => [TRIAL.on, relicUnlocked('bat'), airJumpUnlocked()]), [true, true, true]);
   await page.evaluate(() => openMenu()); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
   await page.evaluate(() => { window.yes = confirm; window.confirm = m => { window.asked = m; return false; }; clearDevice(); window.confirm = yes; });
-  assert.match(await page.evaluate(() => asked), /112、301 班/); assert.equal(await page.evaluate(() => !!localStorage.getItem('wangcheng') && !deviceWiped), true);
+  assert.match(await page.evaluate(() => asked), /10 個紀錄格（目前有 2 個）/); assert.equal(await page.evaluate(() => !!sessionStorage.getItem('wangcheng-live') && readSlots().filter(Boolean).length === 2 && !deviceWiped), true);
   await Promise.all([page.waitForNavigation(), page.click('#btnClearDevice')]);
   await page.waitForFunction(() => preloadState.done);
-  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('wangcheng'), localStorage.getItem('yuexia-student-v1'), localStorage.getItem('yuexia-keymap-v1') !== null, localStorage.getItem('wangcheng-muted'), $('btnContinue').disabled, !$('scr-title').classList.contains('hidden')]),
+  assert.deepEqual(await page.evaluate(() => [localStorage.getItem('wangcheng-slots'), localStorage.getItem('yuexia-student-v1'), localStorage.getItem('yuexia-keymap-v1') !== null, localStorage.getItem('wangcheng-muted'), $('btnContinue').disabled, !$('scr-title').classList.contains('hidden')]),
     [null, null, true, '1', true, true]);
   assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, S.lit, S.hero.lv, S.moonShards, S.boss, Object.keys(S.classes)]), [false, false, [], 1, 0, 100, ['112']]);
   await play(page);
   assert.deepEqual(await page.evaluate(() => [relicUnlocked('wolf'), relicUnlocked('mist'), relicUnlocked('bat'), airJumpUnlocked(), GEAR.filter(gearOwned).every(g => g.base)]), [false, false, false, false, true]);
-  assert.equal(await page.evaluate(() => { deviceWiped = true; const old = localStorage.getItem('wangcheng'); S.hero.lv = 9; save(); return localStorage.getItem('wangcheng') === old; }), true, '清除後離開頁面前的存檔不會寫回');
+  assert.equal(await page.evaluate(() => { deviceWiped = true; const old = sessionStorage.getItem('wangcheng-live'); S.hero.lv = 9; save(); return sessionStorage.getItem('wangcheng-live') === old; }), true, '清除後離開頁面前的存檔不會寫回');
 });
 
 test('v67 測試模式開關：遊戲中切換立刻生效、變身會變回、沒取得的裝備脫下；重新整理照舊', { timeout: 90000 }, async t => {
@@ -250,8 +250,8 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
 
 test('v68 主選單的「清除本機紀錄」：先問教師密碼，通過才清除並回到學生版；關掉或取消就不清', { timeout: 60000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { S.lit.push('pro-01'); save(); });
-  const lit = () => page.evaluate(() => (JSON.parse(localStorage.getItem('wangcheng') || '{}').classes?.[S.cls]?.lit || []).length);
+  await page.evaluate(() => { S.lit.push('pro-01'); S.started = true; saveToSlot(0); });
+  const lit = () => page.evaluate(() => readSlots()[0]?.lit || 0);
   await page.click('#btnTitleClear'); assert.match(await page.textContent('#teacherStatus'), /請先輸入教師密碼/); assert.deepEqual(page.dialogs, []);
   await page.fill('#teacherPw', 'nope'); await page.keyboard.press('Enter'); await page.waitForFunction(() => /密碼不對/.test($('teacherStatus').textContent)); assert.deepEqual(page.dialogs, []);
   /* 關掉視窗就忘記要清除，之後一般登入不會跳出清除 */

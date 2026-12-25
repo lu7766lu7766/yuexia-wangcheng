@@ -121,9 +121,9 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   await ctx.setOffline(true);
   await page.reload();
   await page.waitForFunction(()=>preloadState.done);
-  assert.deepEqual(await snapshot(),expected);
-  await page.click('#btnContinue');
+  await page.click('#btnContinue'); /* v70 舊的自動存檔已搬進第一格，按繼續就接回來 */
   await page.waitForFunction(()=>battleScene?.hero?.body.blocked.down);
+  assert.deepEqual(await snapshot(),expected);
   await page.evaluate(()=>{backToTitle();window.stillHere=true});
   await ctx.setOffline(false);broken=false;
   /* 缺檔期間瀏覽器自動開始的那一輪可能這時才失敗收尾；檔案補齊後再更新一次就要成功 */

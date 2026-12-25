@@ -20,7 +20,7 @@ async function open(t, job, gender, { save, noArt } = {}) {
     return fs.existsSync(file) && !(noArt && /hd65\/hero-appraiser-[mf]-jump/.test(file)) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  if (save) { await page.evaluate(s => localStorage.setItem('wangcheng', JSON.stringify(s)), save); await page.reload(); }
+  if (save) { await page.evaluate(s => sessionStorage.setItem('wangcheng-live', JSON.stringify(s)), save); await page.reload(); }
   await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {

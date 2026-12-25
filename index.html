@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=69">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=69">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=69">
-<link rel="stylesheet" href="style.css?v=69">
+<link rel="manifest" href="manifest.webmanifest?v=70">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=70">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=70">
+<link rel="stylesheet" href="style.css?v=70">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -55,12 +55,13 @@ if ("serviceWorker" in navigator) {
  <div class="title-rule" aria-hidden="true"></div>
  <p class="title-chapter">序 曲 ・ 月 下 信 使 驛 站 <b id="teacherBadge" hidden>教師版</b></p>
  <nav class="title-menu">
-  <button class="primary" onclick="showSelect()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg> 選擇職業</button>
+  <button class="primary" onclick="newAdventure()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg> 新的冒險</button>
   <button id="btnContinue" onclick="continueGame()">繼續冒險</button>
+  <button id="btnLoad" onclick="openSlots('load')">讀取紀錄</button>
   <button id="btnTeacher" onclick="openTeacher()">教師版</button>
-  <button id="btnInstall" onclick="showInstallHelp()">加入主畫面（全螢幕遊玩）</button>
-  <button onclick="toggleHelp(true)">操作說明</button>
   <button id="btnTitleClear" onclick="askClearDevice()">清除本機紀錄</button>
+  <button id="btnInstall" onclick="showInstallHelp()">加入主畫面</button>
+  <button onclick="toggleHelp(true)">操作說明</button>
  </nav>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
@@ -210,11 +211,14 @@ if ("serviceWorker" in navigator) {
   <h2 id="menuTitle"><span class="dia" aria-hidden="true"></span> 選單</h2>
   <button type="button" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
   <div class="menu-grid">
+   <button type="button" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
+   <button type="button" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
    <button type="button" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" onclick="menuGo(()=>openTools('equip'))">裝備</button>
    <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
    <button type="button" id="menuSettings" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
+   <button type="button" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
    <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
    <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen,true)">全螢幕</button>
@@ -242,15 +246,23 @@ if ("serviceWorker" in navigator) {
    <section><button type="button" id="btnTrial" aria-pressed="false" onclick="setTrial(!TRIAL.on)"></button>
     <p>裝備、變身、二段跳全部先開放，還能試各個等級。正式上課請關掉。</p></section>
    <section><button type="button" id="btnClearDevice" class="danger" onclick="clearDevice()">清除本機紀錄</button>
-    <p>這台裝置的每一班都歸零，從頭開始玩。按鍵設定會留著。</p></section>
-   <section><button type="button" id="btnResetClass" class="danger" onclick="resetAll()"></button>
-    <p>只把目前這一班歸零，其他班不動。</p></section>
+    <p>學期末用：10 個紀錄格全部清空，按鍵設定會留著。</p></section>
    <section><button type="button" onclick="exportCSV()">匯出 CSV</button>
-    <p>清除之前先留底，一次只匯出目前這一班；之後可在選角頁匯入。</p></section>
+    <p>把正在玩的這一局留底，之後可在選角頁匯入。</p></section>
    <nav class="teacher-pages" aria-label="單頁教材"><span>單頁教材</span><a href="?mode=student&amp;room=pro-01">城門</a><a href="?mode=student&amp;room=pro-02">信使大廳</a><a href="?mode=student&amp;room=pro-03">地圖室</a><a href="?mode=student&amp;room=pro-04">分揀室</a><a href="?mode=student&amp;room=pro-05">回信室</a></nav>
    <div class="teacher-row"><button type="button" id="teacherClose" class="primary" onclick="closeTeacher()">關閉</button><button type="button" onclick="teacherLeave()">離開教師版</button></div>
   </div>
   <p id="teacherStatus" role="status" aria-live="polite"></p>
+ </div>
+</div>
+
+<!-- v70 存檔與讀取：10 個紀錄格 -->
+<div id="slotPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="slotTitle">
+ <div class="help-card menu-card slot-card">
+  <h2><span class="dia" aria-hidden="true"></span> <span id="slotTitle">存檔</span></h2>
+  <p id="slotStatus" role="status" aria-live="polite"></p>
+  <div id="slotList" class="slot-list"></div>
+  <button type="button" id="slotClose" class="primary" onclick="closeSlots()">關閉</button>
  </div>
 </div>
 
@@ -302,7 +314,7 @@ if ("serviceWorker" in navigator) {
 <button data-main-tab="equip" onclick="openTools('equip')">裝備</button>
 </nav>
 <p class="char-actions"><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button>
-<button onclick="exportCSV()">匯出CSV</button><button class="teacher-only" onclick="resetAll()">重置進度</button></p></div>
+<button onclick="exportCSV()">匯出CSV</button></p></div>
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
 
@@ -376,15 +388,16 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=69"></script>
-<script src="prologue.js?v=69"></script>
-<script src="lesson.js?v=69"></script>
-<script src="gear.js?v=69"></script>
-<script src="level.js?v=69"></script>
-<script src="teacher.js?v=69"></script>
-<script id="gameScript" src="game.js?v=69"></script>
-<script src="boss.js?v=69"></script>
-<script src="pwa.js?v=69"></script>
+<script src="assets/phaser.min.js?v=70"></script>
+<script src="prologue.js?v=70"></script>
+<script src="lesson.js?v=70"></script>
+<script src="gear.js?v=70"></script>
+<script src="level.js?v=70"></script>
+<script src="teacher.js?v=70"></script>
+<script src="slots.js?v=70"></script>
+<script id="gameScript" src="game.js?v=70"></script>
+<script src="boss.js?v=70"></script>
+<script src="pwa.js?v=70"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

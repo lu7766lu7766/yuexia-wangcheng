@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="69";
+const GAME_VERSION="70";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -156,11 +156,8 @@ function grantMoonShards(n,why,announce=true){
  if(announce)setMsg("取得月光碎片 ×"+n+"（"+why+"），目前 "+S.moonShards+" 枚；3 枚可升一階遺物。")}
 function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)}
 let S;
-try{S=JSON.parse(localStorage.getItem("wangcheng")||"null")}
-catch{alert("無法讀取本機存檔。請先備份原始資料，再開新局或匯入 CSV，以免覆蓋進度。")}
-if(!isRecord(S))S={job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false};
-if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：職業代號維持 mechanic */
-if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
+try{moveOldSave()}catch(e){console.warn("搬移舊存檔",e)}
+try{S=JSON.parse(sessionStorage.getItem(LIVE_STORE)||"null")}catch(e){}
 /* v21 進度分班：classes[班級] 各一份 lit/exp/log/clues/boss/used/座號/裝備/Boss結算；
    S 上的同名字段是目前班級的參照（同一物件），舊存檔自動搬入其 cls 班。 */
 function validBossStages(ids){return [...new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=2))].sort((a,b)=>a-b)}
@@ -235,6 +232,11 @@ function syncClass(){const c=classState(S.cls);
  c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
  c.relicLevels=S.relicLevels||c.relicLevels;c.moonShards=S.moonShards||0;
  c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted;c.loot=S.loot=checkedLoot(S.loot);c.hero=S.hero=validHero(S.hero)}
+/* 讀回來的進度（分頁暫存、紀錄格、舊版存檔）都從這裡檢查與補齊 */
+function normalizeState(v){
+S=isRecord(v)?v:blankState();
+if(S.job==="engineer")S.job="mechanic"; /* 舊存檔相容：職業代號維持 mechanic */
+if(typeof S.job!=="string"||!Object.hasOwn(JOBS,S.job))S.job="builder"; if(S.gender!=="男版"&&S.gender!=="女版")S.gender="女版";
 if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.lit=S.lit||[];legacy.exp=S.exp||{};legacy.log=S.log||[];legacy.clues=S.clues||[];
  legacy.bossSubmit=S.bossSubmit||null;legacy.bossShardGranted=!!S.bossShardGranted;
@@ -248,13 +250,16 @@ S.calmMode=!!S.calmMode;
 /* v64 的八件裝備搬進新的部位（每班各一份） */
 for(const c of Object.values(S.classes))if(isRecord(c)&&!isRecord(c.loot))c.loot=freshLoot(S.gearOn);
 delete S.gearOn;S.loot=classState(S.cls).loot;S.hero=classState(S.cls).hero;
-function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
+}
+normalizeState(S);
+function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
 const revealedRooms=new Map();
 const $=id=>document.getElementById(id);
 function setBg(n){document.body.dataset.bg=n}
-function save(){if(deviceWiped)return;syncClass();localStorage.setItem("wangcheng",JSON.stringify(S))}
+/* 只記在這個分頁；要留下來得由玩家按「存檔」寫進紀錄格（slots.js） */
+function save(){if(deviceWiped)return;syncClass();try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S))}catch(e){}}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
 const assetVersion="?v="+GAME_VERSION;
@@ -287,21 +292,20 @@ function pickJob(k){
  renderPreview();
 }
 function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
-function hasSave(){try{const o=JSON.parse(localStorage.getItem("wangcheng")||"null");if(!o)return false;
- if(o.started||(o.lit&&o.lit.length))return true;
- return !!(o.classes&&Object.values(o.classes).some(c=>c&&(c.lit&&c.lit.length||c.exp&&Object.keys(c.exp).length)))}catch(e){return false}}
-function refreshTitle(){$("btnContinue").disabled=!hasSave();
- $("btnContinue").textContent=hasSave()?`繼續冒險（已點亮 ${S.lit.length}/5 房）`:"繼續冒險（尚無存檔）";renderTeacher()}
+function refreshTitle(){const live=hasLive(),n=readSlots().filter(Boolean).length;
+ const last=latestSlot();
+ $("btnContinue").disabled=!live&&last<0;$("btnContinue").textContent=live?`繼續冒險（${S.lit.length}/5 房${unsaved()?"・未存檔":""}）`:last<0?"繼續冒險（尚無紀錄）":`繼續冒險（第 ${last+1} 格）`;
+ $("btnLoad").disabled=!n;$("btnLoad").textContent=n?`讀取紀錄（${n}/${SLOT_COUNT}）`:"讀取紀錄（尚無）";renderTeacher()}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
 function setInGameFlag(on){try{on?sessionStorage.setItem("wangcheng-ingame","1"):sessionStorage.removeItem("wangcheng-ingame")}catch(e){}}
 /* 自動續玩斷路器：記憶體不足時 iOS 會殺頁重載。進場還沒完成就被重載，或 60 秒內第 2 次自動續玩，
-   就停在主選單讓使用者自己按「繼續」（存檔都保留），避免重載死循環。 */
+   就停在主選單讓使用者自己按「繼續」（這局還在分頁裡），避免重載死循環。 */
 function setBooting(on){try{on?sessionStorage.setItem("wangcheng-booting","1"):sessionStorage.removeItem("wangcheng-booting")}catch(e){}}
 function takeAutoResume(){
  try{
-  if(sessionStorage.getItem("wangcheng-ingame")!=="1"||!hasSave())return false;
+  if(sessionStorage.getItem("wangcheng-ingame")!=="1"||!hasLive())return false;
   const now=Date.now(),last=+sessionStorage.getItem("wangcheng-autoreload-at")||0;
   if(sessionStorage.getItem("wangcheng-booting")==="1"||now-last<60000){setInGameFlag(false);setBooting(false);return false}
   sessionStorage.setItem("wangcheng-autoreload-at",String(now));return true;
@@ -743,6 +747,7 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
 let menuReturnFocus=null;
 function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
  menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();p.classList.remove("hidden");if(battleScene)pauseExplore();
+ $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
  $("menuResume").focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
  p.classList.add("hidden");menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
@@ -750,7 +755,7 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
 function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
- if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();return}
+ if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();return}
  toggleHelp(false);
  if(!$("scr-game").classList.contains("hidden")&&!bossArenaOn)openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
@@ -913,9 +918,12 @@ function startGame(){
  if(document.activeElement?.blur)document.activeElement.blur();
  S.job=pickedJob;S.gender=pickedGender;syncClass();applyClass($("cls").value.trim()||"112");
  S.seatMin=min;S.seatMax=max;$("seatMin").value=min;$("seatMax").value=max;
- resetClassPanel();S.started=true;S.posX=300;save();enterExplore(true)
+ resetClassPanel();S.started=true;S.posX=300;
+ if(!S.savedMark&&!hasProgress({...S,started:false}))S.savedMark=progressMark(); /* 剛開局、什麼都還沒做，不必提醒存檔 */
+ save();enterExplore(true)
 }
-function continueGame(){if(!hasSave())return;enterExplore()}
+/* 這個分頁有進行中的一局就接著玩，沒有就讀最近存的那一格 */
+function continueGame(){if(hasLive())enterExplore();else loadFromSlot(latestSlot())}
 let enteringExplore=false;
 async function enterExplore(force){if(enteringExplore)return;enteringExplore=true;
  try{await ensurePreloaded()}catch(e){enteringExplore=false;return}
@@ -967,7 +975,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 function heroChanged(){return !!battleScene?.cfg&&battleScene.mode!=="boss"&&battleScene.cfg.sheet!==heroSheetKey()}
@@ -1175,6 +1183,7 @@ function finishRoom(battle){if(!currentRoom||!roomUnlock(currentRoom.id).open)re
  if(!hadAirJump&&airJumpUnlocked())parts.push("取得「"+AIR_JUMP.name+"」（空中再按一次跳，二段跳）");
  parts.push("下一站："+(next?.name||(S.boss>0?"Boss 封印戰":"已完成序章")));
  playSfx("reveal");save();refreshChar();showMainEquipRefresh();updateSkillUI();
+ if(first)parts.push("記得到選單存檔");
  const message=parts.join("・");
  if(battle)startBattle(message,first?topic:"");else{closeTools();if(first)battleScene?.activateKnowledgeBuff?.(topic);setMsg(message)}
 }
@@ -1451,6 +1460,9 @@ function csvDay(value,label){
  }
  throw Error(label+"無法辨識，請填有效日期（例如 2026-12-18 或 2026/12/18）。");
 }
+/* 換了一份進度（匯入 CSV、讀取紀錄、新的冒險）：所有畫面跟著更新 */
+function afterStateChange(){revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
+function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
 $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
  f.text().then(t=>{try{
   const rows=parseCSV(t.replace(/^\ufeff/,""));
@@ -1504,11 +1516,9 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
-  S.started=true;applyClass(cls);roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
+  S.started=true;applyClass(cls);afterStateChange();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}})};
-function resetAll(){if(!Teacher.is())return;if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
- const cls=S.cls;S.classes[cls]=blankClass();applyClass(cls);save();location.reload()}}
 $("bossFace").setAttribute("role","img");$("bossFace").setAttribute("aria-label","迷途信使");
 /* 學生模式：網域練習在本機核對，不讀取班級成績。 */
 function urlPractice(){
@@ -1826,7 +1836,7 @@ function bootFailed(){
   bootDone();setMsg("畫面啟動失敗，進度都有保留。請重新整理，或先按上方「地圖」進房間上課。");
   const b=document.createElement("button");
   b.type="button";b.id="bootReload";b.textContent="重新整理";b.style.cssText="margin-left:8px;pointer-events:auto";
-  b.onclick=()=>location.reload();$("tutorialMsg").append(b);
+  b.onclick=()=>{leaveQuietly=true;location.reload()};$("tutorialMsg").append(b);
 }
 /* 拆掉整個 Phaser。迴圈可能已經停了，所以不等下一幀，直接執行它的銷毀流程 */
 function destroyGame(){
@@ -2419,7 +2429,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["pausePanel","settingsPanel","teacherPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
