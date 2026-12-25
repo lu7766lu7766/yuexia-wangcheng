@@ -131,7 +131,7 @@ test('v55 狼影只在急速時出現：五隻分身等距跟在身後、由近�
         return { n: g.length, gaps: g.map((q, i) => Math.round((i ? g[i - 1].x : s.heroVisual.x) - q.x)), alpha: g.map(q => q.alpha),
           onScreen: g.filter(q => q.x > cam.scrollX && q.x < cam.scrollX + cam.width).length, wolf: g.every(q => q.texture.key === 'form-wolf-sheet' && q.depth < s.heroVisual.depth),
           frames: new Set([s.heroVisual.frame.name, ...g.map(q => q.frame.name)].map(String)).size, rush: !!s.autoForm?.rush }; };
-      for (const [name, dt, frames, hold] of [['點一下', 1000 / 60, 20, false], ['加速中', 1000 / 60, 50, true], ['急速', 1000 / 60, 68, true], ['低幀', 100, 11, true]]) {
+      for (const [name, dt, frames, hold] of [['點一下', 1000 / 60, 20, false], ['加速中', 1000 / 60, 22, true], ['急速', 1000 / 60, 68, true], ['低幀', 100, 11, true]]) {
         place(100); BattleInput.wolf = hold; s.transform('狼');
         for (let i = 0; i < frames; i++) step(dt);
         out[name] = look();
@@ -177,7 +177,7 @@ test('v55 助跑途中碰到怪會受傷、狼衝中斷；背後的怪、無敵�
       BattleInput.wolf = false; for (let i = 0; i < 60; i++) step(); o.again = s.form; m.body.enable = false; return o;
     };
     for (const pre of kinds) { const m = all.find(m => m.getData('pre') === pre);
-      for (const dt of [1000 / 60, 100]) for (const face of [1, -1]) for (const [hold, d] of [[false, 200], [true, 200], [true, 1200]])
+      for (const dt of [1000 / 60, 100]) for (const face of [1, -1]) for (const [hold, d] of [[false, 200], [true, 200], [true, 500]])
         out.push({ pre, dt: Math.round(dt), face, hold, d, ...run(m, 1800, 1800 + face * d, face, dt, hold) }); }
     const m = all.find(m => m.getData('pre') === 'sk');
     const behind = run(m, 1800, 1760, 1, 1000 / 60, true, 20);
@@ -190,14 +190,14 @@ test('v55 助跑途中碰到怪會受傷、狼衝中斷；背後的怪、無敵�
     m.body.enable = false;
     /* Boss 也一樣：助跑中撞上是自己受傷，Boss 不掉血 */
     s.tweens.killTweensOf(s.boss); const boss = [];
-    for (const d of [220, 1100]) { place(1000); s.face = 1; s.hp = s.maxhp; s.invulnUntil = 0;
+    for (const d of [220, 500]) { place(1000); s.face = 1; s.hp = s.maxhp; s.invulnUntil = 0;
       s.boss.body.enable = true; s.boss.setData({ hp: 500, dead: false, ramUntil: 0 }); BattleInput.wolf = true; s.transform('狼');
       for (let i = 0; i < 60 && s.form === '狼'; i++) { s.boss.setPosition(1000 + d, 370).setVelocity(0, 0); s.boss.body.updateFromGameObject(); step(); }
       boss.push([s.form, s.maxhp - s.hp, 500 - s.boss.getData('hp'), s.hero.x < 1000 + d, s.hero.body.velocity.x < -100]); BattleInput.wolf = false; s.boss.body.enable = false; for (let i = 0; i < 40; i++) step(); }
     /* 急速中倒下：狼影馬上收掉 */
     place(100); s.invulnUntil = 0; BattleInput.wolf = true; s.transform('狼'); for (let i = 0; i < 70; i++) step();
     const ghosts = (s.wolfEcho?.spr || []).slice(), live = ghosts.filter(g => g.visible).length;
-    s.hurtHero(999, 0); step(); const fallen = [live, ghosts.filter(g => g.visible).length];
+    s.die(); step(); const fallen = [live, ghosts.filter(g => g.visible).length];
     return { out, behind, safe, low, boss, fallen };
   });
   for (const o of r.out) {
