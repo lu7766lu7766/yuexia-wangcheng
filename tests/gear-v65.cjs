@@ -346,3 +346,70 @@ test('v64 地圖與裝備頁不放老師工具（計時、匯出、重置、命�
     assert.deepEqual(seen, { map: [false, false, false, true], equip: [false, false, false, true], tools: [true, true, true, true] }, `${w}x${h}`);
   }
 });
+
+test('v65 跑步每一格武器都在同一隻手上：相鄰格握點不跳', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const far = await page.evaluate(() => Object.entries(WEAPON_ANCHORS).flatMap(([who, a]) => a.run.map((p, i) => {
+    const q = a.run[(i || a.run.length) - 1]; return [who, i, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]))];
+  })).filter(r => r[2] > (r[0].startsWith('mechanic') ? 60 : 12)));
+  assert.deepEqual(far, []);
+});
+
+test('v65 換色只用在人形：穿紅袍變蝙蝠、霧、狼維持原色，變身中換衣服也是，變回人又是紅袍', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  const got = await page.evaluate(() => {
+    const s = battleScene, on = () => s.heroVisual.pipeline.name, out = [];
+    wearGear('o1', 'outfit'); s.applyGear(); out.push(['人', on()]);
+    for (const f of ['蝙蝠', '霧', '狼']) {
+      s.mana = 100; s.transformCdUntilByForm = {}; s.lastTransformAt = -1e9; s.transform(f); out.push([s.form, on()]);
+      wearGear('o5', 'outfit'); s.applyGear(); out.push([s.form, on()]);
+      wearGear('o1', 'outfit'); s.applyGear(); s.revertForm('teacher'); out.push([s.form, on()]);
+    }
+    wearGear('o0', 'outfit'); s.applyGear(); out.push(['素', on()]);
+    return out;
+  });
+  const want = f => f === '人' ? 'HeroCloth' : 'other';
+  assert.deepEqual(got.map(([f, p]) => [f, p === 'HeroCloth' ? p : 'other']), [['人', 'HeroCloth'],
+    ...['蝙蝠', '霧', '狼'].flatMap(f => [[f, want(f)], [f, want(f)], ['人', 'HeroCloth']]), ['素', 'other']]);
+});
+
+test('v65 換成別的職業後，法杖換色的貼圖與動畫都釋放', { timeout: 90000 }, async t => {
+  const page = await open(t, 'appraiser');
+  const tinted = () => [battleScene.textures.getTextureKeys(), Object.keys(battleScene.anims.anims.entries)].map(l => l.filter(k => /^fx-(orb|shard|magic-hit)-w-/.test(k)).length);
+  assert.deepEqual(await page.evaluate(`wearGear('w-appraiser-1','weapon');battleScene.applyGear();(${tinted})()`), [3, 1]);
+  await page.evaluate(async () => {
+    phaserGame.loop.wake(); window.lastHero = battleScene.hero; backToTitle(); await showSelect(); pickJob('builder'); pickGender('男版'); startGame();
+  });
+  await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
+  assert.deepEqual(await page.evaluate(`(${tinted})()`), [0, 0]);
+});
+
+test('v65 匯入別的職業的存檔：背後的角色不會拿到別職武器，回到遊戲就換成新角色', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  page.on('dialog', d => d.accept());
+  const csv = await page.evaluate(async () => {
+    let text; const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = b => { text = b.text(); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {};
+    S.job = 'mechanic'; S.gender = '女版'; wearGear('w-mechanic-3', 'weapon'); exportCSV();
+    S.job = 'builder'; S.gender = '男版'; URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click;
+    phaserGame.loop.wake(); showMap(); return text;
+  });
+  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.waitForFunction(() => S.job === 'mechanic');
+  assert.deepEqual(await page.evaluate(() => [battleScene.cfg.jobKey, battleScene.arm.g.job]), ['builder', 'builder']);
+  await page.evaluate(() => { window.lastHero = battleScene.hero; closeTools(); });
+  await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
+  assert.deepEqual(await page.evaluate(() => [battleScene.cfg.sheet, battleScene.arm.g.id]), ['hero-mechanic-f', 'w-mechanic-3']);
+});
+
+test('v65 地裂敲到一半換武器：裂痕、停格與還沒算的傷害都收掉', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const got = await page.evaluate(() => {
+    const { s, step, place } = ws; place(700); s.mana = 100; s.magicCdUntil = 0; s.startMagic(1);
+    let n = 0; while (!s.quake && n++ < 200) step();
+    const had = !!s.quake; wearGear('w-builder-3', 'weapon'); s.applyGear();
+    const left = [!!s.quake, !!s.quakeFreeze, s.physics.world.isPaused]; for (let i = 0; i < 60; i++) step();
+    return { had, left, idle: s.heroVisual.visible };
+  });
+  assert.deepEqual(got, { had: true, left: [false, false, false], idle: true });
+});

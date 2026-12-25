@@ -48,10 +48,10 @@ const TRIAL={on:true};
 /* ===== v65 紙娃娃裝備：清單與純邏輯在 gear.js，這裡接上存檔。每班一份 S.loot＝{own 打到的, wear 各部位穿的, scraps 鍛造碎片, …} ===== */
 function gearOwned(g){return !!g&&(TRIAL.on||!!g.base||(g.room?(S.equipment||[]).some(it=>it.room===g.room):!!g.owned?.())||S.loot.own.includes(g.id))}
 /* 這個部位現在穿的：沒穿、沒取得就回到一開始的那件（光靈與光環可以空著） */
-function wornId(slot){
- const w=S.loot.wear,g=gearById(slot==="weapon"?w.weapon[S.job]:w[slot]);
- if(g&&g.slot===slot&&(!g.job||g.job===S.job)&&gearOwned(g))return g.id;
- return slot==="weapon"?"w-"+S.job+"-0":slot==="outfit"?"o0":slot==="boots"?"b0":null}
+function wornId(slot,job=S.job){
+ const w=S.loot.wear,g=gearById(slot==="weapon"?w.weapon[job]:w[slot]);
+ if(g&&g.slot===slot&&(!g.job||g.job===job)&&gearOwned(g))return g.id;
+ return slot==="weapon"?"w-"+job+"-0":slot==="outfit"?"o0":slot==="boots"?"b0":null}
 function wornGear(){return GEAR_SLOTS.map(([slot])=>gearById(wornId(slot))).filter(Boolean)}
 function gearWorn(id){const g=gearById(id);return !!g&&wornId(g.slot)===id}
 /* 載入、換班、還原、Boss 復原後：沒取得的裝備不留在身上，免得之後過關時自己穿上 */
@@ -970,6 +970,8 @@ function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel"].some(id
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossArenaOn&&battleScene?.bossFight?.userPaused)return;
+ /* 匯入存檔換了職業或外觀：背後還是原本那個人，用新的角色重開長廊 */
+ if(!bossArenaOn&&!enteringExplore&&battleScene?.mode==="explore"&&battleScene.cfg.sheet!==heroSheetKey()&&phaserGame?.scene.isPaused("Explore")){enterExplore(true);return}
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
@@ -1180,7 +1182,7 @@ function heroNumbers(m,weaponId){
   ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost)],["每秒回魔",8+m.regen],["掉寶率",Math.round((LOOT.rate+m.luck)*100)+"%"]]}
 const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
 const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"信使封印戰、獎勵戰守衛"};
-function gearFrom(g){return g.base?"一開始就有":g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how?g.how+"取得":MOB_NAME[g.from]+"會掉落"}
+function gearFrom(g){return g.base?"一開始就有":g.rare===3&&g.from==="boss"?MOB_NAME.boss+"會掉落，長廊的怪偶爾也有":g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how?g.how+"取得":MOB_NAME[g.from]+"會掉落"}
 function gearSetOf(id){return GEAR_SETS.find(t=>t.need.includes(id))}
 function renderEquip(){
  const el=$("equip");if(!el)return;
@@ -2935,6 +2937,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const stale=new Set(this.textures.getTextureKeys().filter(k=>
       /^hero(42)?-/.test(k)&&k!==sheet&&!k.startsWith(sheet+"-")&&!k.startsWith(own)));
     for(const k of this.textures.getTextureKeys())if(k.startsWith("w-")&&!k.startsWith("w-"+this.cfg.jobKey+"-"))stale.add(k);
+    /* 法杖換色的法球、晶石、爆光也是鑑定師專用 */
+    if(this.cfg.jobKey!=="appraiser")for(const k of this.textures.getTextureKeys())if(/^fx-(orb|shard|magic-hit)-w-/.test(k))stale.add(k);
     if(!stale.size)return;
     /* anims.entries 是一般物件，不是 Map */
     for(const anim of Object.values(this.anims.anims?.entries||{}))
@@ -3825,7 +3829,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   weapon(){return this.arm?.weapon||this.cfg.stats.weapon||WEAPONS.builder}
   /* 目前拿的武器：g＝裝備資料、tune＝效果與數值、weapon＝調整後的三段普攻 */
   setArm(){
-    const g=gearById(wornId("weapon"))||gearById("w-"+this.cfg.jobKey+"-0"),tune=WEAPON_TUNE[g.id]||null;
+    const g=gearById(wornId("weapon",this.cfg.jobKey))||gearById("w-"+this.cfg.jobKey+"-0"),tune=WEAPON_TUNE[g.id]||null;
     this.arm={g,tune,fx:tune?.fx||"",weapon:tuneWeapon(WEAPONS[this.cfg.jobKey],tune)};
   }
   /* v64 穿脫裝備立即生效：血量照原本的比例換算，不會因此倒下或回滿 */
@@ -3833,7 +3837,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const rate=this.maxhp?this.hp/this.maxhp:1,old=this.arm.g.id;
     this.setArm();
     if(this.arm.g.id!==old){ /* 換武器：手上的招式先收掉，動作節奏換成新武器的 */
-      this.clearClassActions();this.clearAttacks();this.empower=null;
+      this.clearClassActions();this.clearAttacks();this.clearQuake();this.empower=null;
       this.atkPoseUntil=0;this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;
       this.buildMotion();this.heroVisualFrame=null;this.restoreHeroIdle();
     }
@@ -4367,13 +4371,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!pipes.has("HeroCloth")){try{pipes.add("HeroCloth",new HeroClothPipeline(this.game))}catch(e){console.warn("換色著色器無法使用",e)}}
       const p=pipes.has("HeroCloth")&&pipes.get("HeroCloth");
       if(p)p.cloth=dye?[...band,dye[0],1,dye[1],dye[2]]:null;
-      if(p&&dye)this.heroVisual.setPipeline("HeroCloth");else this.heroVisual.resetPipeline();
     }
+    this.syncCloth();
     const tone=slot=>gearById(wornId(slot))?.tone;
     this.dress.boots=tone("boots");this.dress.charm=tone("charm");this.dress.aura=tone("aura");
     this.toneMagic();
     if(this.dress.charm)this.dress.orb.setTint(this.dress.charm);
     if(this.dress.aura)this.dress.ring.setTint(this.dress.aura);
+  }
+  /* 換色只用在人形：狼、蝙蝠、霧維持自己的顏色 */
+  syncCloth(){
+    const pipes=this.renderer?.pipelines,p=pipes?.has?.("HeroCloth")&&pipes.get("HeroCloth");
+    if(p&&p.cloth&&this.form==="人")this.heroVisual.setPipeline("HeroCloth");
+    else if(pipes)this.heroVisual.resetPipeline();
   }
   syncDress(time){
     const w=this.heroWeapon,v=this.heroVisual,d=this.dress;
@@ -4444,6 +4454,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     v.stop().clearTint().setAlpha(form==="霧"?.8:1);
     if(this.formGlow&&v.postFX)v.postFX.remove(this.formGlow);
     this.formGlow=null;
+    this.syncCloth();
     if(form==="人")this.restoreHeroIdle();
     else{
       this.playFormAnim();
@@ -6936,7 +6947,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.floatText(this.boss.x,this.boss.y-110,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
       crit?"#ffb84d":"#ffe27a",crit?38:impact==="proc"?20:26);
-    if(impact!=="proc"||killed)this.hurtFlash(this.boss,120,null,this.hitSource(impact)==="magic");playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
+    if(impact!=="proc"||killed){
+      this.hurtFlash(this.boss,120,null,this.hitSource(impact)==="magic");playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0})}
     if(killed){
       this.boss.setData("dead",true);this.boss.body.enable=false;this.bossDown=true;this.kills++;
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
