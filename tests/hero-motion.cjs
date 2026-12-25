@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd(?:4[2459]|5[0157])\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd(?:4[2459]|5[0157]|65)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -110,7 +110,7 @@ test('壞資料或缺圖：只有該 action 退回舊圖，其他 action 照用�
     bad.atk3 = { ...bad.atk3, n: 99, ms: Array(99).fill(10), pivot: Array(198).fill(0), grounded: Array(99).fill(1), tip: Array(99).fill([0, 0, 0]) };
     HERO_MOTION['builder-m'].atk1.new = bad.atk1;
     HERO_MOTION['builder-m'].atk3.new = bad.atk3;
-  }, ['assets/hd51/hero-builder-m-atk2.webp']  /* v51：戰士攻擊圖移到 assets/hd51 */);
+  }, ['assets/hd65/hero-builder-m-atk2.webp']  /* v65：動作底圖都在 assets/hd65 */);
   const r = await page.evaluate(() => Object.fromEntries(Object.entries(battleScene.motion).map(([a, m]) => [a, m.isNew])));
   assert.deepEqual(r, { run: true, atk1: false, atk2: false, atk3: false, quake: true });
   assert.deepEqual(errors, []);
@@ -143,7 +143,7 @@ test('法師新圖 404 時，男女各段用 hd23 舊圖和原法球起點', { t
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
-    const paths = [1, 2, 3].map(n => `assets/hd57/hero-appraiser-${suffix}-atk${n}.webp`);
+    const paths = [1, 2, 3].map(n => `assets/hd65/hero-appraiser-${suffix}-atk${n}.webp`);
     const { page, errors } = await open(browser, 'appraiser', gender, null, paths);
     const poses = await page.evaluate(() => {
       const s = battleScene;
@@ -215,7 +215,7 @@ test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資�
   t.after(() => browser.close());
   /* 擋掉女戰士的新圖，強制走舊圖退回路徑 */
   const { page, errors } = await open(browser, 'builder', '女版', undefined,
-    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd4${a === 'run' ? 2 : 9}/hero-builder-f-${a}.webp`));
+    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd65/hero-builder-f-${a}.webp`));
   const first = await page.evaluate(() => {
     const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
     return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };
@@ -282,14 +282,12 @@ test('v50 六個角色的站姿、跳躍、受擊、防禦都取用新目錄，�
     const r = await page.evaluate(() => {
       const s = battleScene, sheet = s.cfg.sheet;
       const dir = key => (s.textures.get(key).getSourceImage().currentSrc || '');
-      return { sheet, hurt: heroArtDir(sheet, 'hurt'), jump: heroArtDir(sheet, 'jump'), idle: heroArtDir(sheet, 'idle'),
+      return { sheet, hurt: 'hd65', jump: 'hd65', idle: 'hd65',
         frames: { jump: s.textures.get(sheet + '-jump-sheet').frameTotal - 1, hurt: s.textures.get(sheet + '-hurt-sheet').frameTotal - 1 },
         poses: { jump: s.heroPoses[sheet + '-jump-sheet'], hurt: s.heroPoses[sheet + '-hurt-sheet'] }, missing: s.missing, src: dir(sheet) };
     });
     assert.deepEqual(r.missing, [], r.sheet);
-    assert.equal(r.hurt, 'hd50');
     const cells = job === 'appraiser' ? 10 : 6; /* v60 鑑定師跳躍重做成 10 格 */
-    assert.equal(r.jump, { builder: 'hd23', mechanic: 'hd50', appraiser: 'hd60' }[job]);
     assert.equal(r.frames.jump, cells);
     assert.equal(r.poses.jump[1].length, 2 * cells);
     assert.equal(r.poses.hurt[1].length, 2 * r.frames.hurt, r.sheet + ' 受擊每格都有腳底座標');

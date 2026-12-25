@@ -1242,7 +1242,7 @@ function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();re
  if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
 /* 點裝備卡：有的就換上；光靈與光環再點一次卸下；沒有的只看說明 */
 function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)return;
- gearPick=id;
+ gearPick=id;gearTab=g.slot;
  const focus=`[data-gear="${id}"]`;
  if(!gearOwned(g)||gearWorn(id)&&!["charm","aura"].includes(g.slot)){renderEquip();$("equip").querySelector(focus)?.focus({preventScroll:true});return}
  wearGear(gearWorn(id)?null:id,g.slot);playSfx("reveal");gearChanged(focus)}
@@ -2875,7 +2875,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(entry.new&&!this.textures.exists(key)){
         pending.set(key,action);
         this.load.spritesheet(key,entry.new.file||HERO_DIR+"hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
-      }else if(!this.hasNewMotion(action))loadOld(action);
+      }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
     ["wolf","bat","mist"].forEach((form,i)=>{
       if(!this.textures.exists("form-"+form+"-sheet"))

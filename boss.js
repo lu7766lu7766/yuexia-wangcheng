@@ -278,14 +278,14 @@ class BossFight{
     if(this.phase!=="break"||amount<=0)return;
     this.shield-=amount;this.s.floatText(...this.textAt(96),"毒 -"+amount,"#b6ff7a",20);this.render();
   }
-  /* 每過一個階段送一件稀有以上的裝備，封印完成送傳說；傳說都有了改送碎片 */
+  /* 每過一個階段送一件稀有裝備，封印完成送傳說：先送自己職業還沒有的武器，再送其他沒拿過的；都有了改送碎片 */
   giveLoot(){
-    const last=this.nextStage()<0,left=GEAR.filter(g=>g.from&&g.rare===3&&!S.loot.own.includes(g.id));
-    if(last&&!left.length){S.loot.scraps+=8;save();return "鍛造碎片 +8。"}
-    const g=last?left.find(g=>g.job===S.job)||left[0]:rollLoot(S.loot,{kind:"boss",job:S.job,force:true,min:2,legend:0}),got=gainLoot(S.loot,g);
-    save();refreshChar();
-    return got.scraps?"「"+g.name+"」重複，換成鍛造碎片 +"+got.scraps+"。":"獲得"+GEAR_RARE[g.rare].name+"裝備「"+g.name+"」！到「裝備」換上。";
-  }
+    const rare=this.nextStage()<0?3:2,left=GEAR.filter(g=>g.from&&g.rare===rare&&!S.loot.own.includes(g.id));
+    const mine=left.filter(g=>g.job===S.job),pool=mine.length?mine:left,scraps=rare===3?8:3;
+    if(!pool.length){S.loot.scraps+=scraps;save();return "鍛造碎片 +"+scraps+"。"}
+    const g=Phaser.Math.RND.pick(pool);
+    gainLoot(S.loot,g);save();refreshChar();
+    return "獲得"+GEAR_RARE[rare].name+"裝備「"+g.name+"」！到「裝備」換上。"}
   shatter(){
     const s=this.s,b=this.boss;
     this.phase="shatter";this.clearAttack();this.clearLetters();this.shieldFx.clear();this.clearTips();
