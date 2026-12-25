@@ -115,13 +115,14 @@ test('法球攔截信使的咒卷：遠近都打得碎，畫面真的碰到；�
       s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.comboStage = -1; s.lastAtk = -Infinity; s.comboRestUntil = s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
       const from = { x: 834, y: GROUND_Y - (urgent ? BOSS_RULE.lowHeight : 112) };
       f.throwLetter(from, urgent ? Math.PI : Math.atan2(s.hero.body.center.y - 20 - from.y, x - from.x), urgent);
-      const l = f.letters()[0]; let hit = null, near = null; broke = false; let at = 0;
+      const l = f.letters()[0]; let hit = null, near = null; broke = false; let at = 0, chased = false;
       for (let i = 0; i < 200 && l.active && l.x > x - 40; i++) {
         if (!hit && l.x - x <= dist) { s.startComboStage(stage, 1); hit = s.attacks.at(-1); }
         const b = l.body, box = [b.top, b.bottom]; if (!hit || s.time.now < hit.hitStart) at = b.left - s.hero.body.right; step(1000 / 60);
+        chased ||= urgent && hit?.target === l;
         if (hit?.fly) near = Math.max(0, box[0] - hit.fly.y, hit.fly.y - box[1]) - hit.profile.ry;
       }
-      out.push({ urgent, x, stage, dist, broke, late: at < 30, near, chased: urgent && hit.target === l });
+      out.push({ urgent, x, stage, dist, broke, late: at < 30, near, chased });
     }
     phaserGame.loop.wake(); return out;
   });
@@ -130,7 +131,7 @@ test('法球攔截信使的咒卷：遠近都打得碎，畫面真的碰到；�
     const m = JSON.stringify(r); if (process.env.SHOW) console.log(m);
     if (r.urgent || !r.late) assert.equal(r.broke, !r.urgent, m); /* 法球離杖時咒卷已貼到身上（不到 30 px）算出手太晚 */
     assert.equal(r.chased, false, m);
-    if (!r.urgent && r.dist >= 205) assert.ok(r.near < 4, '畫面要碰到 ' + m);
+    if (!r.urgent && r.dist >= 205) assert.ok(r.near !== null && r.near < 4, '畫面要碰到 ' + m);
   }
 });
 
