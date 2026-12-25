@@ -311,7 +311,7 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
       let max = h.x, low = h.y;
       const track = () => {max = Math.max(max,b.center.x); low = Math.max(low,b.bottom)};
       s.physics.world.on('worldstep',track);
-      if (kind === '霧') s.transform('霧');
+      if (kind === '霧') { s.transform('霧'); s.mana = 27; BattleInput.axisX = 1; } // 飄到中線被擋，魔力用完變回人形掉下去
       else if (kind !== '跑跳') {
         tap(dt);
         if (!s.dash) throw Error('橋頭職技未起動');
@@ -340,12 +340,13 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
     const passed = [];
     for (const [key,form] of [['wolf','狼'],['bat','蝙蝠']]) {
       place(DEMO.bridgeCheckpoint);
-      S.relicOverride[key] = true;
+      S.relicOverride[key] = true; s.mana = 100;
       s.transform(form);
       tap();
       if (s.dash || s.form !== form) throw Error('變身中誤啟動');
       BattleInput.axisX = 1;
-      until(() => !s.autoForm && b.blocked.down && h.x > DEMO.bridgeGap[1], 1000/30, form);
+      if (form === '蝙蝠') { until(() => h.x > DEMO.bridgeGap[1] + 40, 1000/30, form); s.transform(form); }
+      until(() => !s.autoForm && s.form === '人' && b.blocked.down && h.x > DEMO.bridgeGap[1], 1000/30, form);
       passed.push(form);
     }
     return {locked,trials,passed};
@@ -638,7 +639,7 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
   await p.emulateMedia({reducedMotion:'reduce'});
   const result = await p.evaluate(async () => {
     await window.reduced;
-    const {s,h,frame,until,place} = driver;
+    const {s,h,b,frame,until,place} = driver;
     place(DEMO.bridgeCheckpoint);
     const observer = new MutationObserver(()=>{});
     observer.observe(tutorialMsg,{childList:true});
@@ -656,16 +657,18 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
     S.relicOverride.bat = true;
     s.transform('蝙蝠');
     const flight = tutorialMsg.textContent;
-    until(() => !s.autoForm);
-    const endX = h.x;
+    BattleInput.axisX = 1; until(() => h.x > DEMO.bridgeGap[0] + 60); BattleInput.axisX = 0;
+    BattleInput.axisY = 1; for (let i = 0; i < 90; i++) frame(); BattleInput.axisY = 0;
+    const over = [s.form, b.bottom <= GROUND_Y, h.x > DEMO.bridgeGap[0]]; // 斷橋上方往下推也不會沉下去
+    s.transform('蝙蝠');
     until(() => h.x === DEMO.bridgeCheckpoint);
-    return {contact,repeated,rescue,flight,endX};
+    return {contact,repeated,rescue,flight,over};
   });
   assert.deepEqual(result.contact,[true,3690,'人形跳不過，請用狼或蝠',true]);
   assert.deepEqual(result.repeated,[1,1]);
   assert.match(result.rescue,/推搖桿往右/);
   assert.match(result.flight,/推搖桿往右/);
-  assert.equal(result.endX,3710);
+  assert.deepEqual(result.over,['蝙蝠',true,true]);
 });
 
 for (const [job, cost, cooldown, hits, kind, distance, protects] of [

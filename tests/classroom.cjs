@@ -297,9 +297,16 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
   });
   await p.keyboard.press('1');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3780);
-  await p.keyboard.press('3');
+  /* v61 霧與蝠：按一下持續變身，方向鍵控制，再按一次變回 */
+  await p.keyboard.press('3');await p.keyboard.down('ArrowRight');
+  await p.waitForFunction(() => battleScene.form==='霧'&&battleScene.hero.x>4010);
+  await p.keyboard.up('ArrowRight');await p.keyboard.press('3');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3990);
-  await p.keyboard.press('2');
+  await p.keyboard.press('2');await p.keyboard.down('ArrowUp');
+  await p.waitForFunction(() => GROUND_Y-battleScene.hero.body.bottom>290);
+  await p.keyboard.up('ArrowUp');await p.keyboard.down('ArrowRight');
+  await p.waitForFunction(() => battleScene.hero.x>4200);
+  await p.keyboard.up('ArrowRight');await p.keyboard.press('2');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.body.blocked.down&&
     Math.abs(battleScene.hero.body.bottom-DEMO.platform.top)<1);
   assert.equal(await p.evaluate(() => S.shardsCollected.includes('demo-platform') || battleScene.hero.x>=4150), true);
