@@ -1505,7 +1505,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
-  S.started=true;applyClass(cls);resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
+  S.started=true;applyClass(cls);roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}})};
 function resetAll(){if(!Teacher.is())return;if(confirm("確定重置「"+S.cls+"班」進度？其他班不受影響。")){
@@ -2420,8 +2420,8 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["pausePanel","settingsPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
-  const items=[...p.querySelectorAll("button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
+  const p=["pausePanel","settingsPanel","teacherPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
   if(e.shiftKey&&(i<=0)){e.preventDefault();items[last].focus()}

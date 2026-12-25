@@ -211,6 +211,7 @@ if ("serviceWorker" in navigator) {
   <div class="menu-grid">
    <button type="button" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" onclick="menuGo(()=>openTools('equip'))">裝備</button>
+   <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
    <button type="button" id="menuSettings" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
@@ -232,7 +233,7 @@ if ("serviceWorker" in navigator) {
   <h2 id="teacherTitle"><span class="dia" aria-hidden="true"></span> 教師版</h2>
   <form id="teacherLogin" onsubmit="teacherLogin(event)" autocomplete="off">
    <label for="teacherPw">請輸入教師密碼</label>
-   <input id="teacherPw" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64">
+   <div class="teacher-pw"><input id="teacherPw" type="password" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64"><button type="button" id="teacherPwShow" aria-pressed="false" onclick="showTeacherPw(this.getAttribute('aria-pressed')!=='true')">顯示</button></div>
    <div class="teacher-row"><button type="submit" id="teacherEnter" class="primary">進入</button><button type="button" onclick="closeTeacher()">取消</button></div>
   </form>
   <div id="teacherZone" class="hidden">
@@ -244,7 +245,7 @@ if ("serviceWorker" in navigator) {
    <section><button type="button" id="btnResetClass" class="danger" onclick="resetAll()"></button>
     <p>只把目前這一班歸零，其他班不動。</p></section>
    <section><button type="button" onclick="exportCSV()">匯出 CSV</button>
-    <p>清除之前先留底，之後可在選角頁匯入還原。</p></section>
+    <p>清除之前先留底，一次只匯出目前這一班；之後可在選角頁匯入。</p></section>
    <nav class="teacher-pages" aria-label="單頁教材"><span>單頁教材</span><a href="?mode=student&amp;room=pro-01">城門</a><a href="?mode=student&amp;room=pro-02">信使大廳</a><a href="?mode=student&amp;room=pro-03">地圖室</a><a href="?mode=student&amp;room=pro-04">分揀室</a><a href="?mode=student&amp;room=pro-05">回信室</a></nav>
    <div class="teacher-row"><button type="button" id="teacherClose" class="primary" onclick="closeTeacher()">關閉</button><button type="button" onclick="teacherLeave()">離開教師版</button></div>
   </div>

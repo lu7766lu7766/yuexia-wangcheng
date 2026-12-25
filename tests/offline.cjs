@@ -16,6 +16,12 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
   }
   assert.ok(sw.includes('cache.match("index.html?v='+current+'")'));
   assert.ok(sw.includes('"lesson.js?v='+current+'"'),'sw.js PRECACHE 必須包含 lesson.js');
+  /* 首頁載入的每支程式都要預先快取，而且連網時先拿新的；漏掉會新舊混用 */
+  const fresh=new RegExp(sw.match(/if \(\/(.+)\/\.test\(url\.pathname\)\)/g).map(m=>m.slice(5,m.lastIndexOf('/.test'))).find(m=>m.includes('lesson')));
+  for(const [,file] of html.matchAll(/<script[^>]* src="([\w-]+\.js)\?v=/g)){
+    assert.ok(sw.includes('"'+file+'?v='+current+'"'),'預先快取缺 '+file);
+    assert.ok(fresh.test('/'+file),'網路優先缺 '+file);
+  }
   assert.ok(html.includes('src="lesson.js?v='+current+'"'),'index.html 必須載入同版號 lesson.js');
 });
 

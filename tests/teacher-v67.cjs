@@ -77,7 +77,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   await play(page);
   await page.click('#btnMenu');
   assert.deepEqual(await seen(page, '.teacher-only'), []);
-  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '地圖', '裝備', '設定', '操作說明', '音效開', '平靜模式：開', '全螢幕', '回主選單']);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '地圖', '裝備', '線索', '設定', '操作說明', '音效開', '平靜模式：開', '全螢幕', '回主選單']);
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
     const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
@@ -135,10 +135,15 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   for (let i = 0; i < 5; i++) { await login(page, 'nope' + i); assert.match(await page.textContent('#teacherStatus'), i < 4 ? /密碼不對/ : /等 30 秒/); assert.equal(await page.evaluate(() => Teacher.is()), false); await page.keyboard.press('Escape'); }
   await login(page); assert.match(await page.textContent('#teacherStatus'), /請等 \d+ 秒/, '等待期間連正確的也不收'); assert.equal(await page.evaluate(() => Teacher.is()), false);
   await page.reload(); await page.waitForFunction(() => preloadState.done);
+  await login(page); assert.match(await page.textContent('#teacherStatus'), /請等 \d+ 秒/, '重新整理不能跳過等待'); await page.keyboard.press('Escape');
+  await page.evaluate(() => localStorage.setItem('wangcheng-teacher-wait', JSON.stringify({ fails: 0, until: Date.now() - 1 }))); await page.reload(); await page.waitForFunction(() => preloadState.done);
+  /* 驗證途中關掉又立刻重開，舊的那次不算 */
+  assert.deepEqual(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); openTeacher(); await p; const r = [Teacher.is(), $('teacherEnter').disabled]; closeTeacher(); return r; }), [false, false]);
   /* 驗證途中關掉視窗就是取消 */
   assert.equal(await page.evaluate(async () => { openTeacher(); $('teacherPw').value = 'testpass99'; const p = teacherLogin({ preventDefault() {} }); closeTeacher(); await p; return Teacher.is(); }), false);
+  await page.click('#btnTeacher'); await page.click('#teacherPwShow'); assert.equal(await page.getAttribute('#teacherPw', 'type'), 'text'); await page.keyboard.press('Escape');
   await login(page, 'TESTPASS99');
-  assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, $('teacherPw').value]), [true, 'teacher', '']);
+  assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, $('teacherPw').value, $('teacherPw').type]), [true, 'teacher', '', 'password']);
   assert.equal(await page.locator('#teacherZone').isVisible(), true); await page.click('#teacherClose');
   assert.equal(await page.textContent('#btnTeacher'), '教師專區'); assert.equal(await page.locator('#teacherBadge').isVisible(), true);
   await page.reload(); await page.waitForFunction(() => preloadState.done); assert.equal(await page.evaluate(() => Teacher.is()), true);
@@ -150,6 +155,23 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   await page.getByRole('button', { name: '離開教師版' }).click();
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, phaserGame.scene.isPaused('Explore')]), [false, 'student', false]);
   assert.equal(await page.evaluate(() => { openRoom('pro-01'); return document.querySelectorAll('.ls-teacher-quick').length; }), 0);
+});
+
+test('v67 老師開過的房間，離開教師版後不會留給學生；還原存檔後從第一步重新闖關；學生從選單看得到線索', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await login(page); await page.click('#teacherClose'); await play(page);
+  await page.evaluate(() => { openRoom('pro-01'); closeTools(); openTeacher(); }); await page.getByRole('button', { name: '離開教師版' }).click();
+  await page.click('#btnMap'); assert.equal(await page.locator('#returnRoom').isVisible(), false);
+  assert.equal(await page.evaluate(() => { returnToRoom(); return document.querySelectorAll('.ls-mode-teacher,.ls-reveal-btn,.ls-teacher-quick').length; }), 0);
+  /* 點亮前先匯出，點亮後再進一次房間，再匯入舊存檔 */
+  const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
+  await page.evaluate(() => { openRoom('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openRoom('pro-01'); });
+  await next(page); await page.evaluate(() => { openRoom('pro-01'); closeTools(); });
+  await page.setInputFiles('#csvFile', await file.path()); await page.waitForFunction(() => S.lit.length === 0);
+  await page.evaluate(() => openRoom('pro-01'));
+  assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '0'); assert.equal(await page.locator('.ls-reward').count(), 0);
+  await page.evaluate(() => { closeTools(); S.clues.push('長廊撿到的線索'); }); await page.click('#btnMenu');
+  await page.locator('#pausePanel').getByRole('button', { name: '線索', exact: true }).click(); assert.match(await page.textContent('#clues'), /長廊撿到的線索/);
 });
 
 test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵與音效設定留著，之後不會被寫回；取消就什麼都不動', { timeout: 90000 }, async t => {

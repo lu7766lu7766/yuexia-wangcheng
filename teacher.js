@@ -4,8 +4,11 @@
    這是單機網頁，密碼用來擋誤按與好奇，懂開發者工具的人仍可繞過；真正的成績以老師手上的紀錄為準。 */
 const Teacher=(()=>{
  const KEY=/*KEY*/{salt:"9e869410ab8128c855e8cb2c83ff8189",rounds:600000,hash:"a2e3ad14efc429aa111338634db7ee7d6bc896ed3c9d53b53f01e21c96f4a969"}/*KEY*/;
- const ROLE="wangcheng-role",TRIAL_STORE="wangcheng-trial",LIMIT=5,WAIT=30000;
+ const ROLE="wangcheng-role",TRIAL_STORE="wangcheng-trial",WAIT_STORE="wangcheng-teacher-wait",LIMIT=5,WAIT=30000;
  let on=false,fails=0,lockedUntil=0;
+ /* 錯誤次數記在這台裝置，重新整理不能跳過等待 */
+ try{const o=JSON.parse(localStorage.getItem(WAIT_STORE)||"null");fails=Math.min(LIMIT,Math.max(0,+o?.fails||0));lockedUntil=Math.min(Date.now()+WAIT,+o?.until||0)}catch(e){}
+ const remember=()=>{try{fails||lockedUntil>Date.now()?localStorage.setItem(WAIT_STORE,JSON.stringify({fails,until:lockedUntil})):localStorage.removeItem(WAIT_STORE)}catch(e){}};
  try{on=sessionStorage.getItem(ROLE)==="teacher"}catch(e){}
  const mark=()=>{if(typeof document!=="undefined"&&document.body)document.body.dataset.role=on?"teacher":"student"};
  const hex=buf=>Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,"0")).join("");
@@ -20,16 +23,17 @@ const Teacher=(()=>{
  mark();
  return {KEY,
   is:()=>on,
+  enter:()=>set(true),
   leave:()=>set(false),
-  /* 回傳空字串＝通過，否則是給人看的原因 */
-  async login(text){
+  /* 只核對密碼：回傳空字串＝正確，否則是給人看的原因；要不要進教師版由畫面決定 */
+  async check(text){
    const left=Math.ceil((lockedUntil-Date.now())/1000);
    if(left>0)return "輸入錯誤太多次，請等 "+left+" 秒再試。";
    if(!clean(text))return "請輸入密碼。";
    if(typeof crypto==="undefined"||!crypto.subtle)return "這個瀏覽器無法驗證密碼，請改用正式網址（https）開啟。";
-   if(await digest(text,KEY)===KEY.hash){fails=0;set(true);return ""}
-   if(++fails>=LIMIT){fails=0;lockedUntil=Date.now()+WAIT;return "輸入錯誤太多次，請等 "+WAIT/1000+" 秒再試。"}
-   return "密碼不對，再試一次。";
+   if(await digest(text,KEY)===KEY.hash){fails=0;remember();return ""}
+   if(++fails>=LIMIT){fails=0;lockedUntil=Date.now()+WAIT;remember();return "輸入錯誤太多次，請等 "+WAIT/1000+" 秒再試。"}
+   remember();return "密碼不對，再試一次。";
   },
   /* 測試模式存在這台裝置；沒設定過就用程式裡的預設 */
   savedTrial(){try{const v=localStorage.getItem(TRIAL_STORE);return v==="1"?true:v==="0"?false:null}catch(e){return null}},
@@ -38,16 +42,16 @@ const Teacher=(()=>{
 })();
 
 /* ===== 教師專區畫面：沒登入顯示密碼，登入後顯示工具（主選單與遊戲中的「選單」都能開） ===== */
-let teacherReturnFocus=null;
+let teacherReturnFocus=null,teacherTry=0;
 function openTeacher(){
  const p=$("teacherPanel");if(!p||!p.classList.contains("hidden"))return;
- teacherReturnFocus=document.activeElement;p.classList.remove("hidden");
+ teacherReturnFocus=document.activeElement;p.classList.remove("hidden");$("teacherEnter").disabled=false;
  if(battleScene)pauseExplore();
  renderTeacher();
 }
 function closeTeacher(){
  const p=$("teacherPanel");if(!p||p.classList.contains("hidden"))return;
- $("teacherPw").value="";p.classList.add("hidden");
+ teacherTry++;$("teacherPw").value="";showTeacherPw(false);p.classList.add("hidden"); /* 關掉視窗＝取消還在進行的驗證 */
  teacherReturnFocus?.blur?.();teacherReturnFocus=null;document.activeElement?.blur?.();resumeExplore();
 }
 function renderTeacher(message=""){
@@ -62,17 +66,22 @@ function renderTeacher(message=""){
  }
  if(!$("teacherPanel").classList.contains("hidden"))$(on?"teacherClose":"teacherPw").focus({preventScroll:true});
 }
+function showTeacherPw(show){
+ $("teacherPw").type=show?"text":"password";$("teacherPwShow").textContent=show?"隱藏":"顯示";$("teacherPwShow").setAttribute("aria-pressed",String(show));
+}
 async function teacherLogin(event){
  event.preventDefault();
- const btn=$("teacherEnter");if(btn.disabled)return;
+ const btn=$("teacherEnter"),turn=++teacherTry;
  btn.disabled=true;$("teacherStatus").textContent="確認中…";
- let why;try{why=await Teacher.login($("teacherPw").value)}catch(e){why="驗證時出錯，請再試一次。"}
+ let why;try{why=await Teacher.check($("teacherPw").value)}catch(e){why="驗證時出錯，請再試一次。"}
+ if(turn!==teacherTry)return;
  btn.disabled=false;$("teacherPw").value="";
- /* 等待驗證時關掉了視窗：當作取消，不留在教師版 */
- if($("teacherPanel").classList.contains("hidden")){if(!why)Teacher.leave();renderTeacher();return}
+ if(!why){Teacher.enter();dropRoomView();showTeacherPw(false)}
  renderTeacher(why);
 }
-function teacherLeave(){Teacher.leave();closeTeacher();renderTeacher();toolsTab("clues")}
+/* 換身分時收掉剛才開著的房間，「回房間」才不會露出另一種身分的畫面 */
+function dropRoomView(){currentRoom=null;$("view-room").textContent=""}
+function teacherLeave(){Teacher.leave();dropRoomView();closeTeacher();renderTeacher();toolsTab("clues")}
 /* 測試模式：全部裝備、變身、二段跳先開放，可以試等級。關掉後回到靠過關與打怪取得 */
 function setTrial(on){
  if(!Teacher.is())return;
@@ -85,7 +94,7 @@ let deviceWiped=false;
 function clearDevice(){
  if(!Teacher.is())return;
  const names=Object.keys(S.classes||{}).join("、");
- if(!confirm("清除這台裝置上的全部紀錄？\n\n"+(names?"會刪掉 "+names+" 班的":"會刪掉")+"房間進度、裝備、等級、EXP 與線索，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先按「匯出 CSV」。"))return;
+ if(!confirm("清除這台裝置上的全部紀錄？\n\n"+(names?"會刪掉 "+names+" 班的":"會刪掉")+"房間進度、裝備、等級、EXP 與線索，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先按「匯出 CSV」，一次只匯出目前這一班（"+S.cls+" 班）。"))return;
  deviceWiped=true; /* 之後的 save() 不可以把舊紀錄寫回去 */
  for(const key of ["wangcheng","yuexia-student-v1"])localStorage.removeItem(key);
  for(const key of ["wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);

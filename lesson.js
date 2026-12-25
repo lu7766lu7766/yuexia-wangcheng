@@ -1164,7 +1164,7 @@
     const savedStudent = inGame ? { completed: opts.lit ? [room.id] : [], steps: {} } : isStudent ? readStudentState() : null;
     let step = 0;
     if (isStudent && savedStudent.steps[room.id] >= 3) step = 3;
-    const ready = inGame && opts.progress instanceof Set ? opts.progress : new Set();
+    const ready = inGame && !opts.lit && opts.progress instanceof Set ? opts.progress : new Set();
     if (isStudent && savedStudent.completed.includes(room.id)) {
       ready.add(0); ready.add(1); ready.add(2); ready.add(3);
     }
@@ -1176,7 +1176,7 @@
       return -1;
     };
 
-    if (inGame && !opts.lit) step = Math.max(0, [0, 1, 2, 3].find(k => !ready.has(k)));
+    if (inGame && !opts.lit) step = [0, 1, 2].find(k => !ready.has(k)) ?? 3;
 
     container.textContent = "";
     const root = makeEl("div", "ls-root" + (isStudent ? " ls-mode-student" : " ls-mode-teacher"));
