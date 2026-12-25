@@ -23,7 +23,7 @@ window.PROLOGUE = {
         example: "另一個例子：「離線筆記本」寫在手機裡不用連網；「線上翻譯」要問遠方電腦新句子。"
       },
       motto: "答錯不扣血，開口有經驗。",
-      drop: "稱號：見習建城師"
+      drop: "燈塔徽記・稱號：見習建城師"
     },
     {
       id: "pro-02",
@@ -46,7 +46,7 @@ window.PROLOGUE = {
         example: "另一個例子：同學說「可以借橡皮擦嗎？」是請求；你遞過去說「給你！」是回應。"
       },
       motto: "瀏覽器問，伺服器答。",
-      drop: "線索：信封"
+      drop: "機關咒文書"
     },
     {
       id: "pro-03",
@@ -69,7 +69,7 @@ window.PROLOGUE = {
         example: "另一個例子：https://park.example.net/map?area=north → 協定 https、網域 park.example.net、路徑 /map、查詢 ?area=north。"
       },
       motto: "網址是地址，DNS是通訊錄。",
-      drop: "線索：地圖碎片"
+      drop: "彩繪之盾"
     },
     {
       id: "pro-04",
@@ -92,7 +92,7 @@ window.PROLOGUE = {
         example: "另一個例子：信封上「收件櫃已鎖起來不准看」對應 403；「伺服器收到請求但內部程式出錯」對應 500。"
       },
       motto: "2成功，4先檢查自己，5是網站的事。",
-      drop: "遺物：檢查之眼"
+      drop: "鑑定之眼"
     },
     {
       id: "pro-05",
@@ -115,7 +115,7 @@ window.PROLOGUE = {
         example: "另一個例子：<b>雲城</b> 讓「雲城」變粗體，如果少了 / 就會讓後面的字全部跟著變粗！"
       },
       motto: "伺服器回的是文字，瀏覽器把它畫出來。",
-      drop: "存檔點完成，解鎖Boss"
+      drop: "時光斗篷・可以挑戰 Boss"
     }
   ],
   // 地圖室三題使用完整網址，答案由瀏覽器拆解，不連線。

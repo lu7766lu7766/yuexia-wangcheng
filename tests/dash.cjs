@@ -20,6 +20,7 @@ async function game(t, mobile = false, job = 'mechanic') {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname);
     if (url.pathname.startsWith('/assets/hd41/') && !fs.existsSync(file)) return route.fulfill({ status: 404 });
+    if (url.pathname === '/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     return route.fulfill({path: file});
   });
   await p.goto('http://localhost/');
@@ -128,7 +129,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
       const minWidth = Math.min(...bounds.map(r => r.width));
       const minHeight = Math.min(...bounds.map(r => r.height));
       const protectedAreas = ['#joyZone','#joyBase','.game-top','.game-top > span:last-child',
-        '#gameTimer','#btnMute','#btnCalm'];
+        '#gameTimer','#btnEquip','#btnMenu'];
       const obstacles = protectedAreas.filter(selector => {
         const q = document.querySelector(selector).getBoundingClientRect();
         return !q.width || !q.height ||

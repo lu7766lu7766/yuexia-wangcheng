@@ -54,7 +54,7 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     await page.evaluate(() => closeTools());
 
     await moveTo(700);
-    await page.locator('#btnCalm').click();
+    await page.locator('#btnMenu').click(); await page.locator('#btnCalm').click(); await page.locator('#menuResume').click();
     assert.deepEqual(await mobStates(), [shown]);
     await page.keyboard.press('ArrowUp');
     await page.waitForFunction(() => currentRoom?.id === 'pro-01' && !$('view-room').classList.contains('hidden'));
@@ -87,14 +87,14 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     await page.evaluate(() => { toggleCalm(); startExplore(true); });
     await page.waitForFunction(() => battleScene?.mobs.getLength() === 5);
     assert.deepEqual(await mobStates(), Array(5).fill(hidden));
-    await page.locator('#btnCalm').click();
+    await page.locator('#btnMenu').click(); await page.locator('#btnCalm').click(); await page.locator('#menuResume').click();
     assert.deepEqual(await mobStates(), Array(5).fill(shown));
 
     await page.evaluate(() => { toggleCalm(); startBattle(); });
     await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.letters);
     assert.deepEqual(await mobStates(), Array(5).fill(hidden));
     assert.equal(await page.evaluate(() => battleScene.boss.body.enable || battleScene.bossShadow.visible), false);
-    await page.locator('#btnCalm').click();
+    await page.locator('#btnMenu').click(); await page.locator('#btnCalm').click(); await page.locator('#menuResume').click();
     assert.deepEqual(await mobStates(), Array(5).fill(shown));
 
     await page.evaluate(() => {

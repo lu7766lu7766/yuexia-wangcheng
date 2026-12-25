@@ -852,6 +852,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       }, sessionId);
       await new Promise((r) => setTimeout(r, 100));
       const ui = await evalJs(`(() => {
+        openMenu(); /* v64 音效開關在遊戲選單裡 */
         const b = document.getElementById("btnMute");
         const r = b.getBoundingClientRect();
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

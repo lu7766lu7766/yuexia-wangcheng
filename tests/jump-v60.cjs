@@ -16,6 +16,7 @@ async function open(t, job, gender, { save, noArt } = {}) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    if (url.pathname === '/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     return fs.existsSync(file) && !(noArt && file.includes('hd60')) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
