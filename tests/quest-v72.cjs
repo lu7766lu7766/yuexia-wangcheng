@@ -145,6 +145,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await page.evaluate(() => battleScene.quest.use({ id: 'keeper' })); await check('對話'); await next(page);
   await lookAll(page); await ask(page); await check('試煉盤'); await page.evaluate(() => QuestUi.notes()); await check('線索'); await page.evaluate(() => { QuestUi.notes(); battleScene.quest.fails = 1; });
   await answer(page, false); await check('答錯'); await primary(page); await answer(page, true); await fight(page);
+  assert.deepEqual(await page.evaluate(() => { const b = $('questBar').getBoundingClientRect(); return [...document.querySelectorAll('#domHud, .hud-ico')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.id || e.textContent); }), [], '守衛血條不壓到角色狀態與按鈕');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 }); await check('結算');
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });

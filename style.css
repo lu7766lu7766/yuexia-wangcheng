@@ -2788,3 +2788,5 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  .quest-bar{top:calc(8px + env(safe-area-inset-top));left:calc(246px + env(safe-area-inset-left));right:calc(186px + env(safe-area-inset-right));width:auto;transform:none}.quest-bar b{font-size:14px}.quest-bar span{height:12px}
 }
 #appVersion{margin-left:.5em;font-size:14px;font-weight:400;letter-spacing:.04em;opacity:.75}
+/* 較窄的電腦與平板：守衛血條靠右一點，不壓到左上角的角色狀態 */
+@media(max-width:1180px) and (min-height:521px){.quest-bar{left:calc(376px + env(safe-area-inset-left));right:236px;width:auto;transform:none}}
