@@ -38,10 +38,11 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     await page.waitForFunction(() => battleScene.hero.x >= 700);
     await page.keyboard.up('ArrowRight');
     await page.keyboard.press('ArrowUp');
-    await page.waitForFunction(() => currentRoom?.id === 'pro-01' && !document.querySelector('#view-room').classList.contains('hidden'));
+    await page.waitForFunction(() => battleScene?.quest && battleScene.hero?.body?.blocked.down); /* v72 城門是探索關卡 */
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('wangcheng-live')).tutorialDone), false);
 
-    await page.evaluate(() => closeTools());
+    const leave = async () => { await page.evaluate(() => battleScene.quest.use({ id: 'exit' })); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && battleScene.mobs?.getLength()); };
+    await leave();
     const moveTo = async x => {
       await page.evaluate(x => {
         battleScene.hero.setPosition(x, GROUND_Y).setVelocity(0, 0);
@@ -58,8 +59,8 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     await page.locator('#btnMenu').click(); await page.locator('#btnCalm').click(); await page.locator('#menuResume').click();
     assert.deepEqual(await mobStates(), [shown]);
     await page.keyboard.press('ArrowUp');
-    await page.waitForFunction(() => currentRoom?.id === 'pro-01' && !$('view-room').classList.contains('hidden'));
-    await page.evaluate(() => closeTools());
+    await page.waitForFunction(() => battleScene?.quest && battleScene.hero?.body?.blocked.down);
+    await leave();
 
     assert.deepEqual(await page.evaluate(() => {
       const s = battleScene;

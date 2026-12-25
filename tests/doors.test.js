@@ -92,7 +92,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   const enter = p.locator('#doorEntry');
   const countTweens = () => p.evaluate(() => battleScene.tweens.getTweens().length);
   let doors = await snap(p);
-  assert.ok(doors[0].glow && doors[0].sub === '★ 推薦下一站');
+  assert.ok(doors[0].glow && doors[0].sub === '★ 推薦下一站・探索關卡');
   assert.ok(doors.slice(0,5).every(d => !d.label.includes('🔒') && d.texture === 'door'));
   assert.match(doors[5].label, /🔒/);
   await place(p, 600);
@@ -116,6 +116,8 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   await gesture(p, 'pointermove', 185, 231); // 在門口斜推，方向比例仍不足
   assert.equal(await room(p).isVisible(), false);
   await gesture(p, 'pointermove', 150, 218);
+  await p.locator('#roomPanel').waitFor(); /* v72 老師進城門可選探索關卡或教材 */
+  await p.locator('#roomLesson').click();
   await room(p).waitFor();
   assert.equal(await p.evaluate(() => currentRoom.id), 'pro-01');
 
@@ -123,9 +125,10 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   doors = await snap(p);
   assert.deepEqual([doors[0].texture, doors[0].color, doors[0].glow], ['door-lit', '#f3d27a', true]);
   assert.match(doors[0].label, /✓ 完成/);
-  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站', true]);
+  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站・互動教材', true]);
   const tweens = await countTweens();
   await p.keyboard.press('ArrowUp');
+  await p.locator('#roomLesson').click();
   await p.getByRole('button', {name: '✓ 完成・回長廊'}).click();
   assert.equal(await countTweens(), tweens);
 

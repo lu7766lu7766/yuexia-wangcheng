@@ -164,7 +164,7 @@ for (const [w, h] of [[1280, 720], [844, 390], [667, 375]]) test(`${w}×${h}：�
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && battleScene.kbReady);
   const rows = await page.evaluate(() => ROOMS.flatMap(room => {
-    openRoom(room.id);
+    openLesson(room.id);
     return [0, 1, 2, 3].map(step => {
       document.querySelector(`.ls-step[data-step="${step}"]`).click();
       const body = document.querySelector('.ls-stage .ls-body'), card = body.querySelector('.ls-primer'), q = body.querySelector('.ls-q');
