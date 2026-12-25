@@ -211,7 +211,10 @@ test('v48 三階段互動 Boss（六步排序 -30 → 故障診斷 -30 → HTML 
   });
   await p.reload();
   await p.waitForFunction(() => preloadState.done);
-  await p.evaluate(() => { startGame(); showBoss(); });
+  /* 進場是非同步的（重整後還會自動續玩）：等人物落地再開黑板，否則忙碌時長廊會蓋回來 */
+  await p.evaluate(() => startGame());
+  await p.waitForFunction(() => !enteringExplore && battleScene?.hero?.body.blocked.down);
+  await p.evaluate(() => showBoss());
   assert.equal(await p.evaluate(() => S.boss), 70);
   assert.deepEqual(await p.evaluate(() => S.bossStages), [0]);
   assert.match(await p.locator('[data-boss-phase="0"]').textContent(), /✓/);

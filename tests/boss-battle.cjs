@@ -73,6 +73,12 @@ const installHelpers = page => page.evaluate(() => {
         if (this.paused && n % 240 === 0) await new Promise(r => setTimeout(r));
       }
     },
+    /* 破盾後先出現重點頁：等閱讀鎖定過了按「開始作答」 */
+    async begin() {
+      const f = this.f;
+      await this.until(() => f.phase === 'brief' || f.phase === 'answer');
+      if (f.phase === 'brief') { await this.until(() => battleScene.time.now >= f.lockUntil); f.confirm(); }
+    },
     async sleep(ms) {
       if (!this.paused) return new Promise(r => setTimeout(r, ms));
       for (const end = this.now + ms; this.now < end;) this.step();
@@ -121,7 +127,7 @@ const installHelpers = page => page.evaluate(() => {
         await this.until(() => f.shield < before || s.time.now >= s.comboStageEnd + 500);
         if (presses > 60) throw new Error('打不動護盾，剩 ' + f.shield);
       }
-      await this.until(() => f.phase === 'answer');
+      await this.begin();
       return presses;
     },
     shatter() {
@@ -133,7 +139,7 @@ const installHelpers = page => page.evaluate(() => {
     async toAnswer() {
       battleScene.invulnUntil = Infinity;
       this.shatter();
-      await this.until(() => this.f.phase === 'answer');
+      await this.begin();
     },
     async fill(labels) {
       for (const label of labels) await this.hit(c => c.label === label);
@@ -202,7 +208,7 @@ async function leave(page, action = () => quitBossArena()) {
 }
 
 const advance = (page, ms) => page.evaluate(ms => T.sleep(ms), ms);
-const phase = (page, name) => page.evaluate(name => T.until(() => T.f.phase === name), name);
+const phase = (page, name) => page.evaluate(name => name === 'answer' ? T.begin() : T.until(() => T.f.phase === name), name);
 
 const steps = page => page.evaluate(() => window.LessonEngine.BOSS_BANK.order.steps);
 const formal = page => page.evaluate(() => ({ boss: S.boss, stages: [...S.bossStages] }));
@@ -557,11 +563,13 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   const { page, errors } = await open(t);
   await start(page);
   const corridor = async (x = 1500) => {
-    await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.sys.isActive() &&
-      battleScene.hero.body.blocked.down && battleScene.kbReady);
+    /* 長廊本來就有怪：場景一就緒、人還沒落地就開無敵，忙碌時才不會先被怪推走 */
+    await page.waitForFunction(() => {
+      if (battleScene?.mode !== 'explore' || !battleScene.sys.isActive() || !battleScene.hero?.body) return false;
+      battleScene.invulnUntil = Infinity;
+      return battleScene.hero.body.blocked.down && battleScene.kbReady;
+    });
     await page.evaluate(() => window.T && T.wake());
-    /* 長廊本來就有怪，先開無敵才不會被怪推走 */
-    await page.evaluate(() => { battleScene.invulnUntil = Infinity; });
     await page.waitForTimeout(2600); /* 超過所有 Boss 延遲事件 */
     const state = await page.evaluate(() => ({ x: Math.round(battleScene.hero.x), posX: S.posX, fight: battleScene.bossFight,
       letters: battleScene.letters.getChildren().length, mode: battleScene.mode,
@@ -853,7 +861,7 @@ test('任何狀態破盾都能答題：狼、蝙蝠、霧、聚氣、舉盾、�
       if (battleScene.form !== form) throw new Error('沒有變身：' + form);
       await T.sleep(200);
       T.shatter();
-      await T.until(() => T.f.phase === 'answer');
+      await T.begin();
     }, form);
     await canPick('手動' + form);
   }
@@ -868,7 +876,7 @@ test('任何狀態破盾都能答題：狼、蝙蝠、霧、聚氣、舉盾、�
     await T.idle();
     transform('狼');
     s.attack(1);
-    await T.until(() => f.phase === 'answer');
+    await T.begin();
   });
   await canPick('狼攻擊破盾');
 
@@ -902,7 +910,7 @@ test('任何狀態破盾都能答題：狼、蝙蝠、霧、聚氣、舉盾、�
     await T.sleep(250);
     if (T.f.grounded()) throw new Error('沒有跳起來');
     T.shatter();
-    await T.until(() => T.f.phase === 'answer');
+    await T.begin();
     BattleInput.jump = false;
   });
   await canPick('空中');
@@ -1318,8 +1326,8 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
     assert.deepEqual([run.jump.hit, run.jump.broke], [false, false], name + ' 跳過急件');
     assert.deepEqual([run.slam.hit, run.slam.broke], [false, true], name + ' 跳起來打碎急件');
     assert.deepEqual([run.plain.hit, run.plain.broke], [false, true], name + ' 一般信件打得碎');
-    assert.match(run.jump.warn, /急件.*跳起來/);
-    assert.match(run.plain.warn, /投信/);
+    assert.match(run.jump.warn, /赤焰.*跳起來/);
+    assert.match(run.plain.warn, /咒卷/);
     await leave(page);
   }
   /* 角落站樁打到破盾：不再無傷；第一封就是急件，之後一低一高輪流 */
@@ -1350,7 +1358,7 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
 test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題、離場、獎勵戰', { timeout: 300000 }, async t => {
   const { page, errors } = await open(t);
   const tweens = () => page.evaluate(() => battleScene.tweens.getTweens()
-    .filter(t => t.targets?.some(x => x?.type === 'Text' && (x.isBossLetter || x.text === '信'))).length);
+    .filter(t => t.targets?.some(x => /^fx-boss-/.test(x?.texture?.key))).length);
   await start(page);
   await enterBoss(page);
   await page.evaluate(async () => {
@@ -1570,7 +1578,7 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
     assert.match(end.text, /取得月光碎片 ×3，目前 3 枚/, '碎片寫在結算面板');
     assert.deepEqual(end.toasts, [], '戰鬥中不另外跳出');
     for (const lesson of (await bankOf(page)).lessons) assert.ok(end.text.includes(lesson), '收尾列出學到的三件事');
-    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [true, '恢復連線！', [false, false, false], 3]);
+    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [true, '雲城重光', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#3d2410', '#3d2410', '#3d2410'], '三燈全亮');
     await leave(page);
     /* 全部完成後再開戰：只看公告，不能再打 */
@@ -2036,7 +2044,7 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
         return out;
       }, stage);
       for (const line of lines.slice(0, -1)) assert.match(line.trimEnd(), /[！；，。、：？]$/, `階段 ${stage + 1} 斷在詞中：${lines.join(' / ')}`);
-      assert.ok(lines.join('').includes('紅色急件'));
+      assert.ok(lines.join('').includes('赤焰貼地'));
     }
     await page.evaluate(() => T.toAnswer());
     /* 取某段文字的實際像素，數深色筆畫點（避開外框上下緣） */
@@ -2170,29 +2178,72 @@ test('六角色單段跳上得去石陽台、走得下來；地面路線直接�
   assert.deepEqual(errors, []);
 });
 
-test('740×360：擊倒怪物蓋上 200／404／500 印章，代碼與說明都 ≥14px，停住後才消失', { timeout: 300000 }, async t => {
-  const { page, errors } = await open(t, { viewport: { width: 740, height: 360 }, touch: true });
+/* v62 遊戲專心遊戲：戰鬥畫面不出現網頁名詞（題目與重點頁才會提到） */
+const TECH = /404|500|200|301|403|HTTP|HTML|CSS|JS|DNS|IP|伺服器|請求|回應|網址|網域|狀態碼|瀏覽器|連線|公告板|用戶端|急件|投信|信件|彩蛋/;
+test('戰鬥中沒有網頁名詞：打倒怪物、長廊門牌、獎勵戰、信使兩招與破盾、封印收尾', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
   await start(page);
-  await page.evaluate(() => { T.pause(); battleScene.invulnUntil = Infinity; });
-  const stamps = await page.evaluate(async () => {
-    const s = battleScene, out = [];
-    const scale = s.game.canvas.getBoundingClientRect().height / s.scale.height;
+  const said = await page.evaluate(async () => {
+    T.pause(); battleScene.invulnUntil = Infinity;
+    const words = window.words = new Set(), s = battleScene;
+    const look = () => { battleScene.children.list.forEach(function see(o) { if (o.type === 'Text' && o.visible && o.text) words.add(o.text); o.list?.forEach(see); });
+      for (const id of ['hudRoom', 'hudGoal', 'tutorialMsg', 'dashHint']) words.add($(id).textContent); };
+    window.look = look;
+    s.activateKnowledgeBuff(ROOMS[3].topic); look();
+    const clues = S.clues.length, seen = [];
     for (const pre of ['imp', 'grimoire', 'gargoyle', 'sk']) {
       const m = s.mobs.getChildren().find(m => !m.getData('dead'));
-      m.setData('pre', pre); m.setData('hp', 1);
-      s.damageMob(m, 5, 1, false, 0);
-      await T.sleep(700);
-      const stamp = s.children.list.filter(o => o.name === 'ko-stamp').at(-1);
-      const texts = stamp.list.filter(o => o.type === 'Text');
-      out.push({ text: texts.map(o => o.text), px: Math.min(...texts.map(o => parseFloat(o.style.fontSize) * scale)),
-        alpha: stamp.alpha, scale: stamp.scaleX });
-      await T.sleep(1500);
-      out.at(-1).gone = !stamp.active;
+      m.setData('pre', pre); m.setData('hp', 1); s.damageMob(m, 5, 1, false, 0);
+      for (let i = 0; i < 12; i++) { await T.sleep(100); look(); }
+      seen.push(m.active);
     }
-    return out;
+    return { clues: S.clues.length - clues, seen, words: [...words] };
   });
-  assert.deepEqual(stamps.map(x => x.text), [['404', '找不到'], ['500', '伺服器出錯'], ['200', '請求成功'], ['200', '請求成功']]);
-  for (const x of stamps) assert.ok(x.px >= 14 && x.alpha === 1 && x.scale === 1 && x.gone, JSON.stringify(x));
+  assert.equal(said.clues, 0, '打怪不會往線索本塞課程內容');
+  assert.deepEqual(said.seen, [false, false, false, false], '倒下後照常消失');
+  for (const w of said.words) assert.doesNotMatch(w, TECH);
+  await page.evaluate(() => T.wake());
+  await enterBoss(page);
+  const boss = await page.evaluate(async () => {
+    const s = battleScene, f = T.f, words = new Set(), art = new Set(); s.invulnUntil = Infinity;
+    const look = () => { s.children.list.forEach(o => { if (o.type === 'Text' && o.visible && o.text) words.add(o.text); });
+      f.letters().forEach(l => art.add(l.texture.key + l.flipX)); for (const id of ['bfTitle', 'bfText']) words.add($(id).textContent); };
+    for (const x of [300, 1000]) for (const [type, n] of [['letter', 0], ['letter', 1], ['charge', 0]]) {
+      f.clearLetters(); f.clearAttack(); f.nextAttack = type; f.letterCount = n; s.boss.x = f.home.x = 640; T.stand(x); f.attack.until = 0;
+      for (let i = 0; i < 24; i++) { await T.sleep(60); look(); }
+    }
+    f.breakLetter(f.letters()[0] || (f.throwLetter({ x: 600, y: 300 }, 0), f.letters()[0])); look();
+    T.shatter(); look(); await T.sleep(300); look();
+    return { words: [...words], art: [...art].sort() };
+  });
+  for (const w of boss.words) assert.doesNotMatch(w, TECH);
+  assert.deepEqual(boss.art, ['fx-boss-flamefalse', 'fx-boss-flametrue', 'fx-boss-scrollfalse', 'fx-boss-scrolltrue'], '兩種飛彈、朝飛行方向');
+  assert.ok(boss.words.some(w => /咒卷/.test(w)) && boss.words.some(w => /赤焰/.test(w)));
+  assert.deepEqual(errors, []);
+});
+
+test('破盾後先看重點再答題：三段都有、讀 0.6 秒才能按、攻擊鍵不會誤按、按了才發卡', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await enterBoss(page);
+  for (const stage of [0, 1, 2]) {
+    const r = await page.evaluate(async stage => {
+      const f = T.f; f.clearLetters(); f.startStage(stage); battleScene.invulnUntil = Infinity; T.shatter();
+      await T.until(() => f.phase === 'brief');
+      const first = { off: $('bfConfirm').disabled, hint: $('bfHint').hidden, cards: f.cards.length, text: $('bfText').textContent, body: battleScene.boss.body.enable, tf: getComputedStyle(document.querySelector('.tf-row')).visibility };
+      f.confirm(); first.still = f.phase; battleScene.attack(1); first.attack = [f.phase, f.pending];
+      await T.until(() => !$('bfConfirm').disabled);
+      return first;
+    }, stage);
+    const [brief] = await page.evaluate(stage => [window.LessonEngine.BOSS_BANK.briefs[stage]], stage);
+    assert.deepEqual([r.off, r.hint, r.cards, r.body, r.still, r.attack], [true, true, 0, false, 'brief', ['brief', null]], '第' + stage + JSON.stringify(r));
+    assert.equal(r.text, brief.join('\n'));
+    assert.ok(r.text.length < 130, '重點要短');
+    await page.keyboard.press('KeyZ');
+    assert.equal(await page.evaluate(() => T.f.phase), 'brief');
+    await page.locator('#bfConfirm').click();
+    assert.deepEqual(await page.evaluate(() => [T.f.phase, T.f.cards.length > 0]), ['answer', true]);
+  }
   assert.deepEqual(errors, []);
 });
 
@@ -2228,6 +2279,7 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true], [667
         reset(stage); f.phase = 'break'; await measure('破盾' + stage);
         f.userPaused = true; await measure('暫停' + stage); f.userPaused = false;
         f.phase = 'shatter'; await measure('碎盾' + stage);
+        f.phase = 'brief'; f.lockUntil = 0; await measure('重點' + stage);
         reset(stage); f.phase = 'answer'; stage === 1 ? (f.diag = null, f.enterDiag(0)) : f.dealSteps(); f.hintLevel = 0; await measure('答題' + stage);
         f.hintLevel = 3; await measure('答題提示' + stage);
         f.feedback = B.diagnosis.questions[1].variants[1].answers.find(a => !a.ok).why + '\n' + B.diagnosis.questions[1].variants[1].reasons.find(a => !a.ok).why;
@@ -2473,7 +2525,7 @@ test('信使四姿勢：出手格對齊信件、衝鋒四格、跪地停末格�
   /* 破盾：跪下後整段答題停在末格 */
   const kneel = await film(page, 'T.shatter()', 'shots.length >= 200');
   assert.deepEqual(cuts(kneel), ['kneel0', 'kneel1', 'kneel2', 'kneel3'], '破盾跪地不重播');
-  assert.equal(kneel.at(-1).stage, 'answer');
+  assert.equal(kneel.at(-1).stage, 'brief');
   check(kneel, '破盾');
   /* 重創從後仰重演一次，最後停在低頭 */
   const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "shots.length >= 200");
@@ -2504,7 +2556,7 @@ test('信使新圖缺一張：整組退回舊圖，招式照打、碰撞框相�
     assert.ok(shots.every(s => /^boss-\w+-motion$/.test(s.key)), type + ' ' + [...new Set(shots.map(s => s.key))]);
   }
   const shots = await film(page, 'T.shatter()', 'shots.length >= 100');
-  assert.equal(shots.at(-1).stage, 'answer');
+  assert.equal(shots.at(-1).stage, 'brief');
   assert.ok(shots.every(s => /^boss-\w+-motion$/.test(s.key)));
   await leave(page);
   assert.deepEqual(errors, []);

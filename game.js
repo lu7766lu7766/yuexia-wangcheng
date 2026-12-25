@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="61";
+const GAME_VERSION="62";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -15,9 +15,9 @@ locked:`<svg viewBox="0 0 60 60"><rect x="14" y="26" width="32" height="26" rx="
 castle:`<svg viewBox="0 0 60 60"><path d="M10 54V26h8V14h6v8h12v-8h6v12h8v28z" fill="#1a2050" stroke="#f3d27a" stroke-width="3"/><path d="M25 54v-12a5 5 0 0 1 10 0v12" fill="#05060f"/><rect x="16" y="32" width="5" height="8" fill="#f3d27a"/><rect x="40" y="32" width="5" height="8" fill="#f3d27a"/></svg>`};
 const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L34 178 H166 L154 84 C158 48 142 12 100 12Z" fill="#1c1440" stroke="#c9a227" stroke-width="4"/><path d="M100 30 C74 30 62 54 64 80 C66 104 82 118 100 118 C118 118 134 104 136 80 C138 54 126 30 100 30Z" fill="#0a0718"/><circle cx="84" cy="76" r="6" fill="#ffdf6b"/><circle cx="116" cy="76" r="6" fill="#ffdf6b"/><path d="M84 98 q16 10 32 0" stroke="#8a93b8" stroke-width="3" fill="none"/><path d="M52 128 L148 160 L140 184 L46 152Z" fill="#5b3a1a" stroke="#c9a227" stroke-width="3"/><rect x="78" y="132" width="46" height="30" rx="3" transform="rotate(14 101 147)" fill="#e9e2cf" stroke="#7a1f3d" stroke-width="3"/><path d="M82 136 L102 152 L122 140" fill="none" stroke="#7a1f3d" stroke-width="3"/><path d="M40 70 l-22 44 M160 70 l22 44" stroke="#2a1c5e" stroke-width="14" stroke-linecap="round"/></svg>`;
 const JOBS={
- builder:{name:"建城師",role:"重擊・結構流",desc:"攻擊最重、揮擊範圍最大，出手稍慢；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；HTML/CSS 專精，新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
- mechanic:{name:"架構師",role:"快攻爆擊・邏輯流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.5 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；JS 專精，上限高。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.4,critMul:2.5,color:"#1f8a70",cape:"#1f4d7a"},
- appraiser:{name:"鑑定師",role:"遠程・AI流",desc:"射程最遠，法球打中就炸開、波及旁邊的敵人；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落；AI＋行銷專精。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
+ builder:{name:"建城師",role:"重擊・結構流",desc:"攻擊最重、揮擊範圍最大，出手稍慢；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
+ mechanic:{name:"架構師",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.5 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.4,critMul:2.5,color:"#1f8a70",cape:"#1f4d7a"},
+ appraiser:{name:"鑑定師",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
 const ROOMS=window.PROLOGUE.rooms;
 const ROOM_IDS=new Set(ROOMS.map(room=>room.id));
 function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
@@ -45,9 +45,13 @@ const RELICS={
 const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
 function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
 function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
+/* 平靜模式在長廊撿得到的信；舊存檔撿過舊版的也算撿過。 */
+const CALM_CLUE="信使的信：「若我迷了路，請替我點亮五扇門。」";
+function calmClueTaken(){return S.clues.some(c=>c===CALM_CLUE||String(c).startsWith("信箱彩蛋："))}
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
+/* 蝙蝠大小照真實比例：人高 150 px 當 170 公分，側飛的大型果蝠身長連翼約 75 公分，畫面上約 66 px（圖中約佔 display 的 .87）。 */
 const FORM_BODY={"人":{w:42,h:74,display:150},"狼":{w:64,h:44,display:152,contentBottom:490},
- "蝙蝠":{w:40,h:32,display:205,contentBottom:455},"霧":{w:40,h:56,display:205,contentBottom:445}};
+ "蝙蝠":{w:40,h:32,display:76,contentBottom:455},"霧":{w:40,h:56,display:205,contentBottom:445}};
 const WOLF_REACH={up:122,down:64}; /* 狼衝撞的上下範圍：飛行小怪飄到最高點時身體中心比狼高約 118；往下收窄，陽台上的狼不會隔著石板撞到地面小怪 */
 /* 一鍵狼衝：由 base（原本的衝速）越衝越快，ramp 秒後到 base×top 的急速。
    rush＝到急速的幾成算「衝起來了」：這時才拖出殘影、撞得開怪；之前碰到怪會受傷並中斷。bounce＝超過 base 的幾倍撞到實物會彈回；skid＝放開後煞車的時間常數（秒）。 */
@@ -913,7 +917,7 @@ function renderMap(){
   const lit=S.lit.includes(r.id),recommended=r===next;
   return `<button type="button" class="card room ${lit?'lit':recommended?'recommended':''}" onclick="openRoom('${r.id}')">${SVG_ROOM[r.id]}<b>${htmlText(r.name)}</b><span class="small">${lit?'✓ 完成':recommended?'★ 推薦下一站':htmlText(r.topic)}</span></button>`
  }).join("")
- +`<div class="card room ${hasSeal()?'lit':'locked'}">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">${hasSeal()?'已取得信使之印 · 下章待開放':'HTML · 需信使之印'}</span></div>`}
+ +`<div class="card room ${hasSeal()?'lit':'locked'}">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">${hasSeal()?'已取得信使之印 · 下章待開放':'需信使之印'}</span></div>`}
 function roomExitNotice(){
  return currentRoom&&!$("scr-main").classList.contains("hidden")&&!S.lit.includes(currentRoom.id)
   ?"進度已保留，尚未點亮":"";
@@ -1468,11 +1472,11 @@ const WEAPONS={
   {dur:480,startup:90,span:320,rest:240,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
  /* 第三下是重擊：rest＝收招後要喘口氣的時間，期間可走跳、防禦、衝刺、施法，只是不能再出普攻 */
  appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
-  {dur:460,startup:155,span:440,cancel:310,range:470,dmg:1.2,lunge:0,knock:250,proj:true,stop:55,kick:[4,1,80],blast:110,
+  {dur:460,startup:155,span:360,cancel:310,range:400,dmg:1.2,lunge:0,knock:250,proj:true,stop:55,kick:[4,1,80],blast:110,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
-  {dur:500,startup:175,span:460,cancel:340,range:490,dmg:1.35,lunge:0,knock:290,proj:true,stop:65,kick:[5,2,95],blast:120,
+  {dur:500,startup:175,span:370,cancel:340,range:410,dmg:1.35,lunge:0,knock:290,proj:true,stop:65,kick:[5,2,95],blast:120,
    shape:{kind:"orb2",start:56,lift:40,rx:26,ry:26}},
-  {dur:680,startup:255,span:500,rest:440,range:540,dmg:2.2,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
+  {dur:680,startup:255,span:388,rest:440,range:440,dmg:2.2,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const MELEE_FX_TINTS={
   slash:[0xc9e3ed,.35],impact:[0xbe9b72,.38],
@@ -1481,8 +1485,9 @@ const MELEE_FX_TINTS={
 /* air＝二段跳的速度：全跳加二段最高約 250px，260px 高的平台仍要靠蝠 */
 const HUMAN_JUMP={velocity:810,air:590,riseGravity:2000,fallGravity:2350,apexGravity:1700};
 const WORLD_GRAVITY=1200;
+const ORB_TURN=1.15; /* 普攻法球追蹤時的最大斜率（約 49 度） */
 const JUMP_TAP_MUL=.74; /* 手感優化：輕點跳躍速度倍率（高度約 .55×，介於 jumpCut 小跳與全跳之間） */
-/* 法球的判定路徑：維持出手瞬間晶石的高度水平直飛（沒有杖尖資料的舊圖維持原本高度）；畫面上接近目標時會彎進牠身上，見 orbDrawY。 */
+/* 出手瞬間晶石高度的水平路徑（沒有杖尖資料的舊圖維持原本高度）。普攻法球會追蹤目標，實際高度由 steerOrb 逐段算。 */
 function weaponAttackShape(hit,time){
   const {kind,start,lift,rx,ry}=hit.profile;
   const progress=Math.max(0,Math.min(1,(time-hit.hitStart)/(hit.hitEnd-hit.hitStart)));
@@ -2580,6 +2585,13 @@ function stonePillarStub(scene,cx,top,h){
   return stoneImage(scene,key,cx-8,top);
 }
 /* 托座：浮台兩端下方的楔形石，讓石台像是從城堡牆面挑出來的。 */
+/* 信使飛彈缺圖時的手繪版：96×64，朝左。 */
+function boltFallback(scene,key,urgent){
+  const g=scene.make.graphics({add:false}),fire=urgent?[0xb4232f,0xff6a3c,0xffe2a8]:[0x5a22b8,0xa45cff,0xf0dcff];
+  fire.forEach((c,i)=>{const k=1-i*.28;g.fillStyle(c,.85).fillEllipse(40,34,56*k,40*k).fillTriangle(40,34-20*k,92-i*16,34,40,34+20*k)});
+  if(!urgent){g.fillStyle(0xe8d29a,1).fillRoundedRect(20,24,40,20,8);g.lineStyle(3,0x8a6410,1).strokeRoundedRect(20,24,40,20,8)}
+  g.generateTexture(key,96,64);g.destroy();
+}
 function stoneCorbel(scene,cx,top){
   const key=stoneArt(scene,"stone-corbel",26,22,({ctx,cut,fill,fade})=>{
     ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(26,0);ctx.lineTo(19,13);ctx.lineTo(13,22);ctx.lineTo(7,13);ctx.closePath();ctx.clip();
@@ -2745,6 +2757,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const key="boss-"+n+"-v50";
       if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
     }
+    for(const k of ["scroll","flame"])loadImg("fx-boss-"+k,"assets/hd62/fx-boss-"+k+".webp");
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
       "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
       loadImg(k, "assets/hd12/" + k + ".webp"));
@@ -3289,7 +3302,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.drawHud();
     });
 
-    /* Boss：迷途信使（長廊盡頭，投信攻擊） */
+    /* Boss：迷途信使（長廊盡頭，擲咒卷攻擊） */
     this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||"boss-messenger", 0).setDepth(9);
     this.hdFit(this.boss,248);
     this.bossShadow=this.add.ellipse(this.boss.x,GROUND_Y+6,86,14,0x000000,.45).setDepth(3);
@@ -3304,7 +3317,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
       // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
       this.readDashInput();
-      /* 貼地急件飛到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
+      /* 貼地赤焰燒到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
       if(letter.urgent&&Math.abs(hero.body.center.x-letter.x)>BOSS_RULE.lowCore)return;
       const dmg=letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x;
       this.destroyLetter(letter); this.hurtHero(dmg, x);
@@ -3546,20 +3559,19 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   activateKnowledgeBuff(topic){
     if(!this.hero||this.ended)return;
-    this.knowledgeBuffTopic=topic||"網路知識";
+    this.knowledgeBuffTopic=topic||"";
     this.knowledgeBuffUntil=this.time.now+20000;
     if(this.knowledgeAura)this.knowledgeAura.setVisible(true);
-    this.floatText(this.hero.x,this.hero.y-192,`學會【${this.knowledgeBuffTopic}】！獲得知識之力`,"#ffe694",19,false,"rgba(10,12,28,.86)");
+    this.floatText(this.hero.x,this.hero.y-192,"知識之力！攻擊提升","#ffe694",19,false,"rgba(10,12,28,.86)");
     this.fxRing(this.hero.x,this.hero.y-50,0xf3d27a,1.35);
     playSfx("reveal");
     this.updatePersistentHud();
   }
   collectCalmClue(){
     if(!this.calmClueItem||!this.calmClueItem.visible)return;
-    const tip="信箱彩蛋：網址查 DNS 拿 IP，2xx 成功／4xx 查請求／5xx 網站壞了";
     this.calmClueItem.setVisible(false);
-    if(!S.clues.includes(tip)){S.clues.push(tip);save();renderClues()}
-    this.floatText(this.calmClueItem.x,this.calmClueItem.y-24,"拾獲線索信封！","#f3d27a",22);
+    if(!calmClueTaken()){S.clues.push(CALM_CLUE);save();renderClues()}
+    this.floatText(this.calmClueItem.x,this.calmClueItem.y-24,"拾獲信使的信！","#f3d27a",22);
     playSfx("reveal");
     this.updatePersistentHud();
   }
@@ -3622,7 +3634,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         d.dm.setDisplaySize(Math.round(236*d.dm.width/d.dm.height),236);
         if(bossOpen)d.dm.setTint(0xd8b0ff);else if(lit)d.dm.setTint(0xfff2c0);else d.dm.clearTint();}
       d.label.setText((u.open?"":"🔒 ")+(isBoss?"Boss：迷途信使":room.name)+(bossOpen?" 已開啟":lit?" ✓ 完成":"")).setColor(glowing?"#f3d27a":"#ffffff");
-      d.sub.setText(recommended?"★ 推薦下一站":u.open?(isBoss?"全班封印戰":room.topic):u.reason)
+      d.sub.setText(recommended?"★ 推薦下一站":u.open?(isBoss?"全班封印戰":lit?"":"尚未點亮"):u.reason)
         .setColor(recommended?"#f3d27a":"#aeb8dd").setFontSize(recommended?19:15)
         .setShadow(0,0,"#ffbf40",recommended?10:0,false,recommended);
       if(!glowing&&d.glow){this.tweens.killTweensOf(d.glow);d.glow.destroy();d.glow=null}
@@ -4483,7 +4495,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   fxAttack(hit,shape){
     if(shape.kind==="star"){this.drawStarImpact(hit,shape);return}
     /* v59 紫晶法球：旋轉的光體＋朝飛行方向的晶石＋彗尾；段數越高晶石越多。 */
-    const {kind,x,rx,ry,face}=shape,y=this.orbDrawY(hit,shape),reduced=this.fxReduced;
+    const {kind,x,rx,ry,face}=shape,y=shape.y,reduced=this.fxReduced;
     const g=hit.fx??=this.add.graphics().setDepth(12);
     const shards=kind==="orb3"?3:kind==="orb2"?2:1;
     if(!hit.orb&&this.textures.exists("fx-orb")&&this.textures.exists("fx-shard")){
@@ -4492,6 +4504,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       g.once("destroy",()=>hit.orb.forEach(o=>o.destroy()));
     }
     g.clear().setPosition(x,y);
+    if(hit.target?.body?.enable){ /* 被追蹤的目標身上轉著一圈細光弧，看得出法球鎖定誰 */
+      const c=hit.target.body.center,r=Math.min(58,Math.max(hit.target.body.width,hit.target.body.height)*.62),spin=reduced?0:this.time.now*.006;
+      g.lineStyle(2,0xd9b0ff,.6);
+      for(let i=0;i<3;i++)g.beginPath().arc(c.x-x,c.y-y,r,spin+i*2.094,spin+i*2.094+1.1).strokePath();
+    }
     const path=hit.orbPath??=[];
     path.unshift({x,y});if(path.length>7)path.length=7;
     if(!reduced)for(let i=path.length-1;i>0;i--){
@@ -4519,26 +4536,38 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.fxBurst(x-face*rx*.6,y,{n:shards,dir:face>0?Math.PI:0,spread:1.4,speed:[20,90],grav:60,colors:[0xd9b0ff,0x9a5cff,0xffe9c2],ttl:[180,360],scale:.8});
     }
   }
-  /* 接近前方第一個敵人時，法球彎進牠身上；沒有目標就一路水平。只影響畫面，判定仍掃晶石高度與低位兩條路徑。 */
-  orbDrawY(hit,shape){
-    const {x,y,rx,ry,face}=shape,low=weaponAttackLowShape(hit,shape).y;
-    let best=null,near=150;
-    if(hit.tipLift!==undefined)for(const m of this.foes()){
-      if(!m?.body?.enable||m.isBossLetter||m.getData("dead"))continue;
-      const {left,right,top,bottom}=m.body,edge=face>0?left:right,far=face>0?right:left;
-      const gap=(edge-x)*face-rx;
-      if((far-x)*face<0||gap>near||bottom<y-ry||top>low+ry)continue;
+  /* v62 追蹤：前方射程內、轉得過去的最近一個敵人或咒卷；背後、牆後、射程外的與赤焰（要跳起來打）不追。 */
+  orbTarget(hit,x,y,rx){
+    const {face}=hit;let best=null,near=Infinity;
+    for(const m of this.foes()){
+      if(!m?.body?.enable||m.urgent||hit.hitSet.has(m)||m.getData("dead"))continue;
+      const {left,right}=m.body,edge=face>0?left:right,far=face>0?right:left,gap=(edge-x)*face-rx;
+      if((far-x)*face<0||(edge-hit.originX)*face>hit.range||gap>=near)continue;
       if(hit.stopX!==undefined&&(edge-hit.stopX)*face>=0)continue;
-      near=gap;best=m.body;
+      /* 飛到牠後緣（或射程盡頭、牆邊）之前追得上才鎖定；中途才換目標要先轉向，少給一點餘裕 */
+      const reach=Math.max(0,Math.min((far-x)*face,hit.range-rx-(x-hit.originX)*face,hit.stopX===undefined?Infinity:(hit.stopX-x)*face-rx));
+      if(Math.abs(this.orbAimY(y,m.body)-y)>reach*ORB_TURN+(hit.target===undefined||hit.target===m?rx:0))continue;
+      near=gap;best=m;
     }
-    if(best){
-      hit.bendFrom??=Math.max(1,near); /* 從看見目標的距離開始彎，不會一離杖就往下跳 */
-      const k=Phaser.Math.Clamp(1-near/hit.bendFrom,0,1);
-      hit.bend=Math.max(hit.bend||0,k*k*(3-2*k));hit.bendTo=this.orbAimY(y,best);
-    }
-    return y+((hit.bendTo??y)-y)*(hit.bend||0);
+    return best;
   }
-  orbAimY(y,{top,bottom}){const h=bottom-top;return Phaser.Math.Clamp(y,top+h*.3,bottom-h*.2)}
+  /* 法球從杖尖朝目標走直線（目標移動就跟著修正）；沒有目標就維持高度水平飛。判定與畫面用同一條路。 */
+  steerOrb(hit,shape){
+    const fly=hit.fly??={x:shape.x,y:shape.y,slope:null},dx=Math.abs(shape.x-fly.x);
+    const target=hit.target=this.orbTarget(hit,fly.x,fly.y,shape.rx);
+    let want=0,aim=null;
+    if(target){
+      const b=target.body,gap=((hit.face>0?b.left:b.right)-fly.x)*hit.face-shape.rx,run=Math.max(gap,1);
+      aim=this.orbAimY(fly.y,b);want=Phaser.Math.Clamp((aim-fly.y)/run,-ORB_TURN,ORB_TURN);
+    }
+    /* 出手就對準；途中換方向則在 40 px 內轉過去 */
+    fly.slope=fly.slope===null?want:fly.slope+(want-fly.slope)*Math.min(1,dx/40);
+    let dy=fly.slope*dx;
+    if(aim!==null&&dy*(aim-fly.y)>=0&&Math.abs(dy)>Math.abs(aim-fly.y))dy=aim-fly.y; /* 到了目標高度就不再往上／往下 */
+    fly.x=shape.x;fly.y+=dy;
+    return {...shape,y:fly.y};
+  }
+  orbAimY(y,{top,bottom}){const h=bottom-top;return Phaser.Math.Clamp(y,top+h*.12,bottom-h*.2)}
   /* 法球撞上目標：停下、在接觸點爆開，光、震動、停格與聲音同一刻發生。 */
   fxMagicHit(x,y,face,stage,from){
     const size=[140,162,232][stage]||140,reduced=this.fxReduced;
@@ -4580,6 +4609,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxOneShot("fx-heart-flash",x,y,{life:420,scale:.7,alpha:.4});
     this.fxBurst(x,y,{n:10,dir:-Math.PI/2,spread:2.2,speed:[40,150],grav:-150,
       colors:[0xff9db0,0xe5484d,0xf3d27a],ttl:[420,780],shrink:.6});
+  }
+  /* 怪物倒下：一縷幽藍魂火往上飄散，不蓋任何字。 */
+  fxSoul(x,y){
+    if(this.fxReduced)return;
+    this.fxBurst(x,y,{n:10,dir:-Math.PI/2,spread:.9,speed:[40,120],grav:-120,colors:[0x9fe0ff,0xd9f3ff,0xb79bff],ttl:[520,980],scale:1.15});
+    this.fxRing(x,y,0x9fd8ff,.8);
   }
   fxDissolve(x,y,boss){
     this.fxBurst(x,y,{n:boss?34:18,speed:[50,boss?340:240],grav:520,
@@ -4661,14 +4696,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }else this.wolfRun=null;
     this.wolfEchoes(delta);
     this.fxAmbient(time);
-    /* Boss 投信軌跡：紙屑粒子 */
+    /* 信使飛彈的尾焰：咒卷紫、赤焰紅 */
     if(time-this.fxLastTrail>52){
       this.fxLastTrail=time;
       if(this.letters)this.letters.getChildren().forEach(L=>{
-        if(L.active)this.fxParticle({x:L.x,y:L.y,vx:Phaser.Math.Between(-22,22),
-          vy:Phaser.Math.Between(-10,26),grav:60,ttl:430,tex:"fx-letter-trail",
-          frame:Phaser.Math.Between(0,3),scale:.82,alpha:.85,blend:"NORMAL",
-          spin:Phaser.Math.FloatBetween(-.4,.4),shrink:.7,depth:10});});
+        if(L.active)this.fxParticle({x:L.x-Math.sign(L.body?.velocity.x||0)*14,y:L.y+Phaser.Math.Between(-8,8),
+          vx:Phaser.Math.Between(-24,24),vy:Phaser.Math.Between(-46,-8),grav:-70,ttl:360,frame:1,
+          tint:L.urgent?0xff5a3c:0xa45cff,scale:1.25,alpha:.75,shrink:.4,depth:10.5});});
       if(this.form==="蝙蝠"||this.form==="霧")
         this.fxParticle({x:this.hero.x-this.face*18,y:this.hero.y+Phaser.Math.Between(-16,20),
           vx:-this.face*30,vy:12,grav:-24,ttl:520,frame:1,
@@ -6350,24 +6384,31 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           }
         }
         this.setAttackBarrier(hit);
-        const to=weaponAttackShape(hit,toTime);
+        const steer=hit.projectile?shape=>this.steerOrb(hit,shape):shape=>shape;
         /* 本幀要檢查的高位路徑 [起, 訖, 起比例, 訖比例]；同幀到牆時在 clip 切開，避免把「飛到牆邊再停住」誤拉成整幀等速。 */
         const {start,rx}=hit.profile,travel=hit.range-rx-start;
         const clip=hit.stopX!==undefined&&travel>0
           ?hit.hitStart+(hit.hitEnd-hit.hitStart)*(((hit.stopX-hit.originX)*hit.face-rx-start)/travel):NaN;
         const clipFraction=span>0?(clip-sampleStart)/span:1;
-        const sweeps=clip>fromTime&&clip<toTime
-          ?[[weaponAttackShape(hit,fromTime),weaponAttackShape(hit,clip),fromFraction,clipFraction],
-            [weaponAttackShape(hit,clip),to,clipFraction,toFraction]]
-          :[[weaponAttackShape(hit,fromTime),to,fromFraction,toFraction]];
+        /* 卡頓時一幀會飛很遠：切成每段最多 24 px 逐段追蹤，才不會跨過近處的目標。 */
+        const cuts=[[fromTime,fromFraction]],leg=(t,f)=>{
+          const [t0,f0]=cuts.at(-1),n=hit.projectile?Math.max(1,Math.ceil(Math.abs(weaponAttackShape(hit,t).x-weaponAttackShape(hit,t0).x)/24)):1;
+          for(let i=1;i<=n;i++)cuts.push([t0+(t-t0)*i/n,f0+(f-f0)*i/n]);
+        };
+        if(clip>fromTime&&clip<toTime)leg(clip,clipFraction);
+        leg(toTime,toFraction);
+        const path=cuts.map(([t,f])=>[steer(weaponAttackShape(hit,t)),f]),to=path.at(-1)[0];
+        const sweeps=path.slice(1).map(([b,fb],i)=>[path[i][0],b,path[i][1],fb]);
+        let close=null;
         if(!hit.closeChecked&&hit.baseStart!==undefined){
           hit.closeChecked=true; /* 杖尖到角色之間的貼身補掃，只做一次 */
           const {rx}=hit.profile,clamp=x=>hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx);
-          const close=weaponAttackShape(hit,hit.hitStart);
+          close=weaponAttackShape(hit,hit.hitStart);
           sweeps.push([{...close,x:clamp(hit.originX+hit.face*hit.baseStart)},close,fromFraction,fromFraction]);
         }
+        /* 低位補掃：飛行中只用來點燭台；敵人與飛彈只在貼身那一段補掃，不會被看不見的低線隔空打到。 */
         const lows=hit.tipLift===undefined?[]:sweeps.map(([a,b,fa,fb])=>
-          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]);
+          [weaponAttackLowShape(hit,a),weaponAttackLowShape(hit,b),fa,fb]),nearLows=close?lows.slice(-1):[];
         if(time<=hit.hitEnd)this.fxAttack(hit,to);
         const reaches=target=>{
           const bounds=bodies.get(target);
@@ -6380,7 +6421,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           }
           const touching=([a,b,fa,fb])=>weaponAttackTouches(a,b,bounds,past,fa,fb);
           if(sweeps.some(touching))return true;
-          return lows.some(touching);
+          return (target.body?nearLows:lows).some(touching);
         };
         if(hit.projectile){if(this.detonateOrb(hit,to,reaches,bodies))return false}
         else this.hitAttackTargets(hit,reaches);
@@ -6395,6 +6436,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         });
       }
       if(time<=hit.hitEnd)return true;
+      if(hit.projectile&&hit.fx&&!this.fxReduced) /* 飛到射程盡頭：散成光屑 */
+        this.fxBurst(hit.fly.x,hit.fly.y,{n:7,dir:hit.face>0?0:Math.PI,spread:2.6,speed:[20,110],grav:20,colors:[0xd9b0ff,0x9a5cff,0xffe9c2],ttl:[180,380]});
       hit.fx?.destroy();
       return false;
     });
@@ -6530,20 +6573,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.floatText(this.hero.x,this.hero.y-110,"練習完成！","#f3d27a",34);
         this.fxPillar(this.hero.x,1);this.fxHeartFlash(this.hero.x,this.hero.y-70);}
       m.setVelocityX(0);if(m.body)m.body.enable=false;
-      m.clearTint();this.fxDissolve(m.x,m.y-12,false);
+      m.clearTint();this.fxDissolve(m.x,m.y-12,false);this.fxSoul(m.x,m.y-20);
       m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
       m.setData({hpBg:null,hpFill:null,warnTxt:null});
-      if(!m.getData("practice")){
-        const eggs={
-          imp:["404","#ffd766","彩蛋 404：找不到路徑先檢查拼字","找不到"],
-          grimoire:["500","#ff8f96","彩蛋 500：伺服器收到但內部出錯，不是你的錯","伺服器出錯"],
-          gargoyle:["200","#7fe3a4","彩蛋 200：請求成功收到完整回應","請求成功"],
-          sk:["200","#7fe3a4","彩蛋 200：瀏覽器問、伺服器答","請求成功"]
-        };
-        const egg=eggs[m.getData("pre")]||eggs.sk;
-        this.koStamp(m.x,m.y-28,egg[0],egg[1],egg[3]);
-        if(S.clues&&!S.clues.includes(egg[2])){S.clues.push(egg[2]);save();renderClues()}
-      }
       m.play(m.getData("pre")+"-die",true);
       this.tweens.add({targets:m,alpha:0,angle:face*24,y:m.y+10,duration:700,ease:"Quad.In"});
       this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
@@ -6558,23 +6590,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.setPosition(m.x+face*(this.cfg.jobKey==="builder"||this.magicBlast?16:8),m.y);m.body.setDragX(950);m.setVelocityX(face*knock); /* v31 不用body.reset免漂移 */
       this.time.delayedCall(230,()=>{if(m.active&&m.body)m.body.setDragX(0)});
     }
-  }
-  /* 擊倒印章：雙框圓角章蓋下來、停住看清楚再淡出。字級 ×手機縮放後仍 ≥14px。 */
-  koStamp(x,y,code,color,label){
-    const tint=Phaser.Display.Color.HexStringToColor(color).color;
-    const text=(dy,txt,size)=>this.add.text(0,dy,txt,{fontFamily:FLOAT_FONT,fontSize:size+"px",fontStyle:"bold",color,
-      stroke:"#14081e",strokeThickness:4,padding:{top:3,bottom:2}}).setOrigin(.5);
-    const top=text(-14,code,36),sub=text(19,label,22);
-    const w=Math.max(104,sub.width+28,top.width+28),g=this.add.graphics();
-    g.fillStyle(0x140a24,.9);g.fillRoundedRect(-w/2,-38,w,74,12);
-    g.lineStyle(5,tint,1);g.strokeRoundedRect(-w/2,-38,w,74,12);
-    g.lineStyle(1.5,tint,.8);g.strokeRoundedRect(-w/2+6,-32,w-12,62,8);
-    const cam=this.cameras.main;
-    const stamp=this.add.container(Phaser.Math.Clamp(x,cam.scrollX+w/2+6,cam.scrollX+cam.width-w/2-6),y,[g,top,sub])
-      .setName("ko-stamp").setDepth(59).setScale(2.1).setAlpha(0).setAngle(-9);
-    this.tweens.add({targets:stamp,scale:1,alpha:1,duration:150,ease:"Quad.In"});
-    this.tweens.add({targets:stamp,alpha:0,y:y-24,delay:1350,duration:320,onComplete:()=>stamp.destroy()});
-    return stamp;
   }
   damageBoss(dmg,face,crit,impact){
     if(this.bossFight){this.bossFight.hitShield(dmg,face,crit,impact);return}
@@ -6734,26 +6749,42 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 所有信件（獎勵戰與 Boss 戰）都由這裡銷毀：旋轉用的循環 Tween 要一起收掉。 */
   destroyLetter(letter){this.tweens.killTweensOf(letter);letter.destroy()}
+  /* v62 信使的飛彈：咒卷（裹紫焰的羊皮卷）與赤焰（貼地滑行的火）。缺圖時用手繪版。圖一律朝左。 */
+  makeBolt(x,y,urgent,face){
+    const key=urgent?"fx-boss-flame":"fx-boss-scroll";
+    if(!this.textures.exists(key))boltFallback(this,key,urgent);
+    const bolt=this.add.image(x,y,key).setDepth(11).setFlipX(face>0);
+    const h=urgent?52:46,ox=urgent?.27:.3; /* 錨點在卷軸／火頭上，尾焰拖在後面不算判定 */
+    bolt.setDisplaySize(h*bolt.width/bolt.height,h).setOrigin(face>0?1-ox:ox,urgent?.62:.5);
+    return bolt;
+  }
+  /* 碰撞框以畫面像素指定，中心對準飛彈座標（與圖的大小、裁切無關）。 */
+  boltBody(bolt,w,h){
+    const kx=bolt.scaleX,ky=bolt.scaleY;
+    bolt.body.setSize(w/kx,h/ky,false).setOffset(bolt.displayOriginX-w/kx/2,bolt.displayOriginY-h/ky/2);
+  }
   bossThrow() {
     if (S.calmMode || this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
     if (Math.abs(this.boss.x - this.hero.x) > 560) return;
     this.boss.play("boss-attack", true);
-    this.fxBurst(this.boss.x-36,this.boss.y,{n:10,dir:Math.PI,spread:2.4,
+    const side=this.hero.x>this.boss.x?1:-1;
+    this.fxBurst(this.boss.x+side*36,this.boss.y,{n:10,dir:side>0?0:Math.PI,spread:2.4,
       speed:[30,120],grav:-60,colors:[0xe5484d,0xf3d27a,0xc9a0ff],ttl:[300,560],shrink:.6});
-    this.fxRing(this.boss.x-36,this.boss.y,0x7a1f3d,.8);
+    this.fxRing(this.boss.x+side*36,this.boss.y,0x7a1f3d,.8);
     const revision=this.calmRevision;
     this.time.delayedCall(360, () => {
       if (revision!==this.calmRevision || this.ended || this.dead || !this.boss?.body.enable) return;
       this.boss.play("boss-idle", true);
-      const letter = this.add.text(this.boss.x - 40, this.boss.y, "信",
-        { fontSize: "30px", color: "#e9e2cf", stroke: "#7a1f3d", strokeThickness: 3 }).setDepth(11);
+      const face=this.hero.x>this.boss.x?1:-1,letter=this.makeBolt(this.boss.x+face*40,this.boss.y,false,face);
       this.physics.add.existing(letter);
       this.letters.add(letter); /* 群組 add 會把速度、重力設回預設，一定要先入群組再設定 */
       letter.body.setAllowGravity(false);
-      letter.body.setSize(30, 24);
+      this.boltBody(letter,30,24);
       const ang = Math.atan2(this.hero.y - letter.y, this.hero.x - letter.x);
       letter.body.setVelocity(Math.cos(ang) * 270, Math.sin(ang) * 270);
-      this.tweens.add({ targets: letter, angle: 360, duration: 900, repeat: -1 });
+      const right=Math.cos(ang)>0; /* 貼得很近時方向可能相反，圖跟著實際飛的方向 */
+      if(right!==face>0)letter.setFlipX(right).setOrigin(1-letter.originX,.5),this.boltBody(letter,30,24);
+      letter.setRotation(right?ang:ang-Math.PI);
       this.time.delayedCall(2600, () => letter.active && this.destroyLetter(letter));
     });
   }
@@ -7056,7 +7087,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.body.enable=!calm&&!m.getData("dead");
     });
     if(this.calmClueItem){
-      const taken=S.clues.includes("信箱彩蛋：網址查 DNS 拿 IP，2xx 成功／4xx 查請求／5xx 網站壞了");
+      const taken=calmClueTaken();
       this.calmClueItem.setVisible(calm&&this.mode==="explore"&&!taken);
     }
     const bossVisible=(this.mode==="battle"||this.mode==="boss")&&!calm;

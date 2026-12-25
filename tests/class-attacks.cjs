@@ -23,7 +23,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
     assert.match(await page.locator('#jobs .job').nth(1).textContent(), /機關雙扳手/);
 
     for (const [job, reach, kinds] of [
-      ['appraiser', 470, ['orb', 'orb2', 'orb3']],
+      ['appraiser', 400, ['orb', 'orb2', 'orb3']],
     ]) {
       await t.test(job, async () => {
         await page.waitForFunction(() => !enteringExplore);
@@ -132,14 +132,12 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               reset();
               const first = frames.length;
               const hit = attack(face);
-              const { rx, ry, lift } = hit.profile;
+              const { lift } = hit.profile;
               const y = hit.originY - lift;
               place(edge, heroX + face * reach, y - 10, face);
               place(boss, heroX + face * reach, y - 128, face);
               place(beyond, heroX + face * (reach + .5), y - 10, face);
               place(behind, heroX - face * 42, y - 10, -face);
-              place(high, heroX + face * (reach - rx), y + ry + .5, face);
-              place(corner, heroX + face * (reach - rx * .1), y + ry * .65, face);
               const contactBodies = [Math.abs(edge.body.center.x - heroX), Math.abs(boss.body.center.x - heroX)];
               at(hit.hitStart - 1);
               const windup = { hp: targets.map(lastHp), drawn: !!hit.fx };
@@ -156,13 +154,11 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
               at(hit.hitEnd + 1);
               shots.push({ face, contactBodies, windup, launch, beforeContact, contact, once, final,
                 removed: !hit.fx.active && s.attacks.length === 0 });
-              /* 同樣擺法但拿掉真正碰得到的兩個：差半個像素、斜角擦過與背後的都不會引爆 */
+              /* 同樣擺法但拿掉真正碰得到的兩個：射程外差半個像素的與背後的都不會引爆（v62 會追蹤，射程內斜角處的就追得到，不再算擦過） */
               reset();
               const miss = attack(face);
               place(beyond, heroX + face * (reach + .5), y - 10, face);
               place(behind, heroX - face * 42, y - 10, -face);
-              place(high, heroX + face * (reach - rx), y + ry + .5, face);
-              place(corner, heroX + face * (reach - rx * .1), y + ry * .65, face);
               at(miss.hitStart); at(miss.hitEnd); at(miss.hitEnd + 1);
               shots.at(-1).miss = targets.map(lastHp);
             }
@@ -257,7 +253,7 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
           assert.ok(Math.abs(shot.launch.frame.x - shot.launch.crystal.x) < .001);
           assert.ok(Math.abs(shot.launch.frame.y - shot.launch.crystal.y) < .001);
           assert.equal(shot.final.x + shot.face * shot.final.rx, 800 + shot.face * reach);
-          assert.ok(shot.final.y >= shot.launch.crystal.y - .001, 'v59 法球由晶石高度彎向目標');
+          assert.ok(shot.final.y >= shot.launch.crystal.y - .001, '法球由晶石高度飛向目標');
           assert.equal(shot.final.kind, kinds[0]);
           assert.ok(shot.final.drawn && shot.launch.frame.drawn);
           assert.ok(shot.contact[0] < 1000, '碰到小怪 body 邊緣即命中');
@@ -1629,7 +1625,7 @@ test('法師貼身射擊不漏判（男女、左右、三段 20–50 px）且杖
   }
 });
 
-test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身上，在接觸點炸開後消失，燭台擋不住，爆點不越牆（男女、左右、三段）', { timeout: 180000 }, async t => {
+test('法球空揮時在晶石高度水平直飛；有目標就直線追到牠身上，在接觸點炸開後消失，燭台擋不住，爆點不越牆（男女、左右、三段）', { timeout: 180000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const gender of ['男版', '女版']) {
@@ -1652,9 +1648,9 @@ test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身�
       phaserGame.loop.sleep();
       let now = s.time.now;
       const step = (ms = 16) => phaserGame.step(now += ms, ms);
-      const drawn = [], blasts = [];
+      const drawn = [], drawnX = [], blasts = [];
       const draw = s.fxAttack, blast = s.fxMagicHit;
-      s.fxAttack = function (hit, shape) { draw.call(this, hit, shape); drawn.push(hit.fx.y); };
+      s.fxAttack = function (hit, shape) { draw.call(this, hit, shape); drawn.push(hit.fx.y); drawnX.push(hit.fx.x); };
       s.fxMagicHit = function (x, y, ...rest) { blasts.push({ x, y, at: s.time.now, hp: s.mobs.getChildren().map(m => m.getData('hp')) }); return blast.call(this, x, y, ...rest); };
       const park = () => {
         s.mobs.getChildren().forEach(m => {
@@ -1674,7 +1670,7 @@ test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身�
         park(); s.clearAttacks(); s.comboStage = -1; s.lastAtk = -Infinity;
         s.invulnUntil = Infinity; s.hurtUntil = s.lockUntil = s.atkPoseUntil = 0;
         s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); b.updateFromGameObject();
-        s.face = face; drawn.length = blasts.length = 0;
+        s.face = face; drawn.length = drawnX.length = blasts.length = 0;
         setup?.(b.center.x);
         s.startComboStage(stage);
         const hit = s.attacks[0];
@@ -1685,10 +1681,12 @@ test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身�
           if (!endedAt && !s.attacks.includes(hit)) endedAt = s.time.now;
           if (!hurtAt && s.mobs.getChildren().some(m => m.getData('hp') < 1000)) hurtAt = s.time.now;
         }
-        return { hit, ys: [...drawn], blasts: [...blasts], boxes, endedAt, hurtAt };
+        return { hit, ys: [...drawn], xs: [...drawnX], blasts: [...blasts], boxes, endedAt, hurtAt };
       };
       const summary = r => ({
         frames: r.ys.length, spread: Math.max(...r.ys) - Math.min(...r.ys), rise: Math.min(0, ...r.ys.slice(1).map((y, i) => y - r.ys[i])),
+        /* 路徑離「起點到終點的直線」最遠多少 px（最後一格可能已貼上目標，不算） */
+        bow: Math.max(0, ...r.ys.slice(0, -1).map((y, i) => Math.abs(y - r.ys[0] - (r.ys.at(-2) - r.ys[0]) * (r.xs[i] - r.xs[0]) / ((r.xs.at(-2) - r.xs[0]) || 1)))),
         lift: r.hit.originY - r.ys[0], tipLift: r.hit.tipLift, blasts: r.blasts, boxes: r.boxes,
         early: r.endedAt < r.hit.hitEnd, same: r.blasts.length === 1 && r.blasts[0].at === r.hurtAt && r.endedAt === r.hurtAt,
       });
@@ -1806,7 +1804,10 @@ test('v59 法球空揮時在晶石高度水平直飛；有目標就彎進牠身�
         assert.ok(g.same && g.early, '炸開、扣血、法球消失在同一刻 ' + label);
         const [{ x, y }] = g.blasts, box = g.boxes[0];
         assert.ok(x >= box.left - 1 && x <= box.right + 1 && y > box.top && y < box.bottom, '爆點在怪物身上 ' + label);
-        if (g.dist >= 180) assert.ok(g.spread > 15, '法球彎向地面怪 ' + label);
+        if (g.dist >= 180) {
+          assert.ok(g.spread > 15, '法球追向地面怪 ' + label);
+          assert.ok(g.bow < 2, 'v62 走直線瞄準，不是平飛後往下墜 ' + label);
+        }
       }
       assert.ok(row.high.hp < 1000 && row.high.same && row.high.spread < 6, '高位飛行怪直直命中 ' + where + JSON.stringify(row.high));
     }

@@ -83,7 +83,7 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
   assert.ok(m.crits > .3 && m.crits > b.crits * 3 && m.crits > a.crits * 2, '刺客爆擊最高 ' + info);
   assert.ok(m.luck > 1.5 && b.luck < 1.1 && a.luck < 1.2, info);
   for (const i of [0, 1, 2]) {
-    assert.ok(a.reach[i] > b.reach[i] * 1.6 && a.reach[i] >= 440, '法師最遠 ' + info);
+    assert.ok(a.reach[i] > b.reach[i] * 1.6 && a.reach[i] >= 390 && a.reach[i] <= 480, 'v62 法師仍最遠，但射程普通 ' + info);
     if (i < 2) assert.ok(b.reach[i] > m.reach[i] * 1.2, '戰士揮擊範圍大於刺客 ' + info);
   }
 });

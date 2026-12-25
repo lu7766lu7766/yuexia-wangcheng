@@ -186,7 +186,7 @@ async function checkWalkAndCombo(page, key) {
   const { cooldown, stages } = {
     builder: {cooldown:360, stages:[[85,290,105,1.4],[95,310,100,1.55],[105,430,130,2.5]]},
     mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,1.5]]},
-    appraiser: {cooldown:400, stages:[[155,460,440,1.2],[175,500,460,1.35],[255,680,500,2.2]]},
+    appraiser: {cooldown:400, stages:[[155,460,360,1.2],[175,500,370,1.35],[255,680,388,2.2]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
