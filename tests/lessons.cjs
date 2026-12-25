@@ -50,7 +50,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
 
   // --- pro-01 城門 ---
-  await p.evaluate(() => openRoom('pro-01'));
+  await p.evaluate(() => openLesson('pro-01'));
   await p.locator('.ls-choice-card').first().click();
   await p.locator('.ls-nav-btn.primary').click(); // Step 1 -> 2
   // 連錯 2 次自動浮出提示一並可解鎖提示二、三
@@ -169,7 +169,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   assert.equal(await p.evaluate(() => S.lit.length), 5);
   // M3: 抽查 pro-02 與 pro-03 教師結尾頁亦顯示舊版基本／挑戰任務
   for (const rid of ['pro-02', 'pro-03']) {
-    await p.evaluate(id => openRoom(id), rid);
+    await p.evaluate(id => openLesson(id), rid);
     await p.locator('[data-step="3"]').click();
     assert.match(await p.locator('.ls-teacher-tasks').textContent(), /基本任務/, rid + ' 教師應可見基本任務');
     assert.match(await p.locator('.ls-teacher-tasks').textContent(), /挑戰任務/, rid + ' 教師應可見挑戰任務');
@@ -331,7 +331,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
     s.hero.setPosition(mob.x - 110, GROUND_Y).setVelocity(0, 0);
     s.syncHeroBody();
     s.cameras.main.centerOn(mob.x - 40, GROUND_Y - 120);
-    openRoom('pro-01');
+    openLesson('pro-01');
   });
   await p.locator('.ls-quick-btn').click();
   await p.waitForFunction(() => battleScene && battleScene.time.now < battleScene.knowledgeBuffUntil);
@@ -418,7 +418,7 @@ test('v48 F1 回饋條與自動提示在 1280×720、1366×650、844×390 答錯
     const p = await openApp(t, '', { width: w, height: h }, mobile);
     await p.evaluate(() => { S.calmMode = true; S.tutorialDone = true; startGame(); });
     await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
-    await p.evaluate(() => openRoom('pro-01'));
+    await p.evaluate(() => openLesson('pro-01'));
     await p.locator('[data-step="1"]').click();
     await p.locator('[data-item="calc"]').click();
     await p.locator('[data-bucket="remote"]').click();

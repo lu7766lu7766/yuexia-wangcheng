@@ -20,7 +20,7 @@ const Gates={
    classes[cls]=columns.filter(([i])=>/^(true|1|v|✓|✔|是|開)$/i.test((row[i]||"").trim())).map(([,id])=>id);
   }
   return Object.keys(classes).length?{at:Date.now(),classes}:null}, /* 還沒填任何班級＝還沒開始用 */
- restore(){try{const d=JSON.parse(localStorage.getItem(GATE_STORE)||"null");if(isRecord(d)&&isRecord(d.classes)&&Object.values(d.classes).every(Array.isArray))this.data=d}catch(e){}},
+ restore(){try{const d=JSON.parse(localStorage.getItem(GATE_STORE)||"null");if(isRecord(d)&&isRecord(d.classes)&&Object.keys(d.classes).length&&Object.values(d.classes).every(Array.isArray))this.data=d}catch(e){}},
  refresh(wait=60000){
   if(this.busy)return this.busy;
   if(Date.now()-this.last<wait)return Promise.resolve();
@@ -40,7 +40,7 @@ const Gates={
  /* 關著就回傳原因，開著回傳空字串。老師、已經點亮的、這次已經進去的都不擋 */
  closed(id){
   if(!this.data||Teacher.is()||(id==="boss"?S.boss<=0:S.lit.includes(id))||this.entered.has(S.cls+"/"+id))return "";
-  const cls=gateClass(S.cls),open=Object.hasOwn(this.data.classes,cls)?this.data.classes[cls]:null;
+  const cls=gateClass(S.cls)||S.cls,open=Object.hasOwn(this.data.classes,cls)?this.data.classes[cls]:null;
   if(!open)return "老師還沒開放給「"+cls+"」班，班級選對了嗎？";
   return open.includes(id)?"":"老師還沒開放這一關";},
  enter(id){this.entered.add(S.cls+"/"+id)}

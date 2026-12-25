@@ -806,7 +806,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.revertForm("toggle");
 
       await new Promise(r => setTimeout(r, 250));
-      battleScene.hero.setPosition(700, GROUND_Y);
+      battleScene.hero.setPosition(1200, GROUND_Y); /* v72 起城門（700）會進探索關卡，這裡用信使大廳的門 */
       battleScene.update(performance.now(), 16);
       window.__sfxLog = [];
       // Simulate double trigger in same tick (keydown-UP + update/joystick)

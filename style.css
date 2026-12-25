@@ -2669,7 +2669,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #teacherZone{gap:5px 16px}
  #teacherZone>.teacher-pages{grid-column:auto;align-content:center;margin:0;padding:0;border:0;gap:0 7px;font-size:13px}.teacher-pages span{width:100%}.teacher-pages a{padding:3px 0}
 }
-#teacherZone .teacher-row{position:sticky;bottom:0;z-index:1}
+#teacherZone .teacher-row{position:sticky;bottom:0;z-index:1;background:#0c1134}
 /* 還不能進的門：暗色提示，不要像可以按的金色按鈕 */
 #scr-game #doorEntry.is-shut{min-height:44px;padding:6px 18px;border:1px solid #6b7196;border-radius:8px;background:rgba(16,20,46,.92)!important;color:#d5daf0!important;font-weight:600;box-shadow:0 6px 16px rgba(0,0,0,.5)}
 
@@ -2693,3 +2693,100 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .key-ico svg{width:22px;height:22px}
 .key-ico:hover,.key-ico:focus-visible{opacity:.85}
 .key-ico[aria-pressed="true"]{opacity:1;color:#ffd76a}
+
+/* ===== v72 探索關卡：對話框、試煉盤、結算與守衛血條 ===== */
+:root{--quest-css:72}
+#questUi[hidden],#questBar[hidden]{display:none!important}
+#questUi{position:absolute;inset:auto 0 0 0;z-index:12;display:flex;justify-content:center;padding:0 calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));pointer-events:none}
+#questUi.q-card{inset:0;align-items:center;padding-bottom:0;background:rgba(5,6,20,.5)}
+#questUi .q-box{pointer-events:auto;width:min(820px,100%);box-sizing:border-box;padding:12px 18px;color:#fff4d6;border:2px solid #b58a35;border-radius:10px;
+ background:linear-gradient(180deg,rgba(38,42,70,.97),rgba(16,18,40,.98));box-shadow:inset 0 0 0 1px #14102a,inset 0 0 0 3px rgba(243,210,122,.28),0 10px 34px rgba(0,0,0,.65)}
+#questUi button{margin:0;min-height:46px;font-size:17px;letter-spacing:.04em}
+#questUi p{margin:0}
+#scr-game.quest-talk .touch,#scr-game.quest-talk .hotkey-row,#scr-game.quest-talk #doorEntry,#scr-game.quest-talk .tutorial-msg,#scr-game.quest-talk #dashHint{visibility:hidden!important}
+#scr-game.quest-fight .tutorial-msg,#scr-game.quest-fight #doorEntry{visibility:hidden!important}#scr-game.quest-fight #hudGoal,#scr-game.quest-fight #hudClues{display:none!important}
+/* 對話 */
+.q-say .q-box{display:grid;grid-template-columns:auto 1fr auto;gap:4px 16px;align-items:center;min-height:118px;cursor:pointer}
+.q-say .q-face{width:96px;height:96px;object-fit:contain;border:2px solid #b58a35;border-radius:8px;background:radial-gradient(circle at 50% 40%,#4b5283,#14163a)}
+.q-say .q-line{grid-column:2}
+.q-say .q-line b{color:#f3d27a;font-size:17px;letter-spacing:.1em}
+.q-say #questLine{margin-top:3px;font-size:21px;line-height:1.5;text-wrap:pretty}
+.q-say .q-next{align-self:end;min-width:84px}
+/* 試煉盤 */
+.q-rule{text-align:center;color:#f3d27a;font-size:18px;font-weight:700;letter-spacing:.06em}
+.q-items{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.q-items[hidden],.q-notes[hidden]{display:none}
+.q-items li{display:grid;grid-template-columns:52px 1fr 1fr;gap:3px 8px;align-items:center;padding:6px 8px;border:1px solid #59638f;border-radius:8px;background:rgba(9,11,30,.6)}
+.q-items li.is-at{border-color:#ffdf6b;box-shadow:0 0 0 2px rgba(255,223,107,.5)}
+.q-items img{grid-row:1/3;width:52px;height:52px;object-fit:contain}
+.q-items b{grid-column:2/4;font-size:17px;line-height:1.25}
+#questUi .q-items button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:2px 4px;font-size:15.5px;letter-spacing:0;white-space:nowrap;border:1px solid #59638f!important;background:#1b2148!important;color:#e6e9ff!important;box-shadow:none!important;text-shadow:none!important}
+#questUi .q-items button::before,#questUi .q-items button::after{content:none!important}
+.q-items button svg{width:19px;height:19px;flex:none}
+.q-items button[data-far="0"] svg{color:#ffb24a}.q-items button[data-far="1"] svg{color:#8fcbff}
+#questUi .q-items button[data-far="0"][aria-pressed="true"]{background:linear-gradient(180deg,#ffd27a,#d9862a)!important;border-color:#fff0b8!important;color:#2a1204!important;font-weight:800}
+#questUi .q-items button[data-far="1"][aria-pressed="true"]{background:linear-gradient(180deg,#bfe2ff,#5b97e0)!important;border-color:#eaf5ff!important;color:#071a38!important;font-weight:800}
+.q-items button[aria-pressed="true"] svg{color:currentColor!important}
+.q-notes{margin:10px 0;padding:0 0 0 1.2em;font-size:19px;line-height:1.7}
+.q-foot{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.q-foot .q-submit{min-width:190px}
+#questUi button:disabled{opacity:.5}
+/* 說明卡與結算 */
+.q-card .q-box{width:min(640px,94vw);max-height:94%;overflow-y:auto;text-align:center;font-size:18px;line-height:1.6}
+.q-card h2{margin:0 0 6px;color:#ffe08a;font-size:25px;letter-spacing:.08em}
+.q-card .q-foot{margin-top:12px}
+.q-wrong{display:grid;grid-template-columns:84px 1fr;gap:14px;align-items:center;text-align:left;font-size:19px}
+.q-wrong img{width:84px;height:84px;object-fit:contain}
+#questUi .q-hint{margin-top:9px;padding:6px 12px;border:1px solid #b58a35;border-radius:8px;background:rgba(243,210,122,.12);text-align:left;font-size:17px}
+.q-hint b{display:block;color:#f3d27a;font-size:15px}
+.q-card .is-result{width:min(900px,96vw);padding:10px 18px}
+.is-result h3{margin:6px 0 5px;color:#f3d27a;font-size:18px;letter-spacing:.04em}
+.q-got{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:5px 8px;justify-content:center}
+.q-got li{padding:2px 10px;border:1px solid #d9b14a;border-radius:6px;background:rgba(217,177,74,.16);font-size:15.5px;line-height:1.45}
+.q-map{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.q-map section{padding:7px 12px;border:1px solid #d9862a;border-radius:8px;background:rgba(80,40,10,.36);font-size:15.5px;line-height:1.5}
+.q-map .is-far{border-color:#5b97e0;background:rgba(16,44,92,.42)}
+.q-map h4{display:flex;gap:6px;align-items:center;margin:0;color:#ffd27a;font-size:18px}
+.q-map .is-far h4{color:#a9d6ff}
+.q-map h4 svg{width:20px;height:20px}
+.q-map .q-sub{font-size:14.5px;opacity:.86}
+.q-map p b{margin-right:7px;color:#f3d27a;font-size:14px}
+#questUi .q-mem{margin-top:3px;font-weight:700;color:#fff}
+/* 守衛血條 */
+.quest-bar{position:absolute;z-index:6;top:calc(56px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:2px;width:min(430px,40vw);text-align:center;pointer-events:none}
+.quest-bar b{font-size:17px;letter-spacing:.24em;text-indent:.24em;color:#ffe08a;text-shadow:0 0 4px #000,0 1px 3px #000}
+.quest-bar span{height:15px;padding:2px;border:2px solid #b58a35;border-radius:3px;background:rgba(8,6,16,.86);box-shadow:0 2px 8px #000}
+.quest-bar i{display:block;height:100%;background:linear-gradient(180deg,#ff9a6a,#c22a3f 55%,#7a1020);transition:width .18s}
+.room-kind{display:inline-block;margin-top:3px;padding:0 8px;border:1px solid #59638f;border-radius:9px;color:#c9d2f5;font-size:13px;font-style:normal;line-height:1.5}
+.room-kind.is-quest{border-color:#d9b14a;color:#ffe08a}
+#roomPanel .menu-card{display:grid;gap:10px;text-align:center}#roomPanel button{min-height:46px}
+#roomNote{margin:0;font-size:15.5px}
+@media(max-height:520px){
+ #questUi{padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+ #questUi .q-box{padding:7px 12px}
+ .q-say .q-box{min-height:88px;gap:2px 12px}
+ .q-say .q-face{width:68px;height:68px}
+ .q-say .q-line b{font-size:14.5px}.q-say #questLine{font-size:17px;line-height:1.4}
+ #questUi button{min-height:44px;font-size:15.5px;padding:2px 12px}
+ .q-rule{font-size:15.5px}
+ .q-items{gap:4px 8px;margin:4px 0 5px}
+ .q-items li{grid-template-columns:40px 1fr 1fr;gap:1px 6px;padding:3px 6px}
+ .q-items img{width:40px;height:40px}.q-items b{font-size:15px}
+ #questUi .q-items button{font-size:14px}
+ .q-notes{margin:6px 0;font-size:16.5px;line-height:1.55}
+ .q-card .q-box{font-size:16px;line-height:1.45}
+ .q-card h2{font-size:19px;margin-bottom:3px}
+ .q-card .q-foot{margin-top:7px}
+ .q-wrong{grid-template-columns:62px 1fr;font-size:16.5px}.q-wrong img{width:62px;height:62px}
+ #questUi .q-hint{font-size:15px;margin-top:5px;padding:3px 10px}
+ .q-card .is-result{padding:6px 12px}
+ .is-result h3{font-size:15.5px;margin:3px 0}
+ .q-got li{font-size:13.5px;padding:0 8px}
+ .q-map{gap:7px}.q-map section{padding:4px 9px;font-size:13.5px;line-height:1.4}
+ .q-map h4{font-size:15.5px}.q-map .q-sub{display:none}.q-map p b{font-size:12.5px}
+ #scr-game:has(#questUi.q-quiz) #domHud{visibility:hidden}
+ .quest-bar{top:calc(8px + env(safe-area-inset-top));left:calc(246px + env(safe-area-inset-left));right:calc(186px + env(safe-area-inset-right));width:auto;transform:none}.quest-bar b{font-size:14px}.quest-bar span{height:12px}
+}
+#appVersion{margin-left:.5em;font-size:14px;font-weight:400;letter-spacing:.04em;opacity:.75}
+/* 較窄的電腦與平板：守衛血條靠右一點，不壓到左上角的角色狀態 */
+@media(max-width:1180px) and (min-height:521px){.quest-bar{left:calc(376px + env(safe-area-inset-left));right:236px;width:auto;transform:none}}

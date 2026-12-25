@@ -92,7 +92,7 @@ test('分班、首次開口、上限、援軍、跳過卡和本堂抽籤', async
       enterExplore=()=>{};
       $('cls').value='甲';$('seatMin').value=3;$('seatMax').value=4;startGame();
     }
-    openRoom('pro-01');rollDice();
+    openLesson('pro-01');rollDice();
     const n=rolledSeat,other=7-n;
     summon();$('allySeat').value=n;confirmAlly();
     const invalid=S.log.length;
@@ -333,7 +333,7 @@ test('進場先載好音效檔，攻擊、命中和閃避直接播檔案，不�
 
 test('投影切工具保留揭曉與線索，學生三題網址只在本機回饋', async t => {
   const p=await classroom(t);
-  await p.evaluate(()=>openRoom('pro-01'));
+  await p.evaluate(()=>openLesson('pro-01'));
   await p.click('[onclick="revealAnswer(this)"]');
   await p.click('#lessonClue');
   await p.fill('#clueIn','DNS 像什麼？');
