@@ -41,7 +41,7 @@ const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,d
 function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
 function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv)}
-function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))}
+function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))+(typeof roomHpBonus==="function"?roomHpBonus():0)}
 /* 得到戰鬥經驗。回傳升到第幾級，沒升級是 0；試用等級時不累積 */
 function gainHeroXp(n){
  if(trialHeroLv())return 0;

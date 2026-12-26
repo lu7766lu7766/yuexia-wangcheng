@@ -584,7 +584,7 @@ QUEST_ROOMS["pro-05"]={
     html:'<p>會畫畫的羽毛筆＝<b>瀏覽器</b>；符文信＝伺服器送回的 <b>HTML</b>。</p><p><b>口訣：</b>伺服器回的是文字，瀏覽器把它畫出來。</p>'}
 };
 
-function questRoomData(id){return id&&Object.hasOwn(QUEST_ROOMS,id)?QUEST_ROOMS[id]:null}
+function questRoomData(id){if(id==="rest")return typeof REST_ROOM==="undefined"?null:REST_ROOM;return id&&Object.hasOwn(QUEST_ROOMS,id)?QUEST_ROOMS[id]:null}
 function questImg(roomOrId,file){
   if(file===undefined){file=roomOrId;roomOrId="pro-01"}
   if(typeof file==="string"&&file.includes("/"))return file;
@@ -595,6 +595,7 @@ function questImg(roomOrId,file){
 function questTexMap(roomOrId){
   const r=typeof roomOrId==="string"?questRoomData(roomOrId):roomOrId;
   if(!r)return {};
+  if(r.id==="rest")return REST_TEX;
   const m={},put=(k,f)=>{if(f)m["quest-"+k]=questImg(r,f)};
   put("keeper",r.scene?.keeper?.file);
   for(const p of r.props||[]){put(p.id,p.file||p.id);if(p.extra)put(p.extra.key,p.extra.file)}

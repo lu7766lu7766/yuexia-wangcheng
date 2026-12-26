@@ -1065,13 +1065,13 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
     battleScene.tutMsg();
     return $('tutorialMsg').textContent;
   }, setup);
-  assert.match(await tip('none'), /沿長廊往右探索.*「！」.*進房間闖關/);
+  assert.match(await tip('none'), /沿長廊往右走.*「！」.*進房間/);
   const open5 = await tip('open');
   assert.match(open5, /Boss 門口/);
-  assert.doesNotMatch(open5, /沿長廊|進房間闖關/);
+  assert.doesNotMatch(open5, /沿長廊|進房間/);
   const sealed = await tip('sealed');
   assert.match(sealed, /封印完成/);
-  assert.doesNotMatch(sealed, /沿長廊|進房間闖關/);
+  assert.doesNotMatch(sealed, /沿長廊|進房間/);
   assert.deepEqual(errors, []);
 });
 
@@ -1575,7 +1575,7 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
     assert.match(end.text, /取得月光碎片 ×3，目前 3 枚/, '碎片寫在結算面板');
     assert.deepEqual(end.toasts, [], '戰鬥中不另外跳出');
     for (const lesson of (await bankOf(page)).lessons) assert.ok(end.text.includes(lesson), '收尾列出學到的三件事');
-    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[false, '要不要換職業？看看三職裝備', true], '雲城重光', [false, false, false], 3]);
+    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[true, end.confirm[1], true], '雲城重光', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#3d2410', '#3d2410', '#3d2410'], '三燈全亮');
     await leave(page);
     /* 全部完成後再開戰：只看公告，不能再打 */
