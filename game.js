@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="80";
+const GAME_VERSION="81";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -3026,6 +3026,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         loadImg("raw-form-"+form,"assets/"+["hd53/form-wolf-low","hd23/form-bat-fly","hd23/form-mist-drift"][i]+".webp");
     });
     loadImg("skeleton", "assets/hd50/enemy-skeleton.webp");
+    if(typeof FOE_ART!=="undefined")this.loadFoes(loadImg); /* v81 怪物動作圖集 */
     /* 信使新姿勢只給 Boss 戰場（離場在 create 的 shutdown 釋放） */
     if(this.cfg.mode==="quest")for(const [k,f] of Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
     if(this.cfg.mode==="boss")for(const n of BOSS_ART.names){
@@ -3380,6 +3381,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet） */
     this.mobSheets={};
     [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
+      if(typeof FOE_ART!=="undefined"&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k};return}
       this.mobSheets[pre]={};
       /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
       const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
@@ -3844,8 +3846,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), (this.mobSheets[kd.pre]||{}).walk||kd.sheet, 0).setDepth(9);
       m.setCollideWorldBounds(true);
       const mh={skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet]||110;
-      const ms=this.hdFit(m,mh*(elite?ELITE_RULE.size:1));
-      m.body.setSize(46/ms, 80/ms); m.body.setOffset((m.frame.width-46/ms)/2, m.frame.height-80/ms);
+      const tall=mh*(elite?ELITE_RULE.size:1);
+      if(!(typeof FOE_ART!=="undefined"&&this.fitFoeMob(m,kd.pre,tall))){
+        const ms=this.hdFit(m,tall);
+        m.body.setSize(46/ms, 80/ms); m.body.setOffset((m.frame.width-46/ms)/2, m.frame.height-80/ms);
+      }
       const msh=this.add.ellipse(mx,GROUND_Y+6,52,11,0x000000,.42).setDepth(3); m.setData("shadow",msh);
       const hpBg=this.add.rectangle(mx,m.y-76,46,6,0x070a14,.94).setStrokeStyle(1.5,0xf3d27a,.82).setDepth(14).setVisible(false);
       const hpFill=this.add.rectangle(mx-22,m.y-76,44,4,0xe5484d,1).setOrigin(0,.5).setDepth(15).setVisible(false);

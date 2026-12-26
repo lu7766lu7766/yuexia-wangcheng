@@ -313,7 +313,7 @@ Object.assign(QUEST_MOVES,{
         if(a.round<a.rounds){a.sub="gap";a.t=0}
         else if(ctx.isCurrent(a)){ctx.squash();ctx.open("inkPillars")}
       }else{
-        if(a.t>=C.roundGap){a.round++;a.spots=null;a.stage="wind";a.t=0}
+        if(a.t>=C.roundGap){a.round++;a.spots=null;a.stage="wind";a.sub="";a.t=0}
       }
     },
     open(ctx,_a,time,dt){

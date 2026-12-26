@@ -632,8 +632,8 @@ class QuestRoom{
     this.buildRoom();this.buildBoss();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
     s.events.once("shutdown",()=>{QuestUi.close();QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
-      for(const k of this.texKeys)s.dropTexture(k)});
-    if(this.q.pass)this.wake();
+      for(const k of this.texKeys)s.dropTexture(k);if(this.data.boss.pose)s.dropTexture("foe-"+this.data.boss.pose)});
+    if(this.q.pass)this.wake(true);
     this.tip();
   }
   get q(){return questState(this.id)} /* save()/syncClass() 會重建 S.quest，不可快取舊參照 */
@@ -697,12 +697,37 @@ class QuestRoom{
     if(!s.textures.exists(texKey))texKey="enemy-gargoyle";
     this.bossTex=texKey;
     const src=s.textures.get(texKey).get(),k=B.height/src.height;
-    b.anims.stop();b.setTexture(texKey).setOrigin(.5,.5);this.k=k;
-    const bw=(B.body?.w||112)/k,bh=(B.body?.h||184)/k,oy=(B.body?.oy||0)/k;
-    b.body.setSize(bw,bh,false).setOffset((b.frame.width-bw)/2,(b.frame.height-bh)/2+oy);
+    const sheet=typeof FOE_ART==="undefined"?null:s.foeSheet(B.pose),A=sheet?FOE_ART[B.pose]:null; /* v81 真動作圖；沒有就用單張圖 */
+    this.art=A?FOE_ACTS[B.pose]:null;this.k=A?B.height/A.stature:k;if(A)this.bossTex=sheet.key;this.pose="";
+    b.anims.stop();b.setTexture(this.bossTex,A?"p0":undefined).setOrigin(.5,A?(A.foot-A.stature/2)/A.h:.5);
+    const bw=(B.body?.w||112)/this.k,bh=(B.body?.h||184)/this.k,oy=(B.body?.oy||0)/this.k;
+    b.body.setSize(bw,bh,false).setOffset((b.frame.realWidth-bw)/2,(A?A.foot-A.stature/2:b.frame.realHeight/2)-bh/2+oy);
     b.body.setAllowGravity(false);b.setData({hp:questBossHp(0,this.data),dead:false});
-    this.eye=B.eye?this.glow(0,0,B.eye.color??0xffb24a,B.eye.scale??.9,9.3).setVisible(false):null;
+    this.eye=B.eye&&!A?this.glow(0,0,B.eye.color??0xffb24a,B.eye.scale??.9,9.3).setVisible(false):null;
     this.perch();
+  }
+  /* 換姿勢：舊姿勢留一瞬殘影淡出，動作接得起來 */
+  setPose(name){
+    const b=this.boss,A=FOE_ART[this.data.boss.pose];if(!this.art||!name||name===this.pose)return;
+    const i=A.names.indexOf(name);if(i<0)return;
+    if(this.pose&&b.visible&&!this.s.fxReduced){const o=this.s.add.image(b.x,b.y,b.texture.key,b.frame.name).setOrigin(b.originX,b.originY).setScale(b.scaleX,b.scaleY).setFlipX(b.flipX).setAngle(b.angle).setDepth(b.depth-.05).setAlpha(.55);
+      this.s.tweens.add({targets:o,alpha:0,duration:110,onComplete:()=>o.destroy()})}
+    this.pose=name;b.setFrame("p"+i,false,false);
+  }
+  /* 依目前招式與階段挑姿勢；姿勢本身已經有動作，程式的傾斜只留一點 */
+  stepPose(time){
+    const a=this.act,P=this.art,b=this.boss;if(!P||!a)return;
+    if(time<(this.painUntil||0)){this.setPose(P.hurt);return}
+    let spec;
+    if(a.name==="rest")spec=P.still&&Math.abs(this.home-b.x)<8?P.still:P.rest;
+    else if(a.name==="roar")spec=P.roar;
+    else{const M=P[a.name]||{},w=a.stage==="wind"&&!a.sub?this.v(this.data.boss.moveParams[a.name]?.wind)||1:0;
+      spec=w&&M.late&&a.t>w*.6?M.late:a.stage==="open"?M.open:M[a.sub]||M[a.stage]||P.rest}
+    const key=a.name+(a.stage||"")+(a.sub||"");if(key!==this.poseKey){this.poseKey=key;this.poseAt=time}
+    this.setPose(foePose(spec,time-this.poseAt));b.setAngle(b.angle*.22);
+    const k=this.k,still=a.stage==="open",hold=a.stage==="wind"&&spec===this.pose; /* 定住的姿勢也要有呼吸：暈倒時慢慢喘，蓄力時繃緊發抖 */
+    if(still)b.setScale(k*(1-.012*Math.sin(time/210)),k*(1+.022*Math.sin(time/210)));
+    else if(hold&&!this.s.fxReduced)b.setScale(k*(1+.012*Math.sin(time/34)),k*(1-.012*Math.sin(time/34)));
   }
   get floorY(){return GROUND_Y+4-this.data.boss.height/2}
   perch(){
@@ -713,8 +738,9 @@ class QuestRoom{
     if(this.q.pass||B.idleTint===undefined)b.clearTint();else b.setTint(B.idleTint);
     this.eye?.setVisible(!!this.q.pass);this.placeEye();
     this.s.bossShadow.setVisible(false);
+    this.setPose(this.q.pass?foePose(this.art?.rest,0):this.art?.perch);
   }
-  wake(){this.boss.clearTint();if(this.eye){this.eye.setVisible(true);this.placeEye()}}
+  wake(calm){this.boss.clearTint();if(!calm)this.setPose(this.art?.roar);if(this.eye){this.eye.setVisible(true);this.placeEye()}}
   placeEye(){
     const e=this.data.boss.eye;if(!e||!this.eye)return;
     const b=this.boss,f=b.flipX?-1:1,a=b.rotation,x=f*e.dx*(b.scaleX/this.k),y=e.dy*(b.scaleY/this.k);
@@ -984,10 +1010,10 @@ class QuestRoom{
       crack(16);
       this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{crash:true});
         const dir=h.x<r.bossX?1:-1,x=r.bossX+dir*230;
-        b.setFlipX(dir<0);b.setDepth(9);
+        b.setFlipX(dir<0);b.setDepth(9);this.setPose(this.art?.leap);
         s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
         s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
-          this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
+          this.setPose(this.art?.land);this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
       this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
     }else{
       b.setDepth(9);s.fxRing(b.x,b.y,0xff9a4a,2.2);
@@ -1035,6 +1061,7 @@ class QuestRoom{
   hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*QUEST_HARD.dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){
     const r=this.data,B=r.boss,hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
+    if(this.art&&(this.act?.name==="rest"||this.act?.stage==="open"))this.painUntil=this.s.time.now+150; /* 破綻與喘息時被打會縮一下；出招中不打斷 */
     if(!this.second&&hp<=this.maxhp/2){
       this.second=true;this.shield=true;this.waves=[];this.fx.clear();this.shots.clear();
       this.act={name:"roar",t:0};this.say(r.talk.roar||"守衛動真格了！","#ffd0a0");
@@ -1068,6 +1095,7 @@ class QuestRoom{
       }else if(a.stage==="wind")move?.wind?.(ctx,a,time,dt);
       else move?.act?.(ctx,a,time,dt);
     }
+    this.stepPose(time);
     this.moveWaves(time,dt);
   }
   moveWaves(time,dt){
@@ -1079,7 +1107,7 @@ class QuestRoom{
   }
   ghost(time,gap){
     if(this.s.fxReduced||time-(this.ghostAt||0)<gap)return;this.ghostAt=time;
-    const b=this.boss,o=this.s.add.image(b.x,b.y,this.bossTex||this.data.boss.tex).setScale(b.scaleX,b.scaleY).setFlipX(b.flipX).setAngle(b.angle).setDepth(8.4).setTint(0xff9a6a).setAlpha(.42);
+    const b=this.boss,o=this.s.add.image(b.x,b.y,this.bossTex||this.data.boss.tex,b.frame.name).setOrigin(b.originX,b.originY).setScale(b.scaleX,b.scaleY).setFlipX(b.flipX).setAngle(b.angle).setDepth(8.4).setTint(0xff9a6a).setAlpha(.42);
     this.s.tweens.add({targets:o,alpha:0,duration:240,onComplete:()=>o.destroy()});
   }
   /* ---------- 勝負 ---------- */
@@ -1103,7 +1131,8 @@ class QuestRoom{
     S.jobPass=true;list.push("到歇腳間可以轉職一次");
     s.levelQuiet=false;save();flushAuto();refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
-    s.bossFall(b,{floor:this.floorY,onBurst:()=>{QuestUi.bar(null);if(drop)s.spawnDrop(drop,x,b.y)},
+    this.setPose(this.art?.hurt);
+    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！","生命上限 +"+ROOM_HP]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
       done:()=>{
         playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);

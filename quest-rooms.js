@@ -87,7 +87,7 @@ const QUEST_ROOMS={
       wrongTitle:it=>"「"+it.name+"」放錯火盆了"}],
     /* 守衛數值與三招：每個成對數字是［第一階段, 半血後］，時間是毫秒 */
     boss:{
-      tex:"enemy-gargoyle",height:230,fly:true,onPlinth:true,restY:326,restBob:9,
+      pose:"gargoyle",tex:"enemy-gargoyle",height:230,fly:true,onPlinth:true,restY:326,restBob:9,
       idleTint:0x8d95ac,
       body:{w:112,h:184,oy:10},
       eye:{dx:-70,dy:-42,color:0xffb24a,scale:.9},
@@ -96,9 +96,10 @@ const QUEST_ROOMS={
       soft:{mechanic:.8,appraiser:.72},
       weaken:.15,weakest:.55,left:1400,right:2040,
       gap:[850,550],roar:800,mercy:300,heart:40,
-      moves:["dive","charge","slam"],
+      moves:["dive","charge","strike","slam"],
       guaranteedMove:"charge",
       moveParams:{
+        strike:{wind:[620,540],again:[460,400],walk:[330,390],near:260,chase:1100,stop:120,step:46,reach:200,high:74,hits:[2,3],dmg:13,open:[1050,950],text:"石爪逼近！",pitch:.72,colors:[0xffe2a0,0xffb26a,0x9aa0b4]},
         dive:{wind:[900,800],lock:350,fall:150,half:78,dmg:16,open:[1300,1150],top:185},
         charge:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2200,2000],run:200},
         slam:{wind:[900,800],near:85,dmg:14,open:[1400,1200],waveHigh:44,wave:[340,410]}}},
@@ -186,16 +187,17 @@ const QUEST_ROOMS={
           {id:"o2",group:"ok",prompt:"回信匣亮了，裡面正是你要的公告。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:2,why:"回信已經躺進回信匣，要的東西順利送到了！"}]
       }],
     boss:{
-      tex:"enemy-letter-imp",height:200,fly:true,onPlinth:false,restY:340,restBob:8,
+      pose:"imp",tex:"enemy-letter-imp",height:200,fly:true,onPlinth:false,restY:340,restBob:8,
       body:{w:104,h:168,oy:6},
       eye:{dx:-38,dy:-9,color:0xffb24a,scale:.42},
       hp:{builder:2200,mechanic:1815,appraiser:880},
       soft:{builder:.82,mechanic:.7,appraiser:.64},
       weaken:.15,weakest:.55,left:1400,right:2040,
       gap:[850,550],roar:800,mercy:300,heart:40,
-      moves:["letters","letterRain","pounce"],
+      moves:["letters","letterRain","strike","pounce"],
       guaranteedMove:"pounce",
       moveParams:{
+        strike:{wind:[580,520],again:[420,380],walk:[400,470],near:220,chase:1000,stop:110,step:64,reach:180,high:70,hits:[2,3],dmg:12,open:[1000,900],text:"偷襲！牠撲過來了",pitch:1.15,colors:[0xfff0c0,0xff9a5a,0xd8643a]},
         letters:{wind:[850,750],count:3,interval:[820,720],speed:440,high:44,dmg:14,open:[1250,1100]},
         letterRain:{wind:[900,850],count:4,half:60,spacing:265,fall:220,top:145,dmg:15,open:[1200,1100]},
         pounce:{wind:[900,800],lock:350,fall:150,half:72,slideDist:180,slideMs:260,slideHigh:68,dmg:17,open:[2000,1850],top:185}}},
@@ -312,16 +314,17 @@ const QUEST_ROOMS={
         }
       }],
     boss:{
-      tex:"enemy-grimoire",height:220,fly:true,onPlinth:false,idleFloat:35,restY:329,restBob:6,
+      pose:"grimoire",tex:"enemy-grimoire",height:220,fly:true,onPlinth:false,idleFloat:35,restY:329,restBob:6,
       body:{w:122,h:180,oy:4},
       eye:{dx:-22,dy:-18,color:0xc8b6ff,scale:.9},
       hp:{builder:2400,mechanic:1980,appraiser:960},
       soft:{mechanic:.8,appraiser:.65},
       weaken:.15,weakest:.55,left:1400,right:2040,
       gap:[850,550],roar:800,mercy:300,heart:40,
-      moves:["inkPillars","pageBoomerang","pageRush"],
+      moves:["inkPillars","pageBoomerang","strike","pageRush"],
       guaranteedMove:"pageRush",
       moveParams:{
+        strike:{wind:[640,560],again:[480,420],walk:[340,400],near:260,chase:1100,stop:120,step:50,reach:190,high:74,hits:[2,3],dmg:13,open:[1050,950],text:"書頁大口！要咬人了",pitch:.85,colors:[0xe2fbff,0x8f74f5,0x6b4bd6]},
         inkPillars:{wind:[900,850],half:50,spacing:280,rounds:[1,2],roundGap:750,burstMs:260,dmg:16,open:[1200,1100]},
         pageBoomerang:{wind:[800,750],dist:560,speed:500,pauseMs:250,high:42,dmg:16,open:[1250,1100]},
         pageRush:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2100,1900],run:200}}},
@@ -407,15 +410,16 @@ QUEST_ROOMS["pro-04"]={
       {id:"r3",name:"信收到了，但總管的帳本燒壞了，暫時查不出來，我們正在搶修。",ans:3,why:"信裡寫了「帳本燒壞了」「正在搶修」，是對方內部壞掉，蓋紅印。"}],
     wrongTitle:()=>"這封信蓋錯印章了"}],
   boss:{
-    tex:"skeleton",height:230,fly:false,onPlinth:false,
+    pose:"skeleton",tex:"skeleton",height:230,fly:false,onPlinth:false,
     body:{w:102,h:198,oy:6},
     hp:{builder:2600,mechanic:2145,appraiser:1040},
     soft:{mechanic:.8,appraiser:.72},
     weaken:.15,weakest:.55,left:1340,right:2120,
     gap:[900,600],roar:800,mercy:300,heart:40,
-    moves:["stampDrop","boneThrow","swordDash"],
+    moves:["stampDrop","boneThrow","strike","swordDash"],
     guaranteedMove:"swordDash",
     moveParams:{
+      strike:{wind:[600,520],again:[430,380],walk:[260,320],near:300,chase:1200,stop:130,step:54,reach:215,high:74,hits:[2,3],dmg:14,open:[1050,950],text:"提劍逼近！",pitch:.9,colors:[0xffffff,0xd8dcea,0xffd98a]},
       stampDrop:{wind:[1100,1000],lock:400,fall:150,hold:600,reGap:750,count:[1,2],half:72,dmg:16,open:[1300,1150]},
       boneThrow:{wind:[900,820],highY:QG-145,lowH:44,gap:550,speed:[430,490],dmg:14,open:[1200,1050]},
       swordDash:{wind:[900,820],stopDist:160,speed:[740,840],raise:550,reach:210,high:68,dmg:19,open:[2200,2000]}}},
@@ -564,15 +568,16 @@ QUEST_ROOMS["pro-05"]={
           {id:"r3",label:"③ 段落收尾",options:["【段】","【／段】","【／大】"],ans:1,
             why:(_p,v)=>v==="【段】"?"收尾要多一條斜線，應該填【／段】。":"前面開的是【段】，收尾也要是【／段】，不能拿【／大】來配。"}]}]}],
   boss:{
-    file:"reply-foe",tex:"enemy-grimoire",height:230,fly:false,onPlinth:false,
+    file:"reply-foe",pose:"ink",tex:"enemy-grimoire",height:230,fly:false,onPlinth:false,
     body:{w:110,h:192,oy:8},
     hp:{builder:2800,mechanic:2310,appraiser:1120},
     soft:{mechanic:.8,appraiser:.65},
     weaken:.15,weakest:.55,left:1340,right:2120,
     gap:[920,640],roar:800,mercy:300,heart:40,
-    moves:["quillRain","inkWave","rogueRune"],
+    moves:["quillRain","inkWave","strike","rogueRune"],
     guaranteedMove:"rogueRune",
     moveParams:{
+      strike:{wind:[620,540],again:[450,390],walk:[330,390],near:260,chase:1100,stop:135,step:50,reach:225,high:74,hits:[2,3],dmg:14,open:[1050,950],text:"滑過來了！小心筆槍",pitch:1.05,tints:[0xffffff,0xe8d0ff,0xff9ad8],colors:[0xe6f6ff,0x7fc4ff,0x3a58c8]},
       quillRain:{wind:[750,700],count:3,stagger:350,warn:750,hold:420,half:44,dmg:17,open:[1200,1050]},
       inkWave:{wind:[900,820],high:56,speed:300,count:[1,2],reGap:850,dmg:18,open:[1250,1100]},
       rogueRune:{wind:[2000,1700],safeHalf:120,burst:220,dmg:23,open:[2200,2000]}}},

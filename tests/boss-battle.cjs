@@ -2576,7 +2576,7 @@ const skeletonCells = page => page.evaluate(() => {
 
 for (const missing of [false, true]) {
   test(missing ? '骷髏新圖缺檔：借用石像鬼舊圖，照常走動' : '骷髏兵用新圖：高度 128、腳底貼地、走路與攻擊不切邊；石像鬼不變', { timeout: 300000 }, async t => {
-    const { page, errors } = await open(t, { block: missing ? ['assets/hd50/enemy-skeleton.webp'] : [] });
+    const { page, errors } = await open(t, { block: ['assets/hd81/foe-skeleton-s.webp', 'assets/hd81/foe-gargoyle-s.webp', ...(missing ? ['assets/hd50/enemy-skeleton.webp'] : [])] /* v81 動作圖集載不到時的退路；圖集本身在 foes-v81 驗 */ });
     await start(page);
     await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.getData('pre') === 'sk' && m.body.blocked.down || m.getData('pre') === 'sk'));
     await page.waitForTimeout(1500);

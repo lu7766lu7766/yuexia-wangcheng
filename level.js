@@ -164,14 +164,14 @@ const LEVEL_SCENE={
     e.act={stage:"wind",age:0,dir,x:m.x,y:m.y,hit:false};
     m.setVelocityX(0).setFlipX(dir>0).setTint(0xff8088);
     m.setData("telegraphUntil",time+e.wind);
-    m.play(m.getData("pre")+"-attack",true);m.anims.timeScale=.3;playCue("foe-warn",1.08);
+    if(!this.foeAct?.(m,"wind")){m.play(m.getData("pre")+"-attack",true);m.anims.timeScale=.3}playCue("foe-warn",1.08);
     return true},
   eliteGround(m){return GROUND_Y-46-(m.body.center.y-m.y)},
   stepEliteAct(m,a,time,dt){
     const e=m.elite,R=ELITE_RULE,h=this.hero,fly=m.getData("fly");
     a.age+=dt;
     if(fly)m.setVelocity(0,0);else m.setVelocityX(0);
-    if(a.stage==="rest"){if(a.age>=e.rest)this.endEliteAct(m,e.every);return}
+    if(a.stage==="rest"){if(!a.eased&&a.age>90){a.eased=true;this.foeAct?.(m,"rest")}if(a.age>=e.rest)this.endEliteAct(m,e.every);return}
     const low=foot=>h.body.bottom>GROUND_Y-foot; /* 跳起來就躲得過 */
     if(a.stage==="wind"){
       const open=a.age<e.wind-R.lock; /* 最後 0.2 秒方向與落點不再改 */
@@ -182,7 +182,7 @@ const LEVEL_SCENE={
       else if(e.move==="bolt"&&open)a.aim={x:h.x,y:h.body.center.y};
       this.warnElite(m,a,Math.min(1,a.age/e.wind));
       if(a.age<e.wind)return;
-      a.age=0;a.x=m.x;a.y0=m.y;m.anims.timeScale=1.5;m.setData("telegraphUntil",0);m.clearTint();
+      a.age=0;a.x=m.x;a.y0=m.y;if(!this.foeAct?.(m,"go"))m.anims.timeScale=1.5;m.setData("telegraphUntil",0);m.clearTint();
       if(e.move==="slash"){
         const x=m.x+a.dir*78;
         this.fxDust(x,GROUND_Y+2,1.5,.8);this.fxShake(130,.005);playCue("foe-blade");
