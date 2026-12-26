@@ -5,46 +5,77 @@ const GEAR_SLOTS=[["weapon","武器"],["outfit","衣裝"],["boots","靴子"],["c
 const GEAR_RARE=[{name:"普通",color:"#cfd6ee",hex:0xcfd6ee},{name:"精良",color:"#7cc8ff",hex:0x5ab4ff},
  {name:"稀有",color:"#d7a2ff",hex:0xb66bff},{name:"傳說",color:"#ffb84d",hex:0xffa62e}];
 /* mod：atk／magic／cost／speed／rest／taken／hp 是倍率，crit／critMul／critShield／regen／luck 是加值；shield＝對 Boss 護盾的單次上限倍率。
-   from＝掉落的怪；room＝完成哪一間房取得；base＝一開始就有；how／owned＝其他取得方式。
+   v78：killHp／killMp＝擊倒回血回魔、rage＝生命低於四成時加攻、air＝跳起來加攻、dodge＝被打時滑開的機率、thorn＝反彈倍率、
+   heart＝愛心多回幾成、xp＝戰鬥經驗加成、revive＝每張地圖復活一次、form＝變身耗魔倍率。
+   drop＝哪種怪掉、每次擊倒的機率（%）；pro-0x＝那一關的守衛，boss＝迷途信使的獎勵戰。完整表見 docs/裝備總表.md（tools/gear-table.cjs 產生）。
+   room＝完成哪一間房取得；base＝一開始就有；how／owned＝其他取得方式。
    衣裝的 dye＝[色相, 飽和倍率, 明度倍率]；靴子、光靈、光環的 tone＝光的顏色。 */
+const LEGEND_ARM={skeleton:.4,grimoire:.4,gargoyle:.4,imp:.4,boss:20}; /* 每職一把的傳說武器：哪種怪都有極小機會，守衛與信使最容易出 */
 const GEAR=[
  {id:"o0",slot:"outfit",rare:0,name:"旅人布衣",base:true,good:"輕便的旅行裝束",mod:{}},
- {id:"o1",slot:"outfit",rare:1,name:"緋紅戰袍",from:"skeleton",good:"攻擊 +18%",bad:"受到傷害 +10%",dye:[355,1,1.15],mod:{atk:1.18,taken:1.1}},
- {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",from:"grimoire",good:"暴擊率 +12%",dye:[255,.18,.62],mod:{crit:.12}},
+ {id:"o1",slot:"outfit",rare:1,name:"緋紅戰袍",drop:{skeleton:4},good:"攻擊 +18%",bad:"受到傷害 +10%",dye:[355,1,1.15],mod:{atk:1.18,taken:1.1}},
+ {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",drop:{grimoire:4},good:"暴擊率 +12%",dye:[255,.18,.62],mod:{crit:.12}},
  {id:"o3",slot:"outfit",rare:2,name:"彩繪聖袍",room:"pro-03",good:"受到傷害 −35%",dye:[40,.62,1.55],mod:{taken:.65}},
  {id:"o4",slot:"outfit",rare:2,name:"時光斗篷",room:"pro-05",good:"重擊喘息減半",dye:[326,.8,1.3],mod:{rest:.5}},
  {id:"o5",slot:"outfit",rare:2,name:"翠金學者袍",room:"pro-02",good:"魔法 +50%、耗魔 −30%",dye:[132,.95,1.15],mod:{magic:1.5,cost:.7}},
+ {id:"o6",slot:"outfit",rare:1,name:"薄荷巡夜服",dir:"hd78",drop:{imp:3},good:"移動 +10%、擊倒回 4 魔力",dye:[165,.75,1.35],mod:{speed:1.1,killMp:4}},
+ {id:"o7",slot:"outfit",rare:1,name:"鐵灰重衣",dir:"hd78",drop:{gargoyle:4},good:"受到傷害 −22%",bad:"移動 −8%",dye:[215,.1,1.05],mod:{taken:.78,speed:.92}},
+ {id:"o8",slot:"outfit",rare:2,name:"星空學士袍",dir:"hd78",drop:{grimoire:2},good:"每秒回魔 +5、魔法 +15%",bad:"生命 −10%",dye:[232,1.35,.85],mod:{regen:5,magic:1.15,hp:.9}},
+ {id:"o9",slot:"outfit",rare:2,name:"玫瑰鬥士裝",dir:"hd78",drop:{skeleton:2},good:"生命低於四成時攻擊 +45%",dye:[338,1.05,1.1],mod:{rage:.45}},
+ {id:"o10",slot:"outfit",rare:2,name:"黃小鴨雨衣",dir:"hd78",drop:{imp:1.5},good:"被打時五次有一次「呱！」滑開",dye:[50,1.15,2.5],mod:{dodge:.2}},
+ {id:"o11",slot:"outfit",rare:3,name:"白金禮服",dir:"hd78",drop:{"pro-05":20,boss:4},good:"攻擊 +15%、擊倒回 6 生命",dye:[48,.16,1.95],mod:{atk:1.15,killHp:6}},
  {id:"b0",slot:"boots",rare:0,name:"旅靴",base:true,good:"走慣長路的靴子",mod:{}},
  {id:"b-moon",slot:"boots",rare:2,name:"月影之靴",icon:"gear-boots",how:"完成任 4 房",owned:()=>airJumpEarned(),good:"移動 +20%",tone:0xbfd8ff,mod:{speed:1.2}},
- {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",from:"imp",good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
- {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",from:"gargoyle",good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
+ {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",drop:{imp:4},good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
+ {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",drop:{gargoyle:4},good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
+ {id:"b-gold",slot:"boots",rare:1,name:"尋寶短靴",dir:"hd78",drop:{imp:3},good:"移動 +8%、掉寶機率 ×1.2",tone:0xffcf5a,mod:{speed:1.08,luck:.2}},
+ {id:"b-spike",slot:"boots",rare:1,name:"釘刺戰靴",dir:"hd78",drop:{skeleton:4},good:"跳起來攻擊 +30%",tone:0xff6b5a,mod:{air:.3}},
+ {id:"b-slip",slot:"boots",rare:2,name:"兔子拖鞋",dir:"hd78",drop:{grimoire:2},good:"移動 +12%、擊倒回 4 生命",tone:0xffb3d1,mod:{speed:1.12,killHp:4}},
+ {id:"b-star",slot:"boots",rare:3,name:"流星長靴",dir:"hd78",drop:{"pro-02":20,boss:4},good:"移動 +25%、重擊喘息 −25%",tone:0xa9c8ff,mod:{speed:1.25,rest:.75}},
  {id:"c-ask",slot:"charm",rare:0,name:"提問護符",icon:"gear-amulet",base:true,good:"每秒回魔 +4",tone:0x6fb4ff,mod:{regen:4}},
- {id:"c-fire",slot:"charm",rare:1,name:"火靈",from:"skeleton",good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},
- {id:"c-gold",slot:"charm",rare:1,name:"金靈",from:"imp",good:"掉寶率 +5%",tone:0xffd24d,mod:{luck:.05}},
+ {id:"c-fire",slot:"charm",rare:1,name:"火靈",drop:{skeleton:4},good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},
+ {id:"c-gold",slot:"charm",rare:1,name:"金靈",drop:{imp:4},good:"掉寶機率 ×1.25",tone:0xffd24d,mod:{luck:.25}},
  {id:"c-lens",slot:"charm",rare:2,name:"鑑定之眼",icon:"gear-lens",room:"pro-04",good:"暴擊 +15% 且更痛",tone:0xc88bff,mod:{crit:.15,critMul:.4,critShield:4}},
+ {id:"c-heart",slot:"charm",rare:1,name:"心靈",dir:"hd78",drop:{gargoyle:4},good:"愛心回復加倍",tone:0xff7f9f,mod:{heart:1}},
+ {id:"c-thorn",slot:"charm",rare:1,name:"荊棘靈",dir:"hd78",drop:{gargoyle:4},good:"被打時反彈傷害給身邊的怪",tone:0x7fd06a,mod:{thorn:1.2}},
+ {id:"c-book",slot:"charm",rare:1,name:"書靈",dir:"hd78",drop:{grimoire:4},good:"打怪的戰鬥經驗 +20%",tone:0x8fb0ff,mod:{xp:.2}},
+ {id:"c-moon",slot:"charm",rare:2,name:"月兔靈",dir:"hd78",drop:{imp:2},good:"變身耗魔 −30%",tone:0xe6e0ff,mod:{form:.7}},
+ {id:"c-rage",slot:"charm",rare:2,name:"怒靈",dir:"hd78",drop:{skeleton:2},good:"生命低於四成時攻擊 +30%、跳擊 +10%",tone:0xff4a3a,mod:{rage:.3,air:.1}},
+ {id:"c-phoenix",slot:"charm",rare:3,name:"鳳凰羽",dir:"hd78",drop:{"pro-04":20,boss:4},good:"每張地圖一次，倒下時原地復活",tone:0xffa23c,mod:{revive:1}},
  {id:"a-tower",slot:"aura",rare:2,name:"燈塔徽記",icon:"gear-emblem",room:"pro-01",good:"生命 +40%",tone:0xffd98a,mod:{hp:1.4}},
- {id:"a-frost",slot:"aura",rare:2,name:"霜月光環",from:"grimoire",good:"受傷 −15%、耗魔 −10%",tone:0x8fe4ff,mod:{taken:.85,cost:.9}},
+ {id:"a-frost",slot:"aura",rare:2,name:"霜月光環",drop:{grimoire:2},good:"受傷 −15%、耗魔 −10%",tone:0x8fe4ff,mod:{taken:.85,cost:.9}},
  {id:"a-forge",slot:"aura",rare:3,name:"淬火符石",icon:"gear-whetstone",how:"擊敗迷途信使",owned:()=>S.boss<=0,good:"攻擊 +30%、破盾更快",tone:0xff8a4a,mod:{atk:1.3,shield:1.35}},
- /* ---- 武器：每職六把，各有好處與代價。數值調整在 WEAPON_TUNE ---- */
+ {id:"a-wind",slot:"aura",rare:1,name:"疾風光環",dir:"hd78",drop:{imp:3},good:"重擊喘息 −20%",tone:0x9dffd0,mod:{rest:.8}},
+ {id:"a-blood",slot:"aura",rare:2,name:"緋月光環",dir:"hd78",drop:{skeleton:2},good:"擊倒回 5 生命",tone:0xff5a6e,mod:{killHp:5}},
+ {id:"a-star",slot:"aura",rare:2,name:"星塵光環",dir:"hd78",drop:{grimoire:2},good:"魔法 +30%",tone:0xb9a2ff,mod:{magic:1.3}},
+ {id:"a-crown",slot:"aura",rare:3,name:"雲王之冠",dir:"hd78",drop:{"pro-01":20,boss:4},good:"攻擊 +12%、生命 +15%、受傷 −8%",tone:0xffe9a0,mod:{atk:1.12,hp:1.15,taken:.92}},
+ {id:"a-compass",slot:"aura",rare:3,name:"尋寶星盤",dir:"hd78",drop:{"pro-03":20,boss:4},good:"掉寶機率 ×1.5、每秒回魔 +2",tone:0x7fe0ff,mod:{luck:.5,regen:2}},
+ /* ---- 武器：每職八把，各有好處與代價。數值調整在 WEAPON_TUNE ---- */
  {id:"w-builder-0",job:"builder",rare:0,name:"標記戰錘",base:true,good:"攻守平均的老搭檔"},
- {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",from:"grimoire",good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
- {id:"w-builder-2",job:"builder",rare:2,name:"寒霜重錘",from:"gargoyle",good:"打中會凍慢，凍慢的更容易暴擊",bad:"擊退 −35%",tone:[0x3f8fc4,0xc4f2ff]},
- {id:"w-builder-3",job:"builder",rare:2,name:"黑曜巨岩錘",from:"skeleton",good:"又大又重：傷害 +35%、地裂更遠",bad:"揮得慢、喘得久",tone:[0x3a2f3c,0xc2633a]},
- {id:"w-builder-4",job:"builder",rare:1,name:"喵喵鎚",dir:"hd77",gag:"paw",from:"imp",good:"貓掌連拍快 1/4、不太喘",bad:"傷害 −25%、打得近",tone:[0xd98a5a,0xffc6d2]},
- {id:"w-builder-5",job:"builder",rare:3,name:"聖盾反擊錘",from:"boss",good:"擋下攻擊後，下一擊必暴擊並回血",bad:"平時傷害 −15%",tone:[0xc08a2c,0xfff0b8]},
+ {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",drop:{grimoire:2.5},good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
+ {id:"w-builder-2",job:"builder",rare:2,name:"寒霜重錘",drop:{gargoyle:2.5},good:"打中會凍慢，凍慢的更容易暴擊",bad:"擊退 −35%",tone:[0x3f8fc4,0xc4f2ff]},
+ {id:"w-builder-3",job:"builder",rare:2,name:"黑曜巨岩錘",drop:{skeleton:2.5},good:"又大又重：傷害 +35%、地裂更遠",bad:"揮得慢、喘得久",tone:[0x3a2f3c,0xc2633a]},
+ {id:"w-builder-4",job:"builder",rare:1,name:"喵喵鎚",dir:"hd77",gag:"paw",drop:{imp:4},good:"貓掌連拍快 1/4、不太喘",bad:"傷害 −25%、打得近",tone:[0xd98a5a,0xffc6d2]},
+ {id:"w-builder-5",job:"builder",rare:3,name:"聖盾反擊錘",drop:LEGEND_ARM,good:"擋下攻擊後，下一擊必暴擊並回血",bad:"平時傷害 −15%",tone:[0xc08a2c,0xfff0b8]},
+ {id:"w-builder-6",job:"builder",rare:2,name:"獠牙血錘",dir:"hd78",drop:{gargoyle:2.5},good:"每次打中都回一點生命",bad:"傷害 −15%",tone:[0xa02036,0xffa0a8]},
+ {id:"w-builder-7",job:"builder",rare:2,name:"沼澤毒蕈鎚",dir:"hd78",drop:{grimoire:2.5},good:"打中會中毒，最多疊三層",bad:"直傷 −20%",tone:[0x5a7a2a,0xc8f06a]},
  {id:"w-mechanic-0",job:"mechanic",rare:0,name:"機關雙扳手",base:true,good:"快又準的老搭檔"},
- {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",from:"imp",good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
- {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",from:"grimoire",good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
- {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",from:"skeleton",good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
- {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",from:"gargoyle",good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
- {id:"w-mechanic-5",job:"mechanic",rare:3,name:"幽影瞬切扳",from:"boss",good:"閃過攻擊或瞬殺後，普攻必暴擊",bad:"生命 −15%",tone:[0x5a2fa0,0xd6a8ff],mod:{hp:.85}},
+ {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",drop:{imp:2.5},good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
+ {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",drop:{grimoire:2.5},good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
+ {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",drop:{skeleton:4},good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
+ {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",drop:{gargoyle:2.5},good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
+ {id:"w-mechanic-5",job:"mechanic",rare:3,name:"幽影瞬切扳",drop:LEGEND_ARM,good:"閃過攻擊或瞬殺後，普攻必暴擊",bad:"生命 −15%",tone:[0x5a2fa0,0xd6a8ff],mod:{hp:.85}},
+ {id:"w-mechanic-6",job:"mechanic",rare:2,name:"雷光感應扳",dir:"hd78",drop:{skeleton:2.5},good:"第三下落雷，劈中附近敵人",bad:"前兩下 −15%",tone:[0x3a6fd8,0xa8e4ff]},
+ {id:"w-mechanic-7",job:"mechanic",rare:2,name:"寒鐵冰鉤扳",dir:"hd78",drop:{gargoyle:2.5},good:"打中會凍慢，凍慢的更容易暴擊",bad:"直傷 −10%",tone:[0x3f8fc4,0xd2f6ff]},
  {id:"w-appraiser-0",job:"appraiser",rare:0,name:"鑑定之眼杖",base:true,good:"追蹤又會爆炸的老搭檔"},
- {id:"w-appraiser-1",job:"appraiser",rare:1,name:"連星雙晶杖",from:"imp",good:"每次連發兩顆、出手快",bad:"不會爆炸",tone:[0x3f8fff,0xc8ecff]},
- {id:"w-appraiser-2",job:"appraiser",rare:2,name:"緋紅爆裂杖",from:"gargoyle",good:"爆炸大一半、重擊更痛",bad:"不追蹤、出手慢",tone:[0xe23a3a,0xffc08a]},
- {id:"w-appraiser-3",job:"appraiser",rare:2,name:"通靈馬桶吸",dir:"hd77",gag:"plunger",from:"grimoire",good:"啵！吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
- {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",from:"skeleton",good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
- {id:"w-appraiser-5",job:"appraiser",rare:3,name:"星界召喚杖",from:"boss",good:"重擊召來一顆星、聚氣時更耐打",bad:"前兩下射程短、重擊耗 10 魔",tone:[0xc04ad8,0xffd8f4]}
-].map(g=>g.job?{slot:"weapon",mod:{},...g}:g);
+ {id:"w-appraiser-1",job:"appraiser",rare:1,name:"連星雙晶杖",drop:{imp:4},good:"每次連發兩顆、出手快",bad:"不會爆炸",tone:[0x3f8fff,0xc8ecff]},
+ {id:"w-appraiser-2",job:"appraiser",rare:2,name:"緋紅爆裂杖",drop:{gargoyle:2.5},good:"爆炸大一半、重擊更痛",bad:"不追蹤、出手慢",tone:[0xe23a3a,0xffc08a]},
+ {id:"w-appraiser-3",job:"appraiser",rare:2,name:"通靈馬桶吸",dir:"hd77",gag:"plunger",drop:{grimoire:2.5},good:"啵！吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
+ {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",drop:{skeleton:2.5},good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
+ {id:"w-appraiser-5",job:"appraiser",rare:3,name:"星界召喚杖",drop:LEGEND_ARM,good:"重擊召來一顆星、聚氣時更耐打",bad:"前兩下射程短、重擊耗 10 魔",tone:[0xc04ad8,0xffd8f4]},
+ {id:"w-appraiser-6",job:"appraiser",rare:2,name:"寒星雪花杖",dir:"hd78",drop:{grimoire:2.5},good:"光彈凍慢敵人，凍慢的更容易暴擊",bad:"直傷 −12%",tone:[0x4aa0e0,0xe8fbff]},
+ {id:"w-appraiser-7",job:"appraiser",rare:2,name:"深紅血月杖",dir:"hd78",drop:{skeleton:2.5},good:"每次打中都回一點生命",bad:"直傷 −20%",tone:[0xb01c3c,0xffb0b8]}
+].map(g=>({...(g.job?{slot:"weapon",mod:{}}:null),...g,from:g.drop&&Object.keys(g.drop)[0]}));
 const GEAR_BY_ID=new Map(GEAR.map(g=>[g.id,g]));
 const GEAR_SETS=[
  {need:["o1","c-fire"],name:"烈焰",desc:"攻擊再 +8%",mod:{atk:1.08}},
@@ -52,8 +83,9 @@ const GEAR_SETS=[
  {need:["o3","a-tower"],name:"聖塔",desc:"受傷再 −10%",mod:{taken:.9}},
  {need:["o5","c-ask"],name:"博學",desc:"每秒回魔再 +3",mod:{regen:3}},
  {need:["o4","a-frost"],name:"凝時",desc:"喘息再 −20%",mod:{rest:.8}}];
-const GEAR_BASE={atk:1,shield:1,taken:1,magic:1,cost:1,rest:1,speed:1,hp:1,crit:0,critMul:0,critShield:0,regen:0,luck:0};
-const GEAR_ADD=new Set(["crit","critMul","critShield","regen","luck"]);
+const GEAR_BASE={atk:1,shield:1,taken:1,magic:1,cost:1,rest:1,speed:1,hp:1,crit:0,critMul:0,critShield:0,regen:0,luck:0,
+ killHp:0,killMp:0,rage:0,air:0,dodge:0,thorn:0,heart:0,xp:0,revive:0,form:1};
+const GEAR_ADD=new Set(["crit","critMul","critShield","regen","luck","killHp","killMp","rage","air","dodge","thorn","heart","xp","revive"]);
 /* pace＝每段動作時間倍率（圖、判定、取消窗一起變）；dmg＝每段傷害倍率；cap＝對 Boss 護盾上限的倍率，capAdd＝另外加幾點。
    reach＝前緣加減 px；knock／rest／cd／range／blast 直接是倍率或新值；fx＝特殊效果代號，由場景處理。 */
 const WEAPON_TUNE={
@@ -62,6 +94,12 @@ const WEAPON_TUNE={
  "w-builder-3":{fx:"rock",pace:[1.22,1.22,1.22],dmg:[1.35,1.35,1.35],cap:1.2,capAdd:[0,0,4],reach:20,rest:580,size:1.25,quake:420},
  "w-builder-4":{fx:"swift",pace:[.76,.76,.76],dmg:[.73,.73,.73],cap:.72,reach:-10,knock:.7,rest:200},
  "w-builder-5":{fx:"counter",dmg:[.85,.85,.85]},
+ "w-builder-6":{fx:"vamp",dmg:[.85,.85,.85]},
+ "w-builder-7":{fx:"poison",dmg:[.8,.8,.8]},
+ "w-mechanic-6":{fx:"bolt",dmg:[.85,.85,1]},
+ "w-mechanic-7":{fx:"frost",dmg:[.9,.9,.9]},
+ "w-appraiser-6":{fx:"frost",dmg:[.88,.88,.88]},
+ "w-appraiser-7":{fx:"vamp",dmg:[.8,.8,.8]},
  "w-mechanic-1":{fx:"twin",pace:[1,1,1.21],dmg:[1,1,1.35],cap:1.1,capAdd:[0,0,1],throwReach:310,rest:360},
  "w-mechanic-2":{fx:"poison",dmg:[.85,.85,.85],crit:-.2},
  "w-mechanic-3":{fx:"cleave",dmg:[1.1,1.1,1],reach:28,rest:240},
@@ -116,27 +154,38 @@ function validLoot(v){
 const LOOT_OK=new WeakSet(); /* 檢查過的存檔不重做，S.loot 與班級裡的那一份才會是同一個 */
 function checkedLoot(v){if(v&&typeof v==="object"&&LOOT_OK.has(v))return v;v=validLoot(v);LOOT_OK.add(v);return v}
 /* ---- 打寶 ---- */
-const LOOT={rate:.22,pity:6,finePity:3,rare:[.6,.35,.05],scrap:[0,1,3,6],craft:[0,6,6,15],own:.7,respawn:22000,away:420};
-const lootable=g=>!!g.from;
-/* 這次會不會掉、掉哪一件。state 會更新保底次數；rnd 可換成固定亂數測試。
-   kind＝怪的種類；force＝必掉；min＝最低稀有度；legend＝傳說機率 */
-function rollLoot(state,{kind,job,luck=0,force=false,min=1,legend=LOOT.rare[2],rnd=Math.random}){
- if(!force&&state.dry<LOOT.pity&&rnd()>=LOOT.rate+luck){state.dry++;return null}
- state.dry=0;
- const r=rnd(),fine=min<2&&state.fine<LOOT.finePity;
- let rare=r<legend?3:fine&&r>=legend+LOOT.rare[1]?1:2;
- state.fine=rare===1?state.fine+1:0;
- return pickLoot(state,rare,{kind,job,rnd})}
-/* 傳說不挑怪；其他稀有度先找這種怪身上的，沒有才放寬。七成給目前職業能用的武器，沒拿過的優先。 */
-function pickLoot(state,rare,{kind,job,rnd=Math.random}){
- const all=GEAR.filter(g=>lootable(g)&&g.rare===rare),here=all.filter(g=>g.from===kind);
- const pool=rare===3||!here.length?all:here;
- const mine=pool.filter(g=>g.job===job),rest=pool.filter(g=>g.job&&g.job!==job),wear=pool.filter(g=>!g.job);
- let group=wear;
- if((mine.length||rest.length)&&(!wear.length||rnd()<.6))group=!rest.length||mine.length&&rnd()<LOOT.own?mine:rest;
- if(!group.length)group=pool;
- const fresh=group.filter(g=>!state.own.includes(g.id)),list=fresh.length&&rnd()<.75?fresh:group;
- return list[Math.min(list.length-1,Math.floor(rnd()*list.length))]}
+/* 一般怪：每件裝備各自的機率，一次最多掉一件；連續 pity 次沒掉，下一隻必掉。別的職業的武器是四分之一機率。
+   菁英怪、守衛、信使獎勵戰必掉一件，依 elite／guard 的稀有度比例分配。respawn＝同一張地圖待著時多久補一隻；換地圖回來則全部復活。 */
+const LOOT={pity:6,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,away:420,elite:[0,30,60,10],guard:[0,0,65,15]};
+const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"gargoyle","pro-02":"imp","pro-03":"grimoire","pro-04":"skeleton","pro-05":null,boss:null};
+const lootable=g=>!!g.drop;
+/* 這隻怪身上有什麼、各幾 %：畫面、總表、實際掉落都讀這一份 */
+function lootTable(kind,{job="",elite=false}={}){
+ const own=g=>!g.job||g.job===job?1:LOOT.other,guard=Object.hasOwn(GUARD_THEME,kind);
+ if(!elite&&!guard)return GEAR.filter(g=>g.drop?.[kind]).map(g=>({g,pct:g.drop[kind]*own(g)}));
+ const share=guard?LOOT.guard:LOOT.elite,theme=guard?GUARD_THEME[kind]:kind,out=[];
+ for(const rare of [1,2,3]){
+  if(!share[rare])continue;
+  const list=GEAR.filter(g=>g.rare===rare&&(rare===3?g.drop===LEGEND_ARM:LOOT_MOBS.some(m=>g.drop?.[m]&&(!theme||m===theme)))),sum=list.reduce((n,g)=>n+own(g),0);
+  for(const g of list)out.push({g,pct:share[rare]*own(g)/sum})}
+ if(guard)for(const g of GEAR)if(g.drop!==LEGEND_ARM&&g.drop?.[kind])out.push({g,pct:g.drop[kind]});
+ return out}
+/* 這次掉不掉、掉哪一件。state.dry＝連續沒掉的次數；luck 把一般怪的機率放大；rnd 可換成固定亂數測試 */
+function rollLoot(state,{kind,job,luck=0,elite=false,rnd=Math.random}){
+ let list=lootTable(kind,{job,elite});if(!list.length)return null;
+ const must=elite||Object.hasOwn(GUARD_THEME,kind);
+ if(!must&&state.dry<LOOT.pity){
+  let x=rnd()*100;for(const {g,pct} of list)if((x-=pct*(1+luck))<0){state.dry=0;return g}
+  state.dry++;return null}
+ if(!must)state.dry=0;
+ const fresh=list.filter(e=>!state.own.includes(e.g.id));if(fresh.length&&rnd()<LOOT.fresh)list=fresh; /* 必掉的多半給還沒有的 */
+ let x=rnd()*list.reduce((n,e)=>n+e.pct,0);for(const e of list)if((x-=e.pct)<0)return e.g;
+ return list.at(-1).g}
+/* 鍛造：用碎片做一件這個部位還沒有的，做出來才知道是哪件；只剩傳說時比較貴 */
+function forgePool(state,slot,job){
+ const left=GEAR.filter(g=>g.drop&&g.slot===slot&&(!g.job||g.job===job)&&!state.own.includes(g.id)),low=left.filter(g=>g.rare<3);
+ return low.length?low:left}
+function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 /* 收下：新的進收藏，重複的變成鍛造碎片 */
 function gainLoot(state,g){
  if(state.own.includes(g.id)){const n=LOOT.scrap[g.rare];state.scraps+=n;return {g,scraps:n}}
@@ -188,9 +237,21 @@ function weaponFile(id,sheet){return gearDir(gearById(id))+weaponTexture(id,shee
 const GAGS={paw:{say:"喵！",color:"#ffc6d2",cue:()=>playCue("gag-meow")},fish:{say:"好臭！",color:"#c8ff8a",cue:()=>playCue("gag-slap")},plunger:{say:"啵！",color:"#a8ffd0",cue:()=>playCue("gag-pop")}};
 /* ===== 戰鬥場景裡的裝備效果與打寶（併入 BattleScene.prototype） ===== */
 const GEAR_SCENE={
-  gearSceneInit(){this.empower=null;this.meteors=[];this.drops=[];this.respawns=[];this.hitCap=null},
+  gearSceneInit(){this.empower=null;this.phoenixUsed=false;this.meteors=[];this.drops=[];this.respawns=[];this.hitCap=null},
   tone(i,fallback){return this.arm?.g.tone?.[i]??fallback},
   addMana(n){this.mana=Math.min(100,this.mana+n)},
+  heal(n,show=true){
+    const got=Math.min(n,this.maxhp-this.hp);if(got<=0||this.dead)return 0;
+    this.hp+=got;if(show)this.gearText("+"+got+" HP","#8ff0a4",170);this.drawHud();return got},
+  /* 荊棘：被打的當下，身邊的怪也受傷 */
+  thornBack(){
+    const x=this.hero.x,y=this.hero.body.center.y;this.fxRing(x,y,0x9be07a,1.5);
+    for(const m of this.foes())if(m?.body?.enable&&!m.isBossLetter&&!m.eliteBolt&&!m.getData("dead")&&Math.abs(m.x-x)<190&&Math.abs(m.body.center.y-y)<150)this.procHit(m,this.gear.thorn,Math.sign(m.x-x)||1)},
+  /* 鳳凰羽：每張地圖一次 */
+  phoenix(){
+    if(!this.gear.revive||this.phoenixUsed||this.dead)return false;
+    this.phoenixUsed=true;this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
+    this.fxPillar(this.hero.x,1.4);this.fxRing(this.hero.x,this.hero.body.center.y,0xffa23c,2);this.gearText("鳳凰重生！","#ffd08a",170);playCue("hero-revive");this.drawHud();return true},
   gearText(txt,color,dy=150){this.floatText(this.hero.x,this.hero.y-dy,txt,color,20)},
   /* 打中之前：武器的暴擊、強化狀態與對 Boss 護盾的上限。變身中的攻擊與武器無關。 */
   armStrike(hit){
@@ -237,6 +298,9 @@ const GEAR_SCENE={
     else if(fx==="leech"&&plain){
       const got=Math.min(18-(hit.leeched||0),6*landed.length);hit.leeched=(hit.leeched||0)+got;
       if(got>0){this.addMana(got);this.gearText("+"+got+" MP","#a8ffd0");for(const m of landed.slice(0,3))this.fxDrain(m.x,m.body.center.y)}
+    }else if(fx==="vamp"&&plain){
+      const got=Math.min((heavy?7:4)-(hit.drunk||0),(heavy?4:2)*landed.length);
+      if(got>0&&this.heal(got)){hit.drunk=(hit.drunk||0)+got;for(const m of landed.slice(0,2))this.fxDrain(m.x,m.body.center.y)}
     }else if(fx==="chain"&&hit.impact==="throwBack"){
       for(const m of landed){
         if(m===this.boss){this.addMana(10);continue}
@@ -281,7 +345,7 @@ const GEAR_SCENE={
     if(this.drops.length)this.drops=this.drops.filter(d=>this.stepDrop(d,time));
     if(this.respawns.length&&!S.calmMode)this.respawns=this.respawns.filter(r=>{
       if(time<r.at||Math.abs(r.home-this.hero.x)<LOOT.away)return true;
-      this.spawnMobs([[r.home,r.kind,!this.eliteAlive()&&Math.random()<eliteChance(heroLv())]]);
+      this.spawnMobs([[r.home,r.kind]]); /* 菁英怪只在換地圖回來時重新出現 */
       const m=this.mobs.getChildren().at(-1);m.setAlpha(0);this.tweens.add({targets:m,alpha:1,duration:500});
       this.fxSmoke(r.home,m.y+10,.9);return false})},
   poisonHit(m,dmg){const f=Math.sign(m.x-this.hero.x)||1;m===this.boss?this.damageBoss(dmg,f,false,"proc"):this.damageMob(m,dmg,f,false,0,0,"proc")},

@@ -1100,7 +1100,7 @@ class QuestRoom{
     S.quest[r.id]={...this.q,pass:false,lose:0};
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
-    if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:"boss",force:true,min:2,legend:.35});
+    if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:r.id});
       if(g){const drop=gainLoot(S.loot,g);s.spawnDrop(drop,x,b.y);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     save();refreshChar();updateSkillUI();
     s.fxHitstop(120);playCue("boss-heavy");s.fxDissolve(x,b.y,true);s.fxPillar(x,1.9);s.fxShake(420,.009);

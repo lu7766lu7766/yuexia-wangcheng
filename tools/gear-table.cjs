@@ -1,0 +1,42 @@
+/* 由 gear.js 產生 docs/裝備總表.md：node tools/gear-table.cjs（加 --check 只比對，不寫檔） */
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const root = path.join(__dirname, '..'), box = { document: {}, window: {} };
+vm.createContext(box);
+vm.runInContext(fs.readFileSync(path.join(root, 'gear.js'), 'utf8') + ';globalThis.out={GEAR,GEAR_SLOTS,GEAR_RARE,GEAR_SETS,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,gearById}', box);
+const { GEAR, GEAR_SLOTS, GEAR_RARE, GEAR_SETS, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, gearById } = box.out;
+const MOB = { skeleton: '骷髏兵', grimoire: '飛魔書', gargoyle: '石像鬼', imp: '信件小鬼', 'pro-01': '城門守衛', 'pro-02': '信使大廳守衛', 'pro-03': '地圖室守衛', 'pro-04': '分揀室守衛', 'pro-05': '回信室守衛', boss: '迷途信使（獎勵戰）' };
+const ROOM = { 'pro-01': '城門', 'pro-02': '信使大廳', 'pro-03': '地圖室', 'pro-04': '分揀室', 'pro-05': '回信室' };
+const JOB = { builder: '建城師', mechanic: '架構師', appraiser: '鑑定師' }, n = x => String(+x.toFixed(x < 1 ? 2 : 1)), rare = g => GEAR_RARE[g.rare].name;
+const pct = (kind, g, elite) => lootTable(kind, { job: g.job || 'builder', elite }).find(e => e.g === g)?.pct || 0;
+const where = g => g.base ? '一開始就有' : g.room ? `第一次完成「${ROOM[g.room]}」` : g.how ? g.how :
+  [...LOOT_MOBS.map(m => [m, pct(m, g)]).filter(x => x[1]).map(([m, p]) => `${MOB[m]} ${n(p)}%`),
+   ...Object.keys(GUARD_THEME).map(k => [k, pct(k, g)]).filter(x => x[1]).map(([k, p]) => `${MOB[k]} ${n(p)}%`)].join('、');
+let md = `# 裝備總表（共 ${GEAR.length} 件）
+
+> 這份表由 \`tools/gear-table.cjs\` 從 \`gear.js\` 產生，遊戲實際掉落讀的是同一份資料。要改裝備或機率，改 \`gear.js\` 再重新產生。
+
+## 規則
+- **裝備頁只顯示已經打到的裝備**，下方寫「已收集幾件／共幾件」。教師版的測試模式才會全部顯示。
+- **一般怪**：每次擊倒擲一次，最多掉一件；表上的百分比就是那件裝備的機率。連續 ${LOOT.pity} 隻都沒掉，下一隻必掉。
+- **其他職業的武器**也會掉，機率是自己職業的四分之一，換職業時用得到。
+- **菁英怪必掉一件**：精良 ${LOOT.elite[1]}%、稀有 ${LOOT.elite[2]}%、傳說武器 ${LOOT.elite[3]}%。
+- **關卡守衛（重打時）與信使獎勵戰必掉一件**：稀有 ${LOOT.guard[2]}%、傳說武器 ${LOOT.guard[3]}%、守衛專屬傳說 20%。第一次通關給的是那間房的固定裝備。
+- 必掉時，四次有三次會優先給還沒有的。「掉寶機率 ×」的裝備只放大一般怪。
+- **重複的裝備變成鍛造碎片**：精良 ${LOOT.scrap[1]}、稀有 ${LOOT.scrap[2]}、傳說 ${LOOT.scrap[3]} 片。用 ${LOOT.craft[1]} 片可以鍛造一件該部位還沒有的裝備，做出來才知道是哪件；只剩傳說時要 ${LOOT.craft[3]} 片。
+- **怪物復活**：換地圖再回來，全部復活（菁英怪也重新抽）；待在同一張地圖，要過 ${LOOT.respawn / 1000} 秒而且在畫面外才會補一隻，不會補菁英怪。
+- 平靜模式與新手練習不掉寶。裝備只影響戰鬥，不影響答題、課堂 EXP 與 Boss 階段扣血。
+
+## 每種怪掉什麼
+| 怪物 | 一次擊倒掉寶的機率 | 掉落清單（以建城師為例） |
+|---|---|---|
+`;
+for (const k of LOOT_MOBS) { const t = lootTable(k, { job: 'builder' }); md += `| ${MOB[k]} | ${n(t.reduce((a, e) => a + e.pct, 0))}% | ${t.filter(e => !e.g.job || e.g.job === 'builder').sort((a, b) => b.pct - a.pct).map(e => `${e.g.name} ${n(e.pct)}%`).join('、')} |\n`; }
+for (const k of Object.keys(GUARD_THEME)) { const own = GEAR.filter(g => g.drop && g.drop !== LEGEND_ARM && g.drop[k]); md += `| ${MOB[k]} | 必掉 | 專屬：${own.map(g => `${g.name} ${n(g.drop[k])}%`).join('、')}；其餘是${GUARD_THEME[k] ? `「${MOB[GUARD_THEME[k]]}」身上的稀有裝備` : '各種怪的稀有裝備'}與傳說武器 |\n`; }
+for (const [slot, label] of GEAR_SLOTS) {
+  md += `\n## ${label}\n| 名稱 | 稀有度 |${slot === 'weapon' ? ' 職業 |' : ''} 效果 | 代價 | 從哪裡來 |\n|---|---|${slot === 'weapon' ? '---|' : ''}---|---|---|\n`;
+  for (const g of GEAR.filter(x => x.slot === slot)) md += `| ${g.name} | ${rare(g)} |${g.job ? ` ${JOB[g.job]} |` : ''} ${g.good} | ${g.bad || '—'} | ${where(g)} |\n`;
+}
+md += '\n## 套裝（兩件一起穿）\n| 套裝 | 需要 | 加成 |\n|---|---|---|\n' + GEAR_SETS.map(s => `| ${s.name} | ${s.need.map(i => gearById(i).name).join('＋')} | ${s.desc} |`).join('\n') + '\n';
+const file = path.join(root, 'docs', '裝備總表.md');
+if (process.argv.includes('--check')) { const same = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === md; console.log(same ? '一致' : '不一致，請重新產生'); process.exit(same ? 0 : 1); }
+fs.writeFileSync(file, md); console.log(GEAR.length, '件');

@@ -74,13 +74,13 @@ const LEVEL_SCENE={
   },
   /* 擊倒小怪：經驗與等級帶來的回復 */
   killReward(m){
-    const lv=heroLv(),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0),mana=m.elite&&lv>=10?15:0;
+    const lv=heroLv(),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0)+this.gear.killHp,mana=(m.elite&&lv>=10?15:0)+this.gear.killMp;
     if(!this.dead){
       if(heal)this.hp=Math.min(this.maxhp,this.hp+heal);
       if(mana)this.addMana(mana);
       if(mana)this.gearText("+"+heal+" HP　+"+mana+" MP","#8ff0a4");
     }
-    this.earnXp(mobXp(m.getData("kind"),lv,!!m.elite),m.x,m.y-124);
+    this.earnXp(Math.round(mobXp(m.getData("kind"),lv,!!m.elite)*(1+this.gear.xp)),m.x,m.y-124);
   },
   earnXp(n,x,y){
     if(trialHeroLv()||S.hero.lv>=HERO_LEVEL.max)return;

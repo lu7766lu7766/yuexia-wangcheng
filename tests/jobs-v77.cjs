@@ -37,9 +37,9 @@ test('v77 平常不能換職業；打贏 Boss 給一次機會，用掉就沒了�
   assert.deepEqual(r, { before: [false, false], blocked: true, half: false, won: [true, true], saved: true, old: [true, false] });
   const view = await page.evaluate(() => ({
     best: [...document.querySelectorAll('.job-card')].filter(c => c.querySelector('.best')).map(c => c.dataset.job), now: document.querySelector('.job-card.pick').dataset.job,
-    arms: [...document.querySelectorAll('.job-card')].map(c => [c.querySelectorAll('.job-arms img').length, c.querySelectorAll('.job-arms .lack').length]),
+    arms: [...document.querySelectorAll('.job-card')].map(c => c.querySelectorAll('.job-arms img').length),
     go: $('jobGo').disabled, text: $('jobNow').textContent, s: S.job }));
-  assert.deepEqual([view.best, view.now, view.arms, view.go], [['mechanic'], 'builder', [[6, 4], [6, 4], [6, 5]], true]); assert.match(view.text, /建城師・Lv 9.*緋紅戰袍/s);
+  assert.deepEqual([view.best, view.now, view.arms, view.go], [['mechanic'], 'builder', [2, 2, 1], true]); assert.match(view.text, /建城師・Lv 9.*緋紅戰袍/s);
   await page.click('#jobStay'); assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass]), ['builder', true], '先不換，機會要留著');
   await page.evaluate(() => { openMenu(); $('menuJob').click(); }); await page.click('[data-job=mechanic]'); await page.click('#jobFemale'); await page.click('#jobGo'); await ready(page, 'mechanic');
   assert.deepEqual(await page.evaluate(() => { openMenu(); const v = $('menuJob').offsetParent !== null; closeMenu(); return [S.job, S.gender, S.jobPass, v, wornId('weapon'), wornId('outfit'), S.lit.length, S.hero.lv, S.boss]; }),
