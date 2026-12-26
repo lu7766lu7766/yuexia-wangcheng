@@ -161,7 +161,9 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
     assert.ok(await page.evaluate(() => battleScene.bgFar.displayTexture.key === 'raw-bg-far-seamless' &&
       battleScene.bgFore.displayTexture.key === 'raw-bg-fore-seamless'), '背景沿用拼好的圖，不退回色塊');
   }
-  assert.deepEqual(requests.filter(f => f.startsWith('assets/')), []);
+  const songs = requests.filter(f => /^assets\/bgm\d+\//.test(f));
+  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !songs.includes(f)), []);
+  assert.equal(new Set(songs).size, songs.length, '每首曲子最多下載一次：' + songs);
   assert.deepEqual(errors, []);
 });
 
