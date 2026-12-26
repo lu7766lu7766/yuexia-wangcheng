@@ -69,7 +69,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     for (const a of Object.values(FOE_ART)) { out.push(FOE_DIR + a.file); if (a.s) out.push(FOE_DIR + a.s.file); }
     for (const id of [...Object.keys(QUEST_ROOMS), 'rest']) out.push(...Object.values(questTexMap(id)));
     /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
-    for (const r of Object.values(QUEST_ROOMS)) for (const q of [r.quiz].flat()) for (const it of q.items || []) if (it.img) out.push(it.img);
+    out.push(...(JSON.stringify(QUEST_ROOMS).match(/assets\/[\w\/.-]+\.(?:svg|webp|png)/g) || []));
     out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
