@@ -69,7 +69,7 @@ function enterFromJournal(force){
 function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}
 function flushAuto(note){
  clearTimeout(autoTimer);autoTimer=0;
- if(deviceWiped||!hasLive()||!S.run)return false;
+ if(typeof S==="undefined"||deviceWiped||!hasLive()||!S.run)return false;
  const mark=autoMarkNow();if(mark===autoMark)return !autoStolen;
  if(!S.fromPass&&!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
@@ -132,7 +132,8 @@ function renderSlots(message=""){
  $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b><span>${htmlText(slotLine(auto))}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span></button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
   <b>${i+1}</b><span>${s?htmlText(slotLine(s))+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span></button>`).join("")}
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
-addEventListener("storage",e=>{if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&hasLive()&&readAuto()?.run!==S.run)autoStolen=true;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
+addEventListener("storage",e=>{if(typeof S==="undefined")return; /* 別的分頁存檔時，這一頁可能還在載入 */
+ if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&hasLive()&&readAuto()?.run!==S.run)autoStolen=true;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
 /* 切走、關掉分頁前補寫自動存檔；寫不進去，或被另一個分頁換掉時才提醒 */
 addEventListener("pagehide",()=>flushAuto());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()});

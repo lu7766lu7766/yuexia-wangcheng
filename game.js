@@ -3591,7 +3591,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     else{
       if(keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5))
         keys.forEach((k,i)=>this.motionAnim(k,k,[5,8,8,7][i],i?0:-1));
-      this.events.once("shutdown",()=>keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)}));
+      this.events.once("shutdown",()=>{keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)});
+        for(const k of ["boss-shield-rune","boss-seal-altar","boss-seal-gem","boss-ledge-stone"])this.dropTexture(k)});
     }
     this.bossSheets={};
     if(arena||this.mode==="battle")[["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
@@ -3806,7 +3807,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.nearDoor=null;
     this.buildHeroMark();
     this.updateDoorPrompt();
-    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.board=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
+    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
     this.cameras.main.setBounds(0, 0, this.worldW, 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；

@@ -2976,7 +2976,7 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 #bossUi #bfStatus{font-size:14px;color:#cfe4ff}
 #bossUi #bfText{margin:4px 0 6px;font-size:15.5px;white-space:pre-line;text-wrap:pretty}
 #bossUi.is-brief #bfText{text-align:left;color:#e4fbf4;line-height:1.55}
-#bossUi #bfPraise{margin:2px 0 4px;font-size:14.5px;color:#c9f2bd}
+#bossUi #bfPraise{margin:2px 0 4px;font-size:15px;color:#c9f2bd}
 #bossUi #bfSlots{list-style:none;margin:6px 0;padding:0;display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
 #bossUi #bfSlots li{min-width:96px;padding:4px 8px;border-radius:6px;border:1px dashed rgba(243,210,122,.55);color:#aeb8dd;font-size:14px}
 #bossUi #bfSlots li.is-filled{border-style:solid;background:#f4e6c2;color:#2a1a0c;font-weight:700}
@@ -3075,7 +3075,7 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 #proofLamps i{width:26px;height:26px;border-radius:50%;border:2px solid #59638f;background:#14163a}
 #proofLamps .is-lit{border-color:#d9b14a}
 #proofLamps .is-lit i{border-color:#fff0b8;background:radial-gradient(circle,#fff6cc,#ffb24a 60%,#a85a10);box-shadow:0 0 12px #ffb24a}
-#proofLamps b{font-size:15px}#proofLamps small{font-size:13px;color:#c9d2f5}
+#proofLamps b{font-size:15px}#proofLamps small{font-size:14px;color:#c9d2f5}
 #proofLamps .is-lit small{color:#ffe08a}
 .proof-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;text-align:left;font-size:16px;line-height:1.45}
 .proof-card dt{color:#f3d27a}.proof-card dd{margin:0}
@@ -3091,7 +3091,7 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
  .proof-who{margin:0 0 4px;font-size:16px}.proof-who input{min-height:34px;font-size:16px}
  #proofLamps{margin-bottom:4px}#proofLamps li{padding:3px 2px;gap:1px}#proofLamps i{width:18px;height:18px}
  .proof-card dl{font-size:15px;line-height:1.35;gap:1px 12px}
- .proof-note{margin:3px 0;font-size:13px}
+ .proof-note{margin:3px 0;font-size:14px}
  /* B2 手機地圖卡片不溢出：標題與冒險證明同列，重新分配高度 */
  #view-map .map-head{margin:0 0 2px}
  #view-map .map-head h2{font-size:16px}
@@ -3218,3 +3218,5 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.hint-flash{animation:none;filter:brightness(1.4) drop-shadow(0 0 10px #ffe27a)}}
 /* 練習課不教變身：右下的變身鍵先收起來，不壓到石碑上的字 */
 body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
+#proofPanel #proofSeat{background:#080e20!important;color:#fff5de}
+#proofPanel #proofSeat::placeholder{color:#b9c3e6;opacity:1}

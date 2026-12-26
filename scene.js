@@ -20,6 +20,20 @@ function hallLoad(load){
 }
 const HALL_LATE=[...Object.values(HALL_DOOR).flatMap(([name])=>name==="rest"?["door-rest"]:["door-"+name,"door-"+name+"-on"]),
   ...["bell","tube","gear","letter","floor-line"].map(k=>"deco-"+k),"chest-shut","chest-open","fence-iron"];
+/* 寶箱圖沒抓到（離線又還沒下載）時的程式畫版本：照樣看得到、打得開 */
+function hallChestTexture(scene,open){
+  const key="chest-fb-"+(open?"open":"shut");
+  if(!scene.textures.exists(key))scene.textures.addCanvas(key,fbCanvas(1,116,113,ctx=>{
+    const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+    if(open){box(8,16,100,34,"#241209");box(12,20,92,26,"#5a3416");box(14,48,88,12,"#ffd98a")}
+    else{box(8,30,100,32,"#241209");box(12,34,92,26,"#7a4a22")}
+    box(6,58,104,52,"#241209");box(10,62,96,44,"#6a3d1a");
+    ctx.strokeStyle="#d9b14a";ctx.lineWidth=4;ctx.strokeRect(9,60,98,47);
+    for(const x of [28,82])box(x,60,7,47,"#d9b14a");
+    if(!open)box(8,58,100,5,"#d9b14a");
+    box(49,64,18,20,"#f0d79a");box(55,70,6,9,"#241209")}));
+  return key;
+}
 /* 寶箱裡會給哪一件：還沒有的稀有衣靴、光靈、光環；都有了回 null */
 function hallChestPool(){return GEAR.filter(g=>g.rare===2&&g.slot!=="weapon"&&g.drop&&!S.loot.own.includes(g.id))}
 const hallChestOpenable=()=>validLit(S.lit).length>=HALL_CHEST.need;
@@ -111,6 +125,7 @@ const SCENE_V82={
       if((state==="lit"||rest)&&!d.halo)d.halo=[
         this.add.image(d.x,GROUND_Y-112,"dress-glow").setBlendMode(add).setTint(color).setAlpha(rest?.2:.46).setDisplaySize(250,330).setDepth(6.8),
         this.add.image(d.x,GROUND_Y+12,"dress-glow").setBlendMode(add).setTint(color).setAlpha(rest?.3:.55).setDisplaySize(190,38).setDepth(6.9)];
+      if(state!=="lit"&&!rest&&d.halo){d.halo.forEach(o=>o.destroy());d.halo=null} /* 老師臨時關掉關卡時，光也收起來 */
       if(!glowing&&d.glow){this.tweens.killTweensOf(d.glow);d.glow.destroy();d.glow=null}
       if(glowing&&!d.glow){
         d.glow=this.add.sprite(d.x,GROUND_Y+8,"fx-door-glow",0).setOrigin(.5,1)
@@ -128,7 +143,7 @@ const SCENE_V82={
     if(this.hallToken!==token)return; /* 已經離開長廊 */
     for(const d of this.doorSprites)d.sig="";
     this.syncDoors();
-    if(this.textures.exists("chest-shut"))this.buildHallChest();
+    this.buildHallChest();
     this.hallReady=true;
   },
   /* 每幀：門牌只在畫面裡顯示；走近才淡入副標 */
@@ -229,10 +244,10 @@ const SCENE_V82={
   },
   /* ---------- 尾端寶箱 ---------- */
   buildHallChest(){
-    if(this.mode!=="explore")return;
-    const C=HALL_CHEST,base=GROUND_Y+6,has=k=>this.textures.exists(k);
+    if(this.mode!=="explore"||this.hallChest)return;
+    const C=HALL_CHEST,base=GROUND_Y+6,has=k=>this.textures.exists(k),art=S.hallChest?"chest-open":"chest-shut";
     softShadow(this,C.x,GROUND_Y+4,130,18,.7);
-    const box=this.add.image(C.x,base,has("chest-shut")?(S.hallChest?"chest-open":"chest-shut"):"__WHITE").setOrigin(.5,1).setDisplaySize(116,113).setDepth(6.6);
+    const box=this.add.image(C.x,base,has(art)?art:hallChestTexture(this,S.hallChest)).setOrigin(.5,1).setDisplaySize(116,113).setDepth(6.6);
     const glow=this.add.image(C.x,GROUND_Y-44,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setDisplaySize(170,150).setAlpha(S.hallChest?.08:.3).setDepth(6.5);
     if(!S.hallChest&&!this.fxReduced)this.tweens.add({targets:glow,alpha:.14,duration:1200,yoyo:true,repeat:-1,ease:"Sine.InOut"});
     /* 石碑：字寫在石面裡 */
@@ -282,7 +297,7 @@ const SCENE_V82={
     this.tweens.killTweensOf(c.glow);
     this.tweens.add({targets:c.box,scaleY:c.box.scaleY*.86,duration:140,yoyo:true});
     this.time.delayedCall(280,()=>{
-      if(this.textures.exists("chest-open"))c.box.setTexture("chest-open").setDisplaySize(116,113);
+      c.box.setTexture(this.textures.exists("chest-open")?"chest-open":hallChestTexture(this,true)).setDisplaySize(116,113);
       this.chestSign();playCue("level-up");this.fxPillar?.(x,1.4);this.fxRing(x,GROUND_Y-50,0xffe2a0,1.6);
       this.fxBurst(x,GROUND_Y-60,{n:calm?10:28,dir:-Math.PI/2,spread:2,speed:[90,340],grav:160,colors:[0xffffff,0xffe2a0,0xffc65a],ttl:[500,1100],scale:1.3});
       c.glow.setAlpha(.8).setDisplaySize(260,240);this.tweens.add({targets:c.glow,alpha:.08,delay:1400,duration:900});
@@ -310,13 +325,23 @@ const SCENE_V82={
 };
 /* 變身鍵閃一下（教新能力時指給玩家看） */
 function flashKey(cls,ms=6000){
-  for(const el of document.querySelectorAll("."+cls+",#"+cls)){el.classList.add("hint-flash");setTimeout(()=>el.classList.remove("hint-flash"),ms)}
+  for(const el of document.querySelectorAll("."+cls+",#"+cls)){
+    clearTimeout(el.flashTimer);el.classList.add("hint-flash");el.flashTimer=setTimeout(()=>el.classList.remove("hint-flash"),ms)}
 }
 if(BattleScene)Object.assign(BattleScene.prototype,SCENE_V82);
 
 /* ---------- 天降大印：銅印圖取代程式畫的印章（只換樣子，判定與預警時間在 quest-foes.js） ---------- */
 function sceneSeal(scene,layer,x,bottomY,half,alpha){
-  if(!scene.textures.exists("quest-stamp-press"))return;
+  if(!scene.textures.exists("quest-stamp-press")){ /* 圖沒抓到：用程式畫的銅印，一定看得到東西掉下來 */
+    const g=layer,y=bottomY;
+    g.fillStyle(0x2a1a0a,alpha).fillEllipse(x,y-126,50,40).fillRect(x-15,y-116,30,46);
+    g.fillStyle(0xb07a34,alpha).fillEllipse(x,y-128,42,32).fillRect(x-11,y-116,22,46);
+    g.fillStyle(0x3a2410,alpha).fillPoints([{x:x-30,y:y-66},{x:x+30,y:y-66},{x:x+half,y:y-40},{x:x+half,y},{x:x-half,y},{x:x-half,y:y-40}],true);
+    g.fillStyle(0x9a6a2c,alpha).fillRect(x-half+5,y-36,half*2-10,28);
+    g.lineStyle(3,0xf0d79a,alpha).strokeRect(x-half+2,y-40,half*2-4,38);
+    g.fillStyle(0xff3f58,alpha).fillRect(x-half+4,y-6,half*2-8,6);
+    return;
+  }
   let im=layer.seal;
   if(!im||!im.scene){
     im=layer.seal=scene.add.image(0,0,"quest-stamp-press").setOrigin(.5,.97).setDepth(10.7);

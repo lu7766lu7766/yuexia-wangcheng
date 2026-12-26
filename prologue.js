@@ -68,7 +68,7 @@ window.PROLOGUE = {
       ],
       progressiveHints: {
         where: "盯住三個符號：:// 前面、第一個單斜線 / 前面、以及問號 ? 後面。",
-        how: "口訣：協定看 :// 前；網域是 // 到 / 之間（真主人看最後段）；路徑從 / 開始；查詢參數在 ? 後。",
+        how: "口訣：協定看 :// 前；網域是 // 到 / 之間（從右往左，一段一段和官方的比對；像 .edu.tw 就要看三節）；路徑從 / 開始；查詢參數在 ? 後。",
         example: "另一個例子：https://park.example.net/map?area=north → 協定 https、網域 park.example.net、路徑 /map、查詢 ?area=north。"
       },
       motto: "網址是地址，DNS是通訊錄。",

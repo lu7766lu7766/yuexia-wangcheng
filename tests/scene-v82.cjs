@@ -4,13 +4,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
 
-async function open(t, { w = 1280, h = 720, touch = false } = {}) {
+async function open(t, { w = 1280, h = 720, touch = false, block = [] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
-    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost' || block.some(b => url.pathname.includes(b))) return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
@@ -234,4 +234,29 @@ test('天降大印用銅印圖：跟著那層畫面一起清掉，預警時間�
     return { shown, after: layer.seal.visible, m: [m.wind, m.lock, m.fall, m.hold, m.half, m.dmg] };
   });
   assert.deepEqual(r, { shown: [true, 'quest-stamp-press'], after: false, m: [[1100, 1000], 400, 150, 600, 72, 16] });
+});
+
+test('缺圖備援：寶箱、大印、深處的門沒抓到圖也看得到、用得了；老師關掉關卡時門口的光收起', { timeout: 120000 }, async t => {
+  const page = await open(t, { block: ['chest-shut', 'chest-open', 'stamp-press', 'door-rest'] }); await play(page, { lit: ALL.slice(0, 3) });
+  assert.equal(await page.evaluate(() => battleScene.hallChest.box.texture.key), 'chest-fb-shut');
+  await wait(page, () => battleScene.hallChest.raised); await goto(page, 3312);
+  await page.evaluate(() => battleScene.openHallChest());
+  await wait(page, () => S.hallChest && battleScene.hallChest.box.texture.key === 'chest-fb-open');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/fb-chest.png' });
+  await wait(page, () => !battleScene.hallChest.busy);
+  assert.deepEqual(await page.evaluate(() => { Gates.closed = id => id === 'pro-01' ? '老師還沒開放這一關' : ''; const d = battleScene.doorSprites.find(d => d.id === 'pro-01'), had = !!d.halo; battleScene.syncDoors(); return [had, d.state, d.halo]; }), [true, 'locked', null]);
+  await page.evaluate(() => { Gates.closed = () => ''; enterRest(); }); await wait(page, () => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  assert.equal(await page.evaluate(() => battleScene.quest.farOpen), true, '缺門圖也走得通');
+  await corridor(page);
+  await page.evaluate(() => startQuest('pro-04')); await ready(page, () => battleScene?.quest?.id === 'pro-04');
+  assert.ok(await page.evaluate(() => { const g = battleScene.add.graphics().setDepth(20); sceneSeal(battleScene, g, battleScene.hero.x + 150, GROUND_Y - 60, 80, 1); return g.commandBuffer.length; }) > 20, '看得到大印');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/fb-seal.png' });
+});
+
+test('練習還沒做完就進關卡：按鍵不會一直閃', { timeout: 90000 }, async t => {
+  const page = await open(t); await fresh(page); await page.evaluate(() => Intro.skip()); await ready(page, () => battleScene?.practicing);
+  const flashing = () => page.evaluate(() => document.querySelectorAll('.hint-flash').length);
+  await page.evaluate(() => { battleScene.tutStep = 1; battleScene.lessonStep(); }); assert.ok(await flashing() > 0);
+  await page.evaluate(() => startQuest('pro-01')); await ready(page, () => battleScene?.quest?.id === 'pro-01');
+  assert.equal(await flashing(), 0);
 });

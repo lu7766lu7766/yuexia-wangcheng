@@ -123,9 +123,9 @@ class RestRoom{
     if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
     this.plate(REST_ROOM.exit,GROUND_Y-222,"返回長廊");
     /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
-    this.farOpen=validLit(S.lit).length>=REST_FAR_NEED&&s.textures.exists("door-rest");
+    this.farOpen=validLit(S.lit).length>=REST_FAR_NEED;
     if(this.farOpen){
-      const im=s.add.image(REST_ROOM.far,GROUND_Y+8,"door-rest").setOrigin(.5,1).setDepth(6);
+      const im=s.add.image(REST_ROOM.far,GROUND_Y+8,s.textures.exists("door-rest")?"door-rest":"door").setOrigin(.5,1).setDepth(6);
       im.setScale(214/im.height);
       glow(REST_ROOM.far,GROUND_Y+10,0x9fd0ff,1,6.2).setDisplaySize(180,34).setAlpha(.5);
       this.plate(REST_ROOM.far,GROUND_Y-222,"往長廊深處");

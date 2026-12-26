@@ -82,7 +82,7 @@ const LESSON_SCENE={
     if(b.btn!==L.btn){this.unflashLesson();b.btn=L.btn;flashKey(L.btn,600000)}
   },
   unflashLesson(){
-    for(const el of document.querySelectorAll("."+(this.board?.btn||"hint-none")))el.classList.remove("hint-flash");
+    for(const el of document.querySelectorAll("."+(this.board?.btn||"hint-none"))){clearTimeout(el.flashTimer);el.classList.remove("hint-flash")}
   },
   /* 每幀：符號跟著主角；主角走遠了，石碑挪到畫面裡 */
   stepLesson(){

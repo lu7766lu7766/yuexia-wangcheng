@@ -749,7 +749,7 @@
             example: "另一個例子：https://bank.example.org.fake.example/pay 的真正網域是 fake.example。"
           }, on => wrap.classList.toggle("ls-hint-glow", on));
           const opts = [
-            { id: "fake-school", label: "school.example.org（真的學校網站）", ok: false, why: "這是詐騙者故意寫在前面的障眼法子網域！先略過 https://，下一條斜線前面要看最右邊兩節。" },
+            { id: "fake-school", label: "school.example.org（真的學校網站）", ok: false, why: "這是詐騙者故意寫在前面的障眼法子網域！先略過 https://，再看下一條斜線前面：這個網址要從右往左和官方的一段一段比對。" },
             { id: "real-prize", label: "prize.example（陌生中獎網域）", ok: true, why: "識破成功！略過 https:// 後，下一條斜線前的主網域是 prize.example，點下去就會連到陌生網站！" },
             { id: "login", label: "/login（路徑才是網域）", ok: false, why: "/login 在斜線後面，那是「路徑」不是網站主人喔！" }
           ];
@@ -1474,7 +1474,7 @@
               text: "雲城學校的官方主網域是 sky.example。https://pay.sky.example/fee 的主網域和學校官網相同嗎？",
               answers: [
                 { card: "網域相同", text: "相同，主網域一樣是 sky.example", ok: true, why: "略過 https://，斜線前最右兩節就是 sky.example。" },
-                { card: "網域陌生", text: "不同，是 pay.sky 網域", why: "要看最右邊兩節 sky.example，不是左邊的 pay.sky。" },
+                { card: "網域陌生", text: "不同，是 pay.sky 網域", why: "這個網址從右往左看是 sky.example，不是左邊的 pay.sky。" },
                 { card: "只看路徑", text: "不同，是 fee 網站", why: "fee 在斜線後面，只是路徑。" }
               ],
               reasons: [
@@ -1632,7 +1632,7 @@
             id: "q1",
             text: "第 1 題：略過 https:// 後看 https://school.example.org.prize.example/login，它的主網域是哪一個？",
             options: [
-              { label: "school.example.org", why: "那是放在左邊的名字！下一條斜線前面，要看最右邊兩節。" },
+              { label: "school.example.org", why: "那是放在左邊的名字！看下一條斜線前面，從右往左和官方的一段一段比對。" },
               { label: "prize.example", ok: true, why: "識破假網址成功！主網域是 prize.example。" },
               { label: "login", why: "login 在斜線後面，是路徑，不是網域。" }
             ]
