@@ -6,7 +6,8 @@ const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
    場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進長廊就看得到的圖放 PRECACHE；
-   各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。 */
+   各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
+   新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
   "index.html?v=81",
   "style.css?v=81",
