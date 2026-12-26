@@ -84,7 +84,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   await p.locator('.ls-nav-btn.primary').click(); // 完成並點亮房間
 
   // --- pro-02 信使大廳 ---
-  await p.evaluate(() => openRoom('pro-02'));
+  await p.evaluate(() => openLesson('pro-02'));
   const ch2 = p.locator('.ls-choice-card');
   await ch2.nth(0).click(); await ch2.nth(1).click();
   await p.locator('.ls-nav-btn.primary').click();
@@ -105,7 +105,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   assert.deepEqual(await p.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [true, true, false], '完成 2 房解鎖狼與霧');
 
   // --- pro-03 地圖室 ---
-  await p.evaluate(() => openRoom('pro-03'));
+  await p.evaluate(() => openLesson('pro-03'));
   await p.locator('.ls-dns-btn').click();
   assert.match(await p.locator('.ls-dns-env').textContent(), /203\.0\.113\.10/);
   await p.locator('.ls-nav-btn.primary').click();
@@ -124,7 +124,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   await p.locator('.ls-nav-btn.primary').click();
 
   // --- pro-04 分揀室 ---
-  await p.evaluate(() => openRoom('pro-04'));
+  await p.evaluate(() => openLesson('pro-04'));
   const gCards = p.locator('.ls-guide-card');
   for (let i = 0; i < 4; i++) await gCards.nth(i).click();
   await p.locator('.ls-nav-btn.primary').click();
@@ -144,7 +144,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   await p.locator('.ls-nav-btn.primary').click();
 
   // --- pro-05 回信室 ---
-  await p.evaluate(() => openRoom('pro-05'));
+  await p.evaluate(() => openLesson('pro-05'));
   // F4: 驗證暖身切換鈕真的有視覺差異
   const renOpacityBefore = await p.locator('.ls-html-compare .ls-parchment-pane').evaluate(el => getComputedStyle(el).opacity);
   await p.getByRole('button', { name: '瀏覽器渲染畫面' }).click();
@@ -386,7 +386,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
   await saveShot(p, 'corridor-buff-and-hp.png');
 
   // M4: 首次完成房間選擇「進戰鬥獎勵」仍須啟動 20s 知識光環
-  await p.evaluate(() => openRoom('pro-02'));
+  await p.evaluate(() => openLesson('pro-02'));
   await p.locator('.ls-quick-sub').click();
   await p.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.knowledgeBuffUntil > battleScene.time.now);
   assert.equal(await p.evaluate(() => battleScene.knowledgeAura.visible), true, '進戰鬥獎勵時仍應啟動金色知識光環');
@@ -428,7 +428,7 @@ test('v48 F1 回饋條與自動提示在 1280×720、1366×650、844×390 答錯
     const hintVis = await visRatio(p, '.ls-hint-out');
     assert.ok(fbVis >= 0.85, `${w}×${h} pro-01 回饋條可見比例應 ≥0.85，實得 ${fbVis.toFixed(2)}`);
     assert.ok(hintVis >= 0.85, `${w}×${h} pro-01 自動提示可見比例應 ≥0.85，實得 ${hintVis.toFixed(2)}`);
-    await p.evaluate(() => openRoom('pro-03'));
+    await p.evaluate(() => openLesson('pro-03'));
     await p.locator('[data-step="1"]').click();
     await p.locator('[data-brush="protocol"]').click();
     await p.locator('[data-part-key="host"]').first().click();

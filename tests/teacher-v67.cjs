@@ -123,7 +123,7 @@ test('v67 學生自己闖關：不能跳關、中途離開進度還在、完成�
   await tap(page, '.ls-battle-btn'); /* 最後一間改按「點亮並挑戰獎勵戰」 */
   await page.waitForFunction(() => battleScene?.mode === 'battle');
   assert.deepEqual(await page.evaluate(() => [S.lit.length, roomUnlock('boss').open, localStorage.getItem('yuexia-student-v1'), S.exp]), [5, true, null, {}]);
-  await page.evaluate(() => { finishBonus(); openRoom('pro-02'); });
+  await page.evaluate(() => { finishBonus(); openLesson('pro-02'); });
   await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '✓ 完成・回長廊'); assert.equal(await page.textContent('.ls-battle-btn'), '獎勵戰');
   await next(page); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [5, 5], '再過一次不會重複領碎片');
 });

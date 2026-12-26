@@ -53,7 +53,8 @@ test('v71 只開放打勾的關：門、地圖、推薦下一站一致；老師�
   assert.deepEqual(await states(page), [true, true, false, false, false], '城門已點亮，老師關掉也不再鎖');
   assert.deepEqual(await page.evaluate(() => [$('courseMsg').textContent, $('tutorialMsg').textContent].filter(s => s.includes('🔒'))), [], '開放後不留著舊的鎖住提示');
   assert.match(await page.locator('#map .room').nth(1).textContent(), /推薦下一站/);
-  await page.locator('#map .room').nth(1).click(); assert.equal(await page.locator('#view-room').isVisible(), true);
+  await page.locator('#map .room').nth(1).click(); await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
+  await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest); await page.evaluate(() => openLesson('pro-02')); assert.equal(await page.locator('#view-room').isVisible(), true);
   page.body = sheet(row('112', [])); await page.evaluate(() => Gates.refresh(0));
   await page.evaluate(() => finishRoom(false)); assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
   assert.deepEqual([...new Set(page.asked.map(a => a[0] + a[2]))], ['GET']); assert.ok(page.asked.every(a => !/112|203|builder/.test(a[1])), '讀取時不送出班級或學生資料');

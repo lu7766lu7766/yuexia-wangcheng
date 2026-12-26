@@ -1154,7 +1154,7 @@ const roomReady=new Map(); /* 學生中途離開房間再回來，已完成的�
 function roomProgress(id){const key=S.cls+"/"+id;if(!roomReady.has(key))roomReady.set(key,new Set());return roomReady.get(key)}
 function roomModeSet(mode){
  roomLessonMode=mode==="student"?"student":"teacher";
- if(currentRoom&&!$("view-room").classList.contains("hidden"))openRoom(currentRoom.id);
+ if(currentRoom&&!$("view-room").classList.contains("hidden"))openLesson(currentRoom.id);
 }
 function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}Gates.enter("boss");
  leaveBossArena();

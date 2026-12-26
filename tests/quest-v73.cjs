@@ -442,3 +442,13 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await checkBox(page, 'fill-step', { touch, minBtnH: 46, sel: '.q-fill-step-opts button' });
   });
 }
+
+test('v73 老師在教材頁切換「教師帶領／學生自己闖關」留在教材頁，不會跳出選關視窗', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const r = await page.evaluate(() => {
+    Teacher.enter(); openLesson('pro-03'); const out = [];
+    for (const m of ['student', 'teacher']) { roomModeSet(m); out.push([$('roomPanel').classList.contains('hidden'), $('view-room').classList.contains('hidden'), currentRoom.id, battleScene.quest || null]); }
+    return out;
+  });
+  assert.deepEqual(r, [[true, false, 'pro-03', null], [true, false, 'pro-03', null]]);
+});
