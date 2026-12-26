@@ -383,8 +383,8 @@ class ZoneRoom{
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
       const im=s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
       im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
-      const over=im.displayWidth-1170,scroll=d.width-1170;
-      if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
+      const [padL,padR]=s.pad,over=im.displayWidth-1170,scroll=d.width+padL+padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
+      if(scroll>0){const f=over/scroll;im.setScrollFactor(f,0);im.x=-padL*f}else im.x=-over/2;
     }
     for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
   }

@@ -3672,10 +3672,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 有缺口的地面切成幾段：長廊的斷橋、城門分區房間的缺口 */
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
+    /* 手機的搖桿和按鍵蓋住兩側：分區房間讓鏡頭能多往左右帶，走到門口、鑰匙台時露在按鍵外面 */
+    this.pad=zroom&&!isDesktop()?[200,250]:[0,0];const [padL,padR]=this.pad;
     /* 地面 tileset：頂邊對齊 GROUND_Y，角色腳底站進場景 */
     if (this.textures.exists("raw-floor")) {
       /* v23 地板在斷橋缺口處斷開 */
-      spans.forEach(([x1,x2])=>{
+      spans.forEach(([from,to])=>{
+        const x1=from===0?-padL:from,x2=to===this.worldW?to+padR:to;
         const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
         ft.tileScaleX=0.21;ft.tileScaleY=0.21;ft.setAlpha(1)});
     }
@@ -3848,7 +3851,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateDoorPrompt();
     this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
-    this.cameras.main.setBounds(0, 0, this.worldW, 540);
+    this.cameras.main.setBounds(-this.pad[0], 0, this.worldW+this.pad[0]+this.pad[1], 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
        roundPixels=false：整數吸附會在減速段讓背景一格一格跳、與人物亞像素位移互相抖動 */
     this.cameras.main.startFollow(this.hero, false, 0.08, 0.08);

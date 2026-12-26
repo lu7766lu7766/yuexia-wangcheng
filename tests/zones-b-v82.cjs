@@ -3,9 +3,9 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), f
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
-async function open(t, { job = 'builder', mobs = false } = {}) {
+async function open(t, { job = 'builder', mobs = false, phone = null } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({ viewport: phone ? { width: phone[0], height: phone[1] } : { width: 1280, height: 720 }, hasTouch: !!phone, isMobile: !!phone, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
@@ -566,4 +566,25 @@ test('水道箱子：推完連按上、推到一半歸位、切頁、掉幀，�
     await go(page, room);
     assert.equal(await agree(page, slots, room + ' 重進'), 0);
   }
+});
+
+/* 手機的搖桿和按鍵蓋住兩側：走到門口、鑰匙台、機關前面時，它要露在按鍵外面 */
+for (const [w, h] of [[667, 375], [844, 390]]) test('手機 ' + w + '×' + h + '：B 批九區走到每樣東西前面，都不被左右按鍵蓋住', { timeout: 240000 }, async t => {
+  const page = await open(t, { phone: [w, h] });
+  const bad = [];
+  for (const room of ['tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3']) {
+    await go(page, room);
+    bad.push(...await run(page, room => {
+      const c = battleScene.game.canvas.getBoundingClientRect(), k = c.width / 1170; /* 畫布左右壓扁鋪滿，要用橫向比例換算 */
+      const right = Math.min(...['tDash', 'tMagic', 'tJump', 'tAtk'].map(i => document.getElementById(i).getBoundingClientRect().left)) / k, out = [];
+      for (const d of T.q().data.things) {
+        if (d.x === undefined || !T.o(d.id)?.use) continue;
+        T.q().phase = 'explore'; T.put(Math.min(Math.max(d.x, 36), 1134)); T.step(90);
+        const x = d.x - battleScene.cameras.main.scrollX;
+        if (x + 45 > right || x - 45 < 135 / k) out.push(room + '/' + d.id + ' 畫面 x=' + Math.round(x));
+      }
+      return out;
+    }, room));
+  }
+  assert.deepEqual(bad, []);
 });
