@@ -21,7 +21,7 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(j); startGame(); }, job);
+  await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(j); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => openRoom('pro-02'));
   await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -117,7 +117,7 @@ test('pro-02 完整流程：看四樣→兩頁答錯不扣血且只重出該頁�
   assert.match(got.text, /請求/); assert.match(got.text, /回應/); assert.equal(got.waves, 0);
 });
 
-test('pro-02 三招站著不動會中、照躲法不會中；倒下／平靜模式／離場清乾淨投射物', { timeout: 90000 }, async t => {
+test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清乾淨投射物', { timeout: 90000 }, async t => {
   const page = await open(t);
   await lookAll(page);
   const res = await page.evaluate(() => {
@@ -155,13 +155,12 @@ test('pro-02 三招站著不動會中、照躲法不會中；倒下／平靜模�
       if (q.act?.name === 'pounce' && q.act.stage === 'wind' && q.act.t > 200) BattleInput.axisX = -q.act.slideDir;
       else BattleInput.axisX = 0;
     });
-    /* 投射物殘留清除：平靜模式與 onDown */
+    /* 投射物殘留清除：onDown */
     q.waves.push({ move: 'letters', x: 1600, d: -1, v: 440, high: 44, dmg: 15 });
-    toggleCalm(); const calmWaves = q.waves.length;
-    toggleCalm(); q.phase = 'fight';
+    q.phase = 'fight';
     q.waves.push({ move: 'letters', x: 1600, d: -1, v: 440, high: 44, dmg: 15 });
     q.onDown(); const downWaves = q.waves.length;
-    return { out, calmWaves, downWaves };
+    return { out, downWaves };
   });
   assert.ok(res.out.lettersStand > 0, '連環飛信站著不動會中');
   assert.equal(res.out.lettersJump, 0, '連環飛信跳過不會中');
@@ -169,7 +168,7 @@ test('pro-02 三招站著不動會中、照躲法不會中；倒下／平靜模�
   assert.equal(res.out.rainDodge, 0, '信雨站空隙不會中');
   assert.ok(res.out.pounceStand > 0, '撲搶站著不動會中');
   assert.equal(res.out.pounceDodge, 0, '撲搶閃開不會中');
-  assert.deepEqual([res.calmWaves, res.downWaves], [0, 0]);
+  assert.equal(res.downWaves, 0);
 });
 
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {

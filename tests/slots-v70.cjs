@@ -36,7 +36,7 @@ async function open(t, { w = 1280, h = 720, touch = false, seed = {} } = {}) {
 }
 const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 async function play(page, job = 'builder', cls = '112') {
-  await page.evaluate(async ([job, cls]) => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob(job); pickGender('男版'); $('cls').value = cls; startGame(); }, [job, cls]);
+  await page.evaluate(async ([job, cls]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickGender('男版'); $('cls').value = cls; startGame(); }, [job, cls]);
   await ready(page);
 }
 const slots = page => page.evaluate(() => readSlots().map(s => s && [s.job, s.cls, s.lit, s.lv]));
@@ -117,7 +117,7 @@ test('v70 舊版的自動存檔搬進第一格，只搬一次；空的舊檔直�
   await page.click('#btnLoad'); assert.match(await page.locator('#slotList .slot').first().textContent(), /203 班.*之前的自動存檔/); await page.keyboard.press('Escape');
   assert.equal(await page.locator('#slotPanel').isVisible(), false);
   await page.click('#btnLoad'); await page.locator('#slotList .slot').first().click(); await ready(page);
-  assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit.length, S.loot.wear.outfit]), ['mechanic', '203', 2, 'o4']);
+  assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit.length, S.loot.wear.outfit]), ['mechanic', '203', 2, 'o0'], '測試期借穿、其實還沒取得的斗篷換回起始外衣');
   const empty = await open(t, { seed: { wangcheng: JSON.stringify({ job: 'builder', cls: '112', lit: [], classes: { 112: { lit: [], exp: {} } } }) } });
   assert.deepEqual(await stored(empty), [null, null]);
 });

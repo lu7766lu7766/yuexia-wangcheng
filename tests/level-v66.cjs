@@ -29,7 +29,7 @@ async function open(t, job = 'builder', lv = 1, gender = '男版') {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, lv, gender]) => {
     await showSelect();
-    S.tutorialDone = true; S.calmMode = true; S.hero.lv = lv;
+    S.tutorialDone = true; FOES.off = true; S.hero.lv = lv;
     pickJob(job); pickGender(gender); startGame();
   }, [job, lv, gender]);
   await ready(page);
@@ -47,7 +47,7 @@ async function ready(page) {
     const wipe = () => { for (const m of s.mobs.getChildren().slice()) { m.getData('shadow')?.destroy(); for (const k of ['hpBg', 'hpFill', 'warnTxt']) m.getData(k)?.destroy(); m.destroy(); } s.respawns = []; };
     /* 清場後只放一隻，主角站在 1000（離門 200） */
     const arena = (kind, gap, elite = true) => {
-      S.calmMode = false; s.applyCalm(); wipe();
+      FOES.off = false; s.syncFoes(); wipe();
       s.clearClassActions(); s.clearAttacks();
       s.hero.setPosition(1000, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.dead = false;
       for (let i = 0; i < 30; i++) step();
@@ -228,19 +228,18 @@ test('v66 菁英互動：輕擊打不斷、重擊與魔法打斷；重甲推不�
   assert.deepEqual(r.reward, [1, 36, false]);
 });
 
-test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲、追太遠會回去、暫停回來不會瞬間出手；平靜、倒下、重開都清乾淨', { timeout: 120000 }, async t => {
+test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲、追太遠會回去、暫停回來不會瞬間出手；倒下、重開都清乾淨', { timeout: 120000 }, async t => {
   const page = await open(t, 'builder', 1);
   const r = await page.evaluate(() => {
     const { s, run, step, arena, windup, wipe } = ws, out = {}, rnd = Math.random;
-    S.calmMode = false; s.applyCalm();
-    const count = lv => { S.hero.lv = lv; s.applyGear(); wipe(); s.spawnCorridorMobs(); return s.eliteAlive(); };
+    FOES.off = false; s.syncFoes();
+    const count = lv => { S.hero.lv = lv; s.applyGear(); wipe(); eliteAgainAt = 0; s.spawnCorridorMobs(); return s.eliteAlive(); };
     Math.random = () => 0; out.count = [count(1), count(3), count(20)];
     s.respawns = [{ kind: 'imp', home: 2600, at: 0 }, { kind: 'skeleton', home: 2700, at: 0 }]; step(); out.respawn = [s.eliteAlive(), s.mobs.getLength()]; Math.random = rnd;
     S.hero.lv = 6; s.applyGear();
     { const m = arena('imp', 220); s.hero.setPosition(1200, GROUND_Y); s.syncHeroBody(); m.setPosition(1420, m.y); m.setData('home', 1420); m.elite.wait = 0; run(60); out.door = !!m.elite.act; }
     { const m = arena('imp', 200); m.elite.wait = 1e9; m.setData('home', 1550); m.x = 1200; run(3); out.back = m.elite.back && m.body.velocity.x > 0; run(200); out.home = !m.elite.back && Math.abs(m.x - 1550) < 150; }
     { const m = arena('imp', 230); windup(m); run(3); const hp = s.hp; ws.s.time.now += 5000; step(); out.pause = [m.elite.act?.stage, s.hp === hp]; }
-    { const m = arena('grimoire', 260); windup(m); while (!s.eliteBolts().length) step(); S.calmMode = true; s.applyCalm(); out.calm = [!!m.elite.act, s.eliteBolts().length, m.elite.glow.visible, m.elite.label.visible, m.elite.ring.visible, s.eliteDrawn]; S.calmMode = false; s.applyCalm(); step(); out.wake = m.elite.glow.visible; }
     { const m = arena('imp', 230); windup(m); run(4); s.invulnUntil = 0; s.hp = 1; s.hurtHero(99, 1200); const x = m.x; out.die = [s.dead, !!m.elite.act, s.eliteDrawn]; run(30); out.still = Math.abs(m.x - x) < 5; run(100); out.revive = !s.dead; }
     { const m = arena('grimoire', 260); windup(m); while (!s.eliteBolts().length) step(); s.invulnUntil = 0; s.hp = 1; s.hurtHero(99, 1200); out.bolts = s.eliteBolts().length; run(130); }
     { const m = arena('imp', 230); windup(m); run(6); s.physics.world.pause(); const age = m.elite.act.age; step(); step(); out.freeze = [m.elite.act.age === age, s.eliteDrawn]; s.physics.world.resume(); }
@@ -251,7 +250,6 @@ test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲�
   assert.deepEqual(r.count, [0, 1, 1]); assert.deepEqual(r.respawn, [1, 7]);
   assert.equal(r.door, false); assert.ok(r.back); assert.ok(r.home);
   assert.deepEqual(r.pause, ['wind', true]);
-  assert.deepEqual(r.calm, [false, 0, false, false, false, false]); assert.ok(r.wake);
   assert.deepEqual(r.die, [true, false, false]); assert.ok(r.still); assert.ok(r.revive);
   assert.deepEqual(r.parts, [false, false, false]);
   assert.equal(r.bolts, 0, '倒下時飛行中的咒彈一起收掉'); assert.deepEqual(r.freeze, [true, true], '停格中紅光留著'); assert.deepEqual(r.iced, ['wind', true], '冰凍時驚嘆號和紅光一起');

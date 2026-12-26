@@ -2443,15 +2443,15 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
 .gear-none{width:20px;height:20px;border:1.5px dashed #8a93c8;border-radius:50%}
 .gear-tab sup{margin-left:2px;padding:0 5px;border-radius:8px;background:#c22a3f;color:#fff;font-size:11px}
 #equip .gear-tab.on{border-color:#ffd97a!important;color:#ffe9a8;box-shadow:0 0 0 1px #ffd97a,inset 0 0 14px rgba(255,205,96,.22)}
-.gear-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gear-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;grid-auto-rows:max-content;align-content:start;max-height:var(--gear-list,300px);overflow-y:auto;overscroll-behavior:contain;padding:2px 4px 2px 2px;margin:-2px -4px -2px -2px;scrollbar-width:thin;scrollbar-color:#c9a227 rgba(6,8,28,.5);touch-action:pan-y}
+.gear-foot b{color:#ffe28a}
+#equip .gear-foot .gear-forge{display:inline-block;margin:0 10px;min-height:34px;padding:2px 14px;font-size:14px;letter-spacing:0;vertical-align:middle}
 #equip .r0{--rare:#cfd6ee}#equip .r1{--rare:#7cc8ff}#equip .r2{--rare:#d7a2ff}#equip .r3{--rare:#ffb84d}
 #equip .gear-card{position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:1px 8px;align-items:center;margin:0;padding:7px 8px;min-width:0;min-height:0;text-align:left;letter-spacing:0;white-space:normal;
  border:1.5px solid color-mix(in srgb,var(--rare) 45%,transparent)!important;border-radius:8px;background:radial-gradient(circle at 16% 40%,color-mix(in srgb,var(--rare) 26%,transparent),rgba(10,13,42,.94) 60%)!important}
 .gear-card img{grid-row:1/3;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 3px 5px #000)}
 .gear-card b{align-self:end;font-size:16px;line-height:1.25;color:var(--rare)}
 .gear-card em{align-self:start;font-style:normal;font-size:13px;line-height:1.3;color:#d5d9f2;font-weight:500}
-.gear-card.lack img{filter:brightness(.32) saturate(.3)}
-.gear-card.lack b,.gear-card.lack em{color:#a9afd0}
 .gear-tag{position:absolute;top:3px;left:4px;padding:0 6px;border-radius:7px;font-style:normal;font-size:11.5px;line-height:16px;font-weight:800;color:#c3c8e6;background:rgba(6,8,28,.85)}
 .gear-card.on .gear-tag{color:#0c2415;background:#8ff0a4}
 .gear-tag.new{color:#fff;background:#c22a3f}
@@ -2514,8 +2514,11 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  .gear-stats div{font-size:15px;line-height:1.65}.gear-relic{padding:14px}.gear-relic img{width:56px;height:64px}.gear-relic b{font-size:17px}.gear-relic em{font-size:14.5px}
  .gear-foot{font-size:14px}
 }
-/* 觸控裝置不顯示全螢幕鍵，剛好 8 顆；電腦 9 顆，最後一顆補滿整列 */
-@media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}}
+/* 「回主選單」補滿最後一列的空格；有沒有「換職業」會差一顆 */
+@media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:auto}}
+@media(pointer:fine) and (max-height:520px){.menu-grid button:last-child{grid-column:span 2}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:span 3}}
+@media(pointer:coarse){.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:1/-1}}
+@media(pointer:coarse) and (max-height:520px){.menu-grid:not(:has(#menuJob[hidden])) button:last-child{grid-column:span 3}}
 /* 提示條讓開右上角圖示鍵 */
 @media(max-height:520px) and (orientation:landscape){
  /* 夾在左上血條與右上圖示鍵之間，往下長也不會壓到門名 */
@@ -2936,10 +2939,9 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .job-tag.best{margin-left:4px;color:#0c2415;background:#8ff0a4}
 .job-best{font-size:16px;font-weight:700;color:#cfd6ee}.job-best.r1{color:#7cc8ff}.job-best.r2{color:#d7a2ff}.job-best.r3{color:#ffb84d}
 .job-best small{display:block;font-size:13px;font-weight:500;color:#c3c9ea}
-.job-arms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.job-arms{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
 .job-arms img{width:100%;min-width:0;overflow:hidden;font-size:9px;aspect-ratio:1;object-fit:contain;border-radius:6px;background:#1a2050;border:1px solid #cfd6ee66}
 .job-arms .r1{border-color:#5ab4ff}.job-arms .r2{border-color:#b66bff}.job-arms .r3{border-color:#ffa62e}
-.job-arms .lack{filter:brightness(.34) saturate(.3)}
 .job-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;font-size:14px;color:#c3c9ea}
 .job-stats span{display:flex;justify-content:space-between}.job-stats b{color:#fff}
 .job-foot{display:flex;gap:10px;align-items:center;margin-top:10px}
@@ -2960,3 +2962,8 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  .job-stats{font-size:12.5px;gap:0 10px}.job-foot{margin-top:5px}
  #jobPanel .job-foot button{min-height:44px;font-size:15px}#jobPanel .job-note{margin:3px 0 0;font-size:12px}
 }
+
+/* v78 裝備清單不設上限：卡片區自己捲動，說明與按鈕固定在下面 */
+@media(min-height:600px) and (min-width:1000px){.gear-cards{--gear-list:min(352px,45dvh)}}
+@media(max-height:520px) and (orientation:landscape){.gear-cards{--gear-list:calc(100dvh - 238px)}
+ #equip .gear-foot .gear-forge{min-height:32px;font-size:12.5px;padding:0 10px;margin:0 6px}}

@@ -235,7 +235,7 @@ function createMockAudioEnv(options = {}) {
 
   ["scr-title", "scr-select", "scr-game", "scr-main", "scr-student", "topbar",
    "loadingOverlay", "loadRetry", "loadFill", "loadText", "btnContinue", "btnMute",
-   "btnCalm", "btnCalmSelect", "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
+   "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
    "equip", "view-map", "view-room", "view-boss", "view-tools", "map", "clues", "expLog",
    "relicPanel", "charTitle", "hud", "gameHud", "bossFace", "bossWrap", "bossHpBar",
    "bossHpText", "bossMsg", "csvFile", "joyZone", "joyBase", "joyKnob", "tJump", "tAtk",
@@ -707,7 +707,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
         return ok;
       };
       S.started = true;
-      S.calmMode = true;
+      FOES.off = true;
       S.tutorialDone = true;
       S.lit = ["pro-01", "pro-02", "pro-03", "pro-04", "pro-05"];
       enterExplore(true);

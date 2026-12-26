@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const SHOT_DIR = process.env.SHOT_DIR || '';
 
-async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = 'builder' } = {}) {
+async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
@@ -21,7 +21,7 @@ async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = '
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async ([calm, job]) => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.calmMode = calm; pickJob(job); startGame(); }, [calm, job]);
+  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => openRoom('pro-05'));
   await inQuest(page);
@@ -216,7 +216,6 @@ test('pro-05 三招：站著不動會中、照正確躲法不中；浮台也躲�
       runeDodge: runMove('rogueRune', (s, q) => { if (q.act?.safeX !== undefined && Math.abs(s.hero.x - q.act.safeX) > 20) BattleInput.axisX = Math.sign(q.act.safeX - s.hero.x); })
     };
     q.waves = [{ move: 'inkWave', x: 1600, d: -1, v: 300 }]; q.onDown(); out.afterDown = q.waves.length;
-    q.waves = [{ move: 'inkWave', x: 1600, d: -1, v: 300 }]; S.calmMode = true; q.applyCalm(); out.afterCalm = q.waves.length; S.calmMode = false;
     q.waves = [{ move: 'inkWave', x: 1600, d: -1, v: 300 }]; q.unlock(); out.afterUnlock = q.waves.length;
     return out;
   });
@@ -227,7 +226,7 @@ test('pro-05 三招：站著不動會中、照正確躲法不中；浮台也躲�
   assert.ok(res.runeStand.took > 0, '失控符文站著必中');
   assert.ok(res.runePlatform.took > 0, '失控符文在浮台上也算危險');
   assert.equal(res.runeDodge.took, 0, '失控符文走進光圈不中');
-  assert.deepEqual([res.afterDown, res.afterCalm, res.afterUnlock], [0, 0, 0]);
+  assert.deepEqual([res.afterDown, res.afterUnlock], [0, 0]);
 });
 
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {

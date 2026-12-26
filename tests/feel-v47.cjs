@@ -24,7 +24,7 @@ async function game(t, mobile = false) {
     return route.fulfill({path: original && fs.existsSync(original) ? original : path.join(__dirname, '..', name)});
   });
   await p.goto('http://localhost/');
-  await p.evaluate(() => { S.calmMode=true; S.tutorialDone=true; startGame(); });
+  await p.evaluate(() => { FOES.off=true; S.tutorialDone=true; startGame(); });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
   await p.evaluate(() => {
     phaserGame.loop.sleep();

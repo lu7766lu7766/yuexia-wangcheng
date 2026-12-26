@@ -24,7 +24,7 @@ function renderJobPanel(){
   return `<button type="button" class="job-card${k.job===jobPick?" pick":""}" data-job="${k.job}" aria-pressed="${k.job===jobPick}" onclick="pickSwap('${k.job}')">
    <span class="job-top"><img src="assets/hd14/portrait-${k.job}-${jobGender==="男版"?"m":"f"}.webp${assetVersion}" alt=""><span><b>${j.name}</b>${now?`<i class="job-tag">目前</i>`:""}${top===k.job?`<i class="job-tag best">武器最好</i>`:""}<small>${j.role}</small></span></span>
    <span class="job-best r${k.use.rare}">拿「${k.use.name}」<small>武器 ${k.own.length}/${k.all.length}・最好的是${r.name}</small></span>
-   <span class="job-arms">${k.all.map(g=>`<img class="${gearOwned(g)?"r"+g.rare:"lack"}" src="${gearIcon(g)}" alt="${g.name}${gearOwned(g)?"":"（未取得）"}" title="${g.name}${gearOwned(g)?"":"（未取得）"}">`).join("")}</span>
+   <span class="job-arms">${k.own.map(g=>`<img class="r${g.rare}" src="${gearIcon(g)}" alt="${g.name}" title="${g.name}">`).join("")}</span>
    <span class="job-stats">${k.stats.filter(([n])=>show.includes(n)).map(([n,v])=>`<span>${n}<b>${v}</b></span>`).join("")}</span></button>`}).join("");
  const go=$("jobGo"),same=jobPick===S.job&&jobGender===S.gender;
  go.disabled=jobPick===S.job;go.textContent=same||jobPick===S.job?"點一個別的職業":"換成"+JOBS[jobPick].name+"（"+jobGender.slice(0,1)+"）";

@@ -21,7 +21,7 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(j); startGame(); }, job);
+  await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(j); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => openRoom('pro-03'));
   await page.waitForFunction(() => battleScene?.quest?.id === 'pro-03' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -144,7 +144,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
   });
 }
 
-test('pro-03 三招站著不動會中、照躲法不會中；平靜模式與倒下清乾淨投射物', { timeout: 90000 }, async t => {
+test('pro-03 三招站著不動會中、照躲法不會中；倒下清乾淨投射物', { timeout: 90000 }, async t => {
   const page = await open(t);
   await lookAll(page);
   const res = await page.evaluate(() => {
@@ -184,11 +184,10 @@ test('pro-03 三招站著不動會中、照躲法不會中；平靜模式與倒�
       }
     });
     q.waves.push({ move: 'pageBoomerang', x0: 1700, x: 1500, endX: 1200, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
-    toggleCalm(); const calmWaves = q.waves.length;
-    toggleCalm(); q.phase = 'fight';
+    q.phase = 'fight';
     q.waves.push({ move: 'pageBoomerang', x0: 1700, x: 1500, endX: 1200, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
     q.onDown(); const downWaves = q.waves.length;
-    return { out, calmWaves, downWaves };
+    return { out, downWaves };
   });
   assert.ok(res.out.inkStand > 0, '墨柱站著不動會中');
   assert.equal(res.out.inkDodge, 0, '墨柱站空隙不會中');
@@ -196,7 +195,7 @@ test('pro-03 三招站著不動會中、照躲法不會中；平靜模式與倒�
   assert.equal(res.out.boomJump, 0, '迴旋書頁跳兩次不會中');
   assert.ok(res.out.rushStand > 0, '翻頁衝站著不動會中');
   assert.equal(res.out.rushJump, 0, '翻頁衝跳過不會中');
-  assert.deepEqual([res.calmWaves, res.downWaves], [0, 0]);
+  assert.equal(res.downWaves, 0);
 });
 
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {

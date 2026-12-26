@@ -74,13 +74,13 @@ const LEVEL_SCENE={
   },
   /* 擊倒小怪：經驗與等級帶來的回復 */
   killReward(m){
-    const lv=heroLv(),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0),mana=m.elite&&lv>=10?15:0;
+    const lv=heroLv(),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0)+this.gear.killHp,mana=(m.elite&&lv>=10?15:0)+this.gear.killMp;
     if(!this.dead){
       if(heal)this.hp=Math.min(this.maxhp,this.hp+heal);
       if(mana)this.addMana(mana);
-      if(mana)this.gearText("+"+heal+" HP　+"+mana+" MP","#8ff0a4");
+      if(mana||this.gear.killHp)this.gearText([heal&&"+"+heal+" HP",mana&&"+"+mana+" MP"].filter(Boolean).join("　"),"#8ff0a4");
     }
-    this.earnXp(mobXp(m.getData("kind"),lv,!!m.elite),m.x,m.y-124);
+    this.earnXp(Math.round(mobXp(m.getData("kind"),lv,!!m.elite)*(1+this.gear.xp)),m.x,m.y-124);
   },
   earnXp(n,x,y){
     if(trialHeroLv()||S.hero.lv>=HERO_LEVEL.max)return;
@@ -108,7 +108,7 @@ const LEVEL_SCENE={
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
     m.setData({hp:st.hp,maxhp:st.hp});
     m.once("destroy",()=>this.dropEliteLook(m));
-    this.lookElite(m,S.calmMode);
+    this.lookElite(m,FOES.off);
     return e},
   dropEliteLook(m){const e=m.elite;if(!e?.glow)return;e.glow.destroy();e.ring.destroy();e.label.destroy();e.glow=e.ring=e.label=null},
   lookElite(m,hide){
@@ -119,7 +119,7 @@ const LEVEL_SCENE={
     e.glow.setPosition(m.x,m.body.center.y).setAlpha(m.alpha*(.42+.16*beat));
     e.ring.setPosition(m.x,GROUND_Y+3).setAlpha(m.alpha*(.55+.3*beat));
     e.label.setPosition(m.x,m.y-(m.getData("fly")?82:94)).setAlpha(m.alpha)},
-  /* 收招：被打斷、倒下、平靜模式都走這裡 */
+  /* 收招：被打斷、倒下都走這裡 */
   endEliteAct(m,wait){
     const e=m.elite;if(!e?.act)return;
     e.act=null;e.wait=wait??e.wait;m.anims.timeScale=1;m.lean=0;m.setData("telegraphUntil",0);

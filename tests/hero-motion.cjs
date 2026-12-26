@@ -21,7 +21,7 @@ async function open(browser, job, gender, setup, block = []) {
   if (setup) await page.evaluate(setup);
   await page.evaluate(async ({ job, gender }) => {
     await showSelect();
-    S.tutorialDone = true; S.calmMode = false;
+    S.tutorialDone = true; FOES.off = false;
     pickJob(job); pickGender(gender); startGame();
   }, { job, gender });
   await page.waitForFunction(job => battleScene?.cfg.jobKey === job && battleScene.sys.isActive() &&

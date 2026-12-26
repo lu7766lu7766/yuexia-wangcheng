@@ -24,7 +24,7 @@ async function open(t, { noMusic = false, init } = {}) {
 }
 const playing = (page, name) => page.waitForFunction(n => Music.playing === n, name, { timeout: 15000 });
 const enter = (page, mode = 'explore') => page.evaluate(async mode => {
-  await showSelect(); S.tutorialDone = true; S.calmMode = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
+  await showSelect(); S.tutorialDone = true; FOES.off = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
   pickJob('builder'); pickGender('男版'); startGame(); window.wantMode = mode;
 }, mode);
 const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });
@@ -109,6 +109,7 @@ test('v77 過關短句播放中也能關音樂、老師開教材就停；看過�
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.away }); window.away = false; musicSting('lose'); window.away = true; }); await wait(900);
   assert.notEqual(await page.evaluate(() => Music.playing), 'lose'); await page.evaluate(() => { window.away = false; }); await playing(page, 'explore');
   /* 一般換曲：解碼途中切到背景，回來要換到新曲，不能卡在舊曲 */
+  await wait(1500); await playing(page, 'explore'); /* 中止短句後長廊曲會重新接上，等它穩定 */
   await page.evaluate(() => startQuest('pro-01')); await page.evaluate(async () => { while (musicCue().name !== 'search') await new Promise(r => setTimeout(r, 5)); Music.tick(); window.away = true; });
   await wait(1200); assert.equal(await page.evaluate(() => Music.playing), 'explore'); await page.evaluate(() => { window.away = false; }); await playing(page, 'search');
   assert.equal(await page.evaluate(() => made), 1);

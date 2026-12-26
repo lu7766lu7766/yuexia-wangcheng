@@ -28,7 +28,7 @@ async function open(t, {viewport = {width: 844, height: 390}, before} = {}) {
 }
 async function enterGame(p, {tutorial = false} = {}) {
   await p.evaluate(async tutorial => {
-    await showSelect(); pickJob('mechanic'); S.tutorialDone = !tutorial; S.calmMode = !tutorial; startGame();
+    await showSelect(); pickJob('mechanic'); S.tutorialDone = !tutorial; FOES.off = !tutorial; startGame();
     await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down) { clearInterval(t); r(); } }, 50); });
   }, tutorial);
 }
@@ -353,7 +353,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await p.setViewportSize({width: 844, height: 390});
   await p.waitForTimeout(200);
   /* 教學練習只借用狼：同一位置 */
-  await p.evaluate(() => { S.relicOverride = {wolf: null, bat: null, mist: null}; battleScene.tutorial = true; S.calmMode = false; updateSkillUI(); });
+  await p.evaluate(() => { S.relicOverride = {wolf: null, bat: null, mist: null}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
   assert.equal(await p.evaluate(() => battleScene.practicing), true);
   const c = await centerOf(p, '.t-wolf');
   assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '教學借用狼 ' + JSON.stringify([target, c]));
@@ -469,7 +469,7 @@ test('職技與魔法鍵圖示隨職業切換', async t => {
     await p.waitForFunction(() => !enteringExplore, null, {timeout: 5000});
     await p.evaluate(async job => {
       backToTitle();
-      await showSelect(); pickJob(job); pickGender('男版'); S.tutorialDone = true; S.calmMode = true; startGame();
+      await showSelect(); pickJob(job); pickGender('男版'); S.tutorialDone = true; FOES.off = true; startGame();
       await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down && battleScene.cfg.jobKey === job) { clearInterval(t); r(); } }, 50); });
     }, job);
     const got = await p.evaluate(() => ['tDash', 'tMagic'].map(id => {

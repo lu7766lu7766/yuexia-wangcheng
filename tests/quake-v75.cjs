@@ -20,7 +20,7 @@ async function open(t, gender, { block, reduced } = {}) {
     return fs.existsSync(file) && !block?.test(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('builder'); pickGender(g); startGame(); }, gender);
+  await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); pickGender(g); startGame(); }, gender);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady && !enteringExplore);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); let now = s.time.now;

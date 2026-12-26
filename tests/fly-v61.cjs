@@ -19,7 +19,7 @@ async function open(t, job = 'mechanic', opt = {}) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  await page.evaluate(async j => { await showSelect(); S.tutorialDone = true; S.calmMode = true; S.relicOverride = { wolf: true, bat: true, mist: true }; pickJob(j); pickGender('男版'); startGame(); }, job);
+  await page.evaluate(async j => { await showSelect(); S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true }; pickJob(j); pickGender('男版'); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep();

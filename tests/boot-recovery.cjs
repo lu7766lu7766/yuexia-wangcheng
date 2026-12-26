@@ -28,7 +28,7 @@ async function open(t, { stall = () => false, init } = {}) {
       if (on) Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); else delete document.hidden;
       document.dispatchEvent(new Event('visibilitychange'));
     };
-    await showSelect(); S.tutorialDone = true; S.calmMode = false;
+    await showSelect(); S.tutorialDone = true; FOES.off = false;
   });
   state.armed = true;
   return { page, seen };

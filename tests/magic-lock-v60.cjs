@@ -18,7 +18,7 @@ for (const [job, gender] of [['builder', '男版'], ['mechanic', '女版'], ['ap
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
+  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   const r = await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); let now = s.time.now;

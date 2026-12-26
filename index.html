@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=77">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=77">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=77">
-<link rel="stylesheet" href="style.css?v=77">
+<link rel="manifest" href="manifest.webmanifest?v=78">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=78">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=78">
+<link rel="stylesheet" href="style.css?v=78">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -113,7 +113,6 @@ if ("serviceWorker" in navigator) {
    <p>班級 <input id="cls" value="112" size="6"> <span class="teacher-only">座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></span></p>
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
-   <button id="btnCalmSelect" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
@@ -221,7 +220,6 @@ if ("serviceWorker" in navigator) {
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" id="menuJob" onclick="menuGo(()=>{if(Teacher.is()){backToTitle();showSelect()}else openJobPanel()})">換職業</button>
    <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">聲音開</button>
-   <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" onclick="menuGo(backToTitle)">回主選單</button>
   </div>
@@ -422,22 +420,22 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=77"></script>
-<script src="prologue.js?v=77"></script>
-<script src="lesson.js?v=77"></script>
-<script src="gear.js?v=77"></script>
-<script src="level.js?v=77"></script>
-<script src="teacher.js?v=77"></script>
-<script src="slots.js?v=77"></script>
-<script src="gates.js?v=77"></script>
-<script src="quest-rooms.js?v=77"></script>
-<script src="quest-foes.js?v=77"></script>
-<script id="gameScript" src="game.js?v=77"></script>
-<script src="boss.js?v=77"></script>
-<script src="quest.js?v=77"></script>
-<script src="jobs.js?v=77"></script>
-<script src="music.js?v=77"></script>
-<script src="pwa.js?v=77"></script>
+<script src="assets/phaser.min.js?v=78"></script>
+<script src="prologue.js?v=78"></script>
+<script src="lesson.js?v=78"></script>
+<script src="gear.js?v=78"></script>
+<script src="level.js?v=78"></script>
+<script src="teacher.js?v=78"></script>
+<script src="slots.js?v=78"></script>
+<script src="gates.js?v=78"></script>
+<script src="quest-rooms.js?v=78"></script>
+<script src="quest-foes.js?v=78"></script>
+<script id="gameScript" src="game.js?v=78"></script>
+<script src="boss.js?v=78"></script>
+<script src="quest.js?v=78"></script>
+<script src="jobs.js?v=78"></script>
+<script src="music.js?v=78"></script>
+<script src="pwa.js?v=78"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

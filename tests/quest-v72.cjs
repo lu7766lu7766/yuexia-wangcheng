@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 
-async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = 'builder' } = {}) {
+async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
@@ -22,7 +22,7 @@ async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = '
     page.missing.push(url.pathname); return route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async ([calm, job]) => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.calmMode = calm; pickJob(job); startGame(); }, [calm, job]);
+  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => openRoom('pro-01'));
   await inQuest(page);
@@ -105,15 +105,6 @@ test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下�
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(battleScene.quest.maxhp * .55, 1, true); }); assert.ok(await page.evaluate(() => battleScene.heartsGroup.countActive() > 0), '丟補血');
 });
 
-test('v72 平靜模式：考驗可以通過，但不打守衛就不點亮；離開後進度還在，關掉平靜模式直接迎戰', { timeout: 90000 }, async t => {
-  const page = await open(t, { calm: true }); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say'); await next(page);
-  assert.equal(await page.evaluate(() => QuestUi.mode), 'card'); await page.evaluate(() => { QuestUi.lock = 0; document.querySelectorAll('#questUi .q-foot button')[1].click(); });
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, questState('pro-01').pass, questState('pro-01').found.length]), [0, true, 4]);
-  await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await primary(page);
-  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 }); assert.equal(await page.evaluate(() => S.calmMode), false);
-  await page.evaluate(() => toggleCalm()); assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, questState('pro-01').pass, battleScene.worldL]), ['explore', true, 0]);
-});
-
 test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏之前場景裡沒有課本名詞', { timeout: 90000 }, async t => {
   const page = await open(t); const words = /本機|伺服器|網域|協定|瀏覽器|網址|HTTP/i;
   const text = () => page.evaluate(() => $('scr-game').innerText + battleScene.children.list.filter(o => o.type === 'Text' && o.visible).map(o => o.text).join());
@@ -127,19 +118,13 @@ test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏�
   assert.deepEqual(await page.evaluate(() => validQuest({ talk: 1, found: ['clock', 'x', 'clock'], pass: 'y', lose: -3 })['pro-01'].found), ['clock'], '壞資料會整理');
 });
 
-test('v72 開戰前搖中切平靜模式，石像留在底座；倒下後才開平靜模式，「立刻再戰」不會硬開打', { timeout: 90000 }, async t => {
-  const page = await open(t); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say');
-  await page.evaluate(() => { QuestUi.close(); window.perched = [battleScene.boss.x, battleScene.boss.y]; });
-  for (const ms of [150, 650, 1100]) {
-    await page.evaluate(() => battleScene.quest.startFight()); await page.waitForTimeout(ms); await page.evaluate(() => toggleCalm()); await page.waitForTimeout(1700);
-    assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.boss.x === perched[0] && battleScene.boss.y === perched[1], battleScene.boss.body.enable]), ['explore', true, false], ms + ' 毫秒');
-    await page.evaluate(() => toggleCalm());
-  }
-  await page.evaluate(() => battleScene.quest.startFight()); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+test('v72 倒下後可以先回長廊：考驗進度還在，回來直接迎戰守衛', { timeout: 90000 }, async t => {
+  const page = await open(t); await toPass(page); await fight(page);
   await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 });
-  await page.evaluate(() => toggleCalm()); await primary(page);
-  assert.deepEqual(await page.evaluate(() => [QuestUi.mode, S.calmMode, battleScene.quest.phase === 'fight' || battleScene.quest.phase === 'intro']), ['card', true, false]);
-  await primary(page); await page.waitForFunction(() => battleScene.quest.phase === 'fight' && !S.calmMode, null, { timeout: 8000 });
+  await page.evaluate(() => { QuestUi.lock = 0; document.querySelectorAll('#questUi .q-foot button')[1].click(); });
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, questState('pro-01').pass, questState('pro-01').found.length]), [0, true, 4]);
+  await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await next(page);
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
 });
 
 test('v72 在城門裡匯入別的進度：回遊戲從長廊重新開始，不能接著打殘血的守衛', { timeout: 60000 }, async t => {
@@ -162,7 +147,7 @@ for (const lost of [false, true]) test(`v72 ${lost ? '倒下後' : '開戰中'}�
 test('v72 前搖中很快地停手又開戰，不會提早開打', { timeout: 60000 }, async t => {
   const page = await open(t); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say');
   await page.evaluate(() => { QuestUi.close(); battleScene.quest.startFight(); }); await page.waitForTimeout(900);
-  assert.equal(await page.evaluate(async () => { const q = battleScene.quest, t0 = battleScene.time.now; toggleCalm(); toggleCalm(); q.startFight(); while (q.phase === 'intro') await new Promise(r => setTimeout(r, 20)); return q.phase === 'fight' && battleScene.time.now - t0 >= 1450; }), true);
+  assert.equal(await page.evaluate(async () => { const q = battleScene.quest, t0 = battleScene.time.now; q.phase = 'explore'; q.unlock(); q.perch(); q.startFight(); while (q.phase === 'intro') await new Promise(r => setTimeout(r, 20)); return q.phase === 'fight' && battleScene.time.now - t0 >= 1450; }), true);
 });
 
 test('v72 只用鍵盤就能答題', { timeout: 60000 }, async t => {

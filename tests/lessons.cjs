@@ -46,7 +46,7 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
 
 test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自動浮提示一→提示二/三→通關）', { timeout: 120000 }, async t => {
   const p = await openApp(t);
-  await p.evaluate(() => { S.calmMode = true; S.tutorialDone = true; startGame(); });
+  await p.evaluate(() => { FOES.off = true; S.tutorialDone = true; startGame(); });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
 
   // --- pro-01 城門 ---
@@ -179,7 +179,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
 test('v48 三階段互動 Boss（六步排序 -30 → 故障診斷 -30 → HTML 修復 -40）', { timeout: 120000 }, async t => {
   const p = await openApp(t);
   await p.evaluate(() => {
-    S.calmMode = true; S.tutorialDone = true;
+    FOES.off = true; S.tutorialDone = true;
     S.lit = ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'];
     S.boss = 100; S.bossSubmit = null;
     startGame();
@@ -320,7 +320,7 @@ test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 
 test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成與戰鬥獎勵接續 Buff', { timeout: 120000 }, async t => {
   const p = await openApp(t, '', { width: 1280, height: 720 }, false);
   await p.evaluate(() => {
-    S.calmMode = false; S.tutorialDone = true;
+    FOES.off = false; S.tutorialDone = true;
     S.lit = [];
     startGame();
   });
@@ -416,7 +416,7 @@ test('v48 F1 回饋條與自動提示在 1280×720、1366×650、844×390 答錯
   }
   for (const [w, h, mobile] of [[1280, 720, false], [1366, 650, false], [844, 390, true]]) {
     const p = await openApp(t, '', { width: w, height: h }, mobile);
-    await p.evaluate(() => { S.calmMode = true; S.tutorialDone = true; startGame(); });
+    await p.evaluate(() => { FOES.off = true; S.tutorialDone = true; startGame(); });
     await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
     await p.evaluate(() => openLesson('pro-01'));
     await p.locator('[data-step="1"]').click();

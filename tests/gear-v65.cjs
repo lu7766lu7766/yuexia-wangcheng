@@ -22,7 +22,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level, gender]) => {
     await showSelect();
-    S.tutorialDone = true; S.calmMode = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true };
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
@@ -145,7 +145,7 @@ test('v65 每件非武器裝備、每組套裝都有效；套裝要兩件都穿�
   near(r['wb-moon'] / r.w, 1.2, .03); near(r['wb-wind'] / r.w, 1.3, .03); near(r['wb-iron'] / r.w, .9, .03);
   assert.deepEqual([r.r, r.ro4, r['ro4,a-frost']], [400, 200, 160], m);
   near(r.m, 8, .3); near(r['mc-ask'], 12, .4); near(r['mc-ask,o5'], 15, .5);
-  assert.deepEqual([r.max, r.cost, r.luck, r.sets], [[160, 224, 112, 258], [50, 35, 32, '32'], .05, 5], m);
+  assert.deepEqual([r.max, r.cost, r.luck, r.sets], [[160, 224, 112, 258], [50, 35, 32, '32'], .25, 5], m);
   await page.reload(); assert.equal(await page.evaluate(() => S.loot.wear.charm), 'c-gold');
 });
 
@@ -154,7 +154,7 @@ test('v65 十八把武器的特殊效果都會發生，換武器後不留舊效�
   for (const job of ['builder', 'mechanic', 'appraiser']) {
     const page = await open(t, job);
     got[job] = await page.evaluate(() => {
-      const { s, step } = ws, out = {}; s.fxHitstop = () => {}; S.calmMode = false; s.applyCalm(); const wipe = () => { for (const m of s.mobs.getChildren().slice()) { m.getData('shadow').destroy(); m.destroy(); } }; wipe(); s.respawns.length = 0;
+      const { s, step } = ws, out = {}; s.fxHitstop = () => {}; FOES.off = false; s.syncFoes(); const wipe = () => { for (const m of s.mobs.getChildren().slice()) { m.getData('shadow').destroy(); m.destroy(); } }; wipe(); s.respawns.length = 0;
       const D = { builder: 110, mechanic: 110, appraiser: 230 }[S.job];
       const setup = (id, xs = [0, 90]) => { wipe(); wearGear(id, 'weapon'); s.applyGear(); for (let i = 0; i < 50; i++) step(); s.hero.setPosition(1300, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1; s.hp = s.maxhp; s.mana = 50;
         s.spawnMobs(xs.map(x => [1300 + D + x, 'skeleton'])); const ms = s.mobs.getChildren().slice(-xs.length); ms.forEach(m => m.setData({ hp: 1e6, maxhp: 1e6, lockUntil: 1e12 })); s.comboStage = -1; s.invulnUntil = 1e12; step(); return ms; };
@@ -201,53 +201,30 @@ test('v65 十八把武器的特殊效果都會發生，換武器後不留舊效�
   assert.deepEqual(a.skin, ['-w-appraiser-5', true, '', 0], m);
 });
 
-test('v65 打寶：掉率約 22%、連七隻必有、精良以下最多連三件、重複變碎片、掉的多半自己能用；鍛造扣碎片', { timeout: 60000 }, async t => {
-  const page = await open(t);
-  const r = await page.evaluate(() => {
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, st = freshLoot(), out = { n: 0, rare: [0, 0, 0, 0], maxDry: 0, maxFine: 0, mine: 0, weapons: 0, wrong: 0 };
-    let fine = 0, plain = 0; const N = 20000, kinds = ['skeleton', 'grimoire', 'imp', 'gargoyle'];
-    for (let i = 0; i < N; i++) { const kind = kinds[i % 4], g = rollLoot(st, { kind, job: 'builder', rnd }); if (!g) { plain++; out.maxDry = Math.max(out.maxDry, plain); continue; }
-      plain = 0; out.n++; out.rare[g.rare]++; fine = g.rare === 1 ? fine + 1 : 0; out.maxFine = Math.max(out.maxFine, fine); if (g.job) { out.weapons++; if (g.job === 'builder') out.mine++; } if (g.rare < 3 && g.from !== kind) out.wrong++; }
-    out.rate = out.n / N; out.expect = [1, 2, 3].map(k => out.rare[k] / out.n);
-    let hit = 0; const free = freshLoot(); for (let i = 0; i < 20000; i++) { free.dry = 0; if (rollLoot(free, { kind: 'imp', job: 'builder', rnd })) hit++; } out.raw = hit / 20000;
-    let gold = 0; for (let i = 0; i < 20000; i++) { free.dry = 0; if (rollLoot(free, { kind: 'imp', job: 'builder', luck: .05, rnd })) gold++; } out.gold = gold / 20000;
-    let guard = 0; for (let i = 0; i < 4000; i++) if (rollLoot(free, { kind: 'boss', job: 'builder', force: true, min: 2, legend: .35, rnd }).rare < 2) guard++; out.guard = guard;
-    /* 從零開始收集：真的收得齊 */
-    const all = freshLoot(); let kills = 0; while (GEAR.some(g => g.from && !all.own.includes(g.id)) && kills < 5000) { const g = rollLoot(all, { kind: kinds[kills++ % 4], job: 'builder', rnd }); if (g) gainLoot(all, g); } out.kills = kills; out.scraps = all.scraps;
-    const s = freshLoot(), o1 = gearById('o1'); out.gain = [gainLoot(s, o1).scraps, gainLoot(s, o1).scraps, gainLoot(s, gearById('a-frost')).scraps, s.own.length, s.scraps];
-    TRIAL.on = false; S.loot.scraps = 5; openTools('equip'); gearTabSet('outfit'); craftGear('o2'); out.craft = [S.loot.own.includes('o2'), S.loot.scraps]; S.loot.scraps = 6; craftGear('o2'); craftGear('o3'); out.craft.push(S.loot.own.includes('o2'), S.loot.own.includes('o3'), S.loot.scraps); TRIAL.on = true;
-    return out;
-  });
-  const m = JSON.stringify(r);
-  assert.ok(Math.abs(r.raw - .22) < .02 && Math.abs(r.gold - .27) < .02 && r.rate > .22 && r.rate < .34, m); assert.ok(r.maxDry <= 6 && r.maxFine <= 3, m);
-  assert.ok(r.expect[0] > .45 && r.expect[1] > .3 && Math.abs(r.expect[2] - .05) < .015, m); assert.ok((r.mine + r.n - r.weapons) / r.n > .66 && r.guard === 0, m);
-  assert.ok(r.kills < 1500, '收齊需要的擊倒數 ' + m); assert.deepEqual([r.gain, r.craft], [[0, 1, 0, 2, 1], [false, 5, true, false, 0]], m);
-});
-
-test('v65 擊倒掉寶當下就存檔；走近撿到有提示與「新」；不撿也會飛過來；22 秒後在看不見的地方重生；平靜模式與練習不掉', { timeout: 120000 }, async t => {
+test('v65 擊倒掉寶當下就存檔；走近撿到有提示與「新」；不撿也會飛過來；60 秒後在看不見的地方重生；練習不掉', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const { s, step } = ws, out = {}, run = n => { for (let i = 0; i < n; i++) { s.invulnUntil = 1e12; step(); } }; s.fxHitstop = () => {};
-    s.dropLoot(500, 500, { kind: 'imp', force: true }); out.calm = [S.loot.own.length, s.drops.length];
-    S.calmMode = false; s.applyCalm(); S.gearSeen = 66; S.loot.fresh.length = 0; refreshChar(); out.badge = [$('btnEquip').classList.contains('has-new')]; s.hero.setPosition(300, GROUND_Y); s.syncHeroBody();
+    s.tutorial = true; s.dropLoot(500, 500, { kind: 'imp', elite: true }); s.tutorial = false; out.practice = [S.loot.own.length, s.drops.length];
+    FOES.off = false; s.syncFoes(); S.gearSeen = 66; S.loot.fresh.length = 0; refreshChar(); out.badge = [$('btnEquip').classList.contains('has-new')]; s.hero.setPosition(300, GROUND_Y); s.syncHeroBody();
     const real = Math.random; Math.random = () => .01; const mob = s.mobs.getChildren()[0]; mob.setPosition(950, mob.y); s.damageMob(mob, 999, 1, false, 0); Math.random = real;
-    out.saved = JSON.parse(sessionStorage.getItem('wangcheng-live')).loot.own.length; out.drops = s.drops.length; out.kind = GEAR_BY_ID.get(S.loot.own[0]).rare; run(60); out.stay = s.drops.length;
+    out.saved = JSON.parse(sessionStorage.getItem('wangcheng-live')).loot.own.length; out.drops = s.drops.length; out.kind = GEAR_BY_ID.get(S.loot.own[0]).id; run(60); out.stay = s.drops.length;
     s.hero.setPosition(s.drops[0].x - 20, GROUND_Y); s.syncHeroBody(); run(3); out.took = s.drops.length; out.msg = $('tutorialMsg').textContent; out.badge.push($('btnEquip').classList.contains('has-new'));
     openTools('equip'); out.tab = [gearTab, document.querySelectorAll('.gear-tag.new').length, S.loot.fresh.length]; closeTools(); out.badge.push($('btnEquip').classList.contains('has-new'));
     s.spawnDrop(gainLoot(S.loot, gearById('o1')), 1500, GROUND_Y - 90); run(420); out.fly = s.drops.length;
-    out.alive = s.mobs.getChildren().filter(m => !m.getData('dead')).length; s.hero.setPosition(900, GROUND_Y); s.syncHeroBody(); run(22 * 60); out.near = s.respawns.length; s.hero.setPosition(200, GROUND_Y); s.syncHeroBody(); run(5); out.back = [s.respawns.length, s.mobs.getChildren().filter(m => !m.getData('dead')).length];
+    out.alive = s.mobs.getChildren().filter(m => !m.getData('dead')).length; s.hero.setPosition(330, GROUND_Y); s.syncHeroBody(); run(60 * 60 + 30); out.near = s.respawns.length; /* 離 620 但還在畫面裡：不補 */ s.hero.setPosition(2300, GROUND_Y); s.syncHeroBody(); run(150); out.back = [s.respawns.length, s.mobs.getChildren().filter(m => !m.getData('dead')).length];
     /* 斷橋上方掉的寶會落在岸上 */
     s.spawnDrop(gainLoot(S.loot, gearById('o2')), (DEMO.bridgeGap[0] + DEMO.bridgeGap[1]) / 2, 300); const d = s.drops.at(-1); out.gap = d.x < DEMO.bridgeGap[0] || d.x > DEMO.bridgeGap[1];
     return out;
   });
   const m = JSON.stringify(r);
-  assert.deepEqual([r.calm, r.badge, r.saved, r.drops, r.kind, r.stay, r.took, r.fly, r.near, r.gap], [[0, 0], [false, true, false], 1, 1, 3, 1, 0, 0, 1, true], m);
-  assert.match(r.msg, /撿到傳說裝備/); assert.ok(r.tab[2] === 0, m); assert.deepEqual(r.back, [0, r.alive + 1], m);
+  assert.deepEqual([r.practice, r.badge, r.saved, r.drops, r.kind, r.stay, r.took, r.fly, r.near, r.gap], [[0, 0], [false, true, false], 1, 1, 'o1', 1, 0, 0, 1, true], m);
+  assert.match(r.msg, /撿到精良裝備「緋紅戰袍」/); assert.ok(r.tab[2] === 0, m); assert.deepEqual(r.back, [0, r.alive + 1], m);
 });
 
 test('v65 Boss 戰：每階段送沒拿過的稀有武器、封印完成送本職傳說，都有了送碎片；答題時護盾與中毒不動；中毒最多磨到剩 1', { timeout: 90000 }, async t => {
   const page = await open(t, 'mechanic');
-  await page.evaluate(() => { S.calmMode = false; S.lit = ROOMS.map(r => r.id); wearGear('w-mechanic-2', 'weapon'); save(); phaserGame.loop.wake(); startBossBattle(); });
+  await page.evaluate(() => { FOES.off = false; S.lit = ROOMS.map(r => r.id); wearGear('w-mechanic-2', 'weapon'); save(); phaserGame.loop.wake(); startBossBattle(); });
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight?.phase === 'break' && battleScene.kbReady);
   const r = await page.evaluate(() => {
     const s = battleScene, f = s.bossFight, out = {}; phaserGame.loop.sleep(); s.clearHitstop(); s.fxHitstop = () => {}; f.updateAttack = () => {}; let now = s.time.now; const run = n => { for (let i = 0; i < n; i++) { now = Math.max(now, s.time.now) + 1000 / 60; s.invulnUntil = 1e12; phaserGame.step(now, 1000 / 60); } };
@@ -276,7 +253,7 @@ test('v65 正式版（TRIAL.on＝false）：一開始只有基本五件，過關
   const m = JSON.stringify(r);
   assert.deepEqual(r.trial, [true, 3, 1, 26], m); assert.deepEqual(r.on, [['w-builder-3', 'o3', 'b-moon', 'c-lens', 'a-tower'], 224], m); assert.deepEqual([r.off, r.other], [null, 'w-builder-3'], m);
   assert.deepEqual(r.formal, [['o0', 'b0', 'c-ask', 'w-builder-0', 'w-mechanic-0', 'w-appraiser-0'], ['w-builder-0', 'o0', 'b0'], 160, 1], m);
-  assert.equal(r.lack, null, m); assert.match(r.text, /完成「.+」取得/); assert.deepEqual([r.rooms, r.aura, r.end], [12, null, true], m);
+  assert.equal(r.lack, null, m); assert.match(r.text, /還沒有打到這個部位的裝備/); assert.deepEqual([r.rooms, r.aura, r.end], [12, null, true], m);
 });
 
 test('v65 667×375 裝備頁每個部位一屏放得下，字不被切；十二項數值都在', { timeout: 60000 }, async t => {
@@ -291,7 +268,7 @@ test('v65 667×375 裝備頁每個部位一屏放得下，字不被切；十二�
 
 test('v65 換武器時畫面上還有爆光與法球：來回換十八次不當機、貼圖不累積', { timeout: 90000 }, async t => {
   const page = await open(t, 'appraiser');
-  const r = await page.evaluate(() => { const { s, step } = ws; s.fxHitstop = () => {}; S.calmMode = false; s.applyCalm(); const n0 = s.textures.getTextureKeys().length;
+  const r = await page.evaluate(() => { const { s, step } = ws; s.fxHitstop = () => {}; FOES.off = false; s.syncFoes(); const n0 = s.textures.getTextureKeys().length;
     for (let k = 0; k < 18; k++) { wearGear('w-appraiser-' + k % 6, 'weapon'); s.applyGear(); s.hero.setPosition(750, GROUND_Y); s.syncHeroBody(); s.startComboStage(k % 3, 1); for (let i = 0; i < 26; i++) { s.invulnUntil = 1e12; step(); } }
     wearGear('w-appraiser-0', 'weapon'); s.applyGear(); for (let i = 0; i < 60; i++) step(); return [n0, s.textures.getTextureKeys().length]; });
   assert.ok(r[1] <= r[0] + 1, String(r));
@@ -311,8 +288,8 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
   }
   await page.click('#btnMenu'); await page.locator('#pausePanel').getByRole('button', { name: '設定', exact: true }).click(); assert.ok(await shown('#settingsPanel') && await paused());
   await page.keyboard.press('Escape'); assert.ok(!await shown('#settingsPanel') && !await shown('#pausePanel') && !await paused(), 'Esc 先關設定，不會又打開選單');
-  const calm = await page.evaluate(() => S.calmMode); await page.click('#btnMenu'); await page.click('#btnCalm'); await page.click('#btnMute');
-  assert.ok(await shown('#pausePanel') && await paused() && await page.evaluate(() => S.calmMode) !== calm, '切換音效與平靜模式時選單留著、遊戲仍暫停');
+  await page.click('#btnMenu'); await page.click('#btnMute');
+  assert.ok(await shown('#pausePanel') && await paused(), '切換音效時選單留著、遊戲仍暫停');
   await page.keyboard.press('Escape');
   for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => { setMsg('沿長廊往右探索，走到門口點進門按鈕進房間答題。'); openMenu(); });

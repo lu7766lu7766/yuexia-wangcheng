@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const SHOT_DIR = process.env.SHOT_DIR || '';
 const WEB_WORDS = /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|404|403|500|301|200|HTML|標籤|連線|本機|協定|HTTP/i;
 
-async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = 'builder' } = {}) {
+async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
@@ -22,7 +22,7 @@ async function open(t, { w = 1280, h = 720, touch = false, calm = false, job = '
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async ([calm, job]) => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.calmMode = calm; pickJob(job); startGame(); }, [calm, job]);
+  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => openRoom('pro-04'));
   await inQuest(page);
@@ -170,7 +170,7 @@ test('pro-04 鍵盤與觸控都能完成逐封蓋章', { timeout: 60000 }, async
   assert.equal(await page.evaluate(() => questState('pro-04').pass), true);
 });
 
-test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/平靜模式/離場無殘留投射物', { timeout: 90000 }, async t => {
+test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/離場無殘留投射物', { timeout: 90000 }, async t => {
   const page = await open(t);
   await lookAll(page); await ask(page); await answerAll(page, true); await fight(page);
   const res = await page.evaluate(() => {
@@ -203,11 +203,10 @@ test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/平靜
       swordStand: runMove('swordDash', () => {}),
       swordDodge: runMove('swordDash', (s, q) => { if (q.act?.stage === 'act' && q.act.sub === 'raise' && q.act.t >= 260 && s.hero.body.blocked.down) BattleInput.jumpTap = true; })
     };
-    /* 殘留檢查：倒下、平靜模式、離場 */
+    /* 殘留檢查：倒下、離場 */
     q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
     q.onDown(); out.afterDown = q.waves.length;
     q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
-    S.calmMode = true; q.applyCalm(); out.afterCalm = q.waves.length; S.calmMode = false;
     q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
     q.unlock(); out.afterUnlock = q.waves.length;
     return out;
@@ -218,7 +217,7 @@ test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/平靜
   assert.equal(res.boneDodge.took, 0, '飛骨高骨站地、低骨跳起不中');
   assert.ok(res.swordStand.took > 0, '拖劍突進站著必中');
   assert.equal(res.swordDodge.took, 0, '拖劍突進跳起不中');
-  assert.deepEqual([res.afterDown, res.afterCalm, res.afterUnlock], [0, 0, 0]);
+  assert.deepEqual([res.afterDown, res.afterUnlock], [0, 0]);
 });
 
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {

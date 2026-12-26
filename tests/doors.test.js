@@ -26,7 +26,7 @@ async function enterCastle(t, mobile = false) {
   });
   await page.goto('http://localhost/');
   await page.locator('#btnNew').click();
-  await page.locator('#btnCalmSelect').click();
+  await page.evaluate(() => { FOES.off = true; });
   await page.locator('[onclick="startGame()"]').click();
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && !document.body.classList.contains('game-booting'));
   return page;
@@ -42,13 +42,13 @@ const place = (p, x) => p.evaluate(x => {
   battleScene.syncHeroBody();
 }, x);
 
-test('844×390：從城門一路走過第一間房，關平靜後仍能觸控進信使大廳', {timeout: 90000}, async t => {
+test('844×390：從城門一路走過第一間房，練習中仍能觸控進信使大廳', {timeout: 90000}, async t => {
   const p = await enterCastle(t, true);
   const enter = p.locator('#doorEntry');
   assert.equal(await enter.isVisible(), false);
   await p.evaluate(() => { delete QUEST_ROOMS['pro-02']; }); /* v73 這項走教材頁那條路（關卡資料載不到時的退路） */
   assert.ok(await p.evaluate(() => battleScene.hero.x < 350));
-  await p.locator('#btnMenu').tap(); await p.locator('#btnCalm').tap(); await p.locator('#menuResume').tap();
+  await p.locator('#btnMenu').tap(); await p.evaluate(() => { FOES.off = false; battleScene.syncFoes(); }); await p.locator('#menuResume').tap();
   assert.ok(await p.evaluate(() => battleScene.practicing));
 
   const cdp = await p.context().newCDPSession(p);

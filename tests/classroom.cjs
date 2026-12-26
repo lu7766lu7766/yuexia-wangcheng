@@ -294,7 +294,7 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
   });
   assert.deepEqual(ram,[0,8,'人',true]);
   await p.evaluate(() => {
-    toggleCalm();teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
+    teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
   });
   await p.keyboard.press('1');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3780);

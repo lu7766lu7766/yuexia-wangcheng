@@ -28,7 +28,7 @@ async function game(t, mobile = false, job = 'mechanic') {
     await showSelect();
     pickJob(job);
     S.tutorialDone = !mobile;
-    S.calmMode = !mobile;
+    FOES.off = !mobile;
     startGame();
     await Promise.resolve(); // enterExplore 等待已載入的素材
     await new Promise(resolve => {
@@ -563,7 +563,7 @@ test('石像鬼近戰從看見出招到命中前一幀逐點按職技，命中�
   const trials = await p.evaluate(async () => {
     const {s,h,frame} = driver;
     const m = s.mobs.getChildren().find(m => m.getData('pre') === 'gargoyle');
-    S.calmMode = false;
+    FOES.off = false;
     m.body.enable = true;
     m.setVisible(true);
     const hurt = s.hurtHero, results = [];
@@ -612,8 +612,8 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
   const p = await game(t,true);
   await p.evaluate(() => {
     const {s,frame,until} = driver;
-    S.calmMode = true;
-    s.applyCalm();
+    FOES.off = true;
+    s.syncFoes();
     until(() => s.time.now >= s.weapon().cd);
     s.attack();
     frame();
@@ -768,7 +768,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
   });
 }
 
-test('魔法觸控、C／L、打字、失焦及平靜模式', {timeout:90000}, async t => {
+test('魔法觸控、C／L、打字、失焦', {timeout:90000}, async t => {
   const p = await game(t,true);
   await p.locator('#tMagic').tap();
   assert.ok(await p.evaluate(() => {
@@ -795,9 +795,8 @@ test('魔法觸控、C／L、打字、失焦及平靜模式', {timeout:90000}, a
   assert.ok(await p.evaluate(() => {driver.frame();return !!battleScene.cast}));
   await p.evaluate(() => {
     const {s,frame,until}=driver;
-    S.calmMode=true;
-    s.applyCalm();
-    if(s.cast||s.attacks.some(hit=>hit.magic))throw Error('平靜模式未清除魔法');
+    dispatchEvent(new Event('blur'));
+    if(s.cast||s.attacks.some(hit=>hit.magic))throw Error('失焦未清除魔法');
     until(()=>s.time.now>=s.magicReadyAt);
     frame();
   });
