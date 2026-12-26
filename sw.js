@@ -26,6 +26,27 @@ const PRECACHE = [
   "assets/hd81/foe-imp-s.webp",
   "assets/hd81/foe-grimoire-s.webp",
   "assets/hd81/foe-skeleton-s.webp",
+  "assets/hd82/barrel.webp",
+  "assets/hd82/bg-bridge.webp",
+  "assets/hd82/bg-court.webp",
+  "assets/hd82/bridge-chain.webp",
+  "assets/hd82/bridge.webp",
+  "assets/hd82/chest-open.webp",
+  "assets/hd82/chest-shut.webp",
+  "assets/hd82/chute.webp",
+  "assets/hd82/door-stone.webp",
+  "assets/hd82/key-bell.webp",
+  "assets/hd82/key-drop.webp",
+  "assets/hd82/key-moon.webp",
+  "assets/hd82/lever-off.webp",
+  "assets/hd82/lever-on.webp",
+  "assets/hd82/lock-bell-open.webp",
+  "assets/hd82/lock-bell.webp",
+  "assets/hd82/lock-drop-open.webp",
+  "assets/hd82/lock-drop.webp",
+  "assets/hd82/lock-moon-open.webp",
+  "assets/hd82/lock-moon.webp",
+  "assets/hd82/telegraph.webp",
   "assets/hd80/rest-room.webp",
   "assets/hd80/rest-font.webp",
   "assets/hd73/hall-gate.webp",
@@ -71,6 +92,7 @@ const PRECACHE = [
   "game.js?v=81",
   "boss.js?v=81",
   "quest.js?v=81",
+  "zones.js?v=81",
   "jobs.js?v=81",
   "world.js?v=81",
   "foes.js?v=81",
@@ -504,7 +526,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|zones\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

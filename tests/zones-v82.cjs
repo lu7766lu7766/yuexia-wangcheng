@@ -1,0 +1,263 @@
+/* v82 城門解謎版：分區房間、存檔、機關、石門、會載人的平台（開關關著時城門照舊） */
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+async function open(t, { job = 'builder', on = true } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', acceptDownloads: true });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async ([j, on]) => {
+    TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    ZONES.on = on;
+    /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
+    window.T = {
+      now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
+      step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } }, /* 停格靠真實時間解除，這裡直接解 */
+      put(x, y = 470) { const s = battleScene; s.hero.body.reset(x, y); s.quest.lastX = x; },
+    };
+  }, [job, on]);
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  return page;
+}
+const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
+const inRest = page => page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); }
+async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
+/* 站到某樣東西前面按上 */
+async function up(page, x) {
+  await page.evaluate(x => T.put(x), x); await page.waitForFunction(() => battleScene.heroMark?.kind);
+  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(80); await page.keyboard.up('ArrowUp');
+}
+/* 測試房：正式房間還沒有石門、歸位鈴、升降平台，用同一套元件組一間 */
+async function lab(page, extra = {}) {
+  await page.evaluate(extra => {
+    ZONES.rooms.lab = {
+      name: '測試房', width: 1900, bg: 'z-bg-court', gaps: [], platforms: [], intro: '測試房', goal: '目標：測試', hints: [], ...extra,
+      things: [
+        { type: 'door', id: 'back', x: 90, to: 'court', at: 'toBridge', label: '回前庭' },
+        { type: 'reset', id: 'bell', x: 320, resets: ['sw'] },
+        { type: 'switch', id: 'sw', x: 500, states: 3 },
+        { type: 'stone', id: 'stone', x: 900, flag: 'labdoor' },
+        { type: 'lever', id: 'lever', x: 1010, flag: 'labdoor' },
+        { type: 'lift', id: 'lift', x1: 1200, x2: 1440, low: GROUND_Y, high: 345, speed: 90 },
+      ],
+    };
+  }, extra);
+  await jump(page, 'lab', 'back');
+}
+
+test('開關關著：城門照舊，不建分區、不存 world、不載分區圖', { timeout: 90000 }, async t => {
+  const page = await open(t, { on: false });
+  await page.evaluate(() => startQuest('pro-01')); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.constructor.name, battleScene.cfg.zone, battleScene.worldW, 'world' in S.quest['pro-01'],
+    battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-')).length]), ['QuestRoom', undefined, 2330, false, 0]);
+});
+
+test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；木桶放下吊橋後走得過去；切房往返位置、血魔都帶著', { timeout: 150000 }, async t => {
+  const page = await open(t); await start(page);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, Math.round(battleScene.hero.x), battleScene.quest.goal()]), ['puzzle', 90, '目標：把吊橋放下來']);
+  /* 直接走進缺口 */
+  await page.evaluate(() => { T.put(440); battleScene.hp = 77; });
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /掉下去了/.test($('tutorialMsg').textContent), null, { timeout: 8000 }); await page.keyboard.up('ArrowRight');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.x < 480);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp, questState('pro-01').lose]), [77, 0]);
+  /* 變身飛不過去 */
+  const far = await page.evaluate(() => {
+    const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
+    for (const form of ['蝙蝠', '霧', '狼']) {
+      T.put(420); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form);
+      let max = 0; BattleInput.axisX = 1; for (let i = 0; i < 150; i++) { s.mana = 100; T.step(); max = Math.max(max, s.hero.x); }
+      BattleInput.axisX = 0; out[form] = max; if (s.form !== '人') s.revertForm('toggle'); T.step(60);
+    }
+    T.wake(); return out;
+  });
+  for (const [form, x] of Object.entries(far)) assert.ok(x < 630, form + ' 到了 ' + x);
+  /* 敲木桶 */
+  await page.evaluate(() => T.put(340)); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+  await page.evaluate(() => { battleScene.face = 1; }); await page.keyboard.press('z');
+  await page.waitForFunction(() => battleScene.quest.done('bridge') && battleScene.quest.floors?.length, null, { timeout: 8000 });
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.quest.goal(), zoneWorld().log.bridge.tries >= 1]), ['explore', '目標：走過吊橋，進城門', true]);
+  await page.evaluate(() => { battleScene.hp = 61; battleScene.mana = 33; T.put(440); });
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1060, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
+  assert.equal(await page.evaluate(() => Math.abs(battleScene.hero.body.bottom - GROUND_Y) < 2), true, '走在橋面上');
+  await up(page, 1076); await inRoom(page, 'court');
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.hp, Math.floor(battleScene.mana) >= 33, zoneWorld().here, zoneWorld().safe, zoneWorld().seen]),
+    [100, 61, true, 'court', 'toBridge', ['bridge', 'court']]);
+  await up(page, 100); await inRoom(page, 'bridge');
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.hp, battleScene.quest.done('bridge'), battleScene.grounds.length]), [1076, 61, true, 3], '橋一直是放下的');
+  /* 回長廊再進來：停在上次的房間 */
+  await up(page, 1076); await inRoom(page, 'court'); await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
+  assert.equal(await page.evaluate(() => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-')).length), 0, '離開城門就釋放分區圖');
+  await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'court');
+  assert.equal(await page.evaluate(() => Math.round(battleScene.hero.x)), 100);
+});
+
+for (const job of ['builder', 'mechanic', 'appraiser']) test('吊橋：' + job + ' 不變身、不二段跳就解得開', { timeout: 90000 }, async t => {
+  const page = await open(t, { job }); await start(page);
+  if (job === 'appraiser') { /* 法師也可以隔著缺口直接打拉桿 */
+    await page.evaluate(() => { T.put(466); battleScene.face = 1; }); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+    await page.keyboard.press('z'); await page.waitForFunction(() => battleScene.quest.done('bridge'), null, { timeout: 8000 });
+    return;
+  }
+  await up(page, 392); await page.waitForFunction(() => battleScene.quest.done('bridge'), null, { timeout: 8000 });
+});
+
+test('提示三段：暫停與對話不計時；一句話 → 發金光 → 示範，示範不會替你解開', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page);
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, out = []; T.freeze();
+    const see = () => [q.hint, q.glow.visible, q.done('bridge')];
+    q.idle = 0; T.step(120); out.push(q.idle > 1500 && q.idle < 2500);
+    s.scene.pause(); const a = q.idle; T.step(120); s.scene.resume(); T.step(); out.push(q.idle - a < 100);
+    q.say0(''); QuestUi.say('npc', ['…'], null, { talk: { npc: '守門人' }, scene: { bossFace: 'assets/hd72/face-keeper.webp' }, art: 'assets/hd82/' }); const b = q.idle; T.step(120); out.push(q.idle === b); QuestUi.close();
+    q.idle = 39000; T.step(); out.push(see()); T.step(90); out.push(see());
+    q.idle = 80100; T.step(); out.push(see());
+    q.idle = 120100; T.step(400); out.push(see(), zoneWorld().log.bridge.hints);
+    T.wake(); return out;
+  });
+  assert.deepEqual(r, [true, true, true, [0, false, false], [1, false, false], [2, true, false], [3, true, false], 3]);
+});
+
+test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇腳間往返與轉職都回到原地', { timeout: 150000 }, async t => {
+  const page = await open(t); await start(page); await jump(page, 'court', 'toBridge');
+  for (const [x, text] of [[545, /還沒開/], [1325, /還沒開/], [1760, /還沒開/], [965, /還差「水滴」「月亮」「鐘」/]]) {
+    await up(page, x); assert.match(await page.evaluate(() => $('tutorialMsg').textContent), text);
+    assert.equal(await page.evaluate(() => battleScene.heroMark.kind), 'shut');
+  }
+  await page.evaluate(() => T.put(1525)); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+  assert.equal(await page.evaluate(() => battleScene.quest.near()), null, '在地面按不到台上的寶箱');
+  await page.keyboard.down('Space'); await page.waitForTimeout(600); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 345) < 3);
+  const shards = await page.evaluate(() => S.moonShards);
+  await page.keyboard.press('ArrowUp'); await page.waitForFunction(() => zoneWorld().chests.length);
+  await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
+  assert.deepEqual(await page.evaluate(() => [S.moonShards, zoneWorld().chests]), [shards + 1, ['court-chest']], '只能拿一次');
+  /* 歇腳間 */
+  await page.evaluate(() => { battleScene.hp = 45; }); await up(page, 320); await inRest(page);
+  assert.equal(await page.evaluate(() => battleScene.hp), 45);
+  await page.evaluate(() => { S.jobPass = true; openJobPanel(); pickSwap('mechanic'); swapJob(); });
+  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
+  await up(page, 120); await inRoom(page, 'court');
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld().chests.length]), [320, 'mechanic', 1]);
+  /* 三把鑰匙到齊：鎖一道道解開 */
+  await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); });
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：找三把鑰匙打開城門（3/3）');
+  await jump(page, 'court', 'toBridge'); await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 10000 });
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.goal(), $('tutorialMsg').textContent]), ['城門打開了！', '城門打開了！後面的廣場還沒開。']);
+});
+
+test('探索倒下：回到進房的門口、血補一半、機關保留、不算敗北', { timeout: 90000 }, async t => {
+  const page = await open(t); await start(page); await lab(page, { mobs: [[1650, 'skeleton']] });
+  await page.evaluate(() => { const q = battleScene.quest; q.solve('labdoor'); T.put(600); battleScene.invulnUntil = 0; battleScene.hp = 3; battleScene.hurtHero(20, 700); });
+  assert.equal(await page.evaluate(() => battleScene.dead), true, '探索時會受傷');
+  await page.waitForFunction(() => !battleScene.dead && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp === Math.ceil(battleScene.maxhp / 2), Math.round(battleScene.hero.x), questState('pro-01').lose, battleScene.quest.done('labdoor'), battleScene.quest.key]),
+    [true, 90, 0, true, 'lab']);
+});
+
+test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋回程、附傷、太遠都不算；歸位鈴只能按上', { timeout: 150000 }, async t => {
+  for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
+    const page = await open(t, { job }); await start(page); await lab(page);
+    const r = await page.evaluate(() => {
+      const s = battleScene, q = s.quest, sw = q.thing('sw'), out = {}; T.freeze();
+      const rest = () => { T.step(150); T.put(440); T.step(30); s.face = 1; s.mana = 100; };
+      rest(); s.attack(1); T.step(60); out.once = sw.count;
+      rest(); const c0 = sw.count; for (let i = 0; i < 60; i++) { s.attack(1); T.step(1); } out.mash = sw.count - c0; /* 連打一秒 */
+      rest(); const c1 = sw.count; s.startMagic(1); T.step(240); out.ult = [sw.count - c1, s.mana < 100];
+      rest(); const c2 = sw.count; for (const hit of [{ spell: true }, { quake: true, spell: true }, { impact: 'throwBack' }, { impact: 'proc' }]) { s.atkSeq++; q.strike(hit, () => true); } out.other = sw.count - c2;
+      rest(); T.put(250); s.atkSeq++; q.strike({}, t => t === sw); out.far = sw.count - c2;
+      rest(); const n = sw.count; q.strike({ seq: 9001 }, t => t === sw); T.step(10); q.strike({ seq: 9002 }, t => t === sw); out.cool = sw.count - n;
+      /* 歸位鈴敲不到 */
+      rest(); T.put(268); s.face = 1; const st = sw.state; s.attack(1); T.step(60); out.bellHit = [sw.state === st, st !== 0, !!q.thing('bell').box];
+      T.wake(); return out;
+    });
+    assert.equal(r.once, 1); assert.ok(r.mash >= 1 && r.mash <= 3, '連打 ' + r.mash);
+    assert.deepEqual([r.ult, r.other, r.far, r.cool, r.bellHit], [[0, true], 0, 0, 1, [true, true, false]]);
+    await up(page, 320); await page.waitForFunction(() => battleScene.quest.thing('sw').state === 0);
+  });
+});
+
+test('石門：衝刺、狼衝、瞬移、擊退、遠程、地裂都過不去；旗標完成才開', { timeout: 150000 }, async t => {
+  for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
+    const page = await open(t, { job }); await start(page); await lab(page);
+    const r = await page.evaluate(() => {
+      const s = battleScene, q = s.quest, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
+      const rest = x => { T.step(90); if (s.form !== '人') s.revertForm('toggle'); T.put(x); s.mana = 100; s.hp = s.maxhp; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; T.step(20); s.face = 1; };
+      const run = (n, f) => { let max = 0; for (let i = 0; i < n; i++) { f?.(i); T.step(); max = Math.max(max, s.hero.x); } BattleInput.axisX = 0; return max; };
+      for (const form of ['狼', '蝙蝠', '霧']) { rest(700); s.transform(form); out[form] = run(150, () => { BattleInput.axisX = 1; s.mana = 100; }); }
+      rest(780); out.dash = [s.limitDash(600) < 900 - 44 - 780, 0]; s.startDash({ dir: 1, at: s.time.now }); s.kbDashTap = true; out.dash[1] = run(120, i => { if (i < 30) BattleInput.axisX = 1; });
+      rest(800); s.startMagic(1); out.ult = run(240);
+      rest(830); s.invulnUntil = 0; s.hurtHero(8, 700); out.knock = run(60);
+      rest(760); for (let i = 0; i < 3; i++) { s.attack(1); T.step(40); } T.step(90);
+      out.ranged = [s.attackBarrier(760, 400, 1, 20), s.quakeSurface(760, GROUND_Y)[1], q.done('labdoor')];
+      /* 開門 */
+      q.solve('labdoor'); T.step(90); rest(800); out.opened = run(120, () => { BattleInput.axisX = 1; });
+      T.wake(); return out;
+    });
+    for (const k of ['狼', '蝙蝠', '霧', 'ult', 'knock']) assert.ok(r[k] < 900 - 44, k + ' 到了 ' + r[k]);
+    assert.equal(r.dash[0], true); assert.ok(r.dash[1] < 900 - 44, 'dash 到了 ' + r.dash[1]);
+    assert.deepEqual(r.ranged, [856, 856, false]); assert.ok(r.opened > 960, '開門後走得過 ' + r.opened);
+  });
+});
+
+test('升降平台：30／60 格與掉幀都黏著上下；起跳、變身、走出邊緣立刻放開', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page); await lab(page);
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, L = q.thing('lift'), out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
+    const off = () => Math.abs(s.hero.body.bottom - L.ledge.top);
+    const board = () => { L.go(GROUND_Y); T.step(150); if (s.form !== '人') s.revertForm('toggle'); T.put(1320); T.step(20); };
+    const ride = (dt, frames) => { let worst = 0; for (let i = 0; i < frames; i++) { T.step(1, dt); worst = Math.max(worst, off()); } return worst; };
+    for (const [name, dt, n] of [['f60', 1000 / 60, 100], ['f30', 1000 / 30, 50], ['drop', 140, 12]]) {
+      board(); L.go(345); const a = ride(dt, n), top = s.hero.body.bottom; L.go(GROUND_Y); const b = ride(dt, n);
+      out[name] = [a < 1.5, Math.round(top), b < 1.5, Math.round(s.hero.body.bottom), q.rider === L];
+    }
+    /* 起跳 */
+    board(); L.go(345); T.step(40); BattleInput.jump = true; T.step(8); out.jump = [q.rider === null, L.ledge.top - s.hero.body.bottom > 10]; BattleInput.jump = false; T.step(120);
+    out.landed = off() < 1.5;
+    /* 走出邊緣 */
+    board(); L.go(345); T.step(120); BattleInput.axisX = 1; T.step(60); BattleInput.axisX = 0; T.step(60); out.edge = [q.rider === null, s.hero.x > 1440, Math.round(s.hero.body.bottom)];
+    /* 變身 */
+    board(); L.go(345); T.step(120); s.mana = 100; s.transform('霧'); T.step(1); out.form = q.rider === null; T.step(30); if (s.form !== '人') s.revertForm('toggle');
+    T.wake(); return out;
+  });
+  for (const k of ['f60', 'f30', 'drop']) assert.deepEqual(r[k], [true, 345, true, 470, true], k);
+  assert.deepEqual([r.jump, r.landed, r.edge, r.form], [[true, true], true, [true, true, 470], true]);
+});
+
+test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉；舊存檔的待戰資格保留、舊線索不變鑰匙', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page);
+  assert.equal(await page.evaluate(() => hasProgress({ ...S, started: false, lit: [], exp: {}, classes: { 112: classState('112') } })), false, '剛進門還不算進度');
+  const marks = await page.evaluate(() => {
+    const a = progressMark(), auto = autoMarkNow(), w = zoneWorld(); w.here = 'court'; w.safe = 'toBridge';
+    const b = progressMark(), moved = autoMarkNow() !== auto;
+    battleScene.quest.solve('bridge'); battleScene.quest.giveKey('drop', 'water-short'); zoneWorld().chests.push('court-chest'); save();
+    return [a === b, moved, progressMark() !== a, classProgress(classState(S.cls))];
+  });
+  assert.deepEqual(marks, [true, true, true, true]);
+  const want = await page.evaluate(() => JSON.stringify(zoneWorld()));
+  await page.evaluate(() => { saveToSlot(0); });
+  const kept = await page.evaluate(() => {
+    const cls = S.cls; syncClass(); S.cls = '301'; applyClass('301'); const other = S.quest['pro-01']?.world; S.cls = cls; applyClass(cls); syncClass();
+    return [other === undefined, JSON.stringify(zoneWorld()), JSON.stringify(readSlots()[0].data.classes[cls].quest['pro-01'].world)];
+  });
+  assert.deepEqual(kept, [true, want, want]);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
+  const csv = fs.readFileSync(await download.path());
+  await page.evaluate(() => { S.quest = {}; save(); });
+  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: csv });
+  await page.waitForFunction(() => S.quest['pro-01']?.world?.keys?.length === 1);
+  assert.equal(await page.evaluate(() => JSON.stringify(S.quest['pro-01'].world)), want);
+  assert.deepEqual(await page.evaluate(() => validQuest({ 'pro-01': { world: { here: '<b>', keys: ['drop', 'drop', 'gold'], solved: 'x', seen: ['court', 5], log: { bridge: { tries: -1, hints: 2, first: 'y' }, '!!': {} } } } })['pro-01'].world),
+    { here: '', safe: '', solved: [], keys: ['drop'], chests: [], short: [], seen: ['court'], log: { bridge: { tries: 0, hints: 2 } } });
+  /* 舊存檔：答對還沒打贏的，城門算開著；舊線索不換成鑰匙 */
+  await page.evaluate(() => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock'], pass: true, lose: 2 } }); S.lit = ['pro-01']; save(); ZONES.on = true; Zones.enter('court', 'toBridge'); });
+  await inRoom(page, 'court');
+  assert.deepEqual(await page.evaluate(() => [zoneWorld().keys, battleScene.quest.thing('gate').opened(), questState('pro-01').pass, questState('pro-01').lose, S.lit]), [[], true, true, 2, ['pro-01']]);
+});

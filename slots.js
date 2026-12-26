@@ -11,7 +11,9 @@ function readSlots(){
  try{if(raw&&!localStorage.getItem(SLOT_STORE+"-broken"))localStorage.setItem(SLOT_STORE+"-broken",raw)}catch(e){}
  return Array(SLOT_COUNT).fill(null)}
 function writeSlots(list){localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
-function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0)))}
+function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0||worldProgress(q.world))))}
+/* v82 城門分區：解開機關、拿到東西、走到第二個房間才算有進度 */
+function worldProgress(w){return isRecord(w)&&!!(w.solved?.length||w.keys?.length||w.chests?.length||w.short?.length||w.seen?.length>1)}
 function hasProgress(o){return !!(isRecord(o)&&(o.started||classProgress(o)||isRecord(o.classes)&&Object.values(o.classes).some(classProgress)))}
 function slotOf(state,note=""){
  const c=isRecord(state.classes)?state.classes[state.cls]:null,from=isRecord(c)?c:state;
@@ -32,7 +34,7 @@ function moveOldSave(){
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){
  syncClass();
- const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],(k,v)=>k==="lessonFrom"||k==="lessonDate"?undefined:v);
+ const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],(k,v)=>k==="lessonFrom"||k==="lessonDate"||k==="here"||k==="safe"?undefined:v); /* here／safe＝城門裡走到哪 */
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
  return (a>>>0).toString(36)+(b>>>0).toString(36)}
@@ -41,7 +43,7 @@ function progressMark(){
 let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
-function autoMarkNow(){return progressMark()+"/"+S.savedMark}
+function autoMarkNow(){const w=S.quest?.["pro-01"]?.world;return progressMark()+"/"+S.savedMark+(w?"/"+w.here+","+w.safe:"")} /* 換房間也要自動存 */
 function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}
 function flushAuto(){
  clearTimeout(autoTimer);autoTimer=0;

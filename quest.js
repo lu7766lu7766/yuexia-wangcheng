@@ -46,7 +46,8 @@ function startQuest(id){
   battleActive=true;bossArenaOn=false;currentRoom=null;
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
-  phaserGame.scene.start("Explore",sceneData("quest",id));
+  if(typeof Zones!=="undefined"&&Zones.active(id))Zones.start(); /* v82 城門解謎版（開關開著才走） */
+  else phaserGame.scene.start("Explore",sceneData("quest",id));
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveQuest(extra={}){
