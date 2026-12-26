@@ -59,8 +59,8 @@ const GEAR_ADD=new Set(["crit","critMul","critShield","regen","luck"]);
 const WEAPON_TUNE={
  "w-builder-1":{fx:"bolt",dmg:[.88,.88,1],capAdd:[0,0,2]},
  "w-builder-2":{fx:"frost",dmg:[.92,.92,.92],knock:.65},
- "w-builder-3":{fx:"rock",pace:[1.22,1.22,1.22],dmg:[1.35,1.35,1.35],cap:1.2,capAdd:[0,0,4],reach:28,rest:580,size:1.25,quake:420},
- "w-builder-4":{fx:"swift",pace:[.76,.76,.76],dmg:[.73,.73,.73],cap:.72,reach:-18,knock:.7,rest:200},
+ "w-builder-3":{fx:"rock",pace:[1.22,1.22,1.22],dmg:[1.35,1.35,1.35],cap:1.2,capAdd:[0,0,4],reach:20,rest:580,size:1.25,quake:420},
+ "w-builder-4":{fx:"swift",pace:[.76,.76,.76],dmg:[.73,.73,.73],cap:.72,reach:-10,knock:.7,rest:200},
  "w-builder-5":{fx:"counter",dmg:[.85,.85,.85]},
  "w-mechanic-1":{fx:"twin",pace:[1,1,1.21],dmg:[1,1,1.35],cap:1.1,capAdd:[0,0,1],throwReach:310,rest:360},
  "w-mechanic-2":{fx:"poison",dmg:[.85,.85,.85],crit:-.2},

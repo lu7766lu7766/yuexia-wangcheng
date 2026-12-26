@@ -1,4 +1,4 @@
-/* v70 手動存檔：10 個紀錄格、不自動存檔 */
+/* v70 手動存檔 10 格；v74 另有一格自動存檔，不佔這 10 格 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -42,7 +42,7 @@ async function play(page, job = 'builder', cls = '112') {
 const slots = page => page.evaluate(() => readSlots().map(s => s && [s.job, s.cls, s.lit, s.lv]));
 const stored = page => page.evaluate(() => [localStorage.getItem('wangcheng'), localStorage.getItem('wangcheng-slots')]);
 
-test('v70 不會自動存檔；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
+test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
   const page = await open(t);
   assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled]), [true, true]);
   await page.click('#btnNew'); await page.waitForFunction(() => !$('scr-select').classList.contains('hidden'));
@@ -50,7 +50,7 @@ test('v70 不會自動存檔；按「存檔」選一格才寫入，新分頁從�
   assert.equal(await page.evaluate(() => unsaved()), false, '剛開局不必提醒');
   await page.evaluate(() => { S.lit.push('pro-01', 'pro-02'); S.hero.lv = 7; S.moonShards = 3; S.loot.own.push('b-moon'); S.clues.push('線索一'); save(); backToTitle(); });
   assert.deepEqual(await stored(page), [null, null], '沒按存檔就不寫進裝置');
-  assert.match(await page.textContent('#btnContinue'), /2\/5 房・未存檔/);
+  assert.equal(await page.textContent('#btnContinue'), '回到剛才的冒險（2/5 房）');
   await page.click('#btnContinue'); await ready(page);
   await page.click('#btnMenu'); assert.equal(await page.textContent('#menuSave'), '存檔（有新進度）');
   await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
@@ -62,9 +62,9 @@ test('v70 不會自動存檔；按「存檔」選一格才寫入，新分頁從�
   assert.equal(await page.evaluate(() => unsaved()), false); assert.deepEqual(page.asked, []);
   const b = await page.newTab();
   assert.equal(await b.evaluate(() => S.lit.length), 0, '另一個分頁沒有進行中的局');
-  assert.equal(await b.locator('#btnContinue').isVisible(), false); assert.equal(await b.textContent('#loadNote'), '讀取紀錄（1/10）');
+  assert.match(await b.textContent('#btnContinue'), /^接著上次的冒險：建城師（男）・112 班・Lv 7・2\/5 房$/); assert.equal(await b.textContent('#loadNote'), '讀取紀錄（1/10）');
   await b.click('#btnLoad'); assert.equal(await b.locator('#slotList .slot:disabled').count(), 9);
-  await b.locator('#slotList .slot').nth(3).click(); await ready(b);
+  await b.locator('#slotList .slot[data-slot="3"]').click(); await ready(b);
   assert.deepEqual(await b.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero.lv, S.moonShards, S.loot.own.includes('b-moon'), S.clues, unsaved()]),
     ['builder', '男版', '112', ['pro-01', 'pro-02'], 7, 3, true, ['線索一'], false]);
 });
@@ -82,17 +82,17 @@ test('v70 十格各自獨立：蓋掉別格、讀取或開新局會不見的進�
   await page.locator('#slotList .slot').nth(9).click(); assert.equal(page.asked.length, 1, '空格不用問');
   await page.locator('#slotList .slot').nth(9).click(); assert.equal(page.asked.length, 1, '存回自己那一格不用問');
   await page.evaluate(() => { closeSlots(); S.lit.push('pro-04'); });
-  assert.equal(await page.evaluate(() => loadFromSlot(0)), false); assert.match(page.asked[1][1], /還沒存檔/);
-  await page.evaluate(() => newAdventure()); assert.match(page.asked[2][1], /還沒存檔/); assert.equal(await page.evaluate(() => S.lit.length), 4);
+  assert.equal(await page.evaluate(() => loadFromSlot(0)), false); assert.match(page.asked[1][1], /還沒存進紀錄格/);
+  await page.evaluate(() => newAdventure()); assert.match(page.asked[2][1], /還沒存進紀錄格/); assert.equal(await page.evaluate(() => S.lit.length), 4);
   page.answer = true; await page.evaluate(() => openMenu()); await page.locator('#pausePanel').getByRole('button', { name: '讀取紀錄' }).click();
-  await page.locator('#slotList .slot').first().click(); await page.waitForFunction(() => S.job === 'builder'); await ready(page);
+  await page.locator('#slotList .slot[data-slot="0"]').click(); await page.waitForFunction(() => S.job === 'builder'); await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit, Object.keys(S.classes)]), ['builder', '112', ['pro-01'], ['112']]);
   /* 讀回來之後繼續玩，不會動到紀錄格裡的內容 */
   await page.evaluate(() => { S.lit.push('pro-05'); S.hero.lv = 20; save(); });
   assert.deepEqual([(await slots(page))[0], (await slots(page))[9]], [['builder', '112', 1, 1], ['appraiser', '301', 3, 1]]);
 });
 
-test('v70 換職業沿用同一局進度；重新整理會接回這一局，並在離開前提醒還沒存檔', { timeout: 120000 }, async t => {
+test('v70 換職業沿用同一局進度；重新整理會接回這一局；已經自動存檔，離開前不再跳提醒', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page);
   await page.evaluate(() => { S.lit.push('pro-01'); S.hero.lv = 5; save(); });
@@ -102,7 +102,7 @@ test('v70 換職業沿用同一局進度；重新整理會接回這一局，並�
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv]), ['mechanic', ['pro-01'], 5]);
   await page.mouse.click(640, 300);
   await page.reload(); await ready(page);
-  assert.ok(page.asked.some(a => a[0] === 'beforeunload'), '離開前提醒');
+  assert.deepEqual(page.asked, [], '自動存檔寫好了就不提醒');
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv, unsaved()]), ['mechanic', ['pro-01'], 5, true]);
   await page.evaluate(() => saveToSlot(2)); page.asked.length = 0;
   await page.mouse.click(640, 300); await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at')); await page.reload(); await ready(page);

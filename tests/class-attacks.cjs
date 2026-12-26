@@ -293,12 +293,12 @@ test('法球的可見邊緣、方向鎖定、連段與掉幀判定', { timeout: 
   }
 });
 
-test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短於 v41、貼身、遮擋、掉幀與前踏', { timeout: 420000 }, async t => {
+test('男女近戰三段：可見外緣＝判定外緣、戰士只打得到鎚頭附近、貼身、遮擋、掉幀與前踏', { timeout: 420000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
-  /* v44 依使用者回饋：戰士三段與刺客前兩段都改為原地（lunge=0）；戰士沿用 v43 總觸及 168/190/228（不短於 v41 的 165/185/215），
+  /* v44 依使用者回饋：戰士三段與刺客前兩段都改為原地（lunge=0）；v74 使用者說戰士打太遠：外緣改為鎚頭外緣加一點塵土 136/112/138，
      刺客前兩段改為貼身短距近戰揮擊（118/130，不再硬拉到 v41 的 172/186 射出長線）；刺客第 3 段擲出的遠程觸及另有測試（≥214）。 */
-  for (const [job, ranges] of [['builder', [165,185,215]], ['mechanic', [118,130,214]]]) {
+  for (const [job, ranges] of [['builder', [130,108,134]], ['mechanic', [118,130,214]]]) {
     for (const gender of ['男版', '女版']) {
       await t.test(job + ' ' + gender, async () => {
         const page = await browser.newPage({ serviceWorkers: 'block' });
@@ -478,10 +478,11 @@ test('男女近戰三段：可見外緣＝判定外緣、起點總觸及不短�
           assert.equal(r.inside, true, '外緣內 1px 要命中 ' + m);
           assert.equal(r.outside, false, '外緣外 1px 不命中 ' + m);
           assert.ok(r.tipReach <= r.front + 2, '武器端不超出可見外緣 ' + m);
+          if (job === 'builder') assert.ok(r.front <= [136, 114, 140][r.stage] && r.front - r.tipReach <= 52, '戰士不可以打到鎚頭外很遠的地方 ' + m);
           assert.ok(r.near && !r.behind, m);
           assert.ok(r.dropped && r.shown && r.disposed && r.once, m);
           assert.equal(r.trailInWindow, true, '拖影不早於命中窗 ' + m);
-          assert.ok(r.lunge + r.seen >= r.v41, '畫面上的風痕前緣加前踏不得短於 v41 ' + m);
+          assert.ok(r.lunge + r.seen >= r.v41, '畫面上的風痕前緣加前踏不得短於設定 ' + m);
           assert.ok(r.lungeMoved >= r.lunge * .8 && r.lungeMoved <= r.lunge + 6, '前踏位移 ' + m);
           if (r.lunge === 0) assert.ok(Math.abs(r.lungeMoved) <= 1, 'v44 原地出招：三連擊 X 位移 0 px ' + m);
         }
@@ -752,7 +753,7 @@ test('戰士鎚頭弧線與斜劈、上撩、重砸方向相符，遠端塵浪�
         }
         const dust = s.gustShape(hit, .6, b.center.x, b.bottom);
         const rootX = hit.gust.fwd + b.center.x * face;
-        const farDust = dust.wind.polys.flatMap(p => p.pts).filter(p => p.x * face - rootX > 28);
+        const farDust = dust.wind.polys.filter(p => p.kind !== 'impact').flatMap(p => p.pts).filter(p => p.x * face - rootX > 10);
         const dustHeight = Math.max(...farDust.map(p => b.bottom - p.y));
         const nearFloor = farDust.some(p => b.bottom - p.y <= 5);
         const swingFrames = [[1, 4], [2, 5], [2, hit.motion.events.impact]][stage];
@@ -826,12 +827,12 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
         out.warm.push({ stage, next, first: full - first, gap: full - Math.max(...drawn), kept, gone: !hit.fx?.active });
         for (let i = 0; i < 60; i++) step(16);
       }
-      /* 起手後一個長幀跨過前踏與出風：出風位置＝物理步當下的位置，觸及不短於 v41 */
+      /* 起手後一個長幀跨過前踏與出風：出風位置＝物理步當下的位置，鎚頭邊的目標仍打得到 */
       const m = s.mobs.getChildren()[0];
       for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
         s.clearAttacks(); s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody();
         for (let i = 0; i < 20; i++) step(16);
-        const hit = begin(stage, face, 800), limit = [162.5, 185.9, 222.7][stage], x0 = b.center.x;
+        const hit = begin(stage, face, 800), limit = [130, 109, 134][stage], x0 = b.center.x;
         m.body.enable = true; m.body.moves = false; m.body.updateFromGameObject();
         const edge = face > 0 ? m.body.left : m.body.right;
         m.setPosition(m.x + x0 + face * limit - edge, m.y + b.center.y - m.body.center.y); m.body.updateFromGameObject();
@@ -895,7 +896,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
     });
     await page.close();
     for (const x of r.late) assert.ok(x.opened && x.before === 0 && x.after > 0, '掉幀仍要補畫鎚風 ' + gender + JSON.stringify(x));
-    for (const x of r.warm) assert.ok(x.first > 5 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
+    for (const x of r.warm) assert.ok(x.first >= 0 && x.gap < 1 && x.kept && x.next === x.stage + 1 && x.gone, '判定掃到的前緣要上過畫面 ' + gender + JSON.stringify(x));
     for (const x of r.long) assert.ok(x.hit && x.anchor >= x.lunge - 3, '長幀不縮短觸及 ' + gender + JSON.stringify(x));
     for (const x of r.air) assert.ok(x.n > 2 && x.moved > 10 && x.drift < 1, '鎚風甩出後不跟著人走 ' + gender + JSON.stringify(x));
     for (const x of r.tilt) assert.ok(Number.isFinite(x.over) && x.over <= 2, '鎚頭判定不超出鎚風前緣 ' + gender + JSON.stringify(x));
@@ -939,11 +940,11 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
   }
 });
 
-test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不短於 v41；低更新率淡出不回亮', { timeout: 180000 }, async t => {
+test('瀏覽器真的卡住時，攻擊與前踏同步、觸及不縮短；低更新率淡出不回亮', { timeout: 180000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   /* v44：刺客前兩段改為貼身短距近戰（front 118／130），不再要求 v41 的 174.2／196.1 */
-  const limits = { builder: [162.5, 185.9, 222.7], mechanic: [116, 128] };
+  const limits = { builder: [130, 109, 134], mechanic: [116, 128] };
   for (const job of ['builder', 'mechanic']) {
     const { page, errors } = await openJob(browser, job);
     const r = await page.evaluate(async limits => {
@@ -1059,9 +1060,9 @@ test('遊戲時鐘：卡頓後重選角色不跳時間、補間與場景同步�
 });
 
 /* ====================== v42 第三輪：真的放怪、真的命中 ====================== */
-const V41_REACH = { builder: [162.5, 185.9, 222.7], mechanic: [116, 128, 245.3] }; /* v44：刺客前兩段改為貼身近戰 118／130（原 v41 174.2／196.1）；第 3 段擲出仍 ≥ 245.3 */
+const REACH_MIN = { builder: [130, 109, 134], mechanic: [116, 128, 245.3] }; /* v44：刺客前兩段改為貼身近戰 118／130（原 v41 174.2／196.1）；第 3 段擲出仍 ≥ 245.3 */
 
-test('三段普攻實際觸及不短於 v41：同高度靜止起手，真的放怪、60 Hz 逐幀、左右兩向（男女、戰士盜賊）', { timeout: 420000 }, async t => {
+test('三段普攻實際觸及符合設定、戰士不超出鎚頭附近：同高度靜止起手，真的放怪、60 Hz 逐幀、左右兩向（男女、戰士盜賊）', { timeout: 420000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const job of ['builder', 'mechanic']) for (const gender of ['男版', '女版']) {
@@ -1099,10 +1100,11 @@ test('三段普攻實際觸及不短於 v41：同高度靜止起手，真的放�
       return out;
     });
     await page.close();
-    const v41 = V41_REACH[job];
+    const min = REACH_MIN[job];
     for (const face of [1, -1]) for (const stage of [0, 1, 2]) {
       const got = reach[face + '_' + stage];
-      assert.ok(got >= v41[stage], `${job} ${gender} 面向${face} 第${stage + 1}段 實測 ${got} < v41 ${v41[stage]}`);
+      assert.ok(got >= min[stage], `${job} ${gender} 面向${face} 第${stage + 1}段 實測 ${got} < ${min[stage]}`);
+      if (job === 'builder') assert.ok(got <= [140, 118, 144][stage], `v74 戰士不可以隔空打人 ${gender} 面向${face} 第${stage + 1}段 實測 ${got}`);
     }
     assert.deepEqual(errors, []);
   }

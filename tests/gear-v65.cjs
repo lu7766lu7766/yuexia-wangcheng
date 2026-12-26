@@ -189,7 +189,7 @@ test('v65 十八把武器的特殊效果都會發生，換武器後不留舊效�
   const m = JSON.stringify(got), { builder: b, mechanic: k, appraiser: a } = got;
   assert.ok(b.bolt[0] === b.base[0] && b.bolt[1] > b.base[1] && b.bolt[1] > 0, '落雷 ' + m);
   assert.ok(b.slow[0] && b.slow[1] && b.slowV > 0 && b.slowV <= 98 * .6 + 1, '凍慢 ' + m);
-  assert.ok(b.rock > b.base[0] * 1.25 && b.rockTune[0] > b.dur0 && b.rockTune[1] === b.front0 + 28 && b.rockTune[2] === 420, m);
+  assert.ok(b.rock > b.base[0] * 1.25 && b.rockTune[0] > b.dur0 && b.rockTune[1] === b.front0 + 20 && b.rockTune[2] === 420, m);
   assert.ok(b.swift[0] < b.dur0 * .8 && b.swift[1] === 200, m);
   assert.deepEqual([b.guard[0], b.guard[2], b.counter[1], b.counter[2]], [50, true, 58, null], m); assert.ok(b.guard[1] >= 12 && Math.abs(b.counter[0] - 3.6) < .25, m);
   assert.ok(k.twin[0] && k.twin[1] === 310 && k.twinGone, m);
