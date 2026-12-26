@@ -568,12 +568,14 @@ test('水道箱子：推完連按上、推到一半歸位、切頁、掉幀，�
   }
 });
 
-/* 手機的搖桿和按鍵蓋住兩側：走到門口、鑰匙台、機關前面時，它要露在按鍵外面 */
-for (const [w, h] of [[667, 375], [844, 390]]) test('手機 ' + w + '×' + h + '：B 批九區走到每樣東西前面，都不被左右按鍵蓋住', { timeout: 240000 }, async t => {
+/* 手機右側的按鍵：走到門口、鑰匙台、機關前面時，它要露在按鍵左邊；剛進房時鏡頭不偏，整間看得到 */
+for (const [w, h] of [[667, 375], [844, 390]]) test('手機 ' + w + '×' + h + '：B 批九區走到每樣東西前面，都不被右側按鍵蓋住', { timeout: 240000 }, async t => {
   const page = await open(t, { phone: [w, h] });
   const bad = [];
   for (const room of ['tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3']) {
     await go(page, room);
+    await run(page, () => T.step(60));
+    assert.equal(await run(page, () => Math.round(battleScene.cameras.main.scrollX)), 0, room + ' 剛進房鏡頭不偏');
     bad.push(...await run(page, room => {
       const c = battleScene.game.canvas.getBoundingClientRect(), k = c.width / 1170; /* 畫布左右壓扁鋪滿，要用橫向比例換算 */
       const right = Math.min(...['tDash', 'tMagic', 'tJump', 'tAtk'].map(i => document.getElementById(i).getBoundingClientRect().left)) / k, out = [];
@@ -581,7 +583,7 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('手機 ' + w + '×' + h + '
         if (d.x === undefined || !T.o(d.id)?.use) continue;
         T.q().phase = 'explore'; T.put(Math.min(Math.max(d.x, 36), 1134)); T.step(90);
         const x = d.x - battleScene.cameras.main.scrollX;
-        if (x + 45 > right || x - 45 < 135 / k) out.push(room + '/' + d.id + ' 畫面 x=' + Math.round(x));
+        if (x + 45 > right || x < 0) out.push(room + '/' + d.id + ' 畫面 x=' + Math.round(x));
       }
       return out;
     }, room));

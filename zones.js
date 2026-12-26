@@ -102,7 +102,8 @@ const ZONE_PARTS={
       s.add.image(d.x,B-96,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fb8ff).setScale(3.4,5.4).setAlpha(.62).setDepth(3.6)}
     if(!known){im.setTint(0x5a6284);for(const [y,a] of [[B-128,7],[B-68,-6]])zonePlank(s,d.x,y,a)} /* 木條封住 */
     if(d.icon)room.emblem(d.x,B-236,d.icon,known);
-    room.plate(d.x,Math.max(20,B-204),d.label+(known?"":"（還沒開）"));
+    /* 高處的門上方是提示框：名牌改寫在平台下面 */
+    room.plate(d.x,B<250?B+34:B-204,d.label+(known?"":"（還沒開）"));
     return {r:66,
       mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld().seen.includes(d.to)?"new":"seen",
       use:()=>{
@@ -383,8 +384,8 @@ class ZoneRoom{
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
       const im=s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
       im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
-      const [padL,padR]=s.pad,over=im.displayWidth-1170,scroll=d.width+padL+padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
-      if(scroll>0){const f=over/scroll;im.setScrollFactor(f,0);im.x=-padL*f}else im.x=-over/2;
+      const over=im.displayWidth-1170,scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
+      if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
     }
     for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
   }
