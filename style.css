@@ -1888,7 +1888,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .joy-hint{display:none}
 /* 搖桿：整體透明度同樣乘在自己身上 */
 #joyBase{transform:translate(-50%,-50%) scale(var(--joy-scale,1))}
-#joyBase{opacity:calc(.58*var(--ctl-o,1)*var(--all-o,1))}
+#joyBase{opacity:calc(.35*var(--ctl-o,1)*var(--all-o,1))} /* 沒按住時淡一點，不擋住人和門 */
 #joyBase.active{opacity:calc(.6*var(--ctl-o,1)*var(--all-o,1))}
 /* 調整按鍵位置：所有鍵都顯示（含未解鎖的變身鍵）並標名稱，稍微不透明方便看 */
 #scr-game.layout-edit .skill{--rest-o:.85;--down-o:.85}
@@ -3220,3 +3220,7 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
 #proofPanel #proofSeat{background:#080e20!important;color:#fff5de}
 #proofPanel #proofSeat::placeholder{color:#b9c3e6;opacity:1}
+/* v83 城門答錯時扣回機關的那一句 */
+.q-wrong+.q-tie,.q-tie{margin:8px 0 0;color:#ffe7ae;font-weight:700}
+/* v83 分區房間右上有小地圖：「已記入旅誌」改放左上血條下面 */
+body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;left:calc(8px + env(safe-area-inset-left))}

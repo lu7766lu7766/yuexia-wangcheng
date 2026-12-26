@@ -1,6 +1,6 @@
 "use strict";
-/* v82 城門解謎版：城門分成幾個房間，一個房間一個目標。這裡是共用骨架、吊橋與前庭；城樓、水道、鐘樓在 zones-rooms.js。
-   整關做完以前 ZONES.on=false：城門照舊走 quest-rooms.js，玩家看不到這裡的東西。測試時打開。
+/* v83 城門解謎版：城門分成幾個房間，一個房間一個目標。這裡是共用骨架、吊橋與前庭；城樓、水道、鐘樓在 zones-rooms.js，廣場在 zones-square.js。
+   ZONES.on=false 時城門照舊走 quest-rooms.js。
    進度存在 S.quest["pro-01"].world（game.js 的 validWorld 整理）；save() 會重建物件，所以每次都重新取，不可以留舊參照。 */
 const ZONE_ART="assets/hd82/";
 const ZONE_MAP={x:962,top:96,bottom:212}; /* 右上小地圖佔的範圍 */
@@ -11,13 +11,15 @@ const ZONE_TEX={
   "z-bg-bridge":ZONE_ART+"bg-bridge.webp","z-bg-court":ZONE_ART+"bg-court.webp",
   "z-bg-tower":ZONE_ART+"bg-tower.webp","z-bg-water":ZONE_ART+"bg-water.webp","z-bg-belfry":ZONE_ART+"bg-belfry.webp",
   "z-keeper":"assets/hd72/keeper.webp","z-gate":"assets/hd72/gate.webp",
+  /* 廣場背景的正式圖到了放 assets/hd83/bg-square.webp，先借前庭 */
+  "z-bg-square":ZONE_ART+"bg-court.webp","z-chandelier":"assets/hd83/chandelier.webp",
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on","reset-bell"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 
 const ZONES={
-  on:false,stage:"pro-01",start:"bridge",
+  on:true,stage:"pro-01",start:"bridge",
   /* 小地圖：格子位置（欄, 列）與相連的路 */
   map:{belfry:[1.5,0],bridge:[0,1],court:[1.5,1],square:[3,1],water:[1,2],tower:[2,2]},
   links:[["bridge","court"],["court","square"],["court","belfry"],["court","water"],["court","tower"]],
@@ -45,9 +47,10 @@ const ZONES={
         {type:"door",id:"toCourt",x:1076,to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"城門前庭"}]},
     court:{name:"中央前庭",width:1900,bg:"z-bg-court",ledge:"stone",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       goal:(w,room)=>room.gateOpen?"城門打開了！":"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）",
-      intro:(w,room)=>room.gateOpen?"城門打開了！後面的廣場還沒開。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
-      keeperTalk:(w,room)=>room.gateOpen?["城門打開了！後面的廣場還在清理，晚一點再來。"]
-        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","那三條路還在清理，晚一點再來。先到歇腳間喘口氣也好。"],
+      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，從大門走進廣場。":"舊電報機叮叮響著！過去看看。":room.gateOpen?"城門打開了！從大門走進廣場。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
+      keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。聽，電報機有回音了。"]
+        :room.gateOpen?["城門打開了！石像守衛就在後面的廣場。","牠會先考你一題，答對了才肯跟你過招。"]
+        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","三條路都通著，先走哪一條都行。累了就到歇腳間喘口氣。"],
       things:[
         {type:"door",id:"toBridge",x:100,to:"bridge",at:"toCourt",label:"回吊橋"},
         {type:"door",id:"rest",x:320,to:"rest",label:"歇腳間"},
@@ -62,17 +65,25 @@ const ZONES={
 };
 
 /* ===== 進出房間 ===== */
+const zoneBody=on=>document.body.classList.toggle("in-zone",on); /* 樣式用：有小地圖的房間 */
 function zoneWorld(){const q=questState(ZONES.stage);return q.world||(q.world=validWorld({}))}
 const Zones={
   active:id=>ZONES.on&&id===ZONES.stage,
   data(key,at,keep={}){
     const room=ZONES.rooms[key],door=room.things.find(t=>t.id===at)||room.things.find(t=>t.type==="door");
-    return {...sceneData("quest",ZONES.stage),zone:key,at:door.id,startX:door.x,startY:door.base??GROUND_Y,...keep};
+    /* 手機左下是搖桿：進門後往房內站一點，看得出從哪扇門進來，人也不會被蓋住 */
+    const x=isDesktop()?door.x:door.x+(door.x<585?100:-100);
+    return {...sceneData("quest",ZONES.stage),zone:key,at:door.id,startX:x,startY:door.base??GROUND_Y,...keep};
   },
   /* 從長廊進來：回到上次離開的房間 */
-  start(){const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here);this.enter(known?w.here:ZONES.start,known?w.safe:"")},
+  start(){
+    const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here);
+    if(!known&&questState(ZONES.stage).pass){this.enter("square","back");return} /* 舊存檔答對待戰的：直接站在廣場 */
+    this.enter(known?w.here:ZONES.start,known?w.safe:"");
+  },
   enter(key,at,keep){activeQuestId=ZONES.stage;QuestUi.close();resetBattleInput();phaserGame.scene.start("Explore",this.data(key,at,keep))},
-  textures(key){const {bg,ledge}=ZONES.rooms[key],list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
+  textures(key){const {bg,ledge,arena}=ZONES.rooms[key],list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
+    if(arena)return [...list,...Object.entries(questTexMap(squareData()))];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list},
   release(scene){for(const k in ZONE_TEX)scene.dropTexture(k)}
 };
@@ -250,15 +261,25 @@ const ZONE_PARTS={
     stoneSlab(s,d.x-48,B-48,96,14).setDepth(6);
     zoneImg(s,"z-telegraph",d.x,B-44,58,6.2);
     room.plate(d.x,B-128,"舊電報機");
-    let tried=false;
-    return {r:60,mark:()=>tried?"seen":"new",
-      use:()=>{tried=true;playSfx("hit",{light:true});room.say("舊電報機",ZONE_ART+"telegraph.webp",["（喀、喀……）按下去一點反應也沒有。","線路斷了。要把話傳到遠方，得先把路接回去。"])}};
+    let tried=false,next=0;
+    /* 打贏石像以後線路接通：叮叮響到去收回信為止 */
+    const ringing=()=>S.lit.includes(ZONES.stage)&&!room.done("reply");
+    return {r:60,mark:()=>ringing()?"new":tried?"seen":"new",
+      use:()=>{tried=true;
+        if(S.lit.includes(ZONES.stage)){
+          if(!room.done("reply")){zoneWorld().solved.push("reply");save(true)}
+          playCue("prop-bell",1.5);s.fxRing(d.x,B-70,0xffe694,1.2);
+          room.say("舊電報機",ZONE_ART+"telegraph.webp",["（叮、叮叮！）線路接通了。","回信上寫著：「外哨恢復聯絡。謝謝你，把路接回來了。」"]);return;
+        }
+        playSfx("hit",{light:true});room.say("舊電報機",ZONE_ART+"telegraph.webp",["（喀、喀……）按下去一點反應也沒有。","線路斷了。要把話傳到遠方，得先把路接回去。"])},
+      update:time=>{if(!ringing()||QuestUi.open||time<next)return;next=time+2600;playCue("prop-bell",1.9);s.fxRing(d.x,B-70,0xffe694,.9);
+        s.floatText(d.x,B-150,"叮叮！","#ffe694",22,false,"rgba(10,12,28,.88)")}};
   },
   /* 城門與三道鎖：拿到哪把鑰匙，哪一道鎖就亮；三把到齊播一次開門 */
   gate(room,d){
     const s=room.s,B=d.base,im=zoneImg(s,"z-gate",d.x,B+6,392,3);
     softShadow(s,d.x,B+5,330,22,.55);
-    const opened=()=>room.done("gate")||room.q.pass; /* 舊存檔答對待戰的，保留再戰資格 */
+    const opened=()=>room.done("gate")||room.q.pass||S.lit.includes(ZONES.stage); /* 舊存檔：答對待戰或已經點亮的，城門是開的 */
     const locks=ZONE_KEYS.map(([k],i)=>zoneImg(s,"z-lock-"+k,d.x+(i-1)*66,B-162,78,3.2)); /* 掛在人頭頂上，站在門前不擋鎖 */
     const show=()=>{const keys=zoneWorld().keys,o=opened();
       locks.forEach((l,i)=>{const k=ZONE_KEYS[i][0],tex="z-lock-"+k+(keys.includes(k)?"-open":"");if(s.textures.exists(tex))l.setTexture(tex);l.setVisible(!o&&s.textures.exists(tex))});
@@ -340,11 +361,11 @@ class ZoneRoom{
     this.arrow=s.add.text(0,0,"▼",{fontFamily:FLOAT_FONT,fontSize:"30px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(12.4).setVisible(false);
     if(this.phase==="explore"&&data.mobs?.length)s.spawnMobs(data.mobs);
     this.ambush();
-    this.buildMap();
+    this.buildMap();zoneBody(true);
     this.ghost=null;if(first&&data.show&&this.puzzleOpen)this.later(900,()=>this.thing(data.show)?.demo?.()); /* 新機關先演一次給你看 */
     const world=s.physics.world,onStep=dt=>this.step(dt); /* 關場時 s.physics.world 已經清掉，要先記住 */
     world.on("worldstep",onStep);
-    s.events.once("shutdown",()=>{world.off("worldstep",onStep);QuestUi.close();s.dropTexture(data.bg)});
+    s.events.once("shutdown",()=>{world.off("worldstep",onStep);QuestUi.close();s.dropTexture(data.bg);zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
     const gate=this.thing("gate");
@@ -498,15 +519,21 @@ class ZoneRoom{
   solve(flag){
     if(this.done(flag))return;
     zoneWorld().solved.push(flag);save(true);this.idle=0;this.hint=0;
-    this.later(250,()=>playCue("quiz-ok"));
+    playCue("quiz-ok");this.impact(90);
     for(const t of this.things)t.solved?.(flag);
     if(this.phase==="puzzle"&&!this.puzzleOpen){this.phase="explore";this.say0(this.data.doneText)}
     if(flag===this.data.solve&&this.data.ambush)this.later(1100,()=>this.ambush());
   }
+  /* 重要時刻：短停一下，整個畫面亮一下（跟聲音同一刻） */
+  impact(ms){
+    const s=this.s;s.fxHitstop(ms);if(s.fxReduced)return;
+    const f=s.add.rectangle(585,270,1400,540,0xffe2a0,.26).setBlendMode(Phaser.BlendModes.ADD).setScrollFactor(0).setDepth(30);
+    s.tweens.add({targets:f,alpha:0,duration:320,onComplete:()=>f.destroy()});
+  }
   /* 鑰匙與捷徑：之後三區拿到鑰匙時呼叫 */
   giveKey(key,short){
     const w=zoneWorld();if(!w.keys.includes(key))w.keys.push(key);if(short&&!w.short.includes(short))w.short.push(short);save(true);
-    const s=this.s,h=s.hero;playCue("loot-get");s.fxPillar(h.x,1.2);
+    const s=this.s,h=s.hero;playCue("loot-get");this.impact(130);s.fxPillar(h.x,1.2);
     if(s.textures.exists("z-key-"+key)){const im=zoneImg(s,"z-key-"+key,h.x,h.y-150,78,13);s.tweens.add({targets:im,y:im.y-50,alpha:0,delay:700,duration:700,onComplete:()=>im.destroy()})}
     this.thing("gate")?.keys();this.drawMap();
   }

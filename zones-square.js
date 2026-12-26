@@ -1,0 +1,206 @@
+"use strict";
+/* v83 城門廣場：石像守衛出題 → 必須對戰 → 獎勵。出題、三招、血量、倒下演出與結算全部沿用 quest.js 的城門房間，
+   這裡只換場地（原戰場整段左移 SQUARE_SHIFT，剛好一個畫面）、加上吊燈與回前庭的路。 */
+const SQUARE_SHIFT=1160;
+const SQUARE_LAMP={x:405,bottom:172,h:112,cool:18000,reach:ZONE_REACH};
+/* 兩塊浮台左右對稱，都在守衛衝撞的高度之上 */
+const SQUARE_PLATFORMS=[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}];
+/* 答錯時多一句，扣回剛剛親手做過的機關；題目與選項的解釋沿用原本的 */
+const SQUARE_TIES={
+  alarm:"就像鐘樓的鐘，它自己會走，時間到就響。",
+  torch:"就像水道的閥門，手一轉，馬上就有反應。",
+  camera:"就像城樓的鏡子，你一轉，眼前的光立刻照過去。",
+  calc:"就像吊橋邊的木桶，一敲下去，當場看得到結果。",
+  photos:"就像寶箱裡的東西，早就放在那裡，打開就看得到。",
+  saved:"就像扣在上層的升降台，不用再等誰，走上去就好。",
+  stopwatch:"就像鐘上的光圈，自己一格一格倒數。",
+  message:"訊息在同學那邊，就像鐘樓要等遠方的鐘回敲，沒有網路就等不到。",
+  live:"球場在遠方，就像望塔的光要等哨塔閃回來，線一斷就看不到。",
+  bus:"公車在外面跑，就像遠方的鐘，要等它回應才知道在哪。",
+  notice:"公告是遠方剛發的，就像前庭斷線的電報機，按了也收不到。",
+  send:"照片要送到朋友那裡，就像月光要射出窗外、讓哨塔收到才算數。",
+  stream:"影片還在遠方，就像橋沒放下時，對岸的東西過不來。",
+  rain:"天氣一直在變，就像哨塔的回光，要遠方傳回來才知道。"
+};
+const SQUARE_CASTLE={
+  self:"閥門、鏡子、城裡的鐘、鬧鐘、手電筒、拍照、計算機、存好的照片與影片",
+  far:"望塔回光、遠方的鐘、斷線的電報機、同學的訊息、球賽直播、公車到站、停課公告"
+};
+const squareResult=base=>({...base.result,rows:base.result.rows.map(r=>({...r,castle:SQUARE_CASTLE[r.kind]||r.castle}))});
+
+function squareData(){
+  const base=QUEST_ROOMS["pro-01"],B=base.boss,S0=SQUARE_SHIFT;
+  return {...base,bg:null,width:1170,gate:0,startX:190,exit:90,keeper:-400,bossX:base.bossX-S0,platforms:SQUARE_PLATFORMS,props:[],
+    candles:base.candles.map(x=>x-S0),braziers:base.braziers.map(x=>x-S0),
+    scene:{...base.scene,center:null},
+    boss:{...B,left:B.left-S0,right:B.right-S0},
+    result:squareResult(base),
+    talk:{...base.talk,exit:"回前庭",
+      tipAsk:"走近石像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石像按上，直接開戰。",
+      tipWon:"石像認可你了。想再挑戰，走近按上就行。",retry:"先想一想",goalAsk:"目標：通過石像守衛的考驗",goalFight:"目標：迎戰城門守衛"}};
+}
+
+Object.assign(ZONES.rooms,{
+  square:{name:"城門廣場",width:1170,arena:true,bg:"z-bg-square",ledge:"stone",gaps:[],platforms:SQUARE_PLATFORMS,
+    things:[{type:"door",id:"back",x:90}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
+});
+
+class SquareRoom extends QuestRoom{
+  constructor(scene){
+    super(scene,squareData());
+    this.key="square";this.roomName="城門・"+ZONES.rooms.square.name;
+    const s=this.s,w=zoneWorld();w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");save(true);
+    this.shownKeys="";this.lampCool=0;this.lampTold=false;
+    this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
+    s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
+    s.cameras.main.fadeIn(180,5,6,20);
+    this.tip();
+  }
+  buildRoom(){
+    const s=this.s,r=this.data;
+    s.bgFore?.setVisible(false);
+    if(s.textures.exists("z-bg-square")){
+      s.bgFar.setVisible(false);s.bgMid.setVisible(false);
+      const im=s.add.image(585,GROUND_Y+56,"z-bg-square").setOrigin(.5,1).setDepth(1.2);
+      im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
+    }
+    softShadow(s,r.exit,GROUND_Y+5,132,16,.6);zoneImg(s,"door",r.exit,GROUND_Y+8,190,3.4);
+    this.plate(r.exit,GROUND_Y-204,r.talk.exit);
+    if(r.plinth>0){
+      const pl=r.scene.plinth;this.plinth=this.pic("quest-"+pl.key,r.bossX,GROUND_Y+6,pl.h,6.6);
+      if(this.plinth)this.plinth.setDisplaySize(pl.w,pl.h);else this.plinth=s.add.graphics().setDepth(6.6).fillStyle(0x3b4060,1).fillRect(r.bossX-110,GROUND_Y-r.plinth,220,r.plinth+4);
+    }else this.plinth=null;
+    const br=r.scene.braziers;
+    this.bowls=r.braziers.map((x,i)=>({x,im:this.pic("quest-"+br.key,x,r.brazierY+84,br.h,5.4),glow:this.glow(x,r.brazierY,br.glowColors[i],4,5.5).setAlpha(.12)}));
+    this.keeper=null;this.keeperGlow=this.glow(-400,0,0,1,0);this.mark=s.add.text(-400,0,"").setVisible(false);
+    this.plates={};this.props=[];this.gate=null;this.gateGlow=null;
+  }
+  /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
+  buildLamp(){
+    const s=this.s,L=SQUARE_LAMP,top=L.bottom-L.h;
+    this.lampChain=s.textures.exists("z-bridge-chain")?s.add.tileSprite(L.x,0,12,top+8,"z-bridge-chain").setOrigin(.5,0).setDepth(6.2).setTileScale(.42,.42)
+      :s.add.rectangle(L.x,0,6,top+8,0x8a6a2a).setOrigin(.5,0).setDepth(6.2);
+    this.lampGlow=s.add.image(L.x,top,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd76a).setDepth(6.15).setAlpha(0);
+    this.lamp=s.textures.exists("z-chandelier")?s.add.image(L.x,L.bottom,"z-chandelier").setOrigin(.5,1).setDepth(9.1):s.add.rectangle(L.x,L.bottom,120,40,0xc9a227).setOrigin(.5,1).setDepth(9.1);
+    if(this.lamp.height>0&&s.textures.exists("z-chandelier"))this.lamp.setScale(L.h/this.lamp.height);
+    softShadow(s,L.x,GROUND_Y+3,100,16,.7);stoneSlab(s,L.x-32,GROUND_Y-30,64,24).setDepth(5.9);
+    this.leverIm=zoneImg(s,"z-lever-off",L.x,GROUND_Y-22,88,6.3);
+    this.plates={lever:this.plate(L.x,GROUND_Y-132,"吊燈拉桿")}; /* 頭上出現符號時名字往上讓 */
+    this.lever={id:"lever",x:L.x,base:GROUND_Y,box:{left:L.x-30,right:L.x+30,top:GROUND_Y-112,bottom:GROUND_Y-4}};
+  }
+  get lampReady(){return this.lampCool<=0}
+  /* 守衛正在原地蓄力（衝撞、震波）且燈吊好了 */
+  get lampWindow(){const a=this.act;return this.phase==="fight"&&this.lampReady&&!!a&&a.stage==="wind"&&(a.name==="charge"||a.name==="slam")}
+  pull(){
+    const s=this.s,now=s.time.now;if(now<(this.pullAt||0))return;this.pullAt=now+450;
+    if(!this.lampWindow){
+      playSfx("hit",{light:true});
+      s.floatText(SQUARE_LAMP.x,GROUND_Y-150,this.lampReady?"等石像蓄力再拉！":"吊燈還沒吊好","#ffe694",22,false,"rgba(10,12,28,.88)");return;
+    }
+    this.dropLamp();
+  }
+  dropLamp(){
+    const s=this.s,b=this.boss,L=SQUARE_LAMP,a={name:this.act.name,stage:"open",t:0,len:1e9,lamp:"fall"};
+    this.act=a;this.lampCool=L.cool;this.fx.clear();this.warn.setVisible(false);b.clearTint();
+    if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on");
+    playCue("gear-equip",.7);
+    const x=b.x,hit=b.y-this.data.boss.height*.18;
+    s.tweens.add({targets:[this.lamp,this.lampChain,this.lampGlow],x,duration:120,ease:"Sine.Out",onComplete:()=>
+      s.tweens.add({targets:this.lamp,y:hit,duration:190,ease:"Quad.In",onComplete:()=>this.lampHit(a,x,hit)})});
+  }
+  /* 停格、聲音、光在同一刻 */
+  lampHit(a,x,y){
+    const s=this.s,b=this.boss;if(s.quest!==this)return;
+    if(this.act===a){a.lamp="stun";a.t=0;a.len=this.v(this.data.boss.moveParams.charge.open)*QUEST_HARD.open;this.painUntil=s.time.now+260}
+    s.fxHitstop(130);playSfx("hit",{crash:true});s.fxShake(320,.012);
+    s.fxRing(x,y,0xffe694,2.6);s.fxBurst(x,y,{n:30,speed:[120,420],grav:700,colors:[0xfff6c8,0xffd76a,0xc9a227],ttl:[320,800],scale:1.4});
+    const flash=s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0b8).setScale(5).setDepth(12);
+    s.tweens.add({targets:flash,alpha:0,duration:320,onComplete:()=>flash.destroy()});
+    if(b.body?.enable)s.hurtFlash(b,160);
+    this.later(520,()=>s.tweens.add({targets:this.lamp,alpha:0,duration:220,onComplete:()=>this.hoist()}));
+  }
+  /* 燈收回原位，慢慢吊上去 */
+  hoist(){
+    const L=SQUARE_LAMP;this.s.tweens.killTweensOf([this.lamp,this.lampChain,this.lampGlow]);
+    this.lampChain.x=this.lampGlow.x=L.x;this.lamp.setPosition(L.x,0).setAlpha(1);
+    this.s.tweens.add({targets:this.lamp,y:L.bottom,duration:1400,ease:"Sine.Out"});
+  }
+  resetLamp(){
+    const L=SQUARE_LAMP;this.lampCool=0;this.lampTold=false;
+    this.s.tweens.killTweensOf([this.lamp,this.lampChain,this.lampGlow]);
+    this.lamp.setPosition(L.x,L.bottom).setAlpha(1);this.lampChain.x=this.lampGlow.x=L.x;
+    if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+  }
+  stepLamp(time,dt){
+    if(this.lampCool>0&&!this.s.physics.world.isPaused&&!QuestUi.open&&(this.lampCool-=dt)<=0){
+      if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+      playCue("ui-click",1.4);this.s.fxRing(SQUARE_LAMP.x,SQUARE_LAMP.bottom-40,0xffe694,1);
+    }
+    const on=this.lampWindow;
+    if(on&&!this.lampTold){
+      this.lampTold=true;this.lampFirst=this.act;playCue("npc-talk");
+      showTip($("tutorialMsg"),"守門人：石像在蓄力！快敲拉桿，讓吊燈砸下去！",true);
+    }
+    const strong=on&&this.lampFirst===this.act;
+    this.lampGlow.setAlpha(on?(strong?.95:.6)+Math.sin(time/70)*.15:0).setScale(strong?3.4:2.2).setY(this.lamp.y-SQUARE_LAMP.h*.6);
+    if(on)this.lampChain.setAlpha(.7+.3*Math.abs(Math.sin(time/70)));else this.lampChain.setAlpha(1);
+  }
+  /* ---------- 互動 ---------- */
+  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"statue",x:r.bossX,wide:150}]}
+  near(){
+    const h=this.s.hero;
+    if(this.phase==="fight")return h&&!this.s.dead&&Math.abs(h.x-this.lever.x)<=66&&h.body.bottom>GROUND_Y-90?this.lever:null;
+    return super.near();
+  }
+  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":this.fresh(p)?"new":"seen"}
+  fresh(p){return p.id==="statue"&&!S.lit.includes(this.id)}
+  use(p){
+    if(p===this.lever){this.pull();return}
+    if(p.id==="exit"){Zones.enter("court","gate",{hp:this.s.hp,mana:this.s.mana});return}
+    this.meetStatue();
+  }
+  hitBoxes(bodies){if(this.phase==="fight"&&!this.s.dead)bodies.set(this.lever,this.lever.box)}
+  /* 只有普通攻擊敲得到拉桿（跟其他機關一樣），同一次攻擊只算一次 */
+  strike(hit,touches){
+    const t=this.lever,h=this.s.hero;
+    if(this.phase!=="fight"||hit.spell||hit.impact==="throwBack"||hit.impact==="proc")return;
+    const seq=hit.seq??this.s.atkSeq;
+    if(t.seq===seq||!touches(t)||Math.abs(t.x-h.x)>SQUARE_LAMP.reach||h.body.bottom<=GROUND_Y-90)return;
+    t.seq=seq;this.s.fxSpark(t.x,GROUND_Y-70,1,0xffe2a0);this.pull();
+  }
+  /* ---------- 文字 ---------- */
+  tip(){
+    const t=this.data.talk;if(this.phase!=="explore")return;
+    showTip($("tutorialMsg"),this.q.pass?t.tipPass:S.lit.includes(this.id)?t.tipWon:t.tipAsk,true);
+  }
+  goal(){
+    const t=this.data.talk;
+    if(this.phase==="explore")return this.q.pass?t.goalFight:S.lit.includes(this.id)?t.goalWon:t.goalAsk;
+    return this.phase==="won"?t.goalWon:t.goalBattle;
+  }
+  clueText(){return "鑰匙 "+zoneWorld().keys.length+"/"+ZONE_KEYS.length}
+  judge(res,qdef){
+    const tie=!res.ok&&SQUARE_TIES[res.item?.id];
+    super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);
+  }
+  /* ---------- 對戰與勝負 ---------- */
+  startFight(){this.resetLamp();super.startFight()}
+  step(time,dt){
+    if(this.act?.lamp==="fall"){this.stepPose(time);this.moveWaves(time,dt);return} /* 燈還在半空：守衛僵住 */
+    super.step(time,dt);
+    if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
+  }
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回廣場入口",()=>Zones.enter("square","back")],["先回長廊",()=>leaveQuest()]]}
+  lost(){this.resetLamp();super.lost()}
+  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],...done]}
+  update(time,dt){
+    super.update(time,dt);
+    this.mark.setVisible(false);
+    this.stepLamp(time,dt);
+    const calm=this.phase==="explore";
+    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
+    this.drawGoal();
+  }
+}
+for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])SquareRoom.prototype[name]=ZoneRoom.prototype[name];
+Object.defineProperty(SquareRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});

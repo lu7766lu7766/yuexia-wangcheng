@@ -3673,7 +3673,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面 */
-    this.padR=zroom&&!isDesktop()?250:0;
+    this.padR=zroom&&!zroom.arena&&!isDesktop()?250:0;
     /* 地面 tileset：頂邊對齊 GROUND_Y，角色腳底站進場景 */
     if (this.textures.exists("raw-floor")) {
       /* v23 地板在斷橋缺口處斷開 */
@@ -3893,7 +3893,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hallNews();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
-    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?new ZoneRoom(this):new QuestRoom(this,this.cfg.questId);
+    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?new SquareRoom(this):new ZoneRoom(this):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore")loadWhenIdle(this);
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */

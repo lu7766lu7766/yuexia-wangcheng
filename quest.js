@@ -560,7 +560,7 @@ const QuestUi={
     const rule=qdef.rule||r?.talk?.rule||"";
     const pageBadge=pageTotal>1?`<span class="q-page-no">${pageIndex+1} / ${pageTotal}</span>`:"";
     const submitLabel=qdef.submitLabel||"請守衛判定";
-    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div><ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button><button type="button" class="q-note" aria-pressed="false">看線索</button><button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
+    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div><ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button>${notes?'<button type="button" class="q-note" aria-pressed="false">看線索</button>':""}<button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
     this.state=qt.init(qdef,deal);
     const root=this.root(),api=this.api();
     qt.render(qdef,deal,this.state,root.querySelector(".q-body"),api);
@@ -1034,7 +1034,7 @@ class QuestRoom{
     for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
     const hint=this.fails>=(qdef?.hintAt??2);
     QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
-      [["再試一次",()=>this.ask()],["先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
+      [["再試一次",()=>this.ask()],[r.talk.retry||"先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
@@ -1202,7 +1202,7 @@ class QuestRoom{
   result(first,list,got,drop){
     const r=this.data,res=r.result||{},loot=got.gift||drop,g=loot?.g;
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
-    const done=[["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]];
+    const done=this.resultChoices([["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]]);
     const hero=g?`<div class="q-loot r${g.rare}"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><p><small>${GEAR_RARE[g.rare].name}${g.slot==="weapon"?"武器":"裝備"}${loot.scraps?"（重複）":""}</small><b>${htmlText(g.name)}</b><span>${htmlText(loot.scraps?"鍛造碎片 +"+loot.scraps:g.good)}</span></p></div>`:"";
     const rest=g?list.filter(t=>!t.includes(g.name)):list;
     const title=first?r.talk.winTitle:r.talk.replayTitle,body=`${hero}<ul class="q-got">${rest.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
@@ -1218,8 +1218,10 @@ class QuestRoom{
   lost(){
     const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
-      [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]);
+      this.lostChoices());
   }
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]}
+  resultChoices(done){return done}
   /* ---------- 每幀 ---------- */
   update(time,dt){
     const s=this.s,r=this.data,b=this.boss,calm=s.fxReduced;
