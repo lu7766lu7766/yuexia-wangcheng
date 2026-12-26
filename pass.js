@@ -1,0 +1,210 @@
+"use strict";
+/* 旅誌密語 v1。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
+const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1;
+const PASS_JOBS=["builder","mechanic","appraiser"],PASS_FORMS=["wolf","mist","bat"];
+const PASS_ROOMS=[
+ ["pro-01",["clock","mirror","lamp","dovecote"],1],
+ ["pro-02",["hall-desk","hall-tube","hall-counter","hall-box"],2],
+ ["pro-03",["map-book","map-post","map-envelope","map-sign"],2],
+ ["pro-04",["sort-green","sort-blue","sort-yellow","sort-red"],1],
+ ["pro-05",["reply-letter","reply-quill","reply-slab","reply-rubbing"],1]
+];
+const PASS_SHARDS=["demo-bridge","demo-fence","demo-platform"];
+const PASS_DROPS=[
+ "o1","o2","o6","o7","o8","o9","o10","o11",
+ "b-wind","b-iron","b-gold","b-spike","b-slip","b-star",
+ "c-fire","c-gold","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix",
+ "a-frost","a-wind","a-blood","a-star","a-crown","a-compass",
+ "w-builder-1","w-builder-2","w-builder-3","w-builder-4","w-builder-5","w-builder-6","w-builder-7",
+ "w-mechanic-1","w-mechanic-2","w-mechanic-3","w-mechanic-4","w-mechanic-5","w-mechanic-6","w-mechanic-7",
+ "w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"
+];
+const PASS_FIXED=["a-tower","o5","o3","c-lens","o4"];
+const PASS_WEAR=[
+ ["outfit",4,["o0","o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11"]],
+ ["boots",3,["b0","b-moon","b-wind","b-iron","b-gold","b-spike","b-slip","b-star"]],
+ ["charm",4,[null,"c-ask","c-fire","c-gold","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix"]],
+ ["aura",4,[null,"a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass"]]
+];
+const PASS_WEAPONS=[
+ ["w-builder-0","w-builder-1","w-builder-2","w-builder-3","w-builder-4","w-builder-5","w-builder-6","w-builder-7"],
+ ["w-mechanic-0","w-mechanic-1","w-mechanic-2","w-mechanic-3","w-mechanic-4","w-mechanic-5","w-mechanic-6","w-mechanic-7"],
+ ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
+];
+const PASS_LIMIT=4095, PASS_DATA_BITS=209;
+function passBits(n,w){return n.toString(2).padStart(w,"0")}
+function passCrc(bits){
+ let crc=0xffff;
+ for(const b of bits){const feedback=(crc>>>15)^Number(b);crc=(crc<<1)&0xffff;if(feedback)crc^=0x1021}
+ return crc
+}
+function passGroup(code){return code.match(/.{5}/g).join("-")}
+function passText(bits){
+ return bits.match(/.{5}/g).map(word=>PASS_ALPHABET[parseInt(word,2)]).join("")
+}
+function passCanWear(id,c){
+ if(id===null)return true;
+ const g=gearById(id);
+ if(!g)return false;
+ if(g.base)return true;
+ if(g.room)return c.equipment.some(it=>it.room===g.room)&&c.lit.includes(g.room);
+ if(id==="b-moon")return c.lit.length>=4;
+ if(id==="a-forge")return c.boss<=0;
+ return c.loot.own.includes(id)
+}
+function encodePass(state){
+ const c=state.classes?.[state.cls]||state,loot=c.loot,report=[];
+ const count=(n,label)=>{if(n>PASS_LIMIT)report.push(label+"最多保留 "+PASS_LIMIT+" 片");return Math.min(PASS_LIMIT,Math.max(0,Math.floor(n)||0))};
+ let bits="";
+ const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
+ put(PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ put(!!state.tutorialDone);put(!!c.jobPass);
+ for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
+ // 舊版教師結算可能把 HP 直接扣光。已破關時以三階段完成表示。
+ for(let i=0;i<3;i++)put(c.lit.length===5&&(c.boss<=0||c.bossStages.includes(i)));
+ put(c.lit.length===5&&!!c.bossShardGranted);
+ for(const [id] of PASS_ROOMS)put(c.lit.includes(id)&&c.equipment.some(it=>it.room===id));
+ let xp=c.hero.xp;
+ for(let lv=1;lv<c.hero.lv;lv++)xp+=heroNeed(lv);
+ put(xp,12);
+ for(const [id,props] of PASS_ROOMS){
+  const q=c.quest[id]||{};
+  put(!!q.talk);
+  for(const prop of props)put(!!q.found?.includes(prop));
+  put(!!q.pass);put(Math.min(3,q.lose||0),2)
+ }
+ for(const key of PASS_FORMS)put((c.relicLevels[key]||1)-1,2);
+ put(count(c.moonShards,"月光碎片"),12);
+ for(const id of PASS_SHARDS)put(c.shardsCollected.includes(id));
+ for(const id of PASS_DROPS)put(loot.own.includes(id));
+ for(let i=0;i<PASS_JOBS.length;i++){
+  const id=loot.wear.weapon[PASS_JOBS[i]];
+  put(passCanWear(id,c)?Math.max(0,PASS_WEAPONS[i].indexOf(id)):0,3)
+ }
+ for(const [slot,width,ids] of PASS_WEAR){
+  const id=loot.wear[slot];put(passCanWear(id,c)?Math.max(0,ids.indexOf(id)):0,width)
+ }
+ put(count(loot.scraps,"鍛造碎片"),12);put(Math.min(6,loot.dry),3);
+ for(const [id,,pages] of PASS_ROOMS)for(let i=0;i<pages;i++){
+  const first=c.study[id]?.first[i];
+  put(typeof first==="boolean");put(first===true)
+ }
+ put(0,4);put(!!c.hallChest);put(0,6);
+ return {code:passGroup(passText(bits+passBits(passCrc(bits),16))),report}
+}
+function decodePass(input){
+ const code=String(input).toUpperCase().replace(/[\s-]+/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
+ if(code.length!==45||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字，請檢查字元與組數。");
+ const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join("");
+ let i=0;
+ const get=(w=1)=>{const n=parseInt(bits.slice(i,i+w),2);i+=w;return n};
+ if(get(4)!==PASS_VERSION)throw Error("這個版本的密語無法讀取。");
+ if(passCrc(bits.slice(0,PASS_DATA_BITS))!==parseInt(bits.slice(PASS_DATA_BITS),2))throw Error("密語檢查未通過，請核對抄寫的字。");
+ const invalid=()=>{throw Error("密語內的冒險進度互相矛盾。")};
+ const job=PASS_JOBS[get(2)],gender=get()?"男版":"女版",tutorialDone=!!get(),c=blankClass();
+ if(!job)invalid();
+ c.jobPass=!!get();
+ for(const [id] of PASS_ROOMS)if(get())c.lit.push(id);
+ for(let n=0;n<3;n++)if(get())c.bossStages.push(n);
+ c.bossShardGranted=!!get();
+ if(c.bossStages.length&&c.lit.length!==5||c.bossShardGranted&&c.bossStages.length!==3)invalid();
+ c.boss=100-c.bossStages.reduce((n,k)=>n+BOSS_PHASE_DMG[k],0);
+ for(let n=0;n<PASS_ROOMS.length;n++)if(get()){
+  const [id]=PASS_ROOMS[n],g=gearById(PASS_FIXED[n]);
+  if(!c.lit.includes(id))invalid();
+  c.equipment.push({slot:g.slot,name:g.name,room:id})
+ }
+ const xp=get(12);
+ if(xp>3040)invalid();
+ addHeroXp(c.hero,xp,HERO_LEVEL.max);
+ for(const [id,props] of PASS_ROOMS){
+  const talk=!!get(),found=props.filter(()=>get()),pass=!!get(),lose=get(2);
+  if(talk||found.length||pass||lose)c.quest[id]={talk,found,pass,lose,answered:0};
+  const r=QUEST_ROOMS[id];
+  for(const p of r.props)if(found.includes(p.id))c.clues.push((r.cluePrefix||r.name+"・")+p.note)
+ }
+ for(const key of PASS_FORMS){const lv=get(2)+1;if(lv>3)invalid();c.relicLevels[key]=lv}
+ c.moonShards=get(12);c.shardsCollected=PASS_SHARDS.filter(()=>get());
+ c.loot.own=PASS_DROPS.filter(()=>get());
+ for(let n=0;n<PASS_JOBS.length;n++){
+  const id=PASS_WEAPONS[n][get(3)];
+  if(!passCanWear(id,c))invalid();c.loot.wear.weapon[PASS_JOBS[n]]=id
+ }
+ for(const [slot,width,ids] of PASS_WEAR){
+  const id=ids[get(width)];if(!passCanWear(id,c))invalid();c.loot.wear[slot]=id
+ }
+ c.loot.scraps=get(12);c.loot.dry=get(3);if(c.loot.dry>6)invalid();
+ for(const [id,,pages] of PASS_ROOMS)for(let n=0;n<pages;n++){
+  const answered=get(),ok=!!get();if(!answered&&ok)invalid();c.study[id].first[n]=answered?ok:null;
+ }
+ if(get(4))invalid();
+ c.hallChest=!!get();
+ if(get(6))invalid();
+ const limits=[];
+ if(c.moonShards===PASS_LIMIT)limits.push("月光碎片");
+ if(c.loot.scraps===PASS_LIMIT)limits.push("鍛造碎片");
+ return {job,gender,tutorialDone,c,limits,gear:c.loot.own.length+c.equipment.length+Number(c.lit.length>=4)+Number(c.boss<=0)}
+}
+
+let passPending=null;
+function passReset(){
+ passPending=null;
+ $("passInput").value="";$("passStatus").textContent="";$("passSummary").textContent="";
+ for(const id of ["passPreview","passExport","passQr"])$(id).hidden=true;
+ $("passReveal").hidden=!hasLive()&&!readAuto()
+}
+function previewPass(){
+ passPending=null;$("passPreview").hidden=true;
+ try{
+  const p=decodePass($("passInput").value);
+  passPending=p;
+  $("passSummary").textContent=JOBS[p.job].name+"（"+p.gender+"）・Lv "+p.c.hero.lv+"・點亮 "+p.c.lit.length+"／5 間・裝備 "+p.gear+" 件";
+  $("passStatus").textContent=p.limits.length?p.limits.join("、")+"已達密語上限 "+PASS_LIMIT+" 片，超出的數量不在密語裡。":"";
+  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由長廊出發。";
+  $("passPreview").hidden=false;$("passConfirm").focus({preventScroll:false});
+ }catch(e){$("passStatus").textContent=e.message}
+}
+function passTargetClass(){return $("cls").value.trim()||"112"}
+function importPass(){
+ if(!passPending||!askLose("用密語恢復"))return false;
+ const {job,gender,tutorialDone,c}=passPending,cls=passTargetClass();
+ closeSlots(false);closeMenu(false);
+ adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode});
+ save();flushAuto();enterExplore(true);return true
+}
+function showPass(){
+ const state=hasLive()?(syncClass(),S):readAuto()?.data;
+ if(!state)return;
+ const {code,report}=encodePass(state);
+ $("passCode").textContent=code;
+ $("passLimit").textContent=report.join("。");
+ $("passExport").hidden=false;$("passCode").focus({preventScroll:false})
+}
+async function copyPass(){
+ const text=$("passCode").textContent;
+ try{await navigator.clipboard.writeText(text);$("passStatus").textContent="密語已複製。"}
+ catch{
+  const range=document.createRange(),sel=getSelection();range.selectNodeContents($("passCode"));sel.removeAllRanges();sel.addRange(range);
+  $("passStatus").textContent="密語已選取，可長按或使用鍵盤複製。";$("passStatus").scrollIntoView({block:"nearest"})
+ }
+}
+function passUrl(code){
+ const url=new URL(location.href);url.search="";url.hash="code="+code;return url.href
+}
+function showPassQr(){
+ const canvas=$("passQr");
+ canvas.hidden=!canvas.hidden;
+ if(canvas.hidden)return;
+ try{drawPassQr(canvas,passUrl($("passCode").textContent));canvas.scrollIntoView({block:"nearest"})}
+ catch(e){canvas.hidden=true;$("passStatus").textContent=e.message}
+}
+function readPassHash(){
+ if(!location.hash.startsWith("#code="))return;
+ const raw=location.hash.slice(6);
+ history.replaceState(history.state,"",location.pathname+location.search);
+ if($("slotPanel").classList.contains("hidden"))openSlots("load");
+ try{$("passInput").value=decodeURIComponent(raw)}catch{$("passInput").value=raw}
+ previewPass()
+}
+window.addEventListener("load",readPassHash);
+window.addEventListener("hashchange",readPassHash);

@@ -6,7 +6,7 @@
   /* ---- service worker（離線可玩） ---- */
   if ("serviceWorker" in navigator) {
     /* v30：不自動 reload（見 index.html 註解），避免遊戲中閃退回主選單 */
-    window.addEventListener("load", function () {
+    {
       // updateViaCache:"none"：SW 腳本本身不吃 HTTP 快取，避免手機卡舊 sw.js 查不到更新
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
         reg.update().catch(function () {});
@@ -28,6 +28,39 @@
       }).catch(function () {
         /* file:// 或不支援時靜默略過，遊戲照常玩 */
       });
+    }
+  }
+
+  const offlineBtn=document.getElementById("downloadOffline"),offlineStatus=document.getElementById("downloadProgress");
+  if(offlineBtn){
+    if(!navigator.serviceWorker){offlineBtn.disabled=true;offlineStatus.textContent="這個瀏覽器無法下載離線素材。";}
+    offlineBtn.addEventListener("click",async()=>{
+      offlineBtn.disabled=true;offlineStatus.textContent="正在準備離線下載…";
+      let channel,timer;
+      const ready=()=>{
+        const controller=navigator.serviceWorker.controller;
+        if(controller)return Promise.resolve(controller);
+        return navigator.serviceWorker.ready.then(reg=>reg.active);
+      };
+      const finish=message=>{
+        clearTimeout(timer);channel?.port1.close();offlineBtn.disabled=false;offlineStatus.textContent=message
+      };
+      const watchdog=()=>{
+        clearTimeout(timer);timer=setTimeout(()=>finish("下載暫停，連線後可按一次繼續。"),25000)
+      };
+      watchdog();
+      try{
+        const worker=await ready();
+        if(!offlineBtn.disabled)return;
+        channel=new MessageChannel();
+        channel.port1.onmessage=({data})=>{
+          if(data.busy){finish("另一個分頁正在下載，稍後可再試。");return}
+          if(data.complete){finish("下載完成，離線也能玩。");return}
+          if(data.complete===false){finish("有素材未下載，連線後可再按一次。");return}
+          offlineStatus.textContent=`下載中 ${data.done}／${data.total}`;watchdog()
+        };
+        worker.postMessage({type:"DOWNLOAD_OFFLINE"},[channel.port2])
+      }catch{finish("無法開始下載，連線後可再按一次。")}
     });
   }
 

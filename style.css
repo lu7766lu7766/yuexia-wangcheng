@@ -2959,3 +2959,19 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 @media(min-height:600px) and (min-width:1000px){.gear-cards{--gear-list:min(352px,45dvh)}}
 @media(max-height:520px) and (orientation:landscape){.gear-cards{--gear-list:calc(100dvh - 238px)}
  #equip .gear-foot .gear-forge{min-height:32px;font-size:12.5px;padding:0 10px;margin:0 6px}}
+
+/* ===== 旅誌密語與存檔提示 ===== */
+.pass-panel{margin:10px 0;padding:10px 12px;border:1px solid #b9965373;border-radius:8px;background:#101629;color:#f4e5c8;font:500 15px/1.4 system-ui,sans-serif}
+.pass-panel h3,.pass-panel p{margin:0 0 6px}
+.pass-panel p:empty{display:none}
+.pass-panel button,.pass-panel input{min-height:44px;margin:0;font-size:15px}
+.pass-panel button{padding:6px 12px}
+.pass-entry,.pass-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pass-entry input{flex:1;min-width:120px;padding:4px 8px;font:16px ui-monospace,monospace;text-transform:uppercase}
+#passPreview,#passExport,#passReveal,#passStatus:not(:empty){margin-top:8px}
+#passCode{width:min(100%,27ch);padding:8px 9px;border-radius:5px;background:#080e20;color:#fff5de;line-height:1.65;font-family:ui-monospace,monospace;font-size:clamp(16px,3.1dvh,20px);letter-spacing:.05em;user-select:all;-webkit-user-select:all;overflow-wrap:normal}
+#passQr{display:block;width:min(190px,100%);height:auto;margin:9px 0 0;background:#fff;image-rendering:pixelated}
+#passQr[hidden],.pass-panel [hidden],#journalSaved[hidden],#resumeLocation[hidden]{display:none}
+#journalSaved{position:fixed;z-index:25;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));padding:4px 8px;border:1px solid #e9c57788;background:#15192dec;border-radius:6px;color:#ffe7ae;font:600 14px system-ui,sans-serif;pointer-events:none}
+#resumeLocation{color:#f3dfae;font:500 14px system-ui,sans-serif;text-align:center}
+#downloadProgress:not(:empty){display:block;margin-top:6px;font-size:14px}

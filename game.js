@@ -184,7 +184,9 @@ function validQuestEntry(e,allowed){
  const found=allowed
   ?[...new Set((Array.isArray(e.found)?e.found:[]).filter(id=>typeof id==="string"&&allowed.includes(id)))]
   :[...new Set((Array.isArray(e.found)?e.found:[]).filter(id=>typeof id==="string"))];
- return {talk:e.talk===true,found,pass:e.pass===true,lose:Number.isInteger(e.lose)&&e.lose>0?Math.min(e.lose,99):0};
+ const out={talk:e.talk===true,found,pass:e.pass===true,lose:Number.isInteger(e.lose)&&e.lose>0?Math.min(e.lose,99):0};
+ if(Number.isInteger(e.answered)&&e.answered>0)out.answered=Math.min(2,e.answered);
+ return out;
 }
 function validQuest(q){
  if(!isRecord(q))return {};
@@ -308,13 +310,12 @@ const revealedRooms=new Map();
 const $=id=>document.getElementById(id);
 function setBg(n){document.body.dataset.bg=n}
 /* 先記在這個分頁，再排一次自動存檔（slots.js） */
-function save(){if(deviceWiped)return;syncClass();if(S.started)S.run||=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S))}catch(e){}queueAuto()}
+function save(immediate=false){if(deviceWiped)return;syncClass();if(S.started)S.run||=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S))}catch(e){}if(immediate)flushAuto();else queueAuto()}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
-const assetVersion="?v="+GAME_VERSION;
 function portrait(job){
  const art=job+"-"+(pickedGender==="男版"?"m":"f");
- return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp${assetVersion}" decoding="sync" alt="">`;
+ return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp" decoding="sync" alt="">`;
 }
 function renderPreview(){const j=JOBS[pickedJob];
  $("heroPreview").innerHTML=portrait(pickedJob);
@@ -343,7 +344,9 @@ function pickJob(k){
 function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
 function refreshTitle(){const n=readSlots().filter(Boolean).length,back=$("btnContinue"),auto=readAuto();
  back.hidden=!hasLive()&&!auto;back.textContent=hasLive()?`回到剛才的冒險（${S.lit.length}/5 房）`:auto?`接著上次的冒險：${slotLine(auto)}`:"";
- $("btnLoad").disabled=!n&&!auto;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"還沒有紀錄";renderTeacher()}
+ const loc=$("resumeLocation"),source=hasLive()?S:auto?.data;
+ loc.textContent=[journalLocationText(source),source?.fromPass?"由密語恢復":""].filter(Boolean).join("・");loc.hidden=!loc.textContent;
+ $("btnLoad").disabled=false;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"也可輸入旅誌密語";renderTeacher()}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
@@ -358,9 +361,9 @@ function takeAutoResume(){
   if(sessionStorage.getItem("wangcheng-booting")==="1"||now-last<60000){setInGameFlag(false);setBooting(false);return false}
   sessionStorage.setItem("wangcheng-autoreload-at",String(now));return true;
  }catch(e){return false}}
-function backToTitle(){enterAgain=false;$("battleResult").textContent="";setInGameFlag(false);
- if(battleScene&&battleScene.hero&&!battleScene.openField)S.posX=Math.round(battleScene.hero.x);
- save();flushAuto();leaveBossArena();pauseExplore();showTitle()}
+function backToTitle(){enterAgain=false;pendingJournalRoom=null;$("battleResult").textContent="";setInGameFlag(false);
+ if(battleScene?.mode==="explore"&&battleScene.hero){S.posX=Math.round(battleScene.hero.x);journalLocation("hall")}
+ save(true);leaveBossArena();pauseExplore();showTitle()}
 
 
 /* v21 WebAudio 合成音效（無外部檔）＋靜音（v31 強化：首次手勢解鎖、背景/中斷恢復、Master匯流排防爆音疊音、立即靜音、動作回饋與跳躍落地音） */
@@ -671,7 +674,7 @@ const AudioSfx=(()=>{
  }
  // 錄音檔音效：進場時載入該職業與共用的；還沒載好或載入失敗時，用上面的合成音頂替。
  const SFX_LEVEL=.5; /* 連打疊音時仍留餘裕，重擊不會被限幅器壓扁 */
- const bank=new Map(),loading=new Set(),lastVariant={};
+ const bank=new Map(),loading=new Set(),unavailable=new Map(),lastVariant={};
  /* 解碼共用一個環境（iPhone 同時開太多個會失敗）；舊版 Safari 只支援回呼形式 */
  let decodeCtx=null;
  const OfflineCtx=()=>window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -680,22 +683,23 @@ const AudioSfx=(()=>{
   if(!ctx)ctx=decodeCtx=new (OfflineCtx())(1,1,44100);
   return new Promise((ok,fail)=>{const p=ctx.decodeAudioData(data,ok,fail);if(p&&p.then)p.then(ok,fail)});
  }
- function prepare(job){
+ function prepare(job,names=Object.keys(SFX_FILES)){
   if(muted||typeof fetch!=="function"||!(audioCtx||OfflineCtx()))return;
-  const queue=Object.keys(SFX_FILES).filter(name=>!SFX_FILES[name].job||SFX_FILES[name].job===job)
+  const queue=[...new Set(names)].filter(name=>SFX_FILES[name]&&(!SFX_FILES[name].job||SFX_FILES[name].job===job))
    .flatMap(name=>Array.from({length:SFX_FILES[name].n},(_,i)=>[name,i]))
-   .filter(([name,i])=>!bank.get(name)?.[i]&&!loading.has(name+"-"+i));
+   .filter(([name,i])=>!bank.get(name)?.[i]&&!loading.has(name+"-"+i)&&(unavailable.get(name+"-"+i)||0)<=nowMs());
   const next=async()=>{
    while(queue.length&&!muted){
     const [name,i]=queue.shift(),id=name+"-"+i;
+    if(loading.has(id)||bank.get(name)?.[i])continue;
     loading.add(id);
     try{
      const r=await fetch(sfxPath(name,i+1));
-     if(!r.ok)continue;
+     if(!r.ok)throw Error("音效未下載");
      const buffer=await decode(await r.arrayBuffer());
      if(!bank.has(name))bank.set(name,[]);
      bank.get(name)[i]=buffer;
-    }catch(e){}finally{loading.delete(id)}
+    }catch(e){unavailable.set(id,nowMs()+8000)}finally{loading.delete(id)}
    }
   };
   for(let i=0;i<4;i++)next();
@@ -740,7 +744,8 @@ const AudioSfx=(()=>{
   }
   lastPlayedAt[kind]=now;
   syncMasterGain(false);
-  const voice=playBank(ctx,sfxCues(kind,opts),WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
+  const cues=sfxCues(kind,opts);prepare(opts?.job||S.job,cues.map(c=>c[0]));
+  const voice=playBank(ctx,cues,WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
   chainSpell(kind,opts,voice);
   if(!voice&&kind!=="cast")synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
   return true;
@@ -748,7 +753,7 @@ const AudioSfx=(()=>{
  function setMuted(next){
   muted=!!next;writeMutedPref(muted);
   if(muted){pending=null;syncMasterGain(true);stopAllVoices(true);try{Music.stop()}catch(e){}}
-  else{unlock();syncMasterGain(false);prepare(S.job)}
+  else{unlock();syncMasterGain(false);prepare(S.job,["ui-click","door"])}
  }
  function suspend(){
   pending=null;stopAllVoices(true);
@@ -907,28 +912,16 @@ const KeyInput=(()=>{
    if(!map[a][1-slot])return{ok:false,reason:"「"+nameOf(a)+"」至少要保留一個按鍵"};
    map[a][slot]="";persist();return{ok:true}}}})();
 function isTyping(){return !!document.activeElement?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])")}
-/* ===== v18 素材預載閘門（只留實際關鍵 hd 素材，舊 bg2/ui/sprites2 殘留已移除）：全部關鍵圖片載完才可開始，失敗可重試 ===== */
-const CRITICAL_ASSETS=[...new Set([
- "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd12/room-clean.webp","assets/hd12/boss-clean.webp",
- "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp","assets/hd13/ui-stone.webp",
+/* 標題只等選角與共用長廊素材；戰鬥貼圖由所選角色和所在場景決定。 */
+const CRITICAL_ASSETS=[
+ "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp",
+ "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp",
  "assets/hd27/door.webp","assets/hd27/door-lit.webp","assets/hd27/door-boss.webp",
- "assets/hd14/fx-hit-hd.webp",
- "assets/hd12/enemy-gargoyle.webp","assets/hd12/enemy-grimoire.webp","assets/hd12/enemy-letter-imp.webp","assets/hd12/boss-messenger.webp",
- "assets/hd12/wolf.webp","assets/hd12/bat.webp","assets/hd12/mist.webp","assets/hd12/candle.webp","assets/hd12/heart.webp",
- ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
-   `assets/hd14/portrait-${j}-${g}.webp`])), /* v30 只預載立繪；六主角動畫條全 decode 逾百MB，iOS 會殺頁重載。選定角色的條由 Phaser 只載該員 */
- ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`),
- "assets/hd14/ico-wolf.webp","assets/hd14/ico-bat.webp","assets/hd14/ico-mist.webp",
-])];
-/* v23 hd23 新素材（跳躍6幀/攻擊12幀/變身8幀，幀寬=圖寬/幀數動態讀）：預載但不擋開始，
-   素材未到位時以舊圖 fallback 驗邏輯，齊了自動改用真幀（勿以佔位覆蓋 hd23）。 */
-/* v50 角色與武器一致性：站姿、跳躍、受擊各角色實際取用的目錄。換圖一律換目錄（舊 service worker 對同一路徑會一直給舊圖）。 */
-/* v65 動作圖改成「手上沒有武器」的底圖（assets/hd65），武器是另一層，換武器不必重載動作。 */
+ ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
+ ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
+];
 const HERO_DIR="assets/hd65/";
-const HD23_ASSETS=[
- ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].flatMap(g=>[
-   `${HERO_DIR}hero-${j}-${g}-jump.webp`])),
- "assets/hd53/form-wolf-low.webp","assets/hd23/form-bat-fly.webp","assets/hd23/form-mist-drift.webp"];
+const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"};
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
 const GUARD_ASSETS={
@@ -945,7 +938,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
     if(src.includes("/portrait-")&&im.decode)im.decode().then(resolve,resolve);
     else resolve()};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
-  im.src=src+assetVersion+(tries?"&retry="+tries:"")};attempt()})}
+  im.src=src+(tries?"?retry="+tries:"")};attempt()})}
 function preloadAssets(list){
  const ov=$("loadingOverlay");if(ov)ov.classList.remove("hidden");
  const retry=$("loadRetry");if(retry)retry.classList.add("hidden");
@@ -962,9 +955,25 @@ function preloadAssets(list){
 function ensurePreloaded(){
  if(preloadState.done)return Promise.resolve(true);
  if(!preloadState.promise)preloadState.promise=preloadAssets(CRITICAL_ASSETS)
-   .then(()=>true) /* v30 不背景預載 hd23 全員（15條解碼逾150MB）；Phaser 只載選定角色+變身 */
    .catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise}
+const prefetchedRooms=new Set();
+function prefetchNextRoom(scene){
+ const run=()=>{
+  if(battleScene!==scene||scene.mode!=="explore"||document.hidden||!canResumeExplore()||scene.practicing)return;
+  if(Math.abs(scene.hero.body.velocity.x)>1||!scene.hero.body.blocked.down||scene.dash||scene.cast){
+   scene.time.delayedCall(2000,run);return
+  }
+  const r=nextRoom();if(!r||prefetchedRooms.has(r.id))return;
+  const data=questRoomData(r.id);if(!data)return;
+  const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
+  const urls=[...new Set([...Object.values(questTexMap(r.id)),...(f?[FOE_DIR+f.file]:[])])];
+  prefetchedRooms.add(r.id);
+  Promise.all(urls.map(url=>fetch(url,{priority:"low"}).then(async res=>{if(!res.ok)throw Error("預抓失敗");await res.arrayBuffer()})))
+   .catch(()=>prefetchedRooms.delete(r.id));
+ };
+ scene.time.delayedCall(2000,run)
+}
 function retryPreload(){const list=preloadState.failed.length?preloadState.failed.slice():CRITICAL_ASSETS;
  preloadState.promise=preloadAssets(list).catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise.catch(()=>{})}
@@ -987,8 +996,8 @@ function startGame(){
  if(!S.savedMark&&!hasProgress({...S,started:false}))markSaved(-1,0); /* 剛開局、什麼都還沒做，不必提醒存檔 */
  save();enterExplore(true)
 }
-function continueGame(){if(hasLive())enterExplore();else loadAuto()}
-let enteringExplore=false,enterAgain=false;
+function continueGame(){if(hasLive())enterFromJournal(false);else loadAuto()}
+let enteringExplore=false,enterAgain=false,pendingJournalRoom=null;
 async function enterExplore(force){
  if(enteringExplore){enterAgain=enterAgain||!!force;return} /* 剛進場又換了一份進度：等這次進完再重開，不可以吞掉 */
  enteringExplore=true;
@@ -1189,7 +1198,7 @@ function roomModeSet(mode){
  if(currentRoom&&!$("view-room").classList.contains("hidden"))openLesson(currentRoom.id);
 }
 function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}Gates.enter("boss");
- leaveBossArena();
+ journalLocation("boss");save(true);leaveBossArena();
  $("courseMsg").textContent=roomExitNotice();
  document.querySelectorAll(".boss-task").forEach((el,i)=>el.textContent=window.PROLOGUE.boss[i]);currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
  const w=$("bossWrap");w.style.animation="none";void w.offsetWidth;w.style.animation="";$("bossMsg").textContent="";
@@ -1312,7 +1321,7 @@ function renderEquip(){
   const act=on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`;
   return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="plus">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);
- el.innerHTML=`<section class="gear-hero" aria-label="角色與數值">
+ el.innerHTML=`<p id="gearStatus" role="status" hidden></p><section class="gear-hero" aria-label="角色與數值">
   <h3>${j.name}・Lv ${heroLv()}<small>${sets.map(t=>"套裝・"+t.name).join(" ")}</small></h3>
   <canvas class="gear-doll" id="gearDoll" width="300" height="330" role="img" aria-label="${j.name}穿著${worn.map(g=>g.name).join("、")}"></canvas>
   <dl class="gear-stats">${now.map(([k,v],i)=>`<div class="${v===base[i][1]?"":better(k,v,base[i][1])?"up":"down"}"><dt>${k}</dt><dd><b>${v}</b></dd></div>`).join("")}</dl>
@@ -1335,7 +1344,7 @@ function levelPane(){
   ${TRIAL.on?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試期間試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
 /* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
 const dollImages=new Map();
-function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();im.onload=()=>done(im);im.onerror=()=>{dollImages.delete(src);done(null)};im.src=src+assetVersion}));return p}
+function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();im.onload=()=>done(im);im.onerror=()=>{dollImages.delete(src);done(null)};im.src=src}));return p}
 let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
@@ -1363,10 +1372,21 @@ function gearTabSet(slot){gearTab=slot;gearPick=null;renderEquip();$("equip").qu
 function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
  if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
 /* 點裝備卡：有的就換上；光靈與光環再點一次卸下；沒有的只看說明 */
-function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)return;
+async function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)return;
  gearPick=id;gearTab=g.slot;
  const focus=`[data-gear="${id}"]`;
  if(!gearOwned(g)||gearWorn(id)&&!["charm","aura"].includes(g.slot)){renderEquip();$("equip").querySelector(focus)?.focus({preventScroll:true});return}
+ if(g.slot==="weapon"&&battleScene?.hero?.active){
+  const sc=battleScene,run=S,texture=weaponTexture(id,sc.cfg.sheet);
+  if(!sc.textures.exists(texture)){
+   $("gearStatus")?.removeAttribute("hidden");
+   if($("gearStatus"))$("gearStatus").textContent="正在準備武器…";
+   if(!await sc.prepareWeapon(id)){
+    if($("gearStatus"))$("gearStatus").textContent="武器尚未下載，連線後可再試。";return
+   }
+   if(sc!==battleScene||run!==S||gearPick!==id)return;
+  }
+ }
  wearGear(gearWorn(id)?null:id,g.slot);playCue("gear-equip");gearChanged(focus)}
 function wearGear(id,slot){const w=S.loot.wear;if(slot==="weapon")w.weapon[S.job]=id;else w[slot]=id}
 /* 鍛造：做出來才知道是哪一件，一定是這個部位還沒有的 */
@@ -1481,19 +1501,19 @@ function bossUI(){
  if(btn){btn.disabled=done||S.boss<=0;btn.textContent=done?"本班已結算":"依繳交率扣血"}
  if(undo)undo.disabled=!done;
  if(st)st.textContent=done?("已結算：繳交率 "+S.bossSubmit.rate+"%（門檻 "+S.bossSubmit.threshold+"%），扣 "+S.bossSubmit.damage+" HP"):""}
-function bossHit(n,why,inBattle){if(!roomUnlock("boss").open||S.boss<=0||n<=0){bossUI();return}S.boss=Math.max(0,S.boss-n);if(S.boss===0)S.jobPass=true;save();bossUI();refreshChar();if(!inBattle)playSfx('hit');
+function bossHit(n,why,inBattle){if(!roomUnlock("boss").open||S.boss<=0||n<=0){bossUI();return}S.boss=Math.max(0,S.boss-n);if(S.boss===0)S.jobPass=true;bossUI();refreshChar();if(!inBattle)playSfx('hit');
  const f=$("bossFace");f.classList.remove("hit");void f.offsetWidth;f.classList.add("hit");
  $("bossMsg").textContent=why+"，Boss -"+n+" HP";
  if(S.boss<=0){bossUI();renderMap();
    if(!S.bossShardGranted){S.bossShardGranted=true;grantMoonShards(3,"擊退序章 Boss",!inBattle)}
-   checkRelicUnlocks(true);syncGear();updateSkillUI()}}
+   checkRelicUnlocks(true);syncGear();updateSkillUI()}
+ save(true)}
 const BOSS_PHASE_DMG=[30,30,40];
 /* 黑板與實戰共用的唯一「完成階段」入口：檢查未完成→寫階段→扣血→首次獎勵→儲存。 */
 function completeBossStage(id,why,inBattle){
  if(!roomUnlock("boss").open||!(id in BOSS_PHASE_DMG)||S.bossStages.includes(id))return false;
  S.bossStages=validBossStages([...S.bossStages,id]);
  bossHit(BOSS_PHASE_DMG[id],why,inBattle);
- save();
  return true;
 }
 function bossSubmit(){if(!roomUnlock("boss").open||S.boss<=0)return;if(S.bossSubmit&&S.bossSubmit.done){$("bossMsg").textContent="本班階段三已結算過，不會重複扣血；需要重算請按「復原結算」。";bossUI();return}
@@ -2000,7 +2020,7 @@ function syncGameClock(game){
 }
 function startExplore(force){
   if(bossArenaOn){bossArenaOn=false;force=true} /* 戰場不沿用：重開長廊 */
-  AudioSfx.prepare(S.job);
+  AudioSfx.prepare(S.job,["ui-click","door",...sfxCues("attack",{job:S.job}).map(c=>c[0])]);
   const j=JOBS[S.job]; setBg("battle");
   setMsg(j.name+" Lv "+heroLv()+"　HP "+heroMaxHp(gearMods())+" 攻擊 "+Math.round(j.atk*levelMul(heroLv()))+" 暴擊 "+Math.round(j.crit*100)+
     "%。沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。載入素材中…");
@@ -2052,7 +2072,8 @@ function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined
   /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&roomUnlock("boss").open}
 function startBossBattle(){
   if(!canStartBossBattle()||bossArenaOn||S.boss<=0)return;
-  if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x);save()} /* 離場回到原地 */
+  if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x)} /* 離場回到原地 */
+  journalLocation("boss");save(true);
   resetBattleInput();
   bossArenaOn=true;battleActive=true;currentRoom=null;
   $("battleResult").textContent="";setMsg("");showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
@@ -2067,7 +2088,7 @@ function leaveBossArena(){
   return true;
 }
 function returnBossToBoard(){if(bossArenaOn)showBoss()}
-function quitBossArena(){if(leaveBossArena()){refreshChar();requestAnimationFrame(()=>refreshScale())}}
+function quitBossArena(){if(leaveBossArena()){journalLocation("hall");save(true);refreshChar();requestAnimationFrame(()=>refreshScale())}}
 function endBattle(result){
   resetBattleInput();bossArenaOn=false;
   if(result){
@@ -3023,8 +3044,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);
     if(GUARD_ASSETS[sheet])loadImg(sheet+"-guard",GUARD_ASSETS[sheet]);
     if(HAMMER_ASSETS[sheet])loadImg("fx-hammer-"+sheet.slice(-1),HAMMER_ASSETS[sheet].file); /* v51 揮鎚殘影用的鎚頭（缺檔只少殘影） */
-    for(const g of GEAR)if(g.job===this.cfg.jobKey)loadImg(weaponTexture(g.id,sheet),weaponFile(g.id,sheet));
-    for(const g of GEAR)if(g.from)loadImg("i-"+g.id,gearIcon(g)); /* 掉在地上的裝備 */
+    const weapon=wornId("weapon",this.cfg.jobKey);
+    loadImg(weaponTexture(weapon,sheet),weaponFile(weapon,sheet));
     /* v42 新動作圖：只載選定角色、且 HERO_MOTION 已填 new 資料的 action（格狀 512×512） */
     for(const [action,entry] of Object.entries(HERO_MOTION[sheet.slice(5)]||{})){
       const key="hero42-"+sheet.slice(5)+"-"+action;
@@ -3033,24 +3054,73 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.load.spritesheet(key,entry.new.file||HERO_DIR+"hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
       }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
-    ["wolf","bat","mist"].forEach((form,i)=>{
-      if(!this.textures.exists("form-"+form+"-sheet"))
-        loadImg("raw-form-"+form,"assets/"+["hd53/form-wolf-low","hd23/form-bat-fly","hd23/form-mist-drift"][i]+".webp");
-    });
-    loadImg("skeleton", "assets/hd50/enemy-skeleton.webp");
-    if(typeof FOE_ART!=="undefined")this.loadFoes(loadImg); /* v81 怪物動作圖集 */
-    /* 信使新姿勢只給 Boss 戰場（離場在 create 的 shutdown 釋放） */
-    if(this.cfg.mode==="quest")for(const [k,f] of Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
-    if(this.cfg.mode==="boss")for(const n of BOSS_ART.names){
-      const key="boss-"+n+"-v50";
-      if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
+    for(const [form,path] of Object.entries(FORM_ASSETS)){
+      const actual=S.relicOverride?.[form]??(S.relics[form]||S.lit.length>=RELICS[form].rooms||S.boss<=0);
+      if(!this.textures.exists("form-"+form+"-sheet")&&(actual||form==="wolf"&&!S.tutorialDone)){
+        loadImg("raw-form-"+form,path);
+        this.load.on("loaderror",file=>{
+          if(file.key==="raw-form-"+form)loadImg(form,"assets/hd12/"+form+".webp")
+        });
+      }
     }
-    for(const k of ["scroll","flame"])loadImg("fx-boss-"+k,"assets/hd62/fx-boss-"+k+".webp");
-    ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
-      "enemy-grimoire", "enemy-gargoyle", "enemy-letter-imp"].forEach(k =>
-      loadImg(k, "assets/hd12/" + k + ".webp"));
+    const mobFallback={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"]};
+    if(typeof FOE_ART!=="undefined"){
+      this.loadFoes(loadImg);
+      this.load.on("loaderror",file=>{
+        const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)-s$/)?.[1];
+        if(kind)loadImg(...mobFallback[kind])
+      });
+    }else for(const [key,path] of Object.values(mobFallback))loadImg(key,path);
+    if(this.cfg.mode==="quest")for(const [k,f] of Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
+    if(this.cfg.mode==="boss"){
+      for(const n of BOSS_ART.names){
+        const key="boss-"+n+"-v50";
+        if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
+      }
+      for(const k of ["scroll","flame"])loadImg("fx-boss-"+k,"assets/hd62/fx-boss-"+k+".webp");
+    }
+    if(this.cfg.mode==="boss"||this.cfg.mode==="battle")loadImg("boss-messenger","assets/hd12/boss-messenger.webp");
+    for(const k of ["candle","heart"])loadImg(k,"assets/hd12/"+k+".webp");
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
     this.guardLoad();
+  }
+  async loadSceneImage(key,path){
+    const textures=this.textures;
+    if(textures.exists(key))return true;
+    const im=await dollImage(path);
+    if(!im||!textures.game?.isBooted)return false;
+    if(!textures.exists(key))textures.addImage(key,im);
+    return textures.exists(key)
+  }
+  buildFormArt(form){
+    const [rate,mode,fallbackRate]={wolf:[17,"walk",12],bat:[14,"fly",12],mist:[8,"mist",6]}[form];
+    const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2);
+    if(strip){
+      this.dropTexture("raw-form-"+form);this.formAnims[form]=base+"23";this.heroPoses[strip]=FORM_POSES[form];
+      this.motionAnim(base+"23",strip,rate,-1);return
+    }
+    const image=this.textures.get(form).frameTotal===1;
+    const fallback=image?this.makeMotionSheet(form,form+"-motion",6,mode,512):form;
+    const frame=this.textures.get(fallback).get(0),spec=FORM_BODY[RELICS[form].form];
+    this.heroPoses[fallback]=[frame.height,[frame.width/2,image?Math.min(frame.height,spec.contentBottom):frame.height*.9]];
+    this.formAnims[form]=base;this.motionAnim(base,fallback,fallbackRate,-1)
+  }
+  loadFormArt(form){
+    if(this.formAnims[form])return Promise.resolve(true);
+    const anims=this.formAnims;
+    return this.loadSceneImage("raw-form-"+form,FORM_ASSETS[form]).then(ok=>{
+      if(ok)return true;
+      // 原圖未載到時沿用已繪好的備援圖。
+      return this.loadSceneImage("asset-form-"+form,"assets/hd12/"+form+".webp").then(hasPhoto=>{
+        const tex=this.textures,d=hasPhoto&&tex.get("asset-form-"+form).getSourceImage();
+        if(d){this.dropTexture(form);tex.addImage(form,d)}
+        return true
+      });
+    }).then(()=>{
+      if(this.formAnims!==anims||!this.sys.isActive())return false;
+      if(!anims[form])this.buildFormArt(form);
+      return true
+    })
   }
   /* v56 載入看門狗：Phaser 對沒有回應的圖片會永遠等下去。連續 LOAD_STALL 秒完全沒有進展，
      就把卡住的那幾張放棄重抓；重抓 LOAD_RETRY 次仍不行就當成缺圖，走既有的替代圖，至少進得了遊戲。 */
@@ -3382,7 +3452,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
     this.ensureSheet("skeleton", 15, 96, FB.skeleton);
-    this.ensureSheet("boss-messenger", 16, 128, FB.boss);
+    if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("wolf", 6, 96, FB.wolf);
     this.ensureSheet("bat", 4, 96, FB.bat);
     this.ensureSheet("mist", 2, 96, FB.mist);
@@ -3409,7 +3479,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.events.once("shutdown",()=>keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)}));
     }
     this.bossSheets={};
-    [["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
+    if(arena||this.mode==="battle")[["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
       const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
       this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
@@ -3426,23 +3496,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.heroAttack2Sheet)this.heroPoses[this.heroAttack2Sheet]=poses.attack2;
     this.buildMotion();
     this.formAnims={};
-    [["wolf",17,"walk",12],["bat",14,"fly",12],["mist",8,"mist",6]].forEach(([form,rate,mode,fallbackRate])=>{
-      const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2);
-      if(strip){
-        this.dropTexture("raw-form-"+form);
-        this.formAnims[form]=base+"23";
-        this.heroPoses[strip]=FORM_POSES[form];
-        this.motionAnim(base+"23",strip,rate,-1);
-      }else{
-        const image=this.textures.get(form).frameTotal===1;
-        const fallback=image?this.makeMotionSheet(form,form+"-motion",6,mode,512):form;
-        const frame=this.textures.get(fallback).get(0);
-        const spec=FORM_BODY[RELICS[form].form];
-        this.heroPoses[fallback]=[frame.height,[frame.width/2,image?Math.min(frame.height,spec.contentBottom):frame.height*.9]];
-        this.formAnims[form]=base;
-        this.motionAnim(base,fallback,fallbackRate,-1);
-      }
-    });
+    for(const form of Object.keys(FORM_ASSETS)){
+      if(this.textures.exists("raw-form-"+form)||this.textures.exists("form-"+form+"-sheet"))this.buildFormArt(form);
+    }
     this.fxInit();
     for(let i=0;i<2;i++)this.fxGhosts.push({active:false,
       spr:this.add.sprite(0,0,sheet).setActive(false).setVisible(false)});
@@ -3606,7 +3662,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
 
     /* Boss：迷途信使（長廊盡頭，擲咒卷攻擊） */
-    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||"boss-messenger", 0).setDepth(9);
+    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||sheet, 0).setDepth(9);
     this.hdFit(this.boss,248);
     this.bossShadow=this.add.ellipse(this.boss.x,GROUND_Y+6,86,14,0x000000,.45).setDepth(3);
     this.boss.body.setAllowGravity(false);
@@ -3688,9 +3744,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
+    if(this.mode==="explore")prefetchNextRoom(this);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
-      if(!this.game.renderer?.gl?.isContextLost?.()){setBooting(false);bootDone()} /* 第一次有效畫出才算進場成功 */
+      if(!this.game.renderer?.gl?.isContextLost?.()){
+        setBooting(false);bootDone();
+        if(this.mode==="explore"&&pendingJournalRoom){
+          const id=pendingJournalRoom;pendingJournalRoom=null;
+          if(id==="boss")startBossBattle();else if(id==="rest")enterRest();else if(canStartQuest(id))startQuest(id);
+        }
+      } /* 第一次有效畫出才算進場成功 */
     });
   }
 
@@ -3835,7 +3898,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(!S.shardsCollected)S.shardsCollected=[];
         if(!S.shardsCollected.includes(d.id))S.shardsCollected.push(d.id);
         this.fxHeartFlash(d.x,d.y);playCue("loot-get");
-        grantMoonShards(1,"示範區拾取");save();
+        grantMoonShards(1,"示範區拾取");save(true);
       }}}
   /* 頻繁進出門不能一直重抽菁英：長廊兩隻菁英至少隔一分鐘 */
   spawnCorridorMobs(){
@@ -4037,6 +4100,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.arm={g,tune,fx:tune?.fx||"",weapon:tuneWeapon(WEAPONS[this.cfg.jobKey],tune)};
   }
   /* v64 穿脫裝備立即生效：血量照原本的比例換算，不會因此倒下或回滿 */
+  prepareWeapon(id){return this.loadSceneImage(weaponTexture(id,this.cfg.sheet),weaponFile(id,this.cfg.sheet))}
   applyGear(){
     const rate=this.maxhp?this.hp/this.maxhp:1,old=this.arm.g.id;
     this.setArm();
@@ -4048,6 +4112,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.gear=gearMods();this.lvMul=levelMul(heroLv());this.maxhp=heroMaxHp(this.gear);
     if(!this.dead)this.hp=Math.max(1,Math.round(this.maxhp*rate));
     this.dressHero();this.syncHeroVisual();
+    const id=this.arm.g.id,key=weaponTexture(id,this.cfg.sheet);
+    if(!this.textures.exists(key))this.prepareWeapon(id).then(ok=>{
+      if(ok&&battleScene===this&&this.arm.g.id===id&&this.hero?.active){this.dressHero();this.syncHeroVisual()}
+    });
     this.drawHud();this.updateCooldownUI(); /* 魔法鍵上的耗魔跟著換 */
   }
   spellCost(){return Math.round((this.arm.tune?.magicCost||MAGIC[this.cfg.jobKey].cost)*this.gear.cost)}
@@ -4563,7 +4631,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   dressHero(){
     if(!this.heroWeapon)return;
     const job=this.cfg.jobKey,key=weaponTexture(this.arm.g.id,this.cfg.sheet),base=weaponTexture("w-"+job+"-0",this.cfg.sheet);
-    const use=this.textures.exists(key)?key:base;
+    const use=this.textures.exists(key)?key:this.weaponKey&&this.textures.exists(this.weaponKey)?this.weaponKey:base;
     this.weaponKey=this.textures.exists(use)?use:null;
     if(this.weaponKey)this.heroWeapon.setTexture(this.gripTexture(this.weaponKey));
     const dye=gearById(wornId("outfit"))?.dye,pipes=this.renderer?.pipelines,band=CLOTH_HUE[job];
@@ -5211,6 +5279,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!relicUnlocked(key)&&!borrow){
       setMsg("🔒 遺物「"+RELICS[key].name+"」尚未解鎖（"+RELICS[key].unlockDesc+"）。");
       updateSkillUI();return}
+    if(!this.formAnims[key]){
+      const token=this.transformArtToken={};
+      setMsg("正在準備"+RELICS[key].name+"…");
+      this.loadFormArt(key).then(ok=>{
+        if(ok&&this.transformArtToken===token&&battleScene===this&&canResumeExplore())this.transform(f);
+      });
+      return
+    }
+    this.transformArtToken=null;
     const cdUntil=(this.transformCdUntilByForm||{})[f]||0;
     if(now<cdUntil){
       setMsg(f+"冷卻中，還要 "+Math.ceil((cdUntil-now)/1000)+" 秒（其他形態可連招）。");

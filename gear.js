@@ -415,7 +415,7 @@ const GEAR_SCENE={
     if(this.tutorial||this.bossFight)return;
     const g=rollLoot(S.loot,{job:S.job,luck:this.gear.luck,...opts});
     if(g)this.spawnDrop(gainLoot(S.loot,g),x,y);
-    save()},
+    if(g)save(true);else save()},
   spawnDrop(got,x,y){
     const {g}=got,key="i-"+g.id,color=GEAR_RARE[g.rare].hex,add=Phaser.BlendModes.ADD,[a,b]=DEMO.bridgeGap;
     x=Phaser.Math.Clamp(x,(this.worldL||0)+50,this.worldW-50);
@@ -424,6 +424,10 @@ const GEAR_SCENE={
     this.drops.push({...got,x,y,vx:Phaser.Math.Between(-40,40),vy:-380,floor:(ledge?ledge.top:GROUND_Y)-24,born:this.time.now,last:this.time.now,color,beam,
       glow:this.add.image(x,y,"dress-glow").setBlendMode(add).setTint(color).setDepth(10.4).setScale(1.5),
       img:this.add.image(x,y,this.textures.exists(key)?key:"dress-glow").setDepth(10.5).setDisplaySize(46,46)});
+    const drop=this.drops.at(-1);
+    if(!this.textures.exists(key))this.loadSceneImage(key,gearIcon(g)).then(ok=>{
+      if(ok&&drop.img.active)drop.img.setTexture(key).setDisplaySize(46,46);
+    });
     playCue("loot-get",0.9)},
   stepDrop(d,time){
     const dt=Math.min(50,time-d.last)/1000,age=time-d.born,h=this.hero;d.last=time;
