@@ -429,7 +429,7 @@ test("Immediate mute stops all playing/scheduled oscillators, updates UI & persi
   env.withGesture(() => api.toggleMute());
   assert.equal(api.isMuted(), true);
   assert.equal(storage.get("wangcheng-muted"), "1");
-  assert.equal(elements.get("btnMute").textContent, "音效關");
+  assert.equal(elements.get("btnMute").textContent, "聲音關");
   assert.equal(elements.get("btnMute").getAttribute("aria-pressed"), "true");
   assert.equal(api.AudioSfx.activeCount(), 0, "All active voices must be stopped immediately on mute");
 
@@ -444,7 +444,7 @@ test("Immediate mute stops all playing/scheduled oscillators, updates UI & persi
   env.withGesture(() => api.toggleMute());
   assert.equal(api.isMuted(), false);
   assert.equal(storage.get("wangcheng-muted"), "0");
-  assert.equal(elements.get("btnMute").textContent, "音效開");
+  assert.equal(elements.get("btnMute").textContent, "聲音開");
   assert.equal(elements.get("btnMute").getAttribute("aria-pressed"), "false");
   assert.ok(ctx.oscillators.length > oscCountMuted, "Unmuting should play confirmation SFX");
 });
@@ -789,8 +789,8 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
     assert.ok(realMuteCheck.beforeActive >= 3);
     assert.equal(realMuteCheck.afterActive, 0, "Clicking #btnMute must immediately stop active voices");
     assert.ok(realMuteCheck.afterGain < 0.001, "Master gain must ramp down to ~0 within 30ms");
-    assert.equal(realMuteCheck.labelMuted, "音效關");
-    assert.equal(realMuteCheck.labelUnmuted, "音效開");
+    assert.equal(realMuteCheck.labelMuted, "聲音關");
+    assert.equal(realMuteCheck.labelUnmuted, "聲音開");
 
     // 4) Verify Door Entry Deduplication (single door SFX, no re-entry while in room, bat form doesn't enter)
     const doorResult = await evalJs(`(async () => {
