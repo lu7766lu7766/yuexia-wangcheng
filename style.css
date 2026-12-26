@@ -3037,8 +3037,10 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 }
 
 /* ===== v82 結算兩拍、複習題、線索頁課堂筆記、冒險證明 ===== */
-/* 冒險證明鈕疊在地圖標題列右側，不佔掉房間卡的高度 */
-#view-map>#proofOpen{position:relative;flex:none;align-self:flex-end;display:block;width:fit-content;min-height:44px;margin:-30px 0 2px auto;padding:4px 12px;font-size:14px}
+/* 冒險證明鈕與地圖標題同一列，不佔掉房間卡的高度 */
+#view-map .map-head{flex:0 0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:0 0 4px}
+#view-map .map-head h2{grid-column:2;margin:0;font-size:clamp(15px,3.4dvh,21px);text-align:center;white-space:nowrap}
+#view-map .map-head #proofOpen{grid-column:3;justify-self:end;min-height:44px;margin:0;padding:4px 12px;font-size:14px;white-space:nowrap}
 .q-loot{display:flex;gap:14px;align-items:center;justify-content:center;margin:2px auto 8px;text-align:left}
 .q-loot img{width:84px;height:84px;object-fit:contain;border:2px solid #cfd6ee;border-radius:10px;background:radial-gradient(circle at 50% 45%,#4b5283,#14163a)}
 .q-loot.r1 img{border-color:#5ab4ff}.q-loot.r2 img{border-color:#b66bff}.q-loot.r3 img{border-color:#ffa62e}
@@ -3090,6 +3092,75 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
  #proofLamps{margin-bottom:4px}#proofLamps li{padding:3px 2px;gap:1px}#proofLamps i{width:18px;height:18px}
  .proof-card dl{font-size:15px;line-height:1.35;gap:1px 12px}
  .proof-note{margin:3px 0;font-size:13px}
+ /* B2 手機地圖卡片不溢出：標題與冒險證明同列，重新分配高度 */
+ #view-map .map-head{margin:0 0 2px}
+ #view-map .map-head h2{font-size:16px}
+ #view-map .map-meta{margin:0 0 3px;padding:2px 8px;line-height:1.2}
+ #view-map .map{gap:5px}
+ #view-map .room{padding:2px 4px;gap:1px}
+ #view-map .room svg{width:28px;height:28px;min-width:28px;min-height:28px;padding:2px}
+ #view-map .room b{font-size:15px;line-height:1.1}
+ #view-map .room .small{font-size:14px;line-height:1.1}
+ #view-map .room .room-kind{margin-top:0;font-size:12px;line-height:1.15}
+ #view-map .map-hint{margin:3px 0 0}
+ /* B1 手機五關與 Boss 作答字級統一 ≥15px，收緊間距避免捲動與截字 */
+ #questUi .q-box{padding:5px 10px}
+ #questUi .q-rule,#questUi .q-page-no,#questUi .q-items b,#questUi .q-items button,
+ #questUi .q-step-tab,#questUi .q-step-opt,#questUi .q-step-name,
+ #questUi .q-ord-card,#questUi .q-ord-txt,#questUi .q-pick-q,#questUi .q-pick-opts button,
+ #questUi .q-fill-q,#questUi .q-fill-left,#questUi .q-fill-left b,#questUi .q-fill-left i,#questUi .q-fill-left span,
+ #questUi .q-roster,#questUi .q-roster b,#questUi .q-fill-rows b,#questUi .q-fill button,#questUi .q-fill-cur,
+ #questUi .q-fill-step-opts button,#questUi .q-preview,#questUi .q-rune-line,#questUi .q-rune-line span,
+ #questUi .q-url,#questUi .q-url-note,#questUi .q-url-note code,#questUi .q-wrong,#questUi .q-hint,
+ #questUi .q-foot button{font-size:15px}
+ #questUi .q-items{gap:3px 6px;margin:3px 0}
+ #questUi .q-items li{padding:2px 5px}
+ #questUi .q-items img{width:34px;height:34px}
+ #questUi .q-page-no{margin-right:5px;padding:0 5px;line-height:1.25}
+ #questUi .q-sort-step{gap:3px;margin:3px 0}
+ #questUi .q-step-card{padding:5px 10px}
+ #questUi .q-order{margin:3px 0}
+ #questUi .q-ord-grid{gap:4px 6px}
+ #questUi .q-ord-card{padding:3px 7px;line-height:1.2}
+ #questUi .q-picks{gap:3px;margin:3px 0}
+ #questUi .q-picks li{padding:3px 6px;gap:2px}
+ #questUi .q-fill{gap:2px;margin:2px 0}
+ #questUi .q-fill-cols{grid-template-columns:minmax(0,.88fr) minmax(0,1.28fr);gap:5px}
+ #questUi .q-fill-left{padding:3px 7px;line-height:1.22}
+ #questUi .q-roster{gap:0 6px;margin-top:2px;line-height:1.2}
+ #questUi .q-fill-rows{gap:2px}
+ #questUi .q-fill-rows li{grid-template-columns:auto minmax(0,1fr);padding:1px 4px;gap:3px}
+ #questUi .q-fill button{padding:2px 2px}
+ #questUi .q-preview{padding:2px 6px;line-height:1.2}
+ #questUi .q-rune-line{line-height:1.28}
+ #questUi .q-fill-step-opts{gap:2px}
+ #questUi .q-foot{gap:6px;margin-top:2px}
+ #bossUi{padding:4px 10px;max-height:calc(100% - 72px);bottom:calc(4px + env(safe-area-inset-bottom));line-height:1.22}
+ #bossUi #bfTitle,#bossUi #bfStatus,#bossUi #bfText,#bossUi #bfSlots li,#bossUi #bfFeedback,
+ #bossUi #bfHintOut,#bossUi .bf-preview code,#bossUi .bf-page,#bossUi .bq-card,#bossUi .bq-opt,#bossUi .bq-opt b,
+ #bossUi .bf-foot button,#bossUi #bfHint{font-size:15px}
+ #bossUi #bfText{margin:1px 0 2px;line-height:1.2}
+ #bossUi #bfSlots{margin:3px 0;gap:4px}
+ #bossUi #bfSlots li{min-width:82px;padding:1px 5px;line-height:1.2}
+ #bossUi .bf-preview{margin:2px 0;gap:5px}
+ #bossUi .bf-preview code{padding:2px 5px;line-height:1.18}
+ #bossUi .bf-page{padding:2px 5px;line-height:1.18}
+ #bossUi #bfFeedback{margin:2px 0;padding:2px 7px;line-height:1.2}
+ #bossUi #bfHintOut{margin:1px 0;line-height:1.18}
+ .bq-choices{gap:3px;margin:2px 0}
+ #bossUi .bq-card,#bossUi .bq-opt{min-height:44px;padding:2px 7px;line-height:1.16}
+ #bossUi .bf-foot{margin-top:2px;gap:6px}
+}
+@media(max-height:340px){
+ #bossUi{padding:2px 8px;max-height:calc(100% - 62px);bottom:calc(2px + env(safe-area-inset-bottom));line-height:1.15;width:calc(100% - 10px)}
+ #bossUi #bfText{margin:0;line-height:1.15}
+ #bossUi #bfSlots{margin:1px 0}
+ #bossUi #bfSlots li{padding:0 5px;line-height:1.15}
+ .bq-choices{gap:2px;margin:1px 0}
+ #bossUi .bq-card,#bossUi .bq-opt{min-height:44px;padding:1px 6px;line-height:1.12}
+ #bossUi #bfFeedback{margin:1px 0;padding:1px 6px;line-height:1.14}
+ #bossUi #bfHintOut{margin:0;line-height:1.14}
+ #bossUi .bf-foot{margin-top:1px}
 }
 
 /* ===== 旅誌密語與存檔提示 ===== */

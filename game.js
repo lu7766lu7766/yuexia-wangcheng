@@ -831,7 +831,9 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
  p.classList.add("hidden");p.classList.remove("is-boss");
  const br=$("menuBossRow");if(br)br.hidden=true;
  if(wasBoss&&resume&&battleScene?.bossFight)battleScene.bossFight.userPaused=false;
- menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
+ const back=menuReturnFocus;menuReturnFocus=null;if(resume)resumeExplore();
+ if(resume&&document.body.dataset.input==="keyboard"&&back&&back!==document.body&&back.isConnected&&back.getClientRects?.().length)back.focus({preventScroll:true});
+ else{back?.blur?.();document.activeElement?.blur?.();}}
 /* 換到別的畫面時維持暫停，由那個畫面關閉時恢復 */
 function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
@@ -3790,8 +3792,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.readDashInput();
       /* 貼地赤焰燒到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
       if(letter.urgent&&Math.abs(hero.body.center.x-letter.x)>BOSS_RULE.lowCore)return;
-      const dmg=letter.eliteBolt?letter.dmg:letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x;
+      const dmg=letter.eliteBolt?letter.dmg:letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x,before=this.hp;
       this.destroyLetter(letter); this.hurtHero(dmg, x);
+      if(letter.isBossLetter)this.bossFight?.resolveLetter(letter,this.hp<before);
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
