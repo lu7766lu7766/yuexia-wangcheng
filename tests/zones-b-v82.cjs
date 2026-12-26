@@ -184,7 +184,7 @@ async function mash(page, seed) {
     const room = T.q().key;
     for (let i = 0; i < 300; i++) {
       const q = T.q(); if (!q || q.key !== room || q.busy) break;
-      const list = q.things.filter(t => t.type !== 'door'), t = list[rnd(list.length)], act = rnd(6);
+      const list = q.things.filter(t => t.type !== 'door' && Number.isFinite(t.x)), t = list[rnd(list.length)], act = rnd(6);
       T.put(t.x + rnd(101) - 50, rnd(3) ? t.base : 470);
       battleScene.face = t.x >= battleScene.hero.x ? 1 : -1;
       if (act < 2) { T.step(2); const n = q.near(); if (n && n.type !== 'door') q.use(n); }
@@ -195,3 +195,130 @@ async function mash(page, seed) {
     }
   }, seed);
 }
+
+/* ===== 地下水道 ===== */
+/* 站在箱子的另一邊按上，往 dir 推一格 */
+const pushTo = (page, slot) => page.evaluate(slot => {
+  for (let i = 0; i < 6 && T.o('crate').slot !== slot; i++) { const c = T.o('crate'); T.put(c.x - Math.sign(slot - c.slot) * 30); T.step(3); if (T.q().near() === c) T.q().use(c); T.step(40); }
+  return T.o('crate').slot;
+}, slot);
+const press = (page, id, wait = 40) => page.evaluate(([id, wait]) => T.press(id, wait), [id, wait]);
+const WATER = {
+  water1: async page => { if (await run(page, () => T.o('pool').full)) await press(page, 'valve', 150); },
+  water2: async page => { if (await run(page, () => T.o('pool').full)) await press(page, 'valve', 90); await pushTo(page, 2); await press(page, 'valve', 200); },
+  water3: async page => { for (const [v, p] of [['gold', 'left'], ['blue', 'right']]) if (await page.evaluate(p => T.o(p).full, p)) await press(page, v, 90); await pushTo(page, 2); await press(page, 'blue', 200); },
+};
+const jumpFrom = (page, x, frames = 70) => page.evaluate(([x, frames]) => {
+  T.put(x); T.step(10); let high = 999; BattleInput.jumpTap = true; BattleInput.jump = true;
+  for (let i = 0; i < frames; i++) { T.step(); high = Math.min(high, battleScene.hero.body.bottom); } BattleInput.jump = false; T.step(60); return Math.round(high);
+}, [x, frames]);
+
+for (const job of JOBS) test('水道正解：' + job + ' 不變身、不二段跳，用武器敲閥門和箱子走到水滴鑰匙', { timeout: 180000 }, async t => {
+  const page = await open(t, { job });
+  await go(page, 'water1');
+  assert.equal(await run(page, () => (T.put(700), BattleInput.axisX = 1, T.step(90), BattleInput.axisX = 0, battleScene.hero.x < 730)), true, '鐵閘關著走不過去');
+  await hit(page, 'valve'); await run(page, () => T.step(150));
+  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('grate').open, zoneWorld().solved]), [false, true, ['water1']]);
+  assert.equal(await exit(page, 'water1'), 'water2');
+  await run(page, () => T.freeze());
+  await hit(page, 'crate', -50); await hit(page, 'crate', -50);
+  assert.equal(await run(page, () => T.o('crate').slot), 2, '敲兩下推到卡槽');
+  await hit(page, 'valve'); await run(page, () => T.step(200));
+  assert.deepEqual(await solved(page), ['water1', 'water2', 'water2-fight']);
+  /* 真的踩著箱子跳上高台 */
+  const climb = await run(page, () => {
+    const s = battleScene, out = [];
+    T.put(600); T.step(5); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = 1; for (let i = 0; i < 18; i++) T.step(); BattleInput.axisX = 0; for (let i = 0; i < 50; i++) T.step(); BattleInput.jump = false; T.step(30);
+    out.push(Math.round(s.hero.body.bottom));
+    BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = 1; for (let i = 0; i < 30; i++) T.step(); BattleInput.axisX = 0; BattleInput.jump = false; T.step(60);
+    out.push(Math.round(s.hero.body.bottom)); return out;
+  });
+  assert.deepEqual(climb, [375, 285], '先上箱子，再上高台');
+  assert.equal(await exit(page, 'water2'), 'water3');
+  await run(page, () => T.freeze());
+  await hit(page, 'gold', 50); await run(page, () => T.step(90));
+  await hit(page, 'crate', -50); await hit(page, 'crate', -50);
+  assert.deepEqual(await run(page, () => [T.o('left').full, T.o('crate').slot]), [false, 2]);
+  await hit(page, 'blue', -50); await run(page, () => T.step(220));
+  assert.ok((await solved(page)).includes('water3'));
+  await run(page, () => T.step(80));
+  assert.equal(await press(page, 'key'), 'ok');
+  await run(page, () => T.step(150));
+  assert.deepEqual(await run(page, () => [zoneWorld().keys, zoneWorld().short, T.o('left').full, T.o('right').full, Math.round(T.o('right').level) > 470]), [['drop'], ['water'], false, false, true], '拿到鑰匙後水全退掉');
+  assert.equal(await exit(page, 'water3', 'home'), 'court');
+  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 545);
+});
+
+test('水道錯誤順序不會過、有水推不動、亂倒也能倒回來', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  await go(page, 'water2');
+  await press(page, 'valve', 90);
+  assert.deepEqual([await pushTo(page, 2), await solved(page)], [0, []], '先注水，箱子敲不動');
+  await press(page, 'valve', 90); await pushTo(page, 1); await press(page, 'valve', 200);
+  assert.deepEqual(await solved(page), [], '箱子停在中間那一格不算');
+  assert.equal(await run(page, () => (T.put(880), T.step(10), T.q().near()?.id ?? null)), null, '高台的門地面按不到');
+  await go(page, 'water3');
+  await press(page, 'blue', 90); /* 兩池都滿 */
+  assert.equal(await pushTo(page, 2), 0);
+  await press(page, 'gold', 90); /* 左空右滿 */
+  assert.equal(await pushTo(page, 2), 0, '右池有水，水閘還是關著');
+  await press(page, 'blue', 90);
+  assert.equal(await pushTo(page, 1), 1);
+  await press(page, 'gold', 90);
+  assert.deepEqual([await pushTo(page, 2), await run(page, () => T.o('crate').box.bottom), await solved(page)], [1, 470, []], '停在水閘下，灌左池它不浮');
+  await press(page, 'gold', 90); await pushTo(page, 0); await press(page, 'blue', 120);
+  assert.deepEqual(await solved(page), [], '右池注滿但箱子在左邊');
+  assert.equal(await run(page, () => (T.put(880), BattleInput.axisX = 1, T.step(90), BattleInput.axisX = 0, battleScene.hero.x < 900)), true, '石門還在');
+});
+
+test('水道跳不過：單跳上不了高台；變身、二段跳過不了鐵閘與石門；飛上高台門也不開', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await go(page, 'water2');
+  assert.ok(await jumpFrom(page, 800) > 300, '一般跳搆不到高台');
+  await pushTo(page, 2);
+  assert.deepEqual(await run(page, () => { T.put(670); T.step(10); const out = []; for (const dir of [0, 1]) { BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 40; i++) T.step(); BattleInput.axisX = 0; BattleInput.jump = false; T.step(60); out.push(Math.round(battleScene.hero.body.bottom)); } return out; }), [470, 470], '沒水時箱子不能踩，從旁邊也跳不上高台');
+  await run(page, () => { T.put(850, 285); T.step(10); });
+  assert.equal(await press(page, 'next', 20), 'ok'); assert.equal(await run(page, () => T.q().key), 'water2');
+  assert.match(await run(page, () => $('tutorialMsg').textContent), /箱子/);
+  for (const [room, wall] of [['water1', 760], ['water3', 940]]) {
+    await go(page, room);
+    const far = await run(page, () => {
+      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      for (const form of ['蝙蝠', '霧', '狼', '人']) {
+        T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') s.transform(form);
+        let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
+        for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
+        BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
+      }
+      AIR_JUMP.trial = false; return out;
+    });
+    for (const [form, x] of Object.entries(far)) assert.ok(x < wall - 30, room + ' ' + form + ' 到了 ' + x);
+  }
+});
+
+test('水道亂按 300 步之後仍可解', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  for (const [i, room] of ['water1', 'water2', 'water3'].entries()) {
+    await go(page, room);
+    await mash(page, 101 + i * 37);
+    await go(page, room, 'back');
+    if (i) await mash(page, 7 + i);
+    if (await run(page, () => T.q().key) !== room) await go(page, room);
+    await run(page, () => { T.step(120); if (T.o('bell') && T.q().puzzleOpen) { T.reset(); T.step(90); } });
+    await WATER[room](page);
+    assert.ok((await solved(page)).includes(room), room + ' 亂按後解不開');
+  }
+});
+
+test('水道離房重進：沒解的回到初始，解過的水位、箱子、鐵閘照解好的樣子', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  await go(page, 'water2'); await pushTo(page, 1); await press(page, 'valve', 90);
+  await go(page, 'water2');
+  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, zoneWorld().solved]), [false, 0, []], '半途的水位、箱子不存');
+  for (const room of ['water1', 'water2', 'water3']) { await go(page, room); await WATER[room](page); await run(page, () => T.step(90)); }
+  await go(page, 'water1'); assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('grate').open, T.q().clampX(600, 900)]), [false, true, 900]);
+  await go(page, 'water2'); await run(page, () => T.step(30));
+  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts[0].ledge.top, T.press('valve'), T.o('pool').full]), [true, 2, 375, 'ok', true]);
+  await go(page, 'water3'); await run(page, () => T.step(30));
+  assert.deepEqual(await run(page, () => [T.o('crate').slot, T.o('left').full, T.o('right').full, T.o('stone').open]), [2, false, true, true]);
+});

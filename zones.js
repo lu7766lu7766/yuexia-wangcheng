@@ -329,7 +329,7 @@ class ZoneRoom{
     QuestUi.bar(null);
     this.buildScenery();
     this.phase=this.puzzleOpen?"puzzle":"explore";
-    this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1,base:d.base,def:d})});
+    this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
     const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);save();
     for(const flag of zoneWorld().solved)for(const t of this.things)t.solved?.(flag,true);
     for(const t of this.things)t.sync?.();
