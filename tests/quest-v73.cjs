@@ -126,19 +126,19 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
     can05: canStartQuest('pro-05'),
     canBad: canStartQuest('nope')
   }));
-  assert.equal(info.ver, '76');
+  assert.equal(info.ver, '77');
   assert.equal(info.css, '73');
   for (const id of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) assert.ok(info.rooms.includes(id), '缺少 ' + id);
   assert.equal(info.allMovesOk, true, '所有關卡招式與參數皆齊全');
   for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
   assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.can05, info.canBad], [true, true, true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const s of ['CACHE_PREFIX + "76"', 'quest-rooms.js?v=76', 'quest-foes.js?v=76', 'quest.js?v=76', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=76']) {
+  for (const s of ['CACHE_PREFIX + "77"', 'quest-rooms.js?v=77', 'quest-foes.js?v=77', 'quest.js?v=77', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=77']) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.indexOf('quest-rooms.js?v=76') < html.indexOf('game.js?v=76'), 'quest-rooms.js 必須在 game.js 前面載入');
-  assert.ok(html.includes('quest-foes.js?v=76'));
+  assert.ok(html.indexOf('quest-rooms.js?v=77') < html.indexOf('game.js?v=77'), 'quest-rooms.js 必須在 game.js 前面載入');
+  assert.ok(html.includes('quest-foes.js?v=77'));
 });
 
 test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不洗掉其他關', () => {

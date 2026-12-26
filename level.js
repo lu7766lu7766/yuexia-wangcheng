@@ -41,7 +41,7 @@ const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,d
 function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
 function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv)}
-function heroMaxHp(gear){return Math.round(JOBS[S.job].hp*gear.hp*levelMul(heroLv()))}
+function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))}
 /* 得到戰鬥經驗。回傳升到第幾級，沒升級是 0；試用等級時不累積 */
 function gainHeroXp(n){
  if(trialHeroLv())return 0;
@@ -68,7 +68,7 @@ const LEVEL_SCENE={
     this.fxBurst(x,this.hero.y-40,{n:gold?34:18,speed:[80,300],grav:-60,colors:[0xffffff,0xffdf6b,0xffb84d],ttl:[420,900]});
     this.floatText(x,this.hero.y-178,"升級！Lv "+lv,"#ffe694",34);
     this.floatText(x,this.hero.y-140,"生命 +"+(this.maxhp-old)+"・攻擊 +"+Math.round((levelMul(lv)-levelMul(before))*100)+"%","#fff4d6",19,false,"rgba(10,12,28,.86)");
-    playSfx("reveal");
+    playCue("level-up");
     const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
     if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
   },
@@ -127,7 +127,7 @@ const LEVEL_SCENE={
   /* 重擊、魔法、地裂、鉤鎖與急速狼衝會打斷 */
   breakElite(m){
     const act=m.elite.act;
-    if(act&&act.stage!=="rest"){this.floatText(m.x,m.y-118,"打斷！","#fff2c4",24);this.fxRing(m.x,m.body.center.y,0xfff2c4,1.3)}
+    if(act&&act.stage!=="rest"){this.floatText(m.x,m.y-118,"打斷！","#fff2c4",24);playCue("shield-break",1.15);this.fxRing(m.x,m.body.center.y,0xfff2c4,1.3)}
     this.endEliteAct(m,1400)},
   clearElites(){
     this.mobs?.getChildren().forEach(m=>this.endEliteAct(m,1200));
@@ -163,7 +163,7 @@ const LEVEL_SCENE={
     e.act={stage:"wind",age:0,dir,x:m.x,y:m.y,hit:false};
     m.setVelocityX(0).setFlipX(dir>0).setTint(0xff8088);
     m.setData("telegraphUntil",time+e.wind);
-    m.play(m.getData("pre")+"-attack",true);m.anims.timeScale=.3;
+    m.play(m.getData("pre")+"-attack",true);m.anims.timeScale=.3;playCue("foe-warn",1.08);
     return true},
   eliteGround(m){return GROUND_Y-46-(m.body.center.y-m.y)},
   stepEliteAct(m,a,time,dt){
@@ -184,13 +184,13 @@ const LEVEL_SCENE={
       a.age=0;a.x=m.x;a.y0=m.y;m.anims.timeScale=1.5;m.setData("telegraphUntil",0);m.clearTint();
       if(e.move==="slash"){
         const x=m.x+a.dir*78;
-        this.fxDust(x,GROUND_Y+2,1.5,.8);this.fxShake(130,.005);playSfx("land",{hard:true});
+        this.fxDust(x,GROUND_Y+2,1.5,.8);this.fxShake(130,.005);playCue("foe-blade");
         this.fxBurst(x,GROUND_Y-20,{n:12,dir:a.dir>0?-.7:Math.PI+.7,spread:1.6,speed:[90,320],grav:420,colors:[0xffe2a0,0xffb84d,0xd2c4a0]});
         const d=(h.x-m.x)*a.dir;
         if(d>-24&&d<R.slash&&low(R.slashHigh))this.eliteHit(m,e.extra);
         if(m.elite.act===a)a.stage="rest";
-      }else if(e.move==="bolt"){this.throwEliteBolt(m,a);a.stage="rest"}
-      else a.stage="go";
+      }else if(e.move==="bolt"){this.throwEliteBolt(m,a);playCue("foe-spell");a.stage="rest"}
+      else{a.stage="go";playSfx("dash")}
       return}
     if(e.move==="dash"){
       m.x+=a.dir*Math.min(R.dashSpeed*dt/1000,Math.max(0,(a.to-m.x)*a.dir));

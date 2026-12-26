@@ -76,13 +76,13 @@ function saveToSlot(i){
  syncClass();list[i]=slotOf(S);
  try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
  markSaved(i,list[i].at);if(autoStolen)autoMark=autoMarkNow(); /* 自動存檔現在是另一局的，這局已經有紀錄格，不去蓋它 */
- save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");return true}
+ save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");playCue("save-chime");return true}
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
  closeSlots(false);closeMenu(false);adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);save();refreshChar();
- setMsg("已讀取第 "+(i+1)+" 格。");enterExplore(true);return true}
+ setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；平靜模式與變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;

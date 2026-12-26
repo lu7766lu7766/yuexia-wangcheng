@@ -1906,6 +1906,7 @@ body[data-input="touch"] .touch{display:block}
 .set-status{min-height:1.4em;margin:8px 0 4px;font-weight:700;color:#bff2c9}
 .set-status.bad{color:#ffb4a8}
 .set-line{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.set-sound input[type=range]{flex:1 1 180px;min-width:140px;min-height:32px}.set-sound label{min-width:5em}
 .set-radios{border:0;padding:0}
 .set-radios legend{padding:0;font-weight:700;margin-bottom:4px}
 .set-radios label{display:inline-flex;gap:6px;align-items:center}
@@ -2919,3 +2920,40 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 #appVersion{margin-left:.5em;font-size:14px;font-weight:400;letter-spacing:.04em;opacity:.75}
 /* 較窄的電腦與平板：守衛血條靠右一點，不壓到左上角的角色狀態 */
 @media(max-width:1180px) and (min-height:521px){.quest-bar{left:calc(376px + env(safe-area-inset-left));right:236px;width:auto;transform:none}}
+
+/* ===== v77 換職業：三職並排比較 ===== */
+#jobPanel .job-swap{width:min(1040px,96vw);padding:14px 20px 12px}
+#jobPanel h2{margin:0 0 4px;font-size:24px}
+#jobPanel p{margin:0 0 8px;line-height:1.5}
+.job-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#jobPanel .job-card{display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;min-width:0;text-align:left;white-space:normal;letter-spacing:0;font-weight:500;border-radius:10px;justify-content:flex-start;align-items:stretch}
+#jobPanel .job-card.pick{border-color:#ffd97a!important;box-shadow:0 0 0 2px #ffd97a,0 0 18px rgba(255,205,96,.35)}
+.job-top{display:flex;align-items:center;gap:10px}
+.job-top>img{width:76px;height:76px;object-fit:cover;object-position:50% 8%;border-radius:8px;background:#1b2358}
+.job-top b{font-size:20px;color:#ffe9a8;margin-right:6px}
+.job-top small{display:block;margin-top:3px;font-size:13px;line-height:1.35;color:#c3c9ea}
+.job-tag{display:inline-block;padding:1px 7px;border-radius:8px;font-style:normal;font-size:12px;font-weight:700;color:#e8ecff;background:#4a5590;vertical-align:2px}
+.job-tag.best{margin-left:4px;color:#0c2415;background:#8ff0a4}
+.job-best{font-size:16px;font-weight:700;color:#cfd6ee}.job-best.r1{color:#7cc8ff}.job-best.r2{color:#d7a2ff}.job-best.r3{color:#ffb84d}
+.job-best small{display:block;font-size:13px;font-weight:500;color:#c3c9ea}
+.job-arms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.job-arms img{width:100%;min-width:0;overflow:hidden;font-size:9px;aspect-ratio:1;object-fit:contain;border-radius:6px;background:#1a2050;border:1px solid #cfd6ee66}
+.job-arms .r1{border-color:#5ab4ff}.job-arms .r2{border-color:#b66bff}.job-arms .r3{border-color:#ffa62e}
+.job-arms .lack{filter:brightness(.34) saturate(.3)}
+.job-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;font-size:14px;color:#c3c9ea}
+.job-stats span{display:flex;justify-content:space-between}.job-stats b{color:#fff}
+.job-foot{display:flex;gap:10px;align-items:center;margin-top:10px}
+#jobPanel .job-foot button{margin:0;min-height:46px;font-size:17px}
+.job-foot #jobStay,.job-foot #jobGo{flex:1}
+.job-sex{display:flex;gap:4px}#jobPanel .job-sex button{min-width:46px;padding:0 10px}
+#jobPanel .job-sex button[aria-pressed=true]{border-color:#ffd97a!important;color:#0c2415;background:#ffe08a!important;font-weight:700}
+#jobPanel .job-note{margin:8px 0 0;font-size:13.5px;color:#aeb6de;text-align:center}
+@media (max-height:480px){
+ #jobPanel .job-swap{padding:7px 12px 6px;max-height:98dvh}
+ #jobPanel h2{font-size:17px;margin:0 0 1px}#jobPanel p{font-size:12.5px;line-height:1.35;margin:0 0 4px}
+ .job-cards{gap:6px}#jobPanel .job-card{padding:5px 7px;gap:3px}
+ .job-top{gap:7px}.job-top>img{width:42px;height:42px}.job-top b{font-size:16px}.job-top small{display:none}
+ .job-tag{font-size:11px;padding:0 5px}.job-best{font-size:14px}.job-best small{font-size:12px}
+ .job-stats{font-size:12.5px;gap:0 10px}.job-foot{margin-top:5px}
+ #jobPanel .job-foot button{min-height:44px;font-size:15px}#jobPanel .job-note{margin:3px 0 0;font-size:12px}
+}

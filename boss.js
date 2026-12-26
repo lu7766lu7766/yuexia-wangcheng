@@ -199,7 +199,7 @@ class BossFight{
     this.boardTitle.setText("雲城封印");
     this.lamps.forEach((l,i)=>{
       this.lampOn(i,false);
-      s.time.delayedCall(350+i*450,()=>{this.lampOn(i,true);s.fxRing(l.x,280,0xffdf6b,1.3);s.fxSpark(l.x,280,1.5,0xffe27a);playSfx("reveal")});
+      s.time.delayedCall(350+i*450,()=>{this.lampOn(i,true);s.fxRing(l.x,280,0xffdf6b,1.3);s.fxSpark(l.x,280,1.5,0xffe27a);playCue("prop-bell",.9+i*.12)});
     });
     s.time.delayedCall(1700,()=>{
       this.boardTitle.setText("雲城重光");s.fxPillar(585,1.8);s.fxShake(260,.005);
@@ -289,7 +289,7 @@ class BossFight{
   shatter(){
     const s=this.s,b=this.boss;
     this.phase="shatter";this.clearAttack();this.clearLetters();this.shieldFx.clear();this.clearTips();
-    b.body.enable=false;
+    b.body.enable=false;playCue("shield-break");
     s.fxRing(b.x,b.y,0x9fd8ff,2.2);
     s.fxBurst(b.x,b.y,{n:30,speed:[120,420],grav:200,colors:[0x9fe0ff,0xffffff,0xc9a0ff],ttl:[300,700]});
     s.floatText(BOSS_ARENA.width/2,370,"護盾破裂！","#fff2c4",34);
@@ -317,7 +317,7 @@ class BossFight{
     const low=type==="letter"&&this.letterCount++%2===0;
     this.attack={type,stage:"wind",start:s.time.now,dir,low,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
     this.pose(type==="letter"?"throw":"charge");
-    playSfx("reveal");
+    playCue("foe-warn");
   }
   wall(dir){return dir>0?BOSS_ARENA.stopRight:BOSS_ARENA.stopLeft}
   updateAttack(time,dt){
@@ -373,7 +373,7 @@ class BossFight{
         fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
       this.warn.setText("突進！跳開或上平台").setPosition(Phaser.Math.Clamp(b.x,170,1000),b.y-138).setVisible(true);
       if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.seen.add("charge");
-        this.warn.setVisible(false);fx.clear();this.frame("charge",2)}
+        this.warn.setVisible(false);fx.clear();this.frame("charge",2);playSfx("dash")}
     }else if(a.stage==="dash"){
       const wall=this.wall(a.dir);
       b.x+=a.dir*BOSS_RULE.chargeSpeed*dt/1000;b.y=low;
@@ -393,7 +393,7 @@ class BossFight{
   throwLetter(from,ang,urgent=false){
     const s=this.s,speed=urgent?BOSS_RULE.lowSpeed:BOSS_RULE.letterSpeed;
     const face=Math.cos(ang)>0?1:-1,letter=s.makeBolt(from.x,from.y,urgent,face);
-    letter.isBossLetter=true;letter.urgent=urgent;
+    letter.isBossLetter=true;letter.urgent=urgent;playCue("foe-spell",urgent?.88:1);
     s.physics.add.existing(letter);
     s.letters.add(letter);
     letter.body.setAllowGravity(false);
@@ -611,7 +611,7 @@ class BossFight{
       }
       s.tweens.add({targets:arc,alpha:0,duration:180,onComplete:()=>arc.destroy()});
     }
-    s.fxSpark(card.x,top+8,.9,0xffd76a);playSfx("hit",{light:true});
+    s.fxSpark(card.x,top+8,.9,0xffd76a);playCue("ui-click");
     if(card.kind==="step"){
       this.picked.push(card.label);
       this.syncSteps();
@@ -638,7 +638,7 @@ class BossFight{
     if(wrong<0){
       this.streak=0;this.hintLevel=0;
       this.praise=this.stage===2?"公告板修好了！接著看一段壞掉的 HTML。":"六步順序正確！";
-      this.enterFollowup();return;
+      playCue("quiz-ok");this.enterFollowup();return;
     }
     const reason=q.reason(this.picked,wrong);
     const avoid=this.endRound(wrong-this.kept); /* 重排時不讓同一套按法直接變正解 */
@@ -652,12 +652,13 @@ class BossFight{
   lock(reason,after){
     this.streak++;
     if(this.streak>=2)this.hintLevel=Math.min(3,Math.max(this.hintLevel,this.streak)); /* 第二次錯開兩句，第三次全開 */
-    this.phase="wrong";this.after=after;this.feedback=reason;this.drawCapsule(null);
+    playCue("quiz-wrong");this.phase="wrong";this.after=after;this.feedback=reason;this.drawCapsule(null);
     this.lockUntil=this.s.time.now+BOSS_RULE.readLock;
   }
   /* 閱讀鎖定後的確認：只接受橫幅上的按鈕或非攻擊鍵。 */
   confirm(){
     if(this.userPaused||this.s.time.now<this.lockUntil)return;
+    if(this.canSwap()){openJobPanel();return}
     if(this.canContinue()){this.startStage(this.nextStage());this.render();return}
     if(this.phase==="brief"){this.enterAnswer();this.lastPickAt=this.s.time.now;return}
     if(this.phase!=="wrong")return;
@@ -730,6 +731,7 @@ class BossFight{
   submitDiag(){
     const {index,answer,reason}=this.diag;
     if(answer.o.ok&&reason.o.ok){
+      playCue("quiz-ok");
       this.streak=0;this.hintLevel=0;this.praise="第 "+(index+1)+" 題答對！"+reason.o.why;
       if(index+1<this.bank.diagnosis.questions.length)this.enterDiag(index+1);else this.enterFollowup();
       return;
@@ -772,6 +774,7 @@ class BossFight{
     const s=this.s,b=this.boss,stage=this.stage;
     const why=this.question.options.find(o=>o.ok).why;
     this.phase="heavy";this.removeCards();this.drawCapsule(null);this.feedback="答對了！"+why;
+    playCue("boss-heavy");
     const before=S.moonShards||0;
     completeBossStage(stage,BOSS_STAGE.why[stage],true);
     const got=(S.moonShards||0)-before; /* 碎片獎勵寫進結算面板，戰鬥中不另外跳字 */
@@ -791,9 +794,10 @@ class BossFight{
       s.tweens.add({targets:hit,alpha:0,delay:1350,duration:350,onComplete:()=>hit.destroy()});
     }
     s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
-    s.time.delayedCall(2000,()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()});
+    s.time.delayedCall(2000,()=>{this.phase="done";if(S.boss<=0)musicSting("win");this.lockUntil=s.time.now+800;this.render()});
     this.render();
   }
+  canSwap(){return this.phase==="done"&&this.nextStage()<0&&!!S.jobPass&&typeof openJobPanel!=="undefined"}
   canContinue(){return this.phase==="done"&&this.nextStage()>=0}
   enterBoard(){
     this.phase="board";this.quietBoss();this.pose("kneel");
@@ -855,7 +859,8 @@ class BossFight{
     if(this.phase==="heavy")return {title:"重創！",status:hp,text:this.feedback};
     if(this.phase==="done"){
       const next=this.nextStage();
-      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")};
+      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:""),
+        confirm:this.canSwap()?{ready:this.s.time.now>=this.lockUntil,label:"要不要換職業？看看三職裝備",wait:"要不要換職業？看看三職裝備"}:null};
       return {title:"第"+num[this.stage]+"階段完成！",status:hp,text:(this.reward?this.reward+"\n":"")+"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }
@@ -968,7 +973,7 @@ const BossUi={
   }
   addEventListener("keydown",e=>{
     const f=fight();
-    if(!f||(f.phase!=="wrong"&&f.phase!=="brief"&&!f.canContinue())||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!keyGameActive())return;
+    if(!f||(f.phase!=="wrong"&&f.phase!=="brief"&&!f.canContinue()&&!f.canSwap())||overlayOpen()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!keyGameActive())return;
     const acts=KeyInput.actionsFor(e.code);
     if(acts.includes("attack"))return;
     if(e.code==="Enter"||e.code==="NumpadEnter"){if(e.target?.tagName!=="BUTTON")f.confirm()}

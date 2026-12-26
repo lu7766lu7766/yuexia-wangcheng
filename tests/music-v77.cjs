@@ -1,0 +1,91 @@
+/* v77 配樂與情境音效：換曲、答題時退到後面、循環接點、音量設定、缺檔也不影響遊戲 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const TRACKS = JSON.parse(read('music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
+
+async function open(t, { noMusic = false, init } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ serviceWorkers: 'block' }), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
+    return fs.existsSync(file) && !(noMusic && file.endsWith('.mp3')) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  if (init) await page.addInitScript(init);
+  await page.goto('http://localhost');
+  return page;
+}
+const playing = (page, name) => page.waitForFunction(n => Music.playing === n, name, { timeout: 15000 });
+const enter = (page, mode = 'explore') => page.evaluate(async mode => {
+  await showSelect(); S.tutorialDone = true; S.calmMode = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
+  pickJob('builder'); pickGender('男版'); startGame(); window.wantMode = mode;
+}, mode);
+const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });
+
+test('v77 七首配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
+  const sw = read('sw.js'); let bytes = 0;
+  assert.deepEqual(Object.keys(TRACKS).sort(), ['battle', 'boss', 'explore', 'lose', 'search', 'title', 'win']);
+  for (const [n, i] of Object.entries(TRACKS)) {
+    const f = `assets/bgm77/${n}.mp3`; bytes += fs.statSync(path.join(ROOT, f)).size;
+    assert.ok(sw.includes(`"${f}"`), f); assert.ok(i.gain > .05 && i.gain < 1.4, n + i.gain);
+    if (['win', 'lose'].includes(n)) assert.ok(i.len > 3 && i.len < 12); else assert.ok(i.loop >= 60 && i.loop <= 110, n + ' 循環 ' + i.loop);
+  }
+  assert.ok(bytes < 8e6, '總大小 ' + bytes);
+});
+
+test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題時變小聲又變悶，選單打開時退後', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await page.waitForTimeout(500); assert.equal(await page.evaluate(() => Music.playing), null, '還沒碰畫面之前不下載也不出聲');
+  await page.mouse.click(5, 5); await playing(page, 'title');
+  await enter(page); await ready(page, 'explore'); await playing(page, 'explore');
+  const buf = await page.evaluate(() => { const v = Music.voice, s = v.src; return { loop: s.loop, a: s.loopStart, b: s.loopEnd, d: s.buffer.duration, rate: s.buffer.sampleRate }; });
+  assert.ok(buf.loop && buf.b < buf.d - .1 && Math.abs(buf.b - buf.a - TRACKS.explore.loop) < 1e-3 && buf.rate === 32000, JSON.stringify(buf));
+  const lv = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 1100)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
+  const full = await lv(); await page.click('#btnMenu'); const menu = await lv(); await page.click('#menuResume');
+  assert.ok(menu.g < full.g * .6 && menu.n === 'explore', JSON.stringify([full, menu]));
+  await page.evaluate(() => startQuest('pro-01')); await ready(page, 'quest'); await playing(page, 'search');
+  const walk = await lv();
+  await page.evaluate(() => battleScene.quest.ask()); const quiz = await lv();
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'search', JSON.stringify([walk, quiz]));
+  /* 對話時只退一步；敵人預警時音樂讓一下再回來 */
+  await page.evaluate(() => { QuestUi.close(); QuestUi.say('keeper', ['測試'], () => {}, battleScene.quest.data); }); const talk = await lv();
+  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000, JSON.stringify([walk, talk, quiz]));
+  const dip = await page.evaluate(async () => { const v = Music.voice.dip.gain; playCue('foe-warn'); await new Promise(r => setTimeout(r, 180)); const low = v.value; await new Promise(r => setTimeout(r, 1100)); return [low, v.value]; });
+  assert.ok(dip[0] < .7 && dip[1] > .97, '預警讓位 ' + dip);
+  await page.evaluate(() => { QuestUi.close(); battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await playing(page, 'battle');
+  await page.evaluate(() => { battleScene.quest.phase = 'fight'; battleScene.quest.won(); }); await playing(page, 'win');
+  await page.waitForFunction(() => Music.playing === 'search', null, { timeout: 15000 });
+});
+
+test('v77 音樂與音效可以分開調，記得住；靜音一次管兩種；音樂檔載不到也照常玩', { timeout: 120000 }, async t => {
+  const [page, none] = await Promise.all([open(t), open(t, { noMusic: true })]);
+  await page.mouse.click(5, 5); await playing(page, 'title');
+  const r = await page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input')); };
+    openSettings(); await wait(900); const a = Music.voice.gain.gain.value; set('vol-music', 35); await wait(400); const b = Music.voice.gain.gain.value;
+    set('vol-music', 0); await wait(1500); const off = Music.playing; set('vol-sfx', 50); set('vol-music', 70); await wait(1500); const back = Music.playing;
+    toggleMute(); await wait(500); const muted = Music.playing; toggleMute(); await wait(1500);
+    return { a, b, off, back, muted, again: Music.playing, saved: [localStorage['wangcheng-vol-music'], localStorage['wangcheng-vol-sfx']], out: $('vol-sfx-val').textContent };
+  });
+  assert.ok(Math.abs(r.b / r.a - .5) < .06, JSON.stringify(r));
+  assert.deepEqual([r.off, r.back, r.muted, r.again, r.saved, r.out], [null, 'title', null, 'title', ['70', '50'], '50%']);
+  await none.mouse.click(5, 5); await enter(none); await ready(none, 'explore'); await none.waitForTimeout(900);
+  assert.equal(await none.evaluate(() => Music.playing), null); assert.equal(await none.evaluate(() => playSfx('hit', { src: 'hammer', stage: 0 })), true);
+});
+
+test('v77 敵人預警、答對、答錯、領獎各有自己的聲音，不再互借', () => {
+  const src = ['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js'].map(read).join('\n');
+  assert.ok(!/playSfx\("reveal"\)/.test(src), '「領獎」音不再到處借用');
+  const files = JSON.parse(read('game.js').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
+  const used = new Set([...src.matchAll(/playCue\("([a-z-]+)"/g)].map(m => m[1]));
+  for (const n of used) assert.ok(files[n], '沒有音檔：' + n);
+  assert.ok(used.size >= 22, '情境音效 ' + used.size);
+  assert.match(read('quest.js'), /this\.boss\.setFlipX\(dir>0\);playCue\("foe-warn"\)/); assert.match(read('quest.js'), /this\.fails\+\+;this\.fires=\[0,0\];playCue\("quiz-wrong"\)/);
+});

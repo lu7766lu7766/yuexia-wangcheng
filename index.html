@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=76">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=76">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=76">
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="manifest" href="manifest.webmanifest?v=77">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=77">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=77">
+<link rel="stylesheet" href="style.css?v=77">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -219,8 +219,8 @@ if ("serviceWorker" in navigator) {
    <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
    <button type="button" id="menuSettings" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
-   <button type="button" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
-   <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">音效開</button>
+   <button type="button" id="menuJob" onclick="menuGo(()=>{if(Teacher.is()){backToTitle();showSelect()}else openJobPanel()})">換職業</button>
+   <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">聲音開</button>
    <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" onclick="menuGo(backToTitle)">回主選單</button>
@@ -271,6 +271,21 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
+<!-- v77 換職業：打贏 Boss 才有一次機會 -->
+<div id="jobPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
+ <div class="help-card job-swap">
+  <h2 id="jobTitle"><span class="dia" aria-hidden="true"></span> 要換職業嗎？</h2>
+  <p id="jobNow"></p>
+  <div id="jobCards" class="job-cards" role="group" aria-label="三個職業"></div>
+  <div class="job-foot">
+   <span class="job-sex" role="group" aria-label="外觀"><button type="button" id="jobMale" onclick="pickSwapGender('男版')">男</button><button type="button" id="jobFemale" onclick="pickSwapGender('女版')">女</button></span>
+   <button type="button" id="jobStay" onclick="closeJobPanel()">維持現在的職業</button>
+   <button type="button" id="jobGo" class="primary" onclick="swapJob()">換職業</button>
+  </div>
+  <p class="job-note">換了之後，要打贏下一個 Boss 才能再換。先不換也沒關係，這次機會會留在選單裡。</p>
+ </div>
+</div>
+
 <!-- v70 存檔與讀取：10 個紀錄格 -->
 <div id="slotPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="slotTitle">
  <div class="help-card menu-card slot-card">
@@ -285,6 +300,10 @@ if ("serviceWorker" in navigator) {
 <div id="settingsPanel" class="hidden help-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
  <div class="help-card settings-card">
   <h2 id="settingsTitle">設定 <small id="appVersion"></small></h2>
+  <div id="setSound" class="set-sec set-sound">
+   <p class="set-line"><label for="vol-music">音樂音量</label><input id="vol-music" type="range" min="0" max="100" step="5" value="70"> <output id="vol-music-val">70%</output></p>
+   <p class="set-line"><label for="vol-sfx">音效音量</label><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"> <output id="vol-sfx-val">100%</output></p>
+  </div>
   <details id="setKeys" class="set-sec" open>
    <summary>電腦按鍵設定</summary>
    <p class="small set-note">點一下按鍵格，再按想要的新按鍵。Esc 取消，Backspace 清除該格；按鍵已被別的動作使用時會互換。設定會自動存在這台裝置。</p>
@@ -403,20 +422,22 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=76"></script>
-<script src="prologue.js?v=76"></script>
-<script src="lesson.js?v=76"></script>
-<script src="gear.js?v=76"></script>
-<script src="level.js?v=76"></script>
-<script src="teacher.js?v=76"></script>
-<script src="slots.js?v=76"></script>
-<script src="gates.js?v=76"></script>
-<script src="quest-rooms.js?v=76"></script>
-<script src="quest-foes.js?v=76"></script>
-<script id="gameScript" src="game.js?v=76"></script>
-<script src="boss.js?v=76"></script>
-<script src="quest.js?v=76"></script>
-<script src="pwa.js?v=76"></script>
+<script src="assets/phaser.min.js?v=77"></script>
+<script src="prologue.js?v=77"></script>
+<script src="lesson.js?v=77"></script>
+<script src="gear.js?v=77"></script>
+<script src="level.js?v=77"></script>
+<script src="teacher.js?v=77"></script>
+<script src="slots.js?v=77"></script>
+<script src="gates.js?v=77"></script>
+<script src="quest-rooms.js?v=77"></script>
+<script src="quest-foes.js?v=77"></script>
+<script id="gameScript" src="game.js?v=77"></script>
+<script src="boss.js?v=77"></script>
+<script src="quest.js?v=77"></script>
+<script src="jobs.js?v=77"></script>
+<script src="music.js?v=77"></script>
+<script src="pwa.js?v=77"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
