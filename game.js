@@ -168,22 +168,31 @@ function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,b
 /* v73 探索關卡進度：每關一份 {talk,found,pass,lose}；自動把 v72 平面格式轉進 pro-01，濾掉未知關卡與線索 */
 function validQuestEntry(e,allowed){
  e=isRecord(e)?e:{};
- const found=[...new Set((Array.isArray(e.found)?e.found:[]).filter(id=>typeof id==="string"&&allowed.includes(id)))];
+ const found=allowed
+  ?[...new Set((Array.isArray(e.found)?e.found:[]).filter(id=>typeof id==="string"&&allowed.includes(id)))]
+  :[...new Set((Array.isArray(e.found)?e.found:[]).filter(id=>typeof id==="string"))];
  return {talk:e.talk===true,found,pass:e.pass===true,lose:Number.isInteger(e.lose)&&e.lose>0?Math.min(e.lose,99):0};
 }
 function validQuest(q){
  if(!isRecord(q))return {};
- const known=typeof QUEST_ROOMS!=="undefined"?QUEST_ROOMS:{"pro-01":{props:[{id:"clock"},{id:"mirror"},{id:"lamp"},{id:"dovecote"}]}};
- const ids=Object.keys(known),out={};
+ const isFlat=["talk","found","pass","lose"].some(k=>Object.hasOwn(q,k))&&!Object.values(q).some(isRecord);
+ /* quest-rooms.js 還沒載到時不可把其他關的進度洗掉，原樣保留合法物件 */
+ if(typeof QUEST_ROOMS==="undefined"){
+  if(isFlat)return {"pro-01":validQuestEntry(q,null)};
+  const out={};
+  for(const [id,val] of Object.entries(q))if(isRecord(val))out[id]=validQuestEntry(val,null);
+  return out;
+ }
+ const ids=Object.keys(QUEST_ROOMS),out={};
  const hasRoomKey=ids.some(id=>Object.hasOwn(q,id));
  if(hasRoomKey){
   for(const id of ids){
    if(!Object.hasOwn(q,id))continue;
-   const allowed=(known[id]?.props||[]).map(p=>p.id);
+   const allowed=(QUEST_ROOMS[id]?.props||[]).map(p=>p.id);
    out[id]=validQuestEntry(q[id],allowed);
   }
- }else if(["talk","found","pass","lose"].some(k=>Object.hasOwn(q,k))&&Object.hasOwn(known,"pro-01")){
-  const allowed=(known["pro-01"]?.props||[]).map(p=>p.id);
+ }else if(["talk","found","pass","lose"].some(k=>Object.hasOwn(q,k))&&Object.hasOwn(QUEST_ROOMS,"pro-01")){
+  const allowed=(QUEST_ROOMS["pro-01"]?.props||[]).map(p=>p.id);
   out["pro-01"]=validQuestEntry(q,allowed);
  }
  return out;

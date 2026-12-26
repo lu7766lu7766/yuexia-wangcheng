@@ -138,6 +138,26 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 只含 pro-01；招�
   assert.ok(html.includes('quest-foes.js?v=73'));
 });
 
+test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不洗掉其他關', () => {
+  const vm = require('node:vm');
+  const src = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  const m = src.match(/function validQuestEntry[\s\S]*?\n\}\nfunction validQuest[\s\S]*?\n\}/);
+  assert.ok(m, '找到 validQuest 定義');
+  const ctx = { isRecord: v => !!v && typeof v === 'object' && !Array.isArray(v) };
+  vm.runInNewContext(m[0], ctx);
+  const kept = ctx.validQuest({
+    'pro-01': { talk: true, found: ['clock'], pass: false, lose: 1 },
+    'pro-02': { talk: true, found: ['desk', 'tube'], pass: true, lose: 2 },
+    bad: 'oops'
+  });
+  assert.deepEqual(kept, {
+    'pro-01': { talk: true, found: ['clock'], pass: false, lose: 1 },
+    'pro-02': { talk: true, found: ['desk', 'tube'], pass: true, lose: 2 }
+  });
+  const flat = ctx.validQuest({ talk: true, found: ['clock'], pass: false, lose: 3 });
+  assert.deepEqual(flat, { 'pro-01': { talk: true, found: ['clock'], pass: false, lose: 3 } });
+});
+
 test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線索、壞資料與 10 格/CSV/換班不遺失', { timeout: 60000 }, async t => {
   const page = await open(t);
   const res = await page.evaluate(() => {

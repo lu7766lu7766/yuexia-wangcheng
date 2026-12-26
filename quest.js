@@ -147,11 +147,11 @@ const QUEST_QUIZ={
       });
       api.syncSubmit();
     },
-    judge(quiz,deal,s){
+    judge(quiz,deal,s,room){
       const ansOf=it=>it.ans!==undefined?it.ans:Number(!!it.far);
       const bad=deal.filter((it,i)=>ansOf(it)!==s.picks[i]);
       if(!bad.length)return {ok:true};
-      const it=Phaser.Math.RND.pick(bad),imgSrc=it.img||(this._room?questImg(this._room,"item-"+it.id):"");
+      const it=Phaser.Math.RND.pick(bad),imgSrc=it.img||(room?questImg(room,"item-"+it.id):"");
       const title=quiz.wrongTitle?quiz.wrongTitle(it):"「"+(it.name||it.text)+"」分錯了";
       const img=imgSrc&&!quiz.noItemImg?`<img src="${htmlText(imgSrc)}" alt="" onerror="this.remove()">`:"";
       return {ok:false,item:it,title,body:`<div class="q-wrong${img?"":" is-text"}">${img}<p>${htmlText(it.why)}</p></div>`};
@@ -520,7 +520,6 @@ const QuestUi={
     const r=questRef(room||this.room);this.room=r;
     const qdef=quiz||questPages(r)[0],qt=QUEST_QUIZ[qdef.type||"sort"];
     if(!qt)throw new Error("未知的題型："+qdef.type);
-    qt._room=r;
     this.quizDef=qdef;this.quizDeal=deal;this.quizType=qt;this.handlers={pick,submit,leave};
     const notes=(r?.props||[]).map(p=>`<li>${htmlText(p.note)}</li>`).join("");
     const rule=qdef.rule||r?.talk?.rule||"";
