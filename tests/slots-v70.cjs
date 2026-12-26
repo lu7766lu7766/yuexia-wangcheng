@@ -117,7 +117,7 @@ test('v70 舊版的自動存檔搬進第一格，只搬一次；空的舊檔直�
   await page.click('#btnLoad'); assert.match(await page.locator('#slotList .slot').first().textContent(), /203 班.*之前的自動存檔/); await page.keyboard.press('Escape');
   assert.equal(await page.locator('#slotPanel').isVisible(), false);
   await page.click('#btnLoad'); await page.locator('#slotList .slot').first().click(); await ready(page);
-  assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit.length, S.loot.wear.outfit]), ['mechanic', '203', 2, 'o4']);
+  assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit.length, S.loot.wear.outfit]), ['mechanic', '203', 2, 'o0'], '測試期借穿、其實還沒取得的斗篷換回起始外衣');
   const empty = await open(t, { seed: { wangcheng: JSON.stringify({ job: 'builder', cls: '112', lit: [], classes: { 112: { lit: [], exp: {} } } }) } });
   assert.deepEqual(await stored(empty), [null, null]);
 });

@@ -262,7 +262,7 @@ test('v71 主選單只有開始與讀取；教師入口是右下角半透明的�
 test('v68 穿上光環腳下沒有圈，數值照舊', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page);
   const r = await page.evaluate(() => {
-    const s = battleScene; TRIAL.on = true; s.scene.pause();
+    const s = battleScene; S.loot.own.push('a-tower', 'a-frost', 'a-forge'); s.scene.pause();
     const look = id => { S.loot.wear.aura = id; s.applyGear(); s.syncDress(s.time.now); return [s.children.list.filter(o => o.visible).length, s.maxhp, !!s.dress.ring, s.textures.exists('dress-ring')]; };
     return [null, 'a-tower', 'a-frost', 'a-forge'].map(look);
   });
