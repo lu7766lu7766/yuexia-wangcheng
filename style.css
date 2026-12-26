@@ -3216,3 +3216,5 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 .hint-flash{animation:hintFlash .9s ease-in-out infinite}
 @keyframes hintFlash{50%{filter:brightness(1.7) drop-shadow(0 0 10px #ffe27a)}}
 @media(prefers-reduced-motion:reduce){.hint-flash{animation:none;filter:brightness(1.4) drop-shadow(0 0 10px #ffe27a)}}
+/* 練習課不教變身：右下的變身鍵先收起來，不壓到石碑上的字 */
+body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}

@@ -264,7 +264,9 @@ test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與�
   });
   assert.deepEqual(await wolf(), [true, 'none', false, 'true'], '第一堂課只教移動、跳、打、職技：沒解鎖的狼鍵不出現');
   assert.deepEqual((await measure(p)).ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'].sort());
-  await p.evaluate(() => { battleScene.tutorial = false; updateSkillUI(); });
+  await p.evaluate(() => { S.relicOverride.wolf = true; updateSkillUI(); });
+  assert.deepEqual((await wolf()).slice(0, 3), [true, 'none', false], '就算已有變身，練習課也不出現，不壓到石碑');
+  await p.evaluate(() => { S.relicOverride.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
   assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
   /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
   await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
