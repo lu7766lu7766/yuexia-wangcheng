@@ -40,10 +40,14 @@ const Music=(()=>{
   const FADE=1.1,THINK_HZ=1500,OPEN_HZ=18000,RETRY=8000;
   const files=new Map();                /* 壓縮檔留在記憶體（一首約 1 MB）；解碼後的只留正在放的那一首 */
   let cur=null,wantName=null,cue={},shaped="",loading=false,retryAt=0,ticket=0,timer=0,stingTicket=-1,decodeCtx=null;
+  /* v82 第一次開遊戲先不抓配樂（一首約 1 MB，會拖慢進長廊）：進了長廊、停下來才放行，之後照常 */
+  let allowed=false;try{allowed=!!localStorage.getItem("wangcheng-bgm")}catch(e){}
+  function allow(){if(allowed)return;allowed=true;retryAt=0;try{localStorage.setItem("wangcheng-bgm","1")}catch(e){}}
   const fading=new Set();
   const target=(name,c)=>Volume.get("music")/100*(MUSIC_TRACKS[name].gain??1)*(c.soft?.45:c.think?.42:c.talk?.7:1);
   const shapeKey=c=>[c.think?1:0,c.soft?1:0,c.talk?1:0,Volume.get("music")].join();
   function load(name){
+    if(!allowed)return Promise.resolve(null);
     if(!files.has(name))files.set(name,fetch(musicPath(name)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null).then(d=>{if(!d)files.delete(name);return d}));
     return files.get(name);
   }
@@ -104,7 +108,7 @@ const Music=(()=>{
     if(!cur||cur.ended)return;
     try{const p=cur.dip.gain,t=cur.ctx.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(depth,t+.03);p.setValueAtTime(depth,t+.03+hold);p.linearRampToValueAtTime(1,t+.03+hold+.45)}catch(e){}
   }
-  return{sting,tick,duck,stop(){silence(.05);for(const v of fading)try{v.src.stop()}catch(e){}},init(){timer||=setInterval(tick,220)},
+  return{sting,tick,duck,allow,stop(){silence(.05);for(const v of fading)try{v.src.stop()}catch(e){}},init(){timer||=setInterval(tick,220)},
     refresh(){if(cur&&!cur.ended&&Volume.get("music"))shape(cur,cur.stingEnd?{}:cue,.08);tick()},
     get playing(){return cur&&!cur.ended?cur.name:null},get voice(){return cur},prefetch:load};
 })();

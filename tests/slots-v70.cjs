@@ -44,7 +44,8 @@ const stored = page => page.evaluate(() => [localStorage.getItem('wangcheng'), l
 
 test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
   const page = await open(t);
-  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled]), [true, true]);
+  /* v82 沒有任何紀錄也能翻開旅誌（輸入旅誌密語） */
+  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled, $('loadNote').textContent]), [true, false, '也可輸入旅誌密語']);
   await page.click('#btnNew'); await page.waitForFunction(() => !$('scr-select').classList.contains('hidden'));
   await play(page);
   assert.equal(await page.evaluate(() => unsaved()), false, '剛開局不必提醒');
@@ -103,11 +104,13 @@ test('v70 換職業沿用同一局進度（v80 起打贏 Boss 後在歇腳間換
   await page.waitForFunction(() => battleScene?.cfg?.jobKey === 'mechanic' && battleScene.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv]), ['mechanic', ['pro-01'], 5]);
   await page.mouse.click(640, 300);
-  await page.reload(); await ready(page);
+  /* v82 重新整理回到剛才停的房間（歇腳間），不再丟回長廊 */
+  const resumed = () => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.quest?.id === 'rest' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  await page.reload(); await resumed();
   assert.deepEqual(page.asked, [], '自動存檔寫好了就不提醒');
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv, unsaved()]), ['mechanic', ['pro-01'], 5, true]);
   await page.evaluate(() => saveToSlot(2)); page.asked.length = 0;
-  await page.mouse.click(640, 300); await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at')); await page.reload(); await ready(page);
+  await page.mouse.click(640, 300); await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at')); await page.reload(); await resumed();
   assert.deepEqual(page.asked, [], '存過就不提醒');
 });
 

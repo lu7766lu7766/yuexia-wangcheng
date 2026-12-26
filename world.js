@@ -106,7 +106,7 @@ function enterRest(startX){
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   const s=battleScene,keep=s?.mode==="explore"&&s.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;save();resetBattleInput();
+  activeQuestId=null;journalLocation("rest");save(true);resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{})});
