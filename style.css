@@ -2746,8 +2746,15 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-map{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
 .q-map section{padding:7px 12px;border:1px solid #d9862a;border-radius:8px;background:rgba(80,40,10,.36);font-size:15.5px;line-height:1.5}
 .q-map .is-far{border-color:#5b97e0;background:rgba(16,44,92,.42)}
+.q-map .is-green{border-color:#49b372;background:rgba(16,66,40,.42)}
+.q-map .is-blue{border-color:#5b97e0;background:rgba(16,44,92,.42)}
+.q-map .is-yellow{border-color:#d6a938;background:rgba(78,56,12,.42)}
+.q-map .is-red{border-color:#d95b6e;background:rgba(78,18,30,.44)}
 .q-map h4{display:flex;gap:6px;align-items:center;margin:0;color:#ffd27a;font-size:18px}
-.q-map .is-far h4{color:#a9d6ff}
+.q-map .is-far h4,.q-map .is-blue h4{color:#a9d6ff}
+.q-map .is-green h4{color:#9bf0b8}
+.q-map .is-yellow h4{color:#ffe58a}
+.q-map .is-red h4{color:#ffb0ba}
 .q-map h4 svg{width:20px;height:20px}
 .q-map .q-sub{font-size:14.5px;opacity:.86}
 .q-map p b{margin-right:7px;color:#f3d27a;font-size:14px}
@@ -2775,7 +2782,12 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-step-card{padding:14px 16px;border:1px solid #6b76a8;border-radius:8px;background:rgba(9,11,30,.72);text-align:center}
 .q-step-name{font-size:21px;line-height:1.45;color:#fff4d6}
 .q-step-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-#questUi .q-step-opt{display:flex;align-items:center;justify-content:center;gap:6px;min-width:130px;min-height:46px;padding:2px 12px;font-size:16px;letter-spacing:0;white-space:nowrap;border:1px solid #59638f!important;background:#1b2148!important;color:#e6e9ff!important;box-shadow:none!important;text-shadow:none!important}
+#questUi .q-step-opt{display:flex;align-items:center;justify-content:center;gap:6px;min-width:130px;min-height:46px;padding:2px 12px;font-size:16px;letter-spacing:0;white-space:nowrap;border:2px solid #59638f!important;background:#1b2148!important;color:#e6e9ff!important;box-shadow:none!important;text-shadow:none!important}
+#questUi .q-step-opt[data-tone="green"]{border-color:#49b372!important}#questUi .q-step-opt[data-tone="green"] svg{color:#7ee0a0}
+#questUi .q-step-opt[data-tone="blue"]{border-color:#5b97e0!important}#questUi .q-step-opt[data-tone="blue"] svg{color:#9fd0ff}
+#questUi .q-step-opt[data-tone="yellow"]{border-color:#d6a938!important}#questUi .q-step-opt[data-tone="yellow"] svg{color:#ffe07a}
+#questUi .q-step-opt[data-tone="red"]{border-color:#d95b6e!important}#questUi .q-step-opt[data-tone="red"] svg{color:#ff9aa8}
+#questUi .q-step-opt[aria-pressed="true"] svg{color:inherit}
 .q-step-opt svg{width:19px;height:19px;flex:none}
 #questUi .q-step-opt.is-at{border-color:#ffdf6b!important;box-shadow:0 0 0 2px rgba(255,223,107,.5)!important}
 /* order：2×2 四張卡 */
@@ -2815,8 +2827,20 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-preview{padding:6px 10px;border:1px solid #8c96c2;border-radius:8px;background:rgba(16,22,48,.88);font-size:16px;line-height:1.4;color:#fff4d6;text-align:center}
 .q-preview.is-bad{margin-bottom:8px;border-color:#e06678;background:rgba(90,18,32,.48);text-align:left}
 .q-preview.is-ok{border-color:#72d99a;background:rgba(18,74,46,.42);text-align:left}
+.q-slab{padding:8px 12px;border:2px solid #8c96c2;border-radius:8px;background:rgba(14,16,32,.92);color:#fff4d6;line-height:1.45;word-break:break-word}
+.q-slab.is-cracked{border-color:#ff6b81;background:repeating-linear-gradient(135deg,rgba(90,18,32,.45) 0 12px,rgba(40,10,18,.6) 12px 24px);box-shadow:inset 0 0 14px rgba(255,76,101,.35)}
+.q-slab-txt{font-size:16px;color:#e6e9ff}
+.q-slab-txt.is-para{padding:1px 6px;border-left:3px solid #7fc4ff;background:rgba(127,196,255,.1)}
+.q-slab-txt.is-big{font-size:28px;font-weight:800;line-height:1.25;color:#ffe27a}
+.q-slab-txt.is-big.is-para{border-left-color:#ff6b81;background:rgba(255,76,101,.15)}
+.q-slab-note{margin-top:5px;font-size:14px;color:#ffb0ba;font-weight:700}
+.q-slab-note.is-ok{color:#9bf0b8}
+.q-result-extra{margin-top:7px;padding:6px 10px;border:1px solid #b58a35;border-radius:8px;background:rgba(243,210,122,.1);font-size:15px;line-height:1.45;text-align:center}
+.q-result-extra code{padding:0 5px;border-radius:4px;background:rgba(0,0,0,.38);color:#ffe08a;font-size:14.5px}
+.q-rune-line{font-size:16px;line-height:1.6}
 .q-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14.5px;color:#dfe6ff}
 .q-wrong.is-text{display:block;text-align:center}
+.q-wrong-item{margin:0 0 6px!important;font-weight:700;color:#ffe694}
 /* 守衛血條 */
 .quest-bar{position:absolute;z-index:6;top:calc(56px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:2px;width:min(430px,40vw);text-align:center;pointer-events:none}
 .quest-bar b{font-size:17px;letter-spacing:.24em;text-indent:.24em;color:#ffe08a;text-shadow:0 0 4px #000,0 1px 3px #000}
@@ -2864,11 +2888,17 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  .q-card .q-foot{margin-top:7px}
  .q-wrong{grid-template-columns:62px 1fr;font-size:16.5px}.q-wrong img{width:62px;height:62px}
  #questUi .q-hint{font-size:15px;margin-top:5px;padding:3px 10px}
- .q-card .is-result{padding:6px 12px}
- .is-result h3{font-size:15.5px;margin:3px 0}
- .q-got li{font-size:13.5px;padding:0 8px}
- .q-map{gap:7px}.q-map section{padding:4px 9px;font-size:13.5px;line-height:1.4}
- .q-map h4{font-size:15.5px}.q-map .q-sub{display:none}.q-map p b{font-size:12.5px}
+ .q-card .is-result{padding:5px 10px;line-height:1.3}
+ .is-result h2{font-size:17px;margin-bottom:2px}
+ .is-result h3{font-size:13.5px;margin:2px 0 3px}
+ .is-result .q-foot{margin-top:4px}
+ .q-got{gap:3px 6px}
+ .q-got li{font-size:12px;padding:0 6px;line-height:1.35}
+ .q-map{gap:4px 6px}.q-map section{padding:2px 7px;font-size:11.5px;line-height:1.25}
+ .q-map h4{font-size:13px}.q-map .q-sub{display:none}.q-map p b{font-size:11px;margin-right:4px}
+ #questUi .q-map .q-mem{margin-top:1px}
+ .q-slab{padding:5px 9px}.q-slab-txt.is-big{font-size:22px}.q-result-extra{margin-top:3px;padding:2px 8px;font-size:11.5px;line-height:1.25}
+ .q-rune-line{font-size:14px;line-height:1.45}
  #scr-game:has(#questUi.q-quiz) #domHud{visibility:hidden}
  .quest-bar{top:calc(8px + env(safe-area-inset-top));left:calc(246px + env(safe-area-inset-left));right:calc(186px + env(safe-area-inset-right));width:auto;transform:none}.quest-bar b{font-size:14px}.quest-bar span{height:12px}
 }

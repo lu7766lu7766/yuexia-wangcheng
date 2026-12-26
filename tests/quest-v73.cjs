@@ -111,24 +111,25 @@ async function checkBox(page, what, { touch = false, minBtnW = 0, minBtnH = 44, 
   assert.deepEqual(errs, [], what);
 }
 
-test('v73 版本與快取清單一致；正式 QUEST_ROOMS 只含 pro-01；招式庫介面齊全', { timeout: 60000 }, async t => {
+test('v73 版本與快取清單一致；正式 QUEST_ROOMS 與招式庫介面齊全', { timeout: 60000 }, async t => {
   const page = await open(t);
   const info = await page.evaluate(() => ({
     ver: GAME_VERSION,
     css: getComputedStyle(document.documentElement).getPropertyValue('--quest-css').trim(),
     rooms: Object.keys(QUEST_ROOMS),
+    allMovesOk: Object.values(QUEST_ROOMS).every(r => r.boss.moves.every(m => !!QUEST_MOVES[m] && !!r.boss.moveParams[m])),
     moves: Object.fromEntries(Object.entries(QUEST_MOVES).map(([k, m]) => [k, ['wind', 'act', 'open'].every(fn => typeof m[fn] === 'function')])),
-    pro01Moves: QUEST_ROOMS['pro-01'].boss.moves.every(m => !!QUEST_MOVES[m] && !!QUEST_ROOMS['pro-01'].boss.moveParams[m]),
     can01: canStartQuest('pro-01'),
-    can02: canStartQuest('pro-02'),
+    can04: canStartQuest('pro-04'),
+    can05: canStartQuest('pro-05'),
     canBad: canStartQuest('nope')
   }));
   assert.equal(info.ver, '73');
   assert.equal(info.css, '73');
-  assert.deepEqual(info.rooms, ['pro-01']);
-  assert.deepEqual(info.moves, { dive: true, charge: true, slam: true });
-  assert.equal(info.pro01Moves, true);
-  assert.deepEqual([info.can01, info.can02, info.canBad], [true, false, false]);
+  for (const id of ['pro-01', 'pro-04', 'pro-05']) assert.ok(info.rooms.includes(id), '缺少 ' + id);
+  assert.equal(info.allMovesOk, true, '所有關卡招式與參數皆齊全');
+  for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
+  assert.deepEqual([info.can01, info.can04, info.can05, info.canBad], [true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const s of ['CACHE_PREFIX + "73"', 'quest-rooms.js?v=73', 'quest-foes.js?v=73', 'quest.js?v=73', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=73']) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);

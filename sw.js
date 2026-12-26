@@ -306,6 +306,26 @@ const OPTIONAL_PRECACHE = [
   "assets/hd50/wrench.webp",
   "assets/hd51/hammer-m.webp",
   "assets/hd51/hammer-f.webp",
+  /* v73 新圖（pro-04／pro-05）：尚未出圖前放此免中斷安裝，補圖後可移回 PRECACHE */
+  "assets/hd73/sort-npc.webp",
+  "assets/hd73/sort-face.webp",
+  "assets/hd73/sort-green.webp",
+  "assets/hd73/sort-blue.webp",
+  "assets/hd73/sort-yellow.webp",
+  "assets/hd73/sort-red.webp",
+  "assets/hd73/sort-gate.webp",
+  "assets/hd73/sort-foe-face.webp",
+  "assets/hd73/sort-item-letter.webp",
+  "assets/hd73/reply-npc.webp",
+  "assets/hd73/reply-face.webp",
+  "assets/hd73/reply-letter.webp",
+  "assets/hd73/reply-quill.webp",
+  "assets/hd73/reply-slab.webp",
+  "assets/hd73/reply-rubbing.webp",
+  "assets/hd73/reply-gate.webp",
+  "assets/hd73/reply-foe.webp",
+  "assets/hd73/reply-foe-face.webp",
+  "assets/hd73/reply-item-slab.webp",
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
