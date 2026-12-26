@@ -3,6 +3,7 @@
    整關做完以前 ZONES.on=false：城門照舊走 quest-rooms.js，玩家看不到這裡的東西。測試時打開。
    進度存在 S.quest["pro-01"].world（game.js 的 validWorld 整理）；save() 會重建物件，所以每次都重新取，不可以留舊參照。 */
 const ZONE_ART="assets/hd82/";
+const ZONE_MAP={x:962,top:96,bottom:212}; /* 右上小地圖佔的範圍 */
 const ZONE_REACH=140,ZONE_COOL=450; /* 敲得到機關的距離；同一個機關多久內不再反應 */
 const ZONE_KEYS=[["drop","水滴"],["moon","月亮"],["bell","鐘"]];
 /* 貼圖鍵一律 z- 開頭（hero- 與 w- 換角色時會被清掉） */
@@ -38,7 +39,7 @@ const ZONES={
         {type:"barrel",id:"barrel",x:392,target:"lever"},
         {type:"bridge",id:"deck",from:480,to:780,flag:"bridge"},
         {type:"lever",id:"lever",x:858,flag:"bridge"},
-        {type:"door",id:"toCourt",x:1076,to:"court",at:"toBridge",need:"bridge",label:"城門前庭"}]},
+        {type:"door",id:"toCourt",x:1076,to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"城門前庭"}]},
     court:{name:"中央前庭",width:1900,bg:"z-bg-court",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       goal:(w,room)=>room.gateOpen?"城門打開了！":"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）",
       intro:(w,room)=>room.gateOpen?"城門打開了！後面的廣場還沒開。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
@@ -90,7 +91,7 @@ const ZONE_PARTS={
   /* 門：按上進出。還沒開的路、還沒解開的門、還沒打開的捷徑都顯示鎖頭 */
   door(room,d){
     const s=room.s,B=d.base,known=d.to===null||d.to==="rest"||Object.hasOwn(ZONES.rooms,d.to);
-    const why=()=>!known?"這條路還沒開，晚一點再來。":d.need&&!room.done(d.need)?"橋還沒放下來，過不去。":d.short&&!zoneWorld().short.includes(d.short)?"這扇門要從另一邊打開。":"";
+    const why=()=>!known?"這條路還沒開，晚一點再來。":d.need&&!room.done(d.need)||d.ready&&!d.ready(room)?d.needMsg||"機關還沒解開，過不去。":d.short&&!zoneWorld().short.includes(d.short)?"這扇門要從另一邊打開。":"";
     softShadow(s,d.x,B+5,132,16,.6);
     const im=zoneImg(s,"door",d.x,B+8,190,3.4);
     if(d.to==="rest"){im.setTint(0xb9dcff); /* 跟長廊的歇腳間同一個藍色，門後再透一點月光，遠遠就認得出來 */
@@ -308,7 +309,7 @@ class ZoneRoom{
     this.id=ZONES.stage;this.roomName="城門・"+data.name;this.busy=false;
     this.walls=[];this.lifts=[];this.plates=[];this.rider=null;
     this.idle=0;this.hint=0;this.demoAt=0;this.toldAt=-1e9;this.shownKeys="";
-    this.safeX=this.lastX=s.cfg.startX;this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y]; /* 倒下時回到的門口 */
+    this.lastX=s.cfg.startX;this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y];this.safe=this.entry; /* 倒下回進房的門口；掉坑回最後踩穩的地方 */
     s.boss.setVisible(false).body.enable=false;s.boss.setData("dead",true);s.bossShadow.setVisible(false);
     QuestUi.bar(null);
     this.buildScenery();
@@ -388,7 +389,7 @@ class ZoneRoom{
   buildMap(){
     this.mapG=this.s.add.graphics().setScrollFactor(0).setDepth(49);
     this.mapT=this.s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"15px",fontStyle:"bold",color:"#fff4d6",stroke:"#05060f",strokeThickness:4}).setOrigin(.5,0).setScrollFactor(0).setDepth(49.1);
-    this.goalT=this.s.add.text(585,60,"",{fontFamily:FLOAT_FONT,fontSize:"20px",fontStyle:"bold",color:"#ffe694",stroke:"#05060f",strokeThickness:5}).setOrigin(.5,0).setScrollFactor(0).setDepth(49.1);
+    this.goalT=this.s.add.text(585,66,"",{fontFamily:FLOAT_FONT,fontSize:"20px",fontStyle:"bold",color:"#ffe694",stroke:"#05060f",strokeThickness:5}).setOrigin(.5,0).setScrollFactor(0).setDepth(49.1);
     this.drawMap();
   }
   /* 手機的版面放不下上方目標列，改寫在提示框下面正中間：兩邊的門、圖示和按鈕都不會被壓到 */
@@ -444,7 +445,7 @@ class ZoneRoom{
       if(this.trigger(t,"hit"))this.s.fxSpark(t.x,t.y,1,0xffe2a0);
     }
   }
-  say(name,face,lines,done){QuestUi.say("npc",lines,done,{talk:{npc:name},scene:{bossFace:face},art:ZONE_ART})}
+  say(name,face,lines,done){this.halt();QuestUi.say("npc",lines,done,{talk:{npc:name},scene:{bossFace:face},art:ZONE_ART})}
   say0(text){showTip($("tutorialMsg"),text,true)} /* 不打斷操作的一句話 */
   askKeeper(){
     const lines=this.puzzleOpen?null:this.words(this.data.keeperTalk);
@@ -485,7 +486,11 @@ class ZoneRoom{
   tip(){showTip($("tutorialMsg"),this.data.solve&&this.done(this.data.solve)?this.data.doneText:this.words(this.data.intro),true)}
   /* ---------- 牆、缺口（game.js 的衝刺、狼衝、遠程、地裂都問這裡） ---------- */
   clampX(from,x){
-    const half=this.s.hero.body.halfWidth;
+    const s=this.s,b=s.hero.body,half=b.halfWidth;
+    if(!s.flying&&b.bottom>GROUND_Y+14){ /* 已經掉到地面以下：坑壁擋著，不能橫移鑽回地面 */
+      const g=this.openGaps().find(g=>from>g.from&&from<g.to);
+      if(g)x=Phaser.Math.Clamp(x,g.from+half,g.to-half);
+    }
     for(const w of this.walls){
       if(!w.on())continue;
       if(from<w.x){if(x>w.x-w.half-half){x=w.x-w.half-half;this.bumped(w)}}
@@ -528,11 +533,7 @@ class ZoneRoom{
   /* ---------- 每個物理步：先擋牆，再載人 ---------- */
   step(dt){
     const s=this.s,h=s.hero,b=h?.body;if(!b)return;
-    let x=this.clampX(this.lastX,b.center.x);
-    if(!s.flying&&b.bottom>GROUND_Y+14){ /* 已經掉到地面以下：坑壁擋著，不能橫移鑽回地面 */
-      const g=this.openGaps().find(g=>this.lastX>g.from&&this.lastX<g.to);
-      if(g)x=Phaser.Math.Clamp(x,g.from+b.halfWidth,g.to-b.halfWidth);
-    }
+    const x=this.clampX(this.lastX,b.center.x);
     if(x!==b.center.x){b.position.x=x-b.halfWidth;b.updateCenter();b.setVelocityX(0)}
     this.lastX=x;
     for(const L of this.lifts){L.before=L.ledge.top;if(!QuestUi.open)L.step(dt)} /* 講話時平台和倒數都停著 */
@@ -576,13 +577,13 @@ class ZoneRoom{
     if(x!==h.x){h.x=x;s.syncHeroBody()}
     this.lastX=x;
     const gaps=this.openGaps();
-    if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<4&&!gaps.some(g=>x>g.from-60&&x<g.to+60))this.safeX=x; /* 只記地面上的落腳點 */
+    if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<4&&!gaps.some(g=>x>g.from-60&&x<g.to+60))this.safe=[x,GROUND_Y]; /* 只記地面上的落腳點 */
     if(!s.flying&&b.bottom>GROUND_Y+30&&this.overGap(b.center.x)){
-      this.place(this.safeX);s.fxPillar(this.safeX,.9);this.say0("掉下去了！回到橋前，不扣血。");
+      this.place(...this.safe);s.fxPillar(this.safe[0],.9);this.say0("掉下去了！回到橋前，不扣血。");
     }
     if(this.overGap(h.x))s.heroShadow?.setAlpha(0);
     /* 狼衝中不搭平台（高度由狼衝決定），但平台從腳下升上來要托住，不然會穿過去 */
-    if(s.autoForm?.form==="狼")for(const {ledge} of this.lifts)if(h.x>=ledge.x1&&h.x<=ledge.x2&&h.y>ledge.top&&h.y-ledge.top<=24){h.y=ledge.top;s.syncHeroBody()}
+    if(s.autoForm?.form==="狼")for(const {ledge} of this.lifts)if(h.x>=ledge.x1&&h.x<=ledge.x2&&h.y>ledge.top&&h.y-ledge.top<=24){h.y=ledge.top;s.autoForm.vy=0;s.syncHeroBody()}
     for(const m of s.mobs.getChildren()){ /* 小怪也不穿牆 */
       if(!m.body?.enable)continue;
       for(const w of this.walls)if(w.solid&&w.on()&&Math.abs(m.x-w.x)<w.half+20)m.x=w.x+Math.sign(m.getData("home")-w.x||1)*(w.half+20);
@@ -592,7 +593,13 @@ class ZoneRoom{
     const keys=zoneWorld().keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;
-    for(const p of this.plates){const want=at&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*Math.min(1,dt/90)}
+    const cam=s.cameras.main,ease=Math.min(1,dt/90);
+    for(const p of this.plates){
+      const want=at&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
+      /* 半截在畫面外、或壓到右上小地圖時淡掉（跟長廊門牌一樣） */
+      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||x+half>ZONE_MAP.x&&p.t.y>ZONE_MAP.top&&p.t.y<ZONE_MAP.bottom;
+      p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
+    }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){
       this.idle+=dt;const next=this.data.hints[this.hint];
       if(next&&this.idle>=next.at*1000)this.showHint(this.hint+1);

@@ -323,7 +323,7 @@ test('斷崖：缺口上方二段跳不被吃掉、掉進坑不能橫移鑽回�
   });
   assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 420, '回到橋前 ' + r.x);
   await lab(page, BALCONY, UPSTAIRS);
-  assert.deepEqual(await page.evaluate(() => { const s = battleScene; T.freeze(); T.put(600); T.step(20); const a = s.quest.safeX; T.put(1620, 345); T.step(20); const b = s.quest.safeX; T.wake(); return [a, b].map(Math.round); }), [600, 600]);
+  assert.deepEqual(await page.evaluate(() => { const s = battleScene; T.freeze(); T.put(600); T.step(20); const a = s.quest.safe.map(Math.round); T.put(1620, 345); T.step(20); const b = s.quest.safe.map(Math.round); T.wake(); return [a, b]; }), [[600, 470], [600, 470]]);
 });
 
 test('出手就記下是第幾招：法球、二連、迴旋扳手、變身撲擊都一樣；飛到一半接下一招也不會吃掉下一次', { timeout: 150000 }, async t => {
@@ -392,4 +392,22 @@ test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」'
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.mapTitle, battleScene.quest.mapT.text, battleScene.quest.nodeOf('tower3')]), ['城樓 2/3', '城樓 2/3', 'tower']);
   await jump(page, 'court', 'tower');
   assert.equal(await page.evaluate(() => battleScene.quest.mapTitle), '中央前庭');
+});
+
+test('講話先站定（蝙蝠也不能飄走）；坑壁夾制狼衝共用；中台落腳點記高度；牌子避開小地圖；門有自己的拒絕話', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page);
+  await up(page, 1076); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent));
+  assert.deepEqual(await page.evaluate(() => {
+    const s = battleScene, q = s.quest; T.freeze(); T.put(500, 500); const x = q.clampX(500, 900); T.put(100); return [x < 780 && x > 480, x !== 900];
+  }), [true, true], '掉到地面以下時 clampX 就擋住');
+  const bat = await page.evaluate(() => {
+    const s = battleScene; T.wake(); S.relics = { bat: true }; S.transformMode = 'manual'; T.freeze(); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; T.put(200); s.transform('蝙蝠'); T.step(40);
+    s.quest.say('守門人', 'assets/hd72/face-keeper.webp', ['……']); const y = s.hero.y, x = s.hero.x; BattleInput.axisY = -1; BattleInput.axisX = 1; T.step(90); const out = [Math.abs(s.hero.y - y) < 12, Math.abs(s.hero.x - x) < 3]; BattleInput.axisY = BattleInput.axisX = 0; QuestUi.close(); s.revertForm('toggle'); T.wake(); return out;
+  });
+  assert.deepEqual(bat, [true, true], '對話中飛行的上下左右都停住');
+  await lab(page, { platforms: [{ x1: 1040, x2: 1160, top: 345 }], gaps: [{ from: 600, to: 700 }], width: 1170 }, [{ type: 'door', id: 'attic', x: 1100, base: 345, to: 'court', at: 'toBridge', label: '樓上的門' }], 'attic');
+  assert.deepEqual(await page.evaluate(() => battleScene.quest.safe), [1100, 345], '從中台進房，掉坑回中台');
+  await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(() => { const p = battleScene.quest.plates.find(p => p.t.text === '樓上的門'); return [p.t.alpha > .9, battleScene.quest.plates.find(p => p.t.text === '回前庭').t.alpha > .9]; }), [false, true], '中台那塊牌子在小地圖裡，淡掉；左邊的照常');
+  assert.equal(await page.evaluate(async () => { const q = battleScene.quest, p = q.plate(1050, 150, '壓到地圖'); await new Promise(r => setTimeout(r, 900)); return p.alpha < .1; }), true);
 });

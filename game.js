@@ -5274,10 +5274,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* v61 蝠與霧：上下左右直接控速，放開就停在空中輕輕浮動；不低於地面，斷橋上方也不會沉下去。 */
   flyStep(time,dt,stats){
-    const b=this.hero.body,stick=BattleInput.axisY,mag=Math.abs(stick);
+    const b=this.hero.body,rooted=!!this.quest?.rooted,stick=rooted?0:BattleInput.axisY,mag=Math.abs(stick); /* 講話、演出時停在原地 */
     b.setAllowGravity(false);b.setGravityY(0);
     const up=KeyInput.isDown("jump")||BattleInput.jump||(KeyInput.down.has("ArrowUp")&&KeyInput.actionsFor("ArrowUp").includes("door"));
-    const keys=(KeyInput.isDown("down")?1:0)-(up?1:0);
+    const keys=rooted?0:(KeyInput.isDown("down")?1:0)-(up?1:0);
     /* 搖桿幾乎橫推時不帶上下，免得平飛一直飄高飄低 */
     const y=keys||(mag>.22&&mag>.3*Math.abs(BattleInput.axisX)?Math.sign(stick)*Math.min(1,(mag-.1)/.6):0);
     const top=GROUND_Y-stats.cap,vy=b.velocity.y,acc=1900*dt/1000;
