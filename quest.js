@@ -632,8 +632,8 @@ class QuestRoom{
     this.buildRoom();this.buildBoss();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
     s.events.once("shutdown",()=>{QuestUi.close();QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
-      for(const k of this.texKeys)s.dropTexture(k);if(this.art)s.dropTexture("foe-"+this.data.boss.pose)});
-    if(this.q.pass)this.wake();
+      for(const k of this.texKeys)s.dropTexture(k);if(this.data.boss.pose)s.dropTexture("foe-"+this.data.boss.pose)});
+    if(this.q.pass)this.wake(true);
     this.tip();
   }
   get q(){return questState(this.id)} /* save()/syncClass() 會重建 S.quest，不可快取舊參照 */
@@ -740,7 +740,7 @@ class QuestRoom{
     this.s.bossShadow.setVisible(false);
     this.setPose(this.q.pass?foePose(this.art?.rest,0):this.art?.perch);
   }
-  wake(){this.boss.clearTint();if(this.phase==="explore")this.setPose(this.art?.roar);if(this.eye){this.eye.setVisible(true);this.placeEye()}}
+  wake(calm){this.boss.clearTint();if(!calm)this.setPose(this.art?.roar);if(this.eye){this.eye.setVisible(true);this.placeEye()}}
   placeEye(){
     const e=this.data.boss.eye;if(!e||!this.eye)return;
     const b=this.boss,f=b.flipX?-1:1,a=b.rotation,x=f*e.dx*(b.scaleX/this.k),y=e.dy*(b.scaleY/this.k);

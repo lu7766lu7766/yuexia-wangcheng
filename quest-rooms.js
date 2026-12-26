@@ -197,7 +197,7 @@ const QUEST_ROOMS={
       moves:["letters","letterRain","strike","pounce"],
       guaranteedMove:"pounce",
       moveParams:{
-        strike:{wind:[560,500],again:[400,350],walk:[400,470],near:220,chase:1000,stop:110,step:64,reach:180,high:70,hits:[2,3],dmg:12,open:[1000,900],text:"偷襲！牠撲過來了",pitch:1.15,colors:[0xfff0c0,0xff9a5a,0xd8643a]},
+        strike:{wind:[580,520],again:[420,380],walk:[400,470],near:220,chase:1000,stop:110,step:64,reach:180,high:70,hits:[2,3],dmg:12,open:[1000,900],text:"偷襲！牠撲過來了",pitch:1.15,colors:[0xfff0c0,0xff9a5a,0xd8643a]},
         letters:{wind:[850,750],count:3,interval:[820,720],speed:440,high:44,dmg:14,open:[1250,1100]},
         letterRain:{wind:[900,850],count:4,half:60,spacing:265,fall:220,top:145,dmg:15,open:[1200,1100]},
         pounce:{wind:[900,800],lock:350,fall:150,half:72,slideDist:180,slideMs:260,slideHigh:68,dmg:17,open:[2000,1850],top:185}}},

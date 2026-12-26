@@ -6,7 +6,7 @@ const FOE_ART={
   gargoyle:{file:"foe-gargoyle.webp",w:828,h:592,cols:4,foot:587,stature:500,names:["idle","flyup","flymid","flydown","dive","run1","run2","raise","slam","swipe","stun","hurt","perch"],s:{file:"foe-gargoyle-s.webp",w:376,h:269,foot:265,stature:224}},
   imp:{file:"foe-imp.webp",w:744,h:577,cols:4,foot:573,stature:500,names:["flyup","flymid","flydown","wind","throw","cast","crouch","pounce","stun","hurt"],s:{file:"foe-imp-s.webp",w:338,h:263,foot:259,stature:224}},
   grimoire:{file:"foe-grimoire.webp",w:892,h:487,cols:4,foot:483,stature:500,names:["open","half","cast","bite","shut","fling","stun","hurt"],s:{file:"foe-grimoire-s.webp",w:402,h:222,foot:218,stature:224}},
-  skeleton:{file:"foe-skeleton.webp",w:754,h:553,cols:4,foot:548,stature:500,names:["idle","walk1","walk2","walk3","raise","slash","thrust","ready","command","windup","toss","stun","hurt"],s:{file:"foe-skeleton-s.webp",w:342,h:251,foot:247,stature:224}},
+  skeleton:{file:"foe-skeleton.webp",w:754,h:553,cols:4,foot:548,stature:500,names:["idle","walk1","walk2","raise","slash","thrust","ready","command","windup","toss","stun","hurt"],s:{file:"foe-skeleton-s.webp",w:342,h:251,foot:247,stature:224}},
   ink:{file:"foe-ink.webp",w:850,h:669,cols:4,foot:661,stature:500,names:["drift","raise","strike","sweep0","sweep","cast","stun","hurt"]}
 };
 const FOE_DIR="assets/hd81/";
@@ -34,10 +34,10 @@ const FOE_ACTS={
     letters:{wind:"wind",act:["throw","wind",360],open:{seq:[["throw",300],["crouch",0]]}},
     letterRain:{wind:FLAP_FAST,late:"cast",act:"cast",open:{seq:[["crouch",300],["stun",0]]}},
     pounce:{wind:FLAP_FAST,late:"crouch",act:"pounce",open:"stun"},
-    strike:{wind:["crouch","pounce",170],raise:"wind",hit:"throw",open:{seq:[["throw",260],["crouch",0]]}}},
+    strike:{wind:["flydown","flymid",110],raise:"crouch",hit:"pounce",open:{seq:[["pounce",220],["crouch",0]]}}},
   grimoire:{perch:"half",rest:["open","half",260],roar:"cast",hurt:"hurt",down:"stun",
     inkPillars:{wind:"half",late:"cast",act:"cast",open:{seq:[["half",300],["stun",0]]}},
-    pageBoomerang:{wind:"shut",late:"half",act:["fling","open","half","open",420],open:"half"},
+    pageBoomerang:{wind:"shut",late:"half",act:{seq:[["fling",560],["open",420],["half",420],["open",420],["half",420],["open",0]]},open:"half"},
     pageRush:{wind:"shut",act:["bite","shut",150],open:{seq:[["hurt",260],["stun",0]]}},
     strike:{wind:["open","half",110],raise:"shut",hit:"bite",open:"half"}},
   skeleton:{perch:"idle",rest:["walk1","idle","walk2","idle",150],still:"idle",roar:"command",hurt:"hurt",down:"stun",
@@ -109,7 +109,7 @@ QUEST_MOVES.strike={
       b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/90));b.setFlipX(dir>0).setAngle(0).setTint(D.tints?.[0]??0xffd0c0);
       if(gap>D.stop)b.x=Phaser.Math.Clamp(b.x+dir*Math.min(gap-D.stop,ctx.v(D.walk)*dt/1000),r.gate+80,r.width-80);
       ctx.say(D.text);
-      if(a.t>=D.near&&(gap<=D.stop+30||a.t>=D.chase)&&Math.abs(b.y-ctx.floorY)<8){a.sub="raise";a.t=0;a.n=0}
+      if(a.t>=D.near&&(gap<=D.stop+30||a.t>=D.chase)&&Math.abs(b.y-ctx.floorY)<8){b.y=ctx.floorY;a.sub="raise";a.t=0;a.n=0}
       return;
     }
     QUEST_MOVES.strike.raise(ctx,a,time,ctx.v(D.wind));
