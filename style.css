@@ -2947,6 +2947,9 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .job-sex{display:flex;gap:4px}#jobPanel .job-sex button{min-width:46px;padding:0 10px}
 #jobPanel .job-sex button[aria-pressed=true]{border-color:#ffd97a!important;color:#0c2415;background:#ffe08a!important;font-weight:700}
 #jobPanel .job-note{margin:8px 0 0;font-size:13.5px;color:#aeb6de;text-align:center}
+@media (max-width:620px){
+ .job-cards{grid-template-columns:1fr}.job-foot{flex-wrap:wrap}.job-foot #jobStay{order:3;flex:1 1 100%}
+}
 @media (max-height:480px){
  #jobPanel .job-swap{padding:7px 12px 6px;max-height:98dvh}
  #jobPanel h2{font-size:17px;margin:0 0 1px}#jobPanel p{font-size:12.5px;line-height:1.35;margin:0 0 4px}

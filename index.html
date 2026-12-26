@@ -442,7 +442,7 @@ if ("serviceWorker" in navigator) {
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof Music!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

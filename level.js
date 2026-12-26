@@ -68,7 +68,7 @@ const LEVEL_SCENE={
     this.fxBurst(x,this.hero.y-40,{n:gold?34:18,speed:[80,300],grav:-60,colors:[0xffffff,0xffdf6b,0xffb84d],ttl:[420,900]});
     this.floatText(x,this.hero.y-178,"升級！Lv "+lv,"#ffe694",34);
     this.floatText(x,this.hero.y-140,"生命 +"+(this.maxhp-old)+"・攻擊 +"+Math.round((levelMul(lv)-levelMul(before))*100)+"%","#fff4d6",19,false,"rgba(10,12,28,.86)");
-    playCue("level-up");
+    setTimeout(()=>playCue("level-up"),300); /* 讓最後一擊與重擊先響完 */
     const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
     if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
   },

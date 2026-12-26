@@ -379,7 +379,7 @@ function sfxCues(kind,opts={}){
       if(opts.guard)return [["guard"]];
       if(opts.crash)return [["crash"]];
       if(!src)return [["light",.8]];
-      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,[.88,.94,1][stage]||1,[1.05,1,.9][stage]||1]];
+      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,([.88,.94,1][stage]||1)*(src==="wrench"?.7:1),[1.05,1,.9][stage]||1]];
       if(opts.crit)cues.push(["crit",.75]);
       if(opts.killed)cues.push(["kill",.8]);
       return cues;
@@ -395,8 +395,11 @@ function sfxCues(kind,opts={}){
     case "heal":return [["heart-heal"]];
     case "transform":return opts.revert?[["revert",.7]]:[[{狼:"wolf",蝙蝠:"bat",霧:"mist"}[form]||"mist",.85]];
   }
-  return SFX_FILES[kind]?[[kind,1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名，音量已經做進檔案 */
+  return SFX_FILES[kind]?[[kind,SFX_MIX[kind]||1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名 */
 }
+/* 實戰混音後的微調：預兆要最先聽到，怒吼不炸耳 */
+const SFX_MIX={"foe-warn":1.7,"foe-roar":.7,"shield-break":1.25,"prop-spark":1.35};
+const WARN_CLEAR={ms:320,gain:.5,kinds:["attack","hit","land","dash"]}; /* 預兆響起的瞬間，自己的動作聲退一步 */
 /* 新聲音缺檔時，用最接近的合成音頂替 */
 const SFX_BACKUP={"foe-roar":"hurt","foe-warn":"door","foe-paper":"dash","foe-ink":"dash","foe-spell":"dash","foe-blade":"dash","prop-stamp":"land","prop-bell":"reveal","prop-spark":"heal",
   "door-locked":"land","gear-equip":"land","shield-break":"starfall","boss-heavy":"starfall","hero-down":"hurt","hero-revive":"heal","quiz-wrong":"land","ui-click":"land","npc-talk":"land"};
@@ -689,7 +692,7 @@ const AudioSfx=(()=>{
   for(let i=0;i<4;i++)next();
  }
  // 每次換一個版本、音高微幅變動，連打才不會像同一聲一直重播。
- function playBank(ctx,cues){
+ function playBank(ctx,cues,mix=1){
   let played=null;
   for(const [name,gain=1,rate=1] of cues){
    const all=(bank.get(name)||[]).filter(Boolean);
@@ -697,7 +700,7 @@ const AudioSfx=(()=>{
    let i=Math.floor(Math.random()*all.length);
    if(all.length>1&&i===lastVariant[name])i=(i+1)%all.length;
    lastVariant[name]=i;
-   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*(.92+Math.random()*.16),rate*(.96+Math.random()*.08));played??=voice||true;
+   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(.96+Math.random()*.08));played??=voice||true;
   }
   return played;
  }
@@ -728,7 +731,7 @@ const AudioSfx=(()=>{
   }
   lastPlayedAt[kind]=now;
   syncMasterGain(false);
-  const voice=playBank(ctx,sfxCues(kind,opts));
+  const voice=playBank(ctx,sfxCues(kind,opts),WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
   chainSpell(kind,opts,voice);
   if(!voice&&kind!=="cast")synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
   return true;
@@ -808,7 +811,7 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
 function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
- menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();$("menuJob").hidden=!canSwapJob();p.classList.remove("hidden");if(battleScene)pauseExplore();
+ menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();$("menuJob").hidden=!(typeof canSwapJob==="function"&&canSwapJob());p.classList.remove("hidden");if(battleScene)pauseExplore();
  $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
  $("menuResume").focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
@@ -817,7 +820,7 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
 function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
- if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();closeJobPanel();return}
+ if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();if(typeof closeJobPanel==="function")closeJobPanel();return}
  toggleHelp(false);
  if(!$("scr-game").classList.contains("hidden")&&!bossArenaOn)openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
@@ -1496,7 +1499,7 @@ function bossSubmit(){if(!roomUnlock("boss").open||S.boss<=0)return;if(S.bossSub
  const r=Math.min(100,Math.max(0,+$("submitRate").value||0));
  const th=Math.min(100,Math.max(1,+$("bossThreshold").value||80));
  const before=S.boss,damage=r>=th?before:Math.round(before*r/100);
- S.bossSubmit={done:true,rate:r,threshold:th,before,damage,stagesBefore:validBossStages(S.bossStages),at:new Date().toISOString()};
+ S.bossSubmit={done:true,rate:r,threshold:th,before,damage,stagesBefore:validBossStages(S.bossStages),passBefore:!!S.jobPass,at:new Date().toISOString()};
  save();bossHit(damage,"階段三繳交率"+r+"%（門檻"+th+"%"+(r>=th?"，達標封印扣完":"，未達門檻按比例")+"）");bossUI()}
 function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSubmit.done)return;
  const sub=S.bossSubmit;
@@ -1507,7 +1510,7 @@ function bossUndoSubmit(){if(!roomUnlock("boss").open||!S.bossSubmit||!S.bossSub
  }else if(Number.isFinite(sub.damage)&&Number.isFinite(sub.before)){
   extraDmg=Math.max(0,Math.max(0,sub.before-Math.max(0,sub.damage))-S.boss);
  }
- S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));S.bossSubmit=null;syncGear();save();bossUI();refreshChar();renderMap();
+ S.boss=Math.min(100,Math.max(0,sub.before-extraDmg));if(S.boss>0&&sub.passBefore===false)S.jobPass=false;S.bossSubmit=null;syncGear();save();bossUI();refreshChar();renderMap();
  $("bossFace").classList.remove("fallen");$("bossMsg").textContent="已復原階段三結算，可重新輸入繳交率。"}
 let timerLeft=0;
 function fmtTime(t){return String(Math.floor(Math.max(0,t)/60)).padStart(2,"0")+":"+String(Math.max(0,t)%60).padStart(2,"0")}
@@ -1615,7 +1618,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["月光碎片"])c.moonShards=Math.max(0,+kv["月光碎片"][0]||0);
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
   if(kv["探索關卡"]&&kv["探索關卡"][0]){try{c.quest=validQuest(JSON.parse(kv["探索關卡"][0]))}catch{c.quest=validQuest()}}
-  c.jobPass=kv["換職業機會"]?kv["換職業機會"][0]==="1":c.boss===0;
+  if(kv["換職業機會"])c.jobPass=kv["換職業機會"][0]==="1";else if(kv["BossHP"]||kv["已點亮房間"])c.jobPass=c.boss===0; /* 只有課堂紀錄的檔不動它 */
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
   S.started=true;delete S.slot;applyClass(cls);afterStateChange();
