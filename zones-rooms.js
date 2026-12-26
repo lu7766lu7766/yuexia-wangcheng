@@ -558,7 +558,7 @@ Object.assign(ZONES.rooms,{
       {type:"hourglass",id:"glass",x:800},
       zoneNext(862,"belfry2","belfry1",{base:285,needMsg:"門還鎖著：要搭升降台上來，機關才會鬆開。"})]},
   /* ---------- 鐘樓二：兩台一起動，在中間換乘 ---------- */
-  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:905,top:230}],solve:"belfry2",show:"bell",
+  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:905,top:212}],solve:"belfry2",show:"bell",
     goal:"目標：換乘到右邊的升降台上去",doneGoal:"目標：走進下一間",
     intro:"一口鐘，兩塊升降台。一塊往上、一塊往下，會在中間碰頭停一下。",doneText:"接上了！高處的門打開了。",
     keeperTalk:["兩塊平台碰頭的時候，可以從這塊走到那塊。"],
@@ -568,13 +568,16 @@ Object.assign(ZONES.rooms,{
     ambush:{flag:"belfry2-fight",mobs:[[360,"gargoyle"],[460,"imp"],[550,"skeleton"]]},
     ring:room=>{
       const A=room.thing("liftA"),B=room.thing("liftB");
+      room.memo.rung=true;
       if(room.free&&A.target===A.high&&room.rider!==B){A.go(A.low);B.go(B.high);return}
       const secs=room.free?null:1.8+2.5+(room.fails>=2?3:1.5); /* 敲完等 1.8 秒、走 2.5 秒碰頭，停一下就各自回去 */
       A.start(secs);B.start(secs);
     },
     rule:(room,rider)=>{
       const A=room.thing("liftA"),B=room.thing("liftB"),b=room.s.hero.body,m=room.memo;
-      if(rider===A)m.chain="A";else if(rider===B){if(m.chain==="A")m.chain="AB"}else if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<3)m.chain="";
+      /* 一定要敲過鐘、左邊那塊真的載著人升起來，再換到右邊才算（二段跳、蝙蝠直接上右台不算） */
+      if(rider===A){if(m.rung&&A.ledge.top<A.low-40)m.chain="A"}else if(rider===B){if(m.chain==="A")m.chain="AB"}
+      else if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<3||m.chain==="A"&&A.ledge.top>=A.low-1)m.chain="";
       if(rider===B&&B.ledge.top<=B.high+.5){
         if(m.chain==="AB"){room.solve("belfry2");A.lock(A.high);B.lock(B.high);return}
         if(!m.told){m.told=true;room.say0("門沒有反應。要先搭左邊那塊，碰頭時走過來，機關才接得上。")}
@@ -587,11 +590,11 @@ Object.assign(ZONES.rooms,{
       {type:"bell",id:"bell",x:235,art:"moon",label:"月鐘",watch:"liftA"},
       {type:"chest",id:"belfry-sky",x:200,base:235},
       {type:"lift",id:"liftA",x1:318,x2:450,low:GROUND_Y,high:295,speed:70,delay:1.8,call:true,answer:295},
-      {type:"lift",id:"liftB",x1:462,x2:594,low:295,high:230,home:"high",speed:26,delay:1.8,answer:230},
+      {type:"lift",id:"liftB",x1:462,x2:594,low:295,high:212,home:"high",speed:34,delay:1.8,answer:212},
       {type:"reset",id:"reset",x:690,resets:["liftA","liftB"]},
       {type:"hourglass",id:"glass",x:760},
       {type:"lamp",id:"lamp",x:880},
-      zoneNext(830,"belfry3","belfry2",{base:230,needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",...zoneGuarded("belfry2-fight")})]},
+      zoneNext(830,"belfry3","belfry2",{base:212,needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",...zoneGuarded("belfry2-fight")})]},
   /* ---------- 鐘樓三：兩段計時，等遠方回敲 ---------- */
   belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
     goal:"目標：走到右邊高台",

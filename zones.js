@@ -101,7 +101,7 @@ const ZONE_PARTS={
       s.add.image(d.x,B-96,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fb8ff).setScale(3.4,5.4).setAlpha(.62).setDepth(3.6)}
     if(!known){im.setTint(0x5a6284);for(const [y,a] of [[B-128,7],[B-68,-6]])zonePlank(s,d.x,y,a)} /* 木條封住 */
     if(d.icon)room.emblem(d.x,B-236,d.icon,known);
-    room.plate(d.x,B-204,d.label+(known?"":"（還沒開）"));
+    room.plate(d.x,Math.max(20,B-204),d.label+(known?"":"（還沒開）"));
     return {r:66,
       mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld().seen.includes(d.to)?"new":"seen",
       use:()=>{

@@ -364,8 +364,8 @@ for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段�
   await run(page, () => { T.walk(384); T.until(() => T.o('liftA').ledge.top === 295 && T.o('liftB').ledge.top === 295, 400); });
   assert.equal(await run(page, () => T.walk(528)), 295, '碰頭時走得過去');
   await run(page, () => T.step(400));
-  assert.deepEqual([await solved(page), await run(page, feet)], [['belfry1', 'belfry2', 'belfry2-fight'], 230]);
-  assert.equal(await run(page, () => T.walk(700)), 230);
+  assert.deepEqual([await solved(page), await run(page, feet)], [['belfry1', 'belfry2', 'belfry2-fight'], 212]);
+  assert.equal(await run(page, () => T.walk(700)), 212);
   assert.equal(await exit(page, 'belfry2'), 'belfry3');
   await run(page, () => T.freeze());
   await hit(page, 'bellA', 55, undefined, 20);
@@ -384,7 +384,7 @@ for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段�
 test('鐘樓錯誤順序不會過：直接上右邊升降台、升降台沒升上去就敲中層鐘、橋收回去退回中層', { timeout: 180000 }, async t => {
   const page = await open(t);
   await go(page, 'belfry2');
-  await run(page, () => { T.put(528, 230); T.step(90); });
+  await run(page, () => { T.put(528, 212); T.step(90); });
   assert.deepEqual([await solved(page), await run(page, () => T.press('next', 20)), await run(page, () => T.q().key)], [[], 'ok', 'belfry2']);
   await go(page, 'belfry3');
   await run(page, () => { T.put(545, 295); T.step(10); T.press('bellB', 200); });
@@ -463,7 +463,7 @@ test('鐘樓離房重進與存檔：沒解的回到初始；解過的升降台�
   await go(page, 'belfry1');
   assert.equal(await run(page, () => (T.put(585), T.step(360), Math.round(battleScene.hero.body.bottom))), 285);
   await go(page, 'belfry2');
-  assert.deepEqual(await run(page, () => { T.put(384); T.step(420); const out = [Math.round(battleScene.hero.body.bottom), T.o('liftB').ledge.top]; BattleInput.jumpTap = true; BattleInput.jump = true; T.walk(540); BattleInput.jump = false; T.step(60); out.push(Math.round(battleScene.hero.body.bottom)); return out; }), [295, 230, 230]);
+  assert.deepEqual(await run(page, () => { T.put(384); T.step(420); const out = [Math.round(battleScene.hero.body.bottom), T.o('liftB').ledge.top]; BattleInput.jumpTap = true; BattleInput.jump = true; T.walk(540); BattleInput.jump = false; T.step(60); out.push(Math.round(battleScene.hero.body.bottom)); return out; }), [295, 212, 212]);
   await go(page, 'belfry3');
   assert.deepEqual(await run(page, () => (T.put(362), T.step(360), [Math.round(battleScene.hero.body.bottom), T.walk(500)])), [295, 295]);
   assert.match(await run(page, () => sessionStorage.getItem(LIVE_STORE)), /belfry3/);
@@ -476,7 +476,7 @@ test('鐘樓怪物：解開雙升降台才出現、離門 250 以上、打退才
   await solveRoom(page, BELFRY, 'belfry2'); await run(page, () => T.step(100));
   const mobs = await run(page, () => { const doors = T.q().things.filter(t => t.type === 'door'); return battleScene.mobs.getChildren().map(m => [m.getData('kind'), Math.min(...doors.map(d => Math.abs(d.x - m.getData('home'))))]); });
   assert.equal(mobs.length, 3); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
-  assert.equal(await run(page, () => (T.put(830, 230), T.step(6), T.press('next', 20), T.q().key)), 'belfry2');
+  assert.equal(await run(page, () => (T.put(830, 212), T.step(6), T.press('next', 20), T.q().key)), 'belfry2');
   assert.match(await run(page, () => $('tutorialMsg').textContent), /怪物守著門/);
   await run(page, () => { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); });
   assert.ok((await solved(page)).includes('belfry2-fight'));
@@ -488,4 +488,44 @@ test('水道怪物離每扇門 250 以上', { timeout: 150000 }, async t => {
   await WATER.water2(page); await run(page, () => T.step(100));
   const mobs = await run(page, () => { const doors = T.q().things.filter(t => t.type === 'door'); return battleScene.mobs.getChildren().map(m => [m.getData('kind'), Math.min(...doors.map(d => Math.abs(d.x - m.getData('home'))))]); });
   assert.ok(mobs.length > 0); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
+});
+
+/* 二段跳：第一段之後隔 gap 幀再按一次，邊跳邊往 dir 移動 */
+const doubleJump = (page, x, y, dir, gap) => page.evaluate(([x, y, dir, gap]) => {
+  const b = battleScene.hero.body; T.put(x, y); T.step(20); let high = 999;
+  BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; T.step(gap); BattleInput.jump = false; T.step(1); BattleInput.jumpTap = true; BattleInput.jump = true;
+  for (let i = 0; i < 90; i++) { T.step(); high = Math.min(high, b.bottom); if (dir > 0 && battleScene.hero.x > 540) BattleInput.axisX = 0; if (b.blocked.down && i > 10) break; }
+  BattleInput.axisX = 0; BattleInput.jump = false; T.step(90); return [Math.round(high), Math.round(b.bottom)];
+}, [x, y, dir, gap]);
+
+for (const job of JOBS) test('鐘樓二不敲鐘過不去：' + job + ' 二段跳、狼、霧、蝠都不能記成解開', { timeout: 200000 }, async t => {
+  const page = await open(t, { job });
+  await go(page, 'belfry2'); await forms(page);
+  await run(page, () => { S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true; });
+  /* 驗收重現的走法：從地面左台二段跳上右台；換起跳點、換第二段時機都上不去（出口高台也是） */
+  for (const [x, dir] of [[330, 1], [400, 1], [440, 1], [528, 0], [700, 0]]) for (const gap of [10, 18, 26]) {
+    const [high] = await doubleJump(page, x, 470, dir, gap);
+    assert.ok(high > 212, '從地面 x=' + x + ' 跳到了 ' + high);
+  }
+  assert.deepEqual(await solved(page), []);
+  /* 三種變身：每一種都從左台出發往右台、出口衝；蝙蝠飛得上去，可是沒敲鐘不算 */
+  for (const form of ['狼', '霧', '蝠']) {
+    const stood = await page.evaluate(form => {
+      const s = battleScene, name = form === '蝠' ? '蝙蝠' : form; T.put(384); T.step(30);
+      s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(name); if (s.form !== name) throw new Error('沒變成' + name);
+      if (name === '蝙蝠') { BattleInput.axisY = -1; T.step(70); BattleInput.axisY = 0; T.walk(528); s.revertForm('toggle'); T.step(120); }
+      else { BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = 1; for (let i = 0; i < 60; i++) { s.mana = 100; T.step(); if (s.hero.x > 520) break; } BattleInput.axisX = 0; BattleInput.jump = false; T.step(90); if (s.form !== '人') s.revertForm('toggle'); T.step(60); }
+      return [Math.round(s.hero.x), Math.round(s.hero.body.bottom)];
+    }, form);
+    if (form === '蝠') assert.equal(stood[1], 212, '蝙蝠確實站上了右台');
+    await run(page, () => T.step(90));
+    assert.deepEqual(await solved(page), [], form + ' 不敲鐘不能算解開');
+  }
+  assert.deepEqual(await run(page, () => (T.put(830, 212), T.step(10), [T.press('next', 20), T.q().key])), ['ok', 'belfry2']);
+  /* 敲了鐘但沒搭左台升上去，直接飛上右台也不算 */
+  await run(page, () => { T.press('reset', 300); T.press('bell', 6); T.put(528, 212); T.step(300); });
+  assert.deepEqual(await solved(page), []);
+  /* 照正解還是走得通 */
+  await run(page, () => { AIR_JUMP.trial = false; });
+  assert.equal(await solveRoom(page, BELFRY, 'belfry2'), true);
 });
