@@ -173,3 +173,12 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await check('結算');
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });
+
+test('手機在出題畫面按「先離開」，左上血條要回來', { timeout: 60000 }, async t => {
+  const page = await open(t, { w: 844, h: 390, touch: true });
+  const hud = () => page.evaluate(() => getComputedStyle($('domHud')).visibility);
+  await lookAll(page); await ask(page); await page.waitForFunction(() => QuestUi.mode === 'quiz');
+  assert.equal(await hud(), 'hidden', '出題時血條讓開');
+  await page.locator('#questUi button', { hasText: '先離開' }).click();
+  await page.waitForFunction(() => !QuestUi.open); assert.equal(await hud(), 'visible');
+});

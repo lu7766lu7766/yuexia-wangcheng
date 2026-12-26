@@ -499,7 +499,7 @@ const QuestUi={
   close(){
     const root=this.root();if(!root||!this.mode)return;
     this.mode="";this.state=null;this.quizDef=null;this.quizDeal=null;this.quizType=null;this.handlers=null;
-    root.hidden=true;root.innerHTML="";
+    root.hidden=true;root.innerHTML="";root.className="quest-ui"; /* 收掉出題的樣式，手機的血條才會回來 */
     $("scr-game").classList.remove("quest-talk");
   },
   /* who＝keeper、statue／boss，或關卡 props 其中一樣 */
