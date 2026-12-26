@@ -214,5 +214,7 @@ test('v82 從線上的 v81 更新：裝到一半缺檔時舊版照常；成功�
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
   await ready(page);
-  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.join()]), ['82', 'mechanic', 4, ['pro-01', 'pro-02'], '']);
+  /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
+  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), ['82', 'mechanic', 4, ['pro-01', 'pro-02'], '']);
+  assert.deepEqual(await page.evaluate(() => battleScene.doorSprites.filter(d => HALL_DOOR[d.id]).map(d => d.dm.texture.key)), ['door-gate', 'door-hall', 'door-map', 'door-sort', 'door-reply', 'door-rest', 'door-rest']);
 });

@@ -133,12 +133,12 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
   for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
   assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.can05, info.canBad], [true, true, true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const s of ['CACHE_PREFIX + "81"', 'quest-rooms.js?v=81', 'quest-foes.js?v=81', 'quest.js?v=81', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=81']) {
+  for (const s of ['CACHE_PREFIX + "82"', 'quest-rooms.js?v=82', 'quest-foes.js?v=82', 'quest.js?v=82', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=82']) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.indexOf('quest-rooms.js?v=81') < html.indexOf('game.js?v=81'), 'quest-rooms.js 必須在 game.js 前面載入');
-  assert.ok(html.includes('quest-foes.js?v=81'));
+  assert.ok(html.indexOf('quest-rooms.js?v=82') < html.indexOf('game.js?v=82'), 'quest-rooms.js 必須在 game.js 前面載入');
+  assert.ok(html.includes('quest-foes.js?v=82'));
 });
 
 test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不洗掉其他關', () => {

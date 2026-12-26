@@ -13,8 +13,11 @@ const HALL_STORY=["鐘又擺動了。停下的那一拍，像有人在屏住呼�
   "信使沒走遠，只是忘了怎麼回答。去盡頭吧。"];
 const HALL_CHEST={x:3312,sign:3446,need:3,scraps:8,full:16};
 
-/* 第一次進長廊要省流量：只有上課要用的石碑跟著場景載（必載清單）。門、裝飾、寶箱晚一步抓（hallLate） */
-function hallLoad(load){load("sign-stone",HD82+"sign-stone.webp")}
+/* 跟著場景載的只有上課的石碑和每扇門現在的樣子（進場就是新門，不會換門）；點亮後的門、裝飾、寶箱晚一步抓（hallLate） */
+function hallLoad(load){
+  load("sign-stone",HD82+"sign-stone.webp");
+  for(const [id,[name]] of Object.entries(HALL_DOOR))for(const key of ["door-"+name,...S.lit.includes(id)?["door-"+name+"-on"]:[]])load(key,HD82+key+".webp")
+}
 const HALL_LATE=[...Object.values(HALL_DOOR).flatMap(([name])=>name==="rest"?["door-rest"]:["door-"+name,"door-"+name+"-on"]),
   ...["bell","tube","gear","letter","floor-line"].map(k=>"deco-"+k),"chest-shut","chest-open","fence-iron"];
 /* 寶箱裡會給哪一件：還沒有的稀有衣靴、光靈、光環；都有了回 null */
@@ -74,7 +77,7 @@ const SCENE_V82={
   /* ---------- 長廊的門 ---------- */
   hallDoor(d){
     const rest=d.id==="rest",boss=d.id==="boss",base=GROUND_Y+8;
-    const art=boss?"door-boss":"door-"+HALL_DOOR[d.id][0],key=this.textures.exists(art)?art:"door"; /* 主題門還沒抓到先用舊門 */
+    const art=boss?"door-boss":"door-"+HALL_DOOR[d.id][0],key=this.textures.exists(art)?art:"door"; /* 主題門抓不到就用舊門 */
     let dm=this.textures.exists(key)?this.add.image(d.x,base,key).setOrigin(.5,1).setDepth(7):null;
     if(!dm){dm=this.add.rectangle(d.x,base,110,HALL_DOOR_H,0x0a0718).setStrokeStyle(5,0xc9a227).setOrigin(.5,1).setDepth(7)}
     const label=this.add.text(d.x,204,rest?"歇腳間":boss?"迷途信使":ROOMS.find(r=>r.id===d.id).name,serif(27,"#eef2ff")).setOrigin(.5).setDepth(8.2);
@@ -92,7 +95,7 @@ const SCENE_V82={
       if(sig===d.sig)continue;d.sig=sig;d.state=state;d.glowing=glowing;
       const art=boss?(u.open?"door-lit":"door-boss"):"door-"+HALL_DOOR[d.id][0]+(state==="lit"?"-on":"");
       if(d.dm?.setTexture){
-        const tex=this.textures.exists(art)?art:state==="lit"?"door-lit":"door";
+        const plain=art.replace(/-on$/,""),tex=[art,plain].find(k=>this.textures.exists(k))||(state==="lit"?"door-lit":"door"); /* 點亮的門圖沒抓到：先用同一扇門的平常樣子，門口的光照樣亮 */
         if(this.textures.exists(tex)&&d.dm.texture.key!==tex)d.dm.setTexture(tex);
         d.dm.setDisplaySize(Math.round(HALL_DOOR_H*d.dm.width/d.dm.height),HALL_DOOR_H);
         if(state==="locked")d.dm.setTint(0x5c5a74);else if(boss)d.dm.setTint(0xd8b0ff);else d.dm.clearTint();
@@ -120,7 +123,8 @@ const SCENE_V82={
   /* 晚一步的長廊圖：新手走出第一步才抓，其他人進場就抓；抓不到沿用舊門，下次進長廊再試 */
   async hallLate(){
     const token=this.hallToken={};
-    await Promise.all(HALL_LATE.map(k=>this.loadSceneImage(k,HD82+k+".webp")));
+    const forms=Object.keys(FORM_ASSETS).filter(f=>relicUnlocked(f)&&!this.formAnims[f]); /* 新手練習時沒先載的變身圖 */
+    await Promise.all([...HALL_LATE.map(k=>this.loadSceneImage(k,HD82+k+".webp")),...forms.map(f=>this.loadFormArt(f))]);
     if(this.hallToken!==token)return; /* 已經離開長廊 */
     for(const d of this.doorSprites)d.sig="";
     this.syncDoors();

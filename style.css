@@ -2811,8 +2811,9 @@ body:not([data-role="teacher"]) #persistentHud:not(:has(#battleCountdown:not(:em
  box-shadow:0 4px 14px rgba(0,0,0,.55);text-shadow:0 1px 2px #000;white-space:normal;text-align:center;
 }
 .tip-row .tutorial-msg:empty{display:none}
+#skipPractice::after{content:"";position:absolute;inset:-6px -4px} /* 看起來小小的，手指點得到 44px */
 #skipPractice{
- position:static;transform:none;translate:none;pointer-events:auto;flex:0 0 auto;
+ position:relative;transform:none;translate:none;pointer-events:auto;flex:0 0 auto;
  min-height:36px;padding:4px 14px;margin:0;border-radius:999px;
  font-size:14px;font-weight:600;letter-spacing:.04em;
  background:rgba(32,36,64,.94);border:1.5px solid rgba(243,210,122,.72);color:#ffe69a;
