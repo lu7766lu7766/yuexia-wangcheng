@@ -108,5 +108,8 @@ test('v77 過關短句播放中也能關音樂、老師開教材就停；看過�
   /* 解碼途中切到背景 */
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.away }); window.away = false; musicSting('lose'); window.away = true; }); await wait(900);
   assert.notEqual(await page.evaluate(() => Music.playing), 'lose'); await page.evaluate(() => { window.away = false; }); await playing(page, 'explore');
+  /* 一般換曲：解碼途中切到背景，回來要換到新曲，不能卡在舊曲 */
+  await page.evaluate(() => startQuest('pro-01')); await page.evaluate(async () => { while (musicCue().name !== 'search') await new Promise(r => setTimeout(r, 5)); Music.tick(); window.away = true; });
+  await wait(1200); assert.equal(await page.evaluate(() => Music.playing), 'explore'); await page.evaluate(() => { window.away = false; }); await playing(page, 'search');
   assert.equal(await page.evaluate(() => made), 1);
 });

@@ -91,7 +91,7 @@ const Music=(()=>{
     if(!quiet&&(loading&&ticket===stingTicket||cur?.stingEnd&&!cur.ended&&cur.ctx.currentTime<cur.stingEnd))return;
     if(quiet||!name||!MUSIC_TRACKS[name]){if(wantName||cur||loading)silence();return}
     if(name!==wantName){wantName=name;retryAt=0;start(name,c);return}
-    if(!cur&&!loading&&now>=retryAt){start(name,c);return}
+    if((!cur||cur.name!==name)&&!loading&&now>=retryAt){start(name,c);return}
     if(cur&&cur.name===name&&shapeKey(c)!==shaped)shape(cur,c);
   }
   /* 過關、倒下的短句：原曲先讓開，播完再依畫面接回去 */
