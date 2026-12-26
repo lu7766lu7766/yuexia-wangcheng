@@ -194,13 +194,10 @@ Object.assign(QUEST_MOVES,{
       const C=ctx.cfg,b=ctx.boss,h=ctx.hero,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       if(!a.spots){
         const step=C.spacing,n=C.count,lo=r.gate+110,hi=r.width-110;
-        let anchor=Phaser.Math.Clamp(h.x,lo,hi);
-        while(anchor-step>=lo)anchor-=step;
-        a.spots=Array.from({length:n},(_,i)=>Math.min(hi,anchor+i*step));
-        /* 讓至少一柱對準主角當下位置（站著不動必中） */
-        const near=a.spots.reduce((bi,x,i)=>Math.abs(x-h.x)<Math.abs(a.spots[bi]-h.x)?i:bi,0);
-        const shift=Phaser.Math.Clamp(h.x-a.spots[near],lo-a.spots[0],hi-a.spots[n-1]);
-        a.spots=a.spots.map(x=>Math.round(x+shift));
+        /* 四柱等距不擠在一起；選一種排法讓某一柱最靠近主角（站著不動必中） */
+        const starts=Array.from({length:n},(_,k)=>Phaser.Math.Clamp(h.x-k*step,lo,hi-(n-1)*step)),miss=(x0,k)=>Math.abs(x0+k*step-h.x);
+        const k=starts.reduce((bi,x0,i)=>miss(x0,i)<miss(starts[bi],bi)?i:bi,0);
+        a.spots=Array.from({length:n},(_,i)=>Math.round(starts[k]+i*step));
       }
       b.y+=(C.top-b.y)*(1-Math.exp(-dt/130));b.setAngle(Math.sin(time/120)*4).setTint(0xffc8a8);
       for(const x of a.spots){
@@ -522,7 +519,8 @@ Object.assign(QUEST_MOVES,{
     wind(ctx,a,time,dt){
       const C=ctx.cfg,b=ctx.boss,h=ctx.hero,r=ctx.room,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx;
       const dir=Math.sign(h.x-b.x)||a.dir;a.dir=dir;
-      a.stopX=Phaser.Math.Clamp(h.x-dir*C.stopDist,r.gate+80,r.width-80);
+      /* 已經貼身就不往後滑，原地舉劍 */
+      a.stopX=Math.abs(h.x-b.x)<=C.stopDist?b.x:Phaser.Math.Clamp(h.x-dir*C.stopDist,r.gate+80,r.width-80);
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(-dir*8*p).setTint(0xffa8a0);
       const x1=Math.min(b.x,a.stopX),x2=Math.max(b.x,a.stopX);
       g.fillStyle(0xff2d45,.16+.18*Math.abs(Math.sin(time/90))).fillRect(x1,GROUND_Y-44,x2-x1,48);
@@ -682,11 +680,15 @@ Object.assign(QUEST_MOVES,{
     act(ctx,a){
       const D=ctx.cfg,s=ctx.scene,h=ctx.hero,r=ctx.room,g=ctx.fx;
       const L=a.safeX-D.safeHalf,R=a.safeX+D.safeHalf;
-      g.fillStyle(0xff4c65,.62).fillRect(r.gate,160,L-r.gate,GROUND_Y-154);
-      g.fillStyle(0xff4c65,.62).fillRect(R,160,r.width-R,GROUND_Y-154);
-      s.fxShake(300,.011);s.fxRing(a.safeX,GROUND_Y-30,0x72f0b0,2.4);playSfx("boom");
-      if(Math.abs(h.x-a.safeX)>D.safeHalf)ctx.hurt(D.dmg,a.safeX);
-      if(ctx.isCurrent(a))ctx.open("rogueRune");
+      const p=Math.min(1,a.t/D.burst),k=1-p; /* 爆發只傷一次，紅光炸開後淡出 */
+      g.fillStyle(p<.25?0xffe3e8:0xff4c65,.72*k).fillRect(r.gate,160,L-r.gate,GROUND_Y-154);
+      g.fillStyle(p<.25?0xffe3e8:0xff4c65,.72*k).fillRect(R,160,r.width-R,GROUND_Y-154);
+      g.lineStyle(6,0xfff2a6,k).strokeRect(L,160,D.safeHalf*2,GROUND_Y-156);
+      if(!a.burst){
+        a.burst=true;s.fxShake(300,.011);s.fxRing(a.safeX,GROUND_Y-30,0x72f0b0,2.4);playSfx("boom");
+        if(Math.abs(h.x-a.safeX)>D.safeHalf)ctx.hurt(D.dmg,a.safeX);
+      }
+      if(p>=1&&ctx.isCurrent(a))ctx.open("rogueRune");
     },
     open(ctx,a,time,dt){
       const b=ctx.boss,p=Math.sin(time/75);

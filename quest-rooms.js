@@ -192,7 +192,7 @@ const QUEST_ROOMS={
     boss:{
       tex:"enemy-letter-imp",height:200,fly:true,onPlinth:false,restY:340,restBob:8,
       body:{w:104,h:168,oy:6},
-      eye:{dx:-34,dy:-30,color:0xffb24a,scale:.85},
+      eye:{dx:-38,dy:-9,color:0xffb24a,scale:.42},
       hp:{builder:2200,mechanic:1815,appraiser:880},
       soft:{mechanic:.72,appraiser:.64},
       weaken:.15,weakest:.55,left:1400,right:2040,
@@ -322,7 +322,7 @@ const QUEST_ROOMS={
       body:{w:122,h:180,oy:4},
       eye:{dx:-22,dy:-18,color:0xc8b6ff,scale:.9},
       hp:{builder:2400,mechanic:1980,appraiser:960},
-      soft:{mechanic:.8,appraiser:.72},
+      soft:{mechanic:.8,appraiser:.65},
       weaken:.15,weakest:.55,left:1400,right:2040,
       gap:[850,550],roar:800,mercy:300,heart:40,
       moves:["inkPillars","pageBoomerang","pageRush"],
@@ -577,7 +577,7 @@ QUEST_ROOMS["pro-05"]={
     file:"reply-foe",tex:"enemy-grimoire",height:230,fly:false,onPlinth:false,
     body:{w:110,h:192,oy:8},
     hp:{builder:2800,mechanic:2310,appraiser:1120},
-    soft:{mechanic:.8,appraiser:.72},
+    soft:{mechanic:.8,appraiser:.65},
     weaken:.15,weakest:.55,left:1340,right:2120,
     gap:[920,640],roar:800,mercy:300,heart:40,
     moves:["quillRain","inkWave","rogueRune"],
@@ -585,7 +585,7 @@ QUEST_ROOMS["pro-05"]={
     moveParams:{
       quillRain:{wind:[750,700],count:3,stagger:350,warn:750,hold:420,half:44,dmg:17,open:[1200,1050]},
       inkWave:{wind:[900,820],high:56,speed:300,count:[1,2],reGap:850,dmg:18,open:[1250,1100]},
-      rogueRune:{wind:[2000,1700],safeHalf:120,dmg:23,open:[2200,2000]}}},
+      rogueRune:{wind:[2000,1700],safeHalf:120,burst:220,dmg:23,open:[2200,2000]}}},
   result:{
     heading:"剛才學到的其實就是——HTML 標籤",
     rows:[

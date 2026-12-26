@@ -482,3 +482,41 @@ test('v73 從天而降的招式：站在浮台上一樣會中，離開落點就�
     await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down);
   }
 });
+
+test('v73 信雨不論主角站哪裡：四柱等距、都在場內、至少一柱罩住主角；拖劍貼身時不往後滑；失控符文爆光會停留且只傷一次', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const start = async id => {
+    await page.evaluate(id => { S.quest = { [id]: { talk: true, found: QUEST_ROOMS[id].props.map(p => p.id), pass: true, lose: 0 } }; openRoom(id); }, id);
+    await page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, id);
+    await page.evaluate(() => { battleScene.hero.setPosition(1500, GROUND_Y); battleScene.syncHeroBody(); battleScene.quest.startFight(); });
+    await page.waitForFunction(() => battleScene.quest.phase === 'fight');
+    await page.evaluate(() => { phaserGame.loop.sleep(); window.__now = battleScene.time.now; window.__step = () => { __now = Math.max(__now, battleScene.time.now) + 1000 / 60; phaserGame.step(__now, 1000 / 60); }; window.__hits = 0; battleScene.hurtHero = () => { __hits++; }; });
+  };
+  await start('pro-02');
+  const bad = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, C = q.data.boss.moveParams.letterRain, out = [];
+    for (let x = 1210; x <= 2290; x += 15) {
+      s.hero.setPosition(x, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); q.waves = []; q.act = { name: 'letterRain', stage: 'wind', t: 0, dir: -1 }; __step();
+      const p = q.act.spots, near = Math.min(...p.map(v => Math.abs(v - s.hero.x)));
+      if (p.length !== C.count || p.some((v, i) => i && Math.abs(v - p[i - 1] - C.spacing) > 1) || p[0] < q.data.gate + 100 || p.at(-1) > q.data.width - 100 || (x >= 1270 && x <= 2220 && near >= C.half)) out.push([x, p]);
+    }
+    phaserGame.loop.wake(); delete s.hurtHero; return out;
+  });
+  assert.deepEqual(bad, []);
+  await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down);
+  await start('pro-04');
+  const slide = await page.evaluate(() => {
+    const s = battleScene, q = s.quest; s.hero.setPosition(1700, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); q.boss.setPosition(1790, q.floorY); q.act = { name: 'swordDash', stage: 'wind', t: 0, dir: -1 };
+    let max = 0; for (let i = 0; i < 200 && q.act?.stage !== 'open'; i++) { __step(); max = Math.max(max, Math.abs(q.boss.x - 1790)); }
+    phaserGame.loop.wake(); delete s.hurtHero; return [q.act.stage, max < 6];
+  });
+  assert.deepEqual(slide, ['open', true]);
+  await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down);
+  await start('pro-05');
+  const burst = await page.evaluate(() => {
+    const s = battleScene, q = s.quest; s.hero.setPosition(1300, GROUND_Y); s.syncHeroBody(); q.act = { name: 'rogueRune', stage: 'wind', t: 0, dir: -1, safeX: 1900 }; __hits = 0;
+    let frames = 0; for (let i = 0; i < 260 && q.act?.stage !== 'open'; i++) { __step(); if (q.act?.stage === 'act') frames++; }
+    phaserGame.loop.wake(); delete s.hurtHero; return [q.act.stage, __hits, frames >= 10];
+  });
+  assert.deepEqual(burst, ['open', 1, true]);
+});
