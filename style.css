@@ -2651,8 +2651,9 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  .slot-list .slot b{font-size:17px}
  .slot-list .slot small{font-size:12.5px}
  .slot-list .slot.is-auto{grid-template-columns:auto minmax(0,1fr)}
- .slot-card #slotClose{min-height:44px;margin:0;padding:4px;position:sticky;bottom:0;z-index:1}
+ .slot-card #slotClose{min-height:44px;margin:0;padding:4px}
 }
+.slot-card #slotClose{position:sticky;bottom:0;z-index:1}
 
 /* v71 教師專區的關卡開關：一列一班，亮起來的是已開放 */
 .gate-box ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0;max-height:150px;overflow:auto;font-size:14.5px}

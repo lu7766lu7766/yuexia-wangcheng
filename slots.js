@@ -50,7 +50,7 @@ function flushAuto(){
  if(!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run}));autoMark=mark;autoFailed=autoStolen=false;return true}
- catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL,true)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
+ catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
 /* 開新局或讀別格之前要不要先問：目前這局，或上次留在自動存檔的那一局，還沒存進紀錄格 */
 function atRisk(){const a=readAuto();return unsaved()||!!a&&!a.kept&&!(hasLive()&&a.run===S.run)}
 function askLose(what){return !atRisk()||confirm("這一局還沒存進紀錄格，"+what+"後就會被蓋掉：\n"+slotLine(unsaved()?slotOf(S):readAuto())+"\n\n要繼續嗎？")}
@@ -75,7 +75,8 @@ function saveToSlot(i){
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  syncClass();list[i]=slotOf(S);
  try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
- markSaved(i,list[i].at);save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");return true}
+ markSaved(i,list[i].at);if(autoStolen)autoMark=autoMarkNow(); /* 自動存檔現在是另一局的，這局已經有紀錄格，不去蓋它 */
+ save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");return true}
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
@@ -112,5 +113,7 @@ addEventListener("storage",e=>{if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;
 addEventListener("pagehide",flushAuto);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()});
 setInterval(flushAuto,20000);
+/* 重新整理後還原的是這個分頁的舊局，而自動存檔已經是另一局、又沒存進紀錄格：一樣不搶（game.js 還原進度後呼叫） */
+function guardAuto(){const a=readAuto();if(hasLive()&&a&&!a.kept&&a.run!==S.run){autoStolen=true;autoMark=autoMarkNow()}}
 let leaveQuietly=false;
-addEventListener("beforeunload",e=>{if(flushAuto()||leaveQuietly||deviceWiped||!(autoFailed||autoStolen)||!unsaved())return;e.preventDefault();e.returnValue=""});
+addEventListener("beforeunload",e=>{if(flushAuto()||leaveQuietly||deviceWiped||!(autoFailed||autoStolen)||!unsaved()||!hasProgress({...S,started:false}))return;e.preventDefault();e.returnValue=""});

@@ -109,6 +109,12 @@ test('v74 兩個分頁：自動存檔被另一局換掉時，這邊讀取前先�
   await a.waitForFunction(() => autoStolen, null, { timeout: 5000 });
   const leave = () => a.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
   assert.equal(await leave(), true); assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '沒有新進度就不搶回來');
+  /* a 存進紀錄格、重新整理，都不可以蓋掉 b 唯一的那一份 */
+  await a.evaluate(() => { saveToSlot(3); closeSlots(); flushAuto(); }); assert.equal(await leave(), false); await a.waitForTimeout(1700);
+  assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '手動存檔不蓋另一局的自動存檔');
+  await a.evaluate(() => { S.hero.xp += 3; }); a.answer = true; await a.evaluate(() => { leaveQuietly = true; Storage.prototype.setItem.call(sessionStorage, LIVE_STORE, JSON.stringify(S)); autoMark = autoMarkNow(); });
+  await a.reload(); await a.waitForFunction(() => preloadState.done);
+  assert.deepEqual(await a.evaluate(() => { flushAuto(); return [S.job, autoStolen]; }), ['builder', true]); assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '重新整理後也不蓋');
   a.answer = false; a.asked.length = 0; assert.equal(await a.evaluate(() => loadAuto()), false);
   assert.match(a.asked[0][1], /讀取自動存檔後[\s\S]*112 班/); assert.deepEqual(await a.evaluate(() => [S.job, S.lit.length]), ['builder', 2]);
   a.answer = true; assert.equal(await a.evaluate(() => loadAuto()), true); await ready(a);
