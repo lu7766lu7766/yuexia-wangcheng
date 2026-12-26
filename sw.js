@@ -1,9 +1,12 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "75";
+const CACHE_VERSION = CACHE_PREFIX + "76";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
+  "assets/hd76/fx-star-burst.webp",
+  "assets/hd76/fx-star-comet.webp",
+  "assets/hd76/fx-star-sigil.webp",
   "assets/hd75/fx-quake-chunk.webp",
   "assets/hd75/fx-quake-dust.webp",
   "assets/hd75/fx-quake-rock.webp",
@@ -43,23 +46,23 @@ const PRECACHE = [
   "assets/hd73/sort-red.webp",
   "assets/hd73/sort-yellow.webp",
   "./",
-  "index.html?v=75",
-  "style.css?v=75",
-  "prologue.js?v=75",
-  "lesson.js?v=75",
-  "gear.js?v=75",
-  "level.js?v=75",
-  "teacher.js?v=75",
-  "slots.js?v=75",
-  "gates.js?v=75",
-  "quest-rooms.js?v=75",
-  "quest-foes.js?v=75",
-  "game.js?v=75",
-  "boss.js?v=75",
-  "quest.js?v=75",
-  "pwa.js?v=75",
-  "manifest.webmanifest?v=75",
-  "assets/phaser.min.js?v=75",
+  "index.html?v=76",
+  "style.css?v=76",
+  "prologue.js?v=76",
+  "lesson.js?v=76",
+  "gear.js?v=76",
+  "level.js?v=76",
+  "teacher.js?v=76",
+  "slots.js?v=76",
+  "gates.js?v=76",
+  "quest-rooms.js?v=76",
+  "quest-foes.js?v=76",
+  "game.js?v=76",
+  "boss.js?v=76",
+  "quest.js?v=76",
+  "pwa.js?v=76",
+  "manifest.webmanifest?v=76",
+  "assets/phaser.min.js?v=76",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -400,7 +403,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=75")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=76")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

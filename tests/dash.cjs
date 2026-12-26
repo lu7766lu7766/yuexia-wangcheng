@@ -678,7 +678,7 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
 for (const [job, cost, cooldown, hits, kind, distance, protects] of [
   ['builder',50,2200,0,null,0,true],
   ['mechanic',40,1800,0,null,200,true],
-  ['appraiser',65,2300,1,'star',0,false],
+  ['appraiser',65,2300,5,'star',0,false],
 ]) {
   test(job + ' 職技定向、魔法共用 MP、動作互斥及掉幀傷害', {timeout:90000}, async t => {
     const p = await game(t,false,job);
@@ -738,7 +738,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
       frame(cast.release-s.time.now);
       const active=s.attacks.filter(hit=>hit.profile?.kind===kind);
       const landed = kind===null && cost===50 ? !!s.quake : true;
-      frame(750);
+      frame(kind==='star'?950:750); // 星落要等巨星砸完
       const count=active.filter(hit=>hit.hitSet.has(target)).map(hit=>hit.hitSet);
       const result={low,spent,charge,blocks,count:new Set(count).size,active:active.length,
         hp:target.getData('hp'),landed,finished:!s.cast&&!s.attacks.length,
@@ -760,7 +760,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
     assert.deepEqual(spell.charge, [1000,0]);
     assert.equal(spell.spent, 100-cost);
     assert.deepEqual(spell.blocks,[true,true,'人',0,470]);
-    assert.equal(spell.active,{builder:0,mechanic:0,appraiser:3}[job]);
+    assert.equal(spell.active,{builder:0,mechanic:0,appraiser:5}[job]);
     assert.equal(spell.count,hits);
     assert.ok(spell.hp < 1000 && spell.landed && spell.finished && spell.refill);
     assert.ok(Math.abs(spell.cd-cooldown)<.001);
