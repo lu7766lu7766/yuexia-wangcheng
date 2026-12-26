@@ -154,7 +154,8 @@ const QUEST_QUIZ={
       const it=Phaser.Math.RND.pick(bad),imgSrc=it.img||(room?questImg(room,"item-"+it.id):"");
       const title=quiz.wrongTitle?quiz.wrongTitle(it):"「"+(it.name||it.text)+"」分錯了";
       const img=imgSrc&&!quiz.noItemImg?`<img src="${htmlText(imgSrc)}" alt="" onerror="this.remove()">`:"";
-      return {ok:false,item:it,title,body:`<div class="q-wrong${img?"":" is-text"}">${img}<p>${htmlText(it.why)}</p></div>`};
+      const quote=s.layout==="step"?`<p class="q-wrong-item">「${htmlText(it.text||it.name||"")}」</p>`:"";
+      return {ok:false,item:it,title,body:`<div class="q-wrong${img?"":" is-text"}">${img}${quote}<p>${htmlText(it.why)}</p></div>`};
     },
     key(e,ctx){
       const {s,is,ok,eat,api}=ctx,n=ctx.deal.length,cols=s.opts.length;
@@ -452,8 +453,9 @@ const QUEST_QUIZ={
       for(let i=0;i<deal.item.rows.length;i++){
         const r=deal.item.rows[i];
         if(s.picks[i]!==r.ans){
+          const whyText=typeof r.why==="function"?r.why(s.picks[i],r.options[s.picks[i]],deal.item):r.why;
           const pv=pvHtml?`<div class="q-preview is-bad">${pvHtml}</div>`:"";
-          return {ok:false,title:"「"+r.label+"」選錯了",body:`${pv}<div class="q-wrong is-text"><p>${htmlText(r.why)}</p></div>`};
+          return {ok:false,title:"「"+r.label+"」選錯了",body:`${pv}<div class="q-wrong is-text"><p>${htmlText(whyText)}</p></div>`};
         }
       }
       return isSubmitPv?{ok:true,resultTitle:"畫出來了！完全正確",resultBody:`<div class="q-preview is-ok">${pvHtml}</div>`}:{ok:true};
@@ -657,10 +659,12 @@ class QuestRoom{
     this.mark=s.add.text(r.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
     this.props=r.props.map(p=>{
       const im=this.pic("quest-"+p.id,p.x,p.base,p.h,7.4)||s.add.image(p.x,p.base,"dress-glow").setOrigin(.5,1).setDepth(7.4).setDisplaySize(90,p.h);
-      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.plateOffset||16),p.name),angle:0};
+      const isFb=!s.textures.exists("quest-"+p.id);
+      if(isFb&&p.fallbackTint!==undefined)im.setTint(p.fallbackTint);
+      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,p.glowColor??0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.plateOffset||16),p.name),angle:0};
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
       im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im);
-      if(p.startTint!==undefined)im.setTint(p.startTint);
+      if(!isFb&&p.startTint!==undefined)im.setTint(p.startTint);
       if(p.extra){const ex=p.extra;o.extra=this.pic("quest-"+ex.key,p.x+(ex.dx||0),p.base-p.h+(ex.dy||0),ex.h,7.5);if(ex.key==="dove")this.dove=o.extra}
       if(q.found.includes(p.id))this.settle(o);
       return o;
@@ -683,7 +687,8 @@ class QuestRoom{
   /* ---------- 守衛 ---------- */
   buildBoss(){
     const s=this.s,b=this.boss,B=this.data.boss;
-    const texKey=B.file&&s.textures.exists("quest-boss")?"quest-boss":(B.tex||"enemy-gargoyle");
+    let texKey=B.file&&s.textures.exists("quest-boss")?"quest-boss":(B.tex||"enemy-gargoyle");
+    if(!s.textures.exists(texKey))texKey="enemy-gargoyle";
     this.bossTex=texKey;
     const src=s.textures.get(texKey).get(),k=B.height/src.height;
     b.anims.stop();b.setTexture(texKey).setOrigin(.5,.5);this.k=k;
@@ -816,6 +821,62 @@ class QuestRoom{
       s.tweens.add({targets:a,alpha:0,y:a.y-24,duration:750,onComplete:()=>a.destroy()});
       this.later(260,()=>{const b=s.add.text(p.x+24,y-18,"黑鴉鎮!",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ff8f9c",stroke:"#3d0b14",strokeThickness:5}).setOrigin(.5).setDepth(12);
         s.tweens.add({targets:b,y:b.y-44,alpha:0,duration:820,onComplete:()=>b.destroy()});s.fxRing(p.x+24,y-18,0xff6b7a,1.1)});
+    }else if(p.fx==="stamp-green"||p.fx==="stamp-blue"||p.fx==="stamp-yellow"||p.fx==="stamp-red"){
+      /* 分揀室四座印泥台：印章下壓蓋印，再各自浮出對應圖示與效果（0.8～1.0 秒） */
+      const map={
+        "stamp-green":[0x5ec98a,"✓","#8be6a8"],
+        "stamp-blue":[0x7fc4ff,"➜","#a9d6ff"],
+        "stamp-yellow":[0xf3d27a,"◎","#ffe58a"],
+        "stamp-red":[0xf27485,"⚙","#ff9ca8"]
+      }[p.fx];
+      const [col,sym,fg]=map,k=p.im.scaleX,ky=p.im.scaleY;
+      playSfx("land");s.fxRing(p.x,p.base-p.h*.35,col,1.45);
+      s.tweens.add({targets:p.im,scaleX:k*1.08,scaleY:ky*.86,duration:120,yoyo:true,ease:"Quad.Out",onComplete:()=>p.im.setScale(k,ky)});
+      const t=s.add.text(p.x,p.base-p.h*.72,sym,{fontFamily:FLOAT_FONT,fontSize:"42px",fontStyle:"bold",color:fg,stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      if(p.fx==="stamp-green"){
+        playSfx("heal");s.fxBurst(p.x,p.base-p.h*.6,{n:10,dir:-Math.PI/2,spread:1.8,speed:[40,120],grav:-40,colors:[0x8be6a8,0xffffff],ttl:[380,680]});
+        s.tweens.add({targets:t,y:t.y-58,scale:1.2,alpha:0,duration:900,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }else if(p.fx==="stamp-blue"){
+        playSfx("dash");s.tweens.add({targets:t,x:t.x+78,y:t.y-18,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
+        this.later(180,()=>s.fxRing(p.x+42,p.base-p.h*.68,col,.9));
+      }else if(p.fx==="stamp-yellow"){
+        playSfx("reveal");s.tweens.add({targets:t,x:t.x+28,y:t.y-36,duration:320,yoyo:true,ease:"Sine.InOut",onComplete:()=>s.tweens.add({targets:t,alpha:0,duration:260,onComplete:()=>t.destroy()})});
+        this.later(260,()=>s.fxSpark(p.x+20,p.base-p.h*.7,1.1,0xffe58a));
+      }else{
+        playSfx("hurt");s.fxSmoke(p.x,p.base-p.h*.72,.95);
+        s.tweens.add({targets:t,angle:150,y:t.y-40,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>t.destroy()});
+        this.later(220,()=>s.fxSpark(p.x-10,p.base-p.h*.62,1,0xff7a8e));
+      }
+    }else if(p.fx==="rune-letter"){
+      /* 符文信：信紙輕抖，依序浮出【大】與【／大】 */
+      playSfx("reveal");s.fxRing(p.x,y,0xffe08a,1.25);
+      s.tweens.add({targets:p.im,angle:{from:-3,to:3},duration:130,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
+      ["【大】","【／大】"].forEach((txt,i)=>this.later(i*240,()=>{
+        const t=s.add.text(p.x+(i?34:-34),y-10,txt,{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-64,alpha:0,duration:820,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }));
+    }else if(p.fx==="rune-quill"){
+      /* 會畫畫的羽毛筆：擺筆畫弧，浮字由大縮回小 */
+      playSfx("dash");s.fxSpark(p.x+16,y-20,1.2,0xffe08a);
+      s.tweens.add({targets:p.im,angle:{from:-8,to:9},duration:210,yoyo:true,repeat:1,ease:"Sine.InOut",onComplete:()=>p.im.setAngle(0)});
+      const t=s.add.text(p.x,y-24,"大",{fontFamily:FLOAT_FONT,fontSize:"50px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      this.later(340,()=>{t.setText("平");s.fxRing(p.x,y-24,0xa9d6ff,.9)});
+      s.tweens.add({targets:t,scale:{from:1.15,to:.62},y:t.y-46,alpha:0,duration:960,ease:"Quad.Out",onComplete:()=>t.destroy()});
+    }else if(p.fx==="rune-slab"){
+      /* 撐爆的石板：劇烈震動＋冒煙＋字一路變大撐出 */
+      playSfx("land",{hard:true});s.fxSmoke(p.x,y+12,1.1);s.fxBurst(p.x,y,{n:12,speed:[50,180],grav:420,colors:[0x9aa0b4,0x6b7186,0xff9ca8],blend:"NORMAL",ttl:[340,700],scale:1.1});
+      s.tweens.add({targets:p.im,x:{from:p.x-5,to:p.x+5},duration:55,yoyo:true,repeat:5,onComplete:()=>p.im.setX(p.x)});
+      const t=s.add.text(p.x,y-10,"撐爆了！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ff9ca8",stroke:"#2e050b",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:t,scale:{from:.65,to:1.55},y:t.y-48,alpha:0,duration:950,ease:"Quad.Out",onComplete:()=>t.destroy()});
+    }else if(p.fx==="rune-rubbing"){
+      /* 兩種符文的拓本：兩組開收符文依序亮起 */
+      const kx=p.im.scaleX,ky=p.im.scaleY;
+      playSfx("reveal");s.fxRing(p.x,y,0xbfe2ff,1.2);
+      s.tweens.add({targets:p.im,scaleX:{from:kx*.94,to:kx*1.06},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(kx,ky)});
+      [["【大】…【／大】",0xffe694],["【段】…【／段】",0xbfe2ff]].forEach(([txt,c],i)=>this.later(i*280,()=>{
+        const t=s.add.text(p.x,y-10-i*26,txt,{fontFamily:FLOAT_FONT,fontSize:"21px",fontStyle:"bold",color:"#"+c.toString(16).padStart(6,"0"),stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-52,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }));
     }else{
       playSfx("reveal");s.fxRing(p.x,y,0xffdf6b,1.1);
       s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
@@ -967,8 +1028,9 @@ class QuestRoom{
   }
   say(text,color="#fff2c4"){
     const r=this.data,b=this.boss;
-    const x=Phaser.Math.Clamp(b.x,r.gate+210,r.width-190),yMin=x<r.gate+420?185:132;
-    this.warn.setText(text).setColor(color).setPosition(x,Math.max(b.y-r.boss.height/2-24,yMin)).setVisible(true);
+    const x=Phaser.Math.Clamp(b.x,r.gate+210,r.width-190),yMin=x<r.gate+420?185:132,top=b.y-r.boss.height/2-24;
+    /* 飛到高處時頭上沒位置：字改放腳下，不蓋住臉 */
+    this.warn.setText(text).setColor(color).setPosition(x,top<yMin-40?b.y+r.boss.height/2+26:Math.max(top,yMin)).setVisible(true);
   }
   hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){

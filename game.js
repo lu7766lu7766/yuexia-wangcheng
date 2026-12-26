@@ -1180,7 +1180,7 @@ function returnToRoom(){
  for(const id of ["equip","view-tools","view-map","view-boss"])$(id).classList.add("hidden");
  $("view-room").classList.remove("hidden");renderClues();
 }
-/* v73 有關卡資料的房間是探索關卡，其餘房間是互動教材。點亮過（或老師）可以自己選要進哪一種 */
+/* v73 有關卡資料的房間是探索關卡，沒有資料或資料載不到就開互動教材。點亮過（或老師）可以自己選要進哪一種 */
 let roomPanelId="pro-01";
 function openRoom(id){
  const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}
