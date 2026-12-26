@@ -588,3 +588,19 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('手機 ' + w + '×' + h + '
   }
   assert.deepEqual(bad, []);
 });
+
+test('手機 667×375：提示折成兩三行時，目標文字排在提示框下面', { timeout: 120000 }, async t => {
+  const page = await open(t, { phone: [667, 375] });
+  for (const room of ['tower3', 'water3', 'belfry3']) {
+    await go(page, room);
+    for (const text of [null, '守門人：箱子要到右邊去，可是中間的水閘關著。什麼時候它才會開？先想一想兩邊的水。']) {
+      const r = await run(page, text => {
+        if (text) T.q().say0(text); T.step(2);
+        const c = battleScene.game.canvas.getBoundingClientRect(), tip = document.getElementById('tutorialMsg').getBoundingClientRect();
+        return { tip: (tip.bottom - c.top) * 540 / c.height, goal: T.q().goalT.y, shown: T.q().goalT.text };
+      }, text);
+      assert.ok(r.shown.startsWith('目標：'), room);
+      assert.ok(r.goal >= r.tip, room + ' 目標 ' + r.goal + ' 提示框下緣 ' + Math.round(r.tip));
+    }
+  }
+});

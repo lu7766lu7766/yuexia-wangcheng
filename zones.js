@@ -421,6 +421,11 @@ class ZoneRoom{
   }
   /* 手機的版面放不下上方目標列，改寫在提示框下面正中間：兩邊的門、圖示和按鈕都不會被壓到 */
   drawGoal(){
+    const tip=$("tutorialMsg"),said=tip.textContent;
+    if(said!==this.saidTip){ /* 手機的提示常折成兩三行：目標讓到提示框下面，不被蓋住 */
+      this.saidTip=said;const c=this.s.game.canvas.getBoundingClientRect(),b=tip.getBoundingClientRect();
+      this.goalT.y=b.height&&c.height?Math.max(66,Math.ceil((b.bottom-c.top)*540/c.height)+2):66;
+    }
     const text=this.goal(),el=$("hudGoal");if(text===this.shownGoal)return;
     this.shownGoal=text;this.goalT.setText(!el||getComputedStyle(el).display==="none"?text:"");
   }
