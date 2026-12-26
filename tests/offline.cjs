@@ -27,7 +27,7 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
 
 const root=path.resolve(__dirname,'..');
 const mime={'.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
-  '.webmanifest':'application/manifest+json','.html':'text/html'};
+  '.webmanifest':'application/manifest+json','.html':'text/html','.mp3':'audio/mpeg','.wav':'audio/wav','.svg':'image/svg+xml'};
 const current=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "(\d+)"/)[1];
 
 async function serveGame(t,{missing=()=>false,transform=(_file,bytes)=>bytes}={}){
@@ -58,6 +58,11 @@ test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可
   const ctx=await browser.newContext(); await ctx.route('https://docs.google.com/**',r=>r.fulfill({contentType:'text/csv',body:''})); /* 測試不連真的試算表 */ const page=await ctx.newPage();
   await page.goto(base);
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
+  /* v82 聚氣圖不在必載清單：「下載全部」才會抓到它，缺了只回報未完成 */
+  await page.evaluate(()=>openSettings());
+  await page.click('#downloadOffline');
+  await page.waitForFunction(()=>/有素材未下載/.test(document.getElementById('downloadProgress').textContent),null,{timeout:90000});
+  await page.evaluate(()=>closeSettings());
   assert.deepEqual([...missing].sort(),[
     'assets/hd65/hero-appraiser-f-charge.webp',
     'assets/hd65/hero-appraiser-m-charge.webp'
@@ -132,6 +137,11 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   assert.equal(state,'activated');
   assert.equal(await page.evaluate(()=>window.stillHere),true);
   assert.deepEqual(await keys(),['yuexia-v'+current+'-core']);
+  /* v82 沒用到的舊圖不再隨安裝抓下來，按「下載全部」才補齊 */
+  await page.evaluate(()=>openSettings());
+  await page.click('#downloadOffline');
+  await page.waitForFunction(()=>/下載完成/.test(document.getElementById('downloadProgress').textContent),null,{timeout:90000});
+  await page.evaluate(()=>closeSettings());
   edited=true;
   await page.goto(base+'?mode=student&room=pro-01');
   assert.match(await page.textContent('#scr-student'),/課前活動/);
@@ -165,7 +175,7 @@ test('真實 v41 升級到本版：舊 service worker 還在服務時六個角�
   const gate=new Promise(resolve=>{open_=resolve});
   const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);
-    if(from===root&&file==='assets/hd12/bat.webp'){held++;await gate}
+    if(from===root&&file==='assets/hd12/corridor-far.webp'){held++;await gate}
     const name=path.join(from,file);
     if(!mime[path.extname(file)]||!fs.existsSync(name)){res.writeHead(404);res.end();return}
     res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store'});

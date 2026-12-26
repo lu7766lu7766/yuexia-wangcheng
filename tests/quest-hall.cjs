@@ -114,7 +114,9 @@ test('pro-02 完整流程：看四樣→兩頁答錯不扣血且只重出該頁�
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, text: $('questUi').textContent, waves: battleScene.quest.waves.length }));
   assert.ok(got.lit.includes('pro-02'));
-  assert.match(got.text, /請求/); assert.match(got.text, /回應/); assert.equal(got.waves, 0);
+  assert.equal(got.waves, 0);
+  await primary(page);
+  assert.match(await page.textContent('.q-core'), /請求[\s\S]*回應/);
 });
 
 test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清乾淨投射物', { timeout: 90000 }, async t => {

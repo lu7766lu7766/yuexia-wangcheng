@@ -14,7 +14,7 @@ const ZONE_TEX={
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on","reset-bell"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
-    ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,ZONE_ART+n+".webp"]))};
+    ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 
 const ZONES={
   on:false,stage:"pro-01",start:"bridge",
@@ -236,7 +236,7 @@ const ZONE_PARTS={
         if(open()){room.say0("寶箱已經空了。");return}
         zoneWorld().chests.push(d.id);if(s.textures.exists("z-chest-open"))im.setTexture("z-chest-open");
         playCue("loot-get");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
-        s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save();
+        s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
         s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
       }};
   },
@@ -330,7 +330,7 @@ class ZoneRoom{
     this.buildScenery();
     this.phase=this.puzzleOpen?"puzzle":"explore";
     this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
-    const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);save();
+    const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);save(true); /* 換房、解開、拿到東西都立刻寫進自動存檔：重新整理回到這一區 */
     for(const flag of zoneWorld().solved)for(const t of this.things)t.solved?.(flag,true);
     for(const t of this.things)t.sync?.();
     this.ambushOn=false;this.memo={};this.fails=0;this.free=false; /* 鐘樓趕不上幾次、有沒有關掉倒數（只記這一次進房） */
@@ -490,7 +490,7 @@ class ZoneRoom{
   tried(flag){if(!this.done(flag))this.logOf(flag).tries++} /* 嘗試不算進展：亂敲的人一樣等得到提示 */
   solve(flag){
     if(this.done(flag))return;
-    zoneWorld().solved.push(flag);save();this.idle=0;this.hint=0;
+    zoneWorld().solved.push(flag);save(true);this.idle=0;this.hint=0;
     this.later(250,()=>playCue("quiz-ok"));
     for(const t of this.things)t.solved?.(flag);
     if(this.phase==="puzzle"&&!this.puzzleOpen){this.phase="explore";this.say0(this.data.doneText)}
@@ -498,7 +498,7 @@ class ZoneRoom{
   }
   /* 鑰匙與捷徑：之後三區拿到鑰匙時呼叫 */
   giveKey(key,short){
-    const w=zoneWorld();if(!w.keys.includes(key))w.keys.push(key);if(short&&!w.short.includes(short))w.short.push(short);save();
+    const w=zoneWorld();if(!w.keys.includes(key))w.keys.push(key);if(short&&!w.short.includes(short))w.short.push(short);save(true);
     const s=this.s,h=s.hero;playCue("loot-get");s.fxPillar(h.x,1.2);
     if(s.textures.exists("z-key-"+key)){const im=zoneImg(s,"z-key-"+key,h.x,h.y-150,78,13);s.tweens.add({targets:im,y:im.y-50,alpha:0,delay:700,duration:700,onComplete:()=>im.destroy()})}
     this.thing("gate")?.keys();this.drawMap();

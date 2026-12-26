@@ -147,15 +147,23 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
   if (process.env.MEMORY_JSON) fs.writeFileSync(process.env.MEMORY_JSON, JSON.stringify(rows, null, 1));
 
   /* 探索 ↔ 戰鬥來回 5 次：不重載中繼圖、貼圖不成長 */
-  const base = await measure(page);
-  requests.length = 0;
-  for (let i = 0; i < 5; i++) for (const mode of ['battle', 'explore']) {
+  const go = async mode => {
     await page.evaluate(mode => {
       window.lastHero = battleScene.hero;
       mode === 'battle' ? startBattle() : endBattle();
     }, mode);
     await page.waitForFunction(mode => battleScene?.hero && battleScene.hero !== window.lastHero &&
       battleScene.mode === mode && battleScene.kbReady && battleScene.hero.body.blocked.down, mode);
+  };
+  /* 戰鬥才用得到的信使 Boss 圖改成第一次進戰鬥才抓：先走一趟熱身，只准多抓這一張，之後 5 趟完全不成長、不再下載 */
+  requests.length = 0;
+  await go('battle'); await go('explore');
+  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !/^assets\/bgm\d+\//.test(f)), ['assets/hd12/boss-messenger.webp']);
+  const base = await measure(page);
+  assert.ok(base.totalMB <= 210, '熱身後 ' + base.totalMB + ' MB');
+  requests.splice(0, requests.length, ...requests.filter(f => /^assets\/bgm\d+\//.test(f)));
+  for (let i = 0; i < 5; i++) for (const mode of ['battle', 'explore']) {
+    await go(mode);
     const row = await measure(page);
     assert.ok(row.totalMB <= base.totalMB && row.count <= base.count, mode + i + ' ' + JSON.stringify([base.totalMB, row.totalMB, base.count, row.count]));
     assert.ok(await page.evaluate(() => battleScene.bgFar.displayTexture.key === 'raw-bg-far-seamless' &&

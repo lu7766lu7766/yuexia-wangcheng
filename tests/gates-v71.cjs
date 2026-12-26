@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
-const HEAD = '"班級","城門","信使大廳","地圖室","分揀室","回信室","Boss"';
-const row = (cls, open) => `"${cls}",` + [0, 1, 2, 3, 4, 5].map(i => `"${open.includes(i) ? 'TRUE' : 'FALSE'}"`).join(',');
-const sheet = (...rows) => [HEAD, ...rows].join('\n') + '\n';
+/* 照真正的試算表：右邊有空白欄與說明欄，下面有一串只有勾選框的空列 */
+const HEAD = '"班級","城門","信使大廳","地圖室","分揀室","回信室","Boss","","使用說明"';
+const row = (cls, open) => `"${cls}",` + [0, 1, 2, 3, 4, 5].map(i => `"${open.includes(i) ? 'TRUE' : 'FALSE'}"`).join(',') + ',"","一列一個班，打勾＝開放。"';
+const sheet = (...rows) => [HEAD, ...rows, row('', []), row('', [])].join('\n') + '\n';
 
 async function open(t, body, { w = 1280, h = 720, touch = false } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
@@ -53,8 +54,14 @@ test('v71 只開放打勾的關：門、地圖、推薦下一站一致；老師�
   assert.match(await page.locator('#map .room').nth(1).textContent(), /推薦下一站/);
   await page.locator('#map .room').nth(1).click(); await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest); await page.evaluate(() => openLesson('pro-02')); assert.equal(await page.locator('#view-room').isVisible(), true);
-  page.body = sheet(row('112', [])); await page.evaluate(() => Gates.refresh(0));
-  await page.evaluate(() => finishRoom(false)); assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
+  await page.evaluate(() => finishRoom(false)); assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01'], '學生在教材按完成不點亮');
+  await page.evaluate(() => { closeTools(); openRoom('pro-02'); }); await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
+  page.body = sheet(row('112', [])); await page.evaluate(() => Gates.refresh(0)); /* 打到一半老師把這關關掉 */
+  await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
   assert.deepEqual([...new Set(page.asked.map(a => a[0] + a[2]))], ['GET']); assert.ok(page.asked.every(a => !/112|203|builder/.test(a[1])), '讀取時不送出班級或學生資料');
 });
 
@@ -104,7 +111,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
 test('v71 進出教師版時門牌與地圖立刻同步；換一局或讀檔不沿用上一局的通行', { timeout: 90000 }, async t => {
   const page = await open(t, sheet(row('112', [0, 1])));
   await play(page);
-  const door = () => page.evaluate(() => [battleScene.doorSprites.find(d => d.id === 'pro-03').label.text.includes('🔒'), document.querySelectorAll('#map .room.locked[onclick*="pro-"]').length]);
+  const door = () => page.evaluate(() => [battleScene.doorSprites.find(d => d.id === 'pro-03').state === 'locked', document.querySelectorAll('#map .room.locked[onclick*="pro-"]').length]);
   assert.deepEqual(await door(), [true, 3]);
   await page.evaluate(async () => { openTeacher(); Teacher.check = async () => ''; await teacherLogin({ preventDefault() {} }); });
   assert.deepEqual(await door(), [false, 0], '登入後'); await page.evaluate(() => teacherLeave()); assert.deepEqual(await door(), [true, 3], '離開後');
@@ -120,4 +127,40 @@ test('v71 分頁只有表頭＝還沒開始用；班級與 Boss 欄寫法有出�
   for (const name of ['112班', '１１２', ' 112 班 ']) { page.body = sheet(row(name, [0])); await page.evaluate(() => Gates.refresh(0)); assert.deepEqual(await states(page), [true, false, false, false, false], name); }
   page.body = sheet(row('112', [1])).replace('Boss', 'boss'); await page.evaluate(() => Gates.refresh(0)); assert.deepEqual(await states(page), [false, true, false, false, false]);
   assert.deepEqual(await page.evaluate(() => [null, '', 100, 60].map(boss => hasProgress({ classes: { 112: { boss } } }))), [false, false, false, true]);
+});
+
+test('有殘缺列時採用其餘新資料，殘缺班沿用快取或暫時全開，完整快取留待重載', { timeout: 60000 }, async t => {
+  const page = await open(t, sheet(row('112', [0]), row('203', [1]), row('204', [2])));
+  const cached = () => page.evaluate(() => localStorage.getItem('wangcheng-gates'));
+  const before = await cached();
+  const forClass = cls => page.evaluate(cls => { applyClass(cls); return ROOMS.map(r => roomUnlock(r.id).open); }, cls);
+  page.body = sheet('１１２班', row('203', [4]), '301');
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('112'), [true, false, false, false, false]);
+  assert.deepEqual(await forClass('203'), [false, false, false, false, true]);
+  assert.deepEqual(await forClass('301'), [true, true, true, true, true]);
+  assert.deepEqual(await forClass('204'), [false, false, false, false, false], '有效班級名單中未列出');
+  assert.equal(await cached(), before, '部分更新只套用在這次讀取');
+  await page.evaluate(() => { Teacher.enter(); openTeacher(); });
+  assert.equal(await page.locator('#gateInfo.is-error').count(), 1);
+  assert.match(await page.textContent('#gateInfo'), /112.*301.*資料不完整.*其他班級已更新/);
+  await page.evaluate(() => { Teacher.leave(); closeTeacher(); });
+  page.body = sheet(row('112', [3]).slice(0, -1)); /* 結尾引號殘缺 */
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('203'), [false, true, false, false, false]);
+  assert.deepEqual(await forClass('204'), [false, false, true, false, false]);
+  assert.equal(await cached(), before);
+  page.body = sheet(row('112', []), row('203', [3]));
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('112'), [false, false, false, false, false], '完整而未勾選才是全關');
+  assert.deepEqual(await forClass('203'), [false, false, false, true, false]);
+  assert.notEqual(await cached(), before);
+});
+
+test('真正的試算表格式：空列只有沒勾的勾選框不算錯；勾了卻沒填班級才提醒', { timeout: 60000 }, async t => {
+  const page = await open(t, sheet(row('112', [0])));
+  const read = text => page.evaluate(text => { const r = Gates.parse(text); return [r.error || '', r.data && Object.keys(r.data.classes)]; }, text);
+  assert.deepEqual(await page.evaluate(() => [Gates.error, Gates.failed, Gates.data.classes['112']]), ['', false, ['pro-01']]);
+  assert.deepEqual(await read(sheet(row('112', [0]), row('203', [1]))), ['', ['112', '203']]);
+  assert.match((await read(sheet(row('112', [0]), row('', [2]))))[0], /沒填班級/);
 });

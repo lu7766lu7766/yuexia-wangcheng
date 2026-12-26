@@ -95,7 +95,7 @@ test('v74 壞掉的自動存檔不會讓遊戲打不開；寫不進去才在離�
 test('v74 遊戲中匯入 CSV：還沒存進紀錄格就先問，取消不開選檔；存過就不問', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page); let picked = 0; page.on('filechooser', () => picked++);
   await page.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
-  page.answer = false; await page.evaluate(() => importCSV()); await page.waitForTimeout(300);
+  page.answer = false; await page.evaluate(() => { Teacher.enter(); importCSV(); }); await page.waitForTimeout(300);
   assert.match(page.asked[0][1], /還沒存進紀錄格，匯入 CSV後/); assert.equal(picked, 0);
   page.asked.length = 0; await page.evaluate(() => { saveToSlot(0); closeSlots(); importCSV(); }); await page.waitForTimeout(300);
   assert.deepEqual(page.asked, []); assert.equal(picked, 1);

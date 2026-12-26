@@ -29,6 +29,7 @@ async function open(t, { job = 'builder', on = true } = {}) {
 }
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
 const inRest = page => page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
 async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); }
 async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
 /* 站到某樣東西前面按上 */
@@ -77,10 +78,11 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
   await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.x < 480);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, questState('pro-01').lose]), [77, 0]);
   /* 變身飛不過去 */
+  await forms(page);
   const far = await page.evaluate(() => {
     const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
     for (const form of ['蝙蝠', '霧', '狼']) {
-      T.put(420); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form);
+      T.put(420); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) throw new Error('沒變成' + form);
       let max = 0; BattleInput.axisX = 1; for (let i = 0; i < 150; i++) { s.mana = 100; T.step(); max = Math.max(max, s.hero.x); }
       BattleInput.axisX = 0; out[form] = max; if (s.form !== '人') s.revertForm('toggle'); T.step(60);
     }
@@ -174,7 +176,7 @@ test('探索倒下：回到進房的門口、血補一半、機關保留、不�
 
 test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋回程、附傷、太遠都不算；歸位鈴只能按上', { timeout: 150000 }, async t => {
   for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
-    const page = await open(t, { job }); await start(page); await lab(page);
+    const page = await open(t, { job }); await start(page); await lab(page); await forms(page);
     const r = await page.evaluate(() => {
       const s = battleScene, q = s.quest, sw = q.thing('sw'), out = {}; T.freeze();
       const rest = () => { T.step(150); T.put(440); T.step(30); s.face = 1; s.mana = 100; };
@@ -196,12 +198,12 @@ test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋
 
 test('石門：衝刺、狼衝、瞬移、擊退、遠程、地裂都過不去；旗標完成才開', { timeout: 150000 }, async t => {
   for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
-    const page = await open(t, { job }); await start(page); await lab(page);
+    const page = await open(t, { job }); await start(page); await lab(page); await forms(page);
     const r = await page.evaluate(() => {
       const s = battleScene, q = s.quest, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
       const rest = x => { T.step(90); if (s.form !== '人') s.revertForm('toggle'); T.put(x); s.mana = 100; s.hp = s.maxhp; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; T.step(20); s.face = 1; };
       const run = (n, f) => { let max = 0; for (let i = 0; i < n; i++) { f?.(i); T.step(); max = Math.max(max, s.hero.x); } BattleInput.axisX = 0; return max; };
-      for (const form of ['狼', '蝙蝠', '霧']) { rest(700); s.transform(form); out[form] = run(150, () => { BattleInput.axisX = 1; s.mana = 100; }); }
+      for (const form of ['狼', '蝙蝠', '霧']) { rest(700); s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); out[form] = run(150, () => { BattleInput.axisX = 1; s.mana = 100; }); }
       rest(780); out.dash = [s.limitDash(600) < 900 - 44 - 780, 0]; s.startDash({ dir: 1, at: s.time.now }); s.kbDashTap = true; out.dash[1] = run(120, i => { if (i < 30) BattleInput.axisX = 1; });
       rest(800); s.startMagic(1); out.ult = run(240);
       rest(830); s.invulnUntil = 0; s.hurtHero(8, 700); out.knock = run(60);
@@ -218,7 +220,7 @@ test('石門：衝刺、狼衝、瞬移、擊退、遠程、地裂都過不去�
 });
 
 test('升降平台：30／60 格與掉幀都黏著上下；起跳、變身、走出邊緣立刻放開', { timeout: 120000 }, async t => {
-  const page = await open(t); await start(page); await lab(page);
+  const page = await open(t); await start(page); await lab(page); await forms(page);
   const r = await page.evaluate(() => {
     const s = battleScene, q = s.quest, L = q.thing('lift'), out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
     const off = () => Math.abs(s.hero.body.bottom - L.ledge.top);
@@ -234,7 +236,7 @@ test('升降平台：30／60 格與掉幀都黏著上下；起跳、變身、走
     /* 走出邊緣 */
     board(); L.go(345); T.step(120); BattleInput.axisX = 1; T.step(60); BattleInput.axisX = 0; T.step(60); out.edge = [q.rider === null, s.hero.x > 1440, Math.round(s.hero.body.bottom)];
     /* 變身 */
-    board(); L.go(345); T.step(120); s.mana = 100; s.transform('霧'); T.step(1); out.form = q.rider === null; T.step(30); if (s.form !== '人') s.revertForm('toggle');
+    board(); L.go(345); T.step(120); s.mana = 100; s.transform('霧'); T.step(1); out.form = q.rider === null && s.form === '霧'; T.step(30); if (s.form !== '人') s.revertForm('toggle');
     T.wake(); return out;
   });
   for (const k of ['f60', 'f30', 'drop']) assert.deepEqual(r[k], [true, 345, true, 470, true], k);
@@ -260,6 +262,7 @@ test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉�
   assert.deepEqual(kept, [true, want, want]);
   const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
   const csv = fs.readFileSync(await download.path());
+  await page.evaluate(() => Teacher.enter()); /* v82 匯入只給教師 */
   await page.evaluate(() => { S.quest = {}; save(); });
   await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: csv });
   await page.waitForFunction(() => S.quest['pro-01']?.world?.keys?.length === 1);
@@ -330,7 +333,7 @@ test('斷崖：缺口上方二段跳不被吃掉、掉進坑不能橫移鑽回�
 
 test('出手就記下是第幾招：法球、二連、迴旋扳手、變身撲擊都一樣；飛到一半接下一招也不會吃掉下一次', { timeout: 150000 }, async t => {
   for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
-    const page = await open(t, { job }); await start(page); await lab(page);
+    const page = await open(t, { job }); await start(page); await lab(page); await forms(page);
     const r = await page.evaluate(() => {
       const s = battleScene, q = s.quest, sw = q.thing('sw'); T.freeze();
       const rest = () => { T.step(150); if (s.form !== '人') s.revertForm('toggle'); T.put(440); T.step(30); s.face = 1; s.mana = 100; };
@@ -411,4 +414,34 @@ test('講話先站定（蝙蝠也不能飄走）；坑壁夾制狼衝共用；�
   await page.waitForTimeout(600);
   assert.deepEqual(await page.evaluate(() => { const p = battleScene.quest.plates.find(p => p.t.text === '樓上的門'); return [p.t.alpha > .9, battleScene.quest.plates.find(p => p.t.text === '回前庭').t.alpha > .9]; }), [false, true], '中台那塊牌子在小地圖裡，淡掉；左邊的照常');
   assert.equal(await page.evaluate(async () => { const q = battleScene.quest, p = q.plate(1050, 150, '壓到地圖'); await new Promise(r => setTimeout(r, 900)); return p.alpha < .1; }), true);
+});
+
+test('隨時可中斷：重新整理、關掉分頁再繼續都回到停下的那一區；歇腳間出去回到城門', { timeout: 150000 }, async t => {
+  let page = await open(t); const ctx = page.context(), errors = [];
+  t.after(() => assert.deepEqual(errors, []));
+  /* 正式開關還關著：測試裡重新載入也要是打開的 */
+  const prepare = p => p.route('**/zones.js*', r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'zones.js'), 'utf8').replace('on:false,stage', 'on:true,stage') }));
+  await prepare(page); await start(page); await jump(page, 'water1', 'back');
+  await page.evaluate(() => battleScene.quest.solve('water1'));
+  const auto = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem(AUTO_STORE)).data; return [d.resumeAt.id, d.quest['pro-01'].world.here, d.quest['pro-01'].world.solved]; });
+  assert.deepEqual(await auto(), ['pro-01', 'water1', ['water1']], '解開的當下就寫進自動存檔');
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'water1');
+  /* 關掉分頁：只剩自動存檔 */
+  await page.close({ runBeforeUnload: true });
+  page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await prepare(page); await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  assert.equal(await page.textContent('#resumeLocation'), '上次停在城門・地下水道・引水口，鑰匙 0/3');
+  await page.click('#btnContinue'); await inRoom(page, 'water1');
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.done('water1'), battleScene.quest.thing('grate').open]), [true, true]);
+  await jump(page, 'court', 'rest');
+  await page.evaluate(() => { window.T = { put(x) { const s = battleScene; s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; } }; }); /* 重新載入後要再放一次 */
+  await up(page, 320); await inRest(page);
+  assert.equal(await page.evaluate(() => S.resumeAt.id), 'pro-01');
+  await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at'));
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'court');
 });

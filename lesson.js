@@ -144,13 +144,13 @@
     ],
     "pro-04": [
       ["伺服器的每封回信都蓋著三位數的狀態碼，看第一個數字就知道結果。", "2 開頭就是順利成功。"],
-      ["2 成功、3 搬家、4 先檢查請求（403 不准進、404 找不到）、5 伺服器出錯。", "圖書館的書搬到二樓，請你改去二樓 → 301。"],
+      ["這關的 200 是成功，301 是永久轉址，403 拒絕存取，404 找不到，500 是伺服器內部錯誤。", "圖書館的書永久搬到二樓，請你改去二樓 → 301。"],
       ["清單的一列就是一次請求。404 多半是路徑打錯，改對再送一次就會變成 200。", "/hom 打錯 → 404；改成 /home → 200。"]
     ],
     "pro-05": [
       ["伺服器送回來的是文字，叫做 HTML；尖括號裡的標籤告訴瀏覽器要怎麼畫。", "<b>雲城</b> 會把「雲城」畫成粗體。"],
-      ["標籤要寫成一對：<標籤> 開始，</標籤> 結束。結束的那個多一條斜線 /。", "<b>雲城</b> 有關好，所以只有「雲城」變粗。"],
-      ["<h1> 放大標題，<p> 放一段說明，兩種都要寫成一對。", "<h1>星光小隊</h1> 就是一個大標題。"]
+      ["這裡的標題和段落，成對書寫是好習慣：<標籤> 開始，</標籤> 結束。結束的那個多一條斜線 /。", "<b>雲城</b> 圈出要加粗的「雲城」。"],
+      ["<h1> 標出大標題，<p> 標出一段說明。這次練習請把開頭和結尾都寫出來。", "<h1>星光小隊</h1> 就是一個大標題。"]
     ]
   };
   function primerCard(lines, example) {
@@ -749,7 +749,7 @@
             example: "另一個例子：https://bank.example.org.fake.example/pay 的真正網域是 fake.example。"
           }, on => wrap.classList.toggle("ls-hint-glow", on));
           const opts = [
-            { id: "fake-school", label: "school.example.org（真的學校網站）", ok: false, why: "這是詐騙者故意寫在前面的障眼法子網域！先略過 https://，下一條斜線前面要看最右邊兩節。" },
+            { id: "fake-school", label: "school.example.org（真的學校網站）", ok: false, why: "這是詐騙者故意寫在前面的障眼法子網域！先略過 https://，再看下一條斜線前面：這個網址要從右往左和官方的一段一段比對。" },
             { id: "real-prize", label: "prize.example（陌生中獎網域）", ok: true, why: "識破成功！略過 https:// 後，下一條斜線前的主網域是 prize.example，點下去就會連到陌生網站！" },
             { id: "login", label: "/login（路徑才是網域）", ok: false, why: "/login 在斜線後面，那是「路徑」不是網站主人喔！" }
           ];
@@ -807,7 +807,7 @@
           const grid = makeEl("div", "ls-stamp-guide");
           const defs = [
             ["st-2xx", "2xx 綠", "成功拿到資料（例：200）"],
-            ["st-3xx", "3xx 藍", "搬家轉址（例：301）"],
+            ["st-3xx", "3xx 藍", "這關的 301 表示永久轉址"],
             ["st-4xx", "4xx 黃", "找不到或沒權限（先檢查請求：403/404）"],
             ["st-5xx", "5xx 紅", "伺服器收到但內部出錯（例：500）"]
           ];
@@ -1131,7 +1131,7 @@
     }
     if (ctx.isStudent) {
       if (ctx.inGame) {
-        wrap.appendChild(makeEl("p", "ls-student-note", ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
+        wrap.appendChild(makeEl("p", "ls-student-note", ctx.readOnly ? "教材只能複習；點亮房間要到關卡裡打贏守衛。" : ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
       } else if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
         wrap.appendChild(makeEl("p", "ls-student-note", "尚有未完成的闖關步驟，請先完成前面三步再來領取獎勵！"));
       } else {
@@ -1230,7 +1230,7 @@
       });
       prevBtn.disabled = step === 0;
       footerHint.textContent = "";
-      battleBtn.hidden = !inGame || step < 3;
+      battleBtn.hidden = !inGame || step < 3 || !!opts.readOnly;
       if (step < 3) {
         nextBtn.textContent = `下一步：${STEP_LABELS[step + 1]} →`;
         nextBtn.disabled = isStudent && !ready.has(step);
@@ -1243,7 +1243,7 @@
         nextBtn.disabled = false;
         nextBtn.onclick = () => go(0);
       } else {
-        nextBtn.textContent = opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間";
+        nextBtn.textContent = opts.readOnly ? "回長廊" : opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間";
         nextBtn.disabled = false;
         nextBtn.onclick = () => { if (typeof opts.onFinish === "function") opts.onFinish(false); };
       }
@@ -1264,6 +1264,7 @@
       isStudent,
       inGame,
       lit: opts.lit,
+      readOnly: !!opts.readOnly,
       canComplete,
       markReady(s) {
         ready.add(s);
@@ -1335,8 +1336,8 @@
         "・排順序時問自己：少了哪一步，下一步就做不了？例：不知道門牌，信就寄不出去。"],
       ["・看網址：先略過 https://，下一條斜線前「最右兩節」是這裡網址的主人。例：https://news.park.test/a → park.test。",
         "・看狀態碼：404 是找不到，先核對網址；500 是伺服器處理時出錯。收得到數字，代表有連到對方。"],
-      ["・標籤要寫成一對：<h2>社團</h2>、<p>歡迎</p>，結束的那個多一條斜線 /。",
-        "・每個開頭標籤都要關好，包在裡面的先關。忘了關，後面的字會跟著變樣。"]
+      ["・標題和段落成對書寫是好習慣：<h2>社團</h2>、<p>歡迎</p>，結尾多一條斜線 /。",
+        "・這題請寫出標題和段落的結束標籤。有內外兩層時，先關裡面的。"]
     ],
     premise: "假設第一次開這個網站（沒快取），簡化流程：",
     order: {
@@ -1473,7 +1474,7 @@
               text: "雲城學校的官方主網域是 sky.example。https://pay.sky.example/fee 的主網域和學校官網相同嗎？",
               answers: [
                 { card: "網域相同", text: "相同，主網域一樣是 sky.example", ok: true, why: "略過 https://，斜線前最右兩節就是 sky.example。" },
-                { card: "網域陌生", text: "不同，是 pay.sky 網域", why: "要看最右邊兩節 sky.example，不是左邊的 pay.sky。" },
+                { card: "網域陌生", text: "不同，是 pay.sky 網域", why: "這個網址從右往左看是 sky.example，不是左邊的 pay.sky。" },
                 { card: "只看路徑", text: "不同，是 fee 網站", why: "fee 在斜線後面，只是路徑。" }
               ],
               reasons: [
@@ -1631,7 +1632,7 @@
             id: "q1",
             text: "第 1 題：略過 https:// 後看 https://school.example.org.prize.example/login，它的主網域是哪一個？",
             options: [
-              { label: "school.example.org", why: "那是放在左邊的名字！下一條斜線前面，要看最右邊兩節。" },
+              { label: "school.example.org", why: "那是放在左邊的名字！看下一條斜線前面，從右往左和官方的一段一段比對。" },
               { label: "prize.example", ok: true, why: "識破假網址成功！主網域是 prize.example。" },
               { label: "login", why: "login 在斜線後面，是路徑，不是網域。" }
             ]
@@ -1656,7 +1657,7 @@
       answer: ["<h1>雲城公告", "</h1>", "<p>恢復連線", "</p>"],
       hints: {
         where: "先看要求：大標題「雲城公告」在上面，段落「恢復連線」在下面。",
-        how: "標籤要成對：<標籤> 開始，</標籤>（有斜線）結束。",
+        how: "這題請成對寫標題和段落：<標籤> 開始，</標籤>（有斜線）結束。",
         example: "例如 <h2>社團</h2> 是一對，<p>歡迎</p> 是另一對。"
       },
       firstWrong(picked) {

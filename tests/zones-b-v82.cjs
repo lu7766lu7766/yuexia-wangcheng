@@ -52,6 +52,7 @@ async function exit(page, from, id = 'next') {
   if (key === from) await page.evaluate(() => T.freeze()); else await inRoom(page, key);
   return key;
 }
+const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f)))); /* v82 起變身圖用到才載 */
 const solved = page => page.evaluate(() => zoneWorld().solved.slice());
 
 /* ===== 城樓 ===== */
@@ -122,10 +123,11 @@ test('城樓跳不過：三變身、二段跳全開時石門仍擋住，出口�
   const page = await open(t);
   for (const [room, wall] of [['tower1', 950], ['tower2', 985], ['tower3', 940]]) {
     await go(page, room);
+    await forms(page);
     const far = await run(page, () => {
       const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
-        T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') s.transform(form);
+        T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
         BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
@@ -285,10 +287,11 @@ test('水道跳不過：單跳上不了高台；變身、二段跳過不了鐵�
   assert.match(await run(page, () => $('tutorialMsg').textContent), /箱子/);
   for (const [room, wall] of [['water1', 760], ['water3', 940]]) {
     await go(page, room);
+    await forms(page);
     const far = await run(page, () => {
       const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
-        T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') s.transform(form);
+        T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
         BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
@@ -412,11 +415,11 @@ test('鐘樓趕不上：第二次起時間變長，第三次出現沙漏，翻�
 test('鐘樓跳不過：變身、二段跳全開也拿不到進度與鑰匙', { timeout: 200000 }, async t => {
   const page = await open(t);
   for (const room of ['belfry1', 'belfry2', 'belfry3']) {
-    await go(page, room);
+    await go(page, room); await forms(page);
     await run(page, () => {
       const s = battleScene; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
-        T.put(500); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') s.transform(form);
+        T.put(500); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 20 === 0) BattleInput.jumpTap = true; T.step(); }
         BattleInput.axisX = BattleInput.axisY = 0; if (s.form !== '人') s.revertForm('toggle'); T.step(90);

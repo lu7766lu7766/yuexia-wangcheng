@@ -44,7 +44,8 @@ const stored = page => page.evaluate(() => [localStorage.getItem('wangcheng'), l
 
 test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
   const page = await open(t);
-  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled]), [true, true]);
+  /* v82 沒有任何紀錄也能翻開旅誌（輸入旅誌密語） */
+  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled, $('loadNote').textContent]), [true, false, '也可輸入旅誌密語']);
   await page.click('#btnNew'); await page.waitForFunction(() => !$('scr-select').classList.contains('hidden'));
   await play(page);
   assert.equal(await page.evaluate(() => unsaved()), false, '剛開局不必提醒');
@@ -103,11 +104,13 @@ test('v70 換職業沿用同一局進度（v80 起打贏 Boss 後在歇腳間換
   await page.waitForFunction(() => battleScene?.cfg?.jobKey === 'mechanic' && battleScene.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv]), ['mechanic', ['pro-01'], 5]);
   await page.mouse.click(640, 300);
-  await page.reload(); await ready(page);
+  /* v82 重新整理回到剛才停的房間（歇腳間），不再丟回長廊 */
+  const resumed = () => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.quest?.id === 'rest' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  await page.reload(); await resumed();
   assert.deepEqual(page.asked, [], '自動存檔寫好了就不提醒');
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv, unsaved()]), ['mechanic', ['pro-01'], 5, true]);
   await page.evaluate(() => saveToSlot(2)); page.asked.length = 0;
-  await page.mouse.click(640, 300); await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at')); await page.reload(); await ready(page);
+  await page.mouse.click(640, 300); await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at')); await page.reload(); await resumed();
   assert.deepEqual(page.asked, [], '存過就不提醒');
 });
 
@@ -148,7 +151,8 @@ test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級�
   await page.evaluate(() => { closeSlots(); saveToSlot(1); }); page.asked.length = 0;
   await page.evaluate(() => { backToTitle(); applyClass('205'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換了班級'); 
   await page.evaluate(() => { applyClass('112'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換回原本的班級就是同一局');
-  page.answer = true; await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n戰鬥等級,8,0\nBossHP,100\n') });
+  page.answer = true; await page.evaluate(() => Teacher.enter());
+  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n戰鬥等級,8,0\nBossHP,100\n') });
   await page.waitForFunction(() => S.slot === undefined); assert.equal(await page.evaluate(() => unsaved()), true);
   page.answer = false; page.asked.length = 0; await page.evaluate(() => saveToSlot(1)); assert.equal(page.asked.length, 1, '匯入之後');
 });
@@ -168,7 +172,7 @@ test('v70 選單鍵的紅點：過關或升級後亮起，存檔就熄掉；光�
   const page = await open(t); await play(page);
   const dot = () => page.evaluate(() => { refreshChar(); return $('btnMenu').classList.contains('needs-save'); });
   assert.equal(await dot(), false); await page.evaluate(() => { S.hero.xp = 3; }); assert.deepEqual([await dot(), await page.evaluate(() => unsaved())], [false, true]);
-  await page.evaluate(() => { currentRoom = ROOMS[0]; finishRoom(false); }); assert.equal(await dot(), true);
+  await page.evaluate(() => { awardRoom(ROOMS[0]); }); assert.equal(await dot(), true);
   await page.evaluate(() => saveToSlot(0)); assert.equal(await dot(), false);
 });
 

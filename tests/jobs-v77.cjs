@@ -71,6 +71,7 @@ test('v77 每職一把惡搞武器：圖在、重擊時有字也有自己的聲�
   await Promise.all([['builder', 'w-builder-4', '喵！', 'gag-meow', 'swift'], ['mechanic', 'w-mechanic-2', '好臭！', 'gag-slap', 'poison'], ['appraiser', 'w-appraiser-3', '啵！', 'gag-pop', 'leech']].map(async ([job, id, say, cue, fx]) => {
     for (const f of [id, 'i-' + id]) { assert.ok(fs.existsSync(path.join(ROOT, `assets/hd77/${f}.webp`)), f); assert.ok(sw.includes(`"assets/hd77/${f}.webp"`), f); }
     const page = await open(t); await play(page, job, false);
+    await page.evaluate(id => battleScene.prepareWeapon(id), id); /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，先載好 */
     const r = await page.evaluate(id => {
       const s = battleScene, step = (d = 1000 / 60) => { now += d; phaserGame.step(now, d); }; let now = s.time.now; phaserGame.loop.sleep(); s.fxHitstop = () => {};
       S.loot.own.push(id); wearGear(id, 'weapon'); s.applyGear(); const out = { fx: s.arm.fx, tex: s.heroWeapon.texture.key.includes(id), say: [], cue: [], heavy: 0 };
@@ -86,6 +87,7 @@ test('v77 每職一把惡搞武器：圖在、重擊時有字也有自己的聲�
 test('v77 換職業機會跟著匯出匯入：用掉就是用掉，還在就還在，舊備份依 Boss 是否打贏補', { timeout: 120000 }, async t => {
   const page = await open(t); await play(page);
   const got = await page.evaluate(async () => {
+    Teacher.enter(); S.lit = ROOMS.map(r => r.id);
     window.confirm = () => true;
     let text = ''; const blob = window.Blob; window.Blob = function (parts, o) { text = parts.join(''); return new blob(parts, o); };
     const out = [], round = async (pass, strip) => {
