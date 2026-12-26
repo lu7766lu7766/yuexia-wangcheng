@@ -333,6 +333,9 @@ Object.assign(ZONE_PARTS,{
     const im=zoneImg(s,"z-crate",d.slots[d.start],GROUND_Y+4,H+4,6.3);
     const pool=()=>room.thing(d.pools[t.slot]),lift={ledge,before:9999,step:()=>{},update:()=>{}};
     const place=x=>{t.x=x;im.x=x;ledge.x1=x-H/2;ledge.x2=x+H/2;t.box.left=x-H/2-4;t.box.right=x+H/2+4;t.glowAt[0]=x};
+    /* 停下推到一半的動畫，畫面一定落在程式記的那一格：歸位鈴打斷、掉幀、切頁都一樣 */
+    let slide=null;
+    const settle=()=>{slide?.remove();slide=null;t.moving=false;place(d.slots[t.slot])};
     const wobble=text=>{room.say0(text);playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-5,to:5},duration:70,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)})};
     const t={r:66,slot:d.start,y:floor+H/2,moving:false,glowAt:[d.slots[d.start],floor+H/2],box:{left:0,right:0,top:floor-10,bottom:GROUND_Y},
       mark:()=>room.puzzleOpen?"new":"seen",
@@ -343,10 +346,10 @@ Object.assign(ZONE_PARTS,{
         const dir=by==="hit"?s.face:Math.sign(t.x-s.hero.x)||1,next=t.slot+dir;
         if(next<0||next>=d.slots.length){wobble("再推就頂到牆了，換另一邊推。");return}
         t.slot=next;t.moving=true;room.tried(room.data.solve);playSfx("hit",{heavy:true});s.fxDust(t.x,GROUND_Y+2,1.2,.6);
-        s.tweens.addCounter({from:t.x,to:d.slots[next],duration:300,ease:"Quad.Out",onUpdate:tw=>place(tw.getValue()),onComplete:()=>{t.moving=false}});
+        slide=s.tweens.addCounter({from:t.x,to:d.slots[next],duration:300,ease:"Quad.Out",onUpdate:tw=>place(tw.getValue()),onComplete:settle});
       },
-      reset:()=>{if(room.puzzleOpen){t.slot=d.start;place(d.slots[t.slot])}},
-      solved:(flag,now)=>{if(now&&flag===room.data.solve){t.slot=d.answer;place(d.slots[t.slot])}},
+      reset:()=>{if(room.puzzleOpen){t.slot=d.start;settle()}},
+      solved:(flag,now)=>{if(now&&flag===room.data.solve){t.slot=d.answer;settle()}},
       /* 水面高過地板就浮起來，頂面跟著水走，才站得上去；排乾就坐回地上（只是擺設） */
       sync:()=>{
         const p=d.pools[t.slot]&&pool(),wet=p&&p.level<GROUND_Y-30&&!t.moving,was=ledge.top;
@@ -426,7 +429,7 @@ Object.assign(ZONES.rooms,{
       {at:120,text:"排左池，把箱子敲到右邊的卡槽，再注滿右池。",glow:"crate",demo:"crate"}],
     things:[
       {type:"door",id:"back",x:90,to:"water2",at:"next",label:"回上一間"},
-      {type:"lamp",id:"lamp",x:170},
+      {type:"lamp",id:"lamp",x:320},
       {type:"pipe",id:"pipeL",color:"sun",points:[[262,390],[262,205],[375,205],[375,456]],badge:[318,205]},
       {type:"pipe",id:"pipeR",color:"drop",points:[[858,390],[858,205],[790,205],[790,456]],badge:[824,205]},
       {type:"valve",id:"gold",x:262,color:"sun",pools:["left"]},
@@ -434,7 +437,7 @@ Object.assign(ZONES.rooms,{
       {type:"sluice",id:"sluice",x:598},
       {type:"pool",id:"right",x1:662,x2:812,full:false,answer:true,dryAfter:"drop"},
       {type:"crate",id:"crate",slots:[430,598,737],pools:["left",null,"right"],start:0,goal:2,answer:2,solveWhen:"float"},
-      {type:"reset",id:"bell",x:345,resets:["left","right","crate"]},
+      {type:"reset",id:"bell",x:180,resets:["left","right","crate"]},
       {type:"plate",id:"plate",x:737,crate:"crate",pool:"right",slot:2},
       {type:"valve",id:"blue",x:858,color:"drop",pools:["right"]},
       {type:"stone",id:"stone",x:940,flag:"water3"},

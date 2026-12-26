@@ -529,3 +529,41 @@ for (const job of JOBS) test('鐘樓二不敲鐘過不去：' + job + ' 二段�
   await run(page, () => { AIR_JUMP.trial = false; });
   assert.equal(await solveRoom(page, BELFRY, 'belfry2'), true);
 });
+
+/* 箱子畫面位置、碰撞框一定要跟程式記的格子一致 */
+const crateAt = page => page.evaluate(() => { const c = T.o('crate'); return [c.slot, Math.round(c.x), Math.round((c.box.left + c.box.right) / 2), c.moving]; });
+const agree = async (page, slots, why) => { const [slot, x, box, moving] = await crateAt(page); assert.deepEqual([x, box, moving], [slots[slot], slots[slot], false], why); return slot; };
+
+test('水道箱子：推完連按上、推到一半歸位、切頁、掉幀，畫面位置都和格號一致', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  for (const [room, slots] of [['water2', [430, 550, 670]], ['water3', [430, 598, 737]]]) {
+    await go(page, room);
+    if (room === 'water3') await press(page, 'gold', 90);
+    /* 站在左邊推完一下，人不動一直按上：不能按到歸位鈴，也不能把格號弄亂 */
+    await run(page, x => { T.put(x); T.step(10); for (let i = 0; i < 25; i++) { const n = T.q().near(); if (n) T.q().use(n); T.step(3); } T.step(90); }, slots[0] - 30);
+    assert.equal(await agree(page, slots, room + ' 連按'), 1, room + ' 站在原地只推得動一格（箱子走遠就按不到了）');
+    /* 水道三歸位會把左池注滿：先排掉才推得動。kick＝站到左邊推一下，回傳有沒有真的動起來 */
+    await run(page, () => {
+      T.drain = () => { if (T.o('gold') && T.o('left').full) T.o('gold').act(); };
+      T.kick = () => { T.drain(); const c = T.o('crate'); T.put(c.x - 30); T.step(30); c.act(); const moving = c.moving; return moving; };
+      T.home = () => { T.o('bell').use(); T.step(90); T.drain(); T.step(30); };
+    });
+    /* 推到一半歸位、歸位完馬上再推 */
+    for (const gap of [1, 5, 12]) {
+      assert.equal(await run(page, gap => { T.home(); const moving = T.kick(); T.step(gap); T.o('bell').use(); T.step(90); return moving; }, gap), true);
+      assert.equal(await agree(page, slots, room + ' 第 ' + gap + ' 幀歸位'), 0);
+    }
+    assert.equal(await run(page, () => { T.home(); T.kick(); T.step(3); T.o('bell').use(); const moving = T.kick(); T.step(90); return moving; }), true);
+    assert.equal(await agree(page, slots, room + ' 歸位後立刻再推'), 1, room + ' 歸位後立刻再推');
+    /* 推到一半切走分頁（場景暫停）再回來 */
+    await run(page, () => { T.home(); T.kick(); T.step(4); battleScene.scene.pause(); T.step(120); battleScene.scene.resume(); T.step(90); });
+    assert.equal(await agree(page, slots, room + ' 切頁'), 1, room + ' 切頁');
+    /* 掉幀：一幀就跳很久 */
+    await run(page, () => { T.home(); T.kick(); for (const dt of [250, 400, 16]) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } T.step(90); });
+    assert.equal(await agree(page, slots, room + ' 掉幀'), 1, room + ' 掉幀');
+    /* 推到一半離開房間再回來：回到起點 */
+    assert.equal(await run(page, () => { T.home(); const moving = T.kick(); T.step(3); return moving; }), true);
+    await go(page, room);
+    assert.equal(await agree(page, slots, room + ' 重進'), 0);
+  }
+});
