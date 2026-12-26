@@ -87,6 +87,7 @@ test('v77 每職一把惡搞武器：圖在、重擊時有字也有自己的聲�
 test('v77 換職業機會跟著匯出匯入：用掉就是用掉，還在就還在，舊備份依 Boss 是否打贏補', { timeout: 120000 }, async t => {
   const page = await open(t); await play(page);
   const got = await page.evaluate(async () => {
+    Teacher.enter(); S.lit = ROOMS.map(r => r.id);
     window.confirm = () => true;
     let text = ''; const blob = window.Blob; window.Blob = function (parts, o) { text = parts.join(''); return new blob(parts, o); };
     const out = [], round = async (pass, strip) => {

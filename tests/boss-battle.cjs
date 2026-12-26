@@ -1057,6 +1057,7 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
 
 test('Boss 已見題隨班級存檔與 CSV 往返；舊 CSV 可匯入、未知 id 濾掉', { timeout: 120000 }, async t => {
   const { page, errors } = await open(t);
+  await asTeacher(page);
   await start(page);
   const seen = () => page.evaluate(() => [...classState(S.cls).bossSeen]);
   assert.deepEqual(await seen(), []);
@@ -1065,7 +1066,7 @@ test('Boss 已見題隨班級存檔與 CSV 往返；舊 CSV 可匯入、未知 i
     classState(S.cls).bossSeen = ['p1-dns-fail', 'bogus', 'p1-offline', 'p1-dns-fail'];
     return classState(S.cls).bossSeen;
   }), ['p1-dns-fail', 'p1-offline']);
-  await page.evaluate(() => { classState(S.cls).bossSeen = ['p1-dns-fail', 'p1-offline']; S.boss = 70; save(); });
+  await page.evaluate(() => { classState(S.cls).bossSeen = ['p1-dns-fail', 'p1-offline']; S.lit = ROOMS.map(r => r.id); S.boss = 70; save(); });
   const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
   const csv = fs.readFileSync(await file.path(), 'utf8');
   assert.match(csv, /^Boss已見題,p1-dns-fail\|p1-offline$/m);

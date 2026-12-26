@@ -134,7 +134,8 @@ test('v66 每班各自一份等級；CSV 匯出再匯入都在、舊 CSV 從 Lv 
     let blob; const make = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return make.call(URL, b); };
     const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {}; exportCSV(); HTMLAnchorElement.prototype.click = click;
     const csv = await blob.text(); window.alert = () => {};
-    const load = async text => { document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => text }], value: '' } }); await new Promise(r => setTimeout(r, 60)); };
+    Teacher.enter();
+    const load = text => document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => text }], value: '' } });
     S.hero.lv = 2; S.hero.xp = 1; await load(csv); out.csv = [{ ...S.hero }, S.classes[home].hero === S.hero, s.maxhp];
     await load(csv.replace(/戰鬥等級,.*\n/, '')); out.oldCsv = { ...S.hero };
     await load(csv);
@@ -283,10 +284,10 @@ test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成�
   await page.waitForFunction(() => !enteringExplore);
   await page.evaluate(async () => {
     window.alert = () => {};
+    Teacher.enter();
     showMap();
     const csv = '#雲城協奏曲存檔（匯入可還原）\n班級,112\n職業,mechanic\n外觀,女版\n已點亮房間,pro-01|pro-02\n戰鬥等級,9,10\n';
-    document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => csv }], value: '' } });
-    await new Promise(r => setTimeout(r, 80));
+    await document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => csv }], value: '' } });
     closeTools();
   });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.cfg?.jobKey === 'mechanic' && battleScene.hero?.body.blocked.down, null, { timeout: 30000 });

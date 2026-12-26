@@ -199,13 +199,13 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
 
   /* CSV 匯出/匯入：包含探索關卡、壞 JSON、舊平面格式 JSON、無此欄位的舊 CSV */
   const csvRoundtrip = await page.evaluate(async () => {
+    Teacher.enter();
     const feed = async text => {
       const input = $('csvFile');
       const dt = new DataTransfer();
       dt.items.add(new File([text], 'save.csv', { type: 'text/csv' }));
       Object.defineProperty(input, 'files', { value: dt.files, configurable: true });
-      input.onchange({ target: input });
-      await new Promise(r => setTimeout(r, 120));
+      await input.onchange({ target: input });
       return JSON.stringify(S.quest);
     };
     const q1 = await feed('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n探索關卡,"{""talk"":true,""found"":[""clock"",""bad""],""pass"":true,""lose"":2}"\n');
