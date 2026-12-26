@@ -707,7 +707,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
         return ok;
       };
       S.started = true;
-      S.calmMode = true;
+      FOES.off = true;
       S.tutorialDone = true;
       S.lit = ["pro-01", "pro-02", "pro-03", "pro-04", "pro-05"];
       enterExplore(true);

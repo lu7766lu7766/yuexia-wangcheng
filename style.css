@@ -2514,10 +2514,10 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  .gear-stats div{font-size:15px;line-height:1.65}.gear-relic{padding:14px}.gear-relic img{width:56px;height:64px}.gear-relic b{font-size:17px}.gear-relic em{font-size:14.5px}
  .gear-foot{font-size:14px}
 }
-/* 觸控裝置不顯示全螢幕鍵，剛好 8 顆；電腦 9 顆，最後一顆補滿整列 */
 /* 「回主選單」補滿最後一列的空格；有沒有「換職業」會差一顆 */
 @media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:auto}}
-@media(pointer:coarse){.menu-grid button:last-child{grid-column:1/-1}}
+@media(pointer:fine) and (max-height:520px){.menu-grid button:last-child{grid-column:span 2}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:span 3}}
+@media(pointer:coarse){.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:1/-1}}
 @media(pointer:coarse) and (max-height:520px){.menu-grid:not(:has(#menuJob[hidden])) button:last-child{grid-column:span 3}}
 /* 提示條讓開右上角圖示鍵 */
 @media(max-height:520px) and (orientation:landscape){
