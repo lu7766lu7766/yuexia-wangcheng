@@ -194,7 +194,7 @@ const QUEST_ROOMS={
       body:{w:104,h:168,oy:6},
       eye:{dx:-38,dy:-9,color:0xffb24a,scale:.42},
       hp:{builder:2200,mechanic:1815,appraiser:880},
-      soft:{mechanic:.72,appraiser:.64},
+      soft:{builder:.82,mechanic:.7,appraiser:.64},
       weaken:.15,weakest:.55,left:1400,right:2040,
       gap:[850,550],roar:800,mercy:300,heart:40,
       moves:["letters","letterRain","pounce"],
