@@ -1399,7 +1399,9 @@ test('boss.js 或 lesson.js 單檔載入失敗：長廊正常、學生端不退�
     assert.ok(await page.locator('#btnBossBattle').isHidden(), file + ' 沒有開戰鈕');
     assert.equal(await page.evaluate(() => { startBossBattle(); return bossArenaOn; }), false);
     if (file === 'boss.js') assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
-    await page.evaluate(() => closeTools());
+    /* 直接呼叫開戰也只會跳出缺檔提示；從提示回長廊就能繼續走 */
+    assert.ok(await page.locator('#bossMissingPanel').isVisible());
+    await page.evaluate(() => closeBossMissing());
     await page.waitForFunction(() => !battleScene.scene.isPaused());
     assert.deepEqual(errors, [], file);
   }

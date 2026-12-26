@@ -231,11 +231,11 @@ if ("serviceWorker" in navigator) {
    <button type="button" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" onclick="menuGo(()=>openTools('equip'))">裝備</button>
    <button type="button" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
-   <button type="button" id="menuSettings" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
-   <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
+   <button type="button" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
+   <button type="button" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
-   <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">聲音開</button>
-   <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen,true)">全螢幕</button>
+   <button type="button" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
+   <button type="button" class="btn-fullscreen in-boss" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" onclick="menuGo(backToTitle)">回主選單</button>
   </div>
   <div class="menu-class teacher-only"><span>課堂工具</span>

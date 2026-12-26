@@ -835,7 +835,7 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
  if(resume&&document.body.dataset.input==="keyboard"&&back&&back!==document.body&&back.isConnected&&back.getClientRects?.().length)back.focus({preventScroll:true});
  else{back?.blur?.();document.activeElement?.blur?.();}}
 /* 換到別的畫面時維持暫停，由那個畫面關閉時恢復 */
-function menuGo(fn,resume=false){closeMenu(resume);fn()}
+function menuGo(fn,resume=false){const fight=bossArenaOn&&battleScene?.bossFight;closeMenu(resume);if(fight)fight.userPaused=false;fn()} /* 最終 Boss：設定、說明關掉後要能接著打 */
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
  if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();closeBossMissing();if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();return}
@@ -3860,6 +3860,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore")loadWhenIdle(this);
+    this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
       if(!this.game.renderer?.gl?.isContextLost?.()){

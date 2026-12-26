@@ -98,6 +98,14 @@ test('v82 學生三階段實戰點選作答打通 Boss（含鍵盤 Digit 選擇�
   assert.deepEqual(menuState, { open: true, isBoss: true, boardVis: false, paused: true });
   await page.click('#menuBossResume');
   assert.equal(await page.evaluate(() => battleScene.bossFight.userPaused), false);
+  // 戰鬥中也能調音量與按鍵；關掉設定後要能接著打，不能停在暫停
+  await page.click('#btnMenu');
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#pausePanel .menu-grid button')].filter(b => b.getClientRects().length).map(b => b.id || b.textContent)), ['menuSettings', '操作說明', 'btnMute']);
+  await page.click('#menuSettings');
+  assert.deepEqual(await page.evaluate(() => [$('settingsPanel').classList.contains('hidden'), battleScene.scene.isPaused()]), [false, true]);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/boss-settings.png' });
+  await page.click('#settingsClose');
+  await page.waitForFunction(() => !battleScene.scene.isPaused() && !battleScene.bossFight.userPaused);
 
   // 撞暈提醒只在前兩次顯示
   const stunCheck = await page.evaluate(() => {

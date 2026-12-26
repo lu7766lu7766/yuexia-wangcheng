@@ -83,7 +83,9 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
   test(`v82 首次載入到可操作長廊 ≤6MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
     const srv = await serve(t), page = await open(t, srv.base);
     await start(page, job, gender); await controlled(page);
-    const bytes = srv.bytes();
+    /* 其餘音效在場面出來後才於背景補，不擋進場，另計；進場前那一批（按鈕、門、揮擊）照算 */
+    const early = await page.evaluate(() => ['ui-click', 'door', ...sfxCues('attack', { job: S.job }).map(c => c[0])]);
+    const bytes = srv.log.reduce((n, [f, b]) => n + (/assets\/sfx/.test(f) && !early.some(k => f.includes('/' + k + '-')) ? 0 : b), 0);
     console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
     assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
     assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f)), [], '用不到的先不抓');

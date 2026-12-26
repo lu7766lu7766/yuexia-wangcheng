@@ -2777,8 +2777,7 @@ button{font-weight:600}
 }
 /* 頂欄移除「信使長廊 線索 0」常駐框；只在計時器/倒數有值時顯示 */
 #persistentHud #hudRoom,#persistentHud #hudGoal,#persistentHud #hudClues{display:none}
-#persistentHud:not(:has(#battleCountdown:not(:empty))):not(:has(#gameTimer.is-live)){display:none}
-body[data-role="teacher"] #persistentHud{display:inline-flex}
+body:not([data-role="teacher"]) #persistentHud:not(:has(#battleCountdown:not(:empty))){display:none}
 .menu-meta,.map-meta{
  margin:0 0 8px;text-align:center;color:#dfe4fa;font-size:14px;font-weight:500;
  padding:4px 10px;border-radius:6px;background:rgba(12,16,42,.68);border:1px solid rgba(201,162,39,.35);
@@ -2905,7 +2904,7 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 #scr-game.boss-mode #btnMap,#scr-game.boss-mode #btnEquip,#scr-game.boss-mode #leaveBattle,
 #scr-game.boss-mode #battleResult,#scr-game.boss-mode #persistentHud{display:none}
 #scr-game.boss-mode .game-top{display:flex;pointer-events:none}
-#pausePanel.is-boss #menuResume,#pausePanel.is-boss .menu-grid,#pausePanel.is-boss .menu-class{display:none}
+#pausePanel.is-boss #menuResume,#pausePanel.is-boss .menu-grid button:not(.in-boss),#pausePanel.is-boss .menu-class{display:none}
 .menu-boss{display:grid;gap:10px;margin-top:8px}
 .menu-boss[hidden]{display:none}
 
