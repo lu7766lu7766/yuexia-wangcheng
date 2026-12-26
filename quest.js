@@ -29,6 +29,9 @@ function questBossHp(lose,roomOrId){
   const r=questRef(roomOrId),B=r.boss;
   return Math.round((B.hp[S.job]||B.hp.builder)*Math.max(B.weakest,1-B.weaken*lose));
 }
+/* 五關守衛共用的難度：出手間隔、破綻長度、傷害的倍率。只調這三項，預告時間不變——變密、變痛，但一樣看得懂、躲得掉。
+   戰敗後守衛仍會逐次變弱（各關 weaken／weakest），不會卡關 */
+const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
 /* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就退回教材頁 */
 function canStartQuest(id){
   return !!id&&!!questRoomData(id)&&!!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&typeof QUEST_MOVES!=="undefined"&&!!$("questUi")&&
@@ -997,7 +1000,7 @@ class QuestRoom{
   candle(i){const x=this.data.candles[i];if(x!==undefined&&!this.s.candles.some(c=>c.active&&c.x===x&&c.getData("on")))this.s.addCandle(x)}
   squash(){const b=this.boss;this.s.tweens.add({targets:b,scaleX:{from:this.k*1.1,to:this.k},scaleY:{from:this.k*.86,to:this.k},duration:220,ease:"Back.Out"})}
   v(pair){return Array.isArray(pair)?pair[this.second?1:0]:pair}
-  rest(ms){const B=this.data.boss;this.act={name:"rest",t:0,len:ms??this.v(B.gap)};this.warn.setVisible(false);this.home=Phaser.Math.Clamp(this.boss.x,B.left+60,B.right-60)}
+  rest(ms){const B=this.data.boss;this.act={name:"rest",t:0,len:ms??this.v(B.gap)*QUEST_HARD.gap};this.warn.setVisible(false);this.home=Phaser.Math.Clamp(this.boss.x,B.left+60,B.right-60)}
   pick(){
     const B=this.data.boss,all=B.moves||["dive","charge","slam"];
     if(!this.second)return all[this.count++%all.length];
@@ -1023,7 +1026,7 @@ class QuestRoom{
   wall(dir){const B=this.data.boss;return dir>0?B.right:B.left}
   open(name){
     const B=this.data.boss,a=this.act;
-    a.stage="open";a.t=0;a.len=this.v(B.moveParams[name].open)+(this.q.lose>=3?B.mercy:0);
+    a.stage="open";a.t=0;a.len=this.v(B.moveParams[name].open)*QUEST_HARD.open+(this.q.lose>=3?B.mercy:0);
     this.warn.setVisible(false);this.boss.clearTint();
   }
   say(text,color="#fff2c4"){
@@ -1032,7 +1035,7 @@ class QuestRoom{
     /* 飛到高處時頭上沒位置：字改放腳下，不蓋住臉 */
     this.warn.setText(text).setColor(color).setPosition(x,top<yMin-40?b.y+r.boss.height/2+26:Math.max(top,yMin)).setVisible(true);
   }
-  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*(this.data.boss.soft?.[S.job]||1)),x)}
+  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*QUEST_HARD.dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){
     const r=this.data,B=r.boss,hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
     if(!this.second&&hp<=this.maxhp/2){
