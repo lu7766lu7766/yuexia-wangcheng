@@ -53,16 +53,22 @@ function passCanWear(id,c){
  return c.loot.own.includes(id)
 }
 function encodePass(state){
- const c=state.classes?.[state.cls]||state,loot=c.loot,report=[];
+ /* 自動存檔可能是舊版寫的：缺的欄位先照讀檔的規則補齊；相依欄位寫成解得回來的樣子 */
+ const raw=state.classes?.[state.cls]||state,b=blankClass();
+ const c={...b,...raw,loot:validLoot(raw.loot),hero:validHero({...raw.hero}),quest:validQuest(raw.quest),study:validStudy(raw.study),
+  relicLevels:{...b.relicLevels,...raw.relicLevels}};
+ c.lit=validLit(c.lit);
+ const done=c.lit.length===PASS_ROOMS.length,stages=!done?[]:c.boss<=0?[0,1,2]:validBossStages(c.bossStages);
+ c.boss=100-stages.reduce((n,k)=>n+BOSS_PHASE_DMG[k],0); /* 密語只記三個階段，裝備能不能穿也照這個算 */
+ const loot=c.loot,report=[];
  const count=(n,label)=>{if(n>PASS_LIMIT)report.push(label+"最多保留 "+PASS_LIMIT+" 片");return Math.min(PASS_LIMIT,Math.max(0,Math.floor(n)||0))};
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
  put(PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
- // 舊版教師結算可能把 HP 直接扣光。已破關時以三階段完成表示。
- for(let i=0;i<3;i++)put(c.lit.length===5&&(c.boss<=0||c.bossStages.includes(i)));
- put(c.lit.length===5&&!!c.bossShardGranted);
+ for(let i=0;i<3;i++)put(stages.includes(i));
+ put(done&&!!c.bossShardGranted);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id)&&c.equipment.some(it=>it.room===id));
  let xp=c.hero.xp;
  for(let lv=1;lv<c.hero.lv;lv++)xp+=heroNeed(lv);
@@ -107,7 +113,7 @@ function decodePass(input){
  for(const [id] of PASS_ROOMS)if(get())c.lit.push(id);
  for(let n=0;n<3;n++)if(get())c.bossStages.push(n);
  c.bossShardGranted=!!get();
- if(c.bossStages.length&&c.lit.length!==5||c.bossShardGranted&&c.bossStages.length!==3)invalid();
+ if((c.bossStages.length||c.bossShardGranted)&&c.lit.length!==5)invalid();
  c.boss=100-c.bossStages.reduce((n,k)=>n+BOSS_PHASE_DMG[k],0);
  for(let n=0;n<PASS_ROOMS.length;n++)if(get()){
   const [id]=PASS_ROOMS[n],g=gearById(PASS_FIXED[n]);
@@ -123,7 +129,8 @@ function decodePass(input){
   const r=QUEST_ROOMS[id];
   for(const p of r.props)if(found.includes(p.id))c.clues.push((r.cluePrefix||r.name+"・")+p.note)
  }
- for(const key of PASS_FORMS){const lv=get(2)+1;if(lv>3)invalid();c.relicLevels[key]=lv}
+ for(const key of PASS_FORMS){const lv=get(2)+1;if(lv>3)invalid();c.relicLevels[key]=lv;
+  c.relics[key]=c.lit.length>=RELICS[key].rooms||c.boss<=0} /* 已經解鎖過的不要在恢復時又跳一次 */
  c.moonShards=get(12);c.shardsCollected=PASS_SHARDS.filter(()=>get());
  c.loot.own=PASS_DROPS.filter(()=>get());
  for(let n=0;n<PASS_JOBS.length;n++){
@@ -170,7 +177,7 @@ function importPass(){
  const {job,gender,tutorialDone,c}=passPending,cls=passTargetClass();
  closeSlots(false);closeMenu(false);
  adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode});
- save();flushAuto();enterExplore(true);return true
+ save(true);enterExplore(true);return true
 }
 function showPass(){
  const state=hasLive()?(syncClass(),S):readAuto()?.data;
@@ -178,7 +185,7 @@ function showPass(){
  const {code,report}=encodePass(state);
  $("passCode").textContent=code;
  $("passLimit").textContent=report.join("。");
- $("passExport").hidden=false;$("passCode").focus({preventScroll:false})
+ $("passExport").hidden=false;$("passCode").focus({preventScroll:true});$("passExport").scrollIntoView({block:"nearest"})
 }
 async function copyPass(){
  const text=$("passCode").textContent;

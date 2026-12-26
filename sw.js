@@ -3,7 +3,8 @@
 const CACHE_PREFIX = "yuexia-v";
 const CACHE_VERSION = CACHE_PREFIX + "81";
 const CORE_CACHE = CACHE_VERSION + "-core";
-/* 入口程式、標題與選角、信使長廊共用素材。職業動作及 BGM 由實際使用的畫面載入。 */
+/* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
+   職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。 */
 const PRECACHE = [
   "index.html?v=81",
   "style.css?v=81",
@@ -41,8 +42,6 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "assets/ui/icon-512.png",
-  "assets/ui/icon-maskable-512.png",
   "qr.js?v=81",
   "pass.js?v=81",
   "assets/ui/icon-192.png?v=81",
@@ -76,13 +75,15 @@ const PRECACHE = [
   "assets/hd81/foe-grimoire-s.webp",
   "assets/hd81/foe-imp-s.webp",
   "assets/hd81/foe-skeleton-s.webp",
-  "assets/sfx77/door-1.wav",
-  "assets/sfx77/ui-click-1.wav",
-  "assets/sfx77/ui-click-2.wav",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/sfx77/ui-click-2.wav",
+  "assets/sfx77/ui-click-1.wav",
+  "assets/sfx77/door-1.wav",
+  "assets/ui/icon-512.png",
+  "assets/ui/icon-maskable-512.png",
   "assets/bgm77/battle.mp3",
   "assets/bgm77/boss.mp3",
   "assets/bgm77/explore.mp3",
@@ -513,6 +514,7 @@ async function downloadOffline(port){
 }
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "KEEP") event.waitUntil(caches.open(CORE_CACHE).then(cache => addAll(cache, event.data.urls, { missingOnly: true })));
   const port=event.ports[0];if(!port||event.data?.type!=="DOWNLOAD_OFFLINE")return;
   if(offlineDownload){port.postMessage({busy:true});return}
   offlineDownload=downloadOffline(port).catch(()=>port.postMessage({complete:false})).finally(()=>{offlineDownload=null});

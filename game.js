@@ -310,7 +310,7 @@ const revealedRooms=new Map();
 const $=id=>document.getElementById(id);
 function setBg(n){document.body.dataset.bg=n}
 /* 先記在這個分頁，再排一次自動存檔（slots.js） */
-function save(immediate=false){if(deviceWiped)return;syncClass();if(S.started)S.run||=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S))}catch(e){}if(immediate)flushAuto();else queueAuto()}
+function save(immediate=false){if(deviceWiped)return;syncClass();if(S.started)S.run||=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S))}catch(e){}if(immediate)flushAuto(true);else queueAuto()}
 function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>${label}</span><div class="track"><div class="fill" style="width:${Math.min(100,Math.round(val/max*100))}%"></div></div><b>${show}</b></div>`}
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
 function portrait(job){
@@ -957,22 +957,24 @@ function ensurePreloaded(){
  if(!preloadState.promise)preloadState.promise=preloadAssets(CRITICAL_ASSETS)
    .catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise}
+/* 進長廊、停下來約 2 秒才做的事：放行配樂；練習做完了，就用低優先權先抓下一間開放、還沒點亮的關 */
 const prefetchedRooms=new Set();
-function prefetchNextRoom(scene){
+function loadWhenIdle(scene){
+ const later=()=>scene.time.delayedCall(2000,run);
  const run=()=>{
-  if(battleScene!==scene||scene.mode!=="explore"||document.hidden||!canResumeExplore()||scene.practicing)return;
-  if(Math.abs(scene.hero.body.velocity.x)>1||!scene.hero.body.blocked.down||scene.dash||scene.cast){
-   scene.time.delayedCall(2000,run);return
-  }
-  const r=nextRoom();if(!r||prefetchedRooms.has(r.id))return;
-  const data=questRoomData(r.id);if(!data)return;
+  if(battleScene!==scene||scene.mode!=="explore")return;
+  if(document.hidden||Math.abs(scene.hero.body.velocity.x)>1||!scene.hero.body.blocked.down)return later();
+  if(typeof Music!=="undefined")Music.allow?.();
+  if(scene.practicing)return later();
+  const r=nextRoom(),data=r&&questRoomData(r.id);
+  if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
-  const urls=[...new Set([...Object.values(questTexMap(r.id)),...(f?[FOE_DIR+f.file]:[])])];
   prefetchedRooms.add(r.id);
-  Promise.all(urls.map(url=>fetch(url,{priority:"low"}).then(async res=>{if(!res.ok)throw Error("預抓失敗");await res.arrayBuffer()})))
+  Promise.all([...new Set([...Object.values(questTexMap(r.id)),...(f?[FOE_DIR+f.file]:[])])]
+    .map(url=>fetch(url,{priority:"low"}).then(res=>{if(!res.ok)throw Error("預抓失敗");return res.arrayBuffer()})))
    .catch(()=>prefetchedRooms.delete(r.id));
  };
- scene.time.delayedCall(2000,run)
+ later()
 }
 function retryPreload(){const list=preloadState.failed.length?preloadState.failed.slice():CRITICAL_ASSETS;
  preloadState.promise=preloadAssets(list).catch(e=>{preloadState.promise=null;throw e});
@@ -1321,12 +1323,13 @@ function renderEquip(){
   const act=on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`;
   return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="plus">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);
- el.innerHTML=`<p id="gearStatus" role="status" hidden></p><section class="gear-hero" aria-label="角色與數值">
+ el.innerHTML=`<section class="gear-hero" aria-label="角色與數值">
   <h3>${j.name}・Lv ${heroLv()}<small>${sets.map(t=>"套裝・"+t.name).join(" ")}</small></h3>
   <canvas class="gear-doll" id="gearDoll" width="300" height="330" role="img" aria-label="${j.name}穿著${worn.map(g=>g.name).join("、")}"></canvas>
   <dl class="gear-stats">${now.map(([k,v],i)=>`<div class="${v===base[i][1]?"":better(k,v,base[i][1])?"up":"down"}"><dt>${k}</dt><dd><b>${v}</b></dd></div>`).join("")}</dl>
  </section>
  <section class="gear-main">
+  <p id="gearStatus" role="status" hidden></p>
   <div class="gear-tabs" role="tablist" aria-label="裝備部位">${tabs}</div>
   ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
   ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"&&!TRIAL.on?"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。":gearTab==="relic"?"測試期間變身全部開放。":gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
@@ -1704,7 +1707,7 @@ if(params.get("mode")==="student"){
   a.download="我的第一封回信.html";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
  };
 }else{const resume=takeAutoResume();
- if(resume){showTitle();enterExplore()}else{showTitle();ensurePreloaded().catch(()=>{})}}
+ if(resume){showTitle();enterFromJournal(true)}else{showTitle();ensurePreloaded().catch(()=>{})}}
 
 /* ================= ARPG 戰鬥（Phaser 3.60，1170×540，平滑抗鋸齒，FIT） =================
    素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
@@ -3055,8 +3058,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
     for(const [form,path] of Object.entries(FORM_ASSETS)){
-      const actual=S.relicOverride?.[form]??(S.relics[form]||S.lit.length>=RELICS[form].rooms||S.boss<=0);
-      if(!this.textures.exists("form-"+form+"-sheet")&&(actual||form==="wolf"&&!S.tutorialDone)){
+      if(!this.textures.exists("form-"+form+"-sheet")&&(relicUnlocked(form)||form==="wolf"&&!S.tutorialDone)){
         loadImg("raw-form-"+form,path);
         this.load.on("loaderror",file=>{
           if(file.key==="raw-form-"+form)loadImg(form,"assets/hd12/"+form+".webp")
@@ -3067,7 +3069,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(typeof FOE_ART!=="undefined"){
       this.loadFoes(loadImg);
       this.load.on("loaderror",file=>{
-        const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)-s$/)?.[1];
+        const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)(-s)?$/)?.[1];
         if(kind)loadImg(...mobFallback[kind])
       });
     }else for(const [key,path] of Object.values(mobFallback))loadImg(key,path);
@@ -3099,6 +3101,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.dropTexture("raw-form-"+form);this.formAnims[form]=base+"23";this.heroPoses[strip]=FORM_POSES[form];
       this.motionAnim(base+"23",strip,rate,-1);return
     }
+    this.ensureSheet(form,{wolf:6,bat:4,mist:2}[form],96,FB[form]);
     const image=this.textures.get(form).frameTotal===1;
     const fallback=image?this.makeMotionSheet(form,form+"-motion",6,mode,512):form;
     const frame=this.textures.get(fallback).get(0),spec=FORM_BODY[RELICS[form].form];
@@ -3451,19 +3454,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 骷髏圖缺檔時照舊借用石像鬼，不退成方塊 */
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
-    this.ensureSheet("skeleton", 15, 96, FB.skeleton);
     if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
-    this.ensureSheet("wolf", 6, 96, FB.wolf);
-    this.ensureSheet("bat", 4, 96, FB.bat);
-    this.ensureSheet("mist", 2, 96, FB.mist);
     this.ensureSheet("candle", 2, 64, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
-    ["enemy-grimoire","enemy-gargoyle","enemy-letter-imp"].forEach(k=>
-      this.ensureSheet(k, 20, 96, FB.skeleton));
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet） */
     this.mobSheets={};
     [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
       if(typeof FOE_ART!=="undefined"&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k};return}
+      /* 動作圖沒載到才需要舊單張圖（或程式畫的替代圖） */
+      this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
       this.mobSheets[pre]={};
       /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
       const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
@@ -3669,7 +3668,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     {const bs=this.boss.scaleX;this.boss.body.setSize(76/bs,150/bs);
      this.boss.body.setOffset((this.boss.frame.width-76/bs)/2,this.boss.frame.height-150/bs);}
     this.boss.setData({ hp: 120, dead: false });
-    this.boss.play("boss-idle");
+    if(this.bossSheets.idle)this.boss.play("boss-idle"); /* 長廊裡的信使不出場，不載牠的圖 */
     this.boss.anims.timeScale=1;
     if(!field)this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     this.letters = this.physics.add.group();
@@ -3744,14 +3743,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
-    if(this.mode==="explore")prefetchNextRoom(this);
+    if(this.mode==="explore")loadWhenIdle(this);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
       if(!this.game.renderer?.gl?.isContextLost?.()){
         setBooting(false);bootDone();
         if(this.mode==="explore"&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
-          if(id==="boss")startBossBattle();else if(id==="rest")enterRest();else if(canStartQuest(id))startQuest(id);
+          if(id==="rest")enterRest();else if(canStartQuest(id))startQuest(id);
         }
       } /* 第一次有效畫出才算進場成功 */
     });

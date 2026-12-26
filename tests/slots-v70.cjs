@@ -44,7 +44,8 @@ const stored = page => page.evaluate(() => [localStorage.getItem('wangcheng'), l
 
 test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
   const page = await open(t);
-  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled]), [true, true]);
+  /* v82 沒有任何紀錄也能翻開旅誌（輸入旅誌密語） */
+  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled, $('loadNote').textContent]), [true, false, '也可輸入旅誌密語']);
   await page.click('#btnNew'); await page.waitForFunction(() => !$('scr-select').classList.contains('hidden'));
   await play(page);
   assert.equal(await page.evaluate(() => unsaved()), false, '剛開局不必提醒');

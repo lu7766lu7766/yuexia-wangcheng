@@ -58,22 +58,22 @@ function journalLocationText(state){
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
  return "上次停在"+room.name+"，"+(q?.pass?"已通過考驗，可直接再戰":`線索 ${q?.found?.length||0}／4`)
 }
+/* 接著上次：那時在哪個房間就回那個房間（守衛戰回到開打前）；最終 Boss 回長廊，不直接開打。
+   同一個分頁裡場面還在的話，原地接著玩。 */
 function enterFromJournal(force){
- const location=S.resumeAt;
- pendingJournalRoom=location?.cls===S.cls&&(
-  location.id==="boss"?S.boss>0&&roomUnlock("boss").open?location.id:null:
-  location.id==="rest"?location.id:
-  ROOM_IDS.has(location.id)&&roomUnlock(location.id).open?location.id:null);
+ if(!force&&battleScene){enterExplore();return}
+ const at=S.resumeAt,id=at?.cls===S.cls?at.id:null;
+ pendingJournalRoom=id==="rest"||ROOM_IDS.has(id)&&roomUnlock(id).open?id:null;
  enterExplore(force||!!pendingJournalRoom)
 }
 function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}
-function flushAuto(){
+function flushAuto(note){
  clearTimeout(autoTimer);autoTimer=0;
  if(deviceWiped||!hasLive()||!S.run)return false;
  const mark=autoMarkNow();if(mark===autoMark)return !autoStolen;
  if(!S.fromPass&&!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
- try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run}));autoMark=mark;autoFailed=autoStolen=false;journalSaved();return true}
+ try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run}));autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
  catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
 /* 開新局或讀別格之前要不要先問：目前這局，或上次留在自動存檔的那一局，還沒存進紀錄格 */
 function atRisk(){const a=readAuto();return unsaved()||!!a&&!a.kept&&!(hasLive()&&a.run===S.run)}
@@ -134,7 +134,7 @@ function renderSlots(message=""){
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
 addEventListener("storage",e=>{if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&hasLive()&&readAuto()?.run!==S.run)autoStolen=true;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
 /* 切走、關掉分頁前補寫自動存檔；寫不進去，或被另一個分頁換掉時才提醒 */
-addEventListener("pagehide",flushAuto);
+addEventListener("pagehide",()=>flushAuto());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()});
 setInterval(flushAuto,20000);
 /* 重新整理後還原的是這個分頁的舊局，而自動存檔已經是另一局、又沒存進紀錄格：一樣不搶（game.js 還原進度後呼叫） */

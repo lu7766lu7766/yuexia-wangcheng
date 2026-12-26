@@ -6,7 +6,13 @@
   /* ---- service worker（離線可玩） ---- */
   if ("serviceWorker" in navigator) {
     /* v30：不自動 reload（見 index.html 註解），避免遊戲中閃退回主選單 */
-    {
+    /* 第一次開遊戲時，service worker 接手前抓過的圖和聲音不會進快取；接手後請它補收，下次離線也在 */
+    if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", function () {
+      const urls = performance.getEntriesByType("resource").map(function (e) { return e.name; })
+        .filter(function (u) { return u.startsWith(location.origin) && u.includes("/assets/"); });
+      navigator.serviceWorker.controller?.postMessage({ type: "KEEP", urls: urls });
+    }, { once: true });
+    window.addEventListener("load", function () {
       // updateViaCache:"none"：SW 腳本本身不吃 HTTP 快取，避免手機卡舊 sw.js 查不到更新
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
         reg.update().catch(function () {});
@@ -28,7 +34,7 @@
       }).catch(function () {
         /* file:// 或不支援時靜默略過，遊戲照常玩 */
       });
-    }
+    });
   }
 
   const offlineBtn=document.getElementById("downloadOffline"),offlineStatus=document.getElementById("downloadProgress");

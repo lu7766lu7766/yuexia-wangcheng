@@ -303,8 +303,10 @@ if ("serviceWorker" in navigator) {
    </div>
    <button type="button" id="passReveal" onclick="showPass()" hidden>顯示我的密語</button>
    <div id="passExport" hidden>
-    <p id="passCode" tabindex="0" aria-label="我的密語"></p><p id="passLimit"></p>
-    <div class="pass-actions"><button type="button" onclick="copyPass()">複製</button><button type="button" onclick="showPassQr()">顯示／收起 QR 碼</button></div>
+    <div>
+     <p id="passCode" tabindex="0" aria-label="我的密語"></p><p id="passLimit"></p>
+     <div class="pass-actions"><button type="button" onclick="copyPass()">複製</button><button type="button" onclick="showPassQr()">顯示／收起 QR 碼</button></div>
+    </div>
     <canvas id="passQr" hidden role="img" aria-label="用手機相機掃描，開啟旅誌密語預覽"></canvas>
    </div>
   </section>

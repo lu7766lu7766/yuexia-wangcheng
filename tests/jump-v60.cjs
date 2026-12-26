@@ -23,6 +23,8 @@ async function open(t, job, gender, { save, noArt } = {}) {
   if (save) { await page.evaluate(s => sessionStorage.setItem('wangcheng-live', JSON.stringify(s)), save); await page.reload(); }
   await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  /* 變身圖改成解鎖（或第一次變身）時才抓：這些案例中途才開放變身，先把三種形態載好 */
+  await page.evaluate(() => Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k))));
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.invulnUntil = Infinity;
     let now = s.time.now;
