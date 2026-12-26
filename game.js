@@ -2846,9 +2846,30 @@ function stonePillar(scene,cx,top,width){
   softShadow(scene,cx,GROUND_Y+3,w*2.1,16,.75);
   return stoneImage(scene,key,cx-w/2,top);
 }
+/* 斷崖：深坑兩壁是石塊，缺口兩端的橋面斷裂（長廊斷橋與城門分區房間共用） */
+function stonePit(scene,x1,x2){
+  const gap=x2-x1,made=[stoneImage(scene,stoneArt(scene,"stone-pit-"+gap,gap,70,({cut,fill,fade})=>{
+    fill(fade(0,0,0,70,["#141938","#070916","#010104"]),0,0,gap,70);
+    for(const [x,dir] of [[0,1],[gap,-1]])for(let i=0;i<4;i++){
+      const w=[24,17,21,12][i],left=dir>0?x:x-w;
+      cut(540+i*90,50,w*3,54,left,i*18,w,17);fill("rgba(4,6,20,"+(.3+i*.17)+")",left,i*18,w,17);
+    }
+  }),x1,GROUND_Y)];
+  for(const [end,dir] of [[x1,1],[x2,-1]]){ /* dir：往缺口的方向 */
+    const slab=stoneArt(scene,"stone-broken"+dir,78,18,({ctx,cut,fill,fade})=>{
+      if(dir<0){ctx.translate(78,0);ctx.scale(-1,1)}
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(78,0);ctx.lineTo(70,5);ctx.lineTo(74,9);ctx.lineTo(62,13);ctx.lineTo(64,18);ctx.lineTo(0,18);ctx.closePath();ctx.clip();
+      cut(525,38,190,44,0,0,78,18);fill("rgba(150,170,235,.22)",0,0,78,18);
+      fill(fade(0,0,0,18,["rgba(0,0,0,0)","rgba(0,0,0,.5)"]),0,0,78,18);
+      fill("#eaf3ff",0,0,78,2.5);fill("rgba(196,218,255,.45)",0,2.5,78,2);
+    });
+    made.push(stoneImage(scene,slab,dir>0?end-74:end-4,GROUND_Y-8));
+  }
+  return made;
+}
 /* 斷橋端的短石柱 */
 function stonePillarStub(scene,cx,top,h){
-  const key=stoneArt(scene,"stone-stub",16,h,({cut,fill,fade})=>{
+  const key=stoneArt(scene,"stone-stub-"+h,16,h,({cut,fill,fade})=>{
     cut(60,0,40,120,2,0,12,h);cut(640,45,90,40,0,0,16,8);
     fill(fade(0,0,16,0,["rgba(200,218,255,.35)","rgba(0,0,0,.1)","rgba(0,0,0,.6)"]),0,0,16,h);
     fill("#eaf3ff",0,0,16,2);
@@ -3552,7 +3573,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
       .setStrokeStyle(3.5,0xffdf6b,.82).setDepth(9).setVisible(false);
     /* 物理錨點與畫面分開，換幀、呼吸、傾斜或壓縮不會改碰撞尺寸。 */
-    this.hero=this.physics.add.image(this.cfg.startX||120,GROUND_Y,"__WHITE").setVisible(false)
+    this.hero=this.physics.add.image(this.cfg.startX||120,this.cfg.startY??GROUND_Y,"__WHITE").setVisible(false)
       .setOrigin(.5,1).setCollideWorldBounds(true);
     this.heroVisual=this.add.sprite(this.hero.x,this.hero.y,sheet,0).setDepth(10);
     this.heroVisualFrame=null;
@@ -3705,22 +3726,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const g=this.add.graphics().setDepth(6.2);
     const [gx1,gx2]=DEMO.bridgeGap,gap=gx2-gx1;
     /* 斷橋：深坑兩壁是石塊，橋面是斷裂的石板，端柱垂著斷掉的鐵鏈 */
-    stoneImage(this,stoneArt(this,"stone-pit",gap,70,({cut,fill,fade})=>{
-      fill(fade(0,0,0,70,["#141938","#070916","#010104"]),0,0,gap,70);
-      for(const [x,dir] of [[0,1],[gap,-1]])for(let i=0;i<4;i++){
-        const w=[24,17,21,12][i],left=dir>0?x:x-w;
-        cut(540+i*90,50,w*3,54,left,i*18,w,17);fill("rgba(4,6,20,"+(.3+i*.17)+")",left,i*18,w,17);
-      }
-    }),gx1,GROUND_Y);
+    stonePit(this,gx1,gx2);
     for(const [end,dir] of [[gx1,1],[gx2,-1]]){ /* dir：往缺口的方向 */
-      const slab=stoneArt(this,"stone-broken"+dir,78,18,({ctx,cut,fill,fade})=>{
-        if(dir<0){ctx.translate(78,0);ctx.scale(-1,1)}
-        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(78,0);ctx.lineTo(70,5);ctx.lineTo(74,9);ctx.lineTo(62,13);ctx.lineTo(64,18);ctx.lineTo(0,18);ctx.closePath();ctx.clip();
-        cut(525,38,190,44,0,0,78,18);fill("rgba(150,170,235,.22)",0,0,78,18);
-        fill(fade(0,0,0,18,["rgba(0,0,0,0)","rgba(0,0,0,.5)"]),0,0,78,18);
-        fill("#eaf3ff",0,0,78,2.5);fill("rgba(196,218,255,.45)",0,2.5,78,2);
-      });
-      stoneImage(this,slab,dir>0?end-74:end-4,GROUND_Y-8);
       const post=end-dir*66;
       stonePillarStub(this,post,GROUND_Y-48,40);
       for(let i=0;i<=9;i++){ /* 垂下的鐵鏈：從柱頂掛到斷口 */
@@ -4716,7 +4723,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   landingSoon(){
     const b=this.hero.body,x=this.hero.x;
     if(b.velocity.y<=0)return false;
-    let floor=!this.openField&&this.overBridgeGap(x)?Infinity:GROUND_Y;
+    let floor=!this.openField&&this.overBridgeGap(x)||this.quest?.overGap?.(x)?Infinity:GROUND_Y;
     for(const p of this.ledges||[])if(b.bottom<=p.top+2&&x>=p.x1-20&&x<=p.x2+20)floor=Math.min(floor,p.top);
     return floor-b.bottom<b.velocity.y*.09;
   }
@@ -5499,7 +5506,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.face=direction;
       this.lastAtk = now; this.tutAdvance(2); playSfx("attack",{job:this.cfg.jobKey,form:this.form});
       this.atkSeq++;
-      this.attacks.push({stage:0,hitSet:new Set(),originX:this.hero.x,
+      this.attacks.push({stage:0,seq:this.atkSeq,hitSet:new Set(),originX:this.hero.x,
         originY:this.hero.body.center.y,face:this.face,
         range:w.formRange+(this.form==="狼"?34:0),knock:w.formKnock,
         dmgMul:this.form==="狼"?1.1:this.form==="蝙蝠"?.85:.75,
@@ -5555,7 +5562,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       for(const [at,span] of st.hits)this.attacks.push(this.makeMeleeHit(stage,st,{...tm,hitStart:at,hitEnd:at+span},motion,now));
       this.time.delayedCall(st.lead,()=>{if(this.atkSeq===seq&&this.comboStage===2)playSfx("attack",{job:this.cfg.jobKey,stage:1})});
     }else if(st.ring)this.heroPath.length=0,this.attacks.push(this.makeMeleeHit(stage,st,tm,motion,now));
-    else this.attacks.push({stage,hitSet:new Set(),originX:this.hero.body.center.x,
+    else this.attacks.push({stage,seq:this.atkSeq,hitSet:new Set(),originX:this.hero.body.center.x,
       originY:this.hero.body.center.y,face:this.face,range:st.range,dmgMul:tm.dmgMul,knock:st.knock,
       profile:st.shape,projectile:st.proj,motion,job:this.cfg.jobKey,launchFoot:this.hero.y,
       startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd});
@@ -6331,7 +6338,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   makeMeleeHit(stage,st,tm,motion,now){
     const b=this.hero.body,face=this.face,job=this.cfg.jobKey;
-    const hit={melee:true,stage,hitSet:new Set(),originX:b.center.x,originY:b.center.y,face,dmgMul:tm.dmgMul,knock:st.knock,
+    const hit={melee:true,stage,seq:this.atkSeq,hitSet:new Set(),originX:b.center.x,originY:b.center.y,face,dmgMul:tm.dmgMul,knock:st.knock,
       job,impact:job==="builder"?"hammer":"wrench",ring:st.ring,motion,startedAt:now,hitStart:now+tm.hitStart,hitEnd:now+tm.hitEnd,
       sweep:st.sweep,range:st.ring.front+st.lunge[0],tipR:job==="builder"?17:10,trailFrom:now+tm.hitStart};
     const t=motion&&this.motionTip(motion,this.motionFrameAt(motion,tm.hitStart),0,0,1,0);
@@ -6823,7 +6830,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const release=ev?.release!=null?starts[ev.release]:st.release,catchAt=ev?.catch!=null?starts[ev.catch]:st.catch;
     const span=catchAt-release,tm={release,catch:catchAt,arrive:release+span*.422,turn:release+span*.531};
     this.boomerang={face,startedAt:now,motion,st:{...st,...tm},shared:new Map(),
-      out:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.outKnock,impact:"throw",part:0,face},
+      out:{seq:this.atkSeq,hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.outKnock,impact:"throw",part:0,face},
       back:{hitSet:new Set(),stage:2,dmgMul:st.dmg,knock:st.knock,impact:"throwBack",part:1,face},
       released:false,pos:null,target:null,spin:0,lastHeroX:b.center.x,
       sample:{time:now,hero:{x:b.center.x,foot:b.bottom},bodies:this.attackBodies()}};
@@ -7493,7 +7500,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!this.fxWasFloor&&floorNow){
       const hard=this.hero.body.bottom-this.fallPeakY>220&&this.fxPrevVy>640;
       this.landUntil=time+150;this.jumpPhase="land";
-      const inBridgeGap=this.hero.x>DEMO.bridgeGap[0]+4&&this.hero.x<DEMO.bridgeGap[1]-4;
+      const inBridgeGap=!this.openField&&this.hero.x>DEMO.bridgeGap[0]+4&&this.hero.x<DEMO.bridgeGap[1]-4;
       if(!this.dead&&this.form!=="霧"&&!inBridgeGap&&time>=(this.suppressLandUntil||0)&&this.fxPrevVy>185)
         playSfx("land",{hard});
       if(hard||this.fxPrevVy>270){
@@ -7570,7 +7577,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     const onFloor = floorNow ||
       (this.hero.body.bottom>=GROUND_Y-3&&this.hero.body.velocity.y>=-40&&
-       !(this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1])&&!this.quest?.overGap?.(this.hero.x));
+       !(!this.openField&&this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1])&&!this.quest?.overGap?.(this.hero.x));
     if(!classAction&&time>=this.atkPoseUntil&&Math.abs(axis)>.1)this.face=Math.sign(axis);
     if(atkPressed)this.attack(attackFace);
     if(!this.autoForm&&!classAction&&!this.lunge?.active){
@@ -7676,7 +7683,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
          (this.hero.x>=this.worldW-36&&this.hero.body.velocity.x>0))this.hero.setVelocityX(0);
       this.syncHeroBody();}
     /* 斷橋掉坑救援：送回橋頭不扣血（v31 提早觸發、靴底貼地落點、不再空中掉落） */
-    if(this.hero.body.center.x>DEMO.bridgeGap[0]+4&&this.hero.body.center.x<DEMO.bridgeGap[1]-4&&
+    if(!this.openField&&this.hero.body.center.x>DEMO.bridgeGap[0]+4&&this.hero.body.center.x<DEMO.bridgeGap[1]-4&&
        this.hero.body.bottom>GROUND_Y+30){
       if(this.autoForm)this.revertForm("auto");
       this.clearClassActions();this.jumpBufferUntil=0;this.coyoteUntil=0;
@@ -7690,7 +7697,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     /* 防掉地板下（斷橋缺口與飛行形態除外） */
     if(this.hero.body&&!this.flying&&
-       !(this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1])&&!this.quest?.overGap?.(this.hero.x)&&
+       !(!this.openField&&this.hero.x>DEMO.bridgeGap[0]&&this.hero.x<DEMO.bridgeGap[1])&&!this.quest?.overGap?.(this.hero.x)&&
        this.hero.body.bottom>GROUND_Y+6&&this.hero.body.velocity.y>=0&&
        this.hero.body.bottom<GROUND_Y+75){
       this.hero.y-=this.hero.body.bottom-GROUND_Y; this.hero.setVelocityY(0);
@@ -7794,7 +7801,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 手感優化：textContent 同值也會重建文字節點；改為變動才寫 */
     const put=(key,el,txt)=>{if(el&&cache[key]!==txt){cache[key]=txt;el.textContent=txt}};
     if(this.mode==="boss"){put("room",roomEl,"迷途信使 封印戰");put("goal",goalEl,this.bossFight?.stage>=0?"目標：完成第"+BOSS_STAGE.num[this.bossFight.stage]+"階段":"目標：封印完成");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
-    if(this.mode==="quest"){put("room",roomEl,this.quest?.roomName||"");put("goal",goalEl,this.quest?.goal()||"");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
+    if(this.mode==="quest"){put("room",roomEl,this.quest?.roomName||"");put("goal",goalEl,this.quest?.goal()||"");put("clues",$("hudClues"),this.quest?.clueText?.()??"線索 "+S.clues.length);return}
     put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":near.id==="rest"?"歇腳間":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
     const buffLeft=Math.max(0,Math.ceil(((this.knowledgeBuffUntil||0)-this.time.now)/1000));
     put("goal",goalEl,(this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":

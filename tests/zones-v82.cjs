@@ -20,7 +20,8 @@ async function open(t, { job = 'builder', on = true } = {}) {
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
       step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } }, /* 停格靠真實時間解除，這裡直接解 */
-      put(x, y = 470) { const s = battleScene; s.hero.body.reset(x, y); s.quest.lastX = x; },
+      /* 不用 body.reset：它到下一幀前腳底高度是錯的 */
+      put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; },
     };
   }, [job, on]);
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
@@ -32,12 +33,12 @@ async function start(page) { await page.evaluate(() => startQuest('pro-01')); aw
 async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
 /* 站到某樣東西前面按上 */
 async function up(page, x) {
-  await page.evaluate(x => T.put(x), x); await page.waitForFunction(() => battleScene.heroMark?.kind);
+  await page.evaluate(x => T.put(x), x); await page.waitForFunction(x => { const n = battleScene.quest.near(); return battleScene.heroMark?.kind && n && Math.abs(n.x - x) <= (n.r ?? 80); }, x);
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(80); await page.keyboard.up('ArrowUp');
 }
 /* 測試房：正式房間還沒有石門、歸位鈴、升降平台，用同一套元件組一間 */
-async function lab(page, extra = {}) {
-  await page.evaluate(extra => {
+async function lab(page, extra = {}, more = [], at = 'back') {
+  await page.evaluate(([extra, more]) => {
     ZONES.rooms.lab = {
       name: '測試房', width: 1900, bg: 'z-bg-court', gaps: [], platforms: [], intro: '測試房', goal: '目標：測試', hints: [], ...extra,
       things: [
@@ -47,11 +48,18 @@ async function lab(page, extra = {}) {
         { type: 'stone', id: 'stone', x: 900, flag: 'labdoor' },
         { type: 'lever', id: 'lever', x: 1010, flag: 'labdoor' },
         { type: 'lift', id: 'lift', x1: 1200, x2: 1440, low: GROUND_Y, high: 345, speed: 90 },
+        ...more,
       ],
     };
-  }, extra);
-  await jump(page, 'lab', 'back');
+  }, [extra, more]);
+  await jump(page, 'lab', at);
 }
+/* 右邊蓋一座中台，台上台下各一些東西 */
+const BALCONY = { platforms: [{ x1: 1550, x2: 1850, top: 345 }] };
+const UPSTAIRS = [
+  { type: 'switch', id: 'hi', x: 1640, base: 345 }, { type: 'switch', id: 'lo', x: 1760 },
+  { type: 'door', id: 'attic', x: 1700, base: 345, to: 'court', at: 'toBridge', label: '樓上的門' },
+];
 
 test('開關關著：城門照舊，不建分區、不存 world、不載分區圖', { timeout: 90000 }, async t => {
   const page = await open(t, { on: false });
@@ -260,4 +268,128 @@ test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉�
   await page.evaluate(() => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock'], pass: true, lose: 2 } }); S.lit = ['pro-01']; save(); ZONES.on = true; Zones.enter('court', 'toBridge'); });
   await inRoom(page, 'court');
   assert.deepEqual(await page.evaluate(() => [zoneWorld().keys, battleScene.quest.thing('gate').opened(), questState('pro-01').pass, questState('pro-01').lose, S.lit]), [[], true, true, 2, ['pro-01']]);
+});
+
+/* ===== Neon 驗收後補的 ===== */
+test('上下層：地面按不到、敲不到中台上的機關，中台上也碰不到地面的', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page); await lab(page, BALCONY, UPSTAIRS);
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, hi = q.thing('hi'), lo = q.thing('lo'), out = {}; T.freeze();
+    const at = (x, y) => { T.step(150); T.put(x, y); T.step(30); s.face = 1; };
+    const swing = sw => { const n = sw.count; s.attack(1); T.step(60); return sw.count - n; };
+    at(1640, 470); out.belowNear = q.near()?.id || null; at(1590, 470); out.belowHit = swing(hi);
+    at(1640, 345); out.upNear = q.near()?.id; at(1590, 345); out.upHit = swing(hi);
+    at(1790, 345); out.upOverLo = q.near()?.id || null; at(1720, 345); out.upHitLo = swing(lo);
+    at(1760, 470); out.downNear = q.near()?.id;
+    /* 就算碰撞框蓋得到（跳斬、往上揮），隔層也不算 */
+    at(1600, 470); s.atkSeq++; const n = hi.count; q.strike({}, t => t === hi); out.forced = hi.count - n;
+    T.wake(); return out;
+  });
+  assert.deepEqual(r, { belowNear: null, belowHit: 0, upNear: 'hi', upHit: 1, upOverLo: null, upHitLo: 0, downNear: 'lo', forced: 0 });
+});
+
+test('演出、對話、切房時站定：走不動、跳不了、一鍵變身收掉；三把鑰匙進前庭鏡頭帶到城門再回來', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page); await jump(page, 'court', 'toBridge');
+  await page.waitForTimeout(700); /* index.html 另外有一支定時同步上方列 */
+  assert.equal(await page.evaluate(() => $('hudClues').textContent), '鑰匙 0/3', '上方列不寫線索');
+  const talk = await page.evaluate(() => {
+    const s = battleScene, q = s.quest; T.freeze(); T.put(600); T.step(20); q.say('守門人', 'assets/hd72/face-keeper.webp', ['…']);
+    const x = s.hero.x; BattleInput.axisX = 1; BattleInput.jump = true; T.step(40);
+    const out = [q.rooted, Math.abs(s.hero.x - x) < 2, s.hero.body.blocked.down]; BattleInput.axisX = 0; BattleInput.jump = false; QuestUi.close();
+    /* 切房：一鍵狼衝中按上，淡出時不能繼續衝 */
+    S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'auto'; T.step(30); s.mana = 100; s.transform('狼'); T.step(2);
+    q.go('bridge', 'toCourt'); out.push(s.autoForm === null, s.form); const x2 = s.hero.x; BattleInput.axisX = 1; T.step(5); out.push(Math.abs(s.hero.x - x2) < 2); BattleInput.axisX = 0;
+    T.wake(); return out;
+  });
+  assert.deepEqual(talk, [true, true, true, true, '人', true]);
+  await inRoom(page, 'bridge');
+  await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'belfry'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.hero?.body?.blocked.down);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.quest.rooted]), ['scene', true], '一進門就鎖住');
+  await page.waitForFunction(() => battleScene.cameras.main.scrollX < 600, null, { timeout: 8000 });
+  await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore' && battleScene.cameras.main.scrollX > 700, null, { timeout: 12000 });
+});
+
+test('斷崖：缺口上方二段跳不被吃掉、掉進坑不能橫移鑽回地面、落腳點只記地面', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page);
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest; T.freeze();
+    T.put(560, GROUND_Y - 20); s.hero.setVelocityY(400); const soon = s.landingSoon(); s.hero.setVelocity(0, 0);
+    T.put(300); T.step(30); $('tutorialMsg').textContent = '';
+    T.put(484, GROUND_Y + 18); let climbed = false; BattleInput.axisX = -1;
+    for (let i = 0; i < 6; i++) { T.step(); if (s.hero.x < 480 && !/掉下去了/.test($('tutorialMsg').textContent)) climbed = true; }
+    BattleInput.axisX = 0; T.step(30);
+    const out = { soon, climbed, rescued: /掉下去了/.test($('tutorialMsg').textContent), x: Math.round(s.hero.x) }; T.wake(); return out;
+  });
+  assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 420, '回到橋前 ' + r.x);
+  await lab(page, BALCONY, UPSTAIRS);
+  assert.deepEqual(await page.evaluate(() => { const s = battleScene; T.freeze(); T.put(600); T.step(20); const a = s.quest.safeX; T.put(1620, 345); T.step(20); const b = s.quest.safeX; T.wake(); return [a, b].map(Math.round); }), [600, 600]);
+});
+
+test('出手就記下是第幾招：法球、二連、迴旋扳手、變身撲擊都一樣；飛到一半接下一招也不會吃掉下一次', { timeout: 150000 }, async t => {
+  for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
+    const page = await open(t, { job }); await start(page); await lab(page);
+    const r = await page.evaluate(() => {
+      const s = battleScene, q = s.quest, sw = q.thing('sw'); T.freeze();
+      const rest = () => { T.step(150); if (s.form !== '人') s.revertForm('toggle'); T.put(440); T.step(30); s.face = 1; s.mana = 100; };
+      const tagged = () => s.attacks.at(-1)?.seq === s.atkSeq && s.attacks.every(h => h.seq > 0); /* 前一招還在飛的保留自己的號碼 */
+      const out = {}; rest(); s.arm.fx = 'double'; s.attack(1); out.first = s.cfg.jobKey === 'mechanic' && !s.attacks.length ? true : tagged() && s.attacks.length === 2; s.arm.fx = null;
+      rest(); let boom = true; for (let stage = 1; stage <= 2; stage++) { s.startComboStage(stage, 1); if (s.boomerang) boom = s.boomerang.out.seq === s.atkSeq; if (s.attacks.length) out['stage' + stage] = tagged(); T.step(30); } out.boom = boom;
+      S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; rest(); s.transform('蝙蝠'); T.step(30); s.attack(1); out.form = tagged();
+      /* 出手後、打到前就接下一招 */
+      rest(); const n = sw.count; s.attack(1); s.atkSeq++; const next = s.atkSeq; T.step(60); rest(); q.strike({ seq: next }, t => t === sw); out.later = sw.count - n;
+      T.wake(); return out;
+    });
+    for (const [k, v] of Object.entries(r)) assert.equal(v, k === 'later' ? 2 : true, k);
+  });
+});
+
+test('升降平台：一鍵狼衝不和平台搶高度；倒數、交會停頓、兩台雙向換乘、來回都照設定', { timeout: 150000 }, async t => {
+  const page = await open(t); await start(page);
+  const pair = { speed: 90, low: 470, high: 345, meet: 407.5, pause: 1.5 };
+  await lab(page, {}, [
+    { type: 'lift', id: 'a', x1: 1480, x2: 1620, ...pair }, { type: 'lift', id: 'b', x1: 1620, x2: 1760, home: 'high', ...pair },
+    { type: 'lift', id: 'loop', x1: 160, x2: 280, low: 470, high: 200, speed: 400, cycle: true, pause: .5 },
+  ]);
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, L = q.thing('lift'), A = q.thing('a'), B = q.thing('b'), loop = q.thing('loop'), out = {}; T.freeze();
+    const sec = n => T.step(Math.round(n * 60));
+    /* 來回平台兩頭都停得到、也都會再出發 */
+    const ends = []; for (let i = 0; i < 600; i++) { T.step(); const v = loop.ledge.top; if ((v === 200 || v === 470) && ends.at(-1) !== v) ends.push(v); } out.loop = ends.length >= 4;
+    /* 一鍵狼衝 */
+    S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'auto';
+    T.put(1320); T.step(20); L.go(345); T.step(20); s.mana = 100; const boarded = q.rider === L; s.transform('狼'); let grabbed = 0, sunk = 0; for (let i = 0; i < 14; i++) { T.step(); if (!s.autoForm) continue; if (q.rider) grabbed++; if (s.hero.x >= 1200 && s.hero.x <= 1440) sunk = Math.max(sunk, s.hero.y - L.ledge.top); } out.wolf = [boarded, grabbed, sunk < 3];
+    sec(2); if (s.form !== '人') s.revertForm('toggle'); S.transformMode = 'manual';
+    /* 倒數：時間到自己回家；不倒數就一直停在另一頭 */
+    L.reset(); sec(3); L.start(2); sec(1.5); const up = L.ledge.top < 360, left = L.left; sec(2.5); out.timer = [up, left > .3 && left < .7, L.ledge.top, L.left];
+    L.start(null); sec(20); out.forever = [L.ledge.top, L.left]; L.reset(); sec(3); L.start(); out.secs = L.left; L.reset(); sec(3);
+    /* 換乘：甲上乙下，中間停 1.5 秒走過去，再跟乙回到上層；反方向一樣 */
+    for (const [name, from, to, startX, fromY, dir] of [['ab', A, B, 1560, 470, 1], ['ba', B, A, 1690, 345, -1]]) {
+      A.reset(); B.reset(); sec(4); T.put(startX, fromY); T.step(20); const o = [q.rider === from];
+      A.start(6); B.start(6); sec(.9); o.push(from.ledge.top, to.ledge.top); /* 兩台這時都停在中層 */
+      BattleInput.axisX = dir; let dropped = 0; for (let i = 0; i < 90 && Math.abs(s.hero.x - (dir > 0 ? 1690 : 1550)) > 12; i++) { T.step(); if (Math.abs(s.hero.body.bottom - 407.5) > 3) dropped++; } BattleInput.axisX = 0; T.step(5);
+      o.push(q.rider === to, dropped); sec(8.5); o.push(Math.round(s.hero.body.bottom), q.rider === to); out[name] = o;
+    }
+    T.wake(); return out;
+  });
+  assert.equal(r.loop, true); assert.deepEqual(r.wolf, [true, 0, true], '一鍵狼衝：不被平台吸住，也不陷進平台'); assert.deepEqual(r.timer, [true, true, 470, null]); assert.deepEqual(r.forever, [345, null]); assert.equal(r.secs, 12);
+  assert.deepEqual(r.ab, [true, 407.5, 407.5, true, 0, 345, true], '甲→乙');
+  assert.deepEqual(r.ba, [true, 407.5, 407.5, true, 0, 470, true], '乙→甲');
+});
+
+test('中台的門：進房站在台上，倒下也回到台上；小怪的預告和紅光清掉', { timeout: 120000 }, async t => {
+  const page = await open(t); await start(page); await lab(page, { ...BALCONY, mobs: [[1100, 'skeleton']] }, UPSTAIRS, 'attic');
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]), [1700, 345]);
+  await page.evaluate(() => { const s = battleScene, m = s.mobs.getChildren()[0]; T.put(600); m.setData('telegraphUntil', s.time.now + 60000); m.setTint(0xff8088); s.invulnUntil = 0; s.hp = 3; s.hurtHero(20, 700); });
+  await page.waitForFunction(() => !battleScene.dead && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
+  assert.deepEqual(await page.evaluate(() => { const m = battleScene.mobs.getChildren()[0]; return [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom), m.getData('telegraphUntil'), m.isTinted]; }), [1700, 345, 0, false]);
+});
+
+test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」', { timeout: 90000 }, async t => {
+  const page = await open(t); await start(page);
+  await page.evaluate(() => { for (const k of ['tower', 'tower2', 'tower3']) ZONES.rooms[k] = { name: '城樓', node: 'tower', width: 1170, bg: 'z-bg-court', platforms: [], intro: '城樓', goal: '目標：測試', hints: [], things: [{ type: 'door', id: 'back', x: 90, to: 'court', at: 'tower', label: '回前庭' }] }; });
+  await jump(page, 'tower2', 'back');
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.mapTitle, battleScene.quest.mapT.text, battleScene.quest.nodeOf('tower3')]), ['城樓 2/3', '城樓 2/3', 'tower']);
+  await jump(page, 'court', 'tower');
+  assert.equal(await page.evaluate(() => battleScene.quest.mapTitle), '中央前庭');
 });

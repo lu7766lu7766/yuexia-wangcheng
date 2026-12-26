@@ -481,7 +481,7 @@ if ("serviceWorker" in navigator) {
    try{
      if(typeof S!=='undefined'&&typeof JOBS!=='undefined'&&JOBS[S.job]&&hudName)
        setT(hudName,JOBS[S.job].name+'（'+S.gender+'）・'+S.cls+'班・'+S.lit.length+'/5房');
-     if(typeof S!=='undefined'){var hc=document.getElementById('hudClues');setT(hc,'線索 '+(S.clues?S.clues.length:0))}
+     if(typeof S!=='undefined'){var hc=document.getElementById('hudClues');setT(hc,(typeof battleScene!=='undefined'&&battleScene&&battleScene.quest&&battleScene.quest.clueText&&battleScene.quest.clueText())||'線索 '+(S.clues?S.clues.length:0))}
      if(typeof battleScene!=='undefined'&&battleScene&&battleScene.maxhp){
        var hp=Math.max(0,battleScene.hp),pct=Math.round(hp/battleScene.maxhp*100);
        setW(hpFill,pct+'%');setW(hpGhost,pct+'%');
