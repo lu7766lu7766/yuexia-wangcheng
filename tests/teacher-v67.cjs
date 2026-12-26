@@ -85,11 +85,11 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
     document.getElementById('lessonClue').click(); out.clue = shown(); out.pane = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     toolsTab('dice'); out.dice = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
     openTools('tools'); out.tools = document.querySelector('[data-tools-pane]:not(.hidden)').dataset.toolsPane;
-    S.lit.push('pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'); showBoss(); out.boss = shown(); out.board = document.querySelectorAll('#bossInteractiveHost button').length > 0;
+    S.lit.push('pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'); showBoss(); out.boss = shown(); out.board = document.querySelectorAll('#bossInteractiveHost button').length > 0; /* v82 共識 1/23：學生端不開黑板，直進戰場 */
     save(); clearDevice(); setTrial(true); out.lit = S.lit.length; out.trial = TRIAL.on; out.saved = !!sessionStorage.getItem('wangcheng-live');
     return out;
   });
-  assert.deepEqual(r, { room: [], quick: 0, clue: [], pane: 'clues', dice: 'clues', tools: 'clues', boss: [], board: true, lit: 5, trial: false, saved: true });
+  assert.deepEqual(r, { room: [], quick: 0, clue: [], pane: 'clues', dice: 'clues', tools: 'clues', boss: [], board: false, lit: 5, trial: false, saved: true });
   assert.deepEqual(page.dialogs, []);
 });
 
