@@ -3,6 +3,7 @@
 const HD82="assets/hd82/";
 /* 門的主題色：點亮後門口灑出的光 */
 const HALL_DOOR={"pro-01":["gate",0xffc46a],"pro-02":["hall",0xffd98a],"pro-03":["map",0x7fe0c0],"pro-04":["sort",0xc8a0ff],"pro-05":["reply",0x8fc4ff],rest:["rest",0x9fd0ff]};
+const HALL_SAY_WAIT=2600; /* 等進場房名淡掉再講 */
 const HALL_DOOR_H=236;
 /* 長廊主線：第一次帶著新點亮的房間回來時各講一句 */
 const HALL_STORY=["鐘又擺動了。停下的那一拍，像有人在屏住呼吸。",
@@ -193,8 +194,8 @@ const SCENE_V82={
     const next=()=>{
       const item=this.sayQueue.shift();this.saying=item?item[0]:null;
       if(!item)return;
-      const t=this.add.text(585,150,item[0].replace(/([。：])(?=.)/,"$1\n"),{...serif(27,"#fdf0c8"),lineSpacing:6}).setOrigin(.5).setScrollFactor(0).setDepth(52).setAlpha(0);
-      const pad=softPad(this,585,150,t.width*1.7,t.height*2.1,0);this.sayParts=[t,pad];
+      const t=this.add.text(585,128,item[0].replace(/([。：])(?=.)/,"$1\n"),{...serif(27,"#fdf0c8"),lineSpacing:6}).setOrigin(.5).setScrollFactor(0).setDepth(52).setAlpha(0);
+      const pad=softPad(this,585,128,t.width*1.7,t.height*2.1,0);this.sayParts=[t,pad];
       this.tweens.add({targets:pad,alpha:.82,duration:600});
       this.tweens.add({targets:t,alpha:1,duration:600,onComplete:()=>this.tweens.add({targets:[t,pad],alpha:0,delay:item[1],duration:600,onComplete:()=>{t.destroy();pad.destroy();next()}})});
     };
@@ -204,13 +205,13 @@ const SCENE_V82={
   hallNews(){
     if(this.mode!=="explore"||this.practicing)return;
     const told=S.told||=[],before=told.length,n=told.filter(k=>k.startsWith("story")).length;
-    if(validLit(S.lit).length>n&&HALL_STORY[n]){told.push("story"+n);this.time.delayedCall(700,()=>this.hallSay(HALL_STORY[n]))}
+    if(validLit(S.lit).length>n&&HALL_STORY[n]){told.push("story"+n);this.time.delayedCall(HALL_SAY_WAIT,()=>this.hallSay(HALL_STORY[n]))}
     for(const key of Object.keys(RELICS)){
       if(!S.relics?.[key]||!relicUnlocked(key)||told.includes(key))continue;
       const form=RELICS[key].form,how=isDesktop()?"按 "+KeyInput.first(key)+" ":"按「"+form[0]+"」鍵";
       const line=key==="wolf"?"拿到狼形："+how+"向前衝刺":key==="mist"?"拿到霧形："+how+"，飄過鐵柵":"拿到蝠形："+how+"，飛上高處";
       told.push(key);
-      this.time.delayedCall(700,()=>{this.hallSay(line,3400);flashKey("t-"+key)});
+      this.time.delayedCall(HALL_SAY_WAIT,()=>{this.hallSay(line,3400);flashKey("t-"+key)});
     }
     if(told.length>before)save();
   },

@@ -109,6 +109,7 @@ test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺�
   assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
   /* 全部不點：插畫缺檔也會自己走完三鏡 */
   await page.route('**/assets/hd82/intro-*.webp', r => r.fulfill({ status: 404 }));
+  await page.reload(); await page.waitForFunction(() => preloadState.done); /* 換一頁，免得拿到記憶體裡已載過的插畫 */
   await page.evaluate(() => { localStorage.clear(); Intro.play(); });
   await wait(page, () => !document.querySelector('.intro-art img'));
   assert.equal(await page.evaluate(() => document.querySelector('.intro-art').className), 'intro-art intro-s1');
