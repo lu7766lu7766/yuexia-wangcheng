@@ -3047,6 +3047,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const k of this.textures.getTextureKeys())if(k.startsWith("w-")&&!k.startsWith("w-"+this.cfg.jobKey+"-"))stale.add(k);
     /* 法杖換色的法球、晶石、爆光也是鑑定師專用 */
     if(this.cfg.jobKey!=="appraiser")for(const k of this.textures.getTextureKeys())if(/^fx-(orb|shard|magic-hit)-w-/.test(k))stale.add(k);
+    if(this.cfg.jobKey!=="builder")for(const k of this.textures.getTextureKeys())if(k.startsWith("fx-quake-"))stale.add(k);
     if(!stale.size)return;
     /* anims.entries 是一般物件，不是 Map */
     for(const anim of Object.values(this.anims.anims?.entries||{}))
@@ -5739,7 +5740,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       art.chunks.push({img,x,delay:far*span*.5,vx:Phaser.Math.Between(-150,190)*face,vy:Phaser.Math.Between(190,400),spin:Phaser.Math.FloatBetween(-7,7),scale:Phaser.Math.FloatBetween(.09,.24)});
     }
     for(const [dir,delay,w] of this.fxReduced?[[face,0,130]]:[[1,0,150],[-1,0,140],[face,70,190],[face,150,170]]){
-      const back=delay?impact+face*span*(delay/170)*.7:impact,x=Phaser.Math.Clamp(back,edges[0]+20,Math.max(edges[0]+20,edges[1]-20));
+      const back=delay?impact+face*span*(delay/170)*.7:impact,pad=Math.min(20,(edges[1]-edges[0])/2),x=Phaser.Math.Clamp(back,edges[0]+pad,edges[1]-pad);
       const img=this.add.image(x,y+5,"fx-quake-dust",art.puffs.length%4).setOrigin(.5,1).setDepth(delay?8.3:10.3).setFlipX(dir<0).setVisible(false);
       art.all.push(img);art.puffs.push({img,x,dir,delay,w});
     }
@@ -5783,7 +5784,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       p.img.setVisible(t>=0&&t<1);
       if(t<0||t>=1)continue;
       const w=p.w*(.55+.6*Math.sqrt(t));
-      p.img.setPosition(p.x+p.dir*46*Math.sqrt(t),a.y+6).setScale(w/384).setAlpha((p.delay?.85:.62)*Math.min(1,(1-t)*1.7));
+      p.img.setPosition(Phaser.Math.Clamp(p.x+p.dir*46*Math.sqrt(t),...a.edges),a.y+6).setScale(w/384).setAlpha((p.delay?.85:.62)*Math.min(1,(1-t)*1.7));
     }
   }
   updateQuake(time){
