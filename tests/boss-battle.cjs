@@ -1572,14 +1572,14 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
       }, index % 2 === 0);
       assert.equal(after, `break:${stage + 1}:true`, '攻擊鍵不會跳過；按鈕或 Enter 才接下一階段');
     }
-    const end = await page.evaluate(() => ({ text: $('bfText').textContent, confirm: $('bfConfirm').hidden,
+    const end = await page.evaluate(() => ({ text: $('bfText').textContent, confirm: [$('bfConfirm').hidden, $('bfConfirm').textContent.replace('（Enter）', ''), S.jobPass],
       board: T.f.boardTitle.text, lamps: T.f.lamps.map(l => l.t.style.color),
       again: [0, 1, 2].map(i => completeBossStage(i, '重複')), shards: S.moonShards,
       toasts: window.said.filter(x => x.includes('取得月光碎片')) }));
     assert.match(end.text, /取得月光碎片 ×3，目前 3 枚/, '碎片寫在結算面板');
     assert.deepEqual(end.toasts, [], '戰鬥中不另外跳出');
     for (const lesson of (await bankOf(page)).lessons) assert.ok(end.text.includes(lesson), '收尾列出學到的三件事');
-    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [true, '雲城重光', [false, false, false], 3]);
+    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[false, '要不要換職業？看看三職裝備', true], '雲城重光', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#3d2410', '#3d2410', '#3d2410'], '三燈全亮');
     await leave(page);
     /* 全部完成後再開戰：只看公告，不能再打 */

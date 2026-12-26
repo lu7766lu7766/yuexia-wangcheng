@@ -30,18 +30,18 @@ const GEAR=[
  {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",from:"grimoire",good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
  {id:"w-builder-2",job:"builder",rare:2,name:"寒霜重錘",from:"gargoyle",good:"打中會凍慢，凍慢的更容易暴擊",bad:"擊退 −35%",tone:[0x3f8fc4,0xc4f2ff]},
  {id:"w-builder-3",job:"builder",rare:2,name:"黑曜巨岩錘",from:"skeleton",good:"又大又重：傷害 +35%、地裂更遠",bad:"揮得慢、喘得久",tone:[0x3a2f3c,0xc2633a]},
- {id:"w-builder-4",job:"builder",rare:1,name:"疾風輕錘",from:"imp",good:"揮擊快 1/4、幾乎不喘",bad:"傷害 −25%、打得近",tone:[0x3f9a78,0xb4ffd8]},
+ {id:"w-builder-4",job:"builder",rare:1,name:"喵喵鎚",dir:"hd77",gag:"paw",from:"imp",good:"貓掌連拍快 1/4、不太喘",bad:"傷害 −25%、打得近",tone:[0xd98a5a,0xffc6d2]},
  {id:"w-builder-5",job:"builder",rare:3,name:"聖盾反擊錘",from:"boss",good:"擋下攻擊後，下一擊必暴擊並回血",bad:"平時傷害 −15%",tone:[0xc08a2c,0xfff0b8]},
  {id:"w-mechanic-0",job:"mechanic",rare:0,name:"機關雙扳手",base:true,good:"快又準的老搭檔"},
  {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",from:"imp",good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
- {id:"w-mechanic-2",job:"mechanic",rare:2,name:"淬毒牙刃扳",from:"grimoire",good:"打中會中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
+ {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",from:"grimoire",good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
  {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",from:"skeleton",good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
  {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",from:"gargoyle",good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
  {id:"w-mechanic-5",job:"mechanic",rare:3,name:"幽影瞬切扳",from:"boss",good:"閃過攻擊或瞬殺後，普攻必暴擊",bad:"生命 −15%",tone:[0x5a2fa0,0xd6a8ff],mod:{hp:.85}},
  {id:"w-appraiser-0",job:"appraiser",rare:0,name:"鑑定之眼杖",base:true,good:"追蹤又會爆炸的老搭檔"},
  {id:"w-appraiser-1",job:"appraiser",rare:1,name:"連星雙晶杖",from:"imp",good:"每次連發兩顆、出手快",bad:"不會爆炸",tone:[0x3f8fff,0xc8ecff]},
  {id:"w-appraiser-2",job:"appraiser",rare:2,name:"緋紅爆裂杖",from:"gargoyle",good:"爆炸大一半、重擊更痛",bad:"不追蹤、出手慢",tone:[0xe23a3a,0xffc08a]},
- {id:"w-appraiser-3",job:"appraiser",rare:2,name:"蝕魂吸魔杖",from:"grimoire",good:"打中就吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
+ {id:"w-appraiser-3",job:"appraiser",rare:2,name:"通靈馬桶吸",dir:"hd77",gag:"plunger",from:"grimoire",good:"啵！吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
  {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",from:"skeleton",good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
  {id:"w-appraiser-5",job:"appraiser",rare:3,name:"星界召喚杖",from:"boss",good:"重擊召來一顆星、聚氣時更耐打",bad:"前兩下射程短、重擊耗 10 魔",tone:[0xc04ad8,0xffd8f4]}
 ].map(g=>g.job?{slot:"weapon",mod:{},...g}:g);
@@ -179,10 +179,13 @@ const WEAPON_SCALE=.375;
 const WEAPON_FRONT={"builder-m":["guard"],"builder-f":["guard","run"],"mechanic-m":true,"mechanic-f":true};
 const WEAPON_ANCHORS={"builder-m":{"run":[[352,224,-5],[353,226,-4],[353,228,-4],[354,231,-4],[354,234,-4],[354,235,-4],[354,237,-3],[354,234,-4],[354,232,-4],[354,229,-6],[354,227,-6],[353,224,-6],[352,222,-6],[353,224,-6],[352,226,-6],[352,231,-4],[353,235,-4],[353,235,-4],[353,235,-6],[352,232,-6],[352,229,-6],[352,226,-6],[352,224,-6],[352,224,-4],[352,223,-4],[352,225,-4]],"atk1":[[134,216,164],[102,245,151],[373,207,-36],[453,333,0],[373,411,26],[380,349,17],[321,217,-9]],"atk2":[[112,344,-179],[104,343,178],[368,439,29],[383,282,-22],[373,207,-36],[342,155,-15],[114,226,159]],"atk3":[[114,226,159],[79,268,154],[362,155,-15],[403,417,26],[443,444,8],[418,433,23],[380,349,17],[321,217,-9]],"quake":[[106,343,178],[79,268,154],[167,189,160],[153,211,151],[468,172,-29],[368,337,2],[443,444,8],[418,433,23],[380,349,17]],"idle":[[141,32,-6]],"hurt":[[364,262,37],[367,271,42],[409,224,-7],[345,263,37]],"jump":[[379,436,16],[359,278,15],[275,129,-165],[270,55,-164],[368,337,2],[395,449,-5]],"guard":[[202,425,57]]},"builder-f":{"run":[[211,245,-164],[211,247,-163],[212,250,-162],[211,250,-162],[211,251,-160],[211,250,-161],[211,250,-161],[211,248,-162],[211,247,-162],[211,246,-163],[211,246,-163],[212,247,-163],[213,248,-163],[212,249,-161],[213,251,-160],[212,250,-159],[213,250,-159],[212,248,-159],[211,245,-162],[212,245,-162],[211,244,-163],[211,244,-163],[211,244,-165],[211,246,-164]],"quake":[[144,329,166],[108,199,152],[128,108,158],[87,154,142],[395,121,-33],[396,325,30],[433,446,2],[431,428,14],[396,340,17]],"atk1":[[150,198,154],[108,199,152],[373,220,-29],[416,345,15],[392,407,31],[396,340,17],[201,204,-157]],"atk2":[[150,329,166],[130,340,168],[377,427,32],[385,292,-21],[373,220,-29],[300,170,-42],[128,198,152]],"atk3":[[128,200,154],[108,199,152],[319,169,-44],[419,434,25],[434,446,4],[431,428,14],[396,340,17],[201,204,-157]],"idle":[[51,39,-168]],"hurt":[[364,269,34],[388,255,25],[388,255,25],[350,277,35]],"jump":[[113,410,158],[395,282,31],[397,141,-40],[395,121,-33],[396,325,30],[395,441,28]],"guard":[[190,418,64]]},"mechanic-m":{"run":[[177,291,80],[177,290,80],[174,288,78],[179,299,72],[184,313,65],[189,322,57],[195,330,52],[209,339,42],[236,360,30],[249,364,20],[251,366,12],[299,353,2],[314,349,0],[323,341,-20],[331,329,-30],[348,314,-52],[350,301,-62],[351,301,-62],[351,300,-60],[344,318,-45],[334,327,-35],[324,340,-15],[310,354,5],[281,360,15],[253,359,25],[241,360,35],[240,358,40],[217,349,45],[207,341,48],[203,306,68]],"idle":[[28,159,24]],"hurt":[[200,243,-42],[163,372,70],[159,377,68],[250,400,47],[209,338,27],[209,338,27]],"jump":[[184,354,55],[200,273,46],[194,217,-38],[210,208,-30],[208,256,66],[184,353,55]],"atk1":[[164,320,-4],[161,296,0],[362,284,-14],[327,372,35],[327,372,35],[224,324,-10],[164,320,-4]],"atk2":[[327,372,35],[213,290,-26],[321,242,-44],[362,284,-14],[321,242,-44],[321,242,-44],[224,324,-10]],"atk3":[[321,242,-44],[213,290,-26],[139,211,-30],0,0,0,0,0,[362,284,-14],[224,324,-10]]},"mechanic-f":{"run":[[203,299,70],[204,302,66],[204,306,52],[218,315,40],[226,319,35],[236,326,28],[238,326,32],[249,335,18],[275,335,-6],[294,331,-10],[304,325,-12],[316,321,-25],[323,316,-32],[334,310,-42],[339,310,-50],[348,301,-52],[350,300,-52],[349,301,-54],[345,301,-52],[340,304,-45],[312,319,-35],[302,326,-15],[296,327,5],[261,334,10],[236,316,22],[217,308,22],[216,303,47],[203,281,66],[191,279,70],[204,284,68]],"idle":[[28,156,26]],"hurt":[[179,319,-18],[156,338,-38],[143,347,-42],[186,314,-17],[207,331,28],[207,331,28]],"jump":[[189,377,45],[166,315,-63],[190,306,-60],[205,303,-50],[191,274,-62],[189,378,45]],"atk1":[[166,331,-2],[140,300,8],[338,295,-13],[330,380,33],[330,380,33],[165,329,0],[166,331,-2]],"atk2":[[330,380,33],[174,290,-32],[318,213,-29],[338,295,-13],[318,213,-29],[318,213,-29],[165,329,0]],"atk3":[[318,213,-29],[174,290,-32],[156,226,-61],0,0,0,0,0,[338,295,-13],[165,329,0]]},"appraiser-m":{"run":[[438,324,2],[438,326,2],[438,328,2],[438,330,2],[438,330,2],[438,328,2],[438,328,3],[438,326,2],[438,324,2],[439,325,3],[438,327,2],[438,330,2],[438,334,2],[438,335,2],[439,336,3],[438,335,2],[438,333,2],[438,330,2],[438,327,2],[438,326,2]],"atk1":[[279,222,-68],[271,224,-72],[272,230,-71],[362,244,-32],[391,249,-25],[377,229,-36],[351,241,-37],[322,247,-46],[296,247,-56],[285,231,-63]],"atk2":[[340,241,-43],[310,264,-48],[304,272,-49],[380,245,-34],[393,249,-24],[376,232,-33],[339,234,-46],[307,248,-52],[291,243,-60],[285,230,-63]],"atk3":[[318,244,-48],[312,211,-65],[299,196,-75],[292,192,-80],[340,208,-57],[392,240,-34],[398,249,-30],[389,245,-29],[364,219,-40],[343,227,-42],[333,242,-48],[309,267,-48],[293,264,-60],[288,265,-65],[288,267,-66],[287,265,-67],[286,257,-67],[286,254,-67],[286,246,-66],[281,228,-67]],"idle":[[170,28,-80]],"hurt":[[317,195,-34],[151,452,139],[353,203,-81],[377,426,30]],"jump":[[375,441,28],[401,159,-60],[401,159,-60],[394,146,-67],[394,145,-67],[390,152,-63],[390,152,-63],[364,337,18],[364,337,18],[375,441,28]],"charge":[[279,223,-67]]},"appraiser-f":{"run":[[377,292,-14],[378,290,-16],[377,285,-22],[377,285,-18],[378,283,-15],[377,283,-14],[377,281,-18],[377,283,-17],[376,285,-17],[376,287,-16],[377,288,-17],[376,288,-17],[376,286,-16],[376,283,-18],[376,279,-22],[375,278,-25],[375,278,-24],[376,280,-25],[376,281,-26],[376,283,-26],[377,287,-21],[377,287,-18],[376,286,-18],[377,285,-18],[376,285,-15],[376,282,-17],[374,279,-18],[374,280,-20],[373,281,-21],[374,284,-20],[374,289,-18],[376,290,-15]],"atk1":[[270,209,-89],[261,211,-94],[261,213,-93],[360,235,-35],[381,248,-19],[368,226,-32],[349,231,-42],[318,228,-60],[286,221,-76],[276,212,-85]],"atk2":[[335,227,-52],[303,238,-67],[296,243,-70],[370,240,-33],[382,248,-18],[367,228,-30],[336,222,-52],[300,225,-69],[281,219,-80],[275,212,-85]],"atk3":[[313,225,-63],[303,200,-75],[290,189,-84],[283,186,-89],[336,202,-60],[382,239,-30],[388,250,-24],[379,244,-23],[356,217,-37],[342,218,-45],[328,227,-56],[302,240,-67],[287,244,-82],[283,249,-87],[282,253,-88],[282,251,-88],[280,244,-88],[280,240,-88],[279,231,-86],[272,214,-88]],"idle":[[190,37,-87]],"hurt":[[288,194,-62],[276,208,-26],[254,185,-69],[322,226,-68]],"jump":[[378,388,-9],[368,306,12],[368,306,12],[342,131,-75],[341,131,-75],[342,131,-75],[342,131,-75],[368,411,42],[368,410,41],[371,435,-3]],"charge":[[270,209,-89]]}};
 /* 圖檔 */
-const GEAR_DIR="assets/hd65/";
-function gearIcon(g){return g.icon?"assets/hd64/"+g.icon+".webp":GEAR_DIR+"i-"+g.id+".webp"}
+const GEAR_DIR="assets/hd65/",gearDir=g=>g?.dir?"assets/"+g.dir+"/":GEAR_DIR;
+function gearIcon(g){return g.icon?"assets/hd64/"+g.icon+".webp":gearDir(g)+"i-"+g.id+".webp"}
 /* 預設的戰錘與法杖男女造型不同（跟原本角色圖一致），其他武器共用 */
 function weaponTexture(id,sheet){return /^w-(builder|appraiser)-0$/.test(id)?id+sheet.slice(-1):id}
+function weaponFile(id,sheet){return gearDir(gearById(id))+weaponTexture(id,sheet)+".webp"}
+/* 惡搞武器：打法照舊，重擊時多一個字、一個聲音 */
+const GAGS={paw:{say:"喵！",color:"#ffc6d2",cue:()=>playCue("gag-meow")},fish:{say:"好臭！",color:"#c8ff8a",cue:()=>playCue("gag-slap")},plunger:{say:"啵！",color:"#a8ffd0",cue:()=>playCue("gag-pop")}};
 /* ===== 戰鬥場景裡的裝備效果與打寶（併入 BattleScene.prototype） ===== */
 const GEAR_SCENE={
   gearSceneInit(){this.empower=null;this.meteors=[];this.drops=[];this.respawns=[];this.hitCap=null},
@@ -195,6 +198,14 @@ const GEAR_SCENE={
     if(hit.boost===undefined)hit.boost=plain&&arm&&this.empower&&this.time.now<this.empower.until?this.empower:null;
     this.hitCap={mul:plain&&tune?.cap||1,add:(plain&&tune?.capAdd?.[hit.stage]||0)+(hit.boost?.cap||0)+(plain&&fx==="frost"?1:0)};
     return {fx,plain,crit:arm&&tune?.crit||0,boost:hit.boost,mul:hit.boost?.mul||1}},
+  gagHit(m){
+    const kind=this.arm?.g.gag,g=GAGS[kind],now=this.time.now;if(!g||!m)return;
+    g.cue();if(now-(this.gagAt||-1e9)<900)return;this.gagAt=now;
+    const x=m.x,y=m.body?.center.y??m.y;this.floatText(x+this.face*26,y-64,g.say,g.color,30);
+    if(kind!=="paw"||this.fxReduced)return;
+    const p=this.add.graphics().setDepth(14.1).setPosition(x,y).setRotation(this.face*.35);  /* 肉球掌印 */
+    p.fillStyle(0xffa9bd,.95).fillEllipse(0,12,44,34);for(const [a,b,w,h] of [[-25,-8,15,20],[-9,-22,16,22],[9,-22,16,22],[25,-8,15,20]])p.fillEllipse(a,b,w,h);
+    p.setScale(1.5);this.tweens.add({targets:p,scale:1,duration:90,ease:"Quad.Out"});this.tweens.add({targets:p,alpha:0,delay:240,duration:260,onComplete:()=>p.destroy()})},
   chilled(m){return this.time.now<(m.getData("slowUntil")||0)},
   /* 武器附帶的額外傷害：不停格、不擊退，也不搶主攻擊的聲音 */
   procHit(m,mul,face){
@@ -204,7 +215,9 @@ const GEAR_SCENE={
     else this.damageMob(m,dmg,face,false,0,0,"proc")},
   /* 打中之後：各武器的特殊效果，和扣血同一刻發生 */
   armEffect(hit,landed,arm){
-    const {fx,plain,boost}=arm,now=this.time.now,face=hit.face,heavy=plain&&hit.stage===2,alive=m=>m.active&&m.body?.enable&&!m.getData("dead");
+    const {fx,plain,boost}=arm,now=this.time.now,face=hit.face,heavy=plain&&hit.stage===2;
+    if(heavy&&!hit.gagged){hit.gagged=true;this.gagHit(landed[0])}
+    const alive=m=>m.active&&m.body?.enable&&!m.getData("dead");
     if(boost?.kind==="counter"&&this.empower===boost){
       this.empower=null;const heal=Math.min(8,this.maxhp-this.hp);
       if(heal>0){this.hp+=heal;this.gearText("+"+heal+" HP","#8ff0a4");this.drawHud()}
@@ -345,7 +358,7 @@ const GEAR_SCENE={
     this.drops.push({...got,x,y,vx:Phaser.Math.Between(-40,40),vy:-380,floor:(ledge?ledge.top:GROUND_Y)-24,born:this.time.now,last:this.time.now,color,beam,
       glow:this.add.image(x,y,"dress-glow").setBlendMode(add).setTint(color).setDepth(10.4).setScale(1.5),
       img:this.add.image(x,y,this.textures.exists(key)?key:"dress-glow").setDepth(10.5).setDisplaySize(46,46)});
-    playSfx("reveal")},
+    playCue("loot-get",0.9)},
   stepDrop(d,time){
     const dt=Math.min(50,time-d.last)/1000,age=time-d.born,h=this.hero;d.last=time;
     if(!d.rest){d.vy+=1300*dt;d.y+=d.vy*dt;d.x+=d.vx*dt;
@@ -363,7 +376,7 @@ const GEAR_SCENE={
     this.floatText(this.hero.x,this.hero.y-176-row*34,scraps?g.name+"　碎片 +"+scraps:rare.name+"・"+g.name,rare.color,22,false,"rgba(10,12,28,.88)");
     this.fxBurst(this.hero.x,this.hero.y-60,{n:14,dir:-Math.PI/2,spread:2.4,speed:[60,220],grav:120,colors:[0xffffff,color],ttl:[360,700],scale:1.1});
     if(g.rare===3&&!scraps)this.fxPillar(this.hero.x,1);
-    playSfx("reveal");
+    playCue("loot-get",1.1);
     if(scraps)return;
     setMsg("撿到"+rare.name+"裝備「"+g.name+"」"+(g.job&&g.job!==S.job?"（"+JOBS[g.job].name+"用的）":"")+"！到「裝備」換上看看。");
     refreshChar()}

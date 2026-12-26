@@ -7,6 +7,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name].v || 58}`;
 const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
+/* v77 依情境命名的聲音：程式裡 playCue("名稱") 用到的全部 */
+const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js']
+  .flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/playCue\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map(x => x[1]))))];
+
 async function open(t, job, { noFiles = false } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   t.after(() => browser.close());
@@ -69,7 +73,7 @@ test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音�
   }
   /* 離線快取只列用得到的檔，換掉的舊檔不佔玩家空間 */
   assert.deepEqual([...sw.matchAll(/"(assets\/sfx\d+\/[^"]+)"/g)].map(m => m[1]).sort(), expected.sort());
-  assert.ok(bytes < 3e6, '總大小 ' + bytes);
+  assert.ok(bytes < 4e6, '總大小 ' + bytes);
   for (const name of ['swing-hammer', 'swing-wrench', 'cast-bolt', 'hit-hammer', 'hit-wrench', 'hit-magic']) assert.ok(FILES[name].n >= 3, name + ' 連打要有多個版本');
 });
 
@@ -114,15 +118,16 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     for (const src of ['hammer', 'wrench', 'magic', 'claw']) names.push(...sfxCues('hit', { src, crit: true, killed: true }));
     names.push(...sfxCues('hit', { src: 'magic', job: 'appraiser', stage: 2 }));
     names.push(...sfxCues('hit', { light: true }), ...sfxCues('hit', { guard: true }), ...sfxCues('hit', { crash: true }), ...sfxCues('transform', { revert: true }));
-    for (const k of ['hurt', 'dash', 'boom', 'jump', 'door']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
+    for (const k of ['hurt', 'dash', 'boom', 'jump', 'door', 'heal']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
     return names.map(c => c[0]);
   });
+  cues.push(...CUES);
   assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
   await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
   assert.ok(await ok.evaluate(() => offline) <= 1, '解碼共用一個環境，iPhone 才不會撞到數量上限');
   const play = p => p.evaluate(async () => {
-    playSfx('reveal'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
+    playSfx('quiz-ok'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
     return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
   });
   assert.deepEqual(await play(ok), Array(6).fill(true));

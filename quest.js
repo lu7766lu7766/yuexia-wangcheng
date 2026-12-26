@@ -513,7 +513,7 @@ const QuestUi={
     this.root().firstChild.addEventListener("click",()=>this.next());
     this.line();
   },
-  line(){const s=this.state;$("questLine").textContent=s.lines[s.i]},
+  line(){const s=this.state;$("questLine").textContent=s.lines[s.i];playCue("npc-talk")},
   next(){
     if(this.mode!=="say"||performance.now()<this.lock)return;
     const s=this.state;
@@ -548,7 +548,7 @@ const QuestUi={
       deal:self.quizDeal,
       root:()=>self.root(),
       ready:()=>performance.now()>=self.lock,
-      onPick:p=>self.handlers?.pick?.(p),
+      onPick:p=>{playCue("ui-click");self.handlers?.pick?.(p)},
       submit:()=>self.submit(),
       syncSubmit:()=>{const btn=self.root()?.querySelector(".q-submit");if(btn&&self.quizType)btn.disabled=!self.quizType.canSubmit(self.quizDef,self.quizDeal,self.state)}
     };
@@ -761,19 +761,19 @@ class QuestRoom{
     const s=this.s,y=p.base-p.h*.6;
     if(p.fx==="clock"){
       s.tweens.add({targets:p.im,angle:{from:-3.2,to:3.2},duration:150,yoyo:true,repeat:2,ease:"Sine.InOut",onComplete:()=>p.im.setAngle(0)});
-      for(const i of [0,1])this.later(i*380,()=>{playSfx("reveal");s.fxRing(p.x,p.base-p.h*.78,0xffdf6b,1.2);
+      for(const i of [0,1])this.later(i*380,()=>{playCue("prop-bell",0.86);s.fxRing(p.x,p.base-p.h*.78,0xffdf6b,1.2);
         for(const d of [-1,1]){const t=s.add.text(p.x+d*26,p.base-p.h*.8,"♪",{fontSize:"30px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
           s.tweens.add({targets:t,x:t.x+d*46,y:t.y-60,alpha:0,duration:900,ease:"Quad.Out",onComplete:()=>t.destroy()})}});
     }else if(p.fx==="mirror"){
-      playSfx("dash");s.fxRing(p.x,y,0x9fc4ff,1.1);
+      playCue("prop-spark",0.85);s.fxRing(p.x,y,0x9fc4ff,1.1);
       this.later(180,()=>{for(const d of [-24,0,24])s.fxSmoke(p.x+d,y+10,.9)});
       const t=s.add.text(p.x,y-20,"？",{fontFamily:FLOAT_FONT,fontSize:"40px",fontStyle:"bold",color:"#dfe6f5",stroke:"#1c2440",strokeThickness:6}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:t,y:t.y-56,alpha:0,delay:260,duration:900,onComplete:()=>t.destroy()});
     }else if(p.fx==="lamp"){
       playSfx("hit",{light:true});s.fxSpark(p.x,p.base-p.h*.74,1.2,0xffe27a);
-      this.later(260,()=>{playSfx("heal");s.fxBurst(p.x,p.base-p.h*.74,{n:14,dir:-Math.PI/2,spread:2.2,speed:[30,150],grav:-60,colors:[0xffe27a,0xffb24a,0xffffff],ttl:[380,760]});p.im.clearTint();p.lit=true});
+      this.later(260,()=>{playCue("prop-spark");s.fxBurst(p.x,p.base-p.h*.74,{n:14,dir:-Math.PI/2,spread:2.2,speed:[30,150],grav:-60,colors:[0xffe27a,0xffb24a,0xffffff],ttl:[380,760]});p.im.clearTint();p.lit=true});
     }else if(p.fx==="dovecote"){
-      playSfx("jump",{air:true});
+      playSfx("transform",{form:"蝙蝠"});
       const d=p.extra||this.dove;if(!d)return;
       const x=d.x,y0=d.y,k=d.getData("baseScale");s.tweens.killTweensOf(d);d.setPosition(x,y0).setAlpha(1).setFlipX(false);
       s.tweens.add({targets:d,scaleY:{from:k*.72,to:k*1.18},duration:75,yoyo:true,repeat:6,onComplete:()=>d.setScale(k)});
@@ -781,47 +781,47 @@ class QuestRoom{
         onYoyo:()=>{s.fxSmoke(d.x,d.y-14,.9);d.setFlipX(true)},onComplete:()=>{d.setPosition(x,y0).setAngle(0).setAlpha(1).setFlipX(false);s.fxDust(x,y0,.6,.4)}});
     }else if(p.fx==="hall-desk"){
       /* 寫信台：羽毛筆疾書，寫好的信紙帶金光浮起 */
-      playSfx("hit",{light:true});s.tweens.add({targets:p.im,angle:{from:-2.2,to:2.2},duration:110,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      playCue("foe-paper",1.1);s.tweens.add({targets:p.im,angle:{from:-2.2,to:2.2},duration:110,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
       const pg=s.add.text(p.x,p.base-p.h*.7,"✉",{fontSize:"36px",color:"#fff4d6",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:pg,x:p.x+42,y:pg.y-64,angle:12,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>pg.destroy()});
       this.later(220,()=>{s.fxSpark(p.x+16,p.base-p.h*.72,1.1,0xffe27a)});
     }else if(p.fx==="hall-tube"){
       /* 送信筒：咻——信封從筒口向右噴飛出去 */
-      playSfx("dash");s.fxRing(p.x+14,y,0x9fc4ff,1.1);
+      playCue("foe-paper",0.95);playSfx("dash");s.fxRing(p.x+14,y,0x9fc4ff,1.1);
       const env=s.add.text(p.x+6,y-10,"✉",{fontSize:"34px",color:"#d6efff",stroke:"#1c2440",strokeThickness:4}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:env,x:p.x+185,y:y-48,angle:-14,alpha:0,duration:820,ease:"Quad.In",onComplete:()=>env.destroy()});
       this.later(160,()=>{s.fxBurst(p.x+18,y,{n:10,dir:0,spread:.7,speed:[80,220],grav:0,colors:[0xd6efff,0x7fc4ff,0xffffff],ttl:[300,560]})});
     }else if(p.fx==="hall-counter"){
       /* 遠方櫃台：叮！金鈴震出音波，紙頁翻飛 */
-      playSfx("reveal");s.fxRing(p.x,p.base-p.h*.76,0xffdf6b,1.3);
+      playCue("prop-bell",1.15);s.fxRing(p.x,p.base-p.h*.76,0xffdf6b,1.3);
       const b=s.add.text(p.x,p.base-p.h*.85,"叮！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ffe27a",stroke:"#3d2410",strokeThickness:5}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:b,y:b.y-52,alpha:0,duration:850,ease:"Quad.Out",onComplete:()=>b.destroy()});
       this.later(240,()=>{s.fxBurst(p.x,p.base-p.h*.62,{n:8,dir:-Math.PI/2,spread:1.5,speed:[60,160],grav:260,colors:[0xfff4d6,0xffe27a],blend:"NORMAL",ttl:[420,760]});s.fxRing(p.x,p.base-p.h*.76,0xffe27a,1.05)});
     }else if(p.fx==="hall-box"){
       /* 回信匣：微亮震動，一封新到的回信冒出來 */
-      playSfx("heal");s.tweens.add({targets:p.im,scaleY:{from:p.im.getData("baseScale")*.94,to:p.im.getData("baseScale")*1.04},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(p.im.getData("baseScale"))});
+      playCue("foe-paper");this.later(160,()=>playCue("prop-bell",1.3));s.tweens.add({targets:p.im,scaleY:{from:p.im.getData("baseScale")*.94,to:p.im.getData("baseScale")*1.04},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(p.im.getData("baseScale"))});
       const env=s.add.text(p.x,p.base-p.h*.68,"✉",{fontSize:"36px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:env,y:env.y-58,scale:1.18,alpha:0,duration:920,ease:"Back.Out",onComplete:()=>env.destroy()});
       s.fxSpark(p.x,p.base-p.h*.7,1.2,0xffdf6b);
     }else if(p.fx==="map-book"){
       /* 城名名冊：翻頁閃出門牌「17 號」 */
-      playSfx("reveal");s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      playCue("foe-paper",0.9);s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
       const t=s.add.text(p.x,p.base-p.h*.68,"17 號",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:t,y:t.y-56,alpha:0,duration:940,ease:"Quad.Out",onComplete:()=>t.destroy()});
       s.fxRing(p.x,y,0xffdf6b,1.15);
     }else if(p.fx==="map-post"){
       /* 驛馬路標：三個門牌號碼依序亮起 */
-      playSfx("dash");["17","23","31"].forEach((n,i)=>this.later(i*200,()=>{
+      ["17","23","31"].forEach((n,i)=>this.later(i*200,()=>{playCue("prop-spark",1+i*.12);
         const t=s.add.text(p.x+(i-1)*38,y-14+i*6,n,{fontFamily:FLOAT_FONT,fontSize:"25px",fontStyle:"bold",color:"#bfe2ff",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
         s.tweens.add({targets:t,y:t.y-42,alpha:0,duration:680,onComplete:()=>t.destroy()});s.fxSpark(p.x+(i-1)*38,y,0.8,0x7fc4ff)}));
     }else if(p.fx==="map-envelope"){
       /* 地址信封樣本：城 → 房 → 物 三段依序亮起 */
-      playSfx("reveal");["城","房","物"].forEach((ch,i)=>this.later(i*230,()=>{
+      playCue("foe-paper");["城","房","物"].forEach((ch,i)=>this.later(i*230,()=>{playCue("prop-spark",1+i*.12);
         const t=s.add.text(p.x+(i-1)*42,y-10,ch,{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:i===2?"#9ef5c2":i===1?"#bfe2ff":"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
         s.tweens.add({targets:t,y:t.y-48,alpha:0,duration:650,onComplete:()=>t.destroy()});s.fxRing(p.x+(i-1)*42,y,0xffdf6b,.75)}));
     }else if(p.fx==="map-sign"){
       /* 冒牌招牌：前字轉灰，最後一個名字閃起金紅警示 */
-      playSfx("hurt");
+      playCue("quiz-wrong");
       const a=s.add.text(p.x-36,y-18,"白塔城・",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#9aa2bc",stroke:"#121933",strokeThickness:4}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:a,alpha:0,y:a.y-24,duration:750,onComplete:()=>a.destroy()});
       this.later(260,()=>{const b=s.add.text(p.x+24,y-18,"黑鴉鎮!",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ff8f9c",stroke:"#3d0b14",strokeThickness:5}).setOrigin(.5).setDepth(12);
@@ -835,26 +835,26 @@ class QuestRoom{
         "stamp-red":[0xf27485,"⚙","#ff9ca8"]
       }[p.fx];
       const [col,sym,fg]=map,k=p.im.scaleX,ky=p.im.scaleY;
-      playSfx("land");s.fxRing(p.x,p.base-p.h*.35,col,1.45);
+      playCue("prop-stamp");s.fxRing(p.x,p.base-p.h*.35,col,1.45);
       s.tweens.add({targets:p.im,scaleX:k*1.08,scaleY:ky*.86,duration:120,yoyo:true,ease:"Quad.Out",onComplete:()=>p.im.setScale(k,ky)});
       const t=s.add.text(p.x,p.base-p.h*.72,sym,{fontFamily:FLOAT_FONT,fontSize:"42px",fontStyle:"bold",color:fg,stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
       if(p.fx==="stamp-green"){
-        playSfx("heal");s.fxBurst(p.x,p.base-p.h*.6,{n:10,dir:-Math.PI/2,spread:1.8,speed:[40,120],grav:-40,colors:[0x8be6a8,0xffffff],ttl:[380,680]});
+        this.later(200,()=>playCue("quiz-ok"));s.fxBurst(p.x,p.base-p.h*.6,{n:10,dir:-Math.PI/2,spread:1.8,speed:[40,120],grav:-40,colors:[0x8be6a8,0xffffff],ttl:[380,680]});
         s.tweens.add({targets:t,y:t.y-58,scale:1.2,alpha:0,duration:900,ease:"Quad.Out",onComplete:()=>t.destroy()});
       }else if(p.fx==="stamp-blue"){
-        playSfx("dash");s.tweens.add({targets:t,x:t.x+78,y:t.y-18,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
+        this.later(180,()=>playCue("foe-paper",1.1));s.tweens.add({targets:t,x:t.x+78,y:t.y-18,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
         this.later(180,()=>s.fxRing(p.x+42,p.base-p.h*.68,col,.9));
       }else if(p.fx==="stamp-yellow"){
-        playSfx("reveal");s.tweens.add({targets:t,x:t.x+28,y:t.y-36,duration:320,yoyo:true,ease:"Sine.InOut",onComplete:()=>s.tweens.add({targets:t,alpha:0,duration:260,onComplete:()=>t.destroy()})});
+        this.later(200,()=>playCue("prop-spark"));s.tweens.add({targets:t,x:t.x+28,y:t.y-36,duration:320,yoyo:true,ease:"Sine.InOut",onComplete:()=>s.tweens.add({targets:t,alpha:0,duration:260,onComplete:()=>t.destroy()})});
         this.later(260,()=>s.fxSpark(p.x+20,p.base-p.h*.7,1.1,0xffe58a));
       }else{
-        playSfx("hurt");s.fxSmoke(p.x,p.base-p.h*.72,.95);
+        this.later(200,()=>playCue("quiz-wrong"));s.fxSmoke(p.x,p.base-p.h*.72,.95);
         s.tweens.add({targets:t,angle:150,y:t.y-40,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>t.destroy()});
         this.later(220,()=>s.fxSpark(p.x-10,p.base-p.h*.62,1,0xff7a8e));
       }
     }else if(p.fx==="rune-letter"){
       /* 符文信：信紙輕抖，依序浮出【大】與【／大】 */
-      playSfx("reveal");s.fxRing(p.x,y,0xffe08a,1.25);
+      playCue("foe-paper",1.05);s.fxRing(p.x,y,0xffe08a,1.25);
       s.tweens.add({targets:p.im,angle:{from:-3,to:3},duration:130,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
       ["【大】","【／大】"].forEach((txt,i)=>this.later(i*240,()=>{
         const t=s.add.text(p.x+(i?34:-34),y-10,txt,{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
@@ -862,28 +862,28 @@ class QuestRoom{
       }));
     }else if(p.fx==="rune-quill"){
       /* 會畫畫的羽毛筆：擺筆畫弧，浮字由大縮回小 */
-      playSfx("dash");s.fxSpark(p.x+16,y-20,1.2,0xffe08a);
+      playCue("foe-paper",1.2);s.fxSpark(p.x+16,y-20,1.2,0xffe08a);
       s.tweens.add({targets:p.im,angle:{from:-8,to:9},duration:210,yoyo:true,repeat:1,ease:"Sine.InOut",onComplete:()=>p.im.setAngle(0)});
       const t=s.add.text(p.x,y-24,"大",{fontFamily:FLOAT_FONT,fontSize:"50px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
       this.later(340,()=>{t.setText("平");s.fxRing(p.x,y-24,0xa9d6ff,.9)});
       s.tweens.add({targets:t,scale:{from:1.15,to:.62},y:t.y-46,alpha:0,duration:960,ease:"Quad.Out",onComplete:()=>t.destroy()});
     }else if(p.fx==="rune-slab"){
       /* 撐爆的石板：劇烈震動＋冒煙＋字一路變大撐出 */
-      playSfx("land",{hard:true});s.fxSmoke(p.x,y+12,1.1);s.fxBurst(p.x,y,{n:12,speed:[50,180],grav:420,colors:[0x9aa0b4,0x6b7186,0xff9ca8],blend:"NORMAL",ttl:[340,700],scale:1.1});
+      playSfx("hit",{crash:true});s.fxSmoke(p.x,y+12,1.1);s.fxBurst(p.x,y,{n:12,speed:[50,180],grav:420,colors:[0x9aa0b4,0x6b7186,0xff9ca8],blend:"NORMAL",ttl:[340,700],scale:1.1});
       s.tweens.add({targets:p.im,x:{from:p.x-5,to:p.x+5},duration:55,yoyo:true,repeat:5,onComplete:()=>p.im.setX(p.x)});
       const t=s.add.text(p.x,y-10,"撐爆了！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ff9ca8",stroke:"#2e050b",strokeThickness:5}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:t,scale:{from:.65,to:1.55},y:t.y-48,alpha:0,duration:950,ease:"Quad.Out",onComplete:()=>t.destroy()});
     }else if(p.fx==="rune-rubbing"){
       /* 兩種符文的拓本：兩組開收符文依序亮起 */
       const kx=p.im.scaleX,ky=p.im.scaleY;
-      playSfx("reveal");s.fxRing(p.x,y,0xbfe2ff,1.2);
+      playCue("prop-spark",0.92);s.fxRing(p.x,y,0xbfe2ff,1.2);
       s.tweens.add({targets:p.im,scaleX:{from:kx*.94,to:kx*1.06},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(kx,ky)});
       [["【大】…【／大】",0xffe694],["【段】…【／段】",0xbfe2ff]].forEach(([txt,c],i)=>this.later(i*280,()=>{
         const t=s.add.text(p.x,y-10-i*26,txt,{fontFamily:FLOAT_FONT,fontSize:"21px",fontStyle:"bold",color:"#"+c.toString(16).padStart(6,"0"),stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
         s.tweens.add({targets:t,y:t.y-52,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
       }));
     }else{
-      playSfx("reveal");s.fxRing(p.x,y,0xffdf6b,1.1);
+      playCue("prop-spark");s.fxRing(p.x,y,0xffdf6b,1.1);
       s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
     }
   }
@@ -908,7 +908,7 @@ class QuestRoom{
     const r=this.data;
     if(questLeft(r)){QuestUi.say("statue",r.talk.early,()=>this.tip(),r);return}
     if(this.q.pass){this.ready();return}
-    this.lookBoss(true);this.wake();playSfx("reveal");
+    this.lookBoss(true);this.wake();playCue("foe-roar",1.12);
     QuestUi.say("statue",r.talk.ask,()=>this.ask(),r);
   }
   lookBoss(on=true){
@@ -932,25 +932,25 @@ class QuestRoom{
     const r=this.data;if(!qdef?.brazierFeed||!this.bowls.length||!Array.isArray(picks))return;
     const cols=r.scene?.braziers?.burstColors||[[0xfff0b8,0xffb24a,0xff7a2a],[0xd6efff,0x7fc4ff,0x4b86ff]];
     const now=[picks.filter(p=>p===0).length,picks.filter(p=>p===1).length];
-    now.forEach((n,i)=>{if(n>this.fires[i]){const x=r.braziers[i];playSfx("dash");this.s.fxBurst(x,r.brazierY-10,{n:12,dir:-Math.PI/2,spread:1.4,speed:[60,240],grav:-80,colors:cols[i],ttl:[300,620]})}});
+    now.forEach((n,i)=>{if(n>this.fires[i]){const x=r.braziers[i];playCue("prop-spark");this.s.fxBurst(x,r.brazierY-10,{n:12,dir:-Math.PI/2,spread:1.4,speed:[60,240],grav:-80,colors:cols[i],ttl:[300,620]})}});
     this.fires=now;
   }
   advancePage(){
     const pages=questPages(this.data);
-    if(this.page+1<pages.length){this.page++;playSfx("reveal");this.ask();return}
+    if(this.page+1<pages.length){this.page++;playCue("quiz-ok");this.ask();return}
     this.page=0;this.passed();
   }
   judge(res,qdef){
     const s=this.s,r=this.data;
     if(res.ok){
       if(res.resultBody){
-        playSfx("reveal");
+        playCue("quiz-ok");
         QuestUi.card(res.resultTitle||"完全正確！",res.resultBody,[[this.page+1<questPages(r).length?"下一題":"繼續",()=>this.advancePage()]]);
         return;
       }
       this.advancePage();return;
     }
-    this.fails++;this.fires=[0,0];playSfx("hurt");
+    this.fails++;this.fires=[0,0];playCue("quiz-wrong");
     for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
     const hint=this.fails>=(qdef?.hintAt??2);
     QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
@@ -958,7 +958,7 @@ class QuestRoom{
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
-    q.pass=true;this.pageFails=[];this.pageLast=[];save();QuestUi.close();setMsg("");this.busy=true;playSfx("reveal");
+    q.pass=true;this.pageFails=[];this.pageLast=[];save();QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
     const gc=r.scene?.braziers?.glowColors||[0xffb24a,0x7fc4ff];
     (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);
@@ -983,11 +983,11 @@ class QuestRoom{
     s.worldL=r.gate;w.setBounds(r.gate,0,r.width-r.gate,540);
     const cam=s.cameras.main;cam.panEffect.reset();cam.setBounds(r.gate,0,r.width-r.gate,540);cam.startFollow(h,false,.08,.08);
     if(r.candles?.length)this.candle(0);
-    this.perch();this.wake();playSfx("land",{hard:true});s.fxShake(420,.006);
+    this.perch();this.wake();playCue("foe-roar");s.fxShake(420,.006);
     if(r.plinth>0){
       const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
       crack(16);
-      this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
+      this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{crash:true});
         const dir=h.x<r.bossX?1:-1,x=r.bossX+dir*230;
         b.setFlipX(dir<0);b.setDepth(9);
         s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
@@ -1023,7 +1023,7 @@ class QuestRoom{
     const name=this.pick(),B=this.data.boss,move=QUEST_MOVES[name];
     this.lastMove=name;this.since=B.guaranteedMove&&name===B.guaranteedMove?0:this.since+1;
     const dir=move?.pickDir?move.pickDir(this.moveCtx(name),this.boss,this.s.hero):(Math.sign(this.s.hero.x-this.boss.x)||-1);
-    this.act={name,stage:"wind",t:0,dir,x:this.s.hero.x};this.boss.setFlipX(dir>0);playSfx("reveal");
+    this.act={name,stage:"wind",t:0,dir,x:this.s.hero.x};this.boss.setFlipX(dir>0);playCue("foe-warn");
   }
   wall(dir){const B=this.data.boss;return dir>0?B.right:B.left}
   open(name){
@@ -1043,7 +1043,7 @@ class QuestRoom{
     if(!this.second&&hp<=this.maxhp/2){
       this.second=true;this.shield=true;this.waves=[];this.fx.clear();this.shots.clear();
       this.act={name:"roar",t:0};this.say(r.talk.roar||"守衛動真格了！","#ffd0a0");
-      const s=this.s,b=this.boss;s.fxShake(500,.007);s.fxRing(b.x,b.y,0xff9a4a,2.6);playSfx("land",{hard:true});
+      const s=this.s,b=this.boss;s.fxShake(500,.007);s.fxRing(b.x,b.y,0xff9a4a,2.6);playCue("foe-roar",0.92);
       if(r.candles?.[1]!==undefined){this.candle(1);s.fxPillar(r.candles[1],.8)}
       if(this.q.lose>=3)this.throwHeart();
     }
@@ -1095,7 +1095,7 @@ class QuestRoom{
   }
   won(){
     const s=this.s,r=this.data,b=this.boss,x=b.x;
-    this.phase="won";this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.warn.setVisible(false);
+    this.phase="won";musicSting("win");this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.warn.setVisible(false);
     b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
     S.quest[r.id]={...this.q,pass:false,lose:0};
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
@@ -1103,11 +1103,11 @@ class QuestRoom{
     if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:"boss",force:true,min:2,legend:.35});
       if(g){const drop=gainLoot(S.loot,g);s.spawnDrop(drop,x,b.y);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     save();refreshChar();updateSkillUI();
-    s.fxHitstop(120);s.fxDissolve(x,b.y,true);s.fxPillar(x,1.9);s.fxShake(420,.009);
+    s.fxHitstop(120);playCue("boss-heavy");s.fxDissolve(x,b.y,true);s.fxPillar(x,1.9);s.fxShake(420,.009);
     s.tweens.add({targets:b,angle:b.flipX?-16:16,y:this.floorY+34,scaleY:this.k*.82,duration:900,ease:"Quad.In"});
     for(const i of [0,1,2,3])this.later(180+i*200,()=>s.fxBurst(x+Phaser.Math.Between(-60,60),b.y+Phaser.Math.Between(-50,50),{n:14,speed:[70,330],grav:620,colors:[0x9aa0b4,0x6b7186,0xffd98a],blend:"NORMAL",ttl:[380,860],scale:1.4}));
     s.tweens.add({targets:b,alpha:0,delay:900,duration:500});
-    this.later(1000,()=>{playSfx("reveal");if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2)});
+    this.later(1000,()=>{playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2)});
     this.later(1900,()=>{this.unlock();this.result(first,list,got)});
   }
   result(first,list,got){

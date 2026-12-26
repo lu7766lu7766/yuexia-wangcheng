@@ -168,7 +168,7 @@ Object.assign(QUEST_MOVES,{
       b.setFlipX(a.dir>0).setAngle(a.dir*6).clearTint();
       ctx.say("飛信來了！跳過");
       if(a.sent<C.count&&a.t>=a.nextAt){
-        a.sent++;a.nextAt+=gap;playSfx("dash");
+        a.sent++;a.nextAt+=gap;playCue("foe-paper");
         ctx.spawnWave({move:"letters",x:b.x+a.dir*44,d:a.dir,v:C.speed,high:C.high,dmg:C.dmg});
       }
       if(a.sent>=C.count&&a.t>=(C.count-1)*gap+260)ctx.open("letters");
@@ -206,7 +206,7 @@ Object.assign(QUEST_MOVES,{
         g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(x,GROUND_Y+3,C.half*2*(1.45-.45*p),24*(1.45-.45*p));
       }
       ctx.say("信雨！站到空隙");
-      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
+      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.9)}
     },
     act(ctx,a,_time){
       const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.front,p=Math.min(1,a.t/C.fall),q=p*p;
@@ -297,7 +297,7 @@ Object.assign(QUEST_MOVES,{
         g.fillStyle(0xff2d45,.34+.3*p).fillEllipse(x,GROUND_Y+3,C.half*2,22);
       }
       ctx.say("墨柱！站到空隙");
-      if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playSfx("land",{hard:true})}
+      if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-ink")}
     },
     act(ctx,a,_time){
       const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.front;
@@ -338,7 +338,7 @@ Object.assign(QUEST_MOVES,{
       for(let x=b.x+a.dir*80;(endX-30*a.dir-x)*a.dir>0;x+=a.dir*105)g.fillTriangle(x-a.dir*10,GROUND_Y-30,x-a.dir*10,GROUND_Y-10,x+a.dir*12,GROUND_Y-20);
       g.lineStyle(3,0xffffff,.6+.4*p).strokeCircle(endX,GROUND_Y-22,16);
       ctx.say("迴旋書頁！記得跳兩次");
-      if(a.t>=w){a.stage="act";a.t=0;a.endX=endX;ctx.hideWarn();playSfx("dash");
+      if(a.t>=w){a.stage="act";a.t=0;a.endX=endX;ctx.hideWarn();playCue("foe-paper");
         ctx.spawnWave({move:"pageBoomerang",x0:b.x,x:b.x+a.dir*24,endX,d:a.dir,v:C.speed,pauseMs:C.pauseMs,high:C.high,dmg:C.dmg,phase:"out",pauseT:0,hitOut:false,hitBack:false})}
     },
     act(ctx,a,_time,dt){
@@ -354,10 +354,10 @@ Object.assign(QUEST_MOVES,{
       if(w.phase==="out"){
         w.x+=w.d*w.v*dt/1000;
         if(!w.hitOut&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitOut=true;ctx.hurt(w.dmg,w.x-w.d*20)}
-        if((w.x-w.endX)*w.d>=0){w.x=w.endX;w.phase="pause";w.pauseT=0;playSfx("reveal")}
+        if((w.x-w.endX)*w.d>=0){w.x=w.endX;w.phase="pause";w.pauseT=0;playCue("foe-warn",1.15)}
       }else if(w.phase==="pause"){
         w.pauseT+=dt;
-        if(w.pauseT>=w.pauseMs){w.phase="back";w.d=-w.d;playSfx("dash")}
+        if(w.pauseT>=w.pauseMs){w.phase="back";w.d=-w.d;playCue("foe-paper",1.1)}
       }else{
         w.x+=w.d*w.v*dt/1000;
         if(!w.hitBack&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitBack=true;ctx.hurt(w.dmg,w.x-w.d*20)}
@@ -384,7 +384,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xffd0d6,.9);
       for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
       ctx.say("翻頁衝！跳起來或上平台");
-      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
+      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.85)}
     },
     act(ctx,a,time,dt){
       const C=ctx.cfg,s=ctx.scene,b=ctx.boss,h=ctx.hero,wall=ctx.wall(a.dir);
@@ -450,7 +450,7 @@ Object.assign(QUEST_MOVES,{
       questSeal(g,a.x,sy,D.half,1);
       if(dropP>=1&&!a.slammed){
         a.slammed=true;
-        s.fxDust(a.x,GROUND_Y+2,2.1,1);s.fxRing(a.x,GROUND_Y-10,0xff6b81,2.2);s.fxShake(210,.008);playSfx("land",{hard:true});
+        s.fxDust(a.x,GROUND_Y+2,2.1,1);s.fxRing(a.x,GROUND_Y-10,0xff6b81,2.2);s.fxShake(210,.008);playCue("prop-stamp",0.72);playSfx("land",{hard:true});
         s.fxBurst(a.x,GROUND_Y-8,{n:14,dir:-Math.PI/2,spread:2.5,speed:[80,320],grav:700,colors:[0xd9b14a,0x7d3a24,0xff6b81],blend:"NORMAL",ttl:[260,600],scale:1.2});
         if(!a.hit&&Math.abs(h.x-a.x)<D.half&&h.body.bottom>GROUND_Y-230){a.hit=true;ctx.hurt(D.dmg,a.x)}
       }
@@ -475,13 +475,13 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.2+.22*p).fillRect(x0,GROUND_Y-D.lowH,len,D.lowH+4);
       g.lineStyle(2,0xffd0d6,.6+.3*p).strokeRect(x0,D.highY-16,len,32);
       ctx.say("飛骨！先站地再跳");
-      if(a.t>=w){a.stage="act";a.t=0;a.sent=0;ctx.hideWarn();playSfx("dash");
+      if(a.t>=w){a.stage="act";a.t=0;a.sent=0;ctx.hideWarn();playCue("foe-blade",1.2);
         ctx.spawnWave({move:"boneThrow",x:b.x+dir*30,y:D.highY,d:dir,v:ctx.v(D.speed),rot:0,kind:"high"});a.sent=1}
     },
     act(ctx,a){
       const D=ctx.cfg,b=ctx.boss;
       if(a.sent<2&&a.t>=D.gap){
-        a.sent=2;playSfx("dash");
+        a.sent=2;playCue("foe-blade",1.1);
         ctx.spawnWave({move:"boneThrow",x:b.x+a.dir*30,y:GROUND_Y-D.lowH/2,d:a.dir,v:ctx.v(D.speed),rot:0,kind:"low"});
       }
       if(a.sent>=2&&a.t>=D.gap+260&&ctx.isCurrent(a))ctx.open("boneThrow");
@@ -547,7 +547,7 @@ Object.assign(QUEST_MOVES,{
         g.lineStyle(3,0xffd0d6,.6+.4*p).strokeRect(rx,GROUND_Y-C.high,C.reach,C.high+4);
         ctx.say("橫掃！跳起或退開");
         if(a.t>=C.raise){
-          a.sub="slash";a.t=0;a.hit=false;ctx.hideWarn();playSfx("dash");s.fxShake(180,.007);
+          a.sub="slash";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-blade",0.9);s.fxShake(180,.007);
           const rel=(h.x-b.x)*a.dir;
           if(!a.hit&&rel>-24&&rel<=C.reach&&h.body.bottom>GROUND_Y-C.high){a.hit=true;ctx.hurt(C.dmg,b.x)}
         }
@@ -579,7 +579,7 @@ Object.assign(QUEST_MOVES,{
     act(ctx,a){
       const D=ctx.cfg,h=ctx.hero,r=ctx.room;
       while(a.sent<D.count&&a.t>=a.sent*D.stagger){
-        a.sent++;playSfx("reveal");
+        a.sent++;playCue("foe-warn",1.2);
         ctx.spawnWave({move:"quillRain",x:Phaser.Math.Clamp(h.x,r.gate+60,r.width-60),t:0,warn:D.warn,hold:D.hold,half:D.half,hit:false,slammed:false});
       }
       if(a.sent>=D.count&&a.t>=(D.count-1)*D.stagger+D.warn+160&&ctx.isCurrent(a))ctx.open("quillRain");
@@ -609,7 +609,7 @@ Object.assign(QUEST_MOVES,{
       q.fillStyle(0xc8d2f0,.85).fillTriangle(w.x,tipY-138,w.x+20,tipY-182,w.x-2,tipY-168);
       if(p>=1&&!w.slammed){
         w.slammed=true;
-        s.fxDust(w.x,GROUND_Y+2,1.2,.6);s.fxRing(w.x,GROUND_Y-8,0x8ea6ff,1.2);playSfx("land");
+        s.fxDust(w.x,GROUND_Y+2,1.2,.6);s.fxRing(w.x,GROUND_Y-8,0x8ea6ff,1.2);playCue("foe-blade",1.3);
         if(!w.hit&&Math.abs(h.x-w.x)<w.half&&h.body.bottom>150){w.hit=true;ctx.hurt(D.dmg,w.x)}
       }
       return w.t<w.warn+110+w.hold;
@@ -626,14 +626,14 @@ Object.assign(QUEST_MOVES,{
       for(let x=b.x+dir*80;(end-20*dir-x)*dir>0;x+=dir*90)g.fillTriangle(x-dir*10,GROUND_Y-44,x-dir*10,GROUND_Y-16,x+dir*14,GROUND_Y-30);
       ctx.say("大字墨浪！跳起或上平台");
       if(a.t>=w){
-        a.stage="act";a.t=0;a.sent=1;ctx.hideWarn();playSfx("dash");
+        a.stage="act";a.t=0;a.sent=1;ctx.hideWarn();playCue("foe-ink");
         ctx.spawnWave({move:"inkWave",x:b.x+dir*40,d:dir,v:D.speed,hit:false});
       }
     },
     act(ctx,a){
       const D=ctx.cfg,b=ctx.boss,total=ctx.v(D.count);
       if(a.sent<total&&a.t>=a.sent*D.reGap){
-        a.sent++;playSfx("dash");
+        a.sent++;playCue("foe-ink",1.1);
         ctx.spawnWave({move:"inkWave",x:b.x+a.dir*40,d:a.dir,v:D.speed,hit:false});
       }
       if(a.sent>=total&&a.t>=(total-1)*D.reGap+260&&ctx.isCurrent(a))ctx.open("inkWave");
