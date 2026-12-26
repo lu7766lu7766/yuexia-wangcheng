@@ -179,6 +179,7 @@ test('手機在出題畫面按「先離開」，左上血條要回來', { timeou
   const hud = () => page.evaluate(() => getComputedStyle($('domHud')).visibility);
   await lookAll(page); await ask(page); await page.waitForFunction(() => QuestUi.mode === 'quiz');
   assert.equal(await hud(), 'hidden', '出題時血條讓開');
+  await page.waitForFunction(() => performance.now() > QuestUi.lock);
   await page.locator('#questUi button', { hasText: '先離開' }).click();
   await page.waitForFunction(() => !QuestUi.open); assert.equal(await hud(), 'visible');
 });
