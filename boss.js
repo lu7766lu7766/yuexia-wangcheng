@@ -156,8 +156,8 @@ class BossFight{
   /* 舊圖靠傾斜、壓扁裝動作；新圖有真姿勢，保持直立。 */
   tilt(deg){this.boss.setAngle(this.art?0:deg)}
   get answering(){return this.phase==="brief"||this.phase==="answer"||this.phase==="followup"||this.phase==="wrong"}
-  /* 破盾演出到答題結束：職技、魔法、變身一律不收 */
-  get locked(){return this.phase==="shatter"||this.answering}
+  /* 破盾演出到答題結束、答對後的重創與封印演出：職技、魔法、變身一律不收 */
+  get locked(){return this.phase==="shatter"||this.phase==="heavy"||this.answering}
   letters(){return this.s.letters.getChildren().filter(l=>l.active)}
 
   /* ---------- 場地 ---------- */
@@ -780,6 +780,7 @@ class BossFight{
     this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
     const leveled=gainHeroXp(HERO_LEVEL.boss);
     this.reward+=(this.reward?"\n":"")+this.giveLoot()+(leveled?"升到 Lv "+leveled+"！":"");
+    flushAuto(); /* 獎勵馬上寫進自動存檔 */
     this.lightBoard();
     b.anims.timeScale=1;b.clearTint();this.pose("kneel",true);
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);

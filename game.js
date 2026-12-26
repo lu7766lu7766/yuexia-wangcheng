@@ -3467,9 +3467,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena)this.buildBossZone();else if(field)this.buildQuestZone(qroom);else{this.buildDemoZone();this.buildBalconies()}
 
     /* 主角 */
-    this.levelSceneInit();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=this.maxhp; this.kills = 0; this.hearts = 0;
+    this.levelSceneInit();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=Number.isFinite(this.cfg.hp)?Phaser.Math.Clamp(this.cfg.hp,1,this.maxhp):this.maxhp; /* v80 進出歇腳間帶著原本的血魔 */ this.kills = 0; this.hearts = 0;
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
-    this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
+    this.mana=Number.isFinite(this.cfg.mana)?Phaser.Math.Clamp(this.cfg.mana,0,100):100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;this.heroPath=[];
@@ -3578,7 +3578,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 燭台（打破掉愛心） */
     this.candles = [];
-    (field?[]:[320,900,1450,1950,2450,2950,3880]).forEach(cx=>this.addCandle(cx));
+    (field?[]:[320,900,1450,1950,2450,3040,3880]).forEach(cx=>this.addCandle(cx));
     this.heartsGroup = this.physics.add.group();
     this.physics.add.collider(this.heartsGroup, this.grounds);
     this.physics.add.overlap(this.hero, this.heartsGroup, (hero, heart) => {
@@ -3827,7 +3827,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   spawnCorridorMobs(){
     const defs=this.mode==="battle"
       ?[[520,"skeleton"],[1100,"grimoire"],[1700,"gargoyle"],[2300,"imp"],[2650,"skeleton"]]
-      :[[950,"skeleton"],[1450,"grimoire"],[1950,"imp"],[2450,"gargoyle"],[2900,"skeleton"]];
+      :[[950,"skeleton"],[1450,"grimoire"],[1950,"imp"],[2450,"gargoyle"],[2800,"skeleton"]];
     /* v66 菁英怪：長廊最多一隻、機率隨等級提高；獎勵戰固定一隻，12 級起兩隻 */
     const lv=heroLv(),count=lv<ELITE_FROM?0:this.mode==="battle"?(lv>=12?2:1):performance.now()>=eliteAgainAt&&Math.random()<eliteChance(lv)*2?1:0;
     if(count&&this.mode==="explore")eliteAgainAt=performance.now()+LOOT.respawn;
@@ -3967,7 +3967,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!d||this.dead||this.flying||this.cast||this.dash?.hold)return null;
     if(this.quest)return this.quest.fresh(d)?"new":"seen";
     if(d.id!=="rest"&&!roomUnlock(d.id).open)return "shut";
-    if(d.id==="rest")return this.hp<this.maxhp||S.jobPass?"new":"seen"; /* 受傷了、或有轉職機會才用醒目的 */
+    if(d.id==="rest")return this.hp<this.maxhp||canSwapJob()?"new":"seen"; /* 受傷了、或有轉職機會才用醒目的 */
     return (d.id==="boss"?hasSeal():S.lit.includes(d.id))?"seen":"new";
   }
   buildHeroMark(){
@@ -4002,7 +4002,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
-    if(this.quest){const p=this.quest.near();if(p)this.quest.use(p);return}
+    if(this.dash?.hold)return; /* 格擋、聚氣中不觸發，跟頭上符號一致 */
+    if(this.quest){const p=this.flying?null:this.quest.near();if(p)this.quest.use(p);return}
     const door=this.doorInRange();
     if(!door){setMsg("附近沒有門，沿長廊走到房間門口即可進入。");return}
     if(this.flying){setMsg("變回人形才能進門");return}
@@ -5462,7 +5463,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.endHold();
     }
     if(this.cast&&this.quakeFreeze&&!this.ended&&!this.dead){this.atkBufferUntil=this.cast.end+160;this.bufferedAttackFace=direction;return} /* 地裂停格中按攻擊：收招後接上（鍵盤直接進這裡） */
-    if(this.quest?.locked)return;
+    if(this.quest?.locked||this.bossFight?.phase==="heavy")return;
     if(this.bossFight?.answering&&!this.ended){this.bossFight.answerAttack(direction);return}
     if (this.ended || this.dead || this.dash || this.cast || this.time.now<this.hurtUntil || !this.hero) return;
     const now=this.time.now,w=this.weapon();
@@ -7332,7 +7333,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(this.gear.dodge&&Math.random()<this.gear.dodge){
       this.invulnUntil=now+700;this.gearText("呱！","#ffe27a",160);this.fxDust(this.hero.x,this.hero.body.bottom+2,1.2,.7);playSfx("dash");return}
-    if(this.gear.thorn)this.thornBack();
+    if(this.gear.thorn){this.thornBack();if(this.ended||this.quest?.phase==="won"||this.bossFight?.locked)return} /* 反傷剛好打贏或破盾：算玩家贏，這一下不再扣血 */
     dmg=Math.max(1,Math.round(dmg*this.gear.taken*(this.arm.fx==="meteor"&&this.dash?.hold==="charge"?.7:1)));
     if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
@@ -7380,6 +7381,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (this.hp <= 0) this.die();
   }
   die() {
+    if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
@@ -7501,10 +7503,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v23 無變身到期：只耗魔（見下方魔力結算） */
 
     const st = this.cfg.stats;
-    const axis=this.moveAxis();
+    const rooted=!!this.quest?.rooted,axis=rooted?0:this.moveAxis(); /* 在月光泉補血時站定 */
     const left = axis<-.05, right = axis>.05;
-    const jump = KeyInput.isDown("jump") || BattleInput.jump;
-    const jumpTapped=this.kbJumpTap||BattleInput.jumpTap; /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
+    const jump = !rooted&&(KeyInput.isDown("jump") || BattleInput.jump);
+    const jumpTapped=!rooted&&(this.kbJumpTap||BattleInput.jumpTap); /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
     this.kbJumpTap=false;BattleInput.jumpTap=false;
     /* 攻擊改邊緣觸發：連段要一下一下按，取消窗排隊才有意義（鍵盤 Z/J 本來就是 keydown） */
     const atkPressed=(BattleInput.attack&&!this.prevAttackInput)||BattleInput.attackTap;

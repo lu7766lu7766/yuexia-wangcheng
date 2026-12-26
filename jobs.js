@@ -38,7 +38,7 @@ function swapJob(){
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
  const resting=battleScene?.quest?.id==="rest",at=resting?Math.round(battleScene.hero.x):0;
  if(typeof activeQuestId!=="undefined")activeQuestId=null;
- S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;S.jobPass=false;
+ S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;if(!Teacher.is())S.jobPass=false;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}
  save();playCue("gear-equip");
  if(resting){applySkillIcons(S.job);refreshChar();AudioSfx.prepare(S.job);enterRest(at)}else enterExplore(true)} /* 在歇腳間轉職：留在泉水旁 */

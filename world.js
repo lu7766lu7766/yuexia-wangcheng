@@ -4,7 +4,7 @@
    歇腳間：長廊上的小房間，對著月光泉按「上」→ 月光灌下、血魔慢慢補滿 → 自動存檔，再選要另存紀錄格或轉職。 */
 const BOSS_FALL={tremble:1700,burn:1500,sink:950,wait:3000,step:420,rest:900};
 const ROOM_HP=4; /* 每點亮一間房，生命上限固定加這麼多（算完職業、裝備、等級之後才加） */
-function roomHpBonus(){return ROOM_HP*(S.lit||[]).filter(id=>id.startsWith("pro-")).length}
+function roomHpBonus(){return ROOM_HP*validLit(S.lit||[]).length}
 const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,font:585,art:"assets/hd80/"};
 const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp"};
 
@@ -55,10 +55,10 @@ const WORLD_SCENE={
       const fw=b.frame.realWidth,fh=b.frame.realHeight,line=s.add.graphics().setDepth(b.depth+.3).setBlendMode(add),top=b.y-h*b.originY;
       s.tweens.addCounter({from:0,to:1,duration:BOSS_FALL.burn,ease:"Sine.easeIn",onUpdate:tw=>{
         const p=tw.getValue(),y=top+h*(1-p),hw=w*.55*(1-.45*p);
-        b.setCrop(0,0,fw,fh*(1-p));
+        b.setCrop(0,0,fw,fh*(1-p));s.bossShadow.setAlpha(.45*(1-p));
         line.clear().fillStyle(0xff7a2a,.4).fillEllipse(x0,y,hw*2.3,26).fillStyle(0xffd98a,.75).fillEllipse(x0,y,hw*1.6,9);
         if(!calm||Math.random()<.3)s.fxBurst(x0+rnd(-hw,hw),y,{n:3,dir:-Math.PI/2,spread:.9,speed:[50,210],grav:-170,colors:[0xffb24a,0xff7a2a,0xfff0b8,0x8a7a86],ttl:[520,1250],scale:1.1,shrink:.5});
-      },onComplete:()=>{b.setVisible(false).setCrop();b.clearTint();line.destroy()}});
+      },onComplete:()=>{b.setVisible(false).setCrop();s.bossShadow.setVisible(false);b.clearTint();line.destroy()}});
       playCue("foe-roar",.6);at(BOSS_FALL.burn*.72,soul);
     }
     /* 三、光球落下，等玩家來接；太久沒來就自己飛過去 */
@@ -103,10 +103,11 @@ if(BattleScene)Object.assign(BattleScene.prototype,WORLD_SCENE);
 function enterRest(startX){
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+  const s=battleScene,keep=s?.mode==="explore"&&s.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
   activeQuestId=null;save();resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
-  phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...(startX?{startX}:{})});
+  phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{})});
   requestAnimationFrame(()=>refreshScale());
 }
 /* 跟 QuestRoom 用同一組介面，場景不必分辨是哪一種房間 */
@@ -124,19 +125,20 @@ class RestRoom{
     else{const g=s.add.graphics().setDepth(6.6);g.fillStyle(0x3b4060,1).fillRect(x-90,GROUND_Y-60,180,64).fillStyle(0x8fd0ff,1).fillEllipse(x,GROUND_Y-60,160,26)}
     this.halo=glow(x,GROUND_Y-REST_FONT_H*.62,0x9fd0ff,5,6.5);this.beam=glow(x,GROUND_Y-230,0xbfe0ff,1,6.3).setScale(3.4,9);
     this.name=this.plate(x,GROUND_Y-REST_FONT_H-24,"月光泉");this.name.setData("y0",this.name.y);
-    s.events.once("shutdown",()=>QuestUi.close());
+    s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});
     this.tip();
   }
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   get fighting(){return false}
   get locked(){return QuestUi.open||this.busy}
+  get rooted(){return this.busy}
   near(){
     const h=this.s.hero;if(this.locked||this.s.dead||!h)return null;
     if(Math.abs(h.x-REST_ROOM.font)<=130)return {id:"font",x:REST_ROOM.font};
     return Math.abs(h.x-REST_ROOM.exit)<=78?{id:"exit",x:REST_ROOM.exit}:null;
   }
   fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
-  use(p){if(p.id==="exit")leaveQuest();else this.drink()}
+  use(p){if(p.id==="exit")leaveQuest({hp:this.s.hp,mana:this.s.mana});else this.drink()}
   look(){}
   struck(){}
   onDown(){}
@@ -148,6 +150,7 @@ class RestRoom{
     const s=this.s,calm=s.fxReduced,x=REST_ROOM.font,hp0=s.hp,mp0=s.mana,mpMax=s.maxMana||100;
     if(this.busy)return;
     if(s.form!=="人")s.revertForm("toggle");
+    s.clearClassActions();s.clearAttacks();s.comboStage=-1;s.comboQueued=false;s.atkBufferUntil=0;s.jumpBufferUntil=0;s.atkPoseUntil=0;s.restoreHeroIdle();
     this.busy=true;s.hero.setVelocityX(0);s.face=s.hero.x>x?-1:1;
     const full=hp0>=s.maxhp&&mp0>=mpMax,ms=full?900:1700,add=Phaser.BlendModes.ADD;
     playCue("prop-bell",.8);playCue("charge",.8);

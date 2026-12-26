@@ -31,11 +31,17 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.deepEqual(await page.evaluate(() => battleScene.doorSprites.filter(d => d.id === 'rest').map(d => d.label.text)), ['歇腳間', '歇腳間']);
   await goto(page, 430); await mark(page, 'seen');
   await page.evaluate(() => { battleScene.hp = 50; }); await mark(page, 'new'); /* 受傷了才提醒該休息 */
+  await page.evaluate(() => { battleScene.hp = 30; battleScene.mana = 5; });
   await enterRoom(page, 2925); assert.equal(await page.evaluate(() => S.posX), 2925);
-  await page.evaluate(() => { const s = battleScene; s.hp = 30; s.mana = 5; S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
+  assert.equal(await page.evaluate(() => battleScene.hp), 30, '走進來不會自己補滿'); assert.ok(await page.evaluate(() => battleScene.mana) < 40);
+  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
+  assert.equal(await page.evaluate(() => battleScene.hp), 30, '沒喝泉水就離開也不會補'); await enterRoom(page, 2925);
+  await page.evaluate(() => { S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
   await goto(page, 540); await mark(page, 'new'); await page.keyboard.press('ArrowUp');
   const mid = await page.waitForFunction(() => { const s = battleScene; return s.quest.busy && s.hp > 45 && s.hp < s.maxhp - 20 && [s.hp, s.mana]; }); /* 是慢慢滿，不是一下跳滿 */
   assert.ok((await mid.jsonValue())[0] > 45);
+  const x0 = await page.evaluate(() => battleScene.hero.x); await page.keyboard.down('ArrowRight'); await page.keyboard.press('Space'); await page.waitForTimeout(350); await page.keyboard.up('ArrowRight');
+  assert.deepEqual(await page.evaluate(x => [Math.abs(battleScene.hero.x - x) < 6, battleScene.hero.body.blocked.down], x0), [true, true], '補血時站定');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
   const r = await page.evaluate(() => ({ hp: battleScene.hp === battleScene.maxhp, mp: battleScene.mana, auto: JSON.parse(localStorage.getItem('wangcheng-auto') || 'null')?.data?.classes?.['112']?.moonShards, btn: [...document.querySelectorAll('#questUi button')].map(b => b.textContent), text: $('questUi').innerText }));
   assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /打贏任何一位守衛/);
@@ -88,4 +94,24 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`手機 ${w}×${h}：歇腳�
   assert.ok(tip < 1.6, '提示折行 ' + tip);
   await goto(page, 585); await mark(page, 'new'); await page.evaluate(() => tryEnterDoor()); await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#questUi button')].filter(b => { const r = b.getBoundingClientRect(); return r.height < 43.5 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; }).map(b => b.textContent)), []);
+});
+
+test('反傷剛好打倒守衛：算打贏，主角不會同時倒下；演完照樣結算', { timeout: 120000 }, async t => {
+  const page = await open(t); await guard(page, 'pro-01');
+  const r = await page.evaluate(async () => {
+    const s = battleScene, q = s.quest, b = s.boss, wait = ms => new Promise(r => setTimeout(r, ms));
+    q.clearAct?.(); q.hp = 1; s.hp = 3; s.invulnUntil = 0; s.gear = { ...s.gear, thorn: 500, dodge: 0, revive: 0 };
+    b.setPosition(700, s.hero.y); b.body.enable = true; b.body.reset(700, s.hero.y); s.hero.body.reset(640, s.hero.y);
+    s.hurtHero(50, 700); const out = { phase: q.phase, dead: !!s.dead, hp: s.hp }; q.won(); /* 重複呼叫不會再演一次 */
+    for (let i = 0; i < 300 && !QuestUi.open; i++) await wait(50);
+    return { ...out, end: q.phase, title: $('questUi').innerText, hp2: s.hp === s.maxhp };
+  });
+  assert.deepEqual([r.phase, r.dead, r.hp, r.end, r.hp2], ['won', false, 3, 'won', true]); assert.match(r.title, /歇腳間可以轉職/);
+});
+
+test('月光泉卡片按 Esc 直接關閉，不會疊出選單；補血時先收掉格擋', { timeout: 90000 }, async t => {
+  const page = await open(t); await enterRoom(page); await goto(page, 540); await mark(page, 'seen');
+  await page.evaluate(() => { battleScene.quest.drink(); }); assert.equal(await page.evaluate(() => !battleScene.dash && !battleScene.cast && battleScene.quest.rooted), true);
+  await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 }); await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(() => [QuestUi.open, $('pausePanel').classList.contains('hidden')]), [false, true]);
 });

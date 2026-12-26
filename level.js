@@ -61,6 +61,9 @@ const LEVEL_SCENE={
     if(!this.hero?.active||this.ended)return;
     const lv=heroLv(),old=this.maxhp;
     this.capTold=false;this.lvMul=levelMul(lv);this.maxhp=heroMaxHp(this.gear);
+    const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
+    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
+    if(this.levelQuiet)return; /* 打贏守衛：升級併進接光球那一刻一起演 */
     if(!this.dead){this.hp=this.maxhp;this.mana=100}
     this.drawHud();
     const x=this.hero.x,gold=lv>=HERO_LEVEL.max;
@@ -69,8 +72,6 @@ const LEVEL_SCENE={
     this.floatText(x,this.hero.y-178,"升級！Lv "+lv,"#ffe694",34);
     this.floatText(x,this.hero.y-140,"生命 +"+(this.maxhp-old)+"・攻擊 +"+Math.round((levelMul(lv)-levelMul(before))*100)+"%","#fff4d6",19,false,"rgba(10,12,28,.86)");
     setTimeout(()=>playCue("level-up"),300); /* 讓最後一擊與重擊先響完 */
-    const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
-    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
   },
   /* 擊倒小怪：經驗與等級帶來的回復 */
   killReward(m){

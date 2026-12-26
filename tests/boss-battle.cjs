@@ -2463,7 +2463,7 @@ const geometry = page => page.evaluate(() => {
 const film = (page, begin, done) => page.evaluate(([begin, done]) => {
   const f = T.f, b = battleScene.boss, shots = [];
   eval(begin);
-  for (let i = 0; i < 600 && !eval(done); i++) {
+  for (let i = 0; i < 900 && !eval(done); i++) {
     T.step();
     b.body.updateFromGameObject();
     shots.push({ key: b.texture.key, frame: +b.frame.name, letters: f.letters().length, flip: b.flipX, stage: f.attack?.stage || f.phase,
@@ -2523,7 +2523,7 @@ test('信使四姿勢：出手格對齊信件、衝鋒四格、跪地停末格�
   assert.equal(kneel.at(-1).stage, 'brief');
   check(kneel, '破盾');
   /* 重創從後仰重演一次，最後停在低頭 */
-  const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "shots.length >= 200");
+  const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "f.phase === 'done'"); /* 光球落下、接住之後才算結束 */
   assert.deepEqual(cuts(heavy), ['kneel0', 'kneel1', 'kneel2', 'kneel3'], '重創');
   assert.equal(heavy.at(-1).stage, 'done');
   check(heavy, '重創與封印');

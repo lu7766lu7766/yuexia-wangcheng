@@ -90,7 +90,7 @@ test('844×390：從城門一路走過第一間房，練習中仍能觸控進信
   await p.getByRole('button', {name: '略過練習'}).tap();
   assert.deepEqual(await p.evaluate(() => [
     S.tutorialDone, S.lit, battleScene.mobs.getChildren().filter(m => m.body.enable).map(m => m.getData('home')),
-  ]), [true, ['pro-02'], [950, 1450, 1950, 2450, 2900]]);
+  ]), [true, ['pro-02'], [950, 1450, 1950, 2450, 2800]]);
 });
 
 test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {timeout: 90000}, async t => {
