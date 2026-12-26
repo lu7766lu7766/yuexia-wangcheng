@@ -111,7 +111,7 @@ async function checkBox(page, what, { touch = false, minBtnW = 0, minBtnH = 44, 
   assert.deepEqual(errs, [], what);
 }
 
-test('v73 版本與快取清單一致；正式 QUEST_ROOMS 只含 pro-01；招式庫介面齊全', { timeout: 60000 }, async t => {
+test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-03；招式庫介面齊全', { timeout: 60000 }, async t => {
   const page = await open(t);
   const info = await page.evaluate(() => ({
     ver: GAME_VERSION,
@@ -121,14 +121,16 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 只含 pro-01；招�
     pro01Moves: QUEST_ROOMS['pro-01'].boss.moves.every(m => !!QUEST_MOVES[m] && !!QUEST_ROOMS['pro-01'].boss.moveParams[m]),
     can01: canStartQuest('pro-01'),
     can02: canStartQuest('pro-02'),
+    can03: canStartQuest('pro-03'),
+    can04: canStartQuest('pro-04'),
     canBad: canStartQuest('nope')
   }));
   assert.equal(info.ver, '73');
   assert.equal(info.css, '73');
-  assert.deepEqual(info.rooms, ['pro-01']);
-  assert.deepEqual(info.moves, { dive: true, charge: true, slam: true });
+  assert.ok(info.rooms.includes('pro-01') && info.rooms.includes('pro-02') && info.rooms.includes('pro-03'));
+  assert.equal(info.moves.dive && info.moves.charge && info.moves.slam, true);
   assert.equal(info.pro01Moves, true);
-  assert.deepEqual([info.can01, info.can02, info.canBad], [true, false, false]);
+  assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.canBad], [true, true, true, false, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const s of ['CACHE_PREFIX + "73"', 'quest-rooms.js?v=73', 'quest-foes.js?v=73', 'quest.js?v=73', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=73']) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
@@ -150,12 +152,12 @@ test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不�
     'pro-02': { talk: true, found: ['desk', 'tube'], pass: true, lose: 2 },
     bad: 'oops'
   });
-  assert.deepEqual(kept, {
+  assert.deepEqual(JSON.parse(JSON.stringify(kept)), {
     'pro-01': { talk: true, found: ['clock'], pass: false, lose: 1 },
     'pro-02': { talk: true, found: ['desk', 'tube'], pass: true, lose: 2 }
   });
   const flat = ctx.validQuest({ talk: true, found: ['clock'], pass: false, lose: 3 });
-  assert.deepEqual(flat, { 'pro-01': { talk: true, found: ['clock'], pass: false, lose: 3 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(flat)), { 'pro-01': { talk: true, found: ['clock'], pass: false, lose: 3 } });
 });
 
 test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線索、壞資料與 10 格/CSV/換班不遺失', { timeout: 60000 }, async t => {
@@ -217,8 +219,8 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
 
 test('v73 沒有資料的關卡退回舊教材頁；版本檢查不符也退回教材頁；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => openRoom('pro-02'));
-  assert.equal(await page.locator('#view-room').isVisible(), true, 'pro-02 沒資料退回教材頁');
+  await page.evaluate(() => openRoom('pro-04'));
+  assert.equal(await page.locator('#view-room').isVisible(), true, 'pro-04 沒資料退回教材頁');
   assert.equal(await page.evaluate(() => battleScene?.quest || null), null);
   await page.evaluate(() => { closeTools(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
   assert.equal(await page.locator('#view-room').isVisible(), true, 'CSS 版本不符退回教材頁');

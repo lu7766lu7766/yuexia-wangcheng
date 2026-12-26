@@ -271,7 +271,7 @@ const QUEST_QUIZ={
   /* 選擇題：一頁可放 1～2 小題，各三選一（或 N 選一） */
   pick:{
     deal(quiz,fails=0,last=[]){
-      const items=quiz.items||[],reduce=fails>=(quiz.reduceAt??3);
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
       const total=reduce?(quiz.reducedCount||1):(quiz.count||2);
       const groups=[...new Set(items.map(i=>i.group).filter(Boolean))];
       let picked=[];
@@ -346,7 +346,7 @@ const QUEST_QUIZ={
      previewMode: "live"（即時預覽） | "submit"（送出後才畫） */
   fill:{
     deal(quiz,fails=0,last=[]){
-      const items=quiz.items||[],reduce=fails>=(quiz.reduceAt??3);
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
       const item=bossShuffle(items).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0]||items[0];
       const locked=reduce&&item.rows.length>1?[item.rows.length-1]:[];
       return {id:item.id,item,locked};
@@ -696,7 +696,7 @@ class QuestRoom{
   get floorY(){return GROUND_Y+4-this.data.boss.height/2}
   perch(){
     const b=this.boss,B=this.data.boss;this.s.tweens.killTweensOf(b);
-    const lift=B.onPlinth?this.data.plinth:0;
+    const lift=(B.onPlinth?this.data.plinth:0)+(B.idleFloat||0);
     b.setPosition(this.data.bossX,this.floorY-lift).setScale(this.k).setAngle(0).setFlipX(false).setAlpha(1).setVisible(true).setDepth(7).setVelocity(0,0);
     b.body.enable=false;
     if(this.q.pass||B.idleTint===undefined)b.clearTint();else b.setTint(B.idleTint);
@@ -769,6 +769,53 @@ class QuestRoom{
       s.tweens.add({targets:d,scaleY:{from:k*.72,to:k*1.18},duration:75,yoyo:true,repeat:6,onComplete:()=>d.setScale(k)});
       s.tweens.add({targets:d,x:x+190,y:y0-62,angle:-12,alpha:.2,duration:480,ease:"Quad.Out",yoyo:true,hold:120,
         onYoyo:()=>{s.fxSmoke(d.x,d.y-14,.9);d.setFlipX(true)},onComplete:()=>{d.setPosition(x,y0).setAngle(0).setAlpha(1).setFlipX(false);s.fxDust(x,y0,.6,.4)}});
+    }else if(p.fx==="hall-desk"){
+      /* 寫信台：羽毛筆疾書，寫好的信紙帶金光浮起 */
+      playSfx("hit",{light:true});s.tweens.add({targets:p.im,angle:{from:-2.2,to:2.2},duration:110,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      const pg=s.add.text(p.x,p.base-p.h*.7,"✉",{fontSize:"36px",color:"#fff4d6",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:pg,x:p.x+42,y:pg.y-64,angle:12,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>pg.destroy()});
+      this.later(220,()=>{s.fxSpark(p.x+16,p.base-p.h*.72,1.1,0xffe27a)});
+    }else if(p.fx==="hall-tube"){
+      /* 送信筒：咻——信封從筒口向右噴飛出去 */
+      playSfx("dash");s.fxRing(p.x+14,y,0x9fc4ff,1.1);
+      const env=s.add.text(p.x+6,y-10,"✉",{fontSize:"34px",color:"#d6efff",stroke:"#1c2440",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:env,x:p.x+185,y:y-48,angle:-14,alpha:0,duration:820,ease:"Quad.In",onComplete:()=>env.destroy()});
+      this.later(160,()=>{s.fxBurst(p.x+18,y,{n:10,dir:0,spread:.7,speed:[80,220],grav:0,colors:[0xd6efff,0x7fc4ff,0xffffff],ttl:[300,560]})});
+    }else if(p.fx==="hall-counter"){
+      /* 遠方櫃台：叮！金鈴震出音波，紙頁翻飛 */
+      playSfx("reveal");s.fxRing(p.x,p.base-p.h*.76,0xffdf6b,1.3);
+      const b=s.add.text(p.x,p.base-p.h*.85,"叮！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ffe27a",stroke:"#3d2410",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:b,y:b.y-52,alpha:0,duration:850,ease:"Quad.Out",onComplete:()=>b.destroy()});
+      this.later(240,()=>{s.fxBurst(p.x,p.base-p.h*.62,{n:8,dir:-Math.PI/2,spread:1.5,speed:[60,160],grav:260,colors:[0xfff4d6,0xffe27a],blend:"NORMAL",ttl:[420,760]});s.fxRing(p.x,p.base-p.h*.76,0xffe27a,1.05)});
+    }else if(p.fx==="hall-box"){
+      /* 回信匣：微亮震動，一封新到的回信冒出來 */
+      playSfx("heal");s.tweens.add({targets:p.im,scaleY:{from:p.im.getData("baseScale")*.94,to:p.im.getData("baseScale")*1.04},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(p.im.getData("baseScale"))});
+      const env=s.add.text(p.x,p.base-p.h*.68,"✉",{fontSize:"36px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:env,y:env.y-58,scale:1.18,alpha:0,duration:920,ease:"Back.Out",onComplete:()=>env.destroy()});
+      s.fxSpark(p.x,p.base-p.h*.7,1.2,0xffdf6b);
+    }else if(p.fx==="map-book"){
+      /* 城名名冊：翻頁閃出門牌「17 號」 */
+      playSfx("reveal");s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      const t=s.add.text(p.x,p.base-p.h*.68,"17 號",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:t,y:t.y-56,alpha:0,duration:940,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      s.fxRing(p.x,y,0xffdf6b,1.15);
+    }else if(p.fx==="map-post"){
+      /* 驛馬路標：三個門牌號碼依序亮起 */
+      playSfx("dash");["17","23","31"].forEach((n,i)=>this.later(i*200,()=>{
+        const t=s.add.text(p.x+(i-1)*38,y-14+i*6,n,{fontFamily:FLOAT_FONT,fontSize:"25px",fontStyle:"bold",color:"#bfe2ff",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-42,alpha:0,duration:680,onComplete:()=>t.destroy()});s.fxSpark(p.x+(i-1)*38,y,0.8,0x7fc4ff)}));
+    }else if(p.fx==="map-envelope"){
+      /* 地址信封樣本：城 → 房 → 物 三段依序亮起 */
+      playSfx("reveal");["城","房","物"].forEach((ch,i)=>this.later(i*230,()=>{
+        const t=s.add.text(p.x+(i-1)*42,y-10,ch,{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:i===2?"#9ef5c2":i===1?"#bfe2ff":"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-48,alpha:0,duration:650,onComplete:()=>t.destroy()});s.fxRing(p.x+(i-1)*42,y,0xffdf6b,.75)}));
+    }else if(p.fx==="map-sign"){
+      /* 冒牌招牌：前字轉灰，最後一個名字閃起金紅警示 */
+      playSfx("hurt");
+      const a=s.add.text(p.x-36,y-18,"白塔城・",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#9aa2bc",stroke:"#121933",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:a,alpha:0,y:a.y-24,duration:750,onComplete:()=>a.destroy()});
+      this.later(260,()=>{const b=s.add.text(p.x+24,y-18,"黑鴉鎮!",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ff8f9c",stroke:"#3d0b14",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:b,y:b.y-44,alpha:0,duration:820,onComplete:()=>b.destroy()});s.fxRing(p.x+24,y-18,0xff6b7a,1.1)});
     }else{
       playSfx("reveal");s.fxRing(p.x,y,0xffdf6b,1.1);
       s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
@@ -871,15 +918,20 @@ class QuestRoom{
     const cam=s.cameras.main;cam.panEffect.reset();cam.setBounds(r.gate,0,r.width-r.gate,540);cam.startFollow(h,false,.08,.08);
     if(r.candles?.length)this.candle(0);
     this.perch();this.wake();playSfx("land",{hard:true});s.fxShake(420,.006);
-    const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
-    crack(16);
-    this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
-      const dir=h.x<r.bossX?1:-1,x=r.bossX+dir*230;
-      b.setFlipX(dir<0);b.setDepth(9);
-      s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
-      s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
-        this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
-    this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
+    if(r.plinth>0){
+      const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
+      crack(16);
+      this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
+        const dir=h.x<r.bossX?1:-1,x=r.bossX+dir*230;
+        b.setFlipX(dir<0);b.setDepth(9);
+        s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
+        s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
+          this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
+      this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
+    }else{
+      b.setDepth(9);s.fxRing(b.x,b.y,0xff9a4a,2.2);
+      this.later(800,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
+    }
   }
   candle(i){const x=this.data.candles[i];if(x!==undefined&&!this.s.candles.some(c=>c.active&&c.x===x&&c.getData("on")))this.s.addCandle(x)}
   squash(){const b=this.boss;this.s.tweens.add({targets:b,scaleX:{from:this.k*1.1,to:this.k},scaleY:{from:this.k*.86,to:this.k},duration:220,ease:"Back.Out"})}
@@ -915,7 +967,8 @@ class QuestRoom{
   }
   say(text,color="#fff2c4"){
     const r=this.data,b=this.boss;
-    this.warn.setText(text).setColor(color).setPosition(Phaser.Math.Clamp(b.x,r.gate+190,r.width-190),Math.max(b.y-r.boss.height/2-24,132)).setVisible(true);
+    const x=Phaser.Math.Clamp(b.x,r.gate+210,r.width-190),yMin=x<r.gate+420?185:132;
+    this.warn.setText(text).setColor(color).setPosition(x,Math.max(b.y-r.boss.height/2-24,yMin)).setVisible(true);
   }
   hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){

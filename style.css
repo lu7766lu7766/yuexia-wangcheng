@@ -2816,6 +2816,12 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-preview.is-bad{margin-bottom:8px;border-color:#e06678;background:rgba(90,18,32,.48);text-align:left}
 .q-preview.is-ok{border-color:#72d99a;background:rgba(18,74,46,.42);text-align:left}
 .q-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14.5px;color:#dfe6ff}
+.q-roster{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin-top:4px;font-size:14.5px;color:#dfe6ff}
+.q-roster b{color:#ffe08a}
+.q-url{margin:6px 0 3px;padding:4px 10px;border:1px solid #59638f;border-radius:6px;background:rgba(9,11,30,.75);font-family:ui-monospace,monospace;font-size:15px;word-break:break-all}
+.u-proto{color:#c9d2f5}.u-host{color:#ffe08a;font-weight:700}.u-path{color:#8fcbff;font-weight:700}.u-query{color:#8be6a8;font-weight:700}
+.q-url-note{font-size:14px;color:#dfe6ff;margin-top:2px!important}
+.q-url-note code{color:#ff9ca8;font-size:13.5px}
 .q-wrong.is-text{display:block;text-align:center}
 /* 守衛血條 */
 .quest-bar{position:absolute;z-index:6;top:calc(56px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:grid;gap:2px;width:min(430px,40vw);text-align:center;pointer-events:none}
@@ -2852,6 +2858,9 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #questUi .q-pick-opts button{min-height:44px;font-size:13.5px;padding:2px 4px}
  .q-fill{gap:4px;margin:4px 0}.q-fill-cols{gap:6px}
  .q-fill-left{padding:5px 8px;font-size:14px;line-height:1.35}
+ .q-roster{font-size:13px;gap:1px 6px}
+ .q-url{margin:3px 0 2px;padding:2px 8px;font-size:13px}
+ .q-url-note,.q-url-note code{font-size:12px;line-height:1.35}
  .q-fill-rows{gap:3px}.q-fill-rows li{padding:2px 5px;gap:4px}
  .q-fill-rows b{font-size:13px}
  #questUi .q-fill button{min-height:44px;font-size:13.5px;padding:2px 4px}

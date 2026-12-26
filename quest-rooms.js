@@ -110,6 +110,236 @@ const QUEST_ROOMS={
       rows:[
         {kind:"self",icon:"self",title:"自己就行＝本機",sub:"裝置自己就能處理",castle:"自鳴鐘、石油燈、沙漏、口袋算盤、隨身筆記本、紙本相簿",life:"手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片",mem:"就算拔掉網路線，裝置靠自己也能照常用。"},
         {kind:"far",icon:"far",title:"要問遠方＝伺服器",sub:"向遠方的電腦要資料",castle:"傳訊水鏡、信鴿架、他城菜價、別城朋友的話、商船位置、王都告示",life:"查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況",mem:"資料住在遠方的電腦裡，必須連線才能拿到。"}]}
+  },
+
+  /* ===== pro-02 信使大廳：去信與回信（order → pick 兩頁；偷信鬼） ===== */
+  "pro-02":{
+    id:"pro-02",
+    name:"信使大廳",
+    barTitle:"偷信鬼",
+    cluePrefix:"信使大廳・",
+    art:"assets/hd73/",
+    width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
+    platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
+    candles:[2180,1320],braziers:[],brazierY:176,
+    props:[
+      {id:"hall-desk",name:"寫信台",fx:"hall-desk",x:470,base:QG+4,h:186,say:"信紙上寫著：『請給我今天的公告。』先開口說要什麼，對方才知道該找什麼。",note:"寫信台：先開口要"},
+      {id:"hall-tube",name:"送信筒",fx:"hall-tube",x:670,base:QG-113,h:172,say:"咻——信從我們這頭出發，飛往遠方的公告塔。",note:"送信筒：信從我們這裡出發"},
+      {id:"hall-counter",name:"遠方櫃台",fx:"hall-counter",x:865,base:QG+4,h:176,say:"叮！信一到，鈴就響了。櫃台的人這才翻找卷宗，把公告裝進信封。",note:"遠方櫃台：收到信才開始找"},
+      {id:"hall-box",name:"回信匣",fx:"hall-box",x:1060,base:QG-113,h:158,say:"匣裡躺著一封新到的信：『這是你要的公告。』要的東西跟著回信一起回來了。",note:"回信匣：東西跟著回信回來"}],
+    scene:{
+      keeper:{file:"hall-npc",h:172,face:"hall-face",glowColor:0x7fc4ff},
+      bossFace:"hall-foe-face",
+      center:{key:"hall-gate",file:"hall-gate",h:430,tint:0x889ad8,litTint:0xd8ebff,glowColor:0x8fcbff,glowY:170,glowScale:9},
+      plinth:null,braziers:null},
+    talk:{
+      exit:"返回長廊",
+      keeper:"信使長",keeperUse:"和信使長說話",
+      statue:"偷信鬼",boss:"偷信鬼",bossUse:"和偷信鬼說話",bossFight:"迎戰偷信鬼",
+      hello:["你來得正好！公告信全亂了套，信使們拿著空信封到處亂跑。","有人沒寫信就等回音，有人信寄丟了還在怪對方不理他。","沿路看看這四樣東西，弄懂一封信是怎麼走的，再去找偷信鬼討回信袋！"],
+      left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
+      done:"就像在飯館點菜：你先開口說要什麼，廚房做好，才端回來給你。沒人開口，廚房可不會自己上菜。",
+      hint:"別急！照著一趟信的順序想：先寫下要什麼，寄出去，對方收到才找，最後把東西帶回來。",
+      early:"大廳裡的四樣東西還沒看完吧？先摸清楚信怎麼走，再來討信袋！",
+      ask:"想要信袋？先說清楚信是怎麼走的！",
+      rule:"依先後順序點選四張卡片",
+      pass:"哼，算你懂！有本事就追上我！",
+      roar:"偷信鬼抓狂了！",
+      lost:"不敵偷信鬼…已通過的考驗會保留，這次偷信鬼的體力變弱了，再來一次！",
+      help:"信使長會在途中拋進愛心幫你！",
+      passCard:{title:"偷信鬼的考驗已通過！",body:"<p>偷信鬼正等著與你交手。關閉平靜模式並擊敗牠，就能點亮信使大廳並獲得裝備與獎勵！</p>",fight:"關閉平靜模式，立刻迎戰",leave:"先回長廊"},
+      winTitle:"信使大廳點亮！信袋拿回來了",
+      replayTitle:"再次擊敗偷信鬼！",
+      tipStart:t=>"往右走，靠近信使長後"+t+"說話。",
+      tipLeft:(n,t)=>"沿路還有 "+n+" 樣東西沒看：靠近後"+t+"，或揮武器敲一下。",
+      tipCalm:"考驗已通過。關閉平靜模式就能迎戰偷信鬼。",
+      tipPass:"考驗已通過，到大廳右邊迎戰偷信鬼！",
+      tipAsk:"四樣都看過了，到大廳右邊找偷信鬼。",
+      goalFight:"目標：迎戰偷信鬼",
+      goalLook:(done,total)=>"目標：查看四樣東西（"+done+"/"+total+"）",
+      goalAsk:"目標：接受偷信鬼的考驗",
+      goalWon:"信使大廳點亮！",
+      goalBattle:"目標：擊敗偷信鬼"},
+    quiz:[
+      {
+        type:"order",
+        rule:"依先後順序點選四張卡片",
+        reduceAt:3,hintAt:2,
+        submitLabel:"交給偷信鬼看",
+        groups:[
+          {id:"chart",steps:["寫下「我想借航海圖」","信鴿飛往藏書塔","館員在架上找到海圖","信鴿帶著海圖飛回來"],
+            whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
+          {id:"bread",steps:["寫下「我要兩條麵包」","小弟跑去麵包坊","師傅把麵包烤好裝籃","小弟提著麵包回來"],
+            whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
+          {id:"ferry",steps:["寫下「明天幾點開船？」","信差騎馬趕去碼頭","船長查好開船時刻","信差帶著答案回來"],
+            whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
+          {id:"med",steps:["寫下「請給我退燒藥方」","學徒跑去醫官家","醫官寫好藥方","學徒拿著藥方回來"],
+            whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]}]
+      },
+      {
+        type:"pick",
+        rule:"卡在哪裡？",
+        count:2,reducedCount:1,reduceAt:3,hintAt:2,
+        submitLabel:"交給偷信鬼看",
+        items:[
+          {id:"s1",group:"send",prompt:"信寫好了，送信筒卻卡住，信還躺在筒子裡。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:0,why:"信還躺在送信筒裡，根本還沒從我們這頭寄出去！"},
+          {id:"s2",group:"send",prompt:"信鴿還沒起飛，籠門就被風關上了。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:0,why:"信鴿連飛都沒飛出去，對方根本還沒收到信！"},
+          {id:"w1",group:"wait",prompt:"信送到了塔裡，可是守塔人睡著了，等了一整天都沒有消息。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:1,why:"信已經送到了，是對方睡著沒有回信回來！"},
+          {id:"w2",group:"wait",prompt:"櫃台的鈴響了，卻沒有人起身去找卷宗，也沒有信回來。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:1,why:"鈴響代表信已送到櫃台，只是對方沒有開始找也沒有回信！"},
+          {id:"o1",group:"ok",prompt:"信差喘著氣跑回來，把答案交到你手上。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:2,why:"答案已經跟著信差回到你手上，這一趟順利送到了！"},
+          {id:"o2",group:"ok",prompt:"回信匣亮了，裡面正是你要的公告。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:2,why:"回信已經躺進回信匣，要的東西順利送到了！"}]
+      }],
+    boss:{
+      tex:"enemy-letter-imp",height:200,fly:true,onPlinth:false,restY:340,restBob:8,
+      body:{w:104,h:168,oy:6},
+      eye:{dx:-34,dy:-30,color:0xffb24a,scale:.85},
+      hp:{builder:2200,mechanic:1815,appraiser:880},
+      soft:{mechanic:.82,appraiser:.65},
+      weaken:.15,weakest:.55,left:1400,right:2040,
+      gap:[850,550],roar:800,mercy:300,heart:40,
+      moves:["letters","letterRain","pounce"],
+      guaranteedMove:"pounce",
+      moveParams:{
+        letters:{wind:[850,750],count:3,interval:[820,720],speed:440,high:44,dmg:15,open:[1250,1100]},
+        letterRain:{wind:[900,850],count:4,half:60,spacing:265,fall:220,top:145,dmg:16,open:[1200,1100]},
+        pounce:{wind:[900,800],lock:350,fall:150,half:72,slideDist:180,slideMs:260,slideHigh:68,dmg:18,open:[2000,1850],top:185}}},
+    result:{
+      heading:"剛才學到的其實就是——請求與回應",
+      rows:[
+        {kind:"self",icon:"self",title:"去信＝請求（Request）",sub:"先開口說要什麼",castle:"寫信台、送信筒",life:"瀏覽器／用戶端開口要：按下搜尋、點開影片、重新整理",mem:"沒人開口，對方不會自己送資料過來。"},
+        {kind:"far",icon:"far",title:"回信＝回應（Response）",sub:"收到才找並送回",castle:"遠方櫃台、回信匣",life:"伺服器送回：搜尋結果、影片內容、最新公告",mem:"網頁打不開時，先想想：是沒寄出去，還是對方沒回？"}],
+      html:`<p class="q-url-note">口訣：<b>瀏覽器問，伺服器答。</b></p>`}
+  },
+
+  /* ===== pro-03 地圖室：名字、門牌與地址（動態 fill → 動態 pick；發瘋的地圖冊） ===== */
+  "pro-03":{
+    id:"pro-03",
+    name:"地圖室",
+    barTitle:"發瘋的地圖冊",
+    cluePrefix:"地圖室・",
+    art:"assets/hd73/",
+    width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
+    platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
+    candles:[2180,1320],braziers:[],brazierY:176,
+    props:[
+      {id:"map-book",name:"城名名冊",fx:"map-book",x:470,base:QG+4,h:186,say:"翻到『白塔城』那一行，旁邊寫著門牌：17 號。名字好記，門牌才找得到路。",note:"名冊：用名字查出門牌號碼"},
+      {id:"map-post",name:"驛馬路標",fx:"map-post",x:670,base:QG-113,h:174,say:"路標上全是號碼，一個城名也沒有。沒查名冊的信，馬兒一步也不走。",note:"驛馬路標：只認門牌號碼"},
+      {id:"map-envelope",name:"地址信封樣本",fx:"map-envelope",x:865,base:QG+4,h:172,say:"先寫哪座城，再寫哪個房間，最後寫要找什麼。順序對了，信才送得到。",note:"地址寫法：城 → 房間 → 要找什麼"},
+      {id:"map-sign",name:"冒牌招牌",fx:"map-sign",x:1060,base:QG-113,h:162,say:"招牌寫著『白塔城．分館．黑鴉鎮』。前面寫得再像，最後那個名字才是真正的主人：黑鴉鎮！",note:"冒牌招牌：看最後面的名字"}],
+    scene:{
+      keeper:{file:"map-npc",h:172,face:"map-face",glowColor:0xc8b6ff},
+      bossFace:"map-foe-face",
+      center:{key:"map-gate",file:"map-gate",h:430,tint:0x8e92c8,litTint:0xffe9c0,glowColor:0xc8b6ff,glowY:170,glowScale:9},
+      plinth:null,braziers:null},
+    talk:{
+      exit:"返回長廊",
+      keeper:"老製圖師",keeperUse:"和老製圖師說話",
+      statue:"發瘋的地圖冊",boss:"發瘋的地圖冊",bossUse:"和地圖冊說話",bossFight:"馴服發瘋的地圖冊",
+      hello:["信封上只寫了『白塔城』三個字，信使在路口轉了三圈，還是不知道往哪走。","驛馬只認門牌號碼，不認城的名字。","看看我這四樣寶貝，學會怎麼查、怎麼寫，再去馴服那本發瘋的地圖冊！"],
+      left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
+      done:"就像打電話：你記得的是同學的名字，通訊錄幫你換成號碼，電話才撥得出去。",
+      hint:"別急！名冊上先對清楚名字別看岔成相似的城；辨認招牌時，前面寫得再像，最後那個名字才是真正的主人。",
+      early:"地圖室的四樣寶貝還沒看完吧？先學會查名冊再來找我！",
+      ask:"想讓我聽話？先證明你找得到路！",
+      rule:"查名冊寫信封",
+      pass:"地址對了……那就看你走不走得過去！",
+      roar:"地圖冊瘋狂翻頁了！",
+      lost:"不敵發瘋的地圖冊…已通過的考驗會保留，這次地圖冊的體力變弱了，再來一次！",
+      help:"老製圖師會在途中拋進愛心幫你！",
+      passCard:{title:"地圖冊考驗已通過！",body:"<p>發瘋的地圖冊正等著與你交手。關閉平靜模式並擊敗牠，就能點亮地圖室並獲得裝備與獎勵！</p>",fight:"關閉平靜模式，立刻迎戰",leave:"先回長廊"},
+      winTitle:"地圖室點亮！地圖冊乖乖聽話了",
+      replayTitle:"再次馴服發瘋的地圖冊！",
+      tipStart:t=>"往右走，靠近老製圖師後"+t+"說話。",
+      tipLeft:(n,t)=>"沿路還有 "+n+" 樣東西沒看：靠近後"+t+"，或揮武器敲一下。",
+      tipCalm:"考驗已通過。關閉平靜模式就能迎戰地圖冊。",
+      tipPass:"考驗已通過，到地圖室右邊迎戰地圖冊！",
+      tipAsk:"四樣都看過了，到地圖室右邊找發瘋的地圖冊。",
+      goalFight:"目標：馴服發瘋的地圖冊",
+      goalLook:(done,total)=>"目標：查看四樣東西（"+done+"/"+total+"）",
+      goalAsk:"目標：接受地圖冊的考驗",
+      goalWon:"地圖室點亮！",
+      goalBattle:"目標：擊敗發瘋的地圖冊"},
+    quiz:[
+      {
+        type:"fill",layout:"all",previewMode:"live",
+        rule:"查名冊寫信封",
+        reduceAt:3,hintAt:2,
+        submitLabel:"交給地圖冊看",
+        items(){
+          const pairs=[["白塔城","白樺城"],["黑鴉鎮","黑岩鎮"],["金獅港","金沙港"],["銀月村","銀星村"]];
+          const rooms=["藏書閣","廚房","馬廄","鐘樓","藥房"];
+          const things=["航海圖","麵包食譜","馬鞍","敲鐘時刻表","藥草圖鑑"];
+          const pair=bossShuffle(pairs)[0],other=bossShuffle(pairs.filter(p=>p!==pair))[0];
+          const targetFirst=Math.random()<.5,target=targetFirst?pair[0]:pair[1],twin=targetFirst?pair[1]:pair[0];
+          const nums=bossShuffle([11,14,17,23,29,31,37,42,48,53]).slice(0,4);
+          const roster=bossShuffle([[target,nums[0]],[twin,nums[1]],[other[0],nums[2]],[other[1],nums[3]]]);
+          const numOpts=bossShuffle([nums[0],nums[1],nums[2]]).map(n=>n+" 號");
+          const rmPick=bossShuffle(rooms).slice(0,3),thPick=bossShuffle(things).slice(0,3);
+          const targetRoom=rmPick[0],targetThing=thPick[0];
+          const rmOpts=bossShuffle(rmPick),thOpts=bossShuffle(thPick);
+          const twinNo=nums[1],ansNo=nums[0];
+          const cityByNo=new Map(roster.map(([c,n])=>[n+" 號",c]));
+          return [{
+            id:"map-"+target+"-"+ansNo,
+            left:()=>`<p class="q-fill-q"><b>委託：</b>把信送到<b>${htmlText(target)}</b>的<b>${htmlText(targetRoom)}</b>，找<b>${htmlText(targetThing)}</b>。</p><div class="q-roster">${roster.map(([c,n])=>`<span>${htmlText(c)}：<b>${n} 號</b></span>`).join("")}</div>`,
+            rows:[
+              {id:"no",label:"幫驛馬查門牌",options:numOpts,ans:numOpts.indexOf(ansNo+" 號"),
+                why:"名冊上「"+target+"」旁邊寫的是 "+ansNo+" 號，別寄到別座城去了（"+twin+" 是 "+twinNo+" 號）！"},
+              {id:"rm",label:"房間",options:rmOpts,ans:rmOpts.indexOf(targetRoom),
+                why:"委託說的是"+targetRoom+"，別把信送進別的房間了！"},
+              {id:"it",label:"要找什麼",options:thOpts,ans:thOpts.indexOf(targetThing),
+                why:"委託要找的是"+targetThing+"，別拿錯東西了！"}],
+            preview(picks,it){
+              const no=picks[0]===null?"？":it.rows[0].options[picks[0]];
+              const city=picks[0]===null?"？":(cityByNo.get(no)||"？");
+              const rm=picks[1]===null?"？":it.rows[1].options[picks[1]];
+              const th=picks[2]===null?"？":it.rows[2].options[picks[2]];
+              return `送往 ${no}（${city}）｜房間：${rm}｜要找：${th}`;
+            }
+          }];
+        }
+      },
+      {
+        type:"pick",
+        rule:"辨真偽招牌：哪個名字才是真正的主人？",
+        count:2,reducedCount:1,reduceAt:3,hintAt:2,
+        submitLabel:"交給地圖冊看",
+        items(){
+          const famous=["白塔城","金獅港","銀月村"],obscure=["黑鴉鎮","黑岩鎮","白樺城","金沙港","銀星村"];
+          const mids=["分館","驛站","公告處","總鋪"];
+          const build=(id,group,famousLast)=>{
+            const f=bossShuffle(famous)[0],o=bossShuffle(obscure)[0],m=bossShuffle(mids)[0];
+            const A=famousLast?o:f,B=famousLast?f:o;
+            const opts=bossShuffle([A,m,B]);
+            return {id,group,prompt:`這塊招牌「${A}．${m}．${B}」真正的主人是誰？`,options:opts,ans:opts.indexOf(B),
+              why:"前面的名字誰都能寫，最後那個「"+B+"」才是真正的主人！"};
+          };
+          return [build("sg1","fake",false),build("sg2","real",true)];
+        }
+      }],
+    boss:{
+      tex:"enemy-grimoire",height:220,fly:true,onPlinth:false,idleFloat:35,restY:329,restBob:6,
+      body:{w:122,h:180,oy:4},
+      eye:{dx:-22,dy:-18,color:0xc8b6ff,scale:.9},
+      hp:{builder:2400,mechanic:1980,appraiser:960},
+      soft:{mechanic:.9,appraiser:.65},
+      weaken:.15,weakest:.55,left:1400,right:2040,
+      gap:[850,550],roar:800,mercy:300,heart:40,
+      moves:["inkPillars","pageBoomerang","pageRush"],
+      guaranteedMove:"pageRush",
+      moveParams:{
+        inkPillars:{wind:[900,850],half:50,spacing:280,rounds:[1,2],roundGap:750,burstMs:260,dmg:16,open:[1200,1100]},
+        pageBoomerang:{wind:[800,750],dist:560,speed:500,pauseMs:250,high:42,dmg:16,open:[1250,1100]},
+        pageRush:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2100,1900],run:200}}},
+    result:{
+      heading:"剛才學到的其實就是——DNS 與網址",
+      rows:[
+        {kind:"self",icon:"self",title:"名冊＝DNS",sub:"名字換成號碼",castle:"城名名冊、驛馬路標",life:"用網域名稱查出 IP 位址，就像通訊錄把同學名字換成電話號碼",mem:"網址是地址，DNS 是通訊錄。"},
+        {kind:"far",icon:"far",title:"地址三段＝網址結構",sub:"城 → 房間 → 要找什麼",castle:"地址信封樣本、冒牌招牌",life:"網域（哪座城）、路徑（哪個房間）、查詢參數（要找什麼）",mem:"看主人，要看第一個單斜線 / 之前、網域的最右邊。"}],
+      html:`<p class="q-url">
+        <span class="u-proto">https://</span><span class="u-host">library.example.org</span><span class="u-path">/books</span><span class="u-query">?q=map</span>
+      </p>
+      <p class="q-url-note"><b>https://</b> 是約好的溝通方式（協定）；<code>school.example.org.fake.example/login</code> 真正的主人是 <b>fake.example</b>。</p>`}
   }
 };
 

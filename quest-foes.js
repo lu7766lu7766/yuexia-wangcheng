@@ -103,3 +103,265 @@ const QUEST_MOVES={
     }
   }
 };
+
+/* ===== pro-02 偷信鬼 & pro-03 地圖冊 招式 ===== */
+Object.assign(QUEST_MOVES,{
+  /* 連環飛信：站定朝前貼地丟三封信（高 44、速 440），間隔 820ms（半血 720ms） */
+  letters:{
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
+      b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/90));
+      b.setFlipX(a.dir>0).setAngle(a.dir*(-5+Math.sin(time/35)*2*p)).setTint(0xffc09a);
+      const end=a.dir>0?r.width-40:r.gate+40;
+      g.fillStyle(0xff2d45,.18+.22*Math.abs(Math.sin(time/95))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4);
+      g.fillStyle(0xffd0d6,.85);
+      for(let x=b.x+a.dir*90;(end-20*a.dir-x)*a.dir>0;x+=a.dir*110)g.fillTriangle(x-a.dir*10,GROUND_Y-32,x-a.dir*10,GROUND_Y-12,x+a.dir*14,GROUND_Y-22);
+      ctx.say("連環飛信！逐封跳過或上平台");
+      if(a.t>=w){a.stage="act";a.t=0;a.sent=0;a.nextAt=0;ctx.hideWarn()}
+    },
+    act(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,gap=ctx.v(C.interval);
+      b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/90));
+      b.setFlipX(a.dir>0).setAngle(a.dir*6).clearTint();
+      ctx.say("飛信來了！跳過");
+      if(a.sent<C.count&&a.t>=a.nextAt){
+        a.sent++;a.nextAt+=gap;playSfx("dash");
+        ctx.spawnWave({move:"letters",x:b.x+a.dir*44,d:a.dir,v:C.speed,high:C.high,dmg:C.dmg});
+      }
+      if(a.sent>=C.count&&a.t>=(C.count-1)*gap+260)ctx.open("letters");
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/180);
+      b.y+=(ctx.floorY+4-b.y)*Math.min(1,dt/60);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
+    },
+    stepWave(ctx,w,_time,dt){
+      const h=ctx.hero,r=ctx.room,g=ctx.fx;
+      w.x+=w.d*w.v*dt/1000;
+      const y=GROUND_Y-w.high/2-2;
+      /* 白色信封＋紅蠟封 */
+      g.fillStyle(0xfff4d6,1).fillRect(w.x-22,y-14,44,28);
+      g.lineStyle(2,0x4a3322,1).strokeRect(w.x-22,y-14,44,28);
+      g.lineStyle(2,0x7a5c3c,.9).beginPath().moveTo(w.x-22,y-14).lineTo(w.x,y+2).lineTo(w.x+22,y-14).strokePath();
+      g.fillStyle(0xc22a3f,1).fillCircle(w.x,y+2,5);
+      if(!w.hit&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hit=true;ctx.hurt(w.dmg,w.x-w.d*20)}
+      return w.x>r.gate-40&&w.x<r.width+40;
+    }
+  },
+  /* 信雨：飛高，地上亮 4 個落點（半寬 ≤65、相鄰空隙 ≥140），砸落後喘息 1.2 秒 */
+  letterRain:{
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,h=ctx.hero,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
+      if(!a.spots){
+        const step=C.spacing,n=C.count,lo=r.gate+110,hi=r.width-110;
+        let anchor=Phaser.Math.Clamp(h.x,lo,hi);
+        while(anchor-step>=lo)anchor-=step;
+        a.spots=Array.from({length:n},(_,i)=>Math.min(hi,anchor+i*step));
+        /* 讓至少一柱對準主角當下位置（站著不動必中） */
+        const near=a.spots.reduce((bi,x,i)=>Math.abs(x-h.x)<Math.abs(a.spots[bi]-h.x)?i:bi,0);
+        const shift=Phaser.Math.Clamp(h.x-a.spots[near],lo-a.spots[0],hi-a.spots[n-1]);
+        a.spots=a.spots.map(x=>Math.round(x+shift));
+      }
+      b.y+=(C.top-b.y)*(1-Math.exp(-dt/130));b.setAngle(Math.sin(time/120)*4).setTint(0xffc8a8);
+      for(const x of a.spots){
+        g.fillStyle(0xff2d45,.08+.12*p).fillRect(x-C.half,b.y+30,C.half*2,GROUND_Y-b.y-26);
+        g.fillStyle(0xff2d45,.28+.28*p).fillEllipse(x,GROUND_Y+3,C.half*2,24);
+        g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(x,GROUND_Y+3,C.half*2*(1.45-.45*p),24*(1.45-.45*p));
+      }
+      ctx.say("信雨！站到空隙");
+      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
+    },
+    act(ctx,a,_time){
+      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx,p=Math.min(1,a.t/C.fall),q=p*p;
+      const topY=C.top+40;
+      for(const x of a.spots){
+        const y=topY+(GROUND_Y-24-topY)*q;
+        /* 褐色捆繩信包 */
+        g.fillStyle(0x9b6b3a,1).fillRect(x-34,y-22,68,44);
+        g.lineStyle(3,0xc22a3f,1).strokeRect(x-34,y-22,68,44);
+        g.beginPath().moveTo(x-34,y).lineTo(x+34,y).moveTo(x,y-22).lineTo(x,y+22).strokePath();
+      }
+      if(p<1)return;
+      for(const x of a.spots){
+        s.fxDust(x,GROUND_Y+2,1.5,.8);s.fxRing(x,GROUND_Y-10,0xffb48a,1.3);
+        if(!a.hit&&Math.abs(h.x-x)<C.half&&h.body.bottom>GROUND_Y-64){a.hit=true;ctx.hurt(C.dmg,x)}
+      }
+      s.fxShake(210,.008);playSfx("land",{hard:true});
+      if(ctx.isCurrent(a)){ctx.squash();ctx.open("letterRain")}
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/180);
+      b.y+=(ctx.floorY+4-b.y)*Math.min(1,dt/70);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
+    }
+  },
+  /* 撲搶：同俯衝但紅光預告標出滑行箭頭，落地往前滑一段，滑完累倒（最大破綻） */
+  pounce:{
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,h=ctx.hero,r=ctx.room,w=ctx.v(C.wind);
+      const lock=a.t>=w-C.lock,l=1-Math.exp(-dt/120);
+      if(!lock){
+        a.x=Phaser.Math.Clamp(h.x,r.gate+110,r.width-110);
+        a.slideDir=(r.width-a.x>a.x-r.gate)?1:-1;
+      }
+      b.x+=(a.x-b.x)*l;b.y+=(C.top-b.y)*l;
+      b.setFlipX(a.slideDir>0).setAngle(a.slideDir*-12).setTint(lock?0xff8a8a:0xffd0c0);
+      const p=a.t/w,g=ctx.fx,endX=Phaser.Math.Clamp(a.x+a.slideDir*C.slideDist,r.gate+80,r.width-80);
+      /* 落點 */
+      g.fillStyle(0xff2d45,.08+.1*p).fillRect(a.x-C.half,b.y+50,C.half*2,GROUND_Y-b.y-46);
+      g.fillStyle(0xff2d45,.28+.3*p).fillEllipse(a.x,GROUND_Y+3,C.half*2,26);
+      /* 落地後滑行紅帶與箭頭 */
+      g.fillStyle(0xff2d45,.2+.2*Math.abs(Math.sin(time/90))).fillRect(Math.min(a.x,endX),GROUND_Y-C.slideHigh,Math.abs(endX-a.x),C.slideHigh+4);
+      g.fillStyle(0xffd0d6,.9);
+      for(let x=a.x+a.slideDir*55;(endX-16*a.slideDir-x)*a.slideDir>0;x+=a.slideDir*58)g.fillTriangle(x-a.slideDir*10,GROUND_Y-44,x-a.slideDir*10,GROUND_Y-16,x+a.slideDir*12,GROUND_Y-30);
+      ctx.say("撲搶！閃開落點與滑行");
+      if(a.t>=w){a.stage="act";a.sub="fall";a.t=0;a.x0=b.x;a.y0=b.y;a.endX=endX;ctx.hideWarn();playSfx("dash")}
+    },
+    act(ctx,a,time){
+      const C=ctx.cfg,s=ctx.scene,b=ctx.boss,h=ctx.hero;
+      if(a.sub==="fall"){
+        const p=Math.min(1,a.t/C.fall),q=p*p;
+        b.setPosition(a.x0+(a.x-a.x0)*q,a.y0+(ctx.floorY-a.y0)*q).setAngle(a.slideDir*22);ctx.ghost(time,32);
+        if(p<1)return;
+        s.fxDust(b.x,GROUND_Y+2,1.9,1);s.fxRing(b.x,GROUND_Y-12,0xffb48a,1.8);playSfx("land",{hard:true});
+        if(!a.hit&&Math.abs(h.x-a.x)<C.half&&h.body.bottom>GROUND_Y-80){a.hit=true;ctx.hurt(C.dmg,b.x)}
+        if(ctx.isCurrent(a)){a.sub="slide";a.t=0;a.sx0=b.x}
+      }else{
+        const p=Math.min(1,a.t/C.slideMs),q=1-(1-p)*(1-p);
+        b.setPosition(a.sx0+(a.endX-a.sx0)*q,ctx.floorY+6).setAngle(a.slideDir*16);ctx.ghost(time,42);
+        if(time-(a.dust||0)>55){a.dust=time;s.fxDust(b.x-a.slideDir*40,GROUND_Y+2,1.1,.5)}
+        if(!a.hit&&Math.abs(h.x-b.x)<66&&h.body.bottom>GROUND_Y-C.slideHigh){a.hit=true;ctx.hurt(C.dmg,b.x-a.slideDir*30)}
+        if(p<1)return;
+        b.clearTint();s.fxDust(b.x,GROUND_Y,1.6,.8);
+        if(ctx.isCurrent(a)){ctx.squash();ctx.open("pounce")}
+      }
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/70);
+      b.y+=(ctx.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle(6*p).setScale(ctx.k*1.03,ctx.k*(.93+.015*p));
+      ctx.say("✶ 累倒了！快攻擊 ✶","#ffe27a");
+    }
+  },
+  /* 墨柱：3 道落點（寬 ≤110、中心距 ≥230），半血後連噴兩輪（間隔 750ms） */
+  inkPillars:{
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,h=ctx.hero,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
+      if(!a.round){a.round=1;a.rounds=ctx.v(C.rounds)}
+      if(!a.spots){
+        const mid=Phaser.Math.Clamp(h.x,r.gate+120,r.width-120);
+        const step=C.spacing;
+        a.spots=[mid-step,mid,mid+step].filter(x=>x>r.gate+60&&x<r.width-60);
+        if(a.spots.length<3&&mid-step<=r.gate+60)a.spots=[mid,mid+step,mid+step*2];
+        if(a.spots.length<3&&mid+step>=r.width-60)a.spots=[mid-step*2,mid-step,mid];
+      }
+      b.y+=(ctx.floorY-30-b.y)*(1-Math.exp(-dt/90));b.setAngle(Math.sin(time/80)*4).setTint(0xb094ff);
+      for(const x of a.spots){
+        g.fillStyle(0xff2d45,.2+.26*p).fillRect(x-C.half,GROUND_Y-240,C.half*2,244);
+        g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeRect(x-C.half,GROUND_Y-240,C.half*2,244);
+        g.fillStyle(0xff2d45,.34+.3*p).fillEllipse(x,GROUND_Y+3,C.half*2,22);
+      }
+      ctx.say("墨柱！站到空隙");
+      if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playSfx("land",{hard:true})}
+    },
+    act(ctx,a,_time){
+      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx;
+      if(a.sub==="burst"){
+        const p=Math.min(1,a.t/C.burstMs);
+        for(const x of a.spots){
+          const hh=250*(p<.3?p/.3:1);
+          g.fillStyle(0x16122d,.94).fillRect(x-C.half,GROUND_Y-hh,C.half*2,hh+4);
+          g.fillStyle(0x6b4bd6,.75).fillRect(x-C.half+6,GROUND_Y-hh,C.half*2-12,hh+4);
+          g.fillStyle(0xc8b6ff,.65).fillRect(x-12,GROUND_Y-hh,24,hh);
+          if(!a.hit&&Math.abs(h.x-x)<C.half&&h.body.bottom>GROUND_Y-hh){a.hit=true;ctx.hurt(C.dmg,x)}
+        }
+        if(a.t<C.burstMs)return;
+        s.fxShake(200,.008);
+        if(a.round<a.rounds){a.sub="gap";a.t=0}
+        else if(ctx.isCurrent(a)){ctx.squash();ctx.open("inkPillars")}
+      }else{
+        if(a.t>=C.roundGap){a.round++;a.spots=null;a.stage="wind";a.t=0}
+      }
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/180);
+      b.y+=(ctx.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
+    }
+  },
+  /* 迴旋書頁：貼地飛出 ≥520px，折返前閃白停頓 0.25s 再飛回，去回各只傷一次 */
+  pageBoomerang:{
+    pickDir(ctx,b,h){
+      const r=ctx.room,d=Math.sign(h.x-b.x)||-1;
+      const ahead=d>0?r.width-40-b.x:b.x-(r.gate+40);
+      const other=d>0?b.x-(r.gate+40):r.width-40-b.x;
+      return ahead>=520||ahead>=other?d:-d;
+    },
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
+      b.y+=(ctx.floorY-18-b.y)*(1-Math.exp(-dt/90));b.setFlipX(a.dir>0).setAngle(a.dir*-8).setTint(0xd8c8ff);
+      const endX=Phaser.Math.Clamp(b.x+a.dir*C.dist,r.gate+40,r.width-40);
+      g.fillStyle(0xff2d45,.18+.2*Math.abs(Math.sin(time/95))).fillRect(Math.min(b.x,endX),GROUND_Y-C.high,Math.abs(endX-b.x),C.high+4);
+      g.fillStyle(0xffd0d6,.9);
+      for(let x=b.x+a.dir*80;(endX-30*a.dir-x)*a.dir>0;x+=a.dir*105)g.fillTriangle(x-a.dir*10,GROUND_Y-30,x-a.dir*10,GROUND_Y-10,x+a.dir*12,GROUND_Y-20);
+      g.lineStyle(3,0xffffff,.6+.4*p).strokeCircle(endX,GROUND_Y-22,16);
+      ctx.say("迴旋書頁！記得跳兩次");
+      if(a.t>=w){a.stage="act";a.t=0;a.endX=endX;ctx.hideWarn();playSfx("dash");
+        ctx.spawnWave({move:"pageBoomerang",x0:b.x,x:b.x+a.dir*24,endX,d:a.dir,v:C.speed,pauseMs:C.pauseMs,high:C.high,dmg:C.dmg,phase:"out",pauseT:0,hitOut:false,hitBack:false})}
+    },
+    act(ctx,a,_time,dt){
+      const b=ctx.boss;b.y+=(ctx.floorY+2-b.y)*Math.min(1,dt/80);b.clearTint();
+      if(!ctx.scene.quest?.waves.some(w=>w.move==="pageBoomerang")&&a.t>120)ctx.open("pageBoomerang");
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/180);
+      b.y+=(ctx.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
+    },
+    stepWave(ctx,w,time,dt){
+      const h=ctx.hero,g=ctx.fx;
+      if(w.phase==="out"){
+        w.x+=w.d*w.v*dt/1000;
+        if(!w.hitOut&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitOut=true;ctx.hurt(w.dmg,w.x-w.d*20)}
+        if((w.x-w.endX)*w.d>=0){w.x=w.endX;w.phase="pause";w.pauseT=0;playSfx("reveal")}
+      }else if(w.phase==="pause"){
+        w.pauseT+=dt;
+        if(w.pauseT>=w.pauseMs){w.phase="back";w.d=-w.d;playSfx("dash")}
+      }else{
+        w.x+=w.d*w.v*dt/1000;
+        if(!w.hitBack&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitBack=true;ctx.hurt(w.dmg,w.x-w.d*20)}
+        if((w.x-w.x0)*w.d>=0)return false;
+      }
+      const y=GROUND_Y-w.high/2-2,flash=w.phase==="pause";
+      /* 翻飛羊皮紙書頁（折返前閃白） */
+      g.fillStyle(flash?0xffffff:0xf3e4c2,1).fillRect(w.x-22,y-14,44,28);
+      g.lineStyle(2,flash?0xffdf6b:0x3d2410,1).strokeRect(w.x-22,y-14,44,28);
+      if(!flash){const sy=Math.sin(time/55)*5;g.lineStyle(2,0x4c3a6e,.85).beginPath().moveTo(w.x-14,y-4+sy*.3).lineTo(w.x+14,y-4-sy*.3).moveTo(w.x-14,y+5-sy*.3).lineTo(w.x+14,y+5+sy*.3).strokePath()}
+      return true;
+    }
+  },
+  /* 翻頁吸墨衝：同衝撞橫掃，撞牆書頁散開掉在地上（最大破綻） */
+  pageRush:{
+    pickDir:QUEST_MOVES.charge.pickDir,
+    wind(ctx,a,time,dt){
+      const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90;
+      b.y+=(ctx.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(ctx.k*(1-.05*p)).setTint(0xc8a8ff);
+      if(b.y<ctx.floorY-30)a.t=Math.min(a.t,w*.4);
+      g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
+      g.fillStyle(0xffd0d6,.9);
+      for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      ctx.say("翻頁衝！跳起來或上平台");
+      if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
+    },
+    act(ctx,a,time,dt){
+      const C=ctx.cfg,s=ctx.scene,b=ctx.boss,h=ctx.hero,wall=ctx.wall(a.dir);
+      b.x+=a.dir*ctx.v(C.speed)*dt/1000;b.y=ctx.floorY+4;b.setAngle(a.dir*13).setScale(ctx.k*1.05,ctx.k*.96);ctx.ghost(time,42);
+      if(time-(a.dust||0)>50){a.dust=time;s.fxDust(b.x-a.dir*70,GROUND_Y+2,1.2,.6)}
+      if(!a.hit&&Math.abs(h.x-b.x)<74&&h.body.bottom>GROUND_Y-C.high){a.hit=true;ctx.hurt(C.dmg,b.x-a.dir*40)}
+      if(!ctx.isCurrent(a)||(b.x-wall)*a.dir<0)return;
+      b.x=wall;b.clearTint();s.fxShake(260,.009);s.fxDust(wall+a.dir*70,GROUND_Y,1.9,.9);playSfx("land",{hard:true});
+      s.fxBurst(wall+a.dir*50,GROUND_Y-90,{n:20,dir:a.dir>0?Math.PI:0,spread:2.2,speed:[90,340],grav:520,colors:[0xf3e4c2,0xffffff,0x6b4bd6],blend:"NORMAL",ttl:[360,820],scale:1.25});
+      ctx.open("pageRush");
+    },
+    open(ctx,_a,time,dt){
+      const b=ctx.boss,p=Math.sin(time/70);
+      b.y+=(ctx.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle(5*p).setScale(ctx.k*1.02,ctx.k*(.955+.012*p));
+      ctx.say("✶ 書頁散了！快攻擊 ✶","#ffe27a");
+    }
+  }
+});
