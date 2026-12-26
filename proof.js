@@ -26,5 +26,8 @@ function openProof(){
 }
 function closeProof(){
  const p=$("proofPanel");if(!p||p.classList.contains("hidden"))return;
- p.classList.add("hidden");proofReturnFocus?.blur?.();proofReturnFocus=null;document.activeElement?.blur?.();
+ const back=proofReturnFocus;proofReturnFocus=null;
+ p.classList.add("hidden");
+ if(document.body.dataset.input==="keyboard"&&back&&back!==document.body&&back.isConnected&&back.getClientRects?.().length)back.focus({preventScroll:true});
+ else{back?.blur?.();document.activeElement?.blur?.();}
 }

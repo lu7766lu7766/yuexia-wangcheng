@@ -2245,14 +2245,16 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true], [667
           if (!btn.getClientRects().length) continue;
           if (btn.id) seen.add(btn.id);
           const r = btn.getBoundingClientRect(), why = [];
-          if (r.left < u.left - .5 || r.right > u.right + .5) why.push('超出面板左右');
-          if (r.left < 0 || r.right > innerWidth) why.push('超出畫面左右');
-          btn.scrollIntoView({ block: 'nearest' });
-          const r2 = btn.getBoundingClientRect();
-          const hit = document.elementFromPoint(r2.left + r2.width * .5, r2.top + r2.height * .5);
-          if (hit !== btn && !btn.contains(hit)) why.push('被擋 ' + (hit?.id || hit?.className || hit?.tagName));
-          if (parseFloat(getComputedStyle(btn).fontSize) < 14) why.push('字縮小');
-          if (r2.height < 43.5) why.push('按鈕小於 44px：' + Math.round(r2.height));
+          if (r.left < u.left - .5 || r.right > u.right + .5 || r.top < u.top - .5 || r.bottom > u.bottom + .5)
+            why.push('超出面板 ' + Math.round(r.right - u.right) + '/' + Math.round(r.bottom - u.bottom));
+          if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight)
+            why.push('超出畫面 ' + Math.round(r.right - innerWidth) + '/' + Math.round(r.bottom - innerHeight));
+          for (const [x, y] of [[.5, .5], [.08, .2], [.92, .8]]) {
+            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+            if (hit !== btn && !btn.contains(hit)) { why.push('被擋 ' + (hit?.id || hit?.className || hit?.tagName)); break; }
+          }
+          if (parseFloat(getComputedStyle(btn).fontSize) < 15) why.push('字小於 15px');
+          if (btn.scrollWidth > btn.clientWidth + 1 || r.height < 43.5) why.push('按鈕被壓扁或橫向溢出 ' + Math.round(r.height));
           if (why.length) bad.push(tag + ' ' + (btn.id || btn.textContent.slice(0, 6)) + '：' + why.join('、'));
         }
       };
@@ -2636,5 +2638,66 @@ test('v63 急速狼衝在 Boss 場衝得到：起點按住就能撞傷信使並�
     assert.deepEqual([r.scroll, r.flame, r.charge], [['狼', 0], ['狼', 0], ['狼', 0]], m);
     await leave(page);
   }
+  assert.deepEqual(errors, []);
+});
+
+test('v82 B3 連中兩次才再提醒：突進／咒卷／赤焰皆以實際扣血為準、每次最多算一次、閃避與無敵歸零、復活重置', { timeout: 120000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page); await enterBoss(page);
+  const res = await page.evaluate(() => {
+    const s = battleScene, f = T.f, out = {};
+    f.warnCounts = { low: 2, letter: 2, charge: 2, stun: 2 };
+    f.hitStreak = { low: 0, letter: 0, charge: 0 };
+    // 1) 咒卷與赤焰：無敵撞到不累計，實際扣血連中兩次才提醒，閃避／擊碎歸零，單發不重算
+    const fakeLetter = (urgent, took) => {
+      const l = { isBossLetter: true, urgent, resolved: false };
+      f.resolveLetter(l, took);
+      f.resolveLetter(l, true); // 重複呼叫不得再加
+      return f.hitStreak[urgent ? 'low' : 'letter'];
+    };
+    out.lowInvuln = fakeLetter(true, false);
+    out.lowHit1 = fakeLetter(true, true);
+    out.lowDodge = fakeLetter(true, false);
+    out.lowHitA = fakeLetter(true, true);
+    out.lowHitB = fakeLetter(true, true);
+    out.lowShouldWarn = f.shouldWarn('low');
+    f.warnShownKey = ''; f.attack = { start: 991 }; f.triggerWarn('low', '貼地赤焰！跳起來', 500, 300);
+    out.lowAfterWarn = f.hitStreak.low;
+
+    out.letHit1 = fakeLetter(false, true);
+    out.letHit2 = fakeLetter(false, true);
+    out.letShouldWarn = f.shouldWarn('letter');
+    out.letBreak = fakeLetter(false, false);
+
+    // 2) 突進：無敵撞到不累計且歸零；實際扣血單次衝刺只算 1；連中兩次才提醒；閃過歸零
+    const runDash = (hit, invuln) => {
+      s.hp = s.maxhp; s.invulnUntil = invuln ? s.time.now + 5000 : 0; s.hurtUntil = 0;
+      const wall = f.wall(1);
+      f.boss.setPosition(hit ? s.hero.x : wall - 10, GROUND_Y - 100);
+      if (!hit) f.boss.x = wall - 5;
+      f.attack = { type: 'charge', stage: 'dash', start: s.time.now + Math.random(), dir: 1, hit: false };
+      if (hit) f.updateAttack(s.time.now, 16);
+      f.boss.x = wall + 5;
+      f.updateAttack(s.time.now + 16, 16);
+      return f.hitStreak.charge;
+    };
+    out.chargeInvuln = runDash(true, true);
+    out.chargeHit1 = runDash(true, false);
+    out.chargeMiss = runDash(false, false);
+    out.chargeHitA = runDash(true, false);
+    out.chargeHitB = runDash(true, false);
+    out.chargeShouldWarn = f.shouldWarn('charge');
+
+    // 3) 復活重置 warnCounts 與 hitStreak
+    f.onHeroRevive();
+    out.revive = { warn: { ...f.warnCounts }, streak: { ...f.hitStreak } };
+    return out;
+  });
+  assert.deepEqual(res, {
+    lowInvuln: 0, lowHit1: 1, lowDodge: 0, lowHitA: 1, lowHitB: 2, lowShouldWarn: true, lowAfterWarn: 0,
+    letHit1: 1, letHit2: 2, letShouldWarn: true, letBreak: 0,
+    chargeInvuln: 0, chargeHit1: 1, chargeMiss: 0, chargeHitA: 1, chargeHitB: 2, chargeShouldWarn: true,
+    revive: { warn: { low: 0, letter: 0, charge: 0, stun: 0 }, streak: { low: 0, letter: 0, charge: 0 } }
+  });
   assert.deepEqual(errors, []);
 });

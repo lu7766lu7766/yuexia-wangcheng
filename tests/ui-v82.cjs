@@ -239,7 +239,7 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
     await page.evaluate(() => battleScene.bossFight.enterAnswer());
     await page.waitForTimeout(150);
     await checkVisibleButtons('Boss答題', '#bossUi button', 44);
-    await checkMinFont('Boss答題', '#bossUi #bfText, #bossUi .bq-card, #bossUi .bq-opt', 14.5);
+    await checkMinFont('Boss答題', '#bossUi #bfText, #bossUi .bq-card, #bossUi .bq-opt', 15);
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('domHud')).visibility), 'visible', `${tag} Boss 作答時左上血條仍可見`);
     await page.evaluate(() => quitBossArena());
 
@@ -279,4 +279,95 @@ test('v82 電腦按鍵列：練習完成 3 秒淡出、首獲變身與首進 Bos
   });
   await page.waitForFunction(() => battleScene?.mode === 'boss', null, { timeout: 30000 });
   assert.equal(await page.evaluate(() => document.querySelector('.hotkey-row').classList.contains('is-faded')), false);
+});
+
+test('v82 B1/B2 手機三尺寸：地圖卡片不溢出不撞標題；五關全頁與 Boss 三階段字級 ≥15px、按鈕 ≥44px、不捲動不截字', { timeout: 180000 }, async t => {
+  for (const [w, h] of [[667, 375], [740, 360], [844, 390]]) {
+    const tag = `${w}×${h}`;
+    const page = await open(t, { w, h, touch: true });
+    await enterHall(page, { tutorialDone: true });
+    await page.evaluate(() => showMap());
+    await page.waitForTimeout(100);
+    const mapBad = await page.evaluate(() => {
+      const bad = [];
+      const proof = document.getElementById('proofOpen')?.getBoundingClientRect();
+      const h2 = document.querySelector('#view-map .map-head h2')?.getBoundingClientRect();
+      if (!proof || !h2 || proof.left < h2.right + 4) bad.push('冒險證明與地圖標題重疊');
+      if (proof && proof.height < 43.5) bad.push('冒險證明鈕小於 44px');
+      for (const r of document.querySelectorAll('#view-map .room')) {
+        const rb = r.getBoundingClientRect();
+        for (const ch of r.querySelectorAll('svg, b, .small, .room-kind')) {
+          const cb = ch.getBoundingClientRect();
+          if (cb.top < rb.top - .5 || cb.bottom > rb.bottom + .5 || cb.left < rb.left - .5 || cb.right > rb.right + .5) {
+            bad.push(`${r.querySelector('b')?.textContent}:${ch.tagName} 溢出卡片`);
+          }
+        }
+      }
+      return bad;
+    });
+    assert.deepEqual(mapBad, [], `${tag} 地圖異常`);
+    await page.evaluate(() => closeTools());
+    const scan = (sel, label) => page.evaluate(([sel, label]) => {
+      const root = document.querySelector(sel), bad = [];
+      const vis = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const st = getComputedStyle(el); return st.display !== 'none' && st.visibility !== 'hidden' && st.opacity !== '0'; };
+      for (const el of root.querySelectorAll('*')) {
+        if (!vis(el) || ![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+        const fs = parseFloat(getComputedStyle(el).fontSize);
+        if (fs < 15) bad.push(`${label} 字級<15px: ${el.tagName}${el.id ? '#' + el.id : ''}=${fs}px`);
+      }
+      for (const b of root.querySelectorAll('button')) {
+        if (vis(b) && b.getBoundingClientRect().height < 43.5) bad.push(`${label} 按鈕<44px: ${b.id || b.textContent.trim().slice(0, 8)}`);
+        if (vis(b) && b.scrollWidth > b.clientWidth + 1) bad.push(`${label} 按鈕截字: ${b.textContent.trim().slice(0, 10)}`);
+      }
+      const box = root.querySelector('.q-box') || root;
+      if (box.scrollHeight > box.clientHeight + 2) bad.push(`${label} 需捲動 ${box.scrollHeight}>${box.clientHeight}`);
+      return bad;
+    }, [sel, label]);
+    for (const rid of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) {
+      await page.evaluate(id => openRoom(id), rid);
+      await page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, rid, { timeout: 25000 });
+      const nPages = await page.evaluate(() => battleScene.quest.data.quiz.length);
+      for (let pi = 0; pi < nPages; pi++) {
+        await page.evaluate(pi => { const q = battleScene.quest; q.q.found = q.data.props.map(p => p.id); q.page = pi; q.deal = null; q.ask(); }, pi);
+        await page.waitForTimeout(60);
+        assert.deepEqual(await scan('#questUi', `${rid}:p${pi}`), [], tag);
+      }
+    }
+    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); startBossBattle(); });
+    await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight, null, { timeout: 25000 });
+    for (const stage of [0, 1, 2]) {
+      await page.evaluate(st => {
+        const f = battleScene.bossFight;
+        f.resetStage(st); f.after = null; f.removeCards?.(); f.phase = 'answer';
+        f.picked = []; f.submitted = [];
+        if (st === 1) { f.diag = null; f.enterDiag(0); } else f.dealSteps();
+        f.hintLevel = 0; f.shown = null; f.render();
+      }, stage);
+      await page.waitForTimeout(40);
+      assert.deepEqual(await scan('#bossUi', `boss${stage}:ans`), [], tag);
+      await page.evaluate(() => {
+        const f = battleScene.bossFight, B = window.LessonEngine.BOSS_BANK;
+        f.hintLevel = 3; f.feedback = B.diagnosis.questions[0].variants[0].answers.find(a => !a.ok).why;
+        f.phase = 'wrong'; f.lockUntil = 0; f.shown = null; f.render();
+      });
+      await page.waitForTimeout(40);
+      assert.deepEqual(await scan('#bossUi', `boss${stage}:wrong`), [], tag);
+    }
+  }
+});
+
+test('v82 B5 關閉冒險證明與選單：鍵盤模式還原焦點，觸控模式不留焦點', { timeout: 90000 }, async t => {
+  const desk = await open(t, { w: 1280, h: 720, touch: false });
+  await enterHall(desk, { tutorialDone: true });
+  await desk.evaluate(() => { document.body.dataset.input = 'keyboard'; showMap(); $('proofOpen').focus(); openProof(); closeProof(); });
+  assert.equal(await desk.evaluate(() => document.activeElement?.id), 'proofOpen', '鍵盤關閉冒險證明應還原焦點');
+  await desk.evaluate(() => { closeTools(); document.body.dataset.input = 'keyboard'; $('btnMenu').focus(); openMenu(); closeMenu(true); });
+  assert.equal(await desk.evaluate(() => document.activeElement?.id), 'btnMenu', '鍵盤關閉選單應還原焦點');
+
+  const mob = await open(t, { w: 844, h: 390, touch: true });
+  await enterHall(mob, { tutorialDone: true });
+  await mob.evaluate(() => { document.body.dataset.input = 'touch'; showMap(); $('proofOpen').focus(); openProof(); closeProof(); });
+  assert.notEqual(await mob.evaluate(() => document.activeElement?.id), 'proofOpen', '觸控關閉冒險證明不留焦點');
+  await mob.evaluate(() => { closeTools(); document.body.dataset.input = 'touch'; $('btnMenu').focus(); openMenu(); closeMenu(true); });
+  assert.notEqual(await mob.evaluate(() => document.activeElement?.id), 'btnMenu', '觸控關閉選單不留焦點');
 });
