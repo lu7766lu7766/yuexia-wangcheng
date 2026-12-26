@@ -1,6 +1,8 @@
 "use strict";
-/* v73 探索關卡資料：每關一份 QUEST_ROOMS[roomId]。目前只先遷移城門（pro-01），行為與數值同 v72。
-   關卡對白與畫面只用城堡的說法；課本名詞只在打贏後的結算面板（result）出現。 */
+/* v73 探索關卡資料：每關一份 QUEST_ROOMS[roomId]。
+   關卡對白與畫面只用城堡與手機生活的說法；課本名詞只在打贏後的結算（result）與線索頁出現。
+   result：core＝三天後還該記得的一句話，life／cards＝兩個生活例子或四色卡；heading／rows／html＝收進線索頁的對照表。
+   review＝別關守衛考驗前拿來回想的生活題（第一個選項是正解，出題時洗牌）。 */
 const QUEST_ICON={
   self:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1.500 4 6 5.600 6 11.200A6 6 0 0 1 12 21a6 6 0 0 1-6-7.800c.4-2 1.700-3 2.200-4.800 1.300.7 1.900 1.700 2 3C11.800 9.200 12.600 5.800 12 2Z" fill="currentColor"/></svg>',
   far:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 6.500c4.500-.6 7.300 1 9.300 4 1.200-1.900 2.900-2.900 5-2.800 1.300.1 2.200.8 2.700 1.900l2.500.9-2.300 1.300c-.5 4.200-3.500 6.700-7.700 6.700H5.500l3.700-2.700C5.300 14.700 3 11.600 2.500 6.500Z" fill="currentColor"/></svg>',
@@ -23,10 +25,10 @@ const QUEST_ROOMS={
     candles:[2180,1320],braziers:[1455,2035],brazierY:176,
     /* 四樣沿路可查線索 */
     props:[
-      {id:"clock",name:"自鳴鐘",fx:"clock",x:470,base:QG+4,h:196,say:"噹——噹——路斷了，它靠裡頭的發條還是準時報時。",note:"自鳴鐘：靠自己就會響"},
-      {id:"mirror",name:"傳訊水鏡",fx:"mirror",x:670,base:QG-113,h:176,say:"平常會映出遠方港口的天氣，現在路斷了，只剩一片灰霧。",note:"傳訊水鏡：得問遠方才看得到"},
-      {id:"lamp",name:"石油燈",fx:"lamp",x:865,base:QG+4,h:168,say:"火石和燈油都在燈裡，一擦就亮，不必等外面送什麼來。",note:"石油燈：靠自己就能亮",startTint:0x6d7490,litGlow:{color:0xffb24a,scale:4.6,yRatio:.74}},
-      {id:"dovecote",name:"信鴿架",fx:"dovecote",x:1060,base:QG-113,h:150,say:"鴿子飛不出迷霧，帶不回別城的最新消息，只能空手飛回來。",note:"信鴿架：得靠遠方回信",plateOffset:42,lookDelay:1150,extra:{key:"dove",file:"dove",dx:-6,dy:8,h:35}}],
+      {id:"clock",name:"自鳴鐘",fx:"clock",x:470,base:QG+4,h:196,say:"噹——噹——信路斷了，它靠裡頭的發條照樣準時響，就像手機裡的鬧鐘。",note:"自鳴鐘：靠自己就會響"},
+      {id:"mirror",name:"傳訊水鏡",fx:"mirror",x:670,base:QG-113,h:176,say:"平常能映出遠方港口的天氣，就像用手機查天氣。路一斷，只剩一片灰霧。",note:"傳訊水鏡：得問遠方才看得到"},
+      {id:"lamp",name:"石油燈",fx:"lamp",x:865,base:QG+4,h:168,say:"火石和燈油都裝在燈裡，一擦就亮，跟手機的手電筒一樣，不必等外面送東西來。",note:"石油燈：靠自己就能亮",startTint:0x6d7490,litGlow:{color:0xffb24a,scale:4.6,yRatio:.74}},
+      {id:"dovecote",name:"信鴿架",fx:"dovecote",x:1060,base:QG-113,h:150,say:"鴿子飛不出迷霧，帶不回別城剛發生的事，就像傳出去的訊息一直沒有回音。",note:"信鴿架：得靠遠方回信",plateOffset:42,lookDelay:1150,extra:{key:"dove",file:"dove",dx:-6,dy:8,h:35}}],
     /* 場景圖件：NPC、頭像、中央大件、底座、火盆 */
     scene:{
       keeper:{file:"keeper",h:172,face:"face-keeper",glowColor:0xffb24a},
@@ -42,13 +44,13 @@ const QUEST_ROOMS={
       exit:"返回長廊",
       keeper:"老守門人",
       statue:"石像守衛",boss:"城門守衛",
-      hello:["停步，年輕人！斷線之夜過後，通往遠方驛站的信路全斷了。","奇怪的是，城門裡有些東西照常運轉，有些卻整個停擺了。","先沿路敲敲看那四樣東西，記住哪些還會動，再去城門前找石像守衛吧。"],
+      hello:["停步，年輕人！昨晚信路斷了。","奇怪的是，鐘還在響，水鏡卻什麼都看不見。","幫我查查原因：看看路上那四樣東西，哪些還會動？"],
       left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
-      done:"看明白了吧？鬧鐘不用問人就會響；明天會不會下雨，你得問遠方的人。去城門前找石像守衛吧！",
-      hint:"別急！想想看：如果把城門關起來、斷掉跟外面的往來，這東西手邊還能照常工作嗎？",
+      done:"想知道遠方港口現在有沒有下雨，就得等那邊傳回消息。石像守衛會問你：手機沒網路時，哪些事還做得到？",
+      hint:"想一想：把手機的網路關掉，這件事要靠別的地方傳東西過來嗎？不用的話就做得到。",
       early:"城門前的四樣東西還沒查完吧？先摸清楚再來接受我的考驗。",
-      ask:"想過城門？說得出哪些事得向遠方打聽，我才讓你試試我的拳頭！",
-      rule:"把每件信物分到對應的火盆",
+      ask:"想過城門？先答我：手機完全沒有網路，哪些事還做得到？",
+      rule:"現在手機完全沒有網路，下面哪些事還做得到？",
       pass:"好眼力！既然分得清裡外，就接下我這雙石拳吧！",
       roar:"石像動真格了！",
       lost:"不敵城門守衛…已通過的考驗會保留，這次守衛的體力變弱了，再來一次！",
@@ -68,22 +70,28 @@ const QUEST_ROOMS={
     quiz:[{
       type:"sort",
       layout:"grid",
-      rule:"把每件信物分到對應的火盆",
+      rule:"現在手機完全沒有網路，下面哪些事還做得到？",
       perCat:[2,1],reduceAt:3,hintAt:2,
       submitLabel:"請守衛判定",
       brazierFeed:true,
       options:[
-        {key:0,label:"自己就行",icon:"self",tone:"self",far:"0"},
-        {key:1,label:"要問遠方",icon:"far",tone:"far",far:"1"}],
+        {key:0,label:"還做得到",icon:"self",tone:"self",far:"0"},
+        {key:1,label:"做不到",icon:"far",tone:"far",far:"1"}],
       items:[
-        {id:"hourglass",name:"沙漏",ans:0,far:false,why:"沙子就在玻璃瓶裡，倒過來就能計時，哪需要去問遠方？"},
-        {id:"abacus",name:"口袋算盤",ans:0,far:false,why:"算珠就在你指尖，自己撥一撥就算出來了，不必問遠方！"},
-        {id:"notebook",name:"隨身筆記本",ans:0,far:false,why:"字早就寫在你自己的本子裡，關上城門照樣翻得開，不必問遠方！"},
-        {id:"album",name:"紙本相簿",ans:0,far:false,why:"照片都貼在紙頁上了，關上門也能隨時翻看，哪需要問遠方？"},
-        {id:"market",name:"他城今日菜價",ans:1,far:true,why:"城外市場的行情天天在變，關在屋裡光靠猜可算不出來，得問遠方！"},
-        {id:"friend",name:"別城朋友剛說的話",ans:1,far:true,why:"朋友人在別城，沒人把話送過來，你手邊怎麼會知道他剛說了什麼？"},
-        {id:"ship",name:"商船現在開到哪了",ans:1,far:true,why:"海上的船一直在動，沒從遠方回報位置，靠自己哪知道它到哪了？"},
-        {id:"notice",name:"遠方王都的最新告示",ans:1,far:true,why:"那是王都剛貼出的新消息，信路沒通之前，城裡根本收不到，得問遠方！"}],
+        {id:"alarm",name:"設定明早的鬧鐘",img:"assets/hd82/phone-alarm.svg",ans:0,far:false,why:"鬧鐘的時間手機自己會算，沒有網路照樣準時響。"},
+        {id:"torch",name:"打開手電筒",img:"assets/hd82/phone-torch.svg",ans:0,far:false,why:"手電筒就是手機背後那顆燈，打開就亮，不用網路。"},
+        {id:"camera",name:"拍一張照片",img:"assets/hd82/phone-camera.svg",ans:0,far:false,why:"拍照用的是手機的鏡頭，照片直接存在手機裡。"},
+        {id:"calc",name:"用計算機算 35＋18",img:"assets/hd82/phone-calc.svg",ans:0,far:false,why:"計算機的算法就在手機裡，35＋18 它自己算得出來。"},
+        {id:"photos",name:"看存在手機裡的照片",img:"assets/hd82/phone-photos.svg",ans:0,far:false,why:"照片已經存在手機裡，打開就看得到。"},
+        {id:"saved",name:"播放已經下載的影片",img:"assets/hd82/phone-saved.svg",ans:0,far:false,why:"影片早就下載到手機裡了，沒有網路也能播。"},
+        {id:"stopwatch",name:"用碼表計時",img:"assets/hd82/phone-stopwatch.svg",ans:0,far:false,why:"碼表是手機自己在數時間，不用問別的地方。"},
+        {id:"message",name:"收到同學剛傳來的訊息",img:"assets/hd82/phone-message.svg",ans:1,far:true,why:"訊息在同學那邊，要靠網路傳過來；沒有網路就等不到。"},
+        {id:"live",name:"看正在直播的球賽",img:"assets/hd82/phone-live.svg",ans:1,far:true,why:"直播是球場那邊邊拍邊傳，沒有網路就收不到畫面。"},
+        {id:"bus",name:"查公車還有多久到站",img:"assets/hd82/phone-bus.svg",ans:1,far:true,why:"公車現在開到哪，要靠網路向外面問才知道。"},
+        {id:"notice",name:"查今天最新的停課公告",img:"assets/hd82/phone-notice.svg",ans:1,far:true,why:"今天有沒有停課是剛公布的消息，沒有網路看不到最新的。"},
+        {id:"send",name:"把照片傳給遠方的朋友",img:"assets/hd82/phone-send.svg",ans:1,far:true,why:"照片要經過網路，才能送到朋友那裡。"},
+        {id:"stream",name:"播放還沒下載的線上影片",img:"assets/hd82/phone-stream.svg",ans:1,far:true,why:"影片還沒下載，檔案還在別的地方，要有網路才看得到。"},
+        {id:"rain",name:"查現在會不會下雨",img:"assets/hd82/phone-rain.svg",ans:1,far:true,why:"現在的天氣要看外面剛傳來的資料，沒有網路查不到。"}],
       wrongTitle:it=>"「"+it.name+"」放錯火盆了"}],
     /* 守衛數值與三招：每個成對數字是［第一階段, 半血後］，時間是毫秒 */
     boss:{
@@ -103,12 +111,17 @@ const QUEST_ROOMS={
         dive:{wind:[900,800],lock:350,fall:150,half:78,dmg:16,open:[1300,1150],top:185},
         charge:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2200,2000],run:200},
         slam:{wind:[900,800],near:85,dmg:14,open:[1400,1200],waveHigh:44,wave:[340,410]}}},
-    /* 打贏後的結算對照表（課本名詞只在這裡揭曉） */
+    /* 打贏後的結算與線索頁對照表（課本名詞只在這裡揭曉） */
     result:{
+      core:"手機裡已經有的，可以自己處理；要拿最新資料，就得連線。",
+      life:[{t:"看已經下載的影片",d:"影片在手機裡，沒網路也能看"},{t:"看直播",d:"現場的畫面要連網才收得到"}],
       heading:"剛才學到的其實就是——本機與伺服器",
       rows:[
-        {kind:"self",icon:"self",title:"自己就行＝本機",sub:"裝置自己就能處理",castle:"自鳴鐘、石油燈、沙漏、口袋算盤、隨身筆記本、紙本相簿",life:"手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片",mem:"就算拔掉網路線，裝置靠自己也能照常用。"},
-        {kind:"far",icon:"far",title:"要問遠方＝伺服器",sub:"向遠方的電腦要資料",castle:"傳訊水鏡、信鴿架、他城菜價、別城朋友的話、商船位置、王都告示",life:"查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況",mem:"資料住在遠方的電腦裡，必須連線才能拿到。"}]}
+        {kind:"self",icon:"self",title:"自己就行＝本機",sub:"裝置自己就能處理",castle:"自鳴鐘、石油燈、鬧鐘、手電筒、拍照、計算機、存好的照片與影片",life:"手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片",mem:"就算拔掉網路線，裝置靠自己也能照常用。"},
+        {kind:"far",icon:"far",title:"要問遠方＝伺服器",sub:"向遠方的電腦要資料",castle:"傳訊水鏡、信鴿架、同學的訊息、球賽直播、公車到站、停課公告",life:"查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況",mem:"資料住在遠方的電腦裡，必須連線才能拿到。"}]},
+    review:[
+      {q:"手機沒有網路時，哪一件還做得到？",options:["看昨天存在手機裡的照片","看現在正在比的球賽直播"],why:"直播要從現場傳過來，沒網路收不到；存好的照片就在手機裡。"},
+      {q:"想知道公車現在開到哪了，手機得怎麼做？",options:["連網向外面問","翻手機裡存好的舊資料"],why:"公車一直在動，現在的位置只能連網向外面問。"}]
   },
 
   /* ===== pro-02 信使大廳：去信與回信（order → pick 兩頁；偷信鬼） ===== */
@@ -135,14 +148,14 @@ const QUEST_ROOMS={
       exit:"返回長廊",
       keeper:"信使長",
       statue:"偷信鬼",boss:"偷信鬼",
-      hello:["你來得正好！公告信全亂了套，信使們拿著空信封到處亂跑。","有人沒寫信就等回音，有人信寄丟了還在怪對方不理他。","沿路看看這四樣東西，弄懂一封信是怎麼走的，再去找偷信鬼討回信袋！"],
+      hello:["公告塔沒有回信。","有人說信沒送出去，也有人說櫃台出了事。","沿著信路查一遍：看看那四樣東西，再去找偷信鬼討回信袋！"],
       left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
-      done:"就像在飯館點菜：你先開口說要什麼，廚房做好，才端回來給你。沒人開口，廚房可不會自己上菜。",
+      done:"先寫清楚要什麼，送到櫃台，櫃台處理好，才會有回信。",
       hint:"別急！照著一趟信的順序想：先寫下要什麼，寄出去，對方收到才找，最後把東西帶回來。",
       early:"大廳裡的四樣東西還沒看完吧？先摸清楚信怎麼走，再來討信袋！",
       ask:"想要信袋？先說清楚信是怎麼走的！",
       rule:"依先後順序點選四張卡片",
-      pass:"哼，算你懂！有本事就追上我！",
+      pass:"看來你弄懂了。那就追上我試試！",
       roar:"偷信鬼抓狂了！",
       lost:"不敵偷信鬼…已通過的考驗會保留，這次偷信鬼的體力變弱了，再來一次！",
       help:"信使長會在途中拋進愛心幫你！",
@@ -166,25 +179,25 @@ const QUEST_ROOMS={
         groups:[
           {id:"chart",steps:["寫下「我想借航海圖」","信鴿飛往藏書塔","館員在架上找到海圖","信鴿帶著海圖飛回來"],
             whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
-          {id:"bread",steps:["寫下「我要兩條麵包」","小弟跑去麵包坊","師傅把麵包烤好裝籃","小弟提著麵包回來"],
+          {id:"bread",steps:["寫下麵包訂單","信差送到麵包坊","師傅依訂單裝好兩條麵包","信差帶回麵包"],
             whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
           {id:"ferry",steps:["寫下「明天幾點開船？」","信差騎馬趕去碼頭","船長查好開船時刻","信差帶著答案回來"],
             whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]},
-          {id:"med",steps:["寫下「請給我退燒藥方」","學徒跑去醫官家","醫官寫好藥方","學徒拿著藥方回來"],
+          {id:"loan",steps:["寫下借閱書單","學徒送到藏書閣","館員照書單找出那本書","學徒抱著書回來"],
             whyByPos:["還沒開口，對方怎麼知道你要什麼？","信還沒送到，那邊怎麼會開始找？","東西還沒找到，拿什麼回來？"]}]
       },
       {
         type:"pick",
-        rule:"卡在哪裡？",
+        rule:"這趟送信進行到哪一步？",
         count:2,reducedCount:1,reduceAt:3,hintAt:2,
         submitLabel:"交給偷信鬼看",
         items:[
-          {id:"s1",group:"send",prompt:"信寫好了，送信筒卻卡住，信還躺在筒子裡。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:0,why:"信還躺在送信筒裡，根本還沒從我們這頭寄出去！"},
-          {id:"s2",group:"send",prompt:"信鴿還沒起飛，籠門就被風關上了。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:0,why:"信鴿連飛都沒飛出去，對方根本還沒收到信！"},
-          {id:"w1",group:"wait",prompt:"信送到了塔裡，可是守塔人睡著了，等了一整天都沒有消息。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:1,why:"信已經送到了，是對方睡著沒有回信回來！"},
-          {id:"w2",group:"wait",prompt:"櫃台的鈴響了，卻沒有人起身去找卷宗，也沒有信回來。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:1,why:"鈴響代表信已送到櫃台，只是對方沒有開始找也沒有回信！"},
-          {id:"o1",group:"ok",prompt:"信差喘著氣跑回來，把答案交到你手上。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:2,why:"答案已經跟著信差回到你手上，這一趟順利送到了！"},
-          {id:"o2",group:"ok",prompt:"回信匣亮了，裡面正是你要的公告。",options:["信沒寄出去","寄到了，對方沒回音","回信順利送到"],ans:2,why:"回信已經躺進回信匣，要的東西順利送到了！"}]
+          {id:"s1",group:"send",prompt:"信寫好了，送信筒卻卡住，信還躺在筒子裡。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:0,why:"信還躺在送信筒裡，這一趟還沒寄出去。"},
+          {id:"s2",group:"send",prompt:"你把想借的書名寫好放在桌上，卻忘了交給信使。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:0,why:"書單還在桌上，根本還沒寄出去。"},
+          {id:"w1",group:"wait",prompt:"信送到了塔裡，可是守塔人睡著了，等了一整天都沒有消息。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:1,why:"信已經送到塔裡，只是守塔人睡著了，回信還沒回來。"},
+          {id:"w2",group:"wait",prompt:"櫃台的鈴響了，卻沒有人起身去找卷宗，也沒有信回來。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:1,why:"鈴響代表信已送到櫃台，只是回信還沒出發。"},
+          {id:"o1",group:"ok",prompt:"信差喘著氣跑回來，把答案交到你手上。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:2,why:"答案已經交到你手上，就是收到回信了。"},
+          {id:"o2",group:"ok",prompt:"回信匣亮了，裡面正是你要的公告。",options:["尚未寄出","已送達，還沒收到回信","已收到回信"],ans:2,why:"回信匣裡就是你要的公告，回信已經到了。"}]
       }],
     boss:{
       pose:"imp",tex:"enemy-letter-imp",height:200,fly:true,onPlinth:false,restY:340,restBob:8,
@@ -202,28 +215,33 @@ const QUEST_ROOMS={
         letterRain:{wind:[900,850],count:4,half:60,spacing:265,fall:220,top:145,dmg:15,open:[1200,1100]},
         pounce:{wind:[900,800],lock:350,fall:150,half:72,slideDist:180,slideMs:260,slideHigh:68,dmg:17,open:[2000,1850],top:185}}},
     result:{
+      core:"瀏覽器先提出請求，伺服器收到後再回應。",
+      life:[{t:"搜尋球員名字",d:"手機先把要找的東西送出去"},{t:"收到搜尋結果",d:"網站收到後，才把結果送回來"}],
       heading:"剛才學到的其實就是——請求與回應",
       rows:[
         {kind:"self",icon:"self",title:"去信＝請求（Request）",sub:"先開口說要什麼",castle:"寫信台、送信筒",life:"瀏覽器／用戶端開口要：按下搜尋、點開影片、重新整理",mem:"沒人開口，對方不會自己送資料過來。"},
-        {kind:"far",icon:"far",title:"回信＝回應（Response）",sub:"收到才找並送回",castle:"遠方櫃台、回信匣",life:"伺服器送回：搜尋結果、影片內容、最新公告",mem:"網頁打不開時，先想想：是沒寄出去，還是對方沒回？"}],
-      html:`<p class="q-url-note">口訣：<b>瀏覽器問，伺服器答。</b></p>`}
+        {kind:"far",icon:"far",title:"回信＝回應（Response）",sub:"收到才找並送回",castle:"遠方櫃台、回信匣",life:"伺服器送回：搜尋結果、影片內容、最新公告",mem:"這次開啟網頁時，瀏覽器先提出請求，伺服器再回應。"}],
+      html:`<p class="q-url-note">口訣：<b>瀏覽器問，伺服器答。</b></p>`},
+    review:[
+      {q:"在手機上搜尋球員名字，是誰先開口？",options:["手機先送出要找的東西","網站猜到你想找什麼，自己送來"],why:"沒有人先送出要找什麼，網站不會自己把結果送來。"},
+      {q:"點一支影片，畫面一直轉圈圈。哪個說法比較對？",options:["要看的東西送出去了，影片還沒傳回來","影片早就在手機裡，只是不想播"],why:"手機要先送出想看什麼，對方傳回來才播得出來；轉圈圈是還在等。"}]
   },
 
   /* ===== pro-03 地圖室：名字、門牌與地址（動態 fill → 動態 pick；發瘋的地圖冊） ===== */
   "pro-03":{
     id:"pro-03",
     name:"地圖室",
-    barTitle:"發瘋的地圖冊",
+    barTitle:"失序的地圖冊",
     cluePrefix:"地圖室・",
     art:"assets/hd73/",
     width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
     platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
     candles:[2180,1320],braziers:[],brazierY:176,
     props:[
-      {id:"map-book",glyphs:[{t:"白塔城",u:.27,v:.29,s:9,c:"#3a2412"},{t:"17 號",u:.6,v:.3,s:12,c:"#8c1d2c"}],name:"城名名冊",fx:"map-book",x:470,base:QG+4,h:186,say:"翻到『白塔城』那一行，旁邊寫著門牌：17 號。名字好記，門牌才找得到路。",note:"名冊：用名字查出門牌號碼"},
+      {id:"map-book",glyphs:[{t:"白塔城",u:.27,v:.29,s:9,c:"#3a2412"},{t:"17 號",u:.6,v:.3,s:12,c:"#8c1d2c"}],name:"城名名冊",fx:"map-book",x:470,base:QG+4,h:186,say:"翻到『白塔城』那一行：17 號。這是昨天的名冊，出發前記得核對今天的新名冊。",note:"名冊：用名字查出門牌號碼，要看最新的"},
       {id:"map-post",glyphs:[{t:"17",u:.25,v:.81,s:13,c:"#ffe27a"},{t:"23",u:.71,v:.775,s:13,c:"#ffe27a"},{t:"31",u:.3,v:.665,s:13,c:"#ffe27a"},{t:"42",u:.72,v:.62,s:13,c:"#ffe27a"}],name:"驛馬路標",fx:"map-post",x:670,base:QG-113,h:174,say:"路標上全是號碼，一個城名也沒有。沒查名冊的信，馬兒一步也不走。",note:"驛馬路標：只認門牌號碼"},
       {id:"map-envelope",name:"地址信封樣本",fx:"map-envelope",x:865,base:QG+4,h:172,say:"先寫哪座城，再寫哪個房間，最後寫要找什麼。順序對了，信才送得到。",note:"地址寫法：城 → 房間 → 要找什麼"},
-      {id:"map-sign",glyphs:[{t:"白塔城",u:.5,v:.61,s:12,c:"#7a6a48"},{t:"分館",u:.5,v:.52,s:12,c:"#7a6a48"},{t:"黑鴉鎮",u:.5,v:.42,s:14,c:"#a3142a"}],name:"冒牌招牌",fx:"map-sign",x:1060,base:QG-113,h:162,say:"招牌寫著『白塔城．分館．黑鴉鎮』。前面寫得再像，最後那個名字才是真正的主人：黑鴉鎮！",note:"冒牌招牌：看最後面的名字"}],
+      {id:"map-sign",glyphs:[{t:"白塔城",u:.5,v:.61,s:12,c:"#7a6a48"},{t:"王都",u:.5,v:.52,s:12,c:"#7a6a48"},{t:"黑鴉鎮",u:.5,v:.42,s:14,c:"#a3142a"}],name:"冒牌招牌",fx:"map-sign",x:1060,base:QG-113,h:162,say:"名冊上寫著『白塔城．王都』。這塊招牌卻寫『白塔城．王都．黑鴉鎮』！從右往左對，整個名字都要對得上。",note:"冒牌招牌：從右往左，對完整的名字"}],
     scene:{
       keeper:{file:"map-npc",h:172,face:"map-face",glowColor:0xc8b6ff},
       bossFace:"map-foe-face",
@@ -232,29 +250,29 @@ const QUEST_ROOMS={
     talk:{
       exit:"返回長廊",
       keeper:"老製圖師",
-      statue:"發瘋的地圖冊",boss:"發瘋的地圖冊",
-      hello:["信封上只寫了『白塔城』三個字，信使在路口轉了三圈，還是不知道往哪走。","驛馬只認門牌號碼，不認城的名字。","看看我這四樣寶貝，學會怎麼查、怎麼寫，再去馴服那本發瘋的地圖冊！"],
+      statue:"失序的地圖冊",boss:"失序的地圖冊",
+      hello:["信封上只寫了『白塔城』三個字，信使在路口轉了三圈，還是不知道往哪走。","驛馬只認門牌號碼，不認城的名字。","看看我這四份線索，學會怎麼查、怎麼寫，再去馴服那本失序的地圖冊！"],
       left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
       done:"就像打電話：你記得的是同學的名字，通訊錄幫你換成號碼，電話才撥得出去。",
-      hint:"別急！名冊上先對清楚名字別看岔成相似的城；辨認招牌時，前面寫得再像，最後那個名字才是真正的主人。",
-      early:"地圖室的四樣寶貝還沒看完吧？先學會查名冊再來找我！",
+      hint:"名冊上先把名字看清楚，別和相似的城搞混；認招牌時從右往左逐段和名冊對，整個名字都要對得上。",
+      early:"地圖室的四份線索還沒看完吧？先學會查名冊再來找我！",
       ask:"想讓我聽話？先證明你找得到路！",
       rule:"查名冊寫信封",
       pass:"地址對了……那就看你走不走得過去！",
-      roar:"地圖冊瘋狂翻頁了！",
-      lost:"不敵發瘋的地圖冊…已通過的考驗會保留，這次地圖冊的體力變弱了，再來一次！",
+      roar:"地圖冊失控翻頁了！",
+      lost:"不敵失序的地圖冊…已通過的考驗會保留，這次地圖冊的體力變弱了，再來一次！",
       help:"老製圖師會在途中拋進愛心幫你！",
-      winTitle:"地圖室點亮！地圖冊乖乖聽話了",
-      replayTitle:"再次馴服發瘋的地圖冊！",
+      winTitle:"地圖室點亮！航線恢復了",
+      replayTitle:"再次馴服失序的地圖冊！",
       tipStart:t=>"往右走，靠近老製圖師，看到「！」就"+t+"。",
       tipLeft:(n,t)=>"沿路還有 "+n+" 樣東西沒看：看到「！」就"+t+"，或揮武器敲一下。",
       tipPass:"考驗已通過，到地圖室右邊迎戰地圖冊！",
-      tipAsk:"四樣都看過了，到地圖室右邊找發瘋的地圖冊。",
-      goalFight:"目標：馴服發瘋的地圖冊",
+      tipAsk:"四樣都看過了，到地圖室右邊找失序的地圖冊。",
+      goalFight:"目標：馴服失序的地圖冊",
       goalLook:(done,total)=>"目標：查看四樣東西（"+done+"/"+total+"）",
       goalAsk:"目標：接受地圖冊的考驗",
       goalWon:"地圖室點亮！",
-      goalBattle:"目標：擊敗發瘋的地圖冊"},
+      goalBattle:"目標：擊敗失序的地圖冊"},
     quiz:[
       {
         type:"fill",layout:"all",previewMode:"live",
@@ -263,21 +281,20 @@ const QUEST_ROOMS={
         submitLabel:"交給地圖冊看",
         items(){
           const pairs=[["白塔城","白樺城"],["黑鴉鎮","黑岩鎮"],["金獅港","金沙港"],["銀月村","銀星村"]];
-          const rooms=["藏書閣","廚房","馬廄","鐘樓","藥房"];
-          const things=["航海圖","麵包食譜","馬鞍","敲鐘時刻表","藥草圖鑑"];
+          /* 房間和要找的東西成對出，不會出現「到馬廄找航海圖」 */
+          const places=[["藏書閣","航海圖"],["廚房","麵包食譜"],["馬廄","馬鞍"],["鐘樓","敲鐘時刻表"],["藥房","藥草圖鑑"]];
           const pair=bossShuffle(pairs)[0],other=bossShuffle(pairs.filter(p=>p!==pair))[0];
           const targetFirst=Math.random()<.5,target=targetFirst?pair[0]:pair[1],twin=targetFirst?pair[1]:pair[0];
           const nums=bossShuffle([11,14,17,23,29,31,37,42,48,53]).slice(0,4);
           const roster=bossShuffle([[target,nums[0]],[twin,nums[1]],[other[0],nums[2]],[other[1],nums[3]]]);
           const numOpts=bossShuffle([nums[0],nums[1],nums[2]]).map(n=>n+" 號");
-          const rmPick=bossShuffle(rooms).slice(0,3),thPick=bossShuffle(things).slice(0,3);
-          const targetRoom=rmPick[0],targetThing=thPick[0];
-          const rmOpts=bossShuffle(rmPick),thOpts=bossShuffle(thPick);
+          const three=bossShuffle(places).slice(0,3),[targetRoom,targetThing]=three[0];
+          const rmOpts=bossShuffle(three.map(p=>p[0])),thOpts=bossShuffle(three.map(p=>p[1]));
           const twinNo=nums[1],ansNo=nums[0];
           const cityByNo=new Map(roster.map(([c,n])=>[n+" 號",c]));
           return [{
             id:"map-"+target+"-"+ansNo,
-            left:()=>`<p class="q-fill-q"><b>委託：</b>把信送到<b>${htmlText(target)}</b>的<b>${htmlText(targetRoom)}</b>，找<b>${htmlText(targetThing)}</b>。</p><div class="q-roster">${roster.map(([c,n])=>`<span>${htmlText(c)}：<b>${n} 號</b></span>`).join("")}</div>`,
+            left:()=>`<p class="q-fill-q"><b>委託：</b>把信送到<b>${htmlText(target)}</b>的<b>${htmlText(targetRoom)}</b>，找<b>${htmlText(targetThing)}</b>。</p><div class="q-roster"><i>今天的名冊</i>${roster.map(([c,n])=>`<span>${htmlText(c)}：<b>${n} 號</b></span>`).join("")}</div>`,
             rows:[
               {id:"no",label:"幫驛馬查門牌",options:numOpts,ans:numOpts.indexOf(ansNo+" 號"),
                 why:"名冊上「"+target+"」旁邊寫的是 "+ansNo+" 號，別寄到別座城去了（"+twin+" 是 "+twinNo+" 號）！"},
@@ -297,20 +314,17 @@ const QUEST_ROOMS={
       },
       {
         type:"pick",
-        rule:"辨真偽招牌：哪個名字才是真正的主人？",
+        rule:"認招牌：從右往左，整個名字都要對得上",
         count:2,reducedCount:1,reduceAt:3,hintAt:2,
         submitLabel:"交給地圖冊看",
         items(){
-          const famous=["白塔城","金獅港","銀月村"],obscure=["黑鴉鎮","黑岩鎮","白樺城","金沙港","銀星村"];
-          const mids=["分館","驛站","公告處","總鋪"];
-          const build=(id,group,famousLast)=>{
-            const f=bossShuffle(famous)[0],o=bossShuffle(obscure)[0],m=bossShuffle(mids)[0];
-            const A=famousLast?o:f,B=famousLast?f:o;
-            const opts=bossShuffle([A,m,B]);
-            return {id,group,prompt:`這塊招牌「${A}．${m}．${B}」真正的主人是誰？`,options:opts,ans:opts.indexOf(B),
-              why:"前面的名字誰都能寫，最後那個「"+B+"」才是真正的主人！"};
-          };
-          return [build("sg1","fake",false),build("sg2","real",true)];
+          return [["白塔城","王都","黑鴉鎮","白塔堡"],["金獅港","南境","黑岩鎮","金獅灣"],["銀月村","北嶺","灰狼寨","銀月莊"]].map(([city,region,crook,twin])=>{
+            const branch=bossShuffle(["分館","驛站","公告處"])[0];
+            return {id:"sg-"+city,group:city,shuffle:true,ans:0,
+              prompt:`名冊認定的正式城名是『${city}．${region}』。下面哪一塊招牌真的屬於它？`,
+              options:[`${branch}．${city}．${region}`,`${city}．${region}．${crook}`,`${branch}．${twin}．${region}`],
+              why:`從最右邊開始，逐段對照名冊。『${region}』和『${city}』兩段都對，才是我們要找的地方。`};
+          });
         }
       }],
     boss:{
@@ -329,14 +343,19 @@ const QUEST_ROOMS={
         pageBoomerang:{wind:[800,750],dist:560,speed:500,pauseMs:250,high:42,dmg:16,open:[1250,1100]},
         pageRush:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2100,1900],run:200}}},
     result:{
+      core:"DNS 把網域名稱換成 IP 位址；辨認網站，要把網域從右往左逐段和官方的對。",
+      life:[{t:"輸入學校網址",d:"手機要先查出它在哪裡"},{t:"找到學校網站的位置",d:"DNS 回給你一組 IP 位址"}],
       heading:"剛才學到的其實就是——DNS 與網址",
       rows:[
         {kind:"self",icon:"self",title:"名冊＝DNS",sub:"名字換成號碼",castle:"城名名冊、驛馬路標",life:"用網域名稱查出 IP 位址，就像通訊錄把同學名字換成電話號碼",mem:"網址是地址，DNS 是通訊錄。"},
-        {kind:"far",icon:"far",title:"地址三段＝網址結構",sub:"城 → 房間 → 要找什麼",castle:"地址信封樣本、冒牌招牌",life:"網域（哪座城）、路徑（哪個房間）、查詢參數（要找什麼）",mem:"看主人，要看第一個單斜線 / 之前、網域的最右邊。"}],
+        {kind:"far",icon:"far",title:"地址三段＝網址結構",sub:"城 → 房間 → 要找什麼",castle:"地址信封樣本、冒牌招牌",life:"網域（哪座城）、路徑（哪個房間）、查詢參數（要找什麼）",mem:"先找出 https:// 後、下一個 / 前的網站名稱，再和已知的官方網域完整比對。"}],
       html:`<p class="q-url">
         <span class="u-proto">https://</span><span class="u-host">library.example.org</span><span class="u-path">/books</span><span class="u-query">?q=map</span>
       </p>
-      <p class="q-url-note"><b>https://</b> 是約好的溝通方式（協定）；<code>school.example.org.fake.example/login</code> 真正的主人是 <b>fake.example</b>。</p>`}
+      <p class="q-url-note"><b>https://</b> 是約好的溝通方式（協定）；<code>school.example.org.fake.example/login</code> 真正的主人是 <b>fake.example</b>。</p>`},
+    review:[
+      {q:"輸入學校網站的名字，手機怎麼知道要連到哪裡？",options:["用名字查出對方的位置號碼","把名字直接當成路線走過去"],why:"名字是給人記的；手機要先用名字查出位置號碼，才找得到。"},
+      {q:"收到一個「中獎」連結，先做哪一件事？",options:["從右往左，整個網站名字都和官方的對一次","開頭看起來像官方的就點進去"],why:"開頭誰都能寫得很像；要從右往左把整個名字對完。"}]
   }
 };
 
@@ -353,7 +372,7 @@ QUEST_ROOMS["pro-04"]={
   props:[
     {id:"sort-green",file:"sort-green",name:"綠印台",fx:"stamp-green",x:470,base:QG+4,h:176,fallbackTint:0x5ec98a,glowColor:0x5ec98a,say:"「你要的公告找到了，隨信附上。」蓋綠印，一切順利。",note:"綠印：順利拿到"},
     {id:"sort-blue",file:"sort-blue",name:"藍印台",fx:"stamp-blue",x:670,base:QG-113,h:172,fallbackTint:0x7fc4ff,glowColor:0x7fc4ff,say:"「我們搬家了，新地址寫在背面。」蓋藍印，照新地址再送一次。",note:"藍印：搬家了，改送新地址"},
-    {id:"sort-yellow",file:"sort-yellow",name:"黃印台",fx:"stamp-yellow",x:865,base:QG+4,h:176,fallbackTint:0xf3d27a,glowColor:0xf3d27a,say:"「查無此房」「你沒有通行證」——蓋黃印，先檢查自己寫的信。",note:"黃印：先檢查自己這邊"},
+    {id:"sort-yellow",file:"sort-yellow",name:"黃印台",fx:"stamp-yellow",x:865,base:QG+4,h:176,fallbackTint:0xf3d27a,glowColor:0xf3d27a,say:"黃印代表目的地找不到，或你目前沒有通行資格。先核對地址和通行證。",note:"黃印：核對地址和通行證"},
     {id:"sort-red",file:"sort-red",name:"紅印台",fx:"stamp-red",x:1060,base:QG-113,h:172,fallbackTint:0xf27485,glowColor:0xf27485,say:"「信收到了，可是我們的機器壞了。」蓋紅印，是對方那邊出狀況，不是你寫錯。",note:"紅印：對方那邊出狀況"}],
   scene:{
     keeper:{file:"sort-npc",h:176,face:"sort-face",glowColor:0xd9b14a},
@@ -369,7 +388,7 @@ QUEST_ROOMS["pro-04"]={
     hint:"先找信裡的線索字：東西附上了嗎？搬去新地方了嗎？是你寫錯少了東西，還是對方機器壞了？",
     early:"四座印泥台還沒看完吧？先認得四種顏色再來！",
     ask:"印章歸我管！想拿回去？先說說這些信該蓋什麼！",
-    rule:"逐封蓋上正確的印章（可切換 ①～④ 回頭改）",
+    rule:"逐封選出適合的印章",
     pass:"蓋得還真準……那就換我來蓋你！",
     roar:"總管舉起大印了！",
     lost:"不敵骨頭總管…已通過的考驗會保留，這次守衛的體力變弱了，再來一次！",
@@ -387,14 +406,14 @@ QUEST_ROOMS["pro-04"]={
     goalBattle:"目標：擊敗骨頭總管"},
   quiz:[{
     type:"sort",layout:"step",noItemImg:true,
-    rule:"替四封信蓋上正確的印章（點 ①～④ 可回頭改）",
+    rule:"逐封選出適合的印章（點編號可回頭改）",
     count:4,reducedCount:2,minCategories:3,reduceAt:3,hintAt:2,
     submitLabel:"請總管判定",
     options:[
-      {key:0,label:"綠印",icon:"check",tone:"green"},
-      {key:1,label:"藍印",icon:"arrow",tone:"blue"},
-      {key:2,label:"黃印",icon:"search",tone:"yellow"},
-      {key:3,label:"紅印",icon:"gear",tone:"red"}],
+      {key:0,label:"收到了",icon:"check",tone:"green"},
+      {key:1,label:"改送",icon:"arrow",tone:"blue"},
+      {key:2,label:"查地址或資格",icon:"search",tone:"yellow"},
+      {key:3,label:"等修復",icon:"gear",tone:"red"}],
     items:[
       {id:"g1",name:"你要的菜單在這裡，請查收。",ans:0,why:"信裡寫了「在這裡，請查收」，東西已經順利送到了，要蓋綠印。"},
       {id:"g2",name:"公告抄好了，跟著這封信一起給你。",ans:0,why:"信裡寫了「一起給你」，代表一切順利、東西隨信附上，要蓋綠印。"},
@@ -404,7 +423,7 @@ QUEST_ROOMS["pro-04"]={
       {id:"b3",name:"信箱移到鐘樓旁，請照新位置再送一次。",ans:1,why:"信裡寫了「移到鐘樓旁」「再送一次」，代表搬家轉送，要蓋藍印。"},
       {id:"y1",name:"查無此房，請看看是不是寫錯字。",ans:2,why:"信裡寫了「查無此房」「寫錯字」，要先檢查自己寫的信，蓋黃印。"},
       {id:"y2",name:"這裡要通行證，你的信裡沒有附。",ans:2,why:"信裡寫了「沒有附」通行證，是我這邊少帶東西，要先檢查自己，蓋黃印。"},
-      {id:"y3",name:"你寫的是「藏書格」，我們這裡沒有這個地方。",ans:2,why:"信裡指出「你寫的是……我們這裡沒有」，是我寫錯地方了，要蓋黃印。"},
+      {id:"y3",name:"信上寫著北塔三樓，但北塔只有兩樓。",ans:2,why:"信上的地方根本不存在，要先核對地址，蓋黃印。"},
       {id:"r1",name:"信收到了，但印刷機卡住，做不出來。",ans:3,why:"信裡寫了「印刷機卡住」，是對方的機器壞了，不是你寫錯，蓋紅印。"},
       {id:"r2",name:"我們處理到一半，墨水櫃倒了，這次沒辦法給你。",ans:3,why:"信裡寫了「墨水櫃倒了」，是對方那邊出狀況，蓋紅印。"},
       {id:"r3",name:"信收到了，但總管的帳本燒壞了，暫時查不出來，我們正在搶修。",ans:3,why:"信裡寫了「帳本燒壞了」「正在搶修」，是對方內部壞掉，蓋紅印。"}],
@@ -424,18 +443,27 @@ QUEST_ROOMS["pro-04"]={
       boneThrow:{wind:[900,820],highY:QG-145,lowH:44,gap:550,speed:[430,490],dmg:14,open:[1200,1050]},
       swordDash:{wind:[900,820],stopDist:160,speed:[740,840],raise:550,reach:210,high:68,dmg:19,open:[2200,2000]}}},
   result:{
+    core:"網站的回應有狀態碼，告訴你這次處理的結果。",
+    cards:[
+      {kind:"green",icon:"check",title:"200 成功",sub:"網頁順利打開"},
+      {kind:"blue",icon:"arrow",title:"301 永久轉址",sub:"自動轉到新網址"},
+      {kind:"yellow",icon:"search",title:"404 找不到頁面",sub:"先核對網址"},
+      {kind:"red",icon:"gear",title:"500 伺服器內部錯誤",sub:"網站那邊出問題"}],
     heading:"剛才學到的其實就是——HTTP 狀態碼",
     rows:[
       {kind:"green",icon:"check",title:"綠印＝2 開頭（200 成功）",sub:"一切順利",castle:"菜單、公告、地窖鑰匙隨信附上",life:"網頁順利打開、搜尋成功出現結果",mem:"2 開頭：成功！"},
-      {kind:"blue",icon:"arrow",title:"藍印＝3 開頭（301 搬家轉址）",sub:"改送新地址",castle:"麵包坊搬南街、換新門牌",life:"網站搬到新網址，自動轉過去",mem:"3 開頭：搬家了！"},
-      {kind:"yellow",icon:"search",title:"黃印＝4 開頭（403／404）",sub:"先檢查自己這邊",castle:"查無此房、沒附通行證、寫錯地名",life:"403 沒權限、404 找不到頁面",mem:"4 開頭：先檢查自己！"},
-      {kind:"red",icon:"gear",title:"紅印＝5 開頭（500 伺服器出錯）",sub:"對方那邊出狀況",castle:"印刷機卡住、墨水櫃倒、帳本燒壞",life:"網站當機或搶修中，稍後再試",mem:"5 開頭：對方的事！"}],
-    html:'<p>完全沒有回信就看不到號碼，多半是斷線或對方整個停擺。</p><p><b>口訣：</b>2 成功，3 搬家，4 先檢查自己，5 是對方（網站）的事。</p>'}
+      {kind:"blue",icon:"arrow",title:"藍印＝3 開頭（301 永久轉址）",sub:"改送新地址",castle:"麵包坊搬南街、換新門牌",life:"網站搬到新網址，自動轉過去",mem:"3 開頭：搬家了！"},
+      {kind:"yellow",icon:"search",title:"黃印＝4 開頭（403／404）",sub:"核對地址和通行資格",castle:"查無此房、沒附通行證、寫錯地名",life:"403 不允許存取、404 找不到",mem:"4 開頭：先核對地址和通行證。"},
+      {kind:"red",icon:"gear",title:"紅印＝5 開頭（500 伺服器內部錯誤）",sub:"對方那邊出狀況",castle:"印刷機卡住、墨水櫃倒、帳本燒壞",life:"網站當機或搶修中，稍後再試",mem:"5 開頭：對方的事！"}],
+    html:'<p>完全沒有回信就看不到號碼，多半是斷線或對方整個停擺。</p><p><b>口訣：</b>2 成功，3 搬家，4 核對地址和通行證，5 是對方（網站）的事。</p>'},
+  review:[
+    {q:"點開連結，畫面說「找不到這個頁面」。先做什麼比較好？",options:["看看連結有沒有打錯或過期","一直重開手機，頁面就會出現"],why:"找不到代表那個地方沒有東西，先核對自己點的連結。"},
+    {q:"畫面寫「我們這邊出了問題，請稍後再試」。是誰的狀況？",options:["網站那邊","我打錯字了"],why:"對方說是他們那邊出問題，等修好再試就行。"}]
 };
 
 /* v73 回信室（pro-05）——成對的符文（真實狀態機推算石板結果，絕非寫死圖片） */
 function questRenderRuneSlab(tokens,expect){
-  let big=0,para=0,extraClose=0,nestedInBig=0,mismatched=0,titleBig=0;
+  let big=0,para=0,extraClose=0,nestedInBig=0,mismatched=0,titleBig=0,loose=0;
   const parts=[];
   for(const tok of tokens){
     if(tok.t==="br"){parts.push("<br>");continue}
@@ -447,18 +475,20 @@ function questRenderRuneSlab(tokens,expect){
       if(v==="【／段】"){if(para>0)para--;else{extraClose++;mismatched++}continue}
       continue;
     }
-    if(tok.role==="title"&&big>0)titleBig++;
+    if(tok.role==="title"){if(big>0)titleBig++}
+    else if(big>0||para===0)loose++; /* 說明要待在【段】裡，不能跟標題一樣大 */
     const cls=["q-slab-txt"];
     if(big>0)cls.push("is-big");
     if(para>0)cls.push("is-para");
     parts.push(`<span class="${cls.join(" ")}">${htmlText(tok.v)}</span>`);
   }
   const cracked=big>0;
-  const ok=!cracked&&para===0&&!extraClose&&!nestedInBig&&!mismatched&&(expect?.titleMustBig?titleBig>0:true);
+  const ok=!cracked&&para===0&&!extraClose&&!nestedInBig&&!mismatched&&!loose&&(expect?.titleMustBig?titleBig>0:true);
   let note="";
   if(cracked)note='<p class="q-slab-note">少了收尾的【／大】，後面的字一路變大，把石板撐裂了！</p>';
   else if(para>0)note='<p class="q-slab-note">少了收尾的【／段】，說明還沒收好。</p>';
   else if(expect?.titleMustBig&&titleBig===0)note='<p class="q-slab-note">標題沒被【大】包起來，沒有變大！</p>';
+  else if(loose)note='<p class="q-slab-note">說明沒有好好包在【段】裡！</p>';
   else if(nestedInBig||extraClose||mismatched)note='<p class="q-slab-note">符文沒有成對收好，畫出來的排版亂掉了。</p>';
   else if(ok)note='<p class="q-slab-note is-ok">標題夠大、說明剛剛好，符文都有成對收好！</p>';
   return {html:`<div class="q-slab${cracked?" is-cracked":""}">${parts.join("")}</div>${note}`,cracked,big,para,ok};
@@ -492,7 +522,7 @@ QUEST_ROOMS["pro-05"]={
   candles:[2180,1320],braziers:[],brazierY:176,
   props:[
     {id:"reply-letter",glyphs:[{t:"【大】",u:.5,v:.73,s:12,c:"#a3142a"},{t:"今晚",u:.5,v:.65,s:12,c:"#3a2412"},{t:"開城門",u:.5,v:.57,s:12,c:"#3a2412"},{t:"【／大】",u:.49,v:.48,s:10,c:"#a3142a"}],file:"reply-letter",name:"符文信",fx:"rune-letter",x:470,base:QG+4,h:174,fallbackTint:0xf3d27a,glowColor:0xffe08a,say:"信上寫著：【大】今晚開城門【／大】。沒有畫，只有字和符文。",note:"符文信：送來的是文字加符文"},
-    {id:"reply-quill",file:"reply-quill",name:"會畫畫的羽毛筆",fx:"rune-quill",x:670,base:QG-113,h:170,fallbackTint:0xbfd8ff,glowColor:0xbfd8ff,say:"讀到【大】，羽毛筆就開始寫大字；讀到【／大】，它就收起大筆，改回平常大小。",note:"羽毛筆：照著符文畫出來"},
+    {id:"reply-quill",file:"reply-quill",name:"會畫畫的羽毛筆",fx:"rune-quill",x:670,base:QG-113,h:170,fallbackTint:0xbfd8ff,glowColor:0xbfd8ff,say:"這支羽毛筆會照著符文排版。有人抹掉了幾個收尾符文，標題和內文混在一起了。",note:"羽毛筆：照著符文畫出來"},
     {id:"reply-slab",glyphs:[{t:"【大】",u:.5,v:.79,s:13,c:"#ffb0ba"},{t:"公",u:.5,v:.62,s:30,c:"#d6efff"},{t:"告",u:.5,v:.33,s:54,c:"#ffffff"}],file:"reply-slab",name:"撐爆的石板",fx:"rune-slab",x:865,base:QG+4,h:174,fallbackTint:0xff9ca8,glowColor:0xff9ca8,say:"這塊石板少了收尾的【／大】，後面的字全跟著變大，把石板撐裂了！",note:"破石板：少了收尾就停不下來"},
     {id:"reply-rubbing",glyphs:[{t:"【大】",u:.25,v:.57,s:11,c:"#a3142a"},{t:"【／大】",u:.25,v:.46,s:9,c:"#a3142a"},{t:"【段】",u:.74,v:.55,s:11,c:"#1d4f91"},{t:"【／段】",u:.74,v:.44,s:9,c:"#1d4f91"}],file:"reply-rubbing",name:"兩種符文的拓本",fx:"rune-rubbing",x:1060,base:QG-113,h:168,fallbackTint:0x9bf0b8,glowColor:0x9bf0b8,say:"【大】用來寫標題，【段】用來寫說明，收尾都要多一條斜線。",note:"拓本：收尾的符文多一條斜線"}],
   scene:{
@@ -505,10 +535,10 @@ QUEST_ROOMS["pro-05"]={
     statue:"墨影",boss:"墨影",
     hello:["回信終於送到了！可是信上沒有圖畫，只有字和奇怪的符文。","會畫畫的羽毛筆看得懂符文，可是最近寫到一半就失控，把公告石板都撐爆了。","看看這四樣東西，找出哪裡少了一筆，再去制伏墨影！"],
     left:n=>"還差 "+n+" 樣東西沒看呢，沿路往右走，高台上的也別漏掉！",
-    done:"就像寫作文用引號：開了「，就要記得收」。不然沒人知道那句話說到哪裡。",
+    done:"就像寫作文用引號：開了上引號，就要記得收下引號，不然沒人知道那句話說到哪裡。",
     hint:"記得三件事：標題用【大】，說明用【段】；開了哪一個，收尾就要多一條斜線把它關起來！",
     early:"四樣東西還沒看完吧？先弄懂符文怎麼配對再來！",
-    ask:"公告是我的塗鴉牆！你連符文都不會配對吧？",
+    ask:"我把標題和內文混在一起了。你能恢復原來的公告嗎？",
     rule:"補好公告石板的符文（一次一格，送出後才畫石板）",
     pass:"成對了……我不甘心！",
     roar:"墨影的筆尖湧出黑墨！",
@@ -526,7 +556,7 @@ QUEST_ROOMS["pro-05"]={
     goalWon:"回信室點亮！",
     goalBattle:"目標：擊敗墨影"},
   quiz:[{
-    type:"fill",layout:"step",previewMode:"submit",
+    type:"fill",layout:"step",previewMode:"submit",shuffleRows:true,
     rule:"補好公告石板的三個符文（點空格 ①②③ 切換）",
     reduceAt:3,hintAt:2,
     submitLabel:"請墨影判定",
@@ -582,11 +612,16 @@ QUEST_ROOMS["pro-05"]={
       inkWave:{wind:[900,820],high:56,speed:300,count:[1,2],reGap:850,dmg:18,open:[1250,1100]},
       rogueRune:{wind:[2000,1700],safeHalf:120,burst:220,dmg:23,open:[2200,2000]}}},
   result:{
+    core:"HTML 標記文字的結構，瀏覽器照著它呈現頁面。",
+    life:[{t:"公告標題",d:"用標題的記號前後包起來"},{t:"公告內文",d:"用段落的記號前後包起來"}],
     heading:"剛才學到的其實就是——HTML 標籤",
     rows:[
       {kind:"self",icon:"check",title:"【大】…【／大】＝<h1>…</h1> 大標題",sub:"標題開頭與收尾",castle:"公告最上面要寫得又大又醒目的那一行",life:"網頁的主標題（<h1>…</h1>），結尾要多斜線 </h1>",mem:"開了 <h1>，一定要收 </h1>。"},
       {kind:"far",icon:"arrow",title:"【段】…【／段】＝<p>…</p> 段落",sub:"說明文字成對包起來",castle:"標題下面的說明句，結尾寫【／段】",life:"網頁裡的段落文字（<p>…</p>），結尾要寫 </p>",mem:"符文成對，少了斜線就停不下來。"}],
-    html:'<p>會畫畫的羽毛筆＝<b>瀏覽器</b>；符文信＝伺服器送回的 <b>HTML</b>。</p><p><b>口訣：</b>伺服器回的是文字，瀏覽器把它畫出來。</p>'}
+    html:'<p>&lt;h1&gt; 標記主標題，&lt;p&gt; 標記段落。瀏覽器依結構與樣式呈現內容。</p><p>會畫畫的羽毛筆＝<b>瀏覽器</b>；符文信＝伺服器送回的 <b>HTML</b>。</p>'},
+  review:[
+    {q:"寫公告時，怎麼讓機器知道哪一行是標題？",options:["用標題的記號把那一行前後包起來","把那一行放在最上面就好"],why:"機器看的是記號，不是位置；要前後包起來才算標題。"},
+    {q:"記號只寫了開頭、忘了收尾，會怎樣？",options:["後面的字也被當成同一種","機器自己猜得到哪裡結束"],why:"沒有收尾，機器就一路把後面的字當成同一種。"}]
 };
 
 function questRoomData(id){if(id==="rest")return typeof REST_ROOM==="undefined"?null:REST_ROOM;return id&&Object.hasOwn(QUEST_ROOMS,id)?QUEST_ROOMS[id]:null}

@@ -261,10 +261,26 @@ if ("serviceWorker" in navigator) {
 <div id="roomPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="roomTitle">
  <div class="help-card menu-card">
   <h2 id="roomTitle"><span class="dia" aria-hidden="true"></span> 關卡</h2>
-  <button type="button" id="roomQuest" class="primary" onclick="closeRoomPanel(false);startQuest(roomPanelId)"></button>
+  <button type="button" id="roomQuest" class="primary" onclick="roomGo()"></button>
   <button type="button" id="roomLesson" onclick="closeRoomPanel(false);openLesson(roomPanelId)"></button>
   <p id="roomNote"></p>
-  <button type="button" onclick="closeRoomPanel()">返回</button>
+  <button type="button" id="roomBack" onclick="roomBack()">返回</button>
+ </div>
+</div>
+
+<!-- v82 冒險證明：地圖頁打開，給老師看或截圖 -->
+<div id="proofPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="proofTitle">
+ <div class="help-card proof-card">
+  <h2 id="proofTitle"><span class="dia" aria-hidden="true"></span> 冒險證明</h2>
+  <p class="proof-who"><b id="proofCls"></b><label>座號 <input id="proofSeat" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="填座號" oninput="saveProofSeat(this)"></label></p>
+  <ul id="proofLamps"></ul>
+  <dl>
+   <dt>第一次就答對</dt><dd id="proofRate"></dd>
+   <dt>第一次答錯的關</dt><dd id="proofWrong"></dd>
+   <dt>時間</dt><dd id="proofTime"></dd>
+  </dl>
+  <p class="proof-note">只供課堂觀察，不當成績。</p>
+  <button type="button" id="proofClose" class="primary" onclick="closeProof()">關閉</button>
  </div>
 </div>
 
@@ -349,7 +365,7 @@ if ("serviceWorker" in navigator) {
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
 
-<div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
+<div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button><div class="map" id="map"></div>
 <p class="small">五個房間都是探索關卡：聽委託、找線索、接受考驗，打贏守衛就會點亮。也可走到門口，看到「！」時按上進門；石骨迴廊需要「信使之印」。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
@@ -405,7 +421,8 @@ if ("serviceWorker" in navigator) {
 <div id="expLog" class="small"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="clues">
 <div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
-<input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button></div></div>
+<input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button>
+<div id="studyNotes"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="relics">
 <div class="card relic-pane-card"><h3>遺物・升級（老師面板・分班）</h3><div id="relicPanel"></div></div></div>
 </div>
@@ -432,6 +449,7 @@ if ("serviceWorker" in navigator) {
 <script id="gameScript" src="game.js?v=81"></script>
 <script src="boss.js?v=81"></script>
 <script src="quest.js?v=81"></script>
+<script src="proof.js?v=81"></script>
 <script src="jobs.js?v=81"></script>
 <script src="world.js?v=81"></script>
 <script src="foes.js?v=81"></script>

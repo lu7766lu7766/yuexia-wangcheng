@@ -168,7 +168,7 @@ test('v70 選單鍵的紅點：過關或升級後亮起，存檔就熄掉；光�
   const page = await open(t); await play(page);
   const dot = () => page.evaluate(() => { refreshChar(); return $('btnMenu').classList.contains('needs-save'); });
   assert.equal(await dot(), false); await page.evaluate(() => { S.hero.xp = 3; }); assert.deepEqual([await dot(), await page.evaluate(() => unsaved())], [false, true]);
-  await page.evaluate(() => { currentRoom = ROOMS[0]; finishRoom(false); }); assert.equal(await dot(), true);
+  await page.evaluate(() => { awardRoom(ROOMS[0]); }); assert.equal(await dot(), true);
   await page.evaluate(() => saveToSlot(0)); assert.equal(await dot(), false);
 });
 

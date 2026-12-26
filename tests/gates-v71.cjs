@@ -53,8 +53,14 @@ test('v71 只開放打勾的關：門、地圖、推薦下一站一致；老師�
   assert.match(await page.locator('#map .room').nth(1).textContent(), /推薦下一站/);
   await page.locator('#map .room').nth(1).click(); await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest); await page.evaluate(() => openLesson('pro-02')); assert.equal(await page.locator('#view-room').isVisible(), true);
-  page.body = sheet(row('112', [])); await page.evaluate(() => Gates.refresh(0));
-  await page.evaluate(() => finishRoom(false)); assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
+  await page.evaluate(() => finishRoom(false)); assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01'], '學生在教材按完成不點亮');
+  await page.evaluate(() => { closeTools(); openRoom('pro-02'); }); await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
+  page.body = sheet(row('112', [])); await page.evaluate(() => Gates.refresh(0)); /* 打到一半老師把這關關掉 */
+  await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
   assert.deepEqual([...new Set(page.asked.map(a => a[0] + a[2]))], ['GET']); assert.ok(page.asked.every(a => !/112|203|builder/.test(a[1])), '讀取時不送出班級或學生資料');
 });
 
