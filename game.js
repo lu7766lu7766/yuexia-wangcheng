@@ -1991,7 +1991,7 @@ function startExplore(force){
   AudioSfx.prepare(S.job);
   const j=JOBS[S.job]; setBg("battle");
   setMsg(j.name+" Lv "+heroLv()+"　HP "+heroMaxHp(gearMods())+" 攻擊 "+Math.round(j.atk*levelMul(heroLv()))+" 暴擊 "+Math.round(j.crit*100)+
-    "%。沿長廊往右探索，走到門口按 "+KeyInput.first("door")+"／點按進門答題。載入素材中…");
+    "%。沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。載入素材中…");
   if(typeof Phaser==="undefined"){
     setMsg("Phaser 載入失敗。可用上方「地圖」按鈕進房間上課，不扣分。");
     showTip($("tutorialMsg"),""); return;
@@ -2265,7 +2265,7 @@ function renderKeyHints(){
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
-  kbd("door")+' 進門　'+kbd("wolf")+' 狼衝　'+kbd("bat")+' 蝠飛　'+kbd("mist")+' 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）<br>'+
+  kbd("door")+' 進門、對話、查看（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝　'+kbd("bat")+' 蝠飛　'+kbd("mist")+' 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）<br>'+
   '<span class="small">按鍵可在「選單 → 設定」自行更換。</span>';
  const foot=document.querySelector(".title-foot");
  if(foot){const door=KeyInput.first("door");
@@ -3899,7 +3899,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       /* 依當下目標給提示：五房都點亮後不再叫人去找房間 */
       const goal=hasSeal()?"封印完成！可回房複習，或逛逛示範區。":
         roomUnlock("boss").open?"五房全亮！走到 Boss 門口挑戰封印。":
-        "沿長廊往右探索，在門口看到「！」就"+useHint()+"進房間。";
+        "沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。";
       showTip(el,goal,true);return}
     const skillTip=(CLASS_SKILLS[this.cfg.jobKey].hold?"按住":"按下")+CLASS_SKILLS[this.cfg.jobKey].name;
     const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
@@ -3950,6 +3950,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return this.doorSprites.find(d=>distance(d)<=90)||null;
   }
   updateDoorPrompt(){
+    if(!this.heroMark)return;
     this.nearDoor=this.doorInRange();
     const kind=this.markKind();
     if(kind===this.heroMark.kind)return;
@@ -3967,7 +3968,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return (d.id==="boss"?hasSeal():S.lit.includes(d.id))?"seen":"new";
   }
   buildHeroMark(){
-    const key="hero-mark",W=120,H=150;
+    const key="act-mark",W=120,H=150;
     if(!this.textures.exists(key))this.textures.addSpriteSheet(key,fbCanvas(3,W,H,(x,i)=>{
       const isNew=i===0,shut=i===2,rim=isNew?"#fff3c4":shut?"#8a90ad":"#d9b14a";
       x.lineJoin="round";x.lineCap="round";

@@ -1065,13 +1065,13 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
     battleScene.tutMsg();
     return $('tutorialMsg').textContent;
   }, setup);
-  assert.match(await tip('none'), /沿長廊往右探索.*進房間答題/);
+  assert.match(await tip('none'), /沿長廊往右探索.*「！」.*進房間闖關/);
   const open5 = await tip('open');
   assert.match(open5, /Boss 門口/);
-  assert.doesNotMatch(open5, /沿長廊|進房間答題/);
+  assert.doesNotMatch(open5, /沿長廊|進房間闖關/);
   const sealed = await tip('sealed');
   assert.match(sealed, /封印完成/);
-  assert.doesNotMatch(sealed, /沿長廊|進房間答題/);
+  assert.doesNotMatch(sealed, /沿長廊|進房間闖關/);
   assert.deepEqual(errors, []);
 });
 

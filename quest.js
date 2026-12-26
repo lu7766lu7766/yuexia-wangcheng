@@ -1131,7 +1131,7 @@ class QuestRoom{
       const t=this.plates[id],y0=t.getData("y0")??t.y;if(t.getData("y0")===undefined)t.setData("y0",y0);
       const want=id===at?Math.min(y0,s.hero.body.bottom-226):y0;t.y+=(want-t.y)*Math.min(1,dt/90);
     }
-    this.mark.setVisible(!this.q.talk&&at!=="keeper").setY(GROUND_Y-226+Math.sin(time/220)*5);
+    this.mark.setVisible(!this.q.talk&&at!=="keeper"&&!QuestUi.open).setY(GROUND_Y-226+(calm?0:Math.sin(time/220)*5));
     for(const p of this.props){
       const seen=this.q.found.includes(p.id);
       if(!seen)p.glow.setAlpha(.3+.18*Math.sin(time/320+p.x));
