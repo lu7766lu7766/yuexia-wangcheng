@@ -1,25 +1,60 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "72";
+const CACHE_VERSION = CACHE_PREFIX + "73";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
+  "assets/hd73/hall-box.webp",
+  "assets/hd73/hall-counter.webp",
+  "assets/hd73/hall-desk.webp",
+  "assets/hd73/hall-face.webp",
+  "assets/hd73/hall-foe-face.webp",
+  "assets/hd73/hall-gate.webp",
+  "assets/hd73/hall-npc.webp",
+  "assets/hd73/hall-tube.webp",
+  "assets/hd73/map-book.webp",
+  "assets/hd73/map-envelope.webp",
+  "assets/hd73/map-face.webp",
+  "assets/hd73/map-foe-face.webp",
+  "assets/hd73/map-gate.webp",
+  "assets/hd73/map-npc.webp",
+  "assets/hd73/map-post.webp",
+  "assets/hd73/map-sign.webp",
+  "assets/hd73/reply-face.webp",
+  "assets/hd73/reply-foe-face.webp",
+  "assets/hd73/reply-foe.webp",
+  "assets/hd73/reply-gate.webp",
+  "assets/hd73/reply-letter.webp",
+  "assets/hd73/reply-npc.webp",
+  "assets/hd73/reply-quill.webp",
+  "assets/hd73/reply-rubbing.webp",
+  "assets/hd73/reply-slab.webp",
+  "assets/hd73/sort-blue.webp",
+  "assets/hd73/sort-face.webp",
+  "assets/hd73/sort-foe-face.webp",
+  "assets/hd73/sort-gate.webp",
+  "assets/hd73/sort-green.webp",
+  "assets/hd73/sort-npc.webp",
+  "assets/hd73/sort-red.webp",
+  "assets/hd73/sort-yellow.webp",
   "./",
-  "index.html?v=72",
-  "style.css?v=72",
-  "prologue.js?v=72",
-  "lesson.js?v=72",
-  "gear.js?v=72",
-  "level.js?v=72",
-  "teacher.js?v=72",
-  "slots.js?v=72",
-  "gates.js?v=72",
-  "game.js?v=72",
-  "boss.js?v=72",
-  "quest.js?v=72",
-  "pwa.js?v=72",
-  "manifest.webmanifest?v=72",
-  "assets/phaser.min.js?v=72",
+  "index.html?v=73",
+  "style.css?v=73",
+  "prologue.js?v=73",
+  "lesson.js?v=73",
+  "gear.js?v=73",
+  "level.js?v=73",
+  "teacher.js?v=73",
+  "slots.js?v=73",
+  "gates.js?v=73",
+  "quest-rooms.js?v=73",
+  "quest-foes.js?v=73",
+  "game.js?v=73",
+  "boss.js?v=73",
+  "quest.js?v=73",
+  "pwa.js?v=73",
+  "manifest.webmanifest?v=73",
+  "assets/phaser.min.js?v=73",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -362,13 +397,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=72")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=73")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

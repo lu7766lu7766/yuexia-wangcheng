@@ -52,8 +52,8 @@ test('平靜模式略過練習，各房可自由進入並保留戰鬥進度', { 
     };
     await moveTo(1200);
     await page.keyboard.press('ArrowUp');
-    await page.waitForFunction(() => currentRoom?.id === 'pro-02' && !$('view-room').classList.contains('hidden'));
-    await page.evaluate(() => closeTools());
+    await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down);
+    await leave();
 
     await moveTo(700);
     await page.locator('#btnMenu').click(); await page.locator('#btnCalm').click(); await page.locator('#menuResume').click();

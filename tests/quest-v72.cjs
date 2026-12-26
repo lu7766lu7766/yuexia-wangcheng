@@ -44,7 +44,7 @@ const toPass = async page => { await lookAll(page); await ask(page); await answe
 test('v72 圖檔都在，進場不缺圖；離線清單列了全部城門圖', { timeout: 60000 }, async t => {
   const page = await open(t);
   assert.deepEqual(page.missing.filter(p => p.includes('hd72')), []);
-  const files = await page.evaluate(() => [...Object.values(QUEST_TEX), ...['face-keeper', 'face-statue', ...QUEST_ITEMS.map(i => 'item-' + i.id)].map(questImg)]);
+  const files = await page.evaluate(() => [...Object.values(questTexMap('pro-01')), ...['face-keeper', 'face-statue', ...QUEST_ROOMS['pro-01'].quiz[0].items.map(i => 'item-' + i.id)].map(f => questImg('pro-01', f))]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const f of files) { assert.ok(fs.existsSync(path.join(ROOT, f)), f); assert.ok(sw.includes(f), '離線清單 ' + f); }
 });
@@ -56,18 +56,18 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   assert.equal(await page.evaluate(() => QuestUi.mode), 'say'); await next(page);
   await page.evaluate(() => battleScene.quest.meetStatue()); assert.match(await page.textContent('#questLine'), /還沒查完/); await next(page);
   assert.equal(await page.evaluate(() => QuestUi.open), false, '線索沒看完不出題');
-  await lookAll(page); assert.deepEqual(await page.evaluate(() => [S.quest.found.length, S.clues.length]), [4, 4]);
+  await lookAll(page); assert.deepEqual(await page.evaluate(() => [questState('pro-01').found.length, S.clues.length]), [4, 4]);
   const deal = await ask(page); assert.equal(deal.length, 4);
   assert.equal(await page.evaluate(() => battleScene.quest.deal.filter(i => i.far).length), 2, '兩類各兩件');
   assert.equal(await page.locator('.q-submit').isDisabled(), true, '沒選完不能送出');
-  await answer(page, true); assert.deepEqual(await page.evaluate(() => [S.quest.pass, S.lit.length, S.moonShards || 0]), [true, 0, 0], '答對只是取得挑戰資格');
+  await answer(page, true); assert.deepEqual(await page.evaluate(() => [questState('pro-01').pass, S.lit.length, S.moonShards || 0]), [true, 0, 0], '答對只是取得挑戰資格');
   await fight(page);
   const before = await page.evaluate(() => ({ hp: battleScene.boss.getData('hp'), xp: S.hero.xp, lv: S.hero.lv, arena: battleScene.worldL }));
   assert.deepEqual([before.hp, before.arena], [2000, 1160]);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); }); assert.equal(await page.evaluate(() => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await page.evaluate(() => battleScene.damageBoss(9999, 1, true));
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
-  const got = await page.evaluate(() => ({ lit: S.lit, quest: S.quest, gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
+  const got = await page.evaluate(() => ({ lit: S.lit, quest: questState('pro-01'), gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
   assert.deepEqual([got.lit, got.quest.pass, got.quest.lose], [['pro-01'], false, 0]); assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
   assert.match(got.text, /本機/); assert.match(got.text, /伺服器/); assert.equal((got.text.match(/經驗/g) || []).length, 1);
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
@@ -88,7 +88,7 @@ test('v72 答錯會說原因並換題；第二次起守門人提示；連錯三�
     await primary(page); const now = await page.evaluate(() => battleScene.quest.deal.map(i => i.id)); assert.equal(now.length, n < 3 ? 4 : 2);
     assert.notDeepEqual([...now].sort(), [...last].sort(), '換一批'); last = now;
   }
-  assert.deepEqual(await page.evaluate(() => [battleScene.hp, questBossHp(S.quest.lose), S.quest.pass]), [hp, 2000, false]);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp, questBossHp(questState('pro-01').lose), questState('pro-01').pass]), [hp, 2000, false]);
 });
 
 test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下限；三次後守門人幫忙', { timeout: 90000 }, async t => {
@@ -97,7 +97,7 @@ test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下�
   for (let n = 0; n < 3; n++) {
     seen.push(await page.evaluate(() => battleScene.quest.maxhp));
     await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); if (!battleScene.dead) { battleScene.time.now += 5000; battleScene.hurtHero(99, battleScene.hero.x + 40); } });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 }); assert.equal(await page.evaluate(() => S.quest.pass), true);
+    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 }); assert.equal(await page.evaluate(() => questState('pro-01').pass), true);
     await primary(page); await page.waitForFunction(() => battleScene.quest.phase === 'fight' && !battleScene.dead && battleScene.hp === battleScene.maxhp, null, { timeout: 8000 });
   }
   seen.push(await page.evaluate(() => battleScene.quest.maxhp));
@@ -108,10 +108,10 @@ test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下�
 test('v72 平靜模式：考驗可以通過，但不打守衛就不點亮；離開後進度還在，關掉平靜模式直接迎戰', { timeout: 90000 }, async t => {
   const page = await open(t, { calm: true }); await toPass(page); await page.waitForFunction(() => QuestUi.mode === 'say'); await next(page);
   assert.equal(await page.evaluate(() => QuestUi.mode), 'card'); await page.evaluate(() => { QuestUi.lock = 0; document.querySelectorAll('#questUi .q-foot button')[1].click(); });
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.quest.pass, S.quest.found.length]), [0, true, 4]);
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, questState('pro-01').pass, questState('pro-01').found.length]), [0, true, 4]);
   await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await primary(page);
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 }); assert.equal(await page.evaluate(() => S.calmMode), false);
-  await page.evaluate(() => toggleCalm()); assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, S.quest.pass, battleScene.worldL]), ['explore', true, 0]);
+  await page.evaluate(() => toggleCalm()); assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, questState('pro-01').pass, battleScene.worldL]), ['explore', true, 0]);
 });
 
 test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏之前場景裡沒有課本名詞', { timeout: 90000 }, async t => {
@@ -119,12 +119,12 @@ test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏�
   const text = () => page.evaluate(() => $('scr-game').innerText + battleScene.children.list.filter(o => o.type === 'Text' && o.visible).map(o => o.text).join());
   assert.doesNotMatch(await text(), words);
   await page.evaluate(() => { const h = battleScene.hero; h.setPosition(400, h.y); battleScene.facing = 1; h.setFlipX(false); }); await page.waitForTimeout(200);
-  await page.evaluate(() => battleScene.attack()); await page.waitForFunction(() => S.quest.found.includes('clock'), null, { timeout: 5000 });
+  await page.evaluate(() => battleScene.attack()); await page.waitForFunction(() => questState('pro-01').found.includes('clock'), null, { timeout: 5000 });
   await page.waitForFunction(() => QuestUi.mode === 'say'); assert.doesNotMatch(await text(), words); await next(page);
-  await page.evaluate(() => saveToSlot(0)); await page.evaluate(() => { applyClass('203'); }); assert.deepEqual(await page.evaluate(() => S.quest.found), []);
-  await page.evaluate(() => { applyClass('112'); }); assert.deepEqual(await page.evaluate(() => S.quest.found), ['clock']);
-  await page.evaluate(() => { S.quest.found = []; loadFromSlot(0); }); assert.deepEqual(await page.evaluate(() => S.quest.found), ['clock']);
-  assert.deepEqual(await page.evaluate(() => validQuest({ talk: 1, found: ['clock', 'x', 'clock'], pass: 'y', lose: -3 }).found), ['clock'], '壞資料會整理');
+  await page.evaluate(() => saveToSlot(0)); await page.evaluate(() => { applyClass('203'); }); assert.deepEqual(await page.evaluate(() => questState('pro-01').found), []);
+  await page.evaluate(() => { applyClass('112'); }); assert.deepEqual(await page.evaluate(() => questState('pro-01').found), ['clock']);
+  await page.evaluate(() => { questState('pro-01').found = []; loadFromSlot(0); }); assert.deepEqual(await page.evaluate(() => questState('pro-01').found), ['clock']);
+  assert.deepEqual(await page.evaluate(() => validQuest({ talk: 1, found: ['clock', 'x', 'clock'], pass: 'y', lose: -3 })['pro-01'].found), ['clock'], '壞資料會整理');
 });
 
 test('v72 開戰前搖中切平靜模式，石像留在底座；倒下後才開平靜模式，「立刻再戰」不會硬開打', { timeout: 90000 }, async t => {
@@ -146,7 +146,7 @@ test('v72 在城門裡匯入別的進度：回遊戲從長廊重新開始，不�
   const page = await open(t); await toPass(page); await fight(page);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(500, 1, true); openTools('map'); S.classes = S.classes || {}; applyClass('301'); afterStateChange(); closeTools(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 20000 });
-  assert.deepEqual(await page.evaluate(() => [S.cls, S.lit.length, S.quest.found.length, S.quest.pass, battleScene.stale]), ['301', 0, 0, false, false]);
+  assert.deepEqual(await page.evaluate(() => [S.cls, S.lit.length, questState('pro-01').found.length, questState('pro-01').pass, battleScene.stale]), ['301', 0, 0, false, false]);
   await page.evaluate(() => openRoom('pro-01')); await inQuest(page); assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore');
 });
 
@@ -170,7 +170,7 @@ test('v72 只用鍵盤就能答題', { timeout: 60000 }, async t => {
   await page.evaluate(() => QuestUi.notes()); await page.keyboard.press('ArrowLeft'); assert.equal(await page.evaluate(() => QuestUi.state.picks.every(p => p === null)), true, '看線索時不會動到答案');
   await page.keyboard.press('Enter'); assert.equal(await page.locator('.q-items').isVisible(), true);
   for (const far of await page.evaluate(() => battleScene.quest.deal.map(i => i.far))) await page.keyboard.press(far ? 'ArrowRight' : 'ArrowLeft');
-  await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => S.quest.pass), true);
+  await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => questState('pro-01').pass), true);
 });
 
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) test(`v72 ${w}×${h} 對話、試煉盤、答錯、結算、房間選擇都在畫面內、字不被切、按鈕夠大`, { timeout: 90000 }, async t => {

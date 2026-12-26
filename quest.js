@@ -1,78 +1,492 @@
 "use strict";
-/* v72 城門探索關卡（其他房間日後照這個樣板做）：守門人給線索 → 沿路看四樣東西 → 石像守衛出題 → 必須對戰 → 打贏才點亮與領獎。
-   場景由 game.js 的 BattleScene（mode "quest"）建立，這裡管流程、對白、出題與守衛的招式。
+/* v73 資料驅動探索關卡引擎：關卡資料在 quest-rooms.js，守衛招式在 quest-foes.js。
+   流程：NPC 給線索 → 沿路看四樣東西 → 守衛出題（一到多頁：sort / order / pick / fill） → 必須對戰 → 打贏才點亮與領獎。
    關卡裡只用城堡的說法；課本名詞只在打贏後的結算面板出現。 */
-const QUEST={room:"pro-01",width:2330,gate:1160,startX:170,exit:90,keeper:285,statue:1745,plinth:84,
-  /* 站立的石板：前兩塊放機關，後兩塊是戰場的浮台 */
-  platforms:[{x1:590,x2:750,top:GROUND_Y-115},{x1:980,x2:1140,top:GROUND_Y-115},{x1:1230,x2:1400,top:GROUND_Y-115},{x1:2090,x2:2260,top:GROUND_Y-115}],
-  candles:[2180,1320],braziers:[1455,2035],brazierY:176};
-const QUEST_PROPS=[
-  {id:"clock",name:"自鳴鐘",x:470,base:GROUND_Y+4,h:196,say:"噹——噹——路斷了，它靠裡頭的發條還是準時報時。",note:"自鳴鐘：靠自己就會響"},
-  {id:"mirror",name:"傳訊水鏡",x:670,base:GROUND_Y-113,h:176,say:"平常會映出遠方港口的天氣，現在路斷了，只剩一片灰霧。",note:"傳訊水鏡：得問遠方才看得到"},
-  {id:"lamp",name:"石油燈",x:865,base:GROUND_Y+4,h:168,say:"火石和燈油都在燈裡，一擦就亮，不必等外面送什麼來。",note:"石油燈：靠自己就能亮"},
-  {id:"dovecote",name:"信鴿架",x:1060,base:GROUND_Y-113,h:150,say:"鴿子飛不出迷霧，帶不回別城的最新消息，只能空手飛回來。",note:"信鴿架：得靠遠方回信"}];
-const QUEST_ITEMS=[
-  {id:"hourglass",name:"沙漏",far:false,why:"沙子就在玻璃瓶裡，倒過來就能計時，哪需要去問遠方？"},
-  {id:"abacus",name:"口袋算盤",far:false,why:"算珠就在你指尖，自己撥一撥就算出來了，不必問遠方！"},
-  {id:"notebook",name:"隨身筆記本",far:false,why:"字早就寫在你自己的本子裡，關上城門照樣翻得開，不必問遠方！"},
-  {id:"album",name:"紙本相簿",far:false,why:"照片都貼在紙頁上了，關上門也能隨時翻看，哪需要問遠方？"},
-  {id:"market",name:"他城今日菜價",far:true,why:"城外市場的行情天天在變，關在屋裡光靠猜可算不出來，得問遠方！"},
-  {id:"friend",name:"別城朋友剛說的話",far:true,why:"朋友人在別城，沒人把話送過來，你手邊怎麼會知道他剛說了什麼？"},
-  {id:"ship",name:"商船現在開到哪了",far:true,why:"海上的船一直在動，沒從遠方回報位置，靠自己哪知道它到哪了？"},
-  {id:"notice",name:"遠方王都的最新告示",far:true,why:"那是王都剛貼出的新消息，信路沒通之前，城裡根本收不到，得問遠方！"}];
-const QUEST_TALK={
-  keeper:"老守門人",statue:"石像守衛",
-  hello:["停步，年輕人！斷線之夜過後，通往遠方驛站的信路全斷了。","奇怪的是，城門裡有些東西照常運轉，有些卻整個停擺了。","先沿路敲敲看那四樣東西，記住哪些還會動，再去城門前找石像守衛吧。"],
-  left:n=>"還差 "+n+" 樣沒看呢，沿路往右走，高台上的東西也別漏掉！",
-  done:"看明白了吧？鬧鐘不用問人就會響；明天會不會下雨，你得問遠方的人。去城門前找石像守衛吧！",
-  hint:"別急！想想看：如果把城門關起來、斷掉跟外面的往來，這東西手邊還能照常工作嗎？",
-  early:"城門前的四樣東西還沒查完吧？先摸清楚再來接受我的考驗。",
-  ask:"想過城門？說得出哪些事得向遠方打聽，我才讓你試試我的拳頭！",
-  rule:"把每件信物分到對應的火盆",
-  pass:"好眼力！既然分得清裡外，就接下我這雙石拳吧！",
-  lost:"不敵城門守衛…已通過的考驗會保留，這次守衛的體力變弱了，再來一次！",
-  help:"老守門人會在途中拋進愛心幫你！"};
-/* 守衛的三招。每個數字是［第一階段, 半血後］；時間是毫秒。躲法都只要走開或跳一次。 */
-/* 每個人都要打贏才過關，所以守衛的血量依職業的輸出調整、對血少的職業下手輕一點，讓三職花的力氣差不多 */
-const QUEST_BOSS={hp:{builder:2000,mechanic:1650,appraiser:800},soft:{mechanic:.9,appraiser:.65},weaken:.15,weakest:.55,height:230,left:1400,right:2040,
-  gap:[850,550],roar:800,mercy:300,heart:40,
-  dive:{wind:[900,800],lock:350,fall:150,half:78,dmg:16,open:[1300,1150],top:185},
-  charge:{wind:[950,850],speed:[780,920],high:72,dmg:18,open:[2200,2000],run:200},
-  slam:{wind:[900,800],near:85,dmg:14,open:[1400,1200],waveHigh:44,wave:[340,410]}};
-const QUEST_ART="assets/hd72/";
-const questImg=id=>QUEST_ART+id+".webp";
+let activeQuestId=null;
+const CIRCLED_NUMS=["①","②","③","④","⑤","⑥"];
+const circledNum=i=>CIRCLED_NUMS[i]||String(i+1);
 
-function questLeft(){return QUEST_PROPS.filter(p=>!S.quest.found.includes(p.id)).length}
-/* 出題：兩類各 n 件（平常 2 件，連錯三次起 1 件），盡量不和上一題重複 */
-function dealQuest(fails=0,last=[]){
-  const n=fails>=3?1:2,pick=far=>bossShuffle(QUEST_ITEMS.filter(i=>i.far===far)).sort((a,b)=>last.includes(a.id)-last.includes(b.id)).slice(0,n);
-  return bossShuffle([...pick(false),...pick(true)]);
+function questState(id){
+  id=id||activeQuestId||"pro-01";
+  if(!isRecord(S.quest))S.quest={};
+  if(!isRecord(S.quest[id]))S.quest[id]={talk:false,found:[],pass:false,lose:0};
+  return S.quest[id];
 }
-function questBossHp(lose){return Math.round((QUEST_BOSS.hp[S.job]||QUEST_BOSS.hp.builder)*Math.max(QUEST_BOSS.weakest,1-QUEST_BOSS.weaken*lose))}
-/* 場景、樣式或引擎少一樣（舊快取、沒網路）就退回原本的教材頁 */
-function canStartQuest(){return !!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&!!$("questUi")&&
-  getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()==="72"}
-function startQuest(){
-  if(!canStartQuest()){openLesson(QUEST.room);return}
+function questRef(roomOrId){
+  if(roomOrId&&typeof roomOrId==="object")return roomOrId;
+  return questRoomData(roomOrId||activeQuestId||"pro-01");
+}
+function questPages(roomOrId){
+  const r=questRef(roomOrId);if(!r||!r.quiz)return [];
+  return Array.isArray(r.quiz)?r.quiz:[r.quiz];
+}
+function questLeft(roomOrId){
+  const r=questRef(roomOrId);if(!r)return 0;
+  const q=questState(r.id);
+  return (r.props||[]).filter(p=>!q.found.includes(p.id)).length;
+}
+function questBossHp(lose,roomOrId){
+  const r=questRef(roomOrId),B=r.boss;
+  return Math.round((B.hp[S.job]||B.hp.builder)*Math.max(B.weakest,1-B.weaken*lose));
+}
+/* 五關守衛共用的難度：出手間隔、破綻長度、傷害的倍率。只調這三項，預告時間不變——變密、變痛，但一樣看得懂、躲得掉。
+   戰敗後守衛仍會逐次變弱（各關 weaken／weakest），不會卡關 */
+const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
+/* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就退回教材頁 */
+function canStartQuest(id){
+  return !!id&&!!questRoomData(id)&&!!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&typeof QUEST_MOVES!=="undefined"&&!!$("questUi")&&
+    getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()==="73";
+}
+function startQuest(id){
+  id=id||"pro-01";
+  if(!canStartQuest(id)){openLesson(id);return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
-  Gates.enter(QUEST.room);save();resetBattleInput();
+  activeQuestId=id;questState(id);
+  Gates.enter(id);save();resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
-  phaserGame.scene.start("Explore",sceneData("quest"));
+  phaserGame.scene.start("Explore",sceneData("quest",id));
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveQuest(extra={}){
-  QuestUi.close();resetBattleInput();
+  activeQuestId=null;QuestUi.close();resetBattleInput();
   phaserGame.scene.start("Explore",{...sceneData("explore"),...extra});
 }
 
+/* ===== 可插換題型：統一介面 { deal(quiz,fails,last), init(quiz,deal), render(quiz,deal,state,root,api), canSubmit(quiz,deal,state), judge(quiz,deal,state,room), key(e,ctx) } ===== */
+const QUEST_QUIZ={
+  /* 分類題：layout="grid"（城門 2×2 清單，不變）或 layout="step"（逐封版面：①～④ 分頁鈕 + 中間大字 + 下方 N 顆大鈕 ≥130×46） */
+  sort:{
+    deal(quiz,fails=0,last=[]){
+      const reduce=fails>=(quiz.reduceAt??3),opts=quiz.options||[];
+      const ansOf=it=>it.ans!==undefined?it.ans:Number(!!it.far);
+      if(quiz.perCat){
+        const n=reduce?quiz.perCat[1]:quiz.perCat[0];
+        const pick=cat=>bossShuffle(quiz.items.filter(i=>ansOf(i)===cat)).sort((a,b)=>last.includes(a.id)-last.includes(b.id)).slice(0,n);
+        return bossShuffle(opts.flatMap((_,cat)=>pick(cat)));
+      }
+      const total=reduce?(quiz.reducedCount||Math.max(2,Math.floor((quiz.count||4)/2))):(quiz.count||4);
+      const minCat=reduce?Math.min(quiz.minCategories||1,total):(quiz.minCategories||1);
+      for(let tries=0;tries<20;tries++){
+        const picked=bossShuffle(quiz.items).sort((a,b)=>last.includes(a.id)-last.includes(b.id)).slice(0,total);
+        if(new Set(picked.map(ansOf)).size>=minCat)return picked;
+      }
+      return bossShuffle(quiz.items).slice(0,total);
+    },
+    init(quiz,deal){return {picks:Array(deal.length).fill(null),at:0,optAt:0,opts:quiz.options||[],layout:quiz.layout||"grid"}},
+    canSubmit(_q,_d,s){return !s.picks.includes(null)},
+    render(quiz,deal,s,root,api){
+      if(s.layout==="step"){this.renderStep(quiz,deal,s,root,api);return}
+      const opts=quiz.options||[],multi=opts.length>2,room=api.room;
+      const body=document.createElement("ul");
+      body.className="q-items"+(multi?" is-multi":"");
+      if(multi)body.style.setProperty("--q-cols",String(opts.length));
+      body.innerHTML=deal.map((it,i)=>{
+        const imgSrc=it.img||(room?questImg(room,"item-"+it.id):"");
+        const img=imgSrc&&!quiz.noItemImg?`<img src="${htmlText(imgSrc)}" alt="" onerror="this.remove()">`:"";
+        const btns=opts.map((o,ci)=>{
+          const icon=o.icon&&QUEST_ICON[o.icon]?QUEST_ICON[o.icon]:"";
+          const farAttr=o.far!==undefined?` data-far="${o.far}"`:"";
+          const toneAttr=o.tone?` data-tone="${htmlText(o.tone)}"`:"";
+          return `<button type="button" data-cat="${ci}"${farAttr}${toneAttr} aria-pressed="false">${icon}${htmlText(o.label)}</button>`;
+        }).join("");
+        return `<li data-i="${i}">${img}<b>${htmlText(it.name)}</b><span class="q-opts">${btns}</span></li>`;
+      }).join("");
+      /* N=2 保留原本平坦 li > button 結構，樣式與城門 v72 完全一致 */
+      if(!multi)body.querySelectorAll(".q-opts").forEach(span=>span.replaceWith(...span.childNodes));
+      root.append(body);
+      body.addEventListener("click",e=>{
+        const b=e.target.closest("button[data-cat]");if(!b||!api.ready())return;b.blur();
+        this.choose(s,+b.closest("li").dataset.i,+b.dataset.cat,api);
+      });
+      this.sync(s,root,api);
+    },
+    renderStep(quiz,deal,s,root,api){
+      const opts=quiz.options||[];
+      const wrap=document.createElement("div");wrap.className="q-sort-step";
+      const tabs=deal.map((_,i)=>`<button type="button" class="q-step-tab" data-tab="${i}" aria-pressed="false">${circledNum(i)}</button>`).join("");
+      const btns=opts.map((o,ci)=>{
+        const icon=o.icon&&QUEST_ICON[o.icon]?QUEST_ICON[o.icon]:"";
+        const toneAttr=o.tone?` data-tone="${htmlText(o.tone)}"`:"";
+        return `<button type="button" class="q-step-opt" data-cat="${ci}"${toneAttr} aria-pressed="false">${icon}${htmlText(o.label)}</button>`;
+      }).join("");
+      wrap.innerHTML=`<div class="q-tabs" role="tablist" aria-label="題目切換">${tabs}</div><div class="q-step-card" role="status" aria-live="polite"><p class="q-step-name"></p></div><div class="q-step-opts">${btns}</div>`;
+      root.append(wrap);
+      wrap.addEventListener("click",e=>{
+        const b=e.target.closest("button");if(!b||!api.ready())return;b.blur();
+        if(b.dataset.tab!==undefined){s.at=+b.dataset.tab;this.sync(s,api.root(),api)}
+        else if(b.dataset.cat!==undefined){s.optAt=+b.dataset.cat;this.choose(s,s.at,+b.dataset.cat,api)}
+      });
+      this.sync(s,root,api);
+    },
+    choose(s,i,cat,api){
+      const next=s.picks.findIndex((p,k)=>p===null&&k!==i);
+      s.picks[i]=cat;s.at=next<0?i:next;
+      this.sync(s,api.root(),api);api.onPick?.(s.picks);
+    },
+    sync(s,root,api){
+      if(s.layout==="step"){
+        const deal=api.deal||[],cur=deal[s.at];
+        const nm=root.querySelector(".q-step-name");
+        if(nm)nm.textContent=cur?(cur.text||cur.name||""):"";
+        root.querySelectorAll(".q-step-tab").forEach((b,i)=>{
+          const done=s.picks[i]!==null;
+          b.classList.toggle("is-cur",i===s.at);
+          b.classList.toggle("is-done",done);
+          b.setAttribute("aria-pressed",String(i===s.at));
+          b.textContent=circledNum(i)+(done?" ✓":"");
+        });
+        root.querySelectorAll(".q-step-opt").forEach((b,ci)=>{
+          b.classList.toggle("is-at",ci===s.optAt&&isDesktop());
+          b.setAttribute("aria-pressed",String(s.picks[s.at]===ci));
+        });
+        api.syncSubmit();
+        return;
+      }
+      root.querySelectorAll(".q-items li").forEach((li,i)=>{
+        li.classList.toggle("is-at",i===s.at&&isDesktop());
+        li.querySelectorAll("button[data-cat]").forEach(b=>b.setAttribute("aria-pressed",String(s.picks[i]===+b.dataset.cat)));
+      });
+      api.syncSubmit();
+    },
+    judge(quiz,deal,s,room){
+      const ansOf=it=>it.ans!==undefined?it.ans:Number(!!it.far);
+      const bad=deal.filter((it,i)=>ansOf(it)!==s.picks[i]);
+      if(!bad.length)return {ok:true};
+      const it=Phaser.Math.RND.pick(bad),imgSrc=it.img||(room?questImg(room,"item-"+it.id):"");
+      const title=quiz.wrongTitle?quiz.wrongTitle(it):"「"+(it.name||it.text)+"」分錯了";
+      const img=imgSrc&&!quiz.noItemImg?`<img src="${htmlText(imgSrc)}" alt="" onerror="this.remove()">`:"";
+      const quote=s.layout==="step"?`<p class="q-wrong-item">「${htmlText(it.text||it.name||"")}」</p>`:"";
+      return {ok:false,item:it,title,body:`<div class="q-wrong${img?"":" is-text"}">${img}${quote}<p>${htmlText(it.why)}</p></div>`};
+    },
+    key(e,ctx){
+      const {s,is,ok,eat,api}=ctx,n=ctx.deal.length,cols=s.opts.length;
+      if(s.layout==="step"){
+        if(is("left","ArrowLeft")||is("right","ArrowRight")){
+          eat();if(!e.repeat){const d=is("left","ArrowLeft")?-1:1;s.optAt=(s.optAt+d+cols)%cols;this.sync(s,api.root(),api)}return true;
+        }
+        if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
+          eat();if(!e.repeat){const d=e.code==="ArrowUp"||e.code==="KeyW"?-1:1;s.at=(s.at+d+n)%n;this.sync(s,api.root(),api)}return true;
+        }
+        if(/^Digit[1-9]$/.test(e.code)){
+          const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat){s.optAt=idx;this.choose(s,s.at,idx,api)}return true}
+        }
+        if(ok){
+          eat();if(e.repeat||!api.ready())return true;
+          if(e.code!=="Space"&&this.canSubmit(null,ctx.deal,s)){api.submit();return true}
+          this.choose(s,s.at,s.optAt,api);return true;
+        }
+        return false;
+      }
+      if(cols===2&&(is("left","ArrowLeft")||is("right","ArrowRight"))){
+        eat();if(!e.repeat)this.choose(s,s.at,is("left","ArrowLeft")?0:1,api);return true;
+      }
+      if(cols>2&&(is("left","ArrowLeft")||is("right","ArrowRight"))){
+        eat();if(!e.repeat){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
+          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api)}return true;
+      }
+      if(cols>2&&/^Digit[1-9]$/.test(e.code)){
+        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat)this.choose(s,s.at,idx,api);return true}
+      }
+      if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
+        eat();s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.sync(s,api.root(),api);return true;
+      }
+      if(ok){eat();if(!e.repeat&&api.ready())api.submit();return true}
+      return false;
+    }
+  },
+
+  /* 排序題：2×2 四張卡，依先後點選標上 ①②③④，再點取消，送出判定 */
+  order:{
+    deal(quiz,fails=0,last=[]){
+      const groups=quiz.groups||[],reduce=fails>=(quiz.reduceAt??3);
+      const group=bossShuffle(groups).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0]||groups[0];
+      const cards=bossShuffle(group.steps.map((text,orig)=>({text,orig})));
+      const locked=reduce&&cards.length>1?[cards.findIndex(c=>c.orig===0)]:[];
+      return {id:group.id,group,cards,locked};
+    },
+    init(_q,deal){return {order:[...deal.locked],at:0}},
+    canSubmit(_q,deal,s){return s.order.length===deal.cards.length},
+    render(_quiz,deal,s,root,api){
+      const wrap=document.createElement("div");wrap.className="q-order";
+      wrap.innerHTML=`<div class="q-ord-grid">${deal.cards.map((c,i)=>`<button type="button" class="q-ord-card" data-card="${i}" aria-pressed="false"${deal.locked.includes(i)?' data-lock="1"':""}><span class="q-ord-num" aria-hidden="true"></span><span class="q-ord-txt">${htmlText(c.text)}</span></button>`).join("")}</div>`;
+      root.append(wrap);
+      wrap.addEventListener("click",e=>{
+        const b=e.target.closest("button[data-card]");if(!b||!api.ready())return;b.blur();
+        this.toggle(deal,s,+b.dataset.card,api);
+      });
+      this.sync(deal,s,root,api);
+    },
+    toggle(deal,s,cardIdx,api){
+      if(deal.locked.includes(cardIdx))return;
+      const pos=s.order.indexOf(cardIdx);
+      if(pos>=0)s.order.splice(pos,1);else s.order.push(cardIdx);
+      s.at=cardIdx;
+      this.sync(deal,s,api.root(),api);api.onPick?.(s);
+    },
+    sync(deal,s,root,api){
+      root.querySelectorAll(".q-ord-card").forEach((b,i)=>{
+        const pos=s.order.indexOf(i),lock=deal.locked.includes(i);
+        b.classList.toggle("is-at",i===s.at&&isDesktop());
+        b.classList.toggle("is-locked",lock);
+        b.setAttribute("aria-pressed",String(pos>=0));
+        b.querySelector(".q-ord-num").textContent=pos>=0?circledNum(pos):"";
+      });
+      api.syncSubmit();
+    },
+    judge(_quiz,deal,s){
+      const g=deal.group;
+      for(let pos=0;pos<deal.cards.length;pos++){
+        const c=deal.cards[s.order[pos]];
+        if(!c||c.orig!==pos){
+          const why=(g.whyByPos&&g.whyByPos[pos])||"第 "+(pos+1)+" 步不是「"+(c?c.text:"")+"」，再想想先後順序！";
+          return {ok:false,title:"第 "+(pos+1)+" 步排錯了",body:`<div class="q-wrong is-text"><p>${htmlText(why)}</p></div>`};
+        }
+      }
+      return {ok:true};
+    },
+    key(e,ctx){
+      const {s,deal,is,ok,eat,api}=ctx,nc=deal.cards.length;
+      if(e.code==="Backspace"){
+        for(let k=s.order.length-1;k>=0;k--){if(!deal.locked.includes(s.order[k])){eat();if(!e.repeat){s.order.splice(k,1);this.sync(deal,s,api.root(),api);api.onPick?.(s)}return true}}
+        return false;
+      }
+      if(/^Digit[1-9]$/.test(e.code)){
+        const idx=+e.code.slice(5)-1;
+        if(idx<nc){eat();if(!e.repeat)this.toggle(deal,s,idx,api);return true}
+      }
+      if(is("left","ArrowLeft")||is("right","ArrowRight")||e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
+        eat();
+        const back=is("left","ArrowLeft")||e.code==="ArrowUp"||e.code==="KeyW";
+        const step=e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")?2:1;
+        s.at=(s.at+(back?nc-step:step))%nc;
+        this.sync(deal,s,api.root(),api);return true;
+      }
+      if(ok){
+        eat();if(e.repeat||!api.ready())return true;
+        if(e.code!=="Space"&&this.canSubmit(null,deal,s)){api.submit();return true}
+        this.toggle(deal,s,s.at,api);return true;
+      }
+      return false;
+    }
+  },
+
+  /* 選擇題：一頁可放 1～2 小題，各三選一（或 N 選一） */
+  pick:{
+    deal(quiz,fails=0,last=[]){
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
+      const total=reduce?(quiz.reducedCount||1):(quiz.count||2);
+      const groups=[...new Set(items.map(i=>i.group).filter(Boolean))];
+      let picked=[];
+      if(groups.length>=total){
+        for(const g of bossShuffle(groups).slice(0,total)){
+          const c=bossShuffle(items.filter(i=>i.group===g)).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0];
+          if(c)picked.push(c);
+        }
+      }
+      if(picked.length<total){
+        const rest=bossShuffle(items.filter(i=>!picked.includes(i))).sort((a,b)=>last.includes(a.id)-last.includes(b.id));
+        picked.push(...rest.slice(0,total-picked.length));
+      }
+      return picked.map(it=>{
+        const opts=it.shuffle?bossShuffle(it.options.map((label,orig)=>({label,orig}))):it.options.map((label,orig)=>({label,orig}));
+        return {...it,shownOptions:opts,ansIndex:opts.findIndex(o=>o.orig===it.ans)};
+      });
+    },
+    init(_q,deal){return {picks:Array(deal.length).fill(null),at:0}},
+    canSubmit(_q,_d,s){return !s.picks.includes(null)},
+    render(_quiz,deal,s,root,api){
+      const wrap=document.createElement("ul");wrap.className="q-picks";
+      wrap.innerHTML=deal.map((it,ri)=>`<li data-row="${ri}"><p class="q-pick-q">${deal.length>1?circledNum(ri)+" ":""}${htmlText(it.prompt)}</p><div class="q-pick-opts">${it.shownOptions.map((o,oi)=>`<button type="button" data-opt="${oi}" aria-pressed="false">${htmlText(o.label)}</button>`).join("")}</div></li>`).join("");
+      root.append(wrap);
+      wrap.addEventListener("click",e=>{
+        const b=e.target.closest("button[data-opt]");if(!b||!api.ready())return;b.blur();
+        this.choose(s,+b.closest("li").dataset.row,+b.dataset.opt,api);
+      });
+      this.sync(s,root,api);
+    },
+    choose(s,ri,oi,api){
+      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri);
+      s.picks[ri]=oi;s.at=next<0?ri:next;
+      this.sync(s,api.root(),api);api.onPick?.(s.picks);
+    },
+    sync(s,root,api){
+      root.querySelectorAll(".q-picks li").forEach((li,ri)=>{
+        li.classList.toggle("is-at",ri===s.at&&isDesktop());
+        li.querySelectorAll("button[data-opt]").forEach((b,oi)=>b.setAttribute("aria-pressed",String(s.picks[ri]===oi)));
+      });
+      api.syncSubmit();
+    },
+    judge(_quiz,deal,s){
+      for(let i=0;i<deal.length;i++){
+        const it=deal[i];
+        if(s.picks[i]!==it.ansIndex){
+          return {ok:false,title:(deal.length>1?"第 "+(i+1)+" 題":"這一題")+"選錯了",body:`<div class="q-wrong is-text"><p>${htmlText(it.why||"再想想看哪一個最符合！")}</p></div>`};
+        }
+      }
+      return {ok:true};
+    },
+    key(e,ctx){
+      const {s,deal,is,ok,eat,api}=ctx,n=deal.length;
+      if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
+        eat();if(!e.repeat){s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.sync(s,api.root(),api)}return true;
+      }
+      const cols=deal[s.at]?.shownOptions?.length||0;
+      if(is("left","ArrowLeft")||is("right","ArrowRight")){
+        eat();if(!e.repeat&&cols){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
+          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api)}return true;
+      }
+      if(/^Digit[1-9]$/.test(e.code)){
+        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat)this.choose(s,s.at,idx,api);return true}
+      }
+      if(ok){eat();if(!e.repeat&&api.ready())api.submit();return true}
+      return false;
+    }
+  },
+
+  /* 填空題：左欄放說明內容（HTML），右欄放選項；
+     layout: "all"（全部列一起顯示） | "step"（一次只顯示目前那一格）；
+     previewMode: "live"（即時預覽） | "submit"（送出後才畫） */
+  fill:{
+    deal(quiz,fails=0,last=[]){
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
+      const item=bossShuffle(items).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0]||items[0];
+      const locked=reduce&&item.rows.length>1?[item.rows.length-1]:[];
+      return {id:item.id,item,locked};
+    },
+    init(quiz,deal){
+      const picks=deal.item.rows.map((r,i)=>deal.locked.includes(i)?r.ans:null);
+      const at=picks.findIndex(p=>p===null);
+      return {picks,at:at<0?0:at,layout:quiz.layout||"all",previewMode:quiz.previewMode||"live"};
+    },
+    canSubmit(_q,_d,s){return !s.picks.includes(null)},
+    render(_quiz,deal,s,root,api){
+      const item=deal.item,wrap=document.createElement("div");
+      wrap.className="q-fill"+(s.layout==="step"?" is-step":" is-all");
+      const rightHtml=s.layout==="step"?this.stepRightHtml(deal):this.allRightHtml(deal);
+      const livePv=s.previewMode==="live"&&item.preview?'<div class="q-preview" role="region" aria-label="預覽" aria-live="polite"></div>':"";
+      wrap.innerHTML=`<div class="q-fill-cols"><div class="q-fill-left"></div><div class="q-fill-right">${rightHtml}</div></div>${livePv}`;
+      root.append(wrap);
+      wrap.querySelector(".q-fill-left").addEventListener("click",e=>{
+        const slot=e.target.closest("[data-fill-row]");if(!slot||!api.ready())return;
+        const ri=+slot.dataset.fillRow;
+        if(ri>=0&&ri<item.rows.length&&!deal.locked.includes(ri)){s.at=ri;this.sync(deal,s,api.root(),api)}
+      });
+      wrap.querySelector(".q-fill-right").addEventListener("click",e=>{
+        const b=e.target.closest("button");if(!b||!api.ready())return;b.blur();
+        if(b.dataset.tab!==undefined){const ri=+b.dataset.tab;if(!deal.locked.includes(ri)){s.at=ri;this.sync(deal,s,api.root(),api)}}
+        else if(b.dataset.opt!==undefined){
+          const ri=s.layout==="step"?s.at:+b.closest("li").dataset.row;
+          this.choose(deal,s,ri,+b.dataset.opt,api);
+        }
+      });
+      this.sync(deal,s,root,api);
+    },
+    allRightHtml(deal){
+      return `<ul class="q-fill-rows">${deal.item.rows.map((r,ri)=>{
+        const lock=deal.locked.includes(ri);
+        return `<li data-row="${ri}"${lock?' class="is-locked"':""}><b>${htmlText(r.label)}${lock?"（已填）":""}</b><span class="q-fill-opts">${r.options.map((t,oi)=>`<button type="button" data-opt="${oi}" aria-pressed="false"${lock?" disabled":""}>${htmlText(t)}</button>`).join("")}</span></li>`;
+      }).join("")}</ul>`;
+    },
+    stepRightHtml(deal){
+      const tabs=deal.item.rows.map((r,ri)=>{
+        const lock=deal.locked.includes(ri);
+        return `<button type="button" class="q-step-tab" data-tab="${ri}" aria-pressed="false"${lock?' data-lock="1"':""}>${circledNum(ri)}</button>`;
+      }).join("");
+      return `<div class="q-tabs q-fill-tabs">${tabs}</div><p class="q-fill-cur"></p><div class="q-fill-step-opts"></div>`;
+    },
+    previewHtml(deal,s){
+      const out=deal.item.preview?deal.item.preview(s.picks,deal.item):"";
+      if(out&&typeof out==="object"&&"html" in out)return out.html;
+      return htmlText(String(out??""));
+    },
+    choose(deal,s,ri,oi,api){
+      if(deal.locked.includes(ri))return;
+      s.picks[ri]=oi;
+      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri);
+      s.at=next<0?ri:next;
+      this.sync(deal,s,api.root(),api);api.onPick?.(s.picks);
+    },
+    sync(deal,s,root,api){
+      const item=deal.item,left=root.querySelector(".q-fill-left");
+      if(left){
+        const raw=typeof item.left==="function"?item.left(item,s.picks,s.at):(item.left||"");
+        if(raw)left.innerHTML=raw;
+        else{
+          const meta=item.meta?.length?`<div class="q-meta">${item.meta.map(t=>`<span>${htmlText(t)}</span>`).join("")}</div>`:"";
+          left.innerHTML=(item.prompt?`<p class="q-fill-q">${htmlText(item.prompt)}</p>`:"")+meta;
+        }
+        left.querySelectorAll("[data-fill-row]").forEach(el=>el.classList.toggle("is-cur",+el.dataset.fillRow===s.at));
+      }
+      if(s.previewMode==="live"){
+        const pv=root.querySelector(".q-preview");
+        if(pv){
+          const out=item.preview?item.preview(s.picks,item):"";
+          if(out&&typeof out==="object"&&"html" in out)pv.innerHTML=out.html;
+          else pv.textContent=String(out??"");
+        }
+      }
+      if(s.layout==="step"){
+        const row=item.rows[s.at];
+        root.querySelectorAll(".q-fill-tabs .q-step-tab").forEach((b,ri)=>{
+          const done=s.picks[ri]!==null;
+          b.classList.toggle("is-cur",ri===s.at);
+          b.classList.toggle("is-done",done);
+          b.setAttribute("aria-pressed",String(ri===s.at));
+          b.textContent=circledNum(ri)+(done?" ✓":"");
+        });
+        const curEl=root.querySelector(".q-fill-cur");
+        if(curEl)curEl.textContent=row?row.label:"";
+        const optsEl=root.querySelector(".q-fill-step-opts");
+        if(optsEl&&row){
+          optsEl.innerHTML=row.options.map((t,oi)=>`<button type="button" data-opt="${oi}" aria-pressed="${String(s.picks[s.at]===oi)}">${htmlText(t)}</button>`).join("");
+        }
+      }else{
+        root.querySelectorAll(".q-fill-rows li").forEach((li,ri)=>{
+          li.classList.toggle("is-at",ri===s.at&&isDesktop());
+          li.querySelectorAll("button[data-opt]").forEach((b,oi)=>b.setAttribute("aria-pressed",String(s.picks[ri]===oi)));
+        });
+      }
+      api.syncSubmit();
+    },
+    judge(quiz,deal,s){
+      const isSubmitPv=(quiz.previewMode||s.previewMode)==="submit"&&!!deal.item.preview;
+      const pvHtml=isSubmitPv?this.previewHtml(deal,s):"";
+      for(let i=0;i<deal.item.rows.length;i++){
+        const r=deal.item.rows[i];
+        if(s.picks[i]!==r.ans){
+          const whyText=typeof r.why==="function"?r.why(s.picks[i],r.options[s.picks[i]],deal.item):r.why;
+          const pv=pvHtml?`<div class="q-preview is-bad">${pvHtml}</div>`:"";
+          return {ok:false,title:"「"+r.label+"」選錯了",body:`${pv}<div class="q-wrong is-text"><p>${htmlText(whyText)}</p></div>`};
+        }
+      }
+      return isSubmitPv?{ok:true,resultTitle:"畫出來了！完全正確",resultBody:`<div class="q-preview is-ok">${pvHtml}</div>`}:{ok:true};
+    },
+    key(e,ctx){
+      const {s,deal,is,ok,eat,api}=ctx,rows=deal.item.rows,n=rows.length;
+      if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
+        eat();const dir=e.code==="ArrowUp"||e.code==="KeyW"?-1:1;
+        for(let step=1;step<=n;step++){const cand=(s.at+dir*step+n)%n;if(!deal.locked.includes(cand)){s.at=cand;break}}
+        this.sync(deal,s,api.root(),api);return true;
+      }
+      const opts=rows[s.at]?.options||[];
+      if(is("left","ArrowLeft")||is("right","ArrowRight")){
+        eat();if(!e.repeat&&opts.length){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
+          this.choose(deal,s,s.at,cur===null?(d>0?0:opts.length-1):(cur+d+opts.length)%opts.length,api)}return true;
+      }
+      if(/^Digit[1-9]$/.test(e.code)){
+        const idx=+e.code.slice(5)-1;if(idx<opts.length){eat();if(!e.repeat)this.choose(deal,s,s.at,idx,api);return true}
+      }
+      if(ok){eat();if(!e.repeat&&api.ready())api.submit();return true}
+      return false;
+    }
+  }
+};
+
 /* ===== 對話框、試煉盤、結算：蓋在遊戲畫面下半部，開著時角色不動 ===== */
-const QUEST_ICON={
-  self:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1.500 4 6 5.600 6 11.200A6 6 0 0 1 12 21a6 6 0 0 1-6-7.800c.4-2 1.700-3 2.200-4.800 1.300.7 1.900 1.700 2 3C11.800 9.200 12.600 5.800 12 2Z" fill="currentColor"/></svg>',
-  far:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 6.500c4.500-.6 7.300 1 9.300 4 1.200-1.900 2.900-2.900 5-2.800 1.300.1 2.200.8 2.700 1.900l2.500.9-2.300 1.300c-.5 4.200-3.500 6.700-7.700 6.700H5.500l3.700-2.700C5.300 14.700 3 11.600 2.500 6.500Z" fill="currentColor"/></svg>'};
 const QuestUi={
-  mode:"",lock:0,state:null,
+  mode:"",lock:0,state:null,room:null,quizDef:null,quizDeal:null,quizType:null,handlers:null,
   get open(){return !!this.mode},
   root(){return $("questUi")},
   show(mode,html){
@@ -80,90 +494,120 @@ const QuestUi={
     if(!this.mode){resetBattleInput();resetSceneKeys()}
     this.mode=mode;this.lock=performance.now()+260; /* 打開的那一下按鍵不可以順便翻頁 */
     root.className="quest-ui q-"+mode;root.innerHTML=html;root.hidden=false;
-    $("scr-game").classList.add("quest-talk")},
+    $("scr-game").classList.add("quest-talk");
+  },
   close(){
     const root=this.root();if(!root||!this.mode)return;
-    this.mode="";this.state=null;root.hidden=true;root.innerHTML="";
-    $("scr-game").classList.remove("quest-talk")},
-  /* who＝keeper、statue，或四樣東西其中一樣 */
-  say(who,lines,done){
-    const prop=QUEST_PROPS.find(p=>p.id===who);
-    this.show("say",`<div class="q-box" role="dialog" aria-label="對話"><img class="q-face" src="${questImg(prop?who:"face-"+who)}" alt="" onerror="this.remove()"><div class="q-line"><b>${prop?prop.name:QUEST_TALK[who]}</b><p id="questLine" role="status"></p></div><button type="button" class="q-next">繼續</button></div>`);
+    this.mode="";this.state=null;this.quizDef=null;this.quizDeal=null;this.quizType=null;this.handlers=null;
+    root.hidden=true;root.innerHTML="";
+    $("scr-game").classList.remove("quest-talk");
+  },
+  /* who＝keeper、statue／boss，或關卡 props 其中一樣 */
+  say(who,lines,done,room){
+    const r=questRef(room||this.room);this.room=r;
+    const prop=r?.props?.find(p=>p.id===who);
+    const faceFile=prop?(prop.file||who):who==="keeper"?r?.scene?.keeper?.face:r?.scene?.bossFace;
+    const speaker=prop?prop.name:(r?.talk?.[who]||who);
+    this.show("say",`<div class="q-box" role="dialog" aria-label="對話"><img class="q-face" src="${questImg(r,faceFile||who)}" alt="" onerror="this.remove()"><div class="q-line"><b>${htmlText(speaker)}</b><p id="questLine" role="status"></p></div><button type="button" class="q-next">繼續</button></div>`);
     this.state={lines:[].concat(lines),i:0,done};
     this.root().firstChild.addEventListener("click",()=>this.next());
-    this.line()},
+    this.line();
+  },
   line(){const s=this.state;$("questLine").textContent=s.lines[s.i]},
   next(){
     if(this.mode!=="say"||performance.now()<this.lock)return;
     const s=this.state;
     if(++s.i<s.lines.length){this.lock=performance.now()+140;this.line();return}
-    this.close();s.done?.()},
-  /* 試煉盤：每件信物兩顆大鈕，全部選好才能送出 */
-  quiz(items,{pick,submit,leave}){
-    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${QUEST_TALK.rule}</p>
-     <ul class="q-items">${items.map((it,i)=>`<li data-i="${i}"><img src="${questImg("item-"+it.id)}" alt=""><b>${it.name}</b>
-      <button type="button" data-far="0" aria-pressed="false">${QUEST_ICON.self}自己就行</button><button type="button" data-far="1" aria-pressed="false">${QUEST_ICON.far}要問遠方</button></li>`).join("")}</ul>
-     <ul class="q-notes" hidden>${QUEST_PROPS.map(p=>`<li>${p.note}</li>`).join("")}</ul>
-     <div class="q-foot"><button type="button" class="q-back">先離開</button><button type="button" class="q-note" aria-pressed="false">看線索</button><button type="button" class="q-submit primary" disabled>請守衛判定</button></div></div>`);
-    this.state={items,picks:Array(items.length).fill(null),at:0,pick,submit,leave};
-    const box=this.root().firstChild;
-    box.addEventListener("click",e=>{
+    this.close();s.done?.();
+  },
+  /* 通用試煉盤：依 quiz.type 派給 QUEST_QUIZ[type]；pageIndex/pageTotal 大於 1 頁時顯示頁碼 */
+  quiz(deal,{pick,submit,leave,quiz,room,pageIndex=0,pageTotal=1}={}){
+    const r=questRef(room||this.room);this.room=r;
+    const qdef=quiz||questPages(r)[0],qt=QUEST_QUIZ[qdef.type||"sort"];
+    if(!qt)throw new Error("未知的題型："+qdef.type);
+    this.quizDef=qdef;this.quizDeal=deal;this.quizType=qt;this.handlers={pick,submit,leave};
+    const notes=(r?.props||[]).map(p=>`<li>${htmlText(p.note)}</li>`).join("");
+    const rule=qdef.rule||r?.talk?.rule||"";
+    const pageBadge=pageTotal>1?`<span class="q-page-no">${pageIndex+1} / ${pageTotal}</span>`:"";
+    const submitLabel=qdef.submitLabel||"請守衛判定";
+    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div><ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button><button type="button" class="q-note" aria-pressed="false">看線索</button><button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
+    this.state=qt.init(qdef,deal);
+    const root=this.root(),api=this.api();
+    qt.render(qdef,deal,this.state,root.querySelector(".q-body"),api);
+    root.querySelector(".q-foot").addEventListener("click",e=>{
       const b=e.target.closest("button");if(!b||performance.now()<this.lock)return;b.blur();
-      if(b.dataset.far)this.choose(+b.closest("li").dataset.i,b.dataset.far==="1");
-      else if(b.classList.contains("q-note"))this.notes();
+      if(b.classList.contains("q-note"))this.notes();
       else if(b.classList.contains("q-submit"))this.submit();
-      else{this.close();leave()}});
-    this.mark()},
-  mark(){
-    const s=this.state,root=this.root();
-    root.querySelectorAll(".q-items li").forEach((li,i)=>{
-      li.classList.toggle("is-at",i===s.at&&isDesktop());
-      li.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(s.picks[i]===(b.dataset.far==="1"))))});
-    root.querySelector(".q-submit").disabled=s.picks.includes(null)},
-  choose(i,far){
-    const s=this.state,next=s.picks.findIndex((p,k)=>p===null&&k!==i);
-    s.picks[i]=far;s.at=next<0?i:next;this.mark();s.pick(s.picks)},
+      else{this.close();leave?.()}
+    });
+  },
+  api(){
+    const self=this;
+    return {
+      room:self.room,
+      deal:self.quizDeal,
+      root:()=>self.root(),
+      ready:()=>performance.now()>=self.lock,
+      onPick:p=>self.handlers?.pick?.(p),
+      submit:()=>self.submit(),
+      syncSubmit:()=>{const btn=self.root()?.querySelector(".q-submit");if(btn&&self.quizType)btn.disabled=!self.quizType.canSubmit(self.quizDef,self.quizDeal,self.state)}
+    };
+  },
+  /* 向下相容：外部（如測試或舊呼叫）直接呼叫 choose(i, farOrCat) */
+  choose(i,val){
+    if(this.quizType!==QUEST_QUIZ.sort||!this.state)return;
+    const cat=typeof val==="boolean"?Number(val):+val;
+    QUEST_QUIZ.sort.choose(this.state,i,cat,this.api());
+  },
   notes(){
     const root=this.root(),b=root.querySelector(".q-note"),on=b.getAttribute("aria-pressed")!=="true";
     b.setAttribute("aria-pressed",String(on));b.textContent=on?"回到考驗":"看線索";
-    root.querySelector(".q-items").hidden=on;root.querySelector(".q-notes").hidden=!on},
-  submit(){const s=this.state;if(s.picks.includes(null))return;s.submit(s.picks)},
+    const body=root.querySelector(".q-body");if(body)body.hidden=on;
+    root.querySelector(".q-notes").hidden=!on;
+  },
+  submit(){
+    if(!this.quizType||!this.quizType.canSubmit(this.quizDef,this.quizDeal,this.state))return;
+    this.handlers?.submit?.(this.state,this.quizType.judge(this.quizDef,this.quizDeal,this.state,this.room));
+  },
   /* 標題＋內容＋按鈕：答錯說明、平靜模式、倒下、結算共用。第一顆按鈕可以用 Enter 按。 */
   card(title,body,buttons,kind=""){
-    this.show("card",`<div class="q-box ${kind}" role="dialog" aria-label="${title}"><h2>${title}</h2>${body}<div class="q-foot"></div></div>`);
+    this.show("card",`<div class="q-box ${kind}" role="dialog" aria-label="${htmlText(title)}"><h2>${htmlText(title)}</h2>${body}<div class="q-foot"></div></div>`);
     const foot=this.root().querySelector(".q-foot");
     buttons.forEach(([label,run],i)=>{
       const b=document.createElement("button");b.type="button";b.textContent=label;if(!i)b.className="primary";
-      b.addEventListener("click",()=>{if(performance.now()<this.lock)return;b.blur();this.close();run?.()});foot.append(b)})},
+      b.addEventListener("click",()=>{if(performance.now()<this.lock)return;b.blur();this.close();run?.()});foot.append(b);
+    });
+  },
   key(e){
     if(!this.open||overlayOpen()||$("scr-game").classList.contains("hidden")||e.ctrlKey||e.metaKey||e.altKey)return;
     const acts=KeyInput.actionsFor(e.code),ok=/^(Enter|NumpadEnter|Space)$/.test(e.code),is=(a,...codes)=>acts.includes(a)||codes.includes(e.code);
     const eat=()=>{e.preventDefault();e.stopImmediatePropagation()};
-    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const s=this.state;this.close();s.leave()}return}
+    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}return}
     if(e.code==="Tab")return;
     if(this.mode==="say"){if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
     if(this.mode==="card"){if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary").click()}return}
     /* 正在看線索：不可以動到後面的答案，按確定就回考驗 */
     if(!this.root().querySelector(".q-notes").hidden){if(ok||is("left","ArrowLeft")||is("right","ArrowRight")||/^Arrow/.test(e.code)){eat();if(ok&&!e.repeat)this.notes()}return}
-    const s=this.state,n=s.items.length;
-    if(is("left","ArrowLeft")||is("right","ArrowRight")){eat();if(!e.repeat)this.choose(s.at,!is("left","ArrowLeft"))}
-    else if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){eat();s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.mark()}
-    else if(ok){eat();if(!e.repeat&&performance.now()>=this.lock)this.submit()}},
-  bar(hp,max){
+    if(this.quizType?.key)this.quizType.key(e,{s:this.state,deal:this.quizDeal,quiz:this.quizDef,is,ok,eat,api:this.api()});
+  },
+  bar(hp,max,label){
     const el=$("questBar");if(!el)return;
+    if(label){el.setAttribute("aria-label",label);const b=el.querySelector("b");if(b)b.textContent=label}
     el.hidden=hp===null;if(hp===null)return;
-    el.setAttribute("aria-valuenow",String(Math.ceil(hp/max*100)));el.querySelector("i").style.width=Math.max(0,hp/max*100)+"%"}
+    el.setAttribute("aria-valuenow",String(Math.ceil(hp/max*100)));el.querySelector("i").style.width=Math.max(0,hp/max*100)+"%";
+  }
 };
 addEventListener("keydown",e=>QuestUi.key(e),true);
 
 /* ===== 場景 ===== */
 const QUEST_SCENE={
-  buildQuestZone(){
+  buildQuestZone(room){
+    const r=questRef(room);
     this.shardPickups=null;this.demoSigns=[];this.bridgeBarrier=null;this.bridgeSign=null;this.platformZone=null;this.nearDoor=null;
     this.fenceZone=this.add.zone(DEMO.fenceX,GROUND_Y-DEMO.fenceH/2,36,DEMO.fenceH); /* 在場外，只供既有位移判定讀取 */
     this.physics.add.existing(this.fenceZone,true);
-    this.ledges=QUEST.platforms;this.balconyZones=[];
-    this.arenaPlatforms=QUEST.platforms.map(p=>{
+    this.ledges=r.platforms;this.balconyZones=[];
+    this.arenaPlatforms=r.platforms.map(p=>{
       const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
       softShadow(this,cx,p.top+36,w*1.1,22,.55);
       for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
@@ -174,346 +618,487 @@ const QUEST_SCENE={
     });
   }
 };
+
 class QuestRoom{
-  constructor(scene){
-    const s=this.s=scene,q=S.quest;
-    this.phase="explore";this.fails=0;this.last=[];this.act=null;this.waves=[];this.second=false;this.fires=[0,0];this.busy=false;
+  constructor(scene,roomId){
+    const s=this.s=scene,r=this.data=questRef(roomId||scene.cfg?.questId||"pro-01");
+    this.id=r.id;this.roomName=r.name;this.texKeys=Object.keys(questTexMap(r));
+    this.phase="explore";this.page=0;this.pageFails=[];this.pageLast=[];
+    this.act=null;this.waves=[];this.second=false;this.fires=[0,0];this.busy=false;
     this.boss=s.boss;
-    this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.top=s.add.graphics().setDepth(11.5);
+    QuestUi.room=r;QuestUi.bar(null,1,r.barTitle||r.talk.boss);
+    this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.shots=s.add.graphics().setDepth(10.6);this.top=s.add.graphics().setDepth(11.5);
     this.warn=s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"27px",fontStyle:"bold",color:"#fff2c4",stroke:"#7a0f1c",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(13).setVisible(false);
-    this.buildRoom();this.buildStatue();
+    this.buildRoom();this.buildBoss();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
     s.events.once("shutdown",()=>{QuestUi.close();QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
-      for(const k of Object.keys(QUEST_TEX))s.dropTexture(k)});
-    if(q.pass)this.wake();
+      for(const k of this.texKeys)s.dropTexture(k)});
+    if(this.q.pass)this.wake();
     this.tip();
   }
+  get q(){return questState(this.id)} /* save()/syncClass() 會重建 S.quest，不可快取舊參照 */
+  get fails(){return this.pageFails[this.page]||0}
+  set fails(n){this.pageFails[this.page]=n}
+  get last(){return this.pageLast[this.page]||[]}
+  set last(v){this.pageLast[this.page]=v}
   get fighting(){return this.phase==="fight"}
   get locked(){return QuestUi.open||this.busy||this.phase==="intro"||this.phase==="won"}
   later(ms,run){this.s.time.delayedCall(ms,()=>{if(this.s.quest===this)run()})}
   pic(key,x,base,h,depth){
     const s=this.s;if(!s.textures.exists(key))return null;
-    const im=s.add.image(x,base,key).setOrigin(.5,1).setDepth(depth);s.hdFit(im,h);return im}
+    const im=s.add.image(x,base,key).setOrigin(.5,1).setDepth(depth);s.hdFit(im,h);return im;
+  }
   glow(x,y,color,scale,depth){return this.s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(color).setScale(scale).setDepth(depth)}
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   buildRoom(){
-    const s=this.s,q=S.quest;
+    const s=this.s,r=this.data,q=this.q,sc=r.scene||{};
     s.bgFore?.setAlpha(.16);
-    /* 出口：回長廊的門 */
-    if(s.textures.exists("door"))s.add.image(QUEST.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
-    this.plate(QUEST.exit,GROUND_Y-222,"返回長廊");
-    this.keeper=this.pic("quest-keeper",QUEST.keeper,GROUND_Y+5,172,8.4);
-    s.add.ellipse(QUEST.keeper,GROUND_Y+6,78,12,0x000000,.42).setDepth(3);
-    this.keeperGlow=this.glow(QUEST.keeper,GROUND_Y-46,0xffb24a,2.6,8.5).setAlpha(.5);
-    this.plate(QUEST.keeper,GROUND_Y-192,QUEST_TALK.keeper);
-    this.mark=s.add.text(QUEST.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
-    this.props=QUEST_PROPS.map(p=>{
+    if(s.textures.exists("door"))s.add.image(r.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
+    this.plate(r.exit,GROUND_Y-222,r.talk.exit||"返回長廊");
+    this.keeper=this.pic("quest-keeper",r.keeper,GROUND_Y+5,sc.keeper?.h||172,8.4);
+    s.add.ellipse(r.keeper,GROUND_Y+6,78,12,0x000000,.42).setDepth(3);
+    this.keeperGlow=this.glow(r.keeper,GROUND_Y-46,sc.keeper?.glowColor??0xffb24a,2.6,8.5).setAlpha(.5);
+    this.plate(r.keeper,GROUND_Y-192,r.talk.keeper);
+    this.mark=s.add.text(r.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
+    this.props=r.props.map(p=>{
       const im=this.pic("quest-"+p.id,p.x,p.base,p.h,7.4)||s.add.image(p.x,p.base,"dress-glow").setOrigin(.5,1).setDepth(7.4).setDisplaySize(90,p.h);
-      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.id==="dovecote"?42:16),p.name),angle:0};
+      const isFb=!s.textures.exists("quest-"+p.id);
+      if(isFb&&p.fallbackTint!==undefined)im.setTint(p.fallbackTint);
+      const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,p.glowColor??0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.plateOffset||16),p.name),angle:0};
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
-      im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im); /* 沿用燭台的命中判定：揮武器敲得到 */
-      if(p.id==="lamp")im.setTint(0x6d7490); /* 還沒點亮 */
-      if(p.id==="dovecote")this.dove=this.pic("quest-dove",p.x-6,p.base-p.h+8,35,7.5);
+      im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im);
+      /* 道具上的字（符文、門牌…）：u 由左到右、v 由下到上，都是佔圖片寬高的比例；圖沒載到就不寫 */
+      if(!isFb)for(const gl of p.glyphs||[])s.add.text(p.x+(gl.u-.5)*im.displayWidth,p.base-gl.v*p.h,gl.t,{fontFamily:FLOAT_FONT,fontSize:gl.s*2+"px",fontStyle:"bold",color:gl.c}).setOrigin(.5).setScale(.5).setDepth(7.45);
+      if(!isFb&&p.startTint!==undefined)im.setTint(p.startTint);
+      if(p.extra){const ex=p.extra;o.extra=this.pic("quest-"+ex.key,p.x+(ex.dx||0),p.base-p.h+(ex.dy||0),ex.h,7.5);if(ex.key==="dove")this.dove=o.extra}
       if(q.found.includes(p.id))this.settle(o);
-      return o});
-    /* 城門廣場：大門、兩座吊火盆、石像底座 */
-    this.gate=this.pic("quest-gate",QUEST.statue,GROUND_Y+6,452,4);this.gate?.setTint(0x9aa2d8);
-    this.gateGlow=this.glow(QUEST.statue,GROUND_Y-170,0xffd98a,9,4.2).setAlpha(0);
-    this.plinth=this.pic("quest-plinth",QUEST.statue,GROUND_Y+6,QUEST.plinth+6,6.6);
-    if(!this.plinth){this.plinth=s.add.graphics().setDepth(6.6);this.plinth.fillStyle(0x3b4060,1).fillRect(QUEST.statue-110,GROUND_Y-QUEST.plinth,220,QUEST.plinth+4).fillStyle(0x6c7398,1).fillRect(QUEST.statue-122,GROUND_Y-QUEST.plinth,244,12)}
-    else this.plinth.setDisplaySize(262,QUEST.plinth+12);
-    this.bowls=QUEST.braziers.map((x,i)=>{
-      const im=this.pic("quest-brazier",x,QUEST.brazierY+84,200,5.4);
-      return {x,im,glow:this.glow(x,QUEST.brazierY,i?0x7fc4ff:0xffb24a,4,5.5).setAlpha(.12)}});
+      return o;
+    });
+    const ctr=sc.center;
+    if(ctr){
+      this.gate=this.pic("quest-"+ctr.key,r.bossX,GROUND_Y+6,ctr.h,4);
+      if(ctr.tint!==undefined)this.gate?.setTint(ctr.tint);
+      this.gateGlow=this.glow(r.bossX,GROUND_Y-(ctr.glowY||170),ctr.glowColor??0xffd98a,ctr.glowScale||9,4.2).setAlpha(0);
+    }else{this.gate=null;this.gateGlow=null}
+    if(r.plinth>0){
+      const pl=sc.plinth;
+      this.plinth=pl?this.pic("quest-"+pl.key,r.bossX,GROUND_Y+6,pl.h||r.plinth+6,6.6):null;
+      if(!this.plinth){this.plinth=s.add.graphics().setDepth(6.6);this.plinth.fillStyle(0x3b4060,1).fillRect(r.bossX-110,GROUND_Y-r.plinth,220,r.plinth+4).fillStyle(0x6c7398,1).fillRect(r.bossX-122,GROUND_Y-r.plinth,244,12)}
+      else if(pl?.w)this.plinth.setDisplaySize(pl.w,pl.h||r.plinth+12);
+    }else this.plinth=null;
+    const br=sc.braziers;
+    this.bowls=br?(r.braziers||[]).map((x,i)=>({x,im:this.pic("quest-"+br.key,x,r.brazierY+84,br.h||200,5.4),glow:this.glow(x,r.brazierY,(br.glowColors?.[i])??(i?0x7fc4ff:0xffb24a),4,5.5).setAlpha(.12)})):[];
   }
-  /* ---------- 石像 ---------- */
-  buildStatue(){
-    const s=this.s,b=this.boss,k=QUEST_BOSS.height/s.textures.get("enemy-gargoyle").get().height;
-    b.anims.stop();b.setTexture("enemy-gargoyle").setOrigin(.5,.5);this.k=k;
-    b.body.setSize(112/k,184/k,false).setOffset((b.frame.width-112/k)/2,(b.frame.height-184/k)/2+10/k);
-    b.body.setAllowGravity(false);b.setData({hp:questBossHp(0),dead:false});
-    this.eye=this.glow(0,0,0xffb24a,.9,9.3).setVisible(false);
+  /* ---------- 守衛 ---------- */
+  buildBoss(){
+    const s=this.s,b=this.boss,B=this.data.boss;
+    let texKey=B.file&&s.textures.exists("quest-boss")?"quest-boss":(B.tex||"enemy-gargoyle");
+    if(!s.textures.exists(texKey))texKey="enemy-gargoyle";
+    this.bossTex=texKey;
+    const src=s.textures.get(texKey).get(),k=B.height/src.height;
+    b.anims.stop();b.setTexture(texKey).setOrigin(.5,.5);this.k=k;
+    const bw=(B.body?.w||112)/k,bh=(B.body?.h||184)/k,oy=(B.body?.oy||0)/k;
+    b.body.setSize(bw,bh,false).setOffset((b.frame.width-bw)/2,(b.frame.height-bh)/2+oy);
+    b.body.setAllowGravity(false);b.setData({hp:questBossHp(0,this.data),dead:false});
+    this.eye=B.eye?this.glow(0,0,B.eye.color??0xffb24a,B.eye.scale??.9,9.3).setVisible(false):null;
     this.perch();
   }
-  get floorY(){return GROUND_Y+4-QUEST_BOSS.height/2}
+  get floorY(){return GROUND_Y+4-this.data.boss.height/2}
   perch(){
-    const b=this.boss;this.s.tweens.killTweensOf(b);
-    b.setPosition(QUEST.statue,this.floorY-QUEST.plinth).setScale(this.k).setAngle(0).setFlipX(false).setAlpha(1).setVisible(true).setDepth(7).setVelocity(0,0);
-    b.body.enable=false;b.setTint(S.quest.pass?0xffffff:0x8d95ac);this.eye.setVisible(!!S.quest.pass);this.placeEye();
+    const b=this.boss,B=this.data.boss;this.s.tweens.killTweensOf(b);
+    const lift=(B.onPlinth?this.data.plinth:0)+(B.idleFloat||0);
+    b.setPosition(this.data.bossX,this.floorY-lift).setScale(this.k).setAngle(0).setFlipX(false).setAlpha(1).setVisible(true).setDepth(7).setVelocity(0,0);
+    b.body.enable=false;
+    if(this.q.pass||B.idleTint===undefined)b.clearTint();else b.setTint(B.idleTint);
+    this.eye?.setVisible(!!this.q.pass);this.placeEye();
     this.s.bossShadow.setVisible(false);
   }
-  wake(){this.boss.clearTint();this.eye.setVisible(true);this.placeEye()}
+  wake(){this.boss.clearTint();if(this.eye){this.eye.setVisible(true);this.placeEye()}}
   placeEye(){
-    const b=this.boss,f=b.flipX?1:-1,a=b.rotation,x=f*70*(b.scaleX/this.k),y=-42*(b.scaleY/this.k);
-    this.eye.setPosition(b.x+x*Math.cos(a)-y*Math.sin(a),b.y+x*Math.sin(a)+y*Math.cos(a)).setDepth(b.depth+.3)}
+    const e=this.data.boss.eye;if(!e||!this.eye)return;
+    const b=this.boss,f=b.flipX?-1:1,a=b.rotation,x=f*e.dx*(b.scaleX/this.k),y=e.dy*(b.scaleY/this.k);
+    this.eye.setPosition(b.x+x*Math.cos(a)-y*Math.sin(a),b.y+x*Math.sin(a)+y*Math.cos(a)).setDepth(b.depth+.3);
+  }
   /* ---------- 互動 ---------- */
-  points(){return [{id:"exit",x:QUEST.exit},{id:"keeper",x:QUEST.keeper},...this.props.map(p=>({id:p.id,x:p.x,base:p.base})),{id:"statue",x:QUEST.statue,wide:150}]}
+  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"keeper",x:r.keeper},...this.props.map(p=>({id:p.id,x:p.x,base:p.base})),{id:"statue",x:r.bossX,wide:150}]}
   near(){
     const h=this.s.hero;
     if(this.phase!=="explore"||this.locked||this.s.dead||!h)return null;
     const gap=p=>Math.abs(p.x-h.x),ok=p=>gap(p)<=(p.wide||78)&&(!p.base||p.base>GROUND_Y||h.body.bottom<=p.base+14);
-    return this.points().filter(ok).sort((a,b)=>gap(a)-gap(b))[0]||null}
+    return this.points().filter(ok).sort((a,b)=>gap(a)-gap(b))[0]||null;
+  }
   label(p){
-    if(p.id==="exit")return "返回長廊";
-    if(p.id==="keeper")return "和守門人說話";
-    if(p.id==="statue")return S.quest.pass?"迎戰城門守衛":"和石像守衛說話";
-    const o=this.props.find(x=>x.id===p.id);return (S.quest.found.includes(p.id)?"再看一次「":"檢查「")+o.name+"」"}
+    const t=this.data.talk;
+    if(p.id==="exit")return t.exit||"返回長廊";
+    if(p.id==="keeper")return t.keeperUse||("和"+t.keeper+"說話");
+    if(p.id==="statue")return this.q.pass?(t.bossFight||("迎戰"+t.boss)):(t.bossUse||("和"+t.statue+"說話"));
+    const o=this.props.find(x=>x.id===p.id);return (this.q.found.includes(p.id)?"再看一次「":"檢查「")+o.name+"」";
+  }
   use(p){
-    const q=S.quest;
+    const q=this.q,t=this.data.talk;
     if(p.id==="exit"){leaveQuest();return}
     if(p.id==="keeper"){
-      if(!q.talk)QuestUi.say("keeper",QUEST_TALK.hello,()=>{q.talk=true;save();this.mark.setVisible(false);this.tip()});
-      else QuestUi.say("keeper",questLeft()?QUEST_TALK.left(questLeft()):QUEST_TALK.done);
-      return}
+      if(!q.talk)QuestUi.say("keeper",t.hello,()=>{q.talk=true;save();this.mark.setVisible(false);this.tip()},this.data);
+      else QuestUi.say("keeper",questLeft(this.data)?t.left(questLeft(this.data)):t.done,null,this.data);
+      return;
+    }
     if(p.id==="statue"){this.meetStatue();return}
-    this.look(p.id)}
-  /* 看一樣東西：走近按互動，或揮武器敲一下 */
+    this.look(p.id);
+  }
   look(id){
-    const s=this.s,q=S.quest,p=this.props.find(x=>x.id===id),first=!q.found.includes(id);
+    const s=this.s,r=this.data,q=this.q,p=this.props.find(x=>x.id===id),first=!q.found.includes(id);
     if(!p||this.phase!=="explore"||this.locked)return;
     this.busy=true;p.im.setData("on",false);
     this.play(p);
-    if(first){q.found.push(id);const note="城門・"+p.note;if(!S.clues.includes(note))S.clues.push(note);save();renderClues()}
-    s.floatText(p.x,p.base<GROUND_Y?p.base+54:p.base-p.h-44,first?"線索 "+q.found.length+" / "+QUEST_PROPS.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
-    this.later(id==="dovecote"?1150:750,()=>{
+    if(first){q.found.push(id);const note=(r.cluePrefix||r.name+"・")+p.note;if(!S.clues.includes(note))S.clues.push(note);save();renderClues()}
+    s.floatText(p.x,p.base<GROUND_Y?p.base+54:p.base-p.h-44,first?"線索 "+q.found.length+" / "+r.props.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
+    this.later(p.lookDelay||750,()=>{
       this.busy=false;this.settle(p);
-      QuestUi.say(id,p.say,()=>{this.tip();if(first&&!questLeft())QuestUi.say("keeper",QUEST_TALK.done,()=>this.tip())})});
+      QuestUi.say(id,p.say,()=>{this.tip();if(first&&!questLeft(r))QuestUi.say("keeper",r.talk.done,()=>this.tip(),r)},r);
+    });
   }
   play(p){
     const s=this.s,y=p.base-p.h*.6;
-    if(p.id==="clock"){
+    if(p.fx==="clock"){
       s.tweens.add({targets:p.im,angle:{from:-3.2,to:3.2},duration:150,yoyo:true,repeat:2,ease:"Sine.InOut",onComplete:()=>p.im.setAngle(0)});
       for(const i of [0,1])this.later(i*380,()=>{playSfx("reveal");s.fxRing(p.x,p.base-p.h*.78,0xffdf6b,1.2);
         for(const d of [-1,1]){const t=s.add.text(p.x+d*26,p.base-p.h*.8,"♪",{fontSize:"30px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
           s.tweens.add({targets:t,x:t.x+d*46,y:t.y-60,alpha:0,duration:900,ease:"Quad.Out",onComplete:()=>t.destroy()})}});
-    }else if(p.id==="mirror"){
+    }else if(p.fx==="mirror"){
       playSfx("dash");s.fxRing(p.x,y,0x9fc4ff,1.1);
       this.later(180,()=>{for(const d of [-24,0,24])s.fxSmoke(p.x+d,y+10,.9)});
       const t=s.add.text(p.x,y-20,"？",{fontFamily:FLOAT_FONT,fontSize:"40px",fontStyle:"bold",color:"#dfe6f5",stroke:"#1c2440",strokeThickness:6}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:t,y:t.y-56,alpha:0,delay:260,duration:900,onComplete:()=>t.destroy()});
-    }else if(p.id==="lamp"){
+    }else if(p.fx==="lamp"){
       playSfx("hit",{light:true});s.fxSpark(p.x,p.base-p.h*.74,1.2,0xffe27a);
       this.later(260,()=>{playSfx("heal");s.fxBurst(p.x,p.base-p.h*.74,{n:14,dir:-Math.PI/2,spread:2.2,speed:[30,150],grav:-60,colors:[0xffe27a,0xffb24a,0xffffff],ttl:[380,760]});p.im.clearTint();p.lit=true});
-    }else{
+    }else if(p.fx==="dovecote"){
       playSfx("jump",{air:true});
-      const d=this.dove;if(!d)return;
+      const d=p.extra||this.dove;if(!d)return;
       const x=d.x,y0=d.y,k=d.getData("baseScale");s.tweens.killTweensOf(d);d.setPosition(x,y0).setAlpha(1).setFlipX(false);
-      /* 撲翅飛進霧裡，又空手折回來 */
       s.tweens.add({targets:d,scaleY:{from:k*.72,to:k*1.18},duration:75,yoyo:true,repeat:6,onComplete:()=>d.setScale(k)});
       s.tweens.add({targets:d,x:x+190,y:y0-62,angle:-12,alpha:.2,duration:480,ease:"Quad.Out",yoyo:true,hold:120,
         onYoyo:()=>{s.fxSmoke(d.x,d.y-14,.9);d.setFlipX(true)},onComplete:()=>{d.setPosition(x,y0).setAngle(0).setAlpha(1).setFlipX(false);s.fxDust(x,y0,.6,.4)}});
-    }}
-  /* 看過的樣子 */
-  settle(p){p.plate.setText("✓ "+p.name).setColor("#ffdf6b");p.glow.setVisible(p.id==="lamp");if(p.id==="lamp"){p.im.clearTint();p.lit=true;p.glow.setTint(0xffb24a).setScale(4.6).setPosition(p.x,p.base-p.h*.74)}}
+    }else if(p.fx==="hall-desk"){
+      /* 寫信台：羽毛筆疾書，寫好的信紙帶金光浮起 */
+      playSfx("hit",{light:true});s.tweens.add({targets:p.im,angle:{from:-2.2,to:2.2},duration:110,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      const pg=s.add.text(p.x,p.base-p.h*.7,"✉",{fontSize:"36px",color:"#fff4d6",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:pg,x:p.x+42,y:pg.y-64,angle:12,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>pg.destroy()});
+      this.later(220,()=>{s.fxSpark(p.x+16,p.base-p.h*.72,1.1,0xffe27a)});
+    }else if(p.fx==="hall-tube"){
+      /* 送信筒：咻——信封從筒口向右噴飛出去 */
+      playSfx("dash");s.fxRing(p.x+14,y,0x9fc4ff,1.1);
+      const env=s.add.text(p.x+6,y-10,"✉",{fontSize:"34px",color:"#d6efff",stroke:"#1c2440",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:env,x:p.x+185,y:y-48,angle:-14,alpha:0,duration:820,ease:"Quad.In",onComplete:()=>env.destroy()});
+      this.later(160,()=>{s.fxBurst(p.x+18,y,{n:10,dir:0,spread:.7,speed:[80,220],grav:0,colors:[0xd6efff,0x7fc4ff,0xffffff],ttl:[300,560]})});
+    }else if(p.fx==="hall-counter"){
+      /* 遠方櫃台：叮！金鈴震出音波，紙頁翻飛 */
+      playSfx("reveal");s.fxRing(p.x,p.base-p.h*.76,0xffdf6b,1.3);
+      const b=s.add.text(p.x,p.base-p.h*.85,"叮！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ffe27a",stroke:"#3d2410",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:b,y:b.y-52,alpha:0,duration:850,ease:"Quad.Out",onComplete:()=>b.destroy()});
+      this.later(240,()=>{s.fxBurst(p.x,p.base-p.h*.62,{n:8,dir:-Math.PI/2,spread:1.5,speed:[60,160],grav:260,colors:[0xfff4d6,0xffe27a],blend:"NORMAL",ttl:[420,760]});s.fxRing(p.x,p.base-p.h*.76,0xffe27a,1.05)});
+    }else if(p.fx==="hall-box"){
+      /* 回信匣：微亮震動，一封新到的回信冒出來 */
+      playSfx("heal");s.tweens.add({targets:p.im,scaleY:{from:p.im.getData("baseScale")*.94,to:p.im.getData("baseScale")*1.04},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(p.im.getData("baseScale"))});
+      const env=s.add.text(p.x,p.base-p.h*.68,"✉",{fontSize:"36px",color:"#ffe27a",stroke:"#3d2410",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:env,y:env.y-58,scale:1.18,alpha:0,duration:920,ease:"Back.Out",onComplete:()=>env.destroy()});
+      s.fxSpark(p.x,p.base-p.h*.7,1.2,0xffdf6b);
+    }else if(p.fx==="map-book"){
+      /* 城名名冊：翻頁閃出門牌「17 號」 */
+      playSfx("reveal");s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:2,onComplete:()=>p.im.setAngle(0)});
+      const t=s.add.text(p.x,p.base-p.h*.68,"17 號",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:t,y:t.y-56,alpha:0,duration:940,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      s.fxRing(p.x,y,0xffdf6b,1.15);
+    }else if(p.fx==="map-post"){
+      /* 驛馬路標：三個門牌號碼依序亮起 */
+      playSfx("dash");["17","23","31"].forEach((n,i)=>this.later(i*200,()=>{
+        const t=s.add.text(p.x+(i-1)*38,y-14+i*6,n,{fontFamily:FLOAT_FONT,fontSize:"25px",fontStyle:"bold",color:"#bfe2ff",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-42,alpha:0,duration:680,onComplete:()=>t.destroy()});s.fxSpark(p.x+(i-1)*38,y,0.8,0x7fc4ff)}));
+    }else if(p.fx==="map-envelope"){
+      /* 地址信封樣本：城 → 房 → 物 三段依序亮起 */
+      playSfx("reveal");["城","房","物"].forEach((ch,i)=>this.later(i*230,()=>{
+        const t=s.add.text(p.x+(i-1)*42,y-10,ch,{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:i===2?"#9ef5c2":i===1?"#bfe2ff":"#ffe27a",stroke:"#121933",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-48,alpha:0,duration:650,onComplete:()=>t.destroy()});s.fxRing(p.x+(i-1)*42,y,0xffdf6b,.75)}));
+    }else if(p.fx==="map-sign"){
+      /* 冒牌招牌：前字轉灰，最後一個名字閃起金紅警示 */
+      playSfx("hurt");
+      const a=s.add.text(p.x-36,y-18,"白塔城・",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#9aa2bc",stroke:"#121933",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:a,alpha:0,y:a.y-24,duration:750,onComplete:()=>a.destroy()});
+      this.later(260,()=>{const b=s.add.text(p.x+24,y-18,"黑鴉鎮!",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ff8f9c",stroke:"#3d0b14",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:b,y:b.y-44,alpha:0,duration:820,onComplete:()=>b.destroy()});s.fxRing(p.x+24,y-18,0xff6b7a,1.1)});
+    }else if(p.fx==="stamp-green"||p.fx==="stamp-blue"||p.fx==="stamp-yellow"||p.fx==="stamp-red"){
+      /* 分揀室四座印泥台：印章下壓蓋印，再各自浮出對應圖示與效果（0.8～1.0 秒） */
+      const map={
+        "stamp-green":[0x5ec98a,"✓","#8be6a8"],
+        "stamp-blue":[0x7fc4ff,"➜","#a9d6ff"],
+        "stamp-yellow":[0xf3d27a,"◎","#ffe58a"],
+        "stamp-red":[0xf27485,"⚙","#ff9ca8"]
+      }[p.fx];
+      const [col,sym,fg]=map,k=p.im.scaleX,ky=p.im.scaleY;
+      playSfx("land");s.fxRing(p.x,p.base-p.h*.35,col,1.45);
+      s.tweens.add({targets:p.im,scaleX:k*1.08,scaleY:ky*.86,duration:120,yoyo:true,ease:"Quad.Out",onComplete:()=>p.im.setScale(k,ky)});
+      const t=s.add.text(p.x,p.base-p.h*.72,sym,{fontFamily:FLOAT_FONT,fontSize:"42px",fontStyle:"bold",color:fg,stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      if(p.fx==="stamp-green"){
+        playSfx("heal");s.fxBurst(p.x,p.base-p.h*.6,{n:10,dir:-Math.PI/2,spread:1.8,speed:[40,120],grav:-40,colors:[0x8be6a8,0xffffff],ttl:[380,680]});
+        s.tweens.add({targets:t,y:t.y-58,scale:1.2,alpha:0,duration:900,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }else if(p.fx==="stamp-blue"){
+        playSfx("dash");s.tweens.add({targets:t,x:t.x+78,y:t.y-18,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
+        this.later(180,()=>s.fxRing(p.x+42,p.base-p.h*.68,col,.9));
+      }else if(p.fx==="stamp-yellow"){
+        playSfx("reveal");s.tweens.add({targets:t,x:t.x+28,y:t.y-36,duration:320,yoyo:true,ease:"Sine.InOut",onComplete:()=>s.tweens.add({targets:t,alpha:0,duration:260,onComplete:()=>t.destroy()})});
+        this.later(260,()=>s.fxSpark(p.x+20,p.base-p.h*.7,1.1,0xffe58a));
+      }else{
+        playSfx("hurt");s.fxSmoke(p.x,p.base-p.h*.72,.95);
+        s.tweens.add({targets:t,angle:150,y:t.y-40,alpha:0,duration:920,ease:"Quad.Out",onComplete:()=>t.destroy()});
+        this.later(220,()=>s.fxSpark(p.x-10,p.base-p.h*.62,1,0xff7a8e));
+      }
+    }else if(p.fx==="rune-letter"){
+      /* 符文信：信紙輕抖，依序浮出【大】與【／大】 */
+      playSfx("reveal");s.fxRing(p.x,y,0xffe08a,1.25);
+      s.tweens.add({targets:p.im,angle:{from:-3,to:3},duration:130,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
+      ["【大】","【／大】"].forEach((txt,i)=>this.later(i*240,()=>{
+        const t=s.add.text(p.x+(i?34:-34),y-10,txt,{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-64,alpha:0,duration:820,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }));
+    }else if(p.fx==="rune-quill"){
+      /* 會畫畫的羽毛筆：擺筆畫弧，浮字由大縮回小 */
+      playSfx("dash");s.fxSpark(p.x+16,y-20,1.2,0xffe08a);
+      s.tweens.add({targets:p.im,angle:{from:-8,to:9},duration:210,yoyo:true,repeat:1,ease:"Sine.InOut",onComplete:()=>p.im.setAngle(0)});
+      const t=s.add.text(p.x,y-24,"大",{fontFamily:FLOAT_FONT,fontSize:"50px",fontStyle:"bold",color:"#ffe694",stroke:"#1b1228",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      this.later(340,()=>{t.setText("平");s.fxRing(p.x,y-24,0xa9d6ff,.9)});
+      s.tweens.add({targets:t,scale:{from:1.15,to:.62},y:t.y-46,alpha:0,duration:960,ease:"Quad.Out",onComplete:()=>t.destroy()});
+    }else if(p.fx==="rune-slab"){
+      /* 撐爆的石板：劇烈震動＋冒煙＋字一路變大撐出 */
+      playSfx("land",{hard:true});s.fxSmoke(p.x,y+12,1.1);s.fxBurst(p.x,y,{n:12,speed:[50,180],grav:420,colors:[0x9aa0b4,0x6b7186,0xff9ca8],blend:"NORMAL",ttl:[340,700],scale:1.1});
+      s.tweens.add({targets:p.im,x:{from:p.x-5,to:p.x+5},duration:55,yoyo:true,repeat:5,onComplete:()=>p.im.setX(p.x)});
+      const t=s.add.text(p.x,y-10,"撐爆了！",{fontFamily:FLOAT_FONT,fontSize:"26px",fontStyle:"bold",color:"#ff9ca8",stroke:"#2e050b",strokeThickness:5}).setOrigin(.5).setDepth(12);
+      s.tweens.add({targets:t,scale:{from:.65,to:1.55},y:t.y-48,alpha:0,duration:950,ease:"Quad.Out",onComplete:()=>t.destroy()});
+    }else if(p.fx==="rune-rubbing"){
+      /* 兩種符文的拓本：兩組開收符文依序亮起 */
+      const kx=p.im.scaleX,ky=p.im.scaleY;
+      playSfx("reveal");s.fxRing(p.x,y,0xbfe2ff,1.2);
+      s.tweens.add({targets:p.im,scaleX:{from:kx*.94,to:kx*1.06},duration:160,yoyo:true,repeat:1,onComplete:()=>p.im.setScale(kx,ky)});
+      [["【大】…【／大】",0xffe694],["【段】…【／段】",0xbfe2ff]].forEach(([txt,c],i)=>this.later(i*280,()=>{
+        const t=s.add.text(p.x,y-10-i*26,txt,{fontFamily:FLOAT_FONT,fontSize:"21px",fontStyle:"bold",color:"#"+c.toString(16).padStart(6,"0"),stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(12);
+        s.tweens.add({targets:t,y:t.y-52,alpha:0,duration:880,ease:"Quad.Out",onComplete:()=>t.destroy()});
+      }));
+    }else{
+      playSfx("reveal");s.fxRing(p.x,y,0xffdf6b,1.1);
+      s.tweens.add({targets:p.im,angle:{from:-2.5,to:2.5},duration:120,yoyo:true,repeat:1,onComplete:()=>p.im.setAngle(0)});
+    }
+  }
+  settle(p){
+    p.plate.setText("✓ "+p.name).setColor("#ffdf6b");
+    p.glow.setVisible(!!p.litGlow);
+    if(p.litGlow){p.im.clearTint();p.lit=true;p.glow.setTint(p.litGlow.color).setScale(p.litGlow.scale).setPosition(p.x,p.base-p.h*(p.litGlow.yRatio||.74))}
+  }
   tip(){
-    const q=S.quest,n=questLeft(),talk=isDesktop()?"按 "+KeyInput.first("door"):"點按鈕";
+    const q=this.q,r=this.data,t=r.talk,n=questLeft(r),talk=isDesktop()?"按 "+KeyInput.first("door"):"點按鈕";
     if(this.phase!=="explore")return;
-    showTip($("tutorialMsg"),!q.talk&&n===QUEST_PROPS.length?"往右走，靠近老守門人後"+talk+"說話。":n?"沿路還有 "+n+" 樣東西沒看：靠近後"+talk+"，或揮武器敲一下。":
-      q.pass?(S.calmMode?"考驗已通過。關閉平靜模式就能迎戰守衛。":"考驗已通過，到城門前迎戰守衛！"):"四樣都看過了，到城門前找石像守衛。",true)}
+    showTip($("tutorialMsg"),!q.talk&&n===r.props.length?t.tipStart(talk):n?t.tipLeft(n,talk):
+      q.pass?(S.calmMode?t.tipCalm:t.tipPass):t.tipAsk,true);
+  }
   goal(){
-    if(this.phase==="explore")return S.quest.pass?"目標：迎戰城門守衛":questLeft()?"目標：查看四樣東西（"+S.quest.found.length+"/4）":"目標：接受石像守衛的考驗";
-    return this.phase==="won"?"城門點亮！":"目標：擊敗城門守衛"}
-  /* ---------- 出題 ---------- */
+    const t=this.data.talk,total=this.data.props.length;
+    if(this.phase==="explore")return this.q.pass?t.goalFight:questLeft(this.data)?t.goalLook(this.q.found.length,total):t.goalAsk;
+    return this.phase==="won"?t.goalWon:t.goalBattle;
+  }
+  /* ---------- 多頁出題 ---------- */
   meetStatue(){
-    if(questLeft()){QuestUi.say("statue",QUEST_TALK.early,()=>this.tip());return}
-    if(S.quest.pass){this.ready();return}
-    this.look1745();this.wake();playSfx("reveal");
-    QuestUi.say("statue",QUEST_TALK.ask,()=>this.ask())}
-  /* 鏡頭對準石像與兩座火盆 */
-  look1745(on=true){
+    const r=this.data;
+    if(questLeft(r)){QuestUi.say("statue",r.talk.early,()=>this.tip(),r);return}
+    if(this.q.pass){this.ready();return}
+    this.lookBoss(true);this.wake();playSfx("reveal");
+    QuestUi.say("statue",r.talk.ask,()=>this.ask(),r);
+  }
+  lookBoss(on=true){
     const s=this.s,cam=s.cameras.main;
-    if(on){cam.stopFollow();cam.pan(QUEST.statue,270,420,"Sine.easeInOut")}
-    else{cam.panEffect.reset();cam.startFollow(s.hero,false,.08,.08)}}
+    if(on){cam.stopFollow();cam.pan(this.data.bossX,270,420,"Sine.easeInOut")}
+    else{cam.panEffect.reset();cam.startFollow(s.hero,false,.08,.08)}
+  }
   ask(){
-    this.deal=dealQuest(this.fails,this.last);this.last=this.deal.map(i=>i.id);this.fires=[0,0];
-    QuestUi.quiz(this.deal,{pick:p=>this.feed(p),submit:p=>this.judge(p),leave:()=>{this.fires=[0,0];this.look1745(false);this.tip()}})}
-  /* 每分好一件，那一側的火盆就竄高 */
-  feed(picks){
-    const now=[picks.filter(p=>p===false).length,picks.filter(p=>p===true).length];
-    now.forEach((n,i)=>{if(n>this.fires[i]){const x=QUEST.braziers[i];playSfx("dash");this.s.fxBurst(x,QUEST.brazierY-10,{n:12,dir:-Math.PI/2,spread:1.4,speed:[60,240],grav:-80,colors:i?[0xd6efff,0x7fc4ff,0x4b86ff]:[0xfff0b8,0xffb24a,0xff7a2a],ttl:[300,620]})}});
-    this.fires=now}
-  judge(picks){
-    const s=this.s,bad=this.deal.filter((it,i)=>it.far!==picks[i]);
-    if(!bad.length){this.passed();return}
+    const r=this.data,pages=questPages(r);
+    if(this.page>=pages.length)this.page=0;
+    const qdef=pages[this.page],qt=QUEST_QUIZ[qdef.type||"sort"];
+    this.deal=qt.deal(qdef,this.fails,this.last);
+    this.last=Array.isArray(this.deal)?this.deal.map(i=>i.id):[this.deal.id];
+    this.fires=[0,0];
+    QuestUi.quiz(this.deal,{quiz:qdef,room:r,pageIndex:this.page,pageTotal:pages.length,
+      pick:p=>this.feed(p,qdef),submit:(_st,res)=>this.judge(res,qdef),
+      leave:()=>{this.fires=[0,0];this.lookBoss(false);this.tip()}});
+  }
+  /* 每分好一件，那一側的火盆就竄高（只對有啟用火盆反饋的題頁生效） */
+  feed(picks,qdef){
+    const r=this.data;if(!qdef?.brazierFeed||!this.bowls.length||!Array.isArray(picks))return;
+    const cols=r.scene?.braziers?.burstColors||[[0xfff0b8,0xffb24a,0xff7a2a],[0xd6efff,0x7fc4ff,0x4b86ff]];
+    const now=[picks.filter(p=>p===0).length,picks.filter(p=>p===1).length];
+    now.forEach((n,i)=>{if(n>this.fires[i]){const x=r.braziers[i];playSfx("dash");this.s.fxBurst(x,r.brazierY-10,{n:12,dir:-Math.PI/2,spread:1.4,speed:[60,240],grav:-80,colors:cols[i],ttl:[300,620]})}});
+    this.fires=now;
+  }
+  advancePage(){
+    const pages=questPages(this.data);
+    if(this.page+1<pages.length){this.page++;playSfx("reveal");this.ask();return}
+    this.page=0;this.passed();
+  }
+  judge(res,qdef){
+    const s=this.s,r=this.data;
+    if(res.ok){
+      if(res.resultBody){
+        playSfx("reveal");
+        QuestUi.card(res.resultTitle||"完全正確！",res.resultBody,[[this.page+1<questPages(r).length?"下一題":"繼續",()=>this.advancePage()]]);
+        return;
+      }
+      this.advancePage();return;
+    }
     this.fails++;this.fires=[0,0];playSfx("hurt");
-    for(const x of QUEST.braziers)s.fxSmoke(x,QUEST.brazierY,1.2);
-    const it=Phaser.Math.RND.pick(bad),hint=this.fails>=2;
-    QuestUi.card("「"+it.name+"」放錯火盆了",`<div class="q-wrong"><img src="${questImg("item-"+it.id)}" alt=""><p>${it.why}</p></div>${hint?`<p class="q-hint"><b>${QUEST_TALK.keeper}</b>${QUEST_TALK.hint}</p>`:""}`,
-      [["再試一次",()=>this.ask()],["先去看看那四樣東西",()=>{this.look1745(false);this.tip()}]])}
+    for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
+    const hint=this.fails>=(qdef?.hintAt??2);
+    QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
+      [["再試一次",()=>this.ask()],["先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
+  }
   passed(){
-    const s=this.s,q=S.quest;
-    q.pass=true;save();QuestUi.close();setMsg("");this.busy=true;playSfx("reveal");
-    QUEST.braziers.forEach((x,i)=>{for(let n=0;n<7;n++){
-      const o=this.glow(x,QUEST.brazierY,i?0x7fc4ff:0xffb24a,1.5,12);
+    const s=this.s,r=this.data,q=this.q;
+    q.pass=true;this.pageFails=[];this.pageLast=[];save();QuestUi.close();setMsg("");this.busy=true;playSfx("reveal");
+    const gc=r.scene?.braziers?.glowColors||[0xffb24a,0x7fc4ff];
+    (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
+      const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);
       s.tweens.add({targets:o,x:this.boss.x,y:this.boss.y-20,scaleX:.5,scaleY:.5,delay:n*70,duration:430,ease:"Quad.In",onComplete:()=>{o.destroy();s.fxSpark(this.boss.x+Phaser.Math.Between(-40,40),this.boss.y+Phaser.Math.Between(-60,40),1,i?0x9fd4ff:0xffd98a)}})}});
-    this.later(980,()=>{this.busy=false;this.fires=[0,0];this.wake();s.fxShake(220,.005);QuestUi.say("statue",QUEST_TALK.pass,()=>this.ready())})}
-  /* 通過之後：平靜模式不能打，但不必再翻選單 */
+    this.later(980,()=>{this.busy=false;this.fires=[0,0];this.wake();s.fxShake(220,.005);QuestUi.say("statue",r.talk.pass,()=>this.ready(),r)});
+  }
   ready(){
     if(!S.calmMode){this.startFight();return}
-    QuestUi.card("石像考驗已通過！","<p>城門守衛正等著與你交手。關閉平靜模式並擊敗守衛，就能點亮城門並獲得裝備與獎勵！</p>",
-      [["關閉平靜模式，立刻迎戰",()=>{toggleCalm();this.startFight()}],["先回長廊",()=>leaveQuest()]])}
+    const pc=this.data.talk.passCard;
+    QuestUi.card(pc.title,pc.body,[[pc.fight,()=>{toggleCalm();this.startFight()}],[pc.leave,()=>leaveQuest()]]);
+  }
   /* ---------- 對戰 ---------- */
   startFight(){
     if(S.calmMode){this.ready();return} /* 倒下後才開平靜模式，也不可以直接開打 */
-    const s=this.s,b=this.boss,h=s.hero,w=s.physics.world;
+    const s=this.s,r=this.data,b=this.boss,h=s.hero,w=s.physics.world;
     this.phase="intro";const turn=this.turn=(this.turn||0)+1,off=()=>this.phase!=="intro"||turn!==this.turn; /* 快速停手又開戰：上一次的演出不算數 */
     this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
-    this.maxhp=questBossHp(S.quest.lose);b.setData({hp:this.maxhp,dead:false,poison:null,slowUntil:0});
-    s.mana=100;s.hp=s.maxhp;s.drawHud();setMsg("");$("scr-game").classList.add("quest-fight");QuestUi.bar(this.maxhp,this.maxhp);
-    if(h.x<QUEST.gate+70)h.setPosition(QUEST.gate+90,h.y);
+    this.maxhp=questBossHp(this.q.lose,r);b.setData({hp:this.maxhp,dead:false,poison:null,slowUntil:0});
+    s.mana=100;s.hp=s.maxhp;s.drawHud();setMsg("");$("scr-game").classList.add("quest-fight");QuestUi.bar(this.maxhp,this.maxhp,r.barTitle||r.talk.boss);
+    if(h.x<r.gate+70)h.setPosition(r.gate+90,h.y);
     s.syncHeroBody();
-    s.worldL=QUEST.gate;w.setBounds(QUEST.gate,0,QUEST.width-QUEST.gate,540);
-    const cam=s.cameras.main;cam.panEffect.reset();cam.setBounds(QUEST.gate,0,QUEST.width-QUEST.gate,540);cam.startFollow(h,false,.08,.08);
-    this.candle(0);
+    s.worldL=r.gate;w.setBounds(r.gate,0,r.width-r.gate,540);
+    const cam=s.cameras.main;cam.panEffect.reset();cam.setBounds(r.gate,0,r.width-r.gate,540);cam.startFollow(h,false,.08,.08);
+    if(r.candles?.length)this.candle(0);
     this.perch();this.wake();playSfx("land",{hard:true});s.fxShake(420,.006);
-    /* 石殼碎裂 → 躍下底座 */
-    const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
-    crack(16);
-    this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
-      const dir=h.x<QUEST.statue?1:-1,x=QUEST.statue+dir*230;
-      b.setFlipX(dir<0);b.setDepth(9);
-      s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
-      s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
-        this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
-    this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)})}
-  candle(i){const x=QUEST.candles[i];if(!this.s.candles.some(c=>c.active&&c.x===x&&c.getData("on")))this.s.addCandle(x)}
+    if(r.plinth>0){
+      const crack=n=>s.fxBurst(b.x,b.y,{n,speed:[80,360],grav:640,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[420,900],scale:1.5});
+      crack(16);
+      this.later(420,()=>{if(off())return;crack(26);playSfx("hit",{killed:true});
+        const dir=h.x<r.bossX?1:-1,x=r.bossX+dir*230;
+        b.setFlipX(dir<0);b.setDepth(9);
+        s.tweens.add({targets:b,x,duration:620,ease:"Sine.InOut"});
+        s.tweens.add({targets:b,y:b.y-90,duration:280,ease:"Quad.Out",onComplete:()=>s.tweens.add({targets:b,y:this.floorY,duration:300,ease:"Quad.In",onComplete:()=>{
+          this.squash();s.fxDust(b.x,GROUND_Y,2,1);s.fxShake(260,.008);playSfx("land",{hard:true})}})})});
+      this.later(1500,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
+    }else{
+      b.setDepth(9);s.fxRing(b.x,b.y,0xff9a4a,2.2);
+      this.later(800,()=>{if(off())return;this.phase="fight";b.body.enable=true;b.setData("poison",null);this.rest(450)});
+    }
+  }
+  candle(i){const x=this.data.candles[i];if(x!==undefined&&!this.s.candles.some(c=>c.active&&c.x===x&&c.getData("on")))this.s.addCandle(x)}
   squash(){const b=this.boss;this.s.tweens.add({targets:b,scaleX:{from:this.k*1.1,to:this.k},scaleY:{from:this.k*.86,to:this.k},duration:220,ease:"Back.Out"})}
-  v(pair){return pair[this.second?1:0]}
-  rest(ms){this.act={name:"rest",t:0,len:ms??this.v(QUEST_BOSS.gap)};this.warn.setVisible(false);this.home=Phaser.Math.Clamp(this.boss.x,QUEST_BOSS.left+60,QUEST_BOSS.right-60)}
-  /* 第一階段固定輪流；半血後隨機，但不連出同一招，而且每三招一定有一次衝撞（最大的破綻） */
+  v(pair){return Array.isArray(pair)?pair[this.second?1:0]:pair}
+  rest(ms){const B=this.data.boss;this.act={name:"rest",t:0,len:ms??this.v(B.gap)*QUEST_HARD.gap};this.warn.setVisible(false);this.home=Phaser.Math.Clamp(this.boss.x,B.left+60,B.right-60)}
   pick(){
-    const all=["dive","charge","slam"];
-    if(!this.second)return all[this.count++%3];
-    return this.since>=2?"charge":Phaser.Math.RND.pick(all.filter(m=>m!==this.lastMove))}
+    const B=this.data.boss,all=B.moves||["dive","charge","slam"];
+    if(!this.second)return all[this.count++%all.length];
+    if(B.guaranteedMove&&this.since>=2)return B.guaranteedMove;
+    return Phaser.Math.RND.pick(all.filter(m=>m!==this.lastMove));
+  }
+  moveCtx(name){
+    const self=this,B=this.data.boss;
+    return {
+      room:this.data,cfg:B.moveParams[name],scene:this.s,boss:this.boss,hero:this.s.hero,fx:this.fx,front:this.shots,
+      floorY:this.floorY,k:this.k,
+      v:p=>self.v(p),wall:d=>self.wall(d),say:(t,c)=>self.say(t,c),hideWarn:()=>self.warn.setVisible(false),
+      hurt:(dmg,x)=>self.hurt(dmg,x),open:n=>self.open(n),ghost:(t,g)=>self.ghost(t,g),squash:()=>self.squash(),
+      spawnWave:w=>self.waves.push(w),isCurrent:a=>self.act===a
+    };
+  }
   begin(){
-    const name=this.pick(),h=this.s.hero,b=this.boss;
-    this.lastMove=name;this.since=name==="charge"?0:this.since+1;
-    let dir=Math.sign(h.x-b.x)||-1;
-    if(name==="charge"&&Math.abs(this.wall(dir)-b.x)<QUEST_BOSS.charge.run)dir=-dir; /* 沒有衝刺距離就往另一側衝 */
-    this.act={name,stage:"wind",t:0,dir,x:h.x};b.setFlipX(dir>0);playSfx("reveal")}
-  wall(dir){return dir>0?QUEST_BOSS.right:QUEST_BOSS.left}
-  /* 收招後露出破綻：停在地上給人打 */
+    const name=this.pick(),B=this.data.boss,move=QUEST_MOVES[name];
+    this.lastMove=name;this.since=B.guaranteedMove&&name===B.guaranteedMove?0:this.since+1;
+    const dir=move?.pickDir?move.pickDir(this.moveCtx(name),this.boss,this.s.hero):(Math.sign(this.s.hero.x-this.boss.x)||-1);
+    this.act={name,stage:"wind",t:0,dir,x:this.s.hero.x};this.boss.setFlipX(dir>0);playSfx("reveal");
+  }
+  wall(dir){const B=this.data.boss;return dir>0?B.right:B.left}
   open(name){
-    const a=this.act;a.stage="open";a.t=0;a.len=this.v(QUEST_BOSS[name].open)+(S.quest.lose>=3?QUEST_BOSS.mercy:0);this.warn.setVisible(false);this.boss.clearTint()}
+    const B=this.data.boss,a=this.act;
+    a.stage="open";a.t=0;a.len=this.v(B.moveParams[name].open)*QUEST_HARD.open+(this.q.lose>=3?B.mercy:0);
+    this.warn.setVisible(false);this.boss.clearTint();
+  }
   say(text,color="#fff2c4"){
-    const b=this.boss;
-    this.warn.setText(text).setColor(color).setPosition(Phaser.Math.Clamp(b.x,QUEST.gate+190,QUEST.width-190),Math.max(b.y-QUEST_BOSS.height/2-24,132)).setVisible(true)}
-  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*(QUEST_BOSS.soft[S.job]||1)),x)}
-  /* 傷害已經扣好、特效已經出來之後由 damageBoss 呼叫 */
+    const r=this.data,b=this.boss;
+    const x=Phaser.Math.Clamp(b.x,r.gate+210,r.width-190),yMin=x<r.gate+420?185:132,top=b.y-r.boss.height/2-24;
+    /* 飛到高處時頭上沒位置：字改放腳下，不蓋住臉 */
+    this.warn.setText(text).setColor(color).setPosition(x,top<yMin-40?b.y+r.boss.height/2+26:Math.max(top,yMin)).setVisible(true);
+  }
+  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*QUEST_HARD.dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){
-    const hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
+    const r=this.data,B=r.boss,hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
     if(!this.second&&hp<=this.maxhp/2){
-      this.second=true;this.shield=true;this.waves=[];this.fx.clear();
-      this.act={name:"roar",t:0};this.say("石像動真格了！","#ffd0a0");
+      this.second=true;this.shield=true;this.waves=[];this.fx.clear();this.shots.clear();
+      this.act={name:"roar",t:0};this.say(r.talk.roar||"守衛動真格了！","#ffd0a0");
       const s=this.s,b=this.boss;s.fxShake(500,.007);s.fxRing(b.x,b.y,0xff9a4a,2.6);playSfx("land",{hard:true});
-      this.candle(1);s.fxPillar(QUEST.candles[1],.8);
-      if(S.quest.lose>=3)this.throwHeart()}}
+      if(r.candles?.[1]!==undefined){this.candle(1);s.fxPillar(r.candles[1],.8)}
+      if(this.q.lose>=3)this.throwHeart();
+    }
+  }
   throwHeart(){
-    const s=this.s,x=QUEST.gate+40,heart=s.heartsGroup.create(x,300,"heart",0).setDepth(12);
-    s.hdFit(heart,56);heart.setData("heal",QUEST_BOSS.heart);heart.body.setSize(40/heart.scaleX,40/heart.scaleY);heart.setVelocity(260,-260);heart.body.setDragX(190);heart.setBounce(.4);
-    s.floatText(x+170,250,QUEST_TALK.keeper+"：接住！","#ffd9e0",24,false,"rgba(10,12,28,.88)")}
+    const s=this.s,r=this.data,x=r.gate+40,heart=s.heartsGroup.create(x,300,"heart",0).setDepth(12);
+    s.hdFit(heart,56);heart.setData("heal",r.boss.heart);heart.body.setSize(40/heart.scaleX,40/heart.scaleY);heart.setVelocity(260,-260);heart.body.setDragX(190);heart.setBounce(.4);
+    s.floatText(x+170,250,r.talk.keeper+"：接住！","#ffd9e0",24,false,"rgba(10,12,28,.88)");
+  }
   step(time,dt){
-    const a=this.act,b=this.boss;if(!a)return;
-    a.t+=dt;this.fx.clear();
-    const slow=this.s.chilled(b)?1.12:1;if(slow>1&&a.name==="rest")a.t-=dt*(1-1/slow); /* 冰霜讓牠喘息久一點 */
+    const a=this.act,b=this.boss,B=this.data.boss;if(!a)return;
+    a.t+=dt;this.fx.clear();this.shots.clear();
+    const slow=this.s.chilled(b)?1.12:1;if(slow>1&&a.name==="rest")a.t-=dt*(1-1/slow);
     if(a.name==="rest"){
-      const l=1-Math.exp(-dt/170);
-      b.x+=(this.home-b.x)*l;b.y+=(326+Math.sin(time/300)*9-b.y)*l;
-      b.setAngle(Math.sin(time/300)*2.2).setScale(this.k*(1+Math.sin(time/150)*.018),this.k).setFlipX(this.s.hero.x>b.x);
+      const l=1-Math.exp(-dt/170),ry=B.fly?(B.restY??326)+Math.sin(time/300)*(B.restBob??9):this.floorY;
+      b.x+=(this.home-b.x)*l;b.y+=(ry-b.y)*l;
+      b.setAngle(B.fly?Math.sin(time/300)*2.2:0).setScale(this.k*(1+Math.sin(time/150)*.018),this.k).setFlipX(this.s.hero.x>b.x);
       if(a.t>=a.len)this.begin();
     }else if(a.name==="roar"){
       b.setAngle(Math.sin(time/28)*1.6).setScale(this.k*1.06).setTint(0xffb48a);
-      if(a.t>=QUEST_BOSS.roar){this.shield=false;b.clearTint();this.rest()}
-    }else if(a.stage==="open"){
-      const stun=a.name==="charge",p=Math.sin(time/(stun?70:190));
-      b.y+=(this.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle((stun?5:3)*p).setScale(this.k*1.02,this.k*(.955+.012*p));
-      if(stun)this.say("✶ 撞暈了！快攻擊 ✶","#ffe27a");
-      if(a.t>=a.len)this.rest();
-    }else this[a.name](a,time,dt);
-    this.moveWaves(time,dt)}
-  /* 俯衝：升空跟著人，最後 0.35 秒鎖定落點 */
-  dive(a,time,dt){
-    const D=QUEST_BOSS.dive,s=this.s,b=this.boss,h=s.hero,w=this.v(D.wind);
-    if(a.stage==="wind"){
-      const lock=a.t>=w-D.lock,l=1-Math.exp(-dt/120);
-      if(!lock)a.x=Phaser.Math.Clamp(h.x,QUEST.gate+80,QUEST.width-80);
-      b.x+=(a.x-b.x)*l;b.y+=(D.top-b.y)*l;b.setFlipX(a.x>b.x+6||(b.flipX&&a.x>b.x-6)).setAngle((b.flipX?1:-1)*-14).setScale(this.k*.97,this.k*1.03).setTint(lock?0xff8a8a:0xffd0c0);
-      const p=a.t/w,g=this.fx;
-      g.fillStyle(0xff2d45,.07+.11*p).fillRect(a.x-D.half,b.y+60,D.half*2,GROUND_Y-b.y-56);
-      g.fillStyle(0xff2d45,.26+.3*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
-      g.lineStyle(lock?5:3,lock?0xffffff:0xffb0ba,.6+.4*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.6-.6*p),26*(1.6-.6*p));
-      this.say("俯衝！快閃開");
-      if(a.t>=w){a.stage="fall";a.t=0;a.x0=b.x;a.y0=b.y;this.warn.setVisible(false);playSfx("dash")}
+      if(a.t>=B.roar){this.shield=false;b.clearTint();this.rest()}
     }else{
-      const p=Math.min(1,a.t/D.fall),q=p*p;
-      b.setPosition(a.x0+(a.x-a.x0)*q,a.y0+(this.floorY-a.y0)*q).setAngle((b.flipX?1:-1)*24);this.ghost(time,30);
-      if(p<1)return;
-      s.fxDust(b.x,GROUND_Y+2,2.1,1);s.fxRing(b.x,GROUND_Y-12,0xffb48a,2);s.fxShake(200,.008);playSfx("land",{hard:true});
-      s.fxBurst(b.x,GROUND_Y-10,{n:18,dir:-Math.PI/2,spread:2.6,speed:[90,380],grav:760,colors:[0x9aa0b4,0x6b7186,0xffb48a],blend:"NORMAL",ttl:[300,700],scale:1.3});
-      if(Math.abs(h.x-a.x)<D.half)this.hurt(D.dmg,b.x);
-      if(this.act===a){this.squash();this.open("dive")}}}
-  /* 衝撞：整條紅光帶，跳過去或站上浮台 */
-  charge(a,time,dt){
-    const C=QUEST_BOSS.charge,s=this.s,b=this.boss,h=s.hero,w=this.v(C.wind);
-    if(a.stage==="wind"){
-      const p=a.t/w,g=this.fx,end=this.wall(a.dir)+a.dir*90;
-      b.y+=(this.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(this.k*(1-.05*p),this.k*(1-.05*p)).setTint(0xffa08a);
-      if(b.y<this.floorY-30)a.t=Math.min(a.t,w*.4);
-      g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
-      this.say("衝撞！跳起來或上平台");
-      if(a.t>=w){a.stage="dash";a.t=0;this.warn.setVisible(false);playSfx("dash")}
-    }else{
-      const wall=this.wall(a.dir);
-      b.x+=a.dir*this.v(C.speed)*dt/1000;b.y=this.floorY+4;b.setAngle(a.dir*13).setScale(this.k*1.05,this.k*.96);this.ghost(time,42);
-      if(time-(a.dust||0)>50){a.dust=time;s.fxDust(b.x-a.dir*70,GROUND_Y+2,1.2,.6)}
-      if(!a.hit&&Math.abs(h.x-b.x)<74&&h.body.bottom>GROUND_Y-C.high){a.hit=true;this.hurt(C.dmg,b.x-a.dir*40)}
-      if(this.act!==a||(b.x-wall)*a.dir<0)return;
-      b.x=wall;b.clearTint();s.fxShake(260,.009);s.fxDust(wall+a.dir*70,GROUND_Y,1.9,.9);playSfx("land",{hard:true});
-      s.fxBurst(wall+a.dir*80,GROUND_Y-90,{n:18,dir:a.dir>0?Math.PI:0,spread:2,speed:[80,330],grav:600,colors:[0x9aa0b4,0x6b7186,0xd8dcea],blend:"NORMAL",ttl:[320,760],scale:1.3});
-      this.open("charge")}}
-  /* 重擊震波：砸地，兩道貼地岩浪往左右跑 */
-  slam(a,time,dt){
-    const M=QUEST_BOSS.slam,s=this.s,b=this.boss,h=s.hero,w=this.v(M.wind),p=Math.min(1,a.t/w),g=this.fx;
-    b.y+=(this.floorY-b.y)*(1-Math.exp(-dt/80));b.setFlipX(h.x>b.x).setAngle((b.flipX?-1:1)*9*p).setScale(this.k*(1-.05*p),this.k*(1+.07*p)).setTint(0xffd98a);
-    const x=b.x,y=b.y-QUEST_BOSS.height/2-4;
-    [[0xb4541f,.35,1],[0xffb24a,.65,.66],[0xfff2c4,.95,.34]].forEach(([c,al,k])=>g.fillStyle(c,al).fillCircle(x,y,(10+22*p+Math.sin(time/40)*2)*k));
-    g.fillStyle(0xff2d45,.18+.25*p).fillRect(b.x-M.near,GROUND_Y-6,M.near*2,12);
-    g.fillStyle(0xffd0d6,.4+.5*p);for(const d of [-1,1])for(let i=1;i<=3;i++){const ax=b.x+d*(M.near+i*46);g.fillTriangle(ax-d*8,GROUND_Y-26,ax-d*8,GROUND_Y-6,ax+d*10,GROUND_Y-16)}
-    this.say("重擊震波！跳過去");
-    if(a.t<w)return;
-    b.setTint(0xffffff);s.fxDust(b.x,GROUND_Y+2,2.2,1);s.fxRing(b.x,GROUND_Y-14,0xffd98a,2.2);s.fxShake(260,.009);playSfx("land",{hard:true});
-    if(Math.abs(h.x-b.x)<M.near&&h.body.bottom>GROUND_Y-72)this.hurt(M.dmg,b.x);
-    if(this.act!==a)return;
-    for(const d of [-1,1])this.waves.push({x:b.x+d*M.near*.7,d,v:this.v(M.wave)});
-    this.squash();this.open("slam")}
+      const move=QUEST_MOVES[a.name],ctx=this.moveCtx(a.name);
+      if(a.stage==="open"){
+        move?.open?.(ctx,a,time,dt);
+        if(a.t>=a.len)this.rest();
+      }else if(a.stage==="wind")move?.wind?.(ctx,a,time,dt);
+      else move?.act?.(ctx,a,time,dt);
+    }
+    this.moveWaves(time,dt);
+  }
   moveWaves(time,dt){
     if(!this.waves.length)return;
-    const M=QUEST_BOSS.slam,s=this.s,h=s.hero,g=this.fx;
     this.waves=this.waves.filter(w=>{
-      w.x+=w.d*w.v*dt/1000;
-      if(time-(w.dust||0)>70){w.dust=time;s.fxDust(w.x-w.d*16,GROUND_Y+2,.9,.5)}
-      [[0,44,17],[-20,32,14],[-38,20,12]].forEach(([o,high,half],i)=>{const x=w.x+w.d*o,up=high*(.88+.12*Math.sin(time/36+i));
-        g.fillStyle(0x4a3322,1).fillTriangle(x-half,GROUND_Y+4,x+half,GROUND_Y+4,x+w.d*7,GROUND_Y-up);
-        g.fillStyle(0xffb24a,.9).fillTriangle(x-half*.45,GROUND_Y+4,x+half*.45,GROUND_Y+4,x+w.d*5,GROUND_Y-up*.72)});
-      if(!w.hit&&Math.abs(h.x-w.x)<36&&h.body.bottom>GROUND_Y-M.waveHigh){w.hit=true;this.hurt(M.dmg,w.x-w.d*30)}
-      return w.x>QUEST.gate-40&&w.x<QUEST.width+40})}
+      const mn=w.move||"slam",move=QUEST_MOVES[mn];
+      return move?.stepWave?move.stepWave(this.moveCtx(mn),w,time,dt):false;
+    });
+  }
   ghost(time,gap){
     if(this.s.fxReduced||time-(this.ghostAt||0)<gap)return;this.ghostAt=time;
-    const b=this.boss,o=this.s.add.image(b.x,b.y,"enemy-gargoyle").setScale(b.scaleX,b.scaleY).setFlipX(b.flipX).setAngle(b.angle).setDepth(8.4).setTint(0xff9a6a).setAlpha(.42);
-    this.s.tweens.add({targets:o,alpha:0,duration:240,onComplete:()=>o.destroy()})}
+    const b=this.boss,o=this.s.add.image(b.x,b.y,this.bossTex||this.data.boss.tex).setScale(b.scaleX,b.scaleY).setFlipX(b.flipX).setAngle(b.angle).setDepth(8.4).setTint(0xff9a6a).setAlpha(.42);
+    this.s.tweens.add({targets:o,alpha:0,duration:240,onComplete:()=>o.destroy()});
+  }
   /* ---------- 勝負 ---------- */
   unlock(){
-    const s=this.s,cam=s.cameras.main;
-    s.worldL=0;s.physics.world.setBounds(0,0,QUEST.width,540);cam.setBounds(0,0,QUEST.width,540);
-    this.waves=[];this.act=null;this.fx.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight")}
+    const s=this.s,r=this.data,cam=s.cameras.main;
+    s.worldL=0;s.physics.world.setBounds(0,0,r.width,540);cam.setBounds(0,0,r.width,540);
+    this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
+  }
   won(){
-    const s=this.s,b=this.boss,x=b.x;
-    this.phase="won";this.waves=[];this.act=null;this.fx.clear();this.warn.setVisible(false);
-    b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye.setVisible(false);
-    S.quest={...S.quest,pass:false,lose:0};
-    const first=!S.lit.includes(QUEST.room),room=ROOMS.find(r=>r.id===QUEST.room),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
+    const s=this.s,r=this.data,b=this.boss,x=b.x;
+    this.phase="won";this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.warn.setVisible(false);
+    b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
+    S.quest[r.id]={...this.q,pass:false,lose:0};
+    const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
     if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:"boss",force:true,min:2,legend:.35});
       if(g){const drop=gainLoot(S.loot,g);s.spawnDrop(drop,x,b.y);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
@@ -522,58 +1107,59 @@ class QuestRoom{
     s.tweens.add({targets:b,angle:b.flipX?-16:16,y:this.floorY+34,scaleY:this.k*.82,duration:900,ease:"Quad.In"});
     for(const i of [0,1,2,3])this.later(180+i*200,()=>s.fxBurst(x+Phaser.Math.Between(-60,60),b.y+Phaser.Math.Between(-50,50),{n:14,speed:[70,330],grav:620,colors:[0x9aa0b4,0x6b7186,0xffd98a],blend:"NORMAL",ttl:[380,860],scale:1.4}));
     s.tweens.add({targets:b,alpha:0,delay:900,duration:500});
-    this.later(1000,()=>{playSfx("reveal");this.gate?.setTint(0xffe9c0);s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(QUEST.statue,2.2)});
-    this.later(1900,()=>{this.unlock();this.result(first,list,got)})}
+    this.later(1000,()=>{playSfx("reveal");if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2)});
+    this.later(1900,()=>{this.unlock();this.result(first,list,got)});
+  }
   result(first,list,got){
-    const table=[["self","自己就行＝本機","裝置自己就能處理","自鳴鐘、石油燈、沙漏、口袋算盤、隨身筆記本、紙本相簿","手機鬧鐘、手電筒、離線計算機、已下載到手機裡的照片","就算拔掉網路線，裝置靠自己也能照常用。"],
-      ["far","要問遠方＝伺服器","向遠方的電腦要資料","傳訊水鏡、信鴿架、他城菜價、別城朋友的話、商船位置、王都告示","查今日天氣、傳即時訊息、看線上影片、看最新新聞與路況","資料住在遠方的電腦裡，必須連線才能拿到。"]];
-    const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(r=>r.id===QUEST.room).topic:""});
-    QuestUi.card(first?"城門點亮！守衛已退讓":"再次擊敗城門守衛！",`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
-     <h3>剛才學到的其實就是——本機與伺服器</h3>
-     <div class="q-map">${table.map(([k,t,sub,castle,life,mem])=>`<section class="is-${k}"><h4>${QUEST_ICON[k]}${t}</h4><p class="q-sub">${sub}</p><p><b>城堡裡</b>${castle}</p><p><b>生活中</b>${life}</p><p class="q-mem">${mem}</p></section>`).join("")}</div>`,
-      [["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]],"is-result")}
-  /* 主角倒下的那一刻：守衛收手 */
-  onDown(){this.act=null;this.waves=[];this.fx.clear();this.warn.setVisible(false);this.boss.body.enable=false}
+    const r=this.data,res=r.result||{},rows=res.rows||[];
+    const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
+    const rowsHtml=rows.length?`<div class="q-map">${rows.map(row=>`<section class="is-${htmlText(row.kind||"self")}"><h4>${row.icon&&QUEST_ICON[row.icon]?QUEST_ICON[row.icon]:""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("")}</div>`:"";
+    const extra=res.html?`<div class="q-result-extra">${res.html}</div>`:"";
+    QuestUi.card(first?r.talk.winTitle:r.talk.replayTitle,`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
+     <h3>${htmlText(res.heading||"")}</h3>${rowsHtml}${extra}`,
+      [["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]],"is-result");
+  }
+  onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.boss.body.enable=false}
   lost(){
-    S.quest.lose++;save();this.phase="lost";this.unlock();this.perch();
-    QuestUi.card("倒下了…別灰心",`<p>${QUEST_TALK.lost}</p>${S.quest.lose>=3?`<p class="q-hint">${QUEST_TALK.help}</p>`:""}`,
-      [["立刻再戰",()=>this.ready()],["先回長廊",()=>leaveQuest()]])}
-  /* 選單切換平靜模式：打到一半就停手，考驗照樣算通過 */
+    const r=this.data;this.q.lose++;save();this.phase="lost";this.unlock();this.perch();
+    QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
+      [["立刻再戰",()=>this.ready()],["先回長廊",()=>leaveQuest()]]);
+  }
   applyCalm(){
     if(S.calmMode&&(this.phase==="fight"||this.phase==="intro")){this.phase="explore";this.unlock();this.perch();setMsg("平靜模式開啟：守衛停手了，考驗已通過會保留。")}
-    else if(!QuestUi.open)this.tip()}
+    else if(!QuestUi.open)this.tip();
+  }
   /* ---------- 每幀 ---------- */
   update(time,dt){
-    const s=this.s,b=this.boss,calm=s.fxReduced;
-    /* 守門人：呼吸、提燈火光、轉頭看人 */
-    if(this.keeper){this.keeper.setFlipX(s.hero.x>QUEST.keeper);const k=this.keeper.getData("baseScale");this.keeper.setScale(k,k*(1+.008*Math.sin(time/520)))}
+    const s=this.s,r=this.data,b=this.boss,calm=s.fxReduced;
+    if(this.keeper){this.keeper.setFlipX(s.hero.x>r.keeper);const k=this.keeper.getData("baseScale");this.keeper.setScale(k,k*(1+.008*Math.sin(time/520)))}
     this.keeperGlow.setAlpha(.42+.1*Math.sin(time/170));
     this.mark.setY(GROUND_Y-226+Math.sin(time/220)*5);
     for(const p of this.props){
-      const seen=S.quest.found.includes(p.id);
+      const seen=this.q.found.includes(p.id);
       if(!seen)p.glow.setAlpha(.3+.18*Math.sin(time/320+p.x));
       else if(p.lit)p.glow.setAlpha(.62+.1*Math.sin(time/90)+.06*Math.sin(time/37));
     }
-    /* 火盆：火舌高度＝分到這一側的件數 */
     this.back.clear();
-    this.bowls.forEach((o,i)=>{
-      o.level=(o.level||0)+((this.fires[i]||0)-(o.level||0))*Math.min(1,dt/140);
-      const l=.35+o.level,cols=i?[0x2b57d8,0x7fc4ff,0xe6f6ff]:[0xd8481c,0xffb24a,0xfff2c0];
-      o.glow.setAlpha(Math.min(.95,.2+.22*l)).setScale(3+1.5*l);
-      cols.forEach((c,n)=>{const h=(26+26*l)*(1-n*.26),w=(15+5*l)*(1-n*.28);
-        for(const [dx,k] of [[-14,.72],[14,.78],[0,1]]){const sway=calm?0:Math.sin(time/95+dx+n)*5,bx=o.x+dx,by=QUEST.brazierY+6;
-          this.back.fillStyle(c,.72+.1*n).fillPoints([{x:bx-w*k,y:by},{x:bx-w*k*.72+sway*.3,y:by-h*k*.45},{x:bx+sway,y:by-h*k},{x:bx+w*k*.72+sway*.3,y:by-h*k*.45},{x:bx+w*k,y:by}],true)}})});
-    this.arrow.setVisible(this.phase==="explore"&&!QuestUi.open&&!questLeft()&&s.cameras.main.scrollX<QUEST.statue-1100);
+    if(this.bowls.length){
+      const brCols=r.scene?.braziers?.colors||[[0xd8481c,0xffb24a,0xfff2c0],[0x2b57d8,0x7fc4ff,0xe6f6ff]];
+      this.bowls.forEach((o,i)=>{
+        o.level=(o.level||0)+((this.fires[i]||0)-(o.level||0))*Math.min(1,dt/140);
+        const l=.35+o.level,cols=brCols[i]||brCols[0];
+        o.glow.setAlpha(Math.min(.95,.2+.22*l)).setScale(3+1.5*l);
+        cols.forEach((c,n)=>{const h=(26+26*l)*(1-n*.26),w=(15+5*l)*(1-n*.28);
+          for(const [dx,k] of [[-14,.72],[14,.78],[0,1]]){const sway=calm?0:Math.sin(time/95+dx+n)*5,bx=o.x+dx,by=r.brazierY+6;
+            this.back.fillStyle(c,.72+.1*n).fillPoints([{x:bx-w*k,y:by},{x:bx-w*k*.72+sway*.3,y:by-h*k*.45},{x:bx+sway,y:by-h*k},{x:bx+w*k*.72+sway*.3,y:by-h*k*.45},{x:bx+w*k,y:by}],true)}})});
+    }
+    this.arrow.setVisible(this.phase==="explore"&&!QuestUi.open&&!questLeft(r)&&s.cameras.main.scrollX<r.bossX-1100);
     if(this.arrow.visible)this.arrow.setX(1100+Math.sin(time/170)*10);
     if(this.phase==="intro"||this.phase==="fight"){ /* 光壁：打完才散去 */
-      const g=this.top.clear(),x=QUEST.gate;
+      const g=this.top.clear(),x=r.gate;
       for(const [w,a] of [[26,.12],[15,.2],[7,.5]])g.fillStyle(0xffdf9a,a*(.8+.2*Math.sin(time/200))).fillRect(x,0,w,GROUND_Y+4);
       s.bossShadow.setVisible(true).setPosition(b.x,GROUND_Y+6).setScale(1.7*Math.max(.5,1-(this.floorY-b.y)/420),1).setAlpha(.45);
     }else if(this.phase!=="won")s.bossShadow.setVisible(false);
     if(this.phase==="fight"&&!s.dead&&!s.physics.world.isPaused&&!QuestUi.open)this.step(time,dt);
-    if(this.eye.visible){this.placeEye();this.eye.setAlpha(.7+.2*Math.sin(time/130))}
+    if(this.eye?.visible){this.placeEye();this.eye.setAlpha(.7+.2*Math.sin(time/130))}
   }
 }
-/* 只給城門關卡用的圖，離場就釋放 */
-const QUEST_TEX=Object.fromEntries([["keeper","keeper"],...QUEST_PROPS.map(p=>[p.id,p.id]),["dove","dove"],["gate","gate"],["plinth","plinth"],["brazier","brazier"]].map(([k,f])=>["quest-"+k,questImg(f)]));
 if(BattleScene)Object.assign(BattleScene.prototype,QUEST_SCENE);

@@ -384,6 +384,7 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       trials.push([through,Math.round(h.x),h.y]);
     }
     const doors = [];
+    delete QUEST_ROOMS['pro-02']; /* 這裡只看職技不會衝進門，用教材頁當普通房 */
     for (const id of ['pro-02','boss']) {
       const door = s.doorSprites.find(d => d.id === id);
       place(door.x-150);

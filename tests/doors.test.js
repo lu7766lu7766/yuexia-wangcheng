@@ -46,6 +46,7 @@ test('844×390：從城門一路走過第一間房，關平靜後仍能觸控進
   const p = await enterCastle(t, true);
   const enter = p.locator('#doorEntry');
   assert.equal(await enter.isVisible(), false);
+  await p.evaluate(() => { delete QUEST_ROOMS['pro-02']; }); /* v73 這項走教材頁那條路（關卡資料載不到時的退路） */
   assert.ok(await p.evaluate(() => battleScene.hero.x < 350));
   await p.locator('#btnMenu').tap(); await p.locator('#btnCalm').tap(); await p.locator('#menuResume').tap();
   assert.ok(await p.evaluate(() => battleScene.practicing));
@@ -125,7 +126,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   doors = await snap(p);
   assert.deepEqual([doors[0].texture, doors[0].color, doors[0].glow], ['door-lit', '#f3d27a', true]);
   assert.match(doors[0].label, /✓ 完成/);
-  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站・互動教材', true]);
+  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站・探索關卡', true]);
   const tweens = await countTweens();
   await p.keyboard.press('ArrowUp');
   await p.locator('#roomLesson').click();
@@ -138,6 +139,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   assert.equal(await p.locator('#bossTab').isDisabled(), true);
   for (const id of ['pro-05', 'pro-04', 'pro-03', 'pro-02']) {
     await p.locator(`#map button[onclick="openRoom('${id}')"]`).click();
+    await p.locator('#roomLesson').click();
     await p.getByRole('button', {name: '完成並點亮房間'}).click();
     await p.evaluate(() => showMap());
     assert.equal(await p.locator('#bossTab').isEnabled(), id === 'pro-02');
