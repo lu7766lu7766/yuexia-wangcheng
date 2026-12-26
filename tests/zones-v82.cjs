@@ -135,7 +135,9 @@ test('提示三段：暫停與對話不計時；一句話 → 發金光 → 示�
 
 test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇腳間往返與轉職都回到原地', { timeout: 150000 }, async t => {
   const page = await open(t); await start(page); await jump(page, 'court', 'toBridge');
-  for (const [x, text] of [[545, /還沒開/], [1325, /還沒開/], [1760, /還沒開/], [965, /還差「水滴」「月亮」「鐘」/]]) {
+  /* 三區的路都通到各自的第一間（還沒去過＝驚嘆號）；城門要三把鑰匙 */
+  for (const x of [1325]) { await page.evaluate(x => T.put(x), x); await page.waitForFunction(() => battleScene.heroMark.kind === 'new'); }
+  for (const [x, text] of [[545, /還沒開/], [1760, /還沒開/], [965, /還差「水滴」「月亮」「鐘」/]]) {
     await up(page, x); assert.match(await page.evaluate(() => $('tutorialMsg').textContent), text);
     assert.equal(await page.evaluate(() => battleScene.heroMark.kind), 'shut');
   }
@@ -387,10 +389,9 @@ test('中台的門：進房站在台上，倒下也回到台上；小怪的預�
 
 test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」', { timeout: 90000 }, async t => {
   const page = await open(t); await start(page);
-  await page.evaluate(() => { for (const k of ['tower', 'tower2', 'tower3']) ZONES.rooms[k] = { name: '城樓', node: 'tower', width: 1170, bg: 'z-bg-court', platforms: [], intro: '城樓', goal: '目標：測試', hints: [], things: [{ type: 'door', id: 'back', x: 90, to: 'court', at: 'tower', label: '回前庭' }] }; });
   await jump(page, 'tower2', 'back');
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.mapTitle, battleScene.quest.mapT.text, battleScene.quest.nodeOf('tower3')]), ['城樓 2/3', '城樓 2/3', 'tower']);
-  await jump(page, 'court', 'tower');
+  await jump(page, 'court', 'toBridge');
   assert.equal(await page.evaluate(() => battleScene.quest.mapTitle), '中央前庭');
 });
 
