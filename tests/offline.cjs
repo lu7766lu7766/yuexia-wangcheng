@@ -182,7 +182,7 @@ test('真實 v41 升級到本版：舊 service worker 還在服務時六個角�
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
   assert.equal(await page.evaluate(()=>GAME_VERSION),'41');
   const idle=async()=>{
-    await page.evaluate(()=>{S.tutorialDone=true;S.calmMode=false});
+    await page.evaluate(()=>{S.tutorialDone=true;FOES.off=false});
     const out=[];
     for(const job of ['builder','mechanic','appraiser'])for(const gender of ['男版','女版']){
       await page.waitForFunction(()=>!enteringExplore);

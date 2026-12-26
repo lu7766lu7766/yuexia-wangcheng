@@ -21,7 +21,7 @@ async function open(t, job = 'builder', level = 1) {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level]) => {
     await showSelect();
-    S.tutorialDone = true; S.calmMode = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true };
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender('男版'); startGame();
   }, [job, level]);
@@ -45,9 +45,9 @@ async function open(t, job = 'builder', level = 1) {
   return page;
 }
 
-/* 平靜模式會關掉小怪，這裡要用真的長廊 */
+/* 前面的案例關掉了小怪，這裡要用真的長廊 */
 const live = page => page.evaluate(() => {
-  S.calmMode = false;
+  FOES.off = false;
   const { s } = ws; ws.init = s.mobs.getChildren().map(m => [m, m.getData('home'), m.getData('baseY')]);
   ws.reset = () => {
     ws.init.forEach(([m, x, y]) => { m.body.enable = true; m.setPosition(x, y).setVelocity(0, 0); m.body.updateFromGameObject();

@@ -113,7 +113,6 @@ if ("serviceWorker" in navigator) {
    <p>班級 <input id="cls" value="112" size="6"> <span class="teacher-only">座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></span></p>
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
-   <button id="btnCalmSelect" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
@@ -221,7 +220,6 @@ if ("serviceWorker" in navigator) {
    <button type="button" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" id="menuJob" onclick="menuGo(()=>{if(Teacher.is()){backToTitle();showSelect()}else openJobPanel()})">換職業</button>
    <button type="button" id="btnMute" onclick="toggleMute()" aria-pressed="false">聲音開</button>
-   <button type="button" id="btnCalm" onclick="toggleCalm()" aria-pressed="false">平靜模式</button>
    <button type="button" class="btn-fullscreen" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" onclick="menuGo(backToTitle)">回主選單</button>
   </div>

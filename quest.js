@@ -569,7 +569,7 @@ const QuestUi={
     if(!this.quizType||!this.quizType.canSubmit(this.quizDef,this.quizDeal,this.state))return;
     this.handlers?.submit?.(this.state,this.quizType.judge(this.quizDef,this.quizDeal,this.state,this.room));
   },
-  /* 標題＋內容＋按鈕：答錯說明、平靜模式、倒下、結算共用。第一顆按鈕可以用 Enter 按。 */
+  /* 標題＋內容＋按鈕：答錯說明、倒下、結算共用。第一顆按鈕可以用 Enter 按。 */
   card(title,body,buttons,kind=""){
     this.show("card",`<div class="q-box ${kind}" role="dialog" aria-label="${htmlText(title)}"><h2>${htmlText(title)}</h2>${body}<div class="q-foot"></div></div>`);
     const foot=this.root().querySelector(".q-foot");
@@ -896,7 +896,7 @@ class QuestRoom{
     const q=this.q,r=this.data,t=r.talk,n=questLeft(r),talk=isDesktop()?"按 "+KeyInput.first("door"):"點按鈕";
     if(this.phase!=="explore")return;
     showTip($("tutorialMsg"),!q.talk&&n===r.props.length?t.tipStart(talk):n?t.tipLeft(n,talk):
-      q.pass?(S.calmMode?t.tipCalm:t.tipPass):t.tipAsk,true);
+      q.pass?t.tipPass:t.tipAsk,true);
   }
   goal(){
     const t=this.data.talk,total=this.data.props.length;
@@ -907,7 +907,7 @@ class QuestRoom{
   meetStatue(){
     const r=this.data;
     if(questLeft(r)){QuestUi.say("statue",r.talk.early,()=>this.tip(),r);return}
-    if(this.q.pass){this.ready();return}
+    if(this.q.pass){this.startFight();return}
     this.lookBoss(true);this.wake();playCue("foe-roar",1.12);
     QuestUi.say("statue",r.talk.ask,()=>this.ask(),r);
   }
@@ -963,16 +963,10 @@ class QuestRoom{
     (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);
       s.tweens.add({targets:o,x:this.boss.x,y:this.boss.y-20,scaleX:.5,scaleY:.5,delay:n*70,duration:430,ease:"Quad.In",onComplete:()=>{o.destroy();s.fxSpark(this.boss.x+Phaser.Math.Between(-40,40),this.boss.y+Phaser.Math.Between(-60,40),1,i?0x9fd4ff:0xffd98a)}})}});
-    this.later(980,()=>{this.busy=false;this.fires=[0,0];this.wake();s.fxShake(220,.005);QuestUi.say("statue",r.talk.pass,()=>this.ready(),r)});
-  }
-  ready(){
-    if(!S.calmMode){this.startFight();return}
-    const pc=this.data.talk.passCard;
-    QuestUi.card(pc.title,pc.body,[[pc.fight,()=>{toggleCalm();this.startFight()}],[pc.leave,()=>leaveQuest()]]);
+    this.later(980,()=>{this.busy=false;this.fires=[0,0];this.wake();s.fxShake(220,.005);QuestUi.say("statue",r.talk.pass,()=>this.startFight(),r)});
   }
   /* ---------- 對戰 ---------- */
   startFight(){
-    if(S.calmMode){this.ready();return} /* 倒下後才開平靜模式，也不可以直接開打 */
     const s=this.s,r=this.data,b=this.boss,h=s.hero,w=s.physics.world;
     this.phase="intro";const turn=this.turn=(this.turn||0)+1,off=()=>this.phase!=="intro"||turn!==this.turn; /* 快速停手又開戰：上一次的演出不算數 */
     this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
@@ -1123,11 +1117,7 @@ class QuestRoom{
   lost(){
     const r=this.data;this.q.lose++;save();this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
-      [["立刻再戰",()=>this.ready()],["先回長廊",()=>leaveQuest()]]);
-  }
-  applyCalm(){
-    if(S.calmMode&&(this.phase==="fight"||this.phase==="intro")){this.phase="explore";this.unlock();this.perch();setMsg("平靜模式開啟：守衛停手了，考驗已通過會保留。")}
-    else if(!QuestUi.open)this.tip();
+      [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]);
   }
   /* ---------- 每幀 ---------- */
   update(time,dt){

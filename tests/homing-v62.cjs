@@ -21,7 +21,7 @@ async function open(t, job, gender = '男版', opt = {}) {
   });
   await page.goto('http://localhost');
   if (!job) return page;
-  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; S.calmMode = false; S.relicOverride = { wolf: true, bat: true, mist: true }; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
+  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = false; S.relicOverride = { wolf: true, bat: true, mist: true }; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.invulnUntil = Infinity; s.fxHitstop = () => {};

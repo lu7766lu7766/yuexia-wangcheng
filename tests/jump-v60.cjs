@@ -21,7 +21,7 @@ async function open(t, job, gender, { save, noArt } = {}) {
   });
   await page.goto('http://localhost');
   if (save) { await page.evaluate(s => sessionStorage.setItem('wangcheng-live', JSON.stringify(s)), save); await page.reload(); }
-  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
+  await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.invulnUntil = Infinity;

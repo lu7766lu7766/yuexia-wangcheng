@@ -25,7 +25,7 @@ async function open(t, mobile, {context} = {}) {
 }
 async function enterGame(p) {
   await p.evaluate(async () => {
-    await showSelect(); pickJob('mechanic'); S.tutorialDone = true; S.calmMode = true; startGame();
+    await showSelect(); pickJob('mechanic'); S.tutorialDone = true; FOES.off = true; startGame();
     await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down) { clearInterval(t); r(); } }, 50); });
   });
 }
@@ -396,7 +396,7 @@ test('設定中按住的鍵關閉後靠系統自動重複也不會自己動起�
 test('場景載入期間開設定或切去地圖：載入完成後維持暫停，關閉後會恢復', {timeout: 120000}, async t => {
   const {p} = await open(t, false);
   await p.evaluate(async () => {
-    await showSelect(); pickJob('mechanic'); S.tutorialDone = true; S.calmMode = true;
+    await showSelect(); pickJob('mechanic'); S.tutorialDone = true; FOES.off = true;
     startGame(); openSettings(); // 場景還在載入
   });
   await p.waitForFunction(() => battleScene?.hero?.body && phaserGame.scene.isPaused('Explore'), null, {timeout: 30000});

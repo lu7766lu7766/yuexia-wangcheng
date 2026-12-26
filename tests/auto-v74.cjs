@@ -30,7 +30,7 @@ async function open(t, { w = 1280, h = 720, touch = false } = {}) {
 }
 const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 async function play(page, job = 'builder', cls = '112', g = '男版') {
-  await page.evaluate(async ([job, cls, g]) => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob(job); pickGender(g); $('cls').value = cls; startGame(); }, [job, cls, g]);
+  await page.evaluate(async ([job, cls, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickGender(g); $('cls').value = cls; startGame(); }, [job, cls, g]);
   await ready(page);
 }
 const auto = page => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('wangcheng-auto') || 'null'); return a && [a.job, a.cls, a.lit, a.lv, a.kept]; });
@@ -164,7 +164,7 @@ test('v74 戰士：鎚頭構得到的怪三下都中，遠一點就打不到（�
   for (const g of ['男版', '女版']) {
     const page = await open(t); await play(page, 'builder', '112', g);
     const r = await page.evaluate(() => {
-      const s = battleScene; S.calmMode = false; phaserGame.loop.sleep(); let now = s.time.now; const step = () => phaserGame.step(now += 1000 / 60, 1000 / 60), out = {};
+      const s = battleScene; FOES.off = false; phaserGame.loop.sleep(); let now = s.time.now; const step = () => phaserGame.step(now += 1000 / 60, 1000 / 60), out = {};
       for (const m of s.mobs.getChildren().slice()) { m.getData('shadow').destroy(); m.destroy(); } s.respawns.length = 0; s.hurtHero = () => {};
       for (const d of [50, 90, 115, 160]) {
         s.clearAttacks(); s.comboStage = -1; s.comboRestUntil = 0; s.lastAtk = -1e9; s.hero.setPosition(800, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.face = 1;

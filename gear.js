@@ -345,7 +345,7 @@ const GEAR_SCENE={
     if(this.meteors.length)this.meteors=this.meteors.filter(t=>this.stepMeteor(t,time,fighting));
     if(this.drops.length)this.drops=this.drops.filter(d=>this.stepDrop(d,time));
     const v=this.cameras.main.worldView;
-    if(this.respawns.length&&!S.calmMode&&v.width)this.respawns=this.respawns.filter(r=>{
+    if(this.respawns.length&&v.width)this.respawns=this.respawns.filter(r=>{
       if(time<r.at||r.home>v.left-80&&r.home<v.right+80)return true; /* 只在畫面外補，不會在眼前冒出來 */
       this.spawnMobs([[r.home,r.kind]]); /* 菁英怪只在換地圖回來時重新出現 */
       const m=this.mobs.getChildren().at(-1);m.setAlpha(0);this.tweens.add({targets:m,alpha:1,duration:500});
@@ -412,7 +412,7 @@ const GEAR_SCENE={
     this.magicSkin=id},
   /* ---- 打寶：擊倒當下就收進存檔，地上的光只是演出，走掉或關掉也不會弄丟 ---- */
   dropLoot(x,y,opts){
-    if(this.tutorial||S.calmMode||this.bossFight)return;
+    if(this.tutorial||this.bossFight)return;
     const g=rollLoot(S.loot,{job:S.job,luck:this.gear.luck,...opts});
     if(g)this.spawnDrop(gainLoot(S.loot,g),x,y);
     save()},

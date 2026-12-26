@@ -36,7 +36,7 @@ async function open(t, { w = 1280, h = 720, touch = false, seed = {} } = {}) {
 }
 const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 async function play(page, job = 'builder', cls = '112') {
-  await page.evaluate(async ([job, cls]) => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob(job); pickGender('男版'); $('cls').value = cls; startGame(); }, [job, cls]);
+  await page.evaluate(async ([job, cls]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickGender('男版'); $('cls').value = cls; startGame(); }, [job, cls]);
   await ready(page);
 }
 const slots = page => page.evaluate(() => readSlots().map(s => s && [s.job, s.cls, s.lit, s.lv]));

@@ -21,7 +21,7 @@ async function open(t, job = 'builder', options = {}) {
   await page.goto('http://localhost');
   await page.evaluate(async job => {
     await showSelect();
-    S.tutorialDone = true; S.calmMode = false; S.relicOverride = { wolf: true, bat: true, mist: true };
+    S.tutorialDone = true; FOES.off = false; S.relicOverride = { wolf: true, bat: true, mist: true };
     pickJob(job); pickGender('男版'); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);

@@ -315,7 +315,7 @@ test('男女近戰三段：可見外緣＝判定外緣、戰士只打得到鎚�
         await page.evaluate(async ({ job, gender }) => {
           await showSelect();
           S.tutorialDone = true;
-          S.calmMode = false;
+          FOES.off = false;
           pickJob(job);
           pickGender(gender);
           startGame();
@@ -508,7 +508,7 @@ async function openJob(browser, job, gender = '男版') {
   await page.evaluate(async ({ job, gender }) => {
     await showSelect();
     S.tutorialDone = true;
-    S.calmMode = false;
+    FOES.off = false;
     pickJob(job);
     pickGender(gender);
     startGame();
@@ -597,11 +597,10 @@ test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限�
     let maxX = -Infinity;
     for (let tt = 0; tt <= 300; tt += 8) { at(t2 + tt); if (s.boomerang?.pos) maxX = Math.max(maxX, s.boomerang.pos.x); }
     out.fence = { maxX, wall };
-    /* 中斷：受傷、變身、死亡、切換平靜模式、落坑救援都立刻收回 */
+    /* 中斷：受傷、變身、死亡、落坑救援都立刻收回 */
     const interrupts = {};
     const arm = () => { park(); const t = begin(600, 1); at(t + 150); return !!s.boomerang; };
     interrupts.hurt = [arm(), (s.invulnUntil = 0, s.hurtUntil = 0, s.hurtHero(1, 900), s.boomerang === null)];
-    interrupts.calm = [arm(), (s.applyCalm(), s.boomerang === null)];
     interrupts.transform = [arm(), (s.clearAttacks(), s.boomerang === null)];
     arm(); s.hero.setPosition(DEMO.bridgeGap[0] + 30, GROUND_Y + 80); s.syncHeroBody(); at(now + 40);
     interrupts.pit = [true, s.boomerang === null];
@@ -914,7 +913,7 @@ test('戰士鎚風：出手窗走到一半掉幀仍補畫、甩出後留在原�
       return route.fulfill({ path: path.join(__dirname, '..', file) });
     });
     await old.goto('http://localhost');
-    await old.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob('builder'); pickGender(g); startGame(); }, gender);
+    await old.evaluate(async g => { await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob('builder'); pickGender(g); startGame(); }, gender);
     await old.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
     await old.evaluate(setup);
     const fb = await old.evaluate(() => [0, 1, 2].map(stage => {
@@ -1488,7 +1487,7 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
       route.fulfill({ path: file });
     });
     await page.goto('http://localhost');
-    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('mechanic'); pickGender(g); startGame(); }, gender);
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('mechanic'); pickGender(g); startGame(); }, gender);
     await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
     const res = await page.evaluate(() => {
       const s = battleScene, b = s.hero.body;
@@ -1544,7 +1543,7 @@ test('法師貼身射擊不漏判（男女、左右、三段 20–50 px）且杖
       route.fulfill({ path: file });
     });
     await page.goto('http://localhost');
-    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
     await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
     const out = await page.evaluate(() => {
       const s = battleScene, b = s.hero.body, mob = s.mobs.getChildren()[0];
@@ -1642,7 +1641,7 @@ test('法球空揮時在晶石高度水平直飛；有目標就直線追到牠�
       route.fulfill({ path: file });
     });
     await page.goto('http://localhost');
-    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
+    await page.evaluate(async g => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('appraiser'); pickGender(g); startGame(); }, gender);
     await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
     const out = await page.evaluate(() => {
       const s = battleScene, b = s.hero.body, [skeleton, flyer] = s.mobs.getChildren();

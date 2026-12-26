@@ -31,7 +31,7 @@ async function open(t, body, { w = 1280, h = 720, touch = false } = {}) {
   return page;
 }
 async function play(page, cls = '112') {
-  await page.evaluate(async cls => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('builder'); $('cls').value = cls; startGame(); }, cls);
+  await page.evaluate(async cls => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); $('cls').value = cls; startGame(); }, cls);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 }
 const states = page => page.evaluate(() => ROOMS.map(r => roomUnlock(r.id).open));

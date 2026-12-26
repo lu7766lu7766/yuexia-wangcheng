@@ -70,9 +70,8 @@ function gearMods(list=wornGear()){
  return m}
 function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
 function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
-/* 平靜模式在長廊撿得到的信；舊存檔撿過舊版的也算撿過。 */
-const CALM_CLUE="信使的信：「若我迷了路，請替我點亮五扇門。」";
-function calmClueTaken(){return S.clues.some(c=>c===CALM_CLUE||String(c).startsWith("信箱彩蛋："))}
+/* 只給自動測試用：長廊先不放怪，量動作時才不會被打斷。遊戲裡沒有開關，也不進存檔。 */
+const FOES={off:false};
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
 /* 蝙蝠大小照真實比例：人高 150 px 當 170 公分，側飛的大型果蝠身長連翼約 75 公分，畫面上約 66 px（圖中約佔 display 的 .87）。 */
 const FORM_BODY={"人":{w:42,h:74,display:150},"狼":{w:64,h:44,display:152,contentBottom:490},
@@ -286,7 +285,7 @@ if(!isRecord(S.classes)){const legacy=blankClass();
  if(S.quest)legacy.quest=validQuest(S.quest);
  legacy.jobPass=S.jobPass??legacy.boss===0;
  S.classes={[String(S.cls||"112")]:legacy}}
-S.calmMode=!!S.calmMode;
+delete S.calmMode; /* v78 拿掉平靜模式，舊存檔開著的也恢復有怪 */
 /* v64 的八件裝備搬進新的部位（每班各一份） */
 for(const c of Object.values(S.classes))if(isRecord(c)&&!isRecord(c.loot))c.loot=freshLoot(S.gearOn);
 delete S.gearOn;S.loot=classState(S.cls).loot;S.hero=classState(S.cls).hero;S.quest=classState(S.cls).quest;S.jobPass=classState(S.cls).jobPass;
@@ -785,15 +784,6 @@ function revealAnswer(btn){
  answer.classList.remove("hidden");btn.classList.add("hidden");playCue("quiz-ok");
  answer.scrollIntoView({block:"nearest"});
 }
-/* v21 平靜模式：投影上課無怪 */
-function refreshCalmUI(){["btnCalm","btnCalmSelect"].forEach(id=>{const b=$(id);if(!b)return;
- b.textContent=S.calmMode?"平靜模式：開":"平靜模式";b.setAttribute("aria-pressed",S.calmMode?"true":"false");
- b.classList.toggle("sel-tab",!!S.calmMode)})}
-function toggleCalm(){S.calmMode=!S.calmMode;save();refreshCalmUI();
- if(S.calmMode&&bossArenaOn){returnBossToBoard();return} /* 平靜模式只用黑板 */
- bossUI();
- if(battleScene&&battleScene.applyCalm)battleScene.applyCalm();
- else setMsg(S.calmMode?"平靜模式開啟：長廊沒有怪，專心上課。":"平靜模式關閉：怪物回到長廊。",true)}
 /* v21 單一提示框：所有 battleMsg 訊息改寫 tutorialMsg */
 /* 一般探索提示約 6 秒淡出；練習、錯誤、讀題與教師提示持續（預設持續，避免漏掉錯誤訊息）。 */
 const EXPLORE_HINT_MS=6000;
@@ -811,7 +801,7 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
 function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
- menuReturnFocus=document.activeElement;refreshMuteUI();refreshCalmUI();$("menuJob").hidden=!(typeof canSwapJob==="function"&&canSwapJob());p.classList.remove("hidden");if(battleScene)pauseExplore();
+ menuReturnFocus=document.activeElement;refreshMuteUI();$("menuJob").hidden=!(typeof canSwapJob==="function"&&canSwapJob());p.classList.remove("hidden");if(battleScene)pauseExplore();
  $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
  $("menuResume").focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
@@ -828,7 +818,7 @@ function refreshInputMode(){document.body.dataset.input=isDesktop()?"keyboard":"
 refreshInputMode();
 if(window.matchMedia){const mq=matchMedia("(hover:hover) and (pointer:fine)");
  if(mq.addEventListener)mq.addEventListener("change",refreshInputMode)}
-applyClass(S.cls);refreshMuteUI();refreshCalmUI();
+applyClass(S.cls);refreshMuteUI();
 /* ===== v40 按鍵設定：動作→按鍵（以 e.code 記錄，與鍵盤配置無關），可重新綁定並存 localStorage ===== */
 const KEY_ACTIONS=[
  {id:"left",name:"向左移動",def:["ArrowLeft","KeyA"]},
@@ -969,7 +959,7 @@ function retryPreload(){const list=preloadState.failed.length?preloadState.faile
  preloadState.promise=preloadAssets(list).catch(e=>{preloadState.promise=null;throw e});
  return preloadState.promise.catch(()=>{})}
 async function showSelect(){if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();try{await ensurePreloaded()}catch(e){return}setBg("select");showScreen("scr-select");
- $("topbar").classList.add("hidden");pickedJob=S.job;pickedGender=S.gender;applyClass(S.cls);renderJobs();renderPreview();refreshCalmUI()}
+ $("topbar").classList.add("hidden");pickedJob=S.job;pickedGender=S.gender;applyClass(S.cls);renderJobs();renderPreview()}
 function seatRangeValid(min,max){return Number.isSafeInteger(min)&&Number.isSafeInteger(max)&&min>=1&&max>=min&&max-min<1000}
 $("cls").addEventListener("change",()=>{
  const cls=$("cls").value.trim();
@@ -2047,7 +2037,7 @@ function finishBonus(){
 /* ===== 正式 Boss 戰入口與離場：不寫 posX、不發碎片，HP 只由 completeBossStage 改變 ===== */
 /* 戰場需要 boss.js 與 lesson.js 的題庫；缺任一個就只留黑板與長廊。 */
 function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!!BossFight.ready?.(window.LessonEngine?.BOSS_BANK)&&
-  /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&!S.calmMode&&roomUnlock("boss").open}
+  /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&roomUnlock("boss").open}
 function startBossBattle(){
   if(!canStartBossBattle()||bossArenaOn||S.boss<=0)return;
   if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x);save()} /* 離場回到原地 */
@@ -3541,15 +3531,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!arena&&typeof BossUi!=="undefined")BossUi.hide(); /* boss.js 沒載到時長廊照常 */
     this.tutorial=!S.tutorialDone&&this.mode==="explore";
     this.tutStep=0;
-    this.calmRevision=0;
     this.knowledgeBuffUntil=0;this.knowledgeBuffTopic="";
     this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
       .setStrokeStyle(3.5,0xffdf6b,.82).setDepth(9).setVisible(false);
-    /* v48 平靜模式可拾取信封線索 */
-    this.calmClueItem=this.add.text(920,GROUND_Y-76,"✉️",{fontSize:"36px",padding:{top:2,bottom:2}})
-      .setOrigin(.5).setDepth(9).setInteractive({useHandCursor:true}).setVisible(!!S.calmMode&&this.mode==="explore");
-    this.calmClueItem.on("pointerdown",()=>this.collectCalmClue());
-    this.tweens.add({targets:this.calmClueItem,y:GROUND_Y-90,duration:950,yoyo:true,repeat:-1,ease:"Sine.InOut"});
     /* 物理錨點與畫面分開，換幀、呼吸、傾斜或壓縮不會改碰撞尺寸。 */
     this.hero=this.physics.add.image(this.cfg.startX||120,GROUND_Y,"__WHITE").setVisible(false)
       .setOrigin(.5,1).setCollideWorldBounds(true);
@@ -3686,7 +3670,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!field)setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote,
       !missN);
-    const relics=checkRelicUnlocks(false);this.applyCalm();
+    const relics=checkRelicUnlocks(false);this.syncFoes();
     if(relics.length&&!field&&!this.practicing) /* 舊存檔補解鎖時告訴玩家：一行講完 */
       setMsg("新變身可以用了："+relics.map(k=>RELICS[k].form+(isDesktop()?" "+KeyInput.first(k):"")).join("・"),true);
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
@@ -3875,8 +3859,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       if(elite)this.makeElite(m,kind);
-      m.setVisible(!S.calmMode);msh.setVisible(!S.calmMode);
-      m.body.enable=!S.calmMode;
+      m.setVisible(!FOES.off);msh.setVisible(!FOES.off);
+      m.body.enable=!FOES.off;
       m.play(kd.pre+"-walk");
     });
   }
@@ -3888,14 +3872,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.floatText(this.hero.x,this.hero.y-192,"知識之力！攻擊提升","#ffe694",19,false,"rgba(10,12,28,.86)");
     this.fxRing(this.hero.x,this.hero.y-50,0xf3d27a,1.35);
     playCue("level-up");
-    this.updatePersistentHud();
-  }
-  collectCalmClue(){
-    if(!this.calmClueItem||!this.calmClueItem.visible)return;
-    this.calmClueItem.setVisible(false);
-    if(!calmClueTaken()){S.clues.push(CALM_CLUE);save();renderClues()}
-    this.floatText(this.calmClueItem.x,this.calmClueItem.y-24,"拾獲信使的信！","#f3d27a",22);
-    playCue("loot-get");
     this.updatePersistentHud();
   }
   finishPractice(skipped=false){
@@ -3913,21 +3889,21 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     setMsg((skipped?"已略過練習！":"練習完成！")+"沿長廊往右，靠近房門即可進入。",true);
   }
   get flying(){return this.form==="蝙蝠"||this.form==="霧"}
-  get practicing(){return this.tutorial&&!S.calmMode}
+  get practicing(){return this.tutorial&&!FOES.off}
   tutMsg(){
     const el=$("tutorialMsg"); if(!el)return;
     $("skipPractice").hidden=!this.practicing;
     if(this.mode==="boss"){showTip(el,"");return}
     if(this.mode==="quest"){this.quest?.tip();return}
     if(this.mode==="battle"){
-      showTip(el,S.calmMode?"平靜模式開啟：戰鬥怪物暫停，計時繼續。":"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。");return}
+      showTip(el,"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。");return}
     if(!this.practicing){
       const direction=isDesktop()?"按 "+KeyInput.first("door"):"點進門按鈕";
       /* 依當下目標給提示：五房都點亮後不再叫人去找房間 */
       const goal=hasSeal()?"封印完成！可回房複習，或逛逛示範區。":
         roomUnlock("boss").open?"五房全亮！走到 Boss 門口挑戰封印。":
         "沿長廊往右探索，走到門口"+direction+"進房間答題。";
-      showTip(el,(S.calmMode?"平靜模式：":"")+goal,true);return}
+      showTip(el,goal,true);return}
     const skillTip=(CLASS_SKILLS[this.cfg.jobKey].hold?"按住":"按下")+CLASS_SKILLS[this.cfg.jobKey].name;
     const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
     const steps=isDesktop()?["練習戰鬥 1/5：按 "+KeyInput.first("left")+" "+KeyInput.first("right")+" 鍵移動",
@@ -7412,16 +7388,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     bolt.body.setSize(w/kx,h/ky,false).setOffset(bolt.displayOriginX-w/kx/2,bolt.displayOriginY-h/ky/2);
   }
   bossThrow() {
-    if (S.calmMode || this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
+    if (this.mode!=="battle" || this.ended || this.dead || !this.boss || this.boss.getData("dead")) return;
     if (Math.abs(this.boss.x - this.hero.x) > 560) return;
     this.boss.play("boss-attack", true);
     const side=this.hero.x>this.boss.x?1:-1;
     this.fxBurst(this.boss.x+side*36,this.boss.y,{n:10,dir:side>0?0:Math.PI,spread:2.4,
       speed:[30,120],grav:-60,colors:[0xe5484d,0xf3d27a,0xc9a0ff],ttl:[300,560],shrink:.6});
     this.fxRing(this.boss.x+side*36,this.boss.y,0x7a1f3d,.8);
-    const revision=this.calmRevision;
     this.time.delayedCall(360, () => {
-      if (revision!==this.calmRevision || this.ended || this.dead || !this.boss?.body.enable) return;
+      if (this.ended || this.dead || !this.boss?.body.enable) return;
       this.boss.play("boss-idle", true);
       const face=this.hero.x>this.boss.x?1:-1,letter=this.makeBolt(this.boss.x+face*40,this.boss.y,false,face);
       this.physics.add.existing(letter);
@@ -7688,10 +7663,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           m.setTint(0xff8088);
           m.play(m.getData("pre")+"-attack", true);
           m.setData("lockUntil", time + atkDelay + 140);
-          const revision=this.calmRevision;
           this.time.delayedCall(atkDelay, () => {
             if (m.active&&!m.getData("dead")) m.clearTint();
-            if (revision===this.calmRevision && m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
+            if (m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
               this.readDashInput();
@@ -7733,32 +7707,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updatePersistentHud();
     this.fxUpdate(time,delta);
   }
-  applyCalm(){
+  /* 進場時擺好怪物與守衛：只有獎勵戰與封印戰看得到守衛 */
+  syncFoes(){
     if(!this.mobs||!this.boss||!this.letters)return;
-    const calm=S.calmMode;
-    this.calmRevision++;
-    this.clearClassActions();this.clearQuake();this.clearElites();
-    // 保留原怪物與血量，避免反覆切換重生或重複計分。
     this.mobs.getChildren().forEach(m=>{
-      m.setVisible(!calm);
-      m.getData("shadow").setVisible(!calm);
-      if(calm){m.getData("hpBg")?.setVisible(false);m.getData("hpFill")?.setVisible(false);m.getData("warnTxt")?.setVisible(false);m.setData("telegraphUntil",0);m.clearTint()}
-      m.body.enable=!calm&&!m.getData("dead");
-      if(m.elite)this.lookElite(m,calm);
+      m.setVisible(!FOES.off);m.getData("shadow").setVisible(!FOES.off);
+      m.body.enable=!FOES.off&&!m.getData("dead");
+      if(m.elite)this.lookElite(m,FOES.off);
     });
-    if(this.calmClueItem){
-      const taken=calmClueTaken();
-      this.calmClueItem.setVisible(calm&&this.mode==="explore"&&!taken);
-    }
-    if(this.quest){this.quest.applyCalm();this.updatePersistentHud();updateSkillUI();return}
-    const bossVisible=(this.mode==="battle"||this.mode==="boss")&&!calm;
-    this.boss.setVisible(bossVisible);
-    this.boss.body.enable=bossVisible&&!this.boss.getData("dead");
-    this.bossShadow.setVisible(bossVisible);
-    if(calm){
-      if(this.boss.anims.currentAnim?.key==="boss-attack")this.boss.play("boss-idle",true);
-      for(const l of [...this.letters.getChildren()])this.destroyLetter(l);
-    }
+    if(this.quest){if(!QuestUi.open)this.quest.tip();this.updatePersistentHud();updateSkillUI();return}
+    const on=this.mode==="battle"||this.mode==="boss";
+    this.boss.setVisible(on);this.boss.body.enable=on&&!this.boss.getData("dead");this.bossShadow.setVisible(on);
     this.tutMsg();this.updatePersistentHud();updateSkillUI();
   }
   updatePersistentHud(){
@@ -7772,7 +7731,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const buffLeft=Math.max(0,Math.ceil(((this.knowledgeBuffUntil||0)-this.time.now)/1000));
     put("goal",goalEl,(this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":
-      S.calmMode?"目標：平靜探索（無怪）":
       "目標：點亮 "+S.lit.length+"/5 房"+(S.lit.length>=5?"，挑戰 Boss":""))+(buffLeft>0?" · ✦知識之力 "+buffLeft+"s":""));
     put("clues",$("hudClues"),"線索 "+S.clues.length);
   }

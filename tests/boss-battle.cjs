@@ -171,17 +171,17 @@ const installHelpers = page => page.evaluate(() => {
   };
 });
 
-async function start(page, job = 'builder', gender = '男版', { tutorialDone = true, calm = false } = {}) {
+async function start(page, job = 'builder', gender = '男版', { tutorialDone = true } = {}) {
   await page.waitForFunction(() => preloadState.done && !enteringExplore);
   await page.evaluate(() => window.T && battleScene && T.wake());
-  await page.evaluate(async ([job, gender, tutorialDone, calm]) => {
+  await page.evaluate(async ([job, gender, tutorialDone]) => {
     if (battleScene) backToTitle();
     window.lastHero = battleScene?.hero;
     await showSelect();
-    S.tutorialDone = tutorialDone; S.calmMode = calm;
+    S.tutorialDone = tutorialDone;
     pickJob(job); pickGender(gender); startGame();
     S.lit = ROOMS.map(r => r.id); save();
-  }, [job, gender, tutorialDone, calm]);
+  }, [job, gender, tutorialDone]);
   await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero &&
     battleScene.sys.isActive() && battleScene.hero.body.blocked.down && battleScene.kbReady);
   await installHelpers(page);
@@ -560,7 +560,7 @@ test('兩招可受傷、信件可打碎回 MP；倒下原地復活且保留進�
   assert.deepEqual(errors, []);
 });
 
-test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊事件；與黑板和教師結算互通', { timeout: 420000 }, async t => {
+test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑板和教師結算互通', { timeout: 420000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   const corridor = async (x = 1500) => {
@@ -619,12 +619,10 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   await page.locator('#bfPause').click();
   await page.waitForFunction(() => !battleScene.scene.isPaused());
 
-  /* 戰中切平靜模式：只留黑板，沒有開戰鈕 */
-  await page.evaluate(() => { T.wake(); toggleCalm(); });
+  /* 暫停過再返回黑板 */
+  await page.evaluate(() => { T.wake(); returnBossToBoard(); });
   await page.waitForFunction(() => !$('view-boss').classList.contains('hidden') && battleScene.mode === 'explore');
-  assert.ok(await page.locator('#btnBossBattle').isHidden());
-  assert.equal(await page.evaluate(() => { startBossBattle(); return bossArenaOn; }), false);
-  await page.evaluate(() => { toggleCalm(); closeTools(); });
+  await page.evaluate(() => closeTools());
   await corridor();
 
   /* 重整 */
@@ -664,7 +662,7 @@ test('離場、返回黑板、回主選單、平靜模式、重整都清掉舊�
   assert.deepEqual(errors, []);
 });
 
-test('獎勵戰不影響正式血量；平靜模式與無 Phaser 只有黑板', { timeout: 240000 }, async t => {
+test('獎勵戰不影響正式血量；無 Phaser 只有黑板', { timeout: 240000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   await page.evaluate(() => startBattle('', ''));
@@ -680,10 +678,6 @@ test('獎勵戰不影響正式血量；平靜模式與無 Phaser 只有黑板', 
   assert.deepEqual(bonus, { bossDown: true, fight: null });
   assert.deepEqual(await formal(page), untouched);
 
-  await start(page, 'builder', '男版', { calm: true });
-  await page.evaluate(() => showBoss());
-  assert.ok(await page.locator('#btnBossBattle').isHidden());
-  assert.ok(await page.locator('#bossInteractiveHost').isVisible());
   assert.deepEqual(errors, []);
 
   const bare = await open(t, { block: ['assets/phaser.min.js'] });
@@ -1851,7 +1845,7 @@ test('題庫：單一正解、錯項都有原因、卡片 2–10 字、變體足
   assert.deepEqual(errors, []);
 });
 
-test('第二、三階段中斷：倒下、離場、返回黑板、切平靜模式後接回同一階段，無殘留事件、補間與貼圖', { timeout: 420000 }, async t => {
+test('第二、三階段中斷：倒下、離場、返回黑板後接回同一階段，無殘留事件、補間與貼圖', { timeout: 420000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   await startAt(page, [0]);
@@ -1888,10 +1882,10 @@ test('第二、三階段中斷：倒下、離場、返回黑板、切平靜模�
   assert.deepEqual(await formal(page), { boss: 40, stages: [0, 1] });
   await enterBoss(page);
   assert.equal(await page.evaluate(() => T.f.stage), 2);
-  /* HTML 組到一半切平靜模式 */
-  await page.evaluate(async () => { await T.toAnswer(); await T.fill(['<h1>雲城公告']); T.wake(); toggleCalm(); });
+  /* HTML 組到一半返回黑板 */
+  await page.evaluate(async () => { await T.toAnswer(); await T.fill(['<h1>雲城公告']); T.wake(); returnBossToBoard(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore');
-  await page.evaluate(() => { toggleCalm(); closeTools(); });
+  await page.evaluate(() => closeTools());
   await quiet();
   /* 封印收尾演出中離場（燈與公告板的延遲事件） */
   await enterBoss(page);
@@ -2096,13 +2090,13 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
 /* ===== v50 長廊石陽台、示範區與 Boss 浮台石作、擊倒印章 ===== */
 const stepUntil = (page, condition, ms = 4000) => page.evaluate(([condition, ms]) =>
   T.until(new Function('return ' + condition), ms), [condition, ms]);
-const calmMobs = page => page.evaluate(() => {
+const stillMobs = page => page.evaluate(() => {
   T.pause();
   battleScene.invulnUntil = Infinity;
   battleScene.mobs.getChildren().forEach(m => { if (m.body) m.body.enable = false; });
 });
 
-test('長廊石陽台：避開門、門牌、線索與示範區；示範區與 Boss 浮台碰撞範圍不變', { timeout: 300000 }, async t => {
+test('長廊石陽台：避開門、門牌與示範區；示範區與 Boss 浮台碰撞範圍不變', { timeout: 300000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   const layout = await page.evaluate(() => {
@@ -2111,8 +2105,6 @@ test('長廊石陽台：避開門、門牌、線索與示範區；示範區與 B
     const rects = BALCONIES.map(p => ({ left: p.x1, right: p.x2, top: p.top - 22, bottom: GROUND_Y }));
     const blockers = s.doorSprites.flatMap(d => [d.dm, d.label, d.sub]).filter(o => o && o.width)
       .map(o => o.getBounds()).map(b => ({ left: b.x, right: b.right, top: b.y, bottom: b.bottom }));
-    const clue = s.calmClueItem.getBounds();
-    blockers.push({ left: clue.x, right: clue.right, top: clue.y - 14, bottom: clue.bottom + 14 });
     const box = z => [z.body.x, z.body.y, z.body.width, z.body.height];
     return { count: BALCONIES.length, gaps: BALCONIES.slice(1).map((p, i) => p.x1 - BALCONIES[i].x1),
       overlaps: rects.filter(r => blockers.some(b => hit(r, b))).length, blockers: blockers.length,
@@ -2125,8 +2117,8 @@ test('長廊石陽台：避開門、門牌、線索與示範區；示範區與 B
   });
   assert.ok(layout.count >= 2 && layout.count <= 3);
   assert.deepEqual(layout.gaps, [500, 500], '對齊門柱的節奏');
-  assert.ok(layout.blockers >= 12);
-  assert.equal(layout.overlaps, 0, '不擋門、門牌與線索信封');
+  assert.ok(layout.blockers >= 11);
+  assert.equal(layout.overlaps, 0, '不擋門與門牌');
   assert.ok(layout.beforeDemo);
   assert.deepEqual(layout.zones, [[1370, 348, 160, 20], [1870, 348, 160, 20], [2370, 348, 160, 20]]);
   assert.deepEqual(layout.demo, [[4150, 210, 210, 26], [3932, 214, 36, 256]], '高台不變；v60 鐵柵加高，二段跳翻不過去');
@@ -2144,7 +2136,7 @@ test('六角色單段跳上得去石陽台、走得下來；地面路線直接�
   const feet = () => page.evaluate(() => Math.round(battleScene.hero.body.bottom));
   for (const [index, [job, gender]] of ROSTER.entries()) {
     await start(page, job, gender);
-    await calmMobs(page);
+    await stillMobs(page);
     for (const [n, x] of [1450, 1950, 2450].entries()) {
       const who = `${job}${gender} ${x}`;
       await page.evaluate(x => T.stand(x), x);

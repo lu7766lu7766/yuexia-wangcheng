@@ -24,7 +24,7 @@ async function open(t, { noMusic = false, init } = {}) {
 }
 const playing = (page, name) => page.waitForFunction(n => Music.playing === n, name, { timeout: 15000 });
 const enter = (page, mode = 'explore') => page.evaluate(async mode => {
-  await showSelect(); S.tutorialDone = true; S.calmMode = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
+  await showSelect(); S.tutorialDone = true; FOES.off = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
   pickJob('builder'); pickGender('男版'); startGame(); window.wantMode = mode;
 }, mode);
 const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });

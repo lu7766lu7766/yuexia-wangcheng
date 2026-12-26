@@ -66,7 +66,7 @@ async function open(t, { job = 'builder', role = '', width = 1280, height = 720 
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1)); return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 }); });
   await page.goto('http://localhost');
-  await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(job); pickGender('男版'); startGame(); }, job);
+  await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender('男版'); startGame(); }, job);
   await page.waitForFunction(j => battleScene?.sys.isActive() && battleScene.cfg?.jobKey === j && battleScene.hero?.body.blocked.down && battleScene.kbReady, job);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.fxHitstop = () => {}; let now = s.time.now;

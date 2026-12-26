@@ -35,7 +35,7 @@ async function switchTo(page, job, gender) {
   await page.evaluate(async ([job, gender]) => {
     if (battleScene) backToTitle();
     window.lastHero = battleScene?.hero;
-    await showSelect(); S.tutorialDone = true; S.calmMode = false; pickJob(job); pickGender(gender); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender(gender); startGame();
   }, [job, gender]);
   await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero &&
     battleScene.sys.isActive() && battleScene.hero.body.blocked.down && battleScene.kbReady);
@@ -239,7 +239,7 @@ test('HTTP 200 損毀 WebP 解碼失敗時仍補載舊圖並建立第二段動�
     route.fulfill({ path: file });
   });
   await page.goto('http://localhost');
-  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.calmMode = true; pickJob('builder'); pickGender('男版'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down);
   const res = await page.evaluate(() => ({
     atk2IsNew: !!battleScene.motion.atk2?.isNew,

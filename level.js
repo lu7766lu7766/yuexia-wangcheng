@@ -108,7 +108,7 @@ const LEVEL_SCENE={
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
     m.setData({hp:st.hp,maxhp:st.hp});
     m.once("destroy",()=>this.dropEliteLook(m));
-    this.lookElite(m,S.calmMode);
+    this.lookElite(m,FOES.off);
     return e},
   dropEliteLook(m){const e=m.elite;if(!e?.glow)return;e.glow.destroy();e.ring.destroy();e.label.destroy();e.glow=e.ring=e.label=null},
   lookElite(m,hide){
@@ -119,7 +119,7 @@ const LEVEL_SCENE={
     e.glow.setPosition(m.x,m.body.center.y).setAlpha(m.alpha*(.42+.16*beat));
     e.ring.setPosition(m.x,GROUND_Y+3).setAlpha(m.alpha*(.55+.3*beat));
     e.label.setPosition(m.x,m.y-(m.getData("fly")?82:94)).setAlpha(m.alpha)},
-  /* 收招：被打斷、倒下、平靜模式都走這裡 */
+  /* 收招：被打斷、倒下都走這裡 */
   endEliteAct(m,wait){
     const e=m.elite;if(!e?.act)return;
     e.act=null;e.wait=wait??e.wait;m.anims.timeScale=1;m.lean=0;m.setData("telegraphUntil",0);

@@ -235,7 +235,7 @@ function createMockAudioEnv(options = {}) {
 
   ["scr-title", "scr-select", "scr-game", "scr-main", "scr-student", "topbar",
    "loadingOverlay", "loadRetry", "loadFill", "loadText", "btnContinue", "btnMute",
-   "btnCalm", "btnCalmSelect", "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
+   "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
    "equip", "view-map", "view-room", "view-boss", "view-tools", "map", "clues", "expLog",
    "relicPanel", "charTitle", "hud", "gameHud", "bossFace", "bossWrap", "bossHpBar",
    "bossHpText", "bossMsg", "csvFile", "joyZone", "joyBase", "joyKnob", "tJump", "tAtk",

@@ -26,7 +26,7 @@ async function openHero(t, job, gender = '男版') {
   });
   await page.goto('http://localhost/');
   await page.evaluate(async ([j, g]) => {
-    await showSelect(); S.tutorialDone = true; S.calmMode = false;
+    await showSelect(); S.tutorialDone = true; FOES.off = false;
     pickJob(j); pickGender(g); startGame();
   }, [job, gender]);
   await page.waitForFunction(j => battleScene?.cfg.jobKey === j && battleScene.sys.isActive() &&

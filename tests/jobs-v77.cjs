@@ -18,7 +18,7 @@ async function open(t, { width = 1280, height = 720 } = {}) {
   await page.goto('http://localhost'); return page;
 }
 const play = async (page, job = 'builder', calm = true) => {
-  await page.evaluate(async ([job, calm]) => { TRIAL.on = false; await showSelect(); S.tutorialDone = true; S.calmMode = calm; pickJob(job); pickGender('男版'); startGame(); }, [job, calm]);
+  await page.evaluate(async ([job, calm]) => { TRIAL.on = false; await showSelect(); S.tutorialDone = true; FOES.off = calm; pickJob(job); pickGender('男版'); startGame(); }, [job, calm]);
   await ready(page, job);
 };
 const ready = (page, job) => page.waitForFunction(j => battleScene?.sys.isActive() && battleScene.cfg?.jobKey === j && battleScene.hero?.body.blocked.down, job, { timeout: 60000 });

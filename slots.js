@@ -83,10 +83,10 @@ function loadFromSlot(i){
  closeSlots(false);closeMenu(false);adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);save();refreshChar();
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
-/* 從頭開始的一局：職業、班級都重選；平靜模式與變身操作方式是設定，照舊 */
+/* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;
- adoptState({...blankState(),calmMode:S.calmMode,transformMode:S.transformMode});save();showSelect()}
+ adoptState({...blankState(),transformMode:S.transformMode});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;
