@@ -113,7 +113,9 @@ test('v78 新裝備的效果都會發生：低血加攻、跳擊、滑開、反�
   const r = await page.evaluate(() => {
     const { s, step, mob, wear, ready, strike } = w, out = {}, rnd = Math.random, m = mob(0); s.hero.setPosition(300, GROUND_Y); s.syncHeroBody(); Math.random = () => .5; for (let i = 0; i < 20; i++) step();
     wear(); out.base = strike(m, {}); wear('o9'); out.full = strike(m, {}); s.hp = Math.floor(s.maxhp * .39); out.rage = strike(m, {}); wear('c-rage'); s.hp = 10; out.rage2 = strike(m, {});
-    wear('b-spike'); out.ground = strike(m, {}); s.hero.body.blocked.down = s.hero.body.touching.down = false; out.air = strike(m, {}); out.airSpell = strike(m, { spell: true }); s.hero.body.blocked.down = true; m.body.enable = false;
+    wear('b-spike'); out.ground = strike(m, {}); s.hero.body.blocked.down = s.hero.body.touching.down = false; out.air = strike(m, {}); out.airSpell = strike(m, { spell: true }); wear('o9', 'b-spike'); s.hp = 10; out.both = strike(m, {}); out.rageSpell = strike(m, { spell: true }); s.hero.body.blocked.down = true; m.body.enable = false;
+    const said = (lv, ...ids) => { wear(...ids); S.hero.lv = lv; S.hero.xp = 0; let got = null; const f = s.gearText; s.gearText = v => { got = v; }; s.hp = 50; s.mana = 20; s.killReward(m); s.gearText = f; S.hero.lv = 1; S.hero.xp = 0; return got; };
+    out.text = [said(1), said(1, 'o6'), said(1, 'b-slip', 'a-blood'), said(5, 'o6')];
     const hurt = (roll, dmg = 20) => { s.invulnUntil = 0; const hp = s.hp; Math.random = () => roll; s.hurtHero(dmg, 0); Math.random = () => .5; const d = hp - s.hp; for (let i = 0; i < 70; i++) step(); return d; };
     wear('o10'); out.dodge = [hurt(.1), hurt(.6)];
     wear('c-thorn'); s.hero.setPosition(300, GROUND_Y); s.syncHeroBody(); ready(m, 380); m.setData('dead', false); const far = ready(mob(2), 1200); s.invulnUntil = 0; s.hurtHero(5, 0); out.thorn = [9999 - m.getData('hp') > 10, 9999 - far.getData('hp')]; for (let i = 0; i < 70; i++) step();
@@ -124,7 +126,7 @@ test('v78 新裝備的效果都會發生：低血加攻、跳擊、滑開、反�
     wear('c-phoenix'); s.hp = 5; s.invulnUntil = 0; s.hurtHero(50, 0); out.phoenix = [s.dead, s.hp === Math.round(s.maxhp * .4), s.phoenixUsed]; for (let i = 0; i < 150; i++) step(); s.hp = 5; s.invulnUntil = 0; s.hurtHero(50, 0); out.down = s.dead; Math.random = rnd; return out;
   });
   const m = JSON.stringify(r), near = (a, b, e = .06) => assert.ok(Math.abs(a - b) <= e, a + ' ' + b + ' ' + m);
-  near(r.full / r.base, 1); near(r.rage / r.base, 1.45); near(r.rage2 / r.base, 1.3); near(r.ground / r.base, 1); near(r.air / r.base, 1.3); near(r.airSpell / r.base, 1);
+  near(r.full / r.base, 1); near(r.rage / r.base, 1.45); near(r.rage2 / r.base, 1.3); near(r.ground / r.base, 1); near(r.air / r.base, 1.3); near(r.airSpell / r.base, 1); near(r.both / r.base, 1.75); near(r.rageSpell / r.base, 1); assert.deepEqual(r.text, [null, '+4 MP', '+9 HP', '+4 HP　+4 MP'], m);
   assert.deepEqual([r.dodge, r.thorn, r.kill, r.phoenix, r.down], [[0, 20], [true, 0], [[0, 0], [0, 4], [9, 0], [6, 0]], [false, true, true], true], m);
   near(r.xp[1] / r.xp[0], 1.2, .1); assert.equal(r.heart[1], r.heart[0] * 2, m); assert.deepEqual(r.form, [.7, .7, .7, true], m);
 });
@@ -137,7 +139,7 @@ test('v78 六把新武器：回血有上限、中毒、落雷、凍慢都會發�
       const r = await page.evaluate(id => { const { s, mob, wear, ready } = w; wear(id); s.hp = 50; const list = [0, 1, 2].map(i => ready(mob(i), 400 + i * 30)); let bolts = 0; const f = s.fxBolt; s.fxBolt = function (...a) { bolts++; return f.apply(this, a); };
         const hit = stage => { const h = { hitSet: new Set(), face: 1, stage, knock: 0, dmgMul: 1 }; s.hitAttackTargets(h, x => list.includes(x)); s.hitAttackTargets(h, x => list.includes(x)); }; hit(0); const light = s.hp - 50; s.hp = 50; hit(2); s.fxBolt = f;
         const out = { fx: s.arm.fx, tex: s.heroWeapon.texture.key.includes(id), light, heavy: s.hp - 50, bolts, poison: list[0].getData('poison')?.n || 0, slow: (list[0].getData('slowUntil') || 0) > s.time.now }; for (const m of list) { m.setData({ poison: null, slowUntil: 0 }); m.body.enable = false; } return out; }, id);
-      const m = id + JSON.stringify(r); assert.ok(r.fx === fx && r.tex, m); assert.deepEqual([r.light, r.heavy], fx === 'vamp' ? [4, 7] : [0, 0], m); assert.equal(r.poison > 0, fx === 'poison', m); assert.equal(r.slow, fx === 'frost', m); assert.equal(r.bolts > 0, fx === 'bolt', m);
+      const m = id + JSON.stringify(r); assert.ok(r.fx === fx && r.tex, m); assert.deepEqual([r.light, r.heavy], fx === 'vamp' ? [2, 4] : [0, 0], m); assert.equal(r.poison > 0, fx === 'poison', m); assert.equal(r.slow, fx === 'frost', m); assert.equal(r.bolts > 0, fx === 'bolt', m);
     }
   }));
 });
@@ -153,4 +155,17 @@ test('v78 怪物復活：同一張地圖 60 秒才補、不補菁英；換地圖
   const m = JSON.stringify(r); assert.deepEqual([r.after, r.early, r.late, r.elite, r.none], [r.all - 2, r.all - 2, r.all - 1, false, 0], m);
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady); await page.evaluate(() => endBattle()); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.kbReady);
   assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => !m.getData('dead')).length), 5);
+});
+
+test('v78 終審修正：雷光扳丟一次只落一次雷；進出門不能一直重抽菁英；離開教師版脫下試穿的裝備', { timeout: 120000 }, async t => {
+  const page = await open(t, { job: 'mechanic' });
+  const r = await page.evaluate(() => {
+    const { s, step, mob, wear, ready } = w, out = {}; wear('w-mechanic-6'); const m = ready(mob(0), 420); let bolts = 0; const f = s.fxBolt; s.fxBolt = function (...a) { bolts++; return f.apply(this, a); };
+    s.hero.setPosition(300, GROUND_Y); s.syncHeroBody(); s.face = 1; s.startComboStage(2, 1); let hits = 0; const hp = () => m.getData('hp'); let last = hp();
+    for (let i = 0; i < 90; i++) { s.invulnUntil = 1e12; m.setVelocityX(0); m.x = 420; step(); if (hp() < last) hits++; last = hp(); } s.fxBolt = f; out.throw = [bolts, hits >= 2]; m.body.enable = false;
+    S.hero.lv = 20; const rnd = Math.random; Math.random = () => 0; const elites = () => { for (const x of s.mobs.getChildren().slice()) { x.getData('shadow')?.destroy(); x.destroy(); } s.spawnCorridorMobs(); return s.mobs.getChildren().filter(x => x.elite).length; };
+    eliteAgainAt = 0; out.elite = [elites(), elites()]; eliteAgainAt = performance.now() - 1; out.elite.push(elites()); Math.random = rnd; S.hero.lv = 1;
+    S.loot.own.length = 0; pruneGear(); s.applyGear(); const plain = s.maxhp; Teacher.enter(); wearGear('o11', 'outfit'); wearGear('a-crown', 'aura'); s.applyGear(); out.try = [S.loot.wear.outfit, s.maxhp > plain]; teacherLeave(); out.leave = [S.loot.wear.outfit, S.loot.wear.aura, s.maxhp === plain]; return out;
+  });
+  assert.deepEqual(r, { throw: [1, true], elite: [1, 0, 1], try: ['o11', true], leave: ['o0', null, true] }, JSON.stringify(r));
 });

@@ -95,7 +95,7 @@ const WEAPON_TUNE={
  "w-builder-4":{fx:"swift",pace:[.76,.76,.76],dmg:[.73,.73,.73],cap:.72,reach:-10,knock:.7,rest:200},
  "w-builder-5":{fx:"counter",dmg:[.85,.85,.85]},
  "w-builder-6":{fx:"vamp",dmg:[.85,.85,.85]},
- "w-builder-7":{fx:"poison",dmg:[.8,.8,.8]},
+ "w-builder-7":{fx:"poison",venom:9,dmg:[.8,.8,.8]},
  "w-mechanic-6":{fx:"bolt",dmg:[.85,.85,1]},
  "w-mechanic-7":{fx:"frost",dmg:[.9,.9,.9]},
  "w-appraiser-6":{fx:"frost",dmg:[.88,.88,.88]},
@@ -156,7 +156,7 @@ function checkedLoot(v){if(v&&typeof v==="object"&&LOOT_OK.has(v))return v;v=val
 /* ---- 打寶 ---- */
 /* 一般怪：每件裝備各自的機率，一次最多掉一件；連續 pity 次沒掉，下一隻必掉。別的職業的武器是四分之一機率。
    菁英怪、守衛、信使獎勵戰必掉一件，依 elite／guard 的稀有度比例分配。respawn＝同一張地圖待著時多久補一隻；換地圖回來則全部復活。 */
-const LOOT={pity:6,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,away:420,elite:[0,30,60,10],guard:[0,0,65,15]};
+const LOOT={pity:6,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,luck:.6,elite:[0,30,60,10],guard:[0,0,65,15]};
 const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"gargoyle","pro-02":"imp","pro-03":"grimoire","pro-04":"skeleton","pro-05":null,boss:null};
 const lootable=g=>!!g.drop;
 /* 這隻怪身上有什麼、各幾 %：畫面、總表、實際掉落都讀這一份 */
@@ -175,7 +175,7 @@ function rollLoot(state,{kind,job,luck=0,elite=false,rnd=Math.random}){
  let list=lootTable(kind,{job,elite});if(!list.length)return null;
  const must=elite||Object.hasOwn(GUARD_THEME,kind);
  if(!must&&state.dry<LOOT.pity){
-  let x=rnd()*100;for(const {g,pct} of list)if((x-=pct*(1+luck))<0){state.dry=0;return g}
+  let x=rnd()*100;for(const {g,pct} of list)if((x-=pct*(1+Math.min(luck,LOOT.luck)))<0){state.dry=0;return g}
   state.dry++;return null}
  if(!must)state.dry=0;
  const fresh=list.filter(e=>!state.own.includes(e.g.id));if(fresh.length&&rnd()<LOOT.fresh)list=fresh; /* 必掉的多半給還沒有的 */
@@ -284,8 +284,9 @@ const GEAR_SCENE={
       if(heal>0){this.hp+=heal;this.gearText("+"+heal+" HP","#8ff0a4");this.drawHud()}
       this.fxRing(landed[0].x,landed[0].body.center.y,0xfff0b8,1.7);
     }
-    if(fx==="bolt"&&(hit.quake||heavy)&&!hit.bolted){
-      hit.bolted=true;const a=landed[0],away=m=>Math.abs(m.x-a.x);
+    const once=hit.shared||hit; /* 回力鏢去回是兩個判定，丟一次只落一次雷 */
+    if(fx==="bolt"&&(hit.quake||heavy)&&!once.bolted){
+      once.bolted=true;const a=landed[0],away=m=>Math.abs(m.x-a.x);
       const near=this.foes().filter(m=>m&&m!==a&&!m.isBossLetter&&alive(m)&&away(m)<260).sort((p,q)=>away(p)-away(q)).slice(0,2);
       for(const m of near.length?near:[a]){this.fxBolt(m.x,m.body.center.y);if(alive(m))this.procHit(m,.7,face)}
     }else if(fx==="frost"&&plain){
@@ -293,13 +294,13 @@ const GEAR_SCENE={
         this.fxBurst(m.x,m.body.center.y,{n:8,speed:[40,170],grav:260,colors:[0xffffff,0xc4f2ff,0x7fd0ff],ttl:[260,520],scale:1.1})}
     }else if(fx==="poison"&&plain){
       for(const m of landed){const p=m.getData("poison"),live=p&&now<p.until;
-        m.setData("poison",{n:Math.min(3,(live?p.n:0)+1),until:now+4000,next:live?p.next:now+1000})}
+        m.setData("poison",{n:Math.min(3,(live?p.n:0)+1),until:now+4000,next:live?p.next:now+1000,venom:this.arm?.tune?.venom})}
     }else if(fx==="cleave"&&heavy&&!hit.refund){hit.refund=true;this.addMana(4)}
     else if(fx==="leech"&&plain){
       const got=Math.min(18-(hit.leeched||0),6*landed.length);hit.leeched=(hit.leeched||0)+got;
       if(got>0){this.addMana(got);this.gearText("+"+got+" MP","#a8ffd0");for(const m of landed.slice(0,3))this.fxDrain(m.x,m.body.center.y)}
     }else if(fx==="vamp"&&plain){
-      const got=Math.min((heavy?7:4)-(hit.drunk||0),(heavy?4:2)*landed.length);
+      const got=Math.min((heavy?4:2)-(hit.drunk||0),(heavy?3:1)*landed.length);
       if(got>0&&this.heal(got)){hit.drunk=(hit.drunk||0)+got;for(const m of landed.slice(0,2))this.fxDrain(m.x,m.body.center.y)}
     }else if(fx==="chain"&&hit.impact==="throwBack"){
       for(const m of landed){
@@ -339,12 +340,13 @@ const GEAR_SCENE={
       if(time<p.next)continue;
       p.next+=1000;
       if(m===this.boss&&this.bossFight)this.bossFight.drainShield(2);
-      else this.poisonHit(m,6*p.n);
+      else this.poisonHit(m,Math.round((p.venom||6)*p.n*this.lvMul));
     }
     if(this.meteors.length)this.meteors=this.meteors.filter(t=>this.stepMeteor(t,time,fighting));
     if(this.drops.length)this.drops=this.drops.filter(d=>this.stepDrop(d,time));
-    if(this.respawns.length&&!S.calmMode)this.respawns=this.respawns.filter(r=>{
-      if(time<r.at||Math.abs(r.home-this.hero.x)<LOOT.away)return true;
+    const v=this.cameras.main.worldView;
+    if(this.respawns.length&&!S.calmMode&&v.width)this.respawns=this.respawns.filter(r=>{
+      if(time<r.at||r.home>v.left-80&&r.home<v.right+80)return true; /* 只在畫面外補，不會在眼前冒出來 */
       this.spawnMobs([[r.home,r.kind]]); /* 菁英怪只在換地圖回來時重新出現 */
       const m=this.mobs.getChildren().at(-1);m.setAlpha(0);this.tweens.add({targets:m,alpha:1,duration:500});
       this.fxSmoke(r.home,m.y+10,.9);return false})},

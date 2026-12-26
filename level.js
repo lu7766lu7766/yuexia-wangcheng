@@ -78,7 +78,7 @@ const LEVEL_SCENE={
     if(!this.dead){
       if(heal)this.hp=Math.min(this.maxhp,this.hp+heal);
       if(mana)this.addMana(mana);
-      if(mana)this.gearText("+"+heal+" HP　+"+mana+" MP","#8ff0a4");
+      if(mana||this.gear.killHp)this.gearText([heal&&"+"+heal+" HP",mana&&"+"+mana+" MP"].filter(Boolean).join("　"),"#8ff0a4");
     }
     this.earnXp(Math.round(mobXp(m.getData("kind"),lv,!!m.elite)*(1+this.gear.xp)),m.x,m.y-124);
   },

@@ -212,7 +212,7 @@ test('v65 擊倒掉寶當下就存檔；走近撿到有提示與「新」；不�
     s.hero.setPosition(s.drops[0].x - 20, GROUND_Y); s.syncHeroBody(); run(3); out.took = s.drops.length; out.msg = $('tutorialMsg').textContent; out.badge.push($('btnEquip').classList.contains('has-new'));
     openTools('equip'); out.tab = [gearTab, document.querySelectorAll('.gear-tag.new').length, S.loot.fresh.length]; closeTools(); out.badge.push($('btnEquip').classList.contains('has-new'));
     s.spawnDrop(gainLoot(S.loot, gearById('o1')), 1500, GROUND_Y - 90); run(420); out.fly = s.drops.length;
-    out.alive = s.mobs.getChildren().filter(m => !m.getData('dead')).length; s.hero.setPosition(900, GROUND_Y); s.syncHeroBody(); run(60 * 60 + 30); out.near = s.respawns.length; s.hero.setPosition(200, GROUND_Y); s.syncHeroBody(); run(5); out.back = [s.respawns.length, s.mobs.getChildren().filter(m => !m.getData('dead')).length];
+    out.alive = s.mobs.getChildren().filter(m => !m.getData('dead')).length; s.hero.setPosition(330, GROUND_Y); s.syncHeroBody(); run(60 * 60 + 30); out.near = s.respawns.length; /* 離 620 但還在畫面裡：不補 */ s.hero.setPosition(2300, GROUND_Y); s.syncHeroBody(); run(150); out.back = [s.respawns.length, s.mobs.getChildren().filter(m => !m.getData('dead')).length];
     /* 斷橋上方掉的寶會落在岸上 */
     s.spawnDrop(gainLoot(S.loot, gearById('o2')), (DEMO.bridgeGap[0] + DEMO.bridgeGap[1]) / 2, 300); const d = s.drops.at(-1); out.gap = d.x < DEMO.bridgeGap[0] || d.x > DEMO.bridgeGap[1];
     return out;

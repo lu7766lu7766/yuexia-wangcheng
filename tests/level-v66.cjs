@@ -233,7 +233,7 @@ test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲�
   const r = await page.evaluate(() => {
     const { s, run, step, arena, windup, wipe } = ws, out = {}, rnd = Math.random;
     S.calmMode = false; s.applyCalm();
-    const count = lv => { S.hero.lv = lv; s.applyGear(); wipe(); s.spawnCorridorMobs(); return s.eliteAlive(); };
+    const count = lv => { S.hero.lv = lv; s.applyGear(); wipe(); eliteAgainAt = 0; s.spawnCorridorMobs(); return s.eliteAlive(); };
     Math.random = () => 0; out.count = [count(1), count(3), count(20)];
     s.respawns = [{ kind: 'imp', home: 2600, at: 0 }, { kind: 'skeleton', home: 2700, at: 0 }]; step(); out.respawn = [s.eliteAlive(), s.mobs.getLength()]; Math.random = rnd;
     S.hero.lv = 6; s.applyGear();
