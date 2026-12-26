@@ -22,8 +22,11 @@ const Gates={
   const classes=Object.create(null),seen=new Set(),incomplete=[];
   const open=/^(true|1|v|✓|✔|是|開)$/i,shut=/^(false|0|否|關)?$/i;
   for(const row of rows){
-   if(row.every(v=>!v.trim()))continue;
-   const cls=gateClass(row[at]);if(!cls)return {error:"有資料列缺少班級"};
+   const cls=gateClass(row[at]);
+   if(!cls){ /* 試算表預留的空列：勾選框沒勾也會傳回 FALSE */
+    if(columns.some(([i])=>open.test((row[i]||"").trim())))return {error:"有一列勾了關卡卻沒填班級"};
+    continue;
+   }
    if(seen.has(cls))return {error:"的「"+cls+"」班重複了"};
    seen.add(cls);
    if(row.length!==name.length||columns.some(([i])=>{const v=row[i].trim();return !open.test(v)&&!shut.test(v)})){

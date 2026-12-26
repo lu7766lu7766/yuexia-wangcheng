@@ -5,9 +5,10 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
-const HEAD = '"班級","城門","信使大廳","地圖室","分揀室","回信室","Boss"';
-const row = (cls, open) => `"${cls}",` + [0, 1, 2, 3, 4, 5].map(i => `"${open.includes(i) ? 'TRUE' : 'FALSE'}"`).join(',');
-const sheet = (...rows) => [HEAD, ...rows].join('\n') + '\n';
+/* 照真正的試算表：右邊有空白欄與說明欄，下面有一串只有勾選框的空列 */
+const HEAD = '"班級","城門","信使大廳","地圖室","分揀室","回信室","Boss","","使用說明"';
+const row = (cls, open) => `"${cls}",` + [0, 1, 2, 3, 4, 5].map(i => `"${open.includes(i) ? 'TRUE' : 'FALSE'}"`).join(',') + ',"","一列一個班，打勾＝開放。"';
+const sheet = (...rows) => [HEAD, ...rows, row('', []), row('', [])].join('\n') + '\n';
 
 async function open(t, body, { w = 1280, h = 720, touch = false } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
@@ -154,4 +155,12 @@ test('有殘缺列時採用其餘新資料，殘缺班沿用快取或暫時全�
   assert.deepEqual(await forClass('112'), [false, false, false, false, false], '完整而未勾選才是全關');
   assert.deepEqual(await forClass('203'), [false, false, false, true, false]);
   assert.notEqual(await cached(), before);
+});
+
+test('真正的試算表格式：空列只有沒勾的勾選框不算錯；勾了卻沒填班級才提醒', { timeout: 60000 }, async t => {
+  const page = await open(t, sheet(row('112', [0])));
+  const read = text => page.evaluate(text => { const r = Gates.parse(text); return [r.error || '', r.data && Object.keys(r.data.classes)]; }, text);
+  assert.deepEqual(await page.evaluate(() => [Gates.error, Gates.failed, Gates.data.classes['112']]), ['', false, ['pro-01']]);
+  assert.deepEqual(await read(sheet(row('112', [0]), row('203', [1]))), ['', ['112', '203']]);
+  assert.match((await read(sheet(row('112', [0]), row('', [2]))))[0], /沒填班級/);
 });
