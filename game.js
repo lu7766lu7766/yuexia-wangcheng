@@ -5559,7 +5559,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(this.cast&&this.quakeFreeze&&!this.ended&&!this.dead){this.atkBufferUntil=this.cast.end+160;this.bufferedAttackFace=direction;return} /* 地裂停格中按攻擊：收招後接上（鍵盤直接進這裡） */
     if(this.quest?.locked||this.bossFight?.phase==="heavy")return;
-    if(this.bossFight?.answering&&!this.ended){this.bossFight.answerAttack(direction);return}
+    if(this.bossFight?.answering&&!this.ended)return;
     if (this.ended || this.dead || this.dash || this.cast || this.time.now<this.hurtUntil || !this.hero) return;
     const now=this.time.now,w=this.weapon();
     // 防呆：正常更新會先消耗收招後的職技，若其他入口提前呼叫 attack，也別讓新攻擊搶走這一幀。

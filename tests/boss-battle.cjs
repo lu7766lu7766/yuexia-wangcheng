@@ -449,7 +449,7 @@ test('亂打都不能完成封印：按住攻擊鍵、連放魔法、職技、�
   /* 固定狂點第一顆選項不能通關 */
   await fresh();
   for (let r = 0; r < 6; r++) {
-    for (let i = 0; i < 6; i++) await page.locator('#bfChoices button').first().click();
+    for (let i = await page.locator('#bfChoices button').count(); i > 0; i--) await page.locator('#bfChoices button').first().click();
     await page.locator('#bfSubmit').click();
     assert.equal(await page.evaluate(() => T.f.phase), 'wrong', '固定點第一顆無法通關');
     await page.evaluate(() => T.confirm());

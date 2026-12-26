@@ -128,7 +128,7 @@ class BossFight{
     const b=this.boss;
     this.toastKey="";
     this.resetStage(stage);
-    this.removeCards();this.drawCapsule(null);
+    this.removeCards();
     b.clearTint();b.setDepth(9).setAngle(0).setScale(this.baseScale.x,this.baseScale.y);
     b.body.enable=true;b.anims.timeScale=1;this.pose("idle");
     this.home.x=BOSS_ARENA.bossX;
@@ -539,7 +539,6 @@ class BossFight{
     this.cards.push(card);
     return card;
   }
-  drawCard(){}
   removeCards(filter=()=>true){
     this.cards=this.cards.filter(c=>!filter(c));
   }
@@ -588,11 +587,6 @@ class BossFight{
     const b=this.s.hero.body;
     return (b.blocked.down||b.touching.down)&&b.bottom>=GROUND_Y-10;
   }
-  targetCard(){return null}
-  drawCapsule(){}
-  underBanner(){return false}
-  strikeTarget(){return null}
-  answerAttack(){}
   pickChoice(card){
     if(!card||(this.phase!=="answer"&&this.phase!=="followup")||this.userPaused||!this.cards.includes(card)||card.placed)return;
     playCue("ui-click");
@@ -650,7 +644,7 @@ class BossFight{
   lock(reason,after){
     this.streak++;
     if(this.streak>=2)this.hintLevel=Math.min(3,Math.max(this.hintLevel,this.streak)); /* 第二次錯開兩句，第三次全開 */
-    playCue("quiz-wrong");this.phase="wrong";this.after=after;this.feedback=reason;this.drawCapsule(null);
+    playCue("quiz-wrong");this.phase="wrong";this.after=after;this.feedback=reason;
     this.lockUntil=this.s.time.now+BOSS_RULE.readLock;
   }
   /* 閱讀鎖定後的確認：只接受橫幅上的按鈕或非攻擊鍵。 */
@@ -661,8 +655,7 @@ class BossFight{
     if(this.phase!=="wrong")return;
     const after=this.after;this.after=null;this.feedback=null;
     after();
-    this.cards.forEach(c=>{c.armedAt=Math.max(c.armedAt,this.s.time.now+350);this.drawCard(c);
-      if(c.kind==="step"&&this.picked.length===this.sequence().need){c.t.setVisible(false);c.mark.setVisible(false)}});
+    for(const c of this.cards)c.armedAt=Math.max(c.armedAt,this.s.time.now+350);
     this.lastPickAt=this.s.time.now;
     this.render();
   }
@@ -770,7 +763,7 @@ class BossFight{
   complete(){
     const s=this.s,b=this.boss,stage=this.stage;
     const why=this.question.options.find(o=>o.ok).why;
-    this.phase="heavy";this.removeCards();this.drawCapsule(null);this.feedback="答對了！"+why;
+    this.phase="heavy";this.removeCards();this.feedback="答對了！"+why;
     playCue("boss-heavy");
     const before=S.moonShards||0;
     completeBossStage(stage,BOSS_STAGE.why[stage],true);
@@ -864,14 +857,14 @@ class BossFight{
   }
   choiceItems(){
     if(this.phase==="wrong")return [];
-    if(this.question&&this.phase!=="answer")return this.cards.filter(c=>c.kind==="option").map((c,i)=>({kind:"option",index:i,label:c.option.text,code:c.label}));
+    if(this.question&&this.phase!=="answer")return this.cards.filter(c=>c.kind==="option").map(c=>({kind:"option",label:c.option.text,code:c.label}));
     if(this.stage===1){
       const d=this.diag;if(d.answer&&d.reason)return [];
-      return this.cards.filter(c=>c.kind==="pick").map((c,i)=>({kind:"option",index:i,label:c.option.text,code:c.label}));
+      return this.cards.filter(c=>c.kind==="pick").map(c=>({kind:"option",label:c.option.text,code:c.label}));
     }
     const full=this.picked.length===this.sequence().need;
     if(full)return [];
-    return this.cards.filter(c=>c.kind==="step"&&!c.placed).sort((a,b)=>a.x-b.x).map((c,i)=>({kind:"card",index:i,label:c.label}));
+    return this.cards.filter(c=>c.kind==="step"&&!c.placed).sort((a,b)=>a.x-b.x).map(c=>({kind:"card",label:c.label}));
   }
   orderView(){
     const full=this.picked.length===this.bank.order.steps.length;
@@ -1011,9 +1004,7 @@ const BossUi={
         }else btn.textContent=(i+1)+". "+it.label;
         btn.addEventListener("click",()=>{
           if(!fight)return;
-          const live=fight.cards.filter(c=>c.kind==="option"?true:c.kind==="pick"?true:(c.kind==="step"&&!c.placed))
-            .sort((a,b)=>a.x-b.x);
-          const match=live[it.index]||live.find(c=>(c.option?.text===it.label)||(c.label===it.label));
+          const match=fight.cards.find(c=>!c.placed&&(it.kind==="card"?c.kind==="step"&&c.label===it.label:(c.kind==="option"||c.kind==="pick")&&c.option.text===it.label));
           if(match)fight.pickChoice(match);
         });
         ch.appendChild(btn);
