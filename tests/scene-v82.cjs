@@ -22,13 +22,13 @@ const ready = async (page, fn, arg) => { await wait(page, fn, arg); await wait(p
 /* 直接進長廊（不上課、沒有怪） */
 async function play(page, { lit = [], job = 'builder' } = {}) {
   await page.evaluate(async ([job, lit]) => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; S.lit = lit; pickJob(job); startGame(); }, [job, lit]);
-  await ready(page, () => battleScene?.mode === 'explore');
+  await ready(page, () => battleScene?.mode === 'explore' && battleScene.hallReady);
 }
 /* 全新的一局：會播開場、上第一堂課 */
 const fresh = page => page.evaluate(async () => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); pickJob('builder'); startGame(); });
 const corridor = async (page, lit) => {
   await page.evaluate(lit => { if (lit) S.lit = lit; battleScene.stale = true; leaveQuest(); }, lit);
-  await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest && !battleScene.stale);
+  await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest && !battleScene.stale && battleScene.hallReady);
 };
 const goto = (page, x) => page.evaluate(x => { battleScene.invulnUntil = 1e12; battleScene.hero.body.reset(x, battleScene.hero.y); }, x);
 const ALL = ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'];
@@ -92,7 +92,7 @@ test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺�
   await page.mouse.click(600, 300); await page.waitForTimeout(150);
   assert.equal(await line(), '昨夜，雲城所有的鐘同時停了一拍。'); assert.equal(await shot(), 0);
   /* 插畫接上了，文字在畫框下方的黑邊裡，不壓到畫 */
-  await wait(page, () => document.querySelector('.intro-art img')?.naturalWidth === 1280);
+  await wait(page, () => document.querySelector('.intro-art img')?.naturalWidth === 960);
   assert.ok(await page.evaluate(() => document.querySelector('.intro-line').getBoundingClientRect().top >= document.querySelector('.intro-art').getBoundingClientRect().bottom - 1));
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art img')).animationName.split(',')[0]), 'introPan');
   await page.mouse.click(600, 300); assert.equal(await shot(), 1, '再點一下換下一鏡');

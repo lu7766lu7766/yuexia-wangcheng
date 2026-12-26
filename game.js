@@ -3803,11 +3803,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.doorSprites=(field?[]:DOORS).map(d=>this.hallDoor(d));
     this.eliteRingTexture();
     this.syncDoors();
-    if(!field)this.buildHallChest();
     this.nearDoor=null;
     this.buildHeroMark();
     this.updateDoorPrompt();
-    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.board=null;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
+    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.board=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
     this.cameras.main.setBounds(0, 0, this.worldW, 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；

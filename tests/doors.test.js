@@ -29,6 +29,7 @@ async function enterCastle(t, mobile = false) {
   await page.evaluate(() => { FOES.off = true; Intro.due = () => false; }); /* 開場三鏡頭另由 scene-v82 測 */
   await page.locator('[onclick="startGame()"]').click();
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && !document.body.classList.contains('game-booting'));
+  await page.evaluate(() => battleScene.hallLate()); /* 新手要走出第一步才抓主題門；這裡直接抓完 */
   return page;
 }
 
