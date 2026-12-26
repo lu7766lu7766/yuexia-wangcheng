@@ -171,7 +171,7 @@ Object.assign(ZONE_PARTS,{
     });
     const im=s.add.image(x,y,art(false)).setScale(.5).setDepth(2.4);
     const draw=lit=>im.setTexture(art(lit));
-    room.plate(x,y-78,"望塔窗口");
+    room.plate(x,y+76,"望塔窗口"); /* 寫在窗下：手機上窗子上方是提示和目標 */
     let sent=false;
     return {eye:()=>({x,y}),glowAt:[x,y],
       solved:(flag,now)=>{if(now&&flag===room.data.solve){sent=true;draw(true)}},
