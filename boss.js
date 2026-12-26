@@ -22,7 +22,7 @@ const BOSS_ART={names:["idle","throw","charge","kneel"],cell:512,feet:488,statur
 const BOSS_POSES={idle:["boss-idle-v50","boss-idle"],throw:["boss-throw-v50","boss-attack"],
   charge:["boss-charge-v50","boss-attack"],kneel:["boss-kneel-v50","boss-hurt"]};
 /* v82 新美術：assets/hd82/（已壓縮為 WebP，缺圖自動退回程式占位）。 */
-const BOSS_HD82_ART={ready:true,shield:"assets/hd82/shield-rune.webp",altar:"assets/hd82/seal-altar.webp",gem:"assets/hd82/seal-gem.webp"};
+const BOSS_HD82_ART={ready:true,shield:"assets/hd82/shield-rune.webp",altar:"assets/hd82/seal-altar.webp",gem:"assets/hd82/seal-gem.webp",ledge:"assets/hd82/ledge-stone.webp"};
 
 /* 站定左右掃場（含中途折返）能依序打到的位置順序；排序題的正解不可落在這些順序上。 */
 function bossSweepOrders(n){
@@ -167,62 +167,66 @@ class BossFight{
     const s=this.s,x=585;
     s.bgFar.setTint(0x7c6cb8);s.bgMid?.setTint(0x9685d8);s.bgFore?.setVisible(false);
     const useAltar=s.textures.exists("boss-seal-altar"),useGem=s.textures.exists("boss-seal-gem");
-    let gemY=284,gemGap=64,gemSize=34;
+    let gemY=318,gemGap=52,gemSize=28;
     if(useAltar){
-      this.altarImg=s.add.image(x,GROUND_Y-2,"boss-seal-altar").setOrigin(.5,1).setDepth(4);
-      const scale=Math.min(1,440/this.altarImg.width,240/this.altarImg.height);
+      /* 縮為約 68% 大小、壓暗偏紫藍並置於主角/Boss 後方，當成背景石碑祭壇；嵌入符石時才逐漸提亮 */
+      this.altarImg=s.add.image(x,GROUND_Y-2,"boss-seal-altar").setOrigin(.5,1).setDepth(2.2).setTint(0x6c6890).setAlpha(.78);
+      const scale=Math.min(1,300/this.altarImg.width,160/this.altarImg.height);
       this.altarImg.setScale(scale);
       const aw=this.altarImg.displayWidth,ah=this.altarImg.displayHeight,top=this.altarImg.y-ah;
-      gemY=top+ah*0.505;gemGap=aw*0.205;gemSize=Math.round(ah*0.31);
+      gemY=top+ah*0.505;gemGap=aw*0.205;gemSize=Math.round(ah*0.30);
     }else{
-      /* 石碑祭壇程式占位：暗岩拱碑＋黃銅鑲線＋三顆符文寶石座 */
-      const st=s.add.graphics().setDepth(3.6);
-      st.fillStyle(0x161726,.92);st.fillRoundedRect(x-158,GROUND_Y-22,316,24,4);
-      st.lineStyle(2,0x8b6e35,.7);st.strokeRoundedRect(x-158,GROUND_Y-22,316,24,4);
-      st.fillStyle(0x1f2238,.94);st.fillRoundedRect(x-132,GROUND_Y-42,264,22,4);
-      st.lineStyle(2,0x9e7d3e,.65);st.strokeRoundedRect(x-132,GROUND_Y-42,264,22,4);
-      const pts=[{x:x-112,y:GROUND_Y-40},{x:x-112,y:210},{x:x-78,y:152},{x:x,y:118},{x:x+78,y:152},{x:x+112,y:210},{x:x+112,y:GROUND_Y-40}];
-      st.fillStyle(0x181b2e,.9);st.fillPoints(pts,true);
-      st.lineStyle(4,0x8d6f36,.85);st.strokePoints(pts,true);
-      st.lineStyle(1.5,0xc9a227,.45);
-      st.strokeRoundedRect(x-94,218,188,GROUND_Y-266,8);
-      st.fillStyle(0x2a2f52,.9);st.fillCircle(x,178,28);
-      st.lineStyle(2,0xc9a227,.65);st.strokeCircle(x,178,28);
-      st.fillStyle(0xffe08a,.22);st.fillCircle(x,178,16);
-      st.lineStyle(2,0x7f6739,.55);st.lineBetween(x-64,284,x+64,284);
+      const st=s.add.graphics().setDepth(2.1);
+      st.fillStyle(0x161726,.82);st.fillRoundedRect(x-108,GROUND_Y-16,216,16,3);
+      st.lineStyle(1.5,0x6e5b38,.6);st.strokeRoundedRect(x-108,GROUND_Y-16,216,16,3);
+      const pts=[{x:x-84,y:GROUND_Y-16},{x:x-84,y:296},{x:x-54,y:258},{x:x,y:236},{x:x+54,y:258},{x:x+84,y:296},{x:x+84,y:GROUND_Y-16}];
+      st.fillStyle(0x181b2e,.78);st.fillPoints(pts,true);
+      st.lineStyle(2.5,0x6e5b38,.65);st.strokePoints(pts,true);
+      st.lineStyle(1.5,0x5e506e,.45);st.lineBetween(x-52,gemY,x+52,gemY);
     }
-    this.boardTitle=s.add.text(x,useAltar?216:232,"雲城封印",{fontFamily:"'Noto Serif TC','PMingLiU',serif",fontSize:"22px",fontStyle:"bold",color:"#e8cf8a",
-      stroke:"#0e0a18",strokeThickness:4,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(5);
+    this.boardTitle=s.add.text(x,useAltar?302:278,"雲城封印",{fontFamily:"'Noto Serif TC','PMingLiU',serif",fontSize:"17px",fontStyle:"bold",color:"#9d97ba",
+      stroke:"#0c0918",strokeThickness:3,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(2.6);
     this.lamps=["一","二","三"].map((n,i)=>{
       const lx=x+(i-1)*gemGap,ly=gemY;
-      const g=s.add.graphics().setDepth(5);
-      const gem=useGem?s.add.image(lx,ly,"boss-seal-gem").setDepth(5.5).setDisplaySize(gemSize,gemSize):null;
-      const t=s.add.text(lx,ly+(useAltar?gemSize*.78:32),n,{fontFamily:"'Noto Serif TC','PMingLiU',serif",fontSize:"16px",fontStyle:"bold",color:"#e8cf8a",
-        stroke:"#0b0916",strokeThickness:3,padding:{top:2,bottom:1}}).setOrigin(.5).setDepth(6);
+      const g=s.add.graphics().setDepth(2.35);
+      const gem=useGem?s.add.image(lx,ly,"boss-seal-gem").setDepth(2.45).setDisplaySize(gemSize,gemSize):null;
+      const t=s.add.text(lx,ly+(useAltar?gemSize*.78:28),n,{fontFamily:"'Noto Serif TC','PMingLiU',serif",fontSize:"14px",fontStyle:"bold",color:"#8882a6",
+        stroke:"#0b0916",strokeThickness:3,padding:{top:1,bottom:1}}).setOrigin(.5).setDepth(2.6);
       return {g,gem,t,x:lx,y:ly};
     });
     this.lightBoard();
   }
   lightBoard(){
+    const doneCount=S.boss<=0?3:[0,1,2].filter(i=>S.bossStages.includes(i)).length;
     this.lamps.forEach((l,i)=>this.lampOn(i,S.bossStages.includes(i)||S.boss<=0));
-    if(this.nextStage()<0)this.boardTitle.setText("雲城重光");
+    if(this.altarImg){
+      const tints=[0x6c6890,0x8580aa,0xa49dc4,0xd8d2ec];
+      const alphas=[0.76,0.82,0.88,0.96];
+      this.altarImg.setTint(tints[doneCount]).setAlpha(alphas[doneCount]);
+    }
+    this.boardTitle.setText(this.nextStage()<0?"雲城重光":"雲城封印")
+      .setColor(doneCount>=3?"#ffe69a":doneCount>0?"#c9c0dc":"#9d97ba");
   }
   lampOn(i,on){
     const l=this.lamps[i];
     l.g.clear();
     if(l.gem){
-      l.gem.setAlpha(on?1:.35).setTint(on?0xffffff:0x555972);
-      if(on){l.g.fillStyle(0xffdf6b,.28);l.g.fillCircle(l.x,l.y,26)}
+      if(on){
+        l.gem.setAlpha(1).clearTint();
+        l.g.fillStyle(0x7cb8ff,.32);l.g.fillCircle(l.x,l.y,26);
+        l.g.fillStyle(0xffe08a,.38);l.g.fillCircle(l.x,l.y,19);
+      }else{
+        l.gem.setAlpha(.22).setTint(0x3a3856);
+      }
     }else{
-      const r=15,{x,y}=l;
-      if(on){l.g.fillStyle(0xffdf6b,.26);l.g.fillCircle(x,y,27);l.g.fillStyle(0xffbe3d,.18);l.g.fillCircle(x,y,36)}
-      /* 菱形寶石座 */
-      l.g.fillStyle(0x111322,1);l.g.fillPoints([{x,y:y-r-5},{x:x+r+5,y},{x,y:y+r+5},{x:x-r-5,y}],true);
-      l.g.lineStyle(2,on?0xf3d27a:0x665e4c,.9);l.g.strokePoints([{x,y:y-r-5},{x:x+r+5,y},{x,y:y+r+5},{x:x-r-5,y}],true);
-      l.g.fillStyle(on?0xf6b93b:0x2b3048,1);l.g.fillPoints([{x,y:y-r},{x:x+r,y},{x,y:y+r},{x:x-r,y}],true);
+      const r=12,{x,y}=l;
+      if(on){l.g.fillStyle(0xffdf6b,.28);l.g.fillCircle(x,y,24);l.g.fillStyle(0x7ab8ff,.22);l.g.fillCircle(x,y,30)}
+      l.g.fillStyle(0x111322,1);l.g.fillPoints([{x,y:y-r-4},{x:x+r+4,y},{x,y:y+r+4},{x:x-r-4,y}],true);
+      l.g.lineStyle(2,on?0xf3d27a:0x58526e,.85);l.g.strokePoints([{x,y:y-r-4},{x:x+r+4,y},{x,y:y+r+4},{x:x-r-4,y}],true);
+      l.g.fillStyle(on?0xf6b93b:0x252840,1);l.g.fillPoints([{x,y:y-r},{x:x+r,y},{x,y:y+r},{x:x-r,y}],true);
       if(on){l.g.fillStyle(0xfff4c2,.85);l.g.fillPoints([{x,y:y-r+2},{x:x+r*.55,y:y-2},{x,y:y+2},{x:x-r*.45,y:y-2}],true)}
     }
-    l.t.setColor(on?"#ffe8a3":"#8d88a2");
+    l.t.setColor(on?"#ffe8a3":"#7e7898");
   }
   /* 符文光罩繪製（有 assets/hd82/shield-rune.png 用貼圖，否則用多層符文圈占位）。 */
   drawShield(time){

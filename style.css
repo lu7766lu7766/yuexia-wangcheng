@@ -2914,8 +2914,9 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 .menu-boss[hidden]{display:none}
 
 .boss-top{
- position:absolute;z-index:7;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
- width:min(440px,calc(100% - 310px));min-width:190px;pointer-events:none;
+ position:absolute;z-index:7;top:calc(8px + env(safe-area-inset-top));
+ left:calc(224px + env(safe-area-inset-left));right:calc(80px + env(safe-area-inset-right));
+ width:auto;min-width:0;max-width:480px;margin:0 auto;transform:none;pointer-events:none;
  display:grid;gap:3px;text-align:center;
 }
 .boss-top[hidden]{display:none}
@@ -2947,17 +2948,19 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
  font-size:10px;font-weight:700;line-height:1;color:#fff;text-shadow:0 1px 2px #000;
 }
 .boss-toast{
- position:absolute;z-index:7;top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
- margin:0;padding:3px 14px;border-radius:999px;pointer-events:none;
+ position:absolute;z-index:7;top:calc(62px + env(safe-area-inset-top));
+ left:calc(224px + env(safe-area-inset-left));right:calc(80px + env(safe-area-inset-right));
+ width:fit-content;max-width:calc(100% - 304px - env(safe-area-inset-left) - env(safe-area-inset-right));
+ margin:0 auto;transform:none;padding:3px 14px;border-radius:999px;pointer-events:none;
  border:1px solid rgba(201,162,39,.65);background:rgba(10,12,32,.88);color:#fff2c8;
- font-size:14px;font-weight:600;white-space:nowrap;max-width:calc(100% - 220px);overflow:hidden;text-overflow:ellipsis;
+ font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
  opacity:1;transition:opacity .45s ease;
 }
 .boss-toast[hidden],#scr-game.boss-mode.boss-quiz .boss-toast,#scr-game.boss-mode.boss-over .boss-toast{display:none}
 .boss-toast.is-faded{opacity:0}
-@media(max-width:720px){
- .boss-top{left:calc(216px + env(safe-area-inset-left));right:calc(62px + env(safe-area-inset-right));width:auto;min-width:0;transform:none}
- .boss-toast{top:calc(64px + env(safe-area-inset-top));max-width:calc(100% - 24px);font-size:14px}
+@media(min-width:900px) and (min-height:600px){
+ .boss-top{left:calc(272px + env(safe-area-inset-left));right:calc(92px + env(safe-area-inset-right));max-width:480px}
+ .boss-toast{left:calc(272px + env(safe-area-inset-left));right:calc(92px + env(safe-area-inset-right));max-width:calc(100% - 364px - env(safe-area-inset-left) - env(safe-area-inset-right))}
 }
 
 /* 與守衛 #questUi 同外觀的 Boss 答題面板 */
@@ -2984,7 +2987,7 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 #bossUi #bfSlots li.is-kept{border-style:solid;border-color:#5ec98a;background:#c9f2d8;color:#123320}
 #bossUi #bfSlots li.is-removable{cursor:pointer}
 .bq-choices{display:grid;gap:7px;margin:8px 0}
-.bq-choices.is-cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.bq-choices.is-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 .bq-choices.is-opts{grid-template-columns:1fr}
 #bossUi .bq-card,#bossUi .bq-opt{
  margin:0;min-height:44px;padding:6px 12px;border-radius:8px;text-align:center;
@@ -2992,6 +2995,8 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
  font-size:15px;font-weight:600;line-height:1.3;letter-spacing:0;box-shadow:none;
 }
 #bossUi .bq-opt{text-align:left}
+/* 選項裡的網址與標籤用等寬字：同字數就同寬，看長度猜不出答案，網址也好逐字比對。 */
+#bossUi .bq-opt,#bossUi #bfOptions{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 #bossUi .bq-opt b{color:#ffe08a;margin-right:4px}
 #bossUi .bq-card:hover,#bossUi .bq-opt:hover,#bossUi .bq-card:focus-visible,#bossUi .bq-opt:focus-visible{
  border-color:#f3d27a;background:#2a356e;
@@ -3005,7 +3010,7 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 #bossUi .bf-foot{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 #bossUi .bf-foot button,#bossUi #bfHint{margin:0;min-height:44px;padding:4px 16px;font-size:15px;border-radius:8px}
 @media(max-height:520px){
- #bossUi{padding:8px 12px;max-height:calc(100% - 62px);bottom:calc(6px + env(safe-area-inset-bottom))}
+ #bossUi{padding:8px 12px;max-height:calc(100% - 72px);bottom:calc(6px + env(safe-area-inset-bottom))}
  #bossUi #bfTitle{font-size:16px}
  #bossUi #bfText{font-size:14.5px;margin:2px 0 4px}
  .bq-choices{gap:5px;margin:5px 0}
@@ -3015,3 +3020,15 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 /* 題目作答中：隱藏戰鬥鍵避免誤觸，但保持左上角血條可見 */
 #scr-game.boss-mode.boss-quiz .touch,
 #scr-game.boss-mode.boss-over .touch{visibility:hidden}
+
+/* 地圖頁修正：隱藏重複的頂欄職業班級文字、確保六格圖示完整顯示 ≥28px、底部短句單行 */
+body[data-tab="map"] #charCard #charTitle{visibility:hidden}
+#view-map .map-hint{white-space:normal;text-wrap:balance;font-size:14px;margin:5px 0 0;text-align:center}
+@media(max-height:520px){
+ #view-map .room{padding:4px 6px;gap:2px}
+ #view-map .room svg{flex:0 0 auto;width:32px;height:32px;min-width:30px;min-height:30px;padding:3px}
+ #view-map .room b{font-size:15px;line-height:1.15}
+ #view-map .room .small{font-size:14px;line-height:1.15}
+ #view-map .room .room-kind{margin-top:1px;font-size:12px;line-height:1.25}
+ #view-map .map-hint{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

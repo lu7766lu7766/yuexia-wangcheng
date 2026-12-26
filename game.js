@@ -3111,7 +3111,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
       }
       if(typeof BOSS_HD82_ART!=="undefined"&&BOSS_HD82_ART.ready){
-        for(const [k,f] of [["boss-shield-rune",BOSS_HD82_ART.shield],["boss-seal-altar",BOSS_HD82_ART.altar],["boss-seal-gem",BOSS_HD82_ART.gem]])
+        for(const [k,f] of [["boss-shield-rune",BOSS_HD82_ART.shield],["boss-seal-altar",BOSS_HD82_ART.altar],["boss-seal-gem",BOSS_HD82_ART.gem],["boss-ledge-stone",BOSS_HD82_ART.ledge]])
           if(f&&!this.textures.exists(k))this.load.image(k,f);
       }
     }
@@ -3885,11 +3885,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fenceZone=this.add.zone(DEMO.fenceX,GROUND_Y-DEMO.fenceH/2,36,DEMO.fenceH); /* 在場外，只供既有位移判定讀取 */
     this.physics.add.existing(this.fenceZone,true);
     this.ledges=BOSS_ARENA.platforms;this.balconyZones=[];
+    const useLedge=this.textures.exists("boss-ledge-stone");
     this.arenaPlatforms=BOSS_ARENA.platforms.map(p=>{
       const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
-      softShadow(this,cx,p.top+36,w*1.1,22,.55);
-      for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
-      stoneSlab(this,p.x1,p.top,w,22);
+      softShadow(this,cx,p.top+34,w*1.06,20,.5);
+      if(useLedge){
+        const img=this.add.image(cx,p.top-2,"boss-ledge-stone").setOrigin(.5,0).setDepth(5.8);
+        const sc=w/img.width;
+        img.setScale(sc).setTint(0xb8b6ca);
+      }else{
+        for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
+        stoneSlab(this,p.x1,p.top,w,22);
+      }
       const zone=this.add.zone(cx,p.top+11,w,22);
       this.physics.add.existing(zone,true);
       return zone;
