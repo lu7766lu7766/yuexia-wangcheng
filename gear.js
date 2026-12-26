@@ -190,6 +190,14 @@ function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 function gainLoot(state,g){
  if(state.own.includes(g.id)){const n=LOOT.scrap[g.rare];state.scraps+=n;return {g,scraps:n}}
  state.own.push(g.id);if(!state.fresh.includes(g.id))state.fresh.push(g.id);return {g,scraps:0}}
+/* 首通第 2、4 關多送一把自己職業的武器（精良、稀有）：先挑同階還沒有的，該階都有了改挑沒有的稀有，再沒有就給碎片。 */
+const ROOM_GIFT={"pro-02":1,"pro-04":2};
+function roomGift(state,job,roomId){
+ const rare=ROOM_GIFT[roomId];if(!rare)return null;
+ const mine=GEAR.filter(g=>g.slot==="weapon"&&g.job===job&&!g.base&&!state.own.includes(g.id));
+ const pool=[rare,2].map(r=>mine.filter(g=>g.rare===r)).find(list=>list.length);
+ if(pool)return gainLoot(state,pool[Math.floor(Math.random()*pool.length)]);
+ state.scraps+=LOOT.scrap[rare];return {g:null,scraps:LOOT.scrap[rare]}}
 /* ---- 換色：只動衣服那一段色相，臉、頭髮、皮革不變。畫面用 shader、裝備頁用同一套算式的 JS 版 ---- */
 const CLOTH_HUE={builder:[200,262],mechanic:[150,205],appraiser:[245,320]};
 const CLOTH_FRAG=`precision mediump float;

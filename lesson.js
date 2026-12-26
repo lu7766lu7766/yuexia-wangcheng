@@ -1131,7 +1131,7 @@
     }
     if (ctx.isStudent) {
       if (ctx.inGame) {
-        wrap.appendChild(makeEl("p", "ls-student-note", ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
+        wrap.appendChild(makeEl("p", "ls-student-note", ctx.readOnly ? "教材只能複習；點亮房間要到關卡裡打贏守衛。" : ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
       } else if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
         wrap.appendChild(makeEl("p", "ls-student-note", "尚有未完成的闖關步驟，請先完成前面三步再來領取獎勵！"));
       } else {
@@ -1230,7 +1230,7 @@
       });
       prevBtn.disabled = step === 0;
       footerHint.textContent = "";
-      battleBtn.hidden = !inGame || step < 3;
+      battleBtn.hidden = !inGame || step < 3 || !!opts.readOnly;
       if (step < 3) {
         nextBtn.textContent = `下一步：${STEP_LABELS[step + 1]} →`;
         nextBtn.disabled = isStudent && !ready.has(step);
@@ -1243,7 +1243,7 @@
         nextBtn.disabled = false;
         nextBtn.onclick = () => go(0);
       } else {
-        nextBtn.textContent = opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間";
+        nextBtn.textContent = opts.readOnly ? "回長廊" : opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間";
         nextBtn.disabled = false;
         nextBtn.onclick = () => { if (typeof opts.onFinish === "function") opts.onFinish(false); };
       }
@@ -1264,6 +1264,7 @@
       isStudent,
       inGame,
       lit: opts.lit,
+      readOnly: !!opts.readOnly,
       canComplete,
       markReady(s) {
         ready.add(s);

@@ -114,14 +114,14 @@ test('v66 等級上限跟著點亮的房間；點亮房間有經驗、只給一�
     S.hero.xp = 80; arena('imp', 300, false);
     s.earnXp(30, 1000, 300); out.full = [S.hero.lv, S.hero.xp, heroBar().text];
     s.earnXp(30, 1000, 300); out.told = [document.getElementById('tutorialMsg').textContent, S.hero.xp];
-    currentRoom = ROOMS[0]; finishRoom(false); out.room = [S.hero.lv, S.hero.xp, document.getElementById('tutorialMsg').textContent];
-    currentRoom = ROOMS[0]; finishRoom(false); out.again = [S.hero.lv, S.hero.xp];
+    setMsg(awardRoom(ROOMS[0]).message); out.room = [S.hero.lv, S.hero.xp, document.getElementById('tutorialMsg').textContent];
+    awardRoom(ROOMS[0]); out.again = [S.hero.lv, S.hero.xp];
     return out;
   });
   assert.deepEqual(r.full, [5, 84, 'Lv 5　點亮下一間房再升級']);
   assert.match(r.told[0], /目前最高 Lv 5/); assert.equal(r.told[1], 84);
-  assert.deepEqual(r.room.slice(0, 2), [6, 34]); assert.match(r.room[2], /升到 Lv 6/);
-  assert.deepEqual(r.again, [6, 34]);
+  assert.deepEqual(r.room.slice(0, 2), [6, 37]); assert.match(r.room[2], /升到 Lv 6/);
+  assert.deepEqual(r.again, [6, 37]);
 });
 
 test('v66 每班各自一份等級；CSV 匯出再匯入都在、舊 CSV 從 Lv 1 開始；試用等級不改真正的等級也不補血', { timeout: 90000 }, async t => {

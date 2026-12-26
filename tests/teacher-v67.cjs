@@ -93,7 +93,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   assert.deepEqual(page.dialogs, []);
 });
 
-test('v67 學生自己闖關：不能跳關、中途離開進度還在、完成三步才點亮；五間房走完可以打 Boss，不寫入單頁教材的紀錄', { timeout: 120000 }, async t => {
+test('v67 學生的教材：不能跳關、中途離開進度還在、看完也不點亮；打贏守衛才點亮，五間都點亮可以打 Boss，不寫入單頁教材的紀錄', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page);
   const room = id => page.evaluate(id => openLesson(id), id), lit = () => page.evaluate(() => S.lit.length);
@@ -105,27 +105,36 @@ test('v67 學生自己闖關：不能跳關、中途離開進度還在、完成�
   await page.evaluate(() => closeTools()); assert.equal(await lit(), 0);
   await room('pro-01'); assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '2', '回來直接接第三步');
   for (const id of ['map', 'media', 'msg']) { await tap(page, `[data-app="${id}"]`); await tap(page, `[data-need="${id}"]`); }
-  await next(page); assert.match(await page.textContent('.ls-reward'), /點亮房間/); await next(page);
-  assert.equal(await lit(), 1);
-  assert.deepEqual(await page.evaluate(() => [relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [true, false, 1, true, true]);
+  await next(page); assert.match(await page.textContent('.ls-reward'), /教材只能複習/);
+  const readOnly = async () => { assert.equal(await page.textContent('.ls-nav-btn.primary'), '回長廊'); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false); await next(page); assert.equal(await lit(), 0, '教材不點亮'); };
+  await readOnly();
   await room('pro-02'); await page.locator('.ls-choice-card').nth(0).click(); await page.locator('.ls-choice-card').nth(1).click(); await next(page);
   for (const [m, d] of [['req', 'to-server'], ['res', 'to-client']]) { await tap(page, `[data-msg="${m}"]`); await tap(page, `[data-dir="${d}"]`); }
   await next(page); for (const [id, v] of [['b1', 'req'], ['b2', 'srv'], ['b3', 'ok']]) await tap(page, `[data-break="${id}"] [data-val="${v}"]`);
-  await next(page); await next(page); assert.equal(await lit(), 2);
+  await next(page); await readOnly();
   await room('pro-03'); await tap(page, '.ls-dns-btn'); await next(page);
   for (const key of ['protocol', 'host', 'path', 'query']) { await tap(page, `[data-brush="${key}"]`); for (const tok of await page.locator(`[data-part-key="${key}"]`).all()) await tok.click(); }
-  await next(page); await tap(page, '[data-fake-opt="real-prize"]'); await next(page); await next(page); assert.equal(await lit(), 3);
+  await next(page); await tap(page, '[data-fake-opt="real-prize"]'); await next(page); await readOnly();
   await room('pro-04'); for (const c of await page.locator('.ls-guide-card').all()) await c.click(); await next(page);
   for (const c of ['200', '301', '403', '404', '500']) await tap(page, `[data-stamp="${c}"]`);
-  await next(page); await tap(page, '[data-net="bad"]'); await tap(page, '[data-fix-path="/notice"]'); await next(page); await next(page); assert.equal(await lit(), 4);
+  await next(page); await tap(page, '[data-net="bad"]'); await tap(page, '[data-fix-path="/notice"]'); await next(page); await readOnly();
   await room('pro-05'); await page.getByRole('button', { name: '瀏覽器渲染畫面' }).click(); await next(page); await tap(page, '[data-bug="closing"]'); await next(page);
-  await page.locator('.ls-block-btn').nth(3).click(); await next(page);
-  await tap(page, '.ls-battle-btn'); /* 最後一間改按「點亮並挑戰獎勵戰」 */
-  await page.waitForFunction(() => battleScene?.mode === 'battle');
+  await page.locator('.ls-block-btn').nth(3).click(); await next(page); await readOnly();
+  /* 城門走真的關卡打贏守衛 */
+  await page.evaluate(() => startQuest('pro-01'));
+  await page.waitForFunction(() => battleScene?.quest?.id === 'pro-01' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  for (let i = 0; i < 2; i++) await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await ready(page);
+  assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, true, false, 1, true, true]);
+  await page.evaluate(() => { for (const r of ROOMS.slice(1)) awardRoom(r); save(); });
   assert.deepEqual(await page.evaluate(() => [S.lit.length, roomUnlock('boss').open, localStorage.getItem('yuexia-student-v1'), S.exp]), [5, true, null, {}]);
-  await page.evaluate(() => { finishBonus(); openLesson('pro-02'); });
-  await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '✓ 完成・回長廊'); assert.equal(await page.textContent('.ls-battle-btn'), '獎勵戰');
-  await next(page); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [5, 5], '再過一次不會重複領碎片');
+  await page.evaluate(() => openLesson('pro-02'));
+  await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '回長廊'); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false);
+  await next(page); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [5, 5], '再看一次不會重複領碎片');
 });
 
 test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號不計較；重新整理還在、離開或新分頁就回學生版', { timeout: 90000 }, async t => {
@@ -173,7 +182,8 @@ test('v67 老師開過的房間，離開教師版後不會留給學生；還原�
   /* 點亮前先匯出，點亮後再進一次房間，再匯入舊存檔 */
   const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
   await page.evaluate(() => { openLesson('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); });
-  await next(page); await page.evaluate(() => { openLesson('pro-01'); closeTools(); });
+  await next(page); assert.equal(await page.evaluate(() => S.lit.length), 0, '學生按完教材不點亮');
+  await page.evaluate(() => { awardRoom(ROOMS[0]); save(); openLesson('pro-01'); closeTools(); });
   await page.setInputFiles('#csvFile', await file.path()); await page.waitForFunction(() => S.lit.length === 0);
   await page.evaluate(() => openLesson('pro-01'));
   assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '0'); assert.equal(await page.locator('.ls-reward').count(), 0);

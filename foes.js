@@ -123,7 +123,7 @@ QUEST_MOVES.strike={
     const D=ctx.cfg,b=ctx.boss,h=ctx.hero,p=Math.min(1,a.t/len);
     if(p<.55){a.dir=Math.sign(h.x-b.x)||a.dir;b.setFlipX(a.dir>0)}
     b.setAngle(0).setTint(p>.6?D.tints?.[2]??0xff8a8a:D.tints?.[1]??0xffc8a8);
-    QUEST_MOVES.strike.zone(ctx,a,p,time);ctx.say("揮擊！退開或跳過");
+    QUEST_MOVES.strike.zone(ctx,a,p,time);ctx.say("退開或跳過");
     if(a.t<len)return;
     const s=ctx.scene,rel=(h.x-b.x)*a.dir;
     a.stage="act";a.sub="hit";a.t=0;a.n++;a.x0=b.x;a.x1=Phaser.Math.Clamp(b.x+a.dir*D.step,ctx.room.gate+80,ctx.room.width-80);
