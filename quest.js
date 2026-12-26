@@ -658,13 +658,14 @@ class QuestRoom{
     this.keeper=this.pic("quest-keeper",r.keeper,GROUND_Y+5,sc.keeper?.h||172,8.4);
     s.add.ellipse(r.keeper,GROUND_Y+6,78,12,0x000000,.42).setDepth(3);
     this.keeperGlow=this.glow(r.keeper,GROUND_Y-46,sc.keeper?.glowColor??0xffb24a,2.6,8.5).setAlpha(.5);
-    this.plate(r.keeper,GROUND_Y-192,r.talk.keeper);
+    this.plates={keeper:this.plate(r.keeper,GROUND_Y-192,r.talk.keeper)};
     this.mark=s.add.text(r.keeper,GROUND_Y-226,"！",{fontFamily:FLOAT_FONT,fontSize:"34px",fontStyle:"bold",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(9.2).setVisible(!q.talk);
     this.props=r.props.map(p=>{
       const im=this.pic("quest-"+p.id,p.x,p.base,p.h,7.4)||s.add.image(p.x,p.base,"dress-glow").setOrigin(.5,1).setDepth(7.4).setDisplaySize(90,p.h);
       const isFb=!s.textures.exists("quest-"+p.id);
       if(isFb&&p.fallbackTint!==undefined)im.setTint(p.fallbackTint);
       const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,p.glowColor??0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.plateOffset||16),p.name),angle:0};
+      this.plates[p.id]=o.plate;
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
       im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im);
       /* 道具上的字（符文、門牌…）：u 由左到右、v 由下到上，都是佔圖片寬高的比例；圖沒載到就不寫 */
@@ -727,12 +728,12 @@ class QuestRoom{
     const gap=p=>Math.abs(p.x-h.x),ok=p=>gap(p)<=(p.wide||78)&&(!p.base||p.base>GROUND_Y||h.body.bottom<=p.base+14);
     return this.points().filter(ok).sort((a,b)=>gap(a)-gap(b))[0]||null;
   }
-  label(p){
-    const t=this.data.talk;
-    if(p.id==="exit")return t.exit||"返回長廊";
-    if(p.id==="keeper")return t.keeperUse||("和"+t.keeper+"說話");
-    if(p.id==="statue")return this.q.pass?(t.bossFight||("迎戰"+t.boss)):(t.bossUse||("和"+t.statue+"說話"));
-    const o=this.props.find(x=>x.id===p.id);return (this.q.found.includes(p.id)?"再看一次「":"檢查「")+o.name+"」";
+  /* 還有新事情可做的才用醒目的符號：沒說過話的人、沒看過的東西、線索齊了的守衛 */
+  fresh(p){
+    if(p.id==="exit")return false;
+    if(p.id==="keeper")return !this.q.talk;
+    if(p.id==="statue")return !questLeft(this.data);
+    return !this.q.found.includes(p.id);
   }
   use(p){
     const q=this.q,t=this.data.talk;
@@ -893,7 +894,7 @@ class QuestRoom{
     if(p.litGlow){p.im.clearTint();p.lit=true;p.glow.setTint(p.litGlow.color).setScale(p.litGlow.scale).setPosition(p.x,p.base-p.h*(p.litGlow.yRatio||.74))}
   }
   tip(){
-    const q=this.q,r=this.data,t=r.talk,n=questLeft(r),talk=isDesktop()?"按 "+KeyInput.first("door"):"點按鈕";
+    const q=this.q,r=this.data,t=r.talk,n=questLeft(r),talk=useHint();
     if(this.phase!=="explore")return;
     showTip($("tutorialMsg"),!q.talk&&n===r.props.length?t.tipStart(talk):n?t.tipLeft(n,talk):
       q.pass?t.tipPass:t.tipAsk,true);
@@ -1124,7 +1125,13 @@ class QuestRoom{
     const s=this.s,r=this.data,b=this.boss,calm=s.fxReduced;
     if(this.keeper){this.keeper.setFlipX(s.hero.x>r.keeper);const k=this.keeper.getData("baseScale");this.keeper.setScale(k,k*(1+.008*Math.sin(time/520)))}
     this.keeperGlow.setAlpha(.42+.1*Math.sin(time/170));
-    this.mark.setY(GROUND_Y-226+Math.sin(time/220)*5);
+    /* 角色頭上出現符號時，那樣東西的名字往上讓開，不被符號蓋住；站在說話對象旁邊時只留角色頭上那一個 */
+    const at=s.heroMark?.kind?s.nearDoor?.id:null;
+    for(const id in this.plates){
+      const t=this.plates[id],y0=t.getData("y0")??t.y;if(t.getData("y0")===undefined)t.setData("y0",y0);
+      const want=id===at?Math.min(y0,s.hero.body.bottom-226):y0;t.y+=(want-t.y)*Math.min(1,dt/90);
+    }
+    this.mark.setVisible(!this.q.talk&&at!=="keeper"&&!QuestUi.open).setY(GROUND_Y-226+(calm?0:Math.sin(time/220)*5));
     for(const p of this.props){
       const seen=this.q.found.includes(p.id);
       if(!seen)p.glow.setAlpha(.3+.18*Math.sin(time/320+p.x));

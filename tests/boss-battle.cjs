@@ -692,12 +692,14 @@ for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
     await start(page, 'appraiser', '男版');
     for (const x of [1200, 3150]) {
       await page.evaluate(x => T.stand(x), x);
-      await page.waitForFunction(x => battleScene.nearDoor?.x === x && !$('doorEntry').hidden &&
+      await page.waitForFunction(x => battleScene.nearDoor?.x === x && battleScene.heroMark.im.visible &&
         Math.abs(battleScene.cameras.main.midPoint.x - x) < 200, x);
       await page.waitForTimeout(700);
       const hits = await page.evaluate(() => {
         const s = battleScene, cam = s.cameras.main, c = s.game.canvas.getBoundingClientRect();
-        const b = $('doorEntry').getBoundingClientRect(), kx = c.width / s.scale.width, ky = c.height / s.scale.height;
+        const kx = c.width / s.scale.width, ky = c.height / s.scale.height, m = s.heroMark.im.getBounds();
+        const b = { left: c.left + (m.x - cam.worldView.x) * kx, right: c.left + (m.right - cam.worldView.x) * kx,
+          top: c.top + (m.y - cam.worldView.y) * ky, bottom: c.top + (m.bottom - cam.worldView.y) * ky };
         return s.children.list.filter(o => o.type === 'Text' && o.visible && o.text && Math.abs(o.x - s.nearDoor.x) < 160)
           .map(o => { const r = o.getBounds(); return { text: o.text, left: c.left + (r.x - cam.worldView.x) * kx,
             top: c.top + (r.y - cam.worldView.y) * ky, right: c.left + (r.right - cam.worldView.x) * kx,
@@ -1063,13 +1065,13 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
     battleScene.tutMsg();
     return $('tutorialMsg').textContent;
   }, setup);
-  assert.match(await tip('none'), /沿長廊往右探索.*進房間答題/);
+  assert.match(await tip('none'), /沿長廊往右探索.*「！」.*進房間闖關/);
   const open5 = await tip('open');
   assert.match(open5, /Boss 門口/);
-  assert.doesNotMatch(open5, /沿長廊|進房間答題/);
+  assert.doesNotMatch(open5, /沿長廊|進房間闖關/);
   const sealed = await tip('sealed');
   assert.match(sealed, /封印完成/);
-  assert.doesNotMatch(sealed, /沿長廊|進房間答題/);
+  assert.doesNotMatch(sealed, /沿長廊|進房間闖關/);
   assert.deepEqual(errors, []);
 });
 
