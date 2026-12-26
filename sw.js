@@ -4,7 +4,9 @@ const CACHE_PREFIX = "yuexia-v";
 const CACHE_VERSION = CACHE_PREFIX + "81";
 const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
-   職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。 */
+   職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
+   場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進長廊就看得到的圖放 PRECACHE；
+   各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。 */
 const PRECACHE = [
   "index.html?v=81",
   "style.css?v=81",
@@ -21,6 +23,7 @@ const PRECACHE = [
   "boss.js?v=81",
   "quest.js?v=81",
   "jobs.js?v=81",
+  "proof.js?v=81",
   "world.js?v=81",
   "foes.js?v=81",
   "music.js?v=81",
@@ -75,6 +78,22 @@ const PRECACHE = [
   "assets/hd81/foe-grimoire-s.webp",
   "assets/hd81/foe-imp-s.webp",
   "assets/hd81/foe-skeleton-s.webp",
+  /* 第一關分類題的手機圖示：很小、人人第一關就用到 */
+  "assets/hd82/phone-alarm.svg",
+  "assets/hd82/phone-torch.svg",
+  "assets/hd82/phone-camera.svg",
+  "assets/hd82/phone-calc.svg",
+  "assets/hd82/phone-photos.svg",
+  "assets/hd82/phone-saved.svg",
+  "assets/hd82/phone-stopwatch.svg",
+  "assets/hd82/phone-message.svg",
+  "assets/hd82/phone-live.svg",
+  "assets/hd82/phone-bus.svg",
+  "assets/hd82/phone-notice.svg",
+  "assets/hd82/phone-send.svg",
+  "assets/hd82/phone-stream.svg",
+  "assets/hd82/phone-rain.svg",
+  /* 場景包的首屏檔案（scene.js?v=…、intro.js?v=… 等）加在這裡 */
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -470,6 +489,12 @@ const OFFLINE_ASSETS = [
   "assets/sprites2/fx-light-pillar.png",
   "assets/sprites2/fx-particle.png",
   "assets/sprites2/fx-smoke.png",
+  /* 最終 Boss 的祭壇、寶石、盾紋與石台：進戰場才抓 */
+  "assets/hd82/seal-altar.webp",
+  "assets/hd82/seal-gem.webp",
+  "assets/hd82/shield-rune.webp",
+  "assets/hd82/ledge-stone.webp",
+  /* 場景包各關的背景、道具與開場大圖加在這裡 */
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */

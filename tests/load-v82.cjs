@@ -11,7 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
 const LIMIT = 6e6;
-const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const MIME = { '.svg': 'image/svg+xml', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 /* 照 GitHub Pages 的樣子送：文字檔壓縮、快取 10 分鐘、帶 ETag。log 記實際送出的位元組 */
 async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing = () => false } = {}) {
@@ -59,7 +59,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
   assert.deepEqual(all.filter(f => !fs.existsSync(path.join(ROOT, f))), []);
   assert.deepEqual(all.filter((f, i) => all.indexOf(f) !== i), []);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const linked = [...html.matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|png|webp|webmanifest))(?:\?v=\d+)?"/g)].map(m => m[1]);
+  const linked = [...html.matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|png|webp|svg|webmanifest))(?:\?v=\d+)?"/g)].map(m => m[1]);
   assert.ok(linked.length > 10);
   assert.deepEqual(linked.filter(f => !PRECACHE.includes(f)), []);
   const srv = await serve(t), page = await open(t, srv.base);
@@ -68,6 +68,9 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     for (const g of GEAR) { out.push(gearIcon(g)); if (g.slot === 'weapon') for (const s of ['hero-' + g.job + '-m', 'hero-' + g.job + '-f']) out.push(weaponFile(g.id, s)); }
     for (const a of Object.values(FOE_ART)) { out.push(FOE_DIR + a.file); if (a.s) out.push(FOE_DIR + a.s.file); }
     for (const id of [...Object.keys(QUEST_ROOMS), 'rest']) out.push(...Object.values(questTexMap(id)));
+    /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
+    for (const r of Object.values(QUEST_ROOMS)) for (const q of [r.quiz].flat()) for (const it of q.items || []) if (it.img) out.push(it.img);
+    out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
     for (const n of Object.keys(MUSIC_TRACKS)) out.push(musicPath(n));
@@ -107,6 +110,9 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   const got = srv.asked(mark);
   assert.deepEqual(first.filter(f => !got.includes(f)), []);
   assert.deepEqual(got.filter(f => others.includes(f)), [], '其他關不抓');
+  /* 裝備小圖閒置時一次收好：裝備頁、結算、掉寶離線也不缺圖 */
+  const icons = await page.evaluate(() => GEAR.map(gearIcon)), have = new Set(await cached(page));
+  assert.deepEqual(icons.filter(f => !have.has(f)), []);
 
   /* 換裝：沒穿過的武器現抓，抓到之前不會變空手 */
   const lazy = await page.evaluate(async () => {
@@ -135,7 +141,8 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest'); await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), Object.keys(questTexMap('pro-02')).filter(k => !battleScene.textures.exists(k)), battleScene.boss.texture.key]), ['', [], 'foe-imp']);
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
-  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), BOSS_ART.names.filter(n => !battleScene.textures.exists('boss-' + n + '-v50'))]), ['', []]);
+  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), BOSS_ART.names.filter(n => !battleScene.textures.exists('boss-' + n + '-v50')),
+    ['boss-shield-rune', 'boss-seal-altar', 'boss-seal-gem', 'boss-ledge-stone'].filter(k => !battleScene.textures.exists(k))]), ['', [], []]);
 });
 
 test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完成後離線哪裡都進得去', { timeout: 300000 }, async t => {

@@ -399,7 +399,7 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       trials.push([through,Math.round(h.x),h.y]);
     }
     const doors = [];
-    delete QUEST_ROOMS['pro-02']; /* 這裡只看職技不會衝進門，用教材頁當普通房 */
+    delete QUEST_ROOMS['pro-02']; /* 這裡只看職技不會衝進門；關卡沒資料時按上只開「重新載入／回長廊」 */
     for (const id of ['pro-02','boss']) {
       const door = s.doorSprites.find(d => d.id === id);
       place(door.x-150);
@@ -408,8 +408,8 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       s.tryEnterDoor();
       doors.push([s.nearDoor?.id,roomUnlock(id).open,canResumeExplore(),hasSeal(),tutorialMsg.textContent.includes('🔒')]);
       if(id==='pro-02'){
-        if(currentRoom?.id!==id||$('view-room').classList.contains('hidden'))throw Error('普通房未開啟');
-        closeTools();frame();
+        if($('roomPanel').classList.contains('hidden')||roomPanelId!==id)throw Error('房間面板未開啟');
+        roomBack();frame();
       }
     }
     return [trials,doors];

@@ -44,9 +44,10 @@ const toPass = async page => { await lookAll(page); await ask(page); await answe
 test('v72 圖檔都在，進場不缺圖；離線清單列了全部城門圖', { timeout: 60000 }, async t => {
   const page = await open(t);
   assert.deepEqual(page.missing.filter(p => p.includes('hd72')), []);
-  const files = await page.evaluate(() => [...Object.values(questTexMap('pro-01')), ...['face-keeper', 'face-statue', ...QUEST_ROOMS['pro-01'].quiz[0].items.map(i => 'item-' + i.id)].map(f => questImg('pro-01', f))]);
+  const files = await page.evaluate(() => [...Object.values(questTexMap('pro-01')), ...['face-keeper', 'face-statue'].map(f => questImg('pro-01', f)), ...QUEST_ROOMS['pro-01'].quiz[0].items.map(i => i.img)]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const f of files) { assert.ok(fs.existsSync(path.join(ROOT, f)), f); assert.ok(sw.includes(f), '離線清單 ' + f); }
+  for (const f of files) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+  for (const f of files) assert.ok(sw.includes(f), '離線清單 ' + f);
 });
 
 test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一定要打贏→點亮、裝備、碎片、經驗只給一次', { timeout: 90000 }, async t => {
@@ -68,7 +69,10 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, quest: questState('pro-01'), gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
   assert.deepEqual([got.lit, got.quest.pass, got.quest.lose], [['pro-01'], false, 0]); assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
-  assert.match(got.text, /本機/); assert.match(got.text, /伺服器/); assert.equal((got.text.match(/經驗/g) || []).length, 1);
+  /* 第一拍只給戰利品；第二拍一句話＋生活例子，完整對照表收進線索頁 */
+  assert.equal((got.text.match(/經驗/g) || []).length, 1);
+  await primary(page); assert.match(await page.textContent('.q-core'), /手機[\s\S]*連線/);
+  assert.match(await page.evaluate(() => questNotesHtml()), /本機[\s\S]*伺服器/);
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
   /* 重玩：打贏只給裝備與經驗，不會再點亮一次或再拿碎片 */
   await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可選再挑戰或看教材');
@@ -171,6 +175,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await answer(page, false); await check('答錯'); await primary(page); await answer(page, true); await fight(page);
   assert.deepEqual(await page.evaluate(() => { const b = $('questBar').getBoundingClientRect(); return [...document.querySelectorAll('#domHud, .hud-ico')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.id || e.textContent); }), [], '守衛血條不壓到角色狀態與按鈕');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await check('結算');
+  await primary(page); await check('結算第二拍');
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });
 

@@ -218,14 +218,19 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
   assert.deepEqual(csvRoundtrip.q3, {});
 });
 
-test('v73 沒有資料的關卡退回舊教材頁；版本檢查不符也退回教材頁；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
+test('v73 沒有資料或版本檢查不符的關卡：學生只能重新載入或回長廊；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
   const page = await open(t);
+  const failed = async what => {
+    assert.equal(await page.locator('#roomPanel').isVisible(), true, what);
+    assert.equal(await page.textContent('#roomQuest'), '重新載入', what);
+    assert.equal(await page.locator('#view-room').isVisible(), false, what + '：不退回教材頁');
+  };
   await page.evaluate(() => { delete QUEST_ROOMS['pro-04']; openRoom('pro-04'); });
-  assert.equal(await page.locator('#view-room').isVisible(), true, 'pro-04 沒資料退回教材頁');
+  await failed('pro-04 沒資料');
   assert.equal(await page.evaluate(() => battleScene?.quest || null), null);
-  await page.evaluate(() => { closeTools(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
-  assert.equal(await page.locator('#view-room').isVisible(), true, 'CSS 版本不符退回教材頁');
-  await page.evaluate(() => { closeTools(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
+  await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
+  await failed('CSS 版本不符');
+  await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
   await inQuest(page);
   assert.ok(await page.evaluate(() => battleScene.textures.exists('quest-keeper')));
   await page.evaluate(() => leaveQuest());
