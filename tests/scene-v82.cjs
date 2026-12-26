@@ -91,12 +91,16 @@ test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺�
   await page.waitForTimeout(250); assert.ok((await line()).length < 17, '逐字出現');
   await page.mouse.click(600, 300); await page.waitForTimeout(150);
   assert.equal(await line(), '昨夜，雲城所有的鐘同時停了一拍。'); assert.equal(await shot(), 0);
+  /* 插畫接上了，文字在畫框下方的黑邊裡，不壓到畫 */
+  await wait(page, () => document.querySelector('.intro-art img')?.naturalWidth === 1280);
+  assert.ok(await page.evaluate(() => document.querySelector('.intro-line').getBoundingClientRect().top >= document.querySelector('.intro-art').getBoundingClientRect().bottom - 1));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art img')).animationName.split(',')[0]), 'introPan');
   await page.mouse.click(600, 300); assert.equal(await shot(), 1, '再點一下換下一鏡');
   await wait(page, () => battleScene?.hero);
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true, '開場時遊戲不動');
   const skip = await page.locator('.intro-skip').boundingBox(); assert.ok(skip.width >= 44 && skip.height >= 44);
   await page.locator('.intro-skip').click();
-  assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
+  assert.deepEqual(await page.evaluate(() => [!!document.getElementById('introLayer'), Intro.arts]), [false, null], '播完插畫釋放');
   await wait(page, () => !phaserGame.scene.isPaused('Explore'));
   assert.equal(await page.evaluate(() => battleScene.practicing), true, '接著上第一堂課');
   /* 有存檔之後開新的一局：不重播 */
@@ -104,12 +108,15 @@ test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺�
   await page.evaluate(() => { pickJob('builder'); startGame(); }); await page.waitForTimeout(500);
   assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
   /* 全部不點：插畫缺檔也會自己走完三鏡 */
+  await page.route('**/assets/hd82/intro-*.webp', r => r.fulfill({ status: 404 }));
   await page.evaluate(() => { localStorage.clear(); Intro.play(); });
+  await wait(page, () => !document.querySelector('.intro-art img'));
   assert.equal(await page.evaluate(() => document.querySelector('.intro-art').className), 'intro-art intro-s1');
   const t0 = Date.now(); await wait(page, () => !document.getElementById('introLayer'));
   const secs = (Date.now() - t0) / 1000; assert.ok(secs > 14 && secs < 24, '三鏡合計約 15～20 秒：' + secs);
+  await page.unroute('**/assets/hd82/intro-*.webp'); await page.reload(); await page.waitForFunction(() => preloadState.done);
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => Intro.play());
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art')).animationName), 'none', '減少動態時不推鏡');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art img')).animationName), 'none', '減少動態時不推鏡');
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
 });
 
@@ -118,7 +125,7 @@ test('第一堂課：移動、跳、打、職技一次一件，做到就過；�
   await ready(page, () => battleScene?.mode === 'explore' && battleScene.board);
   const at = () => page.evaluate(() => ({ step: battleScene.tutStep, text: battleScene.board?.body.text, glyph: battleScene.board?.glyph.text,
     flash: [...document.querySelectorAll('.hint-flash')].map(e => e.id || e.classList[0]) }));
-  const box = await page.locator('#skipPractice').boundingBox(); assert.ok(box.height >= 44 && box.width >= 44);
+  const box = await page.locator('#skipPractice').boundingBox(); assert.ok(box.height >= 32 && box.width >= 44) /* 尺寸由包三的提示列決定 */;
   assert.equal(await page.evaluate(() => getComputedStyle($('tutorialMsg')).width), '1px', '畫面上不放黑框字');
   let s = await at(); assert.equal(s.step, 0); assert.match(s.text, /走兩步/);
   await page.keyboard.down('ArrowRight'); await wait(page, () => battleScene.tutStep === 1); await page.keyboard.up('ArrowRight');

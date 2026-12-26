@@ -3,7 +3,7 @@
 const INTRO_SHOTS=["昨夜，雲城所有的鐘同時停了一拍。","今天早晨，一封沒有文字的回信送到了你手上。","城門外，有人還在等你的回答。"];
 const INTRO_HOLD=4600,INTRO_TYPE=80; /* 三鏡頭合計約 18 秒 */
 const Intro={
-  el:null,shot:0,typed:0,timer:0,
+  el:null,arts:null,shot:0,typed:0,timer:0,
   /* 只在全新的一局播：這台裝置上沒有自動存檔、也沒有任何紀錄格 */
   due(){return !S.started&&!S.tutorialDone&&!readAuto()&&!readSlots().some(Boolean)},
   play(){
@@ -15,6 +15,8 @@ const Intro={
     el.querySelector(".intro-skip").addEventListener("click",()=>this.skip()); /* 鍵盤、輔助工具按下 */
     for(const t of ["pointerdown","touchstart","mousedown","click"])el.addEventListener(t,e=>e.stopPropagation());
     document.body.appendChild(el);
+    /* 插畫只在播開場時載入，播完連同元素一起丟掉；缺檔就把那一格清掉，留漸層底照常走完 */
+    const arts=this.arts=INTRO_SHOTS.map((_,i)=>{const img=new Image();img.alt="";img.onerror=()=>{img.remove();arts[i]=null};img.src="assets/hd82/intro-"+(i+1)+".webp";return img});
     addEventListener("keydown",this.key,true);
     this.show(0);
   },
@@ -26,10 +28,9 @@ const Intro={
   },
   show(i){
     clearTimeout(this.timer);this.shot=i;this.typed=0;
-    const art=this.el.querySelector(".intro-art"),img=new Image();
+    const art=this.el.querySelector(".intro-art");
     art.className="intro-art intro-s"+(i+1);art.textContent="";
-    img.alt="";img.onerror=()=>img.remove(); /* 插畫缺檔：留漸層底，照常走完 */
-    img.src="assets/hd82/intro-"+(i+1)+".webp";art.appendChild(img);
+    if(this.arts[i])art.appendChild(this.arts[i]);
     this.type();
   },
   type(){
@@ -46,7 +47,7 @@ const Intro={
   skip(){
     if(!this.el)return;
     clearTimeout(this.timer);removeEventListener("keydown",this.key,true);
-    this.el.remove();this.el=null;
+    this.el.remove();this.el=this.arts=null;
     resumeExplore();
   }
 };
