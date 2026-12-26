@@ -43,7 +43,7 @@ const ZONES={
         {type:"bridge",id:"deck",from:480,to:780,flag:"bridge"},
         {type:"lever",id:"lever",x:858,flag:"bridge"},
         {type:"door",id:"toCourt",x:1076,to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"城門前庭"}]},
-    court:{name:"中央前庭",width:1900,bg:"z-bg-court",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
+    court:{name:"中央前庭",width:1900,bg:"z-bg-court",ledge:"stone",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       goal:(w,room)=>room.gateOpen?"城門打開了！":"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）",
       intro:(w,room)=>room.gateOpen?"城門打開了！後面的廣場還沒開。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
       keeperTalk:(w,room)=>room.gateOpen?["城門打開了！後面的廣場還在清理，晚一點再來。"]
@@ -72,7 +72,8 @@ const Zones={
   /* 從長廊進來：回到上次離開的房間 */
   start(){const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here);this.enter(known?w.here:ZONES.start,known?w.safe:"")},
   enter(key,at,keep){activeQuestId=ZONES.stage;QuestUi.close();resetBattleInput();phaserGame.scene.start("Explore",this.data(key,at,keep))},
-  textures(key){const bg=ZONES.rooms[key].bg;return Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg)},
+  textures(key){const {bg,ledge}=ZONES.rooms[key],list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
+    return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list},
   release(scene){for(const k in ZONE_TEX)scene.dropTexture(k)}
 };
 

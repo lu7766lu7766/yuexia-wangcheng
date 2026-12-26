@@ -15,6 +15,41 @@ function zoneCut(a,b,r){
 const zoneStuck=(room,text)=>{if(room.puzzleOpen)return false;room.say0(text);return true};
 const ZONE_FACE={wall:["z-mirror-wall"],upleft:["z-mirror-up"],upright:["z-mirror-window"],right:["z-mirror-right"],left:["z-mirror-right",true]};
 
+/* 水管、水面、窗框的材質直接從這間房的背景圖裁（背景裡本來就畫著銅管、水和尖拱窗），色調才不會像貼上去的向量圖。
+   畫成兩倍解析的小畫布，同一個鍵只畫一次 */
+function zoneArt(room,key,w,h,paint){
+  const s=room.s;
+  if(!s.textures.exists(key)){
+    const c=document.createElement("canvas");c.width=w*2;c.height=h*2;
+    const ctx=c.getContext("2d");ctx.scale(2,2);
+    const bg=s.textures.exists(room.data.bg)?s.textures.get(room.data.bg).getSourceImage():null;
+    const fade=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);for(const [at,color] of stops)g.addColorStop(at,color);return g};
+    paint(ctx,bg,fade);s.textures.addCanvas(key,c);
+  }
+  return key;
+}
+/* 尖拱路徑：x,y,w,h 是外框，rise 是拱高 */
+function zoneArch(ctx,x,y,w,h,rise){
+  ctx.beginPath();ctx.moveTo(x,y+h);ctx.lineTo(x,y+rise);ctx.quadraticCurveTo(x,y+rise*.3,x+w/2,y);
+  ctx.quadraticCurveTo(x+w,y+rise*.3,x+w,y+rise);ctx.lineTo(x+w,y+h);ctx.closePath();
+}
+/* 一扇窗：外圈石框照背景裡的窗子裁，裡面換成這裡要看的夜景 */
+function zoneWindow(room,key,w,h,src,pane,view){
+  return zoneArt(room,key,w,h,(ctx,bg,fade)=>{
+    ctx.save();zoneArch(ctx,0,0,w,h,w*.62);ctx.clip();
+    if(bg)ctx.drawImage(bg,...src,0,0,w,h);else{ctx.fillStyle="#2b2f45";ctx.fillRect(0,0,w,h)}
+    ctx.fillStyle="rgba(150,170,220,.12)";ctx.fillRect(0,0,w,h);ctx.restore();
+    const [px,py,pw,ph]=pane;
+    ctx.save();zoneArch(ctx,px,py,pw,ph,pw*.66);ctx.clip();
+    ctx.fillStyle=fade(0,py,0,py+ph,[[0,"#070c22"],[.6,"#141f47"],[1,"#2a3563"]]);ctx.fillRect(px,py,pw,ph);
+    for(let i=0;i<26;i++){ctx.fillStyle="rgba(225,235,255,"+(.25+(i%4)*.18)+")";ctx.fillRect(px+(i*37%pw),py+(i*53%(ph*.62)),1,1)}
+    view(ctx,fade,px,py,pw,ph);ctx.restore();
+    zoneArch(ctx,px,py,pw,ph,pw*.66);ctx.lineWidth=5;ctx.strokeStyle="rgba(8,8,18,.75)";ctx.stroke(); /* 窗洞的深度 */
+    zoneArch(ctx,px-2.5,py-2.5,pw+5,ph+3,pw*.68);ctx.lineWidth=1.2;ctx.strokeStyle="rgba(255,226,160,.55)";ctx.stroke();
+    zoneArch(ctx,0,0,w,h,w*.62);ctx.lineWidth=3;ctx.strokeStyle="rgba(6,6,14,.8)";ctx.stroke();
+  });
+}
+
 Object.assign(ZONE_PARTS,{
   /* 守門人的提燈：卡住時按上，隨時問得到提示 */
   lamp(room,d){
@@ -121,17 +156,22 @@ Object.assign(ZONE_PARTS,{
   },
   /* 塔外的窗口：光射出去，遠方哨塔亮起、把光送回來，石門才開 */
   window(room,d){
-    const s=room.s,g=s.add.graphics().setDepth(2.4),x=d.x,y=d.y;
-    const draw=lit=>{
-      g.clear();
-      g.fillStyle(0x0a1230,1).fillRoundedRect(x-44,y-56,88,112,{tl:44,tr:44,bl:4,br:4});
-      g.fillStyle(0xdfeaff,.8).fillCircle(x-20,y-26,7);
-      g.fillStyle(0x2a3358,1).fillRect(x+6,y-14,22,66).fillTriangle(x+2,y-14,x+32,y-14,x+17,y-34).fillRect(x-40,y+34,80,18);
-      g.fillStyle(lit?0xffe27a:0x141b38,1).fillRect(x+12,y-4,10,13).fillRect(x+12,y+18,10,13);
-      if(lit)g.fillStyle(0xffe27a,.25).fillCircle(x+17,y+2,28);
-      g.lineStyle(6,0xc9a227,1).strokeRoundedRect(x-44,y-56,88,112,{tl:44,tr:44,bl:4,br:4});
-    };
-    draw(false);room.plate(x,y-74,"望塔窗口");
+    const s=room.s,x=d.x,y=d.y;
+    const art=lit=>zoneWindow(room,"z-cv-watch-"+(lit?1:0),96,128,[186,224,136,200],[13,11,70,109],(ctx,fade,px,py,pw,ph)=>{
+      const moon=ctx.createRadialGradient(px+17,py+28,1,px+17,py+28,15);
+      moon.addColorStop(0,"#f4f8ff");moon.addColorStop(.45,"#cfe0ff");moon.addColorStop(1,"rgba(160,190,255,0)");
+      ctx.fillStyle=moon;ctx.fillRect(px,py+10,36,36);
+      ctx.fillStyle="#0b1130";ctx.fillRect(px,py+ph-18,pw,18); /* 遠處城牆 */
+      for(let i=0;i<pw;i+=12)ctx.fillRect(px+i,py+ph-23,7,6);
+      ctx.fillStyle=fade(px+40,0,px+62,0,[[0,"#2b3560"],[1,"#10172f"]]);ctx.fillRect(px+40,py+42,21,ph-46);
+      ctx.beginPath();ctx.moveTo(px+36,py+43);ctx.lineTo(px+50.5,py+20);ctx.lineTo(px+65,py+43);ctx.fill();
+      for(const wy of [52,72]){
+        if(lit){const g=ctx.createRadialGradient(px+50,py+wy+5,1,px+50,py+wy+5,17);g.addColorStop(0,"rgba(255,214,110,.85)");g.addColorStop(1,"rgba(255,190,70,0)");ctx.fillStyle=g;ctx.fillRect(px+30,py+wy-14,40,38)}
+        ctx.fillStyle=lit?"#ffe6a0":"#060a1c";ctx.fillRect(px+46.5,py+wy,8,11)}
+    });
+    const im=s.add.image(x,y,art(false)).setScale(.5).setDepth(2.4);
+    const draw=lit=>im.setTexture(art(lit));
+    room.plate(x,y-78,"望塔窗口");
     let sent=false;
     return {eye:()=>({x,y}),glowAt:[x,y],
       solved:(flag,now)=>{if(now&&flag===room.data.solve){sent=true;draw(true)}},
@@ -171,7 +211,7 @@ const zoneGuarded=flag=>({ready:room=>room.done(flag),readyMsg:"怪物守著門�
 
 Object.assign(ZONES.rooms,{
   /* ---------- 城樓一：一面鏡子 ---------- */
-  tower1:{name:"城樓・鏡廳",node:"tower",width:1170,bg:"z-bg-tower",gaps:[],platforms:[{x1:760,x2:870,top:200}],solve:"tower1",show:"m1",
+  tower1:{name:"城樓・鏡廳",node:"tower",width:1170,bg:"z-bg-tower",ledge:"stone",gaps:[],platforms:[{x1:760,x2:870,top:200}],solve:"tower1",show:"m1",
     goal:"目標：讓月光照到石門旁的光石",doneGoal:"目標：走進下一間",
     intro:"月光從高窗照進來。敲一下鏡子，光就會轉方向。",doneText:"光石亮了，石門升起來了！",
     keeperTalk:["做得好。上面那一間，有兩面鏡子。"],
@@ -188,7 +228,7 @@ Object.assign(ZONES.rooms,{
       {type:"chest",id:"tower-sky",x:815,base:200},
       zoneNext(1095,"tower2","tower1")]},
   /* ---------- 城樓二：兩面鏡子，先清路再調光 ---------- */
-  tower2:{name:"城樓・雙鏡間",node:"tower",width:1170,bg:"z-bg-tower",gaps:[],platforms:[{x1:575,x2:795,top:345}],solve:"tower2",show:"m1",
+  tower2:{name:"城樓・雙鏡間",node:"tower",width:1170,bg:"z-bg-tower",ledge:"stone",gaps:[],platforms:[{x1:575,x2:795,top:345}],solve:"tower2",show:"m1",
     goal:"目標：把月光接到右邊的光石",doneGoal:"目標：走進下一間",
     intro:"兩面鏡子一低一高，中間還吊著一塊破木板。",doneText:"光石亮了，石門升起來了！",
     keeperTalk:["光會被木板擋住。路通了，再調鏡子。"],
@@ -209,7 +249,7 @@ Object.assign(ZONES.rooms,{
       {type:"stone",id:"stone",x:985,flag:"tower2"},
       zoneNext(1110,"tower3","tower2",zoneGuarded("tower2-fight"))]},
   /* ---------- 城樓三：鏡子放在升降台上，有先後順序 ---------- */
-  tower3:{name:"城樓・望塔",node:"tower",width:1170,bg:"z-bg-tower",gaps:[],platforms:[],solve:"tower3",show:"m1",
+  tower3:{name:"城樓・望塔",node:"tower",width:1170,bg:"z-bg-tower",ledge:"stone",gaps:[],platforms:[],solve:"tower3",show:"m1",
     goal:"目標：讓月光從望塔窗口射出去",
     doneGoal:(w)=>w.keys.includes("moon")?"目標：走捷徑回前庭":"目標：拿走月亮鑰匙",
     intro:"升降台上的鏡子背對著你。下面這面鏡子，能把月光送到兩個地方。",doneText:"遠方哨塔亮了，光沿著原路傳回來，石門開了！",
@@ -236,15 +276,25 @@ Object.assign(ZONES.rooms,{
    排水＝露出底部通道、鐵閘升起；注水＝鐵閘關上、木箱浮到上層。
    地板一直是實心的：水只是蓋在上面的一層，深度到膝蓋，不用缺口做。 */
 const ZONE_WATER={drop:{main:0x1f6f8f,pipe:0x3f8fd8,icon:"drop"},sun:{main:0x8a6a1e,pipe:0xd9a43a,icon:"sun"}};
+const ZONE_STONE=0x8b92b4; /* 小石台壓暗一點，不要比背景亮太多 */
 const ZONE_CRATE=72,ZONE_FLOAT=405; /* 木箱邊長；滿水時的水面高度 */
 
 Object.assign(ZONE_PARTS,{
   /* 水池：full 滿／false 空。水面慢慢升降；dryAfter＝拿到那把鑰匙後水全部退掉 */
   pool(room,d){
-    const s=room.s,c=ZONE_WATER[d.color||"drop"],empty=GROUND_Y+14,front=s.add.graphics().setDepth(10.5),back=s.add.graphics().setDepth(2.6);
-    for(const x of [d.x1-12,d.x2-2])stoneSlab(s,x,GROUND_Y-16,14,16).setDepth(6); /* 池邊石沿 */
+    const s=room.s,color=d.color||"drop",c=ZONE_WATER[color],empty=GROUND_Y+14,front=s.add.graphics().setDepth(10.52),back=s.add.graphics().setDepth(2.6);
+    for(const x of [d.x1-12,d.x2-2])stoneSlab(s,x,GROUND_Y-16,14,16).setDepth(6).setTint(ZONE_STONE); /* 池邊石沿 */
     back.fillStyle(0x05070f,.55).fillRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
-    back.lineStyle(2,c.pipe,.7).strokeRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
+    back.lineStyle(2,c.pipe,.45).strokeRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
+    const w=d.x2-d.x1,deep=GROUND_Y+8-ZONE_FLOAT,hex="#"+c.main.toString(16).padStart(6,"0");
+    const water=s.add.tileSprite(d.x1,ZONE_FLOAT,w,deep,zoneArt(room,"z-cv-water-"+color,256,deep,(ctx,bg,fade)=>{
+      if(bg)ctx.drawImage(bg,0,664,620,170,0,0,256,deep);else{ctx.fillStyle=hex;ctx.fillRect(0,0,256,deep)}
+      ctx.globalCompositeOperation="color";ctx.fillStyle=hex;ctx.fillRect(0,0,256,deep);
+      ctx.globalCompositeOperation="screen";ctx.fillStyle=fade(0,0,0,deep,[[0,hex],[.5,"rgba(0,0,0,0)"]]);ctx.globalAlpha=.55;ctx.fillRect(0,0,256,deep);
+      ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+      ctx.fillStyle=fade(0,0,0,deep,[[0,"rgba(0,0,0,0)"],[1,"rgba(2,6,14,.72)"]]);ctx.fillRect(0,0,256,deep);
+      for(let i=0;i<44;i++){const y=3+(i*29%(deep-16)),x=i*67%240,len=6+i*11%18;ctx.fillStyle="rgba(220,240,255,"+(.34-y/deep*.26)+")";ctx.fillRect(x,y,len,1)}
+    })).setOrigin(0,0).setTileScale(.5,.5).setAlpha(.86).setDepth(10.5);
     const t={full:!!d.full,level:d.full?ZONE_FLOAT:empty,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?ZONE_FLOAT:empty;else playSfx("dash")},
       reset:()=>{if(room.puzzleOpen)t.set(!!d.full)},
@@ -252,21 +302,59 @@ Object.assign(ZONE_PARTS,{
       update:(time,dt)=>{
         if(d.dryAfter&&t.full&&zoneWorld().keys.includes(d.dryAfter))t.set(false);
         const want=t.full?ZONE_FLOAT:empty,step=dt*.09;t.level+=Phaser.Math.Clamp(want-t.level,-step,step);
-        front.clear();if(t.level>GROUND_Y+4)return;
-        front.fillStyle(c.main,.46).fillRect(d.x1,t.level,d.x2-d.x1,GROUND_Y+8-t.level);
-        front.lineStyle(3,0xbfeaff,.85).beginPath();
-        for(let x=d.x1;x<=d.x2;x+=12){const y=t.level+Math.sin(x/21+time/260)*2.2;if(x===d.x1)front.moveTo(x,y);else front.lineTo(x,y)}
-        front.strokePath();
+        front.clear();const on=t.level<=GROUND_Y+4;water.setVisible(on);if(!on)return;
+        water.y=t.level;const h=Math.max(1,GROUND_Y+8-t.level);if(Math.abs(water.height-h)>.5)water.setSize(w,h);
+        water.tilePositionX=time*.012;water.tilePositionY=0;
+        /* 水面線：下面一道暗、上面一道亮，再加幾點反光 */
+        for(const [dy,width,tone,a] of [[2,4,0x04121c,.5],[0,2,0xd6f1ff,.75]]){
+          front.lineStyle(width,tone,a).beginPath();
+          for(let x=d.x1;;x+=12){const px=Math.min(x,d.x2),y=t.level+dy+Math.sin(px/21+time/260)*2.2;if(x===d.x1)front.moveTo(px,y);else front.lineTo(px,y);if(px>=d.x2)break}
+          front.strokePath();
+        }
+        for(let i=0;i<w/44;i++){const gx=d.x1+((i*47+time*.02)%(w-14)),a=.5+Math.sin(time/300+i*2)*.4;front.fillStyle(0xffffff,Math.max(0,a)*.6).fillRect(gx,t.level+5+i*13%20,9,1.5)}
       }};
     return t;
   },
   /* 牆上的水管：顏色加圖案，從閥門接到它管的那一池 */
   pipe(room,d){
-    const s=room.s,c=ZONE_WATER[d.color],g=s.add.graphics().setDepth(2.5);
-    const line=(w,color,a)=>{g.lineStyle(w,color,a).beginPath();g.moveTo(...d.points[0]);for(const p of d.points.slice(1))g.lineTo(...p);g.strokePath()};
-    line(16,0x120a1c,.9);line(10,c.pipe,1);line(2.5,0xffffff,.35);
-    for(const p of d.points.slice(1,-1))g.fillStyle(c.pipe,1).fillCircle(...p,9).lineStyle(2,0x120a1c,1).strokeCircle(...p,9);
-    const [ix,iy]=d.badge;g.fillStyle(0x0d1230,.95).fillCircle(ix,iy,19).lineStyle(3,c.pipe,1).strokeCircle(ix,iy,19);
+    const s=room.s,c=ZONE_WATER[d.color],hex="#"+c.pipe.toString(16).padStart(6,"0"),g=s.add.graphics().setDepth(2.52);
+    const xs=d.points.map(p=>p[0]),ys=d.points.map(p=>p[1]),ox=Math.min(...xs)-16,oy=Math.min(...ys)-16;
+    s.add.image(ox,oy,zoneArt(room,"z-cv-"+room.key+"-"+d.id,Math.max(...xs)-ox+16,Math.max(...ys)-oy+16,(ctx,bg,fade)=>{
+      const tone=()=>{ctx.globalCompositeOperation="color";ctx.globalAlpha=.8;ctx.fillStyle=hex;return()=>{ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1}};
+      /* 把一塊畫在暫存畫布上上色再貼回來，才不會把旁邊一起染了（每塊都畫滿整個方框） */
+      const piece=(w,h,paint)=>{const p=document.createElement("canvas");p.width=w*2;p.height=h*2;const q=p.getContext("2d");q.scale(2,2);paint(q);
+        q.globalCompositeOperation="color";q.globalAlpha=.72;q.fillStyle=hex;q.fillRect(0,0,w,h);
+        q.globalCompositeOperation="source-over";q.globalAlpha=1;return p};
+      /* 圓管的明暗：上暗、偏上一道反光、下緣最暗 */
+      const shade=(q,w,h)=>{const g=q.createLinearGradient(0,0,0,h);for(const [at,col] of [[0,"rgba(0,0,0,.45)"],[.3,"rgba(255,244,214,.55)"],[.55,"rgba(255,255,255,.08)"],[1,"rgba(0,0,0,.65)"]])g.addColorStop(at,col);q.fillStyle=g;q.fillRect(0,0,w,h)};
+      for(let i=1;i<d.points.length;i++){
+        const [ax,ay]=d.points[i-1],[bx,by]=d.points[i],len=Math.hypot(bx-ax,by-ay);
+        const w=Math.ceil(len),tube=piece(w,14,q=>{
+          if(bg)for(let x=0;x<w;x+=66)q.drawImage(bg,368,578,110,17,x,0,66,14);else{q.fillStyle="#6b5a3a";q.fillRect(0,0,w,14)}});
+        shade(tube.getContext("2d"),w,14);
+        ctx.save();ctx.translate(ax-ox,ay-oy);ctx.rotate(Math.atan2(by-ay,bx-ax));
+        ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-1,-8.5,len+2,18);ctx.drawImage(tube,0,-7,w,14);
+        ctx.fillStyle=hex;ctx.globalAlpha=.5;ctx.fillRect(0,-3.5,len,1.5);ctx.globalAlpha=1;
+        ctx.restore();
+      }
+      /* 接頭：背景水管上的銅箍 */
+      const collar=(x,y,angle)=>{
+        const ring=piece(11,22,q=>{if(bg)q.drawImage(bg,348,574,13,25,0,0,11,22);else{q.fillStyle="#8a6a2c";q.fillRect(0,0,11,22)}});
+        ctx.save();ctx.translate(x-ox,y-oy);ctx.rotate(angle);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-6.5,-12,13,24);ctx.drawImage(ring,-5.5,-11,11,22);
+        ctx.fillStyle="rgba(255,240,200,.4)";ctx.fillRect(-4,-8,8,1.5);ctx.restore();
+      };
+      d.points.forEach(([x,y],i)=>{
+        const near=d.points[i?i-1:1],angle=Math.atan2(y-near[1],x-near[0]);
+        if(i&&i<d.points.length-1){
+          const r=ctx.createRadialGradient(x-ox-3,y-oy-3,1,x-ox,y-oy,11);r.addColorStop(0,"#f6e2b0");r.addColorStop(.35,hex);r.addColorStop(1,"#14100c");
+          ctx.fillStyle=r;ctx.beginPath();ctx.arc(x-ox,y-oy,10,0,7);ctx.fill();
+          const next=d.points[i+1];
+          for(const p of [near,next]){const a=Math.atan2(p[1]-y,p[0]-x);collar(x+Math.cos(a)*14,y+Math.sin(a)*14,a)}
+        }else collar(x-Math.cos(angle)*5,y-Math.sin(angle)*5,angle);
+      });
+    })).setOrigin(0,0).setScale(.5).setDepth(2.5);
+    const [ix,iy]=d.badge;g.fillStyle(0x04040a,.6).fillCircle(ix,iy+2,21).fillStyle(0x6a5226,1).fillCircle(ix,iy,20).fillStyle(0x0d1230,1).fillCircle(ix,iy,16);
+    g.lineStyle(1.5,0xf2dca0,.8).strokeCircle(ix,iy,19).lineStyle(2,c.pipe,.9).strokeCircle(ix,iy,16);
     if(c.icon==="drop")room.drawIcon(g,"drop",ix,iy,1,0x6fd0ff);
     else{g.fillStyle(0xffd76a,1).fillCircle(ix,iy,7);g.lineStyle(2.5,0xffd76a,1);for(let a=0;a<8;a++){const r=a*Math.PI/4;g.lineBetween(ix+Math.cos(r)*10,iy+Math.sin(r)*10,ix+Math.cos(r)*15,iy+Math.sin(r)*15)}}
     return {};
@@ -299,7 +387,7 @@ Object.assign(ZONE_PARTS,{
     else s.add.rectangle(d.x,-20,88,top+26,0x3b4060).setOrigin(.5,0).setDepth(6.7);
     const im=s.textures.exists("z-grate")?s.add.image(d.x,GROUND_Y+6,"z-grate").setOrigin(.5,1).setDisplaySize(86,H).setDepth(6.6)
       :s.add.rectangle(d.x,GROUND_Y+6,70,H,0x2a2f45).setOrigin(.5,1).setDepth(6.6);
-    stoneSlab(s,d.x-52,top-10,104,20).setDepth(6.8);
+    stoneSlab(s,d.x-52,top-10,104,20).setDepth(6.8).setTint(ZONE_STONE);
     let want=false;
     const t={open:false,
       sync:()=>{
@@ -383,7 +471,7 @@ Object.assign(ZONE_PARTS,{
 
 Object.assign(ZONES.rooms,{
   /* ---------- 水道一：認識排水 ---------- */
-  water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
+  water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
     goal:"目標：讓鐵閘升起來",doneGoal:"目標：走進下一間",
     intro:"鐵閘泡在水裡，關得緊緊的。牆上的水管接著那個藍色閥門。",doneText:"水排掉了，鐵閘升起來了！",
     keeperTalk:["閥門轉一下水就動，不用等誰。下一間有個會浮的箱子。"],
@@ -401,7 +489,7 @@ Object.assign(ZONES.rooms,{
       {type:"grate",id:"grate",x:760,pool:"pool"},
       zoneNext(1090,"water2","water1")]},
   /* ---------- 水道二：先擺箱子，再注水 ---------- */
-  water2:{name:"地下水道・浮箱間",node:"water",width:1170,bg:"z-bg-water",gaps:[],platforms:[{x1:735,x2:965,top:285}],solve:"water2",show:"crate",
+  water2:{name:"地下水道・浮箱間",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:735,x2:965,top:285}],solve:"water2",show:"crate",
     goal:"目標：爬上高台的門",doneGoal:"目標：踩著箱子上高台",
     intro:"高台上有扇門，跳不上去。地上有個會浮的箱子，和一格發亮的卡槽。",doneText:"箱子浮起來卡住了，高台那扇門的鎖也鬆開了！",
     keeperTalk:["浮起來的箱子可以踩。"],
@@ -419,7 +507,7 @@ Object.assign(ZONES.rooms,{
       {type:"lamp",id:"lamp",x:800},
       zoneNext(880,"water3","water2",{base:285,needMsg:"高台的門卡著。要讓箱子浮在發亮的卡槽上。",...zoneGuarded("water2-fight")})]},
   /* ---------- 水道三：兩個水池，順序不能錯 ---------- */
-  water3:{name:"地下水道・雙水池",node:"water",width:1170,bg:"z-bg-water",gaps:[],platforms:[],solve:"water3",show:"crate",
+  water3:{name:"地下水道・雙水池",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[],solve:"water3",show:"crate",
     goal:"目標：讓箱子頂到右邊的感應板",
     doneGoal:w=>w.keys.includes("drop")?"目標：走捷徑回前庭":"目標：拿走水滴鑰匙",
     intro:"箱子浮在左邊的金色水池裡。右邊的藍色水池上面，吊著一塊感應板。",doneText:"感應板亮了，石門升起來了！",
@@ -430,14 +518,14 @@ Object.assign(ZONES.rooms,{
     things:[
       {type:"door",id:"back",x:90,to:"water2",at:"next",label:"回上一間"},
       {type:"lamp",id:"lamp",x:320},
-      {type:"pipe",id:"pipeL",color:"sun",points:[[262,390],[262,205],[375,205],[375,456]],badge:[318,205]},
+      {type:"pipe",id:"pipeL",color:"sun",points:[[240,390],[240,205],[375,205],[375,456]],badge:[307,205]},
       {type:"pipe",id:"pipeR",color:"drop",points:[[858,390],[858,205],[790,205],[790,456]],badge:[824,205]},
-      {type:"valve",id:"gold",x:262,color:"sun",pools:["left"]},
+      {type:"valve",id:"gold",x:240,color:"sun",pools:["left"]},
       {type:"pool",id:"left",x1:345,x2:535,color:"sun",full:true,answer:false,dryAfter:"drop"},
       {type:"sluice",id:"sluice",x:598},
       {type:"pool",id:"right",x1:662,x2:812,full:false,answer:true,dryAfter:"drop"},
       {type:"crate",id:"crate",slots:[430,598,737],pools:["left",null,"right"],start:0,goal:2,answer:2,solveWhen:"float"},
-      {type:"reset",id:"bell",x:180,resets:["left","right","crate"]},
+      {type:"reset",id:"bell",x:165,resets:["left","right","crate"]},
       {type:"plate",id:"plate",x:737,crate:"crate",pool:"right",slot:2},
       {type:"valve",id:"blue",x:858,color:"drop",pools:["right"]},
       {type:"stone",id:"stone",x:940,flag:"water3"},
@@ -491,7 +579,7 @@ Object.assign(ZONE_PARTS,{
   span(room,d){
     const s=room.s,full=d.x2-d.x1,ledge={x1:d.x1,x2:d.x1,top:9999,lift:true},ghost=s.add.graphics().setDepth(2.8);
     for(let x=d.x1;x<d.x2-6;x+=22)ghost.lineStyle(2,0xffe694,.55).lineBetween(x,d.top+2,x+11,d.top+2).lineBetween(x,d.top+24,x+11,d.top+24);
-    for(const x of [d.x1,d.x2])stoneCorbel(s,x,d.top+28);
+    for(const x of [d.x1,d.x2])stoneCorbel(s,x,d.top+28).setTint(ZONE_STONE);
     const im=s.add.image(d.x1,d.top,s.textures.exists("z-bridge")?"z-bridge":"__WHITE").setOrigin(0,.2).setDepth(6).setVisible(false);
     let w=0;
     const t={ledge,left:null,total:null,on:false,locked:false,expired:0,full,demoFrom:d.top,demoTo:d.top,
@@ -512,10 +600,12 @@ Object.assign(ZONE_PARTS,{
   },
   /* 窗外遠方鐘塔的鐘：聽到這邊的鐘聲會亮起來回敲 */
   far(room,d){
-    const s=room.s,x=d.x,y=d.y,g=s.add.graphics().setDepth(2.4);
-    g.fillStyle(0x0a1230,1).fillRoundedRect(x-46,y-58,92,112,{tl:46,tr:46,bl:4,br:4});
-    g.fillStyle(0x2a3358,1).fillRect(x-24,y-8,48,62).fillTriangle(x-32,y-8,x+32,y-8,x,y-46);
-    g.lineStyle(6,0xc9a227,1).strokeRoundedRect(x-46,y-58,92,112,{tl:46,tr:46,bl:4,br:4});
+    const s=room.s,x=d.x,y=d.y;
+    s.add.image(x,y,zoneWindow(room,"z-cv-farbell",100,128,[52,172,104,170],[13,11,74,109],(ctx,fade,px,py,pw,ph)=>{
+      ctx.fillStyle=fade(px+14,0,px+pw-14,0,[[0,"#2c3660"],[1,"#141b38"]]);ctx.fillRect(px+16,py+52,pw-32,ph); /* 遠方鐘塔 */
+      ctx.beginPath();ctx.moveTo(px+8,py+53);ctx.lineTo(px+pw/2,py+22);ctx.lineTo(px+pw-8,py+53);ctx.fill();
+      ctx.fillStyle="rgba(5,8,22,.85)";zoneArch(ctx,px+23,py+58,pw-46,46,16);ctx.fill();
+    })).setScale(.5).setDepth(2.4);
     const im=s.add.image(x,y+10,"z-farbell-off").setDepth(2.5);
     const fit=key=>{if(s.textures.exists(key)){im.setTexture(key);im.setScale(52/im.height)}};
     fit("z-farbell-off");room.plate(x,y-76,"遠方的鐘");
@@ -542,7 +632,7 @@ Object.assign(ZONE_PARTS,{
 
 Object.assign(ZONES.rooms,{
   /* ---------- 鐘樓一：認識計時 ---------- */
-  belfry1:{name:"鐘樓・鐘梯",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:222,x2:322,top:345},{x1:662,x2:962,top:285}],solve:"belfry1",show:"bell",
+  belfry1:{name:"鐘樓・鐘梯",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:222,x2:322,top:345},{x1:662,x2:962,top:285}],solve:"belfry1",show:"bell",
     goal:"目標：搭升降台到上層",doneGoal:"目標：走進下一間",
     intro:"上層的門太高了。旁邊有一口鐘，和一塊掛著鐵鍊的升降台。",doneText:"上來了！高處的門打開了。",
     keeperTalk:["鐘聲只能讓平台動一陣子。下一間有兩塊。"],
@@ -561,7 +651,7 @@ Object.assign(ZONES.rooms,{
       {type:"hourglass",id:"glass",x:800},
       zoneNext(862,"belfry2","belfry1",{base:285,needMsg:"門還鎖著：要搭升降台上來，機關才會鬆開。"})]},
   /* ---------- 鐘樓二：兩台一起動，在中間換乘 ---------- */
-  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:905,top:212}],solve:"belfry2",show:"bell",
+  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:905,top:212}],solve:"belfry2",show:"bell",
     goal:"目標：換乘到右邊的升降台上去",doneGoal:"目標：走進下一間",
     intro:"一口鐘，兩塊升降台。一塊往上、一塊往下，會在中間碰頭停一下。",doneText:"接上了！高處的門打開了。",
     keeperTalk:["兩塊平台碰頭的時候，可以從這塊走到那塊。"],
@@ -599,7 +689,7 @@ Object.assign(ZONES.rooms,{
       {type:"lamp",id:"lamp",x:880},
       zoneNext(830,"belfry3","belfry2",{base:212,needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",...zoneGuarded("belfry2-fight")})]},
   /* ---------- 鐘樓三：兩段計時，等遠方回敲 ---------- */
-  belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
+  belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
     goal:"目標：走到右邊高台",
     doneGoal:w=>w.keys.includes("bell")?"目標：走捷徑回前庭":"目標：拿走鐘的鑰匙",
     intro:"左邊一塊升降台，右邊的橋收著。中層還掛著另一口鐘。",doneText:"走過來了！橋扣住了，不會再收回去。",
