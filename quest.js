@@ -34,11 +34,24 @@ function questBossHp(lose,roomOrId){
 const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
 /* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就不能進場，見 game.js roomFailed */
 function canStartQuest(id){
-  return !!id&&!!questRoomData(id)&&!!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&typeof QUEST_MOVES!=="undefined"&&!!$("questUi")&&
-    getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()==="73";
+  if(typeof questRoomData!=="function"||typeof questImg!=="function"||typeof questTexMap!=="function"||typeof bossShuffle!=="function"||
+    !phaserGame||!BattleScene||typeof QUEST_MOVES==="undefined"||!$("questUi")||
+    getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()!=="73")return false;
+  const room=questRoomData(id),pages=room&&questPages(room),moves=room?.boss?.moves;
+  if(!pages?.length||pages.length!==STUDY_PAGES[id]||!Array.isArray(moves)||!moves.length||
+    !moves.every(name=>typeof QUEST_MOVES[name]?.wind==="function"&&room.boss.moveParams?.[name]))return false;
+  try{return pages.every(q=>{
+    const type=q?.type||"sort";
+    if(!q||!Object.hasOwn(QUEST_QUIZ,type))return false;
+    const bank=type==="order"?q.groups:typeof q.items==="function"?q.items(0,[]):q.items;
+    if(!Array.isArray(bank)||!bank.length)return false;
+    if(type==="sort")return !!q.options?.length;
+    return bank.every(item=>!!(type==="order"?item?.steps:type==="fill"?item?.rows:item?.options)?.length);
+  })}catch(e){return false}
 }
 function startQuest(id){
   id=id||"pro-01";
+  if(!roomUnlock(id).open){lockedMsg(id);return}
   if(!canStartQuest(id)){roomFailed(id);return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   activeQuestId=id;questState(id);
@@ -61,6 +74,7 @@ function questLifeHtml(res){
 }
 /* 線索頁的「課堂筆記」：點亮過的關，結算的那句話、生活例子與完整對照表 */
 function questNotesHtml(){
+  if(typeof questRoomData!=="function")return "";
   return ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>{
     const res=questRoomData(r.id)?.result;if(!res)return "";
     const rows=(res.rows||[]).map(row=>`<section class="is-${row.kind||"self"}"><h4>${QUEST_ICON[row.icon]||""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("");
@@ -514,7 +528,7 @@ const QuestUi={
   close(){
     const root=this.root();if(!root||!this.mode)return;
     this.mode="";this.state=null;this.quizDef=null;this.quizDeal=null;this.quizType=null;this.handlers=null;
-    root.hidden=true;root.innerHTML="";root.className="quest-ui"; /* 收掉出題的樣式，手機的血條才會回來 */
+    root.hidden=true;root.innerHTML="";root.className="quest-ui";
     $("scr-game").classList.remove("quest-talk");
   },
   /* who＝keeper、statue／boss，或關卡 props 其中一樣 */
@@ -956,7 +970,7 @@ class QuestRoom{
   }
   /* 首次挑戰第 2～5 關：先回想一題已點亮別關的生活題，首答答錯過的關優先。答一次就算，不擋關、不重問 */
   review(done){
-    const id=this.id,pool=ROOMS.filter(r=>r.id!==id&&S.lit.includes(r.id)&&questRoomData(r.id)?.review).map(r=>r.id);
+    const id=this.id,pool=ROOMS.filter(r=>r.id!==id&&S.lit.includes(r.id)&&questRoomData(r.id)?.review?.length).map(r=>r.id);
     if(id===ROOMS[0].id||S.lit.includes(id)||typeof S.study.review[id]==="boolean"||!pool.length){done();return}
     const wrong=pool.filter(k=>S.study[k].first.includes(false));
     const it=bossShuffle(questRoomData(bossShuffle(wrong.length?wrong:pool)[0]).review)[0];
@@ -998,8 +1012,8 @@ class QuestRoom{
   }
   judge(res,qdef){
     const s=this.s,r=this.data,log=S.study[r.id];
-    /* 第一次作答只記一次（還沒點亮時）；答錯次數一直累計 */
-    if(!S.lit.includes(r.id))log.first[this.page]??=res.ok;
+    /* 舊存檔已點亮但沒記首答時，以第一次實際作答補上。 */
+    log.first[this.page]??=res.ok;
     if(!res.ok)log.miss=Math.min(99,log.miss+1);
     save();
     if(res.ok){

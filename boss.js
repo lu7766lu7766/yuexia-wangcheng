@@ -80,10 +80,17 @@ function bossCardLabel(text){
 }
 
 class BossFight{
-  /* 新舊快取混用時：題庫缺任何一塊就不開戰，退回黑板。 */
+  /* 新舊快取混用時，三階段的題庫齊全才開戰。 */
   static ready(b){
-    return !!(b&&b.premise&&b.lessons&&b.order?.firstWrong&&b.followups?.length&&b.diagnosis?.followups?.length
-      &&b.diagnosis.questions?.every(q=>q.hints&&q.variants?.length)&&b.html?.goal&&b.html.answer&&b.html.followups?.length);
+    const has=a=>Array.isArray(a)&&a.length>0;
+    const options=a=>has(a)&&a.some(o=>o?.ok)&&a.every(o=>o?.text);
+    const followups=(a,valid=()=>true)=>has(a)&&a.every(q=>valid(q)&&options(q?.options));
+    const sequence=q=>typeof q?.firstWrong==="function"&&typeof q.reason==="function"&&!!q.hints;
+    const d=b?.diagnosis,h=b?.html;
+    return !!(b?.premise&&has(b.lessons)&&sequence(b.order)&&has(b.order.steps)&&b.followupHints&&followups(b.followups)
+      &&has(d?.questions)&&d.questions.every(q=>q?.hints&&has(q.variants)&&q.variants.every(v=>options(v?.answers)&&options(v.reasons)))
+      &&followups(d.followups,q=>d.questions.some(item=>item.key===q?.concept))
+      &&h?.goal&&sequence(h)&&has(h.bricks)&&has(h.answer)&&h.answer.every(x=>h.bricks.includes(x))&&h.fixHints&&followups(h.followups));
   }
   constructor(scene){
     this.s=scene;
@@ -297,6 +304,12 @@ class BossFight{
     if(this.art&&(key==="boss-throw-v50"||key==="boss-charge-v50"))this.pose("idle");
     this.ground();
   }
+  resolveLetter(l,took=false){
+    if(!l?.isBossLetter||l.resolved)return;
+    l.resolved=true;
+    const k=l.urgent?"low":"letter";
+    this.hitStreak[k]=took?(this.hitStreak[k]||0)+1:0;
+  }
   clearLetters(){
     for(const l of [...this.s.letters.getChildren()])this.s.destroyLetter(l);
   }
@@ -314,6 +327,7 @@ class BossFight{
     }
     s.fxSpark(letter.x,letter.y,1,0xffe3a3);
     s.fxBurst(letter.x,letter.y,{n:12,speed:[60,220],grav:160,colors:letter.urgent?[0xff5a3c,0xffb84d,0xffe2a8]:[0xa45cff,0xd9b0ff,0xf3d27a],ttl:[200,460]});
+    this.resolveLetter(letter,false);
     s.destroyLetter(letter);
     s.mana=Math.min(100,s.mana+BOSS_RULE.letterMana);
     s.floatText(s.hero.x,s.hero.y-150,(letter.urgent?"擊散赤焰 +":"擊碎咒卷 +")+BOSS_RULE.letterMana+" MP","#cbb6ff",20);
@@ -460,8 +474,12 @@ class BossFight{
       b.x+=a.dir*BOSS_RULE.chargeSpeed*dt/1000;b.y=low;
       if(time-(a.dustAt||0)>50){a.dustAt=time;s.fxDust(b.x-a.dir*50,GROUND_Y+2,1,.45)}
       /* 判定高度等於紅光帶：腳高過光帶（含輕點小跳）或站在浮台上就不會中。 */
-      if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-BOSS_RULE.chargeHigh){a.hit=true;this.hitStreak.charge=(this.hitStreak.charge||0)+1;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40)}
+      if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-BOSS_RULE.chargeHigh){
+        a.hit=true;const before=s.hp;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40);
+        if(s.hp<before)a.didHurt=true;
+      }
       if((b.x-wall)*a.dir>=0){
+        this.hitStreak.charge=a.didHurt?(this.hitStreak.charge||0)+1:0;
         b.x=wall;a.stage="stun";a.start=time;this.home.x=wall;this.frame("charge",3);
         s.fxShake(200,.007);s.fxDust(wall+a.dir*40,GROUND_Y,1.6,.8);playSfx("land",{hard:true});
       }
@@ -482,7 +500,7 @@ class BossFight{
     letter.body.setVelocity(Math.cos(ang)*speed,Math.sin(ang)*speed);
     if(!urgent)letter.setRotation(face>0?ang:ang-Math.PI);
     s.tweens.add({targets:letter,alpha:{from:1,to:.82},duration:90,yoyo:true,repeat:-1}); /* 火光閃動 */
-    s.time.delayedCall(3200,()=>{if(letter.active)s.destroyLetter(letter)}); /* 赤焰較慢，也要飛得完整個場地 */
+    s.time.delayedCall(3200,()=>{if(letter.active){this.resolveLetter(letter,false);s.destroyLetter(letter)}}); /* 赤焰較慢，也要飛得完整個場地 */
   }
   onHeroDown(){
     this.clearLetters();this.pending=null;
@@ -816,7 +834,7 @@ class BossFight{
         const ahead=(l.x-s.hero.x)*s.face;
         if(slam&&l.urgent&&ahead>-40&&ahead<BOSS_RULE.slamReach){this.breakLetter(l);continue}
         if(l.urgent&&time-(l.dustAt||0)>60){l.dustAt=time;s.fxDust(l.x,GROUND_Y+2,1,.35)}
-        if(l.x<-60||l.x>BOSS_ARENA.width+60||l.y>GROUND_Y+20)s.destroyLetter(l);
+        if(l.x<-60||l.x>BOSS_ARENA.width+60||l.y>GROUND_Y+20){this.resolveLetter(l,false);s.destroyLetter(l)}
       }
     }else if(this.answering){
       const l=1-Math.exp(-dt/220);

@@ -113,7 +113,7 @@ if ("serviceWorker" in navigator) {
    <p>班級 <input id="cls" value="112" size="6"> <span class="teacher-only">座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></span></p>
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
-   <button onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
+   <button class="teacher-only" onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
 </div>
@@ -393,7 +393,7 @@ if ("serviceWorker" in navigator) {
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
 
-<div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button><p id="mapMeta" class="map-meta"></p><div class="map" id="map"></div>
+<div id="view-map" class="hidden"><div class="map-head"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button></div><p id="mapMeta" class="map-meta"></p><div class="map" id="map"></div>
 <p class="small map-hint">點房間或走到門口按上進關，打贏守衛點亮；石骨迴廊需信使之印。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
