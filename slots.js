@@ -11,7 +11,7 @@ function readSlots(){
  try{if(raw&&!localStorage.getItem(SLOT_STORE+"-broken"))localStorage.setItem(SLOT_STORE+"-broken",raw)}catch(e){}
  return Array(SLOT_COUNT).fill(null)}
 function writeSlots(list){localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
-function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100)}
+function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0)))}
 function hasProgress(o){return !!(isRecord(o)&&(o.started||classProgress(o)||isRecord(o.classes)&&Object.values(o.classes).some(classProgress)))}
 function slotOf(state,note=""){
  const c=isRecord(state.classes)?state.classes[state.cls]:null,from=isRecord(c)?c:state;
