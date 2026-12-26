@@ -14,7 +14,7 @@ const QUEST_MOVES={
       g.fillStyle(0xff2d45,.07+.11*p).fillRect(a.x-D.half,b.y+60,D.half*2,GROUND_Y-b.y-56);
       g.fillStyle(0xff2d45,.26+.3*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
       g.lineStyle(lock?5:3,lock?0xffffff:0xffb0ba,.6+.4*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.6-.6*p),26*(1.6-.6*p));
-      ctx.say("俯衝！快閃開");
+      ctx.say("離開紅圈");
       if(a.t>=w){a.stage="act";a.t=0;a.x0=b.x;a.y0=b.y;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a,time){
@@ -46,7 +46,7 @@ const QUEST_MOVES={
       g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
       g.fillStyle(0xffd0d6,.9);
       for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
-      ctx.say("衝撞！跳起來或上平台");
+      ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a,time,dt){
@@ -74,7 +74,7 @@ const QUEST_MOVES={
       [[0xb4541f,.35,1],[0xffb24a,.65,.66],[0xfff2c4,.95,.34]].forEach(([c,al,k])=>g.fillStyle(c,al).fillCircle(x,y,(10+22*p+Math.sin(time/40)*2)*k));
       g.fillStyle(0xff2d45,.18+.25*p).fillRect(b.x-M.near,GROUND_Y-6,M.near*2,12);
       g.fillStyle(0xffd0d6,.4+.5*p);for(const d of [-1,1])for(let i=1;i<=3;i++){const ax=b.x+d*(M.near+i*46);g.fillTriangle(ax-d*8,GROUND_Y-26,ax-d*8,GROUND_Y-6,ax+d*10,GROUND_Y-16)}
-      ctx.say("重擊震波！跳過去");
+      ctx.say("跳過震波");
       if(a.t<w)return;
       a.stage="act";a.t=0;
       QUEST_MOVES.slam.act(ctx,a);
@@ -159,14 +159,14 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.18+.22*Math.abs(Math.sin(time/95))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4);
       g.fillStyle(0xffd0d6,.85);
       for(let x=b.x+a.dir*90;(end-20*a.dir-x)*a.dir>0;x+=a.dir*110)g.fillTriangle(x-a.dir*10,GROUND_Y-32,x-a.dir*10,GROUND_Y-12,x+a.dir*14,GROUND_Y-22);
-      ctx.say("連環飛信！逐封跳過或上平台");
+      ctx.say("連跳避開");
       if(a.t>=w){a.stage="act";a.t=0;a.sent=0;a.nextAt=0;ctx.hideWarn()}
     },
     act(ctx,a,time,dt){
       const C=ctx.cfg,b=ctx.boss,gap=ctx.v(C.interval);
       b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/90));
       b.setFlipX(a.dir>0).setAngle(a.dir*6).clearTint();
-      ctx.say("飛信來了！跳過");
+      ctx.say("跳過");
       if(a.sent<C.count&&a.t>=a.nextAt){
         a.sent++;a.nextAt+=gap;playCue("foe-paper");
         ctx.spawnWave({move:"letters",x:b.x+a.dir*44,d:a.dir,v:C.speed,high:C.high,dmg:C.dmg});
@@ -205,7 +205,7 @@ Object.assign(QUEST_MOVES,{
         g.fillStyle(0xff2d45,.28+.28*p).fillEllipse(x,GROUND_Y+3,C.half*2,24);
         g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(x,GROUND_Y+3,C.half*2*(1.45-.45*p),24*(1.45-.45*p));
       }
-      ctx.say("信雨！站到空隙");
+      ctx.say("移到空隙");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.9)}
     },
     act(ctx,a,_time){
@@ -250,7 +250,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.2+.2*Math.abs(Math.sin(time/90))).fillRect(Math.min(a.x,endX),GROUND_Y-C.slideHigh,Math.abs(endX-a.x),C.slideHigh+4);
       g.fillStyle(0xffd0d6,.9);
       for(let x=a.x+a.slideDir*55;(endX-16*a.slideDir-x)*a.slideDir>0;x+=a.slideDir*58)g.fillTriangle(x-a.slideDir*10,GROUND_Y-44,x-a.slideDir*10,GROUND_Y-16,x+a.slideDir*12,GROUND_Y-30);
-      ctx.say("撲搶！閃開落點與滑行");
+      ctx.say("閃開落點");
       if(a.t>=w){a.stage="act";a.sub="fall";a.t=0;a.x0=b.x;a.y0=b.y;a.endX=endX;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a,time){
@@ -296,7 +296,7 @@ Object.assign(QUEST_MOVES,{
         g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeRect(x-C.half,GROUND_Y-240,C.half*2,244);
         g.fillStyle(0xff2d45,.34+.3*p).fillEllipse(x,GROUND_Y+3,C.half*2,22);
       }
-      ctx.say("墨柱！站到空隙");
+      ctx.say("移到空隙");
       if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-ink")}
     },
     act(ctx,a,_time){
@@ -337,7 +337,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xffd0d6,.9);
       for(let x=b.x+a.dir*80;(endX-30*a.dir-x)*a.dir>0;x+=a.dir*105)g.fillTriangle(x-a.dir*10,GROUND_Y-30,x-a.dir*10,GROUND_Y-10,x+a.dir*12,GROUND_Y-20);
       g.lineStyle(3,0xffffff,.6+.4*p).strokeCircle(endX,GROUND_Y-22,16);
-      ctx.say("迴旋書頁！記得跳兩次");
+      ctx.say("跳兩次");
       if(a.t>=w){a.stage="act";a.t=0;a.endX=endX;ctx.hideWarn();playCue("foe-paper");
         ctx.spawnWave({move:"pageBoomerang",x0:b.x,x:b.x+a.dir*24,endX,d:a.dir,v:C.speed,pauseMs:C.pauseMs,high:C.high,dmg:C.dmg,phase:"out",pauseT:0,hitOut:false,hitBack:false})}
     },
@@ -383,7 +383,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
       g.fillStyle(0xffd0d6,.9);
       for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
-      ctx.say("翻頁衝！跳起來或上平台");
+      ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.85)}
     },
     act(ctx,a,time,dt){
@@ -423,7 +423,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0x05030a,.2+.35*p).fillEllipse(a.x,GROUND_Y+4,D.half*(1.1+.8*p),10+10*p); /* 落點影子越壓越大 */
       g.fillStyle(0xff2d45,.28+.32*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
       g.lineStyle(locked?5:3,locked?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.5-.5*p),26*(1.5-.5*p));
-      ctx.say(a.n?"再蓋一印！快閃開":"天降大印！快走開");
+      ctx.say("快走開");
       if(a.t>=w){a.stage="act";a.t=0;a.hit=false;a.slammed=false;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a){
@@ -461,7 +461,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.16+.18*p).fillRect(x0,D.highY-16,len,32);
       g.fillStyle(0xff2d45,.2+.22*p).fillRect(x0,GROUND_Y-D.lowH,len,D.lowH+4);
       g.lineStyle(2,0xffd0d6,.6+.3*p).strokeRect(x0,D.highY-16,len,32);
-      ctx.say("飛骨！先站地再跳");
+      ctx.say("先站著、再跳");
       if(a.t>=w){a.stage="act";a.t=0;a.sent=0;ctx.hideWarn();playCue("foe-blade",1.2);
         ctx.spawnWave({move:"boneThrow",x:b.x+dir*30,y:D.highY,d:dir,v:ctx.v(D.speed),rot:0,kind:"high"});a.sent=1}
     },
@@ -513,7 +513,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.16+.18*Math.abs(Math.sin(time/90))).fillRect(x1,GROUND_Y-44,x2-x1,48);
       g.fillStyle(0xffd0d6,.9);
       for(let x=b.x+dir*48;(a.stopX-x)*dir>20;x+=dir*64)g.fillTriangle(x-dir*10,GROUND_Y-34,x-dir*10,GROUND_Y-10,x+dir*12,GROUND_Y-22);
-      ctx.say("拖劍突進！準備跳");
+      ctx.say("準備跳");
       if(a.t>=w){a.stage="act";a.sub="run";a.t=0;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a,time,dt){
@@ -532,7 +532,7 @@ Object.assign(QUEST_MOVES,{
         const rx=a.dir>0?b.x:b.x-C.reach;
         g.fillStyle(0xff2d45,.2+.3*p).fillRect(rx,GROUND_Y-C.high,C.reach,C.high+4);
         g.lineStyle(3,0xffd0d6,.6+.4*p).strokeRect(rx,GROUND_Y-C.high,C.reach,C.high+4);
-        ctx.say("橫掃！跳起或退開");
+        ctx.say("跳起或退開");
         if(a.t>=C.raise){
           a.sub="slash";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-blade",0.9);s.fxShake(180,.007);
           const rel=(h.x-b.x)*a.dir;
@@ -560,7 +560,7 @@ Object.assign(QUEST_MOVES,{
     wind(ctx,a,time,dt){
       const D=ctx.cfg,b=ctx.boss,h=ctx.hero,w=ctx.v(D.wind);
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/90);b.setFlipX(h.x>b.x).setTint(0xc2d8ff);
-      ctx.say("筆槍雨！別停在原地");
+      ctx.say("一直走");
       if(a.t>=w){a.stage="act";a.t=0;a.sent=0;ctx.hideWarn()}
     },
     act(ctx,a){
@@ -611,7 +611,7 @@ Object.assign(QUEST_MOVES,{
       g.fillStyle(0xff2d45,.18+.22*p).fillRect(Math.min(b.x,end),GROUND_Y-D.high,Math.abs(end-b.x),D.high+4);
       g.fillStyle(0xffd0d6,.75);
       for(let x=b.x+dir*80;(end-20*dir-x)*dir>0;x+=dir*90)g.fillTriangle(x-dir*10,GROUND_Y-44,x-dir*10,GROUND_Y-16,x+dir*14,GROUND_Y-30);
-      ctx.say("大字墨浪！跳起或上平台");
+      ctx.say("跳起或上平台");
       if(a.t>=w){
         a.stage="act";a.t=0;a.sent=1;ctx.hideWarn();playCue("foe-ink");
         ctx.spawnWave({move:"inkWave",x:b.x+dir*40,d:dir,v:D.speed,hit:false});
@@ -661,7 +661,7 @@ Object.assign(QUEST_MOVES,{
         const ad=Math.sign(a.safeX-h.x),ax=h.x+ad*64+Math.sin(time/90)*6*ad,ay=h.y-88;
         g.fillStyle(0xfff2a6,.95).fillTriangle(ax-ad*14,ay-14,ax-ad*14,ay+14,ax+ad*16,ay);
       }
-      ctx.say("失控符文！快進光圈");
+      ctx.say("快進光圈");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();QUEST_MOVES.rogueRune.act(ctx,a)}
     },
     act(ctx,a){

@@ -1,7 +1,7 @@
 "use strict";
 /* v66 打怪升級與菁英怪：升級公式、存檔檢查的純邏輯，以及場景裡的經驗、升級演出與四種菁英招式。
    這裡的等級只影響戰鬥。課堂的 EXP（S.exp，老師發的）是另一份紀錄，兩邊互不加減，也不影響答題與 Boss 階段扣血。 */
-const HERO_LEVEL={max:20,step:.02,cap0:5,capRoom:3,room:35,guard:60,boss:80,trial:[1,5,10,15,20]};
+const HERO_LEVEL={max:20,step:.02,cap0:5,capRoom:3,room:38,guard:60,boss:80,trial:[1,5,10,15,20]};
 const LEVEL_PERKS=[[5,"擊倒怪物，回復 4 點生命"],[10,"擊倒菁英怪，再回復 12 點生命、15 點魔力"],[15,"愛心回復 20 → 28 點生命"],[20,"滿級，名字前有金色徽記"]];
 const MOB_XP={imp:[1,8],skeleton:[1,10],grimoire:[3,12],gargoyle:[5,16]}; /* [怪的等級, 經驗] */
 /* 升下一級要多少經驗；一路到 20 級共 3,040 */

@@ -71,7 +71,7 @@ test('pro-03 資料完整、動態題庫必含相似名與門牌、無網頁名�
   assert.equal(info.movesOk, true);
   assert.equal(info.rosterCount, 4);
   assert.equal(info.twinOk, true);
-  assert.equal(info.p2Count, 2);
+  assert.equal(info.p2Count, 3); /* 冒牌招牌三組地名輪替 */
   assert.doesNotMatch(info.scan, FORBID, '關卡文字不可含網頁名詞');
   assert.match(info.resHtml, /library\.example\.org/);
   assert.match(info.resHtml, /fake\.example/);
@@ -121,7 +121,10 @@ test('pro-03 完整流程：看四樣→即時預覽填地址→辨真偽招牌�
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, text: $('questUi').textContent, waves: battleScene.quest.waves.length }));
   assert.ok(got.lit.includes('pro-03'));
-  assert.match(got.text, /DNS/); assert.match(got.text, /fake\.example/); assert.equal(got.waves, 0);
+  assert.equal(got.waves, 0);
+  await primary(page);
+  assert.match(await page.textContent('.q-core'), /DNS[\s\S]*網域/);
+  assert.match(await page.evaluate(() => questNotesHtml()), /fake\.example/);
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) {

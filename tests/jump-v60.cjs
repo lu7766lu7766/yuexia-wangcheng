@@ -139,7 +139,7 @@ test('v60 二段跳的取得條件：測試期間全開；關掉測試開關後�
     const can = () => { settle(); press(); for (let i = 0; i < 20; i++) step(); press(); const used = s.airJumped; for (let i = 0; i < 90; i++) step(); return used; };
     S.lit.length = 0; S.boss = 100; out.trial = [AIR_JUMP.trial, can()];
     AIR_JUMP.trial = false; S.lit.push(...all.slice(0, 3)); out.three = can();
-    currentRoom = ROOMS[3]; finishRoom(false); out.said = $('tutorialMsg').textContent; out.four = can();
+    setMsg(awardRoom(ROOMS[3]).message); out.said = $('tutorialMsg').textContent; out.four = can();
     S.lit.length = 0; S.boss = 0; out.boss = can(); renderRelicPanel(); out.panel = $('relicPanel').textContent; return out;
   });
   assert.deepEqual([r.trial, r.three, r.four, r.boss], [[true, true], false, true, true], JSON.stringify(r));
