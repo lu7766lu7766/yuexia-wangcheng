@@ -624,7 +624,7 @@ class QuestRoom{
     this.act=null;this.waves=[];this.second=false;this.fires=[0,0];this.busy=false;
     this.boss=s.boss;
     QuestUi.room=r;QuestUi.bar(null,1,r.barTitle||r.talk.boss);
-    this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.top=s.add.graphics().setDepth(11.5);
+    this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.shots=s.add.graphics().setDepth(10.6);this.top=s.add.graphics().setDepth(11.5);
     this.warn=s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"27px",fontStyle:"bold",color:"#fff2c4",stroke:"#7a0f1c",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(13).setVisible(false);
     this.buildRoom();this.buildBoss();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
@@ -1007,7 +1007,7 @@ class QuestRoom{
   moveCtx(name){
     const self=this,B=this.data.boss;
     return {
-      room:this.data,cfg:B.moveParams[name],scene:this.s,boss:this.boss,hero:this.s.hero,fx:this.fx,
+      room:this.data,cfg:B.moveParams[name],scene:this.s,boss:this.boss,hero:this.s.hero,fx:this.fx,front:this.shots,
       floorY:this.floorY,k:this.k,
       v:p=>self.v(p),wall:d=>self.wall(d),say:(t,c)=>self.say(t,c),hideWarn:()=>self.warn.setVisible(false),
       hurt:(dmg,x)=>self.hurt(dmg,x),open:n=>self.open(n),ghost:(t,g)=>self.ghost(t,g),squash:()=>self.squash(),
@@ -1036,7 +1036,7 @@ class QuestRoom{
   struck(){
     const r=this.data,B=r.boss,hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
     if(!this.second&&hp<=this.maxhp/2){
-      this.second=true;this.shield=true;this.waves=[];this.fx.clear();
+      this.second=true;this.shield=true;this.waves=[];this.fx.clear();this.shots.clear();
       this.act={name:"roar",t:0};this.say(r.talk.roar||"守衛動真格了！","#ffd0a0");
       const s=this.s,b=this.boss;s.fxShake(500,.007);s.fxRing(b.x,b.y,0xff9a4a,2.6);playSfx("land",{hard:true});
       if(r.candles?.[1]!==undefined){this.candle(1);s.fxPillar(r.candles[1],.8)}
@@ -1050,7 +1050,7 @@ class QuestRoom{
   }
   step(time,dt){
     const a=this.act,b=this.boss,B=this.data.boss;if(!a)return;
-    a.t+=dt;this.fx.clear();
+    a.t+=dt;this.fx.clear();this.shots.clear();
     const slow=this.s.chilled(b)?1.12:1;if(slow>1&&a.name==="rest")a.t-=dt*(1-1/slow);
     if(a.name==="rest"){
       const l=1-Math.exp(-dt/170),ry=B.fly?(B.restY??326)+Math.sin(time/300)*(B.restBob??9):this.floorY;
@@ -1086,11 +1086,11 @@ class QuestRoom{
   unlock(){
     const s=this.s,r=this.data,cam=s.cameras.main;
     s.worldL=0;s.physics.world.setBounds(0,0,r.width,540);cam.setBounds(0,0,r.width,540);
-    this.waves=[];this.act=null;this.fx.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
+    this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
   }
   won(){
     const s=this.s,r=this.data,b=this.boss,x=b.x;
-    this.phase="won";this.waves=[];this.act=null;this.fx.clear();this.warn.setVisible(false);
+    this.phase="won";this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.warn.setVisible(false);
     b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
     S.quest[r.id]={...this.q,pass:false,lose:0};
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
@@ -1114,7 +1114,7 @@ class QuestRoom{
      <h3>${htmlText(res.heading||"")}</h3>${rowsHtml}${extra}`,
       [["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]],"is-result");
   }
-  onDown(){this.act=null;this.waves=[];this.fx.clear();this.warn.setVisible(false);this.boss.body.enable=false}
+  onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.boss.body.enable=false}
   lost(){
     const r=this.data;this.q.lose++;save();this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,

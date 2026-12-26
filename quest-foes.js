@@ -104,6 +104,49 @@ const QUEST_MOVES={
   }
 };
 
+/* 旋轉的四邊形紙張：w、h 半寬高；回傳四角座標給摺線用 */
+function questSheet(g,x,y,w,h,ang,fill,line,alpha=1){
+  const c=Math.cos(ang),n=Math.sin(ang),at=(u,v)=>({x:x+u*c-v*n,y:y+u*n+v*c});
+  const pts=[at(-w,-h),at(w,-h),at(w,h),at(-w,h)];
+  g.fillStyle(fill,alpha).fillPoints(pts,true);
+  if(line!==undefined)g.lineStyle(2,line,alpha).strokePoints(pts,true,true);
+  return at;
+}
+/* 信封：摺線＋紅蠟封 */
+function questEnvelope(g,x,y,w,h,ang,alpha=1){
+  const at=questSheet(g,x,y,w,h,ang,0xfff4d6,0x4a3322,alpha),a=at(-w,-h),m=at(0,h*.18),b=at(w,-h);
+  g.lineStyle(2,0x8a6a44,alpha*.9).lineBetween(a.x,a.y,m.x,m.y).lineBetween(m.x,m.y,b.x,b.y);
+  g.fillStyle(0x7d1526,alpha).fillCircle(m.x,m.y,h*.42);g.fillStyle(0xd63a50,alpha).fillCircle(m.x-1,m.y-1,h*.28);
+}
+/* 墨柱：由地面往上噴的墨泉——邊緣參差、墨絲往上竄、頂端向兩側炸開並甩出墨滴 */
+function questInkPillar(g,x,half,hh,time){
+  const base=GROUND_Y+4,top=GROUND_Y-hh,T=time/1000,noise=(q,k)=>Math.sin(q*17-T*26+k)*.5+Math.sin(q*41-T*39+k*2.3)*.32+Math.sin(q*7+k)*.3;
+  const shape=q=>.62+.5*Math.pow(1-q,5)+.5*Math.pow(q,7); /* 底座寬、腰身窄、頂端張開 */
+  const body=(k,color,alpha,amp)=>{const L=[],R=[];
+    for(let i=0;i<=16;i++){const q=i/16,y=base-(base-top)*q,w=half*k*shape(q);L.push({x:x-w+noise(q,x*.01)*amp,y});R.unshift({x:x+w+noise(q,x*.01+4)*amp,y})}
+    /* 頂端尖刺狀水花 */
+    const w=half*k*shape(1);for(let i=1;i<8;i++){const u=i/8*2-1,sp=i%2?26+14*Math.sin(T*31+i*2):-4;L.push({x:x+u*w*1.18,y:top-sp*(1-.35*Math.abs(u))})}
+    g.fillStyle(color,alpha).fillPoints(L.concat(R),true)};
+  body(1,0x0c0a1c,.96,7);body(.74,0x221a4a,.95,8);
+  for(let i=0;i<7;i++){const u=(i-3)/3.6,off=(T*2.6+i*.37)%1,q0=off*.8,q1=Math.min(1,q0+.2+.06*(i%3)),px=q=>x+u*half*shape(q)*.72+noise(q,i)*4;
+    g.lineStyle(i%2?5:3,[0x8f74f5,0xcdbcff,0x6b4bd6][i%3],.8);
+    for(let k=0;k<4;k++){const a=q0+(q1-q0)*k/4,b=q0+(q1-q0)*(k+1)/4;g.lineBetween(px(a),base-(base-top)*a,px(b),base-(base-top)*b)}}
+  for(let i=0;i<10;i++){const t=(T*2.2+i*.31)%1,dir=i%2?1:-1,vx=dir*(18+i*5.5)*t*1.6,y=top-4-70*t+120*t*t,k=(6.5-(i%4))*(1-.55*t);
+    g.fillStyle(0x0c0a1c,.95).fillCircle(x+dir*half*.5+vx,y,k);g.fillStyle(0x9d84f2,.85).fillCircle(x+dir*half*.5+vx-k*.25,y-k*.3,k*.34)}
+  g.fillStyle(0x0c0a1c,.92).fillEllipse(x,base+1,half*3,20);g.fillStyle(0x3a2b78,.8).fillEllipse(x,base,half*2.2,11);
+  for(const d of [-1,1])for(let i=0;i<3;i++)g.fillStyle(0x0c0a1c,.95).fillTriangle(x+d*half*(.7+i*.28),base+2,x+d*half*(1+i*.28),base+2,x+d*half*(1.02+i*.34),base-26+i*7+4*Math.sin(T*30+i));
+}
+/* 墨浪：往前捲的浪頭（d 為前進方向），浪面有金色「大」字筆觸 */
+function questInkWave(g,x,d,high,time){
+  const b=Math.sin(time/70)*3,at=(u,v)=>({x:x+u*d,y:GROUND_Y+4-v*(high+4)/60}),poly=(c,a,p)=>g.fillStyle(c,a).fillPoints(p.map(([u,v])=>at(u,v)),true);
+  poly(0x0f0c22,.97,[[-66,0],[-52,14],[-38,32],[-20,49+b],[4,60],[24,58],[38,49],[45,37],[37,41],[29,40],[27,30],[33,17],[46,6],[54,0]]);
+  poly(0x33266e,.9,[[-48,3],[-34,22],[-16,41+b],[4,52],[20,51],[29,46],[20,38],[19,26],[26,12],[34,3]]);
+  g.lineStyle(3,0x9d84f2,.9);[[-38,32],[-20,49+b],[4,60],[24,58],[38,49],[45,37]].reduce((p,q)=>{const m=at(...p),n=at(...q);g.lineBetween(m.x,m.y,n.x,n.y);return q});
+  for(const [u,v,k] of [[46,34,4.5],[52,26+b,3],[40,55,3.5],[30,66+b,2.5],[-30,48,3]]){const m=at(u,v);g.fillStyle(0x1b1638,.95).fillCircle(m.x,m.y,k)}
+  const gx=x-8*d,gy=GROUND_Y-high*.42;
+  g.lineStyle(5,0xf3d27a,1).lineBetween(gx-15,gy-5,gx+15,gy-5).lineBetween(gx,gy-18,gx-2,gy-3).lineBetween(gx-2,gy-3,gx-14,gy+15).lineBetween(gx,gy-3,gx+14,gy+15);
+}
+
 /* ===== pro-02 偷信鬼 & pro-03 地圖冊 招式 ===== */
 Object.assign(QUEST_MOVES,{
   /* 連環飛信：站定朝前貼地丟三封信（高 44、速 440），間隔 820ms（半血 720ms） */
@@ -135,14 +178,12 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+4-b.y)*Math.min(1,dt/60);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
     },
     stepWave(ctx,w,_time,dt){
-      const h=ctx.hero,r=ctx.room,g=ctx.fx;
+      const h=ctx.hero,r=ctx.room,g=ctx.front;
       w.x+=w.d*w.v*dt/1000;
       const y=GROUND_Y-w.high/2-2;
       /* 白色信封＋紅蠟封 */
-      g.fillStyle(0xfff4d6,1).fillRect(w.x-22,y-14,44,28);
-      g.lineStyle(2,0x4a3322,1).strokeRect(w.x-22,y-14,44,28);
-      g.lineStyle(2,0x7a5c3c,.9).beginPath().moveTo(w.x-22,y-14).lineTo(w.x,y+2).lineTo(w.x+22,y-14).strokePath();
-      g.fillStyle(0xc22a3f,1).fillCircle(w.x,y+2,5);
+      for(let i=3;i;i--)g.fillStyle(0xffe2b0,.34-.08*i).fillTriangle(w.x-w.d*(14+i*20),y,w.x-w.d*8,y-12+i*2,w.x-w.d*8,y+12-i*2);
+      questEnvelope(g,w.x,y,23,14,w.d*(.12+Math.sin(_time/60)*.12));
       if(!w.hit&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hit=true;ctx.hurt(w.dmg,w.x-w.d*20)}
       return w.x>r.gate-40&&w.x<r.width+40;
     }
@@ -171,14 +212,14 @@ Object.assign(QUEST_MOVES,{
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a,_time){
-      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx,p=Math.min(1,a.t/C.fall),q=p*p;
+      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.front,p=Math.min(1,a.t/C.fall),q=p*p;
       const topY=C.top+40;
       for(const x of a.spots){
         const y=topY+(GROUND_Y-24-topY)*q;
         /* 褐色捆繩信包 */
-        g.fillStyle(0x9b6b3a,1).fillRect(x-34,y-22,68,44);
-        g.lineStyle(3,0xc22a3f,1).strokeRect(x-34,y-22,68,44);
-        g.beginPath().moveTo(x-34,y).lineTo(x+34,y).moveTo(x,y-22).lineTo(x,y+22).strokePath();
+        for(const o of [-24,0,24])g.fillStyle(0xffe2b0,.22).fillTriangle(x+o-7,y-24,x+o+7,y-24,x+o,y-70-70*p);
+        questEnvelope(g,x-15,y-13,25,15,-.42);questEnvelope(g,x+17,y-11,25,15,.36);questEnvelope(g,x-12,y+10,27,16,.16);questEnvelope(g,x+13,y+9,27,16,-.12);
+        g.lineStyle(5,0x5e3a1c,1).lineBetween(x-38,y+1,x+38,y-1).lineBetween(x-2,y-28,x+2,y+26);g.lineStyle(2,0xc79458,1).lineBetween(x-38,y,x+38,y-2).lineBetween(x-3,y-28,x+1,y+26);
       }
       if(p<1)return;
       for(const x of a.spots){
@@ -262,14 +303,12 @@ Object.assign(QUEST_MOVES,{
       if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playSfx("land",{hard:true})}
     },
     act(ctx,a,_time){
-      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx;
+      const C=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.front;
       if(a.sub==="burst"){
         const p=Math.min(1,a.t/C.burstMs);
         for(const x of a.spots){
           const hh=250*(p<.3?p/.3:1);
-          g.fillStyle(0x16122d,.94).fillRect(x-C.half,GROUND_Y-hh,C.half*2,hh+4);
-          g.fillStyle(0x6b4bd6,.75).fillRect(x-C.half+6,GROUND_Y-hh,C.half*2-12,hh+4);
-          g.fillStyle(0xc8b6ff,.65).fillRect(x-12,GROUND_Y-hh,24,hh);
+          questInkPillar(g,x,C.half*.94,hh,_time);
           if(!a.hit&&Math.abs(h.x-x)<C.half&&h.body.bottom>GROUND_Y-hh){a.hit=true;ctx.hurt(C.dmg,x)}
         }
         if(a.t<C.burstMs)return;
@@ -314,7 +353,7 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+6-b.y)*Math.min(1,dt/60);b.setAngle(3*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
     },
     stepWave(ctx,w,time,dt){
-      const h=ctx.hero,g=ctx.fx;
+      const h=ctx.hero,g=ctx.front;
       if(w.phase==="out"){
         w.x+=w.d*w.v*dt/1000;
         if(!w.hitOut&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitOut=true;ctx.hurt(w.dmg,w.x-w.d*20)}
@@ -329,9 +368,11 @@ Object.assign(QUEST_MOVES,{
       }
       const y=GROUND_Y-w.high/2-2,flash=w.phase==="pause";
       /* 翻飛羊皮紙書頁（折返前閃白） */
-      g.fillStyle(flash?0xffffff:0xf3e4c2,1).fillRect(w.x-22,y-14,44,28);
-      g.lineStyle(2,flash?0xffdf6b:0x3d2410,1).strokeRect(w.x-22,y-14,44,28);
-      if(!flash){const sy=Math.sin(time/55)*5;g.lineStyle(2,0x4c3a6e,.85).beginPath().moveTo(w.x-14,y-4+sy*.3).lineTo(w.x+14,y-4-sy*.3).moveTo(w.x-14,y+5-sy*.3).lineTo(w.x+14,y+5+sy*.3).strokePath()}
+      const ang=flash?0:time/70*w.d;
+      if(!flash)for(let i=3;i;i--)questSheet(g,w.x-w.d*i*17,y,21-i*2,12-i,ang-w.d*i*.5,0xb79bff,undefined,.4-.1*i);
+      else g.fillStyle(0xffffff,.35).fillCircle(w.x,y,32);
+      const at=questSheet(g,w.x,y,23,14,ang,flash?0xffffff:0xf3e4c2,flash?0xffdf6b:0x3d2410);
+      g.lineStyle(2,flash?0xffdf6b:0x5a4488,.9);for(const v of [-6,0,6]){const a=at(-15,v),b=at(v===6?6:15,v);g.lineBetween(a.x,a.y,b.x,b.y)}
       return true;
     }
   },
@@ -394,14 +435,14 @@ Object.assign(QUEST_MOVES,{
       /* 上空半透明印章輪廓＋紅色地面落點 */
       const sy=GROUND_Y-230+p*20;
       g.fillStyle(0xff2d45,.08+.12*p).fillRect(a.x-D.half,sy,D.half*2,GROUND_Y-sy+4);
-      questSeal(g,a.x,sy,D.half,.35+.5*p);
+      questSeal(ctx.front,a.x,sy,D.half,.35+.5*p);
       g.fillStyle(0xff2d45,.28+.32*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
       g.lineStyle(locked?5:3,locked?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.5-.5*p),26*(1.5-.5*p));
       ctx.say(a.n?"再蓋一印！快閃開":"天降大印！快走開");
       if(a.t>=w){a.stage="act";a.t=0;a.hit=false;a.slammed=false;ctx.hideWarn();playSfx("dash")}
     },
     act(ctx,a){
-      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx;
+      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.front;
       if(a.sub==="wait"){
         a.x=Phaser.Math.Clamp(h.x,ctx.room.gate+80,ctx.room.width-80);
         if(a.t>=D.reGap){a.stage="wind";a.sub="";a.t=0}
@@ -453,7 +494,7 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+5-b.y)*Math.min(1,dt/60);b.setAngle(2*p).setScale(ctx.k*1.01,ctx.k*(.97+.01*p));
     },
     stepWave(ctx,w,time,dt){
-      const D=ctx.cfg,h=ctx.hero,r=ctx.room,g=ctx.fx;
+      const D=ctx.cfg,h=ctx.hero,r=ctx.room,g=ctx.front;
       w.x+=w.d*w.v*dt/1000;w.rot+=w.d*dt*.016;
       const c=Math.cos(w.rot),sn=Math.sin(w.rot),L=26;
       const x1=w.x-c*L,y1=w.y-sn*L,x2=w.x+c*L,y2=w.y+sn*L;
@@ -550,7 +591,7 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+5-b.y)*Math.min(1,dt/60);b.setAngle(2.5*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
     },
     stepWave(ctx,w,time,dt){
-      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx;
+      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,g=ctx.fx,q=ctx.front;
       w.t+=dt;
       if(w.t<w.warn){
         const p=w.t/w.warn;
@@ -559,15 +600,15 @@ Object.assign(QUEST_MOVES,{
         g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(w.x,GROUND_Y+3,w.half*2*(1.4-.4*p),20*(1.4-.4*p));
         /* 高處蓄勢羽毛筆尖 */
         const qy=80+p*40;
-        g.fillStyle(0x1f2240,.75).fillTriangle(w.x-8,qy,w.x+8,qy,w.x,qy+32);
+        q.fillStyle(0x1f2240,.75).fillTriangle(w.x-8,qy,w.x+8,qy,w.x,qy+32);
         return true;
       }
       const p=Math.min(1,(w.t-w.warn)/110),tipY=150+p*(GROUND_Y-150);
       /* 繪製筆槍：金色筆尖＋墨黑筆身＋羽尾 */
-      g.fillStyle(0x1d1c33,1).fillRect(w.x-7,tipY-135,14,108);
-      g.fillStyle(0xf3d27a,1).fillTriangle(w.x-10,tipY-28,w.x+10,tipY-28,w.x,tipY+4);
-      g.fillStyle(0xe8ecff,.95).fillTriangle(w.x,tipY-138,w.x-22,tipY-188,w.x+4,tipY-172);
-      g.fillStyle(0xc8d2f0,.85).fillTriangle(w.x,tipY-138,w.x+20,tipY-182,w.x-2,tipY-168);
+      q.fillStyle(0x1d1c33,1).fillRect(w.x-7,tipY-135,14,108);
+      q.fillStyle(0xf3d27a,1).fillTriangle(w.x-10,tipY-28,w.x+10,tipY-28,w.x,tipY+4);
+      q.fillStyle(0xe8ecff,.95).fillTriangle(w.x,tipY-138,w.x-22,tipY-188,w.x+4,tipY-172);
+      q.fillStyle(0xc8d2f0,.85).fillTriangle(w.x,tipY-138,w.x+20,tipY-182,w.x-2,tipY-168);
       if(p>=1&&!w.slammed){
         w.slammed=true;
         s.fxDust(w.x,GROUND_Y+2,1.2,.6);s.fxRing(w.x,GROUND_Y-8,0x8ea6ff,1.2);playSfx("land");
@@ -604,16 +645,10 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+5-b.y)*Math.min(1,dt/60);b.setAngle(2.5*p).setScale(ctx.k*1.01,ctx.k*(.96+.01*p));
     },
     stepWave(ctx,w,time,dt){
-      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,r=ctx.room,g=ctx.fx;
+      const D=ctx.cfg,s=ctx.scene,h=ctx.hero,r=ctx.room,g=ctx.front;
       w.x+=w.d*w.v*dt/1000;
       if(time-(w.dust||0)>85){w.dust=time;s.fxSmoke(w.x-w.d*30,GROUND_Y-14,.7)}
-      const bob=Math.sin(time/55)*5;
-      /* 畫厚重墨浪＋金色大字筆觸 */
-      g.fillStyle(0x16142a,.96).fillRoundedRect(w.x-42,GROUND_Y-D.high-bob*.4,84,D.high+6,14);
-      g.fillStyle(0x3a2e68,.75).fillRoundedRect(w.x-34,GROUND_Y-D.high+8,68,D.high-10,10);
-      g.lineStyle(4,0xf3d27a,.95).lineBetween(w.x-18,GROUND_Y-D.high*.62,w.x+18,GROUND_Y-D.high*.62);
-      g.lineStyle(4,0xf3d27a,.95).lineBetween(w.x,GROUND_Y-D.high*.84,w.x-16,GROUND_Y-10);
-      g.lineStyle(4,0xf3d27a,.95).lineBetween(w.x,GROUND_Y-D.high*.62,w.x+18,GROUND_Y-10);
+      questInkWave(g,w.x,w.d,D.high,time);
       if(!w.hit&&Math.abs(h.x-w.x)<44&&h.body.bottom>GROUND_Y-D.high){w.hit=true;ctx.hurt(D.dmg,w.x-w.d*32)}
       return w.x>r.gate-70&&w.x<r.width+70;
     }
