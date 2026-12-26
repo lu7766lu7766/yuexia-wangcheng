@@ -100,7 +100,7 @@ test('pro-05 資料完整、正式寫 reply-foe 且缺圖退回 enemy-grimoire�
   assert.equal(info.itemCount, 4);
   assert.deepEqual(info.badRunes, [], '符文只用四種');
   assert.equal(info.bossFile, 'reply-foe');
-  assert.equal(info.bossTex, fs.existsSync(path.join(ROOT, 'assets/hd73/reply-foe.webp')) ? 'quest-boss' : 'enemy-grimoire');
+  assert.equal(info.bossTex, 'foe-ink');
   assert.equal(info.fly, false);
   assert.ok(info.moves.every(m => m[1] && m[2]));
   assert.deepEqual(info.bad, [], '關卡文字不可出現網頁名詞');

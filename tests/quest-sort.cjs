@@ -102,7 +102,7 @@ test('pro-04 資料完整、招式齊全、圖檔列入 sw.js、關卡文字不�
   assert.deepEqual(info.opts, [['綠印', 'check', 'green'], ['藍印', 'arrow', 'blue'], ['黃印', 'search', 'yellow'], ['紅印', 'gear', 'red']]);
   assert.ok(info.minCats >= 3, '抽題至少三色');
   assert.ok(info.hasThreeOnly, '抽題不一定四色各一');
-  assert.equal(info.bossTex, 'skeleton');
+  assert.equal(info.bossTex, 'foe-skeleton');
   assert.equal(info.fly, false);
   assert.ok(info.moves.every(m => m[1] && m[2]));
   assert.deepEqual(info.bad, [], '關卡文字不可出現網頁名詞');

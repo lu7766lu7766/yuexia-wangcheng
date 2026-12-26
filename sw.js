@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "80";
+const CACHE_VERSION = CACHE_PREFIX + "81";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "assets/hd76/fx-star-burst.webp",
@@ -17,6 +17,15 @@ const PRECACHE = [
   "assets/hd73/hall-desk.webp",
   "assets/hd73/hall-face.webp",
   "assets/hd73/hall-foe-face.webp",
+  "assets/hd81/foe-gargoyle.webp",
+  "assets/hd81/foe-imp.webp",
+  "assets/hd81/foe-grimoire.webp",
+  "assets/hd81/foe-skeleton.webp",
+  "assets/hd81/foe-ink.webp",
+  "assets/hd81/foe-gargoyle-s.webp",
+  "assets/hd81/foe-imp-s.webp",
+  "assets/hd81/foe-grimoire-s.webp",
+  "assets/hd81/foe-skeleton-s.webp",
   "assets/hd80/rest-room.webp",
   "assets/hd80/rest-font.webp",
   "assets/hd73/hall-gate.webp",
@@ -48,26 +57,27 @@ const PRECACHE = [
   "assets/hd73/sort-red.webp",
   "assets/hd73/sort-yellow.webp",
   "./",
-  "index.html?v=80",
-  "style.css?v=80",
-  "prologue.js?v=80",
-  "lesson.js?v=80",
-  "gear.js?v=80",
-  "level.js?v=80",
-  "teacher.js?v=80",
-  "slots.js?v=80",
-  "gates.js?v=80",
-  "quest-rooms.js?v=80",
-  "quest-foes.js?v=80",
-  "game.js?v=80",
-  "boss.js?v=80",
-  "quest.js?v=80",
-  "jobs.js?v=80",
-  "world.js?v=80",
-  "music.js?v=80",
-  "pwa.js?v=80",
-  "manifest.webmanifest?v=80",
-  "assets/phaser.min.js?v=80",
+  "index.html?v=81",
+  "style.css?v=81",
+  "prologue.js?v=81",
+  "lesson.js?v=81",
+  "gear.js?v=81",
+  "level.js?v=81",
+  "teacher.js?v=81",
+  "slots.js?v=81",
+  "gates.js?v=81",
+  "quest-rooms.js?v=81",
+  "quest-foes.js?v=81",
+  "game.js?v=81",
+  "boss.js?v=81",
+  "quest.js?v=81",
+  "jobs.js?v=81",
+  "world.js?v=81",
+  "foes.js?v=81",
+  "music.js?v=81",
+  "pwa.js?v=81",
+  "manifest.webmanifest?v=81",
+  "assets/phaser.min.js?v=81",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -488,13 +498,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=80")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=81")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

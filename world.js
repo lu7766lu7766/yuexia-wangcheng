@@ -16,7 +16,7 @@ const WORLD_SCENE={
   /* o：floor＝守衛站在地上時的中心高度、burn＝燒成灰（信使不燒，只是跪下）、lines＝接住光球後一行行浮出的字、
      onBurst＝守衛消失那一刻、done＝演完。守衛的倒下在按下最後一擊時就已經存檔，中途離開也不會少拿。 */
   bossFall(b,o={}){
-    const s=this,calm=s.fxReduced,add=Phaser.BlendModes.ADD,x0=b.x,y0=b.y,floor=o.floor??b.y,w=b.displayWidth*.6,h=b.displayHeight,colors=[0xfff4d6,0xffd98a,0xff9a4a];
+    const s=this,calm=s.fxReduced,add=Phaser.BlendModes.ADD,x0=b.x,y0=b.y,floor=o.floor??b.y,w=(o.fig?o.h*.8:b.displayWidth)*.6,h=o.h||b.displayHeight,colors=[0xfff4d6,0xffd98a,0xff9a4a];
     const at=(ms,run)=>s.time.delayedCall(ms,run),rnd=(a,c)=>a+Math.random()*(c-a);
     s.invulnUntil=Math.max(s.invulnUntil||0,s.time.now+16000);
     if(typeof Music!=="undefined")Music.duck?.([.25,3.4]);
@@ -52,10 +52,11 @@ const WORLD_SCENE={
       s.tweens.add({targets:core,alpha:0,duration:700,onComplete:()=>core.destroy()});
       if(o.burn===false){at(500,soul);return}
       b.setTint(0x6a4a52);
-      const fw=b.frame.realWidth,fh=b.frame.realHeight,line=s.add.graphics().setDepth(b.depth+.3).setBlendMode(add),top=b.y-h*b.originY;
+      const fw=b.frame.realWidth,fh=b.frame.realHeight,line=s.add.graphics().setDepth(b.depth+.3).setBlendMode(add);
+      const foot=o.fig?o.fig.foot:fh,head=o.fig?Math.max(0,o.fig.foot-o.fig.stature*1.05):0; /* 圖集的格子比身體大：從腳底線燒到頭頂 */
       s.tweens.addCounter({from:0,to:1,duration:BOSS_FALL.burn,ease:"Sine.easeIn",onUpdate:tw=>{
-        const p=tw.getValue(),y=top+h*(1-p),hw=w*.55*(1-.45*p);
-        b.setCrop(0,0,fw,fh*(1-p));s.bossShadow.setAlpha(.45*(1-p));
+        const p=tw.getValue(),cut=foot-(foot-head)*p,y=b.y+(cut-b.originY*fh)*b.scaleY,hw=w*.55*(1-.45*p);
+        b.setCrop(0,0,fw,p<.01?fh:p>.99?0:cut);s.bossShadow.setAlpha(.45*(1-p));
         line.clear().fillStyle(0xff7a2a,.4).fillEllipse(x0,y,hw*2.3,26).fillStyle(0xffd98a,.75).fillEllipse(x0,y,hw*1.6,9);
         if(!calm||Math.random()<.3)s.fxBurst(x0+rnd(-hw,hw),y,{n:3,dir:-Math.PI/2,spread:.9,speed:[50,210],grav:-170,colors:[0xffb24a,0xff7a2a,0xfff0b8,0x8a7a86],ttl:[520,1250],scale:1.1,shrink:.5});
       },onComplete:()=>{b.setVisible(false).setCrop();s.bossShadow.setVisible(false);b.clearTint();line.destroy()}});
