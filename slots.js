@@ -1,7 +1,7 @@
 "use strict";
-/* v70 手動存檔：每台裝置 10 個紀錄格。遊戲中的進度只放在這個分頁（sessionStorage 的 LIVE_STORE），
-   用來撐過 iPhone 殺頁重載；關掉分頁就沒了。要留下來，必須自己按「存檔」選一格。 */
-const SLOT_COUNT=10,SLOT_STORE="wangcheng-slots",LIVE_STORE="wangcheng-live",OLD_STORE="wangcheng";
+/* v70 每台裝置 10 個紀錄格，由玩家自己選格存。v74 另外有一格自動存檔（AUTO_STORE），不佔 10 格：
+   有進度就寫，關掉分頁、換天再開都能從主選單接著玩。這個分頁裡進行中的一局仍放 sessionStorage 的 LIVE_STORE，撐過 iPhone 殺頁重載。 */
+const SLOT_COUNT=10,SLOT_STORE="wangcheng-slots",AUTO_STORE="wangcheng-auto",LIVE_STORE="wangcheng-live",OLD_STORE="wangcheng";
 function blankState(){return {job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false}}
 /* 讀不懂的紀錄先另外留一份原始資料，不會被之後的存檔蓋掉 */
 function readSlots(){
@@ -36,6 +36,27 @@ function progressMark(){
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
  return (a>>>0).toString(36)+(b>>>0).toString(36)}
+/* 自動存檔：save() 之後 1.5 秒寫一次，切走分頁、回主選單、關頁前立刻補寫；內容沒變就不寫。
+   剛開新局還沒有任何進度時不寫，上一局的自動存檔要等新的一局真的有進度才會被蓋掉。kept＝當時的進度也在紀錄格裡。 */
+let autoTimer=0,autoMark=null,autoFailed=false;
+function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
+function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}
+function flushAuto(){
+ clearTimeout(autoTimer);autoTimer=0;
+ if(deviceWiped||!hasLive()||!S.run)return false;
+ const mark=progressMark()+"/"+S.savedMark;if(mark===autoMark)return true;
+ if(!hasProgress({...S,started:false}))return false;
+ if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+ try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run}));autoMark=mark;autoFailed=false;return true}
+ catch(e){autoFailed=true;return false}}
+/* 開新局或讀別格之前要不要先問：目前這局，或上次留在自動存檔的那一局，還沒存進紀錄格 */
+function atRisk(){const a=readAuto();return unsaved()||!!a&&!a.kept&&!(hasLive()&&a.run===S.run)}
+function askLose(what){return !atRisk()||confirm("自動存檔裡的這一局還沒存進紀錄格，"+what+"後就會被新的進度蓋掉：\n"+slotLine(unsaved()?slotOf(S):readAuto())+"\n\n要繼續嗎？")}
+function loadAuto(){
+ const a=readAuto();if(!a)return false;
+ closeSlots(false);closeMenu(false);
+ if(hasLive()&&a.run===S.run){enterExplore();return true} /* 就是目前這局 */
+ adoptState(a.data);S.started=true;S.run=a.run;save();refreshChar();setMsg("接著上次的冒險。");enterExplore(true);return true}
 function unsaved(){return !!S.started&&S.savedMark!==progressMark()}
 function hasLive(){return !!S.started}
 /* 這一格是不是目前這局：同一次存檔、同一班才算。別的分頁蓋過、換了班級或匯入 CSV 之後，要再問一次才能覆蓋 */
@@ -53,13 +74,13 @@ function saveToSlot(i){
  markSaved(i,list[i].at);save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");return true}
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
- if(unsaved()&&!confirm("目前這局還沒存檔，讀取後就會不見。\n\n要讀取第 "+(i+1)+" 格嗎？"))return false;
+ if(!askLose("讀取第 "+(i+1)+" 格"))return false;
  closeSlots(false);closeMenu(false);adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);save();refreshChar();
  setMsg("已讀取第 "+(i+1)+" 格。");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；平靜模式與變身操作方式是設定，照舊 */
 function newAdventure(){
- if(unsaved()&&!confirm("目前這局還沒存檔，開始新的冒險就會不見。\n\n要重新開始嗎？"))return;
+ flushAuto();if(!askLose("開始新的冒險"))return;
  adoptState({...blankState(),calmMode:S.calmMode,transformMode:S.transformMode});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
@@ -68,8 +89,8 @@ function slotTime(at){const d=new Date(at),p=n=>String(n).padStart(2,"0");return
 function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||"建城師")+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
 function openSlots(mode){
  const p=$("slotPanel");if(!p||!p.classList.contains("hidden"))return;
- slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
- renderSlots(mode==="save"?"選一格存檔。遊戲不會自動存檔，離開前記得存。":"選一格接著玩。");
+ flushAuto();slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
+ renderSlots(mode==="save"?"進度會自動存檔。想另外留一份，就選一格存。":"選一格接著玩。");
  $("slotClose").focus({preventScroll:true})}
 function closeSlots(resume=true){
  const p=$("slotPanel");if(!p||p.classList.contains("hidden"))return;
@@ -77,12 +98,15 @@ function closeSlots(resume=true){
  if(!$("scr-title").classList.contains("hidden"))refreshTitle();if(resume)resumeExplore()}
 function renderSlots(message=""){
  if($("slotPanel").classList.contains("hidden"))return;
- const saving=slotMode==="save",list=readSlots();
+ const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
- $("slotList").innerHTML=list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
+ $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b><span>${htmlText(slotLine(auto))}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${now?"・目前這局":""}</small></span></button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
   <b>${i+1}</b><span>${s?htmlText(slotLine(s))+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span></button>`).join("")}
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
-addEventListener("storage",e=>{if(e.key!==SLOT_STORE)return;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
-/* 關掉或重新整理分頁前提醒（iPhone 不支援這種提醒，所以遊戲選單也會標出來） */
+addEventListener("storage",e=>{if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
+/* 切走、關掉分頁前補寫自動存檔；只有寫不進去（空間不足）才提醒 */
+addEventListener("pagehide",flushAuto);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()});
+setInterval(flushAuto,20000);
 let leaveQuietly=false;
-addEventListener("beforeunload",e=>{if(leaveQuietly||deviceWiped||!unsaved())return;e.preventDefault();e.returnValue=""});
+addEventListener("beforeunload",e=>{if(flushAuto()||leaveQuietly||deviceWiped||!autoFailed||!unsaved())return;e.preventDefault();e.returnValue=""});

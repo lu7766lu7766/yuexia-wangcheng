@@ -101,9 +101,9 @@ let deviceWiped=false;
 function clearDevice(){
  if(!Teacher.is())return;
  const used=readSlots().filter(Boolean).length;
- if(!confirm("清除這台裝置上的全部紀錄？\n\n會刪掉 "+SLOT_COUNT+" 個紀錄格（目前有 "+used+" 個）和正在玩的這一局，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先讀取那一格，再按「匯出 CSV」。"))return;
+ if(!confirm("清除這台裝置上的全部紀錄？\n\n會刪掉 "+SLOT_COUNT+" 個紀錄格（目前有 "+used+" 個）、自動存檔和正在玩的這一局，回到第一次開啟的樣子。測試模式也會一起關掉。\n\n刪掉後無法復原；要留底請先讀取那一格，再按「匯出 CSV」。"))return;
  deviceWiped=true; /* 之後的 save() 不可以把舊紀錄寫回去 */
- for(const key of [OLD_STORE,OLD_STORE+"-broken",SLOT_STORE,SLOT_STORE+"-broken","yuexia-student-v1"])localStorage.removeItem(key);
+ for(const key of [OLD_STORE,OLD_STORE+"-broken",SLOT_STORE,SLOT_STORE+"-broken",AUTO_STORE,"yuexia-student-v1"])localStorage.removeItem(key);
  for(const key of [LIVE_STORE,"wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
  Teacher.saveTrial(false);location.reload();
 }
