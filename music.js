@@ -7,6 +7,7 @@ const MUSIC_DIR="assets/bgm77/",MUSIC_LEAD=.3; /* 換曲子檔案時一律換資
 const musicPath=name=>MUSIC_DIR+name+".mp3";
 /* 更新到一半可能配到舊版主程式：沒有這些功能就安靜，不報錯 */
 if(typeof playCue!=="function")window.playCue=()=>false;
+if(typeof musicSting!=="function")window.musicSting=()=>false;
 const Volume=(()=>{
   const read=(k,d)=>{try{const v=parseInt(localStorage.getItem("wangcheng-vol-"+k),10);return v>=0&&v<=100?v:d}catch(e){return d}};
   const v={music:read("music",70),sfx:read("sfx",100)};
@@ -19,7 +20,7 @@ function musicCue(){
   const menu=on("pausePanel")||on("settingsPanel")||on("slotPanel")||on("teacherPanel")||on("helpPanel")||on("jobPanel");
   if(on("scr-title")||on("scr-select"))return{name:"title",soft:false};
   if(on("scr-student"))return{name:null};
-  if(on("scr-main"))return typeof currentRoom!=="undefined"&&currentRoom?{name:null}:{keep:true,soft:true}; /* 老師講課時安靜；看地圖、裝備時沿用原曲轉小聲 */
+  if(on("scr-main"))return on("view-room")?{name:null}:{keep:true,soft:true}; /* 老師講課時安靜；看地圖、裝備時沿用原曲轉小聲 */
   const s=typeof battleScene!=="undefined"?battleScene:null;
   if(!s?.cfg||!s.sys?.settings||s.sys.settings.status<4)return{keep:true,soft:menu};
   if(s.mode==="boss"){
@@ -38,7 +39,8 @@ function musicCue(){
 const Music=(()=>{
   const FADE=1.1,THINK_HZ=1500,OPEN_HZ=18000,RETRY=8000;
   const files=new Map();                /* 壓縮檔留在記憶體（一首約 1 MB）；解碼後的只留正在放的那一首 */
-  let cur=null,wantName=null,cue={},shaped="",loading=false,retryAt=0,ticket=0,timer=0,stingUntil=0;
+  let cur=null,wantName=null,cue={},shaped="",loading=false,retryAt=0,ticket=0,timer=0,stingTicket=-1,decodeCtx=null;
+  const fading=new Set();
   const target=(name,c)=>Volume.get("music")/100*(MUSIC_TRACKS[name].gain??1)*(c.soft?.45:c.think?.42:c.talk?.7:1);
   const shapeKey=c=>[c.think?1:0,c.soft?1:0,c.talk?1:0,Volume.get("music")].join();
   function load(name){
@@ -47,15 +49,15 @@ const Music=(()=>{
   }
   /* 解成 32 kHz：聽感幾乎不變，一首少佔三分之一記憶體；舊瀏覽器不支援就用輸出的取樣率 */
   function decode(ctx,data){
-    const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;let dc=ctx;
-    try{if(O)dc=new O(2,1,32000)}catch(e){dc=ctx}
+    const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!decodeCtx&&O)try{decodeCtx=new O(2,1,32000)}catch(e){} /* 共用一個：iPhone 開太多個會失敗 */
     const run=c=>new Promise((ok,no)=>{const p=c.decodeAudioData(data.slice(0),ok,no);if(p?.then)p.then(ok,no)});
-    return run(dc).catch(()=>run(ctx));
+    return decodeCtx?run(decodeCtx).catch(()=>run(ctx)):run(ctx);
   }
   function ramp(param,to,t,sec,exp){param.cancelScheduledValues(t);param.setValueAtTime(param.value,t);exp?param.exponentialRampToValueAtTime(to,t+sec):param.linearRampToValueAtTime(to,t+sec)}
   function fadeOut(v,sec){
     if(!v||v.ended)return;v.ended=true;
-    try{const t=v.ctx.currentTime;ramp(v.gain.gain,0,t,sec);v.src.stop(t+sec+.05)}catch(e){}
+    try{const t=v.ctx.currentTime;ramp(v.gain.gain,0,t,sec);v.src.stop(t+sec+.05);fading.add(v)}catch(e){}
   }
   function shape(v,c,sec=.5){
     shaped=shapeKey(c);
@@ -66,13 +68,14 @@ const Music=(()=>{
     try{
       const bus=AudioSfx.bus?.(),data=bus&&await load(name),buffer=data&&mine===ticket?await decode(bus.ctx,data):null;
       if(mine!==ticket)return;
-      if(!buffer||muted){retryAt=performance.now()+RETRY;return}
+      if(!buffer){retryAt=performance.now()+RETRY;return}
+      if(muted||document.hidden||!Volume.get("music"))return; /* 解碼途中切到背景或關掉音樂：不要播出舊的 */
       const {ctx,out}=bus,info=MUSIC_TRACKS[name],src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),dip=ctx.createGain(),t=ctx.currentTime;
       src.buffer=buffer;filter.type="lowpass";filter.frequency.setValueAtTime(OPEN_HZ,t);gain.gain.setValueAtTime(0,t);
       src.connect(filter);filter.connect(gain);gain.connect(dip);dip.connect(out);
-      const v={name,ctx,src,filter,gain,dip,ended:false};
+      const v={name,ctx,src,filter,gain,dip,ended:false,stingEnd:opts.sting?t+info.len:0};
       if(info.loop){src.loop=true;src.loopStart=MUSIC_LEAD;src.loopEnd=MUSIC_LEAD+info.loop}
-      src.onended=()=>{v.ended=true;for(const n of[src,filter,gain,dip])try{n.disconnect()}catch(e){}if(cur===v)cur=null};
+      src.onended=()=>{v.ended=true;fading.delete(v);for(const n of[src,filter,gain,dip])try{n.disconnect()}catch(e){}if(cur===v)cur=null};
       fadeOut(cur,opts.cut??FADE);cur=v;
       src.start(t,info.loop?MUSIC_LEAD:0);shape(v,opts.sting?{}:cue,opts.sting?.02:.7);
     }catch(e){if(mine===ticket)retryAt=performance.now()+RETRY}
@@ -81,10 +84,12 @@ const Music=(()=>{
   function silence(sec=FADE){ticket++;loading=false;wantName=null;fadeOut(cur,sec);cur=null}
   function tick(){
     const now=performance.now();
-    if(muted||document.hidden||now<stingUntil||!AudioSfx.bus?.(true))return; /* 還沒有手勢解鎖：不下載也不播 */
+    if(muted||document.hidden||!AudioSfx.bus?.(true))return; /* 還沒有手勢解鎖：不下載也不播 */
     if(cur&&cur.ctx!==AudioSfx.bus?.(true).ctx)silence(0); /* 音訊環境重建過 */
     const c=musicCue(),name=c.keep?wantName:c.name;cue=c;
-    if(!name||!MUSIC_TRACKS[name]||!Volume.get("music")){if(wantName||cur)silence();return}
+    const quiet=!Volume.get("music")||!c.keep&&!c.name; /* 關掉音樂、老師開始講課：短句也要停 */
+    if(!quiet&&(loading&&ticket===stingTicket||cur?.stingEnd&&!cur.ended&&cur.ctx.currentTime<cur.stingEnd))return;
+    if(quiet||!name||!MUSIC_TRACKS[name]){if(wantName||cur||loading)silence();return}
     if(name!==wantName){wantName=name;retryAt=0;start(name,c);return}
     if(!cur&&!loading&&now>=retryAt){start(name,c);return}
     if(cur&&cur.name===name&&shapeKey(c)!==shaped)shape(cur,c);
@@ -92,15 +97,15 @@ const Music=(()=>{
   /* 過關、倒下的短句：原曲先讓開，播完再依畫面接回去 */
   function sting(name){
     const info=MUSIC_TRACKS[name];if(!info||muted||!Volume.get("music")||!AudioSfx.bus?.(true))return;
-    stingUntil=performance.now()+info.len*1000;wantName=null;start(name,{},{cut:.35,sting:true});
+    wantName=null;start(name,{},{cut:.35,sting:true});stingTicket=ticket;
   }
   /* 敵人預警、破盾、重擊時音樂讓一下，重要的聲音才聽得清楚 */
   function duck([depth,hold]){
     if(!cur||cur.ended)return;
     try{const p=cur.dip.gain,t=cur.ctx.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(depth,t+.03);p.setValueAtTime(depth,t+.03+hold);p.linearRampToValueAtTime(1,t+.03+hold+.45)}catch(e){}
   }
-  return{sting,tick,duck,stop:()=>{stingUntil=0;silence(.05)},init(){timer||=setInterval(tick,220)},
-    refresh(){if(cur&&!cur.ended&&wantName&&Volume.get("music"))shape(cur,cue,.08);tick()},
+  return{sting,tick,duck,stop(){silence(.05);for(const v of fading)try{v.src.stop()}catch(e){}},init(){timer||=setInterval(tick,220)},
+    refresh(){if(cur&&!cur.ended&&Volume.get("music"))shape(cur,cur.stingEnd?{}:cue,.08);tick()},
     get playing(){return cur&&!cur.ended?cur.name:null},get voice(){return cur},prefetch:load};
 })();
 /* 介面按鈕的輕點聲；戰鬥用的觸控鍵不在這些面板裡，不會跟著響 */

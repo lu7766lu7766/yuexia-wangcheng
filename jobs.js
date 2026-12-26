@@ -35,6 +35,8 @@ function pickSwapGender(g){jobGender=g;renderJobPanel()}
 function swapJob(){
  if(!S.jobPass||jobPick===S.job||!Object.hasOwn(JOBS,jobPick))return;
  const kit=jobKit(jobPick);
+ if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
+ if(typeof activeQuestId!=="undefined")activeQuestId=null;
  S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;S.jobPass=false;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}
  save();playCue("gear-equip");enterExplore(true)}

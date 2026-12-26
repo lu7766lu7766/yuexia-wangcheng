@@ -89,3 +89,24 @@ test('v77 敵人預警、答對、答錯、領獎各有自己的聲音，不再�
   assert.ok(used.size >= 22, '情境音效 ' + used.size);
   assert.match(read('quest.js'), /this\.boss\.setFlipX\(dir>0\);playCue\("foe-warn"\)/); assert.match(read('quest.js'), /this\.fails\+\+;this\.fires=\[0,0\];playCue\("quiz-wrong"\)/);
 });
+
+test('v77 過關短句播放中也能關音樂、老師開教材就停；看過教材再開地圖只退小聲；切背景時不播舊曲；解碼環境只開一個', { timeout: 120000 }, async t => {
+  const page = await open(t, { init: () => { sessionStorage.setItem('wangcheng-role', 'teacher'); const O = window.OfflineAudioContext; window.made = 0; window.OfflineAudioContext = class extends O { constructor(...a) { super(...a); if (a[2] === 32000) window.made++; } }; } });
+  await page.mouse.click(5, 5); await enter(page); await ready(page, 'explore'); await playing(page, 'explore');
+  const wait = ms => page.waitForTimeout(ms);
+  await page.evaluate(() => musicSting('win')); await playing(page, 'win'); await wait(500);
+  const half = await page.evaluate(async () => { const a = Music.voice.gain.gain.value; Volume.set('music', 35); await new Promise(r => setTimeout(r, 300)); return Music.voice.gain.gain.value / a; });
+  assert.ok(Math.abs(half - .5) < .06, '短句也跟著音量 ' + half);
+  await page.evaluate(() => Volume.set('music', 0)); await wait(400); assert.equal(await page.evaluate(() => Music.playing), null, '拉到 0 就停');
+  await page.evaluate(() => Volume.set('music', 70)); await playing(page, 'explore');
+  await page.evaluate(() => musicSting('win')); await playing(page, 'win');
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id).filter(i => i !== 'boss'); openLesson('pro-01'); }); await wait(900); assert.equal(await page.evaluate(() => Music.playing), null, '講課時安靜');
+  await page.evaluate(() => closeTools()); await ready(page, 'explore'); await playing(page, 'explore');
+  await page.evaluate(() => openTools('equip')); await wait(900);
+  assert.deepEqual(await page.evaluate(() => [Music.playing, !!currentRoom, Music.voice.gain.gain.value < Volume.get('music') / 100 * MUSIC_TRACKS.explore.gain * .6]), ['explore', true, true], '看裝備只退小聲');
+  await page.evaluate(() => closeTools()); await playing(page, 'explore');
+  /* 解碼途中切到背景 */
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.away }); window.away = false; musicSting('lose'); window.away = true; }); await wait(900);
+  assert.notEqual(await page.evaluate(() => Music.playing), 'lose'); await page.evaluate(() => { window.away = false; }); await playing(page, 'explore');
+  assert.equal(await page.evaluate(() => made), 1);
+});

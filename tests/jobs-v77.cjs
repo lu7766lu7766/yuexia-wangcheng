@@ -90,11 +90,28 @@ test('v77 換職業機會跟著匯出匯入：用掉就是用掉，還在就還�
     window.confirm = () => true;
     let text = ''; const blob = window.Blob; window.Blob = function (parts, o) { text = parts.join(''); return new blob(parts, o); };
     const out = [], round = async (pass, strip) => {
-      S.boss = 0; S.jobPass = pass; save(); text = ''; exportCSV(); const csv = strip ? text.replace(/^換職業機會.*\n/m, '') : text;
+      S.boss = 0; S.jobPass = pass; save(); text = ''; exportCSV(); const csv = strip ? text.replace(strip, '') : text;
       S.jobPass = !pass; save(); const d = new DataTransfer(); d.items.add(new File([csv], 'a.csv', { type: 'text/csv' }));
       $('csvFile').files = d.files; $('csvFile').dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 400)); out.push(S.jobPass, csv.includes('換職業機會'));
     };
-    await round(false); await round(true); await round(false, true); return out;
+    await round(false); await round(true); await round(false, /^換職業機會.*\n/m); await round(true, /^(換職業機會|BossHP|已點亮房間).*\n/gm); return out;
   });
-  assert.deepEqual(got, [false, true, true, true, true, false]);
+  assert.deepEqual(got, [false, true, true, true, true, false, false, false], '只有課堂紀錄的檔不動換職業機會');
+});
+
+test('v77 換完站在原地；教師復原 Boss 結算會收回那次機會；直式手機面板改成一欄、不出界', { timeout: 120000 }, async t => {
+  const [page, tall] = await Promise.all([open(t), open(t, { width: 375, height: 667 })]);
+  const shot = p => p.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.loot.own.push('w-mechanic-5'); });
+  await play(page); await shot(page);
+  assert.deepEqual(await page.evaluate(() => {
+    S.boss = 40; S.jobPass = false; S.bossSubmit = null; $('submitRate').value = 100; bossSubmit(); const won = [S.boss, S.jobPass]; bossUndoSubmit(); const back = [S.boss, S.jobPass];
+    S.boss = 40; S.jobPass = true; bossSubmit(); bossUndoSubmit(); return [won, back, S.jobPass];
+  }), [[0, true], [40, false], true]);
+  await page.evaluate(() => { S.boss = 0; S.jobPass = true; battleScene.hero.x = 1500; battleScene.syncHeroBody(); openJobPanel(); pickSwap('mechanic'); swapJob(); });
+  await ready(page, 'mechanic'); assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1500) < 60, '位置');
+  await tall.evaluate(() => { S.job = 'builder'; S.gender = '男版'; S.boss = 0; S.jobPass = true; $('scr-title').classList.add('hidden'); openJobPanel(); }); await shot(tall);
+  const v = await tall.evaluate(() => { const box = $('jobPanel').querySelector('.job-swap').getBoundingClientRect(), c = [...document.querySelectorAll('.job-card')].map(e => e.getBoundingClientRect());
+    return { cols: new Set(c.map(r => Math.round(r.left))).size, w: c[0].width, in: [...document.querySelectorAll('#jobPanel .job-card, #jobPanel button')].every(e => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right + .5; }), cut: [...document.querySelectorAll('.job-card')].some(e => e.scrollWidth > e.clientWidth + 1) }; });
+  if (process.env.SHOT) await tall.screenshot({ path: process.env.SHOT });
+  assert.deepEqual([v.cols, v.w > 280, v.in, v.cut], [1, true, true, false], JSON.stringify(v));
 });
