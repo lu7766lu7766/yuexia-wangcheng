@@ -43,11 +43,12 @@ test('v76 同樣站著不動的時間裡，星落打單體至少是普攻的 2.2
     const spent = s.time.now - from, star = lost(a);
     a.setData('hp', 1e6); stand(1000); const start = s.time.now; while (s.time.now - start < spent + 400) { if (s.time.now - start < spent) s.attack(1); step(); }
     const basic = lost(a), group = [put(0, 1120), put(1, 1210), put(2, 1300)]; cast(1000, GROUND_Y, 1); for (let i = 0; i < 100; i++) step();
-    return { spent, star, basic, moved, group: group.map(lost), cost: s.spellCost(), atk: s.cfg.stats.atk };
+    return { spent, star, basic, moved, group: group.map(lost), close: (() => { group.slice(1).forEach(m => { m.body.enable = false; }); put(0, 1010); cast(1000, GROUND_Y, 1); for (let i = 0; i < 100; i++) step(); return lost(a); })(), cost: s.spellCost(), atk: s.cfg.stats.atk };
   });
   const m = JSON.stringify(r);
   assert.ok(r.star >= r.basic * 2.2 && r.star <= r.basic * 5, m);
   assert.ok(r.group.every(v => v >= r.atk * 5.5), m);
+  assert.ok(r.close >= r.atk * 5.5, '貼在身前也要打得到 ' + m);
   assert.ok(r.moved === 0 && r.spent > 1000 && r.spent < 1400 && r.cost === 65, m);
 });
 
@@ -76,7 +77,7 @@ test('v76 星星不越過柵欄與橋中線；高台上放會落在高台，超�
     for (const [name, x, y, face] of [['柵欄前', fence.left - 140, GROUND_Y, 1], ['柵欄後', fence.right + 140, GROUND_Y, -1], ['貼著柵欄', fence.left - 40, GROUND_Y, 1], ['橋前', 3520, GROUND_Y, 1], ['高台', DEMO.platform.x1 + 20, top, 1], ['高台邊', DEMO.platform.x2 - 20, top, 1]]) {
       if (name === '高台邊') { q.mobs[0].body.enable = false; q.mobs[0].setPosition(-900, 0); }
       if (name === '高台') put(0, DEMO.platform.x2 - 20, top - 54); const c = cast(x, y, face); let over = -1e9, n = 0; const all = new Set();
-      while (s.starShow && n++ < 200) { step(); s.starShow?.all.forEach(o => all.add(o)); for (const b of s.starShow?.booms || []) { const stop = c.stars[0].stopX; if (stop !== undefined) over = Math.max(over, ((b.x - stop) * face + b.rx) , ((b.x - stop) * face + b.w / 2) - Math.abs(stop - b.x) * .2); } }
+      while (s.starShow && n++ < 200) { step(); s.starShow?.all.forEach(o => all.add(o)); for (const b of s.starShow?.booms || []) { const stop = c.stars[0].stopX; if (stop !== undefined) over = Math.max(over, (b.x - stop) * face + b.rx, (b.x - stop) * face + Math.max(b.a.displayWidth, b.b?.displayWidth || 0) / 2, (s.starShow.x - stop) * face + s.starShow.disc.displayWidth * s.starShow.sky.scaleX / 2); } }
       out.push({ name, bottom: q.mobs[0].body.bottom, over: Math.round(over), foot: c.stars.map(h => h.originY), left: [...all].filter(o => o.active).length, hurt: 1e6 - q.mobs[0].getData('hp'), stop: c.stars[4].stopX !== undefined });
     }
     q.mobs[0].body.enable = false; const all = []; for (const end of [() => s.clearAttacks(), () => { s.invulnUntil = 0; s.hp = 1; s.hurtHero(99, 0); }]) { cast(1000, GROUND_Y, 1); for (let i = 0; i < 50; i++) step(); const o = s.starShow.all.slice(); end(); all.push([s.starShow, o.filter(v => v.active).length]); }

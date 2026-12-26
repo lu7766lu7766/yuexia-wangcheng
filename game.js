@@ -381,6 +381,7 @@ function sfxCues(kind,opts={}){
     case "hurt":return [["hurt"]];
     case "dash":return [["dash",.8]];
     case "boom":return [["boom"]];
+    case "stardive":return [["cast-heavy"]]; /* 巨星下墜；獨立事件，小星命中時不會把它收掉 */
     case "starfall":return opts.big?[["boom",1,.8],["hit-magic-heavy",1,.8],["cast-heavy",.7,.75]]:[["cast-bolt",.55,1.2]]; /* 小星清脆、巨星低沉 */
     case "jump":return form==="霧"?[["mist",.4,1.3]]:opts.air?[["jump",.6,1.28],["dash",.3,1.35]]:[["jump",.6,form==="狼"?.9:1]];
     case "land":return opts.hard?[["land-hard",.85]]:[["land",.5]];
@@ -570,6 +571,11 @@ const AudioSfx=(()=>{
    synth(ctx,dest,buf,"transform",{form:"霧"});
   }else if(kind==="magic"){
    synth(ctx,dest,buf,opts.job==="mechanic"?"dash":"attack",{job:opts.job,stage:2});
+  }else if(kind==="stardive"){
+   tone(ctx,dest,{at:base,type:"sine",f0:900,f1:180,dur:.26,atk:.02,gain:.04});
+  }else if(kind==="starfall"){
+   if(opts.big)tone(ctx,dest,{at:base,type:"triangle",f0:120,f1:38,dur:.32,atk:.004,gain:.09});
+   burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:opts.big?900:1900,ff1:opts.big?160:700,q:1.1,dur:opts.big?.3:.08,atk:.004,gain:opts.big?.09:.04});
   }else if(kind==="dash"||kind==="boom"){
    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:1750,ff1:370,q:1.1,dur:.138,atk:.033,gain:.085});
   }else if(kind==="jump"){
@@ -3488,7 +3494,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.showDashHint("");
     const clearInput=()=>{resetBattleInput();resetSceneKeys();this.clearHitstop()};
-    this.events.once("shutdown",()=>{this.clearHitstop();this.clearQuake()});
+    this.events.once("shutdown",()=>{this.clearHitstop();this.clearQuake();this.clearStarShow()});
     this.events.on("pause",clearInput);
     this.events.once("shutdown",()=>{
       this.events.off("pause",clearInput);
@@ -5606,7 +5612,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const m of this.foes()){
       if(!m?.body?.enable||m.getData("dead")||m.isBossLetter||m.eliteBolt)continue;
       const d=(m.body.center.x-b.center.x)*face;
-      if(d>20&&d<far+110&&Math.abs(m.body.bottom-b.bottom)<190&&d<best){best=d;foe=m}
+      if(d>-20&&d<far+110&&Math.abs(m.body.bottom-b.bottom)<190&&d<best){best=d;foe=m}
     }
     return {foe,d:foe?Phaser.Math.Clamp(best,near,far):STARFALL.near,floor:foe?this.starFloor(foe.body.center.x,foe.body.bottom-10):null}; /* 敵人在高台上，星星就落在那一層 */
   }
@@ -6091,8 +6097,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   openStarShow(cast,b){
     this.clearStarShow();
-    const {d:aim}=this.starAim(cast.face,b),x=b.center.x+cast.face*aim,cam=this.cameras.main;
-    const q=this.starShow={cast,stars:null,x,y:Math.max(cam.worldView.y+74,b.bottom-STARFALL.sky),foot:b.bottom,all:[],falls:[],booms:[],flash:0};
+    const {d:aim}=this.starAim(cast.face,b),{main}=STARFALL,cam=this.cameras.main;
+    let x=b.center.x+cast.face*aim;
+    const stop=this.attackBarrier(b.center.x,b.bottom-main.lift,cast.face,main.ry);
+    if(stop!==undefined)x=stop-cast.face*Math.max((stop-x)*cast.face,235); /* 靠近柵欄、橋中線：星陣往法師這側挪，不展開到另一邊 */
+    const q=this.starShow={cast,stars:null,spread:stop===undefined?.35:0,sparkAt:0,x,y:Math.max(cam.worldView.y+74,b.bottom-STARFALL.sky),foot:b.bottom,all:[],falls:[],booms:[],flash:0};
     const keep=o=>(q.all.push(o),o);
     /* 只壓暗背景與地板；角色和敵人在上層，仍看得清楚 */
     q.dim=keep(this.add.rectangle(585,270,1400,700,0x0b0322).setScrollFactor(0).setDepth(2.6).setAlpha(0));
@@ -6129,7 +6138,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     q.white.setAlpha(reduced||after<0?0:Math.max(0,.3*(1-after/80)));
     /* 星陣：先由小展開再緩緩轉動，巨星穿過之後散去 */
     const open=1-(1-rise)**3,gone=Phaser.Math.Clamp((t-main.at+main.fall*.5)/260,0,1),spin=reduced?0:(time-cast.start)/1000;
-    const r=(reduced?1:.25+.75*open)*(1+gone*.35);
+    const r=(reduced?1:.25+.75*open)*(1+gone*q.spread),tick=time-q.sparkAt>=15; /* 星屑按時間噴，120 Hz 螢幕不會多一倍 */
+    if(tick)q.sparkAt=time;q.tick=tick;
     q.sky.setScale(r,r*.36).setAlpha(open*(1-gone));
     q.disc.setDisplaySize(470,470).setRotation(spin*.9);
     q.inner.setDisplaySize(265,265).setRotation(-spin*1.7).setAlpha(.8);
@@ -6143,7 +6153,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         g.fillStyle(c,a*beam).fillPoints([{x:p.x-w*k*.5,y:p.y},{x:p.x+w*k*.5,y:p.y},{x:q.x+w*k*3,y:q.y},{x:q.x-w*k*3,y:q.y}],true);
       g.fillStyle(STAR_VIOLET,.32).fillCircle(p.x,p.y,9+9*rise);
       this.astralFlare(g,p.x,p.y,12+14*rise,18+22*rise,STAR_CORE,.95);
-      if(!reduced&&rise<1&&Math.random()<.6){ /* 星屑往杖尖收攏 */
+      if(!reduced&&tick&&rise<1&&Math.random()<.6){ /* 星屑往杖尖收攏 */
         const a=Math.random()*Math.PI*2,d=70+Math.random()*50;
         this.fxParticle({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d,vx:-Math.cos(a)*d*3,vy:-Math.sin(a)*d*3,ttl:300,frame:1,tint:Math.random()<.4?STAR_GOLD:0xc79bff,scale:1.1,depth:12});
       }
@@ -6157,14 +6167,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const shape=weaponAttackShape(hit,hit.hitStart),foot=hit.originY;
     if(!hit.comet){
       q.all.push(hit.comet=this.starImage("comet",hit.big?12.2:11.8,hit.big?0:1).setOrigin(.5,.88));
-      if(hit.big)playSfx("cast",{stage:2});
+      if(hit.big)playSfx("stardive");
     }
     const k=reduced?1:Math.min(1,p)**(hit.big?1.9:1.4),sx=q.x+(hit.big?-hit.face*96:(hit.starWave-1.5)*74),sy=q.y-(hit.big?120:0);
     const x=sx+(shape.x-sx)*k,y=sy+(foot-6-sy)*k,h=hit.big?520*(.66+.34*k):180,w=hit.comet.starArt?h*.5:h*.34;
     hit.comet.setVisible(true).setPosition(x,y).setDisplaySize(w,h).setRotation(Math.atan2(foot-6-sy,shape.x-sx)-Math.PI/2).setAlpha(reduced?.8:Math.min(1,p*4));
     if(hit.big){ /* 落點先亮起來 */
       q.ground.setVisible(true).setPosition(shape.x,foot).setDisplaySize(shape.rx*(1.2+1.4*k),46+44*k).setAlpha(.25+.75*k);
-      if(!reduced)for(let i=0;i<2;i++)this.fxParticle({x:x+Phaser.Math.Between(-34,34),y:y-Phaser.Math.Between(20,150),vx:Phaser.Math.Between(-60,60),vy:-Phaser.Math.Between(40,160),
+      if(!reduced&&q.tick)for(let i=0;i<2;i++)this.fxParticle({x:x+Phaser.Math.Between(-34,34),y:y-Phaser.Math.Between(20,150),vx:Phaser.Math.Between(-60,60),vy:-Phaser.Math.Between(40,160),
         ttl:420,frame:i,tint:i?STAR_GOLD:0xc79bff,scale:1.5,shrink:1,depth:12});
     }
   }
@@ -6178,11 +6188,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(!q)return;
     hit.comet?.setVisible(false);
-    const room=hit.stopX===undefined?Infinity:Math.abs(hit.stopX-shape.x)*2.3; /* 靠近柵欄、橋中線時爆光跟著縮，不畫到另一邊 */
+    const room=hit.stopX===undefined?Infinity:Math.abs(hit.stopX-shape.x)*1.75; /* 靠近柵欄、橋中線時爆光跟著縮，不畫到另一邊 */
     const w=Math.min(hit.big?560:190,room),make=(key,depth,frame)=>{const i=this.starImage(key,depth,frame);q.all.push(i);return i};
     /* 爆光在敵人之上、主角之下：炸得再大也看得到法師 */
     const boom={at:now,x:shape.x,foot,w,big:hit.big,rx:Math.min(shape.rx,room/2),
-      a:make("burst",hit.big?9.6:9.4,hit.big?0:2).setOrigin(.5,.93),b:hit.big?make("burst",9.5,1).setOrigin(.5,.93).setFlipX(true):null,
+      a:make("burst",hit.big?9.6:9.4,0).setOrigin(.5,.93),b:hit.big?make("burst",9.5,1).setOrigin(.5,.93).setFlipX(true):null,
       core:make("none",9.7),pillar:hit.big?make("none",9.3).setOrigin(.5,1):null,ring:this.add.graphics().setDepth(8.6).setBlendMode(Phaser.BlendModes.ADD).setPosition(shape.x,foot)};
     q.all.push(boom.ring);q.booms.push(boom);
     this.drawStarBoom(boom,now); /* 扣血的這一幀就看得到爆光，不晚一幀 */
