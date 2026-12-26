@@ -290,7 +290,7 @@ test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成�
     closeTools();
   });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.cfg?.jobKey === 'mechanic' && battleScene.hero?.body.blocked.down, null, { timeout: 30000 });
-  assert.deepEqual(await page.evaluate(() => [S.hero, battleScene.maxhp, battleScene.cfg.sheet]), [{ lv: 9, xp: 10 }, Math.round(110 * 1.16), 'hero-mechanic-f']);
+  assert.deepEqual(await page.evaluate(() => [S.hero, battleScene.maxhp, battleScene.cfg.sheet]), [{ lv: 9, xp: 10 }, Math.round(110 * 1.16) + 8, 'hero-mechanic-f']);
 });
 
 test('v69 場景裡沒有破圖：四種菁英怪、獎勵戰與穿滿裝備的主角都有貼圖', { timeout: 90000 }, async t => {

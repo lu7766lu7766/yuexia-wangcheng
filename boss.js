@@ -156,8 +156,8 @@ class BossFight{
   /* 舊圖靠傾斜、壓扁裝動作；新圖有真姿勢，保持直立。 */
   tilt(deg){this.boss.setAngle(this.art?0:deg)}
   get answering(){return this.phase==="brief"||this.phase==="answer"||this.phase==="followup"||this.phase==="wrong"}
-  /* 破盾演出到答題結束：職技、魔法、變身一律不收 */
-  get locked(){return this.phase==="shatter"||this.answering}
+  /* 破盾演出到答題結束、答對後的重創與封印演出：職技、魔法、變身一律不收 */
+  get locked(){return this.phase==="shatter"||this.phase==="heavy"||this.answering}
   letters(){return this.s.letters.getChildren().filter(l=>l.active)}
 
   /* ---------- 場地 ---------- */
@@ -658,7 +658,6 @@ class BossFight{
   /* 閱讀鎖定後的確認：只接受橫幅上的按鈕或非攻擊鍵。 */
   confirm(){
     if(this.userPaused||this.s.time.now<this.lockUntil)return;
-    if(this.canSwap()){openJobPanel();return}
     if(this.canContinue()){this.startStage(this.nextStage());this.render();return}
     if(this.phase==="brief"){this.enterAnswer();this.lastPickAt=this.s.time.now;return}
     if(this.phase!=="wrong")return;
@@ -781,6 +780,7 @@ class BossFight{
     this.reward=got>0?"取得月光碎片 ×"+got+"，目前 "+S.moonShards+" 枚；3 枚可升一階遺物。":"";
     const leveled=gainHeroXp(HERO_LEVEL.boss);
     this.reward+=(this.reward?"\n":"")+this.giveLoot()+(leveled?"升到 Lv "+leveled+"！":"");
+    flushAuto(); /* 獎勵馬上寫進自動存檔 */
     this.lightBoard();
     b.anims.timeScale=1;b.clearTint();this.pose("kneel",true);
     s.fxPillar(b.x,1.7);s.fxShake(420,.008);s.fxRing(b.x,b.y,0xffdf6b,2.4);
@@ -794,10 +794,12 @@ class BossFight{
       s.tweens.add({targets:hit,alpha:0,delay:1350,duration:350,onComplete:()=>hit.destroy()});
     }
     s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
-    s.time.delayedCall(2000,()=>{this.phase="done";if(S.boss<=0)musicSting("win");this.lockUntil=s.time.now+800;this.render()});
+    const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()};
+    /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
+    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！","可以到歇腳間轉職一次"],done}));
+    else s.time.delayedCall(2000,done);
     this.render();
   }
-  canSwap(){return this.phase==="done"&&this.nextStage()<0&&!!S.jobPass&&typeof openJobPanel!=="undefined"}
   canContinue(){return this.phase==="done"&&this.nextStage()>=0}
   enterBoard(){
     this.phase="board";this.quietBoss();this.pose("kneel");
@@ -859,8 +861,7 @@ class BossFight{
     if(this.phase==="heavy")return {title:"重創！",status:hp,text:this.feedback};
     if(this.phase==="done"){
       const next=this.nextStage();
-      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:""),
-        confirm:this.canSwap()?{ready:this.s.time.now>=this.lockUntil,label:"要不要換職業？看看三職裝備",wait:"要不要換職業？看看三職裝備"}:null};
+      if(next<0)return {title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")+(S.jobPass?"\n到歇腳間的月光泉，可以轉職一次。":"")};
       return {title:"第"+num[this.stage]+"階段完成！",status:hp,text:(this.reward?this.reward+"\n":"")+"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }
@@ -973,7 +974,7 @@ const BossUi={
   }
   addEventListener("keydown",e=>{
     const f=fight();
-    if(!f||(f.phase!=="wrong"&&f.phase!=="brief"&&!f.canContinue()&&!f.canSwap())||overlayOpen()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!keyGameActive())return;
+    if(!f||(f.phase!=="wrong"&&f.phase!=="brief"&&!f.canContinue())||overlayOpen()||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!keyGameActive())return;
     const acts=KeyInput.actionsFor(e.code);
     if(acts.includes("attack"))return;
     if(e.code==="Enter"||e.code==="NumpadEnter"){if(e.target?.tagName!=="BUTTON")f.confirm()}

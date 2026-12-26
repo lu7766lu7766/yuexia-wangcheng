@@ -144,7 +144,7 @@ test('pro-04 完整流程：四座印泥台→逐封蓋章（答錯說明不扣�
   await fight(page);
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2600);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const text = await page.textContent('#questUi');
   assert.match(text, /200/); assert.match(text, /301/); assert.match(text, /404/); assert.match(text, /500/);
   assert.equal(await page.evaluate(() => S.lit.includes('pro-04')), true);
@@ -230,7 +230,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await answerAll(page, true);
     await fight(page);
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
     await checkBox(page, 'pro-04 result', { touch, minBtnH: 44 });
     if (w === 667) await shot(page, 'pro04-667-result.png');
   });

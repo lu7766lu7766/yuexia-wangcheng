@@ -157,7 +157,7 @@ test('pro-05 完整流程：作答時無預覽、送出後才畫石板、答錯�
   await fight(page);
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2800);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const resText = await page.textContent('#questUi');
   assert.match(resText, /<h1>…<\/h1>/, '結算顯示跳脫後的 <h1>…</h1>');
   assert.match(resText, /<p>…<\/p>/, '結算顯示跳脫後的 <p>…</p>');
@@ -241,7 +241,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await primary(page);
     await fight(page);
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
     await checkBox(page, 'pro-05 result', { touch, minBtnH: 44 });
     if (w === 667) await shot(page, 'pro05-667-result.png');
   });

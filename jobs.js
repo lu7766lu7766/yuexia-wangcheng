@@ -1,5 +1,5 @@
-/* v77 換職業：選好就跟著走，打贏 Boss 才有一次機會換。換之前把三個職業的武器與數值擺在一起比。
-   機會記在 S.jobPass（每班一份），用掉才消失；教師版不受限，走原本的選角頁。 */
+/* v77 換職業：選好就跟著走，打贏守衛或 Boss 才有一次機會換。換之前把三個職業的武器與數值擺在一起比。
+   機會記在 S.jobPass（每班一份），用掉才消失。v80 起在歇腳間的月光泉轉職，選單只留給教師版（走原本的選角頁）。 */
 function canSwapJob(){return Teacher.is()||!!S.jobPass}
 /* 這個職業現在拿得出什麼：best＝最稀有的那把；use＝換過去會拿的（換過武器就尊重原本的選擇） */
 function jobKit(job){
@@ -11,7 +11,7 @@ function jobKit(job){
 function bestJob(kits){const top=Math.max(...kits.map(k=>k.score)),win=kits.filter(k=>k.score===top);return win.length===1?win[0].job:""}
 let jobPick="",jobGender="男版",jobFocus=null;
 function openJobPanel(){
- const p=$("jobPanel");if(!p||!S.jobPass||!p.classList.contains("hidden"))return;
+ const p=$("jobPanel");if(!p||!canSwapJob()||!p.classList.contains("hidden"))return;
  jobFocus=document.activeElement;jobPick=S.job;jobGender=S.gender;p.classList.remove("hidden");if(battleScene)pauseExplore();
  renderJobPanel();$("jobStay").focus({preventScroll:true})}
 function closeJobPanel(resume=true){
@@ -33,10 +33,12 @@ function renderJobPanel(){
 function pickSwap(job){if(!Object.hasOwn(JOBS,job))return;jobPick=job;renderJobPanel();$("jobCards").querySelector(`[data-job="${job}"]`)?.focus({preventScroll:true})}
 function pickSwapGender(g){jobGender=g;renderJobPanel()}
 function swapJob(){
- if(!S.jobPass||jobPick===S.job||!Object.hasOwn(JOBS,jobPick))return;
+ if(!canSwapJob()||jobPick===S.job||!Object.hasOwn(JOBS,jobPick))return;
  const kit=jobKit(jobPick);
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
+ const resting=battleScene?.quest?.id==="rest",at=resting?Math.round(battleScene.hero.x):0;
  if(typeof activeQuestId!=="undefined")activeQuestId=null;
- S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;S.jobPass=false;
+ S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;if(!Teacher.is())S.jobPass=false;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}
- save();playCue("gear-equip");enterExplore(true)}
+ save();playCue("gear-equip");
+ if(resting){applySkillIcons(S.job);refreshChar();AudioSfx.prepare(S.job);enterRest(at)}else enterExplore(true)} /* 在歇腳間轉職：留在泉水旁 */

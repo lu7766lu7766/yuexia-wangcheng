@@ -118,7 +118,7 @@ test('pro-03 完整流程：看四樣→即時預覽填地址→辨真偽招牌�
   const gap = await page.evaluate(() => GROUND_Y - (battleScene.quest.boss.y + battleScene.quest.data.boss.height / 2));
   assert.ok(gap <= 50, '地圖冊底部離地應 ≤50，實際 ' + gap);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, text: $('questUi').textContent, waves: battleScene.quest.waves.length }));
   assert.ok(got.lit.includes('pro-03'));
   assert.match(got.text, /DNS/); assert.match(got.text, /fake\.example/); assert.equal(got.waves, 0);

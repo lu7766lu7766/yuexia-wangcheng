@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="79";
+const GAME_VERSION="80";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -801,7 +801,7 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
 function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
- menuReturnFocus=document.activeElement;refreshMuteUI();$("menuJob").hidden=!(typeof canSwapJob==="function"&&canSwapJob());p.classList.remove("hidden");if(battleScene)pauseExplore();
+ menuReturnFocus=document.activeElement;refreshMuteUI();$("menuJob").hidden=!Teacher.is(); /* v80 學生到歇腳間轉職 */p.classList.remove("hidden");if(battleScene)pauseExplore();
  $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
  $("menuResume").focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
@@ -2901,7 +2901,7 @@ function dashSpeed(distance,step,start,end){
   const travel=t=>t-Math.sin(t*2*Math.PI)/(2*Math.PI);
   return distance*240*(travel(next)-travel(u));
 }
-const DOORS=[{id:"pro-01",x:700},{id:"pro-02",x:1200},{id:"pro-03",x:1700},{id:"pro-04",x:2200},{id:"pro-05",x:2700},{id:"boss",x:3150}];
+const DOORS=[{id:"pro-01",x:700},{id:"pro-02",x:1200},{id:"pro-03",x:1700},{id:"pro-04",x:2200},{id:"pro-05",x:2700},{id:"boss",x:3150},{id:"rest",x:430},{id:"rest",x:2925}]; /* v80 歇腳間：起點一間、Boss 門前一間，通往同一個房間 */
 /* ===== FX 特效系統（攻擊/粒子/殘影/hitstop/shake，素材 assets/sprites2/fx-*.png，
    規格見 fx-atlas.json；素材缺失時 ensureFx 以色塊 fallback，不崩潰） ===== */
 const FX_DEFS=[
@@ -3467,9 +3467,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena)this.buildBossZone();else if(field)this.buildQuestZone(qroom);else{this.buildDemoZone();this.buildBalconies()}
 
     /* 主角 */
-    this.levelSceneInit();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=this.maxhp; this.kills = 0; this.hearts = 0;
+    this.levelSceneInit();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=Number.isFinite(this.cfg.hp)?Phaser.Math.Clamp(this.cfg.hp,1,this.maxhp):this.maxhp; /* v80 進出歇腳間帶著原本的血魔 */ this.kills = 0; this.hearts = 0;
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
-    this.mana=100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
+    this.mana=Number.isFinite(this.cfg.mana)?Phaser.Math.Clamp(this.cfg.mana,0,100):100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;this.heroPath=[];
@@ -3578,7 +3578,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 燭台（打破掉愛心） */
     this.candles = [];
-    (field?[]:[320,900,1450,1950,2450,2950,3880]).forEach(cx=>this.addCandle(cx));
+    (field?[]:[320,900,1450,1950,2450,3040,3880]).forEach(cx=>this.addCandle(cx));
     this.heartsGroup = this.physics.add.group();
     this.physics.add.collider(this.heartsGroup, this.grounds);
     this.physics.add.overlap(this.hero, this.heartsGroup, (hero, heart) => {
@@ -3672,7 +3672,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(relics.length&&!field&&!this.practicing) /* 舊存檔補解鎖時告訴玩家：一行講完 */
       setMsg("新變身可以用了："+relics.map(k=>RELICS[k].form+(isDesktop()?" "+KeyInput.first(k):"")).join("・"),true);
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
-    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=new QuestRoom(this,this.cfg.questId);
+    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
@@ -3827,7 +3827,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   spawnCorridorMobs(){
     const defs=this.mode==="battle"
       ?[[520,"skeleton"],[1100,"grimoire"],[1700,"gargoyle"],[2300,"imp"],[2650,"skeleton"]]
-      :[[950,"skeleton"],[1450,"grimoire"],[1950,"imp"],[2450,"gargoyle"],[2900,"skeleton"]];
+      :[[950,"skeleton"],[1450,"grimoire"],[1950,"imp"],[2450,"gargoyle"],[2800,"skeleton"]];
     /* v66 菁英怪：長廊最多一隻、機率隨等級提高；獎勵戰固定一隻，12 級起兩隻 */
     const lv=heroLv(),count=lv<ELITE_FROM?0:this.mode==="battle"?(lv>=12?2:1):performance.now()>=eliteAgainAt&&Math.random()<eliteChance(lv)*2?1:0;
     if(count&&this.mode==="explore")eliteAgainAt=performance.now()+LOOT.respawn;
@@ -3899,7 +3899,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       /* 依當下目標給提示：五房都點亮後不再叫人去找房間 */
       const goal=hasSeal()?"封印完成！可回房複習，或逛逛示範區。":
         roomUnlock("boss").open?"五房全亮！走到 Boss 門口挑戰封印。":
-        "沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。";
+        "沿長廊往右走，看到「！」就"+useHint()+"進房間。";
       showTip(el,goal,true);return}
     const skillTip=(CLASS_SKILLS[this.cfg.jobKey].hold?"按住":"按下")+CLASS_SKILLS[this.cfg.jobKey].name;
     const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
@@ -3920,6 +3920,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   syncDoors(){
     const next=nextRoom();
     for(const d of this.doorSprites||[]){
+      if(d.id==="rest"){if(d.sig)continue;d.sig="rest";d.dm?.setDisplaySize(Math.round(236*d.dm.width/d.dm.height),236).setTint(0xb9dcff);
+        d.label.setText("歇腳間").setColor("#cfe8ff");d.sub.setText("補滿・存檔・轉職").setColor("#aeb8dd");continue}
       const isBoss=d.id==="boss",room=ROOMS.find(r=>r.id===d.id),u=roomUnlock(d.id);
       const bossOpen=isBoss&&u.open,lit=(!isBoss&&S.lit.includes(d.id))||bossOpen;
       const recommended=!!room&&room===next,glowing=lit||recommended;
@@ -3964,7 +3966,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const d=this.nearDoor;
     if(!d||this.dead||this.flying||this.cast||this.dash?.hold)return null;
     if(this.quest)return this.quest.fresh(d)?"new":"seen";
-    if(!roomUnlock(d.id).open)return "shut";
+    if(d.id!=="rest"&&!roomUnlock(d.id).open)return "shut";
+    if(d.id==="rest")return this.hp<this.maxhp||canSwapJob()?"new":"seen"; /* 受傷了、或有轉職機會才用醒目的 */
     return (d.id==="boss"?hasSeal():S.lit.includes(d.id))?"seen":"new";
   }
   buildHeroMark(){
@@ -3999,11 +4002,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
-    if(this.quest){const p=this.quest.near();if(p)this.quest.use(p);return}
+    if(this.dash?.hold)return; /* 格擋、聚氣中不觸發，跟頭上符號一致 */
+    if(this.quest){const p=this.flying?null:this.quest.near();if(p)this.quest.use(p);return}
     const door=this.doorInRange();
     if(!door){setMsg("附近沒有門，沿長廊走到房間門口即可進入。");return}
-    const u=roomUnlock(door.id);
     if(this.flying){setMsg("變回人形才能進門");return}
+    if(door.id==="rest"){enterRest();return}
+    const u=roomUnlock(door.id);
     if(!u.open){lockedMsg(door.id);return}
     S.posX=Math.round(this.hero.x);save();
     if(door.id==="boss"){playSfx("door");showBoss()}else openRoom(door.id);
@@ -5458,7 +5463,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.endHold();
     }
     if(this.cast&&this.quakeFreeze&&!this.ended&&!this.dead){this.atkBufferUntil=this.cast.end+160;this.bufferedAttackFace=direction;return} /* 地裂停格中按攻擊：收招後接上（鍵盤直接進這裡） */
-    if(this.quest?.locked)return;
+    if(this.quest?.locked||this.bossFight?.phase==="heavy")return;
     if(this.bossFight?.answering&&!this.ended){this.bossFight.answerAttack(direction);return}
     if (this.ended || this.dead || this.dash || this.cast || this.time.now<this.hurtUntil || !this.hero) return;
     const now=this.time.now,w=this.weapon();
@@ -7328,7 +7333,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(this.gear.dodge&&Math.random()<this.gear.dodge){
       this.invulnUntil=now+700;this.gearText("呱！","#ffe27a",160);this.fxDust(this.hero.x,this.hero.body.bottom+2,1.2,.7);playSfx("dash");return}
-    if(this.gear.thorn)this.thornBack();
+    if(this.gear.thorn){this.thornBack();if(this.ended||this.quest?.phase==="won"||this.bossFight?.locked)return} /* 反傷剛好打贏或破盾：算玩家贏，這一下不再扣血 */
     dmg=Math.max(1,Math.round(dmg*this.gear.taken*(this.arm.fx==="meteor"&&this.dash?.hold==="charge"?.7:1)));
     if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
@@ -7376,6 +7381,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if (this.hp <= 0) this.die();
   }
   die() {
+    if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
@@ -7497,10 +7503,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v23 無變身到期：只耗魔（見下方魔力結算） */
 
     const st = this.cfg.stats;
-    const axis=this.moveAxis();
+    const rooted=!!this.quest?.rooted,axis=rooted?0:this.moveAxis(); /* 在月光泉補血時站定 */
     const left = axis<-.05, right = axis>.05;
-    const jump = KeyInput.isDown("jump") || BattleInput.jump;
-    const jumpTapped=this.kbJumpTap||BattleInput.jumpTap; /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
+    const jump = !rooted&&(KeyInput.isDown("jump") || BattleInput.jump);
+    const jumpTapped=!rooted&&(this.kbJumpTap||BattleInput.jumpTap); /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
     this.kbJumpTap=false;BattleInput.jumpTap=false;
     /* 攻擊改邊緣觸發：連段要一下一下按，取消窗排隊才有意義（鍵盤 Z/J 本來就是 keydown） */
     const atkPressed=(BattleInput.attack&&!this.prevAttackInput)||BattleInput.attackTap;
@@ -7762,7 +7768,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const put=(key,el,txt)=>{if(el&&cache[key]!==txt){cache[key]=txt;el.textContent=txt}};
     if(this.mode==="boss"){put("room",roomEl,"迷途信使 封印戰");put("goal",goalEl,this.bossFight?.stage>=0?"目標：完成第"+BOSS_STAGE.num[this.bossFight.stage]+"階段":"目標：封印完成");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
     if(this.mode==="quest"){put("room",roomEl,this.quest?.roomName||"");put("goal",goalEl,this.quest?.goal()||"");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
-    put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
+    put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":near.id==="rest"?"歇腳間":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
     const buffLeft=Math.max(0,Math.ceil(((this.knowledgeBuffUntil||0)-this.time.now)/1000));
     put("goal",goalEl,(this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":

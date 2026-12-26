@@ -582,7 +582,7 @@ const QuestUi={
     if(!this.open||overlayOpen()||$("scr-game").classList.contains("hidden")||e.ctrlKey||e.metaKey||e.altKey)return;
     const acts=KeyInput.actionsFor(e.code),ok=/^(Enter|NumpadEnter|Space)$/.test(e.code),is=(a,...codes)=>acts.includes(a)||codes.includes(e.code);
     const eat=()=>{e.preventDefault();e.stopImmediatePropagation()};
-    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}return}
+    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}else if(this.mode==="card"&&this.root().querySelector(".is-rest")){eat();if(!e.repeat)this.close()}return}
     if(e.code==="Tab")return;
     if(this.mode==="say"){if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
     if(this.mode==="card"){if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary").click()}return}
@@ -1089,21 +1089,27 @@ class QuestRoom{
     this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
   }
   won(){
-    const s=this.s,r=this.data,b=this.boss,x=b.x;
-    this.phase="won";musicSting("win");this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.warn.setVisible(false);
+    if(this.phase==="won")return;
+    const s=this.s,r=this.data,b=this.boss,x=b.x,lv0=heroLv();
+    this.phase="won";s.levelQuiet=true;this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);
     b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
     S.quest[r.id]={...this.q,pass:false,lose:0};
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
+    let drop=null;
     if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:r.id});
-      if(g){const drop=gainLoot(S.loot,g);s.spawnDrop(drop,x,b.y);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
-    save();refreshChar();updateSkillUI();
-    s.fxHitstop(120);playCue("boss-heavy");s.fxDissolve(x,b.y,true);s.fxPillar(x,1.9);s.fxShake(420,.009);
-    s.tweens.add({targets:b,angle:b.flipX?-16:16,y:this.floorY+34,scaleY:this.k*.82,duration:900,ease:"Quad.In"});
-    for(const i of [0,1,2,3])this.later(180+i*200,()=>s.fxBurst(x+Phaser.Math.Between(-60,60),b.y+Phaser.Math.Between(-50,50),{n:14,speed:[70,330],grav:620,colors:[0x9aa0b4,0x6b7186,0xffd98a],blend:"NORMAL",ttl:[380,860],scale:1.4}));
-    s.tweens.add({targets:b,alpha:0,delay:900,duration:500});
-    this.later(1000,()=>{playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2)});
-    this.later(1900,()=>{this.unlock();this.result(first,list,got)});
+      if(g){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
+    if(first)list.push("生命上限 +"+ROOM_HP);
+    S.jobPass=true;list.push("到歇腳間可以轉職一次");
+    s.levelQuiet=false;save();flushAuto();refreshChar();updateSkillUI();
+    s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
+    s.bossFall(b,{floor:this.floorY,onBurst:()=>{QuestUi.bar(null);if(drop)s.spawnDrop(drop,x,b.y)},
+      lines:[...(first?[r.name+"點亮！","生命上限 +"+ROOM_HP]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
+      done:()=>{
+        playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);
+        if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2);
+        this.later(1100,()=>{this.unlock();this.result(first,list,got)});
+      }});
   }
   result(first,list,got){
     const r=this.data,res=r.result||{},rows=res.rows||[];

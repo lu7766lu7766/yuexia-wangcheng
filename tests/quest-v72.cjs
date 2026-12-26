@@ -65,7 +65,7 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   assert.deepEqual([before.hp, before.arena], [2000, 1160]);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); }); assert.equal(await page.evaluate(() => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await page.evaluate(() => battleScene.damageBoss(9999, 1, true));
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, quest: questState('pro-01'), gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
   assert.deepEqual([got.lit, got.quest.pass, got.quest.lose], [['pro-01'], false, 0]); assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
   assert.match(got.text, /本機/); assert.match(got.text, /伺服器/); assert.equal((got.text.match(/經驗/g) || []).length, 1);
@@ -74,7 +74,7 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可選再挑戰或看教材');
   await page.evaluate(() => { closeRoomPanel(); startQuest(); }); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down && QuestUi.open === false);
   await toPass(page); await fight(page); await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [1, got.shards]);
 });
 
@@ -170,6 +170,6 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await lookAll(page); await ask(page); await check('試煉盤'); await page.evaluate(() => QuestUi.notes()); await check('線索'); await page.evaluate(() => { QuestUi.notes(); battleScene.quest.fails = 1; });
   await answer(page, false); await check('答錯'); await primary(page); await answer(page, true); await fight(page);
   assert.deepEqual(await page.evaluate(() => { const b = $('questBar').getBoundingClientRect(); return [...document.querySelectorAll('#domHud, .hud-ico')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.id || e.textContent); }), [], '守衛血條不壓到角色狀態與按鈕');
-  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 8000 }); await check('結算');
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await check('結算');
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });

@@ -41,7 +41,7 @@ const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,d
 function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
 function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv)}
-function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))}
+function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))+(typeof roomHpBonus==="function"?roomHpBonus():0)}
 /* 得到戰鬥經驗。回傳升到第幾級，沒升級是 0；試用等級時不累積 */
 function gainHeroXp(n){
  if(trialHeroLv())return 0;
@@ -61,6 +61,9 @@ const LEVEL_SCENE={
     if(!this.hero?.active||this.ended)return;
     const lv=heroLv(),old=this.maxhp;
     this.capTold=false;this.lvMul=levelMul(lv);this.maxhp=heroMaxHp(this.gear);
+    const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
+    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
+    if(this.levelQuiet)return; /* 打贏守衛：升級併進接光球那一刻一起演 */
     if(!this.dead){this.hp=this.maxhp;this.mana=100}
     this.drawHud();
     const x=this.hero.x,gold=lv>=HERO_LEVEL.max;
@@ -69,8 +72,6 @@ const LEVEL_SCENE={
     this.floatText(x,this.hero.y-178,"升級！Lv "+lv,"#ffe694",34);
     this.floatText(x,this.hero.y-140,"生命 +"+(this.maxhp-old)+"・攻擊 +"+Math.round((levelMul(lv)-levelMul(before))*100)+"%","#fff4d6",19,false,"rgba(10,12,28,.86)");
     setTimeout(()=>playCue("level-up"),300); /* 讓最後一擊與重擊先響完 */
-    const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
-    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
   },
   /* 擊倒小怪：經驗與等級帶來的回復 */
   killReward(m){

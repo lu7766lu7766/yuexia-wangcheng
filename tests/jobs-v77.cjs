@@ -26,35 +26,34 @@ const ready = (page, job) => page.waitForFunction(j => battleScene?.sys.isActive
 test('v77 平常不能換職業；打贏 Boss 給一次機會，用掉就沒了；機會跟著存檔與 CSV 走，舊存檔打贏過的也有', { timeout: 120000 }, async t => {
   const page = await open(t); await play(page);
   const r = await page.evaluate(() => {
-    const out = {}, shown = () => { openMenu(); const v = $('menuJob').offsetParent !== null; closeMenu(); return v; };
+    const out = {}, shown = () => { openMenu(); const v = $('menuJob').offsetParent !== null; closeMenu(); return v; } /* v80 學生選單不再有換職業，改在歇腳間 */;
     out.before = [S.jobPass, shown()]; openJobPanel(); out.blocked = $('jobPanel').classList.contains('hidden');
     S.lit = ROOMS.map(r => r.id); S.loot.own.push('w-mechanic-5', 'w-builder-4', 'o1'); S.loot.wear.outfit = 'o1'; S.hero.lv = 9;
     bossHit(60, 't', true); out.half = S.jobPass; bossHit(60, 't', true); out.won = [S.jobPass, shown()];
     const c = JSON.parse(JSON.stringify(S)); out.saved = c.classes[S.cls].jobPass;
     const old = { boss: 0 }, young = { boss: 40 }; S.classes.x1 = old; S.classes.x2 = young; out.old = [classState('x1').jobPass, classState('x2').jobPass]; delete S.classes.x1; delete S.classes.x2;
-    openMenu(); $('menuJob').click(); return out;
+    openJobPanel(); return out;
   });
-  assert.deepEqual(r, { before: [false, false], blocked: true, half: false, won: [true, true], saved: true, old: [true, false] });
+  assert.deepEqual(r, { before: [false, false], blocked: true, half: false, won: [true, false], saved: true, old: [true, false] });
   const view = await page.evaluate(() => ({
     best: [...document.querySelectorAll('.job-card')].filter(c => c.querySelector('.best')).map(c => c.dataset.job), now: document.querySelector('.job-card.pick').dataset.job,
     arms: [...document.querySelectorAll('.job-card')].map(c => c.querySelectorAll('.job-arms img').length),
     go: $('jobGo').disabled, text: $('jobNow').textContent, s: S.job }));
   assert.deepEqual([view.best, view.now, view.arms, view.go], [['mechanic'], 'builder', [2, 2, 1], true]); assert.match(view.text, /建城師・Lv 9.*緋紅戰袍/s);
   await page.click('#jobStay'); assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass]), ['builder', true], '先不換，機會要留著');
-  await page.evaluate(() => { openMenu(); $('menuJob').click(); }); await page.click('[data-job=mechanic]'); await page.click('#jobFemale'); await page.click('#jobGo'); await ready(page, 'mechanic');
+  await page.evaluate(() => openJobPanel()); await page.click('[data-job=mechanic]'); await page.click('#jobFemale'); await page.click('#jobGo'); await ready(page, 'mechanic');
   assert.deepEqual(await page.evaluate(() => { openMenu(); const v = $('menuJob').offsetParent !== null; closeMenu(); return [S.job, S.gender, S.jobPass, v, wornId('weapon'), wornId('outfit'), S.lit.length, S.hero.lv, S.boss]; }),
     ['mechanic', '女版', false, false, 'w-mechanic-5', 'o1', 5, 9, 0], '進度、共用裝備都帶著走，拿那一職最好的武器');
 });
 
-test('v77 Boss 戰打完的結算面板直接問要不要換；從戰場換完回到長廊', { timeout: 120000 }, async t => {
+test('v80 Boss 戰打完先演完再出結算，並說明到歇腳間轉職', { timeout: 120000 }, async t => {
   const page = await open(t); await play(page, 'builder', false);
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.bossStages = [0, 1]; S.boss = 40; save(); startBossBattle(); });
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && battleScene.hero?.body.blocked.down, null, { timeout: 60000 });
   await page.evaluate(() => { const f = battleScene.bossFight; f.stage = 2; f.question = { options: [{ ok: true, why: '測試' }] }; f.complete(); });
-  await page.waitForFunction(() => battleScene.bossFight.phase === 'done' && !$('bfConfirm').hidden && !$('bfConfirm').disabled, null, { timeout: 20000 });
-  assert.match(await page.textContent('#bfConfirm'), /要不要換職業/);
-  await page.click('#bfConfirm'); await page.click('[data-job=appraiser]'); await page.click('#jobGo'); await ready(page, 'appraiser');
-  assert.deepEqual(await page.evaluate(() => [battleScene.mode, bossArenaOn, S.jobPass, $('bossUi').hidden]), ['explore', false, false, true]);
+  const t0 = Date.now(); await page.waitForFunction(() => battleScene.bossFight.phase === 'done', null, { timeout: 25000 }); assert.ok(Date.now() - t0 > 6000, '演出沒演完就跳結算');
+  assert.match(await page.textContent('#bfText'), /歇腳間的月光泉，可以轉職一次/);
+  assert.deepEqual(await page.evaluate(() => [$('bfConfirm').hidden, S.jobPass, battleScene.boss.visible, battleScene.cameras.main.zoom]), [true, true, true, 1]);
 });
 
 for (const [width, height] of [[667, 375], [844, 390], [1024, 768]]) test(`v77 ${width}×${height} 換職業面板不溢出、不切字，按鈕夠大`, { timeout: 90000 }, async t => {

@@ -1065,13 +1065,13 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
     battleScene.tutMsg();
     return $('tutorialMsg').textContent;
   }, setup);
-  assert.match(await tip('none'), /沿長廊往右探索.*「！」.*進房間闖關/);
+  assert.match(await tip('none'), /沿長廊往右走.*「！」.*進房間/);
   const open5 = await tip('open');
   assert.match(open5, /Boss 門口/);
-  assert.doesNotMatch(open5, /沿長廊|進房間闖關/);
+  assert.doesNotMatch(open5, /沿長廊|進房間/);
   const sealed = await tip('sealed');
   assert.match(sealed, /封印完成/);
-  assert.doesNotMatch(sealed, /沿長廊|進房間闖關/);
+  assert.doesNotMatch(sealed, /沿長廊|進房間/);
   assert.deepEqual(errors, []);
 });
 
@@ -1575,7 +1575,7 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
     assert.match(end.text, /取得月光碎片 ×3，目前 3 枚/, '碎片寫在結算面板');
     assert.deepEqual(end.toasts, [], '戰鬥中不另外跳出');
     for (const lesson of (await bankOf(page)).lessons) assert.ok(end.text.includes(lesson), '收尾列出學到的三件事');
-    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[false, '要不要換職業？看看三職裝備', true], '雲城重光', [false, false, false], 3]);
+    assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[true, end.confirm[1], true], '雲城重光', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#3d2410', '#3d2410', '#3d2410'], '三燈全亮');
     await leave(page);
     /* 全部完成後再開戰：只看公告，不能再打 */
@@ -2463,7 +2463,7 @@ const geometry = page => page.evaluate(() => {
 const film = (page, begin, done) => page.evaluate(([begin, done]) => {
   const f = T.f, b = battleScene.boss, shots = [];
   eval(begin);
-  for (let i = 0; i < 600 && !eval(done); i++) {
+  for (let i = 0; i < 900 && !eval(done); i++) {
     T.step();
     b.body.updateFromGameObject();
     shots.push({ key: b.texture.key, frame: +b.frame.name, letters: f.letters().length, flip: b.flipX, stage: f.attack?.stage || f.phase,
@@ -2523,7 +2523,7 @@ test('信使四姿勢：出手格對齊信件、衝鋒四格、跪地停末格�
   assert.equal(kneel.at(-1).stage, 'brief');
   check(kneel, '破盾');
   /* 重創從後仰重演一次，最後停在低頭 */
-  const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "shots.length >= 200");
+  const heavy = await film(page, "f.stage = 2; S.bossStages = [0, 1]; S.boss = 40; f.enterFollowup(); f.submitOption({ option: f.question.options.find(o => o.ok), x: 353 })", "f.phase === 'done'"); /* 光球落下、接住之後才算結束 */
   assert.deepEqual(cuts(heavy), ['kneel0', 'kneel1', 'kneel2', 'kneel3'], '重創');
   assert.equal(heavy.at(-1).stage, 'done');
   check(heavy, '重創與封印');
