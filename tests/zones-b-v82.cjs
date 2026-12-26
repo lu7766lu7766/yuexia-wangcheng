@@ -27,6 +27,9 @@ async function open(t, { job = 'builder', mobs = false } = {}) {
       /* 敲到指定狀態（鏡子） */
       turn(id, want) { for (let i = 0; i < 5 && T.o(id).index !== want; i++) T.press(id); return T.o(id).index === want; },
       reset() { return T.press('bell', 60); },
+      /* 真的用走的（左右鍵），回傳腳的高度 */
+      walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; for (let i = 0; i < 400 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(6); return Math.round(h.body.bottom); },
+      until(cond, max = 900) { for (let i = 0; i < max; i++) { if (cond()) return true; T.step(); } return false; },
     };
   }, [job, mobs]);
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
@@ -36,9 +39,9 @@ const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key 
 async function go(page, key, at = 'back') { await page.evaluate(([k, at]) => { window.T.wake(); Zones.enter(k, at); }, [key, at]); await inRoom(page, key); await page.evaluate(() => T.freeze()); }
 const run = (page, fn, arg) => page.evaluate(fn, arg);
 /* 用鍵盤的攻擊鍵敲（真的走武器判定） */
-async function hit(page, id, dx = -60, dy) {
+async function hit(page, id, dx = -60, dy, after = 70) {
   await page.evaluate(([id, dx, dy]) => { const t = T.o(id); T.put(t.x + dx, dy ?? t.base); battleScene.face = dx < 0 ? 1 : -1; T.step(20); }, [id, dx, dy]);
-  await page.keyboard.down('z'); await page.evaluate(() => T.step(3)); await page.keyboard.up('z'); await page.evaluate(() => T.step(70));
+  await page.keyboard.down('z'); await page.evaluate(() => T.step(3)); await page.keyboard.up('z'); await page.evaluate(n => T.step(n), after);
 }
 /* 出口門：回傳按下去之後停在哪一間（沒開就還在原地） */
 async function exit(page, from, id = 'next') {
@@ -321,4 +324,165 @@ test('水道離房重進：沒解的回到初始，解過的水位、箱子、�
   assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts[0].ledge.top, T.press('valve'), T.o('pool').full]), [true, 2, 375, 'ok', true]);
   await go(page, 'water3'); await run(page, () => T.step(30));
   assert.deepEqual(await run(page, () => [T.o('crate').slot, T.o('left').full, T.o('right').full, T.o('stone').open]), [2, false, true, true]);
+});
+
+/* ===== 鐘樓 ===== */
+const feet = () => Math.round(battleScene.hero.body.bottom);
+const BELFRY = {
+  belfry1: () => { if (T.o('lift').locked === null) { T.press('reset', 200); T.press('bell', 6); T.walk(585); return T.until(() => zoneWorld().solved.includes('belfry1')); } return true; },
+  belfry2: () => {
+    const A = T.o('liftA'), B = T.o('liftB'); if (A.locked !== null) return true;
+    T.press('reset', 300); T.press('bell', 6); T.walk(384);
+    if (!T.until(() => A.ledge.top === 295 && B.ledge.top === 295)) return 'meet';
+    T.walk(528); return T.until(() => zoneWorld().solved.includes('belfry2'));
+  },
+  belfry3: () => {
+    const L = T.o('lift'), P = T.o('span');
+    if (L.locked === null) { T.press('reset', 300); T.press('bellA', 6); T.walk(362); if (!T.until(() => L.ledge.top === 295)) return 'lift'; T.walk(500); }
+    else T.put(500, 295);
+    T.step(10); if (T.press('bellB', 6) !== 'ok') return 'bellB';
+    if (!T.until(() => P.ledge.x2 === 778)) return 'span';
+    T.walk(810); return T.until(() => zoneWorld().solved.includes('belfry3'), 120);
+  },
+};
+
+for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段跳，敲鐘搭升降台走到鐘的鑰匙', { timeout: 180000 }, async t => {
+  const page = await open(t, { job });
+  await go(page, 'belfry1');
+  assert.equal(await exit(page, 'belfry1'), 'belfry1');
+  await hit(page, 'bell', -60, undefined, 20); /* 用武器敲：敲完升降台還停一下，走得上去 */
+  assert.equal(await run(page, () => T.o('lift').ledge.top), 470);
+  await run(page, () => { T.walk(585); T.step(240); });
+  assert.deepEqual([await solved(page), await run(page, feet)], [['belfry1'], 285]);
+  assert.equal(await run(page, () => T.walk(700)), 285, '從升降台走上高台');
+  assert.equal(await exit(page, 'belfry1'), 'belfry2');
+  await run(page, () => T.freeze());
+  await hit(page, 'bell', 50, undefined, 20);
+  await run(page, () => { T.walk(384); T.until(() => T.o('liftA').ledge.top === 295 && T.o('liftB').ledge.top === 295, 400); });
+  assert.equal(await run(page, () => T.walk(528)), 295, '碰頭時走得過去');
+  await run(page, () => T.step(400));
+  assert.deepEqual([await solved(page), await run(page, feet)], [['belfry1', 'belfry2', 'belfry2-fight'], 230]);
+  assert.equal(await run(page, () => T.walk(700)), 230);
+  assert.equal(await exit(page, 'belfry2'), 'belfry3');
+  await run(page, () => T.freeze());
+  await hit(page, 'bellA', 55, undefined, 20);
+  await run(page, () => { T.walk(362); T.step(200); });
+  assert.equal(await run(page, () => T.walk(490)), 295);
+  await hit(page, 'bellB', 50, 295);
+  assert.equal(await run(page, () => T.until(() => T.o('span').ledge.x2 === 778, 200)), true, '遠方回敲後橋伸出來');
+  assert.equal(await run(page, () => T.walk(810)), 295);
+  assert.ok((await solved(page)).includes('belfry3'));
+  assert.equal(await press(page, 'key'), 'ok');
+  assert.deepEqual(await run(page, () => [zoneWorld().keys, zoneWorld().short]), [['bell'], ['belfry']]);
+  assert.equal(await exit(page, 'belfry3', 'home'), 'court');
+  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 1760);
+});
+
+test('鐘樓錯誤順序不會過：直接上右邊升降台、升降台沒升上去就敲中層鐘、橋收回去退回中層', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry2');
+  await run(page, () => { T.put(528, 230); T.step(90); });
+  assert.deepEqual([await solved(page), await run(page, () => T.press('next', 20)), await run(page, () => T.q().key)], [[], 'ok', 'belfry2']);
+  await go(page, 'belfry3');
+  await run(page, () => { T.put(545, 295); T.step(10); T.press('bellB', 200); });
+  assert.deepEqual(await run(page, () => [T.o('lift').locked, T.o('span').on]), [null, false]);
+  assert.match(await run(page, () => $('tutorialMsg').textContent), /沒有接上/);
+  /* 正確敲一次，在橋上發呆到收回 */
+  await run(page, () => { T.press('bellA', 6); T.walk(362); T.until(() => T.o('lift').ledge.top === 295); T.walk(500); T.press('bellB', 6); T.until(() => T.o('span').ledge.x2 === 778, 300); T.walk(700); T.step(800); });
+  assert.deepEqual(await run(page, () => [zoneWorld().solved, T.o('span').on, Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]), [[], false, 560, 295]);
+  assert.equal(await run(page, () => T.press('key', 20)), 'ok');
+  assert.deepEqual(await run(page, () => zoneWorld().keys), []);
+});
+
+test('鐘樓趕不上：第二次起時間變長，第三次出現沙漏，翻過來就不倒數', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry1');
+  const r = await run(page, () => {
+    const out = [], L = T.o('lift');
+    for (let i = 0; i < 3; i++) { T.press('bell', 6); out.push(L.total); T.put(150); T.step(1200); }
+    out.push(T.q().fails, L.ledge.top);
+    T.press('glass'); T.press('bell', 6); T.step(1800); out.push(L.total, L.ledge.top); /* 沙漏：停在上面不下來 */
+    T.press('bell', 6); T.step(400); out.push(L.ledge.top); /* 再敲一次叫它下來 */
+    T.press('bell', 6); T.walk(585); T.step(300); out.push(zoneWorld().solved.includes('belfry1'));
+    return out;
+  });
+  assert.deepEqual(r, [12, 12, 16, 3, 470, null, 285, 470, true]);
+});
+
+test('鐘樓跳不過：變身、二段跳全開也拿不到進度與鑰匙', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  for (const room of ['belfry1', 'belfry2', 'belfry3']) {
+    await go(page, room);
+    await run(page, () => {
+      const s = battleScene; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      for (const form of ['蝙蝠', '霧', '狼', '人']) {
+        T.put(500); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') s.transform(form);
+        BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
+        for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 20 === 0) BattleInput.jumpTap = true; T.step(); }
+        BattleInput.axisX = BattleInput.axisY = 0; if (s.form !== '人') s.revertForm('toggle'); T.step(90);
+      }
+      AIR_JUMP.trial = false;
+    });
+    const out = await run(page, () => { const door = T.o('next') ? 'next' : 'home'; T.put(T.o(door).x, T.o(door).base); T.step(10); return [T.press(door, 20), T.q().key]; });
+    assert.deepEqual(out, ['ok', room], room);
+  }
+  assert.deepEqual(await run(page, () => [T.press('key', 20), zoneWorld().keys, zoneWorld().solved]), ['ok', [], []]);
+});
+
+test('鐘樓上下層：地面敲不到中層的鐘、按不到高台的門和鑰匙', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry3');
+  await run(page, () => { T.press('bellA', 6); T.walk(362); T.until(() => T.o('lift').ledge.top === 295); T.press('reset', 0); });
+  await hit(page, 'bellB', -60, 470);
+  assert.deepEqual(await run(page, () => [T.o('lift').locked, T.o('span').on]), [null, false]);
+  for (const x of [545, 835, 920]) assert.ok(!['bellB', 'key', 'home'].includes(await page.evaluate(x => (T.put(x), T.step(3), T.q().near()?.id ?? null), x)), '地面按到了上層 ' + x);
+});
+
+test('鐘樓亂按 300 步之後仍可解', { timeout: 250000 }, async t => {
+  const page = await open(t);
+  for (const [i, room] of ['belfry1', 'belfry2', 'belfry3'].entries()) {
+    await go(page, room);
+    await mash(page, 211 + i * 53);
+    if (await run(page, () => T.q().key) !== room) await go(page, room);
+    await run(page, () => T.step(300));
+    const ok = await solveRoom(page, BELFRY, room);
+    assert.ok((await solved(page)).includes(room), room + ' 亂按後解不開：' + ok);
+  }
+});
+
+test('鐘樓離房重進與存檔：沒解的回到初始；解過的升降台當電梯，走到下面就載上去', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry3');
+  await run(page, () => { T.press('bellA', 6); T.walk(362); T.until(() => T.o('lift').ledge.top === 295); T.walk(500); T.press('bellB', 6); });
+  await go(page, 'belfry3');
+  assert.deepEqual(await run(page, () => [T.o('lift').locked, T.o('lift').ledge.top, T.o('span').on, zoneWorld().solved]), [null, 470, false, []], '半途的升降台與橋不存');
+  for (const room of ['belfry1', 'belfry2', 'belfry3']) { await go(page, room); assert.equal(await solveRoom(page, BELFRY, room), true); }
+  await go(page, 'belfry1');
+  assert.equal(await run(page, () => (T.put(585), T.step(360), Math.round(battleScene.hero.body.bottom))), 285);
+  await go(page, 'belfry2');
+  assert.deepEqual(await run(page, () => { T.put(384); T.step(420); const out = [Math.round(battleScene.hero.body.bottom), T.o('liftB').ledge.top]; BattleInput.jumpTap = true; BattleInput.jump = true; T.walk(540); BattleInput.jump = false; T.step(60); out.push(Math.round(battleScene.hero.body.bottom)); return out; }), [295, 230, 230]);
+  await go(page, 'belfry3');
+  assert.deepEqual(await run(page, () => (T.put(362), T.step(360), [Math.round(battleScene.hero.body.bottom), T.walk(500)])), [295, 295]);
+  assert.match(await run(page, () => sessionStorage.getItem(LIVE_STORE)), /belfry3/);
+});
+
+test('鐘樓怪物：解開雙升降台才出現、離門 250 以上、打退才開門', { timeout: 150000 }, async t => {
+  const page = await open(t, { mobs: true });
+  await go(page, 'belfry2'); assert.equal(await run(page, () => battleScene.mobs.getChildren().length), 0);
+  await run(page, () => { battleScene.invulnUntil = 1e12; });
+  await solveRoom(page, BELFRY, 'belfry2'); await run(page, () => T.step(100));
+  const mobs = await run(page, () => { const doors = T.q().things.filter(t => t.type === 'door'); return battleScene.mobs.getChildren().map(m => [m.getData('kind'), Math.min(...doors.map(d => Math.abs(d.x - m.getData('home'))))]); });
+  assert.equal(mobs.length, 3); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
+  assert.equal(await run(page, () => (T.put(830, 230), T.step(6), T.press('next', 20), T.q().key)), 'belfry2');
+  assert.match(await run(page, () => $('tutorialMsg').textContent), /怪物守著門/);
+  await run(page, () => { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); });
+  assert.ok((await solved(page)).includes('belfry2-fight'));
+});
+
+test('水道怪物離每扇門 250 以上', { timeout: 150000 }, async t => {
+  const page = await open(t, { mobs: true });
+  await go(page, 'water2'); await run(page, () => { battleScene.invulnUntil = 1e12; });
+  await WATER.water2(page); await run(page, () => T.step(100));
+  const mobs = await run(page, () => { const doors = T.q().things.filter(t => t.type === 'door'); return battleScene.mobs.getChildren().map(m => [m.getData('kind'), Math.min(...doors.map(d => Math.abs(d.x - m.getData('home'))))]); });
+  assert.ok(mobs.length > 0); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
 });

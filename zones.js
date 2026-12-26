@@ -295,7 +295,7 @@ const ZONE_PARTS={
     const t={ledge,target:home,wait:0,left:null,total:null,locked:null,expired:0,high:d.high,low:d.low,
       solved:(flag,now)=>{if(now&&flag===room.data.solve&&d.answer!==undefined){t.lock(d.answer);ledge.top=d.answer}},
       go:top=>{if(t.locked===null){t.target=top;t.left=null}},
-      start:(secs=d.secs===undefined?12:d.secs)=>{if(t.locked===null){t.target=away;t.left=t.total=secs;t.wait=0}},
+      start:(secs=d.secs===undefined?12:d.secs)=>{if(t.locked===null){if(ledge.top===home)t.wait=d.delay||0;t.target=away;t.left=t.total=secs}}, /* delay＝敲完先停一下，讓人走上去 */
       reset:()=>{if(t.locked===null){t.target=home;t.left=null;t.wait=0}},
       /* 鎖住：不再倒數、歸位鈴也拉不動。call＝站到正下方，平台會下來接人再送回去 */
       lock:top=>{t.locked=top;t.target=top;t.left=null;t.wait=0},
@@ -333,7 +333,7 @@ class ZoneRoom{
     const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);save();
     for(const flag of zoneWorld().solved)for(const t of this.things)t.solved?.(flag,true);
     for(const t of this.things)t.sync?.();
-    this.ambushOn=false;this.memo={};
+    this.ambushOn=false;this.memo={};this.fails=0;this.free=false; /* 鐘樓趕不上幾次、有沒有關掉倒數（只記這一次進房） */
     this.glow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffcf4a).setDepth(7.8).setVisible(false);
     this.arrow=s.add.text(0,0,"▼",{fontFamily:FLOAT_FONT,fontSize:"30px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(12.4).setVisible(false);
     if(this.phase==="explore"&&data.mobs?.length)s.spawnMobs(data.mobs);
@@ -563,7 +563,10 @@ class ZoneRoom{
     const x=this.clampX(this.lastX,b.center.x);
     if(x!==b.center.x){b.position.x=x-b.halfWidth;b.updateCenter();b.setVelocityX(0)}
     this.lastX=x;
-    for(const L of this.lifts){L.before=L.ledge.top;if(!QuestUi.open)L.step(dt)} /* 講話時平台和倒數都停著 */
+    for(const L of this.lifts){ /* 講話時平台和倒數都停著 */
+      L.before=L.ledge.top;if(!QuestUi.open)L.step(dt);
+      if(L.before>GROUND_Y)L.before=L.ledge.top; /* 剛伸出來的橋：只接踩上去的人，不把地面上的吸上來 */
+    }
     for(const t of this.things)t.sync?.();
     const on=L=>b.right>L.ledge.x1+4&&b.left<L.ledge.x2-4;
     let ride=this.rider;
