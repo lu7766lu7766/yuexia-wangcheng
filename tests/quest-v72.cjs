@@ -118,12 +118,12 @@ test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏�
   assert.deepEqual(await page.evaluate(() => validQuest({ talk: 1, found: ['clock', 'x', 'clock'], pass: 'y', lose: -3 })['pro-01'].found), ['clock'], '壞資料會整理');
 });
 
-test('v72 打贏考驗後先離開：進度還在，回來直接迎戰；倒下後可以先回長廊再來', { timeout: 90000 }, async t => {
+test('v72 倒下後可以先回長廊：考驗進度還在，回來直接迎戰守衛', { timeout: 90000 }, async t => {
   const page = await open(t); await toPass(page); await fight(page);
   await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 });
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelectorAll('#questUi .q-foot button')[1].click(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, questState('pro-01').pass, questState('pro-01').found.length]), [0, true, 4]);
-  await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await primary(page);
+  await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await next(page);
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
 });
 
