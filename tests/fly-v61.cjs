@@ -131,9 +131,9 @@ test('飛行中上推搖桿、按 ↑ 是往上飛，不會進門；變回人形
   for (const form of ['蝙蝠', '霧']) {
     const from = await setup(form);
     await page.keyboard.down('ArrowUp');
-    const r = await page.evaluate(() => { fl.step(40); return [battleScene.form, fl.high(), $('view-room').classList.contains('hidden'), $('doorEntry').textContent]; });
+    const r = await page.evaluate(() => { fl.step(40); return [battleScene.form, fl.high(), $('view-room').classList.contains('hidden'), battleScene.nearDoor && battleScene.heroMark.kind]; });
     await page.keyboard.up('ArrowUp');
-    assert.ok(r[0] === form && r[1] > from + 60 && r[2] && /變回人形/.test(r[3]), JSON.stringify([from, r]));
+    assert.ok(r[0] === form && r[1] > from + 60 && r[2] && r[3] === null, JSON.stringify([from, r]));
   }
 });
 

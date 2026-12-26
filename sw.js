@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "78";
+const CACHE_VERSION = CACHE_PREFIX + "79";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "assets/hd76/fx-star-burst.webp",
@@ -46,25 +46,25 @@ const PRECACHE = [
   "assets/hd73/sort-red.webp",
   "assets/hd73/sort-yellow.webp",
   "./",
-  "index.html?v=78",
-  "style.css?v=78",
-  "prologue.js?v=78",
-  "lesson.js?v=78",
-  "gear.js?v=78",
-  "level.js?v=78",
-  "teacher.js?v=78",
-  "slots.js?v=78",
-  "gates.js?v=78",
-  "quest-rooms.js?v=78",
-  "quest-foes.js?v=78",
-  "game.js?v=78",
-  "boss.js?v=78",
-  "quest.js?v=78",
-  "jobs.js?v=78",
-  "music.js?v=78",
-  "pwa.js?v=78",
-  "manifest.webmanifest?v=78",
-  "assets/phaser.min.js?v=78",
+  "index.html?v=79",
+  "style.css?v=79",
+  "prologue.js?v=79",
+  "lesson.js?v=79",
+  "gear.js?v=79",
+  "level.js?v=79",
+  "teacher.js?v=79",
+  "slots.js?v=79",
+  "gates.js?v=79",
+  "quest-rooms.js?v=79",
+  "quest-foes.js?v=79",
+  "game.js?v=79",
+  "boss.js?v=79",
+  "quest.js?v=79",
+  "jobs.js?v=79",
+  "music.js?v=79",
+  "pwa.js?v=79",
+  "manifest.webmanifest?v=79",
+  "assets/phaser.min.js?v=79",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -485,7 +485,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=78")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=79")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

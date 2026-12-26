@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=78">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=78">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=78">
-<link rel="stylesheet" href="style.css?v=78">
+<link rel="manifest" href="manifest.webmanifest?v=79">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=79">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=79">
+<link rel="stylesheet" href="style.css?v=79">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -153,7 +153,6 @@ if ("serviceWorker" in navigator) {
  </div>
  <div id="questBar" class="quest-bar" role="progressbar" aria-label="守衛" aria-valuemin="0" aria-valuemax="100" hidden><b>守衛</b><span><i></i></span></div>
  <div id="questUi" hidden></div>
- <button type="button" id="doorEntry" class="primary" onclick="tryEnterDoor()" hidden></button>
  <button type="button" id="skipPractice" onclick="skipPractice()" hidden>略過練習</button>
  <span id="dashHint" role="status"></span>
  <div id="phaser-wrap" aria-label="雲城協奏曲探索畫面"></div>
@@ -189,8 +188,8 @@ if ("serviceWorker" in navigator) {
    <span class="kbd">Z</span>／<span class="kbd">J</span> 攻擊（連按三連段；第三下重擊後要喘口氣，腳下的條走完才能再打，這時可以走位、防禦或衝刺）<br>
    <span class="kbd">X</span>／<span class="kbd">K</span> 職技（人形著地，無冷卻。按住鐵壁／聚氣；爆衝每按一次衝一次）<br>
    <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
-   <span class="kbd">↑</span> 進門　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠飛 <span class="kbd">3</span> 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）</p>
-   <p><b>手機</b><br>左手浮動搖桿移動，靠近房門可點按進入或上推搖桿。變成蝠或霧時，搖桿上下左右就是飛的方向。<br>
+   <span class="kbd">↑</span> 進門、對話、查看（角色頭上出現「！」時）　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠飛 <span class="kbd">3</span> 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）</p>
+   <p><b>手機</b><br>左手浮動搖桿移動，靠近門、人物或東西時，角色頭上會出現「！」，往上推搖桿就會觸發。變成蝠或霧時，搖桿上下左右就是飛的方向。<br>
    右手操作職技、魔法、跳躍（空中再按一次是二段跳）、攻擊和變身；推搖桿可指定職技方向。<br>「選單 → 設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
    狼點一下短衝，按住會越衝越快，直到放開或魔力用完；蝠和霧點一下變身、持續耗魔，再點一次或魔力用完就變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住鐵壁擋傷，魔法地裂躍起重砸、從落點裂地震起附近敵人；架構師向前爆衝 200 px，第三段會擲出扳手再接回，魔法瞬殺穿過前方敵人；鑑定師按住聚氣，每秒共回復 42 MP，魔法星落。<br>
@@ -351,7 +350,7 @@ if ("serviceWorker" in navigator) {
 <div class="gear-view hidden" id="equip"></div>
 
 <div id="view-map" class="hidden"><h2><span class="dia" aria-hidden="true"></span> 城堡地圖｜序曲・月下信使驛站</h2><div class="map" id="map"></div>
-<p class="small">五個房間都是探索關卡：聽委託、找線索、接受考驗，打贏守衛就會點亮。也可走到門口進門；石骨迴廊需要「信使之印」。</p><p id="bossMapStatus" class="small"></p></div>
+<p class="small">五個房間都是探索關卡：聽委託、找線索、接受考驗，打贏守衛就會點亮。也可走到門口，看到「！」時按上進門；石骨迴廊需要「信使之印」。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
 
@@ -420,22 +419,22 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=78"></script>
-<script src="prologue.js?v=78"></script>
-<script src="lesson.js?v=78"></script>
-<script src="gear.js?v=78"></script>
-<script src="level.js?v=78"></script>
-<script src="teacher.js?v=78"></script>
-<script src="slots.js?v=78"></script>
-<script src="gates.js?v=78"></script>
-<script src="quest-rooms.js?v=78"></script>
-<script src="quest-foes.js?v=78"></script>
-<script id="gameScript" src="game.js?v=78"></script>
-<script src="boss.js?v=78"></script>
-<script src="quest.js?v=78"></script>
-<script src="jobs.js?v=78"></script>
-<script src="music.js?v=78"></script>
-<script src="pwa.js?v=78"></script>
+<script src="assets/phaser.min.js?v=79"></script>
+<script src="prologue.js?v=79"></script>
+<script src="lesson.js?v=79"></script>
+<script src="gear.js?v=79"></script>
+<script src="level.js?v=79"></script>
+<script src="teacher.js?v=79"></script>
+<script src="slots.js?v=79"></script>
+<script src="gates.js?v=79"></script>
+<script src="quest-rooms.js?v=79"></script>
+<script src="quest-foes.js?v=79"></script>
+<script id="gameScript" src="game.js?v=79"></script>
+<script src="boss.js?v=79"></script>
+<script src="quest.js?v=79"></script>
+<script src="jobs.js?v=79"></script>
+<script src="music.js?v=79"></script>
+<script src="pwa.js?v=79"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

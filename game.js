@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="78";
+const GAME_VERSION="79";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -2198,13 +2198,11 @@ updateSkillUI();
     const ay=Math.abs(rawY)<.18?0:rawY;
     BattleInput.axisX=ax;BattleInput.axisY=ay;
     BattleInput.left=ax<-.05;BattleInput.right=ax>.05;
-    // 以原始方向判斷上推角度（收窄至約 ±29°），水平快啟曲線只控制移動速度。
-    if(doorArmed&&ay<-.60&&Math.abs(ay)>1.8*Math.abs(rawX)&&keyGameActive()){
+    // 以原始方向判斷上推角度（約 ±35°），水平快啟曲線只控制移動速度。
+    if(doorArmed&&ay<-.60&&Math.abs(ay)>1.4*Math.abs(rawX)&&keyGameActive()){
       const door=battleScene.doorInRange();
       if(battleScene.flying)doorArmed=false; /* 往上飛時變回人形，要先放開再上推才進門 */
-      else if(door&&(battleScene.quest||roomUnlock(door.id).open)){
-        doorArmed=false;tryEnterDoor();
-      }
+      else if(door){doorArmed=false;tryEnterDoor()} /* 還沒開放的門也要回話，說明為什麼進不去 */
     }
     if(ay>-.45)doorArmed=true;
   });
@@ -2213,13 +2211,12 @@ updateSkillUI();
   zone.addEventListener("contextmenu",e=>e.preventDefault());
 })();
 /* 雙指按住搖桿時，第二指點擊 DOM 按鈕只會發 pointerup 而不會發 click，這裡補觸發避免靜默失效。 */
-[["doorEntry",tryEnterDoor],["skipPractice",skipPractice]].forEach(([id,fn])=>{
-  const el=$(id);if(!el)return;
-  el.addEventListener("pointerup",e=>{if(!e.isPrimary){e.preventDefault();fn()}});
-});
+$("skipPractice")?.addEventListener("pointerup",e=>{if(!e.isPrimary){e.preventDefault();skipPractice()}});
 
 /* ===== v40 鍵盤事件派發：全域 keydown/keyup → KeyInput 狀態＋場景動作（鍵位來自設定） ===== */
 const KeyCapture={slot:null};
+/* v79 靠近可互動的東西：角色頭上出現符號，按「上」就觸發；提示文字統一用這一句 */
+function useHint(){return isDesktop()?"按 "+KeyInput.first("door"):"往上推搖桿"}
 function bridgeSignText(){return "斷橋 · 狼衝或蝠飛\n蝠飛時"+(isDesktop()?"按住 "+KeyInput.first("right"):"推搖桿往右")+"到對岸"}
 function kbHint(a){const k=KeyInput.first(a);return /^[A-Za-z0-9]$/.test(k)?k+" ":k}
 function kbSummary(){
@@ -3616,13 +3613,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
-    /* 房間門（探索核心）：走到門口按上方向／觸控進門 */
+    /* 房間門（探索核心）：走到門口，角色頭上出現符號時按上方向／上推搖桿進門 */
     this.doorSprites=(field?[]:DOORS).map(d=>{
       const dm=this.textures.exists("door")?this.add.image(d.x,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(7):null;
       if(!dm){const g=this.add.graphics().setDepth(7);
         g.fillStyle(0x0a0718,1);g.fillRect(d.x-42,GROUND_Y-168,84,168);
         g.lineStyle(5,0xc9a227);g.strokeRect(d.x-42,GROUND_Y-168,84,168);}
-      const label=this.add.text(d.x,GROUND_Y-328,"" /* v50 門牌在上、進門鈕在下，兩者不重疊 */,
+      const label=this.add.text(d.x,GROUND_Y-328,"" /* 門牌在上，角色頭上的符號在下，兩者不重疊 */,
         {fontSize:"21px",fontStyle:"bold",color:"#ffffff",stroke:"#000",strokeThickness:4}).setOrigin(.5).setDepth(8);
       const sub=this.add.text(d.x,GROUND_Y-302,"",
         {fontSize:"15px",color:"#aeb8dd",stroke:"#000",strokeThickness:3,align:"center",wordWrap:{width:340}}).setOrigin(.5).setDepth(8);
@@ -3631,8 +3628,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.eliteRingTexture();
     this.syncDoors();
     this.nearDoor=null;
+    this.buildHeroMark();
     this.updateDoorPrompt();
-    this.events.once("shutdown",()=>{$("doorEntry").hidden=true;$("skipPractice").hidden=true});
+    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;this.heroMark=null});
     /* 鏡頭 */
     this.cameras.main.setBounds(0, 0, this.worldW, 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
@@ -3668,7 +3666,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const missNote = missN ?
       "（" + missN + " 個素材尚未到位，已用色塊替代，不影響遊玩）" : "";
     if(!field)setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
-      Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・點按進門")+"；打破燭台掉愛心。" + missNote,
+      Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・頭上出現「！」就往上推搖桿")+"；打破燭台掉愛心。" + missNote,
       !missN);
     const relics=checkRelicUnlocks(false);this.syncFoes();
     if(relics.length&&!field&&!this.practicing) /* 舊存檔補解鎖時告訴玩家：一行講完 */
@@ -3898,11 +3896,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.mode==="battle"){
       showTip(el,"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。");return}
     if(!this.practicing){
-      const direction=isDesktop()?"按 "+KeyInput.first("door"):"點進門按鈕";
       /* 依當下目標給提示：五房都點亮後不再叫人去找房間 */
       const goal=hasSeal()?"封印完成！可回房複習，或逛逛示範區。":
         roomUnlock("boss").open?"五房全亮！走到 Boss 門口挑戰封印。":
-        "沿長廊往右探索，走到門口"+direction+"進房間答題。";
+        "沿長廊往右探索，在門口看到「！」就"+useHint()+"進房間。";
       showTip(el,goal,true);return}
     const skillTip=(CLASS_SKILLS[this.cfg.jobKey].hold?"按住":"按下")+CLASS_SKILLS[this.cfg.jobKey].name;
     const wolfTip=S.transformMode==="manual"?"再按一次變回":"自動變回人形";
@@ -3954,14 +3951,50 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   updateDoorPrompt(){
     this.nearDoor=this.doorInRange();
-    const button=$("doorEntry"),door=this.nearDoor;
-    if(button.hidden!==!door)button.hidden=!door;
-    if(!door)return;
-    if(this.quest){const label=this.quest.label(door);if(button.textContent!==label)button.textContent=label;return}
-    const u=roomUnlock(door.id);
-    const name=door.id==="boss"?"Boss：迷途信使":ROOMS.find(r=>r.id===door.id).name;
-    const label=this.flying?"變回人形才能進門":u.open?`進入「${name}」`:"🔒 "+u.reason;
-    if(button.textContent!==label){button.textContent=label;button.classList.toggle("is-shut",this.flying||!u.open)}
+    const kind=this.markKind();
+    if(kind===this.heroMark.kind)return;
+    if(kind&&!this.heroMark.kind)this.heroMark.since=this.time.now; /* 剛出現時彈一下 */
+    this.heroMark.kind=kind;
+    if(kind)this.heroMark.im.setFrame(["new","seen","shut"].indexOf(kind));
+  }
+  /* 頭上符號的樣子：new＝還沒看過／該去的（金底驚嘆號）、seen＝看過了但還能再觸發（暗底）、shut＝還不能進（鎖頭）。
+     飛行中按「上」是往上飛，不會觸發，所以不顯示。 */
+  markKind(){
+    const d=this.nearDoor;
+    if(!d||this.dead||this.flying||this.cast||this.dash?.hold)return null;
+    if(this.quest)return this.quest.fresh(d)?"new":"seen";
+    if(!roomUnlock(d.id).open)return "shut";
+    return (d.id==="boss"?hasSeal():S.lit.includes(d.id))?"seen":"new";
+  }
+  buildHeroMark(){
+    const key="hero-mark",W=120,H=150;
+    if(!this.textures.exists(key))this.textures.addSpriteSheet(key,fbCanvas(3,W,H,(x,i)=>{
+      const isNew=i===0,shut=i===2,rim=isNew?"#fff3c4":shut?"#8a90ad":"#d9b14a";
+      x.lineJoin="round";x.lineCap="round";
+      const g=x.createLinearGradient(0,44,0,136);
+      if(isNew){g.addColorStop(0,"#ffe38a");g.addColorStop(1,"#d8941f")}
+      else{g.addColorStop(0,shut?"#3a4060":"#2b3270");g.addColorStop(1,shut?"#1d2138":"#121642")}
+      /* 圓牌＋朝下的小尖角（指著角色） */
+      x.beginPath();x.arc(60,88,42,Math.PI*.62,Math.PI*2.38);x.lineTo(60,146);x.closePath();
+      x.lineWidth=13;x.strokeStyle="rgba(12,8,24,.85)";x.stroke();x.fillStyle=g;x.fill();
+      x.lineWidth=5;x.strokeStyle=rim;x.stroke();
+      if(shut){
+        x.strokeStyle="#d5daf0";x.lineWidth=7;x.beginPath();x.arc(60,80,12,Math.PI,0);x.lineTo(72,90);x.moveTo(48,80);x.lineTo(48,90);x.stroke();
+        x.fillStyle="#d5daf0";x.fillRect(40,88,40,26);return}
+      x.fillStyle=isNew?"#3a1d08":"#f3d27a";
+      x.beginPath();x.moveTo(50,60);x.quadraticCurveTo(60,53,70,60);x.lineTo(64.5,95);x.quadraticCurveTo(60,99,55.5,95);x.closePath();x.fill();
+      x.beginPath();x.arc(60,110,7.5,0,7);x.fill();
+      /* 上方的小箭頭：按「上」 */
+      x.beginPath();x.moveTo(42,30);x.lineTo(60,13);x.lineTo(78,30);
+      x.lineWidth=17;x.strokeStyle="rgba(12,8,24,.85)";x.stroke();x.lineWidth=8;x.strokeStyle=isNew?"#ffe38a":"#d9b14a";x.stroke();
+    }),{frameWidth:W,frameHeight:H});
+    this.heroMark={kind:null,since:0,im:this.add.image(0,0,key,0).setOrigin(.5,1).setDepth(12.5).setVisible(false)};
+  }
+  placeHeroMark(time){
+    const m=this.heroMark;if(!m)return;
+    m.im.setVisible(!!m.kind);if(!m.kind)return;
+    const pop=this.fxReduced?1:Phaser.Math.Easing.Back.Out(Phaser.Math.Clamp((time-m.since)/180,.2,1)),bob=this.fxReduced?0:Math.sin(time/230)*3;
+    m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:156)+bob);
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
@@ -4473,6 +4506,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     v.setPosition(h.x+shift*Math.cos(tilt),h.y-(this.dash?0:this.heroVisualLift)-this.actionLift+shift*Math.sin(tilt)+this.takeoffLag(time));
     this.applyAirSpin(time);
     this.syncDress(time);
+    this.placeHeroMark(time);
   }
   /* ===== v65 紙娃娃：武器是獨立的一層，跟著每一格的握點；衣服換色；靴子、光靈各有光；光環只有數值，腳下不畫圈（v68） ===== */
   buildDress(){

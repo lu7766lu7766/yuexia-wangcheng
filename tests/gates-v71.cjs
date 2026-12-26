@@ -40,10 +40,8 @@ test('v71 只開放打勾的關：門、地圖、推薦下一站一致；老師�
   const page = await open(t, sheet(row('112', [0]), row('203', [0, 1, 2])));
   await play(page);
   assert.deepEqual(await states(page), [true, false, false, false, false]);
-  await page.evaluate(() => { battleScene.hero.body.reset(1200, battleScene.hero.y); }); await page.waitForFunction(() => !$('doorEntry').hidden);
-  assert.match(await page.textContent('#doorEntry'), /老師還沒開放這一關/);
-  assert.equal(await page.locator('#doorEntry').evaluate(e => e.classList.contains('is-shut')), true);
-  await page.evaluate(() => tryEnterDoor()); assert.equal(await page.locator('#view-room').isVisible(), false);
+  await page.evaluate(() => { battleScene.hero.body.reset(1200, battleScene.hero.y); }); await page.waitForFunction(() => battleScene.heroMark.kind === 'shut');
+  await page.evaluate(() => tryEnterDoor()); assert.match(await page.textContent('#tutorialMsg'), /老師還沒開放這一關/); assert.equal(await page.locator('#view-room').isVisible(), false);
   await page.evaluate(() => { S.lit.push('pro-01'); openTools('map'); renderMap(); });
   assert.equal(await page.evaluate(() => nextRoom()), undefined, '沒有開放的下一站就不推薦');
   assert.equal(await page.locator('#map .room.locked').count(), 5); assert.match(await page.locator('#map .room').nth(1).textContent(), /還沒開放/);

@@ -51,8 +51,7 @@ test('v72 圖檔都在，進場不缺圖；離線清單列了全部城門圖', {
 
 test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一定要打贏→點亮、裝備、碎片、經驗只給一次', { timeout: 90000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { battleScene.hero.x = 285; }); await page.waitForFunction(() => !$('doorEntry').hidden);
-  assert.match(await page.textContent('#doorEntry'), /守門人/); await page.evaluate(() => tryEnterDoor());
+  await page.evaluate(() => { battleScene.hero.x = 285; }); await page.waitForFunction(() => battleScene.heroMark.kind === 'new' && battleScene.nearDoor.id === 'keeper'); await page.evaluate(() => tryEnterDoor());
   assert.equal(await page.evaluate(() => QuestUi.mode), 'say'); await next(page);
   await page.evaluate(() => battleScene.quest.meetStatue()); assert.match(await page.textContent('#questLine'), /還沒查完/); await next(page);
   assert.equal(await page.evaluate(() => QuestUi.open), false, '線索沒看完不出題');

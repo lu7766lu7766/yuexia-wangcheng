@@ -32,6 +32,9 @@ async function enterCastle(t, mobile = false) {
   return page;
 }
 
+/* v79 進門鈕改成角色頭上的符號：回傳種類（沒有符號是 null） */
+const mark = p => p.evaluate(() => battleScene.heroMark.im.visible ? battleScene.heroMark.kind : null);
+const waitMark = (p, kind) => p.waitForFunction(k => (battleScene.heroMark.im.visible ? battleScene.heroMark.kind : null) === k, kind);
 const room = p => p.locator('#view-room');
 const snap = p => p.evaluate(() => battleScene.doorSprites.map(d => ({
   id: d.id, texture: d.dm.texture.key, label: d.label.text, color: d.label.style.color,
@@ -44,8 +47,7 @@ const place = (p, x) => p.evaluate(x => {
 
 test('844×390：從城門一路走過第一間房，練習中仍能觸控進信使大廳', {timeout: 90000}, async t => {
   const p = await enterCastle(t, true);
-  const enter = p.locator('#doorEntry');
-  assert.equal(await enter.isVisible(), false);
+  assert.equal(await mark(p), null);
   await p.evaluate(() => { delete QUEST_ROOMS['pro-02']; }); /* v73 這項走教材頁那條路（關卡資料載不到時的退路） */
   assert.ok(await p.evaluate(() => battleScene.hero.x < 350));
   await p.locator('#btnMenu').tap(); await p.evaluate(() => { FOES.off = false; battleScene.syncFoes(); }); await p.locator('#menuResume').tap();
@@ -60,23 +62,26 @@ test('844×390：從城門一路走過第一間房，練習中仍能觸控進信
   await p.waitForFunction(() => battleScene.hero.x >= 1120);
   await touch('touchEnd');
   await p.waitForFunction(() => battleScene.nearDoor?.id === 'pro-02');
-  assert.equal(await enter.textContent(), '進入「信使大廳」');
-  assert.ok((await enter.boundingBox()).height >= 56);
+  await waitMark(p, 'new');
+  assert.equal(await p.locator('#doorEntry').count(), 0, '畫面中間不再有大按鈕');
   if(process.env.V47_SHOTS)await p.screenshot({path: path.join(process.env.V47_SHOTS, 'mobile-door-844x390.png')});
-  await enter.tap();
-  assert.equal(await room(p).isVisible(), true);
+  const pushUp = async () => { await touch('touchStart', 145, 270); await touch('touchMove', 145, 215); await touch('touchEnd'); };
+  await pushUp();
+  await room(p).waitFor();
   assert.deepEqual(await p.evaluate(() => [currentRoom.id, S.lit, S.tutorialDone]), ['pro-02', [], false]);
   await p.getByRole('button', {name: '揭曉'}).tap();
   await p.getByRole('button', {name: '回到城堡探索'}).tap();
   assert.match(await p.locator('#tutorialMsg').textContent(), /進度已保留，尚未點亮/);
 
   await p.evaluate(() => { teacherRelic('bat','grant'); S.transformMode='manual'; transform('蝙蝠'); });
-  await p.waitForFunction(() => $('doorEntry').textContent === '變回人形才能進門');
-  await enter.tap();
+  await waitMark(p, null);
+  await p.evaluate(() => tryEnterDoor());
   assert.equal(await room(p).isVisible(), false);
   assert.equal(await p.locator('#tutorialMsg').textContent(), '變回人形才能進門');
   await p.evaluate(() => battleScene.revertForm('toggle'));
-  await p.getByRole('button', {name: '進入「信使大廳」'}).tap();
+  await waitMark(p, 'new');
+  await pushUp();
+  await room(p).waitFor();
   assert.equal(await p.locator('.reveal').isVisible(), true);
   await p.getByRole('button', {name: '完成並點亮房間'}).tap();
   assert.match(await p.locator('#tutorialMsg').textContent(), /信使大廳點亮.*翠金學者袍.*碎片 \+1.*下一站：城門/);
@@ -90,7 +95,6 @@ test('844×390：從城門一路走過第一間房，練習中仍能觸控進信
 
 test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {timeout: 90000}, async t => {
   const p = await enterCastle(t, true);
-  const enter = p.locator('#doorEntry');
   const countTweens = () => p.evaluate(() => battleScene.tweens.getTweens().length);
   let doors = await snap(p);
   assert.ok(doors[0].glow && doors[0].sub === '★ 推薦下一站・探索關卡');
@@ -98,14 +102,14 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   assert.match(doors[5].label, /🔒/);
   await place(p, 600);
   await p.waitForFunction(() => battleScene.hero.x === 600);
-  assert.equal(await enter.isVisible(), false);
+  assert.equal(await mark(p), null);
   await place(p, 610);
-  await enter.waitFor();
+  await waitMark(p, 'new');
   await place(p, 585);
   await p.waitForFunction(() => battleScene.hero.x === 585 && battleScene.nearDoor?.id === 'pro-01');
-  assert.equal(await enter.isVisible(), true);
+  assert.equal(await mark(p), 'new');
   await place(p, 584);
-  await enter.waitFor({state: 'hidden'});
+  await waitMark(p, null);
 
   const gesture = (p, type, x, y) => p.dispatchEvent('#joyZone', type, {
     pointerId: 9, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true,
@@ -113,7 +117,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   await gesture(p, 'pointerdown', 150, 270);
   await gesture(p, 'pointermove', 150, 218); // 有上推但當下沒有房門
   await place(p, 700);
-  await enter.waitFor();
+  await waitMark(p, 'new');
   await gesture(p, 'pointermove', 185, 231); // 在門口斜推，方向比例仍不足
   assert.equal(await room(p).isVisible(), false);
   await gesture(p, 'pointermove', 150, 218);
@@ -132,6 +136,15 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   await p.locator('#roomLesson').click();
   await p.getByRole('button', {name: '✓ 完成・回長廊'}).click();
   assert.equal(await countTweens(), tweens);
+
+  /* 點亮過的門換成暗底符號；還沒開放的門是鎖頭，上推搖桿會說明原因 */
+  await waitMark(p, 'seen');
+  await place(p, 3150);
+  await waitMark(p, 'shut');
+  await gesture(p, 'pointerdown', 150, 270);
+  await gesture(p, 'pointermove', 150, 218);
+  assert.match(await p.locator('#tutorialMsg').textContent(), /🔒/);
+  await gesture(p, 'pointerup', 150, 218);
 
   await p.evaluate(() => showMap());
   assert.match(await p.locator('.room.recommended').textContent(), /信使大廳.*★ 推薦下一站/);
