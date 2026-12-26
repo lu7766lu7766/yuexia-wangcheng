@@ -109,7 +109,7 @@ test('v77 換完站在原地；教師復原 Boss 結算會收回那次機會；�
   }), [[0, true], [40, false], true]);
   await page.evaluate(() => { S.boss = 0; S.jobPass = true; battleScene.hero.x = 1500; battleScene.syncHeroBody(); openJobPanel(); pickSwap('mechanic'); swapJob(); });
   await ready(page, 'mechanic'); assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1500) < 60, '位置');
-  await tall.evaluate(() => { S.job = 'builder'; S.gender = '男版'; S.boss = 0; S.jobPass = true; $('scr-title').classList.add('hidden'); openJobPanel(); }); await shot(tall);
+  await tall.evaluate(() => { S.job = 'builder'; S.gender = '男版'; S.boss = 0; S.jobPass = true; $('scr-title').classList.add('hidden'); }); await shot(tall); await tall.evaluate(() => openJobPanel());
   const v = await tall.evaluate(() => { const box = $('jobPanel').querySelector('.job-swap').getBoundingClientRect(), c = [...document.querySelectorAll('.job-card')].map(e => e.getBoundingClientRect());
     return { cols: new Set(c.map(r => Math.round(r.left))).size, w: c[0].width, in: [...document.querySelectorAll('#jobPanel .job-card, #jobPanel button')].every(e => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right + .5; }), cut: [...document.querySelectorAll('.job-card')].some(e => e.scrollWidth > e.clientWidth + 1) }; });
   if (process.env.SHOT) await tall.screenshot({ path: process.env.SHOT });
