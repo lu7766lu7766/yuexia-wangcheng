@@ -1979,13 +1979,11 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
     for (const [key, v] of Object.entries(run.worst)) assert.ok(v.over <= 0, key + ' ' + JSON.stringify(v));
     assert.deepEqual(run.bad.slice(0, 8), [], '共 ' + run.bad.length);
     if (width < 900) {
-    const gap = await page.evaluate(() => {
-      const view = battleScene.scale.canvasBounds;
-      const top = view.top + (BOSS_RULE.cardY - BOSS_RULE.cardH / 2) * view.height / 540;
-      const max = parseFloat(getComputedStyle($('bossUi')).maxHeight) / 100 * $('scr-game').getBoundingClientRect().height;
-      return top - ($('bossUi').getBoundingClientRect().top + max);
-    });
-    assert.ok(gap >= 0, '橫幅撐到最高也不壓到卡片 ' + gap);
+      const gap = await page.evaluate(() => {
+        const u = $('bossUi').getBoundingClientRect(), h = $('domHud').getBoundingClientRect();
+        return u.top - h.bottom;
+      });
+      assert.ok(gap >= 0, '面板不壓到左上血條 ' + gap);
     }
     assert.deepEqual(errors, []);
   });
@@ -2022,21 +2020,14 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
     await start(page);
     await enterBoss(page);
     for (const stage of [0, 1, 2]) {
-      const lines = await page.evaluate(stage => {
+      const info = await page.evaluate(stage => {
         const f = T.f; f.resetStage(stage); f.phase = 'break'; f.shown = null; f.render();
-        const node = $('bfText').firstChild, range = document.createRange(), out = [''];
-        let top = null;
-        for (let i = 0; i < node.length; i++) {
-          range.setStart(node, i); range.setEnd(node, i + 1);
-          const r = range.getClientRects()[0];
-          if (r && top !== null && r.top > top + 4) out.push('');
-          if (r) top = r.top;
-          out[out.length - 1] += node.data[i];
-        }
-        return out;
+        const el = $('bossToast');
+        return { text: el.textContent, hidden: el.hidden, wrapped: el.scrollWidth > el.clientWidth + 1 };
       }, stage);
-      for (const line of lines.slice(0, -1)) assert.match(line.trimEnd(), /[！；，。、：？]$/, `階段 ${stage + 1} 斷在詞中：${lines.join(' / ')}`);
-      assert.ok(lines.join('').includes('赤焰貼地'));
+      assert.equal(info.hidden, false, `階段 ${stage + 1} 顯示破盾提示`);
+      assert.equal(info.wrapped, false, `階段 ${stage + 1} 單行不截斷：${info.text}`);
+      assert.match(info.text, stage === 2 ? /兩招混著來/ : /跳開赤焰/, info.text);
     }
     await page.evaluate(() => T.toAnswer());
     /* 取某段文字的實際像素，數深色筆畫點（避開外框上下緣） */
@@ -2596,8 +2587,12 @@ test('戰場新圖還沒載完就離場或回黑板：不會跳回戰場，圖�
   await start(page);
   await page.route('**/assets/hd50/boss-*', async route => { await new Promise(r => setTimeout(r, 600)); await route.fallback(); });
   for (const action of ['quitBossArena()', 'returnBossToBoard()']) {
-    if (action === 'returnBossToBoard()') await asTeacher(page); /* v82 僅教師可回黑板，學生一律進戰場 */
-    await page.evaluate(() => { T.wake(); showBoss(); });
+    if (action === 'returnBossToBoard()') {
+      await asTeacher(page); /* v82 僅教師可回黑板，學生一律進戰場 */
+      await page.evaluate(() => { T.wake(); showBoss(); startBossBattle(); });
+    } else {
+      await page.evaluate(() => { T.wake(); showBoss(); });
+    }
     assert.ok(await page.evaluate(action => { const loading = phaserGame.scene.getScene('Explore').load.isLoading(); eval(action); return loading; }, action), '趁載入中離開');
     await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body);
     assert.deepEqual(await page.evaluate(() => [bossArenaOn, $('bossUi').hidden, $('scr-game').classList.contains('boss-mode')]), [false, true, false], action);
