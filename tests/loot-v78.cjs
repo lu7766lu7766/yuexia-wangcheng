@@ -68,6 +68,8 @@ async function open(t, { job = 'builder', role = '', width = 1280, height = 720 
   await page.goto('http://localhost');
   await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender('男版'); startGame(); }, job);
   await page.waitForFunction(j => battleScene?.sys.isActive() && battleScene.cfg?.jobKey === j && battleScene.hero?.body.blocked.down && battleScene.kbReady, job);
+  /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，所以先把本職武器載好 */
+  await page.evaluate(() => Promise.all(GEAR.filter(g => g.slot === 'weapon' && g.job === S.job).map(g => battleScene.prepareWeapon(g.id))));
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.fxHitstop = () => {}; let now = s.time.now;
     const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); }, mob = i => s.mobs.getChildren()[i];

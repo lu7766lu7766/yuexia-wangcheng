@@ -27,6 +27,8 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，所以先把本職武器載好 */
+  await page.evaluate(() => Promise.all(GEAR.filter(g => g.slot === 'weapon' && g.job === S.job).map(g => battleScene.prepareWeapon(g.id))));
   await page.evaluate(() => {
     const s = battleScene;
     phaserGame.loop.sleep();
@@ -67,6 +69,7 @@ test('v65 舊存檔穿著的八件搬進新部位；CSV 匯出再匯入，收藏
   });
   assert.match(csv, /裝備庫/);
   const back = await page.evaluate(async text => {
+    Teacher.enter();
     const want = JSON.stringify(S.loot); S.loot = S.classes[S.cls].loot = freshLoot(); save(); window.confirm = () => true; window.alert = () => {};
     const input = document.getElementById('csvFile'), dt = new DataTransfer(); dt.items.add(new File([text], 'a.csv')); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
     await new Promise(r => setTimeout(r, 600)); return [want, JSON.stringify(S.loot)];
@@ -375,10 +378,11 @@ for (const [name, mode] of [['從工具頁回遊戲', 'tools'], ['回主選單�
     });
     if (mode === 'battle') {
       await page.evaluate(() => { window.lastHero = battleScene.hero; startBattle(''); });
-      await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
+      await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
     }
     if (mode === 'tools') await page.evaluate(() => showMap());
     else await page.evaluate(async () => { backToTitle(); await showSelect(); });
+    await page.evaluate(() => Teacher.enter());
     await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
     await page.waitForFunction(() => S.job === 'mechanic');
     assert.deepEqual(await page.evaluate(() => [battleScene.cfg.jobKey, battleScene.arm.g.job]), ['builder', 'builder']);

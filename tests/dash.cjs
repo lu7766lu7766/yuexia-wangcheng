@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-async function game(t, mobile = false, job = 'mechanic') {
+async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
   const browser = await chromium.launch(process.env.PW_CHROME ?
     { executablePath: process.env.PW_CHROME } : { channel: 'chrome' });
   t.after(() => browser.close());
@@ -24,8 +24,9 @@ async function game(t, mobile = false, job = 'mechanic') {
     return route.fulfill({path: file});
   });
   await p.goto('http://localhost/');
-  await p.evaluate(async ({mobile,job}) => {
+  await p.evaluate(async ({mobile,job,mode}) => {
     await showSelect();
+    Intro.due = () => false; /* 開場三鏡頭另由 scene-v82 測 */
     pickJob(job);
     S.tutorialDone = !mobile;
     FOES.off = !mobile;
@@ -40,6 +41,21 @@ async function game(t, mobile = false, job = 'mechanic') {
       }
       phaserGame.events.on('postrender', ready);
     });
+    /* 變身圖改成解鎖（或第一次變身）時才抓：這些案例中途才開放變身，先把三種形態載好 */
+    await Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k)));
+    if (mode === 'battle') { /* Boss 圖只在戰鬥場面載入，長廊裡的信使本來就不出場 */
+      const before = battleScene.hero;
+      phaserGame.loop.wake(); startBattle();
+      await new Promise(resolve => {
+        function ready() {
+          if (battleScene?.hero === before || battleScene?.mode !== 'battle' || !battleScene.hero?.body.blocked.down) return;
+          phaserGame.events.off('postrender', ready); resolve();
+        }
+        phaserGame.events.on('postrender', ready);
+      });
+      await Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k)));
+      phaserGame.loop.sleep();
+    }
 
     // 真實輸入進入 Phaser 的事件佇列，之後由測試控制每次渲染間隔，直到觀察到指定狀態。
     const s = battleScene, h = s.hero, b = h.body;
@@ -66,7 +82,7 @@ async function game(t, mobile = false, job = 'mechanic') {
       frame(dt);
     };
     window.driver = {s, h, b, frame, until, place, tap};
-  }, {mobile,job});
+  }, {mobile,job,mode});
   return p;
 }
 
@@ -109,7 +125,7 @@ test('鍵盤短按、面向、鎖向、逐幀腳底與 30／60／120 Hz、長幀
 test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動態及選用教學', {timeout: 90000}, async t => {
   const p = await game(t, true);
   assert.equal(await p.locator('#gameTimer').isVisible(), false, '學生版沒有計時器');
-  await p.evaluate(() => { document.body.dataset.role = 'teacher'; }); /* 教師版多了計時器，用東西最多的版面檢查 */
+  await p.evaluate(() => { document.body.dataset.role = 'teacher'; document.getElementById('scr-game').classList.remove('lesson'); }); /* 教師版多了計時器、練習課收起的變身鍵也放出來，用東西最多的版面檢查 */
   for (const [width, height] of [[844,390],[740,360]]) {
     await p.setViewportSize({width, height});
     for (const unlockAll of [false, true]) {
@@ -149,7 +165,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     assert.ok(Math.min(layout[2], layout[3]) >= 44);
     }
   }
-  await p.evaluate(() => { S.relicOverride = {wolf:null, mist:null, bat:null}; updateSkillUI(); });
+  await p.evaluate(() => { document.getElementById('scr-game').classList.add('lesson'); S.relicOverride = {wolf:null, mist:null, bat:null}; updateSkillUI(); });
   await p.locator('#tDash').tap();
   const first = await p.evaluate(() => {
     const {s, h, frame, until} = driver;
@@ -384,7 +400,7 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       trials.push([through,Math.round(h.x),h.y]);
     }
     const doors = [];
-    delete QUEST_ROOMS['pro-02']; /* 這裡只看職技不會衝進門，用教材頁當普通房 */
+    delete QUEST_ROOMS['pro-02']; /* 這裡只看職技不會衝進門；關卡沒資料時按上只開「重新載入／回長廊」 */
     for (const id of ['pro-02','boss']) {
       const door = s.doorSprites.find(d => d.id === id);
       place(door.x-150);
@@ -393,8 +409,8 @@ test('高速職技仍受柵欄、地板、高台、世界邊界、房門與封�
       s.tryEnterDoor();
       doors.push([s.nearDoor?.id,roomUnlock(id).open,canResumeExplore(),hasSeal(),tutorialMsg.textContent.includes('🔒')]);
       if(id==='pro-02'){
-        if(currentRoom?.id!==id||$('view-room').classList.contains('hidden'))throw Error('普通房未開啟');
-        closeTools();frame();
+        if($('roomPanel').classList.contains('hidden')||roomPanelId!==id)throw Error('房間面板未開啟');
+        roomBack();frame();
       }
     }
     return [trials,doors];
@@ -1153,7 +1169,7 @@ test('飛行怪的地裂震起由物理步進計時，hitstop 後回到原高度
 });
 
 test('地裂命中 Boss 懸停高低兩端各一次，懸停持續且不擊退', {timeout:90000}, async t=>{
-  const p=await game(t,false,'builder');
+  const p=await game(t,false,'builder','battle');
   const result=await p.evaluate(()=>{
     const {s,place,frame}=driver;
     const boss=s.boss,body=boss.body;

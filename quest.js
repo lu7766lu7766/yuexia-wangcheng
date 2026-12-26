@@ -32,17 +32,30 @@ function questBossHp(lose,roomOrId){
 /* 五關守衛共用的難度：出手間隔、破綻長度、傷害的倍率。只調這三項，預告時間不變——變密、變痛，但一樣看得懂、躲得掉。
    戰敗後守衛仍會逐次變弱（各關 weaken／weakest），不會卡關 */
 const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
-/* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就退回教材頁 */
+/* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就不能進場，見 game.js roomFailed */
 function canStartQuest(id){
-  return !!id&&!!questRoomData(id)&&!!phaserGame&&!!BattleScene&&typeof QuestRoom!=="undefined"&&typeof QUEST_MOVES!=="undefined"&&!!$("questUi")&&
-    getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()==="73";
+  if(typeof questRoomData!=="function"||typeof questImg!=="function"||typeof questTexMap!=="function"||typeof bossShuffle!=="function"||
+    !phaserGame||!BattleScene||typeof QUEST_MOVES==="undefined"||!$("questUi")||
+    getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()!=="73")return false;
+  const room=questRoomData(id),pages=room&&questPages(room),moves=room?.boss?.moves;
+  if(!pages?.length||pages.length!==STUDY_PAGES[id]||!Array.isArray(moves)||!moves.length||
+    !moves.every(name=>typeof QUEST_MOVES[name]?.wind==="function"&&room.boss.moveParams?.[name]))return false;
+  try{return pages.every(q=>{
+    const type=q?.type||"sort";
+    if(!q||!Object.hasOwn(QUEST_QUIZ,type))return false;
+    const bank=type==="order"?q.groups:typeof q.items==="function"?q.items(0,[]):q.items;
+    if(!Array.isArray(bank)||!bank.length)return false;
+    if(type==="sort")return !!q.options?.length;
+    return bank.every(item=>!!(type==="order"?item?.steps:type==="fill"?item?.rows:item?.options)?.length);
+  })}catch(e){return false}
 }
 function startQuest(id){
   id=id||"pro-01";
-  if(!canStartQuest(id)){openLesson(id);return}
+  if(!roomUnlock(id).open){lockedMsg(id);return}
+  if(!canStartQuest(id)){roomFailed(id);return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   activeQuestId=id;questState(id);
-  Gates.enter(id);save();resetBattleInput();
+  Gates.enter(id);journalLocation(id);save(true);resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
@@ -50,8 +63,23 @@ function startQuest(id){
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveQuest(extra={}){
-  activeQuestId=null;QuestUi.close();resetBattleInput();
+  activeQuestId=null;journalLocation("hall");save(true);QuestUi.close();resetBattleInput();
   phaserGame.scene.start("Explore",{...sceneData("explore"),...extra});
+}
+
+/* 兩個生活例子（分揀室是四色卡）；結算第二拍與線索頁共用 */
+function questLifeHtml(res){
+  if(res.cards)return `<div class="q-life is-cards">${res.cards.map(c=>`<p class="is-${c.kind}">${QUEST_ICON[c.icon]||""}<b>${htmlText(c.title)}</b><span>${htmlText(c.sub)}</span></p>`).join("")}</div>`;
+  return `<div class="q-life">${(res.life||[]).map(x=>`<p><b>${htmlText(x.t)}</b><span>${htmlText(x.d)}</span></p>`).join("")}</div>`;
+}
+/* 線索頁的「課堂筆記」：點亮過的關，結算的那句話、生活例子與完整對照表 */
+function questNotesHtml(){
+  if(typeof questRoomData!=="function")return "";
+  return ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>{
+    const res=questRoomData(r.id)?.result;if(!res)return "";
+    const rows=(res.rows||[]).map(row=>`<section class="is-${row.kind||"self"}"><h4>${QUEST_ICON[row.icon]||""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("");
+    return `<details class="q-note-room"><summary>${htmlText(r.name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
+  }).join("");
 }
 
 /* ===== 可插換題型：統一介面 { deal(quiz,fails,last), init(quiz,deal), render(quiz,deal,state,root,api), canSubmit(quiz,deal,state), judge(quiz,deal,state,room), key(e,ctx) } ===== */
@@ -351,7 +379,8 @@ const QUEST_QUIZ={
   fill:{
     deal(quiz,fails=0,last=[]){
       const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
-      const item=bossShuffle(items).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0]||items[0];
+      let item=bossShuffle(items).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0]||items[0];
+      if(quiz.shuffleRows)item={...item,rows:item.rows.map(r=>{const options=bossShuffle(r.options);return {...r,options,ans:options.indexOf(r.options[r.ans])}})};
       const locked=reduce&&item.rows.length>1?[item.rows.length-1]:[];
       return {id:item.id,item,locked};
     },
@@ -499,7 +528,7 @@ const QuestUi={
   close(){
     const root=this.root();if(!root||!this.mode)return;
     this.mode="";this.state=null;this.quizDef=null;this.quizDeal=null;this.quizType=null;this.handlers=null;
-    root.hidden=true;root.innerHTML="";
+    root.hidden=true;root.innerHTML="";root.className="quest-ui";
     $("scr-game").classList.remove("quest-talk");
   },
   /* who＝keeper、statue／boss，或關卡 props 其中一樣 */
@@ -574,7 +603,7 @@ const QuestUi={
     this.show("card",`<div class="q-box ${kind}" role="dialog" aria-label="${htmlText(title)}"><h2>${htmlText(title)}</h2>${body}<div class="q-foot"></div></div>`);
     const foot=this.root().querySelector(".q-foot");
     buttons.forEach(([label,run],i)=>{
-      const b=document.createElement("button");b.type="button";b.textContent=label;if(!i)b.className="primary";
+      const b=document.createElement("button");b.type="button";b.textContent=label;if(!i&&!kind.includes("is-review"))b.className="primary"; /* 選答案的卡片不能暗示哪一個 */
       b.addEventListener("click",()=>{if(performance.now()<this.lock)return;b.blur();this.close();run?.()});foot.append(b);
     });
   },
@@ -585,7 +614,9 @@ const QuestUi={
     if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}else if(this.mode==="card"&&this.root().querySelector(".is-rest")){eat();if(!e.repeat)this.close()}return}
     if(e.code==="Tab")return;
     if(this.mode==="say"){if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
-    if(this.mode==="card"){if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary").click()}return}
+    if(this.mode==="card"){
+      if(this.root().querySelector(".is-review")&&/^Digit[12]$/.test(e.code)){eat();if(!e.repeat)this.root().querySelectorAll(".q-foot button")[+e.code.slice(5)-1].click();return}
+      if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary")?.click()}return}
     /* 正在看線索：不可以動到後面的答案，按確定就回考驗 */
     if(!this.root().querySelector(".q-notes").hidden){if(ok||is("left","ArrowLeft")||is("right","ArrowRight")||/^Arrow/.test(e.code)){eat();if(ok&&!e.repeat)this.notes()}return}
     if(this.quizType?.key)this.quizType.key(e,{s:this.state,deal:this.quizDeal,quiz:this.quizDef,is,ok,eat,api:this.api()});
@@ -610,8 +641,7 @@ const QUEST_SCENE={
     this.arenaPlatforms=r.platforms.map(p=>{
       const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
       softShadow(this,cx,p.top+36,w*1.1,22,.55);
-      for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
-      stoneSlab(this,p.x1,p.top,w,22);
+      if(!this.roomLedge(r,p)){for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);stoneSlab(this,p.x1,p.top,w,22)}
       const zone=this.add.zone(cx,p.top+11,w,22);
       this.physics.add.existing(zone,true);
       return zone;
@@ -624,7 +654,7 @@ class QuestRoom{
     const s=this.s=scene,r=this.data=questRef(roomId||scene.cfg?.questId||"pro-01");
     this.id=r.id;this.roomName=r.name;this.texKeys=Object.keys(questTexMap(r));
     this.phase="explore";this.page=0;this.pageFails=[];this.pageLast=[];
-    this.act=null;this.waves=[];this.second=false;this.fires=[0,0];this.busy=false;
+    this.act=null;this.waves=[];this.used={};this.second=false;this.fires=[0,0];this.busy=false;
     this.boss=s.boss;
     QuestUi.room=r;QuestUi.bar(null,1,r.barTitle||r.talk.boss);
     this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.shots=s.add.graphics().setDepth(10.6);this.top=s.add.graphics().setDepth(11.5);
@@ -652,7 +682,7 @@ class QuestRoom{
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   buildRoom(){
     const s=this.s,r=this.data,q=this.q,sc=r.scene||{};
-    s.bgFore?.setAlpha(.16);
+    s.bgFore?.setAlpha(.16);s.sceneRoom(r);
     if(s.textures.exists("door"))s.add.image(r.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
     this.plate(r.exit,GROUND_Y-222,r.talk.exit||"返回長廊");
     this.keeper=this.pic("quest-keeper",r.keeper,GROUND_Y+5,sc.keeper?.h||172,8.4);
@@ -765,7 +795,7 @@ class QuestRoom{
     const q=this.q,t=this.data.talk;
     if(p.id==="exit"){leaveQuest();return}
     if(p.id==="keeper"){
-      if(!q.talk)QuestUi.say("keeper",t.hello,()=>{q.talk=true;save();this.mark.setVisible(false);this.tip()},this.data);
+      if(!q.talk)QuestUi.say("keeper",t.hello,()=>{q.talk=true;save(true);this.mark.setVisible(false);this.tip()},this.data);
       else QuestUi.say("keeper",questLeft(this.data)?t.left(questLeft(this.data)):t.done,null,this.data);
       return;
     }
@@ -777,7 +807,7 @@ class QuestRoom{
     if(!p||this.phase!=="explore"||this.locked)return;
     this.busy=true;p.im.setData("on",false);
     this.play(p);
-    if(first){q.found.push(id);const note=(r.cluePrefix||r.name+"・")+p.note;if(!S.clues.includes(note))S.clues.push(note);save();renderClues()}
+    if(first){q.found.push(id);const note=(r.cluePrefix||r.name+"・")+p.note;if(!S.clues.includes(note))S.clues.push(note);save(true);renderClues()}
     s.floatText(p.x,p.base<GROUND_Y?p.base+54:p.base-p.h-44,first?"線索 "+q.found.length+" / "+r.props.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
     this.later(p.lookDelay||750,()=>{
       this.busy=false;this.settle(p);
@@ -849,7 +879,7 @@ class QuestRoom{
     }else if(p.fx==="map-sign"){
       /* 冒牌招牌：前字轉灰，最後一個名字閃起金紅警示 */
       playCue("quiz-wrong");
-      const a=s.add.text(p.x-36,y-18,"白塔城・",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#9aa2bc",stroke:"#121933",strokeThickness:4}).setOrigin(.5).setDepth(12);
+      const a=s.add.text(p.x-52,y-18,"白塔城．王都．",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#9aa2bc",stroke:"#121933",strokeThickness:4}).setOrigin(.5).setDepth(12);
       s.tweens.add({targets:a,alpha:0,y:a.y-24,duration:750,onComplete:()=>a.destroy()});
       this.later(260,()=>{const b=s.add.text(p.x+24,y-18,"黑鴉鎮!",{fontFamily:FLOAT_FONT,fontSize:"28px",fontStyle:"bold",color:"#ff8f9c",stroke:"#3d0b14",strokeThickness:5}).setOrigin(.5).setDepth(12);
         s.tweens.add({targets:b,y:b.y-44,alpha:0,duration:820,onComplete:()=>b.destroy()});s.fxRing(p.x+24,y-18,0xff6b7a,1.1)});
@@ -936,7 +966,20 @@ class QuestRoom{
     if(questLeft(r)){QuestUi.say("statue",r.talk.early,()=>this.tip(),r);return}
     if(this.q.pass){this.startFight();return}
     this.lookBoss(true);this.wake();playCue("foe-roar",1.12);
-    QuestUi.say("statue",r.talk.ask,()=>this.ask(),r);
+    QuestUi.say("statue",r.talk.ask,()=>this.review(()=>this.ask()),r);
+  }
+  /* 首次挑戰第 2～5 關：先回想一題已點亮別關的生活題，首答答錯過的關優先。答一次就算，不擋關、不重問 */
+  review(done){
+    const id=this.id,pool=ROOMS.filter(r=>r.id!==id&&S.lit.includes(r.id)&&questRoomData(r.id)?.review?.length).map(r=>r.id);
+    if(id===ROOMS[0].id||S.lit.includes(id)||typeof S.study.review[id]==="boolean"||!pool.length){done();return}
+    const wrong=pool.filter(k=>S.study[k].first.includes(false));
+    const it=bossShuffle(questRoomData(bossShuffle(wrong.length?wrong:pool)[0]).review)[0];
+    const answer=ok=>{
+      S.study.review[id]=ok;save();playCue(ok?"quiz-ok":"quiz-wrong");
+      QuestUi.card(ok?"答對了！":"再記一下",`<div class="q-wrong is-text"><p>${htmlText(ok?it.options[0]:it.why)}</p></div>`,[["開始考驗",done]]);
+    };
+    QuestUi.card("考驗前，先回想一題",`<p class="q-review-q">${htmlText(it.q)}</p>`,
+      bossShuffle(it.options.map((label,i)=>[label,()=>answer(i===0)])),"is-review");
   }
   lookBoss(on=true){
     const s=this.s,cam=s.cameras.main;
@@ -946,6 +989,7 @@ class QuestRoom{
   ask(){
     const r=this.data,pages=questPages(r);
     if(this.page>=pages.length)this.page=0;
+    this.page=Math.max(this.page,Math.min(this.q.answered||0,pages.length-1));
     const qdef=pages[this.page],qt=QUEST_QUIZ[qdef.type||"sort"];
     this.deal=qt.deal(qdef,this.fails,this.last);
     this.last=Array.isArray(this.deal)?this.deal.map(i=>i.id):[this.deal.id];
@@ -968,8 +1012,16 @@ class QuestRoom{
     this.page=0;this.passed();
   }
   judge(res,qdef){
-    const s=this.s,r=this.data;
+    const s=this.s,r=this.data,log=S.study[r.id];
+    /* 舊存檔已點亮但沒記首答時，以第一次實際作答補上。 */
+    log.first[this.page]??=res.ok;
+    if(!res.ok)log.miss=Math.min(99,log.miss+1);
+    save();
     if(res.ok){
+      const q=this.q;
+      if(this.page+1<questPages(r).length)q.answered=this.page+1;
+      else q.pass=true;
+      save(true);
       if(res.resultBody){
         playCue("quiz-ok");
         QuestUi.card(res.resultTitle||"完全正確！",res.resultBody,[[this.page+1<questPages(r).length?"下一題":"繼續",()=>this.advancePage()]]);
@@ -985,7 +1037,7 @@ class QuestRoom{
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
-    q.pass=true;this.pageFails=[];this.pageLast=[];save();QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
+    q.pass=true;delete q.answered;this.pageFails=[];this.pageLast=[];save(true);QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
     const gc=r.scene?.braziers?.glowColors||[0xffb24a,0x7fc4ff];
     (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);
@@ -996,7 +1048,7 @@ class QuestRoom{
   startFight(){
     const s=this.s,r=this.data,b=this.boss,h=s.hero,w=s.physics.world;
     this.phase="intro";const turn=this.turn=(this.turn||0)+1,off=()=>this.phase!=="intro"||turn!==this.turn; /* 快速停手又開戰：上一次的演出不算數 */
-    this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;
+    this.second=false;this.waves=[];this.count=0;this.since=0;this.lastMove="";this.shield=false;this.act=null;this.used={};
     this.maxhp=questBossHp(this.q.lose,r);b.setData({hp:this.maxhp,dead:false,poison:null,slowUntil:0});
     s.mana=100;s.hp=s.maxhp;s.drawHud();setMsg("");$("scr-game").classList.add("quest-fight");QuestUi.bar(this.maxhp,this.maxhp,r.barTitle||r.talk.boss);
     if(h.x<r.gate+70)h.setPosition(r.gate+90,h.y);
@@ -1035,8 +1087,8 @@ class QuestRoom{
     return {
       room:this.data,cfg:B.moveParams[name],scene:this.s,boss:this.boss,hero:this.s.hero,fx:this.fx,front:this.shots,
       floorY:this.floorY,k:this.k,
-      v:p=>self.v(p),wall:d=>self.wall(d),say:(t,c)=>self.say(t,c),hideWarn:()=>self.warn.setVisible(false),
-      hurt:(dmg,x)=>self.hurt(dmg,x),open:n=>self.open(n),ghost:(t,g)=>self.ghost(t,g),squash:()=>self.squash(),
+      v:p=>self.v(p),wall:d=>self.wall(d),say:(t,c)=>{if(self.act?.stage==="open"||self.used[name]?.show!==false)self.say(t,c)},hideWarn:()=>self.warn.setVisible(false),
+      hurt:(dmg,x)=>{const hp=self.s.hp;self.hurt(dmg,x);if(self.s.hp<hp&&self.used[name])self.used[name].hit=true},open:n=>self.open(n),ghost:(t,g)=>self.ghost(t,g),squash:()=>self.squash(),
       spawnWave:w=>self.waves.push(w),isCurrent:a=>self.act===a
     };
   }
@@ -1044,7 +1096,12 @@ class QuestRoom{
     const name=this.pick(),B=this.data.boss,move=QUEST_MOVES[name];
     this.lastMove=name;this.since=B.guaranteedMove&&name===B.guaranteedMove?0:this.since+1;
     const dir=move?.pickDir?move.pickDir(this.moveCtx(name),this.boss,this.s.hero):(Math.sign(this.s.hero.x-this.boss.x)||-1);
-    this.act={name,stage:"wind",t:0,dir,x:this.s.hero.x};this.boss.setFlipX(dir>0);playCue("foe-warn");
+    this.act={name,stage:"wind",t:0,dir,x:this.s.hero.x};this.track(name);this.boss.setFlipX(dir>0);playCue("foe-warn");
+  }
+  /* 大字只在還需要的時候出：每招前兩次、半血變招後再一次、連兩次被同一招打中就再提醒。姿勢、落點、聲音與預警時間不變 */
+  track(name){
+    const prev=this.used[name],count=(prev?.count||0)+1,run=prev?.hit?prev.run+1:0,again=this.second&&!prev?.second;
+    this.used[name]={count,run,second:this.second,hit:false,show:count<=2||again||run>=2};
   }
   wall(dir){const B=this.data.boss;return dir>0?B.right:B.left}
   open(name){
@@ -1121,7 +1178,7 @@ class QuestRoom{
     const s=this.s,r=this.data,b=this.boss,x=b.x,lv0=heroLv();
     this.phase="won";s.levelQuiet=true;this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);
     b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
-    S.quest[r.id]={...this.q,pass:false,lose:0};
+    S.quest[r.id]={...this.q,pass:false,lose:0};delete S.quest[r.id].answered;journalLocation("hall");
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
     let drop=null;
@@ -1129,7 +1186,7 @@ class QuestRoom{
       if(g){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     if(first)list.push("生命上限 +"+ROOM_HP);
     S.jobPass=true;list.push("到歇腳間可以轉職一次");
-    s.levelQuiet=false;save();flushAuto();refreshChar();updateSkillUI();
+    s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
     this.setPose(this.art?.hurt);
     s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
@@ -1137,21 +1194,28 @@ class QuestRoom{
       done:()=>{
         playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);
         if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2);
-        this.later(1100,()=>{this.unlock();this.result(first,list,got)});
+        this.later(1100,()=>{this.unlock();this.result(first,list,got,drop)});
       }});
   }
-  result(first,list,got){
-    const r=this.data,res=r.result||{},rows=res.rows||[];
+  /* 結算分兩拍：先看拿到什麼，首通再看一句話與兩個生活例子；對照表收進線索頁。重打只有第一拍 */
+  result(first,list,got,drop){
+    const r=this.data,res=r.result||{},loot=got.gift||drop,g=loot?.g;
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
-    const rowsHtml=rows.length?`<div class="q-map">${rows.map(row=>`<section class="is-${htmlText(row.kind||"self")}"><h4>${row.icon&&QUEST_ICON[row.icon]?QUEST_ICON[row.icon]:""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("")}</div>`:"";
-    const extra=res.html?`<div class="q-result-extra">${res.html}</div>`:"";
-    QuestUi.card(first?r.talk.winTitle:r.talk.replayTitle,`<ul class="q-got">${list.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>
-     <h3>${htmlText(res.heading||"")}</h3>${rowsHtml}${extra}`,
-      [["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]],"is-result");
+    const done=[["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]];
+    const hero=g?`<div class="q-loot r${g.rare}"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><p><small>${GEAR_RARE[g.rare].name}${g.slot==="weapon"?"武器":"裝備"}${loot.scraps?"（重複）":""}</small><b>${htmlText(g.name)}</b><span>${htmlText(loot.scraps?"鍛造碎片 +"+loot.scraps:g.good)}</span></p></div>`:"";
+    const rest=g?list.filter(t=>!t.includes(g.name)):list;
+    const title=first?r.talk.winTitle:r.talk.replayTitle,body=`${hero}<ul class="q-got">${rest.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
+    if(!first){QuestUi.card(title,body,done,"is-result");return}
+    QuestUi.card(title,body,[["繼續",()=>this.lesson(done)]],"is-result");
+    QuestUi.lock=performance.now()+1200; /* 剛打完還在按攻擊，別一下就翻過去 */
+  }
+  lesson(buttons){
+    const res=this.data.result||{};
+    QuestUi.card("今天記住這一句",`<p class="q-core">${htmlText(res.core||"")}</p>${questLifeHtml(res)}<p class="q-tip">完整對照表收在「線索」裡，隨時可以回頭看。</p>`,buttons,"is-result is-lesson");
   }
   onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.boss.body.enable=false}
   lost(){
-    const r=this.data;this.q.lose++;save();this.phase="lost";this.unlock();this.perch();
+    const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
       [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]);
   }

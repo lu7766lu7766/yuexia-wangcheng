@@ -317,7 +317,7 @@ function createMockAudioEnv(options = {}) {
   const src = fs.readFileSync(path.join(ROOT, "prologue.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gear.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "level.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "teacher.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "slots.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gates.js"), "utf8") + "\n" + fs.readFileSync(GAME_JS_PATH, "utf8");
   // Expose internal state helpers for unit inspection at end of script
   vm.runInContext(
-    src + `\n;window.__test = { AudioSfx, getCtx: () => audioCtx, isMuted: () => muted, playSfx, toggleMute, refreshMuteUI, openRoom, showBoss, finishRoom, revealAnswer, S, ROOMS };`,
+    src + `\n;window.__test = { AudioSfx, getCtx: () => audioCtx, isMuted: () => muted, playSfx, toggleMute, refreshMuteUI, openRoom, showBoss, finishRoom, revealAnswer, S, ROOMS, Teacher };`,
     sandbox,
     { filename: "game.js" }
   );
@@ -470,6 +470,7 @@ test("Anti-stacking cooldown deduplication & polyphony cap prevent clipping burs
   env.advanceMs(250);
   api.S.lit = ["pro-01", "pro-02", "pro-03", "pro-04"];
   api.S.relics = { wolf: false, mist: false, bat: false };
+  api.Teacher.enter(); /* 只有教師版能用教材頁完成點亮 */
   api.openRoom("pro-05");
   env.advanceMs(250);
   const beforeFinishOsc = ctx.oscillators.length;
@@ -806,7 +807,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.revertForm("toggle");
 
       await new Promise(r => setTimeout(r, 250));
-      delete QUEST_ROOMS["pro-02"]; battleScene.hero.setPosition(1200, GROUND_Y); /* v73 五間都是探索關卡；這裡測教材頁的門聲與防重進，讓它退回教材頁 */
+      delete QUEST_ROOMS["pro-02"]; Teacher.enter(); battleScene.hero.setPosition(1200, GROUND_Y); /* v73 五間都是探索關卡；這裡測教材頁的門聲與防重進：教師版在關卡沒資料時退回教材頁 */
       battleScene.update(performance.now(), 16);
       window.__sfxLog = [];
       // Simulate double trigger in same tick (keydown-UP + update/joystick)
@@ -820,7 +821,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.tryEnterDoor();
       const doorSfxWhileInRoom = window.__sfxLog.filter(x => x.kind === "door").length;
 
-      closeTools();
+      closeTools(); Teacher.leave();
       await new Promise(r => setTimeout(r, 500));
       // Boss door also plays door SFX once
       battleScene.hero.setPosition(3150, GROUND_Y);

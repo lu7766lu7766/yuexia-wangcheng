@@ -5,8 +5,9 @@
 const BOSS_FALL={tremble:1700,burn:1500,sink:950,wait:3000,step:420,rest:900};
 const ROOM_HP=4; /* 每點亮一間房，生命上限固定加這麼多（算完職業、裝備、等級之後才加） */
 function roomHpBonus(){return ROOM_HP*validLit(S.lit||[]).length}
-const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,font:585,art:"assets/hd80/"};
-const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp"};
+const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,font:585,far:890,farX:2340,art:"assets/hd80/"}; /* far：歇腳間第二扇門；farX：長廊另一頭的落點（第 4、5 間之間，不在任何門口） */
+const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp"};
+const REST_FAR_NEED=2;
 
 const WORLD_SCENE={
   whiteFlash(alpha,ms){
@@ -105,7 +106,7 @@ function enterRest(startX){
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   const s=battleScene,keep=s?.mode==="explore"&&s.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;save();resetBattleInput();
+  activeQuestId=null;journalLocation("rest");save(true);resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{})});
@@ -121,6 +122,14 @@ class RestRoom{
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
     if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
     this.plate(REST_ROOM.exit,GROUND_Y-222,"返回長廊");
+    /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
+    this.farOpen=validLit(S.lit).length>=REST_FAR_NEED;
+    if(this.farOpen){
+      const im=s.add.image(REST_ROOM.far,GROUND_Y+8,s.textures.exists("door-rest")?"door-rest":"door").setOrigin(.5,1).setDepth(6);
+      im.setScale(214/im.height);
+      glow(REST_ROOM.far,GROUND_Y+10,0x9fd0ff,1,6.2).setDisplaySize(180,34).setAlpha(.5);
+      this.plate(REST_ROOM.far,GROUND_Y-222,"往長廊深處");
+    }
     s.add.ellipse(x,GROUND_Y+5,250,18,0x000000,.45).setDepth(3);
     if(s.textures.exists("rest-font")){const im=s.add.image(x,GROUND_Y+8,"rest-font").setOrigin(.5,1).setDepth(6.6);im.setScale(REST_FONT_H/im.height)}
     else{const g=s.add.graphics().setDepth(6.6);g.fillStyle(0x3b4060,1).fillRect(x-90,GROUND_Y-60,180,64).fillStyle(0x8fd0ff,1).fillEllipse(x,GROUND_Y-60,160,26)}
@@ -136,10 +145,16 @@ class RestRoom{
   near(){
     const h=this.s.hero;if(this.locked||this.s.dead||!h)return null;
     if(Math.abs(h.x-REST_ROOM.font)<=130)return {id:"font",x:REST_ROOM.font};
+    if(this.farOpen&&Math.abs(h.x-REST_ROOM.far)<=78)return {id:"far",x:REST_ROOM.far};
     return Math.abs(h.x-REST_ROOM.exit)<=78?{id:"exit",x:REST_ROOM.exit}:null;
   }
   fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
-  use(p){if(p.id==="exit")leaveQuest({hp:this.s.hp,mana:this.s.mana});else this.drink()}
+  use(p){
+    const keep={hp:this.s.hp,mana:this.s.mana};
+    if(p.id==="exit")leaveQuest(keep);
+    else if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
+    else this.drink();
+  }
   look(){}
   struck(){}
   onDown(){}

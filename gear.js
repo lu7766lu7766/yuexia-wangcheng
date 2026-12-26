@@ -190,6 +190,14 @@ function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 function gainLoot(state,g){
  if(state.own.includes(g.id)){const n=LOOT.scrap[g.rare];state.scraps+=n;return {g,scraps:n}}
  state.own.push(g.id);if(!state.fresh.includes(g.id))state.fresh.push(g.id);return {g,scraps:0}}
+/* 首通第 2、4 關多送一把自己職業的武器（精良、稀有）：先挑同階還沒有的，該階都有了改挑沒有的稀有，再沒有就給碎片。 */
+const ROOM_GIFT={"pro-02":1,"pro-04":2};
+function roomGift(state,job,roomId){
+ const rare=ROOM_GIFT[roomId];if(!rare)return null;
+ const mine=GEAR.filter(g=>g.slot==="weapon"&&g.job===job&&!g.base&&!state.own.includes(g.id));
+ const pool=[rare,2].map(r=>mine.filter(g=>g.rare===r)).find(list=>list.length);
+ if(pool)return gainLoot(state,pool[Math.floor(Math.random()*pool.length)]);
+ state.scraps+=LOOT.scrap[rare];return {g:null,scraps:LOOT.scrap[rare]}}
 /* ---- 換色：只動衣服那一段色相，臉、頭髮、皮革不變。畫面用 shader、裝備頁用同一套算式的 JS 版 ---- */
 const CLOTH_HUE={builder:[200,262],mechanic:[150,205],appraiser:[245,320]};
 const CLOTH_FRAG=`precision mediump float;
@@ -415,7 +423,7 @@ const GEAR_SCENE={
     if(this.tutorial||this.bossFight)return;
     const g=rollLoot(S.loot,{job:S.job,luck:this.gear.luck,...opts});
     if(g)this.spawnDrop(gainLoot(S.loot,g),x,y);
-    save()},
+    if(g)save(true);else save()},
   spawnDrop(got,x,y){
     const {g}=got,key="i-"+g.id,color=GEAR_RARE[g.rare].hex,add=Phaser.BlendModes.ADD,[a,b]=DEMO.bridgeGap;
     x=Phaser.Math.Clamp(x,(this.worldL||0)+50,this.worldW-50);
@@ -424,6 +432,10 @@ const GEAR_SCENE={
     this.drops.push({...got,x,y,vx:Phaser.Math.Between(-40,40),vy:-380,floor:(ledge?ledge.top:GROUND_Y)-24,born:this.time.now,last:this.time.now,color,beam,
       glow:this.add.image(x,y,"dress-glow").setBlendMode(add).setTint(color).setDepth(10.4).setScale(1.5),
       img:this.add.image(x,y,this.textures.exists(key)?key:"dress-glow").setDepth(10.5).setDisplaySize(46,46)});
+    const drop=this.drops.at(-1);
+    if(!this.textures.exists(key))this.loadSceneImage(key,gearIcon(g)).then(ok=>{
+      if(ok&&drop.img.active)drop.img.setTexture(key).setDisplaySize(46,46);
+    });
     playCue("loot-get",0.9)},
   stepDrop(d,time){
     const dt=Math.min(50,time-d.last)/1000,age=time-d.born,h=this.hero;d.last=time;

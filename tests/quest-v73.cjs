@@ -126,19 +126,19 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
     can05: canStartQuest('pro-05'),
     canBad: canStartQuest('nope')
   }));
-  assert.equal(info.ver, '81');
+  assert.equal(info.ver, '82');
   assert.equal(info.css, '73');
   for (const id of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) assert.ok(info.rooms.includes(id), '缺少 ' + id);
   assert.equal(info.allMovesOk, true, '所有關卡招式與參數皆齊全');
   for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
   assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.can05, info.canBad], [true, true, true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const s of ['CACHE_PREFIX + "81"', 'quest-rooms.js?v=81', 'quest-foes.js?v=81', 'quest.js?v=81', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=81']) {
+  for (const s of ['CACHE_PREFIX + "82"', 'quest-rooms.js?v=82', 'quest-foes.js?v=82', 'quest.js?v=82', 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=82']) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.indexOf('quest-rooms.js?v=81') < html.indexOf('game.js?v=81'), 'quest-rooms.js 必須在 game.js 前面載入');
-  assert.ok(html.includes('quest-foes.js?v=81'));
+  assert.ok(html.indexOf('quest-rooms.js?v=82') < html.indexOf('game.js?v=82'), 'quest-rooms.js 必須在 game.js 前面載入');
+  assert.ok(html.includes('quest-foes.js?v=82'));
 });
 
 test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不洗掉其他關', () => {
@@ -199,13 +199,13 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
 
   /* CSV 匯出/匯入：包含探索關卡、壞 JSON、舊平面格式 JSON、無此欄位的舊 CSV */
   const csvRoundtrip = await page.evaluate(async () => {
+    Teacher.enter();
     const feed = async text => {
       const input = $('csvFile');
       const dt = new DataTransfer();
       dt.items.add(new File([text], 'save.csv', { type: 'text/csv' }));
       Object.defineProperty(input, 'files', { value: dt.files, configurable: true });
-      input.onchange({ target: input });
-      await new Promise(r => setTimeout(r, 120));
+      await input.onchange({ target: input });
       return JSON.stringify(S.quest);
     };
     const q1 = await feed('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n探索關卡,"{""talk"":true,""found"":[""clock"",""bad""],""pass"":true,""lose"":2}"\n');
@@ -218,14 +218,19 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
   assert.deepEqual(csvRoundtrip.q3, {});
 });
 
-test('v73 沒有資料的關卡退回舊教材頁；版本檢查不符也退回教材頁；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
+test('v73 沒有資料或版本檢查不符的關卡：學生只能重新載入或回長廊；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
   const page = await open(t);
+  const failed = async what => {
+    assert.equal(await page.locator('#roomPanel').isVisible(), true, what);
+    assert.equal(await page.textContent('#roomQuest'), '重新載入', what);
+    assert.equal(await page.locator('#view-room').isVisible(), false, what + '：不退回教材頁');
+  };
   await page.evaluate(() => { delete QUEST_ROOMS['pro-04']; openRoom('pro-04'); });
-  assert.equal(await page.locator('#view-room').isVisible(), true, 'pro-04 沒資料退回教材頁');
+  await failed('pro-04 沒資料');
   assert.equal(await page.evaluate(() => battleScene?.quest || null), null);
-  await page.evaluate(() => { closeTools(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
-  assert.equal(await page.locator('#view-room').isVisible(), true, 'CSS 版本不符退回教材頁');
-  await page.evaluate(() => { closeTools(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
+  await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
+  await failed('CSS 版本不符');
+  await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
   await inQuest(page);
   assert.ok(await page.evaluate(() => battleScene.textures.exists('quest-keeper')));
   await page.evaluate(() => leaveQuest());

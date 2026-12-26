@@ -99,7 +99,7 @@ test('pro-04 資料完整、招式齊全、圖檔列入 sw.js、關卡文字不�
   assert.equal(info.props.length, 4);
   assert.equal(new Set(info.props.map(p => p[1])).size, 4, '四座印泥台各用獨立 fx');
   assert.equal(info.itemCount, 12);
-  assert.deepEqual(info.opts, [['綠印', 'check', 'green'], ['藍印', 'arrow', 'blue'], ['黃印', 'search', 'yellow'], ['紅印', 'gear', 'red']]);
+  assert.deepEqual(info.opts, [['收到了', 'check', 'green'], ['改送', 'arrow', 'blue'], ['查地址或資格', 'search', 'yellow'], ['等修復', 'gear', 'red']]);
   assert.ok(info.minCats >= 3, '抽題至少三色');
   assert.ok(info.hasThreeOnly, '抽題不一定四色各一');
   assert.equal(info.bossTex, 'foe-skeleton');
@@ -145,6 +145,8 @@ test('pro-04 完整流程：四座印泥台→逐封蓋章（答錯說明不扣�
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2600);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  /* 四色卡在結算第二拍 */
+  await primary(page);
   const text = await page.textContent('#questUi');
   assert.match(text, /200/); assert.match(text, /301/); assert.match(text, /404/); assert.match(text, /500/);
   assert.equal(await page.evaluate(() => S.lit.includes('pro-04')), true);
@@ -232,6 +234,8 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
     await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
     await checkBox(page, 'pro-04 result', { touch, minBtnH: 44 });
+    await primary(page);
+    await checkBox(page, 'pro-04 result 2', { touch, minBtnH: 44 });
     if (w === 667) await shot(page, 'pro04-667-result.png');
   });
 }

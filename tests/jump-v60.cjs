@@ -23,6 +23,8 @@ async function open(t, job, gender, { save, noArt } = {}) {
   if (save) { await page.evaluate(s => sessionStorage.setItem('wangcheng-live', JSON.stringify(s)), save); await page.reload(); }
   await page.evaluate(async ([j, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); pickGender(g); startGame(); }, [job, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  /* 變身圖改成解鎖（或第一次變身）時才抓：這些案例中途才開放變身，先把三種形態載好 */
+  await page.evaluate(() => Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k))));
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.invulnUntil = Infinity;
     let now = s.time.now;
@@ -120,7 +122,8 @@ test('v60 二段跳：鍵盤與手機跳躍鍵都能用，變成狼時沒有', {
 test('v60 變身：完成 1／2／3 間房依序解鎖狼、霧、蝠；老師收回仍有效；舊存檔進場就補上並告知', { timeout: 60000 }, async t => {
   const page = await open(t, 'appraiser', '女版', { save: { cls: '112', started: true, tutorialDone: true, classes: { 112: { lit: ['pro-01', 'pro-02'], relics: { wolf: true, mist: false, bat: false } } } } });
   assert.deepEqual(await page.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [true, true, false], '舊存檔進場補上霧');
-  assert.match(await page.locator('#tutorialMsg').textContent() + await page.evaluate(() => $('battleMsg').textContent), /霧/);
+  /* v82 告知改成長廊字幕＋鍵閃一下（記在 S.told），不再是一行系統訊息 */
+  assert.equal(await page.evaluate(() => S.told.includes('mist') && !S.told.includes('bat')), true);
   const r = await page.evaluate(() => {
     const out = [], all = ROOMS.map(r => r.id);
     for (let n = 0; n <= 3; n++) { S.lit.length = 0; S.lit.push(...all.slice(0, n)); S.relics.wolf = S.relics.mist = S.relics.bat = false; S.relicOverride = { wolf: null, mist: null, bat: null }; checkRelicUnlocks(true); updateSkillUI(); out.push(['wolf', 'mist', 'bat'].map(relicUnlocked).filter(Boolean).length); }
@@ -138,7 +141,7 @@ test('v60 二段跳的取得條件：測試期間全開；關掉測試開關後�
     const can = () => { settle(); press(); for (let i = 0; i < 20; i++) step(); press(); const used = s.airJumped; for (let i = 0; i < 90; i++) step(); return used; };
     S.lit.length = 0; S.boss = 100; out.trial = [AIR_JUMP.trial, can()];
     AIR_JUMP.trial = false; S.lit.push(...all.slice(0, 3)); out.three = can();
-    currentRoom = ROOMS[3]; finishRoom(false); out.said = $('tutorialMsg').textContent; out.four = can();
+    setMsg(awardRoom(ROOMS[3]).message); out.said = $('tutorialMsg').textContent; out.four = can();
     S.lit.length = 0; S.boss = 0; out.boss = can(); renderRelicPanel(); out.panel = $('relicPanel').textContent; return out;
   });
   assert.deepEqual([r.trial, r.three, r.four, r.boss], [[true, true], false, true, true], JSON.stringify(r));

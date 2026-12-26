@@ -140,7 +140,7 @@ test('pro-05 完整流程：作答時無預覽、送出後才畫石板、答錯�
   /* 答錯時顯示撐裂石板與精準說明 */
   await page.evaluate(() => {
     const it = battleScene.quest.deal.item;
-    QuestUi.state.picks = it.rows.map((r, i) => (r.label.includes('標題收尾') ? 0 : r.ans));
+    QuestUi.state.picks = it.rows.map(r => (r.label.includes('標題收尾') ? r.options.indexOf('【大】') : r.ans)); /* 選項有洗牌，按符文找 */
     QuestUi.lock = 0; QuestUi.submit();
   });
   assert.equal(await page.locator('.q-preview.is-bad .q-slab.is-cracked').count(), 1, '少收尾石板裂開');
@@ -158,10 +158,13 @@ test('pro-05 完整流程：作答時無預覽、送出後才畫石板、答錯�
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2800);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
-  const resText = await page.textContent('#questUi');
-  assert.match(resText, /<h1>…<\/h1>/, '結算顯示跳脫後的 <h1>…</h1>');
-  assert.match(resText, /<p>…<\/p>/, '結算顯示跳脫後的 <p>…</p>');
-  assert.equal(await page.locator('#questUi h1').count(), 0, '不可真的解析成 h1 標籤');
+  /* 第二拍只留一句話；完整對照表收在線索頁 */
+  await primary(page);
+  assert.match(await page.textContent('.q-core'), /HTML/);
+  const notes = await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = questNotesHtml(); return [d.textContent, d.querySelectorAll('h1').length]; });
+  assert.match(notes[0], /<h1>…<\/h1>/, '線索頁顯示跳脫後的 <h1>…</h1>');
+  assert.match(notes[0], /<p>…<\/p>/, '線索頁顯示跳脫後的 <p>…</p>');
+  assert.equal(notes[1], 0, '不可真的解析成 h1 標籤');
   assert.equal(await page.evaluate(() => S.lit.includes('pro-05')), true);
   await shot(page, 'pro05-1280-result.png');
 });
@@ -243,6 +246,8 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
     await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
     await checkBox(page, 'pro-05 result', { touch, minBtnH: 44 });
+    await primary(page);
+    await checkBox(page, 'pro-05 result 2', { touch, minBtnH: 44 });
     if (w === 667) await shot(page, 'pro05-667-result.png');
   });
 }
