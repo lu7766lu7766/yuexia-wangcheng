@@ -458,7 +458,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

@@ -83,3 +83,18 @@ test('v77 每職一把惡搞武器：圖在、重擊時有字也有自己的聲�
     assert.ok(r.fx === fx && r.tex, JSON.stringify(r)); assert.ok(r.say.includes(say) && r.cue.includes(cue), JSON.stringify(r));
   }));
 });
+
+test('v77 換職業機會跟著匯出匯入：用掉就是用掉，還在就還在，舊備份依 Boss 是否打贏補', { timeout: 120000 }, async t => {
+  const page = await open(t); await play(page);
+  const got = await page.evaluate(async () => {
+    window.confirm = () => true;
+    let text = ''; const blob = window.Blob; window.Blob = function (parts, o) { text = parts.join(''); return new blob(parts, o); };
+    const out = [], round = async (pass, strip) => {
+      S.boss = 0; S.jobPass = pass; save(); text = ''; exportCSV(); const csv = strip ? text.replace(/^換職業機會.*\n/m, '') : text;
+      S.jobPass = !pass; save(); const d = new DataTransfer(); d.items.add(new File([csv], 'a.csv', { type: 'text/csv' }));
+      $('csvFile').files = d.files; $('csvFile').dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 400)); out.push(S.jobPass, csv.includes('換職業機會'));
+    };
+    await round(false); await round(true); await round(false, true); return out;
+  });
+  assert.deepEqual(got, [false, true, true, true, true, false]);
+});

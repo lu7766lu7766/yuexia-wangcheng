@@ -5,11 +5,13 @@
 const MUSIC_TRACKS=/*MUSIC*/{"title":{"gain":0.662,"loop":75.774},"explore":{"gain":0.339,"loop":92.328},"search":{"gain":0.485,"loop":78.367},"battle":{"gain":0.544,"loop":70.588},"boss":{"gain":0.526,"loop":76.8},"win":{"gain":0.55,"len":8.4},"lose":{"gain":0.296,"len":4.6}}/*MUSIC*/;
 const MUSIC_DIR="assets/bgm77/",MUSIC_LEAD=.3; /* 換曲子檔案時一律換資料夾 */
 const musicPath=name=>MUSIC_DIR+name+".mp3";
+/* 更新到一半可能配到舊版主程式：沒有這些功能就安靜，不報錯 */
+if(typeof playCue!=="function")window.playCue=()=>false;
 const Volume=(()=>{
   const read=(k,d)=>{try{const v=parseInt(localStorage.getItem("wangcheng-vol-"+k),10);return v>=0&&v<=100?v:d}catch(e){return d}};
   const v={music:read("music",70),sfx:read("sfx",100)};
   return{get:k=>v[k],set(k,n){v[k]=Math.max(0,Math.min(100,Math.round(+n||0)));try{localStorage.setItem("wangcheng-vol-"+k,v[k])}catch(e){}
-    if(k==="sfx")AudioSfx.setLevel(v.sfx/100);else Music.refresh()}};
+    if(k==="sfx")AudioSfx.setLevel?.(v.sfx/100);else Music.refresh()}};
 })();
 /* 現在該放哪一首：直接看畫面狀態，不靠各處通知，讀檔、重開、中途離場都不會放錯 */
 function musicCue(){
@@ -62,7 +64,7 @@ const Music=(()=>{
   async function start(name,c,opts={}){
     const mine=++ticket;loading=true;
     try{
-      const bus=AudioSfx.bus(),data=bus&&await load(name),buffer=data&&mine===ticket?await decode(bus.ctx,data):null;
+      const bus=AudioSfx.bus?.(),data=bus&&await load(name),buffer=data&&mine===ticket?await decode(bus.ctx,data):null;
       if(mine!==ticket)return;
       if(!buffer||muted){retryAt=performance.now()+RETRY;return}
       const {ctx,out}=bus,info=MUSIC_TRACKS[name],src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),dip=ctx.createGain(),t=ctx.currentTime;
@@ -79,8 +81,8 @@ const Music=(()=>{
   function silence(sec=FADE){ticket++;loading=false;wantName=null;fadeOut(cur,sec);cur=null}
   function tick(){
     const now=performance.now();
-    if(muted||document.hidden||now<stingUntil||!AudioSfx.bus(true))return; /* 還沒有手勢解鎖：不下載也不播 */
-    if(cur&&cur.ctx!==AudioSfx.bus(true).ctx)silence(0); /* 音訊環境重建過 */
+    if(muted||document.hidden||now<stingUntil||!AudioSfx.bus?.(true))return; /* 還沒有手勢解鎖：不下載也不播 */
+    if(cur&&cur.ctx!==AudioSfx.bus?.(true).ctx)silence(0); /* 音訊環境重建過 */
     const c=musicCue(),name=c.keep?wantName:c.name;cue=c;
     if(!name||!MUSIC_TRACKS[name]||!Volume.get("music")){if(wantName||cur)silence();return}
     if(name!==wantName){wantName=name;retryAt=0;start(name,c);return}
@@ -89,7 +91,7 @@ const Music=(()=>{
   }
   /* 過關、倒下的短句：原曲先讓開，播完再依畫面接回去 */
   function sting(name){
-    const info=MUSIC_TRACKS[name];if(!info||muted||!Volume.get("music")||!AudioSfx.bus(true))return;
+    const info=MUSIC_TRACKS[name];if(!info||muted||!Volume.get("music")||!AudioSfx.bus?.(true))return;
     stingUntil=performance.now()+info.len*1000;wantName=null;start(name,{},{cut:.35,sting:true});
   }
   /* 敵人預警、破盾、重擊時音樂讓一下，重要的聲音才聽得清楚 */
@@ -103,7 +105,7 @@ const Music=(()=>{
 })();
 /* 介面按鈕的輕點聲；戰鬥用的觸控鍵不在這些面板裡，不會跟著響 */
 document.addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&!b.disabled&&b.closest(".help-card,#scr-title,#scr-select,#scr-main,#questUi"))playCue("ui-click")},true);
-Music.init();AudioSfx.setLevel(Volume.get("sfx")/100);
+Music.init();AudioSfx.setLevel?.(Volume.get("sfx")/100);
 /* 設定面板的兩條音量 */
 for(const k of["music","sfx"]){
   const r=$("vol-"+k),o=$("vol-"+k+"-val");if(!r)continue;

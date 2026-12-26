@@ -1227,7 +1227,7 @@ for(const [job,hold] of [['builder','guard'],['appraiser','charge']]){
       until(()=>s.time.now>s.weapon().cd);
       window.dashSounds=0;
       const sfx=playSfx;
-      playSfx=(kind,...args)=>{if(kind==='dash')dashSounds++;return sfx(kind,...args)};
+      playSfx=(kind,...args)=>{if(kind==='dash')throw Error('按住型職技不該有衝刺聲');if(!s.cast&&kind===(S.job==='builder'?'gear-equip':'magicStart'))dashSounds++;return sfx(kind,...args)};
       s.fxHitstop=()=>{};
       s.attack();
       if(!s.atkPoseUntil)throw Error('普攻未開始');
