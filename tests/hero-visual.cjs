@@ -136,7 +136,7 @@ async function checkWalkAndCombo(page, key) {
             start: scene.comboStageStart, end: scene.comboStageEnd, cancel: scene.comboCancelAt,
             grace: scene.comboGraceUntil, lock: scene.lockUntil, lastAtk: scene.lastAtk,
             hitStart: hit.hitStart, hitEnd: hit.hitEnd, dmgMul: hit.dmgMul,
-            frames: [], isNew: !!scene.motion['atk' + (index + 1)]?.isNew, n: scene.motion['atk' + (index + 1)]?.n,
+            frames: [], isNew: !!scene.motion['atk' + (index + 1)]?.isNew, order: scene.motion['atk' + (index + 1)]?.order, n: scene.motion['atk' + (index + 1)]?.n,
             map: scene.motion['atk' + (index + 1)]?.map,
           };
           // Queue both links before their cancel windows open.
@@ -223,7 +223,11 @@ async function checkWalkAndCombo(page, key) {
       assert.deepEqual(shown, Array.from({ length: expected }, (_, frame) => frame));
     } else {
       // 盜賊依動作資料逐格走過，取消窗允許提早接續下一段。
-      if (stage.isNew) {
+      if (stage.isNew && stage.order) {
+        /* v74 盜賊：播放順序重排過（身體不忽高忽低），畫面要照這份順序走，取樣漏掉快格可以，倒退或跳出順序不行 */
+        const plan = frameChanges(stage.order); let at = -1;
+        assert.ok(shown[0] === plan[0] && shown.every(frame => (at = plan.indexOf(frame, at + 1)) >= 0) && (index < 2 || at >= plan.length - 2), JSON.stringify([shown, plan]));
+      } else if (stage.isNew) {
         /* 新圖：格序依時間單調前進（60Hz 取樣可能跳過 25ms 的快格），從第 0 格開始、走到最後兩格內 */
         assert.ok(shown[0] === 0 && shown.every((frame, i) => i === 0 || frame > shown[i - 1]) && (job === 'mechanic' && index < 2 || shown.at(-1) >= stage.n - 2), JSON.stringify(shown)); /* 盜賊前兩段 140／145ms 就可接下一段 */
       } else {

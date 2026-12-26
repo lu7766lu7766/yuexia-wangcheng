@@ -126,7 +126,7 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
     can05: canStartQuest('pro-05'),
     canBad: canStartQuest('nope')
   }));
-  assert.equal(info.ver, '73');
+  assert.equal(info.ver, '74');
   assert.equal(info.css, '73');
   for (const id of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) assert.ok(info.rooms.includes(id), '缺少 ' + id);
   assert.equal(info.allMovesOk, true, '所有關卡招式與參數皆齊全');

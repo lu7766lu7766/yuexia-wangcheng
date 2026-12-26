@@ -328,7 +328,7 @@ function pickJob(k){
 function pickGender(g){pickedGender=g;renderJobs();renderPreview()}
 function refreshTitle(){const n=readSlots().filter(Boolean).length,back=$("btnContinue"),auto=readAuto();
  back.hidden=!hasLive()&&!auto;back.textContent=hasLive()?`回到剛才的冒險（${S.lit.length}/5 房）`:auto?`接著上次的冒險：${slotLine(auto)}`:"";
- $("btnLoad").disabled=!n&&!auto;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}）`:"還沒有紀錄";renderTeacher()}
+ $("btnLoad").disabled=!n&&!auto;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"還沒有紀錄";renderTeacher()}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}
@@ -1504,7 +1504,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="線索原文,"+csvCell(JSON.stringify(S.clues))+"\n";
  csv+="探索關卡,"+csvCell(JSON.stringify(validQuest(S.quest)))+"\n";
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="雲城協奏曲_"+S.cls+"班_存檔.csv";a.click()}
-function importCSV(){if(hasLive()||askLose("匯入 CSV"))$("csvFile").click()}
+function importCSV(){if(askLose("匯入 CSV"))$("csvFile").click()}
 function parseCSV(t){const rows=[];let row=[],cell="",q=false;
  for(let i=0;i<t.length;i++){const ch=t[i];
   if(q){if(ch==='"'&&t[i+1]==='"'){cell+='"';i++}else if(ch==='"')q=false;else cell+=ch}
@@ -3280,7 +3280,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const ms=a.ms.slice(0,cut);ms[cut-1]-=ms.reduce((n,v)=>n+v,0)-lead;
     const join=(k,w=1)=>[...a[k].slice(0,cut*w),...b[k]],list=[...Array.from({length:cut},(_,i)=>[a,i]),...Array.from({length:b.n},(_,i)=>[b,i])];
     this.motion.atk3={key:a.key,sheets:list.map(([m])=>m.key),isNew:true,frame:i=>list[i][0].frame(list[i][1]),n:list.length,stature:300,
-      statures:list.map(([m,i])=>m.statures?.[i]??m.stature),pivot:join("pivot",2),grounded:join("grounded"),tip:join("tip"),hand:a.hand&&b.hand&&join("hand"),ms:[...ms,...b.ms],events:{}};
+      statures:list.map(([m,i])=>m.statures?.[i]??m.stature),pivot:join("pivot",2),grounded:join("grounded"),tip:join("tip"),hand:a.hand&&b.hand&&join("hand"),ms:[...ms,...b.ms],events:{},order:list.map(([m,i])=>m.frame(i))};
   }
   motionAnim(key,sheet,rate,repeat){
     if(!this.anims.exists(key)&&this.textures.exists(sheet)){
@@ -6289,7 +6289,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         /* 盜賊：命中窗一開就把前幾格扳手走過的路補上，整道弧一次看得到（還在身後的不取，見 trailAdd） */
         hit.trailSeeded=true;
         const frame=this.motionFrameAt(m,dt);
-        for(let k=0;k<frame;k++){const p=this.motionTip(m,k,now.x,now.foot,hit.face);if(p)this.trailAdd(hit,p,time-(frame-k)*12)}
+        for(let k=Math.max(0,frame-2);k<frame;k++){
+          const p=this.motionTip(m,k,now.x,now.foot,hit.face),t=time-(frame-k)*12,head=this.trail?.atkSeq===this.atkSeq&&this.trail.pts[0];
+          if(p&&!(head&&head.t>=t))this.trailAdd(hit,p,t); /* 二連斬的第二下：不插到前一下的殘影後面 */
+        }
       }
       const tip=(m&&this.motionTip(m,this.motionFrameAt(m,dt),now.x,now.foot,hit.face))||null;
       if(tip)this.trailAdd(hit,tip,time,this.headOffset(m,this.motionFrameAt(m,dt),hit.face));

@@ -92,13 +92,46 @@ test('v74 壞掉的自動存檔不會讓遊戲打不開；寫不進去才在離�
   assert.deepEqual(await page.evaluate(() => { deviceWiped = true; localStorage.removeItem('wangcheng-auto'); S.lit.push('pro-02'); save(); return [flushAuto(), localStorage.getItem('wangcheng-auto')]; }), [false, null], '清除後不寫回');
 });
 
+test('v74 遊戲中匯入 CSV：還沒存進紀錄格就先問，取消不開選檔；存過就不問', { timeout: 60000 }, async t => {
+  const page = await open(t); await play(page); let picked = 0; page.on('filechooser', () => picked++);
+  await page.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
+  page.answer = false; await page.evaluate(() => importCSV()); await page.waitForTimeout(300);
+  assert.match(page.asked[0][1], /還沒存進紀錄格，匯入 CSV後/); assert.equal(picked, 0);
+  page.asked.length = 0; await page.evaluate(() => { saveToSlot(0); closeSlots(); importCSV(); }); await page.waitForTimeout(300);
+  assert.deepEqual(page.asked, []); assert.equal(picked, 1);
+});
+
+test('v74 兩個分頁：自動存檔被另一局換掉時，這邊讀取前先問、離開前提醒；讀進來不會馬上寫回去', { timeout: 120000 }, async t => {
+  const a = await open(t); await play(a, 'builder', '112');
+  await a.evaluate(() => { S.lit.push('pro-01', 'pro-02'); save(); flushAuto(); });
+  const b = await a.newTab(); await b.evaluate(() => newAdventure()); await play(b, 'appraiser', '301');
+  await b.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
+  await a.waitForFunction(() => autoStolen, null, { timeout: 5000 });
+  const leave = () => a.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
+  assert.equal(await leave(), true); assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '沒有新進度就不搶回來');
+  a.answer = false; a.asked.length = 0; assert.equal(await a.evaluate(() => loadAuto()), false);
+  assert.match(a.asked[0][1], /讀取自動存檔後[\s\S]*112 班/); assert.deepEqual(await a.evaluate(() => [S.job, S.lit.length]), ['builder', 2]);
+  a.answer = true; assert.equal(await a.evaluate(() => loadAuto()), true); await ready(a);
+  assert.deepEqual(await a.evaluate(() => [S.job, S.cls, S.lit.length]), ['appraiser', '301', 1]);
+  /* b 繼續玩並寫入；a 剛讀進來、沒有新進度，不可以拿舊的蓋掉 */
+  await b.evaluate(() => { S.lit.push('pro-02'); save(); flushAuto(); }); await a.evaluate(() => { save(); flushAuto(); }); await a.waitForTimeout(1700);
+  assert.equal((await auto(a))[2], 2);
+});
+
+test('v74 空間不足：當下就在畫面上說，存檔畫面也看得到；恢復後照常自動存', { timeout: 60000 }, async t => {
+  const page = await open(t); await play(page);
+  const r = await page.evaluate(() => { const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wangcheng-auto') throw new Error('Quota'); return old.call(this, k, v); };
+    S.lit.push('pro-01'); flushAuto(); const said = $('tutorialMsg').textContent; openSlots('save'); const status = $('slotStatus').textContent; closeSlots(); Storage.prototype.setItem = old; return [said, status, flushAuto(), autoFailed]; });
+  assert.match(r[0], /自動存檔失敗/); assert.match(r[1], /自動存檔失敗/); assert.deepEqual(r.slice(2), [true, false]);
+});
+
 for (const [w, h, touch] of [[667, 375, true], [1024, 768, true], [1280, 720, false]]) test(`v74 ${w}×${h} 主選單的「接著上次的冒險」與自動存檔那一格不被切`, { timeout: 60000 }, async t => {
   const page = await open(t, { w, h, touch }); await play(page, 'appraiser', '112');
   await page.evaluate(() => { for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 20; save(); flushAuto(); });
   const b = await page.newTab();
   const cut = sel => b.evaluate(sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1; }, sel);
   for (const sel of ['#btnNew', '#btnLoad', '#btnContinue', '#btnTeacher']) assert.equal(await cut(sel), false, sel);
-  await b.click('#btnLoad'); assert.equal(await cut('#slotList .is-auto'), false); if (process.env.SHOT) await b.screenshot({ path: `${process.env.SHOT}-${w}-slots.png` });
+  await b.click('#btnLoad'); assert.equal(await cut('#slotList .is-auto'), false); assert.equal(await cut('#slotClose'), false, '關閉鈕在畫面內'); if (process.env.SHOT) await b.screenshot({ path: `${process.env.SHOT}-${w}-slots.png` });
   await b.keyboard.press('Escape'); if (process.env.SHOT) { await b.waitForTimeout(300); await b.screenshot({ path: `${process.env.SHOT}-${w}-title.png` }); }
 });
 
