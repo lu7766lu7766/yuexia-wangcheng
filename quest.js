@@ -667,6 +667,8 @@ class QuestRoom{
       const o={...p,im,glow:this.glow(p.x,p.base-p.h*.55,p.glowColor??0xffe2a0,2.6,7.2),plate:this.plate(p.x,p.base-p.h-(p.plateOffset||16),p.name),angle:0};
       s.add.ellipse(p.x,p.base+2,im.displayWidth*.8,10,0x000000,.4).setDepth(6.4);
       im.setData({on:!q.found.includes(p.id),prop:p.id});s.candles.push(im);
+      /* 道具上的字（符文、門牌…）：u 由左到右、v 由下到上，都是佔圖片寬高的比例；圖沒載到就不寫 */
+      if(!isFb)for(const gl of p.glyphs||[])s.add.text(p.x+(gl.u-.5)*im.displayWidth,p.base-gl.v*p.h,gl.t,{fontFamily:FLOAT_FONT,fontSize:gl.s*2+"px",fontStyle:"bold",color:gl.c}).setOrigin(.5).setScale(.5).setDepth(7.45);
       if(!isFb&&p.startTint!==undefined)im.setTint(p.startTint);
       if(p.extra){const ex=p.extra;o.extra=this.pic("quest-"+ex.key,p.x+(ex.dx||0),p.base-p.h+(ex.dy||0),ex.h,7.5);if(ex.key==="dove")this.dove=o.extra}
       if(q.found.includes(p.id))this.settle(o);

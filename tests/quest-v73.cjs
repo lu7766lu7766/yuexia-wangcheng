@@ -452,3 +452,33 @@ test('v73 老師在教材頁切換「教師帶領／學生自己闖關」留在�
   });
   assert.deepEqual(r, [[true, false, 'pro-03', null], [true, false, 'pro-03', null]]);
 });
+
+test('v73 從天而降的招式：站在浮台上一樣會中，離開落點就不會；招式畫的實體疊在主角前面', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  for (const [room, moves] of [['pro-02', ['letterRain', 'pounce']], ['pro-04', ['stampDrop']], ['pro-05', ['quillRain']]]) {
+    await page.evaluate(id => { S.quest = { [id]: { talk: true, found: QUEST_ROOMS[id].props.map(p => p.id), pass: true, lose: 0 } }; openRoom(id); }, room);
+    await page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, room);
+    await page.evaluate(() => { battleScene.hero.setPosition(1500, GROUND_Y); battleScene.syncHeroBody(); battleScene.quest.startFight(); });
+    await page.waitForFunction(() => battleScene.quest.phase === 'fight');
+    const r = await page.evaluate(moves => {
+      const s = battleScene, q = s.quest, out = {}, keep = s.hurtHero; phaserGame.loop.sleep(); let now = s.time.now, hits = 0;
+      s.hurtHero = () => { hits++; };
+      const step = () => { now = Math.max(now, s.time.now) + 1000 / 60; phaserGame.step(now, 1000 / 60); };
+      const run = (move, leave) => {
+        hits = 0; q.waves = []; s.hero.setPosition(1315, GROUND_Y - 115).setVelocity(0, 0); s.syncHeroBody(); q.boss.setPosition(1950, q.floorY);
+        q.act = { name: move, stage: 'wind', t: 0, dir: -1, x: 1315 };
+        for (let i = 0; i < 260 && !(q.act?.stage === 'open' && !q.waves.length); i++) {
+          if (leave && (move === 'quillRain' || q.act?.stage === 'act' || (q.act?.t || 0) > 720)) { s.hero.setPosition(move === 'letterRain' ? 1315 + 132 : move === 'quillRain' ? 1450 + i * 3 : 1600, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); }
+          step(); if (!leave && s.hero.y > GROUND_Y - 110) { s.hero.setPosition(1315, GROUND_Y - 115).setVelocity(0, 0); s.syncHeroBody(); }
+        }
+        return hits;
+      };
+      for (const m of moves) out[m] = [run(m, false) > 0, run(m, true)];
+      out.front = q.shots.depth > s.heroVisual.depth && q.fx.depth < s.heroVisual.depth;
+      s.hurtHero = keep; phaserGame.loop.wake(); return out;
+    }, moves);
+    for (const m of moves) assert.deepEqual(r[m], [true, 0], room + ' ' + m);
+    assert.equal(r.front, true);
+    await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down);
+  }
+});

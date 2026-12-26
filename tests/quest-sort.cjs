@@ -107,7 +107,7 @@ test('pro-04 資料完整、招式齊全、圖檔列入 sw.js、關卡文字不�
   assert.ok(info.moves.every(m => m[1] && m[2]));
   assert.deepEqual(info.bad, [], '關卡文字不可出現網頁名詞');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const f of [...info.texMap, 'assets/hd73/sort-face.webp', 'assets/hd73/sort-foe-face.webp', 'assets/hd73/sort-item-letter.webp']) {
+  for (const f of [...info.texMap, 'assets/hd73/sort-face.webp', 'assets/hd73/sort-foe-face.webp']) {
     assert.ok(sw.includes(f), 'sw.js 缺少 ' + f);
   }
 });

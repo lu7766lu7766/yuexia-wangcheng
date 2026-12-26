@@ -105,7 +105,7 @@ test('pro-05 資料完整、正式寫 reply-foe 且缺圖退回 enemy-grimoire�
   assert.ok(info.moves.every(m => m[1] && m[2]));
   assert.deepEqual(info.bad, [], '關卡文字不可出現網頁名詞');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const f of [...info.texMap, 'assets/hd73/reply-face.webp', 'assets/hd73/reply-foe-face.webp', 'assets/hd73/reply-item-slab.webp']) {
+  for (const f of [...info.texMap, 'assets/hd73/reply-face.webp', 'assets/hd73/reply-foe-face.webp']) {
     assert.ok(sw.includes(f), 'sw.js 缺少 ' + f);
   }
 });

@@ -222,10 +222,10 @@ const QUEST_ROOMS={
     platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
     candles:[2180,1320],braziers:[],brazierY:176,
     props:[
-      {id:"map-book",name:"城名名冊",fx:"map-book",x:470,base:QG+4,h:186,say:"翻到『白塔城』那一行，旁邊寫著門牌：17 號。名字好記，門牌才找得到路。",note:"名冊：用名字查出門牌號碼"},
-      {id:"map-post",name:"驛馬路標",fx:"map-post",x:670,base:QG-113,h:174,say:"路標上全是號碼，一個城名也沒有。沒查名冊的信，馬兒一步也不走。",note:"驛馬路標：只認門牌號碼"},
+      {id:"map-book",glyphs:[{t:"白塔城",u:.27,v:.29,s:9,c:"#3a2412"},{t:"17 號",u:.6,v:.3,s:12,c:"#8c1d2c"}],name:"城名名冊",fx:"map-book",x:470,base:QG+4,h:186,say:"翻到『白塔城』那一行，旁邊寫著門牌：17 號。名字好記，門牌才找得到路。",note:"名冊：用名字查出門牌號碼"},
+      {id:"map-post",glyphs:[{t:"17",u:.25,v:.81,s:13,c:"#ffe27a"},{t:"23",u:.71,v:.775,s:13,c:"#ffe27a"},{t:"31",u:.3,v:.665,s:13,c:"#ffe27a"},{t:"42",u:.72,v:.62,s:13,c:"#ffe27a"}],name:"驛馬路標",fx:"map-post",x:670,base:QG-113,h:174,say:"路標上全是號碼，一個城名也沒有。沒查名冊的信，馬兒一步也不走。",note:"驛馬路標：只認門牌號碼"},
       {id:"map-envelope",name:"地址信封樣本",fx:"map-envelope",x:865,base:QG+4,h:172,say:"先寫哪座城，再寫哪個房間，最後寫要找什麼。順序對了，信才送得到。",note:"地址寫法：城 → 房間 → 要找什麼"},
-      {id:"map-sign",name:"冒牌招牌",fx:"map-sign",x:1060,base:QG-113,h:162,say:"招牌寫著『白塔城．分館．黑鴉鎮』。前面寫得再像，最後那個名字才是真正的主人：黑鴉鎮！",note:"冒牌招牌：看最後面的名字"}],
+      {id:"map-sign",glyphs:[{t:"白塔城",u:.5,v:.61,s:12,c:"#7a6a48"},{t:"分館",u:.5,v:.52,s:12,c:"#7a6a48"},{t:"黑鴉鎮",u:.5,v:.42,s:14,c:"#a3142a"}],name:"冒牌招牌",fx:"map-sign",x:1060,base:QG-113,h:162,say:"招牌寫著『白塔城．分館．黑鴉鎮』。前面寫得再像，最後那個名字才是真正的主人：黑鴉鎮！",note:"冒牌招牌：看最後面的名字"}],
     scene:{
       keeper:{file:"map-npc",h:172,face:"map-face",glowColor:0xc8b6ff},
       bossFace:"map-foe-face",
@@ -495,10 +495,10 @@ QUEST_ROOMS["pro-05"]={
   platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
   candles:[2180,1320],braziers:[],brazierY:176,
   props:[
-    {id:"reply-letter",file:"reply-letter",name:"符文信",fx:"rune-letter",x:470,base:QG+4,h:174,fallbackTint:0xf3d27a,glowColor:0xffe08a,say:"信上寫著：【大】今晚開城門【／大】。沒有畫，只有字和符文。",note:"符文信：送來的是文字加符文"},
+    {id:"reply-letter",glyphs:[{t:"【大】",u:.5,v:.73,s:12,c:"#a3142a"},{t:"今晚",u:.5,v:.65,s:12,c:"#3a2412"},{t:"開城門",u:.5,v:.57,s:12,c:"#3a2412"},{t:"【／大】",u:.49,v:.48,s:10,c:"#a3142a"}],file:"reply-letter",name:"符文信",fx:"rune-letter",x:470,base:QG+4,h:174,fallbackTint:0xf3d27a,glowColor:0xffe08a,say:"信上寫著：【大】今晚開城門【／大】。沒有畫，只有字和符文。",note:"符文信：送來的是文字加符文"},
     {id:"reply-quill",file:"reply-quill",name:"會畫畫的羽毛筆",fx:"rune-quill",x:670,base:QG-113,h:170,fallbackTint:0xbfd8ff,glowColor:0xbfd8ff,say:"讀到【大】，羽毛筆就開始寫大字；讀到【／大】，它就收起大筆，改回平常大小。",note:"羽毛筆：照著符文畫出來"},
-    {id:"reply-slab",file:"reply-slab",name:"撐爆的石板",fx:"rune-slab",x:865,base:QG+4,h:174,fallbackTint:0xff9ca8,glowColor:0xff9ca8,say:"這塊石板少了收尾的【／大】，後面的字全跟著變大，把石板撐裂了！",note:"破石板：少了收尾就停不下來"},
-    {id:"reply-rubbing",file:"reply-rubbing",name:"兩種符文的拓本",fx:"rune-rubbing",x:1060,base:QG-113,h:168,fallbackTint:0x9bf0b8,glowColor:0x9bf0b8,say:"【大】用來寫標題，【段】用來寫說明，收尾都要多一條斜線。",note:"拓本：收尾的符文多一條斜線"}],
+    {id:"reply-slab",glyphs:[{t:"【大】",u:.5,v:.79,s:13,c:"#ffb0ba"},{t:"公",u:.5,v:.62,s:30,c:"#d6efff"},{t:"告",u:.5,v:.33,s:54,c:"#ffffff"}],file:"reply-slab",name:"撐爆的石板",fx:"rune-slab",x:865,base:QG+4,h:174,fallbackTint:0xff9ca8,glowColor:0xff9ca8,say:"這塊石板少了收尾的【／大】，後面的字全跟著變大，把石板撐裂了！",note:"破石板：少了收尾就停不下來"},
+    {id:"reply-rubbing",glyphs:[{t:"【大】",u:.25,v:.57,s:11,c:"#a3142a"},{t:"【／大】",u:.25,v:.46,s:9,c:"#a3142a"},{t:"【段】",u:.74,v:.55,s:11,c:"#1d4f91"},{t:"【／段】",u:.74,v:.44,s:9,c:"#1d4f91"}],file:"reply-rubbing",name:"兩種符文的拓本",fx:"rune-rubbing",x:1060,base:QG-113,h:168,fallbackTint:0x9bf0b8,glowColor:0x9bf0b8,say:"【大】用來寫標題，【段】用來寫說明，收尾都要多一條斜線。",note:"拓本：收尾的符文多一條斜線"}],
   scene:{
     keeper:{file:"reply-npc",h:174,face:"reply-face",glowColor:0xf3d27a},
     bossFace:"reply-foe-face",
