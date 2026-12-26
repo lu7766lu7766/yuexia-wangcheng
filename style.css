@@ -2515,7 +2515,10 @@ body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-to
  .gear-foot{font-size:14px}
 }
 /* 觸控裝置不顯示全螢幕鍵，剛好 8 顆；電腦 9 顆，最後一顆補滿整列 */
-@media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}}
+/* 「回主選單」補滿最後一列的空格；有沒有「換職業」會差一顆 */
+@media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:auto}}
+@media(pointer:coarse){.menu-grid button:last-child{grid-column:1/-1}}
+@media(pointer:coarse) and (max-height:520px){.menu-grid:not(:has(#menuJob[hidden])) button:last-child{grid-column:span 3}}
 /* 提示條讓開右上角圖示鍵 */
 @media(max-height:520px) and (orientation:landscape){
  /* 夾在左上血條與右上圖示鍵之間，往下長也不會壓到門名 */
