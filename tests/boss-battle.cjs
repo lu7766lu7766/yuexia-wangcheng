@@ -1572,7 +1572,7 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
       }, index % 2 === 0);
       assert.equal(after, `break:${stage + 1}:true`, '攻擊鍵不會跳過；按鈕或 Enter 才接下一階段');
     }
-    const end = await page.evaluate(() => ({ text: $('bfText').textContent, confirm: [$('bfConfirm').hidden, $('bfConfirm').textContent, S.jobPass],
+    const end = await page.evaluate(() => ({ text: $('bfText').textContent, confirm: [$('bfConfirm').hidden, $('bfConfirm').textContent.replace('（Enter）', ''), S.jobPass],
       board: T.f.boardTitle.text, lamps: T.f.lamps.map(l => l.t.style.color),
       again: [0, 1, 2].map(i => completeBossStage(i, '重複')), shards: S.moonShards,
       toasts: window.said.filter(x => x.includes('取得月光碎片')) }));
