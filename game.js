@@ -1036,7 +1036,7 @@ function renderMap(){
  $("bossMapStatus").textContent=boss.open?"":"🔒 "+boss.reason;
  $("map").innerHTML=ROOMS.map(r=>{
   const lit=S.lit.includes(r.id),recommended=r===next,open=roomUnlock(r.id).open;
-  return `<button type="button" class="card room ${lit?'lit':recommended?'recommended':open?'':'locked'}" onclick="openRoom('${r.id}')">${SVG_ROOM[r.id]}<b>${htmlText(r.name)}</b><span class="small">${lit?'✓ 完成':recommended?'★ 推薦下一站':open?htmlText(r.topic):'🔒 還沒開放'}</span><i class="room-kind${isQuestRoom(r.id)?" is-quest":""}">${roomKind(r.id)}</i></button>`
+  return `<button type="button" class="card room ${lit?'lit':recommended?'recommended':open?'':'locked'}" onclick="openRoom('${r.id}')">${SVG_ROOM[r.id]}<b>${htmlText(r.name)}</b><span class="small">${htmlText(lit?r.topic:r.mission)}</span><i class="room-kind${isQuestRoom(r.id)?" is-quest":""}">${lit?'✓ 完成':recommended?'★ 推薦下一站':open?roomKind(r.id):'🔒 還沒開放'}</i></button>`
  }).join("")
  +`<div class="card room ${hasSeal()?'lit':'locked'}">${SVG_ROOM.castle}<b>石骨迴廊</b><span class="small">${hasSeal()?'已取得信使之印 · 下章待開放':'需信使之印'}</span></div>`}
 function isQuestRoom(id){return typeof questRoomData==="function"&&!!questRoomData(id)}
@@ -1217,14 +1217,12 @@ function closeBossMissing(){
  p.classList.add("hidden");bossMissingReturnFocus?.blur?.();bossMissingReturnFocus=null;
  document.activeElement?.blur?.();
  if($("scr-game").classList.contains("hidden"))closeTools();else resumeExplore()}
-function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}Gates.enter("boss");
+function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}
  /* 共識 1／23：學生端不開黑板、不掛 completeBossStage；直接進戰場，缺資源則顯示重載／回長廊。 */
  if(!Teacher.is()){
   const host=$("bossInteractiveHost");if(host)host.textContent="";
   if(S.boss<=0){setMsg("封印已完成！可回長廊探索或查看地圖。");return}
-  if(canStartBossBattle()){startBossBattle();return}
-  openBossMissing("Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到信使長廊。");
-  return}
+  startBossBattle();return}
  leaveBossArena();
  $("courseMsg").textContent=roomExitNotice();
  document.querySelectorAll(".boss-task").forEach((el,i)=>el.textContent=window.PROLOGUE.boss[i]);currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
@@ -1252,8 +1250,10 @@ function returnToRoom(){
 let roomPanelId="pro-01";
 function openRoom(id){
  const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}
+ if(typeof startQuest!=="function"){roomFailed(id);return}
+ if(!Teacher.is()&&!S.lit.includes(id)){startQuest(id);return}
  if(typeof canStartQuest!=="function"||!canStartQuest(id)){roomFailed(id);return}
- if(Teacher.is()||S.lit.includes(id))openRoomPanel(id);else startQuest(id)}
+ openRoomPanel(id)}
 /* 關卡沒載入完整：老師改用教材帶課；學生只能重新載入或回長廊，不能拿教材代替對戰 */
 function roomFailed(id){if(Teacher.is())openLesson(id);else openRoomPanel(id,true)}
 let roomReturnFocus=null;
@@ -1276,7 +1276,7 @@ function roomBack(){
 function closeRoomPanel(resume=true){
  const p=$("roomPanel");if(!p||p.classList.contains("hidden"))return;
  p.classList.add("hidden");roomReturnFocus?.blur?.();roomReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
-function openLesson(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}Gates.enter(id);$("courseMsg").textContent=currentRoom?.id===id?"":roomExitNotice();setBg("room");playSfx('door');currentRoom=ROOMS.find(r=>r.id===id);const r=Object.fromEntries(Object.entries(currentRoom).map(([k,v])=>[k,htmlText(v)]));
+function openLesson(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}$("courseMsg").textContent=currentRoom?.id===id?"":roomExitNotice();setBg("room");playSfx('door');currentRoom=ROOMS.find(r=>r.id===id);const r=Object.fromEntries(Object.entries(currentRoom).map(([k,v])=>[k,htmlText(v)]));
  pauseExplore();showMain();$("view-map").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");$("view-room").classList.remove("hidden");
  $("equip").classList.add("hidden");mainTab("");
  const revealed=revealedRooms.get(S.cls)?.has(id),lit=S.lit.includes(id);
@@ -1595,14 +1595,18 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="探索關卡,"+csvCell(JSON.stringify(validQuest(S.quest)))+"\n";
  csv+="學習紀錄,"+csvCell(JSON.stringify({...validStudy(S.study),hallChest:!!S.hallChest}))+"\n";
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"}));a.download="雲城協奏曲_"+S.cls+"班_存檔.csv";a.click()}
-function importCSV(){if(askLose("匯入 CSV"))$("csvFile").click()}
-function parseCSV(t){const rows=[];let row=[],cell="",q=false;
+function importCSV(){if(Teacher.is()&&askLose("匯入 CSV"))$("csvFile").click()}
+function parseCSV(t,strict=false){const rows=[];let row=[],cell="",q=false,quoted=false;
  for(let i=0;i<t.length;i++){const ch=t[i];
-  if(q){if(ch==='"'&&t[i+1]==='"'){cell+='"';i++}else if(ch==='"')q=false;else cell+=ch}
-  else if(ch==='"')q=true;else if(ch===","){row.push(cell);cell=""}
-  else if(ch==="\n"){row.push(cell);rows.push(row);row=[];cell=""}
-  else if(ch!=="\r")cell+=ch}
- if(cell||row.length){row.push(cell);rows.push(row)}return rows}
+  if(q){if(ch==='"'&&t[i+1]==='"'){cell+='"';i++}else if(ch==='"'){q=false;quoted=true}else cell+=ch}
+  else if(ch===","){row.push(cell);cell="";quoted=false}
+  else if(ch==="\n"){row.push(cell);rows.push(row);row=[];cell="";quoted=false}
+  else if(ch!=="\r"){
+   if(strict&&(quoted||ch==='"'&&cell))throw Error("CSV 引號位置不正確");
+   if(ch==='"')q=true;else cell+=ch;
+  }}
+ if(strict&&q)throw Error("CSV 引號沒有結束");
+ if(cell||row.length||strict&&quoted){row.push(cell);rows.push(row)}return rows}
 function csvDay(value,label){
  const match=/^(\d{4})([-/])(\d{1,2})\2(\d{1,2})$/.exec(value?.trim());
  if(match){
@@ -1617,8 +1621,9 @@ function afterStateChange(){
  if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
  Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
 function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
-$("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
- f.text().then(t=>{try{
+$("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!Teacher.is())return;
+ try{
+  const t=await f.text();if(!Teacher.is())return;
   const rows=parseCSV(t.replace(/^\ufeff/,""));
   const kv={};let log=[],exp={},section="log";
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
@@ -1637,11 +1642,35 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if((kv["本堂起點"]||lessonDate)&&(!/^\d+(?:\.0+)?$/.test(from)||Number(from)>log.length))
    throw Error("本堂起點須為 0 到 "+log.length+" 的整數，請確認原始存檔的紀錄筆數。");
   const cls=(kv["班級"]&&kv["班級"][0])||(log[0]&&log[0][1])||S.cls;
+  const replaces=!!kv["已點亮房間"],previous=cls===S.cls?S:Object.hasOwn(S.classes,cls)?S.classes[cls]:null;
+  const lit=replaces?validLit(kv["已點亮房間"].join(",").split("|")):Array.isArray(previous?.lit)?previous.lit:[];
+  const hp=kv["BossHP"]?.[0]?.trim();
+  const boss=kv["BossHP"]?(hp&&Number.isFinite(+hp)?+hp:100):(replaces?100:previous?.boss??100);
+  const phaseCells=(kv["Boss互動階段"]?.join(",")||"").split("|").map(s=>s.trim()).filter(Boolean);
+  if(phaseCells.some(s=>!/^[0-2]$/.test(s)))throw Error("Boss互動階段只能填 0、1、2。");
+  const stages=validBossStages(kv["Boss互動階段"]?phaseCells:replaces?[]:previous?.bossStages);
+  let submission=replaces?null:previous?.bossSubmit;
+  if(kv["Boss結算"]?.[0]){try{submission=JSON.parse(kv["Boss結算"].join(","))}catch{submission=null}}
+  if(replaces||kv["BossHP"]||kv["Boss互動階段"]||kv["Boss結算"]){
+   if(boss<0||boss>100)throw Error("BossHP 須介於 0 和 100。");
+   if((boss<100||stages.length||submission?.done)&&!ROOMS.every(r=>lit.includes(r.id)))throw Error("Boss 進度須先點亮五間房間。");
+   const total=ids=>ids.reduce((sum,id)=>sum+BOSS_PHASE_DMG[id],0);
+   const stageHp=100-total(stages);
+   /* 舊 CSV 的 HP 可能已有未逐關記錄的扣血。這些存檔後來完成的階段仍須扣足。 */
+   if(submission?.done){
+    const {before,damage,stagesBefore}=submission;
+    if(!Number.isFinite(before)||!Number.isFinite(damage)||before<0||before>100||damage<0||damage>before)
+     throw Error("Boss結算的扣血資料不完整。");
+    const known=Array.isArray(stagesBefore),earlier=validBossStages(stagesBefore);
+    const after=Math.max(0,before-damage-total(stages.filter(id=>known&&!earlier.includes(id))));
+    if(boss>stageHp||boss>after||known&&(boss!==after||earlier.some(id=>!stages.includes(id))))throw Error("BossHP 與教師結算及互動階段不符。");
+   }else if(boss>stageHp)throw Error("BossHP 與已完成的互動階段不符。");
+  }
   syncClass();const c=classState(cls);
   if(kv["已點亮房間"]){
    Object.assign(c,blankClass());
    c.skipped=(kv["跳過卡"]?.[0]||"").split("|").filter(Boolean).map(Number);
-   c.bossShardGranted=kv["封印碎片已領"]?kv["封印碎片已領"][0]==="1":kv["BossHP"]?.[0]==="0";
+   c.bossShardGranted=kv["封印碎片已領"]?kv["封印碎片已領"][0]==="1":boss===0;
   }
   if(log.length)c.log=log;
   if(kv["已點亮房間"]||log.length){
@@ -1650,9 +1679,9 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   }
   if(Object.keys(exp).length)c.exp=exp;
   else if(log.length){c.exp={};log.forEach(r=>{if(r[2])c.exp[r[2]]=(c.exp[r[2]]||0)+(+r[5]||0)})}
-  if(kv["已點亮房間"])c.lit=validLit(kv["已點亮房間"].join(",").split("|"));
-  if(kv["BossHP"])c.boss=Math.max(0,Math.min(100,+kv["BossHP"][0]||0));
-  if(kv["Boss互動階段"])c.bossStages=validBossStages(kv["Boss互動階段"].join(",").split("|").filter(Boolean));
+  if(kv["已點亮房間"])c.lit=lit;
+  if(kv["BossHP"])c.boss=boss;
+  if(kv["Boss互動階段"])c.bossStages=stages;
   if(kv["Boss已見題"])c.bossSeen=validBossSeen(kv["Boss已見題"].join(",").split("|"));
   if(kv["座號範圍"]&&seatRangeValid(...kv["座號範圍"].map(Number))){c.seatMin=+kv["座號範圍"][0]||1;c.seatMax=+kv["座號範圍"][1]||40}
   if(kv["已點座號"])c.used=kv["已點座號"].join(",").split("|").filter(Boolean).map(Number);
@@ -1661,7 +1690,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["裝備"])c.equipment=kv["裝備"].join(",").split("|").filter(Boolean).map(x=>{const[a,b,room]=x.split(":");return{slot:a,name:b,room}});
   if(kv["裝備庫"]){try{c.loot=validLoot(JSON.parse(kv["裝備庫"][0]))}catch{c.loot=freshLoot()}}
   if(kv["戰鬥等級"])c.hero=validHero({lv:kv["戰鬥等級"][0],xp:kv["戰鬥等級"][1]});
-  if(kv["Boss結算"]&&kv["Boss結算"][0]){try{c.bossSubmit=JSON.parse(kv["Boss結算"].join(","))}catch(_){c.bossSubmit=null}}
+  if(kv["Boss結算"]?.[0])c.bossSubmit=submission;
   const parseKvList=(v)=>{const o={};(v||[]).join(",").split("|").filter(Boolean).forEach(x=>{const i=x.indexOf(":");if(i>0)o[x.slice(0,i)]=x.slice(i+1)});return o};
   if(kv["遺物"]){const o=parseKvList(kv["遺物"]);Object.keys(RELICS).forEach(k=>{if(o[k]!==undefined)c.relics[k]=o[k]==="1"})}
   if(kv["遺物覆寫"]){const o=parseKvList(kv["遺物覆寫"]);Object.keys(RELICS).forEach(k=>{if(o[k]==="1")c.relicOverride[k]=true;else if(o[k]==="0")c.relicOverride[k]=false;else if(o[k]==="")c.relicOverride[k]=null})}
@@ -1675,7 +1704,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value=
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
   S.started=true;delete S.slot;applyClass(cls);afterStateChange();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
- }catch(err){alert("CSV 還原失敗："+err.message)}})};
+ }catch(err){alert("CSV 還原失敗："+err.message)}};
 $("bossFace").setAttribute("role","img");$("bossFace").setAttribute("aria-label","迷途信使");
 /* 學生模式：網域練習在本機核對，不讀取班級成績。 */
 function urlPractice(){
@@ -2096,11 +2125,13 @@ function finishBonus(){
  if(battleScene?.mode==="battle"&&!battleScene.dead&&canResumeExplore())battleScene.finish("提前返回");
 }
 /* ===== 正式 Boss 戰入口與離場：不寫 posX、不發碎片，HP 只由 completeBossStage 改變 ===== */
-/* 戰場需要 boss.js 與 lesson.js 的題庫；缺任一個就只留黑板與長廊。 */
+/* 戰場需要 boss.js 與 lesson.js 的題庫。 */
 function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined"&&!!BossFight.ready?.(window.LessonEngine?.BOSS_BANK)&&
   /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&roomUnlock("boss").open}
 function startBossBattle(){
-  if(!canStartBossBattle()||bossArenaOn||S.boss<=0)return;
+  if(bossArenaOn||S.boss<=0||!roomUnlock("boss").open)return;
+  if(!canStartBossBattle()){openBossMissing("Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到信使長廊。");return}
+  Gates.enter("boss");
   if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x);save()} /* 離場回到原地 */
   resetBattleInput();
   bossArenaOn=true;battleActive=true;currentRoom=null;

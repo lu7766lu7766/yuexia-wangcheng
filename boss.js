@@ -80,10 +80,17 @@ function bossCardLabel(text){
 }
 
 class BossFight{
-  /* 新舊快取混用時：題庫缺任何一塊就不開戰，退回黑板。 */
+  /* 新舊快取混用時，三階段的題庫齊全才開戰。 */
   static ready(b){
-    return !!(b&&b.premise&&b.lessons&&b.order?.firstWrong&&b.followups?.length&&b.diagnosis?.followups?.length
-      &&b.diagnosis.questions?.every(q=>q.hints&&q.variants?.length)&&b.html?.goal&&b.html.answer&&b.html.followups?.length);
+    const has=a=>Array.isArray(a)&&a.length>0;
+    const options=a=>has(a)&&a.some(o=>o?.ok)&&a.every(o=>o?.text);
+    const followups=(a,valid=()=>true)=>has(a)&&a.every(q=>valid(q)&&options(q?.options));
+    const sequence=q=>typeof q?.firstWrong==="function"&&typeof q.reason==="function"&&!!q.hints;
+    const d=b?.diagnosis,h=b?.html;
+    return !!(b?.premise&&has(b.lessons)&&sequence(b.order)&&has(b.order.steps)&&b.followupHints&&followups(b.followups)
+      &&has(d?.questions)&&d.questions.every(q=>q?.hints&&has(q.variants)&&q.variants.every(v=>options(v?.answers)&&options(v.reasons)))
+      &&followups(d.followups,q=>d.questions.some(item=>item.key===q?.concept))
+      &&h?.goal&&sequence(h)&&has(h.bricks)&&has(h.answer)&&h.answer.every(x=>h.bricks.includes(x))&&h.fixHints&&followups(h.followups));
   }
   constructor(scene){
     this.s=scene;

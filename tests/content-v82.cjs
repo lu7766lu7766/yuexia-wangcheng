@@ -13,7 +13,7 @@ const row = (cls, on) => [cls, ...[0, 1, 2, 3, 4, 5].map(i => on.includes(i) ? '
 const sheet = (...rows) => [HEAD, ...rows].join('\n') + '\n';
 
 /* page.sheet＝假試算表內容；null＝連不上 */
-async function open(t, { w = 1280, h = 720, touch = false, job = 'builder', teacher = false, sheetText = null, play = true } = {}) {
+async function open(t, { w = 1280, h = 720, touch = false, job = 'builder', teacher = false, sheetText = null, play = true, block = [] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
@@ -26,6 +26,7 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder', teac
     const url = new URL(route.request().url());
     if (url.hostname === 'docs.google.com') return page.sheet === null ? route.abort() : route.fulfill({ contentType: 'text/csv; charset=utf-8', body: page.sheet, headers: { 'access-control-allow-origin': '*' } });
     if (url.origin !== 'http://localhost') return route.abort();
+    if (block.includes(url.pathname.slice(1))) return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
@@ -71,6 +72,62 @@ const fits = (page, what, sel = '#questUi .q-box') => page.evaluate(sel => {
   return out;
 }, sel).then(errs => assert.deepEqual(errs, [], what));
 
+test('進度 CSV 僅教師能匯入，驗證失敗不覆寫，舊格式及空白 BossHP 可還原', { timeout: 60000 }, async t => {
+  const page = await open(t, { play: false });
+  await page.evaluate(() => showSelect());
+  const button = page.getByRole('button', { name: '匯入 CSV', exact: true });
+  assert.equal(await button.isVisible(), false);
+  const rooms = await page.evaluate(() => ROOMS.map(r => r.id).join('|'));
+  const importText = (hp, stages, lit = rooms) => `班級,203\n已點亮房間,${lit}\nBossHP,${hp}\n${stages == null ? '' : `Boss互動階段,${stages}\n`}`;
+  const snapshot = () => page.evaluate(() => [JSON.stringify(S), sessionStorage.getItem('wangcheng-live')]);
+  const before = await snapshot();
+  const noAccess = await page.evaluate(async text => {
+    const input = $('csvFile'), click = input.click;
+    let picked = false, read = false;
+    input.click = () => { picked = true; }; importCSV(); input.click = click;
+    await input.onchange({ target: { files: [{ text: async () => { read = true; return text; } }] } });
+    return [picked, read];
+  }, importText(0, '0|1|2'));
+  assert.deepEqual(noAccess, [false, false]);
+  assert.deepEqual(await snapshot(), before);
+  await page.evaluate(() => Teacher.enter());
+  assert.equal(await button.isVisible(), true);
+  const load = text => page.evaluate(async text => {
+    const original = window.alert;
+    let message;
+    window.alert = m => { message = m; };
+    try { await $('csvFile').onchange({ target: { files: [new File([text], 'test.csv')] } }); }
+    finally { window.alert = original; }
+    return message;
+  }, text);
+  for (const [text, why] of [[importText(70, '0', 'pro-01'), /五間房間/], [importText(-1), /0 和 100/],
+    [importText(101), /0 和 100/], [importText(100, '0'), /互動階段不符/], [importText(70, '3'), /只能填/],
+    [importText(10, '0|1|2'), /互動階段不符/]]) {
+    assert.match(await load(text), why);
+    assert.deepEqual(await snapshot(), before);
+  }
+  for (const [hp, stages, expected] of [[' ', '', 100], ['不詳', '', 100], [70, null, 70], [0, null, 0], [70, '0', 70], [0, '0|1|2', 0]]) {
+    assert.match(await load(importText(hp, stages)), /已還原 203 班/);
+    assert.deepEqual(await page.evaluate(() => [S.cls, S.lit.length, S.boss, S.bossStages]), ['203', 5, expected, stages ? stages.split('|').map(Number) : []]);
+  }
+  assert.match(await load(importText(70)), /已還原 203 班/);
+  await page.evaluate(() => completeBossStage(0, '測試'));
+  const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
+  assert.match(await load(fs.readFileSync(await file.path(), 'utf8')), /已還原 203 班/);
+  assert.deepEqual(await page.evaluate(() => [S.boss, S.bossStages]), [40, [0]], '舊檔還原後繼續闖關，匯出的進度仍可再匯入');
+  const settlement = '"{""done"":true,""before"":70,""damage"":35,""stagesBefore"":[0]}"';
+  assert.match(await load(importText(35, '0') + `Boss結算,${settlement}\n`), /已還原 203 班/);
+  assert.deepEqual(await page.evaluate(() => [S.boss, S.bossStages]), [35, [0]]);
+  const restored = await snapshot();
+  await page.evaluate(async text => {
+    let finishRead;
+    const importPending = $('csvFile').onchange({ target: { files: [{ text: () => new Promise(resolve => { finishRead = resolve; }) }] } });
+    Teacher.leave(); finishRead(text);
+    await importPending;
+  }, importText(100));
+  assert.deepEqual(await snapshot(), restored, '讀檔期間離開教師版即取消');
+});
+
 /* ---------- 共識 1：沒打贏就沒有獎勵 ---------- */
 test('學生：關卡載入失敗只給重新載入／回長廊；教材任何操作都不點亮、不發獎；點亮後只能看', { timeout: 90000 }, async t => {
   const page = await open(t);
@@ -101,6 +158,48 @@ test('老師：關卡載入失敗改用教材帶課，照舊能點亮', { timeou
   assert.equal(await page.evaluate(() => S.lit.includes('pro-02')), true);
 });
 
+for (const missing of ['quest-rooms.js', 'boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
+  const page = await open(t, { block: [missing] });
+  const update = page.locator('#updateNotice[open] button');
+  if (await update.isVisible()) await update.click();
+  await page.evaluate(() => { S.lit.push('pro-01'); openTools('map'); });
+  await page.locator('#map button.room').nth(1).click();
+  assert.deepEqual(await page.evaluate(() => [$('roomPanel').dataset.failed, $('view-room').classList.contains('hidden'), Gates.entered.size, battleScene.mode]), ['1', true, 0, 'explore']);
+  await page.locator('#roomBack').click();
+  assert.equal(await page.locator('#scr-game').isVisible(), true);
+});
+
+test('探索與 Boss 的空題庫擋在進場前，修復題庫後可以進場', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  const blocked = await page.evaluate(() => {
+    const data = QUEST_ROOMS['pro-03'];
+    const room = [[data.quiz[1], 'items', () => []], [data, 'quiz', data.quiz.slice(0, 1)], [QUEST_MOVES, data.boss.moves[0], undefined]].map(([parent, key, empty]) => {
+      const saved = parent[key]; parent[key] = empty;
+      openRoom('pro-03');
+      const state = [$('roomPanel').dataset.failed, Gates.entered.size];
+      parent[key] = saved; roomBack();
+      return state;
+    });
+    S.lit = ROOMS.map(r => r.id);
+    const bank = LessonEngine.BOSS_BANK;
+    const misses = [[bank, 'lessons', []], [bank.order, 'steps', []], [bank, 'followups', []],
+      [bank.diagnosis, 'questions', []], [bank.diagnosis.questions[0], 'variants', []], [bank.diagnosis, 'followups', []],
+      [bank.html, 'bricks', undefined], [bank.html, 'answer', []], [bank.html, 'followups', []]];
+    const boss = misses.map(([parent, key, empty]) => {
+      const saved = parent[key]; parent[key] = empty;
+      showBoss();
+      const state = [BossFight.ready(bank), !$('bossMissingPanel').classList.contains('hidden'), bossArenaOn, Gates.entered.size];
+      parent[key] = saved; closeBossMissing();
+      return state;
+    });
+    showBoss();
+    return { room, boss };
+  });
+  assert.deepEqual(blocked.room, [['1', 0], ['1', 0], ['1', 0]]);
+  assert.deepEqual(blocked.boss, Array.from({ length: 9 }, () => [false, true, false, 0]));
+  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && Gates.entered.has('112/boss'));
+});
+
 /* ---------- 共識 2：關卡開關 ---------- */
 test('關卡開關：有效／格式錯／無關分頁／連不上；填壞或讀不到沿用上次，沒有上次就全開並在教師專區寫原因', { timeout: 90000 }, async t => {
   const page = await open(t, { play: false, teacher: true, sheetText: sheet(row('112', [0])) });
@@ -115,22 +214,52 @@ test('關卡開關：有效／格式錯／無關分頁／連不上；填壞或�
     ['"班級","城門","信使大廳","地圖室","分揀室","Boss"\n"112","TRUE","TRUE","TRUE","TRUE","TRUE"\n', /少了「回信室」欄/],
     ['"城門","信使大廳"\n"TRUE","TRUE"\n', /少了「班級」/],
     [HEAD + ',"城門"\n' + row('112', [1]) + ',"TRUE"\n', /「城門」欄重複了/],
+    ['"姓名","分數"\n"甲","90"\n', /少了「班級」/],
+    ['', /少了「班級」/],
+    [sheet(), /沒有班級資料/],
+    [sheet('112'), /112.*資料不完整/],
+    [sheet(row('112', [1]), row('１１２班', [2])), /112.*重複/],
   ]) {
     r = await read(bad);
     assert.deepEqual([r.open, r.cached, r.red], [only, only, true], bad); assert.match(r.info, why); assert.match(r.info, /沿用上次/);
   }
   r = await read(null); assert.deepEqual([r.open, r.cached, r.red], [only, only, true]); assert.match(r.info, /連不上.*沿用上次/);
-  r = await read('"姓名","分數"\n"甲","90"\n'); assert.deepEqual([r.open, r.cached, r.red], [null, null, false]); assert.match(r.info, /每一關都開放/);
-  for (const [text, why] of [[null, /連不上.*先全部開放/], ['"班級","座號"\n"112","5"\n', /少了.*先全部開放/]]) {
-    r = await read(text);
+  const fresh = await open(t, { play: false, teacher: true });
+  for (const [text, why] of [[null, /連不上.*先全部開放/], ['"班級","座號"\n"112","5"\n', /少了.*先全部開放/], [sheet(), /沒有班級資料.*先全部開放/]]) {
+    fresh.sheet = text;
+    r = await fresh.evaluate(async () => {
+      await Gates.refresh(0); openTeacher(); const i = $('gateInfo');
+      return { open: Gates.data, cached: localStorage.getItem('wangcheng-gates'), info: i.textContent, red: i.classList.contains('is-error') };
+    });
     assert.deepEqual([r.open, r.cached, r.red], [null, null, true]); assert.match(r.info, why);
-    assert.equal(await page.evaluate(() => ROOMS.every(x => roomUnlock(x.id).open)), true);
+    assert.equal(await fresh.evaluate(() => { Teacher.leave(); const all = ROOMS.every(x => roomUnlock(x.id).open); Teacher.enter(); return all; }), true);
   }
   r = await read(sheet(row('301', [0]))); assert.equal(r.red, false);
   assert.match(await page.evaluate(() => { Teacher.leave(); applyClass('112'); return roomUnlock('pro-01').reason; }), /「112」班，班級選對了嗎/);
 });
 
 /* ---------- 共識 3、4、5：題庫 ---------- */
+test('地圖以任務說明未點亮的關卡，點亮才揭示名詞；生活例子與關內規則用語一致', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => openTools('map'));
+  const cards = page.locator('#map button.room');
+  assert.deepEqual(await cards.locator('.small').allTextContents(), ['接受石像守衛的考驗', '把失落的回信找回來', '找出正確的城名招牌', '把蓋了郵戳的信分好', '修好符文公告石板']);
+  assert.doesNotMatch((await cards.allTextContents()).join(), /用戶端|伺服器|DNS|HTTP|HTML/);
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); renderMap(); });
+  assert.deepEqual(await cards.locator('.small').allTextContents(), await page.evaluate(() => ROOMS.map(r => r.topic)));
+  assert.equal(await cards.getByText('✓ 完成', { exact: true }).count(), 5);
+  const copy = await page.evaluate(() => {
+    const r = QUEST_ROOMS;
+    return { hall: r['pro-02'].result.life.map(x => x.t), map: r['pro-03'].result.life.map(x => x.t),
+      sign: r['pro-03'].quiz[1].rule, sort: JSON.stringify(r['pro-04'].result), reply: JSON.stringify(r['pro-05'].review), html: r['pro-05'].result.html };
+  });
+  assert.deepEqual(copy.hall, ['搜尋球員名字', '查公車到站']);
+  assert.deepEqual(copy.map, ['開學校網站', '認校務系統連結']);
+  assert.match(copy.sign, /左邊可以多一個分館名/);
+  assert.match(copy.sort, /這關的 301 表示永久搬家/); assert.doesNotMatch(copy.sort, /3 開頭|3 搬家/);
+  assert.match(copy.reply, /本關石板依【／大】/); assert.match(copy.html, /成對書寫是好習慣/);
+});
+
 test('回信室 4 題 × 27 種填法：石板預覽與判定矛盾 0；選項洗牌後答案仍對', { timeout: 60000 }, async t => {
   const page = await open(t, { play: false });
   const r = await page.evaluate(() => {
@@ -229,7 +358,10 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     assert.ok(two.font >= 15, '字級 ' + two.font);
     await primary(page); await corridor(page);
   }
-  assert.equal(await page.evaluate(() => S.hero.lv >= 8), true, '五關首通剛好到 Lv 8');
+  assert.deepEqual(await page.evaluate(() => {
+    const { lv, xp } = S.hero;
+    return [lv, xp + Array.from({ length: lv - 1 }, (_, n) => heroNeed(n + 1)).reduce((a, b) => a + b, 0)];
+  }), [8, 490], '五關首通精確累積 490 EXP、到 Lv 8');
   await enter(page, 'pro-04'); await win(page); await fits(page, '重打');
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回到長廊', '查看裝備']);
   /* 線索頁可回看完整對照表 */
@@ -296,11 +428,28 @@ test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆�
   await page.keyboard.press('Escape'); assert.equal(await page.locator('#proofPanel').isVisible(), false);
   const before = await page.evaluate(() => JSON.stringify(S.study));
   const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
-  await page.evaluate(() => { S.study = validStudy(); syncClass(); S.classes[S.cls].study = S.study; });
+  await page.evaluate(() => { Teacher.enter(); S.study = validStudy(); syncClass(); S.classes[S.cls].study = S.study; });
   await page.setInputFiles('#csvFile', await file.path());
   await page.waitForFunction(() => S.study['pro-02'].miss === 2);
   assert.equal(await page.evaluate(() => JSON.stringify(S.study)), before);
   assert.doesNotMatch(fs.readFileSync(await file.path(), 'utf8'), /proof-seat|座號,17/);
+});
+
+test('已點亮的舊 CSV 沒有首答紀錄，重打的實際作答可補進冒險證明', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(async () => {
+    Teacher.enter();
+    await $('csvFile').onchange({ target: { files: [new File(['班級,112\n已點亮房間,pro-02\n'], 'old.csv')] } });
+  });
+  await page.waitForFunction(() => S.lit.includes('pro-02'));
+  await page.evaluate(() => Teacher.leave());
+  await enter(page, 'pro-02'); await statue(page);
+  await answer(page, false); await primary(page); await answer(page, true); await answer(page, true);
+  assert.deepEqual(await page.evaluate(() => S.study['pro-02']), { first: [false, true], miss: 1, lose: 0 });
+  await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
+  await page.evaluate(() => openTools('map')); await page.locator('#proofOpen').click();
+  assert.match(await page.textContent('#proofRate'), /^50%/);
+  assert.equal(await page.textContent('#proofWrong'), '信使大廳');
 });
 
 /* ---------- 共識 20：首通武器與經驗 ---------- */

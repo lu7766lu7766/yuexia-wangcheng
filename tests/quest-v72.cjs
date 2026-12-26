@@ -179,12 +179,18 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });
 
-test('手機在出題畫面按「先離開」，左上血條要回來', { timeout: 60000 }, async t => {
+test('手機出題保留左上血條並隱藏戰鬥鍵，按「先離開」恢復戰鬥鍵', { timeout: 60000 }, async t => {
   const page = await open(t, { w: 844, h: 390, touch: true });
-  const hud = () => page.evaluate(() => getComputedStyle($('domHud')).visibility);
+  const hud = () => page.evaluate(() => {
+    const hero = $('domHud'), question = document.querySelector('#questUi .q-box')?.getBoundingClientRect();
+    const a = hero.getBoundingClientRect();
+    const overlap = !!question && a.left < question.right && a.right > question.left && a.top < question.bottom && a.bottom > question.top;
+    return [getComputedStyle(hero).visibility, getComputedStyle($('tAtk')).visibility, overlap];
+  });
   await lookAll(page); await ask(page); await page.waitForFunction(() => QuestUi.mode === 'quiz');
-  assert.equal(await hud(), 'hidden', '出題時血條讓開');
+  assert.deepEqual(await hud(), ['visible', 'hidden', false], '作答時血條可見、沒有遮住試煉盤，戰鬥鍵讓開');
   await page.waitForFunction(() => performance.now() > QuestUi.lock);
   await page.locator('#questUi button', { hasText: '先離開' }).click();
-  await page.waitForFunction(() => !QuestUi.open); assert.equal(await hud(), 'visible');
+  await page.waitForFunction(() => !QuestUi.open);
+  assert.deepEqual(await hud(), ['visible', 'visible', false], '離開試煉盤後戰鬥鍵復原');
 });
