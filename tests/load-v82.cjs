@@ -71,6 +71,9 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
     out.push(...(JSON.stringify(QUEST_ROOMS).match(/assets\/[\w\/.-]+\.(?:svg|webp|png)/g) || []));
     out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
+    /* 場景包：長廊石碑、晚一步抓的門與裝飾、開場插畫 */
+    hallLoad((key, file) => out.push(file));
+    out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...INTRO_SHOTS.map((_, i) => HD82 + 'intro-' + (i + 1) + '.webp'));
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
     for (const n of Object.keys(MUSIC_TRACKS)) out.push(musicPath(n));

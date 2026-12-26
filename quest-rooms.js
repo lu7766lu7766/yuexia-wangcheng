@@ -19,6 +19,7 @@ const QUEST_ROOMS={
     barTitle:"城門守衛",
     cluePrefix:"城門・",
     art:"assets/hd72/",
+    bg:"gate",ledge:"stone",
     /* 場景幾何：前兩塊石板放機關，後兩塊是戰場浮台 */
     width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:84,
     platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
@@ -131,6 +132,7 @@ const QUEST_ROOMS={
     barTitle:"偷信鬼",
     cluePrefix:"信使大廳・",
     art:"assets/hd73/",
+    bg:"hall",ledge:"brass",
     width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
     platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
     candles:[2180,1320],braziers:[],brazierY:176,
@@ -234,6 +236,7 @@ const QUEST_ROOMS={
     barTitle:"失序的地圖冊",
     cluePrefix:"地圖室・",
     art:"assets/hd73/",
+    bg:"map",ledge:"wood",
     width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
     platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
     candles:[2180,1320],braziers:[],brazierY:176,
@@ -366,14 +369,15 @@ QUEST_ROOMS["pro-04"]={
   barTitle:"骨頭總管",
   cluePrefix:"分揀室・",
   art:"assets/hd73/",
+  bg:"sort",ledge:"iron",
   width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
   platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
   candles:[2180,1320],braziers:[],brazierY:176,
   props:[
-    {id:"sort-green",file:"sort-green",name:"綠印台",fx:"stamp-green",x:470,base:QG+4,h:176,fallbackTint:0x5ec98a,glowColor:0x5ec98a,say:"「你要的公告找到了，隨信附上。」蓋綠印，一切順利。",note:"綠印：順利拿到"},
-    {id:"sort-blue",file:"sort-blue",name:"藍印台",fx:"stamp-blue",x:670,base:QG-113,h:172,fallbackTint:0x7fc4ff,glowColor:0x7fc4ff,say:"「我們搬家了，新地址寫在背面。」蓋藍印，照新地址再送一次。",note:"藍印：搬家了，改送新地址"},
-    {id:"sort-yellow",file:"sort-yellow",name:"黃印台",fx:"stamp-yellow",x:865,base:QG+4,h:176,fallbackTint:0xf3d27a,glowColor:0xf3d27a,say:"黃印代表目的地找不到，或你目前沒有通行資格。先核對地址和通行證。",note:"黃印：核對地址和通行證"},
-    {id:"sort-red",file:"sort-red",name:"紅印台",fx:"stamp-red",x:1060,base:QG-113,h:172,fallbackTint:0xf27485,glowColor:0xf27485,say:"「信收到了，可是我們的機器壞了。」蓋紅印，是對方那邊出狀況，不是你寫錯。",note:"紅印：對方那邊出狀況"}],
+    {id:"sort-green",file:"assets/hd82/sort-green.webp",name:"綠印台",fx:"stamp-green",x:470,base:QG+4,h:176,fallbackTint:0x5ec98a,glowColor:0x5ec98a,startTint:0xa9abc4,litGlow:{color:0x5ec98a,scale:3.4,yRatio:.7},say:"「你要的公告找到了，隨信附上。」蓋綠印，一切順利。",note:"綠印：順利拿到"},
+    {id:"sort-blue",file:"assets/hd82/sort-blue.webp",name:"藍印台",fx:"stamp-blue",x:670,base:QG-113,h:172,fallbackTint:0x7fc4ff,glowColor:0x7fc4ff,startTint:0xa9abc4,litGlow:{color:0x7fc4ff,scale:3.4,yRatio:.7},say:"「我們搬家了，新地址寫在背面。」蓋藍印，照新地址再送一次。",note:"藍印：搬家了，改送新地址"},
+    {id:"sort-yellow",file:"assets/hd82/sort-yellow.webp",name:"黃印台",fx:"stamp-yellow",x:865,base:QG+4,h:176,fallbackTint:0xf3d27a,glowColor:0xf3d27a,startTint:0xa9abc4,litGlow:{color:0xf3d27a,scale:3.4,yRatio:.7},say:"黃印代表目的地找不到，或你目前沒有通行資格。先核對地址和通行證。",note:"黃印：核對地址和通行證"},
+    {id:"sort-red",file:"assets/hd82/sort-red.webp",name:"紅印台",fx:"stamp-red",x:1060,base:QG-113,h:172,fallbackTint:0xf27485,glowColor:0xf27485,startTint:0xa9abc4,litGlow:{color:0xf27485,scale:3.4,yRatio:.7},say:"「信收到了，可是我們的機器壞了。」蓋紅印，是對方那邊出狀況，不是你寫錯。",note:"紅印：對方那邊出狀況"}],
   scene:{
     keeper:{file:"sort-npc",h:176,face:"sort-face",glowColor:0xd9b14a},
     bossFace:"sort-foe-face",
@@ -517,6 +521,7 @@ QUEST_ROOMS["pro-05"]={
   barTitle:"墨影",
   cluePrefix:"回信室・",
   art:"assets/hd73/",
+  bg:"reply",ledge:"stone",ledgeTint:0xa9bdf0,backlight:0xffc890,
   width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
   platforms:[{x1:590,x2:750,top:QG-115},{x1:980,x2:1140,top:QG-115},{x1:1230,x2:1400,top:QG-115},{x1:2090,x2:2260,top:QG-115}],
   candles:[2180,1320],braziers:[],brazierY:176,
@@ -643,5 +648,8 @@ function questTexMap(roomOrId){
   if(r.scene?.plinth)put(r.scene.plinth.key,r.scene.plinth.file);
   if(r.scene?.braziers)put(r.scene.braziers.key,r.scene.braziers.file);
   if(r.boss?.file)put("boss",r.boss.file);
+  if(r.bg)put("bg-"+r.bg,"assets/hd82/bg-"+r.bg+".webp");
+  if(r.ledge)put("ledge-"+r.ledge,"assets/hd82/ledge-"+r.ledge+".webp");
+  if(r.boss?.moves?.includes("stampDrop"))put("stamp-press","assets/hd82/stamp-press.webp");
   return m;
 }

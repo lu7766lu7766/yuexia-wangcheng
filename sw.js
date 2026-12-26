@@ -94,7 +94,9 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  /* 場景包的首屏檔案（scene.js?v=…、intro.js?v=… 等）加在這裡 */
+  "scene.js?v=81",
+  "intro.js?v=81",
+  "assets/hd82/sign-stone.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -290,14 +292,10 @@ const OFFLINE_ASSETS = [
   "assets/hd73/reply-quill.webp",
   "assets/hd73/reply-rubbing.webp",
   "assets/hd73/reply-slab.webp",
-  "assets/hd73/sort-blue.webp",
   "assets/hd73/sort-face.webp",
   "assets/hd73/sort-foe-face.webp",
   "assets/hd73/sort-gate.webp",
-  "assets/hd73/sort-green.webp",
   "assets/hd73/sort-npc.webp",
-  "assets/hd73/sort-red.webp",
-  "assets/hd73/sort-yellow.webp",
   "assets/hd75/fx-quake-chunk.webp",
   "assets/hd75/fx-quake-dust.webp",
   "assets/hd75/fx-quake-rock.webp",
@@ -495,7 +493,42 @@ const OFFLINE_ASSETS = [
   "assets/hd82/seal-gem.webp",
   "assets/hd82/shield-rune.webp",
   "assets/hd82/ledge-stone.webp",
-  /* 場景包各關的背景、道具與開場大圖加在這裡 */
+  /* 場景包：各關背景、平台、道具、長廊主題門與裝飾、開場三張插畫 */
+  "assets/hd82/bg-gate.webp",
+  "assets/hd82/bg-hall.webp",
+  "assets/hd82/bg-map.webp",
+  "assets/hd82/bg-reply.webp",
+  "assets/hd82/bg-sort.webp",
+  "assets/hd82/chest-open.webp",
+  "assets/hd82/chest-shut.webp",
+  "assets/hd82/deco-bell.webp",
+  "assets/hd82/deco-floor-line.webp",
+  "assets/hd82/deco-gear.webp",
+  "assets/hd82/deco-letter.webp",
+  "assets/hd82/deco-tube.webp",
+  "assets/hd82/door-gate-on.webp",
+  "assets/hd82/door-gate.webp",
+  "assets/hd82/door-hall-on.webp",
+  "assets/hd82/door-hall.webp",
+  "assets/hd82/door-map-on.webp",
+  "assets/hd82/door-map.webp",
+  "assets/hd82/door-reply-on.webp",
+  "assets/hd82/door-reply.webp",
+  "assets/hd82/door-rest.webp",
+  "assets/hd82/door-sort-on.webp",
+  "assets/hd82/door-sort.webp",
+  "assets/hd82/fence-iron.webp",
+  "assets/hd82/intro-1.webp",
+  "assets/hd82/intro-2.webp",
+  "assets/hd82/intro-3.webp",
+  "assets/hd82/ledge-brass.webp",
+  "assets/hd82/ledge-iron.webp",
+  "assets/hd82/ledge-wood.webp",
+  "assets/hd82/sort-blue.webp",
+  "assets/hd82/sort-green.webp",
+  "assets/hd82/sort-red.webp",
+  "assets/hd82/sort-yellow.webp",
+  "assets/hd82/stamp-press.webp",
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -589,7 +622,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|proof\.js|game\.js|boss\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

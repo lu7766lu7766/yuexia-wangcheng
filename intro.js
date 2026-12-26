@@ -1,0 +1,102 @@
+"use strict";
+/* v82 開場三鏡頭，接著在長廊裡上第一堂課（移動、跳、打、職技），一次只教一件。 */
+const INTRO_SHOTS=["昨夜，雲城所有的鐘同時停了一拍。","今天早晨，一封沒有文字的回信送到了你手上。","城門外，有人還在等你的回答。"];
+const INTRO_HOLD=4600,INTRO_TYPE=80; /* 三鏡頭合計約 18 秒 */
+const Intro={
+  el:null,arts:null,shot:0,typed:0,timer:0,
+  /* 只在全新的一局播：這台裝置上沒有自動存檔、也沒有任何紀錄格 */
+  due(){return !S.started&&!S.tutorialDone&&!readAuto()&&!readSlots().some(Boolean)},
+  play(){
+    if(this.el)return;
+    const el=this.el=document.createElement("div");
+    el.id="introLayer";el.setAttribute("role","dialog");el.setAttribute("aria-label","開場");
+    el.innerHTML='<div class="intro-art"></div><p class="intro-line" aria-live="polite"></p><span class="intro-next" aria-hidden="true">點一下繼續</span><button type="button" class="intro-skip">跳過</button>';
+    el.addEventListener("pointerup",e=>{e.stopPropagation();if(e.target.closest(".intro-skip"))this.skip();else this.tap()});
+    el.querySelector(".intro-skip").addEventListener("click",()=>this.skip()); /* 鍵盤、輔助工具按下 */
+    for(const t of ["pointerdown","touchstart","mousedown","click"])el.addEventListener(t,e=>e.stopPropagation());
+    document.body.appendChild(el);
+    /* 插畫只在播開場時載入，播完連同元素一起丟掉；缺檔就把那一格清掉，留漸層底照常走完 */
+    const arts=this.arts=INTRO_SHOTS.map((_,i)=>{const img=new Image();img.alt="";img.onerror=()=>{img.remove();arts[i]=null};img.src="assets/hd82/intro-"+(i+1)+".webp";return img});
+    addEventListener("keydown",this.key,true);
+    this.show(0);
+  },
+  key(e){
+    if(!Intro.el)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.repeat)return;
+    if(e.code==="Escape"||e.target?.classList?.contains("intro-skip"))Intro.skip();else Intro.tap();
+  },
+  show(i){
+    clearTimeout(this.timer);this.shot=i;this.typed=0;
+    const art=this.el.querySelector(".intro-art");
+    art.className="intro-art intro-s"+(i+1);art.textContent="";
+    if(this.arts[i])art.appendChild(this.arts[i]);
+    this.type();
+  },
+  type(){
+    const text=INTRO_SHOTS[this.shot],line=this.el.querySelector(".intro-line");
+    line.textContent=text.slice(0,++this.typed);
+    this.timer=this.typed<text.length?setTimeout(()=>this.type(),INTRO_TYPE):setTimeout(()=>this.next(),INTRO_HOLD);
+  },
+  /* 點一下：先把這句看完；再點換下一鏡 */
+  tap(){
+    const text=INTRO_SHOTS[this.shot];
+    if(this.typed<text.length){this.typed=text.length-1;clearTimeout(this.timer);this.type()}else this.next();
+  },
+  next(){if(this.shot+1<INTRO_SHOTS.length)this.show(this.shot+1);else this.skip()},
+  skip(){
+    if(!this.el)return;
+    clearTimeout(this.timer);removeEventListener("keydown",this.key,true);
+    this.el.remove();this.el=this.arts=null;
+    resumeExplore();
+  }
+};
+
+/* ---------- 第一堂課 ---------- */
+const skillName=job=>CLASS_SKILLS[job].name;
+const LESSONS=[
+  {btn:"joystick",icon:"⇆",text:()=>isDesktop()?"按 "+KeyInput.first("left")+" "+KeyInput.first("right")+"\n走兩步":"推左下搖桿\n走兩步"},
+  {btn:"skill-jump",icon:"▲",text:()=>(isDesktop()?"按 "+KeyInput.first("jump"):"按「跳躍」")+"\n跳起來"},
+  {btn:"skill-atk",icon:"⚔︎",text:()=>(isDesktop()?"按 "+KeyInput.first("attack"):"按「攻擊」")+"\n揮一下"},
+  {btn:"skill-dash",icon:"✦",text:job=>(CLASS_SKILLS[job].hold?"按住":"按")+(isDesktop()?" "+KeyInput.first("skill")+"\n":"\n")+"「"+skillName(job)+"」"}];
+const LESSON_SCENE={
+  /* 石碑、頭上符號、該按的鍵：換一課就換一次 */
+  lessonStep(){
+    const job=this.cfg.jobKey,i=Math.min(this.tutStep,LESSONS.length-1),L=LESSONS[i];
+    const text="練習 "+(i+1)+"/"+LESSONS.length+"："+L.text(job).replace("\n","，");
+    showTip($("tutorialMsg"),text); /* 給輔助工具讀；畫面上看石碑 */
+    let b=this.board;
+    if(!b){
+      const x=900; /* 城門與信使大廳兩扇門之間的空牆 */
+      const stone=this.add.image(0,0,this.textures.exists("sign-stone")?"sign-stone":"__WHITE").setOrigin(.5,1);
+      stone.setDisplaySize(226,280);
+      const ink={fontFamily:FLOAT_FONT,fontStyle:"bold",color:"#3b2410",align:"center",padding:{top:2,bottom:2}};
+      const head=this.add.text(5,-175,"",{...ink,fontSize:"16px",color:"#7a5426"}).setOrigin(.5);
+      const body=this.add.text(5,-132,"",{...ink,fontSize:"20px",lineSpacing:9}).setOrigin(.5);
+      const root=this.add.container(x,GROUND_Y+8,[stone,head,body]).setDepth(6.4);
+      const bubble=this.add.graphics().fillStyle(0x140c1e,.92).fillCircle(0,0,19).lineStyle(3,0xf3d27a,1).strokeCircle(0,0,19).fillStyle(0xf3d27a,1).fillTriangle(-7,17,7,17,0,27);
+      const glyph=this.add.text(0,0,"",{fontSize:"23px",fontStyle:"bold",color:"#ffe694",padding:{top:2,bottom:2}}).setOrigin(.5);
+      b=this.board={root,head,body,icon:this.add.container(this.hero.x,GROUND_Y-160,[bubble,glyph]).setDepth(12),glyph};
+    }
+    b.head.setText("第 "+(i+1)+" 課　共 "+LESSONS.length+" 課");b.body.setText(L.text(job));b.glyph.setText(L.icon);
+    if(b.btn!==L.btn){this.unflashLesson();b.btn=L.btn;flashKey(L.btn,600000)}
+  },
+  unflashLesson(){
+    for(const el of document.querySelectorAll("."+(this.board?.btn||"hint-none")))el.classList.remove("hint-flash");
+  },
+  /* 每幀：符號跟著主角；主角走遠了，石碑挪到畫面裡 */
+  stepLesson(){
+    const b=this.board;if(!b)return;
+    const h=this.hero,cam=this.cameras.main;
+    b.icon.setPosition(h.x,h.body.top-34+(this.fxReduced?0:Math.sin(this.time.now/220)*4)).setVisible(!this.heroMark?.kind);
+    const vx=b.root.x-cam.scrollX;
+    if(vx<90||vx>1080){b.root.x=Phaser.Math.Clamp(cam.scrollX+(vx<90?360:780),130,this.worldW-130);if(!this.fxReduced){b.root.setAlpha(0);this.tweens.add({targets:b.root,alpha:1,duration:300})}}
+  },
+  clearLesson(){
+    if(!this.board)return;
+    this.unflashLesson();this.board.icon.destroy();
+    const root=this.board.root;this.board=null;
+    this.tweens.add({targets:root,alpha:0,duration:700,delay:200,onComplete:()=>root.destroy()});
+  }
+};
+if(BattleScene)Object.assign(BattleScene.prototype,LESSON_SCENE);

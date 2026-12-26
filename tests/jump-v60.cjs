@@ -122,7 +122,8 @@ test('v60 二段跳：鍵盤與手機跳躍鍵都能用，變成狼時沒有', {
 test('v60 變身：完成 1／2／3 間房依序解鎖狼、霧、蝠；老師收回仍有效；舊存檔進場就補上並告知', { timeout: 60000 }, async t => {
   const page = await open(t, 'appraiser', '女版', { save: { cls: '112', started: true, tutorialDone: true, classes: { 112: { lit: ['pro-01', 'pro-02'], relics: { wolf: true, mist: false, bat: false } } } } });
   assert.deepEqual(await page.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [true, true, false], '舊存檔進場補上霧');
-  assert.match(await page.locator('#tutorialMsg').textContent() + await page.evaluate(() => $('battleMsg').textContent), /霧/);
+  /* v82 告知改成長廊字幕＋鍵閃一下（記在 S.told），不再是一行系統訊息 */
+  assert.equal(await page.evaluate(() => S.told.includes('mist') && !S.told.includes('bat')), true);
   const r = await page.evaluate(() => {
     const out = [], all = ROOMS.map(r => r.id);
     for (let n = 0; n <= 3; n++) { S.lit.length = 0; S.lit.push(...all.slice(0, n)); S.relics.wolf = S.relics.mist = S.relics.bat = false; S.relicOverride = { wolf: null, mist: null, bat: null }; checkRelicUnlocks(true); updateSkillUI(); out.push(['wolf', 'mist', 'bat'].map(relicUnlocked).filter(Boolean).length); }

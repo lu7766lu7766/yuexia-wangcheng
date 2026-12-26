@@ -26,9 +26,10 @@ async function enterCastle(t, mobile = false) {
   });
   await page.goto('http://localhost/');
   await page.locator('#btnNew').click();
-  await page.evaluate(() => { FOES.off = true; });
+  await page.evaluate(() => { FOES.off = true; Intro.due = () => false; }); /* 開場三鏡頭另由 scene-v82 測 */
   await page.locator('[onclick="startGame()"]').click();
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && !document.body.classList.contains('game-booting'));
+  await page.evaluate(() => battleScene.hallLate()); /* 新手要走出第一步才抓主題門；這裡直接抓完 */
   return page;
 }
 
@@ -38,7 +39,7 @@ const waitMark = (p, kind) => p.waitForFunction(k => (battleScene.heroMark.im.vi
 const room = p => p.locator('#view-room');
 const snap = p => p.evaluate(() => battleScene.doorSprites.map(d => ({
   id: d.id, texture: d.dm.texture.key, label: d.label.text, color: d.label.style.color,
-  sub: d.sub.text, glow: !!d.glow,
+  sub: d.sub.text, glow: !!d.glow, halo: !!d.halo, state: d.state,
 })));
 const place = (p, x) => p.evaluate(x => {
   battleScene.hero.setPosition(x, GROUND_Y).setVelocity(0, 0);
@@ -98,8 +99,8 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   const countTweens = () => p.evaluate(() => battleScene.tweens.getTweens().length);
   let doors = await snap(p);
   assert.ok(doors[0].glow && doors[0].sub === '★ 推薦下一站・探索關卡');
-  assert.ok(doors.slice(0,5).every(d => !d.label.includes('🔒') && d.texture === 'door'));
-  assert.match(doors[5].label, /🔒/);
+  assert.deepEqual(doors.slice(0,5).map(d => [d.state, d.texture]), ['gate', 'hall', 'map', 'sort', 'reply'].map(k => ['open', 'door-' + k]));
+  assert.equal(doors[5].state, 'locked');
   await place(p, 600);
   await p.waitForFunction(() => battleScene.hero.x === 600);
   assert.equal(await mark(p), null);
@@ -128,9 +129,9 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
 
   await p.getByRole('button', {name: '完成並點亮房間'}).click();
   doors = await snap(p);
-  assert.deepEqual([doors[0].texture, doors[0].color, doors[0].glow], ['door-lit', '#f3d27a', true]);
-  assert.match(doors[0].label, /✓ 完成/);
-  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door', '★ 推薦下一站・探索關卡', true]);
+  assert.deepEqual([doors[0].texture, doors[0].color, doors[0].halo], ['door-gate-on', '#f6d98a', true]);
+  assert.deepEqual([doors[0].label, doors[0].sub], ['城門', '✓ 已點亮']);
+  assert.deepEqual([doors[1].texture, doors[1].sub, doors[1].glow], ['door-hall', '★ 推薦下一站・探索關卡', true]);
   const tweens = await countTweens();
   await p.keyboard.press('ArrowUp');
   await p.locator('#roomLesson').click();
@@ -158,7 +159,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
     assert.equal(await p.locator('#bossTab').isEnabled(), id === 'pro-02');
   }
   doors = await snap(p);
-  assert.ok(doors.slice(0,5).every(d => d.glow && d.texture === 'door-lit' && d.label.includes('✓ 完成')));
+  assert.ok(doors.slice(0,5).every(d => d.halo && d.state === 'lit' && d.texture.endsWith('-on') && d.sub === '✓ 已點亮'));
   assert.deepEqual([doors[5].texture, doors[5].sub, doors[5].glow], ['door-lit', '全班封印戰', true]);
   await p.getByRole('button', {name: 'Boss', exact: true}).click();
   assert.equal(await p.locator('#view-boss').isVisible(), true);

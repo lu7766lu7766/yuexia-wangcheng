@@ -641,8 +641,7 @@ const QUEST_SCENE={
     this.arenaPlatforms=r.platforms.map(p=>{
       const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
       softShadow(this,cx,p.top+36,w*1.1,22,.55);
-      for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);
-      stoneSlab(this,p.x1,p.top,w,22);
+      if(!this.roomLedge(r,p)){for(const x of [p.x1+26,p.x2-26])stoneCorbel(this,x,p.top+28);stoneSlab(this,p.x1,p.top,w,22)}
       const zone=this.add.zone(cx,p.top+11,w,22);
       this.physics.add.existing(zone,true);
       return zone;
@@ -683,7 +682,7 @@ class QuestRoom{
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   buildRoom(){
     const s=this.s,r=this.data,q=this.q,sc=r.scene||{};
-    s.bgFore?.setAlpha(.16);
+    s.bgFore?.setAlpha(.16);s.sceneRoom(r);
     if(s.textures.exists("door"))s.add.image(r.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
     this.plate(r.exit,GROUND_Y-222,r.talk.exit||"返回長廊");
     this.keeper=this.pic("quest-keeper",r.keeper,GROUND_Y+5,sc.keeper?.h||172,8.4);

@@ -404,19 +404,6 @@ Object.assign(QUEST_MOVES,{
   }
 });
 
-/* 大印：木柄＋金箍＋刻著信封的印座＋紅印泥底；y 是印面底邊，預告時半透明 */
-function questSeal(g,x,y,half,alpha){
-  g.fillStyle(0x2a1210,alpha).fillEllipse(x,y-132,50,40).fillRect(x-15,y-122,30,46);
-  g.fillStyle(0x8c4a26,alpha).fillEllipse(x,y-134,42,32).fillRect(x-11,y-122,22,46);
-  g.fillStyle(0xc98a4e,alpha*.8).fillEllipse(x-8,y-139,14,9).fillRect(x-7,y-118,5,38);
-  g.fillStyle(0xd9b14a,alpha).fillRect(x-24,y-82,48,10);
-  g.fillStyle(0x3a1220,alpha).fillPoints([{x:x-30,y:y-72},{x:x+30,y:y-72},{x:x+half,y:y-46},{x:x+half,y:y-10},{x:x-half,y:y-10},{x:x-half,y:y-46}],true);
-  g.fillStyle(0x6b2236,alpha).fillRect(x-half+5,y-42,half*2-10,28);
-  g.lineStyle(3,0xd9b14a,alpha).strokeRect(x-half+2,y-46,half*2-4,34);
-  g.lineStyle(2,0xf3d27a,alpha).strokeRect(x-17,y-39,34,21).lineBetween(x-17,y-39,x,y-26).lineBetween(x,y-26,x+17,y-39);
-  g.fillStyle(0xff3f58,alpha).fillRect(x-half+4,y-10,half*2-8,10);
-}
-
 /* ===== v73 分揀室（pro-04）骨頭總管 & 回信室（pro-05）墨影招式 ===== */
 Object.assign(QUEST_MOVES,{
   /* 天降大印：影子跟隨主角，鎖定後停 0.4s、下砸 0.15s，留地 0.6s；半血連蓋兩次 */
@@ -432,7 +419,8 @@ Object.assign(QUEST_MOVES,{
       /* 上空半透明印章輪廓＋紅色地面落點 */
       const sy=GROUND_Y-230+p*20;
       g.fillStyle(0xff2d45,.08+.12*p).fillRect(a.x-D.half,sy,D.half*2,GROUND_Y-sy+4);
-      questSeal(ctx.front,a.x,sy,D.half,.35+.5*p);
+      sceneSeal(ctx.scene,ctx.front,a.x,sy,D.half,.6+.35*p);
+      g.fillStyle(0x05030a,.2+.35*p).fillEllipse(a.x,GROUND_Y+4,D.half*(1.1+.8*p),10+10*p); /* 落點影子越壓越大 */
       g.fillStyle(0xff2d45,.28+.32*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
       g.lineStyle(locked?5:3,locked?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.5-.5*p),26*(1.5-.5*p));
       ctx.say("快走開");
@@ -446,11 +434,10 @@ Object.assign(QUEST_MOVES,{
         return;
       }
       const dropP=Math.min(1,a.t/D.fall),sy=dropP<1?(GROUND_Y-210+dropP*dropP*210):GROUND_Y;
-      /* 繪製實體巨大印章 */
-      questSeal(g,a.x,sy,D.half,1);
+      sceneSeal(s,g,a.x,sy,D.half,1);
       if(dropP>=1&&!a.slammed){
         a.slammed=true;
-        s.fxDust(a.x,GROUND_Y+2,2.1,1);s.fxRing(a.x,GROUND_Y-10,0xff6b81,2.2);s.fxShake(210,.008);playCue("prop-stamp",0.72);playSfx("land",{hard:true});
+        s.fxDust(a.x,GROUND_Y+2,2.1,1);for(const d of [-1,1])s.fxDust(a.x+d*D.half,GROUND_Y+2,1.4,.7);s.fxRing(a.x,GROUND_Y-10,0xff6b81,2.2);s.fxShake(210,.008);playCue("prop-stamp",0.72);playSfx("land",{hard:true});
         s.fxBurst(a.x,GROUND_Y-8,{n:14,dir:-Math.PI/2,spread:2.5,speed:[80,320],grav:700,colors:[0xd9b14a,0x7d3a24,0xff6b81],blend:"NORMAL",ttl:[260,600],scale:1.2});
         if(!a.hit&&Math.abs(h.x-a.x)<D.half&&h.body.bottom>GROUND_Y-230){a.hit=true;ctx.hurt(D.dmg,a.x)}
       }

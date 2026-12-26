@@ -207,7 +207,7 @@ async function start(page, job = 'builder', gender = '男版', { tutorialDone = 
     if (battleScene) backToTitle();
     window.lastHero = battleScene?.hero;
     await showSelect();
-    S.tutorialDone = tutorialDone;
+    S.tutorialDone = tutorialDone; Intro.due = () => false; /* 開場三鏡頭另由 scene-v82 測 */
     pickJob(job); pickGender(gender); startGame();
     S.lit = ROOMS.map(r => r.id); save();
   }, [job, gender, tutorialDone]);

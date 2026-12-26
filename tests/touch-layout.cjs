@@ -28,7 +28,7 @@ async function open(t, {viewport = {width: 844, height: 390}, before} = {}) {
 }
 async function enterGame(p, {tutorial = false} = {}) {
   await p.evaluate(async tutorial => {
-    await showSelect(); pickJob('mechanic'); S.tutorialDone = !tutorial; FOES.off = !tutorial; startGame();
+    Intro.due = () => false; await showSelect(); pickJob('mechanic'); S.tutorialDone = !tutorial; FOES.off = !tutorial; startGame();
     await new Promise(r => { const t = setInterval(() => { if (battleScene?.hero?.body?.blocked.down) { clearInterval(t); r(); } }, 50); });
   }, tutorial);
 }
@@ -255,15 +255,15 @@ test('按住職技鍵後手指滑出鍵外不算放開（保持 pointer capture�
   assert.equal((await state()).magic, false);
 });
 
-test('教學練習借用狼時狼鍵才出現；舊版位置存檔重置（保留搖桿與透明度）、新版存檔照常', {timeout: 240000}, async t => {
+test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與透明度）、新版存檔照常', {timeout: 240000}, async t => {
   const {p} = await open(t);
   await enterGame(p, {tutorial: true});
   const wolf = () => p.evaluate(() => {
     const b = document.querySelector('.t-wolf');
     return [battleScene.practicing, getComputedStyle(b).display, b.getBoundingClientRect().width > 0, b.getAttribute('aria-disabled')];
   });
-  assert.deepEqual(await wolf(), [true, 'flex', true, 'false'], '練習戰鬥借用狼：狼鍵出現');
-  assert.deepEqual((await measure(p)).ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic', '狼'].sort());
+  assert.deepEqual(await wolf(), [true, 'none', false, 'true'], '第一堂課只教移動、跳、打、職技：沒解鎖的狼鍵不出現');
+  assert.deepEqual((await measure(p)).ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'].sort());
   await p.evaluate(() => { battleScene.tutorial = false; updateSkillUI(); });
   assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
   /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
@@ -305,7 +305,7 @@ const dragIn = async (p, sel, dx, dy) => {
   await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + dx / 2, c.y + dy / 2, {steps: 3}); await p.mouse.move(c.x + dx, c.y + dy, {steps: 3}); await p.mouse.up();
 };
 
-test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖與否、教學借用狼、改視窗尺寸都不跑位、不壓到其他鍵', {timeout: 240000}, async t => {
+test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖與否、練習中、改視窗尺寸都不跑位、不壓到其他鍵', {timeout: 240000}, async t => {
   const {p} = await open(t);
   await enterGame(p);
   await unlock(p, true);
@@ -352,11 +352,11 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   }
   await p.setViewportSize({width: 844, height: 390});
   await p.waitForTimeout(200);
-  /* 教學練習只借用狼：同一位置 */
-  await p.evaluate(() => { S.relicOverride = {wolf: null, bat: null, mist: null}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
+  /* 練習中解鎖了狼：同一位置 */
+  await p.evaluate(() => { S.relicOverride = {wolf: true, bat: null, mist: null}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
   assert.equal(await p.evaluate(() => battleScene.practicing), true);
   const c = await centerOf(p, '.t-wolf');
-  assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '教學借用狼 ' + JSON.stringify([target, c]));
+  assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '練習中的狼鍵 ' + JSON.stringify([target, c]));
   assert.deepEqual((await measure(p)).overlaps, []);
 });
 

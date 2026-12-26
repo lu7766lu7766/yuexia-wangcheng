@@ -26,6 +26,7 @@ async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
   await p.goto('http://localhost/');
   await p.evaluate(async ({mobile,job,mode}) => {
     await showSelect();
+    Intro.due = () => false; /* 開場三鏡頭另由 scene-v82 測 */
     pickJob(job);
     S.tutorialDone = !mobile;
     FOES.off = !mobile;
