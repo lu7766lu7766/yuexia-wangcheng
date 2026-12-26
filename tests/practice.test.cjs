@@ -22,6 +22,7 @@ test('練習途中各房可自由進入；沒有平靜模式，舊存檔開著�
     });
     await page.goto(origin);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('wangcheng-live')), null);
+    await page.evaluate(() => { Intro.due = () => false; }); /* 開場三鏡頭另由 scene-v82 測 */
     await page.locator('#btnNew').click();
     await page.locator('[onclick="startGame()"]').click();
     await page.waitForFunction(() => battleScene?.hero?.body.blocked.down);

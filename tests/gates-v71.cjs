@@ -104,7 +104,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
 test('v71 進出教師版時門牌與地圖立刻同步；換一局或讀檔不沿用上一局的通行', { timeout: 90000 }, async t => {
   const page = await open(t, sheet(row('112', [0, 1])));
   await play(page);
-  const door = () => page.evaluate(() => [battleScene.doorSprites.find(d => d.id === 'pro-03').label.text.includes('🔒'), document.querySelectorAll('#map .room.locked[onclick*="pro-"]').length]);
+  const door = () => page.evaluate(() => [battleScene.doorSprites.find(d => d.id === 'pro-03').state === 'locked', document.querySelectorAll('#map .room.locked[onclick*="pro-"]').length]);
   assert.deepEqual(await door(), [true, 3]);
   await page.evaluate(async () => { openTeacher(); Teacher.check = async () => ''; await teacherLogin({ preventDefault() {} }); });
   assert.deepEqual(await door(), [false, 0], '登入後'); await page.evaluate(() => teacherLeave()); assert.deepEqual(await door(), [true, 3], '離開後');

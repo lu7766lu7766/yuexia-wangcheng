@@ -2040,15 +2040,6 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 #scr-game.layout-edit #joyBase{opacity:calc(.85*var(--ctl-o,1)*var(--all-o,1))}
 @media(prefers-reduced-motion:reduce){.touch .skill{transition:none}}
 
-#skipPractice{
- position:absolute;left:50%;translate:-50% 0;z-index:8;margin:0;
- max-width:min(90vw,28rem);touch-action:manipulation;border-radius:999px
-}
-#skipPractice{
- top:calc(92px + env(safe-area-inset-top));bottom:auto;min-height:32px;padding:3px 14px;
- font-size:13px;background:rgba(16,20,52,.86);border:1px solid rgba(243,210,122,.5);color:var(--gold2)
-}
-body[data-input="keyboard"] #skipPractice{top:calc(72px + env(safe-area-inset-top))}
 #skipPractice[hidden],body.layout-editing #skipPractice,
 #courseMsg:empty,#bossMapStatus:empty{display:none}
 #courseMsg,#bossMapStatus{color:var(--gold2);text-align:center;margin:0}
@@ -2959,3 +2950,35 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 @media(min-height:600px) and (min-width:1000px){.gear-cards{--gear-list:min(352px,45dvh)}}
 @media(max-height:520px) and (orientation:landscape){.gear-cards{--gear-list:calc(100dvh - 238px)}
  #equip .gear-foot .gear-forge{min-height:32px;font-size:12.5px;padding:0 10px;margin:0 6px}}
+
+/* ===== v82 關卡與長廊場景：開場三鏡頭、第一堂課、場景裡的字 ===== */
+#introLayer{position:fixed;inset:0;z-index:2000;background:#05040c;overflow:hidden;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.intro-art,.intro-art img{position:absolute;inset:0;width:100%;height:100%}
+.intro-art img{object-fit:cover}
+.intro-s1{background:radial-gradient(circle at 72% 26%,#f4f0d8 0 3.2%,#cfd9ff66 4%,transparent 15%),radial-gradient(ellipse at 50% 115%,#1c2350,transparent 62%),linear-gradient(#060818,#131a40 60%,#0a0c20)}
+.intro-s2{background:radial-gradient(circle at 24% 62%,#ffe0a4aa 0 4%,#e8955455 12%,transparent 34%),linear-gradient(#141238,#4a2f55 56%,#8a5348 74%,#160f24)}
+.intro-s3{background:radial-gradient(ellipse 14% 40% at 50% 56%,#b9a2ffcc,#6d4fc455 55%,transparent 72%),radial-gradient(ellipse at 50% 120%,#3a2266,transparent 60%),linear-gradient(#08051a,#1a1038 65%,#06040f)}
+.intro-art{animation:introPush 7s ease-out both}
+.intro-s2{animation-name:introPan}
+@keyframes introPush{from{transform:scale(1)}to{transform:scale(1.09)}}
+@keyframes introPan{from{transform:scale(1.09) translateX(1.8%)}to{transform:scale(1.09) translateX(-1.8%)}}
+#introLayer::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 48%,#05040ce6 88%),radial-gradient(ellipse at 50% 45%,transparent 48%,#05040ccc 100%)}
+.intro-line{position:absolute;z-index:1;left:8%;right:8%;bottom:calc(14% + env(safe-area-inset-bottom));margin:0;text-align:center;text-wrap:balance;
+ font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-weight:700;font-size:clamp(21px,3.2vw,34px);line-height:1.6;letter-spacing:.06em;color:#fdf0c8;text-shadow:0 2px 3px #000,0 0 14px #000}
+.intro-next{position:absolute;z-index:1;left:0;right:0;bottom:calc(5% + env(safe-area-inset-bottom));text-align:center;font-size:14px;color:#cfd6ee;opacity:.75;text-shadow:0 1px 3px #000}
+.intro-skip{position:absolute;z-index:1;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-width:64px;min-height:44px;margin:0;padding:6px 16px;
+ color:#e8dcb6;font-size:16px;text-decoration:underline;text-underline-offset:4px;text-shadow:0 1px 3px #000}
+@media(prefers-reduced-motion:reduce){.intro-art{animation:none}}
+/* 第一堂課：說明寫在石碑上，提示列只留給輔助工具讀 */
+#scr-game.lesson .tutorial-msg{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:-1px!important;padding:0!important;overflow:hidden;clip-path:inset(50%);border:0!important;white-space:nowrap}
+#skipPractice{position:absolute;left:50%;translate:-50% 0;top:calc(48px + env(safe-area-inset-top));bottom:auto;z-index:8;margin:0;min-height:44px;min-width:96px;padding:6px 14px;
+ color:#f3d27a;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:4px;text-shadow:0 1px 3px #000,0 0 8px #000;touch-action:manipulation}
+/* 這兩顆是小字鈕，不套全站的石框按鈕樣式 */
+#introLayer .intro-skip,#scr-game #skipPractice{background:none!important;border:0!important;border-image:none!important;box-shadow:none!important}
+#introLayer .intro-skip::before,#introLayer .intro-skip::after,#skipPractice::before,#skipPractice::after{display:none!important}
+.hint-flash{animation:hintFlash .9s ease-in-out infinite}
+@keyframes hintFlash{50%{filter:brightness(1.7) drop-shadow(0 0 10px #ffe27a)}}
+@media(prefers-reduced-motion:reduce){.hint-flash{animation:none;filter:brightness(1.4) drop-shadow(0 0 10px #ffe27a)}}
+/* 戰鬥與關卡畫面的提示：拿掉黑框，用描邊字加一圈柔影 */
+#scr-game:not(.boss-mode) .tutorial-msg{background:radial-gradient(ellipse 60% 70% at 50% 50%,rgba(4,5,16,.72),rgba(4,5,16,.45) 60%,transparent 100%)!important;border:0!important;border-image:none!important;box-shadow:none!important;
+ font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;color:#fdf0c8;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 6px #000}

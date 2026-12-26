@@ -89,7 +89,7 @@ test('分班、首次開口、上限、援軍、跳過卡和本堂抽籤', async
   const result=await p.evaluate(() => {
     startGameWithoutScene();
     function startGameWithoutScene(){
-      enterExplore=()=>{};
+      enterExplore=()=>{};Intro.due=()=>false;
       $('cls').value='甲';$('seatMin').value=3;$('seatMax').value=4;startGame();
     }
     openLesson('pro-01');rollDice();
