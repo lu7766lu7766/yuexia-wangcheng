@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-async function game(t, mobile = false, job = 'mechanic') {
+async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
   const browser = await chromium.launch(process.env.PW_CHROME ?
     { executablePath: process.env.PW_CHROME } : { channel: 'chrome' });
   t.after(() => browser.close());
@@ -24,7 +24,7 @@ async function game(t, mobile = false, job = 'mechanic') {
     return route.fulfill({path: file});
   });
   await p.goto('http://localhost/');
-  await p.evaluate(async ({mobile,job}) => {
+  await p.evaluate(async ({mobile,job,mode}) => {
     await showSelect();
     pickJob(job);
     S.tutorialDone = !mobile;
@@ -40,6 +40,21 @@ async function game(t, mobile = false, job = 'mechanic') {
       }
       phaserGame.events.on('postrender', ready);
     });
+    /* 變身圖改成解鎖（或第一次變身）時才抓：這些案例中途才開放變身，先把三種形態載好 */
+    await Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k)));
+    if (mode === 'battle') { /* Boss 圖只在戰鬥場面載入，長廊裡的信使本來就不出場 */
+      const before = battleScene.hero;
+      phaserGame.loop.wake(); startBattle();
+      await new Promise(resolve => {
+        function ready() {
+          if (battleScene?.hero === before || battleScene?.mode !== 'battle' || !battleScene.hero?.body.blocked.down) return;
+          phaserGame.events.off('postrender', ready); resolve();
+        }
+        phaserGame.events.on('postrender', ready);
+      });
+      await Promise.all(Object.keys(FORM_ASSETS).map(k => battleScene.loadFormArt(k)));
+      phaserGame.loop.sleep();
+    }
 
     // 真實輸入進入 Phaser 的事件佇列，之後由測試控制每次渲染間隔，直到觀察到指定狀態。
     const s = battleScene, h = s.hero, b = h.body;
@@ -66,7 +81,7 @@ async function game(t, mobile = false, job = 'mechanic') {
       frame(dt);
     };
     window.driver = {s, h, b, frame, until, place, tap};
-  }, {mobile,job});
+  }, {mobile,job,mode});
   return p;
 }
 
@@ -1153,7 +1168,7 @@ test('飛行怪的地裂震起由物理步進計時，hitstop 後回到原高度
 });
 
 test('地裂命中 Boss 懸停高低兩端各一次，懸停持續且不擊退', {timeout:90000}, async t=>{
-  const p=await game(t,false,'builder');
+  const p=await game(t,false,'builder','battle');
   const result=await p.evaluate(()=>{
     const {s,place,frame}=driver;
     const boss=s.boss,body=boss.body;

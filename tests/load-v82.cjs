@@ -1,0 +1,213 @@
+/* v82 載入瘦身：真實 service worker 下首次到長廊 ≤6MB、延後的圖用到時都在、閒置只預抓一關、下載全部後可離線、清單完整 */
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+const http = require('node:http');
+const zlib = require('node:zlib');
+const { execFileSync } = require('node:child_process');
+const { test } = require('node:test');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+console.log('受測目錄', ROOT);
+const LIMIT = 6e6;
+const MIME = { '.svg': 'image/svg+xml', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+
+/* 照 GitHub Pages 的樣子送：文字檔壓縮、快取 10 分鐘、帶 ETag。log 記實際送出的位元組 */
+async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing = () => false } = {}) {
+  const log = [];
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), file = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname.slice(1)), full = path.join(root(), file);
+    if (missing(file) || !fs.existsSync(full) || !fs.statSync(full).isFile()) { res.writeHead(404); res.end(); return; }
+    let body = transform(file, fs.readFileSync(full));
+    const head = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600', ETag: '"' + require('node:crypto').createHash('sha1').update(body).digest('hex') + '"' };
+    if (req.headers['if-none-match'] === head.ETag) { log.push([file, 0]); res.writeHead(304, head); res.end(); return; }
+    if (/\.(js|css|html|webmanifest)$/.test(file)) { body = zlib.gzipSync(body); head['Content-Encoding'] = 'gzip'; }
+    head['Content-Length'] = body.length; log.push([file, body.length]); res.writeHead(200, head); res.end(body);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return { base: 'http://127.0.0.1:' + server.address().port + '/', log, bytes: () => log.reduce((n, e) => n + e[1], 0), asked: from => log.slice(from).map(e => e[0]) };
+}
+async function open(t, base, { w = 844, h = 390 } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yx-load-'));
+  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chrome', viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+  t.after(async () => { await ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const page = ctx.pages()[0], errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+  t.after(() => assert.deepEqual(errors, []));
+  await page.goto(base); await page.waitForFunction(() => preloadState.done);
+  return page;
+}
+const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down && !enteringExplore, mode, { timeout: 60000 });
+const controlled = page => page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 60000 });
+async function start(page, job = 'builder', gender = '女版', sealed = null) {
+  await page.tap('#btnNew'); await page.waitForSelector('#scr-select:not(.hidden)');
+  await page.evaluate(([j, g, sealed]) => { pickJob(j); pickGender(g); if (sealed) S.relicOverride[sealed] = false; startGame(); }, [job, gender, sealed]);
+  await ready(page);
+}
+const cached = page => page.evaluate(async () => {
+  const out = [];
+  for (const key of await caches.keys()) for (const req of await (await caches.open(key)).keys()) out.push(new URL(req.url).pathname.slice(1));
+  return out;
+});
+const lists = (sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) => Object.fromEntries(['PRECACHE', 'OFFLINE_ASSETS'].map(name =>
+  [name, [...sw.match(new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\n\\];'))[1].matchAll(/"([^"]+)"/g)].map(m => m[1].split('?')[0])]));
+
+test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單，遊戲會用到的圖音都列了', { timeout: 60000 }, async t => {
+  const { PRECACHE, OFFLINE_ASSETS } = lists(), all = [...PRECACHE, ...OFFLINE_ASSETS];
+  assert.deepEqual(all.filter(f => !fs.existsSync(path.join(ROOT, f))), []);
+  assert.deepEqual(all.filter((f, i) => all.indexOf(f) !== i), []);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const linked = [...html.matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|png|webp|svg|webmanifest))(?:\?v=\d+)?"/g)].map(m => m[1]);
+  assert.ok(linked.length > 10);
+  assert.deepEqual(linked.filter(f => !PRECACHE.includes(f)), []);
+  const srv = await serve(t), page = await open(t, srv.base);
+  const used = await page.evaluate(() => {
+    const out = [...CRITICAL_ASSETS, ...Object.values(FORM_ASSETS), ...Object.values(CHARGE_ASSETS), ...Object.values(GUARD_ASSETS), ...Object.values(HAMMER_ASSETS).map(h => h.file)];
+    for (const g of GEAR) { out.push(gearIcon(g)); if (g.slot === 'weapon') for (const s of ['hero-' + g.job + '-m', 'hero-' + g.job + '-f']) out.push(weaponFile(g.id, s)); }
+    for (const a of Object.values(FOE_ART)) { out.push(FOE_DIR + a.file); if (a.s) out.push(FOE_DIR + a.s.file); }
+    for (const id of [...Object.keys(QUEST_ROOMS), 'rest']) out.push(...Object.values(questTexMap(id)));
+    /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
+    out.push(...(JSON.stringify(QUEST_ROOMS).match(/assets\/[\w\/.-]+\.(?:svg|webp|png)/g) || []));
+    out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
+    for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
+    for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
+    for (const n of Object.keys(MUSIC_TRACKS)) out.push(musicPath(n));
+    return [...new Set(out)];
+  });
+  assert.deepEqual(used.filter(f => !all.includes(f)), []);
+});
+
+for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['appraiser', '男版']]) {
+  test(`v82 首次載入到可操作長廊 ≤6MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
+    const srv = await serve(t), page = await open(t, srv.base);
+    await start(page, job, gender); await controlled(page);
+    const bytes = srv.bytes();
+    console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
+    assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
+    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f)), [], '用不到的先不抓');
+    assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
+    /* 第一次開就用過的東西要進得了快取 */
+    await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && 'assets/hd65/' + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });
+    await page.context().setOffline(true);
+    await page.reload(); await page.waitForFunction(() => preloadState.done); await ready(page);
+    assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
+  });
+}
+
+test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖用到時都在', { timeout: 240000 }, async t => {
+  const srv = await serve(t), page = await open(t, srv.base);
+  await start(page, 'builder', '女版', 'bat'); await controlled(page);
+  const texturesOf = id => page.evaluate(id => [...Object.values(questTexMap(id)), FOE_DIR + FOE_ART[questRoomData(id).boss.pose].file], id);
+  const first = await texturesOf('pro-01'), others = (await Promise.all(['pro-02', 'pro-03', 'pro-04', 'pro-05'].map(texturesOf))).flat().filter(f => !first.includes(f));
+  await page.waitForTimeout(3000);
+  assert.deepEqual(srv.asked(0).filter(f => first.includes(f)), [], '練習中不預抓');
+  const mark = srv.log.length;
+  await page.evaluate(() => battleScene.finishPractice(true));
+  await page.waitForFunction(() => Music.playing === 'explore', null, { timeout: 30000 });
+  await page.waitForTimeout(3000);
+  const got = srv.asked(mark);
+  assert.deepEqual(first.filter(f => !got.includes(f)), []);
+  assert.deepEqual(got.filter(f => others.includes(f)), [], '其他關不抓');
+  /* 裝備小圖閒置時一次收好：裝備頁、結算、掉寶離線也不缺圖 */
+  const icons = await page.evaluate(() => GEAR.map(gearIcon)), have = new Set(await cached(page));
+  assert.deepEqual(icons.filter(f => !have.has(f)), []);
+
+  /* 換裝：沒穿過的武器現抓，抓到之前不會變空手 */
+  const lazy = await page.evaluate(async () => {
+    S.loot.own.push('w-builder-5'); showMain(); renderEquip();
+    const key = weaponTexture('w-builder-5', battleScene.cfg.sheet), had = battleScene.textures.exists(key);
+    await pickGear('w-builder-5'); const now = [battleScene.textures.exists(key), wornId('weapon'), battleScene.weaponKey];
+    enterExplore(false); return { had, now, key };
+  });
+  assert.equal(lazy.had, false); assert.deepEqual(lazy.now, [true, 'w-builder-5', lazy.key]);
+  await ready(page);
+  /* 掉寶：圖示現抓 */
+  assert.equal(await page.evaluate(async () => {
+    const g = gearById('a-crown'); battleScene.spawnDrop({ g, scraps: 0 }, battleScene.hero.x + 200, 300);
+    const d = battleScene.drops.at(-1);
+    for (let i = 0; i < 100 && d.img.texture.key !== 'i-a-crown'; i++) await new Promise(r => setTimeout(r, 100));
+    return d.img.texture.key;
+  }), 'i-a-crown');
+  /* 變身：老師收回中的形態沒先載；補發後按下去，抓完就變 */
+  const form = await page.evaluate(async () => {
+    const had = !!battleScene.formAnims.bat; S.relicOverride.bat = true; battleScene.mana = 100; battleScene.transform('蝙蝠');
+    for (let i = 0; i < 100 && battleScene.form !== '蝙蝠'; i++) await new Promise(r => setTimeout(r, 100));
+    return [had, battleScene.form, battleScene.formAnims.bat];
+  });
+  assert.equal(form[0], false); assert.equal(form[1], '蝙蝠'); assert.match(form[2], /23$/);
+  /* 進關與最終 Boss：圖都在 */
+  await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest'); await page.waitForTimeout(900);
+  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), Object.keys(questTexMap('pro-02')).filter(k => !battleScene.textures.exists(k)), battleScene.boss.texture.key]), ['', [], 'foe-imp']);
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
+  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), BOSS_ART.names.filter(n => !battleScene.textures.exists('boss-' + n + '-v50')),
+    ['boss-shield-rune', 'boss-seal-altar', 'boss-seal-gem', 'boss-ledge-stone'].filter(k => !battleScene.textures.exists(k))]), ['', [], []]);
+});
+
+test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完成後離線哪裡都進得去', { timeout: 300000 }, async t => {
+  let broken = true;
+  const srv = await serve(t, { missing: f => broken && f === 'assets/hd50/boss-messenger-idle.webp' }), page = await open(t, srv.base);
+  await start(page); await controlled(page);
+  await page.evaluate(() => openSettings());
+  const status = () => page.textContent('#downloadProgress');
+  await page.click('#downloadOffline');
+  await page.waitForFunction(() => /下載中 \d+／\d+/.test($('downloadProgress').textContent), null, { timeout: 30000 });
+  await page.waitForFunction(() => !$('downloadOffline').disabled, null, { timeout: 120000 });
+  assert.match(await status(), /可再按一次/);
+  broken = false;
+  const mark = srv.log.length;
+  await page.click('#downloadOffline');
+  await page.waitForFunction(() => /下載完成/.test($('downloadProgress').textContent), null, { timeout: 120000 });
+  assert.deepEqual(srv.asked(mark), ['assets/hd50/boss-messenger-idle.webp'], '只補缺的那一個');
+  const have = new Set(await cached(page)), { PRECACHE, OFFLINE_ASSETS } = lists();
+  assert.deepEqual([...PRECACHE, ...OFFLINE_ASSETS].filter(f => !have.has(f)), []);
+  await page.context().setOffline(true);
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await ready(page);
+  for (const id of ['pro-01', 'pro-05']) {
+    await page.evaluate(id => startQuest(id), id); await ready(page, 'quest'); await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
+  }
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
+  assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
+});
+
+test('v82 從線上的 v81 更新：裝到一半缺檔時舊版照常；成功後原本離線有的圖音還在', { timeout: 300000 }, async t => {
+  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'yuexia-v81-'));
+  t.after(() => fs.rmSync(old, { recursive: true, force: true }));
+  execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', '05300a2'], { cwd: ROOT, maxBuffer: 1 << 28 }) });
+  let from = old, broken = false;
+  /* 版號由主控合併時改；這裡先改成下一版來模擬部署 */
+  const bump = (f, b) => from === ROOT && /\.(js|html|webmanifest)$/.test(f) && !f.includes('phaser')
+    ? Buffer.from(b.toString().replace(/\?v=81/g, '?v=82').replace('const GAME_VERSION="81"', 'const GAME_VERSION="82"').replace('CACHE_PREFIX + "81"', 'CACHE_PREFIX + "82"')) : b;
+  const srv = await serve(t, { root: () => from, transform: bump, missing: f => broken && f === 'pass.js' }), page = await open(t, srv.base);
+  await controlled(page);
+  assert.equal(await page.evaluate(() => GAME_VERSION), '81');
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });
+  await ready(page);
+  await page.evaluate(() => { S.lit.push('pro-01', 'pro-02'); S.hero.lv = 4; save(); flushAuto(); backToTitle(); });
+  const update = () => page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const done = new Promise(resolve => {
+      const watch = w => w.addEventListener('statechange', () => { if (['activated', 'redundant'].includes(w.state)) resolve(w.state); });
+      if (reg.installing || reg.waiting) watch(reg.installing || reg.waiting); else reg.addEventListener('updatefound', () => watch(reg.installing), { once: true });
+    });
+    await reg.update(); return done;
+  });
+  from = ROOT; broken = true;
+  assert.equal(await update(), 'redundant');
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v81-core']);
+  await page.context().setOffline(true); await page.reload(); await page.waitForFunction(() => preloadState.done);
+  assert.equal(await page.evaluate(() => GAME_VERSION), '81');
+  await page.context().setOffline(false); broken = false;
+  let state = await update(); if (state === 'redundant') state = await update();
+  assert.equal(state, 'activated');
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v82-core']);
+  const have = new Set(await cached(page));
+  for (const f of ['assets/bgm77/boss.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
+  await page.context().setOffline(true);
+  await page.reload(); await page.waitForFunction(() => preloadState.done);
+  if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
+  await ready(page);
+  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.join()]), ['82', 'mechanic', 4, ['pro-01', 'pro-02'], '']);
+});

@@ -27,6 +27,8 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，所以先把本職武器載好 */
+  await page.evaluate(() => Promise.all(GEAR.filter(g => g.slot === 'weapon' && g.job === S.job).map(g => battleScene.prepareWeapon(g.id))));
   await page.evaluate(() => {
     const s = battleScene;
     phaserGame.loop.sleep();
@@ -376,7 +378,7 @@ for (const [name, mode] of [['從工具頁回遊戲', 'tools'], ['回主選單�
     });
     if (mode === 'battle') {
       await page.evaluate(() => { window.lastHero = battleScene.hero; startBattle(''); });
-      await page.waitForFunction(() => battleScene.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
+      await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
     }
     if (mode === 'tools') await page.evaluate(() => showMap());
     else await page.evaluate(async () => { backToTitle(); await showSelect(); });

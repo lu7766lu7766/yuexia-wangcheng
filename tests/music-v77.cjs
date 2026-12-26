@@ -11,6 +11,7 @@ async function open(t, { noMusic = false, init } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'block' }), errors = [];
+  page.songs = []; page.on('request', r => { if (r.url().endsWith('.mp3') && r.url().includes('/bgm')) page.songs.push(new URL(r.url()).pathname); });
   page.on('pageerror', e => errors.push(e.message)); t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -22,6 +23,8 @@ async function open(t, { noMusic = false, init } = {}) {
   await page.goto('http://localhost');
   return page;
 }
+/* 玩過的人（配樂已放行）：標題畫面一碰就出聲 */
+const returning = () => localStorage.setItem('wangcheng-bgm', '1');
 const playing = (page, name) => page.waitForFunction(n => Music.playing === n, name, { timeout: 15000 });
 const enter = (page, mode = 'explore') => page.evaluate(async mode => {
   await showSelect(); S.tutorialDone = true; FOES.off = false; S.quest = { 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } };
@@ -43,7 +46,9 @@ test('v77 七首配樂都在、進離線快取；檔案頭尾留有重疊，循�
 test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題時變小聲又變悶，選單打開時退後', { timeout: 120000 }, async t => {
   const page = await open(t);
   await page.waitForTimeout(500); assert.equal(await page.evaluate(() => Music.playing), null, '還沒碰畫面之前不下載也不出聲');
-  await page.mouse.click(5, 5); await playing(page, 'title');
+  /* v82：第一次開遊戲不抓配樂（一首約 1 MB，會拖慢進長廊），進了長廊停下來才放行 */
+  await page.mouse.click(5, 5); await page.waitForTimeout(1500);
+  assert.deepEqual([await page.evaluate(() => Music.playing), page.songs], [null, []], '第一次開遊戲：進長廊前不下載配樂');
   await enter(page); await ready(page, 'explore'); await playing(page, 'explore');
   const buf = await page.evaluate(() => { const v = Music.voice, s = v.src; return { loop: s.loop, a: s.loopStart, b: s.loopEnd, d: s.buffer.duration, rate: s.buffer.sampleRate }; });
   assert.ok(buf.loop && buf.b < buf.d - .1 && Math.abs(buf.b - buf.a - TRACKS.explore.loop) < 1e-3 && buf.rate === 32000, JSON.stringify(buf));
@@ -62,10 +67,11 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   await page.evaluate(() => { QuestUi.close(); battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await playing(page, 'battle');
   await page.evaluate(() => { battleScene.quest.phase = 'fight'; battleScene.quest.won(); }); await playing(page, 'win');
   await page.waitForFunction(() => Music.playing === 'search', null, { timeout: 15000 });
+  await page.evaluate(() => backToTitle()); await playing(page, 'title'); /* 放行過之後，標題曲照常 */
 });
 
 test('v77 音樂與音效可以分開調，記得住；靜音一次管兩種；音樂檔載不到也照常玩', { timeout: 120000 }, async t => {
-  const [page, none] = await Promise.all([open(t), open(t, { noMusic: true })]);
+  const [page, none] = await Promise.all([open(t, { init: returning }), open(t, { noMusic: true })]);
   await page.mouse.click(5, 5); await playing(page, 'title');
   const r = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)), set = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event('input')); };

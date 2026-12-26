@@ -22,7 +22,7 @@ function renderJobPanel(){
  $("jobNow").innerHTML=`現在是 <b>${JOBS[S.job].name}・Lv ${heroLv()}</b>　點亮 ${S.lit.length}/5 房　月光碎片 ${S.moonShards||0} 枚<br>等級、變身、衣裝、靴子、光靈、光環換了職業都帶得走${shared.length?"（"+shared.map(g=>g.name).join("、")+"）":""}，只有武器不同。`;
  $("jobCards").innerHTML=kits.map(k=>{const j=JOBS[k.job],r=GEAR_RARE[k.best.rare],now=k.job===S.job;
   return `<button type="button" class="job-card${k.job===jobPick?" pick":""}" data-job="${k.job}" aria-pressed="${k.job===jobPick}" onclick="pickSwap('${k.job}')">
-   <span class="job-top"><img src="assets/hd14/portrait-${k.job}-${jobGender==="男版"?"m":"f"}.webp${assetVersion}" alt=""><span><b>${j.name}</b>${now?`<i class="job-tag">目前</i>`:""}${top===k.job?`<i class="job-tag best">武器最好</i>`:""}<small>${j.role}</small></span></span>
+   <span class="job-top"><img src="assets/hd14/portrait-${k.job}-${jobGender==="男版"?"m":"f"}.webp" alt=""><span><b>${j.name}</b>${now?`<i class="job-tag">目前</i>`:""}${top===k.job?`<i class="job-tag best">武器最好</i>`:""}<small>${j.role}</small></span></span>
    <span class="job-best r${k.use.rare}">拿「${k.use.name}」<small>武器 ${k.own.length}/${k.all.length}・最好的是${r.name}</small></span>
    <span class="job-arms">${k.own.map(g=>`<img class="r${g.rare}" src="${gearIcon(g)}" alt="${g.name}" title="${g.name}">`).join("")}</span>
    <span class="job-stats">${k.stats.filter(([n])=>show.includes(n)).map(([n,v])=>`<span>${n}<b>${v}</b></span>`).join("")}</span></button>`}).join("");

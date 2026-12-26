@@ -3162,3 +3162,24 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
  #bossUi #bfHintOut{margin:0;line-height:1.14}
  #bossUi .bf-foot{margin-top:1px}
 }
+
+/* ===== 旅誌密語與存檔提示 ===== */
+.pass-panel{margin:8px 0;padding:8px 12px;border:1px solid #b9965373;border-radius:8px;background:#101629;color:#f4e5c8;font:500 15px/1.4 system-ui,sans-serif;text-align:left}
+.pass-panel h3,.pass-panel p{margin:0 0 6px}
+.pass-panel p:empty{display:none}
+.pass-panel button,.pass-panel input{width:auto;min-height:44px;margin:0;font-size:15px}
+.pass-panel button{padding:6px 16px}
+.pass-entry,.pass-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pass-panel .pass-entry input{flex:1;min-width:120px;padding:4px 10px;border:1px solid #b99653;border-radius:6px;background:#080e20!important;color:#fff5de;font:16px ui-monospace,monospace;text-transform:uppercase} /* 密語要看得清楚：蓋掉全站輸入框的石紋 */
+#passPreview,#passExport,#passReveal,#passStatus:not(:empty){margin-top:8px}
+#passExport{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+#passCode{width:21ch;margin:0 0 8px;padding:8px 10px;border-radius:5px;background:#080e20;color:#fff5de;line-height:1.65;font-family:ui-monospace,monospace;font-size:19px;letter-spacing:.04em;user-select:all;-webkit-user-select:all;overflow-wrap:break-word;box-sizing:content-box}
+#passQr{display:block;width:180px;height:auto;background:#fff;image-rendering:pixelated}
+#passExport,#passQr{scroll-margin-bottom:70px}
+#passExport[hidden],#passQr[hidden],.pass-panel [hidden],#journalSaved[hidden],#resumeLocation[hidden]{display:none}
+#journalSaved{position:fixed;z-index:25;top:calc(96px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));padding:4px 8px;border:1px solid #e9c57788;background:#15192dec;border-radius:6px;color:#ffe7ae;font:600 14px system-ui,sans-serif;pointer-events:none}
+#resumeLocation{color:#f3dfae;font:500 14px system-ui,sans-serif;text-align:center}
+#downloadProgress:not(:empty){display:block;margin-top:6px;font-size:14px}
+/* 武器還在抓的提示：浮在裝備清單上，不推動版面 */
+#equip .gear-main{position:relative}
+#equip #gearStatus:not([hidden]){position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:90%;margin:0;padding:8px 14px;border:1px solid #e9c57788;border-radius:6px;background:#15192df2;color:#ffe7ae;font:600 14px system-ui,sans-serif;text-align:center}

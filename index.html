@@ -58,7 +58,8 @@ if ("serviceWorker" in navigator) {
  <nav class="title-main" aria-label="主選單">
   <button type="button" id="btnNew" class="primary" onclick="newAdventure()"><b>踏入雲城</b><small>開始新遊戲</small></button>
   <button type="button" id="btnLoad" onclick="openSlots('load')"><b>翻開旅誌</b><small id="loadNote">讀取紀錄</small></button>
-  <button type="button" id="btnContinue" class="title-back" onclick="continueGame()" hidden></button>
+  <button type="button" id="btnContinue" class="title-back" onclick="continueGame()" aria-describedby="resumeLocation" hidden></button>
+  <small id="resumeLocation" hidden></small>
  </nav>
  <button type="button" id="btnTeacher" class="key-ico" onclick="openTeacher()" title="教師版" aria-label="教師版"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.5 5.5a4.5 4.5 0 0 1 4.3 3.2H19v2.6h-1.6V14h-2.6v-2.7h-4a4.5 4.5 0 1 1-4.3-5.8zm0 2.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg></button>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
@@ -330,10 +331,33 @@ if ("serviceWorker" in navigator) {
  <div class="help-card menu-card slot-card">
   <h2><span class="dia" aria-hidden="true"></span> <span id="slotTitle">存檔</span></h2>
   <p id="slotStatus" role="status" aria-live="polite"></p>
+  <section class="pass-panel" aria-labelledby="passHeading">
+   <h3 id="passHeading">旅誌密語</h3>
+   <form class="pass-entry" onsubmit="previewPass();return false">
+    <label for="passInput">輸入密語</label>
+    <input id="passInput" maxlength="120" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="passPending=null;document.getElementById('passPreview').hidden=true">
+    <button type="submit">預覽</button>
+   </form>
+   <p id="passStatus" role="status"></p>
+   <div id="passPreview" hidden>
+    <p id="passSummary"></p><p id="passClass"></p>
+    <button type="button" id="passConfirm" class="primary" onclick="importPass()">用密語恢復</button>
+   </div>
+   <button type="button" id="passReveal" onclick="showPass()" hidden>顯示我的密語</button>
+   <div id="passExport" hidden>
+    <div>
+     <p id="passCode" tabindex="0" aria-label="我的密語"></p><p id="passLimit"></p>
+     <div class="pass-actions"><button type="button" onclick="copyPass()">複製</button><button type="button" onclick="showPassQr()">顯示／收起 QR 碼</button></div>
+    </div>
+    <canvas id="passQr" hidden role="img" aria-label="用手機相機掃描，開啟旅誌密語預覽"></canvas>
+   </div>
+  </section>
   <div id="slotList" class="slot-list"></div>
   <button type="button" id="slotClose" class="primary" onclick="closeSlots()">關閉</button>
  </div>
 </div>
+
+<div id="journalSaved" hidden role="status">已記入旅誌</div>
 
 <!-- v40 設定：電腦按鍵設定＋手機觸控鍵位置（主選單右上角、遊戲中的「選單」都能開） -->
 <div id="settingsPanel" class="hidden help-panel settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -362,6 +386,10 @@ if ("serviceWorker" in navigator) {
    <p class="set-line"><label for="setAlpha">整體透明度<small>（按鍵平時半透明，按下變清楚；這裡再整體調淡）</small></label>
     <input id="setAlpha" type="range" min="35" max="100" step="5" value="100"> <output id="setAlphaVal">100%</output></p>
   </details>
+  <div class="set-sec">
+   <button type="button" id="downloadOffline">下載全部，離線也能玩</button>
+   <output id="downloadProgress" role="status"></output>
+  </div>
   </div>
   <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
  </div>
@@ -471,6 +499,8 @@ if ("serviceWorker" in navigator) {
 <script src="level.js?v=81"></script>
 <script src="teacher.js?v=81"></script>
 <script src="slots.js?v=81"></script>
+<script src="qr.js?v=81"></script>
+<script src="pass.js?v=81"></script>
 <script src="gates.js?v=81"></script>
 <script src="quest-rooms.js?v=81"></script>
 <script src="quest-foes.js?v=81"></script>

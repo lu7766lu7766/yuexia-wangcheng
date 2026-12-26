@@ -55,7 +55,7 @@ function startQuest(id){
   if(!canStartQuest(id)){roomFailed(id);return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   activeQuestId=id;questState(id);
-  Gates.enter(id);save();resetBattleInput();
+  Gates.enter(id);journalLocation(id);save(true);resetBattleInput();
   battleActive=true;bossArenaOn=false;currentRoom=null;
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
@@ -63,7 +63,7 @@ function startQuest(id){
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveQuest(extra={}){
-  activeQuestId=null;QuestUi.close();resetBattleInput();
+  activeQuestId=null;journalLocation("hall");save(true);QuestUi.close();resetBattleInput();
   phaserGame.scene.start("Explore",{...sceneData("explore"),...extra});
 }
 
@@ -796,7 +796,7 @@ class QuestRoom{
     const q=this.q,t=this.data.talk;
     if(p.id==="exit"){leaveQuest();return}
     if(p.id==="keeper"){
-      if(!q.talk)QuestUi.say("keeper",t.hello,()=>{q.talk=true;save();this.mark.setVisible(false);this.tip()},this.data);
+      if(!q.talk)QuestUi.say("keeper",t.hello,()=>{q.talk=true;save(true);this.mark.setVisible(false);this.tip()},this.data);
       else QuestUi.say("keeper",questLeft(this.data)?t.left(questLeft(this.data)):t.done,null,this.data);
       return;
     }
@@ -808,7 +808,7 @@ class QuestRoom{
     if(!p||this.phase!=="explore"||this.locked)return;
     this.busy=true;p.im.setData("on",false);
     this.play(p);
-    if(first){q.found.push(id);const note=(r.cluePrefix||r.name+"・")+p.note;if(!S.clues.includes(note))S.clues.push(note);save();renderClues()}
+    if(first){q.found.push(id);const note=(r.cluePrefix||r.name+"・")+p.note;if(!S.clues.includes(note))S.clues.push(note);save(true);renderClues()}
     s.floatText(p.x,p.base<GROUND_Y?p.base+54:p.base-p.h-44,first?"線索 "+q.found.length+" / "+r.props.length:p.name,"#ffe694",24,false,"rgba(10,12,28,.88)");
     this.later(p.lookDelay||750,()=>{
       this.busy=false;this.settle(p);
@@ -990,6 +990,7 @@ class QuestRoom{
   ask(){
     const r=this.data,pages=questPages(r);
     if(this.page>=pages.length)this.page=0;
+    this.page=Math.max(this.page,Math.min(this.q.answered||0,pages.length-1));
     const qdef=pages[this.page],qt=QUEST_QUIZ[qdef.type||"sort"];
     this.deal=qt.deal(qdef,this.fails,this.last);
     this.last=Array.isArray(this.deal)?this.deal.map(i=>i.id):[this.deal.id];
@@ -1018,6 +1019,10 @@ class QuestRoom{
     if(!res.ok)log.miss=Math.min(99,log.miss+1);
     save();
     if(res.ok){
+      const q=this.q;
+      if(this.page+1<questPages(r).length)q.answered=this.page+1;
+      else q.pass=true;
+      save(true);
       if(res.resultBody){
         playCue("quiz-ok");
         QuestUi.card(res.resultTitle||"完全正確！",res.resultBody,[[this.page+1<questPages(r).length?"下一題":"繼續",()=>this.advancePage()]]);
@@ -1033,7 +1038,7 @@ class QuestRoom{
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
-    q.pass=true;this.pageFails=[];this.pageLast=[];save();QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
+    q.pass=true;delete q.answered;this.pageFails=[];this.pageLast=[];save(true);QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
     const gc=r.scene?.braziers?.glowColors||[0xffb24a,0x7fc4ff];
     (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);
@@ -1174,7 +1179,7 @@ class QuestRoom{
     const s=this.s,r=this.data,b=this.boss,x=b.x,lv0=heroLv();
     this.phase="won";s.levelQuiet=true;this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);
     b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
-    S.quest[r.id]={...this.q,pass:false,lose:0};
+    S.quest[r.id]={...this.q,pass:false,lose:0};delete S.quest[r.id].answered;journalLocation("hall");
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
     let drop=null;
@@ -1182,7 +1187,7 @@ class QuestRoom{
       if(g){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     if(first)list.push("生命上限 +"+ROOM_HP);
     S.jobPass=true;list.push("到歇腳間可以轉職一次");
-    s.levelQuiet=false;save();flushAuto();refreshChar();updateSkillUI();
+    s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
     this.setPose(this.art?.hurt);
     s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
@@ -1211,7 +1216,7 @@ class QuestRoom{
   }
   onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.boss.body.enable=false}
   lost(){
-    const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save();this.phase="lost";this.unlock();this.perch();
+    const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
       [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]);
   }
