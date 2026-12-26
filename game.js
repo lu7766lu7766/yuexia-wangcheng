@@ -375,7 +375,7 @@ function sfxCues(kind,opts={}){
       if(opts.guard)return [["guard"]];
       if(opts.crash)return [["crash"]];
       if(!src)return [["light",.8]];
-      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,[.88,.94,1][stage]||1,[1.05,1,.9][stage]||1]];
+      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,([.88,.94,1][stage]||1)*(src==="wrench"?.7:1),[1.05,1,.9][stage]||1]];
       if(opts.crit)cues.push(["crit",.75]);
       if(opts.killed)cues.push(["kill",.8]);
       return cues;
@@ -391,8 +391,11 @@ function sfxCues(kind,opts={}){
     case "heal":return [["heart-heal"]];
     case "transform":return opts.revert?[["revert",.7]]:[[{狼:"wolf",蝙蝠:"bat",霧:"mist"}[form]||"mist",.85]];
   }
-  return SFX_FILES[kind]?[[kind,1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名，音量已經做進檔案 */
+  return SFX_FILES[kind]?[[kind,SFX_MIX[kind]||1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名 */
 }
+/* 實戰混音後的微調：預兆要最先聽到，怒吼不炸耳 */
+const SFX_MIX={"foe-warn":1.7,"foe-roar":.7,"shield-break":1.25,"prop-spark":1.35};
+const WARN_CLEAR={ms:320,gain:.5,kinds:["attack","hit","land","dash"]}; /* 預兆響起的瞬間，自己的動作聲退一步 */
 /* 新聲音缺檔時，用最接近的合成音頂替 */
 const SFX_BACKUP={"foe-roar":"hurt","foe-warn":"door","foe-paper":"dash","foe-ink":"dash","foe-spell":"dash","foe-blade":"dash","prop-stamp":"land","prop-bell":"reveal","prop-spark":"heal",
   "door-locked":"land","gear-equip":"land","shield-break":"starfall","boss-heavy":"starfall","hero-down":"hurt","hero-revive":"heal","quiz-wrong":"land","ui-click":"land","npc-talk":"land"};
@@ -685,7 +688,7 @@ const AudioSfx=(()=>{
   for(let i=0;i<4;i++)next();
  }
  // 每次換一個版本、音高微幅變動，連打才不會像同一聲一直重播。
- function playBank(ctx,cues){
+ function playBank(ctx,cues,mix=1){
   let played=null;
   for(const [name,gain=1,rate=1] of cues){
    const all=(bank.get(name)||[]).filter(Boolean);
@@ -693,7 +696,7 @@ const AudioSfx=(()=>{
    let i=Math.floor(Math.random()*all.length);
    if(all.length>1&&i===lastVariant[name])i=(i+1)%all.length;
    lastVariant[name]=i;
-   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*(.92+Math.random()*.16),rate*(.96+Math.random()*.08));played??=voice||true;
+   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(.96+Math.random()*.08));played??=voice||true;
   }
   return played;
  }
@@ -724,7 +727,7 @@ const AudioSfx=(()=>{
   }
   lastPlayedAt[kind]=now;
   syncMasterGain(false);
-  const voice=playBank(ctx,sfxCues(kind,opts));
+  const voice=playBank(ctx,sfxCues(kind,opts),WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
   chainSpell(kind,opts,voice);
   if(!voice&&kind!=="cast")synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
   return true;

@@ -2,7 +2,7 @@
    主題是「敲門」：雲城問一句，遠方答一句；斷線之後，長廊裡只剩問句。
    每首檔案都是「前奏一小段＋完整一圈＋下一圈開頭」，用 loopStart／loopEnd 取中間那一圈，
    所以 MP3 前後的空白不影響接縫。音樂與音效共用同一個輸出，靜音一次管兩種。 */
-const MUSIC_TRACKS=/*MUSIC*/{"title":{"gain":0.662,"loop":75.774},"explore":{"gain":0.339,"loop":92.328},"search":{"gain":0.364,"loop":78.352},"battle":{"gain":0.647,"loop":70.588},"boss":{"gain":0.701,"loop":76.8},"win":{"gain":0.55,"len":8.4},"lose":{"gain":0.296,"len":4.6}}/*MUSIC*/;
+const MUSIC_TRACKS=/*MUSIC*/{"title":{"gain":0.662,"loop":75.774},"explore":{"gain":0.339,"loop":92.328},"search":{"gain":0.364,"loop":78.352},"battle":{"gain":0.647,"loop":70.588},"boss":{"gain":0.625,"loop":76.8},"win":{"gain":0.55,"len":8.4},"lose":{"gain":0.296,"len":4.6}}/*MUSIC*/;
 const MUSIC_DIR="assets/bgm77/",MUSIC_LEAD=.3; /* 換曲子檔案時一律換資料夾 */
 const musicPath=name=>MUSIC_DIR+name+".mp3";
 /* 更新到一半可能配到舊版主程式：沒有這些功能就安靜，不報錯 */
