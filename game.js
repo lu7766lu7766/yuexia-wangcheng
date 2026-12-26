@@ -153,7 +153,7 @@ function checkRelicUnlocks(announce){
   setMsg("遺物解鎖："+names+"！"+newly.map(relicHowTo).join("；")+"。");
   if(battleScene&&battleScene.floatText&&battleScene.hero)
    battleScene.floatText(battleScene.hero.x,battleScene.hero.y-120,"遺物解鎖："+names,"#f3d27a",30);}
- if(newly.length){save();renderRelicPanel();updateSkillUI()}
+ if(newly.length){save();renderRelicPanel();updateSkillUI();if(typeof flashHotkeyHint==="function")flashHotkeyHint("transform",newly)}
  return newly}
 function grantMoonShards(n,why,announce=true){
  if(!n)return;S.moonShards=(S.moonShards||0)+n;save();renderRelicPanel();
@@ -810,19 +810,30 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
  if(!el.classList.contains("hidden")){if(battleScene)pauseExplore()}else resumeExplore()}
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
-function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||bossArenaOn||overlayOpen())return;
- menuReturnFocus=document.activeElement;refreshMuteUI();$("menuJob").hidden=!Teacher.is(); /* v80 學生到歇腳間轉職 */p.classList.remove("hidden");if(battleScene)pauseExplore();
+function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||overlayOpen())return;
+ menuReturnFocus=document.activeElement;refreshMuteUI();
+ const inBoss=!!bossArenaOn;
+ p.classList.toggle("is-boss",inBoss);
+ const br=$("menuBossRow");if(br)br.hidden=!inBoss;
+ $("menuJob").hidden=!Teacher.is(); /* v80 學生到歇腳間轉職 */
+ const mm=$("menuMeta");if(mm&&JOBS[S.job])mm.textContent=JOBS[S.job].name+"（"+S.gender+"）・"+S.cls+"班・"+S.lit.length+"/5房・線索 "+(S.clues?S.clues.length:0);
+ if(inBoss&&battleScene?.bossFight)battleScene.bossFight.userPaused=true;
+ p.classList.remove("hidden");if(battleScene)pauseExplore();
  $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
- $("menuResume").focus({preventScroll:true})}
+ (inBoss?$("menuBossResume"):$("menuResume"))?.focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
- p.classList.add("hidden");menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
+ const wasBoss=p.classList.contains("is-boss");
+ p.classList.add("hidden");p.classList.remove("is-boss");
+ const br=$("menuBossRow");if(br)br.hidden=true;
+ if(wasBoss&&resume&&battleScene?.bossFight)battleScene.bossFight.userPaused=false;
+ menuReturnFocus?.blur?.();menuReturnFocus=null;document.activeElement?.blur?.();if(resume)resumeExplore()}
 /* 換到別的畫面時維持暫停，由那個畫面關閉時恢復 */
 function menuGo(fn,resume=false){closeMenu(resume);fn()}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
- if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();if(typeof closeJobPanel==="function")closeJobPanel();return}
+ if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();closeBossMissing();if(typeof closeJobPanel==="function")closeJobPanel();return}
  toggleHelp(false);
- if(!$("scr-game").classList.contains("hidden")&&!bossArenaOn)openMenu()});
+ if(!$("scr-game").classList.contains("hidden"))openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
 function refreshInputMode(){document.body.dataset.input=isDesktop()?"keyboard":"touch"}
 refreshInputMode();
@@ -1045,7 +1056,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -1165,6 +1176,12 @@ function updateSkillUI(){
   if(btn.getAttribute("aria-label")!==al)btn.setAttribute("aria-label",al);
  });
  if(lockChanged)dispatchEvent(new Event("touch-layout-refresh"));
+ syncExploreDim();
+}
+function syncExploreDim(){
+ const g=$("scr-game");if(!g)return;
+ const explore=!!(battleScene&&battleScene.mode==="quest"&&battleScene.quest?.phase==="explore");
+ g.classList.toggle("quest-explore",explore);
 }
 function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.roomTab===name));
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
@@ -1188,7 +1205,26 @@ function roomModeSet(mode){
  roomLessonMode=mode==="student"?"student":"teacher";
  if(currentRoom&&!$("view-room").classList.contains("hidden"))openLesson(currentRoom.id);
 }
+let bossMissingReturnFocus=null;
+function openBossMissing(msg){
+ const p=$("bossMissingPanel");if(!p)return;
+ bossMissingReturnFocus=document.activeElement;
+ const m=$("bossMissingMsg");if(m&&msg)m.textContent=msg;
+ p.classList.remove("hidden");if(battleScene)pauseExplore();
+ p.querySelector("button")?.focus({preventScroll:true})}
+function closeBossMissing(){
+ const p=$("bossMissingPanel");if(!p||p.classList.contains("hidden"))return;
+ p.classList.add("hidden");bossMissingReturnFocus?.blur?.();bossMissingReturnFocus=null;
+ document.activeElement?.blur?.();
+ if($("scr-game").classList.contains("hidden"))closeTools();else resumeExplore()}
 function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}Gates.enter("boss");
+ /* 共識 1／23：學生端不開黑板、不掛 completeBossStage；直接進戰場，缺資源則顯示重載／回長廊。 */
+ if(!Teacher.is()){
+  const host=$("bossInteractiveHost");if(host)host.textContent="";
+  if(S.boss<=0){setMsg("封印已完成！可回長廊探索或查看地圖。");return}
+  if(canStartBossBattle()){startBossBattle();return}
+  openBossMissing("Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到信使長廊。");
+  return}
  leaveBossArena();
  $("courseMsg").textContent=roomExitNotice();
  document.querySelectorAll(".boss-task").forEach((el,i)=>el.textContent=window.PROLOGUE.boss[i]);currentRoom=null;pauseExplore();showMain();mainTab("boss");$("equip").classList.add("hidden");setBg("boss");$("view-map").classList.add("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.remove("hidden");$("view-tools").classList.add("hidden");
@@ -2058,11 +2094,12 @@ function startBossBattle(){
   $("battleResult").textContent="";setMsg("");showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");
   $("scr-game").classList.add("boss-mode");
   phaserGame.scene.start("Explore",sceneData("boss"));
+  if(typeof flashHotkeyHint==="function")flashHotkeyHint("boss");
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveBossArena(){
   if(!bossArenaOn)return false;
-  bossArenaOn=false;resetBattleInput();BossUi.hide();
+  bossArenaOn=false;resetBattleInput();if(typeof BossUi!=="undefined")BossUi.hide();
   phaserGame.scene.start("Explore",sceneData("explore"));
   return true;
 }
@@ -2262,15 +2299,42 @@ function keyGameActive(){
   if(KeyInput.actionsFor(e.code).includes("skill"))battleScene?.releaseHoldInput(false);
  });
 })();
-/* ===== v40 提示文字隨按鍵設定更新（熱鍵列／操作說明／主選單底部） ===== */
+/* ===== v40 提示文字隨按鍵設定更新（熱鍵列／操作說明／主選單底部）；v82 練習完成後 3 秒淡出，新變身或首進 Boss 短暫再現 ===== */
+let hotkeyFadeTimer=null,hotkeyFlashSeen={boss:false,transform:new Set()};
+function scheduleHotkeyFade(ms=3000){
+ const row=document.querySelector(".hotkey-row");if(!row)return;
+ clearTimeout(hotkeyFadeTimer);
+ if(!S.tutorialDone||battleScene?.practicing){row.classList.remove("is-faded");return}
+ hotkeyFadeTimer=setTimeout(()=>{if(S.tutorialDone&&!battleScene?.practicing)row.classList.add("is-faded")},ms);
+}
+function flashHotkeyHint(kind,keys){
+ const row=document.querySelector(".hotkey-row");if(!row)return;
+ if(kind==="boss"){
+  if(hotkeyFlashSeen.boss)return;
+  hotkeyFlashSeen.boss=true;
+ }else if(kind==="transform"){
+  const fresh=(keys||[]).filter(k=>!hotkeyFlashSeen.transform.has(k));
+  if(!fresh.length)return;
+  fresh.forEach(k=>hotkeyFlashSeen.transform.add(k));
+  row.dataset.flash=fresh.join(",");
+ }
+ row.classList.remove("is-faded");
+ row.classList.add("is-flash");
+ clearTimeout(hotkeyFadeTimer);
+ hotkeyFadeTimer=setTimeout(()=>{
+  row.classList.remove("is-flash");delete row.dataset.flash;
+  if(S.tutorialDone&&!battleScene?.practicing)row.classList.add("is-faded");
+ },4500);
+}
 function renderKeyHints(){
  const kbd=a=>KeyInput.codes(a).map(c=>'<span class="kbd">'+htmlText(keyName(c))+'</span>').join("／")||'<span class="kbd">未設定</span>';
  const row=document.querySelector(".hotkey-row");
  if(row){
-  const i=(k,t)=>'<span><i>'+htmlText(k)+'</i>'+t+'</span>';
+  const i=(k,t,tag)=>'<span'+(tag?' data-hk="'+tag+'"':'')+'><i>'+htmlText(k)+'</i>'+t+'</span>';
   row.innerHTML=i(KeyInput.first("left")+KeyInput.first("right"),"移動")+i(KeyInput.first("jump"),"跳")+i(KeyInput.first("attack"),"攻擊")+
    i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"進門")+
-   i(KeyInput.first("wolf"),"狼衝")+i(KeyInput.first("bat"),"蝠飛")+i(KeyInput.first("mist"),"霧穿")}
+   i(KeyInput.first("wolf"),"狼衝","wolf")+i(KeyInput.first("bat"),"蝠飛","bat")+i(KeyInput.first("mist"),"霧穿","mist");
+  scheduleHotkeyFade(3000)}
  const help=$("helpKeys");
  if(help)help.innerHTML='<b>電腦</b><br>左 '+kbd("left")+'　右 '+kbd("right")+' 移動<br>'+
   kbd("jump")+' 跳躍，空中再按一次二段跳（蝠、霧：上升，↑ 也可以）　'+kbd("down")+' 蝠、霧下降<br>'+
@@ -2546,7 +2610,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
@@ -3041,9 +3105,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(typeof FOE_ART!=="undefined")this.loadFoes(loadImg); /* v81 怪物動作圖集 */
     /* 信使新姿勢只給 Boss 戰場（離場在 create 的 shutdown 釋放） */
     if(this.cfg.mode==="quest")for(const [k,f] of Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
-    if(this.cfg.mode==="boss")for(const n of BOSS_ART.names){
-      const key="boss-"+n+"-v50";
-      if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
+    if(this.cfg.mode==="boss"){
+      for(const n of BOSS_ART.names){
+        const key="boss-"+n+"-v50";
+        if(!this.textures.exists(key))this.load.spritesheet(key,"assets/hd50/boss-messenger-"+n+".webp",{frameWidth:BOSS_ART.cell,frameHeight:BOSS_ART.cell});
+      }
+      if(typeof BOSS_HD82_ART!=="undefined"&&BOSS_HD82_ART.ready){
+        for(const [k,f] of [["boss-shield-rune",BOSS_HD82_ART.shield],["boss-seal-altar",BOSS_HD82_ART.altar],["boss-seal-gem",BOSS_HD82_ART.gem]])
+          if(f&&!this.textures.exists(k))this.load.image(k,f);
+      }
     }
     for(const k of ["scroll","flame"])loadImg("fx-boss-"+k,"assets/hd62/fx-boss-"+k+".webp");
     ["boss-messenger", "wolf", "bat", "mist", "candle", "heart",
@@ -3346,7 +3416,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.mode=this.cfg.mode||"explore";
     const arena=this.mode==="boss",field=this.openField,qroom=this.mode==="quest"?questRoomData(this.cfg.questId):null;
     this.worldL=0;this.worldW=arena?BOSS_ARENA.width:qroom?qroom.width:WORLD_W;
-    this.bossFight=null;this.quest=null;this.stale=false;
+    this.bossFight=null;this.quest=null;this.stale=false;this._bannerName="";
     this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     this.setArm();
@@ -3901,6 +3971,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.spawnCorridorMobs();
     if(this.hero)this.invulnUntil=Math.max(this.invulnUntil||0,this.time.now+1500);
     this.tutMsg();updateSkillUI();
+    if(typeof scheduleHotkeyFade==="function")scheduleHotkeyFade(3000);
     setMsg((skipped?"已略過練習！":"練習完成！")+"沿長廊往右，靠近房門即可進入。",true);
   }
   get flying(){return this.form==="蝙蝠"||this.form==="霧"}
@@ -7783,9 +7854,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const near=this.nearDoor,cache=this._hudTxt||(this._hudTxt={});
     /* 手感優化：textContent 同值也會重建文字節點；改為變動才寫 */
     const put=(key,el,txt)=>{if(el&&cache[key]!==txt){cache[key]=txt;el.textContent=txt}};
-    if(this.mode==="boss"){put("room",roomEl,"迷途信使 封印戰");put("goal",goalEl,this.bossFight?.stage>=0?"目標：完成第"+BOSS_STAGE.num[this.bossFight.stage]+"階段":"目標：封印完成");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
-    if(this.mode==="quest"){put("room",roomEl,this.quest?.roomName||"");put("goal",goalEl,this.quest?.goal()||"");put("clues",$("hudClues"),"線索 "+S.clues.length);return}
-    put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":near.id==="rest"?"歇腳間":ROOMS.find(r=>r.id===near.id).name):(this.mode==="battle"?"戰鬥獎勵":"信使長廊"));
+    const showRoom=name=>{
+      if(!name||this._bannerName===name)return;
+      this._bannerName=name;showRoomBanner(name);
+    };
+    syncExploreDim();
+    if(this.mode==="boss"){put("room",roomEl,"迷途信使 封印戰");put("goal",goalEl,this.bossFight?.stage>=0?"目標：完成第"+BOSS_STAGE.num[this.bossFight.stage]+"階段":"目標：封印完成");put("clues",$("hudClues"),"線索 "+S.clues.length);const rb=$("roomBanner");if(rb)rb.hidden=true;return}
+    if(this.mode==="quest"){put("room",roomEl,this.quest?.roomName||"");put("goal",goalEl,this.quest?.goal()||"");put("clues",$("hudClues"),"線索 "+S.clues.length);showRoom(this.quest?.roomName||"");return}
+    const locName=this.mode==="battle"?"戰鬥獎勵":"信使長廊";
+    put("room",roomEl,near?(near.id==="boss"?"Boss：迷途信使":near.id==="rest"?"歇腳間":ROOMS.find(r=>r.id===near.id).name):locName);
+    showRoom(locName);
     const buffLeft=Math.max(0,Math.ceil(((this.knowledgeBuffUntil||0)-this.time.now)/1000));
     put("goal",goalEl,(this.mode==="battle"?(this.bossDown?"守衛已擊退":"守衛 HP "+this.boss.getData("hp")):this.practicing?"目標：練習戰鬥（可略過）":
       this.hero&&this.hero.x>DEMO.x?"目標：示範區 斷橋→柵欄→高台":
@@ -7794,6 +7872,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
 };
 
+let roomBannerTimer=null;
+function showRoomBanner(name){
+ const el=$("roomBanner");if(!el||!name)return;
+ clearTimeout(roomBannerTimer);
+ el.textContent=name;el.hidden=false;el.classList.remove("is-faded");
+ void el.offsetWidth;
+ el.classList.add("is-show");
+ roomBannerTimer=setTimeout(()=>{
+  el.classList.remove("is-show");el.classList.add("is-faded");
+  roomBannerTimer=setTimeout(()=>{el.hidden=true},450);
+ },1750);
+}
 if(BattleScene)Object.assign(BattleScene.prototype,GEAR_SCENE,LEVEL_SCENE); /* 裝備效果與打寶在 gear.js、升級與菁英怪在 level.js */
 
 /* v30 錯誤防護：遊戲中任何未捕捉錯誤只提示，不跳回主選單 */
