@@ -1,9 +1,14 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "74";
+const CACHE_VERSION = CACHE_PREFIX + "75";
 const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
+  "assets/hd75/fx-quake-chunk.webp",
+  "assets/hd75/fx-quake-dust.webp",
+  "assets/hd75/fx-quake-rock.webp",
+  "assets/hd75/hero-builder-f-quake.webp",
+  "assets/hd75/hero-builder-m-quake.webp",
   "assets/hd73/hall-box.webp",
   "assets/hd73/hall-counter.webp",
   "assets/hd73/hall-desk.webp",
@@ -38,23 +43,23 @@ const PRECACHE = [
   "assets/hd73/sort-red.webp",
   "assets/hd73/sort-yellow.webp",
   "./",
-  "index.html?v=74",
-  "style.css?v=74",
-  "prologue.js?v=74",
-  "lesson.js?v=74",
-  "gear.js?v=74",
-  "level.js?v=74",
-  "teacher.js?v=74",
-  "slots.js?v=74",
-  "gates.js?v=74",
-  "quest-rooms.js?v=74",
-  "quest-foes.js?v=74",
-  "game.js?v=74",
-  "boss.js?v=74",
-  "quest.js?v=74",
-  "pwa.js?v=74",
-  "manifest.webmanifest?v=74",
-  "assets/phaser.min.js?v=74",
+  "index.html?v=75",
+  "style.css?v=75",
+  "prologue.js?v=75",
+  "lesson.js?v=75",
+  "gear.js?v=75",
+  "level.js?v=75",
+  "teacher.js?v=75",
+  "slots.js?v=75",
+  "gates.js?v=75",
+  "quest-rooms.js?v=75",
+  "quest-foes.js?v=75",
+  "game.js?v=75",
+  "boss.js?v=75",
+  "quest.js?v=75",
+  "pwa.js?v=75",
+  "manifest.webmanifest?v=75",
+  "assets/phaser.min.js?v=75",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -247,7 +252,6 @@ const OPTIONAL_PRECACHE = [
   "assets/hd65/hero-builder-f-hurt.webp",
   "assets/hd65/hero-builder-f-idle.webp",
   "assets/hd65/hero-builder-f-jump.webp",
-  "assets/hd65/hero-builder-f-quake.webp",
   "assets/hd65/hero-builder-f-run.webp",
   "assets/hd65/hero-builder-m-atk1.webp",
   "assets/hd65/hero-builder-m-atk2.webp",
@@ -256,7 +260,6 @@ const OPTIONAL_PRECACHE = [
   "assets/hd65/hero-builder-m-hurt.webp",
   "assets/hd65/hero-builder-m-idle.webp",
   "assets/hd65/hero-builder-m-jump.webp",
-  "assets/hd65/hero-builder-m-quake.webp",
   "assets/hd65/hero-builder-m-run.webp",
   "assets/hd65/hero-mechanic-f-atk1.webp",
   "assets/hd65/hero-mechanic-f-atk2.webp",
@@ -397,7 +400,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=74")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=75")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
