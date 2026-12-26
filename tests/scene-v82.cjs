@@ -38,14 +38,14 @@ test('五關各有自己的背景和平台，離開就釋放；分揀室印台�
   const seen = [];
   for (const id of ALL) {
     await page.evaluate(id => startQuest(id), id); await ready(page, id => battleScene?.quest?.id === id, id);
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(id => {
       const s = battleScene, room = s.quest.data, key = 'quest-bg-' + room.bg;
       return { key, loaded: s.textures.exists(key), tiles: s.roomBg.length, cover: s.roomBg.at(-1).x + s.roomBg.at(-1).displayWidth, need: 1170 + (s.worldW - 1170) * .3,
         flips: s.roomBg.slice(0, 2).map(im => im.flipX), old: [s.bgFar.visible, s.bgMid.visible, s.bgFore.visible],
         ledges: s.children.list.filter(o => o.texture?.key === 'quest-ledge-' + room.ledge).length, platforms: room.platforms.length,
         zones: s.arenaPlatforms.map(z => [z.body.left, z.body.right, z.body.top]), want: room.platforms.map(p => [p.x1, p.x2, p.top]),
         sorts: Object.values(questTexMap(id)).filter(f => /sort-/.test(f) && /sort-(green|blue|yellow|red)/.test(f)) };
-    });
+    }, id);
     assert.ok(r.loaded, r.key); assert.ok(r.tiles >= 2 && r.cover >= r.need, id + ' 背景鋪滿'); assert.deepEqual(r.flips, [false, true], '左右鏡像接');
     assert.deepEqual(r.old, [false, false, false], '舊教堂背景收起來');
     assert.equal(r.ledges, r.platforms, id + ' 平台換圖'); assert.deepEqual(r.zones, r.want, '碰撞範圍不變');
