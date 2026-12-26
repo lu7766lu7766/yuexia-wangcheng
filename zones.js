@@ -631,8 +631,8 @@ class ZoneRoom{
     const cam=s.cameras.main,ease=Math.min(1,dt/90);
     for(const p of this.plates){
       const want=at&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
-      /* 半截在畫面外、或壓到右上小地圖時淡掉（跟長廊門牌一樣） */
-      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||x+half>ZONE_MAP.x&&p.t.y>ZONE_MAP.top&&p.t.y<ZONE_MAP.bottom;
+      /* 半截在畫面外、壓到右上小地圖、或中層的名字被推到目標文字那裡時淡掉（跟長廊門牌一樣） */
+      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y<100&&p.t.y<p.y0-1||x+half>ZONE_MAP.x&&p.t.y>ZONE_MAP.top&&p.t.y<ZONE_MAP.bottom;
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
     }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){
