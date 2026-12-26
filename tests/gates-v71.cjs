@@ -127,3 +127,31 @@ test('v71 分頁只有表頭＝還沒開始用；班級與 Boss 欄寫法有出�
   page.body = sheet(row('112', [1])).replace('Boss', 'boss'); await page.evaluate(() => Gates.refresh(0)); assert.deepEqual(await states(page), [false, true, false, false, false]);
   assert.deepEqual(await page.evaluate(() => [null, '', 100, 60].map(boss => hasProgress({ classes: { 112: { boss } } }))), [false, false, false, true]);
 });
+
+test('有殘缺列時採用其餘新資料，殘缺班沿用快取或暫時全開，完整快取留待重載', { timeout: 60000 }, async t => {
+  const page = await open(t, sheet(row('112', [0]), row('203', [1]), row('204', [2])));
+  const cached = () => page.evaluate(() => localStorage.getItem('wangcheng-gates'));
+  const before = await cached();
+  const forClass = cls => page.evaluate(cls => { applyClass(cls); return ROOMS.map(r => roomUnlock(r.id).open); }, cls);
+  page.body = sheet('１１２班', row('203', [4]), '301');
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('112'), [true, false, false, false, false]);
+  assert.deepEqual(await forClass('203'), [false, false, false, false, true]);
+  assert.deepEqual(await forClass('301'), [true, true, true, true, true]);
+  assert.deepEqual(await forClass('204'), [false, false, false, false, false], '有效班級名單中未列出');
+  assert.equal(await cached(), before, '部分更新只套用在這次讀取');
+  await page.evaluate(() => { Teacher.enter(); openTeacher(); });
+  assert.equal(await page.locator('#gateInfo.is-error').count(), 1);
+  assert.match(await page.textContent('#gateInfo'), /112.*301.*資料不完整.*其他班級已更新/);
+  await page.evaluate(() => { Teacher.leave(); closeTeacher(); });
+  page.body = sheet(row('112', [3]).slice(0, -1)); /* 結尾引號殘缺 */
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('203'), [false, true, false, false, false]);
+  assert.deepEqual(await forClass('204'), [false, false, true, false, false]);
+  assert.equal(await cached(), before);
+  page.body = sheet(row('112', []), row('203', [3]));
+  await page.evaluate(() => Gates.refresh(0));
+  assert.deepEqual(await forClass('112'), [false, false, false, false, false], '完整而未勾選才是全關');
+  assert.deepEqual(await forClass('203'), [false, false, false, true, false]);
+  assert.notEqual(await cached(), before);
+});

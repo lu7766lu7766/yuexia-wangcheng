@@ -184,8 +184,9 @@ test('v67 老師開過的房間，離開教師版後不會留給學生；還原�
   await page.evaluate(() => { openLesson('pro-01'); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); });
   await next(page); assert.equal(await page.evaluate(() => S.lit.length), 0, '學生按完教材不點亮');
   await page.evaluate(() => { awardRoom(ROOMS[0]); save(); openLesson('pro-01'); closeTools(); });
+  await page.evaluate(() => Teacher.enter());
   await page.setInputFiles('#csvFile', await file.path()); await page.waitForFunction(() => S.lit.length === 0);
-  await page.evaluate(() => openLesson('pro-01'));
+  await page.evaluate(() => { Teacher.leave(); openLesson('pro-01'); });
   assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '0'); assert.equal(await page.locator('.ls-reward').count(), 0);
   await page.evaluate(() => { closeTools(); S.clues.push('長廊撿到的線索'); }); await page.click('#btnMenu');
   await page.locator('#pausePanel').getByRole('button', { name: '線索', exact: true }).click(); assert.match(await page.textContent('#clues'), /長廊撿到的線索/);
