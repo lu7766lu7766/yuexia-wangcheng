@@ -375,7 +375,7 @@ function sfxCues(kind,opts={}){
       if(opts.guard)return [["guard"]];
       if(opts.crash)return [["crash"]];
       if(!src)return [["light",.8]];
-      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,([.88,.94,1][stage]||1)*(src==="wrench"?.7:1),[1.05,1,.9][stage]||1]];
+      const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,([.88,.94,1][stage]||1)*(src==="wrench"?.62:1),[1.05,1,.9][stage]||1]];
       if(opts.crit)cues.push(["crit",.75]);
       if(opts.killed)cues.push(["kill",.8]);
       return cues;
@@ -394,7 +394,7 @@ function sfxCues(kind,opts={}){
   return SFX_FILES[kind]?[[kind,SFX_MIX[kind]||1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名 */
 }
 /* 實戰混音後的微調：預兆要最先聽到，怒吼不炸耳 */
-const SFX_MIX={"foe-warn":1.7,"foe-roar":.7,"shield-break":1.25,"prop-spark":1.35};
+const SFX_MIX={"foe-warn":1.7,"foe-roar":.7,"shield-break":1.25,"prop-spark":1.1,"ui-click":1.3,"boss-heavy":.85};
 const WARN_CLEAR={ms:320,gain:.5,kinds:["attack","hit","land","dash"]}; /* 預兆響起的瞬間，自己的動作聲退一步 */
 /* 新聲音缺檔時，用最接近的合成音頂替 */
 const SFX_BACKUP={"foe-roar":"hurt","foe-warn":"door","foe-paper":"dash","foe-ink":"dash","foe-spell":"dash","foe-blade":"dash","prop-stamp":"land","prop-bell":"reveal","prop-spark":"heal",
