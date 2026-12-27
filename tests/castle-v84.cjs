@@ -295,3 +295,234 @@ test('D：契約文件裡的「最小新區」範例照抄可直接註冊、通�
   await page.evaluate(() => Zones.edgeGo(battleScene.quest, 'mini-b', 'right', { at: 'from-a' }));
   await inRoom(page, 'mini-b');
 });
+
+/* ===== 甲-2 審查（jia3.md）7 條回歸測試 ===== */
+test('jia3-1：直向未開放開口／lockWall 不可把房間切成兩半，玩家走得過去且霧狀態保留', async t => {
+  const page = await open(t, { castleOn: true });
+  await page.evaluate(() => {
+    Castle.registerZone('v-fog-z', {
+      name: '直向霧區', chapter: 'ch1', gateKey: '直向霧區', legacyDefaultOpen: false, start: 'vf-1',
+      bounds: { x1: 6, x2: 8, y1: 10, y2: 12 },
+      rooms: { 'vf-1': { name: '霧室', grid: { x: 6, y: 10, w: 1, h: 1 } } }
+    });
+    Gates.data = { at: Date.now(), classes: { 112: ['pro-01'] }, columns: ['班級', '城門', '直向霧區'] };
+    Castle.zones['trunk'].openings['trunk-upper'].push({ id: 'v-stair', dir: 'up', to: 'vf-1', kind: 'stair', x: 600, y: GROUND_Y, w: 90, need: 'no-flag', lockWall: true });
+    Zones.enter('trunk-upper', '');
+  });
+  await inRoom(page, 'trunk-upper');
+  const res = await page.evaluate(() => {
+    const q = battleScene.quest;
+    const clamped = q.clampX(300, 900);
+    const fog = q.fogWalls.find(f => f.id === 'v-stair');
+    Castle.zones['trunk'].openings['trunk-upper'].pop();
+    return { clamped, hasFog: !!fog && fog.active(), vertical: !!fog?.vertical };
+  });
+  assert.equal(res.clamped, 900, '玩家從 300 走到 900 不可被直向開口擋住');
+  assert.equal(res.hasFog, true, '直向未開放開口仍須保留霧牆狀態供乙繪製');
+});
+
+test('jia3-2：未開放時走門不變黑畫面；resume 目標失效或未開放走 resolveTarget 退回主幹', async t => {
+  const page = await open(t, { castleOn: true });
+  await page.evaluate(() => {
+    Castle.registerZone('shut-z', {
+      name: '鎖住區', chapter: 'ch1', gateKey: '鎖住區', legacyDefaultOpen: false, start: 'sz-1',
+      bounds: { x1: 6, x2: 8, y1: 7, y2: 9 },
+      rooms: { 'sz-1': { name: '鎖室', grid: { x: 6, y: 7, w: 1, h: 1 } } }
+    });
+    ZONES.rooms['sz-1'] = { name: '鎖室', width: 1170, bg: 'z-bg-tower', gaps: [], platforms: [], goal: '', intro: '', hints: [], things: [] };
+    Gates.data = { at: Date.now(), classes: { 112: ['pro-01'] }, columns: ['班級', '城門', '鎖住區'] };
+    Zones.enter('tower1', 'back');
+  });
+  await inRoom(page, 'tower1');
+  const res = await page.evaluate(async () => {
+    const q = battleScene.quest;
+    q.go('sz-1', '');
+    await new Promise(r => setTimeout(r, 260));
+    const stuckBusy = q.busy, stuckPhase = q.phase;
+    const camAlpha = battleScene.cameras.main.fadeEffect.alpha;
+    // resume 目標指向未開放區 -> 退回 trunk-hall
+    S.castle = { v: 1, zone: 'shut-z', room: 'sz-1', entry: '', rest: null, echoes: [], rewards: [], zones: {} };
+    const t = Castle.resolveTarget(S.castle.zone, S.castle.room, S.castle.entry);
+    enterFromJournal(true);
+    return { stuckBusy, stuckPhase, camAlpha, target: [S.castle.zone, S.castle.room, t.fallback] };
+  });
+  assert.equal(res.stuckBusy, false, '未開放走門不可停在 busy:true');
+  assert.notEqual(res.stuckPhase, 'scene', '未開放走門不可停在 scene');
+  assert.ok(res.camAlpha < 0.5, '不可停在黑畫面 alpha ' + res.camAlpha);
+  assert.deepEqual(res.target, ['trunk', 'trunk-hall', true]);
+});
+
+test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle.rest；倒下回最近用過的歇腳間', async t => {
+  const page = await open(t, { castleOn: true });
+  await page.evaluate(() => enterRest());
+  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  const restState = await page.evaluate(() => {
+    const seenHasRest = Castle.zoneSave('trunk').seen.includes('rest');
+    // 把其餘已建房全標記走過，驗證能到 100%
+    const proSeen = Castle.zoneSave('pro-01').seen;
+    for (const r of Object.keys(Castle.zone('pro-01').rooms)) if (!proSeen.includes(r)) proSeen.push(r);
+    const tSeen = Castle.zoneSave('trunk').seen;
+    for (const r of Object.keys(Castle.zone('trunk').rooms)) if (!tSeen.includes(r)) tSeen.push(r);
+    const prog = Castle.evalProgress('pro');
+    battleScene.quest.drink();
+    return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };
+  });
+  await page.waitForFunction(() => !!Castle.world().rest?.room, null, { timeout: 10000 });
+  assert.equal(restState.seenHasRest, true, '歇腳間必須計入 seen');
+  assert.equal(restState.pct, 100, `全房走完應為 100%（${restState.explored}/${restState.total}）`);
+  // 驗證倒下會回到最近用過的歇腳間
+  await page.evaluate(() => { Zones.enter('tower1', 'back'); });
+  await inRoom(page, 'tower1');
+  await page.evaluate(() => { battleScene.quest.lost(); });
+  await page.waitForFunction(() => battleScene?.quest?.id === 'rest', null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => battleScene.quest.id), 'rest');
+});
+
+test('jia3-4：退回舊快取分頁玩過（只更新 quest.world）再回新版，取聯集不掉進度', async t => {
+  const page = await open(t);
+  const res = await page.evaluate(() => {
+    S.classes['112'].castle = {
+      v: 1, zone: 'pro-01', room: 'bridge', entry: '', rest: null, echoes: [], rewards: [],
+      zones: { 'pro-01': { here: 'bridge', safe: 'back', solved: ['bridge'], keys: [], chests: [], short: [], seen: ['bridge'], log: {} } }
+    };
+    S.classes['112'].quest['pro-01'] = {
+      talk: false, found: [], pass: false, lose: 0,
+      world: { here: 'water1', safe: 'back', solved: ['bridge', 'tower1', 'water1'], keys: ['drop', 'moon'], chests: ['court-chest'], short: ['water'], seen: ['bridge', 'tower1', 'water1'], log: { tower1: { tries: 3, hints: 1 } } }
+    };
+    const c = classState('112');
+    const w = c.castle.zones['pro-01'];
+    return {
+      sameRef: c.quest['pro-01'].world === w,
+      solved: w.solved,
+      keys: w.keys,
+      chests: w.chests,
+      short: w.short,
+      seen: w.seen
+    };
+  });
+  assert.equal(res.sameRef, true);
+  assert.deepEqual(res.solved, ['bridge', 'tower1', 'water1']);
+  assert.deepEqual(res.keys, ['drop', 'moon']);
+  assert.deepEqual(res.chests, ['court-chest']);
+  assert.deepEqual(res.short, ['water']);
+  assert.deepEqual(res.seen, ['bridge', 'tower1', 'water1']);
+});
+
+test('jia3-5：等貼圖載入期間切回標題或關閉場景，暗幕必收且不報錯', async t => {
+  const page = await open(t, { castleOn: true });
+  await page.evaluate(() => {
+    ZONES.rooms['slow-bg'] = { name: '慢房', width: 1170, bg: 'sb-bg', gaps: [], platforms: [], goal: '', intro: '', hints: [], things: [] };
+    Castle.registerZone('sb-z', {
+      name: '慢區', chapter: 'ch1', gateKey: '', start: 'slow-bg',
+      bounds: { x1: 6, x2: 8, y1: 10, y2: 12 },
+      textures: { 'sb-bg': 'assets/hd82/bg-water.webp' },
+      rooms: { 'slow-bg': { name: '慢房', grid: { x: 6, y: 10, w: 1, h: 1 }, bg: 'sb-bg' } }
+    });
+    CASTLE.loadTimeoutMs = 400;
+    Zones.enter('tower1', 'back');
+  });
+  await inRoom(page, 'tower1');
+  await page.evaluate(() => {
+    Zones.edgeGo(battleScene.quest, 'slow-bg', 'right', { at: '' });
+    backToTitle();
+  });
+  await page.waitForTimeout(500);
+  const titleVisible = await page.evaluate(() => !$('scr-title').classList.contains('hidden'));
+  assert.equal(titleVisible, true);
+});
+
+test('jia3-6：捷徑打開後兩邊都能走（needShort）；Castle.check() 驗證 short 在清單內', async t => {
+  const page = await open(t, { castleOn: true });
+  const res = await page.evaluate(() => {
+    Castle.registerZone('sh-bad', {
+      name: '錯捷徑', chapter: 'ch1', gateKey: '', start: 'sh-1',
+      bounds: { x1: 6, x2: 8, y1: 10, y2: 12 },
+      shorts: ['real-short'],
+      rooms: { 'sh-1': { name: '一', grid: { x: 6, y: 10, w: 1, h: 1 } }, 'sh-2': { name: '二', grid: { x: 7, y: 10, w: 1, h: 1 } } },
+      openings: {
+        'sh-1': [{ id: 'to-2', dir: 'right', to: 'sh-2', oneWay: true, short: 'ghost-short' }],
+        'sh-2': [{ id: 'to-1', dir: 'left', to: 'sh-1', needShort: 'ghost-short' }]
+      }
+    });
+    const errs = Castle.check();
+    delete Castle.zones['sh-bad']; delete Castle.roomIndex['sh-1']; delete Castle.roomIndex['sh-2'];
+    return errs;
+  });
+  assert.ok(res.some(e => e.includes('未知捷徑旗標') && e.includes('ghost-short')), 'Castle.check 須抓出未註冊 short/needShort');
+
+  // 從裡面打開、存讀檔、從外面走回來
+  await page.evaluate(() => {
+    ZONES.rooms['sh-in'] = { name: '內側', width: 1170, bg: 'z-bg-tower', gaps: [], platforms: [], goal: '', intro: '', hints: [], things: [] };
+    ZONES.rooms['sh-out'] = { name: '外側', width: 1170, bg: 'z-bg-tower', gaps: [], platforms: [], goal: '', intro: '', hints: [], things: [] };
+    Castle.registerZone('sh-ok', {
+      name: '捷徑區', chapter: 'ch1', gateKey: '', start: 'sh-out',
+      bounds: { x1: 6, x2: 8, y1: 10, y2: 12 },
+      shorts: ['gate-s'],
+      rooms: {
+        'sh-out': { name: '外側', grid: { x: 6, y: 10, w: 1, h: 1 }, bg: 'z-bg-tower' },
+        'sh-in': { name: '內側', grid: { x: 7, y: 10, w: 1, h: 1 }, bg: 'z-bg-tower' }
+      },
+      openings: {
+        'sh-out': [{ id: 'to-in', dir: 'right', to: 'sh-in', needShort: 'gate-s' }],
+        'sh-in': [{ id: 'to-out', dir: 'left', to: 'sh-out', oneWay: true, short: 'gate-s' }]
+      }
+    });
+    Zones.enter('sh-out', '');
+  });
+  await inRoom(page, 'sh-out');
+  const blockedFirst = await page.evaluate(() => {
+    const q = battleScene.quest; q.edgeDir = 'right'; q.edgeDwell = CASTLE.edgeBufferMs;
+    battleScene.hero.setPosition(1150, 470); battleScene.hero.setVelocity(160, 0);
+    return q.checkEdge(battleScene.time.now, 20, 1);
+  });
+  assert.equal(blockedFirst, false, '捷徑未開前外側不可走入');
+  // 從裡面走出來打開捷徑並存檔讀檔
+  await page.evaluate(() => Zones.enter('sh-in', ''));
+  await inRoom(page, 'sh-in');
+  await page.evaluate(() => Zones.edgeGo(battleScene.quest, 'sh-out', 'left', Castle.openings('sh-in')[0]));
+  await inRoom(page, 'sh-out');
+  const opened = await page.evaluate(() => {
+    saveToSlot(1); loadFromSlot(1);
+    return Castle.zoneSave('sh-ok').short.includes('gate-s');
+  });
+  assert.equal(opened, true, '捷徑旗標須隨存讀檔保留');
+  await page.evaluate(() => Zones.enter('sh-out', ''));
+  await inRoom(page, 'sh-out');
+  const canReturn = await page.evaluate(() => {
+    const q = battleScene.quest; q.edgeLockUntil = 0; q.edgeDir = 'right'; q.edgeDwell = CASTLE.edgeBufferMs;
+    battleScene.hero.setPosition(1150, 470); battleScene.hero.setVelocity(160, 0);
+    return q.checkEdge(battleScene.time.now, 20, 1);
+  });
+  assert.equal(canReturn, true, '捷徑打開後外側應可走回內側');
+  await inRoom(page, 'sh-in');
+});
+
+test('jia3-7：進出守衛廳（SquareRoom）保留變身型態、冷卻與剩餘無敵', async t => {
+  const page = await open(t, { castleOn: true });
+  await page.evaluate(() => {
+    S.relics = { wolf: true, bat: true, mist: true };
+    zoneWorld('pro-01').solved.push('bridge', 'gate', 'engine3');
+    Zones.enter('trunk-west', '');
+  });
+  await inRoom(page, 'trunk-west');
+  await page.evaluate(() => {
+    const s = battleScene;
+    s.form = '霧'; s.mana = 62; s.hp = 71;
+    s.magicReadyAt = s.time.now + 4000;
+    s.invulnUntil = s.time.now + 2500;
+    Zones.edgeGo(s.quest, 'square', 'left', { at: 'edge-trunk', toX: 1080, toY: GROUND_Y });
+  });
+  await inRoom(page, 'square');
+  const after = await page.evaluate(() => ({
+    form: battleScene.form,
+    hp: battleScene.hp,
+    mana: Math.floor(battleScene.mana),
+    magicLeft: battleScene.magicReadyAt - battleScene.time.now,
+    invulnLeft: battleScene.invulnUntil - battleScene.time.now
+  }));
+  assert.equal(after.form, '霧', '進守衛廳須保留變身型態');
+  assert.equal(after.hp, 71);
+  assert.ok(after.mana >= 60 && after.mana <= 63);
+  assert.ok(after.magicLeft > 2500, '剩餘魔法冷卻保留：' + after.magicLeft);
+  assert.ok(after.invulnLeft > 1000, '剩餘無敵時間保留：' + after.invulnLeft);
+});

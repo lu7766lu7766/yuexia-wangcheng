@@ -135,6 +135,13 @@ class RestRoom{
     else{const g=s.add.graphics().setDepth(6.6);g.fillStyle(0x3b4060,1).fillRect(x-90,GROUND_Y-60,180,64).fillStyle(0x8fd0ff,1).fillEllipse(x,GROUND_Y-60,160,26)}
     this.halo=glow(x,GROUND_Y-REST_FONT_H*.62,0x9fd0ff,5,6.5);this.beam=glow(x,GROUND_Y-230,0xbfe0ff,1,6.3).setScale(3.4,9);
     this.name=this.plate(x,GROUND_Y-REST_FONT_H-24,"月光泉");this.name.setData("y0",this.name.y);
+    /* v84 進歇腳間就記 seen（讓探索度到得了 100%）；開啟大地圖時同步 castle.zone/room */
+    if(typeof Castle!=="undefined"){
+      const ts=Castle.zoneSave(CASTLE.trunkZone);
+      if(!ts.seen.includes("rest"))ts.seen.push("rest");
+      if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room="rest";cw.entry="exit"}
+      save();
+    }
     s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});
     this.tip();
   }
@@ -181,7 +188,10 @@ class RestRoom{
         s.fxBurst(hx+Phaser.Math.Between(-30,30),GROUND_Y-6,{n:1,dir:-Math.PI/2,spread:.4,speed:[90,220],grav:-90,colors:[0xffffff,0xd9f0ff,0xffe2a0],ttl:[620,1100],scale:1.1,shrink:.5})}
     },onComplete:()=>{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
-      if(typeof Castle!=="undefined")Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
+      if(typeof Castle!=="undefined"){
+        Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
+        const cw=Castle.world();cw.rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+      }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
       save();const kept=flushAuto();

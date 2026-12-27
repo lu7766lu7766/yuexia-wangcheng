@@ -278,7 +278,18 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
   c.castle=Castle.validCastleWorld(c.castle);
   for(const [zid,zv] of Object.entries(c.castle.zones)){
    const z=Castle.zone(zid),sid=z?.stageId||zid;
-   if(z&&isRecord(c.quest[sid]))c.quest[sid].world=zv; /* 單一來源：直接共指，不複製 */
+   if(z&&isRecord(c.quest[sid])){
+    /* 兩份都在（例如退回舊快取分頁玩過再回新版）→ 取聯集後再共指同一份物件 */
+    const merged=isRecord(c.quest[sid].world)&&c.quest[sid].world!==zv
+     ?Castle.mergeZoneSave(zv,c.quest[sid].world,zid):zv;
+    c.castle.zones[zid]=merged;c.quest[sid].world=merged;
+   }
+  }
+  /* 若舊版只在 q.world 有進度、c.castle.zones 還沒這區，也併進來 */
+  for(const [sid,q] of Object.entries(c.quest)){
+   if(!isRecord(q)||!isRecord(q.world))continue;
+   const zid=Castle.zoneByStage(sid)?.id||sid;
+   if(!c.castle.zones[zid]){const zs=Castle.validZoneSave(q.world,zid);c.castle.zones[zid]=zs;q.world=zs}
   }
  }
  return c}
@@ -3916,7 +3927,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hallNews();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
-    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?new SquareRoom(this):new ZoneRoom(this):new QuestRoom(this,this.cfg.questId);
+    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?new SquareRoom(this):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore")loadWhenIdle(this);
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */

@@ -69,6 +69,11 @@ function journalLocationText(state){
 function enterFromJournal(force){
  if(!force&&battleScene){enterExplore();return}
  const at=S.resumeAt,id=at?.cls===S.cls?at.id:null;
+ /* v84 開啟大地圖時：讀檔／續玩目標若失效或老師未開放，走 resolveTarget 退回主幹 */
+ if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&S.castle?.room){
+  const t=Castle.resolveTarget(S.castle.zone,S.castle.room,S.castle.entry);
+  if(t.fallback){S.castle.zone=t.zone;S.castle.room=t.room;S.castle.entry=t.entry;pendingJournalRoom=null;enterExplore(true);return}
+ }
  pendingJournalRoom=id==="rest"||ROOM_IDS.has(id)&&roomUnlock(id).open?id:null;
  enterExplore(force||!!pendingJournalRoom)
 }

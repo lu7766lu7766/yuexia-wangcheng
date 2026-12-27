@@ -58,6 +58,9 @@ class SquareRoom extends QuestRoom{
     this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
     const s=this.s,w=zoneWorld();w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");save(true);
     this.shownKeys="";this.lampCool=0;this.lampTold=false;
+    if(s.cfg.carry&&typeof Castle!=="undefined"){
+      const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
+    }
     this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
     s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
@@ -228,7 +231,7 @@ class SquareRoom extends QuestRoom{
     }
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,w=s.worldW;
-    const hit=ops.find(op=>op.dir==="right"&&x>=w-CASTLE.edgeMargin&&(axis>.1||s.hero.body.velocity.x>10));
+    const hit=ops.find(op=>op.dir==="right"&&x>=w-CASTLE.edgeMargin&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0));
     if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
     if(this.edgeDwell<CASTLE.edgeBufferMs)return false;

@@ -211,6 +211,14 @@ const Castle={
             errs.push(`方向不符：${z.id}/${fromKey}.${op.id} (${op.dir}) 與 ${to.zone}/${to.id} 方格不相鄰`);
           }
         }
+        for(const op of ops){
+          if(op.short&&z.shorts.length&&!z.shorts.includes(op.short)){
+            errs.push(`未知捷徑旗標：${z.id}/${fromKey}.${op.id} 的 short「${op.short}」不在 ${z.id}.shorts 清單內`);
+          }
+          if(op.needShort&&z.shorts.length&&!z.shorts.includes(op.needShort)){
+            errs.push(`未知捷徑旗標：${z.id}/${fromKey}.${op.id} 的 needShort「${op.needShort}」不在 ${z.id}.shorts 清單內`);
+          }
+        }
       }
     }
     return errs;
@@ -345,6 +353,33 @@ const Castle={
     if(typeof S==="undefined")return this.validCastleWorld({});
     if(!S.castle)S.castle=this.migrateLegacy(S);
     return S.castle;
+  },
+  /* 兩份進度都在時取聯集（相容退回舊快取分頁玩過再回新版不掉進度） */
+  mergeZoneSave(castleRaw,legacyRaw,zoneId){
+    const a=this.validZoneSave(castleRaw,zoneId),b=this.validZoneSave(legacyRaw,zoneId);
+    const z=this.zone(zoneId);
+    const union=(x,y,allow)=>castleList([...(x||[]),...(y||[])],allow);
+    const log={...b.log};
+    for(const [k,v] of Object.entries(a.log)){
+      const prev=log[k];
+      if(!prev){log[k]=v;continue}
+      log[k]={
+        tries:Math.max(prev.tries||0,v.tries||0),
+        hints:Math.max(prev.hints||0,v.hints||0),
+        ...(typeof v.first==="boolean"?{first:v.first}:typeof prev.first==="boolean"?{first:prev.first}:{})
+      };
+    }
+    const solvedAllow=z?z.solved:null,keyAllow=z?z.keys:null,chestAllow=z?z.chests:null,shortAllow=z?z.shorts:null,seenAllow=z?Object.keys(z.rooms):null;
+    return {
+      here:a.here||b.here,
+      safe:a.here?a.safe:(a.safe||b.safe),
+      solved:union(a.solved,b.solved,solvedAllow),
+      keys:union(a.keys,b.keys,keyAllow),
+      chests:union(a.chests,b.chests,chestAllow),
+      short:union(a.short,b.short,shortAllow),
+      seen:union(a.seen,b.seen,seenAllow),
+      log
+    };
   },
   /* 唯一來源：S.castle.zones[zoneId] */
   zoneSave(zoneId){
@@ -572,9 +607,14 @@ const Castle={
     scene.mana=Math.max(0,Math.min(scene.maxMana||100,carry.mana));
     if(carry.form&&carry.form!=="人"){
       scene.autoForm=null;
+      const formKey={狼:"wolf",蝙蝠:"bat",霧:"mist"}[carry.form];
+      const hasSheet=!formKey||scene.textures?.exists?.("form-"+formKey+"-sheet");
       if(scene.form!==carry.form){
         scene.form=carry.form;
-        if(typeof scene.applyFormVisual==="function")scene.applyFormVisual(carry.form);
+        if(hasSheet&&typeof scene.applyFormVisual==="function")scene.applyFormVisual(carry.form);
+        else if(formKey&&typeof scene.loadFormArt==="function"){
+          scene.loadFormArt(formKey).then(ok=>{if(ok&&scene.quest===room&&!scene.dead&&scene.form===carry.form)scene.applyFormVisual?.(carry.form)});
+        }
       }
       if(carry.wolfDowngraded)scene.wolfRampReadyAt=now+CASTLE.wolfRampDelayMs;
     }else if(scene.autoForm){
