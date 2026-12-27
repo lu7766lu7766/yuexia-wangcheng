@@ -60,9 +60,14 @@
       if(d.to&&open()){d.base=GROUND_Y;d.labelY=GROUND_Y-d.h-14} /* 梯子放下來了：碰得到地面 */
       const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
       if(!open())im.setTint(0xb8bdd8);
-      room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      const name=room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      /* 做好的區被老師關掉時，捷徑也標成鎖住 */
+      const shut=()=>!!Castle.zone(d.zone)?.built&&!Castle.isOpen(d.zone),sync=()=>name.setText(d.label+(shut()?"（未開）":""));
+      sync();
       /* d.to＝打通以後按上走回那一區（沒寫的只是看得到的回程口） */
-      return {r:56,above:d.above||90,mark:()=>open()?"seen":"shut",use:()=>{if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
+      return {r:56,above:d.above||90,syncGates:sync,mark:()=>open()&&!shut()?"seen":"shut",use:()=>{
+        if(shut())room.say0(Castle.gateStatus(d.zone).reason);
+        else if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
     },
     /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
     candle(room,d){

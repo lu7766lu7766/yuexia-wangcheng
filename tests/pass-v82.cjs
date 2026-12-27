@@ -113,7 +113,7 @@ test('v82 抄寫容錯、錯一字、版本、範圍與相依錯誤', { timeout:
     };
   });
   assert.deepEqual(r.same, [true, true]); assert.equal(r.missed, 0, '任何一字抄錯都要擋下');
-  assert.match(r.short, /45 字/); assert.match(r.junk, /45 字/); assert.match(r.old, /版本/); assert.match(r.next, /版本/);
+  assert.match(r.short, /字數不對/); assert.match(r.junk, /認不得的字/); assert.match(r.old, /版本/); assert.match(r.next, /版本/);
   for (const k of ['job', 'stage', 'shard', 'fixed', 'xp', 'weapon', 'outfit', 'outfitOut', 'dry', 'study', 'city', 'spare']) assert.match(r[k], /矛盾/, k);
 });
 
@@ -236,7 +236,7 @@ test('v82 QR 碼掃出來就是「遊戲網址＋#code=密語」；太長的網�
     await page.evaluate(u => drawPassQr($('passQr'), u), url);
     assert.deepEqual(await scan(t, page), [url]);
   }
-  assert.match(await page.evaluate(() => { try { passQrMatrix('x'.repeat(193)); return ''; } catch (e) { return e.message; } }), /文字密語/);
+  assert.match(await page.evaluate(() => { try { passQrMatrix('x'.repeat(368)); return ''; } catch (e) { return e.message; } }), /文字密語/);
 });
 
 test('v83 密語帶城門地圖進度：52 字往返、舊 45 字照讀、長度與版本要對得上', { timeout: 60000 }, async t => {

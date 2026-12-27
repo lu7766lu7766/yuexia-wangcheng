@@ -324,10 +324,15 @@ test('v82 B1/B2 手機三尺寸：地圖卡片不溢出不撞標題；五關全�
       if (box.scrollHeight > box.clientHeight + 2) bad.push(`${label} 需捲動 ${box.scrollHeight}>${box.clientHeight}`);
       return bad;
     }, [sel, label]);
-    await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ });
     for (const rid of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) {
-      await page.evaluate(id => openRoom(id), rid);
-      await page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, rid, { timeout: 25000 });
+      /* 接上大地圖的區：題目在它的守衛房（註冊表裡 kind:"guard" 那一間）；還沒接上的照舊直接開 */
+      const guard = await page.evaluate(id => {
+        const rooms = Castle.zoneByStage(id)?.rooms || {}, key = Object.keys(rooms).find(k => rooms[k].kind === 'guard' && rooms[k].built !== false && ZONES.rooms[k]) || '';
+        if (key) Zones.enter(key, 'back'); else openRoom(id);
+        return key;
+      }, rid);
+      if (rid === 'pro-01' || rid === 'pro-02') assert.ok(guard, rid + ' 已接上大地圖，要找得到守衛房');
+      await page.waitForFunction(([id, key]) => battleScene?.quest?.id === id && (!key || battleScene.quest.key === key) && battleScene.quest.data.quiz && battleScene.hero?.body?.blocked.down, [rid, guard], { timeout: 25000 });
       const nPages = await page.evaluate(() => battleScene.quest.data.quiz.length);
       for (let pi = 0; pi < nPages; pi++) {
         await page.evaluate(pi => { const q = battleScene.quest; q.q.found = q.data.props.map(p => p.id); q.page = pi; q.deal = null; q.ask(); }, pi);
