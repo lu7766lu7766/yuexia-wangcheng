@@ -48,7 +48,8 @@ async function prepare(page) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
 }
-const hallReady = page => page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+/* v84 沒有舊長廊：開場在主幹大廳；讀檔、離開關卡都落在大地圖上的某一間房 */
+const hallReady = page => page.waitForFunction(() => battleScene?.quest?.key && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
 async function open(t, { job = 'builder', phone = null, start = true, sound = false, ignore = null } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: sound ? ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] : [] }); t.after(() => browser.close());
@@ -77,8 +78,18 @@ const T = async (page, op, arg) => {
 };
 /* 按上進門：停格走到淡出結束，再讓時鐘跑起來等新房間載好 */
 async function through(page, id, key) {
-  await T(page, 'use', id); await run(page, () => { T.step(20); T.wake(); });
-  await inRoom(page, key); await run(page, () => T.freeze());
+  /* v84：房間之間走邊緣換房；井口要先掀蓋、再跳進去；門、梯子、升降台仍按上 */
+  const kind = await run(page, id => Castle.isEdgeReplacedDoor(T.q().key, id) ? 'edge' : T.o(id)?.def.type, id);
+  if (kind === 'edge') {
+    await run(page, () => T.wake()); const arrow = id === 'toBridge' || id === 'back' ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(arrow); await inRoom(page, key); await page.keyboard.up(arrow);
+  } else {
+    await T(page, 'use', id);
+    if (kind === 'well') { await run(page, () => T.step(30)); await page.evaluate(() => { BattleInput.jumpTap = true; BattleInput.jump = true; }); await run(page, () => T.step(8)); }
+    await run(page, () => { T.step(20); T.wake(); });
+    await inRoom(page, key); await run(page, () => { BattleInput.jump = false; });
+  }
+  await run(page, () => T.freeze());
 }
 async function enter(page, key, at = 'back') { await run(page, ([k, at]) => { T.wake(); Zones.enter(k, at); }, [key, at]); await inRoom(page, key); await run(page, () => T.freeze()); }
 const world = page => page.evaluate(() => zoneWorld());
@@ -308,7 +319,7 @@ test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打�
   assert.deepEqual([NEW.filter(w => !notes.includes(w)), OLD.filter(w => notes.includes(w))], [[], []], '課堂筆記寫的是守衛廳這一版');
   const off = await run(page, () => { ZONES.on = false; const html = questNotesHtml(); ZONES.on = true; return html; });
   assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('斷線的電報機')], [[], false], '關掉開關才用舊表');
-  await T(page, 'button', '回到長廊'); await run(page, () => T.wake()); await hallReady(page);
+  await T(page, 'button', '回到主幹'); await run(page, () => T.wake()); await inRoom(page, 'trunk-hall');
   await toSquare(page); await toFight(page); await win(page);
   assert.deepEqual(await run(page, () => [S.lit.length, S.moonShards]), [1, got.shards]);
 });
@@ -347,7 +358,7 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣
   await T(page, 'answer', false); await check('答錯'); await T(page, 'primary'); await T(page, 'answer', true);
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
   await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍');
-  assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到長廊', '查看裝備']);
+  assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到主幹', '查看裝備']);
 });
 
 test('v83 配樂跟著新流程走：解謎區 search；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 search', { timeout: 150000 }, async t => {

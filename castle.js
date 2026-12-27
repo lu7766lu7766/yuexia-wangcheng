@@ -3,7 +3,7 @@
    CASTLE.on=false 時所有關卡與城門流程照舊（v83）；開著時啟用同場景多區邊緣切房引擎。
    新章節各自註冊到 Castle.zones，核心引擎不寫死 "pro-01"、64 筆上限或三把鑰匙。 */
 const CASTLE={
-  on:false,
+  on:true,
   version:1,
   trunkZone:"trunk",
   trunkStart:"trunk-hall",

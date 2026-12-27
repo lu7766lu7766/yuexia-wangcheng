@@ -14,8 +14,8 @@ async function open(t, { job = 'builder', on = true } = {}) {
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([j, on]) => {
-    TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
-    ZONES.on = on;
+    TRIAL.on = false; AIR_JUMP.trial = false; ZONES.on = on; CASTLE.on = on; /* 關掉＝整套退回舊版（城堡大地圖要靠分區房） */
+    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
@@ -24,7 +24,8 @@ async function open(t, { job = 'builder', on = true } = {}) {
       put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; },
     };
   }, [job, on]);
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  /* v84：大地圖開著沒有舊長廊，開場在主幹底層大廳 */
+  await page.waitForFunction(on => (on ? battleScene?.quest?.key === 'trunk-hall' : battleScene?.mode === 'explore') && battleScene.hero?.body?.blocked.down && !enteringExplore, on, { timeout: 30000 });
   return page;
 }
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
@@ -32,6 +33,8 @@ const inRest = page => page.waitForFunction(() => battleScene?.quest?.id === 're
 const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
 async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); }
 async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
+/* v84 走過房間邊緣換房：按著方向鍵走到下一間 */
+async function edge(page, arrow, to) { await page.keyboard.down(arrow); await page.waitForFunction(k => battleScene?.quest?.key === k, to, { polling: 'raf' }); await page.keyboard.up(arrow); await inRoom(page, to); }
 /* 站到某樣東西前面按上 */
 async function up(page, x) {
   await page.evaluate(x => T.put(x), x); await page.waitForFunction(x => { const n = battleScene.quest.near(); return battleScene.heroMark?.kind && n && Math.abs(n.x - x) <= (n.r ?? 80); }, x);
@@ -104,14 +107,23 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
   await page.evaluate(() => { battleScene.hp = 61; battleScene.mana = 33; T.put(440); });
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1060, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => Math.abs(battleScene.hero.body.bottom - GROUND_Y) < 2), true, '走在橋面上');
-  await up(page, 1076); await inRoom(page, 'court');
-  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.hp, Math.floor(battleScene.mana) >= 33, zoneWorld().here, zoneWorld().safe, zoneWorld().seen]),
-    [100, 61, true, 'court', 'toBridge', ['bridge', 'court']]);
-  await up(page, 100); await inRoom(page, 'bridge');
-  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.hp, battleScene.quest.done('bridge'), battleScene.grounds.length]), [1076, 61, true, 3], '橋一直是放下的');
-  /* 回長廊再進來：停在上次的房間 */
-  await up(page, 1076); await inRoom(page, 'court'); await page.evaluate(() => leaveQuest()); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
-  assert.equal(await page.evaluate(() => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-')).length), 0, '離開城門就釋放分區圖');
+  await edge(page, 'ArrowRight', 'court');
+  /* 走進來的：放開方向鍵前可能多走一兩步，落點仍在左邊入口旁 */
+  const landed = await page.evaluate(() => battleScene.hero.x);
+  assert.ok(landed >= 99 && landed <= 130, '落在吊橋側入口 ' + landed);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp, Math.floor(battleScene.mana) >= 33, zoneWorld().here, zoneWorld().safe, zoneWorld().seen]),
+    [61, true, 'court', 'toBridge', ['bridge', 'court']]);
+  await edge(page, 'ArrowLeft', 'bridge');
+  const back = await page.evaluate(() => battleScene.hero.x);
+  assert.ok(back <= 1077 && back >= 1045, '落在前庭側入口 ' + back);
+  assert.deepEqual(await page.evaluate(() => [battleScene.hp, battleScene.quest.done('bridge'), battleScene.grounds.length]), [61, true, 3], '橋一直是放下的');
+  /* 大地圖沒有長廊：「返回」就是留在目前的房間 */
+  await edge(page, 'ArrowRight', 'court'); await page.evaluate(() => { battleScene.quest.old = true; leaveQuest(); });
+  await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old && battleScene.quest.key === 'court' && battleScene.hero?.body?.blocked.down);
+  assert.ok(await page.evaluate(() => battleScene.hero.x >= 99 && battleScene.hero.x <= 130));
+  /* 走到主幹再從地圖回城門：分區圖釋放、停在上次的房間 */
+  await jump(page, 'trunk-hall', '');
+  assert.deepEqual(await page.evaluate(() => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-'))), [], '離開城門就釋放分區圖');
   await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'court');
   assert.equal(await page.evaluate(() => Math.round(battleScene.hero.x)), 100);
 });
@@ -407,7 +419,9 @@ test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」'
 
 test('講話先站定（蝙蝠也不能飄走）；坑壁夾制狼衝共用；中台落腳點記高度；牌子避開小地圖；門有自己的拒絕話', { timeout: 120000 }, async t => {
   const page = await open(t); await start(page);
-  await up(page, 1076); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent));
+  /* 右邊是走過邊緣的路口：橋沒放下，站到缺口另一側往右走也出不去 */
+  await page.evaluate(() => T.put(1090)); await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent)); await page.keyboard.up('ArrowRight');
+  assert.equal(await page.evaluate(() => battleScene.quest.key), 'bridge');
   assert.deepEqual(await page.evaluate(() => {
     const s = battleScene, q = s.quest; T.freeze(); T.put(500, 500); const x = q.clampX(500, 900); T.put(100); return [x < 780 && x > 480, x !== 900];
   }), [true, true], '掉到地面以下時 clampX 就擋住');

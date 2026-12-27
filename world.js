@@ -102,12 +102,18 @@ const WORLD_SCENE={
 if(BattleScene)Object.assign(BattleScene.prototype,WORLD_SCENE);
 
 /* ===== 歇腳間 ===== */
+/* 大地圖上「從別區走進歇腳間」：回傳那一區代號（主幹大廳的門回傳 null） */
+function restOrigin(back){
+  if(!castleOn()||!back||back.zone===CASTLE.trunkStart)return null;
+  return Castle.zoneOf(back.zone);
+}
 function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}），離開時回到那扇門 */
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   if(castleOn()&&!back)back={zone:CASTLE.trunkStart,at:"restDoor"}; /* 大地圖上歇腳間的門在主幹底層大廳 */
   const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;journalLocation(back&&!castleOn()?ZONES.stage:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
+  const origin=restOrigin(back);
+  activeQuestId=null;journalLocation(!back?"rest":!castleOn()?ZONES.stage:origin?Castle.zone(origin).stageId:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{}),...(back?{back}:{})});
@@ -141,7 +147,10 @@ class RestRoom{
     if(typeof Castle!=="undefined"){
       const ts=Castle.zoneSave(CASTLE.trunkZone);
       if(!ts.seen.includes("rest"))ts.seen.push("rest");
-      if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room="rest";cw.entry="exit"}
+      if(typeof CASTLE!=="undefined"&&CASTLE.on){ /* 從別區進來的：存檔仍指向那一間，重新整理回到原處 */
+        const cw=Castle.world(),origin=restOrigin(s.cfg.back);
+        cw.zone=origin||CASTLE.trunkZone;cw.room=origin?s.cfg.back.zone:"rest";cw.entry=origin?s.cfg.back.at||"":"exit";
+      }
       save();
     }
     s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});

@@ -15,6 +15,7 @@ const ZONE_TEX={
   ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear","engine-gear","water-pipe","water-surface"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on","reset-bell"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
+  ...Object.fromEntries(["stairs-up","stairs-down","ladder","shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 
@@ -32,7 +33,7 @@ const ZONES={
     bridge:{name:"吊橋外",width:1170,bg:"z-bg-bridge",platforms:[],gaps:[{from:480,to:780}],solve:"bridge",
       goal:"目標：把吊橋放下來",doneGoal:"目標：走過吊橋，進城門",
       intro:"橋吊在半空中，過不去！想辦法讓對岸的拉桿動起來。",
-      doneText:"橋放下來了！走過去，從右邊的門進城。",
+      doneText:"橋放下來了！走過去就進城了。",
       keeperTalk:["橋放下來了。進去吧，城門上的三道鎖在前庭等你。"],
       hints:[ /* at＝幾秒沒有進展；暫停、對話、看地圖不算 */
         {at:40,text:"對岸那根拉桿一拉，鐵鍊就會把橋放下來。"},
@@ -61,7 +62,7 @@ const ZONES={
         {type:"door",id:"tower",x:1325,to:"tower1",at:"back",label:"城樓",icon:"moon"},
         {type:"chest",id:"court-chest",x:1525,base:GROUND_Y-125},
         {type:"door",id:"belfry",x:1760,to:"belfry1",at:"back",label:"鐘樓",icon:"bell"},
-        {type:"door",id:"toEngine",x:1950,to:"engine1",at:"back",label:"內門機房",when:()=>zoneEngineDone()}]} /* 三房解完大門直通守衛廳，這扇小門讓人回機房玩 */
+        {type:"door",id:"toEngine",x:2000,to:"engine1",at:"back",label:"內門機房",when:()=>zoneEngineDone()}]} /* 三房解完大門直通守衛廳，這扇小門讓人回機房玩 */
   }
 };
 
@@ -81,13 +82,13 @@ function zoneWorld(zoneId){
   return q.world||(q.world=validWorld({},zid));
 }
 /* 內門機房過了沒：三房解完；舊存檔（已點亮、答對待戰）本來就在城門裡面，不必重走 */
-const zoneEngineDone=()=>zoneWorld().solved.includes("engine3")||!!questState(ZONES.stage).pass||S.lit.includes(ZONES.stage);
+const zoneEngineDone=()=>zoneWorld(ZONES.stage).solved.includes("engine3")||!!questState(ZONES.stage).pass||S.lit.includes(ZONES.stage);
 const Zones={
   active:id=>ZONES.on&&id===ZONES.stage,
   data(key,at,keep={}){
     const zid=typeof Castle!=="undefined"?(Castle.zoneOf(key)||ZONES.stage):ZONES.stage;
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
-    const room=ZONES.rooms[key],named=room.things.find(t=>t.id===at);
+    const room=ZONES.rooms[key],named=[...room.things,...zoneExtra(key)].find(t=>t.id===at);
     /* 大地圖的入口是開口代號（走邊緣、樓梯進來的），讀檔要落在同一個位置 */
     const op=!named&&at&&typeof Castle!=="undefined"?Castle.openings(key).find(o=>o.id===at):null;
     const door=named||(op?null:room.things.find(t=>t.type==="door"));
@@ -107,7 +108,7 @@ const Zones={
       const t=Castle.resolveTarget(S.castle.zone,S.castle.room,S.castle.entry);
       this.enter(t.room,t.entry);return;
     }
-    const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here),pass=questState(ZONES.stage).pass;
+    const w=zoneWorld(ZONES.stage),known=Object.hasOwn(ZONES.rooms,w.here),pass=questState(ZONES.stage).pass; /* 人可能在主幹：要拿城門自己的進度 */
     /* 舊存檔本來就進過城門（已點亮或答對待戰）：吊橋算放下了，不會被擋在橋邊 */
     if(!known&&(pass||S.lit.includes(ZONES.stage))&&!w.solved.includes("bridge"))w.solved.push("bridge");
     if(!known&&pass){this.enter("square","back");return} /* 舊存檔答對待戰的：直接站在廣場 */
@@ -151,6 +152,7 @@ const Zones={
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg,clearKids:true});
+      if(fromZone===ZONES.stage&&toZone!==fromZone)this.release(s,Castle.roomTextures(toKey).map(([k])=>k)); /* 走出城門：城門的圖丟掉 */
       for(const m of s.mobs.getChildren().slice()){
         m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
         if(m.elite)s.dropEliteLook?.(m);m.destroy();
@@ -223,11 +225,17 @@ const Zones={
     if(arena)return [...list,...Object.entries(questTexMap(squareData()))];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },
-  /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；其他自註冊分區的貼圖也一併釋放 */
-  release(scene){
-    const extra=new Set();
+  /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；其他自註冊分區的貼圖也一併釋放。keep＝下一間馬上要用的 */
+  release(scene,keep=[]){
+    const extra=new Set(),stay=new Set(keep);
     if(typeof Castle!=="undefined")for(const z of Object.values(Castle.zones))for(const k of Object.keys(z.textures||{}))if(!k.startsWith("z-"))extra.add(k);
-    for(const k of scene.textures.getTextureKeys())if(k.startsWith("z-")||k.startsWith("quest-ledge-")||extra.has(k))scene.dropTexture(k);
+    for(const k of scene.textures.getTextureKeys())if(!stay.has(k)&&(k.startsWith("z-")||k.startsWith("quest-ledge-")||extra.has(k)))scene.dropTexture(k);
+  },
+  /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */
+  releaseOthers(scene,key){
+    const zid=key&&typeof Castle!=="undefined"?Castle.zoneOf(key):null;
+    if(!key||zid&&zid!==ZONES.stage){this.release(scene,key?this.textures(key).map(([k])=>k):[]);return}
+    if(zid)for(const z of Object.keys(Castle.zones))if(z!==zid)Castle.releaseZoneTextures(scene,z,zid);
   }
 };
 
@@ -287,7 +295,7 @@ const ZONE_PARTS={
     /* 機關沒解開，或石門還擋在前面：門牌先收起來，不然會浮在牆上 */
     const blocked=()=>!!d.need&&!room.done(d.need)||room.things.some(o=>o.type==="stone"&&!o.open&&Math.abs(o.x-d.x)<150);
     return {r:66,update:()=>plate.setVisible(!blocked()),
-      mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld().seen.includes(d.to)?"new":"seen",
+      mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld(toZone||room.zoneId).seen.includes(d.to)?"new":"seen",
       use:()=>{
         const no=why();if(no){room.say0(no);return}
         if(d.to===null){leaveQuest({hp:s.hp,mana:s.mana});return}
@@ -535,7 +543,8 @@ class ZoneRoom{
     if(opts.inScene)this.drawInScenePlatforms();
     for(const [x,y,text] of data.signs||[])this.plate(x,y,text);
     this.phase=this.puzzleOpen?"puzzle":"explore";
-    this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
+    const over=castleOn()&&CITY_THINGS[key]||{};
+    this.things=[...data.things,...zoneExtra(key)].map(raw=>{const d={base:GROUND_Y,...raw,...over[raw.id]};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
     this.buildOpenWalls();
     const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
     /* v84 一般換房節流存檔；首次進房／關鍵事件維持立即存 */
@@ -772,8 +781,11 @@ class ZoneRoom{
         if(!vertical)this.walls.push({x:fx,half:18,solid:true,isFog:true,fog,on:fog.active});
       }
       if(!vertical&&op.need&&(op.lockWall||((op.y??GROUND_Y)<GROUND_Y-120))){
-        const lx=op.dir==="right"?w-24:24;
-        this.walls.push({x:lx,half:20,solid:true,on:()=>!this.done(op.need)});
+        const lx=op.dir==="right"?w-24:24,by=op.y??GROUND_Y,shut=()=>!this.done(op.need);
+        const wall={x:lx,half:20,solid:true,msg:()=>this.needText(op),show:shut,
+          on:()=>shut()&&this.s.hero.body.bottom<by+50}; /* 只擋站在那個高度的人，地面上不會撞到看不見的牆 */
+        if(s.textures.exists("z-shutter"))wall.sprite=zoneImg(s,"z-shutter",lx,by+4,130,3.3,54).setVisible(shut());
+        this.walls.push(wall);
       }
       /* 走到邊緣就換房的路口：寫上通到哪裡 */
       if(!vertical&&op.kind!=="door"){
@@ -784,8 +796,10 @@ class ZoneRoom{
           this.plate(right?w-(high?240:92):high?240:92,high?op.y-46:GROUND_Y-175,right?name+" ▶":"◀ "+name);
         }
       }
-      /* 垂直開口提示（樓梯／豎井／升降台） */
+      /* 垂直開口提示（樓梯／豎井／升降台）；站到跟前頭上出現符號，按上就走 */
       if(vertical&&op.kind!=="door"&&Number.isFinite(op.x)){
+        this.things.push({id:op.id,type:"passage",x:op.x,base:op.y??GROUND_Y,r:(op.w||90)/2,def:op,
+          mark:()=>this.blockReason(op)?"shut":"seen",use:()=>this.takeOpening(op)});
         const glyph=op.dir==="up"?"▲":"▼";
         s.add.text(op.x,(op.y??GROUND_Y)-72,glyph,{fontFamily:FLOAT_FONT,fontSize:"26px",color:"#ffe694",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9);
       }
@@ -797,6 +811,36 @@ class ZoneRoom{
       const on=fog.active();
       fog.sprite?.setVisible?.(on);
     }
+  }
+  /* 路口過不去時講的話：機關解了、只剩怪物守著，就叫人打怪 */
+  needText(op){
+    const base=(op.need||"").replace(/-fight$/,"");
+    return base!==op.need&&this.done(base)?"怪物守著門，先把牠們打退。":op.needMsg||"機關還沒解開，石門後面的路不通。";
+  }
+  /* ---------- 井口、樓梯、梯子、升降台 ---------- */
+  openingById(id){return Castle.openings(this.key).find(o=>o.id===id)}
+  blockReason(op){
+    const toZone=Castle.zoneOf(op.to);
+    if(toZone&&!Castle.isOpen(toZone))return Castle.gateStatus(toZone).reason;
+    if(op.need&&!this.done(op.need))return this.needText(op);
+    if(op.needShort&&!zoneWorld(this.zoneId).short.includes(op.needShort))return op.needMsg||"這條捷徑要從另一邊打開。";
+    return "";
+  }
+  /* pad＝升降台的圖：人跟平台一起移出畫面再換房 */
+  takeOpening(op,pad){
+    if(!op||this.busy||this.phase==="scene")return false;
+    if(this.ambushOn){this.say0("怪物守著路，先把牠們打退。");return false}
+    const why=this.blockReason(op);if(why){this.say0(why);return false}
+    if(!pad)return Zones.edgeGo(this,op.to,op.dir,op);
+    const s=this.s,h=s.hero,cam=s.cameras.main,y0=h.y,p0=pad.y,up=op.dir==="up";
+    this.phase="scene";this.halt();h.setPosition(pad.x,y0);h.body.enable=false;playCue("prop-stamp",.8);
+    s.tweens.add({targets:[h,pad],y:up?"-=360":"+=130",duration:750,ease:"Sine.easeIn",onComplete:()=>{
+      if(s.quest!==this||this._disposed)return;
+      h.body.enable=true;h.setPosition(pad.x,y0);s.syncHeroBody();pad.y=p0;this.lastX=pad.x;this.phase=this.puzzleOpen?"puzzle":"explore";
+      Zones.edgeGo(this,op.to,op.dir,op);cam.fadeIn(220,5,6,20);
+    }});
+    this.later(470,()=>cam.fadeOut(260,5,6,20));
+    return true;
   }
   /* ---------- 互動 ---------- */
   near(){
@@ -889,7 +933,7 @@ class ZoneRoom{
   /* v84 多形態開口檢查（左右邊緣、上下樓梯／豎井／升降台、ability 能力閘、單向捷徑、老師霧牆、伏擊鎖） */
   checkEdge(time,dt,axis){
     if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
-    if(this.busy||this.locked||this.ambushOn||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
+    if(this.busy||this.locked||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
       this.edgeDwell=0;this.edgeDir=null;return false;
     }
     const ops=Castle.openings(this.key);if(!ops.length)return false;
@@ -910,8 +954,12 @@ class ZoneRoom{
         if(time-this.toldAt>1200){this.toldAt=time;this.say0(Castle.gateStatus(toZone).reason)}
         return false;
       }
+      if(this.ambushOn){
+        if(time-this.toldAt>1200){this.toldAt=time;this.say0("怪物守著門，先把牠們打退。")}
+        return false;
+      }
       if(op.need&&!this.done(op.need)){
-        if(op.needMsg&&time-this.toldAt>1200){this.toldAt=time;this.say0(op.needMsg)}
+        if(time-this.toldAt>1200){this.toldAt=time;this.say0(this.needText(op))}
         continue;
       }
       if(op.needShort&&!zoneWorld(this.zoneId).short.includes(op.needShort)){
@@ -1062,6 +1110,7 @@ class ZoneRoom{
       this.ambushOn=false;this.solve(this.data.ambush.flag);this.say0("怪物打退了，門開了。");
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
+    for(const w of this.walls)w.sprite?.setVisible(w.show());
     this.drawGoal();this.makeRoom(b);
     const keys=zoneWorld().keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
@@ -1089,6 +1138,78 @@ class ZoneRoom{
   }
 }
 
+/* ===== v84 城門換房：大地圖開著時，把原本的門換成井口、樓梯、梯子、升降台；前庭多三條捷徑（拿到鑰匙才放得下來） ===== */
+const CITY_THINGS={
+  court:{water:{type:"well",op:"water"},tower:{type:"passage",op:"to-tower",art:"z-stairs-up",h:150,w:110},belfry:{type:"liftpad",op:"to-belfry"}},
+  water1:{back:{type:"passage",op:"to-court",art:"z-ladder",h:260,w:62}},
+  tower1:{back:{type:"passage",op:"to-court",art:"z-stairs-down",h:150,w:110}},
+  belfry1:{back:{type:"liftpad",op:"to-court"}},
+  water3:{home:{at:"cut-water"}},tower3:{home:{at:"cut-tower"}},belfry3:{home:{at:"cut-belfry"}}
+};
+const CITY_EXTRA={court:[
+  {type:"cut",id:"cut-water",x:196,short:"water",to:"water3",at:"home",label:"水道"},
+  {type:"cut",id:"cut-tower",x:1645,short:"tower",to:"tower3",at:"home",label:"城樓"},
+  {type:"cut",id:"cut-belfry",x:1875,short:"belfry",to:"belfry3",at:"home",label:"鐘樓"}]};
+const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
+/* 路口名牌：上面掛那一區鑰匙的圖案，一看就知道通到哪把鑰匙 */
+function zoneWayPlate(room,d,h){
+  if(d.icon)room.emblem(d.x,d.base-h-48,d.icon,true);
+  if(d.label)room.plate(d.x,d.base-h-14,d.label);
+}
+const zoneWayMark=(room,op)=>!op||room.blockReason(op)?"shut":zoneWorld(room.zoneId).seen.includes(op.to)?"seen":"new";
+Object.assign(ZONE_PARTS,{
+  /* 樓梯、梯子：按上走 */
+  passage(room,d){
+    const s=room.s,B=d.base,op=()=>room.openingById(d.op);
+    softShadow(s,d.x,B+5,d.w+20,14,.55);
+    zoneImg(s,d.art,d.x,B+6,d.h,3.4,d.w);
+    zoneWayPlate(room,d,d.h);
+    return {r:62,mark:()=>zoneWayMark(room,op()),use:()=>room.takeOpening(op())};
+  },
+  /* 升降台：站上去按上，連人帶台移出畫面 */
+  liftpad(room,d){
+    const s=room.s,B=d.base,op=()=>room.openingById(d.op);
+    softShadow(s,d.x,B+5,150,14,.55);
+    if(s.textures.exists("z-bridge-chain"))for(const x of [d.x-52,d.x+52])s.add.tileSprite(x,-10,10,B+4,"z-bridge-chain").setOrigin(.5,0).setDepth(2.6).setTileScale(.35,.35).setAlpha(.85);
+    const pad=s.textures.exists("z-lift")?s.add.image(d.x,B-4,"z-lift").setOrigin(.5,.06).setDisplaySize(124,32).setDepth(6.2)
+      :stoneImage(s,stoneArt(s,"z-cv-liftpad",124,18,({fill})=>{fill("#6c7398",0,0,124,14);fill("#eaf3ff",0,0,124,3)}),d.x-62,B-4).setDepth(6.2);
+    zoneWayPlate(room,d,190);
+    return {r:62,mark:()=>zoneWayMark(room,op()),use:()=>room.takeOpening(op(),pad)};
+  },
+  /* 井口：先按上掀蓋子（只要一次），之後跳起來落進去；走路經過不會掉下去 */
+  well(room,d){
+    const s=room.s,B=d.base,open=()=>room.done("well-open"),op=()=>room.openingById(d.op),tex=()=>open()?"z-well-open":"z-well-shut";
+    softShadow(s,d.x,B+5,150,16,.6);
+    const im=zoneImg(s,tex(),d.x,B+6,68,6.4,124);
+    zoneWayPlate(room,d,92);
+    return {r:62,mark:()=>open()?zoneWayMark(room,op()):"new",
+      use:()=>{
+        if(!open()){zoneWorld(room.zoneId).solved.push("well-open");save(true);
+          if(s.textures.exists(tex()))im.setTexture(tex()).setScale(68/s.textures.get(tex()).getSourceImage().height);
+          playCue("prop-stamp",.7);room.say0("井蓋掀開了。跳起來，落進井裡！");return}
+        room.say0("跳起來，落進井裡！");
+      },
+      update:()=>{
+        const h=s.hero,b=h.body;
+        if(open()&&!room.busy&&!room.locked&&!b.blocked.down&&b.velocity.y>0&&Math.abs(h.x-d.x)<40&&b.bottom>B-64&&b.bottom<B-6)room.takeOpening(op());
+      }};
+  },
+  /* 前庭捷徑：拿到那一區的鑰匙，回到前庭時鐵柵拉開、露出梯子 */
+  cut(room,d){
+    const s=room.s,B=d.base,open=()=>zoneWorld(room.zoneId).short.includes(d.short);
+    softShadow(s,d.x,B+5,120,14,.6);
+    const ladder=zoneImg(s,"z-ladder",d.x,B+5,236,3.2,58),gate=zoneImg(s,"z-shutter",d.x,B+6,188,3.3,76);
+    room.plate(d.x,B-250,d.label+"捷徑");
+    if(!open())ladder.setVisible(false);
+    else if(room.done(d.id))gate.setVisible(false);
+    else{zoneWorld(room.zoneId).solved.push(d.id);save(true);
+      room.later(600,()=>{playCue("prop-stamp",.7);s.fxRing(d.x,B-90,0xffe694,1.2);room.say0("通往"+d.label+"的鐵柵拉開了！");
+        s.tweens.add({targets:gate,y:gate.y-170,alpha:0,duration:1100,ease:"Cubic.easeInOut"})})}
+    return {r:56,mark:()=>open()?"seen":"shut",
+      use:()=>{if(open())room.go(d.to,d.at);else room.say0("梯子收在上面。拿到"+d.label+"的鑰匙才放得下來。")}};
+  }
+});
+
 /* v84 以通用多區契約註冊城門（pro-01）；主幹在獨立檔 trunk.js 自行註冊 */
 if(typeof Castle!=="undefined"){
   Castle.registerZone("pro-01",{
@@ -1099,32 +1220,52 @@ if(typeof Castle!=="undefined"){
     chests:["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"],
     shorts:["water","tower","belfry"],
     solved:["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
-      "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],
+      "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3",
+      "well-open","cut-water","cut-tower","cut-belfry"],
     textures:ZONE_TEX,
     map:ZONES.map,links:ZONES.links,icons:ZONES.icons,names:ZONES.names,
-    edgeReplace:{bridge:["back"],tower1:["next"],tower2:["back"]},
+    edgeReplace:{bridge:["back","toCourt"],court:["toBridge"],
+      tower1:["next"],tower2:["back","next"],tower3:["back"],water1:["next"],water2:["back","next"],water3:["back"],
+      belfry1:["next"],belfry2:["back","next"],belfry3:["back"],engine1:["back","next"],engine2:["back","next"],engine3:["back"]},
     openings:{
-      bridge:[{id:"edge-pier",dir:"left",to:"cloud-pier",at:"to-bridge"},
-        {id:"edge-court",dir:"right",to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。"}],
+      /* 城門換房：左右走邊緣、上下走井口／樓梯／升降台；只有城門大門、鑰匙房的門、守衛廳、歇腳間留門。
+         toX／toY＝走進下一房站的位置（高台要寫 toY）。door 類的只給小地圖與檢查用。 */
+      bridge:[{id:"edge-pier",dir:"left",to:"cloud-pier",at:"to-bridge",label:"雲渡口"},
+        {id:"edge-court",dir:"right",to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"中央前庭",toX:100,toY:GROUND_Y}],
       court:[
-        {id:"edge-bridge",dir:"left",to:"bridge",at:"toCourt"},
-        {id:"to-belfry",dir:"up",to:"belfry1",at:"back",kind:"door"},
-        {id:"to-tower",dir:"up",to:"tower1",at:"back",kind:"door"},
-        {id:"to-water",dir:"down",to:"water1",at:"back",kind:"door"},
-        {id:"edge-engine",dir:"right",to:"engine1",at:"back",need:"gate",kind:"door"}
+        {id:"edge-bridge",dir:"left",to:"bridge",at:"toCourt",label:"吊橋外",toX:1076,toY:GROUND_Y},
+        {id:"to-belfry",dir:"up",to:"belfry1",at:"back",kind:"lift",teleport:true,toX:110,toY:GROUND_Y}, /* 長升降台：斜著載到鐘樓最左邊那一間 */
+        {id:"to-tower",dir:"up",to:"tower1",at:"back",kind:"stair",toX:120,toY:GROUND_Y},
+        {id:"water",dir:"down",to:"water1",at:"back",kind:"well",toX:120,toY:GROUND_Y},
+        {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate"}, /* 城門大門：鎖解開後按上走進去 */
+        {id:"cut-water",dir:"down",to:"water3",at:"home",kind:"door",needShort:"water"},
+        {id:"cut-tower",dir:"up",to:"tower3",at:"home",kind:"door",needShort:"tower"},
+        {id:"cut-belfry",dir:"up",to:"belfry3",at:"home",kind:"door",needShort:"belfry"}
       ],
-      belfry1:[{id:"to-court",dir:"down",to:"court",at:"belfry",kind:"door"},{id:"to-belfry2",dir:"left",to:"belfry2",at:"back",need:"belfry1"}],
-      belfry2:[{id:"to-belfry1",dir:"right",to:"belfry1",at:"next"},{id:"to-belfry3",dir:"left",to:"belfry3",at:"back",need:"belfry2"}],
-      belfry3:[{id:"to-belfry2",dir:"right",to:"belfry2",at:"next"},{id:"short-belfry",dir:"down",to:"court",at:"belfry",kind:"door",oneWay:true,short:"belfry"}],
-      tower1:[{id:"to-court",dir:"down",to:"court",at:"tower",kind:"door"},{id:"edge-next",dir:"right",to:"tower2",at:"edge-back",need:"tower1",needMsg:"石門還沒打開。"}],
-      tower2:[{id:"edge-back",dir:"left",to:"tower1",at:"edge-next"},{id:"to-tower3",dir:"right",to:"tower3",at:"back",need:"tower2"}],
-      tower3:[{id:"to-tower2",dir:"left",to:"tower2",at:"next"},{id:"short-tower",dir:"down",to:"court",at:"tower",kind:"door",oneWay:true,short:"tower"}],
-      water1:[{id:"to-court",dir:"up",to:"court",at:"water",kind:"door"},{id:"to-water2",dir:"right",to:"water2",at:"back",need:"water1"}],
-      water2:[{id:"to-water1",dir:"left",to:"water1",at:"next"},{id:"to-water3",dir:"right",to:"water3",at:"back",need:"water2"}],
-      water3:[{id:"to-water2",dir:"left",to:"water2",at:"next"},{id:"short-water",dir:"up",to:"court",at:"water",kind:"door",oneWay:true,short:"water"}],
-      engine1:[{id:"to-court",dir:"left",to:"court",at:"gate",kind:"door"},{id:"to-engine2",dir:"right",to:"engine2",at:"back",need:"engine1"}],
-      engine2:[{id:"to-engine1",dir:"left",to:"engine1",at:"next"},{id:"to-engine3",dir:"right",to:"engine3",at:"back",need:"engine2"}],
-      engine3:[{id:"to-engine2",dir:"left",to:"engine2",at:"next"},{id:"to-square",dir:"up",to:"square",at:"back",need:"engine3"}],
+      belfry1:[{id:"to-court",dir:"down",to:"court",at:"belfry",kind:"lift",teleport:true,toX:1760,toY:GROUND_Y},
+        {id:"to-belfry2",dir:"right",to:"belfry2",at:"back",y:285,need:"belfry1",needMsg:"門還鎖著：要搭升降台，站到頂再離開。",label:"下一間",toX:80,toY:GROUND_Y}],
+      belfry2:[{id:"to-belfry1",dir:"left",to:"belfry1",at:"next",label:"上一間",toX:1080,toY:285},
+        {id:"to-belfry3",dir:"right",to:"belfry3",at:"back",y:212,need:"belfry2-fight",needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",label:"下一間",toX:80,toY:GROUND_Y}],
+      belfry3:[{id:"to-belfry2",dir:"left",to:"belfry2",at:"next",label:"上一間",toX:1080,toY:212},
+        {id:"short-belfry",dir:"down",to:"court",at:"cut-belfry",kind:"door",needShort:"belfry"}],
+      tower1:[{id:"to-court",dir:"down",to:"court",at:"tower",kind:"stair",toX:1325,toY:GROUND_Y},
+        {id:"edge-next",dir:"right",to:"tower2",at:"edge-back",need:"tower1",label:"下一間",toX:80,toY:GROUND_Y}],
+      tower2:[{id:"edge-back",dir:"left",to:"tower1",at:"edge-next",label:"上一間",toX:1080,toY:GROUND_Y},
+        {id:"to-tower3",dir:"right",to:"tower3",at:"back",need:"tower2-fight",label:"下一間",toX:80,toY:GROUND_Y}],
+      tower3:[{id:"to-tower2",dir:"left",to:"tower2",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
+        {id:"short-tower",dir:"down",to:"court",at:"cut-tower",kind:"door",needShort:"tower"}],
+      water1:[{id:"to-court",dir:"up",to:"court",at:"water",kind:"ladder",toX:640,toY:GROUND_Y},
+        {id:"to-water2",dir:"right",to:"water2",at:"back",need:"water1",label:"下一間",toX:80,toY:GROUND_Y}],
+      water2:[{id:"to-water1",dir:"left",to:"water1",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
+        {id:"to-water3",dir:"right",to:"water3",at:"back",y:285,need:"water2-fight",needMsg:"高台的門卡著。要讓箱子浮在發亮的卡槽上。",label:"下一間",toX:80,toY:GROUND_Y}],
+      water3:[{id:"to-water2",dir:"left",to:"water2",at:"next",label:"上一間",toX:1080,toY:285},
+        {id:"short-water",dir:"up",to:"court",at:"cut-water",kind:"door",needShort:"water"}],
+      engine1:[{id:"to-court",dir:"left",to:"court",at:"gate",label:"回前庭",toX:965,toY:GROUND_Y}, /* 走出去就是從城門出來 */
+        {id:"to-engine2",dir:"right",to:"engine2",at:"back",need:"engine1",label:"下一間",toX:80,toY:GROUND_Y}],
+      engine2:[{id:"to-engine1",dir:"left",to:"engine1",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
+        {id:"to-engine3",dir:"right",to:"engine3",at:"back",need:"engine2-fight",label:"下一間",toX:80,toY:GROUND_Y}],
+      engine3:[{id:"to-engine2",dir:"left",to:"engine2",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
+        {id:"to-square",dir:"up",to:"square",at:"back",need:"engine3",kind:"door"}],
       square:[{id:"to-engine3",dir:"down",to:"engine3",at:"next",kind:"door"},{id:"edge-trunk",dir:"right",to:"trunk-west",at:"to-square",toX:100,toY:GROUND_Y}]
     },
     rooms:{
@@ -1134,9 +1275,9 @@ if(typeof Castle!=="undefined"){
       engine2:{name:"內門機房・水光間",node:"engine",grid:{x:-3,y:2,w:1,h:1},bg:"z-bg-engine",ledge:"brass",width:1170},
       engine3:{name:"內門機房・總樞間",node:"engine",grid:{x:-2,y:2,w:1,h:1},bg:"z-bg-engine",ledge:"brass",width:1170,chests:["engine-chest"]},
       square:{name:"守衛廳",kind:"guard",grid:{x:-2,y:1,w:1,h:1},bg:"z-bg-square",ledge:"stone",width:1170,bossId:"pro-01"},
-      belfry3:{name:"鐘樓・回聲橋",node:"belfry",grid:{x:-8,y:1,w:1,h:1},bg:"z-bg-belfry",ledge:"brass",width:1170},
+      belfry3:{name:"鐘樓・回聲橋",node:"belfry",grid:{x:-6,y:1,w:1,h:1},bg:"z-bg-belfry",ledge:"brass",width:1170},
       belfry2:{name:"鐘樓・雙升降台",node:"belfry",grid:{x:-7,y:1,w:1,h:1},bg:"z-bg-belfry",ledge:"brass",width:1170,chests:["belfry-chest","belfry-sky"],ambush:"belfry2-fight"},
-      belfry1:{name:"鐘樓・鐘梯",node:"belfry",grid:{x:-6,y:1,w:1,h:1},bg:"z-bg-belfry",ledge:"brass",width:1170},
+      belfry1:{name:"鐘樓・鐘梯",node:"belfry",grid:{x:-8,y:1,w:1,h:1},bg:"z-bg-belfry",ledge:"brass",width:1170},
       tower1:{name:"城樓・鏡廳",node:"tower",grid:{x:-5,y:1,w:1,h:1},bg:"z-bg-tower",ledge:"stone",width:1170,chests:["tower-sky"]},
       tower2:{name:"城樓・雙鏡間",node:"tower",grid:{x:-4,y:1,w:1,h:1},bg:"z-bg-tower",ledge:"stone",width:1170,chests:["tower-chest"],ambush:"tower2-fight"},
       tower3:{name:"城樓・望塔",node:"tower",grid:{x:-3,y:1,w:1,h:1},bg:"z-bg-tower",ledge:"stone",width:1170},

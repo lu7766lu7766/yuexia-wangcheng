@@ -62,6 +62,8 @@ class SquareRoom extends QuestRoom{
       const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
     }
     this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
+    /* 右邊走出去就是主幹：寫出來才知道有這條路 */
+    this.trunkSign=castleOn()?this.plate(this.data.width-70,GROUND_Y-175,"主幹 ▶"):null;
     s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
@@ -250,14 +252,17 @@ class SquareRoom extends QuestRoom{
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
-  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>leaveQuest()]]}
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>this.toHall(()=>leaveQuest())]]}
   lost(){this.resetLamp();super.lost()}
-  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],...done]}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房） */
+  toHall(old){if(castleOn())Zones.enter("trunk-hall","");else old()}
+  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],
+    ...done.map(([text,act])=>text==="回到"+hallName()?[text,()=>this.toHall(act)]:[text,act])]}
   update(time,dt){
     super.update(time,dt);
     this.mark.setVisible(false);
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
-    const calm=this.phase==="explore";
+    const calm=this.phase==="explore";this.trunkSign?.setVisible(calm);
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();
   }

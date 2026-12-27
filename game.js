@@ -3264,7 +3264,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(kind)loadImg(...mobFallback[kind])
       });
     }else for(const [key,path] of Object.values(mobFallback))loadImg(key,path);
-    if(typeof Zones!=="undefined"&&!this.cfg.zone)Zones.release(this);
+    if(typeof Zones!=="undefined")Zones.releaseOthers(this,this.cfg.zone);
     if(this.cfg.mode==="quest")for(const [k,f] of this.cfg.zone?Zones.textures(this.cfg.zone):Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
     if(this.cfg.mode==="boss"){
       for(const n of BOSS_ART.names){
