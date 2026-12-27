@@ -1,8 +1,88 @@
 "use strict";
-/* v87 分揀室：房間資料與分區註冊。盤面規則在 puzzle-belts.js，盤面畫面在 zone-sort-view.js；
+/* v87 分揀室：房間資料、各房自己的零件、分區註冊。盤面規則在 puzzle-belts.js，盤面畫面在 zone-sort-view.js；
    框架在 zone-puzzle.js（解謎房）與 zone-guard.js（守衛房）。
-   房：1 分揀前廳 → 2 兩色帶 → 3 斷帶間 → 4 退件桌 → 5 停擺的機器 → 6 廢信坑（伏擊）→ 7 共用帶 → 8 總分揀台 → 9 守衛房；10 密室。
-   這一版先做 2、7、9（其餘房間確認後再接）。 */
+   房：1 分揀前廳 → 2 兩色帶 → 3 斷帶間 → 4 退件桌 → 5 停擺的機器 → 6 廢信坑（伏擊）→ 7 共用帶 → 8 總分揀台 → 9 守衛房；
+   10 密室在 6 的正上方（變蝠從通風口飛上去）。8 房推倒廢信堆就是通回主幹西翼的滑道。 */
+
+/* 圖：有畫好的用畫好的，還沒補到的先用畫的頂著 */
+const sortKey=(s,name)=>s.textures.exists("s-"+name)?"s-"+name:sortStandIn(s,name);
+const sortPic=(s,name,x,base,depth,k=1)=>s.add.image(x,base,sortKey(s,name)).setOrigin(.5,1).setDisplaySize(SORT_SIZE[name][0]*k,SORT_SIZE[name][1]*k).setDepth(depth);
+
+/* 分揀長：開場、卡住時指方向、信分完收尾 */
+function sortNpcPart(room,d){
+  const s=room.s,im=zoneImg(s,"s-npc",d.x,GROUND_Y+5,176,8.4);
+  s.add.ellipse(d.x,GROUND_Y+6,74,12,0x000000,.42).setDepth(3);
+  room.plate(d.x,GROUND_Y-192,"分揀長");
+  let talked=false;
+  const after="就像去圖書館借書：書號寫錯，是你要改；借書機壞了，就得等館員修。";
+  const lines=()=>{
+    if(S.lit.includes("pro-04"))return ["印章拿回來了！",after,"記得喔，收到回信才看得到印章；連回信都沒有，就什麼章也看不到。"];
+    if(room.done("sort-8"))return ["信全分對了！守衛門開了，去找骨頭總管拿回印章。",after];
+    if(room.done("sort-2"))return ["卡住的話，先看信上蓋的是什麼印，再看帶子指到哪一台。","信停住不動，就看帶子上的箭頭指哪邊。"];
+    return ["回信堆成山啦！每一封都蓋了印章，可是新來的信使看不懂顏色。","看懂印章，就知道下一步該做什麼：收下、改地址、重寫，還是等一等。","往右走，把分信的帶子一間一間接好。"];
+  };
+  return {r:70,glowAt:[d.x,GROUND_Y-90],mark:()=>talked?"seen":"new",
+    use:()=>{talked=true;room.say("分揀長","assets/hd73/sort-face.webp",lines())},
+    update:()=>im.setFlipX(s.hero.x>d.x)};
+}
+
+/* 前廳牆上的四色口：四種印章各一個口，先認得顏色和圖案 */
+function sortMouthsPart(room,d){
+  const s=room.s;
+  [["green",0x6ce0a4,"收下"],["blue",0x80c9ff,"改地址"],["yellow",0xf6cd70,"重寫"],["red",0xff8a8a,"等一等"]].forEach(([seal,color,word],i)=>{
+    const x=d.x+i*120,y=196;
+    const g=s.add.graphics().setDepth(3.2);
+    g.fillStyle(0x241c28,.95).fillRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6}).lineStyle(3,color,1).strokeRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6});
+    g.fillStyle(0x07050c,1).fillRect(x-28,y+6,56,12).fillStyle(0xb08d4a,1).fillRect(x-34,y+20,68,5);
+    s.add.image(x,y-18,sortKey(s,"seal-"+seal)).setDisplaySize(40,40).setDepth(3.3);
+    room.plate(x,y+50,word);
+  });
+  return {};
+}
+
+/* 廢信堆：密室和廢信坑的擺設。d.say 有寫的可以按上看看 */
+function sortHeapPart(room,d){
+  const s=room.s,k=d.k||1;
+  softShadow(s,d.x,GROUND_Y+5,150*k,14,.5);
+  sortPic(s,"heap",d.x,GROUND_Y+8,6.2,k);
+  if(!d.say)return {};
+  room.plate(d.x,GROUND_Y+6,d.label);
+  return {r:60,glowAt:[d.x,GROUND_Y-60],mark:()=>"seen",use:()=>room.say0(d.say)};
+}
+
+/* 高處的通風口：裡面有路，跳不上去，要飛 */
+function sortVentPart(room,d){
+  const s=room.s,x=d.x;
+  sortPic(s,"vent",x,d.top+30,3.4);
+  room.plate(x,d.top-44,"通風口");
+  return {r:60,glowAt:[x,d.top],mark:()=>"seen",use:()=>room.say0("通風口在高處，裡面有風。跳不到，除非能飛上去。")};
+}
+
+/* 第 8 房的廢信堆：信分完後推下去，堆成通回主幹的滑道 */
+function sortPilePart(room,d){
+  const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
+    pushed=()=>w().short.includes("trunk")||room.done("sort-short"),active=()=>room.opened("sort-8")||pushed();
+  softShadow(s,x,GROUND_Y+5,130,14,.55);
+  const heap=sortPic(s,"heap",x,GROUND_Y+8,6.1,.8),chute=sortPic(s,"chute",x+10,GROUND_Y+8,6.1,.8).setVisible(false);
+  const plate=room.plate(x,GROUND_Y+6,"廢信堆");
+  let busy=false;
+  const flat=()=>{heap.setVisible(false);chute.setVisible(true);plate.setText("滑道回主幹")};
+  const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那面裂牆一致 */
+  return {r:64,glowAt:[x,GROUND_Y-60],
+    mark:()=>active()?"new":"seen",
+    use:()=>{
+      if(!active()){room.say0("一大堆退回的廢信，後面好像有風。現在推它還太早。");return}
+      if(pushed()){room.go("trunk-west","sort-wall");return}
+      if(busy)return;busy=true;
+      zoneSfx("flap");s.tweens.add({targets:heap,angle:-16,y:heap.y+14,scaleY:heap.scaleY*.6,duration:560,ease:"Quad.In"});
+      room.cutscene(640,()=>{
+        busy=false;keep();flat();s.fxShake(300,.005);s.fxDust(x,GROUND_Y+2,2,.8);
+        room.solve("sort-short");room.say0("廢信堆滑下去，堆成一道通回主幹的滑道！");
+      });
+    },
+    arrive:()=>{if(active()&&pushed()){keep();flat()}}
+  };
+}
 
 /* 附件桿：一支桿輪著換三片缺角（按一次換下一片），裝錯看得到、立刻可以再換 */
 function sortFitPart(room,d){
@@ -26,8 +106,29 @@ function sortBeltRoom(board,slots,things,text){
 /* 提示三段：一句白話 → 下一步發光 → 做給你看 */
 const sortHints=(first,second,at)=>[{at,text:first},{at:at+45,text:second,glow:"next"},{at:at+90,text:"看好了，下一步是這樣。",glow:"next",demo:"next"}];
 
+/* 沒有盤面的房（前廳、廢信坑、密室） */
+const sortPlainRoom=(name,bg,things,extra)=>({name,width:1170,safe:true,bg,ledge:"iron",gaps:[],platforms:[],things,...extra});
+
 function sortRooms(){
   return {
+    "sort-1":sortPlainRoom("分揀前廳","s-bg-front",[
+      {type:"door",id:"to-trunk",x:300,to:"trunk-west",at:"door-pro-04",label:"回主幹"},
+      {type:"sort-mouths",id:"mouths",x:410},
+      {type:"sort-npc",id:"chief",x:600},
+      {type:"door",id:"to-guard",x:900,to:"sort-9",at:"to-sort1",label:"守衛房",ready:room=>room.opened("sort-8"),readyMsg:"守衛門鎖著。信全部分對了，它才會開。"}
+    ],{goal:"目標：往右走，開始分信",intro:"回信堆成山了。找分揀長問問，再往右走。"}),
+    "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
+      {type:"sort-heap",id:"heap-a",x:380,k:.9},
+      {type:"sort-vent",id:"to-secret",x:720,top:200},
+      {type:"door",id:"to-7",x:900,to:"sort-7",at:"to-6",label:"往共用帶",need:"sort-ambush",needMsg:"先打退這些小鬼。"},
+      {type:"sort-heap",id:"heap-b",x:1060,k:.8}
+    ],{ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，門才打得開。",mobs:[[520,"imp"],[680,"skeleton"],[860,"imp"]]},
+      goal:(w,room)=>w.solved.includes("sort-ambush")?"目標：走進往共用帶的門":"目標：打退怪物",intro:"廢信堆得比人還高。高處有個通風口。"}),
+    "sort-10":sortPlainRoom("密室","s-bg-front",[
+      {type:"door",id:"to-6",x:300,to:"sort-6",at:"to-secret",label:"跳回廢信坑"},
+      {type:"sort-heap",id:"old",x:540,label:"舊信堆",say:"一疊退回來的舊信，地址都寫錯了。沒改對之前，寄幾次都一樣。"},
+      {type:"chest",id:"sort-vent-chest",x:780}
+    ],{mobs:[[900,"imp"]],goal:"目標：看看通風口後面藏了什麼",intro:"分揀長找不到的舊信，都堆在這裡。"}),
     "sort-2":sortBeltRoom(2,{x:420,y:236},[],{
       goal:"目標：兩封信都換成綠印，送進收件口",
       intro:"出信口一次送一封。拉放行桿之前，先看擋板指哪裡。",
@@ -48,7 +149,7 @@ function sortRooms(){
       intro:"紅印是對方的機器壞了。再寄幾次都沒用，得上樓把零件送過去。",
       doneText:"四封都收到了！右邊的石門開了。",
       hints:sortHints("紅印的信停在待修架。零件箱在右邊，跳上去就是隔牆口。","零件送過去、燈轉綠，再回來放行。其他顏色的信照印章走。",50)}),
-    "sort-8":sortBeltRoom(8,{x:808,y:262},[],{
+    "sort-8":sortBeltRoom(8,{x:808,y:262},[{type:"sort-pile",id:"pile",x:1450}],{
       goal:()=>zoneWorld("pro-04").puzzle?.["sort-8"]?.settings?.outlet?"目標：四封信都換成綠印，送進收件口":"目標：先修好左邊的出信機",
       intro:"出信機壞了，一封信都出不來。修好它再開始分。",
       doneText:"四封都收到了！右邊往守衛房的石門開了。",
@@ -72,33 +173,60 @@ function sortGuardData(){
     scene:{center:{...QUEST_ROOMS["pro-04"].scene.center,tint:0x6a628a}},
     talk:{exit:"回分揀廳",tipAsk:"走近骨頭總管，頭上出現符號就按上。",tipPass:"考驗已通過：走近骨頭總管按上，直接開戰。",
       tipWon:"印章拿回來了。想再挑戰，走近按上就行。",retry:"再想一想",goalAsk:"目標：接受骨頭總管的考驗",goalFight:"目標：迎戰骨頭總管"},
-    guard:{bg:"s-bg-main",exit:["sort-2",""],after:["回分揀廳看看","sort-2",""],notes:QUEST_ROOMS["pro-04"].props.map(p=>p.note),
+    guard:{bg:"s-bg-main",exit:["sort-1","to-guard"],after:["回分揀廳看看","sort-1","to-guard"],notes:QUEST_ROOMS["pro-04"].props.map(p=>p.note),
       backlight:0xd9b14a}});
 }
 
 /* 需要的程式少一支就整區不註冊：分揀室退回原本的房間，不會走進壞掉的地圖 */
 if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=="undefined"&&typeof sortBeltView==="function"
    &&typeof zoneControlPart==="function"&&typeof guardData==="function"&&typeof hallDoorPart==="function"){
-  Castle.registerPart("sort-fit",sortFitPart);
-  Castle.registerPart("sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"}));
+  for(const [type,part] of [["sort-fit",sortFitPart],["sort-npc",sortNpcPart],["sort-mouths",sortMouthsPart],["sort-heap",sortHeapPart],
+    ["sort-vent",sortVentPart],["sort-pile",sortPilePart],["sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"})]])Castle.registerPart(type,part);
   Object.assign(ZONES.rooms,sortRooms());
 
+  const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const grid=(x,y,w=1)=>({x,y,w,h:1});
   /* 往右走＝地圖往右：下排 1～6，上排 7～10（10 在廢信坑正上方） */
-  const rooms={"sort-2":["兩色帶",grid(-7,0),"s-bg-belt"],"sort-3":["斷帶間",grid(-6,0),"s-bg-belt"],
-    "sort-4":["退件桌",grid(-5,0),"s-bg-belt"],"sort-5":["停擺的機器",grid(-4,0,2),"s-bg-belt"],"sort-8":["總分揀台",grid(-6,-1,2),"s-bg-belt"],
-    "sort-7":["共用帶",grid(-8,-1,2),"s-bg-belt"],"sort-9":["守衛房",grid(-4,-1),"s-bg-main",{kind:"guard",bossId:"pro-04"}]};
+  const rooms={
+    "sort-1":["分揀前廳",grid(-8,0),"s-bg-front"],"sort-2":["兩色帶",grid(-7,0)],"sort-3":["斷帶間",grid(-6,0)],
+    "sort-4":["退件桌",grid(-5,0)],"sort-5":["停擺的機器",grid(-4,0,2)],"sort-6":["廢信坑",grid(-2,0)],
+    "sort-7":["共用帶",grid(-8,-1,2)],"sort-8":["總分揀台",grid(-6,-1,2)],
+    "sort-9":["守衛房",grid(-4,-1),"s-bg-main",{kind:"guard",bossId:"pro-04"}],"sort-10":["密室",grid(-2,-1),"s-bg-front",{kind:"secret"}]
+  };
   Castle.registerZone("pro-04",{
     name:"分揀室",prefix:"分揀室",chapter:"pro",stageId:"pro-04",gateKey:"分揀室",legacyDefaultOpen:true,built:true,
-    start:"sort-2",fallback:"trunk-hall",bgm:"search",
+    start:"sort-1",fallback:"trunk-hall",bgm:"search",
     shorts:["trunk"],
-    solved:["sort-2","sort-3","sort-4","sort-5","sort-7","sort-8"],
+    chests:["sort-vent-chest"],
+    solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],
     textures:SORT_TEX,
-    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg,ledge:"iron",built:true,...extra}])),
-    openings:{},
+    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"s-bg-belt",ledge:"iron",built:true,...extra}])),
+    openings:{
+      /* 主幹和分揀室的方格不相鄰，用門接；回程開口在 trunk.js（西翼豎井的分揀室大門和裂牆） */
+      "sort-1":[edge("to-2","right","sort-2","to-1"),edge("to-trunk","up","trunk-west","door-pro-04",{kind:"door"}),
+        edge("to-guard","down","sort-9","to-sort1",{kind:"door",need:"sort-8"})],
+      "sort-2":[edge("to-1","left","sort-1","to-2"),edge("to-3","right","sort-3","to-2",{need:"sort-2"})],
+      "sort-3":[edge("to-2","left","sort-2","to-3"),edge("to-4","right","sort-4","to-3",{need:"sort-3"})],
+      "sort-4":[edge("to-3","left","sort-3","to-4"),edge("to-5","right","sort-5","to-4",{need:"sort-4"})],
+      "sort-5":[edge("to-4","left","sort-4","to-5"),edge("to-6","right","sort-6","to-5",{need:"sort-5"})],
+      "sort-6":[edge("to-5","left","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{kind:"door",need:"sort-ambush"}),
+        edge("to-secret","up","sort-10","to-6",{ability:"bat",x:720,y:230,w:120})],
+      "sort-7":[edge("to-6","left","sort-6","to-7"),edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
+      "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"}),
+        edge("short-sort","down","trunk-west","",{kind:"door",oneWay:true,short:"trunk"})],
+      "sort-9":[edge("to-sort8","left","sort-8","to-guard"),edge("to-sort1","down","sort-1","to-guard",{kind:"door"})],
+      "sort-10":[edge("to-6","down","sort-6","to-secret",{kind:"door"})]
+    },
     extra:{
       /* 舊存檔已經點亮分揀室的：守衛房和所有房間直接走得進去，機關可自由玩 */
-      free:()=>Array.isArray(S.lit)&&S.lit.includes("pro-04")
+      free:()=>Array.isArray(S.lit)&&S.lit.includes("pro-04"),
+      /* 從地圖或房門進分揀室：考驗過了還沒打贏就直接去守衛房；從主幹的大門走進來是第 1 房；其他回上次離開的房間 */
+      enter(){
+        const z=Castle.zone("pro-04"),fromTrunk=Castle.world().zone===CASTLE.trunkZone,
+          here=[Castle.world().room,zoneWorld("pro-04").here].find(k=>z.rooms[k]?.built);
+        const key=questState("pro-04").pass&&!S.lit.includes("pro-04")?"sort-9":fromTrunk?z.start:here||z.start;
+        Zones.enter(key,key==="sort-9"?"back":fromTrunk?"to-trunk":"");
+      }
     }
   });
 }

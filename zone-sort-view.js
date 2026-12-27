@@ -4,7 +4,7 @@
 const SORT_ART="assets/hd87/";
 const SORT_TEX={
   "s-bg-front":SORT_ART+"bg-sort-front.webp","s-bg-belt":SORT_ART+"bg-sort-belt.webp","s-bg-main":SORT_ART+"bg-sort-main.webp",
-  "s-door":"assets/hd82/door-stone.webp",
+  "s-door":"assets/hd82/door-stone.webp","s-npc":"assets/hd73/sort-npc.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries(["belt","belt-dead","belt-broken","belt-spare","belt-arrow","roller","flap","handle","handle-go",
     "seal-green","seal-blue","seal-yellow","letter","letter-torn-1","letter-torn-2","letter-torn-3","patch-1","patch-2","patch-3",
@@ -15,7 +15,7 @@ const SORT_SIZE={belt:[64,26],"belt-dead":[64,26],"belt-broken":[80,60],"belt-sp
   flap:[70,24],handle:[60,80],"handle-go":[60,90],"seal-green":[30,30],"seal-blue":[30,30],"seal-yellow":[30,30],"seal-red":[30,30],
   letter:[56,40],"letter-torn-1":[56,40],"letter-torn-2":[56,40],"letter-torn-3":[56,40],"patch-1":[24,24],"patch-2":[24,24],"patch-3":[24,24],
   outlet:[90,110],"outlet-broken":[90,110],inbox:[100,130],"desk-address":[130,120],"desk-write":[130,120],"rack-repair":[110,130],
-  part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
+  heap:[150,90],chute:[180,100],vent:[84,60],part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
 /* 缺角形狀 → 圖號：斜角（三角）、方口、弧口 */
 const SORT_PIECE={triangle:1,square:2,round:3};
 const SORT_STATION={green:"inbox",blue:"desk-address",yellow:"desk-write",red:"rack-repair"};
@@ -34,6 +34,12 @@ function sortStandIn(s,name){
     box(14,10,8,32,"#6a4a30");box(108,10,8,32,"#6a4a30");box(10,6,110,8,"#4a3524","#c09a4a");box(36,30,34,10,"#efe2c4");dot(92,32,8,"#c98a3a","#ffd98a")}
   else if(name==="rack-repair"){box(6,6,98,122,"#2c2a36","#8a7a5a");box(14,62,82,6,"#8a6a3a");box(14,104,82,6,"#8a6a3a");gear(38,36,20,"#9a8a6a","#2c2a36");gear(72,44,14,"#7a6c52","#2c2a36");box(30,74,50,28,"#4a4456","#9a8ab0")}
   else if(name==="outlet-broken"){box(8,18,74,84,"#4a3c34","#8a6a4a");box(20,46,50,9,"#0b0a14");g.strokeStyle="#1a1218";g.lineWidth=3;g.beginPath();g.moveTo(58,18);g.lineTo(46,50);g.lineTo(62,70);g.lineTo(50,102);g.stroke()}
+  else if(name==="heap"){ /* 一堆信封 */
+    for(let i=0;i<46;i++){const row=Math.floor(i/10),n=i%10,px=8+row*13+n*(w-34-row*26)/9,py=h-14-row*17-(n*7%5);
+      g.save();g.translate(px+10,py+7);g.rotate(((i*37)%11-5)*.09);box(-13,-9,26,18,i%3?"#d9c9a3":"#c4b08a","#5a4630");g.strokeStyle="#7a6448";g.beginPath();g.moveTo(-13,-9);g.lineTo(0,1);g.lineTo(13,-9);g.stroke();g.restore()}}
+  else if(name==="chute"){g.fillStyle="#4a3524";g.beginPath();g.moveTo(4,h-4);g.lineTo(w-4,h-4);g.lineTo(w-4,10);g.fill();g.strokeStyle="#c09a4a";g.lineWidth=4;g.beginPath();g.moveTo(4,h-6);g.lineTo(w-4,10);g.stroke();
+    for(let i=0;i<7;i++){g.save();g.translate(28+i*20,h-14-i*11);g.rotate(-.5);box(-9,-6,18,12,"#d9c9a3","#5a4630");g.restore()}}
+  else if(name==="vent"){box(0,0,w,h,"#2b2434","#b08d4a");box(8,8,w-16,h-16,"#07050c");g.fillStyle="#6a5a70";for(let y=13;y<h-10;y+=10)g.fillRect(10,y,w-20,4)}
   else if(name==="part")gear(20,20,18,"#e8c66a","#4a3820");
   else if(name==="wall-window"){g.fillStyle="#6a5a46";g.beginPath();g.moveTo(2,100);g.lineTo(2,40);g.arc(45,40,43,Math.PI,0);g.lineTo(88,100);g.fill();
     g.fillStyle="#0b0a14";g.beginPath();g.moveTo(12,92);g.lineTo(12,42);g.arc(45,42,33,Math.PI,0);g.lineTo(78,92);g.fill();box(2,90,86,10,"#8a7656","#c09a4a")}
@@ -130,7 +136,8 @@ function sortBeltView(room,state,cfg){
         for(const dx of [-56,56])g.fillStyle(0x3a3240,1).fillTriangle(n.x+dx-6,foot+8,n.x+dx+6,foot+8,n.x+dx,foot+24);
         img(name,n.x,n.y+4,3.3);
       }
-      const plate=room.plate(n.x,n.seal==="green"?n.y+78:n.y-62,n.name);
+      /* 收件口貼著右邊牆時，名牌改掛上面，不跟出口指示牌疊在一起 */
+      const plate=room.plate(n.x,n.seal==="green"?n.y+(data.width-n.x<200?-82:78):n.y-62,n.name);
       if(n.seal!=="green")img("seal-"+n.seal,n.x-plate.width/2-15,n.y-62,9.2,.85);
       stations[id]={n,lamp:img("lamp-green",n.x+(n.seal==="green"?58:52),n.y-34,3.95)};
     }else if(n.kind==="mouth"){
