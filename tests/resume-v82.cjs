@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
 
-async function open(t, { w = 844, h = 390 } = {}) {
+async function open(t, { w = 844, h = 390, singleRoom = false } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
@@ -18,6 +18,8 @@ async function open(t, { w = 844, h = 390 } = {}) {
     page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
     await page.route('**/*', r => {
       const u = new URL(r.request().url()); if (u.origin !== 'http://localhost') return r.abort();
+      /* v89 五關皆已分區化：此參數僅用於測試自備「單房關卡」樣本（略過分區註冊，保留原 QUEST_ROOMS['pro-05']） */
+      if (singleRoom && u.pathname.endsWith('/zone-reply.js')) return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: '' });
       const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname.slice(1));
       return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 });
     });
@@ -54,8 +56,8 @@ const answer = page => page.evaluate(() => {
   q.judge({ ok: true }, qdef);
 });
 
-test('v82 看完線索、答對一頁、通過考驗當下就寫進自動存檔，角落顯示「已記入旅誌」', { timeout: 90000 }, async t => { /* v85/v87/v88 起信使大廳、地圖室、分揀室都是分區房間，線索與出題存檔改拿回信室（唯一還是單房的關卡）測 */
-  const env = await game(t), { page } = env;
+test('v82 看完線索、答對一頁、通過考驗當下就寫進自動存檔，角落顯示「已記入旅誌」', { timeout: 90000 }, async t => { /* v85/v87/v88/v89 五關皆已分區化，改用測試自備單房樣本（略過 zone-reply.js）保留全部斷言 */
+  const env = await game(t, { singleRoom: true }), { page } = env;
   await enterRoom(page, 'pro-05');
   await page.evaluate(() => { battleScene.quest.q.talk = true; });
   await page.waitForTimeout(3200);
@@ -117,7 +119,7 @@ test('v82 守衛戰中途關掉不算敗北，回來直接再戰；打贏領獎�
 });
 
 test('v82 同一分頁重新載入回到原本的房間；回主選單再繼續是原地接著玩', { timeout: 90000 }, async t => {
-  const { page } = await game(t);
+  const { page } = await game(t, { singleRoom: true });
   await enterRoom(page, 'pro-05');
   await look(page, 'reply-letter');
   await page.evaluate(() => { battleScene.hero.x += 137; window.mark = battleScene; backToTitle(); });
@@ -130,7 +132,7 @@ test('v82 同一分頁重新載入回到原本的房間；回主選單再繼續�
 });
 
 test('v82 最終 Boss 戰中途離開：回長廊，不直接開打；老師關掉的房間也不硬進', { timeout: 120000 }, async t => {
-  const env = await game(t);
+  const env = await game(t, { singleRoom: true });
   await env.page.evaluate(() => { S.lit = ROOMS.map(r => r.id); save(true); startBossBattle(); });
   await ready(env.page, 'boss');
   let b = await reopen(env);

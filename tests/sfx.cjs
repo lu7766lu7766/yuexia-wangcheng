@@ -130,10 +130,13 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
   assert.ok(await ok.evaluate(() => offline) <= 1, '解碼共用一個環境，iPhone 才不會撞到數量上限');
   /* 分區的機關音效：在外面不下載，走進那一區就備好 */
-  const zoned = Object.keys(FILES).filter(k => FILES[k].z === 'pro-03'); assert.ok(zoned.length >= 7);
+  const zoned = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-03')); assert.ok(zoned.length >= 7);
   assert.deepEqual(await ok.evaluate(ks => ks.filter(k => AudioSfx.loaded(k)), zoned), []);
   await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-03')));
   await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned);
+  const zoned5 = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-05')); assert.ok(zoned5.length >= 6);
+  await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-05')));
+  await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned5);
   const play = p => p.evaluate(async () => {
     playSfx('quiz-ok'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
     return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });

@@ -181,7 +181,7 @@
       things:[
         {type:"hallchest",id:"hall-chest",x:250,sign:390},
         {type:"candle",id:"a",x:540},
-        {type:"shortcut",id:"reply-ladder",x:640,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-05",flag:"trunk",
+        {type:"shortcut",id:"reply-ladder",x:640,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-05",flag:"trunk",to:"reply-8",toAt:"short-reply",
           label:"回信室捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
         {type:"zonedoor",id:"door-pro-05",x:890,zone:"pro-05",art:"reply"},
         {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
@@ -249,7 +249,8 @@
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
-        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1130,toY:256}
+        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1130,toY:256},
+        {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",kind:"door"} /* v88 回信室（從上層迴廊的大門進去） */
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
       "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}]
