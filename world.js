@@ -169,7 +169,11 @@ class RestRoom{
   fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
   use(p){
     const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
-    if(p.id==="exit"){if(back)Zones.enter(back.zone,back.at,keep);else leaveQuest(keep)}
+    if(p.id==="exit"){
+      if(!back)leaveQuest(keep);
+      else if(!castleOn())Zones.enter(back.zone,back.at,keep);
+      else{const t=Castle.resolveTarget(Castle.zoneOf(back.zone),back.zone,back.at);Zones.enter(t.room,t.entry,keep)} /* 人在泉前時那一區被關了：從主幹出去，不能關在裡面 */
+    }
     else if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
     else this.drink();
   }
@@ -201,7 +205,8 @@ class RestRoom{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
       if(typeof Castle!=="undefined"){
         Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
-        const cw=Castle.world();cw.rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+        const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
+        cw.rest=origin?{zone:origin,room:back.zone,id:Castle.roomDef(back.zone).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
       }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});

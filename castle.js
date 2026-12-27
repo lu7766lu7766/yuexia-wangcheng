@@ -569,9 +569,10 @@ const Castle={
     for(const op of this.openings(roomKey)){
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
-        CastleRun.prefetched.add(k);
+        CastleRun.prefetched.add(k); /* 只記「正在抓」：抓完就清掉，貼圖之後被釋放了才會再預抓 */
         const im=new Image();im.decoding="async";
-        im.onload=()=>{if(scene.textures?.game?.isBooted&&!scene.textures.exists(k))scene.textures.addImage(k,im)};
+        im.onload=()=>{CastleRun.prefetched.delete(k);if(scene.textures?.game?.isBooted&&!scene.textures.exists(k))scene.textures.addImage(k,im)};
+        im.onerror=()=>CastleRun.prefetched.delete(k);
         im.src=url;
       }
     }

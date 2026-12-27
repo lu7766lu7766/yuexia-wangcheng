@@ -161,15 +161,15 @@
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
-      platforms:[{x1:760,x2:960,top:360},{x1:1050,x2:1420,top:256}],
+      platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256}],
       mobs:[[640,"skeleton"],[1180,"imp"]],
       goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
       things:[
         {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
-        {type:"prop",id:"stairs-up",x:1320,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
-        {type:"zonedoor",id:"door-pro-03",x:1500,zone:"pro-03",art:"map"},
-        {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1500}]}),
+        {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
+        {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */
+        {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
       mobs:[[640,"grimoire"],[1370,"skeleton"]],
       goal:"目標：看看高處的兩扇門",intro:"上層迴廊。左邊往西翼，右邊樓梯下到東翼。",
@@ -211,12 +211,12 @@
   Castle.registerZone("trunk",{
     name:"中央主幹",prefix:"主幹",chapter:"pro",stageId:"hall",gateKey:"",legacyDefaultOpen:true,built:true,
     start:"trunk-hall",fallback:"trunk-hall",bgm:"explore",
-    restRooms:["rest","trunk-rest"],echoes:["echo-trunk"],
+    restRooms:["rest"],echoes:["echo-trunk"],
     textures:TEX,map:MAP,links:LINKS,names:NAMES,
     rooms:{
       "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:"t-bg-hall-low",ledge:"stone",bgm:"explore",width:1700},
       "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700},
-      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:1700,restId:"trunk-rest",echoId:"echo-trunk"},
+      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:1700,echoId:"echo-trunk"},
       "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170},
       "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"},
       "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:"t-bg-trial",ledge:"stone",bgm:"explore",width:1700}
@@ -238,12 +238,12 @@
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
-        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1320,y:256,w:120,toX:1470,toY:GROUND_Y},
+        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1255,y:256,w:120,toX:1470,toY:GROUND_Y},
         {id:"to-ch1",dir:"right",zone:"ch1",label:"石骨迴廊",needMsg:"石骨迴廊還在整修，之後才會開放。"}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
-        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1200,toY:256}
+        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1130,toY:256}
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
       "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}]
