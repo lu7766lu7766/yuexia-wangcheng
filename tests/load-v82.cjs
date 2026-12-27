@@ -105,7 +105,8 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   const srv = await serve(t), page = await open(t, srv.base);
   await start(page, 'builder', '女版', 'bat'); await controlled(page);
   const texturesOf = id => page.evaluate(id => [...Object.values(questTexMap(id)), FOE_DIR + FOE_ART[questRoomData(id).boss.pose].file], id);
-  const first = await texturesOf('pro-01'), others = (await Promise.all(['pro-02', 'pro-03', 'pro-04', 'pro-05'].map(texturesOf))).flat().filter(f => !first.includes(f));
+  /* 城門解謎版：下一關是城門時，要抓的是吊橋那一區與守衛，不是舊城門房間的圖 */
+  const first = await page.evaluate(() => [...Zones.textures(ZONES.start).map(e => e[1]), FOE_DIR + FOE_ART[questRoomData('pro-01').boss.pose].file]), others = (await Promise.all(['pro-02', 'pro-03', 'pro-04', 'pro-05'].map(texturesOf))).flat().filter(f => !first.includes(f));
   await page.waitForTimeout(3000);
   assert.deepEqual(srv.asked(0).filter(f => first.includes(f)), [], '練習中不預抓');
   const mark = srv.log.length;
@@ -115,6 +116,7 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   const got = srv.asked(mark);
   assert.deepEqual(first.filter(f => !got.includes(f)), []);
   assert.deepEqual(got.filter(f => others.includes(f)), [], '其他關不抓');
+  assert.deepEqual(got.filter(f => /hd72\/(clock|dovecote|brazier)/.test(f)), [], '舊城門房間的圖不抓');
   /* 裝備小圖閒置時一次收好：裝備頁、結算、掉寶離線也不缺圖 */
   const icons = await page.evaluate(() => GEAR.map(gearIcon)), have = new Set(await cached(page));
   assert.deepEqual(icons.filter(f => !have.has(f)), []);

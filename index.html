@@ -507,6 +507,11 @@ if ("serviceWorker" in navigator) {
 <script id="gameScript" src="game.js?v=82"></script>
 <script src="boss.js?v=82"></script>
 <script src="quest.js?v=82"></script>
+<script src="castle.js?v=82"></script>
+<script src="zones.js?v=82"></script>
+<script src="zones-rooms.js?v=82"></script>
+<script src="zones-square.js?v=82"></script>
+<script src="trunk.js?v=82"></script>
 <script src="proof.js?v=82"></script>
 <script src="jobs.js?v=82"></script>
 <script src="world.js?v=82"></script>
@@ -519,7 +524,7 @@ if ("serviceWorker" in navigator) {
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}
@@ -561,7 +566,7 @@ if ("serviceWorker" in navigator) {
        var clueN=S.clues?S.clues.length:0;
        var meta=JOBS[S.job].name+'（'+S.gender+'）・'+S.cls+'班・'+S.lit.length+'/5房・線索 '+clueN;
        setT(menuMeta,meta);setT(mapMeta,meta);
-       setT(document.getElementById('hudClues'),'線索 '+clueN);
+       setT(document.getElementById('hudClues'),(typeof battleScene!=='undefined'&&battleScene&&battleScene.quest&&battleScene.quest.clueText&&battleScene.quest.clueText())||'線索 '+clueN);
        if(hudJobIcon){
          var iconSrc='assets/hd14/weapon-'+S.job+'.webp';
          if(hudJobIcon.getAttribute('src')!==iconSrc)hudJobIcon.setAttribute('src',iconSrc);

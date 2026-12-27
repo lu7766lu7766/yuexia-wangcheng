@@ -1888,7 +1888,7 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .joy-hint{display:none}
 /* 搖桿：整體透明度同樣乘在自己身上 */
 #joyBase{transform:translate(-50%,-50%) scale(var(--joy-scale,1))}
-#joyBase{opacity:calc(.58*var(--ctl-o,1)*var(--all-o,1))}
+#joyBase{opacity:calc(.35*var(--ctl-o,1)*var(--all-o,1))} /* 沒按住時淡一點，不擋住人和門 */
 #joyBase.active{opacity:calc(.6*var(--ctl-o,1)*var(--all-o,1))}
 /* 調整按鍵位置：所有鍵都顯示（含未解鎖的變身鍵）並標名稱，稍微不透明方便看 */
 #scr-game.layout-edit .skill{--rest-o:.85;--down-o:.85}
@@ -2468,6 +2468,10 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-items button[data-far="0"] svg{color:#ffb24a}.q-items button[data-far="1"] svg{color:#8fcbff}
 #questUi .q-items button[data-far="0"][aria-pressed="true"]{background:linear-gradient(180deg,#ffd27a,#d9862a)!important;border-color:#fff0b8!important;color:#2a1204!important;font-weight:800}
 #questUi .q-items button[data-far="1"][aria-pressed="true"]{background:linear-gradient(180deg,#bfe2ff,#5b97e0)!important;border-color:#eaf5ff!important;color:#071a38!important;font-weight:800}
+/* v83 守衛廳：打勾＝做得到、打叉＝做不到 */
+.q-items button[data-tone="yes"] svg{color:#7ee39a}.q-items button[data-tone="no"] svg{color:#ff8f86}
+#questUi .q-items button[data-tone="yes"][aria-pressed="true"]{background:linear-gradient(180deg,#bdf0c4,#4fb36a)!important;border-color:#eafff0!important;color:#06240f!important}
+#questUi .q-items button[data-tone="no"][aria-pressed="true"]{background:linear-gradient(180deg,#ffc9c2,#d9685c)!important;border-color:#fff0ee!important;color:#2e0704!important}
 .q-items button[aria-pressed="true"] svg{color:currentColor!important}
 .q-notes{margin:10px 0;padding:0 0 0 1.2em;font-size:19px;line-height:1.7}
 .q-foot{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -3075,7 +3079,8 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 #proofLamps i{width:26px;height:26px;border-radius:50%;border:2px solid #59638f;background:#14163a}
 #proofLamps .is-lit{border-color:#d9b14a}
 #proofLamps .is-lit i{border-color:#fff0b8;background:radial-gradient(circle,#fff6cc,#ffb24a 60%,#a85a10);box-shadow:0 0 12px #ffb24a}
-#proofLamps b{font-size:15px}#proofLamps small{font-size:14px;color:#c9d2f5}
+#proofLamps b{font-size:15px}#proofLamps small{font-size:14px;color:#c9d2f5}#proofLamps em{font-style:normal;font-size:14px;color:#fff5de;white-space:nowrap}
+#proofLamps li{align-content:start}
 #proofLamps .is-lit small{color:#ffe08a}
 .proof-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;text-align:left;font-size:16px;line-height:1.45}
 .proof-card dt{color:#f3d27a}.proof-card dd{margin:0}
@@ -3220,3 +3225,17 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
 #proofPanel #proofSeat{background:#080e20!important;color:#fff5de}
 #proofPanel #proofSeat::placeholder{color:#b9c3e6;opacity:1}
+/* v83 城門答錯時扣回機關的那一句 */
+.q-wrong+.q-tie,.q-tie{margin:8px 0 0;color:#ffe7ae;font-weight:700}
+/* v83 分區房間右上有小地圖：「已記入旅誌」改放左上血條下面 */
+body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;left:calc(8px + env(safe-area-inset-left))}
+
+/* v83 城門分區：房名橫幅下移，不蓋目標文字；手機上主角站上高台時，提示框改到腳下的地板帶 */
+body.in-zone #scr-game .room-banner{top:30%}
+@media (max-height:520px){
+ body.in-zone #scr-game .room-banner{top:calc(112px + env(safe-area-inset-top))}
+ body.in-zone.hero-high #scr-game .tip-row{top:auto;bottom:calc(6px + env(safe-area-inset-bottom))}
+}
+/* v83 出題面板的鍵盤說明：只有用鍵盤時才出現 */
+.q-keys{display:none;margin:2px 0 0;text-align:center;font-size:14px;color:#c9d2f5}
+body[data-input="keyboard"] .q-keys{display:block}

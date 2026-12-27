@@ -98,6 +98,7 @@ test('v82 變身鍵未解鎖隱藏（TRIAL 關）；找線索階段職技/魔法
     S.relics = { wolf: true, mist: true, bat: true };
     S.relicOverride = { wolf: true, mist: true, bat: true };
     updateSkillUI();
+    ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */
     startQuest('pro-01');
   });
   await page.waitForFunction(() => battleScene?.mode === 'quest' && battleScene.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -323,6 +324,7 @@ test('v82 B1/B2 手機三尺寸：地圖卡片不溢出不撞標題；五關全�
       if (box.scrollHeight > box.clientHeight + 2) bad.push(`${label} 需捲動 ${box.scrollHeight}>${box.clientHeight}`);
       return bad;
     }, [sel, label]);
+    await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ });
     for (const rid of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']) {
       await page.evaluate(id => openRoom(id), rid);
       await page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, rid, { timeout: 25000 });

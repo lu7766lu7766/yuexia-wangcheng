@@ -23,6 +23,11 @@ const PRECACHE = [
   "game.js?v=82",
   "boss.js?v=82",
   "quest.js?v=82",
+  "castle.js?v=82",
+  "zones.js?v=82",
+  "zones-rooms.js?v=82",
+  "zones-square.js?v=82",
+  "trunk.js?v=82",
   "jobs.js?v=82",
   "proof.js?v=82",
   "world.js?v=82",
@@ -529,6 +534,57 @@ const OFFLINE_ASSETS = [
   "assets/hd82/sort-red.webp",
   "assets/hd82/sort-yellow.webp",
   "assets/hd82/stamp-press.webp",
+  /* v83 城門解謎版：進到城門的房間才抓 */
+  "assets/hd82/barrel.webp",
+  "assets/hd82/bg-bridge.webp",
+  "assets/hd82/bg-court.webp",
+  "assets/hd82/bridge-chain.webp",
+  "assets/hd82/bridge.webp",
+  "assets/hd82/chute.webp",
+  "assets/hd82/door-stone.webp",
+  "assets/hd82/key-bell.webp",
+  "assets/hd82/key-drop.webp",
+  "assets/hd82/key-moon.webp",
+  "assets/hd82/lever-off.webp",
+  "assets/hd82/lever-on.webp",
+  "assets/hd82/lock-bell-open.webp",
+  "assets/hd82/lock-bell.webp",
+  "assets/hd82/lock-drop-open.webp",
+  "assets/hd82/lock-drop.webp",
+  "assets/hd82/lock-moon-open.webp",
+  "assets/hd82/lock-moon.webp",
+  "assets/hd82/telegraph.webp",
+  "assets/hd82/bell-moon.webp",
+  "assets/hd82/bell-sun.webp",
+  "assets/hd82/bg-belfry.webp",
+  "assets/hd82/bg-tower.webp",
+  "assets/hd82/bg-water.webp",
+  "assets/hd82/boards.webp",
+  "assets/hd82/crate.webp",
+  "assets/hd82/farbell-off.webp",
+  "assets/hd82/farbell-on.webp",
+  "assets/hd82/grate.webp",
+  "assets/hd82/lift.webp",
+  "assets/hd82/lightstone-off.webp",
+  "assets/hd82/lightstone-on.webp",
+  "assets/hd82/mirror-right.webp",
+  "assets/hd82/mirror-up.webp",
+  "assets/hd82/mirror-wall.webp",
+  "assets/hd82/mirror-window.webp",
+  "assets/hd82/plate-off.webp",
+  "assets/hd82/plate-on.webp",
+  "assets/hd82/reset-bell.webp",
+  "assets/hd82/slot.webp",
+  "assets/hd82/valve-blue.webp",
+  "assets/hd82/valve-gold.webp",
+  "assets/hd83/chest-open.webp",
+  "assets/hd83/chest-shut.webp",
+  "assets/hd83/chandelier.webp",
+  "assets/hd83/bg-square.webp",
+  "assets/hd83/bg-engine.webp",
+  "assets/hd83/chandelier-down.webp",
+  "assets/hd83/chandelier-chain.webp",
+  "assets/hd83/bridge-gear.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -622,7 +678,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
