@@ -10,6 +10,7 @@ const Carry=(()=>{
   const HELD=.6,LIFT_MS=180,STRIDE=92,DEPTH=10.2;
   const SHAKE={sm:[80,.0018],md:[100,.0028],lg:[130,.0045]};
   let held=null,hooked=null,nagAt=0;
+  const falling=new Set(); /* 正在落地（180ms 動畫還沒跑完）的東西 */
   const calmScene=s=>!!s.fxReduced;
   const art=s=>String(s.cfg?.sheet||"").slice(5);
   const keyOf=s=>"c1-carry-"+art(s);
@@ -60,7 +61,8 @@ const Carry=(()=>{
       item.sprite.setFlipX(false);
     };
     s.events.on("prerender",follow);
-    s.events.once("shutdown",()=>{s.events.off("prerender",follow);held=null;hooked=null;ring=null});
+    s.events.once("shutdown",()=>{s.events.off("prerender",follow);held=null;hooked=null;ring=null;
+      for(const item of falling)item.landing=item.land=null;falling.clear()});
   }
   /* 按上會動到哪一樣：目標底下亮一圈、上面一個小三角 */
   let ring=null;
@@ -78,7 +80,8 @@ const Carry=(()=>{
   /* item：{id, sprite（圖的原點在底邊中點）, size:"sm"|"md"|"lg", held?, sfxPick?, sfxPut?, onReturn?()} */
   function pick(room,item){
     const s=room?.s;
-    if(!s||!item?.sprite?.scene||holding()||s.dead||s.ended||s.cast||s.flying||(s.dash&&!s.dash.hold)||room.locked)return false;
+    /* 還在半空中的不能抱：會把落到一半的位置和大小當成原樣記下來 */
+    if(!s||!item?.sprite?.scene||item.landing||holding()||s.dead||s.ended||s.cast||s.flying||(s.dash&&!s.dash.hold)||room.locked)return false;
     if(s.dash)s.endHold?.();
     if(s.form!=="人")s.revertForm(s.autoForm?"auto":"toggle");
     if(s.form!=="人")return false;
@@ -103,12 +106,21 @@ const Carry=(()=>{
     held=null;
     s.restoreHeroIdle();
     sp.setFlipX(b.flip).setDepth(Math.max(to.depth,6));
-    item.landing=s.tweens.add({targets:sp,x:to.x,y:to.y,scaleX:b.sx,scaleY:b.sy,duration:LIFT_MS,ease:"Quad.In",
-      onComplete:()=>{item.landing=null;sp.setDepth(to.depth);effects(s,item,to.x,to.y,"put");done?.(to.x,to.y)}});
+    const land=()=>{
+      const tween=item.landing;if(!tween)return;
+      item.landing=item.land=null;falling.delete(item);tween.remove();
+      if(!sp.scene)return;
+      place(sp,to.x,to.y,b.sx,b.sy,to.depth);effects(s,item,to.x,to.y,"put");done?.(to.x,to.y);
+    };
+    item.landing=s.tweens.add({targets:sp,x:to.x,y:to.y,scaleX:b.sx,scaleY:b.sy,duration:LIFT_MS,ease:"Quad.In",onComplete:land});
+    item.land=land;falling.add(item);
     return true;
   }
+  /* 落地立刻結算：東西到定位、塵土聲音和 done 照常。item 省略＝全部 */
+  function settle(item){for(const it of item?[item]:[...falling])it.land?.()}
   /* 沒有經過玩家放下：放回抱起來的地方（重置、離房、倒下、掉落） */
   function cancel(){
+    settle(); /* 剛放下還沒落地的先結算，免得復位或拆房之後又被動畫拉走 */
     const h=held;held=null;
     if(!h)return;
     const {item,scene:s}=h,sp=item.sprite,b=item.base;
@@ -133,5 +145,5 @@ const Carry=(()=>{
     if(now-nagAt<2500)return;nagAt=now;
     showTip($("tutorialMsg"),"手上抱著東西。走到要放的地方按「上」放下。",true);
   }
-  return {load,pick,drop,cancel,holding,pose,nag,HANDS,held:HELD};
+  return {load,pick,drop,settle,cancel,holding,pose,nag,HANDS,held:HELD};
 })();
