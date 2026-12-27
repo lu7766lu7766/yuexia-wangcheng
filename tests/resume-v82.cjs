@@ -41,7 +41,7 @@ async function reopen(env) {
   env.page = await env.tab();
   return env.page;
 }
-const auto = page => page.evaluate(() => JSON.parse(localStorage.getItem('wangcheng-auto'))?.data);
+const auto = page => page.evaluate(() => JSON.parse(localStorage.getItem('wangcheng-auto-v2'))?.data);
 const said = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
 const enterRoom = async (page, id) => { await page.evaluate(id => startQuest(id), id); await inRoom(page, id); };
 async function look(page, id) {

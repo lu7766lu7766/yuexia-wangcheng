@@ -34,7 +34,7 @@ async function play(page, job = 'builder', cls = '112', g = '男版') {
   await page.evaluate(async ([job, cls, g]) => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickGender(g); $('cls').value = cls; startGame(); }, [job, cls, g]);
   await ready(page);
 }
-const auto = page => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('wangcheng-auto') || 'null'); return a && [a.job, a.cls, a.lit, a.lv, a.kept]; });
+const auto = page => page.evaluate(() => { const a = JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null'); return a && [a.job, a.cls, a.lit, a.lv, a.kept]; });
 
 test('v74 有進度就自動存；關掉分頁再開，主選單直接接著玩，10 格一格都沒用到', { timeout: 120000 }, async t => {
   const page = await open(t);
@@ -42,7 +42,7 @@ test('v74 有進度就自動存；關掉分頁再開，主選單直接接著玩�
   await play(page, 'mechanic', '203');
   await page.waitForTimeout(1700); assert.equal(await auto(page), null, '剛開局沒有進度，不寫');
   await page.evaluate(() => { S.lit.push('pro-01'); S.hero.lv = 4; S.loot.own.push('b-moon'); questState('pro-02').talk = true; save(); });
-  await page.waitForFunction(() => localStorage.getItem('wangcheng-auto'), null, { timeout: 5000 });
+  await page.waitForFunction(() => localStorage.getItem('wangcheng-auto-v2'), null, { timeout: 5000 });
   assert.deepEqual(await auto(page), ['mechanic', '203', 1, 4, false]);
   /* 沒呼叫 save() 的小進度（經驗），關分頁前也要補上 */
   await page.evaluate(() => { S.hero.xp = 7; S.hero.lv = 5; });
@@ -83,14 +83,14 @@ test('v74 上一局只在自動存檔裡：開新局、讀別格前先問；新�
 });
 
 test('v74 壞掉的自動存檔不會讓遊戲打不開；寫不進去才在離開前提醒；清除本機紀錄會一起清掉', { timeout: 90000 }, async t => {
-  const page = await open(t); await page.evaluate(() => localStorage.setItem('wangcheng-auto', '{"at":1'));
+  const page = await open(t); await page.evaluate(() => localStorage.setItem('wangcheng-auto-v2', '{"at":1'));
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   assert.equal(await page.locator('#btnContinue').isVisible(), false); await play(page);
-  const r = await page.evaluate(() => { S.lit.push('pro-01'); const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wangcheng-auto') throw new Error('Quota'); return old.call(this, k, v); };
+  const r = await page.evaluate(() => { S.lit.push('pro-01'); const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wangcheng-auto-v2') throw new Error('Quota'); return old.call(this, k, v); };
     const ok = flushAuto(), e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); Storage.prototype.setItem = old; const f = new Event('beforeunload', { cancelable: true }); dispatchEvent(f); return [ok, e.defaultPrevented, f.defaultPrevented]; });
   assert.deepEqual(r, [false, true, false]); assert.equal((await auto(page))[2], 1);
   assert.match(await page.evaluate(() => String(clearDevice)), /AUTO_STORE/);
-  assert.deepEqual(await page.evaluate(() => { deviceWiped = true; localStorage.removeItem('wangcheng-auto'); S.lit.push('pro-02'); save(); return [flushAuto(), localStorage.getItem('wangcheng-auto')]; }), [false, null], '清除後不寫回');
+  assert.deepEqual(await page.evaluate(() => { deviceWiped = true; localStorage.removeItem('wangcheng-auto-v2'); S.lit.push('pro-02'); save(); return [flushAuto(), localStorage.getItem('wangcheng-auto-v2')]; }), [false, null], '清除後不寫回');
 });
 
 test('v74 遊戲中匯入 CSV：還沒存進紀錄格就先問，取消不開選檔；存過就不問', { timeout: 60000 }, async t => {
@@ -127,7 +127,7 @@ test('v74 兩個分頁：自動存檔被另一局換掉時，這邊讀取前先�
 
 test('v74 空間不足：當下就在畫面上說，存檔畫面也看得到；恢復後照常自動存', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page);
-  const r = await page.evaluate(() => { const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wangcheng-auto') throw new Error('Quota'); return old.call(this, k, v); };
+  const r = await page.evaluate(() => { const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'wangcheng-auto-v2') throw new Error('Quota'); return old.call(this, k, v); };
     S.lit.push('pro-01'); flushAuto(); const said = $('tutorialMsg').textContent; openSlots('save'); const status = $('slotStatus').textContent; closeSlots(); Storage.prototype.setItem = old; return [said, status, flushAuto(), autoFailed]; });
   assert.match(r[0], /自動存檔失敗/); assert.match(r[1], /自動存檔失敗/); assert.deepEqual(r.slice(2), [true, false]);
 });
