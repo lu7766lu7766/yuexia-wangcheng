@@ -467,14 +467,18 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
       const [count, bad] = await page.evaluate(() => {
         const s = battleScene, board = s.quest.thing('next').board, def = PuzzleFrames.rooms[board.room], bad = [];
         const boxes = s.children.list.filter(o => o.visible && o.alpha > .2 && o.scrollFactorX === 1
-          && (o.type === 'Text' && o.text.trim() || o.type === 'Image' && /^f-(frame|pic|card)/.test(o.texture.key) && o.y < 260))
+          && (o.type === 'Text' && o.style.backgroundColor || o.type === 'Image' && /^f-(frame|pic|card)/.test(o.texture.key) && o.y < 260)) /* 畫框、描述紙；單獨的名牌字疊在浮雕上看得清楚 */
           .map(o => { const b = o.getBounds(); return { name: o.text || o.texture.key, x1: b.x, y1: b.y, x2: b.right, y2: b.bottom }; });
         for (const p of def.platforms) if (p.y <= 300 && p.id !== 'step') boxes.push({ name: '高台上的主角', x1: p.x0 + board.ox, y1: p.y - 150, x2: p.x1 + board.ox, y2: p.y });
         for (const e of board.emblems) for (const b of boxes)
-          if (e.x - e.r + 4 < b.x2 && e.x + e.r - 4 > b.x1 && e.y - e.r + 4 < b.y2 && e.y + e.r - 4 > b.y1) bad.push(`${e.mark}島徽(${Math.round(e.x)}) × ${b.name}`);
+          if (e.x - e.w / 2 + 4 < b.x2 && e.x + e.w / 2 - 4 > b.x1 && e.y - e.h / 2 + 4 < b.y2 && e.y + e.h / 2 - 4 > b.y1) bad.push(`${e.mark}島徽(${Math.round(e.x)}) × ${b.name}`);
+        for (const e of board.emblems) if (!e.clear) bad.push(e.mark + '島徽找不到空位');
+        const art = s.children.list.some(o => o.type === 'Image' && o.texture.key === 'f-bgmix-' + board.room);
+        if (!art) bad.push('島的牆面沒鋪上');
         return [board.emblems.length, bad];
       });
-      assert.ok(count >= Object.keys(await page.evaluate(k => PuzzleFrames.rooms[k].islands, key.slice(7))).length - (key === 'frames-8' ? 1 : 0), `${key} 每座島都認得出來（${count}）`);
+      const walls = await page.evaluate(k => Object.entries(PuzzleFrames.rooms[k].islands).filter(([id, v]) => v.mark !== '出' && !(k === '8' && id === 'X')).length, key.slice(7));
+      assert.equal(count, walls, `${key} 每座島都認得出來（${count}）`);
       assert.deepEqual(bad, [], key + (solved ? ' 解開後' : ' 解開前'));
     }
   });

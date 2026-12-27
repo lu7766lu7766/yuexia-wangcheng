@@ -50,15 +50,6 @@
     const itemIn=place=>Object.keys(state.at).find(k=>state.at[k]===place);
 
     /* ---------- 佈景 ---------- */
-    const back=s.add.graphics().setDepth(1.6);
-    const tints=islands.map(([,isl])=>Phaser.Display.Color.ValueToColor(V.MARKS[isl.mark].tint));
-    const seams=islands.slice(1).map(([,isl],i)=>X((islands[i][1].x1+isl.x0)/2));
-    for(let x=0;x<L.width;x+=8){ /* 島的底色：交界漸層過去，不畫成一塊一塊 */
-      let i=0;while(i<seams.length&&x+4>seams[i]+90)i++;
-      const k=i<seams.length?Phaser.Math.Clamp((x+4-seams[i]+90)/180,0,1):0;
-      const c=Phaser.Display.Color.Interpolate.ColorWithColor(tints[i],tints[i+1]||tints[i],100,k*100);
-      back.fillStyle(Phaser.Display.Color.GetColor(c.r,c.g,c.b),.26).fillRect(x,0,8,GROUND_Y);
-    }
     /* 島與島之間：深淵上掛著鎖鏈簾，出口台那一側是鐵柵 */
     const barriers=[];
     for(let i=1;i<islands.length;i++){
@@ -133,7 +124,7 @@
         const y=frameY(h);
         o.frame=s.add.image(x,y,V.emptyFrame(s)).setDepth(5.4);
         o.desc=V.paper(s,x,h.id==="stairs"?314:y-68,h.desc);
-        if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168);o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
+        if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168,"door");o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
       }else if(h.kind==="card"){
         s.add.image(x,frameY(h),V.emptyFrame(s)).setDepth(5.4);
         s.add.image(x,frameY(h),V.picture(s,h.painting)).setDepth(5.5);
@@ -144,7 +135,7 @@
         o.glow=s.add.image(x,frameY(h),"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd27a).setScale(3).setDepth(5.3).setAlpha(0);
       }else{ /* 鎖 */
         if(h.opens){o.icon=s.add.image(x,h.y-84,V.keyArt(s)).setDepth(6.9).setVisible(false)}
-        else{o.door=V.lockDoor(s,x,h.y);o.tag=nameplate(room,V.tag(s,x,h.y-170,"出口鎖",{color:"#ffe694"})).t}
+        else{o.door=V.lockDoor(s,x,h.y);o.tag=nameplate(room,V.tag(s,x,h.y-186,"出口鎖",{color:"#ffe694"})).t}
       }
       /* 拿下門牌、拿下門畫：掛在旁邊的取物鉤（門本身按上是走進去） */
       if(h.kind==="door"||h.doorTo){
@@ -158,36 +149,63 @@
     const portals={};
     for(const p of def.portals){
       const x=X(p.x),to=def.islands[p.to];
-      portals[p.id]={p,x,arch:V.arch(s,x,p.y),tag:nameplate(room,V.tag(s,x,p.y-190,p.id==="exit"?"出口":"回"+to.name,{size:17,color:V.MARKS[to.mark].css})).t};
+      portals[p.id]={p,x,arch:V.arch(s,x,p.y,170,"fixed"),tag:nameplate(room,V.tag(s,x,p.y-190,p.id==="exit"?"出口":"回"+to.name,{size:17,color:V.MARKS[to.mark].css})).t};
     }
     const bells={};
     for(const b of def.bells){const o=bells[b.id]={b,x:X(b.x),...V.bell(s,X(b.x),b.y,b.kind)};nameplate(room,o.name)}
 
-    /* ---------- 島徽與島名 ---------- */
-    /* 要避開：畫框與畫下的字、高台上主角和名牌站的地方、左上的口袋字樣 */
-    const taken=[{x1:0,y1:100,x2:150,y2:140}],emblems=[];
+    /* ---------- 島的牆面與島名 ---------- */
+    /* 每座島鋪自己那一面牆，島徽浮雕在牆面中央：整張橫向挪動，讓浮雕落在不被畫框、高台壓住的地方 */
+    const WALL={"月":["f-wall-moon",.42],"鴉":["f-wall-crow",.24],"鹿":["f-wall-deer",.24]}; /* [圖, 壓暗]；月島的牆比較亮 */
+    const RELIEF={w:240,y:150,h:180,src:850,art:1700}; /* 浮雕在原圖裡的大小與中心、原圖寬 */
+    const taken=[],pouch={x1:0,y1:100,x2:150,y2:140},emblems=[]; /* pouch：左上的口袋字樣，只有島名要讓（浮雕是背景） */
     for(const o of Object.values(slots))if(o.h.kind==="frame"||o.h.kind==="card"){
       const y=frameY(o.h);taken.push({x1:o.x-70,y1:y-60,x2:o.x+70,y2:y+60});
       if(o.desc){const b=o.desc.getBounds();taken.push({x1:b.x,y1:b.y,x2:b.right,y2:b.bottom})}
     }
     for(const p of def.platforms)if(p.y<=300&&p.id!=="step")taken.push({x1:X(p.x0)-24,y1:p.y-180,x2:X(p.x1)+24,y2:p.y+30});
+    if(id==="8")taken.push({x1:X(1460)-40,y1:120,x2:X(1460)+40,y2:410}); /* 垂吊的燈 */
     const free=box=>taken.every(t=>box.x2<=t.x1||box.x1>=t.x2||box.y2<=t.y1||box.y1>=t.y2);
-    for(const [i,[,isl]] of islands.entries()){
-      const m=V.MARKS[isl.mark],cx=(X(isl.x0)+X(isl.x1))/2,left=i?seams[i-1]:0,right=i<seams.length?seams[i]:L.width;
-      /* 有兩座以上的島才寫名字：寫在徽記右上角，避開提示列 */
-      const name=islands.length-exits.length>1&&isl.x1-isl.x0>=150?V.tag(s,0,94,isl.name,{color:m.css,size:18,depth:1.7}):null;
-      let spot=null;
-      for(const r of [Math.min(52,(isl.x1-isl.x0)*.2),36,26]){
-        const lo=left+r+8,hi=right-r-8-(name?30+name.width/2-r:0);
-        for(let d=0;!spot&&d<right-left;d+=20)for(const x of [cx-d,cx+d]){
-          if(x<lo||x>hi)continue;
-          if(free({x1:x-r,y1:132-r,x2:x+r,y2:132+r})&&(!name||free({x1:x+r+30-name.width/2,y1:82,x2:x+r+30+name.width/2,y2:106}))){spot={x,r};break}
-        }
-        if(spot)break;
+    const walls=islands.filter(([,isl])=>WALL[isl.mark]),W=Math.max(L.width,1290);
+    const cuts=walls.slice(1).map(([,isl],i)=>X((walls[i][1].x1+isl.x0)/2));
+    for(const [i,[,isl]] of walls.entries()){
+      const left=i?cuts[i-1]:0,right=i<cuts.length?cuts[i]:W,half=RELIEF.w/2,mid=(X(isl.x0)+X(isl.x1))/2;
+      const lo=left+half,hi=right-half;
+      let x=null;
+      for(let d=0;x===null&&d<right-left;d+=10)for(const e of [mid-d,mid+d])
+        if(x===null&&e>=lo&&e<=hi&&free({x1:e-half,y1:RELIEF.y-RELIEF.h/2,x2:e+half,y2:RELIEF.y+RELIEF.h/2}))x=e;
+      emblems.push({x:x??Math.round((left+right)/2),y:RELIEF.y,w:RELIEF.w,h:RELIEF.h,mark:isl.mark,left,right,clear:x!==null});
+    }
+    if(walls.every(([,isl])=>s.textures.exists(WALL[isl.mark][0]))){
+      const key="f-bgmix-"+id;
+      if(!s.textures.exists(key)){
+        const t=s.textures.createCanvas(key,W,540),c=t.getContext(),BLEND=60;
+        emblems.forEach((e,i)=>{
+          const [art,shade]=WALL[e.mark],from=Math.max(0,e.left-(i?BLEND:0)),w=Math.min(W,e.right+BLEND)-from;
+          const part=document.createElement("canvas");part.width=w;part.height=540;
+          const g=part.getContext("2d");
+          const src=s.textures.get(art).getSourceImage(),x0=e.x-RELIEF.src-from;
+          g.drawImage(src,x0,0);
+          /* 挪動後露出來的左右兩邊，用左右翻過來的同一面牆接上 */
+          for(const edge of [x0>0?x0:null,x0+RELIEF.art<w?x0+2*RELIEF.art:null])if(edge!==null){g.save();g.translate(edge,0);g.scale(-1,1);g.drawImage(src,0,0);g.restore()}
+          g.fillStyle="rgba(6,4,18,"+shade+")";g.fillRect(0,0,w,540);
+          if(i){ /* 跟前一座島的牆漸層接起來 */
+            const fade=g.createLinearGradient(0,0,BLEND*2,0);fade.addColorStop(0,"rgba(0,0,0,0)");fade.addColorStop(1,"#000");
+            g.globalCompositeOperation="destination-in";g.fillStyle=fade;g.fillRect(0,0,w,540);
+          }
+          c.drawImage(part,from,0);
+        });
+        t.refresh();
       }
-      if(!spot){name?.destroy();continue}
-      V.emblem(back,isl.mark,spot.x,132,spot.r,m.color,.5);emblems.push({x:spot.x,y:132,r:spot.r,mark:isl.mark});
-      if(name){name.x=spot.x+spot.r+30;nameplate(room,name)}
+      s.add.image(0,0,key).setOrigin(0,0).setDepth(1.3).setScrollFactor(1,0);
+    }else dim(s,L.width);
+    /* 有兩座以上的島才寫名字：放在浮雕旁邊空的地方 */
+    if(walls.length>1)for(const [i,[,isl]] of walls.entries()){
+      if(isl.x1-isl.x0<150)continue;
+      const e=emblems[i],name=V.tag(s,0,94,isl.name,{color:V.MARKS[isl.mark].css,size:18,depth:1.7}),w=name.width/2;
+      const at=[e.x+e.w/2+w+8,e.x-e.w/2-w-8,e.x].find(x=>x-w>=Math.max(e.left+8,x-w<pouch.x2?pouch.x2:0)&&x+w<=e.right-8&&free({x1:x-w,y1:82,x2:x+w,y2:106}));
+      if(at===undefined){name.destroy();continue}
+      name.x=at;nameplate(room,name);
     }
 
     /* ---------- 畫裡跑出來的東西 ---------- */
@@ -204,17 +222,27 @@
       room.walls.push({x:(x1+x2)/2,half:(x2-x1)/2,solid:true,on:()=>!bridged(),msg:()=>"前面斷了一截，跳不過去。"});
     }
     function bridged(){return done()||(id==="3"?state.at.rail==="frame":state.at.bridgePic==="bridgeFrame")}
+    /* 畫裡跑出來的實物（美術圖；沒載到就用下面程式畫的） */
+    const art=(key,x,y,w,h,depth=3.2,ox=.5,oy=1)=>s.textures.exists(key)?s.add.image(x,y,key).setOrigin(ox,oy).setDisplaySize(w,h).setDepth(depth).setVisible(false):null;
+    const made={};
+    /* 橋：原圖 240 寬，缺口比較窄就只留中間那一段（不壓扁） */
+    const span=(key,x,w)=>{const im=art(key,x,GROUND_Y+20,240,50);im?.setCrop((240-w)/2,0,w,50);return im};
+    if(id==="3"){made.bridge=span("f-real-bridge",X(690),152);made.broken=span("f-real-broken",X(690),152);made.fall=art("f-real-fall",X(690),196,120,300,2.8,.5,0)}
+    if(id==="5"){made.lamp=art("f-real-lamp-on",X(def.slotById.card1.x)-95,GROUND_Y+4,70,110);made.fire=art("f-real-brazier",X(def.slotById.card2.x)+95,GROUND_Y+4,70,90)}
+    if(id==="7")made.steps=art("f-real-steps",X(668)+8,GROUND_Y+3,128,178,3.2,1,1);
+    if(id==="8"){made.bridge=span("f-real-bridge",X(955),82);made.lampOn=art("f-real-lamp-on",X(1460),236,70,110,5.15,.5,0);made.lampOff=art("f-real-lamp-off",X(1460),236,70,110,5.15,.5,0)}
     let guard=null;
+    const guardPose=name=>{const key="f-blind-guard"+name;if(guard?.setTexture&&s.textures.exists(key))guard.setTexture(key)};
     if(id==="5"){
       const x=X(690);
-      guard=V.statue(s,x,GROUND_Y+2,148,"f-blind-guard");
+      guard=V.statue(s,x,GROUND_Y+2,150,"f-blind-guard");
       guard.plate=nameplate(room,V.tag(s,x,GROUND_Y-176,"盲眼守衛",{size:16}));guard.nameTag=guard.plate.t;guard.home=x;
       room.walls.push({x,half:26,solid:true,on:()=>!done()&&!guardOpen(),msg:()=>"盲眼守衛伸手擋住路：「牌子不對，過不去。」"});
     }
     function guardOpen(){return state.at.litLamp==="card1"}
     let shownReal="";
     function drawReal(){
-      const key=[state.at.rail,state.at.broken,state.at.fall,state.at.ladder,state.at.bridgePic,state.at.lampPic,state.on.door4,done()].join("|");
+      const key=[state.at.rail,state.at.broken,state.at.fall,state.at.ladder,state.at.bridgePic,state.at.lampPic,state.at.litLamp,state.at.fire,state.on.door4,done()].join("|");
       if(key===shownReal)return;shownReal=key;
       real.clear();shine.clear();
       const slab=(x1,x2,rails)=>{
@@ -222,25 +250,32 @@
         if(rails){real.fillStyle(0xd9b465,1).fillRect(x1,GROUND_Y-40,x2-x1,5);for(let x=x1;x<=x2;x+=(x2-x1)/5)real.fillRect(x-2,GROUND_Y-40,5,40)}
       };
       if(id==="3"){
-        if(bridged())slab(X(620),X(760),true);
-        else if(state.at.broken==="frame"){slab(X(620),X(668),false);slab(X(718),X(760),false);real.fillStyle(0x8f897c,1).fillTriangle(X(668),GROUND_Y,X(690),GROUND_Y+34,X(668),GROUND_Y+16).fillTriangle(X(718),GROUND_Y,X(698),GROUND_Y+44,X(718),GROUND_Y+16)}
+        const broke=!bridged()&&state.at.broken==="frame";
+        if(made.bridge){made.bridge.setVisible(bridged());made.broken?.setVisible(broke);made.fall?.setVisible(state.at.fall==="frame")}
+        else if(bridged())slab(X(620),X(760),true);
+        else if(broke){slab(X(620),X(668),false);slab(X(718),X(760),false);real.fillStyle(0x8f897c,1).fillTriangle(X(668),GROUND_Y,X(690),GROUND_Y+34,X(668),GROUND_Y+16).fillTriangle(X(718),GROUND_Y,X(698),GROUND_Y+44,X(718),GROUND_Y+16)}
         moving.bridge(bridged());
       }
+      if(id==="5"){
+        made.lamp?.setVisible(state.at.litLamp==="card1");made.fire?.setVisible(state.at.fire==="card2");
+      }
       if(id==="7"){
-        const up=state.at.ladder==="stairs";moving.step(up);
-        if(up){const x1=X(596),x2=X(668);for(let i=0;i<4;i++){const w=(x2-x1)/4,top=GROUND_Y-(i+1)*(GROUND_Y-385)/4;real.fillStyle(0x8f897c,1).fillRect(x1+i*w,top,w,GROUND_Y-top);real.fillStyle(0xd8d2c2,1).fillRect(x1+i*w,top,w,4)}}
+        const up=state.at.ladder==="stairs";moving.step(up);made.steps?.setVisible(up);
+        if(up&&!made.steps){const x1=X(596),x2=X(668);for(let i=0;i<4;i++){const w=(x2-x1)/4,top=GROUND_Y-(i+1)*(GROUND_Y-385)/4;real.fillStyle(0x8f897c,1).fillRect(x1+i*w,top,w,GROUND_Y-top);real.fillStyle(0xd8d2c2,1).fillRect(x1+i*w,top,w,4)}}
       }
       if(id==="8"){
-        if(bridged())slab(X(920),X(990),true);moving.bridge(bridged());
+        if(made.bridge)made.bridge.setVisible(bridged());else if(bridged())slab(X(920),X(990),true);moving.bridge(bridged());
         const up=!!state.on.door4||done();moving.x(up);
         const x1=X(XT.x0),x2=X(XT.x1),y0=XT.y-88;
         for(const im of deck)im.setVisible(up);
         if(!up){real.lineStyle(3,0x9b8fc0,.8);for(let x=x1;x<x2;x+=20){const e=Math.min(x+10,x2);real.lineBetween(x,XT.y,e,XT.y);real.lineBetween(x,y0,e,y0)}for(let y=y0;y<XT.y;y+=20){real.lineBetween(x1,y,x1,y+10);real.lineBetween(x2,y,x2,y+10)}}
         exitShow(up);
-        if(state.at.lampPic==="lampFrame"){ /* 燈亮了：鹿島暗處的鑰匙看得見 */
-          const x=X(1460);shine.fillStyle(0xffd27a,.16).fillCircle(x,GROUND_Y-70,120).fillStyle(0xffe9a8,.2).fillCircle(x,GROUND_Y-70,64);
-          shine.lineStyle(3,0xc9a227,1).lineBetween(x,120,x,338);shine.fillStyle(0xc9a227,1).fillTriangle(x-24,362,x+24,362,x,336);shine.fillStyle(0xfff2b0,1).fillCircle(x,366,10);
-        }else{const x=X(1460);real.fillStyle(0x05040c,.62).fillEllipse(x,GROUND_Y-22,120,64)}
+        const lit=state.at.lampPic==="lampFrame",x=X(1460);
+        if(lit){shine.fillStyle(0xffd27a,.16).fillCircle(x,296,120).fillStyle(0xffe9a8,.2).fillCircle(x,296,64)} /* 燈亮了：鹿島暗處的鑰匙看得見 */
+        else real.fillStyle(0x05040c,.62).fillEllipse(x,GROUND_Y-22,120,64);
+        shine.lineStyle(3,0xc9a227,1).lineBetween(x,120,x,made.lampOn?238:338);
+        if(made.lampOn){made.lampOn.setVisible(lit);made.lampOff?.setVisible(!lit)}
+        else if(lit){shine.fillStyle(0xc9a227,1).fillTriangle(x-24,362,x+24,362,x,336);shine.fillStyle(0xfff2b0,1).fillCircle(x,366,10)}
       }
     }
     /* 第 8 房出口台上的守衛房門、捷徑梯子是房間資料裡的零件：台子升起來才看得到 */
@@ -251,6 +286,10 @@
       water.clear();
       if(id==="3"&&state.at.fall==="frame"){
         const x1=X(636),x2=X(744),off=s.fxReduced?0:(time/6)%34;
+        if(made.fall){ /* 圖上疊幾道會往下流的光 */
+          if(!s.fxReduced)for(let x=x1+22;x<x2-12;x+=26)for(let y=220+((x*7+off)%34);y<450;y+=68)water.lineStyle(2,0xe4f7ff,.55).lineBetween(x,y,x,y+16);
+          return;
+        }
         water.fillStyle(0x4aa8e8,.3).fillRect(x1,190,x2-x1,350);
         for(let x=x1+8;x<x2;x+=17)for(let y=190+((x*7+off)%34);y<530;y+=34)water.lineStyle(3,0xbfe8ff,.85).lineBetween(x,y,x,Math.min(540,y+18));
         water.fillStyle(0xe4f7ff,.7).fillEllipse((x1+x2)/2,GROUND_Y+26,x2-x1+30,18);
@@ -304,8 +343,9 @@
       drawReal();
       if(guard){
         const open=done()||guardOpen(),x=open?guard.home+52:guard.home;
+        if(!guard.moving)guardPose(open?"-aside":"");
         if(guard.x!==x&&!guard.moving){guard.x=x;guard.nameTag.x=guard.plate.x=x}
-        guard.setAlpha(open?.72:1);guard.nameTag.setText(open?"守衛讓路了":"盲眼守衛");
+        guard.setAlpha(open?.85:1);guard.nameTag.setText(open?"守衛讓路了":"盲眼守衛");
       }
       syncTargets();
     }
@@ -407,7 +447,7 @@
     function shake(){
       if(!guard)return;
       zoneSfx("frame-wrong");room.say0("盲眼守衛摸了摸牌子，搖搖頭。牠只認描述。");
-      const x=guard.home;guard.moving=true;
+      const x=guard.home;guard.moving=true;guardPose("-shake");
       if(guard.hand)s.tweens.add({targets:guard.hand,x:-96,y:-6,duration:300,yoyo:true,hold:520});
       s.tweens.add({targets:guard,x:{from:x-9,to:x+9},delay:420,duration:110,yoyo:true,repeat:3,onComplete:()=>{guard.moving=false;guard.x=x;refresh()}});
     }
@@ -572,8 +612,8 @@
   /* ================= 其他零件 ================= */
   /* 蒙眼的看守人：講怎麼認畫與認牌（守衛房出題前的線索） */
   function frKeeper(room,d){
-    const s=room.s;V.statue(s,d.x,d.base+2,150,"f-keeper");s.add.ellipse(d.x,d.base+6,84,12,0x000000,.4).setDepth(3);
-    room.plate(d.x,d.base-178,"畫廊看守人");
+    const s=room.s;V.statue(s,d.x,d.base+2,130,"f-keeper");s.add.ellipse(d.x,d.base+6,84,12,0x000000,.4).setDepth(3);
+    room.plate(d.x,d.base-160,"畫廊看守人");
     return {r:70,mark:()=>zoneWorld(ZID).puzzle?.keeper?"seen":"new",
       use:()=>{putRecord("keeper",{seen:true});room.say("畫廊看守人","",[
         "我的眼睛看不見。要我認出哪幅畫，得用說的。",
@@ -610,8 +650,8 @@
   /* 缺角門牌的門：走進去原地彈回，怪物跟著醒來 */
   function frChip(room,d){
     const s=room.s,x=d.x,B=d.base,arch=V.arch(s,x,B);arch.set("月");
-    const p=s.add.image(x,B-176,V.plaque(s,"月")).setDisplaySize(50,50).setDepth(6.5);
-    s.add.graphics().setDepth(6.6).fillStyle(0x0d0a18,1).fillTriangle(x+4,B-203,x+28,B-203,x+28,B-179);
+    const chip=s.textures.exists("f-plaque-chip"),p=s.add.image(x,B-176,chip?"f-plaque-chip":V.plaque(s,"月")).setDisplaySize(50,50).setDepth(6.5);
+    if(!chip)s.add.graphics().setDepth(6.6).fillStyle(0x0d0a18,1).fillTriangle(x+4,B-203,x+28,B-203,x+28,B-179);
     nameplate(room,V.tag(s,x,B-218,"缺角的牌",{color:"#ffb3b3",size:16}));
     const wake=()=>{if(!room.done(AMBUSH)&&!room.ambushOn){zoneSfx("portal-bounce");room.ambush(true)}};
     return {r:44,mark:()=>"seen",
@@ -636,12 +676,12 @@
   }
 
   /* 牆面壓暗，畫框、門牌才跳得出來；地板與坑洞維持原本的斷崖畫法 */
-  const dim=(s,width)=>s.add.rectangle(width/2,GROUND_Y/2,width+800,GROUND_Y,0x060412,.42).setDepth(1.5);
-  function frDim(room){dim(room.s,room.data.width);return {}}
+  const dim=(s,width)=>s.add.rectangle(width/2,GROUND_Y/2,width+800,GROUND_Y,0x060412,.22).setDepth(1.5);
+  function frDim(room){if(!room.data.things.some(t=>t.type==="fr-board"))dim(room.s,room.data.width);return {}} /* 盤面房在鋪牆面時一起壓暗 */
 
   /* ================= 房間資料 ================= */
   const hints=(first,second,third)=>[{at:45,text:first},{at:90,text:second,glow:"next"},{at:135,text:third||"看好了，下一步按那裡。",glow:"next",demo:"next"}];
-  const base=(name,o)=>({name,width:1170,safe:true,bg:"f-bg-gal-crow",bgTop:true,ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],hintBy:"看守人",...o,things:[{type:"fr-dim",id:"dim"},...(o.things||[])]});
+  const base=(name,o)=>({name,width:1170,safe:true,bg:"f-bg-gal-front",bgTop:true,ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],hintBy:"看守人",...o,things:[{type:"fr-dim",id:"dim"},...(o.things||[])]});
   function puzzleRoom(n,name,o){
     const def=PuzzleFrames.rooms[n],L=LAYOUT[n],key=ROOM_KEY(n),islands=Object.entries(def.islands).filter(([k])=>!(n==="8"&&k==="X")).map(([,v])=>v);
     const gaps=[];
@@ -701,7 +741,7 @@
       pickItem("g2","door","想去月島。哪一座門走得到？",["掛著月牌的門","離月島最近的門","沒掛牌但刻著月亮的門"],"去哪裡看掛的牌，不看門在哪、長怎樣。"),
       pickItem("g3","door","一座門什麼牌都沒掛。走進去呢？",["哪裡也到不了","回到上一座島","隨便到一座島"],"沒掛牌的門沒有寫去哪，哪裡都到不了。"),
       pickItem("w1","words","盲眼守衛看不見畫。哪一行字讓牠知道這幅畫能做什麼？",["能走過溪的扶手石橋","很漂亮的一幅畫","一張長方形的東西"],"要說出畫裡是什麼、能拿來做什麼。"),
-      pickItem("w2","words","畫裡是通往高台的梯子。哪一行字最合用？",["通到高台的梯子","幾條咖啡色的線","掛在左邊那一張"],"看不到畫的人，只靠這行字認出用途。"),
+      pickItem("w2","words","畫裡是通往高台的石階。哪一行字最合用？",["通到高台的石階","幾條咖啡色的線","掛在左邊那一張"],"看不到畫的人，只靠這行字認出用途。"),
       pickItem("w3","words","畫裡是一扇走得過去的門。哪一行字最合用？",["開著的石拱門","第三幅畫","灰灰的一大塊"],"編號和顏色說不出它能做什麼。")]};
   const RESULT={core:"門牌寫的是要去哪裡；畫下的小字，說的是這張圖有什麼用。",
     life:[{t:"點網頁上的「看成績」",d:"可以點的那幾個字，決定你會被帶到哪一頁"},{t:"圖片載不出來",d:"原本的位置出現一行說明，你還是知道那是什麼"}],
@@ -720,7 +760,7 @@
   const NOTES=["門牌寫去哪，門就通到哪","畫下的小字要說出畫的用途"];
   function framesGuardData(){
     const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null},
-      guard:{bg:"f-bg-gal-crow",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
+      guard:{bg:"f-bg-gal-front",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
     Object.assign(d,{id:ZID,name:"懸門畫廊",barTitle:"缺角畫框",cluePrefix:"懸門畫廊・"});
     /* 掛點：守衛「缺角畫框」的招式與圖由 Boss 包提供（ch1GuardBoss("frame")）。
        沒載到前佔位：招式與血量借信使大廳守衛，圖用程式畫的缺角畫框（pose 不在 FOE_ART，走單張圖）。 */
@@ -778,7 +818,7 @@
       QuestUi.lock=performance.now()+1200;
     }
   }:null;
-  if(FramesGuardRoom)ZONES.rooms["frames-9"]={name:"守衛房",width:1170,arena:true,bg:"f-bg-gal-crow",ledge:"brass",gaps:[],platforms:PLATFORMS,
+  if(FramesGuardRoom)ZONES.rooms["frames-9"]={name:"守衛房",width:1170,arena:true,bg:"f-bg-gal-front",ledge:"brass",gaps:[],platforms:PLATFORMS,
     questData:framesGuardData,make:scene=>new FramesGuardRoom(scene),things:[{type:"door",id:"back",x:90}]};
 
   /* ================= 註冊 ================= */
@@ -801,7 +841,7 @@
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
     links:[["frames-1","frames-2"],["frames-2","frames-3"],["frames-3","frames-4"],["frames-4","frames-5"],["frames-5","frames-6"],["frames-6","frames-7"],["frames-7","frames-8"],["frames-8","frames-9"],["frames-1","frames-10"]],
     names,
-    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-crow",ledge:"stone",bgm:"crypt",...extra}])),
+    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",...extra}])),
     openings:{
       "frames-1":[edge("to-fork","left","ch1-fork","to-frames"),edge("to-f2","right","frames-2","to-f1"),
         edge("to-f10","up","frames-10","to-f1",{kind:"stair",x:930,y:GROUND_Y,w:90,needMsg:"一道很細的裂縫。人擠不進去，變成霧也許可以。",

@@ -158,7 +158,7 @@ const PuzzleFrames = (() => {
         fire: card("火盆牌", "燒旺的火盆", "card1"),
         litLamp: card("亮燈牌", "亮著的銅吊燈", "home:A"),
         darkLamp: card("熄燈牌", "熄掉的銅吊燈", "home:A"),
-        ladderWords: card("木梯牌", "往上爬的木梯", "card2"),
+        ladderWords: card("石階牌", "往上爬的石階", "card2"),
       },
       zones: { Ar: "A" },
       spots: {
@@ -186,7 +186,7 @@ const PuzzleFrames = (() => {
       ],
       slots: [
         slot("wallL", "frame", "A", 420, { desc: "牆上一扇拱門", doorTo: "B" }),
-        slot("stairs", "frame", "A", 720, { desc: "通到高台的梯子" }),
+        slot("stairs", "frame", "A", 720, { desc: "通到高台的石階" }),
         slot("wallU", "frame", "A", 720, { desc: "牆上一扇拱門", doorTo: "C", y: 300 }),
         slot("gate", "lock", "C", 1670),
       ],
@@ -197,7 +197,7 @@ const PuzzleFrames = (() => {
       items: {
         doorPic: picture("拱門畫", "door", "開著的石拱門", "home:A"),
         fall: picture("瀑布畫", "waterfall", "轟轟落下的瀑布", "home:A"),
-        ladder: picture("高梯畫", "ladder", "靠牆的高梯子", "home:B"),
+        ladder: picture("石階畫", "ladder", "靠牆的高石階", "home:B"),
         key: keyItem("home:B"),
       },
       spots: {
@@ -792,7 +792,7 @@ const PuzzleFrames = (() => {
   const PLACE_WORDS = {
     door1: "門一", door2: "門二", door3: "門三", door4: "第四座門", lock4: "門鎖", gate: "出口鎖",
     frame: "畫框", bridgeFrame: "缺口畫框", lampFrame: "暗處畫框", card1: "第一幅下", card2: "第二幅下",
-    wallL: "下牆框", wallU: "上牆框", stairs: "梯框", exit: "出口門", backB: "回程門", backC: "回程門",
+    wallL: "下牆框", wallU: "上牆框", stairs: "石階框", exit: "出口門", backB: "回程門", backC: "回程門",
   };
   const STEP_WORDS = { pick: "抱起", put: "放上", go: "穿過" };
 

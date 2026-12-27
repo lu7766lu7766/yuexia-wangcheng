@@ -1,10 +1,17 @@
 "use strict";
 /* 第 1 章關 2 懸門畫廊的畫面零件：貼圖表、程式畫的畫／牌／鑰匙、島的徽記、鈴、拱門、盲眼守衛。
    盤面規則在 puzzle-frames.js，房間與操作在 zone-frames.js。
-   圖到齊前先用程式畫：貼圖鍵照美術工作單取，之後把檔案放進資料夾、名字加進 FRAMES_ART 就換上。 */
+   美術圖在 assets/hd90/frames/，貼圖鍵＝"f-"＋檔名；圖沒載到時退回程式畫的版本。 */
 const FRAMES_DIR="assets/hd90/frames/";
-const FRAMES_ART=["arch-dead","arch-live","plaque-moon","plaque-crow","plaque-deer","bg-gal-crow"];
-const FRAMES_TEX=Object.fromEntries(FRAMES_ART.map(n=>["f-"+n,FRAMES_DIR+n+".webp"]));
+const FRAMES_ART=["arch-dead","arch-live","arch-fixed","plaque-moon","plaque-crow","plaque-deer","plaque-key","plaque-chip",
+  "bg-gal-front","frame-empty","card-blank","recall-bell","lock-door","lock-door-open",
+  "pic-ladder","pic-lamp-on","pic-door","pic-fall","pic-brazier",
+  "real-bridge","real-broken","real-steps","real-lamp-on","real-lamp-off","real-door","real-fall","real-brazier",
+  "keeper","blind-guard","blind-guard-shake","blind-guard-aside"];
+/* 橋和斷橋在畫框裡偏小：原圖是兩倍大，顯示時把中間放大（只改顯示，不改原圖） */
+const FRAMES_ZOOM=["bridge","broken"];
+/* 三座島的牆面：鍵名不能帶 -bg-（帶了只有房間自己的底圖那張會載入） */
+const FRAMES_TEX=Object.fromEntries([...FRAMES_ART.map(n=>["f-"+n,FRAMES_DIR+n+".webp"]),...["moon","crow","deer"].map(n=>["f-wall-"+n,FRAMES_DIR+"bg-gal-"+n+".webp"]),...FRAMES_ZOOM.map(n=>["f-picsrc-"+n,FRAMES_DIR+"pic-"+n+".webp"])]);
 
 const FramesView=(()=>{
   /* 三座島：月＝靛藍、鴉＝紫灰、鹿＝暖棕；一眼認得在哪座 */
@@ -56,23 +63,34 @@ const FramesView=(()=>{
     brazier(c){c.fillStyle="#8a8fa8";c.beginPath();c.moveTo(26,52);c.lineTo(84,52);c.lineTo(68,68);c.lineTo(42,68);c.fill();line(c,"#8a8fa8",5,46,68,38,80);line(c,"#8a8fa8",5,64,68,72,80);c.fillStyle="#ff8a3d";c.beginPath();c.moveTo(38,50);c.quadraticCurveTo(30,30,52,12);c.quadraticCurveTo(50,30,62,24);c.quadraticCurveTo(82,38,70,50);c.fill();c.fillStyle="#ffe27a";c.beginPath();c.moveTo(48,50);c.quadraticCurveTo(44,36,56,28);c.quadraticCurveTo(68,40,62,50);c.fill()}
   };
   const PIC_FILE={waterfall:"fall",lamp:"lamp-on"}; /* 美術工作單的檔名 */
-  const picture=(s,shows)=>canvas(s,"f-pic-"+(PIC_FILE[shows]||shows),110,90,c=>{
+  const source=(s,key)=>s.textures.get(key).getSourceImage();
+  /* 畫框照原樣，只把框裡中間那段橋放大鋪滿（手機上欄杆和缺口才看得出來）。原圖 220×180，橋在 y 73～107 */
+  const zoomed=(s,shows)=>canvas(s,"f-pic-"+shows,110,90,c=>{
+    const im=source(s,"f-picsrc-"+shows);
+    c.drawImage(im,0,0,110,90);
+    c.drawImage(im,60,65,100,50,15,15,80,60);
+  });
+  const picture=(s,shows)=>FRAMES_ZOOM.includes(shows)&&s.textures.exists("f-picsrc-"+shows)?zoomed(s,shows):canvas(s,"f-pic-"+(PIC_FILE[shows]||shows),110,90,c=>{
     const g=c.createLinearGradient(0,0,0,90);g.addColorStop(0,"#31506a");g.addColorStop(1,"#1b2a3e");
     c.fillStyle=g;c.fillRect(0,0,110,90);SHAPES[shows](c);
     c.strokeStyle="#c9a227";c.lineWidth=7;c.strokeRect(3.5,3.5,103,83);c.strokeStyle="#5a3d12";c.lineWidth=2;c.strokeRect(8,8,94,74);
   });
-  const emptyFrame=s=>canvas(s,"f-frame-empty",130,110,c=>{
-    c.fillStyle="rgba(8,8,20,.55)";c.fillRect(8,8,114,94);
+  /* 空畫框：框裡墊跟畫作同色的底，牆上的浮雕才不會透出來 */
+  const emptyFrame=s=>canvas(s,"f-frame-back",130,110,c=>{
+    const art=s.textures.exists("f-frame-empty");
+    c.fillStyle="rgba(24,32,44,.9)";c.fillRect(12,12,106,86);
+    if(art){c.drawImage(source(s,"f-frame-empty"),0,0,130,110);return}
     c.strokeStyle="#c9a227";c.lineWidth=10;c.strokeRect(5,5,120,100);c.strokeStyle="#6a4a14";c.lineWidth=2;c.strokeRect(11,11,108,88);
   });
   /* 描述牌：字由程式寫 */
   const card=(s,id,text)=>canvas(s,"f-card-"+id,112,32,c=>{
-    c.fillStyle="#efe3c2";c.fillRect(0,0,112,32);c.strokeStyle="#7a5a2a";c.lineWidth=2;c.strokeRect(1,1,110,30);
+    if(s.textures.exists("f-card-blank"))c.drawImage(source(s,"f-card-blank"),1,1,110,30);
+    else{c.fillStyle="#efe3c2";c.fillRect(0,0,112,32);c.strokeStyle="#7a5a2a";c.lineWidth=2;c.strokeRect(1,1,110,30)}
     c.fillStyle="#2b2438";c.textAlign="center";c.textBaseline="middle";
     let px=17;do{c.font="bold "+px+"px 'PingFang TC','Noto Sans TC',sans-serif";px--}while(c.measureText(text).width>104&&px>11);
     c.fillText(text,56,17);
   });
-  const keyArt=s=>canvas(s,"f-plaque-key",52,26,c=>{
+  const keyArt=s=>canvas(s,"f-plaque-key",52,26,c=>{ /* 有美術就直接用同名貼圖（48×48） */
     c.strokeStyle="#5a3d12";c.lineWidth=9;c.beginPath();c.arc(12,13,8,0,7);c.stroke();line(c,"#5a3d12",9,20,13,48,13);line(c,"#5a3d12",8,40,13,40,22);
     c.strokeStyle="#ffdf6b";c.lineWidth=5;c.beginPath();c.arc(12,13,8,0,7);c.stroke();line(c,"#ffdf6b",5,20,13,48,13);line(c,"#ffdf6b",4,40,13,40,21);line(c,"#ffdf6b",4,47,13,47,19);
   });
@@ -91,10 +109,12 @@ const FramesView=(()=>{
     backgroundColor:opt.bg,padding:opt.bg?{left:8,right:8,top:4,bottom:3}:{top:2,bottom:2}}).setOrigin(.5).setDepth(opt.depth??9.2);
   const paper=(s,x,y,text)=>tag(s,x,y,text,{bg:"#efe3c2",color:"#2b2438",depth:5.6,size:16});
 
-  /* 拱門：live＝掛了牌（門裡看得到對面）；沒圖就用程式畫 */
-  function arch(s,x,base,h=170){
+  /* 拱門：live＝掛了牌（門裡看得到對面）；沒圖就用程式畫。
+     kind：fixed＝固定回程門（多一圈鐵箍）；door＝門的畫掛上牆後跑出來的石拱門 */
+  function arch(s,x,base,h=170,kind=""){
     const w=h*110/170,depth=3.4;
-    const has=s.textures.exists("f-arch-dead")&&s.textures.exists("f-arch-live");
+    const liveKey=[{fixed:"f-arch-fixed",door:"f-real-door"}[kind],"f-arch-live"].find(k=>k&&s.textures.exists(k));
+    const has=s.textures.exists("f-arch-dead")&&!!liveKey;
     const view=s.add.graphics().setDepth(depth-.1); /* 門裡的對面縮影：墊在拱門圖後面 */
     const im=has?s.add.image(x,base+3,"f-arch-dead").setOrigin(.5,1).setDisplaySize(w,h).setDepth(depth):null;
     const g=has?null:s.add.graphics().setDepth(depth);
@@ -103,7 +123,7 @@ const FramesView=(()=>{
     function set(mark){
       if(shown===(mark||""))return;shown=mark||"";
       view.clear();small.clear();
-      if(im)im.setTexture(mark?"f-arch-live":"f-arch-dead").setDisplaySize(w,h);
+      if(im)im.setTexture(mark?liveKey:"f-arch-dead").setDisplaySize(w,h);
       if(g){g.clear();g.lineStyle(9,mark?0xd9b465:0x6c6486,1);g.beginPath();g.moveTo(x-w/2+6,base);g.lineTo(x-w/2+6,base-h+w/2);g.arc(x,base-h+w/2,w/2-6,Math.PI,0);g.lineTo(x+w/2-6,base);g.strokePath();if(!mark){g.fillStyle(0x221b38,1).fillRect(x-w/2+10,base-h+w/2,w-20,h-w/2)}}
       if(!mark)return;
       const m=MARKS[mark],top=base-h*.62,iw=w*.56;
@@ -118,7 +138,13 @@ const FramesView=(()=>{
 
   /* 鈴：掛在小石柱上；收回鈴是橘色，歸位鈴是銀白 */
   function bell(s,x,base,kind){
-    const g=s.add.graphics().setDepth(6.4),color=kind==="reset"?0xe2ddf2:0xffa84a;
+    const color=kind==="reset"?0xe2ddf2:0xffa84a;
+    if(s.textures.exists("f-recall-bell")){ /* 同一座鈴；歸位鈴調成冷色，名字寫清楚 */
+      const im=s.add.image(x,base-4,"f-recall-bell").setOrigin(.5,1).setDisplaySize(46,70).setDepth(6.4);
+      if(kind==="reset")im.setTint(0xb8c8ff);
+      return {name:tag(s,x,base-88,kind==="reset"?"歸位鈴":"收回鈴",{size:15,color:kind==="reset"?"#e6e2f4":"#ffcf94"}),g:im};
+    }
+    const g=s.add.graphics().setDepth(6.4);
     g.fillStyle(0x3b4060,1).fillRect(x-20,base-8,40,10);g.fillStyle(0x6f7aa8,1).fillRect(x-3,base-62,6,56);g.fillRect(x-18,base-64,36,5);
     g.fillStyle(color,1);g.fillPoints([{x:x-16,y:base-28},{x:x-12,y:base-52},{x,y:base-58},{x:x+12,y:base-52},{x:x+16,y:base-28}],true);
     g.fillRect(x-19,base-29,38,6);g.fillCircle(x,base-19,4.5);
@@ -129,7 +155,7 @@ const FramesView=(()=>{
 
   /* 石像人物：看守人與盲眼守衛（圖到之前用程式畫），蒙著眼 */
   function statue(s,x,base,h,key){
-    if(key&&s.textures.exists(key))return s.add.image(x,base,key).setOrigin(.5,1).setDisplaySize(h*.73,h).setDepth(5.4);
+    if(key&&s.textures.exists(key)){const im=s.add.image(x,base,key).setOrigin(.5,1).setDepth(5.4);return im.setScale(h/im.height)}
     const k=h/150,c=s.add.container(x,base).setDepth(5.4),g=s.add.graphics();
     const poly=(color,pts)=>{g.fillStyle(color,1).fillPoints(pts.map(([px,py])=>({x:px*k,y:py*k})),true)};
     g.fillStyle(0x000000,.4).fillEllipse(0,2*k,84*k,14*k);
@@ -154,6 +180,10 @@ const FramesView=(()=>{
 
   /* 出口鎖門 */
   function lockDoor(s,x,base){
+    if(s.textures.exists("f-lock-door")&&s.textures.exists("f-lock-door-open")){
+      const im=s.add.image(x,base+2,"f-lock-door").setOrigin(.5,1).setDisplaySize(110,170).setDepth(3.4);
+      return {set:open=>{im.setTexture(open?"f-lock-door-open":"f-lock-door").setDisplaySize(110,170)}};
+    }
     const g=s.add.graphics().setDepth(3.4);
     function set(open){
       g.clear();
