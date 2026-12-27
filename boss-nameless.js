@@ -233,9 +233,11 @@ class NamelessBoss{
     return ["","目標：擊退無名骸骨","目標：讓高大的骸骨停下來","目標：把名牌送回門上的掛鉤"][this.stage];
   }
   tip(){showTip($("tutorialMsg"),this.goal(),true)}
-  restart(){
+  /* 倒下後從倒下的那一階段重來，答過的題不再問；從頭挑戰才從第一題開始 */
+  restart(stage=0){
     const s=this.s;
-    this.resetStones();this.stage=1;this.moveCount=0;this.doorSide=0;this.failed=[];
+    this.fx.clear();this.sign.setVisible(false);
+    this.resetStones();this.stage=stage||1;this.moveCount=0;this.doorSide=0;this.failed=[];
     this.giantReady=!!this.options.hasGiant?.();
     Gates.entered?.add(S.cls+"/ch1-boss");
     s.hp=s.maxhp;s.mana=100;s.invulnUntil=0;s.hurtUntil=0;s.drawHud();
@@ -243,7 +245,7 @@ class NamelessBoss{
     s.syncHeroBody();
     this.boss.setPosition(this.center,this.ground).setVisible(true);
     this.setPose("idle");
-    this.ask();
+    if(stage)this.startStage();else this.ask();
   }
   ask(){
     this.phase="quiz";this.act=null;this.syncTargets();this.fx.clear();this.sign.setVisible(false);
@@ -565,8 +567,8 @@ class NamelessBoss{
   lost(){
     this.phase="lost";
     QuestUi.bar(null,1);
-    QuestUi.card("倒下了", "<p>歇一下，就能從第一道考驗重新開始。</p>",
-      [["重新挑戰",()=>this.restart()],["回前廳",()=>this.leave()]]);
+    QuestUi.card("倒下了", "<p>歇一下，就能從這一段接著打，答過的題不用再答。</p>",
+      [["重新挑戰",()=>{QuestUi.close();this.restart(this.stage)}],["回前廳",()=>this.leave()]]);
   }
   win(){
     this.phase="finale";this.act=null;this.syncTargets();this.fx.clear();

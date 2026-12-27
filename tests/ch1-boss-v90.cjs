@@ -284,5 +284,13 @@ test('手機：暫停不走秒、低更新率仍躲得過，石巨人每戰擋�
   assert.ok(detail.down); assert.equal(detail.lost, 'lost');
   await page.waitForFunction(() => performance.now() >= QuestUi.lock);
   await page.getByRole('button', { name: '重新挑戰' }).click();
-  assert.deepEqual(await page.evaluate(() => [battleScene.quest.stage, battleScene.quest.giantReady, QuestUi.mode]), [1, true, 'quiz']);
+  /* 倒下從同一階段重來：不再答題、血回滿、石巨人重新待命 */
+  const again = () => page.evaluate(() => { const q = battleScene.quest; return [q.stage, q.phase, q.giantReady, q.hp === NAMELESS_HP[q.stage - 1], battleScene.hp === battleScene.maxhp, !!QuestUi.open]; });
+  assert.deepEqual(await again(), [1, 'fight', true, true, true, false]);
+  for (const stage of [2, 3]) {
+    await page.evaluate(stage => { const q = battleScene.quest; q.stage = stage; q.startStage(); fightTest.step(4, 75); battleScene.hp = 0; q.lost(); }, stage);
+    await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+    await page.getByRole('button', { name: '重新挑戰' }).click();
+    assert.deepEqual(await again(), [stage, 'fight', true, true, true, false], '第 ' + stage + ' 階段');
+  }
 });
