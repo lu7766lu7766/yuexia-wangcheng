@@ -1,13 +1,13 @@
 "use strict";
 /* v83 守衛廳（房間代號 square）：石像守衛出題 → 必須對戰 → 獎勵。出題、三招、血量、倒下演出與結算全部沿用 quest.js 的城門房間，
-   這裡只換場地（原戰場整段左移 SQUARE_SHIFT，剛好一個畫面）、加上吊燈與回前庭的路。 */
-const SQUARE_SHIFT=1160;
+   場地與流程在共用守衛房 zone-guard.js；這裡只有城門自己的東西：吊燈、答錯時的扣題、回前庭的路。 */
 /* 吊燈寬約 200：吊著時頂端 90，不壓到頭目血條與上方按鍵；砸中後燈圈掛在石像中心上方 rest 處；descend＝吊好前多久開始從畫面頂降下 */
 const SQUARE_LAMP={x:405,bottom:294,h:204,cool:18000,reach:ZONE_REACH,rest:65,descend:1400};
 /* 城門題的兩顆鈕用打勾打叉，不再用火焰與小鳥 */
 if(typeof QUEST_ICON!=="undefined")QUEST_ICON.cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const SQUARE_MARK={self:{icon:"check",tone:"yes"},far:{icon:"cross",tone:"no"}};
 /* 兩塊浮台左右對稱，都在守衛衝撞的高度之上 */
+const SQUARE_HALL_X=770; /* 石像與右邊高台之間：通往信使大廳的門 */
 const SQUARE_PLATFORMS=[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}];
 /* 答錯時多一句，扣回剛剛親手做過的機關；題目與選項的解釋沿用原本的 */
 const SQUARE_TIES={
@@ -34,59 +34,35 @@ const squareResult=base=>({...base.result,rows:base.result.rows.map(r=>({...r,ic
 const squareQuiz=base=>base.quiz.map(q=>({...q,brazierFeed:false,wrongTitle:it=>"「"+it.name+"」分錯了",options:q.options.map(o=>({...o,...SQUARE_MARK[o.tone]}))}));
 
 function squareData(){
-  const base=QUEST_ROOMS["pro-01"],B=base.boss,S0=SQUARE_SHIFT;
-  return {...base,bg:null,width:1170,gate:0,startX:190,exit:90,keeper:-400,bossX:base.bossX-S0,platforms:SQUARE_PLATFORMS,props:[],
-    candles:base.candles.map(x=>x-S0),braziers:[],quiz:squareQuiz(base), /* 守衛廳不放火盆：會跟吊燈擠在一起，也容易以為能操作 */
-    scene:{...base.scene,center:null,braziers:null},
-    boss:{...B,left:B.left-S0,right:B.right-S0},
-    result:squareResult(base),
-    talk:{...base.talk,exit:"回前庭",
+  const base=QUEST_ROOMS["pro-01"];
+  return guardData("pro-01",{platforms:SQUARE_PLATFORMS,quiz:squareQuiz(base), /* 守衛廳不放火盆：會跟吊燈擠在一起，也容易以為能操作 */
+    scene:{center:null},result:squareResult(base),
+    talk:{exit:"回前庭",
       tipAsk:"走近石像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石像按上，直接開戰。",
-      tipWon:"石像認可你了。想再挑戰，走近按上就行。",retry:"先想一想",goalAsk:"目標：通過石像守衛的考驗",goalFight:"目標：迎戰城門守衛"}};
+      tipWon:"石像認可你了。想再挑戰，走近按上就行。",retry:"先想一想",goalAsk:"目標：通過石像守衛的考驗",goalFight:"目標：迎戰城門守衛"},
+    guard:{bg:"z-bg-square",exit:["court","gate"],ties:SQUARE_TIES,after:["回前庭看看","court","gate"],doorName:"廳"}});
 }
 
 Object.assign(ZONES.rooms,{
   square:{name:"守衛廳",width:1170,arena:true,bg:"z-bg-square",ledge:"stone",gaps:[],platforms:SQUARE_PLATFORMS,
-    things:[{type:"door",id:"back",x:90}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
+    things:[{type:"door",id:"back",x:90},{type:"door",id:"to-hall",x:SQUARE_HALL_X}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
 });
 
-class SquareRoom extends QuestRoom{
-  constructor(scene){
-    super(scene,squareData());
-    this.key="square";this.zoneId=typeof Castle!=="undefined"?(Castle.zoneOf("square")||ZONES.stage):ZONES.stage;
-    this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||"城門")+"・"+ZONES.rooms.square.name;
-    this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
-    const s=this.s,w=zoneWorld(this.zoneId);w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");
-    if(castleOn()){const cw=Castle.world();cw.zone=this.zoneId;cw.room="square";cw.entry="back"} /* 重新整理要回到守衛廳 */
-    save(true);
-    this.shownKeys="";this.lampCool=0;this.lampTold=false;
-    if(s.cfg.carry&&typeof Castle!=="undefined"){
-      const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
-    }
-    this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
+class SquareRoom extends GuardRoom{
+  constructor(scene){super(scene,squareData(),"square")}
+  extras(){
+    this.lampCool=0;this.lampTold=false;this.buildLamp();
     /* 右邊走出去就是主幹：寫出來才知道有這條路 */
     this.trunkSign=castleOn()?this.plate(this.data.width-70,GROUND_Y-175,"主幹 ▶"):null;
-    s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
-    s.cameras.main.fadeIn(180,5,6,20);
-    this.tip();
-  }
-  buildRoom(){
-    const s=this.s,r=this.data;
-    s.bgFore?.setVisible(false);
-    if(s.textures.exists("z-bg-square")){
-      s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      s.add.image(585,0,"z-bg-square").setOrigin(.5,0).setDepth(1.2); /* 原尺寸貼齊畫面頂，圖裡的地面線就在 GROUND_Y */
+    this.hallDoor=castleOn()&&ZONES.rooms["hall-1"]?{id:"hall",x:SQUARE_HALL_X,wide:52}:null;
+    if(this.hallDoor){
+      const s=this.s;softShadow(s,SQUARE_HALL_X,GROUND_Y+5,96,14,.55);
+      zoneImg(s,"door",SQUARE_HALL_X,GROUND_Y+8,150,3.4);
+      this.hallSign=this.plate(SQUARE_HALL_X,GROUND_Y-164,"信使大廳"+(S.lit.includes("pro-01")?"":"（未開）"));
     }
-    softShadow(s,r.exit,GROUND_Y+5,132,16,.6);zoneImg(s,"door",r.exit,GROUND_Y+8,190,3.4);
-    this.plate(r.exit,GROUND_Y-204,r.talk.exit);
-    if(r.plinth>0){
-      const pl=r.scene.plinth;this.plinth=this.pic("quest-"+pl.key,r.bossX,GROUND_Y+6,pl.h,6.6);
-      if(this.plinth)this.plinth.setDisplaySize(pl.w,pl.h);else this.plinth=s.add.graphics().setDepth(6.6).fillStyle(0x3b4060,1).fillRect(r.bossX-110,GROUND_Y-r.plinth,220,r.plinth+4);
-    }else this.plinth=null;
-    this.bowls=[];
-    this.keeper=null;this.keeperGlow=this.glow(-400,0,0,1,0);this.mark=s.add.text(-400,0,"").setVisible(false);
-    this.plates={};this.props=[];this.gate=null;this.gateGlow=null;
   }
+  /* 通往信使大廳的門：城門考驗過了才開（老師沒開大廳時，Zones.enter 會講原因） */
+  points(){const list=super.points();if(this.hallDoor)list.push(this.hallDoor);return list}
   /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
   buildLamp(){
     const s=this.s,L=SQUARE_LAMP,top=L.bottom-L.h;
@@ -191,18 +167,17 @@ class SquareRoom extends QuestRoom{
     p.setVisible((!fight||this.lampReady&&!this.act?.lamp)&&!(this.warn.visible&&Phaser.Geom.Intersects.RectangleToRectangle(p.getBounds(),this.warn.getBounds())));
   }
   /* ---------- 互動 ---------- */
-  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"statue",x:r.bossX,wide:150}]}
   near(){
     const h=this.s.hero;
     if(this.phase==="fight")return h&&!this.s.dead&&Math.abs(h.x-this.lever.x)<=66&&h.body.bottom>GROUND_Y-90?this.lever:null;
     return super.near();
   }
-  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":this.fresh(p)?"new":"seen"}
-  fresh(p){return p.id==="statue"&&!S.lit.includes(this.id)}
+  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":p===this.hallDoor?S.lit.includes("pro-01")?"seen":"shut":super.markKind(p)}
   use(p){
     if(p===this.lever){this.pull();return}
-    if(p.id==="exit"){Zones.enter("court","gate",{hp:this.s.hp,mana:this.s.mana});return}
-    this.meetStatue();
+    if(p!==this.hallDoor){super.use(p);return}
+    if(!S.lit.includes("pro-01")){showTip($("tutorialMsg"),"城門的考驗還沒過，這扇門打不開。",true);return}
+    Zones.enter("hall-1","to-square",{hp:this.s.hp,mana:this.s.mana});
   }
   hitBoxes(bodies){if(this.phase==="fight"&&!this.s.dead)bodies.set(this.lever,this.lever.box)}
   /* 只有普通攻擊敲得到拉桿（跟其他機關一樣），同一次攻擊只算一次 */
@@ -213,64 +188,20 @@ class SquareRoom extends QuestRoom{
     if(t.seq===seq||!touches(t)||Math.abs(t.x-h.x)>SQUARE_LAMP.reach||h.body.bottom<=GROUND_Y-90)return;
     t.seq=seq;this.s.fxSpark(t.x,GROUND_Y-70,1,0xffe2a0);this.pull();
   }
-  /* ---------- 文字 ---------- */
-  tip(){
-    const t=this.data.talk;if(this.phase!=="explore")return;
-    showTip($("tutorialMsg"),this.q.pass?t.tipPass:S.lit.includes(this.id)?t.tipWon:t.tipAsk,true);
-  }
-  goal(){
-    const t=this.data.talk;
-    if(this.phase==="explore")return this.q.pass?t.goalFight:S.lit.includes(this.id)?t.goalWon:t.goalAsk;
-    return this.phase==="won"?t.goalWon:t.goalBattle;
-  }
-  clueText(){
-    const list=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS.map(([id,name])=>({id,name}));
-    return list.length?"鑰匙 "+zoneWorld(this.zoneId).keys.length+"/"+list.length:"";
-  }
-  /* 守衛廳右緣跨區通主幹（CASTLE.on 開啟時有效；對戰／出題中不換房） */
-  checkEdge(time,dt,axis){
-    if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
-    if(this.busy||this.phase!=="explore"||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
-      this.edgeDwell=0;this.edgeDir=null;return false;
-    }
-    const ops=Castle.openings(this.key);if(!ops.length)return false;
-    const s=this.s,x=s.hero.x,w=s.worldW;
-    const hit=ops.find(op=>op.dir==="right"&&x>=w-CASTLE.edgeMargin&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0));
-    if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
-    if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
-    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
-    this.edgeDwell=0;this.edgeDir=null;
-    return Zones.edgeGo(this,hit.to,hit.dir,hit);
-  }
-  dispose(){this._disposed=true}
-  judge(res,qdef){
-    const tie=!res.ok&&SQUARE_TIES[res.item?.id];
-    super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);
-  }
-  /* ---------- 對戰與勝負 ---------- */
+  /* ---------- 對戰 ---------- */
   startFight(){this.resetLamp();super.startFight()}
   step(time,dt){
     if(this.act?.lamp==="fall"){this.moveWaves(time,dt);return} /* 燈還在半空：守衛僵在原姿勢，砸中那一格才換 */
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
-  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>this.toHall(()=>leaveQuest())]]}
   lost(){this.resetLamp();super.lost()}
-  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
-  toHall(old){if(castleOn()){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
-  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],
-    ...done.map(([text,act])=>text==="回到"+hallName()?[text,()=>this.toHall(act)]:[text,act])]}
   update(time,dt){
     super.update(time,dt);
-    this.mark.setVisible(false);
+    this.trunkSign?.setVisible(this.phase==="explore");
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
-    const calm=this.phase==="explore";this.trunkSign?.setVisible(calm);
-    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
-    this.drawGoal();
   }
 }
-for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])SquareRoom.prototype[name]=ZoneRoom.prototype[name];
-Object.defineProperty(SquareRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
 
 /* 主選單在城門分區這三支載入前就畫好了：房間都登記完，停在哪一區要重寫一次（放在最後載入的這支） */
 if(ZONES.on&&!$("scr-title").classList.contains("hidden"))refreshTitle();

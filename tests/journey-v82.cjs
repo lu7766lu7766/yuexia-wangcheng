@@ -47,13 +47,22 @@ const answer = page => page.evaluate(() => {
 async function clearRoom(page, id, reload) {
   if (process.env.LOG) console.log(Math.round(process.uptime()), id);
   await useDoor(page, id); await inRoom(page, id);
+  const zone = id === 'pro-02'; /* v85 信使大廳：大門走進第 1 房，守衛在大廳深處，沒有要查的四樣東西 */
+  if (zone) {
+    await hall(page, 'hall-1');
+    /* 各房解謎在 hall-v85（三職全程）走過，這裡把機關旗標補上，直接去守衛房 */
+    await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'); save(true); Zones.enter('hall-9', 'back'); });
+    await hall(page, 'hall-9');
+    if (reload) { await page.reload(); await page.waitForFunction(() => preloadState.done); if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue'); await hall(page, 'hall-9'); }
+  } else {
   /* 沒看線索、沒答題：守衛不開打 */
   await page.evaluate(() => battleScene.quest.meetStatue()); await say(page);
   assert.deepEqual(await page.evaluate(() => [QuestUi.open, battleScene.quest.phase]), [false, 'explore'], id + ' 沒查線索不出題');
   for (const prop of await page.evaluate(() => battleScene.quest.data.props.map(p => p.id))) {
     await page.evaluate(p => battleScene.quest.look(p), prop); await page.waitForFunction(() => QuestUi.mode === 'say'); await say(page);
   }
-  if (reload) { /* 查完線索重新整理：回到同一間，線索還在 */
+  }
+  if (reload && !zone) { /* 查完線索重新整理：回到同一間，線索還在 */
     await page.reload(); await page.waitForFunction(() => preloadState.done);
     if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
     await inRoom(page, id);
@@ -68,7 +77,11 @@ async function clearRoom(page, id, reload) {
   await page.waitForFunction(() => battleScene.quest.phase === 'fight').catch(async e => { throw Error(id + ' 沒開打 ' + JSON.stringify(await page.evaluate(() => [battleScene?.quest?.phase, battleScene?.quest?.busy, QuestUi.mode, QuestUi.open, battleScene?.scene.isPaused(), document.querySelector('#questUi')?.textContent.slice(0, 80)]))); });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card');
-  for (let i = 0; i < 4 && await page.evaluate(() => QuestUi.open); i++) { await press(page); await page.waitForTimeout(120); }
+  if (zone) { /* 大廳守衛房的結算第一顆是「回大廳看看」：這裡選回主幹 */
+    await press(page);
+    await page.waitForFunction(() => [...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回到主幹'));
+    await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
+  } else for (let i = 0; i < 4 && await page.evaluate(() => QuestUi.open); i++) { await press(page); await page.waitForTimeout(120); }
   await hall(page, DOOR_ROOM[id]); /* 回到進關的那扇門前 */
 }
 

@@ -371,6 +371,10 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
     for (const r of Object.keys(Castle.zone('trunk').rooms)) if (!tSeen.includes(r)) tSeen.push(r);
     const pierSeen = Castle.zoneSave('cloud-pier').seen; /* v84 丙：序章多了雲渡口 */
     for (const r of Object.keys(Castle.zone('cloud-pier').rooms)) if (!pierSeen.includes(r)) pierSeen.push(r);
+    for (const z of Object.values(Castle.zones).filter(z => z.chapter === 'pro' && z.built)) { /* v85 信使大廳等其他序章分區 */
+      const seen = Castle.zoneSave(z.id).seen;
+      for (const k of Object.keys(z.rooms)) if (!seen.includes(k)) seen.push(k);
+    }
     const prog = Castle.evalProgress('pro');
     battleScene.quest.drink();
     return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };

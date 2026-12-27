@@ -57,9 +57,12 @@ async function take(page, from, op) {
   const spot = await run(page, id => {
     const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id);
     if (q.id === 'rest') return { x: 120, y: 470, type: 'door' };
-    if (q.key === 'square') return op.kind === 'door' ? { x: q.data.exit, y: GROUND_Y, type: 'door' } : null;
+    /* 守衛房（守衛廳、大廳守衛房）沒有 things：門是出口，守衛廳另有一扇通大廳 */
+    if (!q.thing) return op.kind === 'door' ? { x: op.id === 'to-hall' ? q.hallDoor.x : q.data.exit, y: GROUND_Y, type: 'door' } : null;
     if (op.kind !== 'door' && op.dir !== 'up' && op.dir !== 'down') return null;
-    const t = q.thing(op.id)?.use ? q.thing(op.id) : q.things.find(t => t.use && (t.def.op?.id === op.id || (typeof t.def.to === 'function' ? t.def.to() : t.def.to) === op.to));
+    /* 開口代號跟機關名字不同的：主幹的大廳大門、大廳的捷徑信櫃 */
+    const named = { 'to-hall1': 'door-pro-02', 'short-hall': 'shelf' }[op.id];
+    const t = named && q.thing(named)?.use ? q.thing(named) : q.thing(op.id)?.use ? q.thing(op.id) : q.things.find(t => t.use && (t.def.op?.id === op.id || (typeof t.def.to === 'function' ? t.def.to() : t.def.to) === op.to));
     return t ? { x: t.x, y: t.base, type: t.def.type, id: t.id } : { missing: true };
   }, op.id);
   assert.ok(!spot?.missing, from + '.' + op.id + '：畫面上沒有可以按的東西');
@@ -68,6 +71,7 @@ async function take(page, from, op) {
     await put(page, right ? width - 90 : 90, y); await page.waitForTimeout(250);
     const arrow = right ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
+    if (op.id === 'to-secret') await press(page, 'Digit3'); /* 空管要變霧才鑽得過去 */
     try { await inRoom(page, op.to); } finally { await page.keyboard.up(arrow); }
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
@@ -96,9 +100,15 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
   const list = await run(page, () => Object.values(Castle.zones).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && true).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
   const bad = [];
   for (const op of list) {
-    /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine） */
-    if (op.from === 'court' && op.id === 'gate') await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
-    else await openAll(page);
+    const gate = op.from === 'court' && op.id === 'gate';
+    if (!gate) await openAll(page);
+    /* v85 信使大廳：機關全開、城門點亮；密室要有霧穿（大廳打贏以後才拿得到） */
+    await run(page, mist => {
+      const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
+      S.lit = ['pro-01']; S.relicOverride = mist ? { mist: true } : {}; save(true);
+    }, op.id === 'to-secret');
+    /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
+    if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
     try {
       const at = await take(page, op.from, op);
       if (op.to !== 'rest' && op.toY && Math.abs(at.y - op.toY) > 6) bad.push(op.from + '.' + op.id + ' 落點高度 ' + at.y + '≠' + op.toY);
