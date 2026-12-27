@@ -276,11 +276,12 @@
     }),
 
     /* 第 5 房：兩扇月門（難）
-       新月、滿月各管一群石頭；開滿月與放橋時新月必須仍開著，再依序關滿月、關新月 */
+       雙升降月石電梯＋先後順序取捨：兩個開門把一開始都碰得到，站上去跟著升起上高台。
+       需先開新月再滿月、切移台過橋放吊橋，再「往左折返」關滿月，最後下樓向右關新月開閘。 */
     5: Object.freeze({
       id: 5, name: "兩扇月門", tier: "hard",
-      width: 1620, height: 540, groundY: GROUND_Y,
-      summary: "新月門登台、滿月門鋪高路，切移台放橋過去後先關滿月再關新月，開閘離場。",
+      width: 1580, height: 540, groundY: GROUND_Y,
+      summary: "踩新月／滿月石當電梯升上高台，到右側放橋後往左折返關滿月，再下樓關新月開閘。",
       destinationCount: 4, operableCount: 5,
       requiredDoors: Object.freeze(["crescent", "full"]),
       requiredNesting: Object.freeze([["crescent", "full"]]),
@@ -290,77 +291,85 @@
       initialBridges: Object.freeze({ b1: false }),
       initialGates: Object.freeze({ g1: false }),
       initialPlats: Object.freeze({ p1: "a" }),
-      startZone: "west", exitZone: "exit",
+      startZone: "start", exitZone: "exit",
       platforms: Object.freeze([
-        { id: "gMain", x1: 40, x2: 1580, y: 470, floor: 0, kind: "ground" },
-        { id: "upW",   x1: 390, x2: 580, y: 290, floor: 2, kind: "ledge" },
-        { id: "upMid", x1: 720, x2: 890, y: 290, floor: 2, kind: "ledge" },
-        { id: "upE",   x1: 1020, x2: 1210, y: 290, floor: 2, kind: "ledge" }
+        { id: "gMain",  x1: 40,   x2: 1540, y: 470, floor: 0, kind: "ground" },
+        { id: "cLedge", x1: 160,  x2: 260,  y: 290, floor: 2, kind: "ledge" },
+        { id: "westUp", x1: 340,  x2: 470,  y: 290, floor: 2, kind: "ledge" },
+        { id: "midUp",  x1: 590,  x2: 880,  y: 290, floor: 2, kind: "ledge" },
+        { id: "eastUp", x1: 990,  x2: 1120, y: 290, floor: 2, kind: "ledge" }
       ]),
       zones: Object.freeze({
-        west:      { id: "west",      x: 140,  y: 470, floor: 0, label: "入口區", isStart: true },
-        cStep1:    { id: "cStep1",    x: 260,  y: 380, floor: 1, label: "新月石一" },
-        cStep2:    { id: "cStep2",    x: 345,  y: 290, floor: 2, label: "新月石二" },
-        upW:       { id: "upW",       x: 475,  y: 290, floor: 2, label: "滿月門台" },
-        fStep:     { id: "fStep",     x: 645,  y: 290, floor: 2, label: "滿月橋石" },
-        upMid:     { id: "upMid",     x: 810,  y: 290, floor: 2, label: "中塔橋栓" },
-        upE:       { id: "upE",       x: 1095, y: 290, floor: 2, label: "關滿月台" },
-        eastLow:   { id: "eastLow",   x: 1245, y: 470, floor: 0, label: "關新月室" },
-        gateLow:   { id: "gateLow",   x: 1400, y: 470, floor: 0, label: "閘門台" },
-        exit:      { id: "exit",      x: 1535, y: 470, floor: 0, label: "出口", isExit: true }
+        start:    { id: "start",    x: 420,  y: 470, floor: 0, label: "中央起點", isStart: true },
+        cBase:    { id: "cBase",    x: 210,  y: 470, floor: 0, label: "新月梯底" },
+        cLedge:   { id: "cLedge",   x: 210,  y: 290, floor: 2, label: "新月梯頂" },
+        westUp:   { id: "westUp",   x: 400,  y: 290, floor: 2, label: "關滿月台" },
+        fBase:    { id: "fBase",    x: 630,  y: 470, floor: 0, label: "滿月梯底" },
+        midUp:    { id: "midUp",    x: 840,  y: 290, floor: 2, label: "中移台端" },
+        eastUp:   { id: "eastUp",   x: 1040, y: 290, floor: 2, label: "右橋栓台" },
+        eastLow:  { id: "eastLow",  x: 1190, y: 470, floor: 0, label: "關新月室" },
+        gateLow:  { id: "gateLow",  x: 1380, y: 470, floor: 0, label: "閘門台" },
+        exit:     { id: "exit",     x: 1500, y: 470, floor: 0, label: "出口", isExit: true }
       }),
       edges: Object.freeze([
-        { from: "west",    to: "cStep1",  kind: "jump", requiresOpen: ["crescent"], bidir: true },
-        { from: "cStep1",  to: "cStep2",  kind: "jump", requiresOpen: ["crescent"], bidir: true },
-        { from: "cStep2",  to: "upW",     kind: "walk", requiresOpen: ["crescent"], bidir: true },
-        { from: "upW",     to: "fStep",   kind: "walk", requiresOpen: ["full"], bidir: true },
-        { from: "fStep",   to: "upMid",   kind: "walk", requiresOpen: ["full", "crescent"], requiresPlatform: { id: "p1", pos: "b" }, bidir: true },
-        { from: "upMid",   to: "upE",     kind: "walk", requiresBridge: "b1", bidir: true },
-        { from: "upE",     to: "eastLow", kind: "drop" },
-        /* 側邊退路：提早落下可從下層走回西側重爬，不會卡死 */
-        { from: "west",    to: "eastLow", kind: "walk", bidir: true },
+        /* 起點左右都能走：兩道開門把一開始都碰得到 */
+        { from: "start",   to: "cBase",   kind: "walk", bidir: true },
+        { from: "start",   to: "fBase",   kind: "walk", bidir: true },
+        { from: "fBase",   to: "eastLow", kind: "walk", bidir: true },
+        /* 站在石頭上跟著升起當電梯用（180px 垂直升降，不可單跳硬上） */
+        { from: "cBase",   to: "cLedge",  kind: "platform", requiresOpen: ["crescent"], bidir: true },
+        { from: "fBase",   to: "midUp",   kind: "platform", requiresOpen: ["full"], bidir: true },
+        /* 新月高石 c2 與移台 p1 連接中台 → 右橋栓台（兩道都開著才能放橋！） */
+        { from: "midUp",   to: "eastUp",  kind: "walk", requiresOpen: ["crescent", "full"], requiresPlatform: { id: "p1", pos: "b" }, bidir: true },
+        /* 吊橋 b1 連接中台 ↔ 左關滿月台（放橋後必須「往左折返」關滿月） */
+        { from: "midUp",   to: "westUp",  kind: "walk", requiresBridge: "b1", bidir: true },
+        /* 兩側高台都可安全落下地面，絕不卡死 */
+        { from: "cLedge",  to: "cBase",   kind: "drop" },
+        { from: "westUp",  to: "start",   kind: "drop" },
+        { from: "eastUp",  to: "eastLow", kind: "drop" },
+        /* 出口前被新月石 c3 與滿月石 f2 擋住，必須雙門全關 */
         { from: "eastLow", to: "gateLow", kind: "walk", requiresClosed: ["crescent", "full"], bidir: true },
         { from: "gateLow", to: "exit",    kind: "walk", requiresGate: "g1", bidir: true }
       ]),
       doors: Object.freeze({
         crescent: {
           id: "crescent", kind: "crescent", label: "新月門", emblem: "新月", color: "#a5b4fc",
-          frameX: 140, frameY: 200,
+          frameX: 210, frameY: 200,
           stones: [
-            { id: "c1", x: 260, w: 62, closedY: 470, closedBottom: 470, openY: 380, openBottom: 470, role: "step" },
-            { id: "c2", x: 345, w: 62, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "step" },
-            { id: "c3", x: 1320, w: 50, closedY: 470, closedBottom: 470, openY: 270, openBottom: 470, role: "blocker", blocksWhenOpen: true }
+            { id: "c1", x: 210, w: 68, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "elevator" },
+            { id: "c2", x: 935, w: 72, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "step" },
+            { id: "c3", x: 1290, w: 48, closedY: 470, closedBottom: 470, openY: 270, openBottom: 470, role: "blocker", blocksWhenOpen: true }
           ],
           beamGroup: "both"
         },
         full: {
           id: "full", kind: "full", label: "滿月門", emblem: "滿月", color: "#fcd34d",
-          frameX: 475, frameY: 145,
+          frameX: 630, frameY: 200,
           stones: [
-            { id: "f1", x: 645, w: 80, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "step" },
-            { id: "f2", x: 1320, w: 50, closedY: 470, closedBottom: 470, openY: 210, openBottom: 270, role: "blocker", blocksWhenOpen: true }
+            { id: "f1", x: 630, w: 68, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "elevator" },
+            { id: "f2", x: 1290, w: 48, closedY: 470, closedBottom: 470, openY: 210, openBottom: 270, role: "blocker", blocksWhenOpen: true }
           ],
           beamGroup: "both"
         }
       }),
       plates: Object.freeze({}),
       bridges: Object.freeze({
-        b1: { id: "b1", x1: 890, x2: 1020, y: 290, label: "吊橋", permanent: false, animMs: BRIDGE_ANIM_MS }
+        b1: { id: "b1", x1: 470, x2: 590, y: 290, label: "吊橋", permanent: false, animMs: BRIDGE_ANIM_MS }
       }),
       gates: Object.freeze({
-        g1: { id: "g1", x: 1475, y: 270, h: 200, label: "出口閘門", animMs: GATE_ANIM_MS }
+        g1: { id: "g1", x: 1445, y: 270, h: 200, label: "出口閘門", animMs: GATE_ANIM_MS }
       }),
       movingPlatforms: Object.freeze({
-        p1: { id: "p1", w: 66, label: "移台", posA: { x: 715, y: 360, floor: 1 }, posB: { x: 715, y: 290, floor: 2 }, animMs: PLAT_ANIM_MS }
+        p1: { id: "p1", w: 66, label: "移台", posA: { x: 885, y: 360, floor: 1 }, posB: { x: 885, y: 290, floor: 2 }, animMs: PLAT_ANIM_MS }
       }),
       handles: Object.freeze([
-        { id: "h_open_crescent",  action: "open:crescent",  kind: "open",     target: "crescent", zone: "west",    x: 140,  y: 430, floor: 0, anchorX: 140,  anchorY: 200, label: "開新月" },
-        { id: "h_open_full",      action: "open:full",      kind: "open",     target: "full",     zone: "upW",     x: 475,  y: 255, floor: 2, anchorX: 475,  anchorY: 145, label: "開滿月" },
-        { id: "h_plat_p1",        action: "plat:p1",        kind: "platform", target: "p1",       zone: "fStep",   x: 645,  y: 255, floor: 2, anchorX: 645,  anchorY: 165, label: "移台" },
-        { id: "h_bridge_b1",      action: "bridge:b1",      kind: "bridge",   target: "b1",       zone: "upMid",   x: 810,  y: 255, floor: 2, anchorX: 810,  anchorY: 165, label: "放吊橋" },
-        { id: "h_close_full",     action: "close:full",     kind: "close",    target: "full",     zone: "upE",     x: 1095, y: 255, floor: 2, anchorX: 1095, anchorY: 145, label: "關滿月" },
-        { id: "h_close_crescent", action: "close:crescent", kind: "close",    target: "crescent", zone: "eastLow", x: 1245, y: 430, floor: 0, anchorX: 1245, anchorY: 200, label: "關新月" },
-        { id: "h_gate_g1",        action: "gate:g1",        kind: "gate",     target: "g1",       zone: "gateLow", x: 1400, y: 430, floor: 0, anchorX: 1400, anchorY: 270, label: "開閘門" }
+        { id: "h_open_crescent",  action: "open:crescent",  kind: "open",     target: "crescent", zone: "cBase",   x: 210,  y: 430, floor: 0, anchorX: 210,  anchorY: 200, label: "開新月" },
+        { id: "h_close_full",     action: "close:full",     kind: "close",    target: "full",     zone: "westUp",  x: 400,  y: 255, floor: 2, anchorX: 400,  anchorY: 145, label: "關滿月" },
+        { id: "h_open_full",      action: "open:full",      kind: "open",     target: "full",     zone: "fBase",   x: 630,  y: 430, floor: 0, anchorX: 630,  anchorY: 200, label: "開滿月" },
+        { id: "h_plat_p1",        action: "plat:p1",        kind: "platform", target: "p1",       zone: "midUp",   x: 840,  y: 255, floor: 2, anchorX: 840,  anchorY: 145, label: "移台" },
+        { id: "h_bridge_b1",      action: "bridge:b1",      kind: "bridge",   target: "b1",       zone: "eastUp",  x: 1040, y: 255, floor: 2, anchorX: 1040, anchorY: 145, label: "放吊橋" },
+        { id: "h_close_crescent", action: "close:crescent", kind: "close",    target: "crescent", zone: "eastLow", x: 1190, y: 430, floor: 0, anchorX: 1190, anchorY: 200, label: "關新月" },
+        { id: "h_gate_g1",        action: "gate:g1",        kind: "gate",     target: "g1",       zone: "gateLow", x: 1380, y: 430, floor: 0, anchorX: 1380, anchorY: 270, label: "開閘門" }
       ])
     }),
 
@@ -559,7 +568,7 @@
         pauseDuringCloseAnim: true,
         keepClosedDoorsOnCatch: true,
         shadowStartX: 20,
-        startDelaySec: 6.5,
+        startDelaySec: 9.6,
         classRunSpeeds: CLASS_RUN_SPEEDS,
         safePoints: Object.freeze([
           { id: "safe0", zone: "s0", x: 110,  y: 470, requiresClosed: [] },
@@ -947,27 +956,29 @@
     const scaled = !!(opts && opts.scaledShadow);
     const shadowSpeed = Math.round((scaled ? heroSpeed : chase.baseHeroSpeed) * chase.speedMul);
     const delay = (opts && opts.startDelaySec !== undefined) ? opts.startDelaySec : chase.startDelaySec;
+    const extraDelaySec = (opts && opts.extraDelaySec) || 0;
 
     let state = start(8);
     let heroX = room.zones[state.zone].x;
     let shadowX = chase.shadowStartX;
     let elapsed = 0;
-    let minGapPx = heroX - shadowX;
+    let minGapPx = Infinity;
     const trace = [];
 
     function advance(sec, nextHeroX, pauseShadow, label) {
       elapsed += sec;
-      const moveSec = pauseShadow ? 0 : Math.max(0, Math.min(elapsed, delay + sec) === elapsed ? Math.max(0, elapsed - delay) : sec);
-      /* 準確計算這段時間內有多少秒超過 startDelaySec */
       const t0 = elapsed - sec;
       const t1 = elapsed;
       const chaseSec = pauseShadow ? 0 : Math.max(0, t1 - Math.max(t0, delay));
       shadowX += chaseSec * shadowSpeed;
       heroX = nextHeroX;
       const gap = heroX - shadowX;
-      if (gap < minGapPx) minGapPx = gap;
+      /* 墨影開始追逐後才計算最小間距（起跑等待期間不會抓人） */
+      if (t1 > delay && gap < minGapPx) minGapPx = gap;
       trace.push({ label, t: Number(elapsed.toFixed(2)), heroX: Math.round(heroX), shadowX: Math.round(shadowX), gapPx: Math.round(gap), paused: pauseShadow });
     }
+
+    if (extraDelaySec > 0) advance(extraDelaySec, heroX, false, "繞錯路延誤");
 
     for (const action of actionList) {
       const h = handleByAction(room, action);
@@ -989,6 +1000,7 @@
       state = after;
     }
 
+    if (!Number.isFinite(minGapPx)) minGapPx = heroX - shadowX;
     return {
       ok: minGapPx > 0 && solved(state),
       job, heroSpeed, shadowSpeed,

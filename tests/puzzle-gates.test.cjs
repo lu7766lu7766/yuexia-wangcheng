@@ -206,7 +206,7 @@ test("1–4. 六房 BFS 最短步數、亂按 60 秒 2000 次、無卡死、存�
   }
 });
 
-test("5. 壞資料回起始；初始全關不算過關；第 3 房進房時月門已開；每房至少兩條看似可行的錯誤路線", () => {
+test("5. 壞資料回起始；初始全關不算過關；第 3 房進房時月門已開；每房至少兩條看似可行的錯誤路線", t => {
   for (const id of Gates.ROOM_IDS) {
     const init = Gates.start(id);
     assert.equal(Gates.solved(init), false, `房 ${id} 初始不可算過關`);
@@ -249,13 +249,34 @@ test("5. 壞資料回起始；初始全關不算過關；第 3 房進房時月�
   assert.equal(r4wrong2.highlightDoor, "star");
   assert.equal(Gates.solved(r4wrong2), false);
 
-  /* 房 5 錯誤路線：1) 沒開滿月想放橋（碰不到）；2) 先關新月被拒絕 */
-  const r5a = play(Gates.start(5), "open:crescent");
-  assert.ok(!Gates.actions(r5a).includes("bridge:b1"));
-  const r5b = play(r5a, "open:full", "plat:p1", "bridge:b1", "close:crescent");
-  assert.equal(r5b.wrongCloses, 1);
-  assert.deepEqual(r5b.openStack, ["crescent", "full"]);
-  assert.equal(Gates.solved(r5b), false);
+  /* 房 5 兩扇月門（電梯＋折返取捨）：
+     1) 起點兩個開門把都碰得到；最佳解操作 x 不可單調遞增
+     2) 錯誤順序一：先開滿月再開新月（堆疊為 [full, crescent]），放橋到左台關滿月會晃動拒絕，可下樓關新月後復原
+     3) 錯誤順序二：開新月→滿月後提早下樓直接關新月，會晃動拒絕並亮滿月提示，可搭電梯回去關滿月再復原 */
+  const r5StartActs = Gates.actions(Gates.start(5));
+  assert.ok(r5StartActs.includes("open:crescent") && r5StartActs.includes("open:full"), "房 5 兩個開門把一開始都須碰得到");
+  const r5Best = bfsRoom(5).shortest.path;
+  const r5Xs = r5Best.map(act => Gates.ROOMS[5].handles.find(h => h.action === act).x);
+  const r5Mono = r5Xs.every((x, i) => i === 0 || x >= r5Xs[i - 1]);
+  assert.equal(r5Mono, false, `房 5 最佳解 x 座標不可單調遞增：${r5Xs.join(" → ")}`);
+  t.diagnostic(`房 5 最佳解 x 座標（非單調）：${r5Xs.join(" → ")}`);
+
+  const r5FullFirst = play(Gates.start(5), "open:full", "plat:p1");
+  assert.ok(!Gates.actions(r5FullFirst).includes("bridge:b1"), "先開滿月未開新月，新月高石 c2 未升起，碰不到吊橋栓");
+  const r5FullThenCres = play(r5FullFirst, "open:crescent", "bridge:b1");
+  assert.deepEqual(r5FullThenCres.openStack, ["full", "crescent"]);
+  const r5WrongA = play(r5FullThenCres, "close:full");
+  assert.equal(r5WrongA.wrongCloses, 1);
+  assert.equal(Gates.solved(r5WrongA), false);
+  const r5RecA = play(r5WrongA, "close:crescent", "close:full", "open:crescent", "open:full", "close:full", "close:crescent", "gate:g1");
+  assert.equal(Gates.solved(r5RecA), true, "房 5 錯誤順序一須可復原過關");
+
+  const r5WrongB = play(Gates.start(5), "open:crescent", "open:full", "plat:p1", "bridge:b1", "close:crescent");
+  assert.equal(r5WrongB.wrongCloses, 1);
+  assert.deepEqual(r5WrongB.openStack, ["crescent", "full"]);
+  assert.equal(Gates.solved(r5WrongB), false);
+  const r5RecB = play(r5WrongB, "close:full", "close:crescent", "gate:g1");
+  assert.equal(Gates.solved(r5RecB), true, "房 5 錯誤順序二須可復原過關");
 
   /* 房 7 雙層交錯：1) 先開月門想直接扣橋（星石仍擋下層）；2) 永久扣橋後未關門不能出去；3) 順序錯關星門只計次不倒退 */
   const r7moonFirst = play(Gates.start(7), "open:moon");
@@ -292,9 +313,13 @@ test("6. 第 8 房追逐時間資料：三職業一般跑速餘裕秒數", t => 
   for (const job of ["builder", "appraiser", "mechanic"]) {
     const fixed = Gates.evaluateChase(shortest.path, job, { scaledShadow: false });
     const scaled = Gates.evaluateChase(shortest.path, job, { scaledShadow: true });
-    t.diagnostic(`房 8 追逐 ${job}(跑速${fixed.heroSpeed}) | 固定墨影${fixed.shadowSpeed}: 總${fixed.totalSec}s 最小餘裕 ${fixed.minMarginSec}s (${fixed.minGapPx}px) | 比例墨影${scaled.shadowSpeed}: 最小餘裕 ${scaled.minMarginSec}s (${scaled.minGapPx}px)`);
-    assert.ok(fixed.ok, `${job} 固定墨影追逐失敗：${fixed.minMarginSec}s`);
-    assert.ok(scaled.ok, `${job} 比例墨影追逐失敗：${scaled.minMarginSec}s`);
+    const fixedDetour = Gates.evaluateChase(shortest.path, job, { scaledShadow: false, extraDelaySec: 3 });
+    const scaledDetour = Gates.evaluateChase(shortest.path, job, { scaledShadow: true, extraDelaySec: 3 });
+    t.diagnostic(`房 8 追逐 ${job}(跑速${fixed.heroSpeed}) | 固定墨影${fixed.shadowSpeed}: 最佳 ${fixed.minMarginSec}s / 繞3s ${fixedDetour.minMarginSec}s | 比例墨影${scaled.shadowSpeed}: 最佳 ${scaled.minMarginSec}s / 繞3s ${scaledDetour.minMarginSec}s`);
+    assert.ok(fixed.ok && fixed.minMarginSec >= 2, `${job} 固定墨影最佳解餘裕 ${fixed.minMarginSec}s < 2s`);
+    assert.ok(scaled.ok && scaled.minMarginSec >= 2, `${job} 比例墨影最佳解餘裕 ${scaled.minMarginSec}s < 2s`);
+    assert.ok(fixedDetour.ok && fixedDetour.minMarginSec >= 0, `${job} 固定墨影繞 3s 失敗：${fixedDetour.minMarginSec}s`);
+    assert.ok(scaledDetour.ok && scaledDetour.minMarginSec >= 0, `${job} 比例墨影繞 3s 失敗：${scaledDetour.minMarginSec}s`);
   }
 });
 
