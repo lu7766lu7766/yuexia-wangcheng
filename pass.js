@@ -57,7 +57,7 @@ const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","ha
 const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_ROOMS},
  {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
- {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)}];
+ {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},flagShort:{"trunk":"trunk"},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS,PASS_V4_BITS].map(n=>(n+16)/5); /* [v1, v2, v3, v4] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
 function passCrc(bits){

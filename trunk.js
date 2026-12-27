@@ -165,7 +165,7 @@
       mobs:[[640,"skeleton"],[1180,"imp"]],
       goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
       things:[
-        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
+        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",to:"map-8",toAt:"short-map",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
         {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
         {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */
