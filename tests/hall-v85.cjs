@@ -429,10 +429,10 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
       const top = await page.evaluate(() => {
         const q = battleScene.quest, data = PuzzlePipes.rooms[+q.key.slice(5)];
         const y = Math.min(...Object.entries(data.tiles).map(([id, t]) => t.displayY - (data.wheels.includes(id) ? 40 : 20)));
-        const tip = document.getElementById('tutorialMsg'), c = phaserGame.canvas.getBoundingClientRect(), texts = [q.data.intro, q.data.doneText, ...q.data.hints.map(x => x.text)];
+        const tip = document.getElementById('tutorialMsg'), c = phaserGame.canvas.getBoundingClientRect(), texts = [q.words(q.data.intro), q.data.doneText, ...q.data.hints.map(x => x.text)];
         let bottom = 0;
         for (const text of texts) {
-          tip.classList.remove('hint-faded'); tip.textContent = text; tip.dataset.goal = '目標：推倒信櫃走捷徑，或往左找偷信鬼';
+          tip.classList.remove('hint-faded'); tip.textContent = text; tip.dataset.goal = '目標：推倒信櫃走捷徑，或往左找偷信鬼'; /* 各房目標裡最長的一句 */
           bottom = Math.max(bottom, (tip.getBoundingClientRect().bottom - c.top) * 540 / c.height);
         }
         return { y, bottom };
