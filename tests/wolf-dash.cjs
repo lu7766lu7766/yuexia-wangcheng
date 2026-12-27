@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v52 狼衝：不穿柵欄、點一下短衝不耗魔、按住一直衝到魔力用完、過橋中途放開不掉下去 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v78 裝備總表、掉寶機率、復活、裝備頁只顯示打到的、新裝備效果 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

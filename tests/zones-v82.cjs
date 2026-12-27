@@ -121,7 +121,9 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
   assert.ok(await page.evaluate(() => battleScene.hero.x >= 99 && battleScene.hero.x <= 130));
   /* 走到主幹再從地圖回城門：分區圖釋放、停在上次的房間 */
   await jump(page, 'trunk-hall', '');
-  assert.deepEqual(await page.evaluate(() => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-'))), [], '離開城門就釋放分區圖');
+  /* 底層大廳自己有通往別區的路口，霧牆圖是它要用的（z-cm-fogblob 由那張畫出來） */
+  assert.deepEqual(await page.evaluate(() => { const mine = [...CastleMap.roomArt('trunk-hall').map(a => a[0]), 'z-cm-fogblob'];
+    return battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-') && !mine.includes(k)); }), [], '離開城門就釋放分區圖');
   await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'court');
   assert.equal(await page.evaluate(() => Math.round(battleScene.hero.x)), 100);
 });

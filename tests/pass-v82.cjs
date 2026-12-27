@@ -27,7 +27,8 @@ async function open(t, { w = 844, h = 390, url = BASE } = {}) {
   await page.goto(url); await page.waitForFunction(() => preloadState.done);
   return page;
 }
-const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+/* v84 大地圖開著沒有信使長廊：開遊戲、讀回進度都落在主幹底層大廳；關著才是長廊 */
+const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && (CASTLE.on ? battleScene.quest?.key === 'trunk-hall' : battleScene.mode === 'explore') && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 
 /* 在頁面裡做一份隨機但合理的進度（seed 固定，失敗可重現） */
 const HELPERS = () => {
@@ -169,7 +170,7 @@ test('v82 沒有本機存檔也能翻開旅誌輸入密語，匯入成新的一�
   assert.match(await page.textContent('#resumeLocation'), /由密語恢復/);
   await page.click('#btnLoad'); assert.match(await page.textContent('#slotList .slot.is-auto'), /由密語恢復/);
   await page.click('#passReveal');
-  const shown = await page.textContent('#passCode'); assert.match(shown, /^(\w{5}-){8}\w{5}$/);
+  const shown = await page.textContent('#passCode'); assert.match(shown, /^(\w{5}-){11}\w{5}$/, '進過主幹就有大地圖進度，匯出是 60 字');
   assert.equal(await page.evaluate(c => decodePass(c).c.hero.lv, shown), 6);
 });
 
@@ -224,7 +225,7 @@ for f in detector.features(in: image) { print((f as! CIQRCodeFeature).messageStr
 
 test('v82 QR 碼掃出來就是「遊戲網址＋#code=密語」；太長的網址只給文字密語', { timeout: 180000 }, async t => {
   const page = await open(t, { url: BASE + '?from=share' });
-  await page.evaluate(async () => { await showSelect(); startGame(); }); await ready(page);
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; startGame(); }); await ready(page);
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal'); await page.click('text=顯示／收起 QR 碼');
   const code = await page.textContent('#passCode'), seen = await scan(t, page);

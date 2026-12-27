@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v63 急速狼衝：真實長廊與 Boss 場都衝得到，急速時無敵並撞傷敵人 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

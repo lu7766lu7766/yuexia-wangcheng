@@ -630,7 +630,8 @@ test('v83 走過九房再離場：分區貼圖（含房裡畫的）一張不留�
   for (const room of ['tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3']) { await go(page, room); await run(page, () => T.step(5)); }
   assert.ok((await run(page, zoneTex)).length > 20);
   /* v84：離開城門＝走到主幹 */
-  const left = async () => (await run(page, zoneTex)).filter(k => k !== 'quest-ledge-stone' && !k.startsWith('z-cv-miss')); /* 主幹自己用的石台圖、門的暫代圖不算城門的 */
+  const mine = await run(page, () => [...CastleMap.roomArt('trunk-hall').map(a => a[0]), 'z-cm-fogblob']); /* 大廳通往別區的路口要用的霧牆圖 */
+  const left = async () => (await run(page, zoneTex)).filter(k => k !== 'quest-ledge-stone' && !k.startsWith('z-cv-miss') && !mine.includes(k)); /* 主幹自己用的石台圖、門的暫代圖不算城門的 */
   const hall = async () => { await run(page, () => { T.wake(); Zones.enter('trunk-hall', ''); }); await inRoom(page, 'trunk-hall'); };
   await hall(); assert.deepEqual(await left(), []);
   await go(page, 'water3'); assert.equal(await run(page, () => ['z-bg-water', 'z-crate', 'z-cv-water-sun', 'quest-ledge-iron'].every(k => battleScene.textures.exists(k))), true);

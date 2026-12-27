@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v75 大地之鎚：真的騰空的姿勢、從地面頂出的手繪岩柱 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

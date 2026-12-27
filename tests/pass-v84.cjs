@@ -25,7 +25,8 @@ async function open(t, { viewport = { width: 844, height: 390 }, touch = false, 
   await page.evaluate(HELPERS);
   return page;
 }
-const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+/* v84 大地圖開著沒有信使長廊：開遊戲、讀回進度都落在主幹底層大廳；關著才是長廊 */
+const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && (CASTLE.on ? battleScene.quest?.key === 'trunk-hall' : battleScene.mode === 'explore') && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 
 const HELPERS = () => {
   /* 隨機但合理的大地圖進度（seed 固定，失敗可重現）；full＝每一格都塞滿 */

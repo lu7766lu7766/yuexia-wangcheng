@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v58 音效檔：檔案品質、離線快取、對準動作的時機、各職業與命中來源、缺檔時的替代音 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

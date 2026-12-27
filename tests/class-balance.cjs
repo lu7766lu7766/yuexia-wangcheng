@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v55 三職差異與平衡、第三下重擊後喘息、鑑定師使勁的動作 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

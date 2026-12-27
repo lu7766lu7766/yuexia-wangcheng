@@ -268,3 +268,56 @@ test('v84 三條捷徑：沒開時看得到、過不去；開了直接通；存�
     await inRoom(page, to);
   }
 });
+
+test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光泉補滿並自動存檔、轉職留在泉水旁、走出來回到原來那扇門', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  const doorX = () => run(page, () => battleScene.quest.things.find(t => t.def?.to === 'rest').x);
+  const choose = name => run(page, n => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === n).click(); }, name);
+  const enterRestRoom = async () => { await put(page, await doorX(), 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); await inRoom(page, 'rest'); await page.waitForTimeout(400); };
+  const leave = async to => { await put(page, 120, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); await inRoom(page, to); };
+  await run(page, () => { S.jobPass = true; });
+  for (const home of ['trunk-hall', 'court']) {
+    if (home === 'court') await jump(page, 'court', 'toBridge');
+    const x = await doorX();
+    await run(page, () => { battleScene.hp = 30; battleScene.mana = 5; });
+    await enterRestRoom();
+    assert.equal(await run(page, () => battleScene.hp), 30, home + '：走進來不會自己補滿');
+    await leave(home);
+    assert.equal(await run(page, () => battleScene.hp), 30, home + '：沒喝泉水就離開也不會補');
+    assert.ok(Math.abs((await where(page)).x - x) < 140, home + '：回到原來那扇門前');
+  }
+  await jump(page, 'trunk-hall'); await enterRestRoom();
+  await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
+  await put(page, 540, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
+  await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
+  assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
+  await choose('轉職'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
+  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '換完留在泉水旁');
+  await page.waitForTimeout(500);
+  await leave('trunk-hall');
+  assert.equal(await run(page, () => S.job), 'mechanic');
+});
+
+test('v84 打贏守衛後按「回到主幹」：走到主幹底層大廳，知識之力與獎勵提示帶得過去', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await openAll(page); await jump(page, 'square', 'back');
+  await run(page, () => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
+  await run(page, () => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await run(page, () => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await run(page, () => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
+  await inRoom(page, 'trunk-hall');
+  assert.deepEqual(await run(page, () => [S.lit.includes('pro-01'), battleScene.time.now < battleScene.knowledgeBuffUntil, !!battleScene.cfg.entryMessage]), [true, true, true]);
+});
+
+test('v84 主幹打怪後停下來：放行配樂；打完守衛回主幹、兩個分頁、畫面重建都不把人或紀錄弄丟', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await page.waitForFunction(() => localStorage.getItem('wangcheng-bgm') === '1', null, { timeout: 30000 });
+  assert.equal(await run(page, () => unsaved()), false, '剛開局不必提醒存檔');
+  await jump(page, 'trunk-east'); await put(page, 700, 470);
+  await run(page, () => { window.old = phaserGame; recoverGame(); });
+  await page.waitForFunction(() => phaserGame !== old && battleScene?.quest?.key === 'trunk-east' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  assert.ok(Math.abs((await where(page)).x - 700) < 30, '重建後站回原地');
+});

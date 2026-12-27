@@ -261,7 +261,7 @@ test('v83 密語往返：解到一半的鑰匙、機關、寶箱換一台還在�
   for (const name of ['吊橋', '地下水道']) await puzzles(page, ROUTES[name]);
   await T(page, 'until', ["T.q().phase==='explore'", 900]);
   const before = await run(page, () => { save(true); const w = zoneWorld('pro-01'); return { code: encodePass(JSON.parse(localStorage.getItem(AUTO_STORE)).data).code, solved: [...w.solved].sort(), keys: w.keys, short: w.short }; });
-  assert.equal(before.code.replace(/-/g, '').length, 52);
+  assert.equal(before.code.replace(/-/g, '').length, 60); /* 走過大地圖之後的密語帶城堡進度（v3，60 字） */
   const other = await open(t, { start: false });
   await other.click('#btnLoad'); await other.fill('#passInput', before.code); await other.press('#passInput', 'Enter'); await other.click('#passConfirm');
   await hallReady(other);

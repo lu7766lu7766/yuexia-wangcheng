@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v53 狼衝：全程低姿態、撞得到飛行小怪且不會被反打、等距殘影、耗魔更低 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

@@ -253,7 +253,7 @@ test('v83 機房存檔、寶箱、密語與貼圖：重新整理回到原房，�
   await run(page, () => { T.play('valve'); T.play('left'); T.play('left'); T.play('valve'); T.put(457, 285); T.step(10); const c = T.o('engine-chest'); c.use(); T.step(60); });
   const before = await run(page, () => { save(true); const w = zoneWorld('pro-01'); return { solved: [...w.solved].sort(), chests: [...w.chests], code: encodePass(JSON.parse(localStorage.getItem(AUTO_STORE)).data).code }; });
   assert.ok(before.solved.includes('engine2-chain') && before.chests.includes('engine-chest'), JSON.stringify(before));
-  assert.equal(before.code.replace(/-/g, '').length, 52);
+  assert.equal(before.code.replace(/-/g, '').length, 60); /* 走過大地圖之後的密語帶城堡進度（v3，60 字） */
   await run(page, () => { T.wake(); sessionStorage.removeItem('wangcheng-autoreload-at'); });
   await page.waitForTimeout(400); await page.reload(); await page.waitForFunction(() => preloadState.done); await page.evaluate(HARNESS);
   await inRoom(page, 'engine2'); await run(page, () => T.freeze());
@@ -264,7 +264,9 @@ test('v83 機房存檔、寶箱、密語與貼圖：重新整理回到原房，�
   const got = await run(other, () => { const w = S.quest['pro-01'].world; return [[...w.solved].sort(), w.chests]; });
   assert.deepEqual(got, [before.solved, before.chests]);
   await go(page, 'trunk-hall', ''); /* 走出城門到主幹：城門的分區圖要釋放（z-cv- 是通用替身圖） */
-  assert.deepEqual(await run(page, () => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-'))), []);
+  /* 底層大廳自己有通往別區的路口，霧牆圖是它要用的（z-cm-fogblob 由那張畫出來） */
+  assert.deepEqual(await run(page, () => { const mine = [...CastleMap.roomArt('trunk-hall').map(a => a[0]), 'z-cm-fogblob'];
+    return battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-') && !mine.includes(k)); }), []);
 });
 
 test('v83 城門接機房：開門後走進機房，三房解完大門直通守衛廳、旁邊留一扇回機房的門；舊存檔直接進守衛廳', { timeout: 200000 }, async t => {

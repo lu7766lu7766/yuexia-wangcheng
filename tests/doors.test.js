@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* 這支測舊長廊的門（缺分區程式時的退路） */
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const path = require('node:path');

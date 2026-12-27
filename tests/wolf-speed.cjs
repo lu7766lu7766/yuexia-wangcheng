@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v54 狼衝：越衝越快到 10 倍、鏡頭跟得上、高速撞到實物會彈回 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

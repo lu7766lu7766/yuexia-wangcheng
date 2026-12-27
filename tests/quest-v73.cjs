@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v73 資料驅動探索關卡引擎測試：存檔遷移與壞資料、招式庫、多頁出題、四種題型/版面、四尺寸不溢出、缺資料退回教材頁 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
