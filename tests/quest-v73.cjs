@@ -230,7 +230,7 @@ test('v73 沒有資料或版本檢查不符的關卡：學生只能重新載入�
   assert.equal(await page.evaluate(() => battleScene?.quest || null), null);
   await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '72'); openRoom('pro-01'); });
   await failed('CSS 版本不符');
-  await page.evaluate(() => { roomBack(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
+  await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ roomBack(); document.documentElement.style.setProperty('--quest-css', '73'); openRoom('pro-01'); });
   await inQuest(page);
   assert.ok(await page.evaluate(() => battleScene.textures.exists('quest-keeper')));
   await page.evaluate(() => leaveQuest());
@@ -240,7 +240,7 @@ test('v73 沒有資料或版本檢查不符的關卡：學生只能重新載入�
 
 test('v73 多頁出題：答錯只重做該頁，過第 1 頁自動翻第 2 頁，全部通過才 pass', { timeout: 60000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => openRoom('pro-01')); await inQuest(page);
+  await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ openRoom('pro-01'); }); await inQuest(page);
   const res = await page.evaluate(([p1, p2]) => {
     const q = battleScene.quest, orig = q.data.quiz, log = [];
     q.data.quiz = [p1, p2]; q.page = 0; q.pageFails = []; q.pageLast = []; q.q.found = q.data.props.map(p => p.id);

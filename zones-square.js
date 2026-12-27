@@ -204,3 +204,6 @@ class SquareRoom extends QuestRoom{
 }
 for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])SquareRoom.prototype[name]=ZoneRoom.prototype[name];
 Object.defineProperty(SquareRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
+
+/* 主選單在城門分區這三支載入前就畫好了：房間都登記完，停在哪一區要重寫一次（放在最後載入的這支） */
+if(ZONES.on&&!$("scr-title").classList.contains("hidden"))refreshTitle();

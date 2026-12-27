@@ -341,6 +341,7 @@ test('關卡裡（含複習題）沒有網頁名詞', { timeout: 60000 }, async 
 /* ---------- 共識 6：結算兩拍 ---------- */
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, false]]) test(`${w}×${h} 五關結算兩拍：一頁放得下、第一下有防連點、重打只有一拍、分揀室四色卡`, { timeout: 180000 }, async t => {
   const page = await open(t, { w, h, touch });
+  await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ });
   for (const [n, id] of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'].entries()) {
     await enter(page, id); await win(page);
     await fits(page, id + ' 第一拍');

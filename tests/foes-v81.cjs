@@ -19,7 +19,7 @@ async function open(t, { noArt = false, foes = false } = {}) {
 }
 const ready = async (page, fn, arg = null) => { await page.waitForFunction(fn, arg, { timeout: 30000 }); await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 }); };
 async function guard(page, id) {
-  await page.evaluate(id => startQuest(id), id); await ready(page, id => battleScene?.quest?.id === id && battleScene.quest.phase === 'explore', id);
+  await page.evaluate(id => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ startQuest(id); }, id); await ready(page, id => battleScene?.quest?.id === id && battleScene.quest.phase === 'explore', id);
   await page.evaluate(() => { battleScene.quest.q.pass = true; battleScene.quest.startFight(); battleScene.invulnUntil = 1e12; });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
 }

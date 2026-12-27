@@ -22,7 +22,7 @@ const mark = (page, kind) => page.waitForFunction(k => battleScene.heroMark?.kin
 const choose = (page, name) => page.evaluate(n => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === n).click(); }, name);
 async function enterRoom(page, x = 430) { await goto(page, x); await page.waitForFunction(() => battleScene.nearDoor?.id === 'rest'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.quest?.id === 'rest'); }
 async function guard(page, id) {
-  await page.evaluate(id => startQuest(id), id); await ready(page, () => battleScene?.quest?.phase === 'explore');
+  await page.evaluate(id => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ startQuest(id); }, id); await ready(page, () => battleScene?.quest?.phase === 'explore');
   await page.evaluate(() => { battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
 }
 

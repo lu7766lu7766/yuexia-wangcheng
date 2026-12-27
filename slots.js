@@ -58,7 +58,9 @@ function journalLocationText(state){
  const room=ROOMS.find(r=>r.id===at.id);
  if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":"信使長廊");
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
- if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world)return "上次停在城門・"+(ZONES.rooms[q.world.here]||ZONES.rooms[ZONES.start]).name+"，鑰匙 "+(q.world.keys?.length||0)+"/3";
+ if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 答對待戰的：沒有記到哪一區就是直接回廣場 */
+  const here=ZONES.rooms[q.world.here]||ZONES.rooms[q.pass?"square":ZONES.start]||ZONES.rooms[ZONES.start];
+  return "上次停在城門・"+here.name+"，"+(q.pass?"已通過考驗，可直接再戰":"鑰匙 "+(q.world.keys?.length||0)+"/3")}
  return "上次停在"+room.name+"，"+(q?.pass?"已通過考驗，可直接再戰":`線索 ${q?.found?.length||0}／4`)
 }
 /* 接著上次：那時在哪個房間就回那個房間（守衛戰回到開打前）；最終 Boss 回長廊，不直接開打。

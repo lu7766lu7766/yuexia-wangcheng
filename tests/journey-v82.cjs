@@ -65,6 +65,29 @@ async function clearRoom(page, id, reload) {
   await hall(page);
 }
 
+/* v83 城門解謎版：吊橋 → 前庭 → 廣場出題對戰 → 回前庭收回信 → 回長廊。
+   九區解謎的逐步走法在 zones-c-v83（三職全程）走過，這裡把鑰匙補上。 */
+async function clearCity(page) {
+  const zone = key => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 40000 });
+  await page.evaluate(() => openRoom('pro-01')); await zone('bridge');
+  await page.evaluate(() => { zoneWorld().solved.push('bridge'); Zones.enter('court', 'toBridge'); }); await zone('court');
+  assert.equal(await page.evaluate(() => battleScene.quest.gateOpen), false, '沒有鑰匙城門不開');
+  await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'toBridge'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 40000 });
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('square');
+  await page.evaluate(() => battleScene.quest.meetStatue()); await say(page);
+  for (let i = 0; i < 4 && !await page.evaluate(() => questState('pro-01').pass); i++) await answer(page);
+  assert.deepEqual(await page.evaluate(() => [questState('pro-01').pass, S.lit.includes('pro-01')]), [true, false], '答對還不算過關');
+  await page.waitForFunction(() => QuestUi.mode === 'say'); await say(page);
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight');
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card');
+  await press(page); await press(page); await zone('court'); /* 繼續 → 回前庭看看 */
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
+  assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
+  await page.evaluate(() => leaveQuest()); await hall(page);
+}
+
 async function clearBoss(page) {
   await page.evaluate(() => showBoss());
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && battleScene.hero?.body?.blocked.down);
@@ -108,7 +131,7 @@ describe('v82 學生全程', { concurrency: 3 }, () => {
     if (await page.locator('#skipPractice').isVisible()) await page.tap('#skipPractice');
     await page.evaluate(() => { FOES.off = true; });
     for (const [i, id] of ROOMS5.entries()) {
-      await clearRoom(page, id, i === reloadAt);
+      if (id === 'pro-01') await clearCity(page); else await clearRoom(page, id, i === reloadAt);
       await page.evaluate(() => { FOES.off = true; });
       const s = await page.evaluate(() => ({ lit: [...S.lit], gear: S.equipment.length, first: Object.values(S.study).filter(x => x?.first?.[0] === true).length, forms: ['wolf', 'mist', 'bat'].filter(relicUnlocked), boss: roomUnlock('boss').open }));
       assert.deepEqual(s, { lit: ROOMS5.slice(0, i + 1), gear: i + 1, first: i + 1, forms: ['wolf', 'mist', 'bat'].slice(0, i + 1), boss: i === 4 }, id);

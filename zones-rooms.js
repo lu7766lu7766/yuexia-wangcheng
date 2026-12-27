@@ -742,6 +742,3 @@ Object.assign(ZONES.rooms,{
       {type:"key",id:"key",x:835,base:295,key:"bell",short:"belfry",need:"belfry3",needMsg:"鑰匙被扣著。要讓橋接上、走過來才行。"},
       {type:"door",id:"home",x:920,base:295,to:"court",at:"belfry",label:"回前庭",ready:room=>zoneWorld().keys.includes("bell"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });
-
-/* 主選單在這兩支載入前就畫好了：停在城門哪一區要重寫一次 */
-if(ZONES.on&&!$("scr-title").classList.contains("hidden"))refreshTitle();

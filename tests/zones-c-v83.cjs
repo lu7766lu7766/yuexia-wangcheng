@@ -149,7 +149,9 @@ for (const job of JOBS) test('v83 全程：' + job + ' 不變身、不二段跳�
 
 /* 直接站到廣場（前面的路在全程測試走過了） */
 async function toSquare(page) {
-  await run(page, () => { startQuest('pro-01'); }); await inRoom(page, 'bridge');
+  await run(page, () => { startQuest('pro-01'); });
+  await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, null, { timeout: 30000 });
+  if (await run(page, () => battleScene.quest.key === 'square')) { await run(page, () => T.freeze()); return; } /* 來過了：直接回到廣場 */
   await run(page, () => { const w = zoneWorld(); w.solved.push('bridge', 'gate'); w.keys.push('drop', 'moon', 'bell'); });
   await enter(page, 'square', 'back');
 }
@@ -264,4 +266,71 @@ test('v83 教師關閉城門：還沒點亮的進不去（按繼續也一樣）�
   assert.deepEqual(await run(page, () => [!!battleScene.quest, /老師還沒開放/.test(document.getElementById('tutorialMsg').textContent)]), [false, true]);
   await run(page, () => { S.lit = ['pro-01']; save(true); startQuest('pro-01'); });
   await inRoom(page, 'bridge');
+});
+
+/* ===== 舊城門流程（quest-v72）的檢查，在廣場新流程各驗一次 ===== */
+const win = async page => {
+  await run(page, () => { battleScene.hurtHero = () => {}; });
+  await run(page, () => T.wake());
+  await run(page, () => battleScene.damageBoss(1040, 1, true));
+  assert.equal(await run(page, () => battleScene.quest.shield), true, '半血怒吼時打不動');
+  await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await run(page, () => T.freeze());
+};
+
+test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打贏；獎勵只給一次、第二拍有生活例子與對照表；重玩不重複領', { timeout: 200000 }, async t => {
+  const page = await open(t); await toSquare(page);
+  await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
+  assert.deepEqual(await run(page, () => [T.q().deal.length, T.q().deal.filter(i => i.far).length, document.querySelector('.q-submit').disabled]), [4, 2, true]);
+  await T(page, 'answer', true);
+  assert.deepEqual(await run(page, () => [questState('pro-01').pass, S.lit.length, S.moonShards || 0]), [true, 0, 0], '答對只是取得挑戰資格');
+  await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+  const before = await run(page, () => ({ hp: battleScene.boss.getData('hp'), xp: S.hero.xp, lv: S.hero.lv }));
+  assert.equal(before.hp, 2000);
+  await win(page);
+  const got = await run(page, () => ({ lit: [...S.lit], pass: questState('pro-01').pass, gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: document.getElementById('questUi').textContent }));
+  assert.deepEqual([got.lit, got.pass, (got.text.match(/經驗/g) || []).length], [['pro-01'], false, 1]);
+  assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
+  await T(page, 'primary'); assert.match(await run(page, () => document.querySelector('.q-core').textContent), /手機[\s\S]*連線/);
+  assert.match(await run(page, () => questNotesHtml()), /本機[\s\S]*伺服器/);
+  await T(page, 'button', '回到長廊'); await run(page, () => T.wake()); await hallReady(page);
+  await toSquare(page); await toFight(page); await win(page);
+  assert.deepEqual(await run(page, () => [S.lit.length, S.moonShards]), [1, got.shards]);
+});
+
+test('v83 打贏之前，吊橋到廣場的畫面上沒有課本名詞；解謎進度跟著紀錄格與班級', { timeout: 150000 }, async t => {
+  const page = await open(t); await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge');
+  const words = /本機|伺服器|網域|協定|瀏覽器|網址|HTTP/i;
+  const text = () => run(page, () => document.getElementById('scr-game').innerText + battleScene.children.list.filter(o => o.type === 'Text' && o.visible).map(o => o.text).join());
+  assert.doesNotMatch(await text(), words);
+  await run(page, () => { T.freeze(); });
+  for (const key of ['court', 'tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3', 'square']) {
+    await enter(page, key); await run(page, () => T.step(30)); assert.doesNotMatch(await text(), words, key);
+  }
+  await run(page, () => T.q().meetStatue()); assert.doesNotMatch(await text(), words, '石像開場');
+  await T(page, 'talkThrough'); await run(page, () => QuestUi.close());
+  await run(page, () => { zoneWorld().solved.push('tower1'); save(true); saveToSlot(0); applyClass('203'); });
+  assert.deepEqual(await run(page, () => zoneWorld().solved), []);
+  await run(page, () => applyClass('112')); assert.deepEqual(await run(page, () => zoneWorld().solved), ['tower1']);
+  await run(page, () => { zoneWorld().solved = []; loadFromSlot(0); }); assert.deepEqual(await run(page, () => zoneWorld().solved), ['tower1']);
+});
+
+for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣場的對話、出題、答錯、結算三顆鈕都在畫面內；作答時看得到血條、戰鬥鍵讓開`, { timeout: 150000 }, async t => {
+  const page = await open(t, { phone: [w, h] }); await toSquare(page);
+  const check = async what => assert.deepEqual(await run(page, () => {
+    const out = [];
+    for (const e of document.querySelectorAll('#questUi button,#questUi p,#questUi h2,#questUi h3,#questUi li,#questUi img')) {
+      if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect(), n = (e.textContent.trim() || e.src || '').slice(0, 14);
+      if (r.left < -.5 || r.right > innerWidth + .5 || r.top < -.5 || r.bottom > innerHeight + .5) out.push('超出 ' + e.tagName + n);
+      if (e.scrollWidth > e.clientWidth + 1) out.push('字被切 ' + e.tagName + n);
+      if (e.tagName === 'BUTTON' && r.height < 43.5) out.push('太小 ' + n + r.height);
+    }
+    return out;
+  }), [], what);
+  await run(page, () => T.q().meetStatue()); await check('對話'); await T(page, 'talkThrough'); await check('出題');
+  assert.deepEqual(await run(page, () => [getComputedStyle(document.getElementById('domHud')).visibility, getComputedStyle(document.getElementById('tAtk')).visibility]), ['visible', 'hidden']);
+  await T(page, 'answer', false); await check('答錯'); await T(page, 'primary'); await T(page, 'answer', true);
+  await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+  await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍');
+  assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到長廊', '查看裝備']);
 });

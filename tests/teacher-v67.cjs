@@ -123,11 +123,14 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   /* 城門走真的關卡打贏守衛 */
   await page.evaluate(() => startQuest('pro-01'));
   await page.waitForFunction(() => battleScene?.quest?.id === 'pro-01' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => Zones.enter('square', 'back')); /* v83：守衛在城門廣場（前面九區的解謎在 zones-c-v83 走過） */
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
-  for (let i = 0; i < 2; i++) await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到長廊').click(); });
   await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, true, false, 1, true, true]);
   await page.evaluate(() => { for (const r of ROOMS.slice(1)) awardRoom(r); save(); });
