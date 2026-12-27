@@ -885,6 +885,15 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"過橋後先關星門，落下再關月門，最後開閘。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),
+    "reply-5":replyGateRoom(5,"r-bg-gate",36,{
+      goal:"目標：開新月與滿月升上高台，放橋折返關滿月再關新月開閘",
+      intro:"兩扇月門各自管一群石頭！先開新月再滿月，放吊橋後往左折返關滿月。",
+      doneText:"雙月門都照順序關好了！往左進墨水庫。",
+      doneGoal:"目標：往左進墨水庫",
+      hints:[
+        {at:45,text:"站在新月／滿月石上開門，石頭會像電梯一樣把你抬上去。"},
+        {at:90,text:"兩門都開才能放吊橋；放好往左折返關滿月，再下樓關新月。",glow:"next"},
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "reply-8":replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：依序開三門、照反順序關完（左上可開關追逐）",
       intro:"三道門由左到右依序開，過移台後照相反順序關。左上角可隨時開關墨影追逐。",
@@ -920,7 +929,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     start:"reply-1",fallback:"trunk-upper",bgm:"search",
     chests:["reply-c1"],
     shorts:["trunk"],
-    solved:["reply-2","reply-3","reply-4","reply-8"],
+    solved:["reply-2","reply-3","reply-4","reply-5","reply-8"],
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
