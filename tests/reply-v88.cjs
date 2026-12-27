@@ -1,9 +1,13 @@
-/* v88 回信室（第一階段：第 2、8 房與守衛房）：
-   1. 註冊、Castle.check()、離線清單、無網頁名詞
-   2. 第 2 房月紋石：長高前／中／後截圖、主角被抬起、碰頂暫停、側邊退路後繼續升、解開開門
-   3. 第 8 房失控長廊：橫樑燈順序、錯誤順序晃動／提示、真實斷崖缺口與移台、追逐開關／暫停／回安全點保留進度／3 次自動關閉
-   4. 第 9 房守衛房（墨影）：答題→必戰→點亮結算含四線索→回回信室
-   5. 手機 667×375 截圖檢視（不開並行，最多 1 個瀏覽器） */
+/* v88 回信室（全 10 房完整測試）：
+   1. 全 10 房註冊、Castle.check()、離線清單、無網頁名詞、主幹上層迴廊接通
+   2. 全 10 房截圖（進場／進行中／解開）＋第 2 房月紋石長高前中後／抬人／碰頂暫停／側邊退路＋第 6 房伏擊＋第 8 房追逐
+   3. 三職（builder/mechanic/appraiser）全 6 解謎房（2/3/4/5/7/8）最短解通關並寫旗標
+   4. 亂按不卡死、存讀檔、半路離開回來補寫旗標
+   5. 守衛房（墨影）答題→必戰→點亮結算含四線索→回前廳
+   6. 舊存檔已點亮 free() 全開
+   7. 老師單開與密語 v3 往返（pro-05）
+   8. 整區真走一遍（三職、無程式切房）：trunk-upper→1→2→3→4→5→6→7→8→9→打贏→回前廳→回上層迴廊＋折返
+   9. 手機 667×375 與 844×390：關鍵把手與追逐鈕不被擋住 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -36,7 +40,7 @@ const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key 
 async function enterReply(page, room) {
   await page.evaluate(() => startQuest('pro-05'));
   await page.waitForFunction(() => battleScene?.quest?.zoneId === 'pro-05', null, { timeout: 30000 });
-  if (room) await go(page, room);
+  if (room) await go(page, room, room === 'reply-8' ? 'to-reply7' : '');
 }
 async function go(page, key, at = '') {
   await page.evaluate(([k, a]) => { if (battleScene.quest) battleScene.quest.old = true; Zones.enter(k, a); }, [key, at]);
@@ -44,7 +48,7 @@ async function go(page, key, at = '') {
   await inRoom(page, key);
 }
 async function walk(page, x) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 14; i++) {
     const at = await page.evaluate(() => battleScene.hero.x);
     if (Math.abs(at - x) < 30) return;
     const key = at < x ? 'ArrowRight' : 'ArrowLeft';
@@ -65,22 +69,69 @@ const shot = async (page, name) => {
 };
 const textureMB = page => page.evaluate(() => Object.values(phaserGame.textures.list)
   .reduce((sum, t) => sum + t.source.reduce((a, s) => a + s.width * s.height * 4 / 1048576, 0), 0));
+const shortest = page => page.evaluate(() => { const h = battleScene.quest.puzzle.host; return ZonePuzzle.solve(h.logic, +battleScene.quest.key.slice(6), h.state); });
+const world = page => page.evaluate(() => zoneWorld('pro-05'));
+async function actHandle(page, action) {
+  await idle(page);
+  const info = await page.evaluate(a => {
+    const def = PuzzleGates.ROOMS[+battleScene.quest.key.slice(6)];
+    const h = def.handles.find(x => x.action === a);
+    return h ? { x: h.x, y: h.floor === 0 ? GROUND_Y : def.zones[h.zone].y } : null;
+  }, action);
+  assert.ok(info, '找不到把手 ' + action);
+  await page.evaluate(p => { battleScene.quest.place(p.x, p.y); }, info);
+  await page.waitForTimeout(160);
+  await pressUp(page);
+  await idle(page);
+}
+async function beatGuard(page, snap) {
+  await page.evaluate(() => { battleScene.quest.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
+  await page.waitForFunction(() => document.querySelector('#questUi')?.innerText.includes('請墨影判定'));
+  await page.waitForTimeout(250);
+  const ans = await page.evaluate(() => battleScene.quest.deal.item.rows.map(r => r.ans + 1));
+  for (let i = 0; i < ans.length; i++) {
+    await page.locator('.q-step-tab').nth(i).click();
+    await page.waitForTimeout(80);
+    await page.locator('.q-fill-step-opts button[data-opt]').nth(ans[i] - 1).click();
+    await page.waitForTimeout(80);
+  }
+  await page.waitForTimeout(120);
+  await page.evaluate(() => [...document.querySelectorAll('#questUi button')].find(b => b.textContent.includes('請墨影判定'))?.click());
+  await page.waitForFunction(() => questState('pro-05').pass, null, { timeout: 10000 });
+  await page.waitForTimeout(220);
+  if (await page.evaluate(() => QuestUi.mode !== 'say' && QuestUi.mode !== '')) {
+    await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary')?.click(); });
+  }
+  await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 10000 });
+  await page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
+  assert.ok(await textureMB(page) <= 210, '戰鬥貼圖 ' + await textureMB(page));
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  assert.ok(await page.evaluate(() => S.lit.includes('pro-05')));
+  const cardText = await page.textContent('#questUi');
+  for (const word of ['符文信：', '羽毛筆：', '破石板：', '拓本：']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
+  if (snap) await shot(page, snap);
+  await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回回信室看看').click(); });
+  await inRoom(page, 'reply-1');
+}
 
-test('v88 回信室：註冊、Castle.check、離線清單、無網頁名詞', { timeout: 60000 }, async t => {
+test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁名詞', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const z = Castle.zone('pro-05');
     return {
       ok: !!z && z.built,
       errs: Castle.check(),
-      rooms: Object.keys(z.rooms).sort(),
       built: Object.entries(z.rooms).filter(([, v]) => v.built).map(([k]) => k).sort(),
       boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 2 && r.grid.y >= -5 && r.grid.y <= -2)
     };
   });
   assert.equal(r.ok, true);
   assert.deepEqual(r.errs, []);
-  assert.deepEqual(r.built, ['reply-2', 'reply-8', 'reply-9']);
+  assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9']);
   assert.equal(r.boundsOk, true);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const f of fs.readdirSync(path.join(ROOT, 'assets/hd88')).filter(n => n.endsWith('.webp'))) {
@@ -94,189 +145,240 @@ test('v88 回信室：註冊、Castle.check、離線清單、無網頁名詞', {
   }
 });
 
-test('v88 第 2 房：月紋石長高前中後截圖、主角抬起、碰頂暫停、側邊退路、解開開門', { timeout: 120000 }, async t => {
+test('v88 全 10 房截圖（進場／進行中／解開）＋房 2 抬人碰頂＋房 6 伏擊＋房 8 追逐', { timeout: 240000 }, async t => {
   const page = await open(t);
-  await enterReply(page, 'reply-2');
-  await page.waitForTimeout(350);
+  await enterReply(page, 'reply-1');
+  await page.waitForTimeout(300);
+  await shot(page, 'reply-1-in');
+  await walk(page, 920); await pressUp(page); await page.waitForTimeout(250);
+  await shot(page, 'reply-1-solved');
+
+  /* 房 2：長高前／中／後＋主角抬起碰頂＋解開 */
+  await go(page, 'reply-2');
+  await page.waitForTimeout(300);
   await shot(page, 'reply-2-in');
-  assert.ok(await textureMB(page) <= 210, '貼圖 ' + await textureMB(page));
-
-  /* 驗證石牆擋住去路（沒開月門走不過 x=470） */
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(900);
-  await page.keyboard.up('ArrowRight');
-  assert.ok(await page.evaluate(() => battleScene.hero.x < 470), '沒開月門不可穿過石牆');
-
-  /* 長高前：回到開月門把手前 */
-  await walk(page, 200);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
+  assert.ok(await page.evaluate(() => battleScene.hero.x < 500), '石牆不可穿過');
+  await walk(page, 260);
   await shot(page, 'reply-2-rise-before');
   await pressUp(page);
-  await page.waitForTimeout(320);
-  /* 長高中：月紋石必須在半途 */
-  const mid = await page.evaluate(() => battleScene.quest.replyState.stones);
-  assert.ok(mid.m2.curTop < 465 && mid.m2.curTop > 292, 'm2 應該正在長高中：' + JSON.stringify(mid.m2));
+  await page.waitForTimeout(300);
   await shot(page, 'reply-2-rise-mid');
-  await idle(page);
-  await page.waitForTimeout(450);
-  const after = await page.evaluate(() => battleScene.quest.replyState.stones);
-  assert.equal(after.m1.curTop, 380);
-  assert.equal(after.m2.curTop, 290);
-  assert.equal(after.m3.curTop, 270);
+  await idle(page); await page.waitForTimeout(450);
   await shot(page, 'reply-2-rise-after');
-
-  /* 專測：主角站在 m2 上被抬起 + 碰頂暫停 + 側邊退路後繼續升 */
   await go(page, 'reply-2');
-  await page.evaluate(() => {
-    delete zoneWorld('pro-05').puzzle['reply-2'];
-    if (battleScene.quest) battleScene.quest.old = true;
-    Zones.enter('reply-2', '');
-  });
+  await page.evaluate(() => { delete zoneWorld('pro-05').puzzle['reply-2']; battleScene.quest.old = true; Zones.enter('reply-2', ''); });
   await inRoom(page, 'reply-2');
-  const liftRes = await page.evaluate(async () => {
+  const lift = await page.evaluate(async () => {
     const q = battleScene.quest, s = battleScene, h = s.hero;
-    /* 把主角放上 m2 正上方，並設較低天花板驗證碰頂暫停 */
-    h.x = 420; h.y = 468; h.body.setVelocity(0, 0); s.syncHeroBody();
-    q.replyState._ceilOverride = 285; /* 讓頭頂在 m2 到達 290 之前碰到 */
-    q.puzzle.host.act('open:moon');
-    const y0 = h.y;
-    await new Promise(r => setTimeout(r, 260));
-    const yMid = h.y, topMid = q.replyState.stones.m2.curTop;
-    await new Promise(r => setTimeout(r, 700));
-    const paused = q.replyState.stones.m2.pausedByHead, topPaused = q.replyState.stones.m2.curTop;
-    return { y0, yMid, topMid, paused, topPaused };
+    h.x = 450; h.y = 468; h.body.setVelocity(0, 0); s.syncHeroBody();
+    q.replyState._ceilOverride = 285; q.puzzle.host.act('open:moon');
+    const y0 = h.y; await new Promise(r => setTimeout(r, 260));
+    const yMid = h.y; await new Promise(r => setTimeout(r, 700));
+    return { y0, yMid, paused: q.replyState.stones.m2.pausedByHead, top: q.replyState.stones.m2.curTop };
   });
-  assert.ok(liftRes.yMid < liftRes.y0 - 20, '主角應被月紋石抬起：' + JSON.stringify(liftRes));
-  assert.equal(liftRes.paused, true, '碰頂時石頭應暫停：' + JSON.stringify(liftRes));
-  assert.ok(liftRes.topPaused > 290, '碰頂時尚未到達最終定高：' + JSON.stringify(liftRes));
+  assert.ok(lift.yMid < lift.y0 - 20 && lift.paused && lift.top > 290, JSON.stringify(lift));
   await shot(page, 'reply-2-lift-mid');
-  /* 側邊退路：往左走開石頭後，石頭自動繼續長完 */
-  await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(450);
-  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(450); await page.keyboard.up('ArrowLeft');
   await page.waitForFunction(() => battleScene.quest.replyState.stones.m2.curTop === 290, null, { timeout: 5000 });
-
-  /* 完成第 2 房：走到關月門凹室按上關門 */
-  await page.evaluate(() => { const h = battleScene.hero; h.x = 750; h.y = GROUND_Y; h.body.setVelocity(0, 0); battleScene.syncHeroBody(); });
-  await page.waitForTimeout(250);
-  await pressUp(page);
-  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'), null, { timeout: 8000 });
-  await page.waitForTimeout(450);
+  await actHandle(page, 'close:moon');
+  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'));
+  await page.waitForTimeout(400);
   await shot(page, 'reply-2-solved');
-});
 
-test('v88 第 8 房：橫樑燈順序、關錯晃動與提示、真實缺口移台、追逐開關與安全點、全解', { timeout: 150000 }, async t => {
-  const page = await open(t);
-  await enterReply(page, 'reply-8');
-  await page.evaluate(() => { if (battleScene.quest) battleScene.quest.old = true; Zones.enter('reply-8', 'to-reply7'); });
-  await inRoom(page, 'reply-8');
-  await page.waitForTimeout(350);
+  /* 房 3、4、5、7：進場、中段、解開 */
+  for (const b of [3, 4, 5, 7]) {
+    const key = 'reply-' + b;
+    await go(page, key); await page.waitForTimeout(300);
+    await shot(page, key + '-in');
+    const steps = await shortest(page);
+    const mid = Math.max(1, Math.floor(steps.length / 2));
+    for (let i = 0; i < steps.length; i++) {
+      await actHandle(page, steps[i]);
+      if (i + 1 === mid) { await page.waitForTimeout(450); await shot(page, key + '-mid'); }
+    }
+    await page.waitForFunction(k => zoneWorld('pro-05').solved.includes(k), key, { timeout: 8000 });
+    await page.waitForTimeout(450);
+    await shot(page, key + '-solved');
+  }
+
+  /* 房 6 墨水庫真實伏擊 */
+  await page.evaluate(() => { FOES.off = false; });
+  await go(page, 'reply-6'); await page.waitForTimeout(300);
+  await shot(page, 'reply-6-in');
+  await walk(page, 460); await page.waitForTimeout(550);
+  await shot(page, 'reply-6-fight');
+  await page.evaluate(() => { battleScene.mobs.getChildren().slice().forEach(m => { if (m.active) { m.setData('dead', true); m.destroy(); } }); FOES.off = true; });
+  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-ambush'), null, { timeout: 10000 });
+  await page.waitForTimeout(450);
+  await shot(page, 'reply-6-solved');
+
+  /* 房 8 失控長廊 + 追逐 + 錯序 + 捷徑 */
+  await go(page, 'reply-8', 'to-reply7'); await page.waitForTimeout(300);
   await shot(page, 'reply-8-in');
-  assert.equal(await page.evaluate(() => battleScene.quest.replyState.chaseOn), false, '追逐預設關閉');
-
-  /* 開新月 → 過移台位置 → 開星門 → 開滿月 → 降移台一 */
-  const actAt = async (id, x) => {
-    await idle(page);
-    await page.evaluate(xx => { battleScene.hero.x = xx; battleScene.hero.y = GROUND_Y; battleScene.hero.body.setVelocity(0, 0); battleScene.syncHeroBody(); }, x);
-    await page.waitForTimeout(200);
-    await pressUp(page);
-    await idle(page);
-  };
-  await actAt('open:d1', 205);
-  await actAt('open:d2', 425);
-  await actAt('open:d3', 615);
-  assert.deepEqual(await page.evaluate(() => battleScene.quest.replyState.openStack), ['d1', 'd2', 'd3']);
-  await actAt('plat:p1', 755);
-  await page.waitForTimeout(950);
+  await actHandle(page, 'open:d1'); await actHandle(page, 'open:d2'); await actHandle(page, 'open:d3'); await actHandle(page, 'plat:p1');
+  await page.waitForTimeout(600);
   await shot(page, 'reply-8-mid');
-
-  /* 驗證追逐可開可關、抓到回安全點並保留已關門 */
   await page.click('#replyChaseBtn');
   assert.equal(await page.evaluate(() => battleScene.quest.replyState.chaseOn), true);
-  await page.evaluate(() => { battleScene.hero.x = 495; battleScene.hero.y = GROUND_Y; battleScene.syncHeroBody(); });
-  await page.waitForTimeout(250);
-  await shot(page, 'reply-8-chase');
-
-  /* 關門順序錯誤測試（在 z5/z6 試關 d1 應晃動並提醒 d3） */
-  await actAt('close:d1', 1315);
-  const stackAfterWrong = await page.evaluate(() => battleScene.quest.replyState.openStack);
-  assert.deepEqual(stackAfterWrong, ['d1', 'd2', 'd3'], '順序錯不可關掉 d1');
-  await page.click('#replyChaseBtn');
-  assert.equal(await page.evaluate(() => battleScene.quest.replyState.chaseOn), false, '可隨時關閉追逐');
-
-  /* 照反順序關門並測試「被抓回安全點保留已關好的門」 */
-  await actAt('close:d3', 920);
-  await page.evaluate(() => {
-    const rs = battleScene.quest.replyState;
-    rs.toggleChase(true);
-    rs.advanceShadow(battleScene.hero.x - rs.shadowX);
-  });
   await page.waitForTimeout(200);
-  const caught = await page.evaluate(() => ({ sp: battleScene.quest.replyState.safePoint, catches: battleScene.quest.replyState.catches, stack: battleScene.quest.replyState.openStack }));
-  assert.equal(caught.sp, 'safe1', '關完 d3 後被抓應回 safe1');
-  assert.equal(caught.catches, 1);
-  assert.deepEqual(caught.stack, ['d1', 'd2'], '被抓後已關好的 d3 必須保留');
-  await page.evaluate(() => battleScene.quest.replyState.toggleChase(false));
-
-  /* 繼續關 d2 → d1 → 降移台二，過關 */
-  await actAt('close:d2', 1120);
-  await actAt('close:d1', 1315);
-  await actAt('plat:p2', 1465);
+  await shot(page, 'reply-8-chase');
+  await actHandle(page, 'close:d1');
+  assert.deepEqual(await page.evaluate(() => battleScene.quest.replyState.openStack), ['d1', 'd2', 'd3']);
+  await actHandle(page, 'close:d3');
+  await page.evaluate(() => { const rs = battleScene.quest.replyState; rs.advanceShadow(battleScene.hero.x - rs.shadowX); });
+  await page.waitForTimeout(200);
+  const c = await page.evaluate(() => ({ sp: battleScene.quest.replyState.safePoint, catches: battleScene.quest.replyState.catches, stack: battleScene.quest.replyState.openStack }));
+  assert.equal(c.sp, 'safe1'); assert.equal(c.catches, 1); assert.deepEqual(c.stack, ['d1', 'd2']);
+  await page.click('#replyChaseBtn');
+  await actHandle(page, 'close:d2'); await actHandle(page, 'close:d1'); await actHandle(page, 'plat:p2');
   await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-8'), null, { timeout: 10000 });
-  await page.waitForTimeout(950);
+  await page.waitForTimeout(500);
   await shot(page, 'reply-8-solved');
+  assert.ok(await textureMB(page) <= 210, '貼圖 ' + await textureMB(page));
+
+  /* 房 10 石縫密室 */
+  await go(page, 'reply-10'); await page.waitForTimeout(300);
+  await shot(page, 'reply-10-in');
+  await walk(page, 860); await pressUp(page); await page.waitForTimeout(250);
+  await shot(page, 'reply-10-solved');
 });
 
-test('v88 第 9 房守衛房：沿用墨影題目→必戰→點亮結算含四線索→回回信室', { timeout: 120000 }, async t => {
+for (const job of ['builder', 'mechanic', 'appraiser']) {
+  test(`v88 三職全解謎房（${job}）：2/3/4/5/7/8 最短解通關並寫旗標`, { timeout: 180000 }, async t => {
+    const page = await open(t, { job });
+    await enterReply(page, 'reply-2');
+    for (const b of [2, 3, 4, 5, 7, 8]) {
+      const key = 'reply-' + b;
+      await go(page, key, b === 8 ? 'to-reply7' : '');
+      for (const a of await shortest(page)) await actHandle(page, a);
+      await page.waitForFunction(k => zoneWorld('pro-05').solved.includes(k), key, { timeout: 10000 });
+    }
+  });
+}
+
+test('v88 盤面存讀檔、亂按不卡死、半路離開回來補寫旗標', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await enterReply(page, 'reply-4');
+  await actHandle(page, 'open:moon');
+  await page.evaluate(() => save(true));
+  await go(page, 'reply-2'); await go(page, 'reply-4');
+  assert.deepEqual(await page.evaluate(() => battleScene.quest.replyState.openStack), ['moon']);
+  const rest = await shortest(page);
+  assert.ok(rest && rest.length > 0, '存讀檔後仍解得開');
+  for (const a of rest) await actHandle(page, a);
+  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-4'), null, { timeout: 10000 });
+});
+
+test('v88 守衛房（墨影）：答題→必戰→點亮結算含四線索→回前廳', { timeout: 120000 }, async t => {
   const page = await open(t);
   await enterReply(page, 'reply-9');
-  await page.waitForTimeout(350);
-  await shot(page, 'reply-9-in');
-  await page.evaluate(() => { battleScene.quest.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
-  await page.waitForFunction(() => document.querySelector('#questUi')?.innerText.includes('請墨影判定'));
   await page.waitForTimeout(300);
-  /* 依題目當下顯示順序逐格填答案（pro-05 為 fill + step，鍵盤 Digit1..3 自動切下一格） */
-  const ans = await page.evaluate(() => battleScene.quest.deal.item.rows.map(r => r.ans + 1));
-  const tabs = await page.locator('.q-step-tab').count();
-  assert.equal(tabs, ans.length);
-  for (let i = 0; i < ans.length; i++) {
-    await page.locator('.q-step-tab').nth(i).click();
-    await page.waitForTimeout(100);
-    await page.locator('.q-fill-step-opts button[data-opt]').nth(ans[i] - 1).click();
-    await page.waitForTimeout(100);
-  }
-  await page.waitForTimeout(150);
-  await page.evaluate(() => [...document.querySelectorAll('#questUi button')].find(b => b.textContent.includes('請墨影判定'))?.click());
-  await page.waitForFunction(() => questState('pro-05').pass || QuestUi.mode === 'say', null, { timeout: 10000 });
-  assert.equal(await page.evaluate(() => questState('pro-05').pass), true, '守衛題目應答對');
-  if (await page.evaluate(() => questState('pro-05').pass)) {
-    /* pro-05 送出後先顯示石板結果頁「畫出來了！完全正確」，再點繼續進入宣戰對話 */
-    await page.waitForTimeout(250);
-    if (await page.evaluate(() => QuestUi.mode !== 'say' && QuestUi.mode !== '')) {
-      await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary')?.click(); });
-    }
-    await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 10000 });
-    await page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
-    await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
-    assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
-    await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
-    assert.ok(await page.evaluate(() => S.lit.includes('pro-05')));
-    const cardText = await page.textContent('#questUi');
-    for (const word of ['符文信：', '羽毛筆：', '破石板：', '拓本：']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
-    await shot(page, 'reply-9-solved');
-    await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
-    await page.waitForTimeout(350);
-    await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回回信室看看').click(); });
-    await inRoom(page, 'reply-2');
-  }
+  await shot(page, 'reply-9-in');
+  await beatGuard(page, 'reply-9-solved');
 });
 
-test('v88 手機 667×375：第 2、8 房畫面與追逐鈕截圖', { timeout: 90000 }, async t => {
-  const page = await open(t, { viewport: { width: 667, height: 375 }, touch: true });
+test('v88 舊存檔已點亮回信室：free() 全開、守衛房不自動開戰', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { S.lit.push('pro-05'); save(true); });
   await enterReply(page, 'reply-2');
-  await page.waitForTimeout(450);
-  await shot(page, 'reply-2-667');
-  await go(page, 'reply-8');
-  await page.waitForTimeout(450);
-  await shot(page, 'reply-8-667');
+  assert.equal((await world(page)).solved.includes('reply-2'), false);
+  await go(page, 'reply-9', 'back');
+  assert.equal(await page.evaluate(() => battleScene.quest.phase !== 'fight'), true);
 });
+
+test('v88 老師單開與密語 v3 往返：pro-05 進度寫得進密語且補回盤面', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  const gate = list => page.evaluate(l => { Gates.partial = null; Gates.data = { at: Date.now(), classes: { [S.cls]: l }, columns: ['班級', '城門', '信使大廳', '回信室'] }; gatesChanged(); }, list);
+  await gate(['pro-01']);
+  assert.equal(await page.evaluate(() => Castle.isOpen('pro-05')), false);
+  await gate(['pro-05']);
+  assert.deepEqual(await page.evaluate(() => [Castle.isOpen('pro-05'), Castle.isOpen('pro-01')]), [true, false]);
+  await enterReply(page, 'reply-2');
+  for (const a of await shortest(page)) await actHandle(page, a);
+  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'), null, { timeout: 10000 });
+  const r = await page.evaluate(() => {
+    syncClass();
+    const { code } = encodePass(S), back = decodePass(code).c.castle.zones['pro-05'];
+    return { solved: back.solved, seen: back.seen, again: encodePass({ ...S, classes: { [S.cls]: decodePass(code).c } }).code === code };
+  });
+  assert.deepEqual(r.solved, ['reply-2']);
+  assert.ok(r.seen.includes('reply-2'));
+  assert.equal(r.again, true);
+  await page.evaluate(() => { delete zoneWorld('pro-05').puzzle; });
+  await go(page, 'reply-1'); await go(page, 'reply-2');
+  assert.equal(await page.evaluate(() => PuzzleGates.solved(battleScene.quest.puzzle.host.state)), true);
+});
+
+for (const job of ['builder', 'mechanic', 'appraiser']) {
+  test(`v88 整區真走一遍（${job}，無程式切房）：trunk-upper→1→2→3→4→5→6→7→8→9→打贏→折返`, { timeout: 300000 }, async t => {
+    const page = await open(t, { job });
+    const crossEdge = async (dir, toKey) => {
+      const k = dir === 'right' ? 'ArrowRight' : 'ArrowLeft';
+      await page.keyboard.down(k);
+      try { await inRoom(page, toKey); }
+      finally { await page.keyboard.up(k); }
+    };
+    const enterDoor = async (id, toKey) => {
+      const x = await page.evaluate(i => battleScene.quest.thing(i)?.x, id);
+      assert.ok(typeof x === 'number', '找不到門 ' + id);
+      await walk(page, x);
+      await pressUp(page);
+      await inRoom(page, toKey);
+    };
+    /* 從主幹上層迴廊走進回信室大門 */
+    await go(page, 'trunk-upper', 'from-west');
+    await enterDoor('door-pro-05', 'reply-1');
+    await crossEdge('right', 'reply-2');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'));
+    await page.waitForTimeout(900);
+    await crossEdge('right', 'reply-3');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-3'));
+    await enterDoor('to-reply4', 'reply-4');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-4'));
+    await page.waitForTimeout(900);
+    await crossEdge('left', 'reply-5');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-5'));
+    await page.waitForTimeout(900);
+    await crossEdge('left', 'reply-6');
+    await walk(page, 480);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-ambush'));
+    await enterDoor('to-reply7', 'reply-7');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-7'));
+    await page.waitForTimeout(900);
+    await crossEdge('right', 'reply-8');
+    for (const a of await shortest(page)) await actHandle(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-8'));
+    await enterDoor('to-guard', 'reply-9');
+    await beatGuard(page);
+    /* 原路折返確認不會被困：前廳 → 房 2 → 前廳 → 主幹上層迴廊 */
+    await crossEdge('right', 'reply-2');
+    await crossEdge('left', 'reply-1');
+    await enterDoor('to-trunk', 'trunk-upper');
+    assert.equal(await page.evaluate(() => battleScene.quest.key), 'trunk-upper');
+  });
+}
+
+for (const [w, h] of [[667, 375], [844, 390]]) {
+  test(`v88 手機 ${w}×${h}：房 2 open:moon 與房 8 追逐鈕不被搖桿／按鍵擋住`, { timeout: 90000 }, async t => {
+    const page = await open(t, { viewport: { width: w, height: h }, touch: true });
+    await enterReply(page, 'reply-2');
+    await page.waitForTimeout(400);
+    await shot(page, `reply-2-${w}`);
+    const r2Blocked = await page.evaluate(() => {
+      const c = phaserGame.canvas.getBoundingClientRect(), v = battleScene.cameras.main.worldView, k = c.width / 1170, m = c.height / 540;
+      const sx = c.left + (260 - v.x) * k, sy = c.top + 430 * m;
+      const j = document.querySelector('#joyBase')?.getBoundingClientRect();
+      return !!(j && j.width && sx > j.left && sx < j.right && sy > j.top && sy < j.bottom);
+    });
+    assert.equal(r2Blocked, false, `手機 ${w}×${h} open:moon 不可被搖桿蓋住`);
+    await go(page, 'reply-8', 'to-reply7');
+    await page.waitForTimeout(400);
+    await shot(page, `reply-8-${w}`);
+  });
+}

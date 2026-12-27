@@ -198,7 +198,7 @@ function replyGateView(room,initState,cfg){
     }
     beamGroups.push({lamps});
   }
-  makeBeam(585,118);
+  makeBeam(585,96);
   function syncBeams(st){
     for(const grp of beamGroups){
       for(let i=0;i<grp.lamps.length;i++){
@@ -236,8 +236,9 @@ function replyGateView(room,initState,cfg){
     const frame=frameKey==="r-frame-star"
       ?drawStarFrame(s,h.x,baseY,fw,fh,3.1)
       :img(frameKey,h.x,baseY,fw,fh,3.1).setOrigin(.5,1);
-    /* 門上方只留一塊乾淨門牌：「開 月門」／「關 月門」；石頭不寫字，斜紋畫在關門把手上 */
-    const badge=s.add.text(h.x,baseY-fh-6,`${isClose?"關":"開"} ${door.label}`,{
+    /* 門上方只留一塊乾淨門牌：「開 月門」／「關 月門」；若上方 200px 內有二樓平台（如房 7 關月門），標籤略偏右下方防遮擋 */
+    const underLedge=h.floor===0&&def.platforms.some(p=>p.kind==="ledge"&&h.x>=p.x1-30&&h.x<=p.x2+30);
+    const badge=s.add.text(underLedge?h.x+32:h.x,underLedge?baseY-152:baseY-fh-6,`${isClose?"關":"開"} ${door.label}`,{
       fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:isClose?"#ffb4bc":"#e8f0ff",
       stroke:"#080b18",strokeThickness:4,backgroundColor:"rgba(10,13,28,.86)",padding:{x:7,y:2}
     }).setOrigin(.5,1).setDepth(4.5);
@@ -624,7 +625,7 @@ function replyGateView(room,initState,cfg){
         const startX=def.zones[def.startZone]?.x??120;
         const trappedGate=Object.values(gateObjs).some(go=>!go.open&&s.hero.x>go.g.x+10);
         if((board===8&&!room.opened("reply-8")&&s.hero.x>1500)||(trappedGate&&!room.opened("reply-"+board))){
-          s.hero.x=startX;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);s.syncHeroBody();
+          room.place(startX,GROUND_Y);
           if(s.cameras.main.scrollX>startX)s.cameras.main.scrollX=Math.max(0,startX-200);
         }
       }
@@ -773,9 +774,21 @@ function replyCrackPart(room,d){
   const s=room.s,B=GROUND_Y+4,x=d.x;
   if(s.textures.exists("r-crack"))s.add.image(x,B,"r-crack").setOrigin(.5,1).setDisplaySize(60,150).setDepth(6.1);
   else if(s.textures.exists("r-crack-wall"))s.add.image(x,B,"r-crack-wall").setOrigin(.5,1).setDisplaySize(102,210).setDepth(6.1);
-  room.plate(x+18,B-158,"石縫・變霧穿過");
+  room.plate(x+26,B-156,"變霧穿過");
   room.walls.push({x,half:14,solid:true,on:()=>s.form!=="霧"&&s.hero.x>x});
   return {r:68,mark:()=>"seen",use:()=>room.say0("石縫很窄，變成霧也許穿得過去。")};
+}
+function replyAmbushPart(room,d){
+  const s=room.s;let triggered=false,cleared=false;
+  const live=()=>FOES.off?0:s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
+  return {r:0,update:()=>{
+    if(cleared||room.done(d.flag))return;
+    if(!triggered&&Math.abs(s.hero.x-(d.triggerX||600))<420){
+      triggered=true;
+      if(!FOES.off){s.spawnMobs(d.mobs||[[520,"grimoire"],[780,"gargoyle"]]);room.say0("墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。")}
+      else{cleared=true;room.solve(d.flag)}
+    }else if(triggered&&live()===0){cleared=true;room.solve(d.flag)}
+  }};
 }
 function replyChestPart(room,d){
   const s=room.s,open=()=>zoneWorld(room.zoneId).chests.includes(d.id),base=d.base??GROUND_Y;
@@ -866,7 +879,7 @@ function replyGuardData(){
 /* ===== 註冊回信室分區（全 10 房依序接入） ===== */
 if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=="undefined"&&typeof zoneControlPart==="function"&&typeof guardData==="function"){
   for(const [t,p] of [["reply-door",replyDoorPart],["reply-npc",replyNpcPart],["reply-slab",replySlabPart],
-    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-shortcut",replyShortcutPart],["reply-decor",replyDecorPart]]){
+    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-shortcut",replyShortcutPart],["reply-decor",replyDecorPart],["reply-ambush",replyAmbushPart]]){
     Castle.registerPart(t,p);
   }
   Object.assign(ZONES.rooms,{
@@ -919,15 +932,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
-      ambush:{flag:"reply-ambush",mobs:[[520,"grimoire"],[760,"gargoyle"]],say:"墨水庫裡的飛書與石像鬼撲上來了！打退牠們，往上的門才會開。"},
-      goal:(w,room)=>!w.solved.includes("reply-ambush")?room.ambushOn?"目標：打退飛書與石像鬼":"目標：走進墨水庫":"目標：進上方門到雙層交錯（左邊石縫可變霧穿過）",
+      goal:(w,room)=>!w.solved.includes("reply-ambush")?"目標：打退墨水庫的飛書與石像鬼":"目標：進左側門到雙層交錯（最左石縫可變霧穿過）",
+      doneGoal:"目標：進左側門到雙層交錯（最左石縫可變霧穿過）",
       intro:"空氣裡都是濃墨味，小心伏擊！左邊石縫似乎能變成霧穿過去。",
-      doneText:"伏擊清空了！往上的門開了。",
+      doneText:"伏擊清空了！左側通往雙層交錯的門開了。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
+        {type:"reply-ambush",id:"ambush",x:620,flag:"reply-ambush",triggerX:620,mobs:[[520,"grimoire"],[780,"gargoyle"]]},
         {type:"reply-crack",id:"crack",x:86},
-        {type:"door",id:"to-reply7",x:585,to:"reply-7",at:"to-reply6",need:"reply-ambush",label:"雙層交錯"},
-        {type:"reply-door",id:"exit",x:585,flag:"reply-ambush"}
+        {type:"door",id:"to-reply7",x:240,to:"reply-7",at:"to-reply6",need:"reply-ambush",label:"雙層交錯"},
+        {type:"reply-door",id:"exit",x:240,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
       goal:"目標：星石清下層、月石壓踏板扣橋，關門對位閘門出口",
