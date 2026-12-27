@@ -239,7 +239,7 @@ for (const id of ROOM_IDS) {
     }
     assert.ok(maxCarrySec <= 2.05, `單趟抱物過久：${maxCarrySec.toFixed(2)}s`);
 
-    // 輸出 SVG 並檢查可視文字無禁用網頁名詞
+    // 輸出 SVG 並檢查可視文字無禁用網頁名詞、無算式、無空槽答案字
     const svg = giant.toSvg(id);
     assert.ok(svg.includes("<svg") && svg.includes("進房時") && svg.includes("解開時"));
     const visibleText = [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(m => m[1]).join(" ");
@@ -247,6 +247,9 @@ for (const id of ROOM_IDS) {
       assert.equal(room.name.includes(term), false, `房名含網頁名詞：${term}`);
       assert.equal(room.summary.includes(term), false, `說明含網頁名詞：${term}`);
       assert.equal(visibleText.includes(term), false, `SVG 文字含網頁名詞：${term}`);
+    }
+    for (const hint of ["足紋", "核心", "冠眼", "滿刻", "完好", "雙環", "2+3", "3+2", "5~6", "5～6"]) {
+      assert.equal(visibleText.includes(hint), false, `SVG 不可洩漏答案／算式提示：${hint}`);
     }
     writeFileSync(path.join(SVG_DIR, `room-${id}.svg`), svg, "utf8");
 
@@ -359,67 +362,91 @@ test("第 3 房：動力槽未放身石不開、兩條錯誤路線、保留對�
   assert.equal(giant.solved(okMin), true);
 });
 
-test("第 4 房：報路鳥只在刻紋石停、飛過素石、兩條錯誤路線", () => {
-  // 錯誤 1：放素石敲鳥鈴 → 直接飛過，暗台一不亮
+test("第 4 房：各平台皆有鳥鈴繩、放素石飛去窺見遠處資訊不點亮平台", () => {
+  // 錯誤 1：放素石敲西岸鈴繩 → 不點亮暗台一，但帶回遠處線索（scouted）
   let e1 = play(giant.start("4"),
     act("pick", "blank_1"), act("put", "slot_1"),
-    act("use", "bird_bell")
+    act("use", "bell_w")
   );
   assert.equal(giant.solved(e1), false);
-  assert.equal(giant.run(e1).path[1].event, "fly_over");
+  assert.equal(giant.run(e1).status, "scouted");
+  assert.equal(giant.run(e1).path[1].event, "fly_over_blank");
+  assert.equal(giant.run(e1).path[2].event, "scout");
+  assert.ok(giant.run(e1).scouted[0].peek.length > 0, "素石須帶回遠處資訊");
   assert.equal(giant.actions(e1).some(a => a.type === "go" && a.id === "step_1"), false);
 
   // 錯誤 2：放刻紋但紋樣不合 → 停住晃動，不點亮
   let e2 = play(giant.start("4"),
     act("pick", "glyph_2"), act("put", "slot_1"),
-    act("use", "bird_bell")
+    act("use", "bell_w")
   );
   assert.equal(giant.solved(e2), false);
   assert.equal(giant.run(e2).path[1].event, "stop_wrong");
   assert.equal(giant.actions(e2).some(a => a.type === "go" && a.id === "step_1"), false);
 
-  // 正解（逐層點亮暗台，抵達對岸出口）
+  // 正解：站在哪層就在哪層拉鈴繩（bell_w → bell_1 → bell_2），不必跑回最左
   let ok = play(giant.start("4"),
-    act("pick", "glyph_1"), act("put", "slot_1"), act("use", "bird_bell"),
-    act("pick", "glyph_2"), act("go", "step_1"), act("put", "slot_2"), act("go", "west"), act("use", "bird_bell"),
-    act("pick", "glyph_3"), act("go", "step_1"), act("go", "step_2"), act("put", "slot_3"),
-    act("go", "step_1"), act("go", "west"), act("use", "bird_bell"),
-    act("go", "step_1"), act("go", "step_2"), act("go", "east"), act("go", "exit")
+    act("pick", "glyph_1"), act("put", "slot_1"), act("use", "bell_w"),
+    act("pick", "glyph_2"), act("go", "step_1"), act("put", "slot_2"), act("use", "bell_1"),
+    act("go", "west"), act("pick", "glyph_3"), act("go", "step_1"), act("go", "step_2"),
+    act("put", "slot_3"), act("use", "bell_2"),
+    act("go", "east"), act("go", "exit")
   );
   assert.equal(giant.solved(ok), true);
 });
 
-test("第 5 房：退件保留已裝對的、只亮第一個錯處", () => {
-  // 錯誤 1：槽一超刻、槽二缺角、槽三正確雙環 → 保留 slot_3，亮 slot_1
+test("第 5 房：共用壓力針（單看最大顆 5 會錯）、太少／太多／缺角退件", () => {
+  // 錯誤 1：只放 2 刻石就拉桿 → 壓力太少（needle=2 < 5），對的日徽石保留
   let e1 = play(giant.start("5"),
-    act("pick", "g_over"), act("put", "slot_1"),
-    act("pick", "n_chip"), act("put", "slot_2"),
-    act("pick", "g_twin"), act("put", "slot_3"),
+    act("pick", "g_2"), act("put", "slot_1"),
+    act("pick", "n_ok"), act("put", "slot_3"),
     act("use", "wake")
   );
   assert.equal(giant.solved(e1), false);
+  assert.equal(giant.run(e1).firstError.reason, "too_low");
+  assert.equal(giant.run(e1).needle, 2);
   assert.deepEqual(giant.run(e1).retained, ["slot_3"]);
-  assert.equal(giant.run(e1).firstError.slot, "slot_1");
-  assert.equal(giant.run(e1).firstError.reason, "wrong_mark");
 
-  // 錯誤 2：修正槽一後再拉 → 保留 slot_1 與 slot_3，亮 slot_2
+  // 錯誤 2：選最大顆 5 刻配 2 刻 → 壓力太多（needle=7 > 6）洩汽退回
   let e2 = play(e1,
-    act("pick", "g_over"), act("drop", "floor"),
-    act("pick", "g_tick"), act("put", "slot_1"),
+    act("pick", "g_5"), act("put", "slot_2"),
     act("use", "wake")
   );
   assert.equal(giant.solved(e2), false);
-  assert.deepEqual(giant.run(e2).retained, ["slot_1", "slot_3"]);
-  assert.equal(giant.run(e2).firstError.slot, "slot_2");
+  assert.equal(giant.run(e2).firstError.reason, "too_high");
+  assert.equal(giant.run(e2).needle, 7);
+  assert.deepEqual(giant.run(e2).retained, ["slot_3"]);
 
-  // 修正槽二 → 過關
-  let ok = play(e2,
+  // 錯誤 3：換成 2+3=5 進綠區，但方槽放缺角石 → 兩圓保留，亮方槽缺角
+  let e3 = play(e2,
+    act("pick", "g_5"), act("drop", "floor"),
+    act("pick", "g_3"), act("put", "slot_2"),
+    act("pick", "n_ok"), act("drop", "floor"),
+    act("pick", "n_chip"), act("put", "slot_3"),
+    act("use", "wake")
+  );
+  assert.equal(giant.solved(e3), false);
+  assert.deepEqual(giant.run(e3).retained, ["slot_1", "slot_2"]);
+  assert.equal(giant.run(e3).firstError.slot, "slot_3");
+  assert.equal(giant.run(e3).firstError.reason, "chipped");
+
+  // 換回完好日徽石 → 過關（對稱 (3,2) 亦成立）
+  let ok = play(e3,
     act("pick", "n_chip"), act("drop", "floor"),
-    act("pick", "n_seal"), act("put", "slot_2"),
+    act("pick", "n_ok"), act("put", "slot_3"),
     act("use", "wake"),
     act("go", "exit")
   );
   assert.equal(giant.solved(ok), true);
+
+  let okSym = play(giant.start("5"),
+    act("pick", "g_3"), act("put", "slot_1"),
+    act("pick", "g_2"), act("put", "slot_2"),
+    act("pick", "n_ok"), act("put", "slot_3"),
+    act("use", "wake"),
+    act("go", "exit")
+  );
+  assert.equal(giant.solved(okSym), true);
 });
 
 test("第 7 房：先組下壓永久門閂、再拆件組上出口，歸位鈴保留門閂", () => {
@@ -469,38 +496,39 @@ test("第 7 房：先組下壓永久門閂、再拆件組上出口，歸位鈴�
   assert.equal(giant.solved(ok), true);
 });
 
-test("第 8 房：部位裝對才露動力槽、缺角石被退件、少填任一槽無法起身", () => {
+test("第 8 房：部位裝對露動力槽、混用壓力針（5 刻會超過）與胸口徽記", () => {
   let s = giant.start("8");
   assert.equal(giant.rooms["8"].slots.pwr_foot.open(s), false);
   assert.equal(giant.rooms["8"].slots.pwr_body.open(s), false);
   assert.equal(giant.rooms["8"].slots.pwr_head.open(s), false);
 
-  // 錯誤 1：只放好部位，動力槽全空 → 喚醒失敗亮第一個
   s = play(s,
     act("pick", "foot"), act("put", "slot_foot"),
     act("pick", "body"), act("put", "slot_body"),
     act("pick", "head"), act("put", "slot_head")
   );
   assert.equal(giant.rooms["8"].slots.pwr_foot.open(s), true);
-  const e1 = play(s, act("use", "wake"));
-  assert.equal(giant.run(e1).firstError.slot, "pwr_foot");
 
-  // 錯誤 2：把缺角石放進 pwr_body → 亮 pwr_body，其餘對的保留
+  // 錯誤 1：只放好部位，動力槽全空 → missing_required
+  const e1 = play(s, act("use", "wake"));
+  assert.equal(giant.run(e1).firstError.reason, "missing_required");
+
+  // 錯誤 2：圓槽用最大顆 5 + 3 = 8 → too_high 洩汽退回，方槽日徽保留
   const e2 = play(s,
-    act("go", "mid"),
-    act("go", "floor"), act("pick", "g_foot"), act("go", "mid"), act("put", "pwr_foot"),
-    act("go", "floor"), act("pick", "bad_stone"), act("go", "mid"), act("put", "pwr_body"),
-    act("go", "floor"), act("pick", "g_head"), act("go", "mid"), act("put", "pwr_head"),
+    act("pick", "g_5"), act("go", "mid"), act("put", "pwr_foot"),
+    act("go", "floor"), act("pick", "n_ok"), act("go", "mid"), act("put", "pwr_body"),
+    act("go", "floor"), act("pick", "g_3"), act("go", "mid"), act("put", "pwr_head"),
     act("go", "floor"), act("use", "wake")
   );
   assert.equal(giant.solved(e2), false);
-  assert.deepEqual(giant.run(e2).retained, ["pwr_foot", "pwr_head"]);
-  assert.equal(giant.run(e2).firstError.slot, "pwr_body");
+  assert.equal(giant.run(e2).firstError.reason, "too_high");
+  assert.equal(giant.run(e2).needle, 8);
+  assert.deepEqual(giant.run(e2).retained, ["pwr_body"]);
 
-  // 換回完名石後過關
+  // 換回 2 刻石（2+3=5 落綠區）→ 過關
   const ok = play(e2,
-    act("go", "mid"), act("pick", "bad_stone"), act("go", "floor"), act("drop", "floor"),
-    act("pick", "n_body"), act("go", "mid"), act("put", "pwr_body"),
+    act("go", "mid"), act("pick", "g_5"), act("go", "floor"), act("drop", "floor"),
+    act("pick", "g_2"), act("go", "mid"), act("put", "pwr_foot"),
     act("go", "floor"), act("use", "wake"),
     act("go", "mid"), act("go", "east"), act("go", "exit")
   );
@@ -511,7 +539,7 @@ test("第 8 房：部位裝對才露動力槽、缺角石被退件、少填任�
 const REQUIRED_STEPS = {
   "2": [act("put", "slot_foot"), act("put", "slot_body"), act("put", "slot_head"), act("use", "wake")],
   "3": [act("put", "slot_body"), act("put", "slot_gold_round"), act("use", "wake"), act("go", "exit")],
-  "4": [act("put", "slot_1"), act("put", "slot_2"), act("put", "slot_3"), act("use", "bird_bell"), act("go", "exit")],
+  "4": [act("put", "slot_1"), act("put", "slot_2"), act("put", "slot_3"), act("go", "exit")],
   "5": [act("put", "slot_1"), act("put", "slot_2"), act("put", "slot_3"), act("use", "wake"), act("go", "exit")],
   "7": [act("put", "low_foot"), act("put", "low_body"), act("put", "low_head"), act("use", "wake_low"),
         act("put", "up_foot"), act("put", "up_body"), act("put", "up_head"), act("use", "wake_up"), act("go", "exit")],
@@ -519,7 +547,8 @@ const REQUIRED_STEPS = {
         act("put", "pwr_foot"), act("put", "pwr_body"), act("put", "pwr_head"), act("use", "wake"), act("go", "exit")],
 };
 
-function canSolveWithout(roomId, forbidden) {
+function canSolveWithout(roomId, forbiddenList) {
+  const list = Array.isArray(forbiddenList) ? forbiddenList : [forbiddenList];
   const start = giant.start(roomId);
   const visited = new Set([stateKey(start)]);
   const q = [start];
@@ -527,7 +556,7 @@ function canSolveWithout(roomId, forbidden) {
     const s = q.shift();
     if (giant.solved(s)) return true;
     for (const a of giant.actions(s)) {
-      if (a.type === forbidden.type && a.id === forbidden.id) continue;
+      if (list.some(f => a.type === f.type && a.id === f.id)) continue;
       const next = giant.apply(s, a);
       const k = stateKey(next);
       if (!visited.has(k)) {
@@ -545,4 +574,6 @@ test("BFS 必要性證明：每房少做任一必要步驟皆無法過關", () =
       assert.equal(canSolveWithout(id, req), false, `第 ${id} 房跳過 ${req.type}:${req.id} 居然仍能過關！`);
     }
   }
+  // 第 4 房：完全不拉任何一條鳥鈴繩也過不去
+  assert.equal(canSolveWithout("4", [act("use", "bell_w"), act("use", "bell_1"), act("use", "bell_2")]), false);
 });
