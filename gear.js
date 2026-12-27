@@ -9,6 +9,7 @@ const GEAR_RARE=[{name:"普通",color:"#cfd6ee",hex:0xcfd6ee},{name:"精良",col
    heart＝愛心多回幾成、xp＝戰鬥經驗加成、revive＝每張地圖復活一次、form＝變身耗魔倍率。
    drop＝哪種怪掉、每次擊倒的機率（%）；pro-0x＝那一關的守衛，boss＝迷途信使的獎勵戰。完整表見 docs/裝備總表.md（tools/gear-table.cjs 產生）。
    room＝完成哪一間房取得；base＝一開始就有；how／owned＝其他取得方式。
+   ch＝第 1 章的裝備（主題「石骨」）：序章的迷途信使不送；重打守衛才掉的那三件，要打贏過該關才鍛造得到。
    衣裝的 dye＝[色相, 飽和倍率, 明度倍率]；靴子、光靈、光環的 tone＝光的顏色。 */
 const LEGEND_ARM={skeleton:.4,grimoire:.4,gargoyle:.4,imp:.4,boss:20}; /* 每職一把的傳說武器：哪種怪都有極小機會，守衛與信使最容易出 */
 const GEAR=[
@@ -78,7 +79,24 @@ const GEAR=[
  {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",drop:{skeleton:2.5},good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
  {id:"w-appraiser-5",job:"appraiser",rare:3,name:"星界召喚杖",drop:LEGEND_ARM,good:"重擊召來一顆星、聚氣時更耐打",bad:"前兩下射程短、重擊耗 10 魔",tone:[0xc04ad8,0xffd8f4]},
  {id:"w-appraiser-6",job:"appraiser",rare:2,name:"寒星雪花杖",dir:"hd78",drop:{grimoire:2.5},good:"光彈凍慢敵人，凍慢的更容易暴擊",bad:"直傷 −12%",tone:[0x4aa0e0,0xe8fbff]},
- {id:"w-appraiser-7",job:"appraiser",rare:2,name:"深紅血月杖",dir:"hd78",drop:{skeleton:2.5},good:"每次打中都回一點生命",bad:"直傷 −20%",tone:[0xb01c3c,0xffb0b8]}
+ {id:"w-appraiser-7",job:"appraiser",rare:2,name:"深紅血月杖",dir:"hd78",drop:{skeleton:2.5},good:"每次打中都回一點生命",bad:"直傷 −20%",tone:[0xb01c3c,0xffb0b8]},
+ /* ---- v90 第 1 章石骨迴廊（代號只往後加）。圖示暫時借用，等美術交件換新路徑 ---- */
+ /* 疊石庭 */
+ {id:"a-cairn",slot:"aura",rare:3,name:"疊石基環",ch:"ch1",icon:"hd78/i-a-crown",drop:{"ch1-stack":20},good:"生命 +20%、受傷 −10%、被打時反彈",tone:0xd8cfb4,mod:{hp:1.2,taken:.9,thorn:.8}},
+ {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd84/i-o12",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],mod:{taken:.8,rest:.85}},
+ {id:"b-cobble",slot:"boots",rare:2,name:"碎石綁腿",ch:"ch1",icon:"hd78/i-b-iron",how:"第一次打贏「疊石庭」守衛",good:"跳起來攻擊 +25%、移動 +8%",tone:0xcbbfa0,mod:{air:.25,speed:1.08}},
+ /* 懸門畫廊 */
+ {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd78/i-c-gold",drop:{"ch1-frames":20},good:"暴擊 +12%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.12,cost:.8,xp:.15}},
+ {id:"o14",slot:"outfit",rare:2,name:"畫廊守夜衣",ch:"ch1",icon:"hd78/i-o2",how:"第一次打贏「懸門畫廊」守衛",good:"移動 +8%、被打時偶爾滑開",dye:[190,.55,1.05],mod:{speed:1.08,dodge:.12}},
+ {id:"a-gild",slot:"aura",rare:2,name:"鎏金畫框",ch:"ch1",icon:"hd78/i-a-tower",how:"第一次打贏「懸門畫廊」守衛",good:"魔法 +20%、每秒回魔 +2",tone:0xf0d27a,mod:{magic:1.2,regen:2}},
+ /* 石巨人之廳 */
+ {id:"o15",slot:"outfit",rare:3,name:"石衛重鎧",ch:"ch1",icon:"hd78/i-o11",drop:{"ch1-giant":20},good:"攻擊 +8%、生命 +20%、受傷 −20%",bad:"移動 −6%",dye:[40,.2,1.35],mod:{atk:1.08,hp:1.2,taken:.8,speed:.94}},
+ {id:"b-colossus",slot:"boots",rare:2,name:"巨足石靴",ch:"ch1",icon:"hd78/i-b-iron",how:"第一次打贏「石巨人之廳」守衛",good:"生命 +15%、受傷 −10%、重擊喘息 −15%",bad:"移動 −5%",tone:0xb9ac92,mod:{hp:1.15,taken:.9,rest:.85,speed:.95}},
+ {id:"c-core",slot:"charm",rare:2,name:"爐心石靈",ch:"ch1",icon:"hd78/i-c-fire",how:"第一次打贏「石巨人之廳」守衛",good:"攻擊 +10%、破盾更快",tone:0xffb46a,mod:{atk:1.1,shield:1.15}},
+ /* 第 1 章地圖探索 50／80／100%（在地圖頁領，每檔限一次） */
+ {id:"c-tally",slot:"charm",rare:1,name:"骨牌燈",ch:"ch1",icon:"hd84/i-c-scout",how:"第 1 章地圖探索到 50%",owned:()=>castleReward("ch1:50"),good:"擊倒回 3 生命、戰鬥經驗 +10%",tone:0xeae2c8,mod:{killHp:3,xp:.1}},
+ {id:"b-cloister",slot:"boots",rare:2,name:"迴廊行靴",ch:"ch1",icon:"hd78/i-b-moon",how:"第 1 章地圖探索到 80%",owned:()=>castleReward("ch1:80"),good:"移動 +12%、重擊喘息 −15%",tone:0xd9d2bd,mod:{speed:1.12,rest:.85}},
+ {id:"a-ossuary",slot:"aura",rare:3,name:"石骨星環",ch:"ch1",icon:"hd84/i-a-atlas",how:"第 1 章地圖探索到 100%",owned:()=>castleReward("ch1:100"),good:"攻擊 +10%、生命 +10%、掉寶機率 ×1.3、每秒回魔 +2",tone:0xf4ecd4,mod:{atk:1.1,hp:1.1,luck:.3,regen:2}}
 ].map(g=>({...(g.job?{slot:"weapon",mod:{}}:null),...g,from:g.drop&&Object.keys(g.drop)[0]}));
 const GEAR_BY_ID=new Map(GEAR.map(g=>[g.id,g]));
 const GEAR_SETS=[
@@ -162,7 +180,8 @@ function checkedLoot(v){if(v&&typeof v==="object"&&LOOT_OK.has(v))return v;v=val
 /* 一般怪：每件裝備各自的機率，一次最多掉一件；連續 pity 次沒掉，下一隻必掉。別的職業的武器是四分之一機率。
    菁英怪、守衛、信使獎勵戰必掉一件，依 elite／guard 的稀有度比例分配。respawn＝同一張地圖待著時多久補一隻；換地圖回來則全部復活。 */
 const LOOT={pity:6,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,luck:.6,elite:[0,30,60,10],guard:[0,0,65,15]};
-const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"gargoyle","pro-02":"imp","pro-03":"grimoire","pro-04":"skeleton","pro-05":null,boss:null};
+const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"gargoyle","pro-02":"imp","pro-03":"grimoire","pro-04":"skeleton","pro-05":null,boss:null,
+ "ch1-stack":"gargoyle","ch1-frames":"grimoire","ch1-giant":"skeleton"};
 const lootable=g=>!!g.drop;
 /* 這隻怪身上有什麼、各幾 %：畫面、總表、實際掉落都讀這一份 */
 function lootTable(kind,{job="",elite=false}={}){
@@ -188,7 +207,8 @@ function rollLoot(state,{kind,job,luck=0,elite=false,rnd=Math.random}){
  return list.at(-1).g}
 /* 鍛造：用碎片做一件這個部位還沒有的，做出來才知道是哪件；只剩傳說時比較貴 */
 function forgePool(state,slot,job){
- const left=GEAR.filter(g=>g.drop&&g.slot===slot&&(!g.job||g.job===job)&&!state.own.includes(g.id)),low=left.filter(g=>g.rare<3);
+ const open=g=>!g.ch||typeof Chapter1!=="undefined"&&Chapter1.cleared(g.from); /* 還沒打贏過的關，傳說鍛造不出來 */
+ const left=GEAR.filter(g=>g.drop&&open(g)&&g.slot===slot&&(!g.job||g.job===job)&&!state.own.includes(g.id)),low=left.filter(g=>g.rare<3);
  return low.length?low:left}
 function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 /* 收下：新的進收藏，重複的變成鍛造碎片 */

@@ -41,7 +41,7 @@ test('v78 實際擲出來的機率等於表上寫的；連六隻沒掉下一隻�
 
 test('v78 收得齊：一般玩法（每輪五隻小怪一隻菁英、每十輪打一次五位守衛）在合理擊倒數內收齊自己用得到的；重複變碎片可鍛造', () => {
   for (const job of JOBS) {
-    const need = g => g.drop && (!g.job || g.job === job), kills = [];
+    const need = g => g.drop && !g.ch && (!g.job || g.job === job), kills = []; /* 第 1 章的傳說要重打第 1 章守衛 */
     for (let run = 0; run < 12; run++) {
       const rnd = seeded(100 + run), st = freshLoot(); let k = 0, half = 0; const want = GEAR.filter(need).length;
       while (GEAR.some(g => need(g) && !st.own.includes(g.id)) && k < 6000) {

@@ -1422,7 +1422,7 @@ function heroNumbers(m,weaponId,job=S.job){
   ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost)],["每秒回魔",8+m.regen],["掉寶機率","×"+(1+Math.min(m.luck,LOOT.luck)).toFixed(2).replace(/0$/,"")]]}
 const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
 let eliteAgainAt=0;
-const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"迷途信使","pro-01":"城門守衛","pro-02":"信使大廳守衛","pro-03":"地圖室守衛","pro-04":"分揀室守衛","pro-05":"回信室守衛"};
+const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"迷途信使","pro-01":"城門守衛","pro-02":"信使大廳守衛","pro-03":"地圖室守衛","pro-04":"分揀室守衛","pro-05":"回信室守衛","ch1-stack":"疊石庭守衛","ch1-frames":"懸門畫廊守衛","ch1-giant":"石巨人之廳守衛"};
 const dropFrom=g=>g.drop===LEGEND_ARM?"守衛與迷途信使":Object.keys(g.drop).map(k=>MOB_NAME[k]).join("、");
 function gearFrom(g){return g.base?"一開始就有":g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how?g.how+"取得":dropFrom(g)+"會掉落"}
 function gearSetOf(id){return GEAR_SETS.find(t=>t.need.includes(id))}

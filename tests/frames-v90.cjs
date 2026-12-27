@@ -347,6 +347,7 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     assert.ok(w.solved.includes('frames-guard'), '這一關記下打贏');
     assert.deepEqual(await page.evaluate(() => S.lit.slice()), lit, '不動序章五關的進度');
     assert.equal(await page.evaluate(() => S.clues.filter(c => c.startsWith('懸門畫廊・')).length), 2);
+    assert.deepEqual(await page.evaluate(() => ['o14', 'a-gild'].filter(id => !S.loot.own.includes(id))), [], '首次打贏送兩件稀有');
     await page.waitForTimeout(1300);
     await page.click('#questUi .primary');
     await shot(page, 'frames-9-lesson');
@@ -503,3 +504,26 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     }
   });
 }
+
+test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得住的地方，不會馬上彈回', { timeout: 500000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { zoneWorld('ch1-frames').solved.push('frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-ambush', 'frames-7', 'frames-8', 'frames-guard'); zoneWorld('ch1-frames').short.push('trunk'); save(true); });
+  const rooms = ['ch1-fork', ...Array.from({ length: 10 }, (_, i) => 'frames-' + (i + 1))];
+  const pairs = await page.evaluate(list => list.flatMap(k => Castle.openings(k).filter(o => o.to && !o.ability && (k.startsWith('frames') || o.to.startsWith('frames')))
+    .map(o => ({ from: k, to: o.to, id: o.id, dir: o.dir, kind: o.kind || '', x: o.x, y: o.y }))), rooms);
+  assert.ok(pairs.length >= 18, '開口數 ' + pairs.length);
+  for (const p of pairs.filter(p => p.from !== 'frames-1' || p.to !== 'frames-10')) { /* 密室要變霧，另一條測 */
+    await go(page, p.from, p.id);
+    assert.ok((await hero(page)).bottom <= 476, `${p.from} 從 ${p.id} 進房後站得住`);
+    if (p.kind === 'door' || p.kind === 'stair') {
+      const x = p.x ?? await page.evaluate(() => battleScene.quest.data.exit); /* 守衛房的門由房間自己管 */
+      await moveTo(page, x, p.y ?? 470);
+      await pressUp(page);
+      await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 15000 }).catch(() => assert.fail(`${p.from}→${p.to} 按上沒過去`));
+      await inRoom(page, p.to);
+    } else await edge(page, p.to, p.dir);
+    assert.ok((await hero(page)).bottom <= 476, `${p.from}→${p.to} 落地站得住`);
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => battleScene.quest.key), p.to, `${p.from}→${p.to} 走過去不會馬上彈回`);
+  }
+});

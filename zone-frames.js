@@ -756,14 +756,14 @@
       this.phase="won";s.levelQuiet=true;this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);
       b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
       const w=zoneWorld(ZID);if(first)w.solved.push(GUARD_WON);this.q.pass=false;this.q.lose=0;delete this.q.answered;
-      /* 掛點：第 1 章每關的專屬裝備（傳說一件、稀有兩件）要跟密語掉落表一起加，這裡先給經驗與月光碎片 */
       const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=["戰鬥經驗 +"+xp],up=gainHeroXp(xp);
       if(up)list.push("升到 Lv "+up);
       if(first){grantMoonShards(1,"懸門畫廊守衛",false);list.push("月光碎片 +1")}
+      const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
       S.jobPass=true;list.push("到歇腳間可以轉職一次");
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);this.setPose(this.art?.hurt);
-      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down)},
+      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
         lines:[first?r.talk.winTitle:"守衛退下了！",...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
         done:()=>this.later(900,()=>{this.unlock();this.result(first,list)})});
     }
@@ -776,11 +776,6 @@
       if(!first){QuestUi.card(r.talk.replayTitle,body,done,"is-result");return}
       QuestUi.card(r.talk.winTitle,body,[["繼續",()=>this.lesson(done)]],"is-result");
       QuestUi.lock=performance.now()+1200;
-    }
-    /* 掛點：線索頁的「課堂筆記」目前只收序章五關（questNotesHtml），整合時接上第 1 章以後，這張卡就能改回共用版 */
-    lesson(buttons){
-      const res=this.data.result;
-      QuestUi.card("今天記住這一句",`<p class="q-core">${htmlText(res.core)}</p>${questLifeHtml(res)}<p class="q-tip">剛拿到的兩條線索收在「線索」裡。</p>`,buttons,"is-result is-lesson");
     }
   }:null;
   if(FramesGuardRoom)ZONES.rooms["frames-9"]={name:"守衛房",width:1170,arena:true,bg:"f-bg-gal-crow",ledge:"brass",gaps:[],platforms:PLATFORMS,

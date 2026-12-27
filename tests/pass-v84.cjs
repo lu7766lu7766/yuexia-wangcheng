@@ -83,18 +83,18 @@ test('位元表放得下：註冊表的每個房間、歇腳點、回音門、�
         if (room.echoId && !PASS_ECHOES.includes(room.echoId)) out.push('回音門沒進 PASS_ECHOES ' + room.echoId);
       }
       for (const [key, table] of [['solved', 'flags'], ['keys', 'keys'], ['chests', 'chests']])
-        for (const id of z[key] || []) if (!detail?.[table].includes(id)) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
+        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id)) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
     }
     const size = [['milestones', PASS_MILESTONES], ['rests', PASS_RESTS], ['echoes', PASS_ECHOES], ['hub', PASS_HUB], ['zones', PASS_ZONES]];
     for (const z of PASS_ZONES) size.push(['flags', z.flags], ['keys', z.keys], ['chests', z.chests], ['rooms', z.rooms]);
     for (const [name, list] of size) if (list.length > PASS_SLOTS[name]) out.push(name + ' 超過 ' + PASS_SLOTS[name] + ' 格：' + list.length);
     const s = PASS_SLOTS;
     return { out, bits: s.milestones + 4 + s.echoes + s.hub + 4 + s.flags + s.keys + s.chests + s.rooms, data: PASS_V3_BITS, lengths: PASS_LENGTHS,
-      gear: Object.entries(PASS_MILESTONE_GEAR).map(([g, m]) => CastleMap.MILESTONE.pro[m.split(':')[1]] === g) };
+      gear: Object.entries(PASS_MILESTONE_GEAR).map(([g, m]) => CastleMap.MILESTONE[m.split(':')[0]][m.split(':')[1]] === g) };
   });
   assert.deepEqual(r.out, []);
   assert.equal(r.bits, 85); assert.equal(r.data, 284); assert.deepEqual(r.lengths, [45, 52, 60]);
-  assert.deepEqual(r.gear, [true, true, true]);
+  assert.deepEqual(r.gear, [true, true, true, true, true, true]);
 });
 
 test('v3 往返：60 字、300 組隨機與塞滿的進度都一樣，再編一次同一組', { timeout: 120000 }, async t => {
@@ -125,7 +125,7 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
     return {
       same: loose.map(x => JSON.stringify(decodePass(x).c) === want), missed,
       short: fails(f.slice(1)), long: fails(f + '0'), junk: fails('U'.repeat(60)), cut: fails(f.slice(0, 52)),
-      rest: fails(tamperExt(code, 6, 4, 15)), zone: fails(tamperExt(code, zoneAt, 4, 9)),
+      rest: fails(tamperExt(code, 6, 4, 15)), zone: fails(tamperExt(code, zoneAt, 4, PASS_ZONES.length + 1)),
       /* 每張表：表尾之後那一格亮起來＝新版多出來的東西 */
       tails: [[0, PASS_MILESTONES, 'milestones'], [10, PASS_ECHOES, 'echoes'], [16, PASS_HUB, 'hub'], [29, PASS_FLAGS, 'flags'], [57, PASS_KEYS, 'keys'], [61, PASS_CHESTS, 'chests'], [69, PASS_CITY_ROOMS, 'rooms']]
         .filter(([, list, slot]) => list.length < PASS_SLOTS[slot]).map(([at, list, slot]) => [slot, fails(tamperExt(code, at + list.length, 1, 1))]),
@@ -220,7 +220,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal');
   const code = await page.textContent('#passCode');
-  assert.equal(code.replace(/-/g, '').length, 84); /* v89 加了回信室，前 60% 跨三未亮區 → v4 自動 84 字 */
+  assert.equal(code.replace(/-/g, '').length, 108); /* v90 加了第 1 章，前 60% 的房間跨五個未亮區 → v4 自動 108 字 */
   for (const [name, viewport] of [['landscape', { width: 844, height: 390 }], ['small', { width: 667, height: 375 }]]) {
     await page.setViewportSize(viewport);
     const fit = await page.evaluate(() => {
@@ -282,7 +282,7 @@ test('v4 兩區、三區各解一半：機關、房間、寶箱、鑰匙、捷�
     const three = Object.fromEntries(PASS_ZONES.slice(0, 3).map(z => [z.id, half(z)])); const z3 = PASS_ZONES[2].id; three[z3].solved.push('trunk'); three[z3].short.push('trunk');
     out.three = trip(stateOf(three, []));
     out.four = trip(stateOf(Object.fromEntries(PASS_ZONES.slice(0, 4).map(z => [z.id, half(z)])), []));
-    out.five = trip(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])), []));
+    out.five = trip(stateOf(Object.fromEntries(PASS_ZONES.slice(0, 5).map(z => [z.id, half(z)])), []));
     return out;
   });
   good(r.two, 72, '兩區'); good(r.short, 72, '捷徑'); good(r.three, 84, '三區'); good(r.four, 96, '四區'); good(r.five, 108, '五區');
@@ -294,9 +294,9 @@ test('v4 全區通關但寶箱各缺一個；通關又拿齊、或只有一區�
   const r = await page.evaluate(() => {
     fakeZones(3);
     const done = (z, drop) => blankZone({ solved: [...z.flags], keys: [...z.keys], chests: z.chests.slice(drop), seen: [...z.main], short: [...Object.values(z.short), ...Object.values(z.flagShort || {})] });
-    const lit = PASS_ZONES.map(z => z.id); /* v89 加了回信室：每一區都點亮，每一區各缺一個寶箱 */
-    const out = { missing: trip(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, done(z, 1)])), lit)) };
-    out.full = flat(encodePass(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, done(z, 0)])), lit)).code).length;
+    const five = PASS_ZONES.slice(0, 5), lit = five.map(z => z.id); /* v89 加了回信室：每一區都點亮，每一區各缺一個寶箱 */
+    const out = { missing: trip(stateOf(Object.fromEntries(five.map(z => [z.id, done(z, 1)])), lit)) };
+    out.full = flat(encodePass(stateOf(Object.fromEntries(five.map(z => [z.id, done(z, 0)])), lit)).code).length;
     out.one = flat(encodePass(stateOf({ 'pro-02': half(PASS_ZONES[1]) })).code).length;
     /* 走過都沒走過的區不寫 */
     out.idle = flat(encodePass(stateOf({ 'pro-01': half(PASS_ZONES[0]), 'pro-02': blankZone({ here: 'hall-1' }) })).code).length;
@@ -310,7 +310,7 @@ test('v4 抄錯一字、多字少字、區塊重複／順序不對／不認得�
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(() => {
     fakeZones(3);
-    const s = stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)]))), { code } = encodePass(s), f = flat(code);
+    const s = stateOf(Object.fromEntries(PASS_ZONES.slice(0, 5).map(z => [z.id, half(z)]))), { code } = encodePass(s), f = flat(code);
     const bits = [...f].map(ch => passBits(PASS_ALPHABET.indexOf(ch), 5)).join('').slice(0, -16);
     const forge = b => passText(b + passBits(passCrc(b), 16));
     const head = bits.slice(0, PASS_V3_BITS), x = bits.slice(PASS_V3_BITS, PASS_V3_BITS + 60), y = bits.slice(PASS_V3_BITS + 60);
@@ -406,13 +406,15 @@ test('日後版本多了新區、主幹新房：舊快取讀到要請玩家更�
 });
 
 test('v4 最長情況（204 字、表上限 228 字）：667×375 看得清楚不溢出、QR 掃得到、輸入框讀得回來', { timeout: 240000 }, async t => {
-  for (const [total, len] of [[13, 204], [15, 228]]) {
+  for (const [total, len, gear] of [[13, 204], [14, 228, ['o13']]]) { /* 區號 15 保留給裝備段：最多 14 區，加裝備段一樣是 228 字 */
     const page = await open(t, { viewport: { width: 667, height: 375 }, touch: true }); await page.evaluate(V4);
-    const code = await page.evaluate(total => {
+    const code = await page.evaluate(([total, gear]) => {
       fakeZones(total);
-      const { code } = encodePass(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)]))));
+      const state = stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])));
+      if (gear) state.classes['112'].loot.own.push(...gear);
+      const { code } = encodePass(state);
       window.encodePass = () => ({ code, report: [] }); openSlots('save'); S.started = true; save(true); showPass(); return code;
-    }, total);
+    }, [total, gear]);
     assert.equal(code.replace(/-/g, '').length, len);
     assert.equal(await page.textContent('#passCode'), code);
     const fit = await page.evaluate(() => {
