@@ -1,5 +1,5 @@
 "use strict";
-/* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（50 字，多 25 位元）。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
+/* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（52 字，多 35 位元）。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
 const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1;
 const PASS_JOBS=["builder","mechanic","appraiser"],PASS_FORMS=["wolf","mist","bat"];
 const PASS_ROOMS=[
@@ -32,10 +32,10 @@ const PASS_WEAPONS=[
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
-/* v2 多帶的地圖進度：已解開的機關（16 格，還空 1 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
+/* v2 多帶的地圖進度：已解開的機關（25 格，還空 4 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
- "belfry1","belfry2","belfry2-fight","belfry3","reply"],PASS_FLAG_SLOTS=16;
-const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky"];
+ "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],PASS_FLAG_SLOTS=25;
+const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
 const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS].map(n=>(n+16)/5); /* [v1, v2] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
@@ -44,7 +44,7 @@ function passCrc(bits){
  for(const b of bits){const feedback=(crc>>>15)^Number(b);crc=(crc<<1)&0xffff;if(feedback)crc^=0x1021}
  return crc
 }
-function passGroup(code){return code.match(/.{5}/g).join("-")}
+function passGroup(code){return code.match(/.{1,5}/g).join("-")}
 function passText(bits){
  return bits.match(/.{5}/g).map(word=>PASS_ALPHABET[parseInt(word,2)]).join("")
 }
@@ -112,7 +112,7 @@ function encodePass(state){
 }
 function decodePass(input){
  const code=String(input).toUpperCase().replace(/[\s-]+/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
- if(!PASS_LENGTHS.includes(code.length)||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字（帶著城門解謎進度的是 50 字），請檢查字元與組數。");
+ if(!PASS_LENGTHS.includes(code.length)||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字（帶著城門解謎進度的是 52 字），請檢查字元與組數。");
  const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join(""),size=bits.length-16;
  let i=0;
  const get=(w=1)=>{const n=parseInt(bits.slice(i,i+w),2);i+=w;return n};

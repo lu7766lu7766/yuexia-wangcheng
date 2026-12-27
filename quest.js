@@ -32,10 +32,10 @@ function questBossHp(lose,roomOrId){
 /* 五關守衛共用的難度：出手間隔、破綻長度、傷害的倍率。只調這三項，預告時間不變——變密、變痛，但一樣看得懂、躲得掉。
    戰敗後守衛仍會逐次變弱（各關 weaken／weakest），不會卡關 */
 const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
-/* v83 城門解謎版分在三支程式（zones／zones-rooms／zones-square）。十二個房間、房裡用到的機關、守衛廳的類別都登記好才算載入完整；
+/* v83 城門解謎版分在三支程式（zones／zones-rooms／zones-square）。十五個房間、房裡用到的機關、守衛廳的類別都登記好才算載入完整；
    首頁的更新提示和進場檢查共用。缺一支就走重新載入，不碰存檔。
    （中途出錯的程式會讓宣告停在「還不能讀」的狀態，連 typeof 都會丟例外，所以整段包 try） */
-const ZONE_ROOM_IDS=["bridge","court","square","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3"];
+const ZONE_ROOM_IDS=["bridge","court","square","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3","engine1","engine2","engine3"];
 function zonesReady(){
   try{return typeof SquareRoom==="function"&&
     ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>typeof ZONE_PARTS[d.type]==="function"))}

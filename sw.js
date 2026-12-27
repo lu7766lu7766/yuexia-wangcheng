@@ -579,6 +579,7 @@ const OFFLINE_ASSETS = [
   "assets/hd83/chest-shut.webp",
   "assets/hd83/chandelier.webp",
   "assets/hd83/bg-square.webp",
+  "assets/hd83/bg-engine.webp",
   "assets/hd83/chandelier-down.webp",
   "assets/hd83/chandelier-chain.webp",
   "assets/hd83/bridge-gear.webp"
