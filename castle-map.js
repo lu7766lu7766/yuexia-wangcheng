@@ -273,7 +273,7 @@ const CastleMap=(()=>{
   }
   function zoomTo(z,cx,cy){
     if(!view.box)return;
-    const next=Math.max(.3,Math.min(3,z)),k=next/view.z;view.auto="";
+    const next=Math.max(.2,Math.min(3,z)),k=next/view.z;view.auto="";
     view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.z=next;apply();
   }
   const zoomBy=f=>view.box&&zoomTo(view.z*f,view.box.w/2,view.box.h/2);
@@ -296,7 +296,7 @@ const CastleMap=(()=>{
     view.box={w:r.width,h:r.height};
     const top=ui.info.offsetHeight+10,bottom=ui.view.querySelector(".cm-ctrl").offsetHeight+10,side=12;
     const w=r.width-side*2,h=Math.max(60,r.height-top-bottom),room=Math.min(w/(e.x2-e.x1),h/(e.y2-e.y1));
-    view.z=Math.max(all?.3:FIT.min,Math.min(FIT.max,room));
+    view.z=Math.max(all?.2:FIT.min,Math.min(FIT.max,room));
     if(room<view.z-.001)centerOn(view.model.cur);
     else{view.x=side+w/2-(e.x1+e.x2)/2*view.z;view.y=top+h/2-(e.y1+e.y2)/2*view.z;apply()}
     view.auto=all?"all":"walked";

@@ -57,10 +57,17 @@
     /* 各區捷徑的回程口：另一頭還沒打開時看得到、過不去 */
     shortcut(room,d){
       const s=room.s,open=()=>!!Castle.world().zones[d.zone]?.short?.includes(d.flag);
+      if(d.to&&open()){d.base=GROUND_Y;d.labelY=GROUND_Y-d.h-14} /* 梯子放下來了：碰得到地面 */
       const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
       if(!open())im.setTint(0xb8bdd8);
-      room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
-      return {r:56,above:d.above||90,mark:()=>open()?"seen":"shut",use:()=>room.say0(open()?"這條捷徑通了。":d.msg)};
+      const name=room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      /* 做好的區被老師關掉時，捷徑也標成鎖住 */
+      const shut=()=>!!Castle.zone(d.zone)?.built&&!Castle.isOpen(d.zone),sync=()=>name.setText(d.label+(shut()?"（未開）":""));
+      sync();
+      /* d.to＝打通以後按上走回那一區（沒寫的只是看得到的回程口） */
+      return {r:56,above:d.above||90,syncGates:sync,mark:()=>open()&&!shut()?"seen":"shut",use:()=>{
+        if(shut())room.say0(Castle.gateStatus(d.zone).reason);
+        else if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
     },
     /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
     candle(room,d){
@@ -152,7 +159,7 @@
         {type:"candle",id:"a",x:390},
         {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
         {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
-          label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
+          label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。",to:"hall-8",toAt:"shelf"},
         {type:"candle",id:"b",x:990},
         {type:"zonedoor",id:"door-pro-02",x:1180,zone:"pro-02",art:"hall"},
         {type:"door",id:"trialDoor",x:1470,to:"trial-field",at:"fromHall",label:"月光試煉場"},
@@ -231,7 +238,8 @@
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
-        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"}
+        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
+        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},

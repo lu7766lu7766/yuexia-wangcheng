@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="85";
+const GAME_VERSION="86";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -174,7 +174,7 @@ function validWorld(w,zoneId){
   const z=Castle.zone(zoneId||"pro-01");
   if(z){
    const zs=Castle.validZoneSave(w,z.id);
-   return {here:zs.here,safe:zs.safe,solved:zs.solved,keys:zs.keys,chests:zs.chests,short:zs.short,seen:zs.seen,log:zs.log};
+   return {here:zs.here,safe:zs.safe,solved:zs.solved,keys:zs.keys,chests:zs.chests,short:zs.short,seen:zs.seen,log:zs.log,...(zs.puzzle&&{puzzle:zs.puzzle})};
   }
  }
  w=isRecord(w)?w:{};
@@ -415,7 +415,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85},"ball-send":{"n":1,"v":85},"ball-roll":{"n":1,"v":85},"ball-drop":{"n":1,"v":85},"desk-bell":{"n":1,"v":85},"reply-in":{"n":1,"v":85},"gate-valve":{"n":1,"v":85},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85}}/*SFX*/;
 const sfxPath=(name,i)=>"assets/sfx"+(SFX_FILES[name].v||58)+"/"+name+"-"+i+".wav"; /* v＝哪一版換過，換音檔一律換資料夾 */
 /* 遊戲事件 → 要播的檔案 [名稱, 音量, 音高]；命中可以疊暴擊與擊破 */
 function sfxCues(kind,opts={}){
@@ -769,6 +769,8 @@ const AudioSfx=(()=>{
  }
  // 法術的聲音一段接一段：法球離杖就收掉蓄力聲，炸開就收掉飛行聲，不會糊成一團。
  let spellVoice=null;
+ const held=new Map(); /* 要能中途收掉的聲音（例：球滾）：play 帶 hold，stop 收掉 */
+ function stopHeld(kind){const v=held.get(kind);held.delete(kind);if(v&&activeVoices.has(v))killVoice(v,false,.08)}
  function chainSpell(kind,opts,voice){
   const job=opts?.job||S.job,part=job==="appraiser"&&!opts?.form&&(kind==="attack"||kind==="cast"),burst=kind==="hit"&&opts?.src==="magic";
   if(!part&&!burst)return;
@@ -791,6 +793,7 @@ const AudioSfx=(()=>{
   const cues=sfxCues(kind,opts);prepare(opts?.job||S.job,cues.map(c=>c[0]));
   const voice=playBank(ctx,cues,WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
   chainSpell(kind,opts,voice);
+  if(opts?.hold&&voice?.src){stopHeld(kind);held.set(kind,voice)}
   if(!voice&&kind!=="cast")synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
   return true;
  }
@@ -819,7 +822,7 @@ const AudioSfx=(()=>{
   const ctx=ensureBus();return ctx?{ctx,out:masterGain}:null;
  }
  function setLevel(v){sfxLevel=v;if(sfxGain)sfxGain.gain.setTargetAtTime(v,audioCtx.currentTime||0,.02)}
- return{play:(k,o)=>dispatch(k,o,false),bus,setLevel,prepare,setMuted,unlock,suspend,resume,stopAll:()=>stopAllVoices(true),
+ return{play:(k,o)=>dispatch(k,o,false),stop:stopHeld,bus,setLevel,prepare,setMuted,unlock,suspend,resume,stopAll:()=>stopAllVoices(true),
   synthOffline:(ctx,kind,opts)=>synth(ctx,ctx.destination,buildNoise(ctx),kind,opts),
   loaded:name=>(bank.get(name)||[]).filter(Boolean).length,activeCount:()=>activeVoices.size,masterValue:()=>masterGain?masterGain.gain.value:0};
 })();
@@ -850,7 +853,9 @@ let exploreHintTimer=null;
 function showTip(el,txt,fade){
  if(!el)return;
  clearTimeout(exploreHintTimer);el.classList.remove("hint-faded");el.textContent=txt;
- if(fade&&txt)exploreHintTimer=setTimeout(()=>el.classList.add("hint-faded"),EXPLORE_HINT_MS);
+ /* 盤面房的提示照字數停 4.5 秒起跳就收起來，讓出盤面上方 */
+ const ms=document.body?.classList?.contains("in-puzzle")?Math.min(EXPLORE_HINT_MS*1.5,Math.max(4500,(txt||"").length*140)):EXPLORE_HINT_MS;
+ if(fade&&txt)exploreHintTimer=setTimeout(()=>el.classList.add("hint-faded"),ms);
 }
 function setMsg(txt,fade=false){showTip($("tutorialMsg"),txt,fade);
  const old=$("battleMsg");if(old)old.textContent=txt}
@@ -1033,8 +1038,9 @@ function loadWhenIdle(scene){
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
   prefetchedRooms.add(r.id);
-  /* 城門解謎版：下一關是城門時，先抓吊橋那一區的圖（舊城門房間那些圖用不到了） */
-  const art=typeof Zones!=="undefined"&&Zones.active(r.id)?Zones.textures(ZONES.start).map(e=>e[1]):Object.values(questTexMap(r.id));
+  /* 下一關是分區房間（城門、信使大廳）時，先抓走進去那一間的圖（舊單一房間那些圖用不到了） */
+  const zone=castleOn()&&Castle.zone(r.id),door=zone&&zone.rooms[zone.start]?.built?zone.start:typeof Zones!=="undefined"&&Zones.active(r.id)?ZONES.start:null;
+  const art=door?Zones.textures(door).map(e=>e[1]):Object.values(questTexMap(r.id));
   quietFetch([...new Set([...art,...(f?[FOE_DIR+f.file]:[])])]).catch(()=>prefetchedRooms.delete(r.id));
  };
  later()
@@ -3740,7 +3746,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面 */
-    this.padR=zroom&&!zroom.arena&&!isDesktop()?250:0;
+    this.padR=zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0;
     this.floorTiles=[];this.buildFloor(spans);
     this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
@@ -3954,7 +3960,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hallNews();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
-    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?new SquareRoom(this):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
+    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?(zroom.make?zroom.make(this):new SquareRoom(this)):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore"||castleOn()&&this.quest?.zoneId)loadWhenIdle(this);
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
@@ -3964,7 +3970,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         setBooting(false);bootDone();
         if((this.mode==="explore"||castleOn()&&typeof ZoneRoom!=="undefined"&&this.quest instanceof ZoneRoom)&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
-          if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
+          /* 重新整理就續玩時分區程式還沒載到，slots.js 擋不掉分區的關：這裡再擋一次，不然之後走到任何分區房間又被拉回那一關 */
+          if(castleOn()&&Castle.zoneByStage(id)){}else if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
         }
       } /* 第一次有效畫出才算進場成功 */
     });
@@ -8059,14 +8066,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 let roomBannerTimer=null;
 function showRoomBanner(name){
  const el=$("roomBanner");if(!el||!name)return;
- clearTimeout(roomBannerTimer);
+ clearTimeout(roomBannerTimer);document.body.classList.add("banner-on"); /* 盤面房：房名出現時提示框先讓位（style.css） */
  el.textContent=name;el.hidden=false;el.classList.remove("is-faded");
  void el.offsetWidth;
  el.classList.add("is-show");
  roomBannerTimer=setTimeout(()=>{
-  el.classList.remove("is-show");el.classList.add("is-faded");
+  el.classList.remove("is-show");el.classList.add("is-faded");document.body.classList.remove("banner-on");
   roomBannerTimer=setTimeout(()=>{el.hidden=true},450);
- },1750);
+ },document.body.classList.contains("in-zone")?1050:1750); /* 分區房間：連淡出 1.5 秒收完，不蓋盤面 */
 }
 if(BattleScene)Object.assign(BattleScene.prototype,GEAR_SCENE,LEVEL_SCENE); /* 裝備效果與打寶在 gear.js、升級與菁英怪在 level.js */
 

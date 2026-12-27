@@ -149,8 +149,14 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   });
   assert.equal(form[0], false); assert.equal(form[1], '蝙蝠'); assert.match(form[2], /23$/);
   /* 進關與最終 Boss：圖都在 */
-  await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest'); await page.waitForTimeout(900);
-  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), Object.keys(questTexMap('pro-02')).filter(k => !battleScene.textures.exists(k)), battleScene.boss.texture.key]), ['', [], 'foe-imp']);
+  /* v85 信使大廳：大門走進第 1 房，守衛在大廳深處的守衛房；兩邊的圖都要在 */
+  const room = key => page.waitForFunction(k => battleScene?.sys.isActive() && battleScene.quest?.key === k && battleScene.hero?.body.blocked.down, key, { timeout: 40000 });
+  const gone = key => page.evaluate(k => [battleScene.missing.join(), Zones.textures(k).map(e => e[0]).filter(t => !battleScene.textures.exists(t))], key);
+  await page.evaluate(() => startQuest('pro-02')); await room('hall-1'); await page.waitForTimeout(900);
+  assert.deepEqual(await gone('hall-1'), ['', []]);
+  await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-8'); Zones.enter('hall-9', 'back'); }); await room('hall-9'); await page.waitForTimeout(900);
+  assert.deepEqual(await gone('hall-9'), ['', []]);
+  assert.equal(await page.evaluate(() => battleScene.boss.texture.key), 'foe-imp');
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
   assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), BOSS_ART.names.filter(n => !battleScene.textures.exists('boss-' + n + '-v50')),
     ['boss-shield-rune', 'boss-seal-altar', 'boss-seal-gem', 'boss-ledge-stone'].filter(k => !battleScene.textures.exists(k))]), ['', [], []]);

@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "85";
+const CACHE_VERSION = CACHE_PREFIX + "86";
 const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
@@ -9,35 +9,40 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
-  "index.html?v=85",
-  "style.css?v=85",
-  "prologue.js?v=85",
-  "lesson.js?v=85",
-  "gear.js?v=85",
-  "level.js?v=85",
-  "teacher.js?v=85",
-  "slots.js?v=85",
-  "gates.js?v=85",
-  "quest-rooms.js?v=85",
-  "quest-foes.js?v=85",
-  "game.js?v=85",
-  "boss.js?v=85",
-  "quest.js?v=85",
-  "castle.js?v=85",
-  "zones.js?v=85",
-  "zones-rooms.js?v=85",
-  "zones-square.js?v=85",
-  "trunk.js?v=85",
-  "pier.js?v=85",
-  "castle-map.js?v=85",
-  "jobs.js?v=85",
-  "proof.js?v=85",
-  "world.js?v=85",
-  "foes.js?v=85",
-  "music.js?v=85",
-  "pwa.js?v=85",
-  "manifest.webmanifest?v=85",
-  "assets/phaser.min.js?v=85",
+  "index.html?v=86",
+  "style.css?v=86",
+  "prologue.js?v=86",
+  "lesson.js?v=86",
+  "gear.js?v=86",
+  "level.js?v=86",
+  "teacher.js?v=86",
+  "slots.js?v=86",
+  "gates.js?v=86",
+  "quest-rooms.js?v=86",
+  "quest-foes.js?v=86",
+  "game.js?v=86",
+  "boss.js?v=86",
+  "quest.js?v=86",
+  "castle.js?v=86",
+  "zones.js?v=86",
+  "zone-puzzle.js?v=86",
+  "zone-guard.js?v=86",
+  "zones-rooms.js?v=86",
+  "zones-square.js?v=86",
+  "trunk.js?v=86",
+  "pier.js?v=86",
+  "puzzle-pipes.js?v=86",
+  "zone-hall-pipes.js?v=86",
+  "zone-hall.js?v=86",
+  "castle-map.js?v=86",
+  "jobs.js?v=86",
+  "proof.js?v=86",
+  "world.js?v=86",
+  "foes.js?v=86",
+  "music.js?v=86",
+  "pwa.js?v=86",
+  "manifest.webmanifest?v=86",
+  "assets/phaser.min.js?v=86",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -53,10 +58,10 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "qr.js?v=85",
-  "pass.js?v=85",
-  "assets/ui/icon-192.png?v=85",
-  "assets/ui/apple-touch-icon.png?v=85",
+  "qr.js?v=86",
+  "pass.js?v=86",
+  "assets/ui/icon-192.png?v=86",
+  "assets/ui/apple-touch-icon.png?v=86",
   "assets/hd12/candle.webp",
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",
@@ -101,8 +106,8 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  "scene.js?v=85",
-  "intro.js?v=85",
+  "scene.js?v=86",
+  "intro.js?v=86",
   "assets/hd82/sign-stone.webp",
   "assets/hd82/door-gate.webp",
   "assets/hd82/door-hall.webp",
@@ -513,6 +518,16 @@ const OFFLINE_ASSETS = [
   "assets/sfx77/prop-spark-2.wav",
   "assets/sfx77/prop-stamp-1.wav",
   "assets/sfx77/prop-stamp-2.wav",
+  "assets/sfx85/pipe-turn-1.wav",
+  "assets/sfx85/ball-send-1.wav",
+  "assets/sfx85/ball-roll-1.wav",
+  "assets/sfx85/ball-drop-1.wav",
+  "assets/sfx85/desk-bell-1.wav",
+  "assets/sfx85/reply-in-1.wav",
+  "assets/sfx85/gate-valve-1.wav",
+  "assets/sfx85/puzzle-solved-1.wav",
+  "assets/sfx85/chest-open-1.wav",
+  "assets/sfx85/room-reset-1.wav",
   "assets/sfx77/quiz-ok-1.wav",
   "assets/sfx77/quiz-wrong-1.wav",
   "assets/sfx77/revert-1.wav",
@@ -641,7 +656,36 @@ const OFFLINE_ASSETS = [
   "assets/hd84/i-c-scout.webp",
   "assets/hd84/i-o12.webp",
   "assets/hd84/i-a-atlas.webp",
-  "assets/hd84/echo-gate-on.webp"
+  "assets/hd84/echo-gate-on.webp",
+  "assets/hd85/bg-hall-front.webp",
+  "assets/hd85/npc-boatman.webp",
+  "assets/hd85/hatch.webp",
+  "assets/hd85/hatch-open.webp",
+  "assets/hd85/lost-pipe.webp",
+  "assets/hd85/nest.webp",
+  "assets/hd85/peep-window.webp",
+  "assets/hd85/peep-window-lit.webp",
+  "assets/hd85/shelf-up.webp",
+  "assets/hd85/shelf-down.webp",
+  "assets/hd85/slot-empty.webp",
+  "assets/hd85/waterwheel.webp",
+  "assets/hd85/dark-wall.webp",
+  "assets/hd85/bg-hall-pipe.webp",
+  "assets/hd85/bg-hall-main.webp",
+  "assets/hd85/ball-green.webp",
+  "assets/hd85/ball-gold.webp",
+  "assets/hd85/pipe-straight.webp",
+  "assets/hd85/pipe-bend.webp",
+  "assets/hd85/pipe-end.webp",
+  "assets/hd85/wheel.webp",
+  "assets/hd85/handle.webp",
+  "assets/hd85/pointer.webp",
+  "assets/hd85/send-desk.webp",
+  "assets/hd85/counter.webp",
+  "assets/hd85/counter-bell.webp",
+  "assets/hd85/reply-box.webp",
+  "assets/hd85/reply-box-open.webp",
+  "assets/hd85/reset-bell.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -730,13 +774,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=85")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=86")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

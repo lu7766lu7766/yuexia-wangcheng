@@ -1,4 +1,5 @@
-/* v73 pro-02 信使大廳：資料完整、無網頁名詞、兩頁出題（order→pick）、完整流程、三招命中與躲法、投射物清除、四尺寸 */
+/* v85 起 pro-02 是分區房間：出題與對戰在大廳深處的守衛房（機關解謎見 hall-v85）。
+   v73 pro-02 信使大廳：資料完整、無網頁名詞、兩頁出題（order→pick）、完整流程、三招命中與躲法、投射物清除、四尺寸 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -23,18 +24,14 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(j); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  await page.evaluate(() => openRoom('pro-02'));
-  await page.waitForFunction(() => battleScene?.quest?.id === 'pro-02' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => startQuest('pro-02'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'hall-1' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'); save(true); Zones.enter('hall-9', 'back'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'hall-9' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
 }
 const next = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
 const primary = page => page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
-async function lookAll(page) {
-  for (const id of ['hall-desk', 'hall-tube', 'hall-counter', 'hall-box']) {
-    await page.evaluate(id => battleScene.quest.look(id), id);
-    await page.waitForFunction(() => QuestUi.mode === 'say'); await next(page);
-  }
-}
 const checkBox = (page, what, touch) => page.evaluate(([touch]) => {
   const out = [], box = document.querySelector('#questUi');
   for (const e of box.querySelectorAll('button,p,h2,h3,h4,b,li')) {
@@ -74,10 +71,8 @@ test('pro-02 資料完整、招式齊全、預快取列齊、關卡文字不含�
   }
 });
 
-test('pro-02 完整流程：看四樣→兩頁答錯不扣血且只重出該頁→鍵盤過關→擊敗偷信鬼→點亮與結算', { timeout: 90000 }, async t => {
+test('pro-02 完整流程：兩頁答錯不扣血且只重出該頁→鍵盤過關→擊敗偷信鬼→點亮與結算', { timeout: 90000 }, async t => {
   const page = await open(t);
-  await lookAll(page);
-  assert.equal(await page.evaluate(() => questState('pro-02').found.length), 4);
   const hp0 = await page.evaluate(() => battleScene.hp);
   await page.evaluate(() => { battleScene.quest.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
   assert.equal(await page.textContent('.q-page-no'), '1 / 2');
@@ -121,7 +116,6 @@ test('pro-02 完整流程：看四樣→兩頁答錯不扣血且只重出該頁�
 
 test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清乾淨投射物', { timeout: 90000 }, async t => {
   const page = await open(t);
-  await lookAll(page);
   const res = await page.evaluate(() => {
     const s = battleScene, q = s.quest; q.q.pass = true;
     phaserGame.loop.sleep(); s.fxReduced = true; s.fxHitstop = () => {};
@@ -131,7 +125,7 @@ test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清�
     const runMove = (moveName, setup, tick) => {
       q.waves = []; q.fx.clear(); s.invulnUntil = 0; s.hp = s.maxhp; s.dead = false;
       const hurt = s.hurtHero; let hits = 0; s.hurtHero = function (d, x) { hits++; return hurt.call(this, d, x); };
-      q.boss.setPosition(1745, q.floorY); s.hero.setPosition(1480, GROUND_Y); s.syncHeroBody();
+      q.boss.setPosition(q.data.bossX, q.floorY); s.hero.setPosition(q.data.bossX - 265, GROUND_Y); s.syncHeroBody();
       q.act = { name: moveName, stage: 'wind', t: 0, dir: -1, x: s.hero.x };
       setup?.(q, s);
       for (let i = 0; i < 280 && !(q.act?.name === 'rest' && i > 10); i++) {
@@ -158,9 +152,9 @@ test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清�
       else BattleInput.axisX = 0;
     });
     /* 投射物殘留清除：onDown */
-    q.waves.push({ move: 'letters', x: 1600, d: -1, v: 440, high: 44, dmg: 15 });
+    q.waves.push({ move: 'letters', x: 800, d: -1, v: 440, high: 44, dmg: 15 });
     q.phase = 'fight';
-    q.waves.push({ move: 'letters', x: 1600, d: -1, v: 440, high: 44, dmg: 15 });
+    q.waves.push({ move: 'letters', x: 800, d: -1, v: 440, high: 44, dmg: 15 });
     q.onDown(); const downWaves = q.waves.length;
     return { out, downWaves };
   });
@@ -176,8 +170,7 @@ test('pro-02 三招站著不動會中、照躲法不會中；倒下／離場清�
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {
   test(`pro-02 ${w}×${h} 兩頁題目與結算不溢出、觸控按鈕夠大`, { timeout: 90000 }, async t => {
     const page = await open(t, { w, h, touch });
-    await lookAll(page);
-    await page.evaluate(() => { battleScene.quest.page = 0; battleScene.quest.ask(); });
+      await page.evaluate(() => { battleScene.quest.page = 0; battleScene.quest.ask(); });
     await checkBox(page, 'pro-02 page1 order', touch);
     await page.evaluate(() => { battleScene.quest.page = 1; battleScene.quest.ask(); });
     await checkBox(page, 'pro-02 page2 pick', touch);
