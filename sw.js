@@ -24,6 +24,7 @@ const PRECACHE = [
   "boss.js?v=87",
   "quest.js?v=87",
   "castle.js?v=87",
+  "carry.js?v=87",
   "zones.js?v=87",
   "zone-puzzle.js?v=87",
   "zone-guard.js?v=87",
@@ -36,6 +37,7 @@ const PRECACHE = [
   "zone-hall.js?v=87",
   "puzzle-rails.js?v=87",
   "zone-map.js?v=87",
+  "zone-ch1.js?v=87",
   "castle-map.js?v=87",
   "jobs.js?v=87",
   "proof.js?v=87",
@@ -176,6 +178,35 @@ const OFFLINE_ASSETS = [
   "assets/bgm77/search.mp3",
   "assets/bgm77/title.mp3",
   "assets/bgm77/win.mp3",
+  "assets/hd90/chars/hero-carry-appraiser-f.webp",
+  "assets/hd90/chars/hero-carry-appraiser-m.webp",
+  "assets/hd90/chars/hero-carry-builder-f.webp",
+  "assets/hd90/chars/hero-carry-builder-m.webp",
+  "assets/hd90/chars/hero-carry-mechanic-f.webp",
+  "assets/hd90/chars/hero-carry-mechanic-m.webp",
+  "assets/hd90/stack/bg-stack-yard.webp",
+  "assets/hd90/stack/stone-big.webp",
+  "assets/hd90/stack/stone-mid.webp",
+  "assets/hd90/stack/stone-one.webp",
+  "assets/hd90/stack/stone-small.webp",
+  "assets/hd90/stack/stone-three.webp",
+  "assets/hd90/stack/stone-two.webp",
+  "assets/hd90/trunk/bg-ante.webp",
+  "assets/hd90/trunk/bg-boss.webp",
+  "assets/hd90/trunk/bg-fork.webp",
+  "assets/hd90/trunk/bg-rift.webp",
+  "assets/hd90/trunk/blank-tablet.webp",
+  "assets/hd90/trunk/boss-door.webp",
+  "assets/hd90/trunk/echo-door-on.webp",
+  "assets/hd90/trunk/echo-door.webp",
+  "assets/hd90/trunk/lift-chain.webp",
+  "assets/hd90/trunk/lift.webp",
+  "assets/sfx90/stone-pick-1.wav",
+  "assets/sfx90/stone-put-lg-1.wav",
+  "assets/sfx90/stone-put-md-1.wav",
+  "assets/sfx90/stone-put-sm-1.wav",
+  "assets/bgm90/crypt.mp3",
+  "assets/bgm90/nameless.mp3",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -827,7 +858,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

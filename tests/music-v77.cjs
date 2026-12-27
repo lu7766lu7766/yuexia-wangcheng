@@ -34,15 +34,15 @@ const enter = (page, mode = 'explore') => page.evaluate(async mode => {
 /* v84 大地圖沒有長廊：'explore' 指主幹底層大廳（放的還是長廊那首）；'quest' 指進了信使大廳的守衛房 */
 const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && (m === 'explore' ? battleScene.quest?.key === 'trunk-hall' : battleScene.quest?.id === 'pro-02') && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });
 
-test('v77 七首配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
+test('v77 起的配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
   const sw = read('sw.js'); let bytes = 0;
-  assert.deepEqual(Object.keys(TRACKS).sort(), ['battle', 'boss', 'explore', 'lose', 'search', 'title', 'win']);
+  assert.deepEqual(Object.keys(TRACKS).sort(), ['battle', 'boss', 'crypt', 'explore', 'lose', 'nameless', 'search', 'title', 'win']);
   for (const [n, i] of Object.entries(TRACKS)) {
-    const f = `assets/bgm77/${n}.mp3`; bytes += fs.statSync(path.join(ROOT, f)).size;
+    const f = `${i.dir || 'assets/bgm77/'}${n}.mp3`; bytes += fs.statSync(path.join(ROOT, f)).size;
     assert.ok(sw.includes(`"${f}"`), f); assert.ok(i.gain > .05 && i.gain < 1.4, n + i.gain);
     if (['win', 'lose'].includes(n)) assert.ok(i.len > 3 && i.len < 12); else assert.ok(i.loop >= 60 && i.loop <= 110, n + ' 循環 ' + i.loop);
   }
-  assert.ok(bytes < 8e6, '總大小 ' + bytes);
+  assert.ok(bytes < 9e6, '總大小 ' + bytes); /* v90 多了第 1 章兩首 */
 });
 
 test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題時變小聲又變悶，選單打開時退後', { timeout: 120000 }, async t => {

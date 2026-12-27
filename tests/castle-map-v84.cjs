@@ -122,13 +122,13 @@ test('未開放的區蓋著霧寫「尚未開放」，開放後霧散', async t 
   await shutCity(page);
   await openMap(page);
   let m = await mapState(page);
-  assert.deepEqual(m.fog.map(f => f.zone), ['pro-01', 'pro-02', 'pro-03']); /* v85/v87 大廳與地圖室也是已做好的區：老師表上沒開就一樣蓋霧 */
+  assert.deepEqual(m.fog.map(f => f.zone), ['pro-01', 'pro-02', 'pro-03', 'ch1']); /* v85/v87 大廳與地圖室、v90 第 1 章也是已做好的區：老師表上沒開就一樣蓋霧 */
   assert.ok(m.fog[0].text.includes('尚未開放') && m.fog[0].text.includes('城門'));
   assert.equal(m.zones.find(z => z[0] === 'pro-01')[1], '尚未開放');
   await shot(page, 'desktop-fogzone');
   await openCity(page);
   m = await mapState(page);
-  assert.deepEqual(m.fog.map(f => f.zone), ['pro-02', 'pro-03']);
+  assert.deepEqual(m.fog.map(f => f.zone), ['pro-02', 'pro-03', 'ch1']);
   assert.match(m.zones.find(z => z[0] === 'pro-01')[1], /%$/);
 });
 

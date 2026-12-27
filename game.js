@@ -415,7 +415,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02"},"gate-valve":{"n":1,"v":85,"z":"pro-02"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03"}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02"},"gate-valve":{"n":1,"v":85,"z":"pro-02"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02 ch1-stack"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03 ch1 ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant"}}/*SFX*/;
 /* z＝只有這幾區會用的機關音效（空白分隔）：進到那一區才下載，不算進第一次載入 */
 const zoneSounds=zone=>Object.keys(SFX_FILES).filter(k=>SFX_FILES[k].z?.split(" ").includes(zone));
 const sfxPath=(name,i)=>"assets/sfx"+(SFX_FILES[name].v||58)+"/"+name+"-"+i+".wav"; /* v＝哪一版換過，換音檔一律換資料夾 */
@@ -4067,8 +4067,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 正式戰場與探索關卡：沒有長廊的斷橋、柵欄與怪 */
   get openField(){return this.mode==="boss"||this.mode==="quest"}
-  /* 封印戰答題、探索關卡對話與出題時，職技、魔法、變身一律不收 */
-  get handsOff(){return !!(this.bossFight?.locked||this.quest?.locked)}
+  /* 封印戰答題、探索關卡對話與出題時、手上抱著東西時，職技、魔法、變身一律不收 */
+  get handsOff(){return !!(this.bossFight?.locked||this.quest?.locked||this.carrying)}
+  get carrying(){return typeof Carry!=="undefined"&&!!Carry.holding()}
   addCandle(cx){
     const cd=this.add.sprite(cx,GROUND_Y-30,"candle",0).setDepth(8);
     this.hdFit(cd,62);cd.play("candle-flicker");cd.setData("on",true);this.candles.push(cd)}
@@ -4273,7 +4274,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const m=this.heroMark;if(!m)return;
     m.im.setVisible(!!m.kind);if(!m.kind)return;
     const pop=this.fxReduced?1:Phaser.Math.Easing.Back.Out(Phaser.Math.Clamp((time-m.since)/180,.2,1)),bob=this.fxReduced?0:Math.sin(time/230)*3;
-    m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:156)+bob);
+    m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:this.carrying?188:156)+bob);
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
@@ -5750,6 +5751,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v23 攻擊：人形12幀三連段（取消窗接續、判定窗hitSet每擊一次、連段外武器冷卻保留）；
      變身形態攻擊保留武器冷卻，狼撲擊/蝠霧放射，判定窗同樣hitSet。 */
   attack(direction=this.attackDirection()) {
+    if(this.carrying){this.atkBufferUntil=0;this.comboQueued=false;if(!this.quest?.locked)Carry.nag();return}
     if(this.dash?.hold&&!this.ended&&!this.dead){
       this.face=direction;
       this.endHold();
@@ -7675,6 +7677,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   die() {
     if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
+    if(typeof Carry!=="undefined")Carry.cancel(); /* 倒下：手上的東西回到原位 */
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
@@ -7905,7 +7908,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(human){this.jumpStretchUntil=time+70;
           if(onFloor){this.takeoffAt=time;this.takeoffY=this.hero.y}}
         this.fxDust(this.hero.x,this.hero.body.bottom+3,1,.55);
-      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&airJumpUnlocked()&&time>=this.hurtUntil&&!this.landingSoon()){
+      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&!this.carrying&&airJumpUnlocked()&&time>=this.hurtUntil&&!this.landingSoon()){
         this.airJump(time,jump); /* v60 二段跳：空中再按一次，落地才會恢復 */
       }
       if(!jump&&!onFloor&&this.hero.body.velocity.y<-(human?280:220)&&!this.jumpCut){
@@ -7921,6 +7924,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     if(!this.skillUiAt||time-this.skillUiAt>150){this.skillUiAt=time;updateSkillUI()}
     if(this.dash)this.updateDashPose();
+    else if(this.carrying&&Carry.pose(this,floorNow)){} /* 抱著東西：跳躍用站姿，走路四格 */
     else if(!this.cast&&time>=this.atkPoseUntil&&time>this.hurtUntil){
       const walking=Math.abs(this.hero.body.velocity.x)>12;
       if(this.form!=="人")this.playFormAnim();

@@ -11,7 +11,9 @@
     ...Object.fromEntries(["arch-exit","ladder","shutter","crack-wall","crack-wall-broken","stairs-up","stairs-down"].map(n=>["t-"+n,ART+n+".webp"])),
     ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
       "chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
-    "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp"
+    "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
+    /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
+    "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp"
   };
   const plate=(s,x,y,text,color="#fff4d6",size=19)=>s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:size+"px",fontStyle:"bold",color,stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2);
 
@@ -158,6 +160,8 @@
         {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
         {type:"candle",id:"a",x:390},
         {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
+        {type:"c1rift",id:"rift",x:700},
+        {type:"c1lift",id:"to-lift",x:700,op:"to-lift",label:"往地下"},
         {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
           label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。",to:"hall-8",toAt:"shelf"},
         {type:"candle",id:"b",x:990},
@@ -216,7 +220,7 @@
   Castle.registerZone("trunk",{
     name:"中央主幹",prefix:"主幹",chapter:"pro",stageId:"hall",gateKey:"",legacyDefaultOpen:true,built:true,
     start:"trunk-hall",fallback:"trunk-hall",bgm:"explore",
-    restRooms:["rest"],echoes:["echo-trunk"],
+    restRooms:["rest"],echoes:["echo-trunk"],solved:["ch1-crack"],
     textures:TEX,map:MAP,links:LINKS,names:NAMES,
     rooms:{
       "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:"t-bg-hall-low",ledge:"stone",bgm:"explore",width:1700},
@@ -239,12 +243,13 @@
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
         {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",kind:"door",x:700,toX:390,toY:GROUND_Y}, /* v90 裂口升降台 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
         {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1255,y:256,w:120,toX:1470,toY:GROUND_Y},
-        {id:"to-ch1",dir:"right",zone:"ch1",label:"石骨迴廊",needMsg:"石骨迴廊還在整修，之後才會開放。"}
+        {id:"to-ch1",dir:"right",to:"ch1-lift",at:"from-east",label:"石骨迴廊",teleport:true}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},

@@ -21,6 +21,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   if (start) {
     await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); startGame(); }, job);
     await inRoom(page, 'trunk-hall');
+    await page.evaluate(() => Gates.entered.add(S.cls + '/ch1-boss')); /* v90 第 1 章的小主幹：老師開了任一欄才進得去 */
   }
   return page;
 }
