@@ -34,6 +34,9 @@ const PRECACHE = [
   "puzzle-pipes.js?v=84",
   "zone-hall-pipes.js?v=84",
   "zone-hall.js?v=84",
+  "puzzle-belts.js?v=84",
+  "zone-sort-view.js?v=84",
+  "zone-sort.js?v=84",
   "castle-map.js?v=84",
   "jobs.js?v=84",
   "proof.js?v=84",
@@ -687,7 +690,37 @@ const OFFLINE_ASSETS = [
   "assets/hd85/counter-bell.webp",
   "assets/hd85/reply-box.webp",
   "assets/hd85/reply-box-open.webp",
-  "assets/hd85/reset-bell.webp"
+  "assets/hd85/reset-bell.webp",
+  "assets/hd87/belt-arrow.webp",
+  "assets/hd87/belt-broken.webp",
+  "assets/hd87/belt-dead.webp",
+  "assets/hd87/belt-spare.webp",
+  "assets/hd87/belt.webp",
+  "assets/hd87/bg-sort-belt.webp",
+  "assets/hd87/bg-sort-front.webp",
+  "assets/hd87/bg-sort-main.webp",
+  "assets/hd87/desk-address.webp",
+  "assets/hd87/flap.webp",
+  "assets/hd87/handle-go.webp",
+  "assets/hd87/handle.webp",
+  "assets/hd87/inbox.webp",
+  "assets/hd87/letter-torn-1.webp",
+  "assets/hd87/letter-torn-2.webp",
+  "assets/hd87/letter-torn-3.webp",
+  "assets/hd87/letter.webp",
+  "assets/hd87/outlet.webp",
+  "assets/hd87/patch-1.webp",
+  "assets/hd87/patch-2.webp",
+  "assets/hd87/patch-3.webp",
+  "assets/hd87/roller.webp",
+  "assets/hd87/seal-blue.webp",
+  "assets/hd87/seal-green.webp",
+  "assets/hd87/seal-yellow.webp",
+  "assets/sfx87/belt-run-1.wav",
+  "assets/sfx87/flap-1.wav",
+  "assets/sfx87/patch-in-1.wav",
+  "assets/sfx87/repair-1.wav",
+  "assets/sfx87/stamp-1.wav"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -782,7 +815,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

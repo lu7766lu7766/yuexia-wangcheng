@@ -3,9 +3,9 @@
    盤面規則在 puzzle-pipes.js，盤面畫面在 zone-hall-pipes.js；框架在 zone-puzzle.js（解謎房）與 zone-guard.js（守衛房）。
    房：1 收發前廳 → 2 直管間 → 3 鈴室 → 4 借道 → 5 暗管 ↓ 6 夾層郵道（伏擊）← 7 水車升降台 ← 8 總收發間 ← 9 守衛房；10 密室在 6 的右邊（變霧）。 */
 
-/* 右邊或左邊的石門：這一間解開（或整區放行）才升上去 */
+/* 右邊或左邊的石門：這一間解開（或整區放行）才升上去；別區用 d.tex 換自己的門圖 */
 function hallDoorPart(room,d){
-  const s=room.s,im=s.textures.exists("h-door")?s.add.image(d.x,GROUND_Y+6,"h-door").setOrigin(.5,1).setDisplaySize(104,GROUND_Y+12)
+  const s=room.s,tex=d.tex||"h-door",im=s.textures.exists(tex)?s.add.image(d.x,GROUND_Y+6,tex).setOrigin(.5,1).setDisplaySize(104,GROUND_Y+12)
     :s.add.rectangle(d.x,GROUND_Y+6,88,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);

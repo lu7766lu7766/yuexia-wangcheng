@@ -115,13 +115,13 @@ const PuzzleBelts = (() => {
   }
 
   const rooms = {
-    2: board("兩色帶", "learn", 1000, ["blue", "green"], {
-      feed: point(177, 153, "feed", { name: "出信口", release: 177, next: "A" }),
-      A: fork(477, 153, "collect", "blue", 1),
-      blue: { ...station(712, 234, "改址台", "blue", 712), next: "blueDown" },
-      blueDown: point(712, 312, "bend", { next: "backWest" }),
-      backWest: point(177, 312, "bend", { next: "feed" }),
-      collect: station(880, 153, "收件口", "green"),
+    2: board("兩色帶", "learn", 1170, ["blue", "green"], {
+      feed: point(290, 153, "feed", { name: "出信口", release: 290, next: "A" }),
+      A: fork(545, 153, "collect", "blue", 1),
+      blue: { ...station(745, 234, "改址台", "blue", 745), next: "blueDown" },
+      blueDown: point(745, 312, "bend", { next: "backWest" }),
+      backWest: point(290, 312, "bend", { next: "feed" }),
+      collect: station(920, 153, "收件口", "green"),
     }),
     3: board("斷帶間", "learn", 1000, ["green"], {
       feed: point(149, 164, "feed", { name: "出信口", release: 149, next: "gap" }),
@@ -139,25 +139,26 @@ const PuzzleBelts = (() => {
       pieces: ["round", "square", "triangle"], missing: "square", parts: { x: 1460, stair: 1350 },
       autoFeed: true, threeWay: true, trayReturn: true,
     }),
-    7: board("共用帶", "mixed", 1660, ["blue", "green", "yellow", "red"], {
-      feed: point(132, 152, "feed", { name: "出信口", release: 132, next: "A" }),
-      A: fork(281, 152, "bend", "mouth", 1),
-      mouth: point(430, 152, "mouth", { name: "帶口", release: 430, next: "bend", track: { incoming: "blue" } }),
-      blue: station(685, 152, "改址台", "blue", 685),
-      bend: point(430, 221, "bend", { next: "B" }),
-      B: fork(797, 221, "C", "notch"),
-      notch: point(912, 246, "notch", { next: "yellow" }),
-      yellow: { ...station(1031, 275, "寫信桌", "yellow", 1031), next: "yellowDown" },
-      C: fork(1146, 199, "exitTop", "red"),
-      red: { ...station(1271, 253, "待修架", "red", 1271), next: "redDown" },
-      yellowDown: point(1031, 337, "bend", { next: "redDown" }),
-      redDown: point(1271, 337, "bend", { next: "exitLow" }),
+    /* 要按上的站位都在 [250, 房寬-250]：手機左下搖桿、右下技能鈕壓不到 */
+    7: board("共用帶", "mixed", 1700, ["blue", "green", "yellow", "red"], {
+      feed: point(262, 152, "feed", { name: "出信口", release: 262, next: "A" }),
+      A: fork(374, 152, "bend", "mouth", 1),
+      mouth: point(486, 152, "mouth", { name: "帶口", release: 486, next: "bend", track: { incoming: "blue" } }),
+      blue: station(710, 152, "改址台", "blue", 710),
+      bend: point(486, 221, "bend", { next: "B" }),
+      B: fork(822, 221, "C", "notch"),
+      notch: point(934, 246, "notch", { next: "yellow" }),
+      yellow: { ...station(1046, 275, "寫信桌", "yellow", 1046), next: "yellowDown" },
+      C: fork(1158, 199, "exitTop", "red"),
+      red: { ...station(1270, 253, "待修架", "red", 1270), next: "redDown" },
+      yellowDown: point(1046, 337, "bend", { next: "redDown" }),
+      redDown: point(1270, 337, "bend", { next: "exitLow" }),
       exitLow: point(1450, 337, "bend", { next: "collect" }),
       exitTop: point(1450, 199, "bend", { next: "collect" }),
-      collect: station(1577, 242, "收件口", "green"),
+      collect: station(1565, 242, "收件口", "green"),
     }, {
-      shared: { west: "mouth", east: "blue", x: 551, approach: ["A", "feed"] },
-      pieces: ["square", "round", "triangle"], missing: "round", parts: { x: 1545, stair: 1370 },
+      shared: { west: "mouth", east: "blue", x: 598, approach: ["A", "feed"] },
+      pieces: ["square", "round", "triangle"], missing: "round", parts: { x: 1440, stair: 1350 },
     }),
     8: sortingBoard("總分揀台", "mixed", ["blue", "yellow", "red", "green"], {
       pieces: ["triangle", "square", "round"], missing: "triangle", parts: { x: 1460, stair: 1350 },
