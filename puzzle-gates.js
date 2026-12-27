@@ -70,7 +70,7 @@
        踩著長高的月紋石上高台，越過石牆到右側凹室關門，石頭縮回露出出口 */
     2: Object.freeze({
       id: 2, name: "一開一關", tier: "learn",
-      width: 1080, height: 540, groundY: GROUND_Y,
+      width: 1170, height: 540, groundY: GROUND_Y,
       summary: "開月門讓月紋石長高，踩上高台越牆，從右側關掉露出出口。",
       destinationCount: 2, operableCount: 2,
       requiredDoors: Object.freeze(["moon"]),
@@ -83,17 +83,17 @@
       initialPlats: Object.freeze({}),
       startZone: "left", exitZone: "exit",
       platforms: Object.freeze([
-        { id: "gL", x1: 40, x2: 560, y: 470, floor: 0, kind: "ground" },
-        { id: "wall", x1: 470, x2: 650, y: 290, floor: 2, kind: "wall" },
-        { id: "gR", x1: 650, x2: 1040, y: 470, floor: 0, kind: "ground" }
+        { id: "gL", x1: 40, x2: 580, y: 470, floor: 0, kind: "ground" },
+        { id: "wall", x1: 500, x2: 680, y: 290, floor: 2, kind: "wall" },
+        { id: "gR", x1: 680, x2: 1130, y: 470, floor: 0, kind: "ground" }
       ]),
       zones: Object.freeze({
-        left:   { id: "left",   x: 200, y: 470, floor: 0, label: "開門側", isStart: true },
-        step1:  { id: "step1",  x: 325, y: 380, floor: 1, label: "月石一" },
-        step2:  { id: "step2",  x: 420, y: 290, floor: 2, label: "月石二" },
-        ledge:  { id: "ledge",  x: 560, y: 290, floor: 2, label: "石牆頂" },
-        alcove: { id: "alcove", x: 750, y: 470, floor: 0, label: "關門凹室" },
-        exit:   { id: "exit",   x: 970, y: 470, floor: 0, label: "出口", isExit: true }
+        left:   { id: "left",   x: 260, y: 470, floor: 0, label: "開門側", isStart: true },
+        step1:  { id: "step1",  x: 360, y: 380, floor: 1, label: "月石一" },
+        step2:  { id: "step2",  x: 450, y: 290, floor: 2, label: "月石二" },
+        ledge:  { id: "ledge",  x: 590, y: 290, floor: 2, label: "石牆頂" },
+        alcove: { id: "alcove", x: 780, y: 470, floor: 0, label: "關門凹室" },
+        exit:   { id: "exit",   x: 1020, y: 470, floor: 0, label: "出口", isExit: true }
       }),
       edges: Object.freeze([
         { from: "left",   to: "step1",  kind: "jump", requiresOpen: ["moon"], bidir: true },
@@ -105,11 +105,11 @@
       doors: Object.freeze({
         moon: {
           id: "moon", kind: "moon", label: "月門", emblem: "月", color: "#93c5fd",
-          frameX: 200, frameY: 200,
+          frameX: 260, frameY: 200,
           stones: [
-            { id: "m1", x: 325, w: 66, closedY: 470, closedBottom: 470, openY: 380, openBottom: 470, role: "step" },
-            { id: "m2", x: 420, w: 66, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "step" },
-            { id: "m3", x: 865, w: 58, closedY: 470, closedBottom: 470, openY: 270, openBottom: 470, role: "blocker", blocksWhenOpen: true }
+            { id: "m1", x: 360, w: 66, closedY: 470, closedBottom: 470, openY: 380, openBottom: 470, role: "step" },
+            { id: "m2", x: 450, w: 66, closedY: 470, closedBottom: 470, openY: 290, openBottom: 470, role: "step" },
+            { id: "m3", x: 895, w: 58, closedY: 470, closedBottom: 470, openY: 270, openBottom: 470, role: "blocker", blocksWhenOpen: true }
           ],
           beamGroup: "both"
         }
@@ -119,8 +119,8 @@
       gates: Object.freeze({}),
       movingPlatforms: Object.freeze({}),
       handles: Object.freeze([
-        { id: "h_open_moon",  action: "open:moon",  kind: "open",  target: "moon", zone: "left",   x: 200, y: 430, floor: 0, anchorX: 200, anchorY: 200, label: "開月門" },
-        { id: "h_close_moon", action: "close:moon", kind: "close", target: "moon", zone: "alcove", x: 750, y: 430, floor: 0, anchorX: 750, anchorY: 200, label: "關月門" }
+        { id: "h_open_moon",  action: "open:moon",  kind: "open",  target: "moon", zone: "left",   x: 260, y: 430, floor: 0, anchorX: 260, anchorY: 200, label: "開月門" },
+        { id: "h_close_moon", action: "close:moon", kind: "close", target: "moon", zone: "alcove", x: 780, y: 430, floor: 0, anchorX: 780, anchorY: 200, label: "關月門" }
       ])
     }),
 

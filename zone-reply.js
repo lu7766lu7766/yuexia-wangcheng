@@ -53,14 +53,14 @@ const ReplyChaseUI=(()=>{
     const style=document.createElement("style");
     style.id="replyChaseStyle";
     style.textContent=`
-      #replyChaseBtn{position:fixed;left:12px;top:86px;z-index:26;display:inline-flex;align-items:center;gap:6px;
+      #replyChaseBtn{position:fixed;left:12px;top:112px;z-index:26;display:inline-flex;align-items:center;gap:6px;
         padding:6px 12px;border-radius:999px;border:1.5px solid #c4a0f8;background:rgba(16,14,34,.92);
         color:#efe3ff;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #replyChaseBtn[hidden]{display:none}
       #replyChaseBtn.is-on{border-color:#ff8ea8;background:rgba(52,18,44,.94);color:#ffd6e0}
       #replyChaseBtn .rc-dot{width:9px;height:9px;border-radius:50%;background:#6b7280}
       #replyChaseBtn.is-on .rc-dot{background:#ff6b8b;box-shadow:0 0 8px #ff6b8b}
-      @media(max-height:420px){#replyChaseBtn{top:74px;left:10px;padding:5px 10px;font-size:12px}}
+      @media(max-height:420px){#replyChaseBtn{top:96px;left:10px;padding:5px 10px;font-size:12px}}
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
@@ -81,36 +81,45 @@ const ReplyChaseUI=(()=>{
   return {show,update,hide};
 })();
 
-/* ===== 缺口層次斷崖（覆蓋 stonePit 預設白亮條，畫岩壁與谷霧） ===== */
+/* ===== 缺口層次斷崖（預留手繪 chasm-* 貼圖接口，depth 6.05 蓋過 stonePit 的白亮條） ===== */
 function replyChasm(s,from,to){
   const gap=to-from,H=82,key="r-cv-chasm-"+gap;
-  if(!s.textures.exists(key)){
-    const tex=s.textures.createCanvas(key,gap,H),ctx=tex.getContext();
-    const bg=ctx.createLinearGradient(0,0,0,H);
-    bg.addColorStop(0,"#1a2038");bg.addColorStop(.4,"#0e1326");bg.addColorStop(1,"#050712");
-    ctx.fillStyle=bg;ctx.fillRect(0,0,gap,H);
-    for(const [edgeX,dir] of [[0,1],[gap,-1]]){
-      const steps=[[26,18],[18,22],[22,20],[14,22]];let y=0;
-      for(let i=0;i<steps.length;i++){
-        const [w,h]=steps[i],x=dir>0?edgeX:edgeX-w;
-        ctx.fillStyle=i%2?"#222940":"#2f3856";ctx.fillRect(x,y,w,h);
-        ctx.fillStyle="rgba(6,8,18,.55)";ctx.fillRect(dir>0?x+w-4:x,y,4,h);
-        y+=h;
+  if(s.textures.exists("r-chasm-abyss")){
+    s.add.tileSprite(from,GROUND_Y,gap,H,"r-chasm-abyss").setOrigin(0,0).setDepth(6.02);
+  }else{
+    if(!s.textures.exists(key)){
+      const tex=s.textures.createCanvas(key,gap,H),ctx=tex.getContext();
+      const bg=ctx.createLinearGradient(0,0,0,H);
+      bg.addColorStop(0,"#1a2038");bg.addColorStop(.4,"#0e1326");bg.addColorStop(1,"#050712");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,gap,H);
+      for(const [edgeX,dir] of [[0,1],[gap,-1]]){
+        const steps=[[26,18],[18,22],[22,20],[14,22]];let y=0;
+        for(let i=0;i<steps.length;i++){
+          const [w,h]=steps[i],x=dir>0?edgeX:edgeX-w;
+          ctx.fillStyle=i%2?"#222940":"#2f3856";ctx.fillRect(x,y,w,h);
+          ctx.fillStyle="rgba(6,8,18,.55)";ctx.fillRect(dir>0?x+w-4:x,y,4,h);
+          y+=h;
+        }
       }
+      const fog=ctx.createRadialGradient(gap/2,H-8,10,gap/2,H-8,gap*.55);
+      fog.addColorStop(0,"rgba(104,132,204,.30)");fog.addColorStop(1,"rgba(8,12,26,0)");
+      ctx.fillStyle=fog;ctx.fillRect(0,0,gap,H);
+      tex.refresh();
     }
-    const fog=ctx.createRadialGradient(gap/2,H-8,10,gap/2,H-8,gap*.55);
-    fog.addColorStop(0,"rgba(104,132,204,.28)");fog.addColorStop(1,"rgba(8,12,26,0)");
-    ctx.fillStyle=fog;ctx.fillRect(0,0,gap,H);
-    tex.refresh();
+    s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(6.02);
   }
-  s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(2.45);
+  /* 蓋掉 stoneImage(depth=6) 的 78px 白色亮條（depth 6.05），預留 chasm-wall 貼圖 */
   const cap=(x,w)=>{
-    const g=s.add.graphics({x,y:GROUND_Y-8}).setDepth(2.46);
+    if(s.textures.exists("r-chasm-wall")){
+      s.add.image(x+w/2,GROUND_Y-8,"r-chasm-wall").setOrigin(.5,0).setDisplaySize(w,22).setDepth(6.05);
+      return;
+    }
+    const g=s.add.graphics({x,y:GROUND_Y-8}).setDepth(6.05);
     g.fillStyle(0x2a334e,1).fillRect(0,0,w,18);
-    g.fillStyle(0x3f4c70,1).fillRect(0,0,w,3);
-    g.fillStyle(0x14182b,1).fillRect(0,14,w,4);
+    g.fillStyle(0x46547a,1).fillRect(0,0,w,3);
+    g.fillStyle(0x121628,1).fillRect(0,14,w,4);
   };
-  cap(from-76,78);cap(to-2,78);
+  cap(from-80,84);cap(to-4,84);
 }
 
 /* ===== 缺圖占位：星門框（哥德金拱框＋星徽） ===== */
@@ -152,18 +161,15 @@ function replyGateView(room,initState,cfg){
   for(const p of def.platforms){
     if(p.kind==="wall"){
       const h=GROUND_Y-p.y,w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
-      /* 石牆本體：沿用 stone-moon-mid 砌石貼圖（偏暗區隔可升月石）＋金邊頂蓋 */
+      /* 石牆本體：沿用 stone-moon-mid 砌石貼圖（偏暗區隔可升月石）＋立體可踩石板頂蓋 */
       if(s.textures.exists("r-stone-moon-mid")){
-        s.add.tileSprite(cx,p.y+12,w,h-6,"r-stone-moon-mid").setOrigin(.5,0).setTileScale(w/220).setTint(0x7480a2).setDepth(3.6);
+        s.add.tileSprite(cx,p.y+18,w,h-18,"r-stone-moon-mid").setOrigin(.5,0).setTileScale(w/220).setTint(0x606c8e).setDepth(3.6);
       }else{
         s.add.rectangle(cx,p.y+h/2,w,h,0x283049).setDepth(3.6);
       }
-      const wg=s.add.graphics().setDepth(3.7);
-      wg.lineStyle(2,0x52618a,.95).strokeRect(p.x1+1,p.y+1,w-2,h+2);
-      /* 牆頂可踩石板 */
-      wg.fillStyle(0x46547a,1).fillRect(p.x1-4,p.y,w+8,16);
-      wg.fillStyle(0xd8bd72,.9).fillRect(p.x1-4,p.y,w+8,3);
-      wg.fillStyle(0x14182a,1).fillRect(p.x1-4,p.y+14,w+8,3);
+      if(!s.roomLedge({ledge:"stone"},{x1:p.x1-4,x2:p.x2+4,top:p.y}))stoneSlab(s,p.x1-4,p.y,w+8,20);
+      const wg=s.add.graphics().setDepth(3.65);
+      wg.lineStyle(2,0x22293f,.9).lineBetween(p.x1,p.y+20,p.x1,GROUND_Y+4).lineBetween(p.x2,p.y+20,p.x2,GROUND_Y+4);
       const z=s.add.zone(cx,p.y+10,w+4,20);s.physics.add.existing(z,true);
       (s.platformColliders||(s.platformColliders=[])).push(
         s.physics.add.collider(s.hero,z,null,()=>s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=p.y+16)
@@ -228,21 +234,14 @@ function replyGateView(room,initState,cfg){
     const frame=frameKey==="r-frame-star"
       ?drawStarFrame(s,h.x,baseY,116,184,3.1)
       :img(frameKey,h.x,baseY,116,184,3.1).setOrigin(.5,1);
-    /* 關門框多一條斜紋徽記（放在拱頂上方角標，不遮住下方把手字） */
-    let slash=null;
-    if(isClose){
-      slash=s.add.graphics({x:h.x+32,y:baseY-178}).setDepth(4.4);
-      slash.fillStyle(0x2a141c,.95).fillRoundedRect(-10,-9,20,18,4);
-      slash.lineStyle(1.5,0xff7b88,.9).strokeRoundedRect(-10,-9,20,18,4);
-      slash.lineStyle(2.5,0xff7b88,1).lineBetween(-5,5,5,-5);
-    }
-    const badge=s.add.text(h.x,baseY-194,isClose?`關・${door.emblem}`:door.emblem,{
-      fontFamily:FLOAT_FONT,fontSize:"12px",fontStyle:"bold",color:isClose?"#ffb4bc":"#e8f0ff",
-      stroke:"#080b18",strokeThickness:4,backgroundColor:"rgba(10,13,28,.85)",padding:{x:6,y:2}
+    /* 門上方只留一塊乾淨門牌：「開 月門」／「關 月門」；石頭不寫字，斜紋畫在關門把手上 */
+    const badge=s.add.text(h.x,baseY-192,`${isClose?"關":"開"} ${door.label}`,{
+      fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:isClose?"#ffb4bc":"#e8f0ff",
+      stroke:"#080b18",strokeThickness:4,backgroundColor:"rgba(10,13,28,.86)",padding:{x:7,y:2}
     }).setOrigin(.5,1).setDepth(4.5);
     const ring=s.add.graphics({x:h.x,y:baseY-46}).setDepth(6.9).setVisible(false);
     ring.lineStyle(4,0xffe066,.95).strokeCircle(0,0,46);
-    frameObjs[h.action]={glow,frame,slash,badge,ring,doorId:h.target,isClose,baseX:h.x,baseY};
+    frameObjs[h.action]={glow,frame,badge,ring,doorId:h.target,isClose,baseX:h.x,baseY};
   }
   function syncFrames(st){
     for(const o of Object.values(frameObjs)){
@@ -267,15 +266,18 @@ function replyGateView(room,initState,cfg){
     const door=def.doors[st.door],hex=REPLY_DOOR_HEX[st.door]||0x93c5fd;
     const isStar=door.kind==="star";
     const capKey=isStar?"r-stone-star":door.kind==="new"||door.kind==="crescent"?"r-stone-new":door.kind==="full"?"r-stone-full":"r-stone-moon-top";
-    /* 暗槽軌道：收起時依然看得出來哪裡會長石頭 */
+    /* 暗色細虛線預告框（無填色，避免像色塊，清楚示意石頭將長到的高度） */
     const maxTop=Math.min(st.topY,door.stones.find(x=>x.id===sid).openY,door.stones.find(x=>x.id===sid).closedY);
     const maxBot=Math.max(st.bottomY,door.stones.find(x=>x.id===sid).openBottom,door.stones.find(x=>x.id===sid).closedBottom);
     const groove=s.add.graphics().setDepth(2.6);
-    groove.fillStyle(hex,.06).fillRect(st.x-st.w/2+2,maxTop,st.w-4,Math.max(8,maxBot-maxTop));
-    groove.lineStyle(1.5,hex,.24);
-    for(let yy=maxTop;yy<maxBot;yy+=18){
-      groove.lineBetween(st.x-st.w/2+2,yy,st.x-st.w/2+2,Math.min(maxBot,yy+9));
-      groove.lineBetween(st.x+st.w/2-2,yy,st.x+st.w/2-2,Math.min(maxBot,yy+9));
+    groove.lineStyle(1.2,hex,.22);
+    for(let yy=maxTop;yy<maxBot;yy+=14){
+      const ye=Math.min(maxBot,yy+6);
+      groove.lineBetween(st.x-st.w/2+2,yy,st.x-st.w/2+2,ye);
+      groove.lineBetween(st.x+st.w/2-2,yy,st.x+st.w/2-2,ye);
+    }
+    for(let xx=st.x-st.w/2+2;xx<st.x+st.w/2-2;xx+=12){
+      groove.lineBetween(xx,maxTop,Math.min(st.x+st.w/2-2,xx+6),maxTop);
     }
     /* 地緣嵌槽（即使收起也看得出來有顆石頭埋在底下） */
     const rim=s.add.graphics().setDepth(3.3);
@@ -284,9 +286,6 @@ function replyGateView(room,initState,cfg){
 
     const mid=isStar?null:s.add.tileSprite(st.x,st.bottomY,st.w,1,"r-stone-moon-mid").setOrigin(.5,0).setDepth(3.8).setVisible(false);
     const cap=img(capKey,st.x,st.topY,st.w,44,4.0).setOrigin(.5,0).setVisible(false);
-    const emblemTag=s.add.text(st.x,st.topY+8,door.emblem,{
-      fontFamily:FLOAT_FONT,fontSize:"10px",fontStyle:"bold",color:"#fff7d6",stroke:"#0a0d1d",strokeThickness:3
-    }).setOrigin(.5,0).setDepth(4.2).setVisible(false);
 
     /* 實時物理站台（每格隨 curTop 更新） */
     const z=s.add.zone(st.x,st.topY+10,st.w,20);s.physics.add.existing(z,true);
@@ -294,7 +293,7 @@ function replyGateView(room,initState,cfg){
       id:sid,door:st.door,x:st.x,w:st.w,role:st.role,isStar,
       curTop:st.topY,curBottom:st.bottomY,targetTop:st.topY,targetBottom:st.bottomY,
       blocks:st.blocks,speed:0,pausedByHead:false,bumpCd:0,
-      cap,mid,emblemTag,zone:z,groove,rim
+      cap,mid,zone:z,groove,rim
     };
     (s.platformColliders||(s.platformColliders=[])).push(
       s.physics.add.collider(s.hero,z,null,()=>obj.curBottom-obj.curTop>10&&s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=obj.curTop+18)
@@ -305,7 +304,7 @@ function replyGateView(room,initState,cfg){
     const h=Math.max(0,o.curBottom-o.curTop);
     const capSrcH=o.isStar?Math.min(Math.max(h,0),54):42;
     if(h<=6){
-      o.cap.setVisible(false);if(o.mid)o.mid.setVisible(false);o.emblemTag.setVisible(false);
+      o.cap.setVisible(false);if(o.mid)o.mid.setVisible(false);
       o.zone.setPosition(o.x,GROUND_Y+40);o.zone.body.updateFromGameObject();
       return;
     }
@@ -317,7 +316,6 @@ function replyGateView(room,initState,cfg){
         o.mid.setVisible(true).setPosition(o.x,o.curTop+ch).setSize(o.w,mh).setTileScale(o.w/180);
       }else o.mid.setVisible(false);
     }
-    o.emblemTag.setVisible(h>=26).setPosition(o.x,o.curTop+4);
     o.zone.setPosition(o.x,o.curTop+10);o.zone.body.updateFromGameObject();
   }
   for(const o of Object.values(stoneObjs))paintStone(o);
@@ -472,7 +470,14 @@ function replyGateView(room,initState,cfg){
       const im=isPlat
         ?s.add.image(x,base,"r-open-lever").setOrigin(.5,1).setDisplaySize(60,78).setTint(0xd8b4fe).setDepth(6.3)
         :img(leverKey,x,base,62,80,6.3).setOrigin(.5,1);
-      room.plate(x,base-82,h?.label||id);
+      if(isClose){
+        /* 關門機關本身的斜紋標示（直接畫在把手上，無額外重複字牌） */
+        const sl=s.add.graphics({x,y:base-44}).setDepth(6.45);
+        sl.lineStyle(5,0x140b10,.9).lineBetween(-14,16,14,-16);
+        sl.lineStyle(2.5,0xff7585,1).lineBetween(-14,16,14,-16);
+      }else if(!h||h.kind!=="open"){
+        room.plate(x,base-82,h?.label||id);
+      }
       leverObjs[id]=im;
       return {
         glowAt:[x,base-52],
@@ -703,7 +708,7 @@ function replyGuardData(){
 if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=="undefined"&&typeof zoneControlPart==="function"&&typeof guardData==="function"){
   Castle.registerPart("reply-door",replyDoorPart);
   Object.assign(ZONES.rooms,{
-    "reply-2":replyGateRoom(2,"r-bg-gate",1042,{
+    "reply-2":replyGateRoom(2,"r-bg-gate",1136,{
       goal:"目標：開月門踩石越牆，再關月門露出出口",
       intro:"開月門讓月紋石長高，踩過石牆後從右邊關門，出口石頭才會縮回。",
       doneText:"石頭縮回了！右邊的門開了。",
