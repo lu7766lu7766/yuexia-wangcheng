@@ -55,8 +55,9 @@ function journalLocation(id){
 }
 function journalLocationText(state){
  const at=state?.resumeAt;if(!at||at.cls!==state.cls)return "";
- const room=ROOMS.find(r=>r.id===at.id);
- if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":"信使長廊");
+ const room=ROOMS.find(r=>r.id===at.id),castle=typeof castleOn==="function"&&castleOn();
+ if(castle&&at.id!=="boss"&&at.id!=="rest"){const txt=Castle.locationText(state);if(txt)return txt} /* 主幹、雲渡口不是上課的房間 */
+ if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":castle?"主幹":"信使長廊");
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
  if(typeof Castle!=="undefined"){const txt=Castle.locationText(state);if(txt)return txt}
  if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 相容備援：答對待戰的回廣場 */
@@ -75,6 +76,7 @@ function enterFromJournal(force){
   if(t.fallback){S.castle.zone=t.zone;S.castle.room=t.room;S.castle.entry=t.entry;pendingJournalRoom=null;enterExplore(true);return}
  }
  pendingJournalRoom=id==="rest"||ROOM_IDS.has(id)&&roomUnlock(id).open?id:null;
+ if(typeof castleOn==="function"&&castleOn()&&(id==="rest"||Castle.zoneByStage(id)))pendingJournalRoom=null; /* 大地圖的房間由 Castle.home 直接進 */
  enterExplore(force||!!pendingJournalRoom)
 }
 function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}

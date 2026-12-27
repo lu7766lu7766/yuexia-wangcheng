@@ -37,7 +37,9 @@ async function open(t, { job = 'builder', castleOn = false } = {}) {
       }
     };
   }, [job, castleOn]);
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  /* v84 丙：大地圖開著時沒有舊長廊，開場一定落在主幹底層大廳；關著仍是長廊 */
+  await page.waitForFunction(on => (on ? battleScene?.quest?.key === 'trunk-hall' : battleScene?.mode === 'explore')
+    && battleScene.hero?.body?.blocked.down && !enteringExplore, castleOn, { timeout: 30000 });
   return page;
 }
 
@@ -363,6 +365,8 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
     for (const r of Object.keys(Castle.zone('pro-01').rooms)) if (!proSeen.includes(r)) proSeen.push(r);
     const tSeen = Castle.zoneSave('trunk').seen;
     for (const r of Object.keys(Castle.zone('trunk').rooms)) if (!tSeen.includes(r)) tSeen.push(r);
+    const pierSeen = Castle.zoneSave('cloud-pier').seen; /* v84 丙：序章多了雲渡口 */
+    for (const r of Object.keys(Castle.zone('cloud-pier').rooms)) if (!pierSeen.includes(r)) pierSeen.push(r);
     const prog = Castle.evalProgress('pro');
     battleScene.quest.drink();
     return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };

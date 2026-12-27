@@ -1,83 +1,248 @@
 "use strict";
-/* v84 中央主幹（獨立分區檔，示範新區自行註冊房間、配樂、小地圖與開口）。
-   C 節範圍：x ∈ [-1, 2], y ∈ [-1, 2]。正式內容由丙接手補完，這裡先放四間空房、歇腳間與月光試煉場佔位，
-   證明可以從城門（守衛廳）跨區走到主幹，再走回城門。 */
+/* v84 中央主幹：底層大廳、東翼樓梯、西翼豎井、上層迴廊，加上歇腳間與月光試煉場。
+   舊信使長廊的東西都搬到這裡：各區的門（含點亮後的樣子）、尾端寶箱、點亮後的城堡變化、主線字幕與變身示範區。
+   C 節範圍：x ∈ [-1, 2], y ∈ [-1, 2]。雲渡口在 pier.js。 */
 (function registerTrunk(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
-  const TRUNK_BG="t-bg-hall";
-  const TRUNK_TEX={[TRUNK_BG]:"assets/hd12/corridor-mid.webp"};
-  const TRUNK_MAP={
-    "trunk-west":[0,1],"trunk-hall":[1,1],"trunk-east":[2,1],"trunk-upper":[1.5,0],"rest":[1,2],"trial-field":[2,2]
+  const ART="assets/hd84/",OLD="assets/hd82/";
+  const TEX={
+    "t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
+    "t-bg-hall-up":ART+"bg-hall-up.webp","t-bg-trial":ART+"bg-trial.webp",
+    ...Object.fromEntries(["arch-exit","ladder","shutter","crack-wall","crack-wall-broken","stairs-up","stairs-down"].map(n=>["t-"+n,ART+n+".webp"])),
+    ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
+      "chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
+    "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp"
   };
-  const TRUNK_LINKS=[
-    ["trunk-west","trunk-hall"],["trunk-hall","trunk-east"],["trunk-east","trunk-upper"],
-    ["trunk-upper","trunk-west"],["trunk-hall","rest"],["trunk-hall","trial-field"]
-  ];
-  const TRUNK_NAMES={
-    "trunk-hall":"底層大廳","trunk-east":"東翼樓梯","trunk-upper":"上層迴廊",
-    "trunk-west":"西翼豎井","rest":"歇腳間","trial-field":"月光試煉場"
-  };
+  const plate=(s,x,y,text,color="#fff4d6",size=19)=>s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:size+"px",fontStyle:"bold",color,stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2);
+
+  Object.assign(ZONE_PARTS,{
+    /* 看得到的出口與擺設（樓梯、拱門、鐵柵…）；走法由房間開口決定 */
+    prop(room,d){
+      const s=room.s,im=zoneImg(s,d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.4,d.w);
+      if(d.flip)im.setFlipX(true);
+      if(!d.noShadow)softShadow(s,d.x,d.base+5,im.displayWidth*.9,14,.45);
+      if(d.label)room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      return {};
+    },
+    /* 舊式探索關卡與 Boss 的大門：老師沒開就上鎖，點亮後門換樣子 */
+    zonedoor(room,d){
+      const s=room.s,boss=d.zone==="boss",B=d.base,name=boss?"迷途信使":ROOMS.find(r=>r.id===d.zone).name;
+      softShadow(s,d.x,B+5,150,16,.6);
+      const im=s.add.image(d.x,B+8,zoneStandIn(s,126,236)).setOrigin(.5,1).setDepth(3.4);
+      const lock=s.add.image(d.x,B+8,hallLockTexture(s)).setOrigin(.5,1).setScale(.5).setDepth(3.5);
+      const title=room.plate(d.x,B-272,name),sub=plate(s,d.x,B-248,"","#c6cff0",16);
+      let sig="";
+      const sync=()=>{
+        const u=roomUnlock(d.zone),lit=boss?hasSeal():u.open&&S.lit.includes(d.zone),next=!boss&&nextRoom()?.id===d.zone;
+        const key=[u.open,lit,next,u.reason].join("|");if(key===sig)return;sig=key;
+        const art=boss?(u.open?"t-door-lit":"t-door-boss"):"t-door-"+d.art+(lit?"-on":"");
+        if(s.textures.exists(art))im.setTexture(art);
+        im.setDisplaySize(Math.round(236*im.width/im.height),236);
+        if(!u.open)im.setTint(0x5c5a74);else if(boss)im.setTint(0xd8b0ff);else im.clearTint();
+        lock.setVisible(!u.open);
+        title.setColor(!u.open?"#9aa0bd":lit||next?"#f6d98a":"#fff4d6");
+        sub.setText(!u.open?"還沒開放":boss?(lit?"✓ 封印完成":"全班封印戰"):lit?"✓ 已點亮":next?"★ 推薦下一站":"");
+      };
+      sync();
+      return {r:84,update:sync,
+        mark:()=>!roomUnlock(d.zone).open?"shut":(boss?hasSeal():S.lit.includes(d.zone))?"seen":"new",
+        use:()=>{
+          const u=roomUnlock(d.zone);
+          if(!u.open){lockedMsg(d.zone);room.say0("🔒 "+u.reason);return}
+          const cw=Castle.world();cw.zone=room.zoneId;cw.room=room.key;cw.entry=d.id; /* 打完回到這扇門前 */
+          playSfx("door");
+          if(boss)showBoss();else openRoom(d.zone);
+        }};
+    },
+    /* 各區捷徑的回程口：另一頭還沒打開時看得到、過不去 */
+    shortcut(room,d){
+      const s=room.s,open=()=>!!Castle.world().zones[d.zone]?.short?.includes(d.flag);
+      const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
+      if(!open())im.setTint(0xb8bdd8);
+      room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      return {r:56,above:d.above||90,mark:()=>open()?"seen":"shut",use:()=>room.say0(open()?"這條捷徑通了。":d.msg)};
+    },
+    /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
+    candle(room,d){
+      const s=room.s,id="c:"+d.id;
+      if(typeof Castle!=="undefined"&&!Castle.canSpawnMob(room.key,id))return {};
+      s.addCandle(d.x);const c=s.candles.at(-1);let gone=false;
+      return {update:()=>{if(!gone&&(!c.active||!c.getData("on"))){gone=true;Castle.markMobKilled(room.key,id)}}};
+    },
+    /* 舊長廊尾端寶箱（點亮三間，鐵柵升起） */
+    hallchest(room,d){
+      const s=room.s;s.hallChest=null;s.buildHallChest(d.x,d.sign);
+      return {r:90,
+        mark:()=>S.hallChest?"seen":hallChestOpenable()?"new":"shut",
+        use:()=>{if(S.hallChest){room.say0("寶箱已經空了。");return}s.openHallChest()}};
+    },
+    /* 點亮各區後，主幹多一樣變化（只加不減） */
+    litdeco(room,d){
+      const s=room.s,calm=s.fxReduced,has=k=>s.textures.exists(k),add=Phaser.BlendModes.ADD;
+      let made=false;
+      const hang=(x,y,key,h,depth)=>{const im=s.add.image(x,y,key).setOrigin(.5,0).setDepth(depth);im.setScale(h/im.height);return im};
+      const build=()=>{
+        if(made||!S.lit.includes(d.zone))return;made=true;
+        if(d.kind==="bells"&&has("t-deco-bell"))d.xs.forEach((x,i)=>{
+          const b=hang(x,-4,"t-deco-bell",104-(i%2)*18,1.6).setAngle(calm?0:-7);
+          if(!calm)s.tweens.add({targets:b,angle:7,duration:1500+(i%3)*190,delay:i*230,yoyo:true,repeat:-1,ease:"Sine.InOut"});
+        });
+        else if(d.kind==="tubes"&&has("t-deco-tube"))d.xs.forEach(x=>{
+          s.add.image(x,110,"dress-glow").setBlendMode(add).setTint(0xffc97a).setAlpha(.28).setDisplaySize(130,130).setDepth(1.55);
+          hang(x,-6,"t-deco-tube",124,1.7);
+        });
+        else if(d.kind==="gears"&&has("t-deco-gear"))for(const [dx,y,size,dir] of [[0,120,104,1],[80,162,68,-1],[-66,170,52,-1]]){
+          const im=s.add.image(d.x+dx,y,"t-deco-gear").setDisplaySize(size,size).setTint(0xb9aa96).setDepth(1.4);
+          if(!calm)s.tweens.add({targets:im,angle:360*dir,duration:size*150,repeat:-1});
+        }
+        else if(d.kind==="letters"&&has("t-deco-letter"))for(let i=0;i<10;i++){
+          const x=160+i*158,y=78+(i*67)%110,im=s.add.image(x,y,"t-deco-letter").setDepth(6.3).setAlpha(.85).setAngle((i*37)%30-15);
+          im.setScale((28+(i*13)%14)/im.height);
+          if(!calm)s.tweens.add({targets:im,y:y-16-(i%3)*6,angle:-im.angle,duration:2400+(i%4)*430,yoyo:true,repeat:-1,ease:"Sine.InOut"});
+        }
+        else if(d.kind==="line"&&has("t-deco-floor-line"))for(let x=d.from,i=0;x<d.to;x+=230,i++){
+          const w=Math.min(235,d.to-x),im=s.add.image(x,GROUND_Y+17,"t-deco-floor-line").setOrigin(0,.5).setScale(.5).setCrop(0,0,w*2,35).setDepth(3.4).setAlpha(calm?.9:0);
+          if(!calm)s.tweens.add({targets:im,alpha:.8,delay:i*260,duration:420});
+        }
+      };
+      build();
+      return {update:build};
+    },
+    /* 回到房間入口（試煉場深處的鈴，免得沒魔力時回不去） */
+    homebell(room,d){
+      const s=room.s;softShadow(s,d.x,d.base+4,80,14,.6);zoneImg(s,"t-reset-bell",d.x,d.base+5,82,6.4);
+      room.plate(d.x,d.base-104,"回入口");
+      return {r:56,mark:()=>"seen",use:()=>{playCue("prop-bell",1.2);room.place(d.to);s.fxPillar(d.to,.9)}};
+    },
+    /* 月光試煉場（舊長廊的變身示範）：斷橋的風、鐵柵 */
+    trial(room,d){
+      const s=room.s;
+      room.walls.push({x:d.wind,half:5,solid:false,on:()=>s.form==="人",msg:()=>"橋下的風太大，跳不過去。用狼衝，或變蝠飛過去。"});
+      const fence=s.textures.exists("t-fence-iron");
+      if(fence)for(let i=-1;i<=1;i++){const im=s.add.image(d.fence+i*17,GROUND_Y+6,"t-fence-iron").setOrigin(.5,1).setDepth(6.6);im.setScale(262/im.height)}
+      else zoneImg(s,"t-shutter",d.fence,GROUND_Y+6,262,6.6,70);
+      softShadow(s,d.fence,GROUND_Y+4,90,16,.7);
+      room.walls.push({x:d.fence,half:22,solid:true,on:()=>s.form!=="霧"&&s.hero.body.bottom>GROUND_Y-252,
+        msg:()=>"鐵柵擋住了：用霧穿過去，或用蝠從上面飛過。"});
+      return {};
+    },
+    /* 月光碎片：沿用舊示範區的識別碼，拿過的不再生 */
+    shard(room,d){
+      const s=room.s,taken=(S.shardsCollected||[]).includes(d.id);
+      const glow=s.add.ellipse(d.x,d.y,64,64,0xf3d27a,.22).setDepth(7);
+      const t=s.add.text(d.x,d.y,"☾",{fontSize:"44px",color:"#f3d27a",stroke:"#7a5a08",strokeThickness:3}).setOrigin(.5).setDepth(8);
+      const lab=s.add.text(d.x,d.y+38,"月光碎片",{fontSize:"15px",color:"#fff4d6",stroke:"#000",strokeThickness:3}).setOrigin(.5).setDepth(8);
+      if(taken){glow.setVisible(false);t.setVisible(false);lab.setVisible(false)}
+      else s.tweens.add({targets:[t,glow],y:"-=8",duration:900,yoyo:true,repeat:-1,ease:"Sine.InOut"});
+      (s.shardPickups||=[]).push({id:d.id,x:d.x,y:d.y,taken,glow,t,lab});
+      return {};
+    }
+  });
+
+  const MAP={"trunk-west":[0,1],"trunk-hall":[1,1],"trunk-east":[2,1],"trunk-upper":[1.5,0],"rest":[1,2],"trial-field":[2,2]};
+  const LINKS=[["trunk-west","trunk-hall"],["trunk-hall","trunk-east"],["trunk-east","trunk-upper"],["trunk-upper","trunk-west"],["trunk-hall","rest"],["trunk-hall","trial-field"]];
+  const NAMES={"trunk-hall":"底層大廳","trunk-east":"東翼樓梯","trunk-upper":"上層迴廊","trunk-west":"西翼豎井","rest":"歇腳間","trial-field":"月光試煉場"};
+  const room=(key,o)=>({name:NAMES[key],node:key,width:1700,ledge:"stone",bgTop:true,gaps:[],platforms:[],bgm:"explore",hints:[],things:[],...o});
 
   Object.assign(ZONES.rooms,{
-    "trunk-hall":{name:"底層大廳",node:"trunk-hall",width:1170,bg:TRUNK_BG,ledge:"stone",gaps:[],platforms:[],bgm:"explore",
-      goal:"目標：沿主幹探索各區",intro:"這裡是雲城中央主幹。左右與上方各有通道。",hints:[],
+    "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
+      goal:"目標：選一條路出發",intro:"主幹的底層大廳。左右通往兩翼，門後是各區。",
       things:[
-        {type:"door",id:"restDoor",x:585,to:"rest",label:"歇腳間"},
-        {type:"door",id:"trialDoor",x:780,to:"trial-field",at:"fromHall",label:"月光試煉場"}]},
-    "trunk-east":{name:"東翼樓梯",node:"trunk-east",width:1170,bg:TRUNK_BG,ledge:"stone",gaps:[],platforms:[{x1:520,x2:760,top:340}],bgm:"explore",
-      goal:"目標：往東或往上探索",intro:"東翼樓梯往上通到上層迴廊，往左回到大廳。",hints:[],
-      things:[]},
-    "trunk-upper":{name:"上層迴廊",node:"trunk-upper",width:1170,bg:TRUNK_BG,ledge:"stone",gaps:[],platforms:[],bgm:"explore",
-      goal:"目標：沿迴廊俯瞰主幹",intro:"上層迴廊連通西翼豎井與東翼樓梯。",hints:[],
-      things:[]},
-    "trunk-west":{name:"西翼豎井",node:"trunk-west",width:1170,bg:TRUNK_BG,ledge:"stone",gaps:[],platforms:[{x1:420,x2:640,top:340}],bgm:"explore",
-      goal:"目標：往左可回城門守衛廳",intro:"西翼豎井。往左回到城門，往右進底層大廳，往上可到迴廊。",hints:[],
-      things:[]},
-    "trial-field":{name:"月光試煉場",node:"trial-field",width:1170,bg:TRUNK_BG,ledge:"stone",gaps:[],platforms:[],bgm:"explore",
-      goal:"目標：試煉場佔位（由丙補完）",intro:"月光試煉場，沿用原碎片識別碼。",hints:[],
-      things:[{type:"door",id:"fromHall",x:120,to:"trunk-hall",at:"trialDoor",label:"回底層大廳"}]}
+        {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
+        {type:"candle",id:"a",x:390},
+        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
+        {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
+          label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
+        {type:"candle",id:"b",x:990},
+        {type:"zonedoor",id:"door-pro-02",x:1180,zone:"pro-02",art:"hall"},
+        {type:"door",id:"trialDoor",x:1470,to:"trial-field",at:"fromHall",label:"月光試煉場"},
+        {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
+        {type:"candle",id:"c",x:1630}]}),
+    "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
+      platforms:[{x1:760,x2:960,top:360},{x1:1050,x2:1420,top:256}],
+      mobs:[[640,"skeleton"],[1180,"imp"]],
+      goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
+      things:[
+        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
+        {type:"candle",id:"a",x:500},
+        {type:"prop",id:"stairs-up",x:1320,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:88},
+        {type:"zonedoor",id:"door-pro-03",x:1500,zone:"pro-03",art:"map"},
+        {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1500}]}),
+    "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
+      mobs:[[640,"grimoire"],[1370,"skeleton"]],
+      goal:"目標：看看高處的兩扇門",intro:"上層迴廊。左邊往西翼，右邊樓梯下到東翼。",
+      things:[
+        {type:"hallchest",id:"hall-chest",x:250,sign:390},
+        {type:"candle",id:"a",x:540},
+        {type:"shortcut",id:"reply-ladder",x:640,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-05",flag:"trunk",
+          label:"回信室捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
+        {type:"zonedoor",id:"door-pro-05",x:890,zone:"pro-05",art:"reply"},
+        {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
+        {type:"candle",id:"b",x:1380},
+        {type:"prop",id:"stairs-down",x:1570,tex:"t-stairs-down",h:150,w:110,label:"東翼樓梯",depth:3.2},
+        {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
+    "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
+      platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
+      mobs:[[760,"gargoyle"]],
+      goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
+      things:[
+        {type:"shortcut",id:"sort-wall",x:190,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
+          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。"},
+        {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
+        {type:"candle",id:"a",x:560},
+        {type:"candle",id:"b",x:1040},
+        {type:"litdeco",id:"deco-bells",zone:"pro-01",kind:"bells",xs:[120,320,560]},
+        {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
+    "trial-field":room("trial-field",{bg:"t-bg-trial",
+      gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
+      goal:"目標：用月光能力拿三片碎片",intro:"月光試煉場。狼能衝過斷橋、霧能穿鐵柵、蝠能飛上高台。沒有能力也能從門回去。",
+      things:[
+        {type:"door",id:"fromHall",x:150,to:"trunk-hall",at:"trialDoor",label:"回大廳"},
+        {type:"trial",id:"trial",wind:520,fence:960},
+        {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
+        {type:"shard",id:"demo-fence",x:1110,y:GROUND_Y-48},
+        {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304},
+        {type:"homebell",id:"home",x:1630,to:150}],
+      signs:[[520,250,"斷橋・狼衝或蝠飛"],[960,168,"鐵柵・霧穿"],[1270,300,"高台・蝠飛"]]})
   });
 
   Castle.registerZone("trunk",{
     name:"中央主幹",prefix:"主幹",chapter:"pro",stageId:"hall",gateKey:"",legacyDefaultOpen:true,built:true,
     start:"trunk-hall",fallback:"trunk-hall",bgm:"explore",
     restRooms:["rest","trunk-rest"],echoes:["echo-trunk"],
-    textures:TRUNK_TEX,
-    map:TRUNK_MAP,links:TRUNK_LINKS,names:TRUNK_NAMES,
+    textures:TEX,map:MAP,links:LINKS,names:NAMES,
     rooms:{
-      "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:TRUNK_BG,ledge:"stone",bgm:"explore",width:1170},
-      "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:TRUNK_BG,ledge:"stone",bgm:"explore",width:1170},
-      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:TRUNK_BG,ledge:"stone",bgm:"explore",width:1170,restId:"trunk-rest",echoId:"echo-trunk"},
-      "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:TRUNK_BG,ledge:"stone",bgm:"explore",width:1170},
+      "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:"t-bg-hall-low",ledge:"stone",bgm:"explore",width:1700},
+      "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700},
+      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:1700,restId:"trunk-rest",echoId:"echo-trunk"},
+      "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170},
       "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"},
-      "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:TRUNK_BG,ledge:"stone",bgm:"explore",width:1170}
+      "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:"t-bg-trial",ledge:"stone",bgm:"explore",width:1700}
     },
     openings:{
       "trunk-west":[
-        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",toX:1080,toY:GROUND_Y},
-        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west"},
-        {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",x:530,y:340,w:110,toX:120,toY:GROUND_Y}
+        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,toX:1080,toY:GROUND_Y},
+        {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
+        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y}
       ],
       "trunk-hall":[
-        {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall"},
+        {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
-        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"}
+        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
+        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"}
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
-        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:640,y:340,w:110}
+        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1320,y:256,w:120,toX:1470,toY:GROUND_Y},
+        {id:"to-ch1",dir:"right",zone:"ch1",label:"石骨迴廊",needMsg:"石骨迴廊還在整修，之後才會開放。"}
       ],
       "trunk-upper":[
-        {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",kind:"shaft",x:120,y:GROUND_Y,w:110},
-        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1020,y:GROUND_Y,w:110}
+        {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
+        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1200,toY:256}
       ],
-      "rest":[
-        {id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}
-      ],
-      "trial-field":[
-        {id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}
-      ]
+      "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
+      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}]
     }
   });
 })();

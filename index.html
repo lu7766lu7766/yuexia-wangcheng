@@ -221,7 +221,7 @@ if ("serviceWorker" in navigator) {
   <p id="menuMeta" class="menu-meta"></p>
   <div class="menu-boss" id="menuBossRow" hidden>
    <button type="button" id="menuBossResume" class="primary" onclick="closeMenu()">繼續戰鬥</button>
-   <button type="button" id="menuBossLeave" onclick="closeMenu(false);quitBossArena()">離場回長廊</button>
+   <button type="button" id="menuBossLeave" onclick="closeMenu(false);quitBossArena()">離場返回</button>
    <button type="button" id="menuBossBoard" class="teacher-only" onclick="closeMenu(false);returnBossToBoard()">返回黑板</button>
   </div>
   <button type="button" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
@@ -276,10 +276,10 @@ if ("serviceWorker" in navigator) {
 <div id="bossMissingPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="bossMissingTitle">
  <div class="help-card menu-card">
   <h2 id="bossMissingTitle"><span class="dia" aria-hidden="true"></span> 封印戰場尚未就緒</h2>
-  <p id="bossMissingMsg">Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到信使長廊。</p>
+  <p id="bossMissingMsg">Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先返回。</p>
   <div class="menu-grid">
    <button type="button" class="primary" onclick="location.reload()">重新載入</button>
-   <button type="button" onclick="closeBossMissing()">回長廊</button>
+   <button type="button" onclick="closeBossMissing()">返回</button>
   </div>
  </div>
 </div>
@@ -512,6 +512,7 @@ if ("serviceWorker" in navigator) {
 <script src="zones-rooms.js?v=82"></script>
 <script src="zones-square.js?v=82"></script>
 <script src="trunk.js?v=82"></script>
+<script src="pier.js?v=82"></script>
 <script src="proof.js?v=82"></script>
 <script src="jobs.js?v=82"></script>
 <script src="world.js?v=82"></script>

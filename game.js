@@ -1061,6 +1061,10 @@ function startGame(){
 }
 function continueGame(){if(hasLive())enterFromJournal(false);else loadAuto()}
 let enteringExplore=false,enterAgain=false,pendingJournalRoom=null;
+/* v84 大地圖開著時沒有「信使長廊」：進場、讀檔、打完回來都是主幹的房間，字樣跟著換 */
+function castleOn(){return typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"}
+function hallName(){return castleOn()?"主幹":"長廊"}
+const PIER_PRACTICE_X=1340,PIER_BOARD_X=[600,1150]; /* 雲渡口上陪練骷髏、上課石碑站的位置 */
 async function enterExplore(force){
  if(enteringExplore){enterAgain=enterAgain||!!force;return} /* 剛進場又換了一份進度：等這次進完再重開，不可以吞掉 */
  enteringExplore=true;
@@ -1190,8 +1194,13 @@ function upgradeRelic(key){
  playCue("level-up");
  setMsg(RELICS[key].name+" 升級 Lv"+(lv+1)+"："+RELICS[key].tiers[lv].desc+"（消耗 "+UPGRADE_COST+" 碎片，剩 "+S.moonShards+"）");
 }
-function teleportDemo(){teleportHero(DEMO.bridgeCheckpoint,"示範區 · 向右依序使用狼、霧、蝠，缺少的遺物可由老師補發。")}
-function teleportGate(){teleportHero(300,"回到城門口。")}
+function teleportDemo(){if(castleOn())teleportRoom("trial-field","月光試煉場 · 狼過斷橋、霧穿鐵柵、蝠上高台；缺少的遺物可由老師補發。");else teleportHero(DEMO.bridgeCheckpoint,"示範區 · 向右依序使用狼、霧、蝠，缺少的遺物可由老師補發。")}
+function teleportGate(){if(castleOn())teleportRoom("bridge","回到城門口。");else teleportHero(300,"回到城門口。")}
+function teleportRoom(key,msg){
+ const w=Castle.world();w.zone=Castle.zoneOf(key);w.room=key;w.entry="";save();
+ if(battleScene&&battleActive){closeTools();Zones.enter(key,"",{entryMessage:msg})}
+ setMsg(msg);
+}
 function teleportHero(x,msg){
  S.posX=x;save();
  if(battleScene&&battleScene.hero&&battleActive){
@@ -1281,7 +1290,7 @@ function showBoss(){if(!roomUnlock("boss").open){lockedMsg("boss");return}
  /* 共識 1／23：學生端不開黑板、不掛 completeBossStage；直接進戰場，缺資源則顯示重載／回長廊。 */
  if(!Teacher.is()){
   const host=$("bossInteractiveHost");if(host)host.textContent="";
-  if(S.boss<=0){setMsg("封印已完成！可回長廊探索或查看地圖。");return}
+  if(S.boss<=0){setMsg("封印已完成！可回"+hallName()+"探索或查看地圖。");return}
   startBossBattle();return}
  journalLocation("boss");save(true);leaveBossArena();
  $("courseMsg").textContent=roomExitNotice();
@@ -1324,8 +1333,8 @@ function openRoomPanel(id,failed=false){
  roomReturnFocus=document.activeElement;
  $("roomTitle").innerHTML='<span class="dia" aria-hidden="true"></span> '+htmlText(name);
  $("roomQuest").textContent=failed?"重新載入":lit?"再次挑戰守衛":"進入探索關卡";$("roomLesson").textContent=lit?"複習"+name+"教材":"開啟"+name+"教材";
- $("roomLesson").classList.toggle("hidden",failed);$("roomBack").textContent=failed?"回長廊":"返回";
- $("roomNote").textContent=failed?"這一關沒有載入完整。請重新載入，或先回長廊。":lit?"打贏守衛可能拿到傳說專屬裝備或碎片。":"學生點"+name+"會直接進探索關卡；上課講解用教材。";
+ $("roomLesson").classList.toggle("hidden",failed);$("roomBack").textContent=failed?"回"+hallName():"返回";
+ $("roomNote").textContent=failed?"這一關沒有載入完整。請重新載入，或先回"+hallName()+"。":lit?"打贏守衛可能拿到傳說專屬裝備或碎片。":"學生點"+name+"會直接進探索關卡；上課講解用教材。";
  p.classList.remove("hidden");if(battleScene)pauseExplore();$("roomQuest").focus({preventScroll:true})}
 function roomGo(){
  if($("roomPanel").dataset.failed){location.reload();return}
@@ -2153,7 +2162,7 @@ function startExplore(force){
   AudioSfx.prepare(S.job,["ui-click","door",...sfxCues("attack",{job:S.job}).map(c=>c[0])]);
   const j=JOBS[S.job]; setBg("battle");
   setMsg(j.name+" Lv "+heroLv()+"　HP "+heroMaxHp(gearMods())+" 攻擊 "+Math.round(j.atk*levelMul(heroLv()))+" 暴擊 "+Math.round(j.crit*100)+
-    "%。沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。載入素材中…");
+    "%。"+(castleOn()?"頭上出現「！」就"+useHint()+"。":"沿長廊往右探索，在門口看到「！」就"+useHint()+"，進房間闖關。")+"載入素材中…");
   if(typeof Phaser==="undefined"){
     setMsg("Phaser 載入失敗。可用上方「地圖」按鈕進房間上課，不扣分。");
     showTip($("tutorialMsg"),""); return;
@@ -2202,7 +2211,7 @@ function canStartBossBattle(){return !!phaserGame&&typeof BossFight!=="undefined
   /* 舊版樣式沒有戰場橫幅 */getComputedStyle(document.documentElement).getPropertyValue("--boss-css").trim()==="50"&&roomUnlock("boss").open}
 function startBossBattle(){
   if(bossArenaOn||S.boss<=0||!roomUnlock("boss").open)return;
-  if(!canStartBossBattle()){openBossMissing("Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到信使長廊。");return}
+  if(!canStartBossBattle()){openBossMissing("Boss 戰場的題庫或畫面資源尚未載入完成。請重新載入後再試一次，或先回到"+(castleOn()?"主幹":"信使長廊")+"。");return}
   Gates.enter("boss");
   if(battleScene?.mode==="explore"&&battleScene.hero?.active){S.posX=Math.round(battleScene.hero.x)} /* 離場回到原地 */
   journalLocation("boss");save(true);
@@ -3164,6 +3173,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   init(data) {
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
+    /* v84 要回長廊的地方（開遊戲、讀檔、打完關卡、離開戰場）一律改進主幹或學生原本所在的房間；要在載圖前換好 */
+    if(castleOn()&&this.cfg.mode==="explore")this.cfg=Castle.home(this.cfg);
+    if(this.cfg.mode==="quest"&&this.cfg.zone&&castleOn())activeQuestId=this.cfg.questId;
   }
   preload() {
     const sheet = this.cfg.sheet;
@@ -3591,6 +3603,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.motion.atk3={key:a.key,sheets:list.map(([m])=>m.key),isNew:true,frame:i=>list[i][0].frame(list[i][1]),n:list.length,stature:300,
       statures:list.map(([m,i])=>m.statures?.[i]??m.stature),pivot:join("pivot",2),grounded:join("grounded"),tip:join("tip"),hand:a.hand&&b.hand&&join("hand"),ms:[...ms,...b.ms],events:{},order:list.map(([m,i])=>m.frame(i))};
   }
+  /* 地面 tileset：頂邊對齊 GROUND_Y，角色腳底站進場景；缺口處斷開。同場景換房寬度和缺口都會變，要整排重鋪 */
+  buildFloor(spans){
+    for(const t of this.floorTiles||[])t.destroy();
+    this.floorTiles=[];
+    if(!this.textures.exists("raw-floor"))return;
+    for(const [x1,to] of spans){
+      const x2=to===this.worldW?to+this.padR:to;
+      const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
+      ft.tileScaleX=0.21;ft.tileScaleY=0.21;this.floorTiles.push(ft);
+    }
+  }
   motionAnim(key,sheet,rate,repeat){
     if(!this.anims.exists(key)&&this.textures.exists(sheet)){
       const n=this.textures.get(sheet).frameTotal-1;
@@ -3598,7 +3621,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   create() {
     battleScene = this;
     /* 戰場素材還在載就離場：那次重開會被載入中的場景忽略，這裡改建長廊 */
-    if(this.cfg.mode==="boss"&&!bossArenaOn)this.cfg=sceneData("explore");
+    if(this.cfg.mode==="boss"&&!bossArenaOn){
+      if(castleOn()){this.scene.restart(sceneData("explore"));return} /* 主幹的貼圖要重新走一次載入 */
+      this.cfg=sceneData("explore");
+    }
     /* 場景物件會重用：每次建立都重設模式專屬的東西 */
     this.mode=this.cfg.mode||"explore";
     const arena=this.mode==="boss",field=this.openField,qroom=this.mode==="quest"?questRoomData(this.cfg.questId):null;
@@ -3707,14 +3733,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面 */
     this.padR=zroom&&!zroom.arena&&!isDesktop()?250:0;
-    /* 地面 tileset：頂邊對齊 GROUND_Y，角色腳底站進場景 */
-    if (this.textures.exists("raw-floor")) {
-      /* v23 地板在斷橋缺口處斷開 */
-      spans.forEach(([x1,to])=>{
-        const x2=to===this.worldW?to+this.padR:to;
-        const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
-        ft.tileScaleX=0.21;ft.tileScaleY=0.21;ft.setAlpha(1)});
-    }
+    this.floorTiles=[];this.buildFloor(spans);
     this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
@@ -3787,7 +3806,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dead = false; this.ended = false; this.bossDown = false; this.timeLeft = 180;
     $("leaveBattle").classList.toggle("hidden",this.mode!=="battle");
     if(!arena&&typeof BossUi!=="undefined")BossUi.hide(); /* boss.js 沒載到時長廊照常 */
-    this.tutorial=!S.tutorialDone&&this.mode==="explore";
+    this.tutorial=!S.tutorialDone&&(this.mode==="explore"||this.cfg.zone==="cloud-pier"); /* v84 第一堂課在雲渡口上 */
     this.tutStep=0;
     this.knowledgeBuffUntil=0;this.knowledgeBuffTopic="";
     this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
@@ -3834,7 +3853,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* 石像鬼等怪物（巡邏／追擊／攻擊 AI） */
     this.mobs = this.physics.add.group();
-    if(this.tutorial)this.spawnMobs([[620,"skeleton"]],true);
+    if(this.tutorial)this.spawnMobs([[field?PIER_PRACTICE_X:620,"skeleton"]],true);
     else if(!field)this.spawnCorridorMobs();
     this.mobGroundCollider=this.physics.add.collider(this.mobs, this.grounds);this.physics.add.collider(this.mobs,this.fenceZone);
 
@@ -3883,7 +3902,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.nearDoor=null;
     this.buildHeroMark();
     this.updateDoorPrompt();
-    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
+    this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.boardFade=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
     this.cameras.main.setBounds(0, 0, this.worldW+this.padR, 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
@@ -3935,7 +3954,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.game.events.once("postrender",()=>{
       if(!this.game.renderer?.gl?.isContextLost?.()){
         setBooting(false);bootDone();
-        if(this.mode==="explore"&&pendingJournalRoom){
+        if((this.mode==="explore"||castleOn()&&typeof ZoneRoom!=="undefined"&&this.quest instanceof ZoneRoom)&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
           if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
         }
@@ -4129,6 +4148,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     playCue("level-up");
     this.updatePersistentHud();
   }
+  /* v84 同場景換房走回／走出雲渡口時，擺上或收掉陪練 */
+  startPractice(){this.tutorial=true;this.tutStep=0;this.spawnMobs([[PIER_PRACTICE_X,"skeleton"]],true);this.tutMsg()}
+  stopPractice(){this.tutorial=false;this.clearLesson();$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson")}
   finishPractice(skipped=false){
     if(!this.tutorial)return;
     this.tutorial=false;S.tutorialDone=true;save();
@@ -4138,12 +4160,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       mob.getData("shadow").destroy();mob.getData("hpBg")?.destroy();mob.getData("hpFill")?.destroy();mob.getData("warnTxt")?.destroy();mob.destroy();
     }
     this.clearLesson();
-    this.spawnCorridorMobs();
+    if(!this.quest)this.spawnCorridorMobs();
     if(this.hero)this.invulnUntil=Math.max(this.invulnUntil||0,this.time.now+1500);
     if(!skipped){this.floatText(this.hero.x,this.hero.y-150,"練習完成！","#f3d27a",34);this.fxPillar(this.hero.x,1);playCue("level-up")}
     this.tutMsg();updateSkillUI();
     if(typeof scheduleHotkeyFade==="function")scheduleHotkeyFade(3000);
-    setMsg((skipped?"已略過練習！":"練習完成！")+"沿長廊往右，靠近房門即可進入。",true);
+    setMsg((skipped?"已略過練習！":"練習完成！")+(!this.quest?"沿長廊往右，靠近房門即可進入。":
+      Castle.gateStatus("pro-01").open?"往右走過吊橋就是城門。":"找船夫，搭船去主幹。"),true);
   }
   get flying(){return this.form==="蝙蝠"||this.form==="霧"}
   get practicing(){return this.tutorial&&!FOES.off}
@@ -4152,7 +4175,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     $("skipPractice").hidden=!this.practicing;
     $("scr-game").classList.toggle("lesson",this.practicing);
     if(this.mode==="boss"){showTip(el,"");return}
-    if(this.mode==="quest"){this.quest?.tip();return}
+    if(this.mode==="quest"&&!this.practicing){this.clearLesson();this.quest?.tip();return}
     if(this.mode==="battle"){
       showTip(el,"獎勵戰 · 擊退守衛可得碎片，隨時按「結算」返回。");return}
     if(!this.practicing){this.clearLesson();

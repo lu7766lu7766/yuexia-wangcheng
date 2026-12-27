@@ -28,6 +28,7 @@ const PRECACHE = [
   "zones-rooms.js?v=82",
   "zones-square.js?v=82",
   "trunk.js?v=82",
+  "pier.js?v=82",
   "jobs.js?v=82",
   "proof.js?v=82",
   "world.js?v=82",
@@ -112,6 +113,19 @@ const PRECACHE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  /* v84 主幹其他房間與城門井口 */
+  "assets/hd84/bg-hall-east.webp",
+  "assets/hd84/bg-hall-west.webp",
+  "assets/hd84/bg-hall-up.webp",
+  "assets/hd84/bg-trial.webp",
+  "assets/hd84/crack-wall.webp",
+  "assets/hd84/crack-wall-broken.webp",
+  "assets/hd84/ladder.webp",
+  "assets/hd84/shutter.webp",
+  "assets/hd84/stairs-down.webp",
+  "assets/hd84/stairs-up.webp",
+  "assets/hd84/well-open.webp",
+  "assets/hd84/well-shut.webp",
   "assets/sfx77/ui-click-2.wav",
   "assets/sfx77/ui-click-1.wav",
   "assets/sfx77/door-1.wav",
@@ -587,7 +601,11 @@ const OFFLINE_ASSETS = [
   "assets/hd83/water-surface.webp",
   "assets/hd83/chandelier-down.webp",
   "assets/hd83/chandelier-chain.webp",
-  "assets/hd83/bridge-gear.webp"
+  "assets/hd83/bridge-gear.webp",
+  /* v84 雲渡口與主幹底層大廳：新冒險一進來就看得到 */
+  "assets/hd84/bg-ferry.webp",
+  "assets/hd84/arch-exit.webp",
+  "assets/hd84/bg-hall-low.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -681,7 +699,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

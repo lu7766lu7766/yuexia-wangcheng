@@ -188,7 +188,7 @@ function previewPass(){
   passPending=p;
   $("passSummary").textContent=JOBS[p.job].name+"（"+p.gender+"）・Lv "+p.c.hero.lv+"・點亮 "+p.c.lit.length+"／5 間・裝備 "+p.gear+" 件";
   $("passStatus").textContent=p.limits.length?p.limits.join("、")+"已達密語上限 "+PASS_LIMIT+" 片，超出的數量不在密語裡。":"";
-  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由長廊出發。";
+  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由"+(typeof hallName==="function"?hallName():"長廊")+"出發。";
   $("passPreview").hidden=false;$("passConfirm").focus({preventScroll:false});
  }catch(e){$("passStatus").textContent=e.message}
 }

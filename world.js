@@ -105,8 +105,9 @@ if(BattleScene)Object.assign(BattleScene.prototype,WORLD_SCENE);
 function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}），離開時回到那扇門 */
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+  if(castleOn()&&!back)back={zone:CASTLE.trunkStart,at:"restDoor"}; /* 大地圖上歇腳間的門在主幹底層大廳 */
   const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;journalLocation(back?ZONES.stage:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
+  activeQuestId=null;journalLocation(back&&!castleOn()?ZONES.stage:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{}),...(back?{back}:{})});
@@ -121,7 +122,8 @@ class RestRoom{
     if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
     if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
-    this.plate(REST_ROOM.exit,GROUND_Y-222,s.cfg.back?"回到前庭":"返回長廊");
+    const back=s.cfg.back;
+    this.plate(REST_ROOM.exit,GROUND_Y-222,!back?"返回長廊":back.zone==="court"?"回到前庭":"回到"+(ZONES.rooms[back.zone]?.name||"前庭"));
     /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
     this.farOpen=!s.cfg.back&&validLit(S.lit).length>=REST_FAR_NEED;
     if(this.farOpen){

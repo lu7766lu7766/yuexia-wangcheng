@@ -248,6 +248,7 @@ const Castle={
   gateStatus(zoneId){
     const z=this.zone(zoneId);
     if(!z)return {open:false,reason:"找不到這一區"};
+    if(!z.built)return {open:false,reason:"這一區還在整修，之後才會開放"};
     if(!z.gateKey)return {open:true,reason:""};
     const stageId=z.stageId||z.id;
     if(typeof Teacher!=="undefined"&&Teacher.is?.())return {open:true,reason:""};
@@ -273,6 +274,13 @@ const Castle={
     if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     if(!this.isOpen(z.id))return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     return {zone:z.id,room:roomKey,entry:castleOkId(entry)?entry:"",fallback:false};
+  },
+  /* 大地圖開著時沒有「長廊」：任何要回長廊的地方都改回學生目前所在的房間（讀檔、打完關卡、離開 Boss 戰、獎勵戰結束） */
+  home(keep={}){
+    const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):{room:CASTLE.trunkStart,entry:""};
+    const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","startX","startY","safe"])if(keep[k]!==undefined)extra[k]=keep[k];
+    if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
+    return Zones.data(t.room,t.entry,extra);
   },
   /* ===== 存檔契約（A.3 單一來源＋A.5 嚴格照註冊表驗證） ===== */
   knownRewards(){
@@ -407,7 +415,10 @@ const Castle={
       }
     }
     const at=state?.resumeAt&&state.resumeAt.cls===state.cls?state.resumeAt.id:"";
-    if(at==="rest"){
+    if(!at&&!state?.tutorialDone&&!(state?.lit||[]).length&&this.zone("cloud-pier")){
+      /* 新冒險（還沒上過第一堂操作課）：從雲渡口下船開始 */
+      base.zone="cloud-pier";base.room=this.zone("cloud-pier").start;base.entry="";
+    }else if(at==="rest"){
       base.zone=CASTLE.trunkZone;base.room="rest";base.entry="exit";
       base.rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
     }else if(!at||at==="hall"||at==="boss"){
