@@ -3239,3 +3239,122 @@ body.in-zone #scr-game .room-banner{top:30%}
 /* v83 出題面板的鍵盤說明：只有用鍵盤時才出現 */
 .q-keys{display:none;margin:2px 0 0;text-align:center;font-size:14px;color:#c9d2f5}
 body[data-input="keyboard"] .q-keys{display:block}
+
+/* ===== v84 城堡大地圖（castle-map.js）：月光藍圖＋金邊；CASTLE.on=false 時不會出現 ===== */
+#view-map.cm-on .map-head{flex:0 0 auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+#view-map.cm-on .map-head h2{flex:1 1 auto;min-width:0;margin:0;font-size:clamp(15px,3.2dvh,21px)}
+#view-map.cm-on .map-head button{min-height:40px;margin:0;padding:2px 14px;font-size:15px}
+#view-map.cm-on .map-head [hidden]{display:none}
+#view-map.cm-on #cmClose,#view-map.cm-on #cmBoss{display:none} /* 桌機上面那排頁籤已經有了；手機蓋滿畫面才需要 */
+#view-map.cm-on>#mapMeta,#view-map.cm-on>.map-hint,#view-map.cm-on>#bossMapStatus{display:none}
+#view-map.cm-on{overflow:hidden}
+#view-map.cm-on:not(.cm-teacher) .map{display:none}
+#castleMap{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 278px;grid-template-rows:minmax(0,1fr);gap:8px}
+#castleMap.hidden{display:none!important}
+.cm-view{position:relative;min-width:0;min-height:260px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
+ border:2px solid var(--gold);outline:1px solid #000;border-radius:8px;box-shadow:inset 0 0 60px #000b;
+ background:repeating-linear-gradient(0deg,#8fb0ff12 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,#8fb0ff12 0 1px,transparent 1px 26px),
+  radial-gradient(ellipse at 70% 12%,#2b3f86 0,#121c4a 45%,#080c24 100%)}
+.cm-view:active{cursor:grabbing}
+.cm-view:focus-visible{outline:3px solid var(--gold2);outline-offset:-3px}
+#cmSvg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden}
+.cm-room{outline:none;cursor:pointer}
+.cm-floor{stroke:#e6c478;stroke-width:2}
+.cm-inner{fill:none;stroke:#ffffff2e;stroke-width:1}
+.cm-room.is-here .cm-floor{stroke:#fff3b0;stroke-width:3;filter:brightness(1.3)}
+.cm-room.is-pick .cm-floor,.cm-room:focus-visible .cm-floor{stroke:#fff;stroke-width:3.5}
+.cm-name{fill:#fff;font-size:9px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#0a1030;stroke-width:2.6px;stroke-linejoin:round}
+.cm-pulse{fill:none;stroke:#ffd45a;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:cmPulse 1.3s ease-out infinite}
+.cm-icon[data-icon="here"]{animation:cmBlink 1s ease-in-out infinite}
+.cm-bob{animation:cmBob .9s ease-in-out infinite alternate}
+.cm-goal-spot{pointer-events:none}
+.cm-goal-spot circle{fill:#0a1030cc;stroke:#ffd45a;stroke-width:1.5;stroke-dasharray:3 2}
+.cm-jamb{stroke:#e6c478;stroke-width:2;fill:none}
+.cm-stub{stroke:#e6c478;stroke-width:2;stroke-dasharray:3 2;fill:none}
+.cm-far{stroke:#e6c478;stroke-width:2;stroke-dasharray:6 4;fill:none;opacity:.75}
+.cm-oneway{fill:#ffe694;stroke:#3a2500;stroke-width:1.2;stroke-linejoin:round}
+.cm-veil{fill:#8ea0d033;stroke:#c3d0f466;stroke-width:1;stroke-dasharray:4 3}
+.cm-puff{animation:cmDrift 9s ease-in-out infinite alternate;pointer-events:none}
+.cm-fog-label text{fill:#eef2ff;font-size:11px;font-weight:800;text-anchor:middle;paint-order:stroke;stroke:#0a1030;stroke-width:3px;stroke-linejoin:round}
+.cm-fog-label text.cm-shut{fill:#ffd98a;font-size:10px}
+.cm-fog-label rect{fill:#0a1030e0;stroke:#c3d0f4aa;stroke-width:1}
+@keyframes cmPulse{0%{transform:scale(.75);opacity:1}100%{transform:scale(1.55);opacity:0}}
+@keyframes cmBlink{50%{opacity:.45}}
+@keyframes cmBob{to{transform:translateY(-2px)}}
+@keyframes cmDrift{from{transform:translateX(-5px)}to{transform:translateX(7px)}}
+#cmInfo{position:absolute;left:8px;right:8px;top:8px;margin:0;display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;pointer-events:none;
+ padding:5px 10px;background:#070b1ed9;border:1px solid #c9a22788;border-radius:6px;font-size:14px;line-height:1.45;color:var(--ink);text-align:center}
+#view-map #cmInfo{font-size:14px;line-height:1.45}
+#cmInfo b{color:var(--gold2)}
+.cm-ctrl{position:absolute;right:8px;bottom:8px;display:flex;gap:5px}
+.cm-ctrl button{min-width:44px;min-height:44px;margin:0;padding:2px 10px;font-size:15px}
+#cmLegend{position:absolute;right:8px;bottom:58px;margin:0;padding:8px 12px;list-style:none;display:grid;grid-template-columns:auto auto;gap:4px 14px;
+ max-width:calc(100% - 16px);max-height:calc(100% - 70px);overflow:auto;background:#0a0f2ef5;border:2px solid var(--gold);border-radius:8px;font-size:14px;text-align:left}
+#cmLegend[hidden]{display:none}
+#cmLegend li{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#cmLegend svg{width:20px;height:20px;flex:0 0 auto}
+.cm-side{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 12px;text-align:left;
+ background:linear-gradient(180deg,#141a44,#0a0f2e);border:2px solid var(--gold);outline:1px solid #000;border-radius:8px}
+#view-map .cm-side p,#view-map .cm-side li{font-size:14px;line-height:1.4}
+.cm-side h3{margin:10px 0 5px;font-size:15px}
+#view-map .cm-side p.cm-total{margin:0 0 5px;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px}
+.cm-total b{color:var(--gold2);font-size:20px}
+.cm-total span{margin-left:auto;color:var(--gold2);font-weight:800}
+.cm-bar{height:10px;border:1px solid var(--gold);border-radius:6px;background:#05071a;overflow:hidden}
+.cm-bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6410,var(--gold2))}
+.cm-zones,.cm-rewards{list-style:none;margin:8px 0 0;padding:0}
+.cm-zones li{display:flex;align-items:center;gap:7px;padding:1px 0}
+.cm-zones i{width:11px;height:11px;flex:0 0 auto;border:1px solid #e6c478;border-radius:2px}
+.cm-zones span{flex:1;min-width:0}
+.cm-zones b{color:var(--mut);white-space:nowrap}
+.cm-rewards{display:flex;flex-direction:column;gap:5px;margin-top:0}
+.cm-rewards li{display:flex;align-items:center;gap:8px;padding:5px 7px;border:1px solid #c9a22755;border-radius:7px;background:#070b1e99}
+.cm-rewards img{width:36px;height:36px;flex:0 0 auto;object-fit:contain}
+.cm-rewards li>span{flex:1;min-width:0}
+.cm-rewards b{display:block;color:var(--gold2)}
+.cm-rewards em{font-style:normal;font-size:13px;color:var(--mut);white-space:nowrap}
+.cm-rewards li.is-done{border-color:#7fd8a488}.cm-rewards li.is-done em{color:#9ff0bd}
+.cm-rewards li.is-ready{border-color:var(--gold2);box-shadow:0 0 12px #c9a22777}
+.cm-rewards button{min-height:40px;margin:0;padding:2px 12px;font-size:14px;flex:0 0 auto}
+.cm-lessons{display:flex;flex-wrap:wrap;gap:5px}
+.cm-lessons button{min-height:40px;margin:0;padding:2px 10px;font-size:13.5px}
+/* 老師版：原本的直達房間卡片縮成一排 */
+#view-map.cm-teacher .map{flex:0 0 auto;display:flex;gap:6px;margin-top:6px;overflow-x:auto;overflow-y:hidden;padding:2px}
+#view-map.cm-teacher .map .room{flex:1 0 auto;min-height:44px;margin:0;padding:4px 10px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;font-size:14px;white-space:nowrap}
+#view-map.cm-teacher .map .room svg,#view-map.cm-teacher .map .room .small{display:none}
+#view-map.cm-teacher .map .room i{position:static;font-size:12px}
+#view-map.cm-teacher .map .room::before,#view-map.cm-teacher .map .room::after{display:none}
+#echoPanel .help-card{width:min(440px,92vw)}
+#echoList{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+#echoList button{margin:0}
+/* 手機：地圖蓋滿整個畫面 */
+@media (max-height:520px),(max-width:700px){
+ #view-map.cm-on:not(.hidden){position:fixed;inset:0;z-index:70;background:#070b1e;
+  padding:calc(5px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+ #view-map.cm-on #cmClose:not([hidden]),#view-map.cm-on #cmBoss:not([hidden]){display:inline-block}
+ #view-map.cm-on .map-head{margin-bottom:5px}
+ #view-map.cm-on .map-head h2{font-size:14px}
+ #view-map.cm-on .map-head button{font-size:13.5px;padding:2px 10px}
+ #castleMap{grid-template-columns:minmax(0,1fr) 214px;gap:6px}
+ .cm-view{min-height:0}
+ #view-map #cmInfo{font-size:12.5px;line-height:1.35;padding:3px 8px;left:5px;right:5px;top:5px}
+ .cm-ctrl{right:5px;bottom:5px;gap:4px}
+ .cm-ctrl button{min-width:40px;min-height:40px;font-size:13.5px;padding:2px 8px}
+ #cmLegend{right:5px;bottom:50px;font-size:12.5px;gap:2px 10px;padding:6px 9px;max-height:calc(100% - 56px)}
+ #cmLegend svg{width:17px;height:17px}
+ .cm-side{padding:7px 8px}
+ #view-map .cm-side p,#view-map .cm-side li{font-size:12.5px}
+ .cm-rewards img{width:28px;height:28px}
+ .cm-rewards li{gap:5px;padding:3px 5px}
+ .cm-rewards button{min-height:36px;padding:2px 8px}
+ #view-map.cm-teacher .map{margin-top:4px}
+ #view-map.cm-teacher .map .room{min-height:38px;font-size:13px}
+}
+@media (orientation:portrait) and (max-width:700px){
+ #view-map.cm-on .map-head h2{flex-basis:100%;text-align:center}
+ #view-map.cm-on .map-head button{flex:1 1 auto}
+ #castleMap{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,34%)}
+ /* 地圖直拿也能看：開著地圖時不擋「請橫拿」 */
+ body.castle-map:has(#scr-main:not(.hidden) #view-map:not(.hidden)) #rotateHint{display:none}
+}
+@media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff,.cm-icon[data-icon="here"]{animation:none}}

@@ -87,6 +87,7 @@ const Zones={
   data(key,at,keep={}){
     const zid=typeof Castle!=="undefined"?(Castle.zoneOf(key)||ZONES.stage):ZONES.stage;
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
+    if(typeof CastleMap!=="undefined")CastleMap.prepare(key); /* v84 回音門：依註冊表補上機關 */
     const room=ZONES.rooms[key],door=room.things.find(t=>t.id===at)||room.things.find(t=>t.type==="door");
     /* 沒門的空房（如主幹過道）：預設站左入口或房間中央 */
     const baseX=door?door.x:(keep.startX??(room.width?120:585));
@@ -213,7 +214,7 @@ const Zones={
     const room=ZONES.rooms[key];if(!room)return [];
     const zid=typeof Castle!=="undefined"?Castle.zoneOf(key):null;
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return Castle.roomTextures(key);
-    const {bg,ledge,arena}=room,list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
+    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[])];
     if(arena)return [...list,...Object.entries(questTexMap(squareData()))];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },
@@ -520,6 +521,7 @@ class ZoneRoom{
     this.buildScenery(opts.bgImg);
     if(opts.inScene)this.drawInScenePlatforms();
     this.phase=this.puzzleOpen?"puzzle":"explore";
+    if(typeof CastleMap!=="undefined")CastleMap.prepare(key);
     this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
     this.buildOpenWalls();
     const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
@@ -695,6 +697,7 @@ class ZoneRoom{
     return part.length>1?(names[node]||this.data.name)+" "+(part.indexOf(this.key)+1)+"/"+part.length:this.data.name;
   }
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
+    if(typeof CastleMap!=="undefined"&&CastleMap.active()){CastleMap.drawMini(this);return} /* v84 跟大地圖同一份資料 */
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     const mapData=z?.map&&Object.keys(z.map).length?z.map:ZONES.map;
     const links=z?.links?.length?z.links:ZONES.links;
@@ -729,7 +732,8 @@ class ZoneRoom{
         const fog={id:op.id,dir:op.dir,x:fx,y:op.y??GROUND_Y,w:fw,h:fh,zoneId:toZone,vertical,
           reason:()=>Castle.gateStatus(toZone).reason,
           active:()=>!Castle.gateStatus(toZone).open,
-          sprite:s.add.rectangle(fx,fy,fw,fh,0x8ea4d8,.38).setDepth(7.6)};
+          sprite:null};
+        fog.sprite=typeof CastleMap!=="undefined"?CastleMap.fogSprite(s,fog):s.add.rectangle(fx,fy,fw,fh,0x8ea4d8,.38).setDepth(7.6);
         this.fogWalls.push(fog);
         if(!vertical)this.walls.push({x:fx,half:18,solid:true,isFog:true,fog,on:fog.active});
       }
@@ -748,14 +752,15 @@ class ZoneRoom{
   syncFogWalls(){
     for(const fog of this.fogWalls||[]){
       const on=fog.active();
-      fog.sprite?.setVisible?.(on);
+      if(typeof CastleMap!=="undefined")CastleMap.setFog(this,fog,on);else fog.sprite?.setVisible?.(on);
     }
   }
   /* ---------- 互動 ---------- */
   near(){
     const h=this.s.hero;if(!h||this.locked||this.s.dead)return null;
     const gap=t=>Math.abs(t.x-h.x),ok=t=>t.use&&gap(t)<=t.r&&this.onLevel(t);
-    return this.things.filter(ok).sort((a,b)=>gap(a)-gap(b))[0]||null;
+    const fog=typeof CastleMap!=="undefined"?CastleMap.fogThings(this):[]; /* v84 霧牆前按上看原因 */
+    return [...this.things,...fog].filter(ok).sort((a,b)=>gap(a)-gap(b))[0]||null;
   }
   /* 腳在那一層的上下（跳起來一點點還算）；隔著中台按不到、敲不到 */
   onLevel(t){const foot=this.s.hero.body.bottom;return foot<=t.base+14&&foot>t.base-(t.above||90)} /* 吊在半空的東西（above）跳起來打也算 */

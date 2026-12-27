@@ -473,6 +473,7 @@ const Castle={
         if(!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
       }
     }
+    if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
     return list;
   },
   async ensureRoomTextures(scene,roomKey){
