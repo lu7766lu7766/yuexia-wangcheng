@@ -117,7 +117,18 @@ function zonePlank(s,x,y,angle){
 
 /* ===== 機關元件：build(房間, 資料) 回傳 {r 按上的範圍, use 按上, box＋act 可以敲, mark 頭上符號, update, solved, reset, demo}
    資料的 base＝這樣東西站在哪一層（預設地面）；按上與敲都要在同一層 ===== */
-const zoneImg=(s,key,x,base,h,depth)=>{const im=s.add.image(x,base,key).setOrigin(.5,1).setDepth(depth);if(s.textures.exists(key))im.setScale(h/im.height);else im.setDisplaySize(h*.6,h).setVisible(false);return im};
+/* 圖沒載到也要看得見：有碰撞、要操作的東西用金邊木塊頂著，不能變成看不到的牆 */
+function zoneStandIn(s,w,h){
+  w=Math.round(w);h=Math.round(h);const key="z-cv-miss-"+w+"x"+h;
+  if(!s.textures.exists(key)){
+    const tex=s.textures.createCanvas(key,w,h),c=tex.getContext();
+    c.fillStyle="#6b4a2c";c.fillRect(0,0,w,h);c.fillStyle="#8a6338";c.fillRect(0,0,w,Math.max(3,h*.12));
+    c.strokeStyle="#2a1a0c";c.lineWidth=3;c.beginPath();c.moveTo(4,4);c.lineTo(w-4,h-4);c.moveTo(w-4,4);c.lineTo(4,h-4);c.stroke();
+    c.strokeStyle="#ffdf8a";c.lineWidth=3;c.strokeRect(1.5,1.5,w-3,h-3);tex.refresh();
+  }
+  return key;
+}
+const zoneImg=(s,key,x,base,h,depth,w=h*.6)=>{const has=s.textures.exists(key),im=s.add.image(x,base,has?key:zoneStandIn(s,w,h)).setOrigin(.5,1).setDepth(depth);if(has)im.setScale(h/im.height);return im};
 const ZONE_PARTS={
   /* 門：按上進出。還沒開的路、還沒解開的門、還沒打開的捷徑都顯示鎖頭 */
   door(room,d){
@@ -131,8 +142,10 @@ const ZONE_PARTS={
     if(!known){im.setTint(0x5a6284);for(const [y,a] of [[B-128,7],[B-68,-6]])zonePlank(s,d.x,y,a)} /* 木條封住 */
     if(d.icon)room.emblem(d.x,B-236,d.icon,known);
     /* 高處的門上方是提示框：名牌改寫在平台下面 */
-    room.plate(d.x,B<320?B+34:B-204,d.label+(known?"":"（還沒開）"));
-    return {r:66,
+    const plate=room.plate(d.x,B<320?B+34:B-204,d.label+(known?"":"（還沒開）"));
+    /* 機關沒解開，或石門還擋在前面：門牌先收起來，不然會浮在牆上 */
+    const blocked=()=>!!d.need&&!room.done(d.need)||room.things.some(o=>o.type==="stone"&&!o.open&&Math.abs(o.x-d.x)<150);
+    return {r:66,update:()=>plate.setVisible(!blocked()),
       mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld().seen.includes(d.to)?"new":"seen",
       use:()=>{
         const no=why();if(no){room.say0(no);return}
@@ -158,8 +171,8 @@ const ZONE_PARTS={
     const B=d.base,from={x:d.x+4,y:B-60},end={x:to.x-12,y:B-72},H=292; /* H＝弧線比兩端高出多少 */
     const at=p=>({x:Phaser.Math.Linear(from.x,end.x,p),y:Phaser.Math.Linear(from.y,end.y,p)-4*H*p*(1-p)});
     s.add.ellipse(d.x,B+5,120,12,0x000000,.4).setDepth(3);
-    zoneImg(s,"z-chute",d.x,B+5,60,6.4);
-    const im=zoneImg(s,"z-barrel",d.x-6,B-28,66,6.6); /* 底部坐進石槽的凹口 */
+    zoneImg(s,"z-chute",d.x,B+5,60,6.4,110);
+    const im=zoneImg(s,"z-barrel",d.x-6,B-28,66,6.6,56); /* 底部坐進石槽的凹口 */
     const line=s.add.graphics().setDepth(5.8);
     const t={r:66,box:{left:d.x-44,right:d.x+44,top:B-106,bottom:B-4},y:B-60,glowAt:[d.x-6,B-60],flying:false,
       mark:()=>room.puzzleOpen?"new":"seen",
@@ -217,7 +230,7 @@ const ZONE_PARTS={
       mark:()=>room.done(d.flag)?"seen":"new",
       use:()=>room.trigger(t),
       act:()=>{if(room.done(d.flag))return;playCue("gear-equip",.7);s.fxSpark(d.x,B-84,1.3,0xffe27a);room.solve(d.flag)},
-      solved:flag=>{if(flag===d.flag&&s.textures.exists("z-lever-on"))im.setTexture("z-lever-on")}};
+      solved:flag=>{if(flag===d.flag&&s.textures.exists("z-lever-on"))im.setTexture("z-lever-on").setScale(88/im.height)}};
     return t;
   },
   /* 石門：從地面封到天花板，衝刺、狼衝、擊退、遠程都過不去；旗標完成才打開 */
@@ -259,12 +272,12 @@ const ZONE_PARTS={
   /* 寶箱：只能按上 */
   chest(room,d){
     const s=room.s,open=()=>zoneWorld().chests.includes(d.id),base=d.base;
-    const im=zoneImg(s,open()?"z-chest-open":"z-chest-shut",d.x,base+4,66,6.4);
+    const im=zoneImg(s,open()?"z-chest-open":"z-chest-shut",d.x,base+4,66,6.4,72);
     return {r:56,
       mark:()=>open()?"seen":"new",
       use:()=>{
         if(open()){room.say0("寶箱已經空了。");return}
-        zoneWorld().chests.push(d.id);if(s.textures.exists("z-chest-open"))im.setTexture("z-chest-open");
+        zoneWorld().chests.push(d.id);if(s.textures.exists("z-chest-open"))im.setTexture("z-chest-open").setScale(66/im.height);
         playCue("loot-get");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
         s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
         s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
@@ -276,7 +289,7 @@ const ZONE_PARTS={
     const B=d.base;softShadow(s,d.x,B+4,124,18,.7);
     for(const x of [d.x-30,d.x+30])stonePillarStub(s,x,B-36,40).setDepth(5.9);
     stoneSlab(s,d.x-48,B-48,96,14).setDepth(6);
-    zoneImg(s,"z-telegraph",d.x,B-44,58,6.2);
+    zoneImg(s,"z-telegraph",d.x,B-44,58,6.2,80);
     room.plate(d.x,B-128,"舊電報機");
     let tried=false,next=0;
     /* 打贏石像以後線路接通：叮叮響到去收回信為止 */
@@ -299,7 +312,7 @@ const ZONE_PARTS={
     const opened=()=>room.done("gate")||room.q.pass||S.lit.includes(ZONES.stage); /* 舊存檔：答對待戰或已經點亮的，城門是開的 */
     const locks=ZONE_KEYS.map(([k],i)=>zoneImg(s,"z-lock-"+k,d.x+(i-1)*66,B-162,78,3.2)); /* 掛在人頭頂上，站在門前不擋鎖 */
     const show=()=>{const keys=zoneWorld().keys,o=opened();
-      locks.forEach((l,i)=>{const k=ZONE_KEYS[i][0],tex="z-lock-"+k+(keys.includes(k)?"-open":"");if(s.textures.exists(tex))l.setTexture(tex);l.setVisible(!o&&s.textures.exists(tex))});
+      locks.forEach((l,i)=>{const k=ZONE_KEYS[i][0],tex="z-lock-"+k+(keys.includes(k)?"-open":"");if(s.textures.exists(tex))l.setTexture(tex).setScale(78/l.height);l.setVisible(!o&&s.textures.exists(tex))});
       im.setTint(o?0xffe9c0:0x9aa2d8)};
     show();room.plate(d.x,B-274,"城門");
     return {r:100,opened,
@@ -530,10 +543,13 @@ class ZoneRoom{
   }
   say(name,face,lines,done){this.halt();QuestUi.say("npc",lines,done,{talk:{npc:name},scene:{bossFace:face},art:ZONE_ART})}
   say0(text){showTip($("tutorialMsg"),text,true)} /* 不打斷操作的一句話 */
+  /* 一間房分好幾段：提示帶 when 的，只在那一段講；解完的那一段不重播。level＝在 data.hints 裡的第幾句（從 1 算） */
+  liveHint(level){const h=this.data.hints[level-1];return !!h&&(!h.when||h.when(this))}
+  nextHint(){const i=this.data.hints.findIndex((h,i)=>i>=this.hint&&this.liveHint(i+1));return i+1}
   askKeeper(){
     const lines=this.puzzleOpen?null:this.words(this.data.keeperTalk);
     if(lines){this.say("老守門人","assets/hd72/face-keeper.webp",lines);return}
-    const level=Math.min(this.data.hints.length,this.hint+1);
+    let level=this.nextHint();for(let i=this.data.hints.length;!level&&i>0;i--)if(this.liveHint(i))level=i; /* 都聽過了：再講一次眼前這一段的最後一句 */
     this.say("老守門人","assets/hd72/face-keeper.webp",[this.data.hints[level-1].text],()=>this.showHint(level));
   }
   /* 提示三段：一句白話 → 要用的東西發金光 → 機關自己示範 */
@@ -572,7 +588,8 @@ class ZoneRoom{
     cam.once("camerafadeoutcomplete",()=>{if(s.quest===this)Zones.enter(to,at,{hp:s.hp,mana:s.mana})});
     cam.fadeOut(180,5,6,20);
   }
-  goal(){const d=this.data;return this.words(d.solve&&this.done(d.solve)?d.doneGoal:d.goal)}
+  /* 機關解開、驚動的怪物還沒打退：目標先叫人打怪，清完才指路 */
+  goal(){const d=this.data,solved=d.solve&&this.done(d.solve);return solved&&d.ambush&&!this.done(d.ambush.flag)?"目標：打退守在這裡的怪物":this.words(solved?d.doneGoal:d.goal)}
   tip(){showTip($("tutorialMsg"),this.data.solve&&this.done(this.data.solve)?this.data.doneText:this.words(this.data.intro),true)}
   /* ---------- 牆、缺口（game.js 的衝刺、狼衝、遠程、地裂都問這裡） ---------- */
   clampX(from,x){
@@ -700,10 +717,10 @@ class ZoneRoom{
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
     }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){
-      this.idle+=dt;const next=this.data.hints[this.hint];
-      if(next&&this.idle>=next.at*1000)this.showHint(this.hint+1);
+      this.idle+=dt;const level=this.nextHint();
+      if(level&&this.idle>=this.data.hints[level-1].at*1000)this.showHint(level);
     }
-    const h2=this.puzzleOpen&&this.hint?this.data.hints[this.hint-1]:null,target=h2?.glow?this.thing(h2.glow):null;
+    const h2=this.puzzleOpen&&this.liveHint(this.hint)?this.data.hints[this.hint-1]:null,target=h2?.glow?this.thing(h2.glow):null;
     this.glow.setVisible(!!target);this.arrow.setVisible(!!target);
     if(target){
       const [gx,gy]=target.glowAt;

@@ -66,7 +66,7 @@ test('v83 機房狀態表：三房都有解、最短步數夠、任何走得到�
 const random = seed => () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
 test('v83 機房亂操作：隨便走、隨便按 60 秒，二、三房幾乎過不了', t => {
-  const at = { engine1: { m1: 290, m2: 440, bell: 840, reset: 720 }, engine2: { m2: 230, reset: 360, m1: 347, crate: 615, valve: 810 }, engine3: { m2: 285, m1: 400, crate: 595, valve: 790, bell: 905, reset: 1015 } };
+  const at = { engine1: { m1: 290, m2: 440, bell: 840, reset: 720 }, engine2: { m2: 230, reset: 360, m1: 347, crate: 615, valve: 820 }, engine3: { m2: 285, m1: 400, crate: 595, valve: 790, bell: 905, reset: 1015 } };
   const rate = {};
   for (const [key, room] of Object.entries(ROOMS)) {
     let passed = 0;
@@ -278,4 +278,183 @@ test('v83 城門接機房：開門後走進機房，三房解完大門直通守�
   await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; S.lit = ['pro-01']; save(true); });
   await go(page, 'court', 'toBridge');
   assert.deepEqual((await look()).slice(1), ['square', true]);
+});
+
+/* ===== 終審補的回歸 ===== */
+/* 解開後驚動怪物的四間房：怪物還在，石門不開、走不過去、目標叫人打怪；重進也一樣，清完才放行 */
+test('v83 伏擊沒清完：石門不開、目標叫人打怪，重進照舊，清完才切換', { timeout: 250000 }, async t => {
+  const page = await open(t);
+  const look = () => run(page, () => {
+    const q = T.q(), stone = q.things.find(o => o.type === 'stone'), s = battleScene, out = { goal: q.goal(), done: q.words(q.data.doneGoal), open: stone ? stone.open : null, max: null };
+    if (stone && q.key !== 'water2') { s.hurtHero = () => {}; T.put(stone.def.x - 130); BattleInput.axisX = 1; for (let i = 0; i < 120; i++) T.step(); BattleInput.axisX = 0; out.max = Math.round(s.hero.x - stone.def.x); }
+    return out;
+  });
+  for (const key of ['tower2', 'water2', 'belfry2', 'engine2']) {
+    await go(page, key);
+    const flag = await run(page, () => { const q = T.q(); zoneWorld().solved.push(...(q.key === 'engine2' ? ['engine2-chain'] : [])); q.solve(q.data.solve); T.step(150); return q.data.ambush.flag; });
+    for (const when of ['剛解開', '重進']) {
+      if (when === '重進') { await go(page, 'court', 'toBridge'); await go(page, key); await run(page, () => T.step(30)); }
+      const r = await look(), at = key + ' ' + when + ' ' + JSON.stringify(r);
+      assert.match(r.goal, /打退/, at);
+      if (r.open !== null) assert.equal(r.open, false, at);
+      if (r.max !== null) assert.ok(r.max < -30, at);
+      assert.ok(!/門(打)?開|升起來/.test(await run(page, () => T.q().words(T.q().data.doneText))), at);
+    }
+    await run(page, () => { for (const m of battleScene.mobs.getChildren()) m.body && (m.body.enable = false); T.step(120); });
+    const r = await look(), at = key + ' 清完 ' + JSON.stringify(r);
+    assert.ok(await run(page, f => zoneWorld().solved.includes(f), flag), at);
+    assert.equal(r.goal, r.done, at);
+    if (r.open !== null) assert.equal(r.open, true, at);
+    if (r.max !== null) assert.ok(r.max > 30, at);
+  }
+});
+
+/* 按上只會作用在最近的那一樣：同一層的兩個目標至少隔 70px；會推著走的箱子，每一格都要離別的目標 110px */
+test('v83 按上的目標分得開：每一房兩兩至少 70px、箱位 110px；站在箱子旁按上推的是箱子', { timeout: 200000 }, async t => {
+  const page = await open(t), close = [];
+  for (const key of await run(page, () => ZONE_ROOM_IDS.filter(k => k !== 'square'))) {
+    await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; });
+    await go(page, key, '');
+    close.push(...await run(page, () => {
+      const q = T.q(), list = [], out = []; q.fails = 3; /* 沙漏要連敗三次才出現 */
+      for (const o of q.things) { o.update?.(battleScene.time.now, 16); if (!o.use) continue; for (const x of o.type === 'crate' ? o.def.slots : [o.x]) list.push([o.id, x, o.base, o.type === 'crate']); }
+      for (const [i, a] of list.entries()) for (const b of list.slice(i + 1))
+        if (a[0] !== b[0] && Math.abs(a[2] - b[2]) < 90 && Math.abs(a[1] - b[1]) < (a[3] || b[3] ? 110 : 70)) out.push(q.key + ' ' + a[0] + '@' + a[1] + ' ' + b[0] + '@' + b[1]);
+      return out;
+    }));
+  }
+  assert.deepEqual(close, []);
+  await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; });
+  await go(page, 'engine3');
+  const r = await run(page, () => { const q = T.q(); q.fails = 3; T.play('valve'); T.play('right'); T.put(579); T.step(10); const n = q.near(); q.use(n); T.step(40); return [n.id, T.o('crate').slot, q.free]; });
+  assert.deepEqual(r, ['crate', 2, false]);
+});
+
+/* 圖沒載到（舊快取、網路斷一半）：要操作、有碰撞的東西要看得見，不能剩一道隱形的牆 */
+test('v83 機關圖讀不到：箱子、門、拉桿、鏡子、鐘、閥門都還看得見', { timeout: 250000 }, async t => {
+  const page = await open(t, { start: false }), blocked = [];
+  const art = await run(page, () => Object.entries(ZONE_TEX).filter(([k]) => !k.startsWith('z-bg-')).map(e => e[1]));
+  await page.route(url => art.some(f => url.pathname === '/' + f), route => { blocked.push(route.request().url()); route.fulfill({ status: 404, body: '' }); });
+  await run(page, async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge');
+  await run(page, () => { zoneWorld().solved.push('bridge', 'gate'); zoneWorld().keys.push('drop'); save(true); });
+  const missing = [];
+  for (const key of await run(page, () => ZONE_ROOM_IDS.filter(k => k !== 'square'))) {
+    await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; });
+    await go(page, key, ''); await run(page, () => T.step(5));
+    missing.push(...await run(page, () => {
+      const q = T.q(), s = battleScene, need = ['door', 'keeper', 'barrel', 'lever', 'chest', 'telegraph', 'gate', 'boards', 'mirror', 'lightstone', 'key', 'valve', 'crate', 'plate', 'bell'];
+      const seen = s.children.list.filter(o => o.texture && o.visible && o.alpha > .3 && o.displayWidth >= 20 && o.displayHeight >= 20 && /^(door$|z-cv-miss-)/.test(o.texture.key));
+      const out = q.things.filter(o => need.includes(o.type) && !(o.type === 'key' && zoneWorld().keys.includes(o.def.key)) && !(o.type === 'door' && o.def.when && !o.def.when()))
+        .filter(o => !seen.some(i => Math.abs(i.x - (o.type === 'crate' ? o.def.slots[o.slot] : o.x)) <= 45)).map(o => q.key + ' ' + o.id);
+      return out.concat(s.children.list.filter(o => o.visible && o.texture?.key === '__MISSING').map(o => q.key + ' 缺圖方塊 ' + Math.round(o.x)));
+    }));
+  }
+  assert.ok(blocked.some(u => u.endsWith('crate.webp')), '有擋到木箱圖');
+  assert.deepEqual(missing, []);
+});
+
+test('v83 續玩時 quest.js 沒載到：跳「重新載入」，不當掉也不默默留在長廊', { timeout: 150000 }, async t => {
+  const first = await open(t); await go(first, 'engine1');
+  await run(first, () => { T.wake(); save(true); flushAuto(); });
+  /* 重開分頁（同一台、同一份存檔）：這次 quest.js 讀不到 */
+  const page = await first.context().newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await first.close();
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return url.pathname !== '/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  await page.click('#updateNotice button'); await page.click('#btnContinue');
+  await page.waitForFunction(() => !document.getElementById('roomPanel').classList.contains('hidden'), null, { timeout: 30000 });
+  assert.deepEqual(await run(page, () => [typeof startQuest, $('roomPanel').dataset.failed, $('roomQuest').textContent, readAuto().data.resumeAt.id]), ['undefined', '1', '重新載入', 'pro-01']);
+  assert.deepEqual(errors.filter(e => !/^QuestRoom is not defined$/.test(e)), []); /* quest.js 沒到，world.js 的歇腳間類別載入時本來就會報這一句 */
+});
+
+test('v83 提示分階段：解完的那一段不再重播，守門人也只講眼前這一段', { timeout: 250000 }, async t => {
+  const page = await open(t);
+  /* [房間, 把那一段做完, 不該再聽到的話] */
+  for (const [key, finish, stale] of [
+    ['engine2', 'q.solve("engine2-chain")', /順著鐵鍊|感應板下面/],
+    ['engine3', 'q.solve("engine3-lock")', /月鐘有時|頂到感應板|照亮小光石/],
+    ['tower2', 'T.o("boards").broken=true', /破木板/],
+    ['tower3', 'T.o("lift").lock(345)', /先照右邊那顆光石/],
+    ['water2', 'T.o("crate").slot=2', /浮起來就能踩|敲到發亮的卡槽/],
+    ['water3', 'T.o("crate").slot=2', /水閘關著|兩個水池都排空/],
+    ['belfry3', 'T.o("lift").lock(295)', /上到中層|搭上升降台以後/],
+  ]) {
+    await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; });
+    await go(page, key);
+    const r = await run(page, src => {
+      const q = T.q(); q.say = (name, face, lines, done) => { q.told = lines[0]; done(); };
+      new Function('q', 'T', src)(q, T);
+      const heard = [], glows = [];
+      /* 時間到自己冒出來的 */
+      for (const sec of [40, 80, 120]) { q.idle = sec * 1000; T.step(3); heard.push($('tutorialMsg').textContent); if (q.hint) glows.push(q.liveHint(q.hint)); }
+      /* 一直問守門人 */
+      for (let i = 0; i < 5; i++) { q.askKeeper(); heard.push(q.told); }
+      return { heard, glows, puzzle: q.puzzleOpen };
+    }, finish);
+    assert.ok(r.puzzle, key);
+    assert.deepEqual(r.heard.filter(x => stale.test(x)), [], key);
+    assert.ok(r.heard.some(x => x.startsWith('守門人：')) && r.glows.every(Boolean), key + ' ' + JSON.stringify(r));
+  }
+});
+
+test('v83 被擋住的門不掛門牌：機關沒解開、石門沒升起來之前都收著', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  const plate = text => run(page, text => { T.step(3); return battleScene.children.list.some(o => o.type === 'Text' && o.text === text && o.visible); }, text);
+  for (const [key, flags, text] of [['engine1', ['engine1'], '往下一間'], ['engine2', ['engine2-chain', 'engine2', 'engine2-fight'], '往下一間'], ['engine3', ['engine3-lock', 'engine3'], '往守衛廳'], ['tower2', ['tower2', 'tower2-fight'], '往下一間']]) {
+    await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; });
+    await go(page, key);
+    assert.equal(await plate(text), false, key + ' 沒解開');
+    assert.equal(await plate(key === 'engine1' ? '回前庭' : '回上一間'), true, key + ' 來的那扇門');
+    if (flags.length > 1 && flags.at(-1).endsWith('-fight')) {
+      await run(page, f => zoneWorld().solved.push(...f), flags.slice(0, -1)); await go(page, key);
+      assert.equal(await plate(text), false, key + ' 怪物還在');
+    }
+    await run(page, f => { for (const x of f) if (!zoneWorld().solved.includes(x)) zoneWorld().solved.push(x); }, flags); await go(page, key);
+    assert.equal(await plate(text), true, key + ' 解開後');
+  }
+});
+
+/* 375 高的手機：光石不能被右上的地圖鈕、小地圖和右下的按鍵蓋到 */
+test('v83 手機上兩顆高處光石不被按鍵和小地圖擋住', { timeout: 250000 }, async t => {
+  for (const phone of [[667, 375], [812, 375], [844, 390]]) {
+    const page = await open(t, { phone });
+    for (const key of ['engine1', 'engine3']) {
+      await go(page, key);
+      const hit = await run(page, () => {
+        const q = T.q(), cv = battleScene.game.canvas.getBoundingClientRect(), k = cv.width / 1170, eye = q.thing('eye').def, half = (eye.size || 64) / 2;
+        const E = { left: cv.left + (eye.x - half) * k, right: cv.left + (eye.x + half) * k, top: cv.top + (eye.y - half) * k, bottom: cv.top + (eye.y + half) * k };
+        const boxes = [...document.querySelectorAll('button')].filter(e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map(e => [e.id, e.getBoundingClientRect()]).filter(([, b]) => b.width);
+        boxes.push(['小地圖', { left: cv.left + 962 * k, right: cv.left + 1150 * k, top: cv.top + 96 * k, bottom: cv.top + 212 * k }]);
+        return boxes.filter(([, b]) => Math.min(E.right, b.right) - Math.max(E.left, b.left) > 0 && Math.min(E.bottom, b.bottom) - Math.max(E.top, b.top) > 0).map(b => b[0]);
+      });
+      assert.deepEqual(hit, [], phone.join('x') + ' ' + key);
+    }
+    await page.context().browser().close();
+  }
+});
+
+test('v83 鏡子沒照到光時有朝向箭頭；升降台上的鏡子畫在主角前面；浮箱加寬；大光石升走後光束淡掉', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  await go(page, 'engine1');
+  const arrow = await run(page, () => {
+    const out = [T.o('m2').arrow, T.o('m1').arrow]; /* m2 朝牆；m1 被月光照著：都不畫 */
+    T.act('m2'); T.act('m2'); T.step(3); out.push(T.o('m2').arrow !== null && Math.cos(T.o('m2').arrow) > .9); /* 沒光：箭頭指向右邊 */
+    const s = battleScene, mirrors = s.children.list.filter(o => o.texture?.key?.startsWith('z-mirror') && Math.abs(o.x - 440) < 2);
+    out.push(mirrors.length === 1 && mirrors[0].depth > s.hero.depth && mirrors[0].depth > s.heroWeapon.depth);
+    return out;
+  });
+  assert.deepEqual(arrow, [null, null, true, true]);
+  await go(page, 'engine2');
+  assert.deepEqual(await run(page, () => { const c = T.o('crate'); T.play('valve'); T.play('left'); return [Math.round(c.box.right - c.box.left) - 8]; }), [92]);
+  await run(page, () => { zoneWorld().solved = ['bridge', 'gate']; }); await go(page, 'engine3');
+  const fade = await run(page, () => { const q = T.q(); q.solve('engine3-lock'); T.step(200); q.solve('engine3'); T.step(5); const a = T.o('eye').beam(); T.step(120); return [a, T.o('eye').beam(), T.o('eye').gone]; });
+  assert.deepEqual(fade, [1, 0, true]);
+  await go(page, 'engine2', 'next'); await go(page, 'engine3');
+  assert.equal(await run(page, () => T.o('eye').beam()), 0);
 });

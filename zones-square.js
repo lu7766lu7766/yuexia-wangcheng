@@ -123,7 +123,7 @@ class SquareRoom extends QuestRoom{
   dropLamp(){
     const s=this.s,b=this.boss,L=SQUARE_LAMP,a={name:this.act.name,stage:"open",t:0,len:1e9,lamp:"fall"};
     this.act=a;this.lampCool=L.cool;this.lampAway=true;this.fx.clear();this.warn.setVisible(false);b.clearTint();b.setScale(this.k);
-    if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on");
+    if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on").setScale(88/this.leverIm.height);
     playCue("gear-equip",.7);
     const x=b.x;this.lamp.setDepth(9.5); /* 在石像前面、主角後面 */
     s.tweens.add({targets:[this.lamp,this.lampChain,this.lampGlow],x,duration:120,ease:"Sine.Out",onComplete:()=>{
@@ -158,11 +158,11 @@ class SquareRoom extends QuestRoom{
   hoist(){this.hangLamp(0);this.s.tweens.add({targets:this.lamp,y:SQUARE_LAMP.bottom,duration:SQUARE_LAMP.descend,ease:"Sine.Out"})}
   resetLamp(){
     this.lampCool=0;this.lampTold=false;this.hangLamp(SQUARE_LAMP.bottom);
-    if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+    if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off").setScale(88/this.leverIm.height);
   }
   stepLamp(time,dt){
     if(this.lampCool>0&&!this.s.physics.world.isPaused&&!QuestUi.open&&(this.lampCool-=dt)<=0){
-      if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+      if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off").setScale(88/this.leverIm.height);
       playCue("ui-click",1.4);this.s.fxRing(SQUARE_LAMP.x,SQUARE_LAMP.bottom-40,0xffe694,1);
     }
     if(this.lampAway&&!this.stuck&&this.lampCool<=SQUARE_LAMP.descend)this.hoist();
