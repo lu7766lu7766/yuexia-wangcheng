@@ -114,6 +114,8 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   const mark = srv.log.length;
   await page.evaluate(() => battleScene.finishPractice(true));
   await page.waitForFunction(() => Music.playing === 'explore', null, { timeout: 30000 });
+  /* 配樂練習中就放了，上面那句不代表開始預抓：預抓走遊戲時鐘，機器忙的時候會晚很多。等下一關的圖真的要齊（最多 60 秒），之後照舊再看 3 秒有沒有多抓 */
+  for (const until = Date.now() + 60000; Date.now() < until && first.some(f => !here.includes(f) && !srv.asked(mark).includes(f));) await page.waitForTimeout(100);
   await page.waitForTimeout(3000);
   const got = srv.asked(mark);
   assert.deepEqual(first.filter(f => !got.includes(f) && !here.includes(f)), []); /* 這間房已經畫過的圖不會再抓一次 */

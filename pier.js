@@ -5,7 +5,7 @@
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd84/";
   const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-arch-exit":ART+"arch-exit.webp","p-sign-stone":"assets/hd82/sign-stone.webp"};
-  /* 船夫：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，月光從左上打出輪廓 */
+  /* 船夫：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，只有朝燈籠那一側染上暖光，其餘沉進夜色 */
   function ferrymanTexture(s){
     const key="z-cv-ferryman";
     if(!s.textures.exists(key))s.textures.addCanvas(key,fbCanvas(1,220,360,c=>{
@@ -13,17 +13,22 @@
         c.lineTo(74,340);c.lineTo(84,352);c.lineTo(110,342);c.lineTo(136,352);c.lineTo(160,342);c.bezierCurveTo(152,292,152,224,146,176);
         c.bezierCurveTo(142,138,130,112,116,104);c.closePath()};
       const hat=()=>{c.beginPath();c.moveTo(105,36);c.bezierCurveTo(128,48,154,76,176,92);c.bezierCurveTo(132,108,80,108,36,94);c.bezierCurveTo(60,76,82,48,105,36);c.closePath()};
+      /* 燈籠的暖光只打在朝燈的那一側：塗在形狀裡面，離燈越遠越淡 */
+      const lamp=(path,edge)=>{c.save();path();c.clip();
+        const g=c.createRadialGradient(198,56,8,198,56,250);g.addColorStop(0,"rgba(255,184,100,.95)");g.addColorStop(.45,"rgba(235,140,70,.5)");g.addColorStop(1,"rgba(200,100,60,0)");
+        path();c.strokeStyle=g;c.lineWidth=edge;c.stroke();c.globalAlpha=.22;c.fillStyle=g;c.fillRect(0,0,220,360);c.restore()};
       /* 撐篙 */
+      const pole=c.createLinearGradient(0,12,0,356);pole.addColorStop(0,"#c98f50");pole.addColorStop(.4,"#4a3a30");pole.addColorStop(1,"#14121c");
       c.lineCap="round";c.strokeStyle="#0b0a14";c.lineWidth=9;c.beginPath();c.moveTo(178,12);c.lineTo(164,356);c.stroke();
-      c.strokeStyle="#5d6a9c";c.lineWidth=2;c.beginPath();c.moveTo(175,14);c.lineTo(161,354);c.stroke();
+      c.strokeStyle=pole;c.lineWidth=2;c.beginPath();c.moveTo(179,14);c.lineTo(165,354);c.stroke();
       const cloak=c.createLinearGradient(30,100,170,330);cloak.addColorStop(0,"#2b3154");cloak.addColorStop(.5,"#161a30");cloak.addColorStop(1,"#0a0b16");
-      body();c.fillStyle=cloak;c.fill();c.lineWidth=3;c.strokeStyle="rgba(150,178,240,.75)";c.stroke();
+      body();c.fillStyle=cloak;c.fill();lamp(body,9);
       c.strokeStyle="rgba(8,8,18,.8)";c.lineWidth=3;for(const [x1,x2] of [[92,70],[108,104],[124,140]]){c.beginPath();c.moveTo(x1,150);c.quadraticCurveTo((x1+x2)/2,250,x2,338);c.stroke()}
       /* 臉藏在斗笠的影子裡，只看得到下巴和鬍子 */
       c.fillStyle="#1b1420";c.beginPath();c.ellipse(105,108,19,18,0,0,7);c.fill();
       c.fillStyle="#8d93ab";c.beginPath();c.moveTo(92,112);c.quadraticCurveTo(105,150,116,112);c.quadraticCurveTo(105,120,92,112);c.fill();
       const straw=c.createLinearGradient(40,40,170,104);straw.addColorStop(0,"#8b7a52");straw.addColorStop(.5,"#4e4330");straw.addColorStop(1,"#241f18");
-      hat();c.fillStyle=straw;c.fill();c.lineWidth=2.5;c.strokeStyle="rgba(214,226,255,.8)";c.stroke();
+      hat();c.fillStyle=straw;c.fill();lamp(hat,6);
       c.strokeStyle="rgba(20,16,10,.55)";c.lineWidth=1.5;for(const x of [58,78,98,118,138,156]){c.beginPath();c.moveTo(105,40);c.lineTo(x,99);c.stroke()}
       /* 握篙的手 */
       c.fillStyle="#2a2138";c.beginPath();c.moveTo(130,150);c.quadraticCurveTo(156,166,172,178);c.lineTo(166,194);c.quadraticCurveTo(146,190,126,178);c.closePath();c.fill();
@@ -34,6 +39,9 @@
       c.fillStyle=glow;c.fillRect(168,26,52,60);
       c.fillStyle="#140e08";c.fillRect(188,40,20,4);c.fillRect(188,70,20,5);
       c.fillStyle="#ffd98a";c.fillRect(190,44,16,26);c.strokeStyle="#4a3310";c.lineWidth=2;c.strokeRect(190,44,16,26);c.beginPath();c.moveTo(198,44);c.lineTo(198,70);c.stroke();
+      /* 下襬和篙尾往下暗掉，跟地面接在一起 */
+      c.save();c.globalCompositeOperation="source-atop";const dusk=c.createLinearGradient(0,270,0,356);dusk.addColorStop(0,"rgba(6,8,20,0)");dusk.addColorStop(1,"rgba(6,8,20,.8)");
+      c.fillStyle=dusk;c.fillRect(0,270,220,90);c.restore();
     }));
     return key;
   }
@@ -54,7 +62,7 @@
         im=zoneImg(s,"t-arch-exit",d.x,B+8,226,3.4,104);
         room.plate(d.x,B-240,"回雲渡口");
       }else{
-        softShadow(s,d.x,B+4,110,15,.6);
+        softShadow(s,d.x,B+4,170,24,.85); /* 腳下的影子：不然像貼在畫面上 */
         im=s.add.image(d.x,B+6,ferrymanTexture(s)).setOrigin(.5,1).setScale(.56).setDepth(8.4);
         room.plate(d.x+2,B-216,"船夫");
       }

@@ -262,16 +262,20 @@ test('B：跨區往返（城門守衛廳↔主幹四房）、霧牆阻擋與原�
       tex: battleScene.textures.getTextureKeys().length,
       listeners: battleScene.physics.world.listenerCount('worldstep')
     });
+    /* 貼圖要等隔壁房的預抓收完再數，不然把「還在下載」當成「變多了」 */
+    const settled = async () => { for (let i = 0; i < 600 && (CastleRun.prefetched.size || battleScene.quest.busy); i++) await wait(); await wait(); };
     await Zones.edgeGo(battleScene.quest, 'trunk-hall', 'right', { at: '' });
-    await wait();
+    await settled();
+    /* 先來回一趟，兩間房的隔壁圖都到齊 */
+    for (const [to, dir] of [['trunk-west', 'left'], ['trunk-hall', 'right']]) { Zones.edgeGo(battleScene.quest, to, dir, { at: '' }); await settled(); }
     const start = snap();
     for (let i = 0; i < 60; i++) {
       const to = i % 2 === 0 ? 'trunk-west' : 'trunk-hall';
       const dir = to === 'trunk-west' ? 'left' : 'right';
       Zones.edgeGo(battleScene.quest, to, dir, { at: '' });
     }
-    await wait();
-    return { start, end: snap() };
+    await settled();
+    return { start, end: snap(), inFlight: CastleRun.prefetched.size };
   });
   assert.equal(leak.end.tex, leak.start.tex, '貼圖數不可增加');
   assert.equal(leak.end.listeners, leak.start.listeners, 'worldstep 監聽器不可增加');

@@ -1086,13 +1086,15 @@ class ZoneRoom{
     s.hero.setPosition(x,y);s.hero.setVelocity(0,0);s.syncHeroBody();s.restoreHeroIdle();this.lastX=x;this.rider=null;
   }
   onDown(){this.rider=null}
-  /* 探索倒下不算敗北：開啟大地圖且有使用過歇腳間→回最近用過的歇腳間；否則回本房入口。血補一半、已解機關保留 */
+  /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
   lost(){
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){
       const rest=Castle.world().rest;
-      if(rest.room==="rest"){enterRest(undefined,{zone:this.key,at:s.cfg.at||""});return}
-      Zones.enter(rest.room,rest.entry||"exit",{hp:halfHp,mana:s.mana});return;
+      s.hp=halfHp;
+      const t=Castle.resolveTarget(rest.zone,rest.room);
+      if(t.fallback){Zones.enter(t.room,t.entry,{hp:halfHp,mana:s.mana});return} /* 歇腳點那一區被老師關了：退回主幹 */
+      enterRest(undefined,rest.zone===CASTLE.trunkZone?{zone:CASTLE.trunkStart,at:"restDoor"}:{zone:rest.room,at:"rest"});return;
     }
     const [x,y]=this.entry;this.place(x,y);s.hp=halfHp;s.invulnUntil=s.time.now+2000;s.drawHud();
     for(const m of s.mobs.getChildren()){
@@ -1203,6 +1205,7 @@ Object.assign(ZONE_PARTS,{
     softShadow(s,d.x,B+5,150,16,.6);
     const im=zoneImg(s,tex(),d.x,B+6,68,6.4,124);
     zoneWayPlate(room,d,92);
+    let high=false; /* 跳起來過：下次落到井上就算落井 */
     return {r:62,mark:()=>open()?zoneWayMark(room,op()):"new",
       use:()=>{
         if(!open()){zoneWorld(room.zoneId).solved.push("well-open");save(true);
@@ -1211,8 +1214,12 @@ Object.assign(ZONE_PARTS,{
         room.say0("跳起來，落進井裡！");
       },
       update:()=>{
-        const h=s.hero,b=h.body;
-        if(open()&&!room.busy&&!room.locked&&!b.blocked.down&&b.velocity.y>0&&Math.abs(h.x-d.x)<40&&b.bottom>B-64&&b.bottom<B-6)room.takeOpening(op());
+        const h=s.hero,b=h.body,land=b.blocked.down;
+        if(!land&&b.bottom<B-20)high=true;
+        /* 下落中靠近井口，或畫面卡到中間那幾幀沒跑到、已經落地：兩種都算。範圍跟井口圖、頭上符號一樣寬 */
+        const dropped=high&&(land?Math.abs(b.bottom-B)<14:b.velocity.y>0&&b.bottom>B-64);
+        if(land)high=false;
+        if(dropped&&Math.abs(h.x-d.x)<62&&open()&&!room.busy&&!room.locked)room.takeOpening(op());
       }};
   },
   /* 前庭捷徑：拿到那一區的鑰匙，回到前庭時鐵柵拉開、露出梯子 */
