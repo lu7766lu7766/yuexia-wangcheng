@@ -925,11 +925,19 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:45,text:"記住橫樑燈的順序：新月 → 星 → 滿月，關門要倒過來。"},
         {at:90,text:"移台降下才能跨過斷崖缺口，發亮的就是下一步。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"}]),
+      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
+       {type:"reply-shortcut",id:"short-reply",x:82}]),
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
       platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),
-      things:[{type:"door",id:"back",x:90}]}
+      things:[{type:"door",id:"back",x:90}]},
+    "reply-10":{name:"石縫密室",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      platforms:[{x1:460,x2:710,top:GROUND_Y-115}],
+      goal:"目標：打開石縫密室的寶箱",intro:"變霧穿過石縫找到密室了！裡面藏著舊手稿與寶藏。",
+      things:[
+        {type:"reply-chest",id:"reply-c2",x:585,base:GROUND_Y-115},
+        {type:"reply-chest",id:"reply-c3",x:860}
+      ]}
   });
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
@@ -950,9 +958,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
   Castle.registerZone("pro-05",{
     name:"回信室",prefix:"回信室",chapter:"pro",stageId:"pro-05",gateKey:"回信室",legacyDefaultOpen:true,built:true,
     start:"reply-1",fallback:"trunk-upper",bgm:"search",
-    chests:["reply-c1"],
+    chests:["reply-c1","reply-c2","reply-c3"],
     shorts:["trunk"],
-    solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8"],
+    solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
