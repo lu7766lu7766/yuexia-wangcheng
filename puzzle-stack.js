@@ -6,6 +6,8 @@ const PuzzleStack = (() => {
   const JUMP = 115;
   const GAP = 130;
   const FLOOR = 470;
+  /* 高處的出口與拉桿：離第二層踏面 130 px，遊戲裡這幾房頂多跳上 122 px，少一塊石頭就上不去。 */
+  const HIGH = 120;
   const always = () => true;
   const point = (x, y, level, left, right, open = always) => ({ x, y, level, left, right, open });
   const socket = (name, island, x, y, items, open = always, frame = false) => ({
@@ -91,12 +93,12 @@ const PuzzleStack = (() => {
     2: makeRoom("大中小", "learn", 820, {
       entry: "pile", door: "door",
       items: { big, medium, small },
-      homes: { pile: { big: 110, medium: 220, small: 330 } },
+      homes: { pile: { big: 100, medium: 240, small: 335 } },
       sites: {
         pile: point(220, FLOOR, 0, 48, 385),
         base: point(405, FLOOR, 0, 385, 490),
         ...towerSites(465),
-        door: point(695, 125, 3, 610, 785),
+        door: point(695, HIGH, 3, 610, 785),
       },
       slots: tower(465, "base"),
       controls: {},
@@ -152,9 +154,9 @@ const PuzzleStack = (() => {
     5: makeRoom("雙塔", "hard", 1280, {
       entry: "pile", door: "door",
       items: { big: item("雙槽大石", 365, 110, "大"), left: medium, right: medium, small },
-      homes: { pile: { big: 105, left: 265, right: 375, small: 485 } },
+      homes: { pile: { big: 186, small: 403, left: 464, right: 548 } },
       sites: {
-        pile: point(320, FLOOR, 0, 40, 530),
+        pile: point(320, FLOOR, 0, 40, 580),
         base: point(660, FLOOR, 0, 530, 905),
         "left-base": point(650, 360, 1, 565, 750, after("base-slot")),
         "right-base": point(870, 360, 1, 750, 935, after("base-slot")),
@@ -162,8 +164,8 @@ const PuzzleStack = (() => {
         "right-mid": point(870, 250, 2, 827, 913, after("mid-right")),
         "left-top": point(650, 140, 3, 623, 677, after("top-left")),
         "right-top": point(870, 140, 3, 843, 897, after("top-right")),
-        latch: point(495, 125, 3, 440, 545),
-        door: point(1090, 125, 3, 1005, 1230, state => state.on.latch === true),
+        latch: point(495, HIGH, 3, 440, 545),
+        door: point(1090, HIGH, 3, 1005, 1230, state => state.on.latch === true),
       },
       slots: {
         "base-slot": socket("雙槽石座", "base", 760, FLOOR, ["big"]),
@@ -172,7 +174,7 @@ const PuzzleStack = (() => {
         "top-left": socket("左小石槽", "left-mid", 650, 250, ["small"], after("mid-left")),
         "top-right": socket("右小石槽", "right-mid", 870, 250, ["small"], after("mid-right")),
       },
-      controls: { latch: { name: "左塔拉桿", island: "latch", x: 495, y: 125 } },
+      controls: { latch: { name: "左塔拉桿", island: "latch", x: 495, y: HIGH } },
       paths: [["pile", "base", "left-base", "right-base", "right-mid", "right-top", "door"],
         ["left-base", "left-mid", "left-top", "latch"]],
       unlocked: state => state.on.latch === true && has(state, "top-right"),
@@ -181,7 +183,7 @@ const PuzzleStack = (() => {
     7: makeRoom("架中架", "mixed", 1310, {
       entry: "pile", door: "door",
       items: { ...numbered, rack, dot: item("圓點石", 62, 36, "•") },
-      homes: { pile: { rack: 70, dot: 180, one: 290, two: 400, three: 510 } },
+      homes: { pile: { rack: 92, dot: 180, one: 290, two: 400, three: 510 } },
       sites: {
         pile: point(304, FLOOR, 0, 22, 565),
         rack: point(704, FLOOR, 0, 565, 1025),
@@ -207,7 +209,7 @@ const PuzzleStack = (() => {
     8: makeRoom("倒塔重建", "mixed", 1700, {
       entry: "pile", door: "door",
       items: { big, medium, small, ...frameParts, rack, dot: item("橋芯石", 72, 36, "•") },
-      homes: { pile: { wide: 90, half: 160, big: 280, rack: 340, medium: 390, dot: 455, small: 500 },
+      homes: { pile: { wide: 90, half: 160, big: 290, rack: 350, medium: 400, dot: 455, small: 470 },
         shelf: { rack: 1020, dot: 1135 } },
       initialAt: { wide: "whole", rack: "home:shelf", dot: "home:shelf" },
       sites: {
@@ -215,16 +217,16 @@ const PuzzleStack = (() => {
         apron: point(670, FLOOR, 0, 530, 815),
         base: point(850, FLOOR, 0, 815, 977),
         ...towerSites(900),
-        shelf: point(1080, 125, 3, 990, 1220),
-        "bridge-base": point(1280, 125, 3, 1220, 1340, after("bridge-mount")),
-        "bridge-end": point(1425, 125, 3, 1350, 1500, after("bridge-core")),
-        door: point(1595, 125, 3, 1535, 1665),
+        shelf: point(1080, HIGH, 3, 990, 1220),
+        "bridge-base": point(1280, HIGH, 3, 1220, 1340, after("bridge-mount")),
+        "bridge-end": point(1425, HIGH, 3, 1350, 1500, after("bridge-core")),
+        door: point(1595, HIGH, 3, 1535, 1665),
       },
       slots: {
         ...rubble("apron", 560, FLOOR),
         ...tower(900, "base", clearRubble),
-        "bridge-mount": socket("平橋架座", "shelf", 1230, 125, ["rack"], always, true),
-        "bridge-core": socket("橋芯槽", "bridge-base", 1385, 125, ["dot"], after("bridge-mount")),
+        "bridge-mount": socket("平橋架座", "shelf", 1230, HIGH, ["rack"], always, true),
+        "bridge-core": socket("橋芯槽", "bridge-base", 1385, HIGH, ["dot"], after("bridge-mount")),
       },
       controls: {},
       paths: [["pile", "apron", "base", "big-top", "mid-top", "small-top", "shelf", "bridge-base", "bridge-end", "door"]],

@@ -1890,6 +1890,8 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 #joyBase{transform:translate(-50%,-50%) scale(var(--joy-scale,1))}
 #joyBase{opacity:calc(.35*var(--ctl-o,1)*var(--all-o,1))} /* 沒按住時淡一點，不擋住人和門 */
 #joyBase.active{opacity:calc(.6*var(--ctl-o,1)*var(--all-o,1))}
+/* 搖桿底下有要按的東西（zones.js yieldStick）：沒按住時更淡 */
+body.stick-yield #joyBase:not(.active){opacity:calc(.12*var(--ctl-o,1)*var(--all-o,1))}
 /* 調整按鍵位置：所有鍵都顯示（含未解鎖的變身鍵）並標名稱，稍微不透明方便看 */
 #scr-game.layout-edit .skill{--rest-o:.85;--down-o:.85}
 #scr-game.layout-edit .skill-transform.state-locked{display:flex;filter:grayscale(.8)}

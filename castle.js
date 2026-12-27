@@ -527,7 +527,7 @@ const Castle={
       }
     }
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
-    if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file]); /* 這間會出場的小怪 */
+    if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },
   async ensureRoomTextures(scene,roomKey){

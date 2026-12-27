@@ -13,7 +13,7 @@ function guardData(stageId,extra){
   return {...base,bg:null,width:1170,gate:0,startX:extra.startX??190,exit:extra.exit??90,keeper:-400,bossX:base.bossX-S0,platforms:extra.platforms,props:[],
     candles:extra.candles??base.candles.map(x=>x-S0),braziers:[],quiz:extra.quiz||base.quiz,
     scene:{...base.scene,braziers:null,...extra.scene},
-    boss:{...B,left:B.left-S0,right:B.right-S0},
+    boss:{...B,left:B.left-S0,right:B.right-S0,...extra.boss},
     result:extra.result||base.result,talk:{...base.talk,...extra.talk},guard:extra.guard};
 }
 
