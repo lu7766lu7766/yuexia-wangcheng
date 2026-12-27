@@ -15,6 +15,7 @@ const REPLY_TEX={
   "r-candle":"assets/hd12/candle.webp",
   "r-crack-wall":"assets/hd84/crack-wall.webp",
   "r-crack-wall-broken":"assets/hd84/crack-wall-broken.webp",
+  "r-ladder":"assets/hd84/ladder.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp",
   "z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries([
@@ -86,13 +87,13 @@ const ReplyChaseUI=(()=>{
   return {show,update,hide};
 })();
 
-/* ===== 斷崖（共用手繪 chasm-left／right／deep；depth 6.03–6.06 蓋掉 stonePit 白亮條且接齊地磚） ===== */
+/* ===== 斷崖（共用手繪 chasm-left／right／deep；depth 6.12–6.15 蓋掉 stonePit 白亮條且接齊地磚） ===== */
 function replyChasm(s,from,to){
   const gap=to-from,H=86;
   if(s.textures.exists("r-chasm-deep")&&s.textures.exists("r-chasm-left")&&s.textures.exists("r-chasm-right")){
-    s.add.image(from-16,GROUND_Y-4,"r-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,H).setDepth(6.03);
-    s.add.image(from-82,GROUND_Y-8,"r-chasm-left").setOrigin(0,0).setDisplaySize(112,H).setDepth(6.06);
-    s.add.image(to+82,GROUND_Y-8,"r-chasm-right").setOrigin(1,0).setDisplaySize(112,H).setDepth(6.06);
+    s.add.image(from-16,GROUND_Y-6,"r-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,H).setDepth(6.12);
+    s.add.image(from-84,GROUND_Y-8,"r-chasm-left").setOrigin(0,0).setDisplaySize(116,H).setDepth(6.15);
+    s.add.image(to+84,GROUND_Y-8,"r-chasm-right").setOrigin(1,0).setDisplaySize(116,H).setDepth(6.15);
     return;
   }
   const key="r-cv-chasm-"+gap;
@@ -282,10 +283,9 @@ function replyGateView(room,initState,cfg){
     for(let xx=st.x-st.w/2+2;xx<st.x+st.w/2-2;xx+=12){
       groove.lineBetween(xx,maxTop,Math.min(st.x+st.w/2-2,xx+6),maxTop);
     }
-    /* 地緣嵌槽（即使收起也看得出來有顆石頭埋在底下） */
+    /* 地緣極淡石縫刻痕（去掉藍黃亮色短橫條，避免看起來像破圖） */
     const rim=s.add.graphics().setDepth(3.3);
-    rim.fillStyle(0x2a3350,1).fillRect(st.x-st.w/2-2,maxBot-6,st.w+4,8);
-    rim.fillStyle(hex,.55).fillRect(st.x-st.w/2+4,maxBot-5,st.w-8,3);
+    rim.fillStyle(0x1b2236,.75).fillRect(st.x-st.w/2,maxBot-4,st.w,5);
 
     const mid=isStar?null:s.add.tileSprite(st.x,st.bottomY,st.w,1,"r-stone-moon-mid").setOrigin(.5,0).setDepth(3.8).setVisible(false);
     const cap=img(capKey,st.x,st.topY,st.w,44,4.0).setOrigin(.5,0).setVisible(false);
@@ -804,14 +804,11 @@ function replyChestPart(room,d){
 }
 function replyShortcutPart(room,d){
   const s=room.s,w=()=>zoneWorld(room.zoneId),done=()=>w().short.includes("trunk")||room.done("reply-short"),active=()=>room.opened("reply-8")||done();
-  const g=s.add.graphics({x:d.x,y:GROUND_Y+4}).setDepth(3.6);
-  const paint=()=>{
-    g.clear();const on=active();
-    g.fillStyle(on?0x4ade80:0x475569,.9).fillRoundedRect(-18,-108,36,108,6);
-    g.lineStyle(2,on?0xfff4c2:0x94a3b8,.9).strokeRoundedRect(-18,-108,36,108,6);
-    for(let yy=-94;yy<-10;yy+=20)g.lineStyle(3,on?0xfde68a:0x64748b,1).lineBetween(-12,yy,12,yy);
-  };
-  paint();room.plate(d.x,GROUND_Y-118,"捷徑梯");
+  const im=s.textures.exists("r-ladder")
+    ?s.add.image(d.x,GROUND_Y+4,"r-ladder").setOrigin(.5,1).setDisplaySize(54,152).setDepth(3.6)
+    :s.add.rectangle(d.x,GROUND_Y-54,32,108,0x475569).setDepth(3.6);
+  const paint=()=>{im.setTint(active()?0xffffff:0x7e88a3).setAlpha(active()?1:.72)};
+  paint();room.plate(d.x,GROUND_Y-160,"捷徑梯");
   return {r:56,mark:()=>active()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("梯子鎖住了，過了這一間再放下來。");return}
@@ -884,7 +881,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
   }
   Object.assign(ZONES.rooms,{
     "reply-1":{name:"抄寫前廳",width:1170,safe:true,bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
-      goal:"目標：往右進一開一關（左邊是守衛門）",intro:"回信室前廳。找抄寫師聊聊，右邊開始解開成對符文。",
+      goal:"目標：往右探索回信室",intro:"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
       things:[
         {type:"door",id:"to-trunk",x:310,to:"trunk-upper",at:"to-reply1",label:"回上層迴廊"},
         {type:"door",id:"to-guard",x:440,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
@@ -893,49 +890,49 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {type:"reply-chest",id:"reply-c1",x:920}
       ]},
     "reply-2":replyGateRoom(2,"r-bg-gate",1136,{
-      goal:"目標：開月門踩石越牆，再關月門露出出口",
-      intro:"開月門讓月紋石長高，踩過石牆後從右邊關門，出口石頭才會縮回。",
+      goal:"目標：到右邊的出口",
+      intro:"前面的石牆太高過不去。看看左邊的門和牆邊的石槽。",
       doneText:"石頭縮回了！右邊的門開了。",
       hints:[
-        {at:40,text:"先拉左邊的「開月門」把手，讓月紋石長高。"},
-        {at:80,text:"踩著兩根月紋石翻過石牆，到右邊凹室拉「關月門」。",glow:"next"},
+        {at:40,text:"打開月門，注意房裡哪些石頭會跟著變化。"},
+        {at:80,text:"翻過石牆後，出口前好像也有東西擋著。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "reply-3":replyGateRoom(3,"r-bg-gate",1106,{
-      goal:"目標：上台關月門縮石，再升起右側閘門",
-      intro:"前人忘了關月門，月紋石撐滿了。踩上去從高台關門，再拉閘門出口。",
-      doneText:"石頭縮回、閘門升起了！往右上樓進門中門。",
-      doneGoal:"目標：進右側門上樓到門中門",
+    "reply-3":replyGateRoom(3,"r-bg-gate",1136,{
+      goal:"目標：升起右邊的閘門",
+      intro:"這間房好像有人忘了什麼，出口被擋住了。",
+      doneText:"閘門升起了！往右進下一間。",
+      doneGoal:"目標：進右側的門",
       hints:[
-        {at:40,text:"進房時月門已經開著，先踩兩根月紋石上高台。"},
-        {at:80,text:"在高台拉「關月門」，落回地面後拉「升閘門」。",glow:"next"},
+        {at:40,text:"進房時已經有一道門開著，高處似乎有東西可以碰。"},
+        {at:80,text:"石頭縮回去之後，右邊的閘門把手才走得到。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply4",x:1025,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),
+      [{type:"door",id:"to-reply4",x:1045,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),
     "reply-4":replyGateRoom(4,"r-bg-gate",36,{
-      goal:"目標：開月門再星門、切移台放橋，反順序關門開閘",
-      intro:"門中門：月門開了再上高台開星門，出來時要先關星再關月。",
-      doneText:"門中門通過！往左進兩扇月門。",
-      doneGoal:"目標：往左進兩扇月門",
+      goal:"目標：升起右邊的閘門離開",
+      intro:"高台分成兩段，中間還有吊橋沒放下。",
+      doneText:"閘門升起了！往左進下一間。",
+      doneGoal:"目標：往左進下一間",
       hints:[
-        {at:45,text:"先開月門登高開星門，再切移台放吊橋到對岸。"},
-        {at:90,text:"過橋後先關星門，落下再關月門，最後開閘。",glow:"next"},
+        {at:45,text:"看看橫樑上的燈，亮起的順序代表什麼？"},
+        {at:90,text:"若關門沒反應，留意發黃圈的那一道。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),
     "reply-5":replyGateRoom(5,"r-bg-gate",36,{
-      goal:"目標：開新月與滿月升上高台，放橋折返關滿月再關新月開閘",
-      intro:"兩扇月門各自管一群石頭！先開新月再滿月，放吊橋後往左折返關滿月。",
-      doneText:"雙月門都照順序關好了！往左進墨水庫。",
-      doneGoal:"目標：往左進墨水庫",
+      goal:"目標：到對面的高台，再打開出口閘門",
+      intro:"房裡有兩道不同的月門，各自連著不同的石頭。",
+      doneText:"出口閘門開了！往左進下一間。",
+      doneGoal:"目標：往左進下一間",
       hints:[
-        {at:45,text:"站在新月／滿月石上開門，石頭會像電梯一樣把你抬上去。"},
-        {at:90,text:"兩門都開才能放吊橋；放好往左折返關滿月，再下樓關新月。",glow:"next"},
+        {at:45,text:"新月和滿月刻紋對應各自的石頭，留意它們會停在哪裡。"},
+        {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
-      goal:(w,room)=>!w.solved.includes("reply-ambush")?"目標：打退墨水庫的飛書與石像鬼":"目標：進左側門到雙層交錯（最左石縫可變霧穿過）",
-      doneGoal:"目標：進左側門到雙層交錯（最左石縫可變霧穿過）",
-      intro:"空氣裡都是濃墨味，小心伏擊！左邊石縫似乎能變成霧穿過去。",
-      doneText:"伏擊清空了！左側通往雙層交錯的門開了。",
+      goal:(w)=>!w.solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：前往左側開啟的門",
+      doneGoal:"目標：前往左側開啟的門",
+      intro:"空氣裡都是濃墨味，小心周圍動靜！",
+      doneText:"伏擊清空了！左側的門開了。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
         {type:"reply-ambush",id:"ambush",x:620,flag:"reply-ambush",triggerX:620,mobs:[[520,"grimoire"],[780,"gargoyle"]]},
@@ -944,32 +941,32 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {type:"reply-door",id:"exit",x:240,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
-      goal:"目標：星石清下層、月石壓踏板扣橋，關門對位閘門出口",
-      intro:"星石浮起清出下層，月石長高壓住頂上踏板；橋扣住後仍要關門縮石並把移台降回。",
-      doneText:"雙層交錯解開了！往右進失控長廊。",
+      goal:"目標：抵達右邊的出口閘門",
+      intro:"上下兩層交錯著不同的石頭，頂上還有機關。",
+      doneText:"出口開了！往右進失控長廊。",
       doneGoal:"目標：往右進失控長廊",
       hints:[
-        {at:45,text:"先開星門浮起星石，才能走過下層去乘升降移台。"},
-        {at:90,text:"上層需要月門把踏板壓住才能扣橋；過橋關星、落下關月並把移台降回。",glow:"next"},
+        {at:45,text:"下層和上層各自需要留意不同刻紋的石頭。"},
+        {at:90,text:"上方的踏板壓下去時，右邊的橋似乎會有反應。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply6",x:92,to:"reply-6",at:"to-reply7",label:"回墨水庫"}]),
-    "reply-8":replyGateRoom(8,"r-bg-long",1644,{
-      goal:"目標：依序開三門、照反順序關完（左上可開關追逐）",
-      intro:"三道門由左到右依序開，過移台後照相反順序關。左上角可隨時開關墨影追逐。",
-      doneText:"三道門都照順序關完了！右邊通往守衛房。",
+    "reply-8":{...replyGateRoom(8,"r-bg-long",1644,{
+      goal:"目標：走到長廊盡頭，別留下開著的門",
+      intro:"長廊上有好幾道門與移台。左上角可隨時開關追逐。",
+      doneText:"長廊盡頭的門開了！右邊通往守衛房。",
       hints:[
-        {at:45,text:"記住橫樑燈的順序：新月 → 星 → 滿月，關門要倒過來。"},
-        {at:90,text:"移台降下才能跨過斷崖缺口，發亮的就是下一步。",glow:"next"},
+        {at:45,text:"留意橫樑燈亮起的先後，後面關門的順序會用到。"},
+        {at:90,text:"移台會接起地面缺口；若關錯，發亮的那一道還開著。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
-       {type:"reply-shortcut",id:"short-reply",x:82}]),
+       {type:"reply-shortcut",id:"short-reply",x:82}]),padL:180},
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
       platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),
       things:[{type:"door",id:"back",x:90}]},
     "reply-10":{name:"石縫密室",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       platforms:[{x1:460,x2:710,top:GROUND_Y-115}],
-      goal:"目標：打開石縫密室的寶箱",intro:"變霧穿過石縫找到密室了！裡面藏著舊手稿與寶藏。",
+      goal:"目標：探索石縫密室",intro:"穿過石縫進到密室了，看看裡面藏了什麼。",
       things:[
         {type:"reply-chest",id:"reply-c2",x:585,base:GROUND_Y-115},
         {type:"reply-chest",id:"reply-c3",x:860}

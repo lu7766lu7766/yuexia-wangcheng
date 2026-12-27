@@ -128,7 +128,7 @@
        進房時月門已經開著；踩著撐滿的月紋石到上層關門，石頭縮回後下樓拉起閘門 */
     3: Object.freeze({
       id: 3, name: "忘了關", tier: "learn",
-      width: 1140, height: 540, groundY: GROUND_Y,
+      width: 1170, height: 540, groundY: GROUND_Y,
       summary: "前人沒關月門讓石頭撐滿，上台關門縮石，再拉起右側閘門。",
       destinationCount: 2, operableCount: 3,
       requiredDoors: Object.freeze(["moon"]),
@@ -141,7 +141,7 @@
       initialPlats: Object.freeze({}),
       startZone: "left", exitZone: "exit",
       platforms: Object.freeze([
-        { id: "gMain", x1: 40, x2: 1100, y: 470, floor: 0, kind: "ground" },
+        { id: "gMain", x1: 40, x2: 1130, y: 470, floor: 0, kind: "ground" },
         { id: "upper", x1: 520, x2: 720, y: 290, floor: 2, kind: "ledge" }
       ]),
       zones: Object.freeze({
@@ -151,7 +151,7 @@
         upper:    { id: "upper",    x: 610, y: 290, floor: 2, label: "關門高台" },
         mid:      { id: "mid",      x: 610, y: 470, floor: 0, label: "中庭" },
         gateZone: { id: "gateZone", x: 830, y: 470, floor: 0, label: "閘門前" },
-        exit:     { id: "exit",     x: 1020, y: 470, floor: 0, label: "出口", isExit: true }
+        exit:     { id: "exit",     x: 1060, y: 470, floor: 0, label: "出口", isExit: true }
       }),
       edges: Object.freeze([
         { from: "left",     to: "step1",    kind: "jump", requiresOpen: ["moon"], bidir: true },
