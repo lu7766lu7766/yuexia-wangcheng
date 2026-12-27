@@ -77,7 +77,7 @@ async function take(page, from, op) {
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
-    await press(page, 'ArrowUp');
+    await press(page, op.id === 'to-f10' ? 'Digit3' : 'ArrowUp'); /* 懸門畫廊的細裂縫：變成霧就飄進去 */
     if (spot.type === 'ferry') await ride(page);
     if (spot.type === 'well') {
       await page.waitForTimeout(500);
@@ -98,6 +98,7 @@ test('v84 地圖資料：Castle.check() 為空、CASTLE 與分區房預設開啟
 
 test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘站到跟前按上', { timeout: 600000 }, async t => {
   const page = await open(t); await openAll(page);
+  await run(page, () => Gates.entered.add(S.cls + '/ch1-frames')); /* v90 懸門畫廊的老師開關：這支要走遍它的開口 */
   const list = await run(page, () => Object.values(Castle.zones).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && true).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
   const bad = [];
   for (const op of list) {
@@ -107,8 +108,9 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
     await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
+      const f = zoneWorld('ch1-frames'); f.solved = ['frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-ambush', 'frames-7', 'frames-8', 'trunk']; f.short = ['trunk']; delete f.puzzle;
       S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true } : {}; save(true);
-    }, op.id === 'to-secret');
+    }, op.id === 'to-secret' || op.id === 'to-f10');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
     if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
     try {

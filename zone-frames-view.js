@@ -143,6 +143,15 @@ const FramesView=(()=>{
     return c;
   }
 
+  /* 守衛佔位圖：缺了一角的大畫框，裡面一雙眼睛 */
+  const guardHold=(s,key)=>canvas(s,key,170,210,c=>{
+    const shape=(color,pts)=>{c.fillStyle=color;c.beginPath();c.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath();c.fill()};
+    shape("#6a4a14",[6,6,120,6,108,30,164,48,164,204,6,204]);shape("#c9a227",[12,12,110,12,98,36,158,54,158,198,12,198]);
+    shape("#1b1330",[28,28,92,28,88,48,142,66,142,182,28,182]);
+    for(const x of [62,108]){c.fillStyle="#ffcf5a";c.beginPath();c.ellipse(x,98,12,7,0,0,7);c.fill();c.fillStyle="#3a1d08";c.fillRect(x-2,92,4,12)}
+    line(c,"#6c6486",4,40,150,62,132,84,156,106,134,130,152);
+  });
+
   /* 出口鎖門 */
   function lockDoor(s,x,base){
     const g=s.add.graphics().setDepth(3.4);
@@ -157,5 +166,5 @@ const FramesView=(()=>{
     return {set};
   }
 
-  return {MARKS,hex,emblem,canvas,picture,emptyFrame,card,keyArt,plaque,tag,paper,arch,bell,statue,lockDoor,SHAPES};
+  return {MARKS,hex,emblem,canvas,guardHold,picture,emptyFrame,card,keyArt,plaque,tag,paper,arch,bell,statue,lockDoor,SHAPES};
 })();

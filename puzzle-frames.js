@@ -215,11 +215,11 @@ const PuzzleFrames = (() => {
         A: { name: "月島", mark: "月", x0: 20, x1: 300, arrive: 100 },
         B: { name: "鴉島", mark: "鴉", x0: 340, x1: 1170, arrive: 700 },
         C: { name: "鹿島", mark: "鹿", x0: 1210, x1: 1690, arrive: 1290 },
-        X: { name: "月島出口台", mark: "月", x0: 40, x1: 300, arrive: 160, exit: true },
+        X: { name: "月島出口台", mark: "月", x0: 40, x1: 232, arrive: 125, exit: true },
       },
       platforms: [
         plat("a", "A", 20, 300),
-        plat("x", "X", 40, 300, 200),
+        plat("x", "X", 40, 232, 230), /* 再高，手機上頭上的符號會出框 */
         plat("b", "B", 340, 920),
         plat("bs", "B", 440, 830, SHELF),
         plat("bridge", "B", 920, 990, FLOOR, { when: s => holds(s, "bridgeFrame", id => id === "bridgePic") }),
@@ -253,7 +253,7 @@ const PuzzleFrames = (() => {
       },
       bells: [
         resetBell("A", 40), resetBell("B", 460, SHELF), recallBell("B", 690),
-        resetBell("C", 1285, SHELF), recallBell("C", 1545),
+        resetBell("C", 1315, SHELF), recallBell("C", 1545),
       ],
       goal: s => s.island === "X" && !!s.on.door4,
     }),
@@ -646,11 +646,11 @@ const PuzzleFrames = (() => {
       });
     }
     for (const [id, island] of Object.entries(data.islands)) {
-      const top = id === "X" && state.room === "8" ? 200 : FLOOR;
+      const top = id === "X" && state.room === "8" ? 230 : FLOOR;
       const color = COLORS[island.mark];
       if (!(id === "X" && state.room !== "8")) {
         const middle = (island.x0 + island.x1) / 2;
-        const labelY = top === FLOOR ? 525 : 232;
+        const labelY = top === FLOOR ? 525 : 262;
         out.push(emblem(island.mark, middle - island.name.length * 8 - 14, labelY - 5, 11));
         out.push(text(middle + 8, labelY, island.name, 15, color));
       }
