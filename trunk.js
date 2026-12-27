@@ -189,7 +189,7 @@
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
         {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
-          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。"},
+          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。",to:"sort-8",toAt:"pile"},
         {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},
         {type:"candle",id:"b",x:1040},
