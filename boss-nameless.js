@@ -77,7 +77,7 @@ class NamelessBoss{
     this.stonePlatform=s.add.zone(this.stackX,GROUND_Y+10,98,20);
     s.physics.add.existing(this.stonePlatform,true);
     this.stonePlatform.body.enable=false;
-    s.physics.add.collider(s.hero,this.stonePlatform,null,()=>s.platformFromAbove(this.stackTop),s);
+    s.physics.add.collider(s.hero,this.stonePlatform,null,()=>s.platformFromAbove(this.stonePlatform.body.top),s);
     this.stones=[];this.stack=[];this.held=null;
     this.buildRoom();
     this.setPose(this.cleared?"name-found":"idle");
@@ -455,8 +455,8 @@ class NamelessBoss{
   dropStones(){
     this.stones=[
       {id:"large",size:"lg",x:this.center-222,w:102,h:58},
-      {id:"medium",size:"md",x:this.center-8,w:84,h:53},
-      {id:"small",size:"sm",x:this.center+167,w:67,h:46}
+      {id:"medium",size:"md",x:this.center-8,w:84,h:49},
+      {id:"small",size:"sm",x:this.center+167,w:67,h:38}
     ];
     for(const [i,item] of this.stones.entries()){
       item.y=GROUND_Y;
@@ -497,8 +497,9 @@ class NamelessBoss{
     }
   }
   syncStack(){
-    const p=this.stonePlatform;
-    p.y=this.stackTop+10;p.body.updateFromGameObject();p.body.enable=this.stack.length>0;
+    const p=this.stonePlatform,settled=this.stack.filter(stone=>!stone.landing);
+    p.y=GROUND_Y-settled.reduce((h,stone)=>h+stone.h,0)+10;
+    p.body.updateFromGameObject();p.body.enable=settled.length>0;
   }
   resetStones(){
     this.releaseStone(false);

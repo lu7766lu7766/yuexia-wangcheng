@@ -201,11 +201,15 @@ test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒�
       if (q.held) return { error: '放不下石頭', id: item.id };
       step(13);
     }
+    put(q.stackX, GROUND_Y); step(3);
+    BattleInput.jump = true; BattleInput.jumpTap = true; step(47);
+    BattleInput.jump = false;
+    const reachedStack = Math.abs(s.hero.body.bottom - q.stackTop) < 3 && s.hero.body.blocked.down;
     const first = q.hp; hit(s.boss, { ultimate: true }); const head = first - q.hp;
     while (q.fighting) hit(q.weakTarget);
-    return { legs, head, mark, stack: q.stack.length, stage: q.stage };
+    return { legs, head, mark, stack: q.stack.length, reachedStack, stage: q.stage };
   });
-  assert.deepEqual(stageTwo, { legs: 1, head: 6, mark: [['lg', false], ['md', false], ['sm', false]], stack: 3, stage: 3 });
+  assert.deepEqual(stageTwo, { legs: 1, head: 6, mark: [['lg', false], ['md', false], ['sm', false]], stack: 3, reachedStack: true, stage: 3 });
   await answer(page);
   const stageThree = await page.evaluate(() => {
     const { s, q, step, put, hit } = fightTest;
