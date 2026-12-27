@@ -101,7 +101,7 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
     const bytes = srv.log.reduce((n, [f, b]) => n + (/assets\/sfx/.test(f) && !early.some(k => f.includes('/' + k + '-')) ? 0 : b), 0);
     console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
     assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
-    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f) || LATE.test(f)), [], '用不到的先不抓');
+    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77|assets\/(hd90|bgm90|sfx90)\//.test(f) || LATE.test(f)), [], '用不到的先不抓');
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
     /* 第一次開就用過的東西要進得了快取 */
     await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && 'assets/hd65/' + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });

@@ -240,6 +240,7 @@ const OFFLINE_ASSETS = [
   "assets/hd90/trunk/bg-boss.webp",
   "assets/hd90/trunk/name-tag.webp",
   "assets/hd90/trunk/tag-hook.webp",
+  "assets/hd90/giant/giant-stand.webp",
   "assets/hd90/trunk/bg-fork.webp",
   "assets/hd90/trunk/bg-rift-narrow.webp",
   "assets/hd90/trunk/blank-tablet.webp",

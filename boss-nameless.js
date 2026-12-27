@@ -40,6 +40,7 @@ const NAMELESS_SOUND=["stone-grow","stone-pick","stone-put-lg","stone-put-md","s
 const NAMELESS_PROPS=[
   ["nameless-tag","assets/hd90/trunk/name-tag.webp"],
   ["nameless-hook","assets/hd90/trunk/tag-hook.webp"],
+  ["nameless-giant","assets/hd90/giant/giant-stand.webp"],
   ...[["lg","big"],["md","mid"],["sm","small"]].map(([size,file])=>["nameless-stone-"+size,"assets/hd90/stack/stone-"+file+".webp"])
 ];
 const namelessArtKey=name=>"nameless-"+name;
@@ -71,6 +72,8 @@ class NamelessBoss{
     this.sign=s.add.text(this.center,104,"",{fontFamily:FLOAT_FONT,fontSize:"24px",fontStyle:"bold",color:"#fff0c5",
       stroke:"#20152d",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(12).setVisible(false);
     this.tag=this.makeTag();
+    this.guardGiant=s.textures.exists("nameless-giant")?
+      zoneImg(s,"nameless-giant",0,GROUND_Y+3,196,10.1).setVisible(false):null;
     this.stonePlatform=s.add.zone(this.stackX,GROUND_Y+10,98,20);
     s.physics.add.existing(this.stonePlatform,true);
     this.stonePlatform.body.enable=false;
@@ -161,7 +164,7 @@ class NamelessBoss{
         return a.stage==="wind"?this.point(415,341):
           a.stage==="act"?this.point(821,425):this.point(627,614);
       }
-      return a.stage==="wind"?this.point(440,276):this.point(650,826);
+      return a.stage==="wind"?this.point(440,276):a.stage==="act"?this.point(650,826):this.point(580,760);
     }
     if(this.stage===2&&a.kind!=="gather"){
       const [,x,y]=NAMELESS_POSES[this.pose];
@@ -297,7 +300,7 @@ class NamelessBoss{
     }
     this.syncTargets();
   }
-  announce(text,y=112){this.sign.setText(text).setPosition(this.center,y).setVisible(true)}
+  announce(text,y=112,x=this.center){this.sign.setText(text).setPosition(x,y).setVisible(true)}
   drawWind(a,d){
     const g=this.fx,p=Math.min(1,a.age/a.wind);
     if(a.kind==="doors"){
@@ -308,7 +311,7 @@ class NamelessBoss{
       g.lineStyle(3,0xffe3a0,.9).strokeCircle(to,GROUND_Y-126,26);
       return;
     }
-    this.announce(d.text,this.stage===2?127:133);
+    this.announce(d.text,133,this.stage===2?this.width*.27:this.center);
     const w=a.right-a.left;
     g.fillStyle(0xdb4c4c,.18+.3*p).fillRect(a.left,GROUND_Y-15,w,15);
     g.lineStyle(3,0xffbd9a,.75+.25*p).lineBetween(a.left,GROUND_Y-15,a.right,GROUND_Y-15);
@@ -335,7 +338,7 @@ class NamelessBoss{
     const guard=s.dash?.hold==="guard"&&s.holdActive(s.time.now);
     if(heavy&&this.giantReady&&!guard&&!s.wolfSafe()&&s.time.now>=s.invulnUntil){
       this.giantReady=false;this.giantGuardUntil=this.clock+570;
-      this.giantGuardX=s.hero.x;
+      this.giantGuardX=Phaser.Math.Clamp(s.hero.x+(Math.sign(x-s.hero.x)||1)*42,128,this.width-128);
       zoneSfx("giant-stand");s.fxRing(this.giantGuardX,GROUND_Y-55,0xc7d2a2,1.35);
       this.announce("石巨人替你擋下了重砸！",131);
       return;
@@ -410,7 +413,7 @@ class NamelessBoss{
       }
       if(!this.fighting||a.age<d.act)return;
       a.stage="rest";a.age=0;
-      this.setPose(a.kind==="doors"?"door-in":a.kind==="tall-slam"?"tall-slam":a.kind==="slam"?"slam":"gather",a.dir);
+      this.setPose(a.kind==="doors"?"door-in":a.kind==="tall-slam"?"tall":a.kind==="slam"?"stunned":"gather",a.dir);
       return;
     }
     if(a.stage==="open"){
@@ -467,7 +470,7 @@ class NamelessBoss{
         if(item.wasStacked){item.stacked=true;this.stack.push(item);this.syncStack()}
       };
     }
-    this.announce("石塊散開了。可以疊高一點，搆到牠的頭。",99);
+    this.announce("疊高一點，就搆得到牠的頭。",132,this.width*.27);
   }
   stoneSlot(){
     const item=this.held,top=this.stackTop,h=this.s.hero;
@@ -543,9 +546,15 @@ class NamelessBoss{
         tag.setPosition(Phaser.Math.Linear(ret.x,x,p),Phaser.Math.Linear(GROUND_Y-106,y,p)-65*Math.sin(Math.PI*p));
       }else{this.tagReturn=null;tag.setPosition(x,y-2)}
     }
-    if(time<this.giantGuardUntil){
+    const blocking=time<this.giantGuardUntil;
+    this.guardGiant?.setVisible(blocking);
+    if(blocking){
       const x=this.giantGuardX,y=GROUND_Y+2;
-      this.drawStone(orn,x,y,93,143);orn.lineStyle(3,0xdbd8ae,.8).lineBetween(x-40,y-120,x+38,y-119);
+      if(this.guardGiant)this.guardGiant.setX(x).setAlpha(Math.min(1,(this.giantGuardUntil-time)/180));
+      else{
+        this.drawStone(orn,x,y,93,143);
+        orn.lineStyle(3,0xdbd8ae,.8).lineBetween(x-40,y-120,x+38,y-119);
+      }
     }
   }
   onDown(){
