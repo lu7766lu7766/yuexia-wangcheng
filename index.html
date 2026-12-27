@@ -335,7 +335,7 @@ if ("serviceWorker" in navigator) {
    <h3 id="passHeading">旅誌密語</h3>
    <form class="pass-entry" onsubmit="previewPass();return false">
     <label for="passInput">輸入密語</label>
-    <input id="passInput" maxlength="120" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="passPending=null;document.getElementById('passPreview').hidden=true">
+    <input id="passInput" maxlength="600" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" oninput="passPending=null;document.getElementById('passPreview').hidden=true">
     <button type="submit">預覽</button>
    </form>
    <p id="passStatus" role="status"></p>

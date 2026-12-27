@@ -73,6 +73,7 @@ function zonePuzzlePart(room,d){
     demo:()=>{const a=host.next();if(a&&!host.running)view.demo(a,state)},
     sync:()=>{if(owed){owed=false;room.solve(d.flag)}},
     solved:(flag,now)=>{if(flag!==d.flag)return;view.solved();if(!now)zoneSfx("puzzle-solved")},
+    dispose:()=>view.dispose?.(),
     update:(time,dt)=>view.update(time,dt,host)
   };
 }

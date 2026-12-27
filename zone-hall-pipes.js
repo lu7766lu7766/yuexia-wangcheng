@@ -8,17 +8,16 @@ const HALL_TEX={
   "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp", /* 寶箱零件用的兩張（z- 開頭的退場時不另外丟） */
   ...Object.fromEntries(["ball-green","ball-gold","pipe-straight","pipe-bend","pipe-end","wheel","handle","pointer",
     "send-desk","counter","counter-bell","reply-box","reply-box-open","reset-bell","hatch","hatch-open","lost-pipe","nest",
-    "peep-window","peep-window-lit","shelf-up","shelf-down","slot-empty","waterwheel","window-mark-1","window-mark-2",
-    "window-mark-3","dark-wall"].map(n=>["h-"+n,HALL_ART+n+".webp"]))
+    "peep-window","peep-window-lit","shelf-up","shelf-down","slot-empty","waterwheel","dark-wall"].map(n=>["h-"+n,HALL_ART+n+".webp"])),
+  "h-fence":"assets/hd82/fence-iron.webp" /* 第 8 房的鐵柵：用主幹那張鐵欄杆 */
 };
 /* 遊戲內顯示寬高：一律用這張表，圖檔之後換解析度（2 倍圖）也不用改程式 */
 const HALL_SIZE={"ball-green":[28,28],"ball-gold":[28,28],"pipe-straight":[64,28],"pipe-bend":[64,64],"pipe-end":[40,40],
   wheel:[80,80],handle:[64,80],pointer:[40,40],"send-desk":[120,130],counter:[150,110],"counter-bell":[44,50],
   "reply-box":[96,112],"reply-box-open":[96,112],"reset-bell":[56,110],hatch:[52,52],"hatch-open":[52,52],"lost-pipe":[72,40],
-  "peep-window":[60,60],"peep-window-lit":[60,60],"slot-empty":[72,72],waterwheel:[124,124],
-  "window-mark-1":[30,30],"window-mark-2":[30,30],"window-mark-3":[30,30]};
+  "peep-window":[60,60],"peep-window-lit":[60,60],"slot-empty":[72,72],waterwheel:[124,124]};
 /* 窗框刻紋：W1＝三角、W2＝方、W3＝菱；同一個刻紋刻在對應把手上 */
-const HALL_MARKS={W1:["window-mark-1","△"],W2:["window-mark-2","□"],W3:["window-mark-3","◇"]};
+const HALL_MARKS={W1:["triangle","△"],W2:["square","□"],W3:["diamond","◇"]};
 
 /* 原本要看的四樣東西，改由房間本身體驗：第一次做到就記一條線索，守衛戰結算再列一次 */
 const HALL_NOTES=["寫信台：先開口要","送信筒：信從我們這裡出發","遠方櫃台：收到信才開始找","回信匣：東西跟著回信回來"];
@@ -58,6 +57,18 @@ function hallPipeView(room,state,cfg){
   const img=(key,x,y,depth)=>fit(s.add.image(x,y,s.textures.exists(key)?key:zoneStandIn(s,32,32)).setDepth(depth),key);
   const stand=(key,x,depth,base=B)=>img(key,x,base,depth).setOrigin(.5,1); /* 立在地上（或台面上）的東西 */
   const shade=(x,w,base=B)=>s.add.ellipse(x,base+1,w,12,0x000000,.4).setDepth(3);
+  /* 窗框與把手上的刻紋：暗底金邊牌＋粗線，兩邊畫法完全一樣，一眼對得上 */
+  const marks={};
+  const markBadge=(name,x,y,depth)=>{
+    const g=s.add.graphics().setDepth(depth).setPosition(x,y);
+    g.fillStyle(0x080a16,.96).fillCircle(0,0,18).lineStyle(2.5,0xd9b45a,1).strokeCircle(0,0,18);
+    g.lineStyle(4,0xfff0b0,1);
+    const shape=HALL_MARKS[name][0];
+    if(shape==="square")g.strokeRect(-8,-8,16,16);
+    else if(shape==="triangle")g.strokePoints([{x:0,y:-10},{x:10,y:7},{x:-10,y:7}],true,true);
+    else g.strokePoints([{x:0,y:-11},{x:10,y:0},{x:0,y:11},{x:-10,y:0}],true,true);
+    (marks[name]||=[]).push(g);return g;
+  };
   const straight=ports=>ports.length===2&&PIPE_OPP[ports[0]]===ports[1];
   /* 一段彎管或直管（ports 是畫面方向的兩個管口） */
   const pieceKey=ports=>straight(ports)?"h-pipe-straight":"h-pipe-bend";
@@ -175,9 +186,9 @@ function hallPipeView(room,state,cfg){
     (tex?s.add.tileSprite(cx,cy,w,h,"h-dark-wall").setTileScale(h/tex.height):s.add.rectangle(cx,cy,w,h,0x1b2036)).setDepth(4.8);
     s.add.graphics().setDepth(4.85).lineStyle(4,0x8a6a3a,.85).strokeRect(d.x1,d.y1,w,h).lineStyle(1.5,0x000000,.7).strokeRect(d.x1+4,d.y1+4,w-8,h-8);
     for(const t of tiles)if(t.window){
-      const [x,y]=at(t),mark=HALL_MARKS[t.window][0];
+      const [x,y]=at(t);
       windows[t.window]={x,y,im:img("h-peep-window",x,y,5)};
-      img("h-"+mark,x,y+42,5.1);
+      markBadge(t.window,x,y+46,5.1);
     }
   }
   const litWindow=(name,on)=>{const w=windows[name];if(!w)return;const key=on?"h-peep-window-lit":"h-peep-window";if(s.textures.exists(key))fit(w.im.setTexture(key),key)};
@@ -189,7 +200,7 @@ function hallPipeView(room,state,cfg){
     const post=stand("h-handle",x,6.4,floor);
     const pointer=img("h-pointer",x,floor-104,6.5).setAngle(90*pipeQuarter("ne",ports));
     handles[id]={post,pointer,x,scale:post.scaleY};
-    if(t.mark)img("h-"+HALL_MARKS[t.mark][0],x,floor-138,6.5);
+    if(t.mark)markBadge(t.mark,x,floor-19,6.55);
   }
 
   /* ---------- 寄件台、櫃台與鈴、回信匣、歸位鈴 ---------- */
@@ -231,18 +242,20 @@ function hallPipeView(room,state,cfg){
   const openBox=()=>{if(replyBox&&s.textures.exists("h-reply-box-open"))fit(replyBox.setTexture("h-reply-box-open"),"h-reply-box-open")};
   if(PuzzlePipes.solved(state))openBox();
 
-  /* 地面管閘（第 8 房）：鐵柵擋住乙櫃台那一側，甲的回信寄出後打開 */
+  /* 地面管閘（第 8 房）：鐵柵擋住乙櫃台那一側，甲的回信寄出後打開。
+     舊存檔整區放行（opened）時門是開的：畫面、碰撞用同一個條件 */
   let grate=null;
   if(cfg.grate){
-    const x=cfg.grate,top=GROUND_Y-168;
+    const x=cfg.grate,h=178,open=()=>gateOpen(current)||room.opened("hall-8");
     grate=s.add.container(0,0).setDepth(6.6);
-    const g=s.add.graphics();
-    g.fillStyle(0x0b0d18,.55).fillRect(x-26,top,52,GROUND_Y+4-top);
-    for(const dx of [-20,-7,7,20])g.fillStyle(0x5b6280,1).fillRect(x+dx-3,top,6,GROUND_Y+4-top).fillStyle(0xaab3d8,.8).fillRect(x+dx-3,top,2,GROUND_Y+4-top);
-    for(const y of [top,top+62,top+124])g.fillStyle(0x9a7a3c,1).fillRect(x-28,y,56,8);
-    grate.add(g);
-    room.walls.push({x,half:28,solid:true,on:()=>!gateOpen(current)&&!room.opened("hall-8")});
-    if(gateOpen(state))grate.setVisible(false);
+    grate.add(s.add.rectangle(x,GROUND_Y+4,62,h-22,0x05060f,.45).setOrigin(.5,1));
+    for(const dx of [-17,0,17]){
+      const has=s.textures.exists("h-fence"),im=s.add.image(x+dx,GROUND_Y+8,has?"h-fence":zoneStandIn(s,28,h)).setOrigin(.5,1);
+      if(has)im.setScale(h/im.height);
+      grate.add(im);
+    }
+    room.walls.push({x,half:28,solid:true,on:()=>!open()});
+    if(open())grate.setVisible(false);
   }
   const openGrate=()=>{
     if(!grate?.visible)return;
@@ -253,7 +266,9 @@ function hallPipeView(room,state,cfg){
   let lift=null;
   if(cfg.lift){
     const L=cfg.lift,cx=(L.x1+L.x2)/2,w=L.x2-L.x1,low=GROUND_Y+2,high=L.top;
-    const chains=s.add.graphics().setDepth(5.6),deck=s.add.container(cx,state.lift==="upper"?high:low).setDepth(5.9),g=s.add.graphics();
+    /* 解開以後升降台固定停在樓上、鐵梯垂著（碰撞也當樓上有地板），畫面跟腳下要一致 */
+    const at=(to,st)=>PuzzlePipes.solved(st)?"upper":to;
+    const chains=s.add.graphics().setDepth(5.6),deck=s.add.container(cx,at(state.lift,state)==="upper"?high:low).setDepth(5.9),g=s.add.graphics();
     g.fillStyle(0x2a2030,1).fillRect(-w/2,0,w,18).fillStyle(0xc09a4a,1).fillRect(-w/2,0,w,5).fillStyle(0x6a5228,1).fillRect(-w/2,14,w,4);
     for(let x=-w/2+10;x<w/2;x+=24)g.fillStyle(0xe8cc7a,1).fillCircle(x,10,2.5);
     deck.add(g);
@@ -267,10 +282,10 @@ function hallPipeView(room,state,cfg){
       }
     };
     draw();
-    let goal=state.lift;
-    lift={move(to){
-      if(to===goal)return;goal=to;zoneSfx("gate-valve");
-      s.tweens.add({targets:deck,y:to==="upper"?high:low,duration:calm()?200:620,ease:"Quad.InOut",onUpdate:draw,onComplete:draw});
+    let goal=at(state.lift,state);
+    lift={deck,move(to){
+      to=at(to,current);if(to===goal)return;goal=to;zoneSfx("gate-valve");
+      s.tweens.killTweensOf(deck);s.tweens.add({targets:deck,y:to==="upper"?high:low,duration:calm()?200:620,ease:"Quad.InOut",onUpdate:draw,onComplete:draw});
     }};
     room.plate(cx,GROUND_Y+6,"升降台");
   }
@@ -339,7 +354,7 @@ function hallPipeView(room,state,cfg){
     flying=o;
     zoneSfx("ball-send");s.fxSpark(from[0],from[1],1,gold?0xffd177:0x80e4af);
     let passed=0,effect=0;
-    const roll=()=>{zoneSfxHold("ball-roll");rumble=s.time.addEvent({delay:720,loop:true,callback:()=>zoneSfxHold("ball-roll")}); /* 音檔 0.8 秒：球還在滾就接下一段；走掉房間計時器跟著沒了 */s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
+    const roll=()=>{if(room._disposed)return;zoneSfxHold("ball-roll");rumble=s.time.addEvent({delay:720,loop:true,callback:()=>zoneSfxHold("ball-roll")}); /* 音檔 0.8 秒：球還在滾就接下一段；走掉房間計時器跟著沒了 */s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
       const v=tw.getValue(),[x,y]=pointAt(line.pts,v);o.place(x,y);o.show(!hiddenAt(x,y));
       for(const [name,w] of Object.entries(windows))if(Math.hypot(w.x-x,w.y-y)<22&&!w.seen){w.seen=true;litWindow(name,true);playCue("ui-click",1.8)}
       while(passed<line.marks.length&&v>=line.marks[passed]){if(passed&&!cfg.dark)playCue("ui-click",1.5+passed*.05);passed++}
@@ -453,7 +468,8 @@ function hallPipeView(room,state,cfg){
       }else if(a==="call")lift?.move(after.lift);
     },
     play,done,
-    solved(){openBox();if(grate)openGrate()},
+    solved(){openBox();lift?.move("upper");if(grate)openGrate()},
+    dispose(){stopRoll()},
     /* 提示第三段：把下一步做給你看（半透明，不會真的動到機關） */
     demo(a,st){
       if(a.startsWith("turn:")){

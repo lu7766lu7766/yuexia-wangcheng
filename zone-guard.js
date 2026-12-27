@@ -17,7 +17,8 @@ function guardData(stageId,extra){
     result:extra.result||base.result,talk:{...base.talk,...extra.talk},guard:extra.guard};
 }
 
-class GuardRoom extends QuestRoom{
+/* quest.js 沒載到（跳「重新載入」那條路）時不定義類別，避免連帶多噴錯誤 */
+const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
   constructor(scene,data,key){
     super(scene,data);
     this.key=key;this.zoneId=(typeof Castle!=="undefined"&&Castle.zoneOf(key))||ZONES.stage;
@@ -130,7 +131,9 @@ class GuardRoom extends QuestRoom{
     this.drawGoal();
     const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }
-}
+}:null;
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */
-if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
-Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
+if(GuardRoom){
+  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
+  Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
+}

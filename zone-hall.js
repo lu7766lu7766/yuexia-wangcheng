@@ -166,8 +166,10 @@ function hallShelfPart(room,d){
   };
   const flat=()=>{up.setVisible(false);down.setVisible(true);name("回主幹（捷徑）",GROUND_Y-92)};
   const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那邊的梯子一致 */
-  const open=()=>{ /* 歸位鈴讓位給信櫃 */
-    room.puzzle.view.resets.annex?.hide();const bell=room.thing("reset-b");if(bell)bell.use=null;
+  const open=()=>{
+    if(room.done("hall-8")||pushed()){ /* 解完歸位鈴用不到了；倒下的信櫃也要那塊地。整區放行但還沒解的照樣留著 */
+      room.puzzle.view.resets.annex?.hide();const bell=room.thing("reset-b");if(bell)bell.use=null;
+    }
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
   };
   return {r:64,glowAt:[x,GROUND_Y-80],
@@ -177,7 +179,7 @@ function hallShelfPart(room,d){
       if(pushed()){room.go("trunk-hall","hall-ladder");return}
       if(busy)return;busy=true;
       room.cutscene(700,()=>{
-        busy=false;keep();flat();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
+        busy=false;keep();open();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
         room.solve("hall-short");room.say0("信櫃倒下，露出通回主幹的捷徑！");
       });
       zoneSfx("gate-valve");s.tweens.add({targets:up,angle:-84,duration:640,ease:"Quad.In"});
@@ -219,7 +221,10 @@ function hallRooms(){
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
       {type:"chest",id:"hall-post-chest",x:700,base:GROUND_Y-230}
     ],{platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
-      goal:"目標：往右走，進直管間",intro:()=>S.lit.includes("pro-02")?"公告信又能寄到了。":"公告信全亂了套。找信使長問問，再往右走。"}),
+      goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
+        :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
+      intro:w=>S.lit.includes("pro-02")?"公告信又能寄到了。":w.solved.includes("hall-8")?"兩個櫃台都回信了，守衛門開了。"
+        :w.solved.includes("hall-2")?"送信管接到一半了。卡住就找信使長問問。":"公告信全亂了套。找信使長問問，再往右走。"}),
     "hall-2":hallPipeRoom(2,{counters:[{sink:"C",x:840}]},[hallRight("hall-2")],{
       goal:"目標：把信送到右邊的櫃台",
       intro:"寄件台會送出綠球。右邊的櫃台還在等這封信。",
@@ -252,28 +257,30 @@ function hallRooms(){
       goal:(w,room)=>!w.solved.includes("hall-ambush")?room.ambushOn?"目標：打退怪物":"目標：看住牆上那節管子":!w.solved.includes("hall-pipe")?"目標：把被偷走的管節拿回來":"目標：往左走，去水車升降台",
       intro:w=>w.solved.includes("hall-pipe")?"偷信鬼的窩裡只剩拆開的信。":w.solved.includes("hall-ambush")?"牆上那節管子不見了。":"牆上那節刻羽紋的管子，好像有誰在盯著它。"}),
     "hall-7":hallPipeRoom(7,{counters:[{sink:"C",x:1146,bell:1100,base:349,label:"櫃台・鈴"}],lift:{x1:915,x2:1035,top:345}},
-      [{type:"hall-lift",id:"lift",x:975,x1:915,x2:1035,top:345,end:1645},{type:"chest",id:"hall-lift-chest",x:1500,base:345},{type:"hall-door",id:"exit",x:34,flag:"hall-7"}],{
+      [{type:"hall-lift",id:"lift",x:975,x1:915,x2:1035,top:345,end:1645},{type:"chest",id:"hall-lift-chest",x:1320,base:345},{type:"hall-door",id:"exit",x:34,flag:"hall-7"}],{
       goal:()=>hallStep("hall-7")?"目標：讓回信回到回信匣":"目標：把信送到樓上的櫃台",
-      doneGoal:"目標：下樓往左走",
+      doneGoal:(w,room)=>room.up?"目標：下樓往左走":"目標：往左走",
       intro:"這一間分成樓上樓下，櫃台在樓上。",
       doneText:"回信進匣子了！左邊的石門開了。",
+      entry:"to-hall6", /* 從右邊進來、往左走的房：沒帶入口時站右邊 */
       hints:hallHints("注意中間的水車：綠球滾過它，升降台才會升上去。","樓上的轉輪管回信的路。升降台沒在上面，就按上把它叫回來。",50)}),
     "hall-8":hallPipeRoom(8,{mirror:true,grate:660,flags:room=>({hasPipe:room.done("hall-pipe")}),
-      counters:[{sink:"CA",x:735,bell:775,label:"甲櫃台・鈴"},{sink:"CB",x:300,bell:420,label:"乙櫃台",bellLabel:"乙櫃台鈴"}]},
-      [{type:"ctl",id:"install",x:1230},{type:"hall-shelf",id:"shelf",x:540},{type:"hall-door",id:"exit",x:34,flag:"hall-8"}],{
+      counters:[{sink:"CA",x:765,bell:775,label:"甲櫃台・鈴"},{sink:"CB",x:270,bell:380,label:"乙櫃台",bellLabel:"乙櫃台鈴"}]},
+      [{type:"ctl",id:"install",x:1230},{type:"hall-shelf",id:"shelf",x:590},{type:"hall-door",id:"exit",x:34,flag:"hall-8"}],{
       goal:()=>{
         const w=zoneWorld("pro-02"),p=w.puzzle?.["hall-8"];
         if(!p?.installed)return w.solved.includes("hall-pipe")||p?.hasPipe?"目標：把缺的那節管子補回去":"目標：回夾層郵道拿回羽紋管節";
         return p.step<2?"目標：甲、乙兩個櫃台的回信都要回來":"目標：讓乙櫃台的回信也回來";
       },
-      doneGoal:w=>w.short.includes("trunk")||w.solved.includes("hall-short")?"目標：走捷徑回主幹，或往左找偷信鬼":"目標：推倒信櫃走捷徑，或往左找偷信鬼",
+      doneGoal:w=>(w.short.includes("trunk")||w.solved.includes("hall-short")?"目標：走捷徑回主幹":"目標：推倒信櫃走捷徑")+(S.lit.includes("pro-02")?"":"，或往左找偷信鬼"),
       intro:w=>(w.puzzle?.["hall-8"]?.installed?"":"有一節管子不見了。")+"甲、乙兩個櫃台都在等回信。",
       doneText:"兩封回信都到了！左邊的守衛門開了。",
+      entry:"to-hall7", /* 鐵柵沒開時左側走不出去：預設一定站右邊 */
       hints:hallHints("缺槽刻著羽紋：那節管子在偷信鬼的窩。甲的回信寄出去，管閘才會開。","亮起來的那一樣，先動它。",60)}),
     "hall-9":{name:"守衛房",width:1170,arena:true,bg:"h-bg-main",ledge:"brass",gaps:[],
-      platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
+      platforms:[{x1:260,x2:420,top:GROUND_Y-115},{x1:750,x2:910,top:GROUND_Y-115}], /* 左邊讓出回大廳的門與手機的落點 */
       questData:hallGuardData,make:scene=>new GuardRoom(scene,hallGuardData(),"hall-9"),
-      things:[{type:"door",id:"back",x:270}]}, /* 進出位置用；門與偷信鬼由 GuardRoom 畫 */
+      things:[{type:"door",id:"back",x:90}]}, /* 進出位置用；門與偷信鬼由 GuardRoom 畫 */
     "hall-10":hallPlainRoom("密室","h-bg-pipe",[
       {type:"hall-pile",id:"pile",x:560},
       {type:"chest",id:"hall-mist-chest",x:820}
@@ -283,7 +290,7 @@ function hallRooms(){
 
 /* 需要的程式少一支就整區不註冊：信使大廳退回原本的房間，不會走進壞掉的地圖 */
 if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=="undefined"&&typeof hallPipeView==="function"
-   &&typeof zoneControlPart==="function"&&typeof guardData==="function"){
+   &&typeof zoneControlPart==="function"&&typeof guardData==="function"&&typeof GuardRoom==="function"){
   for(const [type,part] of [["hall-door",hallDoorPart],["hall-lift",hallLiftPart],["hall-npc",hallNpcPart],["hall-box",hallBoxPart],
     ["hall-theft",hallTheftPart],["hall-nest",hallNestPart],["hall-mist",hallMistPart],["hall-pile",hallPilePart],["hall-shelf",hallShelfPart]])Castle.registerPart(type,part);
   Object.assign(ZONES.rooms,hallRooms());
@@ -326,8 +333,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
       enter(){
         const z=Castle.zone("pro-02"),fromTrunk=Castle.world().zone===CASTLE.trunkZone,
           here=[Castle.world().room,zoneWorld("pro-02").here].find(k=>z.rooms[k]?.built);
-        const key=questState("pro-02").pass&&!S.lit.includes("pro-02")?"hall-9":fromTrunk?z.start:here||z.start;
-        Zones.enter(key,key==="hall-9"?"back":fromTrunk?"to-trunk":"");
+        const key=questState("pro-02").pass&&!S.lit.includes("pro-02")?"hall-9":fromTrunk?z.start:here||z.start,w=zoneWorld("pro-02");
+        /* 回上次的房間要帶上次的入口代號（站回同一側） */
+        Zones.enter(key,key==="hall-9"?"back":fromTrunk?"to-trunk":key===w.here?w.safe:"");
       }
     }
   });
@@ -335,7 +343,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
 
 /* 守衛是 v73 原本的偷信鬼：題目、招式、數值都沿用 quest-rooms.js，只換場地和幾句跟「四樣東西」有關的話 */
 function hallGuardData(){
-  return guardData("pro-02",{platforms:ZONES.rooms["hall-9"].platforms,exit:270,startX:370,
+  return guardData("pro-02",{platforms:ZONES.rooms["hall-9"].platforms,
     candles:[], /* 長廊版的燭台在這張背景上會切出方邊 */
     scene:{center:{...QUEST_ROOMS["pro-02"].scene.center,tint:0x56618f}},
     talk:{exit:"回大廳",tipAsk:"走近偷信鬼，頭上出現符號就按上。",tipPass:"考驗已通過：走近偷信鬼按上，直接開戰。",

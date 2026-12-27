@@ -48,7 +48,7 @@ Object.assign(ZONES.rooms,{
     things:[{type:"door",id:"back",x:90},{type:"door",id:"to-hall",x:SQUARE_HALL_X}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
 });
 
-class SquareRoom extends GuardRoom{
+const SquareRoom=GuardRoom?class SquareRoom extends GuardRoom{
   constructor(scene){super(scene,squareData(),"square")}
   extras(){
     this.lampCool=0;this.lampTold=false;this.buildLamp();
@@ -58,9 +58,13 @@ class SquareRoom extends GuardRoom{
     if(this.hallDoor){
       const s=this.s;softShadow(s,SQUARE_HALL_X,GROUND_Y+5,96,14,.55);
       zoneImg(s,"door",SQUARE_HALL_X,GROUND_Y+8,150,3.4);
-      this.hallSign=this.plate(SQUARE_HALL_X,GROUND_Y-164,"信使大廳"+(S.lit.includes("pro-01")?"":"（未開）"));
+      this.hallSign=this.plate(SQUARE_HALL_X,GROUND_Y-164,"信使大廳");
+      this.syncGates();
     }
   }
+  /* 城門考驗過了、老師也開著大廳，門才算開 */
+  get hallOpen(){return S.lit.includes("pro-01")&&Castle.isOpen("pro-02")}
+  syncGates(){this.hallSign?.setText("信使大廳"+(this.hallOpen?"":"（未開）"))}
   /* 通往信使大廳的門：城門考驗過了才開（老師沒開大廳時，Zones.enter 會講原因） */
   points(){const list=super.points();if(this.hallDoor)list.push(this.hallDoor);return list}
   /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
@@ -172,7 +176,7 @@ class SquareRoom extends GuardRoom{
     if(this.phase==="fight")return h&&!this.s.dead&&Math.abs(h.x-this.lever.x)<=66&&h.body.bottom>GROUND_Y-90?this.lever:null;
     return super.near();
   }
-  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":p===this.hallDoor?S.lit.includes("pro-01")?"seen":"shut":super.markKind(p)}
+  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":p===this.hallDoor?this.hallOpen?"seen":"shut":super.markKind(p)}
   use(p){
     if(p===this.lever){this.pull();return}
     if(p!==this.hallDoor){super.use(p);return}
@@ -201,7 +205,7 @@ class SquareRoom extends GuardRoom{
     this.trunkSign?.setVisible(this.phase==="explore");
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
   }
-}
+}:null;
 
 /* 主選單在城門分區這三支載入前就畫好了：房間都登記完，停在哪一區要重寫一次（放在最後載入的這支） */
 if(ZONES.on&&!$("scr-title").classList.contains("hidden"))refreshTitle();
