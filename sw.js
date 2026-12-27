@@ -32,6 +32,8 @@ const PRECACHE = [
   "trunk.js?v=82",
   "puzzle-pipes.js?v=82",
   "zone-hall.js?v=82",
+  "puzzle-rails.js?v=82",
+  "zone-map.js?v=82",
   "castle-map.js?v=82",
   "jobs.js?v=82",
   "proof.js?v=82",
@@ -611,7 +613,38 @@ const OFFLINE_ASSETS = [
   "assets/hd85/counter-bell.webp",
   "assets/hd85/reply-box.webp",
   "assets/hd85/reply-box-open.webp",
-  "assets/hd85/reset-bell.webp"
+  "assets/hd85/reset-bell.webp",
+  "assets/hd86/bg-map-room.webp",
+  "assets/hd86/bg-mine.webp",
+  "assets/hd86/bg-station.webp",
+  "assets/hd86/bridge-0.webp",
+  "assets/hd86/bridge-1.webp",
+  "assets/hd86/bridge-2.webp",
+  "assets/hd86/bridge-3.webp",
+  "assets/hd86/cart-front.webp",
+  "assets/hd86/cart-stone.webp",
+  "assets/hd86/cart.webp",
+  "assets/hd86/crest-1.webp",
+  "assets/hd86/crest-2.webp",
+  "assets/hd86/crest-3.webp",
+  "assets/hd86/crest-4.webp",
+  "assets/hd86/crest-fake.webp",
+  "assets/hd86/lever.webp",
+  "assets/hd86/rail-bridge.webp",
+  "assets/hd86/rail-dead.webp",
+  "assets/hd86/rail.webp",
+  "assets/hd86/recall-bell.webp",
+  "assets/hd86/roster-old.webp",
+  "assets/hd86/roster.webp",
+  "assets/hd86/sign-fake.webp",
+  "assets/hd86/sign-new.webp",
+  "assets/hd86/sign-old.webp",
+  "assets/hd86/sign.webp",
+  "assets/hd86/stone-block.webp",
+  "assets/hd86/switch-left.webp",
+  "assets/hd86/switch-right.webp",
+  "assets/hd86/turntable-arrow.webp",
+  "assets/hd86/turntable.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -705,7 +738,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
