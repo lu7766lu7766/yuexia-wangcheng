@@ -50,11 +50,11 @@ async function prepare(page) {
 }
 const hallReady = page => page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
-async function open(t, { job = 'builder', phone = null, start = true, sound = false } = {}) {
+async function open(t, { job = 'builder', phone = null, start = true, sound = false, ignore = null } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: sound ? ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] : [] }); t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: phone ? { width: phone[0], height: phone[1] } : { width: 1280, height: 720 }, hasTouch: !!phone, isMobile: !!phone, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
+  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors.filter(e => !ignore?.test(e)), []));
   await prepare(page);
   if (sound) await page.addInitScript(() => localStorage.setItem('wangcheng-bgm', '1'));
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
@@ -357,4 +357,45 @@ test('v83 配樂跟著新流程走：解謎區 search；出題變小聲又變悶
   await playing('win');
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('search');
+});
+
+test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀檔續玩都跳重新載入、存檔原封不動；補齊就回到原處', { timeout: 300000 }, async t => {
+  const page = await open(t);
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await run(page, () => T.freeze());
+  await run(page, () => { const w = zoneWorld(); w.solved.push('bridge'); w.keys.push('moon'); });
+  await enter(page, 'water2', 'back');
+  await run(page, () => { save(true); saveToSlot(0); flushAuto(); });
+  const kept = p => run(p, () => { const a = JSON.parse(localStorage.getItem(AUTO_STORE)).data, s = readSlots()[0].data; return JSON.stringify([a.resumeAt, a.classes[a.cls].quest['pro-01'], s.classes[s.cls].quest['pro-01']]); });
+  const before = await kept(page), ctx = page.context();
+  assert.match(before, /water2/);
+  await page.close({ runBeforeUnload: true });
+  const errors = [];
+  const reopen = async missing => {
+    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept()); await prepare(p);
+    if (missing) await p.route('**/' + missing + '*', r => r.fulfill({ status: 404, body: '' }));
+    await p.goto('http://localhost'); await p.waitForFunction(() => preloadState.done);
+    return p;
+  };
+  const reload = async p => {
+    await p.waitForFunction(() => !document.getElementById('roomPanel').classList.contains('hidden'), null, { timeout: 30000 });
+    assert.deepEqual(await run(p, () => [$('roomPanel').dataset.failed, $('roomQuest').textContent, $('roomNote').textContent.includes('沒有載入完整'), !!battleScene.quest]), ['1', '重新載入', true, false]);
+    await p.click('#roomBack');
+  };
+  for (const file of ['zones.js', 'zones-rooms.js', 'zones-square.js']) {
+    const p = await reopen(file);
+    assert.deepEqual(await run(p, () => [document.getElementById('updateNotice').open, canStartQuest('pro-01')]), [true, false], file);
+    await p.click('#updateNotice button');
+    await p.click('#btnContinue'); await reload(p); /* 接著上次 */
+    await run(p, () => loadFromSlot(0)); await hallReady(p); /* 翻開旅誌讀第 1 格，再走進城門 */
+    assert.equal(await run(p, () => canStartQuest('pro-02')), true, '缺分區程式只擋城門');
+    await run(p, () => startQuest('pro-01')); await reload(p);
+    assert.equal(await kept(p), before, file);
+    await p.close({ runBeforeUnload: true });
+  }
+  /* 只缺 zones.js 時，另外兩支會因為找不到它而出錯，其他錯誤不可以有 */
+  assert.deepEqual(errors.filter(e => !/^(ZONE_PARTS|ZONE_REACH) is not defined$/.test(e)), []);
+  const p = await reopen(null);
+  assert.equal(await run(p, () => document.getElementById('updateNotice').open), false);
+  await p.click('#btnContinue'); await inRoom(p, 'water2');
+  assert.deepEqual(await run(p, () => [zoneWorld().keys, zoneWorld().solved.includes('bridge')]), [['moon'], true]);
 });

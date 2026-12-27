@@ -3905,7 +3905,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         setBooting(false);bootDone();
         if(this.mode==="explore"&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
-          if(id==="rest")enterRest();else if(canStartQuest(id))startQuest(id);
+          if(id==="rest")enterRest();else startQuest(id); /* 關卡沒載入完整時 startQuest 會跳「重新載入」，不能默默留在長廊 */
         }
       } /* 第一次有效畫出才算進場成功 */
     });
