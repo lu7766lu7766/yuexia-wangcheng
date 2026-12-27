@@ -577,7 +577,11 @@ const OFFLINE_ASSETS = [
   "assets/hd82/valve-gold.webp",
   "assets/hd83/chest-open.webp",
   "assets/hd83/chest-shut.webp",
-  "assets/hd83/chandelier.webp"
+  "assets/hd83/chandelier.webp",
+  "assets/hd83/bg-square.webp",
+  "assets/hd83/chandelier-down.webp",
+  "assets/hd83/chandelier-chain.webp",
+  "assets/hd83/bridge-gear.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */

@@ -175,7 +175,7 @@ test('v83 出題：答錯補一句扣回機關；答對記錄次數；戰敗立�
   const lose = async () => { await run(page, () => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(999, -1); }); await T(page, 'until', ["QuestUi.mode==='card'", 1200]); };
   await lose(); await T(page, 'button', '立刻再戰');
   await T(page, 'until', ["T.q().phase==='fight'", 900]); assert.equal(await run(page, () => battleScene.hp === battleScene.maxhp), true);
-  await lose(); await T(page, 'button', '回廣場入口'); await run(page, () => { T.wake(); }); await inRoom(page, 'square'); await run(page, () => T.freeze());
+  await lose(); await T(page, 'button', '回守衛廳入口'); await run(page, () => { T.wake(); }); await inRoom(page, 'square'); await run(page, () => T.freeze());
   assert.deepEqual(await run(page, () => [T.q().phase, T.q().q.pass, battleScene.hero.x < 320, S.study['pro-01'].lose]), ['explore', true, true, 2]);
   await run(page, () => T.q().meetStatue()); await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
   assert.equal(await run(page, () => QuestUi.open), false, '不必重答');

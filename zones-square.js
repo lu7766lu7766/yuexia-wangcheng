@@ -1,5 +1,5 @@
 "use strict";
-/* v83 城門廣場：石像守衛出題 → 必須對戰 → 獎勵。出題、三招、血量、倒下演出與結算全部沿用 quest.js 的城門房間，
+/* v83 守衛廳（房間代號 square）：石像守衛出題 → 必須對戰 → 獎勵。出題、三招、血量、倒下演出與結算全部沿用 quest.js 的城門房間，
    這裡只換場地（原戰場整段左移 SQUARE_SHIFT，剛好一個畫面）、加上吊燈與回前庭的路。 */
 const SQUARE_SHIFT=1160;
 const SQUARE_LAMP={x:405,bottom:172,h:112,cool:18000,reach:ZONE_REACH};
@@ -41,7 +41,7 @@ function squareData(){
 }
 
 Object.assign(ZONES.rooms,{
-  square:{name:"城門廣場",width:1170,arena:true,bg:"z-bg-square",ledge:"stone",gaps:[],platforms:SQUARE_PLATFORMS,
+  square:{name:"守衛廳",width:1170,arena:true,bg:"z-bg-square",ledge:"stone",gaps:[],platforms:SQUARE_PLATFORMS,
     things:[{type:"door",id:"back",x:90}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
 });
 
@@ -61,8 +61,7 @@ class SquareRoom extends QuestRoom{
     s.bgFore?.setVisible(false);
     if(s.textures.exists("z-bg-square")){
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      const im=s.add.image(585,GROUND_Y+56,"z-bg-square").setOrigin(.5,1).setDepth(1.2);
-      im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
+      s.add.image(585,0,"z-bg-square").setOrigin(.5,0).setDepth(1.2); /* 原尺寸貼齊畫面頂，圖裡的地面線就在 GROUND_Y */
     }
     softShadow(s,r.exit,GROUND_Y+5,132,16,.6);zoneImg(s,"door",r.exit,GROUND_Y+8,190,3.4);
     this.plate(r.exit,GROUND_Y-204,r.talk.exit);
@@ -78,11 +77,12 @@ class SquareRoom extends QuestRoom{
   /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
   buildLamp(){
     const s=this.s,L=SQUARE_LAMP,top=L.bottom-L.h;
-    this.lampChain=s.textures.exists("z-bridge-chain")?s.add.tileSprite(L.x,0,12,top+8,"z-bridge-chain").setOrigin(.5,0).setDepth(6.2).setTileScale(.42,.42)
-      :s.add.rectangle(L.x,0,6,top+8,0x8a6a2a).setOrigin(.5,0).setDepth(6.2);
+    this.lampChain=s.textures.exists("z-chandelier-chain")?s.add.tileSprite(L.x,-20,10,top+28,"z-chandelier-chain").setOrigin(.5,0).setDepth(6.2).setTileScale(.5,.5)
+      :s.add.rectangle(L.x,-20,6,top+28,0x8a6a2a).setOrigin(.5,0).setDepth(6.2);
     this.lampGlow=s.add.image(L.x,top,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd76a).setDepth(6.15).setAlpha(0);
     this.lamp=s.textures.exists("z-chandelier")?s.add.image(L.x,L.bottom,"z-chandelier").setOrigin(.5,1).setDepth(9.1):s.add.rectangle(L.x,L.bottom,120,40,0xc9a227).setOrigin(.5,1).setDepth(9.1);
     if(this.lamp.height>0&&s.textures.exists("z-chandelier"))this.lamp.setScale(L.h/this.lamp.height);
+    this.lampW=this.lamp.displayWidth;this.lampCut=false;
     softShadow(s,L.x,GROUND_Y+3,100,16,.7);stoneSlab(s,L.x-32,GROUND_Y-30,64,24).setDepth(5.9);
     this.leverIm=zoneImg(s,"z-lever-off",L.x,GROUND_Y-22,88,6.3);
     this.plates={lever:this.plate(L.x,GROUND_Y-132,"吊燈拉桿")}; /* 頭上出現符號時名字往上讓 */
@@ -91,6 +91,20 @@ class SquareRoom extends QuestRoom{
   get lampReady(){return this.lampCool<=0}
   /* 守衛正在原地蓄力（衝撞、震波）且燈吊好了 */
   get lampWindow(){const a=this.act;return this.phase==="fight"&&this.lampReady&&!!a&&a.stage==="wind"&&(a.name==="charge"||a.name==="slam")}
+  /* 吊著、砸落兩張圖用同一個顯示寬度，砸下時不會忽大忽小 */
+  lampArt(key){if(!this.s.textures.exists(key)||!this.lamp.setTexture)return;this.lamp.setTexture(key);this.lamp.setScale(this.lampW/this.lamp.width)}
+  /* 砸下去：鍊子斷在半截，掛在上面晃 */
+  cutChain(){
+    const c=this.lampChain;this.lampCut=true;c.setSize(c.width,20+(SQUARE_LAMP.bottom-SQUARE_LAMP.h+8)/2);
+    this.s.tweens.add({targets:c,angle:{from:16,to:-16},duration:240,ease:"Sine.InOut",yoyo:true,repeat:3,onComplete:()=>c.setAngle(0)});
+  }
+  /* 燈掛回鐵鍊上 */
+  hangLamp(y){
+    this.s.tweens.killTweensOf([this.lamp,this.lampChain,this.lampGlow]);
+    this.lampCut=false;this.lampArt("z-chandelier");this.lampChain.setAngle(0);
+    this.lampChain.x=this.lampGlow.x=SQUARE_LAMP.x;this.lamp.setPosition(SQUARE_LAMP.x,y).setAlpha(1);this.fitChain();
+  }
+  fitChain(){const c=this.lampChain;if(!this.lampCut)c.setSize(c.width,Math.max(8,this.lamp.y-SQUARE_LAMP.h+28))}
   pull(){
     const s=this.s,now=s.time.now;if(now<(this.pullAt||0))return;this.pullAt=now+450;
     if(!this.lampWindow){
@@ -105,8 +119,8 @@ class SquareRoom extends QuestRoom{
     if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on");
     playCue("gear-equip",.7);
     const x=b.x,hit=b.y-this.data.boss.height*.18;
-    s.tweens.add({targets:[this.lamp,this.lampChain,this.lampGlow],x,duration:120,ease:"Sine.Out",onComplete:()=>
-      s.tweens.add({targets:this.lamp,y:hit,duration:190,ease:"Quad.In",onComplete:()=>this.lampHit(a,x,hit)})});
+    s.tweens.add({targets:[this.lamp,this.lampChain,this.lampGlow],x,duration:120,ease:"Sine.Out",onComplete:()=>{
+      this.cutChain();s.tweens.add({targets:this.lamp,y:hit,duration:190,ease:"Quad.In",onComplete:()=>this.lampHit(a,x,hit)})}});
   }
   /* 停格、聲音、光在同一刻 */
   lampHit(a,x,y){
@@ -117,18 +131,13 @@ class SquareRoom extends QuestRoom{
     const flash=s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0b8).setScale(5).setDepth(12);
     s.tweens.add({targets:flash,alpha:0,duration:320,onComplete:()=>flash.destroy()});
     if(b.body?.enable)s.hurtFlash(b,160);
-    this.later(520,()=>s.tweens.add({targets:this.lamp,alpha:0,duration:220,onComplete:()=>this.hoist()}));
+    this.lampArt("z-chandelier-down");s.tweens.add({targets:this.lamp,y:GROUND_Y+4,duration:320,ease:"Bounce.Out"});
+    this.later(720,()=>s.tweens.add({targets:this.lamp,alpha:0,duration:220,onComplete:()=>this.hoist()}));
   }
   /* 燈收回原位，慢慢吊上去 */
-  hoist(){
-    const L=SQUARE_LAMP;this.s.tweens.killTweensOf([this.lamp,this.lampChain,this.lampGlow]);
-    this.lampChain.x=this.lampGlow.x=L.x;this.lamp.setPosition(L.x,0).setAlpha(1);
-    this.s.tweens.add({targets:this.lamp,y:L.bottom,duration:1400,ease:"Sine.Out"});
-  }
+  hoist(){this.hangLamp(0);this.s.tweens.add({targets:this.lamp,y:SQUARE_LAMP.bottom,duration:1400,ease:"Sine.Out"})}
   resetLamp(){
-    const L=SQUARE_LAMP;this.lampCool=0;this.lampTold=false;
-    this.s.tweens.killTweensOf([this.lamp,this.lampChain,this.lampGlow]);
-    this.lamp.setPosition(L.x,L.bottom).setAlpha(1);this.lampChain.x=this.lampGlow.x=L.x;
+    this.lampCool=0;this.lampTold=false;this.hangLamp(SQUARE_LAMP.bottom);
     if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
   }
   stepLamp(time,dt){
@@ -142,6 +151,7 @@ class SquareRoom extends QuestRoom{
       showTip($("tutorialMsg"),"守門人：石像在蓄力！快敲拉桿，讓吊燈砸下去！",true);
     }
     const strong=on&&this.lampFirst===this.act;
+    this.fitChain();
     this.lampGlow.setAlpha(on?(strong?.95:.6)+Math.sin(time/70)*.15:0).setScale(strong?3.4:2.2).setY(this.lamp.y-SQUARE_LAMP.h*.6);
     if(on)this.lampChain.setAlpha(.7+.3*Math.abs(Math.sin(time/70)));else this.lampChain.setAlpha(1);
   }
@@ -190,13 +200,14 @@ class SquareRoom extends QuestRoom{
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
-  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回廣場入口",()=>Zones.enter("square","back")],["先回長廊",()=>leaveQuest()]]}
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回長廊",()=>leaveQuest()]]}
   lost(){this.resetLamp();super.lost()}
   resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],...done]}
   update(time,dt){
     super.update(time,dt);
     this.mark.setVisible(false);
     this.stepLamp(time,dt);
+    this.plates.lever.setVisible(!this.act?.lamp); /* 吊燈砸落、石像暈著的時候收起名牌，不跟「砸暈了」疊字 */
     const calm=this.phase==="explore";
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();

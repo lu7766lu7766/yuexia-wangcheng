@@ -11,8 +11,8 @@ const ZONE_TEX={
   "z-bg-bridge":ZONE_ART+"bg-bridge.webp","z-bg-court":ZONE_ART+"bg-court.webp",
   "z-bg-tower":ZONE_ART+"bg-tower.webp","z-bg-water":ZONE_ART+"bg-water.webp","z-bg-belfry":ZONE_ART+"bg-belfry.webp",
   "z-keeper":"assets/hd72/keeper.webp","z-gate":"assets/hd72/gate.webp",
-  /* 廣場背景的正式圖到了放 assets/hd83/bg-square.webp，先借前庭 */
-  "z-bg-square":ZONE_ART+"bg-court.webp","z-chandelier":"assets/hd83/chandelier.webp",
+  "z-bg-square":"assets/hd83/bg-square.webp",
+  ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on","reset-bell"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
@@ -25,7 +25,7 @@ const ZONES={
   links:[["bridge","court"],["court","square"],["court","belfry"],["court","water"],["court","tower"]],
   icons:{water:"drop",tower:"moon",belfry:"bell"},
   /* 同一區拆成幾個房間時，房間寫 node:"tower"，小地圖只佔一格，名字寫「城樓 2/3」（照 rooms 裡的先後） */
-  names:{bridge:"吊橋外",court:"中央前庭",square:"城門廣場",water:"地下水道",tower:"城樓",belfry:"鐘樓"},
+  names:{bridge:"吊橋外",court:"中央前庭",square:"守衛廳",water:"地下水道",tower:"城樓",belfry:"鐘樓"},
   /* 房間：width 寬度、bg 背景、gaps 地面缺口、platforms 固定平台、mobs 小怪、solve 這間房要解開的旗標、things 機關與門。
      門的 to 指向還沒有資料的房間＝「還沒開」；at＝走過去以後站在哪扇門前。 */
   rooms:{
@@ -47,9 +47,9 @@ const ZONES={
         {type:"door",id:"toCourt",x:1076,to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"城門前庭"}]},
     court:{name:"中央前庭",width:1900,bg:"z-bg-court",ledge:"stone",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       goal:(w,room)=>room.gateOpen?"城門打開了！":"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）",
-      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，從大門走進廣場。":"舊電報機叮叮響著！過去看看。":room.gateOpen?"城門打開了！從大門走進廣場。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
+      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，從大門走進守衛廳。":"舊電報機叮叮響著！過去看看。":room.gateOpen?"城門打開了！從大門走進守衛廳。":"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。",
       keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。聽，電報機有回音了。"]
-        :room.gateOpen?["城門打開了！石像守衛就在後面的廣場。","牠會先考你一題，答對了才肯跟你過招。"]
+        :room.gateOpen?["城門打開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]
         :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","三條路都通著，先走哪一條都行。累了就到歇腳間喘口氣。"],
       things:[
         {type:"door",id:"toBridge",x:100,to:"bridge",at:"toCourt",label:"回吊橋"},
@@ -291,7 +291,7 @@ const ZONE_PARTS={
     return {r:100,opened,
       mark:()=>opened()?ZONES.rooms[d.to]?"new":"shut":"shut",
       use:()=>{
-        if(opened()){if(ZONES.rooms[d.to])room.go(d.to,d.at);else room.say0("城門後面的廣場還沒開。");return}
+        if(opened()){if(ZONES.rooms[d.to])room.go(d.to,d.at);else room.say0("城門後面的守衛廳還沒開。");return}
         const have=zoneWorld().keys,miss=ZONE_KEYS.filter(([k])=>!have.includes(k)).map(([,n])=>n);
         playCue("door-locked");room.say0(miss.length?"城門上有三道鎖，還差「"+miss.join("」「")+"」的鑰匙。":"三道鎖都解開了！");
       },

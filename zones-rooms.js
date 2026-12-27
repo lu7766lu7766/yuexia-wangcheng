@@ -592,10 +592,10 @@ Object.assign(ZONE_PARTS,{
     const s=room.s,full=d.x2-d.x1,ledge={x1:d.x1,x2:d.x1,top:9999,lift:true},ghost=s.add.graphics().setDepth(2.8);
     /* 收起來的樣子：橋板縮在側邊露出一截，下面一道很淡的影子，看得出它會伸出來 */
     for(let i=0;i<4;i++)ghost.fillStyle(0x0a0712,.13-i*.025).fillRect(d.x1,d.top+2+i*7,full,22-i*3);
-    const art=["z-bridge-gear","quest-ledge-brass"].find(k=>s.textures.exists(k));
-    const stub=(art?s.add.image(d.x1-6,d.top-3,art).setDisplaySize(46,40):s.add.rectangle(d.x1-6,d.top-3,46,24,0xb8892e)).setOrigin(0,0).setDepth(6.1);
+    const gear=(x,width)=>(s.textures.exists("z-bridge-gear")?s.add.tileSprite(x,d.top-4,width,32,"z-bridge-gear").setTileScale(.5,.5):s.add.rectangle(x,d.top-4,width,22,0xb8892e)).setOrigin(0,0);
+    const stub=gear(d.x1-6,46).setDepth(6.1);
     for(const x of [d.x1,d.x2])stoneCorbel(s,x,d.top+28).setTint(ZONE_STONE);
-    const im=s.add.image(d.x1,d.top,s.textures.exists("z-bridge")?"z-bridge":"__WHITE").setOrigin(0,.2).setDepth(6).setVisible(false);
+    const im=gear(d.x1,full).setDepth(6).setVisible(false);
     let w=0;
     const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,
       extend:secs=>{if(t.locked)return;t.on=true;t.left=t.total=secs;playCue("door")},
@@ -609,7 +609,7 @@ Object.assign(ZONE_PARTS,{
         }
         w=Phaser.Math.Clamp(w+(t.on?dt:-dt)*560,0,full);ledge.x2=d.x1+w;ledge.top=t.on&&w>6?d.top:9999;
       },
-      update:time=>{im.setVisible(w>2).setDisplaySize(Math.max(1,w),34).setAlpha(t.left!==null&&t.left<3&&Math.sin(time/60)<0?.55:1);ghost.setVisible(!t.locked);stub.setVisible(w<full)}};
+      update:time=>{im.setVisible(w>2).setSize(Math.max(1,w),im.height).setAlpha(t.left!==null&&t.left<3&&Math.sin(time/60)<0?.55:1);if(im.setTileScale)im.tilePositionX=(full-w)*2; /* 花紋跟著前端滑出來 */ghost.setVisible(!t.locked);stub.setVisible(w<full)}};
     room.lifts.push(t);s.ledges.push(ledge);
     return t;
   },

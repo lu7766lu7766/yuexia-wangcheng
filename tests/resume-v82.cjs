@@ -92,7 +92,7 @@ test('v82 守衛戰中途關掉不算敗北，回來直接再戰；打贏領獎�
   await env.page.evaluate(() => { Object.assign(battleScene.quest.q, { talk: true, found: ['clock', 'mirror'], pass: true }); save(true); battleScene.quest.startFight(); });
   await env.page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 30000 });
   let b = await reopen(env);
-  assert.equal(await b.textContent('#resumeLocation'), '上次停在城門・城門廣場，已通過考驗，可直接再戰');
+  assert.equal(await b.textContent('#resumeLocation'), '上次停在城門・守衛廳，已通過考驗，可直接再戰');
   await b.click('#btnContinue'); await inRoom(b, 'pro-01'); await square(b);
   assert.deepEqual(await b.evaluate(() => [battleScene.quest.phase, S.quest['pro-01'].lose, S.quest['pro-01'].pass]), ['explore', 0, true]);
   await b.evaluate(() => battleScene.quest.startFight());
