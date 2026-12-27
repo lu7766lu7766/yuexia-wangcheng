@@ -174,7 +174,7 @@ function replyGateView(room,initState,cfg){
     }
   }
   /* 房 8 地面真實缺口（層次斷崖＋落谷安全拉回） */
-  for(const g of (room.gaps||[]))replyChasm(s,g.from,g.to);
+  for(const g of (room.data?.gaps||[]))replyChasm(s,g.from,g.to);
 
   /* ---- 橫樑燈列（使用手繪 beam.webp＋beam-lamp-off／on.webp，固定於鏡頭中央上方） ---- */
   const beamGroups=[];
