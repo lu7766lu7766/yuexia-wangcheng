@@ -299,10 +299,10 @@ test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光�
     assert.ok(Math.abs((await where(page)).x - x) < 140, home + '：回到原來那扇門前');
   }
   await jump(page, 'trunk-hall'); await enterRestRoom();
-  await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
+  await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
   await put(page, 540, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
-  assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
+  assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
   await choose('轉職'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '換完留在泉水旁');

@@ -37,14 +37,14 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '走進來不會自己補滿'); assert.ok(await page.evaluate(() => battleScene.mana) < 40);
   await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '沒喝泉水就離開也不會補'); await enterRoom(page, 2925);
-  await page.evaluate(() => { S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
+  await page.evaluate(() => { S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
   await goto(page, 540); await mark(page, 'new'); await page.keyboard.press('ArrowUp');
   const mid = await page.waitForFunction(() => { const s = battleScene; return s.quest.busy && s.hp > 45 && s.hp < s.maxhp - 20 && [s.hp, s.mana]; }); /* 是慢慢滿，不是一下跳滿 */
   assert.ok((await mid.jsonValue())[0] > 45);
   const x0 = await page.evaluate(() => battleScene.hero.x); await page.keyboard.down('ArrowRight'); await page.keyboard.press('Space'); await page.waitForTimeout(350); await page.keyboard.up('ArrowRight');
   assert.deepEqual(await page.evaluate(x => [Math.abs(battleScene.hero.x - x) < 6, battleScene.hero.body.blocked.down], x0), [true, true], '補血時站定');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
-  const r = await page.evaluate(() => ({ hp: battleScene.hp === battleScene.maxhp, mp: battleScene.mana, auto: JSON.parse(localStorage.getItem('wangcheng-auto') || 'null')?.data?.classes?.['112']?.moonShards, btn: [...document.querySelectorAll('#questUi button')].map(b => b.textContent), text: $('questUi').innerText }));
+  const r = await page.evaluate(() => ({ hp: battleScene.hp === battleScene.maxhp, mp: battleScene.mana, auto: JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards, btn: [...document.querySelectorAll('#questUi button')].map(b => b.textContent), text: $('questUi').innerText }));
   assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /打贏任何一位守衛/);
   await page.evaluate(() => openJobPanel()); assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), true);
   await choose(page, '存到紀錄格'); assert.equal(await page.evaluate(() => slotMode === 'save' && !$('slotPanel').classList.contains('hidden')), true);
