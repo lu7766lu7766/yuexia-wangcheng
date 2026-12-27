@@ -7483,7 +7483,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
     if(!m.body?.enable||m.getData("dead"))return;
     const mul=this.stoneFoeHit?.(m,face,hit)??1,blocked=mul<1;
-    dmg=Math.max(1,Math.round(dmg*mul));
+    if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
     const killed=m.getData("hp")<=0;

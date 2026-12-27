@@ -201,11 +201,15 @@ test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒�
       if (q.held) return { error: '放不下石頭', id: item.id };
       step(13);
     }
+    put(q.stackX, GROUND_Y); step(3);
+    BattleInput.jump = true; BattleInput.jumpTap = true; step(47);
+    BattleInput.jump = false;
+    const reachedStack = Math.abs(s.hero.body.bottom - q.stackTop) < 3 && s.hero.body.blocked.down;
     const first = q.hp; hit(s.boss, { ultimate: true }); const head = first - q.hp;
     while (q.fighting) hit(q.weakTarget);
-    return { legs, head, mark, stack: q.stack.length, stage: q.stage };
+    return { legs, head, mark, stack: q.stack.length, reachedStack, stage: q.stage };
   });
-  assert.deepEqual(stageTwo, { legs: 1, head: 6, mark: [['lg', false], ['md', false], ['sm', false]], stack: 3, stage: 3 });
+  assert.deepEqual(stageTwo, { legs: 1, head: 6, mark: [['lg', false], ['md', false], ['sm', false]], stack: 3, reachedStack: true, stage: 3 });
   await answer(page);
   const stageThree = await page.evaluate(() => {
     const { s, q, step, put, hit } = fightTest;
@@ -280,5 +284,13 @@ test('手機：暫停不走秒、低更新率仍躲得過，石巨人每戰擋�
   assert.ok(detail.down); assert.equal(detail.lost, 'lost');
   await page.waitForFunction(() => performance.now() >= QuestUi.lock);
   await page.getByRole('button', { name: '重新挑戰' }).click();
-  assert.deepEqual(await page.evaluate(() => [battleScene.quest.stage, battleScene.quest.giantReady, QuestUi.mode]), [1, true, 'quiz']);
+  /* 倒下從同一階段重來：不再答題、血回滿、石巨人重新待命 */
+  const again = () => page.evaluate(() => { const q = battleScene.quest; return [q.stage, q.phase, q.giantReady, q.hp === NAMELESS_HP[q.stage - 1], battleScene.hp === battleScene.maxhp, !!QuestUi.open]; });
+  assert.deepEqual(await again(), [1, 'fight', true, true, true, false]);
+  for (const stage of [2, 3]) {
+    await page.evaluate(stage => { const q = battleScene.quest; q.stage = stage; q.startStage(); fightTest.step(4, 75); battleScene.hp = 0; q.lost(); }, stage);
+    await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+    await page.getByRole('button', { name: '重新挑戰' }).click();
+    assert.deepEqual(await again(), [stage, 'fight', true, true, true, false], '第 ' + stage + ' 階段');
+  }
 });
