@@ -36,7 +36,8 @@ const Gates={
   }
   const error=incomplete.length?"的「"+incomplete.join("」「")+"」班資料不完整":"";
   if(!Object.keys(classes).length)return {error:error||"沒有班級資料"};
-  return {data:{at:Date.now(),classes},error,incomplete}},
+  const columnsPresent=head.map(s=>s.normalize("NFKC").trim()).filter(Boolean);
+  return {data:{at:Date.now(),classes,columns:columnsPresent},error,incomplete}},
  restore(){try{const d=JSON.parse(localStorage.getItem(GATE_STORE)||"null");if(isRecord(d)&&isRecord(d.classes)&&Object.keys(d.classes).length&&Object.values(d.classes).every(Array.isArray))this.data=d}catch(e){}},
  refresh(wait=60000){
   if(this.busy)return this.busy;
