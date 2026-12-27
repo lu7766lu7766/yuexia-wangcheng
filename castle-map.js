@@ -6,10 +6,11 @@ const CastleMap=(()=>{
   const CW=72,CH=52,PAD=5;                       /* 全圖一格的大小與房間之間的縫 */
   const MW=34,MH=24;                             /* 小地圖一格 */
   const MINI={x:962,y:96,w:188,h:80};            /* 小地圖的格子區（下面一行寫房名），跟 ZONE_MAP 同一塊 */
+  const FIT={min:.72,max:1.45,name:9};           /* 打開地圖的自動縮放：房名在螢幕上不小於約 9px */
   const CHAPTER="pro";
   const MILESTONE={pro:{50:"c-scout",80:"o12",100:"a-atlas"}};
-  const ART={"z-cm-fog":"assets/hd84/fog-wall.webp","z-cm-echo-off":"assets/hd84/echo-gate-off.webp","z-cm-echo-on":"assets/hd84/echo-gate-on.webp"};
-  const ECHO_X={court:1645,"trunk-upper":600};   /* 回音門擺在哪（房間資料自己有 echo 物件時用它的） */
+  const ART={"z-cm-fog":"assets/hd84/fog-wall.webp","z-cm-echo-off":"assets/hd84/echo-gate-off2.webp","z-cm-echo-on":"assets/hd84/echo-gate-on.webp"};
+  const ECHO={h:288,gap:110,room:430};          /* 回音門高度；擺在原房寬右外 gap 處、房間加寬 room：不壓既有物件，鏡頭到底時也不躲在小地圖下 */
   const TINT={"pro-01":"#5276c4",trunk:"#7d66b8","cloud-pier":"#3f93a6"},TINTS=["#8a6fb0","#4f8f7a","#a06a5a","#6a7fa8","#9a8448"];
   const active=()=>typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined";
   const esc=v=>htmlText(v);
@@ -150,7 +151,7 @@ const CastleMap=(()=>{
     return `<g class="cm-room${here?" is-here":""}" data-room="${r.key}" data-zone="${r.zone}" data-state="visited" tabindex="0" role="img" aria-label="${esc(roomInfo(r))}${here?"　目前位置":""}">
       <rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
       <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/>
-      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}</g>`;
+      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}</g>`;
   }
   function drawLink(l,zoneColor){
     const {id,a,b,seam:s,both,oneWay}=l;
@@ -206,7 +207,7 @@ const CastleMap=(()=>{
   }
 
   /* ---------- 畫面、拖曳與縮放 ---------- */
-  const view={x:0,y:0,z:1,shown:false,box:null,model:null};
+  const view={x:0,y:0,z:1,shown:false,box:null,model:null,auto:"",extent:null};
   let ui=null;
   const visible=()=>{const v=$("view-map"),main=$("scr-main");return !!v&&!v.classList.contains("hidden")&&!!main&&!main.classList.contains("hidden")};
   function build(){
@@ -219,10 +220,11 @@ const CastleMap=(()=>{
     const wrap=document.createElement("div");wrap.id="castleMap";wrap.className="hidden";
     wrap.innerHTML=`<div class="cm-view" id="cmView" tabindex="0" role="application" aria-label="城堡地圖：方向鍵移動，加減鍵縮放，0 回到目前位置">
         <svg id="cmSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-        <div class="cm-ctrl"><button type="button" id="cmIn" aria-label="放大">＋</button><button type="button" id="cmOut" aria-label="縮小">－</button><button type="button" id="cmHome">回到目前位置</button><button type="button" id="cmLegendBtn" aria-expanded="false" aria-controls="cmLegend">圖例</button></div>
+        <div class="cm-ctrl"><button type="button" id="cmIn" aria-label="放大">＋</button><button type="button" id="cmOut" aria-label="縮小">－</button><button type="button" id="cmHome">回到目前位置</button><button type="button" id="cmAll">看全部</button><button type="button" id="cmLegendBtn" aria-expanded="false" aria-controls="cmLegend">圖例</button></div>
         <ul id="cmLegend" hidden>${[["here","目前位置"],["goal","下一個目標"],["rest","歇腳間"],["echo-on","回音門（已啟用）"],["echo-off","回音門（未啟用）"],["guard","守衛"],["beaten","守衛已打贏"],["chest","寶箱還沒拿"],["gap","還沒走過的通路"],["oneway","單向通路"],["lock","尚未開放"]]
           .map(([k,t])=>`<li><svg viewBox="0 0 24 24" aria-hidden="true">${k==="gap"?'<path d="M9 3v5M9 16v5" stroke="#e6c478" stroke-width="3"/><path d="M9 8h11M9 16h11" stroke="#e6c478" stroke-width="2" stroke-dasharray="3 3" fill="none"/>':k==="oneway"?'<path d="M6 5l13 7-13 7z" fill="#ffe694"/>':ICON[k]}</svg>${t}</li>`).join("")}</ul>
         <p id="cmInfo" role="status"></p>
+        ${[["left","◀"],["right","▶"],["up","▲"],["down","▼"]].map(([d,c])=>`<span class="cm-more" data-dir="${d}" aria-hidden="true" hidden>${c}</span>`).join("")}
       </div>
       <aside class="cm-side" id="cmSide" aria-label="探索進度"></aside>`;
     host.insertBefore(wrap,$("map"));
@@ -233,9 +235,11 @@ const CastleMap=(()=>{
     $("cmIn").onclick=()=>zoomBy(1.3);
     $("cmOut").onclick=()=>zoomBy(1/1.3);
     $("cmHome").onclick=()=>recenter();
+    $("cmAll").onclick=()=>fit(true);
     $("cmLegendBtn").onclick=()=>{ui.legend.hidden=!ui.legend.hidden;$("cmLegendBtn").setAttribute("aria-expanded",String(!ui.legend.hidden))};
     gestures(ui.view);
     new ResizeObserver(()=>{if(visible()&&active()&&view.box){const r=ui.view.getBoundingClientRect();if(!r.width)return;
+      if(view.auto)return fit(view.auto==="all");
       view.x+=(r.width-view.box.w)/2;view.y+=(r.height-view.box.h)/2;view.box={w:r.width,h:r.height};apply()}}).observe(ui.view);
     return ui;
   }
@@ -249,17 +253,34 @@ const CastleMap=(()=>{
       view.x=clamp(view.x,view.box.w,lo("x")*CW,hi("x","w")*CW);view.y=clamp(view.y,view.box.h,lo("y")*CH,hi("y","h")*CH);
     }
     pan.setAttribute("transform",`translate(${view.x.toFixed(2)} ${view.y.toFixed(2)}) scale(${view.z.toFixed(4)})`);
+    ui.svg.style.setProperty("--cm-name",Math.max(FIT.name,FIT.name/view.z).toFixed(2)+"px");
+    arrows();
+  }
+  /* 畫面外還有走過的房間或缺口：在那一邊畫箭頭 */
+  function arrows(){
+    const e=view.extent;
+    const over=e&&{left:view.x+e.x1*view.z<-6,right:view.x+e.x2*view.z>view.box.w+6,up:view.y+e.y1*view.z<-6,down:view.y+e.y2*view.z>view.box.h+6};
+    for(const a of ui.view.querySelectorAll(".cm-more"))a.hidden=!over?.[a.dataset.dir];
+  }
+  /* 地圖座標裡畫了東西的範圍；all 連未開放區的霧一起算 */
+  function extent(all){
+    let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
+    for(const el of ui.svg.querySelectorAll(".cm-room,[data-link],.cm-goal-spot"+(all?",.cm-fog":""))){
+      const b=el.getBBox();if(!b.width&&!b.height)continue;
+      x1=Math.min(x1,b.x);y1=Math.min(y1,b.y);x2=Math.max(x2,b.x+b.width);y2=Math.max(y2,b.y+b.height);
+    }
+    return x1<=x2?{x1,y1,x2,y2}:null;
   }
   function zoomTo(z,cx,cy){
     if(!view.box)return;
-    const next=Math.max(.45,Math.min(3,z)),k=next/view.z;
+    const next=Math.max(.3,Math.min(3,z)),k=next/view.z;view.auto="";
     view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.z=next;apply();
   }
   const zoomBy=f=>view.box&&zoomTo(view.z*f,view.box.w/2,view.box.h/2);
-  function panBy(dx,dy){view.x+=dx;view.y+=dy;apply()}
+  function panBy(dx,dy){view.x+=dx;view.y+=dy;view.auto="";apply()}
   function centerOn(key){
     const r=view.model?.rooms[key];if(!r||!view.box)return;
-    const b=rect(r.g);view.x=view.box.w/2-(b.x+b.w/2)*view.z;view.y=view.box.h/2-(b.y+b.h/2)*view.z;apply();
+    const b=rect(r.g);view.x=view.box.w/2-(b.x+b.w/2)*view.z;view.y=view.box.h/2-(b.y+b.h/2)*view.z;view.auto="";apply();
   }
   function recenter(){
     if(!ui)return;
@@ -267,6 +288,18 @@ const CastleMap=(()=>{
     view.box={w:r.width,h:r.height};
     view.z=Math.max(1,Math.min(1.45,r.width/(CW*9),r.height/(CH*6)));
     centerOn(view.model.cur);
+  }
+  /* 一次看到走過的房間與缺口（all＝看全部，連未開放區、不設下限）；放不下就以目前位置為中心 */
+  function fit(all=false){
+    if(!ui)return;
+    const r=ui.view.getBoundingClientRect(),e=r.width&&extent(all);if(!e)return recenter();
+    view.box={w:r.width,h:r.height};
+    const top=ui.info.offsetHeight+10,bottom=ui.view.querySelector(".cm-ctrl").offsetHeight+10,side=12;
+    const w=r.width-side*2,h=Math.max(60,r.height-top-bottom),room=Math.min(w/(e.x2-e.x1),h/(e.y2-e.y1));
+    view.z=Math.max(all?.3:FIT.min,Math.min(FIT.max,room));
+    if(room<view.z-.001)centerOn(view.model.cur);
+    else{view.x=side+w/2-(e.x1+e.x2)/2*view.z;view.y=top+h/2-(e.y1+e.y2)/2*view.z;apply()}
+    view.auto=all?"all":"walked";
   }
   function select(key){
     const r=view.model?.rooms[key];
@@ -362,7 +395,8 @@ const CastleMap=(()=>{
     ui.side.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(+b.dataset.claim));
     ui.side.querySelectorAll("[data-lesson]").forEach(b=>b.onclick=()=>openLesson(b.dataset.lesson));
     tellDefault();
-    if(!view.shown){view.shown=true;recenter()}else apply();
+    view.extent=extent(false);
+    if(!view.shown){view.shown=true;fit()}else if(view.auto)fit(view.auto==="all");else apply(); /* 使用者自己拖過就不動 */
   }
   function watch(){
     const was=view.shown;
@@ -493,25 +527,67 @@ const CastleMap=(()=>{
   let arriving="",echoBack=null;
   const echoRooms=()=>Object.values(Castle.zones).flatMap(z=>Object.values(z.rooms).filter(r=>r.built&&r.echoId).map(r=>({zone:z,room:r})));
   const echoList=fromKey=>echoRooms().filter(({zone,room})=>room.id!==fromKey&&Castle.world().echoes.includes(room.echoId)&&Castle.isOpen(zone.id)&&ZONES.rooms[room.id]);
+  /* 房間資料自己有 echo 物件時照它的位置，不加寬。要在讀房寬之前呼叫 */
   function prepare(key){
     if(!active())return;
     const def=Castle.roomDef(key),data=ZONES.rooms[key];
     if(!def?.echoId||!data||data.arena||data.things.some(t=>t.type==="echo"))return;
-    data.things.push({type:"echo",id:"echo",x:ECHO_X[key]??Math.round((data.width||1170)*.7)});
+    const base=data.width||1170;
+    data.things.push({type:"echo",id:"echo",x:base+ECHO.gap});
+    data.width=base+ECHO.room;
+  }
+  /* 漩渦貼圖：現場畫一次，之後重複用 */
+  function swirlTexture(s){
+    if(s.textures.exists("cm-swirl"))return;
+    const t=s.textures.createCanvas("cm-swirl",128,128),c=t.getContext();
+    c.translate(64,64);c.lineCap="round";
+    for(let arm=0;arm<4;arm++)for(let i=0;i<46;i++){
+      const at=k=>{const a=arm*Math.PI/2+k*.11,r=4+k*1.22;return [Math.cos(a)*r,Math.sin(a)*r]},fade=Math.sin(Math.PI*(i+1)/48);
+      c.strokeStyle=(arm%2?"rgba(150,215,255,":"rgba(200,170,255,")+(.75*fade).toFixed(3)+")";c.lineWidth=2+6*fade;
+      c.beginPath();c.moveTo(...at(i));c.lineTo(...at(i+1));c.stroke();
+    }
+    const g=c.createRadialGradient(0,0,0,0,0,22);g.addColorStop(0,"rgba(245,240,255,.95)");g.addColorStop(1,"rgba(180,160,255,0)");
+    c.fillStyle=g;c.beginPath();c.arc(0,0,22,0,7);c.fill();
+    t.refresh();
+  }
+  /* 啟用後的流光：兩層反向轉的漩渦、門內光點、腳下的地面光。fxReduced 時只留靜止畫面 */
+  function echoFlow(s,x,B){
+    swirlTexture(s);
+    const ADD=Phaser.BlendModes.ADD,calm=s.fxReduced,cy=B-106;
+    const parts=[[.86,.9,9000,0xffffff],[.6,.6,-6000,0x9fd8ff]].map(([scale,alpha,ms,color])=>{
+      const im=s.add.image(0,0,"cm-swirl").setBlendMode(ADD).setTint(color).setScale(scale).setAlpha(alpha);
+      if(!calm)s.tweens.add({targets:im,angle:ms>0?360:-360,duration:Math.abs(ms),repeat:-1});
+      return im;
+    });
+    const eye=s.add.container(x,cy,parts).setScale(1,1.4).setDepth(3.46);
+    const floor=s.add.image(x,B+3,"dress-glow").setBlendMode(ADD).setTint(0x9c96ff).setScale(6.5,1.1).setDepth(3.47).setAlpha(.85);
+    if(!calm)s.tweens.add({targets:floor,alpha:.5,scaleX:5.6,duration:1300,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
+    const motes=calm?[]:[-38,-20,-4,14,30,42].map((dx,i)=>{
+      const dot=s.add.circle(x+dx,B-44,i%2?2:3,i%2?0xcfeaff:0xe6d4ff).setBlendMode(ADD).setDepth(3.48).setAlpha(0);
+      s.tweens.add({targets:dot,y:B-150-(i%3)*14,alpha:{from:.95,to:0},duration:1900+i*170,delay:i*310,repeat:-1});
+      return dot;
+    });
+    return [eye,floor,...motes];
   }
   function echoPart(room,d){
     if(!active())return {};
     const s=room.s,id=Castle.roomDef(room.key)?.echoId;if(!id)return {};
     const on=()=>Castle.world().echoes.includes(id),B=d.base,key=()=>on()?"z-cm-echo-on":"z-cm-echo-off";
-    softShadow(s,d.x,B+5,160,16,.6);
-    const glow=s.add.image(d.x,B-92,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8f8cff).setScale(3,5).setDepth(3.35).setAlpha(0);
-    const im=zoneImg(s,key(),d.x,B+8,206,3.45);
-    const lit=()=>{if(s.textures.exists(key()))im.setTexture(key());if(on()&&!t.pulse){glow.setAlpha(.55);if(!s.fxReduced)t.pulse=s.tweens.add({targets:glow,alpha:.28,duration:1100,yoyo:true,repeat:-1,ease:"Sine.easeInOut"})}};
-    room.plate(d.x,B<320?B+34:B-222,"回音門");
+    softShadow(s,d.x,B+5,224,20,.6);
+    const glow=s.add.image(d.x,B-128,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8f8cff).setScale(4.4,7).setDepth(3.35).setAlpha(0);
+    const im=zoneImg(s,key(),d.x,B+8,ECHO.h,3.45);
+    let flow=null;
+    const lit=()=>{
+      if(s.textures.exists(key()))im.setTexture(key());
+      if(!on()||flow)return;
+      flow=echoFlow(s,d.x,B);glow.setAlpha(.7);
+      if(!s.fxReduced)s.tweens.add({targets:glow,alpha:.36,duration:1100,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
+    };
+    room.plate(d.x,B<320?B+34:B-304,"回音門");
     const arrived=arriving===room.key;
     if(arrived){arriving="";room.echoLockUntil=s.time.now+1500;
       room.later(80,()=>{s.whiteFlash?.(.35,320);s.fxPillar(d.x,1.6);s.fxRing(d.x,B-80,0xc0a8ff,2);playCue("prop-bell",1.6)})}
-    const t={r:70,
+    const t={r:90,
       mark:()=>on()?"seen":"new",
       use:()=>{
         if(s.time.now<(room.echoLockUntil||0))return; /* 剛從回音門出來：按著的「上」不會又把人送走 */

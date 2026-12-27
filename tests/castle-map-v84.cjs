@@ -45,6 +45,14 @@ const mapState = page => page.evaluate(() => ({
   zones: [...document.querySelectorAll('.cm-zones li')].map(li => [li.dataset.zone, li.querySelector('b').textContent]),
   total: document.querySelector('.cm-total')?.textContent.replace(/\s+/g, ''),
 }));
+/* 走過的房間、缺口、目標旗：有沒有哪個被切在地圖畫面外（或被上面的說明列蓋住） */
+const outside = (page, extra = '') => page.evaluate(more => {
+  const v = document.getElementById('cmView').getBoundingClientRect(), top = document.getElementById('cmInfo').getBoundingClientRect().bottom;
+  return [...document.querySelectorAll('#cmSvg .cm-room, #cmSvg [data-link], #cmSvg .cm-goal-spot' + more)].filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.left < v.left - 1 || r.right > v.right + 1 || r.top < top - 2 || r.bottom > v.bottom + 1;
+  }).map(el => el.dataset.room || el.dataset.link || el.getAttribute('class'));
+}, extra);
 const link = (state, a, b) => state.links.find(l => l.id === [a, b].sort().join('|'));
 const shutCity = page => page.evaluate(() => { Gates.partial = null; Gates.data = { at: Date.now(), classes: { [S.cls]: [] }, columns: ['班級', '城門'] }; gatesChanged(); });
 const openCity = page => page.evaluate(() => { Gates.data = { at: Date.now(), classes: { [S.cls]: ['pro-01'] }, columns: ['班級', '城門'] }; gatesChanged(); });
@@ -156,7 +164,10 @@ test('拖曳、滾輪、按鈕與兩指縮放；回到目前位置；鍵盤可�
     const v = document.getElementById('cmView').getBoundingClientRect(), r = document.querySelector('.cm-room.is-here .cm-floor').getBoundingClientRect();
     return Math.hypot(r.x + r.width / 2 - v.x - v.width / 2, r.y + r.height / 2 - v.y - v.height / 2);
   });
-  assert.ok(await offCenter() < 3, '開地圖時目前位置置中');
+  assert.deepEqual(await outside(page), [], '打開就看得到所有走過的房間與缺口');
+  assert.equal(await page.locator('.cm-more:not([hidden])').count(), 0);
+  await page.click('#cmHome');
+  assert.ok(await offCenter() < 3, '回到目前位置');
   let a = await view();
   await page.click('#cmIn'); let b = await view(); assert.ok(b.z > a.z);
   await page.click('#cmOut'); await page.click('#cmOut'); b = await view(); assert.ok(b.z < a.z);
@@ -340,6 +351,81 @@ test('回音門：按上啟用並存檔；兩座以上才能傳送；只列啟�
   await cool(); await use();
   await page.waitForSelector('#echoPanel:not(.hidden)');
   assert.deepEqual(await page.locator('#echoList button').evaluateAll(b => b.map(x => x.dataset.echo)), ['trunk-upper']);
+});
+
+for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 720 }, false], ['landscape', { width: 844, height: 390 }, true], ['small', { width: 568, height: 320 }, true]]) {
+  test(`自動縮放 ${name}：打開看得到走過的地方，太大就置中並標箭頭；看全部一次看完；按鈕一排`, async t => {
+    const page = await open(t, { viewport, touch });
+    const all = await page.evaluate(() => Object.values(Castle.zones).filter(z => z.chapter === 'pro').flatMap(z => Object.values(z.rooms).filter(r => r.built).map(r => r.id)));
+    const state = () => page.evaluate(() => {
+      const v = document.getElementById('cmView').getBoundingClientRect(), r = document.querySelector('.cm-room.is-here .cm-floor').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.cm-ctrl button')].map(b => b.getBoundingClientRect());
+      const names = [...document.querySelectorAll('.cm-name')].map(n => parseFloat(getComputedStyle(n).fontSize) * CastleMap.view.z);
+      return { z: CastleMap.view.z, off: Math.hypot(r.x + r.width / 2 - v.x - v.width / 2, r.y + r.height / 2 - v.y - v.height / 2), name: Math.min(...names),
+        arrows: [...document.querySelectorAll('.cm-more:not([hidden])')].map(a => a.dataset.dir),
+        rows: new Set(buttons.map(b => Math.round(b.top))).size, inside: buttons.every(b => b.left >= v.left && b.right <= v.right + 1) };
+    });
+    await enter(page, 'trunk-hall');
+    await walk(page, ['trunk-east', 'trunk-west', 'square', 'court']);
+    await openMap(page);
+    let st = await state();
+    assert.equal(st.rows, 1, '控制鈕一排'); assert.equal(st.inside, true, '控制鈕不出框');
+    assert.ok(st.name >= 8.4, '房名不小於下限 ' + st.name);
+    if (!st.arrows.length) assert.deepEqual(await outside(page), []); else assert.ok(st.off < 3, '放不下時以目前位置為中心 ' + JSON.stringify(st));
+    await shot(page, 'fit-' + name + '-half');
+    await walk(page, all);
+    await openMap(page);
+    st = await state();
+    assert.ok(st.z >= .72 - 1e-6 && st.name >= 8.4);
+    if (st.arrows.length) assert.ok(st.off < 3, '放不下時以目前位置為中心 ' + JSON.stringify(st)); else assert.deepEqual(await outside(page), []);
+    if (name === 'small') assert.ok(st.arrows.length, '小手機整章放不下，要有箭頭');
+    await shot(page, 'fit-' + name + '-full');
+    await page.click('#cmAll');
+    st = await state();
+    assert.deepEqual(await outside(page, ', #cmSvg .cm-veil'), [], '看全部');
+    assert.deepEqual(st.arrows, []);
+    await shot(page, 'fit-' + name + '-all');
+    await page.click('#cmHome');
+    st = await state();
+    assert.ok(st.off < 3 && st.z >= 1, '回到目前位置');
+  });
+}
+
+test('回音門放大約 1.4 倍、不壓旁邊物件；沒啟用是灰石沒流光；走邊緣換房也算好房寬', async t => {
+  const page = await open(t);
+  await enter(page, 'bridge');
+  await page.evaluate(() => { const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); });
+  await inRoom(page, 'court');
+  const look = () => page.evaluate(() => {
+    const s = battleScene, q = s.quest, d = ZONES.rooms[q.key].things.find(t => t.type === 'echo');
+    const gate = s.children.list.find(o => o.texture?.key?.startsWith('z-cm-echo-') && o.active);
+    const others = ZONES.rooms[q.key].things.filter(t => t.type !== 'echo').map(t => Math.max(...[t.x, t.x2, ...(t.slots || [])].filter(Number.isFinite)));
+    return { world: s.worldW, room: ZONES.rooms[q.key].width, x: d.x, others: Math.max(0, ...others), h: gate.displayHeight, w: gate.displayWidth, key: gate.texture.key,
+      src: gate.texture.getSourceImage().src, flow: s.children.list.filter(o => o.active && o.list?.some(c => c.texture?.key === 'cm-swirl')).length };
+  });
+  let r = await look();
+  assert.equal(r.world, r.room, '鏡頭與地面用的房寬要是加寬後的');
+  assert.ok(r.h >= 206 * 1.38 && r.w >= 220);
+  assert.ok(r.x - r.w / 2 > r.others + 90 && r.x + r.w / 2 < r.world, '不壓旁邊物件 ' + JSON.stringify(r));
+  assert.equal(r.key, 'z-cm-echo-off'); assert.match(r.src, /echo-gate-off2|^blob:|^data:/); assert.equal(r.flow, 0);
+  await page.evaluate(() => { Castle.world().echoes.push('echo-court'); });
+  await enter(page, 'court', 'bridge');
+  r = await look();
+  assert.equal(r.key, 'z-cm-echo-on'); assert.equal(r.flow, 1, '啟用後有流光');
+  await page.evaluate(() => { const s = battleScene, d = ZONES.rooms.court.things.find(t => t.type === 'echo'); s.hero.setPosition(d.x, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = d.x; });
+  await page.waitForTimeout(1200);
+  assert.ok(await page.evaluate(() => battleScene.quest.plates.find(p => p.t.text === '回音門').t.alpha > .9), '走到門前看得到名牌，沒有被小地圖蓋掉');
+});
+
+test('三件里程碑裝備各有自己的圖示', async t => {
+  const page = await open(t);
+  const r = await page.evaluate(async () => {
+    const ids = ['c-scout', 'o12', 'a-atlas'], icons = ids.map(id => gearIcon(gearById(id)));
+    const loaded = await Promise.all(icons.map(u => new Promise(done => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = u; })));
+    return { icons, loaded, users: icons.map(u => GEAR.filter(g => gearIcon(g) === u).length) };
+  });
+  assert.deepEqual(r.loaded, [true, true, true]);
+  assert.deepEqual(r.users, [1, 1, 1]);
 });
 
 /* 三種尺寸 × 剛開始／走一半／有未開放區：重要區塊都在畫面內、彼此不重疊 */

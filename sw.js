@@ -587,7 +587,10 @@ const OFFLINE_ASSETS = [
   "assets/hd83/chandelier-chain.webp",
   "assets/hd83/bridge-gear.webp",
   "assets/hd84/fog-wall.webp",
-  "assets/hd84/echo-gate-off.webp",
+  "assets/hd84/echo-gate-off2.webp",
+  "assets/hd84/i-c-scout.webp",
+  "assets/hd84/i-o12.webp",
+  "assets/hd84/i-a-atlas.webp",
   "assets/hd84/echo-gate-on.webp"
 ];
 

@@ -156,6 +156,7 @@ const Zones={
       for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
       s.letters.clear(false,false);
       s.clearAttacks?.();
+      if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
       s.padR=!nextDef.arena&&!isDesktop()?250:0;
