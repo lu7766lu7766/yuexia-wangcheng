@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name
 const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
 /* v77 依情境命名的聲音：程式裡 playCue("名稱") 用到的全部 */
-const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
+const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', 'carry.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
   .flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:playCue|zoneSfx(?:Hold)?)\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map(x => x[1]))))];
 
 async function open(t, job, { noFiles = false } = {}) {
@@ -131,7 +131,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
   assert.ok(await ok.evaluate(() => offline) <= 1, '解碼共用一個環境，iPhone 才不會撞到數量上限');
   /* 分區的機關音效：在外面不下載，走進那一區就備好 */
-  const zoned = Object.keys(FILES).filter(k => FILES[k].z === 'pro-03'); assert.ok(zoned.length >= 7);
+  const zoned = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-03')); assert.ok(zoned.length >= 7);
   assert.deepEqual(await ok.evaluate(ks => ks.filter(k => AudioSfx.loaded(k)), zoned), []);
   await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-03')));
   await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned);
