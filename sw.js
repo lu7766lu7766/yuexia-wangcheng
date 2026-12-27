@@ -181,7 +181,7 @@ const OFFLINE_ASSETS = [
   "assets/sfx90/name-tag-set-1.wav",
   "assets/sfx90/portal-bounce-1.wav",
   "assets/sfx90/portal-in-1.wav",
-  "assets/sfx90/stone-grow-1.wav",
+  "assets/sfx90/slab-grow-1.wav",
   "assets/sfx90/stone-pick-1.wav",
   "assets/sfx90/stone-put-lg-1.wav",
   "assets/sfx90/stone-put-md-1.wav",

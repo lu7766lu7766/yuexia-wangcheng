@@ -36,7 +36,7 @@ const NAMELESS_MOVES={
   doors:{act:820,rest:780,high:77,dmg:21,text:"往亮起的門掛上名牌"}
 };
 const NAMELESS_HP=[18,13,14];
-const NAMELESS_SOUND=["stone-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","name-tag-set"];
+const NAMELESS_SOUND=["slab-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","name-tag-set"];
 const NAMELESS_PROPS=[
   ["nameless-tag","assets/hd90/trunk/name-tag.webp"],
   ["nameless-hook","assets/hd90/trunk/tag-hook.webp"],
@@ -276,7 +276,7 @@ class NamelessBoss{
     QuestUi.bar(this.hp,this.hp,"無名骸骨　"+["一","二","三"][this.stage-1]+" / 三");
     if(this.stage===2){
       this.boss.setPosition(this.center,this.ground);this.setPose("gather");
-      this.act={kind:"gather",stage:"act",age:0};zoneSfx("stone-grow");
+      this.act={kind:"gather",stage:"act",age:0};zoneSfx("slab-grow");
     }else if(this.stage===3){
       this.resetStones();this.startMove("doors");
     }else this.rest(520);
