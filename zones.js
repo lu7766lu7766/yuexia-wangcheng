@@ -65,7 +65,7 @@ const ZONES={
 };
 
 /* ===== 進出房間 ===== */
-const zoneBody=on=>document.body.classList.toggle("in-zone",on); /* 樣式用：有小地圖的房間 */
+const zoneBody=on=>{document.body.classList.toggle("in-zone",on);document.body.classList.remove("hero-high")}; /* 樣式用：有小地圖的房間 */
 function zoneWorld(){const q=questState(ZONES.stage);return q.world||(q.world=validWorld({}))}
 const Zones={
   active:id=>ZONES.on&&id===ZONES.stage,
@@ -77,15 +77,18 @@ const Zones={
   },
   /* 從長廊進來：回到上次離開的房間 */
   start(){
-    const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here);
-    if(!known&&questState(ZONES.stage).pass){this.enter("square","back");return} /* 舊存檔答對待戰的：直接站在廣場 */
+    const w=zoneWorld(),known=Object.hasOwn(ZONES.rooms,w.here),pass=questState(ZONES.stage).pass;
+    /* 舊存檔本來就進過城門（已點亮或答對待戰）：吊橋算放下了，不會被擋在橋邊 */
+    if(!known&&(pass||S.lit.includes(ZONES.stage))&&!w.solved.includes("bridge"))w.solved.push("bridge");
+    if(!known&&pass){this.enter("square","back");return} /* 舊存檔答對待戰的：直接站在廣場 */
     this.enter(known?w.here:ZONES.start,known?w.safe:"");
   },
   enter(key,at,keep){activeQuestId=ZONES.stage;QuestUi.close();resetBattleInput();phaserGame.scene.start("Explore",this.data(key,at,keep))},
   textures(key){const {bg,ledge,arena}=ZONES.rooms[key],list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
     if(arena)return [...list,...Object.entries(questTexMap(squareData()))];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list},
-  release(scene){for(const k in ZONE_TEX)scene.dropTexture(k)}
+  /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；quest-ledge-* 別的關也用，那一關自己的 preload 會再載 */
+  release(scene){for(const k of scene.textures.getTextureKeys())if(k.startsWith("z-")||k.startsWith("quest-ledge-"))scene.dropTexture(k)}
 };
 
 /* 封門的木條：木紋漸層、上緣受光、下緣暗影、銅釘 */
@@ -114,7 +117,7 @@ const ZONE_PARTS={
     if(!known){im.setTint(0x5a6284);for(const [y,a] of [[B-128,7],[B-68,-6]])zonePlank(s,d.x,y,a)} /* 木條封住 */
     if(d.icon)room.emblem(d.x,B-236,d.icon,known);
     /* 高處的門上方是提示框：名牌改寫在平台下面 */
-    room.plate(d.x,B<250?B+34:B-204,d.label+(known?"":"（還沒開）"));
+    room.plate(d.x,B<320?B+34:B-204,d.label+(known?"":"（還沒開）"));
     return {r:66,
       mark:()=>why()?"shut":d.to&&ZONES.rooms[d.to]&&!zoneWorld().seen.includes(d.to)?"new":"seen",
       use:()=>{
@@ -237,7 +240,7 @@ const ZONE_PARTS={
       g.fillStyle(0xc9a227,1).fillEllipse(x,B-56,30,26).fillRect(x-19,B-52,38,8);g.fillStyle(0x6a4416,1).fillRect(x-4,B-82,8,16)}
     room.plate(x,B-104,"歸位鈴");
     return {r:56,glowAt:[x,B-60],mark:()=>"seen",
-      use:()=>{playCue("prop-bell",1.2);s.fxRing(x,B-58,0xffe27a,1.2);for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}};
+      use:()=>{playCue("prop-bell",1.2);s.fxRing(x,B-58,0xffe27a,1.2);room.memo.rung=false;room.memo.chain="";for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}};
   },
   /* 寶箱：只能按上 */
   chest(room,d){
@@ -446,10 +449,17 @@ class ZoneRoom{
     const tip=$("tutorialMsg"),said=tip.textContent;
     if(said!==this.saidTip){ /* 手機的提示常折成兩三行：目標讓到提示框下面，不被蓋住 */
       this.saidTip=said;const c=this.s.game.canvas.getBoundingClientRect(),b=tip.getBoundingClientRect();
-      this.goalT.y=b.height&&c.height?Math.max(66,Math.ceil((b.bottom-c.top)*540/c.height)+2):66;
+      this.goalT.y=b.height&&c.height&&b.top-c.top<c.height/2?Math.max(66,Math.ceil((b.bottom-c.top)*540/c.height)+2):66;
     }
     const text=this.goal(),el=$("hudGoal");if(text===this.shownGoal)return;
     this.shownGoal=text;this.goalT.setText(!el||getComputedStyle(el).display==="none"?text:"");
+  }
+  /* 手機站上高台，頭和頭上的符號會頂到上方提示框：提示框改到腳下那條地板帶（樣式在 style.css），壓到人的目標字先收起來 */
+  makeRoom(b){
+    const high=b.bottom<240;
+    if(high!==this.heroHigh){this.heroHigh=high;document.body.classList.toggle("hero-high",high);this.saidTip=null}
+    const near=high&&!isDesktop()&&Math.abs(this.s.hero.x-this.s.cameras.main.scrollX-585)<this.goalT.width/2+50;
+    this.goalT.setAlpha(near?0:1);
   }
   nodeOf(key){return ZONES.rooms[key]?.node??key}
   get mapTitle(){
@@ -658,13 +668,14 @@ class ZoneRoom{
       this.ambushOn=false;this.solve(this.data.ambush.flag);this.say0("怪物打退了，門開了。");
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
-    this.drawGoal();
+    this.drawGoal();this.makeRoom(b);
     const keys=zoneWorld().keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;
     const cam=s.cameras.main,ease=Math.min(1,dt/90);
     for(const p of this.plates){
-      const want=at&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
+      /* 只讓原本就在主角腳上方的名字往上讓：平台下面的名牌不能被拉到畫面外 */
+      const want=at&&p.y0<b.bottom&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
       /* 半截在畫面外、壓到右上小地圖、或中層的名字被推到目標文字那裡時淡掉（跟長廊門牌一樣） */
       const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y<100&&p.t.y<p.y0-1||x+half>ZONE_MAP.x&&p.t.y>ZONE_MAP.top&&p.t.y<ZONE_MAP.bottom;
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;

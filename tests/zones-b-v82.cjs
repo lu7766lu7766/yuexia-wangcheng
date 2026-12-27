@@ -606,3 +606,103 @@ test('手機 667×375：提示折成兩三行時，目標文字排在提示框�
     }
   }
 });
+
+/* ===== v83 驗收回修 ===== */
+const zoneTex = () => battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') || k.startsWith('quest-ledge-'));
+
+test('v83 走過九房再離場：分區貼圖（含房裡畫的）一張不留，再進房、別的關卡照樣載得回來', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  for (const room of ['tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3']) { await go(page, room); await run(page, () => T.step(5)); }
+  assert.ok((await run(page, zoneTex)).length > 20);
+  const hall = async () => { await run(page, () => { T.wake(); leaveQuest(); }); await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 }); };
+  await hall(); assert.deepEqual(await run(page, zoneTex), []);
+  await go(page, 'water3'); assert.equal(await run(page, () => ['z-bg-water', 'z-crate', 'z-cv-water-sun', 'quest-ledge-iron'].every(k => battleScene.textures.exists(k))), true);
+  await hall(); assert.deepEqual(await run(page, zoneTex), []);
+  const ledge = await page.evaluate(() => { T.wake(); ZONES.on = false; openRoom('pro-01'); return QUEST_ROOMS['pro-01'].ledge; });
+  await page.waitForFunction(() => battleScene?.quest && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  assert.equal(await page.evaluate(l => battleScene.textures.exists('quest-ledge-' + l), ledge), true);
+});
+
+/* 敲鐘、左台剛起飛就想換到右台：各種走法都不算；回傳有沒有解開 */
+for (const [name, form] of [['二段跳', ''], ['狼', '狼'], ['霧', '霧'], ['蝙蝠', '蝙蝠']]) test('v83 鐘樓二剛起飛就用' + name + '換到右台不算解開', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry2'); await forms(page);
+  for (const rise of [42, 80]) {
+    const r = await page.evaluate(([form, rise]) => {
+      const s = battleScene, A = T.o('liftA'), B = T.o('liftB'), q = T.q();
+      zoneWorld().solved = []; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = !form;
+      T.press('reset', 400); T.press('bell', 6); T.walk(384); T.until(() => A.ledge.top < A.low - rise, 500);
+      if (form) { s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) return '沒變成' + form; }
+      if (form === '蝙蝠') { BattleInput.axisY = -1; T.step(45); BattleInput.axisY = 0; T.walk(528); }
+      else { BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = 1;
+        for (let i = 0; i < 90 && s.hero.x < 520; i++) { if (!form && i === 18) { BattleInput.jumpTap = true; } s.mana = 100; T.step(); }
+        BattleInput.axisX = 0; BattleInput.jump = false; }
+      if (s.form !== '人') s.revertForm('toggle');
+      T.step(400); AIR_JUMP.trial = false;
+      return { solved: zoneWorld().solved.slice(), chain: q.memo.chain };
+    }, [form, rise]);
+    assert.deepEqual(r, { solved: [], chain: '' }, '左台升了 ' + rise);
+  }
+});
+
+test('v83 鐘樓二正常換乘：早一點、晚一點走過去都算；歸位鈴清掉換乘紀錄；月鐘只在最後一下變紅', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  for (const [name, when] of [['早', 'A.ledge.top <= A.high + 14'], ['晚', 'A.ledge.top <= A.high && B.ledge.top >= B.low && ++held > 55']]) {
+    await go(page, 'belfry1'); await run(page, () => { zoneWorld().solved = []; }); await go(page, 'belfry2');
+    const ok = await page.evaluate(when => {
+      const A = T.o('liftA'), B = T.o('liftB'); let held = 0;
+      T.press('bell', 6); T.walk(384); if (!T.until(() => eval(when), 600)) return 'no';
+      T.walk(528); return T.until(() => zoneWorld().solved.includes('belfry2'), 600);
+    }, when);
+    assert.equal(ok, true, name + '一點走過去');
+  }
+  await go(page, 'belfry1'); await run(page, () => { zoneWorld().solved = []; }); await go(page, 'belfry2');
+  assert.deepEqual(await run(page, () => (T.press('bell', 10), [T.q().memo.rung, (T.press('reset', 30), T.q().memo.rung), T.q().memo.chain || ''])), [true, false, '']);
+  assert.equal(await run(page, () => T.o('bell').def.urgent < 1), true);
+});
+
+test('v83 鐘樓三：敲完月鐘馬上按歸位鈴，橋不會再伸出來；再敲一次照樣伸', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'belfry3');
+  const r = await run(page, () => {
+    const L = T.o('lift'), P = T.o('span');
+    T.press('bellA', 6); T.walk(362); T.until(() => L.ledge.top <= 295.5, 500); T.walk(500);
+    T.press('bellB', 6); T.o('reset').use(); T.step(120); const after = P.on;
+    T.put(500, 295); T.step(40); T.press('bellB', 6); T.step(90);
+    return [after, P.on];
+  });
+  assert.deepEqual(r, [false, true]);
+});
+
+test('v83 水道：拿到水滴鑰匙後重進，右池一開始就是乾的；單池房提示不提水閘', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await run(page, () => { const w = zoneWorld(); w.solved = ['water1', 'water3']; w.keys = ['drop']; });
+  await go(page, 'water3');
+  assert.deepEqual(await run(page, () => [T.o('left').full, T.o('right').full, T.o('right').level > 470]), [false, false, true]);
+  await run(page, () => { zoneWorld().solved = []; zoneWorld().keys = []; });
+  await go(page, 'water2');
+  const said = await run(page, () => { T.press('valve', 90); const c = T.o('crate'); T.put(c.x - 30); T.step(3); T.q().use(c); T.step(5); return document.getElementById('tutorialMsg').textContent; });
+  assert.equal(said, '箱子浮在水上推不動，先把水排掉。');
+});
+
+for (const [w, h] of [[667, 375], [844, 390]]) test('v83 手機 ' + w + '×' + h + '：站上高台看得到人、頭上符號和門名牌；房名橫幅不蓋目標', { timeout: 150000 }, async t => {
+  const page = await open(t, { phone: [w, h] });
+  await go(page, 'belfry2');
+  const banner = await run(page, () => {
+    T.step(2); const b = document.getElementById('roomBanner').getBoundingClientRect(), c = battleScene.game.canvas.getBoundingClientRect(), g = T.q().goalT;
+    return { top: b.top, goalBottom: c.top + (g.y + g.height) * c.height / 540 };
+  });
+  assert.ok(banner.top >= banner.goalBottom - 1, JSON.stringify(banner));
+  const r = await run(page, () => {
+    T.q().phase = 'explore'; T.put(830, 212); T.step(90);
+    const s = battleScene, q = T.q(), c = s.game.canvas.getBoundingClientRect(), tip = document.querySelector('.tip-row').getBoundingClientRect(), mark = s.heroMark.im.getBounds();
+    return { tipTop: (tip.top - c.top) * 540 / c.height, markTop: mark.y, names: q.plates.filter(p => ['往下一間', '守門人提燈'].includes(p.t.text)).map(p => Math.round(p.t.y)) };
+  });
+  assert.ok(r.tipTop > 440, '提示框在地板帶：' + r.tipTop); assert.ok(r.markTop >= 0);
+  assert.ok(r.names.every(y => y > 212 && y < 540), String(r.names));
+  await go(page, 'belfry3');
+  const gap = await run(page, () => { T.q().phase = 'explore'; T.put(835, 295); T.step(90);
+    const at = text => T.q().plates.find(p => p.t.text === text).t.getBounds(), home = at('回前庭'), lamp = at('守門人提燈');
+    return { home: home.y, overlap: Math.min(home.right, lamp.right) - Math.max(home.x, lamp.x), body: document.body.classList.contains('hero-high') }; });
+  assert.ok(gap.home > 295 && gap.overlap <= 0 && !gap.body, JSON.stringify(gap));
+});

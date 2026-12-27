@@ -279,6 +279,17 @@ const ZONE_WATER={drop:{main:0x1f6f8f,pipe:0x3f8fd8,icon:"drop"},sun:{main:0x8a6
 const ZONE_STONE=0x8b92b4; /* 小石台壓暗一點，不要比背景亮太多 */
 const ZONE_CRATE=72,ZONE_FLOAT=405; /* 木箱邊長；滿水時的水面高度 */
 
+/* 閥門的立管：圓管明暗、上下銅箍、底座法蘭；只帶一點水管的顏色，分得出是哪一支 */
+function valvePost(scene,tint,name){
+  return stoneArt(scene,"z-cv-valve-post-"+name,38,74,({ctx,fade,fill})=>{
+    const tube=(x,y,w,h)=>{fill(fade(x,0,x+w,0,["#1c1206","#6e4d1c","#f4d999","#b98a3a","#5a3d15","#150d04"]),x,y,w,h);
+      ctx.globalAlpha=.28;fill(tint,x,y,w,h);ctx.globalAlpha=1;fill("rgba(8,5,2,.85)",x,y+h-1,w,1);fill("rgba(255,240,200,.55)",x+1,y,w-2,1)};
+    tube(12,4,14,62);
+    tube(9,0,20,8);tube(10,34,18,6);tube(7,62,24,6);tube(3,67,32,7);
+    for(const [x,y] of [[8,70],[30,70],[19,37]]){ctx.fillStyle="#2a1b08";ctx.beginPath();ctx.arc(x,y,2.4,0,7);ctx.fill();ctx.fillStyle="#f6e2b0";ctx.beginPath();ctx.arc(x-.4,y-.5,1.3,0,7);ctx.fill()}
+  });
+}
+
 Object.assign(ZONE_PARTS,{
   /* 水池：full 滿／false 空。水面慢慢升降；dryAfter＝拿到那把鑰匙後水全部退掉 */
   pool(room,d){
@@ -298,7 +309,7 @@ Object.assign(ZONE_PARTS,{
     const t={full:!!d.full,level:d.full?ZONE_FLOAT:empty,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?ZONE_FLOAT:empty;else playSfx("dash")},
       reset:()=>{if(room.puzzleOpen)t.set(!!d.full)},
-      solved:(flag,now)=>{if(now&&flag===room.data.solve)t.set(!!d.answer,true)},
+      solved:(flag,now)=>{if(now&&flag===room.data.solve)t.set(!(d.dryAfter&&zoneWorld().keys.includes(d.dryAfter))&&!!d.answer,true)},
       update:(time,dt)=>{
         if(d.dryAfter&&t.full&&zoneWorld().keys.includes(d.dryAfter))t.set(false);
         const want=t.full?ZONE_FLOAT:empty,step=dt*.09;t.level+=Phaser.Math.Clamp(want-t.level,-step,step);
@@ -361,9 +372,9 @@ Object.assign(ZONE_PARTS,{
   },
   /* 轉盤閥門：敲一下或按上，它管的水池滿／空互換 */
   valve(room,d){
-    const s=room.s,B=d.base,c=ZONE_WATER[d.color],post=s.add.graphics().setDepth(6.2);
+    const s=room.s,B=d.base,c=ZONE_WATER[d.color];
     softShadow(s,d.x,B+4,80,12,.55);
-    post.fillStyle(0x120a1c,1).fillRect(d.x-9,B-72,18,72).fillStyle(c.pipe,1).fillRect(d.x-6,B-72,12,70);
+    s.add.image(d.x,B+2,valvePost(s,"#"+c.pipe.toString(16).padStart(6,"0"),d.color)).setOrigin(.5,1).setScale(.5).setDepth(6.2);
     const key="z-valve-"+(d.color==="sun"?"gold":"blue"),im=s.add.image(d.x,B-72,key).setDepth(6.4);
     if(s.textures.exists(key))im.setScale(94/im.height);else im.setVisible(false);
     room.plate(d.x,B-140,d.color==="sun"?"金閥門":"藍閥門");
@@ -430,7 +441,7 @@ Object.assign(ZONE_PARTS,{
       use:()=>room.trigger(t),
       act:by=>{
         if(t.moving||zoneStuck(room,"箱子卡在這裡就好。"))return;
-        if(room.things.some(o=>o.type==="pool"&&o.full)){wobble("水閘關著，箱子只晃了一下。先把水都排掉。");return}
+        if(room.things.some(o=>o.type==="pool"&&o.full)){wobble(room.things.some(o=>o.type==="sluice")?"水閘關著，箱子只晃了一下。先把水都排掉。":"箱子浮在水上推不動，先把水排掉。");return}
         const dir=by==="hit"?s.face:Math.sign(t.x-s.hero.x)||1,next=t.slot+dir;
         if(next<0||next>=d.slots.length){wobble("再推就頂到牆了，換另一邊推。");return}
         t.slot=next;t.moving=true;room.tried(room.data.solve);playSfx("hit",{heavy:true});s.fxDust(t.x,GROUND_Y+2,1.2,.6);
@@ -461,7 +472,7 @@ Object.assign(ZONE_PARTS,{
     g.lineStyle(3,0x6b5a3a,1).lineBetween(d.x-40,0,d.x-40,y-52).lineBetween(d.x+40,0,d.x+40,y-52);
     const im=s.add.image(d.x,y+2,"z-plate-off").setOrigin(.5,1).setDepth(6.5);
     const fit=key=>{if(s.textures.exists(key)){im.setTexture(key);im.setScale(100/im.width)}};
-    let on=false;fit("z-plate-off");room.plate(d.x,y-82,"感應板");
+    let on=room.done(room.data.solve);fit(on?"z-plate-on":"z-plate-off"); /* 解過的重進不再響一次 */room.plate(d.x,y-82,"感應板");
     return {update:()=>{
       const crate=room.thing(d.crate),now=room.done(room.data.solve)||crate.slot===d.slot&&room.thing(d.pool).level<=ZONE_FLOAT+2;
       if(now!==on){on=now;fit(now?"z-plate-on":"z-plate-off");if(now){playCue("quiz-ok",1.3);s.fxRing(d.x,y-20,0x9fe8ff,1.4)}}
@@ -536,6 +547,7 @@ Object.assign(ZONES.rooms,{
 /* ===== 鐘樓：升降台與時間 =====
    敲鐘以後平台只動一陣子，鐘上的光圈就是剩下的時間；趕不上兩次自動延長，三次以後可以翻沙漏不倒數。 */
 const zoneBellSecs=room=>room.free?null:room.fails>=2?16:12;
+const BELFRY_MEET=45; /* 鐘樓二「碰頭附近」的高度容許值 */
 function zoneLate(room,key,part){ /* 這樣東西的倒數又走完一次（沒趕上） */
   if(part.expired===(room.memo[key]||0))return false;room.memo[key]=part.expired;return true;
 }
@@ -568,7 +580,7 @@ Object.assign(ZONE_PARTS,{
       },
       update:()=>{
         ring.clear();const L=room.thing(d.watch);if(!L||L.left===null||!L.total){tick=-1;return}
-        const k=Math.max(0,L.left/L.total),last=L.left<=3;
+        const k=Math.max(0,L.left/L.total),last=L.left<=(d.urgent??3); /* urgent：最後幾秒才變紅急響 */
         ring.lineStyle(7,0x120a1c,.7).beginPath().arc(d.x,cy,58,0,Math.PI*2).strokePath();
         ring.lineStyle(5,last?0xff6b5a:0xffe27a,1).beginPath().arc(d.x,cy,58,-Math.PI/2,-Math.PI/2+Math.PI*2*k).strokePath();
         const beat=Math.floor(L.left*(last?3:1));if(beat!==tick){tick=beat;playCue("ui-click",last?1.9:1.2)}
@@ -585,10 +597,10 @@ Object.assign(ZONE_PARTS,{
     for(const x of [d.x1,d.x2])stoneCorbel(s,x,d.top+28).setTint(ZONE_STONE);
     const im=s.add.image(d.x1,d.top,s.textures.exists("z-bridge")?"z-bridge":"__WHITE").setOrigin(0,.2).setDepth(6).setVisible(false);
     let w=0;
-    const t={ledge,left:null,total:null,on:false,locked:false,expired:0,full,demoFrom:d.top,demoTo:d.top,
+    const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,
       extend:secs=>{if(t.locked)return;t.on=true;t.left=t.total=secs;playCue("door")},
       lock:()=>{t.locked=t.on=true;t.left=null;w=full},
-      reset:()=>{if(!t.locked){t.on=false;t.left=null}},
+      reset:()=>{t.ticket++;if(!t.locked){t.on=false;t.left=null}}, /* ticket：還沒伸出來的那一次一起作廢 */
       solved:flag=>{if(flag===room.data.solve)t.lock()},
       step:dt=>{
         if(t.left!==null&&(t.left-=dt)<=0){
@@ -672,7 +684,9 @@ Object.assign(ZONES.rooms,{
     rule:(room,rider)=>{
       const A=room.thing("liftA"),B=room.thing("liftB"),b=room.s.hero.body,m=room.memo;
       /* 一定要敲過鐘、左邊那塊真的載著人升起來，再換到右邊才算（二段跳、蝙蝠直接上右台不算） */
-      if(rider===A){if(m.rung&&A.ledge.top<A.low-40)m.chain="A"}else if(rider===B){if(m.chain==="A")m.chain="AB"}
+      /* 兩台都要在交會高度附近（前後各約一秒，走早走晚一點都算）：剛起飛就飛過去、或右台還高高在上就跳上去，都不算 */
+      if(rider===A){if(m.rung&&A.ledge.top<=A.high+BELFRY_MEET)m.chain="A"}
+      else if(rider===B){if(m.chain==="A")m.chain=B.ledge.top>=B.low-BELFRY_MEET?"AB":""}
       else if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<3||m.chain==="A"&&A.ledge.top>=A.low-1)m.chain="";
       if(rider===B&&B.ledge.top<=B.high+.5){
         if(m.chain==="AB"){room.solve("belfry2");A.lock(A.high);B.lock(B.high);return}
@@ -683,7 +697,7 @@ Object.assign(ZONES.rooms,{
     },
     things:[
       {type:"door",id:"back",x:90,to:"belfry1",at:"next",label:"回上一間"},
-      {type:"bell",id:"bell",x:235,art:"moon",label:"月鐘",watch:"liftA"},
+      {type:"bell",id:"bell",x:235,art:"moon",label:"月鐘",watch:"liftA",urgent:.8},
       {type:"chest",id:"belfry-sky",x:200,base:235},
       {type:"lift",id:"liftA",x1:318,x2:450,low:GROUND_Y,high:295,speed:70,delay:1.8,call:true,answer:295},
       {type:"lift",id:"liftB",x1:462,x2:594,low:295,high:212,home:"high",speed:34,delay:1.8,answer:212},
@@ -706,7 +720,8 @@ Object.assign(ZONES.rooms,{
       if(L.locked===null&&Math.abs(L.ledge.top-L.high)>1){room.say0("鐘響了，可是沒有接上：要趁升降台升在上面的時候敲。");return}
       if(L.locked===null){L.lock(L.high);room.say0("升降台扣在中層了！聽，遠方的鐘……")}
       room.thing("far").ring();const secs=zoneBellSecs(room);
-      room.later(900,()=>room.thing("span").extend(secs));
+      const span=room.thing("span"),ticket=span.ticket;
+      room.later(900,()=>{if(span.ticket===ticket)span.extend(secs)});
     },
     rule:(room,rider)=>{
       const P=room.thing("span"),h=room.s.hero,m=room.memo;
@@ -723,7 +738,7 @@ Object.assign(ZONES.rooms,{
       {type:"reset",id:"reset",x:660,resets:["lift","span"]},
       {type:"span",id:"span",x1:622,x2:778,top:295,back:560},
       {type:"hourglass",id:"glass",x:740},
-      {type:"lamp",id:"lamp",x:870},
+      {type:"lamp",id:"lamp",x:1010},
       {type:"key",id:"key",x:835,base:295,key:"bell",short:"belfry",need:"belfry3",needMsg:"鑰匙被扣著。要讓橋接上、走過來才行。"},
       {type:"door",id:"home",x:920,base:295,to:"court",at:"belfry",label:"回前庭",ready:room=>zoneWorld().keys.includes("bell"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });
