@@ -40,6 +40,13 @@ async function up(page, x) {
 /* 測試房：正式房間還沒有石門、歸位鈴、升降平台，用同一套元件組一間 */
 async function lab(page, extra = {}, more = [], at = 'back') {
   await page.evaluate(([extra, more]) => {
+    if (typeof Castle !== 'undefined') {
+      const pro = Castle.zone('pro-01');
+      if (pro) {
+        if (!pro.rooms.lab) Castle.registerRoom('pro-01', 'lab', { name: '測試房', grid: { x: -8, y: 4, w: 1, h: 1 } });
+        if (!pro.solved.includes('labdoor')) pro.solved.push('labdoor');
+      }
+    }
     ZONES.rooms.lab = {
       name: '測試房', width: 1900, bg: 'z-bg-court', gaps: [], platforms: [], intro: '測試房', goal: '目標：測試', hints: [], ...extra,
       things: [

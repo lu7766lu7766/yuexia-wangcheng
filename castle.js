@@ -1,10 +1,9 @@
 "use strict";
 /* v84 城堡大地圖通用多區契約＋切房規則＋跨房執行期狀態。
-   CASTLE.on=false 時所有關卡與城門流程照舊（v83）；開著時啟用走過邊緣換房原型。
+   CASTLE.on=false 時所有關卡與城門流程照舊（v83）；開著時啟用同場景多區邊緣切房引擎。
    新章節各自註冊到 Castle.zones，核心引擎不寫死 "pro-01"、64 筆上限或三把鑰匙。 */
 const CASTLE={
   on:false,
-  mode:"inscene", /* 原型比較："restart"（重啟 Explore 但減少重建）｜"inscene"（同場景內換房） */
   version:1,
   trunkZone:"trunk",
   trunkStart:"trunk-hall",
@@ -16,11 +15,24 @@ const CASTLE={
   wolfRampDelayMs:300, /* 狼極速／自動狼衝換房降速後，多久才重新累積 */
   saveThrottleMs:3000, /* 一般換房存檔節流 */
   mobRespawnMs:60000, /* 同區來回換房不復活剛打死的怪／不重掉寶 */
+  loadTimeoutMs:5000, /* 切房等貼圖載入的逾時上限（逾時用備援背景） */
   milestones:[50,80,100], /* 本章探索裝備里程碑（每檔限領一次） */
-  edgeReplace:{} /* 原型期用：開啟時改走邊緣換房而隱藏的舊門，例如 {tower1:["next"],tower2:["back"]} */
+  /* C 節：序章與第 1 章方格範圍（x 向右、y 向下；各區只能用自己的範圍） */
+  bounds:{
+    "cloud-pier":{x1:-10,x2:-9,y1:1,y2:4},
+    "pro-01":{x1:-8,x2:-2,y1:1,y2:4},
+    "trunk":{x1:-1,x2:2,y1:-1,y2:2},
+    "pro-02":{x1:-1,x2:5,y1:3,y2:5},
+    "pro-03":{x1:3,x2:8,y1:-2,y2:2},
+    "pro-04":{x1:-8,x2:-2,y1:-4,y2:0},
+    "pro-05":{x1:-1,x2:2,y1:-5,y2:-2},
+    "boss":{x1:-1,x2:2,y1:-7,y2:-6},
+    "ch1":{x1:-4,x2:8,y1:7,y2:12}
+  },
+  edgeReplace:{} /* 啟用時改走邊緣換房而隱藏的舊門，例如 {tower1:["next"],tower2:["back"]} */
 };
 
-/* 跨房執行期狀態：不進存檔，避免來回換房刷無敵、鳳凰羽、掉寶或重複預抓 */
+/* 跨房執行期狀態：不進存檔；換存檔格、新遊戲、換班、讀密語、回標題時呼叫 reset() */
 const CastleRun={
   phoenixUsed:new Set(),
   edgeInvulnCdUntil:0,
@@ -30,7 +42,7 @@ const CastleRun={
   lastMoveSaveAt:0,
   moveSaveTimer:0,
   prefetched:new Set(),
-  stats:null, /* 原型量測記錄器（測試掛載） */
+  stats:null, /* 量測記錄器（測試掛載） */
   reset(){
     this.phoenixUsed.clear();this.edgeInvulnCdUntil=0;this.edgeLockUntil=0;
     this.wolfRampReadyAt=0;this.mobRespawn.clear();this.lastMoveSaveAt=0;
@@ -50,7 +62,7 @@ const castleList=(v,allow)=>{
   return out;
 };
 const castleCount=v=>Number.isInteger(v)&&v>0?Math.min(v,99999):0;
-const castleLog=(raw)=>{
+const castleLog=raw=>{
   const out={};
   if(typeof raw!=="object"||!raw||Array.isArray(raw))return out;
   for(const [k,v] of Object.entries(raw)){
@@ -59,17 +71,30 @@ const castleLog=(raw)=>{
   }
   return out;
 };
+const castleNormKey=k=>typeof k==="string"?{id:k,name:k,icon:k}:{id:k.id,name:k.name||k.id,icon:k.icon||k.id};
+const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+const castleAdjacent=(a,b,dir)=>{
+  if(dir==="right")return a.x+a.w===b.x&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  if(dir==="left")return b.x+b.w===a.x&&a.y<b.y+b.h&&b.y<a.y+a.h;
+  if(dir==="down")return a.y+a.h===b.y&&a.x<b.x+b.w&&b.x<a.x+a.w;
+  if(dir==="up")return b.y+b.h===a.y&&a.x<b.x+b.w&&b.x<a.x+a.w;
+  return false;
+};
 
 const Castle={
   zones:{},
-  roomIndex:{}, /* roomKey -> zoneId */
+  roomIndex:{}, /* roomKey -> zoneId（全域唯一） */
+  parts:{}, /* 各區自行擴充的機關零件（不可互相覆蓋） */
   activeZoneId:null,
-  /* 通用註冊：區、房、座標格、開口、能力閘、歇腳間、回音門、老師欄位、鑰匙／寶箱清單 */
+  /* 通用區註冊：區、房、座標格、開口、能力閘、歇腳間、回音門、老師欄位、貼圖、配樂、鑰匙 */
   registerZone(id,def){
     if(!castleOkId(id))throw Error("無效的區代號："+id);
+    const keys=(Array.isArray(def.keys)?def.keys:[]).map(castleNormKey);
+    const bounds=def.bounds||CASTLE.bounds[id]||null;
     const z={
       id,
       name:def.name||id,
+      prefix:def.prefix??def.name??id,
       chapter:def.chapter||"pro",
       stageId:def.stageId??id,
       gateKey:def.gateKey||"",
@@ -77,27 +102,39 @@ const Castle={
       built:def.built!==false,
       start:def.start||"",
       fallback:def.fallback||CASTLE.trunkStart,
+      bgm:def.bgm||"search",
+      bounds:bounds?{...bounds}:null,
       restRooms:Array.isArray(def.restRooms)?[...def.restRooms]:[],
       echoes:Array.isArray(def.echoes)?[...def.echoes]:[],
-      keys:Array.isArray(def.keys)?[...def.keys]:[],
+      keys:keys.map(k=>k.id),
+      keyDefs:keys,
       chests:Array.isArray(def.chests)?[...def.chests]:[],
       shorts:Array.isArray(def.shorts)?[...def.shorts]:[],
       solved:Array.isArray(def.solved)?[...def.solved]:[],
       rewards:Array.isArray(def.rewards)?[...def.rewards]:[],
-      strictSave:!!def.strictSave,
+      textures:def.textures&&typeof def.textures==="object"?{...def.textures}:{},
+      map:def.map&&typeof def.map==="object"?{...def.map}:{},
+      links:Array.isArray(def.links)?def.links.map(l=>[...l]):[],
+      icons:def.icons&&typeof def.icons==="object"?{...def.icons}:{},
+      names:def.names&&typeof def.names==="object"?{...def.names}:{},
       rooms:{},
       openings:{},
       ...(def.extra||{})
     };
     this.zones[id]=z;
+    if(def.parts)for(const [type,fn] of Object.entries(def.parts))this.registerPart(type,fn);
     if(def.rooms)for(const [rk,rdef] of Object.entries(def.rooms))this.registerRoom(id,rk,rdef);
-    if(def.openings)for(const [rk,list] of Object.entries(def.openings))z.openings[rk]=list.map(o=>({...o}));
+    if(def.openings)for(const [rk,list] of Object.entries(def.openings))this.setOpenings(id,rk,list);
     if(def.edgeReplace)for(const [rk,ids] of Object.entries(def.edgeReplace))CASTLE.edgeReplace[rk]=[...ids];
-    if(!this.activeZoneId)this.activeZoneId=id;
+    if(!this.activeZoneId&&id!==CASTLE.trunkZone)this.activeZoneId=id;
     return z;
   },
+  /* 房間註冊：全域唯一，重複註冊立即丟錯 */
   registerRoom(zoneId,roomKey,def={}){
     const z=this.zones[zoneId];if(!z)throw Error("尚未註冊的區："+zoneId);
+    if(Object.hasOwn(this.roomIndex,roomKey)){
+      throw Error("房間代號重複："+roomKey+"（已屬於 "+this.roomIndex[roomKey]+"，不可再註冊給 "+zoneId+"）");
+    }
     const grid=def.grid||{x:0,y:0,w:1,h:1};
     const r={
       id:roomKey,zone:zoneId,name:def.name||roomKey,node:def.node??roomKey,
@@ -106,8 +143,10 @@ const Castle={
       built:def.built!==false,
       ability:def.ability||null, /* null | "wolf" | "bat" | "mist" */
       bg:def.bg||"",
+      ledge:def.ledge||"",
+      bgm:def.bgm||"",
       width:def.width||1170,
-      openings:Array.isArray(def.openings)?def.openings.map(o=>({...o})):(z.openings[roomKey]||[]),
+      openings:Array.isArray(def.openings)?def.openings.map(o=>({...o})):[],
       chests:Array.isArray(def.chests)?[...def.chests]:[],
       ambush:def.ambush||null,
       restId:def.restId||null,
@@ -120,16 +159,71 @@ const Castle={
     this.roomIndex[roomKey]=zoneId;
     return r;
   },
+  setOpenings(zoneId,roomKey,list){
+    const z=this.zones[zoneId];if(!z)throw Error("尚未註冊的區："+zoneId);
+    const ops=(Array.isArray(list)?list:[]).map(o=>({...o}));
+    z.openings[roomKey]=ops;
+    if(z.rooms[roomKey])z.rooms[roomKey].openings=ops;
+  },
+  /* 各區自行擴充機關零件：不可互相覆蓋 */
+  registerPart(type,fn){
+    if(typeof fn!=="function")throw Error("機關零件必須是函式："+type);
+    if(Object.hasOwn(this.parts,type)||(typeof ZONE_PARTS!=="undefined"&&Object.hasOwn(ZONE_PARTS,type)&&this.parts[type]!==fn)){
+      throw Error("機關零件名稱重複，不可覆蓋："+type);
+    }
+    this.parts[type]=fn;
+    if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS[type]=fn;
+  },
+  /* 註冊表完整性檢查（A.7）：重疊、越界、斷路、缺回程（非單向）、方向與方格不相鄰 */
+  check(){
+    const errs=[],cells=new Map();
+    for(const z of Object.values(this.zones)){
+      for(const r of Object.values(z.rooms)){
+        if(z.bounds){
+          const b=z.bounds,g=r.grid;
+          if(g.x<b.x1||g.x+g.w-1>b.x2||g.y<b.y1||g.y+g.h-1>b.y2){
+            errs.push(`越界：${z.id}/${r.id} (${g.x},${g.y} ${g.w}x${g.h}) 超出範圍 x[${b.x1},${b.x2}] y[${b.y1},${b.y2}]`);
+          }
+        }
+        for(let x=r.grid.x;x<r.grid.x+r.grid.w;x++){
+          for(let y=r.grid.y;y<r.grid.y+r.grid.h;y++){
+            const k=x+","+y;
+            if(cells.has(k))errs.push(`重疊：(${k}) 同時屬於 ${cells.get(k)} 與 ${z.id}/${r.id}`);
+            else cells.set(k,z.id+"/"+r.id);
+          }
+        }
+      }
+    }
+    for(const z of Object.values(this.zones)){
+      for(const [fromKey,ops] of Object.entries(z.openings)){
+        const from=z.rooms[fromKey];
+        if(!from){errs.push(`開口來源不存在：${z.id}/${fromKey}`);continue}
+        for(const op of ops){
+          if(!op.to)continue;
+          const to=this.roomDef(op.to);
+          if(!to){errs.push(`斷路：${z.id}/${fromKey}.${op.id} → 不存在的房 ${op.to}`);continue}
+          if(!op.oneWay){
+            const toZone=this.zones[to.zone];
+            const back=(toZone?.openings[to.id]||[]).some(b=>b.to===fromKey);
+            if(!back)errs.push(`缺回程：${z.id}/${fromKey}.${op.id} → ${to.zone}/${to.id} 沒有回到 ${fromKey} 的開口`);
+          }
+          if(op.kind!=="door"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
+            errs.push(`方向不符：${z.id}/${fromKey}.${op.id} (${op.dir}) 與 ${to.zone}/${to.id} 方格不相鄰`);
+          }
+        }
+      }
+    }
+    return errs;
+  },
   zone(id){return id&&Object.hasOwn(this.zones,id)?this.zones[id]:null},
   zoneIds(){return Object.keys(this.zones)},
   zoneByStage(stageId){return Object.values(this.zones).find(z=>z.stageId===stageId)||null},
   zoneOf(roomKey){return this.roomIndex[roomKey]||null},
   roomDef(roomKey){const zid=this.zoneOf(roomKey);return zid?this.zones[zid].rooms[roomKey]||null:null},
+  keyList(zoneId){const z=this.zone(zoneId);return z?z.keyDefs:[]},
   zoneKeys(zoneId){const z=this.zone(zoneId);return z&&z.keys.length?z.keys:null},
-  zoneChests(zoneId){const z=this.zone(zoneId);return z&&z.chests.length?z.chests:null},
-  zoneFlags(zoneId){const z=this.zone(zoneId);return z&&z.solved.length?z.solved:null},
   activeStageId(){return this.activeZoneId?this.zones[this.activeZoneId]?.stageId||this.activeZoneId:null},
-  /* 目前房間啟用的邊緣開口（CASTLE.on=false 時回傳空陣列，維持舊門運作） */
+  /* 目前房間啟用的邊緣／垂直／門開口（CASTLE.on=false 時回傳空陣列） */
   openings(roomKey){
     if(!CASTLE.on)return [];
     const zid=this.zoneOf(roomKey);if(!zid)return [];
@@ -141,11 +235,12 @@ const Castle={
     const ids=CASTLE.edgeReplace[roomKey];
     return Array.isArray(ids)&&ids.includes(doorId);
   },
-  /* 單一老師開關檢查：步行、傳送、讀檔、重生都呼叫這支。
+  /* 單一老師開關檢查：沒有 gateKey 的區（如主幹）永遠開放；
      新章節欄位可缺，缺＝未開；老師身分、已通關、已進入者放行。 */
   gateStatus(zoneId){
     const z=this.zone(zoneId);
     if(!z)return {open:false,reason:"找不到這一區"};
+    if(!z.gateKey)return {open:true,reason:""};
     const stageId=z.stageId||z.id;
     if(typeof Teacher!=="undefined"&&Teacher.is?.())return {open:true,reason:""};
     if(typeof S!=="undefined"&&(stageId==="boss"?S.boss<=0:Array.isArray(S.lit)&&S.lit.includes(stageId)))return {open:true,reason:""};
@@ -157,60 +252,92 @@ const Castle={
     const cls=typeof gateClass==="function"?(gateClass(S.cls)||S.cls):String(S?.cls||"");
     if(!Object.hasOwn(d.classes,cls))return {open:false,reason:"老師還沒開放給「"+cls+"」班，班級選對了嗎？"};
     const cols=Array.isArray(d.columns)?d.columns:null;
-    if(cols&&z.gateKey&&!cols.includes(z.gateKey)&&!z.legacyDefaultOpen)return {open:false,reason:"老師還沒開放這一區"};
+    if(cols&&!cols.includes(z.gateKey)&&!z.legacyDefaultOpen)return {open:false,reason:"老師還沒開放這一區"};
     const open=d.classes[cls];
     if(!open)return {open:true,reason:""};
-    const key=open.includes(stageId)||open.includes(z.id)||(z.gateKey&&open.includes(z.gateKey));
-    return key?{open:true,reason:""}:{open:false,reason:"老師還沒開放這一區"};
+    const ok=open.includes(stageId)||open.includes(z.id)||open.includes(z.gateKey);
+    return ok?{open:true,reason:""}:{open:false,reason:"老師還沒開放這一區"};
   },
   isOpen(zoneId){return this.gateStatus(zoneId).open},
-  /* 讀檔、傳送、重生目標解析：認不得或未開放一律退回主幹 */
+  /* 讀檔、傳送、重生目標解析：認不得／未製作／未開放一律退回主幹 */
   resolveTarget(zoneId,roomKey,entry=""){
     const z=this.zone(zoneId)||this.zone(this.zoneOf(roomKey));
     if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     if(!this.isOpen(z.id))return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     return {zone:z.id,room:roomKey,entry:castleOkId(entry)?entry:"",fallback:false};
   },
-  /* ===== 存檔契約（第 6 節）：按區分開存，無 64 筆上限、無寫死三把鑰匙 ===== */
+  /* ===== 存檔契約（A.3 單一來源＋A.5 嚴格照註冊表驗證） ===== */
+  knownRewards(){
+    const set=new Set(),chapters=new Set();
+    for(const z of Object.values(this.zones)){
+      chapters.add(z.chapter||"pro");
+      for(const r of z.rewards)set.add(r);
+    }
+    for(const ch of chapters)for(const m of CASTLE.milestones)set.add(ch+":"+m);
+    return [...set];
+  },
+  knownEchoes(){
+    const set=new Set();
+    for(const z of Object.values(this.zones))for(const e of z.echoes)set.add(e);
+    return [...set];
+  },
   validZoneSave(raw,zoneId){
     const w=typeof raw==="object"&&raw&&!Array.isArray(raw)?raw:{};
+    const id=v=>castleOkId(v)?v:"";
     const z=this.zone(zoneId);
-    const keyAllow=z&&z.keys.length?z.keys:(zoneId==="pro-01"?["drop","moon","bell"]:null);
-    const strict=!!(z&&z.strictSave);
-    const chestAllow=strict&&z.chests.length?z.chests:null;
-    const solvedAllow=strict&&z.solved.length?z.solved:null;
-    const shortAllow=strict&&z.shorts.length?z.shorts:null;
-    const seenAllow=strict&&Object.keys(z.rooms).length?Object.keys(z.rooms):null;
+    if(!z){
+      /* 未註冊但格式合法的區原樣保留，讓舊程式讀新存檔不掉資料 */
+      return {
+        here:id(w.here),safe:id(w.safe),
+        solved:castleList(w.solved),
+        keys:castleList(w.keys),
+        chests:castleList(w.chests),
+        short:castleList(w.short),
+        seen:castleList(w.seen),
+        log:castleLog(w.log)
+      };
+    }
+    /* 已註冊的區一律嚴格照清單過濾（無 strictSave 開關、無 64 筆上限、無寫死三把鑰匙） */
+    const roomIds=Object.keys(z.rooms);
     return {
-      seen:castleList(w.seen,seenAllow),
-      solved:castleList(w.solved,solvedAllow),
-      keys:castleList(w.keys,keyAllow),
-      chests:castleList(w.chests,chestAllow),
-      short:castleList(w.short,shortAllow),
+      here:id(w.here)&&(!roomIds.length||roomIds.includes(w.here))?w.here:"",
+      safe:id(w.safe),
+      solved:castleList(w.solved,z.solved),
+      keys:castleList(w.keys,z.keys),
+      chests:castleList(w.chests,z.chests),
+      short:castleList(w.short,z.shorts),
+      seen:castleList(w.seen,roomIds),
       log:castleLog(w.log)
     };
   },
   validCastleWorld(raw){
     const w=typeof raw==="object"&&raw&&!Array.isArray(raw)?raw:{};
     const id=v=>castleOkId(v)?v:"";
+    const hasReg=Object.keys(this.zones).length>0;
+    const rawZone=id(w.zone),rawRoom=id(w.room);
+    const z=rawZone?this.zone(rawZone):null;
+    /* 已註冊區要檢查房間屬於該區；未註冊但格式合法的區原樣保留 */
+    const zone=rawZone;
+    const room=z?(Object.hasOwn(z.rooms,rawRoom)?rawRoom:""):rawRoom;
     const rest=typeof w.rest==="object"&&w.rest&&!Array.isArray(w.rest)&&castleOkId(w.rest.room)
       ?{zone:id(w.rest.zone),room:id(w.rest.room),id:id(w.rest.id)}:null;
     const zones={};
     if(typeof w.zones==="object"&&w.zones&&!Array.isArray(w.zones)){
       for(const [zid,zv] of Object.entries(w.zones)){
         if(!castleOkId(zid)||typeof zv!=="object"||!zv||Array.isArray(zv))continue;
-        if(Object.keys(this.zones).length&&!this.zone(zid)&&!/^(pro|ch\d+|trunk)[\w-]*$/.test(zid))continue;
         zones[zid]=this.validZoneSave(zv,zid);
       }
     }
+    const echoesAllow=hasReg?this.knownEchoes():null;
+    const rewardsAllow=hasReg?this.knownRewards():null;
     return {
       v:CASTLE.version,
-      zone:id(w.zone),
-      room:id(w.room),
+      zone,
+      room,
       entry:id(w.entry),
       rest,
-      echoes:castleList(w.echoes),
-      rewards:castleList(w.rewards),
+      echoes:castleList(w.echoes,echoesAllow),
+      rewards:castleList(w.rewards,rewardsAllow),
       zones
     };
   },
@@ -219,24 +346,27 @@ const Castle={
     if(!S.castle)S.castle=this.migrateLegacy(S);
     return S.castle;
   },
+  /* 唯一來源：S.castle.zones[zoneId] */
   zoneSave(zoneId){
     const cw=this.world();
     if(!cw.zones[zoneId])cw.zones[zoneId]=this.validZoneSave({},zoneId);
     return cw.zones[zoneId];
   },
-  /* 舊存檔遷移（第 6 節）：長廊→主幹對應房；城門→原房；歇腳間→同一間；認不得→主幹 */
+  /* 舊存檔遷移：長廊→主幹對應房；城門→原房；歇腳間→同一間；認不得→主幹 */
   migrateLegacy(state){
     const base=this.validCastleWorld(state?.castle);
     if(state?.castle&&base.zone&&base.room)return base;
     const clsData=(state?.classes&&state.cls&&state.classes[state.cls])||state||{};
     const quest=clsData.quest&&typeof clsData.quest==="object"?clsData.quest:{};
-    /* 把各區舊的 q.world 搬進 castle.zones[zoneId] */
     for(const [qid,q] of Object.entries(quest)){
       if(!q||typeof q!=="object"||!q.world||typeof q.world!=="object")continue;
       const zid=this.zoneByStage(qid)?.id||qid;
-      if(!base.zones[zid])base.zones[zid]=this.validZoneSave(q.world,zid);
+      const src=this.validZoneSave(q.world,zid);
+      if(!base.zones[zid])base.zones[zid]=src;
       else{
-        const dst=base.zones[zid],src=this.validZoneSave(q.world,zid);
+        const dst=base.zones[zid];
+        if(!dst.here&&src.here)dst.here=src.here;
+        if(!dst.safe&&src.safe)dst.safe=src.safe;
         for(const k of ["seen","solved","keys","chests","short"])dst[k]=castleList([...dst[k],...src[k]]);
         dst.log={...src.log,...dst.log};
       }
@@ -263,7 +393,6 @@ const Castle={
     }
     return base;
   },
-  /* 給 slots.js 使用的通用位置文字與變更標記（不再寫死 pro-01） */
   activeZoneFor(state){
     const at=state?.resumeAt;if(!at||at.cls!==state?.cls)return null;
     return this.zoneByStage(at.id)||this.zone(at.id);
@@ -274,7 +403,7 @@ const Castle={
     if(cw)parts.push(cw.zone+":"+cw.room+":"+cw.entry);
     for(const z of Object.values(this.zones)){
       const sid=z.stageId||z.id;
-      const w=sid&&state?.quest?.[sid]?.world;
+      const w=cw?.zones?.[z.id]||state?.quest?.[sid]?.world;
       if(w)parts.push(sid+":"+w.here+":"+w.safe);
     }
     return parts.join("|");
@@ -285,13 +414,49 @@ const Castle={
     const sid=z.stageId||z.id;
     const q=state.classes?.[state.cls]?.quest?.[sid]||state.quest?.[sid];
     const cw=state.classes?.[state.cls]?.castle||state.castle;
-    const w=q?.world||cw?.zones?.[z.id];
+    const w=cw?.zones?.[z.id]||q?.world;
     if(!w||typeof ZONES==="undefined"||!ZONES.rooms)return "";
-    const roomKey=q?.world?.here||cw?.room||w.here;
+    const roomKey=w.here||cw?.room||q?.world?.here;
     const here=ZONES.rooms[roomKey]||ZONES.rooms[q?.pass?"square":z.start]||ZONES.rooms[z.start];
     if(!here)return "";
-    const total=z.keys.length||3;
-    return "上次停在"+z.name+"・"+here.name+"，"+(q?.pass?"已通過考驗，可直接再戰":"鑰匙 "+(w.keys?.length||0)+"/"+total);
+    const total=z.keys.length;
+    const label=z.prefix||z.name;
+    const tail=q?.pass?"已通過考驗，可直接再戰":total?"鑰匙 "+(w.keys?.length||0)+"/"+total:"探索中";
+    return "上次停在"+label+"・"+here.name+"，"+tail;
+  },
+  /* ===== 貼圖查詢與預抓（A.8 跨區／不同背景安全載入） ===== */
+  roomTextures(roomKey){
+    const r=this.roomDef(roomKey),z=r?this.zone(r.zone):null;
+    const list=[];
+    if(r?.bg){
+      const url=(z?.textures?.[r.bg])||(typeof ZONE_TEX!=="undefined"?ZONE_TEX[r.bg]:null);
+      if(url)list.push([r.bg,url]);
+    }
+    if(r?.ledge)list.push(["quest-ledge-"+r.ledge,"assets/hd82/ledge-"+r.ledge+".webp"]);
+    if(z?.textures){
+      for(const [k,u] of Object.entries(z.textures)){
+        if(!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
+      }
+    }
+    return list;
+  },
+  async ensureRoomTextures(scene,roomKey){
+    const need=this.roomTextures(roomKey).filter(([k])=>!scene.textures.exists(k));
+    if(!need.length)return true;
+    const loadAll=Promise.all(need.map(([k,u])=>scene.loadSceneImage?scene.loadSceneImage(k,u):false));
+    const timeout=new Promise(res=>setTimeout(()=>res(false),CASTLE.loadTimeoutMs));
+    try{const ok=await Promise.race([loadAll,timeout]);return Array.isArray(ok)?ok.every(Boolean):false}
+    catch{return false}
+  },
+  /* 釋放離開區獨有、且新區沒用到的背景／貼圖 */
+  releaseZoneTextures(scene,fromZoneId,toZoneId){
+    if(!fromZoneId||fromZoneId===toZoneId)return;
+    const keep=new Set(Object.keys(this.zone(toZoneId)?.textures||{}));
+    const from=this.zone(fromZoneId);
+    if(!from?.textures)return;
+    for(const k of Object.keys(from.textures)){
+      if(!keep.has(k)&&scene.textures.exists(k))scene.dropTexture(k);
+    }
   },
   /* ===== 換房規則（第 2 節） ===== */
   isPhoenixUsed(zoneId){return CastleRun.phoenixUsed.has(zoneId||this.activeZoneId||"")},
@@ -307,7 +472,6 @@ const Castle={
     if(!map){map=new Map();CastleRun.mobRespawn.set(roomKey,map)}
     map.set(idx,castleNow()+CASTLE.mobRespawnMs);
   },
-  /* 換房節流存檔；關鍵事件仍由呼叫端用 save(true) 立即寫 */
   saveOnMove(){
     const now=castleNow();
     if(typeof sessionStorage!=="undefined"&&typeof LIVE_STORE==="string"&&typeof S!=="undefined"){
@@ -333,26 +497,22 @@ const Castle={
       if(typeof flushAuto==="function")flushAuto(false);
     }
   },
-  /* 鄰房背景先抓：同區共用背景不重複抓 */
   prefetchNeighbors(scene,roomKey){
-    if(!scene?.textures||typeof ZONES==="undefined"||!ZONES.rooms)return;
-    const ops=this.openings(roomKey);
-    for(const op of ops){
-      const next=ZONES.rooms[op.to];if(!next?.bg)continue;
-      const bgKey=next.bg,url=typeof ZONE_TEX!=="undefined"?ZONE_TEX[bgKey]:null;
-      if(!url||scene.textures.exists(bgKey)||CastleRun.prefetched.has(bgKey))continue;
-      CastleRun.prefetched.add(bgKey);
-      const im=new Image();im.decoding="async";
-      im.onload=()=>{if(scene.textures?.game?.isBooted&&!scene.textures.exists(bgKey))scene.textures.addImage(bgKey,im)};
-      im.src=url;
+    if(!scene?.textures)return;
+    for(const op of this.openings(roomKey)){
+      for(const [k,url] of this.roomTextures(op.to)){
+        if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
+        CastleRun.prefetched.add(k);
+        const im=new Image();im.decoding="async";
+        im.onload=()=>{if(scene.textures?.game?.isBooted&&!scene.textures.exists(k))scene.textures.addImage(k,im)};
+        im.src=url;
+      }
     }
   },
-  /* 落點避開牆與敵人 */
-  edgeSafeLanding(scene,room,dir,fromY){
+  edgeSafeLanding(scene,room,dir,fromY,opening={}){
     const w=room.data.width||1170,margin=84;
-    let x=dir==="right"?margin:dir==="left"?w-margin:(scene.hero?.x??w/2);
-    let y=Number.isFinite(fromY)?Math.max(120,Math.min(GROUND_Y,fromY)):GROUND_Y;
-    /* 避開實心石門牆 */
+    let x=Number.isFinite(opening.toX)?opening.toX:dir==="right"?margin:dir==="left"?w-margin:(scene.hero?.x??w/2);
+    let y=Number.isFinite(opening.toY)?opening.toY:Number.isFinite(fromY)?Math.max(120,Math.min(GROUND_Y,fromY)):GROUND_Y;
     const half=scene.hero?.body?.halfWidth||20;
     for(const wall of room.walls||[]){
       if(!wall.solid||!wall.on?.())continue;
@@ -360,7 +520,6 @@ const Castle={
         x=dir==="right"?wall.x-wall.half-half-20:wall.x+wall.half+half+20;
       }
     }
-    /* 避開仍活著的小怪（往房內偏移） */
     const mobs=scene.mobs?.getChildren?.()||[];
     for(let tries=0;tries<4;tries++){
       const hit=mobs.find(m=>m?.body?.enable&&!m.getData("dead")&&Math.abs(m.x-x)<72&&Math.abs(m.y-y)<96);
@@ -370,7 +529,6 @@ const Castle={
     x=Math.max(48,Math.min(w-48,x));
     return {x,y};
   },
-  /* 越界快照：保留面向、一般跑速、空中垂直速度、變身型態、血魔、剩餘冷卻 */
   snapshotCarry(scene,fromKey,toKey,dir){
     const now=scene.time.now,pnow=castleNow(),b=scene.hero?.body;
     const st=scene.cfg?.stats||{speed:3};
@@ -378,7 +536,6 @@ const Castle={
     const normalMax=st.speed*80*(fst?fst.speedMul:(scene.gear?.speed||1));
     let vx=b?.velocity?.x||0,vy=b?.velocity?.y||0;
     let wolfDowngraded=false;
-    /* 狼極速／一鍵自動狼衝降回一般狼跑，0.3 秒後重新累積 */
     if(scene.form==="狼"&&(scene.autoForm||Math.abs(vx)>normalMax+1)){
       wolfDowngraded=true;
       vx=Math.sign(vx||scene.face||1)*Math.min(Math.abs(vx)||normalMax,normalMax);
@@ -406,15 +563,13 @@ const Castle={
       fromY:scene.hero?.y??GROUND_Y
     };
   },
-  /* 進房還原快照：不刷新無敵（冷卻窗內只留剩餘時間）、不刷新鳳凰羽／菁英／掉寶 */
-  applyCarry(scene,room,carry){
+  applyCarry(scene,room,carry,opening={}){
     if(!carry)return;
     const now=scene.time.now;
-    const land=this.edgeSafeLanding(scene,room,carry.dir,carry.wasAirborne?carry.fromY:GROUND_Y);
+    const land=this.edgeSafeLanding(scene,room,carry.dir,carry.wasAirborne?carry.fromY:GROUND_Y,opening);
     scene.face=carry.face;
     scene.hp=Math.max(1,Math.min(scene.maxhp,carry.hp));
     scene.mana=Math.max(0,Math.min(scene.maxMana||100,carry.mana));
-    /* 變身型態保留；若狼剛從極速／自動衝刺降速，切回可控的一般狼跑 */
     if(carry.form&&carry.form!=="人"){
       scene.autoForm=null;
       if(scene.form!==carry.form){
@@ -429,20 +584,17 @@ const Castle={
     scene.hero.setVelocity(carry.vx,carry.wasAirborne?carry.vy:0);
     scene.syncHeroBody();
     room.lastX=land.x;
-    room.entry=[land.x,GROUND_Y];
+    room.entry=[land.x,land.y];
     room.safe=[land.x,GROUND_Y];
-    /* 剩餘冷卻還原 */
     for(const [f,left] of Object.entries(carry.cdLeft||{}))if(left>0)scene.transformCdUntilByForm[f]=now+left;
     if(carry.magicLeft>0)scene.magicReadyAt=now+carry.magicLeft;
     if(carry.dashLeft>0)scene.dashCdUntil=now+carry.dashLeft;
-    /* 進房無敵：只有不在冷卻窗內才給 0.8s，否則維持原本剩餘時間（不可來回穿門刷新） */
     const wantInvuln=carry.grantEdgeInvuln?Math.max(carry.invulnLeft||0,CASTLE.edgeInvulnMs):(carry.invulnLeft||0);
     scene.invulnUntil=now+wantInvuln;
     room.edgeLockUntil=now+CASTLE.edgeNoBackMs;
     room.edgeDwell=0;room.edgeDir=null;
     scene.drawHud();
   },
-  /* 探索度統計（供乙：大地圖畫面與里程碑獎勵使用） */
   evalProgress(chapter="pro"){
     const cw=this.world(),zones=Object.values(this.zones).filter(z=>z.chapter===chapter&&z.built);
     let explored=0,total=0;const byZone={};

@@ -181,6 +181,7 @@ class RestRoom{
         s.fxBurst(hx+Phaser.Math.Between(-30,30),GROUND_Y-6,{n:1,dir:-Math.PI/2,spread:.4,speed:[90,220],grav:-90,colors:[0xffffff,0xd9f0ff,0xffe2a0],ttl:[620,1100],scale:1.1,shrink:.5})}
     },onComplete:()=>{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
+      if(typeof Castle!=="undefined")Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
       save();const kept=flushAuto();

@@ -88,7 +88,7 @@ function loadAuto(){
  const a=readAuto();if(!a)return false;
  if(hasLive()&&a.run===S.run){closeSlots(false);closeMenu(false);enterFromJournal(false);return true} /* 就是目前這局 */
  if(unsaved()&&!askLose("讀取自動存檔"))return false; /* 另一個分頁蓋過自動存檔時，這邊的進度只剩這一份 */
- closeSlots(false);closeMenu(false);adoptState(a.data);S.started=true;S.run=a.run;
+ closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(a.data);S.started=true;S.run=a.run;
  autoMark=autoMarkNow();autoStolen=false;save(); /* 剛讀進來的不必再寫回去 */
  refreshChar();setMsg("接著上次的冒險。");enterFromJournal(true);return true}
 function unsaved(){return !!S.started&&S.savedMark!==progressMark()}
@@ -110,12 +110,13 @@ function saveToSlot(i){
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
- closeSlots(false);closeMenu(false);adoptState(slot.data);
+ closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);save();refreshChar();
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;
+ if(typeof CastleRun!=="undefined")CastleRun.reset();
  adoptState({...blankState(),transformMode:S.transformMode});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
