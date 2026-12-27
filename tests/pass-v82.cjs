@@ -257,5 +257,5 @@ test('v83 密語帶城門地圖進度：52 字往返、舊 45 字照讀、長度
   });
   assert.deepEqual(r.len, [45, 52, 52, 45]); assert.ok(r.shape); assert.equal(r.missed, 0); assert.ok(r.again); assert.equal(r.old, false);
   assert.deepEqual(r.w, ['court', ['bridge', 'gate', 'reply', 'tower1', 'tower2-fight', 'water1'], ['moon'], ['tower'], ['court-chest', 'belfry-sky'], ['bridge', 'court', 'tower1', 'water1']]);
-  assert.deepEqual(r.all, [21, ['drop', 'moon', 'bell'], ['water', 'tower', 'belfry'], 7]);
+  assert.deepEqual(r.all, [25, ['drop', 'moon', 'bell'], ['water', 'tower', 'belfry'], 7]);
 });

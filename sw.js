@@ -29,6 +29,7 @@ const PRECACHE = [
   "zones-square.js?v=83",
   "trunk.js?v=83",
   "pier.js?v=83",
+  "castle-map.js?v=83",
   "jobs.js?v=83",
   "proof.js?v=83",
   "world.js?v=83",
@@ -605,7 +606,13 @@ const OFFLINE_ASSETS = [
   /* v84 雲渡口與主幹底層大廳：新冒險一進來就看得到 */
   "assets/hd84/bg-ferry.webp",
   "assets/hd84/arch-exit.webp",
-  "assets/hd84/bg-hall-low.webp"
+  "assets/hd84/bg-hall-low.webp",
+  "assets/hd84/fog-wall.webp",
+  "assets/hd84/echo-gate-off2.webp",
+  "assets/hd84/i-c-scout.webp",
+  "assets/hd84/i-o12.webp",
+  "assets/hd84/i-a-atlas.webp",
+  "assets/hd84/echo-gate-on.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -699,7 +706,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

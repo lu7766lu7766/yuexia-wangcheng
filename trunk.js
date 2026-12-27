@@ -178,7 +178,6 @@
           label:"回信室捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
         {type:"zonedoor",id:"door-pro-05",x:890,zone:"pro-05",art:"reply"},
         {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
-        {type:"echo",id:"echo",x:1040}, /* 回音門的位置（畫法在大地圖模組） */
         {type:"candle",id:"b",x:1380},
         {type:"prop",id:"stairs-down",x:1570,tex:"t-stairs-down",h:150,w:110,label:"東翼樓梯",depth:3.2},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),

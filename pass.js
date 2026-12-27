@@ -1,5 +1,6 @@
 "use strict";
-/* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（52 字，多 35 位元）。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
+/* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（52 字，多 35 位元）；有大地圖進度的是 v3（60 字，契約第 11 節）。
+   編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔或註冊表重排。 */
 const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1;
 const PASS_JOBS=["builder","mechanic","appraiser"],PASS_FORMS=["wolf","mist","bat"];
 const PASS_ROOMS=[
@@ -21,10 +22,10 @@ const PASS_DROPS=[
 ];
 const PASS_FIXED=["a-tower","o5","o3","c-lens","o4"];
 const PASS_WEAR=[
- ["outfit",4,["o0","o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11"]],
+ ["outfit",4,["o0","o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11","o12"]],
  ["boots",3,["b0","b-moon","b-wind","b-iron","b-gold","b-spike","b-slip","b-star"]],
- ["charm",4,[null,"c-ask","c-fire","c-gold","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix"]],
- ["aura",4,[null,"a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass"]]
+ ["charm",4,[null,"c-ask","c-fire","c-gold","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix","c-scout"]],
+ ["aura",4,[null,"a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass","a-atlas"]]
 ];
 const PASS_WEAPONS=[
  ["w-builder-0","w-builder-1","w-builder-2","w-builder-3","w-builder-4","w-builder-5","w-builder-6","w-builder-7"],
@@ -38,7 +39,19 @@ const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","wat
  "well-open","cut-water","cut-tower","cut-belfry"],PASS_FLAG_SLOTS=25;
 const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
 const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
-const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS].map(n=>(n+16)/5); /* [v1, v2] 的字數 */
+/* ---- v3 ＝ v1 的 209 位元（版號改 3）＋大地圖 85 位元：先填滿 v1 留空的兩段（共 10），其餘 75 接在後面 ---- */
+const PASS_SPARE=[[198,4],[203,6]],PASS_EXT_BITS=85,PASS_V3_BITS=PASS_DATA_BITS+75;
+/* 每張表能放幾格；放不下就是測試失敗，不可以默默截掉 */
+const PASS_SLOTS={milestones:6,rests:15,echoes:6,hub:9,zones:15,flags:28,keys:4,chests:8,rooms:16};
+const PASS_MILESTONES=["pro:50","pro:80","pro:100"],PASS_MILESTONE_GEAR={"c-scout":"pro:50",o12:"pro:80","a-atlas":"pro:100"};
+const PASS_RESTS=[["pro-01","court","court-rest"],["trunk","rest","rest-hall"],["trunk","trunk-upper","trunk-rest"]]; /* [區, 房, 歇腳點]；編號從 1，0＝沒有 */
+const PASS_ECHOES=["echo-court","echo-trunk"];
+/* 沒有機關的共用區：走過哪幾房，一間一位元 */
+const PASS_HUB=[["trunk","trunk-hall"],["trunk","trunk-east"],["trunk","trunk-upper"],["trunk","trunk-west"],["trunk","rest"],["trunk","trial-field"],["cloud-pier","cloud-pier"]];
+const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","tower1","tower2","tower3","water1","water2","water3","engine1","engine2","engine3"];
+/* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
+const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_ROOMS}];
+const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
 function passCrc(bits){
  let crc=0xffff;
@@ -57,7 +70,67 @@ function passCanWear(id,c){
  if(g.room)return c.equipment.some(it=>it.room===g.room)&&c.lit.includes(g.room);
  if(id==="b-moon")return c.lit.length>=4;
  if(id==="a-forge")return c.boss<=0;
+ if(PASS_MILESTONE_GEAR[id])return !!c.castle?.rewards?.includes(PASS_MILESTONE_GEAR[id]); /* 地圖探索獎勵：只認領過的紀錄，試穿不算 */
  return c.loot.own.includes(id)
+}
+/* 短密語（v1／v2）讀回來時，大地圖推得出來的「走過的房間」：通關＝主線全走過；沒通關照解過的機關推 */
+function passDerivedSeen(lit,solved){
+ return lit?PASS_CITY_ROOMS:solved?.includes("bridge")?["bridge","court",...solved.filter(f=>/\d$/.test(f))]:[]
+}
+/* 有短密語帶不走的大地圖紀錄才用 60 字；大地圖沒開、又沒領過獎勵時照舊 */
+function passNeedsV3(c,city){
+ const cw=c.castle;
+ if(!cw)return false;
+ if(cw.rewards?.length||cw.echoes?.length)return true;
+ if(typeof CASTLE==="undefined"||!CASTLE.on)return false;
+ if(cw.rest)return true;
+ const known=passDerivedSeen(c.lit.includes("pro-01"),city?.solved);
+ return Object.entries(cw.zones||{}).some(([id,z])=>(z.seen||[]).some(r=>id!=="pro-01"||!known.includes(r)))
+}
+/* v3 的 85 位元；lost＝帶不走的東西（匯出畫面用白話列出） */
+function passCastleBits(c,city){
+ const cw=c.castle||{},lost=[];
+ const save=id=>cw.zones?.[id]||(id==="pro-01"?city:null);
+ const busy=z=>{const w=save(z.id);return !!w&&["solved","keys","chests","seen"].some(k=>w[k]?.length)};
+ const withData=PASS_ZONES.filter(busy);
+ const pick=withData.find(z=>z.id===cw.zone)||withData.find(z=>!c.lit.includes(z.stage))||withData[0];
+ for(const z of withData){
+  if(z===pick)continue;
+  if(!c.lit.includes(z.stage))lost.push("「"+z.name+"」的機關、寶箱和走過的房間");
+  else if((save(z.id).chests?.length||0)<z.chests.length)lost.push("「"+z.name+"」還沒拿的寶箱（讀回來當作拿過）");
+ }
+ const listed=new Set([...PASS_HUB.map(([z])=>z),...PASS_ZONES.map(z=>z.id)]);
+ for(const [id,w] of Object.entries(cw.zones||{}))if(!listed.has(id)&&w.seen?.length)lost.push("「"+(typeof Castle!=="undefined"&&Castle.zone(id)?.name||id)+"」走過的房間");
+ let bits="";
+ const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
+ const mask=(list,slots,on)=>{for(let i=0;i<slots;i++)put(i<list.length&&!!on(list[i]))};
+ mask(PASS_MILESTONES,PASS_SLOTS.milestones,m=>cw.rewards?.includes(m));
+ put(1+PASS_RESTS.findIndex(([z,r,id])=>cw.rest&&cw.rest.zone===z&&cw.rest.room===r&&cw.rest.id===id),4);
+ mask(PASS_ECHOES,PASS_SLOTS.echoes,e=>cw.echoes?.includes(e));
+ mask(PASS_HUB,PASS_SLOTS.hub,([z,r])=>cw.zones?.[z]?.seen?.includes(r));
+ const w=pick&&save(pick.id);
+ put(pick?PASS_ZONES.indexOf(pick)+1:0,4);
+ for(const [key,slots,table] of [["solved",PASS_SLOTS.flags,"flags"],["keys",PASS_SLOTS.keys,"keys"],["chests",PASS_SLOTS.chests,"chests"],["seen",PASS_SLOTS.rooms,"rooms"]])
+  mask(pick?pick[table]:[],slots,id=>w[key]?.includes(id));
+ return {bits,lost}
+}
+/* v3 解回大地圖進度。認不得的編號一律當沒有 */
+function passCastleRead(ext,c){
+ let i=0;
+ const get=(w=1)=>{const n=parseInt(ext.slice(i,i+w),2);i+=w;return n};
+ const mask=(list,slots)=>{const out=[];for(let n=0;n<slots;n++)if(get()&&list[n]!==undefined)out.push(list[n]);return out};
+ const rewards=mask(PASS_MILESTONES,PASS_SLOTS.milestones),spot=PASS_RESTS[get(4)-1],echoes=mask(PASS_ECHOES,PASS_SLOTS.echoes),zones={};
+ const zone=id=>zones[id]||(zones[id]={here:"",safe:"",solved:[],keys:[],chests:[],short:[],seen:[],log:{}});
+ for(const [z,r] of mask(PASS_HUB,PASS_SLOTS.hub))zone(z).seen.push(r);
+ const pick=PASS_ZONES[get(4)-1];
+ const solved=mask(pick?pick.flags:[],PASS_SLOTS.flags),keys=mask(pick?pick.keys:[],PASS_SLOTS.keys),chests=mask(pick?pick.chests:[],PASS_SLOTS.chests),seen=mask(pick?pick.rooms:[],PASS_SLOTS.rooms);
+ for(const z of PASS_ZONES){
+  const lit=c.lit.includes(z.stage);
+  if(z===pick)Object.assign(zone(z.id),{solved,keys,chests,seen,short:keys.map(k=>z.short[k]),here:!lit&&solved.includes("bridge")?"court":""});
+  /* 通關但細節帶不走：主線解完、走過；寶箱當作拿過，才不會重領 */
+  else if(lit)Object.assign(zone(z.id),{solved:[...z.flags],keys:[...z.keys],chests:[...z.chests],short:Object.values(z.short),seen:[...z.main]});
+ }
+ return {v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:spot?{zone:spot[0],room:spot[1],id:spot[2]}:null,echoes,rewards,zones}
 }
 function encodePass(state){
  /* 自動存檔可能是舊版寫的：缺的欄位先照讀檔的規則補齊；相依欄位寫成解得回來的樣子 */
@@ -72,7 +145,9 @@ function encodePass(state){
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
  const w=c.castle?.zones?.["pro-01"]||c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
- put(mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ const v3=passNeedsV3(c,w),map=v3?passCastleBits(c,w):null;
+ if(map?.lost.length)report.push("帶不走："+map.lost.join("、"));
+ put(v3?3:mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
  for(let i=0;i<3;i++)put(stages.includes(i));
@@ -103,8 +178,10 @@ function encodePass(state){
   const first=c.study[id]?.first[i];
   put(typeof first==="boolean");put(first===true)
  }
- put(0,4);put(!!c.hallChest);put(0,6);
- if(mapped){
+ if(v3)bits+=map.bits.slice(0,4);else put(0,4);
+ put(!!c.hallChest);
+ if(v3)bits+=map.bits.slice(4);else put(0,6);
+ if(!v3&&mapped){
   for(let i=0;i<PASS_FLAG_SLOTS;i++)put(w.solved.includes(PASS_FLAGS[i]));
   for(const k of PASS_KEYS)put(w.keys.includes(k));
   for(const id of PASS_CHESTS)put(w.chests.includes(id));
@@ -113,7 +190,7 @@ function encodePass(state){
 }
 function decodePass(input){
  const code=String(input).toUpperCase().replace(/[\s-]+/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
- if(!PASS_LENGTHS.includes(code.length)||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字（帶著城門解謎進度的是 52 字），請檢查字元與組數。");
+ if(!PASS_LENGTHS.includes(code.length)||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字（帶著城門解謎進度的是 52 字，有大地圖進度的是 60 字），請檢查字元與組數。");
  const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join(""),size=bits.length-16;
  let i=0;
  const get=(w=1)=>{const n=parseInt(bits.slice(i,i+w),2);i+=w;return n};
@@ -123,6 +200,8 @@ function decodePass(input){
  const invalid=()=>{throw Error("密語內的冒險進度互相矛盾。")};
  const job=PASS_JOBS[get(2)],gender=get()?"男版":"女版",tutorialDone=!!get(),c=blankClass();
  if(!job)invalid();
+ const v3=version===3,ext=v3?PASS_SPARE.map(([at,w])=>bits.slice(at,at+w)).join("")+bits.slice(PASS_DATA_BITS,size):"";
+ if(v3)c.castle={rewards:PASS_MILESTONES.filter((m,n)=>ext[n]==="1")}; /* 穿戴檢查要先知道領過哪幾件 */
  c.jobPass=!!get();
  for(const [id] of PASS_ROOMS)if(get())c.lit.push(id);
  for(let n=0;n<3;n++)if(get())c.bossStages.push(n);
@@ -158,10 +237,14 @@ function decodePass(input){
  for(const [id,,pages] of PASS_ROOMS)for(let n=0;n<pages;n++){
   const answered=get(),ok=!!get();if(!answered&&ok)invalid();c.study[id].first[n]=answered?ok:null;
  }
- if(get(4))invalid();
+ if(v3)i+=4;else if(get(4))invalid();
  c.hallChest=!!get();
- if(get(6))invalid();
- if(version>PASS_VERSION){
+ if(v3)i+=6;else if(get(6))invalid();
+ if(v3){
+  c.castle=passCastleRead(ext,c);
+  const city=c.castle.zones["pro-01"];
+  if(city){const q=c.quest["pro-01"]||(c.quest["pro-01"]={talk:false,found:[],pass:false,lose:0,answered:0});q.world=validWorld(city,"pro-01")}
+ }else if(version>PASS_VERSION){
   const solved=[];
   for(let i=0;i<PASS_FLAG_SLOTS;i++)if(get()){if(!PASS_FLAGS[i])invalid();solved.push(PASS_FLAGS[i])}
   const keys=PASS_KEYS.filter(()=>get()),chests=PASS_CHESTS.filter(()=>get());
@@ -169,10 +252,16 @@ function decodePass(input){
   /* 捷徑跟著鑰匙開；小地圖亮過解過機關的房間；過了吊橋的回前庭，不必重走（待戰的照舊直接站廣場） */
   q.world=validWorld({here:!q.pass&&solved.includes("bridge")?"court":"",solved,keys,chests,short:keys.map(k=>PASS_SHORT[k]),seen:solved.includes("bridge")?["bridge","court",...solved.filter(f=>/\d$/.test(f))]:[]});
  }
+ /* 舊密語：通關的城門算走過主線房間（不送寶箱、不送沒走過的區） */
+ if(!v3&&c.lit.includes("pro-01")){
+  const city=c.quest["pro-01"]?.world;
+  c.castle={v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:null,echoes:[],rewards:[],zones:{"pro-01":{
+   here:city?.here||"",safe:"",solved:[...(city?.solved||[])],keys:[...(city?.keys||[])],chests:[...(city?.chests||[])],short:[...(city?.short||[])],seen:[...PASS_CITY_ROOMS],log:{}}}}
+ }
  const limits=[];
  if(c.moonShards===PASS_LIMIT)limits.push("月光碎片");
  if(c.loot.scraps===PASS_LIMIT)limits.push("鍛造碎片");
- return {job,gender,tutorialDone,c,limits,gear:c.loot.own.length+c.equipment.length+Number(c.lit.length>=4)+Number(c.boss<=0)}
+ return {job,gender,tutorialDone,c,limits,gear:c.loot.own.length+c.equipment.length+Number(c.lit.length>=4)+Number(c.boss<=0)+(c.castle?.rewards.length||0)}
 }
 
 let passPending=null;
