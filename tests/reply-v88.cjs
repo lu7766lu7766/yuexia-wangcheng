@@ -364,6 +364,59 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
   });
 }
 
+test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊點亮存檔障礙一致、房 4 目標方位與房 6 旗標', { timeout: 150000 }, async t => {
+  const sw = fs.readFileSync(path.join(process.cwd(), 'sw.js'), 'utf8');
+  const m = sw.match(/const OFFLINE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+  const list = [...(m?.[1] || '').matchAll(/"([^"]+)"/g)].map(x => x[1]);
+  assert.equal(list.length, new Set(list).size, 'sw.js OFFLINE_ASSETS 不可重複');
+
+  const page = await open(t);
+  await enterReply(page, 'reply-1');
+  /* 1. 檢查房 4 目標方位、房 6 to-reply7 need 旗標 */
+  const meta = await page.evaluate(() => ({
+    r4Goal: ZONES.rooms['reply-4'].goal,
+    r6Need: Castle.openings('reply-6').find(o => o.id === 'to-reply7')?.need
+  }));
+  assert.ok(meta.r4Goal.includes('左'), 'reply-4 目標應指左邊閘門：' + meta.r4Goal);
+  assert.equal(meta.r6Need, 'reply-ambush', 'reply-6 to-reply7 必須等 reply-ambush');
+
+  /* 2. 十房不帶入口（entry="" / safe=""）進場不可困在閘門後 */
+  for (const key of ['reply-1', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-10']) {
+    await page.evaluate(() => { const w = zoneWorld('pro-05'); w.safe = ''; Castle.world().entry = ''; });
+    await go(page, key, '');
+    await page.waitForTimeout(220);
+    const info = await page.evaluate(k => {
+      const hx = battleScene.hero.x, w = battleScene.quest.data.width || 1170;
+      if (k === 'reply-8') return { ok: hx < 1500, hx };
+      return { ok: hx > 20 && hx < w - 20, hx };
+    }, key);
+    assert.ok(info.ok, `${key} 無入口落點不安全 x=${info.hx}`);
+  }
+
+  /* 3. 捷徑梯雙向互通 trunk-upper reply-ladder */
+  await page.evaluate(() => { const w = zoneWorld('pro-05'); if (!w.solved.includes('reply-8')) w.solved.push('reply-8'); save(true); });
+  await go(page, 'reply-8', 'to-reply7');
+  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
+  await pressUp(page);
+  await page.waitForFunction(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short'), null, { timeout: 10000 });
+  await pressUp(page);
+  await inRoom(page, 'trunk-upper');
+  await walk(page, await page.evaluate(() => battleScene.quest.thing('reply-ladder').x));
+  await pressUp(page);
+  await inRoom(page, 'reply-8');
+
+  /* 4. 舊存檔已點亮 pro-05：reply-1 目標切換、reply-6 不伏擊、reply-8 閘門皆開 */
+  await page.evaluate(() => { const w = zoneWorld('pro-05'); w.solved = []; w.puzzle = {}; S.lit.push('pro-05'); save(true); });
+  await go(page, 'reply-1', '');
+  assert.ok((await page.evaluate(() => battleScene.quest.goal())).includes('已點亮'));
+  await go(page, 'reply-6', '');
+  assert.equal(await page.evaluate(() => battleScene.quest.ambushOn), false, '舊點亮存檔 reply-6 不可再觸發伏擊');
+  await go(page, 'reply-8', 'to-reply7');
+  await page.waitForTimeout(200);
+  const gOpen = await page.evaluate(() => battleScene.quest.walls.filter(w => w.solid && w.on()).length);
+  assert.equal(gOpen, 0, '舊點亮存檔 reply-8 所有閘門應為開啟狀態');
+});
+
 for (const [w, h] of [[667, 375], [844, 390]]) {
   test(`v88 手機 ${w}×${h}：房 2 open:moon 與房 8 追逐鈕不被搖桿／按鍵擋住`, { timeout: 90000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });

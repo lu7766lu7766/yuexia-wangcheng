@@ -353,8 +353,9 @@ function replyGateView(room,initState,cfg){
     bridgeObjs[bid]=bo;
   }
   function syncBridges(st){
+    const free=room.opened("reply-"+board);
     for(const [bid,bo] of Object.entries(bridgeObjs)){
-      const on=!!st.bridges[bid];
+      const on=free||!!st.bridges[bid];
       bo.down=on;bo.im.setVisible(on);bo.ghost.setVisible(!on);
     }
   }
@@ -371,8 +372,9 @@ function replyGateView(room,initState,cfg){
     gateObjs[gid]=go;
   }
   function syncGates(st,instant=false){
+    const free=room.opened("reply-"+board);
     for(const [gid,go] of Object.entries(gateObjs)){
-      const on=!!st.gates[gid];if(go.open===on&&!instant)continue;
+      const on=free||!!st.gates[gid];if(go.open===on&&!instant)continue;
       go.open=on;const ty=on?GROUND_Y-go.g.h+34:GROUND_Y+4;
       if(instant||calm())go.im.setY(ty);
       else s.tweens.add({targets:go.im,y:ty,duration:520,ease:"Quad.InOut"});
@@ -782,7 +784,7 @@ function replyAmbushPart(room,d){
   const s=room.s;let triggered=false,cleared=false;
   const live=()=>FOES.off?0:s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
   return {r:0,update:()=>{
-    if(cleared||room.done(d.flag))return;
+    if(cleared||room.opened(d.flag))return;
     if(!triggered&&Math.abs(s.hero.x-(d.triggerX||600))<420){
       triggered=true;
       if(!FOES.off){s.spawnMobs(d.mobs||[[520,"grimoire"],[780,"gargoyle"]]);room.say0("墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。")}
@@ -881,7 +883,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
   }
   Object.assign(ZONES.rooms,{
     "reply-1":{name:"抄寫前廳",width:1170,safe:true,bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
-      goal:"目標：往右探索回信室",intro:"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
+      goal:()=>S.lit.includes("pro-05")?"目標：回信室已點亮，可自由探索或回上層迴廊":zoneWorld("pro-05").solved.includes("reply-8")?"目標：進左側守衛房":"目標：往右探索回信室",
+      intro:()=>S.lit.includes("pro-05")?"石門都恢復平靜了，往右或回上層迴廊都可以。":zoneWorld("pro-05").solved.includes("reply-8")?"失控長廊已收好，左側的守衛房開了！":"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
       things:[
         {type:"door",id:"to-trunk",x:310,to:"trunk-upper",at:"to-reply1",label:"回上層迴廊"},
         {type:"door",id:"to-guard",x:440,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
@@ -908,7 +911,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply4",x:1045,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),
     "reply-4":replyGateRoom(4,"r-bg-gate",36,{
-      goal:"目標：升起右邊的閘門離開",
+      goal:"目標：升起左邊的閘門離開",
       intro:"高台分成兩段，中間還有吊橋沒放下。",
       doneText:"閘門升起了！往左進下一間。",
       doneGoal:"目標：往左進下一間",
@@ -929,7 +932,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
-      goal:(w)=>!w.solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：前往左側開啟的門",
+      goal:()=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：前往左側開啟的門",
       doneGoal:"目標：前往左側開啟的門",
       intro:"空氣裡都是濃墨味，小心周圍動靜！",
       doneText:"伏擊清空了！左側的門開了。",
@@ -961,7 +964,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
        {type:"reply-shortcut",id:"short-reply",x:82}]),padL:180},
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
-      platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
+      platforms:[{x1:230,x2:390,top:GROUND_Y-140},{x1:780,x2:940,top:GROUND_Y-140}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),
       things:[{type:"door",id:"back",x:90}]},
     "reply-10":{name:"石縫密室",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
@@ -1004,7 +1007,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{kind:"door",need:"reply-3"})],
       "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5"),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
-      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-6"}),
+      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-ambush"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
       "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{kind:"door"}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","right","reply-9","to-reply8",{kind:"door",need:"reply-8"}),
