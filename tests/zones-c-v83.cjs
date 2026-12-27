@@ -1,0 +1,267 @@
+/* v83 城門解謎版 C 批：三職從吊橋一路走到打贏領獎（自動求解，量最短時間）、廣場出題對戰、吊燈、舊存檔、密語、重整、教師開關 */
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+const JOBS = ['builder', 'mechanic', 'appraiser'];
+
+/* 停掉時鐘自己一幀一幀走；所有走路、跳、揮武器都用遊戲自己的輸入 */
+const HARNESS = () => {
+  window.T = {
+    now: 0, frames: 0,
+    freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
+    step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
+    put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
+    q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
+    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x); },
+    hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
+    /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
+    leap(x, top) {
+      const h = battleScene.hero, b = h.body; BattleInput.jumpTap = true; BattleInput.jump = true;
+      for (let i = 0; i < 70; i++) { BattleInput.axisX = Math.abs(x - h.x) > 10 ? Math.sign(x - h.x) : 0; T.step(); }
+      BattleInput.axisX = 0; BattleInput.jump = false; T.step(30); return Math.abs(b.bottom - top) < 4 ? 'ok' : 'leap ' + Math.round(h.x) + ',' + b.bottom;
+    },
+    use(id) { const q = T.q(), n = q.near(); if (n?.id !== id) return 'near=' + (n?.id ?? 'none') + ' x=' + Math.round(battleScene.hero.x); q.use(n); T.step(2); return 'ok'; },
+    until(src, max = 900) { for (let i = 0; i < max; i++) { if (eval(src)) return 'ok'; T.step(); } return 'timeout ' + src; },
+    /* 走向目標連按攻擊，有魔力就放職技；無敵只為了量最短時間（不會重打） */
+    strikeAt(x, i, low) { const h = battleScene.hero, dx = x - h.x, dir = Math.sign(dx) || 1; if (low && h.body.bottom < 455) BattleInput.axisX = h.body.blocked.down ? BattleInput.axisX || -dir : BattleInput.axisX; else if (Math.abs(dx) > 90) BattleInput.axisX = dir; else { BattleInput.axisX = 0; BattleInput.attackTap = dir; if (i % 90 === 45) BattleInput.magicTap = true; } },
+    clear() {
+      const s = battleScene, alive = () => s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable);
+      let i = 0; for (; i < 7200 && alive().length; i++) { s.invulnUntil = 1e12; const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
+      BattleInput.axisX = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
+    },
+    fight() {
+      const s = battleScene, q = T.q(); s.hurtHero = () => {};
+      let i = 0; for (; i < 36000 && !QuestUi.open; i++) { if (q.phase === 'fight' && !s.boss.getData('dead')) T.strikeAt(s.boss.x, i); else BattleInput.axisX = 0; T.step(); }
+      BattleInput.axisX = 0; delete s.hurtHero; return QuestUi.mode === 'card' ? 'ok' : 'phase ' + q.phase + ' hp ' + s.boss.getData('hp');
+    },
+    talkThrough() { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return 'ok'; },
+    answer(right) { const q = T.q(); q.deal.forEach((it, i) => QuestUi.choose(i, i || right ? it.far : !it.far)); QuestUi.submit(); return 'ok'; },
+    primary() { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); return 'ok'; },
+    button(text) { QuestUi.lock = 0; const b = [...document.querySelectorAll('#questUi button')].find(b => b.textContent === text); if (!b) return 'no button ' + text; b.click(); return 'ok'; },
+  };
+};
+
+async function prepare(page) {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+}
+const hallReady = page => page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
+async function open(t, { job = 'builder', phone = null, start = true } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport: phone ? { width: phone[0], height: phone[1] } : { width: 1280, height: 720 }, hasTouch: !!phone, isMobile: !!phone, serviceWorkers: 'block' });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
+  await prepare(page);
+  await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(HARNESS);
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; });
+  if (start) {
+    await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
+    await hallReady(page);
+  }
+  return page;
+}
+const run = (page, fn, arg) => page.evaluate(fn, arg);
+const T = async (page, op, arg) => {
+  const [r, where] = await page.evaluate(([op, arg]) => {
+    const r = Array.isArray(arg) ? T[op](...arg) : T[op](arg), s = battleScene, h = s?.hero;
+    return [r, r === 'ok' ? '' : (s.quest?.key || s.mode) + ' 角色 ' + Math.round(h.x) + ',' + Math.round(h.body.bottom) + ' 怪 ' + JSON.stringify(s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable).map(m => [m.getData('kind'), Math.round(m.x), Math.round(m.y)]))];
+  }, [op, arg]);
+  assert.equal(r, 'ok', op + ' ' + (arg ?? '') + ' @ ' + where);
+};
+/* 按上進門：停格走到淡出結束，再讓時鐘跑起來等新房間載好 */
+async function through(page, id, key) {
+  await T(page, 'use', id); await run(page, () => { T.step(20); T.wake(); });
+  await inRoom(page, key); await run(page, () => T.freeze());
+}
+async function enter(page, key, at = 'back') { await run(page, ([k, at]) => { T.wake(); Zones.enter(k, at); }, [key, at]); await inRoom(page, key); await run(page, () => T.freeze()); }
+const world = page => page.evaluate(() => zoneWorld());
+
+/* 每一區的正解（跟前面兩批的測試同一套走法），回傳花掉的秒數 */
+async function puzzles(page, ops) {
+  for (const [op, arg] of ops) {
+    if (op === 'through') await through(page, ...arg);
+    else await T(page, op, arg);
+  }
+}
+const solved = k => `zoneWorld().solved.includes('${k}')`;
+const ROUTES = {
+  吊橋: [['walk', 392], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1076], ['through', ['toCourt', 'court']]],
+  地下水道: [['walk', 545], ['through', ['water', 'water1']],
+    ['walk', 300], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'water2']],
+    ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['walk', 880], ['through', ['next', 'water3']],
+    ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1112], ['through', ['home', 'court']]],
+  城樓: [['walk', 1325], ['through', ['tower', 'tower1']],
+    ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'tower2']],
+    ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
+    ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['walk', 1112], ['through', ['home', 'court']]],
+  鐘樓: [['walk', 1760], ['through', ['belfry', 'belfry1']],
+    ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'belfry2']],
+    ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
+    /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */
+    ['walk', 300], ['clear'], ['walk', 384], ['until', 'Math.abs(battleScene.hero.body.bottom-295)<2'], ['walk', 425], ['hop', 528], ['walk', 830], ['through', ['next', 'belfry3']],
+    ['walk', 205], ['use', 'bellA'], ['walk', 362], ['until', "T.o('lift').ledge.top===295"], ['walk', 545], ['use', 'bellB'], ['until', "T.o('span').ledge.x2===778"], ['walk', 835], ['use', 'key'], ['step', 30], ['walk', 920], ['through', ['home', 'court']]],
+};
+/* 前庭 → 廣場 → 出題 → 對戰 → 結算 */
+async function square(page) {
+  await T(page, 'until', ["T.q().phase==='explore'&&T.q().gateOpen", 1200]);
+  await T(page, 'step', 60); await T(page, 'walk', 965); await through(page, 'gate', 'square');
+  await T(page, 'walk', await run(page, () => T.q().data.bossX));
+  await T(page, 'use', 'statue'); await T(page, 'talkThrough'); await T(page, 'answer', true);
+  await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough');
+  await T(page, 'until', ["T.q().phase==='fight'", 900]);
+  await T(page, 'fight');
+}
+
+const times = {};
+for (const job of JOBS) test('v83 全程：' + job + ' 不變身、不二段跳，從吊橋走到打贏領獎', { timeout: 420000 }, async t => {
+  const page = await open(t, { job });
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await run(page, () => T.freeze());
+  assert.deepEqual(await run(page, () => [TRIAL.on, AIR_JUMP.trial, ZONES.on, S.relics && Object.values(S.relics).some(Boolean)]), [false, false, true, false]);
+  const part = {}; let mark = 0;
+  const lap = async name => { const f = await run(page, () => T.frames); part[name] = +((f - mark) / 60).toFixed(1); mark = f; };
+  await run(page, () => { T.frames = 0; });
+  for (const [name, ops] of Object.entries(ROUTES)) { await puzzles(page, ops); await lap(name); }
+  assert.deepEqual([(await world(page)).keys.sort(), await run(page, () => T.q().phase)], [['bell', 'drop', 'moon'], 'scene'], '第三把鑰匙回到前庭：先看開門');
+  /* 鏡頭帶到城門，演完回到主角身上 */
+  const cam = await run(page, () => {
+    const c = battleScene.cameras.main, gate = 965, seen = []; let i = 0;
+    for (; i < 900 && T.q().phase !== 'explore'; i++) { T.step(); seen.push(Math.abs(c.midPoint.x - gate)); }
+    T.step(90); return { closest: Math.min(...seen), hero: Math.abs(c.midPoint.x - battleScene.hero.x), phase: T.q().phase };
+  });
+  assert.ok(cam.closest < 120 && cam.hero < 500 && cam.phase === 'explore', JSON.stringify(cam)); /* 主角在房間最右邊時鏡頭頂到邊，人仍在畫面裡 */
+  await square(page); await lap('廣場與對戰');
+  const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
+  assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
+  await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'court'); await run(page, () => T.freeze());
+  /* 電報機收到第一封回信 */
+  await T(page, 'until', ["T.q().phase==='explore'", 900]); await T(page, 'walk', 700); await T(page, 'use', 'telegraph'); await T(page, 'talkThrough');
+  assert.ok((await world(page)).solved.includes('reply'));
+  await lap('電報回信');
+  const total = +Object.values(part).reduce((a, b) => a + b, 0).toFixed(1);
+  times[job] = { total, ...part }; t.diagnostic(job + ' 最短通關（秒，不含讀對話）：' + JSON.stringify(times[job]));
+  assert.ok(total > 90 && total < 900, String(total)); /* 只是防呆；實際秒數看 diagnostic */
+});
+
+/* 直接站到廣場（前面的路在全程測試走過了） */
+async function toSquare(page) {
+  await run(page, () => { startQuest('pro-01'); }); await inRoom(page, 'bridge');
+  await run(page, () => { const w = zoneWorld(); w.solved.push('bridge', 'gate'); w.keys.push('drop', 'moon', 'bell'); });
+  await enter(page, 'square', 'back');
+}
+const toFight = async page => {
+  await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough'); await T(page, 'answer', true);
+  await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+};
+const BOSS = () => [battleScene.quest.phase, battleScene.boss.getData('hp'), battleScene.quest.maxhp, battleScene.quest.lampReady];
+
+test('v83 出題：答錯補一句扣回機關；答對記錄次數；戰敗立刻再戰或回入口都不必重答', { timeout: 200000 }, async t => {
+  const page = await open(t); await toSquare(page);
+  await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
+  assert.equal(await run(page, () => T.q().deal.length), 4);
+  await T(page, 'answer', false);
+  const wrong = await run(page, () => [document.querySelector('#questUi .q-tie')?.textContent || '', T.q().q.pass, Object.values(SQUARE_TIES).length, document.querySelector('#questUi').textContent.includes('先去看看那四樣東西')]);
+  assert.ok(wrong[0].length > 10); assert.deepEqual(wrong.slice(1), [false, 14, false]);
+  await T(page, 'primary'); await T(page, 'answer', true);
+  await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+  const study = await run(page, () => S.study['pro-01']);
+  assert.deepEqual([study.first[0], study.miss], [false, 1], '首次答錯、錯一次');
+  const lose = async () => { await run(page, () => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(999, -1); }); await T(page, 'until', ["QuestUi.mode==='card'", 1200]); };
+  await lose(); await T(page, 'button', '立刻再戰');
+  await T(page, 'until', ["T.q().phase==='fight'", 900]); assert.equal(await run(page, () => battleScene.hp === battleScene.maxhp), true);
+  await lose(); await T(page, 'button', '回廣場入口'); await run(page, () => { T.wake(); }); await inRoom(page, 'square'); await run(page, () => T.freeze());
+  assert.deepEqual(await run(page, () => [T.q().phase, T.q().q.pass, battleScene.hero.x < 320, S.study['pro-01'].lose]), ['explore', true, true, 2]);
+  await run(page, () => T.q().meetStatue()); await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+  assert.equal(await run(page, () => QuestUi.open), false, '不必重答');
+});
+
+test('v83 吊燈：守衛蓄力時敲拉桿打斷並砸暈；平常敲沒用；冷卻約 18 秒；不用也打得過', { timeout: 200000 }, async t => {
+  const page = await open(t); await toSquare(page); await toFight(page);
+  await run(page, () => { battleScene.hurtHero = () => {}; });
+  assert.equal(await run(page, () => { const q = T.q(); for (let i = 0; i < 900 && q.lampWindow; i++) T.step(); T.put(q.lever.x); q.use(q.lever); T.step(5); return q.lampReady && !q.act?.lamp; }), true, '沒在蓄力時拉不動');
+  const hit = await run(page, () => {
+    const q = T.q(); let i = 0; for (; i < 1800 && !q.lampWindow; i++) { T.put(360); T.step(); }
+    if (!q.lampWindow) return 'no window';
+    const name = q.act.name, glow = (T.step(2), q.lampGlow.alpha), tip = document.getElementById('tutorialMsg').textContent;
+    T.put(q.lever.x); T.step(30); if (!q.lampWindow) return 'window gone ' + name;
+    const before = battleScene.boss.getData('hp'); q.use(q.near()); T.step(40);
+    return { name, glow: glow > .5, tip, stage: q.act?.stage, lamp: q.act?.lamp, ready: q.lampReady, hpSame: battleScene.boss.getData('hp') === before };
+  });
+  assert.ok(['charge', 'slam'].includes(hit.name), JSON.stringify(hit));
+  assert.deepEqual([hit.glow, hit.stage, hit.lamp, hit.ready, /吊燈/.test(hit.tip)], [true, 'open', 'stun', false, true], JSON.stringify(hit));
+  /* 砸暈時打得到 */
+  assert.equal(await run(page, () => { const hp = battleScene.boss.getData('hp'); for (let i = 0; i < 40; i++) { T.strikeAt(battleScene.boss.x, i); T.step(); } BattleInput.axisX = 0; return battleScene.boss.getData('hp') < hp; }), true);
+  assert.equal(await run(page, () => { const q = T.q(); let n = 0; while (!q.lampReady && n < 1500) { T.step(); n++; } return n > 600 && n < 1100; }), true, '約 18 秒後吊好');
+  /* 普通攻擊敲拉桿也算 */
+  const swung = await run(page, () => {
+    const q = T.q(); let i = 0; for (; i < 1800 && !q.lampWindow; i++) { T.put(360); T.step(); }
+    T.put(q.lever.x - 60); battleScene.face = 1; BattleInput.attackTap = 1; for (let j = 0; j < 30 && !q.act?.lamp; j++) T.step(); return q.act?.lamp || 'none';
+  });
+  assert.ok(['fall', 'stun'].includes(swung), swung);
+  await run(page, () => { delete battleScene.hurtHero; });
+});
+
+for (const [name, setup, expect] of [
+  ['已點亮', () => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: false, lose: 0 } }); S.lit = ['pro-01']; }, 'bridge'],
+  ['答對待戰', () => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock', 'mirror', 'lamp', 'dovecote'], pass: true, lose: 1 } }); }, 'square'],
+  ['只查了一部分線索', () => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock', 'mirror'], pass: false, lose: 0 } }); S.clues = []; }, 'bridge'],
+]) test('v83 舊存檔（' + name + '）', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  await run(page, `(${setup.toString()})(); save(true); startQuest('pro-01')`);
+  await inRoom(page, expect); await run(page, () => T.freeze());
+  const w = await world(page);
+  assert.deepEqual(w.keys, [], '舊線索不換成鑰匙');
+  if (expect === 'square') {
+    assert.equal(await run(page, () => T.q().q.pass), true);
+    await run(page, () => T.q().meetStatue()); await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+    return;
+  }
+  if (name === '已點亮') {
+    assert.ok(w.solved.includes('bridge'), '吊橋是放下的');
+    await enter(page, 'court', 'toBridge'); assert.equal(await run(page, () => T.q().gateOpen), true);
+    await T(page, 'walk', 965); await through(page, 'gate', 'square');
+    await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
+    assert.equal(await run(page, () => T.q().deal?.length), 4, '再來會重新出題');
+  } else {
+    assert.ok(!w.solved.includes('bridge')); assert.equal(await run(page, () => S.quest['pro-01'].found.length), 2);
+  }
+});
+
+test('v83 密語往返：解到一半的鑰匙、機關、寶箱換一台還在，接著從前庭走', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await run(page, () => T.freeze());
+  for (const name of ['吊橋', '地下水道']) await puzzles(page, ROUTES[name]);
+  await T(page, 'until', ["T.q().phase==='explore'", 900]);
+  const before = await run(page, () => { save(true); const w = zoneWorld(); return { code: encodePass(JSON.parse(localStorage.getItem(AUTO_STORE)).data).code, solved: [...w.solved].sort(), keys: w.keys, short: w.short }; });
+  assert.equal(before.code.replace(/-/g, '').length, 50);
+  const other = await open(t, { start: false });
+  await other.click('#btnLoad'); await other.fill('#passInput', before.code); await other.press('#passInput', 'Enter'); await other.click('#passConfirm');
+  await hallReady(other);
+  await run(other, () => startQuest('pro-01')); await inRoom(other, 'court');
+  const w = await world(other);
+  assert.deepEqual([[...w.solved].sort(), w.keys, w.short], [before.solved, before.keys, before.short]);
+  assert.match(await run(other, () => T.q().goal()), /1\/3/);
+});
+
+test('v83 對戰中重新整理：回到廣場，不必重答就能再戰', { timeout: 150000 }, async t => {
+  const page = await open(t); await toSquare(page); await toFight(page);
+  await run(page, () => T.wake()); await page.waitForTimeout(500);
+  await run(page, () => sessionStorage.removeItem('wangcheng-autoreload-at'));
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await page.evaluate(HARNESS);
+  await inRoom(page, 'square'); await run(page, () => T.freeze());
+  assert.deepEqual(await run(page, () => [T.q().phase, T.q().q.pass, S.lit.length]), ['explore', true, 0]);
+  await run(page, () => T.q().meetStatue()); await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
+});
+
+test('v83 教師關閉城門：還沒點亮的進不去（按繼續也一樣），已點亮的照常', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  await run(page, () => { Gates.data = { at: Date.now(), classes: { [S.cls]: [] } }; Gates.partial = null; Gates.entered.clear(); gatesChanged(); startQuest('pro-01'); });
+  await page.waitForTimeout(500);
+  assert.deepEqual(await run(page, () => [!!battleScene.quest, /老師還沒開放/.test(document.getElementById('tutorialMsg').textContent)]), [false, true]);
+  await run(page, () => { S.lit = ['pro-01']; save(true); startQuest('pro-01'); });
+  await inRoom(page, 'bridge');
+});
