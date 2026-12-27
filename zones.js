@@ -87,6 +87,74 @@ const Zones={
     this.enter(known?w.here:ZONES.start,known?w.safe:"");
   },
   enter(key,at,keep){activeQuestId=ZONES.stage;QuestUi.close();resetBattleInput();phaserGame.scene.start("Explore",this.data(key,at,keep))},
+  /* v84 邊緣切房原型：CASTLE.mode="restart"（減少重建）｜"inscene"（同場景內換房） */
+  edgeGo(fromRoom,toKey,dir,opening={}){
+    if(!fromRoom||fromRoom.busy||!ZONES.rooms[toKey])return false;
+    const s=fromRoom.s,startPerf=performance.now();
+    const carry=Castle.snapshotCarry(s,fromRoom.key,toKey,dir);
+    fromRoom.busy=true;fromRoom.phase="scene";
+    const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg;
+    Castle.prefetchNeighbors(s,toKey);
+    if(CASTLE.mode==="restart"){
+      fromRoom._keepBg=true;
+      const next=this.data(toKey,opening.at||"",{hp:carry.hp,mana:carry.mana});
+      if(!next.at)next.startX=dir==="right"?84:(ZONES.rooms[toKey].width||1170)-84;
+      activeQuestId=ZONES.stage;QuestUi.close();
+      phaserGame.scene.start("Explore",{...next,edge:true,sameZone:true,carry,edgeStartPerf:startPerf});
+      return true;
+    }
+    /* 做法 (b)：同場景內換房（不重啟 Explore、不重播配樂、不釋放同區背景貼圖） */
+    const keepBgImg=sameBg?fromRoom._bgImg:null;
+    fromRoom.dispose({keepBgTex:true,keepBgImg:!!keepBgImg});
+    /* 清掉舊房小怪、愛心、投射物與殘留攻擊判定 */
+    for(const m of s.mobs.getChildren().slice()){
+      m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
+      if(m.elite)s.dropEliteLook?.(m);m.destroy();
+    }
+    s.mobs.clear(false,false);
+    s.heartsGroup.clear(true,true);
+    for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
+    s.letters.clear(false,false);
+    s.clearAttacks?.();
+    /* 重建新房地面／平台與 collider（保留 hero、visual、HUD、FX 池與三層背景） */
+    const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
+    s.worldL=0;s.worldW=nextDef.width||1170;
+    s.padR=!nextDef.arena&&!isDesktop()?250:0;
+    s.physics.world.setBounds(0,0,s.worldW,540);
+    s.cameras.main.setBounds(0,0,s.worldW+s.padR,540);
+    if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
+    if(s.mobGroundCollider){s.physics.world.removeCollider(s.mobGroundCollider);s.mobGroundCollider=null}
+    if(s.heartGroundCollider){s.physics.world.removeCollider(s.heartGroundCollider);s.heartGroundCollider=null}
+    for(const c of s.platformColliders||[])s.physics.world.removeCollider(c);
+    s.platformColliders=[];
+    for(const g of s.grounds||[])g.destroy();
+    for(const z of s.arenaPlatforms||[])z.destroy();
+    const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),s.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
+    s.grounds=spans.map(([x1,x2])=>{
+      const g=s.add.zone((x1+x2)/2,GROUND_Y+35,x2-x1,70);
+      s.physics.add.existing(g,true);g.body.setSize(x2-x1,70);g.body.reset((x1+x2)/2,GROUND_Y+35);return g});
+    s.ground=s.grounds[0];
+    s.ledges=(nextDef.platforms||[]).map(p=>({...p}));
+    s.arenaPlatforms=s.ledges.map(p=>{
+      const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
+      const z=s.add.zone(cx,p.top+11,w,22);s.physics.add.existing(z,true);return z});
+    s.groundCollider=s.physics.add.collider(s.hero,s.grounds,null,
+      ()=>s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=GROUND_Y+14,s);
+    for(const zone of s.arenaPlatforms){
+      const top=zone.body.top;
+      s.platformColliders.push(s.physics.add.collider(s.hero,zone,null,()=>s.platformFromAbove(top),s));
+    }
+    s.mobGroundCollider=s.physics.add.collider(s.mobs,s.grounds);
+    s.heartGroundCollider=s.physics.add.collider(s.heartsGroup,s.grounds);
+    /* 更新 cfg 並建立新房（舊物件已清、共享背景直接沿用） */
+    s.cfg={...s.cfg,zone:toKey,at:opening.at||"",edge:true,sameZone:true,carry};
+    const nextRoom=new ZoneRoom(s,{inScene:true,carry,edge:true,bgImg:keepBgImg});
+    /* 把新生成的平台裝飾與地面層移到 hero 下面 */
+    s.quest=nextRoom;
+    s.cameras.main.scrollX=Phaser.Math.Clamp(s.hero.x-585,0,Math.max(0,s.worldW+s.padR-1170));
+    if(CastleRun.stats){CastleRun.stats.push({mode:"inscene",ms:performance.now()-startPerf,from:fromRoom.key,to:toKey,at:performance.now()})}
+    return true;
+  },
   textures(key){const {bg,ledge,arena}=ZONES.rooms[key],list=Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg);
     if(arena)return [...list,...Object.entries(questTexMap(squareData()))];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list},
@@ -122,6 +190,13 @@ const ZONE_PARTS={
   /* 門：按上進出。還沒開的路、還沒解開的門、還沒打開的捷徑都顯示鎖頭 */
   door(room,d){
     if(d.when&&!d.when())return {}; /* 這扇門要過了某個進度才出現 */
+    /* v84 原型：改為走過邊緣換房的門不畫門框，只在邊緣畫方向提示箭頭 */
+    if(typeof Castle!=="undefined"&&Castle.isEdgeReplacedDoor(room.key,d.id)){
+      const s=room.s,dir=d.x>(room.data.width||1170)/2?"»":"«";
+      const x=dir==="»"?(room.data.width||1170)-28:28;
+      s.add.text(x,d.base-96,dir,{fontFamily:FLOAT_FONT,fontSize:"36px",fontStyle:"bold",color:"#ffe694",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.1).setAlpha(.85);
+      return {};
+    }
     const s=room.s,B=d.base,known=d.to===null||d.to==="rest"||Object.hasOwn(ZONES.rooms,d.to);
     const why=()=>!known?"這條路還沒開，晚一點再來。":d.need&&!room.done(d.need)?d.needMsg||"機關還沒解開，過不去。":d.ready&&!d.ready(room)?d.readyMsg||d.needMsg||"機關還沒解開，過不去。":d.short&&!zoneWorld().short.includes(d.short)?"這扇門要從另一邊打開。":"";
     softShadow(s,d.x,B+5,132,16,.6);
@@ -361,34 +436,88 @@ const ZONE_PARTS={
 
 /* ===== 房間：跟 QuestRoom、RestRoom 用同一組介面，場景不必分辨 ===== */
 class ZoneRoom{
-  constructor(scene){
+  constructor(scene,opts={}){
     const s=this.s=scene,key=this.key=scene.cfg.zone,data=this.data=ZONES.rooms[key];
     this.id=ZONES.stage;this.roomName="城門・"+data.name;this.busy=false;
+    this._inScene=!!opts.inScene;this._keepBg=false;this._timers=[];this._disposed=false;
+    this._bgImg=opts.bgImg||null;this._beforeKids=new Set(s.children.list);
+    if(opts.bgImg)this._beforeKids.add(opts.bgImg);
+    this._beforeGrounds=new Set([...(s.grounds||[]),...(s.arenaPlatforms||[])]);
+    this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;
     this.walls=[];this.lifts=[];this.plates=[];this.rider=null;
     this.idle=0;this.hint=0;this.demoAt=0;this.toldAt=-1e9;this.shownKeys="";
     this.lastX=s.cfg.startX;this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y];this.safe=this.entry; /* 倒下回進房的門口；掉坑回最後踩穩的地方 */
     s.boss.setVisible(false).body.enable=false;s.boss.setData("dead",true);s.bossShadow.setVisible(false);
     QuestUi.bar(null);
-    this.buildScenery();
+    this.buildScenery(opts.bgImg);
+    if(opts.inScene)this.drawInScenePlatforms();
     this.phase=this.puzzleOpen?"puzzle":"explore";
     this.things=data.things.map(raw=>{const d={base:GROUND_Y,...raw};return Object.assign(ZONE_PARTS[d.type](this,d),{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
-    const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);save(true); /* 換房、解開、拿到東西都立刻寫進自動存檔：重新整理回到這一區 */
+    const w=zoneWorld(),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
+    /* v84 一般換房節流存檔；首次進房／關鍵事件維持立即存 */
+    if(typeof Castle!=="undefined"&&opts.edge&&!first){
+      const cw=Castle.world();cw.zone=ZONES.stage;cw.room=key;cw.entry=s.cfg.at||"";
+      Castle.saveOnMove();
+    }else{
+      if(typeof Castle!=="undefined"){const cw=Castle.world();cw.zone=ZONES.stage;cw.room=key;cw.entry=s.cfg.at||"";if(first){const zs=Castle.zoneSave(ZONES.stage);if(!zs.seen.includes(key))zs.seen.push(key)}}
+      save(true);
+    }
     for(const flag of zoneWorld().solved)for(const t of this.things)t.solved?.(flag,true);
     for(const t of this.things)t.sync?.();
     this.ambushOn=false;this.memo={};this.fails=0;this.free=false; /* 鐘樓趕不上幾次、有沒有關掉倒數（只記這一次進房） */
     this.glow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffcf4a).setDepth(7.8).setVisible(false);
     this.arrow=s.add.text(0,0,"▼",{fontFamily:FLOAT_FONT,fontSize:"30px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(12.4).setVisible(false);
-    if(this.phase==="explore"&&data.mobs?.length)s.spawnMobs(data.mobs);
+    if(this.phase==="explore"&&data.mobs?.length){
+      const mobs=typeof Castle!=="undefined"&&CASTLE.on?data.mobs.filter((_,idx)=>Castle.canSpawnMob(key,idx)):data.mobs;
+      if(mobs.length)s.spawnMobs(mobs);
+    }
     this.ambush();
     this.buildMap();zoneBody(true);
+    if(opts.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,opts.carry);
     this.ghost=null;if(first&&data.show&&this.puzzleOpen)this.later(900,()=>this.thing(data.show)?.demo?.()); /* 新機關先演一次給你看 */
     const world=s.physics.world,onStep=dt=>this.step(dt); /* 關場時 s.physics.world 已經清掉，要先記住 */
+    this._world=world;this._onStep=onStep;
     world.on("worldstep",onStep);
-    s.events.once("shutdown",()=>{world.off("worldstep",onStep);QuestUi.close();s.dropTexture(data.bg);zoneBody(false)});
-    s.cameras.main.fadeIn(180,5,6,20);
+    this._onShutdown=()=>{this.dispose({keepBgTex:this._keepBg,keepBgImg:false})};
+    s.events.once("shutdown",this._onShutdown);
+    if(!opts.edge)s.cameras.main.fadeIn(180,5,6,20);
+    else if(s.cfg.edgeStartPerf&&CastleRun?.stats&&!opts.inScene){
+      CastleRun.stats.push({mode:"restart",ms:performance.now()-s.cfg.edgeStartPerf,from:opts.carry?.fromKey||"",to:key,at:performance.now()});
+    }
     this.tip();
     const gate=this.thing("gate");
     if(gate&&!gate.opened()&&zoneWorld().keys.length===ZONE_KEYS.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
+  }
+  dispose({keepBgTex=false,keepBgImg=false}={}){
+    if(this._disposed)return;this._disposed=true;
+    const s=this.s;
+    this._world?.off("worldstep",this._onStep);
+    if(this._onShutdown)s.events.off("shutdown",this._onShutdown);
+    for(const ev of this._timers)ev?.remove?.(false);this._timers=[];
+    QuestUi.close();
+    if(this._inScene||keepBgImg){
+      const keep=keepBgImg&&this._bgImg?this._bgImg:null;
+      const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr),
+        s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,
+        s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im].filter(Boolean));
+      for(const kid of s.children.list.slice()){
+        if(this._beforeKids.has(kid)||this._beforeGrounds.has(kid)||kid===keep||persist.has(kid))continue;
+        if(s.grounds?.includes(kid)||s.arenaPlatforms?.includes(kid))continue;
+        s.tweens?.killTweensOf?.(kid);
+        kid.destroy?.();
+      }
+      if(!keep&&this._bgImg){s.tweens?.killTweensOf?.(this._bgImg);this._bgImg.destroy?.();this._bgImg=null}
+    }
+    if(!keepBgTex)s.dropTexture(this.data.bg);
+    if(!keepBgImg)zoneBody(false);
+  }
+  drawInScenePlatforms(){
+    const s=this.s,d=this.data;
+    for(const p of d.platforms||[]){
+      const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
+      softShadow(s,cx,p.top+36,w*1.1,22,.55);
+      if(!s.roomLedge({ledge:d.ledge},p)){for(const x of [p.x1+26,p.x2-26])stoneCorbel(s,x,p.top+28);stoneSlab(s,p.x1,p.top,w,22)}
+    }
   }
   get q(){return questState(this.id)}
   done(flag){return zoneWorld().solved.includes(flag)}
@@ -407,7 +536,7 @@ class ZoneRoom{
     if(s.autoForm)s.revertForm("auto");
     s.jumpBufferUntil=0;s.hero.setVelocityX(0);
   }
-  later(ms,run){this.s.time.delayedCall(ms,()=>{if(this.s.quest===this)run()})}
+  later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   /* 機關解開驚動怪物：打退了才開門（打過就記下來，不再出現） */
   ambush(){
@@ -417,15 +546,18 @@ class ZoneRoom{
   /* 短演出：角色站定，演完回到探索 */
   cutscene(ms,run){this.phase="scene";this.halt();this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
   /* ---------- 場景 ---------- */
-  buildScenery(){
+  buildScenery(reuseBg){
     const s=this.s,d=this.data;
     s.bgFore?.setVisible(false);
     if(s.textures.exists(d.bg)){
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      const im=s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
-      im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
-      const over=im.displayWidth-1170,scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
-      if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
+      const im=reuseBg||s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
+      if(!reuseBg){
+        im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
+        const over=im.displayWidth-1170,scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
+        if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
+      }
+      this._bgImg=im;
     }
     for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
   }
@@ -572,6 +704,28 @@ class ZoneRoom{
     cam.once("camerafadeoutcomplete",()=>{if(s.quest===this)Zones.enter(to,at,{hp:s.hp,mana:s.mana})});
     cam.fadeOut(180,5,6,20);
   }
+  /* v84 邊緣換房檢查（第 2 節）：擊退中／伏擊中／折返鎖／防誤觸緩衝全部經過這裡 */
+  checkEdge(time,dt,axis){
+    if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
+    if(this.busy||this.locked||this.ambushOn||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
+      this.edgeDwell=0;this.edgeDir=null;return false;
+    }
+    const ops=Castle.openings(this.key);if(!ops.length)return false;
+    const s=this.s,x=s.hero.x,m=CASTLE.edgeMargin,w=s.worldW;
+    let hit=null;
+    for(const op of ops){
+      if(op.need&&!this.done(op.need))continue;
+      if(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0))hit=op;
+      else if(op.dir==="left"&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0))hit=op;
+      if(hit)break;
+    }
+    if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
+    if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}
+    else this.edgeDwell+=dt;
+    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    this.edgeDwell=0;this.edgeDir=null;
+    return Zones.edgeGo(this,hit.to,hit.dir,hit);
+  }
   goal(){const d=this.data;return this.words(d.solve&&this.done(d.solve)?d.doneGoal:d.goal)}
   tip(){showTip($("tutorialMsg"),this.data.solve&&this.done(this.data.solve)?this.data.doneText:this.words(this.data.intro),true)}
   /* ---------- 牆、缺口（game.js 的衝刺、狼衝、遠程、地裂都問這裡） ---------- */
@@ -712,4 +866,51 @@ class ZoneRoom{
     }
     if(h2?.demo&&!QuestUi.open&&(this.demoAt+=dt)>=0){this.demoAt=-3500;this.thing(h2.demo)?.demo?.()}
   }
+}
+
+/* v84 以通用多區契約註冊城門（pro-01）與主幹佔位（trunk），不寫死在核心引擎 */
+if(typeof Castle!=="undefined"){
+  Castle.registerZone("trunk",{
+    name:"中央主幹",chapter:"pro",stageId:"hall",gateKey:"",legacyDefaultOpen:true,built:true,
+    start:"trunk-hall",fallback:"trunk-hall",restRooms:["rest","trunk-rest"],echoes:["echo-trunk"],
+    rooms:{
+      "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},width:1170},
+      "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},width:1170},
+      "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:0,w:1,h:1},width:1170},
+      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:2,h:1},width:1170,restId:"trunk-rest",echoId:"echo-trunk"},
+      "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"}
+    }
+  });
+  Castle.registerZone("pro-01",{
+    name:"城門",chapter:"pro",stageId:"pro-01",gateKey:"城門",legacyDefaultOpen:true,built:true,
+    start:"bridge",fallback:"trunk-hall",restRooms:["court-rest"],echoes:["echo-court"],
+    keys:["drop","moon","bell"],
+    chests:["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"],
+    shorts:["water","tower","belfry"],
+    solved:["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
+      "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],
+    edgeReplace:{tower1:["next"],tower2:["back"]},
+    openings:{
+      tower1:[{id:"edge-next",dir:"right",to:"tower2",at:"edge-back",need:"tower1",needMsg:"石門還沒打開。"}],
+      tower2:[{id:"edge-back",dir:"left",to:"tower1",at:"edge-next"}]
+    },
+    rooms:{
+      bridge:{name:"吊橋外",grid:{x:-5,y:1,w:1,h:1},bg:"z-bg-bridge",width:1170},
+      court:{name:"中央前庭",grid:{x:-4,y:1,w:2,h:1},bg:"z-bg-court",width:2080,chests:["court-chest"],restId:"court-rest",echoId:"echo-court"},
+      engine1:{name:"內門機房・升光間",node:"engine",grid:{x:-2,y:1,w:1,h:1},bg:"z-bg-engine",width:1170},
+      engine2:{name:"內門機房・水光間",node:"engine",grid:{x:-1,y:1,w:1,h:1},bg:"z-bg-engine",width:1170},
+      engine3:{name:"內門機房・總樞間",node:"engine",grid:{x:0,y:1,w:1,h:1},bg:"z-bg-engine",width:1170,chests:["engine-chest"]},
+      square:{name:"守衛廳",kind:"guard",grid:{x:1,y:1,w:1,h:1},bg:"z-bg-square",width:1170,bossId:"pro-01"},
+      water1:{name:"地下水道・引水口",node:"water",grid:{x:-5,y:2,w:1,h:1},bg:"z-bg-water",width:1170},
+      water2:{name:"地下水道・浮箱間",node:"water",grid:{x:-4,y:2,w:1,h:1},bg:"z-bg-water",width:1170,chests:["water-chest"],ambush:"water2-fight"},
+      water3:{name:"地下水道・雙水池",node:"water",grid:{x:-3,y:2,w:1,h:1},bg:"z-bg-water",width:1170},
+      tower1:{name:"城樓・鏡廳",node:"tower",grid:{x:-1,y:2,w:1,h:1},bg:"z-bg-tower",width:1170,chests:["tower-sky"]},
+      tower2:{name:"城樓・雙鏡間",node:"tower",grid:{x:0,y:2,w:1,h:1},bg:"z-bg-tower",width:1170,chests:["tower-chest"],ambush:"tower2-fight"},
+      tower3:{name:"城樓・望塔",node:"tower",grid:{x:1,y:2,w:1,h:1},bg:"z-bg-tower",width:1170},
+      belfry1:{name:"鐘樓・鐘梯",node:"belfry",grid:{x:-4,y:0,w:1,h:1},bg:"z-bg-belfry",width:1170},
+      belfry2:{name:"鐘樓・雙升降台",node:"belfry",grid:{x:-3,y:0,w:1,h:1},bg:"z-bg-belfry",width:1170,chests:["belfry-chest","belfry-sky"],ambush:"belfry2-fight"},
+      belfry3:{name:"鐘樓・回聲橋",node:"belfry",grid:{x:-2,y:0,w:1,h:1},bg:"z-bg-belfry",width:1170}
+    }
+  });
+  Castle.activeZoneId="pro-01";
 }

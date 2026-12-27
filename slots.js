@@ -43,7 +43,7 @@ function progressMark(){
 let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
-function autoMarkNow(){const w=S.quest?.["pro-01"]?.world;return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,w?.here,w?.safe].join("/")} /* 城門裡換房間也要自動存 */
+function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
 function journalSaved(){
  const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
@@ -58,7 +58,8 @@ function journalLocationText(state){
  const room=ROOMS.find(r=>r.id===at.id);
  if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":"信使長廊");
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
- if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 答對待戰的：沒有記到哪一區就是直接回廣場 */
+ if(typeof Castle!=="undefined"){const txt=Castle.locationText(state);if(txt)return txt}
+ if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 相容備援：答對待戰的回廣場 */
   const here=ZONES.rooms[q.world.here]||ZONES.rooms[q.pass?"square":ZONES.start]||ZONES.rooms[ZONES.start];
   return "上次停在城門・"+here.name+"，"+(q.pass?"已通過考驗，可直接再戰":"鑰匙 "+(q.world.keys?.length||0)+"/3")}
  return "上次停在"+room.name+"，"+(q?.pass?"已通過考驗，可直接再戰":`線索 ${q?.found?.length||0}／4`)
