@@ -5,6 +5,9 @@
    房間資料：things 第一個放 {type:"puzzle",id:"next",...}，其後每個機關放 {type:"ctl",id:action,x,base}。 */
 /* 機關音效：名稱先留好，SFX_FILES 裡還沒有這個檔就安靜跳過 */
 function zoneSfx(name,rate){if(SFX_FILES[name])playCue(name,rate)}
+/* 循環類的聲音：東西停了就收掉（zoneSfxStop），聲音跟畫面同一刻停 */
+function zoneSfxHold(name){if(SFX_FILES[name])playSfx(name,{hold:true})}
+function zoneSfxStop(name){try{AudioSfx.stop(name)}catch(e){}}
 
 const ZonePuzzle={
   /* 最短解（廣度搜尋）：提示要指哪一個、讀檔補盤面、測試照著走，都用這一份。回傳 action 陣列；已解開回傳 []，解不出回傳 null */
@@ -47,6 +50,8 @@ function zonePuzzlePart(room,d){
   const host={
     logic,running:false,
     get state(){return state},
+    /* 只改「人在哪一區」（重進房時人已經回到地面，盤面跟著改） */
+    place(position){state={...state,position};keep()},
     can:a=>logic.actions(state).includes(a),
     /* 最短解的下一步（提示用）；同一個盤面只算一次 */
     next(){if(asked!==state){asked=state;answer=ZonePuzzle.solve(logic,d.board,state,flags)?.[0]||null}return answer},
@@ -63,7 +68,8 @@ function zonePuzzlePart(room,d){
   };
   return room.puzzle={ /* 零件還在一個個蓋，room.things 要蓋完才有：控制元件從這裡找盤面 */
     r:0,host,view,
-    get glowAt(){const a=host.next(),t=a&&room.thing(a);return t?t.glowAt:[-999,-999]},
+    /* 提示要指的位置：下一步的機關；一個 action 有好幾個機關（兩座鈴）或是走路，view.thingFor／view.point 來指 */
+    get glowAt(){const a=host.next();if(!a)return [-999,-999];const t=room.thing(view.thingFor?.(a,state)??a);return t?t.glowAt:view.point?.(a,state)??[-999,-999]},
     demo:()=>{const a=host.next();if(a&&!host.running)view.demo(a,state)},
     sync:()=>{if(owed){owed=false;room.solve(d.flag)}},
     solved:(flag,now)=>{if(flag!==d.flag)return;view.solved();if(!now)zoneSfx("puzzle-solved")},
@@ -71,12 +77,14 @@ function zonePuzzlePart(room,d){
   };
 }
 
-/* 一個可操作的機關：id 就是邏輯模組的 action。外觀由 view.control(action,資料) 畫 */
+/* 一個可操作的機關：id 預設就是邏輯模組的 action；同一個 action 有兩個機關時（兩座櫃台鈴、兩個歸位鈴）
+   用 act 指定 action、at 指定「人在哪個區（邏輯的 position）才算數」。外觀由 view.control(id,資料) 畫 */
 function zoneControlPart(room,d){
-  const board=room.puzzle,host=board.host,art=board.view.control(d.id,d);
+  const board=room.puzzle,host=board.host,act=d.act||d.id,art=board.view.control(d.id,d);
+  const here=()=>!d.at||host.state.position===d.at;
   return {r:d.r??56,glowAt:art.glowAt,
-    mark:()=>host.can(d.id)?"new":"seen",
-    use:()=>{if(!host.running&&!host.act(d.id))room.say0(art.why(host.state))},
+    mark:()=>here()&&host.can(act)?"new":"seen",
+    use:()=>{if(!host.running&&!(here()&&host.act(act)))room.say0(art.why(host.state))},
     update:()=>art.update?.(host.state)};
 }
 

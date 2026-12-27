@@ -5,6 +5,10 @@
 const ZONE_ART="assets/hd82/";
 const ZONE_MAP={x:962,top:96,bottom:212}; /* 右上小地圖佔的範圍 */
 const ZONE_REACH=140,ZONE_COOL=450; /* 敲得到機關的距離；同一個機關多久內不再反應 */
+/* 手機安全邊：左下搖桿到 x≈220、右下技能鈕從 x≈930 起。房間資料標 safe:true 的房，
+   要按上的東西和球的出口都放在 [250, 房寬-250]，鏡頭不再往右讓位（padR=0），進房落點也收進安全範圍。 */
+const ZONE_SAFE=250;
+const zoneSafeX=(def,x)=>def?.safe&&!isDesktop()?Math.max(ZONE_SAFE+10,Math.min((def.width||1170)-ZONE_SAFE-20,x)):x;
 const ZONE_KEYS=[["drop","水滴"],["moon","月亮"],["bell","鐘"]];
 /* 貼圖鍵一律 z- 開頭（hero- 與 w- 換角色時會被清掉） */
 const ZONE_TEX={
@@ -66,7 +70,9 @@ const ZONES={
 };
 
 /* ===== 進出房間 ===== */
-const zoneBody=on=>{document.body.classList.toggle("in-zone",on);document.body.classList.remove("hero-high")}; /* 樣式用：有小地圖的房間 */
+/* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
+const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
+  document.body.classList.remove("hero-high");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
 /* v84 單一來源：已註冊區一律讀寫 S.castle.zones[區]，q.world 僅為相容舊程式的同一物件參照 */
 function zoneWorld(zoneId){
   const zid=zoneId||(typeof battleScene!=="undefined"&&battleScene?.quest?.zoneId)||ZONES.stage;
@@ -93,7 +99,7 @@ const Zones={
     const baseX=door?door.x:(keep.startX??(room.width?120:585));
     const baseY=door?(door.base??GROUND_Y):(keep.startY??GROUND_Y);
     /* 手機左下是搖桿：進門後往房內站一點，看得出從哪扇門進來，人也不會被蓋住 */
-    const x=door&&!isDesktop()?baseX+(baseX<585?100:-100):baseX;
+    const x=zoneSafeX(room,door&&!isDesktop()?baseX+(baseX<585?100:-100):baseX);
     return {...sceneData("quest",stageId),zone:key,at:door?door.id:(at||""),startX:x,startY:baseY,...keep};
   },
   /* 從長廊進來：回到上次離開的房間（CASTLE.on 時經 resolveTarget，失效／未開放退回主幹） */
@@ -159,7 +165,7 @@ const Zones={
       if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
-      s.padR=!nextDef.arena&&!isDesktop()?250:0;
+      s.padR=!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0;
       s.physics.world.setBounds(0,0,s.worldW,540);
       s.cameras.main.setBounds(0,0,s.worldW+s.padR,540);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
@@ -266,7 +272,7 @@ const ZONE_PARTS={
     const s=room.s,B=d.base,known=d.to===null||d.to==="rest"||Object.hasOwn(ZONES.rooms,d.to);
     const toZone=d.to&&d.to!=="rest"&&typeof Castle!=="undefined"?Castle.zoneOf(d.to):null;
     const gateWhy=()=>toZone?Castle.gateStatus(toZone).reason:"";
-    const why=()=>!known?"這條路還沒開，晚一點再來。":gateWhy()||(d.need&&!room.done(d.need)?d.needMsg||"機關還沒解開，過不去。":d.ready&&!d.ready(room)?d.readyMsg||d.needMsg||"機關還沒解開，過不去。":d.short&&!zoneWorld(room.zoneId).short.includes(d.short)?"這扇門要從另一邊打開。":"");
+    const why=()=>!known?"這條路還沒開，晚一點再來。":gateWhy()||(d.need&&!room.opened(d.need)?d.needMsg||"機關還沒解開，過不去。":d.ready&&!d.ready(room)?d.readyMsg||d.needMsg||"機關還沒解開，過不去。":d.short&&!zoneWorld(room.zoneId).short.includes(d.short)?"這扇門要從另一邊打開。":"");
     softShadow(s,d.x,B+5,132,16,.6);
     const im=zoneImg(s,"door",d.x,B+8,190,3.4);
     if(d.to==="rest"){im.setTint(0xb9dcff); /* 跟長廊的歇腳間同一個藍色，門後再透一點月光，遠遠就認得出來 */
@@ -408,7 +414,7 @@ const ZONE_PARTS={
       use:()=>{
         if(open()){room.say0("寶箱已經空了。");return}
         zoneWorld(room.zoneId).chests.push(d.id);if(s.textures.exists("z-chest-open"))im.setTexture("z-chest-open");
-        playCue("loot-get");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
+        playCue("loot-get");if(typeof zoneSfx==="function")zoneSfx("chest-open");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
         s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
         s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
       }};
@@ -536,7 +542,7 @@ class ZoneRoom{
       save(true);
     }
     for(const flag of zoneWorld(this.zoneId).solved)for(const t of this.things)t.solved?.(flag,true);
-    for(const t of this.things)t.sync?.();
+    for(const t of this.things){t.sync?.();t.arrive?.()} /* sync 每個物理步都跑；arrive 只有進房這一次 */
     this.ambushOn=false;this.memo={};this.fails=0;this.free=false; /* 鐘樓趕不上幾次、有沒有關掉倒數（只記這一次進房） */
     this.glow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffcf4a).setDepth(7.8).setVisible(false);
     this.arrow=s.add.text(0,0,"▼",{fontFamily:FLOAT_FONT,fontSize:"30px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(12.4).setVisible(false);
@@ -550,7 +556,7 @@ class ZoneRoom{
       }
     }
     this.ambush();
-    this.buildMap();zoneBody(true);
+    this.buildMap();zoneBody(true,data.safe);
     if(opts.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,opts.carry,opts.opening);
     this.ghost=null;if(first&&data.show&&this.puzzleOpen)this.later(900,()=>this.thing(data.show)?.demo?.()); /* 新機關先演一次給你看 */
     const world=s.physics.world,onStep=dt=>this.step(dt); /* 關場時 s.physics.world 已經清掉，要先記住 */
@@ -616,9 +622,9 @@ class ZoneRoom{
   later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   /* 機關解開驚動怪物：打退了才開門（打過就記下來，不再出現） */
-  ambush(){
-    const a=this.data.ambush;if(!a||this.ambushOn||this.puzzleOpen||this.done(a.flag))return;
-    this.ambushOn=true;this.s.spawnMobs(a.mobs);this.say0("機關驚動了守在這裡的怪物！打退牠們，門才會開。");
+  ambush(now){ /* manual：房裡的演出自己決定什麼時候放怪（now） */
+    const a=this.data.ambush;if(!a||a.manual&&!now||this.ambushOn||this.puzzleOpen||this.done(a.flag))return;
+    this.ambushOn=true;this.s.spawnMobs(a.mobs);this.say0(a.say||"機關驚動了守在這裡的怪物！打退牠們，門才會開。");
   }
   /* 短演出：角色站定，演完回到探索 */
   cutscene(ms,run){this.phase="scene";this.halt();this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
@@ -676,6 +682,11 @@ class ZoneRoom{
   /* 手機的版面放不下上方目標列，改寫在提示框下面正中間：兩邊的門、圖示和按鈕都不會被壓到 */
   drawGoal(){
     const tip=$("tutorialMsg"),said=tip.textContent;
+    if(this.data?.safe){ /* 盤面房：目標寫在提示框裡（樣式在 style.css），不另外蓋在盤面上 */
+      const text=this.goal();if(tip.dataset.goal!==text)tip.dataset.goal=text;
+      if(this.shownGoal!==""){this.shownGoal="";this.goalT.setText("")}
+      return;
+    }
     if(said!==this.saidTip){ /* 手機的提示常折成兩三行：目標讓到提示框下面，不被蓋住 */
       this.saidTip=said;const c=this.s.game.canvas.getBoundingClientRect(),b=tip.getBoundingClientRect();
       this.goalT.y=b.height&&c.height&&b.top-c.top<c.height/2?Math.max(66,Math.ceil((b.bottom-c.top)*540/c.height)+2):66;
@@ -685,6 +696,7 @@ class ZoneRoom{
   }
   /* 手機站上高台，頭和頭上的符號會頂到上方提示框：提示框改到腳下那條地板帶（樣式在 style.css），壓到人的目標字先收起來 */
   makeRoom(b){
+    if(this.data?.safe)return; /* 盤面房的提示幾秒就收起來，不用搬到腳下（腳下是把手） */
     const high=b.bottom<240;
     if(high!==this.heroHigh){this.heroHigh=high;document.body.classList.toggle("hero-high",high);this.saidTip=null}
     /* 看的是頭和頭上符號跟那行字有沒有真的疊在一起（腳不必很高：站在門台上符號就頂到了） */
@@ -701,6 +713,9 @@ class ZoneRoom{
     return part.length>1?(names[node]||this.data.name)+" "+(part.indexOf(this.key)+1)+"/"+part.length:this.data.name;
   }
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
+    /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
+    const small=!!this.data.things?.some(t=>t.type==="puzzle"),k=small?.42:1;
+    this.mapG.setScale(k).setPosition(1150*(1-k),96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
     if(typeof CastleMap!=="undefined"&&CastleMap.active()){CastleMap.drawMini(this);return} /* v84 跟大地圖同一份資料 */
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     const mapData=z?.map&&Object.keys(z.map).length?z.map:ZONES.map;

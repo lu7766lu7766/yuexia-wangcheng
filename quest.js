@@ -1275,7 +1275,8 @@ class QuestRoom{
     if(this.arrow.visible)this.arrow.setX(1100+Math.sin(time/170)*10);
     if(this.phase==="intro"||this.phase==="fight"){ /* 光壁：打完才散去 */
       const g=this.top.clear(),x=r.gate;
-      for(const [w,a] of [[26,.12],[15,.2],[7,.5]])g.fillStyle(0xffdf9a,a*(.8+.2*Math.sin(time/200))).fillRect(x,0,w,GROUND_Y+4);
+      /* 單畫面守衛房（gate=0）房緣就是牆；照畫只會在左緣剩半截淡黃條 */
+      if(x>0)for(const [w,a] of [[26,.12],[15,.2],[7,.5]])g.fillStyle(0xffdf9a,a*(.8+.2*Math.sin(time/200))).fillRect(x,0,w,GROUND_Y+4);
       s.bossShadow.setVisible(true).setPosition(b.x,GROUND_Y+6).setScale(1.7*Math.max(.5,1-(this.floorY-b.y)/420),1).setAlpha(.45);
     }else if(this.phase!=="won")s.bossShadow.setVisible(false);
     if(this.phase==="fight"&&!s.dead&&!s.physics.world.isPaused&&!QuestUi.open)this.step(time,dt);
