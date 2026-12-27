@@ -803,7 +803,6 @@ const OFFLINE_ASSETS = [
   "assets/hd90/giant/power-3.webp",
   "assets/hd90/giant/power-4.webp",
   "assets/hd90/giant/power-5.webp",
-  "assets/hd90/giant/power-moon.webp",
   "assets/hd90/giant/power-sun-chip.webp",
   "assets/hd90/giant/power-sun.webp",
   "assets/hd90/giant/slot-round-gold.webp",
@@ -813,7 +812,7 @@ const OFFLINE_ASSETS = [
   "assets/hd90/giant/wake-lever.webp",
   "assets/sfx90/giant-sit-1.wav",
   "assets/sfx90/giant-stand-1.wav",
-  "assets/sfx90/flap-1.wav",
+  "assets/sfx90/wing-flap-1.wav",
   "assets/sfx90/bird-chirp-1.wav",
   "assets/sfx90/gauge-steam-1.wav",
 ];

@@ -64,20 +64,29 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "glyph-seat","ledge-dark","ledge-lit","bolt","bolt-hook","foreman"].map(n=>["c1g-"+n,"assets/hd90/giant/"+n+".webp"])),
     "c1g-reset-bell":"assets/hd82/reset-bell.webp","c1g-door-stone":"assets/hd82/door-stone.webp",
     "c1-stairs-up":"assets/hd84/stairs-up.webp","c1-stairs-down":"assets/hd84/stairs-down.webp","c1-ladder":"assets/hd84/ladder.webp",
-    "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"
+    "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp",
+    ...Object.fromEntries(["deep","left","right"].map(n=>["c1g-chasm-"+n,"assets/hd86/chasm-"+n+".webp"]))
   };
 
   /* ---------- 各房自己的零件 ---------- */
   Object.assign(ZONE_PARTS,{
     /* 深谷：走不下去、飛不過去；巨人扛著的時候才過得去 */
     "giant-gap"(room,d){
+      /* 斷崖用地圖室那套手繪岩壁：蓋掉內建坑洞的平直斷面和亮白條 */
+      const s=room.s,gap=d.to-d.from;
+      if(["deep","left","right"].every(n=>s.textures.exists(key("chasm-"+n)))){
+        for(const o of s.children.list){const k=o.texture?.key||"";if(k==="stone-broken1"||k==="stone-broken-1"||k==="stone-pit-"+gap)o.setVisible(false)}
+        s.add.image(d.from-16,GROUND_Y,key("chasm-deep")).setOrigin(0,0).setDisplaySize(gap+32,74).setDepth(6.12);
+        s.add.image(d.from-84,GROUND_Y,key("chasm-left")).setOrigin(0,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(6.15);
+        s.add.image(d.to+84,GROUND_Y,key("chasm-right")).setOrigin(1,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(6.15);
+      }
       room.walls.push({x:(d.from+d.to)/2,half:(d.to-d.from)/2-4,solid:false,on:()=>!room.riding,
         msg:()=>room.done(d.flag)?"谷上的風太大。按「上」叫石巨人扛你過去。":"深谷的風太大，跳不過去。讓石巨人扛你過去。"});
       return {};
     },
     /* 高廊的石崖：跳、飛都上不去，只能讓巨人扛上去；站在上面可以往下跳 */
     "giant-cliff"(room,d){
-      const s=room.s,x=d.x,top=d.top,w=(room.data.width||1170)-x,g=s.add.graphics().setDepth(2.6);
+      const s=room.s,x=d.x,top=d.top,w=(room.data.width||1170)+s.padR-x,g=s.add.graphics().setDepth(2.6); /* 畫到鏡頭看得到的最右邊 */
       g.fillStyle(0x2a2534,1).fillRect(x,top+18,w,GROUND_Y-top-16);
       g.lineStyle(2,0x15111d,.9);
       for(let y=top+56,row=0;y<GROUND_Y;y+=40,row++){g.lineBetween(x,y,x+w,y);for(let bx=x+(row%2?30:66);bx<x+w;bx+=72)g.lineBetween(bx,y-38,bx,y)}
@@ -123,9 +132,10 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       if(!s.textures.exists(key("power-sun")))return {};
       const im=s.add.image(d.x,d.y,key("power-sun")).setDepth(3.8),src=s.textures.get(key("power-sun")).getSourceImage();
       im.setCrop(0,0,src.width/2,src.height).setDisplaySize(62,62);
-      const g=s.add.graphics().setDepth(3.85);g.lineStyle(3,0x2a2030,.9);
-      g.beginPath();g.moveTo(d.x,d.y-31);g.lineTo(d.x-5,d.y-14);g.lineTo(d.x+4,d.y+2);g.lineTo(d.x-4,d.y+18);g.lineTo(d.x+1,d.y+31);g.strokePath();
-      return {r:0};
+      const g=s.add.graphics({x:d.x,y:d.y}).setDepth(3.85);g.lineStyle(3,0x2a2030,.9);
+      g.beginPath();g.moveTo(0,-31);g.lineTo(-5,-14);g.lineTo(4,2);g.lineTo(-4,18);g.lineTo(1,31);g.strokePath();
+      /* 徽記刻在胸口：巨人換姿勢、走動時跟著胸口走 */
+      return {r:0,update:()=>{const f=room.giant?.figs[0];if(!f)return;const p=f.slot("body");for(const o of [im,g])o.setPosition(p.x,p.y).setAngle(p.a)}};
     },
     /* 第 4 房的暗台：鳥停過、點亮了才踩得上去 */
     "giant-ledge"(room,d){
@@ -228,8 +238,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     pile:{g_5:420,g_2:510,g_3:600,n_chip:690,n_ok:780},
     sockets:{slot_1:{x:880,y:385,base:GROUND_Y},slot_2:{x:995,y:385,base:GROUND_Y},slot_3:{x:1110,y:385,base:GROUND_Y}},
     gauge:{x:1230,y:240},
-    run:standUp,
-    solvedArt(board){board.emblem?.setVisible(false)}};
+    run:standUp};
 
   /* 4：報路鳥 */
   const PERCH={west:[336,358],step_1:[1046,243],step_2:[1216,128]};
@@ -256,7 +265,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         const fx=bird.x,fy=bird.y;let frame=0;
         bird.setFlipX(to.x<fx).setAngle(0);
         const flap=s.time.addEvent({delay:110,loop:true,callback:()=>{frame^=1;const k=key("bird-fly-"+(frame+1));if(s.textures.exists(k))bird.setTexture(k).setDisplaySize(75,61)}});
-        zoneSfx("flap");
+        zoneSfx("wing-flap");
         s.tweens.addCounter({from:0,to:1,duration:ms,ease:"Sine.InOut",onUpdate:t=>{const k=t.getValue();bird.setPosition(fx+(to.x-fx)*k,fy+(to.y-fy)*k-46*Math.sin(Math.PI*k))},
           onComplete:()=>{flap.remove();if(s.textures.exists(key("bird")))bird.setTexture(key("bird")).setDisplaySize(60,50);done()}});
       };
@@ -281,7 +290,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         const p=path[i++];
         if(!p){ /* 飛回拉繩那一層 */
           fly({x:home[0],y:home[1]},leg,()=>{
-            board.shown={};settle(board);board.busy=false;
+            board.shown={};settle(board);board.busy=false;board.marks();
             const e=run.firstError;
             if(run.status==="lit_all"){board.keep();room.solve("giant-4")}
             else room.say0(!e?"":e.reason==="empty"?"鳥在空石座上轉了一圈就回來了。":e.reason==="blank_stone"?"素石上沒有紋，鳥不停，只是往前照了一下。":"紋樣不合，鳥停不住。");
@@ -290,7 +299,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         }
         if(p.event==="scout"){peek(path[i-2],go);return}
         fly({x:p.x,y:p.y},leg,()=>{
-          if(p.event==="stop"){board.shown[p.slot]=true;room.later(260,go)}
+          if(p.event==="stop"){board.shown[p.slot]=true;board.marks();room.later(260,go)}
           else if(p.event==="stop_wrong"){zoneSfx("bird-chirp",.7);s.tweens.add({targets:bird,x:"+=9",yoyo:true,repeat:3,duration:60,onComplete:go})}
           else go();
         });
@@ -314,8 +323,8 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       board.room.plate(170,214,"門閂");
       const paint=()=>{
         const on=latched();chain.clear();chain.lineStyle(on?5:4,on?0xffd27a:0x6a6276,on?.95:.8);
-        chain.beginPath();chain.moveTo(240,250);chain.lineTo(240,62);chain.lineTo(1650,62);chain.lineTo(1650,96);chain.strokePath();
-        for(let x=270;x<1640;x+=46)chain.strokeCircle(x,62,5);
+        chain.beginPath();chain.moveTo(240,250);chain.lineTo(240,116);chain.lineTo(1650,116);chain.strokePath();
+        for(let x=270;x<1640;x+=46)chain.strokeCircle(x,116,5);
       };
       paint();board.latchArt={bolt,paint};
     },
@@ -377,7 +386,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
           "裝好就拉喚醒桿。裝錯了牠會坐回去，晃的地方就是錯的。"]},
         ...candles(360,720)]}),
 
-    "giant-2":room("頭身腳",{width:1650,carry:true,gaps:[{from:1190,to:1360}],
+    "giant-2":room("頭身腳",{solve:"giant-2",smallMap:true,padR:250,width:1650,carry:true,gaps:[{from:1190,to:1360}],
       goal:"目標：裝好三塊方石，讓巨人扛你過深谷",doneGoal:"目標：過了深谷，往右走",
       intro:"前面是深谷。把方石裝回巨人身上，牠會扛你過去。",doneText:"石巨人醒了！按「上」就能請牠扛你過谷。",
       hints:[{at:70,text:"看巨人身上的淺浮雕：哪一塊刻的圖案跟地上的方石一樣？"},
@@ -390,7 +399,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         {type:"giant-call",id:"call",x:1480,ride:b=>V.ride(b,b.figs[0],ride2.east,ride2.home,{x:1100,y:GROUND_Y},()=>{})},
         ...candles(320,1560)]}),
 
-    "giant-3":room("動力爐",{width:1400,carry:true,
+    "giant-3":room("動力爐",{solve:"giant-3",smallMap:true,width:1400,carry:true,
       goal:"目標：讓巨人有力氣，打開石門",doneGoal:"目標：石門開了，往右走",
       intro:"頭和腳還在，胸口空著。裝對了，爐子的蓋子才會掀開。",doneText:"石巨人站起來了，石門打開。",
       hints:[{at:70,text:"先把胸口那塊裝上，爐子上的兩個槽才打得開。"},
@@ -403,7 +412,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         {type:"giant-gate",id:"stonegate",x:1260,flag:"giant-3",msg:"石門關著。先讓石巨人站起來。"},
         ...candles(320,1330)]}),
 
-    "giant-4":room("報路鳥",{width:1600,carry:true,bg:"c1g-bg-dark",
+    "giant-4":room("報路鳥",{solve:"giant-4",smallMap:true,padR:250,width:1600,carry:true,bg:"c1g-bg-dark",
       goal:"目標：讓報路鳥點亮三座石台",doneGoal:"目標：爬上高台，往右走",
       intro:"高處一片黑。石鳥只停在刻了紋的石塊上。",doneText:"三座石台全亮了。",
       hints:[{at:70,text:"把石塊放上石座，再拉旁邊的鳥鈴繩。石座刻什麼紋，石塊就要什麼紋。"},
@@ -412,14 +421,14 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         spot("slot_1",880),spot("slot_2",960,355),spot("slot_3",1120,240),
         {type:"giant-ledge",id:"ledge1",x:-999,slot:"slot_1",x1:900,x2:1100,top:355},
         {type:"giant-ledge",id:"ledge2",x:-999,slot:"slot_2",x1:1050,x2:1310,top:240},
-        {type:"giant-ledge",id:"ledge3",x:-999,slot:"slot_3",x1:1300,x2:1600,top:240},
+        {type:"giant-ledge",id:"ledge3",x:-999,slot:"slot_3",x1:1300,x2:1850,top:240},
         {type:"giant-reset",id:"reset",x:260,mech:"reset"},
         {type:"giant-bell",id:"bell_w",x:370,px:336,mech:"bell_w"},
         {type:"giant-bell",id:"bell_1",x:1070,px:1046,base:355,mech:"bell_1"},
         {type:"giant-bell",id:"bell_2",x:1240,px:1216,base:240,mech:"bell_2"},
         ...candles(230,1540)]}),
 
-    "giant-5":room("退件",{width:1480,carry:true,
+    "giant-5":room("退件",{solve:"giant-5",smallMap:true,width:1480,carry:true,
       goal:"目標：把爐子填對，打開石門",doneGoal:"目標：石門開了，往右走",
       intro:"指針要停在綠色區。胸口還露著半個徽記。",doneText:"爐子收下了，石門打開。",
       hints:[{at:70,text:"圓石上有刻痕，兩顆的力氣會加在同一根指針上。"},
@@ -441,7 +450,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         {type:"giant-crack",id:"crack",x:1270},
         ...candles(240,860)]}),
 
-    "giant-7":room("兩個巨人",{width:1700,carry:true,platforms:[{x1:1540,x2:1700,top:240}],
+    "giant-7":room("兩個巨人",{solve:"giant-7",smallMap:true,padR:250,width:1700,carry:true,platforms:[{x1:1540,x2:1950,top:240}],
       goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：拆石頭裝到右邊那尊，讓牠扛你上去":"目標：讓左邊的巨人站起來，壓下門閂",
       intro:"上面的門被門閂扣著。兩尊巨人，石頭只有一份。",doneText:"你上到高廊了。",
       hints:[{at:90,text:"左邊那尊站起來會壓到門閂。壓下去就永遠扣住了。"},
@@ -456,7 +465,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         {type:"giant-gate",id:"updoor",x:1652,base:240,h:150,w:56,latch:true,flag:"giant-7",msg:"上面的門還閂著。"},
         ...candles(470,1180)]}),
 
-    "giant-8":room("起身廳",{width:1700,carry:true,platforms:[{x1:915,x2:1290,top:355},{x1:1420,x2:1700,top:240}],
+    "giant-8":room("起身廳",{solve:"giant-8",smallMap:true,padR:250,width:1700,carry:true,platforms:[{x1:915,x2:1290,top:355},{x1:1420,x2:1950,top:240}],
       goal:"目標：組好巨人、填好三個槽，讓牠送你上高廊",doneGoal:"目標：在高廊上走進守衛房",
       intro:"最後一尊。身體裝對，工架上的爐槽才會打開。",doneText:"石巨人把你送上高廊了。",
       hints:[{at:90,text:"三塊身體石先裝對，工架上的三個爐槽才會一個個打開。"},
@@ -503,17 +512,17 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "giant-7":R("兩個巨人",7,10),"giant-8":R("起身廳",8,10),"giant-9":R("無頭石衛之間",8,11,{kind:"guard",bossId:"ch1-giant"})
     },
     openings:{
-      "giant-1":[way("to-fork","up","ch1-fork","to-giant",{kind:"stair",x:200,y:GROUND_Y,w:110}),way("to-2","right","giant-2","to-1")],
+      "giant-1":[way("to-fork","up","ch1-fork","to-giant",{kind:"stair",x:200,y:GROUND_Y,w:110,toX:1430}),way("to-2","right","giant-2","to-1")],
       "giant-2":[way("to-1","left","giant-1","to-2"),way("to-3","right","giant-3","to-2",{need:"giant-2",needMsg:"深谷還沒過去。"})],
       "giant-3":[way("to-2","left","giant-2","to-3"),way("to-4","right","giant-4","to-3",{need:"giant-3",needMsg:"石門還關著。"})],
-      "giant-4":[way("to-3","left","giant-3","to-4"),way("to-5","right","giant-5","to-4",{y:240,toY:GROUND_Y,need:"giant-4",needMsg:"高台那頭還是暗的。"})],
+      "giant-4":[way("to-3","left","giant-3","to-4"),way("to-5","right","giant-5","to-4",{y:240,toY:GROUND_Y,need:"giant-4",lockWall:false,needMsg:"高台那頭還是暗的。"})],
       "giant-5":[way("to-4","left","giant-4","to-5",{toY:240}),way("to-6","right","giant-6","to-5",{need:"giant-5",needMsg:"石門還關著。"})],
       "giant-6":[way("to-5","left","giant-5","to-6"),
-        way("to-10","right","giant-10","to-6",{ability:"wolf"}),
-        down("to-7","giant-7","to-6",1130,{need:"giant-ambush",needMsg:"怪物守著樓梯，先打退牠們。"})],
-      "giant-10":[way("to-6","left","giant-6","to-10",{toX:1190})],
-      "giant-7":[way("to-6","up","giant-6","to-7",{kind:"stair",x:110,y:GROUND_Y,w:100}),
-        way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",needMsg:"上面的門還閂著。"})],
+        way("to-secret","right","giant-10","to-6",{ability:"wolf"}),
+        down("to-7","giant-7","to-6",1130,{toX:110,need:"giant-ambush",needMsg:"怪物守著樓梯，先打退牠們。"})],
+      "giant-10":[way("to-6","left","giant-6","to-secret",{toX:1190})],
+      "giant-7":[way("to-6","up","giant-6","to-7",{kind:"stair",x:110,y:GROUND_Y,w:100,toX:1130}),
+        way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",lockWall:false,needMsg:"上面的門還閂著。"})],
       "giant-8":[way("to-7","left","giant-7","to-8",{toY:240}),way("to-9","down","giant-9","back",{kind:"door"})],
       "giant-9":[way("back","up","giant-8","to-9",{kind:"door"})]
     }

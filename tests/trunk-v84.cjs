@@ -21,7 +21,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   if (start) {
     await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); startGame(); }, job);
     await inRoom(page, 'trunk-hall');
-    await page.evaluate(() => Gates.entered.add(S.cls + '/ch1-boss')); /* v90 第 1 章的小主幹：老師開了任一欄才進得去 */
+    await page.evaluate(() => { Gates.entered.add(S.cls + '/ch1-boss'); Gates.entered.add(S.cls + '/ch1-giant'); }); /* v90 第 1 章的小主幹：老師開了任一欄才進得去 */
   }
   return page;
 }
@@ -72,8 +72,9 @@ async function take(page, from, op) {
     await put(page, right ? width - 90 : 90, y); await page.waitForTimeout(250);
     const arrow = right ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
-    if (op.id === 'to-secret') { if (from === 'map-6') await page.keyboard.down('Digit1'); else await press(page, 'Digit3'); } /* 裂牆用狼撞、空管變霧 */
-    try { await inRoom(page, op.to); } finally { if (op.id === 'to-secret' && from === 'map-6') await page.keyboard.up('Digit1'); await page.keyboard.up(arrow); }
+    const wolf = from === 'map-6' || from === 'giant-6';
+    if (op.id === 'to-secret') { if (wolf) await page.keyboard.down('Digit1'); else await press(page, 'Digit3'); } /* 裂牆、石縫用狼、空管變霧 */
+    try { await inRoom(page, op.to); } finally { if (op.id === 'to-secret' && wolf) await page.keyboard.up('Digit1'); await page.keyboard.up(arrow); }
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
@@ -107,6 +108,7 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
     await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
+      const g = zoneWorld('ch1-giant'); g.solved = ['giant-2', 'giant-3', 'giant-4', 'giant-5', 'giant-ambush', 'giant-7', 'giant-8']; g.short = ['trunk']; delete g.puzzle;
       S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true } : {}; save(true);
     }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */

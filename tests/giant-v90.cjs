@@ -31,6 +31,54 @@ const inRoom = (page, key) => page.waitForFunction(k => {
   const q = battleScene?.quest; return q && q.key === k && battleScene.hero?.body?.blocked.down && !q.busy && !enteringExplore;
 }, key, { timeout: 30000 });
 
+/* 每一幀量一次：主角（看得到的像素）和頭上符號有沒有超出畫面上緣，或被血條、選單鈕、小地圖蓋住 */
+const watchHero = page => page.evaluate(() => {
+  const boxes = new Map(), bad = window.__covered = {};
+  window.__frames = 0;
+  const alphaBox = f => {
+    const id = f.texture.key + ':' + f.name;
+    if (!boxes.has(id)) {
+      const c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      const a = x.getImageData(0, 0, c.width, c.height).data;
+      let l = c.width, t = c.height, r = 0, b = 0;
+      for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (a[(y * c.width + i) * 4 + 3] > 40) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, y); b = Math.max(b, y); }
+      boxes.set(id, { l, t, r, b });
+    }
+    return boxes.get(id);
+  };
+  const tick = () => {
+    requestAnimationFrame(tick);
+    const s = typeof battleScene !== 'undefined' && battleScene, q = s && s.quest, h = s && s.heroVisual;
+    const canvas = document.querySelector('#phaser-wrap canvas');
+    if (!q || !h?.visible || !canvas || !q.key?.startsWith('giant-') || QuestUi.open) return;
+    if (!q.riding && !s.hero.body?.blocked.down) return; /* 量站著（含站在巨人手上）的時候，跳到一半不算 */
+    window.__frames++;
+    const R = canvas.getBoundingClientRect(), k = R.width / s.scale.width, cam = s.cameras.main;
+    const screen = (x, y, w, ht, fixed) => ({ l: R.left + (x - (fixed ? 0 : cam.scrollX)) * k, t: R.top + y * k, r: R.left + (x + w - (fixed ? 0 : cam.scrollX)) * k, b: R.top + (y + ht) * k });
+    const f = h.frame, a = alphaBox(f), sx = Math.abs(h.scaleX), sy = Math.abs(h.scaleY);
+    const left = h.x - h.displayOriginX * sx + (h.flipX ? f.cutWidth - a.r : a.l) * sx;
+    const mine = [['主角', screen(left, h.y - h.displayOriginY * sy + a.t * sy, (a.r - a.l) * sx, (a.b - a.t) * sy)]];
+    const mark = s.heroMark?.im;
+    if (mark?.visible) { const m = mark.getBounds(); mine.push(['頭上符號', screen(m.x + m.width * .25, m.y + m.height * .2, m.width * .5, m.height * .6)]); }
+    const hud = ['.hud-avatar', '.hud-bars', '#btnMap', '#btnEquip', '#btnMenu'].map(sel => {
+      const el = document.querySelector(sel), b = el?.getBoundingClientRect();
+      return b && b.width ? [sel, { l: b.left, t: b.top, r: b.right, b: b.bottom }] : null;
+    }).filter(Boolean);
+    if (q.mapG) {
+      let z = q.mapG.scaleX, ox = q.mapG.x, oy = q.mapG.y;
+      if (q.data.smallMap && z === 1) { z = .42; ox = 1150 * .58; oy = 96 * .58; window.__smallPending = true; } /* 共用檔認 smallMap 的那一行由疊石庭那包合併 */
+      hud.push(['小地圖', screen(ox + 962 * z, oy + 96 * z, 188 * z, 110 * z, true)]);
+    }
+    for (const [who, m] of mine) {
+      if (m.t < R.top - 1) bad[q.key + ' ' + who + ' 超出上緣'] ||= { x: Math.round(h.x), y: Math.round(s.hero.y), top: Math.round(m.t) };
+      for (const [name, b] of hud) if (Math.min(m.r, b.r) - Math.max(m.l, b.l) > 4 && Math.min(m.b, b.b) - Math.max(m.t, b.t) > 4) bad[q.key + ' ' + who + ' 被 ' + name + ' 蓋住'] ||= { x: Math.round(h.x), y: Math.round(s.hero.y) };
+    }
+  };
+  requestAnimationFrame(tick);
+});
+
 function driver(page, cdp) {
   const d = {
     page,
@@ -89,7 +137,12 @@ function driver(page, cdp) {
     },
     async jump() {
       if (!cdp) { await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space'); }
-      else await page.locator('#tJump').tap();
+      else { /* 按住跳躍鈕（輕點是小跳） */
+        const b = await page.locator('#tJump').boundingBox();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+        await page.waitForTimeout(260);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
       await page.waitForTimeout(250);
       await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
       await page.waitForTimeout(120);
@@ -187,10 +240,13 @@ const ROOMS = {
     await d.shot('r05-half');
     await d.move('g_2', 510, 880);
     await d.act(1230); await d.film('r05-stand', 5, 330); await d.untilSolved('giant-5'); await d.shot('r05-solved');
+    await d.page.evaluate(() => { FOES.off = false; battleScene.invulnUntil = 1e12; }); /* 下一間有伏擊，要真的放怪 */
     await d.leave(1, 'giant-6');
   },
   async 6(d) {
-    await d.page.waitForTimeout(600); await d.shot('r06-enter');
+    await d.page.waitForTimeout(900); await d.shot('r06-enter');
+    assert.equal(await d.solved('giant-ambush'), false, '怪還在');
+    assert.ok(await d.page.evaluate(() => battleScene.mobs.getChildren().length) >= 3, '伏擊有放怪');
     for (let i = 0; i < 90 && !(await d.solved('giant-ambush')); i++) {
       /* 打怪：靠近最近的一隻、按攻擊；這裡只驗流程，不驗勝負，讓主角不會倒 */
       const near = await d.page.evaluate(() => {
@@ -204,6 +260,7 @@ const ROOMS = {
       await d.page.waitForTimeout(350);
     }
     await d.untilSolved('giant-ambush', 5000); await d.shot('r06-solved');
+    await d.page.evaluate(() => { FOES.off = true; });
     await d.door(1130, 'giant-7');
   },
   async 7(d) {
@@ -287,7 +344,12 @@ for (const [job, viewport, touch, where] of RUNS) {
   if (process.env.ONLY && !process.env.ONLY.split(',').includes(job)) continue;
   test(`石巨人之廳全部走完：${job}・${where}（不變身、不二段跳）`, { timeout: 900000 }, async t => {
     const d = await open(t, { job, viewport, touch });
+    await watchHero(d.page);
     await walkThrough(d);
+    const seen = await d.page.evaluate(() => ({ frames: window.__frames, covered: window.__covered, pending: !!window.__smallPending }));
+    assert.ok(seen.frames > 2000, '量到的畫面太少 ' + seen.frames);
+    if (seen.pending) t.diagnostic('smallMap 還沒被共用檔認得：小地圖以縮小後的範圍量');
+    assert.deepEqual(seen.covered, {}, '主角或頭上符號被擋住');
     const i = await d.page.evaluate(() => ({ solved: zoneWorld('ch1-giant').solved, form: battleScene.form, trial: [TRIAL.on, AIR_JUMP.trial] }));
     for (const flag of ['giant-2', 'giant-3', 'giant-4', 'giant-5', 'giant-ambush', 'giant-7', 'giant-8', 'giant-guard']) assert.ok(i.solved.includes(flag), '缺 ' + flag);
     assert.deepEqual(i.trial, [false, false]);
@@ -302,9 +364,11 @@ async function enter(d, room, at = '') {
 }
 
 test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位', { timeout: 300000 }, async t => {
-  if (process.env.ONLY) return t.skip();
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
   const d = await open(t), page = d.page;
   await enter(d, 'giant-2', 'to-1');
+  await page.evaluate(() => { battleScene.quest.idle = 75000; });
+  await page.waitForFunction(() => document.getElementById('tutorialMsg').textContent.startsWith('工頭：'), null, { timeout: 10000 });
   await d.move('foot', 400, 715); await d.act(495); assert.equal((await d.info()).held, 'body');
   await d.walk(300); await d.leave(-1, 'giant-1');
   await d.leave(1, 'giant-2');
@@ -325,6 +389,7 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
   /* 解開以後歸位鈴不拆 */
   await d.move('foot', 400, 715); await d.move('body', 495, 840); await d.move('head', 590, 970); await d.act(1100); await d.untilSolved('giant-2');
   await enter(d, 'giant-2', 'to-1'); await d.shot('r02-revisit');
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：過了深谷，往右走');
   await d.act(270); await d.wait(400); assert.equal(await d.at('foot'), 'slot_foot');
   /* 回來的路：按拉桿叫牠扛過去，對岸的柱子扛回來 */
   await d.act(1100); await d.page.waitForFunction(() => battleScene.quest.riding); await d.idle(); await d.wait(1500);
@@ -341,12 +406,14 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
 });
 
 test('變身跳不過解謎', { timeout: 300000 }, async t => {
-  if (process.env.ONLY) return t.skip();
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
   const d = await open(t), page = d.page;
-  await page.evaluate(() => { S.relicOverride = 'wolf,bat,mist'; });
+  await page.evaluate(() => { S.relicOverride = { wolf: true, bat: true, mist: true }; });
+  const used = new Set();
   const push = async (key, ms) => {
     await page.evaluate(() => { battleScene.mana = 100; battleScene.formCd = {}; });
-    await page.keyboard.down(key); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(120);
+    await page.keyboard.down('ArrowRight'); await page.keyboard.down(key); await page.waitForTimeout(160);
+    used.add(await page.evaluate(() => battleScene.form));
     await page.keyboard.down('Space'); await page.waitForTimeout(ms); await page.keyboard.up('Space');
     await page.waitForTimeout(ms); await page.keyboard.up('ArrowRight'); await page.keyboard.up(key);
     await page.waitForTimeout(900);
@@ -367,4 +434,67 @@ test('變身跳不過解謎', { timeout: 300000 }, async t => {
   await d.walk(1200);
   const i = await push('Digit2', 1800);
   assert.equal(i.room, 'giant-4', '暗著的高台出不去');
+  assert.deepEqual([...used].filter(f => f !== '人').sort(), ['狼', '蝙蝠', '霧'].sort(), '三種變身都真的變成了');
+});
+
+test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 }, async t => {
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
+  const d = await open(t), page = d.page;
+  await enter(d, 'giant-6', 'to-5');
+  await d.walk(1180); let release = await d.hold(1); await d.wait(900); await release();
+  assert.ok((await d.info()).x < 1270, '人形鑽不過石縫');
+  await d.shot('r06-crack');
+  await page.evaluate(() => { S.relicOverride = { wolf: true }; battleScene.mana = 100; });
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');
+  try { await inRoom(page, 'giant-10'); }
+  catch (e) { console.log(JSON.stringify(await d.info())); await d.shot('r06-wolf-stuck'); throw e; }
+  finally { await page.keyboard.up('Digit1'); await page.keyboard.up('ArrowRight'); }
+  await page.waitForTimeout(1500);
+  if ((await d.info()).form !== '人') { await page.keyboard.press('Digit1'); await page.waitForTimeout(900); } /* 狼形再按一次變回來 */
+  console.log('密室內型態', (await d.info()).form);
+  await d.shot('r10-enter');
+  await d.act(720); await d.wait(900); await d.shot('r10-solved');
+  assert.ok(await page.evaluate(() => zoneWorld('ch1-giant').chests.includes('giant-chest')), '寶箱打開');
+  await d.talk(); await page.evaluate(() => { if (QuestUi.open) QuestUi.close(); });
+  await d.leave(-1, 'giant-6');
+  const i = await d.info(); assert.ok(i.x > 1100 && i.x < 1270, '回到石縫這一側：' + JSON.stringify(i));
+});
+
+/* 出口門牌、鈴、NPC 名字：桌機與手機、解開前後、鏡頭在左中右，看得見的字兩兩不重疊 */
+const ALL_FLAGS = ['giant-2', 'giant-3', 'giant-4', 'giant-5', 'giant-ambush', 'giant-7', 'giant-8'];
+for (const [name, viewport, touch] of [['電腦', DESKTOP, false], ['手機', PHONE, true]]) test(`名牌不重疊：${name}，十房解開前後`, { timeout: 400000 }, async t => {
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
+  const d = await open(t, { viewport, touch }), page = d.page, bad = [], read = new Set();
+  for (const solved of [false, true]) {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 10]) {
+      const room = 'giant-' + n;
+      await page.evaluate(([flags, solved]) => { const w = zoneWorld('ch1-giant'); w.solved = solved ? [...flags] : []; w.short = solved ? ['trunk'] : []; delete w.puzzle; }, [ALL_FLAGS, solved]);
+      await enter(d, room);
+      const width = await page.evaluate(() => battleScene.quest.data.width || 1170);
+      for (const x of [100, Math.round(width / 2), width - 100]) {
+        await page.evaluate(x => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, x);
+        await page.waitForTimeout(700);
+        const hits = await page.evaluate(() => {
+          const s = battleScene, out = [], cam = s.cameras.main;
+          const walk = (list, fixed) => { for (const o of list) {
+            if (!o.visible || o.alpha < .3 || (fixed ?? o.scrollFactorX) === 0) continue;
+            if (o.type === 'Container') walk(o.list, o.scrollFactorX);
+            else if (o.type === 'Text' && o.text.trim()) { const b = o.getBounds(); if (b.right > cam.scrollX && b.x < cam.scrollX + 1170) out.push({ text: o.text, l: b.x + 4, t: b.y + 4, r: b.right - 4, b: b.bottom - 4 }); }
+          } };
+          walk(s.children.list);
+          const hits = [];
+          for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+            const a = out[i], b = out[j];
+            if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2) hits.push(a.text + ' ╳ ' + b.text);
+          }
+          return { hits, texts: out.map(o => o.text) };
+        });
+        const { hits: overlaps, texts } = hits; texts.forEach(x => read.add(x));
+        for (const h of overlaps) bad.push(`${room} ${solved ? '解開後' : '解開前'} x=${x}：${h}`);
+      }
+      await d.shot(`plates-${n}-${solved ? 'solved' : 'fresh'}`);
+    }
+  }
+  for (const want of ['工頭', '歸位鈴', '回岔路廳', '門閂']) assert.ok(read.has(want), '沒量到名牌 ' + want);
+  assert.deepEqual(bad, []);
 });

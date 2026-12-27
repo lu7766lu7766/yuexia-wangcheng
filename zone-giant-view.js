@@ -144,7 +144,8 @@ function corePart(room,d){
     const sl=def.slots[slot];
     if(sl.kind==="glyph"){
       const seat=zoneImg(s,key("glyph-seat"),q.x,q.base+2,40,4.6,80);seat.setDisplaySize(80,40);
-      const mark=zoneImg(s,key("glyph-"+sl.silhouette),q.x,q.base-4,26,4.7,26);mark.setDisplaySize(26,26).setTint(0x2a2438).setAlpha(.9);
+      /* 這座要什麼紋：亮色刻在石座上，輪到這一座才看得見（前面的暗台沒亮就是一片黑） */
+      const mark=zoneImg(s,key("glyph-"+sl.silhouette),q.x,q.base-3,34,4.7,34);mark.setDisplaySize(34,34).setTint(0xffe9a8);
       seats[slot]={seat,mark};continue;
     }
     const g=s.add.graphics().setDepth(4.2),top=q.y+24;
@@ -177,6 +178,7 @@ function corePart(room,d){
     needleAt=deg;
   };
   const sockState=()=>{
+    for(const [slot,x] of Object.entries(seats))x.mark.setVisible(def.slots[slot].open(state));
     for(const [slot,lid] of Object.entries(lids)){
       const open=def.slots[slot].open(state);
       if(open&&lid.visible){ /* 部位裝對了：石蓋掀開 */
@@ -316,6 +318,7 @@ function corePart(room,d){
       wrong_emblem:"徽記對不起來。",wrong_mark:"那塊石頭的刻痕不合。"}[e.reason]||"亮紅框的地方不對。");
   }
 
+  part.marks=()=>{for(const [slot,x] of Object.entries(seats))x.mark.setVisible(def.slots[slot].open(state))};
   part.update=()=>{
     const h=s.hero;
     if(!busy&&L.islandAt&&h?.body){const isle=L.islandAt(part);if(isle)part.walk(isle)}
@@ -410,7 +413,9 @@ function ride(board,f,fromX,toX,land,done){
   board.busy=true;room.riding=true;room.phase="scene";room.halt();h.body.enable=false;
   let carrying=false,off={x:0,y:0},tick=null;
   const set=(x,y)=>{h.setPosition(x,y);h.setVelocity(0,0);s.syncHeroBody()};
-  const paint=()=>{f.draw();board.layout();if(carrying){const p=f.palm();set(p.x+off.x,p.y+off.y)}};
+  const paint=()=>{f.draw();board.layout();
+    if(room.riding)room.goalT?.setVisible(false); /* 扛人時主角會升到目標那行字的位置：這段先收起來 */
+    if(carrying){const p=f.palm();set(p.x+off.x,p.y+off.y)}};
   const hop=(to,ms,arc,end)=>{
     const from={x:h.x,y:h.y};
     s.tweens.addCounter({from:0,to:1,duration:ms,onUpdate:t=>{const k=t.getValue();set(from.x+(to.x-from.x)*k,from.y+(to.y-from.y)*k-arc*Math.sin(Math.PI*k))},onComplete:end});
@@ -430,7 +435,7 @@ function ride(board,f,fromX,toX,land,done){
     },onComplete:()=>{f.x=to;f.bob=0;f.rot=0;end()}});
   };
   tick=s.time.addEvent({delay:16,loop:true,callback:paint});
-  board.rideStop=()=>{tick?.remove();tick=null;carrying=false;room.riding=false;if(h.body)h.body.enable=true};
+  board.rideStop=()=>{tick?.remove();tick=null;carrying=false;room.riding=false;room.goalT?.setVisible(true);if(h.body)h.body.enable=true};
   const kneel=()=>{f.setPose("carry");zoneSfx("giant-stand");s.fxShake(300,.004);
   room.later(T.up,()=>hop(f.palm(),T.hop,110,()=>{
     carrying=true;paint();
@@ -439,10 +444,10 @@ function ride(board,f,fromX,toX,land,done){
         carrying=false;
         hop(land,T.hop,80,()=>{
           h.body.enable=true;room.place(land.x,land.y);s.fxDust(land.x,land.y+2,.9,.7);
-          room.riding=false;room.phase=room.puzzleOpen?"puzzle":"explore";
+          room.riding=false;room.goalT?.setVisible(true);room.phase=room.puzzleOpen?"puzzle":"explore";
           done?.();
           f.setPose("stand");
-          stride(home,T.walk*.7,()=>{tick?.remove();tick=null;board.rideStop=null;board.busy=false;f.setPose("awake");board.layout()});
+          stride(home,T.walk*.7,()=>{tick?.remove();tick=null;room.goalT?.setVisible(true);board.rideStop=null;board.busy=false;f.setPose("awake");board.layout()});
         });
       });
     }))));

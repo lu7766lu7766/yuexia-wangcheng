@@ -179,7 +179,7 @@ const Zones={
       if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
-      s.padR=!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0;
+      s.padR=nextDef.padR??(!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0);
       s.physics.world.setBounds(0,0,s.worldW,540);
       s.cameras.main.setBounds(0,0,s.worldW+s.padR,540);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
@@ -696,18 +696,18 @@ class ZoneRoom{
     s.bgFore?.setVisible(false);
     if(s.textures.exists(d.bg)){
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      const im=reuseBg||s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
-      if(!reuseBg){
-        const scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
-        if(d.bgTop){ /* 主幹與渡口的背景：上緣對齊畫面頂，圖上的地板線剛好是 GROUND_Y */
-          im.setOrigin(0,0).setPosition(0,0).setScale(Math.max(1,1290/im.width));
-          const over=im.displayWidth-1170,sf=scroll>0?Math.min(1,over/scroll):0;
-          im.setScrollFactor(sf,0);im.x=-(over-sf*scroll)/2;
-        }else{
-          im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
-          const over=im.displayWidth-1170;
-          if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
-        }
+      const im=reuseBg||s.add.image(0,GROUND_Y+56,d.bg);
+      /* 換房沿用同一張背景時也要重算：兩房寬度可能不同 */
+      im.setOrigin(0,1).setPosition(0,GROUND_Y+56).setScrollFactor(1).setDepth(1.2);
+      const scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
+      if(d.bgTop){ /* 主幹與渡口的背景：上緣對齊畫面頂，圖上的地板線剛好是 GROUND_Y */
+        im.setOrigin(0,0).setPosition(0,0).setScale(Math.max(1,1290/im.width));
+        const over=im.displayWidth-1170,sf=scroll>0?Math.min(1,over/scroll):0;
+        im.setScrollFactor(sf,0);im.x=-(over-sf*scroll)/2;
+      }else{
+        im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
+        const over=im.displayWidth-1170;
+        if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
       }
       this._bgImg=im;
     }else if(d.bg){
@@ -825,7 +825,7 @@ class ZoneRoom{
         this.fogWalls.push(fog);
         if(!vertical)this.walls.push({x:fx,half:18,solid:true,isFog:true,fog,on:fog.active});
       }
-      if(!vertical&&op.need&&(op.lockWall||((op.y??GROUND_Y)<GROUND_Y-120))){
+      if(!vertical&&op.need&&(op.lockWall??((op.y??GROUND_Y)<GROUND_Y-120))){ /* lockWall:false＝這個高台出口的擋路物由房間自己畫 */
         const lx=op.dir==="right"?w-24:24,by=op.y??GROUND_Y,shut=()=>!this.opened(op.need);
         const wall={x:lx,half:20,solid:true,msg:()=>this.needText(op),show:shut,
           on:()=>shut()&&this.s.hero.body.bottom<by+50}; /* 只擋站在那個高度的人，地面上不會撞到看不見的牆 */
