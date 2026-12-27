@@ -277,6 +277,7 @@ function replyGateView(room,initState,cfg){
     }).setOrigin(.5,1).setDepth(4.5);
     const ring=s.add.graphics({x:h.x,y:baseY-46}).setDepth(6.9).setVisible(false);
     ring.lineStyle(4,0xffe066,.95).strokeCircle(0,0,46);
+    room.plates.push({t:badge,x:h.x,y0:badgeY}); /* 跟其他名牌一樣：頭上出現符號時往上讓開、不壓小地圖 */
     frameObjs[h.action]={glow,frame,badge,ring,doorId:h.target,isClose,baseX:h.x,baseY};
   }
   function syncFrames(st){

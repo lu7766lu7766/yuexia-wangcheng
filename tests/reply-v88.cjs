@@ -553,3 +553,24 @@ test('v88 手機 844×390 padL：edgeGo、門（reply-ladder）、重新整理�
   await checkPadL('reload');
   await shot(page, 'reply-8-padl-reload-844');
 });
+
+test('v89 站到門前：頭上的符號不壓住「開／關 ○門」的門牌', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  for (const key of ['reply-2', 'reply-7', 'reply-8']) {
+    await page.evaluate(k => { battleScene.quest.old = true; Zones.enter(k, ''); }, key);
+    await page.waitForFunction(k => battleScene?.quest?.key === k && !battleScene.quest.old && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down, key, { timeout: 30000 });
+    const doors = await page.evaluate(() => battleScene.quest.plates.filter(p => /^[開關] .*門$/.test(p.t.text) && p.y0 > 170).map(p => ({ x: p.x, text: p.t.text })));
+    assert.ok(doors.length, key + ' 有門牌');
+    for (const d of doors) {
+      await page.evaluate(x => { const s = battleScene; s.quest.lastX = x; s.hero.setPosition(x, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); }, d.x);
+      await page.waitForTimeout(900);
+      const r = await page.evaluate(d => {
+        const s = battleScene, p = s.quest.plates.find(p => p.x === d.x && p.t.text === d.text), m = s.heroMark;
+        const a = p.t.getBounds(), b = m?.kind ? m.im.getBounds() : null;
+        return { marked: !!b, hit: !!b && p.t.alpha > .1 && a.x < b.right && a.right > b.x && a.y < b.bottom - 4 && a.bottom > b.y + 4 };
+      }, d);
+      assert.equal(r.marked, true, `${key} ${d.text} 沒有符號`); assert.equal(r.hit, false, `${key} ${d.text} 被符號壓住`);
+    }
+    if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, `badge-${key}.png`) }); }
+  }
+});
