@@ -558,3 +558,30 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
     }
   });
 }
+
+test('v88 盤面房的名牌：只讓開縮小後的小地圖，走到兩端都看得到', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  for (const key of ['sort-5', 'sort-7', 'sort-8']) {
+    await go(page, key); await inRoom(page, key);
+    for (const end of ['left', 'right']) {
+      await page.evaluate(end => { const s = battleScene, x = end === 'left' ? 150 : s.worldW - 150; s.quest.lastX = x; s.hero.setPosition(x, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); }, end);
+      await page.waitForTimeout(1600);
+      const got = await page.evaluate(() => {
+        const q = battleScene.quest, cam = battleScene.cameras.main, g = q.mapG, k = g.scaleX;
+        const map = { left: g.x + 962 * k, right: g.x + 1150 * k, top: g.y + 96 * k, bottom: g.y + 206 * k };
+        return q.plates.filter(p => p.t.visible).map(p => {
+          const x = p.t.x - cam.scrollX, w = p.t.width / 2, h = p.t.height / 2;
+          return { text: p.t.text, y: p.t.y, alpha: p.t.alpha, inside: x - w >= 6 && x + w <= 1164,
+            clear: x + w < map.left - 8 || p.t.y - h > map.bottom + 8, over: x + w > map.left && x - w < map.right && p.t.y > map.top && p.t.y < map.bottom };
+        });
+      });
+      for (const p of got) {
+        if (p.inside && p.clear && p.y >= 100) assert.ok(p.alpha > .9, `${key} ${end}「${p.text}」不見了 ${p.alpha}`);
+        if (p.over) assert.ok(p.alpha < .1, `${key} ${end}「${p.text}」壓在小地圖上`);
+      }
+      const want = { 'sort-8 left': '寫信桌' }[key + ' ' + end];
+      if (want) assert.ok(got.some(p => p.text === want && p.alpha > .9), key + ' 看不到' + want);
+      await shot(page, `plates-${key}-${end}`);
+    }
+  }
+});

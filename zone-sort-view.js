@@ -398,7 +398,7 @@ function sortBeltView(room,state,cfg){
 
   const WHY={release:st=>PuzzleBelts.solved(st)?"信都送到了。":"這裡現在沒有信。信在亮燈的那一台。",
     flip:()=>"這塊擋板已經不用動了。",reverse:()=>"共用帶已經不用切了。",
-    sendParts:()=>"零件已經送過去，機器修好了。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
+    sendParts:st=>st.settings.machine?"零件已經送過去，機器修好了。":"先站穩在樓上，再把零件送過去。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
     repairOutlet:()=>"出信機已經修好了。"};
   draw(state);
   return {
