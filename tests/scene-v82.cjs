@@ -35,6 +35,7 @@ const ALL = ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'];
 
 test('五關各有自己的背景和平台，離開就釋放；分揀室印台換新圖', { timeout: 180000 }, async t => {
   const page = await open(t); await play(page);
+  await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ });
   const seen = [];
   for (const id of ALL) {
     await page.evaluate(id => startQuest(id), id); await ready(page, id => battleScene?.quest?.id === id, id);

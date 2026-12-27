@@ -32,8 +32,18 @@ function questBossHp(lose,roomOrId){
 /* 五關守衛共用的難度：出手間隔、破綻長度、傷害的倍率。只調這三項，預告時間不變——變密、變痛，但一樣看得懂、躲得掉。
    戰敗後守衛仍會逐次變弱（各關 weaken／weakest），不會卡關 */
 const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
+/* v83 城門解謎版分在三支程式（zones／zones-rooms／zones-square）。十五個房間、房裡用到的機關、守衛廳的類別都登記好才算載入完整；
+   首頁的更新提示和進場檢查共用。缺一支就走重新載入，不碰存檔。
+   （中途出錯的程式會讓宣告停在「還不能讀」的狀態，連 typeof 都會丟例外，所以整段包 try） */
+const ZONE_ROOM_IDS=["bridge","court","square","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3","engine1","engine2","engine3"];
+function zonesReady(){
+  try{return typeof SquareRoom==="function"&&
+    ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>typeof ZONE_PARTS[d.type]==="function"))}
+  catch(e){return false}
+}
 /* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就不能進場，見 game.js roomFailed */
 function canStartQuest(id){
+  if(id==="pro-01"&&!zonesReady())return false;
   if(typeof questRoomData!=="function"||typeof questImg!=="function"||typeof questTexMap!=="function"||typeof bossShuffle!=="function"||
     !phaserGame||!BattleScene||typeof QUEST_MOVES==="undefined"||!$("questUi")||
     getComputedStyle(document.documentElement).getPropertyValue("--quest-css").trim()!=="73")return false;
@@ -59,7 +69,8 @@ function startQuest(id){
   battleActive=true;bossArenaOn=false;currentRoom=null;
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
-  phaserGame.scene.start("Explore",sceneData("quest",id));
+  if(typeof Zones!=="undefined"&&Zones.active(id))Zones.start(); /* v82 城門解謎版（開關開著才走） */
+  else phaserGame.scene.start("Explore",sceneData("quest",id));
   requestAnimationFrame(()=>refreshScale());
 }
 function leaveQuest(extra={}){
@@ -72,11 +83,18 @@ function questLifeHtml(res){
   if(res.cards)return `<div class="q-life is-cards">${res.cards.map(c=>`<p class="is-${c.kind}">${QUEST_ICON[c.icon]||""}<b>${htmlText(c.title)}</b><span>${htmlText(c.sub)}</span></p>`).join("")}</div>`;
   return `<div class="q-life">${(res.life||[]).map(x=>`<p><b>${htmlText(x.t)}</b><span>${htmlText(x.d)}</span></p>`).join("")}</div>`;
 }
+/* 城門的結算與課堂筆記要講同一套東西：解謎版開著時，「城堡裡」的例子是閥門、鏡子、斷線的電報機那一版（zones-square），
+   關掉開關才用 quest-rooms 原本的表。分區程式沒載齊就先不列城門，免得寫出場景裡沒有的東西 */
+function questResult(id){
+  const room=questRoomData(id);if(!room?.result||id!=="pro-01")return room?.result;
+  if(!zonesReady())return null;
+  return Zones.active(id)?squareResult(room):room.result;
+}
 /* 線索頁的「課堂筆記」：點亮過的關，結算的那句話、生活例子與完整對照表 */
 function questNotesHtml(){
   if(typeof questRoomData!=="function")return "";
   return ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>{
-    const res=questRoomData(r.id)?.result;if(!res)return "";
+    const res=questResult(r.id);if(!res)return "";
     const rows=(res.rows||[]).map(row=>`<section class="is-${row.kind||"self"}"><h4>${QUEST_ICON[row.icon]||""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("");
     return `<details class="q-note-room"><summary>${htmlText(r.name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
   }).join("");
@@ -559,7 +577,7 @@ const QuestUi={
     const rule=qdef.rule||r?.talk?.rule||"";
     const pageBadge=pageTotal>1?`<span class="q-page-no">${pageIndex+1} / ${pageTotal}</span>`:"";
     const submitLabel=qdef.submitLabel||"請守衛判定";
-    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div><ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button><button type="button" class="q-note" aria-pressed="false">看線索</button><button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
+    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div>${(qdef.type||"sort")==="sort"&&qdef.layout!=="step"&&qdef.options?.length===2?'<p class="q-keys">鍵盤：上下選題、左右選答案</p>':""}<ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button>${notes?'<button type="button" class="q-note" aria-pressed="false">看線索</button>':""}<button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
     this.state=qt.init(qdef,deal);
     const root=this.root(),api=this.api();
     qt.render(qdef,deal,this.state,root.querySelector(".q-body"),api);
@@ -1013,6 +1031,10 @@ class QuestRoom{
   }
   judge(res,qdef){
     const s=this.s,r=this.data,log=S.study[r.id];
+    const hint=!res.ok&&this.fails+1>=(qdef?.hintAt??2);
+    /* 次數只從「這一關從沒答過」開始記：舊存檔以前答過幾次查不到，就一直留白（冒險證明顯示未知） */
+    const fresh=log.first.every(v=>v===null)&&!log.miss&&!log.lose&&!this.q.pass&&!this.q.answered&&!this.q.lose&&!S.lit.includes(r.id);
+    if(log.tries||fresh){log.tries=Math.min(99,(log.tries||0)+1);log.hints=Math.min(99,(log.hints||0)+Number(hint))}
     /* 舊存檔已點亮但沒記首答時，以第一次實際作答補上。 */
     log.first[this.page]??=res.ok;
     if(!res.ok)log.miss=Math.min(99,log.miss+1);
@@ -1031,9 +1053,8 @@ class QuestRoom{
     }
     this.fails++;this.fires=[0,0];playCue("quiz-wrong");
     for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
-    const hint=this.fails>=(qdef?.hintAt??2);
     QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
-      [["再試一次",()=>this.ask()],["先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
+      [["再試一次",()=>this.ask()],[r.talk.retry||"先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
@@ -1201,7 +1222,7 @@ class QuestRoom{
   result(first,list,got,drop){
     const r=this.data,res=r.result||{},loot=got.gift||drop,g=loot?.g;
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
-    const done=[["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]];
+    const done=this.resultChoices([["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]]);
     const hero=g?`<div class="q-loot r${g.rare}"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><p><small>${GEAR_RARE[g.rare].name}${g.slot==="weapon"?"武器":"裝備"}${loot.scraps?"（重複）":""}</small><b>${htmlText(g.name)}</b><span>${htmlText(loot.scraps?"鍛造碎片 +"+loot.scraps:g.good)}</span></p></div>`:"";
     const rest=g?list.filter(t=>!t.includes(g.name)):list;
     const title=first?r.talk.winTitle:r.talk.replayTitle,body=`${hero}<ul class="q-got">${rest.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
@@ -1217,8 +1238,10 @@ class QuestRoom{
   lost(){
     const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
-      [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]);
+      this.lostChoices());
   }
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]}
+  resultChoices(done){return done}
   /* ---------- 每幀 ---------- */
   update(time,dt){
     const s=this.s,r=this.data,b=this.boss,calm=s.fxReduced;

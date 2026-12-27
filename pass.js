@@ -1,5 +1,5 @@
 "use strict";
-/* 旅誌密語 v1。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
+/* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（52 字，多 35 位元）。編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔重排。 */
 const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1;
 const PASS_JOBS=["builder","mechanic","appraiser"],PASS_FORMS=["wolf","mist","bat"];
 const PASS_ROOMS=[
@@ -32,13 +32,19 @@ const PASS_WEAPONS=[
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
+/* v2 多帶的地圖進度：已解開的機關（25 格，還空 4 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
+const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
+ "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],PASS_FLAG_SLOTS=25;
+const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
+const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
+const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS].map(n=>(n+16)/5); /* [v1, v2] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
 function passCrc(bits){
  let crc=0xffff;
  for(const b of bits){const feedback=(crc>>>15)^Number(b);crc=(crc<<1)&0xffff;if(feedback)crc^=0x1021}
  return crc
 }
-function passGroup(code){return code.match(/.{5}/g).join("-")}
+function passGroup(code){return code.match(/.{1,5}/g).join("-")}
 function passText(bits){
  return bits.match(/.{5}/g).map(word=>PASS_ALPHABET[parseInt(word,2)]).join("")
 }
@@ -64,7 +70,8 @@ function encodePass(state){
  const count=(n,label)=>{if(n>PASS_LIMIT)report.push(label+"最多保留 "+PASS_LIMIT+" 片");return Math.min(PASS_LIMIT,Math.max(0,Math.floor(n)||0))};
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
- put(PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ const w=c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
+ put(mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
  for(let i=0;i<3;i++)put(stages.includes(i));
@@ -96,16 +103,22 @@ function encodePass(state){
   put(typeof first==="boolean");put(first===true)
  }
  put(0,4);put(!!c.hallChest);put(0,6);
+ if(mapped){
+  for(let i=0;i<PASS_FLAG_SLOTS;i++)put(w.solved.includes(PASS_FLAGS[i]));
+  for(const k of PASS_KEYS)put(w.keys.includes(k));
+  for(const id of PASS_CHESTS)put(w.chests.includes(id));
+ }
  return {code:passGroup(passText(bits+passBits(passCrc(bits),16))),report}
 }
 function decodePass(input){
  const code=String(input).toUpperCase().replace(/[\s-]+/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
- if(code.length!==45||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字，請檢查字元與組數。");
- const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join("");
+ if(!PASS_LENGTHS.includes(code.length)||[...code].some(c=>!PASS_ALPHABET.includes(c)))throw Error("密語應有 45 字（帶著城門解謎進度的是 52 字），請檢查字元與組數。");
+ const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join(""),size=bits.length-16;
  let i=0;
  const get=(w=1)=>{const n=parseInt(bits.slice(i,i+w),2);i+=w;return n};
- if(get(4)!==PASS_VERSION)throw Error("這個版本的密語無法讀取。");
- if(passCrc(bits.slice(0,PASS_DATA_BITS))!==parseInt(bits.slice(PASS_DATA_BITS),2))throw Error("密語檢查未通過，請核對抄寫的字。");
+ const version=get(4);
+ if(version!==PASS_VERSION+PASS_LENGTHS.indexOf(code.length))throw Error("這個版本的密語無法讀取。");
+ if(passCrc(bits.slice(0,size))!==parseInt(bits.slice(size),2))throw Error("密語檢查未通過，請核對抄寫的字。");
  const invalid=()=>{throw Error("密語內的冒險進度互相矛盾。")};
  const job=PASS_JOBS[get(2)],gender=get()?"男版":"女版",tutorialDone=!!get(),c=blankClass();
  if(!job)invalid();
@@ -147,6 +160,14 @@ function decodePass(input){
  if(get(4))invalid();
  c.hallChest=!!get();
  if(get(6))invalid();
+ if(version>PASS_VERSION){
+  const solved=[];
+  for(let i=0;i<PASS_FLAG_SLOTS;i++)if(get()){if(!PASS_FLAGS[i])invalid();solved.push(PASS_FLAGS[i])}
+  const keys=PASS_KEYS.filter(()=>get()),chests=PASS_CHESTS.filter(()=>get());
+  const q=c.quest["pro-01"]||(c.quest["pro-01"]={talk:false,found:[],pass:false,lose:0,answered:0});
+  /* 捷徑跟著鑰匙開；小地圖亮過解過機關的房間；過了吊橋的回前庭，不必重走（待戰的照舊直接站廣場） */
+  q.world=validWorld({here:!q.pass&&solved.includes("bridge")?"court":"",solved,keys,chests,short:keys.map(k=>PASS_SHORT[k]),seen:solved.includes("bridge")?["bridge","court",...solved.filter(f=>/\d$/.test(f))]:[]});
+ }
  const limits=[];
  if(c.moonShards===PASS_LIMIT)limits.push("月光碎片");
  if(c.loot.scraps===PASS_LIMIT)limits.push("鍛造碎片");
