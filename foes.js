@@ -59,15 +59,26 @@ function foePose(spec,t){
 }
 function foeFrame(kind,name){return FOE_ART[kind]?.names.indexOf(name)??-1}
 
+/* ===== 首次載入瘦身：小怪動作圖只抓這一間／這一場會出場的種類 ===== */
+function roomFoes(key){
+  const r=typeof ZONES!=="undefined"?ZONES.rooms[key]:null;
+  return [...new Set([...key==="cloud-pier"?["skeleton"]:[], /* 雲渡口第一堂課的陪練 */
+    ...[...r?.mobs||[],...r?.ambush?.mobs||[]].map(m=>m[1])])];
+}
+function sceneFoes(cfg){
+  if(cfg.mode==="quest")return cfg.zone?roomFoes(cfg.zone):[];
+  return cfg.mode==="boss"?[]:Object.keys(FOE_ART).filter(k=>FOE_ART[k].s); /* 舊長廊、獎勵戰：四種都會出現 */
+}
+/* 動作圖集載不到時的舊單張圖 */
+const FOE_BACKUP={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"]};
+
 /* ===== 接上 BattleScene ===== */
 const FOE_SCENE={
   /* 小怪用小張圖集（foe-<怪>-s），守衛戰才載入大張 */
   loadFoes(load){
     const guard=this.cfg.mode==="quest"?questRoomData(this.cfg.questId)?.boss?.pose:null;
-    for(const kind in FOE_ART){
-      if(kind===guard)load("foe-"+kind,FOE_DIR+FOE_ART[kind].file);
-      if(FOE_ART[kind].s)load("foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file);
-    }
+    if(guard&&FOE_ART[guard])load("foe-"+guard,FOE_DIR+FOE_ART[guard].file);
+    for(const kind of sceneFoes(this.cfg))load("foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file);
   },
   foeSheet(kind,small){
     const A=FOE_ART[kind],c=small?A?.s:A,key="foe-"+kind+(small?"-s":"");

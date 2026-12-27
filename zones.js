@@ -218,7 +218,9 @@ const Zones={
     };
     if(needTex.length){
       const curtain=s.add.rectangle(585,270,1400,600,0x050614,1).setScrollFactor(0).setDepth(60);
-      const dropCurtain=()=>{try{if(curtain.active)curtain.destroy()}catch{}};
+      const wait=s.add.text(585,270,"載入中…",{fontFamily:FLOAT_FONT,fontSize:"24px",color:"#c6cff0"}).setOrigin(.5).setScrollFactor(0).setDepth(61).setVisible(false);
+      const showWait=setTimeout(()=>{if(wait.active)wait.setVisible(true)},900); /* 網路慢時讓人知道沒有當掉 */
+      const dropCurtain=()=>{clearTimeout(showWait);try{if(curtain.active)curtain.destroy();if(wait.active)wait.destroy()}catch{}};
       const leave=()=>{s.events.off("resume",arrive);dropCurtain()};
       s.events.once("shutdown",leave);
       const arrive=()=>{
@@ -566,6 +568,7 @@ class ZoneRoom{
     const over=castleOn()&&CITY_THINGS[key]||{};
     this.things=[...data.things,...zoneExtra(key)].map(raw=>{const d={base:GROUND_Y,...raw,...over[raw.id]};return Object.assign(ZONE_PARTS[d.type]?.(this,d)||{},{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
     this.buildOpenWalls();
+    if(typeof FOE_ART!=="undefined")s.readyFoes(roomFoes(key)); /* 房裡的演出（偷信鬼）在怪出場前就要用到 */
     const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
     /* v84 一般換房節流存檔；首次進房／關鍵事件維持立即存 */
     if(typeof Castle!=="undefined"&&opts.edge&&!first){
