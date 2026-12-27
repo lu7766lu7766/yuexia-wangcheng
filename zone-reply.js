@@ -907,6 +907,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {type:"door",id:"to-reply7",x:585,to:"reply-7",at:"to-reply6",need:"reply-ambush",label:"雙層交錯"},
         {type:"reply-door",id:"exit",x:585,flag:"reply-ambush"}
       ]},
+    "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
+      goal:"目標：星石清下層、月石壓踏板扣橋，關門對位閘門出口",
+      intro:"星石浮起清出下層，月石長高壓住頂上踏板；橋扣住後仍要關門縮石並把移台降回。",
+      doneText:"雙層交錯解開了！往右進失控長廊。",
+      doneGoal:"目標：往右進失控長廊",
+      hints:[
+        {at:45,text:"先開星門浮起星石，才能走過下層去乘升降移台。"},
+        {at:90,text:"上層需要月門把踏板壓住才能扣橋；過橋關星、落下關月並把移台降回。",glow:"next"},
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
+      [{type:"door",id:"to-reply6",x:92,to:"reply-6",at:"to-reply7",label:"回墨水庫"}]),
     "reply-8":replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：依序開三門、照反順序關完（左上可開關追逐）",
       intro:"三道門由左到右依序開，過移台後照相反順序關。左上角可隨時開關墨影追逐。",
@@ -942,7 +952,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     start:"reply-1",fallback:"trunk-upper",bgm:"search",
     chests:["reply-c1"],
     shorts:["trunk"],
-    solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-8"],
+    solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8"],
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
