@@ -3,9 +3,9 @@
 const CACHE_PREFIX = "yuexia-v";
 const CACHE_VERSION = CACHE_PREFIX + "86";
 const CORE_CACHE = CACHE_VERSION + "-core";
-/* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
+/* 必載：入口程式、標題與選角、第一次進遊戲就用到的素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
-   場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進長廊就看得到的圖放 PRECACHE；
+   場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進遊戲就看得到的圖放 PRECACHE；
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
@@ -63,9 +63,6 @@ const PRECACHE = [
   "assets/ui/icon-192.png?v=86",
   "assets/ui/apple-touch-icon.png?v=86",
   "assets/hd12/candle.webp",
-  "assets/hd12/corridor-far.webp",
-  "assets/hd12/corridor-fore.webp",
-  "assets/hd12/corridor-mid.webp",
   "assets/hd12/heart.webp",
   "assets/hd12/menu-castle.webp",
   "assets/hd12/select-hall.webp",
@@ -84,12 +81,7 @@ const PRECACHE = [
   "assets/hd14/weapon-appraiser.webp",
   "assets/hd14/weapon-builder.webp",
   "assets/hd14/weapon-mechanic.webp",
-  "assets/hd27/door-boss.webp",
-  "assets/hd27/door-lit.webp",
   "assets/hd27/door.webp",
-  "assets/hd81/foe-gargoyle-s.webp",
-  "assets/hd81/foe-grimoire-s.webp",
-  "assets/hd81/foe-imp-s.webp",
   "assets/hd81/foe-skeleton-s.webp",
   /* 第一關分類題的手機圖示：很小、人人第一關就用到 */
   "assets/hd82/phone-alarm.svg",
@@ -148,6 +140,15 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  /* 首次載入不抓：舊長廊的石牆與門、還沒遇到的小怪（用到時由畫面載入） */
+  "assets/hd12/corridor-far.webp",
+  "assets/hd12/corridor-fore.webp",
+  "assets/hd12/corridor-mid.webp",
+  "assets/hd27/door-boss.webp",
+  "assets/hd27/door-lit.webp",
+  "assets/hd81/foe-gargoyle-s.webp",
+  "assets/hd81/foe-grimoire-s.webp",
+  "assets/hd81/foe-imp-s.webp",
   /* v84 主幹其他房間與城門井口 */
   "assets/hd84/bg-hall-east.webp",
   "assets/hd84/bg-hall-west.webp",

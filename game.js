@@ -974,11 +974,10 @@ const KeyInput=(()=>{
    if(!map[a][1-slot])return{ok:false,reason:"「"+nameOf(a)+"」至少要保留一個按鍵"};
    map[a][slot]="";persist();return{ok:true}}}})();
 function isTyping(){return !!document.activeElement?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])")}
-/* 標題只等選角與共用長廊素材；戰鬥貼圖由所選角色和所在場景決定。 */
+/* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
+   舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
 const CRITICAL_ASSETS=[
- "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp",
- "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp",
- "assets/hd27/door.webp","assets/hd27/door-lit.webp","assets/hd27/door-boss.webp",
+ "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd27/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
@@ -1034,6 +1033,7 @@ function loadWhenIdle(scene){
   if(typeof Music!=="undefined")Music.allow?.();
   if(scene.practicing)return later();
   if(!iconsKept){iconsKept=true;quietFetch(GEAR.map(gearIcon)).catch(()=>iconsKept=false)}
+  if(castleOn()&&scene.quest?.zoneId)Castle.prefetchNeighbors(scene,scene.quest.key,true); /* 隔壁房的背景與小怪先抓，走過去不必等 */
   const r=nextRoom(),data=r&&questRoomData(r.id);
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
@@ -3228,7 +3228,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         prev.call(this);
       };
     });
-    ["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
+    /* 關卡房間、歇腳間都有自己的背景；長廊石牆只有舊長廊、獎勵戰、Boss 戰場看得到 */
+    if(this.cfg.mode!=="quest")["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
@@ -3241,9 +3242,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
     loadImg("door", "assets/hd27/door.webp");
-    loadImg("door-lit", "assets/hd27/door-lit.webp");
-    loadImg("door-boss", "assets/hd27/door-boss.webp");
-    if(this.cfg.mode!=="quest"&&this.cfg.mode!=="boss")hallLoad(loadImg); /* 長廊的主題門與裝飾（scene.js） */
+    if(this.cfg.mode!=="quest"&&this.cfg.mode!=="boss"){ /* 長廊的門：亮門、Boss 門、主題門與裝飾（scene.js） */
+      loadImg("door-lit", "assets/hd27/door-lit.webp");
+      loadImg("door-boss", "assets/hd27/door-boss.webp");
+      hallLoad(loadImg);
+    }
     /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
     loadImg(sheet, HERO_DIR + sheet + "-idle.webp");
     loadStrip("hurt","hd65"); /* v20 同人多幀 */
@@ -3270,14 +3273,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         });
       }
     }
-    const mobFallback={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"]};
     if(typeof FOE_ART!=="undefined"){
       this.loadFoes(loadImg);
       this.load.on("loaderror",file=>{
         const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)(-s)?$/)?.[1];
-        if(kind)loadImg(...mobFallback[kind])
+        if(kind)loadImg(...FOE_BACKUP[kind])
       });
-    }else for(const [key,path] of Object.values(mobFallback))loadImg(key,path);
+    }
     if(typeof Zones!=="undefined")Zones.releaseOthers(this,this.cfg.zone);
     if(this.cfg.mode==="quest")for(const [k,f] of this.cfg.zone?Zones.textures(this.cfg.zone):Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
     if(this.cfg.mode==="boss"){
@@ -3682,18 +3684,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("candle", 2, 64, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
-    /* v21 怪物/Boss/變身真多幀（程序化 motion sheet） */
+    /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
     this.mobSheets={};
-    [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
-      if(typeof FOE_ART!=="undefined"&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k};return}
-      /* 動作圖沒載到才需要舊單張圖（或程式畫的替代圖） */
-      this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
-      this.mobSheets[pre]={};
-      /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
-      const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
-      [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
-        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,foot?"foot-"+act:md,maxH);
-        this.mobSheets[pre][act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)})});
+    if(typeof FOE_ART!=="undefined")this.readyFoes(sceneFoes(this.cfg));
     /* Boss 戰場的真姿勢：四張齊全才登記；離場把貼圖與動畫一起放掉。 */
     const keys=typeof BOSS_ART!=="undefined"?BOSS_ART.names.map(n=>"boss-"+n+"-v50"):[];
     if(!arena)keys.forEach(k=>this.dropTexture(k));
@@ -4122,6 +4115,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const def of Phaser.Utils.Array.Shuffle(defs.slice(1)).slice(0,count))def[2]=true;
     this.spawnMobs(defs);
   }
+  readyFoes(kinds){for(const kind of kinds)this.mobArt(kind==="skeleton"?"sk":kind)}
+  /* 小怪的動作圖：有真圖集就用；沒抓到才拿舊單張圖（或程式畫的替代圖）湊四個動作，之後圖到了再換回真的 */
+  mobArt(pre){
+    const [sh,mode,maxH]={sk:["skeleton","walk",224],grimoire:["enemy-grimoire","fly",196],gargoyle:["enemy-gargoyle","fly",224],imp:["enemy-letter-imp","fly",168]}[pre];
+    const have=this.mobSheets[pre],real=typeof FOE_ART!=="undefined"&&!!this.foeSheet(FOE_MOBS[pre].art,true);
+    if(have&&(!real||have.walk.startsWith("foe-")))return have;
+    if(real&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";return this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k}}
+    this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
+    const sheets=this.mobSheets[pre]={};
+    /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
+    const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
+    [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
+      const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,foot?"foot-"+act:md,maxH);
+      sheets[act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)});
+    return sheets
+  }
   spawnMobs(mobDefs,practice=false){
     const MOB_KINDS={skeleton:{sheet:"skeleton",pre:"sk",hp:40,fly:false},
       grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
@@ -4129,7 +4138,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
     mobDefs.forEach(([mx,kind,elite], idx) => {
       const kd=MOB_KINDS[kind];
-      const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), (this.mobSheets[kd.pre]||{}).walk||kd.sheet, 0).setDepth(9);
+      const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), this.mobArt(kd.pre).walk||kd.sheet, 0).setDepth(9);
       m.setCollideWorldBounds(true);
       const mh={skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet]||110;
       const tall=mh*(elite?ELITE_RULE.size:1);
