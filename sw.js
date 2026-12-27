@@ -144,6 +144,8 @@ const HOME_ON_UPDATE = [
   "assets/hd82/deco-gear.webp",
   "assets/hd82/deco-letter.webp",
   "assets/hd82/deco-floor-line.webp",
+  "assets/hd90/trunk/lift.webp",
+  "assets/hd90/trunk/lift-chain.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
