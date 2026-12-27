@@ -875,6 +875,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:80,text:"在高台拉「關月門」，落回地面後拉「升閘門」。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply4",x:1025,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),
+    "reply-4":replyGateRoom(4,"r-bg-gate",36,{
+      goal:"目標：開月門再星門、切移台放橋，反順序關門開閘",
+      intro:"門中門：月門開了再上高台開星門，出來時要先關星再關月。",
+      doneText:"門中門通過！往左進兩扇月門。",
+      doneGoal:"目標：往左進兩扇月門",
+      hints:[
+        {at:45,text:"先開月門登高開星門，再切移台放吊橋到對岸。"},
+        {at:90,text:"過橋後先關星門，落下再關月門，最後開閘。",glow:"next"},
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
+      [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),
     "reply-8":replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：依序開三門、照反順序關完（左上可開關追逐）",
       intro:"三道門由左到右依序開，過移台後照相反順序關。左上角可隨時開關墨影追逐。",
@@ -910,7 +920,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     start:"reply-1",fallback:"trunk-upper",bgm:"search",
     chests:["reply-c1"],
     shorts:["trunk"],
-    solved:["reply-2","reply-3","reply-8"],
+    solved:["reply-2","reply-3","reply-4","reply-8"],
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
