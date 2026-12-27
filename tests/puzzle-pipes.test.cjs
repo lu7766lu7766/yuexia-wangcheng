@@ -5,9 +5,9 @@ const vm = require("node:vm");
 const pipes = require("../puzzle-pipes.js");
 
 const limits = {
-  learn: { minimum: 2, random: 20 },
-  hard: { minimum: 5, random: 3 },
-  mixed: { minimum: 8, random: 1 },
+  learn: { minimum: 2, maximum: 4, random: 1, destinations: 4, controls: 3 },
+  hard: { minimum: 5, maximum: 10, random: 0.15, destinations: 6, controls: 5 },
+  mixed: { minimum: 8, maximum: 16, random: 0.05, destinations: 8, controls: 7 },
 };
 const ids = [2, 3, 4, 5, 7, 8];
 
@@ -27,6 +27,7 @@ function key(state) {
 function explore(initial) {
   const entries = [];
   const byKey = new Map();
+  const pads = new Map();
   let longestMs = 0;
   function visit(state) {
     const id = key(state);
@@ -48,8 +49,14 @@ function explore(initial) {
     for (const action of pipes.actions(state)) {
       const next = pipes.apply(state, action);
       assert.notEqual(next, state, `無效操作被列出：${action}`);
+      const { x, y, level } = pipes.location(state, action);
+      assert.ok(Number.isFinite(x) && x >= 0 && x <= pipes.rooms[state.room].width);
+      assert.ok(Number.isFinite(y) && y >= 0 && y <= pipes.rooms[state.room].height);
+      assert.ok(Number.isInteger(level));
+      let durationMs = 350;
       if (action === "send" || action === "ring") {
-        const { durationMs, path } = pipes.run(next);
+        const { path } = pipes.run(next);
+        durationMs = pipes.run(next).durationMs;
         assert.ok(durationMs > 0 && durationMs <= 2500);
         longestMs = Math.max(longestMs, durationMs);
         for (let i = 1; i < path.length; i++) {
@@ -60,10 +67,20 @@ function explore(initial) {
       }
       const id = visit(next);
       const cost = Number(!action.startsWith("walk:"));
-      entry.edges.push({ id, cost });
+      if (cost && state.position !== "nest") pads.set(`${action}:${x}:${y}`, { x, y });
+      if (action === "reset" || action === "call") durationMs = 800;
+      const landingX = cost ? x : pipes.rooms[state.room].passages[next.position][state.position];
+      entry.edges.push({ id, cost, x, landingX, durationMs });
       entries[id].from.push(index);
     }
     assert.equal(key(state), before);
+  }
+  const controls = [...pads.values()];
+  for (let i = 0; i < controls.length; i++) {
+    for (const other of controls.slice(i + 1)) {
+      const { x, y } = controls[i];
+      assert.ok(Math.hypot(x - other.x, y - other.y) >= 110, "可操作站位至少相隔 110 px");
+    }
   }
   return { entries, longestMs };
 }
@@ -97,22 +114,51 @@ function shortest(entries, goals, start = 0) {
   return Infinity;
 }
 
-function randomTrials(entries, goals, start = 0) {
-  // 提示關閉。每次可自由走到目前連通的站位，再均勻抽一次能做的機關操作。
-  const candidates = entries.map((entry, id) => [...walkClosure(entries, [id])]
-    .flatMap(at => entries[at].edges.filter(edge => edge.cost)));
+function timedChoices(entries, positions, start) {
+  const found = new Map([[start, null]]);
+  const choices = [];
+  const walkMs = distance => Math.abs(distance) * 1000 / 240;
+  for (const [at, walk] of found) {
+    for (const edge of entries[at].edges) {
+      const firstX = walk?.firstX ?? edge.x;
+      const withinMs = walk ? walk.extraMs + walkMs(walk.endX - edge.x) : 0;
+      if (edge.cost) {
+        choices.push({ id: edge.id, firstX, endX: edge.x, ms: withinMs + edge.durationMs });
+      } else if (!found.has(edge.id)) {
+        const target = positions[entries[edge.id].state.position];
+        const from = positions[entries[at].state.position];
+        const floorMs = target.level !== from.level ? 1000 : 0;
+        found.set(edge.id, { firstX, endX: edge.landingX, extraMs: withinMs + floorMs });
+      }
+    }
+  }
+  return choices;
+}
+
+function randomTrials(entries, goals, hall, start = 0) {
+  // 均勻抽選走得到的機關。沿用上次停下的 x，走路、換層與操作都扣時間。
+  const candidates = new Map();
   let successes = 0;
-  for (let trial = 1; trial <= 20; trial++) {
+  let first20 = 0;
+  for (let trial = 1; trial <= 2020; trial++) {
     let seed = Math.imul(0x9e3779b9, trial) >>> 0;
     let id = start;
-    for (let press = 0; press < 80 && !goals.has(id); press++) {
+    let x = hall.positions[entries[id].state.position].enter;
+    let remainingMs = 60000;
+    while (!goals.has(id)) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      const choices = candidates[id];
-      id = choices[Math.floor(seed / 0x100000000 * choices.length)].id;
+      if (!candidates.has(id)) candidates.set(id, timedChoices(entries, hall.positions, id));
+      const choices = candidates.get(id);
+      const pick = choices[Math.floor(seed / 0x100000000 * choices.length)];
+      remainingMs -= Math.abs(x - pick.firstX) * 1000 / 240 + pick.ms;
+      if (remainingMs < 0) break;
+      id = pick.id;
+      x = pick.endX;
     }
-    successes += Number(goals.has(id));
+    if (trial <= 20) first20 += Number(goals.has(id));
+    else successes += Number(goals.has(id));
   }
-  return successes;
+  return { first20, successes };
 }
 
 for (const id of ids) {
@@ -125,10 +171,27 @@ for (const id of ids) {
     }
     assert.ok(goals.size > 0);
     const steps = shortest(entries, goals);
-    const random = randomTrials(entries, goals);
-    t.diagnostic(`最短 ${steps} 步，亂按 ${random}/20，可達狀態 ${entries.length}，最長單趟 ${longestMs} ms`);
-    assert.ok(steps >= limits[hall.tier].minimum);
-    assert.ok(random <= limits[hall.tier].random);
+    const random = randomTrials(entries, goals, hall);
+    const limit = limits[hall.tier];
+    const destinations = new Set(hall.trips.map(leg => leg.to)).size;
+    const controls = hall.wheels.length +
+      new Set(hall.trips.filter(leg => leg.action === "ring").map(leg => leg.from)).size +
+      Number(!!hall.missing);
+    t.diagnostic(`最短 ${steps} 步，亂按 ${random.first20}/20、${random.successes}/2000，可達狀態 ${entries.length}，最長單趟 ${longestMs} ms，盤面 ${hall.width}×${hall.height}、${destinations} 個目的地、${controls} 個機關`);
+    assert.ok(steps >= limit.minimum && steps <= limit.maximum);
+    assert.ok(random.successes / 2000 <= limit.random);
+    assert.ok(hall.width <= 1700 && hall.height === 540);
+    assert.ok(destinations <= limit.destinations && controls <= limit.controls);
+    assert.ok(hall.wheelDiameter >= 64);
+    for (const tile of hall.board.flat().filter(Boolean)) {
+      assert.ok(tile.displayX > 0 && tile.displayX < hall.width);
+      assert.ok(tile.displayY >= 90 && tile.displayY <= 330);
+      if (tile.px !== undefined) assert.ok(Math.abs(tile.displayX - tile.px) <= 40);
+      if (tile.window) {
+        const wheel = hall.wheels.map(key => hall.tiles[key]).find(item => item.mark === tile.window);
+        assert.ok(wheel && Math.abs(tile.displayX - wheel.px) <= 40);
+      }
+    }
 
     const canSolve = new Set(goals);
     for (const index of canSolve) {
@@ -140,10 +203,10 @@ for (const id of ids) {
       const start = entries.findIndex(entry => key(entry.state) === carrying);
       assert.ok(start >= 0);
       const carryingSteps = shortest(entries, goals, start);
-      const carryingRandom = randomTrials(entries, goals, start);
-      t.diagnostic(`已帶管節入房：最短 ${carryingSteps} 步，亂按 ${carryingRandom}/20`);
-      assert.ok(carryingSteps >= limits[hall.tier].minimum);
-      assert.ok(carryingRandom <= limits[hall.tier].random);
+      const carryingRandom = randomTrials(entries, goals, hall, start);
+      t.diagnostic(`已帶管節入房：最短 ${carryingSteps} 步，亂按 ${carryingRandom.first20}/20、${carryingRandom.successes}/2000`);
+      assert.ok(carryingSteps >= limit.minimum && carryingSteps <= limit.maximum);
+      assert.ok(carryingRandom.successes / 2000 <= limit.random);
     }
   });
 }
@@ -183,24 +246,18 @@ function turn(state, id, count) {
   return play(state, ...Array(count).fill("turn:" + id));
 }
 
-function sendGreen(state, ids) {
-  for (const id of ids) {
-    const tile = pipes.rooms[state.room].tiles[id];
-    const clockwise = { es: 3, nw: 1, sw: 2 };
-    state = turn(state, id, clockwise[tile.ports]);
-  }
+function sendGreen(state, turns) {
+  for (const [id, count] of Object.entries(turns)) state = turn(state, id, count);
   return play(state, "send");
 }
 
 test("借道：先送到櫃台，再換向走共用管", () => {
   const initial = pipes.start(4);
   wrong(play(initial, "send"), drop(1, 0, "s"));
-  const delivered = sendGreen(initial, ["A", "B", "D", "E"]);
+  const delivered = sendGreen(initial, { A: 1, B: 1 });
   wrong(delivered, arrived("C"));
-  wrong(play(delivered, "ring"), drop(4, 5, "n"));
-  let retuned = delivered;
-  for (const id of ["A", "B", "D", "E"]) retuned = turn(retuned, id, 2);
-  const done = play(retuned, "ring");
+  wrong(play(delivered, "ring"), drop(3, 4, "n"));
+  const done = play(delivered, "turn:A", "turn:B", "turn:D", "ring");
   assert.equal(pipes.solved(done), true);
   assert.deepEqual(pipes.run(done).stop, arrived("I"));
 });
@@ -208,7 +265,7 @@ test("借道：先送到櫃台，再換向走共用管", () => {
 test("暗管：三窗照實際走過的次序亮，牆內斷口只回報最後一窗", () => {
   const initial = pipes.start(5);
   wrong(play(initial, "send"), drop(1, 0, "s"));
-  const first = play(turn(initial, "A", 3), "send");
+  const first = play(turn(initial, "A", 2), "send");
   wrong(first, { status: "drop", lastWindow: "W1" });
   assert.deepEqual(pipes.run(first).windows, ["W1"]);
   const second = play(turn(first, "B", 1), "send");
@@ -217,16 +274,17 @@ test("暗管：三窗照實際走過的次序亮，牆內斷口只回報最後�
   const third = play(turn(second, "D", 2), "send");
   wrong(third, { status: "drop", lastWindow: "W3" });
   assert.deepEqual(pipes.run(third).windows, ["W1", "W2", "W3"]);
-  const delivered = play(turn(third, "E", 3), "send");
+  const delivered = play(turn(third, "E", 1), "send");
   assert.deepEqual(pipes.run(delivered).stop, arrived("C"));
   assert.deepEqual(pipes.run(delivered).path.filter(frame => frame.window).map(frame => frame.window),
     ["W1", "W2", "W3"]);
   const data = pipes.rooms[5];
   for (const [mark, name] of [["W1", "B"], ["W2", "D"], ["W3", "E"]]) {
     assert.equal(data.tiles[mark].window, data.tiles[name].mark);
-    assert.ok(data.tiles[name].handle);
+    assert.equal(pipes.location(initial, "turn:" + name).level, 0);
+    assert.deepEqual(data.wheels.filter(id => data.tiles[id].mark === mark), [name]);
   }
-  assert.ok(pipes.solved(play(delivered, "turn:F", "ring")));
+  assert.ok(pipes.solved(play(delivered, "ring")));
 });
 
 test("水車：升平台後可等，樓下寄件與歸位可達，樓上可召回", () => {
@@ -234,26 +292,30 @@ test("水車：升平台後可等，樓下寄件與歸位可達，樓上可召�
   assert.equal(pipes.apply(initial, "walk:upper"), initial);
   assert.equal(pipes.apply(initial, "turn:J"), initial);
   wrong(play(initial, "send"), drop(1, 0, "s"));
-  const delivered = sendGreen(initial, ["A", "B", "D", "E"]);
+  const delivered = sendGreen(initial, { A: 1, B: 1, D: 2, E: 3 });
   wrong(delivered, arrived("C"));
   assert.deepEqual(pipes.run(delivered).effects, [{ at: 8, lift: "upper" }]);
+  assert.equal(pipes.run(delivered).lift, "upper");
   assert.equal(delivered.lift, "upper");
 
-  const recalledBelow = play(delivered, "call", "reset");
+  const recalledBelow = play(delivered, "reset");
   assert.equal(recalledBelow.lift, "floor");
   assert.equal(recalledBelow.position, "floor");
   assert.equal(recalledBelow.step, 1);
   // 歸位後，樓下仍能再送綠球讓水車抬升。
-  assert.equal(sendGreen(recalledBelow, ["A", "B", "D", "E"]).lift, "upper");
+  assert.equal(play(recalledBelow, "send").lift, "upper");
 
   const upstairs = play(delivered, "walk:upper", "ring");
-  wrong(upstairs, drop(5, 4, "e"));
+  wrong(upstairs, drop(6, 4, "s"));
+  assert.equal(pipes.run(upstairs).lift, "floor");
   assert.equal(upstairs.lift, "floor");
   assert.equal(pipes.apply(upstairs, "walk:floor"), upstairs);
   const recalledAbove = play(upstairs, "call");
   assert.equal(recalledAbove.lift, "upper");
+  assert.equal(pipes.run(recalledAbove).lift, "upper");
+  assert.deepEqual(pipes.run(recalledAbove).stop, drop(6, 4, "s"));
   assert.equal(play(recalledAbove, "walk:floor").position, "floor");
-  const retuned = turn(turn(turn(recalledAbove, "J", 3), "F", 1), "H", 1);
+  const retuned = turn(turn(recalledAbove, "J", 1), "F", 1);
   assert.ok(pipes.solved(play(retuned, "ring")));
 });
 
@@ -265,24 +327,21 @@ test("總收發間：前房找回的羽紋管節裝入固定缺槽，甲金球�
   const installed = play(initial, "walk:nest", "recover", "walk:floor", "install");
   assert.equal(pipes.apply(installed, "install"), installed);
   wrong(play(installed, "send"), drop(1, 1, "s"));
-  const greenA = sendGreen(installed, ["A", "B", "D"]);
+  const greenA = sendGreen(installed, { A: 1, B: 1, D: 1 });
   wrong(greenA, arrived("CA"));
   assert.equal(pipes.apply(greenA, "walk:annex"), greenA);
-  let returnA = greenA;
-  for (const id of ["A", "B", "D"]) returnA = turn(returnA, id, 2);
-  const opened = play(returnA, "ring");
+  const opened = play(greenA, "turn:A", "turn:B", "ring");
   wrong(opened, arrived("I"));
   assert.ok(pipes.actions(opened).includes("walk:annex"));
   assert.equal(pipes.apply(play(opened, "walk:annex"), "ring").step, 2);
   const reset = play(opened, "reset");
   assert.equal(reset.installed, true);
+  assert.deepEqual(reset.turns, opened.turns);
   assert.equal(pipes.load(8, pipes.save(reset)).installed, true);
-  const greenB = sendGreen(reset, ["A", "B", "D"]);
+  const greenB = sendGreen(reset, { A: 1, B: 1 });
   wrong(greenB, arrived("CB"));
   assert.ok(pipes.run(greenB).path.some(frame => frame.x === 4 && frame.y === 5));
-  let returnB = greenB;
-  for (const id of ["A", "B", "D"]) returnB = turn(returnB, id, 2);
-  assert.ok(pipes.solved(play(returnB, "walk:annex", "ring")));
+  assert.ok(pipes.solved(play(greenB, "turn:A", "turn:B", "walk:annex", "ring")));
   assert.equal(play(pipes.start(8, { hasPipe: true }), "install").installed, true);
 });
 
@@ -291,7 +350,7 @@ test("損壞資料及舊版資料回到該房入口，保留外部提供的前�
     const initial = pipes.start(id);
     const valid = pipes.save(initial);
     const sparse = new Array(valid.turns.length);
-    for (const record of [undefined, null, [], {}, { ...valid, v: 0 },
+    for (const record of [undefined, null, [], {}, { ...valid, v: 0 }, { ...valid, v: 1 },
       { ...valid, room: String(id) }, { ...valid, step: 99 }, { ...valid, position: "__proto__" },
       { ...valid, turns: [7, ...valid.turns.slice(1)] }, { ...valid, turns: sparse }]) {
       assert.deepEqual(pipes.load(id, record), initial);
