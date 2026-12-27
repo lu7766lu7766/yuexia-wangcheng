@@ -21,9 +21,40 @@ function zoneHood(room,x,y){
     ctx.fillStyle="#6a4416";ctx.beginPath();ctx.arc(46,42,10,0,7);ctx.fill();ctx.fillStyle="#d9b14a";ctx.beginPath();ctx.arc(46,42,6,0,7);ctx.fill();
     ctx.fillStyle="#120a1c";ctx.fillRect(44.5,42,3,9);
   });
-  const g=s.add.graphics();
-  for(const cx of [-22,22])for(let k=0,at=-30;at>-y;k++,at-=9){g.lineStyle(3.5,0x120a1c,.75).strokeEllipse(cx,at,k%2?5:8,k%2?12:11);g.lineStyle(1.8,0x8a7648,1).strokeEllipse(cx,at,k%2?5:8,k%2?12:11)}
-  return s.add.container(x,y,[g,s.add.image(0,0,key).setDisplaySize(92,74)]).setDepth(6.7);
+  const chains=[-22,22].map(cx=>{const im=zoneLinks(s,0);zoneLay(im,cx,-y,cx,-28,0);im.setTint?.(0x8d8a96);return im});
+  return s.add.container(x,y,[...chains,s.add.image(0,0,key).setDisplaySize(92,74).setTint(0xaaa4bc)]).setDepth(6.7);
+}
+/* 深水裡的主角：在水面以下疊一層同一格的人影（含手上的武器），外緣描一圈月光色，才不會整個被水蓋掉 */
+function zoneSubmerged(room){
+  const s=room.s,area=s.add.graphics().setVisible(false),mask=area.createGeometryMask();
+  const copy=(depth,alpha)=>s.add.sprite(0,0,"__WHITE").setVisible(false).setDepth(depth).setAlpha(alpha).setMask(mask);
+  const set=src=>({src,rim:[[-2,0],[2,0],[0,-2]].map(([x,y])=>({im:copy(10.505,.24).setTintFill(0xbfe6ff),x,y})),body:{im:copy(10.51,.82).setTint(0xc4dcff),x:0,y:0}});
+  let sets=null;
+  return pool=>{
+    const h=s.hero,v=s.heroVisual;if(!h?.body||!v)return;
+    sets||=[set(()=>s.heroVisual),set(()=>s.heroWeapon)];
+    const wet=h.body.bottom-pool.level>60&&h.x>pool.x1-24&&h.x<pool.x2+24;
+    area.clear();if(wet)area.fillStyle(0xffffff,1).fillRect(pool.x1,pool.level+2,pool.x2-pool.x1,GROUND_Y+8-pool.level);
+    for(const {src,rim,body} of sets){
+      const from=src();
+      for(const o of [...rim,body]){
+        const im=o.im;if(!wet||!from?.visible){im.setVisible(false);continue}
+        im.setVisible(true).setTexture(from.texture.key,from.frame.name).setOrigin(from.originX,from.originY).setPosition(from.x+o.x,from.y+o.y)
+          .setScale(from.scaleX,from.scaleY).setFlipX(from.flipX).setRotation(from.rotation);
+      }
+      if(from?.pipeline?.name==="HeroCloth")body.im.setPipeline("HeroCloth");else body.im.resetPipeline?.();
+    }
+  };
+}
+/* 畫好的鐵鍊鋪在 a→b 之間（貼圖是直的，轉到線的方向；at＝前面已經鋪了多長，花紋接得起來） */
+const ZONE_LINK=.4;
+function zoneLinks(s,depth){
+  return s.textures.exists("z-bridge-chain")?s.add.tileSprite(0,0,30,30,"z-bridge-chain").setOrigin(.5,0).setScale(ZONE_LINK).setDepth(depth):s.add.rectangle(0,0,30,30,0x6a6258).setOrigin(.5,0).setScale(ZONE_LINK).setDepth(depth);
+}
+function zoneLay(im,ax,ay,bx,by,at){
+  const len=Math.hypot(bx-ax,by-ay),h=Math.max(1,Math.ceil((len+1.5)/ZONE_LINK));
+  im.setSize(30,h).setPosition(ax,ay).setRotation(Math.atan2(by-ay,bx-ax)-Math.PI/2);if(im.tilePositionY!==undefined)im.tilePositionY=at/ZONE_LINK;
+  return len;
 }
 /* 還沒解開時才動得了；解開以後卡在正確的樣子，免得回頭亂敲又關上 */
 const zoneStuck=(room,text)=>{if(room.puzzleOpen)return false;room.say0(text);return true};
@@ -41,6 +72,30 @@ function zoneArt(room,key,w,h,paint){
     paint(ctx,bg,fade);s.textures.addCanvas(key,c);
   }
   return key;
+}
+/* 水管、水面的材質來源 [圖, 左, 上]。水道房就是背景本身；機房背景裡沒有銅管和水，用同一張水道背景裁下來的小圖，兩區色調才一致 */
+function zoneMat(room,bg){
+  const t=room.s.textures,own=room.data.node==="engine"&&t.exists("z-water-pipe")&&t.exists("z-water-surface");
+  return own?{pipe:[t.get("z-water-pipe").getSourceImage(),0,0],water:[t.get("z-water-surface").getSourceImage(),0,0]}:{pipe:[bg,348,574],water:[bg,0,664]};
+}
+/* 把一塊畫在暫存畫布上上色再貼回去，才不會把旁邊一起染了（paint 要畫滿整個方框） */
+function zoneTinted(hex,w,h,paint){
+  const p=document.createElement("canvas");p.width=w*2;p.height=h*2;const q=p.getContext("2d");q.scale(2,2);paint(q);
+  q.globalCompositeOperation="color";q.globalAlpha=.72;q.fillStyle=hex;q.fillRect(0,0,w,h);
+  q.globalCompositeOperation="source-over";q.globalAlpha=1;return p;
+}
+/* 一段圓管（橫的）：背景水管的花紋加圓管明暗（上暗、偏上一道反光、下緣最暗） */
+function zoneTube(src,hex,w){
+  const p=zoneTinted(hex,w,14,q=>{const [img,ox,oy]=src;if(img)for(let x=0;x<w;x+=66)q.drawImage(img,ox+20,oy+4,110,17,x,0,66,14);else{q.fillStyle="#6b5a3a";q.fillRect(0,0,w,14)}});
+  const q=p.getContext("2d"),g=q.createLinearGradient(0,0,0,14);
+  for(const [at,col] of [[0,"rgba(0,0,0,.45)"],[.3,"rgba(255,244,214,.55)"],[.55,"rgba(255,255,255,.08)"],[1,"rgba(0,0,0,.65)"]])g.addColorStop(at,col);
+  q.fillStyle=g;q.fillRect(0,0,w,14);return p;
+}
+/* 接頭：背景水管上的銅箍 */
+function zoneCollar(ctx,src,hex,x,y,angle,w=11,h=22){
+  const ring=zoneTinted(hex,11,22,q=>{const [img,ox,oy]=src;if(img)q.drawImage(img,ox,oy,13,25,0,0,11,22);else{q.fillStyle="#8a6a2c";q.fillRect(0,0,11,22)}});
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-w/2-1,-h/2-1,w+2,h+2);ctx.drawImage(ring,-w/2,-h/2,w,h);
+  ctx.fillStyle="rgba(255,240,200,.4)";ctx.fillRect(-w/2+1.5,-h/2+3,w-3,1.5);ctx.restore();
 }
 /* 尖拱路徑：x,y,w,h 是外框，rise 是拱高 */
 function zoneArch(ctx,x,y,w,h,rise){
@@ -348,6 +403,15 @@ function valvePost(scene,tint,name){
   });
 }
 
+/* 機房的閥門立管：跟牆上的水管同一套材質（直的管身、三道銅箍、底座） */
+function zonePost(room,hex,name){
+  return zoneArt(room,"z-cv-engine-post-"+name,38,74,(ctx,bg)=>{
+    const src=zoneMat(room,bg).pipe;
+    ctx.save();ctx.translate(19,68);ctx.rotate(-Math.PI/2);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(0,-8.5,64,17);ctx.drawImage(zoneTube(src,hex,64),0,-7,64,14);ctx.restore();
+    zoneCollar(ctx,src,hex,19,7,Math.PI/2,9,20);zoneCollar(ctx,src,hex,19,39,Math.PI/2,8,19);zoneCollar(ctx,src,hex,19,68,Math.PI/2,10,30);
+  });
+}
+
 Object.assign(ZONE_PARTS,{
   /* 水池：full 滿／false 空。水面慢慢升降；dryAfter＝拿到那把鑰匙後水全部退掉 */
   pool(room,d){
@@ -357,13 +421,15 @@ Object.assign(ZONE_PARTS,{
     back.lineStyle(2,c.pipe,.45).strokeRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
     const FY=d.floatY??ZONE_FLOAT,w=d.x2-d.x1,deep=GROUND_Y+8-FY,hex="#"+c.main.toString(16).padStart(6,"0");
     const water=s.add.tileSprite(d.x1,FY,w,deep,zoneArt(room,"z-cv-water-"+color+(d.floatY?"-"+FY:""),256,deep,(ctx,bg,fade)=>{
-      if(bg)ctx.drawImage(bg,0,664,620,170,0,0,256,deep);else{ctx.fillStyle=hex;ctx.fillRect(0,0,256,deep)}
+      const [img,ox,oy]=zoneMat(room,bg).water;
+      if(img)ctx.drawImage(img,ox,oy,620,170,0,0,256,deep);else{ctx.fillStyle=hex;ctx.fillRect(0,0,256,deep)}
       ctx.globalCompositeOperation="color";ctx.fillStyle=hex;ctx.fillRect(0,0,256,deep);
       ctx.globalCompositeOperation="screen";ctx.fillStyle=fade(0,0,0,deep,[[0,hex],[.5,"rgba(0,0,0,0)"]]);ctx.globalAlpha=.55;ctx.fillRect(0,0,256,deep);
       ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
       ctx.fillStyle=fade(0,0,0,deep,[[0,"rgba(0,0,0,0)"],[1,"rgba(2,6,14,.72)"]]);ctx.fillRect(0,0,256,deep);
       for(let i=0;i<44;i++){const y=3+(i*29%(deep-16)),x=i*67%240,len=6+i*11%18;ctx.fillStyle="rgba(220,240,255,"+(.34-y/deep*.26)+")";ctx.fillRect(x,y,len,1)}
     })).setOrigin(0,0).setTileScale(.5,.5).setAlpha(.86).setDepth(10.5);
+    const under=d.floatY?zoneSubmerged(room):null;
     const t={full:!!d.full,level:d.full?FY:empty,float:FY,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?FY:empty;else playSfx("dash")},
       reset:()=>{if(room.puzzleOpen)t.set(!!d.full)},
@@ -371,7 +437,7 @@ Object.assign(ZONE_PARTS,{
       update:(time,dt)=>{
         if(d.dryAfter&&t.full&&zoneWorld().keys.includes(d.dryAfter))t.set(false);
         const want=t.full?FY:empty,step=dt*.09;t.level+=Phaser.Math.Clamp(want-t.level,-step,step);
-        front.clear();const on=t.level<=GROUND_Y+4;water.setVisible(on);if(!on)return;
+        front.clear();const on=t.level<=GROUND_Y+4;water.setVisible(on);under?.(t);if(!on)return;
         water.y=t.level;const h=Math.max(1,GROUND_Y+8-t.level);if(Math.abs(water.height-h)>.5)water.setSize(w,h);
         water.tilePositionX=time*.012;water.tilePositionY=0;
         /* 水面線：下面一道暗、上面一道亮，再加幾點反光 */
@@ -389,29 +455,15 @@ Object.assign(ZONE_PARTS,{
     const s=room.s,c=ZONE_WATER[d.color],hex="#"+c.pipe.toString(16).padStart(6,"0"),g=s.add.graphics().setDepth(2.52);
     const xs=d.points.map(p=>p[0]),ys=d.points.map(p=>p[1]),ox=Math.min(...xs)-16,oy=Math.min(...ys)-16;
     s.add.image(ox,oy,zoneArt(room,"z-cv-"+room.key+"-"+d.id,Math.max(...xs)-ox+16,Math.max(...ys)-oy+16,(ctx,bg,fade)=>{
-      const tone=()=>{ctx.globalCompositeOperation="color";ctx.globalAlpha=.8;ctx.fillStyle=hex;return()=>{ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1}};
-      /* 把一塊畫在暫存畫布上上色再貼回來，才不會把旁邊一起染了（每塊都畫滿整個方框） */
-      const piece=(w,h,paint)=>{const p=document.createElement("canvas");p.width=w*2;p.height=h*2;const q=p.getContext("2d");q.scale(2,2);paint(q);
-        q.globalCompositeOperation="color";q.globalAlpha=.72;q.fillStyle=hex;q.fillRect(0,0,w,h);
-        q.globalCompositeOperation="source-over";q.globalAlpha=1;return p};
-      /* 圓管的明暗：上暗、偏上一道反光、下緣最暗 */
-      const shade=(q,w,h)=>{const g=q.createLinearGradient(0,0,0,h);for(const [at,col] of [[0,"rgba(0,0,0,.45)"],[.3,"rgba(255,244,214,.55)"],[.55,"rgba(255,255,255,.08)"],[1,"rgba(0,0,0,.65)"]])g.addColorStop(at,col);q.fillStyle=g;q.fillRect(0,0,w,h)};
+      const src=zoneMat(room,bg).pipe;
       for(let i=1;i<d.points.length;i++){
-        const [ax,ay]=d.points[i-1],[bx,by]=d.points[i],len=Math.hypot(bx-ax,by-ay);
-        const w=Math.ceil(len),tube=piece(w,14,q=>{
-          if(bg)for(let x=0;x<w;x+=66)q.drawImage(bg,368,578,110,17,x,0,66,14);else{q.fillStyle="#6b5a3a";q.fillRect(0,0,w,14)}});
-        shade(tube.getContext("2d"),w,14);
+        const [ax,ay]=d.points[i-1],[bx,by]=d.points[i],len=Math.hypot(bx-ax,by-ay),tube=zoneTube(src,hex,Math.ceil(len));
         ctx.save();ctx.translate(ax-ox,ay-oy);ctx.rotate(Math.atan2(by-ay,bx-ax));
-        ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-1,-8.5,len+2,18);ctx.drawImage(tube,0,-7,w,14);
+        ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-1,-8.5,len+2,18);ctx.drawImage(tube,0,-7,Math.ceil(len),14);
         ctx.fillStyle=hex;ctx.globalAlpha=.5;ctx.fillRect(0,-3.5,len,1.5);ctx.globalAlpha=1;
         ctx.restore();
       }
-      /* 接頭：背景水管上的銅箍 */
-      const collar=(x,y,angle)=>{
-        const ring=piece(11,22,q=>{if(bg)q.drawImage(bg,348,574,13,25,0,0,11,22);else{q.fillStyle="#8a6a2c";q.fillRect(0,0,11,22)}});
-        ctx.save();ctx.translate(x-ox,y-oy);ctx.rotate(angle);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-6.5,-12,13,24);ctx.drawImage(ring,-5.5,-11,11,22);
-        ctx.fillStyle="rgba(255,240,200,.4)";ctx.fillRect(-4,-8,8,1.5);ctx.restore();
-      };
+      const collar=(x,y,angle)=>zoneCollar(ctx,src,hex,x-ox,y-oy,angle);
       d.points.forEach(([x,y],i)=>{
         const near=d.points[i?i-1:1],angle=Math.atan2(y-near[1],x-near[0]);
         if(i&&i<d.points.length-1){
@@ -432,7 +484,8 @@ Object.assign(ZONE_PARTS,{
   valve(room,d){
     const s=room.s,B=d.base,c=ZONE_WATER[d.color];
     softShadow(s,d.x,B+4,80,12,.55);
-    s.add.image(d.x,B+2,valvePost(s,"#"+c.pipe.toString(16).padStart(6,"0"),d.color)).setOrigin(.5,1).setScale(.5).setDepth(6.2);
+    const hex="#"+c.pipe.toString(16).padStart(6,"0"),post=room.data.node==="engine"?zonePost(room,hex,d.color):valvePost(s,hex,d.color);
+    s.add.image(d.x,B+2,post).setOrigin(.5,1).setScale(.5).setDepth(6.2);
     const key="z-valve-"+(d.color==="sun"?"gold":"blue"),im=s.add.image(d.x,B-72,key).setDepth(6.4);
     if(s.textures.exists(key))im.setScale(94/im.height);else im.setVisible(false);
     room.plate(d.x,B-140,d.color==="sun"?"金閥門":"藍閥門");
@@ -832,53 +885,72 @@ const zoneEngineRing=room=>{const L=room.thing("lift");room.memo.rung=true;
 Object.assign(ZONE_PARTS,{
   /* 看得見的鐵鍊：points 串起來。lit 條件成立時亮起；taut 旗標立起前中段垂著，立起後拉直；drop 旗標立起就鬆脫掉下 */
   chain(room,d){
-    const s=room.s,g=s.add.graphics().setDepth(5.95);
-    let slack=d.taut&&!room.done(d.taut)?1:0,glow=-1,fallen=false,shown=-1;
-    const draw=on=>{
-      g.clear();
-      for(let i=1;i<d.points.length;i++){
-        const [ax,ay]=d.points[i-1],[bx,by]=d.points[i],len=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(len/11)),sag=ay===by?slack*26:0;
-        for(let k=0;k<=n;k++){const p=k/n,x=ax+(bx-ax)*p,y=ay+(by-ay)*p+Math.sin(p*Math.PI)*sag,tall=k%2?1:0,vert=ax===bx;
-          const w=vert?(tall?5:8):(tall?8:12),h=vert?(tall?8:12):(tall?8:5);
-          g.lineStyle(3.5,0x120a1c,.75).strokeEllipse(x,y,w,h);g.lineStyle(1.8,on?0xffd772:0x8a7648,1).strokeEllipse(x,y,w,h)}
+    const s=room.s,glow=s.add.graphics().setDepth(5.9).setBlendMode(Phaser.BlendModes.ADD);
+    let slack=d.taut&&!room.done(d.taut)?1:0,lit=null,fallen=false,shown=-1;
+    /* 橫的那幾段分成八小節，鬆的時候才垂得下去 */
+    const runs=d.points.slice(1).map((b,i)=>{const a=d.points[i],n=a[1]===b[1]?8:1;return {a,b,n,parts:Array.from({length:n},()=>zoneLinks(s,5.95))}});
+    const lay=()=>{
+      let at=0;
+      for(const {a,b,n,parts} of runs){
+        const p=k=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n+(n>1?Math.sin(k/n*Math.PI)*slack*26:0)];
+        parts.forEach((im,k)=>{at+=zoneLay(im,...p(k),...p(k+1),at)});
+      }
+      glow.clear();if(!lit)return;
+      for(const [width,alpha] of [[20,.035],[12,.06],[6,.09]]){
+        glow.lineStyle(width,0xffb648,alpha);
+        for(const {a,b,n} of runs){glow.beginPath().moveTo(...a);for(let k=1;k<=n;k++)glow.lineTo(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n+(n>1?Math.sin(k/n*Math.PI)*slack*26:0));glow.strokePath()}
       }
     };
+    const all=runs.flatMap(r=>r.parts),tint=on=>all.forEach(im=>im.setTint?im.setTint(on?0xffd39a:0x8d8a96):null);
     const t={solved:(flag,now)=>{
-      if(flag===d.drop){fallen=true;if(now)g.setVisible(false);else{playSfx("hit",{crash:true});s.tweens.add({targets:g,y:70,alpha:0,duration:650,ease:"Quad.In"})}}
-      if(flag===d.taut){if(now)slack=0;else s.tweens.addCounter({from:slack,to:0,duration:500,ease:"Back.Out",onUpdate:tw=>{slack=tw.getValue();shown=-1}})}
-    },update:()=>{
-      if(fallen)return;const on=d.lit?!!d.lit(room):false,state=(on?1:0)+slack*10;
-      if(state!==shown){shown=state;if(on&&glow===0)s.fxSpark(d.points[0][0],d.points[0][1],1,0xffd772);glow=on?1:0;draw(on)}
+      if(flag===d.drop){fallen=true;glow.setVisible(false);if(now)all.forEach(im=>im.setVisible(false));else{playSfx("hit",{crash:true});s.tweens.add({targets:all,y:"+=70",alpha:0,duration:650,ease:"Quad.In"})}}
+      if(flag===d.taut){if(now)slack=0;else s.tweens.addCounter({from:slack,to:0,duration:500,ease:"Back.Out",onUpdate:tw=>{slack=tw.getValue()}})}
+    },update:time=>{
+      if(fallen)return;const on=d.lit?!!d.lit(room):false;
+      if(on!==lit||slack!==shown){if(on&&lit===false)s.fxSpark(d.points[0][0],d.points[0][1],1,0xffd772);lit=on;shown=slack;tint(on);lay()}
+      glow.setAlpha(.8+Math.sin(time/260)*.2);
     }};
-    draw(false);return t;
+    return t;
   },
   /* 升降台兩側的銅卡爪：扣住旗標立起時合攏 */
   claws(room,d){
-    const s=room.s,jaw=side=>{const g=s.add.graphics({x:side<0?d.x1-4:d.x2+4,y:d.y}).setDepth(6.45);
-      g.fillStyle(0x120a1c,1).fillCircle(0,0,13).fillStyle(0xc9a227,1).fillCircle(0,0,10).fillStyle(0x6a4416,1).fillCircle(0,0,4);
-      g.lineStyle(11,0x120a1c,1).beginPath().moveTo(0,0).lineTo(side*-4,-26).lineTo(side*-22,-24).strokePath();
-      g.lineStyle(7,0xc9a227,1).beginPath().moveTo(0,0).lineTo(side*-4,-26).lineTo(side*-22,-24).strokePath();
-      return g.setAngle(side*46)};
-    const jaws=[jaw(-1),jaw(1)],t={shut:false,solved:(flag,now)=>{
+    const s=room.s,key=stoneArt(s,"z-cv-claw",44,56,({ctx})=>{
+      const path=()=>{ctx.beginPath();ctx.moveTo(14,42);ctx.quadraticCurveTo(10,26,18,16);ctx.quadraticCurveTo(26,9,39,16)};
+      const brass=document.createElement("canvas");brass.width=44;brass.height=56;const q=brass.getContext("2d");
+      if(s.textures.exists("z-bridge-gear"))q.drawImage(s.textures.get("z-bridge-gear").getSourceImage(),4,0,44,28,0,0,44,56);else{q.fillStyle="#8a6420";q.fillRect(0,0,44,56)}
+      ctx.lineCap="round";path();ctx.lineWidth=13;ctx.strokeStyle="#140b04";ctx.stroke();
+      path();ctx.lineWidth=10;ctx.strokeStyle=ctx.createPattern(brass,"no-repeat");ctx.stroke();
+      ctx.save();ctx.translate(-1.5,-2);path();ctx.lineWidth=2;ctx.strokeStyle="rgba(255,226,160,.55)";ctx.stroke();ctx.restore();
+      ctx.save();ctx.translate(2,2.5);path();ctx.lineWidth=2.5;ctx.strokeStyle="rgba(0,0,0,.45)";ctx.stroke();ctx.restore();
+      const hinge=ctx.createRadialGradient(11,39,1,14,42,13);hinge.addColorStop(0,"#f2d58c");hinge.addColorStop(.45,"#9c7028");hinge.addColorStop(1,"#2a1906");
+      ctx.fillStyle=hinge;ctx.beginPath();ctx.arc(14,42,12,0,7);ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle="#140b04";ctx.stroke();
+      ctx.fillStyle="#2a1906";ctx.beginPath();ctx.arc(14,42,3.5,0,7);ctx.fill();
+    });
+    const jaw=side=>stoneImage(s,key,0,0).setPosition(side<0?d.x1-4:d.x2+4,d.y).setFlipX(side>0).setOrigin(side<0?14/44:30/44,42/56).setDepth(6.45).setAngle(side*46).setTint(0xb4a8b8);
+    const jaws=[jaw(-1),jaw(1)],halos=[d.x1+6,d.x2-6].map(x=>s.add.image(x,d.y-18,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb648).setScale(1.5).setAlpha(.4).setDepth(6.4).setVisible(false));
+    const shine=()=>{jaws.forEach(j=>j.setTint(0xffffff));halos.forEach(h=>h.setVisible(true))};
+    const t={shut:false,solved:(flag,now)=>{
       if(flag!==d.flag||t.shut)return;t.shut=true;
-      if(now){jaws.forEach(j=>j.setAngle(0));return}
-      room.later(900,()=>{s.tweens.add({targets:jaws,angle:0,duration:180,ease:"Back.Out"});playSfx("hit",{crash:true});playCue("gear-equip",.7);s.fxShake(220,.006);s.fxSpark(d.x1,d.y-20,1.4,0xffe27a);s.fxSpark(d.x2,d.y-20,1.4,0xffe27a)});
+      if(now){jaws.forEach(j=>j.setAngle(0));shine();return}
+      room.later(900,()=>{s.tweens.add({targets:jaws,angle:0,duration:180,ease:"Back.Out"});shine();playSfx("hit",{crash:true});playCue("gear-equip",.7);s.fxShake(220,.006);s.fxSpark(d.x1,d.y-20,1.4,0xffe27a);s.fxSpark(d.x2,d.y-20,1.4,0xffe27a)});
     }};
     return t;
   },
   /* 牆上的大齒輪：平常不動，整座機房推開時一起轉 */
   gears(room,d){
-    const s=room.s,list=d.at.map(([x,y,r],i)=>{const g=s.add.graphics({x,y}).setDepth(2.3).setAlpha(.6),teeth=Math.round(r/5);
-      g.fillStyle(0x6a5226,1);for(let k=0;k<teeth;k++){const a=k*Math.PI*2/teeth;g.fillCircle(Math.cos(a)*r,Math.sin(a)*r,6)}
-      g.lineStyle(9,0x6a5226,1).strokeCircle(0,0,r-5);g.lineStyle(2,0xf2dca0,.55).strokeCircle(0,0,r-9);
-      g.lineStyle(6,0x6a5226,1);for(let k=0;k<4;k++){const a=k*Math.PI/4;g.lineBetween(-Math.cos(a)*(r-8),-Math.sin(a)*(r-8),Math.cos(a)*(r-8),Math.sin(a)*(r-8))}
-      g.fillStyle(0x0d1230,1).fillCircle(0,0,9).lineStyle(2,0xc9a227,1).strokeCircle(0,0,9);
-      return {g,dir:i%2?-1:1,x,y}});
+    const s=room.s,key="z-engine-gear",has=s.textures.exists(key),tex=has&&s.textures.get(key);
+    if(has&&!tex.has("g0"))for(let i=0;i<10;i++)tex.add("g"+i,0,i*192,0,192,192);
+    const list=d.at.map(([x,y,r],i)=>({dir:i%2?-1:1,x,turn:i*3,
+      im:has?s.add.image(x,y,key,"g0").setScale(r/84).setDepth(2.3).setTint(0x8c8498):s.add.circle(x,y,r,0x3a2c18,.6).setDepth(2.3)}));
+    /* 轉六十度花紋就重複了：依角度換格子，明暗永遠留在同一邊 */
+    const show=o=>{if(has)o.im.setFrame("g"+Math.floor((((o.turn*o.dir)%60+60)%60)/6))};
+    list.forEach(show);
     return {solved:(flag,now)=>{
       if(flag!==d.flag)return;
-      if(now){list.forEach(o=>o.g.setAlpha(.9));return}
+      const lit=o=>{if(has)o.im.setTint(0xfff0dc)};
+      if(now){list.forEach(lit);return}
       for(let i=0;i<5;i++)room.later(i*380,()=>{playCue("gear-equip",.6+i*.08);s.fxShake(260,.004)});
-      list.forEach((o,i)=>{s.tweens.add({targets:o.g,alpha:1,angle:o.dir*360,duration:2200,ease:"Quad.InOut"});room.later(500+i*350,()=>s.fxPillar(o.x,1))});
+      list.forEach((o,i)=>{lit(o);s.tweens.addCounter({from:o.turn,to:o.turn+240,duration:2600,ease:"Quad.InOut",onUpdate:tw=>{o.turn=tw.getValue();show(o)}});room.later(500+i*350,()=>s.fxPillar(o.x,1))});
     }};
   }
 });
