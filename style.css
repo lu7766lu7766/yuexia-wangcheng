@@ -3079,7 +3079,8 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 #proofLamps i{width:26px;height:26px;border-radius:50%;border:2px solid #59638f;background:#14163a}
 #proofLamps .is-lit{border-color:#d9b14a}
 #proofLamps .is-lit i{border-color:#fff0b8;background:radial-gradient(circle,#fff6cc,#ffb24a 60%,#a85a10);box-shadow:0 0 12px #ffb24a}
-#proofLamps b{font-size:15px}#proofLamps small{font-size:14px;color:#c9d2f5}
+#proofLamps b{font-size:15px}#proofLamps small{font-size:14px;color:#c9d2f5}#proofLamps em{font-style:normal;font-size:14px;color:#fff5de;white-space:nowrap}
+#proofLamps li{align-content:start}
 #proofLamps .is-lit small{color:#ffe08a}
 .proof-card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;text-align:left;font-size:16px;line-height:1.45}
 .proof-card dt{color:#f3d27a}.proof-card dd{margin:0}

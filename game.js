@@ -181,6 +181,7 @@ function validWorld(w){
 }
 function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[],jobPass:false,loot:freshLoot(),hero:validHero(),quest:validQuest(),study:validStudy(),hallChest:false,told:[]}}
 /* v82 學習紀錄（只存在這台裝置，給「冒險證明」看）：每關每頁第一次作答對不對、答錯幾次、敗北幾次；重打不覆蓋第一次。
+   tries／hints＝按下確認的次數、看到提示的次數（累計）；只有從第一次作答就記起的才有這兩欄，舊紀錄沒有＝未知，不可當 0。
    review＝在那一關問的複習題答對沒有。課堂 EXP、戰鬥等級都不看這份。 */
 const STUDY_PAGES={"pro-01":1,"pro-02":2,"pro-03":2,"pro-04":1,"pro-05":1};
 function validStudy(v){
@@ -188,6 +189,7 @@ function validStudy(v){
  for(const [id,pages] of Object.entries(STUDY_PAGES)){
   const e=isRecord(v[id])?v[id]:{},first=Array.isArray(e.first)?e.first:[];
   out[id]={first:Array.from({length:pages},(_,i)=>typeof first[i]==="boolean"?first[i]:null),miss:n(e.miss),lose:n(e.lose)};
+  if(n(e.tries)){out[id].tries=n(e.tries);out[id].hints=n(e.hints)}
   if(typeof old[id]==="boolean")out.review[id]=old[id]}
  return out}
 /* v73 探索關卡進度：每關一份 {talk,found,pass,lose}；自動把 v72 平面格式轉進 pro-01，濾掉未知關卡與線索 */

@@ -408,7 +408,7 @@ test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆�
   await page.locator('#proofClose').click(); await page.evaluate(() => closeTools());
   await enter(page, 'pro-02'); await statue(page);
   await answer(page, false); await primary(page); await answer(page, true); await answer(page, true);
-  assert.deepEqual((await study())[0], { first: [false, true], miss: 1, lose: 0 });
+  assert.deepEqual((await study())[0], { first: [false, true], miss: 1, lose: 0, tries: 3, hints: 0 });
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.lost(); });
   assert.equal((await study())[0].lose, 1);
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
@@ -416,7 +416,7 @@ test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆�
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
   await enter(page, 'pro-02'); await page.evaluate(() => { battleScene.quest.q.pass = false; }); await statue(page);
   await answer(page, true); await answer(page, false); await primary(page);
-  assert.deepEqual((await study())[0], { first: [false, true], miss: 2, lose: 1 }, '重打不覆蓋第一次');
+  assert.deepEqual((await study())[0], { first: [false, true], miss: 2, lose: 1, tries: 5, hints: 0 }, '重打不覆蓋第一次，次數照累計');
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
   await page.evaluate(() => { openTools('map'); }); await page.locator('#proofOpen').click();
   await page.locator('#proofSeat').fill('1a7');

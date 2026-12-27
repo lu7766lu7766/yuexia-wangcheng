@@ -1031,6 +1031,10 @@ class QuestRoom{
   }
   judge(res,qdef){
     const s=this.s,r=this.data,log=S.study[r.id];
+    const hint=!res.ok&&this.fails+1>=(qdef?.hintAt??2);
+    /* 次數只從「這一關從沒答過」開始記：舊存檔以前答過幾次查不到，就一直留白（冒險證明顯示未知） */
+    const fresh=log.first.every(v=>v===null)&&!log.miss&&!log.lose&&!this.q.pass&&!this.q.answered&&!this.q.lose&&!S.lit.includes(r.id);
+    if(log.tries||fresh){log.tries=Math.min(99,(log.tries||0)+1);log.hints=Math.min(99,(log.hints||0)+Number(hint))}
     /* 舊存檔已點亮但沒記首答時，以第一次實際作答補上。 */
     log.first[this.page]??=res.ok;
     if(!res.ok)log.miss=Math.min(99,log.miss+1);
@@ -1049,7 +1053,6 @@ class QuestRoom{
     }
     this.fails++;this.fires=[0,0];playCue("quiz-wrong");
     for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
-    const hint=this.fails>=(qdef?.hintAt??2);
     QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
       [["再試一次",()=>this.ask()],[r.talk.retry||"先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
   }

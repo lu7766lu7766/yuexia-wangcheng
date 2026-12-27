@@ -403,3 +403,37 @@ test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀�
   await p.click('#btnContinue'); await inRoom(p, 'water2');
   assert.deepEqual(await run(p, () => [zoneWorld().keys, zoneWorld().solved.includes('bridge')]), [['moon'], true]);
 });
+
+test('v83 守衛作答與提示次數：連錯三次第四次對＝首次錯、作答 4、提示 2；重整、紀錄格、切班、冒險證明都在；舊紀錄顯示未知', { timeout: 250000 }, async t => {
+  const page = await open(t); await toSquare(page);
+  await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
+  const hints = [];
+  for (let i = 0; i < 3; i++) {
+    await T(page, 'answer', false);
+    hints.push(await run(page, () => !!document.querySelector('#questUi .q-hint'))); await T(page, 'primary');
+  }
+  assert.deepEqual(hints, [false, true, true]);
+  await T(page, 'answer', true);
+  const WANT = { first: [false], miss: 3, lose: 0, tries: 4, hints: 2 };
+  const study = p => run(p, () => S.study['pro-01']);
+  assert.deepEqual(await study(page), WANT);
+  const proof = p => run(p, () => { openProof(); const text = document.querySelector('#proofLamps li').textContent; closeProof(); return text; });
+  assert.match(await proof(page), /^城門未點亮作答 4・提示 2$/);
+  await run(page, () => { save(true); saveToSlot(0); T.wake(); }); await page.waitForTimeout(500);
+  await run(page, () => sessionStorage.removeItem('wangcheng-autoreload-at'));
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await page.evaluate(HARNESS); await inRoom(page, 'square');
+  assert.deepEqual(await study(page), WANT, '重新整理後還在');
+  const other = await run(page, () => { applyClass('203'); const there = JSON.stringify(S.study['pro-01']); applyClass('112'); return [there, S.study['pro-01'].tries]; });
+  assert.deepEqual(other, [JSON.stringify({ first: [null], miss: 0, lose: 0 }), 4], '切班各記各的');
+  assert.deepEqual(await run(page, () => { const s = readSlots()[0].data; return s.classes[s.cls].study['pro-01']; }), WANT, '紀錄格');
+  await run(page, () => { S.study['pro-01'] = validStudy()['pro-01']; loadFromSlot(0); }); await hallReady(page);
+  assert.deepEqual(await study(page), WANT, '讀回紀錄格');
+  /* 舊紀錄：以前答過但沒記次數。不可顯示 0，之後再答也不從半路開始數 */
+  await run(page, () => { S.study['pro-01'] = { first: [false], miss: 2, lose: 0 }; });
+  assert.match(await proof(page), /次數未知$/);
+  await run(page, () => { S.quest['pro-01'].pass = false; }); await toSquare(page);
+  await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough'); await T(page, 'answer', true);
+  assert.deepEqual(await study(page), { first: [false], miss: 2, lose: 0 });
+  await run(page, () => { S.lit = ['pro-01']; S.study['pro-01'] = validStudy()['pro-01']; });
+  assert.match(await proof(page), /已點亮次數未知$/, '舊檔已點亮、沒有紀錄');
+});
