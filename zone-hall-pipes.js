@@ -223,7 +223,8 @@ function hallPipeView(room,state,cfg){
   let replyBox=null;
   if(boxSink){
     const [x,y]=at(boxSink),side=scr(boxSink.port);
-    const [bx,by]=side==="e"?[x-34,y+6]:side==="w"?[x+34,y+6]:side==="s"?[x,y-24]:[x,y+40];
+    /* 管口很低時匣子往上收，不壓到地上的歸位鈴和主角 */
+    const [bx,by]=side==="e"?[x-34,Math.min(y+6,300)]:side==="w"?[x+34,Math.min(y+6,300)]:side==="s"?[x,y-24]:[x,y+40];
     replyBox=img("h-reply-box",bx,by,5);
     room.plate(bx,by+66,"回信匣");
   }
