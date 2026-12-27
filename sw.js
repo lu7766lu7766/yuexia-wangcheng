@@ -20,6 +20,7 @@ const PRECACHE = [
   "gates.js?v=87",
   "quest-rooms.js?v=87",
   "quest-foes.js?v=87",
+  "quest-giant.js?v=87",
   "game.js?v=87",
   "boss.js?v=87",
   "quest.js?v=87",
@@ -37,6 +38,9 @@ const PRECACHE = [
   "zone-hall.js?v=87",
   "puzzle-rails.js?v=87",
   "zone-map.js?v=87",
+  "puzzle-giant.js?v=87",
+  "zone-giant-view.js?v=87",
+  "zone-giant.js?v=87",
   "zone-ch1.js?v=87",
   "castle-map.js?v=87",
   "jobs.js?v=87",
@@ -763,7 +767,55 @@ const OFFLINE_ASSETS = [
   "assets/hd86/switch-left.webp",
   "assets/hd86/switch-right.webp",
   "assets/hd86/turntable-arrow.webp",
-  "assets/hd86/turntable.webp"
+  "assets/hd86/turntable.webp",
+  /* v90 第 1 章石巨人之廳 */
+  "assets/hd90/giant/bg-giant-dark.webp",
+  "assets/hd90/giant/bg-giant-hall.webp",
+  "assets/hd90/giant/bg-giant-works.webp",
+  "assets/hd90/giant/bird-fly-1.webp",
+  "assets/hd90/giant/bird-fly-2.webp",
+  "assets/hd90/giant/bird-rope.webp",
+  "assets/hd90/giant/bird.webp",
+  "assets/hd90/giant/bolt-hook.webp",
+  "assets/hd90/giant/bolt.webp",
+  "assets/hd90/giant/foreman.webp",
+  "assets/hd90/giant/gauge-needle.webp",
+  "assets/hd90/giant/gauge.webp",
+  "assets/hd90/giant/giant-awake.webp",
+  "assets/hd90/giant/giant-base.webp",
+  "assets/hd90/giant/giant-carry.webp",
+  "assets/hd90/giant/giant-stand.webp",
+  "assets/hd90/giant/giant-wobble.webp",
+  "assets/hd90/giant/glyph-blank.webp",
+  "assets/hd90/giant/glyph-core.webp",
+  "assets/hd90/giant/glyph-crown.webp",
+  "assets/hd90/giant/glyph-foot.webp",
+  "assets/hd90/giant/glyph-seat.webp",
+  "assets/hd90/giant/ledge-dark.webp",
+  "assets/hd90/giant/ledge-lit.webp",
+  "assets/hd90/giant/part-bag.webp",
+  "assets/hd90/giant/part-body.webp",
+  "assets/hd90/giant/part-foot.webp",
+  "assets/hd90/giant/part-head.webp",
+  "assets/hd90/giant/perch.webp",
+  "assets/hd90/giant/power-1.webp",
+  "assets/hd90/giant/power-2.webp",
+  "assets/hd90/giant/power-3.webp",
+  "assets/hd90/giant/power-4.webp",
+  "assets/hd90/giant/power-5.webp",
+  "assets/hd90/giant/power-moon.webp",
+  "assets/hd90/giant/power-sun-chip.webp",
+  "assets/hd90/giant/power-sun.webp",
+  "assets/hd90/giant/slot-round-gold.webp",
+  "assets/hd90/giant/slot-round.webp",
+  "assets/hd90/giant/slot-square-gold.webp",
+  "assets/hd90/giant/slot-square.webp",
+  "assets/hd90/giant/wake-lever.webp",
+  "assets/sfx90/giant-sit-1.wav",
+  "assets/sfx90/giant-stand-1.wav",
+  "assets/sfx90/flap-1.wav",
+  "assets/sfx90/bird-chirp-1.wav",
+  "assets/sfx90/gauge-steam-1.wav",
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -858,7 +910,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
