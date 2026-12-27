@@ -70,11 +70,20 @@ function sortBeltView(room,state,cfg){
     gone:e.requires==="spare"&&!st.settings.spare});
   const rollers=Object.values(nodes).filter(n=>["bend","fork","mouth","notch","drive"].includes(n.kind))
     .map(n=>img("roller",n.x,n.y,3.8,n.kind==="fork"?.95:.75));
-  /* 擋板：橫在不通的路口上，信只走沒擋住的那一條。紅底銅條，一眼看得出這邊過不去 */
+  /* 擋板：一根橫桿打橫卡在不通的那一條帶子上，兩端有銅樁、中間一顆紅燈；帶面同時變暗 */
+  const flapLit=()=>{
+    const id="z-cv-sort-flap-lit";if(s.textures.exists(id))return id;
+    if(!s.textures.exists("s-flap"))return key("flap");
+    const src=s.textures.get("s-flap").getSourceImage(),tex=s.textures.createCanvas(id,src.width,src.height),g=tex.getContext();
+    g.drawImage(src,0,0);g.globalCompositeOperation="lighter";g.globalAlpha=.8;g.drawImage(src,0,0);tex.refresh();return id;
+  };
   const bar=(x,y,angle,depth)=>{
-    const g=s.add.graphics().fillStyle(0x12060a,.9).fillRoundedRect(-9,-19,18,38,6).fillStyle(0xc8323c,1).fillRoundedRect(-6,-16,12,32,4);
-    const brass=img("flap",0,0,0,.66).setRotation(Math.PI/2).setAlpha(.9);brass.setDisplaySize(32,11);
-    return s.add.container(x,y,[g,brass]).setRotation(angle).setDepth(depth);
+    const back=s.add.graphics().fillStyle(0x07050c,.7).fillRoundedRect(-12,-30,24,60,7).lineStyle(2,0xd8434c,1).strokeRoundedRect(-11,-29,22,58,7);
+    const rod=s.add.image(0,0,flapLit()).setDisplaySize(52,18).setRotation(Math.PI/2);
+    const top=s.add.graphics();
+    for(const end of [-27,27])top.fillStyle(0x3a2a14,1).fillCircle(0,end,6).fillStyle(0xe8c06a,1).fillCircle(0,end,4);
+    top.fillStyle(0x3a0d12,1).fillCircle(0,0,6.5).fillStyle(0xff4a55,1).fillCircle(0,0,4.8).fillStyle(0xffd9d2,1).fillCircle(-1.6,-1.6,1.4);
+    return s.add.container(x,y,[back,rod,top]).setRotation(angle).setDepth(depth);
   };
   const flaps={};
   const exitAngle=(n,index)=>{const t=nodes[n.exits[index]];return Math.atan2(t.y-n.y,t.x-n.x)};
@@ -83,7 +92,7 @@ function sortBeltView(room,state,cfg){
       /* 放在兩條帶子已經分開的地方，才不會連通的那一條一起擋住 */
       const a=exitAngle(n,i),t=nodes[n.exits[i]],
         apart=Math.min(...n.exits.map((_,j)=>j===i?Math.PI:Math.abs(Phaser.Math.Angle.Wrap(exitAngle(n,j)-a)))),
-        r=Phaser.Math.Clamp(32/Math.sin(Math.min(apart,Math.PI/2)),36,Math.hypot(t.x-n.x,t.y-n.y)*.62);
+        r=Phaser.Math.Clamp(40/Math.sin(Math.min(apart,Math.PI/2)),38,Math.hypot(t.x-n.x,t.y-n.y)*.66);
       return bar(n.x+Math.cos(a)*r,n.y+Math.sin(a)*r,a,3.9);
     })};
   }
@@ -136,7 +145,7 @@ function sortBeltView(room,state,cfg){
     s.add.graphics().setDepth(3.4).fillStyle(0x000000,.4).fillEllipse(stair,B+1,66,11).fillStyle(0x4a3524,1).fillRect(stair-28,B-32,56,32)
       .lineStyle(2,0xc09a4a,1).strokeRect(stair-27,B-31,54,30).lineBetween(stair-27,B-31,stair+27,B-1);
     img("part",stair,B-40,3.45,.8);
-    room.plate(stair,GROUND_Y+6,"零件箱");
+    room.plate(stair,GROUND_Y-70,"零件箱");
   }
 
   /* ---------- 牆上的信格：出信順序 ---------- */
@@ -199,8 +208,34 @@ function sortBeltView(room,state,cfg){
   }
   /* 拉桿頭上的小牌子：現在指哪邊、拿的是哪一片 */
   const badge=(x,y,w,h)=>s.add.graphics().setDepth(6.42).fillStyle(0x15121f,.92).fillRoundedRect(x-w/2,y-h/2,w,h,10).lineStyle(2,0xb08d4a,1).strokeRoundedRect(x-w/2,y-h/2,w,h,10);
-  /* 拉桿和它管的東西之間一條淡淡的虛線 */
-  const tether=(x,y1,y2)=>{const g=s.add.graphics().setDepth(3.05);g.fillStyle(0x9a8ab0,.5);for(let y=y1;y<y2;y+=13)g.fillCircle(x,y,1.6)};
+  /* 拉桿和它管的東西之間一條虛線：平常淡，走近那支拉桿時虛線和機關一起亮 */
+  const link=(L,id,base)=>{
+    const node=nodes[data.controls[id].node];
+    const target=id==="fit"?nodes.yellow:node,radius=target.kind==="station"||target.kind==="outlet"?52:target.kind==="feed"?40:27;
+    const line=s.add.graphics().setDepth(3.05),ring=s.add.graphics().setDepth(5.8).setVisible(false),light=glowAt(target.x,target.y,0xffd36a,2.6,5.7);
+    ring.lineStyle(5,0x2a1806,.8).strokeCircle(target.x,target.y,radius).lineStyle(2.5,0xffe27a,1).strokeCircle(target.x,target.y,radius);
+    L.focus=on=>{
+      line.clear().fillStyle(on?0xffe27a:0x9a8ab0,on?1:.5);
+      if(base===GROUND_Y)for(let y=node.y+(node.kind==="station"?92:30);y<base-122;y+=on?11:13)line.fillCircle(node.x,y,on?3:1.6);
+      ring.setVisible(on);light.setVisible(on).setAlpha(.5);L.near=on;
+    };
+    L.focus(false);
+  };
+  /* 拉桿叫什麼：看名字就知道管哪一個。擋板有好幾支時，牌子和路口上寫同一個數字 */
+  const forks=Object.values(data.controls).filter(c=>c.type==="fork"&&c.node!=="returnFork").sort((a,b)=>a.x-b.x).map(c=>c.node);
+  const forkNo=node=>forks.length>1?"一二三四"[forks.indexOf(node)]||"":"";
+  for(const id of forks){
+    const no=forkNo(id);if(!no)continue;const n=nodes[id];
+    s.add.graphics().setDepth(5.9).fillStyle(0x15121f,.95).fillCircle(n.x,n.y-31,12).lineStyle(2,0xb08d4a,1).strokeCircle(n.x,n.y-31,12);
+    s.add.text(n.x,n.y-31,no,{fontFamily:FLOAT_FONT,fontSize:"15px",fontStyle:"bold",color:"#ffe9a8"}).setOrigin(.5).setDepth(5.95);
+  }
+  const leverName=id=>{
+    if(id.startsWith("release:")){const n=nodes[releaseNode(id)];return "放行 "+(n.name||"出信口")}
+    if(id==="reverse")return "切方向";
+    if(id==="fit")return "附件";
+    if(id==="flip:returnFork")return "回程擋板";
+    const no=forkNo(data.controls[id].node);return no?"擋板 "+no:"擋板";
+  };
   const tilt=(L,flip)=>{L.post.setFlipX(flip)};
 
   function draw(st){
@@ -209,7 +244,7 @@ function sortBeltView(room,state,cfg){
       const r=way(l.edge,st);l.flow=r.flow;l.live=r.live&&!r.gone;
       l.strip.setVisible(!r.gone).setTexture(key(l.edge.requires==="drive"&&!st.settings.drive?"belt-dead":"belt"));
       if(l.live){l.strip.setAlpha(1);if(l.edge.shared)l.strip.setTint(0x9fd8ff);else l.strip.clearTint()}
-      else l.strip.setAlpha(1).setTint(0x767c96);
+      else l.strip.setAlpha(1).setTint(0x50546c); /* 擋住、沒接通的帶子：暗的 */
       for(const a of l.arrows){a.im.setVisible(l.live).setRotation(l.angle+(l.flow<0?Math.PI:0));if(l.edge.shared)a.im.setTint(0xaee4ff)}
     }
     for(const [id,f] of Object.entries(flaps)){
@@ -337,10 +372,9 @@ function sortBeltView(room,state,cfg){
         return {glowAt:[x,base-44],why:WHY.sendParts};
       }
       const L=lever(id,x,base);
-      if(node&&base===GROUND_Y)tether(x,node.y+(node.kind==="station"?92:30),base-122);
-      if(id.startsWith("release:"))room.plate(x,GROUND_Y+6,"放行");
-      else{
-        room.plate(x,GROUND_Y+6,id==="reverse"?"切方向":id==="fit"?"附件":"擋板");
+      if(node)link(L,id,base);
+      room.plate(x,GROUND_Y+6,leverName(id));
+      if(!id.startsWith("release:")){
         if(id==="fit"){
           badge(x,L.floor-104,100,32);
           L.chips=data.pieces.map((p,i)=>img("patch-"+SORT_PIECE[p],x+(i-1)*30,L.floor-104,6.5,.5));
@@ -407,7 +441,11 @@ function sortBeltView(room,state,cfg){
       if(motor&&!calm())motor.wheel.angle+=dt*.12*(host.state.settings.reverse?-1:1);
       const beat=calm()?1:.82+Math.sin(time/180)*.18;
       for(const v of Object.values(stations))if(v.glow.visible)v.glow.setAlpha(beat*.85);
-      for(const L of Object.values(levers))if(L.glow.visible)L.glow.setAlpha(beat*.6);
+      for(const L of Object.values(levers)){
+        if(L.glow.visible)L.glow.setAlpha(beat*.6);
+        const h=s.hero,near=Math.abs(h.x-L.x)<=56&&Math.abs(h.body.bottom-(L.floor-4))<60;
+        if(L.focus&&near!==L.near)L.focus(near);
+      }
       /* 樓上樓下：人站在哪一層，盤面就在哪一層 */
       if(data.parts&&!host.running){
         const b=s.hero.body;
