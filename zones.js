@@ -311,7 +311,8 @@ const ZONE_PARTS={
         const cam=s.cameras.main;cam.stopFollow();cam.pan(d.x,270,450,"Sine.easeInOut");
         locks.forEach((l,i)=>room.later(500+i*420,()=>{playCue("shield-break",1+i*.12);s.fxRing(l.x,l.y-38,0xffe694,1.3);s.tweens.add({targets:l,alpha:0,y:l.y+60,angle:14,delay:260,duration:420})}));
         room.later(2100,()=>{playCue("stage-clear");s.fxShake(420,.006);s.fxPillar(d.x,2);room.solve("gate");show()});
-        room.later(2900,()=>{cam.pan(s.hero.x,270,350,"Sine.easeInOut",true);room.later(360,()=>{cam.startFollow(s.hero,false,.08,.08);room.phase="explore";room.tip()})});
+        room.later(2900,()=>{cam.pan(s.hero.x,270,350,"Sine.easeInOut",true);room.later(360,()=>{cam.startFollow(s.hero,false,.08,.08);room.phase="explore";room.tip();
+          resetBattleInput();resetSceneKeys()})}); /* 演出中一直按著的方向鍵、按上作廢：放開再按才算，免得一解鎖就走進旁邊的門 */
       },
       solved:flag=>{if(flag==="gate")show()}};
   },
@@ -468,8 +469,11 @@ class ZoneRoom{
   makeRoom(b){
     const high=b.bottom<240;
     if(high!==this.heroHigh){this.heroHigh=high;document.body.classList.toggle("hero-high",high);this.saidTip=null}
-    const near=high&&!isDesktop()&&Math.abs(this.s.hero.x-this.s.cameras.main.scrollX-585)<this.goalT.width/2+50;
-    this.goalT.setAlpha(near?0:1);
+    /* 看的是頭和頭上符號跟那行字有沒有真的疊在一起（腳不必很高：站在門台上符號就頂到了） */
+    const s=this.s,cam=s.cameras.main,g=this.goalT,m=s.heroMark,
+      top=Math.min(b.top-10,m?.kind?m.im.y-m.im.displayHeight:Infinity)-cam.scrollY;
+    const near=!isDesktop()&&Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
+    g.setAlpha(near?0:1);
   }
   nodeOf(key){return ZONES.rooms[key]?.node??key}
   get mapTitle(){

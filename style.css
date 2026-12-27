@@ -3236,3 +3236,6 @@ body.in-zone #scr-game .room-banner{top:30%}
  body.in-zone #scr-game .room-banner{top:calc(112px + env(safe-area-inset-top))}
  body.in-zone.hero-high #scr-game .tip-row{top:auto;bottom:calc(6px + env(safe-area-inset-bottom))}
 }
+/* v83 出題面板的鍵盤說明：只有用鍵盤時才出現 */
+.q-keys{display:none;margin:2px 0 0;text-align:center;font-size:14px;color:#c9d2f5}
+body[data-input="keyboard"] .q-keys{display:block}

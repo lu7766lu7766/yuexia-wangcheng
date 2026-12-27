@@ -389,7 +389,7 @@ test('鐘樓錯誤順序不會過：直接上右邊升降台、升降台沒升�
   await go(page, 'belfry3');
   await run(page, () => { T.put(545, 295); T.step(10); T.press('bellB', 200); });
   assert.deepEqual(await run(page, () => [T.o('lift').locked, T.o('span').on]), [null, false]);
-  assert.match(await run(page, () => $('tutorialMsg').textContent), /沒有接上/);
+  assert.match(await run(page, () => $('tutorialMsg').textContent), /月鐘還沒接上/);
   /* 正確敲一次，在橋上發呆到收回 */
   await run(page, () => { T.press('bellA', 6); T.walk(362); T.until(() => T.o('lift').ledge.top === 295); T.walk(500); T.press('bellB', 6); T.until(() => T.o('span').ledge.x2 === 778, 300); T.walk(700); T.step(800); });
   assert.deepEqual(await run(page, () => [zoneWorld().solved, T.o('span').on, Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]), [[], false, 560, 295]);
@@ -705,4 +705,56 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('v83 手機 ' + w + '×' + h
     const at = text => T.q().plates.find(p => p.t.text === text).t.getBounds(), home = at('回前庭'), lamp = at('守門人提燈');
     return { home: home.y, overlap: Math.min(home.right, lamp.right) - Math.max(home.x, lamp.x), body: document.body.classList.contains('hero-high') }; });
   assert.ok(gap.home > 295 && gap.overlap <= 0 && !gap.body, JSON.stringify(gap));
+});
+
+test('v83 卡住時看得懂：浮箱推到底說繞哪邊、望塔兩個落點、鐘梯站到頂、雙台齊平喊往右、月鐘沒接上會講', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  const tip = () => run(page, () => $('tutorialMsg').textContent), floats = () => run(page, () => battleScene.children.list.filter(o => o.type === 'Text' && o.visible).map(o => o.text));
+  await go(page, 'water2');
+  /* 站右邊敲到最左格，再敲一次：要繞到左邊往右推；另一頭反過來 */
+  const push = side => run(page, side => { const c = T.o('crate'); T.put(c.x + side); T.step(3); T.q().use(c); T.step(40); return document.getElementById('tutorialMsg').textContent; }, side);
+  await push(40); assert.match(await push(40), /最左邊.*繞到箱子左邊，往右推/);
+  for (let i = 0; i < 2; i++) await push(-40);
+  assert.match(await push(-40), /最右邊.*繞到箱子右邊，往左推/);
+  await go(page, 'tower3');
+  assert.deepEqual(await run(page, () => T.q().things.filter(o => o.type === 'spot').map(o => [o.def.x, o.def.y])), [[342, 269], [830, 394]]);
+  assert.deepEqual(await run(page, () => T.q().thing('m1').def.states.map(s => [s.to.x, s.to.y])), [[342, 269], [830, 394]], '落點就是鏡子照得到的那兩處');
+  await go(page, 'belfry1');
+  await run(page, () => { T.press('bell', 6); const L = T.o('lift'); T.put((L.ledge.x1 + L.ledge.x2) / 2, L.ledge.top); T.step(130); });
+  assert.match(await tip(), /站到頂再離開/);
+  await go(page, 'belfry2');
+  await run(page, () => { T.press('bell', 6); const A = T.o('liftA'), B = T.o('liftB'); T.put(384, A.ledge.top); T.until(() => A.ledge.top < 400 && Math.abs(A.ledge.top - B.ledge.top) < 4); T.step(2); });
+  assert.match(await tip(), /現在往右走/); assert.ok((await floats()).includes('現在往右走！'));
+  await go(page, 'belfry3');
+  await run(page, () => { T.put(545, 295); T.step(10); T.press('bellB', 20); });
+  assert.match(await tip(), /月鐘還沒接上/); assert.ok((await floats()).includes('月鐘還沒接上'));
+});
+
+test('v83 開城門的演出中一直按著方向鍵：演完不會自己走，放開再按才走', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await run(page, () => { const w = zoneWorld(); w.solved = ['bridge']; w.keys = ['drop', 'moon', 'bell']; });
+  await page.evaluate(() => { window.T.wake(); Zones.enter('court', 'water'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.quest.phase === 'scene', null, { timeout: 30000 });
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => battleScene.quest.phase === 'explore', null, { timeout: 30000 });
+  const from = await run(page, () => battleScene.hero.x);
+  await page.waitForTimeout(700);
+  assert.ok(await run(page, from => Math.abs(battleScene.hero.x - from) < 8, from), '按住的鍵作廢');
+  await page.keyboard.up('ArrowRight'); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400);
+  assert.ok(await run(page, from => battleScene.hero.x > from + 40, from), '重新按就會走');
+  await page.keyboard.up('ArrowRight');
+});
+
+test('v83 手機浮箱間：頭上符號壓到目標字時先收起來，走開就回來', { timeout: 90000 }, async t => {
+  const page = await open(t, { phone: [667, 375] });
+  await run(page, () => { zoneWorld().solved = ['water2']; });
+  await go(page, 'water2');
+  const at = x => run(page, x => { T.q().phase = 'explore'; T.put(x, 285); T.step(40); const s = battleScene, g = T.q().goalT, m = s.heroMark.im;
+    const over = m.visible && m.getBounds().y < g.y + g.height && Math.abs(s.hero.x - s.cameras.main.scrollX - 585) < g.width / 2 + 30;
+    return [g.text.length > 0, m.visible, over, g.alpha]; }, x);
+  const door = await run(page, () => T.o('next').x);
+  const near = await at(door);
+  assert.deepEqual([near[0], near[1], near[2], near[3]], [true, true, true, 0], '站在高台門口：頭上符號壓到字，字收起來：' + JSON.stringify(near));
+  const away = await run(page, () => { T.q().phase = 'explore'; T.put(300, 470); T.step(40); return T.q().goalT.alpha; });
+  assert.equal(away, 1, '下到地面、離開那行字，字就回來');
 });

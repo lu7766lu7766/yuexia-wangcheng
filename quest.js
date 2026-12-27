@@ -577,7 +577,7 @@ const QuestUi={
     const rule=qdef.rule||r?.talk?.rule||"";
     const pageBadge=pageTotal>1?`<span class="q-page-no">${pageIndex+1} / ${pageTotal}</span>`:"";
     const submitLabel=qdef.submitLabel||"請守衛判定";
-    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div><ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button>${notes?'<button type="button" class="q-note" aria-pressed="false">看線索</button>':""}<button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
+    this.show("quiz",`<div class="q-box" role="dialog" aria-label="守衛的考驗"><p class="q-rule">${pageBadge}${htmlText(rule)}</p><div class="q-body"></div>${(qdef.type||"sort")==="sort"&&qdef.layout!=="step"&&qdef.options?.length===2?'<p class="q-keys">鍵盤：上下選題、左右選答案</p>':""}<ul class="q-notes" hidden>${notes}</ul><div class="q-foot"><button type="button" class="q-back">先離開</button>${notes?'<button type="button" class="q-note" aria-pressed="false">看線索</button>':""}<button type="button" class="q-submit primary" disabled>${htmlText(submitLabel)}</button></div></div>`);
     this.state=qt.init(qdef,deal);
     const root=this.root(),api=this.api();
     qt.render(qdef,deal,this.state,root.querySelector(".q-body"),api);
