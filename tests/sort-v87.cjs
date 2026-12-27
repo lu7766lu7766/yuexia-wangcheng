@@ -411,6 +411,10 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
         }, o);
         await page.waitForTimeout(550);
         assert.equal(await page.evaluate(o => hidden(o.x, o.base - 48, 14), o), '', `${key} ${o.id} 被擋`);
+        if (o.id === 'pile') assert.equal(await page.evaluate(() => {
+          const b = battleScene.children.list.find(c => c.text === '廢信堆').getBounds();
+          return hidden(b.left, b.centerY, 1) || hidden(b.right, b.centerY, 1);
+        }), '', key + ' 廢信堆的字被擋');
       }
       await shot(page, `${key}-${w}`);
     }

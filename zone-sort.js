@@ -62,7 +62,7 @@ function sortPilePart(room,d){
     pushed=()=>w().short.includes("trunk")||room.done("sort-short"),active=()=>room.opened("sort-8")||pushed();
   softShadow(s,x,GROUND_Y+5,130,14,.55);
   const heap=sortPic(s,"heap",x,GROUND_Y+8,6.1,.72),chute=sortPic(s,"chute",x,GROUND_Y+8,6.1,.72).setVisible(false);
-  const plate=room.plate(x,GROUND_Y+6,"廢信堆");
+  const plate=room.plate(x-56,GROUND_Y+6,"廢信堆"); /* 字往左挪：手機上房尾不壓到跳躍鍵 */
   let busy=false;
   const flat=()=>{heap.setVisible(false);chute.setVisible(true);plate.setText("滑道回主幹")};
   const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那面裂牆一致 */
