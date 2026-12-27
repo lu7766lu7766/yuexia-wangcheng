@@ -684,7 +684,8 @@ class QuestRoom{
     this.buildRoom();this.buildBoss();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
     s.events.once("shutdown",()=>{QuestUi.close();QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
-      for(const k of this.texKeys)s.dropTexture(k);if(this.data.boss.pose)s.dropTexture("foe-"+this.data.boss.pose)});
+      for(const k of this.texKeys)s.dropTexture(k);if(this.data.boss.pose)s.dropTexture("foe-"+this.data.boss.pose);
+      if(this.data.boss.pose==="guard-mason")s.dropTexture(MASON_HEAD_ART[0])});
     if(this.q.pass)this.wake(true);
     this.tip();
   }
@@ -1114,8 +1115,14 @@ class QuestRoom{
       floorY:this.floorY,k:this.k,
       v:p=>self.v(p),wall:d=>self.wall(d),say:(t,c)=>{if(self.act?.stage==="open"||self.used[name]?.show!==false)self.say(t,c)},hideWarn:()=>self.warn.setVisible(false),
       hurt:(dmg,x)=>{const hp=self.s.hp;self.hurt(dmg,x);if(self.s.hp<hp&&self.used[name])self.used[name].hit=true},open:n=>self.open(n),ghost:(t,g)=>self.ghost(t,g),squash:()=>self.squash(),
-      spawnWave:w=>self.waves.push(w),isCurrent:a=>self.act===a
+      spawnWave:w=>self.waves.push(w),isCurrent:a=>self.act===a,
+      moveImage:(key,x,y,h,flip,angle)=>self.moveImage(key,x,y,h,flip,angle)
     };
+  }
+  moveImage(key,x,y,h,flip,angle){
+    const image=this.moveArt||=this.s.add.image(x,y,key).setDepth(10.6);
+    this.s.hdFit(image,h);
+    image.setVisible(true).setPosition(x,y).setFlipX(flip).setRotation(angle);
   }
   begin(){
     const name=this.pick(),B=this.data.boss,move=QUEST_MOVES[name];
@@ -1198,6 +1205,15 @@ class QuestRoom{
     s.worldL=0;s.physics.world.setBounds(0,0,r.width,540);cam.setBounds(0,0,r.width,540);
     this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
   }
+  settleGuard(done){
+    const b=this.boss;
+    this.moveArt?.setVisible(false);
+    QuestUi.bar(null);
+    b.setPosition(b.x,this.floorY).setAngle(0).setScale(this.k).clearTint();
+    this.setPose(this.art?.down);
+    this.s.fxDust(b.x,GROUND_Y+2,1.28,.54);playSfx("land",{hard:true});
+    this.later(this.data.boss.settleMs,done);
+  }
   won(){
     if(this.phase==="won")return;
     const s=this.s,r=this.data,b=this.boss,x=b.x,lv0=heroLv();
@@ -1213,6 +1229,11 @@ class QuestRoom{
     S.jobPass=true;list.push("到歇腳間可以轉職一次");
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
+    if(r.boss.settleMs){
+      if(drop)s.spawnDrop(drop,x,b.y);
+      this.settleGuard(()=>{this.unlock();this.result(first,list,got,drop)});
+      return;
+    }
     this.setPose(this.art?.hurt);
     s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！","生命上限 +"+ROOM_HP]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
@@ -1238,7 +1259,7 @@ class QuestRoom{
     const res=this.data.result||{};
     QuestUi.card("今天記住這一句",`<p class="q-core">${htmlText(res.core||"")}</p>${questLifeHtml(res)}<p class="q-tip">完整對照表收在「線索」裡，隨時可以回頭看。</p>`,buttons,"is-result is-lesson");
   }
-  onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.boss.body.enable=false}
+  onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.moveArt?.setVisible(false);this.boss.body.enable=false}
   lost(){
     const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
@@ -1282,6 +1303,7 @@ class QuestRoom{
       if(x>0)for(const [w,a] of [[26,.12],[15,.2],[7,.5]])g.fillStyle(0xffdf9a,a*(.8+.2*Math.sin(time/200))).fillRect(x,0,w,GROUND_Y+4);
       s.bossShadow.setVisible(true).setPosition(b.x,GROUND_Y+6).setScale(1.7*Math.max(.5,1-(this.floorY-b.y)/420),1).setAlpha(.45);
     }else if(this.phase!=="won")s.bossShadow.setVisible(false);
+    if(!s.physics.world.isPaused)this.moveArt?.setVisible(false);
     if(this.phase==="fight"&&!s.dead&&!s.physics.world.isPaused&&!QuestUi.open)this.step(time,dt);
     if(this.eye?.visible){this.placeEye();this.eye.setAlpha(.7+.2*Math.sin(time/130))}
   }

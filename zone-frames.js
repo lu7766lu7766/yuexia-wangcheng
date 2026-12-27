@@ -762,14 +762,12 @@
     const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null},
       guard:{bg:"f-bg-gal-front",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
     Object.assign(d,{id:ZID,name:"懸門畫廊",barTitle:"缺角畫框",cluePrefix:"懸門畫廊・"});
-    /* 掛點：守衛「缺角畫框」的招式與圖由 Boss 包提供（ch1GuardBoss("frame")）。
-       沒載到前佔位：招式與血量借信使大廳守衛，圖用程式畫的缺角畫框（pose 不在 FOE_ART，走單張圖）。 */
-    d.boss=typeof ch1GuardBoss==="function"?ch1GuardBoss("frame",{left:240,right:930}):{...d.boss,pose:"frame-hold",tex:"f-guard-hold",eye:null};
+    d.boss=ch1GuardBoss("frame",{left:240,right:930}); /* 招式與圖見 quest-foes.js、foes.js */
     return d;
   }
   /* 序章守衛房的存檔與發獎綁著五間序章關（S.quest、S.study、ROOMS），這裡改記在本區存檔 */
   const FramesGuardRoom=typeof GuardRoom==="function"&&GuardRoom?class extends GuardRoom{
-    constructor(scene){if(typeof ch1GuardBoss!=="function")V.guardHold(scene,"f-guard-hold");super(scene,framesGuardData(),"frames-9")}
+    constructor(scene){super(scene,framesGuardData(),"frames-9")}
     buildDecor(){super.buildDecor();dim(this.s,this.data.width)}
     get q(){const w=zoneWorld(ZID);w.puzzle||={};return w.puzzle["frames-guard"]||(w.puzzle["frames-guard"]={pass:false,lose:0})}
     fresh(p){return p.id==="statue"&&!beaten()}

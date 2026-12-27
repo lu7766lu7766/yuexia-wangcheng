@@ -185,6 +185,7 @@ const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"
 const lootable=g=>!!g.drop;
 /* 這隻怪身上有什麼、各幾 %：畫面、總表、實際掉落都讀這一份 */
 function lootTable(kind,{job="",elite=false}={}){
+ kind=({boneguard:"skeleton",rollbug:"gargoyle"})[kind]||kind;
  const own=g=>!g.job||g.job===job?1:LOOT.other,guard=Object.hasOwn(GUARD_THEME,kind);
  if(!elite&&!guard)return GEAR.filter(g=>g.drop?.[kind]).map(g=>({g,pct:g.drop[kind]*own(g)}));
  const share=guard?LOOT.guard:LOOT.elite,theme=guard?GUARD_THEME[kind]:kind,out=[];

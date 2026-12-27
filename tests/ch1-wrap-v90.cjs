@@ -8,7 +8,7 @@ const EXTRA = ['a-cairn', 'o13', 'b-cobble', 'c-nameplate', 'o14', 'a-gild', 'o1
 /* 合併 v89 那一版（沒有第 1 章裝備與區表）匯出的密語：現在要照樣讀得進來 */
 const OLD_CODES = require('./helpers/pass-v89-codes.json');
 
-async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, gates = ['pro-01', 'ch1-stack', 'ch1-frames'] } = {}) {
+async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, gates = ['pro-01', 'ch1', 'ch1-stack', 'ch1-frames'] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
@@ -27,7 +27,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async list => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    S.cls = '112'; Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門', '疊石庭', '懸門畫廊'] }; Gates.partial = null; Gates.last = Date.now();
+    S.cls = '112'; Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門', '石骨迴廊', '疊石庭', '懸門畫廊'] }; Gates.partial = null; Gates.last = Date.now();
     await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame();
   }, gates);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -178,3 +178,18 @@ test('旅誌密語：第 1 章進度、裝備、穿著、骨牌往返一致；�
   assert.deepEqual(r.old, r.want);
   assert.deepEqual(r.old.map(o => o.len).slice(0, 3), [45, 52, 60]); assert.ok(r.old[3].len > 60);
 });
+
+test('打贏無名骸骨：結算卡列出信紙那一行和刻名骨牌，之後地圖有骨牌', { timeout: 120000 }, async t => {
+  const page = await open(t, PHONE);
+  await page.evaluate(() => Castle.world().echoes.push('echo-court'));
+  await go(page, 'ch1-boss', 'from-ante');
+  await page.evaluate(() => { battleScene.quest.win(); });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock && QuestUi.open, null, { timeout: 15000 });
+  await page.getByRole('button', { name: '繼續' }).click();
+  await page.getByRole('heading', { name: '拾骨找回了名字' }).waitFor();
+  const text = await page.evaluate(() => document.querySelector('.q-got')?.textContent || '');
+  assert.match(text, /我不知道該從哪裡寫起，/); assert.match(text, /刻名骨牌/);
+  await shot(page, 'boss-result');
+  assert.ok(await page.evaluate(() => Chapter1.beaten() && S.clues.includes(Chapter1.CLUE)));
+});
+

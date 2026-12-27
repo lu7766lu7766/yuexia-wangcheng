@@ -14,10 +14,6 @@ const Chapter1=(()=>{
   const solvedIn=id=>(typeof Castle!=="undefined"&&Castle.world().zones[id]?.solved)||[];
   const cleared=id=>!!STAGES[id]&&solvedIn(id).includes(STAGES[id].flag);
   const beaten=()=>solvedIn(ZONE).includes(WIN);
-  /* 存檔檢查只留註冊表列出的旗標：小主幹沒有宣告 Boss 旗標，在這裡補上 */
-  const trunk=typeof Castle!=="undefined"&&Castle.zone(ZONE);
-  if(trunk&&!trunk.solved.includes(WIN))trunk.solved.push(WIN);
-
   const gotText=got=>got.scraps?got.g.name+"（重複，鍛造碎片 +"+got.scraps+"）":GEAR_RARE[got.g.rare].name+"裝備「"+got.g.name+"」";
   /* 三關守衛打贏時呼叫一次。first＝第一次打贏：固定送兩件稀有；重打：跟序章守衛一樣必掉一件。
      回傳 list＝結算要列的字；drop＝重打掉的那一件（交給 scene.spawnDrop 做地上的光） */
@@ -35,8 +31,8 @@ const Chapter1=(()=>{
 
   /* 章末 Boss 倒下時呼叫（重複呼叫沒關係）：記下打贏、信紙多一行、拿到刻名骨牌 */
   function bossFinish(){
-    const w=zoneWorld(ZONE),first=!w.solved.includes(WIN);
-    if(first)w.solved.push(WIN);
+    const w=zoneWorld(ZONE),first=!S.clues.includes(CLUE); /* Boss 房呼叫時旗標已經記了，看信紙有沒有這一行 */
+    if(!w.solved.includes(WIN))w.solved.push(WIN);
     if(!S.clues.includes(CLUE))S.clues.push(CLUE);
     save(true);renderClues();
     const lines=["信紙多了一行：「"+LETTER+"」","拿到遺物「刻名骨牌」！打開地圖，就能傳回啟用過的回音門。"];
@@ -79,3 +75,6 @@ const Chapter1=(()=>{
 
   return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes};
 })();
+
+/* Boss 房（zone-ch1.js 的 onWin）呼叫：發章末獎勵，要列在結算卡的字交給 Boss 房 */
+function ch1NamelessWon({room}){room.rewardLines=Chapter1.bossFinish().lines}

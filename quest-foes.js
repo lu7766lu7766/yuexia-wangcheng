@@ -684,3 +684,119 @@ Object.assign(QUEST_MOVES,{
     }
   }
 });
+
+/* 第 1 章守衛。房間可直接將 ch1GuardBoss("mason" / "frame" / "headless") 放進 boss 欄。 */
+const CH1_GUARD_MOVES={
+  mason:{
+    masonHead:{wind:[1150,1050],lock:370,flight:510,air:122,half:65,high:72,dmg:16,open:[1420,1270],text:"看石匠的頭會落在哪裡"},
+    masonCollapse:{wind:[1120,1020],active:440,near:161,reach:236,high:82,dmg:20,open:[1650,1470],text:"石匠要倒下了，退開！",ground:true}
+  },
+  frame:{
+    frameGrab:{wind:[980,910],active:350,near:34,reach:273,high:135,dmg:15,open:[1350,1170],text:"畫裡的手要伸出來了"},
+    frameSpin:{wind:[1060,960],active:530,near:233,reach:233,high:77,dmg:18,open:[1510,1320],text:"畫框要轉過來了，跳過！",spin:true}
+  },
+  headless:{
+    lampSwing:{wind:[1040,925],active:400,near:55,reach:260,high:111,dmg:17,open:[1400,1250],text:"燈要揮過來了，退開！"},
+    giantStomp:{wind:[1340,1200],active:420,near:98,reach:98,high:64,dmg:20,open:[1670,1480],text:"牠要踏地了，跳過震波！",ground:true,wave:500}
+  }
+};
+
+function ch1GuardBoss(kind,extra={}){
+  if(!Object.hasOwn(CH1_GUARD_MOVES,kind))throw new RangeError("未知的第 1 章守衛："+kind);
+  const {moveParams:overrides,...boss}=extra,base=CH1_GUARD_MOVES[kind],moves=Object.keys(base);
+  const moveParams=Object.fromEntries(moves.map(name=>[name,{...base[name],...overrides?.[name]}]));
+  return {
+    pose:"guard-"+kind,tex:"enemy-gargoyle",height:{mason:231,frame:218,headless:244}[kind],
+    body:{w:128,h:184,oy:9},fly:false,onPlinth:false,
+    hp:{builder:560,mechanic:470,appraiser:360},soft:{mechanic:.86,appraiser:.72},
+    left:106,right:1064,weaken:.13,weakest:.58,gap:[820,630],roar:680,mercy:280,heart:35,
+    moves,moveParams,settleMs:kind==="mason"?2400:0,
+    ...boss
+  };
+}
+function ch1GuardBand(ctx,left,right,high,p){
+  const g=ctx.fx,w=right-left;
+  g.fillStyle(0xdd4446,.15+.28*p).fillRect(left,GROUND_Y-high,w,high+3);
+  g.lineStyle(2,0xffbabb,.55+.4*p).strokeRect(left,GROUND_Y-high,w,high+3);
+}
+function ch1GuardContact(ctx,left,right,high){
+  const h=ctx.hero.body;
+  return h.right>left&&h.left<right&&h.bottom>GROUND_Y-high&&h.top<GROUND_Y+4;
+}
+
+/* 掉下來的頭用原始出手圖分離出的頭骨，從手邊沿拋物線飛到紅圈。 */
+QUEST_MOVES.masonHead={
+  wind(ctx,a){
+    const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=ctx.v(D.wind);
+    const p=Math.min(1,a.t/total);
+    if(a.t<total-D.lock||a.landing===undefined)a.landing=Phaser.Math.Clamp(h.x,92,ctx.room.width-92);
+    a.dir=Math.sign(a.landing-b.x)||a.dir;b.setFlipX(a.dir>0).setTint(0xffd4a8);
+    ctx.fx.fillStyle(0xff494d,.15+.37*p).fillEllipse(a.landing,GROUND_Y+1,D.half*2,22);
+    ctx.fx.lineStyle(3,0xffc3a0,.73).strokeEllipse(a.landing,GROUND_Y+1,D.half*2,22);
+    ctx.say(D.text);
+    if(a.t<total)return;
+    a.stage="act";a.t=0;a.from=b.x+a.dir*85;a.y0=b.y+11;
+    b.clearTint();ctx.hideWarn();playCue("foe-blade",.8);
+  },
+  act(ctx,a){
+    const D=ctx.cfg,s=ctx.scene,p=Math.min(1,a.t/D.flight);
+    const x=Phaser.Math.Linear(a.from,a.landing,p),y=Phaser.Math.Linear(a.y0,GROUND_Y-22,p)-D.air*4*p*(1-p);
+    ctx.fx.lineStyle(3,0xffc3a0,.82).strokeEllipse(a.landing,GROUND_Y+1,D.half*2,22);
+    if(s.textures.exists("guard-mason-head"))ctx.moveImage("guard-mason-head",x,y,53,a.dir<0,p*a.dir*6.5);
+    else ctx.front.fillStyle(0xb49e81,1).fillCircle(x,y,22);
+    if(p<1)return;
+    s.fxDust(x,GROUND_Y+2,1.65,.75);s.fxShake(150,.004);playSfx("land",{hard:true});
+    if(ch1GuardContact(ctx,x-D.half,x+D.half,D.high))ctx.hurt(D.dmg,x);
+    if(ctx.isCurrent(a))ctx.open("masonHead");
+  }
+};
+
+/* 近身攻擊把預告的紅帶和容易被打到的高度共用。落地震波以整步的掃掠判定。 */
+const CH1_GUARD_STRIKE={
+  wind(ctx,a){
+    const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=ctx.v(D.wind),p=Math.min(1,a.t/total);
+    if(p<.58||a.left===undefined){
+      a.dir=Math.sign(h.x-b.x)||a.dir;b.setFlipX(a.dir>0);
+      const x0=b.x-a.dir*D.near,x1=b.x+a.dir*D.reach;
+      a.left=Math.min(x0,x1);a.right=Math.max(x0,x1);
+    }
+    b.setTint(p>.64?0xffb09b:0xffdac1);
+    ch1GuardBand(ctx,a.left,a.right,D.high,p);
+    if(D.wave)for(const dir of [-1,1]){
+      const x=b.x+dir*D.reach;
+      ctx.fx.lineStyle(2,0xffbaa8,.56+.3*p).lineBetween(x,GROUND_Y-7,dir>0?ctx.room.width:ctx.room.gate,GROUND_Y-7);
+    }
+    ctx.say(D.text);
+    if(a.t<total)return;
+    a.stage="act";a.t=0;b.clearTint();ctx.hideWarn();
+    CH1_GUARD_STRIKE.act(ctx,a);
+  },
+  act(ctx,a){
+    const D=ctx.cfg,s=ctx.scene,b=ctx.boss,p=Math.min(1,a.t/D.active);
+    const at=D.ground?b.x:b.x+a.dir*D.reach*.67;
+    if(!a.impact){
+      a.impact=true;s.fxShake(D.ground?220:110,D.ground?.007:.003);
+      if(D.ground){playSfx("land",{hard:true});s.fxDust(at,GROUND_Y+2,2,.85)}
+      else playCue("foe-blade",D.spin?1.02:.86);
+      if(ch1GuardContact(ctx,a.left,a.right,D.high))ctx.hurt(D.dmg,b.x);
+      if(!ctx.isCurrent(a))return;
+      if(D.wave)for(const dir of [-1,1])ctx.spawnWave({move:a.name,dir,x:b.x+dir*(D.reach-13),hit:false});
+    }
+    if(D.spin){
+      b.setAngle(Math.sin(p*Math.PI)*a.dir*13);
+      ctx.front.lineStyle(5,0xffd69a,.62*(1-p)).strokeEllipse(b.x,GROUND_Y-55,D.reach*1.85,66);
+    }else if(!D.ground){
+      ctx.front.lineStyle(4,0xffd9ad,.8*(1-p)).lineBetween(b.x+a.dir*44,GROUND_Y-105,at,GROUND_Y-42);
+    }
+    if(p>=1&&ctx.isCurrent(a))ctx.open(a.name);
+  },
+  stepWave(ctx,w,_time,dt){
+    const D=ctx.cfg,old=w.x;
+    w.x+=w.dir*D.wave*dt/1000;
+    const min=Math.min(old,w.x)-22,max=Math.max(old,w.x)+22;
+    if(!w.hit&&ch1GuardContact(ctx,min,max,49)){w.hit=true;ctx.hurt(D.dmg,w.x-w.dir*32)}
+    ctx.fx.fillStyle(0xe7ad81,.92).fillTriangle(w.x-27,GROUND_Y+2,w.x+27,GROUND_Y+2,w.x,GROUND_Y-42);
+    return w.x>ctx.room.gate-40&&w.x<ctx.room.width+40;
+  }
+};
+for(const name of ["masonCollapse","frameGrab","frameSpin","lampSwing","giantStomp"])QUEST_MOVES[name]=CH1_GUARD_STRIKE;
