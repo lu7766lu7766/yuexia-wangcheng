@@ -1,3 +1,5 @@
+/* v87 起 pro-04 是分區房間：出題與對戰在分揀室深處的守衛房（機關解謎見 sort-v87）。
+   舊房間的四座印泥台不在了，所以「看四樣」那一步拿掉，其餘檢查照舊。 */
 /* v73 分揀室（pro-04）探索關卡測試：四座印泥台、逐封四色印章、骨頭總管三招、四尺寸版面、無網頁名詞 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -24,7 +26,9 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  await page.evaluate(() => openRoom('pro-04'));
+  await page.evaluate(() => startQuest('pro-04'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'sort-1' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => { zoneWorld('pro-04').solved.push('sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8'); save(true); Zones.enter('sort-9', 'back'); });
   await inQuest(page);
   return page;
 }
@@ -32,13 +36,6 @@ const inQuest = page => page.waitForFunction(() => battleScene?.quest?.id === 'p
 const next = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
 const primary = page => page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
 const shot = async (page, name) => { if (SHOT_DIR) { fs.mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, name) }); } };
-async function lookAll(page) {
-  for (const id of ['sort-green', 'sort-blue', 'sort-yellow', 'sort-red']) {
-    await page.evaluate(id => battleScene.quest.look(id), id);
-    await page.waitForFunction(() => QuestUi.mode === 'say');
-    await next(page);
-  }
-}
 const ask = page => page.evaluate(() => { const q = battleScene.quest; q.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return q.deal; });
 const answerAll = (page, right) => page.evaluate(right => {
   const q = battleScene.quest;
@@ -112,11 +109,9 @@ test('pro-04 資料完整、招式齊全、圖檔列入 sw.js、關卡文字不�
   }
 });
 
-test('pro-04 完整流程：四座印泥台→逐封蓋章（答錯說明不扣血＋提示＋減量）→打贏點亮領獎', { timeout: 90000 }, async t => {
+test('pro-04 完整流程：逐封蓋章（答錯說明不扣血＋提示＋減量）→打贏點亮領獎', { timeout: 90000 }, async t => {
   const page = await open(t);
   await shot(page, 'pro04-1280-enter.png');
-  await lookAll(page);
-  assert.equal(await page.evaluate(() => questState('pro-04').found.length), 4);
   const hp0 = await page.evaluate(() => battleScene.hp);
   await ask(page);
   assert.equal(await page.locator('.q-step-tab').count(), 4);
@@ -155,7 +150,6 @@ test('pro-04 完整流程：四座印泥台→逐封蓋章（答錯說明不扣�
 
 test('pro-04 鍵盤與觸控都能完成逐封蓋章', { timeout: 60000 }, async t => {
   const page = await open(t, { touch: true });
-  await lookAll(page);
   await ask(page);
   await page.waitForTimeout(300);
   /* 觸控切換分頁與回頭改 */
@@ -174,15 +168,15 @@ test('pro-04 鍵盤與觸控都能完成逐封蓋章', { timeout: 60000 }, async
 
 test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/離場無殘留投射物', { timeout: 90000 }, async t => {
   const page = await open(t);
-  await lookAll(page); await ask(page); await answerAll(page, true); await fight(page);
+  await ask(page); await answerAll(page, true); await fight(page);
   const res = await page.evaluate(() => {
     const s = battleScene, q = s.quest; phaserGame.loop.sleep(); s.fxReduced = true; s.fxHitstop = () => {};
     let now = s.time.now;
     const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
     const runMove = (name, dodgeFn) => {
       let took = 0;
-      s.hero.setPosition(1600, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody();
-      q.boss.setPosition(1850, q.floorY);
+      s.hero.setPosition(q.data.bossX - 250, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody();
+      q.boss.setPosition(q.data.bossX, q.floorY);
       s.hp = s.maxhp; s.invulnUntil = 0; s.dead = false;
       const origHurt = s.hurtHero;
       s.hurtHero = function (d, x) { took += d; };
@@ -206,10 +200,10 @@ test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/離場
       swordDodge: runMove('swordDash', (s, q) => { if (q.act?.stage === 'act' && q.act.sub === 'raise' && q.act.t >= 260 && s.hero.body.blocked.down) BattleInput.jumpTap = true; })
     };
     /* 殘留檢查：倒下、離場 */
-    q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
+    q.waves = [{ move: 'boneThrow', x: 800, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
     q.onDown(); out.afterDown = q.waves.length;
-    q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
-    q.waves = [{ move: 'boneThrow', x: 1600, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
+    q.waves = [{ move: 'boneThrow', x: 800, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
+    q.waves = [{ move: 'boneThrow', x: 800, y: GROUND_Y - 22, d: -1, v: 400, rot: 0, kind: 'low' }];
     q.unlock(); out.afterUnlock = q.waves.length;
     return out;
   });
@@ -225,8 +219,7 @@ test('pro-04 三招：站著不動會中、照正確躲法不中；倒下/離場
 for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, false], [1280, 720, false]]) {
   test(`pro-04 ${w}×${h} 題目與結算不溢出、不切字、印章鈕 ≥130×46`, { timeout: 90000 }, async t => {
     const page = await open(t, { w, h, touch });
-    await lookAll(page);
-    await ask(page);
+      await ask(page);
     await checkBox(page, 'pro-04 quiz', { touch, minBtnW: 130, minBtnH: 46, sel: '.q-step-opt' });
     if (w === 667) await shot(page, 'pro04-667-quiz.png');
     await answerAll(page, true);
