@@ -140,7 +140,7 @@ const Zones={
       if(s.quest!==fromRoom||fromRoom._disposed)return false;
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
-      fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg});
+      fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg,clearKids:true});
       for(const m of s.mobs.getChildren().slice()){
         m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
         if(m.elite)s.dropEliteLook?.(m);m.destroy();
@@ -547,14 +547,14 @@ class ZoneRoom{
     const gate=this.thing("gate"),kList=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS;
     if(gate&&!gate.opened()&&kList.length&&zoneWorld(this.zoneId).keys.length===kList.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
   }
-  dispose({keepBgTex=false,keepBgImg=false}={}){
+  dispose({keepBgTex=false,keepBgImg=false,clearKids=false}={}){
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
     this._world?.off("worldstep",this._onStep);
     if(this._onShutdown)s.events.off("shutdown",this._onShutdown);
     for(const ev of this._timers)ev?.remove?.(false);this._timers=[];
     QuestUi.close();
-    if(this._inScene||keepBgImg){
+    if(this._inScene||keepBgImg||clearKids){
       const keep=keepBgImg&&this._bgImg?this._bgImg:null;
       const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr),
         s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,
