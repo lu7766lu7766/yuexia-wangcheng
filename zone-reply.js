@@ -894,6 +894,19 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:45,text:"站在新月／滿月石上開門，石頭會像電梯一樣把你抬上去。"},
         {at:90,text:"兩門都開才能放吊橋；放好往左折返關滿月，再下樓關新月。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
+    "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
+      solve:"reply-ambush",
+      ambush:{flag:"reply-ambush",mobs:[[520,"grimoire"],[760,"gargoyle"]],say:"墨水庫裡的飛書與石像鬼撲上來了！打退牠們，往上的門才會開。"},
+      goal:(w,room)=>!w.solved.includes("reply-ambush")?room.ambushOn?"目標：打退飛書與石像鬼":"目標：走進墨水庫":"目標：進上方門到雙層交錯（左邊石縫可變霧穿過）",
+      intro:"空氣裡都是濃墨味，小心伏擊！左邊石縫似乎能變成霧穿過去。",
+      doneText:"伏擊清空了！往上的門開了。",
+      things:[
+        {type:"reply-decor",id:"decor",x:585},
+        {type:"reply-crack",id:"crack",x:86},
+        {type:"door",id:"to-reply7",x:585,to:"reply-7",at:"to-reply6",need:"reply-ambush",label:"雙層交錯"},
+        {type:"reply-door",id:"exit",x:585,flag:"reply-ambush"}
+      ]},
     "reply-8":replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：依序開三門、照反順序關完（左上可開關追逐）",
       intro:"三道門由左到右依序開，過移台後照相反順序關。左上角可隨時開關墨影追逐。",
@@ -929,7 +942,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     start:"reply-1",fallback:"trunk-upper",bgm:"search",
     chests:["reply-c1"],
     shorts:["trunk"],
-    solved:["reply-2","reply-3","reply-4","reply-5","reply-8"],
+    solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-8"],
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
