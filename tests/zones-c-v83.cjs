@@ -108,10 +108,19 @@ const ROUTES = {
     ['walk', 300], ['clear'], ['walk', 384], ['until', 'Math.abs(battleScene.hero.body.bottom-295)<2'], ['walk', 425], ['hop', 528], ['walk', 830], ['through', ['next', 'belfry3']],
     ['walk', 205], ['use', 'bellA'], ['walk', 362], ['until', "T.o('lift').ledge.top===295"], ['walk', 545], ['use', 'bellB'], ['until', "T.o('span').ledge.x2===778"], ['walk', 835], ['use', 'key'], ['step', 30], ['walk', 920], ['through', ['home', 'court']]],
 };
-/* 前庭 → 廣場 → 出題 → 對戰 → 結算 */
-async function square(page) {
+/* 內門機房三房：敲鐘、轉鏡、推箱全部用遊戲自己的走路、跳與按上 */
+const ENGINE = [
+  ['walk', 290], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['step', 45], ['walk', 440], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 840], ['use', 'bell'], ['until', solved('engine1')], ['step', 90], ['walk', 1130], ['through', ['next', 'engine2']],
+  ['walk', 810], ['use', 'valve'], ['step', 150], ['walk', 740], ['use', 'crate'], ['step', 45], ['walk', 645], ['use', 'crate'], ['step', 45], ['walk', 810], ['use', 'valve'], ['until', solved('engine2-chain')], ['step', 120],
+  ['walk', 560], ['leap', [520, 340]], ['leap', [430, 285]], ['walk', 347], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['step', 45], ['walk', 230], ['step', 30], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 810], ['use', 'valve'], ['until', solved('engine2')], ['step', 120], ['clear'], ['walk', 1130], ['through', ['next', 'engine3']],
+  ['walk', 790], ['use', 'valve'], ['step', 150], ['walk', 480], ['use', 'crate'], ['step', 45], ['walk', 565], ['use', 'crate'], ['step', 45], ['walk', 400], ['use', 'm1'], ['step', 45], ['walk', 905], ['use', 'bell'], ['walk', 790], ['use', 'valve'], ['until', solved('engine3-lock')], ['step', 150],
+  ['walk', 400], ['use', 'm1'], ['step', 45], ['walk', 380], ['leap', [285, 345]], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('engine3')], ['step', 120], ['walk', 420], ['step', 30], ['walk', 1130], ['through', ['next', 'square']],
+];
+/* 前庭 → 內門機房 → 廣場 → 出題 → 對戰 → 結算 */
+async function square(page, lap) {
   await T(page, 'until', ["T.q().phase==='explore'&&T.q().gateOpen", 1200]);
-  await T(page, 'step', 60); await T(page, 'walk', 965); await through(page, 'gate', 'square');
+  await T(page, 'step', 60); await T(page, 'walk', 965); await through(page, 'gate', 'engine1');
+  await puzzles(page, ENGINE); await lap?.('內門機房');
   await T(page, 'walk', await run(page, () => T.q().data.bossX));
   await T(page, 'use', 'statue'); await T(page, 'talkThrough'); await T(page, 'answer', true);
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough');
@@ -136,7 +145,7 @@ for (const job of JOBS) test('v83 全程：' + job + ' 不變身、不二段跳�
     T.step(90); return { closest: Math.min(...seen), hero: Math.abs(c.midPoint.x - battleScene.hero.x), phase: T.q().phase };
   });
   assert.ok(cam.closest < 120 && cam.hero < 500 && cam.phase === 'explore', JSON.stringify(cam)); /* 主角在房間最右邊時鏡頭頂到邊，人仍在畫面裡 */
-  await square(page); await lap('廣場與對戰');
+  await square(page, lap); await lap('廣場與對戰');
   const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
   assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
   await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'court'); await run(page, () => T.freeze());
@@ -241,7 +250,7 @@ test('v83 密語往返：解到一半的鑰匙、機關、寶箱換一台還在�
   for (const name of ['吊橋', '地下水道']) await puzzles(page, ROUTES[name]);
   await T(page, 'until', ["T.q().phase==='explore'", 900]);
   const before = await run(page, () => { save(true); const w = zoneWorld(); return { code: encodePass(JSON.parse(localStorage.getItem(AUTO_STORE)).data).code, solved: [...w.solved].sort(), keys: w.keys, short: w.short }; });
-  assert.equal(before.code.replace(/-/g, '').length, 50);
+  assert.equal(before.code.replace(/-/g, '').length, 52);
   const other = await open(t, { start: false });
   await other.click('#btnLoad'); await other.fill('#passInput', before.code); await other.press('#passInput', 'Enter'); await other.click('#passConfirm');
   await hallReady(other);
@@ -310,7 +319,7 @@ test('v83 打贏之前，吊橋到廣場的畫面上沒有課本名詞；解謎�
   const text = () => run(page, () => document.getElementById('scr-game').innerText + battleScene.children.list.filter(o => o.type === 'Text' && o.visible).map(o => o.text).join());
   assert.doesNotMatch(await text(), words);
   await run(page, () => { T.freeze(); });
-  for (const key of ['court', 'tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3', 'square']) {
+  for (const key of ['court', 'tower1', 'tower2', 'tower3', 'water1', 'water2', 'water3', 'belfry1', 'belfry2', 'belfry3', 'engine1', 'engine2', 'engine3', 'square']) {
     await enter(page, key); await run(page, () => T.step(30)); assert.doesNotMatch(await text(), words, key);
   }
   await run(page, () => T.q().meetStatue()); assert.doesNotMatch(await text(), words, '石像開場');
