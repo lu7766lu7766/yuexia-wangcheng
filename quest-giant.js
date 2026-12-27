@@ -1,6 +1,6 @@
 "use strict";
 /* 第 1 章「石巨人之廳」守衛房（giant-9）的題目與結算資料。要比 game.js 早載入：存檔檢查認得這一關。
-   整合掛點：無頭石衛的招式模組做好後，把下面的 boss 換成 ch1GuardBoss("headless")（quest-foes.js）。 */
+   守衛是無頭石衛：招式與數值在 quest-foes.js 的 ch1GuardBoss("headless")（要先載入）。 */
 (function(){
   if(typeof QUEST_ROOMS==="undefined")return;
   const base=QUEST_ROOMS["pro-01"];
@@ -55,7 +55,7 @@
           {id:"plain",prompt:"沒有金框的槽空著，其他都裝好了，拉桿會怎樣？",options:["可以站起來","一定不行"],ans:0,why:"沒有金框的可以不裝。"},
           {id:"first",prompt:"同時有兩個地方不對，牠先指哪一個？",options:["隨便挑一個","排在最前面的那一個"],ans:1,why:"從最前面那個錯處改起，改好再看下一個。"},
           {id:"keep",prompt:"拉桿失敗後，已經裝對的石頭會怎樣？",options:["留在原位","全部彈掉重來"],ans:0,why:"裝對的會保留，只要改錯的那一個。"}]}],
-    boss:base.boss,
+    boss:ch1GuardBoss("headless"),
     result:{
       core:"每一塊放在該放的地方、用對名字，別人（和機器）一看就懂它是什麼。",
       life:[{t:"課本",d:"標題在最上面，課文在中間，頁尾寫頁碼"},{t:"報名單",d:"有星號的格子一定要填，沒填送不出去"}],

@@ -3,6 +3,7 @@
    盤面規則在 puzzle-giant.js，畫面共用在 zone-giant-view.js。要掛在 zone-ch1.js 之前（小主幹靠房在不在決定接不接）。
    房：1 前廳 → 2 頭身腳 → 3 動力爐 → 4 報路鳥 → 5 退件 → 6 工地（伏擊）↓ 7 兩個巨人 → 8 起身 ↓ 9 守衛房；10 密室在 6 右邊（變狼）。 */
 const giantGuardData=()=>guardData("ch1-giant",{startX:250,exit:100,platforms:[],
+  boss:ch1GuardBoss("headless"), /* 再給一次：guardData 會把序章的左右邊界左移，這間房要用自己的座標 */
   guard:{bg:"c1g-bg-hall",exit:["giant-8","to-9"],after:["回起身廳","giant-8","to-9"],backlight:0x9fb4e8,
     notes:["位置說明用途：冠與眼在上、核心在中、足紋在下。","金框槽一定要裝；失敗時先改亮起的第一個錯處。"]}});
 
