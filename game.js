@@ -1707,7 +1707,7 @@ function csvDay(value,label){
 function afterStateChange(){
  if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
  Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
-function adoptState(data){seeAuto(readAuto()?.rev);normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
+function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));S.autoRev=readAuto()?.rev||"";applyClass(S.cls);afterStateChange()}
 $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!Teacher.is())return;
  try{
   const t=await f.text();if(!Teacher.is())return;

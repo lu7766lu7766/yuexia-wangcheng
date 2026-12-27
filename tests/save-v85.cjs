@@ -99,6 +99,14 @@ test('v85 換房還在載圖時按暫停：恢復後照常走進新房間，不�
   await page.waitForTimeout(1000);
   assert.deepEqual(await page.evaluate(() => [phaserGame.scene.isPaused('Explore'), battleScene.quest.key]), [true, 'trunk-hall']);
   await page.evaluate(() => closeMenu()); await ready(page, 'trunk-east');
+  /* 冷載換房多次，關場監聽器不可以越積越多 */
+  const n = await page.evaluate(async () => {
+    const s = battleScene, frame = () => new Promise(requestAnimationFrame), out = [];
+    Castle.ensureRoomTextures = async () => true;
+    for (let i = 0; i < 8; i++) { const to = i % 2 ? 'trunk-east' : 'trunk-hall', key = Castle.roomDef(to).bg; if (s.textures.exists(key)) s.dropTexture(key); const op = Castle.openings(s.quest.key).find(o => o.to === to); Zones.edgeGo(s.quest, to, op.dir, op); while (s.quest.key !== to) await frame(); out.push(s.events.listenerCount('shutdown')); }
+    return out;
+  });
+  assert.equal(n.at(-1), n[1], n.join());
   const x = await page.evaluate(() => battleScene.hero.x);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
   assert.ok(await page.evaluate(() => battleScene.hero.x) > x + 40, '換房後走得動');
@@ -127,4 +135,36 @@ test('v85 分頁裡的大地圖存檔缺欄位或型別錯：重新整理照樣�
     assert.equal(await page.evaluate(() => typeof S.castle.zones), 'object');
     await page.evaluate(() => { if (!$('scr-title').classList.contains('hidden')) continueGame(); }); await ready(page);
   }
+});
+
+test('v85 分頁暫存寫不進去（空間滿）：重新整理後用自動存檔裡比較新的那份，不會少拿到的鑰匙', { timeout: 60000 }, async t => {
+  const page = await open(t); await play(page); await giveKey(page);
+  await page.evaluate(() => { const old = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === LIVE_STORE) throw new Error('Quota'); return old.call(this, k, v); }; zoneWorld('pro-01').keys.push('drop'); save(true); });
+  assert.deepEqual((await autoKeys(page)).sort(), ['drop', 'moon']);
+  await page.reload(); await page.waitForFunction(() => preloadState.done);
+  assert.deepEqual((await page.evaluate(() => { flushAuto(); return zoneWorld('pro-01').keys; })).sort(), ['drop', 'moon']);
+  assert.deepEqual((await autoKeys(page)).sort(), ['drop', 'moon']);
+});
+
+test('v85 v84 的舊分頁還開著：它寫自己的那一格，蓋不到新進度；只有舊存檔時照樣接得上', { timeout: 60000 }, async t => {
+  const page = await open(t); await play(page); await enter(page, 'trunk-upper'); await page.evaluate(() => flushAuto());
+  const old = await page.evaluate(() => { const a = readAuto(); delete a.rev; delete a.data.autoRev; return JSON.stringify(a); });
+  await giveKey(page);
+  await page.evaluate(v => localStorage.setItem('wangcheng-auto', v), old); await look(page, true); await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => zoneWorld('pro-01').keys), ['moon']); assert.deepEqual(await autoKeys(page), ['moon']);
+  await page.evaluate(() => { deviceWiped = true; localStorage.removeItem(AUTO_STORE); sessionStorage.clear(); });
+  await page.reload(); await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(() => loadAuto()); await ready(page, 'trunk-upper');
+});
+
+test('v85 另一個分頁只是重新整理、沒有新進度：這邊答題不被打斷；真的有新進度才先說一聲再換', { timeout: 90000 }, async t => {
+  const a = await open(t); await play(a); await enter(a, 'trunk-upper'); await a.evaluate(() => flushAuto()); await look(a, false);
+  const b = await a.newTab(); await b.evaluate(() => loadAuto()); await ready(b, 'trunk-upper');
+  await b.evaluate(() => { S.resumeAt = { cls: S.cls, id: 'hall2' }; autoMark = null; flushAuto(); });
+  const scene = await a.evaluateHandle(() => battleScene.quest);
+  await a.evaluate(() => Teacher.enter?.()); await a.evaluate(() => $('teacherPanel').classList.remove('hidden'));
+  await look(b, false); await look(a, true);
+  assert.deepEqual(await a.evaluate(q => [battleScene.quest === q, S.autoRev === readAuto().rev], scene), [true, true]); assert.deepEqual(a.asked, []);
+  await look(a, false); await look(b, true); await giveKey(b); await look(b, false); await look(a, true);
+  assert.match(a.asked[0], /另一個分頁玩得比較新/); assert.deepEqual(await a.evaluate(() => zoneWorld('pro-01').keys), ['moon']);
 });

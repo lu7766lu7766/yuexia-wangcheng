@@ -163,7 +163,7 @@ test('v82 沒有本機存檔也能翻開旅誌輸入密語，匯入成新的一�
   assert.equal(await page.textContent('#passSummary'), '鑑定師（男版）・Lv 6・點亮 2／5 間・裝備 3 件');
   await page.click('#passConfirm'); await ready(page);
   assert.deepEqual(page.asked, [], '沒有東西會被蓋掉就不問');
-  assert.deepEqual(await page.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero, S.fromPass, S.loot.wear.weapon.appraiser, JSON.parse(localStorage.getItem('wangcheng-auto')).note]),
+  assert.deepEqual(await page.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero, S.fromPass, S.loot.wear.weapon.appraiser, JSON.parse(localStorage.getItem('wangcheng-auto-v2')).note]),
     ['appraiser', '男版', '112', ['pro-01', 'pro-02'], { lv: 6, xp: 3 }, true, 'w-appraiser-4', '由密語恢復']);
   await page.reload(); await page.waitForFunction(() => preloadState.done); await ready(page);
   await page.evaluate(() => backToTitle());
@@ -180,7 +180,7 @@ test('v82 十格已滿、目前這局沒存：先問；取消不動任何資料�
   await ready(page);
   const before = await page.evaluate(() => { S.lit.push('pro-03'); for (let i = 0; i < 10; i++) saveToSlot(i); S.hero.lv = 3; save(true); backToTitle(); return localStorage.getItem('wangcheng-slots'); });
   await page.click('#btnLoad'); await page.fill('#passInput', code); await page.press('#passInput', 'Enter');
-  const snap = () => page.evaluate(() => [S.job, S.lit, localStorage.getItem('wangcheng-auto')]), was = await snap();
+  const snap = () => page.evaluate(() => [S.job, S.lit, localStorage.getItem('wangcheng-auto-v2')]), was = await snap();
   page.answer = false; await page.click('#passConfirm');
   assert.equal(page.asked.length, 1); assert.match(page.asked[0], /用密語恢復/); assert.deepEqual(await snap(), was);
   page.answer = true; await page.click('#passConfirm'); await ready(page);
@@ -192,7 +192,7 @@ test('v82 網址帶密語：先預覽、網址立刻清掉、關掉不匯入；�
   const code = await sourceCode(t), page = await open(t, { url: BASE + '#code=' + code });
   await page.waitForSelector('#passPreview', { state: 'visible' });
   assert.equal(page.url(), BASE);
-  assert.equal(await page.evaluate(() => [hasLive(), localStorage.getItem('wangcheng-auto')].join()), 'false,');
+  assert.equal(await page.evaluate(() => [hasLive(), localStorage.getItem('wangcheng-auto-v2')].join()), 'false,');
   await page.click('#slotClose');
   assert.equal(await page.evaluate(() => hasLive()), false);
   await page.evaluate(c => { location.hash = 'code=' + c.replace(/-/g, ''); }, code);

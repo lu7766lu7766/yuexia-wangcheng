@@ -209,15 +209,15 @@ const Zones={
     if(needTex.length){
       const curtain=s.add.rectangle(585,270,1400,600,0x050614,1).setScrollFactor(0).setDepth(60);
       const dropCurtain=()=>{try{if(curtain.active)curtain.destroy()}catch{}};
-      s.events.once("shutdown",dropCurtain);
+      const leave=()=>{s.events.off("resume",arrive);dropCurtain()};
+      s.events.once("shutdown",leave);
       const arrive=()=>{
         if(battleScene===s&&s.quest===fromRoom&&!fromRoom._disposed&&s.sys?.isPaused?.()){s.events.once("resume",arrive);return} /* 載圖時按了暫停：等恢復才換房，不然會卡在鎖住的舊房間 */
-        s.events?.off?.("shutdown",dropCurtain);
+        s.events?.off?.("shutdown",leave);
         dropCurtain();
         if(battleScene!==s||!s.sys?.isActive?.()||s.quest!==fromRoom||fromRoom._disposed)return;
         finish();
       };
-      s.events.once("shutdown",()=>s.events.off("resume",arrive));
       Castle.ensureRoomTextures(s,toKey).then(arrive);
       return true;
     }
