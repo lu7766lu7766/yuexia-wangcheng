@@ -14,10 +14,15 @@ const TEACHER_KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkd
 const teacherSource = fs.readFileSync(path.join(__dirname, '..', 'teacher.js'), 'utf8');
 
 const ROSTER = ['builder', 'appraiser', 'mechanic'].flatMap(job => ['男版', '女版'].map(gender => [job, gender]));
+const browsers = new WeakMap();
 
 async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, block = [], rewrite = {} } = {}) {
-  const browser = await chromium.launch({ channel: 'chrome' });
-  t.after(() => browser.close());
+  if (!browsers.has(t)) {
+    const launch = chromium.launch({ channel: 'chrome' });
+    browsers.set(t, launch);
+    t.after(async () => (await launch).close());
+  }
+  const browser = await browsers.get(t);
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
@@ -814,7 +819,8 @@ test('一般探索提示約 6 秒淡出，練習提示持續', { timeout: 180000
     assert.equal(await faded(page), false);
     assert.deepEqual(errors, []);
   };
-  await Promise.all([explore(), practice()]);
+  await explore();
+  await practice();
 });
 
 /* 手動變身、解鎖全部獸印，供破盾瞬間的各種狀態使用 */

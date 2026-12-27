@@ -75,6 +75,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     for (const g of GEAR) { out.push(gearIcon(g)); if (g.slot === 'weapon') for (const s of ['hero-' + g.job + '-m', 'hero-' + g.job + '-f']) out.push(weaponFile(g.id, s)); }
     for (const k of Object.keys(FOE_ART)) out.push(...[foeFile(k, false), foeFile(k, true)].filter(Boolean));
     out.push(...Object.values(FOE_BACKUP).map(([, file]) => file));
+    out.push(MASON_HEAD_ART[1]);
     for (const id of [...Object.keys(QUEST_ROOMS), 'rest']) out.push(...Object.values(questTexMap(id)));
     /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
     out.push(...(JSON.stringify(QUEST_ROOMS).match(/assets\/[\w\/.-]+\.(?:svg|webp|png)/g) || []));
@@ -83,6 +84,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     hallLoad((key, file) => out.push(file));
     out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...INTRO_SHOTS.map((_, i) => HD82 + 'intro-' + (i + 1) + '.webp'));
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
+    out.push(...NamelessBoss.textures().map(([, file]) => file));
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
     for (const n of Object.keys(MUSIC_TRACKS)) out.push(musicPath(n));
     return [...new Set(out)];

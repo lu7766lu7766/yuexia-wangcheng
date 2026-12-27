@@ -314,9 +314,15 @@ class NamelessBoss{
   drawWeak(){
     const p=this.weakPoint();
     if(!p)return;
-    const w=this.stage===2?35:26,c=this.stage===2?0xf2dbb0:0xffdc87;
+    const shake=this.act?.stage==="wind"&&this.stage===1&&!this.s.fxReduced;
+    const w=(this.stage===2?35:26)+(shake?2*Math.sin(this.clock/29):0);
+    const c=this.stage===2?0xf2dbb0:0xffdc87;
     this.fx.fillStyle(c,.13).fillCircle(p.x,p.y,w);
     this.fx.lineStyle(2,c,.92).strokeCircle(p.x,p.y,w);
+    if(shake)for(const dir of [-1,1]){
+      const x=p.x+dir*(w+8);
+      this.fx.lineStyle(2,c,.7).lineBetween(x,p.y-10,x+dir*6,p.y-4).lineBetween(x+dir*6,p.y-4,x,p.y+3);
+    }
   }
   hitHero(dmg,x,heavy=false){
     const s=this.s;
@@ -344,7 +350,8 @@ class NamelessBoss{
     this.syncTargets();
     if(a.kind==="doors"){zoneSfx("portal-bounce");return}
     const x=this.boss.x;
-    playCue(a.kind==="swipe"?"foe-blade":"boss-heavy",a.kind==="tall-slam"?.83:1);
+    const pitch=a.kind==="tall-slam"?.83:1;
+    playCue(a.kind==="swipe"?"foe-blade":"boss-heavy",pitch);
     s.fxShake(180,.004);
     if(a.kind==="swipe")s.fxDust(x+a.dir*140,GROUND_Y+2,.95,.5);
     else s.fxDust(x+a.dir*75,GROUND_Y+2,1.85,.7);
