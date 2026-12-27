@@ -1316,7 +1316,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
-       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7"},
+       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-140},{x1:790,x2:950,top:GROUND_Y-140}],
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),

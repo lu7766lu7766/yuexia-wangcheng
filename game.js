@@ -1464,8 +1464,10 @@ function levelPane(){
   <ol class="level-perks">${LEVEL_PERKS.map(([at,text])=>`<li class="${lv>=at?"on":""}"><b>Lv ${at}</b>${text}</li>`).join("")}</ol>
   ${TRIAL.on?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試期間試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
 /* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
-const dollImages=new Map();
-function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();im.onload=()=>done(im);im.onerror=()=>{dollImages.delete(src);done(null)};im.src=src}));return p}
+const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
+function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();
+ const n=dollFails.get(src)||0,fail=()=>{clearTimeout(slow);dollFails.set(src,n+1);if(dollImages.get(src)===p)dollImages.delete(src);done(null)},slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS); /* 連線卡住沒有回應也算失敗：中斷並清掉，才能重抓 */
+ im.onload=()=>{clearTimeout(slow);done(im)};im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src}));return p} /* 失敗過就換個查詢字串：同一網址會排在卡住的那一條後面 */
 let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
@@ -4120,7 +4122,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   mobArt(pre){
     const [sh,mode,maxH]={sk:["skeleton","walk",224],grimoire:["enemy-grimoire","fly",196],gargoyle:["enemy-gargoyle","fly",224],imp:["enemy-letter-imp","fly",168]}[pre];
     const have=this.mobSheets[pre],real=typeof FOE_ART!=="undefined"&&!!this.foeSheet(FOE_MOBS[pre].art,true);
-    if(have&&(!real||have.walk.startsWith("foe-")))return have;
+    if(have&&this.textures.exists(have.walk)&&(!real||have.walk.startsWith("foe-")))return have;
     if(real&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";return this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k}}
     this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
     const sheets=this.mobSheets[pre]={};

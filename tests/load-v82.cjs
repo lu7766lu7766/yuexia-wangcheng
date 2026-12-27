@@ -28,6 +28,7 @@ async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing =
     if (/\.(js|css|html|webmanifest)$/.test(file)) { body = zlib.gzipSync(body); head['Content-Encoding'] = 'gzip'; }
     head['Content-Length'] = body.length; log.push([file, body.length]);
     const send = () => { res.writeHead(200, head); res.end(body); }, wait = delay(file, body.length);
+    if (wait < 0) return; /* 連線卡住：一直不回應 */
     if (wait) setTimeout(send, wait); else send();
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -234,6 +235,46 @@ test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房'
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
   const art = await artOf(page);
   assert.equal(art.mobs.length, 1); assert.equal(art.mobs[0][1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(art.mobs[0][2], false);
+});
+
+test('v87 連線卡住不回應：先用替代圖；網路恢復後再進房就換回真的身體', { timeout: 240000 }, async t => {
+  let stuck = true;
+  const srv = await serve(t, { delay: f => stuck && f === 'assets/hd81/foe-gargoyle-s.webp' ? -1 : 0 }), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  await page.evaluate(() => { DOLL_WAIT_MS = 1500; battleScene.finishPractice(true); Zones.enter('trunk-hall', 'to-pier'); });
+  await inRoom(page, 'trunk-hall');
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  assert.equal((await artOf(page)).mobs[0][1], 'enemy-gargoyle-walk-motion');
+  await walk(page, 'trunk-hall'); await inRoom(page, 'trunk-hall');
+  stuck = false; const mark = srv.log.length;
+  await page.waitForTimeout(1600);
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  assert.ok(srv.asked(mark).includes('assets/hd81/foe-gargoyle-s.webp'), '恢復後要重抓');
+  await page.waitForFunction(() => battleScene.textures.exists('foe-gargoyle-s'));
+});
+
+test('v87 地圖室：礦坑伏擊與冒牌站跳出來的怪，讀檔直接進房也有自己的身體', { timeout: 240000 }, async t => {
+  const srv = await serve(t), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  await page.evaluate(() => battleScene.finishPractice(true));
+  /* 每間房宣告會出場的怪都要認得 */
+  assert.deepEqual(await page.evaluate(() => Object.keys(ZONES.rooms).flatMap(k => roomFoes(k).filter(f => !FOE_ART[f]?.s).map(f => k + ':' + f))), []);
+  await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-1', 'map-2', 'map-3', 'map-4', 'map-5'); Zones.enter('map-6', 'to-map5'); });
+  await inRoom(page, 'map-6');
+  assert.deepEqual(await page.evaluate(() => ['foe-grimoire-s', 'foe-skeleton-s'].filter(k => !battleScene.textures.exists(k))), []);
+  await page.evaluate(() => { save(true); flushAuto(); });
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'map-6');
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.hero.x = 420; });
+  await page.waitForFunction(() => battleScene.mobs.getChildren().length >= 2, null, { timeout: 20000 });
+  withArt(await artOf(page), ['grimoire', 'skeleton']);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  /* 總站：冒牌站會輪流跳出兩種 */
+  await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-ambush', 'map-7'); Zones.enter('map-8', 'to-map7'); });
+  await inRoom(page, 'map-8');
+  await page.evaluate(() => { save(true); flushAuto(); sessionStorage.removeItem('wangcheng-autoreload-at'); }); /* 一分鐘內重整兩次會回主選單，這裡不測那個 */
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'map-8');
+  await page.evaluate(() => battleScene.spawnMobs([[600, 'grimoire'], [800, 'skeleton']]));
+  withArt(await artOf(page), ['grimoire', 'skeleton']);
 });
 
 test('v87 舊長廊（大地圖關掉）照常：石牆、亮門、四種小怪開場就在', { timeout: 180000 }, async t => {

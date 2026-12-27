@@ -63,7 +63,8 @@ function foeFrame(kind,name){return FOE_ART[kind]?.names.indexOf(name)??-1}
 function roomFoes(key){
   const r=typeof ZONES!=="undefined"?ZONES.rooms[key]:null;
   return [...new Set([...key==="cloud-pier"?["skeleton"]:[], /* 雲渡口第一堂課的陪練 */
-    ...[...r?.mobs||[],...r?.ambush?.mobs||[]].map(m=>m[1])])];
+    ...r?.foes||[], /* 機關自己叫怪的房間（spawnMobs 寫在機關裡）要在房間資料宣告 foes:[種類] */
+    ...[...r?.mobs||[],...r?.ambush?.mobs||[],...(r?.things||[]).flatMap(t=>t.mobs||[])].map(m=>m[1])])];
 }
 function sceneFoes(cfg){
   if(cfg.mode==="quest")return cfg.zone?roomFoes(cfg.zone):[];

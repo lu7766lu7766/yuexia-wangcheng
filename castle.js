@@ -517,7 +517,7 @@ const Castle={
     const loadFoe=async(k,u)=>{
       if(await load(k,u)||await load(k,u+"?retry=1"))return true;
       await load(...FOE_BACKUP[k.slice(4,-2)]);return false};
-    const within=(list,ms)=>Promise.race([Promise.all(list),new Promise(res=>setTimeout(()=>res([false]),ms))]);
+    const within=(list,ms)=>{let t;return Promise.race([Promise.all(list),new Promise(res=>{t=setTimeout(()=>res([false]),ms)})]).finally(()=>clearTimeout(t))};
     const isFoe=([k])=>k.startsWith("foe-");
     try{ /* 背景慢了有底色頂著；怪物一定要有身體，多等一下 */
       const ok=await Promise.all([
