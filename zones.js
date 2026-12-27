@@ -8,6 +8,7 @@ const ZONE_REACH=140,ZONE_COOL=450; /* 敲得到機關的距離；同一個機�
 /* 手機安全邊：左下搖桿到 x≈220、右下技能鈕從 x≈930 起。房間資料標 safe:true 的房，
    要按上的東西和球的出口都放在 [250, 房寬-250]，鏡頭不再往右讓位（padR=0），進房落點也收進安全範圍。 */
 const ZONE_SAFE=250;
+const ZONE_LIFT={feet:225,max:70}; /* 盤面房：腳站得比 feet 高，鏡頭往上讓；max＝地面剛好貼到畫面下緣 */
 const zoneSafeX=(def,x)=>def?.safe&&!isDesktop()?Math.max(ZONE_SAFE+10,Math.min((def.width||1170)-ZONE_SAFE-20,x)):x;
 const ZONE_KEYS=[["drop","水滴"],["moon","月亮"],["bell","鐘"]];
 /* 貼圖鍵一律 z- 開頭（hero- 與 w- 換角色時會被清掉） */
@@ -713,11 +714,13 @@ class ZoneRoom{
           if(scroll>0){const sf=over/scroll;im.setScrollFactor(sf,0);im.x=-s.padL*sf}else im.x=-s.padL-over/2;
         }
       }
+      if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
     }else if(d.bg){
       /* 貼圖逾時／載入失敗備援：畫石牆底色，絕不出現空背景 */
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
       this._bgImg=s.add.rectangle((d.width+s.padR-s.padL)/2,270,Math.max(1290,d.width+s.padL+s.padR+400),560,0x16192e,1).setDepth(1.2);
+      if(d.smallMap)this._bgImg.setScrollFactor(1,0);
     }
     for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
   }
@@ -786,7 +789,7 @@ class ZoneRoom{
     const view=this.s.cameras.main.worldView,c=this.s.game.canvas.getBoundingClientRect(),b=base.getBoundingClientRect(),k=c.width/1170,m=c.height/540;
     document.body.classList.toggle("stick-yield",this.things.some(t=>{
       if(!t.use)return false;
-      const x=c.left+(t.x-view.x)*k,y=c.top+((t.base??GROUND_Y)-40)*m;
+      const x=c.left+(t.x-view.x)*k,y=c.top+((t.base??GROUND_Y)-40-view.y)*m;
       return x>b.left-20&&x<b.right+20&&y>b.top-20&&y<b.bottom+20;
     }));
   }
@@ -796,6 +799,22 @@ class ZoneRoom{
     const names=z?.names&&Object.keys(z.names).length?z.names:ZONES.names;
     const node=this.nodeOf(this.key),part=Object.keys(ZONES.rooms).filter(k=>this.nodeOf(k)===node);
     return part.length>1?(names[node]||this.data.name)+" "+(part.indexOf(this.key)+1)+"/"+part.length:this.data.name;
+  }
+  /* 盤面房的高台貼著畫面頂：站上去鏡頭往上讓一點，人不鑽到血條和按鈕底下（最多讓到地面貼著畫面下緣） */
+  liftView(dt){
+    if(!this.data.smallMap)return;
+    const s=this.s,b=s.hero.body;
+    if(b.blocked.down||b.touching.down)this.standY=b.bottom;
+    const want=Math.max(-ZONE_LIFT.max,Math.min(0,(this.standY??GROUND_Y)-ZONE_LIFT.feet)),now=this.lift||0;
+    if(want===now)return;
+    this.lift=Math.abs(want-now)<.5?want:now+(want-now)*Math.min(1,dt/160);
+    s.cameras.main.setBounds(0,this.lift,s.worldW+s.padR,540); /* 邊界高度剛好一個畫面，鏡頭就停在 lift */
+  }
+  /* 盤面房右上高台：人走到縮小的小地圖底下時，小地圖淡到看得見人 */
+  fadeMap(){
+    if(!this.data.smallMap||!this.mapG)return;
+    const s=this.s,cam=s.cameras.main,a=this.mapArea||ZONE_MAP,x=s.hero.x-cam.scrollX,top=s.hero.body.bottom-cam.scrollY-170;
+    this.mapG.setAlpha(x+50>a.x&&top<a.bottom?.2:.8);
   }
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
     /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
@@ -1010,13 +1029,10 @@ class ZoneRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,y=s.hero.body.bottom,m=CASTLE.edgeMargin,w=s.worldW;
     const abilMap={wolf:"狼",bat:"蝙蝠",mist:"霧"};
-    /* 站著按上由頭上符號決定，這裡只處理飛行與搖桿的方向輸入。 */
-    const upPressed=s.flying&&(KeyInput.isDown("door")||KeyInput.isDown("jump")||BattleInput.jump)||BattleInput.axisY<-.45;
-    const taken=op=>{
-      if(s.flying)return false;
-      const p=this.near();
-      return !!(s.carrying||p&&p.id!==op.id);
-    };
+    /* 往上：站著按「進門」鍵走頭上符號那一套（tryEnterDoor，樓梯也是一樣可按的東西）；這裡接飛行中（按上或上升）和手機推搖桿。
+       站著時手上抱著東西、或頭上符號指的是別樣東西，往上就歸那樣東西，不被旁邊的樓梯帶走 */
+    const upPressed=(s.flying&&(KeyInput.isDown("door")||KeyInput.isDown("jump")||BattleInput.jump))||(BattleInput.axisY<-.45);
+    const taken=op=>{if(s.flying)return false;const p=this.near();return !!(s.carrying||p&&p.id!==op.id)};
     const downPressed=KeyInput.isDown("down")||(BattleInput.axisY>.45);
     let hit=null;
     for(const op of ops){
@@ -1197,17 +1213,24 @@ class ZoneRoom{
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     for(const w of this.walls)w.sprite?.setVisible(w.show());
-    this.drawGoal();this.makeRoom(b);this.yieldStick(time);
+    this.liftView(dt);this.fadeMap();this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;
     const cam=s.cameras.main,ease=Math.min(1,dt/90),area=this.mapArea||ZONE_MAP;
+    /* 目標物的名字、和會壓到主角頭上符號的名字都往上讓；好幾塊一起讓時，離目標最近的放最下面，會疊到的再往上一格 */
+    const up=[],crowd=p=>Math.abs(p.x-at.x)<70||Math.abs(p.x-s.hero.x)<p.t.width/2+28;
+    if(at)for(const p of this.plates.filter(p=>(!p.show||p.show())&&p.y0<b.bottom&&crowd(p)).sort((m,n)=>Math.abs(m.x-at.x)-Math.abs(n.x-at.x))){
+      let y=Math.min(p.y0,b.bottom-(s.carrying?258:226)); /* 抱著東西時頭上符號掛得更高 */
+      while(up.some(q=>Math.abs(q.p.x-p.x)<(q.p.t.width+p.t.width)/2+8&&Math.abs(q.y-y)<28))y-=28;
+      up.push({p,y});
+    }
     for(const p of this.plates){
       if(p.show)p.t.setVisible(p.show());
       /* 只讓原本就在主角腳上方的名字往上讓：平台下面的名牌不能被拉到畫面外 */
-      const want=at&&p.y0<b.bottom&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
+      const want=up.find(q=>q.p===p)?.y??p.y0;p.t.y+=(want-p.t.y)*ease;
       /* 半截在畫面外、壓到右上小地圖、或中層的名字被推到目標文字那裡時淡掉（跟長廊門牌一樣） */
-      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y<100&&p.t.y<p.y0-1||x+half>area.x&&p.t.y>area.top&&p.t.y<area.bottom;
+      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y-cam.scrollY<100&&p.t.y<p.y0-1||x+half>area.x&&p.t.y-cam.scrollY>area.top&&p.t.y-cam.scrollY<area.bottom;
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
     }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){

@@ -4282,6 +4282,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     m.im.setVisible(!!m.kind);if(!m.kind)return;
     const pop=this.fxReduced?1:Phaser.Math.Easing.Back.Out(Phaser.Math.Clamp((time-m.since)/180,.2,1)),bob=this.fxReduced?0:Math.sin(time/230)*3;
     m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:this.carrying?188:156)+bob);
+    /* 盤面房的高台：符號會頂到血條、提示那一排時改掛在頭的旁邊（朝畫面中間那側） */
+    const cam=this.cameras.main;
+    if(this.quest?.data?.smallMap&&m.im.y-m.im.displayHeight-cam.scrollY<60)
+      m.im.setPosition(this.hero.x+(this.hero.x-cam.scrollX<585?64:-64),this.hero.body.bottom-92+bob);
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
