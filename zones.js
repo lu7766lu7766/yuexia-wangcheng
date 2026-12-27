@@ -971,7 +971,8 @@ class ZoneRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,y=s.hero.body.bottom,m=CASTLE.edgeMargin,w=s.worldW;
     const abilMap={wolf:"狼",bat:"蝙蝠",mist:"霧"};
-    const upPressed=KeyInput.isDown("up")||(BattleInput.axisY<-.45);
+    /* 往上＝「進門」鍵（預設 ↑）；飛行中按上升鍵也算；手機推搖桿。（沒有 up 這個按鍵代號） */
+    const upPressed=KeyInput.isDown("door")||(s.flying&&(KeyInput.isDown("jump")||BattleInput.jump))||(BattleInput.axisY<-.45);
     const downPressed=KeyInput.isDown("down")||(BattleInput.axisY>.45);
     let hit=null;
     for(const op of ops){
