@@ -3622,8 +3622,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const t of this.floorTiles||[])t.destroy();
     this.floorTiles=[];
     if(!this.textures.exists("raw-floor"))return;
-    for(const [x1,to] of spans){
-      const x2=to===this.worldW?to+this.padR:to;
+    for(const [from,to] of spans){
+      const x1=from===0?from-this.padL:from,x2=to===this.worldW?to+this.padR:to;
       const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
       ft.tileScaleX=0.21;ft.tileScaleY=0.21;this.floorTiles.push(ft);
     }
@@ -3745,7 +3745,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 有缺口的地面切成幾段：長廊的斷橋、城門分區房間的缺口 */
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
-    /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面 */
+    /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面；padL 同理讓開左下搖桿 */
+    this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
     this.padR=zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0;
     this.floorTiles=[];this.buildFloor(spans);
     this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
@@ -3918,7 +3919,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateDoorPrompt();
     this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.boardFade=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
-    this.cameras.main.setBounds(0, 0, this.worldW+this.padR, 540);
+    this.cameras.main.setBounds(-this.padL, 0, this.worldW+this.padL+this.padR, 540);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
        roundPixels=false：整數吸附會在減速段讓背景一格一格跳、與人物亞像素位移互相抖動 */
     this.cameras.main.startFollow(this.hero, false, 0.08, 0.08);

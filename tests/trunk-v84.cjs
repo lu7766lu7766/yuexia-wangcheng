@@ -60,8 +60,8 @@ async function take(page, from, op) {
     /* 守衛房（守衛廳、大廳守衛房）沒有 things：門是出口，守衛廳另有一扇通大廳 */
     if (!q.thing) return op.kind === 'door' ? { x: op.id === 'to-hall' ? q.hallDoor.x : q.data.exit, y: GROUND_Y, type: 'door' } : null;
     if (op.kind !== 'door' && op.dir !== 'up' && op.dir !== 'down') return null;
-    /* 開口代號跟機關名字不同的：主幹的大廳大門、大廳的捷徑信櫃 */
-    const named = { 'to-hall1': 'door-pro-02', 'short-hall': 'shelf' }[op.id];
+    /* 開口代號跟機關名字不同的：主幹的大廳大門、大廳的捷徑信櫃、主幹的回信室大門 */
+    const named = { 'to-hall1': 'door-pro-02', 'short-hall': 'shelf', 'to-reply1': 'door-pro-05' }[op.id];
     const t = named && q.thing(named)?.use ? q.thing(named) : q.thing(op.id)?.use ? q.thing(op.id) : q.things.find(t => t.use && (t.def.op?.id === op.id || (typeof t.def.to === 'function' ? t.def.to() : t.def.to) === op.to));
     return t ? { x: t.x, y: t.base, type: t.def.type, id: t.id } : { missing: true };
   }, op.id);
@@ -102,10 +102,11 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
   for (const op of list) {
     const gate = op.from === 'court' && op.id === 'gate';
     if (!gate) await openAll(page);
-    /* v85 信使大廳、v86 地圖室：機關全開、城門點亮；密室要有霧穿／狼衝 */
+    /* v85 信使大廳、v86 地圖室、v88 回信室：機關全開、城門點亮；密室要有霧穿／狼衝 */
     await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
+      const r = zoneWorld('pro-05'); if (r) { r.solved = ['reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short']; r.short = ['trunk']; delete r.puzzle; }
       S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true } : {}; save(true);
     }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */

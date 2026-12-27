@@ -115,7 +115,7 @@ async function beatGuard(page, snap) {
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.waitForTimeout(300);
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回回信室看看').click(); });
-  await inRoom(page, 'reply-1');
+  await inRoom(page, 'reply-8');
 }
 
 test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁名詞', { timeout: 60000 }, async t => {
@@ -126,13 +126,21 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
       ok: !!z && z.built,
       errs: Castle.check(),
       built: Object.entries(z.rooms).filter(([, v]) => v.built).map(([k]) => k).sort(),
-      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 2 && r.grid.y >= -5 && r.grid.y <= -2)
+      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 2 && r.grid.y >= -5 && r.grid.y <= -2),
+      r9Grid: z.rooms['reply-9'].grid,
+      r8GuardDir: Castle.openings('reply-8').find(o => o.id === 'to-guard')?.dir,
+      r9Openings: Castle.openings('reply-9').map(o => [o.id, o.dir, o.to]),
+      r1HasGuard: ZONES.rooms['reply-1'].things.some(t => t.id === 'to-guard') || Castle.openings('reply-1').some(o => o.id === 'to-guard')
     };
   });
   assert.equal(r.ok, true);
   assert.deepEqual(r.errs, []);
   assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9']);
   assert.equal(r.boundsOk, true);
+  assert.deepEqual(r.r9Grid, { x: 2, y: -5, w: 1, h: 1 });
+  assert.equal(r.r8GuardDir, 'up');
+  assert.deepEqual(r.r9Openings, [['to-reply8', 'down', 'reply-8']]);
+  assert.equal(r.r1HasGuard, false);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   for (const f of fs.readdirSync(path.join(ROOT, 'assets/hd88')).filter(n => n.endsWith('.webp'))) {
     assert.ok(sw.includes(`assets/hd88/${f}`), 'sw.js 缺 ' + f);
@@ -242,6 +250,20 @@ test('v88 全 10 房截圖（進場／進行中／解開）＋房 2 抬人碰頂
   await shot(page, 'reply-10-in');
   await walk(page, 860); await pressUp(page); await page.waitForTimeout(250);
   await shot(page, 'reply-10-solved');
+
+  /* 大地圖全覽 pro-05 形狀（含 reply-9 在 reply-8 右上方） */
+  await page.evaluate(() => {
+    const seen = zoneWorld('pro-05').seen;
+    for (const k of ['reply-1', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-10']) {
+      if (!seen.includes(k)) seen.push(k);
+    }
+    const ts = zoneWorld('trunk').seen;
+    if (!ts.includes('trunk-upper')) ts.push('trunk-upper');
+    showMap();
+  });
+  await page.waitForTimeout(450);
+  await shot(page, 'castle-map-pro05');
+  await page.evaluate(() => { document.getElementById('cmClose')?.click?.(); if (document.getElementById('scr-map') && !document.getElementById('scr-map').classList.contains('hidden')) closeMap?.(); });
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) {
@@ -361,7 +383,15 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-8'));
     await enterDoor('to-guard', 'reply-9');
     await beatGuard(page);
-    /* 原路折返確認不會被困：前廳 → 房 2 → 前廳 → 主幹上層迴廊 */
+    /* 守衛房出來回到 reply-8 → 捷徑梯已自動放下，直通上層迴廊 → 點亮後大門會先開 #roomPanel，點「再次挑戰守衛」回前廳 → 房 2 → 前廳 → 上層迴廊 */
+    assert.equal(await page.evaluate(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short')), true, '解完 reply-8 捷徑梯應自動放下');
+    await enterDoor('short-reply', 'trunk-upper');
+    const doorX = await page.evaluate(() => battleScene.quest.thing('door-pro-05')?.x);
+    await walk(page, doorX);
+    await pressUp(page);
+    await page.waitForSelector('#roomPanel:not(.hidden)', { timeout: 10000 });
+    await page.click('#roomQuest');
+    await inRoom(page, 'reply-1');
     await crossEdge('right', 'reply-2');
     await crossEdge('left', 'reply-1');
     await enterDoor('to-trunk', 'trunk-upper');
@@ -385,7 +415,8 @@ test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊�
   assert.ok(meta.r4Goal.includes('左'), 'reply-4 目標應指左邊閘門：' + meta.r4Goal);
   assert.equal(meta.r6Need, 'reply-ambush', 'reply-6 to-reply7 必須等 reply-ambush');
 
-  /* 2. 十房不帶入口（entry="" / safe=""）進場不可困在閘門後 */
+  /* 2. 十房不帶入口（entry="" / safe=""）進場不可困在閘門後，並記錄 2/5/7/10 落點 */
+  const spawns = {};
   for (const key of ['reply-1', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-10']) {
     await page.evaluate(() => { const w = zoneWorld('pro-05'); w.safe = ''; Castle.world().entry = ''; });
     await go(page, key, '');
@@ -393,17 +424,19 @@ test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊�
     const info = await page.evaluate(k => {
       const hx = battleScene.hero.x, w = battleScene.quest.data.width || 1170;
       if (k === 'reply-8') return { ok: hx < 1500, hx };
+      if (k === 'reply-5') return { ok: hx === 420, hx };
       return { ok: hx > 20 && hx < w - 20, hx };
     }, key);
     assert.ok(info.ok, `${key} 無入口落點不安全 x=${info.hx}`);
+    if (['reply-2', 'reply-5', 'reply-7', 'reply-10'].includes(key)) spawns[key] = Math.round(info.hx);
   }
+  t.diagnostic('無入口桌面落點：' + JSON.stringify(spawns));
 
-  /* 3. 捷徑梯雙向互通 trunk-upper reply-ladder */
-  await page.evaluate(() => { const w = zoneWorld('pro-05'); if (!w.solved.includes('reply-8')) w.solved.push('reply-8'); save(true); });
+  /* 3. reply-8 已解時（含舊存檔未設 short）進房自動放捷徑梯，且雙向互通 trunk-upper reply-ladder */
+  await page.evaluate(() => { const w = zoneWorld('pro-05'); if (!w.solved.includes('reply-8')) w.solved.push('reply-8'); w.short = []; w.solved = w.solved.filter(x => x !== 'reply-short'); save(true); });
   await go(page, 'reply-8', 'to-reply7');
-  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
-  await pressUp(page);
   await page.waitForFunction(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short'), null, { timeout: 10000 });
+  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
   await pressUp(page);
   await inRoom(page, 'trunk-upper');
   await walk(page, await page.evaluate(() => battleScene.quest.thing('reply-ladder').x));
@@ -438,5 +471,73 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
     await go(page, 'reply-8', 'to-reply7');
     await page.waitForTimeout(400);
     await shot(page, `reply-8-${w}`);
+    if (w === 844) {
+      /* 房 4 手機橫樑燈圖徽截圖 */
+      await go(page, 'reply-4');
+      await actHandle(page, 'open:moon');
+      await actHandle(page, 'open:star');
+      await page.waitForTimeout(300);
+      await shot(page, 'reply-4-mid-844');
+      /* 房 7 手機截圖 */
+      await go(page, 'reply-7');
+      await page.waitForTimeout(350);
+      await shot(page, 'reply-7-844');
+    }
   });
 }
+
+test('v88 手機 844×390 padL：edgeGo、門（reply-ladder）、重新整理三種進 reply-8 左界與背景一致，離開重設 0', { timeout: 150000 }, async t => {
+  const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true });
+  await enterReply(page, 'reply-1');
+  await page.evaluate(() => {
+    const w = zoneWorld('pro-05');
+    if (!w.solved.includes('reply-7')) w.solved.push('reply-7');
+    if (!w.solved.includes('reply-8')) w.solved.push('reply-8');
+    if (!w.short.includes('trunk')) w.short.push('trunk');
+    save(true);
+  });
+  const checkPadL = async label => {
+    const r = await page.evaluate(() => {
+      const s = battleScene, cam = s.cameras.main, bg = s.quest._bgImg;
+      const b = cam.getBounds();
+      cam.scrollX = -180;
+      const bgScreenLeft = bg ? bg.x - cam.scrollX * bg.scrollFactorX : null;
+      return { padL: s.padL, boundX: b.x, boundW: b.width, worldX: cam.worldView.x, bgScreenLeft };
+    });
+    assert.equal(r.padL, 180, `${label} padL`);
+    assert.equal(r.boundX, -180, `${label} boundX`);
+    assert.ok(r.bgScreenLeft !== null && r.bgScreenLeft <= 1, `${label} 背景未蓋到左緣：${r.bgScreenLeft}`);
+    return r;
+  };
+  /* 1. edgeGo：從 reply-7 往右走過邊緣進 reply-8 */
+  await go(page, 'reply-7', '');
+  await page.evaluate(() => { const q = battleScene.quest; q.place(1630, GROUND_Y); });
+  await page.keyboard.down('ArrowRight');
+  try { await inRoom(page, 'reply-8'); } finally { await page.keyboard.up('ArrowRight'); }
+  await page.waitForTimeout(250);
+  await checkPadL('edgeGo');
+  await shot(page, 'reply-8-padl-edge-844');
+
+  /* 離開回 trunk-upper，padL 應歸零 */
+  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
+  await pressUp(page);
+  await inRoom(page, 'trunk-upper');
+  assert.equal(await page.evaluate(() => battleScene.padL), 0, '離開 reply-8 後 padL 應重設為 0');
+
+  /* 2. 門：從 trunk-upper 按 reply-ladder 進 reply-8 */
+  await walk(page, await page.evaluate(() => battleScene.quest.thing('reply-ladder').x));
+  await pressUp(page);
+  await inRoom(page, 'reply-8');
+  await page.waitForTimeout(250);
+  await checkPadL('door');
+
+  /* 3. 整頁重新整理：回到 reply-8 後 padL 與背景左緣一致 */
+  await page.evaluate(() => { save(true); });
+  await page.reload();
+  await page.waitForFunction(() => preloadState.done);
+  if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
+  await inRoom(page, 'reply-8');
+  await page.waitForTimeout(250);
+  await checkPadL('reload');
+  await shot(page, 'reply-8-padl-reload-844');
+});
