@@ -219,11 +219,12 @@ const FOE_SCENE={
   },
   stoneFoeHit(m,face,hit){
     const kind=m.getData("kind"),a=m.stoneAct,stage=a?.stage;
-    if(kind==="rollbug")return stage==="rest"?2:stage==="go"?.15:1;
+    const ultimate=hit?.ultimate||hit?.quake||hit?.starWave!==undefined;
+    if(kind==="rollbug")return stage==="rest"?2:stage==="go"&&!ultimate?.15:1;
     if(kind!=="boneguard"||stage==="rest")return 1;
     const front=(hit?.originX??this.hero.x)-m.x;
     if((Math.abs(front)<2?-face:Math.sign(front))!==(m.flipX?-1:1))return 1;
-    if(hit?.ultimate||hit?.quake||hit?.starWave!==undefined){
+    if(ultimate){
       m.stoneAct={stage:"rest",age:0};m.setData("telegraphUntil",0);
       m.setVelocityX(0);
       playCue("shield-break");

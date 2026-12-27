@@ -166,14 +166,15 @@ test('石骨兵與滾石蟲：房間抓圖、真姿勢、破綻、菁英和掉�
     const exposed = guard.stoneAct.stage;
     bug.stoneAct = { stage: 'go', dir: -1, age: 0 };
     const shell = hit(bug, bug.x + 60, -1);
+    const shellUltimate = hit(bug, bug.x + 60, -1, { ultimate: true });
     bug.stoneAct.stage = 'rest';
     const belly = hit(bug, bug.x + 60, -1);
     const loot = ['boneguard', 'rollbug'].map(kind => [lootTable(kind, { job: S.job }).length, lootTable(kind, { job: S.job, elite: true }).length]);
-    return { names: names.sort(), feet, stand, dodge, front, back, breaking, exposed, shell, belly, loot, elite: guard.elite.name };
+    return { names: names.sort(), feet, stand, dodge, front, back, breaking, exposed, shell, shellUltimate, belly, loot, elite: guard.elite.name };
   });
   assert.deepEqual(r.names, ['boneguard', 'rollbug']);
   assert.deepEqual(r.feet, [470, 470]);
-  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.belly], [2, 10, 10, 'rest', 2, 20]);
+  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.shellUltimate, r.belly], [2, 10, 10, 'rest', 2, 10, 20]);
   assert.deepEqual(r.stand.map(x => x.dmg), [12, 10], JSON.stringify(r));
   assert.deepEqual(r.dodge.map(x => x.dmg), [0, 0], JSON.stringify(r));
   assert.ok(r.stand[0].seen.includes('windup') && r.stand[0].seen.includes('bash') && r.stand[0].seen.includes('recover'));
