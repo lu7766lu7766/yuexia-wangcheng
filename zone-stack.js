@@ -243,7 +243,7 @@
     const heldId=()=>{const h=Carry.holding();return h&&sprites[h.id]===h?h.id:null};
     /* 全部條件都成立：扣住（石頭不能再搬），出口打開 */
     function check(){
-      if(!done()&&room.unlocked(state)){part.solve(flag);zoneSfx("gate-open");s.fxShake(240,.004)}
+      if(!done()&&room.unlocked(state)){part.solve(flag);zoneSfx("gate-open");s.fxShake(240,.004);refresh(true)} /* 解開以後再畫一次：石閘要收起來 */
     }
 
     function pick(id){
@@ -288,7 +288,7 @@
     const reachX=slot=>g.X(room.slots[slot].x+(REACH[N]?.[slot]||0));
     const standingOn=slot=>{const under=COVER[N]?.[slot];if(!under)return false;const [a,b]=g.span(...(FILLS[N]?.[slot]||[room.sites[under].left,room.sites[under].right])),h=s.hero;
       return h.x>a&&h.x<b&&Math.abs(h.body.bottom-(siteY(under)??F))<6};
-    return {N,g,room,sprites,reachX,standingOn,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
+    return {N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
       dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
   }
 

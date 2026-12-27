@@ -184,6 +184,7 @@ async function play(page, n) {
   for (const step of solutions[n].steps) await act(page, step);
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(k => zoneWorld('ch1-stack').solved.includes(k), 'stack-' + n), true, n + ' 房解開');
+  assert.equal(await page.evaluate(() => battleScene.quest.stack.gateShown()), false, n + ' 房解開後石閘的圖收起來');
   const queue = [[solutions[n].end, []]], seen = new Set([solutions[n].end.island]);
   while (queue.length) {
     const [s, route] = queue.shift();
