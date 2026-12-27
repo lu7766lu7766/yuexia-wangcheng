@@ -21,10 +21,10 @@ const PASS_DROPS=[
 ];
 const PASS_FIXED=["a-tower","o5","o3","c-lens","o4"];
 const PASS_WEAR=[
- ["outfit",4,["o0","o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11"]],
+ ["outfit",4,["o0","o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11","o12"]],
  ["boots",3,["b0","b-moon","b-wind","b-iron","b-gold","b-spike","b-slip","b-star"]],
- ["charm",4,[null,"c-ask","c-fire","c-gold","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix"]],
- ["aura",4,[null,"a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass"]]
+ ["charm",4,[null,"c-ask","c-fire","c-gold","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix","c-scout"]],
+ ["aura",4,[null,"a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass","a-atlas"]]
 ];
 const PASS_WEAPONS=[
  ["w-builder-0","w-builder-1","w-builder-2","w-builder-3","w-builder-4","w-builder-5","w-builder-6","w-builder-7"],
