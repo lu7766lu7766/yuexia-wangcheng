@@ -19,7 +19,8 @@ const MAP_TEX={
   ...Object.fromEntries([
     "bridge-0","bridge-1","bridge-2","bridge-3",
     "cart","cart-stone","cart-front",
-    "crest-1","crest-2","crest-3","crest-4","crest-fake",
+    "chasm-deep","chasm-left","chasm-right",
+    "crest-1","crest-2","crest-3","crest-4","crest-fake","crest-tower",
     "lever","rail","rail-dead","rail-bridge","recall-bell",
     "roster","roster-old",
     "sign","sign-old","sign-new","sign-fake",
@@ -270,7 +271,7 @@ const MapRosterUI=(()=>{
     const style=document.createElement("style");
     style.id="mapRosterStyle";
     style.textContent=`
-      #mapRosterBtn{position:fixed;left:12px;top:72px;z-index:26;display:inline-flex;align-items:center;gap:6px;
+      #mapRosterBtn{position:fixed;left:12px;top:108px;z-index:26;display:inline-flex;align-items:center;gap:6px;
         padding:6px 12px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.9);
         color:#ffe9a8;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #mapRosterBtn[hidden]{display:none}
@@ -296,7 +297,7 @@ const MapRosterUI=(()=>{
       .mr-old-no{text-decoration:line-through;color:#e09a9a;margin-right:6px;font-size:13px}
       .mr-note{margin:10px 0 0;font-size:13px;color:#d6ccb5;line-height:1.45}
       .mr-sub{display:flex;gap:12px;margin-top:8px;font-size:13px;color:#ffe694}
-      @media(max-height:420px){#mapRosterBtn{top:58px;left:10px;padding:5px 10px;font-size:12px}}
+      @media(max-height:420px){#mapRosterBtn{top:92px;left:10px;padding:5px 10px;font-size:12px}}
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
@@ -410,45 +411,26 @@ const MapRosterUI=(()=>{
   return {open,close,attach,detach,updateState,isOpen:()=>!!(overlay&&!overlay.hidden)};
 })();
 
-/* 層次斷崖（無白亮條）：覆蓋 stonePit 預設亮條，畫兩側岩壁、漸暗深淵與谷底微霧 */
+/* 斷崖：共用手繪 chasm-left／right／deep（depth 6.12–6.15 蓋過 stonePit 白亮條且接齊地磚） */
 function mapChasm(s,from,to){
-  const gap=to-from,H=82,key="m-cv-chasm-"+gap;
+  const gap=to-from,H=86;
+  if(s.textures.exists("m-chasm-deep")&&s.textures.exists("m-chasm-left")&&s.textures.exists("m-chasm-right")){
+    s.add.image(from-16,GROUND_Y-6,"m-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,H).setDepth(6.12);
+    s.add.image(from-84,GROUND_Y-8,"m-chasm-left").setOrigin(0,0).setDisplaySize(118,H).setDepth(6.15);
+    s.add.image(to+84,GROUND_Y-8,"m-chasm-right").setOrigin(1,0).setDisplaySize(118,H).setDepth(6.15);
+    return;
+  }
+  const key="m-cv-chasm-"+gap;
   if(!s.textures.exists(key)){
     const tex=s.textures.createCanvas(key,gap,H),ctx=tex.getContext();
     const bg=ctx.createLinearGradient(0,0,0,H);
     bg.addColorStop(0,"#1c243d");bg.addColorStop(.36,"#101528");bg.addColorStop(.78,"#070a15");bg.addColorStop(1,"#04060d");
     ctx.fillStyle=bg;ctx.fillRect(0,0,gap,H);
-    for(const [edgeX,dir] of [[0,1],[gap,-1]]){
-      const steps=[[34,18],[24,20],[30,22],[20,22]];let y=0;
-      for(let i=0;i<steps.length;i++){
-        const [w,h]=steps[i],x=dir>0?edgeX:edgeX-w;
-        ctx.fillStyle=i%2?"#232b42":"#2f3956";ctx.fillRect(x,y,w,h);
-        ctx.fillStyle="rgba(8,10,20,.58)";ctx.fillRect(dir>0?x+w-5:x,y,5,h);
-        ctx.fillStyle="rgba(5,7,14,.5)";ctx.fillRect(x,y+h-3,w,3);
-        y+=h;
-      }
-      ctx.fillStyle="#3c4766";ctx.beginPath();
-      if(dir>0){ctx.moveTo(0,0);ctx.lineTo(18,0);ctx.lineTo(12,7);ctx.lineTo(15,14);ctx.lineTo(0,14)}
-      else{ctx.moveTo(gap,0);ctx.lineTo(gap-18,0);ctx.lineTo(gap-12,7);ctx.lineTo(gap-15,14);ctx.lineTo(gap,14)}
-      ctx.closePath();ctx.fill();
-    }
-    const fog=ctx.createRadialGradient(gap/2,H-10,12,gap/2,H-10,gap*.55);
-    fog.addColorStop(0,"rgba(88,122,190,.30)");fog.addColorStop(.5,"rgba(46,68,120,.16)");fog.addColorStop(1,"rgba(10,14,28,0)");
-    ctx.fillStyle=fog;ctx.fillRect(0,0,gap,H);
-    for(const [rx,rw,rh] of [[gap*.22,28,10],[gap*.48,38,12],[gap*.74,30,10]]){
-      ctx.fillStyle="rgba(22,30,52,.8)";ctx.beginPath();ctx.ellipse(rx,H-6,rw,rh,0,Math.PI,0);ctx.fill();
-    }
     tex.refresh();
   }
-  s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(2.45);
-  /* 蓋掉 stonePit 兩側 78px 白色亮條，改成深石岩緣 */
-  const cap=(x,w)=>{
-    const g=s.add.graphics({x,y:GROUND_Y-8}).setDepth(2.46);
-    g.fillStyle(0x2d3650,1).fillRect(0,0,w,18);
-    g.fillStyle(0x404b6c,1).fillRect(0,0,w,3);
-    g.fillStyle(0x161b2e,1).fillRect(0,14,w,4);
-  };
-  cap(from-76,78);cap(to-2,78);
+  s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(6.12);
+  const cap=(x,w)=>{const g=s.add.graphics({x,y:GROUND_Y-8}).setDepth(6.15);g.fillStyle(0x2d3650,1).fillRect(0,0,w,18)};
+  cap(from-78,82);cap(to-4,82);
 }
 
 /* ===== 軌道與機關畫面 ===== */
@@ -1147,7 +1129,7 @@ function mapRailRoom(board,bg,doorX,text,extraDoors=[]){
     {type:"map-door",id:"exit",x:doorX,flag:key}
   ];
   const gaps=layout.chasm?[layout.chasm]:layout.bridge?.from?[{from:layout.bridge.from,to:layout.bridge.to}]:[];
-  return {name:data.name,width:layout.width,bg,ledge:"wood",gaps,platforms:[],solve:key,hintBy:"老製圖師",
+  return {name:data.name,width:layout.width,safe:true,bg,ledge:"wood",gaps,platforms:[],solve:key,hintBy:"老製圖師",
     clueText:board===8?()=>"斷橋 "+(zoneWorld("pro-03").puzzle?.["map-8"]?.br||0)+"/3":undefined,
     doneGoal:board===8?"目標：往右過橋進守衛房":board===7?"目標：往左進補橋總站":board===5?"目標：往右進礦坑門":board===4?"目標：往右進換號":board===3?"目標：往右進兩段路":"目標：往右進轉盤間",things,...text};
 }
@@ -1163,8 +1145,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-mine-decor",mapMineDecorPart);
   Castle.registerPart("map-ambush",mapAmbushPart);
   Object.assign(ZONES.rooms,{
-    "map-1":{name:"製圖前廳",width:1170,bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
-      goal:"目標：進「名冊閣」門開始運石（右側斷橋通往守衛房）",intro:"這裡是地圖室前廳，先從前方「名冊閣」的門出發運石料。",
+    "map-1":{name:"製圖前廳",width:1170,safe:true,bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
+      goal:"目標：進「名冊閣」門開始探索",intro:"這裡是地圖室前廳，可以和老製圖師聊聊再出發。",
       things:[
         {type:"map-npc",id:"npc",x:230,label:"老製圖師",lines:["先走進前方的「名冊閣」門，學會查名冊再一路運石到總站！","右側那座斷橋通往守衛房，補好三段石料就能走過去。"]},
         {type:"map-chest",id:"map-c1",x:355},
@@ -1173,43 +1155,43 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {type:"door",id:"to-guard",x:980,to:"map-9",at:"back",need:"map-8",label:"守衛房"}
       ]},
     "map-2":mapRailRoom(2,"m-bg-map-room",1136,{
-      goal:"目標：查名冊，把貨送到白塔城",
-      intro:"站牌只有號碼，先按左上「名冊」查好白塔城是幾號。",
+      goal:"目標：把貨送到白塔城",
+      intro:"站牌只有號碼，先看看左上角有什麼。",
       doneText:"白塔城收到貨了！右邊的門開了。",
       hints:[
-        {at:40,text:"點左上角「名冊」，找出白塔城對應的號碼。"},
+        {at:40,text:"點左上角「名冊」，留意白塔城對應的號碼。"},
         {at:80,text:"撥動道岔，讓亮起來的軌道接到白塔城的號碼站。",glow:"next"},
         {at:120,text:"看好了，先按發亮的這一樣。",glow:"next",demo:"next"}]}),
     "map-3":mapRailRoom(3,"m-bg-map-room",1136,{
-      goal:"目標：轉動轉盤，把貨送到金獅港",
-      intro:"四向轉盤一次轉 90 度。先看名冊找出金獅港是幾號。",
+      goal:"目標：把貨送到金獅港",
+      intro:"中間有個大轉盤，看看四周有哪些號碼站。",
       doneText:"金獅港收到貨了！右邊的門開了。",
       hints:[
-        {at:40,text:"從下方「進站軌」進轉盤，對準金獅港的號碼再發車。"},
-        {at:80,text:"按下轉盤把手，讓金色亮線指到目標站牌。",glow:"next"},
+        {at:40,text:"留意進站軌連到轉盤哪一邊，以及金獅港是幾號。"},
+        {at:80,text:"轉動轉盤，讓金色亮線指到目標站牌。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-4":mapRailRoom(4,"m-bg-map-room",1620,{
-      goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：兩趟都送達，往右進換號":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
-      intro:"先選城進中轉站，再撥那座城的道岔選房間。",
+      goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：往右進下一間":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
+      intro:"軌道分成了兩段，先看看名冊怎麼寫。",
       doneText:"兩趟都送達了！右邊通往換號的門開了。",
       hints:[
-        {at:45,text:"點「名冊」對照城號與房碼（藏書閣＝1、鐘樓＝2）。"},
-        {at:90,text:"到中轉站後走錯只會停在同一座城的另一間房，搖回車鈴再試。",glow:"next"},
+        {at:45,text:"點「名冊」留意城號與房碼有什麼對應。"},
+        {at:90,text:"走錯了可以搖回車鈴再試一次。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-5":mapRailRoom(5,"m-bg-map-room",1740,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：先搭綠色觀光線看新漆號碼":st.st>=2?"目標：往右進礦坑門":"目標：依新名冊完成貨運（"+(st.st||0)+"/2）"},
-      intro:"舊名冊有污漬！先把轉盤對準綠色觀光線，看清楚新漆號碼。",
-      doneText:"新名冊兩趟貨運都送達了！右邊通往礦坑的門開了。",
+      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：弄清楚新漆的號碼":st.st>=2?"目標：往右進礦坑門":"目標：完成兩趟貨運（"+(st.st||0)+"/2）"},
+      intro:"舊名冊有污漬，好像有條短程線可以去看看。",
+      doneText:"兩趟貨運都送達了！右邊通往礦坑的門開了。",
       hints:[
-        {at:45,text:"轉盤旁亮著鎖頭代表貨運未開，先轉到綠色觀光線發車。"},
-        {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送白塔城與金獅港。",glow:"next"},
+        {at:45,text:"轉盤旁亮著鎖頭代表貨運未開，留意觀光線通往哪裡。"},
+        {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-map6",x:1660,to:"map-6",at:"to-map5",need:"map-5",label:"礦坑"}]),
-    "map-6":{name:"礦坑",width:1170,bg:"m-bg-mine",ledge:"wood",gaps:[],
+    "map-6":{name:"礦坑",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
-      goal:"目標：打退礦坑伏擊的飛書與骷髏",intro:"礦坑裡有動靜，小心伏擊！右邊裂牆好像能用狼撞開。",
-      doneGoal:"目標：往左進深谷礦車道（右邊裂牆可變狼撞開）",
-      doneText:"伏擊清空了！左邊通往深谷礦車道的門開了。",
+      goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
+      doneGoal:"目標：前往左側開啟的門",
+      doneText:"伏擊清空了！左邊的門開了。",
       things:[
         {type:"map-mine-decor",id:"decor",x:585},
         {type:"map-ambush",id:"ambush",x:420,flag:"map-ambush",triggerX:300,mobs:[[620,"grimoire"],[810,"skeleton"]]},
@@ -1217,19 +1199,19 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {type:"map-door",id:"exit",x:46,flag:"map-ambush"}
       ]},
     "map-7":mapRailRoom(7,"m-bg-mine",44,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：坐車過深谷，到東岸開回程鎖":"目標：從東岸開車返回西岸"},
-      intro:"深谷走不過去，得自己坐礦車到東岸拉回程鎖，再開回來。",
-      doneText:"雙向通車了！左邊通往補橋總站的門開了。",
+      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：到對岸看看鎖台":"目標：返回西岸"},
+      intro:"深谷走不過去，看看礦車能通到哪裡。",
+      doneText:"雙向通車了！左邊的門開了。",
       hints:[
-        {at:45,text:"在西岸撥好轉盤與道岔，讓亮線連到東岸再發車。"},
-        {at:90,text:"到東岸後先去回程鎖台開鎖，再回東岸月台開車返回西岸。",glow:"next"},
+        {at:45,text:"西岸和東岸各有轉盤與道岔，留意亮線通到哪裡。"},
+        {at:90,text:"到對岸開鎖後，從月台開車返回西岸。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-8":mapRailRoom(8,"m-bg-station",2065,{
-      goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：往右過橋進守衛房":"目標：送石料補橋（"+b+"/3）下一站："+o.city},
-      intro:"按左上「名冊」核對徽章、軌色與招牌（由右往左），送三趟石料補橋。",
+      goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：往右過橋進守衛房":"目標：送三趟石料補橋（"+b+"/3）下一站："+o.city},
+      intro:"總站的招牌好像不太對勁，仔細核對名冊。",
       doneText:"斷橋補好了！右邊的守衛門開了，過橋吧！",
       hints:[
-        {at:45,text:"每趟要對三件事：徽章、軌道顏色、招牌由右往左的完整城名。"},
+        {at:45,text:"注意站牌上的徽章、軌道顏色與名字是不是都對得上名冊。"},
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-map7",x:92,to:"map-7",at:"to-map8",label:"回深谷道"},
@@ -1238,8 +1220,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
       things:[{type:"door",id:"back",x:90}]},
-    "map-10":{name:"廢礦道",width:1170,bg:"m-bg-mine",ledge:"wood",gaps:[],platforms:[{x1:520,x2:760,top:GROUND_Y-115}],hints:[],
-      goal:"目標：打開廢礦道的寶箱",intro:"撞開裂牆找到廢礦道了！裡面藏著舊礦車寶藏。",
+    "map-10":{name:"廢礦道",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],platforms:[{x1:520,x2:760,top:GROUND_Y-115}],hints:[],
+      goal:"目標：探索廢礦道",intro:"穿過裂牆進到廢礦道了，看看裡面藏了什麼。",
       things:[
         {type:"map-chest",id:"map-c2",x:640,base:GROUND_Y-115},
         {type:"map-chest",id:"map-c3",x:900}

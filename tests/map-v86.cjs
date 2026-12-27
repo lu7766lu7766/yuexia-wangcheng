@@ -32,10 +32,10 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
 }
 async function boot(page, job) {
   await page.evaluate(async j => {
-    TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true;
+    TRIAL.on = false; AIR_JUMP.trial = false;
     await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
   }, job);
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 }
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down
   && !battleScene.quest.busy && battleScene.quest.phase !== 'scene', key, { timeout: 30000 });
