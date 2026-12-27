@@ -51,8 +51,10 @@ const PASS_HUB=[["trunk","trunk-hall"],["trunk","trunk-east"],["trunk","trunk-up
 const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","tower1","tower2","tower3","water1","water2","water3","engine1","engine2","engine3"];
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10"];
+const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_ROOMS},
- {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)}];
+ {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
+ {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],keys:[],chests:["reply-c1","reply-c2","reply-c3"],short:{},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
 function passCrc(bits){
