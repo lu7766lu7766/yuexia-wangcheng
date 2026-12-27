@@ -30,6 +30,7 @@ function musicCue(){
   }
   if(s.mode==="quest"){
     const q=s.quest,p=q?.phase;
+    if(q?.data?.nameless)return{name:"nameless",think:QuestUi.mode==="quiz",soft:menu||["lost","down","finale","won"].includes(p)};
     if(p==="intro"||p==="fight")return{name:s.dead?"search":"battle",soft:menu};
     const ui=typeof QuestUi!=="undefined"?QuestUi.mode:""; /* 對話時退一步，讀題作答時退更多並變悶 */
     const bgm=(typeof Castle!=="undefined"?(Castle.roomDef(q?.key)?.bgm||Castle.zone(q?.zoneId)?.bgm):null)||"search";

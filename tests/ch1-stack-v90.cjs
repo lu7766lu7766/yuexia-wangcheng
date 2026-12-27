@@ -198,6 +198,34 @@ async function play(page, n) {
   assert.fail(n + ' 房解完走不到出口');
 }
 
+/* 第 9 房守衛：走到石匠像前按上 → 對話 → 答三題 → 必須對戰（這裡直接判勝）→ 倒下疊回 → 結算 → 回倒塔 */
+async function guard(page, tag) {
+  await put(page, await page.evaluate(() => battleScene.quest.data.bossX - 110), 470);
+  await landed(page);
+  await press(page);
+  await page.waitForFunction(() => QuestUi.mode === 'say');
+  await closeTalk(page);
+  await page.waitForFunction(() => QuestUi.mode === 'quiz');
+  await shot(page, tag('stack-9-quiz'));
+  assert.equal(await page.evaluate(() => battleScene.quest.deal.length), 3);
+  await page.evaluate(() => { QuestUi.state.picks = battleScene.quest.deal.map(i => i.ansIndex); QuestUi.lock = 0; QuestUi.submit(); });
+  await page.waitForFunction(() => QuestUi.mode === 'say');
+  await closeTalk(page);
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
+  await page.waitForTimeout(2500);
+  await shot(page, tag('stack-9-fight'));
+  await page.evaluate(() => battleScene.quest.won());
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await shot(page, tag('stack-9-result'));
+  const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });
+  assert.ok(got.solved.includes('stack-guard') && got.short.includes('trunk'), JSON.stringify(got));
+  await page.evaluate(() => { QuestUi.lock = 0; });
+  await page.getByRole('button', { name: '繼續' }).click();
+  await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
+  await page.getByRole('button', { name: '回倒塔看看' }).click();
+  await inRoom(page, 'stack-8');
+}
+
 /* 用目前這一房的開口走到下一房：左右走出邊緣，上下站到樓梯前按上 */
 async function leave(page, to) {
   const op = await page.evaluate(to => {
@@ -244,6 +272,13 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await leave(page, next);
     }
     await shot(page, tag('stack-9'));
+    await guard(page, tag);
+    /* 打贏後第 8 房的梯子放下來：從那裡回岔路廳 */
+    await put(page, ...await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1short'); return [t.x, t.base]; }));
+    await landed(page);
+    await shot(page, tag('stack-8-ladder'));
+    await press(page);
+    await inRoom(page, 'ch1-fork');
   });
 }
 
@@ -291,6 +326,19 @@ test('每房不帶入口進房：站在地上、走得動、不掉坑', { timeou
     assert.equal(b.room, key);
     assert.ok(Math.abs(b.x - a.x) > 20, key + ' 走得動');
   }
+});
+
+test('守衛房：出題前打不到守衛、可以走回倒塔；打贏後重進仍可離開', { timeout: 300000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'stack-9', 'from-8');
+  const x = await page.evaluate(() => battleScene.quest.data.bossX - 120);
+  await put(page, x, 470); await landed(page);
+  for (let i = 0; i < 6; i++) await press(page, 'z', 120);
+  assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore', '沒答題不能開戰');
+  await leave(page, 'stack-8');
+  await page.evaluate(() => { zoneWorld('ch1-stack').solved.push('stack-guard'); });
+  await enter(page, 'stack-9', 'from-8');
+  await leave(page, 'stack-8');
 });
 
 test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不會誤觸', { timeout: 500000 }, async t => {

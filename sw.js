@@ -22,6 +22,7 @@ const PRECACHE = [
   "quest-foes.js?v=88",
   "game.js?v=88",
   "boss.js?v=88",
+  "boss-nameless.js?v=88",
   "quest.js?v=88",
   "castle.js?v=88",
   "carry.js?v=88",
@@ -151,6 +152,39 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/hd90/chars/guard-mason.webp",
+  "assets/hd90/chars/guard-mason-head.webp",
+  "assets/hd90/chars/guard-frame.webp",
+  "assets/hd90/chars/guard-headless.webp",
+  "assets/hd90/chars/boss-nameless-door-in.webp",
+  "assets/hd90/chars/boss-nameless-door-out.webp",
+  "assets/hd90/chars/boss-nameless-fall.webp",
+  "assets/hd90/chars/boss-nameless-gather.webp",
+  "assets/hd90/chars/boss-nameless-idle.webp",
+  "assets/hd90/chars/boss-nameless-name-found.webp",
+  "assets/hd90/chars/boss-nameless-slam.webp",
+  "assets/hd90/chars/boss-nameless-stunned.webp",
+  "assets/hd90/chars/boss-nameless-swipe.webp",
+  "assets/hd90/chars/boss-nameless-tall-slam.webp",
+  "assets/hd90/chars/boss-nameless-tall.webp",
+  "assets/hd90/chars/boss-nameless-walk-1.webp",
+  "assets/hd90/chars/boss-nameless-walk-2.webp",
+  "assets/hd90/chars/boss-nameless-windup-slam.webp",
+  "assets/hd90/chars/boss-nameless-windup-swipe.webp",
+  "assets/sfx90/giant-stand-1.wav",
+  "assets/sfx90/name-tag-set-1.wav",
+  "assets/sfx90/portal-bounce-1.wav",
+  "assets/sfx90/portal-in-1.wav",
+  "assets/sfx90/stone-grow-1.wav",
+  "assets/sfx90/stone-pick-1.wav",
+  "assets/sfx90/stone-put-lg-1.wav",
+  "assets/sfx90/stone-put-md-1.wav",
+  "assets/sfx90/stone-put-sm-1.wav",
+  "assets/bgm90/nameless.mp3",
+  "assets/hd90/chars/foe-boneguard-s.webp",
+  "assets/hd90/chars/foe-boneguard-idle.webp",
+  "assets/hd90/chars/foe-rollbug-s.webp",
+  "assets/hd90/chars/foe-rollbug-idle.webp",
   /* 首次載入不抓：舊長廊的石牆與門、還沒遇到的小怪（用到時由畫面載入） */
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",
@@ -192,6 +226,11 @@ const OFFLINE_ASSETS = [
   "assets/hd90/chars/hero-carry-mechanic-f.webp",
   "assets/hd90/chars/hero-carry-mechanic-m.webp",
   "assets/hd90/stack/bg-stack-yard.webp",
+  "assets/hd90/stack/bg-stack-tower.webp",
+  "assets/hd90/stack/bg-stack-quarry.webp",
+  "assets/hd90/stack/gate-hook.webp", "assets/hd90/stack/mason.webp",
+  "assets/hd90/stack/key.webp",
+  "assets/hd90/stack/ruin-tower.webp",
   "assets/hd90/stack/seat-glow.webp","assets/hd90/stack/frame-wide.webp","assets/hd90/stack/frame-half.webp","assets/hd90/stack/framed-block.webp","assets/hd90/stack/framed-post.webp","assets/hd90/stack/rubble.webp","assets/hd90/stack/rubble-slide.webp","assets/hd90/stack/rack-flat-hook.webp","assets/hd90/stack/rack-legs.webp","assets/hd90/stack/plank-1.webp","assets/hd90/stack/plank-2.webp","assets/hd90/stack/plank-3.webp","assets/hd90/stack/rail-1.webp","assets/hd90/stack/rail-2.webp","assets/hd90/stack/rail-3.webp","assets/hd90/stack/seat-big.webp","assets/hd90/stack/latch.webp","assets/hd90/stack/gate.webp",
   "assets/hd90/stack/stone-big.webp",
   "assets/hd90/stack/stone-core.webp",
@@ -204,6 +243,9 @@ const OFFLINE_ASSETS = [
   "assets/hd90/stack/stone-two.webp",
   "assets/hd90/trunk/bg-ante-narrow.webp",
   "assets/hd90/trunk/bg-boss.webp",
+  "assets/hd90/trunk/name-tag.webp",
+  "assets/hd90/trunk/tag-hook.webp",
+  "assets/hd90/giant/giant-stand.webp",
   "assets/hd90/trunk/bg-fork.webp",
   "assets/hd90/trunk/bg-rift-narrow.webp",
   "assets/hd90/trunk/blank-tablet.webp",
@@ -214,13 +256,7 @@ const OFFLINE_ASSETS = [
   "assets/hd90/trunk/lift.webp",
   "assets/sfx90/frame-fall-1.wav",
   "assets/sfx90/rack-click-1.wav",
-  "assets/sfx90/stone-grow-1.wav",
-  "assets/sfx90/stone-pick-1.wav",
-  "assets/sfx90/stone-put-lg-1.wav",
-  "assets/sfx90/stone-put-md-1.wav",
-  "assets/sfx90/stone-put-sm-1.wav",
   "assets/bgm90/crypt.mp3",
-  "assets/bgm90/nameless.mp3",
   "assets/hd12/bat.webp",
   "assets/hd12/boss-clean.webp",
   "assets/hd12/boss-messenger.webp",
@@ -915,7 +951,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|boss-nameless\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

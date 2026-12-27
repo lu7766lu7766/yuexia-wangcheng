@@ -241,7 +241,8 @@ const Zones={
   textures(key){
     const room=ZONES.rooms[key];if(!room)return [];
     const zid=typeof Castle!=="undefined"?Castle.zoneOf(key):null;
-    const guard=room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
+    const guard=room.nameless&&typeof NamelessBoss!=="undefined"?NamelessBoss.textures():
+      room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return [...Castle.roomTextures(key),...guard];
     const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[])];
     if(arena)return [...list,...guard];

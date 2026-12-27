@@ -37,7 +37,8 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
     for (const [id, r] of Object.entries(QUEST_ROOMS)) { const B = r.boss; if (!B?.pose) { bad.push(id + ' 沒有 pose'); continue } for (const m of B.moves) if (!FOE_ACTS[B.pose][m] || !QUEST_MOVES[m] || !B.moveParams[m]) bad.push(id + '.' + m); if (!B.moves.includes('strike')) bad.push(id + ' 沒有近身連擊'); }
     const cells = [];
     for (const [k, A] of Object.entries(FOE_ART)) for (const c of [A, A.s].filter(Boolean)) {
-      const im = new Image(); im.src = FOE_DIR + c.file; await im.decode(); const rows = Math.ceil(A.names.length / A.cols);
+      const file = foeFile(k, c === A.s); if (!file) continue;
+      const im = new Image(); im.src = file; await im.decode(); const rows = Math.ceil(A.names.length / A.cols);
       if (im.width !== c.w * A.cols || im.height !== c.h * rows) bad.push(c.file + ' 尺寸不符');
       const cv = document.createElement('canvas'); cv.width = c.w; cv.height = c.h; const x = cv.getContext('2d', { willReadFrequently: true });
       A.names.forEach((n, i) => {
@@ -45,13 +46,13 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
         let on = 0, edge = 0, pink = 0; for (let y = 0; y < c.h; y++) for (let q = 0; q < c.w; q++) { const p = (y * c.w + q) * 4; if (d[p + 3] < 40) continue; on++; if (q < 1 || y < 1 || q > c.w - 2 || y > c.h - 2) edge++; if (d[p] > d[p + 1] + 70 && d[p + 2] > d[p + 1] + 70) pink++; }
         if (on < c.stature * c.stature * .08) bad.push(k + '.' + n + ' 幾乎空白'); if (edge) bad.push(c.file + '.' + n + ' 被切到'); if (pink > on * .004) bad.push(c.file + '.' + n + ' 殘留底色 ' + pink);
       });
-      cells.push(c.file);
+      cells.push(file);
     }
     return { bad, cells };
   });
-  assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 9);
+  assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 14);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const f of info.cells) assert.ok(sw.includes('assets/hd81/' + f), 'sw.js 缺 ' + f);
+  for (const f of info.cells) assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
   assert.ok(sw.includes('"foes.js?v=') && html.indexOf('"foes.js?v=') > html.indexOf('id="gameScript"'));
 });
 
@@ -90,8 +91,172 @@ test('長廊小怪用小張圖集且不留大張；圖載不到時整隻退回�
   const a = await open(t, { foes: true });
   const r = await a.evaluate(() => ({ mobs: battleScene.mobs.getChildren().map(m => [m.getData('pre'), m.texture.key, (m.body.updateFromGameObject(), Math.round(FOE_ART[FOE_MOBS[m.getData('pre')].art].s.stature * m.scaleY)), Math.round(m.y + (FOE_ART[FOE_MOBS[m.getData('pre')].art].s.foot - m.originY * m.frame.realHeight) * m.scaleY - m.body.bottom), Math.round(m.body.width), Math.round(m.body.height)]), big: Object.keys(FOE_ART).filter(k => battleScene.textures.exists('foe-' + k)) }));
   assert.ok(r.mobs.length > 3); for (const [pre, key, high, foot, w, h] of r.mobs) assert.deepEqual([key, high, foot, w, h], [ 'foe-' + { sk: 'skeleton', gargoyle: 'gargoyle', imp: 'imp', grimoire: 'grimoire' }[pre] + '-s', { sk: 128, gargoyle: 124, imp: 96, grimoire: 112 }[pre], 0, 46, 80]); assert.deepEqual(r.big, []);
+  await a.context().browser().close();
   const b = await open(t, { foes: true, noArt: true });
   assert.ok(await b.evaluate(() => battleScene.mobs.getChildren().every(m => !m.texture.key.startsWith('foe-')))); await guard(b, 'pro-01');
   assert.equal(await b.evaluate(() => battleScene.boss.texture.key), 'enemy-gargoyle');
   for (const mv of ['strike', 'charge']) { await b.waitForFunction(() => battleScene.quest.act?.name === 'rest', null, { timeout: 20000 }); await b.evaluate(mv => { const q = battleScene.quest; q.pick = () => mv; q.begin(); }, mv); await b.waitForFunction(() => battleScene.quest.act?.stage === 'open', null, { timeout: 12000 }); }
 });
+
+test('石骨兵與滾石蟲：房間抓圖、真姿勢、破綻、菁英和掉落共用戰鬥規則', { timeout: 60000 }, async t => {
+  const page = await open(t, { foes: true });
+  await page.evaluate(() => {
+    const room = {
+      name: '石骨迴廊', width: 1170, bg: 'z-bg-square', safe: true, platforms: [], things: [],
+      mobs: [[460, 'boneguard', true]], ambush: { flag: 'stone-probe', manual: true, mobs: [[765, 'rollbug']] },
+      foes: ['rollbug', 'boneguard']
+    };
+    AIR_JUMP.trial = false; ZONES.rooms.court = room;
+    phaserGame.scene.start('Explore', Zones.data('court', '', { startX: 320 }));
+  });
+  await ready(page, () => battleScene?.quest?.key === 'court');
+  const r = await page.evaluate(() => {
+    const s = battleScene, q = s.quest, names = roomFoes(q.key);
+    q.ambush(true);
+    const [guard, bug] = s.mobs.getChildren();
+    phaserGame.loop.sleep();
+    let now = s.time.now;
+    const step = ms => {
+      for (let i = 0; i < Math.ceil(ms / 16.67); i++) {
+        now = Math.max(now, s.time.now) + 1000 / 60;
+        phaserGame.headlessStep(now, 1000 / 60);
+        if (s.physics.world.isPaused) s.clearHitstop();
+      }
+    };
+    step(350);
+    const feet = [guard, bug].map(m => Math.round(m.body.bottom));
+    const pose = m => FOE_ART[m.getData('kind')].names[+m.frame.name.slice(1)];
+    const positions = target => target === guard ? [480, 605] : [757, 620];
+    const run = (m, dodge) => {
+      const [mx, hx] = positions(m), y = m.y;
+      guard.setData('lockUntil', Infinity); bug.setData('lockUntil', Infinity);
+      m.body.reset(mx, y); m.stoneAct = null;
+      m.setData({ lockUntil: 0, lastAtk: 0 });
+      s.hero.body.reset(hx, GROUND_Y); s.syncHeroBody();
+      s.hp = s.maxhp; s.invulnUntil = 0; s.hurtUntil = 0; s.lockUntil = 0;
+      const seen = new Set();
+      step(67);
+      const act = m.stoneAct;
+      if (!act) return { noAct: m.getData('kind') };
+      seen.add(pose(m));
+      let jumped = false, jumpAt = null, lowest = GROUND_Y, contact = null;
+      while (act.stage !== 'rest') {
+        if (dodge && !jumped && (m === guard ? act.stage === 'wind' && act.age > 500 : act.stage === 'wind' && act.age > 590)) {
+          BattleInput.jumpTap = true; BattleInput.jump = true; jumped = true; jumpAt = [act.stage, act.age, s.hero.body.bottom];
+        }
+        const foot = s.hero.body.bottom;
+        step(17); seen.add(pose(m));
+        lowest = Math.min(lowest, s.hero.body.bottom);
+        if (s.hp < s.maxhp && !contact) contact = [act.stage, act.age, foot, s.hero.body.bottom];
+      }
+      BattleInput.jump = false;
+      return { dmg: s.maxhp - s.hp, seen: [...seen], move: Math.abs(m.x - mx), jumpAt, lowest, contact };
+    };
+    const stand = [run(guard, false), run(bug, false)], dodge = [run(guard, true), run(bug, true)];
+    const hit = (m, x, face, extra = {}) => {
+      const before = m.getData('hp');
+      s.damageMob(m, 10, face, false, 0, 0, undefined, { originX: x, ...extra });
+      s.clearHitstop();
+      return before - m.getData('hp');
+    };
+    guard.setFlipX(false); guard.stoneAct = { stage: 'wind', dir: 1, age: 0 };
+    const front = hit(guard, guard.x + 65, -1);
+    const back = hit(guard, guard.x - 65, 1);
+    const breaking = hit(guard, guard.x + 65, -1, { ultimate: true });
+    const exposed = guard.stoneAct.stage;
+    bug.stoneAct = { stage: 'go', dir: -1, age: 0 };
+    const shell = hit(bug, bug.x + 60, -1);
+    bug.stoneAct.stage = 'rest';
+    const belly = hit(bug, bug.x + 60, -1);
+    const loot = ['boneguard', 'rollbug'].map(kind => [lootTable(kind, { job: S.job }).length, lootTable(kind, { job: S.job, elite: true }).length]);
+    return { names: names.sort(), feet, stand, dodge, front, back, breaking, exposed, shell, belly, loot, elite: guard.elite.name };
+  });
+  assert.deepEqual(r.names, ['boneguard', 'rollbug']);
+  assert.deepEqual(r.feet, [470, 470]);
+  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.belly], [2, 10, 10, 'rest', 2, 20]);
+  assert.deepEqual(r.stand.map(x => x.dmg), [12, 10], JSON.stringify(r));
+  assert.deepEqual(r.dodge.map(x => x.dmg), [0, 0], JSON.stringify(r));
+  assert.ok(r.stand[0].seen.includes('windup') && r.stand[0].seen.includes('bash') && r.stand[0].seen.includes('recover'));
+  for (const frame of ['curl', 'roll-1', 'roll-2', 'uncurl']) assert.ok(r.stand[1].seen.includes(frame), frame);
+  assert.equal(r.elite, '玄岩石骨兵');
+  assert.ok(r.loot.every(row => row.every(n => n > 0)));
+});
+
+for (const [kind, moves] of [
+  ['mason', ['masonHead', 'masonCollapse']],
+  ['frame', ['frameGrab', 'frameSpin']],
+  ['headless', ['lampSwing', 'giantStomp']]
+]) {
+  test(kind + '：兩招依預兆、出手、收招換姿勢，範圍可躲', { timeout: 60000 }, async t => {
+    const page = await open(t, { foes: true });
+    await page.evaluate(kind => {
+      const data = () => guardData('pro-03', {
+        platforms: [], startX: 360, candles: [], boss: ch1GuardBoss(kind, kind === 'frame' ? { left: 240, right: 930 } : {}),
+        guard: { bg: 'z-bg-square', exit: ['court', 'back'], after: ['回前廳', 'court', 'back'] }
+      });
+      ZONES.rooms.square = {
+        name: '石骨守衛', bg: 'z-bg-square', arena: true, safe: true, width: 1170,
+        platforms: [], things: [], questData: data, make: s => new GuardRoom(s, data(), 'square')
+      };
+      phaserGame.scene.start('Explore', Zones.data('square', '', { startX: 360 }));
+    }, kind);
+    await ready(page, () => battleScene?.quest instanceof GuardRoom);
+    await page.evaluate(() => battleScene.quest.startFight());
+    await page.waitForFunction(() => battleScene.quest.fighting);
+    const result = await page.evaluate(([kind, moves]) => {
+      const s = battleScene, q = s.quest, b = q.boss;
+      phaserGame.loop.sleep();
+      let now = s.time.now;
+      const step = n => {
+        for (let i = 0; i < n; i++) {
+          now = Math.max(now, s.time.now) + 1000 / 60;
+          phaserGame.headlessStep(now, 1000 / 60);
+          if (s.physics.world.isPaused) s.clearHitstop();
+        }
+      };
+      const set = (x, y = GROUND_Y) => {
+        s.hero.body.reset(x, y); s.syncHeroBody();
+        s.invulnUntil = 0; s.hurtUntil = 0; s.lockUntil = 0;
+      };
+      const cases = [];
+      for (const name of moves) {
+        for (const dodge of [false, true]) {
+          q.waves = []; q.pick = () => name;
+          b.setPosition(585, q.floorY);
+          set(476); s.hp = s.maxhp;
+          q.begin();
+          const a = q.act, poses = new Set();
+          let head = false, moved = false;
+          for (let n = 0; a.stage !== 'open' && n < 180; n++) {
+            if (dodge && !moved && (name === 'masonHead' ? a.stage === 'act' : a.stage === 'wind' && a.t > q.v(q.data.boss.moveParams[name].wind) - 270)) {
+              if (name === 'masonHead') BattleInput.axisX = -1;
+              else { BattleInput.jump = true; BattleInput.jumpTap = true; }
+              moved = true;
+            }
+            step(1); poses.add(q.pose); head ||= !!q.moveArt?.visible;
+          }
+          BattleInput.axisX = 0; BattleInput.jump = false;
+          cases.push({ name, dodge, head, stages: [...poses], took: s.maxhp - s.hp, open: a.stage === 'open' });
+        }
+      }
+      let restored = null;
+      if (kind === 'mason') {
+        q.won();
+        const before = q.pose;
+        step(88);
+        restored = { before, held: q.pose, show: b.visible, still: !QuestUi.open, feet: b.y + (FOE_ART['guard-mason'].foot - b.displayOriginY) * b.scaleY };
+      }
+      return { cases, restored, texture: b.texture.key, bounds: [q.data.boss.left, q.data.boss.right] };
+    }, [kind, moves]);
+    assert.equal(result.texture, 'foe-guard-' + kind);
+    if (kind === 'frame') assert.deepEqual(result.bounds, [240, 930]);
+    for (const [i, { dodge, head, name, open, stages, took }] of result.cases.entries()) {
+      const letter = i < 2 ? 'a' : 'b';
+      assert.deepEqual(stages, ['windup-' + letter, 'strike-' + letter, 'recover'], name);
+      assert.equal(open, true);
+      assert.equal(took === 0, dodge, JSON.stringify({ name, dodge, took }));
+      assert.equal(head, name === 'masonHead');
+    }
+    if (kind === 'mason') assert.deepEqual(result.restored, { before: 'fall', held: 'fall', show: true, still: true, feet: 474 });
+  });
+}

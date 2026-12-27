@@ -2,10 +2,11 @@
 /* v90 第 1 章 石骨迴廊・小主幹（五房）與底層大廳的裂口升降台。
    房：裂口升降台 → 岔路廳（回音門、歇腳間、三關入口）→ Boss 前廳 → Boss 房。
    三關各自一個檔（zone-stack.js 等），script 要掛在本檔「之前」：房在就接上，不在就是霧牆。
-   Boss 房只有空殼，Boss 戰把 ZONES.rooms["ch1-boss"] 補上 arena:true 與 make:scene=>… 即可。 */
+   章末 Boss 的畫面與戰鬥由 boss-nameless.js 處理。 */
 (function registerChapterOne(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd90/trunk/";
+  const bossOpen=()=>zoneWorld("ch1").solved.includes("nameless")||Castle.stageStatus("無名骸骨","ch1-boss").open;
   /* 紋理鍵照美術工作單。圖沒載到時，升降台、鎖鏈、石牌由下面的 canvas 畫替身。 */
   const TEX={
     /* 升降台和前廳的房寬只有一畫面，寬背景兩側的骨柱會被裁掉，用抽掉中段暗處的窄版 */
@@ -129,20 +130,23 @@
         {type:"c1tablet",id:"t1",x:390,tilt:-9,say:"石牌是空的。也許本來刻著名字。"},
         {type:"c1tablet",id:"t2",x:520,h:64,w:52,tilt:12},
         {type:"c1tablet",id:"t3",x:700,h:92,w:66,tilt:4},
-        {type:"door",id:"to-boss",x:940,to:"ch1-boss",at:"from-ante",label:"骸骨之間",tex:"c1-boss-door",h:220},
+        {type:"door",id:"to-boss",x:940,to:"ch1-boss",at:"from-ante",label:"骸骨之間",tex:"c1-boss-door",h:220,
+          ready:bossOpen,readyMsg:"老師還沒開放這場考驗。"},
         {type:"candle",id:"a",x:300},{type:"candle",id:"b",x:810}]}),
-    "ch1-boss":room("骸骨之間","ch1-boss",{bg:"c1-bg-boss",
-      goal:"目標：這裡還很安靜",intro:"很寬的石骨大廳。有什麼東西還沒醒。",
-      things:[
-        {type:"door",id:"from-ante",x:150,to:"ch1-ante",at:"to-boss",label:"回前廳",tex:"c1-boss-door",h:220},
-        {type:"c1tablet",id:"throne",x:700,h:150,w:110,say:"中間立著一塊特別大的石牌，一樣沒有字。"},
-        {type:"candle",id:"a",x:420},{type:"candle",id:"b",x:980}]})
+    "ch1-boss":room("骸骨之間","ch1-boss",{bg:"c1-bg-boss",arena:true,carry:true,safe:true,entry:"from-ante",exit:150,
+      make:s=>new NamelessBoss(s,ZONES.rooms["ch1-boss"]),
+      nameless:{
+        available:bossOpen,
+        hasGiant:()=>zoneWorld("ch1-giant").solved.includes("giant-guard"),
+        onWin:result=>{if(typeof ch1NamelessWon==="function")ch1NamelessWon(result)}
+      },
+      things:[{type:"door",id:"from-ante",x:150,to:"ch1-ante",at:"to-boss",label:"回前廳",tex:"c1-boss-door",h:220}]})
   });
 
   Castle.registerZone("ch1",{
     name:"石骨迴廊",prefix:"石骨迴廊",chapter:"ch1",stageId:"ch1",gateKey:"石骨迴廊",legacyDefaultOpen:false,built:true,
     start:"ch1-lift",bgm:"crypt",textures:TEX,
-    restRooms:["ch1-rest"],echoes:["echo-ch1"],
+    restRooms:["ch1-rest"],echoes:["echo-ch1"],solved:["nameless"],
     map:{"ch1-lift":[1,0],"ch1-fork":[1,1],"ch1-rest":[0,2],"ch1-ante":[1,2],"ch1-boss":[1,3]},
     links:[["ch1-lift","ch1-fork"],["ch1-fork","ch1-rest"],["ch1-fork","ch1-ante"],["ch1-ante","ch1-boss"]],
     names:{"ch1-lift":"升降台","ch1-fork":"岔路廳","ch1-rest":"歇腳間","ch1-ante":"前廳","ch1-boss":"骸骨之間"},
