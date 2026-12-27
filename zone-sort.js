@@ -28,7 +28,7 @@ function sortNpcPart(room,d){
 function sortMouthsPart(room,d){
   const s=room.s;
   [["green",0x6ce0a4,"收下"],["blue",0x80c9ff,"改地址"],["yellow",0xf6cd70,"重寫"],["red",0xff8a8a,"等一等"]].forEach(([seal,color,word],i)=>{
-    const x=d.x+i*120,y=196;
+    const x=d.x+i*120,y=166;
     const g=s.add.graphics().setDepth(3.2);
     g.fillStyle(0x241c28,.95).fillRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6}).lineStyle(3,color,1).strokeRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6});
     g.fillStyle(0x07050c,1).fillRect(x-28,y+6,56,12).fillStyle(0xb08d4a,1).fillRect(x-34,y+20,68,5);
@@ -146,7 +146,7 @@ function sortRooms(){
     ],{mobs:[[900,"imp"]],goal:"目標：看看通風口後面藏了什麼",intro:"分揀長找不到的舊信，都堆在這裡。"}),
     "sort-2":sortBeltRoom(2,{x:420,y:236},[],{
       goal:"目標：兩封信都換成綠印，送進收件口",
-      intro:"出信口一次只出一封。兩封信蓋的印章顏色不一樣。",
+      intro:"兩封信，兩種印章，一次只出一封。",
       doneText:"兩封都收到了！右邊的石門開了。",
       hints:sortHints("看看信上蓋的是什麼印：藍色是對方搬家了。哪一台收藍印？","擋板指哪邊，信就往哪邊走。亮燈那一台的放行桿才拉得動。",40)}),
     "sort-3":sortBeltRoom(3,null,[],{

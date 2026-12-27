@@ -90,9 +90,9 @@ function sortBeltView(room,state,cfg){
   for(const [id,n] of Object.entries(nodes)){
     if(n.kind==="feed"){
       if(data.outlet){ /* 有出信機的房：出信口只是帶頭的一個銅框，機器在左邊 */
-        const m=nodes.outlet,g=s.add.graphics().setDepth(3.42);
-        g.fillStyle(0x241c28,1).fillRect(m.x+38,n.y-11,n.x-m.x-66,22).lineStyle(2,0xb08d4a,1).strokeRect(m.x+38,n.y-11,n.x-m.x-66,22);
-        g.fillStyle(0x15121f,.95).fillRoundedRect(n.x-34,n.y-30,68,52,8).lineStyle(3,0xb08d4a,1).strokeRoundedRect(n.x-34,n.y-30,68,52,8);
+        const m=nodes.outlet,len=n.x-m.x-38,belt=s.textures.get(key("belt")).getSourceImage();
+        s.add.tileSprite(m.x+38+len/2,n.y,len,26,key("belt")).setTileScale(26/belt.height).setDepth(3.5);
+        img("roller",n.x,n.y,3.8,.95);
       }else img("outlet",n.x,n.y-2,3.45);
       room.plate(n.x,n.y+(data.outlet?42:68),"出信口");
       stations[id]={n,lamp:img("lamp-green",n.x-(data.outlet?30:52),n.y-34,3.95)};
@@ -151,7 +151,9 @@ function sortBeltView(room,state,cfg){
     const {x,y}=nodes.trayPit,from=nodes.gap;
     const g=s.add.graphics().setDepth(3.1).fillStyle(0x9a8ab0,.55);
     for(let t=.18;t<.9;t+=.12)g.fillCircle(from.x+(x-from.x)*t,from.y+(y-from.y)*t,2);
-    g.fillStyle(0x2b2434,1).fillRect(x-34,y-6,68,26).lineStyle(2,0xb08d4a,1).strokeRect(x-34,y-6,68,26).fillStyle(0x0b0a14,1).fillRect(x-29,y-6,58,9);
+    g.fillStyle(0x3a3240,1).fillRect(x-40,y+12,80,7).fillStyle(0xb08d4a,1).fillRect(x-40,y+12,80,2);
+    for(const dx of [-28,28])g.fillStyle(0x3a3240,1).fillTriangle(x+dx-6,y+19,x+dx+6,y+19,x+dx,y+33);
+    img("tray",x,y+2,3.15,1.25).setTint(0x6a6488); /* 暗的空盤：東西會掉到這裡 */
     room.plate(x-80,y+6,"托盤落點");
   }
 
