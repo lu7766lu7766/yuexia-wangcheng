@@ -226,7 +226,8 @@
         {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,toX:1080,toY:GROUND_Y,
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
-        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y}
+        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
+        {id:"to-sort1",dir:"down",to:"sort-1",at:"to-trunk",kind:"door"} /* v87 分揀室（按大門走進去） */
       ],
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
