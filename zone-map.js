@@ -12,6 +12,8 @@ const MAP_TEX={
   "m-npc":"assets/hd73/map-npc.webp",
   "m-chest-shut":"assets/hd83/chest-shut.webp",
   "m-chest-open":"assets/hd83/chest-open.webp",
+  "m-crate":"assets/hd82/crate.webp",
+  "m-candle":"assets/hd12/candle.webp",
   ...Object.fromEntries([
     "bridge-0","bridge-1","bridge-2","bridge-3",
     "cart","cart-stone","cart-front",
@@ -149,7 +151,7 @@ const MAP_LAYOUTS={
   },
   /* 第 4 房：兩段路（1660 寬，選城轉盤 → 三城中轉 → 各城獨立道岔選房） */
   4:{
-    width:1660,signW:128,signH:44,recallX:225,cargo:"cart",
+    width:1660,signW:128,signH:44,recallX:248,cargo:"cart",
     nodes:{
       start:[315,236],ttCity:[435,236],
       hubG:[625,148],hubC:[625,236],hubW:[625,326],
@@ -159,9 +161,9 @@ const MAP_LAYOUTS={
       rW0:[1140,298],rW1:[1395,334]
     },
     controls:{
-      recall:{x:225,label:"回車鈴"},
-      launch1:{x:315,label:"出發"},
-      "turn:ttCity":{x:435,label:"選城"},
+      recall:{x:248,label:"回車鈴"},
+      launch1:{x:335,label:"出發"},
+      "turn:ttCity":{x:450,label:"選城"},
       launch2:{x:625,label:"進房"},
       "flip:swG":{x:775,label:"金獅岔"},
       "flip:swC":{x:895,label:"黑鴉岔"},
@@ -173,20 +175,20 @@ const MAP_LAYOUTS={
       "swW->rW0":[[905,298]],"swW->rW1":[[905,334]]
     }
   },
-  /* 第 5 房：換號（1660 寬，綠線觀光短程看新漆站牌更新名冊，兩條貨運支線才亮燈） */
+  /* 第 5 房：換號（1780 寬，綠線觀光短程看新漆站牌更新名冊，兩條貨運支線才亮燈） */
   5:{
-    width:1660,signW:144,signH:44,recallX:225,cargo:"cart",
+    width:1780,signW:144,signH:44,recallX:248,cargo:"cart",
     nodes:{
       start:[315,238],tt:[445,238],
-      new_sign:[695,134],obs:[1045,134],
+      new_sign:[665,134],obs:[910,134],
       swA:[825,228],swB:[695,332],
       sOld:[1135,246],sNew:[1395,168],
       sTwin:[1135,302],sLion:[1395,346]
     },
     controls:{
-      recall:{x:225,label:"回車鈴"},
-      launch:{x:315,label:"發車"},
-      "turn:tt":{x:445,label:"轉盤"},
+      recall:{x:248,label:"回車鈴"},
+      launch:{x:335,label:"發車"},
+      "turn:tt":{x:460,label:"轉盤"},
       "flip:swB":{x:695,label:"支線乙"},
       "flip:swA":{x:825,label:"支線甲"}
     },
@@ -199,7 +201,7 @@ const MAP_LAYOUTS={
   },
   /* 第 7 房：自己上車（1740 寬，深谷 x=760..980，雙岸轉盤＋道岔＋鎖台＋環形軌） */
   7:{
-    width:1740,signW:120,signH:42,recallX:215,cargo:"cart",ride:true,
+    width:1740,signW:120,signH:42,recallX:248,cargo:"cart",ride:true,
     nodes:{
       west:[305,244],ttW:[420,244],
       westDead:[420,136],westLoop:[420,336],
@@ -210,9 +212,9 @@ const MAP_LAYOUTS={
       east:[1450,244]
     },
     controls:{
-      recall:{x:215,label:"回車鈴"},
-      launchW:{x:305,label:"西發車"},
-      "turn:ttW":{x:420,label:"西轉盤"},
+      recall:{x:248,label:"回車鈴"},
+      launchW:{x:330,label:"西發車"},
+      "turn:ttW":{x:435,label:"西轉盤"},
       "flip:swW":{x:585,label:"西道岔"},
       "pull:latchE":{x:1060,label:"開回程鎖"},
       returnDockE:{x:1150,label:"回東岸"},
@@ -224,16 +226,16 @@ const MAP_LAYOUTS={
     bends:{},
     chasm:{from:745,to:995}
   },
-  /* 第 8 房：補橋總站（1840 寬；盤面上移、最下排避開主角與斷橋；五岔口角差全 ≥21°、0 交叉、寬站牌容納 9 字） */
+  /* 第 8 房：補橋總站（2020 寬；真實缺口斷橋移到站牌右側 1640..1930，補好才過得去右邊守衛門；五岔口角差全 ≥21°、0 交叉） */
   8:{
-    width:1840,signW:208,signH:44,recallX:235,cargo:"cart-stone",
+    width:2020,signW:208,signH:44,recallX:235,cargo:"cart-stone",
     nodes:{
       start:[305,240],tt:[430,240],
       swA1:[575,164],swC1:[685,336],swB1:[815,236],swA2:[1055,176],
       "fake-same-1":[925,126],
-      "true-white":[1520,126],"fake-tail-1":[1520,178],
-      "fake-same-2":[1235,222],"true-lion":[1520,262],
-      "fake-tail-2":[1235,302],"true-moon":[1520,340]
+      "true-white":[1500,126],"fake-tail-1":[1500,178],
+      "fake-same-2":[1225,222],"true-lion":[1500,262],
+      "fake-tail-2":[1225,302],"true-moon":[1500,340]
     },
     controls:{
       recall:{x:235,label:"回車鈴"},
@@ -254,7 +256,7 @@ const MAP_LAYOUTS={
       "swC1->fake-tail-2":[[770,302]],
       "swC1->true-moon":[[770,340]]
     },
-    bridge:{x:1480,y:472,w:310,h:54}
+    bridge:{x:1785,y:GROUND_Y+18,w:320,h:68,from:1640,to:1930,wallX:1628}
   }
 };
 
@@ -420,14 +422,18 @@ function mapRailView(room,state,d){
   const stand=(key,x,w,h,depth,base=B)=>img(key,x,base,w,h,depth).setOrigin(.5,1);
   const shade=(x,w)=>s.add.ellipse(x,B+1,w,11,0x000000,.42).setDepth(3);
 
-  /* 第 7 房深谷視覺與跨谷封鎖（防走路／變身跳關，不會卡死） */
+  /* 第 7 房深谷斷崖：複用 stonePit 崩裂岩邊＋漸暗深淵＋谷底微霧（非純黑方塊） */
   if(layout.chasm){
-    const {from,to}=layout.chasm;
-    s.add.rectangle((from+to)/2,GROUND_Y+24,to-from,68,0x070812,.98).setDepth(2.3);
-    s.add.rectangle(from,GROUND_Y+14,10,50,0x3c435a).setDepth(2.4);
-    s.add.rectangle(to,GROUND_Y+14,10,50,0x3c435a).setDepth(2.4);
-    s.add.text((from+to)/2,GROUND_Y-6,"深谷・坐車通過",{
-      fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:"#9cb0d4",stroke:"#05060f",strokeThickness:3
+    const {from,to}=layout.chasm,cx=(from+to)/2;
+    if(typeof stonePit==="function")for(const im of stonePit(s,from,to))im.setDepth(2.35);
+    const fog=s.add.graphics().setDepth(2.55);
+    fog.fillStyle(0x3a4d82,.18).fillEllipse(cx,GROUND_Y+46,to-from+30,36);
+    fog.fillStyle(0x6c8fd4,.14).fillEllipse(cx-40,GROUND_Y+54,110,22).fillEllipse(cx+45,GROUND_Y+50,120,24);
+    for(let rx=from+18;rx<to-18;rx+=38){
+      s.add.ellipse(rx,GROUND_Y+64,18,8,0x1f2847,.9).setDepth(2.5);
+    }
+    s.add.text(cx,GROUND_Y-10,"深谷斷崖",{
+      fontFamily:FLOAT_FONT,fontSize:"12px",fontStyle:"bold",color:"#9cb8e8",stroke:"#05060f",strokeThickness:3
     }).setOrigin(.5,1).setDepth(3.2);
   }
   const onWestShore=st=>["west","westDead","westLoop","westSpur"].includes(st.player);
@@ -485,12 +491,25 @@ function mapRailView(room,state,d){
     edgeDraw[e.id]={e,pts,parts,trimG,glowG,lit:false};
   }
 
-  let lockHint5=null;
+  /* 第 5 房貨運鎖燈（改用圖示燈號與鎖頭，不放懸浮長句） */
+  let lockLamp5=null;
   if(board===5){
-    lockHint5=s.add.text(800,192,"貨運未亮燈・先搭綠線看新漆號",{
-      fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:"#9cf0be",stroke:"#0a0d1c",strokeThickness:4,
-      backgroundColor:"rgba(10,16,32,.84)",padding:{x:6,y:2}
-    }).setOrigin(.5).setDepth(4.55);
+    const g=s.add.graphics({x:516,y:266}).setDepth(4.6);
+    const drawLamp=on=>{
+      g.clear();
+      g.fillStyle(0x161b2e,.94).fillRoundedRect(-14,-16,28,32,7);
+      g.lineStyle(2,on?0xffe066:0x8c96a8,.95).strokeRoundedRect(-14,-16,28,32,7);
+      if(on){
+        g.fillStyle(0x6be0a6,1).fillCircle(0,-2,7);
+        g.lineStyle(2.5,0xfff3b0,1).lineBetween(-4,8,4,8);
+      }else{
+        g.lineStyle(2.5,0xb8c2d4,1).strokeCircle(0,-5,5);
+        g.fillStyle(0x525d70,1).fillRoundedRect(-7,-2,14,11,2);
+        g.fillStyle(0x2a3140,1).fillCircle(0,3,2);
+      }
+    };
+    drawLamp(!!state.seenNewNo);
+    lockLamp5={g,draw:drawLamp};
   }
   const returnLock7=board===7?s.add.text(995,212,"鎖",{
     fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:"#ff9c8a",stroke:"#1a070b",strokeThickness:4,
@@ -504,13 +523,14 @@ function mapRailView(room,state,d){
       obj.lit=on;
       const locked5=board===5&&obj.e.requiresRoster&&!st.seenNewNo;
       for(const p of obj.parts){
-        p.setAlpha(locked5?.38:on?1:.88);
-        if(p.type!=="Rectangle"){if(on)p.clearTint();else p.setTint(locked5?0x4b5563:0xa0aebf)}
+        /* 沒通電與上鎖軌道都維持清晰暗軌，不可隱形讓道岔懸空 */
+        p.setAlpha(locked5?.78:on?1:.88);
+        if(p.type!=="Rectangle"){if(on)p.clearTint();else p.setTint(locked5?0x7c8a9e:0xa0aebf)}
       }
-      if(obj.trimG)obj.trimG.setAlpha(locked5?.35:on?1:.78);
+      if(obj.trimG)obj.trimG.setAlpha(locked5?.65:on?1:.78);
       obj.glowG.setVisible(on);
     }
-    if(lockHint5)lockHint5.setVisible(!st.seenNewNo);
+    if(lockLamp5)lockLamp5.draw(!!st.seenNewNo);
     if(returnLock7){returnLock7.setText(st.eastUnlocked?"開":"鎖");returnLock7.setColor(st.eastUnlocked?"#9ff0b8":"#ff9c8a")}
   }
 
@@ -624,21 +644,35 @@ function mapRailView(room,state,d){
     }
   }
 
-  /* 第 8 房：斷橋進度實景（補橋 0→1→2→3） */
-  let bridgeIm=null,bridgeText=null;
+  /* 第 8 房：真實缺口斷橋（補齊前鎖牆擋變身／二段跳／衝刺，補好加地面 collider 可過橋） */
+  let bridgeIm=null,bridgeText=null,bridgeFloorAdded=false;
   if(layout.bridge){
-    const {x,y,w,h}=layout.bridge;
-    bridgeIm=stand("m-bridge-"+Math.min(3,state.bridge||0),x,w,h,3.8,y);
-    bridgeText=s.add.text(x,y-h+4,`斷橋 ${state.bridge||0}/3`,{
+    const {x,y,w,h,from,to,wallX}=layout.bridge;
+    const initLv=Math.min(3,state.bridge||0);
+    bridgeIm=stand("m-bridge-"+initLv,x,w,h,3.8,y);
+    bridgeText=s.add.text(x,y-h-4,`斷橋 ${initLv}/3`,{
       fontFamily:FLOAT_FONT,fontSize:"14px",fontStyle:"bold",color:"#ffe694",stroke:"#0b0d1d",strokeThickness:4,
       backgroundColor:"rgba(10,12,28,.78)",padding:{x:5,y:1}
     }).setOrigin(.5,1).setDepth(4.5);
+    if(wallX){
+      room.walls.push({x:wallX,half:18,solid:true,on:()=>!room.opened("map-8")});
+    }
+    const ensureBridgeFloor=()=>{
+      if(bridgeFloorAdded||!from||!to)return;
+      bridgeFloorAdded=true;
+      room.addFloor(from,to);
+      if(s.groundCollider)s.physics.world.removeCollider(s.groundCollider);
+      s.groundCollider=s.physics.add.collider(s.hero,s.grounds,null,()=>s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=GROUND_Y+14,s);
+    };
+    if(room.opened("map-8"))ensureBridgeFloor();
+    room._openBridgeFloor=ensureBridgeFloor;
   }
   const setBridgeLook=lv=>{
     if(!bridgeIm)return;
     const n=Math.min(3,lv|0),k="m-bridge-"+n;
     if(s.textures.exists(k))bridgeIm.setTexture(k).setDisplaySize(layout.bridge.w,layout.bridge.h);
-    bridgeText?.setText(n>=3?"斷橋已補好 3/3":`斷橋 ${n}/3`);
+    bridgeText?.setText(n>=3?"橋已補好 3/3":`斷橋 ${n}/3`);
+    if(n>=3)room._openBridgeFloor?.();
   };
 
   /* 礦車（第 7 房載人時疊層：cart → heroRider → cart-front） */
@@ -802,9 +836,13 @@ function mapRailView(room,state,d){
       if(board===2||board===3){mapNote(0);mapNote(1);showStopTag(ep[0],ep[1],`送達 ${run.stationNo} 號！`,false);updateLit(after)}
       else if(board===4){
         mapNote(2);
-        if(run.outcome==="step"){showStopTag(ep[0],ep[1],`${run.city}中轉`,false);room.say0(run.message)}
-        else{showStopTag(ep[0],ep[1],`送達 ${run.stationNo}！`,false);placeCartAtNode("start");room.say0(run.message)}
-        updateLit(after);
+        if(run.outcome==="step"){showStopTag(ep[0],ep[1],`${run.city}中轉`,false);room.say0(run.message);updateLit(after)}
+        else if(PuzzleRails.solved(after)){
+          /* 解開後車停在最後一站，亮線維持該趟實際路線 */
+          const sid=run.stationId&&pt(run.stationId)?run.stationId:endId;
+          if(sid){placeCartAtNode(sid);showStopTag(...pt(sid),`送達 ${run.stationNo}！`,false)}
+          room.say0(run.message);
+        }else{showStopTag(ep[0],ep[1],`送達 ${run.stationNo}！`,false);placeCartAtNode("start");room.say0(run.message);updateLit(after)}
       }else if(board===5){
         mapNote(0);showStopTag(ep[0],ep[1],`送達 ${run.stationNo} 號！`,false);
         if(after.step<2)placeCartAtNode("start");
@@ -819,7 +857,7 @@ function mapRailView(room,state,d){
           }});
         }
         placeCartAtNode("start");
-        room.say0(lv>=3?"最後一車石料送到了！斷橋全部補好，左邊的門開了！":`石料送達真站！斷橋補好第 ${lv}/3 段，請看名冊送下一趟。`);
+        room.say0(lv>=3?"最後一車石料送到了！斷橋全部補好，右邊的守衛門開了，過橋吧！":`石料送達真站！斷橋補好第 ${lv}/3 段，請看名冊送下一趟。`);
         updateLit(after);
       }
       return;
@@ -904,11 +942,17 @@ function mapRailView(room,state,d){
         cam.stopFollow();
         cam.scrollX+=(Phaser.Math.Clamp(cart.x-585,0,max)-cam.scrollX)*Math.min(1,dt/110);
       }
-      /* 第 7 房防變身／二段跳越谷：依所在岸別夾住 x 範圍 */
+      /* 第 7 房防變身／二段跳越谷：依所在岸別夾住 x 範圍，掉落回崖邊 */
       if(board===7&&!runningCart&&layout.chasm){
         const west=onWestShore(host.state);
         if(west&&s.hero.x>layout.chasm.from-18){s.hero.x=layout.chasm.from-18;s.hero.body.setVelocityX(Math.min(0,s.hero.body.velocity.x))}
         else if(!west&&s.hero.x<layout.chasm.to+18){s.hero.x=layout.chasm.to+18;s.hero.body.setVelocityX(Math.max(0,s.hero.body.velocity.x))}
+        if(s.hero.y>GROUND_Y+45){s.hero.x=west?layout.chasm.from-42:layout.chasm.to+42;s.hero.y=GROUND_Y-10;s.hero.body.setVelocity(0,0)}
+      }
+      /* 第 8 房防變身／二段跳越斷橋＋掉落回崖邊 */
+      if(board===8&&layout.bridge){
+        if(!room.opened("map-8")&&s.hero.x>layout.bridge.wallX-24){s.hero.x=layout.bridge.wallX-24;s.hero.body.setVelocityX(Math.min(0,s.hero.body.velocity.x))}
+        if(s.hero.y>GROUND_Y+45){s.hero.x=layout.bridge.from-48;s.hero.y=GROUND_Y-10;s.hero.body.setVelocity(0,0)}
       }
       if(fakeMobSpawned&&!FOES.off){
         const alive=s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
@@ -995,9 +1039,48 @@ function mapNpcPart(room,d){
 }
 
 function mapTeaserBridgePart(room,d){
-  const s=room.s,base=d.base??GROUND_Y;
-  s.add.image(d.x,base-6,"m-bridge-0").setOrigin(.5,1).setDisplaySize(290,56).setDepth(3.5);
-  room.plate(d.x,base-68,d.label||"斷橋・守衛門在後面");
+  const s=room.s,base=d.base??GROUND_Y,repaired=()=>room.opened("map-8");
+  s.add.image(d.x,base+18,repaired()?"m-bridge-3":"m-bridge-0").setOrigin(.5,1).setDisplaySize(320,68).setDepth(3.6);
+  room.plate(d.x,base-64,repaired()?"橋已補好・可過橋進守衛房":"斷橋・需運石料補齊");
+  const wallX=(d.from||540)-14;
+  room.walls.push({x:wallX,half:18,solid:true,on:()=>!repaired()});
+  if(repaired()){
+    room.addFloor(d.from||540,d.to||830);
+    if(s.groundCollider)s.physics.world.removeCollider(s.groundCollider);
+    s.groundCollider=s.physics.add.collider(s.hero,s.grounds,null,()=>s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=GROUND_Y+14,s);
+  }
+  return {
+    update:()=>{
+      if(!repaired()&&s.hero.x>wallX-24){s.hero.x=wallX-24;s.hero.body.setVelocityX(Math.min(0,s.hero.body.velocity.x))}
+      if(s.hero.y>GROUND_Y+45){s.hero.x=(d.from||540)-46;s.hero.y=GROUND_Y-10;s.hero.body.setVelocity(0,0)}
+    }
+  };
+}
+function mapMineDecorPart(room){
+  const s=room.s,B=GROUND_Y+4;
+  if(s.textures.exists("m-crate")){
+    s.add.image(190,B,"m-crate").setOrigin(.5,1).setDisplaySize(58,52).setDepth(3.4);
+    s.add.image(244,B,"m-crate").setOrigin(.5,1).setDisplaySize(44,40).setDepth(3.3);
+    s.add.image(965,B,"m-crate").setOrigin(.5,1).setDisplaySize(56,50).setDepth(3.4);
+  }
+  if(s.textures.exists("m-candle")){
+    for(const cx of [140,480,860,1030]){
+      const c=s.add.image(cx,B,"m-candle").setOrigin(.5,1).setScale(.34).setDepth(3.5);
+      s.add.image(cx,B-c.displayHeight+4,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb454).setScale(1.1).setAlpha(.55).setDepth(3.6);
+    }
+  }
+  if(s.textures.exists("m-rail-dead"))s.add.tileSprite(580,B-6,220,16,"m-rail-dead").setTileScale(16/48).setDepth(3.2);
+  if(s.textures.exists("m-cart"))s.add.image(580,B-30,"m-cart").setDisplaySize(74,56).setDepth(3.5);
+  /* 右側可撞開裂牆（變狼密室入口）：不規則石紋＋琥珀裂縫 */
+  const wx=1128,g=s.add.graphics({x:wx,y:B}).setDepth(5.8);
+  g.fillStyle(0x2a2d3d,1).fillRoundedRect(-36,-186,72,186,4);
+  g.lineStyle(2,0x49506a,.9).strokeRoundedRect(-36,-186,72,186,4);
+  g.fillStyle(0x1f2230,1);
+  for(const [rx,ry,rw,rh] of [[-30,-150,24,18],[4,-120,26,22],[-26,-84,30,18],[2,-44,28,22]])g.fillRect(rx,ry,rw,rh);
+  g.lineStyle(3,0xf2b95c,.92);
+  g.beginPath();g.moveTo(-6,-156);g.lineTo(12,-112);g.lineTo(-10,-72);g.lineTo(8,-28);g.strokePath();
+  g.beginPath();g.moveTo(12,-112);g.lineTo(26,-94);g.moveTo(-10,-72);g.lineTo(-24,-54);g.strokePath();
+  room.plate(wx-24,B-200,"裂牆・狼撞開");
   return {};
 }
 
@@ -1027,9 +1110,10 @@ function mapRailRoom(board,bg,doorX,text){
     ...(layout.eastRecallX?[{type:"map-recall-east",id:"recallEast",x:layout.eastRecallX,r:50}]:[]),
     {type:"map-door",id:"exit",x:doorX,flag:key}
   ];
-  return {name:data.name,width:layout.width,bg,ledge:"wood",gaps:[],platforms:[],solve:key,hintBy:"老製圖師",
+  const gaps=layout.chasm?[layout.chasm]:layout.bridge?.from?[{from:layout.bridge.from,to:layout.bridge.to}]:[];
+  return {name:data.name,width:layout.width,bg,ledge:"wood",gaps,platforms:[],solve:key,hintBy:"老製圖師",
     clueText:board===8?()=>"斷橋 "+(zoneWorld("pro-03").puzzle?.["map-8"]?.br||0)+"/3":undefined,
-    doneGoal:board===8?"目標：往左進守衛房":board===7?"目標：往左進補橋總站":"目標：往右進下一間",things,...text};
+    doneGoal:board===8?"目標：往右過橋進守衛房":board===7?"目標：往左進補橋總站":board===5?"目標：往右從門進礦坑":board===4?"目標：往右進換號":board===3?"目標：往右進兩段路":"目標：往右進轉盤間",things,...text};
 }
 
 /* ===== 註冊地圖室分區 ===== */
@@ -1040,14 +1124,15 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-chest",mapChestPart);
   Castle.registerPart("map-npc",mapNpcPart);
   Castle.registerPart("map-bridge-teaser",mapTeaserBridgePart);
+  Castle.registerPart("map-mine-decor",mapMineDecorPart);
   Castle.registerPart("map-ambush",mapAmbushPart);
   Object.assign(ZONES.rooms,{
-    "map-1":{name:"製圖前廳",width:1170,bg:"m-bg-map-room",ledge:"wood",gaps:[],platforms:[],hints:[],
+    "map-1":{name:"製圖前廳",width:1170,bg:"m-bg-map-room",ledge:"wood",gaps:[{from:540,to:830}],platforms:[],hints:[],
       goal:"目標：找老製圖師問路，往右進名冊閣",intro:"這裡是地圖室前廳，對面的斷橋要運石料才能補起來。",
       things:[
-        {type:"map-npc",id:"npc",x:280,label:"老製圖師",lines:["站牌只寫門牌號碼，記得按左上「名冊」查對城名！","往右走過名冊閣、轉盤間與礦坑，到總站送石料補斷橋。"]},
-        {type:"map-bridge-teaser",id:"teaser",x:620,label:"斷橋（需送石料補齊）"},
-        {type:"map-chest",id:"map-c1",x:880}
+        {type:"map-npc",id:"npc",x:250,label:"老製圖師",lines:["站牌只寫門牌號碼，記得按左上「名冊」查對城名！","這座斷橋另一端在補橋總站，送三趟石料就能補齊！"]},
+        {type:"map-chest",id:"map-c1",x:420},
+        {type:"map-bridge-teaser",id:"teaser",x:685,from:540,to:830,label:"斷橋・需運石料補齊"}
       ]},
     "map-2":mapRailRoom(2,"m-bg-map-room",1136,{
       goal:"目標：查名冊，把貨送到白塔城",
@@ -1066,27 +1151,30 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:80,text:"按下轉盤把手，讓金色亮線指到目標站牌。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-4":mapRailRoom(4,"m-bg-map-room",1620,{
-      goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：兩趟都送達，往右走":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
+      goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：兩趟都送達，往右進換號":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
       intro:"先選城進中轉站，再撥那座城的道岔選房間。",
-      doneText:"兩趟都送達了！右邊的門開了。",
+      doneText:"兩趟都送達了！右邊通往換號的門開了。",
       hints:[
         {at:45,text:"點「名冊」對照城號與房碼（藏書閣＝1、鐘樓＝2）。"},
         {at:90,text:"到中轉站後走錯只會停在同一座城的另一間房，搖回車鈴再試。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "map-5":mapRailRoom(5,"m-bg-map-room",1620,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：先搭綠色觀光線看新漆號碼":st.st>=2?"目標：往右走，進礦坑":"目標：依新名冊完成貨運（"+(st.st||0)+"/2）"},
+    "map-5":mapRailRoom(5,"m-bg-map-room",1740,{
+      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：先搭綠色觀光線看新漆號碼":st.st>=2?"目標：往右從門進礦坑":"目標：依新名冊完成貨運（"+(st.st||0)+"/2）"},
       intro:"舊名冊有污漬！先把轉盤對準綠色觀光線，看清楚新漆號碼。",
-      doneText:"新名冊兩趟貨運都送達了！通往礦坑的門開了。",
+      doneText:"新名冊兩趟貨運都送達了！右邊通往礦坑的門開了。",
       hints:[
-        {at:45,text:"貨運支線還沒亮燈，先轉轉盤到綠色觀光線發車。"},
+        {at:45,text:"轉盤旁亮著鎖頭代表貨運未開，先轉到綠色觀光線發車。"},
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送白塔城與金獅港。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "map-6":{name:"礦坑",width:1170,bg:"m-bg-mine",ledge:"wood",gaps:[],platforms:[],solve:"map-ambush",hints:[],
+    "map-6":{name:"礦坑",width:1170,bg:"m-bg-mine",ledge:"wood",gaps:[],
+      platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
       goal:"目標：打退礦坑伏擊的飛書與骷髏",intro:"礦坑裡有動靜，小心伏擊！右邊裂牆好像能用狼撞開。",
-      doneText:"伏擊清空了！往前通往深谷礦車道。",
+      doneGoal:"目標：往左進深谷礦車道（右邊裂牆可變狼撞開）",
+      doneText:"伏擊清空了！左邊通往深谷礦車道的門開了。",
       things:[
-        {type:"map-ambush",id:"ambush",x:420,flag:"map-ambush",triggerX:320,mobs:[[620,"grimoire"],[810,"skeleton"]]},
-        {type:"map-door",id:"exit",x:1136,flag:"map-ambush"}
+        {type:"map-mine-decor",id:"decor",x:585},
+        {type:"map-ambush",id:"ambush",x:420,flag:"map-ambush",triggerX:300,mobs:[[620,"grimoire"],[810,"skeleton"]]},
+        {type:"map-door",id:"exit",x:46,flag:"map-ambush"}
       ]},
     "map-7":mapRailRoom(7,"m-bg-mine",44,{
       goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：坐車過深谷，到東岸開回程鎖":"目標：從東岸開車返回西岸"},
@@ -1096,10 +1184,10 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:45,text:"在西岸撥好轉盤與道岔，讓亮線連到東岸再發車。"},
         {at:90,text:"到東岸後先去回程鎖台開鎖，再回東岸月台開車返回西岸。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "map-8":mapRailRoom(8,"m-bg-station",44,{
-      goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：斷橋補好了，往左走":"目標：送石料補橋（"+b+"/3）下一站："+o.city},
+    "map-8":mapRailRoom(8,"m-bg-station",1975,{
+      goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：往右過橋進守衛房":"目標：送石料補橋（"+b+"/3）下一站："+o.city},
       intro:"按左上「名冊」核對徽章、軌色與招牌（由右往左），送三趟石料補橋。",
-      doneText:"斷橋補好了！左邊通往守衛房的門開了。",
+      doneText:"斷橋補好了！右邊的守衛門開了，過橋吧！",
       hints:[
         {at:45,text:"每趟要對三件事：徽章、軌道顏色、招牌由右往左的完整城名。"},
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},

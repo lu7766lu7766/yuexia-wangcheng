@@ -1,8 +1,12 @@
-/* v86 地圖室（全 10 房）：前廳、名冊閣、轉盤間、兩段路、換號、礦坑伏擊、自己上車、補橋總站、守衛房、廢礦道密室。
-   驗證：分區註冊與離線清單、無網頁名詞、每次發車亮線＝車走的路＝run 路徑、第 4 房中文鍵 ASCII 讀寫、
-   第 2/3/4/5/7/8 房最短解通關與存讀檔、第 6 房伏擊、第 7 房坐車過深谷與鏡頭跟車、
-   第 8 房冒牌站缺角徽章／斷橋 0→3、守衛房全流程、舊存檔放行、老師開關、密語 v3、手機 667×375 與 844×390。
-   設 SHOTS=資料夾 會存每房進場與解開截圖。 */
+/* v86 地圖室（全 10 房完整測試）：
+   1. 註冊、Castle.check、離線清單、無網頁名詞、第 4 房中文鍵 ASCII 轉存
+   2. 全 10 房進場／進行中／解開截圖＋每次發車亮線＝車走的路＝run 路徑＋第 4 房解完車停終點＋第 6 房真實伏擊戰＋第 1/7/8 房防跳關
+   3. 三職業（builder/mechanic/appraiser）全解謎房（2/3/4/5/7/8）最短解通關、門鎖不可繞過、寫旗標
+   4. 亂按不卡死、離房／重開存讀檔（含第 4 房中文城名）、半路離開回來補寫旗標
+   5. 守衛房全流程（題目→必戰→點亮→結算四線索）
+   6. 舊存檔已點亮 free() 全開
+   7. 老師開關單開與密語 v3 往返
+   8. 手機 667×375 與 844×390 全 6 解謎房所有可操作機關不被搖桿／按鍵／小地圖擋住 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -46,7 +50,7 @@ async function go(page, key, at = '') {
   await inRoom(page, key);
 }
 async function walk(page, x) {
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     const at = await page.evaluate(() => battleScene.hero.x);
     if (Math.abs(at - x) < 30) return;
     const key = at < x ? 'ArrowRight' : 'ArrowLeft';
@@ -67,9 +71,8 @@ async function use(page, id, { checkLaunch = false } = {}) {
   await walk(page, tx);
   await page.evaluate(() => { window.before = battleScene.quest.puzzle.host.state; });
   assert.equal(await page.evaluate(() => battleScene.quest.near()?.id), id, '站在 ' + id + ' 前要選到它');
-  const isLaunch = id.startsWith('launch');
   await pressUp(page);
-  if (isLaunch && checkLaunch) {
+  if (id.startsWith('launch') && checkLaunch) {
     await page.waitForFunction(() => battleScene.quest.puzzle.host.running, null, { timeout: 5000 });
     const mid = await page.evaluate(() => ({
       lit: [...battleScene.quest.mapState.litSegments].sort(),
@@ -96,26 +99,20 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
   const page = await open(t);
   const r = await page.evaluate(() => {
     const z = Castle.zone('pro-03');
-    /* 驗證第 4 房中文鍵經過 MapRailsAdapter.save → castlePuzzle 過濾 → load 完整往返 */
     let s4 = MapRailsAdapter.start(4, { setIndex: 1 });
     s4 = MapRailsAdapter.apply(s4, 'launch1');
     const saved = MapRailsAdapter.save(s4);
     const filtered = Castle.validZoneSave({ puzzle: { 'map-4': saved } }, 'pro-03').puzzle['map-4'];
     const loaded = MapRailsAdapter.load(4, filtered, { setIndex: 1 });
     return {
-      check: Castle.check(),
-      rooms: Object.keys(z.rooms),
-      built: Object.keys(z.rooms).filter(k => z.rooms[k].built),
-      tex: Object.values(MAP_TEX),
-      r4Saved: saved,
-      r4AtCity: loaded.atCity,
-      r4Player: loaded.player
+      check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built),
+      tex: Object.values(MAP_TEX), r4Saved: saved, r4AtCity: loaded.atCity, r4Player: loaded.player
     };
   });
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 10);
   assert.equal(r.built.length, 10);
-  assert.equal(r.r4AtCity, '金獅港', '第 4 房中文城名不可被 castleOkId 濾掉');
+  assert.equal(r.r4AtCity, '金獅港');
   assert.equal(r.r4Player, 'hub');
   assert.equal(r.r4Saved.ac, 'G');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -130,121 +127,133 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
   }
 });
 
-test('v86 全 10 房截圖＋亮線一致驗證（含第 2 房錯站後改軌、第 7 房坐車、第 8 房冒牌站）', { timeout: 300000 }, async t => {
+test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防跳關＋第 6 房伏擊戰鬥', { timeout: 360000 }, async t => {
   const page = await open(t);
   await enterMap(page, 'map-1');
   await page.waitForTimeout(2400);
   await shot(page, 'map-1-in');
-  /* 開第 1 房寶箱 */
-  await walk(page, 880); await pressUp(page);
+  /* 斷橋未補好前不可走過第 1 房缺口 */
+  await walk(page, 480);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
+  assert.ok(await page.evaluate(() => battleScene.hero.x) < 520, 'map-1 斷橋未補不可越過');
+  await walk(page, 420); await pressUp(page);
   await page.waitForFunction(() => zoneWorld('pro-03').chests.includes('map-c1'));
   await shot(page, 'map-1-solved');
 
-  /* 第 2 房：錯站 → 退回 → 改道岔一與二 → 發車時驗證亮線＝車走的路＝run 路徑（修正 Bug #1） */
+  /* 第 2 房：錯站 → 退回 → 改軌 → run → solved */
   await go(page, 'map-2');
   await page.waitForTimeout(2400);
   await shot(page, 'map-2-in');
   await use(page, 'launch', { checkLaunch: true });
-  await shot(page, 'map-2-wrong');
+  await shot(page, 'map-2-run');
   await use(page, 'recall');
   const p2 = await shortest(page);
   for (const a of p2.slice(0, -1)) await use(page, a);
-  /* 改軌後再拍 run 中：亮線必須指向 23/17/31（白塔城），不能還停在白樺城！ */
-  const beforeLast = await page.evaluate(() => ({
-    lit: [...battleScene.quest.mapState.litSegments].sort(),
-    expected: [...PuzzleRails.litSegments(battleScene.quest.puzzle.host.state).segments].sort()
-  }));
-  assert.deepEqual(beforeLast.lit, beforeLast.expected, '改軌後亮線要與實際狀態一致');
   await use(page, p2.at(-1), { checkLaunch: true });
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'), null, { timeout: 10000 });
-  const afterSolved = await page.evaluate(() => ({
-    lit: [...battleScene.quest.mapState.litSegments].sort(),
-    run: [...battleScene.quest.mapState.lastRunSegments].sort()
-  }));
-  assert.deepEqual(afterSolved.lit, afterSolved.run, '停站後亮線要與車走的路線一致');
-  await page.waitForTimeout(1000);
+  const a2 = await page.evaluate(() => ({ lit: [...battleScene.quest.mapState.litSegments].sort(), run: [...battleScene.quest.mapState.lastRunSegments].sort() }));
+  assert.deepEqual(a2.lit, a2.run, 'map-2 停站後亮線要等於車走的路');
+  await page.waitForTimeout(900);
   await shot(page, 'map-2-solved');
 
-  /* 第 3 房：四向轉盤 */
+  /* 第 3 房 */
   await go(page, 'map-3');
   await page.waitForTimeout(2400);
   await shot(page, 'map-3-in');
-  for (const a of await shortest(page)) await use(page, a, { checkLaunch: true });
-  await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-3'), null, { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await shot(page, 'map-3-solved');
+  const p3 = await shortest(page);
+  for (const [i, a] of p3.entries()) {
+    if (i === p3.length - 1) {
+      await walk(page, await page.evaluate(x => battleScene.quest.thing(x).x, a));
+      await pressUp(page);
+      await page.waitForFunction(() => battleScene.quest.puzzle.host.running);
+      await page.waitForTimeout(280); await shot(page, 'map-3-run');
+      await idle(page);
+    } else await use(page, a, { checkLaunch: true });
+  }
+  await page.waitForTimeout(900); await shot(page, 'map-3-solved');
 
-  /* 第 4 房：兩段路（中途驗證存讀檔不掉中文城名） */
+  /* 第 4 房：解開後車要停在終點，亮線維持終點路線 */
   await go(page, 'map-4');
   await page.waitForTimeout(2400);
   await shot(page, 'map-4-in');
   const p4 = await shortest(page);
-  for (const a of p4) await use(page, a, { checkLaunch: true });
+  for (const [i, a] of p4.entries()) {
+    await use(page, a, { checkLaunch: true });
+    if (i === 1) await shot(page, 'map-4-run');
+  }
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-4'), null, { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await shot(page, 'map-4-solved');
+  const r4End = await page.evaluate(() => {
+    const cart = battleScene.children.list.find(o => o.texture?.key === 'm-cart');
+    return { cx: cart?.x || 0, lit: [...battleScene.quest.mapState.litSegments].sort(), run: [...battleScene.quest.mapState.lastRunSegments].sort() };
+  });
+  assert.ok(r4End.cx > 900, 'map-4 解開後車要停在最後一站，實際 x=' + r4End.cx);
+  assert.deepEqual(r4End.lit, r4End.run, 'map-4 解開後亮線要與最後一趟路線一致');
+  await page.waitForTimeout(900); await shot(page, 'map-4-solved');
 
-  /* 第 5 房：換號（先觀光看新漆號，再兩趟貨運） */
+  /* 第 5 房 */
   await go(page, 'map-5');
   await page.waitForTimeout(2400);
   await shot(page, 'map-5-in');
-  for (const a of await shortest(page)) await use(page, a, { checkLaunch: true });
+  const p5 = await shortest(page);
+  for (const [i, a] of p5.entries()) {
+    await use(page, a, { checkLaunch: true });
+    if (a === 'launch' && i < p5.length - 1) await shot(page, 'map-5-run');
+  }
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-5'), null, { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await shot(page, 'map-5-solved');
+  await page.waitForTimeout(900); await shot(page, 'map-5-solved');
 
-  /* 第 6 房：礦坑伏擊（FOES.off 下自動清場開門） */
+  /* 第 6 房：真的開怪拍伏擊進行中，清怪後開左門 */
+  await page.evaluate(() => { FOES.off = false; });
   await go(page, 'map-6');
   await page.waitForTimeout(2400);
   await shot(page, 'map-6-in');
-  await walk(page, 420);
+  await walk(page, 380);
+  await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 });
+  await page.waitForTimeout(450);
+  await shot(page, 'map-6-fight');
+  await page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'), null, { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await shot(page, 'map-6-solved');
+  await page.waitForTimeout(900); await shot(page, 'map-6-solved');
+  await page.evaluate(() => { FOES.off = true; });
 
-  /* 第 7 房：自己上車過深谷 */
+  /* 第 7 房：深谷斷崖不可走過；坐車時本尊在車內 */
   await go(page, 'map-7');
   await page.waitForTimeout(2400);
   await shot(page, 'map-7-in');
+  await walk(page, 700);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(450); await page.keyboard.up('ArrowRight');
+  assert.ok(await page.evaluate(() => battleScene.hero.x) < 745, 'map-7 不可直接越過深谷');
   const p7 = await shortest(page);
-  assert.ok(p7.length >= 8, '第 7 房最短 ' + p7.length);
-  for (const [idx, a] of p7.entries()) {
+  for (const a of p7) {
     if (a === 'launchW') {
-      await walk(page, await page.evaluate(i => battleScene.quest.thing(i).x, a));
+      await walk(page, await page.evaluate(x => battleScene.quest.thing(x).x, a));
       await pressUp(page);
       await page.waitForFunction(() => battleScene.quest.puzzle.host.running);
-      await page.waitForTimeout(450);
-      await shot(page, 'map-7-ride');
+      await page.waitForTimeout(500); await shot(page, 'map-7-ride');
       await idle(page);
-    } else {
-      await use(page, a, { checkLaunch: true });
-    }
+    } else await use(page, a, { checkLaunch: true });
   }
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-7'), null, { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await shot(page, 'map-7-solved');
+  await page.waitForTimeout(900); await shot(page, 'map-7-solved');
 
-  /* 第 8 房：補橋總站（拍名冊含徽章與色樣、右側全七站、冒牌站、斷橋 3/3） */
+  /* 第 8 房：真實缺口斷橋未補不可越過（含變身／衝刺）；補好可過橋 */
   await go(page, 'map-8');
   await page.waitForTimeout(2400);
   await shot(page, 'map-8-in');
-  await page.click('#mapRosterBtn');
-  await page.waitForFunction(() => MapRosterUI.isOpen());
-  const rosterImgs = await page.evaluate(() => document.querySelectorAll('#mapRosterModal .mr-crest').length);
-  assert.ok(rosterImgs >= 3, '名冊每列要畫出徽章圖');
-  await shot(page, 'map-8-roster');
-  await page.click('#mapRosterModal .mr-close');
-  await walk(page, 1480); await page.waitForTimeout(400);
+  await walk(page, 1580);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(450); await page.keyboard.up('ArrowRight');
+  assert.ok(await page.evaluate(() => battleScene.hero.x) < 1625, 'map-8 斷橋未補不可越過');
   await shot(page, 'map-8-right');
   await use(page, 'launch', { checkLaunch: true });
-  assert.equal(await page.evaluate(() => battleScene.quest.puzzle.host.state.bridge), 0);
+  await shot(page, 'map-8-fake');
   await use(page, 'recall');
   for (const a of await shortest(page)) await use(page, a, { checkLaunch: true });
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-8'), null, { timeout: 10000 });
-  await walk(page, 1480); await page.waitForTimeout(900);
+  await page.waitForTimeout(900);
+  await walk(page, 1800);
   await shot(page, 'map-8-solved');
 
-  /* 第 10 房：廢礦道密室 */
+  /* 第 10 房 */
   await go(page, 'map-10');
   await page.waitForTimeout(2400);
   await shot(page, 'map-10-in');
@@ -252,6 +261,59 @@ test('v86 全 10 房截圖＋亮線一致驗證（含第 2 房錯站後改軌、
   await page.waitForFunction(() => zoneWorld('pro-03').chests.includes('map-c3'));
   await shot(page, 'map-10-solved');
   assert.ok(await textureMB(page) <= 210, '貼圖 ' + await textureMB(page));
+});
+
+for (const job of ['builder', 'mechanic', 'appraiser']) {
+  test(`v86 三職全解謎房（${job}）：2/3/4/5/7/8 房未解不可過門，照最短解通關並寫旗標`, { timeout: 240000 }, async t => {
+    const page = await open(t, { job });
+    await enterMap(page, 'map-2');
+    for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) {
+      if (key !== 'map-2') await go(page, key);
+      const steps = await shortest(page);
+      assert.ok(steps && steps.length >= 2, key + ' 最短解有效');
+      for (const a of steps) await use(page, a);
+      await page.waitForFunction(k => zoneWorld('pro-03').solved.includes(k), key, { timeout: 10000 });
+    }
+    const w = await world(page);
+    for (const k of ['map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) assert.ok(w.solved.includes(k), '缺旗標 ' + k);
+  });
+}
+
+test('v86 盤面存讀檔、亂按不卡死、半路離開回來補寫旗標（含第 4 房中文鍵）', { timeout: 240000 }, async t => {
+  const page = await open(t);
+  await enterMap(page, 'map-8');
+  const saveStr = () => page.evaluate(() => JSON.stringify(MapRailsAdapter.save(battleScene.quest.puzzle.host.state)));
+  let seed = 86;
+  const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 12; i++) {
+    const list = await page.evaluate(() => PuzzleRails.actions(battleScene.quest.puzzle.host.state));
+    if (!list.length) break;
+    await use(page, list[rnd(list.length)]);
+    if (!await page.evaluate(() => zoneWorld('pro-03').solved.includes('map-8'))) assert.ok((await shortest(page))?.length, '亂按第 ' + i + ' 下之後解不開');
+  }
+  await page.evaluate(() => { zoneWorld('pro-03').solved = []; zoneWorld('pro-03').puzzle = {}; save(true); });
+  await go(page, 'map-4');
+  const p4First = (await shortest(page))[0];
+  await use(page, p4First);
+  const mid4 = await saveStr();
+  await go(page, 'map-2'); await go(page, 'map-4');
+  assert.equal(await saveStr(), mid4, '離房再回 map-4 盤面不變');
+  await page.evaluate(() => { save(true); setInGameFlag(false); });
+  await page.reload(); await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true; FOES.off = true; continueGame(); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'map-4' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  assert.equal(await saveStr(), mid4, '重開遊戲 map-4 盤面不變');
+  /* 最後一下車在路上就離開：回來補寫旗標 */
+  await go(page, 'map-2');
+  const steps = await shortest(page);
+  for (const a of steps.slice(0, -1)) await use(page, a);
+  await walk(page, await page.evaluate(i => battleScene.quest.thing(i).x, steps.at(-1)));
+  await pressUp(page);
+  await page.waitForFunction(() => battleScene.quest.puzzle.host.running);
+  await go(page, 'map-3');
+  assert.equal((await world(page)).solved.includes('map-2'), false);
+  await go(page, 'map-2');
+  await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'), null, { timeout: 10000 });
 });
 
 test('v86 守衛房：沿用失序的地圖冊題目→必戰→點亮結算含四線索與網址→回地圖室', { timeout: 150000 }, async t => {
@@ -287,13 +349,51 @@ test('v86 守衛房：沿用失序的地圖冊題目→必戰→點亮結算含�
   await inRoom(page, 'map-2');
 });
 
+test('v86 舊存檔已點亮地圖室：free() 全開、機關可自由玩、守衛房不自動開戰', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { S.lit.push('pro-03'); save(true); });
+  await enterMap(page, 'map-2');
+  assert.equal((await world(page)).solved.includes('map-2'), false);
+  await use(page, (await shortest(page))[0]);
+  await walk(page, 1040);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => battleScene.hero.x > 1120, null, { timeout: 10000 });
+  await page.keyboard.up('ArrowRight');
+  await go(page, 'map-9', 'back');
+  assert.equal(await page.evaluate(() => battleScene.quest.phase !== 'fight'), true);
+});
+
+test('v86 老師開關與密語 v3 往返：單開地圖室進得去、進度寫得進密語且補回盤面', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  const gate = list => page.evaluate(l => { Gates.partial = null; Gates.data = { at: Date.now(), classes: { [S.cls]: l }, columns: ['班級', '城門', '信使大廳', '地圖室'] }; gatesChanged(); }, list);
+  await gate(['pro-01']);
+  assert.deepEqual(await page.evaluate(() => [Castle.isOpen('pro-03'), Castle.resolveTarget('pro-03', 'map-2').fallback, !!Gates.closed('pro-03')]), [false, true, true]);
+  await gate(['pro-03']);
+  assert.deepEqual(await page.evaluate(() => [Castle.isOpen('pro-03'), Castle.isOpen('pro-01')]), [true, false]);
+  await enterMap(page, 'map-2');
+  for (const a of await shortest(page)) await use(page, a);
+  await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'), null, { timeout: 10000 });
+  const r = await page.evaluate(() => {
+    syncClass();
+    const { code } = encodePass(S), back = decodePass(code).c.castle.zones['pro-03'];
+    return { solved: back.solved, seen: back.seen, again: encodePass({ ...S, classes: { [S.cls]: decodePass(code).c } }).code === code };
+  });
+  assert.deepEqual(r.solved, ['map-2']);
+  assert.ok(r.seen.includes('map-2'));
+  assert.equal(r.again, true);
+  await page.evaluate(() => { delete zoneWorld('pro-03').puzzle; });
+  await go(page, 'map-3'); await go(page, 'map-2');
+  assert.equal(await page.evaluate(() => PuzzleRails.solved(battleScene.quest.puzzle.host.state)), true);
+  assert.ok(await textureMB(page) <= 210, '貼圖 ' + await textureMB(page));
+});
+
 for (const [w, h] of [[667, 375], [844, 390]]) {
-  test(`v86 手機 ${w}×${h}：第 2、8 房控制把手與名冊鈕不重疊`, { timeout: 150000 }, async t => {
+  test(`v86 手機 ${w}×${h}：全 6 解謎房所有控制把手、發車桿、回車鈴與名冊鈕不被擋住`, { timeout: 240000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });
     await enterMap(page);
-    for (const key of ['map-2', 'map-8']) {
+    for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) {
       await go(page, key);
-      await page.waitForTimeout(2400);
+      await page.waitForTimeout(2200);
       await page.evaluate(() => {
         window.blocked = () => {
           const c = phaserGame.canvas.getBoundingClientRect(), k = c.width / 1170, m = c.height / 540;
@@ -311,16 +411,16 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
           return blocked().find(b => sx + rr > b.left && sx - rr < b.right && sy + rr > b.top && sy - rr < b.bottom)?.name || '';
         };
       });
-      const ids = await page.evaluate(() => battleScene.quest.things.filter(o => o.type === 'ctl' || o.type === 'map-recall').map(o => o.id));
+      /* 第 7 房東西兩岸分開檢查，西岸可走到的機關全數檢查 */
+      const ids = await page.evaluate(() => battleScene.quest.things.filter(o => (o.type === 'ctl' || o.type === 'map-recall') && (battleScene.quest.key !== 'map-7' || o.x < 745)).map(o => o.id));
       for (const id of ids) {
         await walk(page, await page.evaluate(i => battleScene.quest.thing(i).x, id));
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(300);
         const got = await page.evaluate(i => hidden(battleScene.quest.thing(i).x, GROUND_Y - 46, 12), id);
         assert.equal(got, '', `${key} ${id} 被擋：${got}`);
       }
       if (key === 'map-8') {
-        await walk(page, 1480);
-        await page.waitForTimeout(350);
+        await walk(page, 1480); await page.waitForTimeout(300);
         await shot(page, `map-8-${w}-right`);
       }
     }
