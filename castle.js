@@ -595,6 +595,7 @@ const Castle={
       x+=(dir==="right"?80:-80);
     }
     x=Math.max(48,Math.min(w-48,x));
+    if(typeof zoneSafeX==="function")x=zoneSafeX(room.data,x); /* 手機：落點不壓在搖桿、技能鈕下面 */
     return {x,y};
   },
   snapshotCarry(scene,fromKey,toKey,dir){

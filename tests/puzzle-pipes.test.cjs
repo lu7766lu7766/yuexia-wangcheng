@@ -135,13 +135,13 @@ function timedChoices(entries, positions, start) {
   return choices;
 }
 
-function randomTrials(entries, goals, hall, start = 0) {
+function randomTrials(entries, goals, hall, start = 0, salt = 0x9e3779b9) {
   // 均勻抽選走得到的機關。沿用上次停下的 x，走路、換層與操作都扣時間。
   const candidates = new Map();
   let successes = 0;
   let first20 = 0;
   for (let trial = 1; trial <= 2020; trial++) {
-    let seed = Math.imul(0x9e3779b9, trial) >>> 0;
+    let seed = Math.imul(salt, trial) >>> 0;
     let id = start;
     let x = hall.positions[entries[id].state.position].enter;
     let remainingMs = 60000;
@@ -172,17 +172,26 @@ for (const id of ids) {
     assert.ok(goals.size > 0);
     const steps = shortest(entries, goals);
     const random = randomTrials(entries, goals, hall);
+    /* 門檻用三組不同亂數種子都要過，不靠單一種子剛好壓線 */
+    const others = [0x85ebca6b, 0xc2b2ae35].map(salt => randomTrials(entries, goals, hall, 0, salt).successes);
     const limit = limits[hall.tier];
     const destinations = new Set(hall.trips.map(leg => leg.to)).size;
     const controls = hall.wheels.length +
       new Set(hall.trips.filter(leg => leg.action === "ring").map(leg => leg.from)).size +
       Number(!!hall.missing);
-    t.diagnostic(`最短 ${steps} 步，亂按 ${random.first20}/20、${random.successes}/2000，可達狀態 ${entries.length}，最長單趟 ${longestMs} ms，盤面 ${hall.width}×${hall.height}、${destinations} 個目的地、${controls} 個機關`);
+    t.diagnostic(`最短 ${steps} 步，亂按 ${random.first20}/20、${random.successes}/2000（另兩組種子 ${others.join('、')}），可達狀態 ${entries.length}，最長單趟 ${longestMs} ms，盤面 ${hall.width}×${hall.height}、${destinations} 個目的地、${controls} 個機關`);
     assert.ok(steps >= limit.minimum && steps <= limit.maximum);
-    assert.ok(random.successes / 2000 <= limit.random);
+    for (const n of [random.successes, ...others]) assert.ok(n / 2000 <= limit.random, `亂按過關 ${n}/2000`);
     assert.ok(hall.width <= 1700 && hall.height === 540);
     assert.ok(destinations <= limit.destinations && controls <= limit.controls);
     assert.ok(hall.wheelDiameter >= 64);
+    for (const [name, spot] of Object.entries(hall.positions)) {
+      if (name === "nest") continue; // 鬼窩在夾層郵道那一房，不在這張畫面上
+      for (const x of [spot.reset, spot.lift].filter(v => v !== undefined)) assert.ok(x >= 250 && x <= hall.width - 250, `${name} ${x}`);
+    }
+    for (const tile of Object.values(hall.tiles)) {
+      if (tile.px !== undefined) assert.ok(tile.px >= 250 && tile.px <= hall.width - 250, `${tile.id} ${tile.px}`);
+    }
     for (const tile of hall.board.flat().filter(Boolean)) {
       assert.ok(tile.displayX > 0 && tile.displayX < hall.width);
       assert.ok(tile.displayY >= 90 && tile.displayY <= 330);

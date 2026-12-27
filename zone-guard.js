@@ -5,11 +5,13 @@
    after [按鈕字,房,入口] 打贏後回去看看、notes 結算要列出的線索。 */
 const GUARD_SHIFT=1160; /* quest-rooms.js 的戰場從 1160 開始，左移後剛好一個畫面 */
 
-/* 把一關的守衛資料搬進一個畫面寬的房間。extra 覆蓋：platforms、talk（併入）、quiz、result、guard */
+/* 把一關的守衛資料搬進一個畫面寬的房間。extra 覆蓋：platforms、talk（併入）、quiz、result、guard、
+   exit（出口門的 x）、startX、candles、scene。guard 另可帶 decor:[{key,x,h,alpha}]（站在地上的背景擺設）、
+   backlight（守衛身後的光色，深色大門前身體才看得清楚） */
 function guardData(stageId,extra){
   const base=QUEST_ROOMS[stageId],B=base.boss,S0=GUARD_SHIFT;
-  return {...base,bg:null,width:1170,gate:0,startX:190,exit:90,keeper:-400,bossX:base.bossX-S0,platforms:extra.platforms,props:[],
-    candles:base.candles.map(x=>x-S0),braziers:[],quiz:extra.quiz||base.quiz,
+  return {...base,bg:null,width:1170,gate:0,startX:extra.startX??190,exit:extra.exit??90,keeper:-400,bossX:base.bossX-S0,platforms:extra.platforms,props:[],
+    candles:extra.candles??base.candles.map(x=>x-S0),braziers:[],quiz:extra.quiz||base.quiz,
     scene:{...base.scene,braziers:null,...extra.scene},
     boss:{...B,left:B.left-S0,right:B.right-S0},
     result:extra.result||base.result,talk:{...base.talk,...extra.talk},guard:extra.guard};
@@ -26,12 +28,17 @@ class GuardRoom extends QuestRoom{
     save(true);
     this.shownKeys="";
     if(s.cfg.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);
-    this.extras();this.buildMap();this.drawGoal();zoneBody(true);
+    this.extras();this.buildDecor();this.buildMap();this.drawGoal();zoneBody(true);
     s.events.once("shutdown",()=>{s.dropTexture(this.data.guard.bg);zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
   }
   extras(){} /* 場地自己的機關（例：守衛廳的吊燈） */
+  buildDecor(){
+    const s=this.s,g=this.data.guard;
+    for(const d of g.decor||[])if(s.textures.exists(d.key))zoneImg(s,d.key,d.x,GROUND_Y+6,d.h,1.5).setAlpha(d.alpha??1).setTint(0x9aa6c8);
+    this.backlight=g.backlight?this.glow(this.data.bossX,GROUND_Y-90,g.backlight,6,4.6).setAlpha(.55):null;
+  }
   buildRoom(){
     const s=this.s,r=this.data,ctr=r.scene?.center;
     s.bgFore?.setVisible(false);
@@ -104,15 +111,16 @@ class GuardRoom extends QuestRoom{
     if(notes.length){save();renderClues()}
     super.result(first,[...list,...notes.map(n=>"線索　"+n)],got,drop);
   }
-  /* 大地圖上「回長廊」要真的走到主幹 */
-  toHall(old){if(typeof CASTLE!=="undefined"&&CASTLE.on&&ZONES.rooms["trunk-hall"])Zones.enter("trunk-hall","");else old()}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
+  toHall(old){if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
   lostChoices(){
     const name=typeof hallName==="function"?hallName():"長廊";
     return [["立刻再戰",()=>this.startFight()],["回守衛"+(this.data.guard.doorName||"房")+"入口",()=>Zones.enter(this.key,"back")],["先回"+name,()=>this.toHall(()=>leaveQuest())]];
   }
   resultChoices(done){
     const [label,key,at]=this.data.guard.after;
-    return [[label,()=>{journalLocation(this.id);Zones.enter(key,at)}],...done.map(([text,act],i)=>i?[text,act]:[text,()=>this.toHall(act)])];
+    const home=typeof hallName==="function"?"回到"+hallName():"回到長廊";
+    return [[label,()=>{journalLocation(this.id);Zones.enter(key,at)}],...done.map(([text,act])=>text===home?[text,()=>this.toHall(act)]:[text,act])];
   }
   update(time,dt){
     super.update(time,dt);
@@ -120,6 +128,7 @@ class GuardRoom extends QuestRoom{
     const calm=this.phase==="explore";
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();
+    const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }
 }
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */

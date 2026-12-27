@@ -3365,3 +3365,16 @@ body[data-input="keyboard"] .q-keys{display:block}
  body.castle-map:has(#scr-main:not(.hidden) #view-map:not(.hidden)) #rotateHint{display:none}
 }
 @media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff,.cm-icon[data-icon="here"]{animation:none}}
+/* v85 盤面房：目標併在提示框下緣；提示幾秒後收成只剩目標，盤面上方不堆字 */
+/* 盤面從 y≥95 開始：房名、提示、目標都收在它上面。房名佔最上方那一格，淡出前提示框不顯示 */
+body.in-puzzle #scr-game .room-banner{top:calc(4px + env(safe-area-inset-top))}
+body.in-puzzle.banner-on .tip-row{visibility:hidden}
+body.in-puzzle .tip-row .tutorial-msg::after{content:attr(data-goal);display:block;color:#ffd96a;font-size:.94em;line-height:1.3}
+body.in-puzzle .tip-row .tutorial-msg:empty{display:block}
+body.in-puzzle .tip-row .tutorial-msg.hint-faded{visibility:visible;opacity:1!important;font-size:0!important;line-height:0;transition:none}
+body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-height:1.35}
+@media (max-height:520px){
+ body.in-puzzle .tip-row{top:calc(4px + env(safe-area-inset-top))}
+ body.in-puzzle .tip-row .tutorial-msg{font-size:13px;line-height:1.28;padding:3px 8px}
+ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:13px;line-height:1.3}
+}
