@@ -142,6 +142,10 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/hd90/chars/foe-boneguard-s.webp",
+  "assets/hd90/chars/foe-boneguard-idle.webp",
+  "assets/hd90/chars/foe-rollbug-s.webp",
+  "assets/hd90/chars/foe-rollbug-idle.webp",
   /* 首次載入不抓：舊長廊的石牆與門、還沒遇到的小怪（用到時由畫面載入） */
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",

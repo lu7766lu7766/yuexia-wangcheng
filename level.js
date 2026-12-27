@@ -3,7 +3,7 @@
    這裡的等級只影響戰鬥。課堂的 EXP（S.exp，老師發的）是另一份紀錄，兩邊互不加減，也不影響答題與 Boss 階段扣血。 */
 const HERO_LEVEL={max:20,step:.02,cap0:5,capRoom:3,room:38,guard:60,boss:80,trial:[1,5,10,15,20]};
 const LEVEL_PERKS=[[5,"擊倒怪物，回復 4 點生命"],[10,"擊倒菁英怪，再回復 12 點生命、15 點魔力"],[15,"愛心回復 20 → 28 點生命"],[20,"滿級，名字前有金色徽記"]];
-const MOB_XP={imp:[1,8],skeleton:[1,10],grimoire:[3,12],gargoyle:[5,16]}; /* [怪的等級, 經驗] */
+const MOB_XP={imp:[1,8],skeleton:[1,10],grimoire:[3,12],gargoyle:[5,16],boneguard:[7,19],rollbug:[7,18]}; /* [怪的等級, 經驗] */
 /* 升下一級要多少經驗；一路到 20 級共 3,040 */
 function heroNeed(lv){return 25+15*(lv-1)}
 /* 生命與攻擊（普攻、魔法、武器附傷）每級各 +2%；其他數值不隨等級變 */
@@ -34,7 +34,9 @@ const ELITES={
  skeleton:{name:"重甲骷髏",move:"slash",wind:700,rest:420,wait:2200,near:0,far:135,armor:true,extra:2,color:0xffb84d,css:"#ffd38a"},
  imp:{name:"疾衝小鬼",move:"dash",wind:600,rest:480,wait:2400,near:110,far:330,rush:true,color:0xff6a5a,css:"#ffb0a4"},
  gargoyle:{name:"俯衝石像鬼",move:"dive",wind:650,rest:620,wait:2600,near:0,far:300,rush:true,color:0x6fbcff,css:"#b9deff"},
- grimoire:{name:"咒彈魔書",move:"bolt",wind:550,rest:300,wait:2600,near:120,far:430,color:0xc07bff,css:"#e2c2ff"}};
+ grimoire:{name:"咒彈魔書",move:"bolt",wind:550,rest:300,wait:2600,near:120,far:430,color:0xc07bff,css:"#e2c2ff"},
+ boneguard:{name:"玄岩石骨兵",color:0xffb84d,css:"#ffd38a"},
+ rollbug:{name:"黑曜滾石蟲",color:0xf6a266,css:"#ffcfaa"}};
 const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,dashSpeed:620,dashHigh:74,dive:240,diveHalf:78,diveHigh:70,lock:200,bolt:230,mana:4};
 /* ---- 接上存檔 ---- */
 /* 測試期間可直接切等級試用（另外存，不改真正練到的等級） */

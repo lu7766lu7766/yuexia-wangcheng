@@ -1,15 +1,23 @@
 "use strict";
 /* v81 怪物的真動作圖：每隻怪一張圖集，一格一個姿勢（預備、出手、收招、受傷、暈倒…），不再拿同一張圖平移旋轉。
    圖集由 tools/foe-pack.py 產生；w、h＝一格大小，foot＝腳底線，stature＝站姿高（不同姿勢用同一個比例，身體大小才會一致）。
-   s＝小怪用的小張圖集，格子順序相同。圖都朝左，往右時水平翻轉。缺圖時整隻怪退回原本的單張圖。 */
+   s＝小怪用的小張圖集，格子順序相同。預設朝左，標了 right 的圖朝右。缺圖退回單張圖。 */
 const FOE_ART={
   gargoyle:{file:"foe-gargoyle.webp",w:828,h:592,cols:4,foot:587,stature:500,names:["idle","flyup","flymid","flydown","dive","run1","run2","raise","slam","swipe","stun","hurt","perch"],s:{file:"foe-gargoyle-s.webp",w:376,h:269,foot:265,stature:224}},
   imp:{file:"foe-imp.webp",w:744,h:577,cols:4,foot:573,stature:500,names:["flyup","flymid","flydown","wind","throw","cast","crouch","pounce","stun","hurt"],s:{file:"foe-imp-s.webp",w:338,h:263,foot:259,stature:224}},
   grimoire:{file:"foe-grimoire.webp",w:892,h:487,cols:4,foot:483,stature:500,names:["open","half","cast","bite","shut","fling","stun","hurt"],s:{file:"foe-grimoire-s.webp",w:402,h:222,foot:218,stature:224}},
   skeleton:{file:"foe-skeleton.webp",w:754,h:553,cols:4,foot:548,stature:500,names:["idle","walk1","walk2","raise","slash","thrust","ready","command","windup","toss","stun","hurt"],s:{file:"foe-skeleton-s.webp",w:342,h:251,foot:247,stature:224}},
-  ink:{file:"foe-ink.webp",w:850,h:669,cols:4,foot:661,stature:500,names:["drift","raise","strike","sweep0","sweep","cast","stun","hurt"]}
+  ink:{file:"foe-ink.webp",w:850,h:669,cols:4,foot:661,stature:500,names:["drift","raise","strike","sweep0","sweep","cast","stun","hurt"]},
+  boneguard:{dir:"assets/hd90/chars/",right:true,cols:3,names:["idle","walk-1","walk-2","guard","windup","bash","recover","hurt","fall"],
+    s:{file:"foe-boneguard-s.webp",w:280,h:231,foot:227,stature:224}},
+  rollbug:{dir:"assets/hd90/chars/",right:true,cols:3,names:["idle","walk-1","walk-2","curl","roll-1","roll-2","uncurl","hurt","fall"],
+    s:{file:"foe-rollbug-s.webp",w:490,h:218,foot:214,stature:176}}
 };
 const FOE_DIR="assets/hd81/";
+function foeFile(kind,small){
+  const a=FOE_ART[kind],file=(small?a?.s:a)?.file;
+  return file?(a.dir||FOE_DIR)+file:null;
+}
 /* 小怪：[姿勢順序, 每秒幾格, 重複]。出手那一格要對上扣血時間（石像鬼 210 毫秒，其餘 320 毫秒） */
 const FOE_MOBS={
   sk:{art:"skeleton",walk:[["walk1","idle","walk2","idle"],7,-1],attack:[["raise","raise","raise","slash","slash","ready"],10,0],hurt:[["hurt","hurt"],8,0],die:[["hurt","stun"],7,0],
@@ -19,7 +27,17 @@ const FOE_MOBS={
   imp:{art:"imp",walk:[["flyup","flymid","flydown","flymid"],10,-1],attack:[["crouch","crouch","crouch","pounce","pounce","flymid"],10,0],hurt:[["hurt","hurt"],8,0],die:[["hurt","stun"],7,0],
     wind:[["crouch"],1,-1],go:[["pounce"],1,-1],rest:[["stun"],1,-1]},
   grimoire:{art:"grimoire",walk:[["open","half","open","cast"],6,-1],attack:[["shut","shut","shut","bite","bite","open"],10,0],hurt:[["hurt","hurt"],8,0],die:[["hurt","stun"],7,0],
-    wind:[["cast"],1,-1],go:[["fling"],1,-1],rest:[["fling","half"],3,0]}
+    wind:[["cast"],1,-1],go:[["fling"],1,-1],rest:[["fling","half"],3,0]},
+  boneguard:{art:"boneguard",walk:[["walk-1","guard","walk-2","guard"],6,-1],attack:[["bash"],1,-1],
+    idle:[["guard"],1,-1],hurt:[["hurt"],8,0],die:[["hurt","fall"],7,0],
+    wind:[["windup"],1,-1],go:[["bash"],1,-1],rest:[["recover"],1,-1]},
+  rollbug:{art:"rollbug",walk:[["walk-1","idle","walk-2","idle"],8,-1],attack:[["roll-1","roll-2"],18,-1],
+    idle:[["idle"],1,-1],hurt:[["hurt"],8,0],die:[["hurt","fall"],7,0],
+    wind:[["curl"],1,-1],go:[["roll-1","roll-2"],18,-1],rest:[["uncurl"],1,-1]}
+};
+const STONE_FOES={
+  boneguard:{height:138,body:[58,100],hp:66,dmg:11,speed:62,near:142,wind:650,reach:198,rush:550,high:90,front:66,rest:1050,hint:"石骨兵的盾護著正面。繞到背後，或等牠頂完盾再打。"},
+  rollbug:{height:65,body:[86,64],hp:62,dmg:10,speed:92,near:255,wind:680,reach:395,rush:425,high:74,front:40,rest:1200,hint:"滾石蟲縮起來時，準備跳過牠。翻肚子後再打。"}
 };
 /* 守衛每招每段的姿勢。字串＝固定一格；[格…, 毫秒]＝循環；{seq:[[格,毫秒]…]}＝依序，最後一格停住。
    late＝預備的後段（快出手了）；其餘鍵對應招式裡的 stage 或 sub。 */
@@ -64,22 +82,23 @@ function roomFoes(key){
   const r=typeof ZONES!=="undefined"?ZONES.rooms[key]:null;
   return [...new Set([...key==="cloud-pier"?["skeleton"]:[], /* 雲渡口第一堂課的陪練 */
     ...r?.foes||[], /* 機關自己叫怪的房間（spawnMobs 寫在機關裡）要在房間資料宣告 foes:[種類] */
-    ...[...r?.mobs||[],...r?.ambush?.mobs||[],...(r?.things||[]).flatMap(t=>t.mobs||[])].map(m=>m[1])])];
+    ...[...r?.mobs||[],...r?.ambush?.mobs||[],...(r?.things||[]).flatMap(t=>t.mobs||[])].map(m=>m[1])])].filter(k=>FOE_ART[k]?.s);
 }
 function sceneFoes(cfg){
   if(cfg.mode==="quest")return cfg.zone?roomFoes(cfg.zone):[];
-  return cfg.mode==="boss"?[]:Object.keys(FOE_ART).filter(k=>FOE_ART[k].s); /* 舊長廊、獎勵戰：四種都會出現 */
+  return cfg.mode==="boss"?[]:["skeleton","grimoire","gargoyle","imp"];
 }
 /* 動作圖集載不到時的舊單張圖 */
-const FOE_BACKUP={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"]};
+const FOE_BACKUP={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"],
+  boneguard:["boneguard","assets/hd90/chars/foe-boneguard-idle.webp"],rollbug:["rollbug","assets/hd90/chars/foe-rollbug-idle.webp"]};
 
 /* ===== 接上 BattleScene ===== */
 const FOE_SCENE={
   /* 小怪用小張圖集（foe-<怪>-s），守衛戰才載入大張 */
   loadFoes(load){
     const guard=this.cfg.mode==="quest"?questRoomData(this.cfg.questId)?.boss?.pose:null;
-    if(guard&&FOE_ART[guard])load("foe-"+guard,FOE_DIR+FOE_ART[guard].file);
-    for(const kind of sceneFoes(this.cfg))load("foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file);
+    if(foeFile(guard,false))load("foe-"+guard,foeFile(guard,false));
+    for(const kind of sceneFoes(this.cfg))load("foe-"+kind+"-s",foeFile(kind,true));
   },
   foeSheet(kind,small){
     const A=FOE_ART[kind],c=small?A?.s:A,key="foe-"+kind+(small?"-s":"");
@@ -92,8 +111,9 @@ const FOE_SCENE={
   /* 小怪動畫。成功回傳 true，之後不必再做程式擺動的假動作 */
   makeFoeMob(pre){
     const M=FOE_MOBS[pre],A=FOE_ART[M?.art],tex=A&&this.foeSheet(M.art,true);if(!tex)return false;
-    for(const act of ["walk","attack","hurt","die","wind","go","rest"]){
-      const [names,rate,repeat]=M[act],id=pre+"-"+act;
+    for(const [act,pose] of Object.entries(M)){
+      if(act==="art")continue;
+      const [names,rate,repeat]=pose,id=pre+"-"+act;
       if(this.anims.exists(id))this.anims.remove(id);
       this.anims.create({key:id,frames:names.map(n=>({key:tex.key,frame:"p"+A.names.indexOf(n)})),frameRate:rate,repeat});
     }
@@ -105,10 +125,94 @@ const FOE_SCENE={
     if(!c||m.texture.key!=="foe-"+FOE_MOBS[pre].art+"-s")return 0;
     const s=mh/c.stature,foot=c.foot;
     m.setScale(s).setOrigin(.5,(foot-c.stature/2)/m.frame.realHeight);
-    m.body.setSize(46/s,80/s,false).setOffset((m.frame.realWidth-46/s)/2,foot-80/s);
+    const [w,h]=STONE_FOES[pre]?.body||[46,80];
+    m.body.setSize(w/s,h/s,false).setOffset((m.frame.realWidth-w/s)/2,foot-h/s);
     return s
   },
-  foeAct(m,act){const id=m.getData("pre")+"-"+act;if(FOE_MOBS[m.getData("pre")]&&this.anims.exists(id)&&m.texture.key.startsWith("foe-")){m.play(id,true);return true}return false}
+  foeAct(m,act){const id=m.getData("pre")+"-"+act;if(FOE_MOBS[m.getData("pre")]&&this.anims.exists(id)&&m.texture.key.startsWith("foe-")){m.play(id,true);return true}return false},
+  stepStoneFoe(m,time,dt,slow,d){
+    if(this.physics.world.isPaused||time<m.getData("lockUntil"))return;
+    const h=this.hero,dx=h.x-m.x,gap=Math.abs(dx),a=m.stoneAct,dir=Math.sign(dx)||1;
+    if(!a){
+      const home=m.getData("home"),leash=m.elite?ELITE_RULE.leash:140;
+      if(gap<365&&!m.stoneTold){
+        m.stoneTold=true;
+        setMsg((m.elite?"菁英怪「"+m.elite.name+"」！":"")+d.hint,true);
+      }
+      if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down){
+        const edge=dir<0?this.worldL+d.front:this.worldW-d.front;
+        const end=this.pullX(m,dir<0?Math.max(edge,m.x-d.reach):Math.min(edge,m.x+d.reach));
+        m.stoneAct={stage:"wind",age:0,dir,end,hit:false};
+        m.setFlipX(dir<0).setVelocityX(0);
+        m.setData("telegraphUntil",time+d.wind/slow);
+        if(!this.foeAct(m,"wind"))m.play(m.getData("pre")+"-attack",true);
+        playCue("foe-warn");
+        return;
+      }
+      const chase=gap<365&&(!m.elite||Math.abs(m.x-home)<leash);
+      let move=chase?(gap>64?dir:0):m.getData("dir");
+      if(!chase){
+        if(m.x<home-leash)move=1;
+        if(m.x>home+leash)move=-1;
+        m.setData("dir",move);
+      }
+      if(move)m.setFlipX(move<0);
+      m.setVelocityX(move*d.speed*slow*(chase?1:.62));
+      if(move||!this.foeAct(m,"idle"))m.play(m.getData("pre")+"-walk",true);
+      return;
+    }
+    a.age+=dt*slow;
+    if(a.stage==="wind"){
+      const g=this.eliteG||=this.add.graphics().setDepth(8.7),p=Math.min(1,a.age/d.wind);
+      this.eliteDrawn=true;
+      const from=m.x-24*a.dir,to=a.end+d.front*a.dir;
+      g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),GROUND_Y-9,Math.abs(to-from),10);
+      g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,GROUND_Y-10,to,GROUND_Y-10);
+      if(a.age<d.wind)return;
+      a.age=0;a.stage="go";
+      m.setData("telegraphUntil",0);
+      this.foeAct(m,"go");
+      playCue("foe-blade",.83);
+    }
+    if(a.stage==="go"){
+      const from=m.x;
+      m.x+=a.dir*Math.min(d.rush*dt*slow/1000,Math.max(0,(a.end-m.x)*a.dir));
+      m.body.updateFromGameObject();
+      const lo=Math.min(from,m.x)-(a.dir>0?24:d.front),hi=Math.max(from,m.x)+(a.dir>0?d.front:24);
+      if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>m.body.bottom-d.high&&h.body.top<m.body.bottom+8){
+        a.hit=true;
+        this.readDashInput();
+        this.hurtHero(m.elite?.dmg||d.dmg,m.x);
+      }
+      if(Math.abs(a.end-m.x)>.5)return;
+      a.stage="rest";a.age=0;
+      this.foeAct(m,"rest");
+      this.fxDust(m.x,GROUND_Y+2,1.15,.58);
+      playSfx("land",{hard:m.getData("kind")==="rollbug"});
+    }
+    if(a.stage==="rest"){
+      this.foeAct(m,"rest");
+      if(a.age>=d.rest){
+        m.stoneAct=null;
+        m.setData("lastAtk",time+(m.elite?220:420));
+      }
+    }
+  },
+  stoneFoeHit(m,face,hit){
+    const kind=m.getData("kind"),a=m.stoneAct,stage=a?.stage;
+    if(kind==="rollbug")return stage==="rest"?2:stage==="go"?.15:1;
+    if(kind!=="boneguard"||stage==="rest")return 1;
+    const front=(hit?.originX??this.hero.x)-m.x;
+    if((Math.abs(front)<2?-face:Math.sign(front))!==(m.flipX?-1:1))return 1;
+    if(hit?.ultimate||hit?.quake||hit?.starWave!==undefined){
+      m.stoneAct={stage:"rest",age:0};m.setData("telegraphUntil",0);
+      m.setVelocityX(0);
+      playCue("shield-break");
+      this.fxRing(m.x,m.body.center.y,0xffe2a0,1.3);
+      return 1;
+    }
+    return .2;
+  }
 };
 if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.prototype,FOE_SCENE);
 
