@@ -462,3 +462,120 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
     }
   });
 }
+
+/* ===== v86 終審回歸 ===== */
+const HALL_ROOMS = ['hall-1', 'hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-6', 'hall-7', 'hall-8', 'hall-9', 'hall-10'];
+/* 不帶入口進房之後，用方向鍵與「上」真的走出去：左右走到換房，或走到一扇開著的門按上 */
+async function walkOut(page, key) {
+  for (const arrow of ['ArrowLeft', 'ArrowRight']) {
+    await page.keyboard.down(arrow);
+    const moved = await page.waitForFunction(k => battleScene?.quest?.key !== k, key, { timeout: 7000 }).then(() => true, () => false);
+    await page.keyboard.up(arrow);
+    if (moved) return arrow;
+  }
+  const doors = await page.evaluate(() => battleScene.quest.things.filter(t => t.type === 'door' && t.use && t.mark?.() !== 'shut').map(t => t.id));
+  for (const id of doors) {
+    await press(page, id);
+    if (await page.waitForFunction(k => battleScene?.quest?.key !== k, key, { timeout: 7000 }).then(() => true, () => false)) return id;
+  }
+  return '';
+}
+test('v86 十房「沒帶入口進房」都走得出去（什麼都還沒解開）', { timeout: 280000 }, async t => {
+  const page = await open(t);
+  await enterHall(page);
+  for (const key of HALL_ROOMS) {
+    await page.evaluate(() => { const w = zoneWorld('pro-02'); w.solved = []; w.puzzle = {}; w.short = []; });
+    if (key === 'hall-6') await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-ambush', 'hall-pipe'); }); /* 打怪房：打退以後才看得出路通不通 */
+    await go(page, key);
+    if (key === 'hall-9') { await press(page, 'exit').catch(async () => { await walk(page, await page.evaluate(() => battleScene.quest.data.exit)); await pressUp(page); }); await inRoom(page, 'hall-1'); continue; }
+    assert.ok(await walkOut(page, key), key + ' 不帶入口進房後走不出去');
+    await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.busy && battleScene.quest.phase !== 'scene', null, { timeout: 30000 });
+  }
+});
+
+const heroSide = page => page.evaluate(() => ({ x: battleScene.hero.x, key: battleScene.quest.key, at: zoneWorld('pro-02').safe }));
+test('v86 第 8 房鐵柵沒開：地圖重進、重新整理、壞存檔都站在右邊走得出去', { timeout: 250000 }, async t => {
+  const page = await open(t);
+  await enterHall(page, 'hall-8');
+  const ok = async label => {
+    const s = await heroSide(page);
+    assert.ok(s.key === 'hall-8' && s.x > 690 && s.at === 'to-hall7', `${label}：要站在鐵柵右邊 ${JSON.stringify(s)}`);
+  };
+  await ok('不帶入口');
+  /* 從地圖重進（走分區 enter，回上次的房間） */
+  await page.evaluate(() => { battleScene.quest.old = true; startQuest('pro-02'); });
+  await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old, null, { timeout: 30000 });
+  await inRoom(page, 'hall-8'); await ok('地圖重進');
+  const reload = async () => {
+    await page.reload(); await page.waitForFunction(() => preloadState.done);
+    await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; });
+    await page.waitForTimeout(500); /* 剛重整的同一分頁會自己接回去；沒接就按「回到剛才的冒險」 */
+    await page.evaluate(() => { if (!$('scr-title').classList.contains('hidden') && !battleScene?.quest) continueGame(); });
+    await inRoom(page, 'hall-8');
+  };
+  await page.evaluate(() => { save(true); flushAuto(); });
+  await reload(); await ok('重新整理');
+  /* 修正前寫壞的存檔：入口代號是空字串 */
+  await page.evaluate(() => { zoneWorld('pro-02').safe = ''; const cw = Castle.world(); cw.entry = ''; save(true); flushAuto(); });
+  assert.deepEqual(await page.evaluate(() => [readAuto().data.castle.entry, readAuto().data.castle.room]), ['', 'hall-8']);
+  await reload(); await ok('壞存檔');
+  await edge(page, 'hall-7', 'right');
+});
+
+test('v86 第 7 房解開瞬間：升降台停在樓上，走下樓全程腳下有東西；重進一樣', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  await enterHall(page, 'hall-7');
+  await page.evaluate(() => zoneWorld('pro-02').solved = []);
+  await solveRoom(page, 'hall-7');
+  const deck = () => page.evaluate(() => ({ y: battleScene.quest.puzzle.view.lift.deck.y, up: battleScene.quest.up }));
+  await page.waitForFunction(() => Math.abs(battleScene.quest.puzzle.view.lift.deck.y - 345) < 1, null, { timeout: 5000 });
+  assert.equal((await deck()).up, true, '解開時人在樓上');
+  assert.ok(await page.evaluate(() => battleScene.quest.goal()).then(g => g.includes('下樓')));
+  /* 走到升降台上、按上爬下去：逐格看腳下 */
+  await page.evaluate(() => { window.air = []; const h = battleScene.hero; window.probe = () => {
+    const q = battleScene.quest, d = q.puzzle.view.lift.deck;
+    if (q.phase !== 'scene' && !h.body.blocked.down) air.push([Math.round(h.x), Math.round(h.y)]);
+    if (Math.abs(d.y - 345) > 1) air.push(['deck', Math.round(d.y)]);
+  }; battleScene.events.on('postupdate', probe); });
+  await ride(page);
+  assert.equal((await deck()).up, false);
+  assert.deepEqual(await page.evaluate(() => { battleScene.events.off('postupdate', probe); return air.slice(0, 8); }), [], '下樓途中腳下空了或升降台動了');
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：往左走');
+  await go(page, 'hall-6'); await go(page, 'hall-7');
+  assert.ok(Math.abs((await deck()).y - 345) < 1, '重進房升降台仍在樓上');
+  await ride(page); await ride(page);
+  assert.equal((await deck()).up, false);
+});
+
+test('v86 守衛房的門、寶箱與回信匣、信櫃與歸位鈴不互相蓋住；第 1 房目標跟著進度；舊存檔鐵柵看得到就擋得住', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  await enterHall(page);
+  const goal = () => page.evaluate(() => battleScene.quest.goal());
+  const set = fn => page.evaluate(fn);
+  assert.equal(await goal(), '目標：往右走，進直管間');
+  await set(() => zoneWorld('pro-02').solved.push('hall-2')); assert.match(await goal(), /接完/);
+  await set(() => zoneWorld('pro-02').solved.push('hall-8')); assert.match(await goal(), /偷信鬼/);
+  await set(() => S.lit.push('pro-02')); assert.match(await goal(), /公告信通了/);
+  await set(() => { S.lit = S.lit.filter(x => x !== 'pro-02'); zoneWorld('pro-02').solved = []; });
+  await go(page, 'hall-9');
+  const g = await page.evaluate(() => { const q = battleScene.quest; return { door: q.data.exit, hero: battleScene.hero.x, plats: q.data.platforms.map(p => [p.x1, p.x2]) }; });
+  for (const [x1, x2] of g.plats) for (const x of [g.door, g.hero]) assert.ok(x + 55 < x1 || x - 55 > x2, `浮台 ${x1}-${x2} 橫切門或主角 ${x}`);
+  await go(page, 'hall-7');
+  const box = await page.evaluate(() => {
+    const q = battleScene.quest, c = q.thing('hall-lift-chest').x;
+    return { c, reply: q.s.children.list.filter(o => o.texture?.key?.startsWith('h-reply-box')).map(o => [o.x, o.displayWidth]),
+      plates: q.plates.filter(p => p.t.text === '回信匣').map(p => [p.t.x, p.t.width]) };
+  });
+  for (const [x, w] of [...box.reply, ...box.plates]) assert.ok(Math.abs(x - box.c) >= w / 2 + 40, `寶箱 ${box.c} 被 ${x} 蓋住`);
+  await go(page, 'hall-8');
+  const eight = await page.evaluate(() => { const q = battleScene.quest; return { shelf: q.thing('shelf').x, bell: q.puzzle.view.resets.annex.x }; });
+  assert.ok(Math.abs(eight.shelf - eight.bell) >= 70, JSON.stringify(eight));
+  /* 舊存檔整區放行：鐵柵不畫、走得過去；乙區歸位鈴還在 */
+  await set(() => { S.lit.push('pro-02'); zoneWorld('pro-02').solved = []; zoneWorld('pro-02').puzzle = {}; });
+  await go(page, 'hall-1'); await go(page, 'hall-8');
+  const shown = await page.evaluate(() => {
+    const q = battleScene.quest, grate = q.s.children.list.find(o => o.type === 'Container' && o.list.some(k => k.texture?.key === 'h-fence'));
+    return { grate: grate.visible, wall: q.walls.some(w => w.x === 660 && w.on()), bell: !!q.thing('reset-b').use };
+  });
+  assert.deepEqual(shown, { grate: false, wall: false, bell: true });
+});
