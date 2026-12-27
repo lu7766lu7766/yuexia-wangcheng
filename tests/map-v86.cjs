@@ -132,11 +132,13 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await enterMap(page, 'map-1');
   await page.waitForTimeout(2400);
   await shot(page, 'map-1-in');
-  /* 斷橋未補好前不可走過第 1 房缺口 */
+  /* 斷橋未補好前不可走過第 1 房缺口，但可直接走進「名冊閣」門 */
   await walk(page, 480);
-  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
-  assert.ok(await page.evaluate(() => battleScene.hero.x) < 520, 'map-1 斷橋未補不可越過');
-  await walk(page, 420); await pressUp(page);
+  assert.equal(await page.evaluate(() => battleScene.quest.near()?.id), 'to-map1', 'map-1 名冊閣門在斷橋左側可直接互動');
+  await walk(page, 515);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(450); await page.keyboard.up('ArrowRight');
+  assert.ok(await page.evaluate(() => battleScene.hero.x) < 555, 'map-1 斷橋未補不可越過');
+  await walk(page, 355); await pressUp(page);
   await page.waitForFunction(() => zoneWorld('pro-03').chests.includes('map-c1'));
   await shot(page, 'map-1-solved');
 
@@ -240,9 +242,9 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await go(page, 'map-8');
   await page.waitForTimeout(2400);
   await shot(page, 'map-8-in');
-  await walk(page, 1580);
+  await walk(page, 1660);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(450); await page.keyboard.up('ArrowRight');
-  assert.ok(await page.evaluate(() => battleScene.hero.x) < 1625, 'map-8 斷橋未補不可越過');
+  assert.ok(await page.evaluate(() => battleScene.hero.x) < 1715, 'map-8 斷橋未補不可越過');
   await shot(page, 'map-8-right');
   await use(page, 'launch', { checkLaunch: true });
   await shot(page, 'map-8-fake');
@@ -250,7 +252,7 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   for (const a of await shortest(page)) await use(page, a, { checkLaunch: true });
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-8'), null, { timeout: 10000 });
   await page.waitForTimeout(900);
-  await walk(page, 1800);
+  await walk(page, 1890);
   await shot(page, 'map-8-solved');
 
   /* 第 10 房 */
@@ -359,9 +361,85 @@ test('v86 舊存檔已點亮地圖室：free() 全開、機關可自由玩、守
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => battleScene.hero.x > 1120, null, { timeout: 10000 });
   await page.keyboard.up('ArrowRight');
+  /* 舊存檔已點亮地圖室，先驗 free() 再做三職整區實走 */
   await go(page, 'map-9', 'back');
   assert.equal(await page.evaluate(() => battleScene.quest.phase !== 'fight'), true);
 });
+
+for (const job of ['builder', 'mechanic', 'appraiser']) {
+  test(`v86 整區真走一遍（${job}，無程式切房）：1→2→3→4→5→6→7→8→過橋→9→打贏→折返`, { timeout: 300000 }, async t => {
+    const page = await open(t, { job });
+    const crossEdge = async (dir, toKey) => {
+      const k = dir === 'right' ? 'ArrowRight' : 'ArrowLeft';
+      await page.keyboard.down(k);
+      try { await inRoom(page, toKey); }
+      finally { await page.keyboard.up(k); }
+    };
+    const enterDoor = async (id, toKey) => {
+      const x = await page.evaluate(i => battleScene.quest.thing(i)?.x, id);
+      assert.ok(typeof x === 'number', '找不到門 ' + id);
+      await walk(page, x);
+      await pressUp(page);
+      await inRoom(page, toKey);
+    };
+    await enterMap(page, 'map-1');
+    await enterDoor('to-map1', 'map-2');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'));
+    await page.waitForTimeout(950);
+    await crossEdge('right', 'map-3');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-3'));
+    await page.waitForTimeout(950);
+    await crossEdge('right', 'map-4');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-4'));
+    await page.waitForTimeout(950);
+    await crossEdge('right', 'map-5');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-5'));
+    await page.waitForTimeout(950);
+    await enterDoor('to-map6', 'map-6');
+    await walk(page, 380);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'));
+    await page.waitForTimeout(950);
+    await crossEdge('left', 'map-7');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-7'));
+    await page.waitForTimeout(950);
+    await crossEdge('left', 'map-8');
+    for (const a of await shortest(page)) await use(page, a);
+    await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-8'));
+    await page.waitForTimeout(950);
+    await enterDoor('to-guard', 'map-9');
+    /* 守衛房答題並打贏（同 map-9 流程），結算後點回地圖室看看 → 折返走回 map-1（無程式切房） */
+    await page.evaluate(() => { battleScene.quest.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
+    await page.waitForFunction(() => document.querySelector('.q-page-no')?.textContent === '1 / 2');
+    await page.waitForTimeout(300);
+    for (const a of await page.evaluate(() => battleScene.quest.deal.item.rows.map(r => r.ans + 1))) await page.keyboard.press('Digit' + a);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.q-page-no')?.textContent === '2 / 2');
+    await page.waitForTimeout(300);
+    for (const a of await page.evaluate(() => battleScene.quest.deal.map(i => i.ansIndex + 1))) await page.keyboard.press('Digit' + a);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => QuestUi.mode === 'say');
+    await page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
+    await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
+    await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
+    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+    assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
+    await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回地圖室看看').click(); });
+    await inRoom(page, 'map-2');
+    await crossEdge('left', 'map-1');
+    assert.equal(await page.evaluate(() => battleScene.quest.key), 'map-1');
+    /* 再走一次原路折返確認不會被困（進 map-2 再回 map-1） */
+    await enterDoor('to-map1', 'map-2');
+    await crossEdge('left', 'map-1');
+    assert.equal(await page.evaluate(() => battleScene.quest.key), 'map-1');
+  });
+}
 
 test('v86 老師開關與密語 v3 往返：單開地圖室進得去、進度寫得進密語且補回盤面', { timeout: 120000 }, async t => {
   const page = await open(t);

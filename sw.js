@@ -624,6 +624,8 @@ const OFFLINE_ASSETS = [
   "assets/hd86/cart-front.webp",
   "assets/hd86/cart-stone.webp",
   "assets/hd86/cart.webp",
+  "assets/hd86/crack-wall-broken.webp",
+  "assets/hd86/crack-wall.webp",
   "assets/hd86/crest-1.webp",
   "assets/hd86/crest-2.webp",
   "assets/hd86/crest-3.webp",
