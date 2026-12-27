@@ -25,9 +25,13 @@ const PRECACHE = [
   "quest.js?v=82",
   "castle.js?v=82",
   "zones.js?v=82",
+  "zone-puzzle.js?v=82",
+  "zone-guard.js?v=82",
   "zones-rooms.js?v=82",
   "zones-square.js?v=82",
   "trunk.js?v=82",
+  "puzzle-pipes.js?v=82",
+  "zone-hall.js?v=82",
   "castle-map.js?v=82",
   "jobs.js?v=82",
   "proof.js?v=82",
@@ -591,7 +595,23 @@ const OFFLINE_ASSETS = [
   "assets/hd84/i-c-scout.webp",
   "assets/hd84/i-o12.webp",
   "assets/hd84/i-a-atlas.webp",
-  "assets/hd84/echo-gate-on.webp"
+  "assets/hd84/echo-gate-on.webp",
+  "assets/hd85/bg-hall-pipe.webp",
+  "assets/hd85/bg-hall-main.webp",
+  "assets/hd85/ball-green.webp",
+  "assets/hd85/ball-gold.webp",
+  "assets/hd85/pipe-straight.webp",
+  "assets/hd85/pipe-bend.webp",
+  "assets/hd85/pipe-end.webp",
+  "assets/hd85/wheel.webp",
+  "assets/hd85/handle.webp",
+  "assets/hd85/pointer.webp",
+  "assets/hd85/send-desk.webp",
+  "assets/hd85/counter.webp",
+  "assets/hd85/counter-bell.webp",
+  "assets/hd85/reply-box.webp",
+  "assets/hd85/reply-box-open.webp",
+  "assets/hd85/reset-bell.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -685,7 +705,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

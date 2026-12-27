@@ -64,7 +64,7 @@ const PuzzlePipes = (() => {
       ". . ne D C",
       ". . . L",
     ], {
-      G: source("s", "floor", 220), I: sink("e"), C: sink("w"), L: source("n", "floor", 980),
+      G: source("s", "floor", 220), I: sink("e"), C: sink("w"), L: source("n", "floor", 830),
       A: wheel("sw", "floor", 350, { stops: ["sw", "ne"] }),
       B: wheel("sw", "floor", 530, { stops: ["sw", "ne"] }),
       D: wheel("ne", "floor", 710, { stops: ["ne", "sw"] }),
@@ -72,8 +72,8 @@ const PuzzlePipes = (() => {
       ". 220,90",
       "145,160 350,160 530,105",
       ". 350,245 530,210 710,155",
-      ". . 530,315 710,240 980,240",
-      ". . . 980,330",
+      ". . 530,315 710,240 830,240",
+      ". . . 830,330",
     ]),
     5: room("暗管", "hard", 1100, [
       ". G",

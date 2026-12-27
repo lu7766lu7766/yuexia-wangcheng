@@ -394,7 +394,7 @@ test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀�
     assert.deepEqual(await run(p, () => [$('roomPanel').dataset.failed, $('roomQuest').textContent, $('roomNote').textContent.includes('沒有載入完整'), !!battleScene.quest]), ['1', '重新載入', true, false]);
     await p.click('#roomBack');
   };
-  for (const file of ['zones.js', 'zones-rooms.js', 'zones-square.js']) {
+  for (const file of ['zones.js', 'zones-rooms.js', 'zones-square.js', 'zone-guard.js']) {
     const p = await reopen(file);
     assert.deepEqual(await run(p, () => [document.getElementById('updateNotice').open, canStartQuest('pro-01')]), [true, false], file);
     await p.click('#updateNotice button');
@@ -405,8 +405,8 @@ test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀�
     assert.equal(await kept(p), before, file);
     await p.close({ runBeforeUnload: true });
   }
-  /* 只缺 zones.js 時，另外兩支會因為找不到它而出錯，其他錯誤不可以有 */
-  assert.deepEqual(errors.filter(e => !/^(ZONE_PARTS|ZONE_REACH) is not defined$/.test(e)), []);
+  /* 缺 zones.js 或 zone-guard.js 時，接在後面的城門程式會因為找不到它而出錯，其他錯誤不可以有 */
+  assert.deepEqual(errors.filter(e => !/^(ZONE_PARTS|ZONE_REACH|GuardRoom) is not defined$/.test(e)), []);
   const p = await reopen(null);
   assert.equal(await run(p, () => document.getElementById('updateNotice').open), false);
   await p.click('#btnContinue'); await inRoom(p, 'water2');

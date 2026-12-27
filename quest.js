@@ -70,6 +70,7 @@ function startQuest(id){
   $("battleResult").textContent="";$("courseMsg").textContent="";setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   if(typeof Zones!=="undefined"&&Zones.active(id))Zones.start(); /* v82 城門解謎版（開關開著才走） */
+  else if(typeof CASTLE!=="undefined"&&CASTLE.on&&Castle.zone(id)?.enter)Castle.zone(id).enter(); /* v85 大地圖上的分區 */
   else phaserGame.scene.start("Explore",sceneData("quest",id));
   requestAnimationFrame(()=>refreshScale());
 }

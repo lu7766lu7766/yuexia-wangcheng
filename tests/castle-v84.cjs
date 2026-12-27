@@ -358,11 +358,11 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
   const restState = await page.evaluate(() => {
     const seenHasRest = Castle.zoneSave('trunk').seen.includes('rest');
-    // 把其餘已建房全標記走過，驗證能到 100%
-    const proSeen = Castle.zoneSave('pro-01').seen;
-    for (const r of Object.keys(Castle.zone('pro-01').rooms)) if (!proSeen.includes(r)) proSeen.push(r);
-    const tSeen = Castle.zoneSave('trunk').seen;
-    for (const r of Object.keys(Castle.zone('trunk').rooms)) if (!tSeen.includes(r)) tSeen.push(r);
+    // 把序章每一區的房間全標記走過，驗證能到 100%
+    for (const z of Object.values(Castle.zones).filter(z => z.chapter === 'pro' && z.built)) {
+      const seen = Castle.zoneSave(z.id).seen;
+      for (const r of Object.keys(z.rooms)) if (!seen.includes(r)) seen.push(r);
+    }
     const prog = Castle.evalProgress('pro');
     battleScene.quest.drink();
     return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };

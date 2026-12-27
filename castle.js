@@ -71,6 +71,21 @@ const castleLog=raw=>{
   }
   return out;
 };
+/* v85 解謎房的盤面紀錄 {房號:紀錄}：內容由各邏輯模組 load 自己驗，這裡只擋掉奇形怪狀的東西 */
+const castlePuzzle=(raw,roomIds)=>{
+  const out={},plain=v=>typeof v==="object"&&!!v&&!Array.isArray(v);
+  if(!plain(raw))return out;
+  const ok=v=>typeof v==="boolean"||Number.isSafeInteger(v)||castleOkId(v);
+  for(const [room,rec] of Object.entries(raw)){
+    if(!castleOkId(room)||(roomIds&&!roomIds.includes(room))||!plain(rec))continue;
+    const clean={};
+    for(const [k,v] of Object.entries(rec).slice(0,16))
+      if(castleOkId(k)&&(ok(v)||Array.isArray(v)&&v.length<=64&&v.every(ok)))clean[k]=Array.isArray(v)?v.slice():v;
+    out[room]=clean;
+  }
+  return out;
+};
+const castleWithPuzzle=(save,puzzle)=>Object.keys(puzzle).length?{...save,puzzle}:save;
 const castleNormKey=k=>typeof k==="string"?{id:k,name:k,icon:k}:{id:k.id,name:k.name||k.id,icon:k.icon||k.id};
 const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
 const castleAdjacent=(a,b,dir)=>{
@@ -295,7 +310,7 @@ const Castle={
     const z=this.zone(zoneId);
     if(!z){
       /* 未註冊但格式合法的區原樣保留，讓舊程式讀新存檔不掉資料 */
-      return {
+      return castleWithPuzzle({
         here:id(w.here),safe:id(w.safe),
         solved:castleList(w.solved),
         keys:castleList(w.keys),
@@ -303,11 +318,11 @@ const Castle={
         short:castleList(w.short),
         seen:castleList(w.seen),
         log:castleLog(w.log)
-      };
+      },castlePuzzle(w.puzzle));
     }
     /* 已註冊的區一律嚴格照清單過濾（無 strictSave 開關、無 64 筆上限、無寫死三把鑰匙） */
     const roomIds=Object.keys(z.rooms);
-    return {
+    return castleWithPuzzle({
       here:id(w.here)&&(!roomIds.length||roomIds.includes(w.here))?w.here:"",
       safe:id(w.safe),
       solved:castleList(w.solved,z.solved),
@@ -316,7 +331,7 @@ const Castle={
       short:castleList(w.short,z.shorts),
       seen:castleList(w.seen,roomIds),
       log:castleLog(w.log)
-    };
+    },castlePuzzle(w.puzzle,roomIds));
   },
   validCastleWorld(raw){
     const w=typeof raw==="object"&&raw&&!Array.isArray(raw)?raw:{};
@@ -370,7 +385,7 @@ const Castle={
       };
     }
     const solvedAllow=z?z.solved:null,keyAllow=z?z.keys:null,chestAllow=z?z.chests:null,shortAllow=z?z.shorts:null,seenAllow=z?Object.keys(z.rooms):null;
-    return {
+    return castleWithPuzzle({
       here:a.here||b.here,
       safe:a.here?a.safe:(a.safe||b.safe),
       solved:union(a.solved,b.solved,solvedAllow),
@@ -379,7 +394,7 @@ const Castle={
       short:union(a.short,b.short,shortAllow),
       seen:union(a.seen,b.seen,seenAllow),
       log
-    };
+    },{...b.puzzle,...a.puzzle}); /* 同一間兩邊都有時以大地圖那份為準 */
   },
   /* 唯一來源：S.castle.zones[zoneId] */
   zoneSave(zoneId){
