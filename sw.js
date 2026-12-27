@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "82";
+const CACHE_VERSION = CACHE_PREFIX + "83";
 const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
@@ -9,28 +9,31 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
-  "index.html?v=82",
-  "style.css?v=82",
-  "prologue.js?v=82",
-  "lesson.js?v=82",
-  "gear.js?v=82",
-  "level.js?v=82",
-  "teacher.js?v=82",
-  "slots.js?v=82",
-  "gates.js?v=82",
-  "quest-rooms.js?v=82",
-  "quest-foes.js?v=82",
-  "game.js?v=82",
-  "boss.js?v=82",
-  "quest.js?v=82",
-  "jobs.js?v=82",
-  "proof.js?v=82",
-  "world.js?v=82",
-  "foes.js?v=82",
-  "music.js?v=82",
-  "pwa.js?v=82",
-  "manifest.webmanifest?v=82",
-  "assets/phaser.min.js?v=82",
+  "index.html?v=83",
+  "style.css?v=83",
+  "prologue.js?v=83",
+  "lesson.js?v=83",
+  "gear.js?v=83",
+  "level.js?v=83",
+  "teacher.js?v=83",
+  "slots.js?v=83",
+  "gates.js?v=83",
+  "quest-rooms.js?v=83",
+  "quest-foes.js?v=83",
+  "game.js?v=83",
+  "boss.js?v=83",
+  "quest.js?v=83",
+  "zones.js?v=83",
+  "zones-rooms.js?v=83",
+  "zones-square.js?v=83",
+  "jobs.js?v=83",
+  "proof.js?v=83",
+  "world.js?v=83",
+  "foes.js?v=83",
+  "music.js?v=83",
+  "pwa.js?v=83",
+  "manifest.webmanifest?v=83",
+  "assets/phaser.min.js?v=83",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -46,10 +49,10 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "qr.js?v=82",
-  "pass.js?v=82",
-  "assets/ui/icon-192.png?v=82",
-  "assets/ui/apple-touch-icon.png?v=82",
+  "qr.js?v=83",
+  "pass.js?v=83",
+  "assets/ui/icon-192.png?v=83",
+  "assets/ui/apple-touch-icon.png?v=83",
   "assets/hd12/candle.webp",
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",
@@ -94,8 +97,8 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  "scene.js?v=82",
-  "intro.js?v=82",
+  "scene.js?v=83",
+  "intro.js?v=83",
   "assets/hd82/sign-stone.webp",
   "assets/hd82/door-gate.webp",
   "assets/hd82/door-hall.webp",
@@ -529,6 +532,60 @@ const OFFLINE_ASSETS = [
   "assets/hd82/sort-red.webp",
   "assets/hd82/sort-yellow.webp",
   "assets/hd82/stamp-press.webp",
+  /* v83 城門解謎版：進到城門的房間才抓 */
+  "assets/hd82/barrel.webp",
+  "assets/hd82/bg-bridge.webp",
+  "assets/hd82/bg-court.webp",
+  "assets/hd82/bridge-chain.webp",
+  "assets/hd82/bridge.webp",
+  "assets/hd82/chute.webp",
+  "assets/hd82/door-stone.webp",
+  "assets/hd82/key-bell.webp",
+  "assets/hd82/key-drop.webp",
+  "assets/hd82/key-moon.webp",
+  "assets/hd82/lever-off.webp",
+  "assets/hd82/lever-on.webp",
+  "assets/hd82/lock-bell-open.webp",
+  "assets/hd82/lock-bell.webp",
+  "assets/hd82/lock-drop-open.webp",
+  "assets/hd82/lock-drop.webp",
+  "assets/hd82/lock-moon-open.webp",
+  "assets/hd82/lock-moon.webp",
+  "assets/hd82/telegraph.webp",
+  "assets/hd82/bell-moon.webp",
+  "assets/hd82/bell-sun.webp",
+  "assets/hd82/bg-belfry.webp",
+  "assets/hd82/bg-tower.webp",
+  "assets/hd82/bg-water.webp",
+  "assets/hd82/boards.webp",
+  "assets/hd82/crate.webp",
+  "assets/hd82/farbell-off.webp",
+  "assets/hd82/farbell-on.webp",
+  "assets/hd82/grate.webp",
+  "assets/hd82/lift.webp",
+  "assets/hd82/lightstone-off.webp",
+  "assets/hd82/lightstone-on.webp",
+  "assets/hd82/mirror-right.webp",
+  "assets/hd82/mirror-up.webp",
+  "assets/hd82/mirror-wall.webp",
+  "assets/hd82/mirror-window.webp",
+  "assets/hd82/plate-off.webp",
+  "assets/hd82/plate-on.webp",
+  "assets/hd82/reset-bell.webp",
+  "assets/hd82/slot.webp",
+  "assets/hd82/valve-blue.webp",
+  "assets/hd82/valve-gold.webp",
+  "assets/hd83/chest-open.webp",
+  "assets/hd83/chest-shut.webp",
+  "assets/hd83/chandelier.webp",
+  "assets/hd83/bg-square.webp",
+  "assets/hd83/bg-engine.webp",
+  "assets/hd83/engine-gear.webp",
+  "assets/hd83/water-pipe.webp",
+  "assets/hd83/water-surface.webp",
+  "assets/hd83/chandelier-down.webp",
+  "assets/hd83/chandelier-chain.webp",
+  "assets/hd83/bridge-gear.webp"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -616,13 +673,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=82")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=83")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|zones\.js|zones-rooms\.js|zones-square\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

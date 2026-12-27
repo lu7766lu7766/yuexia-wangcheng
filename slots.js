@@ -11,7 +11,9 @@ function readSlots(){
  try{if(raw&&!localStorage.getItem(SLOT_STORE+"-broken"))localStorage.setItem(SLOT_STORE+"-broken",raw)}catch(e){}
  return Array(SLOT_COUNT).fill(null)}
 function writeSlots(list){localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
-function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0)))}
+function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0||worldProgress(q.world))))}
+/* v82 城門分區：解開機關、拿到東西、走到第二個房間才算有進度 */
+function worldProgress(w){return isRecord(w)&&!!(w.solved?.length||w.keys?.length||w.chests?.length||w.short?.length||w.seen?.length>1)}
 function hasProgress(o){return !!(isRecord(o)&&(o.started||classProgress(o)||isRecord(o.classes)&&Object.values(o.classes).some(classProgress)))}
 function slotOf(state,note=""){
  const c=isRecord(state.classes)?state.classes[state.cls]:null,from=isRecord(c)?c:state;
@@ -32,7 +34,7 @@ function moveOldSave(){
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){
  syncClass();
- const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],(k,v)=>k==="lessonFrom"||k==="lessonDate"||k==="told"?undefined:v); /* told＝長廊講過哪幾句，不算進度 */
+ const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],(k,v)=>k==="lessonFrom"||k==="lessonDate"||k==="told"||k==="here"||k==="safe"?undefined:v); /* told＝長廊講過哪幾句，here／safe＝城門裡走到哪，都不算進度 */
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
  return (a>>>0).toString(36)+(b>>>0).toString(36)}
@@ -41,7 +43,7 @@ function progressMark(){
 let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
-function autoMarkNow(){return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass].join("/")}
+function autoMarkNow(){const w=S.quest?.["pro-01"]?.world;return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,w?.here,w?.safe].join("/")} /* 城門裡換房間也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
 function journalSaved(){
  const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
@@ -56,6 +58,9 @@ function journalLocationText(state){
  const room=ROOMS.find(r=>r.id===at.id);
  if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":"信使長廊");
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
+ if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 答對待戰的：沒有記到哪一區就是直接回廣場 */
+  const here=ZONES.rooms[q.world.here]||ZONES.rooms[q.pass?"square":ZONES.start]||ZONES.rooms[ZONES.start];
+  return "上次停在城門・"+here.name+"，"+(q.pass?"已通過考驗，可直接再戰":"鑰匙 "+(q.world.keys?.length||0)+"/3")}
  return "上次停在"+room.name+"，"+(q?.pass?"已通過考驗，可直接再戰":`線索 ${q?.found?.length||0}／4`)
 }
 /* 接著上次：那時在哪個房間就回那個房間（守衛戰回到開打前）；最終 Boss 回長廊，不直接開打。

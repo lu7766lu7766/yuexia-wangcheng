@@ -237,3 +237,25 @@ test('v82 QR 碼掃出來就是「遊戲網址＋#code=密語」；太長的網�
   }
   assert.match(await page.evaluate(() => { try { passQrMatrix('x'.repeat(193)); return ''; } catch (e) { return e.message; } }), /文字密語/);
 });
+
+test('v83 密語帶城門地圖進度：52 字往返、舊 45 字照讀、長度與版本要對得上', { timeout: 60000 }, async t => {
+  const page = await boot(t);
+  const r = await page.evaluate(() => {
+    const s = makeState(5), old = encodePass(s).code, c = s.classes[112];
+    const q = c.quest['pro-01'] || (c.quest['pro-01'] = { talk: false, found: [], pass: false, lose: 0, answered: 0 });
+    q.pass = false;
+    q.world = validWorld({ here: 'water2', solved: ['bridge', 'tower1', 'tower2-fight', 'water1', 'reply', 'gate'], keys: ['moon'], chests: ['court-chest', 'belfry-sky'] });
+    const code = encodePass(s).code, w = decodePass(code).c.quest['pro-01'].world;
+    const all = validWorld({ solved: [...PASS_FLAGS], keys: [...PASS_KEYS], chests: [...PASS_CHESTS] });
+    q.world = all; const full = encodePass(s).code, f = decodePass(full).c.quest['pro-01'].world;
+    q.world = validWorld({}); const none = encodePass(s).code;
+    const flat = code.replace(/-/g, ''); let missed = 0;
+    for (let i = 0; i < 52; i++) for (const ch of PASS_ALPHABET) if (ch !== flat[i] && !fails(flat.slice(0, i) + ch + flat.slice(i + 1))) missed++;
+    return { len: [old, code, full, none].map(x => x.replace(/-/g, '').length), shape: /^([0-9A-HJKMNP-TV-Z]{5}-){10}[0-9A-HJKMNP-TV-Z]{2}$/.test(code), missed,
+      w: [w.here, [...w.solved].sort(), w.keys, w.short, w.chests, w.seen], all: [f.solved.length, f.keys, f.short, f.chests.length],
+      again: (() => { q.world = validWorld(w); return encodePass(s).code === code })(), old: !!decodePass(old).c.quest['pro-01']?.world?.solved?.length };
+  });
+  assert.deepEqual(r.len, [45, 52, 52, 45]); assert.ok(r.shape); assert.equal(r.missed, 0); assert.ok(r.again); assert.equal(r.old, false);
+  assert.deepEqual(r.w, ['court', ['bridge', 'gate', 'reply', 'tower1', 'tower2-fight', 'water1'], ['moon'], ['tower'], ['court-chest', 'belfry-sky'], ['bridge', 'court', 'tower1', 'water1']]);
+  assert.deepEqual(r.all, [21, ['drop', 'moon', 'bell'], ['water', 'tower', 'belfry'], 7]);
+});

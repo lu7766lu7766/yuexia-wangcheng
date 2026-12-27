@@ -102,14 +102,14 @@ const WORLD_SCENE={
 if(BattleScene)Object.assign(BattleScene.prototype,WORLD_SCENE);
 
 /* ===== 歇腳間 ===== */
-function enterRest(startX){
+function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}），離開時回到那扇門 */
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
-  const s=battleScene,keep=s?.mode==="explore"&&s.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;journalLocation("rest");save(true);resetBattleInput();
+  const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
+  activeQuestId=null;journalLocation(back?ZONES.stage:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
-  phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{})});
+  phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{}),...(back?{back}:{})});
   requestAnimationFrame(()=>refreshScale());
 }
 /* 跟 QuestRoom 用同一組介面，場景不必分辨是哪一種房間 */
@@ -121,9 +121,9 @@ class RestRoom{
     if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
     if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
-    this.plate(REST_ROOM.exit,GROUND_Y-222,"返回長廊");
+    this.plate(REST_ROOM.exit,GROUND_Y-222,s.cfg.back?"回到前庭":"返回長廊");
     /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
-    this.farOpen=validLit(S.lit).length>=REST_FAR_NEED;
+    this.farOpen=!s.cfg.back&&validLit(S.lit).length>=REST_FAR_NEED;
     if(this.farOpen){
       const im=s.add.image(REST_ROOM.far,GROUND_Y+8,s.textures.exists("door-rest")?"door-rest":"door").setOrigin(.5,1).setDepth(6);
       im.setScale(214/im.height);
@@ -150,8 +150,8 @@ class RestRoom{
   }
   fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
   use(p){
-    const keep={hp:this.s.hp,mana:this.s.mana};
-    if(p.id==="exit")leaveQuest(keep);
+    const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
+    if(p.id==="exit"){if(back)Zones.enter(back.zone,back.at,keep);else leaveQuest(keep)}
     else if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
     else this.drink();
   }

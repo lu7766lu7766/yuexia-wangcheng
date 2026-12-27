@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=82">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=82">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=82">
-<link rel="stylesheet" href="style.css?v=82">
+<link rel="manifest" href="manifest.webmanifest?v=83">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=83">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=83">
+<link rel="stylesheet" href="style.css?v=83">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -492,34 +492,37 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=82"></script>
-<script src="prologue.js?v=82"></script>
-<script src="lesson.js?v=82"></script>
-<script src="gear.js?v=82"></script>
-<script src="level.js?v=82"></script>
-<script src="teacher.js?v=82"></script>
-<script src="slots.js?v=82"></script>
-<script src="qr.js?v=82"></script>
-<script src="pass.js?v=82"></script>
-<script src="gates.js?v=82"></script>
-<script src="quest-rooms.js?v=82"></script>
-<script src="quest-foes.js?v=82"></script>
-<script id="gameScript" src="game.js?v=82"></script>
-<script src="boss.js?v=82"></script>
-<script src="quest.js?v=82"></script>
-<script src="proof.js?v=82"></script>
-<script src="jobs.js?v=82"></script>
-<script src="world.js?v=82"></script>
-<script src="scene.js?v=82"></script>
-<script src="intro.js?v=82"></script>
-<script src="foes.js?v=82"></script>
-<script src="music.js?v=82"></script>
-<script src="pwa.js?v=82"></script>
+<script src="assets/phaser.min.js?v=83"></script>
+<script src="prologue.js?v=83"></script>
+<script src="lesson.js?v=83"></script>
+<script src="gear.js?v=83"></script>
+<script src="level.js?v=83"></script>
+<script src="teacher.js?v=83"></script>
+<script src="slots.js?v=83"></script>
+<script src="qr.js?v=83"></script>
+<script src="pass.js?v=83"></script>
+<script src="gates.js?v=83"></script>
+<script src="quest-rooms.js?v=83"></script>
+<script src="quest-foes.js?v=83"></script>
+<script id="gameScript" src="game.js?v=83"></script>
+<script src="boss.js?v=83"></script>
+<script src="quest.js?v=83"></script>
+<script src="zones.js?v=83"></script>
+<script src="zones-rooms.js?v=83"></script>
+<script src="zones-square.js?v=83"></script>
+<script src="proof.js?v=83"></script>
+<script src="jobs.js?v=83"></script>
+<script src="world.js?v=83"></script>
+<script src="scene.js?v=83"></script>
+<script src="intro.js?v=83"></script>
+<script src="foes.js?v=83"></script>
+<script src="music.js?v=83"></script>
+<script src="pwa.js?v=83"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}
@@ -561,7 +564,7 @@ if ("serviceWorker" in navigator) {
        var clueN=S.clues?S.clues.length:0;
        var meta=JOBS[S.job].name+'（'+S.gender+'）・'+S.cls+'班・'+S.lit.length+'/5房・線索 '+clueN;
        setT(menuMeta,meta);setT(mapMeta,meta);
-       setT(document.getElementById('hudClues'),'線索 '+clueN);
+       setT(document.getElementById('hudClues'),(typeof battleScene!=='undefined'&&battleScene&&battleScene.quest&&battleScene.quest.clueText&&battleScene.quest.clueText())||'線索 '+clueN);
        if(hudJobIcon){
          var iconSrc='assets/hd14/weapon-'+S.job+'.webp';
          if(hudJobIcon.getAttribute('src')!==iconSrc)hudJobIcon.setAttribute('src',iconSrc);
