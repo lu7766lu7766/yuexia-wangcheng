@@ -37,6 +37,9 @@ const PRECACHE = [
   "zone-hall.js?v=87",
   "puzzle-rails.js?v=87",
   "zone-map.js?v=87",
+  "puzzle-frames.js?v=87",
+  "zone-frames-view.js?v=87",
+  "zone-frames.js?v=87",
   "zone-ch1.js?v=87",
   "castle-map.js?v=87",
   "jobs.js?v=87",
@@ -184,6 +187,12 @@ const OFFLINE_ASSETS = [
   "assets/hd90/chars/hero-carry-builder-m.webp",
   "assets/hd90/chars/hero-carry-mechanic-f.webp",
   "assets/hd90/chars/hero-carry-mechanic-m.webp",
+  "assets/hd90/frames/arch-dead.webp",
+  "assets/hd90/frames/arch-live.webp",
+  "assets/hd90/frames/bg-gal-crow.webp",
+  "assets/hd90/frames/plaque-crow.webp",
+  "assets/hd90/frames/plaque-deer.webp",
+  "assets/hd90/frames/plaque-moon.webp",
   "assets/hd90/stack/bg-stack-yard.webp",
   "assets/hd90/stack/stone-big.webp",
   "assets/hd90/stack/stone-mid.webp",
@@ -201,6 +210,10 @@ const OFFLINE_ASSETS = [
   "assets/hd90/trunk/echo-door.webp",
   "assets/hd90/trunk/lift-chain.webp",
   "assets/hd90/trunk/lift.webp",
+  "assets/sfx90/order-wrong-1.wav",
+  "assets/sfx90/painting-alive-1.wav",
+  "assets/sfx90/portal-bounce-1.wav",
+  "assets/sfx90/portal-in-1.wav",
   "assets/sfx90/stone-pick-1.wav",
   "assets/sfx90/stone-put-lg-1.wav",
   "assets/sfx90/stone-put-md-1.wav",
@@ -858,7 +871,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|puzzle-frames\.js|zone-frames-view\.js|zone-frames\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
