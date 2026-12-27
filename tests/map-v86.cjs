@@ -538,6 +538,52 @@ test('v86 必修驗證：sw.js 無重複、回主幹、捷徑雙向、第 7 房�
   assert.ok(await page.evaluate(() => battleScene.hero.x) > startX, '關閉名冊後恢復移動');
 });
 
+test('v86 十房無入口／空 safe／重生／舊點亮存檔障礙一致＋名冊鈕不壓站牌', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  /* 1. 未解開時，十房不帶入口（entry="" / safe=""）進場，皆須落在可操作範圍（不被斷橋／深谷關在對側） */
+  await enterMap(page, 'map-1');
+  for (const key of ['map-1', 'map-2', 'map-3', 'map-4', 'map-5', 'map-6', 'map-7', 'map-8', 'map-9', 'map-10']) {
+    await page.evaluate(() => { const w = zoneWorld('pro-03'); w.safe = ''; Castle.world().entry = ''; });
+    await go(page, key, '');
+    await page.waitForTimeout(220);
+    const info = await page.evaluate(k => {
+      const q = battleScene.quest, hx = battleScene.hero.x, hy = battleScene.hero.y;
+      if (k === 'map-1') return { ok: hx < 550, hx };
+      if (k === 'map-7') return { ok: hx > 995, hx };
+      if (k === 'map-8') return { ok: hx > 410, hx };
+      return { ok: hx > 20 && hx < (q.data.width || 1170) - 20 && hy <= GROUND_Y + 20, hx };
+    }, key);
+    assert.ok(info.ok, `${key} 沒帶入口進場落在困住區 x=${info.hx}`);
+    if (['map-2', 'map-3', 'map-4', 'map-5', 'map-8'].includes(key)) {
+      const hit = await page.evaluate(k => {
+        const b = document.getElementById('mapRosterBtn').getBoundingClientRect();
+        const c = phaserGame.canvas.getBoundingClientRect(), vw = battleScene.cameras.main.worldView;
+        const sx = c.width / 1170, sy = c.height / 540, board = +k.slice(4), L = MAP_LAYOUTS[board], G = PuzzleRails.ROOM_GRAPHS[board];
+        return Object.values(G.nodes).filter(n => n.kind === 'station').find(n => {
+          const [nx, ny] = L.nodes[n.id];
+          const l = c.left + (nx - L.signW / 2 - vw.x) * sx, r = c.left + (nx + L.signW / 2 - vw.x) * sx;
+          const tp = c.top + (ny - L.signH / 2) * sy, bt = c.top + (ny + L.signH / 2) * sy;
+          return b.right > l && b.left < r && b.bottom > tp && b.top < bt;
+        })?.id || '';
+      }, key);
+      assert.equal(hit, '', `${key} 桌面名冊鈕蓋到站牌 ${hit}`);
+    }
+  }
+  /* 2. 舊存檔已點亮 pro-03：map-1 目標動態切換、map-8 斷橋顯示 3/3 且過得去 */
+  await page.evaluate(() => { const w = zoneWorld('pro-03'); w.solved = []; w.puzzle = {}; S.lit.push('pro-03'); save(true); });
+  await go(page, 'map-1', '');
+  const g1 = await page.evaluate(() => battleScene.quest.goal());
+  assert.ok(g1.includes('已點亮'), 'map-1 已點亮目標要更新：' + g1);
+  await go(page, 'map-8', '');
+  const b8 = await page.evaluate(() => {
+    const texts = battleScene.children.list.filter(o => o.type === 'Text').map(o => o.text);
+    const hasRepaired = battleScene.children.list.some(o => o.texture?.key === 'm-bridge-3');
+    return { hasRepaired, texts };
+  });
+  assert.ok(b8.hasRepaired, '舊存檔已點亮時 map-8 必須畫補好的橋 m-bridge-3');
+  assert.ok(b8.texts.some(x => x.includes('3/3')), '舊存檔已點亮時 map-8 文字不可還寫 0/3');
+});
+
 for (const [w, h] of [[667, 375], [844, 390]]) {
   test(`v86 手機 ${w}×${h}：全 6 解謎房所有控制把手、發車桿、回車鈴與名冊鈕不被擋住`, { timeout: 240000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });
@@ -581,6 +627,18 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
       }
       if (key === 'map-8') {
         await walk(page, 1055); await page.waitForTimeout(300);
+        const rHit = await page.evaluate(() => {
+          const b = document.getElementById('mapRosterBtn').getBoundingClientRect();
+          const c = phaserGame.canvas.getBoundingClientRect(), vw = battleScene.cameras.main.worldView;
+          const sx = c.width / 1170, sy = c.height / 540, L = MAP_LAYOUTS[8], G = PuzzleRails.ROOM_GRAPHS[8];
+          return Object.values(G.nodes).filter(n => n.kind === 'station').find(n => {
+            const [nx, ny] = L.nodes[n.id];
+            const l = c.left + (nx - L.signW / 2 - vw.x) * sx, r = c.left + (nx + L.signW / 2 - vw.x) * sx;
+            const tp = c.top + (ny - L.signH / 2) * sy, bt = c.top + (ny + L.signH / 2) * sy;
+            return b.right > l && b.left < r && b.bottom > tp && b.top < bt;
+          })?.id || '';
+        });
+        assert.equal(rHit, '', `map-8 ${w}×${h} 王都二處名冊鈕蓋到站牌 ${rHit}`);
         await shot(page, `map-8-${w}-mid`);
         await walk(page, 440); await page.waitForTimeout(300);
         await shot(page, `map-8-${w}-right`);

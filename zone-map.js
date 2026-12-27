@@ -271,8 +271,8 @@ const MapRosterUI=(()=>{
     const style=document.createElement("style");
     style.id="mapRosterStyle";
     style.textContent=`
-      #mapRosterBtn{position:fixed;left:12px;top:108px;z-index:26;display:inline-flex;align-items:center;gap:6px;
-        padding:6px 12px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.9);
+      #mapRosterBtn{position:fixed;left:112px;top:68px;z-index:26;display:inline-flex;align-items:center;gap:5px;
+        min-height:0;min-width:0;margin:0;height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.92);
         color:#ffe9a8;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #mapRosterBtn[hidden]{display:none}
       #mapRosterBtn:active{transform:scale(.96)}
@@ -297,7 +297,7 @@ const MapRosterUI=(()=>{
       .mr-old-no{text-decoration:line-through;color:#e09a9a;margin-right:6px;font-size:13px}
       .mr-note{margin:10px 0 0;font-size:13px;color:#d6ccb5;line-height:1.45}
       .mr-sub{display:flex;gap:12px;margin-top:8px;font-size:13px;color:#ffe694}
-      @media(max-height:420px){#mapRosterBtn{top:92px;left:10px;padding:5px 10px;font-size:12px}}
+      @media(max-height:420px){#mapRosterBtn{top:auto;bottom:3px;left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}#mapRosterBtn:active{transform:translateX(-50%) scale(.96)}#mapRosterBtn img{width:14px;height:11px}}
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
@@ -678,9 +678,9 @@ function mapRailView(room,state,d){
   if(layout.bridge){
     const {x,y,w,h,from,to,wallX}=layout.bridge;
     if(from&&to)mapChasm(s,from,to);
-    const initLv=Math.min(3,state.bridge||0);
+    const initLv=room.opened("map-8")?3:Math.min(3,state.bridge||0);
     bridgeIm=stand("m-bridge-"+initLv,x,w,h,3.8,y);
-    bridgeText=s.add.text(x,y-h-4,`斷橋 ${initLv}/3`,{
+    bridgeText=s.add.text(x,y-h-4,initLv>=3?"橋已補好 3/3":`斷橋 ${initLv}/3`,{
       fontFamily:FLOAT_FONT,fontSize:"14px",fontStyle:"bold",color:"#ffe694",stroke:"#0b0d1d",strokeThickness:4,
       backgroundColor:"rgba(10,12,28,.78)",padding:{x:5,y:1}
     }).setOrigin(.5,1).setDepth(4.5);
@@ -1037,7 +1037,7 @@ function mapRailView(room,state,d){
       }
       if(room.idlePaused)room.idle=0;
       const st=host.state;
-      if(board===8&&bridgeText&&st.bridge!==undefined&&bridgeText.text!==(st.bridge>=3?"斷橋已補好 3/3":`斷橋 ${st.bridge}/3`))setBridgeLook(st.bridge);
+      if(board===8&&bridgeText&&!room.opened("map-8")&&st.bridge!==undefined&&bridgeText.text!==(st.bridge>=3?"橋已補好 3/3":`斷橋 ${st.bridge}/3`))setBridgeLook(st.bridge);
     }
   };
 }
@@ -1254,7 +1254,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-ambush",mapAmbushPart);
   Object.assign(ZONES.rooms,{
     "map-1":{name:"製圖前廳",width:1170,safe:true,bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
-      goal:"目標：進「名冊閣」門開始探索",intro:"這裡是地圖室前廳，可以和老製圖師聊聊再出發。",
+      goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：往右過橋進守衛房":"目標：進「名冊閣」門開始探索",
+      intro:()=>S.lit.includes("pro-03")?"航線已經恢復，往右過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，往右進守衛房吧！":"這裡是地圖室前廳，可以和老製圖師聊聊再出發。",
       things:[
         {type:"door",id:"to-trunk",x:120,to:"trunk-east",at:"door-pro-03",label:"回主幹"},
         {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["先走進前方的「名冊閣」門，學會查名冊再一路運石到總站！","右側那座斷橋通往守衛房，補好三段石料就能走過去。"]},
@@ -1326,7 +1327,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
        {type:"map-short-cart",id:"short-map",x:480}]),
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
-      platforms:[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}],
+      platforms:[{x1:220,x2:380,top:GROUND_Y-140},{x1:790,x2:950,top:GROUND_Y-140}],
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
       things:[{type:"door",id:"back",x:1080}]},
     "map-10":{name:"廢礦道",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],platforms:[{x1:520,x2:760,top:GROUND_Y-115}],hints:[],
