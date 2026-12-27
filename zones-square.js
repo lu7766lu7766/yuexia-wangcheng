@@ -53,10 +53,19 @@ Object.assign(ZONES.rooms,{
 class SquareRoom extends QuestRoom{
   constructor(scene){
     super(scene,squareData());
-    this.key="square";this.roomName="城門・"+ZONES.rooms.square.name;
-    const s=this.s,w=zoneWorld();w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");save(true);
+    this.key="square";this.zoneId=typeof Castle!=="undefined"?(Castle.zoneOf("square")||ZONES.stage):ZONES.stage;
+    this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||"城門")+"・"+ZONES.rooms.square.name;
+    this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
+    const s=this.s,w=zoneWorld(this.zoneId);w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");
+    if(castleOn()){const cw=Castle.world();cw.zone=this.zoneId;cw.room="square";cw.entry="back"} /* 重新整理要回到守衛廳 */
+    save(true);
     this.shownKeys="";this.lampCool=0;this.lampTold=false;
+    if(s.cfg.carry&&typeof Castle!=="undefined"){
+      const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
+    }
     this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
+    /* 右邊走出去就是主幹：寫出來才知道有這條路 */
+    this.trunkSign=castleOn()?this.plate(this.data.width-70,GROUND_Y-175,"主幹 ▶"):null;
     s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
@@ -214,7 +223,26 @@ class SquareRoom extends QuestRoom{
     if(this.phase==="explore")return this.q.pass?t.goalFight:S.lit.includes(this.id)?t.goalWon:t.goalAsk;
     return this.phase==="won"?t.goalWon:t.goalBattle;
   }
-  clueText(){return "鑰匙 "+zoneWorld().keys.length+"/"+ZONE_KEYS.length}
+  clueText(){
+    const list=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS.map(([id,name])=>({id,name}));
+    return list.length?"鑰匙 "+zoneWorld(this.zoneId).keys.length+"/"+list.length:"";
+  }
+  /* 守衛廳右緣跨區通主幹（CASTLE.on 開啟時有效；對戰／出題中不換房） */
+  checkEdge(time,dt,axis){
+    if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
+    if(this.busy||this.phase!=="explore"||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
+      this.edgeDwell=0;this.edgeDir=null;return false;
+    }
+    const ops=Castle.openings(this.key);if(!ops.length)return false;
+    const s=this.s,x=s.hero.x,w=s.worldW;
+    const hit=ops.find(op=>op.dir==="right"&&x>=w-CASTLE.edgeMargin&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0));
+    if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
+    if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
+    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    this.edgeDwell=0;this.edgeDir=null;
+    return Zones.edgeGo(this,hit.to,hit.dir,hit);
+  }
+  dispose(){this._disposed=true}
   judge(res,qdef){
     const tie=!res.ok&&SQUARE_TIES[res.item?.id];
     super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);
@@ -226,14 +254,17 @@ class SquareRoom extends QuestRoom{
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
-  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回長廊",()=>leaveQuest()]]}
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>this.toHall(()=>leaveQuest())]]}
   lost(){this.resetLamp();super.lost()}
-  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],...done]}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
+  toHall(old){if(castleOn()){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
+  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],
+    ...done.map(([text,act])=>text==="回到"+hallName()?[text,()=>this.toHall(act)]:[text,act])]}
   update(time,dt){
     super.update(time,dt);
     this.mark.setVisible(false);
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
-    const calm=this.phase==="explore";
+    const calm=this.phase==="explore";this.trunkSign?.setVisible(calm);
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();
   }

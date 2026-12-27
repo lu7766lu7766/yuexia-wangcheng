@@ -31,7 +31,8 @@ const enter = (page, mode = 'explore') => page.evaluate(async mode => {
   await showSelect(); S.tutorialDone = true; FOES.off = false; S.quest = { 'pro-02': { talk: true, found: QUEST_ROOMS['pro-02'].props.map(p => p.id), pass: false, lose: 0 } };
   pickJob('builder'); pickGender('男版'); startGame(); window.wantMode = mode;
 }, mode);
-const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });
+/* v84 大地圖沒有長廊：'explore' 指主幹底層大廳（放的還是長廊那首）；'quest' 指進了信使大廳的守衛房 */
+const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActive() && (m === 'explore' ? battleScene.quest?.key === 'trunk-hall' : battleScene.quest?.id === 'pro-02') && battleScene.hero?.body.blocked.down, mode, { timeout: 40000 });
 
 test('v77 七首配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
   const sw = read('sw.js'); let bytes = 0;

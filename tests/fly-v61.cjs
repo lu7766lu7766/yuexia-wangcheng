@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v61 蝠與霧：點一下持續變身、上下左右控制、持續耗魔、再點一次變回；霧比蝠慢 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

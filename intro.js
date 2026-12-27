@@ -67,8 +67,8 @@ const LESSON_SCENE={
     showTip($("tutorialMsg"),text); /* 給輔助工具讀；畫面上看石碑 */
     let b=this.board;
     if(!b){
-      const x=900; /* 城門與信使大廳兩扇門之間的空牆 */
-      const stone=this.add.image(0,0,this.textures.exists("sign-stone")?"sign-stone":"__WHITE").setOrigin(.5,1);
+      const x=this.mode==="quest"?PIER_BOARD_X[0]:900; /* 建石碑時房間物件還沒生出來，看模式就好 */ /* 雲渡口：下船處與船夫之間；長廊：兩扇門之間的空牆 */
+      const stone=this.add.image(0,0,["sign-stone","p-sign-stone"].find(k=>this.textures.exists(k))||"__WHITE").setOrigin(.5,1);
       stone.setDisplaySize(226,280);
       const ink={fontFamily:FLOAT_FONT,fontStyle:"bold",color:"#3b2410",align:"center",padding:{top:2,bottom:2}};
       const head=this.add.text(5,-175,"",{...ink,fontSize:"16px",color:"#7a5426"}).setOrigin(.5);
@@ -90,13 +90,18 @@ const LESSON_SCENE={
     const h=this.hero,cam=this.cameras.main;
     b.icon.setPosition(h.x,h.body.top-34+(this.fxReduced?0:Math.sin(this.time.now/220)*4)).setVisible(!this.heroMark?.kind);
     const vx=b.root.x-cam.scrollX;
-    if(vx<90||vx>1080){b.root.x=Phaser.Math.Clamp(cam.scrollX+(vx<90?360:780),130,this.worldW-130);if(!this.fxReduced){b.root.setAlpha(0);this.tweens.add({targets:b.root,alpha:1,duration:300})}}
+    if(vx<90||vx>1080){
+      /* 渡口只有兩塊放得下的空地（不能蓋住船夫和陪練），長廊跟著鏡頭走 */
+      b.root.x=this.mode==="quest"?PIER_BOARD_X[cam.scrollX>260?1:0]:Phaser.Math.Clamp(cam.scrollX+(vx<90?360:780),130,this.worldW-130);if(!this.fxReduced){b.root.setAlpha(0);this.tweens.add({targets:b.root,alpha:1,duration:300})}}
   },
-  clearLesson(){
-    if(!this.board)return;
-    this.unflashLesson();this.board.icon.destroy();
-    const root=this.board.root;this.board=null;
-    this.tweens.add({targets:root,alpha:0,duration:700,delay:200,onComplete:()=>root.destroy()});
+  /* now＝馬上收掉（換房時石碑的貼圖會跟著放掉，淡出到一半不能留在畫面上） */
+  clearLesson(now){
+    if(this.board){
+      this.unflashLesson();this.board.icon.destroy();
+      const root=this.boardFade=this.board.root;this.board=null;
+      this.tweens.add({targets:root,alpha:0,duration:700,delay:200,onComplete:()=>{root.destroy();if(this.boardFade===root)this.boardFade=null}});
+    }
+    if(now&&this.boardFade){this.tweens.killTweensOf(this.boardFade);this.boardFade.destroy();this.boardFade=null}
   }
 };
 if(BattleScene)Object.assign(BattleScene.prototype,LESSON_SCENE);

@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v51 戰士大幅度掄鎚：揮幅、方向、不打身後、同一把鎚的殘影、大地之鎚躍起與落地弧線 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

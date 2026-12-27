@@ -301,7 +301,8 @@ Object.assign(ZONE_PARTS,{
   },
   /* 台座上的鑰匙：拿了就記下來，順便開通回前庭的捷徑 */
   key(room,d){
-    const s=room.s,B=d.base,have=()=>zoneWorld().keys.includes(d.key),name=ZONE_KEYS.find(([k])=>k===d.key)[1];
+    const s=room.s,B=d.base,have=()=>zoneWorld(room.zoneId).keys.includes(d.key),
+      name=(typeof Castle!=="undefined"&&Castle.keyList(room.zoneId).find(k=>k.id===d.key)?.name)||ZONE_KEYS.find(([k])=>k===d.key)?.[1]||d.key;
     zonePlinth(s,d.x,B+2,78,46,5.9);softShadow(s,d.x,B+4,90,14,.6);
     const im=zoneImg(s,"z-key-"+d.key,d.x,B-52,76,6.6),halo=s.add.image(d.x,B-88,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setScale(2.2).setAlpha(.6).setDepth(6.55);
     const t={r:56,glowAt:[d.x,B-88],
@@ -630,7 +631,7 @@ Object.assign(ZONES.rooms,{
       {type:"grate",id:"grate",x:760,pool:"pool"},
       zoneNext(1090,"water2","water1")]},
   /* ---------- 水道二：先擺箱子，再注水 ---------- */
-  water2:{name:"地下水道・浮箱間",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:735,x2:965,top:285}],solve:"water2",show:"crate",
+  water2:{name:"地下水道・浮箱間",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:735,x2:1170,top:285}],solve:"water2",show:"crate",
     goal:"目標：爬上高台的門",doneGoal:"目標：踩著箱子上高台",
     intro:"高台上有扇門，跳不上去。地上有個會浮的箱子，和一格發亮的卡槽。",doneText:"箱子浮起來卡住了！",
     keeperTalk:["浮起來的箱子可以踩。"],
@@ -784,7 +785,7 @@ Object.assign(ZONE_PARTS,{
 
 Object.assign(ZONES.rooms,{
   /* ---------- 鐘樓一：認識計時 ---------- */
-  belfry1:{name:"鐘樓・鐘梯",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:222,x2:322,top:345},{x1:662,x2:962,top:285}],solve:"belfry1",show:"bell",
+  belfry1:{name:"鐘樓・鐘梯",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:222,x2:322,top:345},{x1:662,x2:1170,top:285}],solve:"belfry1",show:"bell",
     goal:"目標：搭升降台到上層",doneGoal:"目標：走進下一間",
     intro:"上層的門太高了。旁邊有一口鐘，和一塊掛著鐵鍊的升降台。",doneText:"上來了！高處的門打開了。",
     keeperTalk:["鐘聲只能讓平台動一陣子。下一間有兩塊。"],
@@ -806,7 +807,7 @@ Object.assign(ZONES.rooms,{
       {type:"hourglass",id:"glass",x:800},
       zoneNext(862,"belfry2","belfry1",{base:285,needMsg:"門還鎖著：要搭升降台，站到頂再離開。"})]},
   /* ---------- 鐘樓二：兩台一起動，在中間換乘 ---------- */
-  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:905,top:212}],solve:"belfry2",show:"bell",
+  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:1170,top:212}],solve:"belfry2",show:"bell",
     goal:"目標：換乘到右邊的升降台上去",doneGoal:"目標：走進下一間",
     intro:"一口鐘，兩塊升降台。一塊往上、一塊往下，會在中間碰頭停一下。",doneText:"接上了！機關扣住了。",
     keeperTalk:["兩塊平台碰頭的時候，可以從這塊走到那塊。"],
@@ -1059,7 +1060,7 @@ Object.assign(ZONES.rooms,{
       {type:"valve",id:"valve",x:790,color:"drop",pools:["pool"]},
       {type:"lightstone",id:"eye0",x:850,y:380,size:40,post:70},
       {type:"bell",id:"bell",x:905,art:"moon",label:"月鐘",watch:"lift",needLit:"eye0"},
-      {type:"reset",id:"reset",x:1015,resets:["lift","pool","crate","m1","m2"]},
+      {type:"reset",id:"reset",x:1015,y:364,resets:["lift","pool","crate","m1","m2"]},
       {type:"hourglass",id:"glass",x:208},
       {type:"stone",id:"stone",x:1075,flag:"engine3"},
       {type:"lightstone",id:"eye",x:1075,y:280,post:0,cover:"engine3-lock",coverAfter:1800,opens:true,keep:true,rideGate:true},

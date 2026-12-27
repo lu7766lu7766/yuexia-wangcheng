@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v82 整體打磨・內容包：教材退路、關卡開關六種情況、回信室 108 種填法、五關題庫、結算兩拍、複習題、
    學習紀錄與冒險證明、首通武器、招式提示字。 */
 const assert = require('node:assert/strict');

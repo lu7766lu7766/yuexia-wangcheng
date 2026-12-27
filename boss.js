@@ -1046,7 +1046,7 @@ const BossUi={
       const foot=root.querySelector(".bf-foot");
       if(foot){
         const btn=document.createElement("button");btn.id="bfOverLeave";btn.type="button";btn.className="primary";
-        btn.textContent="回到長廊";btn.addEventListener("click",()=>quitBossArena());
+        btn.textContent="回到"+(typeof hallName==="function"?hallName():"長廊");btn.addEventListener("click",()=>quitBossArena());
         foot.appendChild(btn);
       }
     }

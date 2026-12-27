@@ -50,6 +50,10 @@ const GEAR=[
  {id:"a-star",slot:"aura",rare:2,name:"星塵光環",dir:"hd78",drop:{grimoire:2},good:"魔法 +30%",tone:0xb9a2ff,mod:{magic:1.3}},
  {id:"a-crown",slot:"aura",rare:3,name:"雲王之冠",dir:"hd78",drop:{"pro-01":20,boss:4},good:"攻擊 +12%、生命 +15%、受傷 −8%",tone:0xffe9a0,mod:{atk:1.12,hp:1.15,taken:.92}},
  {id:"a-compass",slot:"aura",rare:3,name:"尋寶星盤",dir:"hd78",drop:{"pro-03":20,boss:4},good:"掉寶機率 ×1.5、每秒回魔 +2",tone:0x7fe0ff,mod:{luck:.5,regen:2}},
+ /* v84 大地圖探索里程碑（50／80／100%）：在地圖頁領，每檔限一次，領過記在 castle.rewards；圖示暫時借用 */
+ {id:"c-scout",slot:"charm",rare:1,name:"引路螢",icon:"hd84/i-c-scout",how:"序章地圖探索到 50%",owned:()=>castleReward("pro:50"),good:"移動 +8%、戰鬥經驗 +10%",tone:0xbfff9a,mod:{speed:1.08,xp:.1}},
+ {id:"o12",slot:"outfit",rare:2,name:"巡城斗篷",icon:"hd84/i-o12",how:"序章地圖探索到 80%",owned:()=>castleReward("pro:80"),good:"移動 +8%、受到傷害 −12%",dye:[212,.9,1.3],mod:{speed:1.08,taken:.88}},
+ {id:"a-atlas",slot:"aura",rare:3,name:"雲城星圖",icon:"hd84/i-a-atlas",how:"序章地圖探索到 100%",owned:()=>castleReward("pro:100"),good:"攻擊 +12%、掉寶機率 ×1.3、每秒回魔 +2",tone:0xffe6a0,mod:{atk:1.12,luck:.3,regen:2}},
  /* ---- 武器：每職八把，各有好處與代價。數值調整在 WEAPON_TUNE ---- */
  {id:"w-builder-0",job:"builder",rare:0,name:"標記戰錘",base:true,good:"攻守平均的老搭檔"},
  {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",drop:{grimoire:2.5},good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
@@ -133,6 +137,7 @@ function tuneWeapon(base,tune){
    hits:[[66,64],[lead+two.startup,two.span]]}}
  return w}
 function gearById(id){return GEAR_BY_ID.get(id)||null}
+function castleReward(id){return !!S.castle?.rewards?.includes(id)} /* v84 大地圖領過的里程碑 */
 /* ---- 存檔：每班一份 loot ---- */
 function freshLoot(oldOn){
  const loot={own:[],wear:{weapon:{},outfit:"o0",boots:"b0",charm:null,aura:null},scraps:0,dry:0,fine:0,fresh:[]};
@@ -255,10 +260,13 @@ const GEAR_SCENE={
   thornBack(){
     const x=this.hero.x,y=this.hero.body.center.y;this.fxRing(x,y,0x9be07a,1.5);
     for(const m of this.foes())if(m?.body?.enable&&!m.isBossLetter&&!m.eliteBolt&&!m.getData("dead")&&Math.abs(m.x-x)<190&&Math.abs(m.body.center.y-y)<150)this.procHit(m,this.gear.thorn,Math.sign(m.x-x)||1)},
-  /* 鳳凰羽：每張地圖一次 */
+  /* 鳳凰羽：每張地圖／本區一次（CASTLE.on 時跨房不刷新） */
   phoenix(){
-    if(!this.gear.revive||this.phoenixUsed||this.dead)return false;
-    this.phoenixUsed=true;this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
+    const castleKey=typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&this.quest?.id;
+    const used=castleKey?Castle.isPhoenixUsed(this.quest.id):this.phoenixUsed;
+    if(!this.gear.revive||used||this.dead)return false;
+    this.phoenixUsed=true;if(castleKey)Castle.markPhoenixUsed(this.quest.id);
+    this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
     this.fxPillar(this.hero.x,1.4);this.fxRing(this.hero.x,this.hero.body.center.y,0xffa23c,2);this.gearText("鳳凰重生！","#ffd08a",170);playCue("hero-revive");this.drawHud();return true},
   gearText(txt,color,dy=150){this.floatText(this.hero.x,this.hero.y-dy,txt,color,20)},
   /* 打中之前：武器的暴擊、強化狀態與對 Boss 護盾的上限。變身中的攻擊與武器無關。 */

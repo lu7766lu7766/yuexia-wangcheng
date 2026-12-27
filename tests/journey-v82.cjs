@@ -23,7 +23,14 @@ async function open(t) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   return page;
 }
-const hall = page => page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && !battleScene.stale && battleScene.hero?.body?.blocked.down && !enteringExplore);
+/* v84 大地圖：沒有信使長廊。「回到長廊」變成回到主幹（新手開局是雲渡口），各關的門分散在主幹各房，照學生的走法進出 */
+const DOOR_ROOM = { 'pro-02': 'trunk-hall', 'pro-03': 'trunk-east', 'pro-05': 'trunk-upper', 'pro-04': 'trunk-west', boss: 'trunk-upper' };
+const hall = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return !!q && (k ? q.key === k : /^(trunk-|cloud-pier)/.test(q.key || '')) && !q.busy && !battleScene.stale && battleScene.hero?.body?.blocked.down && !enteringExplore; }, key || '')
+  .catch(async e => { throw Error('回不到主幹 ' + key + '：' + JSON.stringify(await page.evaluate(() => [battleScene?.mode, battleScene?.quest?.key, battleScene?.quest?.id, battleScene?.quest?.phase, QuestUi.mode]))); });
+const useDoor = async (page, id) => {
+  await page.evaluate(k => { if (battleScene.quest.key !== k) Zones.enter(k, ''); }, DOOR_ROOM[id]); await hall(page, DOOR_ROOM[id]);
+  await page.evaluate(id => { const q = battleScene.quest; q.use(q.thing('door-' + id)); }, id);
+};
 const inRoom = (page, id) => page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, id)
   .catch(async e => { throw Error(id + ' 進不去：' + JSON.stringify(await page.evaluate(() => [battleScene?.mode, battleScene?.quest?.id, battleScene?.quest?.phase, battleScene?.scene.isPaused(), enteringExplore, overlayOpen(), document.querySelector('.screen:not(.hidden)')?.id, S.lit, battleScene?.hero?.body?.blocked.down, QuestUi.mode]))); });
 const say = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
@@ -39,7 +46,7 @@ const answer = page => page.evaluate(() => {
 
 async function clearRoom(page, id, reload) {
   if (process.env.LOG) console.log(Math.round(process.uptime()), id);
-  await page.evaluate(id => openRoom(id), id); await inRoom(page, id);
+  await useDoor(page, id); await inRoom(page, id);
   /* 沒看線索、沒答題：守衛不開打 */
   await page.evaluate(() => battleScene.quest.meetStatue()); await say(page);
   assert.deepEqual(await page.evaluate(() => [QuestUi.open, battleScene.quest.phase]), [false, 'explore'], id + ' 沒查線索不出題');
@@ -62,14 +69,14 @@ async function clearRoom(page, id, reload) {
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card');
   for (let i = 0; i < 4 && await page.evaluate(() => QuestUi.open); i++) { await press(page); await page.waitForTimeout(120); }
-  await hall(page);
+  await hall(page, DOOR_ROOM[id]); /* 回到進關的那扇門前 */
 }
 
 /* v83 城門解謎版：吊橋 → 前庭 → 內門機房 → 廣場出題對戰 → 回前庭收回信 → 回長廊。
    各房解謎的逐步走法在 zones-c-v83（三職全程）走過，這裡把鑰匙和機房的機關補上。 */
 async function clearCity(page) {
   const zone = key => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 40000 });
-  await page.evaluate(() => openRoom('pro-01')); await zone('bridge');
+  await page.evaluate(() => { const q = battleScene.quest; q.takeOpening(Castle.openings(q.key).find(o => o.id === 'to-bridge')); }); await zone('bridge'); /* 雲渡口往右走到吊橋 */
   await page.evaluate(() => { zoneWorld().solved.push('bridge'); Zones.enter('court', 'toBridge'); }); await zone('court');
   assert.equal(await page.evaluate(() => battleScene.quest.gateOpen), false, '沒有鑰匙城門不開');
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'toBridge'); });
@@ -87,11 +94,13 @@ async function clearCity(page) {
   await press(page); await press(page); await zone('court'); /* 繼續 → 回前庭看看 */
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
   assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
-  await page.evaluate(() => leaveQuest()); await hall(page);
+  await page.evaluate(() => Zones.enter('square', 'back')); await zone('square');
+  await page.evaluate(() => { const s = battleScene; s.hero.setPosition((ZONES.rooms.square.width || 1170) - 90, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); }); await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowRight'); await hall(page, 'trunk-west'); await page.keyboard.up('ArrowRight'); /* 守衛廳往右走回主幹 */
 }
 
 async function clearBoss(page) {
-  await page.evaluate(() => showBoss());
+  await useDoor(page, 'boss');
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && battleScene.hero?.body?.blocked.down);
   const choose = async (text, numbered) => {
     const i = await page.evaluate(src => [...document.querySelectorAll('#bfChoices button')].findIndex(b => new RegExp(src).test(b.textContent)), numbered ? '^\\d+\\.\\s*' + esc(text) + '$' : esc(text));
