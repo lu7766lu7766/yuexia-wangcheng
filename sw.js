@@ -34,6 +34,8 @@ const PRECACHE = [
   "puzzle-pipes.js?v=84",
   "zone-hall-pipes.js?v=84",
   "zone-hall.js?v=84",
+  "puzzle-gates.js?v=84",
+  "zone-reply.js?v=84",
   "castle-map.js?v=84",
   "jobs.js?v=84",
   "proof.js?v=84",
@@ -528,6 +530,21 @@ const OFFLINE_ASSETS = [
   "assets/sfx85/puzzle-solved-1.wav",
   "assets/sfx85/chest-open-1.wav",
   "assets/sfx85/room-reset-1.wav",
+  "assets/hd88/bg-reply-front.webp",
+  "assets/hd88/bg-reply-gate.webp",
+  "assets/hd88/bg-reply-long.webp",
+  "assets/hd88/bridge.webp",
+  "assets/hd88/frame-full.webp",
+  "assets/hd88/frame-moon.webp",
+  "assets/hd88/frame-new.webp",
+  "assets/hd88/open-lever.webp",
+  "assets/hd88/portcullis.webp",
+  "assets/hd88/shut-lever.webp",
+  "assets/hd88/stone-full.webp",
+  "assets/hd88/stone-moon-mid.webp",
+  "assets/hd88/stone-moon-top.webp",
+  "assets/hd88/stone-new.webp",
+  "assets/hd88/stone-star.webp",
   "assets/sfx77/quiz-ok-1.wav",
   "assets/sfx77/quiz-wrong-1.wav",
   "assets/sfx77/revert-1.wav",
@@ -782,7 +799,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
