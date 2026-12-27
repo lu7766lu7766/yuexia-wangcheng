@@ -176,8 +176,8 @@ const FOE_SCENE={
     }
     if(a.stage==="go"){
       const from=m.x;
-      m.x+=a.dir*Math.min(d.rush*dt*slow/1000,Math.max(0,(a.end-m.x)*a.dir));
-      m.body.updateFromGameObject();
+      const step=a.dir*Math.min(d.rush*dt*slow/1000,Math.max(0,(a.end-m.x)*a.dir));
+      m.body.reset(from+step,m.y);
       const lo=Math.min(from,m.x)-(a.dir>0?24:d.front),hi=Math.max(from,m.x)+(a.dir>0?d.front:24);
       if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>m.body.bottom-d.high&&h.body.top<m.body.bottom+8){
         a.hit=true;
