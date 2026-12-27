@@ -3,7 +3,7 @@
    CASTLE.on=false 時所有關卡與城門流程照舊（v83）；開著時啟用同場景多區邊緣切房引擎。
    新章節各自註冊到 Castle.zones，核心引擎不寫死 "pro-01"、64 筆上限或三把鑰匙。 */
 const CASTLE={
-  on:false,
+  on:true,
   version:1,
   trunkZone:"trunk",
   trunkStart:"trunk-hall",
@@ -263,6 +263,7 @@ const Castle={
   gateStatus(zoneId){
     const z=this.zone(zoneId);
     if(!z)return {open:false,reason:"找不到這一區"};
+    if(!z.built)return {open:false,reason:"這一區還在整修，之後才會開放"};
     if(!z.gateKey)return {open:true,reason:""};
     const stageId=z.stageId||z.id;
     if(typeof Teacher!=="undefined"&&Teacher.is?.())return {open:true,reason:""};
@@ -288,6 +289,15 @@ const Castle={
     if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     if(!this.isOpen(z.id))return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
     return {zone:z.id,room:roomKey,entry:castleOkId(entry)?entry:"",fallback:false};
+  },
+  /* 大地圖開著時沒有「長廊」：任何要回長廊的地方都改回學生目前所在的房間（讀檔、打完關卡、離開 Boss 戰、獎勵戰結束） */
+  home(keep={}){
+    const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):{room:CASTLE.trunkStart,entry:""};
+    const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
+    const spot=this.spot;this.spot=null; /* 畫面重建前站的位置，只用一次 */
+    if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
+    if(spot?.room===t.room)Object.assign(extra,{startX:spot.x,startY:spot.y});
+    return Zones.data(t.room,t.entry,extra);
   },
   /* ===== 存檔契約（A.3 單一來源＋A.5 嚴格照註冊表驗證） ===== */
   knownRewards(){
@@ -422,7 +432,10 @@ const Castle={
       }
     }
     const at=state?.resumeAt&&state.resumeAt.cls===state.cls?state.resumeAt.id:"";
-    if(at==="rest"){
+    if(!at&&!state?.tutorialDone&&!(state?.lit||[]).length&&this.zone("cloud-pier")){
+      /* 新冒險（還沒上過第一堂操作課）：從雲渡口下船開始 */
+      base.zone="cloud-pier";base.room=this.zone("cloud-pier").start;base.entry="";
+    }else if(at==="rest"){
       base.zone=CASTLE.trunkZone;base.room="rest";base.entry="exit";
       base.rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
     }else if(!at||at==="hall"||at==="boss"){
@@ -460,13 +473,16 @@ const Castle={
   },
   locationText(state){
     const at=state?.resumeAt;if(!at||at.cls!==state?.cls)return "";
-    const z=this.activeZoneFor(state);if(!z)return "";
+    let z=this.activeZoneFor(state);if(!z)return "";
+    const cw=state.classes?.[state.cls]?.castle||state.castle;
+    /* 大地圖開著時，人在哪以目前房間為準（打完守衛記的是主幹，人其實還在城裡），讀回來也是照這個房間進 */
+    const at2=CASTLE.on&&cw?.room&&this.zone(cw.zone)?.rooms[cw.room]?cw:null;
+    if(at2)z=this.zone(at2.zone);
     const sid=z.stageId||z.id;
     const q=state.classes?.[state.cls]?.quest?.[sid]||state.quest?.[sid];
-    const cw=state.classes?.[state.cls]?.castle||state.castle;
     const w=cw?.zones?.[z.id]||q?.world;
     if(!w||typeof ZONES==="undefined"||!ZONES.rooms)return "";
-    const roomKey=w.here||cw?.room||q?.world?.here;
+    const roomKey=at2?.room||w.here||cw?.room||q?.world?.here;
     const here=ZONES.rooms[roomKey]||ZONES.rooms[q?.pass?"square":z.start]||ZONES.rooms[z.start];
     if(!here)return "";
     const total=z.keys.length;
@@ -668,3 +684,14 @@ const Castle={
     return {chapter,explored,total,pct,byZone,claimed,claimable};
   }
 };
+/* 大地圖要靠分區程式（zones*.js、trunk.js、pier.js）與 quest.js。缺任何一支（舊快取、網路斷一半）就整套退回信使長廊，
+   城門照舊走 game.js roomFailed 的「重新載入」；存檔裡的大地圖進度原封不動，下次載齊就回到原處 */
+if(typeof addEventListener==="function")addEventListener("DOMContentLoaded",()=>{
+  let ok=false;
+  try{ok=typeof startQuest==="function"&&zonesReady()&&["trunk","cloud-pier","pro-01"].every(id=>!!Castle.zone(id))}catch(e){}
+  if(!ok)CASTLE.on=false;
+  /* 重新整理後的「別搶另一局的自動存檔」是在地圖載入前記的基準，這裡照載齊後的算法重記一次 */
+  if(typeof autoStolen!=="undefined"&&autoStolen&&typeof progressMark==="function")stolenBase=progressMark();
+  /* 主選單在分區程式載入前就畫過一次，「上次停在哪」要等地圖都在才寫得出房名 */
+  if(typeof refreshTitle==="function"&&$("scr-title")&&!$("scr-title").classList.contains("hidden"))refreshTitle();
+});

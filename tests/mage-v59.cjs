@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v59 女鑑定師各動作一樣高；法球命中的光、聲音、停格與怪物反應同一刻發生 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

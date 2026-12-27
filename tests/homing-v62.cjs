@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v62 法師普攻追蹤（射程普通）、蝙蝠大小照真人比例、每一題前都有重點卡 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

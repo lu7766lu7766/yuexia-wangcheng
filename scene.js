@@ -230,38 +230,43 @@ const SCENE_V82={
   },
   /* 進長廊時：剛點亮新房間講一句主線；剛拿到的變身教一次（鍵跟著閃）。講過的記在 S.told */
   hallNews(){
-    if(this.mode!=="explore"||this.practicing)return;
+    const trunk=this.mode==="quest"&&castleOn()&&Castle.zoneOf(this.cfg.zone)==="trunk";
+    if(this.mode!=="explore"&&!trunk||this.practicing)return;
     const told=S.told||=[],before=told.length,n=told.filter(k=>k.startsWith("story")).length;
-    if(validLit(S.lit).length>n&&HALL_STORY[n]){told.push("story"+n);this.time.delayedCall(HALL_SAY_WAIT,()=>this.hallSay(HALL_STORY[n]))}
+    /* 大地圖上沒有長廊盡頭：封印戰的門在主幹的上層迴廊 */
+    const story=trunk?HALL_STORY[n]?.replace("就在長廊盡頭","就在上層迴廊").replace("去盡頭吧","去上層迴廊吧"):HALL_STORY[n];
+    if(validLit(S.lit).length>n&&story){told.push("story"+n);this.time.delayedCall(HALL_SAY_WAIT,()=>this.hallSay(story))}
     for(const key of Object.keys(RELICS)){
       if(!S.relics?.[key]||!relicUnlocked(key)||told.includes(key))continue;
       const form=RELICS[key].form,how=isDesktop()?"按 "+KeyInput.first(key)+" ":"按「"+form[0]+"」鍵";
-      const line=key==="wolf"?"拿到狼形："+how+"向前衝刺":key==="mist"?"拿到霧形："+how+"，飄過鐵柵":"拿到蝠形："+how+"，飛上高處";
+      const line=(key==="wolf"?"拿到狼形："+how+"向前衝刺":key==="mist"?"拿到霧形："+how+"，飄過鐵柵":"拿到蝠形："+how+"，飛上高處")+(trunk?"\n月光試煉場可以先練":"");
       told.push(key);
       this.time.delayedCall(HALL_SAY_WAIT,()=>{this.hallSay(line,3400);flashKey("t-"+key)});
     }
     if(told.length>before)save();
   },
   /* ---------- 尾端寶箱 ---------- */
-  buildHallChest(){
-    if(this.mode!=="explore"||this.hallChest)return;
-    const C=HALL_CHEST,base=GROUND_Y+6,has=k=>this.textures.exists(k),art=S.hallChest?"chest-open":"chest-shut";
+  /* 主幹上層迴廊也用同一個寶箱：x、石碑位置由房間給 */
+  buildHallChest(x=HALL_CHEST.x,signX=HALL_CHEST.sign){
+    const trunk=this.mode==="quest"&&castleOn()&&Castle.zoneOf(this.cfg.zone)==="trunk";
+    if(this.mode!=="explore"&&!trunk||this.hallChest)return;
+    const C={x,sign:signX},base=GROUND_Y+6,has=k=>this.textures.exists(k),tx=k=>has(k)?k:"t-"+k,art=tx(S.hallChest?"chest-open":"chest-shut");
     softShadow(this,C.x,GROUND_Y+4,130,18,.7);
     const box=this.add.image(C.x,base,has(art)?art:hallChestTexture(this,S.hallChest)).setOrigin(.5,1).setDisplaySize(116,113).setDepth(6.6);
     const glow=this.add.image(C.x,GROUND_Y-44,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setDisplaySize(170,150).setAlpha(S.hallChest?.08:.3).setDepth(6.5);
     if(!S.hallChest&&!this.fxReduced)this.tweens.add({targets:glow,alpha:.14,duration:1200,yoyo:true,repeat:-1,ease:"Sine.InOut"});
     /* 石碑：字寫在石面裡 */
-    const sign=this.add.image(C.sign,base+2,has("sign-stone")?"sign-stone":"__WHITE").setOrigin(.5,1).setDepth(6.4);
+    const sign=this.add.image(C.sign,base+2,has(tx("sign-stone"))?tx("sign-stone"):"__WHITE").setOrigin(.5,1).setDepth(6.4);
     sign.setDisplaySize(153,190);
     softShadow(this,C.sign,GROUND_Y+5,160,16,.6);
     const text=this.add.text(C.sign+4,base+2-190*.52,"",{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#3b2410",align:"center",lineSpacing:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(6.45);
     const open=hallChestOpenable()||S.hallChest;
     const fence=[];
-    if(has("fence-iron"))for(let i=-1.5;i<=1.5;i++){
-      const im=this.add.image(C.x+i*31,GROUND_Y+8,"fence-iron").setOrigin(.5,1).setDepth(6.8);
+    if(has(tx("fence-iron")))for(let i=-1.5;i<=1.5;i++){
+      const im=this.add.image(C.x+i*31,GROUND_Y+8,tx("fence-iron")).setOrigin(.5,1).setDepth(6.8);
       im.setScale(132/im.height);fence.push(im);
     }
-    this.hallChest={box,glow,text,fence,raised:false,busy:false};
+    this.hallChest={x:C.x,box,glow,text,fence,raised:false,busy:false};
     this.chestSign();
     if(!open)return;
     /* 可以開了：鐵柵升起（第一次看到時慢慢升，之後直接是升起的） */
@@ -273,16 +278,17 @@ const SCENE_V82={
     else this.time.delayedCall(900,raise);
   },
   chestSign(){
-    this.hallChest?.text.setText(S.hallChest?"寶箱\n已經打開":hallChestOpenable()?"尾端寶箱\n"+(isDesktop()?"按上打開":"往上推開"):"尾端寶箱\n點亮三間\n鐵柵即升");
+    this.hallChest?.text.setText(S.hallChest?"寶箱\n已經打開":(castleOn()?"迴廊寶箱":"尾端寶箱")+(hallChestOpenable()?"\n"+(isDesktop()?"按上打開":"往上推開"):"\n點亮三間\n鐵柵即升"));
   },
   /* 寶箱的互動點：打開過就沒有了 */
   chestSpot(){
-    return this.hallChest&&!S.hallChest&&Math.abs(this.hero.x-HALL_CHEST.x)<=90?{id:"chest",x:HALL_CHEST.x}:null;
+    const x=this.hallChest?.x;
+    return this.hallChest&&!S.hallChest&&Math.abs(this.hero.x-x)<=90?{id:"chest",x}:null;
   },
   openHallChest(){
     const c=this.hallChest;
     if(!c||c.busy||S.hallChest)return;
-    if(!hallChestOpenable()){this.floatText(HALL_CHEST.x,GROUND_Y-170,"點亮任三間，鐵柵才會升起","#ffe6a8",21);playCue("foe-roar",1.6);return}
+    if(!hallChestOpenable()){this.floatText(c.x,GROUND_Y-170,"點亮任三間，鐵柵才會升起","#ffe6a8",21);playCue("foe-roar",1.6);return}
     c.busy=true;
     /* 先存檔再演出：中途關掉也不會重複領或少拿 */
     const pool=hallChestPool(),g=pool.length?pool[Math.floor(Math.random()*pool.length)]:null,scraps=g?HALL_CHEST.scraps:HALL_CHEST.full;
@@ -291,13 +297,14 @@ const SCENE_V82={
     this.showChestPrize(g,scraps);
   },
   showChestPrize(g,scraps){
-    const c=this.hallChest,x=HALL_CHEST.x,add=Phaser.BlendModes.ADD,calm=this.fxReduced;
+    const c=this.hallChest,x=c.x,add=Phaser.BlendModes.ADD,calm=this.fxReduced;
     this.invulnUntil=Math.max(this.invulnUntil||0,this.time.now+4200);
     this.hero.body.reset(x-96,this.hero.y);this.face=1;this.clearSay();
     this.tweens.killTweensOf(c.glow);
     this.tweens.add({targets:c.box,scaleY:c.box.scaleY*.86,duration:140,yoyo:true});
     this.time.delayedCall(280,()=>{
-      c.box.setTexture(this.textures.exists("chest-open")?"chest-open":hallChestTexture(this,true)).setDisplaySize(116,113);
+      const lid=["chest-open","t-chest-open"].find(k=>this.textures.exists(k));
+      c.box.setTexture(lid||hallChestTexture(this,true)).setDisplaySize(116,113);
       this.chestSign();playCue("level-up");this.fxPillar?.(x,1.4);this.fxRing(x,GROUND_Y-50,0xffe2a0,1.6);
       this.fxBurst(x,GROUND_Y-60,{n:calm?10:28,dir:-Math.PI/2,spread:2,speed:[90,340],grav:160,colors:[0xffffff,0xffe2a0,0xffc65a],ttl:[500,1100],scale:1.3});
       c.glow.setAlpha(.8).setDisplaySize(260,240);this.tweens.add({targets:c.glow,alpha:.08,delay:1400,duration:900});

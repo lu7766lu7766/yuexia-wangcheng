@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const fs = require('node:fs');

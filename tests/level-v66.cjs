@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v66 打怪升級與菁英怪 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

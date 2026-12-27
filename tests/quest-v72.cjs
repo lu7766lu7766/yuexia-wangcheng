@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v72 城門探索關卡：守門人給線索 → 沿路四樣東西 → 石像守衛出題 → 必須對戰 → 打贏才點亮與領獎 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

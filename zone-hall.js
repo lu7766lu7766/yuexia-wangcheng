@@ -156,7 +156,7 @@ function hallPilePart(room,d){
 /* 第 8 房的信櫃：解開後歸位鈴收起來，推倒後面的信櫃就是通回主幹的捷徑 */
 function hallShelfPart(room,d){
   const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
-    pushed=()=>w().short.includes("hall-short")||room.done("hall-short"),active=()=>room.opened("hall-8")||pushed();
+    pushed=()=>w().short.includes("trunk")||room.done("hall-short"),active=()=>room.opened("hall-8")||pushed();
   const up=s.add.image(x,GROUND_Y+6,"h-shelf-up").setOrigin(.5,1).setDisplaySize(76,170).setDepth(6.1);
   const down=s.add.image(x,GROUND_Y+8,"h-shelf-down").setOrigin(.5,1).setDisplaySize(160,72).setDepth(6.1).setVisible(false);
   let plate=null,busy=false;
@@ -164,8 +164,8 @@ function hallShelfPart(room,d){
     if(!plate)plate=room.plate(x,y,text);else plate.setText(text);
     const p=room.plates.find(o=>o.t===plate);if(p)p.y0=y;plate.y=y;
   };
-  const flat=()=>{up.setVisible(false);down.setVisible(true);name("回長廊（捷徑）",GROUND_Y-92)};
-  const keep=()=>{if(!w().short.includes("hall-short"))w().short.push("hall-short")};
+  const flat=()=>{up.setVisible(false);down.setVisible(true);name("回主幹（捷徑）",GROUND_Y-92)};
+  const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那邊的梯子一致 */
   const open=()=>{ /* 歸位鈴讓位給信櫃 */
     room.puzzle.view.resets.annex?.hide();const bell=room.thing("reset-b");if(bell)bell.use=null;
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
@@ -174,11 +174,11 @@ function hallShelfPart(room,d){
     mark:()=>active()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("一座高高的信櫃，後面好像有風。現在推它還太早。");return}
-      if(pushed()){room.go("trunk-hall","");return}
+      if(pushed()){room.go("trunk-hall","hall-ladder");return}
       if(busy)return;busy=true;
       room.cutscene(700,()=>{
         busy=false;keep();flat();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
-        room.solve("hall-short");room.say0("信櫃倒下，露出通回長廊的捷徑！");
+        room.solve("hall-short");room.say0("信櫃倒下，露出通回主幹的捷徑！");
       });
       zoneSfx("gate-valve");s.tweens.add({targets:up,angle:-84,duration:640,ease:"Quad.In"});
     },
@@ -212,8 +212,8 @@ const hallRight=flag=>({type:"hall-door",id:"exit",x:1136,flag});
 function hallRooms(){
   return {
     "hall-1":hallPlainRoom("收發前廳","h-bg-front",[
-      {type:"door",id:"to-square",x:300,to:"square",at:"",label:"城門守衛廳",ready:()=>S.lit.includes("pro-01"),readyMsg:"城門的考驗還沒過，這條路走不通。"},
-      {type:"door",id:"to-trunk",x:440,to:"trunk-hall",at:"",label:"回長廊"},
+      {type:"door",id:"to-square",x:300,to:"square",at:"to-hall",label:"城門守衛廳",ready:()=>S.lit.includes("pro-01"),readyMsg:"城門的考驗還沒過，這條路走不通。"},
+      {type:"door",id:"to-trunk",x:440,to:"trunk-hall",at:"door-pro-02",label:"回主幹"},
       {type:"hall-npc",id:"chief",x:600},
       {type:"hall-box",id:"box",x:760},
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",need:"hall-8",needMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
@@ -298,15 +298,15 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
   Castle.registerZone("pro-02",{
     name:"信使大廳",prefix:"信使大廳",chapter:"pro",stageId:"pro-02",gateKey:"信使大廳",legacyDefaultOpen:true,built:true,
     start:"hall-1",fallback:"trunk-hall",bgm:"search",
-    shorts:["hall-short"],
+    shorts:["trunk"],
     chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],
     solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],
     textures:HALL_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,...extra}])),
     openings:{
-      /* 主幹、城門守衛廳和大廳的方格不相鄰：大廳這一側用單向門，主幹那邊要補回程開口 */
-      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","",{kind:"door",oneWay:true}),
-        edge("to-square","left","square","",{kind:"door",oneWay:true}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
+      /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
+      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{kind:"door"}),
+        edge("to-square","left","square","to-hall",{kind:"door"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
       "hall-2":[edge("to-hall1","left","hall-1","to-hall2"),edge("to-hall3","right","hall-3","to-hall2",{need:"hall-2"})],
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],
       "hall-4":[edge("to-hall3","left","hall-3","to-hall4"),edge("to-hall5","right","hall-5","to-hall4",{need:"hall-4"})],
@@ -315,18 +315,19 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
         edge("to-secret","right","hall-10","to-hall6",{ability:"mist"})],
       "hall-7":[edge("to-hall6","right","hall-6","to-hall7"),edge("to-hall8","left","hall-8","to-hall7",{need:"hall-7"})],
       "hall-8":[edge("to-hall7","right","hall-7","to-hall8"),edge("to-guard","left","hall-9","to-hall8",{need:"hall-8"}),
-        edge("short-hall","up","trunk-hall","",{kind:"door",oneWay:true,short:"hall-short"})],
+        edge("short-hall","up","trunk-hall","",{kind:"door",oneWay:true,short:"trunk"})],
       "hall-9":[edge("to-hall8","right","hall-8","to-guard"),edge("to-hall1","up","hall-1","to-guard",{kind:"door"})],
       "hall-10":[edge("to-hall6","left","hall-6","to-secret")]
     },
     extra:{
       /* 舊存檔已經點亮信使大廳的：守衛房和所有房間直接走得進去，機關可自由玩 */
       free:()=>Array.isArray(S.lit)&&S.lit.includes("pro-02"),
-      /* 從地圖或房門進大廳：考驗過了還沒打贏就直接去守衛房，否則回上次離開的房間 */
+      /* 從地圖或房門進大廳：考驗過了還沒打贏就直接去守衛房；從主幹的大門走進來是第 1 房；其他回上次離開的房間 */
       enter(){
-        const z=Castle.zone("pro-02"),here=[Castle.world().room,zoneWorld("pro-02").here].find(k=>z.rooms[k]?.built);
-        const key=questState("pro-02").pass&&!S.lit.includes("pro-02")?"hall-9":here||z.start;
-        Zones.enter(key,key==="hall-9"?"back":"");
+        const z=Castle.zone("pro-02"),fromTrunk=Castle.world().zone===CASTLE.trunkZone,
+          here=[Castle.world().room,zoneWorld("pro-02").here].find(k=>z.rooms[k]?.built);
+        const key=questState("pro-02").pass&&!S.lit.includes("pro-02")?"hall-9":fromTrunk?z.start:here||z.start;
+        Zones.enter(key,key==="hall-9"?"back":fromTrunk?"to-trunk":"");
       }
     }
   });

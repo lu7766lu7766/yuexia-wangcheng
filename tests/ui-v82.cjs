@@ -75,7 +75,7 @@ test('v82 左上 HUD 手機高度 ≤60px、移走長廊與班級字樣、進場
   assert.ok(info.hasIcon && info.hasBadge && info.expH <= 8, JSON.stringify(info));
   assert.doesNotMatch(info.text, /信使長廊|線索|112班|0\/5房/);
   assert.ok(info.fontTitle.length > 0 && info.fontBody.length > 0);
-  assert.equal(info.bannerText, '信使長廊');
+  assert.equal(info.bannerText, '主幹・底層大廳'); /* v84 進場的房間從信使長廊改成主幹底層大廳 */
   assert.equal(info.persistentHidden, true);
 
   // 選單頂與地圖頂顯示職業／性別／班級／房數／線索

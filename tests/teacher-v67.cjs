@@ -106,7 +106,7 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   await room('pro-01'); assert.equal(await page.getAttribute('.ls-step.is-active', 'data-step'), '2', '回來直接接第三步');
   for (const id of ['map', 'media', 'msg']) { await tap(page, `[data-app="${id}"]`); await tap(page, `[data-need="${id}"]`); }
   await next(page); assert.match(await page.textContent('.ls-reward'), /教材只能複習/);
-  const readOnly = async () => { assert.equal(await page.textContent('.ls-nav-btn.primary'), '回長廊'); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false); await next(page); assert.equal(await lit(), 0, '教材不點亮'); };
+  const readOnly = async () => { assert.equal(await page.textContent('.ls-nav-btn.primary'), '回主幹' /* v84 沒有長廊 */); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false); await next(page); assert.equal(await lit(), 0, '教材不點亮'); };
   await readOnly();
   await room('pro-02'); await page.locator('.ls-choice-card').nth(0).click(); await page.locator('.ls-choice-card').nth(1).click(); await next(page);
   for (const [m, d] of [['req', 'to-server'], ['res', 'to-client']]) { await tap(page, `[data-msg="${m}"]`); await tap(page, `[data-dir="${d}"]`); }
@@ -130,13 +130,13 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
-  await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到長廊').click(); });
+  await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, true, false, 1, true, true]);
   await page.evaluate(() => { for (const r of ROOMS.slice(1)) awardRoom(r); save(); });
   assert.deepEqual(await page.evaluate(() => [S.lit.length, roomUnlock('boss').open, localStorage.getItem('yuexia-student-v1'), S.exp]), [5, true, null, {}]);
   await page.evaluate(() => openLesson('pro-02'));
-  await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '回長廊'); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false);
+  await tap(page, '[data-step="3"]'); assert.equal(await page.textContent('.ls-nav-btn.primary'), '回主幹' /* v84 沒有長廊 */); assert.equal(await page.locator('.ls-battle-btn').isVisible(), false);
   await next(page); assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [5, 5], '再看一次不會重複領碎片');
 });
 

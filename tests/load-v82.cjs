@@ -39,7 +39,8 @@ async function open(t, base, { w = 844, h = 390 } = {}) {
   await page.goto(base); await page.waitForFunction(() => preloadState.done);
   return page;
 }
-const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down && !enteringExplore, mode, { timeout: 60000 });
+/* v84 大地圖開著沒有信使長廊：新手開局落在雲渡口、其他落在主幹底層大廳；關著才是長廊 */
+const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?.sys.isActive() && (m === 'explore' && typeof CASTLE !== 'undefined' && CASTLE.on ? ['trunk-hall', 'cloud-pier'].includes(battleScene.quest?.key) : battleScene.mode === m) && battleScene.hero?.body.blocked.down && !enteringExplore, mode, { timeout: 60000 });
 const controlled = page => page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 60000 });
 async function start(page, job = 'builder', gender = '女版', sealed = null) {
   await page.tap('#btnNew'); await page.waitForSelector('#scr-select:not(.hidden)');
@@ -108,13 +109,14 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   /* 城門解謎版：下一關是城門時，要抓的是吊橋那一區與守衛，不是舊城門房間的圖 */
   const first = await page.evaluate(() => [...Zones.textures(ZONES.start).map(e => e[1]), FOE_DIR + FOE_ART[questRoomData('pro-01').boss.pose].file]), others = (await Promise.all(['pro-02', 'pro-03', 'pro-04', 'pro-05'].map(texturesOf))).flat().filter(f => !first.includes(f));
   await page.waitForTimeout(3000);
-  assert.deepEqual(srv.asked(0).filter(f => first.includes(f)), [], '練習中不預抓');
+  const here = await page.evaluate(() => CASTLE.on ? Zones.textures(battleScene.quest.key).map(e => e[1]) : []); /* v84 練習在雲渡口上：這間房自己畫得到的圖（例如霧牆）不算預抓下一關 */
+  assert.deepEqual(srv.asked(0).filter(f => first.includes(f) && !here.includes(f)), [], '練習中不預抓');
   const mark = srv.log.length;
   await page.evaluate(() => battleScene.finishPractice(true));
   await page.waitForFunction(() => Music.playing === 'explore', null, { timeout: 30000 });
   await page.waitForTimeout(3000);
   const got = srv.asked(mark);
-  assert.deepEqual(first.filter(f => !got.includes(f)), []);
+  assert.deepEqual(first.filter(f => !got.includes(f) && !here.includes(f)), []); /* 這間房已經畫過的圖不會再抓一次 */
   assert.deepEqual(got.filter(f => others.includes(f)), [], '其他關不抓');
   assert.deepEqual(got.filter(f => /hd72\/(clock|dovecote|brazier)/.test(f)), [], '舊城門房間的圖不抓');
   /* 裝備小圖閒置時一次收好：裝備頁、結算、掉寶離線也不缺圖 */
@@ -179,15 +181,13 @@ test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完�
   assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
 });
 
-test('v82 從線上的 v81 更新：裝到一半缺檔時舊版照常；成功後原本離線有的圖音還在', { timeout: 300000 }, async t => {
+test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照常；成功後原本離線有的圖音還在', { timeout: 300000 }, async t => {
   const old = fs.mkdtempSync(path.join(os.tmpdir(), 'yuexia-v81-'));
   t.after(() => fs.rmSync(old, { recursive: true, force: true }));
   execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', '05300a2'], { cwd: ROOT, maxBuffer: 1 << 28 }) });
   let from = old, broken = false;
-  /* 版號由主控合併時改；這裡先改成下一版來模擬部署 */
-  const bump = (f, b) => from === ROOT && /\.(js|html|webmanifest)$/.test(f) && !f.includes('phaser')
-    ? Buffer.from(b.toString().replace(/\?v=81/g, '?v=82').replace('const GAME_VERSION="81"', 'const GAME_VERSION="82"').replace('CACHE_PREFIX + "81"', 'CACHE_PREFIX + "82"')) : b;
-  const srv = await serve(t, { root: () => from, transform: bump, missing: f => broken && f === 'pass.js' }), page = await open(t, srv.base);
+  const now = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="(\d+)"/)[1];
+  const srv = await serve(t, { root: () => from, missing: f => broken && f === 'pass.js' }), page = await open(t, srv.base);
   await controlled(page);
   assert.equal(await page.evaluate(() => GAME_VERSION), '81');
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });
@@ -209,7 +209,7 @@ test('v82 從線上的 v81 更新：裝到一半缺檔時舊版照常；成功�
   await page.context().setOffline(false); broken = false;
   let state = await update(); if (state === 'redundant') state = await update();
   assert.equal(state, 'activated');
-  assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v82-core']);
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v' + now + '-core']);
   const have = new Set(await cached(page));
   for (const f of ['assets/bgm77/boss.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
   await page.context().setOffline(true);
@@ -217,6 +217,7 @@ test('v82 從線上的 v81 更新：裝到一半缺檔時舊版照常；成功�
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
   await ready(page);
   /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
-  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), ['82', 'mechanic', 4, ['pro-01', 'pro-02'], '']);
-  assert.deepEqual(await page.evaluate(() => battleScene.doorSprites.filter(d => HALL_DOOR[d.id]).map(d => d.dm.texture.key)), ['door-gate', 'door-hall', 'door-map', 'door-sort', 'door-reply', 'door-rest', 'door-rest']);
+  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
+  /* v84 長廊的門搬到主幹：更新完馬上斷網，大廳那扇信使大廳的門照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
+  assert.deepEqual(await page.evaluate(() => battleScene.children.list.filter(o => /^t-door-/.test(o.texture?.key)).map(o => o.texture.key)), ['t-door-hall-on']);
 });

@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v77 換職業：打贏 Boss 才有一次機會，換之前比較三職裝備；三把惡搞武器 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

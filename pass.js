@@ -33,9 +33,10 @@ const PASS_WEAPONS=[
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
-/* v2 多帶的地圖進度：已解開的機關（25 格，還空 4 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
+/* v2 多帶的地圖進度：已解開的機關（25 格，已用滿）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
- "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],PASS_FLAG_SLOTS=25;
+ "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3",
+ "well-open","cut-water","cut-tower","cut-belfry"],PASS_FLAG_SLOTS=25;
 const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
 const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
 /* ---- v3 ＝ v1 的 209 位元（版號改 3）＋大地圖 85 位元：先填滿 v1 留空的兩段（共 10），其餘 75 接在後面 ---- */
@@ -51,7 +52,7 @@ const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_ROOMS},
- {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)}];
+ {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數 */
 function passBits(n,w){return n.toString(2).padStart(w,"0")}
 function passCrc(bits){
@@ -130,6 +131,8 @@ function passCastleRead(ext,c){
   if(z===pick)Object.assign(zone(z.id),{solved,keys,chests,seen,short:keys.map(k=>z.short[k]),here:!lit&&solved.includes("bridge")?"court":""});
   /* 通關但細節帶不走：主線解完、走過；寶箱當作拿過，才不會重領 */
   else if(lit)Object.assign(zone(z.id),{solved:[...z.flags],keys:[...z.keys],chests:[...z.chests],short:Object.values(z.short),seen:[...z.main]});
+  /* 捷徑旗標由解開的機關推回（沒有鑰匙的區） */
+  for(const [flag,short] of Object.entries(z.flagShort||{}))if(zones[z.id]?.solved.includes(flag))zones[z.id].short.push(short);
  }
  return {v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:spot?{zone:spot[0],room:spot[1],id:spot[2]}:null,echoes,rewards,zones}
 }
@@ -279,7 +282,7 @@ function previewPass(){
   passPending=p;
   $("passSummary").textContent=JOBS[p.job].name+"（"+p.gender+"）・Lv "+p.c.hero.lv+"・點亮 "+p.c.lit.length+"／5 間・裝備 "+p.gear+" 件";
   $("passStatus").textContent=p.limits.length?p.limits.join("、")+"已達密語上限 "+PASS_LIMIT+" 片，超出的數量不在密語裡。":"";
-  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由長廊出發。";
+  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由"+(typeof hallName==="function"?hallName():"長廊")+"出發。";
   $("passPreview").hidden=false;$("passConfirm").focus({preventScroll:false});
  }catch(e){$("passStatus").textContent=e.message}
 }

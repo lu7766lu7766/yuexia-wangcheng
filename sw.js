@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "82";
+const CACHE_VERSION = CACHE_PREFIX + "84";
 const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
@@ -9,39 +9,40 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
-  "index.html?v=82",
-  "style.css?v=82",
-  "prologue.js?v=82",
-  "lesson.js?v=82",
-  "gear.js?v=82",
-  "level.js?v=82",
-  "teacher.js?v=82",
-  "slots.js?v=82",
-  "gates.js?v=82",
-  "quest-rooms.js?v=82",
-  "quest-foes.js?v=82",
-  "game.js?v=82",
-  "boss.js?v=82",
-  "quest.js?v=82",
-  "castle.js?v=82",
-  "zones.js?v=82",
-  "zone-puzzle.js?v=82",
-  "zone-guard.js?v=82",
-  "zones-rooms.js?v=82",
-  "zones-square.js?v=82",
-  "trunk.js?v=82",
-  "puzzle-pipes.js?v=82",
-  "zone-hall-pipes.js?v=82",
-  "zone-hall.js?v=82",
-  "castle-map.js?v=82",
-  "jobs.js?v=82",
-  "proof.js?v=82",
-  "world.js?v=82",
-  "foes.js?v=82",
-  "music.js?v=82",
-  "pwa.js?v=82",
-  "manifest.webmanifest?v=82",
-  "assets/phaser.min.js?v=82",
+  "index.html?v=84",
+  "style.css?v=84",
+  "prologue.js?v=84",
+  "lesson.js?v=84",
+  "gear.js?v=84",
+  "level.js?v=84",
+  "teacher.js?v=84",
+  "slots.js?v=84",
+  "gates.js?v=84",
+  "quest-rooms.js?v=84",
+  "quest-foes.js?v=84",
+  "game.js?v=84",
+  "boss.js?v=84",
+  "quest.js?v=84",
+  "castle.js?v=84",
+  "zones.js?v=84",
+  "zone-puzzle.js?v=84",
+  "zone-guard.js?v=84",
+  "zones-rooms.js?v=84",
+  "zones-square.js?v=84",
+  "trunk.js?v=84",
+  "pier.js?v=84",
+  "puzzle-pipes.js?v=84",
+  "zone-hall-pipes.js?v=84",
+  "zone-hall.js?v=84",
+  "castle-map.js?v=84",
+  "jobs.js?v=84",
+  "proof.js?v=84",
+  "world.js?v=84",
+  "foes.js?v=84",
+  "music.js?v=84",
+  "pwa.js?v=84",
+  "manifest.webmanifest?v=84",
+  "assets/phaser.min.js?v=84",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -57,10 +58,10 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "qr.js?v=82",
-  "pass.js?v=82",
-  "assets/ui/icon-192.png?v=82",
-  "assets/ui/apple-touch-icon.png?v=82",
+  "qr.js?v=84",
+  "pass.js?v=84",
+  "assets/ui/icon-192.png?v=84",
+  "assets/ui/apple-touch-icon.png?v=84",
   "assets/hd12/candle.webp",
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",
@@ -105,8 +106,8 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  "scene.js?v=82",
-  "intro.js?v=82",
+  "scene.js?v=84",
+  "intro.js?v=84",
   "assets/hd82/sign-stone.webp",
   "assets/hd82/door-gate.webp",
   "assets/hd82/door-hall.webp",
@@ -116,8 +117,50 @@ const PRECACHE = [
   "assets/hd82/door-sort.webp",
 ];
 
+/* v84 回到遊戲的人落在主幹底層大廳或雲渡口：從舊版更新時先把這兩間抓齊（更新完馬上斷網也進得去）；
+   第一次安裝的人不抓，首次載入不變大。這些檔也列在下面的 OFFLINE_ASSETS。 */
+const HOME_ON_UPDATE = [
+  "assets/hd84/bg-hall-low.webp",
+  "assets/hd84/bg-ferry.webp",
+  "assets/hd84/arch-exit.webp",
+  "assets/hd84/ladder.webp",
+  "assets/hd84/shutter.webp",
+  "assets/hd84/crack-wall.webp",
+  "assets/hd84/crack-wall-broken.webp",
+  "assets/hd84/stairs-up.webp",
+  "assets/hd84/stairs-down.webp",
+  "assets/hd84/fog-wall.webp",
+  "assets/hd82/ledge-stone.webp",
+  "assets/hd82/door-hall-on.webp",
+  "assets/hd82/door-map-on.webp",
+  "assets/hd82/door-sort-on.webp",
+  "assets/hd82/door-reply-on.webp",
+  "assets/hd82/chest-shut.webp",
+  "assets/hd82/chest-open.webp",
+  "assets/hd82/fence-iron.webp",
+  "assets/hd82/reset-bell.webp",
+  "assets/hd82/deco-bell.webp",
+  "assets/hd82/deco-tube.webp",
+  "assets/hd82/deco-gear.webp",
+  "assets/hd82/deco-letter.webp",
+  "assets/hd82/deco-floor-line.webp",
+];
+
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  /* v84 主幹其他房間與城門井口 */
+  "assets/hd84/bg-hall-east.webp",
+  "assets/hd84/bg-hall-west.webp",
+  "assets/hd84/bg-hall-up.webp",
+  "assets/hd84/bg-trial.webp",
+  "assets/hd84/crack-wall.webp",
+  "assets/hd84/crack-wall-broken.webp",
+  "assets/hd84/ladder.webp",
+  "assets/hd84/shutter.webp",
+  "assets/hd84/stairs-down.webp",
+  "assets/hd84/stairs-up.webp",
+  "assets/hd84/well-open.webp",
+  "assets/hd84/well-shut.webp",
   "assets/sfx77/ui-click-2.wav",
   "assets/sfx77/ui-click-1.wav",
   "assets/sfx77/door-1.wav",
@@ -598,9 +641,16 @@ const OFFLINE_ASSETS = [
   "assets/hd83/chandelier.webp",
   "assets/hd83/bg-square.webp",
   "assets/hd83/bg-engine.webp",
+  "assets/hd83/engine-gear.webp",
+  "assets/hd83/water-pipe.webp",
+  "assets/hd83/water-surface.webp",
   "assets/hd83/chandelier-down.webp",
   "assets/hd83/chandelier-chain.webp",
   "assets/hd83/bridge-gear.webp",
+  /* v84 雲渡口與主幹底層大廳：新冒險一進來就看得到 */
+  "assets/hd84/bg-ferry.webp",
+  "assets/hd84/arch-exit.webp",
+  "assets/hd84/bg-hall-low.webp",
   "assets/hd84/fog-wall.webp",
   "assets/hd84/echo-gate-off2.webp",
   "assets/hd84/i-c-scout.webp",
@@ -663,7 +713,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 新版全部寫入成功後才接管，失敗時僅刪除此版本。
-    const results = await addAll(cache, PRECACHE);
+    const updating = (await caches.keys()).some(k => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-"));
+    const results = await addAll(cache, updating ? [...PRECACHE, ...HOME_ON_UPDATE] : PRECACHE);
     const failure = results.find(result => result.status === "rejected");
     if (failure) {
       await caches.delete(CORE_CACHE);
@@ -725,13 +776,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=82")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=84")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

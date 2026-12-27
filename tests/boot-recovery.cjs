@@ -86,7 +86,7 @@ test('遊玩中繪圖環境被收回：自動重建並留在原地；在背景�
     if (mode === '設定面板') { await page.waitForFunction(() => battleScene?.hero && phaserGame !== old); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true, mode); await page.evaluate(() => closeSettings()); }
     await page.waitForFunction(() => phaserGame && phaserGame !== old); await ready(page);
     const r = await look(page); fine(r);
-    assert.equal(await page.evaluate(() => battleScene.mode + bossArenaOn + document.getElementById('scr-game').classList.contains('boss-mode')), 'explorefalsefalse', mode);
+    assert.equal(await page.evaluate(() => battleScene.mode + bossArenaOn + document.getElementById('scr-game').classList.contains('boss-mode')), 'questfalsefalse', mode); /* v84 大地圖：回到的是主幹的房間，不是長廊 */
     if (mode !== 'Boss') assert.ok(Math.abs(r.x - 1500) < 30, mode + r.x);
   }));
 });

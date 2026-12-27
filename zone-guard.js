@@ -111,15 +111,16 @@ class GuardRoom extends QuestRoom{
     if(notes.length){save();renderClues()}
     super.result(first,[...list,...notes.map(n=>"線索　"+n)],got,drop);
   }
-  /* 大地圖上「回長廊」要真的走到主幹 */
-  toHall(old){if(typeof CASTLE!=="undefined"&&CASTLE.on&&ZONES.rooms["trunk-hall"])Zones.enter("trunk-hall","");else old()}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
+  toHall(old){if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
   lostChoices(){
     const name=typeof hallName==="function"?hallName():"長廊";
     return [["立刻再戰",()=>this.startFight()],["回守衛"+(this.data.guard.doorName||"房")+"入口",()=>Zones.enter(this.key,"back")],["先回"+name,()=>this.toHall(()=>leaveQuest())]];
   }
   resultChoices(done){
     const [label,key,at]=this.data.guard.after;
-    return [[label,()=>{journalLocation(this.id);Zones.enter(key,at)}],...done.map(([text,act],i)=>i?[text,act]:[text,()=>this.toHall(act)])];
+    const home=typeof hallName==="function"?"回到"+hallName():"回到長廊";
+    return [[label,()=>{journalLocation(this.id);Zones.enter(key,at)}],...done.map(([text,act])=>text===home?[text,()=>this.toHall(act)]:[text,act])];
   }
   update(time,dt){
     super.update(time,dt);
