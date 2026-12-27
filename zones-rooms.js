@@ -136,7 +136,7 @@ Object.assign(ZONE_PARTS,{
       mark:()=>locked()?"shut":room.puzzleOpen?"new":"seen",
       use:()=>room.trigger(t),
       act:()=>{
-        if(locked()){room.say0("鏡子被鐵鍊鎖住了，看看鐵鍊接到哪裡。");playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-4,to:4},duration:60,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});return}
+        if(locked()){room.say0("鏡子被鐵鍊鎖死了。鐵鍊通到哪裡？");playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-4,to:4},duration:60,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});return}
         if(zoneStuck(room,"鏡子已經卡在正確的方向了。"))return;
         t.index=(t.index+1)%d.states.length;t.show();room.tried(room.data.solve);playSfx("hit",{light:true});playCue("ui-click",1.3);
         s.fxSpark(d.x,t.base-76-up,1,0xcfe4ff);
@@ -537,7 +537,7 @@ Object.assign(ZONE_PARTS,{
     let on=room.done(room.data.solve)||!!d.unlock&&room.done(d.unlock);fit(on?"z-plate-on":"z-plate-off"); /* 解過的重進不再響一次 */room.plate(d.x,y-(d.wide?52:82),"感應板");
     return {pressed,update:()=>{
       const push=pressed();
-      if(push&&d.unlock&&!room.done(d.unlock)){room.solve(d.unlock);room.say0("感應板壓住了，鏡子上的鐵鍊鬆開了！")}
+      if(push&&d.unlock&&!room.done(d.unlock)){room.solve(d.unlock);room.say0("感應板壓下，鏡子的鐵鍊鬆了。")}
       const now=room.done(room.data.solve)||!!d.unlock&&room.done(d.unlock)||push;
       if(now!==on){on=now;fit(now?"z-plate-on":"z-plate-off");if(now){playCue("quiz-ok",1.3);s.fxRing(d.x,y-20,0x9fe8ff,1.4)}}
     }};
@@ -887,11 +887,11 @@ Object.assign(ZONES.rooms,{
   /* ---------- 機房一：光＋鐘 ---------- */
   engine1:{name:"內門機房・升光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine1",show:"m2",secs:[6,10],
     goal:"目標：讓月光照到高處的光石",doneGoal:"目標：走進下一間",
-    intro:"敲鐘，升降台會載著鏡子升上去，一下子又降下來。",doneText:"光石亮了，石門升起來了！",
-    keeperTalk:["做得好。下一間要用到水。"],
-    hints:[{at:40,text:"升降台不會等你。上面那面鏡子，能不能趁它在下面就先轉好？",glow:"m2"},
-      {at:80,text:"兩面鏡子都轉好：台上的照高處光石，地上的照向升上去的位置。",glow:"m1"},
-      {at:120,text:"兩面都對了，敲一下日鐘。",glow:"bell",demo:"bell"}],
+    intro:"日鐘一敲，升降台載著鏡子上去，沒多久又降回來。",doneText:"光石亮了，石門開了。",
+    keeperTalk:["不錯。下一間得跟水打交道。"],
+    hints:[{at:40,text:"升降台不會等人。敲鐘之前，先想光要走哪條路。",glow:"m2"},
+      {at:80,text:"兩面鏡子在下面都能轉：地上的對準台子停的高度，台上的對準光石。",glow:"m1"},
+      {at:120,text:"兩面鏡子轉好，再敲日鐘。",glow:"bell",demo:"bell"}],
     ring:zoneEngineRing,
     rule:room=>{if(zoneLate(room,"lift",room.thing("lift")))zoneFail(room)},
     things:[
@@ -912,11 +912,11 @@ Object.assign(ZONES.rooms,{
   engine2:{name:"內門機房・水光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[{x1:300,x2:475,top:285}],solve:"engine2",show:"crate",
     goal:w=>w.solved.includes("engine2-chain")?"目標：讓月光照到右邊的光石":"目標：讓鏡子上的鐵鍊鬆開",
     doneGoal:"目標：走進下一間",
-    intro:"高台上的鏡子被鐵鍊鎖住了。鐵鍊一路接到水池上的感應板。",doneText:"光石亮了，石門升起來了！",
-    keeperTalk:["滿水時浮起來的箱子能踩，也會擋住光。下一間還要加上鐘。"],
-    hints:[{at:40,text:"順著鐵鍊看過去。要讓什麼東西頂到感應板？",glow:"crate"},
-      {at:80,text:"先放掉水，把箱子推到感應板下面，再放水進來。",glow:"crate",demo:"crate"},
-      {at:120,text:"鏡子轉好以後，水要排掉，光才過得去。",glow:"valve",demo:"valve"}],
+    intro:"高台上的鏡子纏著鐵鍊，另一頭接到水池上方。",doneText:"光石亮了，石門開了。",
+    keeperTalk:["浮箱能墊腳，也能擋光。下一間再加一口鐘。"],
+    hints:[{at:40,text:"順著鐵鍊看過去。那一頭，什麼東西碰得到？",glow:"crate"},
+      {at:80,text:"放掉水，把箱子推到感應板下面，再放水。",glow:"crate",demo:"crate"},
+      {at:120,text:"浮箱會擋光。鏡子轉好以後，把水排掉。",glow:"valve",demo:"valve"}],
     ambush:{flag:"engine2-fight",mobs:[[560,"imp"],[680,"skeleton"],[800,"grimoire"]]},
     things:[
       {type:"door",id:"back",x:60,to:"engine1",at:"next",label:"回上一間"},
@@ -939,11 +939,11 @@ Object.assign(ZONES.rooms,{
   engine3:{name:"內門機房・總樞間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine3",show:"m1",secs:[12,16],
     goal:w=>w.solved.includes("engine3-lock")?"目標：讓月光照到內門的大光石":"目標：把升降台扣在上面",
     doneGoal:"目標：走進守衛廳",
-    intro:"內門的大光石蓋著石罩。要把升降台扣在上面，石罩才會打開。",doneText:"整座機房動起來了，內門打開了！",
-    keeperTalk:["三道機關都通了。前面就是守衛廳。"],
-    hints:[{at:40,text:"月鐘旁的小光石亮著，鐘才敲得響。把地上的鏡子轉向它。",glow:"m1"},
-      {at:80,text:"鐘響以後升降台會升上去。趁它在上面，讓浮箱頂到感應板。",glow:"crate",demo:"crate"},
-      {at:120,text:"順序是：箱子先推到感應板下面，照亮小光石，敲鐘，再放水進來。",glow:"valve",demo:"valve"}],
+    intro:"內門的大光石蓋著石罩，鐵鍊接在升降台上。",doneText:"整座機房轉起來，內門開了。",
+    keeperTalk:["三道機關全通了。守衛廳就在前面。"],
+    hints:[{at:40,text:"月鐘有時亮、有時暗。看看它旁邊那顆小光石。",glow:"m1"},
+      {at:80,text:"趁升降台還在上面，讓浮箱頂到感應板。",glow:"crate",demo:"crate"},
+      {at:120,text:"箱子先推到感應板下，照亮小光石敲鐘，最後放水。",glow:"valve",demo:"valve"}],
     ring:zoneEngineRing,
     rule:room=>{
       const L=room.thing("lift");
@@ -980,7 +980,7 @@ Object.assign(ZONES.rooms,{
 /* 扣住的那一刻用一連串畫面交代：浮箱擋住光、鐘熄、感應板壓下、鐵鍊拉緊、卡爪咬住、石罩打開 */
 function zoneEngineLock(room){
   room.solve("engine3-lock");
-  room.say0("浮箱擋住了光，月鐘暗了。感應板被壓了下去……");
-  room.later(950,()=>room.say0("鐵鍊拉緊，卡爪咬住升降台！"));
-  room.later(2100,()=>room.say0("石罩打開了。現在讓月光照到內門的大光石。"));
+  room.say0("浮箱擋住光，月鐘暗下，感應板被頂住——");
+  room.later(950,()=>room.say0("鐵鍊繃緊，卡爪扣住升降台！"));
+  room.later(2100,()=>room.say0("石罩掀開了。"));
 }
