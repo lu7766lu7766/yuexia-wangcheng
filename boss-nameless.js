@@ -36,19 +36,17 @@ const NAMELESS_MOVES={
   doors:{act:820,rest:780,high:77,dmg:21,text:"往亮起的門掛上名牌"}
 };
 const NAMELESS_HP=[18,13,14];
-const NAMELESS_SOUND=["stone-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","patch-in"];
+const NAMELESS_SOUND=["stone-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","name-tag-set"];
+const NAMELESS_PROPS=[
+  ["nameless-tag","assets/hd90/trunk/name-tag.webp"],
+  ["nameless-hook","assets/hd90/trunk/tag-hook.webp"],
+  ...[["lg","big"],["md","mid"],["sm","small"]].map(([size,file])=>["nameless-stone-"+size,"assets/hd90/stack/stone-"+file+".webp"])
+];
 const namelessArtKey=name=>"nameless-"+name;
 const namelessArtFile=name=>NAMELESS_DIR+"boss-nameless-"+name+".webp";
 
-/* 搬石頭模組尚未併入時，獨立測試房可走同一套 pick／drop／holding。 */
-function namelessCarry(){
-  let held=null;
-  return {pick(_room,item){if(held)return false;held=item;return true},
-    drop(_room,_slot){if(!held)return false;held=null;return true},holding(){return held}};
-}
-
 class NamelessBoss{
-  static textures(){return Object.keys(NAMELESS_POSES).map(n=>[namelessArtKey(n),namelessArtFile(n)])}
+  static textures(){return [...Object.keys(NAMELESS_POSES).map(n=>[namelessArtKey(n),namelessArtFile(n)]),...NAMELESS_PROPS]}
   static get letterLine(){return zoneWorld("ch1").solved.includes("nameless")?NAMELESS_LETTER:""}
   constructor(s,def){
     this.s=s;this.data=def;this.options=def.nameless;
@@ -77,7 +75,6 @@ class NamelessBoss{
     s.physics.add.existing(this.stonePlatform,true);
     this.stonePlatform.body.enable=false;
     s.physics.add.collider(s.hero,this.stonePlatform,null,()=>s.platformFromAbove(this.stackTop),s);
-    this.carry=typeof Carry!=="undefined"?Carry:namelessCarry();
     this.stones=[];this.stack=[];this.held=null;
     this.buildRoom();
     this.setPose(this.cleared?"name-found":"idle");
@@ -87,6 +84,7 @@ class NamelessBoss{
     this.quizRoom={id:this.key,name:this.roomName,talk:{statue:"無名骸骨"},props:[],
       scene:{bossFace:namelessArtFile("idle")}};
     this.enterSave();
+    Carry.load(s);
     AudioSfx.prepare(S.job,NAMELESS_SOUND);
     Music.allow();
     QuestUi.bar(null,1);
@@ -104,7 +102,6 @@ class NamelessBoss{
   get fighting(){return this.phase==="fight"}
   get vulnerable(){return this.fighting&&!QuestUi.open}
   get locked(){return QuestUi.open||["quiz","down","lost","finale"].includes(this.phase)}
-  get holding(){return !!this.held}
   get stackTop(){return GROUND_Y-this.stack.reduce((h,stone)=>h+stone.h,0)}
   enterSave(){
     const w=this.world;
@@ -121,7 +118,7 @@ class NamelessBoss{
     }
     s.add.image(this.center,245,"dress-glow").setScale(8,6).setTint(0xaf9a89).setAlpha(.34).setDepth(2.6);
     this.doors.forEach(x=>{
-      const key=this.options.doorTexture||"z-ch1-boss-door";
+      const key="c1-boss-door";
       if(s.textures.exists(key))s.add.image(x,GROUND_Y+3,key).setOrigin(.5,1).setDisplaySize(138,218).setDepth(4);
       else{
         const g=s.add.graphics().setDepth(4);
@@ -130,11 +127,13 @@ class NamelessBoss{
         g.lineStyle(2,0xc6a67a,.65).strokeRoundedRect(x-65,GROUND_Y-215,130,216,{tl:60,tr:60,bl:3,br:3});
       }
     });
+    this.hooks=this.doors.map(x=>s.textures.exists("nameless-hook")?
+      s.add.image(x,GROUND_Y-126,"nameless-hook").setDisplaySize(20,30).setDepth(9).setVisible(false):null);
     if(this.exit&&Math.abs(this.exit.x-this.doors[0])>78&&Math.abs(this.exit.x-this.doors[1])>78)
       s.add.image(this.exit.x,GROUND_Y+4,"door").setOrigin(.5,1).setDisplaySize(91,150).setDepth(3.5).setAlpha(.72);
   }
   makeTag(){
-    const s=this.s,key=this.options.tagTexture||"z-ch1-name-tag";
+    const s=this.s,key="nameless-tag";
     if(s.textures.exists(key))return s.add.image(0,0,key).setDisplaySize(36,24).setDepth(11).setVisible(false);
     const g=s.add.graphics().setDepth(11).setVisible(false);
     g.fillStyle(0x392c24,1).fillRoundedRect(-17,-8,34,20,4)
@@ -168,7 +167,7 @@ class NamelessBoss{
       const [,x,y]=NAMELESS_POSES[this.pose];
       return this.point(x,y);
     }
-    if(this.stage===3&&a.stage==="open")return this.point(567,610);
+    if(this.stage===3&&a.stage==="open")return this.point(563,685);
     return null;
   }
   syncTargets(){
@@ -202,16 +201,20 @@ class NamelessBoss{
     if(this.stage!==2||!this.stones.length)return null;
     if(this.held){
       const slot=this.stoneSlot();
-      return {id:"drop",slot};
+      return {id:"drop",slot,focus:slot?{...slot,w:this.held.w,top:slot.y}:null};
     }
-    const stone=this.stones.filter(o=>!o.falling&&!o.held&&(!o.stacked||o===this.stack.at(-1))&&Math.abs(o.y-y)<88&&Math.abs(o.x-x)<67)
+    const stone=this.stones.filter(o=>!o.falling&&!o.landing&&(!o.stacked||o===this.stack.at(-1))&&Math.abs(o.y-y)<88&&Math.abs(o.x-x)<67)
       .sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0];
-    return stone?{id:"pick",stone}:null;
+    return stone?{id:"pick",stone,focus:{x:stone.x,y:stone.y,w:stone.w,top:stone.y-stone.h}}:null;
   }
-  markKind(p){return p.id==="hook"&&p.i!==this.act?.to?"shut":p.id==="exit"?"seen":"new"}
+  get available(){return this.cleared||(this.options.available?.()??true)}
+  markKind(p){return (p.id==="hook"&&p.i!==this.act?.to||p.id==="challenge"&&!this.available)?"shut":p.id==="exit"?"seen":"new"}
   use(p){
     if(p.id==="exit"){this.leave();return}
-    if(p.id==="challenge"){this.restart();return}
+    if(p.id==="challenge"){
+      if(!this.available){setMsg("老師還沒開放這場考驗。",true);return}
+      this.restart();return;
+    }
     if(p.id==="hook"){this.hang(p.i);return}
     if(p.id==="pick"){this.pickStone(p.stone);return}
     if(p.id==="drop")this.releaseStone(true,p.slot);
@@ -231,6 +234,7 @@ class NamelessBoss{
     const s=this.s;
     this.resetStones();this.stage=1;this.moveCount=0;this.doorSide=0;this.failed=[];
     this.giantReady=!!this.options.hasGiant?.();
+    Gates.entered?.add(S.cls+"/ch1-boss");
     s.hp=s.maxhp;s.mana=100;s.invulnUntil=0;s.hurtUntil=0;s.drawHud();
     s.hero.body.reset(this.center-250,GROUND_Y);
     s.syncHeroBody();
@@ -421,7 +425,7 @@ class NamelessBoss{
     a.stage="open";a.age=0;
     this.boss.x=this.doors[i]-a.dir*107;
     this.setPose("stunned",a.dir);this.syncTargets();
-    this.fx.clear();zoneSfx("patch-in");
+    this.fx.clear();zoneSfx("name-tag-set");
     this.announce("「拾骨……是我的名字。」",123);
   }
   /* 只在實際命中指定部位時扣階段血。同一招一次結算，大絕用固定傷害。 */
@@ -452,8 +456,16 @@ class NamelessBoss{
       {id:"small",size:"sm",x:this.center+167,w:67,h:46}
     ];
     for(const [i,item] of this.stones.entries()){
-      item.y=GROUND_Y;item.home=item.x;
+      item.y=GROUND_Y;
       item.falling=this.clock+500+i*105;
+      const key="nameless-stone-"+item.size;
+      item.sprite=this.s.add.image(item.x,118,this.s.textures.exists(key)?key:zoneStandIn(this.s,item.w,item.h))
+        .setOrigin(.5,1).setDisplaySize(item.w,item.h).setDepth(8.4);
+      item.onReturn=()=>{
+        if(this.held!==item)return;
+        this.held=null;
+        if(item.wasStacked){item.stacked=true;this.stack.push(item);this.syncStack()}
+      };
     }
     this.announce("石塊散開了。可以疊高一點，搆到牠的頭。",99);
   }
@@ -463,33 +475,33 @@ class NamelessBoss{
     return {id:"nameless-"+item.id,x:this.stackX,y:top,base:top};
   }
   pickStone(item){
-    if(this.held||this.s.form!=="人"||this.s.cast||this.s.time.now<this.s.atkPoseUntil||this.carry.pick(this,item)===false)return;
+    if(this.held||this.s.time.now<this.s.atkPoseUntil||!Carry.pick(this,item))return;
+    item.wasStacked=item.stacked;
     if(item.stacked){this.stack.pop();item.stacked=false;this.syncStack()}
-    item.held=true;this.held=item;
+    this.held=item;
     this.s.clearAttacks();this.s.queuedDash=0;
-    zoneSfx("stone-pick");
   }
   releaseStone(play,slot=null){
     const item=this.held;
     if(!item)return;
-    const dropping=this.carry.drop(this,slot);
-    if(dropping===false&&play)return;
-    item.held=false;this.held=null;
+    if(!play){Carry.cancel();return}
+    const s=this.s,aim=slot||{x:Phaser.Math.Clamp(s.hero.x+s.face*56,146,this.width-146),y:GROUND_Y};
+    if(!Carry.drop(this,aim,()=>this.syncStack()))return;
+    this.held=null;item.wasStacked=false;
+    item.x=aim.x;item.y=aim.y;
     if(slot){
-      item.x=slot.x;item.y=slot.y;item.stacked=true;this.stack.push(item);
-    }else{
-      const s=this.s,x=s.hero.x+s.face*56;
-      item.x=play?Phaser.Math.Clamp(x,146,this.width-146):item.home;
-      item.y=GROUND_Y;
+      item.stacked=true;this.stack.push(item);
     }
-    if(play)zoneSfx("stone-put-"+item.size);
-    this.syncStack();
   }
   syncStack(){
     const p=this.stonePlatform;
     p.y=this.stackTop+10;p.body.updateFromGameObject();p.body.enable=this.stack.length>0;
   }
-  resetStones(){this.releaseStone(false);this.stones=[];this.stack=[];this.syncStack();this.stonesArt.clear()}
+  resetStones(){
+    this.releaseStone(false);
+    for(const item of this.stones){item.landing?.remove();item.sprite.destroy()}
+    this.stones=[];this.stack=[];this.syncStack();this.stonesArt.clear();
+  }
   drawStone(g,x,y,w,h){
     const pts=[{x:x-w*.5,y},{x:x-w*.42,y:y-h*.69},{x:x-w*.23,y:y-h},
       {x:x+w*.32,y:y-h*.91},{x:x+w*.48,y:y-h*.5},{x:x+w*.44,y}];
@@ -500,22 +512,24 @@ class NamelessBoss{
   drawProps(time){
     const g=this.stonesArt.clear(),h=this.s.hero;
     for(const o of this.stones){
-      let x=o.x,y=o.y;
-      if(o.falling){
-        if(time>=o.falling){o.falling=0;zoneSfx("stone-put-"+o.size);this.s.fxDust(x,y+4,.75,.48)}
-        else y=Phaser.Math.Linear(118,o.y,Math.pow(1-Phaser.Math.Clamp((o.falling-time)/500,0,1),2));
-      }
-      if(o.held){x=h.x+this.s.face*24;y=h.body.bottom-47}
-      this.drawStone(g,x,y,o.w,o.h);
+      if(!o.falling)continue;
+      const progress=1-Phaser.Math.Clamp((o.falling-time)/500,0,1);
+      o.sprite.y=Phaser.Math.Linear(118,o.y,progress*progress);
+      if(progress===1){o.falling=0;zoneSfx("stone-put-"+o.size);this.s.fxDust(o.x,o.y+4,.75,.48)}
     }
     const slot=this.held&&this.stoneSlot();
     if(slot)g.lineStyle(3,0xffe7ae,.9).lineBetween(slot.x-38,slot.y-5,slot.x+38,slot.y-5);
     const a=this.act,tag=this.tag,orn=this.ornament.clear();
     const hooks=this.phase==="fight"&&this.stage===3;
+    for(const hook of this.hooks)hook?.setVisible(hooks);
     if(hooks)for(const [i,x] of this.doors.entries()){
       const active=a?.to===i&&a.stage==="wind",y=GROUND_Y-126;
-      orn.lineStyle(3,active?0xffffc6:0xba9d76,active?1:.72).strokeCircle(x,y,9);
-      orn.lineBetween(x,y+8,x,y+20).lineBetween(x,y+20,x+7,y+20);
+      const hook=this.hooks[i];
+      if(hook)hook.setAlpha(active?1:.72);
+      else{
+        orn.lineStyle(3,active?0xffffc6:0xba9d76,active?1:.72).strokeCircle(x,y,9);
+        orn.lineBetween(x,y+8,x,y+20).lineBetween(x,y+20,x+7,y+20);
+      }
     }
     const named=this.phase==="finale"||this.phase==="won"||this.phase==="explore"&&this.cleared;
     tag.setVisible(hooks||named);
@@ -553,21 +567,21 @@ class NamelessBoss{
     const w=this.world;
     if(!w.solved.includes(this.winFlag)){
       w.solved.push(this.winFlag);
-      S.clues.push("無名骸骨・"+NAMELESS_LESSON,"信紙・"+NAMELESS_LETTER);
-      this.options.onWin?.(this);
+      S.clues.push("無名骸骨・"+NAMELESS_LESSON);
+      this.options.onWin?.({room:this,letterLine:NAMELESS_LETTER});
       save(true);renderClues();
     }
     s.time.delayedCall(700,()=>{
       this.boss.x=Phaser.Math.Clamp(this.boss.x,310,this.width-310);
       this.setPose("name-found");
-      zoneSfx("patch-in",.81);
+      zoneSfx("name-tag-set",.81);
       QuestUi.say("statue","原來我一直少了開頭。",()=>this.result(),this.quizRoom);
     });
   }
   result(){
     this.phase="won";
     $("scr-game").classList.remove("quest-fight");
-    QuestUi.card("拾骨找回了名字",`<p>${htmlText(NAMELESS_LETTER)}</p><p>${htmlText(NAMELESS_LESSON)}</p>`,
+    QuestUi.card("拾骨找回了名字",`<p>${htmlText(NAMELESS_LESSON)}</p>`,
       [[this.exit?"回前廳":"離開",()=>this.leave()]],"is-result");
   }
 }

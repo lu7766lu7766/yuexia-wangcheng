@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
 
-async function open(t, job, { mobile = false, giant = false } = {}) {
+async function open(t, job, { mobile = false, giant = false, throughDoor = false, hook = false } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] });
   t.after(() => browser.close());
   const context = await browser.newContext({
@@ -31,21 +31,22 @@ async function open(t, job, { mobile = false, giant = false } = {}) {
     await showSelect(); S.tutorialDone = true; pickJob(job); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.sys.isActive() && !enteringExplore);
-  await page.evaluate(giant => {
-    const room = {
-      name: '無名骸骨', width: 1170, bg: 'z-bg-square', safe: true, arena: true, platforms: [],
-      things: [{ type: 'door', id: 'back', x: 136, to: 'trunk-hall' }], entry: 'back',
-      nameless: { hasGiant: () => giant, onWin: () => { window.chapterWin = (window.chapterWin || 0) + 1; } }
+  await page.evaluate(({ giant, throughDoor, hook }) => {
+    Gates.entered.add(S.cls + '/ch1-boss');
+    if (giant) {
+      if (!Castle.zone('ch1-giant')) Castle.registerZone('ch1-giant', { chapter: 'ch1', solved: ['giant-guard'] });
+      zoneWorld('ch1-giant').solved.push('giant-guard');
+    }
+    if (hook) window.ch1NamelessWon = ({ room, letterLine }) => {
+      window.chapterWin = { room: room.key, letterLine, cleared: room.cleared, calls: (window.chapterWin?.calls || 0) + 1 };
     };
-    if (!Castle.zone('ch1')) Castle.registerZone('ch1', {
-      chapter: 'ch1', name: '石骨迴廊', start: 'ch1-boss', solved: ['nameless'],
-      textures: { 'z-bg-square': 'assets/hd83/bg-square.webp' },
-      rooms: { 'ch1-boss': { ...room, grid: { x: 0, y: 7 }, kind: 'boss' } }
-    });
-    ZONES.rooms['ch1-boss'] = room;
-    if (!Castle.zone('ch1').textures[room.bg]) Castle.zone('ch1').textures[room.bg] = 'assets/hd83/bg-square.webp';
-    Zones.enter('ch1-boss', 'back');
-  }, giant);
+    Zones.enter(throughDoor ? 'ch1-ante' : 'ch1-boss', throughDoor ? 'to-boss' : 'from-ante');
+  }, { giant, throughDoor, hook });
+  if (throughDoor) {
+    await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-ante' && battleScene.hero.body.blocked.down);
+    await page.evaluate(() => { const s = battleScene; s.hero.body.reset(940, GROUND_Y); s.syncHeroBody(); });
+    await page.keyboard.press('ArrowUp');
+  }
   await page.waitForFunction(() => battleScene?.quest instanceof NamelessBoss && battleScene.hero.body.blocked.down);
   return page;
 }
@@ -71,6 +72,7 @@ async function manualClock(page) {
     const step = (frames, delta = 1000 / 60) => {
       for (let i = 0; i < frames; i++) {
         time = Math.max(time, s.time.now) + delta;
+        s.tweens.getDelta = () => delta;
         phaserGame.headlessStep(time, delta);
       }
     };
@@ -126,11 +128,34 @@ for (const job of JOBS) {
       assert.ok(dodge.jumped || dodge.safeX < 300, move + ' 躲避時未成功輸入');
     }
     assert.equal(await page.evaluate(() => battleScene.form), '人');
+    const attacks = await page.evaluate(() => {
+      const { s, q, step, put } = fightTest;
+      const strike = (target, phase) => {
+        const before = q.hp, aim = target.body.center.x;
+        put(aim - (S.job === 'appraiser' ? 105 : 56));
+        s.invulnUntil = 1e12; s.face = 1; s.comboStage = -1;
+        s.atkPoseUntil = 0; s.lastAtk = -1e12; s.comboRestUntil = 0;
+        s.clearAttacks(); step(3);
+        BattleInput.attackTap = 1; step(32); s.clearHitstop();
+        return [phase, before - q.hp];
+      };
+      q.phase = 'fight'; q.stage = 1; q.hp = 18;
+      q.boss.setPosition(585, GROUND_Y + 2); put(482);
+      s.invulnUntil = 1e12; q.startMove('slam');
+      q.act.age = q.act.wind - 10; step(2);
+      const first = strike(s.boss, 1);
+      q.stage = 2; q.startStage(); step(62);
+      const second = strike(q.weakTarget, 2);
+      q.stage = 3; q.startStage(); q.hang(q.act.to);
+      const third = strike(s.boss, 3);
+      return [first, second, third];
+    });
+    assert.deepEqual(attacks, [[1, 3], [2, 1], [3, 3]], '三個階段都可用一般站姿普攻打到');
   });
 }
 
 test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒有石巨人也能完成', { timeout: 90000 }, async t => {
-  const page = await open(t, 'builder');
+  const page = await open(t, 'builder', { throughDoor: true, hook: true });
   await challenge(page); await answer(page, false);
   await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock);
   const failed = await page.evaluate(() => battleScene.quest.failed[0]);
@@ -174,6 +199,7 @@ test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒�
       if (s.cast || s.dash || s.form !== '人' || s.attacks.length) return { error: '抱著石頭還能出招' };
       s.tryEnterDoor();
       if (q.held) return { error: '放不下石頭', id: item.id };
+      step(13);
     }
     const first = q.hp; hit(s.boss, { ultimate: true }); const head = first - q.hp;
     while (q.fighting) hit(q.weakTarget);
@@ -207,7 +233,9 @@ test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒�
   assert.equal(stageThree.still, 'open');
   assert.equal(stageThree.returned, 'rest');
   assert.ok(stageThree.walked > 100 && stageThree.walked < 225);
-  assert.equal(stageThree.dmg, 14); assert.equal(stageThree.won, 1); assert.equal(stageThree.saved, true);
+  assert.equal(stageThree.dmg, 14); assert.deepEqual(stageThree.won, {
+    room: 'ch1-boss', letterLine: '我不知道該從哪裡寫起，', cleared: true, calls: 1
+  }); assert.equal(stageThree.saved, true);
   assert.equal(stageThree.fall, 'fall'); assert.equal(stageThree.pose, 'name-found');
   assert.equal(stageThree.line, '原來我一直少了開頭。');
   assert.equal(stageThree.letter, '我不知道該從哪裡寫起，');
