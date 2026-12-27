@@ -4,8 +4,10 @@
 (function registerPier(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd84/";
-  const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-arch-exit":ART+"arch-exit.webp","p-sign-stone":"assets/hd82/sign-stone.webp"};
-  /* 船夫：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，只有朝燈籠那一側染上暖光，其餘沉進夜色 */
+  const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-arch-exit":ART+"arch-exit.webp","p-sign-stone":"assets/hd82/sign-stone.webp","p-boatman":"assets/hd85/npc-boatman.webp"};
+  /* 船夫立繪 190×500，遊戲裡高 250，臉朝左；燈籠在圖上 (172,270) */
+  const MAN={scale:.5,lamp:[(172-95)*.5,-(500-270)*.5],face:[30,6,128]};
+  /* 立繪沒載到時的備援：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，只有朝燈籠那一側染上暖光，其餘沉進夜色（臉朝右） */
   function ferrymanTexture(s){
     const key="z-cv-ferryman";
     if(!s.textures.exists(key))s.textures.addCanvas(key,fbCanvas(1,220,360,c=>{
@@ -45,10 +47,11 @@
     }));
     return key;
   }
-  /* 對話框的頭像直接從同一張剪影裁下來 */
+  /* 對話框的頭像直接從場上那一張裁下來 */
   function ferrymanFace(s){
     const c=document.createElement("canvas");c.width=c.height=200;
-    c.getContext("2d").drawImage(s.textures.get(ferrymanTexture(s)).getSourceImage(),5,16,200,200,0,0,200,200);
+    const art=s.textures.exists("p-boatman"),[x,y,w]=art?MAN.face:[5,16,200];
+    c.getContext("2d").drawImage(s.textures.get(art?"p-boatman":ferrymanTexture(s)).getSourceImage(),x,y,w,w,0,0,200,200);
     return c.toDataURL();
   }
   const HELLO=["到了。雲城就在吊橋那一頭。","你口袋裡那封信，還是一片白吧？城門有人在等回音，先去那裡。","想去別的地方，上我的船，我載你到主幹大廳。"];
@@ -56,15 +59,17 @@
     /* 渡船：渡口這頭是船夫本人；主幹那頭是一座拱門，通回渡口 */
     ferry(room,d){
       const s=room.s,B=d.base,arch=d.art==="arch",gate=()=>Castle.gateStatus("pro-01").open;
-      let im;
+      let im,lamp=null,art=false;
       if(arch){
         softShadow(s,d.x,B+5,130,16,.55);
         im=zoneImg(s,"t-arch-exit",d.x,B+8,226,3.4,104);
         room.plate(d.x,B-240,"回雲渡口");
       }else{
         softShadow(s,d.x,B+4,170,24,.85); /* 腳下的影子：不然像貼在畫面上 */
-        im=s.add.image(d.x,B+6,ferrymanTexture(s)).setOrigin(.5,1).setScale(.56).setDepth(8.4);
-        room.plate(d.x+2,B-216,"船夫");
+        art=s.textures.exists("p-boatman");
+        im=s.add.image(d.x,B+6,art?"p-boatman":ferrymanTexture(s)).setOrigin(.5,1).setScale(art?MAN.scale:.56).setDepth(8.4);
+        if(art)lamp=s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.9).setAlpha(.55).setDepth(8.45);
+        room.plate(d.x+2,art?B-264:B-216,"船夫");
       }
       let talked=false;
       const ride=()=>room.go(d.to,d.at);
@@ -78,7 +83,11 @@
           if(first)room.say("船夫",ferrymanFace(s),gate()?HELLO:["到了。城門那邊暫時過不去。","上我的船，我載你到主幹大廳。"],offer);
           else offer();
         },
-        update:()=>{if(!arch)im.setFlipX(s.hero.x<d.x)}};
+        update:()=>{
+          if(arch)return;
+          const flip=art?s.hero.x>d.x:s.hero.x<d.x; /* 臉朝著主角；燈籠的光暈跟著換邊 */
+          im.setFlipX(flip);lamp?.setX(d.x+(flip?-1:1)*MAN.lamp[0]);
+        }};
     }
   });
 

@@ -854,7 +854,7 @@ function showTip(el,txt,fade){
  if(!el)return;
  clearTimeout(exploreHintTimer);el.classList.remove("hint-faded");el.textContent=txt;
  /* 盤面房的提示照字數停 4.5 秒起跳就收起來，讓出盤面上方 */
- const ms=document.body.classList.contains("in-puzzle")?Math.min(EXPLORE_HINT_MS*1.5,Math.max(4500,(txt||"").length*140)):EXPLORE_HINT_MS;
+ const ms=document.body?.classList?.contains("in-puzzle")?Math.min(EXPLORE_HINT_MS*1.5,Math.max(4500,(txt||"").length*140)):EXPLORE_HINT_MS;
  if(fade&&txt)exploreHintTimer=setTimeout(()=>el.classList.add("hint-faded"),ms);
 }
 function setMsg(txt,fade=false){showTip($("tutorialMsg"),txt,fade);
@@ -1038,8 +1038,9 @@ function loadWhenIdle(scene){
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
   prefetchedRooms.add(r.id);
-  /* 城門解謎版：下一關是城門時，先抓吊橋那一區的圖（舊城門房間那些圖用不到了） */
-  const art=typeof Zones!=="undefined"&&Zones.active(r.id)?Zones.textures(ZONES.start).map(e=>e[1]):Object.values(questTexMap(r.id));
+  /* 下一關是分區房間（城門、信使大廳）時，先抓走進去那一間的圖（舊單一房間那些圖用不到了） */
+  const zone=castleOn()&&Castle.zone(r.id),door=zone&&zone.rooms[zone.start]?.built?zone.start:typeof Zones!=="undefined"&&Zones.active(r.id)?ZONES.start:null;
+  const art=door?Zones.textures(door).map(e=>e[1]):Object.values(questTexMap(r.id));
   quietFetch([...new Set([...art,...(f?[FOE_DIR+f.file]:[])])]).catch(()=>prefetchedRooms.delete(r.id));
  };
  later()
@@ -3969,7 +3970,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         setBooting(false);bootDone();
         if((this.mode==="explore"||castleOn()&&typeof ZoneRoom!=="undefined"&&this.quest instanceof ZoneRoom)&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
-          if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
+          /* 重新整理就續玩時分區程式還沒載到，slots.js 擋不掉分區的關：這裡再擋一次，不然之後走到任何分區房間又被拉回那一關 */
+          if(castleOn()&&Castle.zoneByStage(id)){}else if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
         }
       } /* 第一次有效畫出才算進場成功 */
     });
