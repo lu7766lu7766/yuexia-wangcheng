@@ -163,15 +163,22 @@ async function edge(page, key, dir) {
 }
 /* 第 6 房：伏擊打退（怪物直接清掉，戰鬥本身不在這裡測）→ 走上樓梯 */
 async function climb(page) {
+  /* FOES.off 會讓小怪隱形又沒有身體，房間當場就算清光：這一房要開著才驗得到真的出怪 */
+  await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
   await moveTo(page, 560, 470).catch(() => {});
   await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 8000 }).catch(async () => { await press(page, 'chip'); });
   await page.waitForFunction(() => battleScene.mobs.countActive(true) > 0, null, { timeout: 8000 });
+  await page.waitForTimeout(900);
+  assert.deepEqual(await page.evaluate(() => [battleScene.mobs.getChildren().filter(m => !m.getData('dead') && m.visible && m.body?.enable).length,
+    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [2, true, false], '兩隻怪真的站在場上，打退前樓梯不通');
+  await shot(page, 'frames-6-mid');
   for (let i = 0; i < 40 && !await done(page, 'frames-ambush'); i++) {
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) if (m.active && !m.getData('dead') && m.body?.enable) battleScene.damageMob(m, 99999, 1, false, 0); });
     await page.waitForTimeout(400);
   }
   assert.ok(await done(page, 'frames-ambush'), '伏擊打退');
-  await idle(page); await moveTo(page, await page.evaluate(() => Castle.openings('frames-6').find(o => o.id === 'to-f7').x), 470);
+  await idle(page); await shot(page, 'frames-6-solved');
+  await page.evaluate(() => { FOES.off = true; }); await moveTo(page, await page.evaluate(() => Castle.openings('frames-6').find(o => o.id === 'to-f7').x), 470);
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-7', null, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowUp'));
   await inRoom(page, 'frames-7');
