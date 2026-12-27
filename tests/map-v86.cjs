@@ -469,9 +469,10 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
   test(`v86 手機 ${w}×${h}：全 6 解謎房所有控制把手、發車桿、回車鈴與名冊鈕不被擋住`, { timeout: 240000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });
     await enterMap(page);
-    for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) {
+    for (const key of ['map-1', 'map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) {
       await go(page, key);
       await page.waitForTimeout(2200);
+      if (key === 'map-1' || key === 'map-7') await shot(page, `${key}-${w}-in`);
       await page.evaluate(() => {
         window.blocked = () => {
           const c = phaserGame.canvas.getBoundingClientRect(), k = c.width / 1170, m = c.height / 540;
