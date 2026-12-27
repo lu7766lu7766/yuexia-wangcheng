@@ -210,12 +210,15 @@ const Zones={
       const curtain=s.add.rectangle(585,270,1400,600,0x050614,1).setScrollFactor(0).setDepth(60);
       const dropCurtain=()=>{try{if(curtain.active)curtain.destroy()}catch{}};
       s.events.once("shutdown",dropCurtain);
-      Castle.ensureRoomTextures(s,toKey).then(()=>{
+      const arrive=()=>{
+        if(battleScene===s&&s.quest===fromRoom&&!fromRoom._disposed&&s.sys?.isPaused?.()){s.events.once("resume",arrive);return} /* 載圖時按了暫停：等恢復才換房，不然會卡在鎖住的舊房間 */
         s.events?.off?.("shutdown",dropCurtain);
         dropCurtain();
         if(battleScene!==s||!s.sys?.isActive?.()||s.quest!==fromRoom||fromRoom._disposed)return;
         finish();
-      });
+      };
+      s.events.once("shutdown",()=>s.events.off("resume",arrive));
+      Castle.ensureRoomTextures(s,toKey).then(arrive);
       return true;
     }
     return finish();
@@ -616,10 +619,11 @@ class ZoneRoom{
       const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr),
         s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,...(s.sayParts||[]), /* 主線字幕講到一半換房，繼續講完 */
         s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im].filter(Boolean));
+      const calm=o=>{s.tweens?.killTweensOf?.(o);o.list?.forEach?.(calm)}; /* 容器裡的小物件也有自己的動畫，要一起停 */
       for(const kid of s.children.list.slice()){
         if(this._beforeKids.has(kid)||this._beforeGrounds.has(kid)||kid===keep||persist.has(kid))continue;
         if(s.grounds?.includes(kid)||s.arenaPlatforms?.includes(kid))continue;
-        s.tweens?.killTweensOf?.(kid);
+        calm(kid);
         kid.destroy?.();
       }
       s.candles=(s.candles||[]).filter(c=>c.active);
