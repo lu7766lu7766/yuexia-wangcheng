@@ -53,7 +53,7 @@ function sortVentPart(room,d){
   const s=room.s,x=d.x;
   sortPic(s,"vent",x,d.top+30,3.4);
   room.plate(x,d.top-44,"通風口");
-  return {r:60,glowAt:[x,d.top],mark:()=>"seen",use:()=>room.say0("通風口在高處，裡面有風。跳不到，除非能飛上去。")};
+  return {r:60,glowAt:[x,d.top],mark:()=>"seen",use:()=>room.say0("通風口在高處，裡面有風。太高了，跳不到。")};
 }
 
 /* 第 8 房的廢信堆：信分完後推下去，堆成通回主幹的滑道 */
@@ -131,7 +131,7 @@ function sortRooms(){
       {type:"sort-mouths",id:"mouths",x:410},
       {type:"sort-npc",id:"chief",x:600},
       {type:"door",id:"to-guard",x:900,to:"sort-9",at:"to-sort1",label:"守衛房",ready:room=>room.opened("sort-8"),readyMsg:"守衛門鎖著。信全部分對了，它才會開。"}
-    ],{goal:"目標：往右走，開始分信",intro:"回信堆成山了。找分揀長問問，再往右走。"}),
+    ],{goal:"目標：往右走，開始分信",intro:"回信堆成山了，分揀長忙不過來。"}),
     "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
       {type:"sort-heap",id:"heap-a",x:380,k:.9},
       {type:"sort-vent",id:"to-secret",x:720,top:200},
@@ -146,32 +146,32 @@ function sortRooms(){
     ],{mobs:[[900,"imp"]],goal:"目標：看看通風口後面藏了什麼",intro:"分揀長找不到的舊信，都堆在這裡。"}),
     "sort-2":sortBeltRoom(2,{x:420,y:236},[],{
       goal:"目標：兩封信都換成綠印，送進收件口",
-      intro:"出信口一次送一封。拉放行桿之前，先看擋板指哪裡。",
+      intro:"出信口一次只出一封。兩封信蓋的印章顏色不一樣。",
       doneText:"兩封都收到了！右邊的石門開了。",
-      hints:sortHints("藍印是對方搬家了：先送去改址台換新地址，換成綠印再送收件口。","擋板指哪邊，信就往哪邊走。亮燈那一台的放行桿才拉得動。",40)}),
+      hints:sortHints("看看信上蓋的是什麼印：藍色是對方搬家了。哪一台收藍印？","擋板指哪邊，信就往哪邊走。亮燈那一台的放行桿才拉得動。",40)}),
     "sort-3":sortBeltRoom(3,null,[],{
       goal:"目標：讓信走到右邊的收件口",
-      intro:"帶子斷了一截，拉放行桿只會掉下空托盤。先把路修好。",
+      intro:"帶子斷了一截，信過不來。",
       doneText:"信送到了！右邊的石門開了。",
-      hints:sortHints("信還沒出來，掉下去的只是空托盤。先把斷掉的那一段補上。","帶子上的箭頭指哪邊，東西就往哪邊走。指反了就切轉向。",30)}),
+      hints:sortHints("看清楚掉下去的是什麼：是空托盤，信還沒出來。帶子哪一段是空的？","帶子上的箭頭指哪邊，東西就往哪邊走。",30)}),
     "sort-4":sortBeltRoom(4,{x:690,y:268},[],{
       goal:"目標：三封信都換成綠印，送進收件口",
-      intro:"黃印的信缺了一角。拉附件桿換一片，缺口對得上才收。",
+      intro:"退件堆裡有一封黃印的信，缺了一角。",
       doneText:"三封都收到了！右邊的石門開了。",
-      hints:sortHints("黃印要到寫信桌補缺角，藍印要到改址台換地址。送錯台，信會原路退回。","補好角、換成綠印以後，看看回程擋板會把信帶去哪裡。",45)}),
+      hints:sortHints("看看每封信蓋什麼顏色的印，哪一台收那個顏色。黃印那封還缺了一角。","補好角、換成綠印以後，看看回程擋板會把信帶去哪裡。",45)}),
     "sort-5":sortBeltRoom(5,{x:690,y:262},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
-      intro:"紅印是對方的機器壞了。再寄幾次都沒用，得上樓把零件送過去。",
+      intro:"紅印是對方的機器壞了，寄幾次都一樣。",
       doneText:"四封都收到了！右邊的石門開了。",
-      hints:sortHints("紅印的信停在待修架。零件堆在右邊，從那裡跳上去就是隔牆口。","零件送過去、燈轉綠，再回來放行。其他顏色的信照印章走。",50)}),
+      hints:sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","零件堆在右邊，上面就是隔牆口。",50)}),
     "sort-8":sortBeltRoom(8,{x:808,y:262},[{type:"sort-pile",id:"pile",x:1450}],{
-      goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：先修好左邊的出信機",
-      intro:"出信機壞了，一封信都出不來。修好它再開始分。",
+      goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：讓左邊的出信機出信",
+      intro:"出信機壞了，一封信都出不來。",
       doneText:"四封都收到了！右邊往守衛房的石門開了。",
-      hints:sortHints("四種印各一封。藍印改完地址會變黃印，還得再跑一趟寫信桌。","紅印的那一封要上樓修機器；黃印挑缺口對得上的附件。",60)}),
+      hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要上樓修機器；黃印挑缺口對得上的附件。",60)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
-      intro:"改址台和回起點共用一段帶子。看帶子上的大箭頭，方向不對，信就停住。",
+      intro:"改址台和回起點共用同一段帶子。",
       doneText:"四封都收到了！右邊的石門開了。",
       hints:sortHints("一次只走一封。先看信上的印：藍色改地址、黃色補缺角、紅色修機器。","信停住不動的時候，看看共用帶的箭頭指哪邊。",60)}),
     "sort-9":{name:"守衛房",width:1170,arena:true,bg:"s-bg-main",ledge:"iron",gaps:[],

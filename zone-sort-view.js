@@ -372,26 +372,26 @@ function sortBeltView(room,state,cfg){
     return run.durationMs+(still?250:0);
   }
   const SAY={
-    "wrong-seal":"這一台不收這種印，信原路退回去了。看看信上蓋的是什麼。",
-    direction:"帶子正往反方向走，信停在原地等。切一下共用帶的方向。",
-    "piece-needed":"信缺了一角。到附件桿挑一片，缺口對得上的那一片。",
-    "repair-needed":"對方的機器壞了，信停在待修架。上樓從隔牆口送零件過去。",
+    "wrong-seal":"這一台不收這種印，信原路退回去了。",
+    direction:"帶子正往反方向走，信停在原地等。",
+    "piece-needed":"信缺了一角，這樣寫信桌不收。",
+    "repair-needed":"對方的機器壞了，信停在待修架等著。",
     "drop-tray":"掉下來的是空托盤：帶子斷了，信還沒出來。",
     "drive-direction":"這段帶子轉反了，送不過去。",
-    "no-belt":"帶子沒接到下一台。看看擋板指哪裡。",
-    loop:"信在帶子上繞圈，出不來。看看擋板指哪裡。"};
+    "no-belt":"帶子沒接到下一台，信過不去。",
+    loop:"信在帶子上繞圈，出不來。"};
   function done(run,st){
     zoneSfxStop("belt-run");running=false;flying?.destroy();flying=null;
     s.cameras.main.startFollow(s.hero,false,.08,.08);
     draw(st);
     const status=run.stop.status;
     if(PuzzleBelts.solved(st))return;
-    if(status==="waiting")room.say0(st.letter.seal==="green"?"換成綠印了！切好擋板，再拉亮燈那台的放行桿。":"換好新印了！信停在台上等你放行。");
+    if(status==="waiting")room.say0(st.letter.seal==="green"?"換成綠印了！信停在台上。":"換好新印了！信停在台上。");
     else if(status==="collected")room.say0("收件口收到了！下一封在出信口等著。");
     else room.say0(SAY[status]||"信停下來了。");
   }
 
-  const WHY={release:st=>PuzzleBelts.solved(st)?"信都送到了。":"這裡沒有信。到亮燈的那一台拉放行桿。",
+  const WHY={release:st=>PuzzleBelts.solved(st)?"信都送到了。":"這裡現在沒有信。信在亮燈的那一台。",
     flip:()=>"這塊擋板已經不用動了。",reverse:()=>"共用帶已經不用切了。",
     sendParts:()=>"零件已經送過去，機器修好了。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
     repairOutlet:()=>"出信機已經修好了。"};
@@ -431,7 +431,7 @@ function sortBeltView(room,state,cfg){
         s.tweens.add({targets:dropped,scaleX:{from:1.8,to:1},scaleY:{from:.2,to:1},duration:220,ease:"Back.Out"});
         if(L)s.tweens.add({targets:L.post,scaleY:{from:L.post.scaleY*.9,to:L.post.scaleY},duration:170});
       }else if(a==="reverse"){zoneSfx("flap");draw(after);room.say0(after.settings.reverse?"共用帶改成往左走。":"共用帶改成往右走。")}
-      else if(a.startsWith("fit:")){zoneSfx("patch-in");draw(after);room.say0("這一片對不上缺口。再換一片。")}
+      else if(a.startsWith("fit:")){zoneSfx("patch-in");draw(after);room.say0("這一片對不上缺口。")}
       else if(a==="sendParts"){
         draw(after);
         const flyer=img("part",hatch.x,data.platforms[1].y-20,8.8);
@@ -440,17 +440,17 @@ function sortBeltView(room,state,cfg){
           flyer.destroy();zoneSfx("repair");s.fxRing(hatch.x,hatch.y,0x8dffb4,1.2);
           if(rack){s.fxSpark(rack.n.x,rack.n.y-30,1.6,0xffd98a);s.fxRing(rack.n.x,rack.n.y-20,0x8dffb4,1.3)}
         }});
-        room.say0("分揀長在隔牆另一邊把機器修好了！待修架亮綠燈，可以放行了。");
+        room.say0("分揀長在隔牆另一邊把機器修好了！待修架亮綠燈了。");
       }else if(a==="pushSpare"){
         draw(after);zoneSfx("flap");
         if(gap){
           gap.park.setVisible(true).setY(gap.parkY);spareLink.strip.setAlpha(0);
           s.tweens.add({targets:gap.park,y:gap.y,duration:420,ease:"Quad.InOut",onComplete:()=>{gap.park.setVisible(false);spareLink.strip.setAlpha(1);s.fxSpark((spareLink.a.x+spareLink.b.x)/2,gap.y,1.2,0xffd98a)}});
         }
-        room.say0(!before.letter&&after.letter?"帶子接好了，信出來了！拉出信口的放行桿。":"備用帶接上了。還要看看帶子轉的方向。");
+        room.say0(!before.letter&&after.letter?"帶子接好了，信出來了！":"備用帶接上了。");
       }else if(a==="turnDrive"){
         draw(after);zoneSfx("flap");
-        room.say0(!before.letter&&after.letter?"方向對了，信出來了！拉出信口的放行桿。":after.settings.drive?"這段帶子改成往右轉。":"這段帶子又轉回往左了。");
+        room.say0(!before.letter&&after.letter?"方向對了，信出來了！":after.settings.drive?"這段帶子改成往右轉。":"這段帶子又轉回往左了。");
       }else if(a==="repairOutlet"){
         draw(after);zoneSfx("repair");const m=nodes.outlet;s.fxRing(m.x,m.y,0x8dffb4,1.4);s.fxSpark(m.x,m.y-20,1.6,0xffd98a);
         room.say0("出信機修好了！第一封信到出信口了。");

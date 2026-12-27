@@ -209,17 +209,23 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await ready(page);
   const before = await page.evaluate(() => {
     const all = Object.values(Castle.zones).flatMap(z => Object.values(z.rooms).filter(r => r.built).map(r => r.id));
-    for (const k of all.slice(0, Math.ceil(all.length * .6))) { const seen = zoneWorld(Castle.zoneOf(k)).seen; if (!seen.includes(k)) seen.push(k); }
+    const seeded = all.slice(0, Math.ceil(all.length * .6));
+    for (const k of seeded) { const seen = zoneWorld(Castle.zoneOf(k)).seen; if (!seen.includes(k)) seen.push(k); }
     showMap(); CastleMap.claim(50); wearGear('c-scout', 'charm');
     Castle.world().echoes.push('echo-court'); Castle.world().rest = { zone: 'trunk', room: 'rest', id: 'rest-hall' };
     save(true); closeTools();
-    return { rewards: S.castle.rewards, wear: S.loot.wear.charm, explored: Castle.evalProgress('pro').explored };
+    return { rewards: S.castle.rewards, wear: S.loot.wear.charm, explored: Castle.evalProgress('pro').explored, seeded };
   });
   assert.deepEqual([before.rewards, before.wear], [['pro:50'], 'c-scout']);
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal');
   const code = await page.textContent('#passCode');
   assert.equal(code.replace(/-/g, '').length, 60);
+  /* 密語只帶得走一個有機關的區（契約第 11 節）。分揀室十房蓋好後，上面那 60% 會跨到第二區：
+     匯出畫面要寫出哪一區帶不走，讀回來只少那一區走過的房間。 */
+  const note = await page.textContent('#passLimit');
+  const left = await page.evaluate(([note, seeded]) => seeded.filter(k => note.includes('「' + Castle.zone(Castle.zoneOf(k)).name + '」')).length, [note, before.seeded]);
+  assert.ok(left < before.seeded.length, note);
   for (const [name, viewport] of [['landscape', { width: 844, height: 390 }], ['small', { width: 667, height: 375 }]]) {
     await page.setViewportSize(viewport);
     const fit = await page.evaluate(() => {
@@ -240,5 +246,5 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   assert.match(await other.textContent('#passSummary'), /Lv 1/);
   await other.click('#passConfirm'); await ready(other);
   const after = await other.evaluate(() => ({ rewards: S.castle.rewards, echoes: S.castle.echoes, rest: S.castle.rest?.id, wear: S.loot.wear.charm, owned: gearById('c-scout').owned(), again: CastleMap.claim(50), explored: Castle.evalProgress('pro').explored }));
-  assert.deepEqual(after, { rewards: ['pro:50'], echoes: ['echo-court'], rest: 'rest-hall', wear: 'c-scout', owned: true, again: false, explored: before.explored });
+  assert.deepEqual(after, { rewards: ['pro:50'], echoes: ['echo-court'], rest: 'rest-hall', wear: 'c-scout', owned: true, again: false, explored: before.explored - left });
 });

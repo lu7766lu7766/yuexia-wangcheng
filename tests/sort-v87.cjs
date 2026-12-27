@@ -364,6 +364,14 @@ test('v87 老師開關與密語：只開分揀室進得去、沒開進不去；�
   await small(page, '密語讀回');
 });
 
+/* 各區共同標準：上方目標與進房說明只寫要到哪裡、要讓什麼發生，做法留給分段提示 */
+test('v87 目標與進房說明不寫步驟', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'zone-sort.js'), 'utf8');
+  const texts = [...src.matchAll(/目標：[^"`]+/g)].map(m => m[0]).concat([...src.matchAll(/intro:"([^"]+)"/g)].map(m => m[1]));
+  assert.ok(texts.length >= 20, '抓到 ' + texts.length);
+  for (const text of texts) assert.doesNotMatch(text, /先|再|拉|撥|切|推|然後|之前|以後/, text);
+});
+
 /* 手機：按鍵、搖桿、小地圖底下不放要按的東西；上方的提示與目標不壓到盤面 */
 for (const [w, h] of [[667, 375], [844, 390]]) {
   test(`v87 手機 ${w}×${h}：每房要按的東西不被擋，上方文字不壓盤面`, { timeout: 300000 }, async t => {
