@@ -3179,7 +3179,11 @@ body[data-tab="map"] #charCard #charTitle{visibility:hidden}
 #passPreview,#passExport,#passReveal,#passStatus:not(:empty){margin-top:8px}
 #passExport{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
 #passCode{width:21ch;margin:0 0 8px;padding:8px 10px;border-radius:5px;background:#080e20;color:#fff5de;line-height:1.65;font-family:ui-monospace,monospace;font-size:19px;letter-spacing:.04em;user-select:all;-webkit-user-select:all;overflow-wrap:break-word;box-sizing:content-box}
-#passQr{display:block;width:180px;height:auto;background:#fff;image-rendering:pixelated}
+/* 長密語（v4）：放寬成整排、字小一點，667 寬的手機上一屏看得完 */
+#passCode.long{width:100%;font-size:16px;line-height:1.5;letter-spacing:0;box-sizing:border-box}
+#passCode.long+#passLimit:empty{display:none}
+#passExport>div:has(#passCode.long){flex:1 1 100%;min-width:0}
+#passQr{display:block;max-width:100%;width:180px;height:auto;background:#fff;image-rendering:pixelated}
 #passExport,#passQr{scroll-margin-bottom:70px}
 #passExport[hidden],#passQr[hidden],.pass-panel [hidden],#journalSaved[hidden],#resumeLocation[hidden]{display:none}
 #journalSaved{position:fixed;z-index:25;top:calc(96px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));padding:4px 8px;border:1px solid #e9c57788;background:#15192dec;border-radius:6px;color:#ffe7ae;font:600 14px system-ui,sans-serif;pointer-events:none}

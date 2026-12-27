@@ -274,6 +274,7 @@ const MapRosterUI=(()=>{
       #mapRosterBtn{position:fixed;left:112px;top:68px;z-index:26;display:inline-flex;align-items:center;gap:5px;
         min-height:0;min-width:0;margin:0;height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.92);
         color:#ffe9a8;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+      #mapRosterBtn::before{content:"";position:absolute;inset:-8px -10px;background:transparent}
       #mapRosterBtn[hidden]{display:none}
       #mapRosterBtn:active{transform:scale(.96)}
       #mapRosterBtn img{width:22px;height:16px;object-fit:contain}
@@ -297,7 +298,7 @@ const MapRosterUI=(()=>{
       .mr-old-no{text-decoration:line-through;color:#e09a9a;margin-right:6px;font-size:13px}
       .mr-note{margin:10px 0 0;font-size:13px;color:#d6ccb5;line-height:1.45}
       .mr-sub{display:flex;gap:12px;margin-top:8px;font-size:13px;color:#ffe694}
-      @media(max-height:420px){#mapRosterBtn{top:auto;bottom:3px;left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}#mapRosterBtn:active{transform:translateX(-50%) scale(.96)}#mapRosterBtn img{width:14px;height:11px}}
+      @media(max-height:420px){#mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}#mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}#mapRosterBtn:active{transform:translateX(-50%) scale(.96)}#mapRosterBtn img{width:14px;height:11px}}
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
@@ -786,7 +787,7 @@ function mapRailView(room,state,d){
     lastRunSegments:[]
   };
 
-  let runningCart=false,fakeMobSpawned=false,arrivedOnce=false;
+  let runningCart=false,fakeMobSpawned=false;
   function play(run,after){
     clearStopTag();
     /* 確認發車瞬間所有燈線與箭頭與實際狀態同步 */
@@ -1004,16 +1005,6 @@ function mapRailView(room,state,d){
       s.tweens.add({targets:g,alpha:0,scale:1.25,duration:520,repeat:2,onComplete:()=>g.destroy()});
     },
     update(time,dt,host){
-      if(!arrivedOnce){
-        arrivedOnce=true;
-        if(board===8&&!room.opened("map-8")&&s.hero.x<layout.bridge.wallX+40){
-          const sx=1810;s.hero.x=sx;s.hero.body?.updateCenter?.();room.lastX=sx;
-          s.cameras.main.scrollX=Phaser.Math.Clamp(sx-585,0,Math.max(0,s.worldW+s.padR-1170));
-        }else if(board===7&&!room.opened("map-7")&&onStartShore(host.state)&&s.hero.x<layout.chasm.to){
-          const sx=1435;s.hero.x=sx;s.hero.body?.updateCenter?.();room.lastX=sx;
-          s.cameras.main.scrollX=Phaser.Math.Clamp(sx-585,0,Math.max(0,s.worldW+s.padR-1170));
-        }
-      }
       if(runningCart&&layout.width>1170){
         const cam=s.cameras.main,max=Math.max(0,s.worldW+s.padR-1170);
         cam.stopFollow();
@@ -1253,7 +1244,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-mine-decor",mapMineDecorPart);
   Castle.registerPart("map-ambush",mapAmbushPart);
   Object.assign(ZONES.rooms,{
-    "map-1":{name:"製圖前廳",width:1170,safe:true,bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
+    "map-1":{name:"製圖前廳",width:1170,safe:true,entry:"to-trunk",bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
       goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：往右過橋進守衛房":"目標：進「名冊閣」門開始探索",
       intro:()=>S.lit.includes("pro-03")?"航線已經恢復，往右過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，往右進守衛房吧！":"這裡是地圖室前廳，可以和老製圖師聊聊再出發。",
       things:[
@@ -1308,15 +1299,15 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {type:"door",id:"to-map5",x:1005,to:"map-5",at:"to-map6",label:"回換號"},
         {type:"map-door",id:"exit",x:46,flag:"map-ambush"}
       ]},
-    "map-7":mapRailRoom(7,"m-bg-mine",44,{
+    "map-7":{...mapRailRoom(7,"m-bg-mine",44,{
       goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：到對岸看看鎖台":"目標：返回東岸"},
       intro:"深谷走不過去，看看礦車能通到哪裡。",
       doneText:"雙向通車了！左邊的門開了。",
       hints:[
         {at:45,text:"東岸和西岸各有轉盤與道岔，留意亮線通到哪裡。"},
         {at:90,text:"到對岸開鎖後，從月台開車返回東岸。",glow:"next"},
-        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "map-8":mapRailRoom(8,"m-bg-station",45,{
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-map6"},
+    "map-8":{...mapRailRoom(8,"m-bg-station",45,{
       goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：往左過橋進守衛房":"目標：送三趟石料補橋（"+b+"/3）下一站："+o.city},
       intro:"總站的招牌好像不太對勁，仔細核對名冊。",
       doneText:"斷橋補好了！左邊的守衛門開了，過橋吧！",
@@ -1325,7 +1316,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
-       {type:"map-short-cart",id:"short-map",x:480}]),
+       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7"},
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-140},{x1:790,x2:950,top:GROUND_Y-140}],
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),

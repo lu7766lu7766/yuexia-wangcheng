@@ -556,7 +556,11 @@ test('v86 十房無入口／空 safe／重生／舊點亮存檔障礙一致＋�
     assert.ok(info.ok, `${key} 沒帶入口進場落在困住區 x=${info.hx}`);
     if (['map-2', 'map-3', 'map-4', 'map-5', 'map-8'].includes(key)) {
       const hit = await page.evaluate(k => {
-        const b = document.getElementById('mapRosterBtn').getBoundingClientRect();
+        const el = document.getElementById('mapRosterBtn'), b = el.getBoundingClientRect();
+        const bef = getComputedStyle(el, '::before'), num = v => parseFloat(v) || 0;
+        const hitW = (b.right - num(bef.right)) - (b.left + num(bef.left));
+        const hitH = (b.bottom - num(bef.bottom)) - (b.top + num(bef.top));
+        if (hitW < 44 || hitH < 44) return `觸控範圍太小 ${hitW.toFixed(0)}x${hitH.toFixed(0)}`;
         const c = phaserGame.canvas.getBoundingClientRect(), vw = battleScene.cameras.main.worldView;
         const sx = c.width / 1170, sy = c.height / 540, board = +k.slice(4), L = MAP_LAYOUTS[board], G = PuzzleRails.ROOM_GRAPHS[board];
         return Object.values(G.nodes).filter(n => n.kind === 'station').find(n => {
@@ -628,7 +632,19 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
       if (key === 'map-8') {
         await walk(page, 1055); await page.waitForTimeout(300);
         const rHit = await page.evaluate(() => {
-          const b = document.getElementById('mapRosterBtn').getBoundingClientRect();
+          const el = document.getElementById('mapRosterBtn'), b = el.getBoundingClientRect();
+          const bef = getComputedStyle(el, '::before');
+          const num = v => parseFloat(v) || 0;
+          const hb = {
+            left: b.left + num(bef.left), right: b.right - num(bef.right),
+            top: b.top + num(bef.top), bottom: b.bottom - num(bef.bottom)
+          };
+          const hitW = hb.right - hb.left, hitH = hb.bottom - hb.top;
+          if (hitW < 44 || hitH < 44) return `觸控範圍太小 ${hitW.toFixed(0)}x${hitH.toFixed(0)}`;
+          for (const ui of document.querySelectorAll('#joyBase,.skill-cluster .skill')) {
+            const u = ui.getBoundingClientRect();
+            if (u.width && u.height && getComputedStyle(ui).visibility !== 'hidden' && hb.right > u.left && hb.left < u.right && hb.bottom > u.top && hb.top < u.bottom) return '名冊觸控框碰到 ' + (ui.id || ui.className);
+          }
           const c = phaserGame.canvas.getBoundingClientRect(), vw = battleScene.cameras.main.worldView;
           const sx = c.width / 1170, sy = c.height / 540, L = MAP_LAYOUTS[8], G = PuzzleRails.ROOM_GRAPHS[8];
           return Object.values(G.nodes).filter(n => n.kind === 'station').find(n => {
@@ -638,7 +654,7 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
             return b.right > l && b.left < r && b.bottom > tp && b.top < bt;
           })?.id || '';
         });
-        assert.equal(rHit, '', `map-8 ${w}×${h} 王都二處名冊鈕蓋到站牌 ${rHit}`);
+        assert.equal(rHit, '', `map-8 ${w}×${h} 王都二處名冊鈕問題：${rHit}`);
         await shot(page, `map-8-${w}-mid`);
         await walk(page, 440); await page.waitForTimeout(300);
         await shot(page, `map-8-${w}-right`);
