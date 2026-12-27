@@ -216,7 +216,7 @@ function hallRooms(){
       {type:"door",id:"to-trunk",x:440,to:"trunk-hall",at:"door-pro-02",label:"回主幹"},
       {type:"hall-npc",id:"chief",x:600},
       {type:"hall-box",id:"box",x:760},
-      {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",need:"hall-8",needMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
+      {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
       {type:"chest",id:"hall-post-chest",x:700,base:GROUND_Y-230}
     ],{platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
       goal:"目標：往右走，進送信管間",intro:"公告信全亂了套。找信使長問問，再往右走。"}),
