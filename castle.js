@@ -279,7 +279,9 @@ const Castle={
   home(keep={}){
     const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):{room:CASTLE.trunkStart,entry:""};
     const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
+    const spot=this.spot;this.spot=null; /* 畫面重建前站的位置，只用一次 */
     if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
+    if(spot?.room===t.room)Object.assign(extra,{startX:spot.x,startY:spot.y});
     return Zones.data(t.room,t.entry,extra);
   },
   /* ===== 存檔契約（A.3 單一來源＋A.5 嚴格照註冊表驗證） ===== */
@@ -456,13 +458,16 @@ const Castle={
   },
   locationText(state){
     const at=state?.resumeAt;if(!at||at.cls!==state?.cls)return "";
-    const z=this.activeZoneFor(state);if(!z)return "";
+    let z=this.activeZoneFor(state);if(!z)return "";
+    const cw=state.classes?.[state.cls]?.castle||state.castle;
+    /* 大地圖開著時，人在哪以目前房間為準（打完守衛記的是主幹，人其實還在城裡），讀回來也是照這個房間進 */
+    const at2=CASTLE.on&&cw?.room&&this.zone(cw.zone)?.rooms[cw.room]?cw:null;
+    if(at2)z=this.zone(at2.zone);
     const sid=z.stageId||z.id;
     const q=state.classes?.[state.cls]?.quest?.[sid]||state.quest?.[sid];
-    const cw=state.classes?.[state.cls]?.castle||state.castle;
     const w=cw?.zones?.[z.id]||q?.world;
     if(!w||typeof ZONES==="undefined"||!ZONES.rooms)return "";
-    const roomKey=w.here||cw?.room||q?.world?.here;
+    const roomKey=at2?.room||w.here||cw?.room||q?.world?.here;
     const here=ZONES.rooms[roomKey]||ZONES.rooms[q?.pass?"square":z.start]||ZONES.rooms[z.start];
     if(!here)return "";
     const total=z.keys.length;
@@ -669,4 +674,8 @@ if(typeof addEventListener==="function")addEventListener("DOMContentLoaded",()=>
   let ok=false;
   try{ok=typeof startQuest==="function"&&zonesReady()&&["trunk","cloud-pier","pro-01"].every(id=>!!Castle.zone(id))}catch(e){}
   if(!ok)CASTLE.on=false;
+  /* 重新整理後的「別搶另一局的自動存檔」是在地圖載入前記的基準，這裡照載齊後的算法重記一次 */
+  if(typeof autoStolen!=="undefined"&&autoStolen&&typeof progressMark==="function")stolenBase=progressMark();
+  /* 主選單在分區程式載入前就畫過一次，「上次停在哪」要等地圖都在才寫得出房名 */
+  if(typeof refreshTitle==="function"&&$("scr-title")&&!$("scr-title").classList.contains("hidden"))refreshTitle();
 });

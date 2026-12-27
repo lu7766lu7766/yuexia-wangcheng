@@ -31,16 +31,28 @@ function moveOldSave(){
   try{writeSlots(list)}catch(e){return}
  }
  localStorage.removeItem(OLD_STORE)}
+/* 大地圖的存檔裡只有「做到什麼」算進度：站在哪一房、一開局就站著的房間都不算；城門那份和 quest 裡是同一份，不重算 */
+function progressCastle(c,quest){
+ const zones=[];
+ for(const [id,z] of Object.entries(c.zones||{})){
+  const sid=typeof Castle!=="undefined"&&Castle.zone(id)?.stageId||id;
+  if(quest?.[sid]?.world)continue;
+  const part=[(z.seen||[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
+  if(part.some(x=>x&&Object.keys(x).length))zones.push([id,...part]);
+ }
+ return zones.length||c.rest||c.echoes?.length||c.rewards?.length?[zones,c.rest,c.echoes,c.rewards]:undefined}
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){
  syncClass();
- const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],(k,v)=>k==="lessonFrom"||k==="lessonDate"||k==="told"||k==="here"||k==="safe"?undefined:v); /* told＝長廊講過哪幾句，here／safe＝城門裡走到哪，都不算進度 */
+ const text=JSON.stringify([S.job,S.gender,S.cls,S.tutorialDone,S.classes],function(k,v){
+  if(k==="castle"&&v)return progressCastle(v,this.quest);
+  return k==="lessonFrom"||k==="lessonDate"||k==="told"||k==="here"||k==="safe"?undefined:v}); /* told＝長廊講過哪幾句，here／safe＝城門裡走到哪，都不算進度 */
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
  return (a>>>0).toString(36)+(b>>>0).toString(36)}
 /* 自動存檔：save() 之後 1.5 秒寫一次，切走分頁、回主選單、關頁前立刻補寫；內容沒變就不寫。
    剛開新局還沒有任何進度時不寫，上一局的自動存檔要等新的一局真的有進度才會被蓋掉。kept＝當時的進度也在紀錄格裡。 */
-let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
+let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false,stolenBase=null; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
@@ -84,6 +96,7 @@ function flushAuto(note){
  clearTimeout(autoTimer);autoTimer=0;
  if(typeof S==="undefined"||deviceWiped||!hasLive()||!S.run)return false;
  const mark=autoMarkNow();if(mark===autoMark)return !autoStolen;
+ if(autoStolen&&progressMark()===stolenBase)return false; /* 自動存檔現在是另一局的：光是換房、進出門不算新進度，不寫回去 */
  if(!S.fromPass&&!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run}));autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
@@ -147,12 +160,12 @@ function renderSlots(message=""){
   <b>${i+1}</b><span>${s?htmlText(slotLine(s))+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span></button>`).join("")}
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
 addEventListener("storage",e=>{if(typeof S==="undefined")return; /* 別的分頁存檔時，這一頁可能還在載入 */
- if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&hasLive()&&readAuto()?.run!==S.run)autoStolen=true;if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
+ if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&!autoStolen&&hasLive()&&readAuto()?.run!==S.run){autoStolen=true;stolenBase=progressMark()}if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});
 /* 切走、關掉分頁前補寫自動存檔；寫不進去，或被另一個分頁換掉時才提醒 */
 addEventListener("pagehide",()=>flushAuto());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()});
 setInterval(flushAuto,20000);
 /* 重新整理後還原的是這個分頁的舊局，而自動存檔已經是另一局、又沒存進紀錄格：一樣不搶（game.js 還原進度後呼叫） */
-function guardAuto(){const a=readAuto();if(hasLive()&&a&&!a.kept&&a.run!==S.run){autoStolen=true;autoMark=autoMarkNow()}}
+function guardAuto(){const a=readAuto();if(hasLive()&&a&&!a.kept&&a.run!==S.run){autoStolen=true;autoMark=autoMarkNow();stolenBase=progressMark()}}
 let leaveQuietly=false;
 addEventListener("beforeunload",e=>{if(flushAuto()||leaveQuietly||deviceWiped||!(autoFailed||autoStolen)||!unsaved()||!hasProgress({...S,started:false}))return;e.preventDefault();e.returnValue=""});

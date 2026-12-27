@@ -165,7 +165,7 @@
       things:[
         {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
-        {type:"prop",id:"stairs-up",x:1320,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:88},
+        {type:"prop",id:"stairs-up",x:1320,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
         {type:"zonedoor",id:"door-pro-03",x:1500,zone:"pro-03",art:"map"},
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1500}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
@@ -186,7 +186,7 @@
       mobs:[[760,"gargoyle"]],
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
-        {type:"shortcut",id:"sort-wall",x:190,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
+        {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
           label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。"},
         {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},

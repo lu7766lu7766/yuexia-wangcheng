@@ -256,8 +256,8 @@ class SquareRoom extends QuestRoom{
   }
   lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>this.toHall(()=>leaveQuest())]]}
   lost(){this.resetLamp();super.lost()}
-  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房） */
-  toHall(old){if(castleOn())Zones.enter("trunk-hall","");else old()}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
+  toHall(old){if(castleOn()){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
   resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],
     ...done.map(([text,act])=>text==="回到"+hallName()?[text,()=>this.toHall(act)]:[text,act])]}
   update(time,dt){

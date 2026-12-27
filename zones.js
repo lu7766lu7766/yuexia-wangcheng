@@ -801,13 +801,15 @@ class ZoneRoom{
         if(name){
           const right=op.dir==="right";
           const high=(op.y??GROUND_Y)<GROUND_Y-120; /* 高台出口寫在台子下面（和高台上的門同一套）、往內收，不跟地面那塊和小地圖擠 */
-          const sign=this.plate(right?w-(high?240:92):high?240:92,high?op.y+34:GROUND_Y-175,right?name+" ▶":"◀ "+name);
+          const away=toZone&&toZone!==this.zoneId; /* 別區的路口前面站著人時頭上有鎖，名牌掛高一點才不會被蓋住 */
+          const sign=this.plate(right?w-(high?240:92):high?240:92,high?op.y+34:GROUND_Y-(away?218:175),right?name+" ▶":"◀ "+name);
           /* 被擋住的路不掛名牌（跟門一樣）：機關解開、怪物清掉才掛出來；別區的路有霧，名牌照掛 */
+          if(away)sign.setDepth(9.35); /* 通往別區的名牌寫在霧牆上面，看得到路通到哪 */
           if(op.need){const p=this.plates.at(-1);p.show=()=>this.done(op.need);sign.setVisible(p.show())}
         }
       }
       /* 垂直開口提示（樓梯／豎井／升降台）；站到跟前頭上出現符號，按上就走 */
-      if(vertical&&op.kind!=="door"&&Number.isFinite(op.x)){
+      if(vertical&&op.to&&op.kind!=="door"&&Number.isFinite(op.x)){ /* 還沒做好的上下路口只有霧牆，按上由霧牆說原因 */
         this.things.push({id:op.id,type:"passage",x:op.x,base:op.y??GROUND_Y,r:(op.w||90)/2,def:op,
           mark:()=>this.blockReason(op)?"shut":"seen",use:()=>this.takeOpening(op)});
         const glyph=op.dir==="up"?"▲":"▼";

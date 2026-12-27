@@ -1018,10 +1018,13 @@ function ensurePreloaded(){
    和下一間開放、還沒點亮的關 */
 const prefetchedRooms=new Set();let iconsKept=false;
 const quietFetch=urls=>Promise.all(urls.map(url=>fetch(url,{priority:"low"}).then(res=>{if(!res.ok)throw Error("預抓失敗");return res.arrayBuffer()})));
+/* v84 大地圖開著沒有長廊：主幹、雲渡口、城裡任何一間沒在打架的時候，停下來也做同樣的事 */
+function idleSpot(scene){return scene.mode==="explore"||castleOn()&&!!scene.quest?.zoneId&&scene.quest.phase!=="intro"&&scene.quest.phase!=="fight"}
 function loadWhenIdle(scene){
  const later=()=>scene.time.delayedCall(2000,run);
  const run=()=>{
-  if(battleScene!==scene||scene.mode!=="explore")return;
+  if(battleScene!==scene)return;
+  if(!idleSpot(scene))return castleOn()?later():undefined;
   if(document.hidden||Math.abs(scene.hero.body.velocity.x)>1||!scene.hero.body.blocked.down)return later();
   if(typeof Music!=="undefined")Music.allow?.();
   if(scene.practicing)return later();
@@ -1251,7 +1254,8 @@ function updateSkillUI(){
 }
 function syncExploreDim(){
  const g=$("scr-game");if(!g)return;
- const explore=!!(battleScene&&battleScene.mode==="quest"&&battleScene.quest?.phase==="explore");
+ /* v84 主幹和雲渡口取代了長廊，是走路打怪的地方，按鍵照長廊的樣子不變淡 */
+ const explore=!!(battleScene&&battleScene.mode==="quest"&&battleScene.quest?.phase==="explore"&&!["trunk","cloud-pier"].includes(battleScene.quest.zoneId));
  g.classList.toggle("quest-explore",explore);
 }
 function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.roomTab===name));
@@ -2122,6 +2126,8 @@ function bootFailed(){
 function destroyGame(){
   const old=phaserGame,s=battleScene;if(!old)return;
   if(s?.mode==="explore"&&s.hero?.active){S.posX=Math.round(s.hero.x);save()}
+  /* v84 大地圖的房間：重建後站回原地（站在地面或台子上才記高度） */
+  if(castleOn()&&s?.quest?.zoneId&&s.hero?.active&&s.hero.body.blocked.down)Castle.spot={room:s.quest.key,x:Math.round(s.hero.x),y:Math.round(s.hero.y)};
   resetBattleInput();
   for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
     try{step()}catch(e){console.warn("拆除舊畫面",e)}
@@ -3950,7 +3956,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
     if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?new SquareRoom(this):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
-    if(this.mode==="explore")loadWhenIdle(this);
+    if(this.mode==="explore"||castleOn()&&this.quest?.zoneId)loadWhenIdle(this);
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{

@@ -112,6 +112,35 @@ const PRECACHE = [
   "assets/hd82/door-sort.webp",
 ];
 
+/* v84 回到遊戲的人落在主幹底層大廳或雲渡口：從舊版更新時先把這兩間抓齊（更新完馬上斷網也進得去）；
+   第一次安裝的人不抓，首次載入不變大。這些檔也列在下面的 OFFLINE_ASSETS。 */
+const HOME_ON_UPDATE = [
+  "assets/hd84/bg-hall-low.webp",
+  "assets/hd84/bg-ferry.webp",
+  "assets/hd84/arch-exit.webp",
+  "assets/hd84/ladder.webp",
+  "assets/hd84/shutter.webp",
+  "assets/hd84/crack-wall.webp",
+  "assets/hd84/crack-wall-broken.webp",
+  "assets/hd84/stairs-up.webp",
+  "assets/hd84/stairs-down.webp",
+  "assets/hd84/fog-wall.webp",
+  "assets/hd82/ledge-stone.webp",
+  "assets/hd82/door-hall-on.webp",
+  "assets/hd82/door-map-on.webp",
+  "assets/hd82/door-sort-on.webp",
+  "assets/hd82/door-reply-on.webp",
+  "assets/hd82/chest-shut.webp",
+  "assets/hd82/chest-open.webp",
+  "assets/hd82/fence-iron.webp",
+  "assets/hd82/reset-bell.webp",
+  "assets/hd82/deco-bell.webp",
+  "assets/hd82/deco-tube.webp",
+  "assets/hd82/deco-gear.webp",
+  "assets/hd82/deco-letter.webp",
+  "assets/hd82/deco-floor-line.webp",
+];
+
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
   /* v84 主幹其他房間與城門井口 */
@@ -638,7 +667,8 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 新版全部寫入成功後才接管，失敗時僅刪除此版本。
-    const results = await addAll(cache, PRECACHE);
+    const updating = (await caches.keys()).some(k => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-"));
+    const results = await addAll(cache, updating ? [...PRECACHE, ...HOME_ON_UPDATE] : PRECACHE);
     const failure = results.find(result => result.status === "rejected");
     if (failure) {
       await caches.delete(CORE_CACHE);
