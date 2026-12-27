@@ -56,7 +56,7 @@ const watchHero = page => page.evaluate(() => {
     if (!q.riding && !s.hero.body?.blocked.down) return; /* 量站著（含站在巨人手上）的時候，跳到一半不算 */
     window.__frames++;
     const R = canvas.getBoundingClientRect(), k = R.width / s.scale.width, cam = s.cameras.main;
-    const screen = (x, y, w, ht, fixed) => ({ l: R.left + (x - (fixed ? 0 : cam.scrollX)) * k, t: R.top + y * k, r: R.left + (x + w - (fixed ? 0 : cam.scrollX)) * k, b: R.top + (y + ht) * k });
+    const screen = (x, y, w, ht, fixed) => ({ l: R.left + (x - (fixed ? 0 : cam.scrollX)) * k, t: R.top + (y - (fixed ? 0 : cam.scrollY)) * k, r: R.left + (x + w - (fixed ? 0 : cam.scrollX)) * k, b: R.top + (y + ht - (fixed ? 0 : cam.scrollY)) * k });
     const f = h.frame, a = alphaBox(f), sx = Math.abs(h.scaleX), sy = Math.abs(h.scaleY);
     const left = h.x - h.displayOriginX * sx + (h.flipX ? f.cutWidth - a.r : a.l) * sx;
     const mine = [['主角', screen(left, h.y - h.displayOriginY * sy + a.t * sy, (a.r - a.l) * sx, (a.b - a.t) * sy)]];
@@ -66,9 +66,8 @@ const watchHero = page => page.evaluate(() => {
       const el = document.querySelector(sel), b = el?.getBoundingClientRect();
       return b && b.width ? [sel, { l: b.left, t: b.top, r: b.right, b: b.bottom }] : null;
     }).filter(Boolean);
-    if (q.mapG) {
-      let z = q.mapG.scaleX, ox = q.mapG.x, oy = q.mapG.y;
-      if (q.data.smallMap && z === 1) { z = .42; ox = 1150 * .58; oy = 96 * .58; window.__smallPending = true; } /* 共用檔認 smallMap 的那一行由疊石庭那包合併 */
+    if (q.mapG && q.mapG.alpha > .5) { /* 人走到縮小的小地圖底下時它會淡到看得見人 */
+      const z = q.mapG.scaleX, ox = q.mapG.x, oy = q.mapG.y;
       hud.push(['小地圖', screen(ox + 962 * z, oy + 96 * z, 188 * z, 110 * z, true)]);
     }
     for (const [who, m] of mine) {
@@ -318,6 +317,7 @@ async function guard(d) {
   }
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 30000 }).catch(async e => { await d.shot('r09-stuck'); console.log(await page.evaluate(() => JSON.stringify({ phase: battleScene.quest.phase, mode: QuestUi.open && QuestUi.mode, busy: battleScene.quest.busy, q: battleScene.quest.q, text: document.querySelector('#questUi')?.innerText.slice(0, 300) }))); throw e; });
   await page.waitForTimeout(1500); await d.shot('r09-fight');
+  assert.deepEqual(await page.evaluate(() => [battleScene.boss.texture.key, battleScene.quest.data.boss.moves]), ['foe-guard-headless', ['lampSwing', 'giantStomp']], '對戰的是無頭石衛');
   await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.boss.setData('hp', 1); });
   for (let i = 0; i < 120; i++) {
     const st = await page.evaluate(() => ({ phase: battleScene.quest.phase, dx: battleScene.boss.x - battleScene.hero.x }));
@@ -346,9 +346,8 @@ for (const [job, viewport, touch, where] of RUNS) {
     const d = await open(t, { job, viewport, touch });
     await watchHero(d.page);
     await walkThrough(d);
-    const seen = await d.page.evaluate(() => ({ frames: window.__frames, covered: window.__covered, pending: !!window.__smallPending }));
+    const seen = await d.page.evaluate(() => ({ frames: window.__frames, covered: window.__covered }));
     assert.ok(seen.frames > 2000, '量到的畫面太少 ' + seen.frames);
-    if (seen.pending) t.diagnostic('smallMap 還沒被共用檔認得：小地圖以縮小後的範圍量');
     assert.deepEqual(seen.covered, {}, '主角或頭上符號被擋住');
     const i = await d.page.evaluate(() => ({ solved: zoneWorld('ch1-giant').solved, form: battleScene.form, trial: [TRIAL.on, AIR_JUMP.trial] }));
     for (const flag of ['giant-2', 'giant-3', 'giant-4', 'giant-5', 'giant-ambush', 'giant-7', 'giant-8', 'giant-guard']) assert.ok(i.solved.includes(flag), '缺 ' + flag);
@@ -458,6 +457,57 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   await d.talk(); await page.evaluate(() => { if (QuestUi.open) QuestUi.close(); });
   await d.leave(-1, 'giant-6');
   const i = await d.info(); assert.ok(i.x > 1100 && i.x < 1270, '回到石縫這一側：' + JSON.stringify(i));
+});
+
+test('石巨人援護旗標：打贏石巨人之廳的守衛前 hasGiant 為假，打贏後為真', { timeout: 300000 }, async t => {
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
+  const d = await open(t), page = d.page;
+  const hasGiant = () => page.evaluate(() => ZONES.rooms['ch1-boss'].nameless.hasGiant());
+  assert.equal(await hasGiant(), false);
+  await enter(d, 'giant-9', 'back');
+  assert.equal(await hasGiant(), false, '只是走進守衛房還不算');
+  await guard(d);
+  assert.equal(await hasGiant(), true);
+});
+
+/* 小主幹的通路由各關自己的測試雙向走（trunk-v84 不走 ch1-*） */
+test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeout: 500000 }, async t => {
+  if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
+  const d = await open(t), page = d.page, bad = [];
+  const ops = await page.evaluate(() => [...Object.keys(Castle.zones['ch1-giant'].rooms).flatMap(from => Castle.openings(from).map(o => ({ from, ...o }))),
+    ...Castle.openings('ch1-fork').filter(o => o.to === 'giant-1').map(o => ({ from: 'ch1-fork', ...o }))]
+    .map(o => ({ from: o.from, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', x: o.x, y: o.y, toY: o.toY, ability: o.ability || '' })));
+  assert.ok(ops.length >= 20, '開口太少 ' + ops.length);
+  for (const op of ops) {
+    await page.evaluate(([flags, wolf]) => {
+      const w = zoneWorld('ch1-giant'); w.solved = [...flags, 'giant-guard']; w.short = ['trunk']; delete w.puzzle;
+      S.relicOverride = wolf ? { wolf: true } : {}; battleScene.mana = 100;
+    }, [ALL_FLAGS, !!op.ability]);
+    await enter(d, op.from);
+    const side = op.dir === 'left' || op.dir === 'right', door = op.kind === 'door';
+    const spot = await page.evaluate(([op, side, door]) => {
+      const q = battleScene.quest, W = q.data.width || 1170;
+      if (door) { const t = q.things?.find(t => t.id === op.id) || ZONES.rooms[q.key].things.find(t => t.id === op.id); return { x: t.x, y: t.base ?? 470 }; }
+      return { x: side ? (op.dir === 'right' ? W - 70 : 70) : op.x, y: op.y ?? 470 };
+    }, [op, side, door]);
+    await page.evaluate(({ x, y }) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, spot);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
+    await page.waitForTimeout(300);
+    const keys = side ? [...(op.ability ? ['Digit1'] : []), op.dir === 'right' ? 'ArrowRight' : 'ArrowLeft'] : [];
+    try {
+      for (const k of keys) await page.keyboard.down(k);
+      if (!side) await d.up();
+      await inRoom(page, op.to);
+    } catch (e) { bad.push(`${op.from}.${op.id} → ${op.to} 走不過去：${JSON.stringify(await page.evaluate(() => ({ room: battleScene.quest.key, x: Math.round(battleScene.hero.x), y: Math.round(battleScene.hero.body.bottom) })))}`); continue; }
+    finally { for (const k of keys) await page.keyboard.up(k); }
+    await page.waitForTimeout(500);
+    const at = await page.evaluate(() => ({ room: battleScene.quest.key, x: Math.round(battleScene.hero.x), y: Math.round(battleScene.hero.body.bottom) }));
+    if (at.room !== op.to) bad.push(`${op.from}.${op.id} 一進房又彈出去：${at.room}`);
+    if (op.toY && Math.abs(at.y - op.toY) > 6) bad.push(`${op.from}.${op.id} 落點高度 ${at.y}≠${op.toY}`);
+    t.diagnostic(`${op.from}.${op.id} → ${at.room} x=${at.x} y=${at.y}`);
+    if (op.ability && (await d.info()).form !== '人') { await page.keyboard.press('Digit1'); await page.waitForTimeout(900); }
+  }
+  assert.deepEqual(bad, []);
 });
 
 /* 出口門牌、鈴、NPC 名字：桌機與手機、解開前後、鏡頭在左中右，看得見的字兩兩不重疊 */
