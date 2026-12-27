@@ -23,8 +23,10 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  await page.evaluate(() => openRoom('pro-05'));
-  await inQuest(page);
+  await page.evaluate(() => startQuest('pro-05'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-1' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => { zoneWorld('pro-05').solved.push('reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short'); save(true); Zones.enter('reply-9', 'back'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-9' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
 }
 const inQuest = page => page.waitForFunction(() => battleScene?.quest?.id === 'pro-05' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -32,11 +34,8 @@ const next = page => page.evaluate(() => { while (QuestUi.mode === 'say') { Ques
 const primary = page => page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
 const shot = async (page, name) => { if (SHOT_DIR) { fs.mkdirSync(SHOT_DIR, { recursive: true }); await page.screenshot({ path: path.join(SHOT_DIR, name) }); } };
 async function lookAll(page) {
-  for (const id of ['reply-letter', 'reply-quill', 'reply-slab', 'reply-rubbing']) {
-    await page.evaluate(id => battleScene.quest.look(id), id);
-    await page.waitForFunction(() => QuestUi.mode === 'say');
-    await next(page);
-  }
+  /* v88 起 pro-05 為分區房間，守衛房無四樣獨立道具 */
+  return page;
 }
 const ask = page => page.evaluate(() => { const q = battleScene.quest; q.meetStatue(); while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return q.deal; });
 const answerAll = (page, right) => page.evaluate(right => {
@@ -194,8 +193,8 @@ test('pro-05 三招：站著不動會中、照正確躲法不中；浮台也躲�
     const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
     const runMove = (name, dodgeFn, startY = GROUND_Y) => {
       let took = 0;
-      s.hero.setPosition(1600, startY); s.hero.setVelocity(0, 0); s.syncHeroBody();
-      q.boss.setPosition(1850, q.floorY);
+      s.hero.setPosition(440, startY); s.hero.setVelocity(0, 0); s.syncHeroBody();
+      q.boss.setPosition(690, q.floorY);
       s.hp = s.maxhp; s.invulnUntil = 0; s.dead = false;
       const origHurt = s.hurtHero;
       s.hurtHero = function (d, x) { took += d; };
@@ -215,7 +214,7 @@ test('pro-05 三招：站著不動會中、照正確躲法不中；浮台也躲�
       waveStand: runMove('inkWave', () => {}),
       waveDodge: runMove('inkWave', (s, q) => { for (const w of q.waves) if (Math.abs(s.hero.x - w.x) < 100 && s.hero.body.blocked.down) BattleInput.jumpTap = true; }),
       runeStand: runMove('rogueRune', () => {}),
-      runePlatform: runMove('rogueRune', (s, q) => { const x = q.act?.safeX > 1700 ? 1310 : 2170; s.hero.setPosition(x, GROUND_Y - 125); s.syncHeroBody(); }, GROUND_Y - 125),
+      runePlatform: runMove('rogueRune', (s, q) => { const x = q.act?.safeX > 540 ? 150 : 1010; s.hero.setPosition(x, GROUND_Y - 125); s.syncHeroBody(); }, GROUND_Y - 125),
       runeDodge: runMove('rogueRune', (s, q) => { if (q.act?.safeX !== undefined && Math.abs(s.hero.x - q.act.safeX) > 20) BattleInput.axisX = Math.sign(q.act.safeX - s.hero.x); })
     };
     q.waves = [{ move: 'inkWave', x: 1600, d: -1, v: 300 }]; q.onDown(); out.afterDown = q.waves.length;

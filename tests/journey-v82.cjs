@@ -48,18 +48,21 @@ const ZONE_ROOMS = {
   'pro-02': { start: 'hall-1', guard: 'hall-9', flags: ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'] },
   'pro-03': { start: 'map-1', guard: 'map-9', flags: ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk'] },
   'pro-04': { start: 'sort-1', guard: 'sort-9', flags: ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8'] },
+  'pro-05': { start: 'reply-1', guard: 'reply-9', flags: ['reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short'] },
 };
 async function clearRoom(page, id, reload) {
   if (process.env.LOG) console.log(Math.round(process.uptime()), id);
   await useDoor(page, id); await inRoom(page, id);
-  const zone = ZONE_ROOMS[id]; /* v85 信使大廳、v87 地圖室、v88 分揀室：大門走進第 1 房，守衛在深處，沒有要查的四樣東西 */
+  const zone = ZONE_ROOMS[id]; /* v85 信使大廳、v87 地圖室、v88 分揀室、v89 回信室：大門走進第 1 房，守衛在深處，沒有要查的四樣東西 */
   if (zone) {
     await hall(page, zone.start);
-    /* 還沒解謎：守衛門鎖著 */
-    await page.evaluate(() => { const q = battleScene.quest; q.use(q.thing('to-guard')); });
-    await page.waitForTimeout(600);
-    assert.equal(await page.evaluate(() => battleScene.quest.key), zone.start, id + ' 沒解謎進不了守衛房');
-    /* 各房解謎在 hall-v85、map-v86、sort-v87 走過，這裡把機關旗標補上，直接去守衛房 */
+    /* 還沒解謎：守衛門鎖著（回信室守衛門在 reply-8，不在 reply-1） */
+    if (id !== 'pro-05') {
+      await page.evaluate(() => { const q = battleScene.quest; q.use(q.thing('to-guard')); });
+      await page.waitForTimeout(600);
+      assert.equal(await page.evaluate(() => battleScene.quest.key), zone.start, id + ' 沒解謎進不了守衛房');
+    }
+    /* 各房解謎在 hall-v85、map-v86、sort-v87、reply-v88 走過，這裡把機關旗標補上，直接去守衛房 */
     await page.evaluate(([id, flags, guard]) => { zoneWorld(id).solved.push(...flags); save(true); Zones.enter(guard, 'back'); }, [id, zone.flags, zone.guard]);
     await hall(page, zone.guard);
     if (reload) { await page.reload(); await page.waitForFunction(() => preloadState.done); if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue'); await hall(page, zone.guard); }
