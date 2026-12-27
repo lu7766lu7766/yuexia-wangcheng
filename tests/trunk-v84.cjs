@@ -61,8 +61,8 @@ async function take(page, from, op) {
     /* 守衛房（守衛廳、大廳守衛房）沒有 things：門是出口，守衛廳另有一扇通大廳 */
     if (!q.thing) return op.kind === 'door' ? { x: op.id === 'to-hall' ? q.hallDoor.x : q.data.exit, y: GROUND_Y, type: 'door' } : null;
     if (op.kind !== 'door' && op.dir !== 'up' && op.dir !== 'down') return null;
-    /* 開口代號跟機關名字不同的：主幹的大廳大門、大廳的捷徑信櫃 */
-    const named = { 'to-hall1': 'door-pro-02', 'short-hall': 'shelf' }[op.id];
+    /* 開口代號跟機關名字不同的：主幹的大廳大門、大廳的捷徑信櫃；分揀室的大門與第 8 房廢信堆 */
+    const named = { 'to-hall1': 'door-pro-02', 'short-hall': 'shelf', 'to-sort1': 'door-pro-04', 'short-sort': 'pile' }[op.id];
     const t = named && q.thing(named)?.use ? q.thing(named) : q.thing(op.id)?.use ? q.thing(op.id) : q.things.find(t => t.use && (t.def.op?.id === op.id || (typeof t.def.to === 'function' ? t.def.to() : t.def.to) === op.to));
     return t ? { x: t.x, y: t.base, type: t.def.type, id: t.id } : { missing: true };
   }, op.id);
@@ -79,6 +79,13 @@ async function take(page, from, op) {
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
     await press(page, op.id === 'to-f10' ? 'Digit3' : 'ArrowUp'); /* 懸門畫廊的細裂縫：變成霧就飄進去 */
     if (spot.type === 'ferry') await ride(page);
+    if (spot.type === 'sort-vent') { /* 通風口跳不上去：變蝠飛上去 */
+      await press(page, 'Digit2');
+      await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 5000 });
+      await page.keyboard.down('ArrowUp');
+      try { await page.waitForFunction(k => battleScene?.quest?.key === k, op.to, { timeout: 15000 }); } finally { await page.keyboard.up('ArrowUp'); }
+      if (await run(page, () => battleScene.form === '蝙蝠')) await press(page, 'Digit2');
+    }
     if (spot.type === 'well') {
       await page.waitForTimeout(500);
       if ((await where(page)).room === from) await press(page, 'Space', 200);
@@ -98,19 +105,20 @@ test('v84 地圖資料：Castle.check() 為空、CASTLE 與分區房預設開啟
 
 test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘站到跟前按上', { timeout: 600000 }, async t => {
   const page = await open(t); await openAll(page);
-  await run(page, () => Gates.entered.add(S.cls + '/ch1-frames')); /* v90 懸門畫廊的老師開關：這支要走遍它的開口 */
-  const list = await run(page, () => Object.values(Castle.zones).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && true).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
+  /* 第 1 章各關（ch1-*）的開口要解開機關、老師開欄才走得過去，由各關自己的測試雙向走（疊石庭：ch1-stack-v90） */
+  const list = await run(page, () => Object.values(Castle.zones).filter(z => !/^ch1-/.test(z.id)).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && !/^ch1-/.test(Castle.zoneOf(o.to))).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
   const bad = [];
   for (const op of list) {
     const gate = op.from === 'court' && op.id === 'gate';
     if (!gate) await openAll(page);
-    /* v85 信使大廳、v86 地圖室：機關全開、城門點亮；密室要有霧穿／狼衝 */
+    /* v85 信使大廳、v86 地圖室、v88 分揀室：機關全開、城門點亮；密室要有霧穿／狼衝／變蝠 */
     await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
-      const f = zoneWorld('ch1-frames'); f.solved = ['frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-ambush', 'frames-7', 'frames-8', 'trunk']; f.short = ['trunk']; delete f.puzzle;
-      S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true } : {}; save(true);
-    }, op.id === 'to-secret' || op.id === 'to-f10');
+      /* v88 分揀室：機關全開、廢信堆推倒；通風口密室要變蝠 */
+      const sort = zoneWorld('pro-04'); sort.solved = ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8', 'sort-short']; sort.short = ['trunk']; delete sort.puzzle;
+      S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true, bat: true } : {}; save(true);
+    }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
     if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
     try {
