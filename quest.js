@@ -38,7 +38,7 @@ const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
 const ZONE_ROOM_IDS=["bridge","court","square","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3","engine1","engine2","engine3"];
 function zonesReady(){
   try{return typeof SquareRoom==="function"&&
-    ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>typeof ZONE_PARTS[d.type]==="function"))}
+    ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>d.type==="echo"||typeof ZONE_PARTS[d.type]==="function"))} /* 回音門由大地圖模組提供：少了它城門照樣玩得了 */
   catch(e){return false}
 }
 /* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就不能進場，見 game.js roomFailed */

@@ -32,9 +32,10 @@ const PASS_WEAPONS=[
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
-/* v2 多帶的地圖進度：已解開的機關（25 格，還空 4 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
+/* v2 多帶的地圖進度：已解開的機關（25 格，已用滿）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
- "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],PASS_FLAG_SLOTS=25;
+ "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3",
+ "well-open","cut-water","cut-tower","cut-belfry"],PASS_FLAG_SLOTS=25;
 const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
 const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS].map(n=>(n+16)/5); /* [v1, v2] 的字數 */

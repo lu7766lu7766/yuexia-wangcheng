@@ -1060,7 +1060,7 @@ Object.assign(ZONES.rooms,{
       {type:"valve",id:"valve",x:790,color:"drop",pools:["pool"]},
       {type:"lightstone",id:"eye0",x:850,y:380,size:40,post:70},
       {type:"bell",id:"bell",x:905,art:"moon",label:"月鐘",watch:"lift",needLit:"eye0"},
-      {type:"reset",id:"reset",x:1015,resets:["lift","pool","crate","m1","m2"]},
+      {type:"reset",id:"reset",x:1015,y:364,resets:["lift","pool","crate","m1","m2"]},
       {type:"hourglass",id:"glass",x:208},
       {type:"stone",id:"stone",x:1075,flag:"engine3"},
       {type:"lightstone",id:"eye",x:1075,y:280,post:0,cover:"engine3-lock",coverAfter:1800,opens:true,keep:true,rideGate:true},

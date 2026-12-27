@@ -278,7 +278,7 @@ const Castle={
   /* 大地圖開著時沒有「長廊」：任何要回長廊的地方都改回學生目前所在的房間（讀檔、打完關卡、離開 Boss 戰、獎勵戰結束） */
   home(keep={}){
     const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):{room:CASTLE.trunkStart,entry:""};
-    const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","startX","startY","safe"])if(keep[k]!==undefined)extra[k]=keep[k];
+    const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
     if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
     return Zones.data(t.room,t.entry,extra);
   },
@@ -662,3 +662,10 @@ const Castle={
     return {chapter,explored,total,pct,byZone,claimed,claimable};
   }
 };
+/* 大地圖要靠分區程式（zones*.js、trunk.js、pier.js）與 quest.js。缺任何一支（舊快取、網路斷一半）就整套退回信使長廊，
+   城門照舊走 game.js roomFailed 的「重新載入」；存檔裡的大地圖進度原封不動，下次載齊就回到原處 */
+if(typeof addEventListener==="function")addEventListener("DOMContentLoaded",()=>{
+  let ok=false;
+  try{ok=typeof startQuest==="function"&&zonesReady()&&["trunk","cloud-pier","pro-01"].every(id=>!!Castle.zone(id))}catch(e){}
+  if(!ok)CASTLE.on=false;
+});

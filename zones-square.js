@@ -56,7 +56,9 @@ class SquareRoom extends QuestRoom{
     this.key="square";this.zoneId=typeof Castle!=="undefined"?(Castle.zoneOf("square")||ZONES.stage):ZONES.stage;
     this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||"城門")+"・"+ZONES.rooms.square.name;
     this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
-    const s=this.s,w=zoneWorld();w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");save(true);
+    const s=this.s,w=zoneWorld(this.zoneId);w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");
+    if(castleOn()){const cw=Castle.world();cw.zone=this.zoneId;cw.room="square";cw.entry="back"} /* 重新整理要回到守衛廳 */
+    save(true);
     this.shownKeys="";this.lampCool=0;this.lampTold=false;
     if(s.cfg.carry&&typeof Castle!=="undefined"){
       const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
