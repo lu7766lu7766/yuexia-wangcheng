@@ -179,9 +179,10 @@ const Zones={
       if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
+      s.padL=nextDef.padL&&!isDesktop()?nextDef.padL:0;
       s.padR=!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0;
       s.physics.world.setBounds(0,0,s.worldW,540);
-      s.cameras.main.setBounds(0,0,s.worldW+s.padR,540);
+      s.cameras.main.setBounds(-s.padL,0,s.worldW+s.padL+s.padR,540);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
       if(s.mobGroundCollider){s.physics.world.removeCollider(s.mobGroundCollider);s.mobGroundCollider=null}
       if(s.heartGroundCollider){s.physics.world.removeCollider(s.heartGroundCollider);s.heartGroundCollider=null}
@@ -211,7 +212,7 @@ const Zones={
       activeQuestId=s.cfg.questId;
       const nextRoom=new ZoneRoom(s,{inScene:true,carry,edge:true,opening,bgImg:keepBgImg});
       s.quest=nextRoom;
-      s.cameras.main.scrollX=Phaser.Math.Clamp(s.hero.x-585,0,Math.max(0,s.worldW+s.padR-1170));
+      s.cameras.main.scrollX=Phaser.Math.Clamp(s.hero.x-585,-s.padL,Math.max(-s.padL,s.worldW+s.padR-1170));
       Castle.releaseZoneTextures(s,fromZone,toZone);
       Castle.prefetchNeighbors(s,toKey);
       if(typeof Music!=="undefined")Music.refresh?.();
@@ -698,22 +699,22 @@ class ZoneRoom{
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
       const im=reuseBg||s.add.image(0,GROUND_Y+56,d.bg).setOrigin(0,1).setDepth(1.2);
       if(!reuseBg){
-        const scroll=d.width+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
+        const scroll=d.width+s.padL+s.padR-1170; /* 背景要鋪滿鏡頭走得到的整段 */
         if(d.bgTop){ /* 主幹與渡口的背景：上緣對齊畫面頂，圖上的地板線剛好是 GROUND_Y */
           im.setOrigin(0,0).setPosition(0,0).setScale(Math.max(1,1290/im.width));
           const over=im.displayWidth-1170,sf=scroll>0?Math.min(1,over/scroll):0;
-          im.setScrollFactor(sf,0);im.x=-(over-sf*scroll)/2;
+          im.setScrollFactor(sf,0);im.x=s.padL?-s.padL*sf:-(over-sf*scroll)/2;
         }else{
           im.setScale(Math.max(1290/im.width,(GROUND_Y+56)/im.height));
           const over=im.displayWidth-1170;
-          if(scroll>0)im.setScrollFactor(over/scroll,0);else im.x=-over/2;
+          if(scroll>0){const sf=over/scroll;im.setScrollFactor(sf,0);im.x=-s.padL*sf}else im.x=-s.padL-over/2;
         }
       }
       this._bgImg=im;
     }else if(d.bg){
       /* 貼圖逾時／載入失敗備援：畫石牆底色，絕不出現空背景 */
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      this._bgImg=s.add.rectangle(d.width/2,270,Math.max(1290,d.width+400),560,0x16192e,1).setDepth(1.2);
+      this._bgImg=s.add.rectangle((d.width+s.padR-s.padL)/2,270,Math.max(1290,d.width+s.padL+s.padR+400),560,0x16192e,1).setDepth(1.2);
     }
     for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
   }

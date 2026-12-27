@@ -386,7 +386,7 @@
     /* 搖頭：手摸牌子，身體左右晃兩下 */
     function shake(){
       if(!guard)return;
-      zoneSfx("order-wrong");room.say0("盲眼守衛摸了摸牌子，搖搖頭。牠只認描述。");
+      zoneSfx("frame-wrong");room.say0("盲眼守衛摸了摸牌子，搖搖頭。牠只認描述。");
       const x=guard.home;guard.moving=true;
       if(guard.hand)s.tweens.add({targets:guard.hand,x:-96,y:-6,duration:300,yoyo:true,hold:520});
       s.tweens.add({targets:guard,x:{from:x-9,to:x+9},delay:420,duration:110,yoyo:true,repeat:3,onComplete:()=>{guard.moving=false;guard.x=x;refresh()}});

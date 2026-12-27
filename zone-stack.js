@@ -222,7 +222,7 @@
       }
       const now=Object.keys(room.slots).filter(id=>room.slots[id].open(state)&&!has(id));
       if(openSlots&&!quiet)for(const id of now)if(!openSlots.includes(id)&&id.match(/mid|top|mount|bridge|stair/)){
-        const x=g.X(room.slots[id].x),y=slotY(id)??F;zoneSfx("stone-grow");s.fxSpark(x,y-6,1.2,0xffe38a);
+        const x=g.X(room.slots[id].x),y=slotY(id)??F;zoneSfx("slab-grow");s.fxSpark(x,y-6,1.2,0xffe38a);
       }
       openSlots=now;
     }

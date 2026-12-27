@@ -134,6 +134,9 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   assert.deepEqual(await ok.evaluate(ks => ks.filter(k => AudioSfx.loaded(k)), zoned), []);
   await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-03')));
   await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned);
+  const zoned5 = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-05')); assert.ok(zoned5.length >= 6);
+  await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-05')));
+  await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned5);
   const play = p => p.evaluate(async () => {
     playSfx('quiz-ok'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
     return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
