@@ -53,7 +53,9 @@ Object.assign(ZONES.rooms,{
 class SquareRoom extends QuestRoom{
   constructor(scene){
     super(scene,squareData());
-    this.key="square";this.roomName="城門・"+ZONES.rooms.square.name;
+    this.key="square";this.zoneId=typeof Castle!=="undefined"?(Castle.zoneOf("square")||ZONES.stage):ZONES.stage;
+    this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||"城門")+"・"+ZONES.rooms.square.name;
+    this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
     const s=this.s,w=zoneWorld();w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");save(true);
     this.shownKeys="";this.lampCool=0;this.lampTold=false;
     this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
@@ -214,7 +216,26 @@ class SquareRoom extends QuestRoom{
     if(this.phase==="explore")return this.q.pass?t.goalFight:S.lit.includes(this.id)?t.goalWon:t.goalAsk;
     return this.phase==="won"?t.goalWon:t.goalBattle;
   }
-  clueText(){return "鑰匙 "+zoneWorld().keys.length+"/"+ZONE_KEYS.length}
+  clueText(){
+    const list=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS.map(([id,name])=>({id,name}));
+    return list.length?"鑰匙 "+zoneWorld(this.zoneId).keys.length+"/"+list.length:"";
+  }
+  /* 守衛廳右緣跨區通主幹（CASTLE.on 開啟時有效；對戰／出題中不換房） */
+  checkEdge(time,dt,axis){
+    if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
+    if(this.busy||this.phase!=="explore"||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
+      this.edgeDwell=0;this.edgeDir=null;return false;
+    }
+    const ops=Castle.openings(this.key);if(!ops.length)return false;
+    const s=this.s,x=s.hero.x,w=s.worldW;
+    const hit=ops.find(op=>op.dir==="right"&&x>=w-CASTLE.edgeMargin&&(axis>.1||s.hero.body.velocity.x>10));
+    if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
+    if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
+    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    this.edgeDwell=0;this.edgeDir=null;
+    return Zones.edgeGo(this,hit.to,hit.dir,hit);
+  }
+  dispose(){this._disposed=true}
   judge(res,qdef){
     const tie=!res.ok&&SQUARE_TIES[res.item?.id];
     super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);

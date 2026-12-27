@@ -233,7 +233,8 @@ Object.assign(ZONE_PARTS,{
   },
   /* 台座上的鑰匙：拿了就記下來，順便開通回前庭的捷徑 */
   key(room,d){
-    const s=room.s,B=d.base,have=()=>zoneWorld().keys.includes(d.key),name=ZONE_KEYS.find(([k])=>k===d.key)[1];
+    const s=room.s,B=d.base,have=()=>zoneWorld(room.zoneId).keys.includes(d.key),
+      name=(typeof Castle!=="undefined"&&Castle.keyList(room.zoneId).find(k=>k.id===d.key)?.name)||ZONE_KEYS.find(([k])=>k===d.key)?.[1]||d.key;
     zonePlinth(s,d.x,B+2,78,46,5.9);softShadow(s,d.x,B+4,90,14,.6);
     const im=zoneImg(s,"z-key-"+d.key,d.x,B-52,76,6.6),halo=s.add.image(d.x,B-88,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setScale(2.2).setAlpha(.6).setDepth(6.55);
     const t={r:56,glowAt:[d.x,B-88],

@@ -32,7 +32,8 @@ function musicCue(){
     const q=s.quest,p=q?.phase;
     if(p==="intro"||p==="fight")return{name:s.dead?"search":"battle",soft:menu};
     const ui=typeof QuestUi!=="undefined"?QuestUi.mode:""; /* 對話時退一步，讀題作答時退更多並變悶 */
-    return{name:"search",talk:ui==="say",think:!!ui&&ui!=="say",soft:menu||p==="won"||p==="lost"};
+    const bgm=(typeof Castle!=="undefined"?(Castle.roomDef(q?.key)?.bgm||Castle.zone(q?.zoneId)?.bgm):null)||"search";
+    return{name:bgm,talk:ui==="say",think:!!ui&&ui!=="say",soft:menu||p==="won"||p==="lost"};
   }
   return{name:s.mode==="battle"?"battle":"explore",soft:menu};
 }

@@ -72,7 +72,7 @@ const Gates={
 };
 /* 開關或身分改變後，門牌、地圖、提示一起更新；剛開放的關不留著「還沒開放」的舊提示 */
 function gatesChanged(){
- battleScene?.syncDoors?.();renderMap();renderGates();
+ battleScene?.syncDoors?.();battleScene?.quest?.syncFogWalls?.();renderMap();renderGates();
  if(Gates.note&&roomUnlock(Gates.note.id).open){for(const id of ["tutorialMsg","courseMsg"])if($(id).textContent===Gates.note.text)$(id).textContent="";Gates.note=null}
 }
 /* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
