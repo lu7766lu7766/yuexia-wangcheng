@@ -4,9 +4,7 @@
    房：1 分揀前廳 → 2 兩色帶 → 3 斷帶間 → 4 退件桌 → 5 停擺的機器 → 6 廢信坑（伏擊）→ 7 共用帶 → 8 總分揀台 → 9 守衛房；
    10 密室在 6 的正上方（變蝠從通風口飛上去）。8 房推倒廢信堆就是通回主幹西翼的滑道。 */
 
-/* 圖：有畫好的用畫好的，還沒補到的先用畫的頂著 */
-const sortKey=(s,name)=>s.textures.exists("s-"+name)?"s-"+name:sortStandIn(s,name);
-const sortPic=(s,name,x,base,depth,k=1)=>s.add.image(x,base,sortKey(s,name)).setOrigin(.5,1).setDisplaySize(SORT_SIZE[name][0]*k,SORT_SIZE[name][1]*k).setDepth(depth);
+const sortPic=(s,name,x,base,depth,k=1)=>s.add.image(x,base,"s-"+name).setOrigin(.5,1).setDisplaySize(SORT_SIZE[name][0]*k,SORT_SIZE[name][1]*k).setDepth(depth);
 
 /* 分揀長：開場、卡住時指方向、信分完收尾 */
 function sortNpcPart(room,d){
@@ -34,7 +32,7 @@ function sortMouthsPart(room,d){
     const g=s.add.graphics().setDepth(3.2);
     g.fillStyle(0x241c28,.95).fillRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6}).lineStyle(3,color,1).strokeRoundedRect(x-40,y-48,80,82,{tl:40,tr:40,bl:6,br:6});
     g.fillStyle(0x07050c,1).fillRect(x-28,y+6,56,12).fillStyle(0xb08d4a,1).fillRect(x-34,y+20,68,5);
-    s.add.image(x,y-18,sortKey(s,"seal-"+seal)).setDisplaySize(40,40).setDepth(3.3);
+    s.add.image(x,y-18,"s-seal-"+seal).setDisplaySize(40,40).setDepth(3.3);
     room.plate(x,y+50,word);
   });
   return {};
@@ -63,7 +61,7 @@ function sortPilePart(room,d){
   const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
     pushed=()=>w().short.includes("trunk")||room.done("sort-short"),active=()=>room.opened("sort-8")||pushed();
   softShadow(s,x,GROUND_Y+5,130,14,.55);
-  const heap=sortPic(s,"heap",x,GROUND_Y+8,6.1,.8),chute=sortPic(s,"chute",x+10,GROUND_Y+8,6.1,.8).setVisible(false);
+  const heap=sortPic(s,"heap",x,GROUND_Y+8,6.1,.72),chute=sortPic(s,"chute",x,GROUND_Y+8,6.1,.72).setVisible(false);
   const plate=room.plate(x,GROUND_Y+6,"廢信堆");
   let busy=false;
   const flat=()=>{heap.setVisible(false);chute.setVisible(true);plate.setText("滑道回主幹")};
@@ -84,6 +82,23 @@ function sortPilePart(room,d){
   };
 }
 
+/* 存檔格式：大地圖的存檔只收扁平的值（布林、整數、字串、陣列），盤面裡的巢狀物件重開遊戲會被丟掉。
+   這裡把擋板設定攤成陣列（照房間設定的順序）、信攤成 [位置, 印章]；規則還是盤面模組自己的。 */
+const SortBelts=typeof PuzzleBelts==="undefined"?null:{...PuzzleBelts,
+  save(state){
+    const {v,room,position,delivered,settings,letter,piece}=PuzzleBelts.save(state);
+    return {v,room,position,delivered,set:Object.keys(PuzzleBelts.rooms[room].settings).map(k=>settings[k]),
+      mail:letter?[letter.at,letter.seal]:[],...(piece&&{piece})};
+  },
+  load(id,record){
+    if(!record||!Array.isArray(record.set)||!Array.isArray(record.mail))return PuzzleBelts.start(id);
+    const room=PuzzleBelts.rooms[id],{v,position,delivered,set,mail}=record;
+    return PuzzleBelts.load(id,{v,room:record.room,position,delivered,
+      settings:Object.fromEntries(Object.keys(room.settings).map((k,i)=>[k,set[i]])),
+      letter:mail.length?{at:mail[0],seal:mail[1]}:null,...(room.pieces&&{piece:record.piece??null})});
+  }
+};
+
 /* 附件桿：一支桿輪著換三片缺角（按一次換下一片），裝錯看得到、立刻可以再換 */
 function sortFitPart(room,d){
   const host=room.puzzle.host,view=room.puzzle.view,art=view.control(d.id,d),pieces=PuzzleBelts.rooms[d.board].pieces;
@@ -95,7 +110,7 @@ function sortFitPart(room,d){
 /* 盤面房：拉桿的位置全部照邏輯模組的 controls（畫面座標＝遊戲座標） */
 function sortBeltRoom(board,slots,things,text){
   const data=PuzzleBelts.rooms[board],key="sort-"+board,floorY=f=>data.platforms.find(p=>p.floor===f).y;
-  const list=[{type:"puzzle",id:"next",logic:()=>PuzzleBelts,board,flag:key,view:sortBeltView,slots},
+  const list=[{type:"puzzle",id:"next",logic:()=>SortBelts,board,flag:key,view:sortBeltView,slots},
     ...Object.values(data.controls).map(c=>c.type==="pieces"?{type:"sort-fit",id:"fit",x:c.x,base:floorY(c.floor),board}
       :{type:"ctl",id:c.action,x:c.x,base:floorY(c.floor)})];
   return {name:data.name,width:data.width,safe:true,bg:"s-bg-belt",ledge:"iron",gaps:[],
@@ -148,9 +163,9 @@ function sortRooms(){
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"紅印是對方的機器壞了。再寄幾次都沒用，得上樓把零件送過去。",
       doneText:"四封都收到了！右邊的石門開了。",
-      hints:sortHints("紅印的信停在待修架。零件箱在右邊，跳上去就是隔牆口。","零件送過去、燈轉綠，再回來放行。其他顏色的信照印章走。",50)}),
+      hints:sortHints("紅印的信停在待修架。零件堆在右邊，從那裡跳上去就是隔牆口。","零件送過去、燈轉綠，再回來放行。其他顏色的信照印章走。",50)}),
     "sort-8":sortBeltRoom(8,{x:808,y:262},[{type:"sort-pile",id:"pile",x:1450}],{
-      goal:()=>zoneWorld("pro-04").puzzle?.["sort-8"]?.settings?.outlet?"目標：四封信都換成綠印，送進收件口":"目標：先修好左邊的出信機",
+      goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：先修好左邊的出信機",
       intro:"出信機壞了，一封信都出不來。修好它再開始分。",
       doneText:"四封都收到了！右邊往守衛房的石門開了。",
       hints:sortHints("四種印各一封。藍印改完地址會變黃印，還得再跑一趟寫信桌。","紅印的那一封要上樓修機器；黃印挑缺口對得上的附件。",60)}),

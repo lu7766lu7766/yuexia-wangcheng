@@ -8,50 +8,23 @@ const SORT_TEX={
   "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries(["belt","belt-dead","belt-broken","belt-spare","belt-arrow","roller","flap","handle","handle-go",
     "seal-green","seal-blue","seal-yellow","letter","letter-torn-1","letter-torn-2","letter-torn-3","patch-1","patch-2","patch-3",
-    "outlet","inbox","desk-address"].map(n=>["s-"+n,SORT_ART+n+".webp"]))
+    "outlet","inbox","desk-address","seal-red","tray","outlet-broken","desk-write","rack-repair","part","wall-window",
+    "lamp-red","lamp-green","slots","heap","chute","vent"].map(n=>["s-"+n,SORT_ART+n+".webp"]))
 };
 /* 遊戲內顯示寬高（圖檔是 2 倍圖） */
 const SORT_SIZE={belt:[64,26],"belt-dead":[64,26],"belt-broken":[80,60],"belt-spare":[90,40],"belt-arrow":[44,26],roller:[40,40],
   flap:[70,24],handle:[60,80],"handle-go":[60,90],"seal-green":[30,30],"seal-blue":[30,30],"seal-yellow":[30,30],"seal-red":[30,30],
   letter:[56,40],"letter-torn-1":[56,40],"letter-torn-2":[56,40],"letter-torn-3":[56,40],"patch-1":[24,24],"patch-2":[24,24],"patch-3":[24,24],
   outlet:[90,110],"outlet-broken":[90,110],inbox:[100,130],"desk-address":[130,120],"desk-write":[130,120],"rack-repair":[110,130],
-  heap:[150,90],chute:[180,100],vent:[84,60],part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
+  heap:[220,140],chute:[200,160],vent:[90,70],slots:[200,60],part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
 /* 缺角形狀 → 圖號：斜角（三角）、方口、弧口 */
 const SORT_PIECE={triangle:1,square:2,round:3};
 const SORT_STATION={green:"inbox",blue:"desk-address",yellow:"desk-write",red:"rack-repair"};
 
-/* 還沒畫好的圖先用畫的頂著（z- 開頭：離開分區會一起丟）；圖檔補到後加進 SORT_TEX 就自動換掉 */
-function sortStandIn(s,name){
-  const key="z-cv-sort-"+name;if(s.textures.exists(key))return key;
-  const [w,h]=SORT_SIZE[name]||[40,40],tex=s.textures.createCanvas(key,w*2,h*2),g=tex.getContext();
-  g.scale(2,2);
-  const box=(x,y,bw,bh,fill,line)=>{g.fillStyle=fill;g.fillRect(x,y,bw,bh);if(line){g.strokeStyle=line;g.lineWidth=2;g.strokeRect(x+1,y+1,bw-2,bh-2)}};
-  const dot=(x,y,r,fill,line)=>{g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,7);g.fill();if(line){g.strokeStyle=line;g.lineWidth=2;g.stroke()}};
-  const gear=(x,y,r,fill,hole)=>{g.fillStyle=fill;for(let i=0;i<8;i++){g.save();g.translate(x,y);g.rotate(i*Math.PI/4);g.fillRect(-r*.2,-r,r*.4,r*.6);g.restore()}dot(x,y,r*.68,fill);dot(x,y,r*.26,hole)};
-  if(name==="seal-red"){dot(15,15,13,"#8c2430","#4a0f18");gear(15,15,8,"#ffd9c9","#8c2430")}
-  else if(name.startsWith("lamp-")){dot(14,14,12,"#2a2430","#c09a4a");dot(14,14,8,name==="lamp-red"?"#ff6a5a":"#7dffb0")}
-  else if(name==="desk-write"){box(8,46,114,70,"#3b2a22","#8a6a3a");box(2,40,126,10,"#6a4a30","#c09a4a");box(18,58,42,48,"#2a1d18","#6a5030");box(70,58,42,48,"#2a1d18","#6a5030");
-    box(14,10,8,32,"#6a4a30");box(108,10,8,32,"#6a4a30");box(10,6,110,8,"#4a3524","#c09a4a");box(36,30,34,10,"#efe2c4");dot(92,32,8,"#c98a3a","#ffd98a")}
-  else if(name==="rack-repair"){box(6,6,98,122,"#2c2a36","#8a7a5a");box(14,62,82,6,"#8a6a3a");box(14,104,82,6,"#8a6a3a");gear(38,36,20,"#9a8a6a","#2c2a36");gear(72,44,14,"#7a6c52","#2c2a36");box(30,74,50,28,"#4a4456","#9a8ab0")}
-  else if(name==="outlet-broken"){box(8,18,74,84,"#4a3c34","#8a6a4a");box(20,46,50,9,"#0b0a14");g.strokeStyle="#1a1218";g.lineWidth=3;g.beginPath();g.moveTo(58,18);g.lineTo(46,50);g.lineTo(62,70);g.lineTo(50,102);g.stroke()}
-  else if(name==="heap"){ /* 一堆信封 */
-    for(let i=0;i<46;i++){const row=Math.floor(i/10),n=i%10,px=8+row*13+n*(w-34-row*26)/9,py=h-14-row*17-(n*7%5);
-      g.save();g.translate(px+10,py+7);g.rotate(((i*37)%11-5)*.09);box(-13,-9,26,18,i%3?"#d9c9a3":"#c4b08a","#5a4630");g.strokeStyle="#7a6448";g.beginPath();g.moveTo(-13,-9);g.lineTo(0,1);g.lineTo(13,-9);g.stroke();g.restore()}}
-  else if(name==="chute"){g.fillStyle="#4a3524";g.beginPath();g.moveTo(4,h-4);g.lineTo(w-4,h-4);g.lineTo(w-4,10);g.fill();g.strokeStyle="#c09a4a";g.lineWidth=4;g.beginPath();g.moveTo(4,h-6);g.lineTo(w-4,10);g.stroke();
-    for(let i=0;i<7;i++){g.save();g.translate(28+i*20,h-14-i*11);g.rotate(-.5);box(-9,-6,18,12,"#d9c9a3","#5a4630");g.restore()}}
-  else if(name==="vent"){box(0,0,w,h,"#2b2434","#b08d4a");box(8,8,w-16,h-16,"#07050c");g.fillStyle="#6a5a70";for(let y=13;y<h-10;y+=10)g.fillRect(10,y,w-20,4)}
-  else if(name==="part")gear(20,20,18,"#e8c66a","#4a3820");
-  else if(name==="wall-window"){g.fillStyle="#6a5a46";g.beginPath();g.moveTo(2,100);g.lineTo(2,40);g.arc(45,40,43,Math.PI,0);g.lineTo(88,100);g.fill();
-    g.fillStyle="#0b0a14";g.beginPath();g.moveTo(12,92);g.lineTo(12,42);g.arc(45,42,33,Math.PI,0);g.lineTo(78,92);g.fill();box(2,90,86,10,"#8a7656","#c09a4a")}
-  else if(name==="tray"){box(2,6,52,12,"#5a5666","#a9a0b4");box(2,2,6,8,"#a9a0b4");box(48,2,6,8,"#a9a0b4")}
-  else box(0,0,w,h,"#6b4a2c","#ffdf8a");
-  tex.refresh();return key;
-}
-
 /* 盤面房的畫面。cfg 是房裡那個 puzzle 機關 */
 function sortBeltView(room,state,cfg){
   const s=room.s,data=PuzzleBelts.rooms[cfg.board],nodes=data.nodes,B=GROUND_Y+4,calm=()=>s.fxReduced;
-  const key=name=>s.textures.exists("s-"+name)?"s-"+name:sortStandIn(s,name);
+  const key=name=>"s-"+name;
   const size=name=>SORT_SIZE[name];
   const img=(name,x,y,depth,k=1)=>s.add.image(x,y,key(name)).setDisplaySize(size(name)[0]*k,size(name)[1]*k).setDepth(depth);
   const swap=(im,name,k=1)=>im.setTexture(key(name)).setDisplaySize(size(name)[0]*k,size(name)[1]*k);
@@ -62,7 +35,6 @@ function sortBeltView(room,state,cfg){
   /* 有些圖四周留白很多（內容偏在下緣）：裁成只有內容的貼圖再擺，位置和粗細才對 */
   const trim=(name,x,y,w,h,tag="")=>{
     const id="z-cv-sort-"+name+"-trim"+tag;if(s.textures.exists(id))return id;
-    if(!s.textures.exists("s-"+name))return key(name);
     const tex=s.textures.createCanvas(id,w,h);tex.getContext().drawImage(s.textures.get("s-"+name).getSourceImage(),x,y,w,h,0,0,w,h);tex.refresh();return id;
   };
 
@@ -190,18 +162,18 @@ function sortBeltView(room,state,cfg){
     stand("wall-window",x,top,3.3);
     room.plate(x,top-114,"隔牆口");
     hatch={x,y:top-44,lamp:img("lamp-red",x+50,top-92,3.95),part:img("part",x,top-20,6.3)};
-    /* 樓下的零件箱 */
-    s.add.graphics().setDepth(3.4).fillStyle(0x000000,.4).fillEllipse(stair,B+1,66,11).fillStyle(0x4a3524,1).fillRect(stair-28,B-32,56,32)
-      .lineStyle(2,0xc09a4a,1).strokeRect(stair-27,B-31,54,30).lineBetween(stair-27,B-31,stair+27,B-1);
-    img("part",stair,B-40,3.45,.8);
-    room.plate(stair,GROUND_Y-70,"零件箱");
+    /* 樓下的零件堆 */
+    softShadow(s,stair,B+1,84,11,.45);
+    for(const [dx,dy,turn] of [[-20,-20,0],[20,-20,24],[0,-46,-12]])img("part",stair+dx,B+dy,3.45,.95).setAngle(turn);
+    room.plate(stair,GROUND_Y-84,"零件");
   }
 
   /* ---------- 牆上的信格：出信順序 ---------- */
   const slot=cfg.slots,cells=[];
   if(slot){
     const n=data.queue.length,w=52,x0=slot.x-n*w/2,y=slot.y;
-    s.add.graphics().setDepth(3.25).fillStyle(0x241c28,.94).fillRoundedRect(x0-8,y-30,n*w+16,60,8).lineStyle(2,0xb08d4a,1).strokeRoundedRect(x0-8,y-30,n*w+16,60,8);
+    img("slots",slot.x,y+2,3.2).setDisplaySize(n*w+40,66); /* 牆上的木銅信格架 */
+    s.add.graphics().setDepth(3.25).fillStyle(0x120e18,.86).fillRoundedRect(x0-3,y-26,n*w+6,52,6);
     data.queue.forEach((seal,i)=>{
       const x=x0+w*i+w/2;
       const frame=s.add.graphics().setDepth(3.3);
