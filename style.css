@@ -2468,6 +2468,10 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .q-items button[data-far="0"] svg{color:#ffb24a}.q-items button[data-far="1"] svg{color:#8fcbff}
 #questUi .q-items button[data-far="0"][aria-pressed="true"]{background:linear-gradient(180deg,#ffd27a,#d9862a)!important;border-color:#fff0b8!important;color:#2a1204!important;font-weight:800}
 #questUi .q-items button[data-far="1"][aria-pressed="true"]{background:linear-gradient(180deg,#bfe2ff,#5b97e0)!important;border-color:#eaf5ff!important;color:#071a38!important;font-weight:800}
+/* v83 守衛廳：打勾＝做得到、打叉＝做不到 */
+.q-items button[data-tone="yes"] svg{color:#7ee39a}.q-items button[data-tone="no"] svg{color:#ff8f86}
+#questUi .q-items button[data-tone="yes"][aria-pressed="true"]{background:linear-gradient(180deg,#bdf0c4,#4fb36a)!important;border-color:#eafff0!important;color:#06240f!important}
+#questUi .q-items button[data-tone="no"][aria-pressed="true"]{background:linear-gradient(180deg,#ffc9c2,#d9685c)!important;border-color:#fff0ee!important;color:#2e0704!important}
 .q-items button[aria-pressed="true"] svg{color:currentColor!important}
 .q-notes{margin:10px 0;padding:0 0 0 1.2em;font-size:19px;line-height:1.7}
 .q-foot{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}

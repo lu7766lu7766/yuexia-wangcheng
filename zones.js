@@ -10,7 +10,7 @@ const ZONE_KEYS=[["drop","水滴"],["moon","月亮"],["bell","鐘"]];
 const ZONE_TEX={
   "z-bg-bridge":ZONE_ART+"bg-bridge.webp","z-bg-court":ZONE_ART+"bg-court.webp",
   "z-bg-tower":ZONE_ART+"bg-tower.webp","z-bg-water":ZONE_ART+"bg-water.webp","z-bg-belfry":ZONE_ART+"bg-belfry.webp",
-  "z-keeper":"assets/hd72/keeper.webp","z-gate":"assets/hd72/gate.webp",
+  "z-keeper":"assets/hd72/keeper.webp","z-gate":"assets/hd72/gate.webp","z-plinth":"assets/hd72/plinth.webp",
   "z-bg-square":"assets/hd83/bg-square.webp",
   ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
@@ -90,6 +90,16 @@ const Zones={
   /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；quest-ledge-* 別的關也用，那一關自己的 preload 會再載 */
   release(scene){for(const k of scene.textures.getTextureKeys())if(k.startsWith("z-")||k.startsWith("quest-ledge-"))scene.dropTexture(k)}
 };
+
+/* 機關底座：現成的石雕台座縮小再壓暗 */
+function zonePlinth(s,x,base,w,h,depth){
+  const key=stoneArt(s,"z-cv-plinth-"+w+"x"+h,w,h,({ctx,fill,fade})=>{
+    if(s.textures.exists("z-plinth")){ctx.imageSmoothingQuality="high";ctx.drawImage(s.textures.get("z-plinth").getSourceImage(),0,0,w,h)}
+    else fill("#3a3644",0,0,w,h);
+    ctx.globalCompositeOperation="source-atop";fill(fade(0,0,0,h,["rgba(10,8,24,.08)","rgba(10,8,24,.5)"]),0,0,w,h);ctx.globalCompositeOperation="source-over";
+  });
+  return stoneImage(s,key,x-w/2,base-h).setDepth(depth);
+}
 
 /* 封門的木條：木紋漸層、上緣受光、下緣暗影、銅釘 */
 function zonePlank(s,x,y,angle){
@@ -197,7 +207,7 @@ const ZONE_PARTS={
   /* 拉桿：唯一可以用遠程打中的機關 */
   lever(room,d){
     const s=room.s;
-    const B=d.base;softShadow(s,d.x,B+3,100,16,.7);stoneSlab(s,d.x-32,B-30,64,24).setDepth(5.9);
+    const B=d.base;softShadow(s,d.x,B+3,100,16,.7);zonePlinth(s,d.x,B+2,72,32,5.9);
     const im=zoneImg(s,"z-lever-off",d.x,B-22,88,6.3);
     const t={r:56,remote:true,box:{left:d.x-30,right:d.x+30,top:B-112,bottom:B-4},y:B-64,glowAt:[d.x,B-66],
       mark:()=>room.done(d.flag)?"seen":"new",

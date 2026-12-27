@@ -190,7 +190,7 @@ Object.assign(ZONE_PARTS,{
   /* 台座上的鑰匙：拿了就記下來，順便開通回前庭的捷徑 */
   key(room,d){
     const s=room.s,B=d.base,have=()=>zoneWorld().keys.includes(d.key),name=ZONE_KEYS.find(([k])=>k===d.key)[1];
-    stonePillarStub(s,d.x,B-44,44).setDepth(5.9);softShadow(s,d.x,B+4,70,12,.6);
+    zonePlinth(s,d.x,B+2,78,46,5.9);softShadow(s,d.x,B+4,90,14,.6);
     const im=zoneImg(s,"z-key-"+d.key,d.x,B-52,76,6.6),halo=s.add.image(d.x,B-88,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd98a).setScale(2.2).setAlpha(.6).setDepth(6.55);
     const t={r:56,glowAt:[d.x,B-88],
       mark:()=>have()?"seen":"new",
@@ -278,6 +278,18 @@ Object.assign(ZONES.rooms,{
 const ZONE_WATER={drop:{main:0x1f6f8f,pipe:0x3f8fd8,icon:"drop"},sun:{main:0x8a6a1e,pipe:0xd9a43a,icon:"sun"}};
 const ZONE_STONE=0x8b92b4; /* 小石台壓暗一點，不要比背景亮太多 */
 const ZONE_CRATE=72,ZONE_FLOAT=405; /* 木箱邊長；滿水時的水面高度 */
+
+/* 橋兩端的黃銅托架：拿齒輪橋的花紋剪成彎角，下緣與背光面壓暗 */
+function zoneBracket(s,cx,top){
+  const key=stoneArt(s,"z-cv-bracket",30,30,({ctx,fill,fade})=>{
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(30,0);ctx.lineTo(30,6);ctx.quadraticCurveTo(19,11,17,30);ctx.lineTo(13,30);ctx.quadraticCurveTo(11,11,0,6);ctx.closePath();ctx.save();ctx.clip();
+    if(s.textures.exists("z-bridge-gear"))ctx.drawImage(s.textures.get("z-bridge-gear").getSourceImage(),8,4,60,60,0,0,30,30);else fill("#8a6420",0,0,30,30);
+    fill(fade(0,0,30,0,["rgba(255,224,150,.18)","rgba(0,0,0,.1)","rgba(0,0,0,.55)"]),0,0,30,30);
+    fill(fade(0,0,0,30,["rgba(0,0,0,0)","rgba(0,0,0,.55)"]),0,0,30,30);
+    ctx.restore();ctx.strokeStyle="#1a0f04";ctx.lineWidth=1.5;ctx.stroke();fill("rgba(255,226,160,.75)",0,0,30,1.5);
+  });
+  return stoneImage(s,key,cx-15,top);
+}
 
 /* 閥門的立管：圓管明暗、上下銅箍、底座法蘭；只帶一點水管的顏色，分得出是哪一支 */
 function valvePost(scene,tint,name){
@@ -594,7 +606,7 @@ Object.assign(ZONE_PARTS,{
     for(let i=0;i<4;i++)ghost.fillStyle(0x0a0712,.13-i*.025).fillRect(d.x1,d.top+2+i*7,full,22-i*3);
     const gear=(x,width)=>(s.textures.exists("z-bridge-gear")?s.add.tileSprite(x,d.top-4,width,32,"z-bridge-gear").setTileScale(.5,.5):s.add.rectangle(x,d.top-4,width,22,0xb8892e)).setOrigin(0,0);
     const stub=gear(d.x1-6,46).setDepth(6.1);
-    for(const x of [d.x1,d.x2])stoneCorbel(s,x,d.top+28).setTint(ZONE_STONE);
+    for(const x of [d.x1,d.x2])zoneBracket(s,x,d.top+27);
     const im=gear(d.x1,full).setDepth(6).setVisible(false);
     let w=0;
     const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,

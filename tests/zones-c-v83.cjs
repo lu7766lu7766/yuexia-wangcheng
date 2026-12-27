@@ -50,13 +50,15 @@ async function prepare(page) {
 }
 const hallReady = page => page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
-async function open(t, { job = 'builder', phone = null, start = true } = {}) {
-  const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
+async function open(t, { job = 'builder', phone = null, start = true, sound = false } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome', args: sound ? ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] : [] }); t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: phone ? { width: phone[0], height: phone[1] } : { width: 1280, height: 720 }, hasTouch: !!phone, isMobile: !!phone, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); t.after(() => assert.deepEqual(errors, []));
   await prepare(page);
+  if (sound) await page.addInitScript(() => localStorage.setItem('wangcheng-bgm', '1'));
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  if (sound) await page.mouse.click(5, 5);
   await page.evaluate(HARNESS);
   await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; });
   if (start) {
@@ -333,4 +335,26 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
   await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍');
   assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到長廊', '查看裝備']);
+});
+
+test('v83 配樂跟著新流程走：解謎區 search；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 search', { timeout: 150000 }, async t => {
+  const page = await open(t, { sound: true });
+  const playing = name => page.waitForFunction(n => Music.playing === n, name, { timeout: 20000 });
+  const lv = () => run(page, async () => { await new Promise(r => setTimeout(r, 1200)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
+  const at = async key => { await run(page, k => Zones.enter(k, 'back'), key); await inRoom(page, key); };
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await playing('search');
+  await run(page, () => { const w = zoneWorld(); w.solved.push('bridge', 'gate'); w.keys.push('drop', 'moon', 'bell'); });
+  for (const key of ['tower1', 'water1', 'belfry1', 'court']) { await at(key); await playing('search'); }
+  await at('square'); await playing('search'); const walk = await lv();
+  await run(page, () => T.q().meetStatue()); await page.waitForFunction(() => QuestUi.mode === 'say'); const talk = await lv();
+  await run(page, () => T.talkThrough()); await page.waitForFunction(() => QuestUi.open && QuestUi.mode !== 'say'); const quiz = await lv();
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'search', JSON.stringify([walk, quiz]));
+  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000 && talk.n === 'search', JSON.stringify([walk, talk, quiz]));
+  await run(page, () => { T.answer(true); }); await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 20000 }); await run(page, () => T.talkThrough());
+  await page.waitForFunction(() => T.q().phase === 'fight', null, { timeout: 20000 }); await playing('battle');
+  await run(page, () => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); });
+  await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
+  await playing('win');
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('search');
 });

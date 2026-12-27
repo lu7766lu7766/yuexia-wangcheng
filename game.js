@@ -999,7 +999,9 @@ function loadWhenIdle(scene){
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
   prefetchedRooms.add(r.id);
-  quietFetch([...new Set([...Object.values(questTexMap(r.id)),...(f?[FOE_DIR+f.file]:[])])]).catch(()=>prefetchedRooms.delete(r.id));
+  /* 城門解謎版：下一關是城門時，先抓吊橋那一區的圖（舊城門房間那些圖用不到了） */
+  const art=typeof Zones!=="undefined"&&Zones.active(r.id)?Zones.textures(ZONES.start).map(e=>e[1]):Object.values(questTexMap(r.id));
+  quietFetch([...new Set([...art,...(f?[FOE_DIR+f.file]:[])])]).catch(()=>prefetchedRooms.delete(r.id));
  };
  later()
 }
