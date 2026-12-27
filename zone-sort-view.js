@@ -33,6 +33,7 @@ function sortStandIn(s,name){
   else if(name==="desk-write"){box(8,46,114,70,"#3b2a22","#8a6a3a");box(2,40,126,10,"#6a4a30","#c09a4a");box(18,58,42,48,"#2a1d18","#6a5030");box(70,58,42,48,"#2a1d18","#6a5030");
     box(14,10,8,32,"#6a4a30");box(108,10,8,32,"#6a4a30");box(10,6,110,8,"#4a3524","#c09a4a");box(36,30,34,10,"#efe2c4");dot(92,32,8,"#c98a3a","#ffd98a")}
   else if(name==="rack-repair"){box(6,6,98,122,"#2c2a36","#8a7a5a");box(14,62,82,6,"#8a6a3a");box(14,104,82,6,"#8a6a3a");gear(38,36,20,"#9a8a6a","#2c2a36");gear(72,44,14,"#7a6c52","#2c2a36");box(30,74,50,28,"#4a4456","#9a8ab0")}
+  else if(name==="outlet-broken"){box(8,18,74,84,"#4a3c34","#8a6a4a");box(20,46,50,9,"#0b0a14");g.strokeStyle="#1a1218";g.lineWidth=3;g.beginPath();g.moveTo(58,18);g.lineTo(46,50);g.lineTo(62,70);g.lineTo(50,102);g.stroke()}
   else if(name==="part")gear(20,20,18,"#e8c66a","#4a3820");
   else if(name==="wall-window"){g.fillStyle="#6a5a46";g.beginPath();g.moveTo(2,100);g.lineTo(2,40);g.arc(45,40,43,Math.PI,0);g.lineTo(88,100);g.fill();
     g.fillStyle="#0b0a14";g.beginPath();g.moveTo(12,92);g.lineTo(12,42);g.arc(45,42,33,Math.PI,0);g.lineTo(78,92);g.fill();box(2,90,86,10,"#8a7656","#c09a4a")}
@@ -52,6 +53,12 @@ function sortBeltView(room,state,cfg){
   const glowAt=(x,y,tint,scale,depth)=>s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(scale).setDepth(depth).setVisible(false);
   const sealColor={green:0x6ce0a4,blue:0x80c9ff,yellow:0xf6cd70,red:0xff8a8a};
   let current=state,running=false;
+  /* 有些圖四周留白很多（內容偏在下緣）：裁成只有內容的貼圖再擺，位置和粗細才對 */
+  const trim=(name,x,y,w,h,tag="")=>{
+    const id="z-cv-sort-"+name+"-trim"+tag;if(s.textures.exists(id))return id;
+    if(!s.textures.exists("s-"+name))return key(name);
+    const tex=s.textures.createCanvas(id,w,h);tex.getContext().drawImage(s.textures.get("s-"+name).getSourceImage(),x,y,w,h,0,0,w,h);tex.refresh();return id;
+  };
 
   /* ---------- 帶子 ---------- */
   const links=data.edges.filter(e=>!e.drop).map(edge=>{
@@ -59,7 +66,7 @@ function sortBeltView(room,state,cfg){
     const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     const src=s.textures.get(key("belt")).getSourceImage(),scale=26/src.height;
     const strip=s.add.tileSprite(mx,my,len,26,key("belt")).setTileScale(scale).setRotation(angle).setDepth(edge.shared?3.55:3.5);
-    const count=len<70?0:Math.max(1,Math.floor(len/(edge.shared?100:165))),k=edge.shared?1:.72;
+    const count=len<70?0:edge.requires==="drive"?2:Math.max(1,Math.floor(len/(edge.shared?100:165))),k=edge.shared?1:.72;
     const arrows=Array.from({length:count},(_,i)=>({im:img("belt-arrow",mx,my,3.7,k),phase:(i+.5)/count}));
     return {edge,a,b,len,angle,strip,arrows,scale,flow:0,live:false};
   });
@@ -73,13 +80,12 @@ function sortBeltView(room,state,cfg){
   /* 擋板：一根橫桿打橫卡在不通的那一條帶子上，兩端有銅樁、中間一顆紅燈；帶面同時變暗 */
   const flapLit=()=>{
     const id="z-cv-sort-flap-lit";if(s.textures.exists(id))return id;
-    if(!s.textures.exists("s-flap"))return key("flap");
-    const src=s.textures.get("s-flap").getSourceImage(),tex=s.textures.createCanvas(id,src.width,src.height),g=tex.getContext();
+    const src=s.textures.get(trim("flap",2,27,136,19)).getSourceImage(),tex=s.textures.createCanvas(id,src.width,src.height),g=tex.getContext();
     g.drawImage(src,0,0);g.globalCompositeOperation="lighter";g.globalAlpha=.8;g.drawImage(src,0,0);tex.refresh();return id;
   };
   const bar=(x,y,angle,depth)=>{
     const back=s.add.graphics().fillStyle(0x07050c,.7).fillRoundedRect(-12,-30,24,60,7).lineStyle(2,0xd8434c,1).strokeRoundedRect(-11,-29,22,58,7);
-    const rod=s.add.image(0,0,flapLit()).setDisplaySize(52,18).setRotation(Math.PI/2);
+    const rod=s.add.image(0,0,flapLit()).setDisplaySize(52,11).setRotation(Math.PI/2);
     const top=s.add.graphics();
     for(const end of [-27,27])top.fillStyle(0x3a2a14,1).fillCircle(0,end,6).fillStyle(0xe8c06a,1).fillCircle(0,end,4);
     top.fillStyle(0x3a0d12,1).fillCircle(0,0,6.5).fillStyle(0xff4a55,1).fillCircle(0,0,4.8).fillStyle(0xffd9d2,1).fillCircle(-1.6,-1.6,1.4);
@@ -105,8 +111,16 @@ function sortBeltView(room,state,cfg){
   const stations={};
   for(const [id,n] of Object.entries(nodes)){
     if(n.kind==="feed"){
-      img("outlet",n.x,n.y-2,3.45);room.plate(n.x,n.y+68,"出信口");
-      stations[id]={n,lamp:img("lamp-green",n.x-52,n.y-34,3.95)};
+      if(data.outlet){ /* 有出信機的房：出信口只是帶頭的一個銅框，機器在左邊 */
+        const m=nodes.outlet,g=s.add.graphics().setDepth(3.42);
+        g.fillStyle(0x241c28,1).fillRect(m.x+38,n.y-11,n.x-m.x-66,22).lineStyle(2,0xb08d4a,1).strokeRect(m.x+38,n.y-11,n.x-m.x-66,22);
+        g.fillStyle(0x15121f,.95).fillRoundedRect(n.x-34,n.y-30,68,52,8).lineStyle(3,0xb08d4a,1).strokeRoundedRect(n.x-34,n.y-30,68,52,8);
+      }else img("outlet",n.x,n.y-2,3.45);
+      room.plate(n.x,n.y+(data.outlet?42:68),"出信口");
+      stations[id]={n,lamp:img("lamp-green",n.x-(data.outlet?30:52),n.y-34,3.95)};
+    }else if(n.kind==="outlet"){
+      const machine=img("outlet-broken",n.x,n.y-2,3.45);room.plate(n.x,n.y+68,"出信機");
+      stations[id]={n,machine,lamp:img("lamp-red",n.x-52,n.y-34,3.95)};
     }else if(n.kind==="station"){
       const name=SORT_STATION[n.seal];
       if(n.seal==="green")img(name,n.x,n.y-2,3.35);
@@ -126,12 +140,40 @@ function sortBeltView(room,state,cfg){
   }
   for(const v of Object.values(stations))v.glow=glowAt(v.lamp.x,v.lamp.y,0x7dffb0,1.5,3.96);
   const rack=Object.values(stations).find(v=>v.n.seal==="red");
-  /* 共用帶的馬達：掛在帶子正下方，箭頭跟帶面同一個方向 */
+  /* 共用帶、轉向段的馬達：掛在帶子正下方，輪子和箭頭跟帶面同一個方向 */
+  const motorNode=nodes.motor||Object.values(nodes).find(n=>n.kind==="drive");
   let motor=null;
-  if(nodes.motor){
-    const {x,y}=nodes.motor;
-    s.add.graphics().setDepth(3.4).fillStyle(0x2b2434,1).fillRoundedRect(x-30,y+12,60,34,6).lineStyle(2,0xb08d4a,1).strokeRoundedRect(x-30,y+12,60,34,6);
-    motor={wheel:img("roller",x,y+29,3.45,.7)};
+  if(motorNode){
+    const {x,y}=motorNode,dy=nodes.motor?0:8;
+    s.add.graphics().setDepth(3.4).fillStyle(0x2b2434,1).fillRoundedRect(x-30,y+12+dy,60,34,6).lineStyle(2,0xb08d4a,1).strokeRoundedRect(x-30,y+12+dy,60,34,6);
+    motor={wheel:img("roller",x,y+29+dy,3.45,.7),dir:st=>nodes.motor?(st.settings.reverse?-1:1):st.settings.drive?1:-1};
+  }
+
+  /* ---------- 斷帶：缺口是真的缺口，備用帶停在下面的架子上 ---------- */
+  const spareLink=links.find(l=>l.edge.requires==="spare");
+  let gap=null;
+  if(spareLink){
+    const {a,b,len}=spareLink,cx=(a.x+b.x)/2,y=a.y,parkY=y+66;
+    const frame=s.add.graphics().setDepth(3.45); /* 帶子原本該在的位置：只剩空架子 */
+    frame.fillStyle(0x8f86a8,.6);for(let x=a.x+34;x<b.x-40;x+=18)frame.fillRect(x,y-14,10,3).fillRect(x,y+11,10,3);
+    const end=(x,left)=>s.add.image(x,y,trim("belt-broken",left?2:90,68,68,51,left?"-l":"-r")).setOrigin(left?0:1,.5).setDisplaySize(44,34).setDepth(3.75);
+    const ends=[end(a.x+6,true),end(b.x-6,false)];
+    const width=len-60,spare=trim("belt-spare",2,50,176,28),k=26/s.textures.get(spare).getSourceImage().height;
+    const belt=s.add.tileSprite(0,0,width,26,spare).setTileScale(k);
+    const edge=s.add.graphics().lineStyle(2,0xe8c06a,1).strokeRoundedRect(-width/2-3,-16,width+6,32,5); /* 銅框：看得出是一段可以推上去的帶子 */
+    const park=s.add.container(cx,parkY,[belt,edge]).setDepth(3.7);
+    const rack=s.add.graphics().setDepth(3.3).fillStyle(0x3a3240,1);
+    for(const dx of [-width/2+14,width/2-14])rack.fillRect(cx+dx-4,parkY+12,8,22);
+    const plate=room.plate(cx,parkY+34,"備用帶");
+    gap={frame,ends,park,rack,plate,y,parkY};
+  }
+  /* 托盤落點：缺口下面的接盤箱，虛線指出東西會掉到哪 */
+  if(nodes.trayPit){
+    const {x,y}=nodes.trayPit,from=nodes.gap;
+    const g=s.add.graphics().setDepth(3.1).fillStyle(0x9a8ab0,.55);
+    for(let t=.18;t<.9;t+=.12)g.fillCircle(from.x+(x-from.x)*t,from.y+(y-from.y)*t,2);
+    g.fillStyle(0x2b2434,1).fillRect(x-34,y-6,68,26).lineStyle(2,0xb08d4a,1).strokeRect(x-34,y-6,68,26).fillStyle(0x0b0a14,1).fillRect(x-29,y-6,58,9);
+    room.plate(x-80,y+6,"托盤落點");
   }
 
   /* ---------- 隔牆口（樓上送零件） ---------- */
@@ -232,6 +274,9 @@ function sortBeltView(room,state,cfg){
   const leverName=id=>{
     if(id.startsWith("release:")){const n=nodes[releaseNode(id)];return "放行 "+(n.name||"出信口")}
     if(id==="reverse")return "切方向";
+    if(id==="pushSpare")return "推備用帶";
+    if(id==="turnDrive")return "切轉向";
+    if(id==="repairOutlet")return "修出信機";
     if(id==="fit")return "附件";
     if(id==="flip:returnFork")return "回程擋板";
     const no=forkNo(data.controls[id].node);return no?"擋板 "+no:"擋板";
@@ -242,16 +287,25 @@ function sortBeltView(room,state,cfg){
     current=st;
     for(const l of links){
       const r=way(l.edge,st);l.flow=r.flow;l.live=r.live&&!r.gone;
-      l.strip.setVisible(!r.gone).setTexture(key(l.edge.requires==="drive"&&!st.settings.drive?"belt-dead":"belt"));
+      l.strip.setVisible(!r.gone);
       if(l.live){l.strip.setAlpha(1);if(l.edge.shared)l.strip.setTint(0x9fd8ff);else l.strip.clearTint()}
       else l.strip.setAlpha(1).setTint(0x50546c); /* 擋住、沒接通的帶子：暗的 */
-      for(const a of l.arrows){a.im.setVisible(l.live).setRotation(l.angle+(l.flow<0?Math.PI:0));if(l.edge.shared)a.im.setTint(0xaee4ff)}
+      for(const a of l.arrows){
+        a.im.setVisible(l.live).setRotation(l.angle+(l.flow<0?Math.PI:0));
+        if(l.edge.shared)a.im.setTint(0xaee4ff);else if(l.edge.requires==="drive"&&l.flow<0)a.im.setTint(0xff8a6a);else a.im.clearTint();
+      }
     }
     for(const [id,f] of Object.entries(flaps)){
       flapShow(f,st.settings["flip:"+id]);
       const L=levers["flip:"+id];
       if(L){tilt(L,st.settings["flip:"+id]>0);L.arrow.setRotation(exitAngle(f.n,st.settings["flip:"+id]))}
     }
+    if(gap){
+      const gone=!st.settings.spare;
+      for(const o of [gap.frame,...gap.ends,gap.rack,gap.plate,gap.park])o.setVisible(gone);
+      gap.park.y=gap.parkY;
+    }
+    if(levers.turnDrive){levers.turnDrive.arrow.setRotation(st.settings.drive?0:Math.PI);tilt(levers.turnDrive,st.settings.drive)}
     if(levers.reverse){levers.reverse.arrow.setRotation(st.settings.reverse?Math.PI:0);tilt(levers.reverse,st.settings.reverse)}
     if(levers.fit){
       data.pieces.forEach((p,i)=>{const chosen=st.piece===p;levers.fit.chips[i].setAlpha(chosen?1:.55).setScale(chosen?.62:.5)});
@@ -262,9 +316,10 @@ function sortBeltView(room,state,cfg){
       swap(hatch.lamp,st.settings.machine?"lamp-green":"lamp-red");
     }
     for(const [id,v] of Object.entries(stations)){
-      const waiting=!running&&st.letter?.at===id,broken=v.n.seal==="red"&&!st.settings.machine;
+      const waiting=!running&&st.letter?.at===id,broken=v.n.seal==="red"&&!st.settings.machine||!!v.machine&&!st.settings.outlet;
+      if(v.machine)swap(v.machine,st.settings.outlet?"outlet":"outlet-broken");
       swap(v.lamp,broken?"lamp-red":"lamp-green");
-      v.lamp.setAlpha(waiting||broken||v.n.seal==="red"?1:.3);
+      v.lamp.setAlpha(waiting||broken||v.machine||v.n.seal==="red"?1:.3);
       v.glow.setVisible(waiting||broken).setTint(broken?0xff6a5a:0x7dffb0);
       const L=levers["release:"+id];if(L)L.glow.setVisible(waiting);
     }
@@ -359,7 +414,8 @@ function sortBeltView(room,state,cfg){
 
   const WHY={release:st=>PuzzleBelts.solved(st)?"信都送到了。":"這裡沒有信。到亮燈的那一台拉放行桿。",
     flip:()=>"這塊擋板已經不用動了。",reverse:()=>"共用帶已經不用切了。",
-    sendParts:()=>"零件已經送過去，機器修好了。"};
+    sendParts:()=>"零件已經送過去，機器修好了。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
+    repairOutlet:()=>"出信機已經修好了。"};
   draw(state);
   return {
     lever,levers,
@@ -379,11 +435,12 @@ function sortBeltView(room,state,cfg){
           badge(x,L.floor-104,100,32);
           L.chips=data.pieces.map((p,i)=>img("patch-"+SORT_PIECE[p],x+(i-1)*30,L.floor-104,6.5,.5));
           L.ring=s.add.graphics().setDepth(6.45);L.ring.lineStyle(2.5,0xffe27a,1).strokeCircle(0,0,15);
+        }else if(id==="pushSpare"||id==="repairOutlet"){ /* 一次性的桿子不掛牌 */
         }else{badge(x,L.floor-102,44,32);L.arrow=img("belt-arrow",x,L.floor-102,6.5,.7)}
       }
       draw(current);
       const nodeId=releaseNode(id);
-      return {glowAt:[x,base-56],why:id.startsWith("release:")?WHY.release:id==="fit"?st=>st.letter?.at==="yellow"&&st.letter.seal==="green"?"缺角已經補好了。":"寫信桌上還沒有缺角的信。":id==="reverse"?WHY.reverse:WHY.flip,
+      return {glowAt:[x,base-56],why:id.startsWith("release:")?WHY.release:id==="fit"?st=>st.letter?.at==="yellow"&&st.letter.seal==="green"?"缺角已經補好了。":"寫信桌上還沒有缺角的信。":WHY[id]||WHY.flip,
         nodeId};
     },
     change(a,before,after){
@@ -405,6 +462,19 @@ function sortBeltView(room,state,cfg){
           if(rack){s.fxSpark(rack.n.x,rack.n.y-30,1.6,0xffd98a);s.fxRing(rack.n.x,rack.n.y-20,0x8dffb4,1.3)}
         }});
         room.say0("分揀長在隔牆另一邊把機器修好了！待修架亮綠燈，可以放行了。");
+      }else if(a==="pushSpare"){
+        draw(after);zoneSfx("flap");
+        if(gap){
+          gap.park.setVisible(true).setY(gap.parkY);spareLink.strip.setAlpha(0);
+          s.tweens.add({targets:gap.park,y:gap.y,duration:420,ease:"Quad.InOut",onComplete:()=>{gap.park.setVisible(false);spareLink.strip.setAlpha(1);s.fxSpark((spareLink.a.x+spareLink.b.x)/2,gap.y,1.2,0xffd98a)}});
+        }
+        room.say0(!before.letter&&after.letter?"帶子接好了，信出來了！拉出信口的放行桿。":"備用帶接上了。還要看看帶子轉的方向。");
+      }else if(a==="turnDrive"){
+        draw(after);zoneSfx("flap");
+        room.say0(!before.letter&&after.letter?"方向對了，信出來了！拉出信口的放行桿。":after.settings.drive?"這段帶子改成往右轉。":"這段帶子又轉回往左了。");
+      }else if(a==="repairOutlet"){
+        draw(after);zoneSfx("repair");const m=nodes.outlet;s.fxRing(m.x,m.y,0x8dffb4,1.4);s.fxSpark(m.x,m.y-20,1.6,0xffd98a);
+        room.say0("出信機修好了！第一封信到出信口了。");
       }else draw(after);
     },
     play,done,
@@ -420,6 +490,10 @@ function sortBeltView(room,state,cfg){
         const {a:p,b:q}=sharedLink,to=st.settings.reverse?0:Math.PI;
         const ghost=img("belt-arrow",(p.x+q.x)/2,p.y,8.6,1.4).setRotation(to).setTint(0xffe694).setAlpha(0);
         s.tweens.add({targets:ghost,alpha:.95,duration:420,yoyo:true,repeat:2,hold:200,onComplete:()=>ghost.destroy()});
+      }else if(a==="pushSpare"||a==="turnDrive"||a==="repairOutlet"){
+        const n=nodes[data.controls[a].node],ghost=img(a==="pushSpare"?"belt-arrow":"roller",n.x,a==="pushSpare"?n.y+60:n.y,8.6,1.3).setTint(0xffe694).setAlpha(0);
+        if(a==="pushSpare")ghost.setRotation(-Math.PI/2);
+        s.tweens.add({targets:ghost,alpha:.95,y:a==="pushSpare"?n.y+10:n.y,angle:ghost.angle+(a==="pushSpare"?0:180),duration:520,yoyo:true,repeat:1,hold:260,onComplete:()=>ghost.destroy()});
       }else if(a.startsWith("fit:")){
         const ghost=img("patch-"+SORT_PIECE[a.slice(4)],nodes.yellow.x,nodes.yellow.y-60,8.6).setAlpha(0);
         s.tweens.add({targets:ghost,alpha:.95,y:nodes.yellow.y-26,duration:520,yoyo:true,repeat:1,hold:260,onComplete:()=>ghost.destroy()});
@@ -438,7 +512,7 @@ function sortBeltView(room,state,cfg){
           a.im.setPosition(l.a.x+(l.b.x-l.a.x)*t,l.a.y+(l.b.y-l.a.y)*t);
         }
       }
-      if(motor&&!calm())motor.wheel.angle+=dt*.12*(host.state.settings.reverse?-1:1);
+      if(motor&&!calm())motor.wheel.angle+=dt*.12*motor.dir(host.state);
       const beat=calm()?1:.82+Math.sin(time/180)*.18;
       for(const v of Object.values(stations))if(v.glow.visible)v.glow.setAlpha(beat*.85);
       for(const L of Object.values(levers)){

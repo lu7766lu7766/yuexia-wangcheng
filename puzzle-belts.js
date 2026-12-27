@@ -73,43 +73,45 @@ const PuzzleBelts = (() => {
   function sortingBoard(name, tier, queue, options) {
     const { blueToYellow, parts } = options;
     const wide = !!parts;
-    const width = wide ? 1640 : 1360;
-    const x = wide ? { feed: 209, a: 380, blue: 535, b: 680, notch: 810, yellow: 955,
-      c: 1100, red: 1240, join: 1435, collect: 1550 } :
-      { feed: 136, a: 330, blue: 520, b: 695, notch: 825, yellow: 970, join: 1120, collect: 1255 };
+    const width = wide ? 1700 : 1360;
+    // 要按上的站位都在 [250, 房寬-250]；出信機那一房左邊多一台機器，整排往右挪。
+    const x = !wide ? { feed: 262, a: 380, blue: 500, b: 660, notch: 780, yellow: 910, join: 1060, collect: 1200 } :
+      options.outlet ? { outlet: 262, feed: 380, a: 500, blue: 620, b: 750, notch: 860, yellow: 990,
+        c: 1120, red: 1240, join: 1400, collect: 1560 } :
+      { feed: 262, a: 380, blue: 500, b: 640, notch: 760, yellow: 900, c: 1040, red: 1180, join: 1380, collect: 1560 };
     const nodes = {
       feed: point(x.feed, 151, "feed", { name: "出信口", release: x.feed, next: "A" }),
       A: fork(x.a, 151, "B", "blue"),
       B: options.threeWay ? point(x.b, 151, "fork", { exits: ["red", "exitTop", "notch"], initial: 0 }) :
         fork(x.b, 151, wide ? "C" : "exitTop", "notch"),
-      blue: { ...station(x.blue, 220, "改址台", "blue", x.blue), next: "blueDown" },
-      blueDown: point(x.blue, 294, "bend", { next: blueToYellow ? "backWest" : "yellowDown" }),
+      blue: { ...station(x.blue, 236, "改址台", "blue", x.blue), next: "blueDown" },
+      blueDown: point(x.blue, 290, "bend", { next: blueToYellow ? "backWest" : "yellowDown" }),
       notch: point(x.notch, 205, "notch", { next: "yellow" }),
-      yellow: { ...station(x.yellow, 247, "寫信桌", "yellow", x.yellow), next: "yellowDown" },
-      yellowDown: point(x.yellow, 294, "bend", { next: wide ? "redDown" : "returnFork" }),
+      yellow: { ...station(x.yellow, 250, "寫信桌", "yellow", x.yellow), next: "yellowDown" },
+      yellowDown: point(x.yellow, 290, "bend", { next: wide ? "redDown" : "returnFork" }),
       exitTop: point(x.join, 151, "bend", { next: "collect" }),
-      exitLow: point(x.join, 294, "bend", { next: "collect" }),
+      exitLow: point(x.join, 290, "bend", { next: "collect" }),
       collect: station(x.collect, 229, "收件口", "green"),
     };
     if (wide) {
       if (!options.threeWay) nodes.C = fork(x.c, 151, "exitTop", "red");
-      nodes.red = { ...station(x.red, 225, "待修架", "red", x.red), next: "redDown" };
-      nodes.redDown = point(x.red, 294, "bend", { next: "exitLow" });
+      nodes.red = { ...station(x.red, 236, "待修架", "red", x.red), next: "redDown" };
+      nodes.redDown = point(x.red, 290, "bend", { next: "exitLow" });
     } else {
-      nodes.returnFork = fork(x.join, 294, "inspectEast", "collect");
-      nodes.inspectEast = point(x.join, 364, "bend", { next: "inspectWest" });
-      nodes.inspectWest = point(x.feed, 364, "bend", { next: "feed" });
+      nodes.returnFork = fork(x.join, 290, "inspectEast", "collect");
+      nodes.inspectEast = point(x.join, 346, "bend", { next: "inspectWest" });
+      nodes.inspectWest = point(x.feed, 346, "bend", { next: "feed" });
       delete nodes.exitLow;
     }
     if (blueToYellow) {
-      nodes.outlet = point(76, 151, "outlet", { name: "出信機" });
-      nodes.backWest = point(x.feed, 294, "bend", { next: "feed" });
+      nodes.outlet = point(x.outlet, 151, "outlet", { name: "出信機" });
+      nodes.backWest = point(x.feed, 290, "bend", { next: "feed" });
     }
     if (options.trayReturn) {
       nodes.collect.next = "trayEast";
       nodes.collect.track = { tray: true };
-      nodes.trayEast = point(x.collect, 383, "bend", { next: "trayWest", track: { tray: true } });
-      nodes.trayWest = point(x.feed, 383, "bend", { next: "feed", track: { tray: true } });
+      nodes.trayEast = point(x.collect, 325, "bend", { next: "trayWest", track: { tray: true } });
+      nodes.trayWest = point(x.feed, 325, "bend", { next: "feed", track: { tray: true } });
     }
     return board(name, tier, width, queue, nodes, options);
   }
@@ -123,20 +125,20 @@ const PuzzleBelts = (() => {
       backWest: point(290, 312, "bend", { next: "feed" }),
       collect: station(920, 153, "收件口", "green"),
     }),
-    3: board("斷帶間", "learn", 1000, ["green"], {
-      feed: point(149, 164, "feed", { name: "出信口", release: 149, next: "gap" }),
-      gap: point(391, 164, "gap", { next: "drive", track: { requires: "spare" } }),
-      drive: point(630, 164, "drive", { next: "collect", track: { requires: "drive" } }),
-      collect: { ...station(843, 244, "收件口", "green"), next: "backEast", track: { tray: true } },
-      backEast: point(714, 309, "bend", { next: "backWest", track: { tray: true } }),
-      backWest: point(149, 309, "bend", { next: "feed", track: { tray: true } }),
-      trayPit: point(405, 267, "catch", { name: "托盤落點" }),
+    3: board("斷帶間", "learn", 1170, ["green"], {
+      feed: point(290, 164, "feed", { name: "出信口", release: 290, next: "gap" }),
+      gap: point(500, 164, "gap", { next: "drive", track: { requires: "spare" } }),
+      drive: point(710, 164, "drive", { next: "collect", track: { requires: "drive" } }),
+      collect: { ...station(920, 244, "收件口", "green"), next: "backEast", track: { tray: true } },
+      backEast: point(790, 309, "bend", { next: "backWest", track: { tray: true } }),
+      backWest: point(290, 309, "bend", { next: "feed", track: { tray: true } }),
+      trayPit: point(430, 267, "catch", { name: "托盤落點" }),
     }, { gap: true, trayReturn: true }),
     4: sortingBoard("退件桌", "hard", ["yellow", "blue", "green"], {
       pieces: ["round", "triangle", "square"], missing: "triangle", autoFeed: true,
     }),
     5: sortingBoard("停擺的機器", "hard", ["red", "green", "yellow", "blue"], {
-      pieces: ["round", "square", "triangle"], missing: "square", parts: { x: 1460, stair: 1350 },
+      pieces: ["round", "square", "triangle"], missing: "square", parts: { x: 1440, stair: 1330 },
       autoFeed: true, threeWay: true, trayReturn: true,
     }),
     /* 要按上的站位都在 [250, 房寬-250]：手機左下搖桿、右下技能鈕壓不到 */
@@ -161,7 +163,7 @@ const PuzzleBelts = (() => {
       pieces: ["square", "round", "triangle"], missing: "round", parts: { x: 1440, stair: 1350 },
     }),
     8: sortingBoard("總分揀台", "mixed", ["blue", "yellow", "red", "green"], {
-      pieces: ["triangle", "square", "round"], missing: "triangle", parts: { x: 1460, stair: 1350 },
+      pieces: ["triangle", "square", "round"], missing: "triangle", parts: { x: 1440, stair: 1330 },
       blueToYellow: true, outlet: true, autoFeed: true,
     }),
   };

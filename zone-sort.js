@@ -33,6 +33,11 @@ function sortRooms(){
       intro:"出信口一次送一封。拉放行桿之前，先看擋板指哪裡。",
       doneText:"兩封都收到了！右邊的石門開了。",
       hints:sortHints("藍印是對方搬家了：先送去改址台換新地址，換成綠印再送收件口。","擋板指哪邊，信就往哪邊走。亮燈那一台的放行桿才拉得動。",40)}),
+    "sort-3":sortBeltRoom(3,null,[],{
+      goal:"目標：讓信走到右邊的收件口",
+      intro:"帶子斷了一截，拉放行桿只會掉下空托盤。先把路修好。",
+      doneText:"信送到了！右邊的石門開了。",
+      hints:sortHints("信還沒出來，掉下去的只是空托盤。先把斷掉的那一段補上。","帶子上的箭頭指哪邊，東西就往哪邊走。指反了就切轉向。",30)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"改址台和回起點共用一段帶子。看帶子上的大箭頭，方向不對，信就停住。",
@@ -64,8 +69,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
   Object.assign(ZONES.rooms,sortRooms());
 
   const grid=(x,y,w=1)=>({x,y,w,h:1});
-  const rooms={"sort-2":["兩色帶",grid(-3,0),"s-bg-belt"],"sort-7":["共用帶",grid(-5,-1,2),"s-bg-belt"],
-    "sort-9":["守衛房",grid(-3,-1),"s-bg-main",{kind:"guard",bossId:"pro-04"}]};
+  /* 往右走＝地圖往右：下排 1～6，上排 7～10（10 在廢信坑正上方） */
+  const rooms={"sort-2":["兩色帶",grid(-7,0),"s-bg-belt"],"sort-3":["斷帶間",grid(-6,0),"s-bg-belt"],
+    "sort-7":["共用帶",grid(-8,-1,2),"s-bg-belt"],"sort-9":["守衛房",grid(-4,-1),"s-bg-main",{kind:"guard",bossId:"pro-04"}]};
   Castle.registerZone("pro-04",{
     name:"分揀室",prefix:"分揀室",chapter:"pro",stageId:"pro-04",gateKey:"分揀室",legacyDefaultOpen:true,built:true,
     start:"sort-2",fallback:"trunk-hall",bgm:"search",
