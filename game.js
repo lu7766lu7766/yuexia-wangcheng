@@ -143,10 +143,11 @@ function relicHowTo(key){
 function checkRelicUnlocks(announce){
  if(!S.relics)S.relics={wolf:false,mist:false,bat:false};
  const newly=[];
- const rooms=validLit(S.lit).length;
+ const rooms=validLit(S.lit).length,idle=typeof autoStolen!=="undefined"&&autoStolen&&progressMark()===stolenBase;let filled=false;
  for(const key of Object.keys(RELICS))if(!S.relics[key]&&(rooms>=RELICS[key].rooms||S.boss<=0)){
-  S.relics[key]=true;
+  S.relics[key]=filled=true;
   if(relicUnlocked(key))newly.push(key);}
+ if(idle&&filled)stolenBase=progressMark(); /* 照過關數補算出來的能力不是新進度：重新整理後不可以因此蓋掉另一局的自動存檔 */
  if(newly.length&&announce){
   playCue("level-up");
   const names=newly.map(k=>RELICS[k].name).join("、");
