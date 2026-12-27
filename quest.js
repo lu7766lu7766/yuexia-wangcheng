@@ -83,11 +83,18 @@ function questLifeHtml(res){
   if(res.cards)return `<div class="q-life is-cards">${res.cards.map(c=>`<p class="is-${c.kind}">${QUEST_ICON[c.icon]||""}<b>${htmlText(c.title)}</b><span>${htmlText(c.sub)}</span></p>`).join("")}</div>`;
   return `<div class="q-life">${(res.life||[]).map(x=>`<p><b>${htmlText(x.t)}</b><span>${htmlText(x.d)}</span></p>`).join("")}</div>`;
 }
+/* 城門的結算與課堂筆記要講同一套東西：解謎版開著時，「城堡裡」的例子是閥門、鏡子、斷線的電報機那一版（zones-square），
+   關掉開關才用 quest-rooms 原本的表。分區程式沒載齊就先不列城門，免得寫出場景裡沒有的東西 */
+function questResult(id){
+  const room=questRoomData(id);if(!room?.result||id!=="pro-01")return room?.result;
+  if(!zonesReady())return null;
+  return Zones.active(id)?squareResult(room):room.result;
+}
 /* 線索頁的「課堂筆記」：點亮過的關，結算的那句話、生活例子與完整對照表 */
 function questNotesHtml(){
   if(typeof questRoomData!=="function")return "";
   return ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>{
-    const res=questRoomData(r.id)?.result;if(!res)return "";
+    const res=questResult(r.id);if(!res)return "";
     const rows=(res.rows||[]).map(row=>`<section class="is-${row.kind||"self"}"><h4>${QUEST_ICON[row.icon]||""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("");
     return `<details class="q-note-room"><summary>${htmlText(r.name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
   }).join("");

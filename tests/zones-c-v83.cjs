@@ -294,7 +294,11 @@ test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打�
   assert.deepEqual([got.lit, got.pass, (got.text.match(/經驗/g) || []).length], [['pro-01'], false, 1]);
   assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
   await T(page, 'primary'); assert.match(await run(page, () => document.querySelector('.q-core').textContent), /手機[\s\S]*連線/);
-  assert.match(await run(page, () => questNotesHtml()), /本機[\s\S]*伺服器/);
+  const notes = await run(page, () => questNotesHtml()), OLD = ['自鳴鐘', '石油燈', '傳訊水鏡', '信鴿架'], NEW = ['閥門', '鏡子', '城裡的鐘', '望塔回光', '遠方的鐘', '斷線的電報機'];
+  assert.match(notes, /本機[\s\S]*伺服器/);
+  assert.deepEqual([NEW.filter(w => !notes.includes(w)), OLD.filter(w => notes.includes(w))], [[], []], '課堂筆記寫的是守衛廳這一版');
+  const off = await run(page, () => { ZONES.on = false; const html = questNotesHtml(); ZONES.on = true; return html; });
+  assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('斷線的電報機')], [[], false], '關掉開關才用舊表');
   await T(page, 'button', '回到長廊'); await run(page, () => T.wake()); await hallReady(page);
   await toSquare(page); await toFight(page); await win(page);
   assert.deepEqual(await run(page, () => [S.lit.length, S.moonShards]), [1, got.shards]);
