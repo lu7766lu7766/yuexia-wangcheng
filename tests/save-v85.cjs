@@ -129,8 +129,9 @@ test('v85 來回換房 12 趟：沒有動畫留在已經拆掉的東西上', { t
 
 test('v85 分頁裡的大地圖存檔缺欄位或型別錯：重新整理照樣進得去', { timeout: 90000 }, async t => {
   const page = await open(t); await play(page); await enter(page, 'trunk-upper');
-  for (const bad of [{ zone: 'trunk', room: 'trunk-hall' }, { zone: 'trunk', room: 'trunk-hall', zones: { trunk: null, 'pro-01': 'x' }, echoes: 5 }]) {
-    await page.evaluate(c => { deviceWiped = true; const v = JSON.parse(sessionStorage.getItem(LIVE_STORE)); v.classes[v.cls].castle = c; v.castle = c; sessionStorage.setItem(LIVE_STORE, JSON.stringify(v)); sessionStorage.removeItem('wangcheng-autoreload-at'); }, bad);
+  for (const bad of [{ zone: 'trunk', room: 'trunk-hall' }, { zone: 'trunk', room: 'trunk-hall', zones: { trunk: null, 'pro-01': 'x' }, echoes: 5 }, { zone: 'trunk', room: 'trunk-hall', zones: { trunk: { seen: 42, solved: 7, log: 'x' } } }]) {
+    /* 自動存檔同時是另一局的、而且也壞在同一欄：開機比對兩份時不可以報錯 */
+    await page.evaluate(c => { deviceWiped = true; const a = { at: 1, run: 'other', rev: 'r', kept: false, job: 'builder', cls: '112', lit: 0, lv: 1, boss: 100, data: { ...JSON.parse(JSON.stringify(S)), castle: c, classes: { 112: { ...JSON.parse(JSON.stringify(S.classes['112'])), castle: c } } } }; localStorage.setItem(AUTO_STORE, JSON.stringify(a)); const v = JSON.parse(sessionStorage.getItem(LIVE_STORE)); v.classes[v.cls].castle = c; v.castle = c; sessionStorage.setItem(LIVE_STORE, JSON.stringify(v)); sessionStorage.removeItem('wangcheng-autoreload-at'); }, bad);
     await page.reload(); await page.waitForFunction(() => preloadState.done);
     assert.equal(await page.evaluate(() => typeof S.castle.zones), 'object');
     await page.evaluate(() => { if (!$('scr-title').classList.contains('hidden')) continueGame(); }); await ready(page);

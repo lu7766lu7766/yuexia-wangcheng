@@ -40,7 +40,7 @@ function progressCastle(c,quest){
   if(!isRecord(z))continue;
   const sid=typeof Castle!=="undefined"&&Castle.zone(id)?.stageId||id;
   if(quest?.[sid]?.world)continue;
-  const part=[(z.seen||[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
+  const part=[(Array.isArray(z.seen)?z.seen:[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
   if(part.some(x=>x&&Object.keys(x).length))zones.push([id,...part]);
  }
  return zones.length||c.rest||c.echoes?.length||c.rewards?.length?[zones,c.rest,c.echoes,c.rewards]:undefined}
