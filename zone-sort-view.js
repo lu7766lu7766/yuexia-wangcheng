@@ -154,7 +154,7 @@ function sortBeltView(room,state,cfg){
     g.fillStyle(0x3a3240,1).fillRect(x-40,y+12,80,7).fillStyle(0xb08d4a,1).fillRect(x-40,y+12,80,2);
     for(const dx of [-28,28])g.fillStyle(0x3a3240,1).fillTriangle(x+dx-6,y+19,x+dx+6,y+19,x+dx,y+33);
     img("tray",x,y+2,3.15,1.25).setTint(0x6a6488); /* 暗的空盤：東西會掉到這裡 */
-    room.plate(x-80,y+14,"托盤落點");
+    room.plate(x-70,y+14,"托盤落點"); /* 跟放行出信口的桿子水平差滿 70：站在桿前時名牌讓位不會把它推到「出信口」旁邊貼著 */
   }
 
   /* ---------- 隔牆口（樓上送零件） ---------- */

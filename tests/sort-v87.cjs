@@ -490,6 +490,18 @@ test('v88 帶子聲：信停下的同一刻收掉，不接下一段；走到一�
   assert.equal(await page.evaluate(() => belt.length), after, '離房後不可再響');
 });
 
+test('v88 第 3 房手機：站在放行桿前，「出信口」和「托盤落點」兩個名牌不貼在一起', { timeout: 100000 }, async t => {
+  const page = await open(t, { viewport: { width: 667, height: 375 }, touch: true });
+  await go(page, 'sort-3');
+  await page.evaluate(() => { const q = battleScene.quest, lever = q.thing('release:feed'); q.lastX = lever.x; battleScene.hero.setPosition(lever.x, lever.base); battleScene.syncHeroBody(); });
+  await page.waitForTimeout(1500);
+  const gap = await page.evaluate(() => {
+    const box = text => battleScene.children.list.find(c => c.text === text).getBounds(), a = box('出信口'), b = box('托盤落點');
+    return Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+  });
+  assert.ok(gap >= 12, '兩個名牌只隔 ' + gap);
+});
+
 /* 手機：按鍵、搖桿、小地圖底下不放要按的東西；上方的提示與目標不壓到盤面 */
 for (const [w, h] of [[667, 375], [844, 390]]) {
   test(`v87 手機 ${w}×${h}：每房要按的東西不被擋，上方文字不壓盤面`, { timeout: 300000 }, async t => {
