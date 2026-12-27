@@ -65,8 +65,8 @@ async function clearRoom(page, id, reload) {
   await hall(page);
 }
 
-/* v83 城門解謎版：吊橋 → 前庭 → 廣場出題對戰 → 回前庭收回信 → 回長廊。
-   九區解謎的逐步走法在 zones-c-v83（三職全程）走過，這裡把鑰匙補上。 */
+/* v83 城門解謎版：吊橋 → 前庭 → 內門機房 → 廣場出題對戰 → 回前庭收回信 → 回長廊。
+   各房解謎的逐步走法在 zones-c-v83（三職全程）走過，這裡把鑰匙和機房的機關補上。 */
 async function clearCity(page) {
   const zone = key => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 40000 });
   await page.evaluate(() => openRoom('pro-01')); await zone('bridge');
@@ -74,6 +74,8 @@ async function clearCity(page) {
   assert.equal(await page.evaluate(() => battleScene.quest.gateOpen), false, '沒有鑰匙城門不開');
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'toBridge'); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 40000 });
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('engine1');
+  await page.evaluate(() => { zoneWorld().solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); Zones.enter('court', 'gate'); }); await zone('court');
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('square');
   await page.evaluate(() => battleScene.quest.meetStatue()); await say(page);
   for (let i = 0; i < 4 && !await page.evaluate(() => questState('pro-01').pass); i++) await answer(page);

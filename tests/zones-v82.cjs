@@ -162,7 +162,7 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); });
   assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：找三把鑰匙打開城門（3/3）');
   await jump(page, 'court', 'toBridge'); await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 10000 });
-  assert.deepEqual(await page.evaluate(() => [battleScene.quest.goal(), $('tutorialMsg').textContent]), ['城門打開了！', '城門打開了！從大門走進守衛廳。'] /* v83 廣場做好了 */);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.goal(), $('tutorialMsg').textContent]), ['目標：走進內門機房', '城門打開了！裡面還有一道內門，從大門走進去。'] /* v83 城門後先是內門機房 */);
 });
 
 test('探索倒下：回到進房的門口、血補一半、機關保留、不算敗北', { timeout: 90000 }, async t => {
