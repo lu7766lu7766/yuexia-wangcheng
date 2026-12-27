@@ -37,6 +37,8 @@ const PRECACHE = [
   "zone-hall.js?v=87",
   "puzzle-rails.js?v=87",
   "zone-map.js?v=87",
+  "puzzle-stack.js?v=87",
+  "zone-stack.js?v=87",
   "zone-ch1.js?v=87",
   "castle-map.js?v=87",
   "jobs.js?v=87",
@@ -140,6 +142,8 @@ const HOME_ON_UPDATE = [
   "assets/hd82/deco-gear.webp",
   "assets/hd82/deco-letter.webp",
   "assets/hd82/deco-floor-line.webp",
+  "assets/hd90/trunk/lift.webp",
+  "assets/hd90/trunk/lift-chain.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -185,22 +189,29 @@ const OFFLINE_ASSETS = [
   "assets/hd90/chars/hero-carry-mechanic-f.webp",
   "assets/hd90/chars/hero-carry-mechanic-m.webp",
   "assets/hd90/stack/bg-stack-yard.webp",
+  "assets/hd90/stack/seat-glow.webp","assets/hd90/stack/frame-wide.webp","assets/hd90/stack/frame-half.webp","assets/hd90/stack/framed-block.webp","assets/hd90/stack/framed-post.webp","assets/hd90/stack/rubble.webp","assets/hd90/stack/rubble-slide.webp","assets/hd90/stack/rack-flat-hook.webp","assets/hd90/stack/rack-legs.webp","assets/hd90/stack/plank-1.webp","assets/hd90/stack/plank-2.webp","assets/hd90/stack/plank-3.webp","assets/hd90/stack/rail-1.webp","assets/hd90/stack/rail-2.webp","assets/hd90/stack/rail-3.webp","assets/hd90/stack/seat-big.webp","assets/hd90/stack/latch.webp","assets/hd90/stack/gate.webp",
   "assets/hd90/stack/stone-big.webp",
+  "assets/hd90/stack/stone-core.webp",
+  "assets/hd90/stack/stone-dot.webp",
+  "assets/hd90/stack/stone-twin.webp",
   "assets/hd90/stack/stone-mid.webp",
   "assets/hd90/stack/stone-one.webp",
   "assets/hd90/stack/stone-small.webp",
   "assets/hd90/stack/stone-three.webp",
   "assets/hd90/stack/stone-two.webp",
-  "assets/hd90/trunk/bg-ante.webp",
+  "assets/hd90/trunk/bg-ante-narrow.webp",
   "assets/hd90/trunk/bg-boss.webp",
   "assets/hd90/trunk/bg-fork.webp",
-  "assets/hd90/trunk/bg-rift.webp",
+  "assets/hd90/trunk/bg-rift-narrow.webp",
   "assets/hd90/trunk/blank-tablet.webp",
   "assets/hd90/trunk/boss-door.webp",
   "assets/hd90/trunk/echo-door-on.webp",
   "assets/hd90/trunk/echo-door.webp",
   "assets/hd90/trunk/lift-chain.webp",
   "assets/hd90/trunk/lift.webp",
+  "assets/sfx90/frame-fall-1.wav",
+  "assets/sfx90/rack-click-1.wav",
+  "assets/sfx90/stone-grow-1.wav",
   "assets/sfx90/stone-pick-1.wav",
   "assets/sfx90/stone-put-lg-1.wav",
   "assets/sfx90/stone-put-md-1.wav",
@@ -858,7 +869,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|zone-ch1\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|carry\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

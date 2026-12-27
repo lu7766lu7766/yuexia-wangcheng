@@ -875,6 +875,8 @@ class ZoneRoom{
     if(op.ready&&!op.ready())return op.needMsg;
     if(op.need&&!this.opened(op.need))return this.needText(op);
     if(op.needShort&&!zoneWorld(this.zoneId).short.includes(op.needShort))return op.needMsg||"這條捷徑要從另一邊打開。";
+    const form={wolf:"狼",bat:"蝙蝠",mist:"霧"}[op.ability]; /* 樓梯型的密室：按上也要先變身 */
+    if(form&&this.s.form!==form)return "需要「"+form+"」型態才能通過這條捷徑。";
     return "";
   }
   /* pad＝升降台的圖：人跟平台一起移出畫面再換房 */
@@ -991,7 +993,8 @@ class ZoneRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,y=s.hero.body.bottom,m=CASTLE.edgeMargin,w=s.worldW;
     const abilMap={wolf:"狼",bat:"蝙蝠",mist:"霧"};
-    const upPressed=KeyInput.isDown("up")||(BattleInput.axisY<-.45);
+    /* 鍵盤的 ↑ 綁在「進門」；飛行中按上不走機關那條路（tryEnterDoor），樓梯型的密室在這裡接 */
+    const upPressed=(s.flying&&KeyInput.isDown("door"))||(BattleInput.axisY<-.45);
     const downPressed=KeyInput.isDown("down")||(BattleInput.axisY>.45);
     let hit=null;
     for(const op of ops){
