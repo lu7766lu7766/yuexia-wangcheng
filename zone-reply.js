@@ -565,9 +565,9 @@ function replyGateView(room,initState,cfg){
     return pts[pts.length-1]||def.chase.safePoints[0];
   }
 
-  /* ---- 出口石門（解開才顯現亮綠光與可過標誌） ---- */
+  /* ---- 出口石門（解開才顯現柔和淡綠光暈，邊緣漸淡不蓋住門牌與門） ---- */
   const exitZ=def.zones[def.exitZone];
-  const exitGlow=s.add.ellipse(exitZ.x,GROUND_Y-86,108,184,0x34d399,.25).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.8).setVisible(PuzzleGates.solved(initState));
+  const exitGlow=s.add.image(exitZ.x,GROUND_Y-86,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6ee7b7).setScale(2.8,4.0).setAlpha(.28).setDepth(2.8).setVisible(PuzzleGates.solved(initState));
   /* 窄房（如房 2 寬 1080）右側補上暗色石牆，避免寬畫面右緣出現空隙 */
   if(def.width<1170){
     const gw=1170-def.width;

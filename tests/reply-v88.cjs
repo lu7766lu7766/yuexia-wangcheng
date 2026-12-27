@@ -456,7 +456,7 @@ test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊�
 });
 
 for (const [w, h] of [[667, 375], [844, 390]]) {
-  test(`v88 手機 ${w}×${h}：房 2 open:moon 與房 8 追逐鈕不被搖桿／按鍵擋住`, { timeout: 90000 }, async t => {
+  test(`v88 手機 ${w}×${h}：房 2 open:moon 與房 8 追逐鈕不被搖桿／按鍵擋住`, { timeout: 150000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });
     await enterReply(page, 'reply-2');
     await page.waitForTimeout(400);
@@ -482,6 +482,18 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
       await go(page, 'reply-7');
       await page.waitForTimeout(350);
       await shot(page, 'reply-7-844');
+      /* v89 截圖：第 3、5、7、8 房解開後 844×390（檢核 exitGlow 柔光與縮小後小地圖名牌讓位） */
+      await page.evaluate(() => {
+        const solved = zoneWorld('pro-05').solved;
+        for (const f of ['reply-3', 'reply-5', 'reply-7', 'reply-8']) if (!solved.includes(f)) solved.push(f);
+        save(true);
+      });
+      for (const [key, x] of [['reply-3', 980], ['reply-5', 1420], ['reply-7', 1490], ['reply-8', 1520]]) {
+        await go(page, key, key === 'reply-8' ? 'to-reply7' : '');
+        await page.evaluate(px => { battleScene.quest.place(px, GROUND_Y); }, x);
+        await page.waitForTimeout(450);
+        await shot(page, `${key}-solved-844`);
+      }
     }
   });
 }

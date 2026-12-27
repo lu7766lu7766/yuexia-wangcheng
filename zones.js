@@ -73,7 +73,7 @@ const ZONES={
 /* ===== 進出房間 ===== */
 /* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
 const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
-  document.body.classList.remove("hero-high");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
+  document.body.classList.remove("hero-high","stick-yield");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
 /* v84 單一來源：已註冊區一律讀寫 S.castle.zones[區]，q.world 僅為相容舊程式的同一物件參照 */
 function zoneWorld(zoneId){
   const zid=zoneId||(typeof battleScene!=="undefined"&&battleScene?.quest?.zoneId)||ZONES.stage;
@@ -219,7 +219,9 @@ const Zones={
     };
     if(needTex.length){
       const curtain=s.add.rectangle(585,270,1400,600,0x050614,1).setScrollFactor(0).setDepth(60);
-      const dropCurtain=()=>{try{if(curtain.active)curtain.destroy()}catch{}};
+      const wait=s.add.text(585,270,"載入中…",{fontFamily:FLOAT_FONT,fontSize:"24px",color:"#c6cff0"}).setOrigin(.5).setScrollFactor(0).setDepth(61).setVisible(false);
+      const showWait=setTimeout(()=>{if(wait.active)wait.setVisible(true)},900); /* 網路慢時讓人知道沒有當掉 */
+      const dropCurtain=()=>{clearTimeout(showWait);try{if(curtain.active)curtain.destroy();if(wait.active)wait.destroy()}catch{}};
       const leave=()=>{s.events.off("resume",arrive);dropCurtain()};
       s.events.once("shutdown",leave);
       const arrive=()=>{
@@ -566,7 +568,8 @@ class ZoneRoom{
     if(typeof CastleMap!=="undefined")CastleMap.prepare(key);
     const over=castleOn()&&CITY_THINGS[key]||{};
     this.things=[...data.things,...zoneExtra(key)].map(raw=>{const d={base:GROUND_Y,...raw,...over[raw.id]};return Object.assign(ZONE_PARTS[d.type]?.(this,d)||{},{id:d.id,type:d.type,x:d.x??d.x1??d.slots?.[d.start],base:d.base,def:d})});
-    this.buildOpenWalls();
+    this.buildOpenWalls();AudioSfx.prepare(S.job,zoneSounds(this.zoneId)); /* 這一區自己的機關音效 */
+    if(typeof FOE_ART!=="undefined")s.readyFoes(roomFoes(key)); /* 房裡的演出（偷信鬼）在怪出場前就要用到 */
     const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
     /* v84 一般換房節流存檔；首次進房／關鍵事件維持立即存 */
     if(typeof Castle!=="undefined"&&opts.edge&&!first){
@@ -765,6 +768,18 @@ class ZoneRoom{
     const near=!isDesktop()&&Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
     g.setAlpha(near?0:1);
   }
+  /* 手機：寬房的鏡頭停在房尾時，拉桿或名牌會轉到左下搖桿底下（鏡頭再怎麼限制都會有一支在那裡）。
+     沒在按搖桿時讓搖桿淡下去，看得見底下有什麼 */
+  yieldStick(time){
+    if(isDesktop()||time<(this.stickAt||0))return;this.stickAt=time+150;
+    const base=$("joyBase");if(!base)return;
+    const view=this.s.cameras.main.worldView,c=this.s.game.canvas.getBoundingClientRect(),b=base.getBoundingClientRect(),k=c.width/1170,m=c.height/540;
+    document.body.classList.toggle("stick-yield",this.things.some(t=>{
+      if(!t.use)return false;
+      const x=c.left+(t.x-view.x)*k,y=c.top+((t.base??GROUND_Y)-40)*m;
+      return x>b.left-20&&x<b.right+20&&y>b.top-20&&y<b.bottom+20;
+    }));
+  }
   nodeOf(key){return ZONES.rooms[key]?.node??key}
   get mapTitle(){
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
@@ -776,6 +791,7 @@ class ZoneRoom{
     /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
     const small=!!this.data.things?.some(t=>t.type==="puzzle"),k=small?.42:1;
     this.mapG.setScale(k).setPosition(1150*(1-k),96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
+    this.mapArea=small?{x:1150-(1150-ZONE_MAP.x)*k-4,top:ZONE_MAP.top,bottom:ZONE_MAP.top+(ZONE_MAP.bottom-ZONE_MAP.top)*k+4}:ZONE_MAP; /* 名牌要讓開的範圍跟著縮 */
     if(typeof CastleMap!=="undefined"&&CastleMap.active()){CastleMap.drawMini(this);return} /* v84 跟大地圖同一份資料 */
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     const mapData=z?.map&&Object.keys(z.map).length?z.map:ZONES.map;
@@ -982,7 +998,8 @@ class ZoneRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,y=s.hero.body.bottom,m=CASTLE.edgeMargin,w=s.worldW;
     const abilMap={wolf:"狼",bat:"蝙蝠",mist:"霧"};
-    const upPressed=KeyInput.isDown("up")||(BattleInput.axisY<-.45);
+    /* 往上＝「進門」鍵（預設 ↑）；飛行中按上升鍵也算；手機推搖桿。（沒有 up 這個按鍵代號） */
+    const upPressed=KeyInput.isDown("door")||(s.flying&&(KeyInput.isDown("jump")||BattleInput.jump))||(BattleInput.axisY<-.45);
     const downPressed=KeyInput.isDown("down")||(BattleInput.axisY>.45);
     let hit=null;
     for(const op of ops){
@@ -1162,17 +1179,17 @@ class ZoneRoom{
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     for(const w of this.walls)w.sprite?.setVisible(w.show());
-    this.drawGoal();this.makeRoom(b);
+    this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;
-    const cam=s.cameras.main,ease=Math.min(1,dt/90);
+    const cam=s.cameras.main,ease=Math.min(1,dt/90),area=this.mapArea||ZONE_MAP;
     for(const p of this.plates){
       if(p.show)p.t.setVisible(p.show());
       /* 只讓原本就在主角腳上方的名字往上讓：平台下面的名牌不能被拉到畫面外 */
       const want=at&&p.y0<b.bottom&&Math.abs(p.x-at.x)<70?Math.min(p.y0,b.bottom-226):p.y0;p.t.y+=(want-p.t.y)*ease;
       /* 半截在畫面外、壓到右上小地圖、或中層的名字被推到目標文字那裡時淡掉（跟長廊門牌一樣） */
-      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y<100&&p.t.y<p.y0-1||x+half>ZONE_MAP.x&&p.t.y>ZONE_MAP.top&&p.t.y<ZONE_MAP.bottom;
+      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y<100&&p.t.y<p.y0-1||x+half>area.x&&p.t.y>area.top&&p.t.y<area.bottom;
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
     }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){

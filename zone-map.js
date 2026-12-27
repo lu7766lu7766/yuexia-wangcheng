@@ -820,7 +820,8 @@ function mapRailView(room,state,d){
       }
       cartFront?.setPosition(sx,sy+10).setVisible(true);
     }
-    zoneSfx("cart-roll");s.fxDust(sx,sy+14,.6,.5);
+    zoneSfxHold("cart-roll");s.fxDust(sx,sy+14,.6,.5);
+    const rumble=s.time.addEvent({delay:1130,loop:true,callback:()=>zoneSfxHold("cart-roll")}); /* 音檔 1.2 秒：車還在跑就接下一段 */
     if(handles[run.action]?.im)s.tweens.add({targets:handles[run.action].im,angle:{from:0,to:24},duration:160,yoyo:true});
     s.tweens.addCounter({from:0,to:len,duration:travel,ease:"Sine.InOut",onUpdate:tw=>{
       const [cx,cy,ang]=sample(pts,tw.getValue());
@@ -828,7 +829,7 @@ function mapRailView(room,state,d){
       if(riderPic)riderPic.setPosition(cx,cy+2).setAngle(ang*.25);
       if(cartFront)cartFront.setPosition(cx,cy+10).setAngle(ang);
     },onComplete:()=>{
-      zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.75,.5);
+      rumble.remove();zoneSfxStop("cart-roll");zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.75,.5);
     }});
     return travel+120;
   }
@@ -929,7 +930,7 @@ function mapRailView(room,state,d){
         riderPic.setScale(136/fh);riderPic.setCrop(0,0,fw,Math.round(fh*.46));riderPic.setFlipX(toWest);
       }
       cartFront?.setPosition(sx,sy+10).setVisible(true);
-      zoneSfx("cart-roll");s.fxDust(sx,sy+14,.6,.5);
+      zoneSfxHold("cart-roll");s.fxDust(sx,sy+14,.6,.5);
       s.tweens.addCounter({from:sx,to:ex,duration:1050,ease:"Sine.InOut",onUpdate:tw=>{
         const cx=tw.getValue();
         cart.setPosition(cx,sy).setAngle(0);
@@ -942,7 +943,7 @@ function mapRailView(room,state,d){
         s.hero.x=ex;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);
         s.cameras.main.startFollow(s.hero,false,.08,.08);
         runningCart=false;room.phase="explore";
-        zoneSfx("cart-stop");s.fxDust(ex,sy+12,.75,.5);
+        zoneSfxStop("cart-roll");zoneSfx("cart-stop");s.fxDust(ex,sy+12,.75,.5);
         room.say0(toWest?"抵達西岸了。往左通往補橋總站。":"抵達東岸了。往右回礦坑。");
       }});
     };
@@ -973,7 +974,7 @@ function mapRailView(room,state,d){
         updateLit(after);
       }else if(action.startsWith("turn:")){
         const id=action.slice(5),n=graph.nodes[id],tt=ttArrows[id],h=handles[action];
-        zoneSfx("turntable");
+        zoneSfx("turn-table");
         const targetAng=edgeDirAngle(id,activeEdgeOf(n,after));
         if(tt?.arr){s.tweens.killTweensOf(tt.arr);s.tweens.add({targets:tt.arr,angle:targetAng,duration:260,ease:"Back.Out"})}
         if(h?.chevron){s.tweens.killTweensOf(h.chevron);s.tweens.add({targets:h.chevron,angle:targetAng,duration:260,ease:"Back.Out"})}
@@ -1316,7 +1317,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
-       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7"},
+       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-140},{x1:790,x2:950,top:GROUND_Y-140}],
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
