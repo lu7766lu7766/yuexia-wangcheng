@@ -143,6 +143,10 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/hd90/chars/guard-mason.webp",
+  "assets/hd90/chars/guard-mason-head.webp",
+  "assets/hd90/chars/guard-frame.webp",
+  "assets/hd90/chars/guard-headless.webp",
   "assets/hd90/chars/boss-nameless-door-in.webp",
   "assets/hd90/chars/boss-nameless-door-out.webp",
   "assets/hd90/chars/boss-nameless-fall.webp",

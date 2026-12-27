@@ -11,7 +11,13 @@ const FOE_ART={
   boneguard:{dir:"assets/hd90/chars/",right:true,cols:3,names:["idle","walk-1","walk-2","guard","windup","bash","recover","hurt","fall"],
     s:{file:"foe-boneguard-s.webp",w:280,h:231,foot:227,stature:224}},
   rollbug:{dir:"assets/hd90/chars/",right:true,cols:3,names:["idle","walk-1","walk-2","curl","roll-1","roll-2","uncurl","hurt","fall"],
-    s:{file:"foe-rollbug-s.webp",w:490,h:218,foot:214,stature:176}}
+    s:{file:"foe-rollbug-s.webp",w:490,h:218,foot:214,stature:176}},
+  "guard-mason":{dir:"assets/hd90/chars/",file:"guard-mason.webp",w:460,h:429,cols:4,foot:425,stature:421,
+    names:["idle","windup-a","strike-a","windup-b","strike-b","recover","hurt","fall"]},
+  "guard-frame":{dir:"assets/hd90/chars/",file:"guard-frame.webp",w:546,h:429,cols:4,foot:425,stature:398,
+    names:["idle","windup-a","strike-a","windup-b","strike-b","recover","hurt","fall"]},
+  "guard-headless":{dir:"assets/hd90/chars/",file:"guard-headless.webp",w:444,h:433,cols:4,foot:429,stature:421,
+    names:["idle","windup-a","strike-a","windup-b","strike-b","recover","hurt","fall"]}
 };
 const FOE_DIR="assets/hd81/";
 function foeFile(kind,small){
@@ -42,6 +48,10 @@ const STONE_FOES={
 /* 守衛每招每段的姿勢。字串＝固定一格；[格…, 毫秒]＝循環；{seq:[[格,毫秒]…]}＝依序，最後一格停住。
    late＝預備的後段（快出手了）；其餘鍵對應招式裡的 stage 或 sub。 */
 const FLAP=["flyup","flymid","flydown","flymid",120],FLAP_FAST=["flyup","flymid","flydown","flymid",70];
+const CH1_GUARD_IDLE={perch:"idle",rest:"idle",roar:"windup-b",hurt:"hurt",down:"fall"};
+const CH1_GUARD_POSE_A={wind:"windup-a",act:"strike-a",open:"recover"};
+const CH1_GUARD_POSE_B={wind:"windup-b",act:"strike-b",open:"recover"};
+const MASON_HEAD_ART=["guard-mason-head","assets/hd90/chars/guard-mason-head.webp"];
 const FOE_ACTS={
   gargoyle:{perch:"perch",rest:FLAP,roar:"raise",hurt:"hurt",down:"stun",leap:"flyup",land:"slam",
     dive:{wind:FLAP_FAST,late:"flyup",act:"dive",open:{seq:[["slam",480],["stun",0]]}},
@@ -67,7 +77,10 @@ const FOE_ACTS={
     quillRain:{wind:"raise",act:["raise","strike",350],open:{seq:[["strike",280],["drift",0]]}},
     inkWave:{wind:"raise",late:"sweep0",act:"sweep",open:{seq:[["sweep",420],["drift",0]]}},
     rogueRune:{wind:"cast",act:"cast",open:{seq:[["hurt",280],["stun",0]]}},
-    strike:{wind:"drift",raise:"raise",hit:"strike",open:{seq:[["strike",280],["sweep0",0]]}}}
+    strike:{wind:"drift",raise:"raise",hit:"strike",open:{seq:[["strike",280],["sweep0",0]]}}},
+  "guard-mason":{...CH1_GUARD_IDLE,masonHead:CH1_GUARD_POSE_A,masonCollapse:CH1_GUARD_POSE_B},
+  "guard-frame":{...CH1_GUARD_IDLE,frameGrab:CH1_GUARD_POSE_A,frameSpin:CH1_GUARD_POSE_B},
+  "guard-headless":{...CH1_GUARD_IDLE,lampSwing:CH1_GUARD_POSE_A,giantStomp:CH1_GUARD_POSE_B}
 };
 function foePose(spec,t){
   if(!spec||typeof spec==="string")return spec||null;
@@ -96,8 +109,10 @@ const FOE_BACKUP={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoi
 const FOE_SCENE={
   /* 小怪用小張圖集（foe-<怪>-s），守衛戰才載入大張 */
   loadFoes(load){
-    const guard=this.cfg.mode==="quest"?questRoomData(this.cfg.questId)?.boss?.pose:null;
+    const room=this.cfg.zone&&ZONES.rooms[this.cfg.zone];
+    const guard=this.cfg.mode==="quest"?(room?.questData?.()||questRoomData(this.cfg.questId))?.boss?.pose:null;
     if(foeFile(guard,false))load("foe-"+guard,foeFile(guard,false));
+    if(guard==="guard-mason")load(...MASON_HEAD_ART);
     for(const kind of sceneFoes(this.cfg))load("foe-"+kind+"-s",foeFile(kind,true));
   },
   foeSheet(kind,small){
@@ -169,22 +184,26 @@ const FOE_SCENE={
       g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),GROUND_Y-9,Math.abs(to-from),10);
       g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,GROUND_Y-10,to,GROUND_Y-10);
       if(a.age<d.wind)return;
-      a.age=0;a.stage="go";
+      a.age=0;a.stage="go";a.lastX=m.x;
       m.setData("telegraphUntil",0);
       this.foeAct(m,"go");
       playCue("foe-blade",.83);
     }
     if(a.stage==="go"){
-      const from=m.x;
-      const step=a.dir*Math.min(d.rush*dt*slow/1000,Math.max(0,(a.end-m.x)*a.dir));
-      m.body.reset(from+step,m.y);
-      const lo=Math.min(from,m.x)-(a.dir>0?24:d.front),hi=Math.max(from,m.x)+(a.dir>0?d.front:24);
-      if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>m.body.bottom-d.high&&h.body.top<m.body.bottom+8){
+      const from=a.lastX,x=m.x;
+      a.lastX=x;
+      const lo=Math.min(from,x)-(a.dir>0?24:d.front),hi=Math.max(from,x)+(a.dir>0?d.front:24),foot=m.body.bottom;
+      if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>foot-d.high&&h.body.top<foot+8){
         a.hit=true;
         this.readDashInput();
         this.hurtHero(m.elite?.dmg||d.dmg,m.x);
       }
-      if(Math.abs(a.end-m.x)>.5)return;
+      const left=(a.end-x)*a.dir,wall=a.dir>0?m.body.blocked.right:m.body.blocked.left;
+      if(left>2&&!wall&&m.body.bottom<=GROUND_Y+19){
+        m.setVelocityX(a.dir*Math.min(d.rush*slow,left*1000/dt));
+        return;
+      }
+      m.setVelocityX(0);
       a.stage="rest";a.age=0;
       this.foeAct(m,"rest");
       this.fxDust(m.x,GROUND_Y+2,1.15,.58);
