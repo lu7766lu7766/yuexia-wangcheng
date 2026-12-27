@@ -220,7 +220,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal');
   const code = await page.textContent('#passCode');
-  assert.equal(code.replace(/-/g, '').length, 60);
+  assert.equal(code.replace(/-/g, '').length, 72); /* v87 加了地圖室，前 60% 跨兩未亮區 → v4 自動 72 字 */
   for (const [name, viewport] of [['landscape', { width: 844, height: 390 }], ['small', { width: 667, height: 375 }]]) {
     await page.setViewportSize(viewport);
     const fit = await page.evaluate(() => {
@@ -234,7 +234,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.setViewportSize({ width: 844, height: 390 });
   await page.click('text=顯示／收起 QR 碼');
   const seen = await scan(t, page);
-  assert.deepEqual(seen, [BASE + '#code=' + code]);
+  assert.deepEqual(seen, [BASE + '#code=' + code.replace(/-/g, '')]); /* v4 QR 省略連字號省空間 */
 
   const other = await open(t);
   await other.click('#btnLoad'); await other.fill('#passInput', code.toLowerCase().replace(/-/g, ' ')); await other.press('#passInput', 'Enter');
@@ -278,7 +278,7 @@ test('v4 兩區、三區各解一半：機關、房間、寶箱、鑰匙、捷�
     const short = two(); short['pro-02'].solved = [...PASS_ZONES[1].flags]; short['pro-02'].short = ['trunk'];
     out.short = trip(stateOf(short, []));
     fakeZones(3);
-    const three = Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])); three['fake-3'].solved.push('trunk'); three['fake-3'].short.push('trunk');
+    const three = Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])); const z3 = PASS_ZONES[2].id; three[z3].solved.push('trunk'); three[z3].short.push('trunk');
     out.three = trip(stateOf(three, []));
     return out;
   });

@@ -1,4 +1,4 @@
-/* v82 載入瘦身：真實 service worker 下首次到長廊 ≤6MB、延後的圖用到時都在、閒置只預抓一關、下載全部後可離線、清單完整 */
+/* v82 載入瘦身：真實 service worker 下首次到長廊 ≤5.2MB、延後的圖用到時都在、閒置只預抓一關、下載全部後可離線、清單完整 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -10,11 +10,14 @@ const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
-const LIMIT = 6e6;
+/* v87：上限由 6MB 降到 5.2MB。舊長廊的石牆與亮門、沒遇到的小怪改成用到才抓，三職都在 5MB 以下；降上限是防止再長回去 */
+const LIMIT = 5.2e6;
+/* 大地圖上第一次進遊戲用不到的圖 */
+const LATE = /corridor-|door-(lit|boss)\.webp|foe-(gargoyle|imp|grimoire)-s/;
 const MIME = { '.svg': 'image/svg+xml', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 
 /* 照 GitHub Pages 的樣子送：文字檔壓縮、快取 10 分鐘、帶 ETag。log 記實際送出的位元組 */
-async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing = () => false } = {}) {
+async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing = () => false, delay = () => 0 } = {}) {
   const log = [];
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), file = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname.slice(1)), full = path.join(root(), file);
@@ -23,7 +26,10 @@ async function serve(t, { root = () => ROOT, transform = (_f, b) => b, missing =
     const head = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'max-age=600', ETag: '"' + require('node:crypto').createHash('sha1').update(body).digest('hex') + '"' };
     if (req.headers['if-none-match'] === head.ETag) { log.push([file, 0]); res.writeHead(304, head); res.end(); return; }
     if (/\.(js|css|html|webmanifest)$/.test(file)) { body = zlib.gzipSync(body); head['Content-Encoding'] = 'gzip'; }
-    head['Content-Length'] = body.length; log.push([file, body.length]); res.writeHead(200, head); res.end(body);
+    head['Content-Length'] = body.length; log.push([file, body.length]);
+    const send = () => { res.writeHead(200, head); res.end(body); }, wait = delay(file, body.length);
+    if (wait < 0) return; /* 連線卡住：一直不回應 */
+    if (wait) setTimeout(send, wait); else send();
   });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -84,7 +90,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
 });
 
 for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['appraiser', '男版']]) {
-  test(`v82 首次載入到可操作長廊 ≤6MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
+  test(`v82 首次載入到可操作長廊 ≤5.2MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
     const srv = await serve(t), page = await open(t, srv.base);
     await start(page, job, gender); await controlled(page);
     /* 其餘音效在場面出來後才於背景補，不擋進場，另計；進場前那一批（按鈕、門、揮擊）照算 */
@@ -92,7 +98,7 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
     const bytes = srv.log.reduce((n, [f, b]) => n + (/assets\/sfx/.test(f) && !early.some(k => f.includes('/' + k + '-')) ? 0 : b), 0);
     console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
     assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
-    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f)), [], '用不到的先不抓');
+    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f) || LATE.test(f)), [], '用不到的先不抓');
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
     /* 第一次開就用過的東西要進得了快取 */
     await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && 'assets/hd65/' + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });
@@ -160,6 +166,125 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
   assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), BOSS_ART.names.filter(n => !battleScene.textures.exists('boss-' + n + '-v50')),
     ['boss-shield-rune', 'boss-seal-altar', 'boss-seal-gem', 'boss-ledge-stone'].filter(k => !battleScene.textures.exists(k))]), ['', [], []]);
+});
+
+/* v87：延後抓的圖，網路慢也不能缺。圖片一律晚 1.2 秒，大的再照 120KB/s 算，比背景等待上限（5 秒）更慢的也有 */
+const slow = (file, bytes) => /assets\/.*\.(webp|png|svg)$/.test(file) ? 1200 + bytes / 120 : 0;
+const artOf = page => page.evaluate(() => {
+  const s = battleScene;
+  return { missing: s.missing.join(), mobs: s.mobs.getChildren().map(m => [m.getData('pre'), m.texture.key, m.texture.key === '__MISSING' || m.frame.name === '__BASE']) };
+});
+const inRoom = (page, key) => page.waitForFunction(k => battleScene?.sys.isActive() && battleScene.quest?.key === k && !battleScene.quest.busy && battleScene.hero?.body.blocked.down, key, { timeout: 90000 });
+const walk = (page, to) => page.evaluate(to => {
+  battleScene.invulnUntil = 1e12;
+  const q = battleScene.quest, op = Castle.openings(q.key).find(o => o.to === to);
+  Zones.edgeGo(q, to, op.dir, { at: op.at, toX: op.toX, toY: op.toY });
+}, to);
+const withArt = (art, kinds) => {
+  assert.equal(art.missing, '');
+  assert.deepEqual([...new Set(art.mobs.map(m => m[1]))].sort(), kinds.map(k => 'foe-' + k + '-s').sort(), JSON.stringify(art.mobs));
+  assert.ok(art.mobs.every(m => !m[2]), JSON.stringify(art.mobs));
+};
+
+test('v87 慢速網路：鑑定師一進場就放大絕，星陣、巨星、爆光都在', { timeout: 240000 }, async t => {
+  const srv = await serve(t, { delay: slow }), page = await open(t, srv.base);
+  await start(page, 'appraiser', '男版');
+  const r = await page.evaluate(async () => {
+    const s = battleScene; s.mana = 100; s.magicReadyAt = 0; s.startMagic(1);
+    const seen = new Set();
+    for (let i = 0; i < 60 && s.starShow; i++) { [s.starShow.disc, ...s.starShow.all].forEach(o => o?.texture && seen.add(o.texture.key)); await new Promise(r => setTimeout(r, 50)); }
+    return { missing: s.missing.join(), cast: seen.size > 0, art: ['fx-star-sigil', 'fx-star-comet', 'fx-star-burst', 'fx-magic-hit'].filter(k => !s.textures.exists(k)), stars: [...seen].filter(k => k.startsWith('fx-star-')).sort() };
+  });
+  assert.deepEqual([r.missing, r.cast, r.art], ['', true, []], JSON.stringify(r));
+  assert.ok(r.stars.includes('fx-star-sigil'), JSON.stringify(r));
+});
+
+test('v87 慢速網路：馬上換房遇到每一種小怪都有自己的身體；載圖中按暫停不會卡住', { timeout: 420000 }, async t => {
+  const srv = await serve(t, { delay: slow }), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  withArt(await artOf(page), ['skeleton']); /* 雲渡口陪練 */
+  await page.evaluate(() => { battleScene.finishPractice(true); Zones.enter('trunk-hall', 'to-pier'); });
+  await inRoom(page, 'trunk-hall');
+  assert.deepEqual(srv.asked(0).filter(f => /foe-(gargoyle|imp|grimoire)-s/.test(f)), [], '大廳沒有小怪，還不抓');
+  /* 一進大廳就往東走：背景和兩種怪都還沒抓到，簾幕等到齊才換房 */
+  const mark = srv.log.length;
+  await walk(page, 'trunk-east');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => pauseExplore());
+  await page.waitForTimeout(4000);
+  await page.evaluate(() => resumeExplore());
+  await inRoom(page, 'trunk-east');
+  assert.ok(srv.asked(mark).includes('assets/hd81/foe-imp-s.webp'), '走過去前才抓');
+  withArt(await artOf(page), ['skeleton', 'imp']);
+  await walk(page, 'trunk-upper'); await inRoom(page, 'trunk-upper'); withArt(await artOf(page), ['grimoire', 'skeleton']);
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  withArt(await artOf(page), ['gargoyle']);
+  /* 讀檔直接落在有怪的房間（整頁重開、清掉已抓的貼圖），和從那裡進最終 Boss */
+  await page.evaluate(() => { save(true); flushAuto(); });
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'trunk-west');
+  withArt(await artOf(page), ['gargoyle']);
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
+  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), ['raw-bg-far-seamless', 'raw-bg-mid-seamless', 'raw-bg-fore-seamless'].filter(k => !battleScene.textures.exists(k)), battleScene.bgFar.displayTexture?.key]), ['', [], 'raw-bg-far-seamless']); /* Boss 戰場看得到長廊石牆：要是真圖 */
+});
+
+test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房', { timeout: 240000 }, async t => {
+  const srv = await serve(t, { missing: f => f === 'assets/hd81/foe-gargoyle-s.webp' }), page = await open(t, srv.base);
+  await start(page, 'mechanic', '男版');
+  await page.evaluate(() => { battleScene.finishPractice(true); Zones.enter('trunk-hall', 'to-pier'); });
+  await inRoom(page, 'trunk-hall');
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  const art = await artOf(page);
+  assert.equal(art.mobs.length, 1); assert.equal(art.mobs[0][1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(art.mobs[0][2], false);
+});
+
+test('v87 連線卡住不回應：先用替代圖；網路恢復後再進房就換回真的身體', { timeout: 240000 }, async t => {
+  let stuck = true;
+  const srv = await serve(t, { delay: f => stuck && f === 'assets/hd81/foe-gargoyle-s.webp' ? -1 : 0 }), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  await page.evaluate(() => { DOLL_WAIT_MS = 1500; battleScene.finishPractice(true); Zones.enter('trunk-hall', 'to-pier'); });
+  await inRoom(page, 'trunk-hall');
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  assert.equal((await artOf(page)).mobs[0][1], 'enemy-gargoyle-walk-motion');
+  await walk(page, 'trunk-hall'); await inRoom(page, 'trunk-hall');
+  stuck = false; const mark = srv.log.length;
+  await page.waitForTimeout(1600);
+  await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
+  assert.ok(srv.asked(mark).includes('assets/hd81/foe-gargoyle-s.webp'), '恢復後要重抓');
+  await page.waitForFunction(() => battleScene.textures.exists('foe-gargoyle-s'));
+});
+
+test('v87 地圖室：礦坑伏擊與冒牌站跳出來的怪，讀檔直接進房也有自己的身體', { timeout: 240000 }, async t => {
+  const srv = await serve(t), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  await page.evaluate(() => battleScene.finishPractice(true));
+  /* 每間房宣告會出場的怪都要認得 */
+  assert.deepEqual(await page.evaluate(() => Object.keys(ZONES.rooms).flatMap(k => roomFoes(k).filter(f => !FOE_ART[f]?.s).map(f => k + ':' + f))), []);
+  await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-1', 'map-2', 'map-3', 'map-4', 'map-5'); Zones.enter('map-6', 'to-map5'); });
+  await inRoom(page, 'map-6');
+  assert.deepEqual(await page.evaluate(() => ['foe-grimoire-s', 'foe-skeleton-s'].filter(k => !battleScene.textures.exists(k))), []);
+  await page.evaluate(() => { save(true); flushAuto(); });
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'map-6');
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.hero.x = 420; });
+  await page.waitForFunction(() => battleScene.mobs.getChildren().length >= 2, null, { timeout: 20000 });
+  withArt(await artOf(page), ['grimoire', 'skeleton']);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  /* 總站：冒牌站會輪流跳出兩種 */
+  await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-ambush', 'map-7'); Zones.enter('map-8', 'to-map7'); });
+  await inRoom(page, 'map-8');
+  await page.evaluate(() => { save(true); flushAuto(); sessionStorage.removeItem('wangcheng-autoreload-at'); }); /* 一分鐘內重整兩次會回主選單，這裡不測那個 */
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'map-8');
+  await page.evaluate(() => battleScene.spawnMobs([[600, 'grimoire'], [800, 'skeleton']]));
+  withArt(await artOf(page), ['grimoire', 'skeleton']);
+});
+
+test('v87 舊長廊（大地圖關掉）照常：石牆、亮門、四種小怪開場就在', { timeout: 180000 }, async t => {
+  const off = (f, b) => f === 'castle.js' ? Buffer.from(b.toString().replace(/const CASTLE=\{\s*on:true/, 'const CASTLE={on:false')) : b;
+  const srv = await serve(t, { transform: off }), page = await open(t, srv.base);
+  await start(page, 'builder', '女版');
+  assert.equal(await page.evaluate(() => CASTLE.on), false);
+  await page.evaluate(() => battleScene.finishPractice(true));
+  assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), ['raw-bg-far-seamless', 'door-lit', 'door-boss'].filter(k => !battleScene.textures.exists(k))]), ['', []]);
+  withArt(await artOf(page), ['skeleton', 'grimoire', 'gargoyle', 'imp']);
 });
 
 test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完成後離線哪裡都進得去', { timeout: 300000 }, async t => {

@@ -16,6 +16,7 @@ const CASTLE={
   saveThrottleMs:3000, /* 一般換房存檔節流 */
   mobRespawnMs:60000, /* 同區來回換房不復活剛打死的怪／不重掉寶 */
   loadTimeoutMs:5000, /* 切房等貼圖載入的逾時上限（逾時用備援背景） */
+  foeTimeoutMs:60000, /* 小怪動作圖慢就在簾幕後面等（怪不能沒有身體）；真的抓失敗才用替代圖，這個上限只防卡死 */
   milestones:[50,80,100], /* 本章探索裝備里程碑（每檔限領一次） */
   /* C 節：序章與第 1 章方格範圍（x 向右、y 向下；各區只能用自己的範圍） */
   bounds:{
@@ -505,14 +506,24 @@ const Castle={
       }
     }
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
+    if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file]); /* 這間會出場的小怪 */
     return list;
   },
   async ensureRoomTextures(scene,roomKey){
     const need=this.roomTextures(roomKey).filter(([k])=>!scene.textures.exists(k));
     if(!need.length)return true;
-    const loadAll=Promise.all(need.map(([k,u])=>scene.loadSceneImage?scene.loadSceneImage(k,u):false));
-    const timeout=new Promise(res=>setTimeout(()=>res(false),CASTLE.loadTimeoutMs));
-    try{const ok=await Promise.race([loadAll,timeout]);return Array.isArray(ok)?ok.every(Boolean):false}
+    const load=async(k,u)=>!!scene.loadSceneImage&&await scene.loadSceneImage(k,u);
+    /* 小怪圖抓不到：再試一次，還是不行就抓舊單張圖頂著 */
+    const loadFoe=async(k,u)=>{
+      if(await load(k,u)||await load(k,u+"?retry=1"))return true;
+      await load(...FOE_BACKUP[k.slice(4,-2)]);return false};
+    const within=(list,ms)=>{let t;return Promise.race([Promise.all(list),new Promise(res=>{t=setTimeout(()=>res([false]),ms)})]).finally(()=>clearTimeout(t))};
+    const isFoe=([k])=>k.startsWith("foe-");
+    try{ /* 背景慢了有底色頂著；怪物一定要有身體，多等一下 */
+      const ok=await Promise.all([
+        within(need.filter(e=>!isFoe(e)).map(e=>load(...e)),CASTLE.loadTimeoutMs),
+        within(need.filter(isFoe).map(e=>loadFoe(...e)),CASTLE.foeTimeoutMs)]);
+      return ok.flat().every(Boolean)}
     catch{return false}
   },
   /* 釋放離開區獨有、且新區沒用到的背景／貼圖 */
@@ -564,9 +575,10 @@ const Castle={
       if(typeof flushAuto==="function")flushAuto(false);
     }
   },
-  prefetchNeighbors(scene,roomKey){
+  prefetchNeighbors(scene,roomKey,walkOnly){ /* walkOnly：只抓走過去就到的隔壁；開門的會重開場景、有進度條 */
     if(!scene?.textures)return;
     for(const op of this.openings(roomKey)){
+      if(walkOnly&&op.kind==="door")continue;
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
         CastleRun.prefetched.add(k); /* 只記「正在抓」：抓完就清掉，貼圖之後被釋放了才會再預抓 */

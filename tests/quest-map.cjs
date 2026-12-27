@@ -23,17 +23,17 @@ async function open(t, { w = 1280, h = 720, touch = false, job = 'builder' } = {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(j); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  await page.evaluate(() => openRoom('pro-03'));
-  await page.waitForFunction(() => battleScene?.quest?.id === 'pro-03' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => startQuest('pro-03'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'map-1' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk'); save(true); Zones.enter('map-9', 'back'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'map-9' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
 }
 const next = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
 const primary = page => page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
 async function lookAll(page) {
-  for (const id of ['map-book', 'map-post', 'map-envelope', 'map-sign']) {
-    await page.evaluate(id => battleScene.quest.look(id), id);
-    await page.waitForFunction(() => QuestUi.mode === 'say'); await next(page);
-  }
+  /* v87 起 pro-03 為分區房間，守衛房無四樣獨立道具 */
+  return page;
 }
 const checkBox = (page, what, touch) => page.evaluate(([touch]) => {
   const out = [], box = document.querySelector('#questUi');
@@ -136,9 +136,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       let now = s.time.now;
       const step = (d = 1000 / 60) => { now = Math.max(now, s.time.now) + d; phaserGame.step(now, d); };
       q.startFight(); for (let i = 0; i < 120 && q.phase !== 'fight'; i++) step();
-      q.act = { name: 'rest', t: 0, len: 9999 }; q.home = 1745;
-      q.boss.setPosition(1745, q.data.boss.restY);
-      s.hero.setPosition(S.job === 'appraiser' ? 1480 : 1650, GROUND_Y); s.syncHeroBody();
+      q.act = { name: 'rest', t: 0, len: 9999 }; q.home = 585;
+      q.boss.setPosition(585, q.data.boss.restY);
+      s.hero.setPosition(S.job === 'appraiser' ? 320 : 490, GROUND_Y); s.syncHeroBody();
       const hp0 = q.boss.getData('hp');
       for (let i = 0; i < 60 && q.boss.getData('hp') === hp0; i++) { s.attack(1); step(); }
       return hp0 - q.boss.getData('hp');
@@ -159,7 +159,7 @@ test('pro-03 三招站著不動會中、照躲法不會中；倒下清乾淨投�
     const runMove = (moveName, tick) => {
       q.waves = []; q.fx.clear(); s.invulnUntil = 0; s.hp = s.maxhp; s.dead = false;
       const hurt = s.hurtHero; let hits = 0; s.hurtHero = function (d, x) { hits++; return hurt.call(this, d, x); };
-      q.boss.setPosition(1745, q.floorY); s.hero.setPosition(1500, GROUND_Y); s.syncHeroBody();
+      q.boss.setPosition(585, q.floorY); s.hero.setPosition(340, GROUND_Y); s.syncHeroBody();
       const dir = QUEST_MOVES[moveName].pickDir ? QUEST_MOVES[moveName].pickDir(q.moveCtx(moveName), q.boss, s.hero) : -1;
       q.act = { name: moveName, stage: 'wind', t: 0, dir, x: s.hero.x };
       for (let i = 0; i < 320 && !(q.act?.name === 'rest' && i > 10); i++) { tick?.(q, s); step(); }
@@ -186,9 +186,9 @@ test('pro-03 三招站著不動會中、照躲法不會中；倒下清乾淨投�
         if (ahead > 0 && ahead < 240 && s.hero.body.blocked.down) BattleInput.jumpTap = true;
       }
     });
-    q.waves.push({ move: 'pageBoomerang', x0: 1700, x: 1500, endX: 1200, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
+    q.waves.push({ move: 'pageBoomerang', x0: 540, x: 340, endX: 40, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
     q.phase = 'fight';
-    q.waves.push({ move: 'pageBoomerang', x0: 1700, x: 1500, endX: 1200, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
+    q.waves.push({ move: 'pageBoomerang', x0: 540, x: 340, endX: 40, d: -1, v: 500, pauseMs: 250, high: 42, dmg: 16, phase: 'out', pauseT: 0 });
     q.onDown(); const downWaves = q.waves.length;
     return { out, downWaves };
   });
