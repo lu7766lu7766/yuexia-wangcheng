@@ -18,15 +18,15 @@ const REPLY_TEX={
   "z-chest-shut":"assets/hd83/chest-shut.webp",
   "z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries([
-    "bridge","frame-full","frame-moon","frame-new","open-lever","portcullis",
-    "shut-lever","stone-full","stone-moon-mid","stone-moon-top","stone-new","stone-star"
+    "beam","beam-lamp-off","beam-lamp-on","bridge","chasm-deep","chasm-left","chasm-right",
+    "crack","frame-full","frame-moon","frame-new","frame-star","gate-glow","mover",
+    "open-lever","pedal-down","pedal-up","portcullis","safe-lamp","shut-lever",
+    "slab-burst","stone-full","stone-moon-mid","stone-moon-top","stone-new","stone-star"
   ].map(n=>["r-"+n,REPLY_ART+n+".webp"]))
 };
-/* 缺圖清單（今晚待補，先用程式繪製哥德金色塊占位，補圖後直接讀同鍵名）：
-   frame-star, gate-glow, beam, beam-lamp-off, beam-lamp-on,
-   pedal-up, pedal-down, mover, safe-lamp, crack, slab-burst */
 const REPLY_SIZE={
-  frame:[120,200],lever:[70,90],stone:[90,60],bridge:[100,30],portcullis:[60,230],mover:[110,24]
+  frame:[120,200],lever:[70,90],stone:[90,60],bridge:[100,30],portcullis:[60,230],mover:[130,30],
+  beam:[200,40],lamp:[30,40],pedal:[90,20],safeLamp:[40,110],crack:[60,150],slabBurst:[160,200],gateGlow:[100,170]
 };
 const REPLY_NOTES=[
   "符文信：送來的是文字加符文",
@@ -86,43 +86,27 @@ const ReplyChaseUI=(()=>{
   return {show,update,hide};
 })();
 
-/* ===== 缺口層次斷崖（預留手繪 chasm-* 貼圖接口，depth 6.05 蓋過 stonePit 的白亮條） ===== */
+/* ===== 斷崖（共用手繪 chasm-left／right／deep；depth 6.03–6.06 蓋掉 stonePit 白亮條且接齊地磚） ===== */
 function replyChasm(s,from,to){
-  const gap=to-from,H=82,key="r-cv-chasm-"+gap;
-  if(s.textures.exists("r-chasm-abyss")){
-    s.add.tileSprite(from,GROUND_Y,gap,H,"r-chasm-abyss").setOrigin(0,0).setDepth(6.02);
-  }else{
-    if(!s.textures.exists(key)){
-      const tex=s.textures.createCanvas(key,gap,H),ctx=tex.getContext();
-      const bg=ctx.createLinearGradient(0,0,0,H);
-      bg.addColorStop(0,"#1a2038");bg.addColorStop(.4,"#0e1326");bg.addColorStop(1,"#050712");
-      ctx.fillStyle=bg;ctx.fillRect(0,0,gap,H);
-      for(const [edgeX,dir] of [[0,1],[gap,-1]]){
-        const steps=[[26,18],[18,22],[22,20],[14,22]];let y=0;
-        for(let i=0;i<steps.length;i++){
-          const [w,h]=steps[i],x=dir>0?edgeX:edgeX-w;
-          ctx.fillStyle=i%2?"#222940":"#2f3856";ctx.fillRect(x,y,w,h);
-          ctx.fillStyle="rgba(6,8,18,.55)";ctx.fillRect(dir>0?x+w-4:x,y,4,h);
-          y+=h;
-        }
-      }
-      const fog=ctx.createRadialGradient(gap/2,H-8,10,gap/2,H-8,gap*.55);
-      fog.addColorStop(0,"rgba(104,132,204,.30)");fog.addColorStop(1,"rgba(8,12,26,0)");
-      ctx.fillStyle=fog;ctx.fillRect(0,0,gap,H);
-      tex.refresh();
-    }
-    s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(6.02);
+  const gap=to-from,H=86;
+  if(s.textures.exists("r-chasm-deep")&&s.textures.exists("r-chasm-left")&&s.textures.exists("r-chasm-right")){
+    s.add.image(from-16,GROUND_Y-4,"r-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,H).setDepth(6.03);
+    s.add.image(from-82,GROUND_Y-8,"r-chasm-left").setOrigin(0,0).setDisplaySize(112,H).setDepth(6.06);
+    s.add.image(to+82,GROUND_Y-8,"r-chasm-right").setOrigin(1,0).setDisplaySize(112,H).setDepth(6.06);
+    return;
   }
-  /* 蓋掉 stoneImage(depth=6) 的 78px 白色亮條（depth 6.05），預留 chasm-wall 貼圖 */
+  const key="r-cv-chasm-"+gap;
+  if(!s.textures.exists(key)){
+    const tex=s.textures.createCanvas(key,gap,H),ctx=tex.getContext();
+    const bg=ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,"#1a2038");bg.addColorStop(.4,"#0e1326");bg.addColorStop(1,"#050712");
+    ctx.fillStyle=bg;ctx.fillRect(0,0,gap,H);
+    tex.refresh();
+  }
+  s.add.image(from,GROUND_Y,key).setOrigin(0,0).setDepth(6.02);
   const cap=(x,w)=>{
-    if(s.textures.exists("r-chasm-wall")){
-      s.add.image(x+w/2,GROUND_Y-8,"r-chasm-wall").setOrigin(.5,0).setDisplaySize(w,22).setDepth(6.05);
-      return;
-    }
     const g=s.add.graphics({x,y:GROUND_Y-8}).setDepth(6.05);
     g.fillStyle(0x2a334e,1).fillRect(0,0,w,18);
-    g.fillStyle(0x46547a,1).fillRect(0,0,w,3);
-    g.fillStyle(0x121628,1).fillRect(0,14,w,4);
   };
   cap(from-80,84);cap(to-4,84);
 }
@@ -159,7 +143,7 @@ function replyGateView(room,initState,cfg){
     if(w&&h)im.setDisplaySize(w,h);
     return im;
   };
-  let curState=initState;
+  let curState=initState,didArrive=false;
 
   /* ---- 平台與實心石牆（含真實站立面與側面擋牆） ---- */
   const wallBodies=[];
@@ -191,19 +175,26 @@ function replyGateView(room,initState,cfg){
   /* 房 8 地面真實缺口（層次斷崖＋落谷安全拉回） */
   for(const g of (room.gaps||[]))replyChasm(s,g.from,g.to);
 
-  /* ---- 橫樑燈列（固定在鏡頭上方中央，隨開門先後亮，永不碰小地圖或被裁切） ---- */
+  /* ---- 橫樑燈列（使用手繪 beam.webp＋beam-lamp-off／on.webp，固定於鏡頭中央上方） ---- */
   const beamGroups=[];
   function makeBeam(cx,y){
-    const n=def.requiredDoors.length,slotW=52,bw=n*slotW+26,bh=36;
-    const bg=s.add.graphics({x:cx,y}).setDepth(8.2).setScrollFactor(0);
-    bg.fillStyle(0x14192e,.92).fillRoundedRect(-bw/2,-bh/2,bw,bh,9);
-    bg.lineStyle(2,0xc8a454,.92).strokeRoundedRect(-bw/2,-bh/2,bw,bh,9);
+    const n=def.requiredDoors.length,slotW=48,bw=Math.max(120,n*slotW+44),bh=36;
+    if(s.textures.exists("r-beam")){
+      s.add.image(cx,y,"r-beam").setDisplaySize(bw,bh).setDepth(8.2).setScrollFactor(0);
+    }else{
+      const bg=s.add.graphics({x:cx,y}).setDepth(8.2).setScrollFactor(0);
+      bg.fillStyle(0x14192e,.92).fillRoundedRect(-bw/2,-bh/2,bw,bh,9);
+      bg.lineStyle(2,0xc8a454,.92).strokeRoundedRect(-bw/2,-bh/2,bw,bh,9);
+    }
     const lamps=[];
     for(let i=0;i<n;i++){
       const lx=cx-(n-1)*slotW/2+i*slotW;
-      const ring=s.add.graphics({x:lx,y}).setDepth(8.3).setScrollFactor(0);
-      const txt=s.add.text(lx,y,String(i+1),{fontFamily:FLOAT_FONT,fontSize:"11px",fontStyle:"bold",color:"#d4dceb"}).setOrigin(.5).setDepth(8.4).setScrollFactor(0);
-      lamps.push({ring,txt});
+      const im=s.textures.exists("r-beam-lamp-off")
+        ?s.add.image(lx,y,"r-beam-lamp-off").setDisplaySize(30,40).setDepth(8.3).setScrollFactor(0)
+        :null;
+      const ring=im?null:s.add.graphics({x:lx,y}).setDepth(8.3).setScrollFactor(0);
+      const txt=s.add.text(lx,y+1,String(i+1),{fontFamily:FLOAT_FONT,fontSize:"10px",fontStyle:"bold",color:"#d4dceb",stroke:"#0a0d1c",strokeThickness:3}).setOrigin(.5).setDepth(8.4).setScrollFactor(0);
+      lamps.push({im,ring,txt});
     }
     beamGroups.push({lamps});
   }
@@ -212,17 +203,20 @@ function replyGateView(room,initState,cfg){
     for(const grp of beamGroups){
       for(let i=0;i<grp.lamps.length;i++){
         const l=grp.lamps[i],doorId=st.openStack[i],meta=doorId?def.doors[doorId]:null;
-        l.ring.clear();
-        if(meta){
-          const hex=REPLY_DOOR_HEX[doorId]||0x93c5fd;
-          l.ring.fillStyle(hex,.28).fillCircle(0,0,16);
-          l.ring.fillStyle(hex,.95).fillCircle(0,0,12);
-          l.ring.lineStyle(2,0xffffff,.95).strokeCircle(0,0,12);
-          l.txt.setText(meta.emblem).setColor("#0f172a").setFontSize(meta.emblem.length>1?"9px":"12px");
-        }else{
-          l.ring.fillStyle(0x28324d,1).fillCircle(0,0,12);
-          l.ring.lineStyle(1.5,0x64748b,.85).strokeCircle(0,0,12);
-          l.txt.setText(String(i+1)).setColor("#b6c4dc").setFontSize("11px");
+        if(l.im){
+          const hex=meta?(REPLY_DOOR_HEX[doorId]||0xffd98a):0xffffff;
+          l.im.setTexture(meta&&s.textures.exists("r-beam-lamp-on")?"r-beam-lamp-on":"r-beam-lamp-off").setTint(hex);
+          l.txt.setText(meta?meta.emblem:String(i+1)).setColor(meta?"#fff6cc":"#b6c4dc").setFontSize(meta&&meta.emblem.length>1?"9px":"11px");
+        }else if(l.ring){
+          l.ring.clear();
+          if(meta){
+            const hex=REPLY_DOOR_HEX[doorId]||0x93c5fd;
+            l.ring.fillStyle(hex,.95).fillCircle(0,0,12);
+            l.txt.setText(meta.emblem).setColor("#0f172a");
+          }else{
+            l.ring.fillStyle(0x28324d,1).fillCircle(0,0,12);
+            l.txt.setText(String(i+1)).setColor("#b6c4dc");
+          }
         }
       }
     }
@@ -234,13 +228,16 @@ function replyGateView(room,initState,cfg){
   for(const h of doorHandles){
     const door=def.doors[h.target],hex=REPLY_DOOR_HEX[h.target]||0x93c5fd;
     const isClose=h.kind==="close",baseY=h.floor===0?GROUND_Y+4:def.zones[h.zone].y+4;
+    const fh=h.floor>0?132:184,fw=h.floor>0?96:116;
     const frameKey=door.kind==="star"?"r-frame-star":door.kind==="new"||door.kind==="crescent"?"r-frame-new":door.kind==="full"?"r-frame-full":"r-frame-moon";
-    const glow=s.add.ellipse(h.x,baseY-94,92,162,hex,.24).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.9).setVisible(false);
+    const glow=s.textures.exists("r-gate-glow")
+      ?s.add.image(h.x,baseY-fh*.02,"r-gate-glow").setOrigin(.5,1).setDisplaySize(fw*.76,fh*.88).setTint(hex).setAlpha(.85).setDepth(2.9).setVisible(false)
+      :s.add.ellipse(h.x,baseY-fh/2,fw*.8,fh*.88,hex,.24).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.9).setVisible(false);
     const frame=frameKey==="r-frame-star"
-      ?drawStarFrame(s,h.x,baseY,116,184,3.1)
-      :img(frameKey,h.x,baseY,116,184,3.1).setOrigin(.5,1);
+      ?drawStarFrame(s,h.x,baseY,fw,fh,3.1)
+      :img(frameKey,h.x,baseY,fw,fh,3.1).setOrigin(.5,1);
     /* 門上方只留一塊乾淨門牌：「開 月門」／「關 月門」；石頭不寫字，斜紋畫在關門把手上 */
-    const badge=s.add.text(h.x,baseY-192,`${isClose?"關":"開"} ${door.label}`,{
+    const badge=s.add.text(h.x,baseY-fh-6,`${isClose?"關":"開"} ${door.label}`,{
       fontFamily:FLOAT_FONT,fontSize:"13px",fontStyle:"bold",color:isClose?"#ffb4bc":"#e8f0ff",
       stroke:"#080b18",strokeThickness:4,backgroundColor:"rgba(10,13,28,.86)",padding:{x:7,y:2}
     }).setOrigin(.5,1).setDepth(4.5);
@@ -381,19 +378,24 @@ function replyGateView(room,initState,cfg){
     }
   }
 
-  /* ---- 頂部踏板（第 7 房月石頂壓觸發橋扣） ---- */
+  /* ---- 頂部踏板（第 7 房月石頂壓觸發橋扣；pedal-up／down.webp） ---- */
   const plateObjs={};
   for(const [pid,pl] of Object.entries(def.plates||{})){
-    const g=s.add.graphics({x:pl.x,y:pl.y}).setDepth(4.2);
-    plateObjs[pid]={pl,g};
+    const im=s.textures.exists("r-pedal-up")
+      ?s.add.image(pl.x,pl.y,"r-pedal-up").setDisplaySize(90,20).setDepth(4.2)
+      :null;
+    const g=im?null:s.add.graphics({x:pl.x,y:pl.y}).setDepth(4.2);
+    plateObjs[pid]={pl,im,g};
   }
   function syncPlates(st){
     for(const [pid,po] of Object.entries(plateObjs)){
       const on=PuzzleGates.platePowered(def,st,pid);
-      po.g.clear();
-      po.g.fillStyle(on?0x4ade80:0x475569,1).fillRoundedRect(-32,-6,64,12,4);
-      po.g.lineStyle(2,on?0xdcfce7:0x94a3b8,.95).strokeRoundedRect(-32,-6,64,12,4);
-      if(on)po.g.fillStyle(0x86efac,.3).fillCircle(0,0,24);
+      if(po.im){
+        po.im.setTexture(on&&s.textures.exists("r-pedal-down")?"r-pedal-down":"r-pedal-up").setTint(on?0xb8ffcf:0xffffff);
+      }else if(po.g){
+        po.g.clear();
+        po.g.fillStyle(on?0x4ade80:0x475569,1).fillRoundedRect(-32,-6,64,12,4);
+      }
     }
   }
 
@@ -405,11 +407,14 @@ function replyGateView(room,initState,cfg){
     const minY=Math.min(mp.posA.y,mp.posB.y),maxY=Math.max(mp.posA.y,mp.posB.y);
     for(let yy=minY;yy<maxY;yy+=16)track.lineBetween(mp.posA.x,yy,mp.posA.x,Math.min(maxY,yy+8));
     const initPos=initState.plats[pid]==="b"?mp.posB:mp.posA;
-    /* 缺圖占位 mover：金屬木質浮台 */
-    const bar=s.add.graphics({x:initPos.x,y:initPos.y}).setDepth(4.1);
-    bar.fillStyle(0x523a78,1).fillRoundedRect(-mp.w/2,-2,mp.w,20,5);
-    bar.fillStyle(0xd8c3ff,.92).fillRect(-mp.w/2+4,0,mp.w-8,4);
-    bar.lineStyle(2,0xf0e5ff,.85).strokeRoundedRect(-mp.w/2,-2,mp.w,20,5);
+    /* 使用手繪 mover.webp 浮台 */
+    let bar;
+    if(s.textures.exists("r-mover")){
+      bar=s.add.image(initPos.x,initPos.y+8,"r-mover").setDisplaySize(mp.w,26).setDepth(4.1);
+    }else{
+      bar=s.add.graphics({x:initPos.x,y:initPos.y}).setDepth(4.1);
+      bar.fillStyle(0x523a78,1).fillRoundedRect(-mp.w/2,-2,mp.w,20,5);
+    }
     const lbl=s.add.text(initPos.x,initPos.y-8,mp.label,{
       fontFamily:FLOAT_FONT,fontSize:"11px",fontStyle:"bold",color:"#e9d8ff",stroke:"#080b18",strokeThickness:3
     }).setOrigin(.5,1).setDepth(4.3);
@@ -426,25 +431,28 @@ function replyGateView(room,initState,cfg){
     }
   }
 
-  /* ---- 房 8 安全點燈柱（缺圖 safe-lamp 占位） ---- */
+  /* ---- 房 8 安全點燈柱（safe-lamp.webp） ---- */
   const safeObjs=[];
   if(def.chase){
     for(const sp of def.chase.safePoints){
-      const g=s.add.graphics({x:sp.x,y:GROUND_Y+4}).setDepth(3.1);
-      const t=s.add.text(sp.x,GROUND_Y-58,"安全點",{
-        fontFamily:FLOAT_FONT,fontSize:"10px",fontStyle:"bold",color:"#99f6e4",stroke:"#061014",strokeThickness:3
-      }).setOrigin(.5,1).setDepth(3.2);
-      safeObjs.push({sp,g,t});
+      const im=s.textures.exists("r-safe-lamp")
+        ?s.add.image(sp.x,GROUND_Y+4,"r-safe-lamp").setOrigin(.5,1).setDisplaySize(40,110).setDepth(3.1)
+        :null;
+      const g=im?null:s.add.graphics({x:sp.x,y:GROUND_Y+4}).setDepth(3.1);
+      const glow=s.add.image(sp.x,GROUND_Y-86,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x2dd4bf).setScale(1.1).setAlpha(0).setDepth(3.2);
+      safeObjs.push({sp,im,g,glow});
     }
   }
   function syncSafeLamps(st){
     for(const o of safeObjs){
       const on=o.sp.requiresClosed.every(d=>st.closed.includes(d));
-      o.g.clear();
-      o.g.fillStyle(0x283640,1).fillRect(-4,-48,8,48);
-      o.g.fillStyle(on?0x2dd4bf:0x475569,on?.95:.6).fillCircle(0,-50,9);
-      if(on)o.g.fillStyle(0x99f6e4,.32).fillCircle(0,-50,18);
-      o.t.setAlpha(on?1:.55);
+      if(o.im)o.im.setTint(on?0xffffff:0x66758f);
+      else if(o.g){
+        o.g.clear();
+        o.g.fillStyle(0x283640,1).fillRect(-4,-48,8,48);
+        o.g.fillStyle(on?0x2dd4bf:0x475569,on?.95:.6).fillCircle(0,-50,9);
+      }
+      o.glow.setAlpha(on?.55:0);
     }
   }
 
@@ -522,9 +530,11 @@ function replyGateView(room,initState,cfg){
 
   return {
     arrive:()=>{
-      /* 房 8 若未解開卻從預設門位置進場（守衛門在右側），安全拉回起點 s0 */
-      if(board===8&&!room.opened("reply-8")&&s.hero.x>1500){
-        s.hero.x=110;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);s.syncHeroBody();
+      /* 若未解開卻從預設右側門位置進場（例如房 3/8 的門在閉鎖閘門後），安全拉回起點 */
+      const startX=def.zones[def.startZone]?.x??120;
+      const trappedGate=Object.values(gateObjs).some(go=>!go.open&&s.hero.x>go.g.x+10);
+      if((board===8&&!room.opened("reply-8")&&s.hero.x>1500)||(trappedGate&&!room.opened("reply-"+board))){
+        s.hero.x=startX;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);s.syncHeroBody();
         s.cameras.main.scrollX=0;
       }
     },
@@ -609,6 +619,15 @@ function replyGateView(room,initState,cfg){
       s.tweens.add({targets:ring,scale:{from:.8,to:1.25},alpha:{from:.95,to:0},duration:900,onComplete:()=>ring.destroy()});
     },
     update(time,dt,host){
+      if(!didArrive){
+        didArrive=true;
+        const startX=def.zones[def.startZone]?.x??120;
+        const trappedGate=Object.values(gateObjs).some(go=>!go.open&&s.hero.x>go.g.x+10);
+        if((board===8&&!room.opened("reply-8")&&s.hero.x>1500)||(trappedGate&&!room.opened("reply-"+board))){
+          s.hero.x=startX;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);s.syncHeroBody();
+          if(s.cameras.main.scrollX>startX)s.cameras.main.scrollX=Math.max(0,startX-200);
+        }
+      }
       const sec=Math.min(.05,(dt||16)/1000);
       const hero=s.hero,hb=hero.body;
 
@@ -646,8 +665,9 @@ function replyGateView(room,initState,cfg){
           o.curBottom+=Math.sign(bdiff)*Math.min(Math.abs(bdiff),o.speed*sec);
           paintStone(o);
         }
-        /* 阻擋型石頭側面擋人（不推入牆內、留出退路） */
-        if(hb&&o.blocks&&o.curBottom-o.curTop>46){
+        /* 阻擋型石頭側面擋人（解開後浮空星石不再卡住折返路徑） */
+        const solvedNow=PuzzleGates.solved(curState);
+        if(hb&&o.blocks&&!(solvedNow&&o.isStar)&&o.curBottom-o.curTop>46){
           const insideY=hb.bottom>o.curTop+18&&hb.top<o.curBottom-6;
           const half=o.w/2+hb.halfWidth;
           if(insideY&&Math.abs(hero.x-o.x)<half){
@@ -675,7 +695,7 @@ function replyGateView(room,initState,cfg){
           const step=Math.sign(diff)*Math.min(Math.abs(diff),160*sec);
           const onPlat=hb&&Math.abs(hero.x-po.x)<=po.mp.w/2+10&&Math.abs(hb.bottom-po.curY)<=18&&hb.velocity.y>=-20;
           po.curY+=step;
-          po.bar.setY(po.curY);po.lbl.setY(po.curY-8);
+          po.bar.setY(po.bar.type==="Image"?po.curY+8:po.curY);po.lbl.setY(po.curY-8);
           po.zone.setPosition(po.x,po.curY+10);po.zone.body.updateFromGameObject();
           if(onPlat){hero.y+=step;s.syncHeroBody()}
         }
@@ -744,14 +764,16 @@ function replyNpcPart(room,d){
 }
 function replySlabPart(room,d){
   const s=room.s,B=GROUND_Y+4;
-  if(s.textures.exists("r-slab"))s.add.image(d.x,B,"r-slab").setOrigin(.5,1).setScale(.34).setDepth(4.2);
-  room.plate(d.x,B-184,"撐爆的石板");
+  if(s.textures.exists("r-slab-burst"))s.add.image(d.x,B,"r-slab-burst").setOrigin(.5,1).setDisplaySize(160,200).setDepth(4.2);
+  else if(s.textures.exists("r-slab"))s.add.image(d.x,B,"r-slab").setOrigin(.5,1).setScale(.34).setDepth(4.2);
+  room.plate(d.x,B-208,"撐爆的石板");
   return {r:60,mark:()=>"seen",use:()=>{replyNote(2);room.say0("這塊石板少了收尾符文，後面的字全變大把它撐裂了！")}};
 }
 function replyCrackPart(room,d){
   const s=room.s,B=GROUND_Y+4,x=d.x;
-  const im=s.textures.exists("r-crack-wall")?s.add.image(x,B,"r-crack-wall").setOrigin(.5,1).setDisplaySize(102,210).setDepth(6.1):null;
-  room.plate(x+14,B-218,"石縫・變霧穿過");
+  if(s.textures.exists("r-crack"))s.add.image(x,B,"r-crack").setOrigin(.5,1).setDisplaySize(60,150).setDepth(6.1);
+  else if(s.textures.exists("r-crack-wall"))s.add.image(x,B,"r-crack-wall").setOrigin(.5,1).setDisplaySize(102,210).setDepth(6.1);
+  room.plate(x+18,B-158,"石縫・變霧穿過");
   room.walls.push({x,half:14,solid:true,on:()=>s.form!=="霧"&&s.hero.x>x});
   return {r:68,mark:()=>"seen",use:()=>room.say0("石縫很窄，變成霧也許穿得過去。")};
 }
@@ -969,7 +991,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         edge("to-guard","left","reply-9","to-reply1",{kind:"door",need:"reply-8"})],
       "reply-2":[edge("to-reply1","left","reply-1","to-reply2"),edge("to-reply3","right","reply-3","to-reply2",{need:"reply-2"})],
       "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{kind:"door",need:"reply-3"})],
-      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4"})],
+      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5"),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
       "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-6"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
