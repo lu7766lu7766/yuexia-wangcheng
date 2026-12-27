@@ -196,7 +196,8 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     /* 前廳的守衛門現在開了，守衛房的出口回到同一扇門 */
     await press(page, 'to-guard');
     await inRoom(page, 'sort-9');
-    await walk(page, 270); await pressUp(page);
+    /* 守衛房版面照大廳改過，回程門從 x=270 移到左邊（站台才不會蓋住門）：改讀房間的出口座標 */
+    await walk(page, await page.evaluate(() => battleScene.quest.data.exit)); await pressUp(page);
     await inRoom(page, 'sort-1');
     assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('to-guard').x)) < 130, '回到守衛門前');
     await press(page, 'to-trunk');
@@ -331,7 +332,7 @@ test('v87 舊存檔已點亮分揀室：不被丟進守衛房、門都開著、�
   assert.equal(await page.evaluate(() => battleScene.quest.phase !== 'fight'), true);
 });
 
-test('v87 老師開關與密語：只開分揀室進得去、沒開進不去；分揀室進度寫得進密語', { timeout: 150000 }, async t => {
+test('v87 老師開關與密語：只開分揀室進得去、沒開進不去；分揀室密語接上前列在帶不走、接上後寫得進去', { timeout: 150000 }, async t => {
   const page = await open(t);
   const gate = list => page.evaluate(l => { Gates.partial = null; Gates.data = { at: Date.now(), classes: { [S.cls]: l }, columns: ['班級', '城門', '分揀室'] }; gatesChanged(); }, list);
   await gate(['pro-01']);
@@ -340,23 +341,31 @@ test('v87 老師開關與密語：只開分揀室進得去、沒開進不去；�
   assert.deepEqual(await page.evaluate(() => [Castle.isOpen('pro-04'), Castle.isOpen('pro-01')]), [true, false]);
   await go(page, 'sort-2');
   await solveRoom(page, 'sort-2');
-  const r = await page.evaluate(() => {
-    syncClass();
-    const { code } = encodePass(S), back = decodePass(code).c.castle.zones['pro-04'];
-    return { solved: back.solved, seen: back.seen, again: encodePass({ ...S, classes: { [S.cls]: decodePass(code).c } }).code === code };
-  });
-  assert.deepEqual(r.solved, ['sort-2']);
-  assert.ok(r.seen.includes('sort-2'));
-  assert.equal(r.again, true);
-  const full = await page.evaluate(flags => {
-    const w = zoneWorld('pro-04');
-    w.solved = [...flags]; w.chests = ['sort-vent-chest']; w.short = ['trunk'];
-    syncClass();
-    const back = decodePass(encodePass(S).code).c.castle.zones['pro-04'];
-    w.solved = ['sort-2']; w.chests = []; w.short = []; syncClass();
-    return { solved: back.solved.length, chests: back.chests.length, short: back.short };
-  }, FLAGS);
-  assert.deepEqual(full, { solved: 8, chests: 1, short: ['trunk'] });
+  /* 改舊斷言的原因：密語 v4 的區號固定照 pro-01～05 排，地圖室（pro-03）上線前分揀室（pro-04）先不接。
+     接上以後原本的斷言照跑；接上以前要照實列進「帶不走」、密語仍讀得回來 */
+  if (await page.evaluate(() => PASS_ZONES.some(z => z.id === 'pro-04'))) {
+    const r = await page.evaluate(() => {
+      syncClass();
+      const { code } = encodePass(S), back = decodePass(code).c.castle.zones['pro-04'];
+      return { solved: back.solved, seen: back.seen, again: encodePass({ ...S, classes: { [S.cls]: decodePass(code).c } }).code === code };
+    });
+    assert.deepEqual(r.solved, ['sort-2']);
+    assert.ok(r.seen.includes('sort-2'));
+    assert.equal(r.again, true);
+    const full = await page.evaluate(flags => {
+      const w = zoneWorld('pro-04');
+      w.solved = [...flags]; w.chests = ['sort-vent-chest']; w.short = ['trunk'];
+      syncClass();
+      const back = decodePass(encodePass(S).code).c.castle.zones['pro-04'];
+      w.solved = ['sort-2']; w.chests = []; w.short = []; syncClass();
+      return { solved: back.solved.length, chests: back.chests.length, short: back.short };
+    }, FLAGS);
+    assert.deepEqual(full, { solved: 8, chests: 1, short: ['trunk'] });
+  } else {
+    const r = await page.evaluate(() => { syncClass(); const out = encodePass(S), back = decodePass(out.code); return { report: out.report.join('；'), carried: !!back.c.castle.zones['pro-04']?.solved.length }; });
+    assert.match(r.report, /帶不走：.*「分揀室」走過的房間/);
+    assert.equal(r.carried, false);
+  }
   /* 密語不帶盤面：照旗標把盤面補成解開的樣子 */
   await page.evaluate(() => { delete zoneWorld('pro-04').puzzle; });
   await go(page, 'sort-3'); await go(page, 'sort-2');
@@ -370,6 +379,74 @@ test('v87 目標與進房說明不寫步驟', () => {
   const texts = [...src.matchAll(/目標：[^"`]+/g)].map(m => m[0]).concat([...src.matchAll(/intro:"([^"]+)"/g)].map(m => m[1]));
   assert.ok(texts.length >= 20, '抓到 ' + texts.length);
   for (const text of texts) assert.doesNotMatch(text, /先|再|拉|撥|切|推|然後|之前|以後/, text);
+});
+
+test('v87 沒帶入口：各房站在什麼都沒解時走得出去的那一側；守衛房的回程門沒被站台蓋住、人不落在守衛身上', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  for (const key of [...BOARDS, 'sort-6']) {
+    await go(page, key);
+    const x = await page.evaluate(() => battleScene.hero.x);
+    assert.ok(x < 300, `${key} 要站左邊的來路：${x}`);
+  }
+  await page.evaluate(() => { zoneWorld('pro-04').solved.push('sort-8'); });
+  await go(page, 'sort-1');
+  await press(page, 'to-guard');
+  await inRoom(page, 'sort-9');
+  const [x, door, ledge] = await page.evaluate(() => [battleScene.hero.x, battleScene.quest.data.exit, Math.min(...battleScene.quest.data.platforms.map(p => p.x1))]);
+  assert.ok(x < 250, '從守衛門進來要站在門前：' + x);
+  assert.ok(door + 60 < ledge, `回程門 ${door} 不可被站台 ${ledge} 蓋住`);
+  await shot(page, 'guard-entry');
+});
+
+test('v87 目標跟著進度走：前廳、密室、已點亮的舊存檔', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  const goal = async (key, want) => {
+    await go(page, key);
+    const text = await page.evaluate(() => battleScene.quest.goal());
+    assert.match(text, want, key);
+    assert.doesNotMatch(text, /先|再|拉|撥|切|推|然後|之前|以後/, text);
+  };
+  await goal('sort-1', /開始分信/);
+  await goal('sort-10', /通風口後面/);
+  await page.evaluate(() => { zoneWorld('pro-04').solved.push('sort-2'); zoneWorld('pro-04').chests.push('sort-vent-chest'); });
+  await goal('sort-1', /把信分完/);
+  await goal('sort-10', /跳回廢信坑/);
+  await page.evaluate(() => { zoneWorld('pro-04').solved.push('sort-8'); });
+  await goal('sort-1', /守衛房/);
+  await page.evaluate(() => { const w = zoneWorld('pro-04'); w.solved.length = 0; S.lit.push('pro-04'); });
+  await goal('sort-1', /印章拿回來/);
+  for (const key of BOARDS) await goal(key, /或留下來分信/);
+});
+
+test('v87 石門升到人走得過去才拆牆', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'sort-2');
+  const [before, just] = await page.evaluate(() => {
+    const q = battleScene.quest; window.stone = q.walls.find(w => w.x === q.data.width - 34);
+    const before = stone.on(); q.solve('sort-2'); return [before, stone.on()];
+  });
+  assert.deepEqual([before, just], [true, true], '門圖還在地上時不能穿過去');
+  await page.waitForFunction(() => !stone.on(), null, { timeout: 5000 });
+});
+
+test('v87 手機房尾：拉桿轉到左下搖桿底下時，沒按住的搖桿淡下去', { timeout: 150000 }, async t => {
+  const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true });
+  const stick = () => page.evaluate(() => +getComputedStyle(document.getElementById('joyBase')).opacity);
+  await go(page, 'sort-1');
+  await page.waitForTimeout(600);
+  const normal = await stick();
+  for (const key of ['sort-4', 'sort-5', 'sort-7', 'sort-8']) {
+    await go(page, key);
+    await page.evaluate(() => { const q = battleScene.quest, x = q.data.width - 300; q.lastX = x; battleScene.hero.setPosition(x, 470); battleScene.hero.setVelocity(0, 0); battleScene.syncHeroBody(); });
+    await page.waitForFunction(() => document.body.classList.contains('stick-yield'), null, { timeout: 8000 });
+    await page.waitForTimeout(500);
+    const faded = await stick();
+    assert.ok(faded < normal / 2, `${key} 搖桿沒有淡下去：${faded}／${normal}`);
+    await shot(page, `${key}-end`);
+  }
+  await go(page, 'sort-1');
+  await page.waitForTimeout(600);
+  assert.equal(await stick(), normal, '搖桿底下沒東西時要回到平常的深淺');
 });
 
 /* 手機：按鍵、搖桿、小地圖底下不放要按的東西；上方的提示與目標不壓到盤面 */

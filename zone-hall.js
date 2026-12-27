@@ -9,12 +9,13 @@ function hallDoorPart(room,d){
     :s.add.rectangle(d.x,GROUND_Y+6,88,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
-  room.walls.push({x:d.x,half:44,solid:true,on:()=>!room.opened(d.flag)});
+  let rising=false; /* 門圖升到人走得過去之前，牆還在 */
+  room.walls.push({x:d.x,half:44,solid:true,on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
-    zoneSfx("gate-valve");s.fxShake(420,.004);
-    s.tweens.add({targets:im,y:-12,duration:900,ease:"Quad.InOut",onComplete:()=>{im.setVisible(false);s.fxDust(d.x,GROUND_Y+2,1.6,.7)}});
+    zoneSfx("gate-valve");s.fxShake(420,.004);rising=true;
+    s.tweens.add({targets:im,y:-12,duration:900,ease:"Quad.InOut",onComplete:()=>{rising=false;im.setVisible(false);s.fxDust(d.x,GROUND_Y+2,1.6,.7)}});
   }};
 }
 

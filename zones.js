@@ -73,7 +73,7 @@ const ZONES={
 /* ===== 進出房間 ===== */
 /* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
 const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
-  document.body.classList.remove("hero-high");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
+  document.body.classList.remove("hero-high","stick-yield");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
 /* v84 單一來源：已註冊區一律讀寫 S.castle.zones[區]，q.world 僅為相容舊程式的同一物件參照 */
 function zoneWorld(zoneId){
   const zid=zoneId||(typeof battleScene!=="undefined"&&battleScene?.quest?.zoneId)||ZONES.stage;
@@ -764,6 +764,18 @@ class ZoneRoom{
     const near=!isDesktop()&&Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
     g.setAlpha(near?0:1);
   }
+  /* 手機：寬房的鏡頭停在房尾時，拉桿或名牌會轉到左下搖桿底下（鏡頭再怎麼限制都會有一支在那裡）。
+     沒在按搖桿時讓搖桿淡下去，看得見底下有什麼 */
+  yieldStick(time){
+    if(isDesktop()||time<(this.stickAt||0))return;this.stickAt=time+150;
+    const base=$("joyBase");if(!base)return;
+    const view=this.s.cameras.main.worldView,c=this.s.game.canvas.getBoundingClientRect(),b=base.getBoundingClientRect(),k=c.width/1170,m=c.height/540;
+    document.body.classList.toggle("stick-yield",this.things.some(t=>{
+      if(!t.use)return false;
+      const x=c.left+(t.x-view.x)*k,y=c.top+((t.base??GROUND_Y)-40)*m;
+      return x>b.left-20&&x<b.right+20&&y>b.top-20&&y<b.bottom+20;
+    }));
+  }
   nodeOf(key){return ZONES.rooms[key]?.node??key}
   get mapTitle(){
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
@@ -1162,7 +1174,7 @@ class ZoneRoom{
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     for(const w of this.walls)w.sprite?.setVisible(w.show());
-    this.drawGoal();this.makeRoom(b);
+    this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;

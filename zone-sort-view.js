@@ -154,7 +154,7 @@ function sortBeltView(room,state,cfg){
     g.fillStyle(0x3a3240,1).fillRect(x-40,y+12,80,7).fillStyle(0xb08d4a,1).fillRect(x-40,y+12,80,2);
     for(const dx of [-28,28])g.fillStyle(0x3a3240,1).fillTriangle(x+dx-6,y+19,x+dx+6,y+19,x+dx,y+33);
     img("tray",x,y+2,3.15,1.25).setTint(0x6a6488); /* 暗的空盤：東西會掉到這裡 */
-    room.plate(x-80,y+6,"托盤落點");
+    room.plate(x-80,y+14,"托盤落點");
   }
 
   /* ---------- 隔牆口（樓上送零件） ---------- */
@@ -165,9 +165,10 @@ function sortBeltView(room,state,cfg){
     room.plate(x,top-114,"隔牆口");
     hatch={x,y:top-44,lamp:img("lamp-red",x+50,top-92,3.95),part:img("part",x,top-20,6.3)};
     /* 樓下的零件堆 */
-    softShadow(s,stair,B+1,84,11,.45);
-    for(const [dx,dy,turn] of [[-20,-20,0],[20,-20,24],[0,-46,-12]])img("part",stair+dx,B+dy,3.45,.95).setAngle(turn);
-    room.plate(stair,GROUND_Y-84,"零件");
+    const pile=stair-22; /* 只挪擺設（跳上樓的位置不變）：跟右邊的廢信堆拉開，不被蓋到 */
+    softShadow(s,pile,B+1,84,11,.45);
+    for(const [dx,dy,turn] of [[-20,-20,0],[20,-20,24],[0,-46,-12]])img("part",pile+dx,B+dy,3.45,.95).setAngle(turn);
+    room.plate(pile,GROUND_Y-84,"零件");
   }
 
   /* ---------- 牆上的信格：出信順序 ---------- */
