@@ -211,7 +211,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
       "sort-5":[edge("to-4","left","sort-4","to-5"),edge("to-6","right","sort-6","to-5",{need:"sort-5"})],
       "sort-6":[edge("to-5","left","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{kind:"door",need:"sort-ambush"}),
         edge("to-secret","up","sort-10","to-6",{ability:"bat",x:720,y:230,w:120})],
-      "sort-7":[edge("to-6","left","sort-6","to-7"),edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
+      "sort-7":[edge("to-6","left","sort-6","to-7",{teleport:true}), /* 上下兩排：往左走回廢信坑 */
+        edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
       "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"}),
         edge("short-sort","down","trunk-west","",{kind:"door",oneWay:true,short:"trunk"})],
       "sort-9":[edge("to-sort8","left","sort-8","to-guard"),edge("to-sort1","down","sort-1","to-guard",{kind:"door"})],
