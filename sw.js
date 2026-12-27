@@ -1,7 +1,7 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "86";
+const CACHE_VERSION = CACHE_PREFIX + "87";
 const CORE_CACHE = CACHE_VERSION + "-core";
 /* 必載：入口程式、標題與選角、第一次進遊戲就用到的素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
@@ -9,42 +9,42 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
-  "index.html?v=86",
-  "style.css?v=86",
-  "prologue.js?v=86",
-  "lesson.js?v=86",
-  "gear.js?v=86",
-  "level.js?v=86",
-  "teacher.js?v=86",
-  "slots.js?v=86",
-  "gates.js?v=86",
-  "quest-rooms.js?v=86",
-  "quest-foes.js?v=86",
-  "game.js?v=86",
-  "boss.js?v=86",
-  "quest.js?v=86",
-  "castle.js?v=86",
-  "zones.js?v=86",
-  "zone-puzzle.js?v=86",
-  "zone-guard.js?v=86",
-  "zones-rooms.js?v=86",
-  "zones-square.js?v=86",
-  "trunk.js?v=86",
-  "pier.js?v=86",
-  "puzzle-pipes.js?v=86",
-  "zone-hall-pipes.js?v=86",
-  "zone-hall.js?v=86",
-  "puzzle-rails.js?v=86",
-  "zone-map.js?v=86",
-  "castle-map.js?v=86",
-  "jobs.js?v=86",
-  "proof.js?v=86",
-  "world.js?v=86",
-  "foes.js?v=86",
-  "music.js?v=86",
-  "pwa.js?v=86",
-  "manifest.webmanifest?v=86",
-  "assets/phaser.min.js?v=86",
+  "index.html?v=87",
+  "style.css?v=87",
+  "prologue.js?v=87",
+  "lesson.js?v=87",
+  "gear.js?v=87",
+  "level.js?v=87",
+  "teacher.js?v=87",
+  "slots.js?v=87",
+  "gates.js?v=87",
+  "quest-rooms.js?v=87",
+  "quest-foes.js?v=87",
+  "game.js?v=87",
+  "boss.js?v=87",
+  "quest.js?v=87",
+  "castle.js?v=87",
+  "zones.js?v=87",
+  "zone-puzzle.js?v=87",
+  "zone-guard.js?v=87",
+  "zones-rooms.js?v=87",
+  "zones-square.js?v=87",
+  "trunk.js?v=87",
+  "pier.js?v=87",
+  "puzzle-pipes.js?v=87",
+  "zone-hall-pipes.js?v=87",
+  "zone-hall.js?v=87",
+  "puzzle-rails.js?v=87",
+  "zone-map.js?v=87",
+  "castle-map.js?v=87",
+  "jobs.js?v=87",
+  "proof.js?v=87",
+  "world.js?v=87",
+  "foes.js?v=87",
+  "music.js?v=87",
+  "pwa.js?v=87",
+  "manifest.webmanifest?v=87",
+  "assets/phaser.min.js?v=87",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -60,10 +60,10 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "qr.js?v=86",
-  "pass.js?v=86",
-  "assets/ui/icon-192.png?v=86",
-  "assets/ui/apple-touch-icon.png?v=86",
+  "qr.js?v=87",
+  "pass.js?v=87",
+  "assets/ui/icon-192.png?v=87",
+  "assets/ui/apple-touch-icon.png?v=87",
   "assets/hd12/candle.webp",
   "assets/hd12/heart.webp",
   "assets/hd12/menu-castle.webp",
@@ -100,8 +100,8 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  "scene.js?v=86",
-  "intro.js?v=86",
+  "scene.js?v=87",
+  "intro.js?v=87",
   "assets/hd82/sign-stone.webp",
   "assets/hd82/door-gate.webp",
   "assets/hd82/door-hall.webp",
@@ -814,7 +814,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=86")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=87")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
