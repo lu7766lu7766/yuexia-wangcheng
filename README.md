@@ -3,7 +3,9 @@
 惡魔城式探索課程遊戲：生活科技網站開發課程，一學期一場長遊戲。
 老師帶隊走主線（投影全班同步），學生刷裝備與流派。
 
-- 企劃全文：docs/企劃.md（Google 文件同步版：https://docs.google.com/document/d/1JQ-ESgLi22Xw7Dt42r3ZLoNM3NIomMegb81PBU0R6NA/edit）
+- 企劃全文：https://docs.google.com/document/d/1JQ-ESgLi22Xw7Dt42r3ZLoNM3NIomMegb81PBU0R6NA/edit
+- 課程與章節規劃：docs/課程與章節規劃.md（現有五關是序章）
+- 專案規範：AGENTS.md
 - 存檔 Sheets：https://docs.google.com/spreadsheets/d/13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4/edit
 - 概念圖：assets/concept/
 
