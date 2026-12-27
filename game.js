@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="84";
+const GAME_VERSION="85";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -854,7 +854,7 @@ function showTip(el,txt,fade){
  if(!el)return;
  clearTimeout(exploreHintTimer);el.classList.remove("hint-faded");el.textContent=txt;
  /* 盤面房的提示照字數停 4.5 秒起跳就收起來，讓出盤面上方 */
- const ms=document.body.classList.contains("in-puzzle")?Math.min(EXPLORE_HINT_MS*1.5,Math.max(4500,(txt||"").length*140)):EXPLORE_HINT_MS;
+ const ms=document.body?.classList?.contains("in-puzzle")?Math.min(EXPLORE_HINT_MS*1.5,Math.max(4500,(txt||"").length*140)):EXPLORE_HINT_MS;
  if(fade&&txt)exploreHintTimer=setTimeout(()=>el.classList.add("hint-faded"),ms);
 }
 function setMsg(txt,fade=false){showTip($("tutorialMsg"),txt,fade);
@@ -1038,8 +1038,9 @@ function loadWhenIdle(scene){
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
   prefetchedRooms.add(r.id);
-  /* 城門解謎版：下一關是城門時，先抓吊橋那一區的圖（舊城門房間那些圖用不到了） */
-  const art=typeof Zones!=="undefined"&&Zones.active(r.id)?Zones.textures(ZONES.start).map(e=>e[1]):Object.values(questTexMap(r.id));
+  /* 下一關是分區房間（城門、信使大廳）時，先抓走進去那一間的圖（舊單一房間那些圖用不到了） */
+  const zone=castleOn()&&Castle.zone(r.id),door=zone&&zone.rooms[zone.start]?.built?zone.start:typeof Zones!=="undefined"&&Zones.active(r.id)?ZONES.start:null;
+  const art=door?Zones.textures(door).map(e=>e[1]):Object.values(questTexMap(r.id));
   quietFetch([...new Set([...art,...(f?[FOE_DIR+f.file]:[])])]).catch(()=>prefetchedRooms.delete(r.id));
  };
  later()
@@ -1067,7 +1068,7 @@ function startGame(){
  if(!S.savedMark&&!hasProgress({...S,started:false}))markSaved(-1,0); /* 剛開局、什麼都還沒做，不必提醒存檔 */
  save();if(fresh)Intro.play();enterExplore(true)
 }
-function continueGame(){if(hasLive())enterFromJournal(false);else loadAuto()}
+function continueGame(){syncAuto();if(hasLive())enterFromJournal(false);else loadAuto()}
 let enteringExplore=false,enterAgain=false,pendingJournalRoom=null;
 /* v84 大地圖開著時沒有「信使長廊」：進場、讀檔、打完回來都是主幹的房間，字樣跟著換 */
 function castleOn(){return typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"}
@@ -1712,7 +1713,7 @@ function csvDay(value,label){
 function afterStateChange(){
  if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
  Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
-function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));applyClass(S.cls);afterStateChange()}
+function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));S.autoRev=readAuto()?.rev||"";applyClass(S.cls);afterStateChange()}
 $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!Teacher.is())return;
  try{
   const t=await f.text();if(!Teacher.is())return;
@@ -3969,7 +3970,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         setBooting(false);bootDone();
         if((this.mode==="explore"||castleOn()&&typeof ZoneRoom!=="undefined"&&this.quest instanceof ZoneRoom)&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
-          if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
+          /* 重新整理就續玩時分區程式還沒載到，slots.js 擋不掉分區的關：這裡再擋一次，不然之後走到任何分區房間又被拉回那一關 */
+          if(castleOn()&&Castle.zoneByStage(id)){}else if(id==="rest")enterRest();else if(typeof startQuest==="function")startQuest(id);else roomFailed(id); /* 關卡沒載入完整（startQuest 在 quest.js，可能整支沒到）要跳「重新載入」，不能默默留在長廊 */
         }
       } /* 第一次有效畫出才算進場成功 */
     });

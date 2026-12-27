@@ -223,7 +223,8 @@ function hallPipeView(room,state,cfg){
   let replyBox=null;
   if(boxSink){
     const [x,y]=at(boxSink),side=scr(boxSink.port);
-    const [bx,by]=side==="e"?[x-34,y+6]:side==="w"?[x+34,y+6]:side==="s"?[x,y-24]:[x,y+40];
+    /* 管口很低時匣子往上收，不壓到地上的歸位鈴和主角 */
+    const [bx,by]=side==="e"?[x-34,Math.min(y+6,300)]:side==="w"?[x+34,Math.min(y+6,300)]:side==="s"?[x,y-24]:[x,y+40];
     replyBox=img("h-reply-box",bx,by,5);
     room.plate(bx,by+66,"回信匣");
   }
@@ -326,7 +327,8 @@ function hallPipeView(room,state,cfg){
     const d=cfg.dark;if(!d||x<d.x1||x>d.x2||y<d.y1||y>d.y2)return false;
     return !Object.values(windows).some(w=>Math.hypot(w.x-x,w.y-y)<34);
   };
-  const HOP=260,FALL=340;
+  const HOP=260,FALL=340;let rumble=null;
+  function stopRoll(){rumble?.remove();rumble=null;zoneSfxStop("ball-roll")}
   function play(run,st){
     clearLeft();
     for(const name in windows)litWindow(name,false);
@@ -337,7 +339,7 @@ function hallPipeView(room,state,cfg){
     flying=o;
     zoneSfx("ball-send");s.fxSpark(from[0],from[1],1,gold?0xffd177:0x80e4af);
     let passed=0,effect=0;
-    const roll=()=>{zoneSfxHold("ball-roll");s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
+    const roll=()=>{zoneSfxHold("ball-roll");rumble=s.time.addEvent({delay:720,loop:true,callback:()=>zoneSfxHold("ball-roll")}); /* 音檔 0.8 秒：球還在滾就接下一段；走掉房間計時器跟著沒了 */s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
       const v=tw.getValue(),[x,y]=pointAt(line.pts,v);o.place(x,y);o.show(!hiddenAt(x,y));
       for(const [name,w] of Object.entries(windows))if(Math.hypot(w.x-x,w.y-y)<22&&!w.seen){w.seen=true;litWindow(name,true);playCue("ui-click",1.8)}
       while(passed<line.marks.length&&v>=line.marks[passed]){if(passed&&!cfg.dark)playCue("ui-click",1.5+passed*.05);passed++}
@@ -346,7 +348,7 @@ function hallPipeView(room,state,cfg){
         if(waterwheel)s.tweens.add({targets:waterwheel,angle:waterwheel.angle+(to==="upper"?360:-360),duration:900,ease:"Sine.InOut"});
       }
     },onComplete:()=>{
-      zoneSfxStop("ball-roll");
+      stopRoll();
       for(const w of Object.values(windows))w.seen=false;
       if(run.stop.status!=="drop")return;
       if(!line.drop){o.show(false);zoneSfx("ball-drop");return} /* 掉在牆後：看不到，只聽得到 */
@@ -360,7 +362,7 @@ function hallPipeView(room,state,cfg){
   }
   /* 球到站／掉出來之後 */
   function done(run,st){
-    const o=flying;flying=null;current=st;zoneSfxStop("ball-roll");
+    const o=flying;flying=null;current=st;stopRoll();
     s.cameras.main.startFollow(s.hero,false,.08,.08);
     if(run.lift)lift?.move(run.lift);
     drawLanes(st);light(st);if(gateOpen(st))openGrate();

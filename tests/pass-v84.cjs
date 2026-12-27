@@ -93,7 +93,7 @@ test('位元表放得下：註冊表的每個房間、歇腳點、回音門、�
       gear: Object.entries(PASS_MILESTONE_GEAR).map(([g, m]) => CastleMap.MILESTONE.pro[m.split(':')[1]] === g) };
   });
   assert.deepEqual(r.out, []);
-  assert.equal(r.bits, 85); assert.equal(r.data, 284); assert.deepEqual(r.lengths, [45, 52, 60]);
+  assert.equal(r.bits, 85); assert.equal(r.data, 284); assert.deepEqual(r.lengths, [45, 52, 60, 80]);
   assert.deepEqual(r.gear, [true, true, true]);
 });
 
@@ -247,4 +247,47 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await other.click('#passConfirm'); await ready(other);
   const after = await other.evaluate(() => ({ rewards: S.castle.rewards, echoes: S.castle.echoes, rest: S.castle.rest?.id, wear: S.loot.wear.charm, owned: gearById('c-scout').owned(), again: CastleMap.claim(50), explored: Castle.evalProgress('pro').explored }));
   assert.deepEqual(after, { rewards: ['pro:50'], echoes: ['echo-court'], rest: 'rest-hall', wear: 'c-scout', owned: true, again: false, explored: before.explored - left });
+});
+
+test('v4 各區寶箱：城門與大廳都沒通關各拿一箱，匯出再匯入兩邊都不能重領；用不到時照舊 45／52／60 字', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  const r = await page.evaluate(() => {
+    const state = (zones, lit = [], at = 'trunk') => { const c = blankClass(); c.lit = lit; c.castle = { v: 1, zone: at, room: at === 'trunk' ? 'trunk-hall' : 'hall-2', entry: '', rest: null, echoes: [], rewards: [], zones }; return { job: 'builder', gender: '女版', cls: '112', tutorialDone: true, classes: { 112: c } }; };
+    const save = o => ({ here: '', safe: '', solved: [], keys: [], chests: [], short: [], seen: [], log: {}, ...o });
+    const both = () => ({ 'pro-01': save({ solved: ['bridge'], chests: ['court-chest'], seen: ['bridge', 'court'] }), 'pro-02': save({ solved: ['hall-2'], chests: ['hall-post-chest'], seen: ['hall-1', 'hall-2'] }) });
+    const chests = code => { const z = decodePass(code).c.castle.zones; return [z['pro-01']?.chests || [], z['pro-02']?.chests || []]; };
+    const out = {};
+    for (const at of ['trunk', 'pro-02']) {
+      const { code, report } = encodePass(state(both(), [], at)), again = encodePass(back(code)).code;
+      out[at] = { len: flat(code).length, chests: chests(code), twice: chests(again), report };
+    }
+    /* 通關的區還有沒拿的寶箱：讀回來照樣拿得到，拿過的不能重領 */
+    const litHall = state({ ...both(), 'pro-01': save({ solved: ['bridge'], seen: ['bridge'] }) }, ['pro-02'], 'trunk');
+    out.lit = chests(encodePass(litHall).code);
+    /* 只有一區有紀錄、或別區寶箱跟推得出來的一樣：不加長 */
+    out.one = flat(encodePass(state({ 'pro-02': save({ solved: ['hall-2'], chests: ['hall-post-chest'], seen: ['hall-1'] }) })).code).length;
+    out.same = flat(encodePass(state({ 'pro-01': save({ solved: ['bridge'], seen: ['bridge'] }), 'pro-02': save({ solved: ['hall-2'], seen: ['hall-1'] }) })).code).length;
+    /* 80 字抄錯一字、少一字都擋下 */
+    const { code } = encodePass(state(both())), f = flat(code); let missed = 0;
+    for (let i = 0; i < f.length; i++) for (const ch of PASS_ALPHABET) if (ch !== f[i] && !fails(f.slice(0, i) + ch + f.slice(i + 1))) missed++;
+    out.missed = missed; out.cut = [fails(f.slice(1)), fails(f.slice(0, 60))];
+    out.url = new TextEncoder().encode(passUrl(code)).length; out.zones = [PASS_ZONES.length, PASS_CHEST_ZONES, PASS_ZONES.every(z => z.chests.length <= PASS_SLOTS.chests)];
+    /* 45／52／60 字往返不變 */
+    const blank = () => ({ job: 'builder', gender: '女版', cls: '112', classes: { 112: blankClass() } });
+    const v2 = blank(); v2.classes[112].quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({ solved: ['bridge'], chests: ['court-chest'] }) };
+    CASTLE.on = false; const olds = [encodePass(blank()).code, encodePass(v2).code]; CASTLE.on = true;
+    olds.push(encodePass(makeCastle(5, true)).code);
+    out.old = olds.map(x => { CASTLE.on = flat(x).length === 60; const y = encodePass(back(x)).code; return [flat(x).length, flat(y).length]; }); CASTLE.on = true;
+    return out;
+  });
+  for (const at of ['trunk', 'pro-02']) {
+    assert.equal(r[at].len, 80, at); assert.deepEqual(r[at].chests, [['court-chest'], ['hall-post-chest']], at); assert.deepEqual(r[at].twice, r[at].chests, at);
+    assert.ok(r[at].report.every(x => !x.includes('寶箱')), at + ' ' + r[at].report);
+  }
+  assert.deepEqual(r.lit, [[], ['hall-post-chest']]);
+  assert.deepEqual([r.one, r.same], [60, 60]);
+  assert.equal(r.missed, 0); assert.match(r.cut[0], /字/); assert.match(r.cut[1], /版本/);
+  assert.ok(r.url <= 192, 'QR 放得下 ' + r.url);
+  assert.ok(r.zones[0] <= r.zones[1] && r.zones[2], JSON.stringify(r.zones));
+  assert.deepEqual(r.old.map(x => x[0]), [45, 52, 60]); for (const [a, b] of r.old) assert.equal(a, b);
 });

@@ -691,6 +691,8 @@ if(typeof addEventListener==="function")addEventListener("DOMContentLoaded",()=>
   let ok=false;
   try{ok=typeof startQuest==="function"&&zonesReady()&&["trunk","cloud-pier","pro-01"].every(id=>!!Castle.zone(id))}catch(e){}
   if(!ok)CASTLE.on=false;
+  /* v85 重新整理時存檔比分區程式早讀進來，大地圖那份還沒檢查過：缺欄位、壞掉的這時補齊，不可以進場才報錯 */
+  else if(typeof S!=="undefined"&&S.classes){for(const id of Object.keys(S.classes))classState(id);applyClass(S.cls)}
   /* 重新整理後的「別搶另一局的自動存檔」是在地圖載入前記的基準，這裡照載齊後的算法重記一次 */
   if(typeof autoStolen!=="undefined"&&autoStolen&&typeof progressMark==="function")stolenBase=progressMark();
   /* 主選單在分區程式載入前就畫過一次，「上次停在哪」要等地圖都在才寫得出房名 */

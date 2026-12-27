@@ -57,7 +57,10 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   const lv = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 1100)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
   const full = await lv(); await page.click('#btnMenu'); const menu = await lv(); await page.click('#menuResume');
   assert.ok(menu.g < full.g * .6 && menu.n === 'explore', JSON.stringify([full, menu]));
-  await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest'); await playing(page, 'search');
+  await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest');
+  await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-8'); Zones.enter('hall-9', 'back'); }); /* v85：出題在大廳深處的守衛房 */
+  await page.waitForFunction(() => battleScene?.quest?.key === 'hall-9' && battleScene.hero?.body.blocked.down, null, { timeout: 40000 });
+  await playing(page, 'search');
   const walk = await lv();
   await page.evaluate(() => battleScene.quest.ask()); const quiz = await lv();
   assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'search', JSON.stringify([walk, quiz]));
