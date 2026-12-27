@@ -27,7 +27,8 @@ async function open(t, { w = 844, h = 390, url = BASE } = {}) {
   await page.goto(url); await page.waitForFunction(() => preloadState.done);
   return page;
 }
-const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.mode === 'explore' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+/* v84 大地圖開著沒有信使長廊：開遊戲、讀回進度都落在主幹底層大廳；關著才是長廊 */
+const ready = page => page.waitForFunction(() => battleScene?.sys.isActive() && (CASTLE.on ? battleScene.quest?.key === 'trunk-hall' : battleScene.mode === 'explore') && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
 
 /* 在頁面裡做一份隨機但合理的進度（seed 固定，失敗可重現） */
 const HELPERS = () => {
@@ -162,14 +163,14 @@ test('v82 沒有本機存檔也能翻開旅誌輸入密語，匯入成新的一�
   assert.equal(await page.textContent('#passSummary'), '鑑定師（男版）・Lv 6・點亮 2／5 間・裝備 3 件');
   await page.click('#passConfirm'); await ready(page);
   assert.deepEqual(page.asked, [], '沒有東西會被蓋掉就不問');
-  assert.deepEqual(await page.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero, S.fromPass, S.loot.wear.weapon.appraiser, JSON.parse(localStorage.getItem('wangcheng-auto')).note]),
+  assert.deepEqual(await page.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero, S.fromPass, S.loot.wear.weapon.appraiser, JSON.parse(localStorage.getItem('wangcheng-auto-v2')).note]),
     ['appraiser', '男版', '112', ['pro-01', 'pro-02'], { lv: 6, xp: 3 }, true, 'w-appraiser-4', '由密語恢復']);
   await page.reload(); await page.waitForFunction(() => preloadState.done); await ready(page);
   await page.evaluate(() => backToTitle());
   assert.match(await page.textContent('#resumeLocation'), /由密語恢復/);
   await page.click('#btnLoad'); assert.match(await page.textContent('#slotList .slot.is-auto'), /由密語恢復/);
   await page.click('#passReveal');
-  const shown = await page.textContent('#passCode'); assert.match(shown, /^(\w{5}-){8}\w{5}$/);
+  const shown = await page.textContent('#passCode'); assert.match(shown, /^(\w{5}-){11}\w{5}$/, '進過主幹就有大地圖進度，匯出是 60 字');
   assert.equal(await page.evaluate(c => decodePass(c).c.hero.lv, shown), 6);
 });
 
@@ -179,7 +180,7 @@ test('v82 十格已滿、目前這局沒存：先問；取消不動任何資料�
   await ready(page);
   const before = await page.evaluate(() => { S.lit.push('pro-03'); for (let i = 0; i < 10; i++) saveToSlot(i); S.hero.lv = 3; save(true); backToTitle(); return localStorage.getItem('wangcheng-slots'); });
   await page.click('#btnLoad'); await page.fill('#passInput', code); await page.press('#passInput', 'Enter');
-  const snap = () => page.evaluate(() => [S.job, S.lit, localStorage.getItem('wangcheng-auto')]), was = await snap();
+  const snap = () => page.evaluate(() => [S.job, S.lit, localStorage.getItem('wangcheng-auto-v2')]), was = await snap();
   page.answer = false; await page.click('#passConfirm');
   assert.equal(page.asked.length, 1); assert.match(page.asked[0], /用密語恢復/); assert.deepEqual(await snap(), was);
   page.answer = true; await page.click('#passConfirm'); await ready(page);
@@ -191,7 +192,7 @@ test('v82 網址帶密語：先預覽、網址立刻清掉、關掉不匯入；�
   const code = await sourceCode(t), page = await open(t, { url: BASE + '#code=' + code });
   await page.waitForSelector('#passPreview', { state: 'visible' });
   assert.equal(page.url(), BASE);
-  assert.equal(await page.evaluate(() => [hasLive(), localStorage.getItem('wangcheng-auto')].join()), 'false,');
+  assert.equal(await page.evaluate(() => [hasLive(), localStorage.getItem('wangcheng-auto-v2')].join()), 'false,');
   await page.click('#slotClose');
   assert.equal(await page.evaluate(() => hasLive()), false);
   await page.evaluate(c => { location.hash = 'code=' + c.replace(/-/g, ''); }, code);
@@ -224,7 +225,7 @@ for f in detector.features(in: image) { print((f as! CIQRCodeFeature).messageStr
 
 test('v82 QR 碼掃出來就是「遊戲網址＋#code=密語」；太長的網址只給文字密語', { timeout: 180000 }, async t => {
   const page = await open(t, { url: BASE + '?from=share' });
-  await page.evaluate(async () => { await showSelect(); startGame(); }); await ready(page);
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; startGame(); }); await ready(page);
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal'); await page.click('text=顯示／收起 QR 碼');
   const code = await page.textContent('#passCode'), seen = await scan(t, page);
@@ -257,5 +258,5 @@ test('v83 密語帶城門地圖進度：52 字往返、舊 45 字照讀、長度
   });
   assert.deepEqual(r.len, [45, 52, 52, 45]); assert.ok(r.shape); assert.equal(r.missed, 0); assert.ok(r.again); assert.equal(r.old, false);
   assert.deepEqual(r.w, ['court', ['bridge', 'gate', 'reply', 'tower1', 'tower2-fight', 'water1'], ['moon'], ['tower'], ['court-chest', 'belfry-sky'], ['bridge', 'court', 'tower1', 'water1']]);
-  assert.deepEqual(r.all, [21, ['drop', 'moon', 'bell'], ['water', 'tower', 'belfry'], 7]);
+  assert.deepEqual(r.all, [25, ['drop', 'moon', 'bell'], ['water', 'tower', 'belfry'], 7]);
 });

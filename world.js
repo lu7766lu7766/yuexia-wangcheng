@@ -102,11 +102,18 @@ const WORLD_SCENE={
 if(BattleScene)Object.assign(BattleScene.prototype,WORLD_SCENE);
 
 /* ===== 歇腳間 ===== */
+/* 大地圖上「從別區走進歇腳間」：回傳那一區代號（主幹大廳的門回傳 null） */
+function restOrigin(back){
+  if(!castleOn()||!back||back.zone===CASTLE.trunkStart)return null;
+  return Castle.zoneOf(back.zone);
+}
 function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}），離開時回到那扇門 */
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+  if(castleOn()&&!back)back={zone:CASTLE.trunkStart,at:"restDoor"}; /* 大地圖上歇腳間的門在主幹底層大廳 */
   const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
-  activeQuestId=null;journalLocation(back?ZONES.stage:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
+  const origin=restOrigin(back);
+  activeQuestId=null;journalLocation(!back?"rest":!castleOn()?ZONES.stage:origin?Castle.zone(origin).stageId:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
   showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");playSfx("door");
   phaserGame.scene.start("Explore",{...sceneData("quest","rest"),...keep,...(startX?{startX}:{}),...(back?{back}:{})});
@@ -121,7 +128,8 @@ class RestRoom{
     if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
     if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
-    this.plate(REST_ROOM.exit,GROUND_Y-222,s.cfg.back?"回到前庭":"返回長廊");
+    const back=s.cfg.back;
+    this.plate(REST_ROOM.exit,GROUND_Y-222,!back?"返回長廊":back.zone==="court"?"回到前庭":"回到"+(ZONES.rooms[back.zone]?.name||"前庭"));
     /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
     this.farOpen=!s.cfg.back&&validLit(S.lit).length>=REST_FAR_NEED;
     if(this.farOpen){
@@ -139,7 +147,10 @@ class RestRoom{
     if(typeof Castle!=="undefined"){
       const ts=Castle.zoneSave(CASTLE.trunkZone);
       if(!ts.seen.includes("rest"))ts.seen.push("rest");
-      if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room="rest";cw.entry="exit"}
+      if(typeof CASTLE!=="undefined"&&CASTLE.on){ /* 從別區進來的：存檔仍指向那一間，重新整理回到原處 */
+        const cw=Castle.world(),origin=restOrigin(s.cfg.back);
+        cw.zone=origin||CASTLE.trunkZone;cw.room=origin?s.cfg.back.zone:"rest";cw.entry=origin?s.cfg.back.at||"":"exit";
+      }
       save();
     }
     s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});
@@ -158,7 +169,11 @@ class RestRoom{
   fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
   use(p){
     const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
-    if(p.id==="exit"){if(back)Zones.enter(back.zone,back.at,keep);else leaveQuest(keep)}
+    if(p.id==="exit"){
+      if(!back)leaveQuest(keep);
+      else if(!castleOn())Zones.enter(back.zone,back.at,keep);
+      else{const t=Castle.resolveTarget(Castle.zoneOf(back.zone),back.zone,back.at);Zones.enter(t.room,t.entry,keep)} /* 人在泉前時那一區被關了：從主幹出去，不能關在裡面 */
+    }
     else if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
     else this.drink();
   }
@@ -190,7 +205,8 @@ class RestRoom{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
       if(typeof Castle!=="undefined"){
         Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
-        const cw=Castle.world();cw.rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+        const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
+        cw.rest=origin?{zone:origin,room:back.zone,id:Castle.roomDef(back.zone).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
       }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});

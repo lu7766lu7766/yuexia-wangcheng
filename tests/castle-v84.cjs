@@ -37,7 +37,9 @@ async function open(t, { job = 'builder', castleOn = false } = {}) {
       }
     };
   }, [job, castleOn]);
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  /* v84 丙：大地圖開著時沒有舊長廊，開場一定落在主幹底層大廳；關著仍是長廊 */
+  await page.waitForFunction(on => (on ? battleScene?.quest?.key === 'trunk-hall' : battleScene?.mode === 'explore')
+    && battleScene.hero?.body?.blocked.down && !enteringExplore, castleOn, { timeout: 30000 });
   return page;
 }
 
@@ -260,16 +262,20 @@ test('B：跨區往返（城門守衛廳↔主幹四房）、霧牆阻擋與原�
       tex: battleScene.textures.getTextureKeys().length,
       listeners: battleScene.physics.world.listenerCount('worldstep')
     });
+    /* 貼圖要等隔壁房的預抓收完再數，不然把「還在下載」當成「變多了」 */
+    const settled = async () => { for (let i = 0; i < 600 && (CastleRun.prefetched.size || battleScene.quest.busy); i++) await wait(); await wait(); };
     await Zones.edgeGo(battleScene.quest, 'trunk-hall', 'right', { at: '' });
-    await wait();
+    await settled();
+    /* 先來回一趟，兩間房的隔壁圖都到齊 */
+    for (const [to, dir] of [['trunk-west', 'left'], ['trunk-hall', 'right']]) { Zones.edgeGo(battleScene.quest, to, dir, { at: '' }); await settled(); }
     const start = snap();
     for (let i = 0; i < 60; i++) {
       const to = i % 2 === 0 ? 'trunk-west' : 'trunk-hall';
       const dir = to === 'trunk-west' ? 'left' : 'right';
       Zones.edgeGo(battleScene.quest, to, dir, { at: '' });
     }
-    await wait();
-    return { start, end: snap() };
+    await settled();
+    return { start, end: snap(), inFlight: CastleRun.prefetched.size };
   });
   assert.equal(leak.end.tex, leak.start.tex, '貼圖數不可增加');
   assert.equal(leak.end.listeners, leak.start.listeners, 'worldstep 監聽器不可增加');
@@ -358,11 +364,13 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
   const restState = await page.evaluate(() => {
     const seenHasRest = Castle.zoneSave('trunk').seen.includes('rest');
-    // 把序章每一區的房間全標記走過，驗證能到 100%
-    for (const z of Object.values(Castle.zones).filter(z => z.chapter === 'pro' && z.built)) {
-      const seen = Castle.zoneSave(z.id).seen;
-      for (const r of Object.keys(z.rooms)) if (!seen.includes(r)) seen.push(r);
-    }
+    // 把其餘已建房全標記走過，驗證能到 100%
+    const proSeen = Castle.zoneSave('pro-01').seen;
+    for (const r of Object.keys(Castle.zone('pro-01').rooms)) if (!proSeen.includes(r)) proSeen.push(r);
+    const tSeen = Castle.zoneSave('trunk').seen;
+    for (const r of Object.keys(Castle.zone('trunk').rooms)) if (!tSeen.includes(r)) tSeen.push(r);
+    const pierSeen = Castle.zoneSave('cloud-pier').seen; /* v84 丙：序章多了雲渡口 */
+    for (const r of Object.keys(Castle.zone('cloud-pier').rooms)) if (!pierSeen.includes(r)) pierSeen.push(r);
     const prog = Castle.evalProgress('pro');
     battleScene.quest.drink();
     return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };

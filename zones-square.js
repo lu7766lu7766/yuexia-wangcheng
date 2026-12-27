@@ -47,9 +47,43 @@ Object.assign(ZONES.rooms,{
     things:[{type:"door",id:"back",x:90}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
 });
 
-class SquareRoom extends GuardRoom{
-  constructor(scene){super(scene,squareData(),"square")}
-  extras(){this.lampCool=0;this.lampTold=false;this.buildLamp()}
+class SquareRoom extends QuestRoom{
+  constructor(scene){
+    super(scene,squareData());
+    this.key="square";this.zoneId=typeof Castle!=="undefined"?(Castle.zoneOf("square")||ZONES.stage):ZONES.stage;
+    this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||"城門")+"・"+ZONES.rooms.square.name;
+    this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
+    const s=this.s,w=zoneWorld(this.zoneId);w.here="square";w.safe="back";if(!w.seen.includes("square"))w.seen.push("square");
+    if(castleOn()){const cw=Castle.world();cw.zone=this.zoneId;cw.room="square";cw.entry="back"} /* 重新整理要回到守衛廳 */
+    save(true);
+    this.shownKeys="";this.lampCool=0;this.lampTold=false;
+    if(s.cfg.carry&&typeof Castle!=="undefined"){
+      const c=s.cfg.carry;Castle.applyCarry(s,this,c,s.cfg.opening);
+    }
+    this.buildLamp();this.buildMap();this.drawGoal();zoneBody(true);
+    /* 右邊走出去就是主幹：寫出來才知道有這條路 */
+    this.trunkSign=castleOn()?this.plate(this.data.width-70,GROUND_Y-175,"主幹 ▶"):null;
+    s.events.once("shutdown",()=>{s.dropTexture("z-bg-square");zoneBody(false)});
+    s.cameras.main.fadeIn(180,5,6,20);
+    this.tip();
+  }
+  buildRoom(){
+    const s=this.s,r=this.data;
+    s.bgFore?.setVisible(false);
+    if(s.textures.exists("z-bg-square")){
+      s.bgFar.setVisible(false);s.bgMid.setVisible(false);
+      s.add.image(585,0,"z-bg-square").setOrigin(.5,0).setDepth(1.2); /* 原尺寸貼齊畫面頂，圖裡的地面線就在 GROUND_Y */
+    }
+    softShadow(s,r.exit,GROUND_Y+5,132,16,.6);zoneImg(s,"door",r.exit,GROUND_Y+8,190,3.4);
+    this.plate(r.exit,GROUND_Y-204,r.talk.exit);
+    if(r.plinth>0){
+      const pl=r.scene.plinth;this.plinth=this.pic("quest-"+pl.key,r.bossX,GROUND_Y+6,pl.h,6.6);
+      if(this.plinth)this.plinth.setDisplaySize(pl.w,pl.h);else this.plinth=s.add.graphics().setDepth(6.6).fillStyle(0x3b4060,1).fillRect(r.bossX-110,GROUND_Y-r.plinth,220,r.plinth+4);
+    }else this.plinth=null;
+    this.bowls=[];
+    this.keeper=null;this.keeperGlow=this.glow(-400,0,0,1,0);this.mark=s.add.text(-400,0,"").setVisible(false);
+    this.plates={};this.props=[];this.gate=null;this.gateGlow=null;
+  }
   /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
   buildLamp(){
     const s=this.s,L=SQUARE_LAMP,top=L.bottom-L.h;
@@ -95,7 +129,7 @@ class SquareRoom extends GuardRoom{
   dropLamp(){
     const s=this.s,b=this.boss,L=SQUARE_LAMP,a={name:this.act.name,stage:"open",t:0,len:1e9,lamp:"fall"};
     this.act=a;this.lampCool=L.cool;this.lampAway=true;this.fx.clear();this.warn.setVisible(false);b.clearTint();b.setScale(this.k);
-    if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on");
+    if(s.textures.exists("z-lever-on"))this.leverIm.setTexture("z-lever-on").setScale(88/this.leverIm.height);
     playCue("gear-equip",.7);
     const x=b.x;this.lamp.setDepth(9.5); /* 在石像前面、主角後面 */
     s.tweens.add({targets:[this.lamp,this.lampChain,this.lampGlow],x,duration:120,ease:"Sine.Out",onComplete:()=>{
@@ -130,11 +164,11 @@ class SquareRoom extends GuardRoom{
   hoist(){this.hangLamp(0);this.s.tweens.add({targets:this.lamp,y:SQUARE_LAMP.bottom,duration:SQUARE_LAMP.descend,ease:"Sine.Out"})}
   resetLamp(){
     this.lampCool=0;this.lampTold=false;this.hangLamp(SQUARE_LAMP.bottom);
-    if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+    if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off").setScale(88/this.leverIm.height);
   }
   stepLamp(time,dt){
     if(this.lampCool>0&&!this.s.physics.world.isPaused&&!QuestUi.open&&(this.lampCool-=dt)<=0){
-      if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off");
+      if(this.s.textures.exists("z-lever-off"))this.leverIm.setTexture("z-lever-off").setScale(88/this.leverIm.height);
       playCue("ui-click",1.4);this.s.fxRing(SQUARE_LAMP.x,SQUARE_LAMP.bottom-40,0xffe694,1);
     }
     if(this.lampAway&&!this.stuck&&this.lampCool<=SQUARE_LAMP.descend)this.hoist();
@@ -177,10 +211,18 @@ class SquareRoom extends GuardRoom{
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["回守衛廳入口",()=>Zones.enter("square","back")],["先回"+hallName(),()=>this.toHall(()=>leaveQuest())]]}
   lost(){this.resetLamp();super.lost()}
+  /* 大地圖上「回主幹」要真的走到主幹（leaveQuest 是留在原房）：先把目前房間改成大廳再照原本的離開流程走，知識之力與獎勵提示才帶得過去 */
+  toHall(old){if(castleOn()){const cw=Castle.world();cw.zone=CASTLE.trunkZone;cw.room=CASTLE.trunkStart;cw.entry=""}old()}
+  resultChoices(done){return [["回前庭看看",()=>{journalLocation(this.id);Zones.enter("court","gate")}],
+    ...done.map(([text,act])=>text==="回到"+hallName()?[text,()=>this.toHall(act)]:[text,act])]}
   update(time,dt){
     super.update(time,dt);
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
+    const calm=this.phase==="explore";this.trunkSign?.setVisible(calm);
+    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
+    this.drawGoal();
   }
 }
 

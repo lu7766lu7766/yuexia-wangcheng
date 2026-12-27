@@ -33,9 +33,10 @@ const PASS_WEAPONS=[
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
-/* v2 多帶的地圖進度：已解開的機關（25 格，還空 4 格）、三把鑰匙、寶箱。一樣只能在尾端加 */
+/* v2 多帶的地圖進度：已解開的機關（25 格，已用滿）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
- "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3"],PASS_FLAG_SLOTS=25;
+ "belfry1","belfry2","belfry2-fight","belfry3","reply","engine1","engine2-chain","engine2","engine2-fight","engine3-lock","engine3",
+ "well-open","cut-water","cut-tower","cut-belfry"],PASS_FLAG_SLOTS=25;
 const PASS_KEYS=["drop","moon","bell"],PASS_CHESTS=["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"];
 const PASS_SHORT={drop:"water",moon:"tower",bell:"belfry"},PASS_WORLD_BITS=PASS_FLAG_SLOTS+PASS_KEYS.length+PASS_CHESTS.length;
 /* ---- v3 ＝ v1 的 209 位元（版號改 3）＋大地圖 85 位元：先填滿 v1 留空的兩段（共 10），其餘 75 接在後面 ---- */
@@ -281,7 +282,7 @@ function previewPass(){
   passPending=p;
   $("passSummary").textContent=JOBS[p.job].name+"（"+p.gender+"）・Lv "+p.c.hero.lv+"・點亮 "+p.c.lit.length+"／5 間・裝備 "+p.gear+" 件";
   $("passStatus").textContent=p.limits.length?p.limits.join("、")+"已達密語上限 "+PASS_LIMIT+" 片，超出的數量不在密語裡。":"";
-  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由長廊出發。";
+  $("passClass").textContent="恢復至 "+passTargetClass()+" 班，由"+(typeof hallName==="function"?hallName():"長廊")+"出發。";
   $("passPreview").hidden=false;$("passConfirm").focus({preventScroll:false});
  }catch(e){$("passStatus").textContent=e.message}
 }

@@ -26,7 +26,8 @@ async function open(t, { job = 'builder', castleOn = true, viewport = { width: 1
     pickJob(j); startGame();
     ZONES.on = true; CASTLE.on = on;
   }, [job, castleOn]);
-  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  /* 併入主幹之後：大地圖開著沒有信使長廊，開場在主幹底層大廳；關著才是長廊 */
+  await page.waitForFunction(on => (on ? battleScene?.quest?.key === 'trunk-hall' : battleScene?.mode === 'explore') && battleScene.hero?.body?.blocked.down && !enteringExplore, castleOn, { timeout: 30000 });
   return page;
 }
 
@@ -79,8 +80,8 @@ test('畫面依註冊表產生：走過才填色，沒走過的開口畫缺口�
   m = await mapState(page);
   assert.deepEqual(m.rooms, ['belfry3', 'court', 'trunk-east', 'trunk-hall', 'trunk-west']);
   assert.equal(link(m, 'trunk-hall', 'trunk-east').kind, 'pass');
-  assert.equal(link(m, 'belfry3', 'court').oneway, '1', '單向捷徑要畫箭頭');
-  assert.equal(await page.locator('#cmSvg [data-oneway] .cm-oneway').count() > 0, true);
+  /* 鐘樓捷徑放下來以後兩邊都走得通（needShort），不畫箭頭；單向的是機房大門直通守衛廳那一段 */
+  assert.equal(link(m, 'belfry3', 'court').oneway, '', '兩邊都能走的捷徑不畫箭頭');
   const size = await page.evaluate(() => Object.fromEntries(['trunk-hall', 'trunk-west', 'trunk-east'].map(k => {
     const r = document.querySelector(`.cm-room[data-room="${k}"] .cm-floor`);
     return [k, [+r.getAttribute('width'), +r.getAttribute('height')]];
@@ -94,6 +95,11 @@ test('畫面依註冊表產生：走過才填色，沒走過的開口畫缺口�
   const legend = await page.locator('#cmLegend').textContent();
   for (const word of ['目前位置', '下一個目標', '歇腳間', '回音門', '守衛', '寶箱還沒拿', '單向通路', '尚未開放']) assert.ok(legend.includes(word), '圖例缺 ' + word);
   await page.click('#cmLegendBtn');
+  await walk(page, ['engine3', 'square']);
+  await openMap(page);
+  m = await mapState(page);
+  assert.equal(link(m, 'engine3', 'square').oneway, '1', '單向通路要畫箭頭');
+  assert.equal(await page.locator('#cmSvg [data-oneway] .cm-oneway').count() > 0, true);
 
   /* 不寫死任何一區：執行期註冊一個新區，地圖就畫得出來 */
   await page.evaluate(() => {
@@ -297,6 +303,11 @@ test('霧牆：未開放的區邊界有流動的霧，靠近按上看原因；�
   await page.evaluate(() => battleScene.quest.near().use());
   assert.match(await page.locator('#tutorialMsg').textContent(), /老師還沒開放/);
   await openCity(page);
+  /* 主幹通守衛廳的路：老師開了城門還不夠，內門機房沒解完霧一直在，按了告訴人要從城門那邊打通 */
+  assert.equal(await page.evaluate(() => battleScene.quest.fogWalls.find(x => !x.vertical).active()), true, '內門沒解完，霧不能散');
+  await page.evaluate(() => battleScene.quest.near().use());
+  assert.match(await page.locator('#tutorialMsg').textContent(), /從城門那邊打通/);
+  await page.evaluate(() => { zoneWorld('pro-01').solved.push('engine3'); save(true); gatesChanged(); });
   const after = await page.evaluate(() => { const f = battleScene.quest.fogWalls.find(x => !x.vertical); return { active: f.active(), near: battleScene.quest.near()?.type || '' }; });
   assert.deepEqual(after, { active: false, near: '' });
   /* 不是瞬間消失：散到一半時還看得到、越來越淡 */
@@ -415,6 +426,15 @@ test('回音門放大約 1.4 倍、不壓旁邊物件；沒啟用是灰石沒流
   await page.evaluate(() => { const s = battleScene, d = ZONES.rooms.court.things.find(t => t.type === 'echo'); s.hero.setPosition(d.x, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = d.x; });
   await page.waitForTimeout(1200);
   assert.ok(await page.evaluate(() => battleScene.quest.plates.find(p => p.t.text === '回音門').t.alpha > .9), '走到門前看得到名牌，沒有被小地圖蓋掉');
+});
+
+test('走進隔壁房、小地圖滑完以後再重畫（老師開區、解開機關）不會當掉', async t => {
+  const page = await open(t);
+  await enter(page, 'bridge');
+  await page.evaluate(() => { const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); });
+  await inRoom(page, 'court');
+  await page.waitForTimeout(700); /* 小地圖的平移動畫 260ms，等它播完 */
+  await page.evaluate(() => { battleScene.quest.drawMap(); battleScene.quest.drawMap(); });
 });
 
 test('三件里程碑裝備各有自己的圖示', async t => {

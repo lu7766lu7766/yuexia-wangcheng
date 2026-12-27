@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v60 大絕放完才能動：施放中推搖桿、跳、攻擊、職技、變身、進門、挨打都不會中斷，招式照樣打到 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

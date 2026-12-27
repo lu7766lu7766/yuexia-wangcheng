@@ -711,6 +711,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       FOES.off = true;
       S.tutorialDone = true;
       S.lit = ["pro-01", "pro-02", "pro-03", "pro-04", "pro-05"];
+      CASTLE.on = false; /* 這裡拿舊長廊（有斷橋）當跳躍落地音效的場地 */
       enterExplore(true);
     })()`, true);
     // 等待真實物理狀態，避免負載較高時在第一個遊戲幀前放開按鍵。

@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v46 換角貼圖記憶體與自動續玩斷路器（iOS 殺頁重載迴歸）。
    設 MEMORY_JSON=<路徑> 會把每站的量測值寫成 JSON。 */
 const assert = require('node:assert/strict');

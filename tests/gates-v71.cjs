@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v71 老師的關卡開關：試算表打勾，遊戲只讀 */
 const assert = require('node:assert/strict');
 const path = require('node:path');

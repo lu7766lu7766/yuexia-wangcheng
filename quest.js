@@ -38,7 +38,7 @@ const QUEST_HARD={gap:.78,open:.92,dmg:1.12};
 const ZONE_ROOM_IDS=["bridge","court","square","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3","engine1","engine2","engine3"];
 function zonesReady(){
   try{return typeof SquareRoom==="function"&&
-    ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>typeof ZONE_PARTS[d.type]==="function"))}
+    ZONE_ROOM_IDS.every(id=>ZONES.rooms[id]?.things.every(d=>d.type==="echo"||typeof ZONE_PARTS[d.type]==="function"))} /* 回音門由大地圖模組提供：少了它城門照樣玩得了 */
   catch(e){return false}
 }
 /* 關卡資料、場景、樣式或引擎少一樣（舊快取、沒網路、該關尚未製作）就不能進場，見 game.js roomFailed */
@@ -657,6 +657,7 @@ const QUEST_SCENE={
     this.fenceZone=this.add.zone(DEMO.fenceX,GROUND_Y-DEMO.fenceH/2,36,DEMO.fenceH); /* 在場外，只供既有位移判定讀取 */
     this.physics.add.existing(this.fenceZone,true);
     this.ledges=r.platforms;this.balconyZones=[];
+    const before=new Set(this.children.list); /* 平台的圖另外記著：同場景換房要跟著舊房間收掉 */
     this.arenaPlatforms=r.platforms.map(p=>{
       const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
       softShadow(this,cx,p.top+36,w*1.1,22,.55);
@@ -665,6 +666,7 @@ const QUEST_SCENE={
       this.physics.add.existing(zone,true);
       return zone;
     });
+    this.ledgeArt=this.children.list.filter(o=>!before.has(o)&&o.type!=="Zone");
   }
 };
 
@@ -703,7 +705,7 @@ class QuestRoom{
     const s=this.s,r=this.data,q=this.q,sc=r.scene||{};
     s.bgFore?.setAlpha(.16);s.sceneRoom(r);
     if(s.textures.exists("door"))s.add.image(r.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
-    this.plate(r.exit,GROUND_Y-222,r.talk.exit||"返回長廊");
+    this.plate(r.exit,GROUND_Y-222,castleOn()?"返回主幹":r.talk.exit||"返回長廊");
     this.keeper=this.pic("quest-keeper",r.keeper,GROUND_Y+5,sc.keeper?.h||172,8.4);
     s.add.ellipse(r.keeper,GROUND_Y+6,78,12,0x000000,.42).setDepth(3);
     this.keeperGlow=this.glow(r.keeper,GROUND_Y-46,sc.keeper?.glowColor??0xffb24a,2.6,8.5).setAlpha(.5);
@@ -1223,7 +1225,7 @@ class QuestRoom{
   result(first,list,got,drop){
     const r=this.data,res=r.result||{},loot=got.gift||drop,g=loot?.g;
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
-    const done=this.resultChoices([["回到長廊",home],["查看裝備",()=>{home();openTools("equip")}]]);
+    const done=this.resultChoices([["回到"+hallName(),home],["查看裝備",()=>{home();openTools("equip")}]]);
     const hero=g?`<div class="q-loot r${g.rare}"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><p><small>${GEAR_RARE[g.rare].name}${g.slot==="weapon"?"武器":"裝備"}${loot.scraps?"（重複）":""}</small><b>${htmlText(g.name)}</b><span>${htmlText(loot.scraps?"鍛造碎片 +"+loot.scraps:g.good)}</span></p></div>`:"";
     const rest=g?list.filter(t=>!t.includes(g.name)):list;
     const title=first?r.talk.winTitle:r.talk.replayTitle,body=`${hero}<ul class="q-got">${rest.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
@@ -1241,7 +1243,7 @@ class QuestRoom{
     QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
       this.lostChoices());
   }
-  lostChoices(){return [["立刻再戰",()=>this.startFight()],["先回長廊",()=>leaveQuest()]]}
+  lostChoices(){return [["立刻再戰",()=>this.startFight()],["先回"+hallName(),()=>leaveQuest()]]}
   resultChoices(done){return done}
   /* ---------- 每幀 ---------- */
   update(time,dt){

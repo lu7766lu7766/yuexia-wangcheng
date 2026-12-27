@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v82 關卡背景、長廊三態門與進度變化、開場與第一堂課、尾端寶箱、歇腳間第二扇門、天降大印 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -189,7 +190,7 @@ test('尾端寶箱：三間前有鐵柵；開一次給沒有的稀有裝備加 8
   assert.ok(sign[0] <= 96 && sign[1] <= 110, '字不超出石面 ' + sign);
   await goto(page, 3312); await wait(page, () => battleScene.heroMark.kind === 'new');
   await page.keyboard.press('ArrowUp');
-  const now = await page.evaluate(() => { const live = JSON.parse(sessionStorage.getItem('wangcheng-live')).classes['112'], auto = JSON.parse(localStorage.getItem('wangcheng-auto'))?.data.classes['112'];
+  const now = await page.evaluate(() => { const live = JSON.parse(sessionStorage.getItem('wangcheng-live')).classes['112'], auto = JSON.parse(localStorage.getItem('wangcheng-auto-v2'))?.data.classes['112'];
     const g = gearById(S.loot.own[0]); return [live.hallChest, auto?.hallChest, live.loot.scraps, S.loot.own.length, g.rare, g.slot !== 'weapon', !!battleScene.hallChest.busy]; });
   assert.deepEqual(now, [true, true, 8, 1, 2, true, true], '演出前就存好了');
   await wait(page, () => battleScene.hallChest.prize);

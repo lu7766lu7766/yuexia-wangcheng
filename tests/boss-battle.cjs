@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v50/v82 正式 Boss 戰與探索介面迴歸。
    v82 改由 #bossUi 點選面板作答、暫停與離場收進右上選單、學生直進戰場（黑板僅限教師版）。
    戰場內先讓 Phaser 迴圈休眠、由測試直接推進（headlessStep），不靠真實時間等待。 */

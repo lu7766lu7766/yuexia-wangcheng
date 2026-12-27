@@ -26,7 +26,8 @@ async function open(t, { w = 844, h = 390 } = {}) {
   };
   return { ctx, tab };
 }
-const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?.sys.isActive() && battleScene.mode === m && battleScene.hero?.body.blocked.down && !enteringExplore, mode, { timeout: 30000 });
+/* v84 大地圖開著沒有信使長廊：開遊戲、讀回進度都落在主幹底層大廳；關著才是長廊 */
+const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?.sys.isActive() && (m === 'explore' && typeof CASTLE !== 'undefined' && CASTLE.on ? battleScene.quest?.key === 'trunk-hall' : battleScene.mode === m) && battleScene.hero?.body.blocked.down && !enteringExplore, mode, { timeout: 30000 });
 const inRoom = async (page, id) => { await page.waitForFunction(id => battleScene?.sys.isActive() && battleScene.quest?.id === id && battleScene.hero?.body.blocked.down && !enteringExplore, id, { timeout: 30000 }); };
 async function game(t, opt) {
   const env = await open(t, opt), page = await env.tab();
@@ -40,7 +41,7 @@ async function reopen(env) {
   env.page = await env.tab();
   return env.page;
 }
-const auto = page => page.evaluate(() => JSON.parse(localStorage.getItem('wangcheng-auto'))?.data);
+const auto = page => page.evaluate(() => JSON.parse(localStorage.getItem('wangcheng-auto-v2'))?.data);
 const said = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
 const enterRoom = async (page, id) => { await page.evaluate(id => startQuest(id), id); await inRoom(page, id); };
 async function look(page, id) {
@@ -102,11 +103,11 @@ test('v82 守衛戰中途關掉不算敗北，回來直接再戰；打贏領獎�
   const got = await reward(), stored = await auto(b);
   assert.deepEqual(stored.lit, ['pro-01'], '領獎當下就寫入');
   /* 演出還沒完就重新整理 */
-  await b.reload(); await b.waitForFunction(() => preloadState.done); await ready(b);
+  await b.reload(); await b.waitForFunction(() => preloadState.done); await square(b); /* v84 打完守衛人還在城裡 */
   assert.equal(await reward(), got);
   b = await reopen(env);
-  assert.equal(await b.textContent('#resumeLocation'), '上次停在信使長廊');
-  await b.click('#btnContinue'); await ready(b);
+  assert.equal(await b.textContent('#resumeLocation'), '上次停在城門・守衛廳，鑰匙 0/3'); /* v84 沒有長廊：寫目前所在的房間，繼續也回到那一間 */
+  await b.click('#btnContinue'); await square(b);
   assert.equal(await reward(), got);
 });
 
@@ -131,11 +132,11 @@ test('v82 最終 Boss 戰中途離開：回長廊，不直接開打；老師關�
   assert.equal(await b.textContent('#resumeLocation'), '上次停在迷途信使戰前');
   await b.click('#btnContinue'); await ready(b);
   await b.waitForTimeout(600);
-  assert.deepEqual(await b.evaluate(() => [battleScene.mode, S.boss]), ['explore', 100]);
+  assert.deepEqual(await b.evaluate(() => [battleScene.quest?.key, S.boss]), ['trunk-hall', 100]); /* v84 回主幹底層大廳，不直接開打 */
   await enterRoom(b, 'pro-02'); await b.evaluate(() => save(true));
   b = await reopen(env);
   await b.evaluate(() => { Gates.closed = id => id === 'pro-02' ? '老師還沒開放' : ''; });
   await b.click('#btnContinue'); await ready(b);
   await b.waitForTimeout(600);
-  assert.equal(await b.evaluate(() => battleScene.mode), 'explore');
+  assert.equal(await b.evaluate(() => battleScene.quest?.key), 'trunk-hall');
 });

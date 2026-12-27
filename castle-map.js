@@ -10,7 +10,7 @@ const CastleMap=(()=>{
   const CHAPTER="pro";
   const MILESTONE={pro:{50:"c-scout",80:"o12",100:"a-atlas"}};
   const ART={"z-cm-fog":"assets/hd84/fog-wall.webp","z-cm-echo-off":"assets/hd84/echo-gate-off2.webp","z-cm-echo-on":"assets/hd84/echo-gate-on.webp"};
-  const ECHO={h:288,gap:110,room:430};          /* 回音門高度；擺在原房寬右外 gap 處、房間加寬 room：不壓既有物件，鏡頭到底時也不躲在小地圖下 */
+  const ECHO={h:288,gap:140,room:430};          /* 回音門高度（gap 要讓前庭右端的機房小門跟漩渦門之間留得出空）；擺在原房寬右外 gap 處、房間加寬 room：不壓既有物件，鏡頭到底時也不躲在小地圖下 */
   const TINT={"pro-01":"#5276c4",trunk:"#7d66b8","cloud-pier":"#3f93a6"},TINTS=["#8a6fb0","#4f8f7a","#a06a5a","#6a7fa8","#9a8448"];
   const active=()=>typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined";
   const esc=v=>htmlText(v);
@@ -453,10 +453,10 @@ const CastleMap=(()=>{
       if(spot){const x=px(spot.x),y=py(spot.y);if(x>L+5&&x<R-5&&y>T+5&&y<B-5){g.fillStyle(0x0a0d22,1).fillCircle(x,y,5);flag(x,y)}}
     };
     const from=miniAt||to;miniAt=to;
-    room.miniTween?.remove();room.miniTween=null;
+    if(room.miniTween?.parent)room.miniTween.remove();room.miniTween=null; /* 播完的動畫沒有 parent，再 remove 會丟錯 */
     if((from.x!==to.x||from.y!==to.y)&&!s.fxReduced&&Math.hypot(to.x-from.x,to.y-from.y)<6){
       paint(from);
-      room.miniTween=s.tweens.addCounter({from:0,to:1,duration:260,ease:"Sine.easeOut",onUpdate:tw=>{const k=tw.getValue();paint({x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k})},onComplete:()=>paint(to)});
+      room.miniTween=s.tweens.addCounter({from:0,to:1,duration:260,ease:"Sine.easeOut",onUpdate:tw=>{const k=tw.getValue();paint({x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k})},onComplete:()=>{paint(to);room.miniTween=null}});
     }else paint(to);
     room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2,MINI.y+MINI.h+6);
   }
@@ -491,6 +491,13 @@ const CastleMap=(()=>{
         if(!calm){s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:ms,repeat:-1});
           s.tweens.add({targets:t,x:dx+(dx?-12:10),duration:ms*.7,yoyo:true,repeat:-1,ease:"Sine.easeInOut"})}
       });
+      /* 右邊鏡頭比房間多看一截（留給小地圖）：那一段一起蓋滿，霧牆才不會像一塊板子、後面又露出背景 */
+      const pad=side>0?s.padR||0:0;
+      if(pad){
+        box.add(s.add.rectangle(w/2+pad/2,(h-12)/2,pad,h-12,0x9fb0de,.92));
+        const t=s.add.tileSprite(w/2+pad/2,h/2-12,pad,h,"z-cm-fog").setTileScale(w/160,w/160).setAlpha(.85).setTint(0xdbe5ff);box.add(t);
+        if(!calm)s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:4200,repeat:-1});
+      }
       const blob=mistBlob(s);
       [[14,GROUND_Y-40,190,2900],[-6,GROUND_Y-230,150,3700],[24,70,170,4300]].forEach(([dx,y,size,ms],i)=>{
         const im=s.add.image(side*dx,y,blob).setDisplaySize(size,size*1.15).setAlpha(.8).setTint(0xe4ecff).setFlipX(i===1);box.add(im);

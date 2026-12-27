@@ -1131,7 +1131,7 @@
     }
     if (ctx.isStudent) {
       if (ctx.inGame) {
-        wrap.appendChild(makeEl("p", "ls-student-note", ctx.readOnly ? "教材只能複習；點亮房間要到關卡裡打贏守衛。" : ctx.lit ? "這間房已經點亮了，可以回長廊，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，長廊會亮起來，還有 20 秒的金色光環。"));
+        wrap.appendChild(makeEl("p", "ls-student-note", ctx.readOnly ? "教材只能複習；點亮房間要到關卡裡打贏守衛。" : ctx.lit ? "這間房已經點亮了，可以回"+(typeof hallName==="function"?hallName():"長廊")+"，或再挑戰一次獎勵戰。" : "三個步驟都完成了！點亮房間，"+(typeof hallName==="function"?hallName():"長廊")+"會亮起來，還有 20 秒的金色光環。"));
       } else if (typeof ctx.canComplete === "function" && !ctx.canComplete()) {
         wrap.appendChild(makeEl("p", "ls-student-note", "尚有未完成的闖關步驟，請先完成前面三步再來領取獎勵！"));
       } else {
@@ -1139,7 +1139,7 @@
         wrap.appendChild(makeEl("p", "ls-student-note", `個人闖關紀錄已存本機（已完成 ${st.completed.length}/5 房，不影響班級存檔、EXP 或 Boss HP）。`));
       }
     } else {
-      wrap.appendChild(makeEl("p", "ls-student-note", "教師帶領：按下方「確認全班演練完成 → 完成並點亮房間」即可點亮長廊並獲得 20 秒金色知識光環！"));
+      wrap.appendChild(makeEl("p", "ls-student-note", "教師帶領：按下方「確認全班演練完成 → 完成並點亮房間」即可點亮房間並獲得 20 秒金色知識光環！"));
     }
     container.appendChild(wrap);
   }
@@ -1243,7 +1243,7 @@
         nextBtn.disabled = false;
         nextBtn.onclick = () => go(0);
       } else {
-        nextBtn.textContent = opts.readOnly ? "回長廊" : opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間";
+        nextBtn.textContent = opts.readOnly ? "回"+(typeof hallName==="function"?hallName():"長廊") : opts.lit ? "✓ 完成・回"+(typeof hallName==="function"?hallName():"長廊") : "完成並點亮房間";
         nextBtn.disabled = false;
         nextBtn.onclick = () => { if (typeof opts.onFinish === "function") opts.onFinish(false); };
       }
@@ -1309,7 +1309,7 @@
     if (!isStudent && typeof opts.onFinish === "function") {
       const quickBar = makeEl("div", "ls-teacher-quick");
       const confirmLbl = makeEl("span", "ls-teacher-confirm-lbl", "確認全班演練完成：");
-      const quickDone = makeEl("button", "primary ls-quick-btn", opts.lit ? "✓ 完成・回長廊" : "完成並點亮房間");
+      const quickDone = makeEl("button", "primary ls-quick-btn", opts.lit ? "✓ 完成・回"+(typeof hallName==="function"?hallName():"長廊") : "完成並點亮房間");
       quickDone.type = "button";
       quickDone.onclick = () => opts.onFinish(false);
       const quickBattle = makeEl("button", "ls-opt-btn ls-quick-sub", "進戰鬥獎勵");

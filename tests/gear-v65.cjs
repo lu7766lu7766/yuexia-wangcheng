@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v65 紙娃娃裝備與打寶（含 v64 的右上角圖示鍵、遊戲選單、老師工具隱藏） */
 const assert = require('node:assert/strict');
 const path = require('node:path');

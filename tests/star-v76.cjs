@@ -1,3 +1,4 @@
+require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v76 星落：威力要明顯勝過同時間的普攻、演出與扣血同一刻、不越過柵欄、結束後不留東西 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
