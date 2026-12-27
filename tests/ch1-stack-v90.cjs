@@ -407,3 +407,83 @@ test('老師只開「疊石庭」：岔路廳只有這一條路走得過去；�
   assert.equal(await page.evaluate(() => Castle.isOpen('ch1-frames')), false);
   assert.equal(await tryLeft(), 'stack-1', '開了疊石庭：走得進去');
 });
+
+/* 螢幕座標（畫布 1170×540）上的 HUD：左上頭像與血條、右上三顆鈕 */
+const hudRects = () => {
+  const c = battleScene.game.canvas.getBoundingClientRect(), k = 1170 / c.width, m = 540 / c.height;
+  return ['.hud-avatar', '#hudHpBarWrap', '.mp-bar', '#hudLvBar', '#btnMap', '#btnEquip', '#btnMenu'].map(q => {
+    const b = document.querySelector(q).getBoundingClientRect();
+    return { q, l: (b.left - c.left) * k, t: (b.top - c.top) * m, r: (b.right - c.left) * k, b: (b.bottom - c.top) * m };
+  }).filter(r => r.r > r.l && r.b > r.t);
+};
+
+for (const [device, opts] of [['桌機', {}], ['手機', { viewport: PHONE, touch: true }]]) {
+  test(`${device}：站在最高的台子上，主角的頭和頭上符號都在畫面裡、不被血條和按鈕蓋住，地面也還看得到`, { timeout: 500000 }, async t => {
+    const page = await open(t, opts);
+    for (const n of ROOMS) {
+      await page.evaluate(([k, r]) => { const w = zoneWorld('ch1-stack'); (w.puzzle || (w.puzzle = {}))[k] = r; if (!w.solved.includes(k)) w.solved.push(k); }, ['stack-' + n, record(n)]);
+      await enter(page, 'stack-' + n);
+      const spots = await page.evaluate(() => {
+        const b = battleScene.quest.stack;
+        return Object.keys(b.room.sites).map(id => { const r = b.room.sites[id], [x1, x2] = b.g.span(r.left, r.right); return { id, x1, x2, y: b.siteY(id) ?? 470 }; });
+      });
+      const top = Math.min(...spots.map(s => s.y));
+      let measured = 0;
+      for (const spot of spots.filter(s => s.y <= top + 6)) {
+        await put(page, (spot.x1 + spot.x2) / 2, spot.y - 2);
+        await landed(page);
+        if (Math.abs((await hero(page)).y - spot.y) > 6) continue;
+        measured++;
+        for (const carrying of [false, true]) {
+          await page.evaluate(c => { const s = battleScene; s.markKind = () => 'new'; Object.defineProperty(s, 'carrying', { get: () => c, configurable: true }); }, carrying);
+          await page.waitForTimeout(1200);
+          const m = await page.evaluate(`(() => { const s = battleScene, cam = s.cameras.main, h = s.hero.body;
+            const box = b => ({ l: b.left - cam.scrollX, t: b.top - cam.scrollY, r: b.right - cam.scrollX, b: b.bottom - cam.scrollY });
+            const v = box(s.heroVisual.getBounds());
+            const q = s.quest, hud = (${hudRects})(), a = q.mapArea;
+            if (q.mapG.alpha > .4) hud.push({ q: '小地圖', l: a.x, t: a.top, r: 1150, b: a.bottom });
+            return { hud, mark: box(s.heroMark.im.getBounds()), markOn: s.heroMark.im.visible,
+              head: { l: s.hero.x - cam.scrollX - 24, r: s.hero.x - cam.scrollX + 24, t: v.t + 4, b: v.t + 48 },
+              feet: h.bottom - cam.scrollY, ground: 470 - cam.scrollY }; })()`);
+          const where = `${device} 第 ${n} 房 ${spot.id}${carrying ? '（抱著東西）' : ''}`;
+          assert.ok(m.markOn, where + ' 沒有符號');
+          assert.ok(m.ground <= 541, where + ' 地面被推出畫面：' + m.ground);
+          for (const [name, box] of [['頭', m.head], ['符號', m.mark]]) {
+            assert.ok(box.t >= -1 && box.l >= -1 && box.r <= 1171, `${where} ${name}超出畫面 ${JSON.stringify(box)}`);
+            const hit = m.hud.filter(r => box.l < r.r && box.r > r.l && box.t < r.b - 2 && box.b > r.t);
+            assert.deepEqual(hit.map(r => r.q), [], `${where} ${name}被蓋住 ${JSON.stringify(box)}`);
+          }
+        }
+        await shot(page, `high-${n}-${spot.id}${device === '手機' ? '-m' : ''}`);
+        await page.evaluate(() => { delete battleScene.markKind; delete battleScene.carrying; });
+      }
+      assert.ok(measured, `第 ${n} 房沒有量到最高的台子`);
+    }
+  });
+
+  test(`${device}：走到每樣東西旁邊，名牌彼此不疊在一起`, { timeout: 500000 }, async t => {
+    const page = await open(t, opts);
+    for (const [n, solved] of [...ROOMS.map(n => [n, false]), ...ROOMS.map(n => [n, true])]) {
+      await page.evaluate(([k, r, done]) => {
+        const w = zoneWorld('ch1-stack'); (w.puzzle || (w.puzzle = {}))[k] = r;
+        w.solved = w.solved.filter(x => x !== k); if (done) w.solved.push(k);
+      }, ['stack-' + n, solved ? record(n) : { at: startRecord(n), on: [], seen: [] }, solved]);
+      await enter(page, 'stack-' + n);
+      const spots = await page.evaluate(() => battleScene.quest.things.filter(t => t.use && t.r > 0).map(t => ({ id: t.id || t.type, x: t.x, y: t.base ?? 470 })));
+      for (const spot of [{ id: '進房', x: null }, ...spots]) {
+        if (spot.x !== null) { await put(page, spot.x, spot.y - 2); await landed(page); }
+        await page.waitForTimeout(700);
+        const clash = await page.evaluate(() => {
+          const list = battleScene.quest.plates.filter(p => p.t.visible && p.t.alpha > .5).map(p => ({ text: p.t.text, b: p.t.getBounds() }));
+          const out = [], mark = battleScene.heroMark;
+          if (mark.im.visible) list.push({ text: '頭上符號', b: mark.im.getBounds() });
+          list.forEach((a, i) => list.slice(i + 1).forEach(c => {
+            if (a.b.left < c.b.right - 3 && a.b.right > c.b.left + 3 && a.b.top < c.b.bottom - 4 && a.b.bottom > c.b.top + 4) out.push(a.text + '／' + c.text);
+          }));
+          return out;
+        });
+        assert.deepEqual(clash, [], `${device} 第 ${n} 房${solved ? '（解開後）' : ''} 走到 ${spot.id}`);
+      }
+    }
+  });
+}

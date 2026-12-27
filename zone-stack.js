@@ -13,6 +13,7 @@
     ...Object.fromEntries(["big","mid","small","one","two","three","twin","dot","core"].map(n=>["c1s-stone-"+n,ART+"stone-"+n+".webp"])),
     ...Object.fromEntries(["frame-wide","frame-half","framed-block","framed-post","rubble","rubble-slide","rack-flat-hook","rack-legs","plank-1","plank-2","plank-3","rail-1","rail-2","rail-3","seat-big","seat-glow","latch","gate"].map(n=>["c1s-"+n,ART+n+".webp"])),
     "c1s-reset-bell":"assets/hd82/reset-bell.webp",
+    ...Object.fromEntries(["deep","left","right"].map(n=>["m-chasm-"+n,"assets/hd86/chasm-"+n+".webp"])),
     "c1s-stairs-up":"assets/hd84/stairs-up.webp","c1s-stairs-down":"assets/hd84/stairs-down.webp","c1s-ladder":"assets/hd84/ladder.webp","c1s-chest-shut":"assets/hd83/chest-shut.webp","c1s-chest-open":"assets/hd83/chest-open.webp"
   };
 
@@ -292,11 +293,24 @@
       dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
   }
 
+  /* 深坑：蓋掉 stonePit 的平直斷面和亮白條，用共用的手繪斷崖（石階、石頭要畫在它上面） */
+  function chasm(s,from,to){
+    const gap=to-from;
+    for(const o of s.children.list){const k=o.texture?.key;if(k==="stone-pit-"+gap||k==="stone-broken1"||k==="stone-broken-1")o.setVisible(false)}
+    if(!["deep","left","right"].every(n=>s.textures.exists("m-chasm-"+n)))return;
+    s.add.image(from-16,GROUND_Y,"m-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,74).setDepth(2.3);
+    s.add.image(from-84,GROUND_Y,"m-chasm-left").setOrigin(0,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(2.35);
+    s.add.image(to+84,GROUND_Y,"m-chasm-right").setOrigin(1,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(2.35);
+  }
+
   /* ---------- 房間零件 ---------- */
   const idle={r:0};
   Object.assign(ZONE_PARTS,{
     c1board(room,d){
       const b=room.stack=board(room,String(d.room)),s=room.s;
+      /* 背景壓暗一層，搬得動的石頭才跳得出來 */
+      s.add.rectangle(585,270,1400,760,0x05070f,.34).setScrollFactor(0).setDepth(1.25);
+      for(const [from,to] of PITS[d.room]?.()||[])chasm(s,from,to);
       if(s.form!=="人"&&!b.done())s.revertForm(s.autoForm?"auto":"toggle"); /* 解開以後可以變身：蝙蝠密室從這裡上去 */
       return {
         arrive:()=>b.refresh(true),sync:()=>{},
@@ -426,7 +440,7 @@
     "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",
       goal:"目標：走到高處的出口",intro:"地上三塊石頭，只有一個石座亮著。",
       hints:hints("出口很高。三塊石頭疊起來，每一塊都是一級台階。","先看哪裡在發亮：亮的地方才放得下東西。","大的放上石座，中的放大的上面，小的放中的上面，再從塔頂跳過去。"),
-      entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1128}]}),
+      entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1000}]}),
     "stack-3":puzzle("3","雙框分段",{bg:"c1s-bg-yard",
       goal:"目標：到下面打開左邊的出口",intro:"下面看得到一根門閂。碎石一踩就散，框起來才站得住。",
       hints:hints("整框框起來會怎樣？看看它把哪裡堵住了。","框有兩個，一長一短。分開放，中間留一條縫。","歸位後，兩個框放在右邊兩個亮處，踩著石階下去拉門閂。"),
@@ -446,7 +460,7 @@
     "stack-7":puzzle("7","架中架",{bg:"c1s-bg-tower",
       goal:"目標：拿到鑰匙，走到右邊高處的出口",intro:"左邊高台上有一把石鑰匙。階梯中間的掛鉤掛得住平橋架。",
       hints:hints("鑰匙在左邊高台。階梯中間那一層可以往左搭出去。","平橋架掛在中階，要兩塊石頭鋪橋。第三格用的那塊可以先借來。","搭兩階、掛橋架、鋪橋拿鑰匙；再把橋拆掉、架子拿下，補回第三階。"),
-      entry:"from-6",before:[{type:"c1bell",id:"bell",x:G[7].X(60),base:F},{type:"c1bell",id:"bell-key",x:G[7].X(392),base:VY(250)},{type:"c1mason",id:"mason",x:G[7].X(1180)}]}),
+      entry:"from-6",before:[{type:"c1bell",id:"bell",x:G[7].X(60),base:F},{type:"c1bell",id:"bell-key",x:G[7].X(402),base:VY(250)},{type:"c1mason",id:"mason",x:G[7].X(1180)}]}),
     "stack-8":puzzle("8","倒塔重建",{bg:"c1s-bg-yard",
       goal:"目標：走到最右邊高處的守衛門",intro:"整塊框好的石頭底下壓著什麼。高台上有架子和一小塊石芯。",
       hints:hints("石座被壓在底下。框能裝上去，也能拆下來。","把兩個框分開放在兩邊，石座就露出來了。","拆框、分兩邊、疊三層上高台，再把平橋架和石芯架到右邊。"),
