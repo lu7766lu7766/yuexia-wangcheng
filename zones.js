@@ -1007,8 +1007,13 @@ class ZoneRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,y=s.hero.body.bottom,m=CASTLE.edgeMargin,w=s.worldW;
     const abilMap={wolf:"狼",bat:"蝙蝠",mist:"霧"};
-    /* 往上＝「進門」鍵（預設 ↑）；飛行中按上升鍵也算；手機推搖桿。（沒有 up 這個按鍵代號） */
-    const upPressed=KeyInput.isDown("door")||(s.flying&&(KeyInput.isDown("jump")||BattleInput.jump))||(BattleInput.axisY<-.45);
+    /* 站著按上由頭上符號決定，這裡只處理飛行與搖桿的方向輸入。 */
+    const upPressed=s.flying&&(KeyInput.isDown("door")||KeyInput.isDown("jump")||BattleInput.jump)||BattleInput.axisY<-.45;
+    const taken=op=>{
+      if(s.flying)return false;
+      const p=this.near();
+      return !!(s.carrying||p&&p.id!==op.id);
+    };
     const downPressed=KeyInput.isDown("down")||(BattleInput.axisY>.45);
     let hit=null;
     for(const op of ops){
@@ -1016,7 +1021,7 @@ class ZoneRoom{
       const level=!Number.isFinite(op.y)||Math.abs(y-op.y)<52; /* 高台上的出口要站在那個高度才算 */
       const inEdge=(op.dir==="right"&&level&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0))
         ||(op.dir==="left"&&level&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0))
-        ||((op.dir==="up"||op.dir==="down")&&Number.isFinite(op.x)&&Math.abs(x-op.x)<=(op.w||90)/2&&Math.abs(y-(op.y??GROUND_Y))<52&&(op.dir==="up"?upPressed:downPressed));
+        ||((op.dir==="up"||op.dir==="down")&&Number.isFinite(op.x)&&Math.abs(x-op.x)<=(op.w||90)/2&&Math.abs(y-(op.y??GROUND_Y))<52&&(op.dir==="up"?upPressed&&!taken(op):downPressed));
       if(!inEdge)continue;
       const toZone=Castle.zoneOf(op.to);
       if(toZone&&!Castle.isOpen(toZone)){
