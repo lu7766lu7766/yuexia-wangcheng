@@ -702,14 +702,16 @@ const CH1_GUARD_MOVES={
 };
 
 function ch1GuardBoss(kind,extra={}){
-  const moveParams=CH1_GUARD_MOVES[kind],moves=Object.keys(moveParams);
+  if(!Object.hasOwn(CH1_GUARD_MOVES,kind))throw new RangeError("未知的第 1 章守衛："+kind);
+  const {moveParams:overrides,...boss}=extra,base=CH1_GUARD_MOVES[kind],moves=Object.keys(base);
+  const moveParams=Object.fromEntries(moves.map(name=>[name,{...base[name],...overrides?.[name]}]));
   return {
     pose:"guard-"+kind,tex:"enemy-gargoyle",height:{mason:231,frame:218,headless:244}[kind],
     body:{w:128,h:184,oy:9},fly:false,onPlinth:false,
     hp:{builder:560,mechanic:470,appraiser:360},soft:{mechanic:.86,appraiser:.72},
     left:106,right:1064,weaken:.13,weakest:.58,gap:[820,630],roar:680,mercy:280,heart:35,
     moves,moveParams,settleMs:kind==="mason"?2400:0,
-    ...extra
+    ...boss
   };
 }
 function ch1GuardBand(ctx,left,right,high,p){

@@ -191,7 +191,7 @@ for (const [kind, moves] of [
     const page = await open(t, { foes: true });
     await page.evaluate(kind => {
       const data = () => guardData('pro-03', {
-        platforms: [], startX: 360, candles: [], boss: ch1GuardBoss(kind),
+        platforms: [], startX: 360, candles: [], boss: ch1GuardBoss(kind, kind === 'frame' ? { left: 240, right: 930 } : {}),
         guard: { bg: 'z-bg-square', exit: ['court', 'back'], after: ['回前廳', 'court', 'back'] }
       });
       ZONES.rooms.square = {
@@ -246,9 +246,10 @@ for (const [kind, moves] of [
         step(88);
         restored = { before, held: q.pose, show: b.visible, still: !QuestUi.open, feet: b.y + (FOE_ART['guard-mason'].foot - b.displayOriginY) * b.scaleY };
       }
-      return { cases, restored, texture: b.texture.key };
+      return { cases, restored, texture: b.texture.key, bounds: [q.data.boss.left, q.data.boss.right] };
     }, [kind, moves]);
     assert.equal(result.texture, 'foe-guard-' + kind);
+    if (kind === 'frame') assert.deepEqual(result.bounds, [240, 930]);
     for (const [i, { dodge, head, name, open, stages, took }] of result.cases.entries()) {
       const letter = i < 2 ? 'a' : 'b';
       assert.deepEqual(stages, ['windup-' + letter, 'strike-' + letter, 'recover'], name);
