@@ -54,25 +54,25 @@ const answer = page => page.evaluate(() => {
   q.judge({ ok: true }, qdef);
 });
 
-test('v82 看完線索、答對一頁、通過考驗當下就寫進自動存檔，角落顯示「已記入旅誌」', { timeout: 90000 }, async t => { /* v85/v87 起信使大廳、地圖室皆是分區房間，線索與出題存檔改拿分揀室測 */
+test('v82 看完線索、答對一頁、通過考驗當下就寫進自動存檔，角落顯示「已記入旅誌」', { timeout: 90000 }, async t => { /* v85/v87/v88 起信使大廳、地圖室、分揀室都是分區房間，線索與出題存檔改拿回信室（唯一還是單房的關卡）測 */
   const env = await game(t), { page } = env;
-  await enterRoom(page, 'pro-04');
+  await enterRoom(page, 'pro-05');
   await page.evaluate(() => { battleScene.quest.q.talk = true; });
   await page.waitForTimeout(3200);
-  await look(page, 'sort-green');
-  assert.deepEqual((await auto(page)).classes['112'].quest['pro-04'].found, ['sort-green'], '不等 1.5 秒');
-  await look(page, 'sort-blue');
-  assert.equal((await auto(page)).classes['112'].quest['pro-04'].found.length, 2);
+  await look(page, 'reply-letter');
+  assert.deepEqual((await auto(page)).classes['112'].quest['pro-05'].found, ['reply-letter'], '不等 1.5 秒');
+  await look(page, 'reply-quill');
+  assert.equal((await auto(page)).classes['112'].quest['pro-05'].found.length, 2);
   await page.waitForFunction(() => $('journalSaved').hidden, null, { timeout: 4000 });
   /* 打怪撿東西這種背景寫入不跳提示 */
   await page.evaluate(() => { S.hero.xp += 1; flushAuto(); });
   assert.equal(await page.evaluate(() => $('journalSaved').hidden), true);
   await page.waitForTimeout(3100);
-  await look(page, 'sort-yellow');
+  await look(page, 'reply-slab');
   assert.equal(await page.textContent('#journalSaved'), '已記入旅誌');
   assert.equal(await page.locator('#journalSaved').isVisible(), true);
-  await look(page, 'sort-red');
-  /* v87：分揀室只有 1 頁，兩頁中途續答改進地圖室守衛房（map-9）驗 answered=1 與 2 / 2 */
+  await look(page, 'reply-rubbing');
+  /* v87：回信室只有 1 頁，兩頁中途續答改進地圖室守衛房（map-9）驗 answered=1 與 2 / 2 */
   await page.evaluate(() => { zoneWorld('pro-03').solved.push('map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk'); save(true); startQuest('pro-03'); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'map-1' && battleScene.hero?.body.blocked.down, null, { timeout: 30000 });
   await page.evaluate(() => Zones.enter('map-9', 'back'));
@@ -118,15 +118,15 @@ test('v82 守衛戰中途關掉不算敗北，回來直接再戰；打贏領獎�
 
 test('v82 同一分頁重新載入回到原本的房間；回主選單再繼續是原地接著玩', { timeout: 90000 }, async t => {
   const { page } = await game(t);
-  await enterRoom(page, 'pro-04');
-  await look(page, 'sort-green');
+  await enterRoom(page, 'pro-05');
+  await look(page, 'reply-letter');
   await page.evaluate(() => { battleScene.hero.x += 137; window.mark = battleScene; backToTitle(); });
-  assert.equal(await page.textContent('#resumeLocation'), '上次停在分揀室，線索 1／4');
-  await page.click('#btnContinue'); await inRoom(page, 'pro-04');
+  assert.equal(await page.textContent('#resumeLocation'), '上次停在回信室，線索 1／4');
+  await page.click('#btnContinue'); await inRoom(page, 'pro-05');
   assert.equal(await page.evaluate(() => battleScene === window.mark), true, '場面還在就不重開');
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await inRoom(page, 'pro-04');
-  assert.deepEqual(await page.evaluate(() => S.quest['pro-04'].found), ['sort-green']);
+  await inRoom(page, 'pro-05');
+  assert.deepEqual(await page.evaluate(() => S.quest['pro-05'].found), ['reply-letter']);
 });
 
 test('v82 最終 Boss 戰中途離開：回長廊，不直接開打；老師關掉的房間也不硬進', { timeout: 120000 }, async t => {
@@ -138,9 +138,9 @@ test('v82 最終 Boss 戰中途離開：回長廊，不直接開打；老師關�
   await b.click('#btnContinue'); await ready(b);
   await b.waitForTimeout(600);
   assert.deepEqual(await b.evaluate(() => [battleScene.quest?.key, S.boss]), ['trunk-hall', 100]); /* v84 回主幹底層大廳，不直接開打 */
-  await enterRoom(b, 'pro-04'); await b.evaluate(() => save(true));
+  await enterRoom(b, 'pro-05'); await b.evaluate(() => save(true));
   b = await reopen(env);
-  await b.evaluate(() => { Gates.closed = id => id === 'pro-04' ? '老師還沒開放' : ''; });
+  await b.evaluate(() => { Gates.closed = id => id === 'pro-05' ? '老師還沒開放' : ''; });
   await b.click('#btnContinue'); await ready(b);
   await b.waitForTimeout(600);
   assert.equal(await b.evaluate(() => battleScene.quest?.key), 'trunk-hall');
