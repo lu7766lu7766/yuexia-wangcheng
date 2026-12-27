@@ -255,10 +255,13 @@ const GEAR_SCENE={
   thornBack(){
     const x=this.hero.x,y=this.hero.body.center.y;this.fxRing(x,y,0x9be07a,1.5);
     for(const m of this.foes())if(m?.body?.enable&&!m.isBossLetter&&!m.eliteBolt&&!m.getData("dead")&&Math.abs(m.x-x)<190&&Math.abs(m.body.center.y-y)<150)this.procHit(m,this.gear.thorn,Math.sign(m.x-x)||1)},
-  /* 鳳凰羽：每張地圖一次 */
+  /* 鳳凰羽：每張地圖／本區一次（CASTLE.on 時跨房不刷新） */
   phoenix(){
-    if(!this.gear.revive||this.phoenixUsed||this.dead)return false;
-    this.phoenixUsed=true;this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
+    const castleKey=typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&this.quest?.id;
+    const used=castleKey?Castle.isPhoenixUsed(this.quest.id):this.phoenixUsed;
+    if(!this.gear.revive||used||this.dead)return false;
+    this.phoenixUsed=true;if(castleKey)Castle.markPhoenixUsed(this.quest.id);
+    this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
     this.fxPillar(this.hero.x,1.4);this.fxRing(this.hero.x,this.hero.body.center.y,0xffa23c,2);this.gearText("鳳凰重生！","#ffd08a",170);playCue("hero-revive");this.drawHud();return true},
   gearText(txt,color,dy=150){this.floatText(this.hero.x,this.hero.y-dy,txt,color,20)},
   /* 打中之前：武器的暴擊、強化狀態與對 Boss 護盾的上限。變身中的攻擊與武器無關。 */

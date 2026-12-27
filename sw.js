@@ -23,9 +23,11 @@ const PRECACHE = [
   "game.js?v=82",
   "boss.js?v=82",
   "quest.js?v=82",
+  "castle.js?v=82",
   "zones.js?v=82",
   "zones-rooms.js?v=82",
   "zones-square.js?v=82",
+  "trunk.js?v=82",
   "jobs.js?v=82",
   "proof.js?v=82",
   "world.js?v=82",
@@ -679,7 +681,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|zones\.js|zones-rooms\.js|zones-square\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zones-rooms\.js|zones-square\.js|trunk\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

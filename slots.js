@@ -43,7 +43,7 @@ function progressMark(){
 let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false; /* autoStolen＝另一個分頁把自動存檔換成別的一局了；這邊有新進度時才會寫回來，不搶 */
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)||"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
-function autoMarkNow(){const w=S.quest?.["pro-01"]?.world;return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,w?.here,w?.safe].join("/")} /* 城門裡換房間也要自動存 */
+function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
 function journalSaved(){
  const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
@@ -58,7 +58,8 @@ function journalLocationText(state){
  const room=ROOMS.find(r=>r.id===at.id);
  if(!room)return "上次停在"+(at.id==="boss"?"迷途信使戰前":at.id==="rest"?"歇腳間":"信使長廊");
  const q=state.classes?.[state.cls]?.quest?.[at.id]||state.quest?.[at.id];
- if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 答對待戰的：沒有記到哪一區就是直接回廣場 */
+ if(typeof Castle!=="undefined"){const txt=Castle.locationText(state);if(txt)return txt}
+ if(typeof Zones!=="undefined"&&Zones.active(at.id)&&q?.world){ /* 相容備援：答對待戰的回廣場 */
   const here=ZONES.rooms[q.world.here]||ZONES.rooms[q.pass?"square":ZONES.start]||ZONES.rooms[ZONES.start];
   return "上次停在城門・"+here.name+"，"+(q.pass?"已通過考驗，可直接再戰":"鑰匙 "+(q.world.keys?.length||0)+"/3")}
  return "上次停在"+room.name+"，"+(q?.pass?"已通過考驗，可直接再戰":`線索 ${q?.found?.length||0}／4`)
@@ -68,6 +69,11 @@ function journalLocationText(state){
 function enterFromJournal(force){
  if(!force&&battleScene){enterExplore();return}
  const at=S.resumeAt,id=at?.cls===S.cls?at.id:null;
+ /* v84 開啟大地圖時：讀檔／續玩目標若失效或老師未開放，走 resolveTarget 退回主幹 */
+ if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&S.castle?.room){
+  const t=Castle.resolveTarget(S.castle.zone,S.castle.room,S.castle.entry);
+  if(t.fallback){S.castle.zone=t.zone;S.castle.room=t.room;S.castle.entry=t.entry;pendingJournalRoom=null;enterExplore(true);return}
+ }
  pendingJournalRoom=id==="rest"||ROOM_IDS.has(id)&&roomUnlock(id).open?id:null;
  enterExplore(force||!!pendingJournalRoom)
 }
@@ -87,7 +93,7 @@ function loadAuto(){
  const a=readAuto();if(!a)return false;
  if(hasLive()&&a.run===S.run){closeSlots(false);closeMenu(false);enterFromJournal(false);return true} /* 就是目前這局 */
  if(unsaved()&&!askLose("讀取自動存檔"))return false; /* 另一個分頁蓋過自動存檔時，這邊的進度只剩這一份 */
- closeSlots(false);closeMenu(false);adoptState(a.data);S.started=true;S.run=a.run;
+ closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(a.data);S.started=true;S.run=a.run;
  autoMark=autoMarkNow();autoStolen=false;save(); /* 剛讀進來的不必再寫回去 */
  refreshChar();setMsg("接著上次的冒險。");enterFromJournal(true);return true}
 function unsaved(){return !!S.started&&S.savedMark!==progressMark()}
@@ -109,12 +115,13 @@ function saveToSlot(i){
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
- closeSlots(false);closeMenu(false);adoptState(slot.data);
+ closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);save();refreshChar();
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;
+ if(typeof CastleRun!=="undefined")CastleRun.reset();
  adoptState({...blankState(),transformMode:S.transformMode});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */

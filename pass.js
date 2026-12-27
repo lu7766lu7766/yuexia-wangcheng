@@ -70,7 +70,7 @@ function encodePass(state){
  const count=(n,label)=>{if(n>PASS_LIMIT)report.push(label+"最多保留 "+PASS_LIMIT+" 片");return Math.min(PASS_LIMIT,Math.max(0,Math.floor(n)||0))};
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
- const w=c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
+ const w=c.castle?.zones?.["pro-01"]||c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
  put(mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
@@ -197,6 +197,7 @@ function importPass(){
  if(!passPending||!askLose("用密語恢復"))return false;
  const {job,gender,tutorialDone,c}=passPending,cls=passTargetClass();
  closeSlots(false);closeMenu(false);
+ if(typeof CastleRun!=="undefined")CastleRun.reset();
  adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode});
  save(true);enterExplore(true);return true
 }

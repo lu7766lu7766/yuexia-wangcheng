@@ -40,6 +40,13 @@ async function up(page, x) {
 /* 測試房：正式房間還沒有石門、歸位鈴、升降平台，用同一套元件組一間 */
 async function lab(page, extra = {}, more = [], at = 'back') {
   await page.evaluate(([extra, more]) => {
+    if (typeof Castle !== 'undefined') {
+      const pro = Castle.zone('pro-01');
+      if (pro) {
+        if (!pro.rooms.lab) Castle.registerRoom('pro-01', 'lab', { name: '測試房', grid: { x: -8, y: 4, w: 1, h: 1 } });
+        if (!pro.solved.includes('labdoor')) pro.solved.push('labdoor');
+      }
+    }
     ZONES.rooms.lab = {
       name: '測試房', width: 1900, bg: 'z-bg-court', gaps: [], platforms: [], intro: '測試房', goal: '目標：測試', hints: [], ...extra,
       things: [
@@ -249,7 +256,7 @@ test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉�
   const marks = await page.evaluate(() => {
     const a = progressMark(), auto = autoMarkNow(), w = zoneWorld(); w.here = 'court'; w.safe = 'toBridge';
     const b = progressMark(), moved = autoMarkNow() !== auto;
-    battleScene.quest.solve('bridge'); battleScene.quest.giveKey('drop', 'water-short'); zoneWorld().chests.push('court-chest'); save();
+    battleScene.quest.solve('bridge'); battleScene.quest.giveKey('drop', 'water'); zoneWorld().chests.push('court-chest'); save();
     return [a === b, moved, progressMark() !== a, classProgress(classState(S.cls))];
   });
   assert.deepEqual(marks, [true, true, true, true]);
@@ -270,7 +277,7 @@ test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉�
   assert.deepEqual(await page.evaluate(() => validQuest({ 'pro-01': { world: { here: '<b>', keys: ['drop', 'drop', 'gold'], solved: 'x', seen: ['court', 5], log: { bridge: { tries: -1, hints: 2, first: 'y' }, '!!': {} } } } })['pro-01'].world),
     { here: '', safe: '', solved: [], keys: ['drop'], chests: [], short: [], seen: ['court'], log: { bridge: { tries: 0, hints: 2 } } });
   /* 舊存檔：答對還沒打贏的，城門算開著；舊線索不換成鑰匙 */
-  await page.evaluate(() => { S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock'], pass: true, lose: 2 } }); S.lit = ['pro-01']; save(); ZONES.on = true; Zones.enter('court', 'toBridge'); });
+  await page.evaluate(() => { delete S.castle; S.quest = validQuest({ 'pro-01': { talk: true, found: ['clock'], pass: true, lose: 2 } }); S.lit = ['pro-01']; save(); ZONES.on = true; Zones.enter('court', 'toBridge'); });
   await inRoom(page, 'court');
   assert.deepEqual(await page.evaluate(() => [zoneWorld().keys, battleScene.quest.thing('gate').opened(), questState('pro-01').pass, questState('pro-01').lose, S.lit]), [[], true, true, 2, ['pro-01']]);
 });

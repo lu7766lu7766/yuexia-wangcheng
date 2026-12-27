@@ -36,7 +36,8 @@ const Gates={
   }
   const error=incomplete.length?"的「"+incomplete.join("」「")+"」班資料不完整":"";
   if(!Object.keys(classes).length)return {error:error||"沒有班級資料"};
-  return {data:{at:Date.now(),classes},error,incomplete}},
+  const columnsPresent=head.map(s=>s.normalize("NFKC").trim()).filter(Boolean);
+  return {data:{at:Date.now(),classes,columns:columnsPresent},error,incomplete}},
  restore(){try{const d=JSON.parse(localStorage.getItem(GATE_STORE)||"null");if(isRecord(d)&&isRecord(d.classes)&&Object.keys(d.classes).length&&Object.values(d.classes).every(Array.isArray))this.data=d}catch(e){}},
  refresh(wait=60000){
   if(this.busy)return this.busy;
@@ -71,7 +72,7 @@ const Gates={
 };
 /* 開關或身分改變後，門牌、地圖、提示一起更新；剛開放的關不留著「還沒開放」的舊提示 */
 function gatesChanged(){
- battleScene?.syncDoors?.();renderMap();renderGates();
+ battleScene?.syncDoors?.();battleScene?.quest?.syncFogWalls?.();renderMap();renderGates();
  if(Gates.note&&roomUnlock(Gates.note.id).open){for(const id of ["tutorialMsg","courseMsg"])if($(id).textContent===Gates.note.text)$(id).textContent="";Gates.note=null}
 }
 /* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
