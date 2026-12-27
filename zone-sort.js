@@ -72,7 +72,7 @@ function sortPilePart(room,d){
       if(!active()){room.say0("一大堆退回的廢信，後面好像有風。現在推它還太早。");return}
       if(pushed()){room.go("trunk-west","sort-wall");return}
       if(busy)return;busy=true;
-      zoneSfx("flap");s.tweens.add({targets:heap,angle:-16,y:heap.y+14,scaleY:heap.scaleY*.6,duration:560,ease:"Quad.In"});
+      zoneSfx("belt-flap");s.tweens.add({targets:heap,angle:-16,y:heap.y+14,scaleY:heap.scaleY*.6,duration:560,ease:"Quad.In"});
       room.cutscene(640,()=>{
         busy=false;keep();flat();s.fxShake(300,.005);s.fxDust(x,GROUND_Y+2,2,.8);
         room.solve("sort-short");room.say0("廢信堆滑下去，堆成一道通回主幹的滑道！");

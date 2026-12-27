@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="86";
+const GAME_VERSION="87";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -415,7 +415,9 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85},"ball-send":{"n":1,"v":85},"ball-roll":{"n":1,"v":85},"ball-drop":{"n":1,"v":85},"desk-bell":{"n":1,"v":85},"reply-in":{"n":1,"v":85},"gate-valve":{"n":1,"v":85},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85},"belt-run":{"n":1,"v":87},"flap":{"n":1,"v":87},"stamp":{"n":1,"v":87},"patch-in":{"n":1,"v":87},"repair":{"n":1,"v":87}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"}}/*SFX*/;
+/* z＝只有這幾區會用的機關音效（空白分隔）：進到那一區才下載，不算進第一次載入 */
+const zoneSounds=zone=>Object.keys(SFX_FILES).filter(k=>SFX_FILES[k].z?.split(" ").includes(zone));
 const sfxPath=(name,i)=>"assets/sfx"+(SFX_FILES[name].v||58)+"/"+name+"-"+i+".wav"; /* v＝哪一版換過，換音檔一律換資料夾 */
 /* 遊戲事件 → 要播的檔案 [名稱, 音量, 音高]；命中可以疊暴擊與擊破 */
 function sfxCues(kind,opts={}){
@@ -727,7 +729,7 @@ const AudioSfx=(()=>{
   if(!ctx)ctx=decodeCtx=new (OfflineCtx())(1,1,44100);
   return new Promise((ok,fail)=>{const p=ctx.decodeAudioData(data,ok,fail);if(p&&p.then)p.then(ok,fail)});
  }
- function prepare(job,names=Object.keys(SFX_FILES)){
+ function prepare(job,names=Object.keys(SFX_FILES).filter(k=>!SFX_FILES[k].z)){
   if(muted||typeof fetch!=="function"||!(audioCtx||OfflineCtx()))return;
   const queue=[...new Set(names)].filter(name=>SFX_FILES[name]&&(!SFX_FILES[name].job||SFX_FILES[name].job===job))
    .flatMap(name=>Array.from({length:SFX_FILES[name].n},(_,i)=>[name,i]))
@@ -974,11 +976,10 @@ const KeyInput=(()=>{
    if(!map[a][1-slot])return{ok:false,reason:"「"+nameOf(a)+"」至少要保留一個按鍵"};
    map[a][slot]="";persist();return{ok:true}}}})();
 function isTyping(){return !!document.activeElement?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])")}
-/* 標題只等選角與共用長廊素材；戰鬥貼圖由所選角色和所在場景決定。 */
+/* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
+   舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
 const CRITICAL_ASSETS=[
- "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp",
- "assets/hd12/corridor-far.webp","assets/hd12/corridor-mid.webp","assets/hd12/corridor-fore.webp","assets/hd13/floor-hd.webp",
- "assets/hd27/door.webp","assets/hd27/door-lit.webp","assets/hd27/door-boss.webp",
+ "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd27/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
@@ -1034,6 +1035,7 @@ function loadWhenIdle(scene){
   if(typeof Music!=="undefined")Music.allow?.();
   if(scene.practicing)return later();
   if(!iconsKept){iconsKept=true;quietFetch(GEAR.map(gearIcon)).catch(()=>iconsKept=false)}
+  if(castleOn()&&scene.quest?.zoneId)Castle.prefetchNeighbors(scene,scene.quest.key,true); /* 隔壁房的背景與小怪先抓，走過去不必等 */
   const r=nextRoom(),data=r&&questRoomData(r.id);
   if(!data||prefetchedRooms.has(r.id))return;
   const f=typeof FOE_ART==="undefined"?null:FOE_ART[data.boss?.pose];
@@ -1464,8 +1466,10 @@ function levelPane(){
   <ol class="level-perks">${LEVEL_PERKS.map(([at,text])=>`<li class="${lv>=at?"on":""}"><b>Lv ${at}</b>${text}</li>`).join("")}</ol>
   ${TRIAL.on?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試期間試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
 /* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
-const dollImages=new Map();
-function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();im.onload=()=>done(im);im.onerror=()=>{dollImages.delete(src);done(null)};im.src=src}));return p}
+const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
+function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();
+ const n=dollFails.get(src)||0,fail=()=>{clearTimeout(slow);dollFails.set(src,n+1);if(dollImages.get(src)===p)dollImages.delete(src);done(null)},slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS); /* 連線卡住沒有回應也算失敗：中斷並清掉，才能重抓 */
+ im.onload=()=>{clearTimeout(slow);done(im)};im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src}));return p} /* 失敗過就換個查詢字串：同一網址會排在卡住的那一條後面 */
 let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
@@ -3228,7 +3232,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         prev.call(this);
       };
     });
-    ["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
+    /* 關卡房間、歇腳間都有自己的背景；長廊石牆只有舊長廊、獎勵戰、Boss 戰場看得到 */
+    if(this.cfg.mode!=="quest")["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
@@ -3241,9 +3246,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
     loadImg("door", "assets/hd27/door.webp");
-    loadImg("door-lit", "assets/hd27/door-lit.webp");
-    loadImg("door-boss", "assets/hd27/door-boss.webp");
-    if(this.cfg.mode!=="quest"&&this.cfg.mode!=="boss")hallLoad(loadImg); /* 長廊的主題門與裝飾（scene.js） */
+    if(this.cfg.mode!=="quest"&&this.cfg.mode!=="boss"){ /* 長廊的門：亮門、Boss 門、主題門與裝飾（scene.js） */
+      loadImg("door-lit", "assets/hd27/door-lit.webp");
+      loadImg("door-boss", "assets/hd27/door-boss.webp");
+      hallLoad(loadImg);
+    }
     /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
     loadImg(sheet, HERO_DIR + sheet + "-idle.webp");
     loadStrip("hurt","hd65"); /* v20 同人多幀 */
@@ -3270,14 +3277,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         });
       }
     }
-    const mobFallback={skeleton:["skeleton","assets/hd50/enemy-skeleton.webp"],grimoire:["enemy-grimoire","assets/hd12/enemy-grimoire.webp"],gargoyle:["enemy-gargoyle","assets/hd12/enemy-gargoyle.webp"],imp:["enemy-letter-imp","assets/hd12/enemy-letter-imp.webp"]};
     if(typeof FOE_ART!=="undefined"){
       this.loadFoes(loadImg);
       this.load.on("loaderror",file=>{
         const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)(-s)?$/)?.[1];
-        if(kind)loadImg(...mobFallback[kind])
+        if(kind)loadImg(...FOE_BACKUP[kind])
       });
-    }else for(const [key,path] of Object.values(mobFallback))loadImg(key,path);
+    }
     if(typeof Zones!=="undefined")Zones.releaseOthers(this,this.cfg.zone);
     if(this.cfg.mode==="quest")for(const [k,f] of this.cfg.zone?Zones.textures(this.cfg.zone):Object.entries(questTexMap(this.cfg.questId)))loadImg(k,f);
     if(this.cfg.mode==="boss"){
@@ -3682,18 +3688,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("candle", 2, 64, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
-    /* v21 怪物/Boss/變身真多幀（程序化 motion sheet） */
+    /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
     this.mobSheets={};
-    [["sk","skeleton","walk",224],["grimoire","enemy-grimoire","fly",196],["gargoyle","enemy-gargoyle","fly",224],["imp","enemy-letter-imp","fly",168]].forEach(([pre,sh,mode,maxH])=>{
-      if(typeof FOE_ART!=="undefined"&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k};return}
-      /* 動作圖沒載到才需要舊單張圖（或程式畫的替代圖） */
-      this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
-      this.mobSheets[pre]={};
-      /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
-      const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
-      [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
-        const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,foot?"foot-"+act:md,maxH);
-        this.mobSheets[pre][act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)})});
+    if(typeof FOE_ART!=="undefined")this.readyFoes(sceneFoes(this.cfg));
     /* Boss 戰場的真姿勢：四張齊全才登記；離場把貼圖與動畫一起放掉。 */
     const keys=typeof BOSS_ART!=="undefined"?BOSS_ART.names.map(n=>"boss-"+n+"-v50"):[];
     if(!arena)keys.forEach(k=>this.dropTexture(k));
@@ -4122,6 +4119,22 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     for(const def of Phaser.Utils.Array.Shuffle(defs.slice(1)).slice(0,count))def[2]=true;
     this.spawnMobs(defs);
   }
+  readyFoes(kinds){for(const kind of kinds)this.mobArt(kind==="skeleton"?"sk":kind)}
+  /* 小怪的動作圖：有真圖集就用；沒抓到才拿舊單張圖（或程式畫的替代圖）湊四個動作，之後圖到了再換回真的 */
+  mobArt(pre){
+    const [sh,mode,maxH]={sk:["skeleton","walk",224],grimoire:["enemy-grimoire","fly",196],gargoyle:["enemy-gargoyle","fly",224],imp:["enemy-letter-imp","fly",168]}[pre];
+    const have=this.mobSheets[pre],real=typeof FOE_ART!=="undefined"&&!!this.foeSheet(FOE_MOBS[pre].art,true);
+    if(have&&this.textures.exists(have.walk)&&(!real||have.walk.startsWith("foe-")))return have;
+    if(real&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";return this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k}}
+    this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
+    const sheets=this.mobSheets[pre]={};
+    /* 站在地上的骷髏以腳底為軸擺動，不像飛行怪上下浮。 */
+    const foot=sh==="skeleton"&&!this.usesGargoyleArt(sh);
+    [["walk",mode,8,-1],["attack","attack",12,0],["hurt","hurt",10,0],["die","die",7,0]].forEach(([act,md,rate,rep])=>{
+      const mk=this.makeMotionSheet(sh,sh+"-"+act+"-motion",6,foot?"foot-"+act:md,maxH);
+      sheets[act]=mk;this.motionAnim(pre+"-"+act,mk,rate,rep)});
+    return sheets
+  }
   spawnMobs(mobDefs,practice=false){
     const MOB_KINDS={skeleton:{sheet:"skeleton",pre:"sk",hp:40,fly:false},
       grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
@@ -4129,7 +4142,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
     mobDefs.forEach(([mx,kind,elite], idx) => {
       const kd=MOB_KINDS[kind];
-      const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), (this.mobSheets[kd.pre]||{}).walk||kd.sheet, 0).setDepth(9);
+      const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), this.mobArt(kd.pre).walk||kd.sheet, 0).setDepth(9);
       m.setCollideWorldBounds(true);
       const mh={skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet]||110;
       const tall=mh*(elite?ELITE_RULE.size:1);

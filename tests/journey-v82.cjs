@@ -46,19 +46,20 @@ const answer = page => page.evaluate(() => {
 
 const ZONE_ROOMS = {
   'pro-02': { start: 'hall-1', guard: 'hall-9', flags: ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'] },
+  'pro-03': { start: 'map-1', guard: 'map-9', flags: ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk'] },
   'pro-04': { start: 'sort-1', guard: 'sort-9', flags: ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8'] },
 };
 async function clearRoom(page, id, reload) {
   if (process.env.LOG) console.log(Math.round(process.uptime()), id);
   await useDoor(page, id); await inRoom(page, id);
-  const zone = ZONE_ROOMS[id]; /* v85 信使大廳、v87 分揀室：大門走進第 1 房，守衛在深處，沒有要查的四樣東西 */
+  const zone = ZONE_ROOMS[id]; /* v85 信使大廳、v87 地圖室、v88 分揀室：大門走進第 1 房，守衛在深處，沒有要查的四樣東西 */
   if (zone) {
     await hall(page, zone.start);
     /* 還沒解謎：守衛門鎖著 */
     await page.evaluate(() => { const q = battleScene.quest; q.use(q.thing('to-guard')); });
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(() => battleScene.quest.key), zone.start, id + ' 沒解謎進不了守衛房');
-    /* 各房解謎在 hall-v85、sort-v87（三職全程）走過，這裡把機關旗標補上，直接去守衛房 */
+    /* 各房解謎在 hall-v85、map-v86、sort-v87 走過，這裡把機關旗標補上，直接去守衛房 */
     await page.evaluate(([id, flags, guard]) => { zoneWorld(id).solved.push(...flags); save(true); Zones.enter(guard, 'back'); }, [id, zone.flags, zone.guard]);
     await hall(page, zone.guard);
     if (reload) { await page.reload(); await page.waitForFunction(() => preloadState.done); if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue'); await hall(page, zone.guard); }
@@ -90,7 +91,7 @@ async function clearRoom(page, id, reload) {
     await page.waitForFunction(() => [...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回到主幹'));
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   } else for (let i = 0; i < 4 && await page.evaluate(() => QuestUi.open); i++) { await press(page); await page.waitForTimeout(120); }
-  await hall(page, DOOR_ROOM[id]); /* 回到進關的那扇門前 */
+  await hall(page, zone ? 'trunk-hall' : DOOR_ROOM[id]); /* 守衛房「回到主幹」統一回 trunk-hall */
 }
 
 /* v83 城門解謎版：吊橋 → 前庭 → 內門機房 → 廣場出題對戰 → 回前庭收回信 → 回長廊。

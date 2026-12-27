@@ -314,7 +314,7 @@ function sortBeltView(room,state,cfg){
   function stampFx(x,y,seal,ms,land){
     const big=img("seal-"+seal,x,y-84,8.9,2.4);
     s.tweens.add({targets:big,y:y-10,displayWidth:38,displayHeight:38,duration:ms,ease:"Quad.In",onComplete:()=>{
-      land();zoneSfx("stamp");s.fxSpark(x,y-12,1.4,sealColor[seal]);s.fxRing(x,y-10,sealColor[seal],1);s.fxShake(120,.003);
+      land();zoneSfx("seal-stamp");s.fxSpark(x,y-12,1.4,sealColor[seal]);s.fxRing(x,y-10,sealColor[seal],1);s.fxShake(120,.003);
       s.tweens.add({targets:big,y:y-52,alpha:0,delay:90,duration:220,onComplete:()=>big.destroy()});
     }});
   }
@@ -329,7 +329,7 @@ function sortBeltView(room,state,cfg){
     const enter=f=>{ /* 走到這一格時發生的事 */
       if(f.trip!==trip){trip=f.trip;seal=f.seal;who.box.setAlpha(ghost?.5:1).setScale(1);who.look(seal,null)}
       if(!ghost&&f.bounce&&!frames[seen-2]?.bounce){
-        const at=frames[seen-2]||f;zoneSfx("flap");playCue("quiz-wrong");s.fxSmoke(at.x,at.y-12,1);
+        const at=frames[seen-2]||f;zoneSfx("belt-flap");playCue("quiz-wrong");s.fxSmoke(at.x,at.y-12,1);
         flash(at.x,at.y-50,"✕ 退回","#ff9a7a");
       }
       if(!f.stamped&&!f.falling&&f.seal!==seal&&!f.emptyTray){seal=f.seal;who.look(seal,piece)}
@@ -362,16 +362,18 @@ function sortBeltView(room,state,cfg){
     s.tweens.addCounter({from:0,to:total,duration:total,onUpdate:tw=>step(tw.getValue()),onComplete:()=>{step(total);done(who)}});
     return who;
   }
-  let flying=null;
+  let flying=null,rumble=null;
+  /* 帶子聲：音檔 1.2 秒，信還在走就接下一段；停下、離開房間都收掉 */
+  const hush=()=>{rumble?.remove();rumble=null;zoneSfxStop("belt-run")};
+  const roll=()=>{hush();zoneSfxHold("belt-run");rumble=s.time.addEvent({delay:1130,loop:true,callback:()=>zoneSfxHold("belt-run")})};
   function play(run,st){
     running=true;current=st;resting.box.setVisible(false);
     for(const v of Object.values(stations)){v.glow.setVisible(false)}
     for(const L of Object.values(levers))L.glow.setVisible(false);
-    zoneSfxHold("belt-run");
     /* 換印是蓋在停著的信上時（裝好附件），路徑只有原地兩格 */
     const still=run.trips.length===1&&run.trips[0].path.every(f=>f.x===run.trips[0].path[0].x&&f.y===run.trips[0].path[0].y);
-    if(still){zoneSfxStop("belt-run");zoneSfx("patch-in")}
-    flying=travel(run,false,()=>{});
+    if(still){hush();zoneSfx("patch-in")}else roll();
+    flying=travel(run,false,hush); /* 信一停，帶子聲同一刻停 */
     return run.durationMs+(still?250:0);
   }
   const SAY={
@@ -384,7 +386,7 @@ function sortBeltView(room,state,cfg){
     "no-belt":"帶子沒接到下一台，信過不去。",
     loop:"信在帶子上繞圈，出不來。"};
   function done(run,st){
-    zoneSfxStop("belt-run");running=false;flying?.destroy();flying=null;
+    hush();running=false;flying?.destroy();flying=null;
     s.cameras.main.startFollow(s.hero,false,.08,.08);
     draw(st);
     const status=run.stop.status;
@@ -429,37 +431,38 @@ function sortBeltView(room,state,cfg){
       current=after;
       if(a.startsWith("flip:")){
         const f=flaps[a.slice(5)],L=levers[a];
-        zoneSfx("flap");draw(after);
+        zoneSfx("belt-flap");draw(after);
         const dropped=f.bars[before.settings[a]]; /* 剛放下的那一塊 */
         s.tweens.add({targets:dropped,scaleX:{from:1.8,to:1},scaleY:{from:.2,to:1},duration:220,ease:"Back.Out"});
         if(L)s.tweens.add({targets:L.post,scaleY:{from:L.post.scaleY*.9,to:L.post.scaleY},duration:170});
-      }else if(a==="reverse"){zoneSfx("flap");draw(after);room.say0(after.settings.reverse?"共用帶改成往左走。":"共用帶改成往右走。")}
+      }else if(a==="reverse"){zoneSfx("belt-flap");draw(after);room.say0(after.settings.reverse?"共用帶改成往左走。":"共用帶改成往右走。")}
       else if(a.startsWith("fit:")){zoneSfx("patch-in");draw(after);room.say0("這一片對不上缺口。")}
       else if(a==="sendParts"){
         draw(after);
         const flyer=img("part",hatch.x,data.platforms[1].y-20,8.8);
         zoneSfx("patch-in");
         s.tweens.add({targets:flyer,y:hatch.y,angle:360,scale:flyer.scale*.3,alpha:.2,duration:420,onComplete:()=>{
-          flyer.destroy();zoneSfx("repair");s.fxRing(hatch.x,hatch.y,0x8dffb4,1.2);
+          flyer.destroy();zoneSfx("repair-done");s.fxRing(hatch.x,hatch.y,0x8dffb4,1.2);
           if(rack){s.fxSpark(rack.n.x,rack.n.y-30,1.6,0xffd98a);s.fxRing(rack.n.x,rack.n.y-20,0x8dffb4,1.3)}
         }});
         room.say0("分揀長在隔牆另一邊把機器修好了！待修架亮綠燈了。");
       }else if(a==="pushSpare"){
-        draw(after);zoneSfx("flap");
+        draw(after);zoneSfx("belt-flap");
         if(gap){
           gap.park.setVisible(true).setY(gap.parkY);spareLink.strip.setAlpha(0);
           s.tweens.add({targets:gap.park,y:gap.y,duration:420,ease:"Quad.InOut",onComplete:()=>{gap.park.setVisible(false);spareLink.strip.setAlpha(1);s.fxSpark((spareLink.a.x+spareLink.b.x)/2,gap.y,1.2,0xffd98a)}});
         }
         room.say0(!before.letter&&after.letter?"帶子接好了，信出來了！":"備用帶接上了。");
       }else if(a==="turnDrive"){
-        draw(after);zoneSfx("flap");
+        draw(after);zoneSfx("belt-flap");
         room.say0(!before.letter&&after.letter?"方向對了，信出來了！":after.settings.drive?"這段帶子改成往右轉。":"這段帶子又轉回往左了。");
       }else if(a==="repairOutlet"){
-        draw(after);zoneSfx("repair");const m=nodes.outlet;s.fxRing(m.x,m.y,0x8dffb4,1.4);s.fxSpark(m.x,m.y-20,1.6,0xffd98a);
+        draw(after);zoneSfx("repair-done");const m=nodes.outlet;s.fxRing(m.x,m.y,0x8dffb4,1.4);s.fxSpark(m.x,m.y-20,1.6,0xffd98a);
         room.say0("出信機修好了！第一封信到出信口了。");
       }else draw(after);
     },
     play,done,
+    dispose:hush,
     solved(){draw(current)},
     demo(a,st){
       if(a.startsWith("flip:")){

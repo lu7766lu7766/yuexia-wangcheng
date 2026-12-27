@@ -220,7 +220,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.evaluate(() => openSlots('save'));
   await page.click('#passReveal');
   const code = await page.textContent('#passCode');
-  assert.equal(code.replace(/-/g, '').length, 60);
+  assert.equal(code.replace(/-/g, '').length, 72); /* v87 加了地圖室，前 60% 跨兩未亮區 → v4 自動 72 字 */
   for (const [name, viewport] of [['landscape', { width: 844, height: 390 }], ['small', { width: 667, height: 375 }]]) {
     await page.setViewportSize(viewport);
     const fit = await page.evaluate(() => {
@@ -234,7 +234,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.setViewportSize({ width: 844, height: 390 });
   await page.click('text=顯示／收起 QR 碼');
   const seen = await scan(t, page);
-  assert.deepEqual(seen, [BASE + '#code=' + code]);
+  assert.deepEqual(seen, [BASE + '#code=' + code.replace(/-/g, '')]); /* v4 QR 省略連字號省空間 */
 
   const other = await open(t);
   await other.click('#btnLoad'); await other.fill('#passInput', code.toLowerCase().replace(/-/g, ' ')); await other.press('#passInput', 'Enter');
@@ -278,11 +278,13 @@ test('v4 兩區、三區各解一半：機關、房間、寶箱、鑰匙、捷�
     const short = two(); short['pro-02'].solved = [...PASS_ZONES[1].flags]; short['pro-02'].short = ['trunk'];
     out.short = trip(stateOf(short, []));
     fakeZones(3);
-    const three = Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])); three['fake-3'].solved.push('trunk'); three['fake-3'].short.push('trunk');
+    /* v88 表裡有四區了：「三區」固定取前三區，另外多量一組四區 */
+    const three = Object.fromEntries(PASS_ZONES.slice(0, 3).map(z => [z.id, half(z)])); const z3 = PASS_ZONES[2].id; three[z3].solved.push('trunk'); three[z3].short.push('trunk');
     out.three = trip(stateOf(three, []));
+    out.four = trip(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])), []));
     return out;
   });
-  good(r.two, 72, '兩區'); good(r.short, 72, '捷徑'); good(r.three, 84, '三區');
+  good(r.two, 72, '兩區'); good(r.short, 72, '捷徑'); good(r.three, 84, '三區'); good(r.four, 96, '四區');
   assert.equal(r.here, r.there, '同一份進度只有一種密語');
 });
 
@@ -291,7 +293,7 @@ test('v4 全區通關但寶箱各缺一個；通關又拿齊、或只有一區�
   const r = await page.evaluate(() => {
     fakeZones(3);
     const done = (z, drop) => blankZone({ solved: [...z.flags], keys: [...z.keys], chests: z.chests.slice(drop), seen: [...z.main], short: [...Object.values(z.short), ...Object.values(z.flagShort || {})] });
-    const lit = ['pro-01', 'pro-02', 'pro-03'];
+    const lit = PASS_ZONES.map(z => z.id); /* v88 加了分揀室：每一區都點亮，每一區各缺一個寶箱 */
     const out = { missing: trip(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, done(z, 1)])), lit)) };
     out.full = flat(encodePass(stateOf(Object.fromEntries(PASS_ZONES.map(z => [z.id, done(z, 0)])), lit)).code).length;
     out.one = flat(encodePass(stateOf({ 'pro-02': half(PASS_ZONES[1]) })).code).length;
@@ -299,7 +301,7 @@ test('v4 全區通關但寶箱各缺一個；通關又拿齊、或只有一區�
     out.idle = flat(encodePass(stateOf({ 'pro-01': half(PASS_ZONES[0]), 'pro-02': blankZone({ here: 'hall-1' }) })).code).length;
     return out;
   });
-  good(r.missing, 84, '缺寶箱');
+  good(r.missing, 96, '缺寶箱');
   assert.deepEqual([r.full, r.one, r.idle], [60, 60, 60]);
 });
 
@@ -321,11 +323,39 @@ test('v4 抄錯一字、多字少字、區塊重複／順序不對／不認得�
     out.old = olds.map(o => { CASTLE.on = flat(o).length === 60; return [flat(o).length, flat(encodePass(back(o)).code).length]; }); CASTLE.on = true;
     return out;
   });
-  assert.equal(r.len, 84); assert.equal(r.missed, 0, '任何一字抄錯都要擋下'); assert.equal(r.ok, '', '對照組：原樣讀得進來');
+  assert.equal(r.len, 96); /* v88 四區都有紀錄 */ assert.equal(r.missed, 0, '任何一字抄錯都要擋下'); assert.equal(r.ok, '', '對照組：原樣讀得進來');
   assert.match(r.cut[0], /字/); assert.match(r.cut[1], /字/); assert.match(r.cut[2], /版本/); assert.ok(r.cut[3], '少一整段也擋下');
   for (const k of ['same', 'order', 'zero', 'empty']) assert.match(r[k], /矛盾/, k);
   for (const k of ['unknown', 'extra']) assert.match(r[k], /新版/, k);
   assert.deepEqual(r.old, [[45, 45], [52, 52], [60, 60]]);
+});
+
+/* v88：分揀室接在 PASS_ZONES 尾端（區號 4）。下面是 v87（main 548f631）實際匯出的密語，固定存成樣本：之後改表不可讀歪 */
+const V87_CODES = [
+  [['pro-01'], '64000-00000-00000-00000-00000-00000-00000-00000-00000-7ZZG0-08G3G-01S9V'],
+  [['pro-01', 'pro-02'], '84000-00000-00000-00000-00000-00000-00000-00000-00000-7ZZG0-08G3G-00BW0-0000G-3G005-N3'],
+  [['pro-01', 'pro-02', 'pro-03'], '84000-00000-00000-00000-00000-00000-00000-00000-00000-7ZZG0-08G3G-00BW0-0000G-3G00F-R0000-0G3G0-1S0E'],
+  [['pro-03'], '64000-00000-00000-00000-00000-00000-00000-00000-00000-FR000-00G3G-01YA9'],
+];
+test('v87 的舊密語照樣讀得回來，再匯出還是同一組', { timeout: 90000 }, async t => {
+  const page = await open(t); await page.evaluate(V4);
+  const r = await page.evaluate(codes => codes.map(([ids, code]) => {
+    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
+    return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-04']?.solved.length || 0, encodePass(back(code)).code === code];
+  }), V87_CODES);
+  assert.deepEqual(r, V87_CODES.map(([ids]) => [ids.join(), true, 0, true]));
+});
+
+test('v88 分揀室密語往返：單區 60 字；解到一半、整區解完含滑道和密室寶箱，讀回來一樣', { timeout: 90000 }, async t => {
+  const page = await open(t); await page.evaluate(V4);
+  const r = await page.evaluate(() => {
+    const z = PASS_ZONES.find(x => x.id === 'pro-04'), one = w => stateOf({ 'pro-04': w });
+    const done = () => blankZone({ solved: [...z.flags], chests: [...z.chests], seen: [...z.rooms], short: ['trunk'] });
+    return { index: PASS_ZONES.indexOf(z) + 1, half: trip(one(half(z))), all: trip(one(done())), lit: trip(stateOf({ 'pro-04': done() }, ['pro-04'])) };
+  });
+  assert.equal(r.index, 4, '區號固定是第 4 個');
+  good(r.half, 60, '解一半'); good(r.all, 60, '整區解完'); good(r.lit, 60, '點亮後');
+  assert.deepEqual(r.all.got['pro-04'][4], ['trunk'], '滑道捷徑由 sort-short 推回');
 });
 
 test('日後版本多了新區、主幹新房：舊快取讀到要請玩家更新，不可默默掉進度；現在產生的密語日後照樣讀得回來', { timeout: 90000 }, async t => {

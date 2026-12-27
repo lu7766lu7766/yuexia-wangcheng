@@ -1,51 +1,53 @@
 /* 雲城協奏曲 PWA service worker：預快取遊戲檔案，離線可玩。
    改版時 bump CACHE_VERSION，舊快取會在 activate 清掉。 */
 const CACHE_PREFIX = "yuexia-v";
-const CACHE_VERSION = CACHE_PREFIX + "86";
+const CACHE_VERSION = CACHE_PREFIX + "87";
 const CORE_CACHE = CACHE_VERSION + "-core";
-/* 必載：入口程式、標題與選角、信使長廊共用素材；任何一個抓不到，這一版就不接管。
+/* 必載：入口程式、標題與選角、第一次進遊戲就用到的素材；任何一個抓不到，這一版就不接管。
    職業動作、武器、關卡、配樂與音效由用到的畫面載入，之後留在快取。新增檔案時二選一放進下面兩份清單。
-   場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進長廊就看得到的圖放 PRECACHE；
+   場景包（scene.js、intro.js、背景／門／道具圖）：index.html 掛的 js／css、第一次進遊戲就看得到的圖放 PRECACHE；
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    新的 js 還要加進最下面 fetch 的「網路優先」檔名清單，否則更新後會新舊混用（offline.cjs 會抓到）。 */
 const PRECACHE = [
-  "index.html?v=86",
-  "style.css?v=86",
-  "prologue.js?v=86",
-  "lesson.js?v=86",
-  "gear.js?v=86",
-  "level.js?v=86",
-  "teacher.js?v=86",
-  "slots.js?v=86",
-  "gates.js?v=86",
-  "quest-rooms.js?v=86",
-  "quest-foes.js?v=86",
-  "game.js?v=86",
-  "boss.js?v=86",
-  "quest.js?v=86",
-  "castle.js?v=86",
-  "zones.js?v=86",
-  "zone-puzzle.js?v=86",
-  "zone-guard.js?v=86",
-  "zones-rooms.js?v=86",
-  "zones-square.js?v=86",
-  "trunk.js?v=86",
-  "pier.js?v=86",
-  "puzzle-pipes.js?v=86",
-  "zone-hall-pipes.js?v=86",
-  "zone-hall.js?v=86",
-  "puzzle-belts.js?v=86",
-  "zone-sort-view.js?v=86",
-  "zone-sort.js?v=86",
-  "castle-map.js?v=86",
-  "jobs.js?v=86",
-  "proof.js?v=86",
-  "world.js?v=86",
-  "foes.js?v=86",
-  "music.js?v=86",
-  "pwa.js?v=86",
-  "manifest.webmanifest?v=86",
-  "assets/phaser.min.js?v=86",
+  "index.html?v=87",
+  "style.css?v=87",
+  "prologue.js?v=87",
+  "lesson.js?v=87",
+  "gear.js?v=87",
+  "level.js?v=87",
+  "teacher.js?v=87",
+  "slots.js?v=87",
+  "gates.js?v=87",
+  "quest-rooms.js?v=87",
+  "quest-foes.js?v=87",
+  "game.js?v=87",
+  "boss.js?v=87",
+  "quest.js?v=87",
+  "castle.js?v=87",
+  "zones.js?v=87",
+  "zone-puzzle.js?v=87",
+  "zone-guard.js?v=87",
+  "zones-rooms.js?v=87",
+  "zones-square.js?v=87",
+  "trunk.js?v=87",
+  "pier.js?v=87",
+  "puzzle-pipes.js?v=87",
+  "zone-hall-pipes.js?v=87",
+  "zone-hall.js?v=87",
+  "puzzle-rails.js?v=87",
+  "zone-map.js?v=87",
+  "puzzle-belts.js?v=87",
+  "zone-sort-view.js?v=87",
+  "zone-sort.js?v=87",
+  "castle-map.js?v=87",
+  "jobs.js?v=87",
+  "proof.js?v=87",
+  "world.js?v=87",
+  "foes.js?v=87",
+  "music.js?v=87",
+  "pwa.js?v=87",
+  "manifest.webmanifest?v=87",
+  "assets/phaser.min.js?v=87",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -61,14 +63,11 @@ const PRECACHE = [
   "assets/ui/gem-blue.png",
   "assets/ui/gem-green.png",
   "assets/ui/gem-purple.png",
-  "qr.js?v=86",
-  "pass.js?v=86",
-  "assets/ui/icon-192.png?v=86",
-  "assets/ui/apple-touch-icon.png?v=86",
+  "qr.js?v=87",
+  "pass.js?v=87",
+  "assets/ui/icon-192.png?v=87",
+  "assets/ui/apple-touch-icon.png?v=87",
   "assets/hd12/candle.webp",
-  "assets/hd12/corridor-far.webp",
-  "assets/hd12/corridor-fore.webp",
-  "assets/hd12/corridor-mid.webp",
   "assets/hd12/heart.webp",
   "assets/hd12/menu-castle.webp",
   "assets/hd12/select-hall.webp",
@@ -87,12 +86,7 @@ const PRECACHE = [
   "assets/hd14/weapon-appraiser.webp",
   "assets/hd14/weapon-builder.webp",
   "assets/hd14/weapon-mechanic.webp",
-  "assets/hd27/door-boss.webp",
-  "assets/hd27/door-lit.webp",
   "assets/hd27/door.webp",
-  "assets/hd81/foe-gargoyle-s.webp",
-  "assets/hd81/foe-grimoire-s.webp",
-  "assets/hd81/foe-imp-s.webp",
   "assets/hd81/foe-skeleton-s.webp",
   /* 第一關分類題的手機圖示：很小、人人第一關就用到 */
   "assets/hd82/phone-alarm.svg",
@@ -109,8 +103,8 @@ const PRECACHE = [
   "assets/hd82/phone-send.svg",
   "assets/hd82/phone-stream.svg",
   "assets/hd82/phone-rain.svg",
-  "scene.js?v=86",
-  "intro.js?v=86",
+  "scene.js?v=87",
+  "intro.js?v=87",
   "assets/hd82/sign-stone.webp",
   "assets/hd82/door-gate.webp",
   "assets/hd82/door-hall.webp",
@@ -151,6 +145,15 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  /* 首次載入不抓：舊長廊的石牆與門、還沒遇到的小怪（用到時由畫面載入） */
+  "assets/hd12/corridor-far.webp",
+  "assets/hd12/corridor-fore.webp",
+  "assets/hd12/corridor-mid.webp",
+  "assets/hd27/door-boss.webp",
+  "assets/hd27/door-lit.webp",
+  "assets/hd81/foe-gargoyle-s.webp",
+  "assets/hd81/foe-grimoire-s.webp",
+  "assets/hd81/foe-imp-s.webp",
   /* v84 主幹其他房間與城門井口 */
   "assets/hd84/bg-hall-east.webp",
   "assets/hd84/bg-hall-west.webp",
@@ -531,6 +534,13 @@ const OFFLINE_ASSETS = [
   "assets/sfx85/puzzle-solved-1.wav",
   "assets/sfx85/chest-open-1.wav",
   "assets/sfx85/room-reset-1.wav",
+  "assets/sfx87/cart-roll-1.wav",
+  "assets/sfx87/cart-stop-1.wav",
+  "assets/sfx87/switch-throw-1.wav",
+  "assets/sfx87/turn-table-1.wav",
+  "assets/sfx87/recall-bell-1.wav",
+  "assets/sfx87/bridge-piece-1.wav",
+  "assets/sfx87/gate-open-1.wav",
   "assets/sfx77/quiz-ok-1.wav",
   "assets/sfx77/quiz-wrong-1.wav",
   "assets/sfx77/revert-1.wav",
@@ -689,6 +699,43 @@ const OFFLINE_ASSETS = [
   "assets/hd85/reply-box.webp",
   "assets/hd85/reply-box-open.webp",
   "assets/hd85/reset-bell.webp",
+  "assets/hd86/bg-map-room.webp",
+  "assets/hd86/bg-mine.webp",
+  "assets/hd86/bg-station.webp",
+  "assets/hd86/bridge-0.webp",
+  "assets/hd86/bridge-1.webp",
+  "assets/hd86/bridge-2.webp",
+  "assets/hd86/bridge-3.webp",
+  "assets/hd86/cart-front.webp",
+  "assets/hd86/cart-stone.webp",
+  "assets/hd86/cart.webp",
+  "assets/hd86/chasm-deep.webp",
+  "assets/hd86/chasm-left.webp",
+  "assets/hd86/chasm-right.webp",
+  "assets/hd86/crack-wall-broken.webp",
+  "assets/hd86/crack-wall.webp",
+  "assets/hd86/crest-1.webp",
+  "assets/hd86/crest-2.webp",
+  "assets/hd86/crest-3.webp",
+  "assets/hd86/crest-4.webp",
+  "assets/hd86/crest-fake.webp",
+  "assets/hd86/crest-tower.webp",
+  "assets/hd86/lever.webp",
+  "assets/hd86/rail-bridge.webp",
+  "assets/hd86/rail-dead.webp",
+  "assets/hd86/rail.webp",
+  "assets/hd86/recall-bell.webp",
+  "assets/hd86/roster-old.webp",
+  "assets/hd86/roster.webp",
+  "assets/hd86/sign-fake.webp",
+  "assets/hd86/sign-new.webp",
+  "assets/hd86/sign-old.webp",
+  "assets/hd86/sign.webp",
+  "assets/hd86/stone-block.webp",
+  "assets/hd86/switch-left.webp",
+  "assets/hd86/switch-right.webp",
+  "assets/hd86/turntable-arrow.webp",
+  "assets/hd86/turntable.webp",
   "assets/hd87/seal-red.webp",
   "assets/hd87/tray.webp",
   "assets/hd87/outlet-broken.webp",
@@ -727,11 +774,11 @@ const OFFLINE_ASSETS = [
   "assets/hd87/seal-blue.webp",
   "assets/hd87/seal-green.webp",
   "assets/hd87/seal-yellow.webp",
-  "assets/sfx87/belt-run-1.wav",
-  "assets/sfx87/flap-1.wav",
-  "assets/sfx87/patch-in-1.wav",
-  "assets/sfx87/repair-1.wav",
-  "assets/sfx87/stamp-1.wav"
+  "assets/sfx88/belt-run-1.wav",
+  "assets/sfx88/belt-flap-1.wav",
+  "assets/sfx88/seal-stamp-1.wav",
+  "assets/sfx88/patch-in-1.wav",
+  "assets/sfx88/repair-done-1.wav"
 ];
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
@@ -820,13 +867,13 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=86")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=87")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

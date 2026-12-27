@@ -71,8 +71,8 @@ async function take(page, from, op) {
     await put(page, right ? width - 90 : 90, y); await page.waitForTimeout(250);
     const arrow = right ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
-    if (op.id === 'to-secret') await press(page, 'Digit3'); /* 空管要變霧才鑽得過去 */
-    try { await inRoom(page, op.to); } finally { await page.keyboard.up(arrow); }
+    if (op.id === 'to-secret') { if (from === 'map-6') await page.keyboard.down('Digit1'); else await press(page, 'Digit3'); } /* 裂牆用狼撞、空管變霧 */
+    try { await inRoom(page, op.to); } finally { if (op.id === 'to-secret' && from === 'map-6') await page.keyboard.up('Digit1'); await page.keyboard.up(arrow); }
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
@@ -109,12 +109,13 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
   for (const op of list) {
     const gate = op.from === 'court' && op.id === 'gate';
     if (!gate) await openAll(page);
-    /* v85 信使大廳：機關全開、城門點亮；密室要有霧穿（大廳打贏以後才拿得到） */
-    await run(page, mist => {
+    /* v85 信使大廳、v86 地圖室、v88 分揀室：機關全開、城門點亮；密室要有霧穿／狼衝／變蝠 */
+    await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
-      /* v87 分揀室：機關全開、廢信堆推倒；通風口密室要變蝠 */
+      const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
+      /* v88 分揀室：機關全開、廢信堆推倒；通風口密室要變蝠 */
       const sort = zoneWorld('pro-04'); sort.solved = ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8', 'sort-short']; sort.short = ['trunk']; delete sort.puzzle;
-      S.lit = ['pro-01']; S.relicOverride = mist ? { mist: true, bat: true } : {}; save(true);
+      S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true, bat: true } : {}; save(true);
     }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
     if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });

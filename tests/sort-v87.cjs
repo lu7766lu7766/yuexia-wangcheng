@@ -133,13 +133,14 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
   const r = await page.evaluate(() => {
     const z = Castle.zone('pro-04');
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]),
-      tex: Object.values(SORT_TEX), sfx: ['belt-run', 'flap', 'stamp', 'patch-in', 'repair'].map(n => [n, SFX_FILES[n]?.v]) };
+      tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 10);
   assert.equal(r.built.length, 10);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const [n, v] of r.sfx) { assert.equal(v, 87, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx87/${n}-1.wav`); }
+  /* v88 音效改用 Neon 試聽過的檔（新資料夾），沒有連字號的名稱改名讓 sfx 測試認得到 */
+  for (const [n, v] of r.sfx) { assert.equal(v, 88, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx88/${n}-1.wav`); }
   for (const f of [...r.tex, 'puzzle-belts.js', 'zone-sort-view.js', 'zone-sort.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
@@ -447,6 +448,46 @@ test('v87 手機房尾：拉桿轉到左下搖桿底下時，沒按住的搖桿�
   await go(page, 'sort-1');
   await page.waitForTimeout(600);
   assert.equal(await stick(), normal, '搖桿底下沒東西時要回到平常的深淺');
+});
+
+test('v88 帶子聲：信停下的同一刻收掉，不接下一段；走到一半離開房間也收掉', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  const spy = () => page.evaluate(() => {
+    window.belt = [];
+    const play = playSfx, stop = AudioSfx.stop;
+    window.playSfx = (kind, opts) => { if (kind === 'belt-run') belt.push(['run', !!battleScene.quest.puzzle?.host.running]); return play(kind, opts); };
+    AudioSfx.stop = kind => { if (kind === 'belt-run') belt.push(['stop', !!battleScene.quest?.puzzle?.host.running]); return stop(kind); };
+  });
+  const rolling = async () => {
+    for (let i = 0; i < 12; i++) {
+      await step(page);
+      if (await page.evaluate(() => belt.some(e => e[0] === 'run'))) return;
+    }
+    assert.fail('走了 12 步帶子都沒出聲');
+  };
+  await go(page, 'sort-2'); await spy();
+  await rolling();
+  await idle(page);
+  const log = await page.evaluate(() => belt.slice());
+  assert.ok(log.some(([what, moving], i) => what === 'stop' && moving && i > log.findIndex(e => e[0] === 'run')), '信停下時（盤面還在收尾）就要收掉聲音：' + JSON.stringify(log));
+  const count = await page.evaluate(() => belt.length);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => belt.length), count, '停了以後不可再接下一段');
+  /* 走到一半被換房（老師關區、讀檔）：聲音跟著收 */
+  await page.evaluate(() => { delete zoneWorld('pro-04').puzzle; });
+  await go(page, 'sort-3'); await page.evaluate(() => { belt.length = 0; });
+  for (let i = 0; i < 12 && !await page.evaluate(() => belt.some(e => e[0] === 'run')); i++) {
+    await idle(page);
+    await page.evaluate(() => { const h = battleScene.quest.puzzle.host; h.act(h.next()); });
+    await page.waitForTimeout(60);
+  }
+  assert.ok(await page.evaluate(() => belt.some(e => e[0] === 'run')), '第 3 房要有帶子聲');
+  await page.evaluate(() => { Zones.enter('sort-1', ''); });
+  await inRoom(page, 'sort-1');
+  assert.equal(await page.evaluate(() => belt.at(-1)[0]), 'stop', '離房後最後一個動作是收聲');
+  const after = await page.evaluate(() => belt.length);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => belt.length), after, '離房後不可再響');
 });
 
 /* 手機：按鍵、搖桿、小地圖底下不放要按的東西；上方的提示與目標不壓到盤面 */
