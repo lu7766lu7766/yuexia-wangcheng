@@ -134,15 +134,17 @@ function passCastleBits(c,city){
  bits+=detail(pick,w||{});
  return {bits,blocks,lost}
 }
-/* v3／v4 解回大地圖進度。v3 段認不得的編號一律當沒有；v4 區塊只收匯出時寫得出來的樣子 */
+/* v3／v4 解回大地圖進度。只收匯出時寫得出來的樣子：認不得的編號、表尾之後的位元＝新版遊戲多出來的東西，
+   整組不讀、請玩家更新（默默略過會把那一區的進度蓋掉） */
 function passCastleRead(ext,c,more=""){
  let i=0;
  const get=(w=1)=>{const n=parseInt(ext.slice(i,i+w),2);i+=w;return n};
- const mask=(list,slots)=>{const out=[];for(let n=0;n<slots;n++)if(get()&&list[n]!==undefined)out.push(list[n]);return out};
- const rewards=mask(PASS_MILESTONES,PASS_SLOTS.milestones),spot=PASS_RESTS[get(4)-1],echoes=mask(PASS_ECHOES,PASS_SLOTS.echoes),zones={};
+ const mask=(list,slots)=>{const out=[];for(let n=0;n<slots;n++)if(get()){if(n>=list.length)passNewer();out.push(list[n])}return out};
+ const pickOne=list=>{const no=get(4);if(no>list.length)passNewer();return no?list[no-1]:null};
+ const rewards=mask(PASS_MILESTONES,PASS_SLOTS.milestones),spot=pickOne(PASS_RESTS),echoes=mask(PASS_ECHOES,PASS_SLOTS.echoes),zones={};
  const zone=id=>zones[id]||(zones[id]={here:"",safe:"",solved:[],keys:[],chests:[],short:[],seen:[],log:{}});
  for(const [z,r] of mask(PASS_HUB,PASS_SLOTS.hub))zone(z).seen.push(r);
- const pickNo=get(4),pick=PASS_ZONES[pickNo-1],details=new Map();
+ const pick=pickOne(PASS_ZONES),pickNo=PASS_ZONES.indexOf(pick)+1,details=new Map();
  if(pick){const d={};for(const [key,table] of PASS_DETAIL)d[key]=mask(pick[table],PASS_SLOTS[table]);details.set(pick,d)}
  /* 區塊：區號要接在前一段後面（不重複、由小到大）、表裡認得、跟推得的不一樣 */
  for(let p=0,prev=pickNo;p<more.length;p+=PASS_BLOCK_BITS){
@@ -161,7 +163,7 @@ function passCastleRead(ext,c,more=""){
  }
  for(const z of PASS_ZONES){
   const lit=c.lit.includes(z.stage),d=details.get(z);
-  if(d)Object.assign(zone(z.id),d,{short:d.keys.map(k=>z.short[k]).filter(Boolean),here:!lit&&d.solved.includes("bridge")?"court":""});
+  if(d)Object.assign(zone(z.id),d,{short:d.keys.map(k=>z.short[k]).filter(Boolean),here:z.id==="pro-01"&&!lit&&d.solved.includes("bridge")?"court":""});
   /* 通關但沒帶細節：照推得的狀態補齊（寶箱當作拿過，才不會重領） */
   else if(lit)Object.assign(zone(z.id),{solved:[...z.flags],keys:[...z.keys],chests:[...z.chests],short:Object.values(z.short),seen:[...z.main]});
   /* 捷徑旗標由解開的機關推回（沒有鑰匙的區） */

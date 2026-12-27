@@ -114,7 +114,7 @@ test('v3 往返：60 字、300 組隨機與塞滿的進度都一樣，再編一�
   assert.deepEqual(bad, []);
 });
 
-test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；認不得的編號退回預設', { timeout: 120000 }, async t => {
+test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；認不得的編號請玩家更新', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const s = makeCastle(999, true), { code } = encodePass(s), f = flat(code), want = JSON.stringify(decodePass(code).c);
@@ -122,11 +122,13 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
     let missed = 0;
     for (let i = 0; i < 60; i++) for (const ch of PASS_ALPHABET) if (ch !== f[i] && !fails(f.slice(0, i) + ch + f.slice(i + 1))) missed++;
     const zoneAt = 6 + 4 + 6 + 9;
-    const odd = c => { const w = decodePass(c).c.castle; return { rest: w.rest, seen: w.zones['pro-01']?.seen?.length || 0 }; };
     return {
       same: loose.map(x => JSON.stringify(decodePass(x).c) === want), missed,
       short: fails(f.slice(1)), long: fails(f + '0'), junk: fails('U'.repeat(60)), cut: fails(f.slice(0, 52)),
-      rest: odd(tamperExt(code, 6, 4, 15)), zone: odd(tamperExt(code, zoneAt, 4, 9)),
+      rest: fails(tamperExt(code, 6, 4, 15)), zone: fails(tamperExt(code, zoneAt, 4, 9)),
+      /* 每張表：表尾之後那一格亮起來＝新版多出來的東西 */
+      tails: [[0, PASS_MILESTONES, 'milestones'], [10, PASS_ECHOES, 'echoes'], [16, PASS_HUB, 'hub'], [29, PASS_FLAGS, 'flags'], [57, PASS_KEYS, 'keys'], [61, PASS_CHESTS, 'chests'], [69, PASS_CITY_ROOMS, 'rooms']]
+        .filter(([, list, slot]) => list.length < PASS_SLOTS[slot]).map(([at, list, slot]) => [slot, fails(tamperExt(code, at + list.length, 1, 1))]),
       /* 沒領過卻穿著：矛盾 */
       cheat: fails(tamperExt(code, 0, 6, 0))
     };
@@ -134,9 +136,8 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
   assert.deepEqual(r.same, [true, true, true]); assert.equal(r.missed, 0, '任何一字抄錯都要擋下');
   for (const k of ['short', 'long', 'junk']) assert.match(r[k], /字/, k);
   assert.match(r.cut, /版本/, '剛好截成舊版長度也擋下');
-  assert.equal(r.rest.rest, null, '認不得的歇腳點＝沒有');
-  /* 認不得的區號：細節不採用；城門已通關 → 當作主線走過 */
-  assert.equal(r.zone.seen, 15);
+  assert.match(r.rest, /新版/, '認不得的歇腳點'); assert.match(r.zone, /新版/, '認不得的區號');
+  assert.ok(r.tails.length >= 6); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
   assert.match(r.cheat, /矛盾/);
 });
 
@@ -325,6 +326,24 @@ test('v4 抄錯一字、多字少字、區塊重複／順序不對／不認得�
   for (const k of ['same', 'order', 'zero', 'empty']) assert.match(r[k], /矛盾/, k);
   for (const k of ['unknown', 'extra']) assert.match(r[k], /新版/, k);
   assert.deepEqual(r.old, [[45, 45], [52, 52], [60, 60]]);
+});
+
+test('日後版本多了新區、主幹新房：舊快取讀到要請玩家更新，不可默默掉進度；現在產生的密語日後照樣讀得回來', { timeout: 90000 }, async t => {
+  const page = await open(t); await page.evaluate(V4);
+  const r = await page.evaluate(() => {
+    const now = PASS_ZONES.length, old = Object.fromEntries(PASS_ZONES.map(z => [z.id, half(z)])), codeNow = encodePass(stateOf(old)).code, want = JSON.stringify(zonesOf(decodePass(codeNow).c));
+    const extra = n => { fakeZones(now + n); const code = encodePass(stateOf(Object.fromEntries(PASS_ZONES.slice(now).map(z => [z.id, half(z)])))).code; return code; };
+    const one = extra(1), two = extra(2);
+    const later = zonesOf(decodePass(codeNow).c), kept = JSON.stringify(Object.fromEntries(Object.entries(later).slice(0, now))) === want, again = encodePass(back(codeNow)).code === codeNow;
+    const roundTrip = [one, two].map(c => fails(c));
+    PASS_ZONES.length = now;
+    PASS_HUB.push(['trunk', 'later-room']);
+    const hub = stateOf({ trunk: blankZone({ seen: ['trunk-hall', 'later-room'] }) }), hubCode = encodePass(hub).code; PASS_HUB.pop();
+    return { len: [one, two].map(c => flat(c).length), roundTrip, kept, again, old: [one, two, hubCode].map(fails) };
+  });
+  assert.deepEqual(r.len, [60, 72]); assert.deepEqual(r.roundTrip, ['', ''], '新版自己讀得回來');
+  assert.ok(r.kept && r.again, '現在的密語在日後版本不掉東西、再編一次也一樣');
+  for (const why of r.old) assert.match(why, /新版/);
 });
 
 test('v4 最長情況（204 字、表上限 228 字）：667×375 看得清楚不溢出、QR 掃得到、輸入框讀得回來', { timeout: 240000 }, async t => {

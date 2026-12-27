@@ -354,7 +354,7 @@ function hallPipeView(room,state,cfg){
     flying=o;
     zoneSfx("ball-send");s.fxSpark(from[0],from[1],1,gold?0xffd177:0x80e4af);
     let passed=0,effect=0;
-    const roll=()=>{zoneSfxHold("ball-roll");rumble=s.time.addEvent({delay:720,loop:true,callback:()=>zoneSfxHold("ball-roll")}); /* 音檔 0.8 秒：球還在滾就接下一段；走掉房間計時器跟著沒了 */s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
+    const roll=()=>{if(room._disposed)return;zoneSfxHold("ball-roll");rumble=s.time.addEvent({delay:720,loop:true,callback:()=>zoneSfxHold("ball-roll")}); /* 音檔 0.8 秒：球還在滾就接下一段；走掉房間計時器跟著沒了 */s.tweens.addCounter({from:0,to:line.len,duration:travel,onUpdate:tw=>{
       const v=tw.getValue(),[x,y]=pointAt(line.pts,v);o.place(x,y);o.show(!hiddenAt(x,y));
       for(const [name,w] of Object.entries(windows))if(Math.hypot(w.x-x,w.y-y)<22&&!w.seen){w.seen=true;litWindow(name,true);playCue("ui-click",1.8)}
       while(passed<line.marks.length&&v>=line.marks[passed]){if(passed&&!cfg.dark)playCue("ui-click",1.5+passed*.05);passed++}
