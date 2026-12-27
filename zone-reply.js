@@ -144,7 +144,7 @@ function replyGateView(room,initState,cfg){
     if(w&&h)im.setDisplaySize(w,h);
     return im;
   };
-  let curState=initState,didArrive=false;
+  let curState=initState;
 
   /* ---- 平台與實心石牆（含真實站立面與側面擋牆） ---- */
   const wallBodies=[];
@@ -532,15 +532,7 @@ function replyGateView(room,initState,cfg){
   }
 
   return {
-    arrive:()=>{
-      /* 若未解開卻從預設右側門位置進場（例如房 3/8 的門在閉鎖閘門後），安全拉回起點 */
-      const startX=def.zones[def.startZone]?.x??120;
-      const trappedGate=Object.values(gateObjs).some(go=>!go.open&&s.hero.x>go.g.x+10);
-      if((board===8&&!room.opened("reply-8")&&s.hero.x>1500)||(trappedGate&&!room.opened("reply-"+board))){
-        s.hero.x=startX;s.hero.y=GROUND_Y-2;s.hero.body.setVelocity(0,0);s.syncHeroBody();
-        s.cameras.main.scrollX=0;
-      }
-    },
+    arrive:()=>{},
     control(id,ctlDef){
       const h=def.handles.find(x=>x.action===id);
       const isClose=h?.kind==="close",isPlat=h?.kind==="platform",isBr=h?.kind==="bridge",isGt=h?.kind==="gate",x=ctlDef.x??h?.x??200;
@@ -622,15 +614,6 @@ function replyGateView(room,initState,cfg){
       s.tweens.add({targets:ring,scale:{from:.8,to:1.25},alpha:{from:.95,to:0},duration:900,onComplete:()=>ring.destroy()});
     },
     update(time,dt,host){
-      if(!didArrive){
-        didArrive=true;
-        const startX=def.zones[def.startZone]?.x??120;
-        const trappedGate=Object.values(gateObjs).some(go=>!go.open&&s.hero.x>go.g.x+10);
-        if((board===8&&!room.opened("reply-8")&&s.hero.x>1500)||(trappedGate&&!room.opened("reply-"+board))){
-          room.place(startX,GROUND_Y);
-          if(s.cameras.main.scrollX>startX)s.cameras.main.scrollX=Math.max(0,startX-200);
-        }
-      }
       const sec=Math.min(.05,(dt||16)/1000);
       const hero=s.hero,hb=hero.body;
 
@@ -882,7 +865,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     Castle.registerPart(t,p);
   }
   Object.assign(ZONES.rooms,{
-    "reply-1":{name:"抄寫前廳",width:1170,safe:true,bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
+    "reply-1":{name:"抄寫前廳",width:1170,safe:true,entry:"to-trunk",bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
       goal:()=>S.lit.includes("pro-05")?"目標：回信室已點亮，可自由探索或回上層迴廊":zoneWorld("pro-05").solved.includes("reply-8")?"目標：進左側守衛房":"目標：往右探索回信室",
       intro:()=>S.lit.includes("pro-05")?"石門都恢復平靜了，往右或回上層迴廊都可以。":zoneWorld("pro-05").solved.includes("reply-8")?"失控長廊已收好，左側的守衛房開了！":"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
       things:[
@@ -900,7 +883,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:40,text:"打開月門，注意房裡哪些石頭會跟著變化。"},
         {at:80,text:"翻過石牆後，出口前好像也有東西擋著。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "reply-3":replyGateRoom(3,"r-bg-gate",1136,{
+    "reply-3":{...replyGateRoom(3,"r-bg-gate",1136,{
       goal:"目標：升起右邊的閘門",
       intro:"這間房好像有人忘了什麼，出口被擋住了。",
       doneText:"閘門升起了！往右進下一間。",
@@ -909,8 +892,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:40,text:"進房時已經有一道門開著，高處似乎有東西可以碰。"},
         {at:80,text:"石頭縮回去之後，右邊的閘門把手才走得到。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply4",x:1045,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),
-    "reply-4":replyGateRoom(4,"r-bg-gate",36,{
+      [{type:"door",id:"to-reply4",x:1045,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),entry:"to-reply2"},
+    "reply-4":{...replyGateRoom(4,"r-bg-gate",36,{
       goal:"目標：升起左邊的閘門離開",
       intro:"高台分成兩段，中間還有吊橋沒放下。",
       doneText:"閘門升起了！往左進下一間。",
@@ -919,7 +902,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:45,text:"看看橫樑上的燈，亮起的順序代表什麼？"},
         {at:90,text:"若關門沒反應，留意發黃圈的那一道。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),
+      [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),entry:"to-reply3"},
     "reply-5":replyGateRoom(5,"r-bg-gate",36,{
       goal:"目標：到對面的高台，再打開出口閘門",
       intro:"房裡有兩道不同的月門，各自連著不同的石頭。",
@@ -930,6 +913,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      foes:["grimoire","gargoyle"],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
       goal:()=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：前往左側開啟的門",
@@ -962,7 +946,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"移台會接起地面缺口；若關錯，發亮的那一道還開著。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
-       {type:"reply-shortcut",id:"short-reply",x:82}]),padL:180},
+       {type:"reply-shortcut",id:"short-reply",x:82}]),padL:180,entry:"to-reply7"},
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
       platforms:[{x1:230,x2:390,top:GROUND_Y-140},{x1:780,x2:940,top:GROUND_Y-140}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),

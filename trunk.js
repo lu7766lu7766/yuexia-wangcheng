@@ -60,9 +60,14 @@
       if(d.to&&open()){d.base=GROUND_Y;d.labelY=GROUND_Y-d.h-14} /* 梯子放下來了：碰得到地面 */
       const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
       if(!open())im.setTint(0xb8bdd8);
-      room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      const name=room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
+      /* 做好的區被老師關掉時，捷徑也標成鎖住 */
+      const shut=()=>!!Castle.zone(d.zone)?.built&&!Castle.isOpen(d.zone),sync=()=>name.setText(d.label+(shut()?"（未開）":""));
+      sync();
       /* d.to＝打通以後按上走回那一區（沒寫的只是看得到的回程口） */
-      return {r:56,above:d.above||90,mark:()=>open()?"seen":"shut",use:()=>{if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
+      return {r:56,above:d.above||90,syncGates:sync,mark:()=>open()&&!shut()?"seen":"shut",use:()=>{
+        if(shut())room.say0(Castle.gateStatus(d.zone).reason);
+        else if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
     },
     /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
     candle(room,d){
@@ -165,7 +170,7 @@
       mobs:[[640,"skeleton"],[1180,"imp"]],
       goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
       things:[
-        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
+        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",to:"map-8",toAt:"short-map",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
         {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
         {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */

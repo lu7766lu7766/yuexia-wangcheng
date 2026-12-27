@@ -144,7 +144,7 @@ const PuzzlePipes = (() => {
       Q: { lanes: ["we"], openLanes: ["ws"] },
       K: { lanes: ["ew"], gate: "ns" },
       CA: sink("w"), CB: sink("n"),
-      LA: source("w", "floor", 775), LB: source("n", "annex", 420),
+      LA: source("w", "floor", 775), LB: source("n", "annex", 380),
       R: { ports: "ew", openLanes: ["sw"] },
     }, [
       trip("G", "CA", "send"), trip("LA", "I", "ring"),
@@ -156,12 +156,12 @@ const PuzzlePipes = (() => {
       ". 1120,280 1010,215 895,165",
       ". . 1010,267 895,215 815,215 735,215",
       ". . 1010,318 940,267 815,267 735,267",
-      ". . . 420,325 300,325",
+      ". . . 380,325 270,325",
     ], {
       positions: {
         floor: { enter: 1440, y: 460, level: 0, reset: 1450 },
         nest: { enter: 1650, y: 460, level: 0, recover: 1560 },
-        annex: { enter: 660, y: 460, level: 0, reset: 540 },
+        annex: { enter: 660, y: 460, level: 0, reset: 495 },
       },
       passages: { floor: { annex: 660, nest: 1645 }, nest: { floor: 1650 }, annex: { floor: 660 } },
       missing: { tile: "M", position: "floor" },

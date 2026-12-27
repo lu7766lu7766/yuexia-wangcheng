@@ -96,9 +96,13 @@ const Zones={
     const zid=typeof Castle!=="undefined"?(Castle.zoneOf(key)||ZONES.stage):ZONES.stage;
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
     if(typeof CastleMap!=="undefined")CastleMap.prepare(key); /* v84 回音門：依註冊表補上機關 */
-    const room=ZONES.rooms[key],named=[...room.things,...zoneExtra(key)].find(t=>t.id===at);
+    const room=ZONES.rooms[key],things=[...room.things,...zoneExtra(key)];
+    const thing=id=>things.find(t=>t.id===id),opening=id=>id&&typeof Castle!=="undefined"?Castle.openings(key).find(o=>o.id===id):null;
+    /* 房間可宣告 entry（預設入口代號）：沒帶代號、或代號已經對不到東西時用它，舊的壞存檔（空字串）也救得回來 */
+    if(room.entry&&!thing(at)&&!opening(at))at=room.entry;
+    const named=thing(at);
     /* 大地圖的入口是開口代號（走邊緣、樓梯進來的），讀檔要落在同一個位置 */
-    const op=!named&&at&&typeof Castle!=="undefined"?Castle.openings(key).find(o=>o.id===at):null;
+    const op=named?null:opening(at);
     const door=named||(op?null:room.things.find(t=>t.type==="door"));
     const w=room.width||1170;
     const opX=op?(Number.isFinite(op.x)?op.x:op.dir==="left"?120:op.dir==="right"?w-120:w/2):undefined;
@@ -216,13 +220,16 @@ const Zones={
     if(needTex.length){
       const curtain=s.add.rectangle(585,270,1400,600,0x050614,1).setScrollFactor(0).setDepth(60);
       const dropCurtain=()=>{try{if(curtain.active)curtain.destroy()}catch{}};
-      s.events.once("shutdown",dropCurtain);
-      Castle.ensureRoomTextures(s,toKey).then(()=>{
-        s.events?.off?.("shutdown",dropCurtain);
+      const leave=()=>{s.events.off("resume",arrive);dropCurtain()};
+      s.events.once("shutdown",leave);
+      const arrive=()=>{
+        if(battleScene===s&&s.quest===fromRoom&&!fromRoom._disposed&&s.sys?.isPaused?.()){s.events.once("resume",arrive);return} /* 載圖時按了暫停：等恢復才換房，不然會卡在鎖住的舊房間 */
+        s.events?.off?.("shutdown",leave);
         dropCurtain();
         if(battleScene!==s||!s.sys?.isActive?.()||s.quest!==fromRoom||fromRoom._disposed)return;
         finish();
-      });
+      };
+      Castle.ensureRoomTextures(s,toKey).then(arrive);
       return true;
     }
     return finish();
@@ -616,6 +623,7 @@ class ZoneRoom{
     this._world?.off("worldstep",this._onStep);
     if(this._onShutdown)s.events.off("shutdown",this._onShutdown);
     for(const ev of this._timers)ev?.remove?.(false);this._timers=[];
+    for(const t of this.things||[])t.dispose?.(); /* 自己開的計時器、持續音效由零件收 */
     QuestUi.close();
     if(this._inScene||keepBgImg||clearKids){
       s.clearLesson?.(true);
@@ -624,10 +632,11 @@ class ZoneRoom{
       const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr),
         s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,...(s.sayParts||[]), /* 主線字幕講到一半換房，繼續講完 */
         s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im].filter(Boolean));
+      const calm=o=>{s.tweens?.killTweensOf?.(o);o.list?.forEach?.(calm)}; /* 容器裡的小物件也有自己的動畫，要一起停 */
       for(const kid of s.children.list.slice()){
         if(this._beforeKids.has(kid)||this._beforeGrounds.has(kid)||kid===keep||persist.has(kid))continue;
         if(s.grounds?.includes(kid)||s.arenaPlatforms?.includes(kid))continue;
-        s.tweens?.killTweensOf?.(kid);
+        calm(kid);
         kid.destroy?.();
       }
       s.candles=(s.candles||[]).filter(c=>c.active);
@@ -837,6 +846,7 @@ class ZoneRoom{
     }
     this.syncFogWalls();
   }
+  syncGates(){for(const t of this.things)t.syncGates?.()} /* 老師開關改變時，零件自己更新門牌 */
   syncFogWalls(){
     for(const fog of this.fogWalls||[]){
       const on=fog.active();

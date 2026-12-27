@@ -71,8 +71,8 @@ async function take(page, from, op) {
     await put(page, right ? width - 90 : 90, y); await page.waitForTimeout(250);
     const arrow = right ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
-    if (op.id === 'to-secret') await press(page, 'Digit3'); /* 空管要變霧才鑽得過去 */
-    try { await inRoom(page, op.to); } finally { await page.keyboard.up(arrow); }
+    if (op.id === 'to-secret') { if (from === 'map-6') await page.keyboard.down('Digit1'); else await press(page, 'Digit3'); } /* 裂牆用狼撞、空管變霧 */
+    try { await inRoom(page, op.to); } finally { if (op.id === 'to-secret' && from === 'map-6') await page.keyboard.up('Digit1'); await page.keyboard.up(arrow); }
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
@@ -100,14 +100,16 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
   const list = await run(page, () => Object.values(Castle.zones).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && true).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
   const bad = [];
   for (const op of list) {
-    /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine） */
-    if (op.from === 'court' && op.id === 'gate') await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
-    else await openAll(page);
-    /* v85 信使大廳：機關全開、城門點亮；密室要有霧穿（大廳打贏以後才拿得到） */
-    await run(page, mist => {
+    const gate = op.from === 'court' && op.id === 'gate';
+    if (!gate) await openAll(page);
+    /* v85 信使大廳、v86 地圖室：機關全開、城門點亮；密室要有霧穿／狼衝 */
+    await run(page, secret => {
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short']; w.short = ['trunk']; delete w.puzzle;
-      S.lit = ['pro-01']; S.relicOverride = mist ? { mist: true } : {}; save(true);
+      const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
+      S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true } : {}; save(true);
     }, op.id === 'to-secret');
+    /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
+    if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
     try {
       const at = await take(page, op.from, op);
       if (op.to !== 'rest' && op.toY && Math.abs(at.y - op.toY) > 6) bad.push(op.from + '.' + op.id + ' 落點高度 ' + at.y + '≠' + op.toY);
@@ -298,10 +300,10 @@ test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光�
     assert.ok(Math.abs((await where(page)).x - x) < 140, home + '：回到原來那扇門前');
   }
   await jump(page, 'trunk-hall'); await enterRestRoom();
-  await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto'); });
+  await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
   await put(page, 540, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
-  assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
+  assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
   await choose('轉職'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '換完留在泉水旁');
