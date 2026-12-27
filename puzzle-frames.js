@@ -2,7 +2,8 @@
 /* 懸門畫廊（第 1 章關 2）：門牌、畫框、描述牌的純邏輯與盤面圖。無 Phaser、無 DOM、無套件。
    網頁端掛全域 PuzzleFrames；Node 測試直接 require。
 
-   狀態：{ v:1, room, island, hold, at:{物件:凹槽或 "home:島"}, on:{永久扣住}, seen:{hung:{掛過的牌:true}} }
+   狀態：{ v:1, room, island, hold, at:{物件:凹槽或 "home:島" 或 "pocket"}, on:{永久扣住}, seen:{hung:{掛過的牌:true}} }
+   鑰匙是口袋物：撿起來收進 at="pocket"，不佔手，手上抱著東西也能撿、能開鎖（全三關一致的決定）。
    放在地上只記「哪座島（哪一側）」，每件東西在那裡有自己固定的落點（spots）。
    動作：{ type:"pick"|"put"|"drop"|"use"|"go", id }。抱起不算步數，走路不列成動作。
    能走到哪裡一律由平台座標算：同一座島、相鄰、高差 ≤115px 才走得過去（抱著東西也一樣）。 */
@@ -321,6 +322,9 @@ const PuzzleFrames = (() => {
   /* ───────── 動作 ───────── */
   const action = (type, id) => ({ type, id });
 
+  const POCKET = "pocket";
+  const isKey = (data, item) => data.items[item].kind === "key";
+
   function pickable(data, state, item, reach) {
     const spec = data.items[item];
     const info = placeInfo(data, item, state.at[item]);
@@ -374,11 +378,21 @@ const PuzzleFrames = (() => {
     if (!data || solved(state)) return [];
     const reach = walkable(data, state);
     const result = [];
-    if (state.hold === null) {
-      for (const item of Object.keys(data.items)) {
-        if (own(state.at, item) && pickable(data, state, item, reach)) result.push(action("pick", item));
+    for (const item of Object.keys(data.items)) {
+      // 鑰匙進口袋，手上有東西也撿得起來；其他東西要空手。
+      if ((state.hold === null || isKey(data, item)) && own(state.at, item) && pickable(data, state, item, reach)) {
+        result.push(action("pick", item));
       }
-    } else {
+    }
+    for (const item of Object.keys(data.items)) {
+      if (!isKey(data, item) || state.at[item] !== POCKET) continue;
+      for (const hole of data.slots) {
+        if (hole.kind !== "lock" || hole.island !== state.island || !reaches(reach, hole)) continue;
+        if (itemAt(state, hole.id) || state.on[hole.opens || hole.id]) continue;
+        result.push(action("put", hole.id));
+      }
+    }
+    if (state.hold !== null) {
       const kind = data.items[state.hold].kind;
       for (const hole of data.slots) {
         if (hole.island !== state.island || ACCEPTS[hole.kind] !== kind || !reaches(reach, hole)) continue;
@@ -400,6 +414,8 @@ const PuzzleFrames = (() => {
     return result;
   }
 
+  const pocketKey = (data, state) => Object.keys(data.items).find(item => isKey(data, item) && state.at[item] === POCKET);
+
   const same = (a, b) => !!a && !!b && a.type === b.type && a.id === b.id;
 
   function apply(state, chosen) {
@@ -410,17 +426,24 @@ const PuzzleFrames = (() => {
     };
     const { type, id } = chosen;
     if (type === "pick") {
-      next.hold = id;
-      delete next.at[id];
+      if (isKey(data, id)) next.at[id] = POCKET;
+      else {
+        next.hold = id;
+        delete next.at[id];
+      }
     } else if (type === "drop") {
       next.at[state.hold] = id;
       next.hold = null;
     } else if (type === "put") {
       const hole = data.slotById[id];
-      next.at[state.hold] = id;
-      next.hold = null;
-      if (hole.kind === "door") next.seen.hung[state.hold] = true;
-      if (hole.kind === "lock") next.on[hole.opens || hole.id] = true;
+      if (hole.kind === "lock") {
+        next.at[pocketKey(data, state)] = id;
+        next.on[hole.opens || hole.id] = true;
+      } else {
+        next.at[state.hold] = id;
+        next.hold = null;
+        if (hole.kind === "door") next.seen.hung[state.hold] = true;
+      }
     } else if (type === "go") {
       const door = doorTarget(data, state, id);
       if (!door.chipped) next.island = door.to;       // 缺角牌：原地彈回
@@ -531,7 +554,7 @@ const PuzzleFrames = (() => {
     }
     const data = rooms[initial.room];
     if (!plain(raw) || raw.v !== VERSION || raw.room !== initial.room || !own(data.islands, raw.island) ||
-        !(raw.hold === null || own(data.items, raw.hold)) ||
+        !(raw.hold === null || own(data.items, raw.hold) && data.items[raw.hold].kind !== "key") ||
         !plain(raw.at) || !plain(raw.on) || !plain(raw.seen) || !plain(raw.seen.hung)) {
       return initial;
     }
@@ -543,6 +566,7 @@ const PuzzleFrames = (() => {
         continue;
       }
       if (typeof place !== "string") return initial;
+      if (spec.kind === "key" && place === POCKET) continue;
       if (own(data.places, place) && own(data.places[place], item)) continue;
       if (used.has(place) || !own(data.slotById, place) || ACCEPTS[data.slotById[place].kind] !== spec.kind) return initial;
       used.add(place);
@@ -775,6 +799,7 @@ const PuzzleFrames = (() => {
   function stepWord(data, state, { type, id }) {
     if (type === "use") return data.bells.find(b => b.id === id).kind === "reset" ? "敲歸位鈴" : "敲收回鈴";
     if (type === "drop") return "放地上";
+    if (type === "pick" && isKey(data, id)) return "撿起鑰匙";
     return STEP_WORDS[type] + (type === "pick" ? data.items[id].name : PLACE_WORDS[id]);
   }
 

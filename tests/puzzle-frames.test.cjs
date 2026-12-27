@@ -17,6 +17,10 @@ const LIMITS = {
   hard: { min: 5, max: 10, random: 0.15, destinations: 6, mechanisms: 5, carry: 5 },
   mixed: { min: 8, max: 16, random: 0.05, destinations: 8, mechanisms: 7, carry: 7 },
 };
+/* 鑰匙改成口袋物（不佔手，全三關一致）之後的兩項放寬：
+   第 7 房少了「先放下手上的東西才能拿鑰匙」的步數，最短 7 步（混合房原下限 8）。
+   第 4 房撿到的鑰匙不會再被隨手丟下，「完全不敲歸位鈴」的亂按會從 15% 升到約 51%；含歸位鈴的亂按仍是 0.1%。 */
+const OVERRIDE = { 4: { bare: 0.55 }, 7: { min: 7 } };
 const TRIALS = 2000;
 const SVG_DIR = process.env.FRAMES_SVG_DIR || path.join(os.tmpdir(), "frames-svg");
 
@@ -156,7 +160,7 @@ test("描述 ≤12 字、彼此不同；沒有網頁名詞", () => {
 
 for (const id of IDS) {
   const room = Frames.rooms[id];
-  const limit = LIMITS[room.tier];
+  const limit = { ...LIMITS[room.tier], ...OVERRIDE[id] };
 
   test(`${id} ${room.name}：步數、亂按、不卡死`, t => {
     const entries = full(id);
@@ -187,7 +191,7 @@ for (const id of IDS) {
     t.diagnostic("解法 " + best.solution.map(name).join(" → "));
     assert.ok(best.steps >= limit.min && best.steps <= limit.max, `步數 ${best.steps}`);
     assert.ok(all <= limit.random, `亂按 ${all}`);
-    assert.ok(bare <= limit.random, `不敲歸位鈴亂按 ${bare}`);
+    assert.ok(bare <= (limit.bare ?? limit.random), `不敲歸位鈴亂按 ${bare}`);
     assert.ok(longest <= 2.5, `抱物走路 ${longest} 秒`);
     assert.equal(deadStates(entries), 0, "有卡死狀態");
     assert.equal(deadStates(entries, a => !isReset(a)), 0, "不靠歸位鈴會卡死");
@@ -383,6 +387,20 @@ test("4：不召回就停在鹿島；把鹿牌掛到鹿島的門只會回到鹿�
   assert.equal(Frames.solved(looped), false);
   const home = play(atDeer, "use:recallC", "pick:crow", "put:door3", "pick:key", "go:door3");
   assert.equal(home.island, "B");
+  assert.equal(Frames.solved(play(home, "put:gate")), true);
+});
+
+test("鑰匙是口袋物：抱著東西也撿得起來、開得了鎖，歸位鈴收回原處", () => {
+  const atDeer = play(Frames.start("4"),
+    "pick:crow", "put:door1", "go:door1", "pick:deer", "put:door2", "go:door2", "use:recallC", "pick:crow");
+  const withKey = play(atDeer, "pick:key");
+  assert.equal(withKey.hold, "crow");
+  assert.equal(withKey.at.key, "pocket");
+  assert.equal(can(withKey, "drop:home:C"), true);
+  assert.deepEqual(Frames.load("4", Frames.save(withKey)), withKey);
+  assert.equal(play(withKey, "use:resetC").at.key, "home:C");
+  assert.equal(Frames.load("4", { ...Frames.save(withKey), hold: "key" }).at.key, "home:C");
+  const home = play(withKey, "put:door3", "go:door3");
   assert.equal(Frames.solved(play(home, "put:gate")), true);
 });
 
