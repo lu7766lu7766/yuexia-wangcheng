@@ -456,3 +456,50 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     assert.deepEqual([...found], []);
   });
 }
+
+for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
+  test(`島徽與島名不被畫框、高台壓住（${label}）`, { timeout: 200000 }, async t => {
+    const page = await open(t, opts);
+    for (const key of BOARDS) for (const solved of [false, true]) {
+      if (solved) await enterSolved(page, key); else await go(page, key);
+      await page.waitForTimeout(key === 'frames-5' && !solved ? 3400 : 500);
+      const [count, bad] = await page.evaluate(() => {
+        const s = battleScene, board = s.quest.thing('next').board, def = PuzzleFrames.rooms[board.room], bad = [];
+        const boxes = s.children.list.filter(o => o.visible && o.alpha > .2 && o.scrollFactorX === 1
+          && (o.type === 'Text' && o.text.trim() || o.type === 'Image' && /^f-(frame|pic|card)/.test(o.texture.key) && o.y < 260))
+          .map(o => { const b = o.getBounds(); return { name: o.text || o.texture.key, x1: b.x, y1: b.y, x2: b.right, y2: b.bottom }; });
+        for (const p of def.platforms) if (p.y <= 300 && p.id !== 'step') boxes.push({ name: '高台上的主角', x1: p.x0 + board.ox, y1: p.y - 150, x2: p.x1 + board.ox, y2: p.y });
+        for (const e of board.emblems) for (const b of boxes)
+          if (e.x - e.r + 4 < b.x2 && e.x + e.r - 4 > b.x1 && e.y - e.r + 4 < b.y2 && e.y + e.r - 4 > b.y1) bad.push(`${e.mark}島徽(${Math.round(e.x)}) × ${b.name}`);
+        return [board.emblems.length, bad];
+      });
+      assert.ok(count >= Object.keys(await page.evaluate(k => PuzzleFrames.rooms[k].islands, key.slice(7))).length - (key === 'frames-8' ? 1 : 0), `${key} 每座島都認得出來（${count}）`);
+      assert.deepEqual(bad, [], key + (solved ? ' 解開後' : ' 解開前'));
+    }
+  });
+
+  test(`往前的出口（${label}）：走到門前整扇門看得見，沒被右下的按鍵或小地圖蓋住`, { timeout: 200000 }, async t => {
+    const page = await open(t, opts);
+    for (const [key, id, w, h] of [['frames-2', 'slot-door2', 110, 170], ['frames-3', 'portal-exit', 110, 170], ['frames-4', 'slot-gate', 96, 150],
+      ['frames-5', 'portal-exit', 110, 170], ['frames-7', 'slot-gate', 96, 150]]) {
+      await enterSolved(page, key);
+      const door = await page.evaluate(i => { const t = battleScene.quest.thing(i); return { x: t.x, base: t.base }; }, id);
+      await place(page, door.x - 30, door.base);
+      await page.waitForTimeout(900);
+      const bad = await page.evaluate(([at, w, h]) => {
+        const s = battleScene, cam = s.cameras.main, canvas = s.game.canvas.getBoundingClientRect(), k = canvas.width / 1170;
+        const r = { left: canvas.left + (at.x - cam.scrollX - w / 2) * k, right: canvas.left + (at.x - cam.scrollX + w / 2) * k, top: canvas.top + (at.base - h) * k, bottom: canvas.top + at.base * k };
+        const bad = [];
+        if (r.left < canvas.left || r.right > canvas.right) bad.push('門出框');
+        for (const b of document.querySelectorAll('.skill-cluster .skill,#btnMap,#btnEquip,#btnMenu')) {
+          const q = b.getBoundingClientRect(); if (!q.width || getComputedStyle(b).visibility === 'hidden') continue;
+          /* 按鍵是圓的：量圓心到門框最近一點 */
+          const cx = q.left + q.width / 2, cy = q.top + q.height / 2;
+          if (Math.hypot(cx - Math.max(r.left, Math.min(r.right, cx)), cy - Math.max(r.top, Math.min(r.bottom, cy))) < q.width / 2 - 2) bad.push('被 ' + (b.id || b.className) + ' 蓋住');
+        }
+        return bad;
+      }, [door, w, h]);
+      assert.deepEqual(bad, [], key);
+    }
+  });
+}

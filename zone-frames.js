@@ -10,7 +10,7 @@
   const V=FramesView,ZID="ch1-frames",GUARD_WON="frames-guard",AMBUSH="frames-ambush";
   /* ox＝盤面座標往右移多少，width＝遊戲裡的房寬。兩端留給手機的搖桿與按鍵；
      手機進房落點固定在 x=260（zoneSafeX），所以 ox 要讓鈴和牌子離 260 超過按上範圍。 */
-  const LAYOUT={"2":{ox:270,width:1240},"3":{ox:270,width:1340},"4":{ox:300,width:2070},"5":{ox:300,width:1620},"7":{ox:300,width:2200},"8":{ox:310,width:2250}};
+  const LAYOUT={"2":{ox:270,width:1240},"3":{ox:270,width:1480},"4":{ox:300,width:2070},"5":{ox:300,width:1620},"7":{ox:300,width:2240},"8":{ox:310,width:2250}};
   const ROOM_KEY=id=>"frames-"+id;
   const NEXT={"4":["frames-5","to-f4"],"7":["frames-8","to-f7"]}; /* 用鑰匙開的出口通到哪 */
 
@@ -58,13 +58,6 @@
       const k=i<seams.length?Phaser.Math.Clamp((x+4-seams[i]+90)/180,0,1):0;
       const c=Phaser.Display.Color.Interpolate.ColorWithColor(tints[i],tints[i+1]||tints[i],100,k*100);
       back.fillStyle(Phaser.Display.Color.GetColor(c.r,c.g,c.b),.26).fillRect(x,0,8,GROUND_Y);
-    }
-    for(const [,isl] of islands){
-      const m=V.MARKS[isl.mark],cx=(X(isl.x0)+X(isl.x1))/2;
-      const r=Math.min(52,(isl.x1-isl.x0)*.2);
-      V.emblem(back,isl.mark,cx,132,r,m.color,.5);
-      /* 有兩座以上的島才寫名字：寫在徽記右上角，避開提示列與畫框 */
-      if(islands.length-exits.length>1&&isl.x1-isl.x0>=150)nameplate(room,V.tag(s,cx+r+30,94,isl.name,{color:m.css,size:18,depth:1.7}));
     }
     /* 島與島之間：深淵上掛著鎖鏈簾，出口台那一側是鐵柵 */
     const barriers=[];
@@ -169,6 +162,33 @@
     }
     const bells={};
     for(const b of def.bells){const o=bells[b.id]={b,x:X(b.x),...V.bell(s,X(b.x),b.y,b.kind)};nameplate(room,o.name)}
+
+    /* ---------- 島徽與島名 ---------- */
+    /* 要避開：畫框與畫下的字、高台上主角和名牌站的地方、左上的口袋字樣 */
+    const taken=[{x1:0,y1:100,x2:150,y2:140}],emblems=[];
+    for(const o of Object.values(slots))if(o.h.kind==="frame"||o.h.kind==="card"){
+      const y=frameY(o.h);taken.push({x1:o.x-70,y1:y-60,x2:o.x+70,y2:y+60});
+      if(o.desc){const b=o.desc.getBounds();taken.push({x1:b.x,y1:b.y,x2:b.right,y2:b.bottom})}
+    }
+    for(const p of def.platforms)if(p.y<=300&&p.id!=="step")taken.push({x1:X(p.x0)-24,y1:p.y-180,x2:X(p.x1)+24,y2:p.y+30});
+    const free=box=>taken.every(t=>box.x2<=t.x1||box.x1>=t.x2||box.y2<=t.y1||box.y1>=t.y2);
+    for(const [i,[,isl]] of islands.entries()){
+      const m=V.MARKS[isl.mark],cx=(X(isl.x0)+X(isl.x1))/2,left=i?seams[i-1]:0,right=i<seams.length?seams[i]:L.width;
+      /* 有兩座以上的島才寫名字：寫在徽記右上角，避開提示列 */
+      const name=islands.length-exits.length>1&&isl.x1-isl.x0>=150?V.tag(s,0,94,isl.name,{color:m.css,size:18,depth:1.7}):null;
+      let spot=null;
+      for(const r of [Math.min(52,(isl.x1-isl.x0)*.2),36,26]){
+        const lo=left+r+8,hi=right-r-8-(name?30+name.width/2-r:0);
+        for(let d=0;!spot&&d<right-left;d+=20)for(const x of [cx-d,cx+d]){
+          if(x<lo||x>hi)continue;
+          if(free({x1:x-r,y1:132-r,x2:x+r,y2:132+r})&&(!name||free({x1:x+r+30-name.width/2,y1:82,x2:x+r+30+name.width/2,y2:106}))){spot={x,r};break}
+        }
+        if(spot)break;
+      }
+      if(!spot){name?.destroy();continue}
+      V.emblem(back,isl.mark,spot.x,132,spot.r,m.color,.5);emblems.push({x:spot.x,y:132,r:spot.r,mark:isl.mark});
+      if(name){name.x=spot.x+spot.r+30;nameplate(room,name)}
+    }
 
     /* ---------- 畫裡跑出來的東西 ---------- */
     const water=s.add.graphics().setDepth(2.9),real=s.add.graphics().setDepth(3.2),shine=s.add.graphics().setDepth(5.1);
@@ -501,7 +521,7 @@
 
     const part={
       r:0,
-      board:{get state(){return state},next,point,items,targets,room:id,ox,
+      board:{get state(){return state},next,point,items,targets,emblems,room:id,ox,
         act:(type,target_)=>type==="pick"?take(target_):type==="put"&&def.slotById[target_]?.kind==="lock"?useKey(target_):type==="put"||type==="drop"?putDown(type,target_):type==="use"?ring(bells[target_]):portals[target_]?usePortal(portals[target_]):goThrough(target_)},
       get glowAt(){return point()},
       demo(){ /* 第三段提示：一顆光點從主角身上飛到下一步要按的地方 */
