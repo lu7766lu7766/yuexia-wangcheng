@@ -115,6 +115,10 @@ test('v74 兩個分頁：自動存檔被另一局換掉時，這邊讀取前先�
   assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '手動存檔不蓋另一局的自動存檔');
   await a.evaluate(() => { S.hero.xp += 3; }); a.answer = true; await a.evaluate(() => { leaveQuietly = true; Storage.prototype.setItem.call(sessionStorage, LIVE_STORE, JSON.stringify(S)); autoMark = autoMarkNow(); });
   await a.reload(); await a.waitForFunction(() => preloadState.done);
+  /* 重新整理後會自動回到房間：等進房的存檔都跑完再看（進房時補算狼、霧，曾經被當成新進度把另一局蓋掉） */
+  await ready(a); await a.waitForTimeout(1700);
+  assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '重新整理回到房間後也不蓋');
+  assert.deepEqual(await a.evaluate(() => [S.relics.wolf, autoStolen]), [true, true], '能力照樣補上');
   assert.deepEqual(await a.evaluate(() => { flushAuto(); return [S.job, autoStolen]; }), ['builder', true]); assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '重新整理後也不蓋');
   a.answer = false; a.asked.length = 0; assert.equal(await a.evaluate(() => loadAuto()), false);
   assert.match(a.asked[0][1], /讀取自動存檔後[\s\S]*112 班/); assert.deepEqual(await a.evaluate(() => [S.job, S.lit.length]), ['builder', 2]);

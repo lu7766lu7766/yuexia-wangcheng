@@ -404,7 +404,7 @@
   const puzzle=(N,name,o)=>{
     const g=G[N],r=g.room,entry=r.sites[r.entry],y=typeof entry.y==="function"?F:VY(entry.y);
     const gaps=(PITS[N]?.()||[]).map(([from,to])=>({from,to}));
-    return base(name,"stack-"+N,{width:g.W,carry:true,noForm:true,noAirJump:true,jumpV:668,solve:"stack-"+N,gaps,hintBy:"石匠",
+    return base(name,"stack-"+N,{width:g.W,carry:true,smallMap:true,noForm:true,noAirJump:true,jumpV:668,solve:"stack-"+N,gaps,hintBy:"石匠",
       doneText:"扣住了！出口打開了。",...o,
       things:[{type:"c1board",id:"board",room:N,x:0,base:F},
         ...(o.before||[]),

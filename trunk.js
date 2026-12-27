@@ -198,7 +198,7 @@
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
         {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
-          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。"},
+          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。",to:"sort-8",toAt:"pile"},
         {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},
         {type:"candle",id:"b",x:1040},
@@ -235,7 +235,8 @@
         {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,toX:1080,toY:GROUND_Y,
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
-        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y}
+        {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
+        {id:"to-sort1",dir:"down",to:"sort-1",at:"to-trunk",kind:"door"} /* v87 分揀室（按大門走進去） */
       ],
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
