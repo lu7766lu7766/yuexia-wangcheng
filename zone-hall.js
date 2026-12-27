@@ -179,7 +179,7 @@ function hallShelfPart(room,d){
       if(pushed()){room.go("trunk-hall","hall-ladder");return}
       if(busy)return;busy=true;
       room.cutscene(700,()=>{
-        busy=false;keep();flat();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
+        busy=false;keep();open();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
         room.solve("hall-short");room.say0("信櫃倒下，露出通回主幹的捷徑！");
       });
       zoneSfx("gate-valve");s.tweens.add({targets:up,angle:-84,duration:640,ease:"Quad.In"});

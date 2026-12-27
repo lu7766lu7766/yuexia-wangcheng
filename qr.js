@@ -19,7 +19,7 @@ function passQrMatrix(text){
  push(4,4);push(bytes.length,spec.v<10?8:16);
  for(const b of bytes)push(b,8);
  push(0,4);
- while(data.length<dataSize)push(data.length%2===bytes.length%2?236:17,8);
+ for(let p=0;data.length<dataSize;p++)push(p%2?17:236,8);
 
  const mul=(a,b)=>{
   let n=0;
