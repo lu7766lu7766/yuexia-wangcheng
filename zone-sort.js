@@ -38,6 +38,21 @@ function sortRooms(){
       intro:"帶子斷了一截，拉放行桿只會掉下空托盤。先把路修好。",
       doneText:"信送到了！右邊的石門開了。",
       hints:sortHints("信還沒出來，掉下去的只是空托盤。先把斷掉的那一段補上。","帶子上的箭頭指哪邊，東西就往哪邊走。指反了就切轉向。",30)}),
+    "sort-4":sortBeltRoom(4,{x:690,y:268},[],{
+      goal:"目標：三封信都換成綠印，送進收件口",
+      intro:"黃印的信缺了一角。拉附件桿換一片，缺口對得上才收。",
+      doneText:"三封都收到了！右邊的石門開了。",
+      hints:sortHints("黃印要到寫信桌補缺角，藍印要到改址台換地址。送錯台，信會原路退回。","補好角、換成綠印以後，看看回程擋板會把信帶去哪裡。",45)}),
+    "sort-5":sortBeltRoom(5,{x:690,y:262},[],{
+      goal:"目標：四封信都換成綠印，送進收件口",
+      intro:"紅印是對方的機器壞了。再寄幾次都沒用，得上樓把零件送過去。",
+      doneText:"四封都收到了！右邊的石門開了。",
+      hints:sortHints("紅印的信停在待修架。零件箱在右邊，跳上去就是隔牆口。","零件送過去、燈轉綠，再回來放行。其他顏色的信照印章走。",50)}),
+    "sort-8":sortBeltRoom(8,{x:808,y:262},[],{
+      goal:()=>zoneWorld("pro-04").puzzle?.["sort-8"]?.settings?.outlet?"目標：四封信都換成綠印，送進收件口":"目標：先修好左邊的出信機",
+      intro:"出信機壞了，一封信都出不來。修好它再開始分。",
+      doneText:"四封都收到了！右邊往守衛房的石門開了。",
+      hints:sortHints("四種印各一封。藍印改完地址會變黃印，還得再跑一趟寫信桌。","紅印的那一封要上樓修機器；黃印挑缺口對得上的附件。",60)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"改址台和回起點共用一段帶子。看帶子上的大箭頭，方向不對，信就停住。",
@@ -71,12 +86,13 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
   const grid=(x,y,w=1)=>({x,y,w,h:1});
   /* 往右走＝地圖往右：下排 1～6，上排 7～10（10 在廢信坑正上方） */
   const rooms={"sort-2":["兩色帶",grid(-7,0),"s-bg-belt"],"sort-3":["斷帶間",grid(-6,0),"s-bg-belt"],
+    "sort-4":["退件桌",grid(-5,0),"s-bg-belt"],"sort-5":["停擺的機器",grid(-4,0,2),"s-bg-belt"],"sort-8":["總分揀台",grid(-6,-1,2),"s-bg-belt"],
     "sort-7":["共用帶",grid(-8,-1,2),"s-bg-belt"],"sort-9":["守衛房",grid(-4,-1),"s-bg-main",{kind:"guard",bossId:"pro-04"}]};
   Castle.registerZone("pro-04",{
     name:"分揀室",prefix:"分揀室",chapter:"pro",stageId:"pro-04",gateKey:"分揀室",legacyDefaultOpen:true,built:true,
     start:"sort-2",fallback:"trunk-hall",bgm:"search",
     shorts:["trunk"],
-    solved:["sort-2","sort-7"],
+    solved:["sort-2","sort-3","sort-4","sort-5","sort-7","sort-8"],
     textures:SORT_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg,ledge:"iron",built:true,...extra}])),
     openings:{},
