@@ -77,19 +77,19 @@ const PuzzleFrames = (() => {
     }),
 
     "3": room({
-      name: "空畫框", tier: "learn", width: 1040,
+      name: "空畫框", tier: "learn", width: 1150,
       islands: {
-        A: { name: "畫廊", mark: "月", x0: 30, x1: 910, arrive: 130 },
-        X: { name: "出口", mark: "出", x0: 940, x1: 1030, arrive: 965, exit: true },
+        A: { name: "畫廊", mark: "月", x0: 30, x1: 1020, arrive: 130 },
+        X: { name: "出口", mark: "出", x0: 1050, x1: 1140, arrive: 1075, exit: true },
       },
       platforms: [
         plat("west", "A", 30, 620),
         plat("bridge", "A", 620, 760, FLOOR, { when: s => holds(s, "frame", id => id === "rail") }),
-        plat("east", "A", 760, 910),
-        plat("x", "X", 940, 1030),
+        plat("east", "A", 760, 1020),
+        plat("x", "X", 1050, 1140),
       ],
       slots: [slot("frame", "frame", "A", 560, { desc: "兩邊有扶手的石橋" })],
-      portals: [{ id: "exit", island: "A", x: 860, y: FLOOR, to: "X" }],
+      portals: [{ id: "exit", island: "A", x: 970, y: FLOOR, to: "X" }],
       items: {
         fall: picture("瀑布畫", "waterfall", "轟轟落下的瀑布", "home:A"),
         broken: picture("斷橋畫", "broken", "中間斷掉的石橋", "home:A"),

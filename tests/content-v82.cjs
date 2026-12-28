@@ -314,7 +314,7 @@ test('五關題庫：每個選項、正解與解釋一致；城門 14 題每次�
       check(s.why.includes(city) && s.why.includes(region), '招牌解釋 ' + name);
     }
     for (const i of R['pro-04'].quiz[0].items) check(i.ans === 'gbyr'.indexOf(i.id[0]) && i.why.includes(['綠印', '藍印', '黃印', '紅印'][i.ans]), '分揀 ' + i.id);
-    for (const [id, room] of Object.entries(R)) {
+    for (const [id, room] of Object.entries(R).filter(([id]) => id.startsWith('pro-'))) { /* 第 1 章的守衛不問複習題 */
       check(room.review.length === 2 && room.review.every(q => q.options.length === 2 && q.options[0] !== q.options[1] && q.why), 'review ' + id);
       check(room.result.core && (room.result.cards?.length === 4 || room.result.life?.length === 2), 'result ' + id);
     }

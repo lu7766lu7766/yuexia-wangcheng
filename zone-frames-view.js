@@ -83,12 +83,12 @@ const FramesView=(()=>{
     c.strokeStyle="#c9a227";c.lineWidth=10;c.strokeRect(5,5,120,100);c.strokeStyle="#6a4a14";c.lineWidth=2;c.strokeRect(11,11,108,88);
   });
   /* 描述牌：字由程式寫 */
-  const card=(s,id,text)=>canvas(s,"f-card-"+id,112,32,c=>{
-    if(s.textures.exists("f-card-blank"))c.drawImage(source(s,"f-card-blank"),1,1,110,30);
-    else{c.fillStyle="#efe3c2";c.fillRect(0,0,112,32);c.strokeStyle="#7a5a2a";c.lineWidth=2;c.strokeRect(1,1,110,30)}
+  const card=(s,id,text)=>canvas(s,"f-card-"+id,220,64,c=>{ /* 兩倍解析度，顯示時縮一半 */
+    if(s.textures.exists("f-card-blank"))c.drawImage(source(s,"f-card-blank"),0,2,220,60);
+    else{c.fillStyle="#efe3c2";c.fillRect(0,0,220,64);c.strokeStyle="#7a5a2a";c.lineWidth=4;c.strokeRect(2,2,216,60)}
     c.fillStyle="#2b2438";c.textAlign="center";c.textBaseline="middle";
-    let px=17;do{c.font="bold "+px+"px 'PingFang TC','Noto Sans TC',sans-serif";px--}while(c.measureText(text).width>104&&px>11);
-    c.fillText(text,56,17);
+    let px=32;do{c.font="bold "+px+"px 'PingFang TC','Noto Sans TC',sans-serif";px--}while(c.measureText(text).width>180&&px>22); /* 兩端花邊各留 20 */
+    c.fillText(text,110,34);
   });
   const keyArt=s=>canvas(s,"f-plaque-key",52,26,c=>{ /* 有美術就直接用同名貼圖（48×48） */
     c.strokeStyle="#5a3d12";c.lineWidth=9;c.beginPath();c.arc(12,13,8,0,7);c.stroke();line(c,"#5a3d12",9,20,13,48,13);line(c,"#5a3d12",8,40,13,40,22);

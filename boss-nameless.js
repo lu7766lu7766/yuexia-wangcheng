@@ -83,6 +83,9 @@ class NamelessBoss{
     this.setPose(this.cleared?"name-found":"idle");
     const cam=s.cameras.main;
     cam.stopFollow().removeBounds().setZoom(.94).centerOn(this.center,270);
+    /* 鏡頭拉遠後看得到房間外面一點點：地板往兩側和下方多鋪，不露縫 */
+    const pads=[s.padL,s.padR];s.padL=s.padR=60;s.buildFloor([[0,s.worldW]]);[s.padL,s.padR]=pads;
+    for(const t of s.floorTiles)t.setSize(t.width,100).setY(GROUND_Y+50);
     cam.fadeIn(180,7,8,18);
     this.quizRoom={id:this.key,name:this.roomName,talk:{statue:"無名骸骨"},props:[],
       scene:{bossFace:namelessArtFile("idle")}};

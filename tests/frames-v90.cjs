@@ -483,19 +483,19 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     }
   });
 
-  test(`往前的出口（${label}）：走到門前整扇門看得見，沒被右下的按鍵或小地圖蓋住`, { timeout: 200000 }, async t => {
+  test(`往前的出口（${label}）：剛進房沒有一扇門壓在按鍵下，走到門前整扇門看得見`, { timeout: 200000 }, async t => {
     const page = await open(t, opts);
     for (const [key, id, w, h] of [['frames-2', 'slot-door2', 110, 170], ['frames-3', 'portal-exit', 110, 170], ['frames-4', 'slot-gate', 96, 150],
       ['frames-5', 'portal-exit', 110, 170], ['frames-7', 'slot-gate', 96, 150]]) {
       await enterSolved(page, key);
       const door = await page.evaluate(i => { const t = battleScene.quest.thing(i); return { x: t.x, base: t.base }; }, id);
-      await place(page, door.x - 30, door.base);
-      await page.waitForTimeout(900);
-      const bad = await page.evaluate(([at, w, h]) => {
+      /* 剛進房：出口要嘛整扇在畫面外，要嘛露出來的部分不壓在按鍵下 */
+      const look = entry => page.evaluate(([at, w, h, entry]) => {
         const s = battleScene, cam = s.cameras.main, canvas = s.game.canvas.getBoundingClientRect(), k = canvas.width / 1170;
         const r = { left: canvas.left + (at.x - cam.scrollX - w / 2) * k, right: canvas.left + (at.x - cam.scrollX + w / 2) * k, top: canvas.top + (at.base - h) * k, bottom: canvas.top + at.base * k };
         const bad = [];
-        if (r.left < canvas.left || r.right > canvas.right) bad.push('門出框');
+        if (entry && r.left >= canvas.right) return bad;
+        if (!entry && (r.left < canvas.left || r.right > canvas.right)) bad.push('門出框');
         for (const b of document.querySelectorAll('.skill-cluster .skill,#btnMap,#btnEquip,#btnMenu')) {
           const q = b.getBoundingClientRect(); if (!q.width || getComputedStyle(b).visibility === 'hidden') continue;
           /* 按鍵是圓的：量圓心到門框最近一點 */
@@ -503,8 +503,12 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
           if (Math.hypot(cx - Math.max(r.left, Math.min(r.right, cx)), cy - Math.max(r.top, Math.min(r.bottom, cy))) < q.width / 2 - 2) bad.push('被 ' + (b.id || b.className) + ' 蓋住');
         }
         return bad;
-      }, [door, w, h]);
-      assert.deepEqual(bad, [], key);
+      }, [door, w, h, entry]);
+      await page.waitForTimeout(900);
+      assert.deepEqual(await look(true), [], key + ' 剛進房');
+      await place(page, door.x - 30, door.base);
+      await page.waitForTimeout(900);
+      assert.deepEqual(await look(false), [], key + ' 走到門前');
     }
   });
 }

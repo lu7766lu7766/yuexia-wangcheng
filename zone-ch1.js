@@ -1,6 +1,6 @@
 "use strict";
 /* v90 第 1 章 石骨迴廊・小主幹（五房）與底層大廳的裂口升降台。
-   房：裂口升降台 → 岔路廳（回音門、歇腳間、三關入口）→ Boss 前廳 → Boss 房。
+   房：裂口升降台 → 岔路廳（回音門、歇腳間、三關入口）→ 骸骨前廳 → Boss 房。
    三關各自一個檔（zone-stack.js 等），script 要掛在本檔「之前」：房在就接上，不在就是霧牆。
    章末 Boss 的畫面與戰鬥由 boss-nameless.js 處理。 */
 (function registerChapterOne(){
@@ -117,13 +117,13 @@
         {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間"},
         {type:"echo",id:"echo",x:550},
         {type:"prop",id:"stairs-up",x:770,tex:"c1-stairs-up",h:150,w:110,label:"上去",depth:3.2},
-        {type:"prop",id:"stairs-ante",x:1010,tex:"c1-stairs-down",h:150,w:110,label:"Boss 前廳",depth:3.2},
+        {type:"prop",id:"stairs-ante",x:1010,tex:"c1-stairs-down",h:150,w:110,label:"骸骨前廳",depth:3.2},
         {type:"prop",id:"stairs-giant",x:1430,tex:"c1-stairs-down",h:150,w:110,label:"石巨人之廳",depth:3.2},
         ...shorts,
         {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1320}]}),
     /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
     "ch1-rest":room("歇腳間","ch1-rest",{restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},goal:"目標：在月光泉歇一會"}),
-    "ch1-ante":room("Boss 前廳","ch1-ante",{bg:"c1-bg-ante",
+    "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",
       goal:"目標：看看最裡面那扇門",intro:"滿地都是沒有字的石牌。",
       things:[
         {type:"prop",id:"stairs",x:170,tex:"c1-stairs-up",h:150,w:110,label:"岔路廳",depth:3.2},
@@ -156,7 +156,7 @@
       "ch1-lift":{name:"裂口升降台",kind:"trunk",grid:{x:1,y:7,w:1,h:1},bg:"c1-bg-rift",ledge:"stone",bgm:"crypt"},
       "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:1700,echoId:"echo-ch1"},
       "ch1-rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:9,w:1,h:1},restId:"ch1-rest-spring"},
-      "ch1-ante":{name:"Boss 前廳",kind:"trunk",grid:{x:1,y:9,w:1,h:1},bg:"c1-bg-ante",ledge:"stone",bgm:"crypt"},
+      "ch1-ante":{name:"骸骨前廳",kind:"trunk",grid:{x:1,y:9,w:1,h:1},bg:"c1-bg-ante",ledge:"stone",bgm:"crypt"},
       "ch1-boss":{name:"骸骨之間",kind:"boss",grid:{x:1,y:10,w:1,h:1},bg:"c1-bg-boss",ledge:"stone",bgm:"crypt"}
     },
     openings:{

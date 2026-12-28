@@ -7,6 +7,7 @@ const CastleMap=(()=>{
   const MW=34,MH=24;                             /* 小地圖一格 */
   const MINI={x:962,y:96,w:188,h:80};            /* 小地圖的格子區（下面一行寫房名），跟 ZONE_MAP 同一塊 */
   const FIT={min:.72,max:1.45,name:9};           /* 打開地圖的自動縮放：房名在螢幕上不小於約 9px */
+  const CHAPTER_NAME={pro:"序曲・月下信使驛站",ch1:"第一章・石骨迴廊"};
   const MILESTONE={pro:{50:"c-scout",80:"o12",100:"a-atlas"},ch1:{50:"c-tally",80:"b-cloister",100:"a-ossuary"}};
   const ART={"z-cm-fog":"assets/hd84/fog-wall.webp","z-cm-echo-off":"assets/hd84/echo-gate-off2.webp","z-cm-echo-on":"assets/hd84/echo-gate-on.webp"};
   const ECHO={h:288,gap:140,room:430};          /* 回音門高度（gap 要讓前庭右端的機房小門跟漩渦門之間留得出空）；擺在原房寬右外 gap 處、房間加寬 room：不壓既有物件，鏡頭到底時也不躲在小地圖下 */
@@ -411,6 +412,7 @@ const CastleMap=(()=>{
     $("cmNotes").hidden=!on;$("cmClose").hidden=!on;$("cmBoss").hidden=!on||!roomUnlock("boss").open;
     if(!on||!visible())return;
     view.model=model();
+    $("cmTitle").textContent=" 城堡地圖｜"+CHAPTER_NAME[chapterOf(view.model.cur)];
     ui.svg.innerHTML=svgBody(view.model);
     ui.side.innerHTML=sideHtml(view.model);
     ui.side.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(+b.dataset.claim));

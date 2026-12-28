@@ -10,7 +10,7 @@
   const V=FramesView,ZID="ch1-frames",GUARD_WON="frames-guard",AMBUSH="frames-ambush";
   /* ox＝盤面座標往右移多少，width＝遊戲裡的房寬。兩端留給手機的搖桿與按鍵；
      手機進房落點固定在 x=260（zoneSafeX），所以 ox 要讓鈴和牌子離 260 超過按上範圍。 */
-  const LAYOUT={"2":{ox:270,width:1240},"3":{ox:270,width:1480},"4":{ox:300,width:2070},"5":{ox:300,width:1620},"7":{ox:300,width:2240},"8":{ox:310,width:2250}};
+  const LAYOUT={"2":{ox:270,width:1240},"3":{ox:270,width:1590},"4":{ox:300,width:2070},"5":{ox:300,width:1620},"7":{ox:300,width:2240},"8":{ox:310,width:2250}};
   const ROOM_KEY=id=>"frames-"+id;
   const NEXT={"4":["frames-5","to-f4"],"7":["frames-8","to-f7"]}; /* 用鑰匙開的出口通到哪 */
 
@@ -89,7 +89,7 @@
       let im,held=1;
       if(sp.kind==="plaque"){im=s.add.image(0,0,V.plaque(s,sp.mark)).setDisplaySize(50,50);held=1}
       else if(sp.kind==="picture"){im=s.add.image(0,0,V.picture(s,sp.shows));held=.66}
-      else if(sp.kind==="card"){im=s.add.image(0,0,V.card(s,id+"-"+item,sp.desc)).setScale(.9);held=.86}
+      else if(sp.kind==="card"){im=s.add.image(0,0,V.card(s,id+"-"+item,sp.desc)).setScale(.5);held=.48}
       else{im=s.add.image(0,0,V.keyArt(s));held=1}
       im.setOrigin(.5,1).setDepth(6.6);
       const halo=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe2a0).setScale(1.5).setAlpha(.34).setDepth(6.4).setVisible(false);
