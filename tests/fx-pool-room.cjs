@@ -3,7 +3,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), f
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 
-for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後走去隔壁房再狼衝，衝得出去也不出錯`, { timeout: 120000 }, async t => {
+async function open(t, job) {
   const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
   const page = await context.newPage(), errors = [];
@@ -19,6 +19,11 @@ for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns: ['城門', '信使大廳', '地圖室', '分揀室', '回信室', '疊石庭', '懸門畫廊', '石巨人之廳'] }; Gates.last = Date.now();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  return { page, errors };
+}
+
+for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後走去隔壁房再狼衝，衝得出去也不出錯`, { timeout: 120000 }, async t => {
+  const { page, errors } = await open(t, job);
   await page.evaluate(async () => { grantAbility('wolf', 'test'); battleScene.quest.old = true; Zones.enter('trunk-hall', 'to-east'); await 0; });
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && !battleScene.quest.old && battleScene.hero.body.blocked.down, null, { timeout: 30000 });
   const wolf = async (face, x) => {
@@ -43,4 +48,30 @@ for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後
   assert.deepEqual(errors, []);
   assert.equal(second.dead, 0, '換房把共用的影子圖清掉了');
   assert.ok(second.moved > 200, '換房後狼衝衝不出去：' + JSON.stringify(second));
+});
+
+test('怪物蓄力時換房：遊戲繼續跑，之後的房間仍看得到紅色蓄力警示', { timeout: 120000 }, async t => {
+  const { page, errors } = await open(t, 'builder');
+  const enter = async (room, at) => {
+    await page.evaluate(([r, a]) => { FOES.off = false; battleScene.quest.old = true; Zones.enter(r, a); }, [room, at]);
+    await page.waitForFunction(r => battleScene?.quest?.key === r && !battleScene.quest.old && battleScene.hero.body.blocked.down, room, { timeout: 30000 });
+  };
+  await enter('giant-1', 'to-fork');
+  await page.evaluate(async () => { const s = battleScene; s.invulnUntil = 1e12; await Castle.ensureRoomTextures(s, 'giant-2'); s.quest.place(1430, 470); });
+  await page.waitForFunction(() => battleScene.eliteDrawn, null, { polling: 'raf', timeout: 20000 });
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => battleScene.quest.key === 'giant-2', null, { timeout: 8000 });
+  await page.keyboard.up('ArrowRight');
+  const frame = await page.evaluate(() => battleScene.game.loop.frame); await page.waitForTimeout(400);
+  assert.ok(await page.evaluate(() => battleScene.game.loop.frame) > frame + 5, '換房後遊戲停住了');
+  assert.ok(await page.evaluate(() => !battleScene.eliteG || !!battleScene.eliteG.scene), '還留著已經被清掉的警示圈');
+  /* 在同一個場景走回去，怪物再蓄力一次：警示要真的畫在畫面上 */
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; });
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => battleScene.quest.key === 'giant-1', null, { timeout: 15000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; });
+  await page.waitForFunction(() => battleScene.eliteDrawn, null, { polling: 'raf', timeout: 30000 });
+  assert.ok(await page.evaluate(() => battleScene.children.list.includes(battleScene.eliteG)), '蓄力警示沒有畫在畫面上');
+  assert.deepEqual(errors, []);
 });
