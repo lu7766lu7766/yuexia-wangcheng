@@ -380,9 +380,15 @@ test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不�
   const held = await page.evaluate(() => battleScene.quest.stack.heldId());
   assert.ok(held, '抱起來了');
   assert.equal(await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').r), -1);
-  /* 抱著不能攻擊 */
+  const bell = await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').x);
+  await put(page, bell, 470); await landed(page);
   await press(page, 'z');
-  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held);
+  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held, '攻擊鍵不會敲歸位鈴');
+  await put(page, stone.x, 470); await landed(page);
+  await press(page, 'z');
+  await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
+  const at = await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort());
+  assert.deepEqual(at, startRecord('2'), '石堆顯示驚嘆號時，攻擊鍵會放回石頭');
 });
 
 test('讀檔：放好的石頭和拉過的桿都在，手上的東西回到上次放下的地方', { timeout: 300000 }, async t => {

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { open, go, touch } = require('./helpers/v91.cjs');
+const { open, room, go, touch } = require('./helpers/v91.cjs');
 
 for (const [job, mobile] of [['builder', false], ['mechanic', true], ['appraiser', false]]) {
   test(`攻擊互動 ${job} ${mobile ? '真觸控' : '真鍵盤'}`, { timeout: 90000 }, async t => {
@@ -118,3 +118,21 @@ for (const [job, mobile] of [['builder', false], ['mechanic', true], ['appraiser
     assert.deepEqual([(await state()).held, (await state()).drops], [false, 1]);
   });
 }
+
+/* 換房會整個重開場景：互動若放在 update 途中處理，新場景還沒長好就被讀，整個遊戲停住 */
+for (const mobile of [false, true]) test(`按攻擊或按上走進門：換到新房後遊戲照常在動（${mobile ? '手機' : '桌機'}）`, { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder', mobile);
+  const pointer = mobile ? await touch(page, '#tAtk') : null;
+  for (const use of ['attack', 'up']) {
+    await go(page, 'hall-9', 'back');
+    await page.evaluate(() => v91.put(battleScene.quest.data.exit));
+    await page.waitForFunction(() => battleScene.heroMark?.kind === 'seen' && battleScene.nearDoor?.id === 'exit');
+    if (use === 'up') await page.keyboard.press('ArrowUp', { delay: 60 });
+    else if (pointer) { await pointer.down(); await page.waitForTimeout(60); await pointer.up(); }
+    else await page.keyboard.press('z', { delay: 60 });
+    await room(page, 'hall-1');
+    const from = await page.evaluate(() => battleScene.hero.x);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(500); await page.keyboard.up('ArrowLeft');
+    assert.ok(await page.evaluate(() => battleScene.hero.x) < from - 40, use + '：進門後走得動');
+  }
+});
