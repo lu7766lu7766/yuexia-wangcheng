@@ -183,6 +183,7 @@ const OFFLINE_ASSETS = [
   "assets/hd93/step-iron-corbel.webp",
   "assets/hd93/step-crypt-corbel.webp",
   "assets/hd93/well-cage.webp",
+  "assets/hd93/door-rest-arch.webp",
   "assets/hd93/step-slot-wall.webp",
   "assets/hd93/gate-gap-grate.webp",
   "assets/hd93/gap-floor-frame.webp",

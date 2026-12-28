@@ -56,7 +56,7 @@ async function passThrough(page, op) {
   const info = await run(page, id => {
     const q = battleScene.quest, o = Castle.openings(q.key).find(x => x.id === id), w = o.w || 150, x0 = o.x - w / 2, x1 = o.x + w / 2;
     const step = q.passage.steps.filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0];
-    return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
+    return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, land: o.land, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
   }, op.id);
   if (op.pass === 'hole' && op.dir === 'up') {
     assert.ok(info.step, '頂口下面要有台面');
@@ -67,8 +67,9 @@ async function passThrough(page, op) {
     return;
   }
   /* 升降籠從旁邊走上去；地板缺口從旁邊走進去 */
-  const fromRight = info.x1 + 100 < info.width - 40, start = fromRight ? info.x1 + 80 : info.x0 - 80, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
-  await put(page, start, info.y); await page.waitForTimeout(350);
+  const [start, y] = op.pass === 'ride' ? info.land : [info.x1 + 100 < info.width - 40 ? info.x1 + 80 : info.x0 - 80, info.y];
+  const fromRight = start > info.x, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
+  await put(page, start, y); await page.waitForTimeout(350);
   await page.keyboard.down(arrow);
   try {
     if (op.pass === 'ride') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });

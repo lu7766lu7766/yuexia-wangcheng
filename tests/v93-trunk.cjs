@@ -18,7 +18,7 @@ async function open(t, { job = 'builder', mobile = false } = {}) {
   const page = await context.newPage(), errors = [];
   t.after(() => assert.deepEqual(errors, []));
   page.on('pageerror', e => errors.push(e.message));
-  page.route('**/*', route => {
+  await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
@@ -186,6 +186,7 @@ async function still(page) {
 async function shot(page, name) {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
+  await page.waitForTimeout(330);
   await page.screenshot({ path: path.join(SHOTS, name + '.png') });
 }
 
@@ -264,18 +265,128 @@ test('14 裂口升降籠：只開疊石庭可進、沒開則鐵板接住並說�
   assert.equal((await where(page)).room, 'trunk-hall');
   assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /老師/);
   assert.equal(await run(page, () => battleScene.quest.passage.holes.find(h => h.op.id === 'to-lift').cage.plate.visible), true);
+  await shot(page, '14-hall-desktop');
   await gates(page, ['ch1-stack']);
   await walk(page, 820); await walk(page, 700); await settled(page, 'ch1-lift'); await still(page);
+  await shot(page, '14-lift-desktop');
   assert.equal(await run(page, () => S.boss > 0), true);
   await walk(page, 540); await walk(page, 390); await settled(page, 'trunk-hall'); await still(page);
   await verifyEntries(page, [['trunk-hall', 'to-lift', 805, 470], ['ch1-lift', 'up', 540, 470]]);
+});
+
+test('14 裂口升降籠可用手機搖桿雙向搭乘', { timeout: 90000 }, async t => {
+  const page = await open(t, { mobile: true });
+  await gates(page, ['ch1-stack']);
+  await enter(page, 'trunk-hall', 'restDoor');
+  await shot(page, '14-hall-mobile');
+  await walk(page, 700); await settled(page, 'ch1-lift'); await still(page);
+  await shot(page, '14-lift-mobile');
+  await walk(page, 540); await walk(page, 390); await settled(page, 'trunk-hall'); await still(page);
 });
 
 test('16 東翼與上層迴廊三階來回，舊樓梯入口落地安全', { timeout: 120000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-east', 'from-hall');
   await walk(page, 700); await hop(page, 820, 360); await walk(page, 938); await hop(page, 1070, 256);
-  await walk(page, 1255); await hop(page, 1255, 145); await jumpOut(page, 'trunk-upper'); await still(page);
+  await walk(page, 1255); await hop(page, 1255, 145); await shot(page, '16-east-desktop');
+  await jumpOut(page, 'trunk-upper'); await still(page); await shot(page, '16-upper-desktop');
   await walkOut(page, 1, 'trunk-east'); await still(page);
   await verifyEntries(page, [['trunk-east', 'stairs-up', 1100, 470], ['trunk-upper', 'stairs-down', 1420, 470]]);
 });
+
+test('12 試煉場缺口兩側保留通往東翼的普通跳躍路線', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'trunk-hall', 'from-west');
+  await walk(page, 1375); await hop(page, 1570, 470); await walkOut(page, 1, 'trunk-east'); await still(page);
+  await walkOut(page, -1, 'trunk-hall');
+  await walk(page, 1565); await hop(page, 1365, 470);
+  assert.ok((await where(page)).x < 1395);
+});
+
+for (const job of JOBS) {
+  const mobile = job === 'mechanic', size = mobile ? 'mobile' : 'desktop';
+  const show = async (page, name) => { if (job !== 'appraiser') await shot(page, name + '-' + size); };
+
+  test('17 西翼高口雙向走通，狼壁龕仍封住 ' + job, { timeout: 90000 }, async t => {
+    const page = await open(t, { job, mobile });
+    await enter(page, 'trunk-west', 'to-square');
+    await walk(page, 595); await hop(page, 700, 362); await walk(page, 825); await hop(page, 945, 256);
+    assert.equal(await run(page, () => battleScene.quest.routeDone('niche-wolf')), false);
+    await show(page, '17-west'); await walkOut(page, 1, 'trunk-upper'); await still(page);
+    await show(page, '17-upper'); await walkOut(page, -1, 'trunk-west'); await still(page);
+    assert.equal((await where(page)).y, 256);
+    assert.equal(await run(page, () => zoneWorld('trunk').chests.includes('trunk-wolf')), false);
+  });
+
+  test('48 裂口房缺口與岔路廳骨石台雙向走通 ' + job, { timeout: 90000 }, async t => {
+    const page = await open(t, { job, mobile });
+    await gates(page, ['ch1-stack']);
+    await enter(page, 'ch1-lift', 'up');
+    await walk(page, 735); await show(page, '48-lift');
+    await walkOut(page, 1, 'ch1-fork'); await still(page);
+    assert.equal((await where(page)).y, 140);
+    await walk(page, 770); await show(page, '48-fork'); await jumpOut(page, 'ch1-lift'); await still(page);
+    if (job === 'builder') await verifyEntries(page, [['ch1-lift', 'stairs', 715, 470], ['ch1-fork', 'stairs-up', 680, 470]]);
+  });
+
+  test('50 岔路廳直走不誤落，從架高井口可下骸骨前廳 ' + job, { timeout: 120000 }, async t => {
+    const page = await open(t, { job, mobile });
+    await gates(page, ['ch1-stack']);
+    await enter(page, 'ch1-fork', 'to-lift');
+    await page.walkInput.direction(1);
+    try { await page.waitForTimeout(1800); } finally { await page.walkInput.direction(0); }
+    assert.equal((await where(page)).room, 'ch1-fork');
+    assert.equal((await where(page)).y, 470);
+    await hop(page, 880, 360); await walk(page, 917);
+    await show(page, '50-fork');
+    await hop(page, 1110, 360); /* 井口對面還有石台，想去東邊可以跳過 */
+    await walkOut(page, -1, 'ch1-ante'); await still(page);
+    assert.equal((await where(page)).y, 140);
+    await show(page, '50-ante');
+    await walk(page, 170); await jumpOut(page, 'ch1-fork'); await still(page);
+    assert.equal((await where(page)).y, 360);
+    if (job === 'builder') await verifyEntries(page, [['ch1-fork', 'stairs-ante', 885, 360], ['ch1-ante', 'stairs', 290, 470]]);
+  });
+}
+
+test('49 岔路廳歇腳間從 x310 進去，從月光泉回岔路廳', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await gates(page, ['ch1-stack']);
+  await enter(page, 'ch1-fork', 'to-lift');
+  await walk(page, 310); await page.walkInput.use(); await settled(page, 'ch1-rest'); await still(page);
+  await walk(page, await run(page, () => REST_ROOM.exit));
+  await page.walkInput.use(); await settled(page, 'ch1-fork'); await still(page);
+  assert.ok(Math.abs((await where(page)).x - 310) < 10);
+});
+
+test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await gates(page, ['ch1-stack']);
+  await enter(page, 'ch1-ante', 'to-fork');
+  await walk(page, 940); await page.walkInput.use(); await still(page);
+  assert.equal((await where(page)).room, 'ch1-ante');
+  assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /老師/);
+  assert.equal(await run(page, () => Passage.passable(Castle.openings('ch1-ante').find(o => o.id === 'to-boss'), 'ch1-ante')), false);
+  await gates(page, ['ch1-stack', 'ch1-boss']);
+  await page.walkInput.use(); await settled(page, 'ch1-boss'); await still(page);
+  assert.equal(await run(page, () => battleScene.quest instanceof NamelessBoss), true);
+  await walk(page, 150); await page.walkInput.use(); await settled(page, 'ch1-ante'); await still(page);
+});
+
+for (const mobile of [false, true]) {
+  const size = mobile ? 'mobile' : 'desktop';
+  test('東翼側井與裂口房 x1010 升降籠來回，老師關區時停在鐵板 ' + size, { timeout: 120000 }, async t => {
+    const page = await open(t, { mobile });
+    await enter(page, 'trunk-east', 'from-hall');
+    await walk(page, 1540); await still(page);
+    assert.equal((await where(page)).room, 'trunk-east');
+    assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /老師/);
+    await shot(page, 'east-cage-shut-' + size);
+    await gates(page, ['ch1-stack']);
+    await walk(page, 1425); await shot(page, 'east-cage-open-' + size);
+    await walk(page, 1540); await settled(page, 'ch1-lift'); await still(page);
+    await shot(page, 'east-cage-lift-' + size);
+    await walk(page, 1125); await walk(page, 1010); await settled(page, 'trunk-east'); await still(page);
+    if (!mobile) await verifyEntries(page, [['trunk-east', 'to-ch1', 1425, 470], ['ch1-lift', 'from-east', 1125, 470]]);
+  });
+}

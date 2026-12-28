@@ -206,7 +206,7 @@
         {type:"candle",id:"b",x:1380},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
-      platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
+      steps:[{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}],
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
       /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
       abilityRoute:{id:"niche-wolf",key:"wolf",kind:"crawl",fromX:830,toX:950,block:false,refill:false,safeBefore:795,safeAfter:990, /* 離右邊緣遠一點：狼點一下衝完不會直接衝出房間 */
@@ -222,7 +222,7 @@
         {type:"candle",id:"b",x:1040},
         {type:"litdeco",id:"deco-bells",zone:"pro-01",kind:"bells",xs:[120,320,560]},
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
-    "trial-field":room("trial-field",{bg:"t-bg-trial",
+    "trial-field":room("trial-field",{bg:"t-bg-trial",smallMap:true,
       gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
       entry:"fromHall",
       steps:[{x1:60,x2:230,top:360},{x1:170,x2:350,top:250},{x1:65,x2:245,top:140}],
@@ -270,7 +270,7 @@
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
         {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
-        {id:"to-ch1",dir:"right",to:"ch1-lift",at:"from-east",label:"石骨迴廊",teleport:true}
+        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",x:1540,w:100,land:[1425,GROUND_Y]}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
