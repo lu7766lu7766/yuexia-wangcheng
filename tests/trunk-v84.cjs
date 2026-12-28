@@ -213,6 +213,12 @@ const walker = page => ({
   },
   /* 按上進門／樓梯／升降台 */
   async up(to) { await page.waitForTimeout(200); await press(page, 'ArrowUp'); try { await inRoom(page, to); } catch (e) { throw new Error('按上沒到 ' + to + ' ' + JSON.stringify(await where(page))); } await page.waitForTimeout(350); },
+  async cross(key, to) {
+    await page.keyboard.down(key);
+    try { await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 10000 }); }
+    finally { await page.keyboard.up(key); }
+    await inRoom(page, to);
+  },
   async well(to) { await press(page, 'ArrowUp'); await page.waitForTimeout(500); if ((await where(page)).room === 'court') await press(page, 'Space', 200); await inRoom(page, to); await page.waitForTimeout(350); },
   /* 按住跳，空中往目標修方向 */
   async leap(x, top) {
@@ -269,8 +275,8 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 560); await go('leap', 700, 362); await go('walk', 790); await go('leap', 960, 256); await go('exit', 'ArrowRight', 'trunk-upper');
   await go('exit', 'ArrowRight', 'trunk-east'); /* v93 上層迴廊右邊的地板缺口 */
   await go('exit', 'ArrowLeft', 'trunk-hall');
-  await go('walk', await run(page, () => battleScene.quest.thing('to-trial')?.x ?? battleScene.quest.things.find(t => t.def.to === 'trial-field').x)); await go('up', 'trial-field');
-  await go('walk', 150); await go('up', 'trunk-hall');
+  await go('cross', 'ArrowLeft', 'trial-field'); /* 從大廳東翼入口往左走，落入試煉場 */
+  await go('walk', 165); await go('cross', 'Space', 'trunk-hall'); /* 到達時已落在回程的最上階 */
   await go('walk', await run(page, () => battleScene.quest.things.find(t => t.def.to === 'cloud-pier').x)); await go('up', 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
   assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
