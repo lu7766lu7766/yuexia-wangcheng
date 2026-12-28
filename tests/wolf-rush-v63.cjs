@@ -22,7 +22,7 @@ async function open(t, job = 'builder', level = 1) {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level]) => {
     await showSelect();
-    S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    S.tutorialDone = true; FOES.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender('男版'); startGame();
   }, [job, level]);

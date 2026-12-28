@@ -23,7 +23,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level, gender]) => {
     await showSelect();
-    S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true };
+    S.tutorialDone = true; FOES.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
@@ -61,7 +61,7 @@ test('v65 舊存檔穿著的八件搬進新部位；CSV 匯出再匯入，收藏
   for (const l of r.bad.slice(0, 5)) assert.deepEqual([l.own, l.wear, l.scraps], [[], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }, 0]);
   assert.deepEqual([r.bad[5].own, r.bad[5].wear], [['o1'], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }]);
   /* 真的從 v64 存檔重新整理進來 */
-  await page.evaluate(() => { const d = JSON.parse(sessionStorage.getItem('wangcheng-live')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; sessionStorage.setItem('wangcheng-live', JSON.stringify(d)); });
+  await page.evaluate(() => { flushAuto(); const d = JSON.parse(sessionStorage.getItem('wangcheng-live')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; autoMark = autoMarkNow(); sessionStorage.setItem('wangcheng-live', JSON.stringify(d)); });
   await page.reload();
   assert.deepEqual(await page.evaluate(() => [S.loot.wear.aura, S.loot.wear.outfit, 'gearOn' in S, S.loot === S.classes[S.cls].loot]), ['a-tower', 'o4', false, true]);
   const csv = await page.evaluate(async () => {
@@ -246,18 +246,18 @@ test('v65 Boss 戰：每階段送沒拿過的稀有武器、封印完成送本�
 test('v65 正式版（TRIAL.on＝false）：一開始只有基本五件，過關照樣取得；測試期穿過的不殘留；變身等級切換不動存檔', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
-    const out = {}, own = () => GEAR.filter(gearOwned).map(g => g.id); S.relicOverride = { wolf: null, bat: null, mist: null }; S.relicLevels = { wolf: 1, mist: 1, bat: 1 };
+    const out = {}, own = () => GEAR.filter(gearOwned).map(g => g.id); S.relics = emptyAbilities(); S.relicLevels = { wolf: 1, mist: 1, bat: 1 };
     openTools('equip'); setTrialLevel('wolf', 3); out.trial = [GEAR.every(gearOwned), relicLevel('wolf'), savedRelicLevel('wolf'), relicStats('wolf').ramDmg];
     for (const id of ['w-builder-3', 'o3', 'b-moon', 'c-lens', 'a-tower']) pickGear(id); out.on = [wornGear().map(g => g.id), battleScene.maxhp];
     pickGear('c-lens'); out.off = wornId('charm'); pickGear('w-mechanic-1'); out.other = wornId('weapon');
     TRIAL.on = false; syncGear(); renderEquip(); out.formal = [own(), wornGear().map(g => g.id), battleScene.maxhp, relicLevel('wolf')];
     pickGear('a-tower'); out.lack = wornId('aura'); out.text = document.querySelector('.gear-detail').textContent;
-    for (const room of ROOMS) { S.lit.push(room.id); grantDrop(room); } out.rooms = own().length; out.aura = wornId('aura'); S.boss = 0; out.end = gearOwned(gearById('a-forge')); TRIAL.on = true; return out;
+    for (const room of ROOMS) { S.lit.push(room.id); grantDrop(room); } out.roomsWithoutBoots = own().length; grantAbility('airJump', 'test'); out.rooms = own().length; out.aura = wornId('aura'); S.boss = 0; out.end = gearOwned(gearById('a-forge')); TRIAL.on = true; return out;
   });
   const m = JSON.stringify(r);
   assert.deepEqual(r.trial, [true, 3, 1, 26], m); assert.deepEqual(r.on, [['w-builder-3', 'o3', 'b-moon', 'c-lens', 'a-tower'], 224], m); assert.deepEqual([r.off, r.other], [null, 'w-builder-3'], m);
   assert.deepEqual(r.formal, [['o0', 'b0', 'c-ask', 'w-builder-0', 'w-mechanic-0', 'w-appraiser-0'], ['w-builder-0', 'o0', 'b0'], 160, 1], m);
-  assert.equal(r.lack, null, m); assert.match(r.text, /還沒有打到這個部位的裝備/); assert.deepEqual([r.rooms, r.aura, r.end], [12, null, true], m);
+  assert.equal(r.lack, null, m); assert.match(r.text, /還沒有打到這個部位的裝備/); assert.deepEqual([r.roomsWithoutBoots, r.rooms, r.aura, r.end], [11, 12, null, true], m);
 });
 
 test('v65 667×375 裝備頁每個部位一屏放得下，字不被切；十二項數值都在', { timeout: 60000 }, async t => {

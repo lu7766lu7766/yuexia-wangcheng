@@ -132,7 +132,7 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   await ready(page);
-  assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, true, false, 1, true, true]);
+  assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, false, false, 1, true, true]);
   await page.evaluate(() => { for (const r of ROOMS.slice(1)) awardRoom(r); save(); });
   assert.deepEqual(await page.evaluate(() => [S.lit.length, roomUnlock('boss').open, localStorage.getItem('yuexia-student-v1'), S.exp]), [5, true, null, {}]);
   await page.evaluate(() => openLesson('pro-02'));
@@ -235,7 +235,7 @@ test('v67 測試模式開關：遊戲中切換立刻生效、變身會變回、�
 test('v67 學生在「裝備 → 變身」用月光碎片升級；碎片不夠、還沒解鎖都不能按', { timeout: 60000 }, async t => {
   const page = await open(t);
   await play(page);
-  await page.evaluate(() => { S.lit.push('pro-01'); checkRelicUnlocks(false); S.moonShards = 4; openTools('equip'); gearTabSet('relic'); });
+  await page.evaluate(() => { grantAbility('wolf', 'test'); S.moonShards = 4; openTools('equip'); gearTabSet('relic'); });
   assert.equal(await page.locator('.gear-relic .up').count(), 1);
   await page.click('.gear-relic .up');
   assert.deepEqual(await page.evaluate(() => [relicLevel('wolf'), S.moonShards]), [2, 1]);
@@ -257,7 +257,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await page.keyboard.press('Escape'); await login(page); await check('專區', '#teacherPanel button,#teacherZone p,#teacherZone a', '.teacher-card');
   await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); await check('選單', '#pausePanel button', '#pausePanel .help-card');
   await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
-  await page.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); checkRelicUnlocks(false); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
+  await page.evaluate(() => { for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test'); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
   assert.equal(await page.locator('.gear-relic .up').count(), 3);
   for (let i = 0; i < 3; i++) assert.equal(await page.evaluate(i => { const c = document.querySelectorAll('.gear-relic')[i].getBoundingClientRect(), b = document.querySelectorAll('.gear-relic .up')[i], r = b.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && b.scrollWidth <= b.clientWidth + 1; }, i), true, '升級鈕在卡片內 ' + i);
 });

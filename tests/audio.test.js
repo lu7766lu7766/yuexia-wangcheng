@@ -466,10 +466,10 @@ test("Anti-stacking cooldown deduplication & polyphony cap prevent clipping burs
   assert.equal(api.playSfx("hit", { light: true }), false);
   assert.equal(ctx.oscillators.length, afterFirstHit, "Same-frame hits must deduplicate");
 
-  // 5th room completion triggers finishRoom reveal + checkRelicUnlocks reveal simultaneously
+  // The fifth room completion still plays one clear chord.
   env.advanceMs(250);
   api.S.lit = ["pro-01", "pro-02", "pro-03", "pro-04"];
-  api.S.relics = { wolf: false, mist: false, bat: false };
+  api.S.relics = { wolf: false, mist: false, bat: false, airJump: false };
   api.Teacher.enter(); /* 只有教師版能用教材頁完成點亮 */
   api.openRoom("pro-05");
   env.advanceMs(250);
@@ -797,11 +797,13 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
     // 4) Verify Door Entry Deduplication (single door SFX, no re-entry while in room, bat form doesn't enter)
     const doorResult = await evalJs(`(async () => {
       // Bat form over door should NOT enter door
-      S.relicOverride = { wolf: true, mist: true, bat: true };
+      grantAbility('bat', 'test');
+      await battleScene.loadFormArt('bat');
       S.transformMode = "manual";
       battleScene.hero.setPosition(700, GROUND_Y);
       battleScene.update(performance.now(), 16);
       battleScene.transform("蝙蝠");
+      if (battleScene.form !== "蝙蝠") throw Error("Bat form did not activate");
       window.__sfxLog = [];
       battleScene.tryEnterDoor();
       const batEntered = !document.getElementById("scr-main").classList.contains("hidden");

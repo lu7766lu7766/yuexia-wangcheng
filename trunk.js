@@ -5,8 +5,7 @@
 (function registerTrunk(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd84/",OLD="assets/hd82/";
-  const TEX={
-    "t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
+  const TEX={"t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
     "t-bg-hall-up":ART+"bg-hall-up.webp","t-bg-trial":ART+"bg-trial.webp",
     ...Object.fromEntries(["arch-exit","ladder","shutter","crack-wall","crack-wall-broken","stairs-up","stairs-down"].map(n=>["t-"+n,ART+n+".webp"])),
     ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
@@ -117,6 +116,13 @@
       build();
       return {update:build};
     },
+    /* v92 看得到、之後才拿得到的壁龕：石框裡一個箱子；沒做出指定的能力動作前，前面擋著一道矮牆 */
+    niche(room,d){
+      const s=room.s,B=d.base,g=s.add.graphics().setDepth(3.15),front=stoneSlab(s,d.x-52,B-32,104,32).setDepth(6.5);
+      g.fillStyle(0x0b0e22,.85).fillRoundedRect(d.x-52,B-94,104,96,{tl:40,tr:40,bl:2,br:2});g.lineStyle(4,0x6c7398,.95).strokeRoundedRect(d.x-52,B-94,104,96,{tl:40,tr:40,bl:2,br:2});
+      room.plate(d.x,B-110,d.label);
+      return {update:()=>front.setVisible(!room.routeDone(d.route)&&!zoneWorld(room.zoneId).chests.includes(d.chest))};
+    },
     /* 回到房間入口（試煉場深處的鈴，免得沒魔力時回不去） */
     homebell(room,d){
       const s=room.s;softShadow(s,d.x,d.base+4,80,14,.6);zoneImg(s,"t-reset-bell",d.x,d.base+5,82,6.4);
@@ -171,12 +177,17 @@
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
-      platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256}],
+      platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256},{x1:540,x2:660,top:235}],
       mobs:[[640,"skeleton"],[1180,"imp"]],
+      /* v92 高處壁龕：化蝠飛到才打得開（二段跳踩得到那一層也不算） */
+      abilityRoute:{id:"niche-bat",key:"bat",kind:"fly",fromX:540,toX:660,top:235,refill:false,safeBefore:500,safeAfter:700,markX:690,markY:185,
+        reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
       goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
       things:[
         {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",to:"map-8",toAt:"short-map",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
+        {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
+        {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
         {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
         {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
@@ -196,12 +207,17 @@
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
       platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
+      /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
+      abilityRoute:{id:"niche-wolf",key:"wolf",kind:"crawl",fromX:830,toX:950,block:false,refill:false,safeBefore:795,safeAfter:990, /* 離右邊緣遠一點：狼點一下衝完不會直接衝出房間 */
+        reason:"矮牆後的箱子扣著，扣環在矮拱裡面。"},
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
         {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
           label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。",to:"sort-8",toAt:"pile"},
         {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},
+        {type:"niche",id:"niche-wolf",x:890,label:"矮牆壁龕",route:"niche-wolf",chest:"trunk-wolf"},
+        {type:"chest",id:"trunk-wolf",x:890,tex:"t-",needRoute:"niche-wolf"},
         {type:"candle",id:"b",x:1040},
         {type:"litdeco",id:"deco-bells",zone:"pro-01",kind:"bells",xs:[120,320,560]},
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
@@ -212,6 +228,7 @@
         {type:"door",id:"fromHall",x:150,to:"trunk-hall",at:"trialDoor",label:"回大廳"},
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
+        {type:"homebell",id:"home-mid",x:830,to:150}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
         {type:"shard",id:"demo-fence",x:1110,y:GROUND_Y-48},
         {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304},
         {type:"homebell",id:"home",x:1630,to:150}],
@@ -221,13 +238,13 @@
   Castle.registerZone("trunk",{
     name:"中央主幹",prefix:"主幹",chapter:"pro",stageId:"hall",gateKey:"",legacyDefaultOpen:true,built:true,
     start:"trunk-hall",fallback:"trunk-hall",bgm:"explore",
-    restRooms:["rest"],echoes:["echo-trunk"],solved:["ch1-crack"],
+    restRooms:["rest"],echoes:["echo-trunk"],solved:["ch1-crack"],chests:["trunk-bat","trunk-wolf"],
     textures:TEX,map:MAP,links:LINKS,names:NAMES,
     rooms:{
       "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:"t-bg-hall-low",ledge:"stone",bgm:"explore",width:1700},
-      "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700},
+      "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700,chests:["trunk-bat"]},
       "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:1700,echoId:"echo-trunk"},
-      "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170},
+      "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170,chests:["trunk-wolf"]},
       "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"},
       "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:"t-bg-trial",ledge:"stone",bgm:"explore",width:1700}
     },

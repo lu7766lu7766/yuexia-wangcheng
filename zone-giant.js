@@ -176,9 +176,11 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       const s=room.s,B=d.base,has=()=>zoneWorld(room.zoneId).short.includes("trunk");
       const im=zoneImg(s,"c1-ladder",d.x,B+4,170,3.3,44);im.setAlpha(has()?1:.55);
       room.plate(d.x,B+36,"回岔路廳"); /* 掛在壁架下面，手機上方的提示才壓不到 */
-      return {r:42,glowAt:[d.x,B-80],mark:()=>has()?"seen":"new",
+      return {r:42,glowAt:[d.x,B-80],mark:()=>has()?"seen":room.done("giant-8")?"new":"shut",
         use:()=>{
-          if(!has()){zoneWorld(room.zoneId).short.push("trunk");save(true);im.setAlpha(1);zoneSfx("stone-put-md");room.say0("梯子放下來了！以後可以從岔路廳直接爬上來。");return}
+          if(!has()){
+            if(!room.done("giant-8")){room.say0("先讓石巨人站起來，梯子才放得下去。");return} /* v92 飛得上高廊也不能先放梯子 */
+            zoneWorld(room.zoneId).short.push("trunk");save(true);im.setAlpha(1);zoneSfx("stone-put-md");room.say0("梯子放下來了！以後可以從岔路廳直接爬上來。");return}
           room.go("ch1-fork","short-giant");
         }};
     },
@@ -459,13 +461,18 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(320,1420)]}),
 
     "giant-6":room("修石工地",{width:1400,bg:"c1g-bg-works",
-      goal:(w)=>w.solved.includes("giant-ambush")?"目標：走右邊的樓梯下去":"目標：打退怪物",
-      intro:w=>w.solved.includes("giant-ambush")?"工地安靜下來了。右邊牆角有一道很窄的石縫。":"工地裡有動靜！",
-      ambush:{flag:"giant-ambush",say:"怪物從石料堆裡爬出來！打退牠們，樓梯才走得下去。",mobs:[[560,"boneguard"],[780,"rollbug"],[980,"boneguard"]]},foes:["boneguard","rollbug"],
+      goal:(w,r)=>!w.solved.includes("giant-ambush")?"目標：打退怪物":Ch1Route.passed(r)?"目標：走右邊的樓梯下去":abilityUsable("wolf")?"目標：化狼鑽過低石樑":"目標：到石座拿疾行獸印",
+      intro:w=>w.solved.includes("giant-ambush")?"工地安靜下來了。樓梯前塌著一道低石樑，右邊牆角有一道很窄的石縫。":"工地裡有動靜！樓梯前塌著一道低石樑。",
+      ambush:{flag:"giant-ambush",say:"怪物從石料堆裡爬出來！打退牠們，樓梯才走得下去。",mobs:[[520,"boneguard"],[640,"rollbug"],[760,"boneguard"]]},foes:["boneguard","rollbug"],
+      /* v92 打退怪物升起狼石座；樓梯前的低石樑要化狼鑽過，出口煞車 */
+      abilityPickup:{key:"wolf",x:720,ready:()=>zoneWorld("ch1-giant").solved.includes("giant-ambush"),riseText:"工地的石座升起來了！",hint:"石樑底下有一道低低的抓痕。"},
+      abilityRoute:{id:"giant-beam",key:"wolf",kind:"crawl",fromX:840,toX:1000,safeBefore:790,safeAfter:1100,
+        reason:"石樑太低，人鑽不過去。",where:"打退工地的怪物，石座就會升起。",doneText:"鑽過來了！前面就是樓梯。",onDone:room=>Ch1Route.brake(room)},
       things:[
+        {type:"c1-barrier",id:"beam",style:"beam",x:920},
         {type:"prop",id:"stairs-down",x:1130,tex:"c1-stairs-down",h:150,w:110,label:"往下",depth:3.2},
         {type:"giant-crack",id:"crack",x:1270},
-        ...candles(240,860)]}),
+        ...candles(240,680)]}),
 
     "giant-7":room("兩個巨人",{solve:"giant-7",smallMap:true,padR:250,width:1700,carry:true,platforms:[{x1:1540,x2:1950,top:240}],
       goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：走上高廊":"目標：打開高廊上的門",
@@ -542,7 +549,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "giant-5":[way("to-4","left","giant-4","to-5",{toY:240}),way("to-6","right","giant-6","to-5",{need:"giant-5",needMsg:"石門還關著。"})],
       "giant-6":[way("to-5","left","giant-5","to-6"),
         way("to-secret","right","giant-10","to-6",{ability:"wolf"}),
-        down("to-7","giant-7","to-6",1130,{toX:110,need:"giant-ambush",needMsg:"怪物守著樓梯，先打退牠們。"})],
+        down("to-7","giant-7","to-6",1130,{toX:110,need:"giant-ambush",needMsg:"怪物守著樓梯，先打退牠們。",needRoute:(w,room)=>Ch1Route.behind(room)?"":"giant-beam"})],
       "giant-10":[way("to-6","left","giant-6","to-secret",{toX:1190})],
       "giant-7":[way("to-6","up","giant-6","to-7",{kind:"stair",x:110,y:GROUND_Y,w:100,toX:1130}),
         way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",lockWall:false,needMsg:"上面的門還閂著。"})],

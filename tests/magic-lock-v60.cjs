@@ -25,7 +25,7 @@ for (const [job, gender] of [['builder', '男版'], ['mechanic', '女版'], ['ap
     const s = battleScene; phaserGame.loop.sleep(); let now = s.time.now;
     /* 停格用實際時間計時，逐格推進時直接放掉 */
     const step = () => { now = Math.max(now, s.time.now) + 1000 / 60; phaserGame.step(now, 1000 / 60); s.clearHitstop(); };
-    S.relicOverride = { wolf: true, bat: true, mist: true };
+    for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     const mobs = s.mobs.getChildren(); mobs.forEach(m => m.body.enable = false);
     const m = mobs.find(m => m.getData('pre') === 'sk');
     const cast = act => {

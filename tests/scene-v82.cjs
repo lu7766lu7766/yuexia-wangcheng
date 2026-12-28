@@ -158,6 +158,7 @@ test('點亮一間多一項變化、主線一句只講一次；拿到變身提�
   assert.deepEqual(await state(), { fx: [], story: [], form: [], clues: 0, unsaved: false });
   const keys = ['bells', 'tubes', 'line', 'gears', 'letters'];
   for (let n = 1; n <= 5; n++) {
+    if (n <= 3) await page.evaluate(k => grantAbility(k, 'test'), ['wolf', 'mist', 'bat'][n - 1]); /* v92 變身從石座拿 */
     await corridor(page, ALL.slice(0, n));
     const s = await state();
     assert.deepEqual(s.fx, keys.slice(0, n)); assert.equal(s.story.length, n, '每次回來多一句');

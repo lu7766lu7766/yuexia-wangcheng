@@ -109,7 +109,7 @@ test('v82 抄寫容錯、錯一字、版本、範圍與相依錯誤', { timeout:
       short: fails(flat.slice(1)), junk: fails('U'.repeat(45)), old: fails(tamper(b, 0, 4, 0)), next: fails(tamper(b, 0, 4, 2)),
       job: fails(tamper(b, 4, 2, 3)), stage: fails(tamper(b, 14, 1, 1)), shard: fails(tamper(b, 17, 1, 1)), fixed: fails(tamper(b, 18, 1, 1)),
       xp: fails(tamper(b, 23, 12, 3041)), weapon: fails(tamper(b, 145, 3, 3)), outfit: fails(tamper(b, 154, 4, 1)), outfitOut: fails(tamper(b, 154, 4, 13)),
-      dry: fails(tamper(b, 181, 3, 7)), study: fails(tamper(b, 185, 1, 1)), city: fails(tamper(b, 198, 4, 1)), spare: fails(tamper(b, 203, 6, 1))
+      dry: fails(tamper(b, 181, 3, 7)), study: fails(tamper(b, 185, 1, 1)), city: fails(tamper(tamper(b, 0, 4, 1), 198, 4, 1)), spare: fails(tamper(b, 203, 6, 1))
     };
   });
   assert.deepEqual(r.same, [true, true]); assert.equal(r.missed, 0, '任何一字抄錯都要擋下');

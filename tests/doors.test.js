@@ -75,7 +75,7 @@ test('844×390：從城門一路走過第一間房，練習中仍能觸控進信
   await p.getByRole('button', {name: '回到城堡探索'}).tap();
   assert.match(await p.locator('#tutorialMsg').textContent(), /進度已保留，尚未點亮/);
 
-  await p.evaluate(() => { teacherRelic('bat','grant'); S.transformMode='manual'; transform('蝙蝠'); });
+  await p.evaluate(() => { grantAbility('bat','test'); S.transformMode='manual'; transform('蝙蝠'); });
   await waitMark(p, null);
   await p.evaluate(() => tryEnterDoor());
   assert.equal(await room(p).isVisible(), false);

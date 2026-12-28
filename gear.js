@@ -26,7 +26,7 @@ const GEAR=[
  {id:"o10",slot:"outfit",rare:2,name:"黃小鴨雨衣",dir:"hd78",drop:{imp:1.5},good:"被打時五次有一次「呱！」滑開",dye:[50,1.15,2.5],mod:{dodge:.2}},
  {id:"o11",slot:"outfit",rare:3,name:"白金禮服",dir:"hd78",drop:{"pro-05":20,boss:4},good:"攻擊 +15%、擊倒回 6 生命",dye:[48,.16,1.95],mod:{atk:1.15,killHp:6}},
  {id:"b0",slot:"boots",rare:0,name:"旅靴",icon:"hd78/i-b0",base:true,good:"走慣長路的靴子",mod:{}},
- {id:"b-moon",slot:"boots",rare:2,name:"月影之靴",icon:"hd78/i-b-moon",how:"完成任 4 房",owned:()=>airJumpEarned(),good:"移動 +20%",tone:0xbfd8ff,mod:{speed:1.2}},
+ {id:"b-moon",slot:"boots",rare:2,name:"月影之靴",icon:"hd78/i-b-moon",how:"從城裡的石座",owned:()=>airJumpEarned(),good:"移動 +20%",tone:0xbfd8ff,mod:{speed:1.2}},
  {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",icon:"hd78/i-b-wind",drop:{imp:4},good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
  {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",icon:"hd78/i-b-iron",drop:{gargoyle:4},good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
  {id:"b-gold",slot:"boots",rare:1,name:"尋寶短靴",dir:"hd78",drop:{imp:3},good:"移動 +8%、掉寶機率 ×1.2",tone:0xffcf5a,mod:{speed:1.08,luck:.2}},

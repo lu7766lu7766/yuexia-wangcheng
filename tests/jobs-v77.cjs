@@ -59,7 +59,7 @@ test('v80 Boss 戰打完先演完再出結算，並說明到歇腳間轉職', { 
 
 for (const [width, height] of [[667, 375], [844, 390], [1024, 768]]) test(`v77 ${width}×${height} 換職業面板不溢出、不切字，按鈕夠大`, { timeout: 90000 }, async t => {
   const page = await open(t, { width, height }); await play(page);
-  await page.evaluate(() => { S.jobPass = true; S.loot.own = GEAR.map(g => g.id); Object.assign(S.loot.wear, { outfit: 'o5', boots: 'b-moon', charm: 'c-lens', aura: 'a-frost' }); openJobPanel(); pickSwap('appraiser'); });
+  await page.evaluate(() => { S.jobPass = true; grantAbility('airJump', 'test'); S.loot.own = GEAR.map(g => g.id); Object.assign(S.loot.wear, { outfit: 'o5', boots: 'b-moon', charm: 'c-lens', aura: 'a-frost' }); openJobPanel(); pickSwap('appraiser'); });
   await page.waitForFunction(() => [...document.querySelectorAll('#jobPanel img')].every(i => i.complete));
   const r = await page.evaluate(() => { const c = document.querySelector('.job-swap'), b = c.getBoundingClientRect();
     return { over: c.scrollHeight - c.clientHeight, box: [b.left >= 0, b.right <= innerWidth, b.bottom <= innerHeight], cut: [...c.querySelectorAll('b,small,button,p,.job-best')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.textContent),

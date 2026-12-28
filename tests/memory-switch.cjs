@@ -36,7 +36,9 @@ async function switchTo(page, job, gender) {
   await page.evaluate(async ([job, gender]) => {
     if (battleScene) backToTitle();
     window.lastHero = battleScene?.hero;
-    await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender(gender); startGame();
+    await showSelect();
+    for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
+    S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender(gender); startGame();
   }, [job, gender]);
   await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero &&
     battleScene.sys.isActive() && battleScene.hero.body.blocked.down && battleScene.kbReady);
@@ -93,7 +95,6 @@ const exercise = page => page.evaluate(() => {
     BattleInput.dash = true; BattleInput.dashTap = 1; step(40);
     BattleInput.dash = false; step(20);
   }
-  S.relicOverride = { wolf: true, bat: true, mist: true };
   for (const form of ['狼', '蝙蝠', '霧']) {
     reset(); s.transformCdUntilByForm = {}; s.lastTransformAt = 0;
     s.transform(form); step(30);

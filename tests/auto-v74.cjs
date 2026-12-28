@@ -113,7 +113,7 @@ test('v74 兩個分頁：自動存檔被另一局換掉時，這邊讀取前先�
   /* a 存進紀錄格、重新整理，都不可以蓋掉 b 唯一的那一份 */
   await a.evaluate(() => { saveToSlot(3); closeSlots(); flushAuto(); }); assert.equal(await leave(), false); await a.waitForTimeout(1700);
   assert.deepEqual((await auto(a)).slice(0, 2), ['appraiser', '301'], '手動存檔不蓋另一局的自動存檔');
-  await a.evaluate(() => { S.hero.xp += 3; }); a.answer = true; await a.evaluate(() => { leaveQuietly = true; Storage.prototype.setItem.call(sessionStorage, LIVE_STORE, JSON.stringify(S)); autoMark = autoMarkNow(); });
+  await a.evaluate(() => { S.hero.xp += 3; }); a.answer = true; await a.evaluate(() => { leaveQuietly = true; const legacy = JSON.parse(JSON.stringify(S)); delete legacy.classes[legacy.cls].abilityVersion; Storage.prototype.setItem.call(sessionStorage, LIVE_STORE, JSON.stringify(legacy)); autoMark = autoMarkNow(); });
   await a.reload(); await a.waitForFunction(() => preloadState.done);
   /* 重新整理後會自動回到房間：等進房的存檔都跑完再看（進房時補算狼、霧，曾經被當成新進度把另一局蓋掉） */
   await ready(a); await a.waitForTimeout(1700);
