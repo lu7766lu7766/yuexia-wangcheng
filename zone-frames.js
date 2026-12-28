@@ -730,7 +730,7 @@
       intro:"路到這裡就斷了。只有一座掛著缺角牌的門，樓梯被一道牆隔開。",foes:["skeleton","grimoire"],
       ambush:{flag:AMBUSH,manual:true,mobs:[[760,"skeleton"],[300,"grimoire"]],say:"門裡的怪物被驚動了！打退牠們，樓梯才走得上去。"},
       /* v92 打退怪物：牆上露出偏高的缺口、霧石座升起；化霧稍微升起飄過去，再走樓梯 */
-      abilityPickup:{key:"mist",x:660,ready:()=>zoneWorld(ZID).solved.includes(AMBUSH),riseText:"牆上的石板碎了，露出一個缺口！石座也升起來了。",hint:"缺口的邊緣沾著一層白霧。"},
+      abilityPickup:{key:"mist",x:690,ready:()=>zoneWorld(ZID).solved.includes(AMBUSH),riseText:"牆上的石板碎了，露出一個缺口！石座也升起來了。",hint:"缺口的邊緣沾著一層白霧。"},
       abilityRoute:{id:"frames-gap",key:"mist",kind:"mist",fromX:780,toX:860,top:420,art:"frame-crack",safeBefore:690,safeAfter:930,
         reason:"缺口開得偏高，人跨不過去。",where:"打退怪物，缺口和石座就會出現。",doneText:"飄過缺口了！變回人形，走樓梯上去。"},
       things:[{type:"fr-chip",id:"chip",x:560,trigger:680},{type:"c1-barrier",id:"gapwall",style:"frame",x:820,flag:AMBUSH},{type:"fr-stair",id:"stair",x:940},{type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1070}]}),

@@ -1055,11 +1055,12 @@ class ZoneRoom{
     this.lift=Math.abs(want-now)<.5?want:now+(want-now)*Math.min(1,dt/160);
     s.cameras.main.setBounds(-s.padL,this.lift,s.worldW+s.padL+s.padR,540); /* 邊界高度剛好一個畫面，鏡頭就停在 lift */
   }
-  /* 盤面房右上高台：人走到縮小的小地圖底下時，小地圖淡到看得見人 */
-  fadeMap(){
-    if(!this.data.smallMap||!this.mapG)return;
-    const s=this.s,cam=s.cameras.main,a=this.mapArea||ZONE_MAP,x=s.hero.x-cam.scrollX,top=s.hero.body.bottom-cam.scrollY-170;
-    this.mapG.setAlpha(x+50>a.x&&top<a.bottom?.2:.8);
+  /* 人站上右上高台、飛到小地圖底下時，小地圖慢慢淡掉，看得見人 */
+  fadeMap(dt=16){
+    if(!this.mapG)return;
+    const small=!!this.data.smallMap,s=this.s,cam=s.cameras.main,a=this.mapArea||ZONE_MAP,x=s.hero.x-cam.scrollX,top=s.hero.body.bottom-cam.scrollY-(small?170:140);
+    const want=x+50>a.x&&top<a.bottom?.2:small?.8:1,now=this.mapG.alpha,k=Math.abs(want-now)<.02?want:now+(want-now)*Math.min(1,dt/90);
+    if(k!==now){this.mapG.setAlpha(k);this.mapT.setAlpha(k)}
   }
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
     /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
@@ -1707,7 +1708,7 @@ class ZoneRoom{
     this.updateEntryMobs();
     this.updateAfterMobs(time);
     for(const w of this.walls)w.sprite?.setVisible(w.show());
-    this.liftView(dt);this.fadeMap();this.drawGoal();this.makeRoom(b);this.yieldStick(time);
+    this.liftView(dt);this.fadeMap(dt);this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */
     const at=s.heroMark?.kind?s.nearDoor:null;

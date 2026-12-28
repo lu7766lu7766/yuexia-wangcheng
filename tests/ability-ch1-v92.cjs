@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS;
 
 const ZONE = {
   stack: { zone: 'ch1-stack', room: 'stack-6', from: 'from-5', next: 'stack-7', back: ['stack-7', 'from-6'], key: 'bat', flag: 'stack-6', form: '蝙蝠', digit: 'Digit2', button: '.t-bat', wall: 1044, spot: 860, name: '天空羽翼' },
-  frames: { zone: 'ch1-frames', room: 'frames-6', from: 'to-f5', next: 'frames-7', back: ['frames-7', 'to-f6'], key: 'mist', flag: 'frames-ambush', form: '霧', digit: 'Digit3', button: '.t-mist', wall: 780, spot: 660, name: '透明薄紗' },
+  frames: { zone: 'ch1-frames', room: 'frames-6', from: 'to-f5', next: 'frames-7', back: ['frames-7', 'to-f6'], key: 'mist', flag: 'frames-ambush', form: '霧', digit: 'Digit3', button: '.t-mist', wall: 780, spot: 690, name: '透明薄紗' },
   giant: { zone: 'ch1-giant', room: 'giant-6', from: 'to-5', next: 'giant-7', back: ['giant-7', 'to-6'], key: 'wolf', flag: 'giant-ambush', form: '狼', digit: 'Digit1', button: '.t-wolf', wall: 840, spot: 720, name: '疾行獸印' },
 };
 const OTHERS = key => ['wolf', 'mist', 'bat', 'airJump'].filter(k => k !== key);
@@ -201,6 +201,19 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const id of ['stack
     if (job === 'builder') { await go(page, Z.room, Z.from); await give(page, Z.key); await put(page, Z.spot - 200); await page.waitForTimeout(300); }
   });
 }
+
+test('採石坑崖頂：人站在小地圖後面時小地圖淡掉，下崖就恢復', { timeout: 120000 }, async t => {
+  const Z = ZONE.stack, page = await open(t);
+  await run(page, ([z, f]) => { zoneWorld(z).solved.push(f); }, [Z.zone, Z.flag]);
+  await go(page, 'stack-7');
+  assert.equal(await run(page, () => battleScene.quest.go('stack-6', 'to-7')), true);
+  await inRoom(page, 'stack-6'); await page.waitForTimeout(900);
+  const now = await at(page); assert.ok(now.y < 260, '站在崖頂：' + JSON.stringify(now));
+  await page.waitForFunction(() => battleScene.quest.mapG.alpha < .3 && battleScene.quest.mapT.alpha < .3, null, { timeout: 5000 });
+  await shot(page, 'stack-6-desktop-4-back');
+  await page.keyboard.down('ArrowLeft'); await page.waitForFunction(() => battleScene.hero.x < 900 && battleScene.hero.body.bottom > 440, null, { timeout: 8000 }); await page.keyboard.up('ArrowLeft');
+  await page.waitForFunction(() => battleScene.quest.mapG.alpha === 1 && battleScene.quest.mapT.alpha === 1, null, { timeout: 5000 });
+});
 
 for (const id of ['stack', 'frames', 'giant']) {
   const Z = ZONE[id];
