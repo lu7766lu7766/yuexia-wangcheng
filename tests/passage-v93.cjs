@@ -34,6 +34,8 @@ async function open(t, { job = 'builder', mobile = false, calm = false } = {}) {
 const run = (page, fn, arg) => page.evaluate(fn, arg);
 const where = page => run(page, () => { const s = battleScene, h = s.hero, q = s.quest; return { room: q.key, x: Math.round(h.x), y: Math.round(h.body.bottom), phase: q.phase, safe: q.safe.map(Math.round), entry: q.entry.map(Math.round) }; });
 const settled = (page, room) => page.waitForFunction(k => { const s = battleScene, q = s?.quest; return q?.key === k && s.hero.body.blocked.down && !q.busy && !s.passageSlide && !q.passage?.riding && !q.passage?.drift && q.phase !== 'scene'; }, room, { timeout: 30000 });
+/* 籠子到站的那一格還在收尾：半秒內要穩穩踩在地面，浮著就算沒過 */
+const onFloor = page => page.waitForFunction(() => Math.abs(battleScene.hero.body.bottom - 470) < .5, null, { polling: 'raf', timeout: 500 });
 const quiet = page => run(page, () => { const s = battleScene; s.invulnUntil = 1e12; for (const m of s.mobs.getChildren().slice()) { for (const k of ['shadow', 'hpBg', 'hpFill', 'warnTxt']) m.getData(k)?.destroy(); if (m.elite) s.dropEliteLook?.(m); m.destroy(); } s.mobs.clear(false, false); });
 /* 從房間的正式入口開始（讀檔、傳送走的同一條路） */
 async function enter(page, room, at) {
@@ -146,11 +148,11 @@ test('E 底層大廳 ↔ 裂口升降籠：踩上去就走、到了要下籠再�
   await page.waitForFunction(() => battleScene.quest.key === 'ch1-lift', null, { polling: 'raf', timeout: 10000 });
   await shot(page, 'e-desktop-2-scroll');
   await settled(page, 'ch1-lift'); await quiet(page); await shot(page, 'e-desktop-3-landed');
-  let at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 390) < 40, `人在籠上 ${at.x}`);
+  await onFloor(page); let at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 390) < 40, `人在籠上 ${at.x}`);
   await page.waitForTimeout(900); assert.equal((await where(page)).room, 'ch1-lift', '沒離開籠子就又開走了');
   await walk(page, 540); await walk(page, 390);
   await settled(page, 'trunk-hall');
-  at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 700) < 40);
+  await onFloor(page); at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 700) < 40);
   /* 關掉第 1 章 */
   await enter(page, 'trunk-hall', 'from-east');
   await run(page, () => { Gates.data = { at: Date.now(), classes: { 112: ['城門'] }, columns: ['城門', '信使大廳', '地圖室', '分揀室', '回信室', '疊石庭', '懸門畫廊', '石巨人之廳', '無名骸骨'] }; Gates.entered?.clear(); Gates.partial = null; });
