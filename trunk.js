@@ -206,6 +206,8 @@
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
       platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
+      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256}], /* v93 左上兩階通往分揀前廳（避開地面 x200～350 捷徑位） */
+      alias:{"door-pro-04":"to-sort1"},
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
       /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
       abilityRoute:{id:"niche-wolf",key:"wolf",kind:"crawl",fromX:830,toX:950,block:false,refill:false,safeBefore:795,safeAfter:990, /* 離右邊緣遠一點：狼點一下衝完不會直接衝出房間 */
@@ -214,7 +216,6 @@
       things:[
         {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
           label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。",to:"sort-8",toAt:"pile"},
-        {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},
         {type:"niche",id:"niche-wolf",x:890,label:"矮牆壁龕",route:"niche-wolf",chest:"trunk-wolf"},
         {type:"chest",id:"trunk-wolf",x:890,tex:"t-",needRoute:"niche-wolf"},
@@ -254,7 +255,7 @@
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
-        {id:"to-sort1",dir:"down",to:"sort-1",at:"to-trunk",kind:"door"} /* v87 分揀室（按大門走進去） */
+        {id:"to-sort1",dir:"left",to:"sort-1",at:"to-trunk",y:256,grate:true,band:[0,285],needMsg:"分揀室還沒開放。"} /* v93 分揀室：西翼高台左緣 */
       ],
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
