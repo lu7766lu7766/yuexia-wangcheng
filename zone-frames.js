@@ -400,7 +400,7 @@
       }
       for(const o of Object.values(portals))target("portal-"+o.p.id,{kind:"portal",key:o.p.id,r:44,x:o.x,base:o.p.y,use:()=>usePortal(o),
         mark:()=>!o.p.when||o.p.when(state)||done()?"seen":"shut"});
-      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),upOnly:true,
+      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),upOnly:b.b.kind==="reset",
         mark:()=>b.b.kind!=="reset"&&legal("use",b.b.id)?"new":"seen"}); /* 歸位鈴一律暗色 */
     }
 
