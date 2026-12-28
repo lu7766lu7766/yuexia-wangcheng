@@ -1254,7 +1254,7 @@ class ZoneRoom{
       if(t.fallback){Zones.enter(t.room,t.entry,{hp:halfHp,mana:s.mana});return} /* 歇腳點那一區被老師關了：退回主幹 */
       enterRest(undefined,rest.zone===CASTLE.trunkZone?{zone:CASTLE.trunkStart,at:"restDoor"}:ZONES.rooms[rest.room]?.restBack||{zone:rest.room,at:"rest"});return;
     }
-    const [x,y]=this.entry;this.place(x,y);s.hp=halfHp;s.invulnUntil=s.time.now+2000;s.drawHud();
+    const [x,y]=this.entry;this.place(x,y);s.arrivalRoom=null;s.hp=halfHp;s.invulnUntil=s.time.now+2000;s.drawHud();
     for(const m of s.mobs.getChildren()){
       m.setData("telegraphUntil",0);m.clearTint(); /* 出手預告和紅光一起清掉 */
       if(m.body?.enable){m.body.reset(m.getData("home"),m.getData("baseY"));m.setData("lockUntil",s.time.now+1200)}

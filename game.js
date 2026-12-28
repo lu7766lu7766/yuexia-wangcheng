@@ -1220,7 +1220,7 @@ function teleportHero(x,msg){
  if(battleScene&&battleScene.hero&&battleActive){
   if(battleScene.autoForm||battleScene.flying)battleScene.revertForm("teacher");
   battleScene.clearClassActions();
-  battleScene.face=1;
+  battleScene.face=1;battleScene.arrivalRoom=null;
   battleScene.fallPeakY=GROUND_Y;battleScene.wolfRun=null; /* 殘影不從舊位置拉過來 */
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
@@ -3655,7 +3655,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const arena=this.mode==="boss",field=this.openField,qroom=this.mode==="quest"?questRoomData(this.cfg.questId):null;
     const zroom=this.mode==="quest"&&this.cfg.zone?ZONES.rooms[this.cfg.zone]:null;
     this.worldL=0;this.worldW=arena?BOSS_ARENA.width:zroom?zroom.width:qroom?qroom.width:WORLD_W;
-    this.bossFight=null;this.quest=null;this.stale=false;this._bannerName="";
+    this.bossFight=null;this.quest=null;this.stale=false;this._bannerName="";this.arrivalRoom=this.arrivalDoor=null;
     this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     this.setArm();
@@ -4321,10 +4321,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 舊守衛房與長廊的寶箱每次查詢會建立新物件，座標和編號仍固定。 */
     return a===b||!!a&&!!b&&!this.quest?.things&&a.id===b.id&&a.x===b.x&&a.base===b.base;
   }
-  /* 面前搆得到要用武器敲的東西（閥門、木箱、鐘…）：旁邊就算有門，攻擊還是敲它 */
-  facingStrikeable(){
-    const q=this.quest,h=this.hero;
-    return !!q?.things?.some(t=>t.box&&(t.x-h.x)*this.face>-20&&Math.abs(t.x-h.x)<=ZONE_REACH&&q.onLevel(t)&&!q.blocked(h.x,t.x));
+  /* 面前有要用武器敲的東西（閥門、木箱、鐘…）：它比頭上符號指的那樣更近、或那樣東西在背後，攻擊就去敲它。這間解完就不再讓 */
+  facingStrikeable(target){
+    const q=this.quest,h=this.hero,dx=target.x-h.x,reach=dx*this.face<-20?ZONE_REACH:Math.abs(dx);
+    return !!q?.puzzleOpen&&!!q.things?.some(t=>t.box&&(t.x-h.x)*this.face>-20&&Math.abs(t.x-h.x)<=reach&&q.onLevel(t)&&!q.blocked(h.x,t.x));
   }
   attackUseTarget(){
     const mark=this.heroMark,b=this.hero.body;
@@ -4332,7 +4332,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       !(b.blocked.down||b.touching.down)||!this.attackUseReady(this.time.now))return null;
     const target=this.doorInRange();
     if(!target||!this.sameUseTarget(target,this.nearDoor)||target.box||target.upOnly||target.def?.upOnly||
-      target===this.arrivalDoor||this.arrivalDoor&&this.sameUseTarget(target,this.arrivalDoor)||this.facingStrikeable()||
+      target===this.arrivalDoor||this.arrivalDoor&&this.sameUseTarget(target,this.arrivalDoor)||this.facingStrikeable(target)||
       !["new","seen"].includes(this.markKind()))return null;
     const view=this.cameras.main.worldView;
     const visible=o=>o.active&&o.visible&&o.body?.enable&&!o.getData("dead")&&

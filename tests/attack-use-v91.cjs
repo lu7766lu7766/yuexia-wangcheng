@@ -162,3 +162,30 @@ test('回信室追逐中：攻擊鍵照常揮武器，不會拉到機關；關�
   await page.evaluate(() => { battleScene.quest.replyState.toggleChase(false); v91.step(90); });
   await stand(); assert.equal((await press()).uses, 1, '關掉追逐就能用');
 });
+
+test('互動點與可敲的機關相鄰：站在誰旁邊就動誰，背對互動點時敲面前的機關；倒下送回門口也重新保護', { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder');
+  const aim = (x, face, base) => page.evaluate(([x, face, base]) => {
+    const s = battleScene; v91.put(x, base ?? GROUND_Y); s.face = face; v91.step(3); s.face = face;
+    return s.attackUseTarget()?.id ?? null;
+  }, [x, face, base]);
+  const enter = async key => {
+    await go(page, key);
+    await page.evaluate(() => { v91.freeze(); battleScene.mobs.clear(true, true); battleScene.invulnUntil = Infinity; v91.put(600); v91.step(60); });
+  };
+  await enter('water3');
+  assert.deepEqual([await aim(320, 1), await aim(320, -1)], ['lamp', 'lamp'], '提燈左右都點得到');
+  assert.equal(await aim(290, -1), null, '面向閥門、提燈在背後：敲閥門');
+  await page.evaluate(() => v91.wake());
+  await enter('engine2');
+  assert.equal(await aim(457, -1, 285), 'engine-chest', '寶箱開得到');
+  await page.evaluate(() => v91.wake());
+  await enter('engine1');
+  assert.equal(await aim(172, 1), 'lamp', '提燈點得到');
+  await page.evaluate(() => v91.wake());
+  await enter('tower2');
+  assert.equal(await aim(755, -1, 345), 'tower-chest', '寶箱開得到');
+  await page.evaluate(() => { const s = battleScene, d = s.quest.things.find(t => t.id === 'lamp') || s.quest.things.find(t => t.use); s.arrivalDoor = null; s.quest.entry = [d.x, d.base]; Castle.world().rest = null; s.quest.lost(); v91.step(4); });
+  assert.deepEqual(await page.evaluate(() => [!!battleScene.nearDoor, battleScene.arrivalDoor === battleScene.nearDoor, battleScene.attackUseTarget()]), [true, true, null], '送回門口後重新保護');
+  await page.evaluate(() => v91.wake());
+});
