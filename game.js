@@ -4240,6 +4240,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   updateDoorPrompt(){
     if(!this.heroMark)return;
     this.nearDoor=this.doorInRange();
+    /* 剛進房時站在身邊的那扇門：離開過它以前，攻擊鍵不觸發，免得一進來揮武器就被送回去（按上照常） */
+    if(this.arrivalRoom!==(this.quest||this)){this.arrivalRoom=this.quest||this;this.arrivalDoor=this.nearDoor}
+    else if(this.arrivalDoor&&!this.sameUseTarget(this.arrivalDoor,this.nearDoor))this.arrivalDoor=null;
     const kind=this.markKind();
     if(kind===this.heroMark.kind)return;
     if(kind&&!this.heroMark.kind)this.heroMark.since=this.time.now; /* 剛出現時彈一下 */
@@ -4318,12 +4321,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 舊守衛房與長廊的寶箱每次查詢會建立新物件，座標和編號仍固定。 */
     return a===b||!!a&&!!b&&!this.quest?.things&&a.id===b.id&&a.x===b.x&&a.base===b.base;
   }
+  /* 面前搆得到要用武器敲的東西（閥門、木箱、鐘…）：旁邊就算有門，攻擊還是敲它 */
+  facingStrikeable(){
+    const q=this.quest,h=this.hero;
+    return !!q?.things?.some(t=>t.box&&(t.x-h.x)*this.face>-20&&Math.abs(t.x-h.x)<=ZONE_REACH&&q.onLevel(t)&&!q.blocked(h.x,t.x));
+  }
   attackUseTarget(){
     const mark=this.heroMark,b=this.hero.body;
     if(!mark?.im.visible||!["new","seen"].includes(mark.kind)||
       !(b.blocked.down||b.touching.down)||!this.attackUseReady(this.time.now))return null;
     const target=this.doorInRange();
     if(!target||!this.sameUseTarget(target,this.nearDoor)||target.box||target.upOnly||target.def?.upOnly||
+      target===this.arrivalDoor||this.arrivalDoor&&this.sameUseTarget(target,this.arrivalDoor)||this.facingStrikeable()||
       !["new","seen"].includes(this.markKind()))return null;
     const view=this.cameras.main.worldView;
     const visible=o=>o.active&&o.visible&&o.body?.enable&&!o.getData("dead")&&

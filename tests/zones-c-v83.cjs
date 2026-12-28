@@ -103,7 +103,7 @@ async function puzzles(page, ops) {
 }
 const solved = k => `zoneWorld('pro-01').solved.includes('${k}')`;
 const ROUTES = {
-  吊橋: [['walk', 392], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1076], ['through', ['toCourt', 'court']]],
+  吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'court']]],
   地下水道: [['walk', 545], ['through', ['water', 'water1']],
     ['walk', 300], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'water2']],
     ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['walk', 880], ['through', ['next', 'water3']],

@@ -125,6 +125,13 @@ for (const mobile of [false, true]) test(`按攻擊或按上走進門：換到�
   const pointer = mobile ? await touch(page, '#tAtk') : null;
   for (const use of ['attack', 'up']) {
     await go(page, 'hall-9', 'back');
+    /* 剛進房站在門邊：攻擊不會馬上被送回去；走開再回來就可以 */
+    if (use === 'attack' && !mobile) {
+      await page.evaluate(() => v91.put(battleScene.quest.data.exit)); await page.waitForTimeout(200);
+      await page.keyboard.press('z', { delay: 60 }); await page.waitForTimeout(900);
+      assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-9', '剛進門按攻擊不會被送回去');
+    }
+    await page.evaluate(() => v91.put(450)); await page.waitForFunction(() => battleScene.nearDoor?.id !== 'exit'); await page.waitForTimeout(900);
     await page.evaluate(() => v91.put(battleScene.quest.data.exit));
     await page.waitForFunction(() => battleScene.heroMark?.kind === 'seen' && battleScene.nearDoor?.id === 'exit');
     if (use === 'up') await page.keyboard.press('ArrowUp', { delay: 60 });
