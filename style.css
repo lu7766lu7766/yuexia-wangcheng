@@ -2164,7 +2164,8 @@ body.stick-yield #joyBase:not(.active){opacity:calc(.12*var(--ctl-o,1)*var(--all
 @media(min-width:900px) and (min-height:600px){#scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(292px + env(safe-area-inset-right))}}
 @media(max-height:520px){
  #scr-game:has(#btnReset:not([hidden])) .game-top>span:last-child{gap:3px!important}
- #scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(216px + env(safe-area-inset-right))}
+ #scr-game:has(#btnReset:not([hidden])) .game-top>span:last-child>.hud-ico{width:44px!important}
+ #scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(210px + env(safe-area-inset-right))}
 }
 
 #pausePanel{background:rgba(3,4,14,.66)}
