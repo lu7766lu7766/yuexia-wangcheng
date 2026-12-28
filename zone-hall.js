@@ -134,14 +134,53 @@ function hallNestPart(room,d){
     }};
 }
 
+/* v92 破管：從天花板接到地面，人身高那一段裂開一個口（圖 assets/hd92/ability/pipe-slit）。
+   左邊的主線破管與右邊通往密室的空管用同一張畫布，兩處長得一樣；畫布先用程式畫，裂口圖抓到了才蓋上去 */
+const HALL_PIPE={key:"ab92-hall-pipe",w:100,h:480,cut:188};
+function hallPipeTexture(s){
+  const {key,w,h,cut}=HALL_PIPE;
+  if(s.textures.exists(key))return key;
+  const tex=s.textures.createCanvas(key,w,h),c=tex.getContext(),top=h-cut;
+  const tube=(y0,y1)=>{
+    const g=c.createLinearGradient(14,0,86,0);
+    [[0,"#0d211f"],[.3,"#2f5a53"],[.5,"#5d8f83"],[.72,"#2c524b"],[1,"#0a1a19"]].forEach(([k,color])=>g.addColorStop(k,color));
+    c.fillStyle=g;c.fillRect(14,y0,72,y1-y0);
+  };
+  const flange=y=>{c.fillStyle="#1b3431";c.fillRect(6,y,88,14);c.fillStyle="#b08d4a";c.fillRect(6,y+2,88,3);c.fillRect(6,y+10,88,2)};
+  const paint=img=>{
+    c.clearRect(0,0,w,h);
+    tube(0,top+4);for(let y=24;y<top-30;y+=92)flange(y);flange(top-10);
+    if(img){ /* 往上接的管身也用圖裡上端那一節直管，上下同一根 */
+      const seg=56,dh=seg*w/img.width; /* 圖的前 56 列是完整的直管節 */
+      for(let y=top-dh;y>-dh;y-=dh-1)c.drawImage(img,0,0,img.width,seg,0,y,w,dh);
+      c.drawImage(img,0,top,w,cut);
+    }else{ /* 裂口圖還沒到：畫上下兩截管子與鋸齒裂邊 */
+      tube(top,top+44);tube(h-42,h);flange(top+32);flange(h-48);flange(h-14);
+      c.strokeStyle="#5d8f83";c.lineWidth=6;
+      for(const [x0,y0,y1] of [[20,top+44,h-48],[80,h-48,top+44]]){c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+9,(y0*2+y1)/3);c.lineTo(x0-5,(y0+y1*2)/3);c.lineTo(x0,y1);c.stroke()}
+    }
+    tex.refresh();
+  };
+  paint(null);
+  s.loadSceneImage?.("ab92-pipe-slit","assets/hd92/ability/pipe-slit.webp").then(ok=>{
+    if(ok&&s.textures.exists("ab92-pipe-slit"))paint(s.textures.get("ab92-pipe-slit").getSourceImage());
+  });
+  return key;
+}
+/* 左邊主線破管：圖和通行判定由房間的 abilityRoute 管，這裡只先把畫布備好、掛名牌 */
+function hallCrackPart(room,d){
+  hallPipeTexture(room.s);
+  room.plate(d.x,GROUND_Y-216,"破管");
+  return {};
+}
+
 /* 通往密室的空管：人鑽不進去，變成霧才穿得過（只擋從左邊來的） */
 function hallMistPart(room,d){
-  const s=room.s,x=d.x,y=GROUND_Y-48;
-  s.add.image(x+44,y,"h-pipe-straight").setDisplaySize(112,44).setDepth(3.4).setTint(0x8e9ab8);
-  s.add.image(x-14,y,"h-pipe-end").setDisplaySize(96,96).setDepth(6.2);
-  room.plate(x-22,GROUND_Y-112,"空管");
+  const s=room.s,x=d.x,y=GROUND_Y-90;
+  s.add.image(x,GROUND_Y+6,hallPipeTexture(s)).setOrigin(.5,1).setDepth(6.6);
+  room.plate(x-22,GROUND_Y-216,"空管");
   room.walls.push({x,half:10,solid:true,on:()=>s.form!=="霧"&&s.hero.x<x});
-  return {r:70,glowAt:[x-14,y],mark:()=>"seen",use:()=>room.say0("一根通往牆後的空管。人鑽不進去，變成霧也許可以。")};
+  return {r:70,glowAt:[x-14,y],mark:()=>"seen",use:()=>room.say0("一根通往牆後的空管，只剩一道裂口。人鑽不進去，變成霧也許可以。")};
 }
 
 /* 密室：偷信鬼的藏信處 */
@@ -251,14 +290,21 @@ function hallRooms(){
       doneGoal:"目標：走進往夾層郵道的門",
       hints:hallHints("球經過的窗會亮。最後亮的那扇窗，後面那一節沒接好。","窗框刻什麼，就找刻著同一個記號的把手。",45)}),
     "hall-6":hallPlainRoom("夾層郵道","h-bg-pipe",[
+      {type:"hall-crack",id:"crack",x:170},
       {type:"door",id:"to-hall5",x:300,to:"hall-5",at:"to-hall6",label:"回暗管"},
       {type:"hall-theft",id:"theft",x:560,nest:860},
       {type:"hall-nest",id:"nest",x:860},
       {type:"hall-mist",id:"mist",x:1090},
       {type:"hall-door",id:"exit",x:34,flag:"hall-ambush"}
     ],{ambush:{flag:"hall-ambush",manual:true,say:"偷信鬼叫來同伴！打退牠們，左邊的門才會開。",mobs:[[520,"imp"],[700,"gargoyle"],[880,"imp"]]},
-      goal:(w,room)=>!w.solved.includes("hall-ambush")?room.ambushOn?"目標：打退怪物":"目標：看住牆上那節管子":!w.solved.includes("hall-pipe")?"目標：把被偷走的管節拿回來":"目標：往左走，去水車升降台",
-      intro:w=>w.solved.includes("hall-pipe")?"偷信鬼的窩裡只剩拆開的信。":w.solved.includes("hall-ambush")?"牆上那節管子不見了。":"牆上那節刻羽紋的管子，好像有誰在盯著它。"}),
+      /* v92 打退伏擊、拿回管節後石座升起；左邊的破管要化霧飄過去才到第 7 房 */
+      abilityPickup:{key:"mist",x:440,ready:room=>room.opened("hall-ambush")&&room.opened("hall-pipe"),
+        riseText:"拿回羽紋管節了！破管旁的石座升起來了。",hint:"石座的紋樣暗著。化成霧，從左邊破管的裂口飄過去。"},
+      abilityRoute:{id:"hall-crack",key:"mist",kind:"mist",fromX:220,toX:120,art:"hall-pipe",safeBefore:290,safeAfter:80,
+        reason:"左邊的破管只剩一道裂口，人過不去。",where:"石座在房間中間，拿回管節就升起來。",doneText:"飄過破管了！往左走。"},
+      goal:(w,room)=>!w.solved.includes("hall-ambush")?room.ambushOn?"目標：打退怪物":"目標：看住牆上那節管子":!w.solved.includes("hall-pipe")?"目標：把被偷走的管節拿回來"
+        :room.routeDone("hall-crack")?"目標：往左走，去水車升降台":abilityUsable("mist")?"目標：化霧飄過左邊的破管":"目標：到石座拿薄紗",
+      intro:w=>w.solved.includes("hall-pipe")?"偷信鬼的窩裡只剩拆開的信。左邊那根破管，縫裡透著風。":w.solved.includes("hall-ambush")?"牆上那節管子不見了。":"牆上那節刻羽紋的管子，好像有誰在盯著它。"}),
     "hall-7":hallPipeRoom(7,{counters:[{sink:"C",x:1146,bell:1100,base:349,label:"櫃台・鈴"}],lift:{x1:915,x2:1035,top:345}},
       [{type:"hall-lift",id:"lift",x:975,x1:915,x2:1035,top:345,end:1645},{type:"chest",id:"hall-lift-chest",x:1320,base:345},{type:"hall-door",id:"exit",x:34,flag:"hall-7"}],{
       goal:()=>hallStep("hall-7")?"目標：讓回信回到回信匣":"目標：把信送到樓上的櫃台",
@@ -295,7 +341,7 @@ function hallRooms(){
 if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=="undefined"&&typeof hallPipeView==="function"
    &&typeof zoneControlPart==="function"&&typeof guardData==="function"&&typeof GuardRoom==="function"){
   for(const [type,part] of [["hall-door",hallDoorPart],["hall-lift",hallLiftPart],["hall-npc",hallNpcPart],["hall-box",hallBoxPart],
-    ["hall-theft",hallTheftPart],["hall-nest",hallNestPart],["hall-mist",hallMistPart],["hall-pile",hallPilePart],["hall-shelf",hallShelfPart]])Castle.registerPart(type,part);
+    ["hall-theft",hallTheftPart],["hall-nest",hallNestPart],["hall-crack",hallCrackPart],["hall-mist",hallMistPart],["hall-pile",hallPilePart],["hall-shelf",hallShelfPart]])Castle.registerPart(type,part);
   Object.assign(ZONES.rooms,hallRooms());
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});

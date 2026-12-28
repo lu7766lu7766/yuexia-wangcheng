@@ -566,6 +566,48 @@ function replyGateView(room,initState,cfg){
     return pts[pts.length-1]||def.chase.safePoints[0];
   }
 
+  /* ---- v92 上層封印（第 7 房）：看得見的光柵；開不開跟把手能不能按是同一份判斷（PuzzleGates.sealedAreas） ---- */
+  const SEAL_LIP=14; /* 連台面厚度一起擋：從下面跳不穿 */
+  const seals=(def.seals||[]).map(q=>{
+    const w=q.x2-q.x1,top=132,g=s.add.graphics().setDepth(6.0).setVisible(false);
+    g.fillStyle(0x6d4fc4,.07).fillRect(q.x1,top,w,46);
+    g.fillStyle(0x6d4fc4,.18).fillRect(q.x1,top+46,w,q.y-top-46);
+    for(let x=q.x1+10;x<q.x2-4;x+=20){
+      g.lineStyle(3,0xb9a2ff,.6).lineBetween(x,top+40,x,q.y);
+      g.fillStyle(0xe9deff,.9).fillTriangle(x-4,top+40,x+4,top+40,x,top+28);
+    }
+    for(const y of [top+64,q.y-3])g.lineStyle(4,0xc9b8ff,.9).lineBetween(q.x1,y,q.x2,y);
+    g.lineStyle(2,0xc9a227,.9).strokeRect(q.x1+1,q.y-8,w-2,SEAL_LIP+6);
+    const tag=q.id==="pad"?null:s.add.text((q.x1+q.x2)/2,q.y-42,"封住了",{fontFamily:FLOAT_FONT,fontSize:"15px",fontStyle:"bold",
+      color:"#efe3ff",stroke:"#140c2a",strokeThickness:5}).setOrigin(.5).setDepth(6.05).setVisible(false);
+    return {...q,g,tag};
+  });
+  let sealFor=null,shut=[],sealTold=-1e9;
+  function syncSeals(st){
+    const free=room.opened("reply-"+board);
+    if(sealFor!==st||free){sealFor=st;shut=free?[]:PuzzleGates.sealedAreas(st).map(q=>q.id)}
+    for(const o of seals){const on=shut.includes(o.id);o.g.setVisible(on);o.tag?.setVisible(on)}
+  }
+  /* 物理步裡擋：從左右來的退回那一側；從下面跳上來、或人本來就在裡面的壓回台面下 */
+  function holdSeals(){
+    const b=s.hero?.body;if(!b||room._disposed||s.dead)return;
+    let hit=false;
+    for(const o of seals){
+      if(!shut.includes(o.id))continue;
+      const low=o.y+SEAL_LIP,w=b.width,x=b.position.x,y=b.position.y,px=b.prev.x,py=b.prev.y;
+      if(y>=low-.5)continue;
+      const crossed=px+w<=o.x1&&x>=o.x2||px>=o.x2&&x+w<=o.x1;
+      if(!crossed&&(x+w<=o.x1||x>=o.x2))continue;
+      if(py<low-1&&px+w<=o.x1+1){b.position.x=o.x1-w;b.setVelocityX(Math.min(0,b.velocity.x))}
+      else if(py<low-1&&px>=o.x2-1){b.position.x=o.x2;b.setVelocityX(Math.max(0,b.velocity.x))}
+      else{b.position.y=low;b.setVelocityY(Math.max(0,b.velocity.y))}
+      b.updateCenter();hit=true;
+    }
+    if(hit&&s.time.now-sealTold>1800){sealTold=s.time.now;room.say0("這一層還封著。下面的機關接通了，封印才會散開。")}
+  }
+  const sealWorld=seals.length?s.physics.world:null;
+  if(sealWorld){syncSeals(initState);sealWorld.on("worldstep",holdSeals)}
+
   /* ---- 出口石門（解開才顯現柔和淡綠光暈，邊緣漸淡不蓋住門牌與門） ---- */
   const exitZ=def.zones[def.exitZone];
   const exitGlow=s.add.image(exitZ.x,GROUND_Y-86,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6ee7b7).setScale(2.8,4.0).setAlpha(.28).setDepth(2.8).setVisible(PuzzleGates.solved(initState));
@@ -607,6 +649,7 @@ function replyGateView(room,initState,cfg){
 
   return {
     arrive:()=>{},
+    dispose:()=>sealWorld?.off("worldstep",holdSeals),
     chasing:()=>chaseOn,
     control(id,ctlDef){
       const h=def.handles.find(x=>x.action===id);
@@ -691,6 +734,8 @@ function replyGateView(room,initState,cfg){
     update(time,dt,host){
       const sec=Math.min(.05,(dt||16)/1000);
       const hero=s.hero,hb=hero.body;
+
+      if(seals.length)syncSeals(host.state);
 
       /* 1. 石頭平滑升降＋抬起主角＋碰頂暫停＋側邊退路 */
       for(const o of Object.values(stoneObjs)){
@@ -889,8 +934,8 @@ function replyShortcutPart(room,d){
 function replyDecorPart(room){
   const s=room.s,B=GROUND_Y+4;
   if(s.textures.exists("r-crate")){
-    s.add.image(420,B,"r-crate").setOrigin(.5,1).setDisplaySize(54,48).setDepth(3.4);
-    s.add.image(472,B,"r-crate").setOrigin(.5,1).setDisplaySize(42,38).setDepth(3.3);
+    s.add.image(500,B,"r-crate").setOrigin(.5,1).setDisplaySize(54,48).setDepth(3.4);
+    s.add.image(552,B,"r-crate").setOrigin(.5,1).setDisplaySize(42,38).setDepth(3.3);
     s.add.image(880,B,"r-crate").setOrigin(.5,1).setDisplaySize(56,50).setDepth(3.4);
   }
   if(s.textures.exists("r-candle")){
@@ -999,18 +1044,23 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
     "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       foes:["grimoire","gargoyle"],
-      platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
+      /* v92 往第 7 房的門在左邊高台上（單跳上不去）；石門往右移到高台外側，伏擊清掉以前照樣走不到左邊 */
+      platforms:[{x1:140,x2:340,top:275},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
-      goal:()=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：前往左側開啟的門",
-      doneGoal:"目標：前往左側開啟的門",
-      intro:"空氣裡都是濃墨味，小心周圍動靜！",
-      doneText:"伏擊清空了！左側的門開了。",
+      abilityPickup:{key:"airJump",x:660,ready:room=>room.opened("reply-ambush"),
+        riseText:"墨水庫中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
+      abilityRoute:{id:"reply-boots",key:"airJump",kind:"doubleJump",fromX:340,toX:140,top:275,markX:240,safeBefore:470,safeAfter:180,refill:false,
+        reason:"高台上的門，要二段跳踩上台面它才認你。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！按上進門。"},
+      goal:(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：打退怪物後前往左邊",
+      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：走進高台上的門":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
+      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上有一扇門。":"空氣裡都是濃墨味，小心周圍動靜！",
+      doneText:"伏擊清空了！左邊的石門開了。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
         {type:"reply-ambush",id:"ambush",x:620,flag:"reply-ambush",triggerX:620,mobs:[[520,"grimoire"],[780,"gargoyle"]]},
         {type:"reply-crack",id:"crack",x:86},
-        {type:"door",id:"to-reply7",x:240,to:"reply-7",at:"to-reply6",need:"reply-ambush",label:"雙層交錯"},
-        {type:"reply-door",id:"exit",x:240,flag:"reply-ambush"}
+        {type:"door",id:"to-reply7",x:240,base:275,tex:"door",h:150,to:"reply-7",at:"to-reply6",need:"reply-ambush",needRoute:"reply-boots",label:"雙層交錯"},
+        {type:"reply-door",id:"exit",x:390,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
       goal:"目標：抵達右邊的出口閘門",
@@ -1075,7 +1125,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{kind:"door",need:"reply-3"})],
       "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
-      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-ambush"}),
+      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-ambush",needRoute:"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
       "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{kind:"door"}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","up","reply-9","to-reply8",{kind:"door",need:"reply-8"}),

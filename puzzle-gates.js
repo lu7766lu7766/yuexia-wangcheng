@@ -396,6 +396,13 @@
         { id: "upMid",  x1: 560, x2: 960, y: 290, floor: 2, kind: "ledge" },
         { id: "upEast", x1: 1120, x2: 1340, y: 290, floor: 2, kind: "ledge" }
       ]),
+      /* v92 上層封印：zone 接得到（跟把手能不能按同一份 reachableZones）才散開，二段跳、霧、蝠都不能提前站上去。
+         pad＝移台升上去落腳的那一小段；mid＝過去扣石橋、要開著星門；east＝過橋以後 */
+      seals: Object.freeze([
+        { id: "pad",  x1: 560,  x2: 633,  y: 290, zone: "platHigh" },
+        { id: "mid",  x1: 633,  x2: 960,  y: 290, zone: "bridgeCtl" },
+        { id: "east", x1: 1120, x2: 1340, y: 290, zone: "upEast" }
+      ]),
       zones: Object.freeze({
         west:      { id: "west",      x: 130, y: 470, floor: 0, label: "西入口", isStart: true },
         moonOpen:  { id: "moonOpen",  x: 265, y: 470, floor: 0, label: "月門開處" },
@@ -708,6 +715,14 @@
     if (!recordValidity(room, state)) return false;
     const reach = reachableZones(state);
     return reach.has(room.exitZone);
+  }
+
+  /* 目前還封著的上層區段（解開以後全部放行） */
+  function sealedAreas(state) {
+    const room = ROOMS[state?.room];
+    if (!room?.seals || solved(state)) return [];
+    const reach = reachableZones(state);
+    return room.seals.filter(s => !reach.has(s.zone));
   }
 
   function handleByAction(room, action) {
@@ -1191,7 +1206,7 @@
     ACTION_SEC, FLOOR_CHANGE_SEC, CLASS_RUN_SPEEDS, TIER_LIMITS, DOOR_META,
     ROOM_IDS, ROOMS,
     start, actions, apply, run, solved, save, load, actionCostSec,
-    reachableZones, stoneStates, platePowered, evaluateChase, toSvg
+    reachableZones, sealedAreas, stoneStates, platePowered, evaluateChase, toSvg
   };
 
   if (typeof module === "object" && module && module.exports) module.exports = PuzzleGates;

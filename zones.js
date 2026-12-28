@@ -284,10 +284,17 @@ const Zones={
 const ABILITY_INFO={
   wolf:{name:"疾行獸印",form:"狼",action:"wolf",button:"狼",item:"item-wolf"},
   mist:{name:"透明薄紗",form:"霧",action:"mist",button:"霧",item:"item-mist"},
-  bat:{name:"天空羽翼",form:"蝙蝠",action:"bat",button:"蝠",item:"item-bat"},
+  bat:{name:"天空羽翼",form:"蝙蝠",action:"bat",button:"蝠",item:"item-bat",size:88},
   airJump:{name:"月影之靴",form:"人",action:"jump",button:"跳躍",item:"item-boots"}
 };
 const ABILITY_ART="assets/hd92/ability/";
+/* 石座上的道具圖。羽翼又扁又暗：放大一些，再疊一層加亮，遠遠也看得出是翅膀 */
+function abilityItemArt(s,key,base){
+  const {item,size=48}=ABILITY_INFO[key],k="ab92-"+item,im=s.add.image(0,0,k),box=s.add.container(0,0,[im]);
+  im.setScale(base/48*size/Math.max(im.width,im.height));
+  if(size>48)box.add([.95,.6].map(a=>s.add.image(0,0,k).setScale(im.scaleX).setBlendMode(Phaser.BlendModes.ADD).setTint(0xc8b8ff).setAlpha(a)));
+  return box;
+}
 const ABILITY_REFILL={mana:60,reach:70}; /* 清完伏擊後，走到能力牆兩側的回魔光就補到這麼多 */
 const abilityHeld=key=>typeof abilityOwned==="function"?!!abilityOwned(key):key==="airJump"?typeof airJumpUnlocked==="function"&&airJumpUnlocked():typeof relicUnlocked==="function"&&relicUnlocked(key);
 const abilityUsable=key=>typeof abilityAvailable==="function"?!!abilityAvailable(key):abilityHeld(key);
@@ -400,10 +407,10 @@ const ZONE_PARTS={
     });
     const item=s.add.container(0,-64);group.add(item);
     const itemArt=()=>{
-      const key="ab92-"+info.item,place=k=>{const im=s.add.image(0,0,k);im.setScale(48/Math.max(im.width,im.height));return im};
-      if(s.textures.exists(key)){item.add(place(key));return}
+      const key="ab92-"+info.item,place=()=>abilityItemArt(s,d.key,48);
+      if(s.textures.exists(key)){item.add(place());return}
       item.add(abilityIcon(s,d.key));
-      s.loadSceneImage?.(key,ABILITY_ART+info.item+".webp").then(ok=>{if(!ok||room._disposed||s.quest!==room||!item.active)return;item.removeAll(true);item.add(place(key))});
+      s.loadSceneImage?.(key,ABILITY_ART+info.item+".webp").then(ok=>{if(!ok||room._disposed||s.quest!==room||!item.active)return;item.removeAll(true);item.add(place())});
     };
     itemArt();
     const halo=s.add.image(x,B-64,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd76a).setScale(2.2).setAlpha(0).setDepth(6.15);
@@ -447,7 +454,7 @@ const ZONE_PARTS={
       const phase=room.phase;room.phase="scene";room.halt();
       playCue("loot-get");room.impact(90);s.fxPillar(x,1.6);s.fxRing(x,B-64,0xffe694,1.8);
       let big;
-      if(s.textures.exists("ab92-"+info.item)){big=s.add.image(x,B-66,"ab92-"+info.item);big.setScale(60/Math.max(big.width,big.height))}
+      if(s.textures.exists("ab92-"+info.item))big=abilityItemArt(s,d.key,60).setPosition(x,B-66);
       else big=abilityIcon(s,d.key).setPosition(x,B-66).setScale(1.4);
       big.setDepth(13);
       const label=s.add.text(x,B-190,"取得「"+info.name+"」",{fontFamily:FLOAT_FONT,fontSize:"30px",fontStyle:"bold",color:"#ffe694",stroke:"#120a1c",strokeThickness:7}).setOrigin(.5).setDepth(13);

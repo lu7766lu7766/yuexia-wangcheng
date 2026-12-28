@@ -177,7 +177,7 @@ describe('v82 學生全程', { concurrency: 3 }, () => {
       if (id === 'pro-01') await clearCity(page); else await clearRoom(page, id, i === reloadAt);
       await page.evaluate(() => { FOES.off = true; });
       const s = await page.evaluate(() => ({ lit: [...S.lit], gear: S.equipment.length, first: Object.values(S.study).filter(x => x?.first?.[0] === true).length, forms: ['wolf', 'mist', 'bat'].filter(relicUnlocked), boss: roomUnlock('boss').open }));
-      assert.deepEqual(s, { lit: ROOMS5.slice(0, i + 1), gear: i + 1, first: i + 1, forms: [], boss: i === 4 }, id);
+      assert.deepEqual(s, { lit: ROOMS5.slice(0, i + 1), gear: i + 1, first: i + 1, forms: ['wolf'], boss: i === 4 }, id);
     }
     const grown = await page.evaluate(() => [S.hero.lv, S.moonShards, S.loot.own.length]);
     assert.equal(grown[0], 8, '五關首通剛好 Lv8');

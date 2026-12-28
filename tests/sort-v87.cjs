@@ -84,6 +84,14 @@ async function use(page, id) {
   await page.waitForFunction(() => battleScene.quest.puzzle.host.state !== before, null, { timeout: 5000 });
   await idle(page);
 }
+/* v92：能力要從房裡的石座拿（進來時身上沒有） */
+async function claim(page, key) {
+  assert.equal(await page.evaluate(k => abilityOwned(k), key), false, '走到這裡以前還沒有這個能力');
+  await page.waitForFunction(k => !!battleScene.quest.thing('ability-' + k)?.use, key, { timeout: 15000 });
+  await press(page, 'ability-' + key);
+  await page.waitForFunction(k => abilityOwned(k) && battleScene.quest.phase !== 'scene' && !battleScene.quest.thing('ability-' + k).use, key, { timeout: 15000 });
+  await idle(page);
+}
 const feet = page => page.evaluate(() => Math.round(battleScene.hero.body.bottom));
 /* 上樓下樓都用真的跳和走 */
 async function climb(page) {
@@ -153,7 +161,7 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) {
-  test(`v87 整區走一遍（${job}，不變身不二段跳）：主幹大門→十房解謎→守衛房→原路折返→捷徑來回`, { timeout: 600000 }, async t => {
+  test(`v87 整區走一遍（${job}，不二段跳；高台的門化蝠飛上去）：主幹大門→十房解謎→守衛房→原路折返→捷徑來回`, { timeout: 600000 }, async t => {
     const page = await open(t, { job });
     /* 底層大廳往左走到西翼豎井，按上進大門 */
     await edge(page, 'trunk-west', 'left');
@@ -182,6 +190,21 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; });
     await page.waitForFunction(() => zoneWorld('pro-04').solved.includes('sort-ambush'), null, { timeout: 5000 });
     await page.waitForTimeout(1200);
+    /* v92：往共用帶的門在高台上：石座拿羽翼 → 化蝠飛到記號 → 落台變回人 → 按上 */
+    await claim(page, 'bat');
+    await page.evaluate(() => battleScene.loadFormArt('bat'));
+    await walk(page, 800);
+    await page.keyboard.press('Digit2');
+    await page.waitForFunction(() => battleScene.form === '蝙蝠');
+    await page.keyboard.down('Space');
+    await page.waitForFunction(() => battleScene.hero.body.bottom < 215, null, { polling: 'raf', timeout: 10000 });
+    await page.keyboard.up('Space');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => battleScene.hero.x > 885, null, { polling: 'raf', timeout: 10000 });
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.press('Digit2');
+    await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
+    assert.equal(await feet(page), 230, '落在高台上');
     await press(page, 'to-7');
     await inRoom(page, 'sort-7');
     await solveRoom(page, 'sort-7');
@@ -230,7 +253,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
 
 test('v87 密室：通風口跳不上去，變蝠才飛得進去，拿得到寶箱也回得來', { timeout: 150000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { const w = zoneWorld('pro-04'); w.solved.push('sort-ambush'); S.relicOverride = { ...S.relicOverride, bat: true }; save(true); });
+  await page.evaluate(() => { const w = zoneWorld('pro-04'); w.solved.push('sort-ambush'); grantAbility('bat', 'test'); });
   await go(page, 'sort-6', 'to-5');
   await walk(page, 720);
   await page.keyboard.down('Space'); await page.waitForTimeout(500); await page.keyboard.up('Space');
