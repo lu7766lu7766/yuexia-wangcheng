@@ -56,6 +56,7 @@ const ZONES={
         {type:"door",id:"toCourt",x:1526,to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"城門前庭"}]},
     court:{name:"中央前庭",width:2080,bg:"z-bg-court",ledge:"stone",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       mobs:[[830,"skeleton"],[1630,"imp"]],
+      mobWhen:idx=>idx!==0||!zoneWorld(ZONES.stage).keys.length, /* v92 石座升起後，門前的骷髏不再出現：牠站的地方就是狼衝起跑點，會一直打斷 */
       /* v92 拿到第一把鑰匙回來，大門旁升起石座；化狼鑽過門前的矮拱，門上的獸印才亮。不擋路：人照樣走得過去 */
       abilityPickup:{key:"wolf",x:815,base:GROUND_Y,ready:()=>zoneWorld(ZONES.stage).keys.length>0,
         riseText:"大門旁的石座升起來了！",hint:"石座的紋樣暗著。化成狼，從這裡鑽過門前的矮拱。"},
@@ -617,16 +618,16 @@ const ZONE_PARTS={
     return {r:56,art,glowAt:[x,Y-65],upOnly:true,mark:()=>"seen",
       use:()=>{playCue("prop-bell",1.2);s.fxRing(x,Y-63,0xffe27a,1.2);room.memo.rung=false;room.memo.chain="";room.resetRoute();for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}}; /* v92 重置也清掉能力動作的完成紀錄 */
   },
-  /* 寶箱：只能按上 */
+  /* 寶箱：只能按上。tex＝這一區自己的寶箱圖（主幹用 t-，不另外載城門的） */
   chest(room,d){
-    const s=room.s,open=()=>zoneWorld(room.zoneId).chests.includes(d.id),base=d.base;
-    const im=zoneImg(s,open()?"z-chest-open":"z-chest-shut",d.x,base+4,66,6.4,72);
+    const s=room.s,SHUT=(d.tex||"z-")+"chest-shut",OPEN=(d.tex||"z-")+"chest-open",open=()=>zoneWorld(room.zoneId).chests.includes(d.id),base=d.base;
+    const im=zoneImg(s,open()?OPEN:SHUT,d.x,base+4,66,6.4,72);
     return {r:56,
       mark:()=>open()?"seen":room.routeBlock(d)?"shut":"new",
       use:()=>{
         if(open()){room.say0("寶箱已經空了。");return}
         const no=room.routeBlock(d);if(no){room.say0(no);return} /* v92 壁龕裡的寶箱：先做出能力動作 */
-        zoneWorld(room.zoneId).chests.push(d.id);if(s.textures.exists("z-chest-open"))im.setTexture("z-chest-open").setScale(66/im.height);
+        zoneWorld(room.zoneId).chests.push(d.id);if(s.textures.exists(OPEN))im.setTexture(OPEN).setScale(66/im.height);
         playCue("loot-get");if(typeof zoneSfx==="function")zoneSfx("chest-open");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
         s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
         s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
@@ -875,7 +876,7 @@ class ZoneRoom{
   later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   availableMobs(defs=[],offset=0){
-    return defs.map((m,i)=>({m,idx:i+offset})).filter(({idx})=>!castleOn()||Castle.canSpawnMob(this.key,idx));
+    return defs.map((m,i)=>({m,idx:i+offset})).filter(({idx})=>(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx)));
   }
   spawnRoomMobs(entries,appear,stayOnGround){
     if(!entries.length)return;

@@ -128,7 +128,9 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   assert.deepEqual(await pedestal(page), { usable: false, mark: 'seen' });
   await walkTouch(page, 620);
   await shot(page, 'mobile-1-before');
-  await run(page, () => battleScene.quest.giveKey('drop'));
+  /* 真的玩時鑰匙在別房拿到，回前庭門前的骷髏已經不在；這裡直接給鑰匙，所以把牠收掉 */
+  assert.equal(await run(page, () => battleScene.mobs.getChildren().some(m => m.active && m.x < 1100)), true, '還沒拿鑰匙：門前有骷髏');
+  await run(page, () => { for (const m of battleScene.mobs.getChildren()) if (m.x < 1100) m.disableBody(true, true); battleScene.quest.giveKey('drop'); });
   await page.waitForTimeout(260); await shot(page, 'mobile-2-rising');
   await raised(page); await walkTouch(page, 795);
   await stick(page, 0, -75, () => battleScene.quest.phase === 'scene' || !battleScene.quest.thing('ability-wolf').use);
@@ -144,6 +146,7 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   await run(page, () => { for (const k of ['moon', 'bell']) battleScene.quest.giveKey(k); });
   await jumpTo(page, 'court', 'toBridge');
   await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 20000 });
+  assert.deepEqual(await run(page, () => battleScene.mobs.getChildren().filter(m => m.active).map(m => m.x > 1200)), [true], '拿到鑰匙回來：門前沒有怪打斷狼衝，只剩右邊那隻');
   await walkTouch(page, 760); await walkTouch(page, 800);
   await run(page, () => { battleScene.transformCdUntilByForm = {}; });
   await page.locator('.t-wolf').tap(); await arched(page);
