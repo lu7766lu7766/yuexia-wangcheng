@@ -965,11 +965,13 @@ test('複驗4 安全落點依高度算：Castle.check() 抓得出壞資料，執
     tryBad('離缺口不到 30', [[B(), { land: [1470, 470] }]]);
     tryBad('靠還沒開的石台', [[B(), { land: [600, 215] }]], () => { const r = ZONES.rooms['trunk-upper'], old = r.steps; r.steps = [{ x1: 470, x2: 700, top: 215, when: () => false }]; return () => { r.steps = old; }; });
     tryBad('pass 打錯字', [[B(), { pass: 'holes' }]]);
+    tryBad('舊旗標不在清單', [[find('reply-7', 'to-reply6'), { setFlag: 'no-such-flag' }]]);
+    tryBad('下層籠子裡', [[find('ch1-lift', 'up'), { land: [390, 470] }]]);
     out.base = Castle.check().join('｜');
     return out;
   });
   assert.equal(cases.base, '', '正式資料要乾淨');
-  const needle = { 高台缺口正中央: 'stack-2.to-3', '兩端都漏 dir': 'trunk-upper.from-east', 'w 是負的': 'trunk-upper.from-east', '離缺口不到 30': 'trunk-upper.from-east', 靠還沒開的石台: 'trunk-upper.from-east', 'pass 打錯字': 'trunk-upper.from-east' };
+  const needle = { 高台缺口正中央: 'stack-2.to-3', '兩端都漏 dir': 'trunk-upper.from-east', 'w 是負的': 'trunk-upper.from-east', '離缺口不到 30': 'trunk-upper.from-east', 靠還沒開的石台: 'trunk-upper.from-east', 'pass 打錯字': 'trunk-upper.from-east', 舊旗標不在清單: 'reply-7.to-reply6', 下層籠子裡: 'ch1-lift.up' };
   for (const [name, id] of Object.entries(needle)) assert.ok(cases[name].includes(id), `check() 沒抓到「${name}」：${cases[name] || '（空）'}`);
   assert.ok(cases['兩端都漏 dir'].includes('trunk-east.to-upper'), '兩端只報了一端');
   /* 執行期：照壞資料進房，不操作也不可以掉進下一房 */
@@ -1288,4 +1290,20 @@ test('只能抵達端放在地板：從下面上得來、踩在上面掉不回�
   const s = await where(page);
   assert.equal(s.room, 'trunk-upper', '只能抵達的地板缺口掉回去了');
   assert.equal(s.y, 470);
+});
+
+/* 手機搖桿很難在空中準時收手：按住方向跳到落地，也要站得上最上面一階 */
+for (const job of JOBS) test(`疊石庭三階石台（${job}）：在第二階任何位置按住右邊跳，都落得上第三階`, { timeout: 120000 }, async t => {
+  const page = await open(t, { job });
+  await solve(page, 'ch1-stack', ['stack-2']); await enter(page, 'stack-3', 'from-2');
+  for (const x of [200, 240, 280, 310, 330]) {
+    await run(page, x => { battleScene.quest.place(x, 196); battleScene.hero.setVelocity(0, 0); }, x);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' }); await page.waitForTimeout(80);
+    assert.equal((await where(page)).y, 196, '起跳點不在第二階');
+    await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
+    await page.waitForFunction(() => battleScene.hero.body.velocity.y > 0, null, { polling: 'raf', timeout: 3000 });
+    const at = await run(page, () => new Promise(done => { const s = battleScene, f = () => { if (s.hero.body.blocked.down) { s.events.off('postupdate', f); done([Math.round(s.hero.x), Math.round(s.hero.body.bottom)]); } }; s.events.on('postupdate', f); }));
+    await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight');
+    assert.equal(at[1], 112, `從 ${x} 起跳衝過頭，落在 ${at}`);
+  }
 });

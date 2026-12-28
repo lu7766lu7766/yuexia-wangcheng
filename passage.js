@@ -131,8 +131,8 @@ const Passage={
       .filter(p=>Math.abs(p.top-y)<4).map(p=>[Math.max(side,p.x1),Math.min(width-side,p.x2)]);
     const cuts=floor?(room.gaps||[]).map(g=>[g.from,g.to]):[];
     for(const op of ops){
-      /* 不先過濾寫壞的資料：宣告了 pass、不是往上的口、有座標，就當成洞 */
-      if(op.pass===undefined||op.pass==="flight"||op.dir==="up"||!Number.isFinite(op.x))continue;
+      /* 不先過濾寫壞的資料：宣告了 pass、不是往上的口、有座標，就當成洞。升降籠上下兩端都佔地面 */
+      if(op.pass===undefined||op.pass==="flight"||(op.dir==="up"&&op.pass!=="ride")||!Number.isFinite(op.x))continue;
       const half=Math.abs(op.w||PASSAGE.width)/2,at=this.y(op);
       if(Math.abs(at-y)<4)cuts.push([op.x-half,op.x+half]);
       else if(floor&&op.shaft)cuts.push([op.x-half-22,op.x+half+22]); /* 石槽兩側是牆，地面上站進去出不來 */
@@ -679,7 +679,7 @@ const Passage={
     const release=()=>{if(S.held){S.held=false;this.dock(room);s.physics.world?.resume();S.ready=performance.now()-from}};
     const arrived=()=>{
       S.moving=false;apply(1);S.ox=S.oy=0;rt.setVisible(false);release();
-      const stat=CastleRun.stats?.at(-1);if(stat){stat.ready=S.ready;stat.done=performance.now()-S.wall}
+      const stat=CastleRun.stats?.at(-1);if(stat){stat.ready=S.ready;stat.done=performance.now()-from}
       this.landed(room);
     };
     const update=(_,delta)=>{

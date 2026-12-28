@@ -236,6 +236,9 @@ const Castle={
           if(op.needShort&&z.shorts.length&&!z.shorts.includes(op.needShort)){
             errs.push(`未知捷徑旗標：${z.id}/${fromKey}.${op.id} 的 needShort「${op.needShort}」不在 ${z.id}.shorts 清單內`);
           }
+          if(op.setFlag&&z.solved.length&&!z.solved.includes(op.setFlag)){ /* 不在清單的旗標，讀檔時會被清掉 */
+            errs.push(`未知解題旗標：${z.id}/${fromKey}.${op.id} 的 setFlag「${op.setFlag}」不在 ${z.id}.solved 清單內`);
+          }
         }
       }
     }
