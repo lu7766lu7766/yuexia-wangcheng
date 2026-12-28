@@ -1296,7 +1296,7 @@ test('只能抵達端放在地板：從下面上得來、踩在上面掉不回�
 for (const job of JOBS) test(`疊石庭三階石台（${job}）：在第二階任何位置按住右邊跳，都落得上第三階`, { timeout: 120000 }, async t => {
   const page = await open(t, { job });
   await solve(page, 'ch1-stack', ['stack-2']); await enter(page, 'stack-3', 'from-2');
-  for (const x of [200, 240, 280, 310, 330]) {
+  for (const x of [170, 220, 270, 300, 318]) {
     await run(page, x => { battleScene.quest.place(x, 196); battleScene.hero.setVelocity(0, 0); }, x);
     await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' }); await page.waitForTimeout(80);
     assert.equal((await where(page)).y, 196, '起跳點不在第二階');
