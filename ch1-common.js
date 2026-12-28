@@ -11,7 +11,8 @@ const Chapter1=(()=>{
     "ch1-frames":{flag:"frames-guard",rares:["o14","a-gild"]},
     "ch1-giant":{flag:"giant-guard",rares:["b-colossus","c-core"]}
   };
-  const solvedIn=id=>(typeof Castle!=="undefined"&&Castle.world().zones[id]?.solved)||[];
+  /* 只讀 S.castle，不呼叫 Castle.world()：課堂筆記在開新局的當下就會重畫，那時建出大地圖進度會把起點定死在雲渡口 */
+  const solvedIn=id=>(typeof S!=="undefined"&&S.castle?.zones?.[id]?.solved)||[];
   const cleared=id=>!!STAGES[id]&&solvedIn(id).includes(STAGES[id].flag);
   const beaten=()=>solvedIn(ZONE).includes(WIN);
   const gotText=got=>got.scraps?got.g.name+"（重複，鍛造碎片 +"+got.scraps+"）":GEAR_RARE[got.g.rare].name+"裝備「"+got.g.name+"」";

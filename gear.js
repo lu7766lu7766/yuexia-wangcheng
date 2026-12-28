@@ -83,7 +83,7 @@ const GEAR=[
  /* ---- v90 第 1 章石骨迴廊（代號只往後加）。圖示暫時借用，等美術交件換新路徑 ---- */
  /* 疊石庭 */
  {id:"a-cairn",slot:"aura",rare:3,name:"疊石基環",ch:"ch1",icon:"hd78/i-a-crown",drop:{"ch1-stack":20},good:"生命 +20%、受傷 −10%、被打時反彈",tone:0xd8cfb4,mod:{hp:1.2,taken:.9,thorn:.8}},
- {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd84/i-o12",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],mod:{taken:.8,rest:.85}},
+ {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd78/i-o5",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],mod:{taken:.8,rest:.85}},
  {id:"b-cobble",slot:"boots",rare:2,name:"碎石綁腿",ch:"ch1",icon:"hd78/i-b-iron",how:"第一次打贏「疊石庭」守衛",good:"跳起來攻擊 +25%、移動 +8%",tone:0xcbbfa0,mod:{air:.25,speed:1.08}},
  /* 懸門畫廊 */
  {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd78/i-c-gold",drop:{"ch1-frames":20},good:"暴擊 +12%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.12,cost:.8,xp:.15}},
@@ -94,9 +94,9 @@ const GEAR=[
  {id:"b-colossus",slot:"boots",rare:2,name:"巨足石靴",ch:"ch1",icon:"hd78/i-b-iron",how:"第一次打贏「石巨人之廳」守衛",good:"生命 +15%、受傷 −10%、重擊喘息 −15%",bad:"移動 −5%",tone:0xb9ac92,mod:{hp:1.15,taken:.9,rest:.85,speed:.95}},
  {id:"c-core",slot:"charm",rare:2,name:"爐心石靈",ch:"ch1",icon:"hd78/i-c-fire",how:"第一次打贏「石巨人之廳」守衛",good:"攻擊 +10%、破盾更快",tone:0xffb46a,mod:{atk:1.1,shield:1.15}},
  /* 第 1 章地圖探索 50／80／100%（在地圖頁領，每檔限一次） */
- {id:"c-tally",slot:"charm",rare:1,name:"骨牌燈",ch:"ch1",icon:"hd84/i-c-scout",how:"第 1 章地圖探索到 50%",owned:()=>castleReward("ch1:50"),good:"擊倒回 3 生命、戰鬥經驗 +10%",tone:0xeae2c8,mod:{killHp:3,xp:.1}},
+ {id:"c-tally",slot:"charm",rare:1,name:"骨牌燈",ch:"ch1",icon:"hd78/i-c-moon",how:"第 1 章地圖探索到 50%",owned:()=>castleReward("ch1:50"),good:"擊倒回 3 生命、戰鬥經驗 +10%",tone:0xeae2c8,mod:{killHp:3,xp:.1}},
  {id:"b-cloister",slot:"boots",rare:2,name:"迴廊行靴",ch:"ch1",icon:"hd78/i-b-moon",how:"第 1 章地圖探索到 80%",owned:()=>castleReward("ch1:80"),good:"移動 +12%、重擊喘息 −15%",tone:0xd9d2bd,mod:{speed:1.12,rest:.85}},
- {id:"a-ossuary",slot:"aura",rare:3,name:"石骨星環",ch:"ch1",icon:"hd84/i-a-atlas",how:"第 1 章地圖探索到 100%",owned:()=>castleReward("ch1:100"),good:"攻擊 +10%、生命 +10%、掉寶機率 ×1.3、每秒回魔 +2",tone:0xf4ecd4,mod:{atk:1.1,hp:1.1,luck:.3,regen:2}}
+ {id:"a-ossuary",slot:"aura",rare:3,name:"石骨星環",ch:"ch1",icon:"hd78/i-a-star",how:"第 1 章地圖探索到 100%",owned:()=>castleReward("ch1:100"),good:"攻擊 +10%、生命 +10%、掉寶機率 ×1.3、每秒回魔 +2",tone:0xf4ecd4,mod:{atk:1.1,hp:1.1,luck:.3,regen:2}}
 ].map(g=>({...(g.job?{slot:"weapon",mod:{}}:null),...g,from:g.drop&&Object.keys(g.drop)[0]}));
 const GEAR_BY_ID=new Map(GEAR.map(g=>[g.id,g]));
 const GEAR_SETS=[
