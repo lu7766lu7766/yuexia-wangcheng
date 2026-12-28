@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=91">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=91">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=91">
-<link rel="stylesheet" href="style.css?v=91">
+<link rel="manifest" href="manifest.webmanifest?v=92">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=92">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=92">
+<link rel="stylesheet" href="style.css?v=92">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -201,11 +201,11 @@ if ("serviceWorker" in navigator) {
    <span class="kbd">C</span>／<span class="kbd">L</span> 魔法（人形著地，與變身共用 MP）<br>
    <span class="kbd">↑</span> 進門、對話、查看（角色頭上出現「！」時）　<span class="kbd">1</span> 狼衝 <span class="kbd">2</span> 蝠飛 <span class="kbd">3</span> 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）</p>
    <p><b>手機</b><br>左手浮動搖桿移動，靠近門、人物或東西時，角色頭上會出現「！」，往上推搖桿就會觸發。變成蝠或霧時，搖桿上下左右就是飛的方向。<br>
-   右手操作職技、魔法、跳躍（空中再按一次是二段跳）、攻擊和變身；推搖桿可指定職技方向。<br>「選單 → 設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
-   狼點一下短衝，按住會越衝越快，直到放開或魔力用完；蝠和霧點一下變身、持續耗魔，再點一次或魔力用完就變回；未解鎖的變身鍵不顯示；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
+   右手操作職技、魔法、跳躍（拿到月影之靴後，空中再按一次是二段跳）、攻擊和變身；推搖桿可指定職技方向。<br>「選單 → 設定」可拖曳調整每顆按鍵的位置、大小和透明度，搖桿可選浮動或固定。<br>
+   狼點一下短衝，按住會越衝越快，直到放開或魔力用完；蝠和霧點一下變身、持續耗魔，再點一次或魔力用完就變回；還沒拿到的變身，鍵不會出現；變身冷卻時鍵上有扇形遮罩，魔力不足時變灰並出現紅框，變身中亮金色</p>
    <p><b>職技與魔法</b><br>建城師按住鐵壁擋傷，魔法地裂躍起重砸、從落點裂地震起附近敵人；架構師向前爆衝 200 px，第三段會擲出扳手再接回，魔法瞬殺穿過前方敵人；鑑定師按住聚氣，每秒共回復 42 MP，魔法星落。<br>
    跳躍、攻擊或施法可打斷鐵壁和聚氣，動作結束且仍按著就會自動恢復。爆衝起手 0.24 秒免傷，可在普攻收招最後 0.12 秒先按。人形每秒回復 8 MP。過斷橋請用狼或蝠。<br>
-   變身完成房間就會解鎖：第 1 間得狼、第 2 間得霧、第 3 間得蝠。<br>
+   變身和二段跳都要在城裡找到對應的道具才學得會：打退守在石座旁的怪物，石座就會升起。拿到以後，附近就有要用它才過得去的地方。<br>
    狼・疾行獸印：點一下短衝，按住越衝越快（耗魔），可反推轉向；拖出殘影就是到了急速，這時無敵、撞得開怪，助跑途中碰到怪會受傷並中斷；過不了鐵柵欄，高速撞到柵欄、牆或 Boss 會彈回來<br>
    霧・透明薄紗：上下左右飄，穿過鐵柵欄，受傷減輕；比蝠慢，飄不上高台<br>
    蝠・天空羽翼：上下左右自由飛，放開就停在空中。過橋時推搖桿往右或按住「向右」鍵，飛到對岸再變回人形。<br>
@@ -493,62 +493,62 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=91"></script>
-<script src="prologue.js?v=91"></script>
-<script src="lesson.js?v=91"></script>
-<script src="gear.js?v=91"></script>
-<script src="level.js?v=91"></script>
-<script src="teacher.js?v=91"></script>
-<script src="slots.js?v=91"></script>
-<script src="qr.js?v=91"></script>
-<script src="pass.js?v=91"></script>
-<script src="gates.js?v=91"></script>
-<script src="quest-rooms.js?v=91"></script>
-<script src="quest-foes.js?v=91"></script>
-<script src="quest-giant.js?v=91"></script>
-<script id="gameScript" src="game.js?v=91"></script>
-<script src="boss.js?v=91"></script>
-<script src="quest.js?v=91"></script>
-<script src="castle.js?v=91"></script>
-<script src="carry.js?v=91"></script>
-<script src="zones.js?v=91"></script>
-<script src="zone-reset.js?v=91"></script>
-<script src="zone-puzzle.js?v=91"></script>
-<script src="zone-guard.js?v=91"></script>
-<script src="boss-nameless.js?v=91"></script>
-<script src="zones-rooms.js?v=91"></script>
-<script src="zones-square.js?v=91"></script>
-<script src="trunk.js?v=91"></script>
-<script src="pier.js?v=91"></script>
-<script src="puzzle-pipes.js?v=91"></script>
-<script src="zone-hall-pipes.js?v=91"></script>
-<script src="zone-hall.js?v=91"></script>
-<script src="puzzle-rails.js?v=91"></script>
-<script src="zone-map.js?v=91"></script>
-<script src="puzzle-belts.js?v=91"></script>
-<script src="zone-sort-view.js?v=91"></script>
-<script src="zone-sort.js?v=91"></script>
-<script src="puzzle-gates.js?v=91"></script>
-<script src="zone-reply.js?v=91"></script>
-<script src="puzzle-stack.js?v=91"></script>
-<script src="zone-stack.js?v=91"></script>
-<script src="puzzle-giant.js?v=91"></script>
-<script src="puzzle-frames.js?v=91"></script>
-<script src="zone-frames-view.js?v=91"></script>
-<script src="zone-frames.js?v=91"></script>
-<script src="zone-giant-view.js?v=91"></script>
-<script src="zone-giant.js?v=91"></script>
-<script src="zone-ch1.js?v=91"></script>
-<script src="ch1-common.js?v=91"></script>
-<script src="castle-map.js?v=91"></script>
-<script src="proof.js?v=91"></script>
-<script src="jobs.js?v=91"></script>
-<script src="world.js?v=91"></script>
-<script src="scene.js?v=91"></script>
-<script src="intro.js?v=91"></script>
-<script src="foes.js?v=91"></script>
-<script src="music.js?v=91"></script>
-<script src="pwa.js?v=91"></script>
+<script src="assets/phaser.min.js?v=92"></script>
+<script src="prologue.js?v=92"></script>
+<script src="lesson.js?v=92"></script>
+<script src="gear.js?v=92"></script>
+<script src="level.js?v=92"></script>
+<script src="teacher.js?v=92"></script>
+<script src="slots.js?v=92"></script>
+<script src="qr.js?v=92"></script>
+<script src="pass.js?v=92"></script>
+<script src="gates.js?v=92"></script>
+<script src="quest-rooms.js?v=92"></script>
+<script src="quest-foes.js?v=92"></script>
+<script src="quest-giant.js?v=92"></script>
+<script id="gameScript" src="game.js?v=92"></script>
+<script src="boss.js?v=92"></script>
+<script src="quest.js?v=92"></script>
+<script src="castle.js?v=92"></script>
+<script src="carry.js?v=92"></script>
+<script src="zones.js?v=92"></script>
+<script src="zone-reset.js?v=92"></script>
+<script src="zone-puzzle.js?v=92"></script>
+<script src="zone-guard.js?v=92"></script>
+<script src="boss-nameless.js?v=92"></script>
+<script src="zones-rooms.js?v=92"></script>
+<script src="zones-square.js?v=92"></script>
+<script src="trunk.js?v=92"></script>
+<script src="pier.js?v=92"></script>
+<script src="puzzle-pipes.js?v=92"></script>
+<script src="zone-hall-pipes.js?v=92"></script>
+<script src="zone-hall.js?v=92"></script>
+<script src="puzzle-rails.js?v=92"></script>
+<script src="zone-map.js?v=92"></script>
+<script src="puzzle-belts.js?v=92"></script>
+<script src="zone-sort-view.js?v=92"></script>
+<script src="zone-sort.js?v=92"></script>
+<script src="puzzle-gates.js?v=92"></script>
+<script src="zone-reply.js?v=92"></script>
+<script src="puzzle-stack.js?v=92"></script>
+<script src="zone-stack.js?v=92"></script>
+<script src="puzzle-giant.js?v=92"></script>
+<script src="puzzle-frames.js?v=92"></script>
+<script src="zone-frames-view.js?v=92"></script>
+<script src="zone-frames.js?v=92"></script>
+<script src="zone-giant-view.js?v=92"></script>
+<script src="zone-giant.js?v=92"></script>
+<script src="zone-ch1.js?v=92"></script>
+<script src="ch1-common.js?v=92"></script>
+<script src="castle-map.js?v=92"></script>
+<script src="proof.js?v=92"></script>
+<script src="jobs.js?v=92"></script>
+<script src="world.js?v=92"></script>
+<script src="scene.js?v=92"></script>
+<script src="intro.js?v=92"></script>
+<script src="foes.js?v=92"></script>
+<script src="music.js?v=92"></script>
+<script src="pwa.js?v=92"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
