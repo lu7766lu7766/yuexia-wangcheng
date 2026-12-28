@@ -86,10 +86,12 @@ async function stick(page, dx, dy, fn, arg) {
   await page.waitForTimeout(150);
 }
 const walkTouch = async (page, x) => {
-  for (let i = 0; i < 16; i++) { /* 機器忙的時候放手會慢半拍：走過頭就往回修 */
-    const from = (await at(page)).x; if (Math.abs(from - x) < 28) return;
-    const right = from < x, near = Math.abs(from - x) < 90;
-    await stick(page, right ? (near ? 40 : 70) : (near ? -40 : -70), 0, ([x, right]) => right ? battleScene.hero.x >= x - 12 : battleScene.hero.x <= x + 12, [x, right]);
+  let lead = 36; /* 放手後還會滑一小段：提早放手，依上一次滑多遠修正 */
+  for (let i = 0; i < 16; i++) {
+    const from = (await at(page)).x, dist = Math.abs(from - x); if (dist < 28) return;
+    const right = from < x, near = dist < 90, stop = right ? x - Math.min(lead, dist - 4) : x + Math.min(lead, dist - 4);
+    await stick(page, right ? (near ? 40 : 70) : (near ? -40 : -70), 0, ([x, right]) => right ? battleScene.hero.x >= x : battleScene.hero.x <= x, [stop, right]);
+    lead = Math.max(12, Math.min(90, Math.abs((await at(page)).x - stop)));
   }
   assert.fail('觸控走不到 ' + x);
 };
