@@ -66,7 +66,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
   assert.deepEqual(all.filter(f => !fs.existsSync(path.join(ROOT, f))), []);
   assert.deepEqual(all.filter((f, i) => all.indexOf(f) !== i), []);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const linked = [...html.matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|png|webp|svg|webmanifest))(?:\?v=\d+)?"/g)].map(m => m[1]);
+  const linked = [...html.matchAll(/(?:src|href)="([^"#?:]+\.(?:js|css|png|webp|svg|webmanifest))(?:\?v=[\d.]+)?"/g)].map(m => m[1]);
   assert.ok(linked.length > 10);
   assert.deepEqual(linked.filter(f => !PRECACHE.includes(f)), []);
   const srv = await serve(t), page = await open(t, srv.base);
@@ -326,7 +326,7 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   t.after(() => fs.rmSync(old, { recursive: true, force: true }));
   execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', '05300a2'], { cwd: ROOT, maxBuffer: 1 << 28 }) });
   let from = old, broken = false;
-  const now = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="(\d+)"/)[1];
+  const now = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1];
   const srv = await serve(t, { root: () => from, missing: f => broken && f === 'pass.js' }), page = await open(t, srv.base);
   await controlled(page);
   assert.equal(await page.evaluate(() => GAME_VERSION), '81');

@@ -830,7 +830,8 @@ class ZoneRoom{
       s.clearLesson?.(true);
       for(const o of s.ledgeArt||[])o.destroy();s.ledgeArt=null;
       const keep=keepBgImg&&this._bgImg?this._bgImg:null;
-      const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr),
+      /* 物件池（粒子、殘影和它的武器圖、狼影）跨房沿用：清掉了池子還指著它，下次出影子就出錯 */
+      const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).flatMap(g=>[g.spr,g.arm]),...(s.wolfEcho?.spr||[]),
         s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,...(s.sayParts||[]), /* 主線字幕講到一半換房，繼續講完 */
         s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im].filter(Boolean));
       const calm=o=>{s.tweens?.killTweensOf?.(o);o.list?.forEach?.(calm)}; /* 容器裡的小物件也有自己的動畫，要一起停 */
@@ -841,6 +842,8 @@ class ZoneRoom{
         kid.destroy?.();
       }
       s.candles=(s.candles||[]).filter(c=>c.active);
+      if(s.eliteG&&!s.eliteG.scene){s.eliteG=null;s.eliteDrawn=false} /* 蓄力警示圈被清掉了，下次重畫一個 */
+      if(s.wolfEcho)s.wolfEcho.path.length=0; /* 上一房跑過的位置不拿到下一房用 */
       if(!keep&&this._bgImg){s.tweens?.killTweensOf?.(this._bgImg);this._bgImg.destroy?.();this._bgImg=null}
     }
     if(!keepBgTex)s.dropTexture(this.data.bg);
