@@ -555,7 +555,11 @@
     const next=()=>{if(asked!==state){asked=state;answer=ZonePuzzle.solve(PuzzleFrames,id,state)?.[0]||null}return answer};
     function point(){
       const a=next();if(!a)return [-999,-999];
-      if(a.type==="pick"){const p=placeOf(a.id);return p?[p.x,p.y-20]:[-999,-999]}
+      if(a.type==="pick"){
+        const at=def.slotById[state.at[a.id]],cord=at&&slots[at.id]?.cord; /* 掛在門上的牌和畫要按旁邊的取物鉤，不是門本身 */
+        if(cord)return [cord.x,at.y-60];
+        const p=placeOf(a.id);return p?[p.x,p.y-20]:[-999,-999];
+      }
       if(a.type==="drop"){const spot=def.places[a.id][state.hold];return [X(spot.x),spot.y-16]}
       if(a.type==="use")return [bells[a.id].x,bells[a.id].b.y-40];
       if(portals[a.id])return [portals[a.id].x,portals[a.id].p.y-90];

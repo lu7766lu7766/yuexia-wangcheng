@@ -273,6 +273,37 @@ test('v91 每一間解謎房都有重置：弄亂（含讀檔）後按下去回�
   assert.ok(untouched.length <= 3, untouched.join());
 });
 
+test('v91 畫廊：要取下門上的牌或畫時，提示指向旁邊的取物鉤', { timeout: 600000 }, async t => {
+  const page = await open(t);
+  let checked = 0;
+  for (const key of ['frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-7', 'frames-8']) {
+    await go(page, key);
+    /* 照最短解走到第一個「從門上取下」之前，寫成存檔再進房 */
+    const found = await page.evaluate(() => {
+      const q = battleScene.quest, id = q.things.find(o => o.type === 'fr-board').board.room, def = PuzzleFrames.rooms[id];
+      let st = PuzzleFrames.start(id);
+      for (const a of ZonePuzzle.solve(PuzzleFrames, id, st) || []) {
+        const h = a.type === 'pick' && def.slotById[st.at[a.id]];
+        if (h && (h.kind === 'door' || h.doorTo) && !st.hold) {
+          const w = zoneWorld(q.zoneId);
+          w.puzzle = { ...w.puzzle, [q.key]: { v: st.v, island: st.island, at: Object.entries(st.at).map(([i, l]) => i + ':' + l), on: Object.keys(st.on), hung: Object.keys(st.seen.hung) } }; save();
+          return { slot: h.x, item: a.id };
+        }
+        st = PuzzleFrames.apply(st, a);
+      }
+      return null;
+    });
+    if (!found) continue;
+    await go(page, key);
+    const got = await page.evaluate(() => { const b = battleScene.quest.things.find(o => o.type === 'fr-board').board; return { next: b.next(), x: b.point()[0], ox: b.ox }; });
+    assert.equal(got.next.id, found.item, key);
+    assert.equal(got.x, found.slot + got.ox + 64, key + ' 要指向取物鉤');
+    checked++;
+  }
+  assert.ok(checked > 0, '至少一間有「從門上取下」的步驟');
+  console.log('取物鉤指向檢查 ' + checked + ' 房');
+});
+
 test('v91 重置鍵：沒動過只說一句；鍵盤 Tab／Enter／Esc 可用；戰鬥中不能按；解開後收起', { timeout: 600000 }, async t => {
   const page = await open(t);
   assert.equal(await page.isVisible('#btnReset'), false, '沒有機關的房不出現');
