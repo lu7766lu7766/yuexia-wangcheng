@@ -181,7 +181,12 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); });
   assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：找三把鑰匙打開城門（3/3）');
   await jump(page, 'court', 'toBridge'); await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 10000 });
-  assert.deepEqual(await page.evaluate(() => [battleScene.quest.goal(), $('tutorialMsg').textContent]), ['目標：走進內門機房', '城門打開了！裡面還有一道內門，從大門走進去。'] /* v83 城門後先是內門機房 */);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.goal(), $('tutorialMsg').textContent]), ['目標：到大門旁的石座拿獸印', '城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。']);
+  /* v92 能力要在路上拿：石座拿獸印、化狼鑽過矮拱，目標才指向內門機房 */
+  await up(page, 815); await page.waitForFunction(() => relicUnlocked('wolf') && battleScene.quest.phase === 'explore', null, { timeout: 15000 });
+  await page.evaluate(async () => { for (const m of battleScene.mobs.getChildren()) m.disableBody(true, true); await battleScene.loadFormArt('wolf'); T.put(815); battleScene.face = 1; battleScene.mana = 100; battleScene.transform('狼'); });
+  await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人');
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：走進內門機房'); /* v83 城門後先是內門機房 */
 });
 
 test('探索倒下：回到進房的門口、血補一半、機關保留、不算敗北', { timeout: 90000 }, async t => {

@@ -55,6 +55,13 @@ async function ride(page) {
 async function take(page, from, op) {
   await jump(page, from);
   const vertical = op.dir === 'up' || op.dir === 'down';
+  /* v92 前庭大門還要點亮獸印：先明確給狼、真的鑽過矮拱 */
+  if (from === 'court' && op.id === 'gate') {
+    await run(page, async () => { S.relics = { ...S.relics, wolf: true }; await battleScene.loadFormArt('wolf'); });
+    await put(page, 815, 470); await page.waitForTimeout(250);
+    await run(page, () => { const s = battleScene; s.face = 1; s.mana = 100; s.transform('狼'); });
+    await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人', null, { timeout: 15000 });
+  }
   const spot = await run(page, id => {
     const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id);
     if (q.id === 'rest') return { x: 120, y: 470, type: 'door' };

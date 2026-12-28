@@ -106,6 +106,13 @@ async function clearCity(page) {
   assert.equal(await page.evaluate(() => battleScene.quest.gateOpen), false, '沒有鑰匙城門不開');
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'toBridge'); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 40000 });
+  /* v92 大門還要點亮獸印：大門旁的石座拿獸印，化成狼鑽過矮拱 */
+  await page.evaluate(() => battleScene.hero.setPosition(815, 470));
+  await page.waitForFunction(() => battleScene.quest.thing('ability-wolf').use, null, { timeout: 40000 });
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('ability-wolf')));
+  await page.waitForFunction(() => battleScene.quest.phase === 'explore' && relicUnlocked('wolf'), null, { timeout: 40000 });
+  await page.evaluate(async () => { const s = battleScene; for (const m of s.mobs.getChildren()) m.disableBody(true, true); /* 矮拱旁的骷髏會打斷狼衝，這裡只驗流程 */ await s.loadFormArt('wolf'); s.hero.setPosition(815, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 815; s.face = 1; s.mana = 100; s.transform('狼'); });
+  await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人', null, { timeout: 40000 });
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('engine1');
   await page.evaluate(() => { zoneWorld().solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); Zones.enter('court', 'gate'); }); await zone('court');
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('square');
