@@ -13,7 +13,7 @@ const ResetKey=(()=>{
   return {sync,hide:()=>sync(null)};
 })();
 
-Object.assign(ZoneRoom.prototype,{
+if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
   /* 解開以前才有得重置；只有伏擊的房間（noReset）沒有盤面 */
   resettable(){return this.puzzleOpen&&!this.data.noReset},
   /* 現在不能按的原因；空字串＝可以按。怪物還在就不行，不能拿重置跳過戰鬥 */
@@ -36,6 +36,7 @@ Object.assign(ZoneRoom.prototype,{
   doReset(){
     const s=this.s;
     if(s.quest!==this||!this.resettable()||this.resetBlock())return;
+    const gate=Castle.gateStatus(this.zoneId);if(!gate.open){this.say0(gate.reason);return} /* 老師剛關掉這一區：盤面先不要動 */
     /* 鐘調寬、沙漏這些是照顧玩家的設定，提示走到哪也留著：重置的只有機關 */
     const [x,y]=this.entry,keep={fails:this.fails,free:this.free,hint:this.hint,idle:this.idle,boards:this.boards};
     if(typeof Carry!=="undefined")Carry.cancel(); /* 先把手上的東西放回去，再寫回一開始 */

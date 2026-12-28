@@ -634,7 +634,7 @@ class ZoneRoom{
   dispose({keepBgTex=false,keepBgImg=false,clearKids=false}={}){
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
-    ResetKey.hide();
+    if(typeof ResetKey!=="undefined")ResetKey.hide();
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
     s.shardPickups=null;s.hallChest=null;
     this._world?.off("worldstep",this._onStep);
@@ -1200,7 +1200,7 @@ class ZoneRoom{
   won(){}
   look(){}
   update(time,dt){
-    ResetKey.sync(this);
+    if(typeof ResetKey!=="undefined")ResetKey.sync(this);
     const s=this.s,h=s.hero,b=h.body,calm=s.fxReduced;
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
