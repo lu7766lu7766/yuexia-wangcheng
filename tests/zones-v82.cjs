@@ -338,14 +338,14 @@ test('斷崖：缺口上方二段跳不被吃掉、掉進坑不能橫移鑽回�
   const page = await open(t); await start(page);
   const r = await page.evaluate(() => {
     const s = battleScene, q = s.quest; T.freeze();
-    T.put(560, GROUND_Y - 20); s.hero.setVelocityY(400); const soon = s.landingSoon(); s.hero.setVelocity(0, 0);
-    T.put(300); T.step(30); $('tutorialMsg').textContent = '';
-    T.put(484, GROUND_Y + 18); let climbed = false; BattleInput.axisX = -1;
-    for (let i = 0; i < 6; i++) { T.step(); if (s.hero.x < 480 && !/掉下去了/.test($('tutorialMsg').textContent)) climbed = true; }
+    T.put(1010, GROUND_Y - 20); s.hero.setVelocityY(400); const soon = s.landingSoon(); s.hero.setVelocity(0, 0);
+    T.put(750); T.step(30); $('tutorialMsg').textContent = '';
+    T.put(934, GROUND_Y + 18); let climbed = false; BattleInput.axisX = -1;
+    for (let i = 0; i < 6; i++) { T.step(); if (s.hero.x < 930 && !/掉下去了/.test($('tutorialMsg').textContent)) climbed = true; }
     BattleInput.axisX = 0; T.step(30);
     const out = { soon, climbed, rescued: /掉下去了/.test($('tutorialMsg').textContent), x: Math.round(s.hero.x) }; T.wake(); return out;
   });
-  assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 420, '回到橋前 ' + r.x);
+  assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 870, '回到橋前 ' + r.x);
   await lab(page, BALCONY, UPSTAIRS);
   assert.deepEqual(await page.evaluate(() => { const s = battleScene; T.freeze(); T.put(600); T.step(20); const a = s.quest.safe.map(Math.round); T.put(1620, 345); T.step(20); const b = s.quest.safe.map(Math.round); T.wake(); return [a, b]; }), [[600, 470], [600, 470]]);
 });
@@ -420,7 +420,7 @@ test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」'
 test('講話先站定（蝙蝠也不能飄走）；坑壁夾制狼衝共用；中台落腳點記高度；牌子避開小地圖；門有自己的拒絕話', { timeout: 120000 }, async t => {
   const page = await open(t); await start(page);
   /* 右邊是走過邊緣的路口：橋沒放下，站到缺口另一側往右走也出不去 */
-  await page.evaluate(() => T.put(1090)); await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent)); await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => T.put(1540)); await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent)); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'bridge');
   assert.deepEqual(await page.evaluate(() => {
     const s = battleScene, q = s.quest; T.freeze(); T.put(950, 500); const x = q.clampX(950, 1350); T.put(100); return [x < 1230 && x > 930, x !== 1350];
