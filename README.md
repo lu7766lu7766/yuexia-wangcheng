@@ -17,8 +17,16 @@
 - 問答解鎖 ARPG 戰鬥，學生自選闖關或打怪
 - 存檔：Google OAuth＋Sheets＋Apps Script，還原卡環境雲端存檔
 
-## 試玩序章 v89
+## 試玩序章與第 1 章 v90
 
+- v90：**第 1 章「石骨迴廊」開放**，從大廳地板的裂口搭升降台下去，共 35 個房間（小主幹 `zone-ch1.js`、共用收尾 `ch1-common.js`，圖在 `assets/hd90`、音效在 `assets/sfx90`、配樂在 `assets/bgm90`）。
+  - 疊石庭（`zone-stack.js`）：搬石頭、疊塔、分堆、上架，抱在手上的東西看得見。
+  - 懸門畫廊（`zone-frames.js`）：替拱門掛門牌決定通往哪座島，把畫掛進畫框變成真的橋、燈、梯子。
+  - 石巨人之廳（`zone-giant.js`）：替石巨人裝頭、身、腳與核心，讓它站起來當橋、當升降台。
+  - 章末首領「無名骸骨」（`boss-nameless.js`）：三個階段，倒下後從倒下的階段重來；打贏拿到遺物「刻名骨牌」，打開地圖就能傳回啟用過的回音門。
+  - 新增 12 件裝備、三位守衛、石骨兵與滾石蟲、第 1 章地圖探索獎勵與課堂筆記；旅誌密語帶得走第 1 章進度，舊碼照樣讀得進來。
+  - 老師的關卡開關可加「石骨迴廊、疊石庭、懸門畫廊、石巨人之廳」四欄；試算表還沒加欄時，測試期間算開放、正式上課算未開放。
+  - 回歸測試：`tests/ch1-*.cjs`、`tests/frames-v90.cjs`、`tests/giant-v90.cjs`、`tests/carry-v90.cjs`、`tests/puzzle-{stack,frames,giant}.test.cjs`、`tests/quiz-words-v90.test.cjs`。
 - v89：**回信室改成大地圖上的十個房間**，序章五個分區到齊（`zone-reply.js`、盤面規則 `puzzle-gates.js`，圖在 `assets/hd88`、音效在 `assets/sfx89`；回歸測試 `tests/reply-v88.cjs`、`tests/puzzle-gates.test.cjs`，檔名沿用開發時的編號）。
   - 打開月門、星門會讓石頭長高變成踏腳石；後開的要先關，橫樑上的燈記著開門的先後。
   - 第 8 房失控長廊可以自由開關追逐；過關後捷徑梯通回主幹上層迴廊，石縫密室要變霧才進得去。

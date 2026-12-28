@@ -1,0 +1,537 @@
+/* v90 第 1 章 關 1 疊石庭：三職用按鍵從主幹走完整關、每個開口雙向走、無入口進房、亂按、歸位、讀檔、蝙蝠密室、老師單開。
+   解謎房的搬石頭用真的按鍵（按上抱起／放下、走路與一般跳上石塔）；房內走到按得到的位置用直接擺放代替。
+   盤面解法由 puzzle-stack.js 在 node 裡搜出來。設 SHOTS=資料夾 會順便存截圖（含手機尺寸）。 */
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+const P = require(path.join(ROOT, 'puzzle-stack.js'));
+const ROOMS = ['2', '3', '4', '5', '7', '8'];
+const PHONE = { width: 844, height: 390 };
+
+/* 從起手盤面搜最短解（不含歸位、走出門） */
+function solve(n) {
+  const start = P.start(n), key = s => JSON.stringify(P.save(s)), seen = new Map([[key(start), null]]), queue = [start];
+  while (queue.length) {
+    const s = queue.shift();
+    if (P.rooms[n].unlocked(s)) {
+      const steps = [];
+      for (let k = key(s); seen.get(k); k = seen.get(k).from) steps.unshift(seen.get(k));
+      return { steps, end: s };
+    }
+    for (const a of P.actions(s)) {
+      if (a.id === 'reset' || a.id === 'exit') continue;
+      const next = P.apply(s, a), k = key(next);
+      if (!seen.has(k)) { seen.set(k, { from: key(s), a, before: s, after: next }); queue.push(next); }
+    }
+  }
+  throw new Error('無解：' + n);
+}
+const solutions = Object.fromEntries(ROOMS.map(n => [n, solve(n)]));
+/* 解完以後存檔裡的樣子 */
+const record = n => {
+  const s = solutions[n].end;
+  return { at: Object.entries(s.at).map(([i, l]) => i + ':' + l), on: Object.keys(s.on), seen: s.seen ? ['key'] : [] };
+};
+const startRecord = n => Object.entries(P.start(n).at).map(([i, l]) => i + ':' + l).sort();
+
+async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 }, touch = false, trial = true } = {}) {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('dialog', d => d.accept());
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto('http://localhost');
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async ([j, tr]) => {
+    TRIAL.on = tr; AIR_JUMP.trial = false;
+    await showSelect(); S.tutorialDone = true; FOES.off = true;
+    pickJob(j); startGame();
+  }, [job, trial]);
+  await inRoom(page, 'trunk-hall');
+  return page;
+}
+
+const inRoom = (page, key) => page.waitForFunction(k => {
+  const q = battleScene?.quest;
+  return q?.key === k && battleScene.hero?.body?.blocked.down && !q.busy && q.phase !== 'scene' && !enteringExplore;
+}, key, { timeout: 30000 });
+/* 測試用的直接換房（只用在開口、亂按、讀檔那幾項；整關走一遍不用） */
+const enter = async (page, key, at = '') => {
+  await page.evaluate(([k, a]) => { if (battleScene.quest) battleScene.quest.old = true; Zones.enter(k, a); }, [key, at]);
+  await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old);
+  await inRoom(page, key);
+  await page.waitForTimeout(400);
+};
+const put = (page, x, y) => page.evaluate(([x, y]) => { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, [x, y]);
+const hero = page => page.evaluate(() => ({ x: battleScene.hero.x, y: battleScene.hero.body.bottom, form: battleScene.form, room: battleScene.quest.key }));
+const landed = async page => {
+  await page.waitForTimeout(120);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.y) < 2, null, { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(60);
+};
+const press = async (page, key = 'ArrowUp', ms = 70) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+const closeTalk = page => page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
+const shot = async (page, name) => {
+  if (!process.env.SHOTS) return;
+  fs.mkdirSync(process.env.SHOTS, { recursive: true });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(process.env.SHOTS, name + '.png') });
+};
+
+/* 島的左右界與踏面高度（畫面座標） */
+const island = (page, id) => page.evaluate(id => {
+  const b = battleScene.quest.stack, r = b.room.sites[id], [x1, x2] = b.g.span(r.left, r.right);
+  return { x1, x2, y: b.siteY(id) ?? 470 };
+}, id);
+
+/* 用按鍵從一座島走或跳到另一座 */
+async function hop(page, from, to) {
+  const a = await island(page, from), b = await island(page, to);
+  const overlap = [Math.max(a.x1, b.x1), Math.min(a.x2, b.x2)], dir = b.x1 + b.x2 > a.x1 + a.x2 ? 1 : -1;
+  const arrow = dir > 0 ? 'ArrowRight' : 'ArrowLeft', cx = (b.x1 + b.x2) / 2;
+  const there = h => Math.abs(h.y - b.y) < 5 && h.x >= b.x1 - 24 && h.x <= b.x2 + 24;
+  const jump = async () => { await page.keyboard.down('Space'); await page.waitForTimeout(420); await page.keyboard.up('Space'); await landed(page); };
+  const holdUntil = async (key, ms, done) => {
+    await page.keyboard.down(key);
+    for (const t = Date.now(); Date.now() - t < ms;) { if (done(await hero(page))) break; await page.waitForTimeout(16); }
+    await page.keyboard.up(key);
+    await landed(page);
+  };
+  const wide = overlap[1] - overlap[0] > 16;
+  if (b.y > a.y + 2 && wide) { /* 往下：走出石頭邊緣 */
+    const d = b.x2 >= a.x2 - 24 ? 1 : b.x1 <= a.x1 + 24 ? -1 : dir;
+    await put(page, d > 0 ? a.x2 - 14 : a.x1 + 14, a.y);
+    await landed(page);
+    /* 過了邊緣就放手（多走會越過下面那塊）；還站在上面就再點一下 */
+    for (let k = 0; k < 8 && Math.abs((await hero(page)).y - a.y) < 5; k++) {
+      await holdUntil(d > 0 ? 'ArrowRight' : 'ArrowLeft', k ? 40 : 700, h => h.y > a.y + 2 || (d > 0 ? h.x >= a.x2 + 12 : h.x <= a.x1 - 12));
+    }
+    if ((await hero(page)).y > b.y + 4) { await put(page, cx, (await hero(page)).y); await landed(page); await jump(); }
+    const h = await hero(page);
+    assert.ok(Math.abs(h.y - b.y) < 5 && (b.y >= 468 || h.x >= b.x1 - 24 && h.x <= b.x2 + 24), `往下 ${from}→${to} 落在 (${h.x | 0},${h.y | 0})`);
+    return;
+  }
+  if (b.y < a.y - 2 && wide) { /* 正上方：原地往上跳 */
+    await put(page, (overlap[0] + overlap[1]) / 2, a.y);
+    await landed(page);
+    await jump();
+  } else {
+    const gap = Math.max(0, b.x1 - a.x2, a.x1 - b.x2), leap = b.y < a.y - 2 || gap > 0;
+    await put(page, dir > 0 ? a.x2 - 14 : a.x1 + 14, a.y);
+    await landed(page);
+    await page.keyboard.down(arrow);
+    if (leap) await page.keyboard.down('Space');
+    const t0 = Date.now();
+    while (Date.now() - t0 < 3000) {
+      const h = await hero(page);
+      if ((dir > 0 ? h.x >= Math.min(cx, b.x1 + 40) : h.x <= Math.max(cx, b.x2 - 40)) && (!leap || Date.now() - t0 > 200)) break;
+      await page.waitForTimeout(16);
+    }
+    await page.keyboard.up(arrow);
+    if (leap) { await page.waitForTimeout(Math.max(0, 420 - (Date.now() - t0))); await page.keyboard.up('Space'); }
+    await landed(page);
+    if (b.y > a.y + 2 && Math.abs((await hero(page)).y - b.y) >= 5) { /* 往下的石頭被橋面蓋住：走到橋頭掉到地面再跳上去 */
+      await holdUntil(arrow, 3000, h => h.y >= 466);
+      if (b.y < 466) { await put(page, cx, 470); await landed(page); await jump(); }
+    }
+  }
+  if (!there(await hero(page))) { /* 跳過頭或差一點：跟玩家一樣走兩步修正（各職業走速不同） */
+    const back = (await hero(page)).x > cx; /* 走到目標中央就放手，多走會掉出石台 */
+    await holdUntil(back ? 'ArrowLeft' : 'ArrowRight', 1500, q => back ? q.x <= cx + 6 : q.x >= cx - 6);
+  }
+  const h = await hero(page);
+  assert.ok(there(h), `${from}→${to} 落在 (${h.x | 0},${h.y | 0})，要 x ${b.x1 | 0}～${b.x2 | 0} y ${b.y | 0}`);
+}
+
+/* 照解法一步步做：抱、放、拉桿 */
+async function act(page, step) {
+  const { a, before } = step;
+  if (a.type === 'go') return hop(page, before.island, a.id);
+  const spot = await page.evaluate(([type, id, isl]) => {
+    const b = battleScene.quest.stack;
+    if (type === 'pick') return { x: b.state.at[id].startsWith('home:') ? b.sprites[id].sprite.x : b.reachX(b.state.at[id]), island: isl };
+    if (type === 'put') return { x: b.reachX(id), island: b.room.slots[id].island };
+    if (type === 'drop') return { x: b.g.X(b.room.homes[id]?.[b.heldId()] ?? b.room.sites[id].x), island: id };
+    return { x: b.g.X(b.room.controls[id].x), island: b.room.controls[id].island };
+  }, [a.type, a.id, before.island]);
+  const at = await island(page, spot.island);
+  const x = a.type === 'use' ? spot.x : Math.max(at.x1 + 4, Math.min(at.x2 - 4, spot.x));
+  await put(page, x, at.y);
+  await landed(page);
+  await page.waitForTimeout(150);
+  assert.ok(Math.abs((await hero(page)).y - at.y) <= 5, `${a.type} ${a.id}：站不住`);
+  await press(page);
+  await page.waitForTimeout(450);
+  const got = await page.evaluate(() => { const b = battleScene.quest.stack; return { at: b.state.at, on: b.state.on, held: b.heldId() }; });
+  if (a.type === 'pick') assert.equal(got.held, a.id, `抱起 ${a.id}`);
+  if (a.type === 'put') assert.equal(got.at[before.hold], a.id, `${before.hold} 放進 ${a.id}`);
+  if (a.type === 'drop') assert.equal(got.at[before.hold], 'home:' + a.id, `${before.hold} 放回石堆`);
+  if (a.type === 'use' && a.id !== 'key') assert.equal(got.on[a.id], true, `拉 ${a.id}`);
+}
+
+/* 解謎房：照解法解完，再走到出口那座島 */
+async function play(page, n) {
+  await inRoom(page, 'stack-' + n);
+  await page.waitForTimeout(600);
+  for (const step of solutions[n].steps) await act(page, step);
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(k => zoneWorld('ch1-stack').solved.includes(k), 'stack-' + n), true, n + ' 房解開');
+  assert.equal(await page.evaluate(() => battleScene.quest.stack.gateShown()), false, n + ' 房解開後石閘的圖收起來');
+  const queue = [[solutions[n].end, []]], seen = new Set([solutions[n].end.island]);
+  while (queue.length) {
+    const [s, route] = queue.shift();
+    if (s.island === P.rooms[n].door) { for (const [from, to] of route) await hop(page, from, to); return; }
+    for (const a of P.actions(s)) {
+      if (a.type !== 'go' || a.id === 'exit' || seen.has(a.id)) continue;
+      seen.add(a.id);
+      queue.push([P.apply(s, a), [...route, [s.island, a.id]]]);
+    }
+  }
+  assert.fail(n + ' 房解完走不到出口');
+}
+
+/* 第 9 房守衛：走到石匠像前按上 → 對話 → 答三題 → 必須對戰（這裡直接判勝）→ 倒下疊回 → 結算 → 回倒塔 */
+async function guard(page, tag) {
+  await put(page, await page.evaluate(() => battleScene.quest.data.bossX - 110), 470);
+  await landed(page);
+  await press(page);
+  await page.waitForFunction(() => QuestUi.mode === 'say');
+  await closeTalk(page);
+  await page.waitForFunction(() => QuestUi.mode === 'quiz');
+  await shot(page, tag('stack-9-quiz'));
+  assert.equal(await page.evaluate(() => battleScene.quest.deal.length), 3);
+  await page.evaluate(() => { QuestUi.state.picks = battleScene.quest.deal.map(i => i.ansIndex); QuestUi.lock = 0; QuestUi.submit(); });
+  await page.waitForFunction(() => QuestUi.mode === 'say');
+  await closeTalk(page);
+  await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
+  await page.waitForTimeout(2500);
+  await shot(page, tag('stack-9-fight'));
+  await page.evaluate(() => battleScene.quest.won());
+  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await shot(page, tag('stack-9-result'));
+  const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });
+  assert.ok(got.solved.includes('stack-guard') && got.short.includes('trunk'), JSON.stringify(got));
+  await page.evaluate(() => { QuestUi.lock = 0; });
+  await page.getByRole('button', { name: '繼續' }).click();
+  await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
+  await page.getByRole('button', { name: '回倒塔看看' }).click();
+  await inRoom(page, 'stack-8');
+}
+
+/* 用目前這一房的開口走到下一房：左右走出邊緣，上下站到樓梯前按上 */
+async function leave(page, to) {
+  const op = await page.evaluate(to => {
+    const o = Castle.openings(battleScene.quest.key).find(o => o.to === to);
+    return o && { dir: o.dir, x: o.x ?? null, y: o.y ?? 470 };
+  }, to);
+  assert.ok(op, '有通到 ' + to + ' 的開口');
+  if (op.dir === 'up' || op.dir === 'down') {
+    await put(page, op.x, op.y);
+    await landed(page);
+    await press(page);
+  } else {
+    const key = op.dir === 'right' ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down(key);
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 20000 }).finally(() => page.keyboard.up(key));
+  }
+  await inRoom(page, to);
+}
+
+for (const job of ['builder', 'mechanic', 'appraiser']) {
+  const phone = job === 'mechanic';
+  test(`疊石庭整關走一遍（${job}${phone ? '，手機尺寸' : ''}）：從主幹走進去，解六間房走到守衛房`, { timeout: 600000 }, async t => {
+    const page = await open(t, phone ? { job, viewport: PHONE, touch: true } : { job });
+    const tag = name => name + '-' + job + (phone ? '-m' : '');
+    /* 主幹底層大廳 → 升降台（按上）→ 岔路廳 → 疊石庭 */
+    await put(page, 700, 470); await landed(page); await press(page);
+    await inRoom(page, 'ch1-lift');
+    await leave(page, 'ch1-fork');
+    await put(page, 90, 470); await landed(page);
+    await leave(page, 'stack-1');
+    await shot(page, tag('stack-1'));
+    await leave(page, 'stack-2');
+    for (const [n, next] of [['2', 'stack-3'], ['3', 'stack-4'], ['4', 'stack-5'], ['5', 'stack-6'], ['7', 'stack-8'], ['8', 'stack-9']]) {
+      if (n === '7') {
+        await inRoom(page, 'stack-6');
+        await page.waitForFunction(() => zoneWorld('ch1-stack').solved.includes('stack-6'), null, { timeout: 30000 });
+        await shot(page, tag('stack-6'));
+        await put(page, 1000, 470); await landed(page);
+        await leave(page, 'stack-7');
+      }
+      await shot(page, tag('stack-' + n));
+      await play(page, n);
+      await shot(page, tag('stack-' + n + '-solved'));
+      await leave(page, next);
+    }
+    await shot(page, tag('stack-9'));
+    await guard(page, tag);
+    /* 打贏後第 8 房的梯子放下來：從那裡回岔路廳 */
+    await put(page, ...await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1short'); return [t.x, t.base]; }));
+    await landed(page);
+    await shot(page, tag('stack-8-ladder'));
+    await press(page);
+    await inRoom(page, 'ch1-fork');
+  });
+}
+
+test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；樓梯和高台出口都通', { timeout: 400000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'stack-1');
+  await page.evaluate(([records, rooms]) => {
+    const w = zoneWorld('ch1-stack');
+    w.puzzle = Object.fromEntries(rooms.map((n, i) => ['stack-' + n, records[i]]));
+    w.solved = ['stack-2', 'stack-3', 'stack-4', 'stack-5', 'stack-6', 'stack-7', 'stack-8'];
+  }, [ROOMS.map(record), ROOMS]);
+  const pairs = await page.evaluate(() => ['ch1-fork', ...Array.from({ length: 10 }, (_, i) => 'stack-' + (i + 1))]
+    .flatMap(k => Castle.openings(k).filter(o => o.to && (k.startsWith('stack') || o.to.startsWith('stack')))
+      .map(o => ({ from: k, to: o.to, at: o.at, dir: o.dir, secret: !!o.ability }))));
+  assert.ok(pairs.length >= 20, '開口數 ' + pairs.length);
+  for (const p of pairs.filter(p => !p.secret)) {
+    /* 從對面那一側進來，人就站在這個開口邊上 */
+    await enter(page, p.from, await page.evaluate(([from, to]) => Castle.openings(from).find(o => o.to === to).id, [p.from, p.to]));
+    const before = await hero(page);
+    assert.ok(before.y <= 476, `${p.from} 進房後站得住（y=${before.y | 0}）`);
+    if (p.from === 'ch1-fork') { await put(page, 90, 470); await landed(page); }
+    if (p.dir === 'left' || p.dir === 'right') {
+      /* 進房落點可能離邊緣有一段，但同一個高度直接走得到 */
+      await leave(page, p.to);
+    } else await leave(page, p.to);
+    const h = await hero(page);
+    assert.ok(h.y <= 476, `${p.from}→${p.to} 落地 y=${h.y | 0}`);
+    await page.waitForTimeout(500);
+    assert.equal((await hero(page)).room, p.to, `${p.from}→${p.to} 走過去不會馬上彈回`);
+  }
+});
+
+test('每房不帶入口進房：站在地上、走得動、不掉坑', { timeout: 300000 }, async t => {
+  const page = await open(t, { viewport: PHONE, touch: true });
+  for (let i = 1; i <= 10; i++) {
+    const key = 'stack-' + i;
+    await enter(page, key);
+    const a = await hero(page);
+    assert.ok(a.y <= 476 && a.x > 0, `${key} 落點 (${a.x | 0},${a.y | 0})`);
+    await shot(page, key + '-entry-m');
+    const dir = a.x > 500 ? 'ArrowLeft' : 'ArrowRight';
+    await press(page, dir, 250);
+    await landed(page);
+    const b = await hero(page);
+    assert.equal(b.room, key);
+    assert.ok(Math.abs(b.x - a.x) > 20, key + ' 走得動');
+  }
+});
+
+test('守衛房：出題前打不到守衛、可以走回倒塔；打贏後重進仍可離開', { timeout: 300000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'stack-9', 'from-8');
+  const x = await page.evaluate(() => battleScene.quest.data.bossX - 120);
+  await put(page, x, 470); await landed(page);
+  for (let i = 0; i < 6; i++) await press(page, 'z', 120);
+  assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore', '沒答題不能開戰');
+  await leave(page, 'stack-8');
+  await page.evaluate(() => { zoneWorld('ch1-stack').solved.push('stack-guard'); });
+  await enter(page, 'stack-9', 'from-8');
+  await leave(page, 'stack-8');
+});
+
+test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不會誤觸', { timeout: 500000 }, async t => {
+  const page = await open(t);
+  let seed = 7;
+  const rand = n => (seed = (seed * 48271) % 2147483647) % n;
+  for (const n of ROOMS) {
+    await enter(page, 'stack-' + n);
+    /* 只用按鍵亂走、亂跳、亂按上（不把人擺到機關旁邊） */
+    for (let i = 0; i < 70; i++) {
+      const key = ['ArrowLeft', 'ArrowRight', 'Space', 'ArrowUp', 'ArrowUp'][rand(5)];
+      if (key === 'Space') await page.keyboard.down(rand(2) ? 'ArrowLeft' : 'ArrowRight');
+      await press(page, key, key === 'ArrowUp' ? 70 : 80 + rand(380));
+      await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowRight');
+      await page.waitForTimeout(60);
+      await closeTalk(page);
+      if ((await hero(page)).room !== 'stack-' + n) await enter(page, 'stack-' + n); /* 走出這一房了就回來 */
+    }
+    assert.equal(await page.evaluate(k => zoneWorld('ch1-stack').solved.includes(k), 'stack-' + n), false, n + ' 房亂按不會解開');
+    /* 從任何盤面都回得到起點：重進一次房（手上的放回原位），走到鈴前按上 */
+    await enter(page, 'stack-' + (n === '2' ? '3' : '2'));
+    await enter(page, 'stack-' + n);
+    const bell = await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1bell' && t.base >= 460) || battleScene.quest.things.find(t => t.type === 'c1bell'); return { x: t.x, y: t.base }; });
+    await put(page, bell.x, bell.y); await landed(page); await press(page); await page.waitForTimeout(400);
+    const at = await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort());
+    assert.deepEqual(at, startRecord(n), n + ' 房歸位');
+  }
+  /* 抱著石頭敲不了鈴 */
+  await enter(page, 'stack-2');
+  const stone = await page.evaluate(() => ({ x: battleScene.quest.stack.sprites.small.sprite.x }));
+  await put(page, stone.x, 470); await landed(page); await press(page); await page.waitForTimeout(400);
+  const held = await page.evaluate(() => battleScene.quest.stack.heldId());
+  assert.ok(held, '抱起來了');
+  assert.equal(await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').r), -1);
+  /* 抱著不能攻擊 */
+  await press(page, 'z');
+  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held);
+});
+
+test('讀檔：放好的石頭和拉過的桿都在，手上的東西回到上次放下的地方', { timeout: 300000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'stack-4');
+  const steps = solutions['4'].steps;
+  let i = 0;
+  while (i < steps.length && steps[i].a.type !== 'put') await act(page, steps[i++]);
+  await act(page, steps[i++]);
+  const placed = steps[i - 1];
+  while (i < steps.length && steps[i].a.type !== 'pick') await act(page, steps[i++]);
+  await act(page, steps[i++]); /* 第二塊抱在手上 */
+  assert.ok(await page.evaluate(() => battleScene.quest.stack.heldId()));
+  await page.evaluate(() => { save(true); flushAuto(); });
+  await page.reload();
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(() => { TRIAL.on = true; AIR_JUMP.trial = false; FOES.off = true; continueGame(); });
+  await inRoom(page, 'stack-4');
+  const got = await page.evaluate(() => ({ at: battleScene.quest.stack.state.at, held: battleScene.quest.stack.heldId() }));
+  assert.equal(got.held, null);
+  assert.equal(got.at[placed.before.hold], placed.a.id, '放好的石頭還在架子上');
+  const other = steps[i - 1].a.id;
+  assert.ok(got.at[other].startsWith('home:'), other + ' 回到石堆');
+  /* 壞掉的紀錄不會卡死：整房回起手盤面 */
+  await page.evaluate(() => { zoneWorld('ch1-stack').puzzle['stack-4'] = { at: ['one:nowhere'], on: ['exit', 'x'], seen: [] }; });
+  await enter(page, 'stack-3');
+  await enter(page, 'stack-4');
+  assert.deepEqual(await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort()), startRecord('4'));
+});
+
+test('蝙蝠密室：解開第 5 房以前不能變身，解開後變蝙蝠從樓梯上去拿寶箱', { timeout: 200000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; });
+  await enter(page, 'stack-5');
+  await press(page, '2', 100);
+  await page.waitForTimeout(500);
+  assert.equal((await hero(page)).form, '人', '解謎中不能變身');
+  const op = await page.evaluate(() => { const o = Castle.openings('stack-5').find(o => o.to === 'stack-10'); return { x: o.x, y: o.y ?? 470 }; });
+  await put(page, op.x, op.y); await landed(page); await press(page); await page.waitForTimeout(1200);
+  assert.equal((await hero(page)).room, 'stack-5', '沒變蝙蝠上不去');
+  await page.evaluate(r => { const w = zoneWorld('ch1-stack'); w.puzzle = { 'stack-5': r }; w.solved = ['stack-5']; }, record('5'));
+  await enter(page, 'stack-4');
+  await enter(page, 'stack-5');
+  await press(page, '2', 100);
+  await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 8000 });
+  await page.evaluate(([x, y]) => { const s = battleScene; s.hero.setPosition(x, y - 4); s.hero.setVelocity(0, 0); s.syncHeroBody(); }, [op.x, op.y]);
+  await page.waitForTimeout(500);
+  await press(page, 'ArrowUp', 120);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'stack-10', null, { timeout: 15000 });
+  await inRoom(page, 'stack-10');
+  const chest = await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1chest'); return { x: t.x, y: t.base, scraps: S.loot.scraps }; });
+  await put(page, chest.x, chest.y); await landed(page); await press(page); await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => S.loot.scraps), chest.scraps + 12);
+  await press(page); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => S.loot.scraps), chest.scraps + 12, '寶箱只開一次');
+  await shot(page, 'stack-10-chest');
+});
+
+test('老師只開「疊石庭」：岔路廳只有這一條路走得過去；沒開就有霧牆', { timeout: 200000 }, async t => {
+  const page = await open(t, { trial: false });
+  const gates = list => page.evaluate(list => {
+    Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門', '疊石庭', '懸門畫廊', '石巨人之廳', '無名骸骨'] };
+    Gates.partial = null; Gates.entered?.clear(); S.cls = '112'; S.lit = []; gatesChanged();
+  }, list);
+  const tryLeft = async () => {
+    await enter(page, 'ch1-fork');
+    await put(page, 90, 470); await landed(page);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowLeft');
+    await page.waitForTimeout(900);
+    return (await hero(page)).room;
+  };
+  await gates([]);
+  assert.equal(await page.evaluate(() => Castle.isOpen('ch1-stack')), false);
+  await gates(['ch1-boss']);
+  assert.equal(await tryLeft(), 'ch1-fork', '沒開疊石庭：過不去');
+  await gates(['ch1-stack']);
+  assert.equal(await page.evaluate(() => Castle.isOpen('ch1-frames')), false);
+  assert.equal(await tryLeft(), 'stack-1', '開了疊石庭：走得進去');
+});
+
+/* 螢幕座標（畫布 1170×540）上的 HUD：左上頭像與血條、右上三顆鈕 */
+const hudRects = () => {
+  const c = battleScene.game.canvas.getBoundingClientRect(), k = 1170 / c.width, m = 540 / c.height;
+  return ['.hud-avatar', '#hudHpBarWrap', '.mp-bar', '#hudLvBar', '#btnMap', '#btnEquip', '#btnMenu'].map(q => {
+    const b = document.querySelector(q).getBoundingClientRect();
+    return { q, l: (b.left - c.left) * k, t: (b.top - c.top) * m, r: (b.right - c.left) * k, b: (b.bottom - c.top) * m };
+  }).filter(r => r.r > r.l && r.b > r.t);
+};
+
+for (const [device, opts] of [['桌機', {}], ['手機', { viewport: PHONE, touch: true }]]) {
+  test(`${device}：站在最高的台子上，主角的頭和頭上符號都在畫面裡、不被血條和按鈕蓋住，地面也還看得到`, { timeout: 500000 }, async t => {
+    const page = await open(t, opts);
+    for (const n of ROOMS) {
+      await page.evaluate(([k, r]) => { const w = zoneWorld('ch1-stack'); (w.puzzle || (w.puzzle = {}))[k] = r; if (!w.solved.includes(k)) w.solved.push(k); }, ['stack-' + n, record(n)]);
+      await enter(page, 'stack-' + n);
+      const spots = await page.evaluate(() => {
+        const b = battleScene.quest.stack;
+        return Object.keys(b.room.sites).map(id => { const r = b.room.sites[id], [x1, x2] = b.g.span(r.left, r.right); return { id, x1, x2, y: b.siteY(id) ?? 470 }; });
+      });
+      const top = Math.min(...spots.map(s => s.y));
+      let measured = 0;
+      for (const spot of spots.filter(s => s.y <= top + 6)) {
+        await put(page, (spot.x1 + spot.x2) / 2, spot.y - 2);
+        await landed(page);
+        if (Math.abs((await hero(page)).y - spot.y) > 6) continue;
+        measured++;
+        for (const carrying of [false, true]) {
+          await page.evaluate(c => { const s = battleScene; s.markKind = () => 'new'; Object.defineProperty(s, 'carrying', { get: () => c, configurable: true }); }, carrying);
+          await page.waitForTimeout(1200);
+          const m = await page.evaluate(`(() => { const s = battleScene, cam = s.cameras.main, h = s.hero.body;
+            const box = b => ({ l: b.left - cam.scrollX, t: b.top - cam.scrollY, r: b.right - cam.scrollX, b: b.bottom - cam.scrollY });
+            const v = box(s.heroVisual.getBounds());
+            const q = s.quest, hud = (${hudRects})(), a = q.mapArea;
+            if (q.mapG.alpha > .4) hud.push({ q: '小地圖', l: a.x, t: a.top, r: 1150, b: a.bottom });
+            return { hud, mark: box(s.heroMark.im.getBounds()), markOn: s.heroMark.im.visible,
+              head: { l: s.hero.x - cam.scrollX - 24, r: s.hero.x - cam.scrollX + 24, t: v.t + 4, b: v.t + 48 },
+              feet: h.bottom - cam.scrollY, ground: 470 - cam.scrollY }; })()`);
+          const where = `${device} 第 ${n} 房 ${spot.id}${carrying ? '（抱著東西）' : ''}`;
+          assert.ok(m.markOn, where + ' 沒有符號');
+          assert.ok(m.ground <= 541, where + ' 地面被推出畫面：' + m.ground);
+          for (const [name, box] of [['頭', m.head], ['符號', m.mark]]) {
+            assert.ok(box.t >= -1 && box.l >= -1 && box.r <= 1171, `${where} ${name}超出畫面 ${JSON.stringify(box)}`);
+            const hit = m.hud.filter(r => box.l < r.r && box.r > r.l && box.t < r.b - 2 && box.b > r.t);
+            assert.deepEqual(hit.map(r => r.q), [], `${where} ${name}被蓋住 ${JSON.stringify(box)}`);
+          }
+        }
+        await shot(page, `high-${n}-${spot.id}${device === '手機' ? '-m' : ''}`);
+        await page.evaluate(() => { delete battleScene.markKind; delete battleScene.carrying; });
+      }
+      assert.ok(measured, `第 ${n} 房沒有量到最高的台子`);
+    }
+  });
+
+  test(`${device}：走到每樣東西旁邊，名牌彼此不疊在一起`, { timeout: 500000 }, async t => {
+    const page = await open(t, opts);
+    for (const [n, solved] of [...ROOMS.map(n => [n, false]), ...ROOMS.map(n => [n, true])]) {
+      await page.evaluate(([k, r, done]) => {
+        const w = zoneWorld('ch1-stack'); (w.puzzle || (w.puzzle = {}))[k] = r;
+        w.solved = w.solved.filter(x => x !== k); if (done) w.solved.push(k);
+      }, ['stack-' + n, solved ? record(n) : { at: startRecord(n), on: [], seen: [] }, solved]);
+      await enter(page, 'stack-' + n);
+      const spots = await page.evaluate(() => battleScene.quest.things.filter(t => t.use && t.r > 0).map(t => ({ id: t.id || t.type, x: t.x, y: t.base ?? 470 })));
+      for (const spot of [{ id: '進房', x: null }, ...spots]) {
+        if (spot.x !== null) { await put(page, spot.x, spot.y - 2); await landed(page); }
+        await page.waitForTimeout(700);
+        const clash = await page.evaluate(() => {
+          const list = battleScene.quest.plates.filter(p => p.t.visible && p.t.alpha > .5).map(p => ({ text: p.t.text, b: p.t.getBounds() }));
+          const out = [], mark = battleScene.heroMark;
+          if (mark.im.visible) list.push({ text: '頭上符號', b: mark.im.getBounds() });
+          list.forEach((a, i) => list.slice(i + 1).forEach(c => {
+            if (a.b.left < c.b.right - 3 && a.b.right > c.b.left + 3 && a.b.top < c.b.bottom - 4 && a.b.bottom > c.b.top + 4) out.push(a.text + '／' + c.text);
+          }));
+          return out;
+        });
+        assert.deepEqual(clash, [], `${device} 第 ${n} 房${solved ? '（解開後）' : ''} 走到 ${spot.id}`);
+      }
+    }
+  });
+}

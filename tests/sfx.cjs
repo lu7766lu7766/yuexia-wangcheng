@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name
 const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
 /* v77 依情境命名的聲音：程式裡 playCue("名稱") 用到的全部 */
-const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
+const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', 'carry.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
   .flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:playCue|zoneSfx(?:Hold)?)\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map(x => x[1]))))];
 
 async function open(t, job, { noFiles = false } = {}) {
@@ -81,7 +81,7 @@ test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音�
 });
 
 test('v58 三職普攻的聲音各自不同，法師的出手聲對準法球離杖，命中聲跟著武器走', { timeout: 120000 }, async t => {
-  await Promise.all([['builder', 'hammer'], ['mechanic', 'wrench'], ['appraiser', 'magic']].map(async ([job, src]) => {
+  for (const [job, src] of [['builder', 'hammer'], ['mechanic', 'wrench'], ['appraiser', 'magic']]) {
     const page = await open(t, job);
     const r = await page.evaluate(() => {
       const { s, step } = cb, m = s.mobs.getChildren().find(m => m.getData('pre') === 'sk'), out = { stages: [] };
@@ -109,13 +109,14 @@ test('v58 三職普攻的聲音各自不同，法師的出手聲對準法球離�
     });
     assert.ok(r.hit.length === 1 && r.hit[0].src === src && r.hit[0].killed === true, m);
     assert.deepEqual(r.cues, { builder: ['swing-hammer', 'swing-hammer', 'swing-hammer'], mechanic: ['swing-wrench', 'swing-wrench', 'throw-wrench'], appraiser: ['charge', 'charge', 'charge'] }[job]);
-  }));
+    await page.context().browser().close();
+  }
 });
 
 test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內建合成音，不會變成沒聲音', { timeout: 120000 }, async t => {
-  const [ok, none] = await Promise.all([open(t, 'mechanic'), open(t, 'mechanic', { noFiles: true })]);
+  const ok = await open(t, 'mechanic');
   const cues = await ok.evaluate(() => {
-    const names = [];
+    const names = NAMELESS_SOUND.map(k => [k]);
     for (const job of ['builder', 'mechanic', 'appraiser']) for (const stage of [0, 1, 2]) for (const k of ['attack', 'cast', 'magic', 'magicStart']) names.push(...sfxCues(k, { job, stage }));
     for (const form of ['狼', '蝙蝠', '霧']) names.push(...sfxCues('attack', { form }), ...sfxCues('jump', { form }), ...sfxCues('transform', { form }));
     for (const src of ['hammer', 'wrench', 'magic', 'claw']) names.push(...sfxCues('hit', { src, crit: true, killed: true }));
@@ -142,6 +143,8 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
   });
   assert.deepEqual(await play(ok), Array(6).fill(true));
+  await ok.context().browser().close();
+  const none = await open(t, 'mechanic', { noFiles: true });
   assert.equal(await none.evaluate(() => AudioSfx.loaded('swing-wrench')), 0);
   assert.deepEqual(await play(none), Array(6).fill(true));
 });

@@ -33,6 +33,11 @@ const PASS_WEAPONS=[
  ["w-mechanic-0","w-mechanic-1","w-mechanic-2","w-mechanic-3","w-mechanic-4","w-mechanic-5","w-mechanic-6","w-mechanic-7"],
  ["w-appraiser-0","w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7"]
 ];
+/* v90 第 1 章的裝備：v1 的 209 位元已經用滿、改長度舊密語就讀不了，所以另接一段「裝備區塊」（用到才接，長度跟 v4 區塊一樣）：
+   區號 15（保留，不會有第 15 區）＋擁有 24 位元（PASS_EXTRA 的順序）＋穿著 4×5 位元（部位順序同 PASS_WEAR；0＝沒穿這裡的，n＝第 n 件）＋12 位元保留。
+   PASS_EXTRA 只能往後接 */
+const PASS_EXTRA=["a-cairn","o13","b-cobble","c-nameplate","o14","a-gild","o15","b-colossus","c-core","c-tally","b-cloister","a-ossuary"];
+const PASS_EXTRA_NO=15,PASS_EXTRA_SLOTS=24;
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
 /* v2 多帶的地圖進度：已解開的機關（25 格，已用滿）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
@@ -47,9 +52,10 @@ const PASS_SLOTS={milestones:6,rests:15,echoes:6,hub:9,zones:15,flags:28,keys:4,
 /* v4 每段區塊＝區號 4＋機關 28＋鑰匙 4＋寶箱 8＋房間 16＝60 位元（12 字），欄位寬度就是 PASS_SLOTS */
 const PASS_BLOCK_BITS=4+PASS_SLOTS.flags+PASS_SLOTS.keys+PASS_SLOTS.chests+PASS_SLOTS.rooms;
 const PASS_DETAIL=[["solved","flags"],["keys","keys"],["chests","chests"],["seen","rooms"]]; /* [存檔欄位, 表]，順序就是位元順序 */
-const PASS_MILESTONES=["pro:50","pro:80","pro:100"],PASS_MILESTONE_GEAR={"c-scout":"pro:50",o12:"pro:80","a-atlas":"pro:100"};
-const PASS_RESTS=[["pro-01","court","court-rest"],["trunk","rest","rest-hall"],["trunk","trunk-upper","trunk-rest"]]; /* [區, 房, 歇腳點]；編號從 1，0＝沒有 */
-const PASS_ECHOES=["echo-court","echo-trunk"];
+const PASS_MILESTONES=["pro:50","pro:80","pro:100","ch1:50","ch1:80","ch1:100"],
+ PASS_MILESTONE_GEAR={"c-scout":"pro:50",o12:"pro:80","a-atlas":"pro:100","c-tally":"ch1:50","b-cloister":"ch1:80","a-ossuary":"ch1:100"};
+const PASS_RESTS=[["pro-01","court","court-rest"],["trunk","rest","rest-hall"],["trunk","trunk-upper","trunk-rest"],["ch1","ch1-rest","ch1-rest-spring"]]; /* [區, 房, 歇腳點]；編號從 1，0＝沒有 */
+const PASS_ECHOES=["echo-court","echo-trunk","echo-ch1"];
 /* 沒有機關的共用區：走過哪幾房，一間一位元 */
 const PASS_HUB=[["trunk","trunk-hall"],["trunk","trunk-east"],["trunk","trunk-upper"],["trunk","trunk-west"],["trunk","rest"],["trunk","trial-field"],["cloud-pier","cloud-pier"]];
 const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","tower1","tower2","tower3","water1","water2","water3","engine1","engine2","engine3"];
@@ -58,11 +64,18 @@ const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","ha
 const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10"];
 const PASS_SORT_ROOMS=["sort-1","sort-2","sort-3","sort-4","sort-5","sort-6","sort-7","sort-8","sort-9","sort-10"];
 const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10"];
+const passRooms=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+"-"+(i+1));
+const PASS_CH1_ROOMS=["ch1-lift","ch1-fork","ch1-rest","ch1-ante","ch1-boss"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_ROOMS},
  {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],short:{},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
  {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},flagShort:{"trunk":"trunk"},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
  {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],keys:[],chests:["sort-vent-chest"],short:{},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
- {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],keys:[],chests:["reply-c1","reply-c2","reply-c3"],short:{},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)}];
+ {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],keys:[],chests:["reply-c1","reply-c2","reply-c3"],short:{},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)},
+ /* v90 第 1 章。這幾區沒有「點亮」紀錄（stage 不會出現在 lit），有進度就一律帶細節 */
+ {id:"ch1",name:"石骨迴廊",stage:"ch1",flags:["nameless"],keys:[],chests:[],short:{},rooms:PASS_CH1_ROOMS,main:PASS_CH1_ROOMS},
+ {id:"ch1-stack",name:"疊石庭",stage:"ch1-stack",flags:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8","stack-guard"],keys:[],chests:["stack-secret"],short:{},flagShort:{"stack-guard":"trunk"},rooms:passRooms("stack",10),main:passRooms("stack",9)},
+ {id:"ch1-frames",name:"懸門畫廊",stage:"ch1-frames",flags:["frames-2","frames-3","frames-4","frames-5","frames-ambush","frames-7","frames-8","frames-guard","trunk"],keys:[],chests:["frames-c1"],short:{},flagShort:{"frames-8":"trunk"},rooms:passRooms("frames",10),main:passRooms("frames",9)},
+ {id:"ch1-giant",name:"石巨人之廳",stage:"ch1-giant",flags:["giant-2","giant-3","giant-4","giant-5","giant-ambush","giant-7","giant-8","giant-guard"],keys:[],chests:["giant-chest"],short:{},flagShort:{"giant-8":"trunk"},rooms:passRooms("giant",10),main:passRooms("giant",9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數；v4＝v3 字數＋12×區塊數 */
 /* 字數對應的版本（1～4）；不是合法長度回 0 */
 function passVersionOf(length){
@@ -173,6 +186,8 @@ function passCastleRead(ext,c,more=""){
   /* 捷徑旗標由解開的機關推回（沒有鑰匙的區） */
   for(const [flag,short] of Object.entries(z.flagShort||{}))if(zones[z.id]?.solved.includes(flag)&&!zones[z.id].short.includes(short))zones[z.id].short.push(short);
  }
+ /* 大廳的地板裂口不佔位元：下過第 1 章就是看過了，不重演 */
+ if(zones.ch1?.seen.length)zone("trunk").solved.push("ch1-crack");
  return {v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:spot?{zone:spot[0],room:spot[1],id:spot[2]}:null,echoes,rewards,zones}
 }
 function encodePass(state){
@@ -188,9 +203,11 @@ function encodePass(state){
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
  const w=c.castle?.zones?.["pro-01"]||c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
- const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks,map=v3?full||passCastleBits(c,w):null;
+ const extraOwn=PASS_EXTRA.map(id=>loot.own.includes(id)),extraWear=PASS_WEAR.map(([slot])=>{const id=loot.wear[slot];return PASS_EXTRA.includes(id)&&passCanWear(id,c)?PASS_EXTRA.indexOf(id)+1:0});
+ const gear=extraOwn.some(Boolean)||extraWear.some(Boolean)?passBits(PASS_EXTRA_NO,4)+Array.from({length:PASS_EXTRA_SLOTS},(_,i)=>extraOwn[i]?"1":"0").join("")+extraWear.map(n=>passBits(n,5)).join("")+"0".repeat(12):"";
+ const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks||!!gear,map=v3?full||passCastleBits(c,w):null;
  if(map?.lost.length)report.push("帶不走："+map.lost.join("、"));
- put(map?.blocks?4:v3?3:mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ put(map?.blocks||gear?4:v3?3:mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
  for(let i=0;i<3;i++)put(stages.includes(i));
@@ -229,7 +246,7 @@ function encodePass(state){
   for(const k of PASS_KEYS)put(w.keys.includes(k));
   for(const id of PASS_CHESTS)put(w.chests.includes(id));
  }
- if(map)bits+=map.blocks;
+ if(map)bits+=map.blocks+gear;
  return {code:passGroup(passText(bits+passBits(passCrc(bits),16))),report}
 }
 function decodePass(input){
@@ -245,6 +262,9 @@ function decodePass(input){
  const invalid=passInvalid;
  const job=PASS_JOBS[get(2)],gender=get()?"男版":"女版",tutorialDone=!!get(),c=blankClass();
  if(!job)invalid();
+ /* 裝備區塊固定在最後一段；先取出來，穿戴檢查要知道擁有哪些 */
+ const more=bits.slice(PASS_V3_BITS,size),tail=version===4?more.slice(-PASS_BLOCK_BITS):"";
+ const gear=tail&&parseInt(tail.slice(0,4),2)===PASS_EXTRA_NO?tail:"";
  const v3=version>=3,ext=v3?PASS_SPARE.map(([at,w])=>bits.slice(at,at+w)).join("")+bits.slice(PASS_DATA_BITS,PASS_V3_BITS):"";
  if(v3)c.castle={rewards:PASS_MILESTONES.filter((m,n)=>ext[n]==="1")}; /* 穿戴檢查要先知道領過哪幾件 */
  c.jobPass=!!get();
@@ -271,12 +291,20 @@ function decodePass(input){
   c.relics[key]=c.lit.length>=RELICS[key].rooms||c.boss<=0} /* 已經解鎖過的不要在恢復時又跳一次 */
  c.moonShards=get(12);c.shardsCollected=PASS_SHARDS.filter(()=>get());
  c.loot.own=PASS_DROPS.filter(()=>get());
+ const extraOwn=[...gear.slice(4,4+PASS_EXTRA_SLOTS)],extraWear=PASS_WEAR.map((_,i)=>parseInt(gear.slice(4+PASS_EXTRA_SLOTS+i*5,9+PASS_EXTRA_SLOTS+i*5)||"0",2));
+ if(gear){
+  if(extraOwn.some((bit,n)=>bit==="1"&&n>=PASS_EXTRA.length)||extraWear.some(n=>n>PASS_EXTRA.length)||gear.slice(4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5).includes("1"))passNewer();
+  if(!extraOwn.includes("1")&&!extraWear.some(Boolean))invalid();
+  c.loot.own.push(...PASS_EXTRA.filter((_,n)=>extraOwn[n]==="1"));
+ }
  for(let n=0;n<PASS_JOBS.length;n++){
   const id=PASS_WEAPONS[n][get(3)];
   if(!passCanWear(id,c))invalid();c.loot.wear.weapon[PASS_JOBS[n]]=id
  }
- for(const [slot,width,ids] of PASS_WEAR){
-  const id=ids[get(width)];if(!passCanWear(id,c))invalid();c.loot.wear[slot]=id
+ for(const [k,[slot,width,ids]] of PASS_WEAR.entries()){
+  const no=get(width);let id=ids[no];
+  if(extraWear[k]){id=PASS_EXTRA[extraWear[k]-1];if(no||gearById(id)?.slot!==slot)invalid()}
+  if(!passCanWear(id,c))invalid();c.loot.wear[slot]=id
  }
  c.loot.scraps=get(12);c.loot.dry=get(3);if(c.loot.dry>6)invalid();
  for(const [id,,pages] of PASS_ROOMS)for(let n=0;n<pages;n++){
@@ -286,7 +314,8 @@ function decodePass(input){
  c.hallChest=!!get();
  if(v3)i+=6;else if(get(6))invalid();
  if(v3){
-  c.castle=passCastleRead(ext,c,bits.slice(PASS_V3_BITS,size));
+  c.castle=passCastleRead(ext,c,gear?more.slice(0,-PASS_BLOCK_BITS):more);
+  if(typeof Chapter1!=="undefined"&&c.castle.zones.ch1?.solved.includes(Chapter1.WIN))c.clues.push(Chapter1.CLUE);
   const city=c.castle.zones["pro-01"];
   if(city){const q=c.quest["pro-01"]||(c.quest["pro-01"]={talk:false,found:[],pass:false,lose:0,answered:0});q.world=validWorld(city,"pro-01")}
  }else if(version>PASS_VERSION){

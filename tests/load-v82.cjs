@@ -73,7 +73,9 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
   const used = await page.evaluate(() => {
     const out = [...CRITICAL_ASSETS, ...Object.values(FORM_ASSETS), ...Object.values(CHARGE_ASSETS), ...Object.values(GUARD_ASSETS), ...Object.values(HAMMER_ASSETS).map(h => h.file)];
     for (const g of GEAR) { out.push(gearIcon(g)); if (g.slot === 'weapon') for (const s of ['hero-' + g.job + '-m', 'hero-' + g.job + '-f']) out.push(weaponFile(g.id, s)); }
-    for (const a of Object.values(FOE_ART)) { out.push(FOE_DIR + a.file); if (a.s) out.push(FOE_DIR + a.s.file); }
+    for (const k of Object.keys(FOE_ART)) out.push(...[foeFile(k, false), foeFile(k, true)].filter(Boolean));
+    out.push(...Object.values(FOE_BACKUP).map(([, file]) => file));
+    out.push(MASON_HEAD_ART[1]);
     for (const id of [...Object.keys(QUEST_ROOMS), 'rest']) out.push(...Object.values(questTexMap(id)));
     /* 出題卡片上的圖、最終 Boss 的祭壇與盾紋 */
     out.push(...(JSON.stringify(QUEST_ROOMS).match(/assets\/[\w\/.-]+\.(?:svg|webp|png)/g) || []));
@@ -82,6 +84,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     hallLoad((key, file) => out.push(file));
     out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...INTRO_SHOTS.map((_, i) => HD82 + 'intro-' + (i + 1) + '.webp'));
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
+    out.push(...NamelessBoss.textures().map(([, file]) => file));
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
     for (const n of Object.keys(MUSIC_TRACKS)) out.push(musicPath(n));
     return [...new Set(out)];
@@ -98,7 +101,7 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
     const bytes = srv.log.reduce((n, [f, b]) => n + (/assets\/sfx/.test(f) && !early.some(k => f.includes('/' + k + '-')) ? 0 : b), 0);
     console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
     assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
-    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77/.test(f) || LATE.test(f)), [], '用不到的先不抓');
+    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77|assets\/(hd90|bgm90|sfx90)\//.test(f) || LATE.test(f)), [], '用不到的先不抓');
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
     /* 第一次開就用過的東西要進得了快取 */
     await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && 'assets/hd65/' + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });

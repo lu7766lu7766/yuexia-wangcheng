@@ -123,6 +123,7 @@ function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}�
 class RestRoom{
   constructor(scene){
     const s=this.s=scene;this.id="rest";this.roomName=REST_ROOM.name;this.phase="explore";this.busy=false;this.flow=0;
+    if(scene.cfg.back?.room)this.key=scene.cfg.back.room; /* 第 1 章起的歇腳間在大地圖上有自己的房號 */
     s.boss.setVisible(false).body.enable=false;s.boss.setData("dead",true);s.bossShadow.setVisible(false);
     s.bgFore?.setVisible(false);
     if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
@@ -145,11 +146,11 @@ class RestRoom{
     this.name=this.plate(x,GROUND_Y-REST_FONT_H-24,"月光泉");this.name.setData("y0",this.name.y);
     /* v84 進歇腳間就記 seen（讓探索度到得了 100%）；開啟大地圖時同步 castle.zone/room */
     if(typeof Castle!=="undefined"){
-      const ts=Castle.zoneSave(CASTLE.trunkZone);
-      if(!ts.seen.includes("rest"))ts.seen.push("rest");
+      const hall=s.cfg.back?.room,ts=Castle.zoneSave(hall?Castle.zoneOf(hall):CASTLE.trunkZone); /* back.room＝地圖上這一間歇腳間（第 1 章起） */
+      if(!ts.seen.includes(hall||"rest"))ts.seen.push(hall||"rest");
       if(typeof CASTLE!=="undefined"&&CASTLE.on){ /* 從別區進來的：存檔仍指向那一間，重新整理回到原處 */
         const cw=Castle.world(),origin=restOrigin(s.cfg.back);
-        cw.zone=origin||CASTLE.trunkZone;cw.room=origin?s.cfg.back.zone:"rest";cw.entry=origin?s.cfg.back.at||"":"exit";
+        cw.zone=origin||CASTLE.trunkZone;cw.room=hall||(origin?s.cfg.back.zone:"rest");cw.entry=hall?"":origin?s.cfg.back.at||"":"exit";
       }
       save();
     }
@@ -206,7 +207,8 @@ class RestRoom{
       if(typeof Castle!=="undefined"){
         Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
         const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
-        cw.rest=origin?{zone:origin,room:back.zone,id:Castle.roomDef(back.zone).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+        const here=back?.room||back?.zone;
+        cw.rest=origin?{zone:origin,room:here,id:Castle.roomDef(here).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
       }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
