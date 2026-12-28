@@ -184,7 +184,13 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
     .catch(async e => { throw new Error('二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   assert.equal((await at(page)).y, 275);
   await page.waitForTimeout(300); await snap('reply6-3-passed');
-  await walk(page, 240); await press(page, 'ArrowUp');
+  /* v93 往第 7 房改成上方缺口：踩上伸出的石台，再跳進缺口 */
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walk(page, 240);
+  await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await hold(page, 'Space', () => battleScene.quest.key === 'reply-7');
   await inRoom(page, 'reply-7');
 });
 
@@ -254,7 +260,15 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 })
     .catch(async e => { throw new Error('觸控二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   await page.waitForTimeout(300); await shot(page, 'mobile-reply6-3-passed');
-  await walkTouch(page, 240); await stick(page, 0, -75, () => battleScene.quest.key === 'reply-7' || battleScene.quest.busy); await inRoom(page, 'reply-7');
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walkTouch(page, 240);
+  const button = { ...point, id: 2 };
+  await send('touchStart', [button]); await page.waitForTimeout(250); await send('touchEnd', []);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await send('touchStart', [button]);
+  try { await page.waitForFunction(() => battleScene.quest.key === 'reply-7', null, { timeout: 8000 }); } finally { await send('touchEnd', []); }
+  await inRoom(page, 'reply-7');
 });
 
 /* ---------- 障礙矩陣 ---------- */

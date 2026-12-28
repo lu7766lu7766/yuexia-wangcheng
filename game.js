@@ -3341,7 +3341,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
-    if(typeof Passage!=="undefined")Passage.preload(this);
     if(this.cfg.jobKey==="builder")for(const [k,w,h] of [["rock",256,320],["chunk",128,128],["dust",384,256]]) /* v75 大地之鎚：手繪岩柱、碎石、塵土（缺檔時退回程式畫的碎石） */
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
     if(this.cfg.jobKey==="appraiser"){

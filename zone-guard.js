@@ -97,7 +97,8 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,w=s.worldW,m=CASTLE.edgeMargin;
     const foot=s.hero.body.bottom; /* 高低兩個出口：站在哪一層走哪一個 */
-    const hit=ops.find(op=>op.kind!=="door"&&(!Number.isFinite(op.y)||Math.abs(foot-op.y)<52)&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
+    const level=op=>!Number.isFinite(op.y)||Math.abs(foot-op.y)<52||!ops.some(o=>o!==op&&o.dir===op.dir&&o.kind!=="door"&&!Passage.isPass(o));
+    const hit=ops.find(op=>op.kind!=="door"&&level(op)&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
       ||op.dir==="left"&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0)));
     if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;

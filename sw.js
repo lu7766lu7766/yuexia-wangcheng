@@ -161,6 +161,7 @@ const HOME_ON_UPDATE = [
   "assets/hd82/deco-floor-line.webp",
   "assets/hd90/trunk/lift.webp",
   "assets/hd90/trunk/lift-chain.webp",
+  "assets/hd93/arch-edge-stone.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */

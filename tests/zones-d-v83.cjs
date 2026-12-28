@@ -418,14 +418,20 @@ test('v83 被擋住的門不掛門牌：機關沒解開、石門沒升起來之�
   for (const [key, flags, text] of [['engine1', ['engine1'], '下一間 ▶'], ['engine2', ['engine2-chain', 'engine2', 'engine2-fight'], '下一間 ▶'], ['engine3', ['engine3-lock', 'engine3'], '往守衛廳'], ['tower2', ['tower2', 'tower2-fight'], '下一間 ▶']]) {
     await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; });
     await go(page, key);
+    /* v93 拿掉普通出口的房名箭頭牌：任何狀態都不掛；路通不通改看通行判定 */
+    const forward = () => run(page, () => { const q = battleScene.quest; return Castle.openings(q.key).filter(o => o.dir === 'right' || o.id === 'to-square' || o.to === 'square').map(o => Passage.why(q, o) === ''); });
     assert.equal(await plate(text), false, key + ' 沒解開');
-    assert.equal(await plate(key === 'engine1' ? '◀ 回前庭' : '◀ 上一間'), true, key + ' 來的那條路');
+    assert.equal(await plate(key === 'engine1' ? '◀ 回前庭' : '◀ 上一間'), false, key + ' 來的那條路也不掛牌');
+    assert.ok((await forward()).length && (await forward()).every(open => !open), key + ' 沒解開走不過去');
     if (flags.length > 1 && flags.at(-1).endsWith('-fight')) {
       await run(page, f => zoneWorld('pro-01').solved.push(...f), flags.slice(0, -1)); await go(page, key);
       assert.equal(await plate(text), false, key + ' 怪物還在');
+      assert.ok((await forward()).every(open => !open), key + ' 怪物還在走不過去');
     }
     await run(page, f => { for (const x of f) if (!zoneWorld('pro-01').solved.includes(x)) zoneWorld('pro-01').solved.push(x); }, flags); await go(page, key);
-    assert.equal(await plate(text), true, key + ' 解開後');
+    /* 守衛廳那扇大門還是「門」（城門區改造前），門牌照舊；普通出口的箭頭牌已拿掉 */
+    assert.equal(await plate(text), key === 'engine3', key + ' 解開後');
+    assert.ok((await forward()).some(open => open), key + ' 解開後走得過去');
   }
 });
 

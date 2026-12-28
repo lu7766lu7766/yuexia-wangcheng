@@ -23,9 +23,21 @@ const PASSAGE_ART={
   pending:["step-crypt-corbel","well-cage"]
 };
 const Passage={
-  preload(scene){
-    for(const [key,file] of Object.entries(PASSAGE_ART.files))
-      if(!PASSAGE_ART.pending.includes(file)&&!scene.textures.exists(key))scene.load.image(key,PASSAGE_ART.dir+file+".webp");
+  /* 這一間用得到的通路圖（跟房間的其他圖一起載，不在開機時全抓） */
+  roomArt(key){
+    const ops=this.openings(key);if(!ops.length)return [];
+    const data=(typeof ZONES!=="undefined"&&ZONES.rooms[key])||{},want=new Set(),zone=Castle.zoneOf(key);
+    for(const op of ops){
+      if(this.isPass(op)){
+        if(op.pass==="ride")want.add("p93-cage");
+        else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
+      }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
+        if(op.arch!==false)want.add(/^ch1/.test(zone)?"p93-arch-crypt":"p93-arch");
+        if(op.grate)want.add("p93-grate");
+      }
+    }
+    for(const def of data.steps||[]){want.add("p93-step-"+(def.mat||"stone"));if(def.when!==undefined)want.add("p93-slot")}
+    return [...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"]);
   },
   /* ---------- 開口的幾何 ---------- */
   vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
@@ -395,8 +407,10 @@ const Passage={
   },
   board(room,H,time,dt){
     const s=room.s,b=s.hero.body,C=H.cage,x=s.hero.x;
-    const on=x>H.x0+12&&x<H.x1-12&&Math.abs(b.bottom-H.y)<8&&b.blocked.down;
-    if(!on){C.armed=true;C.stand=0;return false}
+    const over=x>H.x0+12&&x<H.x1-12;
+    /* 只有走出籠子或跳高離開才重新待命；剛抵達那一格還沒踩實不算離開 */
+    if(!over||b.bottom<H.y-24){C.armed=true;C.stand=0;return false}
+    if(Math.abs(b.bottom-H.y)>=8||!b.blocked.down){C.stand=0;return false}
     if(!C.armed||s.form!=="人"||s.autoForm||s.carrying||time<room.edgeLockUntil)return false;
     const down=H.op.dir==="down";
     const pressed=down?KeyInput.isDown("down")||BattleInput.axisY>.45:KeyInput.isDown("door")||BattleInput.axisY<-.45;

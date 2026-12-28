@@ -536,6 +536,7 @@ const Castle={
       }
     }
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
+    if(typeof Passage!=="undefined")list.push(...Passage.roomArt(roomKey)); /* v93 缺口、跳台、拱框的圖 */
     if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },

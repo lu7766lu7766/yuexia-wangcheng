@@ -1043,6 +1043,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
     "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      entry:"to-reply7", /* v93 沒帶入口時站在石門內側、缺口下方的地面（原本是靠那扇門決定） */
       foes:["grimoire","gargoyle"],
       /* v92 往第 7 房的門在左邊高台上（單跳上不去）；石門往右移到高台外側，伏擊清掉以前照樣走不到左邊 */
       platforms:[{x1:140,x2:340,top:275},{x1:760,x2:920,top:GROUND_Y-110}],
@@ -1064,6 +1065,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {type:"reply-door",id:"exit",x:390,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
+      entry:"to-reply6", /* v93 沒帶入口時站在缺口右邊 */
       goal:"目標：抵達右邊的出口閘門",
       intro:"上下兩層交錯著不同的石頭，頂上還有機關。",
       doneText:"出口開了！往右進失控長廊。",
