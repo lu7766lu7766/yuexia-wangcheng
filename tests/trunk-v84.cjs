@@ -66,10 +66,11 @@ async function passThrough(page, op) {
     try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
     return;
   }
-  /* 升降籠從旁邊走上去；地板缺口從旁邊走進去 */
-  const [start, y] = op.pass === 'ride' ? info.land : [info.x1 + 100 < info.width - 40 ? info.x1 + 80 : info.x0 - 80, info.y];
+  /* 從同一高度的安全落點走向開口，避免試裂口房缺口時先踩到東翼升降籠。 */
+  const fallbackX = info.x1 + 100 < info.width - 40 ? info.x1 + 80 : info.x0 - 80;
+  const start = info.land?.[1] === info.y ? info.land[0] : fallbackX;
   const fromRight = start > info.x, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
-  await put(page, start, y); await page.waitForTimeout(350);
+  await put(page, start, info.y); await page.waitForTimeout(350);
   await page.keyboard.down(arrow);
   try {
     if (op.pass === 'ride') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
