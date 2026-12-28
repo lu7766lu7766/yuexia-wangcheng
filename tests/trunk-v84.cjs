@@ -77,7 +77,7 @@ async function take(page, from, op) {
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
-    await press(page, 'ArrowUp');
+    await press(page, op.id === 'to-f10' ? 'Digit3' : 'ArrowUp'); /* 懸門畫廊的細裂縫：變成霧就飄進去 */
     if (spot.type === 'ferry') await ride(page);
     if (spot.type === 'sort-vent') { /* 通風口跳不上去：變蝠飛上去 */
       await press(page, 'Digit2');

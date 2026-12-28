@@ -3330,6 +3330,7 @@ body[data-input="keyboard"] .q-keys{display:block}
 .cm-rewards li.is-ready{border-color:var(--gold2);box-shadow:0 0 12px #c9a22777}
 .cm-rewards button{min-height:40px;margin:0;padding:2px 12px;font-size:14px;flex:0 0 auto}
 .cm-lessons{display:flex;flex-wrap:wrap;gap:5px}
+.cm-plate-why{margin:2px 0 5px;color:var(--mut);font-size:13.5px}
 .cm-lessons button{min-height:40px;margin:0;padding:2px 10px;font-size:13.5px}
 /* 老師版：原本的直達房間卡片縮成一排 */
 #view-map.cm-teacher .map{flex:0 0 auto;display:flex;gap:6px;margin-top:6px;overflow-x:auto;overflow-y:hidden;padding:2px}

@@ -7,8 +7,7 @@ const CastleMap=(()=>{
   const MW=34,MH=24;                             /* 小地圖一格 */
   const MINI={x:962,y:96,w:188,h:80};            /* 小地圖的格子區（下面一行寫房名），跟 ZONE_MAP 同一塊 */
   const FIT={min:.72,max:1.45,name:9};           /* 打開地圖的自動縮放：房名在螢幕上不小於約 9px */
-  const CHAPTER="pro";
-  const MILESTONE={pro:{50:"c-scout",80:"o12",100:"a-atlas"}};
+  const MILESTONE={pro:{50:"c-scout",80:"o12",100:"a-atlas"},ch1:{50:"c-tally",80:"b-cloister",100:"a-ossuary"}};
   const ART={"z-cm-fog":"assets/hd84/fog-wall.webp","z-cm-echo-off":"assets/hd84/echo-gate-off2.webp","z-cm-echo-on":"assets/hd84/echo-gate-on.webp"};
   const ECHO={h:288,gap:140,room:430};          /* 回音門高度（gap 要讓前庭右端的機房小門跟漩渦門之間留得出空）；擺在原房寬右外 gap 處、房間加寬 room：不壓既有物件，鏡頭到底時也不躲在小地圖下 */
   const TINT={"pro-01":"#5276c4",trunk:"#7d66b8","cloud-pier":"#3f93a6"},TINTS=["#8a6fb0","#4f8f7a","#a06a5a","#6a7fa8","#9a8448"];
@@ -24,14 +23,21 @@ const CastleMap=(()=>{
     const key=q?.key||(q?.id==="rest"?battleScene.cfg.back?.room||"rest":"")||Castle.world().room;
     return Castle.roomDef(key)?key:CASTLE.trunkStart;
   }
+  /* 探索度與里程碑看「人現在在哪一章」 */
+  const chapterOf=key=>Castle.zone(Castle.zoneOf(key))?.chapter||"pro";
+  /* 守衛打贏了沒：第 1 章記在各關自己的旗標，序章看點亮與迷途信使 */
+  function beatenRoom(z,r){
+    if(z.chapter==="ch1"&&typeof Chapter1!=="undefined")return r.kind==="boss"?Chapter1.beaten():Chapter1.cleared(z.id);
+    return r.kind==="boss"?S.boss<=0:S.lit.includes(z.stageId||z.id);
+  }
   function model(){
-    const cw=Castle.world(),cur=currentKey(),rooms={},zones=[],progress=Castle.evalProgress(CHAPTER);
+    const cw=Castle.world(),cur=currentKey(),rooms={},zones=[],progress=Castle.evalProgress(chapterOf(cur));
     Object.values(Castle.zones).forEach((z,i)=>{
       const open=Castle.isOpen(z.id),save=saveOf(z.id),seen=new Set(save.seen||[]),chests=new Set(save.chests||[]),list=[];
       for(const r of Object.values(z.rooms)){
         if(!r.built)continue;
         const visited=seen.has(r.id)||r.id===cur,guard=r.kind==="guard"||r.kind==="boss"||!!r.bossId;
-        const beaten=guard&&(r.kind==="boss"?S.boss<=0:S.lit.includes(z.stageId||z.id));
+        const beaten=guard&&beatenRoom(z,r);
         rooms[r.id]={key:r.id,zone:z.id,zoneName:z.name,name:r.name,kind:r.kind,g:r.grid,open,visited,
           chest:visited&&r.chests.some(c=>!chests.has(c)),rest:r.kind==="rest"||!!r.restId,
           echo:r.echoId||"",echoOn:!!r.echoId&&cw.echoes.includes(r.echoId),guard,beaten};
@@ -365,13 +371,28 @@ const CastleMap=(()=>{
     return `<p class="cm-total">本章已探索 <b>${p.explored}</b>／${p.total} 間<span>${p.pct}%</span></p>
       <div class="cm-bar" role="progressbar" aria-label="本章探索度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
       <ul class="cm-zones">${zones}</ul>
+      ${plateHtml(m)}
       ${rewards?`<h3>探索獎勵</h3><ul class="cm-rewards">${rewards}</ul>`:""}
       ${lit.length?`<h3>複習教材</h3><div class="cm-lessons">${lit.map(r=>`<button type="button" data-lesson="${r.id}">${esc(r.name)}</button>`).join("")}</div>`:""}`;
   }
+  /* 遺物「刻名骨牌」（打贏第 1 章 Boss）：在地圖頁選一座啟用過的回音門傳回去；老師沒開放的區照樣不能去 */
+  function plateHtml(m){
+    if(typeof Chapter1==="undefined"||!Chapter1.beaten())return "";
+    const why=Chapter1.warpBlock(),list=why?[]:echoList(m.cur);
+    return `<section class="cm-plate"><h3>刻名骨牌</h3>`+(list.length
+      ?`<p class="cm-plate-why">選一座回音門，馬上傳回去。</p><div class="cm-lessons">${list.map(({zone,room})=>`<button type="button" data-warp="${room.id}">${esc(zone.name+"・"+room.name)}</button>`).join("")}</div>`
+      :`<p class="cm-plate-why">${esc(why||"還沒有啟用別的回音門。")}</p>`)+`</section>`;
+  }
+  function warp(toKey){
+    if(typeof Chapter1==="undefined"||Chapter1.warpBlock())return false;
+    const room=battleScene.quest;
+    closeTools();
+    return travel(room,toKey);
+  }
   function claim(at){
-    const p=Castle.evalProgress(CHAPTER),id=MILESTONE[CHAPTER]?.[at],g=id&&gearById(id);
+    const chapter=chapterOf(currentKey()),p=Castle.evalProgress(chapter),id=MILESTONE[chapter]?.[at],g=id&&gearById(id);
     if(!g||!p.claimable.includes(at))return false;
-    Castle.world().rewards.push(CHAPTER+":"+at);
+    Castle.world().rewards.push(chapter+":"+at);
     if(!S.loot.fresh.includes(id))S.loot.fresh.push(id);
     save(true);playCue("loot-get");refreshChar();render();
     if(ui)ui.info.textContent="拿到「"+g.name+"」了！到「裝備」換上看看。";
@@ -393,6 +414,7 @@ const CastleMap=(()=>{
     ui.svg.innerHTML=svgBody(view.model);
     ui.side.innerHTML=sideHtml(view.model);
     ui.side.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(+b.dataset.claim));
+    ui.side.querySelectorAll("[data-warp]").forEach(b=>b.onclick=()=>warp(b.dataset.warp));
     ui.side.querySelectorAll("[data-lesson]").forEach(b=>b.onclick=()=>openLesson(b.dataset.lesson));
     tellDefault();
     view.extent=extent(false);
@@ -642,7 +664,7 @@ const CastleMap=(()=>{
     if(!target||room.busy||s.quest!==room)return false;
     prepare(toKey);
     const door=ZONES.rooms[toKey].things.find(t=>t.type==="echo");
-    room.busy=true;room.phase="scene";room.halt();
+    room.busy=true;room.phase="scene";room.halt?.(); /* 歇腳間沒有 halt */
     playCue("prop-bell",1.1);s.fxPillar(s.hero.x,1.8);s.fxRing(s.hero.x,s.hero.body.center.y,0xc0a8ff,2.4);
     const cam=s.cameras.main;
     cam.once("camerafadeoutcomplete",()=>{
@@ -676,5 +698,5 @@ const CastleMap=(()=>{
     },true);
   }
 
-  return {active,render,model,claim,drawMini,fogSprite,setFog,fogThings,prepare,roomArt,openEcho,closeEcho,travel,echoList,view,CW,CH,MILESTONE};
+  return {active,render,model,claim,warp,drawMini,fogSprite,setFog,fogThings,prepare,roomArt,openEcho,closeEcho,travel,echoList,view,CW,CH,MILESTONE};
 })();

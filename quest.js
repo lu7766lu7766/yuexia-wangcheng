@@ -94,11 +94,12 @@ function questResult(id){
 /* 線索頁的「課堂筆記」：點亮過的關，結算的那句話、生活例子與完整對照表 */
 function questNotesHtml(){
   if(typeof questRoomData!=="function")return "";
-  return ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>{
-    const res=questResult(r.id);if(!res)return "";
+  const note=({name,res})=>{
     const rows=(res.rows||[]).map(row=>`<section class="is-${row.kind||"self"}"><h4>${QUEST_ICON[row.icon]||""}${htmlText(row.title)}</h4><p class="q-sub">${htmlText(row.sub||"")}</p><p><b>城堡裡</b>${htmlText(row.castle||"")}</p><p><b>生活中</b>${htmlText(row.life||"")}</p><p class="q-mem">${htmlText(row.mem||"")}</p></section>`).join("");
-    return `<details class="q-note-room"><summary>${htmlText(r.name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
-  }).join("");
+    return `<details class="q-note-room"><summary>${htmlText(name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
+  };
+  const prologue=ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>({name:r.name,res:questResult(r.id)})).filter(n=>n.res);
+  return [...prologue,...(typeof Chapter1!=="undefined"?Chapter1.notes():[])].map(note).join("");
 }
 
 /* ===== 可插換題型：統一介面 { deal(quiz,fails,last), init(quiz,deal), render(quiz,deal,state,root,api), canSubmit(quiz,deal,state), judge(quiz,deal,state,room), key(e,ctx) } ===== */

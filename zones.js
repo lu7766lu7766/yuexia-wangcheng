@@ -808,7 +808,7 @@ class ZoneRoom{
     const want=Math.max(-ZONE_LIFT.max,Math.min(0,(this.standY??GROUND_Y)-ZONE_LIFT.feet)),now=this.lift||0;
     if(want===now)return;
     this.lift=Math.abs(want-now)<.5?want:now+(want-now)*Math.min(1,dt/160);
-    s.cameras.main.setBounds(0,this.lift,s.worldW+s.padR,540); /* 邊界高度剛好一個畫面，鏡頭就停在 lift */
+    s.cameras.main.setBounds(-s.padL,this.lift,s.worldW+s.padL+s.padR,540); /* 邊界高度剛好一個畫面，鏡頭就停在 lift */
   }
   /* 盤面房右上高台：人走到縮小的小地圖底下時，小地圖淡到看得見人 */
   fadeMap(){

@@ -593,7 +593,8 @@ class NamelessBoss{
   result(){
     this.phase="won";
     $("scr-game").classList.remove("quest-fight");
-    QuestUi.card("拾骨找回了名字",`<p>${htmlText(NAMELESS_LESSON)}</p>`,
+    const got=this.rewardLines?`<ul class="q-got">${this.rewardLines.map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`:"";
+    QuestUi.card("拾骨找回了名字",`${got}<p>${htmlText(NAMELESS_LESSON)}</p>`,
       [[this.exit?"回前廳":"離開",()=>this.leave()]],"is-result");
   }
 }
