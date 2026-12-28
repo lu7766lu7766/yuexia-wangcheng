@@ -49,11 +49,6 @@ const CastleMap=(()=>{
     const from={},goal=findGoal(rooms,cur,from);
     return {rooms,zones,cur,progress,goal,goalFrom:from[goal]||""};
   }
-  /* 走得過去嗎：跟 ZoneRoom.checkEdge 讀同一份旗標；要變身能力的捷徑不算主線 */
-  function passable(op,fromKey){
-    const zid=Castle.zoneOf(fromKey),to=Castle.roomDef(op.to);
-    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&!(op.ready&&!op.ready())&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort)); /* 和 Passage.why 同一套旗標 */
-  }
   /* 下一個可達目標：從現在的房間往外找最近的「沒去過、機關沒解、守衛沒打」；歇腳間和密室排在最後 */
   function findGoal(rooms,cur,from={}){
     const todo=key=>{
@@ -69,7 +64,13 @@ const CastleMap=(()=>{
       const key=queue[i],want=todo(key);
       if(want===2)return key;
       if(want===1&&!spare)spare=key;
-      for(const op of Castle.openings(key))if(!seen.has(op.to)&&passable(op,key)){seen.add(op.to);from[op.to]=key;queue.push(op.to)}
+      for(const op of Castle.openings(key)){
+        if(seen.has(op.to))continue;
+        if(Passage.passable(op,key)){seen.add(op.to);from[op.to]=key;queue.push(op.to);continue} /* 和換房同一套判定 */
+        /* 只差能力、能力道具就在這一間：目標指回這裡，不指到走不到的房 */
+        const need=Passage.routeKey(key,op);
+        if(need&&!abilityUsable(need)&&ZONES.rooms[key]?.abilityPickup?.key===need&&Passage.reachable(op,key)&&Passage.passable({...op,needRoute:null},key))return key;
+      }
     }
     return spare;
   }
@@ -501,16 +502,19 @@ const CastleMap=(()=>{
   }
   /* 流動的霧：左右開口是一整面往上飄的霧牆；樓梯、豎井只在開口那一小塊翻騰 */
   function fogSprite(s,fog){
-    if(!s.textures.exists("z-cm-fog"))return s.add.rectangle(fog.x,fog.vertical?fog.y-fog.h/2:fog.h/2,fog.w,fog.h,0x8ea4d8,.38).setDepth(7.6);
+    if(!s.textures.exists("z-cm-fog"))return s.add.rectangle(fog.x,fog.vertical?fog.y-fog.h/2:fog.band?(fog.band[0]+fog.band[1])/2:fog.h/2,fog.w,fog.h,0x8ea4d8,.38).setDepth(7.6);
     const calm=s.fxReduced;
     if(!fog.vertical){
-      const w=200,h=GROUND_Y+24,side=fog.dir==="right"?1:-1,edge=fog.x+side*18; /* 畫面邊緣 */
+      const w=200,side=fog.dir==="right"?1:-1,edge=fog.x+side*18; /* 畫面邊緣 */
+      /* 有 band 的霧只蓋那一段高度（和擋人的範圍一致）；沒有的照舊從頂蓋到地面下 */
+      const band=fog.band,top=band?band[0]:0,h=band?band[1]-band[0]:GROUND_Y+24;
+      const tileY=band?top+h/2:h/2-12,fillH=band?h:h-12,fillY=top+fillH/2;
       const box=s.add.container(edge-side*w/2,0).setDepth(9.3);
       /* 底下一層由邊緣往內淡出的濃霧：亮背景前也看得出這裡過不去 */
       const base=s.add.graphics(),solid=side>0?[0,.92,0,.92]:[.92,0,.92,0];
-      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,0,w,h-12);box.add(base);
+      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,top,w,fillH);box.add(base);
       [[0,1,1,3400],[-side*22,1.45,.85,5600]].forEach(([dx,k,alpha,ms])=>{
-        const t=s.add.tileSprite(dx,h/2-12,w,h,"z-cm-fog").setTileScale(w/160*k,w/160*k).setAlpha(alpha).setTint(0xdbe5ff);
+        const t=s.add.tileSprite(dx,tileY,w,h,"z-cm-fog").setTileScale(w/160*k,w/160*k).setAlpha(alpha).setTint(0xdbe5ff);
         t.tilePositionX=(160-w/(w/160*k))/2;box.add(t);
         if(!calm){s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:ms,repeat:-1});
           s.tweens.add({targets:t,x:dx+(dx?-12:10),duration:ms*.7,yoyo:true,repeat:-1,ease:"Sine.easeInOut"})}
@@ -518,14 +522,16 @@ const CastleMap=(()=>{
       /* 右邊鏡頭比房間多看一截（留給小地圖）：那一段一起蓋滿，霧牆才不會像一塊板子、後面又露出背景 */
       const pad=side>0?s.padR||0:0;
       if(pad){
-        box.add(s.add.rectangle(w/2+pad/2,(h-12)/2,pad,h-12,0x9fb0de,.92));
-        const t=s.add.tileSprite(w/2+pad/2,h/2-12,pad,h,"z-cm-fog").setTileScale(w/160,w/160).setAlpha(.85).setTint(0xdbe5ff);box.add(t);
+        box.add(s.add.rectangle(w/2+pad/2,fillY,pad,fillH,0x9fb0de,.92));
+        const t=s.add.tileSprite(w/2+pad/2,tileY,pad,h,"z-cm-fog").setTileScale(w/160,w/160).setAlpha(.85).setTint(0xdbe5ff);box.add(t);
         if(!calm)s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:4200,repeat:-1});
       }
       const blob=mistBlob(s);
-      [[14,GROUND_Y-40,190,2900],[-6,GROUND_Y-230,150,3700],[24,70,170,4300]].forEach(([dx,y,size,ms],i)=>{
+      /* 矮的一段霧：三團縮小、排在那一段裡面，上下飄的幅度也收小 */
+      const fit=size=>band?Math.min(size,h*.6):size,low=band?top+h-fit(190)*.575:GROUND_Y-40,high=band?top+fit(170)*.575+8:70,mid=band?top+h/2:GROUND_Y-230,lift=band?8:26;
+      [[14,low,fit(190),2900],[-6,mid,fit(150),3700],[24,high,fit(170),4300]].forEach(([dx,y,size,ms],i)=>{
         const im=s.add.image(side*dx,y,blob).setDisplaySize(size,size*1.15).setAlpha(.8).setTint(0xe4ecff).setFlipX(i===1);box.add(im);
-        if(!calm)s.tweens.add({targets:im,x:side*(dx-34),y:y-26,angle:i%2?10:-10,duration:ms,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
+        if(!calm)s.tweens.add({targets:im,x:side*(dx-34),y:y-lift,angle:i%2?10:-10,duration:ms,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
       });
       return box;
     }
@@ -541,9 +547,9 @@ const CastleMap=(()=>{
   function setFog(room,fog,on){
     const s=room.s,sp=fog.sprite;
     if(fog.was===true&&!on&&sp?.active){
-      const x=sp.x,y=fog.vertical?fog.y-fog.h/2:GROUND_Y-110;
+      const x=sp.x,y=fog.vertical?fog.y-fog.h/2:fog.band?(fog.band[0]+fog.band[1])/2:GROUND_Y-110;
       sp.setVisible(true);playCue("prop-spark",.7);
-      for(const dy of fog.vertical?[0]:[-190,-80,40])s.fxBurst(x,y+dy,{n:12,speed:[50,190],grav:-40,colors:[0xffffff,0xcfdcff,0x8ea4d8],ttl:[500,1100],scale:1.6,shrink:.3});
+      for(const dy of fog.vertical?[0]:fog.band?[-fog.h/3,0,fog.h/3]:[-190,-80,40])s.fxBurst(x,y+dy,{n:12,speed:[50,190],grav:-40,colors:[0xffffff,0xcfdcff,0x8ea4d8],ttl:[500,1100],scale:1.6,shrink:.3});
       s.tweens.add({targets:sp,alpha:0,scaleX:2.1,scaleY:fog.vertical?2.1:1.06,duration:s.fxReduced?250:1100,ease:"Sine.easeOut",onComplete:()=>sp.setVisible(false)});
     }else if(on){sp?.setVisible?.(true);sp?.setAlpha?.(1)}
     else if(fog.was!==true)sp?.setVisible?.(false);
@@ -551,7 +557,7 @@ const CastleMap=(()=>{
     fog.was=on;
   }
   /* 霧牆前可以按上：頭上出現鎖頭，按了說原因 */
-  const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:GROUND_Y,r:f.vertical?f.w/2+30:120,
+  const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:f.band?Math.min(f.band[1],GROUND_Y):GROUND_Y,r:f.vertical?f.w/2+30:120,
     mark:()=>"shut",use:()=>room.say0(f.reason())}));
 
   /* ---------- 回音門 ---------- */

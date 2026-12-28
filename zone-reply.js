@@ -884,15 +884,12 @@ function replyCrackPart(room,d){
   return {r:68,mark:()=>"seen",use:()=>room.say0("石縫很窄，變成霧也許穿得過去。")};
 }
 function replyAmbushPart(room,d){
-  const s=room.s;let triggered=false,cleared=false;
-  const live=()=>FOES.off?0:s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
+  const s=room.s;let triggered=false;
   return {r:0,update:()=>{
-    if(cleared||room.opened(d.flag))return;
-    if(!triggered&&Math.abs(s.hero.x-(d.triggerX||600))<420){
-      triggered=true;
-      if(!FOES.off){s.spawnMobs(d.mobs||[[520,"grimoire"],[780,"gargoyle"]]);room.say0("墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。")}
-      else{cleared=true;room.solve(d.flag)}
-    }else if(triggered&&live()===0){cleared=true;room.solve(d.flag)}
+    if(triggered||room.opened(d.flag)||Math.abs(s.hero.x-(d.triggerX||600))>=420)return;
+    triggered=true;
+    if(FOES.off){room.solve(d.flag);return}
+    room.lockAmbush({flag:d.flag,mobs:d.mobs||[[520,"grimoire"],[780,"gargoyle"]],say:"墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。",clearText:"怪物打退了，門開了。"});
   }};
 }
 function replyChestPart(room,d){

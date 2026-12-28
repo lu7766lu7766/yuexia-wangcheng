@@ -405,7 +405,7 @@ for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 720 },
 test('回音門放大約 1.4 倍、不壓旁邊物件；沒啟用是灰石沒流光；走邊緣換房也算好房寬', async t => {
   const page = await open(t);
   await enter(page, 'bridge');
-  await page.evaluate(() => { const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); });
+  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下 */
   await inRoom(page, 'court');
   const look = () => page.evaluate(() => {
     const s = battleScene, q = s.quest, d = ZONES.rooms[q.key].things.find(t => t.type === 'echo');
@@ -431,7 +431,7 @@ test('回音門放大約 1.4 倍、不壓旁邊物件；沒啟用是灰石沒流
 test('走進隔壁房、小地圖滑完以後再重畫（老師開區、解開機關）不會當掉', async t => {
   const page = await open(t);
   await enter(page, 'bridge');
-  await page.evaluate(() => { const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); });
+  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下 */
   await inRoom(page, 'court');
   await page.waitForTimeout(700); /* 小地圖的平移動畫 260ms，等它播完 */
   await page.evaluate(() => { battleScene.quest.drawMap(); battleScene.quest.drawMap(); });
