@@ -62,6 +62,8 @@ async function take(page, from, op) {
     await run(page, () => { const s = battleScene; s.face = 1; s.mana = 100; s.transform('狼'); });
     await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人', null, { timeout: 15000 });
   }
+  /* v92 其他區的能力障礙：真的做動作由 ability-* 測試走，這裡只看開口通不通 */
+  else await run(page, id => { const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id); if (typeof op?.needRoute === 'string') q.completeRoute(op.needRoute); }, op.id);
   const spot = await run(page, id => {
     const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id);
     if (q.id === 'rest') return { x: 120, y: 470, type: 'door' };
@@ -124,7 +126,7 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘�
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
       const sort = zoneWorld('pro-04'); sort.solved = ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8', 'sort-short']; sort.short = ['trunk']; delete sort.puzzle;
       const r = zoneWorld('pro-05'); if (r) { r.solved = ['reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short']; r.short = ['trunk']; delete r.puzzle; }
-      S.lit = ['pro-01']; S.relicOverride = secret ? { mist: true, wolf: true, bat: true } : {}; save(true);
+      S.lit = ['pro-01']; for (const k of ABILITY_KEYS) S.relics[k] = !!secret; save(true);
     }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */
     if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
