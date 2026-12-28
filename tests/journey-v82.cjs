@@ -127,8 +127,8 @@ async function clearCity(page) {
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
   assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
   await page.evaluate(() => Zones.enter('square', 'back')); await zone('square');
-  await page.evaluate(() => { const s = battleScene; s.hero.setPosition((ZONES.rooms.square.width || 1170) - 90, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); }); await page.waitForTimeout(400);
-  await page.keyboard.down('ArrowRight'); await hall(page, 'trunk-west'); await page.keyboard.up('ArrowRight'); /* 守衛廳往右走回主幹 */
+  await page.evaluate(() => { const s = battleScene; s.hero.setPosition((ZONES.rooms.square.width || 1170) - 90, 245); s.hero.setVelocity(0, 0); s.syncHeroBody(); }); await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowRight'); await hall(page, 'trunk-west'); await page.keyboard.up('ArrowRight'); /* v93 守衛廳右邊高台走回主幹 */
 }
 
 async function clearBoss(page) {

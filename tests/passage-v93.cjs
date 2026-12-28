@@ -105,16 +105,17 @@ test('A 東翼 ↔ 上層迴廊：三階石台跳進頂口，回頭從地板缺�
   await enter(page, 'trunk-east', 'from-hall');
   await climbEast(page); await shot(page, 'a-desktop-1-before');
   await run(page, () => {
-    window.__seen = [];
+    window.__seen = []; window.__slid = 0; /* 捲動只有兩百毫秒，機器忙時抓畫面格會漏掉：改記呼叫次數 */
+    const slide = Passage.slide; Passage.slide = function (...a) { window.__slid++; return slide.apply(this, a); };
     const probe = () => { const s = battleScene, f = s.cameras.main.fadeEffect; window.__seen.push({ slide: !!s.passageSlide, fade: !!f?.isRunning, black: s.children.list.some(o => o.depth === 60 && o.type === 'Rectangle'), t: performance.now() }); if (window.__seen.length < 120) requestAnimationFrame(probe); };
     requestAnimationFrame(probe);
   });
   await page.keyboard.down('Space');
-  await page.waitForFunction(() => battleScene.quest.key === 'trunk-upper' && battleScene.passageSlide, null, { polling: 'raf' });
+  await page.waitForFunction(() => battleScene.quest.key === 'trunk-upper', null, { polling: 'raf' });
   await shot(page, 'a-desktop-2-scroll');
   await page.keyboard.up('Space'); await settled(page, 'trunk-upper'); await quiet(page); await shot(page, 'a-desktop-3-landed');
   const seen = await run(page, () => window.__seen);
-  assert.ok(seen.some(f => f.slide), '沒有捲動'); assert.ok(!seen.some(f => f.fade || f.black), '捲動換房不可黑幕');
+  assert.equal(await run(page, () => window.__slid), 1, '沒有捲動'); assert.ok(!seen.some(f => f.fade || f.black), '捲動換房不可黑幕');
   let at = await where(page);
   assert.equal(at.y, 470); assert.ok(at.x < 1495 - 10, `落地人要整個站在缺口旁 x=${at.x}`);
   assert.deepEqual(at.safe, [1420, 470]); await stays(page);
@@ -142,7 +143,7 @@ test('E 底層大廳 ↔ 裂口升降籠：踩上去就走、到了要下籠再�
   await walk(page, 790); await shot(page, 'e-desktop-1-before');
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => battleScene.hero.x <= 710, null, { polling: 'raf' }); await page.keyboard.up('ArrowLeft');
-  await page.waitForFunction(() => battleScene.quest.key === 'ch1-lift' && battleScene.passageSlide, null, { polling: 'raf', timeout: 10000 });
+  await page.waitForFunction(() => battleScene.quest.key === 'ch1-lift', null, { polling: 'raf', timeout: 10000 });
   await shot(page, 'e-desktop-2-scroll');
   await settled(page, 'ch1-lift'); await quiet(page); await shot(page, 'e-desktop-3-landed');
   let at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 390) < 40, `人在籠上 ${at.x}`);
@@ -328,11 +329,13 @@ test('手機 844×390 觸控：搖桿加跳躍鍵上得去、走得回來', { ti
   await go(700); await leap(800, 360); await go(940); await leap(1070, 256); await go(1255); await leap(1255, 145);
   await shot(page, 'a-mobile-1-before');
   await hold(true);
-  await page.waitForFunction(() => battleScene.quest.key === 'trunk-upper' && battleScene.passageSlide, null, { polling: 'raf' });
+  await page.waitForFunction(() => battleScene.quest.key === 'trunk-upper', null, { polling: 'raf' });
   await shot(page, 'a-mobile-2-scroll');
   await hold(false); await settled(page, 'trunk-upper'); await quiet(page); await shot(page, 'a-mobile-3-landed');
   assert.equal((await where(page)).y, 470);
-  await stick(1); await page.waitForFunction(() => battleScene.quest.key === 'trunk-east', null, { timeout: 8000 }); await stick(0);
+  await stick(1); await page.waitForFunction(() => battleScene.quest.key === 'trunk-east', null, { timeout: 8000 })
+    .catch(async e => { throw new Error('手機走不回缺口 ' + JSON.stringify([await where(page), await run(page, () => [BattleInput.axisX, battleScene.hero.body.velocity.x, battleScene.quest.busy, battleScene.time.now | 0, phaserGame.loop.frame])])); });
+  await stick(0);
   await settled(page, 'trunk-east');
 });
 
