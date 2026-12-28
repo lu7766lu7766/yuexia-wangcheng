@@ -66,8 +66,10 @@ function sortPilePart(room,d){
   let busy=false;
   const flat=()=>{heap.setVisible(false);chute.setVisible(true);plate.setText("滑道回主幹")};
   const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那面裂牆一致 */
-  return {r:64,glowAt:[x,GROUND_Y-60],
-    mark:()=>active()?"new":"seen",
+  return {glowAt:[x,GROUND_Y-60],
+    /* 機器還沒修好時讓給旁邊的零件堆 */
+    get r(){return !active()&&room.puzzle?.host.state.settings.machine===false?-1:64},
+    mark:()=>active()&&!pushed()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("一大堆退回的廢信，後面好像有風。現在推它還太早。");return}
       if(pushed()){room.go("trunk-west","sort-wall");return}
@@ -107,12 +109,26 @@ function sortFitPart(room,d){
     use:()=>{if(!host.running&&!host.act(next()))room.say0(art.why(host.state))}};
 }
 
+/* 樓下的零件堆：按上拿一個（圖示跟著走），拿到樓上的隔牆口才送得出去 */
+function sortPartsPart(room,d){
+  const {view,host}=room.puzzle,fixed=()=>host.state.settings.machine;
+  return {r:46,glowAt:[d.x,GROUND_Y-40],
+    mark:()=>!fixed()&&!view.holding()?"new":"seen",
+    use:()=>{
+      if(fixed())room.say0("機器已經修好了，用不到零件了。");
+      else if(view.holding())room.say0("手上已經拿著一個零件。帶去樓上的隔牆口。");
+      else view.take();
+    },
+    lost:()=>view.letGo()};
+}
+
 /* 盤面房：拉桿的位置全部照邏輯模組的 controls（畫面座標＝遊戲座標） */
 function sortBeltRoom(board,slots,things,text){
   const data=PuzzleBelts.rooms[board],key="sort-"+board,floorY=f=>data.platforms.find(p=>p.floor===f).y;
   const list=[{type:"puzzle",id:"next",logic:()=>SortBelts,board,flag:key,view:sortBeltView,slots},
     ...Object.values(data.controls).map(c=>c.type==="pieces"?{type:"sort-fit",id:"fit",x:c.x,base:floorY(c.floor),board}
-      :{type:"ctl",id:c.action,x:c.x,base:floorY(c.floor)})];
+      :{type:"ctl",id:c.action,x:c.x,base:floorY(c.floor)}),
+    ...(data.parts?[{type:"sort-parts",id:"parts-pile",x:data.parts.pile}]:[])];
   const goal=text.goal,lit=()=>S.lit.includes("pro-04");
   return {name:data.name,width:data.width,safe:true,bg:"s-bg-belt",ledge:"iron",gaps:[],entry:"to-"+(board===7?6:board===8?7:board-1),
     platforms:data.platforms.filter(p=>p.floor!=="floor").map(p=>({x1:p.x1,x2:p.x2,top:p.y})),
@@ -122,6 +138,11 @@ function sortBeltRoom(board,slots,things,text){
 }
 /* 提示三段：一句白話 → 下一步發光 → 做給你看 */
 const sortHints=(first,second,at)=>[{at,text:first},{at:at+45,text:second,glow:"next"},{at:at+90,text:"看好了，下一步是這樣。",glow:"next",demo:"next"}];
+
+/* 要送零件的房：拿到零件以後，第二句提示換成下一步 */
+const partHints=list=>(Object.assign(list[1],{
+  now:room=>room.puzzle.view.holding()?"拿好零件了。爬上樓，從隔牆口送過去。":"",
+  when:room=>!room.puzzle.host.state.settings.machine}),list);
 
 /* 沒有盤面的房（前廳、廢信坑、密室） */
 const sortPlainRoom=(name,bg,things,extra)=>({name,width:1170,safe:true,bg,ledge:"iron",gaps:[],platforms:[],things,...extra});
@@ -168,12 +189,12 @@ function sortRooms(){
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"紅印是對方的機器壞了，寄幾次都一樣。",
       doneText:"四封都收到了！右邊的石門開了。",
-      hints:sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","零件堆在右邊，上面就是隔牆口。",50)}),
+      hints:partHints(sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","右邊有一堆零件，先拿一個。",50))}),
     "sort-8":sortBeltRoom(8,{x:808,y:262},[{type:"sort-pile",id:"pile",x:1450}],{
       goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：讓左邊的出信機出信",
       intro:"出信機壞了，一封信都出不來。",
       doneText:"四封都收到了！右邊往守衛房的石門開了。",
-      hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要上樓修機器；黃印挑缺口對得上的附件。",60)}),
+      hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要先拿零件修機器；黃印挑缺口對得上的附件。",60)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"改址台和回起點共用同一段帶子。",
@@ -201,7 +222,7 @@ function sortGuardData(){
 if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=="undefined"&&typeof sortBeltView==="function"
    &&typeof zoneControlPart==="function"&&typeof guardData==="function"&&typeof GuardRoom==="function"&&typeof hallDoorPart==="function"){
   for(const [type,part] of [["sort-fit",sortFitPart],["sort-npc",sortNpcPart],["sort-mouths",sortMouthsPart],["sort-heap",sortHeapPart],
-    ["sort-vent",sortVentPart],["sort-pile",sortPilePart],["sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"})]])Castle.registerPart(type,part);
+    ["sort-vent",sortVentPart],["sort-pile",sortPilePart],["sort-parts",sortPartsPart],["sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"})]])Castle.registerPart(type,part);
   Object.assign(ZONES.rooms,sortRooms());
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});

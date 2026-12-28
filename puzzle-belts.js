@@ -77,7 +77,7 @@ const PuzzleBelts = (() => {
     // 要按上的站位都在 [250, 房寬-250]；出信機那一房左邊多一台機器，整排往右挪。
     const x = !wide ? { feed: 262, a: 380, blue: 500, b: 660, notch: 780, yellow: 910, join: 1060, collect: 1200 } :
       options.outlet ? { outlet: 262, feed: 380, a: 500, blue: 620, b: 750, notch: 860, yellow: 990,
-        c: 1120, red: 1240, join: 1400, collect: 1560 } :
+        c: 1120, red: 1230, join: 1400, collect: 1560 } :
       { feed: 262, a: 380, blue: 500, b: 640, notch: 760, yellow: 900, c: 1040, red: 1180, join: 1380, collect: 1560 };
     const nodes = {
       feed: point(x.feed, 151, "feed", { name: "出信口", release: x.feed, next: "A" }),
@@ -138,7 +138,7 @@ const PuzzleBelts = (() => {
       pieces: ["round", "triangle", "square"], missing: "triangle", autoFeed: true,
     }),
     5: sortingBoard("停擺的機器", "hard", ["red", "green", "yellow", "blue"], {
-      pieces: ["round", "square", "triangle"], missing: "square", parts: { x: 1440, stair: 1330 },
+      pieces: ["round", "square", "triangle"], missing: "square", parts: { x: 1440, stair: 1330, pile: 1308 },
       autoFeed: true, threeWay: true, trayReturn: true,
     }),
     /* 要按上的站位都在 [250, 房寬-250]：手機左下搖桿、右下技能鈕壓不到 */
@@ -160,10 +160,10 @@ const PuzzleBelts = (() => {
       collect: station(1565, 242, "收件口", "green"),
     }, {
       shared: { west: "mouth", east: "blue", x: 598, approach: ["A", "feed"] },
-      pieces: ["square", "round", "triangle"], missing: "round", parts: { x: 1440, stair: 1350 },
+      pieces: ["square", "round", "triangle"], missing: "round", parts: { x: 1440, stair: 1350, pile: 1390 },
     }),
     8: sortingBoard("總分揀台", "mixed", ["blue", "yellow", "red", "green"], {
-      pieces: ["triangle", "square", "round"], missing: "triangle", parts: { x: 1440, stair: 1330 },
+      pieces: ["triangle", "square", "round"], missing: "triangle", parts: { x: 1440, stair: 1330, pile: 1340 },
       blueToYellow: true, outlet: true, autoFeed: true,
     }),
   };
