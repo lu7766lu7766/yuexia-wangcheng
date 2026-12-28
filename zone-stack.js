@@ -375,17 +375,17 @@
       if(first)w.solved.push(GUARD_WON);
       if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房回岔路廳的梯子放下來 */
       this.q.pass=false;this.q.lose=0;delete this.q.answered;
-      /* 掛點：第 1 章每關的專屬裝備（傳說一件、稀有兩件）要跟密語掉落表一起加，這裡先給經驗與月光碎片 */
       const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=["戰鬥經驗 +"+xp],up=gainHeroXp(xp);
       if(up)list.push("升到 Lv "+up);
       if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的梯子放下來了")}
+      const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
       S.jobPass=true;list.push("到歇腳間可以轉職一次");
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);
       const finish=()=>{this.unlock();this.result(first,list)};
-      if(r.boss.settleMs&&this.settleGuard){this.settleGuard(finish);return} /* 石匠像倒下時疊回正確順序，停一下再結算 */
+      if(r.boss.settleMs&&this.settleGuard){if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y);this.settleGuard(finish);return} /* 石匠像倒下時疊回正確順序，停一下再結算 */
       this.setPose(this.art?.hurt);
-      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down)},
+      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
         lines:[first?r.talk.winTitle:"守衛退下了！",...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
         done:()=>this.later(900,finish)});
     }

@@ -27,11 +27,12 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=[];
     gainHeroXp(xp);list.push("戰鬥經驗 +"+xp);
     if(first){zoneWorld(this.zoneId).solved.push("giant-guard");grantMoonShards(1,"完成"+r.name,false);list.push("月光碎片 +1")}
+    const reward=Chapter1.guardReward(this.zoneId,first);list.push(...reward.list);
     S.jobPass=true;list.push("到歇腳間可以轉職一次");
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540);
     this.setPose(this.art?.hurt);
-    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down)},
+    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！"]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
       done:()=>{playCue("prop-spark",.9);s.fxPillar(r.bossX,2.2);this.later(1100,()=>{this.unlock();this.result(first,list)})}});
   }
@@ -39,8 +40,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     const r=this.data,notes=r.guard.notes;
     for(const n of notes){const t=r.cluePrefix+n;if(!S.clues.includes(t))S.clues.push(t)}
     save();renderClues();
-    const home=()=>leaveQuest();
-    const done=this.resultChoices([["回到"+hallName(),home],["查看裝備",()=>{home();openTools("equip")}]]);
+    const done=[["回起身廳看看",()=>Zones.enter("giant-8","to-9")],["回石骨岔路廳",()=>Zones.enter("ch1-fork","to-giant")]];
     const title=first?r.talk.winTitle:r.talk.replayTitle;
     const body=`<ul class="q-got">${[...list,...notes.map(n=>"線索　"+n)].map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
     if(!first){QuestUi.card(title,body,done,"is-result");return}

@@ -8,7 +8,7 @@ const EXTRA = ['a-cairn', 'o13', 'b-cobble', 'c-nameplate', 'o14', 'a-gild', 'o1
 /* 合併 v89 那一版（沒有第 1 章裝備與區表）匯出的密語：現在要照樣讀得進來 */
 const OLD_CODES = require('./helpers/pass-v89-codes.json');
 
-async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, gates = ['pro-01', 'ch1', 'ch1-stack', 'ch1-frames'] } = {}) {
+async function open(t, { viewport = { width: 1280, height: 720 }, touch = false, gates = ['pro-01', 'ch1', 'ch1-stack', 'ch1-frames', 'ch1-giant'] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
@@ -27,7 +27,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async list => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    S.cls = '112'; Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門', '石骨迴廊', '疊石庭', '懸門畫廊'] }; Gates.partial = null; Gates.last = Date.now();
+    S.cls = '112'; Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門', '石骨迴廊', '疊石庭', '懸門畫廊', '石巨人之廳'] }; Gates.partial = null; Gates.last = Date.now();
     await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame();
   }, gates);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -74,13 +74,37 @@ test('守衛獎勵：首次固定送兩件稀有，重打掉一件（含守衛�
     const first = Chapter1.guardReward('ch1-frames', true), own = [...S.loot.own];
     const seen = new Set(); for (let i = 0; i < 300; i++) { const again = Chapter1.guardReward('ch1-frames', false); seen.add(again.drop.g.id); }
     const after = questNotesHtml();
-    zoneWorld('ch1-stack').solved.push('stack-guard'); /* 疊石庭的結算還沒交件：不出現、也不壞 */
+    zoneWorld('ch1-stack').solved.push('stack-guard'); zoneWorld('ch1-giant').solved.push('giant-guard');
     return { before, after, stacked: questNotesHtml(), first: first.list, own, legend: seen.has('c-nameplate'), others: [...seen].filter(id => gearById(id).ch && id !== 'c-nameplate') };
   });
-  assert.doesNotMatch(r.before, /懸門畫廊/); assert.match(r.after, /懸門畫廊/); assert.equal(r.stacked, r.after);
+  assert.doesNotMatch(r.before, /懸門畫廊/); assert.match(r.after, /懸門畫廊/); assert.doesNotMatch(r.after, /疊石庭|石巨人之廳/);
+  assert.match(r.stacked, /疊石庭[\s\S]*懸門畫廊[\s\S]*石巨人之廳/, '三關的筆記都在，順序照關卡');
   assert.equal(r.first.length, 2); assert.ok(r.own.includes('o14') && r.own.includes('a-gild'), r.own.join());
   assert.ok(r.legend, '重打掉得到守衛專屬傳說'); assert.deepEqual(r.others, []);
 });
+
+/* 三個守衛房都走真正的「打贏」：第一次拿到固定兩件，重打一定再掉一件 */
+for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-frames', 'frames-9', 'to-frames'], ['ch1-giant', 'giant-9', 'to-giant']]) {
+  test(`打贏守衛（${zone}）：首次結算列出兩件稀有、重打掉一件，結算後回得去岔路廳`, { timeout: 120000 }, async t => {
+    const page = await open(t);
+    const card = () => page.waitForFunction(() => document.querySelector('.q-got')?.textContent, null, { timeout: 30000 }).then(h => h.jsonValue());
+    await go(page, key, 'back');
+    await page.evaluate(() => battleScene.quest.won());
+    const text = await card(), first = await page.evaluate(z => ({ own: S.loot.own, names: Chapter1.STAGES[z].rares.map(id => gearById(id).name), rares: Chapter1.STAGES[z].rares, cleared: Chapter1.cleared(z) }), zone);
+    assert.ok(first.cleared);
+    for (const [i, id] of first.rares.entries()) { assert.ok(first.own.includes(id), id); assert.ok(text.includes(first.names[i]), text); }
+    await shot(page, 'win-' + zone);
+    await page.evaluate(() => QuestUi.close?.());
+    await go(page, key, 'back');
+    await page.evaluate(() => { battleScene.quest.won(); });
+    const again = await card();
+    assert.match(again, /裝備「|武器「|鍛造碎片/, '重打要掉東西：' + again);
+    await page.evaluate(() => { QuestUi.lock = 0; });
+    await page.getByRole('button', { name: '回石骨岔路廳' }).click();
+    await inRoom(page, 'ch1-fork');
+    assert.equal(await page.evaluate(() => Castle.world().entry), hub, '回到這一關自己的入口');
+  });
+}
 
 for (const phone of [false, true]) {
   test(`刻名骨牌（${phone ? '手機' : '桌機'}）：打贏章末 Boss 才有；解謎、伏擊、守衛房不能用；老師沒開的區不列；從歇腳間也傳得走`, { timeout: 240000 }, async t => {
