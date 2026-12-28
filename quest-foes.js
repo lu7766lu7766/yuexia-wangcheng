@@ -748,7 +748,8 @@ QUEST_MOVES.masonHead={
     s.fxDust(x,GROUND_Y+2,1.65,.75);s.fxShake(150,.004);playSfx("land",{hard:true});
     if(ch1GuardContact(ctx,x-D.half,x+D.half,D.high))ctx.hurt(D.dmg,x);
     if(ctx.isCurrent(a))ctx.open("masonHead");
-  }
+  },
+  open(ctx){ctx.boss.clearTint()}
 };
 
 /* 近身攻擊把預告的紅帶和容易被打到的高度共用。落地震波以整步的掃掠判定。 */
@@ -782,6 +783,7 @@ function ch1ClawSweep(ctx,a,p){
   }
 }
 const CH1_GUARD_STRIKE={
+  open(ctx){ctx.boss.clearTint()},
   wind(ctx,a){
     const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=ctx.v(D.wind),p=Math.min(1,a.t/total);
     if(p<.58||a.left===undefined){
