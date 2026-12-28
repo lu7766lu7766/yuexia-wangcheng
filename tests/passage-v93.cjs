@@ -276,12 +276,22 @@ test('舊存檔代號、倒下、重整：都站在腳下有地板的地方', { 
   const at = await where(page); assert.equal(at.y, 470); assert.ok(at.x < 1495 || at.x > 1645); await stays(page);
 });
 
+/* 讓某張鄰房背景變成「還沒下載過」：等預抓真的抓完（只看待抓數是 0，會誤判成還沒開始抓的那一刻）再拿掉，
+   並換一個沒抓過的網址，不然瀏覽器直接拿記得的那張，慢網路會瞬間完成 */
+async function forget(page, room, prefix) {
+  await page.waitForFunction(([r, p]) => CastleRun.prefetched.size === 0 && Castle.roomTextures(r).filter(([k]) => k.startsWith(p)).every(([k]) => battleScene.textures.exists(k)), [room, prefix], { timeout: 20000 });
+  assert.ok(await run(page, ([r, p]) => {
+    const real = Castle.roomTextures, keys = real.call(Castle, r).map(([k]) => k).filter(k => k.startsWith(p));
+    Castle.roomTextures = function (...a) { return real.apply(this, a).map(([k, url, ...rest]) => [k, keys.includes(k) ? url + '?again=' + p : url, ...rest]); };
+    for (const k of keys) battleScene.textures.remove(k);
+    return keys.length;
+  }, [room, prefix]), '沒有拿掉任何一張背景');
+}
 test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕；等的時候老師關區就取消', { timeout: 180000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-east', 'from-hall'); await climbEast(page);
-  await page.waitForFunction(() => CastleRun.prefetched.size === 0); /* 先讓鄰房預抓完，拿掉的圖才不會又自己補回來 */
-  await run(page, () => { for (const [k] of Castle.roomTextures('trunk-upper')) if (k === 't-bg-hall-up' && battleScene.textures.exists(k)) battleScene.textures.remove(k); });
   page.slow.match = '/bg-'; page.slow.ms = 2500;
+  await forget(page, 'trunk-upper', 't-bg-hall-up');
   await page.keyboard.down('Space');
   await page.waitForFunction(() => battleScene.quest.busy, null, { polling: 'raf' }); await page.keyboard.up('Space');
   await page.waitForTimeout(600);
@@ -292,9 +302,8 @@ test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕�
   /* 再試一次，這次中途讓通行判定不成立 */
   page.slow.match = null;
   await enter(page, 'trunk-hall', 'from-east');
-  await page.waitForFunction(() => CastleRun.prefetched.size === 0); /* 先讓鄰房預抓完，拿掉的圖才不會又自己補回來 */
-  await run(page, () => { for (const [k] of Castle.roomTextures('ch1-lift')) if (k.startsWith('c1-bg-') && battleScene.textures.exists(k)) battleScene.textures.remove(k); });
   page.slow.match = '/bg-'; page.slow.ms = 2500;
+  await forget(page, 'ch1-lift', 'c1-bg-');
   await walk(page, 790); await walk(page, 700);
   await page.waitForFunction(() => battleScene.quest.busy, null, { polling: 'raf', timeout: 10000 });
   await run(page, () => { Gates.data.classes['112'] = ['城門']; Gates.data.columns.push('無名骸骨'); Gates.entered?.clear(); });
