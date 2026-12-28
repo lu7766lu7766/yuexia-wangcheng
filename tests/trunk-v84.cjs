@@ -21,6 +21,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   if (start) {
     await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); startGame(); }, job);
     await inRoom(page, 'trunk-hall');
+    await page.evaluate(() => Gates.entered.add(S.cls + '/ch1-boss')); /* v90 第 1 章的小主幹：老師開了任一欄才進得去 */
   }
   return page;
 }
@@ -104,7 +105,8 @@ test('v84 地圖資料：Castle.check() 為空、CASTLE 與分區房預設開啟
 
 test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘站到跟前按上', { timeout: 600000 }, async t => {
   const page = await open(t); await openAll(page);
-  const list = await run(page, () => Object.values(Castle.zones).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && true).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
+  /* 第 1 章各關（ch1-*）的開口要解開機關、老師開欄才走得過去，由各關自己的測試雙向走（疊石庭：ch1-stack-v90） */
+  const list = await run(page, () => Object.values(Castle.zones).filter(z => !/^ch1-/.test(z.id)).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && !/^ch1-/.test(Castle.zoneOf(o.to))).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
   const bad = [];
   for (const op of list) {
     const gate = op.from === 'court' && op.id === 'gate';

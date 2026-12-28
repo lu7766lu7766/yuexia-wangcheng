@@ -4,6 +4,8 @@
    沒有上次的內容就暫時開放，原因寫在教師專區。 */
 const GATE_SHEET="13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4",GATE_TAB="關卡開關",GATE_STORE="wangcheng-gates";
 const GATE_COLUMNS={"城門":"pro-01","信使大廳":"pro-02","地圖室":"pro-03","分揀室":"pro-04","回信室":"pro-05","Boss":"boss"};
+/* v90 第 1 章的欄：老師還沒加這一欄時不算錯，整張表照讀（開不開放由 Castle.stageStatus 決定） */
+const GATE_OPTIONAL={"疊石庭":"ch1-stack","懸門畫廊":"ch1-frames","石巨人之廳":"ch1-giant","無名骸骨":"ch1-boss"};
 /* 老師可能寫「112」「１１２」「112 班」，都當成同一班 */
 const gateClass=v=>String(v??"").normalize("NFKC").replace(/\s+/g,"").replace(/班$/,"");
 const Gates={
@@ -15,10 +17,10 @@ const Gates={
   let parsed;try{parsed=parseCSV(text.replace(/^\ufeff/,""),true)}catch(e){return {error:"的 CSV 格式不完整"}}
   const [head=[],...rows]=parsed,tidy=s=>s.normalize("NFKC").trim().toLowerCase(),name=head.map(tidy);
   const want=["班級",...Object.keys(GATE_COLUMNS)],count=k=>name.filter(n=>n===tidy(k)).length;
-  const missing=want.filter(k=>!count(k)),twice=[...new Set(name.filter(k=>k&&count(k)>1))].map(k=>want.find(n=>tidy(n)===k)||k);
+  const missing=want.filter(k=>!count(k)),twice=[...new Set(name.filter(k=>k&&count(k)>1))].map(k=>[...want,...Object.keys(GATE_OPTIONAL)].find(n=>tidy(n)===k)||k);
   if(missing.length||twice.length){const list=a=>"「"+a.join("」「")+"」";
    return {error:[missing.length?"少了"+list(missing)+"欄":"",twice.length?list(twice)+"欄重複了":""].filter(Boolean).join("，")}}
-  const at=name.indexOf("班級"),columns=Object.entries(GATE_COLUMNS).map(([k,id])=>[name.indexOf(tidy(k)),id]);
+  const at=name.indexOf("班級"),columns=Object.entries({...GATE_COLUMNS,...GATE_OPTIONAL}).map(([k,id])=>[name.indexOf(tidy(k)),id]).filter(([i])=>i>=0);
   const classes=Object.create(null),seen=new Set(),incomplete=[];
   const open=/^(true|1|v|✓|✔|是|開)$/i,shut=/^(false|0|否|關)?$/i;
   for(const row of rows){
@@ -78,12 +80,13 @@ function gatesChanged(){
 /* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
 function renderGates(){
  const box=$("gateInfo");if(!box||!Teacher.is())return;
- const d=Gates.partial||Gates.data,names=Object.entries(GATE_COLUMNS);
+ const d=Gates.partial||Gates.data,has=n=>!GATE_OPTIONAL[n]||!!d?.columns?.includes(n),trial=typeof TRIAL!=="undefined"&&TRIAL.on;
+ const names=Object.entries({...GATE_COLUMNS,...GATE_OPTIONAL}).filter(([n])=>has(n)),unbuilt=Object.keys(GATE_OPTIONAL).filter(n=>!has(n));
  $("gateList").innerHTML=!d?"":Object.entries(d.classes).map(([cls,open])=>`<li><b>${htmlText(cls)} 班</b>${names.map(([n,id])=>`<span class="${!open||open.includes(id)?"is-open":""}">${n}</span>`).join("")}</li>`).join("");
  const wrong=Gates.error?"「"+GATE_TAB+"」分頁"+Gates.error+"。":Gates.failed?"現在連不上試算表。":"";
  box.classList.toggle("is-error",!!wrong);
  box.textContent=wrong?wrong+(Gates.partial?"有問題的班級沿用上次，沒有紀錄就先全開；其他班級已更新。":d?"沿用上次讀到的內容。":"先全部開放。"):d?"":"試算表的「"+GATE_TAB+"」分頁還沒填班級，目前每一關都開放。";
- if(d)box.textContent+="亮起來的是已開放，"+slotTime(d.at)+" 讀取。";
+ if(d)box.textContent+="亮起來的是已開放，"+slotTime(d.at)+" 讀取。"+(unbuilt.length?"第 1 章的欄"+(unbuilt.length<4?"缺 "+unbuilt.length+" 欄":"還沒建")+(trial?"（測試期間算開放）。":"（算沒開放）。"):"");
 }
 async function reloadGates(){const b=$("btnGates");b.disabled=true;$("gateInfo").textContent="讀取中…";await Gates.refresh(0);b.disabled=false;renderGates()}
 addEventListener("load",()=>{Gates.restore();gatesChanged();Gates.refresh();

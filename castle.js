@@ -261,10 +261,30 @@ const Castle={
   },
   /* 單一老師開關檢查：沒有 gateKey 的區（如主幹）永遠開放；
      新章節欄位可缺，缺＝未開；老師身分、已通關、已進入者放行。 */
+  /* v90 可以缺欄的老師開關（第 1 章）：欄不存在時，測試期間（TRIAL.on）算開放，上課期間算沒開。
+     column＝試算表欄名、stageId＝這一關的 id；還沒註冊成區的關（例如 Boss 房）也能問。 */
+  stageStatus(column,stageId){
+    const yes={open:true,reason:""},no={open:false,reason:"老師還沒開放這一區"},trial=typeof TRIAL!=="undefined"&&TRIAL.on;
+    if(typeof Teacher!=="undefined"&&Teacher.is?.())return yes;
+    if(typeof S!=="undefined"&&Array.isArray(S.lit)&&S.lit.includes(stageId))return yes;
+    if(typeof Gates!=="undefined"&&typeof S!=="undefined"&&Gates.entered?.has(S.cls+"/"+stageId))return yes;
+    const d=typeof Gates!=="undefined"?Gates.partial||Gates.data:null;
+    if(!d)return trial?yes:no;
+    const cls=typeof gateClass==="function"?(gateClass(S.cls)||S.cls):String(S?.cls||"");
+    if(!Object.hasOwn(d.classes,cls))return {open:false,reason:"老師還沒開放給「"+cls+"」班，班級選對了嗎？"};
+    if(!Array.isArray(d.columns)||!d.columns.includes(column))return trial?yes:no;
+    const open=d.classes[cls];
+    return !open||open.includes(stageId)?yes:no;
+  },
   gateStatus(zoneId){
     const z=this.zone(zoneId);
     if(!z)return {open:false,reason:"找不到這一區"};
     if(!z.built)return {open:false,reason:"這一區還在整修，之後才會開放"};
+    if(z.anyOf){ /* 幾關裡開了任何一關，通往它們的路就開 */
+      const all=z.anyOf.map(([column,id])=>this.stageStatus(column,id));
+      return all.find(g=>g.open)||all[0];
+    }
+    if(z.optionalGate)return this.stageStatus(z.gateKey,z.stageId||z.id);
     if(!z.gateKey)return {open:true,reason:""};
     const stageId=z.stageId||z.id;
     if(typeof Teacher!=="undefined"&&Teacher.is?.())return {open:true,reason:""};
@@ -297,6 +317,7 @@ const Castle={
     const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
     const spot=this.spot;this.spot=null; /* 畫面重建前站的位置，只用一次 */
     if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
+    if(ZONES.rooms[t.room]?.restBack)return {...sceneData("quest","rest"),back:ZONES.rooms[t.room].restBack,...extra};
     if(spot?.room===t.room)Object.assign(extra,{startX:spot.x,startY:spot.y});
     return Zones.data(t.room,t.entry,extra);
   },
@@ -506,7 +527,7 @@ const Castle={
       }
     }
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
-    if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",FOE_DIR+FOE_ART[kind].s.file]); /* 這間會出場的小怪 */
+    if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },
   async ensureRoomTextures(scene,roomKey){

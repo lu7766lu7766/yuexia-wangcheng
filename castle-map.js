@@ -21,7 +21,7 @@ const CastleMap=(()=>{
   const has=(id,key,v)=>(saveOf(id)[key]||[]).includes(v);
   function currentKey(){
     const q=typeof battleScene!=="undefined"&&battleScene?.mode==="quest"?battleScene.quest:null;
-    const key=q?.key||(q?.id==="rest"?"rest":"")||Castle.world().room;
+    const key=q?.key||(q?.id==="rest"?battleScene.cfg.back?.room||"rest":"")||Castle.world().room;
     return Castle.roomDef(key)?key:CASTLE.trunkStart;
   }
   function model(){
@@ -579,7 +579,7 @@ const CastleMap=(()=>{
   function echoPart(room,d){
     if(!active())return {};
     const s=room.s,id=Castle.roomDef(room.key)?.echoId;if(!id)return {};
-    const on=()=>Castle.world().echoes.includes(id),B=d.base,key=()=>on()?"z-cm-echo-on":"z-cm-echo-off";
+    const on=()=>Castle.world().echoes.includes(id),B=d.base,art=room.data.echoArt||["z-cm-echo-off","z-cm-echo-on"],key=()=>art[on()?1:0]; /* echoArt：分區自己的回音門圖 [沒亮, 亮] */
     softShadow(s,d.x,B+5,224,20,.6);
     const glow=s.add.image(d.x,B-128,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x8f8cff).setScale(4.4,7).setDepth(3.35).setAlpha(0);
     const im=zoneImg(s,key(),d.x,B+8,ECHO.h,3.45);

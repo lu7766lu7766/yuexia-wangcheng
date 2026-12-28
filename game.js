@@ -191,7 +191,7 @@ function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,b
 /* v82 學習紀錄（只存在這台裝置，給「冒險證明」看）：每關每頁第一次作答對不對、答錯幾次、敗北幾次；重打不覆蓋第一次。
    tries／hints＝按下確認的次數、看到提示的次數（累計）；只有從第一次作答就記起的才有這兩欄，舊紀錄沒有＝未知，不可當 0。
    review＝在那一關問的複習題答對沒有。課堂 EXP、戰鬥等級都不看這份。 */
-const STUDY_PAGES={"pro-01":1,"pro-02":2,"pro-03":2,"pro-04":1,"pro-05":1};
+const STUDY_PAGES={"pro-01":1,"pro-02":2,"pro-03":2,"pro-04":1,"pro-05":1,"ch1-giant":1};
 function validStudy(v){
  v=isRecord(v)?v:{};const n=x=>Number.isInteger(x)&&x>0?Math.min(x,99):0,out={review:{}},old=isRecord(v.review)?v.review:{};
  for(const [id,pages] of Object.entries(STUDY_PAGES)){
@@ -416,7 +416,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03 pro-05"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":89,"z":"pro-05"}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02 ch1-stack ch1-giant"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack ch1-giant"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03 pro-05 ch1 ch1-stack"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"slab-grow":{"n":1,"v":90,"z":"ch1-stack ch1-boss"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":89,"z":"pro-05"},"frame-fall":{"n":1,"v":90,"z":"ch1-stack"},"rack-click":{"n":1,"v":90,"z":"ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant ch1-boss"},"portal-in":{"n":1,"v":90,"z":"ch1-boss"},"portal-bounce":{"n":1,"v":90,"z":"ch1-boss"},"giant-stand":{"n":1,"v":90,"z":"ch1-boss ch1-giant"},"name-tag-set":{"n":1,"v":90,"z":"ch1-boss"},"giant-sit":{"n":1,"v":90,"z":"ch1-giant"},"wing-flap":{"n":1,"v":90,"z":"ch1-giant"},"bird-chirp":{"n":1,"v":90,"z":"ch1-giant"},"gauge-steam":{"n":1,"v":90,"z":"ch1-giant"}}/*SFX*/;
 /* z＝只有這幾區會用的機關音效（空白分隔）：進到那一區才下載，不算進第一次載入 */
 const zoneSounds=zone=>Object.keys(SFX_FILES).filter(k=>SFX_FILES[k].z?.split(" ").includes(zone));
 const sfxPath=(name,i)=>"assets/sfx"+(SFX_FILES[name].v||58)+"/"+name+"-"+i+".wav"; /* v＝哪一版換過，換音檔一律換資料夾 */
@@ -3281,8 +3281,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(typeof FOE_ART!=="undefined"){
       this.loadFoes(loadImg);
       this.load.on("loaderror",file=>{
-        const kind=file.key.match(/^foe-(skeleton|grimoire|gargoyle|imp)(-s)?$/)?.[1];
-        if(kind)loadImg(...FOE_BACKUP[kind])
+        const kind=file.key.match(/^foe-(\w+?)(-s)?$/)?.[1],backup=FOE_BACKUP[kind];
+        if(backup)loadImg(...backup)
       });
     }
     if(typeof Zones!=="undefined")Zones.releaseOthers(this,this.cfg.zone);
@@ -3745,7 +3745,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面；padL 同理讓開左下搖桿 */
     this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
-    this.padR=zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0;
+    this.padR=zroom?.padR??(zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0);
     this.floorTiles=[];this.buildFloor(spans);
     this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
@@ -3959,7 +3959,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hallNews();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
-    if(arena)this.bossFight=new BossFight(this);else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?(zroom.make?zroom.make(this):new SquareRoom(this)):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
+    if(arena)this.bossFight=new BossFight(this);
+    else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?(zroom.make?zroom.make(this):new SquareRoom(this)):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore"||castleOn()&&this.quest?.zoneId)loadWhenIdle(this);
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
@@ -4069,8 +4070,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 正式戰場與探索關卡：沒有長廊的斷橋、柵欄與怪 */
   get openField(){return this.mode==="boss"||this.mode==="quest"}
-  /* 封印戰答題、探索關卡對話與出題時，職技、魔法、變身一律不收 */
-  get handsOff(){return !!(this.bossFight?.locked||this.quest?.locked)}
+  /* 封印戰答題、探索關卡對話與出題時、手上抱著東西時，職技、魔法、變身一律不收 */
+  get handsOff(){return !!(this.bossFight?.locked||this.quest?.locked||this.carrying)}
+  get carrying(){return typeof Carry!=="undefined"&&!!Carry.holding()}
   addCandle(cx){
     const cd=this.add.sprite(cx,GROUND_Y-30,"candle",0).setDepth(8);
     this.hdFit(cd,62);cd.play("candle-flicker");cd.setData("on",true);this.candles.push(cd)}
@@ -4124,8 +4126,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   readyFoes(kinds){for(const kind of kinds)this.mobArt(kind==="skeleton"?"sk":kind)}
   /* 小怪的動作圖：有真圖集就用；沒抓到才拿舊單張圖（或程式畫的替代圖）湊四個動作，之後圖到了再換回真的 */
   mobArt(pre){
-    const [sh,mode,maxH]={sk:["skeleton","walk",224],grimoire:["enemy-grimoire","fly",196],gargoyle:["enemy-gargoyle","fly",224],imp:["enemy-letter-imp","fly",168]}[pre];
-    const have=this.mobSheets[pre],real=typeof FOE_ART!=="undefined"&&!!this.foeSheet(FOE_MOBS[pre].art,true);
+    const [sh,mode,maxH]={sk:["skeleton","walk",224],grimoire:["enemy-grimoire","fly",196],gargoyle:["enemy-gargoyle","fly",224],imp:["enemy-letter-imp","fly",168]}[pre]||[pre,"walk",160];
+    const have=this.mobSheets[pre],real=typeof FOE_ART!=="undefined"&&!!this.foeSheet(FOE_MOBS[pre]?.art,true);
     if(have&&this.textures.exists(have.walk)&&(!real||have.walk.startsWith("foe-")))return have;
     if(real&&this.makeFoeMob(pre)){const k="foe-"+FOE_MOBS[pre].art+"-s";return this.mobSheets[pre]={walk:k,attack:k,hurt:k,die:k}}
     this.ensureSheet(sh, sh==="skeleton"?15:20, 96, FB.skeleton);
@@ -4143,14 +4145,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       gargoyle:{sheet:"enemy-gargoyle",pre:"gargoyle",hp:58,fly:true},
       imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
     mobDefs.forEach(([mx,kind,elite], idx) => {
-      const kd=MOB_KINDS[kind];
-      const m = this.mobs.create(mx, GROUND_Y - (kd.fly?118:elite?64*ELITE_RULE.size:64), this.mobArt(kd.pre).walk||kd.sheet, 0).setDepth(9);
-      m.setCollideWorldBounds(true);
-      const mh={skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet]||110;
+      const stone=typeof STONE_FOES!=="undefined"?STONE_FOES[kind]:null;
+      const kd=stone?{sheet:kind,pre:kind,hp:stone.hp,fly:false}:MOB_KINDS[kind];
+      if(!kd)return;
+      const mh=stone?.height??{skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet];
       const tall=mh*(elite?ELITE_RULE.size:1);
+      const lift=stone?tall/2+8:kd.fly?118:elite?64*ELITE_RULE.size:64;
+      const m=this.mobs.create(mx,GROUND_Y-lift,this.mobArt(kd.pre).walk||kd.sheet,0).setDepth(9);
+      m.setCollideWorldBounds(true);
       if(!(typeof FOE_ART!=="undefined"&&this.fitFoeMob(m,kd.pre,tall))){
         const ms=this.hdFit(m,tall);
-        m.body.setSize(46/ms, 80/ms); m.body.setOffset((m.frame.width-46/ms)/2, m.frame.height-80/ms);
+        const [w,h]=stone?.body||[46,80];
+        m.body.setSize(w/ms,h/ms);m.body.setOffset((m.frame.width-w/ms)/2,m.frame.height-h/ms);
       }
       const msh=this.add.ellipse(mx,GROUND_Y+6,52,11,0x000000,.42).setDepth(3); m.setData("shadow",msh);
       const hpBg=this.add.rectangle(mx,m.y-76,46,6,0x070a14,.94).setStrokeStyle(1.5,0xf3d27a,.82).setDepth(14).setVisible(false);
@@ -4275,7 +4281,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const m=this.heroMark;if(!m)return;
     m.im.setVisible(!!m.kind);if(!m.kind)return;
     const pop=this.fxReduced?1:Phaser.Math.Easing.Back.Out(Phaser.Math.Clamp((time-m.since)/180,.2,1)),bob=this.fxReduced?0:Math.sin(time/230)*3;
-    m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:156)+bob);
+    m.im.setScale(pop*(m.kind==="new"?.36:.31)).setPosition(this.hero.x,this.hero.body.bottom-(this.form==="狼"?92:this.carrying?188:156)+bob);
+    /* 盤面房的高台：符號會頂到血條、提示那一排時改掛在頭的旁邊（朝畫面中間那側） */
+    const cam=this.cameras.main;
+    if(this.quest?.data?.smallMap&&m.im.y-m.im.displayHeight-cam.scrollY<60)
+      m.im.setPosition(this.hero.x+(this.hero.x-cam.scrollX<585?64:-64),this.hero.body.bottom-92+bob);
   }
   tryEnterDoor(){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
@@ -5464,6 +5474,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v23 變身：同鍵開關、他鍵直接切換、無到期只耗魔；遺物未解鎖/冷卻/缺魔擋下並提示 */
   transform(f) {
     if (this.handsOff) return;
+    if (this.quest?.data?.noForm && !this.quest.done(this.quest.data.solve)) return this.quest.say0?.("這裡變身會把石頭撞亂，用走的就好。");
     if (this.ended || this.dead || (this.dash&&!this.dash.hold) || this.cast || !this.hero) return;
     const now = this.time.now;
     if(this.autoForm&&this.form===f)return; /* v25 衝刺中的狼連點忽略；他形態可連招接續 */
@@ -5752,6 +5763,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v23 攻擊：人形12幀三連段（取消窗接續、判定窗hitSet每擊一次、連段外武器冷卻保留）；
      變身形態攻擊保留武器冷卻，狼撲擊/蝠霧放射，判定窗同樣hitSet。 */
   attack(direction=this.attackDirection()) {
+    if(this.carrying){this.atkBufferUntil=0;this.comboQueued=false;if(!this.quest?.locked)Carry.nag();return}
     if(this.dash?.hold&&!this.ended&&!this.dead){
       this.face=direction;
       this.endHold();
@@ -6257,7 +6269,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const dist=this.limitDash(face*BLINK_DISTANCE);
     if(!this.fxReduced)for(let i=0;i<=5;i++)this.fxGhost(Math.max(.14,.52-i*.07),360,{x:x0+dist*i/5,y:this.hero.y});
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,dmgMul:2.4,knock:300,stage:2,spell:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:2.4,knock:300,stage:2,spell:true,ultimate:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
@@ -7069,7 +7081,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   /* ===== v42 盜賊第三段：真的丟出去的扳手（獨立物件）去程→折返→回手接住 ===== */
-  foes(){return [...this.mobs.getChildren(),this.boss,...(this.bossFight?this.bossFight.letters():this.eliteBolts())]}
+  foes(){
+    const weak=this.quest?.weakTarget;
+    return [...this.mobs.getChildren(),this.boss,...weak?.body.enable?[weak]:[],...(this.bossFight?this.bossFight.letters():this.eliteBolts())];
+  }
   attackBodies(){
     const bodies=new Map();
     for(const target of this.foes()){
@@ -7400,6 +7415,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       hit.hitSet.add(target);
       if(target.eliteBolt){this.breakEliteBolt(target);continue}
       if(target.isBossLetter){this.bossFight.breakLetter(target);continue}
+      if(this.quest?.receiveHit&&(target===this.boss||target===this.quest.weakTarget)){
+        this.quest.receiveHit(hit,target,hit.face,hit.impact);continue;
+      }
       let crit,dmg;
       if(hit.shared){
         /* 回力鏢去程與回程共用同一次暴擊／傷害骰：去程拿一半、回程拿其餘。 */
@@ -7421,7 +7439,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const impact=hit.impact||(hit.quake?"quake":null);
       this.meleeStage=hit.stage;landed.push(target);
       if(target===this.boss)this.damageBoss(dmg,kd,crit,impact);
-      else this.damageMob(target,dmg,kd,crit,hit.stage,hit.knock,impact);
+      else this.damageMob(target,dmg,kd,crit,hit.stage,hit.knock,impact,hit);
       if(hit.quake&&target!==this.boss&&target.body.enable){
         target.setVelocityY(-310);
         if(!target.body.allowGravity||this.quakeAir.has(target)){
@@ -7463,8 +7481,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(impact)return "wrench";
     return {builder:"hammer",mechanic:"wrench",appraiser:"magic"}[this.cfg.jobKey];
   }
-  damageMob(m,dmg,face,crit,stage,knock=190,impact){
+  damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
     if(!m.body?.enable||m.getData("dead"))return;
+    const mul=this.stoneFoeHit?.(m,face,hit)??1,blocked=mul<1;
+    if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
     const killed=m.getData("hp")<=0;
@@ -7482,7 +7502,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         colors:builderHit?[0xffd76a,0xc9a227,0x69d98a,0x2e8a5a]:undefined});
       if(crit)this.fxRing(m.x,m.y-14,0xffb84d,1.15);
     }
-    if(impact==="proc");
+    if(blocked){
+      this.fxSpark(m.x-face*22,m.body.center.y,.8,0xffdf9c,.5);
+      this.fxHitstop(FxUtil.hitstopMs(false,false,false));
+      playSfx("hit",{guard:true,light:true});
+    }else if(impact==="proc");
     else if(melee||this.magicBlast)this.meleeFeel(impact,this.meleeStage||0,killed,crit);
     else if(impact!=="quake"){
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,false));
@@ -7490,8 +7514,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.floatText(m.x,m.y-96,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
       crit?"#ffb84d":impact==="proc"?"#bfe8ff":"#ffe27a",crit?36:impact==="proc"?19:24);
-    if(impact==="proc"){if(killed)playSfx("hit",{light:true})}
-    else this.hurtFlash(m,this.magicBlast?170:120,null,this.hitSource(impact)==="magic"),playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
+    if(!blocked){
+      if(impact==="proc"){if(killed)playSfx("hit",{light:true})}
+      else{
+        this.hurtFlash(m,this.magicBlast?170:120,null,this.hitSource(impact)==="magic");
+        playSfx("hit",{crit,killed,src:this.hitSource(impact),stage:this.meleeStage||0});
+      }
+    }
     if(killed){
       m.setData("dead",true);this.kills++;m.recoil?.stop();
       if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&this.quest?.key&&m.getData("spawnIdx")!==undefined)Castle.markMobKilled(this.quest.key,m.getData("spawnIdx"));
@@ -7500,7 +7529,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
       m.setData({hpBg:null,hpFill:null,warnTxt:null});
       m.play(m.getData("pre")+"-die",true);
-      this.tweens.add({targets:m,alpha:0,angle:face*24,y:m.y+10,duration:700,ease:"Quad.In"});
+      const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[m.getData("kind")];
+      this.tweens.add({targets:m,alpha:0,...(stone?{}:{angle:face*24,y:m.y+10}),duration:700,ease:"Quad.In"});
       this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
       if(m.elite){this.endEliteAct(m);this.dropEliteLook(m)}
       if(!m.getData("practice")){
@@ -7509,7 +7539,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(this.mode==="explore"&&!m.elite)this.respawns.push({kind:m.getData("kind"),home:m.getData("home"),at:this.time.now+LOOT.respawn});
       }
       this.drawHud();
-    }else if(m.elite&&impact!=="proc"&&!this.breaking&&stage!==2&&(m.elite.armor||m.elite.act&&m.elite.act.stage!=="rest")){
+    }else if(blocked){return}
+    else if(m.elite&&impact!=="proc"&&!this.breaking&&stage!==2&&(m.elite.armor||m.elite.act&&m.elite.act.stage!=="rest")){
       this.fxSpark(m.x-face*24,m.body.center.y,.7,0xffe2a0,.5); /* 撐住了：照樣扣血，但打不退、打不斷 */
     }else if(impact!=="proc"){
       if(m.elite)this.breakElite(m);
@@ -7525,6 +7556,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   damageBoss(dmg,face,crit,impact){
     if(this.bossFight){this.bossFight.hitShield(dmg,face,crit,impact);return}
+    if(this.quest?.receiveHit){this.quest.receiveHit(null,this.boss,face,impact);return}
     if(!this.boss?.body.enable||this.boss.getData("dead"))return;
     if(this.quest&&(!this.quest.fighting||this.quest.shield)){if(impact!=="proc")this.fxSpark(this.boss.x-face*40,this.boss.body.center.y,.8,0xffe2a0,.6);return} /* 咆哮時打不動 */
     this.boss.setData("hp",this.boss.getData("hp")-dmg);
@@ -7677,6 +7709,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   die() {
     if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
+    if(typeof Carry!=="undefined")Carry.cancel(); /* 倒下：手上的東西回到原位 */
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
@@ -7903,11 +7936,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.jumpBufferUntil=0;this.coyoteUntil=0;
         playSfx("jump",{form:this.form});
         this.jumpPhase="air";this.jumpCut=!jump;
-        this.hero.setVelocityY(-(human?HUMAN_JUMP.velocity:580)*(jump?1:JUMP_TAP_MUL));
+        this.hero.setVelocityY(-(human?this.quest?.data?.jumpV||HUMAN_JUMP.velocity:580)*(jump?1:JUMP_TAP_MUL)); /* jumpV：機關房自己定跳多高（台階尺寸照它排） */
         if(human){this.jumpStretchUntil=time+70;
           if(onFloor){this.takeoffAt=time;this.takeoffY=this.hero.y}}
         this.fxDust(this.hero.x,this.hero.body.bottom+3,1,.55);
-      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&airJumpUnlocked()&&time>=this.hurtUntil&&!this.landingSoon()){
+      }else if(human&&jumpPressed&&!canJump&&!this.airJumped&&!this.cast&&!this.carrying&&!this.quest?.data?.noAirJump&&airJumpUnlocked()&&time>=this.hurtUntil&&!this.landingSoon()){
         this.airJump(time,jump); /* v60 二段跳：空中再按一次，落地才會恢復 */
       }
       if(!jump&&!onFloor&&this.hero.body.velocity.y<-(human?280:220)&&!this.jumpCut){
@@ -7923,6 +7956,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     if(!this.skillUiAt||time-this.skillUiAt>150){this.skillUiAt=time;updateSkillUI()}
     if(this.dash)this.updateDashPose();
+    else if(this.carrying&&Carry.pose(this,floorNow)){} /* 抱著東西：跳躍用站姿，走路四格 */
     else if(!this.cast&&time>=this.atkPoseUntil&&time>this.hurtUntil){
       const walking=Math.abs(this.hero.body.velocity.x)>12;
       if(this.form!=="人")this.playFormAnim();
@@ -7968,7 +8002,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (m.getData("dead") || !m.body || !m.body.enable) return;
       if (m.getData("fly")&&!this.quakeAir.has(m)) m.setVelocityY(m.elite?this.eliteFloat(m):Math.sin(this.time.now/420+m.getData("phase"))*36);
       if(m.elite)this.lookElite(m);
-      m.setAngle(Math.sin(this.time.now/460+m.getData("phase"))*2.2+(m.lean||0));
+      const stone=typeof STONE_FOES!=="undefined"?STONE_FOES[m.getData("kind")]:null;
+      m.setAngle(stone?0:Math.sin(this.time.now/460+m.getData("phase"))*2.2+(m.lean||0));
       {const sh=m.getData("shadow");if(sh){sh.x=m.x;sh.setAlpha(m.getData("fly")?.25:.42)}}
       {const hb=m.getData("hpBg"),hf=m.getData("hpFill"),wt=m.getData("warnTxt");
         const hpLeft=(m.getData("hpUntil")||0)-time;
@@ -7983,6 +8018,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
       else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}
+      if(stone){this.stepStoneFoe(m,time,dt,slow,stone);return}
       if(m.elite&&this.stepElite(m,time,dt,slow))return;
       if (time < m.getData("lockUntil")) return;
       const dx = this.hero.x - m.x, adx = Math.abs(dx);

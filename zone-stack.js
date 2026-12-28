@@ -1,0 +1,637 @@
+"use strict";
+/* v90 第 1 章 關 1 疊石庭（ch1-stack）：房間資料與盤面畫面。
+   盤面規則全部在 puzzle-stack.js（哪樣可以拿、哪個凹槽放得下、下層被壓住抽不走、歸位、讀檔驗證）；
+   這裡只管把它畫成能走能跳的房間：石頭搬運用 carry.js，走到哪裡就是站在哪座「島」。
+   房：1 前廳 ← 岔路廳；往左 2 大中小 ↓ 3 雙框分段 ← 4 兩種架子 ← 5 雙塔（上面是密室 10）↓
+       6 採石坑（伏擊）→ 7 架中架 → 8 倒塔重建 → 9 守衛房。 */
+(function registerStack(){
+  if(typeof Castle==="undefined"||typeof ZONES==="undefined"||typeof PuzzleStack==="undefined"||typeof Carry==="undefined")return;
+  const ZID="ch1-stack",ART="assets/hd90/stack/",F=GROUND_Y;
+  /* 還沒到的圖：背景借石匠庭院、道具由 canvas 畫替身；圖到了改這張表 */
+  const TEX={
+    "c1s-bg-yard":ART+"bg-stack-yard.webp","c1s-bg-tower":ART+"bg-stack-tower.webp","c1s-bg-quarry":ART+"bg-stack-quarry.webp",
+    ...Object.fromEntries(["big","mid","small","one","two","three","twin","dot","core"].map(n=>["c1s-stone-"+n,ART+"stone-"+n+".webp"])),
+    ...Object.fromEntries(["frame-wide","frame-half","framed-block","framed-post","rubble","rubble-slide","rack-flat-hook","rack-legs","plank-1","plank-2","plank-3","rail-1","rail-2","rail-3","seat-big","seat-glow","latch","gate","gate-hook","mason","key","ruin-tower"].map(n=>["c1s-"+n,ART+n+".webp"])),
+    "c1s-reset-bell":"assets/hd82/reset-bell.webp",
+    ...Object.fromEntries(["deep","left","right"].map(n=>["m-chasm-"+n,"assets/hd86/chasm-"+n+".webp"])),
+    "c1s-stairs-up":"assets/hd84/stairs-up.webp","c1s-stairs-down":"assets/hd84/stairs-down.webp","c1s-ladder":"assets/hd84/ladder.webp","c1s-chest-shut":"assets/hd83/chest-shut.webp","c1s-chest-open":"assets/hd83/chest-open.webp"
+  };
+
+  /* ---------- 歸位鈴的替身圖（共用鈴圖沒載到時） ---------- */
+  const canvas=(s,key,w,h,paint)=>{
+    if(!s.textures.exists(key)){const t=s.textures.createCanvas(key,w,h);paint(t.getContext(),w,h);t.refresh()}
+    return key;
+  };
+  const box=(c,x,y,w,h,fill,line="#20243a")=>{c.fillStyle=fill;c.fillRect(x,y,w,h);c.strokeStyle=line;c.lineWidth=4;c.strokeRect(x+2,y+2,w-4,h-4)};
+  /* 盤面上每一樣東西長什麼樣 */
+  const MASON_FACE=ART+"mason.webp";
+  const itemTexture=(N,id)=>{
+    const stone={big:N==="5"?"twin":"big",medium:"mid",left:"mid",right:"mid",small:"small",one:"one",two:"two",three:"three",dot:N==="8"?"core":"dot"}[id];
+    return stone?"c1s-stone-"+stone:id==="rack"?"c1s-rack-flat-hook":"c1s-frame-"+id;
+  };
+
+  /* ---------- 各房的擺法 ---------- */
+  /* mirror＝盤面左右翻過來畫（往西走的那幾間）。left＝左邊多留的地板：手機搖桿佔左下約 220 px，
+     鏡頭到了房間左緣就不能再讓位，要按的東西得自己往右挪（右邊有 padR，不用留） */
+  const LAYOUT={2:{mirror:true},3:{left:150},4:{mirror:true},5:{mirror:true},7:{left:150},8:{left:140}};
+  const geo=N=>{
+    const room=PuzzleStack.rooms[N],cfg=LAYOUT[N],left=cfg.left||0,W=Math.max(1170,room.width+left),off=Math.max(left,(W-room.width)/2);
+    const X=x=>cfg.mirror?off+room.width-x:off+x;
+    const span=(a,b)=>cfg.mirror?[X(b),X(a)]:[X(a),X(b)];
+    return {room,cfg,W,X,span};
+  };
+  const G=Object.fromEntries(Object.keys(LAYOUT).map(N=>[N,geo(N)]));
+
+  /* 畫面高度比盤面矮一成：最高的台子（盤面 120）畫在 155，主角頭才不會頂出畫面、跳得過缺口 */
+  const K=.9,VY=y=>F-(F-y)*K;
+  /* 坑上的凹槽放在手邊按得到的地方（盤面 x 往岸邊／橋頭挪這麼多） */
+  const REACH={4:{"bridge-1":-50,"bridge-2":-50,"bridge-3":-50},7:{"bridge-1":60,"bridge-2":60},8:{"bridge-core":-30}};
+  /* 哪個凹槽裡的東西正撐著哪一段路：人踩在上面時不能抽走 */
+  const COVER={4:{"bridge-1":"bridge-1","bridge-2":"bridge-2","bridge-3":"bridge-3"},7:{"bridge-1":"bridge-1","bridge-2":"bridge-2"},8:{"bridge-mount":"bridge-base","bridge-core":"bridge-end"}};
+  /* 缺口：踩下去回到剛剛站穩的地方 */
+  const PITS={3:()=>[[G[3].X(646),G[3].X(890)]],4:()=>[G[4].span(986,1372)]};
+  /* 第 4 房的坑分三段，圓點槽放了石頭的那一段就鋪平（盤面 x） */
+  const FILLS={4:{"bridge-1":[986,1112],"bridge-2":[1112,1227],"bridge-3":[1227,1372]}};
+
+  /* ---------- 盤面控制器 ---------- */
+  function board(part,N){
+    const s=part.s,g=G[N],room=g.room,key="stack-"+N,flag=key;
+    const record=()=>zoneWorld(ZID).puzzle?.[key];
+    const restore=()=>{
+      const r=record(),base=PuzzleStack.start(N);
+      if(!r)return base;
+      const at={...base.at};
+      for(const v of r.at||[]){const i=v.indexOf(":");if(i>0)at[v.slice(0,i)]=v.slice(i+1)}
+      const on=Object.fromEntries((r.on||[]).map(id=>[id,true])),seen=r.seen?.includes("key")?{key:true}:undefined;
+      return PuzzleStack.load(N,{v:1,room:String(N),island:base.island,hold:null,at,on,...(seen&&{seen})});
+    };
+    let state=restore();
+    const persist=()=>{
+      const w=zoneWorld(ZID);(w.puzzle||(w.puzzle={}))[key]={at:Object.entries(state.at).map(([i,l])=>i+":"+l),on:Object.keys(state.on),seen:state.seen?["key"]:[]};save();
+    };
+    const done=()=>part.done(flag);
+    const view=y=>typeof y==="number"?VY(y):y;
+    const siteY=(id,st=state)=>{if(N==="4"&&id.startsWith("bridge-"))return F;const y=room.sites[id].y;return view(typeof y==="function"?y(st):y)};
+    const slotY=(id,st=state)=>{const y=room.slots[id].y;return view(typeof y==="function"?y(st):y)};
+    const stairBase=id=>F-(id.at(-1)-1)*90*K;
+    const has=id=>Object.values(state.at).includes(id);
+    /* 架子上的石頭：底邊坐在架子上，不是地面 */
+    const slotBase=(id,item)=>{
+      if(/^stair-/.test(id))return stairBase(id);
+      const y=slotY(id)??F;
+      /* 橋上的石頭和掛上去的架子沉進橋面：頂面和走路的高度齊平 */
+      return /^(bridge-|mount)/.test(id)?y+room.items[item].height*K:y;
+    };
+    const homeSpot=(island,id)=>({x:g.X(room.homes[island]?.[id]??room.sites[island].x),y:siteY(island)});
+    const spotOf=id=>{const loc=state.at[id];return loc.startsWith("home:")?homeSpot(loc.slice(5),id):{x:g.X(room.slots[loc].x),y:slotBase(loc,id)}};
+
+    /* 盤面規則問答：人能不能走到、搆不搆得到由房間裡的實際位置決定，這裡只問規則 */
+    const probe=(island,hold)=>{const at={...state.at};if(hold)delete at[hold];return {...state,island,hold:hold||null,at}};
+    const can=(type,id,island,hold)=>PuzzleStack.actions(probe(island,hold)).some(a=>a.type===type&&a.id===id);
+    const islandOf=id=>{const loc=state.at[id];return loc.startsWith("home:")?loc.slice(5):room.slots[loc].island};
+    const commit=(type,id,island,hold)=>{
+      const before=probe(island,hold),next=PuzzleStack.apply(before,{type,id});
+      if(next===before)return false;
+      state={...next,island:room.entry,hold:null};
+      return true;
+    };
+
+    /* 東西的圖 */
+    const sprites={};
+    const depthOf=id=>{const loc=state.at[id];if(!loc||loc.startsWith("home:"))return 6.2;
+      if(/^(bridge-|mount)/.test(loc))return 2.7;
+      return 5.4+(470-(slotY(loc)??F))/1000};
+    for(const [id,it] of Object.entries(room.items)){
+      const w=it.width;
+      const im=s.add.image(0,0,itemTexture(N,id)).setOrigin(.5,1).setDisplaySize(w,it.height*K);
+      sprites[id]={id,w,sprite:im,size:it.width>=150?"lg":it.width>=70&&it.height>=80?"md":"sm",held:it.width>=300?.34:it.width>=150?.56:.62};
+    }
+
+    /* 單向平台：從上面踩得住、從下面跳得穿。判斷用上一步的腳底位置，矮一點的跳不會被「吸」上去 */
+    const plats=[];
+    const platform=(x1,x2,y,on)=>{
+      const z=s.add.zone((x1+x2)/2,(y??F)+8,x2-x1,16);s.physics.add.existing(z,true);
+      const c=s.physics.add.collider(s.hero,z,null,()=>{const b=s.hero.body;return on()&&b.velocity.y>=-1&&b.prev.y+b.height<=z.body.y+3});
+      (s.platformColliders||(s.platformColliders=[])).push(c);
+      const p={z,c,x1,x2,y};plats.push(p);return p;
+    };
+    const slotArt=s.add.graphics().setDepth(5.3);
+    const doorSite=room.sites[room.door],exitLeft=g.X(doorSite.x)<g.W/2;
+    const dyn=[];
+    const ledges=[];
+    const drawn=paint=>{const n=s.children.list.length;paint();return s.children.list.slice(n)};
+    for(const [id,site] of Object.entries(room.sites)){
+      if(N==="4"&&id.startsWith("bridge-"))continue;      /* 坑上鋪的石頭當地面，見 FILLS */
+      const y=typeof site.y==="function"?null:site.y;
+      let [x1,x2]=g.span(site.left,site.right);
+      if(y!==null&&y>=F-2)continue;                       /* 地面的島不用另外做平台 */
+      if(id===room.door){if(exitLeft)x1=0;else x2=g.W}     /* 出口台接到畫面邊，走出去就換房 */
+      /* 石塔的頂面就是石頭本身；第 3 房的上層石台另外整條畫 */
+      const stonework=y!==null&&(id==="bridge-base"||!/-top$|^stair-|-base$|-mid$/.test(id))&&!(N==="3"&&y===350),top=y===null?F:VY(y);
+      if(stonework){
+        const im=drawn(()=>{if(!s.roomLedge({ledge:"stone"},{x1,x2,top})){for(const cx of [x1+22,x2-22])stoneCorbel(s,cx,top+22);stoneSlab(s,x1,top,x2-x1,20)}});
+        if(N==="3"&&y<F&&y>350)im.push(s.add.image((x1+x2)/2,F+44,"c1s-framed-post").setOrigin(.5,1).setDisplaySize(x2-x1,F+44-top-8).setDepth(4.5)); /* 框起來的碎石撐著踏面 */
+        ledges.push({id,site,im,x:(x1+x2)/2,y:top,shown:null});
+      }
+      const p=platform(x1,x2,top,()=>site.open(state)&&siteY(id)!==null);
+      if(y===null)dyn.push({id,p});
+    }
+    if(N==="3"){const [,b]=g.span(345,646),top=VY(350);drawn(()=>{if(!s.roomLedge({ledge:"stone"},{x1:0,x2:b,top}))stoneSlab(s,0,top,b,22)})}
+
+    /* 碎石、框成的石塊、堵路的坡 */
+    const extra={};
+    if(N==="3"){
+      extra.loose=s.add.image(g.X(520),VY(350)+2,"c1s-rubble").setOrigin(.5,1).setDisplaySize(250,56).setDepth(4.4);
+      /* 碎石坡左邊是平直切面，貼著前廳台子的牆 */
+      extra.slide=s.add.image(g.X(646),F+4,"c1s-rubble-slide").setOrigin(.04,1).setDisplaySize(236,150).setDepth(6.3);
+      part.walls.push({x:g.X(668),half:12,solid:true,on:()=>state.at.wide==="whole",msg:()=>"整框太高了，碎石滑下去把下去的路堵住了。"});
+    }
+    if(N==="8"){
+      extra.loose=s.add.image(g.X(700),F+4,"c1s-rubble").setOrigin(.5,1).setDisplaySize(330,80).setDepth(4.4);
+      extra.cover=s.add.image(g.X(900),F+4,"c1s-rubble").setOrigin(.5,1).setDisplaySize(200,62).setDepth(6.4);
+      extra.block=s.add.image(g.X(room.slots.whole.x+20),F+4,"c1s-framed-block").setOrigin(.5,1).setDisplaySize(150,75).setDepth(4.6);
+    }
+    /* 拉桿與鑰匙 */
+    const ctl={};
+    for(const [id,c] of Object.entries(room.controls)){
+      const x=g.X(c.x),y=VY(c.y);
+      ctl[id]=id==="key"?s.add.image(x,y-44,"c1s-key").setDisplaySize(50,30).setDepth(6.1)
+        :s.add.image(x,y+2,"c1s-latch").setOrigin(.5,1).setDisplaySize(48,64).setDepth(4.9);
+      part.plate(x,y<200?y+40:y-90,id==="key"?"鑰匙":c.name); /* 高台上的名牌放台子下面，才不會壓到上方的目標字 */
+    }
+    /* 出口的石閘：拉桿扣住（第 4 房）／拿到鑰匙並拆回石頭（第 7 房）才升起來 */
+    let gate=null;
+    if(N==="4"||N==="7"){
+      const x=N==="4"?g.X(1372):g.X(1080),bottom=N==="4"?F:VY(135),shut=()=>N==="4"?!state.on.latch:!done();
+      const w=N==="4"?60:36,h=N==="4"?230:124,size=N==="4"?40:26;
+      gate={im:s.add.image(x,bottom+4,"c1s-gate").setOrigin(.5,1).setDisplaySize(w,h).setDepth(6.6),
+        hook:s.add.image(x+w/2,bottom+4-h+size*.8,"c1s-gate-hook").setDisplaySize(size,size).setDepth(6.7),shut};
+      part.walls.push({x,half:16,solid:true,on:()=>shut()&&(N==="4"||s.hero.body.bottom<bottom+40),msg:()=>N==="4"?"石閘扣著。找找高處的拉桿。":"石閘還沒開。"});
+    }
+
+    /* 架子：階梯架一段一塊刻紋橫木（Ⅰ Ⅱ Ⅲ）＋斜撐；平橋架一段一組圓點；大石有自己的石座 */
+    const rails=[];
+    for(const [id,sl] of Object.entries(room.slots)){
+      const x=g.X(sl.x),n=+id.at(-1);
+      if(/^stair-/.test(id)){
+        const top=stairBase(id);
+        s.add.image(x,top-2,"c1s-plank-"+n).setOrigin(.5,0).setDisplaySize(100,30).setDepth(4.7);
+        if(top<F){const h=F+4-(top+26);s.add.tileSprite(x,top+26,88,h,"c1s-rack-legs").setOrigin(.5,0).setTileScale(.6,.6).setDepth(4.6)}
+      }else if(/^bridge-\d$/.test(id))rails.push({id,im:s.add.image(x,F,"c1s-rail-"+n).setOrigin(.5,0).setDisplaySize(96,28).setDepth(2.6)});
+      else if(id==="base-slot")s.add.image(x,F+8,"c1s-seat-big").setOrigin(.5,1).setDisplaySize(190,30).setDepth(4.8);
+    }
+
+    /* ---------- 畫面跟著盤面更新 ---------- */
+    let openSlots=null;
+    function refresh(quiet){
+      /* 第 8 房：整框套著碎石時畫成一塊框石，框單獨拿在手上或放到別處才看得到框 */
+      if(N==="8")sprites.wide.sprite.setAlpha(state.at.wide==="whole"?0:1);
+      for(const [id,o] of Object.entries(sprites)){
+        if(Carry.holding()===o||o.landing||!state.at[id])continue;
+        const p=spotOf(id);o.sprite.setPosition(p.x,p.y).setDisplaySize(o.w,room.items[id].height*K).setDepth(depthOf(id)).setVisible(true);
+      }
+      for(const l of ledges){
+        const open=l.site.open(state);if(open===l.shown)continue;
+        for(const im of l.im)im.setVisible(open);
+        if(open&&l.shown===false&&!quiet)for(const dx of [-22,22])s.fxDust(l.x+dx,l.y+6,1.2,.7);
+        l.shown=open;
+      }
+      for(const {id,p} of dyn){const y=siteY(id);if(y!==null&&y!==p.y){p.y=y;p.z.setPosition(p.z.x,y+8);p.z.body.updateFromGameObject()}}
+      if(N==="3"){extra.loose.setVisible(!state.at.wide?.startsWith("whole")&&!has("split-left")&&!has("split-right"));extra.slide.setVisible(state.at.wide==="whole")}
+      if(N==="8"){const clear=has("split-left")&&has("split-right");extra.cover.setVisible(!clear);extra.block.setVisible(has("whole"));extra.loose.setVisible(!has("whole"))}
+      for(const [id,im] of Object.entries(ctl)){
+        const used=state.on[id]||state.seen?.[id];
+        if(id==="key")im.setVisible(!used);else im.setFlipX(!!used);
+      }
+      if(gate){gate.im.setVisible(gate.shut());gate.hook.setVisible(gate.shut())}
+      if(FILLS[N]){ /* 坑裡鋪了石頭的段落當地面 */
+        const holes=Object.entries(FILLS[N]).filter(([slot])=>!has(slot)).map(([,[a,b]])=>{const [x1,x2]=g.span(a,b);return {from:x1,to:x2}}).sort((a,b)=>a.from-b.from);
+        const joined=[];for(const h of holes){const last=joined.at(-1);if(last&&h.from<=last.to+.5)last.to=h.to;else joined.push({...h})}
+        part.data.gaps=joined;
+        for(const [slot,[a,b]] of Object.entries(FILLS[N]))if(!extra["fill-"+slot]){const [x1,x2]=g.span(a,b);extra["fill-"+slot]=platform(x1,x2,F,()=>has(slot))}
+      }
+      for(const {id,im} of rails){
+        const y=N==="4"?F+18:slotY(id);
+        im.setVisible(y!==null&&!(N==="7"&&!has("mount")));
+        if(y!==null)im.setY(y-2).setAlpha(room.slots[id].open(state)||has(id)?1:.45);
+      }
+      const now=Object.keys(room.slots).filter(id=>room.slots[id].open(state)&&!has(id));
+      if(openSlots&&!quiet)for(const id of now)if(!openSlots.includes(id)&&id.match(/mid|top|mount|bridge|stair/)){
+        const x=g.X(room.slots[id].x),y=slotY(id)??F;zoneSfx("slab-grow");s.fxSpark(x,y-6,1.2,0xffe38a);
+      }
+      openSlots=now;
+    }
+    /* 凹槽發光邊：空著而且放得上去就亮；手上的東西放得進去時閃得更亮 */
+    const glows={};
+    function drawSlots(time){
+      slotArt.clear();for(const im of Object.values(glows))im.setVisible(false);
+      const held=heldId();
+      for(const [id,sl] of Object.entries(room.slots)){
+        if(done()||has(id)||!sl.open(state))continue;
+        const fits=held&&can("put",id,sl.island,held),x=g.X(sl.x),y=(N==="4"&&id.startsWith("bridge-"))?F:/^stair-/.test(id)?stairBase(id):slotY(id)??F;
+        const w=id==="base-slot"?(N==="5"?190:180):sl.frame?92:64,a=fits?.75+(s.fxReduced?0:.25*Math.sin(time/130)):.38;
+        const glow=glows[id]||(glows[id]=s.add.image(0,0,"c1s-seat-glow").setBlendMode(Phaser.BlendModes.ADD).setDepth(5.25));
+        glow.setPosition(x,y-4).setDisplaySize(w+34,30).setAlpha(a).setVisible(s.textures.exists("c1s-seat-glow"));
+        slotArt.lineStyle(fits?3:2,0xffe38a,a).strokeRoundedRect(x-w/2,y-7,w,10,4);
+      }
+    }
+    const heldId=()=>{const h=Carry.holding();return h&&sprites[h.id]===h?h.id:null};
+    /* 全部條件都成立：扣住（石頭不能再搬），出口打開 */
+    function check(){
+      if(!done()&&room.unlocked(state)){part.solve(flag);zoneSfx("gate-open");s.fxShake(240,.004);refresh(true)} /* 解開以後再畫一次：石閘要收起來 */
+    }
+
+    function pick(id){
+      if(done()){part.say0("石頭已經扣住了。");return}
+      const island=islandOf(id),o=sprites[id];
+      if(!can("pick",id,island))return;
+      if(!Carry.pick(part,o))return;
+      part.tried(flag);refresh(true);
+    }
+    function put(slot){
+      const id=heldId();if(!id||!commit("put",slot,room.slots[slot].island,id))return;
+      const o=sprites[id],p=spotOf(id);persist();
+      Carry.drop(part,{x:p.x,y:p.y,depth:depthOf(id)},()=>{
+        if(room.slots[slot].frame){const wood=slot==="whole"||slot.startsWith("split");zoneSfx(wood?"frame-fall":"rack-click");
+          if(slot==="whole"&&N==="3"){s.fxShake(360,.007);for(let dx=-60;dx<=60;dx+=40)s.fxDust(g.X(734)+dx,F+2,1.8,.85)}}
+        else if(id==="dot"||id==="rack"||slot.startsWith("stair")||slot.startsWith("bridge"))zoneSfx("rack-click");
+        refresh();check();
+      });
+    }
+    function drop(island){
+      const id=heldId();if(!id||!commit("drop",island,island,id))return;
+      const p=spotOf(id);persist();Carry.drop(part,{x:p.x,y:p.y,depth:6.2},()=>refresh(true));
+    }
+    function use(id){
+      if(done()||!can("use",id,room.controls[id].island))return;
+      commit("use",id,room.controls[id].island,null);persist();
+      const x=g.X(room.controls[id].x),y=VY(room.controls[id].y);
+      zoneSfx(id==="key"?"rack-click":"switch-throw");s.fxSpark(x,y-40,1.4,0xffe38a);s.fxShake(120,.003);
+      if(id==="key")part.say0("拿到石鑰匙了，收進口袋。");else part.say0("拉桿扣住了。");
+      refresh(true);check();
+    }
+    function reset(x){
+      Carry.cancel();
+      if(done()){part.say0("這裡已經扣好了，不用歸位。");return}
+      state={...PuzzleStack.apply({...state,island:x,hold:null},{type:"use",id:"reset"}),island:room.entry,hold:null};
+      persist();zoneSfx("room-reset");playCue("prop-bell",1.1);
+      for(const o of Object.values(sprites))o.sprite.setVisible(true);
+      refresh(true);for(const o of Object.values(sprites))s.fxDust(o.sprite.x,o.sprite.y+2,.8,.6);
+      if(part.entryPoint)part.place(...part.entryPoint);
+    }
+    /* 這個凹槽在哪裡按得到；人正踩在那塊石頭上時不讓抽走 */
+    const reachX=slot=>g.X(room.slots[slot].x+(REACH[N]?.[slot]||0));
+    const standingOn=slot=>{const under=COVER[N]?.[slot];if(!under)return false;const [a,b]=g.span(...(FILLS[N]?.[slot]||[room.sites[under].left,room.sites[under].right])),h=s.hero;
+      return h.x>a&&h.x<b&&Math.abs(h.body.bottom-(siteY(under)??F))<6};
+    return {N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
+      dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
+  }
+
+  /* 深坑：蓋掉 stonePit 的平直斷面和亮白條，用共用的手繪斷崖（石階、石頭要畫在它上面） */
+  function chasm(s,from,to){
+    const gap=to-from;
+    for(const o of s.children.list){const k=o.texture?.key;if(k==="stone-pit-"+gap||k==="stone-broken1"||k==="stone-broken-1")o.setVisible(false)}
+    if(!["deep","left","right"].every(n=>s.textures.exists("m-chasm-"+n)))return;
+    s.add.image(from-16,GROUND_Y,"m-chasm-deep").setOrigin(0,0).setDisplaySize(gap+32,74).setDepth(2.3);
+    s.add.image(from-84,GROUND_Y,"m-chasm-left").setOrigin(0,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(2.35);
+    s.add.image(to+84,GROUND_Y,"m-chasm-right").setOrigin(1,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(2.35);
+  }
+
+  /* ---------- 第 9 房守衛：疊錯的石匠像（招式與圖在 quest-foes.js 的 ch1GuardBoss("mason")） ---------- */
+  const GUARD_WON="stack-guard",GUARD_CLUE="疊石庭・";
+  const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
+  const pickItem=(iid,group,prompt,options,why)=>({id:iid,group,prompt,options,ans:0,why,shuffle:true});
+  const QUIZ={type:"pick",rule:"石匠像要聽排得清清楚楚的答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給石匠像聽",
+    items:[
+      pickItem("t1","title","「園遊會」底下分「吃的」和「玩的」，「吃的」底下有「烤香腸」。照疊塔的方式排，「烤香腸」該放第幾層？",
+        ["第三層，疊在「吃的」上面","第二層，跟「吃的」並排","第一層，因為大家最想吃"],
+        "它屬於「吃的」，「吃的」又屬於「園遊會」，所以在第三層。"),
+      pickItem("t2","title","告示裡有一句小提醒，字寫得比什麼都大。它算是整張告示的題目嗎？",
+        ["不算，它管不到底下的內容","算，字最大的就是題目","算，只要移到最上面"],
+        "哪一層要看誰管著誰，不是看字有多大、擺在哪裡。"),
+      pickItem("p1","para","佈告上有兩件不相干的事：明天停課、週五交回條。怎麼框最清楚？",
+        ["一件事一框，共兩框","兩件事放進同一個大框","不用框，中間多空幾格"],
+        "一件事框成一塊，看的人才分得出來是兩件事。"),
+      pickItem("p2","para","五句話都在講「怎麼報名」這一件事。該框成幾塊？",
+        ["一塊，因為是同一件事","五塊，一句話一塊","兩塊，一半一半比較整齊"],
+        "怎麼分塊看的是講幾件事，不是有幾句話。"),
+      pickItem("l1","list","泡麵步驟：撕開蓋子、倒熱水、等三分鐘。該放上哪一種架子？",
+        ["刻著一、二、三的架子","刻著圓點的架子","兩種都可以"],
+        "步驟有先後，換了順序就泡不成，要放在有編號的架子。"),
+      pickItem("l2","list","露營要帶手電筒、雨衣、水壺。該放上哪一種架子？",
+        ["刻著圓點的架子","刻著一、二、三的架子","疊成一座大中小的塔"],
+        "先拿哪個都行，也沒有誰屬於誰，放圓點架最剛好。")]};
+  const RESULT={core:"標題分層、段落分開、清單看有沒有先後。",
+    life:[{t:"打開一篇長文章",d:"先看大標、小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有編號，不會先下鍋才洗菜"}],
+    heading:"剛才學到的其實就是——標題、段落與清單",
+    rows:[
+      {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h6）",sub:"看誰屬於誰",castle:"大石在下、小石在上",life:"<h1> 是整頁主題，<h2>、<h3> 是底下的小節",mem:"層級看從屬關係，不是字想多大。"},
+      {kind:"far",icon:"far",title:"一塊一塊分開＝段落（p）與清單（ol／ul）",sub:"一件事一段，並列用清單",castle:"分好類的石塊",life:"段落用 <p>；有先後用 <ol>，沒先後用 <ul>，每一項是 <li>",mem:"先想有沒有先後，再選清單。"}],
+    html:`<p class="q-url-note">口訣：<b>標題分層，段落分塊，步驟才編號。</b></p>`};
+  const TALK={exit:"回倒塔",keeper:"石匠",statue:"疊錯的石匠像",boss:"疊錯的石匠像",
+    ask:"頭在腰上、腳在肩上……誰能告訴我，東西該怎麼排？",rule:QUIZ.rule,
+    pass:"排得清楚……那就讓我看看你站不站得穩！",roar:"石匠像搖搖晃晃站起來了！",
+    lost:"被石匠像壓倒了…已通過的考驗會保留，這次它的石塊鬆了些，再來一次！",help:"石匠會在途中拋進愛心幫你！",
+    winTitle:"石匠像疊回原樣了！",replayTitle:"石匠像又倒下了！",
+    hint:"想想你搬過的石頭：誰疊在誰上面？一件事框成一塊了嗎？順序能不能換？",retry:"再想一想",
+    tipAsk:"走近石匠像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石匠像按上，直接開戰。",tipWon:"石匠像安穩地站好了。想再挑戰，走近按上就行。",
+    goalAsk:"目標：通過石匠像的考驗",goalFight:"目標：打倒石匠像",goalWon:"石匠像疊好了",goalBattle:"目標：打倒石匠像"};
+  const NOTES=["先分清楚誰大、誰屬於誰","有先後的事要照順序排"];
+  function stackGuardData(){
+    const d=guardData("pro-02",{platforms:[],exit:90,startX:210,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null,bossFace:"assets/hd90/chars/guard-mason-head.webp"},
+      guard:{bg:"c1s-bg-yard",exit:["stack-8","to-guard"],after:["回倒塔看看","stack-8","to-guard"],notes:NOTES,doorName:"房"}});
+    Object.assign(d,{id:ZID,name:"疊石庭",barTitle:"疊錯的石匠像",cluePrefix:GUARD_CLUE});
+    if(typeof ch1GuardBoss==="function")d.boss=ch1GuardBoss("mason",{left:240,right:930});
+    return d;
+  }
+  /* 序章守衛房的存檔與發獎綁著五間序章關，這裡改記在本區存檔 */
+  const StackGuardRoom=typeof GuardRoom==="function"&&GuardRoom?class extends GuardRoom{
+    constructor(scene){super(scene,stackGuardData(),"stack-9")}
+    get q(){const w=zoneWorld(ZID);w.puzzle||={};return w.puzzle[GUARD_WON]||(w.puzzle[GUARD_WON]={pass:false,lose:0})}
+    fresh(p){return p.id==="statue"&&!beaten()}
+    tip(){const t=this.data.talk;if(this.phase!=="explore")return;showTip($("tutorialMsg"),this.q.pass?t.tipPass:beaten()?t.tipWon:t.tipAsk,true)}
+    goal(){const t=this.data.talk;if(this.phase==="explore")return this.q.pass?t.goalFight:beaten()?t.goalWon:t.goalAsk;return this.phase==="won"?t.goalWon:t.goalBattle}
+    review(done){done()}
+    judge(res,qdef){
+      if(res.ok){
+        if(this.page+1<questPages(this.data).length)this.q.answered=this.page+1;else this.q.pass=true;
+        save(true);this.advancePage();return;
+      }
+      const hint=this.fails+1>=(qdef?.hintAt??2),t=this.data.talk;
+      this.fails++;playCue("quiz-wrong");
+      QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(t.keeper)}</b>${htmlText(t.hint)}</p>`:""}`,
+        [["再試一次",()=>this.ask()],["先回去看看",()=>{this.lookBoss(false);this.tip()}]]);
+    }
+    lost(){
+      const r=this.data;this.q.lose=Math.min(99,this.q.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
+      QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,this.lostChoices());
+    }
+    won(){
+      if(this.phase==="won")return;
+      const s=this.s,r=this.data,b=this.boss,lv0=heroLv(),first=!beaten();
+      this.phase="won";s.levelQuiet=true;this.waves=[];this.act=null;this.fx.clear();this.shots.clear();this.top.clear();this.warn.setVisible(false);
+      b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
+      const w=zoneWorld(ZID);
+      if(first)w.solved.push(GUARD_WON);
+      if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房回岔路廳的梯子放下來 */
+      this.q.pass=false;this.q.lose=0;delete this.q.answered;
+      /* 掛點：第 1 章每關的專屬裝備（傳說一件、稀有兩件）要跟密語掉落表一起加，這裡先給經驗與月光碎片 */
+      const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=["戰鬥經驗 +"+xp],up=gainHeroXp(xp);
+      if(up)list.push("升到 Lv "+up);
+      if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的梯子放下來了")}
+      S.jobPass=true;list.push("到歇腳間可以轉職一次");
+      s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
+      s.cameras.main.setBounds(0,0,r.width,540);
+      const finish=()=>{this.unlock();this.result(first,list)};
+      if(r.boss.settleMs&&this.settleGuard){this.settleGuard(finish);return} /* 石匠像倒下時疊回正確順序，停一下再結算 */
+      this.setPose(this.art?.hurt);
+      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down)},
+        lines:[first?r.talk.winTitle:"守衛退下了！",...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
+        done:()=>this.later(900,finish)});
+    }
+    result(first,list){
+      const r=this.data;
+      for(const n of NOTES){const t=r.cluePrefix+n;if(!S.clues.includes(t))S.clues.push(t)}
+      save();renderClues();
+      const done=[["回倒塔看看",()=>Zones.enter("stack-8","to-guard")],["回石骨岔路廳",()=>Zones.enter("ch1-fork","to-stack")]];
+      const body=`<ul class="q-got">${[...list,...NOTES.map(n=>"線索　"+n)].map(t=>`<li>${htmlText(t)}</li>`).join("")}</ul>`;
+      if(!first){QuestUi.card(r.talk.replayTitle,body,done,"is-result");return}
+      QuestUi.card(r.talk.winTitle,body,[["繼續",()=>this.lesson(done)]],"is-result");
+      QuestUi.lock=performance.now()+1200;
+    }
+  }:null;
+
+  /* ---------- 房間零件 ---------- */
+  const idle={r:0};
+  Object.assign(ZONE_PARTS,{
+    c1board(room,d){
+      const b=room.stack=board(room,String(d.room)),s=room.s;
+      /* 背景壓暗一層，搬得動的石頭才跳得出來 */
+      if(room.data.bg==="c1s-bg-yard")s.add.rectangle(585,270,1400,760,0x05070f,.34).setScrollFactor(0).setDepth(1.25);
+      for(const [from,to] of PITS[d.room]?.()||[])chasm(s,from,to);
+      if(s.form!=="人"&&!b.done())s.revertForm(s.autoForm?"auto":"toggle"); /* 解開以後可以變身：蝙蝠密室從這裡上去 */
+      return {
+        arrive:()=>b.refresh(true),sync:()=>{},
+        update:time=>{if(!room.stackReady){room.stackReady=true;room.entryPoint=[s.hero.x,s.hero.body.bottom];b.refresh(true)}room.safe=room.entry;b.drawSlots(time)},
+        dispose:()=>b.dispose()
+      };
+    },
+    c1stone(room,d){
+      const b=room.stack,id=d.item,o=b.sprites[id],s=room.s;
+      const t={r:40,above:56,use:()=>b.pick(id),mark:()=>"new",
+        focus:()=>({x:o.sprite.x,y:o.sprite.y,w:o.sprite.displayWidth,top:o.sprite.y-o.sprite.displayHeight}),
+        update:()=>{
+          const free=!Carry.holding()&&!b.done()&&b.can("pick",id,b.islandOf(id)),loc=b.state.at[id];
+          const home=loc.startsWith("home:"),site=home?loc.slice(5):b.room.slots[loc].island;
+          t.x=home?o.sprite.x:b.reachX(loc);t.base=b.siteY(site)??GROUND_Y;
+          t.r=free&&(home||!b.standingOn(loc))?Math.max(40,o.sprite.displayWidth/2):-1; /* 大石很寬：人站在它任何一段前面都搆得到 */
+        }};
+      return t;
+    },
+    c1slot(room,d){
+      const b=room.stack,id=d.slot,slot=b.room.slots[id];
+      const x=b.g.X(slot.x);
+      const t={r:-1,above:56,use:()=>b.put(id),mark:()=>"new",
+        focus:()=>({x,y:t.base,w:slot.frame?92:70,top:t.base-44}),
+        update:()=>{
+          const held=b.heldId(),fits=!!held&&!b.done()&&b.can("put",id,slot.island,held);
+          t.base=b.siteY(slot.island)??GROUND_Y;t.r=fits?62:-1;
+        }};
+      return t;
+    },
+    /* 石堆（有「家」的島）：抱著東西、附近沒有凹槽時按上，放回石堆 */
+    c1pile(room,d){
+      const b=room.stack,island=d.island,s=room.s,[x1,x2]=b.g.span(b.room.sites[island].left,b.room.sites[island].right);
+      const t={r:-1,above:40,use:()=>b.drop(island),mark:()=>"seen",
+        focus:()=>({x:s.hero.x,y:t.base,w:70,top:t.base-44}),
+        update:()=>{
+          const inside=s.hero.x>=x1-20&&s.hero.x<=x2+20,on=!!b.heldId()&&inside;
+          t.base=b.siteY(island)??GROUND_Y;t.x=s.hero.x+61;t.r=on?62:-1; /* 距離固定排在凹槽後面：旁邊有凹槽就先放凹槽 */
+        }};
+      return t;
+    },
+    c1control(room,d){
+      const b=room.stack,id=d.control,c=b.room.controls[id];
+      const t={r:44,above:56,use:()=>b.use(id),mark:()=>"new",focus:()=>({x:b.g.X(c.x),y:VY(c.y),w:50,top:VY(c.y)-70}),
+        update:()=>{t.r=!Carry.holding()&&!b.done()&&b.can("use",id,c.island)?44:-1}};
+      return t;
+    },
+    /* 歸位鈴：人和石頭全部回到進房時的樣子（扣住的門閂保留） */
+    c1bell(room,d){
+      const s=room.s,b=room.stack,base=d.base;
+      softShadow(s,d.x,base+4,48,10,.5);
+      if(s.textures.exists("c1s-reset-bell"))zoneImg(s,"c1s-reset-bell",d.x,base+4,70,4.9);
+      else s.add.image(d.x,base+4,canvas(s,"c1s-x-bell",100,132,c=>{box(c,46,40,8,92,"#6b4a2c");c.fillStyle="#d9b46a";c.beginPath();c.moveTo(20,62);c.quadraticCurveTo(24,8,50,8);c.quadraticCurveTo(76,8,80,62);c.closePath();c.fill();c.strokeStyle="#20243a";c.lineWidth=4;c.stroke()})).setOrigin(.5,1).setDisplaySize(44,58).setDepth(4.9);
+      room.plate(d.x,base-86,"歸位鈴");
+      /* 手上抱著東西時鈴不反應：不然把石頭放在鈴旁邊一按，整間就歸位了。先放下再敲 */
+      const t={r:34,above:56,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
+      return t;
+    },
+    /* 石匠：給線索。第 1 房講這一關的規矩，解謎房裡三段提示 */
+    c1mason(room,d){
+      const s=room.s,im=s.add.image(d.x,d.base+5,"c1s-mason").setOrigin(.5,1).setDisplaySize(d.w||74,d.h||90).setDepth(5);
+      softShadow(s,d.x,d.base+5,70,12,.45);room.plate(d.x,d.base-(d.h||90)-18,"石匠");
+      let talked=false;
+      return {r:56,above:56,mark:()=>!talked?"new":"seen",update:()=>im.setFlipX(s.hero.x<d.x),
+        use:()=>{
+          talked=true;
+          if(d.lines){room.say("石匠",MASON_FACE,d.lines);return}
+          if(!room.puzzleOpen){room.say("石匠",MASON_FACE,["扣緊了。這樣才叫站得住。"]);return}
+          let level=room.nextHint();for(let i=room.data.hints.length;!level&&i>0;i--)if(room.liveHint(i))level=i;
+          room.say("石匠",MASON_FACE,[room.data.hints[level-1].text],()=>room.showHint(level));
+        }};
+    },
+    c1ruin(room,d){
+      const s=room.s;softShadow(s,d.x,d.base+5,270,20,.5);
+      s.add.image(d.x,d.base+6,"c1s-ruin-tower").setOrigin(.5,1).setDisplaySize(260,200).setDepth(2.4).setTint(0xb8bdd4);
+      if(d.say)return {r:60,mark:()=>"seen",use:()=>room.say0(d.say)};
+      return {};
+    },
+    /* 第 8 房的回程梯：守衛打贏以後放下來 */
+    c1short(room,d){
+      const s=room.s,open=()=>zoneWorld(ZID).short.includes("trunk");
+      const im=zoneImg(s,"c1s-ladder",d.x,d.base+(open()?4:-120),200,3.2,60),name=room.plate(d.x,d.base-232,"回岔路廳的捷徑");
+      if(!open())im.setTint(0xb8bdd8);void name;
+      return {r:44,mark:()=>open()?"seen":"shut",use:()=>{open()?room.go("ch1-fork","short-stack"):room.say0("梯子收在上面，守衛房打贏了才放得下來。")}};
+    },
+    /* 第 6 房：一走進去就被包圍 */
+    c1ambush(room){return {arrive:()=>{if(!room.done(room.data.ambush.flag))room.later(700,()=>room.ambush(true))}}},
+    c1chest(room,d){
+      const s=room.s,got=()=>zoneWorld(ZID).chests.includes(d.chest);
+      const im=zoneImg(s,got()?"c1s-chest-open":"c1s-chest-shut",d.x,d.base+4,72,4.9,86);
+      return {r:52,mark:()=>got()?"seen":"new",use:()=>{
+        if(got()){room.say0("箱子已經空了。");return}
+        zoneWorld(ZID).chests.push(d.chest);S.loot.scraps+=12;save(true);
+        if(s.textures.exists("c1s-chest-open"))im.setTexture("c1s-chest-open");
+        zoneSfx("chest-open");playCue("loot-get");s.fxPillar(d.x,1);room.say0("密室的寶箱：鍛造碎片 12 片。");
+      }};
+    }
+  });
+
+  /* ---------- 房間資料 ---------- */
+  const hints=(a,b,c)=>[{at:60,text:a},{at:150,text:b},{at:260,text:c}];
+  const base=(name,node,o)=>({name,node,width:1170,ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],things:[],...o});
+  /* 解謎房：盤面零件由 PuzzleStack 的資料展開 */
+  const puzzle=(N,name,o)=>{
+    const g=G[N],r=g.room,entry=r.sites[r.entry],y=typeof entry.y==="function"?F:VY(entry.y);
+    const gaps=(PITS[N]?.()||[]).map(([from,to])=>({from,to}));
+    return base(name,"stack-"+N,{width:g.W,carry:true,smallMap:true,noForm:true,noAirJump:true,jumpV:668,solve:"stack-"+N,gaps,hintBy:"石匠",
+      doneText:"扣住了！出口打開了。",...o,
+      things:[{type:"c1board",id:"board",room:N,x:0,base:F},
+        ...(o.before||[]),
+        ...Object.keys(r.controls).map(id=>({type:"c1control",id:"ctl-"+id,control:id,x:g.X(r.controls[id].x),base:VY(r.controls[id].y)})),
+        ...Object.keys(r.items).map(id=>({type:"c1stone",id:"it-"+id,item:id,x:g.X(entry.x),base:y})),
+        ...Object.keys(r.slots).map(id=>({type:"c1slot",id:"sl-"+id,slot:id,x:g.X(r.slots[id].x+(REACH[N]?.[id]||0)),base:F})),
+        ...Object.keys(r.homes).map(id=>({type:"c1pile",id:"pile-"+id,island:id,x:g.X(r.sites[id].x),base:F}))]});
+  };
+
+  Object.assign(ZONES.rooms,{
+    "stack-1":base("石匠前廳","stack-1",{bg:"c1s-bg-yard",
+      goal:"目標：往左走，進石匠的院子",intro:"高處有一扇守衛的門，旁邊的石塔倒了一地。",
+      things:[
+        {type:"c1ruin",id:"ruin",x:420,say:"倒下的石塔。大塊在下面，小塊滾得到處都是。"},
+        {type:"prop",id:"high-door",x:640,base:244,tex:"door",h:128,w:74,label:"守衛的門",labelY:262,noShadow:true,depth:2.2},
+        {type:"c1mason",id:"mason",x:830,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
+          "搬石頭：走到石頭前按上抱起來，再按上放進發亮的地方。弄亂了就敲歸位鈴。"]},
+        {type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1020}]}),
+    "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",
+      goal:"目標：走到高處的出口",intro:"地上三塊石頭，只有一個石座亮著。",
+      hints:hints("出口很高。三塊石頭疊起來，每一塊都是一級台階。","先看哪裡在發亮：亮的地方才放得下東西。","大的放上石座，中的放大的上面，小的放中的上面，再從塔頂跳過去。"),
+      entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1000}]}),
+    "stack-3":puzzle("3","雙框分段",{bg:"c1s-bg-yard",
+      goal:"目標：到下面打開左邊的出口",intro:"下面看得到一根門閂。碎石一踩就散，框起來才站得住。",
+      hints:hints("整框框起來會怎樣？看看它把哪裡堵住了。","框有兩個，一長一短。分開放，中間留一條縫。","歸位後，兩個框放在右邊兩個亮處，踩著石階下去拉門閂。"),
+      entry:"from-2",before:[{type:"c1bell",id:"bell",x:G[3].X(70),base:VY(350)},{type:"c1bell",id:"bell-low",x:G[3].X(1040),base:F},{type:"c1mason",id:"mason",x:G[3].X(122),base:VY(350)}]}),
+    "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",
+      goal:"目標：過坑走到出口",intro:"斜的架子刻著一、二、三；平的架子刻著圓點。石頭只有三塊。",
+      hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭樓梯。哪一塊放第一格，跳得到下一格嗎？","斜架搭好上去拉閘，扣住以後把三塊搬下來，一塊塊鋪進坑上的圓點槽。"),
+      entry:"from-3",before:[{type:"c1bell",id:"bell",x:G[4].X(40),base:F},{type:"c1mason",id:"mason",x:G[4].X(400)}]}),
+    "stack-5":puzzle("5","雙塔",{bg:"c1s-bg-tower",
+      goal:"目標：走到高處的出口",intro:"一塊大石能撐兩座塔。小石只有一塊。",
+      hints:hints("左邊高台有拉桿，右邊高台是出口。兩邊都要上得去。","小石只有一塊，但不用同時在兩邊。","先把小石疊在左塔上去拉桿，再把同一塊小石搬到右塔。"),
+      entry:"from-4",before:[{type:"c1bell",id:"bell",x:G[5].X(62),base:F},{type:"c1mason",id:"mason",x:G[5].X(1040)}]}),
+    "stack-6":base("採石坑","stack-6",{bg:"c1s-bg-quarry",
+      goal:(w,room)=>w.solved.includes("stack-6")?"目標：往右走":"目標：打退守在坑裡的怪物",intro:"採石坑裡有東西在動。",
+      ambush:{flag:"stack-6",manual:true,say:"石堆裡爬出守坑的傢伙！打退牠們，右邊的路才開。",mobs:[[500,"skeleton"],[760,"imp"],[980,"skeleton"]]},
+      things:[{type:"c1ambush",id:"ambush"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:300},{type:"candle",id:"b",x:900}]}),
+    "stack-7":puzzle("7","架中架",{bg:"c1s-bg-tower",
+      goal:"目標：拿到鑰匙，走到右邊高處的出口",intro:"左邊高台上有一把石鑰匙。階梯中間的掛鉤掛得住平橋架。",
+      hints:hints("鑰匙在左邊高台。階梯中間那一層可以往左搭出去。","平橋架掛在中階，要兩塊石頭鋪橋。第三格用的那塊可以先借來。","搭兩階、掛橋架、鋪橋拿鑰匙；再把橋拆掉、架子拿下，補回第三階。"),
+      entry:"from-6",before:[{type:"c1bell",id:"bell",x:G[7].X(60),base:F},{type:"c1bell",id:"bell-key",x:G[7].X(402),base:VY(250)},{type:"c1mason",id:"mason",x:G[7].X(1180)}]}),
+    "stack-8":puzzle("8","倒塔重建",{bg:"c1s-bg-yard",
+      goal:"目標：走到最右邊高處的守衛門",intro:"整塊框好的石頭底下壓著什麼。高台上有架子和一小塊石芯。",
+      hints:hints("石座被壓在底下。框能裝上去，也能拆下來。","把兩個框分開放在兩邊，石座就露出來了。","拆框、分兩邊、疊三層上高台，再把平橋架和石芯架到右邊。"),
+      entry:"from-7",before:[{type:"c1bell",id:"bell",x:G[8].X(70),base:F},{type:"c1bell",id:"bell-high",x:G[8].X(1000),base:VY(120)},{type:"c1mason",id:"mason",x:G[8].X(1420)},{type:"c1short",id:"short-fork",x:G[8].X(1620)}]}),
+    "stack-9":base("守衛房","stack-9",{width:1170,arena:true,bg:"c1s-bg-yard",questData:stackGuardData,make:scene=>new StackGuardRoom(scene),things:[{type:"door",id:"back",x:90}]}),
+    "stack-10":base("石匠的密室","stack-10",{bg:"c1s-bg-tower",goal:"目標：看看箱子裡有什麼",intro:"石匠藏東西的小房間。",
+      things:[{type:"c1chest",id:"chest",x:780,chest:"stack-secret"},{type:"candle",id:"a",x:420},{type:"candle",id:"b",x:980}]})
+  });
+
+  const X=(N,x)=>G[N].X(x);
+  const stair=(room,id,dir,x,base,label)=>ZONES.rooms[room].things.push({type:"prop",id,x,base,tex:"c1s-stairs-"+dir,h:base<200?104:140,w:90,depth:3.2,...(label&&{label})});
+  stair("stack-2","stairs-down",  "down",X(2,720),VY(120));
+  stair("stack-3","stairs-up",    "up",  X(3,200),VY(350));
+  stair("stack-5","stairs-down",  "down",X(5,1110),VY(120));
+  stair("stack-5","stairs-secret","up",  X(5,950),F,"密室");
+  stair("stack-6","stairs-up",    "up",  150,F);
+  stair("stack-10","stairs-down", "down",150,F);
+  const def=(name,x,y,N,o={})=>({name,kind:"room",grid:{x,y,w:1,h:1},ledge:"stone",bgm:"crypt",width:N?G[N].W:1170,...o});
+  Castle.registerZone(ZID,{
+    name:"疊石庭",prefix:"疊石庭",chapter:"ch1",stageId:ZID,gateKey:"疊石庭",legacyDefaultOpen:false,built:true,
+    start:"stack-1",bgm:"crypt",textures:TEX,shorts:["trunk"],chests:["stack-secret"],
+    solved:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8",GUARD_WON],
+    extra:{optionalGate:true},
+    map:{"stack-1":[4,1],"stack-2":[3,1],"stack-3":[3,2],"stack-4":[2,2],"stack-5":[1,2],"stack-6":[1,3],"stack-7":[2,3],"stack-8":[3,3],"stack-9":[4,3],"stack-10":[1,1]},
+    links:[["stack-1","stack-2"],["stack-2","stack-3"],["stack-3","stack-4"],["stack-4","stack-5"],["stack-5","stack-6"],["stack-6","stack-7"],["stack-7","stack-8"],["stack-8","stack-9"],["stack-5","stack-10"]],
+    names:{"stack-1":"前廳","stack-2":"大中小","stack-3":"分段","stack-4":"架子","stack-5":"雙塔","stack-6":"採石坑","stack-7":"架中架","stack-8":"倒塔","stack-9":"石匠像","stack-10":"密室"},
+    rooms:{
+      "stack-1":def("石匠前廳",-1,8,0,{bg:"c1s-bg-yard"}),
+      "stack-2":def("大中小",-2,8,2,{bg:"c1s-bg-yard"}),
+      "stack-3":def("雙框分段",-2,9,3,{bg:"c1s-bg-yard"}),
+      "stack-4":def("兩種架子",-3,9,4,{bg:"c1s-bg-tower"}),
+      "stack-5":def("雙塔",-4,9,5,{bg:"c1s-bg-tower"}),
+      "stack-6":def("採石坑",-4,10,0,{bg:"c1s-bg-quarry"}),
+      "stack-7":def("架中架",-3,10,7,{bg:"c1s-bg-tower"}),
+      "stack-8":def("倒塔重建",-2,10,8,{bg:"c1s-bg-yard"}),
+      "stack-9":def("疊錯的石匠像",-1,10,0,{bg:"c1s-bg-yard",kind:"guard"}),
+      "stack-10":def("石匠的密室",-4,8,0,{bg:"c1s-bg-tower",kind:"secret"})
+    },
+    openings:{
+      "stack-1":[
+        {id:"to-fork",dir:"right",to:"ch1-fork",at:"to-stack",toX:84,toY:F},
+        {id:"to-2",dir:"left",to:"stack-2",at:"from-1",label:"大中小",toX:1085,toY:F}
+      ],
+      "stack-2":[
+        {id:"from-1",dir:"right",to:"stack-1",at:"to-2",toX:90,toY:F},
+        {id:"to-3",dir:"down",to:"stack-3",at:"from-2",kind:"stair",x:X(2,720),y:VY(120),w:90,need:"stack-2",needMsg:"出口還扣著：先把塔疊到頂。",toX:X(3,225),toY:VY(350)}
+      ],
+      "stack-3":[
+        {id:"from-2",dir:"up",to:"stack-2",at:"to-3",kind:"stair",x:X(3,200),y:VY(350),w:90,toX:X(2,700),toY:VY(120)},
+        {id:"to-4",dir:"left",to:"stack-4",at:"from-3",y:VY(350),label:"兩種架子",need:"stack-3",needMsg:"門還鎖著：門閂在下面。",toX:1460,toY:F}
+      ],
+      "stack-4":[
+        {id:"from-3",dir:"right",to:"stack-3",at:"to-4",toX:90,toY:VY(350)},
+        {id:"to-5",dir:"left",to:"stack-5",at:"from-4",label:"雙塔",need:"stack-4",needMsg:"出口還扣著：橋要鋪到對面。",toX:1190,toY:F}
+      ],
+      "stack-5":[
+        {id:"from-4",dir:"right",to:"stack-4",at:"to-5",toX:90,toY:F},
+        {id:"to-6",dir:"down",to:"stack-6",at:"from-5",kind:"stair",x:X(5,1110),y:VY(120),w:90,need:"stack-5",needMsg:"出口還扣著：右塔也要上得去。",toX:220,toY:F},
+        {id:"to-secret",dir:"up",to:"stack-10",at:"from-5",kind:"stair",x:X(5,950),y:F,w:90,ability:"bat",toX:220,toY:F}
+      ],
+      "stack-6":[
+        {id:"from-5",dir:"up",to:"stack-5",at:"to-6",kind:"stair",x:150,y:F,w:90,toX:X(5,1090),toY:VY(120)},
+        {id:"to-7",dir:"right",to:"stack-7",at:"from-6",label:"架中架",need:"stack-6",toX:90,toY:F}
+      ],
+      "stack-7":[
+        {id:"from-6",dir:"left",to:"stack-6",at:"to-7",toX:1080,toY:F},
+        {id:"to-8",dir:"right",to:"stack-8",at:"from-7",y:VY(135),label:"倒塔重建",need:"stack-7",needMsg:"石閘還沒開。",toX:80,toY:F}
+      ],
+      "stack-8":[
+        {id:"from-7",dir:"left",to:"stack-7",at:"to-8",toX:G[7].W-90,toY:VY(135)},
+        {id:"to-guard",dir:"right",to:"stack-9",at:"from-8",y:VY(120),label:"守衛房",need:"stack-8",needMsg:"守衛門還扣著。",toX:220,toY:F}
+      ],
+      "stack-9":[{id:"from-8",dir:"left",to:"stack-8",at:"to-guard",toX:G[8].W-90,toY:VY(120)}],
+      "stack-10":[{id:"from-5",dir:"down",to:"stack-5",at:"to-secret",kind:"stair",x:150,y:F,w:90,toX:X(5,950),toY:F}]
+    }
+  });
+})();
