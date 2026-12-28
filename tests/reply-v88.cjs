@@ -390,7 +390,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => battleScene.airJumped && battleScene.hero.body.velocity.y >= 0 || battleScene.hero.body.blocked.down, null, { polling: 'raf' }); /* 跳鍵按到最高點才放 */
     await page.keyboard.up('Space');
     await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
-    await enterDoor('to-reply7', 'reply-7');
+    /* v93：落台上方伸出石台，再跳進天花板缺口（原本是按上進門） */
+    await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+    await walk(page, 240);
+    await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+    await page.waitForTimeout(150);
+    await page.keyboard.down('Space');
+    try { await inRoom(page, 'reply-7'); } finally { await page.keyboard.up('Space'); }
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-7'));
     await page.waitForTimeout(900);

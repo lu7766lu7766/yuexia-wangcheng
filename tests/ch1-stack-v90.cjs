@@ -226,21 +226,34 @@ async function guard(page, tag) {
   await inRoom(page, 'stack-8');
 }
 
-/* 用目前這一房的開口走到下一房：左右走出邊緣，上下站到樓梯前按上 */
+/* 用目前這一房的開口走到下一房：左右走出邊緣，缺口跳上去或落下，其餘上下站到樓梯前按上 */
 async function leave(page, to) {
   const op = await page.evaluate(to => {
     const o = Castle.openings(battleScene.quest.key).find(o => o.to === to);
-    return o && { dir: o.dir, x: o.x ?? null, y: o.y ?? 470 };
+    const step = o?.pass === 'hole' && o.dir === 'up' && battleScene.quest.passage.steps.map(s => s.def).filter(d => d.x2 > o.x - (o.w || 150) / 2 && d.x1 < o.x + (o.w || 150) / 2).sort((m, n) => m.top - n.top)[0];
+    return o && { dir: o.dir, x: o.x ?? null, y: o.y ?? 470, pass: o.pass || '', w: o.w || 150, top: step ? step.top : null };
   }, to);
   assert.ok(op, '有通到 ' + to + ' 的開口');
-  if (op.dir === 'up' || op.dir === 'down') {
+  if (op.pass === 'hole' && op.dir === 'up') { /* v93 石台跳進天花板缺口 */
+    await put(page, op.x, op.top);
+    await landed(page);
+    await page.keyboard.down('Space');
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
+  } else if (op.pass === 'hole') { /* v93 走進地板缺口落下 */
+    await put(page, op.x + op.w / 2 + 70, op.y);
+    await landed(page);
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowLeft'));
+  } else if (op.dir === 'up' || op.dir === 'down') {
     await put(page, op.x, op.y);
     await landed(page);
     await press(page);
   } else {
     const key = op.dir === 'right' ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(key);
-    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 20000 }).finally(() => page.keyboard.up(key));
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 20000 })
+      .catch(async e => { throw new Error('走不到 ' + to + ' ' + JSON.stringify(await page.evaluate(() => [battleScene.quest.key, Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]))); })
+      .finally(() => page.keyboard.up(key));
   }
   await inRoom(page, to);
 }

@@ -186,7 +186,13 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
     .catch(async e => { throw new Error('二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   assert.equal((await at(page)).y, 275);
   await page.waitForTimeout(300); await snap('reply6-3-passed');
-  await walk(page, 240); await press(page, 'ArrowUp');
+  /* v93 往第 7 房改成上方缺口：踩上伸出的石台，再跳進缺口 */
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walk(page, 240);
+  await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await hold(page, 'Space', () => battleScene.quest.key === 'reply-7');
   await inRoom(page, 'reply-7');
 });
 
@@ -256,7 +262,15 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 })
     .catch(async e => { throw new Error('觸控二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   await page.waitForTimeout(300); await shot(page, 'mobile-reply6-3-passed');
-  await walkTouch(page, 240); await stick(page, 0, -75, () => battleScene.quest.key === 'reply-7' || battleScene.quest.busy); await inRoom(page, 'reply-7');
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walkTouch(page, 240);
+  const button = { ...point, id: 2 };
+  await send('touchStart', [button]); await page.waitForTimeout(250); await send('touchEnd', []);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await send('touchStart', [button]);
+  try { await page.waitForFunction(() => battleScene.quest.key === 'reply-7', null, { timeout: 8000 }); } finally { await send('touchEnd', []); }
+  await inRoom(page, 'reply-7');
 });
 
 /* ---------- 障礙矩陣 ---------- */
@@ -425,8 +439,10 @@ test('落台的門（二段跳）：單跳、右台起跳、蝠都不算；沒�
     assert.equal(await run(page, () => { battleScene.quest.resetRoute(); return T.at().done; }), false);
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await reenter(page, 'reply-6', 'to-reply5', 'reply-5'); await run(page, () => T.freeze());
-    r = await run(page, () => { T.put(240, 275); T.step(10); battleScene.quest.thing('to-reply7').use(); T.step(20); return T.at(); });
+    /* v93 往第 7 房改成上方缺口：離房再回來石台收著，直接站上落台往上跳也進不去 */
+    r = await run(page, () => { T.put(240, 275); T.step(10); T.leap(() => 0, false); return T.at(); });
     assert.ok(r.room === 'reply-6' && !r.done, '離房再回、直接站上去都不算 ' + JSON.stringify(r));
+    assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '石台要收著');
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await die(page); assert.equal((await at(page)).done, false);
     await go(page, 'reply-6', 'to-reply5'); await run(page, () => T.freeze());

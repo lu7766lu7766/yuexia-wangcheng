@@ -251,16 +251,17 @@ test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 �
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('door-pro-02').x)) < 120, '回到大門前');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
-  await press(page, 'to-square');
-  await page.waitForTimeout(500);
+  /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */
+  await walk(page, 90);
+  await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(900); await page.keyboard.up('ArrowLeft');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1');
   await page.evaluate(() => { S.lit.push('pro-01'); save(true); });
-  await press(page, 'to-square');
-  await inRoom(page, 'square');
+  await page.keyboard.down('ArrowLeft');
+  try { await inRoom(page, 'square'); } finally { await page.keyboard.up('ArrowLeft'); }
   await shot(page, 'square-hall-door');
-  await walk(page, await page.evaluate(() => battleScene.quest.hallDoor.x));
-  await pressUp(page);
-  await inRoom(page, 'hall-1');
+  await page.waitForTimeout(400);
+  await page.keyboard.down('ArrowRight');
+  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowRight'); }
   /* 密室：人鑽不進去，變霧才過得了 */
   await go(page, 'hall-6');
   await page.evaluate(() => { const w = zoneWorld('pro-02'); w.solved.push('hall-ambush', 'hall-pipe'); });

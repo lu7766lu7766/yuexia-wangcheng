@@ -51,7 +51,32 @@ async function ride(page) {
     await page.waitForTimeout(120);
   }
 }
-/* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；井口按上掀蓋再跳；門、樓梯、梯子、升降台站到跟前按上 */
+/* v93 缺口與升降籠：踩上升降籠；頂口站在最高的台面往上跳；地板缺口走過去落下 */
+async function passThrough(page, op) {
+  const info = await run(page, id => {
+    const q = battleScene.quest, o = Castle.openings(q.key).find(x => x.id === id), w = o.w || 150, x0 = o.x - w / 2, x1 = o.x + w / 2;
+    const step = q.passage.steps.filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0];
+    return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
+  }, op.id);
+  if (op.pass === 'hole' && op.dir === 'up') {
+    assert.ok(info.step, '頂口下面要有台面');
+    await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => !s.on || s.zone.body.enable));
+    await put(page, Math.max(info.step.x1 + 30, Math.min(info.step.x2 - 30, info.x)), info.step.top); await page.waitForTimeout(350);
+    await page.keyboard.down('Space');
+    try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
+    return;
+  }
+  /* 升降籠從旁邊走上去；地板缺口從旁邊走進去 */
+  const fromRight = info.x1 + 100 < info.width - 40, start = fromRight ? info.x1 + 80 : info.x0 - 80, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
+  await put(page, start, info.y); await page.waitForTimeout(350);
+  await page.keyboard.down(arrow);
+  try {
+    if (op.pass === 'ride') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
+    else await inRoom(page, op.to);
+  } finally { await page.keyboard.up(arrow); }
+  await inRoom(page, op.to);
+}
+/* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；井口按上掀蓋再跳；門、梯子、舊升降台站到跟前按上 */
 async function take(page, from, op) {
   await jump(page, from);
   const vertical = op.dir === 'up' || op.dir === 'down';
@@ -87,6 +112,8 @@ async function take(page, from, op) {
     await page.waitForFunction(() => battleScene.airJumped && battleScene.hero.body.velocity.y >= 0 || battleScene.hero.body.blocked.down, null, { polling: 'raf' }); await page.keyboard.up('Space');
     await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   }
+  const pass = await run(page, id => { const q = battleScene.quest, o = q.key && Castle.openings(q.key).find(x => x.id === id); return Passage.isPass(o) ? { id, pass: o.pass, dir: o.dir, to: o.to } : null; }, op.id);
+  if (pass) { await passThrough(page, pass); await page.waitForTimeout(350); return where(page); }
   const spot = await run(page, id => {
     const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id);
     if (q.id === 'rest') return { x: 120, y: 470, type: 'door' };
@@ -135,7 +162,7 @@ test('v84 地圖資料：Castle.check() 為空、CASTLE 與分區房預設開啟
   assert.equal(await run(page, () => !!battleScene.quest), true, '離開關卡回到大地圖上的房間');
 });
 
-test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、其餘站到跟前按上', { timeout: 600000 }, async t => {
+test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、缺口與升降籠用走跳、其餘站到跟前按上', { timeout: 600000 }, async t => {
   const page = await open(t); await openAll(page);
   /* 第 1 章各關（ch1-*）的開口要解開機關、老師開欄才走得過去，由各關自己的測試雙向走（疊石庭：ch1-stack-v90） */
   const list = await run(page, () => Object.values(Castle.zones).filter(z => !/^ch1-/.test(z.id)).flatMap(z => Object.keys(z.rooms).flatMap(k => Castle.openings(k).filter(o => o.to && Castle.roomDef(o.to)?.built !== false && !/^ch1-/.test(Castle.zoneOf(o.to))).map(o => ({ from: k, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', y: o.y, toY: o.toY, oneWay: !!o.oneWay })))));
@@ -237,9 +264,10 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   /* 內門機房 → 守衛廳 → 主幹 */
   await go('walk', 2000); await go('up', 'engine1'); await go('exit', 'ArrowRight', 'engine2'); await go('exit', 'ArrowRight', 'engine3');
   await go('walk', 1130); await go('up', 'square');
-  await go('exit', 'ArrowRight', 'trunk-west');
+  /* v93 守衛廳往主幹的出口在高台：右邊石台 → 第三階 → 走出去 */
+  await go('walk', 800); await go('leap', 900, 355); await go('walk', 960); await go('leap', 1085, 245); await go('exit', 'ArrowRight', 'trunk-west');
   await go('walk', 560); await go('leap', 700, 362); await go('walk', 790); await go('leap', 960, 256); await go('exit', 'ArrowRight', 'trunk-upper');
-  await go('walk', 1570); await go('up', 'trunk-east');
+  await go('exit', 'ArrowRight', 'trunk-east'); /* v93 上層迴廊右邊的地板缺口 */
   await go('exit', 'ArrowLeft', 'trunk-hall');
   await go('walk', await run(page, () => battleScene.quest.thing('to-trial')?.x ?? battleScene.quest.things.find(t => t.def.to === 'trial-field').x)); await go('up', 'trial-field');
   await go('walk', 150); await go('up', 'trunk-hall');
@@ -251,7 +279,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
 test('v84 老師只開單一區：沒開城門時進不去、其他地方照走；只開城門時兩邊都進得去出得來', { timeout: 300000 }, async t => {
   const page = await open(t); await openAll(page);
   const gates = list => run(page, list => { Gates.data = { at: Date.now(), classes: { 112: list }, columns: ['班級', '城門'] }; Gates.partial = null; Gates.entered?.clear(); S.cls = '112'; S.lit = []; }, list);
-  const tryWalk = async (from, x, arrow) => { await jump(page, from); await put(page, x, 470); await page.keyboard.down(arrow); await page.waitForTimeout(900); await page.keyboard.up(arrow); return (await where(page)).room; };
+  const tryWalk = async (from, x, arrow, y = 470) => { await jump(page, from); await put(page, x, y); await page.keyboard.down(arrow); await page.waitForTimeout(900); await page.keyboard.up(arrow); return (await where(page)).room; };
   await gates([]);
   assert.equal(await tryWalk('cloud-pier', 1620, 'ArrowRight'), 'cloud-pier', '城門沒開：吊橋走不過去');
   assert.equal(await tryWalk('trunk-west', 90, 'ArrowLeft'), 'trunk-west', '城門沒開：主幹這邊也進不去');
@@ -263,7 +291,7 @@ test('v84 老師只開單一區：沒開城門時進不去、其他地方照走�
   assert.equal(await tryWalk('cloud-pier', 1620, 'ArrowRight'), 'bridge', '開了城門：從渡口走進去');
   assert.equal(await tryWalk('bridge', 90, 'ArrowLeft'), 'cloud-pier', '走得出來');
   assert.equal(await tryWalk('trunk-west', 90, 'ArrowLeft'), 'square', '主幹這邊走進守衛廳');
-  assert.equal(await tryWalk('square', 1090, 'ArrowRight'), 'trunk-west', '走得回主幹');
+  assert.equal(await tryWalk('square', 1090, 'ArrowRight', 245), 'trunk-west', '走得回主幹'); /* v93 高台出口 */
 });
 
 test('v84 機關沒解開：三變身、二段跳全開也過不了任何城門路口', { timeout: 400000 }, async t => {

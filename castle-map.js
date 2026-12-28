@@ -52,7 +52,7 @@ const CastleMap=(()=>{
   /* 走得過去嗎：跟 ZoneRoom.checkEdge 讀同一份旗標；要變身能力的捷徑不算主線 */
   function passable(op,fromKey){
     const zid=Castle.zoneOf(fromKey),to=Castle.roomDef(op.to);
-    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort));
+    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&!(op.ready&&!op.ready())&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort)); /* 和 Passage.why 同一套旗標 */
   }
   /* 下一個可達目標：從現在的房間往外找最近的「沒去過、機關沒解、守衛沒打」；歇腳間和密室排在最後 */
   function findGoal(rooms,cur,from={}){
@@ -280,7 +280,7 @@ const CastleMap=(()=>{
   }
   function zoomTo(z,cx,cy){
     if(!view.box)return;
-    const next=Math.max(.2,Math.min(3,z)),k=next/view.z;view.auto="";
+    const next=Math.max(.12,Math.min(3,z)),k=next/view.z;view.auto="";
     view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.z=next;apply();
   }
   const zoomBy=f=>view.box&&zoomTo(view.z*f,view.box.w/2,view.box.h/2);
@@ -303,7 +303,7 @@ const CastleMap=(()=>{
     view.box={w:r.width,h:r.height};
     const top=ui.info.offsetHeight+10,bottom=ui.view.querySelector(".cm-ctrl").offsetHeight+10,side=12;
     const w=r.width-side*2,h=Math.max(60,r.height-top-bottom),room=Math.min(w/(e.x2-e.x1),h/(e.y2-e.y1));
-    view.z=Math.max(all?.2:FIT.min,Math.min(FIT.max,room));
+    view.z=Math.max(all?.12:FIT.min,Math.min(FIT.max,room));
     if(room<view.z-.001)centerOn(view.model.cur);
     else{view.x=side+w/2-(e.x1+e.x2)/2*view.z;view.y=top+h/2-(e.y1+e.y2)/2*view.z;apply()}
     view.auto=all?"all":"walked";

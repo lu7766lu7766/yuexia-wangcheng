@@ -254,7 +254,6 @@ const hallRight=flag=>({type:"hall-door",id:"exit",x:1136,flag});
 function hallRooms(){
   return {
     "hall-1":hallPlainRoom("收發前廳","h-bg-front",[
-      {type:"door",id:"to-square",x:300,to:"square",at:"to-hall",label:"城門守衛廳",ready:()=>S.lit.includes("pro-01"),readyMsg:"城門的考驗還沒過，這條路走不通。"},
       {type:"door",id:"to-trunk",x:440,to:"trunk-hall",at:"door-pro-02",label:"回主幹"},
       {type:"hall-npc",id:"chief",x:600},
       {type:"hall-box",id:"box",x:760},
@@ -362,7 +361,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
     openings:{
       /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
       "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{kind:"door"}),
-        edge("to-square","left","square","to-hall",{kind:"door"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
+        edge("to-square","left","square","to-hall",{y:GROUND_Y,ready:()=>S.lit.includes("pro-01"),needMsg:"城門的考驗還沒過，這條路走不通。"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
       "hall-2":[edge("to-hall1","left","hall-1","to-hall2"),edge("to-hall3","right","hall-3","to-hall2",{need:"hall-2"})],
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],
       "hall-4":[edge("to-hall3","left","hall-3","to-hall4"),edge("to-hall5","right","hall-5","to-hall4",{need:"hall-4"})],

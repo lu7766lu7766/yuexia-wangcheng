@@ -1043,26 +1043,29 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
     "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      entry:"to-reply7", /* v93 沒帶入口時站在石門內側、缺口下方的地面（原本是靠那扇門決定） */
       foes:["grimoire","gargoyle"],
       /* v92 往第 7 房的門在左邊高台上（單跳上不去）；石門往右移到高台外側，伏擊清掉以前照樣走不到左邊 */
       platforms:[{x1:140,x2:340,top:275},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
+      /* v93 二段跳踩上落台以後，才伸出通往天花板缺口的石台 */
+      steps:[{x1:160,x2:320,top:165,when:room=>room.routeDone("reply-boots")}],
       abilityPickup:{key:"airJump",x:660,ready:room=>room.opened("reply-ambush"),
         riseText:"墨水庫中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
       abilityRoute:{id:"reply-boots",key:"airJump",kind:"doubleJump",fromX:340,toX:140,top:275,markX:240,safeBefore:470,safeAfter:180,refill:false,
-        reason:"高台上的門，要二段跳踩上台面它才認你。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！按上進門。"},
+        reason:"上面的缺口，要二段跳踩上左邊的高台才會伸出石台。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！往上的石台伸出來了。"},
       goal:(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：打退怪物後前往左邊",
-      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：走進高台上的門":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
-      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上有一扇門。":"空氣裡都是濃墨味，小心周圍動靜！",
-      doneText:"伏擊清空了！左邊的石門開了。",
+      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：踩著石台跳進上面的缺口":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
+      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上方有一個缺口。":"空氣裡都是濃墨味，小心周圍動靜！",
+      doneText:"伏擊清空了！左邊的石門開了，裡面高台上方有缺口。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
         {type:"reply-ambush",id:"ambush",x:620,flag:"reply-ambush",triggerX:620,mobs:[[520,"grimoire"],[780,"gargoyle"]]},
         {type:"reply-crack",id:"crack",x:86},
-        {type:"door",id:"to-reply7",x:240,base:275,tex:"door",h:150,to:"reply-7",at:"to-reply6",need:"reply-ambush",needRoute:"reply-boots",label:"雙層交錯"},
         {type:"reply-door",id:"exit",x:390,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
+      entry:"to-reply6", /* v93 沒帶入口時站在缺口右邊 */
       goal:"目標：抵達右邊的出口閘門",
       intro:"上下兩層交錯著不同的石頭，頂上還有機關。",
       doneText:"出口開了！往右進失控長廊。",
@@ -1070,8 +1073,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       hints:[
         {at:45,text:"下層和上層各自需要留意不同刻紋的石頭。"},
         {at:90,text:"上方的踏板壓下去時，右邊的橋似乎會有反應。",glow:"next"},
-        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply6",x:92,to:"reply-6",at:"to-reply7",label:"回墨水庫"}]),
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},[]),
     "reply-8":{...replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：走到長廊盡頭，別留下開著的門",
       intro:"長廊上有好幾道門與移台。左上角可隨時開關追逐。",
@@ -1125,9 +1127,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{kind:"door",need:"reply-3"})],
       "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
-      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-ambush",needRoute:"reply-boots"}),
+      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
-      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{kind:"door"}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
+      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{pass:"hole",x:50,w:100,land:[280,GROUND_Y]}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","up","reply-9","to-reply8",{kind:"door",need:"reply-8"}),
         edge("short-reply","down","trunk-upper","",{kind:"door",oneWay:true,short:"trunk"})],
       "reply-9":[edge("to-reply8","down","reply-8","to-guard",{kind:"door"})],

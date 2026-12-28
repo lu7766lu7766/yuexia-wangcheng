@@ -28,6 +28,7 @@ const PRECACHE = [
   "castle.js?v=92",
   "carry.js?v=92",
   "zones.js?v=92",
+  "passage.js?v=92",
   "zone-reset.js?v=92",
   "zone-puzzle.js?v=92",
   "zone-guard.js?v=92",
@@ -55,6 +56,7 @@ const PRECACHE = [
   "zone-frames.js?v=92",
   "zone-ch1.js?v=92",
   "ch1-common.js?v=92",
+  "castle-grid.js?v=92",
   "castle-map.js?v=92",
   "jobs.js?v=92",
   "proof.js?v=92",
@@ -159,6 +161,7 @@ const HOME_ON_UPDATE = [
   "assets/hd82/deco-floor-line.webp",
   "assets/hd90/trunk/lift.webp",
   "assets/hd90/trunk/lift-chain.webp",
+  "assets/hd93/arch-edge-stone.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -174,6 +177,17 @@ const OFFLINE_ASSETS = [
   "assets/hd92/ability/pedestal.webp",
   "assets/hd92/ability/pipe-slit.webp",
   "assets/hd92/ability/wing-mark.webp",
+  "assets/hd93/step-stone-corbel.webp",
+  "assets/hd93/step-brass-corbel.webp",
+  "assets/hd93/step-iron-corbel.webp",
+  "assets/hd93/step-slot-wall.webp",
+  "assets/hd93/gate-gap-grate.webp",
+  "assets/hd93/gap-floor-frame.webp",
+  "assets/hd93/gap-ceil-frame.webp",
+  "assets/hd93/gap-light-shaft.webp",
+  "assets/hd93/ceil-trim-stone.webp",
+  "assets/hd93/arch-edge-stone.webp",
+  "assets/hd93/arch-edge-crypt.webp",
   "assets/hd90/gear/i-a-cairn.webp",
   "assets/hd90/gear/i-o13.webp",
   "assets/hd90/gear/i-b-cobble.webp",
@@ -1101,7 +1115,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|zones\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

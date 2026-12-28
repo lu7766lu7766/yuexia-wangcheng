@@ -128,13 +128,15 @@
       if(id===room.door){if(exitLeft)x1=0;else x2=g.W}     /* 出口台接到畫面邊，走出去就換房 */
       /* 石塔的頂面就是石頭本身；第 3 房的上層石台另外整條畫 */
       const stonework=y!==null&&(id==="bridge-base"||!/-top$|^stair-|-base$|-mid$/.test(id))&&!(N==="3"&&y===350),top=y===null?F:VY(y);
+      /* v93 台子中間有往下的缺口：踏面分成兩段，缺口的蓋子由 passage.js 管 */
+      const cuts=Passage.holes(key).filter(o=>o.dir==="down"&&Math.abs(Passage.y(o)-top)<4).map(o=>Passage.range(o));
+      const parts=cuts.reduce((all,[from,to])=>all.flatMap(([a,b])=>to<=a||from>=b?[[a,b]]:[[a,from],[to,b]].filter(([m,n])=>n-m>8)),[[x1,x2]]);
       if(stonework){
-        const im=drawn(()=>{if(!s.roomLedge({ledge:"stone"},{x1,x2,top})){for(const cx of [x1+22,x2-22])stoneCorbel(s,cx,top+22);stoneSlab(s,x1,top,x2-x1,20)}});
+        const im=drawn(()=>{for(const [a,b] of parts)if(!s.roomLedge({ledge:"stone"},{x1:a,x2:b,top})){for(const cx of [a+22,b-22])stoneCorbel(s,cx,top+22);stoneSlab(s,a,top,b-a,20)}});
         if(N==="3"&&y<F&&y>350)im.push(s.add.image((x1+x2)/2,F+44,"c1s-framed-post").setOrigin(.5,1).setDisplaySize(x2-x1,F+44-top-8).setDepth(4.5)); /* 框起來的碎石撐著踏面 */
         ledges.push({id,site,im,x:(x1+x2)/2,y:top,shown:null});
       }
-      const p=platform(x1,x2,top,()=>site.open(state)&&siteY(id)!==null);
-      if(y===null)dyn.push({id,p});
+      for(const [a,b] of parts){const p=platform(a,b,top,()=>site.open(state)&&siteY(id)!==null);if(y===null)dyn.push({id,p})}
     }
     if(N==="3"){const [,b]=g.span(345,646),top=VY(350);drawn(()=>{if(!s.roomLedge({ledge:"stone"},{x1:0,x2:b,top}))stoneSlab(s,0,top,b,22)})}
 
@@ -539,11 +541,15 @@
           "搬石頭：走到石頭前按上抱起來，再按上放進發亮的地方。弄亂了就敲歸位鈴。"]},
         {type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1020}]}),
     "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",padL:220,
-      afterMobs:{mobs:[[390,"skeleton"],[535,"imp"]],range:[80,820],avoid:[1000]},
+      afterMobs:{mobs:[[390,"skeleton"],[535,"imp"]],range:[340,860]}, /* v93 石槽（140～290）和它左邊走不到的地面不放怪；右端離石匠 140 以上 */
+      alias:{"stairs-down":"to-3"},
       goal:"目標：走到高處的出口",intro:"地上三塊石頭，只有一個石座亮著。",
       hints:hints("出口很高。三塊石頭疊起來，每一塊都是一級台階。","先看哪裡在發亮：亮的地方才放得下東西。","大的放上石座，中的放大的上面，小的放中的上面，再從塔頂跳過去。"),
       entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1000}]}),
     "stack-3":puzzle("3","雙框分段",{bg:"c1s-bg-yard",
+      /* v93 回第 2 房：三階石台接天花板缺口（這一區跳得低，階差 82～84） */
+      steps:[{x1:360,x2:520,top:280},{x1:190,x2:330,top:196},{x1:280,x2:420,top:112}],
+      alias:{"stairs-up":"from-2"},
       goal:"目標：到下面打開左邊的出口",intro:"下面看得到一根門閂。碎石一踩就散，框起來才站得住。",
       hints:hints("整框框起來會怎樣？看看它把哪裡堵住了。","框有兩個，一長一短。分開放，中間留一條縫。","歸位後，兩個框放在右邊兩個亮處，踩著石階下去拉門閂。"),
       entry:"from-2",before:[{type:"c1bell",id:"bell",x:G[3].X(70),base:VY(350)},{type:"c1bell",id:"bell-low",x:G[3].X(1040),base:F},{type:"c1mason",id:"mason",x:G[3].X(122),base:VY(350)}]}),
@@ -581,8 +587,6 @@
 
   const X=(N,x)=>G[N].X(x);
   const stair=(room,id,dir,x,base,label)=>ZONES.rooms[room].things.push({type:"prop",id,x,base,tex:"c1s-stairs-"+dir,h:base<200?104:140,w:90,depth:3.2,...(label&&{label})});
-  stair("stack-2","stairs-down",  "down",X(2,720),VY(120));
-  stair("stack-3","stairs-up",    "up",  X(3,200),VY(350));
   stair("stack-5","stairs-down",  "down",X(5,1110),VY(120));
   stair("stack-5","stairs-secret","up",  X(5,950),F,"密室");
   stair("stack-6","stairs-up",    "up",  150,F);
@@ -615,10 +619,10 @@
       ],
       "stack-2":[
         {id:"from-1",dir:"right",to:"stack-1",at:"to-2",toX:90,toY:F},
-        {id:"to-3",dir:"down",to:"stack-3",at:"from-2",kind:"stair",x:X(2,720),y:VY(120),w:90,need:"stack-2",needMsg:"出口還扣著：先把塔疊到頂。",toX:X(3,225),toY:VY(350)}
+        {id:"to-3",dir:"down",to:"stack-3",at:"from-2",pass:"hole",shaft:true,x:215,y:VY(120),land:[335,VY(120)],need:"stack-2",needMsg:"出口還扣著：先把塔疊到頂。"}
       ],
       "stack-3":[
-        {id:"from-2",dir:"up",to:"stack-2",at:"to-3",kind:"stair",x:X(3,200),y:VY(350),w:90,toX:X(2,700),toY:VY(120)},
+        {id:"from-2",dir:"up",to:"stack-2",at:"to-3",pass:"hole",x:X(3,200),land:[470,VY(350)]},
         {id:"to-4",dir:"left",to:"stack-4",at:"from-3",y:VY(350),label:"兩種架子",need:"stack-3",needMsg:"門還鎖著：門閂在下面。",toX:1460,toY:F}
       ],
       "stack-4":[
