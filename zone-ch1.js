@@ -91,7 +91,7 @@
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
   /* 各關末端打通的捷徑：岔路廳這頭的梯子放下來，按上直接回到那一關深處 */
   const shortAt={stack:170,frames:1565,giant:1215};
-  const shorts=Object.entries(WINGS).filter(([,w])=>built(w)).map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
+  const shorts=Object.entries(WINGS).filter(([k,w])=>built(w)&&k!=="frames").map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
     zone:w.zone,flag:"trunk",above:90,label:w.label+"捷徑",msg:"梯子收在上面，要從那一關裡放下來。",to:w.last,toAt:"short-fork"}));
 
   Object.assign(ZONES.rooms,{
@@ -159,6 +159,9 @@
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",kind:"stair",x:770,y:GROUND_Y,w:110},
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",kind:"stair",x:1010,y:GROUND_Y,w:110},
+        ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",x:1595,w:100,land:[1310,GROUND_Y],
+          ready:()=>{const w=zoneWorld("ch1-frames");return w.short.includes("trunk")||w.solved.includes("trunk")||w.solved.includes("frames-8")},
+          needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
       "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",kind:"door"}],
