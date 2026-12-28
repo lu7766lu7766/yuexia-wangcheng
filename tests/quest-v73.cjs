@@ -112,7 +112,7 @@ async function checkBox(page, what, { touch = false, minBtnW = 0, minBtnH = 44, 
   assert.deepEqual(errs, [], what);
 }
 
-const VER = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="(\d+)"/)[1]; /* 三處版號一起升，測試跟著走 */
+const VER = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1]; /* 三處版號一起升，測試跟著走 */
 test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05；招式庫介面齊全', { timeout: 60000 }, async t => {
   const page = await open(t);
   const info = await page.evaluate(() => ({
