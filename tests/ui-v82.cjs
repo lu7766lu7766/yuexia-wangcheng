@@ -87,12 +87,11 @@ test('v82 左上 HUD 手機高度 ≤60px、移走長廊與班級字樣、進場
   assert.match(await page.locator('#mapMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
 });
 
-test('v82 變身鍵未取得時標明（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
+test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
   const page = await open(t, { w: 844, h: 390, touch: true, live: true });
   await enterHall(page);
-  const badges = page.locator('.skill-transform.state-locked .skill-state');
-  assert.deepEqual(await badges.allTextContents(), ['還沒拿到', '還沒拿到', '還沒拿到']);
-  for (const badge of await badges.all()) assert.equal(await badge.isVisible(), true);
+  const locked = await page.locator('.skill-transform').evaluateAll(keys => keys.map(key => [getComputedStyle(key).display, key.offsetWidth]));
+  assert.deepEqual(locked, Array.from({ length: 3 }, () => ['none', 0]));
 
   // 解鎖全部變身並進入探索關卡
   await page.evaluate(() => {
@@ -254,7 +253,10 @@ test('v82 電腦按鍵列：練習完成 3 秒淡出、首獲變身與首進 Bos
   assert.equal(await page.evaluate(() => document.querySelector('.hotkey-row').classList.contains('is-faded')), false);
   // 自訂攻擊鍵為 G，按鍵列跟著改
   await page.evaluate(() => { KeyInput.set('attack', 0, 'KeyG'); renderKeyHints(); });
-  assert.match(await page.locator('.hotkey-row').textContent(), /G攻擊/);
+  const keys = page.locator('.hotkey-row');
+  assert.match(await keys.textContent(), /G攻擊/);
+  assert.equal(await keys.locator('[data-hk]').count(), 0);
+  assert.doesNotMatch(await keys.textContent(), /在城裡找得到/);
 
   // 完成練習 → 約 3 秒淡出
   await page.evaluate(() => battleScene.finishPractice(true));
@@ -270,7 +272,12 @@ test('v82 電腦按鍵列：練習完成 3 秒淡出、首獲變身與首進 Bos
   });
   assert.equal(fl.faded, false);
   assert.equal(fl.flash, true);
-  assert.match(fl.tag || '', /wolf/);
+  assert.equal(fl.tag, 'wolf');
+  assert.equal(await keys.locator('[data-hk]').count(), 1);
+  assert.equal(await keys.locator('[data-hk="wolf"]').textContent(), '1狼衝');
+  await page.evaluate(() => returnAbility('wolf'));
+  assert.equal(await keys.locator('[data-hk]').count(), 0);
+  assert.equal(await keys.evaluate(row => row.classList.contains('is-flash')), false);
 
   // 首次進 Boss 戰 → 短暫再現
   await page.evaluate(() => {

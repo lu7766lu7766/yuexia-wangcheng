@@ -1134,6 +1134,7 @@ function startGame(){
  if(!seatRangeValid(min,max)){alert("請輸入由小到大的正整數座號，範圍最多 1000 人。");return}
  if(document.activeElement?.blur)document.activeElement.blur();
  S.job=pickedJob;S.gender=pickedGender;syncClass();applyClass($("cls").value.trim()||"112");
+ renderKeyHints();
  S.seatMin=min;S.seatMax=max;$("seatMin").value=min;$("seatMax").value=max;
  const fresh=Intro.due(); /* 全新的一局才播開場（intro.js） */
  resetClassPanel();S.started=true;S.posX=300;
@@ -1297,6 +1298,7 @@ function teleportHero(x,msg){
 }
 /* 技能鍵四態：鎖定/可用/冷卻/缺魔（目前形態=可用且高亮，同鍵切回人形） */
 function updateSkillUI(){
+ let lockChanged=false;
  document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const form=btn.dataset.form,key=FORM_RELIC[form],st=relicStats(key);
   const active=!!(battleScene&&battleScene.form===form);
@@ -1306,7 +1308,11 @@ function updateSkillUI(){
   const state=V23Logic.skillState({active,unlocked,cdLeft,mana,entry:st.entry});
   /* 手感優化：DOM 只在值變動時寫入：同值 setAttribute/dataset 也會觸發 MutationObserver 與樣式重算 */
   if(btn.dataset.state!==state)btn.dataset.state=state;
-  btn.classList.toggle("state-locked",state==="locked");
+  const locked=state==="locked";
+  if(btn.classList.contains("state-locked")!==locked){
+   btn.classList.toggle("state-locked",locked);lockChanged=true;
+  }
+  if(btn.getAttribute("aria-disabled")!==String(locked))btn.setAttribute("aria-disabled",String(locked));
   btn.classList.toggle("state-cooldown",state==="cooldown");
   btn.classList.toggle("state-nomana",state==="nomana");
   btn.classList.toggle("state-available",state==="available");
@@ -1319,10 +1325,10 @@ function updateSkillUI(){
   const label=active?"變身中":state==="locked"?"還沒拿到":state==="cooldown"?Math.ceil(cdLeft/1000)+"秒冷卻":
    state==="nomana"?"MP不足":(st.entry?"MP"+st.entry:"可用");
   if(badge&&badge.textContent!==label)badge.textContent=label;
-  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"||form!=="狼"?"，變身中，再按變回人形":"，變身中，按住持續衝刺，放開變回人形"):"，"+label+(unlocked?"":"，"+ABILITY_SEARCH));
+  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"||form!=="狼"?"，變身中，再按變回人形":"，變身中，按住持續衝刺，放開變回人形"):"，"+label);
   if(btn.getAttribute("aria-label")!==al)btn.setAttribute("aria-label",al);
-  if(btn.title!==(unlocked?"":ABILITY_SEARCH))btn.title=unlocked?"":ABILITY_SEARCH;
  });
+ if(lockChanged)dispatchEvent(new Event("touch-layout-refresh"));
  syncExploreDim();
 }
 function syncExploreDim(){
@@ -2388,19 +2394,6 @@ bindTouch("tJump", "jump"); bindTouch("tAtk", "attack"); bindTouch("tDash", "das
 for(const [id,prop] of [["tDash","dashTap"],["tMagic","magicTap"]]){
   $(id).addEventListener("click",e=>{if(e.detail===0)BattleInput[prop]=battleScene?.dashDirection(prop==="dashTap")||false});
 }
-/* 觸控鍵未取得時仍可點開提示，沿用既有排位與教學模式的隱藏規則。 */
-const abilityControlStyle=document.createElement("style");
-abilityControlStyle.textContent=`
- .touch .skill-transform.state-locked{display:flex;--rest-o:.8;filter:saturate(.2)}
- .touch .skill-transform.state-locked .skill-state{
-  display:block;position:absolute;left:50%;bottom:var(--inset);transform:translateX(-50%);
-  z-index:4;padding:1px 2px;border-radius:3px;background:#0a0d2b;
-  color:#fff7df;font-size:calc(9px * var(--u));line-height:1.2;font-weight:900;letter-spacing:0;
-  white-space:nowrap;pointer-events:none
- }
- .touch .skill-transform.state-locked .skill-ico{transform:translateY(-12%)}
-`;
-document.head?.appendChild(abilityControlStyle);
 /* v23 變身鍵 pointerdown 觸發（不等 click）：搖桿＋攻擊＋變身可同時多指；同鍵再按切回人形。
    click 只處理鍵盤 Enter/Space（detail=0），避免 pointerdown 後 click 二次切換。 */
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
@@ -2410,7 +2403,6 @@ document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
     pointers.clear();btn.classList.remove("pressed")});
   skillDown.set(btn,e=>{
     e.preventDefault();if(!keyGameActive())return;
-    if(!relicUnlocked(FORM_RELIC[btn.dataset.form])){transform(btn.dataset.form);return}
     pointers.add(e.pointerId);
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     btn.classList.add("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=true;transform(btn.dataset.form);});
@@ -2545,6 +2537,7 @@ let hotkeyFadeTimer=null,hotkeyFlashSeen={boss:false,transform:new Set()};
 function scheduleHotkeyFade(ms=3000){
  const row=document.querySelector(".hotkey-row");if(!row)return;
  clearTimeout(hotkeyFadeTimer);
+ row.classList.remove("is-flash");delete row.dataset.flash;
  if(!S.tutorialDone||battleScene?.practicing){row.classList.remove("is-faded");return}
  hotkeyFadeTimer=setTimeout(()=>{if(S.tutorialDone&&!battleScene?.practicing)row.classList.add("is-faded")},ms);
 }
@@ -2556,7 +2549,10 @@ function flashHotkeyHint(kind,keys){
  }else if(kind==="transform"){
   const fresh=(keys||[]).filter(k=>!hotkeyFlashSeen.transform.has(k));
   if(!fresh.length)return;
-  fresh.forEach(k=>hotkeyFlashSeen.transform.add(k));
+  for(const key of fresh){
+   hotkeyFlashSeen.transform.add(key);
+   if(!isDesktop()&&typeof flashKey==="function")flashKey("t-"+key,4500);
+  }
   row.dataset.flash=fresh.join(",");
  }
  row.classList.remove("is-faded");
@@ -2572,24 +2568,22 @@ function renderKeyHints(){
  const row=document.querySelector(".hotkey-row");
  if(row){
   const i=(k,t,tag)=>'<span'+(tag?' data-hk="'+tag+'"':'')+'><i>'+htmlText(k)+'</i>'+t+'</span>';
-  const label=(key,name)=>name+(relicUnlocked(key)?"":"・還沒拿到");
+  const form=(key,name)=>relicUnlocked(key)?i(KeyInput.first(key),name,key):"";
   row.innerHTML=i(KeyInput.first("left")+KeyInput.first("right"),"移動")+i(KeyInput.first("jump"),"跳")+i(KeyInput.first("attack"),"攻擊")+
    i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"進門")+
-   i(KeyInput.first("wolf"),label("wolf","狼衝"),"wolf")+i(KeyInput.first("bat"),label("bat","蝠飛"),"bat")+i(KeyInput.first("mist"),label("mist","霧穿"),"mist");
-  if(Object.keys(RELICS).some(key=>!relicUnlocked(key)))row.insertAdjacentHTML("beforeend","<span>"+ABILITY_SEARCH+"</span>");
+   form("wolf","狼衝")+form("bat","蝠飛")+form("mist","霧穿");
   scheduleHotkeyFade(3000)}
- const help=$("helpKeys"),status=key=>abilityAvailable(key)?"":"（還沒拿到）";
+ const help=$("helpKeys"),status=key=>abilityAvailable(key)?"":"（還沒拿到，"+ABILITY_SEARCH+"）";
  if(help)help.innerHTML='<b>電腦</b><br>左 '+kbd("left")+'　右 '+kbd("right")+' 移動<br>'+
   kbd("jump")+' 跳躍・二段跳是空中再按一次'+status("airJump")+'；蝠、霧：上升（↑ 也可以）、'+kbd("down")+' 下降<br>'+
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
   kbd("door")+' 進門、對話、查看（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝'+status("wolf")+'　'+kbd("bat")+' 蝠飛'+status("bat")+'　'+kbd("mist")+' 霧穿'+status("mist")+'<br>狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回。<br>'+
-  '<span class="small">'+(ABILITY_KEYS.some(key=>!abilityAvailable(key))?'在城裡找得到能力道具。<br>':'')+
-  '按鍵可在「選單 → 設定」自行更換。</span>';
+  '<span class="small">按鍵可在「選單 → 設定」自行更換。</span>';
  const touchHelp=help?.nextElementSibling;
  if(touchHelp)touchHelp.innerHTML='<b>手機</b><br>左手推搖桿移動。角色頭上出現「！」時，往上推就能互動。<br>'+
-  '右手操作攻擊、職技、魔法和跳躍。推搖桿可指定職技方向。取得二段跳後，空中再按一次跳。<br>'+
+  '右手操作攻擊、職技、魔法和跳躍。推搖桿可指定職技方向。二段跳'+status("airJump")+'是空中再按一次跳。<br>'+
   '狼衝'+status("wolf")+'・蝠飛'+status("bat")+'・霧穿'+status("mist")+'。狼點一下短衝，按住加速；蝠和霧用搖桿飛行，再點一次或魔力用完就變回。<br>'+
   '扇形遮罩表示冷卻，紅框表示缺魔，變身中亮金色。<br>'+
   '在「選單 → 設定」可調整按鍵位置、大小和透明度，或切換浮動與固定搖桿。';
@@ -2657,7 +2651,7 @@ const TouchLayout=(()=>{
   if(d&&d.s!==1)e.style.setProperty("--s",String(d.s));else e.style.removeProperty("--s"); /* 只縮放圓面，觸控外框仍 ≥44px */
   if(!d||d.x==null||d.y==null){e.classList.remove("ctl-custom");e.style.left=e.style.top="";return null}
   e.classList.add("ctl-custom");
-  const hw=e.offsetWidth/2,hh=e.offsetHeight/2; /* 教學期間變身鍵隱藏，離開時會重新套用。 */
+  const hw=e.offsetWidth/2,hh=e.offsetHeight/2; /* 顯示變身鍵時重新量尺寸，套用已儲存的位置。 */
   const cx=clamp(b.X+d.x*b.W,b.L2+hw,b.R2-hw),cy=clamp(b.Y+d.y*b.H,b.T+hh,b.BB-hh);
   e.style.left=cx+"px";e.style.top=cy+"px";
   return{cx,cy}}

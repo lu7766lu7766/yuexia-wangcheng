@@ -8,39 +8,91 @@ const all = [true, true, true, true];
 const own = page => page.evaluate(() => ABILITY_KEYS.map(key => abilityOwned(key)));
 
 for (const mobile of [false, true]) {
-  test(`新學生預設無能力，${mobile ? '手機觸控' : '桌機真按鍵'}仍可查變身提示`, { timeout: 90000 }, async t => {
+  test(`新學生預設無能力，${mobile ? '手機隱藏變身鍵且說明可查' : '桌機真按鍵仍可查變身提示'}`, { timeout: 90000 }, async t => {
     const page = await open(t, 'builder', mobile);
     await page.evaluate(() => { AIR_JUMP.trial = true; });
     assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, ...ABILITY_KEYS.map(key => abilityAvailable(key))]), [true, true, ...none]);
-    for (const [key, selector] of [['Digit1', '.t-wolf'], ['Digit2', '.t-bat'], ['Digit3', '.t-mist']]) {
-      if (mobile) {
-        assert.equal(await page.locator(selector + ' .skill-state').isVisible(), true);
-        assert.equal(await page.locator(selector + ' .skill-state').textContent(), '還沒拿到');
-        const input = await touch(page, selector);
-        try { await input.down(); await input.up(); } finally { await input.close(); }
-      } else {
+    if (mobile) {
+      const layout = await page.locator('.skill-transform').evaluateAll(keys => keys.map(key => [getComputedStyle(key).display, key.offsetWidth]));
+      assert.deepEqual(layout, Array.from({ length: 3 }, () => ['none', 0]));
+    } else {
+      const hotkeys = page.locator('.hotkey-row');
+      assert.equal(await hotkeys.locator('[data-hk]').count(), 0);
+      assert.doesNotMatch(await hotkeys.textContent(), /還沒拿到|在城裡找得到/);
+      for (const key of ['Digit1', 'Digit2', 'Digit3']) {
         await page.keyboard.press(key);
+        assert.match(await page.locator('#tutorialMsg').textContent(), /還沒拿到.*在城裡找得到/);
+        assert.deepEqual(await page.evaluate(() => [battleScene.form, BattleInput.wolf, battleScene.mana]), ['人', false, 100]);
       }
-      assert.match(await page.locator('#tutorialMsg').textContent(), /還沒拿到.*在城裡找得到/);
-      assert.deepEqual(await page.evaluate(() => [battleScene.form, BattleInput.wolf, battleScene.mana]), ['人', false, 100]);
     }
     assert.deepEqual(await own(page), none);
-    await page.evaluate(() => { toggleHelp(true); gearTabSet('relic'); });
-    assert.equal((await page.locator('#helpKeys').textContent()).match(/還沒拿到/g).length, 4);
-    assert.equal((await page.locator('#equip').textContent()).match(/還沒拿到/g).length, 4);
-    const directory = process.env.SHOTS;
-    if (directory) {
-      await page.evaluate(() => { toggleHelp(false); closeTools(); });
-      if (mobile) {
-        const input = await touch(page, '.t-mist');
-        try { await input.down(); await input.up(); } finally { await input.close(); }
-      } else {
-        await page.keyboard.press('Digit3');
-      }
-      await page.screenshot({ path: directory + (mobile ? '/ability-mobile-locked.png' : '/ability-desktop-locked.png') });
+    await page.evaluate(() => { toggleHelp(true); gearTabSet('relic'); renderRelicPanel(); });
+    for (const [selector, expected] of [
+      [mobile ? '#helpKeys + p' : '#helpKeys', 4], ['#equip', 4], ['#relicPanel', 4],
+    ]) {
+      assert.equal((await page.locator(selector).textContent()).match(/還沒拿到，在城裡找得到/g)?.length, expected, selector);
     }
   });
 }
+
+test('手機取得變身後在已存的自訂位置出現，觸控能變身，放回後立即消失', { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder', true);
+  const wolf = page.locator('.t-wolf');
+  const pickCenter = box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+
+  // 先用更寬的畫面儲存靠右的按鍵位置，縮窄後必須以實際寬度重新夾制。
+  await page.setViewportSize({ width: 932, height: 430 });
+  assert.equal(await wolf.boundingBox(), null);
+  await page.locator('#btnMenu').tap();
+  await page.locator('#menuSettings').tap();
+  await page.locator('#layoutEditBtn').tap();
+  assert.equal(await wolf.getAttribute('aria-disabled'), 'true');
+  const center = pickCenter(await wolf.boundingBox());
+  const drag = await touch(page, '.t-wolf');
+  try {
+    await drag.down();
+    await drag.move(931 - Math.round(center.x), -25);
+    await drag.up();
+  } finally {
+    await drag.close();
+  }
+  await page.locator('#layoutDone').tap();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('yuexia-touch-layout-v1')).btn.wolf);
+  const position = await saved();
+  assert.ok(position.x > .96 && Math.abs(position.y * 430 - (center.y - 25)) <= 1.5, JSON.stringify(position));
+  assert.equal(await wolf.boundingBox(), null);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(position => Math.abs(parseFloat(document.querySelector('.t-wolf').style.left) - position.x * 844) <= 1, position);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/ability-phone-before.png' });
+
+  assert.equal(await page.evaluate(() => grantAbility('wolf', 'test')), true);
+  const acquired = await wolf.boundingBox();
+  assert.ok(acquired && acquired.width >= 44);
+  assert.equal(await wolf.getAttribute('aria-disabled'), 'false');
+  assert.equal(await wolf.evaluate(button => button.classList.contains('hint-flash')), true);
+  const shown = pickCenter(acquired);
+  assert.ok(position.x * 844 - shown.x >= 2, '縮窄後要由按鍵實際尺寸夾住落點');
+  assert.ok(Math.abs(shown.x - (844 - 12 - acquired.width / 2)) <= 1);
+  assert.ok(Math.abs(shown.y - position.y * 390) <= 1);
+  assert.deepEqual(await saved(), position);
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/ability-phone-after.png' });
+
+  await page.evaluate(() => battleScene.loadFormArt('wolf'));
+  const tap = await touch(page, '.t-wolf');
+  try {
+    await tap.down();
+    await page.waitForFunction(() => battleScene.form === '狼');
+    assert.equal(await page.evaluate(() => returnAbility('wolf')), true);
+    assert.equal(await wolf.boundingBox(), null);
+    assert.equal(await page.evaluate(() => battleScene.form), '人');
+    await tap.up();
+    await page.waitForFunction(() => !BattleInput.wolf);
+  } finally {
+    await tap.close();
+  }
+  assert.deepEqual(await saved(), position);
+  assert.deepEqual(await own(page), none);
+});
 
 test('逐一取得立即存入兩種存檔；放回、重拿、老師補發與切班', { timeout: 90000 }, async t => {
   const page = await open(t, 'builder');
@@ -81,7 +133,7 @@ test('逐一取得立即存入兩種存檔；放回、重拿、老師補發與�
 });
 
 test('教師試用退出後還原形態、靴子和按鍵，學生存檔維持四能力皆無', { timeout: 90000 }, async t => {
-  const page = await open(t, 'mechanic');
+  const page = await open(t, 'mechanic', true);
   await page.evaluate(async () => {
     Teacher.enter(); setTrial(true);
     await battleScene.loadFormArt('bat');
@@ -90,6 +142,7 @@ test('教師試用退出後還原形態、靴子和按鍵，學生存檔維持�
     save(true);
   });
   assert.deepEqual(await page.evaluate(() => [battleScene.form, wornId('boots'), ...ABILITY_KEYS.map(key => abilityAvailable(key))]), ['蝙蝠', 'b-moon', ...all]);
+  assert.equal(await page.locator('.t-bat').isVisible(), true);
   assert.deepEqual(await own(page), none);
   assert.deepEqual(await page.evaluate(() => {
     Teacher.leave(); save(true);
@@ -97,12 +150,13 @@ test('教師試用退出後還原形態、靴子和按鍵，學生存檔維持�
     return [battleScene.form, wornId('boots'), data.loot.wear.boots,
       ...ABILITY_KEYS.map(key => abilityOwned(key, data)), ...ABILITY_KEYS.map(key => abilityAvailable(key))];
   }), ['人', 'b0', 'b0', ...none, ...none]);
+  assert.equal(await page.locator('.t-bat').boundingBox(), null);
   await page.reload();
   await page.waitForFunction(() => preloadState.done);
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
   await room(page, 'trunk-hall');
   assert.deepEqual(await own(page), none);
-  assert.equal(await page.locator('.t-bat .skill-state').textContent(), '還沒拿到');
+  assert.equal(await page.locator('.t-bat').boundingBox(), null);
 });
 
 test('只在真二段跳時通知房間，霧只改旗標時不通知', { timeout: 90000 }, async t => {

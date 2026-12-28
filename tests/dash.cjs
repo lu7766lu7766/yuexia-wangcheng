@@ -136,7 +136,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     }, unlockAll);
     await p.waitForTimeout(50);
     const layout = await p.evaluate(() => {
-      /* 變身鍵不論是否取得，都保留觸控區。 */
+      /* 只量目前可見的觸控鍵與命中區。 */
       const buttons = [...document.querySelectorAll('.skill')].filter(b => b.getBoundingClientRect().width > 0);
       const bounds = buttons.map(b => b.getBoundingClientRect());
       const clear = bounds.every((r, i) => {
@@ -160,7 +160,7 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
       ])];
     });
     assert.deepEqual(layout[4], [], width+'×'+height+' 職技鍵與常駐操作區');
-    assert.deepEqual(layout.slice(0, 2), [true, 7],JSON.stringify(layout[5]));
+    assert.deepEqual(layout.slice(0, 2), [true, unlockAll ? 7 : 4], JSON.stringify(layout[5]));
     assert.ok(Math.min(layout[2], layout[3]) >= 44);
     }
   }
