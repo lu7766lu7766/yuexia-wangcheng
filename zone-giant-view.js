@@ -328,6 +328,8 @@ function corePart(room,d){
       flag.lineStyle(5,0xff5a4a,.55+.35*Math.sin(s.time.now/130)).strokeRoundedRect(p.x-p.w/2-6,p.top-6,p.w+12,p.w+12,10);
     }
     for(const f of figs)if(f.bad.length)f.draw();
+    /* 站上高廊、人剛好在目標那行字底下時，字先收起來，不壓在頭上 */
+    const g=room.goalT;if(g&&!room.riding)g.setVisible(!(h?.body&&h.body.bottom<=260&&Math.abs(h.x-s.cameras.main.scrollX-585)<g.width/2+40));
     L.update?.(part);
   };
   part.solved=(flag2,now)=>{if(flag2!==L.flag)return;rest3();layout();sockState();L.solvedArt?.(part,now);if(!now)zoneSfx("puzzle-solved")};
