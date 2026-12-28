@@ -380,7 +380,7 @@ const CastleMap=(()=>{
   function plateHtml(m){
     if(typeof Chapter1==="undefined"||!Chapter1.beaten())return "";
     const why=Chapter1.warpBlock(),list=why?[]:echoList(m.cur);
-    return `<section class="cm-plate"><h3>刻名骨牌</h3>`+(list.length
+    return `<section class="cm-plate"><h3><img class="cm-relic" src="assets/hd90/gear/i-relic-plate.webp" alt="">刻名骨牌</h3>`+(list.length
       ?`<p class="cm-plate-why">選一座回音門，馬上傳回去。</p><div class="cm-lessons">${list.map(({zone,room})=>`<button type="button" data-warp="${room.id}">${esc(zone.name+"・"+room.name)}</button>`).join("")}</div>`
       :`<p class="cm-plate-why">${esc(why||"還沒有啟用別的回音門。")}</p>`)+`</section>`;
   }

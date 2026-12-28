@@ -162,6 +162,19 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/hd90/gear/i-a-cairn.webp",
+  "assets/hd90/gear/i-o13.webp",
+  "assets/hd90/gear/i-b-cobble.webp",
+  "assets/hd90/gear/i-c-nameplate.webp",
+  "assets/hd90/gear/i-o14.webp",
+  "assets/hd90/gear/i-a-gild.webp",
+  "assets/hd90/gear/i-o15.webp",
+  "assets/hd90/gear/i-b-colossus.webp",
+  "assets/hd90/gear/i-c-core.webp",
+  "assets/hd90/gear/i-c-tally.webp",
+  "assets/hd90/gear/i-b-cloister.webp",
+  "assets/hd90/gear/i-a-ossuary.webp",
+  "assets/hd90/gear/i-relic-plate.webp",
   "assets/hd90/chars/guard-mason.webp",
   "assets/hd90/chars/guard-mason-head.webp",
   "assets/hd90/chars/guard-frame.webp",
