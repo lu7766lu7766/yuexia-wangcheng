@@ -374,6 +374,22 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await crossEdge('left', 'reply-6');
     await walk(page, 480);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-ambush'));
+    /* v92：往第 7 房的門在落台上：石座拿靴子 → 二段跳上去 → 按上 */
+    assert.equal(await page.evaluate(() => abilityOwned('airJump')), false, '走到這裡以前還沒有二段跳');
+    await page.waitForFunction(() => !!battleScene.quest.thing('ability-airJump').use, null, { timeout: 15000 });
+    await walk(page, 660);
+    await pressUp(page);
+    await page.waitForFunction(() => abilityOwned('airJump') && battleScene.quest.phase !== 'scene' && !battleScene.quest.thing('ability-airJump').use, null, { timeout: 15000 });
+    await idle(page);
+    await walk(page, 420);
+    await page.keyboard.down('Space'); await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.hero.body.velocity.y > -60 && battleScene.hero.body.bottom < 400, null, { polling: 'raf' });
+    await page.keyboard.up('Space'); await page.waitForTimeout(30); await page.keyboard.down('Space');
+    await page.waitForFunction(() => battleScene.hero.x < 280, null, { polling: 'raf' });
+    await page.keyboard.up('ArrowLeft');
+    await page.waitForFunction(() => battleScene.airJumped && battleScene.hero.body.velocity.y >= 0 || battleScene.hero.body.blocked.down, null, { polling: 'raf' }); /* 跳鍵按到最高點才放 */
+    await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     await enterDoor('to-reply7', 'reply-7');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-7'));

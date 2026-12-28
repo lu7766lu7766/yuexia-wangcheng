@@ -1326,7 +1326,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
        {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
-      platforms:[{x1:220,x2:380,top:GROUND_Y-140},{x1:790,x2:950,top:GROUND_Y-140}],
+      platforms:[{x1:220,x2:380,top:GROUND_Y-120},{x1:790,x2:950,top:GROUND_Y-120}], /* v92 浮台降到 120：裸裝單跳穩穩上得去 */
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
       things:[{type:"door",id:"back",x:1080}]},
     "map-10":{name:"廢礦道",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],platforms:[{x1:520,x2:760,top:GROUND_Y-115}],hints:[],

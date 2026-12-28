@@ -162,10 +162,17 @@ function sortRooms(){
     "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
       {type:"sort-heap",id:"heap-a",x:380,k:.9},
       {type:"sort-vent",id:"to-secret",x:720,top:200},
-      {type:"door",id:"to-7",x:900,to:"sort-7",at:"to-6",label:"往共用帶",need:"sort-ambush",needMsg:"先打退這些小鬼。"},
+      /* v92 主線門在高台上：化蝠飛到羽翼記號、落台後按上。高台左緣避開通風口（x660～780） */
+      {type:"door",id:"to-7",x:900,base:230,tex:"door",h:140,to:"sort-7",at:"to-6",label:"往共用帶",need:"sort-ambush",needMsg:"先打退這些小鬼。",needRoute:"sort-flight"},
       {type:"sort-heap",id:"heap-b",x:1060,k:.8}
-    ],{entry:"to-5",ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，門才打得開。",mobs:[[520,"imp"],[680,"skeleton"],[860,"imp"]]},
-      goal:(w,room)=>w.solved.includes("sort-ambush")?"目標：走進往共用帶的門":"目標：打退怪物",intro:"廢信堆得比人還高。高處有個通風口。"}),
+    ],{entry:"to-5",platforms:[{x1:795,x2:995,top:230}],
+      abilityPickup:{key:"bat",x:560,ready:room=>room.opened("sort-ambush"),
+        riseText:"廢信堆旁的石座升起來了！",hint:"石座的紋樣暗著。化成蝠，飛到右邊高台上的羽翼記號。"},
+      abilityRoute:{id:"sort-flight",key:"bat",kind:"fly",fromX:795,toX:995,top:230,markX:826,markY:168,safeBefore:640,safeAfter:930,
+        reason:"高台上的門還沒認出你。",where:"石座在廢信坑裡，打退怪物就升起來。",doneText:"羽翼記號亮了！落到台上，按上進門。"},
+      ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，門才打得開。",mobs:[[520,"imp"],[680,"skeleton"],[860,"imp"]]},
+      goal:(w,room)=>!w.solved.includes("sort-ambush")?"目標：打退怪物":room.routeDone("sort-flight")?"目標：落到高台上，走進往共用帶的門"
+        :abilityUsable("bat")?"目標：化蝠飛到高台的羽翼記號":"目標：到石座拿天空羽翼",intro:"廢信堆得比人還高。高處有扇門和一個通風口。"}),
     "sort-10":sortPlainRoom("密室","s-bg-front",[
       {type:"door",id:"to-6",x:300,to:"sort-6",at:"to-secret",label:"跳回廢信坑"},
       {type:"sort-heap",id:"old",x:540,label:"舊信堆",say:"一疊退回來的舊信，地址都寫錯了。沒改對之前，寄幾次都一樣。"},
@@ -253,7 +260,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
       "sort-3":[edge("to-2","left","sort-2","to-3"),edge("to-4","right","sort-4","to-3",{need:"sort-3"})],
       "sort-4":[edge("to-3","left","sort-3","to-4"),edge("to-5","right","sort-5","to-4",{need:"sort-4"})],
       "sort-5":[edge("to-4","left","sort-4","to-5"),edge("to-6","right","sort-6","to-5",{need:"sort-5"})],
-      "sort-6":[edge("to-5","left","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{kind:"door",need:"sort-ambush"}),
+      "sort-6":[edge("to-5","left","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{kind:"door",need:"sort-ambush",needRoute:"sort-flight"}),
         edge("to-secret","up","sort-10","to-6",{ability:"bat",x:720,y:230,w:120})],
       "sort-7":[edge("to-6","left","sort-6","to-7",{teleport:true}), /* 上下兩排：往左走回廢信坑 */
         edge("to-8","right","sort-8","to-7",{need:"sort-7"})],

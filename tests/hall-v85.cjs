@@ -65,6 +65,14 @@ async function edge(page, key, dir) {
 }
 const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.waitForTimeout(90); await page.keyboard.up('ArrowUp'); };
 const idle = page => page.waitForFunction(() => { const q = battleScene.quest; return !q.puzzle?.host.running && q.phase !== 'scene' && !q.locked && !q.busy; }, null, { timeout: 20000 });
+/* v92：能力要從房裡的石座拿（進來時身上沒有） */
+async function claim(page, key) {
+  assert.equal(await page.evaluate(k => abilityOwned(k), key), false, '走到這裡以前還沒有這個能力');
+  await page.waitForFunction(k => !!battleScene.quest.thing('ability-' + k)?.use, key, { timeout: 15000 });
+  await press(page, 'ability-' + key);
+  await page.waitForFunction(k => abilityOwned(k) && battleScene.quest.phase !== 'scene' && !battleScene.quest.thing('ability-' + k).use, key, { timeout: 15000 });
+  await idle(page);
+}
 const thingX = (page, id) => page.evaluate(i => battleScene.quest.thing(i).x, id);
 /* 走到一個東西前按上 */
 async function press(page, id) {
@@ -144,7 +152,7 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) {
-  test(`v85 十房走完（${job}，不變身不二段跳）：解謎、伏擊、管節、升降台、兩座櫃台、捷徑、守衛房`, { timeout: 300000 }, async t => {
+  test(`v85 十房走完（${job}，不二段跳；破管化霧飄過）：解謎、伏擊、管節、升降台、兩座櫃台、捷徑、守衛房`, { timeout: 300000 }, async t => {
     const page = await open(t, { job });
     const textures = async where => { const mb = await textureMB(page); assert.ok(mb <= 210, where + ' 貼圖 ' + mb.toFixed(1)); };
     await enterHall(page);
@@ -182,6 +190,19 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => zoneWorld('pro-02').solved.includes('hall-pipe'), null, { timeout: 5000 });
     await page.waitForTimeout(400);
     await idle(page);
+    /* v92：左邊的破管要化霧：石座拿薄紗 → 沒化霧過不去 → 化霧飄過 → 變回人 */
+    await claim(page, 'mist');
+    await walk(page, 270);
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(900); await page.keyboard.up('ArrowLeft');
+    assert.ok(await page.evaluate(() => battleScene.quest.key === 'hall-6' && battleScene.hero.x > 220), '人過不了破管');
+    await page.evaluate(() => battleScene.loadFormArt('mist'));
+    await page.keyboard.press('Digit3');
+    await page.waitForFunction(() => battleScene.form === '霧');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.quest.routeDone('hall-crack') && battleScene.hero.x < 110, null, { polling: 'raf', timeout: 15000 });
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.press('Digit3');
+    await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     await edge(page, 'hall-7', 'left');
     await solveRoom(page, 'hall-7');
     await shot(page, `hall-7-${job}-solved`);
@@ -244,7 +265,7 @@ test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 �
   await go(page, 'hall-6');
   await page.evaluate(() => { const w = zoneWorld('pro-02'); w.solved.push('hall-ambush', 'hall-pipe'); });
   await go(page, 'hall-10'); await go(page, 'hall-6');
-  await page.evaluate(() => { S.relicOverride = { ...S.relicOverride, mist: true }; save(true); }); /* 霧穿是打贏兩關的獎勵：密室是回頭才進得去的 */
+  await page.evaluate(() => { grantAbility('mist', 'test'); }); /* 霧穿是打贏兩關的獎勵：密室是回頭才進得去的 */
   await walk(page, 1000);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
   assert.ok(await page.evaluate(() => battleScene.hero.x < 1110 && battleScene.quest.key === 'hall-6'), '沒變霧穿不過空管');
