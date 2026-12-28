@@ -1257,6 +1257,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {type:"door",id:"to-guard",x:980,to:"map-9",at:"back",need:"map-8",label:"守衛房"}
       ]},
     "map-2":mapRailRoom(2,"m-bg-map-room",1136,{
+      earlyFight:true,mobs:[[585,"skeleton"],[755,"grimoire"]],
+      afterMobs:{mobs:[[770,"skeleton"],[900,"grimoire"]],range:[300,940]},
       goal:"目標：把貨送到白塔城",
       intro:"站牌只有號碼，先看看左上角有什麼。",
       doneText:"白塔城收到貨了！右邊的門開了。",
@@ -1273,6 +1275,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:80,text:"轉動轉盤，讓金色亮線指到目標站牌。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-4":mapRailRoom(4,"m-bg-map-room",1700,{
+      afterMobs:{mobs:[[1180,"skeleton"],[1360,"grimoire"]],range:[300,1500]},
       goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：往右進下一間":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
       intro:"軌道分成了兩段，先看看名冊怎麼寫。",
       doneText:"兩趟都送達了！右邊通往換號的門開了。",

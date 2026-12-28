@@ -155,6 +155,7 @@
 
   Object.assign(ZONES.rooms,{
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
+      mobs:[[960,"skeleton"]],
       goal:"目標：選一條路出發",intro:"主幹的底層大廳。左右通往兩翼，門後是各區。",
       things:[
         {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
@@ -194,7 +195,7 @@
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
       platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
-      mobs:[[760,"gargoyle"]],
+      mobs:[[760,"gargoyle"],[570,"skeleton"]],
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
         {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",

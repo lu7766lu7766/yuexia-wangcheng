@@ -388,7 +388,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   const room=(name,o)=>({name,node:o.node,width:1170,bg:"c1g-bg-hall",ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],things:[],hintBy:"工頭",...o});
 
   Object.assign(ZONES.rooms,{
-    "giant-1":room("石巨人前廳",{width:1300,
+    "giant-1":room("石巨人前廳",{width:1580,padR:250,earlyFight:true,mobs:[[1130,"boneguard"],[1295,"rollbug"]],
       goal:"目標：問問工頭，往右走",intro:"一尊很大的石巨人坐著睡著了。",
       things:[
         {type:"prop",id:"stairs",x:200,tex:"c1-stairs-up",h:150,w:110,label:"岔路廳",depth:3.2},
@@ -415,6 +415,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(320,1560)]}),
 
     "giant-3":room("動力爐",{solve:"giant-3",smallMap:true,width:1400,carry:true,
+      afterMobs:{mobs:[[555,"boneguard"],[735,"rollbug"]],range:[300,1120]},
       goal:"目標：讓巨人有力氣，打開石門",doneGoal:"目標：石門開了，往右走",
       intro:"頭和腳還在，胸口空著。裝對了，爐子的蓋子才會掀開。",doneText:"石巨人站起來了，石門打開。",
       hints:[{at:70,text:"先把胸口那塊裝上，爐子上的兩個槽才打得開。"},
@@ -444,6 +445,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(230,1540)]}),
 
     "giant-5":room("退件",{solve:"giant-5",smallMap:true,width:1480,carry:true,
+      afterMobs:{mobs:[[640,"boneguard"],[825,"rollbug"]],range:[310,1250]},
       goal:"目標：把爐子填對，打開石門",doneGoal:"目標：石門開了，往右走",
       intro:"指針要停在綠色區。胸口還露著半個徽記。",doneText:"爐子收下了，石門打開。",
       hints:[{at:70,text:"圓石上有刻痕，兩顆的力氣會加在同一根指針上。"},
@@ -521,7 +523,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     links:[["giant-1","giant-2"],["giant-2","giant-3"],["giant-3","giant-4"],["giant-4","giant-5"],["giant-5","giant-6"],["giant-6","giant-10"],["giant-6","giant-7"],["giant-7","giant-8"],["giant-8","giant-9"]],
     extra:{optionalGate:true},
     rooms:{
-      "giant-1":R("石巨人前廳",2,9),"giant-2":R("頭身腳",3,9),"giant-3":R("動力爐",4,9),
+      "giant-1":R("石巨人前廳",2,9,{width:ZONES.rooms["giant-1"].width}),"giant-2":R("頭身腳",3,9),"giant-3":R("動力爐",4,9),
       "giant-4":R("報路鳥",5,9,{bg:"c1g-bg-dark",width:1600}),"giant-5":R("退件",6,9),
       "giant-6":R("修石工地",7,9,{bg:"c1g-bg-works"}),"giant-10":R("石料密室",8,9,{kind:"secret",bg:"c1g-bg-works",ability:"wolf"}),
       "giant-7":R("兩個巨人",7,10),"giant-8":R("起身廳",8,10),"giant-9":R("無頭石衛之間",8,11,{kind:"guard",bossId:"ch1-giant"})

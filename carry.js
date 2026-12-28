@@ -89,7 +89,7 @@ const Carry=(()=>{
     const sp=item.sprite;
     s.tweens.killTweensOf(sp);
     item.base={x:sp.x,y:sp.y,sx:sp.scaleX,sy:sp.scaleY,depth:sp.depth,flip:sp.flipX};
-    held={scene:s,room,item,from:{x:sp.x,y:sp.y},lift:0,dist:0,lastX:s.hero.x};
+    held={scene:s,room,item,from:{x:sp.x,y:sp.y},lift:0,dist:0,lastX:s.hero.x,pickedAt:s.time.now};
     hook(s);
     if(ready(s))s.heroPoses[keyOf(s)]=[300,[256,480,256,480,256,480,256,480,256,480]];else load(s).then(ok=>{if(ok&&s.heroPoses)s.heroPoses[keyOf(s)]=[300,[256,480,256,480,256,480,256,480,256,480]]});
     effects(s,item,sp.x,sp.y,"pick");
@@ -143,7 +143,9 @@ const Carry=(()=>{
   function nag(){
     const now=Date.now();
     if(now-nagAt<2500)return;nagAt=now;
-    showTip($("tutorialMsg"),"手上抱著東西。走到要放的地方按「上」放下。",true);
+    showTip($("tutorialMsg"),"手上抱著東西。走到可以放下的地方。",true);
   }
-  return {load,pick,drop,settle,cancel,holding,pose,nag,HANDS,held:HELD};
+  const canPutFromAttack=s=>held?.scene===s&&s.time.now-held.pickedAt>=400;
+  const busy=()=>!!holding()||falling.size>0;
+  return {load,pick,drop,settle,cancel,holding,pose,nag,canPutFromAttack,busy,HANDS,held:HELD};
 })();

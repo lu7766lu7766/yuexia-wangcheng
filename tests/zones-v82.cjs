@@ -84,36 +84,36 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
   const page = await open(t); await start(page);
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, Math.round(battleScene.hero.x), battleScene.quest.goal()]), ['puzzle', 90, '目標：把吊橋放下來']);
   /* 直接走進缺口 */
-  await page.evaluate(() => { T.put(440); battleScene.hp = 77; });
+  await page.evaluate(() => { T.put(890); battleScene.hp = 77; });
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /掉下去了/.test($('tutorialMsg').textContent), null, { timeout: 8000 }); await page.keyboard.up('ArrowRight');
-  await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.x < 480);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.x < 930);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, questState('pro-01').lose]), [77, 0]);
   /* 變身飛不過去 */
   await forms(page);
   const far = await page.evaluate(() => {
     const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; T.freeze();
     for (const form of ['蝙蝠', '霧', '狼']) {
-      T.put(420); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) throw new Error('沒變成' + form);
+      T.put(870); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) throw new Error('沒變成' + form);
       let max = 0; BattleInput.axisX = 1; for (let i = 0; i < 150; i++) { s.mana = 100; T.step(); max = Math.max(max, s.hero.x); }
       BattleInput.axisX = 0; out[form] = max; if (s.form !== '人') s.revertForm('toggle'); T.step(60);
     }
     T.wake(); return out;
   });
-  for (const [form, x] of Object.entries(far)) assert.ok(x < 630, form + ' 到了 ' + x);
+  for (const [form, x] of Object.entries(far)) assert.ok(x < 1080, form + ' 到了 ' + x);
   /* 敲木桶 */
-  await page.evaluate(() => T.put(340)); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+  await page.evaluate(() => T.put(790)); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
   await page.evaluate(() => { battleScene.face = 1; }); await page.keyboard.press('z');
   await page.waitForFunction(() => battleScene.quest.done('bridge') && battleScene.quest.floors?.length, null, { timeout: 8000 });
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.quest.goal(), zoneWorld('pro-01').log.bridge.tries >= 1]), ['explore', '目標：走過吊橋，進城門', true]);
-  await page.evaluate(() => { battleScene.hp = 61; battleScene.mana = 33; T.put(440); });
-  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1060, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => { battleScene.hp = 61; battleScene.mana = 33; T.put(890); });
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1510, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => Math.abs(battleScene.hero.body.bottom - GROUND_Y) < 2), true, '走在橋面上');
   const landed = await edge(page, 'ArrowRight', 'court');
   assert.ok(landed >= 99 && landed <= 115, '落在吊橋側入口 ' + landed);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, Math.floor(battleScene.mana) >= 33, zoneWorld('pro-01').here, zoneWorld('pro-01').safe, zoneWorld('pro-01').seen]),
     [61, true, 'court', 'toBridge', ['bridge', 'court']]);
   const back = await edge(page, 'ArrowLeft', 'bridge');
-  assert.ok(back <= 1077 && back >= 1060, '落在前庭側入口 ' + back);
+  assert.ok(back <= 1527 && back >= 1510, '落在前庭側入口 ' + back);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, battleScene.quest.done('bridge'), battleScene.grounds.length]), [61, true, 3], '橋一直是放下的');
   /* 大地圖沒有長廊：「返回」就是留在目前的房間 */
   await edge(page, 'ArrowRight', 'court'); await page.evaluate(() => { battleScene.quest.old = true; leaveQuest(); });
@@ -131,11 +131,11 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
 for (const job of ['builder', 'mechanic', 'appraiser']) test('吊橋：' + job + ' 不變身、不二段跳就解得開', { timeout: 90000 }, async t => {
   const page = await open(t, { job }); await start(page);
   if (job === 'appraiser') { /* 法師也可以隔著缺口直接打拉桿 */
-    await page.evaluate(() => { T.put(466); battleScene.face = 1; }); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+    await page.evaluate(() => { T.put(916); battleScene.face = 1; }); await page.waitForFunction(() => battleScene.hero.body.blocked.down);
     await page.keyboard.press('z'); await page.waitForFunction(() => battleScene.quest.done('bridge'), null, { timeout: 8000 });
     return;
   }
-  await up(page, 392); await page.waitForFunction(() => battleScene.quest.done('bridge'), null, { timeout: 8000 });
+  await up(page, 842); await page.waitForFunction(() => battleScene.quest.done('bridge'), null, { timeout: 8000 });
 });
 
 test('提示三段：暫停與對話不計時；一句話 → 發金光 → 示範，示範不會替你解開', { timeout: 120000 }, async t => {
@@ -338,14 +338,14 @@ test('斷崖：缺口上方二段跳不被吃掉、掉進坑不能橫移鑽回�
   const page = await open(t); await start(page);
   const r = await page.evaluate(() => {
     const s = battleScene, q = s.quest; T.freeze();
-    T.put(560, GROUND_Y - 20); s.hero.setVelocityY(400); const soon = s.landingSoon(); s.hero.setVelocity(0, 0);
-    T.put(300); T.step(30); $('tutorialMsg').textContent = '';
-    T.put(484, GROUND_Y + 18); let climbed = false; BattleInput.axisX = -1;
-    for (let i = 0; i < 6; i++) { T.step(); if (s.hero.x < 480 && !/掉下去了/.test($('tutorialMsg').textContent)) climbed = true; }
+    T.put(1010, GROUND_Y - 20); s.hero.setVelocityY(400); const soon = s.landingSoon(); s.hero.setVelocity(0, 0);
+    T.put(750); T.step(30); $('tutorialMsg').textContent = '';
+    T.put(934, GROUND_Y + 18); let climbed = false; BattleInput.axisX = -1;
+    for (let i = 0; i < 6; i++) { T.step(); if (s.hero.x < 930 && !/掉下去了/.test($('tutorialMsg').textContent)) climbed = true; }
     BattleInput.axisX = 0; T.step(30);
     const out = { soon, climbed, rescued: /掉下去了/.test($('tutorialMsg').textContent), x: Math.round(s.hero.x) }; T.wake(); return out;
   });
-  assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 420, '回到橋前 ' + r.x);
+  assert.deepEqual([r.soon, r.climbed, r.rescued], [false, false, true]); assert.ok(r.x <= 870, '回到橋前 ' + r.x);
   await lab(page, BALCONY, UPSTAIRS);
   assert.deepEqual(await page.evaluate(() => { const s = battleScene; T.freeze(); T.put(600); T.step(20); const a = s.quest.safe.map(Math.round); T.put(1620, 345); T.step(20); const b = s.quest.safe.map(Math.round); T.wake(); return [a, b]; }), [[600, 470], [600, 470]]);
 });
@@ -420,10 +420,10 @@ test('小地圖：同一區三個房間只佔一格，名字寫「城樓 2/3」'
 test('講話先站定（蝙蝠也不能飄走）；坑壁夾制狼衝共用；中台落腳點記高度；牌子避開小地圖；門有自己的拒絕話', { timeout: 120000 }, async t => {
   const page = await open(t); await start(page);
   /* 右邊是走過邊緣的路口：橋沒放下，站到缺口另一側往右走也出不去 */
-  await page.evaluate(() => T.put(1090)); await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent)); await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => T.put(1540)); await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => /橋還沒放下來/.test($('tutorialMsg').textContent)); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'bridge');
   assert.deepEqual(await page.evaluate(() => {
-    const s = battleScene, q = s.quest; T.freeze(); T.put(500, 500); const x = q.clampX(500, 900); T.put(100); return [x < 780 && x > 480, x !== 900];
+    const s = battleScene, q = s.quest; T.freeze(); T.put(950, 500); const x = q.clampX(950, 1350); T.put(100); return [x < 1230 && x > 930, x !== 1350];
   }), [true, true], '掉到地面以下時 clampX 就擋住');
   const bat = await page.evaluate(() => {
     const s = battleScene; T.wake(); S.relics = { bat: true }; S.transformMode = 'manual'; T.freeze(); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; T.put(200); s.transform('蝙蝠'); T.step(40);

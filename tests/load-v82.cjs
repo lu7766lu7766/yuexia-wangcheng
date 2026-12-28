@@ -208,8 +208,9 @@ test('v87 慢速網路：馬上換房遇到每一種小怪都有自己的身體�
   withArt(await artOf(page), ['skeleton']); /* 雲渡口陪練 */
   await page.evaluate(() => { battleScene.finishPractice(true); Zones.enter('trunk-hall', 'to-pier'); });
   await inRoom(page, 'trunk-hall');
-  assert.deepEqual(srv.asked(0).filter(f => /foe-(gargoyle|imp|grimoire)-s/.test(f)), [], '大廳沒有小怪，還不抓');
-  /* 一進大廳就往東走：背景和兩種怪都還沒抓到，簾幕等到齊才換房 */
+  withArt(await artOf(page), ['skeleton']);
+  assert.deepEqual(srv.asked(0).filter(f => /foe-(gargoyle|imp|grimoire)-s/.test(f)), [], '大廳只有骷髏兵，別種的圖先不抓');
+  /* 一進大廳就往東走：東翼背景和信件小鬼還沒抓到，簾幕等到齊才換房 */
   const mark = srv.log.length;
   await walk(page, 'trunk-east');
   await page.waitForTimeout(300);
@@ -221,11 +222,11 @@ test('v87 慢速網路：馬上換房遇到每一種小怪都有自己的身體�
   withArt(await artOf(page), ['skeleton', 'imp']);
   await walk(page, 'trunk-upper'); await inRoom(page, 'trunk-upper'); withArt(await artOf(page), ['grimoire', 'skeleton']);
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
-  withArt(await artOf(page), ['gargoyle']);
+  withArt(await artOf(page), ['gargoyle', 'skeleton']);
   /* 讀檔直接落在有怪的房間（整頁重開、清掉已抓的貼圖），和從那裡進最終 Boss */
   await page.evaluate(() => { save(true); flushAuto(); });
   await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'trunk-west');
-  withArt(await artOf(page), ['gargoyle']);
+  withArt(await artOf(page), ['gargoyle', 'skeleton']);
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); }); await ready(page, 'boss');
   assert.deepEqual(await page.evaluate(() => [battleScene.missing.join(), ['raw-bg-far-seamless', 'raw-bg-mid-seamless', 'raw-bg-fore-seamless'].filter(k => !battleScene.textures.exists(k)), battleScene.bgFar.displayTexture?.key]), ['', [], 'raw-bg-far-seamless']); /* Boss 戰場看得到長廊石牆：要是真圖 */
 });
@@ -237,7 +238,10 @@ test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房'
   await inRoom(page, 'trunk-hall');
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
   const art = await artOf(page);
-  assert.equal(art.mobs.length, 1); assert.equal(art.mobs[0][1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(art.mobs[0][2], false);
+  assert.equal(art.mobs.length, 2);
+  const gargoyle = art.mobs.find(m => m[0] === 'gargoyle');
+  assert.equal(gargoyle[1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(gargoyle[2], false);
+  assert.ok(art.mobs.some(m => m[0] === 'sk' && m[1] === 'foe-skeleton-s' && !m[2]));
 });
 
 test('v87 連線卡住不回應：先用替代圖；網路恢復後再進房就換回真的身體', { timeout: 240000 }, async t => {

@@ -614,6 +614,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 水道一：認識排水 ---------- */
   water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
+    afterMobs:{mobs:[[725,"imp"],[890,"skeleton"]],range:[300,940]},
     goal:"目標：讓鐵閘升起來",doneGoal:"目標：走進下一間",
     intro:"鐵閘泡在水裡，關得緊緊的。牆上的水管接著那個藍色閥門。",doneText:"水排掉了，鐵閘升起來了！",
     keeperTalk:["閥門轉一下水就動，不用等誰。下一間有個會浮的箱子。"],
@@ -972,6 +973,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 機房一：光＋鐘 ---------- */
   engine1:{name:"內門機房・升光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine1",show:"m2",secs:[6,10],
+    afterMobs:{mobs:[[360,"skeleton"],[520,"imp"]],range:[270,940]},
     goal:"目標：讓月光照到高處的光石",doneGoal:"目標：走進下一間",
     intro:"日鐘一敲，升降台載著鏡子上去，沒多久又降回來。",doneText:"光石亮了，石門開了。",
     keeperTalk:["不錯。下一間得跟水打交道。"],

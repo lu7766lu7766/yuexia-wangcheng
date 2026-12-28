@@ -328,13 +328,20 @@ test('每房不帶入口進房：站在地上、走得動、不掉坑', { timeou
   }
 });
 
-test('守衛房：出題前打不到守衛、可以走回倒塔；打贏後重進仍可離開', { timeout: 300000 }, async t => {
+test('守衛房：攻擊鍵可叫守衛出題；沒答題不能打，打贏前後都可走回倒塔', { timeout: 300000 }, async t => {
   const page = await open(t);
   await enter(page, 'stack-9', 'from-8');
   const x = await page.evaluate(() => battleScene.quest.data.bossX - 120);
   await put(page, x, 470); await landed(page);
+  const hp = await page.evaluate(() => battleScene.boss.getData('hp'));
+  await press(page, 'z');
+  await page.waitForFunction(() => QuestUi.mode === 'say');
+  await closeTalk(page);
+  await page.waitForFunction(() => QuestUi.mode === 'quiz');
   for (let i = 0; i < 6; i++) await press(page, 'z', 120);
-  assert.equal(await page.evaluate(() => battleScene.quest.phase), 'explore', '沒答題不能開戰');
+  assert.deepEqual(await page.evaluate(() => [QuestUi.mode, battleScene.quest.phase, battleScene.boss.getData('hp')]),
+    ['quiz', 'explore', hp], '沒答題不能開戰或打傷守衛');
+  await page.getByRole('button', { name: '先離開' }).click();
   await leave(page, 'stack-8');
   await page.evaluate(() => { zoneWorld('ch1-stack').solved.push('stack-guard'); });
   await enter(page, 'stack-9', 'from-8');
@@ -373,9 +380,15 @@ test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不�
   const held = await page.evaluate(() => battleScene.quest.stack.heldId());
   assert.ok(held, '抱起來了');
   assert.equal(await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').r), -1);
-  /* 抱著不能攻擊 */
+  const bell = await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').x);
+  await put(page, bell, 470); await landed(page);
   await press(page, 'z');
-  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held);
+  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held, '攻擊鍵不會敲歸位鈴');
+  await put(page, stone.x, 470); await landed(page);
+  await press(page, 'z');
+  await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
+  const at = await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort());
+  assert.deepEqual(at, startRecord('2'), '石堆顯示驚嘆號時，攻擊鍵會放回石頭');
 });
 
 test('讀檔：放好的石頭和拉過的桿都在，手上的東西回到上次放下的地方', { timeout: 300000 }, async t => {

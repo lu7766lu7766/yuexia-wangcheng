@@ -238,7 +238,7 @@ test('v84 機關沒解開：三變身、二段跳全開也過不了任何城門�
   const page = await open(t);
   await run(page, async () => { S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; });
   /* [房間, 起點 x, 起點高度, 方向] */
-  const spots = [['bridge', 1060, 470, 'ArrowRight'], ['water1', 1060, 470, 'ArrowRight'], ['water2', 1060, 285, 'ArrowRight'], ['tower1', 1060, 470, 'ArrowRight'], ['tower2', 1060, 470, 'ArrowRight'],
+  const spots = [['bridge', 1510, 470, 'ArrowRight'], ['water1', 1060, 470, 'ArrowRight'], ['water2', 1060, 285, 'ArrowRight'], ['tower1', 1060, 470, 'ArrowRight'], ['tower2', 1060, 470, 'ArrowRight'],
     ['belfry1', 1060, 285, 'ArrowRight'], ['belfry2', 1060, 212, 'ArrowRight'], ['engine1', 1060, 470, 'ArrowRight'], ['engine2', 1060, 470, 'ArrowRight'],
     ['trunk-west', 90, 470, 'ArrowLeft']]; /* 主幹通守衛廳：城門沒走完不能抄近路 */
   const bad = [];
