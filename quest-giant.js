@@ -15,7 +15,7 @@
     bg:"gate",ledge:"stone",
     width:2330,gate:1160,startX:170,exit:90,keeper:285,bossX:1745,plinth:0,
     platforms:[],candles:[2180,1320],braziers:[],brazierY:176,props:[],
-    scene:{keeper:base.scene.keeper,bossFace:base.scene.bossFace,center:null,plinth:null,braziers:null},
+    scene:{keeper:base.scene.keeper,bossFace:"assets/hd90/chars/guard-headless-head.webp",center:null,plinth:null,braziers:null},
     talk:{...base.talk,
       exit:"回到起身廳",
       keeper:"工頭",

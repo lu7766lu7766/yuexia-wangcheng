@@ -34,7 +34,7 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
       for (const s of list) for (const n of names(s)) if (!FOE_ART[k].names.includes(n)) bad.push(k + '.' + m + '.' + n);
     }
     for (const [k, m] of Object.entries(FOE_MOBS)) for (const a of ['walk', 'attack', 'hurt', 'die', 'wind', 'go', 'rest']) for (const n of m[a][0]) if (!FOE_ART[m.art].names.includes(n)) bad.push('小怪 ' + k + '.' + a + '.' + n);
-    for (const [id, r] of Object.entries(QUEST_ROOMS)) { const B = r.boss; if (!B?.pose) { bad.push(id + ' 沒有 pose'); continue } for (const m of B.moves) if (!FOE_ACTS[B.pose][m] || !QUEST_MOVES[m] || !B.moveParams[m]) bad.push(id + '.' + m); if (!B.moves.includes('strike')) bad.push(id + ' 沒有近身連擊'); }
+    for (const [id, r] of Object.entries(QUEST_ROOMS)) { const B = r.boss; if (!B?.pose) { bad.push(id + ' 沒有 pose'); continue } for (const m of B.moves) if (!FOE_ACTS[B.pose][m] || !QUEST_MOVES[m] || !B.moveParams[m]) bad.push(id + '.' + m); if (!id.startsWith('ch1-') /* 第 1 章的守衛照企劃只有兩招，沒有近身連擊 */ && !B.moves.includes('strike')) bad.push(id + ' 沒有近身連擊'); }
     const cells = [];
     for (const [k, A] of Object.entries(FOE_ART)) for (const c of [A, A.s].filter(Boolean)) {
       const file = foeFile(k, c === A.s); if (!file) continue;

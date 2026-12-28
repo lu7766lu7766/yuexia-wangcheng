@@ -3,6 +3,8 @@
    盤面規則在 puzzle-giant.js；房間位置與註冊在 zone-giant.js。 */
 const GiantView=(()=>{
 const key=n=>"c1g-"+n;
+  /* 只取圖的一塊來用（回傳 frame 名稱；重進房間不重複登記） */
+  const cutFrame=(s,tex,name,x,y,w,h)=>{const t=s.textures.get(tex);if(!t.has(name))t.add(name,0,x,y,w,h);return name};
 const FLOOR=GROUND_Y+2,PART_W=110,PART_H=90;
 /* 巨人各姿勢：圖的大小（遊戲像素）、為了讓腳不滑動的左右修正、三個槽的中心（相對圖左上角）、手掌頂面 */
 const SIT={w:520,h:400,dx:0,slot:{foot:[141,330,0],body:[279,170,0],head:[272,60,0]}};
@@ -148,16 +150,13 @@ function corePart(room,d){
       const mark=zoneImg(s,key("glyph-"+sl.silhouette),q.x,q.base-3,34,4.7,34);mark.setDisplaySize(34,34).setTint(0xffe9a8);
       seats[slot]={seat,mark};continue;
     }
-    const g=s.add.graphics().setDepth(4.2),top=q.y+24;
-    g.fillStyle(0x241d2e,1).fillRoundedRect(q.x-38,top,76,q.base-top+2,7);
-    g.fillStyle(0x6a5d55,1).fillRoundedRect(q.x-42,top,84,11,4);
-    g.lineStyle(2,0x0f0b16,.9).strokeRoundedRect(q.x-38,top+10,76,q.base-top-8,7);
+    /* 底座：和刻紋石座同一塊石料，拉到地面 */
+    const top=q.y+22,h=q.base-top+3;
+    zoneImg(s,key("glyph-seat"),q.x,q.base+2,h,4.2,96).setDisplaySize(96,h);
     const name=sl.shape==="round"?(sl.required?"slot-round-gold":"slot-round"):(sl.required?"slot-square-gold":"slot-square");
     sockets[slot]=zoneImg(s,key(name),q.x,q.y+32,64,4.4,64);sockets[slot].setOrigin(.5).setPosition(q.x,q.y).setDisplaySize(64,64);
-    const lid=s.add.graphics({x:q.x,y:q.y}).setDepth(5.6);
-    lid.fillStyle(0x8b7d70,1).fillRoundedRect(-35,-35,70,70,12);lid.lineStyle(3,0x3a3038,1).strokeRoundedRect(-35,-35,70,70,12);
-    lid.lineStyle(3,0x574a4a,1).lineBetween(-20,0,20,0);for(const [dx,dy] of [[-24,-24],[24,-24],[-24,24],[24,24]])lid.fillStyle(0x4a3f45,1).fillCircle(dx,dy,4);
-    lids[slot]=lid;
+    /* 石蓋：一塊蓋在爐口上的方石 */
+    lids[slot]=s.add.image(q.x,q.y,key("lid")).setDisplaySize(72,70).setDepth(5.6);
   }
   let needle=null,needleAt=172,gaugeGlow=null;
   if(L.gauge){
@@ -458,7 +457,7 @@ function ride(board,f,fromX,toX,land,done){
   if(Math.abs(fromX-f.x)>5){f.setPose("stand");zoneSfx("giant-stand");stride(fromX,T.walk*.7,kneel)}else kneel();
 }
 
-return {key,POSE,figure,corePart,spotPart,leverPart,resetPart,callPart,ride,encode,decode,FLOOR,PART_W,PART_H};
+return {key,cutFrame,POSE,figure,corePart,spotPart,leverPart,resetPart,callPart,ride,encode,decode,FLOOR,PART_W,PART_H};
 })();
 
 if(typeof Castle!=="undefined"){

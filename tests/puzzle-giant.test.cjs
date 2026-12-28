@@ -234,7 +234,12 @@ for (const id of ROOM_IDS) {
       const sl = room.slots[answer[iid]];
       if (sl) maxCarrySec = Math.max(maxCarrySec, Math.abs(sl.x - (item.x ?? room.islands[item.home].home.x)) / 200);
     }
-    assert.ok(maxCarrySec <= (id === "7" ? 3 : 2.3), `單趟抱物過久：${maxCarrySec.toFixed(2)}s`);
+    assert.ok(maxCarrySec <= 2.3, `單趟抱物過久：${maxCarrySec.toFixed(2)}s`);
+    /* 第 7 房同一塊石頭要從下面那尊搬到上面那尊，也算一趟 */
+    if (id === "7") for (const part of ["foot", "body", "head"]) {
+      const sec = Math.abs(room.slots["up_" + part].x - room.slots["low_" + part].x) / 200;
+      assert.ok(sec <= 2.5, `兩尊之間搬 ${part} 要 ${sec.toFixed(2)}s`);
+    }
 
     // 輸出 SVG 並檢查可視文字無禁用網頁名詞、無算式、無空槽答案字
     const svg = giant.toSvg(id);

@@ -752,6 +752,35 @@ QUEST_MOVES.masonHead={
 };
 
 /* 近身攻擊把預告的紅帶和容易被打到的高度共用。落地震波以整步的掃掠判定。 */
+/* 無頭石衛揮燈：沿著燈走過的弧線拖一道暖光，燈走到哪光到哪 */
+function ch1LampArc(ctx,a,p){
+  const b=ctx.boss,d=a.dir,g=ctx.front;
+  const P0={x:b.x-d*100,y:GROUND_Y-180},C={x:b.x+d*6,y:GROUND_Y-292},P1={x:b.x+d*100,y:GROUND_Y-112};
+  const at=t=>({x:(1-t)*(1-t)*P0.x+2*(1-t)*t*C.x+t*t*P1.x,y:(1-t)*(1-t)*P0.y+2*(1-t)*t*C.y+t*t*P1.y});
+  const head=Math.min(1,p*2.4),tail=Math.max(0,p*2.4-.75),fade=p<.45?1:Math.max(0,(1-p)/.55);
+  for(let i=0;i<=18;i++){
+    const k=i/18,q=at(tail+(head-tail)*k);
+    g.fillStyle(0xff8a2e,.15*fade*k).fillCircle(q.x,q.y,6+20*k);
+    g.fillStyle(0xffbe55,.32*fade*k).fillCircle(q.x,q.y,3+10*k);
+  }
+  const q=at(head);
+  g.fillStyle(0xffd27a,.34*fade).fillCircle(q.x,q.y,30);g.fillStyle(0xffefc4,.5*fade).fillCircle(q.x,q.y,11);
+  for(let i=0;i<7;i++){const e=at(tail+(head-tail)*((i*.37)%1));g.fillStyle(0xffd88a,.8*fade).fillCircle(e.x+((i*53)%23-11),e.y+((i*31)%19-9)+p*16,2.5)}
+}
+/* 缺角畫框伸手抓：手掃過的地方揚起一路灰塵和碎屑 */
+function ch1ClawSweep(ctx,a,p){
+  const b=ctx.boss,d=a.dir,D=ctx.cfg,g=ctx.front,fade=Math.max(0,1-p*p),reach=D.reach*.74;
+  /* 很多大小不一的小塵團疊成一片，越靠手尖越濃、往上散開 */
+  const rnd=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+  for(let i=0;i<70;i++){
+    const k=rnd(i),spread=14+26*k+30*p,x=b.x+d*(50+(reach-50)*k)+(rnd(i+.3)-.5)*26,y=GROUND_Y-112+k*48+(rnd(i+.6)-.5)*spread-p*26*rnd(i+.9);
+    g.fillStyle([0xd8c8a8,0xb3a084,0x93826a][i%3],.26*fade*(.35+.65*k)).fillCircle(x,y,3+rnd(i+.2)*9+p*5);
+  }
+  for(let i=0;i<9;i++){
+    const k=((i*.31)%1)*.6+.4,x=b.x+d*(52+(reach-52)*k)+d*p*(14+i*3),y=GROUND_Y-112+k*52-p*(30-(i%3)*18)+((i*17)%13-6);
+    g.fillStyle(i%2?0xe6d6b4:0x9c8a70,.95*fade).fillRect(x,y,4+i%3,3+i%2);
+  }
+}
 const CH1_GUARD_STRIKE={
   wind(ctx,a){
     const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=ctx.v(D.wind),p=Math.min(1,a.t/total);
@@ -785,9 +814,8 @@ const CH1_GUARD_STRIKE={
     if(D.spin){
       b.setAngle(Math.sin(p*Math.PI)*a.dir*13);
       ctx.front.lineStyle(5,0xffd69a,.62*(1-p)).strokeEllipse(b.x,GROUND_Y-55,D.reach*1.85,66);
-    }else if(!D.ground){
-      ctx.front.lineStyle(4,0xffd9ad,.8*(1-p)).lineBetween(b.x+a.dir*44,GROUND_Y-105,at,GROUND_Y-42);
-    }
+    }else if(a.name==="lampSwing")ch1LampArc(ctx,a,p);
+    else if(a.name==="frameGrab")ch1ClawSweep(ctx,a,p);
     if(p>=1&&ctx.isCurrent(a))ctx.open(a.name);
   },
   stepWave(ctx,w,_time,dt){

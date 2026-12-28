@@ -94,7 +94,7 @@
   const WINGS={
     stack:{zone:"ch1-stack",label:"疊石庭",first:"stack-1",last:"stack-8",op:{id:"to-stack",dir:"left",at:"to-fork"}},
     frames:{zone:"ch1-frames",label:"懸門畫廊",first:"frames-1",last:"frames-8",op:{id:"to-frames",dir:"right",at:"to-fork"}},
-    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",kind:"stair",x:1430,y:GROUND_Y,w:110}}
+    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",kind:"stair",x:1430,y:GROUND_Y,w:110,toX:200}}
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});

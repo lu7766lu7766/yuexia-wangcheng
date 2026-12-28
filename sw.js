@@ -162,6 +162,7 @@ const OFFLINE_ASSETS = [
   "assets/hd90/chars/guard-mason-head.webp",
   "assets/hd90/chars/guard-frame.webp",
   "assets/hd90/chars/guard-headless.webp",
+  "assets/hd90/chars/guard-headless-head.webp",
   "assets/hd90/chars/boss-nameless-door-in.webp",
   "assets/hd90/chars/boss-nameless-door-out.webp",
   "assets/hd90/chars/boss-nameless-fall.webp",
