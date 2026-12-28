@@ -20,7 +20,7 @@ const PASSAGE_ART={
   files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
     "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage"},
-  pending:["step-crypt-corbel","well-cage"]
+  pending:[]
 };
 const Passage={
   /* 這一間用得到的通路圖（跟房間的其他圖一起載，不在開機時全抓） */
