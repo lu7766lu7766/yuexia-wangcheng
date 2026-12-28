@@ -141,15 +141,17 @@ for (const phone of [false, true]) {
     await page.click('#cmSide [data-warp="ch1-fork"]');
     await inRoom(page, 'ch1-fork');
     await shot(page, 'plate-arrive');
+    /* 老師把城門關掉：還沒通關的城門不列；已打贏章末 Boss 的石骨迴廊照列（已通關者放行） */
+    await page.evaluate(() => { Gates.data.classes['112'] = []; Gates.entered?.clear(); });
+    await openMap(page);
+    const shut = await warps(page);
+    assert.ok(!shut.includes('court') && shut.includes('trunk-upper'), shut.join());
+    assert.equal(await page.evaluate(() => Castle.isOpen('ch1')), true);
+    await page.evaluate(() => { closeTools(); Gates.data.classes['112'] = ['pro-01']; });
     /* 岔路廳出發，跨章傳到前庭 */
     await openMap(page);
     await page.click('#cmSide [data-warp="court"]');
     await inRoom(page, 'court');
-    /* 老師把第 1 章關掉：清單裡沒有那一區 */
-    await page.evaluate(() => { Gates.data.classes['112'] = ['pro-01']; Gates.entered?.clear(); });
-    await openMap(page);
-    const shut = await warps(page);
-    assert.ok(!shut.includes('ch1-fork') && shut.includes('trunk-upper'), shut.join());
   });
 }
 
