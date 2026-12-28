@@ -265,6 +265,16 @@ const ROOMS = {
     console.log(`第 6 房伏擊（${await d.page.evaluate(() => S.job)}）：最低血量 ${hp.low}/${hp.max}`);
     assert.ok(hp.low > 0, '打伏擊時倒下了');
     await d.page.evaluate(() => { FOES.off = true; });
+    /* v92：石座拿疾行獸印 → 化狼鑽過低石樑（停在煞車台）→ 走樓梯 */
+    assert.equal(await d.page.evaluate(() => abilityOwned('wolf')), false);
+    await d.page.waitForFunction(() => battleScene.quest.thing('ability-wolf').use, null, { timeout: 8000 });
+    await d.act(720);
+    await d.page.waitForFunction(() => abilityOwned('wolf') && battleScene.quest.phase === 'explore', null, { timeout: 15000 });
+    await d.page.evaluate(() => battleScene.loadFormArt('wolf'));
+    await d.walk(795);
+    const face = await d.hold(1); await d.wait(40); await face();
+    if (await d.page.locator('.t-wolf').isVisible()) await d.page.locator('.t-wolf').tap(); else await d.page.keyboard.press('Digit1', { delay: 90 });
+    await d.page.waitForFunction(() => battleScene.quest.routeDone('giant-beam') && battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     await d.door(1130, 'giant-7');
   },
   async 7(d) {
@@ -412,7 +422,7 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
 test('變身跳不過解謎', { timeout: 300000 }, async t => {
   if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
   const d = await open(t), page = d.page;
-  await page.evaluate(() => { S.relicOverride = { wolf: true, bat: true, mist: true }; });
+  await page.evaluate(() => { ['wolf', 'bat', 'mist'].forEach(k => grantAbility(k, 'test')); });
   const used = new Set();
   const push = async (key, ms) => {
     await page.evaluate(() => { battleScene.mana = 100; battleScene.formCd = {}; });
@@ -444,11 +454,11 @@ test('變身跳不過解謎', { timeout: 300000 }, async t => {
 test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 }, async t => {
   if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
   const d = await open(t), page = d.page;
-  await enter(d, 'giant-6', 'to-5');
+  await enter(d, 'giant-6', 'to-7'); /* v92 樓梯前有低石樑：從後面進房，這裡只測石縫 */
   await d.walk(1180); let release = await d.hold(1); await d.wait(900); await release();
   assert.ok((await d.info()).x < 1270, '人形鑽不過石縫');
   await d.shot('r06-crack');
-  await page.evaluate(() => { S.relicOverride = { wolf: true }; battleScene.mana = 100; });
+  await page.evaluate(() => { grantAbility('wolf', 'test'); battleScene.mana = 100; });
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');
   try { await inRoom(page, 'giant-10'); }
   catch (e) { console.log(JSON.stringify(await d.info())); await d.shot('r06-wolf-stuck'); throw e; }
@@ -487,9 +497,11 @@ test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeou
   for (const op of ops) {
     await page.evaluate(([flags, wolf]) => {
       const w = zoneWorld('ch1-giant'); w.solved = [...flags, 'giant-guard']; w.short = ['trunk']; delete w.puzzle;
-      S.relicOverride = wolf ? { wolf: true } : {}; battleScene.mana = 100;
+      if (wolf) grantAbility('wolf', 'test'); else returnAbility('wolf'); battleScene.mana = 100;
     }, [ALL_FLAGS, !!op.ability]);
     await enter(d, op.from);
+    /* v92 這裡只看開口的幾何：房裡的能力障礙當作已經通過（能力通行在 ability-ch1-v92） */
+    await page.evaluate(() => { const r = battleScene.quest.route; if (r) r.done = true; });
     const side = op.dir === 'left' || op.dir === 'right', door = op.kind === 'door';
     const spot = await page.evaluate(([op, side, door]) => {
       const q = battleScene.quest, W = q.data.width || 1170;
