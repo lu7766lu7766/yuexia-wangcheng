@@ -870,7 +870,7 @@ class ZoneRoom{
       }
       s.candles=(s.candles||[]).filter(c=>c.active);
       if(s.wolfEcho)s.wolfEcho.path.length=0; /* 上一房跑過的位置不拿到下一房用 */
-      if(s.eliteG&&!s.eliteG.scene)s.eliteG=null; /* 精英蓄力圈被清掉了，下次重畫一個 */
+      if(s.eliteG&&!s.eliteG.scene){s.eliteG=null;s.eliteDrawn=false} /* 精英蓄力圈被清掉了，下次重畫一個 */
       if(!keep&&this._bgImg){s.tweens?.killTweensOf?.(this._bgImg);this._bgImg.destroy?.();this._bgImg=null}
     }
     if(!keepBgTex)s.dropTexture(this.data.bg);
