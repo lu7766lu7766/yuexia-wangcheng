@@ -8066,6 +8066,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
         const showWarn=m.elite?.act?m.elite.act.stage==="wind":time<(m.getData("telegraphUntil")||0);
         if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-(m.elite?44:20))}}
+      if(this.time.now<m.getData("appearUntil")){m.setVelocityX(0);return}
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
       else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}

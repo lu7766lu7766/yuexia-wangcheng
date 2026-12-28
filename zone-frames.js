@@ -693,7 +693,7 @@
     return base(name,{width:L.width,gaps,platforms,solve:key,carry:true,smallMap:true,...o,things:[{type:"fr-board",id:"next",board:n},...(o.things||[])]});
   }
   Object.assign(ZONES.rooms,{
-    "frames-1":base("畫廊前廳",{
+    "frames-1":base("畫廊前廳",{width:1580,padR:250,earlyFight:true,mobs:[[1120,"skeleton"],[1280,"grimoire"]],
       goal:"目標：往右走進畫廊",intro:"牆上掛著畫，畫下各有一行小字。看守人蒙著眼站在那裡。",
       things:[
         {type:"fr-show",id:"show-a",x:300,shows:"bridge",text:"能走過溪的扶手石橋"},
@@ -705,9 +705,11 @@
       goal:"目標：走到對面的鹿島",doneGoal:"目標：往右走到下一間",intro:"三座浮島隔著深淵，島上立著拱門。",doneText:"石橋升起來了！往右走。",
       hints:hints("地上那塊牌子可以抱起來。門上有掛鉤。","牌上畫什麼，門就通到那座島。")}),
     "frames-3":puzzleRoom("3","空畫框",{entry:"to-f2",
+      afterMobs:{mobs:[[920,"skeleton"],[1050,"grimoire"]],range:[390,1135]},
       goal:"目標：走到右邊的出口",doneGoal:"目標：往右走到下一間",intro:"前面斷了一截。空畫框下寫著一行小字。",doneText:"橋接上了！過橋走出口門。",
       hints:hints("讀一讀畫框下面那行小字。","放對的畫，畫裡的東西會變成真的。")}),
     "frames-4":puzzleRoom("4","少一張牌",{entry:"to-f3",
+      afterMobs:{mobs:[[820,"skeleton"],[960,"grimoire"]],range:[790,1200]},
       goal:"目標：打開鴉島的出口鎖",doneGoal:"目標：走進打開的出口",intro:"三座門，門牌卻只有兩張。鴉島盡頭的出口上了鎖。",doneText:"出口打開了！走到門前按上。",
       hints:hints("留在門上的牌子帶不走。想想哪一張之後還用得到。","收回鈴能把掛在別座島的牌叫回身邊。")}),
     "frames-5":puzzleRoom("5","描述對不上",{entry:"to-f4",
@@ -840,7 +842,7 @@
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
     links:[["frames-1","frames-2"],["frames-2","frames-3"],["frames-3","frames-4"],["frames-4","frames-5"],["frames-5","frames-6"],["frames-6","frames-7"],["frames-7","frames-8"],["frames-8","frames-9"],["frames-1","frames-10"]],
     names,
-    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",...extra}])),
+    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",width:ZONES.rooms[k]?.width,...extra}])),
     openings:{
       "frames-1":[edge("to-fork","left","ch1-fork","to-frames"),edge("to-f2","right","frames-2","to-f1"),
         edge("to-f10","up","frames-10","to-f1",{kind:"stair",x:930,y:GROUND_Y,w:90,needMsg:"一道很細的裂縫。人擠不進去，變成霧也許可以。",

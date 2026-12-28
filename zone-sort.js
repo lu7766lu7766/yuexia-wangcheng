@@ -133,7 +133,7 @@ function sortRooms(){
       {type:"sort-mouths",id:"mouths",x:410},
       {type:"sort-npc",id:"chief",x:600},
       {type:"door",id:"to-guard",x:900,to:"sort-9",at:"back",label:"守衛房",ready:room=>room.opened("sort-8"),readyMsg:"守衛門鎖著。信全部分對了，它才會開。"}
-    ],{goal:w=>S.lit.includes("pro-04")?"目標：印章拿回來了，到處看看或回主幹":w.solved.includes("sort-8")?"目標：到守衛房找骨頭總管"
+    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"skeleton"]],goal:w=>S.lit.includes("pro-04")?"目標：印章拿回來了，到處看看或回主幹":w.solved.includes("sort-8")?"目標：到守衛房找骨頭總管"
         :w.solved.includes("sort-2")?"目標：往右走，把信分完":"目標：往右走，開始分信",
       intro:w=>S.lit.includes("pro-04")?"回信又看得懂了。":w.solved.includes("sort-8")?"信全分對了，守衛門開了。"
         :w.solved.includes("sort-2")?"分信的帶子接到一半了。卡住就找分揀長問問。":"回信堆成山了，分揀長忙不過來。"}),
@@ -155,6 +155,7 @@ function sortRooms(){
       doneText:"兩封都收到了！右邊的石門開了。",
       hints:sortHints("看看信上蓋的是什麼印：藍色是對方搬家了。哪一台收藍印？","擋板指哪邊，信就往哪邊走。亮燈那一台的放行桿才拉得動。",40)}),
     "sort-3":sortBeltRoom(3,null,[],{
+      afterMobs:{mobs:[[760,"imp"],[900,"skeleton"]],range:[290,940]},
       goal:"目標：讓信走到右邊的收件口",
       intro:"帶子斷了一截，信過不來。",
       doneText:"信送到了！右邊的石門開了。",
@@ -165,6 +166,7 @@ function sortRooms(){
       doneText:"三封都收到了！右邊的石門開了。",
       hints:sortHints("看看每封信蓋什麼顏色的印，哪一台收那個顏色。黃印那封還缺了一角。","補好角、換成綠印以後，看看回程擋板會把信帶去哪裡。",45)}),
     "sort-5":sortBeltRoom(5,{x:690,y:262},[],{
+      afterMobs:{mobs:[[1200,"imp"],[1380,"skeleton"]],range:[300,1480]},
       goal:"目標：四封信都換成綠印，送進收件口",
       intro:"紅印是對方的機器壞了，寄幾次都一樣。",
       doneText:"四封都收到了！右邊的石門開了。",
@@ -220,7 +222,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
     chests:["sort-vent-chest"],
     solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],
     textures:SORT_TEX,
-    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"s-bg-belt",ledge:"iron",built:true,...extra}])),
+    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"s-bg-belt",ledge:"iron",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
       /* 主幹和分揀室的方格不相鄰，用門接；回程開口在 trunk.js（西翼豎井的分揀室大門和裂牆） */
       "sort-1":[edge("to-2","right","sort-2","to-1"),edge("to-trunk","up","trunk-west","door-pro-04",{kind:"door"}),

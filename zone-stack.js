@@ -527,15 +527,17 @@
   };
 
   Object.assign(ZONES.rooms,{
-    "stack-1":base("石匠前廳","stack-1",{bg:"c1s-bg-yard",
+    "stack-1":base("石匠前廳","stack-1",{bg:"c1s-bg-yard",width:1580,padL:220,
+      earlyFight:true,mobs:[[460,"skeleton"],[615,"imp"]],
       goal:"目標：往左走，進石匠的院子",intro:"高處有一扇守衛的門，旁邊的石塔倒了一地。",
       things:[
         {type:"c1ruin",id:"ruin",x:420,say:"倒下的石塔。大塊在下面，小塊滾得到處都是。"},
         {type:"prop",id:"high-door",x:640,base:244,tex:"door",h:128,w:74,label:"守衛的門",labelY:262,noShadow:true,depth:2.2},
-        {type:"c1mason",id:"mason",x:830,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
+        {type:"c1mason",id:"mason",x:1010,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
           "搬石頭：走到石頭前按上抱起來，再按上放進發亮的地方。弄亂了就敲歸位鈴。"]},
         {type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1020}]}),
-    "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",
+    "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",padL:220,
+      afterMobs:{mobs:[[390,"skeleton"],[535,"imp"]],range:[80,820],avoid:[1000]},
       goal:"目標：走到高處的出口",intro:"地上三塊石頭，只有一個石座亮著。",
       hints:hints("出口很高。三塊石頭疊起來，每一塊都是一級台階。","先看哪裡在發亮：亮的地方才放得下東西。","大的放上石座，中的放大的上面，小的放中的上面，再從塔頂跳過去。"),
       entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1000}]}),
@@ -543,7 +545,8 @@
       goal:"目標：到下面打開左邊的出口",intro:"下面看得到一根門閂。碎石一踩就散，框起來才站得住。",
       hints:hints("整框框起來會怎樣？看看它把哪裡堵住了。","框有兩個，一長一短。分開放，中間留一條縫。","歸位後，兩個框放在右邊兩個亮處，踩著石階下去拉門閂。"),
       entry:"from-2",before:[{type:"c1bell",id:"bell",x:G[3].X(70),base:VY(350)},{type:"c1bell",id:"bell-low",x:G[3].X(1040),base:F},{type:"c1mason",id:"mason",x:G[3].X(122),base:VY(350)}]}),
-    "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",
+    "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",padL:220,
+      afterMobs:{mobs:[[405,"skeleton"],[580,"imp"]],range:[75,1250],avoid:[G[4].X(400)]},
       goal:"目標：過坑走到出口",intro:"斜的架子刻著一、二、三；平的架子刻著圓點。石頭只有三塊。",
       hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭樓梯。哪一塊放第一格，跳得到下一格嗎？","斜架搭好上去拉閘，扣住以後把三塊搬下來，一塊塊鋪進坑上的圓點槽。"),
       entry:"from-3",before:[{type:"c1bell",id:"bell",x:G[4].X(40),base:F},{type:"c1mason",id:"mason",x:G[4].X(400)}]}),
@@ -586,7 +589,7 @@
     links:[["stack-1","stack-2"],["stack-2","stack-3"],["stack-3","stack-4"],["stack-4","stack-5"],["stack-5","stack-6"],["stack-6","stack-7"],["stack-7","stack-8"],["stack-8","stack-9"],["stack-5","stack-10"]],
     names:{"stack-1":"前廳","stack-2":"大中小","stack-3":"分段","stack-4":"架子","stack-5":"雙塔","stack-6":"採石坑","stack-7":"架中架","stack-8":"倒塔","stack-9":"石匠像","stack-10":"密室"},
     rooms:{
-      "stack-1":def("石匠前廳",-1,8,0,{bg:"c1s-bg-yard"}),
+      "stack-1":def("石匠前廳",-1,8,0,{bg:"c1s-bg-yard",width:ZONES.rooms["stack-1"].width}),
       "stack-2":def("大中小",-2,8,2,{bg:"c1s-bg-yard"}),
       "stack-3":def("雙框分段",-2,9,3,{bg:"c1s-bg-yard"}),
       "stack-4":def("兩種架子",-3,9,4,{bg:"c1s-bg-tower"}),
