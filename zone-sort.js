@@ -105,7 +105,7 @@ const SortBelts=typeof PuzzleBelts==="undefined"?null:{...PuzzleBelts,
 function sortFitPart(room,d){
   const host=room.puzzle.host,view=room.puzzle.view,art=view.control(d.id,d),pieces=PuzzleBelts.rooms[d.board].pieces;
   const next=()=>"fit:"+pieces[(pieces.indexOf(host.state.piece)+1)%pieces.length];
-  return {r:56,glowAt:art.glowAt,mark:()=>host.can(next())?"new":"seen",
+  return {r:56,glowAt:art.glowAt,mark:()=>host.useful(next())?"new":"seen",
     use:()=>{if(!host.running&&!host.act(next()))room.say0(art.why(host.state))}};
 }
 

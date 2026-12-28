@@ -48,7 +48,7 @@ for (const [job, mobile] of [['builder', false], ['mechanic', true], ['appraiser
         s.lastAtk = s.lastMobDownAt = -Infinity; s.invulnUntil = Infinity;
         s.tutorial = false; s.form = '人'; q.ambushOn = false; q.phase = 'explore'; q.puzzle = undefined;
         s.mode = 'quest';
-        v91.kind = 'seen'; delete g.box; delete g.upOnly;
+        v91.kind = 'seen'; delete g.box; delete g.upOnly; delete g.chasing;
         s.mobs.clear(true, true); s.letters.clear(true, true);
         q.things = q.things.filter(t => t.id !== 'other-new-target');
         v91.put(600); v91.step(3);
@@ -61,7 +61,7 @@ for (const [job, mobile] of [['builder', false], ['mechanic', true], ['appraiser
           case 'ambush': q.ambushOn = true; s.spawnMobs([[1400, 'skeleton']]); break;
           case 'guard': q.phase = 'fight'; break;
           case 'boss': s.mode = 'boss'; break;
-          case 'chase': q.puzzle = { host: { running: false }, view: { chaseOn: true } }; break;
+          case 'chase': g.chasing = () => true; break;
           case 'combo':
             s.comboStage = 0; s.comboStageEnd = now + 500; s.comboCancelAt = now + 280; s.comboGraceUntil = now + 700;
             s.atkPoseUntil = now + 500;
@@ -135,4 +135,23 @@ for (const mobile of [false, true]) test(`按攻擊或按上走進門：換到�
     await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(500); await page.keyboard.up('ArrowLeft');
     assert.ok(await page.evaluate(() => battleScene.hero.x) < from - 40, use + '：進門後走得動');
   }
+});
+
+test('回信室追逐中：攻擊鍵照常揮武器，不會拉到機關；關掉追逐就能用', { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder');
+  await go(page, 'reply-8');
+  const stand = () => page.evaluate(() => {
+    const s = battleScene, q = s.quest, lever = q.things.find(t => t.id && t.use && t.r > 0 && !t.upOnly && !t.box && q.puzzle.host.can(t.id));
+    window.v91.lever = lever; v91.freeze(); s.invulnUntil = Infinity; v91.uses = 0;
+    if (!lever.counted) { const use = lever.use; lever.counted = true; lever.use = () => { v91.uses++; return use(); }; }
+    v91.put(lever.x, lever.base ?? GROUND_Y); v91.step(4);
+    return { mark: s.heroMark.kind, seq: s.atkSeq };
+  });
+  const press = async () => { await page.keyboard.down('z'); await page.keyboard.up('z'); return page.evaluate(() => { v91.step(2); return { uses: v91.uses, seq: battleScene.atkSeq }; }); };
+  await page.evaluate(() => battleScene.quest.replyState.toggleChase(true));
+  const on = await stand(); assert.ok(['new', 'seen'].includes(on.mark), '頭上有驚嘆號');
+  const swung = await press();
+  assert.equal(swung.uses, 0, '追逐中不觸發'); assert.ok(swung.seq > on.seq, '照常揮武器');
+  await page.evaluate(() => { battleScene.quest.replyState.toggleChase(false); v91.step(90); });
+  await stand(); assert.equal((await press()).uses, 1, '關掉追逐就能用');
 });

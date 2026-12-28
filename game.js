@@ -4312,7 +4312,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       now>=this.hurtUntil&&now>=this.atkPoseUntil&&now>=this.comboRestUntil&&
       !this.comboCanContinue(now)&&(!this.atkSeq||now-this.lastAtk>=800)&&now-this.lastMobDownAt>=1200&&
       !this.boomerang&&!this.attacks.some(a=>a.projectile)&&
-      this.mode!=="battle"&&this.mode!=="boss"&&!q?.locked&&!q?.fighting&&!q?.ambushOn&&!q?.puzzle?.view?.chaseOn;
+      this.mode!=="battle"&&this.mode!=="boss"&&!q?.locked&&!q?.fighting&&!q?.ambushOn&&!q?.things?.some(t=>t.chasing?.());
   }
   sameUseTarget(a,b){
     /* 舊守衛房與長廊的寶箱每次查詢會建立新物件，座標和編號仍固定。 */

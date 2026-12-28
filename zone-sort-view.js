@@ -523,7 +523,7 @@ function sortBeltView(room,state,cfg){
       const beat=calm()?1:.82+Math.sin(time/180)*.18;
       for(const v of Object.values(stations))if(v.glow.visible)v.glow.setAlpha(beat*.85);
       for(const [id,L] of Object.entries(levers)){
-        const hot=!host.running&&host.useful(id);
+        const hot=!host.running&&(id==="fit"?data.pieces.some(p=>host.useful("fit:"+p)):host.useful(id));
         if(id.startsWith("release:"))L.glow.setVisible(hot&&host.state.letter?.at===releaseNode(id));
         if(L.glow.visible)L.glow.setAlpha(beat*.6);
         const h=s.hero,near=Math.abs(h.x-L.x)<=56&&Math.abs(h.body.bottom-(L.floor-4))<60;
