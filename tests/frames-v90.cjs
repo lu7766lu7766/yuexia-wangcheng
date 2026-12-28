@@ -178,7 +178,22 @@ async function climb(page) {
   }
   assert.ok(await done(page, 'frames-ambush'), '伏擊打退');
   await idle(page); await shot(page, 'frames-6-solved');
-  await page.evaluate(() => { FOES.off = true; }); await moveTo(page, await page.evaluate(() => Castle.openings('frames-6').find(o => o.id === 'to-f7').x), 470);
+  await page.evaluate(() => { FOES.off = true; });
+  /* v92：石座拿透明薄紗 → 化霧稍微升起、飄過缺口 → 還原上樓梯 */
+  assert.equal(await page.evaluate(() => abilityOwned('mist')), false);
+  await page.waitForFunction(() => battleScene.quest.thing('ability-mist').use, null, { timeout: 8000 });
+  await press(page, 'ability-mist');
+  await page.waitForFunction(() => abilityOwned('mist') && battleScene.quest.phase === 'explore', null, { timeout: 15000 });
+  await page.evaluate(() => battleScene.loadFormArt('mist'));
+  await walk(page, 730);
+  await page.keyboard.press('Digit3', { delay: 90 });
+  await page.waitForFunction(() => battleScene.form === '霧', null, { timeout: 8000 });
+  await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.body.bottom < 400, null, { polling: 'raf', timeout: 8000 }); await page.keyboard.up('Space');
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 900, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Digit3', { delay: 90 });
+  await page.waitForFunction(() => battleScene.form === '人' && battleScene.quest.route.done, null, { timeout: 8000 });
+  await ground(page);
+  await moveTo(page, await page.evaluate(() => Castle.openings('frames-6').find(o => o.id === 'to-f7').x), 470);
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-7', null, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowUp'));
   await inRoom(page, 'frames-7');
@@ -268,7 +283,7 @@ test('歸位鈴、離房再進、重開遊戲：盤面照舊、抱著東西敲�
 
 test('變身、霧化、飛行都跳不過解謎', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { S.relicOverride = { ...S.relicOverride, wolf: true, bat: true, mist: true }; save(true); });
+  await page.evaluate(() => { ['wolf', 'bat', 'mist'].forEach(k => grantAbility(k, 'test')); save(true); });
   const limits = { 'frames-2': () => PuzzleFrames.rooms['2'].islands.A.x1, 'frames-3': () => 620, 'frames-5': () => 690, 'frames-8': () => PuzzleFrames.rooms['8'].islands.A.x1 };
   for (const [key, limit] of Object.entries(limits)) {
     const stop = await page.evaluate(limit) + await (async () => { await go(page, key); return page.evaluate(() => battleScene.quest.thing('next').board.ox); })();
@@ -293,7 +308,7 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   await walk(page, 930);
   await pressUp(page); await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'frames-1', '人鑽不進裂縫');
-  await page.evaluate(() => { S.relicOverride = { ...S.relicOverride, mist: true }; save(true); });
+  await page.evaluate(() => { grantAbility('mist', 'test'); save(true); });
   await page.keyboard.press('Digit3');
   await page.waitForFunction(() => battleScene.form === '霧', null, { timeout: 5000 });
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-10', null, { timeout: 8000 }); /* 霧在裂縫前就飄進去了 */
@@ -446,7 +461,11 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     for (const solved of [false, true]) {
       for (const key of ['frames-1', ...BOARDS, 'frames-6', 'frames-10']) {
         const tag = key + (solved ? ' 解開後' : ' 解開前');
+        /* v92 第 6 房：打怪前缺口封著、站不到樓梯，版面從打完怪開始看（FOES.off 本來就會自動算打退） */
+        if (key === 'frames-6') await page.evaluate(() => { const w = zoneWorld('ch1-frames'); if (!w.solved.includes('frames-ambush')) w.solved.push('frames-ambush'); });
         if (solved) await enterSolved(page, key); else await go(page, key);
+        /* v92：這裡只看版面。缺口後面的東西要站得到，當作已經飄過去（能力通行在 ability-ch1-v92） */
+        await page.evaluate(() => { const r = battleScene.quest.route; if (r) r.done = true; });
         await page.waitForTimeout(key === 'frames-5' && !solved ? 3400 : 900);
         await check(tag);
         const stops = await page.evaluate(() => battleScene.quest.things.filter(t => t.r > 0 && Number.isFinite(t.x)).map(t => ({ id: t.id, x: t.x, base: t.base ?? GROUND_Y }))

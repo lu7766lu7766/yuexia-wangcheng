@@ -557,9 +557,15 @@
       hints:hints("左邊高台有拉桿，右邊高台是出口。兩邊都要上得去。","小石只有一塊，但不用同時在兩邊。","先把小石疊在左塔上去拉桿，再把同一塊小石搬到右塔。"),
       entry:"from-4",before:[{type:"c1bell",id:"bell",x:G[5].X(62),base:F},{type:"c1mason",id:"mason",x:G[5].X(1040)}]}),
     "stack-6":base("採石坑","stack-6",{bg:"c1s-bg-quarry",
-      goal:(w,room)=>w.solved.includes("stack-6")?"目標：往右走":"目標：打退守在坑裡的怪物",intro:"採石坑裡有東西在動。",
+      goal:(w,room)=>!w.solved.includes("stack-6")?"目標：打退守在坑裡的怪物":Ch1Route.passed(room)?"目標：往右走":abilityUsable("bat")?"目標：化蝠飛上右邊的高崖":"目標：到石座拿天空羽翼",
+      intro:(w)=>w.solved.includes("stack-6")?"坑裡安靜了。右邊是一道很高的崖。":"採石坑裡有東西在動。右邊是一道很高的崖。",
+      /* v92 打退怪物升起蝠石座；右緣高崖要化蝠先往上再往右飛出崖口 */
+      platforms:[{x1:1040,x2:1170,top:F-250}],
+      abilityPickup:{key:"bat",x:860,ready:()=>zoneWorld(ZID).solved.includes("stack-6"),riseText:"崖下的石座升起來了！",hint:"崖壁上刻著一對翅膀。"},
+      abilityRoute:{id:"stack-cliff",key:"bat",kind:"fly",fromX:1044,toX:1170,top:F-250,markX:1108,markY:268,safeBefore:970,safeAfter:970,
+        reason:"高崖太高，跳不上去。要從崖頂上面飛過去。",where:"打退坑裡的怪物，石座就會升起。",doneText:"飛上崖口了！往右走。"},
       ambush:{flag:"stack-6",manual:true,say:"石堆裡爬出守坑的傢伙！打退牠們，右邊的路才開。",mobs:[[500,"skeleton"],[760,"imp"],[980,"skeleton"]]},
-      things:[{type:"c1ambush",id:"ambush"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:300},{type:"candle",id:"b",x:900}]}),
+      things:[{type:"c1ambush",id:"ambush"},{type:"c1-barrier",id:"cliff",style:"cliff",x:1040,top:F-250,route:"stack-cliff"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:300},{type:"candle",id:"b",x:900}]}),
     "stack-7":puzzle("7","架中架",{bg:"c1s-bg-tower",
       goal:"目標：拿到鑰匙，走到右邊高處的出口",intro:"左邊高台上有一把石鑰匙。階梯中間的掛鉤掛得住平橋架。",
       hints:hints("鑰匙在左邊高台。階梯中間那一層可以往左搭出去。","平橋架掛在中階，要兩塊石頭鋪橋。第三格用的那塊可以先借來。","搭兩階、掛橋架、鋪橋拿鑰匙；再把橋拆掉、架子拿下，補回第三階。"),
@@ -626,10 +632,10 @@
       ],
       "stack-6":[
         {id:"from-5",dir:"up",to:"stack-5",at:"to-6",kind:"stair",x:150,y:F,w:90,toX:X(5,1090),toY:VY(120)},
-        {id:"to-7",dir:"right",to:"stack-7",at:"from-6",label:"架中架",need:"stack-6",toX:90,toY:F}
+        {id:"to-7",dir:"right",to:"stack-7",at:"from-6",y:F-250,label:"架中架",need:"stack-6",needRoute:(w,room)=>Ch1Route.behind(room)?"":"stack-cliff",toX:90,toY:F}
       ],
       "stack-7":[
-        {id:"from-6",dir:"left",to:"stack-6",at:"to-7",toX:1080,toY:F},
+        {id:"from-6",dir:"left",to:"stack-6",at:"to-7",toX:1110,toY:F-250}, /* 走回頭路落在崖頂，免能力往下跳 */
         {id:"to-8",dir:"right",to:"stack-8",at:"from-7",y:VY(135),label:"倒塔重建",need:"stack-7",needMsg:"石閘還沒開。",toX:80,toY:F}
       ],
       "stack-8":[

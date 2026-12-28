@@ -245,6 +245,23 @@ async function leave(page, to) {
   await inRoom(page, to);
 }
 
+/* v92 第 6 房：石座拿天空羽翼 → 化蝠往上、再往右飛出崖口 */
+async function takeWingAndFly(page) {
+  assert.equal(await page.evaluate(() => abilityOwned('bat')), false);
+  await page.waitForFunction(() => battleScene.quest.thing('ability-bat').use, null, { timeout: 8000 });
+  await put(page, 860, 470); await landed(page); await press(page);
+  await page.waitForFunction(() => abilityOwned('bat') && battleScene.quest.phase === 'explore', null, { timeout: 15000 });
+  await page.evaluate(() => battleScene.loadFormArt('bat'));
+  await put(page, 990, 470); await landed(page);
+  await press(page, 'Digit2', 90);
+  await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 8000 });
+  await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.body.bottom < 205, null, { polling: 'raf', timeout: 8000 });
+  await page.keyboard.down('ArrowRight');
+  try { await page.waitForFunction(() => battleScene?.quest?.key === 'stack-7', null, { polling: 'raf', timeout: 10000 }); }
+  finally { await page.keyboard.up('ArrowRight'); await page.keyboard.up('Space'); }
+  await inRoom(page, 'stack-7');
+}
+
 for (const job of ['builder', 'mechanic', 'appraiser']) {
   const phone = job === 'mechanic';
   test(`疊石庭整關走一遍（${job}${phone ? '，手機尺寸' : ''}）：從主幹走進去，解六間房走到守衛房`, { timeout: 600000 }, async t => {
@@ -263,8 +280,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
         await inRoom(page, 'stack-6');
         await page.waitForFunction(() => zoneWorld('ch1-stack').solved.includes('stack-6'), null, { timeout: 30000 });
         await shot(page, tag('stack-6'));
-        await put(page, 1000, 470); await landed(page);
-        await leave(page, 'stack-7');
+        await takeWingAndFly(page);
       }
       await shot(page, tag('stack-' + n));
       await play(page, n);
@@ -300,6 +316,8 @@ test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；�
     const before = await hero(page);
     assert.ok(before.y <= 476, `${p.from} 進房後站得住（y=${before.y | 0}）`);
     if (p.from === 'ch1-fork') { await put(page, 90, 470); await landed(page); }
+    /* v92 直接傳送進房會落在崖下（不落在高台出口）；這裡只看開口，當作已經飛上崖頂（能力通行在 ability-ch1-v92） */
+    if (p.from === 'stack-6' && p.to === 'stack-7') { await page.evaluate(() => { battleScene.quest.route.done = true; }); await put(page, 1110, 220); await landed(page); }
     if (p.dir === 'left' || p.dir === 'right') {
       /* 進房落點可能離邊緣有一段，但同一個高度直接走得到 */
       await leave(page, p.to);
