@@ -296,7 +296,7 @@ function hallRooms(){
       {type:"hall-nest",id:"nest",x:860},
       {type:"hall-mist",id:"mist",x:1090},
       {type:"hall-door",id:"exit",x:34,flag:"hall-pipe",msg:room=>room.done("hall-ambush")?"管節還在偷信鬼的窩裡，先拿回來。":"石門關著。先看住牆上那節管子。"}
-    ],{ambush:{flag:"hall-ambush",manual:true,say:"偷信鬼叫來同伴！打退牠們，把管節搶回來。",mobs:[[520,"imp"],[700,"gargoyle"],[880,"imp"]]},
+    ],{ambush:{flag:"hall-ambush",manual:true,say:"偷信鬼叫來同伴！打退牠們，把管節搶回來。",clearText:"怪物打退了！去窩裡把管節拿回來。",mobs:[[520,"imp"],[700,"gargoyle"],[880,"imp"]]},
       /* v92 打退伏擊、拿回管節後石座升起；左邊的破管要化霧飄過去才到第 7 房 */
       abilityPickup:{key:"mist",x:440,ready:room=>room.opened("hall-ambush")&&room.opened("hall-pipe"),
         riseText:"拿回羽紋管節了！破管旁的石座升起來了。",hint:"石座的紋樣暗著。化成霧，從左邊破管的裂口飄過去。"},
@@ -374,7 +374,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
       "hall-8":[edge("to-hall7","right","hall-7","to-hall8"),edge("to-guard","left","hall-9","to-hall8",{need:"hall-8"}),
         edge("short-hall","up","trunk-hall","",{kind:"door",oneWay:true,short:"trunk"})],
       "hall-9":[edge("to-hall8","right","hall-8","to-guard"),edge("to-hall1","up","hall-1","to-guard",{kind:"door"})],
-      "hall-10":[edge("to-hall6","left","hall-6","to-secret")]
+      "hall-10":[edge("to-hall6","left","hall-6","to-secret",{toX:1000})] /* 落在空管這一側：能力被放回也走得回去 */
     },
     extra:{
       /* 舊存檔已經點亮信使大廳的：守衛房和所有房間直接走得進去，機關可自由玩 */

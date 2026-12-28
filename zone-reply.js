@@ -1131,7 +1131,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","up","reply-9","to-reply8",{kind:"door",need:"reply-8"}),
         edge("short-reply","down","trunk-upper","",{kind:"door",oneWay:true,short:"trunk"})],
       "reply-9":[edge("to-reply8","down","reply-8","to-guard",{kind:"door"})],
-      "reply-10":[edge("to-reply6","right","reply-6","to-secret")]
+      "reply-10":[edge("to-reply6","right","reply-6","to-secret",{toX:170})] /* 落在石縫這一側：能力被放回也走得回去 */
     },
     extra:{
       free:()=>Array.isArray(S.lit)&&S.lit.includes("pro-05"),

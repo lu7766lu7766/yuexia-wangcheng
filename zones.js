@@ -1714,7 +1714,7 @@ class ZoneRoom{
     this.routeStep();this.routeShow(time);
     for(const t of this.things)t.update?.(time,dt);
     if(this.ambushOn&&s.mobs.getChildren().every(m=>m.getData("dead")||!m.body?.enable)){
-      this.ambushOn=false;this.solve(this.data.ambush.flag);this.say0("怪物打退了，門開了。");
+      this.ambushOn=false;this.solve(this.data.ambush.flag);this.say0(this.data.ambush.clearText||"怪物打退了，門開了。");
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     this.updateEntryMobs();

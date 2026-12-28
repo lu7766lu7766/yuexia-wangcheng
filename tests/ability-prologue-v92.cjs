@@ -86,7 +86,7 @@ async function stick(page, dx, dy, fn, arg) {
   await page.waitForTimeout(150);
 }
 const walkTouch = async (page, x) => {
-  for (let i = 0; i < 8; i++) { /* 機器忙的時候放手會慢半拍：走過頭就往回修 */
+  for (let i = 0; i < 16; i++) { /* 機器忙的時候放手會慢半拍：走過頭就往回修 */
     const from = (await at(page)).x; if (Math.abs(from - x) < 28) return;
     const right = from < x, near = Math.abs(from - x) < 90;
     await stick(page, right ? (near ? 40 : 70) : (near ? -40 : -70), 0, ([x, right]) => right ? battleScene.hero.x >= x - 12 : battleScene.hero.x <= x + 12, [x, right]);
@@ -287,6 +287,18 @@ test('破管出口：先在別區拿到霧，沒拿回管節也走不掉；過�
   assert.equal(await run(page, () => battleScene.quest.go('hall-6', 'to-hall7')), true); await inRoom(page, 'hall-6'); await page.waitForTimeout(700);
   const now = await at(page); assert.ok(now.x <= 120, JSON.stringify(now));
   await hold(page, 'ArrowLeft', () => battleScene.quest.key === 'hall-7'); await inRoom(page, 'hall-7');
+});
+
+test('密室回程：在密室裡能力被老師放回，走回來落在障礙這一側，人形走得回石座', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await clear(page, 'pro-02', 'hall-5', 'hall-ambush', 'hall-pipe'); await clear(page, 'pro-05', 'reply-ambush');
+  for (const [secret, room, at0, dir, far] of [['hall-10', 'hall-6', 'to-secret', 'ArrowLeft', x => x < 800], ['reply-10', 'reply-6', 'to-secret', 'ArrowRight', x => x > 400]]) {
+    await give(page, 'mist'); await go(page, secret, 'to-' + room.replace('-', '')); await run(page, () => returnAbility('mist'));
+    assert.equal(await run(page, ([k]) => { const q = battleScene.quest, op = Castle.openings(q.key).find(o => o.to === k); return Zones.edgeGo(q, op.to, op.dir, op) !== false; }, [room]), true);
+    await inRoom(page, room); await page.waitForTimeout(500);
+    await page.keyboard.down(dir); await page.waitForTimeout(1300); await page.keyboard.up(dir);
+    const now = await at(page); assert.ok(now.room === room && far(now.x), at0 + ' 卡住：' + JSON.stringify(now));
+  }
 });
 
 test('破管（霧）：沒能力、錯能力、沒魔、中途沒魔都過不去；沒拿石座、離房、倒下、放回、讀檔都要重做', { timeout: 250000 }, async t => {
