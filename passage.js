@@ -148,19 +148,22 @@ const Passage={
     if(up){
       /* 頂口：往上漸亮的洞，兩側斷面，斜斜透下一道光 */
       const g=s.add.graphics().setDepth(1.9),tint=op.light??0xbfd0ff;
-      g.fillGradientStyle(0x07060f,0x07060f,0x07060f,0x07060f,.95,.95,0,0).fillRect(x0,0,x1-x0,62);
-      const glow=s.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
-      glow.fillGradientStyle(tint,tint,tint,tint,.34,.34,0,0).fillRect(x0+22,0,x1-x0-44,54);
+      g.fillStyle(0x0b1020,1).fillRect(x0,0,x1-x0,24);
+      g.fillGradientStyle(0x0b1020,0x0b1020,0x0b1020,0x0b1020,1,1,0,0).fillRect(x0,24,x1-x0,26);
+      this.lining(s,x0,x1,0,30,2);
+      const glow=s.add.graphics().setDepth(2.05).setBlendMode(Phaser.BlendModes.ADD),mid=(x0+x1)/2;
+      for(const [l,rr,from,to] of [[x0+8,mid,0,.3],[mid,x1-8,.3,0]])glow.fillGradientStyle(tint,tint,tint,tint,from,to,0,0).fillRect(l,0,rr-l,46);
       this.frame(s,"p93-ceil",x0,x1,0,0,2.3);
       s.textures.exists("p93-shaft")&&s.add.image(cx,0,"p93-shaft").setOrigin(125/180,0).setScale(.5).setDepth(2.4)
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(.22).setTint(tint);
       H.grate=this.grate(room,cx,26,x1-x0);
     }else{
       if(y>=GROUND_Y-1){ /* 地板缺口：底下是深藍紫的樓板夾層，不是致命深坑的黑 */
-        const g=s.add.graphics().setDepth(1.9);
-        g.fillGradientStyle(0x3a3672,0x3a3672,0x0c0a1e,0x0c0a1e,.96).fillRect(x0,GROUND_Y,x1-x0,540-GROUND_Y);
-        g.fillStyle(0x8b91c0,.55).fillRect(cx-(x1-x0)*.28,GROUND_Y+50,(x1-x0)*.56,6); /* 下面那一房最高的石台邊緣 */
-        g.fillStyle(0x4a4f7e,.6).fillRect(cx-(x1-x0)*.24,GROUND_Y+56,(x1-x0)*.48,14);
+        const g=s.add.graphics().setDepth(1.9),tint=op.light??0x5f86c8,mid=(x0+x1)/2;
+        g.fillGradientStyle(0x05060e,0x05060e,0x101a30,0x101a30,1).fillRect(x0,GROUND_Y,x1-x0,540-GROUND_Y);
+        this.lining(s,x0,x1,GROUND_Y,70,2.1);
+        const glow=s.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD); /* 下面那一房透上來的光 */
+        for(const [l,rr,from,to] of [[x0+10,mid,0,.34],[mid,x1-10,.34,0]])glow.fillGradientStyle(tint,tint,tint,tint,0,0,from,to).fillRect(l,GROUND_Y+12,rr-l,58);
         const zone=s.add.zone(cx,GROUND_Y+35,x1-x0,70);
         s.physics.add.existing(zone,true);(s.grounds||(s.grounds=[])).push(zone);H.lid=zone;
       }else{
@@ -177,6 +180,16 @@ const Passage={
     if(H.lid)H.lid.body.enable=op.pass==="ride"||H.shut;
     if(!H.shut)for(const g of H.grate)g.setVisible(false);
     return H;
+  },
+  /* 樓板的切面：缺口左右各露一條石磚，看得出樓板有厚度 */
+  lining(s,x0,x1,y,h,depth){
+    const t=s.textures.exists("raw-floor");
+    for(const side of [0,1]){
+      const x=side?x1-7:x0+7;
+      if(t)s.add.tileSprite(x,y+h/2,14,h,"raw-floor").setTileScale(.34,.34).setTint(0x7f8aa6).setDepth(depth);
+      const g=s.add.graphics().setDepth(depth+.01),L=x-7;
+      g.fillGradientStyle(0x03040a,0x03040a,0x03040a,0x03040a,side?.85:.1,side?.1:.85,side?.85:.1,side?.1:.85).fillRect(L,y,14,h);
+    }
   },
   /* 缺口兩側的斷面：圖中間留 150 的洞，拆成左右半張貼到實際缺口的兩邊 */
   frame(s,key,x0,x1,y,oy,depth){
@@ -213,14 +226,16 @@ const Passage={
   },
   /* 塔身的石槽：平台以下兩側是牆，地面上走不進缺口 */
   chute(room,x0,x1,y){
-    const s=room.s,g=s.add.graphics().setDepth(2.2);
-    g.fillGradientStyle(0x1b1c30,0x1b1c30,0x08070f,0x08070f,.9).fillRect(x0,y+4,x1-x0,GROUND_Y-y-4);
-    for(const x of [x0-20,x1]){
-      g.fillStyle(0x2b2e42,1).fillRect(x,y+4,20,GROUND_Y-y-4);
-      g.fillStyle(0x4a4e66,1).fillRect(x===x1?x:x+17,y+4,3,GROUND_Y-y-4);
-      g.lineStyle(2,0x12131f,1);
-      for(let v=y+4,i=0;v<GROUND_Y;v+=26,i++){g.lineBetween(x,v,x+20,v);g.lineBetween(x+(i%2?7:13),v,x+(i%2?7:13),Math.min(v+26,GROUND_Y))}
-    }
+    const s=room.s,h=GROUND_Y-y-4,g=s.add.graphics().setDepth(2.15);
+    if(s.textures.exists("raw-floor")){ /* 整座石槽是砌出來的：裡面暗、兩側的牆亮一階 */
+      s.add.tileSprite((x0+x1)/2,y+4+h/2,x1-x0,h,"raw-floor").setTileScale(.34,.34).setTint(0x66718f).setDepth(2.1);
+      for(const x of [x0-11,x1+11])s.add.tileSprite(x,y+4+h/2,22,h,"raw-floor").setTileScale(.34,.34).setTint(0xd4dbec).setDepth(2.2);
+    }else{g.fillStyle(0x12141f,1).fillRect(x0,y+4,x1-x0,h);for(const x of [x0-22,x1])g.fillStyle(0x3a3f55,1).fillRect(x,y+4,22,h)}
+    g.fillGradientStyle(0x04050b,0x04050b,0x04050b,0x04050b,.1,.1,.62,.62).fillRect(x0,y+4,x1-x0,h);
+    const edge=s.add.graphics().setDepth(2.25);
+    edge.fillGradientStyle(0x000000,0x000000,0x000000,0x000000,.6,0,.6,0).fillRect(x0,y+4,30,h);
+    edge.fillGradientStyle(0x000000,0x000000,0x000000,0x000000,0,.6,0,.6).fillRect(x1-30,y+4,30,h);
+    edge.lineStyle(2,0xc2cbe0,.35).lineBetween(x0-22,y+4,x0-22,GROUND_Y);edge.lineBetween(x1+22,y+4,x1+22,GROUND_Y);
     for(const x of [x0-10,x1+10])room.walls?.push({x,half:10,solid:true,show:()=>true,msg:()=>"石槽的牆太滑，只能從上面落下去。",on:()=>s.hero.body.bottom>y+30});
   },
   /* ---------- 跳台 ---------- */
@@ -355,7 +370,8 @@ const Passage={
       st.sides.push(side);
     }
     if(zone&&zone!==room.zoneId){ /* 只有跨大區的路口，走近才淡入區名 */
-      const t=s.add.text(right?width-120:120,y-190,Castle.zone(zone)?.name||"",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
+      const high=y<GROUND_Y-120,t=s.add.text(right?width-(high?270:120):(high?270:120),high?y-60:y-190, /* 高處的出口：字放在拱門內側，不壓到上方按鈕與小地圖 */
+        Castle.zone(zone)?.name||"",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
       st.names.push({t,x:right?width:0,y});
     }
   },
