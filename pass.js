@@ -59,6 +59,8 @@ const PASS_ECHOES=["echo-court","echo-trunk","echo-ch1"];
 /* 沒有機關的共用區：走過哪幾房，一間一位元 */
 const PASS_HUB_BEFORE_ABILITY=7;
 const PASS_HUB=[["trunk","trunk-hall"],["trunk","trunk-east"],["trunk","trunk-upper"],["trunk","trunk-west"],["trunk","rest"],["trunk","trial-field"],["cloud-pier","cloud-pier"]];
+/* 主幹沒有自己的細節區塊：壁龕寶箱記在裝備區塊最後的空位（12 格） */
+const PASS_TRUNK_CHESTS=["trunk-bat","trunk-wolf"],PASS_TRUNK_SLOTS=12;
 const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","tower1","tower2","tower3","water1","water2","water3","engine1","engine2","engine3"];
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10"];
@@ -216,7 +218,8 @@ function encodePass(state){
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
  const w=c.castle?.zones?.["pro-01"]||c.quest["pro-01"]?.world,mapped=!!(w&&(w.solved.length||w.keys.length||w.chests.length));
  const extraOwn=PASS_EXTRA.map(id=>loot.own.includes(id)),extraWear=PASS_WEAR.map(([slot])=>{const id=loot.wear[slot];return PASS_EXTRA.includes(id)&&passCanWear(id,c)?PASS_EXTRA.indexOf(id)+1:0});
- const gear=extraOwn.some(Boolean)||extraWear.some(Boolean)?passBits(PASS_EXTRA_NO,4)+Array.from({length:PASS_EXTRA_SLOTS},(_,i)=>extraOwn[i]?"1":"0").join("")+extraWear.map(n=>passBits(n,5)).join("")+"0".repeat(12):"";
+ const niches=Array.from({length:PASS_TRUNK_SLOTS},(_,i)=>c.castle?.zones?.trunk?.chests?.includes(PASS_TRUNK_CHESTS[i])?"1":"0").join("");
+ const gear=extraOwn.some(Boolean)||extraWear.some(Boolean)||niches.includes("1")?passBits(PASS_EXTRA_NO,4)+Array.from({length:PASS_EXTRA_SLOTS},(_,i)=>extraOwn[i]?"1":"0").join("")+extraWear.map(n=>passBits(n,5)).join("")+niches:"";
  const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks||!!gear,map=v3?full||passCastleBits(c,w):null;
  if(map?.lost.length)report.push("帶不走："+map.lost.join("、"));
  put(PASS_ABILITY_OFFSET+(map?.blocks||gear?4:v3?3:mapped?2:1),4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
@@ -304,8 +307,8 @@ function decodePass(input){
  c.loot.own=PASS_DROPS.filter(()=>get());
  const extraOwn=[...gear.slice(4,4+PASS_EXTRA_SLOTS)],extraWear=PASS_WEAR.map((_,i)=>parseInt(gear.slice(4+PASS_EXTRA_SLOTS+i*5,9+PASS_EXTRA_SLOTS+i*5)||"0",2));
  if(gear){
-  if(extraOwn.some((bit,n)=>bit==="1"&&n>=PASS_EXTRA.length)||extraWear.some(n=>n>PASS_EXTRA.length)||gear.slice(4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5).includes("1"))passNewer();
-  if(!extraOwn.includes("1")&&!extraWear.some(Boolean))invalid();
+  if(extraOwn.some((bit,n)=>bit==="1"&&n>=PASS_EXTRA.length)||extraWear.some(n=>n>PASS_EXTRA.length)||gear.slice(4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5+PASS_TRUNK_CHESTS.length).includes("1"))passNewer();
+  if(!extraOwn.includes("1")&&!extraWear.some(Boolean)&&!gear.slice(4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5).includes("1"))invalid();
   c.loot.own.push(...PASS_EXTRA.filter((_,n)=>extraOwn[n]==="1"));
  }
  for(let n=0;n<PASS_JOBS.length;n++){
@@ -327,6 +330,8 @@ function decodePass(input){
  if(v3)i+=6;else if(get(6))invalid();
  if(v3){
   c.castle=passCastleRead(ext,c,gear?more.slice(0,-PASS_BLOCK_BITS):more,abilities);
+  const niches=PASS_TRUNK_CHESTS.filter((id,n)=>gear[4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5+n]==="1");
+  if(niches.length)(c.castle.zones.trunk||(c.castle.zones.trunk={here:"",safe:"",solved:[],keys:[],chests:[],short:[],seen:[],log:{}})).chests=niches;
   if(typeof Chapter1!=="undefined"&&c.castle.zones.ch1?.solved.includes(Chapter1.WIN))c.clues.push(Chapter1.CLUE);
   const city=c.castle.zones["pro-01"];
   if(city){const q=c.quest["pro-01"]||(c.quest["pro-01"]={talk:false,found:[],pass:false,lose:0,answered:0});q.world=validWorld(city,"pro-01")}

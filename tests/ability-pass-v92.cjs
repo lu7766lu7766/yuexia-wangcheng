@@ -92,3 +92,23 @@ test('靴子穿戴是能力相依，與點亮房間和教師試用無關', { tim
   });
   assert.deepEqual(result, [[false, 'b0'], [false, 'b0'], [true, 'b-moon'], [false, 'b0']]);
 });
+
+test('主幹兩個壁龕的寶箱：密語帶得走，讀回來不能再開；沒開過的不加長', { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder');
+  const result = await page.evaluate(() => {
+    const out = [];
+    for (let n = 0; n < 4; n++) for (const gear of [false, true]) {
+      const c = blankClass(), chests = PASS_TRUNK_CHESTS.filter((id, i) => n & (1 << i));
+      c.castle = { echoes: [...PASS_ECHOES], zones: { trunk: { seen: ['trunk-east'], chests } } };
+      if (gear) c.loot.own.push('b-cobble');
+      const state = { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }, { code } = encodePass(state), back = decodePass(code).c;
+      out.push({ want: chests, got: back.castle.zones.trunk.chests, own: back.loot.own, gear, length: code.replaceAll('-', '').length,
+        same: encodePass({ ...state, classes: { 112: back } }).code === code });
+    }
+    return out;
+  });
+  for (const r of result) {
+    assert.deepEqual(r.got, r.want); assert.deepEqual(r.own, r.gear ? ['b-cobble'] : []); assert.equal(r.same, true);
+    assert.equal(r.length, r.want.length || r.gear ? 72 : 60);
+  }
+});

@@ -83,7 +83,7 @@ test('位元表放得下：註冊表的每個房間、歇腳點、回音門、�
         if (room.echoId && !PASS_ECHOES.includes(room.echoId)) out.push('回音門沒進 PASS_ECHOES ' + room.echoId);
       }
       for (const [key, table] of [['solved', 'flags'], ['keys', 'keys'], ['chests', 'chests']])
-        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id)) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
+        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id) && !(z.id === 'trunk' && key === 'chests' && PASS_TRUNK_CHESTS.includes(id))) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
     }
     const size = [['milestones', PASS_MILESTONES], ['rests', PASS_RESTS], ['echoes', PASS_ECHOES], ['hub', PASS_HUB], ['zones', PASS_ZONES]];
     for (const z of PASS_ZONES) size.push(['flags', z.flags], ['keys', z.keys], ['chests', z.chests], ['rooms', z.rooms]);

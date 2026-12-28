@@ -1498,7 +1498,7 @@ class ZoneRoom{
     const pictured=(h,y,depth,draw)=>abilityArt(this,name,key=>{const im=s.add.image(cx,y,key).setOrigin(.5,1).setDepth(depth);im.setDisplaySize(Math.max(w,h*im.width/im.height),h);return im},()=>{const g=s.add.graphics().setDepth(depth);draw(g);return g});
     let body,marks=null;
     if(d.kind==="crawl"&&!d.block){
-      body=pictured(144,B+4,3.6,g=>{
+      body=pictured(118,B+4,3.6,g=>{ /* 比人矮一截：一看就知道要低下身子鑽 */
         const rx=w/2+6,spring=B-70,arc=(a,b,n=18)=>Array.from({length:n+1},(_,i)=>{const t=Math.PI+i*Math.PI/n;return {x:cx+Math.cos(t)*a,y:spring+Math.sin(t)*b}});
         g.fillStyle(0x565d86,1).fillPoints([...arc(rx,68),...arc(rx-20,46).reverse()],true);
         g.lineStyle(2,0x1c2040,1);const out=arc(rx,68,8),inner=arc(rx-20,46,8);for(let i=1;i<8;i++)g.lineBetween(out[i].x,out[i].y,inner[i].x,inner[i].y);

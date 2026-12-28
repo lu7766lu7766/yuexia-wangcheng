@@ -206,14 +206,14 @@ test('主幹壁龕：高處要化蝠飛到、矮牆要化狼鑽過才打得開�
   const chests = () => run(page, () => [...zoneWorld('trunk').chests].sort());
   const open_ = id => run(page, id => { const q = battleScene.quest, t = q.thing(id); t.use(); return $('tutorialMsg').textContent; }, id);
   await jumpTo(page, 'trunk-east', '');
-  await run(page, () => { battleScene.hero.setPosition(600, 190); battleScene.syncHeroBody(); }); await page.waitForTimeout(300);
+  await run(page, () => { battleScene.hero.setPosition(600, 235); battleScene.syncHeroBody(); }); await page.waitForTimeout(300);
   assert.match(await open_('trunk-bat'), /高處的箱子扣著/);
   assert.deepEqual(await chests(), []);
   await give(page, 'bat'); await run(page, () => battleScene.loadFormArt('bat'));
   await run(page, () => { const s = battleScene; s.hero.setPosition(480, 470); s.syncHeroBody(); s.quest.routeForget(); s.mana = 100; s.transform('蝙蝠'); });
   await page.keyboard.down('Space'); await page.waitForTimeout(900); await page.keyboard.up('Space');
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.quest.routeDone('niche-bat'), null, { polling: 'raf' }); await page.keyboard.up('ArrowRight');
-  await run(page, () => { const s = battleScene; s.revertForm('toggle'); s.hero.setPosition(600, 190); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
+  await run(page, () => { const s = battleScene; s.revertForm('toggle'); s.hero.setPosition(600, 235); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
   await page.waitForTimeout(300); await shot(page, 'desktop-niche-bat');
   await open_('trunk-bat');
   assert.deepEqual(await chests(), ['trunk-bat']);
