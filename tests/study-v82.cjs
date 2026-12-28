@@ -13,7 +13,8 @@ test('v82 學習紀錄：舊存檔補齊、壞值清掉、分班各一份、重�
   await page.goto('http://localhost'); await page.waitForFunction(() => typeof validStudy === 'function' && typeof newAdventure === 'function');
   assert.deepEqual(await page.evaluate(() => validStudy({ 'pro-02': { first: [true, 'x', false], miss: -3, lose: 400 }, 'pro-99': {}, review: { 'pro-03': true, 'pro-04': 1 } })), {
     review: { 'pro-03': true }, 'pro-01': { first: [null], miss: 0, lose: 0 }, 'pro-02': { first: [true, null], miss: 0, lose: 99 },
-    'pro-03': { first: [null, null], miss: 0, lose: 0 }, 'pro-04': { first: [null], miss: 0, lose: 0 }, 'pro-05': { first: [null], miss: 0, lose: 0 } });
+    'pro-03': { first: [null, null], miss: 0, lose: 0 }, 'pro-04': { first: [null], miss: 0, lose: 0 }, 'pro-05': { first: [null], miss: 0, lose: 0 },
+    'ch1-giant': { first: [null, null], miss: 0, lose: 0 } });
   await page.evaluate(() => { newAdventure(); S.started = true; S.study['pro-01'].first[0] = false; S.study['pro-01'].miss = 2; S.hallChest = true; save(); });
   await page.reload(); await page.waitForFunction(() => typeof validStudy === 'function');
   assert.deepEqual(await page.evaluate(() => [S.study['pro-01'], S.hallChest]), [{ first: [false], miss: 2, lose: 0 }, true]);
