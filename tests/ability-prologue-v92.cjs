@@ -423,8 +423,10 @@ test('落台的門（二段跳）：單跳、右台起跳、蝠都不算；沒�
     assert.equal(await run(page, () => { battleScene.quest.resetRoute(); return T.at().done; }), false);
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await reenter(page, 'reply-6', 'to-reply5', 'reply-5'); await run(page, () => T.freeze());
-    r = await run(page, () => { T.put(240, 275); T.step(10); battleScene.quest.thing('to-reply7').use(); T.step(20); return T.at(); });
+    /* v93 往第 7 房改成上方缺口：離房再回來石台收著，直接站上落台往上跳也進不去 */
+    r = await run(page, () => { T.put(240, 275); T.step(10); T.leap(() => 0, false); return T.at(); });
     assert.ok(r.room === 'reply-6' && !r.done, '離房再回、直接站上去都不算 ' + JSON.stringify(r));
+    assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '石台要收著');
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await die(page); assert.equal((await at(page)).done, false);
     await go(page, 'reply-6', 'to-reply5'); await run(page, () => T.freeze());

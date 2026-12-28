@@ -1833,7 +1833,8 @@ if(typeof Castle!=="undefined"){
         {id:"to-tower",dir:"up",to:"tower1",at:"back",kind:"stair",toX:120,toY:GROUND_Y},
         {id:"water",dir:"down",to:"water1",at:"back",kind:"well",toX:120,toY:GROUND_Y},
         {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
-        {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",need:"engine3",teleport:true}, /* 機房解完，大門直通守衛廳（守衛廳的門回到這裡） */
+        {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",teleport:true,needMsg:"機房的機關還沒解完。", /* 機房解完（或已待戰、點亮），大門直通守衛廳（守衛廳的門回到這裡） */
+          ready:()=>zoneWorld("pro-01").solved.includes("engine3")||!!questState("pro-01").pass||S.lit.includes("pro-01")},
         {id:"cut-water",dir:"down",to:"water3",at:"home",kind:"door",needShort:"water"},
         {id:"cut-tower",dir:"up",to:"tower3",at:"home",kind:"door",needShort:"tower"},
         {id:"cut-belfry",dir:"up",to:"belfry3",at:"home",kind:"door",needShort:"belfry"}
