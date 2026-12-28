@@ -954,10 +954,14 @@ function mapRailView(room,state,d){
   if(typeof room.dispose==="function"){const prevDispose=room.dispose.bind(room);room.dispose=opts=>{MapRosterUI.detach(room);return prevDispose(opts)}}
 
   return {
+    /* 鎖台拉過了就不用再拉 */
+    missing:(a,st)=>a==="pull:latchE"&&st.eastUnlocked?true:null,
+    /* 第 7 房人在對岸時，提示指對岸那座回車鈴 */
+    thingFor:(a,st)=>board===7&&a==="recall"&&!onStartShore(st)?"recallEast":a,
     control(action,thing){
       const x=thing.x;
       const why=fn=>st=>PuzzleRails.solved(st)?"這一間已經送達了。":fn(st);
-      if(action==="recall"||action==="returnDockE")return {glowAt:[x,B-68],why:why(()=>"目前不用搖鈴。")};
+      if(action==="recall"||action==="returnDockE")return {glowAt:[x,B-68],bell:true,why:why(()=>"目前不用搖鈴。")};
       if(action.startsWith("launch"))return {glowAt:[x,B-60],why:why(st=>board===5&&!st.seenNewNo?"貨運線還沒亮燈，先把轉盤對準綠色觀光短程。":"礦車還停在站裡，先搖回車鈴退回。")};
       if(action.startsWith("pull:"))return {glowAt:[x,B-60],why:why(()=>"目前不在鎖台旁。")};
       if(action.startsWith("flip:"))return {glowAt:[x,B-64],why:why(()=>"先搖回車鈴，再撥道岔。")};
@@ -1054,8 +1058,8 @@ function mapRecallPart(room,d){
   const board=room.puzzle,host=board.host,art=board.view.control("recall",d);
   const liveFoes=()=>FOES.off?0:room.s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
   return {
-    r:d.r??56,glowAt:art.glowAt,
-    mark:()=>liveFoes()>0?"shut":host.can("recall")?"new":"seen",
+    r:d.r??56,glowAt:art.glowAt,upOnly:true,
+    mark:()=>liveFoes()>0?"shut":host.useful("recall")?"new":"seen",
     use:()=>{
       if(liveFoes()>0){room.say0("先打倒冒牌站跳出來的小怪，再搖回車鈴。");return}
       if(!host.running&&!host.act("recall"))room.say0(art.why(host.state));
@@ -1069,8 +1073,8 @@ function mapRecallEastPart(room,d){
   s.add.image(d.x,B,"m-recall-bell").setOrigin(.5,1).setDisplaySize(...MAP_SIZE["recall-bell"]).setDepth(6.3);
   room.plate(d.x,GROUND_Y+14,"西回車鈴");
   return {
-    r:d.r??52,glowAt:[d.x,B-68],
-    mark:()=>host.can("recall")?"new":"seen",
+    r:d.r??52,glowAt:[d.x,B-68],upOnly:true,
+    mark:()=>host.useful("recall")?"new":"seen",
     use:()=>{if(!host.running&&!host.act("recall"))room.say0("目前不用搖鈴。")}
   };
 }
@@ -1080,7 +1084,7 @@ function mapFerryPart(room,d){
   const rightShore=()=>room.s.hero.x>(MAP_LAYOUTS[7].chasm.from+MAP_LAYOUTS[7].chasm.to)/2;
   return {
     r:base.r,glowAt:base.glowAt,
-    mark:()=>room.opened("map-7")?((d.id==="launchW"&&rightShore())||(d.id==="launchE"&&!rightShore())?"new":"seen"):base.mark(),
+    mark:()=>room.opened("map-7")?"seen":base.mark(), /* 解開以後的往返工具不亮金 */
     use:()=>{
       if(!room.opened("map-7")){base.use();return}
       const right=rightShore();
@@ -1104,7 +1108,7 @@ function mapShortCartPart(room,d){
   sync();
   return {
     r:62,glowAt:[x,B-50],
-    mark:()=>active()?"new":"seen",
+    mark:()=>active()&&!opened()?"new":"seen",
     solved:flag=>{if(flag==="map-8"||flag==="trunk")sync()},
     use:()=>{
       if(!active()){room.say0("這台捷徑礦車的軌道斷著，補好橋就能啟用。");return}
@@ -1292,7 +1296,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-map6",x:1740,to:"map-6",at:"to-map5",need:"map-5",label:"礦坑"}]),
-    "map-6":{name:"礦坑",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
+    "map-6":{name:"礦坑",width:1170,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
       goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
       doneGoal:"目標：前往左側開啟的門",

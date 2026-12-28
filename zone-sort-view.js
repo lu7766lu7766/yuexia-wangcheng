@@ -31,7 +31,7 @@ function sortBeltView(room,state,cfg){
   const stand=(name,x,base,depth)=>img(name,x,base,depth).setOrigin(.5,1);
   const glowAt=(x,y,tint,scale,depth)=>s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(scale).setDepth(depth).setVisible(false);
   const sealColor={green:0x6ce0a4,blue:0x80c9ff,yellow:0xf6cd70,red:0xff8a8a};
-  let current=state,running=false;
+  let current=state,running=false,host=null,holding=false,follower=null,pile=null;
   /* 有些圖四周留白很多（內容偏在下緣）：裁成只有內容的貼圖再擺，位置和粗細才對 */
   const trim=(name,x,y,w,h,tag="")=>{
     const id="z-cv-sort-"+name+"-trim"+tag;if(s.textures.exists(id))return id;
@@ -160,16 +160,26 @@ function sortBeltView(room,state,cfg){
   /* ---------- 隔牆口（樓上送零件） ---------- */
   let hatch=null;
   if(data.parts){
-    const {x,stair}=data.parts,top=data.platforms[1].y;
+    const {x}=data.parts,at=data.parts.pile,top=data.platforms[1].y;
     stand("wall-window",x,top,3.3);
     room.plate(x,top-114,"隔牆口");
-    hatch={x,y:top-44,lamp:img("lamp-red",x+50,top-92,3.95),part:img("part",x,top-20,6.3)};
-    /* 樓下的零件堆 */
-    const pile=stair-22; /* 只挪擺設（跳上樓的位置不變）：跟右邊的廢信堆拉開，不被蓋到 */
-    softShadow(s,pile,B+1,84,11,.45);
-    for(const [dx,dy,turn] of [[-20,-20,0],[20,-20,24],[0,-46,-12]])img("part",pile+dx,B+dy,3.45,.95).setAngle(turn);
-    room.plate(pile,GROUND_Y-84,"零件");
+    hatch={x,y:top-44,lamp:img("lamp-red",x+50,top-92,3.95)};
+    /* 樓下的零件堆；最上面那一個拿得走 */
+    softShadow(s,at,B+1,84,11,.45);
+    const bits=[[-20,-20,0],[20,-20,24],[0,-46,-12]].map(([dx,dy,turn])=>img("part",at+dx,B+dy,3.45,.95).setAngle(turn));
+    pile={x:at,top:bits[2]};
+    room.plate(at,GROUND_Y-84,"零件");
   }
+  /* 手上的零件：只是跟著主角走的小圖，不擋跳躍、不影響變身。離房、倒下、重置就沒了，不存檔 */
+  const carryAt=()=>({x:s.hero.x-(s.face<0?-1:1)*34,y:s.hero.body.bottom-64+(calm()?0:Math.sin(s.time.now/190)*3)});
+  const letGo=()=>{holding=false;follower?.destroy();follower=null;pile?.top.setVisible(true)};
+  const take=()=>{
+    if(holding)return;holding=true;pile.top.setVisible(false);
+    follower=img("part",pile.top.x,pile.top.y,10.4,.95);
+    zoneSfx("stone-pick");s.fxSpark(pile.x,pile.top.y,1,0xffe27a);
+    room.say0("拿到一個零件。帶去樓上的隔牆口。");
+    room.progress("sort-part"); /* 第一次拿到算有進展 */
+  };
 
   /* ---------- 牆上的信格：出信順序 ---------- */
   const slot=cfg.slots,cells=[];
@@ -238,10 +248,11 @@ function sortBeltView(room,state,cfg){
     const target=id==="fit"?nodes.yellow:node,radius=target.kind==="station"||target.kind==="outlet"?52:target.kind==="feed"?40:27;
     const line=s.add.graphics().setDepth(3.05),ring=s.add.graphics().setDepth(5.8).setVisible(false),light=glowAt(target.x,target.y,0xffd36a,2.6,5.7);
     ring.lineStyle(5,0x2a1806,.8).strokeCircle(target.x,target.y,radius).lineStyle(2.5,0xffe27a,1).strokeCircle(target.x,target.y,radius);
-    L.focus=on=>{
-      line.clear().fillStyle(on?0xffe27a:0x9a8ab0,on?1:.5);
+    /* 走近：虛線亮起讓人看出它管哪裡；金圈只在按了有用時出現 */
+    L.focus=(on,hot=false)=>{
+      line.clear().fillStyle(!on?0x9a8ab0:hot?0xffe27a:0xd8d4e6,on?1:.5);
       if(base===GROUND_Y)for(let y=node.y+(node.kind==="station"?92:30);y<base-122;y+=on?11:13)line.fillCircle(node.x,y,on?3:1.6);
-      ring.setVisible(on);light.setVisible(on).setAlpha(.5);L.near=on;
+      ring.setVisible(on&&hot);light.setVisible(on&&hot).setAlpha(.5);L.state=on+":"+hot;
     };
     L.focus(false);
   };
@@ -293,17 +304,14 @@ function sortBeltView(room,state,cfg){
       data.pieces.forEach((p,i)=>{const chosen=st.piece===p;levers.fit.chips[i].setAlpha(chosen?1:.55).setScale(chosen?.62:.5)});
       levers.fit.ring.setPosition(levers.fit.x+(data.pieces.indexOf(st.piece)-1)*30,levers.fit.floor-104).setVisible(!!st.piece);
     }
-    if(hatch){
-      hatch.part.setVisible(!st.settings.machine&&st.position==="upper");
-      swap(hatch.lamp,st.settings.machine?"lamp-green":"lamp-red");
-    }
+    if(hatch)swap(hatch.lamp,st.settings.machine?"lamp-green":"lamp-red");
     for(const [id,v] of Object.entries(stations)){
       const waiting=!running&&st.letter?.at===id,broken=v.n.seal==="red"&&!st.settings.machine||!!v.machine&&!st.settings.outlet;
       if(v.machine)swap(v.machine,st.settings.outlet?"outlet":"outlet-broken");
       swap(v.lamp,broken?"lamp-red":"lamp-green");
       v.lamp.setAlpha(waiting||broken||v.machine||v.n.seal==="red"?1:.3);
       v.glow.setVisible(waiting||broken).setTint(broken?0xff6a5a:0x7dffb0);
-      const L=levers["release:"+id];if(L)L.glow.setVisible(waiting);
+      const L=levers["release:"+id];if(L)L.glow.setVisible(false); /* 亮不亮在 update：有用才亮 */
     }
     if(!running){drawResting(st);drawSlots(st.delivered)}
   }
@@ -336,7 +344,7 @@ function sortBeltView(room,state,cfg){
     };
     const into=(x,y)=>{ /* 進收件口 */
       if(ghost)return;
-      delivered++;drawSlots(delivered);zoneSfx("reply-in");s.fxSpark(x,y-10,1.4,0x8dffb4);s.fxRing(x,y-10,0x8dffb4,1.2);flash(x,y-70,"收到了！","#a8ffc4");
+      delivered++;drawSlots(delivered);zoneSfx("reply-in");s.fxSpark(x,y-10,1.4,0x8dffb4);s.fxRing(x,y-10,0x8dffb4,1.2);flash(x,y-70,"已送達 "+delivered+"/"+data.queue.length,"#a8ffc4");
     };
     const lastLetter={};frames.forEach((f,i)=>{if(!f.emptyTray)lastLetter[f.trip]=i});
     const step=v=>{
@@ -366,8 +374,9 @@ function sortBeltView(room,state,cfg){
   /* 帶子聲：音檔 1.2 秒，信還在走就接下一段；停下、離開房間都收掉 */
   const hush=()=>{rumble?.remove();rumble=null;zoneSfxStop("belt-run")};
   const roll=()=>{hush();zoneSfxHold("belt-run");rumble=s.time.addEvent({delay:1130,loop:true,callback:()=>zoneSfxHold("belt-run")})};
+  let before=0; /* 出發前收到幾封 */
   function play(run,st){
-    running=true;current=st;resting.box.setVisible(false);
+    running=true;before=current.delivered;current=st;resting.box.setVisible(false);
     for(const v of Object.values(stations)){v.glow.setVisible(false)}
     for(const L of Object.values(levers))L.glow.setVisible(false);
     /* 換印是蓋在停著的信上時（裝好附件），路徑只有原地兩格 */
@@ -380,7 +389,7 @@ function sortBeltView(room,state,cfg){
     "wrong-seal":"這一台不收這種印，信原路退回去了。",
     direction:"帶子正往反方向走，信停在原地等。",
     "piece-needed":"信缺了一角，這樣寫信桌不收。",
-    "repair-needed":"對方的機器壞了，信停在待修架等著。",
+    "repair-needed":"對方的機器壞了，少一個零件。信先停在這裡等。",
     "drop-tray":"掉下來的是空托盤：帶子斷了，信還沒出來。",
     "drive-direction":"這段帶子轉反了，送不過去。",
     "no-belt":"帶子沒接到下一台，信過不去。",
@@ -391,19 +400,27 @@ function sortBeltView(room,state,cfg){
     draw(st);
     const status=run.stop.status;
     if(PuzzleBelts.solved(st))return;
-    if(status==="waiting")room.say0(st.letter.seal==="green"?"換成綠印了！信停在台上。":"換好新印了！信停在台上。");
-    else if(status==="collected")room.say0("收件口收到了！下一封在出信口等著。");
-    else room.say0(SAY[status]||"信停下來了。");
+    const got=st.delivered>before?"已送達 "+st.delivered+"/"+data.queue.length+"。":"";
+    if(status==="waiting")room.say0(got+(st.letter.seal==="green"?"換成綠印了！信停在台上。":"換好新印了！信停在台上。"));
+    else if(status==="collected")room.say0(got+"下一封在出信口等著。");
+    else room.say0(got+(SAY[status]||"信停下來了。"));
   }
 
   const WHY={release:st=>PuzzleBelts.solved(st)?"信都送到了。":"這裡現在沒有信。信在亮燈的那一台。",
     flip:()=>"這塊擋板已經不用動了。",reverse:()=>"共用帶已經不用切了。",
-    sendParts:st=>st.settings.machine?"零件已經送過去，機器修好了。":"先站穩在樓上，再把零件送過去。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
+    sendParts:st=>st.settings.machine?"零件已經送過去，機器修好了。":"這裡缺一個零件。",pushSpare:()=>"備用帶已經接上了。",turnDrive:()=>"這段帶子不用再切了。",
     repairOutlet:()=>"出信機已經修好了。"};
   draw(state);
   return {
     lever,levers,
-    thingFor:a=>a.startsWith("fit:")?"fit":a,
+    bind:h=>{host=h},
+    holding:()=>holding,take,letGo,
+    /* 缺東西：回傳要講的話（金色不亮） */
+    missing:a=>a==="sendParts"&&!holding?"這裡缺一個零件。":null,
+    /* 原地擋下：信動都不會動 */
+    stuck:run=>["repair-needed","piece-needed","direction"].includes(run?.stop?.status),
+    /* 提示指哪裡：要送零件而手上是空的，先指零件堆 */
+    thingFor:(a,st=current)=>a.startsWith("fit:")?"fit":data.parts&&!holding&&!st.settings.machine&&(a==="sendParts"||a==="walk:upper")?"parts-pile":a,
     point:a=>a==="walk:upper"?[data.parts.stair,data.platforms[1].y-40]:a==="walk:floor"?[data.parts.stair,GROUND_Y-60]:null,
     control(id,thing){
       const x=thing.x,base=thing.base??GROUND_Y,node=data.controls[id]?nodes[data.controls[id].node]:null;
@@ -439,13 +456,15 @@ function sortBeltView(room,state,cfg){
       else if(a.startsWith("fit:")){zoneSfx("patch-in");draw(after);room.say0("這一片對不上缺口。")}
       else if(a==="sendParts"){
         draw(after);
-        const flyer=img("part",hatch.x,data.platforms[1].y-20,8.8);
+        const from=follower||{x:hatch.x,y:data.platforms[1].y-20},flyer=img("part",from.x,from.y,8.8);
+        holding=false;follower?.destroy();follower=null;
+        s.tweens.add({targets:flyer,x:hatch.x,duration:420});
         zoneSfx("patch-in");
         s.tweens.add({targets:flyer,y:hatch.y,angle:360,scale:flyer.scale*.3,alpha:.2,duration:420,onComplete:()=>{
           flyer.destroy();zoneSfx("repair-done");s.fxRing(hatch.x,hatch.y,0x8dffb4,1.2);
           if(rack){s.fxSpark(rack.n.x,rack.n.y-30,1.6,0xffd98a);s.fxRing(rack.n.x,rack.n.y-20,0x8dffb4,1.3)}
         }});
-        room.say0("分揀長在隔牆另一邊把機器修好了！待修架亮綠燈了。");
+        room.say0("機器修好了！待修架亮綠燈，可以放行了。");
       }else if(a==="pushSpare"){
         draw(after);zoneSfx("belt-flap");
         if(gap){
@@ -462,10 +481,13 @@ function sortBeltView(room,state,cfg){
       }else draw(after);
     },
     play,done,
-    dispose:hush,
+    dispose(){hush();letGo()},
     solved(){draw(current)},
     demo(a,st){
-      if(a.startsWith("flip:")){
+      if(data.parts&&!st.settings.machine&&(a==="sendParts"||a==="walk:upper")){ /* 示範：零件從堆上飛到隔牆口 */
+        const ghost=img("part",pile.x,GROUND_Y-40,8.6).setAlpha(0);
+        s.tweens.add({targets:ghost,alpha:.95,x:hatch.x,y:hatch.y,duration:900,hold:200,onComplete:()=>ghost.destroy()});
+      }else if(a.startsWith("flip:")){
         const f=flaps[a.slice(5)],from=f.bars[PuzzleBelts.apply(st,a).settings[a]===0?f.n.exits.length-1:PuzzleBelts.apply(st,a).settings[a]-1];
         const ghost=bar(from.x,from.y,from.rotation,8.6).setAlpha(0);
         s.tweens.add({targets:ghost,alpha:.95,duration:420,yoyo:true,repeat:2,hold:200,onComplete:()=>ghost.destroy()});
@@ -500,10 +522,16 @@ function sortBeltView(room,state,cfg){
       if(motor&&!calm())motor.wheel.angle+=dt*.12*motor.dir(host.state);
       const beat=calm()?1:.82+Math.sin(time/180)*.18;
       for(const v of Object.values(stations))if(v.glow.visible)v.glow.setAlpha(beat*.85);
-      for(const L of Object.values(levers)){
+      for(const [id,L] of Object.entries(levers)){
+        const hot=!host.running&&host.useful(id);
+        if(id.startsWith("release:"))L.glow.setVisible(hot&&host.state.letter?.at===releaseNode(id));
         if(L.glow.visible)L.glow.setAlpha(beat*.6);
         const h=s.hero,near=Math.abs(h.x-L.x)<=56&&Math.abs(h.body.bottom-(L.floor-4))<60;
-        if(L.focus&&near!==L.near)L.focus(near);
+        if(L.focus&&L.state!==near+":"+hot)L.focus(near,hot);
+      }
+      if(follower){
+        if(s.dead)letGo();
+        else{const p=carryAt(),k=Math.min(1,dt/70);follower.setPosition(follower.x+(p.x-follower.x)*k,follower.y+(p.y-follower.y)*k)}
       }
       /* 樓上樓下：人站在哪一層，盤面就在哪一層 */
       if(data.parts&&!host.running){

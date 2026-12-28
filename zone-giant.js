@@ -161,7 +161,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       const perch=zoneImg(s,key("perch"),d.px,B+3,104,3.4,48);
       const rope=zoneImg(s,key("bird-rope"),d.x,B-34,120,6.2,30);
       return {r:44,glowAt:[d.x,B-60],
-        mark:()=>board.done()?"seen":"new",
+        mark:()=>board.done()||board.heldId()?"seen":"new",
         use:()=>{
           if(board.busy)return;
           if(board.heldId()){room.say0("手上還抱著石頭，先放下。");return}
@@ -471,7 +471,13 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：走上高廊":"目標：打開高廊上的門",
       intro:"上面的門被門閂扣著。兩尊巨人，石頭只有一份。",doneText:"你上到高廊了。",
       hints:[{at:90,text:"左邊那尊站起來會壓到門閂。壓下去就永遠扣住了。"},
-             {at:180,text:"門閂扣住後，把三塊石頭拆下來，改裝到右邊那尊身上。",glow:"wake_up"}],
+             /* 指下一步：先拆左邊的、裝到右邊空位，三塊都裝好才指右邊的桿子 */
+             {at:180,text:"門閂扣住後，把三塊石頭拆下來，改裝到右邊那尊身上。",glow:(w,r)=>{
+               const b=r.giant,at=slot=>b.occupant(slot),low=["low_foot","low_body","low_head"],up=["up_foot","up_body","up_head"];
+               if(!b.state.on.latch_down)return "wake_low";
+               const spare=b.heldId()?up.find(slot=>!at(slot)&&b.can("put",slot)):low.find(at);
+               return spare?"at-"+spare:"wake_up";
+             }}],
       things:[core(L7),...piles(L7),
         spot("low_foot",435),spot("low_body",550),spot("low_head",665),
         spot("up_foot",935),spot("up_body",1050),spot("up_head",1165),

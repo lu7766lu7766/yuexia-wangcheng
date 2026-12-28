@@ -127,6 +127,7 @@ if ("serviceWorker" in navigator) {
   <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom" hidden>長廊</b><span id="hudGoal" hidden>目標：探索房間</span><span id="gameTimer" class="teacher-only">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues" hidden>線索 0</span></span>
   <span>
    <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
+   <button type="button" class="hud-ico" id="btnReset" onclick="askResetRoom()" aria-label="重置這間的機關" hidden><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.4" r="7.4" fill="currentColor" fill-opacity=".22"/><path d="M5.7 8.8A7.3 7.3 0 1 1 4.7 12.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.4 4.6 5.5 9.1l4.5-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span><small>重置</small></button>
    <button type="button" class="hud-ico " id="btnMap" onclick="openTools('map')" aria-label="地圖"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.2 8.6 4l6.8 2.4L21 4.2v13.6L15.4 20l-6.8-2.4L3 19.8z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 4v13.6M15.4 6.4V20" stroke="currentColor" stroke-width="1.3"/><path d="m11 10 2.4 2.6M13.4 10 11 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><small>地圖</small></button>
    <button type="button" class="hud-ico " id="btnEquip" onclick="openTools('equip')" aria-label="裝備"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20 5v6.4c0 5-3.3 8.3-8 10-4.700-1.700-8-5-8-10V5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.400v11M8 10.200h8" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></span><small>裝備</small></button>
    <button type="button" class="hud-ico btn-menu" id="btnMenu" onclick="openMenu()" aria-label="選單" aria-haspopup="dialog"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="m12 2.600 1.300 1.300L12 5.200l-1.300-1.300z" fill="currentColor"/></svg></span><small>選單</small></button>
@@ -511,6 +512,7 @@ if ("serviceWorker" in navigator) {
 <script src="castle.js?v=90"></script>
 <script src="carry.js?v=90"></script>
 <script src="zones.js?v=90"></script>
+<script src="zone-reset.js?v=90"></script>
 <script src="zone-puzzle.js?v=90"></script>
 <script src="zone-guard.js?v=90"></script>
 <script src="boss-nameless.js?v=90"></script>

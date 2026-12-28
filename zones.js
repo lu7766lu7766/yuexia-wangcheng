@@ -357,7 +357,7 @@ const ZONE_PARTS={
     const im=zoneImg(s,"z-barrel",d.x-6,B-28,66,6.6,56); /* 底部坐進石槽的凹口 */
     const line=s.add.graphics().setDepth(5.8);
     const t={r:66,box:{left:d.x-44,right:d.x+44,top:B-106,bottom:B-4},y:B-60,glowAt:[d.x-6,B-60],flying:false,
-      mark:()=>room.puzzleOpen?"new":"seen",
+      mark:()=>room.puzzleOpen&&!t.flying?"new":"seen", /* 木桶飛出去、還沒補上時按了沒用 */
       use:()=>room.trigger(t),
       act:()=>{
         if(t.flying)return;t.flying=true;im.setVisible(false);
@@ -437,6 +437,7 @@ const ZONE_PARTS={
     const t={r:66,y,state:0,count:0,box:{left:d.x-30,right:d.x+30,top:y-30,bottom:y+30},glowAt:[d.x,y],
       mark:()=>"seen",use:()=>room.trigger(t),
       act:()=>{t.state=(t.state+1)%(d.states||2);t.count++;draw();playSfx("hit",{light:true});s.fxSpark(d.x,y,.9,0xffe27a);d.onChange?.(room,t.state)},
+      dirty:()=>t.state!==0,
       reset:()=>{t.state=0;draw();d.onChange?.(room,0)}};
     draw();return t;
   },
@@ -450,7 +451,7 @@ const ZONE_PARTS={
     else{const g=s.add.graphics().setDepth(6.4);stonePillarStub(s,x,Y-49,48).setDepth(6.3);
       g.fillStyle(0xc9a227,1).fillEllipse(x,Y-61,30,26).fillRect(x-19,Y-57,38,8);g.fillStyle(0x6a4416,1).fillRect(x-4,Y-87,8,16)}
     room.plate(x,Y-109,"歸位鈴");
-    return {r:56,art,glowAt:[x,Y-65],mark:()=>"seen",upOnly:true,
+    return {r:56,art,glowAt:[x,Y-65],upOnly:true,mark:()=>"seen",
       use:()=>{playCue("prop-bell",1.2);s.fxRing(x,Y-63,0xffe27a,1.2);room.memo.rung=false;room.memo.chain="";for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}};
   },
   /* 寶箱：只能按上 */
@@ -536,6 +537,7 @@ const ZONE_PARTS={
       go:top=>{if(t.locked===null){t.target=top;t.left=null}},
       start:(secs=d.secs===undefined?12:d.secs)=>{if(t.locked===null){if(ledge.top===home)t.wait=d.delay||0;t.target=away;t.left=t.total=secs}}, /* delay＝敲完先停一下，讓人走上去 */
       reset:()=>{if(t.locked===null){t.target=home;t.left=null;t.wait=0}},
+      dirty:()=>t.locked===null&&!d.cycle&&(t.target!==home||t.wait>0),
       /* 鎖住：不再倒數、歸位鈴也拉不動。call＝站到正下方，平台會下來接人再送回去 */
       lock:top=>{t.locked=top;t.target=top;t.left=null;t.wait=0},
       step:dt=>{
@@ -637,6 +639,7 @@ class ZoneRoom{
   dispose({keepBgTex=false,keepBgImg=false,clearKids=false}={}){
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
+    if(typeof ResetKey!=="undefined")ResetKey.hide();
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
     s.shardPickups=null;s.hallChest=null;
     this._world?.off("worldstep",this._onStep);
@@ -1042,14 +1045,18 @@ class ZoneRoom{
     const lines=this.puzzleOpen?null:this.words(this.data.keeperTalk);
     if(lines){this.say("老守門人","assets/hd72/face-keeper.webp",lines);return}
     let level=this.nextHint();for(let i=this.data.hints.length;!level&&i>0;i--)if(this.liveHint(i))level=i; /* 都聽過了：再講一次眼前這一段的最後一句 */
-    this.say("老守門人","assets/hd72/face-keeper.webp",[this.data.hints[level-1].text],()=>this.showHint(level));
+    this.say("老守門人","assets/hd72/face-keeper.webp",[this.hintText(this.data.hints[level-1])],()=>this.showHint(level));
   }
+  /* 提示計時只有走到這次進房沒見過的盤面才歸零：來回扳同一支、換樓層都不算 */
+  progress(sig){const seen=this.boards||(this.boards=new Set());if(!seen.has(sig)){seen.add(sig);this.idle=0}}
+  /* 提示的話：now 可以照手上的狀況換一句 */
+  hintText(h){return h.now?.(this)||h.text}
   /* 提示三段：一句白話 → 要用的東西發金光 → 機關自己示範 */
   showHint(level){
     const h=this.data.hints[level-1];if(!h||!this.puzzleOpen)return;
     if(level>this.hint){const log=this.logOf(this.data.solve);log.hints++;save()}
     this.hint=Math.max(this.hint,level);this.demoAt=0;
-    this.say0((this.data.hintBy||"守門人")+"："+h.text);playCue("npc-talk");
+    this.say0((this.data.hintBy||"守門人")+"："+this.hintText(h));playCue("npc-talk");
   }
   logOf(id){const w=zoneWorld(this.zoneId);return w.log[id]||(w.log[id]={tries:0,hints:0})}
   tried(flag){if(!this.done(flag))this.logOf(flag).tries++} /* 嘗試不算進展：亂敲的人一樣等得到提示 */
@@ -1239,6 +1246,7 @@ class ZoneRoom{
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
   lost(){
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
+    for(const t of this.things)t.lost?.(); /* 倒下：手上拿的小東西放回原位 */
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){
       const rest=Castle.world().rest;
       s.hp=halfHp;
@@ -1261,6 +1269,7 @@ class ZoneRoom{
   won(){}
   look(){}
   update(time,dt){
+    if(typeof ResetKey!=="undefined")ResetKey.sync(this);
     const s=this.s,h=s.hero,b=h.body,calm=s.fxReduced;
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
@@ -1315,7 +1324,7 @@ class ZoneRoom{
       this.idle+=dt;const level=this.nextHint();
       if(level&&this.idle>=this.data.hints[level-1].at*1000)this.showHint(level);
     }
-    const h2=this.puzzleOpen&&this.liveHint(this.hint)?this.data.hints[this.hint-1]:null,target=h2?.glow?this.thing(h2.glow):null;
+    const h2=this.puzzleOpen&&this.liveHint(this.hint)?this.data.hints[this.hint-1]:null,target=h2?.glow?this.thing(this.words(h2.glow)):null;
     this.glow.setVisible(!!target);this.arrow.setVisible(!!target);
     if(target){
       const [gx,gy]=target.glowAt;
