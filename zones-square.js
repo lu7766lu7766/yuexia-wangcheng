@@ -7,7 +7,6 @@ const SQUARE_LAMP={x:405,bottom:294,h:204,cool:18000,reach:ZONE_REACH,rest:65,de
 if(typeof QUEST_ICON!=="undefined")QUEST_ICON.cross='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>';
 const SQUARE_MARK={self:{icon:"check",tone:"yes"},far:{icon:"cross",tone:"no"}};
 /* 兩塊浮台左右對稱，都在守衛衝撞的高度之上 */
-const SQUARE_HALL_X=770; /* 石像與右邊高台之間：通往信使大廳的門 */
 const SQUARE_PLATFORMS=[{x1:185,x2:345,top:GROUND_Y-115},{x1:825,x2:985,top:GROUND_Y-115}];
 /* 答錯時多一句，扣回剛剛親手做過的機關；題目與選項的解釋沿用原本的 */
 const SQUARE_TIES={
@@ -45,28 +44,16 @@ function squareData(){
 
 Object.assign(ZONES.rooms,{
   square:{name:"守衛廳",width:1170,arena:true,bg:"z-bg-square",ledge:"stone",gaps:[],platforms:SQUARE_PLATFORMS,
-    things:[{type:"door",id:"back",x:90},{type:"door",id:"to-hall",x:SQUARE_HALL_X}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
+    /* v93 右上往主幹的高出口：探索時伸出第三階，出題和戰鬥中收起來 */
+    steps:[{x1:1040,x2:1170,top:245,when:room=>room.phase==="explore"||room.phase==="won"}],
+    things:[{type:"door",id:"back",x:90}]} /* 進出位置用；門與石像由 SquareRoom 畫 */
 });
 
 const SquareRoom=GuardRoom?class SquareRoom extends GuardRoom{
   constructor(scene){super(scene,squareData(),"square")}
   extras(){
     this.lampCool=0;this.lampTold=false;this.buildLamp();
-    /* 右邊走出去就是主幹：寫出來才知道有這條路 */
-    this.trunkSign=castleOn()?this.plate(this.data.width-70,GROUND_Y-175,"主幹 ▶"):null;
-    this.hallDoor=castleOn()&&ZONES.rooms["hall-1"]?{id:"hall",x:SQUARE_HALL_X,wide:52}:null;
-    if(this.hallDoor){
-      const s=this.s;softShadow(s,SQUARE_HALL_X,GROUND_Y+5,96,14,.55);
-      zoneImg(s,"door",SQUARE_HALL_X,GROUND_Y+8,150,3.4);
-      this.hallSign=this.plate(SQUARE_HALL_X,GROUND_Y-164,"信使大廳");
-      this.syncGates();
-    }
   }
-  /* 城門考驗過了、老師也開著大廳，門才算開 */
-  get hallOpen(){return S.lit.includes("pro-01")&&Castle.isOpen("pro-02")}
-  syncGates(){this.hallSign?.setText("信使大廳"+(this.hallOpen?"":"（未開）"))}
-  /* 通往信使大廳的門：城門考驗過了才開（老師沒開大廳時，Zones.enter 會講原因） */
-  points(){const list=super.points();if(this.hallDoor)list.push(this.hallDoor);return list}
   /* ---------- 吊燈：守衛蓄力時敲拉桿，燈砸下去打斷、砸暈；約 18 秒後吊好可再用。不用也打得過 ---------- */
   buildLamp(){
     const s=this.s,L=SQUARE_LAMP,top=L.bottom-L.h;
@@ -176,12 +163,10 @@ const SquareRoom=GuardRoom?class SquareRoom extends GuardRoom{
     if(this.phase==="fight")return h&&!this.s.dead&&Math.abs(h.x-this.lever.x)<=66&&h.body.bottom>GROUND_Y-90?this.lever:null;
     return super.near();
   }
-  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":p===this.hallDoor?this.hallOpen?"seen":"shut":super.markKind(p)}
+  markKind(p){return p===this.lever?this.lampWindow?"new":"seen":super.markKind(p)}
   use(p){
     if(p===this.lever){this.pull();return}
-    if(p!==this.hallDoor){super.use(p);return}
-    if(!S.lit.includes("pro-01")){showTip($("tutorialMsg"),"城門的考驗還沒過，這扇門打不開。",true);return}
-    Zones.enter("hall-1","to-square",{hp:this.s.hp,mana:this.s.mana});
+    super.use(p);
   }
   hitBoxes(bodies){if(this.phase==="fight"&&!this.s.dead)bodies.set(this.lever,this.lever.box)}
   /* 只有普通攻擊敲得到拉桿（跟其他機關一樣），同一次攻擊只算一次 */
@@ -202,7 +187,6 @@ const SquareRoom=GuardRoom?class SquareRoom extends GuardRoom{
   lost(){this.resetLamp();super.lost()}
   update(time,dt){
     super.update(time,dt);
-    this.trunkSign?.setVisible(this.phase==="explore");
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();
   }
 }:null;

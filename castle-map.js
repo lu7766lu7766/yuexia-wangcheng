@@ -52,7 +52,7 @@ const CastleMap=(()=>{
   /* 走得過去嗎：跟 ZoneRoom.checkEdge 讀同一份旗標；要變身能力的捷徑不算主線 */
   function passable(op,fromKey){
     const zid=Castle.zoneOf(fromKey),to=Castle.roomDef(op.to);
-    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort));
+    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&!(op.ready&&!op.ready())&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort)); /* 和 Passage.why 同一套旗標 */
   }
   /* 下一個可達目標：從現在的房間往外找最近的「沒去過、機關沒解、守衛沒打」；歇腳間和密室排在最後 */
   function findGoal(rooms,cur,from={}){

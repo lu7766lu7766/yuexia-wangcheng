@@ -1,0 +1,537 @@
+/* passage.js — v93 城堡通路：缺口、跳台、升降籠、通行判定、安全落點、捲動換房。
+   怎麼寫資料看 docs/契約_大地圖資料.md「通路怎麼寫」；各區只宣告資料，行為都在這裡。 */
+const PASSAGE={
+  width:150,          /* 缺口淨寬 */
+  seam:82,            /* 往上：腳底升過這條線就換房 */
+  fall:36,            /* 往下：腳底沉過缺口所在的地面這麼多才換房 */
+  perchMs:350,        /* 往上進房後，缺口暫作單向踏板的最短時間 */
+  riseV:-420,         /* 往上進房的最小托舉 */
+  fallV:[260,620],    /* 往下進房保留的落下速度範圍 */
+  drift:200,          /* 往上進房後往旁邊帶開的速度 */
+  slide:{x:200,y:240,calm:100},
+  hold:{normal:150,calm:90}, /* 捲動開始後多久交還操作 */
+  moonMs:180,         /* 圖還沒載好：多久後才出現小月牙 */
+  board:250,          /* 站上升降籠多久就開 */
+  ride:420
+};
+/* pending＝還沒畫好：不載入（不會 404），先畫替身。畫好後從 pending 拿掉，並把路徑登記到 sw.js */
+const PASSAGE_ART={
+  dir:"assets/hd93/",
+  files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
+    "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
+    "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage"},
+  pending:["step-crypt-corbel","well-cage"]
+};
+const Passage={
+  preload(scene){
+    for(const [key,file] of Object.entries(PASSAGE_ART.files))
+      if(!PASSAGE_ART.pending.includes(file)&&!scene.textures.exists(key))scene.load.image(key,PASSAGE_ART.dir+file+".webp");
+  },
+  /* ---------- 開口的幾何 ---------- */
+  vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
+  /* 走得通的上下開口（缺口或升降籠）。沒寫 pass 的上下開口還是舊的樓梯／門 */
+  isPass(op){return this.vertical(op)&&(op.pass==="hole"||op.pass==="ride")},
+  y:op=>Number.isFinite(op?.y)?op.y:GROUND_Y,
+  range(op){const w=op.w||PASSAGE.width;return [op.x-w/2,op.x+w/2]},
+  openings(key){return typeof Castle!=="undefined"&&typeof CASTLE!=="undefined"&&CASTLE.on?Castle.openings(key):[]},
+  holes(key){return this.openings(key).filter(op=>this.isPass(op))},
+  /* 地面上被挖開（或蓋著鐵柵、停著升降籠）的範圍：這裡的地板另外鋪蓋子 */
+  floorCuts(key){return this.holes(key).filter(op=>op.dir==="down"&&this.y(op)>=GROUND_Y-1).map(op=>{const [from,to]=this.range(op);return {from,to}})},
+  /* 要鋪實地的段落：扣掉致命深坑和地面缺口 */
+  spans(key,pits,width){
+    const cuts=[...(pits||[]),...this.floorCuts(key)].sort((a,b)=>a.from-b.from),out=[];
+    let x=0;
+    for(const c of cuts){if(c.from>x)out.push([x,c.from]);x=Math.max(x,c.to)}
+    if(x<width)out.push([x,width]);
+    return out;
+  },
+  /* ---------- 通行判定：只有這一套。空字串＝過得去 ---------- */
+  why(room,op){
+    if(!op||!op.to)return op?.needMsg||"這條路還在整修。";
+    const zone=Castle.zoneOf(op.to);
+    if(zone&&!Castle.isOpen(zone))return Castle.gateStatus(zone).reason||"這一區老師還沒開放。";
+    if(room.ambushOn)return "怪物守著門，先把牠們打退。";
+    if(room.phase==="fight"||room.phase==="quiz")return "先打完這一場。";
+    if(op.ready&&!op.ready())return op.needMsg||"這條路現在還過不去。";
+    if(op.need&&!this.opened(room,op.need))return room.needText?room.needText(op):op.needMsg||"機關還沒解開。";
+    if(op.needShort&&!zoneWorld(room.zoneId).short.includes(op.needShort))return op.needMsg||"這條捷徑要從另一邊打開。";
+    const form={wolf:"狼",bat:"蝙蝠",mist:"霧"}[op.ability];
+    if(form&&room.s.form!==form)return "需要「"+form+"」型態才能通過這條捷徑。";
+    return room.routeBlock?.(op)||"";
+  },
+  opened(room,flag){return room.opened?room.opened(flag):zoneWorld(room.zoneId).solved.includes(flag)||!!Castle.zone(room.zoneId)?.free?.()},
+  /* 不看房間現場狀況的版本：地圖用 */
+  passable(op,fromKey){
+    const to=op?.to&&Castle.roomDef(op.to);
+    if(!to||!to.built||!Castle.isOpen(to.zone)||op.ability||op.ready&&!op.ready())return false;
+    const zid=Castle.zoneOf(fromKey),w=zoneWorld(zid);
+    return (!op.need||w.solved.includes(op.need)||!!Castle.zone(zid)?.free?.())&&(!op.needShort||w.short.includes(op.needShort));
+  },
+  /* ---------- 安全落腳點：讀檔、倒下、重整、被送回都經過這裡 ---------- */
+  inCut(room,x,pad=0){
+    const cuts=[...(ZONES.rooms[room.key]?.gaps||[]),...this.floorCuts(room.key)];
+    return cuts.find(c=>x>c.from-pad&&x<c.to+pad)||null;
+  },
+  supported(room,x,y){
+    if(this.openings(room.key).some(op=>op.land&&op.land[0]===x&&op.land[1]===y))return true; /* 資料寫明的落點（台子可能是房間自己畫的） */
+    if(Math.abs(y-GROUND_Y)<4)return !this.inCut(room,x,12);
+    return (room.s.ledges||[]).some(p=>Math.abs(p.top-y)<4&&x>=p.x1&&x<=p.x2);
+  },
+  safeSpot(room,x,y=GROUND_Y){
+    if(this.supported(room,x,y))return [x,y];
+    const cut=this.inCut(room,x,12);
+    if(!cut)return [x,GROUND_Y];
+    const w=ZONES.rooms[room.key]?.width||1170,left=cut.from-40,right=cut.to+40;
+    return [left>36&&(x-left<=right-x||right>w-36)?left:right,GROUND_Y];
+  },
+  /* 換房或讀檔擺好主角之後呼叫：不讓人懸在缺口上 */
+  settle(room){
+    if(!room.passage)return;
+    const s=room.s,[x,y]=this.safeSpot(room,...room.entry);
+    if(x===room.entry[0]&&y===room.entry[1])return;
+    room.entry=[x,y];room.safe=room.entry;room.lastX=x;
+    s.hero.setPosition(x,y);s.hero.setVelocity(0,0);s.syncHeroBody();
+  },
+  /* ---------- 房間裡的通路物件 ---------- */
+  img(s,key,x,y,ox=.5,oy=.5){return s.textures.exists(key)?s.add.image(x,y,key).setOrigin(ox,oy).setScale(.5):null},
+  attach(room){
+    this.detach(room);
+    const s=room.s,data=ZONES.rooms[room.key]||{},ops=this.openings(room.key),width=data.width||1170;
+    const st=room.passage={holes:[],sides:[],steps:[],names:[],perch:null,drift:null,riding:null,dead:false,toldAt:-1e9,stuck:0};
+    for(const op of ops){
+      if(this.isPass(op))st.holes.push(this.buildHole(room,op));
+      else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to)this.buildSide(room,st,op,width);
+    }
+    const tops=st.holes.filter(h=>h.up);
+    if(tops.length&&s.textures.exists("p93-trim")){ /* 天花板簷樑：缺口處斷開 */
+      let x=0;
+      for(const [a,b] of [...tops.map(h=>[h.x0,h.x1]).sort((m,n)=>m[0]-n[0]),[width,width]]){
+        if(a>x)s.add.tileSprite((x+a)/2,24,a-x,48,"p93-trim").setDepth(2.1).setTileScale(.5,.5);
+        x=b;
+      }
+    }
+    for(const def of data.steps||[])st.steps.push(this.buildStep(room,def));
+    const world=s.physics.world;
+    st.world=world;st.onStep=dt=>this.step(room,dt);
+    world.on("worldstep",st.onStep);
+    return st;
+  },
+  detach(room){
+    const st=room?.passage;if(!st||st.dead)return;
+    st.dead=true;st.world?.off("worldstep",st.onStep);
+    this.dropPerch(room);
+  },
+  /* 單向踏面：只從上方承接。zone 放進 s.arenaPlatforms，換房時引擎一起清 */
+  ledgeZone(room,x1,x2,top,isOn){
+    const s=room.s,zone=s.add.zone((x1+x2)/2,top+11,x2-x1,22);
+    s.physics.add.existing(zone,true);
+    (s.arenaPlatforms||(s.arenaPlatforms=[])).push(zone);
+    const col=s.physics.add.collider(s.hero,zone,null,()=>(!isOn||isOn())&&s.platformFromAbove(top),s);
+    (s.platformColliders||(s.platformColliders=[])).push(col);
+    return {zone,col};
+  },
+  buildHole(room,op){
+    const s=room.s,[x0,x1]=this.range(op),y=this.y(op),up=op.dir==="up",cx=op.x;
+    const H={op,x0,x1,y,up,shut:false,why:"",lid:null,grate:[],cage:null};
+    if(up){
+      /* 頂口：往上漸亮的洞，兩側斷面，斜斜透下一道光 */
+      const g=s.add.graphics().setDepth(1.9),tint=op.light??0xbfd0ff;
+      g.fillGradientStyle(0x07060f,0x07060f,0x07060f,0x07060f,.95,.95,0,0).fillRect(x0,0,x1-x0,62);
+      const glow=s.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD);
+      glow.fillGradientStyle(tint,tint,tint,tint,.34,.34,0,0).fillRect(x0+22,0,x1-x0-44,54);
+      this.frame(s,"p93-ceil",x0,x1,0,0,2.3);
+      s.textures.exists("p93-shaft")&&s.add.image(cx,0,"p93-shaft").setOrigin(125/180,0).setScale(.5).setDepth(2.4)
+        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(.22).setTint(tint);
+      H.grate=this.grate(room,cx,26,x1-x0);
+    }else{
+      if(y>=GROUND_Y-1){ /* 地板缺口：底下是深藍紫的樓板夾層，不是致命深坑的黑 */
+        const g=s.add.graphics().setDepth(1.9);
+        g.fillGradientStyle(0x3a3672,0x3a3672,0x0c0a1e,0x0c0a1e,.96).fillRect(x0,GROUND_Y,x1-x0,540-GROUND_Y);
+        g.fillStyle(0x8b91c0,.55).fillRect(cx-(x1-x0)*.28,GROUND_Y+50,(x1-x0)*.56,6); /* 下面那一房最高的石台邊緣 */
+        g.fillStyle(0x4a4f7e,.6).fillRect(cx-(x1-x0)*.24,GROUND_Y+56,(x1-x0)*.48,14);
+        const zone=s.add.zone(cx,GROUND_Y+35,x1-x0,70);
+        s.physics.add.existing(zone,true);(s.grounds||(s.grounds=[])).push(zone);H.lid=zone;
+      }else{
+        if(op.shaft)this.chute(room,x0,x1,y);
+        H.lid=this.ledgeZone(room,x0,x1,y).zone;
+      }
+      if(op.pass==="hole"){
+        this.frame(s,"p93-floor",x0,x1,y,15/84,2.4);
+        H.grate=this.grate(room,cx,y+5,x1-x0);
+      }
+    }
+    if(op.pass==="ride")H.cage=this.buildCage(room,H);
+    H.shut=!!this.why(room,op);
+    if(H.lid)H.lid.body.enable=op.pass==="ride"||H.shut;
+    if(!H.shut)for(const g of H.grate)g.setVisible(false);
+    return H;
+  },
+  /* 缺口兩側的斷面：圖中間留 150 的洞，拆成左右半張貼到實際缺口的兩邊 */
+  frame(s,key,x0,x1,y,oy,depth){
+    if(!s.textures.exists(key))return;
+    for(const half of [0,1]){
+      const im=s.add.image(half?x1-75:x0+75,y,key).setOrigin(.5,oy).setScale(.5).setDepth(depth);
+      im.setCrop(half?im.width/2:0,0,im.width/2,im.height);
+    }
+  },
+  /* 兩半鐵柵：解開時往兩側抽開 */
+  grate(room,x,y,w){
+    const s=room.s,out=[];
+    if(s.textures.exists("p93-grate"))for(const half of [0,1]){
+      const im=s.add.image(x,y,"p93-grate").setDepth(3.2);
+      im.setScale((w+18)/im.width,.5).setCrop(half?im.width/2:0,0,im.width/2,im.height);
+      im.setData("home",x);out.push(im);
+    }else{
+      const g=s.add.rectangle(x,y,w+18,12,0x3a3f55,1).setStrokeStyle(2,0x8d94b8).setDepth(3.2);
+      g.setData("home",x);out.push(g);
+    }
+    return out;
+  },
+  setShut(room,H,shut){
+    const s=room.s,was=H.shut;H.shut=shut;
+    if(was===shut)return;
+    const dist=(H.x1-H.x0)/2;
+    H.grate.forEach((g,i)=>{
+      s.tweens.killTweensOf(g);
+      const away=g.getData("home")+(H.grate.length>1?(i?dist:-dist):dist);
+      if(shut){g.setVisible(true).setAlpha(1);s.tweens.add({targets:g,x:g.getData("home"),duration:220})}
+      else s.tweens.add({targets:g,x:away,alpha:0,duration:s.fxReduced?250:320,ease:"Cubic.easeIn",onComplete:()=>g.active&&g.setVisible(false)});
+    });
+    if(!shut&&H.grate.length)playCue("gate-open");
+  },
+  /* 塔身的石槽：平台以下兩側是牆，地面上走不進缺口 */
+  chute(room,x0,x1,y){
+    const s=room.s,g=s.add.graphics().setDepth(2.2);
+    g.fillGradientStyle(0x1b1c30,0x1b1c30,0x08070f,0x08070f,.9).fillRect(x0,y+4,x1-x0,GROUND_Y-y-4);
+    for(const x of [x0-20,x1]){
+      g.fillStyle(0x2b2e42,1).fillRect(x,y+4,20,GROUND_Y-y-4);
+      g.fillStyle(0x4a4e66,1).fillRect(x===x1?x:x+17,y+4,3,GROUND_Y-y-4);
+      g.lineStyle(2,0x12131f,1);
+      for(let v=y+4,i=0;v<GROUND_Y;v+=26,i++){g.lineBetween(x,v,x+20,v);g.lineBetween(x+(i%2?7:13),v,x+(i%2?7:13),Math.min(v+26,GROUND_Y))}
+    }
+    for(const x of [x0-10,x1+10])room.walls?.push({x,half:10,solid:true,show:()=>true,msg:()=>"石槽的牆太滑，只能從上面落下去。",on:()=>s.hero.body.bottom>y+30});
+  },
+  /* ---------- 跳台 ---------- */
+  stepArt(s,x1,x2,top,mat){
+    const key="p93-step-"+mat,w=x2-x1,out=[];
+    if(s.textures.exists(key)){
+      const n=Math.max(1,Math.ceil(w/230)),seg=w/n;
+      for(let i=0;i<n;i++){
+        const im=s.add.image(x1+seg*(i+.5),top,key).setOrigin(.5,4/72).setDepth(3);
+        im.setDisplaySize(seg*192/172,72);out.push(im);
+      }
+      return out;
+    }
+    const g=s.add.graphics().setDepth(3),bone=mat==="bone";
+    g.fillStyle(bone?0x7d8f92:0x6c7298,1).fillRoundedRect(x1,top,w,18,4);
+    g.fillStyle(bone?0x49595f:0x3e4368,1);
+    for(const x of [x1+18,x2-18])g.fillTriangle(x-16,top+18,x+16,top+18,x,top+52);
+    g.lineStyle(2,bone?0xd8e2d4:0xc6ccf0,.8).lineBetween(x1+3,top+2,x2-3,top+2);
+    return [g];
+  },
+  stepOn(room,def){
+    const w=def.when;
+    return w===undefined?true:typeof w==="function"?!!w(room):this.opened(room,w);
+  },
+  buildStep(room,def){
+    const s=room.s,step={def,on:false,art:[],slot:null,ledge:{x1:def.x1,x2:def.x2,top:def.top,passage:true}};
+    step.zone=this.ledgeZone(room,def.x1,def.x2,def.top,()=>step.on).zone;
+    step.zone.body.enable=false;
+    if(def.when!==undefined&&s.textures.exists("p93-slot")){
+      step.slot=s.add.image((def.x1+def.x2)/2,def.top,"p93-slot").setOrigin(.5,4/40).setDepth(2.2);
+      step.slot.setDisplaySize((def.x2-def.x1)*192/172,40);
+    }
+    step.art=this.stepArt(s,def.x1,def.x2,def.top,def.mat||"stone");
+    for(const a of step.art)a.setVisible(false);
+    if(this.stepOn(room,def))this.setStep(room,step,true,0);
+    return step;
+  },
+  setStep(room,step,on,delay){
+    const s=room.s;step.on=on;
+    const live=()=>{
+      if(!step.on||room.passage?.dead)return;
+      step.zone.body.enable=true;
+      if(!s.ledges.includes(step.ledge))s.ledges.push(step.ledge);
+    };
+    for(const a of step.art){s.tweens.killTweensOf(a);a.setVisible(on)}
+    step.slot?.setVisible(!on);
+    if(!on){
+      step.zone.body.enable=false;
+      const i=s.ledges.indexOf(step.ledge);if(i>=0)s.ledges.splice(i,1);
+      return;
+    }
+    if(!delay){live();return}
+    const calm=s.fxReduced;
+    for(const a of step.art){
+      const y=a.y;a.setAlpha(0);a.y=y+(calm?0:18);
+      s.tweens.add({targets:a,alpha:1,y,delay:calm?0:delay,duration:calm?250:220,ease:calm?"Linear":"Back.easeOut"});
+    }
+    room.later?.(calm?250:delay+220,()=>{
+      live();
+      if(!calm){s.fxDust?.((step.def.x1+step.def.x2)/2,step.def.top+6,.8,.6);playCue("prop-stamp",.8+delay/1000)}
+    })??live();
+  },
+  /* ---------- 升降籠 ---------- */
+  buildCage(room,H){
+    const s=room.s,w=H.x1-H.x0,c=s.add.container(H.op.x,H.y).setDepth(3.4);
+    if(s.textures.exists("p93-cage"))c.add(s.add.image(0,0,"p93-cage").setOrigin(.5,.9).setScale(.5));
+    else if(s.textures.exists("c1-lift")&&s.textures.exists("c1-lift-chain")){
+      for(const x of [-w/2+10,w/2-10])c.add(s.add.tileSprite(x,4,28,620,"c1-lift-chain").setOrigin(.5,1).setTileScale(.35,.35).setAlpha(.9));
+      c.add(s.add.image(0,-5,"c1-lift").setOrigin(.5,.05).setDisplaySize(w+22,42));
+    }else{
+      const g=s.add.graphics();
+      g.lineStyle(5,0x2a2e48,1).lineBetween(0,-600,0,-150);
+      g.fillStyle(0x5a3d28,1).fillRect(-w/2+6,-2,w-12,14);
+      g.lineStyle(3,0xc9a86a,1).strokeRect(-w/2+6,-2,w-12,14);
+      for(const x of [-w/2+8,w/2-12]){g.fillStyle(0x4a5074,1).fillRect(x,-150,5,150)}
+      g.fillStyle(0x4a5074,1).fillRect(-w/2+6,-158,w-12,10);
+      g.lineStyle(2,0x8d94b8,.9).strokeRect(-w/2+6,-158,w-12,10);
+      c.add(g);
+    }
+    /* 沒開放：鐵板蓋住，籠子不動 */
+    const plate=s.add.graphics().setDepth(3.6);
+    plate.fillStyle(0x3a3f55,1).fillRect(H.x0,H.y-4,w,14);plate.lineStyle(2,0x8d94b8,1).strokeRect(H.x0,H.y-4,w,14);
+    for(let x=H.x0+16;x<H.x1;x+=30)plate.fillStyle(0xb8bedc,1).fillCircle(x,H.y+3,3);
+    return {box:c,plate,armed:false,stand:0,H};
+  },
+  cageAt(room,C,offset){
+    C.box.y=C.H.y+offset;
+    const s=room.s,b=s.hero.body,foot=C.H.y+offset;
+    b.position.y=foot-b.height;b.updateCenter();b.setVelocity(0,0);b.blocked.down=true;s.hero.y=foot;
+  },
+  rideStart(room,C,from,to,mode){
+    const st=room.passage,s=room.s;
+    st.riding={C,from,to,mode,t:0,phase:room.phase};
+    room.halt?.();room.phase="scene";
+    if(C.H.lid)C.H.lid.body.enable=false;
+    s.hero.body.setAllowGravity(false);
+    s.hero.setPosition(C.H.op.x,C.H.y+from);s.hero.setVelocity(0,0);s.syncHeroBody();room.lastX=C.H.op.x;
+    C.box.y=C.H.y+from;
+    playCue("prop-stamp",.7);
+  },
+  rideStep(room,ms){
+    const st=room.passage,r=st.riding,s=room.s,C=r.C,H=C.H;
+    r.t+=ms;
+    const k=Math.min(1,r.t/PASSAGE.ride),e=k*k*(3-2*k),offset=r.from+(r.to-r.from)*e;
+    this.cageAt(room,C,offset);
+    const done=r.mode==="arrive"?k>=1:k>=.75;
+    if(!done)return;
+    st.riding=null;s.hero.body.setAllowGravity(true);
+    room.phase=r.phase==="scene"?(room.puzzleOpen?"puzzle":"explore"):r.phase;
+    if(r.mode==="arrive"){
+      this.cageAt(room,C,0);if(H.lid)H.lid.body.enable=true;C.armed=false;C.stand=0;return;
+    }
+    if(!Zones.edgeGo(room,H.op.to,H.op.dir,H.op)){ /* 換房被擋下：送回安全的地方 */
+      C.box.y=H.y;if(H.lid)H.lid.body.enable=true;C.armed=false;
+      room.place?.(...room.safe);
+    }
+  },
+  /* ---------- 左右出口：拱框、鐵柵、跨區名 ---------- */
+  buildSide(room,st,op,width){
+    const s=room.s,right=op.dir==="right",y=this.y(op),zone=Castle.zoneOf(op.to);
+    if(op.arch!==false){
+      const key=/^ch1/.test(room.zoneId)?"p93-arch-crypt":"p93-arch",scale=y<GROUND_Y-120?.36:.5;
+      /* 半截石拱：柱子貼在畫面邊、拱往房內彎 */
+      if(s.textures.exists(key))s.add.image(right?width+6:-6,y+2,key).setOrigin(right?126/128:2/128,319/320).setFlipX(right).setScale(scale).setDepth(8);
+    }
+    if(op.grate){
+      const x=right?width-24:24,side={op,shut:false,why:"",img:null};
+      if(s.textures.exists("p93-grate")){side.img=s.add.image(x,y-78,"p93-grate").setAngle(90).setDepth(8.1);side.img.setScale(156/side.img.width,.55)}
+      else side.img=s.add.rectangle(x,y-78,14,156,0x3a3f55,1).setStrokeStyle(2,0x8d94b8).setDepth(8.1);
+      side.why=this.why(room,op);side.shut=!!side.why;side.img.setVisible(side.shut);
+      room.walls?.push({x,half:14,solid:true,msg:()=>side.why,show:()=>side.shut,on:()=>side.shut&&s.hero.body.bottom<y+50&&s.hero.body.bottom>y-150});
+      st.sides.push(side);
+    }
+    if(zone&&zone!==room.zoneId){ /* 只有跨大區的路口，走近才淡入區名 */
+      const t=s.add.text(right?width-120:120,y-190,Castle.zone(zone)?.name||"",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
+      st.names.push({t,x:right?width:0,y});
+    }
+  },
+  /* ---------- 每一格 ---------- */
+  say(room,text,time){
+    const st=room.passage;
+    if(!text||time-st.toldAt<1200)return;
+    st.toldAt=time;showTip($("tutorialMsg"),text,true);
+  },
+  busy:room=>QuestUi.open||room.busy||room.phase==="scene",
+  /* 由 checkEdge 開頭呼叫（每個畫面格）。回傳 true＝這一格已經換房 */
+  tick(room,time,dt){
+    const st=room.passage,s=room.s,b=s.hero?.body;
+    if(!st||st.dead||!b)return false;
+    const x=s.hero.x,foot=b.bottom;
+    for(const H of st.holes){
+      H.why=this.why(room,H.op);
+      if(H.cage){H.cage.plate.setVisible(!!H.why);continue}
+      /* 講話、演出中不改開合：解開的那一下鐵柵要讓人看得到 */
+      if(!!H.why!==H.shut&&!QuestUi.open)this.setShut(room,H,!!H.why);
+      if(H.lid)H.lid.body.enable=H.shut&&!(x>H.x0&&x<H.x1&&foot>H.y+14);
+    }
+    for(const side of st.sides){side.why=this.why(room,side.op);side.shut=!!side.why;side.img.setVisible(side.shut)}
+    let order=0;
+    if(!QuestUi.open)for(const step of [...st.steps].sort((m,n)=>n.def.top-m.def.top)){
+      const on=this.stepOn(room,step.def);
+      if(on!==step.on)this.setStep(room,step,on,on?120+180*order++:0);
+    }
+    for(const n of st.names){
+      const want=Math.abs(x-n.x)<260&&Math.abs(foot-n.y)<90?1:0;
+      n.t.alpha+=(want-n.t.alpha)*Math.min(1,dt/120);
+    }
+    const P=st.perch;
+    if(P&&P.since!==null&&time-P.since>=PASSAGE.perchMs&&(x+b.halfWidth<P.x0||x-b.halfWidth>P.x1))this.dropPerch(room);
+    if(st.riding||this.busy(room)||s.dead)return false;
+    for(const H of st.holes){
+      const inside=x>H.x0&&x<H.x1;
+      if(H.cage){if(this.board(room,H,time,dt))return true;continue}
+      if(!inside||time<room.edgeLockUntil)continue;
+      if(H.up){
+        if(H.shut){if(foot<=PASSAGE.seam+20)this.say(room,H.why,time);continue}
+        if(foot<=PASSAGE.seam&&b.velocity.y<=0)return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
+      }else if(foot>H.y+PASSAGE.fall&&b.velocity.y>=-1){
+        if(!H.why&&Zones.edgeGo(room,H.op.to,H.op.dir,H.op))return true;
+        this.say(room,H.why,time);room.place?.(...room.safe); /* 掉到一半被關掉：送回安全的地方 */
+      }
+    }
+    return false;
+  },
+  board(room,H,time,dt){
+    const s=room.s,b=s.hero.body,C=H.cage,x=s.hero.x;
+    const on=x>H.x0+12&&x<H.x1-12&&Math.abs(b.bottom-H.y)<8&&b.blocked.down;
+    if(!on){C.armed=true;C.stand=0;return false}
+    if(!C.armed||s.form!=="人"||s.autoForm||s.carrying||time<room.edgeLockUntil)return false;
+    const down=H.op.dir==="down";
+    const pressed=down?KeyInput.isDown("down")||BattleInput.axisY>.45:KeyInput.isDown("door")||BattleInput.axisY<-.45;
+    C.stand=Math.abs(b.velocity.x)<30?C.stand+dt:0;
+    if(C.stand<PASSAGE.board&&!pressed)return false;
+    if(H.why){C.armed=false;this.say(room,H.why,time);return false}
+    this.rideStart(room,C,0,down?150:-280,"depart");
+    return false;
+  },
+  step(room,dt){
+    const st=room.passage,s=room.s,b=s.hero?.body;
+    if(!st||st.dead||!b)return;
+    if(st.riding){this.rideStep(room,dt*1000);return}
+    const D=st.drift;
+    if(D){ /* 往上進房：往旁邊帶開，落在缺口邊，不掉回去 */
+      D.t+=dt;
+      const x=b.center.x,held=KeyInput.isDown("left")||KeyInput.isDown("right")||Math.abs(BattleInput.axisX)>.2;
+      if(held||D.t>.9||x<D.x0-b.halfWidth-6||x>D.x1+b.halfWidth+6)st.drift=null; /* 整個人離開缺口 */
+      else{b.position.x+=D.dir*PASSAGE.drift*dt;b.updateCenter();room.lastX=b.center.x}
+    }
+  },
+  dropPerch(room){
+    const st=room.passage,P=st?.perch;if(!P)return;
+    st.perch=null;
+    const s=room.s;
+    if(P.zone.body)P.zone.body.enable=false;
+    if(P.col?.world)s.physics.world?.removeCollider(P.col);
+  },
+  /* ---------- 抵達：applyCarry 擺好主角後呼叫 ---------- */
+  arrive(room,carry,opening){
+    const s=room.s,B=this.openings(room.key).find(o=>o.id===opening?.at);
+    if(!room.passage||!this.isPass(B))return false;
+    const A=this.openings(carry.fromKey).find(o=>o.id===opening.id)||opening,b=s.hero.body;
+    const land=B.land||this.safeSpot(room,B.x);
+    room.entry=[...land];room.safe=room.entry;
+    if(B.pass==="ride"){
+      const H=room.passage.holes.find(h=>h.op.id===B.id);
+      this.rideStart(room,H.cage,B.dir==="up"?-260:110,0,"arrive");
+      return true;
+    }
+    const half=(B.w||PASSAGE.width)/2-24,x=B.x+Math.max(-half,Math.min(half,Number.isFinite(A.x)?s.hero.x-A.x:0));
+    const y=this.y(B);
+    b.setAllowGravity(!s.flying);
+    if(B.dir==="down"){ /* 從下面上來 */
+      s.hero.setPosition(x,y+12);s.hero.setVelocity(0,Math.min(carry.vy,PASSAGE.riseV));
+      const P=this.ledgeZone(room,...this.range(B),y);
+      room.passage.perch={...P,x0:this.range(B)[0],x1:this.range(B)[1],since:null};
+      room.passage.drift={dir:Math.sign(land[0]-B.x)||1,x0:this.range(B)[0],x1:this.range(B)[1],t:0};
+    }else{ /* 從上面落下 */
+      s.hero.setPosition(x,PASSAGE.seam+4);s.hero.setVelocity(0,Phaser.Math.Clamp(carry.vy,...PASSAGE.fallV));
+    }
+    s.syncHeroBody();room.lastX=x;
+    s.fallPeakY=s.hero.y;
+    return true;
+  },
+  /* 換房畫面到位：踏板和防折返從這裡起算 */
+  landed(room){
+    if(!room)return;
+    if(room.passage?.perch)room.passage.perch.since=room.s.time.now;
+    room.edgeLockUntil=Math.max(room.edgeLockUntil||0,room.s.time.now+CASTLE.edgeNoBackMs);
+  },
+  /* ---------- 捲動換房 ---------- */
+  /* 舊房拍成一張（不含主角、特效、提示、小地圖）。拍不到回傳 false，換房就直接切 */
+  snapshot(room){
+    const s=room.s,cam=s.cameras.main;
+    this.stopSlide(s);
+    try{
+      let rt=s.passageRT;
+      if(!rt||!rt.scene)rt=s.passageRT=s.add.renderTexture(0,0,1170,540).setOrigin(0).setScrollFactor(0).setDepth(9.95).setVisible(false);
+      const skip=new Set([rt,s.hero,s.heroVisual,s.heroShadow,s.bgFore,s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im,
+        ...(s.passageSkip||[]),...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).map(g=>g.spr)]);
+      const list=s.children.list.filter(o=>!skip.has(o)&&o.visible&&o.alpha!==0&&(o.renderWebGL||o.renderCanvas)&&o.type!=="Zone"&&o.depth<30&&(o.scrollFactorX!==0||o.depth<5));
+      list.sort((a,b)=>a.depth-b.depth);
+      rt.clear();rt.camera.setScroll(cam.scrollX,cam.scrollY);
+      rt.draw(list);
+      rt.setPosition(0,0);
+      return true;
+    }catch(e){console.warn("換房截圖失敗，直接切換",e);s.passageRT?.setVisible(false);return false}
+  },
+  slide(room,dir){
+    const s=room.s,cam=s.cameras.main,rt=s.passageRT;
+    const vx=dir==="right"?1:dir==="left"?-1:0,vy=dir==="down"?1:dir==="up"?-1:0;
+    if(!rt||!vx&&!vy){this.landed(room);return}
+    const calm=!!s.fxReduced,total=calm?PASSAGE.slide.calm:vx?PASSAGE.slide.x:PASSAGE.slide.y,hold=calm?PASSAGE.hold.calm:PASSAGE.hold.normal;
+    /* 新房裡固定或視差的底圖也要跟著滑：位置暫時補上 */
+    const lag=s.children.list.filter(o=>o!==rt&&o.depth<5&&(o.scrollFactorX<1||o.scrollFactorY<1)).map(o=>({o,x:o.x,y:o.y}));
+    const own=Object.prototype.hasOwnProperty.call(cam,"preRender"),orig=cam.preRender;
+    const S=s.passageSlide={t:0,ox:0,oy:0,room,held:true,wall:performance.now()};
+    cam.preRender=function(...a){
+      this.scrollX-=S.ax||0;this.scrollY-=S.ay||0;
+      orig.apply(this,a);
+      S.ax=S.ox;S.ay=S.oy;this.scrollX+=S.ox;this.scrollY+=S.oy;
+    };
+    const apply=k=>{
+      const rest=1-k;
+      S.ox=-vx*1170*rest;S.oy=-vy*540*rest;
+      rt.setPosition(-vx*1170*k,-vy*540*k);
+      for(const l of lag)if(l.o.scene){l.o.x=l.x-S.ox*(1-l.o.scrollFactorX);l.o.y=l.y-S.oy*(1-l.o.scrollFactorY)}
+    };
+    const release=()=>{if(S.held){S.held=false;s.physics.world?.resume();S.ready=performance.now()-S.wall}};
+    const update=(_,delta)=>{
+      S.t+=Math.min(delta,50);
+      const k=Math.min(1,S.t/total);
+      apply(k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2);
+      if(S.t>=hold)release();
+      if(k>=1)S.end(true);
+    };
+    S.end=done=>{
+      if(s.passageSlide!==S)return;
+      s.passageSlide=null;
+      s.events.off("update",update);s.events.off("shutdown",S.abort);
+      apply(1);S.ox=S.oy=0;
+      cam.scrollX-=S.ax||0;cam.scrollY-=S.ay||0;S.ax=S.ay=0;
+      if(own)cam.preRender=orig;else delete cam.preRender;
+      rt.setVisible(false);release();
+      const stat=CastleRun.stats?.at(-1);if(stat){stat.ready=S.ready;stat.done=performance.now()-S.wall}
+      if(done)this.landed(room);
+    };
+    S.abort=()=>S.end(false);
+    rt.setVisible(true);apply(0);
+    s.physics.world.pause();
+    s.events.on("update",update);s.events.once("shutdown",S.abort);
+  },
+  stopSlide(s){s.passageSlide?.end(false)},
+  /* 圖還沒載好：停在舊畫面，超過一下子才亮出小月牙。回傳收掉用的函式 */
+  wait(s){
+    let moon=null;
+    const show=setTimeout(()=>{
+      if(!s.sys?.isActive?.()&&!s.sys?.isPaused?.())return;
+      moon=s.add.graphics().setScrollFactor(0).setDepth(60);
+      moon.fillStyle(0xfff0b8,1).fillCircle(0,0,16);moon.fillStyle(0x141236,1).fillCircle(8,-5,14);
+      moon.setPosition(585,56).setName("passage-moon");
+      s.tweens.add({targets:moon,alpha:.35,duration:420,yoyo:true,repeat:-1});
+    },PASSAGE.moonMs);
+    s.physics.world.pause();
+    return ()=>{clearTimeout(show);if(moon?.scene){s.tweens.killTweensOf(moon);moon.destroy()}s.physics.world?.resume()};
+  }
+};

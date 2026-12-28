@@ -192,7 +192,7 @@ const Castle={
   },
   /* 註冊表完整性檢查（A.7）：重疊、越界、斷路、缺回程（非單向）、方向與方格不相鄰 */
   check(){
-    const errs=[],cells=new Map();
+    const errs=[],cells=new Map(),stale=new Set(this.pending);
     for(const z of Object.values(this.zones)){
       for(const r of Object.values(z.rooms)){
         if(z.bounds){
@@ -223,7 +223,9 @@ const Castle={
             const back=(toZone?.openings[to.id]||[]).some(b=>b.to===fromKey);
             if(!back)errs.push(`缺回程：${z.id}/${fromKey}.${op.id} → ${to.zone}/${to.id} 沒有回到 ${fromKey} 的開口`);
           }
-          if(op.kind!=="door"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
+          if(op.kind!=="door"&&op.pass!=="ride"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
+            const mark=z.id+"/"+from.id+"."+op.id;
+            if(this.pending.includes(mark)){stale.delete(mark);continue} /* v93 還沒改成新出口的舊開口 */
             errs.push(`方向不符：${z.id}/${fromKey}.${op.id} (${op.dir}) 與 ${to.zone}/${to.id} 方格不相鄰`);
           }
         }
@@ -237,8 +239,11 @@ const Castle={
         }
       }
     }
+    for(const mark of stale)errs.push(`待辦清單過期：${mark} 已經相鄰或不存在，從 castle-grid.js 的 pending 拿掉`);
     return errs;
   },
+  /* v93 搬格子後還沒改好的舊開口（castle-grid.js 填）。整合完要是空的 */
+  pending:[],
   zone(id){return id&&Object.hasOwn(this.zones,id)?this.zones[id]:null},
   zoneIds(){return Object.keys(this.zones)},
   zoneByStage(stageId){return Object.values(this.zones).find(z=>z.stageId===stageId)||null},
@@ -617,7 +622,9 @@ const Castle={
   edgeSafeLanding(scene,room,dir,fromY,opening={}){
     const w=room.data.width||1170,margin=84;
     let x=Number.isFinite(opening.toX)?opening.toX:dir==="right"?margin:dir==="left"?w-margin:(scene.hero?.x??w/2);
-    let y=Number.isFinite(opening.toY)?opening.toY:Number.isFinite(fromY)?Math.max(120,Math.min(GROUND_Y,fromY)):GROUND_Y;
+    /* v93 兩邊開口都寫了高度（高低出口）：落在對面那個開口的高度 */
+    const back=Number.isFinite(opening.y)&&opening.at?this.openings(room.key).find(o=>o.id===opening.at):null;
+    let y=Number.isFinite(opening.toY)?opening.toY:Number.isFinite(back?.y)?back.y:Number.isFinite(fromY)?Math.max(120,Math.min(GROUND_Y,fromY)):GROUND_Y;
     const half=scene.hero?.body?.halfWidth||20;
     for(const wall of room.walls||[]){
       if(!wall.solid||!wall.on?.())continue;
@@ -691,12 +698,13 @@ const Castle={
     }else if(scene.autoForm){
       scene.autoForm=null;
     }
+    if(room.passage&&Math.abs(land.y-GROUND_Y)<4)land.x=Passage.safeSpot(room,land.x)[0];
     scene.hero.setPosition(land.x,land.y);
     scene.hero.setVelocity(carry.vx,carry.wasAirborne?carry.vy:0);
     scene.syncHeroBody();
     room.lastX=land.x;
     room.entry=[land.x,land.y];
-    room.safe=[land.x,GROUND_Y];
+    room.safe=Passage.safeSpot(room,land.x,GROUND_Y);
     /* v92 換房末端照目的房的規矩收尾：禁變身的房（還沒解開時）與剛用能力穿過的出口，一律變回人形、不帶飛行、狼衝和殘留速度。
        禁二段跳由 game.js 起跳時看 data.noAirJump，這裡只把空中跳過的紀錄清掉 */
     const noForm=!!room.data?.noForm&&!room.done?.(room.data.solve);
@@ -714,6 +722,7 @@ const Castle={
     scene.invulnUntil=now+wantInvuln;
     room.edgeLockUntil=now+CASTLE.edgeNoBackMs;
     room.edgeDwell=0;room.edgeDir=null;
+    Passage.arrive(room,carry,opening); /* v93 缺口、升降籠：抵達的位置和速度照通路規矩 */
     scene.drawHud();
   },
   evalProgress(chapter="pro"){

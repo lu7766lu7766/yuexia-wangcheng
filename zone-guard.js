@@ -28,9 +28,12 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=this.zoneId;cw.room=key;cw.entry="back"} /* 重新整理要回到守衛房 */
     save(true);
     this.shownKeys="";
+    this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y];this.safe=this.entry;
+    Passage.attach(this);
     if(s.cfg.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);
+    else Passage.settle(this);
     this.extras();this.buildDecor();this.buildMap();this.drawGoal();zoneBody(true);
-    s.events.once("shutdown",()=>{s.dropTexture(this.data.guard.bg);zoneBody(false)});
+    s.events.once("shutdown",()=>{Passage.detach(this);s.dropTexture(this.data.guard.bg);zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
   }
@@ -87,20 +90,25 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
   /* 左右邊緣有開口就能走出去（對戰、出題中不換房） */
   checkEdge(time,dt,axis){
     if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
+    if(this.passage&&Passage.tick(this,time,dt))return true;
     if(this.busy||this.phase!=="explore"||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
       this.edgeDwell=0;this.edgeDir=null;return false;
     }
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,w=s.worldW,m=CASTLE.edgeMargin;
-    const hit=ops.find(op=>op.kind!=="door"&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
+    const foot=s.hero.body.bottom; /* 高低兩個出口：站在哪一層走哪一個 */
+    const hit=ops.find(op=>op.kind!=="door"&&(!Number.isFinite(op.y)||Math.abs(foot-op.y)<52)&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
       ||op.dir==="left"&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0)));
     if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
     if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
     this.edgeDwell=0;this.edgeDir=null;
+    const why=Passage.why(this,hit);
+    if(why){if(time-(this.toldAt??-1e9)>1200){this.toldAt=time;showTip($("tutorialMsg"),why,true)}return false}
     return Zones.edgeGo(this,hit.to,hit.dir,hit);
   }
-  dispose(){this._disposed=true}
+  get puzzleOpen(){return false}
+  dispose(){this._disposed=true;Passage.detach(this)}
   judge(res,qdef){
     const tie=!res.ok&&this.data.guard.ties?.[res.item?.id];
     super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);

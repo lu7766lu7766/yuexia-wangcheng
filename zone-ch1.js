@@ -52,15 +52,6 @@
   }
 
   Object.assign(ZONE_PARTS,{
-    /* 升降台：按上，人和平台一起移出畫面到另一層 */
-    c1lift(room,d){
-      const s=room.s,B=d.base,op=()=>room.openingById(d.op);
-      softShadow(s,d.x,B+5,190,14,.55);
-      for(const x of [d.x-74,d.x+74])s.add.tileSprite(x,-6,28,B-8,chainTex(s)).setOrigin(.5,0).setDepth(2.6).setTileScale(.35,.35).setAlpha(.9);
-      const pad=s.add.image(d.x,B-5,liftTex(s)).setOrigin(.5,.05).setDisplaySize(170,40).setDepth(6.2);
-      if(d.label)room.plate(d.x,B-196,d.label);
-      return {r:70,mark:()=>zoneWayMark(room,op()),use:()=>{const o=op();if(o&&!room.blockReason(o))zoneSfx("stone-put-lg",.8);room.takeOpening(o,pad)}};
-    },
     /* 底層大廳的裂口。打贏迷途信使後第一次回來，演一次地板裂開（記在主幹存檔，只演一次） */
     c1rift(room,d){
       const s=room.s,fallen=()=>S.boss<=0,seen=()=>zoneWorld("trunk").solved.includes("ch1-crack");
@@ -107,7 +98,6 @@
     "ch1-lift":room("裂口升降台","ch1-lift",{bg:"c1-bg-rift",
       goal:"目標：走樓梯下到岔路廳",intro:"地板下面是一座石骨砌的城。",
       things:[
-        {type:"c1lift",id:"up",x:390,op:"up",label:"回大廳"},
         {type:"c1tablet",id:"tablet",x:650,tilt:-6,say:"一塊石牌，上面一個字也沒有。"},
         {type:"prop",id:"stairs",x:930,tex:"c1-stairs-down",h:150,w:110,label:"岔路廳",depth:3.2},
         {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:780}]}),
@@ -162,7 +152,7 @@
     openings:{
       "ch1-lift":[
         {id:"from-east",dir:"left",to:"trunk-east",at:"to-ch1",teleport:true,label:"東翼樓梯"},
-        {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",kind:"door",toX:700,toY:GROUND_Y},
+        {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",x:390,land:[540,GROUND_Y]},
         {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",kind:"stair",x:930,y:GROUND_Y,w:110}
       ],
       "ch1-fork":[

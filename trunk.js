@@ -168,7 +168,6 @@
         {type:"candle",id:"a",x:390},
         {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
         {type:"c1rift",id:"rift",x:700},
-        {type:"c1lift",id:"to-lift",x:700,op:"to-lift",label:"往地下"},
         {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
           label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。",to:"hall-8",toAt:"shelf"},
         {type:"candle",id:"b",x:990},
@@ -178,22 +177,24 @@
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
       platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256},{x1:540,x2:660,top:235}],
-      mobs:[[640,"skeleton"],[1180,"imp"]],
+      steps:[{x1:1180,x2:1340,top:145}], /* v93 第三階：跳上天花板缺口 */
+      alias:{"stairs-up":"to-upper"},
+      mobs:[[640,"skeleton"],[990,"imp"]],
       /* v92 高處壁龕：化蝠飛到才打得開（二段跳踩得到那一層也不算） */
       abilityRoute:{id:"niche-bat",key:"bat",kind:"fly",fromX:540,toX:660,top:235,refill:false,safeBefore:500,safeAfter:700,markX:690,markY:185,
         reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
-      goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
+      goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口。",
       things:[
         {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",to:"map-8",toAt:"short-map",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
         {type:"candle",id:"a",x:500},
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
-        {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
         {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
-      mobs:[[640,"grimoire"],[1370,"skeleton"]],
-      goal:"目標：看看高處的兩扇門",intro:"上層迴廊。左邊往西翼，右邊樓梯下到東翼。",
+      mobs:[[640,"grimoire"],[1150,"skeleton"]],
+      alias:{"stairs-down":"from-east"},
+      goal:"目標：看看高處的兩扇門",intro:"上層迴廊。左邊往西翼，右邊地板的缺口通到東翼。",
       things:[
         {type:"hallchest",id:"hall-chest",x:250,sign:390},
         {type:"candle",id:"a",x:540},
@@ -202,7 +203,6 @@
         {type:"zonedoor",id:"door-pro-05",x:890,zone:"pro-05",art:"reply"},
         {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
         {type:"candle",id:"b",x:1380},
-        {type:"prop",id:"stairs-down",x:1570,tex:"t-stairs-down",h:150,w:110,label:"東翼樓梯",depth:3.2},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
       platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
@@ -250,7 +250,7 @@
     },
     openings:{
       "trunk-west":[
-        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,toX:1080,toY:GROUND_Y,
+        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
@@ -262,17 +262,17 @@
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
         {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",kind:"door",x:700,toX:390,toY:GROUND_Y}, /* v90 裂口升降台 */
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",x:700,land:[800,GROUND_Y]}, /* v93 裂口升降籠 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
-        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1255,y:256,w:120,toX:1470,toY:GROUND_Y},
+        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
         {id:"to-ch1",dir:"right",to:"ch1-lift",at:"from-east",label:"石骨迴廊",teleport:true}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
-        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1130,toY:256},
+        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",pass:"hole",x:1570,land:[1420,GROUND_Y]},
         {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",kind:"door"} /* v88 回信室（從上層迴廊的大門進去） */
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
