@@ -162,6 +162,7 @@ const HOME_ON_UPDATE = [
   "assets/hd90/trunk/lift.webp",
   "assets/hd90/trunk/lift-chain.webp",
   "assets/hd93/arch-edge-stone.webp",
+  "assets/hd93/well-cage.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */

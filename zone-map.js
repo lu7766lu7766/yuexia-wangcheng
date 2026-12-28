@@ -1204,17 +1204,14 @@ function mapMineDecorPart(room){
 }
 
 function mapAmbushPart(room,d){
-  const s=room.s;let triggered=false,cleared=false;
-  const live=()=>FOES.off?0:s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
+  const s=room.s;let triggered=false;
   return {
     r:0,
     update:()=>{
-      if(cleared||room.done(d.flag))return;
-      if(!triggered&&s.hero.x>(d.triggerX||380)){
-        triggered=true;
-        if(!FOES.off){s.spawnMobs(d.mobs||[[640,"grimoire"],[820,"skeleton"]]);room.say0("礦坑裡的飛書和骷髏湧出來了！打退牠們，路就會開。")}
-        else{cleared=true;room.solve(d.flag)}
-      }else if(triggered&&live()===0){cleared=true;room.solve(d.flag)}
+      if(triggered||room.done(d.flag)||s.hero.x<=(d.triggerX||380))return;
+      triggered=true;
+      if(FOES.off){room.solve(d.flag);return}
+      room.lockAmbush({flag:d.flag,mobs:d.mobs||[[640,"grimoire"],[820,"skeleton"]],say:"礦坑裡的飛書和骷髏湧出來了！打退牠們，路就會開。",clearText:"怪物打退了，路開了。"});
     }
   };
 }

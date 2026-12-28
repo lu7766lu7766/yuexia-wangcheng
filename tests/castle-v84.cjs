@@ -196,6 +196,7 @@ test('A.8：貼圖未載完就切房會蓋暗場等待；失敗／逾時退回�
       rooms: { 'bg-miss': { name: '缺圖房', grid: { x: 6, y: 10, w: 1, h: 1 }, bg: 'm-missing-bg' } }
     });
     CASTLE.loadTimeoutMs = 300;
+    Castle.zones['pro-01'].openings.tower1.push({ id: 'to-miss', dir: 'right', to: 'bg-miss', at: '' }); /* v93 沒登記開口的換房一律不放行 */
     Zones.enter('tower1', 'back');
   });
   await inRoom(page, 'tower1');
@@ -431,13 +432,15 @@ test('jia3-5：等貼圖載入期間切回標題或關閉場景，暗幕必收�
       rooms: { 'slow-bg': { name: '慢房', grid: { x: 6, y: 10, w: 1, h: 1 }, bg: 'sb-bg' } }
     });
     CASTLE.loadTimeoutMs = 400;
+    Castle.zones['pro-01'].openings.tower1.push({ id: 'to-slow', dir: 'right', to: 'slow-bg', at: '' });
     Zones.enter('tower1', 'back');
   });
   await inRoom(page, 'tower1');
-  await page.evaluate(() => {
-    Zones.edgeGo(battleScene.quest, 'slow-bg', 'right', { at: '' });
+  assert.equal(await page.evaluate(() => {
+    const ok = Zones.edgeGo(battleScene.quest, 'slow-bg', 'right', { at: '' });
     backToTitle();
-  });
+    return ok;
+  }), true, '要真的開始載圖，才驗得到載圖途中回標題');
   await page.waitForTimeout(500);
   const titleVisible = await page.evaluate(() => !$('scr-title').classList.contains('hidden'));
   assert.equal(titleVisible, true);

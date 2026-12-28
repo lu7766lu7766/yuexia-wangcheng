@@ -41,6 +41,13 @@
     return {room,cfg,W,X,span};
   };
   const G=Object.fromEntries(Object.keys(LAYOUT).map(N=>[N,geo(N)]));
+  /* 石台在畫面上的左右緣：出口台接到畫面邊，走出去就換房。盤面控制器與資料檢查共用這一份 */
+  const ledgeSpan=(N,id)=>{
+    const g=G[N],room=g.room,site=room.sites[id],door=room.sites[room.door];
+    let [x1,x2]=g.span(site.left,site.right);
+    if(id===room.door){if(g.X(door.x)<g.W/2)x1=0;else x2=g.W}
+    return [x1,x2];
+  };
 
   /* 畫面高度比盤面矮一成：最高的台子（盤面 120）畫在 155，主角頭才不會頂出畫面、跳得過缺口 */
   const K=.9,VY=y=>F-(F-y)*K;
@@ -116,16 +123,14 @@
       const p={z,c,x1,x2,y};plats.push(p);return p;
     };
     const slotArt=s.add.graphics().setDepth(5.3);
-    const doorSite=room.sites[room.door],exitLeft=g.X(doorSite.x)<g.W/2;
     const dyn=[];
     const ledges=[];
     const drawn=paint=>{const n=s.children.list.length;paint();return s.children.list.slice(n)};
     for(const [id,site] of Object.entries(room.sites)){
       if(N==="4"&&id.startsWith("bridge-"))continue;      /* 坑上鋪的石頭當地面，見 FILLS */
       const y=typeof site.y==="function"?null:site.y;
-      let [x1,x2]=g.span(site.left,site.right);
       if(y!==null&&y>=F-2)continue;                       /* 地面的島不用另外做平台 */
-      if(id===room.door){if(exitLeft)x1=0;else x2=g.W}     /* 出口台接到畫面邊，走出去就換房 */
+      const [x1,x2]=ledgeSpan(N,id);
       /* 石塔的頂面就是石頭本身；第 3 房的上層石台另外整條畫 */
       const stonework=y!==null&&(id==="bridge-base"||!/-top$|^stair-|-base$|-mid$/.test(id))&&!(N==="3"&&y===350),top=y===null?F:VY(y);
       /* v93 台子中間有往下的缺口：踏面分成兩段，缺口的蓋子由 passage.js 管 */
@@ -520,7 +525,10 @@
   const puzzle=(N,name,o)=>{
     const g=G[N],r=g.room,entry=r.sites[r.entry],y=typeof entry.y==="function"?F:VY(entry.y);
     const gaps=(PITS[N]?.()||[]).map(([from,to])=>({from,to}));
-    return base(name,"stack-"+N,{width:g.W,carry:true,smallMap:true,noForm:true,noAirJump:true,jumpV:668,solve:"stack-"+N,gaps,hintBy:"石匠",
+    /* 固定高度的石台是進房後才由盤面畫出來的，資料檢查（落點要有東西踩）從這裡看得到 */
+    const supports=Object.entries(r.sites).filter(([,site])=>typeof site.y==="number"&&site.y<F-2)
+      .map(([id,site])=>{const [x1,x2]=ledgeSpan(N,id);return {x1,x2,top:VY(site.y)}});
+    return base(name,"stack-"+N,{width:g.W,supports,carry:true,smallMap:true,noForm:true,noAirJump:true,jumpV:668,solve:"stack-"+N,gaps,hintBy:"石匠",
       doneText:"扣住了！出口打開了。",...o,
       things:[{type:"c1board",id:"board",room:N,x:0,base:F},
         ...(o.before||[]),
