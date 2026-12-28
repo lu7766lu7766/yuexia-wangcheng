@@ -134,6 +134,7 @@ const Zones={
     if(typeof Castle!=="undefined"){
       const gate=Castle.gateStatus(zid);
       if(!gate.open){showTip?.($("tutorialMsg"),gate.reason,true);return false}
+      Castle.markEntered(zid);
     }
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
     activeQuestId=stageId;QuestUi.close();resetBattleInput();
@@ -148,6 +149,7 @@ const Zones={
     const toZone=Castle.zoneOf(toKey)||fromZone;
     const gate=Castle.gateStatus(toZone);
     if(!gate.open){fromRoom.say0(gate.reason);return false}
+    Castle.markEntered(toZone);
     if(opening.oneWay&&opening.short){const zs=zoneWorld(fromZone);if(!zs.short.includes(opening.short))zs.short.push(opening.short);save(true)}
     const carry=Castle.snapshotCarry(s,fromRoom.key,toKey,dir);
     /* 守衛房進出沿用既有 Explore 重啟流程，並帶走變身型態、冷卻與剩餘無敵 */

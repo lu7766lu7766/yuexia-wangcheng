@@ -191,7 +191,7 @@ function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,b
 /* v82 學習紀錄（只存在這台裝置，給「冒險證明」看）：每關每頁第一次作答對不對、答錯幾次、敗北幾次；重打不覆蓋第一次。
    tries／hints＝按下確認的次數、看到提示的次數（累計）；只有從第一次作答就記起的才有這兩欄，舊紀錄沒有＝未知，不可當 0。
    review＝在那一關問的複習題答對沒有。課堂 EXP、戰鬥等級都不看這份。 */
-const STUDY_PAGES={"pro-01":1,"pro-02":2,"pro-03":2,"pro-04":1,"pro-05":1,"ch1-giant":1};
+const STUDY_PAGES={"pro-01":1,"pro-02":2,"pro-03":2,"pro-04":1,"pro-05":1,"ch1-giant":2};
 function validStudy(v){
  v=isRecord(v)?v:{};const n=x=>Number.isInteger(x)&&x>0?Math.min(x,99):0,out={review:{}},old=isRecord(v.review)?v.review:{};
  for(const [id,pages] of Object.entries(STUDY_PAGES)){

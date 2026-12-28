@@ -268,6 +268,8 @@ const Castle={
     if(typeof Teacher!=="undefined"&&Teacher.is?.())return yes;
     if(typeof S!=="undefined"&&Array.isArray(S.lit)&&S.lit.includes(stageId))return yes;
     if(typeof Gates!=="undefined"&&typeof S!=="undefined"&&Gates.entered?.has(S.cls+"/"+stageId))return yes;
+    /* 第 1 章打贏的紀錄在各區自己的存檔，不在 S.lit */
+    if(typeof Chapter1!=="undefined"&&(stageId==="ch1-boss"?Chapter1.beaten():Chapter1.cleared(stageId)))return yes;
     const d=typeof Gates!=="undefined"?Gates.partial||Gates.data:null;
     if(!d)return trial?yes:no;
     const cls=typeof gateClass==="function"?(gateClass(S.cls)||S.cls):String(S?.cls||"");
@@ -276,6 +278,8 @@ const Castle={
     const open=d.classes[cls];
     return !open||open.includes(stageId)?yes:no;
   },
+  /* 從大地圖走進第 1 章的關：這一輪先記下來，老師中途關欄不會把已經在裡面的人趕出去 */
+  markEntered(zoneId){const z=this.zone(zoneId);if(z?.optionalGate&&typeof Gates!=="undefined")Gates.enter(z.stageId||z.id)},
   gateStatus(zoneId){
     const z=this.zone(zoneId);
     if(!z)return {open:false,reason:"找不到這一區"};

@@ -466,7 +466,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(240,860)]}),
 
     "giant-7":room("兩個巨人",{solve:"giant-7",smallMap:true,padR:250,width:1700,carry:true,platforms:[{x1:1540,x2:1950,top:240}],
-      goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：拆石頭裝到右邊那尊，讓牠扛你上去":"目標：讓左邊的巨人站起來，壓下門閂",
+      goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：走上高廊":"目標：打開高廊上的門",
       intro:"上面的門被門閂扣著。兩尊巨人，石頭只有一份。",doneText:"你上到高廊了。",
       hints:[{at:90,text:"左邊那尊站起來會壓到門閂。壓下去就永遠扣住了。"},
              {at:180,text:"門閂扣住後，把三塊石頭拆下來，改裝到右邊那尊身上。",glow:"wake_up"}],
@@ -481,7 +481,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(470,1180)]}),
 
     "giant-8":room("起身廳",{solve:"giant-8",smallMap:true,padR:250,width:1700,carry:true,platforms:[{x1:915,x2:1290,top:355},{x1:1420,x2:1950,top:240}],
-      goal:"目標：組好巨人、填好三個槽，讓牠送你上高廊",doneGoal:"目標：在高廊上走進守衛房",
+      goal:"目標：走上高廊，找到守衛房",doneGoal:"目標：在高廊上走進守衛房",
       intro:"最後一尊。身體裝對，工架上的爐槽才會打開。",doneText:"石巨人把你送上高廊了。",
       hints:[{at:90,text:"三塊身體石先裝對，工架上的三個爐槽才會一個個打開。"},
              {at:180,text:"兩顆圓石加起來要剛好停在綠色區，最大的不一定對。",glow:"at-pwr_foot"}],

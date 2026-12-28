@@ -185,7 +185,8 @@
     let openSlots=null;
     function refresh(quiet){
       /* 第 8 房：整框套著碎石時畫成一塊框石，框單獨拿在手上或放到別處才看得到框 */
-      if(N==="8")sprites.wide.sprite.setAlpha(state.at.wide==="whole"?0:1);
+      const whole8=N==="8"&&state.at.wide==="whole"&&heldId()!=="wide"; /* 抱起來了就算拆下，盤面要放下才改 */
+      if(N==="8")sprites.wide.sprite.setAlpha(whole8?0:1);
       for(const [id,o] of Object.entries(sprites)){
         if(Carry.holding()===o||o.landing||!state.at[id])continue;
         const p=spotOf(id);o.sprite.setPosition(p.x,p.y).setDisplaySize(o.w,room.items[id].height*K).setDepth(depthOf(id)).setVisible(true);
@@ -198,7 +199,7 @@
       }
       for(const {id,p} of dyn){const y=siteY(id);if(y!==null&&y!==p.y){p.y=y;p.z.setPosition(p.z.x,y+8);p.z.body.updateFromGameObject()}}
       if(N==="3"){extra.loose.setVisible(!state.at.wide?.startsWith("whole")&&!has("split-left")&&!has("split-right"));extra.slide.setVisible(state.at.wide==="whole")}
-      if(N==="8"){const clear=has("split-left")&&has("split-right");extra.cover.setVisible(!clear);extra.block.setVisible(has("whole"));extra.loose.setVisible(!has("whole"))}
+      if(N==="8"){const clear=has("split-left")&&has("split-right");extra.cover.setVisible(!clear);extra.block.setVisible(whole8);extra.loose.setVisible(!whole8)}
       for(const [id,im] of Object.entries(ctl)){
         const used=state.on[id]||state.seen?.[id];
         if(id==="key")im.setVisible(!used);else im.setFlipX(!!used);

@@ -217,3 +217,34 @@ test('打贏無名骸骨：結算卡列出信紙那一行和刻名骨牌，之�
   assert.ok(await page.evaluate(() => Chapter1.beaten() && S.clues.includes(Chapter1.CLUE)));
 });
 
+
+test('老師中途關掉第 1 章：人在關內照走、守衛打贏的關照進；沒去過的關擋住', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'stack-2');
+  await page.evaluate(() => { zoneWorld('ch1-giant').solved.push('giant-guard'); Gates.data.classes['112'] = ['pro-01']; });
+  const r = await page.evaluate(() => ({ inside: Castle.gateStatus('ch1-stack').open, cleared: Castle.gateStatus('ch1-giant').open, never: Castle.gateStatus('ch1-frames').open, hub: Castle.gateStatus('ch1').open }));
+  assert.deepEqual(r, { inside: true, cleared: true, never: false, hub: true });
+  await go(page, 'stack-1'); /* 換房不會被擋 */
+  assert.equal(await page.evaluate(() => Castle.resolveTarget('ch1-stack', 'stack-2', '').room), 'stack-2');
+});
+
+test('倒塔重建：抱起整塊框時，手上看得到框、地上剩碎石；敲鈴歸位後恢復整塊', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await go(page, 'stack-8');
+  const look = () => page.evaluate(() => {
+    const b = battleScene.quest.stack, img = k => battleScene.children.list.filter(o => o.texture?.key === k && o.visible).length;
+    return { alpha: b.sprites.wide.sprite.alpha, block: img('c1s-framed-block'), rubble: img('c1s-rubble'), held: b.heldId() };
+  });
+  assert.deepEqual(await look(), { alpha: 0, block: 1, rubble: 1, held: null });
+  const island = await page.evaluate(() => { const b = battleScene.quest.stack; battleScene.quest.place(b.reachX('whole'), b.siteY(b.islandOf('wide')) ?? GROUND_Y); b.pick('wide'); return b.islandOf('wide'); });
+  assert.deepEqual(await look(), { alpha: 1, block: 0, rubble: 2, held: 'wide' }, '在 ' + island);
+  await page.evaluate(() => battleScene.quest.stack.reset?.());
+  await page.waitForFunction(() => battleScene.quest.stack.sprites.wide.sprite.alpha === 0 && !battleScene.quest.stack.heldId(), null, { timeout: 8000 });
+  assert.equal((await look()).block, 1);
+});
+
+test('學習紀錄的頁數跟守衛題目頁數一致', async t => {
+  const page = await open(t);
+  const bad = await page.evaluate(() => Object.entries(STUDY_PAGES).filter(([id, n]) => questPages(QUEST_ROOMS[id]).length !== n).map(([id, n]) => id + n));
+  assert.deepEqual(bad, []);
+});
