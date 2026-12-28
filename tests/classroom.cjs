@@ -379,7 +379,7 @@ test('分班存檔與 CSV 只計入有效且不重複的房間，練習與班級
   const p = await classroom(t);
   const badLit = ['pro-05','pro-05','pro-05','pro-05','pro-05','boss','無效房間'];
   const state = () => p.evaluate(() => {
-    renderMap();refreshChar();checkRelicUnlocks(false);
+    renderMap();refreshChar();
     return [S.lit, roomUnlock('boss').open, S.relics.wolf, $('bossTab').textContent, S.tutorialDone,
       ROOMS.every(r => roomUnlock(r.id).open), $('gameHud').textContent.includes(`已點亮 ${S.lit.length}/5`)];
   });

@@ -1,4 +1,4 @@
-/* v41 手機觸控鍵：右下角弧形、未解鎖變身鍵不佔位、透明度相乘、按住滑出不算放開、舊存檔重置 */
+/* v41 手機觸控鍵：右下角弧形、未取得的變身鍵有提示、透明度相乘、按住滑出不算放開、舊存檔重置 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -39,7 +39,7 @@ async function reloadInGame(p) {
   await p.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !document.getElementById('scr-game').classList.contains('hidden'), null, {timeout: 30000});
 }
 const unlock = (p, on) => p.evaluate(on => {
-  S.relicOverride = on ? {wolf: true, bat: true, mist: true} : {wolf: null, mist: null, bat: null};
+  S.relics = on ? {wolf: true, bat: true, mist: true} : {wolf: false, mist: false, bat: false};
   updateSkillUI();
 }, on);
 const rect = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height}; }, sel);
@@ -71,7 +71,7 @@ const measure = p => p.evaluate(() => {
 /* v40（舊版）在 844×390 的實測：七顆鍵＋文字膠囊的可見面積約 26950 px²、外框約 265×187。 */
 const V40 = {area: 26950, bbox: 265 * 187};
 
-test('觸控鍵：未解鎖的變身鍵不顯示不佔位，面積與外框比 v40 減半以上，各尺寸都不重疊、命中區 ≥ 44px', {timeout: 150000}, async t => {
+test('觸控鍵：未取得的變身鍵仍顯示，面積與外框比 v40 減半以上，各尺寸都不重疊、命中區 ≥ 44px', {timeout: 150000}, async t => {
   const {p} = await open(t);
   await enterGame(p);
   for (const [width, height] of [[844, 390], [667, 375], [740, 360], [932, 430], [1024, 768]]) {
@@ -80,15 +80,15 @@ test('觸控鍵：未解鎖的變身鍵不顯示不佔位，面積與外框比 v
     const tag = width + '×' + height;
     await unlock(p, false);
     const locked = await measure(p);
-    assert.deepEqual(locked.ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'], tag + ' 只留四顆動作鍵');
+    assert.deepEqual(locked.ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic', '狼', '蝙蝠', '霧'].sort(), tag);
     assert.deepEqual(locked.overlaps, [], tag);
     assert.ok(locked.inView && locked.minHit >= 44, tag + JSON.stringify(locked));
-    /* 未解鎖的變身鍵完全不可見、不可按、不佔位 */
+    /* 未取得仍顯示原來的鍵與可閱讀的狀態。 */
     const hidden = await p.evaluate(() => [...document.querySelectorAll('.skill-transform')].map(b => {
       const r = b.getBoundingClientRect();
-      return [getComputedStyle(b).display, r.width, b.getAttribute('aria-disabled'), b.offsetParent === null];
+      return [getComputedStyle(b).display, r.width >= 44, b.querySelector('.skill-state').textContent, b.title];
     }));
-    assert.deepEqual(hidden, [['none', 0, 'true', true], ['none', 0, 'true', true], ['none', 0, 'true', true]], tag);
+    assert.deepEqual(hidden, Array.from({length: 3}, () => ['flex', true, '還沒拿到', '在城裡找得到。']), tag);
     await unlock(p, true);
     const all = await measure(p);
     assert.equal(all.ids.length, 7, tag);
@@ -130,7 +130,7 @@ test('文字膠囊預設隱藏（名稱仍在 aria-label），魔法鍵只留 MP
   const a = await quiet();
   assert.equal(a.labels, 0);
   assert.equal(a.hint, 'none');
-  assert.deepEqual(a.states, ['tMagic:40'], '只有魔法鍵留 MP 數字');
+  assert.deepEqual(a.states, [':還沒拿到', ':還沒拿到', ':還沒拿到', 'tMagic:40'], '取得狀態與魔法 MP 都可讀');
   assert.match(a.aria[0], /^爆衝，/);
   assert.match(a.aria[1], /^瞬殺，.*消耗 40 MP/);
   await p.click('#btnMenu'); await p.click('#menuSettings');
@@ -148,7 +148,7 @@ test('文字膠囊預設隱藏（名稱仍在 aria-label），魔法鍵只留 MP
   assert.deepEqual(shown, {labels: 7, hint: 'block'});
   await p.click('#layoutDone');
   assert.deepEqual(await quiet(), a);
-  assert.equal((await measure(p)).ids.length, 4, '離開編輯後未解鎖的變身鍵再度隱藏');
+  assert.equal((await measure(p)).ids.length, 7, '離開編輯後仍保留提示鍵');
 });
 
 test('透明度只套在各按鍵自己身上：平時 .5、按下 .95，與整體透明度、單鍵透明度相乘；魔力不足看得出來', {timeout: 120000}, async t => {
@@ -260,15 +260,15 @@ test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與�
   await enterGame(p, {tutorial: true});
   const wolf = () => p.evaluate(() => {
     const b = document.querySelector('.t-wolf');
-    return [battleScene.practicing, getComputedStyle(b).display, b.getBoundingClientRect().width > 0, b.getAttribute('aria-disabled')];
+    return [battleScene.practicing, getComputedStyle(b).display, b.getBoundingClientRect().width > 0, b.dataset.state];
   });
-  assert.deepEqual(await wolf(), [true, 'none', false, 'true'], '第一堂課只教移動、跳、打、職技：沒解鎖的狼鍵不出現');
+  assert.deepEqual(await wolf(), [true, 'none', false, 'locked'], '第一堂課只教移動、跳、打、職技：沒解鎖的狼鍵不出現');
   assert.deepEqual((await measure(p)).ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'].sort());
-  await p.evaluate(() => { S.relicOverride.wolf = true; updateSkillUI(); });
+  await p.evaluate(() => { S.relics.wolf = true; updateSkillUI(); });
   assert.deepEqual((await wolf()).slice(0, 3), [true, 'none', false], '就算已有變身，練習課也不出現，不壓到石碑');
-  await p.evaluate(() => { S.relicOverride.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
-  assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
-  /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
+  await p.evaluate(() => { S.relics.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
+  assert.deepEqual(await wolf(), [false, 'flex', true, 'locked'], '練習結束，狼鍵顯示取得提示');
+  /* 自訂位置的變身鍵：取得前後套用同一位置 */
   await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   const w0 = await rect(p, '.t-wolf');
@@ -277,7 +277,7 @@ test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與�
   const w1 = await rect(p, '.t-wolf');
   assert.ok(Math.abs(w1.x - (w0.x - 30)) <= 1.5 && Math.abs(w1.y - (w0.y + 30)) <= 1.5, JSON.stringify([w0, w1]));
   await p.click('#layoutDone');
-  assert.deepEqual(await wolf(), [false, 'none', false, 'true']);
+  assert.deepEqual(await wolf(), [false, 'flex', true, 'locked']);
   await unlock(p, true);
   const w2 = await rect(p, '.t-wolf');
   assert.ok(Math.abs(w2.x - w1.x) <= 1.5 && Math.abs(w2.y - w1.y) <= 1.5, '解鎖後套回自訂位置 ' + JSON.stringify([w1, w2]));
@@ -323,17 +323,17 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await p.click('#layoutDone');
   const combos = [[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1], [0, 1, 0], [0, 0, 1], [0, 1, 1], [0, 0, 0]];
   for (const [w, b, m] of combos) {
-    await p.evaluate(([w, b, m]) => { S.relicOverride = {wolf: !!w, bat: !!b, mist: !!m}; updateSkillUI(); }, [w, b, m]);
+    await p.evaluate(([w, b, m]) => { S.relics = {wolf: !!w, bat: !!b, mist: !!m}; updateSkillUI(); }, [w, b, m]);
     const tag = '解鎖 ' + [w, b, m];
     const info = await measure(p);
     assert.deepEqual(info.overlaps, [], tag + ' 不可重疊 ' + JSON.stringify(info.ids));
-    assert.equal(info.ids.length, 4 + w + b + m, tag);
-    if (w) {
+    assert.equal(info.ids.length, 7, tag);
+    {
       const c = await centerOf(p, '.t-wolf');
       assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, tag + ' 狼鍵跑位 ' + JSON.stringify([target, c]));
     }
     /* 未自訂的鍵各有固定格位：不論解鎖組合都與編輯時相同 */
-    for (const [on, sel, at] of [[b, '.t-bat', rowInEdit[0]], [m, '.t-mist', rowInEdit[1]]]) if (on) {
+    for (const [sel, at] of [['.t-bat', rowInEdit[0]], ['.t-mist', rowInEdit[1]]]) {
       const c = await centerOf(p, sel);
       assert.ok(Math.abs(c.x - at.x) <= 1 && Math.abs(c.y - at.y) <= 1, tag + sel + JSON.stringify([c, at]));
     }
@@ -355,7 +355,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await p.setViewportSize({width: 844, height: 390});
   await p.waitForTimeout(200);
   /* 練習中解鎖了狼：同一位置 */
-  await p.evaluate(() => { S.relicOverride = {wolf: true, bat: null, mist: null}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
+  await p.evaluate(() => { S.relics = {wolf: true, bat: false, mist: false}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
   assert.equal(await p.evaluate(() => battleScene.practicing), true);
   const c = await centerOf(p, '.t-wolf');
   assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '練習中的狼鍵 ' + JSON.stringify([target, c]));
@@ -366,7 +366,7 @@ test('未自訂的變身鍵：部分解鎖時，編輯前、編輯中、離開�
   const {p} = await open(t);
   await enterGame(p);
   for (const [form, sel] of [['wolf', '.t-wolf'], ['bat', '.t-bat'], ['mist', '.t-mist']]) {
-    await p.evaluate(form => { S.relicOverride = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
+    await p.evaluate(form => { S.relics = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
     const before = await centerOf(p, sel);
     await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
     await p.waitForFunction(() => document.querySelector('#scr-game').classList.contains('layout-edit'));

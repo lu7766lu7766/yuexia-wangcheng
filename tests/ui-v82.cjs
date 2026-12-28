@@ -87,16 +87,16 @@ test('v82 左上 HUD 手機高度 ≤60px、移走長廊與班級字樣、進場
   assert.match(await page.locator('#mapMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
 });
 
-test('v82 變身鍵未解鎖隱藏（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
+test('v82 變身鍵未取得時標明（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
   const page = await open(t, { w: 844, h: 390, touch: true, live: true });
   await enterHall(page);
-  const locked = await page.evaluate(() => [...document.querySelectorAll('.skill-transform')].map(el => getComputedStyle(el).display));
-  assert.deepEqual(locked, ['none', 'none', 'none']);
+  const badges = page.locator('.skill-transform.state-locked .skill-state');
+  assert.deepEqual(await badges.allTextContents(), ['還沒拿到', '還沒拿到', '還沒拿到']);
+  for (const badge of await badges.all()) assert.equal(await badge.isVisible(), true);
 
   // 解鎖全部變身並進入探索關卡
   await page.evaluate(() => {
-    S.relics = { wolf: true, mist: true, bat: true };
-    S.relicOverride = { wolf: true, mist: true, bat: true };
+    for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     updateSkillUI();
     ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */
     startQuest('pro-01');
@@ -262,7 +262,7 @@ test('v82 電腦按鍵列：練習完成 3 秒淡出、首獲變身與首進 Bos
   assert.equal(await page.evaluate(() => document.querySelector('.hotkey-row').classList.contains('is-faded')), true, '練習完成約 3 秒後按鍵列應淡出');
 
   // 首次取得變身 → 短暫再現並標亮
-  await page.evaluate(() => { S.lit = ['pro-01']; checkRelicUnlocks(true); });
+  await page.evaluate(() => { grantAbility('wolf', 'test'); });
   await page.waitForTimeout(120);
   const fl = await page.evaluate(() => {
     const row = document.querySelector('.hotkey-row');

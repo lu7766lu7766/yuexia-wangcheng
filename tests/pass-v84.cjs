@@ -61,11 +61,11 @@ const HELPERS = () => {
   window.fails = code => { try { decodePass(code); return ''; } catch (e) { return e.message; } };
   window.flat = code => code.replace(/-/g, '');
   /* 直接改位元再補上正確的檢查碼：做「檢查碼對但內容認不得」的密語。at 是 v3 大地圖區段裡的位置 */
-  window.tamperExt = (code, at, width, value) => {
+  window.tamperExt = (code, at, width, value, legacy = false) => {
     const bits = [...flat(code)].map(ch => passBits(PASS_ALPHABET.indexOf(ch), 5)).join('').slice(0, PASS_V3_BITS);
     let ext = PASS_SPARE.map(([p, w]) => bits.slice(p, p + w)).join('') + bits.slice(PASS_DATA_BITS);
     ext = ext.slice(0, at) + passBits(value, width) + ext.slice(at + width);
-    const next = bits.slice(0, 198) + ext.slice(0, 4) + bits.slice(202, 203) + ext.slice(4, 10) + ext.slice(10);
+    const next = (legacy ? passBits(3, 4) + bits.slice(4, 198) : bits.slice(0, 198)) + ext.slice(0, 4) + bits.slice(202, 203) + ext.slice(4, 10) + ext.slice(10);
     return passText(next + passBits(passCrc(next), 16));
   };
 };
@@ -128,7 +128,7 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
       rest: fails(tamperExt(code, 6, 4, 15)), zone: fails(tamperExt(code, zoneAt, 4, PASS_ZONES.length + 1)),
       /* 每張表：表尾之後那一格亮起來＝新版多出來的東西 */
       tails: [[0, PASS_MILESTONES, 'milestones'], [10, PASS_ECHOES, 'echoes'], [16, PASS_HUB, 'hub'], [29, PASS_FLAGS, 'flags'], [57, PASS_KEYS, 'keys'], [61, PASS_CHESTS, 'chests'], [69, PASS_CITY_ROOMS, 'rooms']]
-        .filter(([, list, slot]) => list.length < PASS_SLOTS[slot]).map(([at, list, slot]) => [slot, fails(tamperExt(code, at + list.length, 1, 1))]),
+        .filter(([, list, slot]) => list.length < PASS_SLOTS[slot]).map(([at, list, slot]) => [slot, fails(tamperExt(code, at + list.length + Number(slot === "hub"), 1, 1, slot === "echoes"))]),
       /* 沒領過卻穿著：矛盾 */
       cheat: fails(tamperExt(code, 0, 6, 0))
     };
@@ -338,13 +338,17 @@ const V87_CODES = [
   [['pro-01', 'pro-02', 'pro-03'], '84000-00000-00000-00000-00000-00000-00000-00000-00000-7ZZG0-08G3G-00BW0-0000G-3G00F-R0000-0G3G0-1S0E'],
   [['pro-03'], '64000-00000-00000-00000-00000-00000-00000-00000-00000-FR000-00G3G-01YA9'],
 ];
-test('v87 的舊密語照樣讀得回來，再匯出還是同一組', { timeout: 90000 }, async t => {
+test('v87 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
     const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
-    return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-04']?.solved.length || 0, encodePass(back(code)).code === code];
+    return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-04']?.solved.length || 0, (() => {
+      const next = encodePass(back(code)).code, decoded = decodePass(next);
+      return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];
+    })()];
   }), V87_CODES);
-  assert.deepEqual(r, V87_CODES.map(([ids]) => [ids.join(), true, 0, true]));
+  assert.deepEqual(r.map(([ids, zones, n, [ok]]) => [ids, zones, n, ok]), V87_CODES.map(([ids]) => [ids.join(), true, 0, true]));
+  for (const [, , , [, next, old]] of r) assert.deepEqual(next, old);
 });
 
 test('v88 分揀室密語往返：單區 60 字；解到一半、整區解完含滑道和密室寶箱，讀回來一樣', { timeout: 90000 }, async t => {
@@ -366,13 +370,17 @@ const V88_CODES = [
   [['pro-01', 'pro-02', 'pro-03', 'pro-04'], '84000-00000-00000-00000-00000-00000-00000-00000-00000-7ZZG0-08G3G-00BW0-0000G-3G00F-R0000-0G3G0-0KR00-000G3-G01GY-R'],
   [['pro-02', 'pro-04'], '84000-00000-00000-00000-00000-00000-00000-00000-00000-BW000-00G3G-00KR0-0000G-3G000-DV'],
 ];
-test('v88 的舊密語照樣讀得回來，再匯出還是同一組', { timeout: 90000 }, async t => {
+test('v88 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
     const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
-    return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-05']?.solved.length || 0, encodePass(back(code)).code === code];
+    return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-05']?.solved.length || 0, (() => {
+      const next = encodePass(back(code)).code, decoded = decodePass(next);
+      return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];
+    })()];
   }), V88_CODES);
-  assert.deepEqual(r, V88_CODES.map(([ids]) => [ids.join(), true, 0, true]));
+  assert.deepEqual(r.map(([ids, zones, n, [ok]]) => [ids, zones, n, ok]), V88_CODES.map(([ids]) => [ids.join(), true, 0, true]));
+  for (const [, , , [, next, old]] of r) assert.deepEqual(next, old);
 });
 
 test('v89 回信室密語往返：單區 60 字；解到一半、整區解完含捷徑梯與三個寶箱，讀回來一樣', { timeout: 90000 }, async t => {

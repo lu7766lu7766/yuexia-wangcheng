@@ -131,12 +131,12 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
     await p.setViewportSize({width, height});
     for (const unlockAll of [false, true]) {
     await p.evaluate(unlockAll => {
-      S.relicOverride = unlockAll ? {wolf:true, bat:true, mist:true} : {wolf:false, bat:false, mist:false};
+      S.relics = unlockAll ? {wolf:true, bat:true, mist:true} : {wolf:false, bat:false, mist:false};
       updateSkillUI();
     }, unlockAll);
     await p.waitForTimeout(50);
     const layout = await p.evaluate(() => {
-      /* 未解鎖的變身鍵不顯示也不佔位；教學中借用的狼會出現 */
+      /* 變身鍵不論是否取得，都保留觸控區。 */
       const buttons = [...document.querySelectorAll('.skill')].filter(b => b.getBoundingClientRect().width > 0);
       const bounds = buttons.map(b => b.getBoundingClientRect());
       const clear = bounds.every((r, i) => {
@@ -160,13 +160,11 @@ test('觸控版面、搖桿指定方向、冷卻、按住與取消、減少動�
       ])];
     });
     assert.deepEqual(layout[4], [], width+'×'+height+' 職技鍵與常駐操作區');
-    const expected = 4 + await p.evaluate(() => document.querySelectorAll('.skill-transform:not(.state-locked)').length);
-    assert.deepEqual(layout.slice(0, 2), [true, expected],JSON.stringify(layout[5]));
-    if (unlockAll) assert.equal(expected, 7);
+    assert.deepEqual(layout.slice(0, 2), [true, 7],JSON.stringify(layout[5]));
     assert.ok(Math.min(layout[2], layout[3]) >= 44);
     }
   }
-  await p.evaluate(() => { document.getElementById('scr-game').classList.add('lesson'); S.relicOverride = {wolf:null, mist:null, bat:null}; updateSkillUI(); });
+  await p.evaluate(() => { document.getElementById('scr-game').classList.add('lesson'); S.relics = {wolf:false, mist:false, bat:false}; updateSkillUI(); });
   await p.locator('#tDash').tap();
   const first = await p.evaluate(() => {
     const {s, h, frame, until} = driver;
@@ -233,7 +231,7 @@ test('三段攻擊保留動作鎖和武器冷卻，職技期間不排隊跳躍�
     const last = s.lastAtk, seq = s.atkSeq;
     tap();
     const active = !!s.dash;
-    S.relicOverride.wolf = true;
+    S.relics.wolf = true;
     BattleInput.attackTap = BattleInput.jumpTap = true;
     s.attack();
     s.transform('狼');
@@ -355,12 +353,12 @@ test('橋頭、跑跳、閃後全跳、空中與霧不能過橋，狼與蝠可�
     for (const dt of [1000/30,1000/60,1000/120,250]) run('短閃',dt);
     run('跑跳',1000/60);
     run('閃後跳',1000/30);
-    S.relicOverride.mist = true;
+    S.relics.mist = true;
     run('霧',100);
     const passed = [];
     for (const [key,form] of [['wolf','狼'],['bat','蝙蝠']]) {
       place(DEMO.bridgeCheckpoint);
-      S.relicOverride[key] = true; s.mana = 100;
+      S.relics[key] = true; s.mana = 100;
       s.transform(form);
       tap();
       if (s.dash || s.form !== form) throw Error('變身中誤啟動');
@@ -675,7 +673,7 @@ test('手機提早按有提示，預輸入被受傷取消，減少動態時中�
     const rescue = tutorialMsg.textContent;
     place(DEMO.bridgeCheckpoint);
     until(() => !s.bridgeBarrier.visible);
-    S.relicOverride.bat = true;
+    S.relics.bat = true;
     s.transform('蝙蝠');
     const flight = tutorialMsg.textContent;
     BattleInput.axisX = 1; until(() => h.x > DEMO.bridgeGap[0] + 60); BattleInput.axisX = 0;
@@ -737,7 +735,7 @@ for (const [job, cost, cooldown, hits, kind, distance, protects] of [
       target.body.moves=false;
       target.body.enable=true;
       s.fxHitstop=()=>{};
-      S.relicOverride.wolf=true;
+      S.relics.wolf=true;
       s.mana=cost-1;
       s.startMagic(1);
       s.updateCooldownUI();

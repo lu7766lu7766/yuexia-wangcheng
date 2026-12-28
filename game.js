@@ -24,32 +24,35 @@ function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
 /* 下一站：還沒點亮、而且老師已經開放的第一間 */
 function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id)&&roomUnlock(room.id).open)}
 
-/* ===== v23 變身遺物（三鑰匙分批解鎖、一鍵切換保留完整操控；設計見 docs/v23-transform-design.md） =====
-   v60 起完成 1／2／3 間房依序解鎖：狼=疾行獸印、霧=透明薄紗、蝠=天空羽翼（Boss 倒下則全部解鎖；老師仍可補發或收回）。
+/* ===== 變身遺物：在城裡取得對應的道具，老師也能補發。 =====
    一鍵狼：點一下衝 0.45 秒（不耗魔），按住就越衝越快、每秒耗 drain 魔力，放開或魔力用完才變回。
    v61 蝠與霧是開關式：點一下變身、上下左右自由飛（放開就停在空中），一直耗魔；再點一次或魔力用完才變回人形。
    蝠最高 300（再高會被上方按鈕遮住）；霧比蝠慢，最高只飄到 240（低於 260 的高台），所以高台與斷橋仍要靠蝠。人回復8/s、手動狼回復15/s。 */
 const RELICS={
- wolf:{form:"狼",name:"疾行獸印",rooms:1,unlockDesc:"完成任 1 房",tiers:[
+ wolf:{form:"狼",name:"疾行獸印",tiers:[
   {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"起步×2.0・急速×20、急速無敵、衝撞12、按住耗魔15/s"},
   {entry:0,regen:15,drain:12,speedMul:2.2,ramDmg:18,ramKnock:260,ramCd:550,desc:"起步×2.2・急速×22、急速無敵、衝撞18、按住耗魔12/s"},
   {entry:0,regen:18,drain:9,speedMul:2.45,ramDmg:26,ramKnock:360,ramCd:420,desc:"起步×2.45・急速×24.5、急速無敵、衝撞26、按住耗魔9/s"}]},
- mist:{form:"霧",name:"透明薄紗",rooms:2,unlockDesc:"完成任 2 房",tiers:[
+ mist:{form:"霧",name:"透明薄紗",tiers:[
   {entry:15,drain:15,speedMul:.72,riseSpeed:170,cap:240,takenMul:.5,desc:"進場15、耗魔15/s、受傷減半、飄得比蝠慢"},
   {entry:12,drain:11,speedMul:.78,riseSpeed:185,cap:240,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
   {entry:10,drain:8,speedMul:.84,riseSpeed:200,cap:240,takenMul:.35,desc:"進場10、耗魔8/s、受傷×0.35"}]},
- bat:{form:"蝙蝠",name:"天空羽翼",rooms:3,unlockDesc:"完成任 3 房",tiers:[
+ bat:{form:"蝙蝠",name:"天空羽翼",tiers:[
   {entry:10,riseDrain:20,glideDrain:8,cap:300,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・平飛8/s、速度×1.25"},
   {entry:10,riseDrain:16,glideDrain:6.5,cap:300,riseSpeed:330,speedMul:1.32,desc:"上升16/s・平飛6.5/s、速度×1.32"},
   {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・平飛5/s、速度×1.4"}]}};
-/* 二段跳：正式版完成 rooms 間房取得（六個角色都一樣）。trial=true 是測試期間先全開，正式上課前改成 false。 */
-const AIR_JUMP={name:"月影之靴",rooms:4,trial:true};
-/* 測試期間：全部裝備與變身都已取得，變身等級可直接切換。正式上課前把 on 改成 false，回到過關取得。 */
+/* 教師測試開關；關卡開放仍讀 TRIAL.on。 */
+const AIR_JUMP={name:"月影之靴",trial:true};
 const TRIAL={on:true};
 const gearTrial=()=>TRIAL.on&&Teacher.is(); /* v78 學生版的裝備一律打到才有；測試期間「全部可換」只留在教師版 */
 {const saved=Teacher.savedTrial();if(saved!==null)TRIAL.on=AIR_JUMP.trial=saved} /* 教師專區切換過就照這台裝置記的 */
 /* ===== v65 紙娃娃裝備：清單與純邏輯在 gear.js，這裡接上存檔。每班一份 S.loot＝{own 打到的, wear 各部位穿的, scraps 鍛造碎片, …} ===== */
-function gearOwned(g){return !!g&&(gearTrial()||!!g.base||(g.room?(S.equipment||[]).some(it=>it.room===g.room):!!g.owned?.())||S.loot.own.includes(g.id))}
+function gearOwned(g){
+ if(!g)return false;
+ if(gearTrial())return true;
+ if(g.id==="b-moon")return airJumpEarned();
+ return !!g.base||(g.room?(S.equipment||[]).some(it=>it.room===g.room):!!g.owned?.())||S.loot.own.includes(g.id)
+}
 /* 這個部位現在穿的：沒穿、沒取得就回到一開始的那件（光靈與光環可以空著） */
 function wornId(slot,job=S.job){
  const w=S.loot.wear,g=gearById(slot==="weapon"?w.weapon[job]:w[slot]);
@@ -68,8 +71,91 @@ function gearMods(list=wornGear()){
  const m={...GEAR_BASE};
  for(const {mod} of [...list,...gearSets(list)])for(const [k,v] of Object.entries(mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
  return m}
-function airJumpEarned(){return validLit(S.lit).length>=AIR_JUMP.rooms||S.boss<=0}
-function airJumpUnlocked(){return AIR_JUMP.trial||airJumpEarned()}
+const ABILITY_VERSION=1;
+const ABILITY_KEYS=[...Object.keys(RELICS),"airJump"];
+const ABILITY_SEARCH="在城裡找得到。";
+const abilityName=key=>key==="airJump"?AIR_JUMP.name:RELICS[key]?.name;
+const emptyAbilities=()=>({wolf:false,mist:false,bat:false,airJump:false});
+function abilityOwned(key,c=S){return ABILITY_KEYS.includes(key)&&c?.relics?.[key]===true}
+function abilityAvailable(key,c=S){
+ return abilityOwned(key,c)||Teacher.is()&&ABILITY_KEYS.includes(key)&&(key==="airJump"?AIR_JUMP.trial:TRIAL.on)
+}
+function relicUnlocked(key){return Object.hasOwn(RELICS,key)&&abilityAvailable(key)}
+function airJumpEarned(){return abilityOwned("airJump")}
+function airJumpUnlocked(){return abilityAvailable("airJump")}
+
+/* 舊紀錄中的守衛、後段房與回程捷徑都代表已越過能力障礙。 */
+const LEGACY_ABILITIES={
+ wolf:{lit:1,stage:"pro-01",city:["engine1","engine2","engine3","square"],branch:"giant"},
+ mist:{lit:2,stage:"pro-02",area:"hall",branch:"frames"},
+ bat:{lit:3,stage:"pro-04",area:"sort",branch:"stack"},
+ airJump:{lit:4,stage:"pro-05",area:"reply"}
+};
+function migrateAbilities(c,legacy=c){
+ const relics=emptyAbilities();
+ for(const key of ABILITY_KEYS)relics[key]=c.relics?.[key]===true;
+ const upgrade=!(c.abilityVersion>=ABILITY_VERSION);
+ if(upgrade){
+  const castle=legacy.castle,quest=legacy.quest||{},lit=validLit(Array.isArray(legacy.lit)?legacy.lit:[]);
+  const has=(list,values)=>Array.isArray(list)&&values.some(value=>list.includes(value));
+  const visited=(id,rooms,{solved=rooms,shortcut=false,guard}={})=>
+   rooms.includes(castle?.room)&&(!castle.zone||castle.zone===id)||
+   [castle?.zones?.[id],quest[id]?.world].some(w=>
+    rooms.includes(w?.here)||has(w?.seen,rooms)||has(w?.solved,solved)||
+    shortcut&&has(w?.short,["trunk"])||guard&&w?.puzzle?.[guard]?.pass===true);
+  const tail=area=>[area+"-7",area+"-8",area+"-9"];
+  for(const [key,{lit:count,stage,city,area,branch}] of Object.entries(LEGACY_ABILITIES)){
+   const override=legacy.relicOverride?.[key];
+   if(Number.isFinite(legacy.boss)&&legacy.boss<=0||override===true){relics[key]=true;continue}
+   if(override===false){relics[key]=false;continue} /* 放回過的要回石座領 */
+   const guard=branch&&branch+"-guard";
+   relics[key] ||= lit.length>=count||lit.includes(stage)||quest[stage]?.pass===true||
+    stage==="pro-01"&&quest.pass===true||
+    !!city&&visited(stage,city,{solved:[...city,"engine2-chain","engine2-fight","engine3-lock"]})||
+    !!area&&visited(stage,tail(area),{shortcut:true,solved:[...tail(area),area+"-short"]})||
+    !!branch&&(quest["ch1-"+branch]?.pass===true||visited("ch1-"+branch,tail(branch),{shortcut:true,solved:[...tail(branch),guard],guard}))||
+    key==="airJump"&&Array.isArray(legacy.loot?.own)&&legacy.loot.own.includes("b-moon");
+  }
+ }
+ c.abilityVersion=upgrade?ABILITY_VERSION:c.abilityVersion;
+ if(!isRecord(c.relics)||Object.keys(c.relics).length!==ABILITY_KEYS.length||
+   ABILITY_KEYS.some(key=>c.relics[key]!==relics[key]))c.relics=relics;
+ delete c.relicOverride;
+ return upgrade
+}
+
+function abilityStatus(key){
+ return abilityOwned(key)?"已取得":abilityAvailable(key)?"教師試用":"還沒拿到"
+}
+function refreshAbilityUI(){
+ updateSkillUI();renderKeyHints();renderRelicPanel();showMainEquipRefresh();refreshChar();
+}
+function reconcileAbilities(notifyRoom=true){
+ const key=FORM_RELIC[battleScene?.form];
+ if(key&&!abilityAvailable(key)){
+  battleScene.revertForm("teacher");
+  if(notifyRoom)battleScene.quest?.onAbilityReturned?.(key);
+ }
+ syncGear();refreshAbilityUI();
+}
+function grantAbility(key,source){
+ if(!ABILITY_KEYS.includes(key)||abilityOwned(key))return false;
+ S.relics[key]=true;
+ /* 房間負責自己的石座演出與操作教學。 */
+ save(true);refreshAbilityUI();
+ if(RELICS[key])flashHotkeyHint("transform",[key]);
+ return true
+}
+function returnAbility(key){
+ if(!abilityOwned(key))return false;
+ const form=RELICS[key]?.form;
+ if(form&&battleScene?.form===form)battleScene.revertForm("teacher");
+ S.relics[key]=false;
+ battleScene?.quest?.onAbilityReturned?.(key);
+ if(key==="airJump"&&S.loot.wear.boots==="b-moon")S.loot.wear.boots="b0";
+ syncGear();save(true);refreshAbilityUI();
+ return true
+}
 /* 只給自動測試用：長廊先不放怪，量動作時才不會被打斷。遊戲裡沒有開關，也不進存檔。 */
 const FOES={off:false};
 const FORM_RELIC={"狼":"wolf","霧":"mist","蝙蝠":"bat"};
@@ -120,42 +206,13 @@ const V23Logic={
   return "available"}
 };
 /* 存檔裡真正升到的等級；測試期間切換的等級另外記，不動到存檔 */
-function relicLevel(key){const t=TRIAL.on&&isRecord(S.trialLevels)?S.trialLevels[key]:0;return [1,2,3].includes(t)?t:savedRelicLevel(key)}
+function relicLevel(key){const t=gearTrial()&&isRecord(S.trialLevels)?S.trialLevels[key]:0;return [1,2,3].includes(t)?t:savedRelicLevel(key)}
 function savedRelicLevel(key){const lv=S.relicLevels&&S.relicLevels[key];return Math.min(3,Math.max(1,lv||1))}
 /* v78 月兔靈：變身的入場與持續耗魔一起打折，畫面與扣魔讀同一份 */
 function relicStats(key){
  const st=RELICS[key].tiers[relicLevel(key)-1],k=battleScene?.gear?.form??1;if(k===1)return st;
  const o={...st};for(const f of ["entry","drain","riseDrain","glideDrain"])if(o[f])o[f]=f==="entry"?Math.round(o[f]*k):o[f]*k;return o}
 function formStats(form){const k=FORM_RELIC[form];return k?relicStats(k):null}
-function relicUnlocked(key){
- const ov=S.relicOverride?S.relicOverride[key]:null;
- if(ov===true)return true; if(ov===false)return false;
- return TRIAL.on||!!(S.relics&&S.relics[key])}
-function relicSource(key){
- const ov=S.relicOverride?S.relicOverride[key]:null;
- if(ov===true)return "老師補發"; if(ov===false)return "老師收回";
- return (S.relics&&S.relics[key])?"自動解鎖":TRIAL.on?"測試開放":"未解鎖"}
-/* 自然解鎖檢查：完成的有效房數達到各遺物的 rooms，或 Boss 倒下。老師補發／收回走 override，不受影響。 */
-function relicHowTo(key){
- const k=KeyInput.first(key);
- return key==="wolf"?"狼・按 "+k+"／狼鍵點一下衝刺，按住就越衝越快":
-  key==="mist"?"霧・按 "+k+"／霧鍵化成霧，可以飄過鐵柵欄":"蝠・按 "+k+"／蝠鍵變蝙蝠，上下左右自由飛"}
-function checkRelicUnlocks(announce){
- if(!S.relics)S.relics={wolf:false,mist:false,bat:false};
- const newly=[];
- const rooms=validLit(S.lit).length,idle=typeof autoStolen!=="undefined"&&autoStolen&&progressMark()===stolenBase;let filled=false;
- for(const key of Object.keys(RELICS))if(!S.relics[key]&&(rooms>=RELICS[key].rooms||S.boss<=0)){
-  S.relics[key]=filled=true;
-  if(relicUnlocked(key))newly.push(key);}
- if(idle&&filled)stolenBase=progressMark(); /* 照過關數補算出來的能力不是新進度：重新整理後不可以因此蓋掉另一局的自動存檔 */
- if(newly.length&&announce){
-  playCue("level-up");
-  const names=newly.map(k=>RELICS[k].name).join("、");
-  setMsg("遺物解鎖："+names+"！"+newly.map(relicHowTo).join("；")+"。");
-  if(battleScene&&battleScene.floatText&&battleScene.hero)
-   battleScene.floatText(battleScene.hero.x,battleScene.hero.y-120,"遺物解鎖："+names,"#f3d27a",30);}
- if(newly.length){save();renderRelicPanel();updateSkillUI();if(typeof flashHotkeyHint==="function")flashHotkeyHint("transform",newly)}
- return newly}
 function grantMoonShards(n,why,announce=true){
  if(!n)return;S.moonShards=(S.moonShards||0)+n;save();renderRelicPanel();
  if(announce)setMsg("取得月光碎片 ×"+n+"（"+why+"），目前 "+S.moonShards+" 枚；3 枚可升一階遺物。")}
@@ -187,7 +244,7 @@ function validWorld(w,zoneId){
  return {here:id(w.here),safe:id(w.safe),solved:list(w.solved),keys:list(w.keys,zoneId&&zoneId!=="pro-01"?null:["drop","moon","bell"]),
   chests:list(w.chests),short:list(w.short),seen:list(w.seen),log};
 }
-function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,relics:{wolf:false,mist:false,bat:false},relicOverride:{wolf:null,mist:null,bat:null},relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[],jobPass:false,loot:freshLoot(),hero:validHero(),quest:validQuest(),study:validStudy(),hallChest:false,told:[]}}
+function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,abilityVersion:ABILITY_VERSION,relics:emptyAbilities(),relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[],jobPass:false,loot:freshLoot(),hero:validHero(),quest:validQuest(),study:validStudy(),hallChest:false,told:[]}}
 /* v82 學習紀錄（只存在這台裝置，給「冒險證明」看）：每關每頁第一次作答對不對、答錯幾次、敗北幾次；重打不覆蓋第一次。
    tries／hints＝按下確認的次數、看到提示的次數（累計）；只有從第一次作答就記起的才有這兩欄，舊紀錄沒有＝未知，不可當 0。
    review＝在那一關問的複習題答對沒有。課堂 EXP、戰鬥等級都不看這份。 */
@@ -256,14 +313,13 @@ function classState(cls){cls=String(cls||"112");if(!isRecord(S.classes))S.classe
  if(!Object.hasOwn(S.classes,cls)||!isRecord(S.classes[cls]))
   Object.defineProperty(S.classes,cls,{value:blankClass(),enumerable:true,writable:true});
  const c=S.classes[cls],b=blankClass();
+ migrateAbilities(c);
  for(const k of ["log","used","skipped","lit","bossStages","clues","equipment","shardsCollected","told"])
   if(!Array.isArray(c[k]))c[k]=b[k];
  c.bossStages=validBossStages(c.bossStages);
  c.bossSeen=validBossSeen(c.bossSeen);
- for(const k of ["exp","relics","relicOverride","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
+ for(const k of ["exp","relicLevels"])if(!isRecord(c[k]))c[k]=b[k];
  for(const key of Object.keys(RELICS)){
-  if(typeof c.relics[key]!=="boolean")c.relics[key]=false;
-  if(typeof c.relicOverride[key]!=="boolean")c.relicOverride[key]=null;
   if(![1,2,3].includes(c.relicLevels[key]))c.relicLevels[key]=1;
  }
  c.seatMin??=b.seatMin;c.seatMax??=b.seatMax;
@@ -310,7 +366,7 @@ function applyClass(cls){const next=String(cls||S.cls||"112"),switched=S.cls!==n
  c.lit=validLit(c.lit);c.bossStages=validBossStages(c.bossStages);
  S.lit=c.lit;S.exp=c.exp;S.log=c.log;S.clues=c.clues;S.boss=c.boss;S.bossStages=c.bossStages;S.used=c.used;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;S.equipment=c.equipment;S.bossSubmit=c.bossSubmit;
- S.relics=c.relics;S.relicOverride=c.relicOverride;S.relicLevels=c.relicLevels;
+ S.abilityVersion=c.abilityVersion;S.relics=c.relics;delete S.relicOverride;S.relicLevels=c.relicLevels;
  S.moonShards=c.moonShards;S.shardsCollected=c.shardsCollected;S.bossShardGranted=c.bossShardGranted;S.loot=c.loot;S.hero=c.hero;S.quest=c.quest;S.jobPass=c.jobPass;S.study=c.study;S.hallChest=c.hallChest;S.told=c.told;
  if(isRecord(c.castle))S.castle=c.castle;else delete S.castle;
  const sm=document.getElementById("seatMin"),sx=document.getElementById("seatMax"),ci=document.getElementById("cls");
@@ -321,7 +377,7 @@ function syncClass(){const c=classState(S.cls);
  c.lit=S.lit;c.exp=S.exp;c.log=S.log;c.clues=S.clues;c.boss=S.boss;c.bossStages=validBossStages(S.bossStages);S.bossStages=c.bossStages;c.used=S.used;
  c.seatMin=S.seatMin;c.seatMax=S.seatMax;
  S.seatMin=c.seatMin;S.seatMax=c.seatMax;c.equipment=S.equipment||[];c.bossSubmit=S.bossSubmit||null;
- c.relics=S.relics||c.relics;c.relicOverride=S.relicOverride||c.relicOverride;
+ c.relics=S.relics||c.relics;
  c.relicLevels=S.relicLevels||c.relicLevels;c.moonShards=S.moonShards||0;
  c.shardsCollected=S.shardsCollected||[];c.bossShardGranted=!!S.bossShardGranted;c.loot=S.loot=checkedLoot(S.loot);c.hero=S.hero=validHero(S.hero);c.quest=S.quest=validQuest(S.quest);c.jobPass=!!S.jobPass;c.study=S.study=validStudy(S.study);c.hallChest=!!S.hallChest;c.told=S.told||=[];
  if(isRecord(S.castle))c.castle=typeof Castle!=="undefined"?Castle.validCastleWorld(S.castle):S.castle;else delete c.castle}
@@ -335,19 +391,31 @@ if(!isRecord(S.classes)){const legacy=blankClass();
  legacy.bossSubmit=S.bossSubmit||null;legacy.bossShardGranted=!!S.bossShardGranted;
  legacy.boss=S.boss==null?100:S.boss;legacy.used=S.used||[];
  legacy.seatMin=S.seatMin||1;legacy.seatMax=S.seatMax||40;legacy.equipment=S.equipment||[];
+ legacy.abilityVersion=S.abilityVersion;
  if(S.relics)legacy.relics=S.relics;if(S.relicOverride)legacy.relicOverride=S.relicOverride;
+ if(isRecord(S.loot))legacy.loot=S.loot;else legacy.loot=freshLoot(S.gearOn);
+ if(isRecord(S.castle))legacy.castle=S.castle;
  if(S.relicLevels)legacy.relicLevels=S.relicLevels;legacy.moonShards=S.moonShards||0;
  legacy.shardsCollected=S.shardsCollected||[];legacy.bossShardGranted=!!S.bossShardGranted;
- if(S.quest)legacy.quest=validQuest(S.quest);
+ if(S.quest)legacy.quest=S.quest;
  legacy.jobPass=S.jobPass??legacy.boss===0;
  S.classes={[String(S.cls||"112")]:legacy}}
 delete S.calmMode; /* v78 拿掉平靜模式，舊存檔開著的也恢復有怪 */
 /* v64 的八件裝備搬進新的部位（每班各一份） */
-for(const c of Object.values(S.classes))if(isRecord(c)&&!isRecord(c.loot))c.loot=freshLoot(S.gearOn);
-delete S.gearOn;S.loot=classState(S.cls).loot;S.hero=classState(S.cls).hero;S.quest=classState(S.cls).quest;S.jobPass=classState(S.cls).jobPass;S.study=classState(S.cls).study;S.hallChest=classState(S.cls).hallChest;S.told=classState(S.cls).told;
+let migrated=false;
+ for(const [id,c] of Object.entries(S.classes)){
+  if(!isRecord(c))continue;
+  if(!isRecord(c.loot))c.loot=freshLoot(S.gearOn);
+  /* 舊分頁有時只留下現行班級的位置副本。 */
+  if(id===String(S.cls||"112")&&!isRecord(c.castle)&&isRecord(S.castle))c.castle=S.castle;
+  if(migrateAbilities(c))migrated=true;
+  classState(id);
+ }
+ delete S.gearOn;
 S.transformMode=S.transformMode==="manual"?"manual":"auto"; /* v24 預設一鍵自動化，老師面板可切手動示範 */
+return migrated
 }
-normalizeState(S);guardAuto();
+const migratedLiveAbilities=normalizeState(S);
 function htmlText(value){return String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
 let pickedJob=S.job,pickedGender=S.gender,currentRoom=null,timerInt=null;
 const revealedRooms=new Map();
@@ -863,6 +931,7 @@ function showTip(el,txt,fade){
 function setMsg(txt,fade=false){showTip($("tutorialMsg"),txt,fade);
  const old=$("battleMsg");if(old)old.textContent=txt}
 function toggleHelp(show){const el=$("helpPanel");if(!el)return;
+ if(show===true||show===undefined&&el.classList.contains("hidden"))renderKeyHints();
  el.classList.toggle("hidden",show===undefined?!el.classList.contains("hidden"):!show);
  if(!el.classList.contains("hidden")){if(battleScene)pauseExplore()}else resumeExplore()}
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
@@ -898,7 +967,7 @@ function refreshInputMode(){document.body.dataset.input=isDesktop()?"keyboard":"
 refreshInputMode();
 if(window.matchMedia){const mq=matchMedia("(hover:hover) and (pointer:fine)");
  if(mq.addEventListener)mq.addEventListener("change",refreshInputMode)}
-applyClass(S.cls);refreshMuteUI();
+applyClass(S.cls);guardAuto(migratedLiveAbilities);refreshMuteUI();
 /* ===== v40 按鍵設定：動作→按鍵（以 e.code 記錄，與鍵盤配置無關），可重新綁定並存 localStorage ===== */
 const KEY_ACTIONS=[
  {id:"left",name:"向左移動",def:["ArrowLeft","KeyA"]},
@@ -1153,21 +1222,21 @@ function toolsTab(name){if(!Teacher.is())name="clues"; /* 學生版只有線索�
  document.querySelectorAll("[data-tools-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.toolsPane!==name));
  if(name==="relics")renderRelicPanel()}
 
-/* ===== v23 老師面板：遺物補發/收回/升級（分班存檔）＋技能鍵四態 ===== */
+/* ===== 教師面板：按班級管理能力與遺物等級 ===== */
+const teacherAbilityActions=key=>`<button onclick="teacherRelic('${key}','grant')" ${abilityOwned(key)?"disabled":""}>補發</button>
+ <button onclick="teacherRelic('${key}','return')" ${abilityOwned(key)?"":"disabled"}>放回石座</button>`;
 function renderRelicPanel(){
  const el=$("relicPanel");if(!el)return;
  const cards=Object.entries(RELICS).map(([k,r])=>{
   const lv=savedRelicLevel(k),un=relicUnlocked(k),st=r.tiers[lv-1],next=r.tiers[lv];
   const pips=[1,2,3].map(i=>`<span class="tier-pip${i<=lv?" on":""}">${i}</span>`).join("");
-  const canUp=un&&lv<3&&(S.moonShards||0)>=UPGRADE_COST;
+  const canUp=abilityOwned(k)&&lv<3&&(S.moonShards||0)>=UPGRADE_COST;
   return `<div class="relic-card${un?"":" locked"}">
    <h3>${r.form}・${r.name} <span class="tier-pips">${pips}</span></h3>
-   <p class="small">狀態：<b>${un?"已解鎖":"未解鎖"}</b>（${relicSource(k)}）｜解鎖：${r.unlockDesc}</p>
+   <p class="small"><b>${abilityStatus(k)}</b>${un?"":"，"+ABILITY_SEARCH}</p>
    <p class="small">目前 Lv${lv}：${st.desc}${next?`<br>下一階 Lv${lv+1}：${next.desc}`:"<br>已滿階"}</p>
    <p class="relic-actions">
-    <button onclick="teacherRelic('${k}','grant')">補發</button>
-    <button onclick="teacherRelic('${k}','revoke')">收回</button>
-    <button onclick="teacherRelic('${k}','auto')">恢復自動</button>
+    ${teacherAbilityActions(k)}
     <button class="primary" ${canUp?"":"disabled"} onclick="upgradeRelic('${k}')">${lv>=3?"已滿階":"升級（"+UPGRADE_COST+" 碎片）"}</button>
    </p></div>`}).join("");
  el.innerHTML=`<p class="relic-head"><b>變身模式：${S.transformMode==="manual"?"手動形態（示範）":"一鍵自動化"}</b>
@@ -1177,9 +1246,12 @@ function renderRelicPanel(){
   <button onclick="teacherShards(1)">碎片 +1</button>
   <button onclick="teacherShards(3)">碎片 +3</button>
   <button onclick="teacherShards(-1)">碎片 −1</button></p>
-  <div class="relic-grid">${cards}</div>
-  <p class="small"><b>二段跳・${AIR_JUMP.name}</b>：${airJumpUnlocked()?"可以使用":"未取得"}｜${AIR_JUMP.trial?"測試期間全部開放，正式版改為":""}完成任 ${AIR_JUMP.rooms} 房取得，六個角色都能用。</p>
-  <p class="small">補發／收回只影響目前班級；收回後即使自然條件已達成也不會自動再解鎖，按「恢復自動」才回到自然判定。
+  <div class="relic-grid">${cards}<div class="relic-card${airJumpUnlocked()?"":" locked"}">
+   <h3>二段跳・${AIR_JUMP.name}</h3>
+   <p class="small"><b>${abilityStatus("airJump")}</b>${airJumpUnlocked()?"，空中再按一次跳。":"，"+ABILITY_SEARCH}</p>
+   <p class="relic-actions">${teacherAbilityActions("airJump")}</p>
+  </div></div>
+  <p class="small">補發與放回石座只影響目前班級。放回後可以回城裡再拿。
   碎片來源：完成房間 +1、擊退序章 Boss +3、示範區拾取。升級立即生效（狼衝撞／霧減耗／蝠減耗加速）。</p>
   <p><button onclick="teleportDemo()">前往變身示範區（斷橋／柵欄／高台）</button>
   <button onclick="teleportGate()">回城門口</button></p>`;
@@ -1189,19 +1261,14 @@ function toggleTransformMode(){
  if(battleScene&&battleScene.autoForm&&S.transformMode==="manual")battleScene.autoForm=null;
  setMsg(S.transformMode==="manual"?"已切換手動形態模式（老師示範）：同鍵再按變回人形。":"已切回一鍵自動化：狼點一下衝刺並自動變回，按住越衝越快到魔力用完。");}
 function teacherRelic(key,act){
- if(!S.relicOverride)S.relicOverride={wolf:null,mist:null,bat:null};
- S.relicOverride[key]=act==="grant"?true:act==="revoke"?false:null;
- if(act==="auto")checkRelicUnlocks(false);
- /* 收回目前形態的遺物：立刻變回人形，避免無遺物還在變身 */
- if(act==="revoke"&&battleScene&&battleScene.form===RELICS[key].form&&battleScene.revertForm)
-  battleScene.revertForm("teacher");
- save();renderRelicPanel();updateSkillUI();showMainEquipRefresh();
- setMsg("老師面板："+RELICS[key].name+" "+(act==="grant"?"已補發給 "+S.cls+" 班":act==="revoke"?"已收回":"已恢復自動判定")+"。");
+ if(!Teacher.is()||!ABILITY_KEYS.includes(key))return;
+ if(act==="grant"&&grantAbility(key,"teacher"))setMsg(abilityName(key)+"已補發給 "+S.cls+" 班。");
+ if(act==="return"&&returnAbility(key))setMsg(abilityName(key)+"已放回石座。");
 }
 function teacherShards(n){S.moonShards=Math.max(0,(S.moonShards||0)+n);save();renderRelicPanel()}
 function upgradeRelic(key){
  const lv=savedRelicLevel(key);
- if(!relicUnlocked(key)){setMsg(RELICS[key].name+" 尚未解鎖，不能升級。");return}
+ if(!Object.hasOwn(RELICS,key)||!abilityOwned(key))return;
  if(lv>=3){setMsg(RELICS[key].name+" 已滿階。");return}
  if((S.moonShards||0)<UPGRADE_COST){setMsg("月光碎片不足：升級需要 "+UPGRADE_COST+" 枚（目前 "+(S.moonShards||0)+"）。");return}
  S.moonShards-=UPGRADE_COST;S.relicLevels[key]=lv+1;if(isRecord(S.trialLevels))delete S.trialLevels[key];save();renderRelicPanel();updateSkillUI();showMainEquipRefresh();
@@ -1230,7 +1297,6 @@ function teleportHero(x,msg){
 }
 /* 技能鍵四態：鎖定/可用/冷卻/缺魔（目前形態=可用且高亮，同鍵切回人形） */
 function updateSkillUI(){
- let lockChanged=false;
  document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
   const form=btn.dataset.form,key=FORM_RELIC[form],st=relicStats(key);
   const active=!!(battleScene&&battleScene.form===form);
@@ -1240,7 +1306,7 @@ function updateSkillUI(){
   const state=V23Logic.skillState({active,unlocked,cdLeft,mana,entry:st.entry});
   /* 手感優化：DOM 只在值變動時寫入：同值 setAttribute/dataset 也會觸發 MutationObserver 與樣式重算 */
   if(btn.dataset.state!==state)btn.dataset.state=state;
-  if(btn.classList.contains("state-locked")!==(state==="locked")){btn.classList.toggle("state-locked",state==="locked");lockChanged=true} /* 未解鎖的變身鍵不顯示也不佔位，解鎖時要重新套用位置 */
+  btn.classList.toggle("state-locked",state==="locked");
   btn.classList.toggle("state-cooldown",state==="cooldown");
   btn.classList.toggle("state-nomana",state==="nomana");
   btn.classList.toggle("state-available",state==="available");
@@ -1249,16 +1315,14 @@ function updateSkillUI(){
   if(state==="cooldown"){btn._cdTotal=Math.max(btn._cdTotal||0,cdLeft)}else btn._cdTotal=0;
   const cdPct=state==="cooldown"?Math.round(cdLeft/btn._cdTotal*100):0;
   if(btn._cdPct!==cdPct){btn._cdPct=cdPct;btn.style.setProperty("--cd-pct",cdPct+"%")}
-  const dis=state==="locked"?"true":"false";
-  if(btn.getAttribute("aria-disabled")!==dis)btn.setAttribute("aria-disabled",dis);
   const badge=btn.querySelector(".skill-state");
-  const label=active?"變身中":state==="locked"?"🔒未解鎖":state==="cooldown"?Math.ceil(cdLeft/1000)+"秒冷卻":
+  const label=active?"變身中":state==="locked"?"還沒拿到":state==="cooldown"?Math.ceil(cdLeft/1000)+"秒冷卻":
    state==="nomana"?"MP不足":(st.entry?"MP"+st.entry:"可用");
   if(badge&&badge.textContent!==label)badge.textContent=label;
-  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"||form!=="狼"?"，變身中，再按變回人形":"，變身中，按住持續衝刺，放開變回人形"):"，"+label);
+  const al="變身"+form+"（"+RELICS[key].name+"）"+(active?(S.transformMode==="manual"||form!=="狼"?"，變身中，再按變回人形":"，變身中，按住持續衝刺，放開變回人形"):"，"+label+(unlocked?"":"，"+ABILITY_SEARCH));
   if(btn.getAttribute("aria-label")!==al)btn.setAttribute("aria-label",al);
+  if(btn.title!==(unlocked?"":ABILITY_SEARCH))btn.title=unlocked?"":ABILITY_SEARCH;
  });
- if(lockChanged)dispatchEvent(new Event("touch-layout-refresh"));
  syncExploreDim();
 }
 function syncExploreDim(){
@@ -1390,17 +1454,15 @@ function openLesson(id){const u=roomUnlock(id);if(!u.open){lockedMsg(id);return}
 function hint(i){const out=$("hintOut");if(out)out.textContent="提示："+currentRoom.hints[i]}
 /* 點亮房間與發獎：教材頁和探索關卡共用。list＝拿到什麼，gift＝首通送的武器，message＝回長廊顯示的一行字 */
 function awardRoom(room,xp=0){
- const first=!S.lit.includes(room.id),hadAirJump=airJumpUnlocked(),list=[];
+ const first=!S.lit.includes(room.id),list=[];
  if(first){S.lit.push(room.id);battleScene?.syncDoors()}
  const got=grantDrop(room),gift=first?roomGift(S.loot,S.job,room.id):null,leveled=gainHeroXp((first?HERO_LEVEL.room:0)+xp);
  if(first)grantMoonShards(1,"完成"+room.name,false);
- const relics=checkRelicUnlocks(false),next=nextRoom();
+ const next=nextRoom();
  if(gift)list.push(gift.g?GEAR_RARE[gift.g.rare].name+"武器「"+gift.g.name+"」":"鍛造碎片 +"+gift.scraps);
  if(got)list.push("獲得「"+got.name.replace(/^稱號：/,"")+"」");
  if(first)list.push("月光碎片 +1");
  if(leveled)list.push("升到 Lv "+leveled);
- for(const k of relics)list.push("解鎖「"+RELICS[k].name+"」（"+relicHowTo(k)+"）");
- if(!hadAirJump&&airJumpUnlocked())list.push("取得「"+AIR_JUMP.name+"」（空中再按一次跳，二段跳）");
  const parts=[room.name+(first?"點亮！":"已點亮"),...list];
  parts.push("下一站："+(next?.name||(S.lit.length<ROOMS.length?"等老師開放下一關":S.boss>0?"Boss 封印戰":"已完成序章")));
  if(first)parts.push("記得到選單存檔");
@@ -1437,8 +1499,8 @@ function renderEquip(){
  const card=g=>{const on=gearWorn(g.id);
   return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${g.good}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:""}</button>`};
  const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
-  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:r.unlockDesc+"解鎖"}</em></p>
-   <span class="gear-lv">${TRIAL.on&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
+  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH}</em></p>
+   <span class="gear-lv">${gearTrial()&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
  const detail=g=>{if(!g)return `<div class="gear-detail"><p><span>還沒有打到這個部位的裝備。打倒怪物、守衛和 Boss 都有機會掉。</span></p></div>`;
   const on=gearWorn(g.id),set=gearSetOf(g.id),mate=set&&gearById(set.need.find(id=>id!==g.id));
   const act=on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`;
@@ -1452,8 +1514,8 @@ function renderEquip(){
  <section class="gear-main">
   <p id="gearStatus" role="status" hidden></p>
   <div class="gear-tabs" role="tablist" aria-label="裝備部位">${tabs}</div>
-  ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
-  ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"&&!TRIAL.on?"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。":gearTab==="relic"?"測試期間變身全部開放。":gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
+  ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div><p class="small">二段跳・${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH}</p>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
+  ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"教師測試可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
  </section>`;
  const box=el.querySelector(".gear-cards");
  if(box){if(keep!==null)box.scrollTop=keep;else box.querySelector(".pick")?.scrollIntoView({block:"nearest"})}
@@ -1520,7 +1582,7 @@ function craftGear(){
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);if(!pool.length||S.loot.scraps<cost)return;
  const bag=pool.flatMap(g=>Array(g.rare===1?3:2).fill(g)),g=bag[Math.floor(Math.random()*bag.length)];
  S.loot.scraps-=cost;S.loot.own.push(g.id);gearNew.add(g.id);playCue("gear-equip");gearPick=g.id;gearChanged(`[data-gear="${g.id}"]`);$("equip").querySelector(".gear-card.pick")?.scrollIntoView({block:"nearest"})}
-function setTrialLevel(key,lv){if(!TRIAL.on||!RELICS[key]||![1,2,3].includes(lv))return;
+function setTrialLevel(key,lv){if(!gearTrial()||!RELICS[key]||![1,2,3].includes(lv))return;
  S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playCue("gear-equip");gearChanged();renderRelicPanel()}
 function setTrialHeroLv(lv){if(!TRIAL.on)return;
  S.trialHeroLv=HERO_LEVEL.trial.includes(lv)?lv:0;playCue("gear-equip");gearChanged()}
@@ -1633,7 +1695,7 @@ function bossHit(n,why,inBattle){if(!roomUnlock("boss").open||S.boss<=0||n<=0){b
  $("bossMsg").textContent=why+"，Boss -"+n+" HP";
  if(S.boss<=0){bossUI();renderMap();
    if(!S.bossShardGranted){S.bossShardGranted=true;grantMoonShards(3,"擊退序章 Boss",!inBattle)}
-   checkRelicUnlocks(true);syncGear();updateSkillUI()}
+   syncGear();updateSkillUI()}
  save(true)}
 const BOSS_PHASE_DMG=[30,30,40];
 /* 黑板與實戰共用的唯一「完成階段」入口：檢查未完成→寫階段→扣血→首次獎勵→儲存。 */
@@ -1682,8 +1744,8 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="裝備庫,"+csvCell(JSON.stringify(S.loot))+"\n";
  csv+="戰鬥等級,"+S.hero.lv+","+S.hero.xp+"\n";
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
- csv+="遺物,"+Object.keys(RELICS).map(k=>k+":"+(S.relics&&S.relics[k]?1:0)).join("|")+"\n";
- csv+="遺物覆寫,"+Object.keys(RELICS).map(k=>k+":"+(S.relicOverride&&S.relicOverride[k]===true?1:S.relicOverride&&S.relicOverride[k]===false?0:"")).join("|")+"\n";
+ csv+="能力版本,"+c.abilityVersion+"\n";
+ csv+="遺物,"+ABILITY_KEYS.map(k=>k+":"+Number(abilityOwned(k))).join("|")+"\n";
  csv+="遺物等級,"+Object.keys(RELICS).map(k=>k+":"+savedRelicLevel(k)).join("|")+"\n";
  csv+="月光碎片,"+(S.moonShards||0)+"\n";
  csv+="已拾碎片,"+(S.shardsCollected||[]).join("|")+"\n";
@@ -1717,8 +1779,14 @@ function csvDay(value,label){
 /* 換了一份進度（匯入 CSV、讀取紀錄、新的冒險）：所有畫面跟著更新 */
 function afterStateChange(){
  if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
- Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();syncGear();checkRelicUnlocks(false);save();refreshChar();renderMap();renderClues();renderExp();bossUI();showMainEquipRefresh();renderRelicPanel();updateSkillUI();}
-function adoptState(data){normalizeState(JSON.parse(JSON.stringify(data)));S.autoRev=readAuto()?.rev||"";applyClass(S.cls);afterStateChange()}
+ Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();reconcileAbilities(false);save();renderMap();renderClues();renderExp();bossUI();}
+function adoptState(data,legacyPass=false){
+ const migrated=normalizeState(JSON.parse(JSON.stringify(data))),auto=readAuto();
+ S.autoRev=auto?.run===S.run?auto?.rev||"":"";
+ applyClass(S.cls);
+ if(migrated||legacyPass)preserveOtherAuto(auto);
+ afterStateChange();
+}
 $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!Teacher.is())return;
  try{
   const t=await f.text();if(!Teacher.is())return;
@@ -1727,7 +1795,7 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","能力版本","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -1790,17 +1858,26 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   if(kv["戰鬥等級"])c.hero=validHero({lv:kv["戰鬥等級"][0],xp:kv["戰鬥等級"][1]});
   if(kv["Boss結算"]?.[0])c.bossSubmit=submission;
   const parseKvList=(v)=>{const o={};(v||[]).join(",").split("|").filter(Boolean).forEach(x=>{const i=x.indexOf(":");if(i>0)o[x.slice(0,i)]=x.slice(i+1)});return o};
-  if(kv["遺物"]){const o=parseKvList(kv["遺物"]);Object.keys(RELICS).forEach(k=>{if(o[k]!==undefined)c.relics[k]=o[k]==="1"})}
-  if(kv["遺物覆寫"]){const o=parseKvList(kv["遺物覆寫"]);Object.keys(RELICS).forEach(k=>{if(o[k]==="1")c.relicOverride[k]=true;else if(o[k]==="0")c.relicOverride[k]=false;else if(o[k]==="")c.relicOverride[k]=null})}
+  if(kv["遺物"]){const o=parseKvList(kv["遺物"]);for(const k of ABILITY_KEYS)if(o[k]==="0"||o[k]==="1")c.relics[k]=o[k]==="1"}
+  const oldAbilities=!kv["能力版本"]&&(replaces||kv["遺物"]||kv["遺物覆寫"]);
+  if(oldAbilities){
+   delete c.abilityVersion;
+   c.relicOverride={};
+   const overrides=parseKvList(kv["遺物覆寫"]);
+   for(const k of ABILITY_KEYS)if(overrides[k]==="0"||overrides[k]==="1")c.relicOverride[k]=overrides[k]==="1";
+  }
   if(kv["遺物等級"]){const o=parseKvList(kv["遺物等級"]);Object.keys(RELICS).forEach(k=>{if(o[k])c.relicLevels[k]=Math.min(3,Math.max(1,+o[k]||1))})}
   if(kv["月光碎片"])c.moonShards=Math.max(0,+kv["月光碎片"][0]||0);
   if(kv["已拾碎片"])c.shardsCollected=kv["已拾碎片"].join(",").split("|").filter(Boolean);
-  if(kv["探索關卡"]&&kv["探索關卡"][0]){try{c.quest=validQuest(JSON.parse(kv["探索關卡"][0]))}catch{c.quest=validQuest()}}
+  if(kv["探索關卡"]&&kv["探索關卡"][0]){try{c.quest=JSON.parse(kv["探索關卡"][0])}catch{c.quest={}}}
   if(kv["學習紀錄"]&&kv["學習紀錄"][0]){try{const d=JSON.parse(kv["學習紀錄"][0]);c.study=validStudy(d);c.hallChest=d?.hallChest===true;c.told=Array.isArray(d?.told)?d.told.map(String):[]}catch{c.study=validStudy()}}
   if(kv["換職業機會"])c.jobPass=kv["換職業機會"][0]==="1";else if(kv["BossHP"]||kv["已點亮房間"])c.jobPass=c.boss===0; /* 只有課堂紀錄的檔不動它 */
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
-  S.started=true;delete S.slot;applyClass(cls);afterStateChange();
+  const migrated=migrateAbilities(c,replaces?{...c,castle:null}:c);
+  S.started=true;delete S.slot;applyClass(cls);
+  if(migrated)preserveOtherAuto();
+  afterStateChange();
   alert("已還原 "+cls+" 班存檔：點亮 "+c.lit.length+"/5 房、EXP "+Object.values(c.exp).reduce((a,b)=>a+b,0)+"、Boss HP "+c.boss);
  }catch(err){alert("CSV 還原失敗："+err.message)}};
 $("bossFace").setAttribute("role","img");$("bossFace").setAttribute("aria-label","迷途信使");
@@ -2311,6 +2388,19 @@ bindTouch("tJump", "jump"); bindTouch("tAtk", "attack"); bindTouch("tDash", "das
 for(const [id,prop] of [["tDash","dashTap"],["tMagic","magicTap"]]){
   $(id).addEventListener("click",e=>{if(e.detail===0)BattleInput[prop]=battleScene?.dashDirection(prop==="dashTap")||false});
 }
+/* 觸控鍵未取得時仍可點開提示，沿用既有排位與教學模式的隱藏規則。 */
+const abilityControlStyle=document.createElement("style");
+abilityControlStyle.textContent=`
+ .touch .skill-transform.state-locked{display:flex;--rest-o:.8;filter:saturate(.2)}
+ .touch .skill-transform.state-locked .skill-state{
+  display:block;position:absolute;left:50%;bottom:var(--inset);transform:translateX(-50%);
+  z-index:4;padding:1px 2px;border-radius:3px;background:#0a0d2b;
+  color:#fff7df;font-size:calc(9px * var(--u));line-height:1.2;font-weight:900;letter-spacing:0;
+  white-space:nowrap;pointer-events:none
+ }
+ .touch .skill-transform.state-locked .skill-ico{transform:translateY(-12%)}
+`;
+document.head?.appendChild(abilityControlStyle);
 /* v23 變身鍵 pointerdown 觸發（不等 click）：搖桿＋攻擊＋變身可同時多指；同鍵再按切回人形。
    click 只處理鍵盤 Enter/Space（detail=0），避免 pointerdown 後 click 二次切換。 */
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
@@ -2319,7 +2409,9 @@ document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
     for(const id of pointers){try{if(btn.hasPointerCapture(id))btn.releasePointerCapture(id)}catch(_){}}
     pointers.clear();btn.classList.remove("pressed")});
   skillDown.set(btn,e=>{
-    e.preventDefault();if(!keyGameActive())return;pointers.add(e.pointerId);
+    e.preventDefault();if(!keyGameActive())return;
+    if(!relicUnlocked(FORM_RELIC[btn.dataset.form])){transform(btn.dataset.form);return}
+    pointers.add(e.pointerId);
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     btn.classList.add("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=true;transform(btn.dataset.form);});
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,e=>{
@@ -2480,18 +2572,31 @@ function renderKeyHints(){
  const row=document.querySelector(".hotkey-row");
  if(row){
   const i=(k,t,tag)=>'<span'+(tag?' data-hk="'+tag+'"':'')+'><i>'+htmlText(k)+'</i>'+t+'</span>';
+  const label=(key,name)=>name+(relicUnlocked(key)?"":"・還沒拿到");
   row.innerHTML=i(KeyInput.first("left")+KeyInput.first("right"),"移動")+i(KeyInput.first("jump"),"跳")+i(KeyInput.first("attack"),"攻擊")+
    i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"進門")+
-   i(KeyInput.first("wolf"),"狼衝","wolf")+i(KeyInput.first("bat"),"蝠飛","bat")+i(KeyInput.first("mist"),"霧穿","mist");
+   i(KeyInput.first("wolf"),label("wolf","狼衝"),"wolf")+i(KeyInput.first("bat"),label("bat","蝠飛"),"bat")+i(KeyInput.first("mist"),label("mist","霧穿"),"mist");
+  if(Object.keys(RELICS).some(key=>!relicUnlocked(key)))row.insertAdjacentHTML("beforeend","<span>"+ABILITY_SEARCH+"</span>");
   scheduleHotkeyFade(3000)}
- const help=$("helpKeys");
+ const help=$("helpKeys"),status=key=>abilityAvailable(key)?"":"（還沒拿到）";
  if(help)help.innerHTML='<b>電腦</b><br>左 '+kbd("left")+'　右 '+kbd("right")+' 移動<br>'+
-  kbd("jump")+' 跳躍，空中再按一次二段跳（蝠、霧：上升，↑ 也可以）　'+kbd("down")+' 蝠、霧下降<br>'+
+  kbd("jump")+' 跳躍・二段跳是空中再按一次'+status("airJump")+'；蝠、霧：上升（↑ 也可以）、'+kbd("down")+' 下降<br>'+
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
-  kbd("door")+' 進門、對話、查看（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝　'+kbd("bat")+' 蝠飛　'+kbd("mist")+' 霧穿（狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回）<br>'+
-  '<span class="small">按鍵可在「選單 → 設定」自行更換。</span>';
+  kbd("door")+' 進門、對話、查看（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝'+status("wolf")+'　'+kbd("bat")+' 蝠飛'+status("bat")+'　'+kbd("mist")+' 霧穿'+status("mist")+'<br>狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回。<br>'+
+  '<span class="small">'+(ABILITY_KEYS.some(key=>!abilityAvailable(key))?'在城裡找得到能力道具。<br>':'')+
+  '按鍵可在「選單 → 設定」自行更換。</span>';
+ const touchHelp=help?.nextElementSibling;
+ if(touchHelp)touchHelp.innerHTML='<b>手機</b><br>左手推搖桿移動。角色頭上出現「！」時，往上推就能互動。<br>'+
+  '右手操作攻擊、職技、魔法和跳躍。推搖桿可指定職技方向。取得二段跳後，空中再按一次跳。<br>'+
+  '狼衝'+status("wolf")+'・蝠飛'+status("bat")+'・霧穿'+status("mist")+'。狼點一下短衝，按住加速；蝠和霧用搖桿飛行，再點一次或魔力用完就變回。<br>'+
+  '扇形遮罩表示冷卻，紅框表示缺魔，變身中亮金色。<br>'+
+  '在「選單 → 設定」可調整按鍵位置、大小和透明度，或切換浮動與固定搖桿。';
+ /* 首頁保留較舊的備援文案，遊戲載入後讓說明跟目前版本一致。 */
+ for(const line of touchHelp?.nextElementSibling?.childNodes||[]){
+  if(line.nodeType===3&&line.nodeValue.includes("變身完成房間"))line.nodeValue="變身和二段跳的道具可以在城裡找到。";
+ }
  const foot=document.querySelector(".title-foot");
  if(foot){const door=KeyInput.first("door");
   foot.textContent="答錯不扣血，開口有經驗。左右移動・"+(door==="↑"?"上方向":door)+"進門・"+kbHint("jump")+"跳・"+kbHint("attack")+"攻擊・"+
@@ -2552,7 +2657,7 @@ const TouchLayout=(()=>{
   if(d&&d.s!==1)e.style.setProperty("--s",String(d.s));else e.style.removeProperty("--s"); /* 只縮放圓面，觸控外框仍 ≥44px */
   if(!d||d.x==null||d.y==null){e.classList.remove("ctl-custom");e.style.left=e.style.top="";return null}
   e.classList.add("ctl-custom");
-  const hw=e.offsetWidth/2,hh=e.offsetHeight/2; /* 隱藏中（未解鎖）寬度為 0，解鎖顯示時會再套用一次 */
+  const hw=e.offsetWidth/2,hh=e.offsetHeight/2; /* 教學期間變身鍵隱藏，離開時會重新套用。 */
   const cx=clamp(b.X+d.x*b.W,b.L2+hw,b.R2-hw),cy=clamp(b.Y+d.y*b.H,b.T+hh,b.BB-hh);
   e.style.left=cx+"px";e.style.top=cy+"px";
   return{cx,cy}}
@@ -3959,7 +4064,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!field)setMsg( st.name + " HP " + st.hp + " 攻擊 " + st.atk + " 暴擊 " +
       Math.round(st.crit * 100) + "%。"+(isDesktop()?kbSummary():"左手搖桿移動・右手職技、魔法、跳躍和攻擊・頭上出現「！」就往上推搖桿")+"；打破燭台掉愛心。" + missNote,
       !missN);
-    checkRelicUnlocks(false);this.syncFoes();
+    this.syncFoes();
     this.hallNews();
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
@@ -5054,6 +5159,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(job==="mechanic"){this.airSpinAt=time;this.airSpinFace=this.face}
     playSfx("jump",{form:this.form,air:true});
     this.airStep(h.x,y,job);
+    this.quest?.onAirJump?.();
   }
   /* 二段跳腳下的踏點：三職各自的顏色，鑑定師是魔法陣 */
   airStep(x,y,job){
@@ -5527,7 +5633,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* v23 變身：同鍵開關、他鍵直接切換、無到期只耗魔；遺物未解鎖/冷卻/缺魔擋下並提示 */
   transform(f) {
     if (this.handsOff) return;
-    if (this.quest?.data?.noForm && !this.quest.done(this.quest.data.solve)) return this.quest.say0?.("這裡變身會把石頭撞亂，用走的就好。");
     if (this.ended || this.dead || (this.dash&&!this.dash.hold) || this.cast || !this.hero) return;
     const now = this.time.now;
     if(this.autoForm&&this.form===f)return; /* v25 衝刺中的狼連點忽略；他形態可連招接續 */
@@ -5538,8 +5643,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       return; }
     const key=FORM_RELIC[f]; if(!key)return;
     if(!relicUnlocked(key)){
-      setMsg("🔒 遺物「"+RELICS[key].name+"」尚未解鎖（"+RELICS[key].unlockDesc+"）。");
-      updateSkillUI();return}
+      setMsg("還沒拿到「"+RELICS[key].name+"」。"+ABILITY_SEARCH,true);return}
+    if (this.quest?.data?.noForm && !this.quest.done(this.quest.data.solve)) return this.quest.say0?.("這裡變身會把石頭撞亂，用走的就好。");
     if(!this.formAnims[key]){
       const token=this.transformArtToken={};
       setMsg("正在準備"+RELICS[key].name+"…");

@@ -11,7 +11,7 @@ function readSlots(){
  try{if(raw&&!localStorage.getItem(SLOT_STORE+"-broken"))localStorage.setItem(SLOT_STORE+"-broken",raw)}catch(e){}
  return Array(SLOT_COUNT).fill(null)}
 function writeSlots(list){localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
-function classProgress(c){return isRecord(c)&&!!(c.lit?.length||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0||worldProgress(q.world)))||castleProgress(c))}
+function classProgress(c){return isRecord(c)&&!!(c.lit?.length||ABILITY_KEYS.some(key=>abilityOwned(key,c)||!c.abilityVersion&&c.relicOverride?.[key]===true)||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||c.quest?.pass===true||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0||worldProgress(q.world)))||castleProgress(c))}
 /* v85 大地圖：走到別的房間、啟用回音門、記下歇腳處、領過探索獎勵也算有進度 */
 function castleProgress(c){return isRecord(c.castle)&&!!progressCastle(c.castle,isRecord(c.quest)?c.quest:{})}
 /* v82 城門分區：解開機關、拿到東西、走到第二個房間才算有進度 */
@@ -59,7 +59,7 @@ let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false,stolenBase=null;
 /* v85 同一局開在兩個分頁：自動存檔每寫一次換一個版次 rev，這個分頁上次看到的版次記在 S.autoRev（和進度同一份，要嘛一起寫進分頁、要嘛都沒寫）。
    版次對不上＝另一個分頁已經往前玩了：這邊不可以拿舊的蓋回去，等玩家回到這個分頁就換成最新的那一份。 */
 function writeLive(){try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S));return true}catch(e){return false}}
-function autoBehind(a=readAuto()){return hasLive()&&!!a&&a.run===S.run&&(a.rev||"")!==(S.autoRev||"")}
+function autoBehind(a=readAuto()){return hasLive()&&!!S.run&&!!a&&a.run===S.run&&(a.rev||"")!==(S.autoRev||"")}
 /* 正在做不能無聲打斷的事：打守衛、最終 Boss、看對話或答題、老師面板、教材頁 */
 function midTask(){const q=battleScene?.quest,on=id=>!$(id).classList.contains("hidden");
  return on("scr-main")||on("teacherPanel")||on("scr-game")&&(bossArenaOn||QuestUi.open||!!q?.fighting)}
@@ -77,7 +77,7 @@ function syncAuto(){
   if(!playing&&!title)backToTitle();
   if(battleScene)battleScene.stale=true; /* 背後的場面是舊進度的，回遊戲時要重開 */
   if(typeof CastleRun!=="undefined")CastleRun.reset();
-  adoptState(a.data);S.started=true;S.run=a.run;S.autoRev=a.rev;autoMark=autoMarkNow();autoStolen=false;save();refreshChar();
+  adoptState({...a.data,started:true,run:a.run||a.data.run});autoMark=autoMarkNow();autoStolen=false;save();refreshChar();
   if(playing){enterFromJournal(true);setTimeout(()=>setMsg("已接上另一個分頁的最新進度。"),1600)}else refreshTitle(); /* 進房會先寫房間說明，晚一點再講 */
  }finally{syncing=false}
  return true}
@@ -126,8 +126,9 @@ function flushAuto(note){
  if(typeof S==="undefined"||deviceWiped||!hasLive()||!S.run)return false;
  const mark=autoMarkNow();if(mark===autoMark)return !autoStolen;
  if(autoStolen&&progressMark()===stolenBase)return false; /* 自動存檔現在是另一局的：光是換房、進出門不算新進度，不寫回去 */
- if(autoBehind())return false; /* 同一局在另一個分頁玩得比較新 */
- if(!S.fromPass&&!hasProgress({...S,started:false}))return false;
+ const previous=readAuto();
+ if(autoBehind(previous))return false; /* 同一局在另一個分頁玩得比較新 */
+ if(!S.fromPass&&previous?.run!==S.run&&!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run,rev}));S.autoRev=rev;writeLive();autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
@@ -138,9 +139,9 @@ function askLose(what){return !atRisk()||confirm("這一局還沒存進紀錄格
 function loadAuto(){
  const a=readAuto();if(!a)return false;
  if(syncAuto()){if($("scr-game").classList.contains("hidden"))enterFromJournal(true);return true}
- if(hasLive()&&a.run===S.run){closeSlots(false);closeMenu(false);enterFromJournal(false);return true} /* 就是目前這局 */
+ if(hasLive()&&S.run&&a.run===S.run){closeSlots(false);closeMenu(false);enterFromJournal(false);return true} /* 就是目前這局 */
  if(unsaved()&&!askLose("讀取自動存檔"))return false; /* 另一個分頁蓋過自動存檔時，這邊的進度只剩這一份 */
- closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(a.data);S.started=true;S.run=a.run;
+ closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState({...a.data,started:true,run:a.run||a.data.run});
  autoMark=autoMarkNow();autoStolen=false;save(); /* 剛讀進來的不必再寫回去 */
  refreshChar();setMsg("接著上次的冒險。");enterFromJournal(true);return true}
 function unsaved(){return !!S.started&&S.savedMark!==progressMark()}
@@ -148,7 +149,7 @@ function hasLive(){return !!S.started}
 /* 這一格是不是目前這局：同一次存檔、同一班才算。別的分頁蓋過、換了班級或匯入 CSV 之後，要再問一次才能覆蓋 */
 function isCurrentSlot(slot,i){return !!S.started&&!!slot&&S.slot===i&&slot.at===S.slotAt&&slot.cls===S.cls}
 /* 選單按鈕上的提醒點：上次存檔之後有過關、升級、拿到裝備或打贏 Boss 才亮，不是每打一隻怪就亮 */
-function stepMark(){return [S.cls,S.lit.length,S.hero.lv,S.loot.own.length,S.boss].join("|")}
+function stepMark(){return [S.cls,S.lit.length,S.hero.lv,S.loot.own.length,S.boss,...ABILITY_KEYS.map(key=>Number(abilityOwned(key)))].join("|")}
 function markSaved(slot,at){S.slot=slot;S.slotAt=at;S.savedStep=stepMark();S.savedMark=progressMark()}
 function needsSave(){return hasLive()&&S.savedStep!==stepMark()}
 function saveToSlot(i){
@@ -199,9 +200,20 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto()
 addEventListener("blur",()=>flushAuto()); /* 兩個視窗並排：點到另一個視窗前先寫好 */
 addEventListener("focus",()=>syncAuto());
 setInterval(flushAuto,20000);
-/* 重新整理後還原的是這個分頁的舊局，而自動存檔已經是另一局、又沒存進紀錄格：一樣不搶（game.js 還原進度後呼叫） */
-function guardAuto(){const a=readAuto();
- if(autoBehind(a)){const run=S.run;normalizeState(a.data);S.started=true;S.run=run;S.autoRev=a.rev;writeLive();return} /* 同一局、另一個分頁比較新：直接用新的 */
- if(hasLive()&&a&&!a.kept&&a.run!==S.run){autoStolen=true;autoMark=autoMarkNow();stolenBase=progressMark()}}
+/* 舊分頁恢復或讀進遷移資料時，等玩家有新進度才取代其他局的自動存檔。 */
+function preserveOtherAuto(a=readAuto()){
+ if(!hasLive()||!a||a.run&&a.run===S.run)return;
+ autoStolen=true;autoMark=autoMarkNow();stolenBase=progressMark();
+}
+function guardAuto(migrated){
+ const a=readAuto();
+ if(autoBehind(a)){
+  const run=S.run;normalizeState(a.data);applyClass(S.cls);S.started=true;S.run=run;S.autoRev=a.rev;
+  if(a.kept)S.savedMark=progressMark();
+  writeLive();return
+ }
+ preserveOtherAuto(a);
+ if(migrated&&hasLive())writeLive();
+}
 let leaveQuietly=false;
 addEventListener("beforeunload",e=>{if(flushAuto()||leaveQuietly||deviceWiped||!(autoFailed||autoStolen)||!unsaved()||!hasProgress({...S,started:false}))return;e.preventDefault();e.returnValue=""});

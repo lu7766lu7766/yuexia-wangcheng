@@ -20,7 +20,7 @@ async function open(t, job = 'mechanic', opt = {}) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  await page.evaluate(async j => { await showSelect(); S.tutorialDone = true; FOES.off = true; S.relicOverride = { wolf: true, bat: true, mist: true }; pickJob(j); pickGender('男版'); startGame(); }, job);
+  await page.evaluate(async j => { await showSelect(); S.tutorialDone = true; FOES.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test'); pickJob(j); pickGender('男版'); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep();
@@ -107,6 +107,7 @@ test('掉幀也守得住高度與地面；霧換狼再二段跳、二段跳頂�
   const page = await open(t, 'mechanic', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   const r = await page.evaluate(() => {
     const { s, step, stick, place, high } = fl, out = { cap: [], sink: [], wolf: [], jump: [] }, shard = s.shardPickups.find(p => p.id === 'demo-platform');
+    grantAbility('airJump', 'test');
     S.relicLevels.mist = S.relicLevels.bat = 3; let peak = 0, low = 0; s.physics.world.on('worldstep', () => { if (s.flying) { peak = Math.max(peak, high()); low = Math.min(low, high()); } });
     for (const dt of [1000 / 60, 50, 100, 150]) {
       place(4170); s.transform('霧'); stick(0, -1); peak = 0; for (let i = 0; i < 3000 / dt; i++) { s.mana = 100; step(1, dt); } out.cap.push(peak);

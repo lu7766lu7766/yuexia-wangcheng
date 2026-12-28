@@ -237,7 +237,7 @@ const SCENE_V82={
     const story=trunk?HALL_STORY[n]?.replace("就在長廊盡頭","就在上層迴廊").replace("去盡頭吧","去上層迴廊吧"):HALL_STORY[n];
     if(validLit(S.lit).length>n&&story){told.push("story"+n);this.time.delayedCall(HALL_SAY_WAIT,()=>this.hallSay(story))}
     for(const key of Object.keys(RELICS)){
-      if(!S.relics?.[key]||!relicUnlocked(key)||told.includes(key))continue;
+      if(!abilityOwned(key)||told.includes(key))continue;
       const form=RELICS[key].form,how=isDesktop()?"按 "+KeyInput.first(key)+" ":"按「"+form[0]+"」鍵";
       const line=(key==="wolf"?"拿到狼形："+how+"向前衝刺":key==="mist"?"拿到霧形："+how+"，飄過鐵柵":"拿到蝠形："+how+"，飛上高處")+(trunk?"\n月光試煉場可以先練":"");
       told.push(key);

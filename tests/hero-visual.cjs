@@ -304,7 +304,7 @@ async function checkHuman(page, key) {
 
 async function checkForms(page, fallback) {
   await page.evaluate(() => {
-    for (const key of ['wolf', 'bat', 'mist']) teacherRelic(key, 'grant');
+    for (const key of ['wolf', 'bat', 'mist']) grantAbility(key, 'test');
     S.transformMode = 'manual';
   });
   for (const [key, form, width, height] of [

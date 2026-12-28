@@ -50,7 +50,7 @@ const ready = (page, mode = 'explore') => page.waitForFunction(m => battleScene?
 const controlled = page => page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, { timeout: 60000 });
 async function start(page, job = 'builder', gender = '女版', sealed = null) {
   await page.tap('#btnNew'); await page.waitForSelector('#scr-select:not(.hidden)');
-  await page.evaluate(([j, g, sealed]) => { pickJob(j); pickGender(g); if (sealed) S.relicOverride[sealed] = false; startGame(); }, [job, gender, sealed]);
+  await page.evaluate(([j, g, sealed]) => { pickJob(j); pickGender(g); if (sealed && abilityOwned(sealed)) returnAbility(sealed); startGame(); }, [job, gender, sealed]);
   await ready(page);
 }
 const cached = page => page.evaluate(async () => {
@@ -150,9 +150,9 @@ test('v82 停下來只預抓下一關；配樂進長廊後才抓；延後的圖�
     for (let i = 0; i < 100 && d.img.texture.key !== 'i-a-crown'; i++) await new Promise(r => setTimeout(r, 100));
     return d.img.texture.key;
   }), 'i-a-crown');
-  /* 變身：老師收回中的形態沒先載；補發後按下去，抓完就變 */
+  /* 變身：尚未取得的形態沒先載；補發後按下去，抓完就變 */
   const form = await page.evaluate(async () => {
-    const had = !!battleScene.formAnims.bat; S.relicOverride.bat = true; battleScene.mana = 100; battleScene.transform('蝙蝠');
+    const had = !!battleScene.formAnims.bat; grantAbility('bat', 'test'); battleScene.mana = 100; battleScene.transform('蝙蝠');
     for (let i = 0; i < 100 && battleScene.form !== '蝙蝠'; i++) await new Promise(r => setTimeout(r, 100));
     return [had, battleScene.form, battleScene.formAnims.bat];
   });
