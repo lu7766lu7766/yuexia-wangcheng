@@ -356,7 +356,7 @@ function spotPart(room,d){
       }else if(occ)board.pick(occ);
       else room.say0(SAY_EMPTY[sl.kind]);
     };
-    return {r:d.r??54,use,
+    return {r:d.r??54,use,putHeld:()=>board.can("put",d.slot)&&board.put(d.slot),
       get glowAt(){const p=board.slotPoint(d.slot);return [p.x,(p.y+p.top)/2]},
       focus:()=>board.slotPoint(d.slot),
       mark:()=>board.done()?"seen":board.heldId()?board.can("put",d.slot)?"new":"shut":"seen"};
@@ -365,6 +365,7 @@ function spotPart(room,d){
   const act=()=>{if(board.heldId())board.home();else board.pick(id)};
   return {r:d.r??46,
     get use(){return !board.done()&&usable()?act:undefined},
+    putHeld:()=>!board.done()&&usable()&&board.home(),
     get glowAt(){const p=board.pilePoint(id);return [p.x,(p.y+p.top)/2]},
     focus:()=>board.pilePoint(id),
     mark:()=>board.heldId()?"seen":"new"};
@@ -391,7 +392,7 @@ function resetPart(room,d){
   softShadow(s,d.x,GROUND_Y+4,80,14,.6);
   const im=zoneImg(s,key("reset-bell"),d.x,GROUND_Y+5,82,6.4,54);
   room.plate(d.x,GROUND_Y-102,"歸位鈴");
-  return {r:50,glowAt:[d.x,GROUND_Y-50],mark:()=>"seen",
+  return {r:50,glowAt:[d.x,GROUND_Y-50],mark:()=>"seen",upOnly:true,
     use:()=>{s.tweens.add({targets:im,angle:{from:-9,to:9},duration:90,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});board.reset(d.mech)}};
 }
 

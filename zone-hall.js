@@ -201,7 +201,7 @@ function hallPipeRoom(board,view,things,text){
   const bells=[...new Set(data.trips.filter(t=>t.action==="ring").map(t=>t.from))];
   bells.forEach((id,i)=>{const t=data.tiles[id];list.push(ctl(i?"ring-b":"ring",t.px,{act:"ring",at:t.position,base:y(t.position)}))});
   for(const [position,spot] of Object.entries(data.positions))if(spot.reset!==undefined&&position!=="nest")
-    list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46}));
+    list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46,upOnly:true}));
   return {name:data.name,width:data.width,safe:true,bg:"h-bg-pipe",ledge:"brass",gaps:[],platforms:[],solve:key,hintBy:"信使長",
     doneGoal:"目標：往右走，進下一間",things:[...list,...things],...text};
 }

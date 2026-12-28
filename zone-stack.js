@@ -250,9 +250,9 @@
       part.tried(flag);refresh(true);
     }
     function put(slot){
-      const id=heldId();if(!id||!commit("put",slot,room.slots[slot].island,id))return;
+      const id=heldId();if(!id||!commit("put",slot,room.slots[slot].island,id))return false;
       const o=sprites[id],p=spotOf(id);persist();
-      Carry.drop(part,{x:p.x,y:p.y,depth:depthOf(id)},()=>{
+      return Carry.drop(part,{x:p.x,y:p.y,depth:depthOf(id)},()=>{
         if(room.slots[slot].frame){const wood=slot==="whole"||slot.startsWith("split");zoneSfx(wood?"frame-fall":"rack-click");
           if(slot==="whole"&&N==="3"){s.fxShake(360,.007);for(let dx=-60;dx<=60;dx+=40)s.fxDust(g.X(734)+dx,F+2,1.8,.85)}}
         else if(id==="dot"||id==="rack"||slot.startsWith("stair")||slot.startsWith("bridge"))zoneSfx("rack-click");
@@ -260,8 +260,8 @@
       });
     }
     function drop(island){
-      const id=heldId();if(!id||!commit("drop",island,island,id))return;
-      const p=spotOf(id);persist();Carry.drop(part,{x:p.x,y:p.y,depth:6.2},()=>refresh(true));
+      const id=heldId();if(!id||!commit("drop",island,island,id))return false;
+      const p=spotOf(id);persist();return Carry.drop(part,{x:p.x,y:p.y,depth:6.2},()=>refresh(true));
     }
     function use(id){
       if(done()||!can("use",id,room.controls[id].island))return;
@@ -432,7 +432,7 @@
     c1slot(room,d){
       const b=room.stack,id=d.slot,slot=b.room.slots[id];
       const x=b.g.X(slot.x);
-      const t={r:-1,above:56,use:()=>b.put(id),mark:()=>"new",
+      const t={r:-1,above:56,use:()=>b.put(id),putHeld:()=>b.put(id),mark:()=>"new",
         focus:()=>({x,y:t.base,w:slot.frame?92:70,top:t.base-44}),
         update:()=>{
           const held=b.heldId(),fits=!!held&&!b.done()&&b.can("put",id,slot.island,held);
@@ -443,7 +443,7 @@
     /* 石堆（有「家」的島）：抱著東西、附近沒有凹槽時按上，放回石堆 */
     c1pile(room,d){
       const b=room.stack,island=d.island,s=room.s,[x1,x2]=b.g.span(b.room.sites[island].left,b.room.sites[island].right);
-      const t={r:-1,above:40,use:()=>b.drop(island),mark:()=>"seen",
+      const t={r:-1,above:40,use:()=>b.drop(island),putHeld:()=>b.drop(island),mark:()=>"seen",
         focus:()=>({x:s.hero.x,y:t.base,w:70,top:t.base-44}),
         update:()=>{
           const inside=s.hero.x>=x1-20&&s.hero.x<=x2+20,on=!!b.heldId()&&inside;
@@ -465,7 +465,7 @@
       else s.add.image(d.x,base+4,canvas(s,"c1s-x-bell",100,132,c=>{box(c,46,40,8,92,"#6b4a2c");c.fillStyle="#d9b46a";c.beginPath();c.moveTo(20,62);c.quadraticCurveTo(24,8,50,8);c.quadraticCurveTo(76,8,80,62);c.closePath();c.fill();c.strokeStyle="#20243a";c.lineWidth=4;c.stroke()})).setOrigin(.5,1).setDisplaySize(44,58).setDepth(4.9);
       room.plate(d.x,base-86,"歸位鈴");
       /* 手上抱著東西時鈴不反應：不然把石頭放在鈴旁邊一按，整間就歸位了。先放下再敲 */
-      const t={r:34,above:56,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
+      const t={r:34,above:56,upOnly:true,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
       return t;
     },
     /* 石匠：給線索。第 1 房講這一關的規矩，解謎房裡三段提示 */

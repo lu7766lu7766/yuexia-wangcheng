@@ -386,19 +386,20 @@
         g.fillStyle(0xffe38a,.22).fillEllipse(0,-2,76,18);g.lineStyle(3,0xffe38a,.9).strokeEllipse(0,-2,76,18);
         mark.add(g);mark.setVisible(false);
         const tag=V.tag(s,0,0,"放這裡",{size:14,color:"#ffe694"}).setVisible(false);
-        const t=target("drop-"+place,{kind:"spot",key:place,mark_:mark,tag,use:()=>putDown("drop",place),mark:()=>"seen",
+        const t=target("drop-"+place,{kind:"spot",key:place,mark_:mark,tag,use:()=>putDown("drop",place),putHeld:()=>putDown("drop",place),mark:()=>"seen",
           focus:()=>({x:t.x,y:t.base,w:70,top:t.base-40})});
       }
       for(const o of Object.values(slots)){
         const h=o.h;
         if(h.kind==="lock"&&h.opens)continue; /* 門上的鎖跟門是同一個目標 */
         target("slot-"+h.id,{kind:"slot",key:h.id,def:h.kind==="lock"&&NEXT[id]?{to:NEXT[id][0]}:{},r:h.kind==="door"?40:h.kind==="lock"?48:54,x:o.x,base:h.y,
-          use:()=>useSlot(o),mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
+          use:()=>useSlot(o),putHeld:()=>h.kind!=="lock"&&!PuzzleFrames.doorTarget(def,state,h.id)?.open&&putDown("put",h.id),
+          mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
         if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},mark:()=>"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})});
       }
       for(const o of Object.values(portals))target("portal-"+o.p.id,{kind:"portal",key:o.p.id,r:44,x:o.x,base:o.p.y,use:()=>usePortal(o),
         mark:()=>!o.p.when||o.p.when(state)||done()?"seen":"shut"});
-      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),
+      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,upOnly:b.b.kind==="reset",use:()=>ring(b),
         mark:()=>legal("use",b.b.id)?"new":"seen"});
     }
 
@@ -427,11 +428,11 @@
     /* 放進凹槽（put）或放回本島的地上（drop） */
     function putDown(type,where){
       const item=state.hold;
-      if(busy()||!item||Carry.holding()!==items[item]||!legal(type,where))return;
+      if(busy()||!item||Carry.holding()!==items[item]||!legal(type,where))return false;
       const h=type==="put"?def.slotById[where]:null,spot=h?slotSpot(h,spec(item).kind):{x:X(def.places[where][item].x),y:def.places[where][item].y+2,depth:6.6};
       const before=state;step(type,where);keep();
-      if(!Carry.drop(room,spot,()=>placed(item,h))){state=before;keep();return}
-      refresh();
+      if(!Carry.drop(room,spot,()=>placed(item,h))){state=before;keep();return false}
+      refresh();return true;
     }
     function placed(item,h){
       if(h?.kind==="frame"){zoneSfx("painting-alive");s.fxRing(X(h.x),frameY(h),0x9fe8ff,1.6);s.fxBurst(X(h.x),frameY(h),{n:14,speed:[60,200],grav:200,colors:[0xbfe8ff,0xffe9a8],ttl:[300,700]})}

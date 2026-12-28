@@ -446,7 +446,7 @@ const ZONE_PARTS={
     else{const g=s.add.graphics().setDepth(6.4);stonePillarStub(s,x,Y-49,48).setDepth(6.3);
       g.fillStyle(0xc9a227,1).fillEllipse(x,Y-61,30,26).fillRect(x-19,Y-57,38,8);g.fillStyle(0x6a4416,1).fillRect(x-4,Y-87,8,16)}
     room.plate(x,Y-109,"歸位鈴");
-    return {r:56,art,glowAt:[x,Y-65],mark:()=>"seen",
+    return {r:56,art,glowAt:[x,Y-65],mark:()=>"seen",upOnly:true,
       use:()=>{playCue("prop-bell",1.2);s.fxRing(x,Y-63,0xffe27a,1.2);room.memo.rung=false;room.memo.chain="";for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}};
   },
   /* 寶箱：只能按上 */
