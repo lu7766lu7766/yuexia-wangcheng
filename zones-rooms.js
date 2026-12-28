@@ -684,6 +684,12 @@ Object.assign(ZONES.rooms,{
 /* ===== 鐘樓：升降台與時間 =====
    敲鐘以後平台只動一陣子，鐘上的光圈就是剩下的時間；趕不上兩次自動延長，三次以後可以翻沙漏不倒數。 */
 const zoneBellSecs=room=>room.free?null:room.fails>=2?16:12;
+/* 這塊平台是不是「還沒升到頂就踩上去、搭著上來」的：直接二段跳到頂上那塊不算；在台上跳一下還算，落到別的地方就歸零 */
+function zoneAboard(room,L,rider,key){
+  const b=room.s.hero.body,m=room.memo;
+  if(rider===L){if(L.ledge.top>=L.high+30)m[key]=true}
+  else if(b.blocked.down)m[key]=false;
+}
 const BELFRY_MEET=45; /* 鐘樓二「碰頭附近」的高度容許值 */
 function zoneLate(room,key,part){ /* 這樣東西的倒數又走完一次（沒趕上） */
   if(part.expired===(room.memo[key]||0))return false;room.memo[key]=part.expired;return true;
@@ -801,8 +807,12 @@ Object.assign(ZONES.rooms,{
       {at:120,text:"看淡淡的影子：鐘響以後平台往上走，你要在上面。",glow:"bell",demo:"bell"}],
     ring:room=>{const L=room.thing("lift");if(room.free&&L.target===L.high&&room.rider!==L)L.go(L.low);else L.start(zoneBellSecs(room))},
     rule:(room,rider)=>{const L=room.thing("lift"),m=room.memo;
-      if(rider===L&&L.ledge.top<=L.high+.5){room.solve("belfry1");L.lock(L.high);return}
-      if(rider!==L)m.riding=false;else if(!m.riding){m.riding=true;room.say0("站到頂再離開！")} /* 半路跳去門口不算 */
+      zoneAboard(room,L,rider,"aboard"); /* v92 要從下面搭上來；二段跳或飛上去踩到頂的不算 */
+      if(rider===L&&L.ledge.top<=L.high+.5){
+        if(m.aboard){room.solve("belfry1");L.lock(L.high);return}
+        if(!m.told){m.told=true;room.say0("要從下面搭升降台上來才算。")}
+      }else m.told=false;
+      if(rider!==L)m.riding=false;else if(!m.riding&&L.ledge.top>L.high+.5){m.riding=true;room.say0("站到頂再離開！")} /* 半路跳去門口不算 */
       if(zoneLate(room,"lift",L))zoneFail(room)},
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"belfry",label:"回前庭"},
@@ -833,7 +843,8 @@ Object.assign(ZONES.rooms,{
       const A=room.thing("liftA"),B=room.thing("liftB"),b=room.s.hero.body,m=room.memo;
       /* 一定要敲過鐘、左邊那塊真的載著人升起來，再換到右邊才算（二段跳、蝙蝠直接上右台不算） */
       /* 兩台都要在交會高度附近（前後各約一秒，走早走晚一點都算）：剛起飛就飛過去、或右台還高高在上就跳上去，都不算 */
-      if(rider===A){if(m.rung&&A.ledge.top<=A.high+BELFRY_MEET)m.chain="A"}
+      zoneAboard(room,A,rider,"aboard"); /* v92 左台要從下面搭起：二段跳直接踩到上面那截不算 */
+      if(rider===A){if(m.rung&&m.aboard&&A.ledge.top<=A.high+BELFRY_MEET)m.chain="A"}
       else if(rider===B){if(m.chain==="A")m.chain=B.ledge.top>=B.low-BELFRY_MEET?"AB":""}
       else if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<3||m.chain==="A"&&A.ledge.top>=A.low-1)m.chain="";
       const level=rider===A&&m.chain==="A"&&Math.abs(A.ledge.top-B.ledge.top)<4;

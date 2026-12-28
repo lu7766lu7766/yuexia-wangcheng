@@ -127,10 +127,22 @@ const ENGINE = [
   ['walk', 790], ['use', 'valve'], ['step', 150], ['walk', 480], ['use', 'crate'], ['step', 45], ['walk', 565], ['use', 'crate'], ['step', 45], ['walk', 400], ['use', 'm1'], ['step', 45], ['walk', 905], ['use', 'bell'], ['walk', 790], ['use', 'valve'], ['until', solved('engine3-lock')], ['step', 150],
   ['walk', 400], ['use', 'm1'], ['step', 45], ['walk', 380], ['leap', [285, 345]], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('engine3')], ['step', 120], ['walk', 420], ['step', 30], ['walk', 1130], ['through', ['next', 'square']],
 ];
+/* v92 城門矮拱：大門旁的石座拿獸印（用遊戲自己的走路與按上），化成狼從石座這一頭鑽過去 */
+async function arch(page) {
+  await T(page, 'clear'); await T(page, 'walk', 815); await T(page, 'use', 'ability-wolf');
+  await run(page, () => T.wake());
+  await page.waitForFunction(() => battleScene.quest.phase === 'explore', null, { timeout: 15000 });
+  await run(page, () => battleScene.loadFormArt('wolf'));
+  await run(page, () => T.freeze());
+  await T(page, 'walk', 815);
+  await run(page, () => { const s = battleScene; s.face = 1; s.transform('狼'); });
+  await T(page, 'until', ["T.q().routeDone('court-arch')&&battleScene.form==='人'", 300]);
+  await T(page, 'step', 30);
+}
 /* 前庭 → 內門機房 → 廣場 → 出題 → 對戰 → 結算 */
 async function square(page, lap) {
   await T(page, 'until', ["T.q().phase==='explore'&&T.q().gateOpen", 1200]);
-  await T(page, 'step', 60); await T(page, 'walk', 965); await through(page, 'gate', 'engine1');
+  await T(page, 'step', 60); await arch(page); await T(page, 'walk', 965); await through(page, 'gate', 'engine1');
   await puzzles(page, ENGINE); await lap?.('內門機房');
   await T(page, 'walk', await run(page, () => T.q().data.bossX));
   await T(page, 'use', 'statue'); await T(page, 'talkThrough'); await T(page, 'answer', true);
@@ -140,7 +152,7 @@ async function square(page, lap) {
 }
 
 const times = {};
-for (const job of JOBS) test('v83 全程：' + job + ' 不變身、不二段跳，從吊橋走到打贏領獎', { timeout: 420000 }, async t => {
+for (const job of JOBS) test('v83 全程：' + job + ' 除了城門矮拱化一次狼，不變身、不二段跳，從吊橋走到打贏領獎', { timeout: 420000 }, async t => {
   const page = await open(t, { job });
   await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await run(page, () => T.freeze());
   assert.deepEqual(await run(page, () => [TRIAL.on, AIR_JUMP.trial, ZONES.on, S.relics && Object.values(S.relics).some(Boolean)]), [false, false, true, false]);

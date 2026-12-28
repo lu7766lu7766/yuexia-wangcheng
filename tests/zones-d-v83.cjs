@@ -272,6 +272,11 @@ test('v83 機房存檔、寶箱、密語與貼圖：重新整理回到原房，�
 test('v83 城門接機房：開門後走進機房，三房解完大門直通守衛廳、旁邊留一扇回機房的門；舊存檔直接進守衛廳', { timeout: 200000 }, async t => {
   const page = await open(t); await go(page, 'court', 'toBridge');
   const look = () => run(page, () => { const q = T.q(); T.step(10); return [q.goal(), q.words(q.thing('gate').def.to), !!q.thing('toEngine').use]; });
+  /* v92 大門還要點亮獸印：沒能力時按了進不去；先明確給狼、真的鑽過矮拱 */
+  assert.deepEqual(await look(), ['目標：到大門旁的石座拿獸印', 'engine1', false]);
+  assert.equal(await run(page, () => { T.wake(); T.put(965); T.q().use(T.o('gate')); return T.q().busy; }), false);
+  await page.evaluate(async () => { for (const m of battleScene.mobs.getChildren()) m.disableBody(true, true); /* 矮拱旁的骷髏會打斷狼衝，這裡只驗門 */ S.relics = { ...S.relics, wolf: true }; await battleScene.loadFormArt('wolf'); T.put(815); battleScene.face = 1; battleScene.mana = 100; battleScene.transform('狼'); });
+  await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人');
   assert.deepEqual(await look(), ['目標：走進內門機房', 'engine1', false]);
   await run(page, () => { T.wake(); T.put(965); T.q().use(T.o('gate')); }); await inRoom(page, 'engine1');
   await run(page, () => { zoneWorld('pro-01').solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); });
