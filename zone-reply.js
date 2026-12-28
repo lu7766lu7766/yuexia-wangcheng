@@ -877,7 +877,7 @@ function replyShortcutPart(room,d){
   };
   paint();room.plate(d.x,GROUND_Y-266,"捷徑梯");
   if(room.opened("reply-8")&&!w().short.includes("trunk"))drop();
-  return {r:56,mark:()=>active()?"new":"seen",
+  return {r:56,mark:()=>active()&&!done()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("梯子鎖住了，過了這一間再放下來。");return}
       if(!w().short.includes("trunk")){drop();return}

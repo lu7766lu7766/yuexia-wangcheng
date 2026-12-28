@@ -394,12 +394,13 @@
         if(h.kind==="lock"&&h.opens)continue; /* 門上的鎖跟門是同一個目標 */
         target("slot-"+h.id,{kind:"slot",key:h.id,def:h.kind==="lock"&&NEXT[id]?{to:NEXT[id][0]}:{},r:h.kind==="door"?40:h.kind==="lock"?48:54,x:o.x,base:h.y,
           use:()=>useSlot(o),mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
-        if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},mark:()=>"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})});
+        if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},
+          mark:()=>legal("pick",itemIn(h.id))?"new":"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})}); /* 拿得下來重用的：亮 */
       }
       for(const o of Object.values(portals))target("portal-"+o.p.id,{kind:"portal",key:o.p.id,r:44,x:o.x,base:o.p.y,use:()=>usePortal(o),
         mark:()=>!o.p.when||o.p.when(state)||done()?"seen":"shut"});
-      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),
-        mark:()=>legal("use",b.b.id)?"new":"seen"});
+      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),upOnly:true,
+        mark:()=>b.b.kind!=="reset"&&legal("use",b.b.id)?"new":"seen"}); /* 歸位鈴一律暗色 */
     }
 
     /* ---------- 操作 ---------- */
@@ -528,7 +529,7 @@
     }
     function slotMark(o){
       const h=o.h;
-      if(h.kind==="lock")return done()||legal("put",h.id)?"new":"shut";
+      if(h.kind==="lock")return done()?"seen":legal("put",h.id)?"new":"shut";
       if(h.kind==="door"||h.doorTo){
         const lock=def.slots.find(q=>q.opens===h.id);
         if(lock&&legal("put",lock.id))return "new";
@@ -536,7 +537,9 @@
         if(door?.open)return "seen";
       }
       if(state.hold)return legal("put",h.id)?"new":"shut";
-      return "seen";
+      /* 空手：裝著拿得下來的畫或牌就亮；已經放對、讓守衛讓路或出口開了的那一塊不亮 */
+      const item=itemIn(h.id),right=h.kind==="card"&&item===(h.id==="card1"?"litLamp":"fire");
+      return !done()&&!right&&legal("pick",item)?"new":"seen";
     }
 
     /* 站上高處時頭和符號會頂到上方的目標字：疊到就先收起來（盤面房不走房間自己的那一套） */

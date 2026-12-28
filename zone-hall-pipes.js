@@ -420,6 +420,8 @@ function hallPipeView(room,state,cfg){
   const tileOfAction=a=>a.startsWith("turn:")?data.tiles[a.slice(5)]:null;
   return {
     resets,lift,
+    /* 升降台已經把球送上去了，再寄一次沒有新結果 */
+    missing:(a,st)=>a==="send"&&st.lift==="upper"?true:null,
     thingFor(a,st){
       if(cfg.lift){
         if(a==="walk:upper"||a==="walk:floor"||a==="call")return "lift";

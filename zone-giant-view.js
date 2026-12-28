@@ -359,7 +359,13 @@ function spotPart(room,d){
     return {r:d.r??54,use,
       get glowAt(){const p=board.slotPoint(d.slot);return [p.x,(p.y+p.top)/2]},
       focus:()=>board.slotPoint(d.slot),
-      mark:()=>board.done()?"seen":board.heldId()?board.can("put",d.slot)?"new":"shut":"seen"};
+      mark:()=>{
+        if(board.done())return "seen";
+        if(board.heldId())return board.can("put",d.slot)?"new":"shut";
+        /* 門閂扣住以後，左邊那尊身上的石頭要拆下來重用：亮出來 */
+        const occ=board.occupant(d.slot);
+        return sl.giant==="low"&&board.state.on.latch_down&&occ&&board.can("pick",occ)?"new":"seen";
+      }};
   }
   const id=d.item,usable=()=>{const held=board.heldId();return held?held===id:board.at(id)==="home:"+board.rules.items[id].home};
   const act=()=>{if(board.heldId())board.home();else board.pick(id)};
@@ -377,7 +383,7 @@ function leverPart(room,d){
   const im=zoneImg(s,key("wake-lever"),d.x,GROUND_Y+6,100,6.3,70);
   const pull=()=>{s.tweens.add({targets:im,angle:14,duration:110,yoyo:true,hold:120});zoneSfx("switch-throw")};
   return {r:56,glowAt:[d.x,GROUND_Y-60],
-    mark:()=>board.done()&&!d.ride?"seen":"new",
+    mark:()=>board.done()||board.heldId()?"seen":"new",
     use:()=>{
       if(board.busy)return;
       if(board.heldId()){room.say0("手上還抱著石頭，先放下。");return}
@@ -391,7 +397,7 @@ function resetPart(room,d){
   softShadow(s,d.x,GROUND_Y+4,80,14,.6);
   const im=zoneImg(s,key("reset-bell"),d.x,GROUND_Y+5,82,6.4,54);
   room.plate(d.x,GROUND_Y-102,"歸位鈴");
-  return {r:50,glowAt:[d.x,GROUND_Y-50],mark:()=>"seen",
+  return {r:50,glowAt:[d.x,GROUND_Y-50],upOnly:true,mark:()=>"seen",
     use:()=>{s.tweens.add({targets:im,angle:{from:-9,to:9},duration:90,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});board.reset(d.mech)}};
 }
 

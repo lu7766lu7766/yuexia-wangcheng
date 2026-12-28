@@ -43,7 +43,7 @@ function hallLiftPart(room,d){
   return {r:100,
     get base(){return room.up?top:GROUND_Y},set base(v){},
     get glowAt(){return [cx,(room.up?top:GROUND_Y)-60]},
-    mark:()=>room.up?host.can("call")?"new":"seen":host.can("walk:upper")?"new":"seen",
+    mark:()=>host.useful(room.up?"call":"walk:upper")?"new":"seen",
     use:()=>{
       if(busy||host.running)return;
       const open=solved()||host.state.lift==="upper";
@@ -174,7 +174,7 @@ function hallShelfPart(room,d){
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
   };
   return {r:64,glowAt:[x,GROUND_Y-80],
-    mark:()=>active()?"new":"seen",
+    mark:()=>active()&&!pushed()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("一座高高的信櫃，後面好像有風。現在推它還太早。");return}
       if(pushed()){room.go("trunk-hall","hall-ladder");return}

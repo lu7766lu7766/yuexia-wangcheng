@@ -422,7 +422,7 @@
       const t={r:40,above:56,use:()=>b.pick(id),mark:()=>"new",
         focus:()=>({x:o.sprite.x,y:o.sprite.y,w:o.sprite.displayWidth,top:o.sprite.y-o.sprite.displayHeight}),
         update:()=>{
-          const free=!Carry.holding()&&!b.done()&&b.can("pick",id,b.islandOf(id)),loc=b.state.at[id];
+          const free=!Carry.holding()&&!o.landing&&!b.done()&&b.can("pick",id,b.islandOf(id)),loc=b.state.at[id]; /* 還在落地的抱不起來，符號也不出 */
           const home=loc.startsWith("home:"),site=home?loc.slice(5):b.room.slots[loc].island;
           t.x=home?o.sprite.x:b.reachX(loc);t.base=b.siteY(site)??GROUND_Y;
           t.r=free&&(home||!b.standingOn(loc))?Math.max(40,o.sprite.displayWidth/2):-1; /* 大石很寬：人站在它任何一段前面都搆得到 */
@@ -465,7 +465,7 @@
       else s.add.image(d.x,base+4,canvas(s,"c1s-x-bell",100,132,c=>{box(c,46,40,8,92,"#6b4a2c");c.fillStyle="#d9b46a";c.beginPath();c.moveTo(20,62);c.quadraticCurveTo(24,8,50,8);c.quadraticCurveTo(76,8,80,62);c.closePath();c.fill();c.strokeStyle="#20243a";c.lineWidth=4;c.stroke()})).setOrigin(.5,1).setDisplaySize(44,58).setDepth(4.9);
       room.plate(d.x,base-86,"歸位鈴");
       /* 手上抱著東西時鈴不反應：不然把石頭放在鈴旁邊一按，整間就歸位了。先放下再敲 */
-      const t={r:34,above:56,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
+      const t={r:34,above:56,upOnly:true,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
       return t;
     },
     /* 石匠：給線索。第 1 房講這一關的規矩，解謎房裡三段提示 */
