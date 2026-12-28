@@ -700,7 +700,7 @@ const Castle={
     /* v92 換房末端照目的房的規矩收尾：禁變身的房（還沒解開時）與剛用能力穿過的出口，一律變回人形、不帶飛行、狼衝和殘留速度。
        禁二段跳由 game.js 起跳時看 data.noAirJump，這裡只把空中跳過的紀錄清掉 */
     const noForm=!!room.data?.noForm&&!room.done?.(room.data.solve);
-    if(noForm||carry.opening?.needRoute){
+    if(noForm||opening?.needRoute){
       scene.autoForm=null;
       if(scene.form&&scene.form!=="人"){scene.form="人";scene.batRising=false;scene.applyFormVisual?.("人")}
       scene.hero.body?.setAllowGravity?.(true);

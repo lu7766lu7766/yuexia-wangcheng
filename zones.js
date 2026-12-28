@@ -288,7 +288,7 @@ const ABILITY_INFO={
   bat:{name:"天空羽翼",form:"蝙蝠",action:"bat",button:"蝠",item:"item-bat",size:88},
   airJump:{name:"月影之靴",form:"人",action:"jump",button:"跳躍",item:"item-boots"}
 };
-const ABILITY_ART="assets/hd92/ability/";
+const ABILITY_ART="assets/hd92/ability/"; /* 六區共用、合計約 330KB：載過就常駐（ab92-*），不隨換區釋放 */
 /* 石座上的道具圖。羽翼又扁又暗：放大一些，再疊一層加亮，遠遠也看得出是翅膀 */
 function abilityItemArt(s,key,base){
   const {item,size=48}=ABILITY_INFO[key],k="ab92-"+item,im=s.add.image(0,0,k),box=s.add.container(0,0,[im]);
@@ -1332,6 +1332,10 @@ class ZoneRoom{
       const noRoute=this.routeBlock(op);
       if(noRoute){
         if(time-this.toldAt>1200){this.toldAt=time;this.say0(noRoute)}
+        continue;
+      }
+      if(op.needRoute&&op.kind==="stair"&&s.flying){ /* 飛著經過樓梯：往上往下是在調整高度，不是要上樓 */
+        if(time-this.toldAt>1200){this.toldAt=time;this.say0("先變回人形，再走樓梯。")}
         continue;
       }
       hit=op;break;

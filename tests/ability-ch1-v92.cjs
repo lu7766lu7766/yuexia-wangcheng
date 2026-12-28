@@ -202,6 +202,28 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const id of ['stack
   });
 }
 
+test('飛著過出口：採石坑飛出崖口進下一房第一刻就是人形；斷頭路化霧停在樓梯前按上不會上樓，變回人形才上得去', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await run(page, () => { zoneWorld('ch1-stack').solved.push('stack-6', 'stack-7'); zoneWorld('ch1-frames').solved.push('frames-ambush'); });
+  await give(page, 'bat', 'mist'); await run(page, () => Promise.all(['bat', 'mist'].map(f => battleScene.loadFormArt(f))));
+  await go(page, 'stack-6', 'from-5'); await rest(page); await put(page, 990); await press(page, 'Digit2');
+  await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.body.bottom < 200, null, { polling: 'raf' }); await page.keyboard.up('Space');
+  await page.keyboard.down('ArrowRight');
+  const first = await (await page.waitForFunction(() => { const s = battleScene; return s?.quest?.key === 'stack-7' && s.hero?.body && [s.form, s.hero.body.allowGravity]; }, null, { polling: 'raf', timeout: 15000 })).jsonValue();
+  await page.keyboard.up('ArrowRight');
+  assert.deepEqual(first, ['人', true], '進架中架第一刻');
+
+  await go(page, 'frames-6', 'to-f5'); await rest(page); await put(page, 730); await press(page, 'Digit3');
+  await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.body.bottom < 400, null, { polling: 'raf' }); await page.keyboard.up('Space');
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 935, null, { polling: 'raf' }); await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('ArrowDown'); await page.waitForFunction(() => battleScene.hero.body.bottom > 455, null, { polling: 'raf', timeout: 8000 }); await page.keyboard.up('ArrowDown');
+  await run(page, () => { battleScene.mana = 100; }); await press(page, 'ArrowUp', 120); await page.waitForTimeout(500);
+  let now = await at(page);
+  assert.ok(now.room === 'frames-6' && now.form === '霧' && now.done, '飛著按上不上樓：' + JSON.stringify(now));
+  await press(page, 'Digit3'); await landed(page); await walk(page, 940); await press(page, 'ArrowUp'); await inRoom(page, 'frames-7');
+  assert.equal((await at(page)).form, '人');
+});
+
 test('採石坑崖頂：人站在小地圖後面時小地圖淡掉，下崖就恢復', { timeout: 120000 }, async t => {
   const Z = ZONE.stack, page = await open(t);
   await run(page, ([z, f]) => { zoneWorld(z).solved.push(f); }, [Z.zone, Z.flag]);

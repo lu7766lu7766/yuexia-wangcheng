@@ -267,6 +267,28 @@ async function die(page) {
   await page.waitForFunction(() => !battleScene.dead && battleScene.hp > 1 && battleScene.hero.body.blocked.down, null, { timeout: 15000 });
 }
 
+test('破管出口：先在別區拿到霧，沒拿回管節也走不掉；過了破管能力被老師放回，要退回來重拿；從第 7 房回來不必再做', { timeout: 200000 }, async t => {
+  const page = await open(t); await arts(page);
+  await clear(page, 'pro-02', 'hall-5', 'hall-ambush'); await give(page, 'mist');
+  await go(page, 'hall-6', 'to-hall5'); await run(page, () => { T.freeze(); T.step(30); });
+  const drift = () => run(page, () => { T.rest(); T.put(290); T.form('霧'); for (let i = 0; i < 400 && battleScene.quest.key === 'hall-6' && !battleScene.quest.busy && battleScene.hero.x > 12; i++) T.go(-1, 1); T.go(-1, 40); return { ...T.at(), busy: !!battleScene.quest.busy }; });
+  let r = await drift();
+  assert.ok(r.room === 'hall-6' && !r.busy, '沒管節：' + JSON.stringify(r));
+  r = await run(page, () => { T.rest(); if (battleScene.form !== '人') battleScene.revertForm('toggle'); T.step(120); T.go(1, 10); T.go(-1, 90); return T.at(); }); assert.match(r.say || (await at(page)).say, /管節/, JSON.stringify(r));
+  await run(page, () => T.wake()); await clear(page, 'pro-02', 'hall-pipe'); await go(page, 'hall-6', 'to-hall5'); await run(page, () => { T.freeze(); T.step(30); });
+  /* 飄過去、還沒出去，老師把薄紗放回石座：出口擋住，人往右走得回石座 */
+  await run(page, () => { T.rest(); T.put(290); T.form('霧'); for (let i = 0; i < 200 && battleScene.hero.x > 105; i++) T.go(-1, 1); });
+  assert.equal((await at(page)).done, true);
+  await back(page, 'mist'); r = await run(page, () => { T.step(30); T.go(-1, 90); return { ...T.at(), busy: !!battleScene.quest.busy }; });
+  assert.ok(r.room === 'hall-6' && !r.busy && !r.done, '放回以後：' + JSON.stringify(r));
+  r = await run(page, () => { T.go(1, 220); return T.at(); }); assert.ok(r.x > 300, '走得回石座：' + JSON.stringify(r));
+  /* 從第 7 房走回來：落在破管左邊，沒有能力也能原路回去 */
+  await run(page, () => T.wake()); await go(page, 'hall-7', 'to-hall6');
+  assert.equal(await run(page, () => battleScene.quest.go('hall-6', 'to-hall7')), true); await inRoom(page, 'hall-6'); await page.waitForTimeout(700);
+  const now = await at(page); assert.ok(now.x <= 120, JSON.stringify(now));
+  await hold(page, 'ArrowLeft', () => battleScene.quest.key === 'hall-7'); await inRoom(page, 'hall-7');
+});
+
 test('破管（霧）：沒能力、錯能力、沒魔、中途沒魔都過不去；沒拿石座、離房、倒下、放回、讀檔都要重做', { timeout: 250000 }, async t => {
   const page = await open(t); await arts(page);
   await clear(page, 'pro-02', 'hall-ambush', 'hall-pipe'); await go(page, 'hall-6', 'to-hall5');

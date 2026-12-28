@@ -255,9 +255,10 @@ test('換房收尾：飛行狀態走進剛用能力穿過的出口或禁變身�
   }, opening);
   for (const opening of [null, { needRoute: 'x' }]) {
     await enter(opening);
-    await page.waitForFunction(() => battleScene?.quest?.key === 'lab' && !battleScene.quest.old && battleScene.hero?.body?.blocked.down);
-    const r = await run(page, () => [battleScene.form, !!battleScene.autoForm, battleScene.hero.body.allowGravity, Math.abs(battleScene.hero.body.velocity.x) < 1]);
-    assert.deepEqual(r, ['人', false, true, true], JSON.stringify(opening));
+    /* 進房第一刻就要是人形：等落地才看的話，蝙蝠飛到魔力用完也會變回人，查不出來 */
+    const r = await (await page.waitForFunction(() => { const s = battleScene; return s?.quest?.key === 'lab' && !s.quest.old && s.hero?.body && [s.form, !!s.autoForm, s.hero.body.allowGravity, Math.abs(s.hero.body.velocity.x) < 1, s.mana >= 80]; }, null, { polling: 'raf' })).jsonValue();
+    assert.deepEqual(r, ['人', false, true, true, true], JSON.stringify(opening));
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 3000 });
   }
 });
 

@@ -10,7 +10,7 @@ function hallDoorPart(room,d){
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
   let rising=false; /* 門圖升到人走得過去之前，牆還在 */
-  room.walls.push({x:d.x,half:44,solid:true,on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
+  room.walls.push({x:d.x,half:44,solid:true,...(d.msg&&{msg:()=>d.msg(room)}),on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
@@ -295,8 +295,8 @@ function hallRooms(){
       {type:"hall-theft",id:"theft",x:560,nest:860},
       {type:"hall-nest",id:"nest",x:860},
       {type:"hall-mist",id:"mist",x:1090},
-      {type:"hall-door",id:"exit",x:34,flag:"hall-ambush"}
-    ],{ambush:{flag:"hall-ambush",manual:true,say:"偷信鬼叫來同伴！打退牠們，左邊的門才會開。",mobs:[[520,"imp"],[700,"gargoyle"],[880,"imp"]]},
+      {type:"hall-door",id:"exit",x:34,flag:"hall-pipe",msg:room=>room.done("hall-ambush")?"管節還在偷信鬼的窩裡，先拿回來。":"石門關著。先看住牆上那節管子。"}
+    ],{ambush:{flag:"hall-ambush",manual:true,say:"偷信鬼叫來同伴！打退牠們，把管節搶回來。",mobs:[[520,"imp"],[700,"gargoyle"],[880,"imp"]]},
       /* v92 打退伏擊、拿回管節後石座升起；左邊的破管要化霧飄過去才到第 7 房 */
       abilityPickup:{key:"mist",x:440,ready:room=>room.opened("hall-ambush")&&room.opened("hall-pipe"),
         riseText:"拿回羽紋管節了！破管旁的石座升起來了。",hint:"石座的紋樣暗著。化成霧，從左邊破管的裂口飄過去。"},
@@ -367,7 +367,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],
       "hall-4":[edge("to-hall3","left","hall-3","to-hall4"),edge("to-hall5","right","hall-5","to-hall4",{need:"hall-4"})],
       "hall-5":[edge("to-hall4","left","hall-4","to-hall5"),edge("to-hall6","down","hall-6","to-hall5",{kind:"door",need:"hall-5"})],
-      "hall-6":[edge("to-hall5","up","hall-5","to-hall6",{kind:"door"}),edge("to-hall7","left","hall-7","to-hall6",{need:"hall-ambush"}),
+      "hall-6":[edge("to-hall5","up","hall-5","to-hall6",{kind:"door"}),edge("to-hall7","left","hall-7","to-hall6",{need:"hall-pipe",needMsg:"管節還在偷信鬼的窩裡，先拿回來。",
+        needRoute:(w,room)=>room.entry?.[0]<=120?"":"hall-crack"}),
         edge("to-secret","right","hall-10","to-hall6",{ability:"mist"})],
       "hall-7":[edge("to-hall6","right","hall-6","to-hall7"),edge("to-hall8","left","hall-8","to-hall7",{need:"hall-7"})],
       "hall-8":[edge("to-hall7","right","hall-7","to-hall8"),edge("to-guard","left","hall-9","to-hall8",{need:"hall-8"}),
