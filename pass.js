@@ -2,7 +2,7 @@
 /* 旅誌密語 v1（45 字）；帶著城門解謎版地圖進度的是 v2（52 字，多 35 位元）；有大地圖進度的是 v3（60 字，契約第 11 節）；
    不只一區的細節要保住時用 v4（v3 再接 N 段區塊，每段 12 字，總長 60＋12N）。
    編號是存檔格式的一部分，只能在各表尾端增加，不能跟著資料檔或註冊表重排。 */
-const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1;
+const PASS_ALPHABET="0123456789ABCDEFGHJKMNPQRSTVWXYZ",PASS_VERSION=1,PASS_ABILITY_OFFSET=4;
 const PASS_JOBS=["builder","mechanic","appraiser"],PASS_FORMS=["wolf","mist","bat"];
 const PASS_ROOMS=[
  ["pro-01",["clock","mirror","lamp","dovecote"],1],
@@ -57,6 +57,7 @@ const PASS_MILESTONES=["pro:50","pro:80","pro:100","ch1:50","ch1:80","ch1:100"],
 const PASS_RESTS=[["pro-01","court","court-rest"],["trunk","rest","rest-hall"],["trunk","trunk-upper","trunk-rest"],["ch1","ch1-rest","ch1-rest-spring"]]; /* [區, 房, 歇腳點]；編號從 1，0＝沒有 */
 const PASS_ECHOES=["echo-court","echo-trunk","echo-ch1"];
 /* 沒有機關的共用區：走過哪幾房，一間一位元 */
+const PASS_HUB_BEFORE_ABILITY=7;
 const PASS_HUB=[["trunk","trunk-hall"],["trunk","trunk-east"],["trunk","trunk-upper"],["trunk","trunk-west"],["trunk","rest"],["trunk","trial-field"],["cloud-pier","cloud-pier"]];
 const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","tower1","tower2","tower3","water1","water2","water3","engine1","engine2","engine3"];
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
@@ -77,7 +78,7 @@ const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,key
  {id:"ch1-frames",name:"懸門畫廊",stage:"ch1-frames",flags:["frames-2","frames-3","frames-4","frames-5","frames-ambush","frames-7","frames-8","frames-guard","trunk"],keys:[],chests:["frames-c1"],short:{},flagShort:{"frames-8":"trunk"},rooms:passRooms("frames",10),main:passRooms("frames",9)},
  {id:"ch1-giant",name:"石巨人之廳",stage:"ch1-giant",flags:["giant-2","giant-3","giant-4","giant-5","giant-ambush","giant-7","giant-8","giant-guard"],keys:[],chests:["giant-chest"],short:{},flagShort:{"giant-8":"trunk"},rooms:passRooms("giant",10),main:passRooms("giant",9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數；v4＝v3 字數＋12×區塊數 */
-/* 字數對應的版本（1～4）；不是合法長度回 0 */
+/* 字數對應舊版 1～4 或新版 5～8 的版型；不是合法長度回 0。 */
 function passVersionOf(length){
  const fixed=PASS_LENGTHS.indexOf(length);if(fixed>=0)return PASS_VERSION+fixed;
  const blocks=(length-PASS_LENGTHS[2])/(PASS_BLOCK_BITS/5);
@@ -107,7 +108,7 @@ function passCanWear(id,c){
  if(!g)return false;
  if(g.base)return true;
  if(g.room)return c.equipment.some(it=>it.room===g.room)&&c.lit.includes(g.room);
- if(id==="b-moon")return c.lit.length>=4;
+ if(id==="b-moon")return abilityOwned("airJump",c);
  if(id==="a-forge")return c.boss<=0;
  if(PASS_MILESTONE_GEAR[id])return !!c.castle?.rewards?.includes(PASS_MILESTONE_GEAR[id]); /* 地圖探索獎勵：只認領過的紀錄，試穿不算 */
  return c.loot.own.includes(id)
@@ -144,8 +145,12 @@ function passCastleBits(c,city){
  const mask=(list,slots,on)=>{for(let i=0;i<slots;i++)put(i<list.length&&!!on(list[i]))};
  mask(PASS_MILESTONES,PASS_SLOTS.milestones,m=>cw.rewards?.includes(m));
  put(1+PASS_RESTS.findIndex(([z,r,id])=>cw.rest&&cw.rest.zone===z&&cw.rest.room===r&&cw.rest.id===id),4);
- mask(PASS_ECHOES,PASS_SLOTS.echoes,e=>cw.echoes?.includes(e));
- mask(PASS_HUB,PASS_SLOTS.hub,([z,r])=>cw.zones?.[z]?.seen?.includes(r));
+ mask(PASS_ECHOES,PASS_ECHOES.length,e=>cw.echoes?.includes(e));
+ for(const key of PASS_FORMS)put(abilityOwned(key,c));
+ const seen=([z,r])=>cw.zones?.[z]?.seen?.includes(r);
+ mask(PASS_HUB,PASS_HUB_BEFORE_ABILITY,seen);
+ put(abilityOwned("airJump",c));
+ mask(PASS_HUB.slice(PASS_HUB_BEFORE_ABILITY),PASS_SLOTS.hub-PASS_HUB_BEFORE_ABILITY-1,seen);
  const w=pick&&save(pick.id);
  put(pick?PASS_ZONES.indexOf(pick)+1:0,4);
  bits+=detail(pick,w||{});
@@ -153,14 +158,20 @@ function passCastleBits(c,city){
 }
 /* v3／v4 解回大地圖進度。只收匯出時寫得出來的樣子：認不得的編號、表尾之後的位元＝新版遊戲多出來的東西，
    整組不讀、請玩家更新（默默略過會把那一區的進度蓋掉） */
-function passCastleRead(ext,c,more=""){
+function passCastleRead(ext,c,more="",abilities=false){
  let i=0;
  const get=(w=1)=>{const n=parseInt(ext.slice(i,i+w),2);i+=w;return n};
  const mask=(list,slots)=>{const out=[];for(let n=0;n<slots;n++)if(get()){if(n>=list.length)passNewer();out.push(list[n])}return out};
  const pickOne=list=>{const no=get(4);if(no>list.length)passNewer();return no?list[no-1]:null};
- const rewards=mask(PASS_MILESTONES,PASS_SLOTS.milestones),spot=pickOne(PASS_RESTS),echoes=mask(PASS_ECHOES,PASS_SLOTS.echoes),zones={};
+ const rewards=mask(PASS_MILESTONES,PASS_SLOTS.milestones),spot=pickOne(PASS_RESTS),zones={};
+ const echoes=mask(PASS_ECHOES,abilities?PASS_ECHOES.length:PASS_SLOTS.echoes);
+ if(abilities)for(const key of PASS_FORMS)c.relics[key]=!!get();
  const zone=id=>zones[id]||(zones[id]={here:"",safe:"",solved:[],keys:[],chests:[],short:[],seen:[],log:{}});
- for(const [z,r] of mask(PASS_HUB,PASS_SLOTS.hub))zone(z).seen.push(r);
+ for(const [z,r] of mask(PASS_HUB,abilities?PASS_HUB_BEFORE_ABILITY:PASS_SLOTS.hub))zone(z).seen.push(r);
+ if(abilities){
+  c.relics.airJump=!!get();
+  for(const [z,r] of mask(PASS_HUB.slice(PASS_HUB_BEFORE_ABILITY),PASS_SLOTS.hub-PASS_HUB_BEFORE_ABILITY-1))zone(z).seen.push(r);
+ }
  const pick=pickOne(PASS_ZONES),pickNo=PASS_ZONES.indexOf(pick)+1,details=new Map();
  if(pick){const d={};for(const [key,table] of PASS_DETAIL)d[key]=mask(pick[table],PASS_SLOTS[table]);details.set(pick,d)}
  /* 區塊：區號要接在前一段後面（不重複、由小到大）、表裡認得、跟推得的不一樣 */
@@ -193,9 +204,10 @@ function passCastleRead(ext,c,more=""){
 function encodePass(state){
  /* 自動存檔可能是舊版寫的：缺的欄位先照讀檔的規則補齊；相依欄位寫成解得回來的樣子 */
  const raw=state.classes?.[state.cls]||state,b=blankClass();
- const c={...b,...raw,loot:validLoot(raw.loot),hero:validHero({...raw.hero}),quest:validQuest(raw.quest),study:validStudy(raw.study),
+ const c={...b,...raw,abilityVersion:raw.abilityVersion,loot:validLoot(raw.loot),hero:validHero({...raw.hero}),quest:validQuest(raw.quest),study:validStudy(raw.study),
   relicLevels:{...b.relicLevels,...raw.relicLevels}};
  c.lit=validLit(c.lit);
+ migrateAbilities(c,{...raw,castle:raw.castle||state.castle});
  const done=c.lit.length===PASS_ROOMS.length,stages=!done?[]:c.boss<=0?[0,1,2]:validBossStages(c.bossStages);
  c.boss=100-stages.reduce((n,k)=>n+BOSS_PHASE_DMG[k],0); /* 密語只記三個階段，裝備能不能穿也照這個算 */
  const loot=c.loot,report=[];
@@ -207,7 +219,7 @@ function encodePass(state){
  const gear=extraOwn.some(Boolean)||extraWear.some(Boolean)?passBits(PASS_EXTRA_NO,4)+Array.from({length:PASS_EXTRA_SLOTS},(_,i)=>extraOwn[i]?"1":"0").join("")+extraWear.map(n=>passBits(n,5)).join("")+"0".repeat(12):"";
  const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks||!!gear,map=v3?full||passCastleBits(c,w):null;
  if(map?.lost.length)report.push("帶不走："+map.lost.join("、"));
- put(map?.blocks||gear?4:v3?3:mapped?PASS_VERSION+1:PASS_VERSION,4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ put(PASS_ABILITY_OFFSET+(map?.blocks||gear?4:v3?3:mapped?2:1),4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
  for(let i=0;i<3;i++)put(stages.includes(i));
@@ -238,7 +250,7 @@ function encodePass(state){
   const first=c.study[id]?.first[i];
   put(typeof first==="boolean");put(first===true)
  }
- if(v3)bits+=map.bits.slice(0,4);else put(0,4);
+ if(v3)bits+=map.bits.slice(0,4);else for(const key of ABILITY_KEYS)put(abilityOwned(key,c));
  put(!!c.hallChest);
  if(v3)bits+=map.bits.slice(4);else put(0,6);
  if(!v3&&mapped){
@@ -256,16 +268,16 @@ function decodePass(input){
  const bits=[...code].map(c=>passBits(PASS_ALPHABET.indexOf(c),5)).join(""),size=bits.length-16;
  let i=0;
  const get=(w=1)=>{const n=parseInt(bits.slice(i,i+w),2);i+=w;return n};
- const version=get(4);
- if(version!==expected)throw Error("這個版本的密語無法讀取。");
+ const version=get(4),abilities=version===expected+PASS_ABILITY_OFFSET;
+ if(version!==expected&&!abilities)throw Error("這個版本的密語無法讀取。");
  if(passCrc(bits.slice(0,size))!==parseInt(bits.slice(size),2))throw Error("密語檢查未通過，請核對抄寫的字。");
  const invalid=passInvalid;
  const job=PASS_JOBS[get(2)],gender=get()?"男版":"女版",tutorialDone=!!get(),c=blankClass();
  if(!job)invalid();
  /* 裝備區塊固定在最後一段；先取出來，穿戴檢查要知道擁有哪些 */
- const more=bits.slice(PASS_V3_BITS,size),tail=version===4?more.slice(-PASS_BLOCK_BITS):"";
+ const more=bits.slice(PASS_V3_BITS,size),tail=expected===4?more.slice(-PASS_BLOCK_BITS):"";
  const gear=tail&&parseInt(tail.slice(0,4),2)===PASS_EXTRA_NO?tail:"";
- const v3=version>=3,ext=v3?PASS_SPARE.map(([at,w])=>bits.slice(at,at+w)).join("")+bits.slice(PASS_DATA_BITS,PASS_V3_BITS):"";
+ const v3=expected>=3,ext=v3?PASS_SPARE.map(([at,w])=>bits.slice(at,at+w)).join("")+bits.slice(PASS_DATA_BITS,PASS_V3_BITS):"";
  if(v3)c.castle={rewards:PASS_MILESTONES.filter((m,n)=>ext[n]==="1")}; /* 穿戴檢查要先知道領過哪幾件 */
  c.jobPass=!!get();
  for(const [id] of PASS_ROOMS)if(get())c.lit.push(id);
@@ -287,8 +299,7 @@ function decodePass(input){
   const r=QUEST_ROOMS[id];
   for(const p of r.props)if(found.includes(p.id))c.clues.push((r.cluePrefix||r.name+"・")+p.note)
  }
- for(const key of PASS_FORMS){const lv=get(2)+1;if(lv>3)invalid();c.relicLevels[key]=lv;
-  c.relics[key]=c.lit.length>=RELICS[key].rooms||c.boss<=0} /* 已經解鎖過的不要在恢復時又跳一次 */
+ for(const key of PASS_FORMS){const lv=get(2)+1;if(lv>3)invalid();c.relicLevels[key]=lv}
  c.moonShards=get(12);c.shardsCollected=PASS_SHARDS.filter(()=>get());
  c.loot.own=PASS_DROPS.filter(()=>get());
  const extraOwn=[...gear.slice(4,4+PASS_EXTRA_SLOTS)],extraWear=PASS_WEAR.map((_,i)=>parseInt(gear.slice(4+PASS_EXTRA_SLOTS+i*5,9+PASS_EXTRA_SLOTS+i*5)||"0",2));
@@ -304,21 +315,22 @@ function decodePass(input){
  for(const [k,[slot,width,ids]] of PASS_WEAR.entries()){
   const no=get(width);let id=ids[no];
   if(extraWear[k]){id=PASS_EXTRA[extraWear[k]-1];if(no||gearById(id)?.slot!==slot)invalid()}
-  if(!passCanWear(id,c))invalid();c.loot.wear[slot]=id
+  /* 靴子要讀完持有位元才能驗證。舊密語保留原來的穿戴檢查。 */
+  if(id!=="b-moon"&&!passCanWear(id,c))invalid();c.loot.wear[slot]=id
  }
  c.loot.scraps=get(12);c.loot.dry=get(3);if(c.loot.dry>6)invalid();
  for(const [id,,pages] of PASS_ROOMS)for(let n=0;n<pages;n++){
   const answered=get(),ok=!!get();if(!answered&&ok)invalid();c.study[id].first[n]=answered?ok:null;
  }
- if(v3)i+=4;else if(get(4))invalid();
+ if(v3)i+=4;else if(abilities){for(const key of ABILITY_KEYS)c.relics[key]=!!get()}else if(get(4))invalid();
  c.hallChest=!!get();
  if(v3)i+=6;else if(get(6))invalid();
  if(v3){
-  c.castle=passCastleRead(ext,c,gear?more.slice(0,-PASS_BLOCK_BITS):more);
+  c.castle=passCastleRead(ext,c,gear?more.slice(0,-PASS_BLOCK_BITS):more,abilities);
   if(typeof Chapter1!=="undefined"&&c.castle.zones.ch1?.solved.includes(Chapter1.WIN))c.clues.push(Chapter1.CLUE);
   const city=c.castle.zones["pro-01"];
   if(city){const q=c.quest["pro-01"]||(c.quest["pro-01"]={talk:false,found:[],pass:false,lose:0,answered:0});q.world=validWorld(city,"pro-01")}
- }else if(version>PASS_VERSION){
+ }else if(expected>PASS_VERSION){
   const solved=[];
   for(let i=0;i<PASS_FLAG_SLOTS;i++)if(get()){if(!PASS_FLAGS[i])invalid();solved.push(PASS_FLAGS[i])}
   const keys=PASS_KEYS.filter(()=>get()),chests=PASS_CHESTS.filter(()=>get());
@@ -332,10 +344,12 @@ function decodePass(input){
   c.castle={v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:null,echoes:[],rewards:[],zones:{"pro-01":{
    here:city?.here||"",safe:"",solved:[...(city?.solved||[])],keys:[...(city?.keys||[])],chests:[...(city?.chests||[])],short:[...(city?.short||[])],seen:[...PASS_CITY_ROOMS],log:{}}}}
  }
+ if(c.loot.wear.boots==="b-moon"&&(abilities?!passCanWear("b-moon",c):c.lit.length<4))invalid();
+ if(!abilities){delete c.abilityVersion;migrateAbilities(c)}
  const limits=[];
  if(c.moonShards===PASS_LIMIT)limits.push("月光碎片");
  if(c.loot.scraps===PASS_LIMIT)limits.push("鍛造碎片");
- return {job,gender,tutorialDone,c,limits,gear:c.loot.own.length+c.equipment.length+Number(c.lit.length>=4)+Number(c.boss<=0)+(c.castle?.rewards.length||0)}
+ return {job,gender,tutorialDone,c,limits,legacyAbilities:!abilities,gear:c.loot.own.length+c.equipment.length+Number(abilityOwned("airJump",c))+Number(c.boss<=0)+(c.castle?.rewards.length||0)}
 }
 
 let passPending=null;
@@ -359,10 +373,10 @@ function previewPass(){
 function passTargetClass(){return $("cls").value.trim()||"112"}
 function importPass(){
  if(!passPending||!askLose("用密語恢復"))return false;
- const {job,gender,tutorialDone,c}=passPending,cls=passTargetClass();
+ const {job,gender,tutorialDone,c,legacyAbilities}=passPending,cls=passTargetClass();
  closeSlots(false);closeMenu(false);
  if(typeof CastleRun!=="undefined")CastleRun.reset();
- adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode});
+ adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode},legacyAbilities);
  save(true);enterExplore(true);return true
 }
 function showPass(){

@@ -102,8 +102,8 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
     await p.locator(`[data-break="${id}"] [data-val="${val}"]`).click();
   }
   await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-nav-btn.primary').click(); // 2 房完成 -> 狼、霧
-  assert.deepEqual(await p.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [true, true, false], '完成 2 房解鎖狼與霧');
+  await p.locator('.ls-nav-btn.primary').click(); // 點亮第 2 房
+  assert.deepEqual(await p.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [false, false, false], '點亮 2 房並未領取變身道具');
 
   // --- pro-03 地圖室 ---
   await p.evaluate(() => openLesson('pro-03'));

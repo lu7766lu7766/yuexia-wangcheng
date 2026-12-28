@@ -39,7 +39,7 @@ async function reloadInGame(p) {
   await p.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !document.getElementById('scr-game').classList.contains('hidden'), null, {timeout: 30000});
 }
 const unlock = (p, on) => p.evaluate(on => {
-  S.relicOverride = on ? {wolf: true, bat: true, mist: true} : {wolf: null, mist: null, bat: null};
+  S.relics = on ? {wolf: true, bat: true, mist: true} : {wolf: false, mist: false, bat: false};
   updateSkillUI();
 }, on);
 const rect = (p, sel) => p.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {x: r.left, y: r.top, w: r.width, h: r.height}; }, sel);
@@ -264,9 +264,9 @@ test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與�
   });
   assert.deepEqual(await wolf(), [true, 'none', false, 'true'], '第一堂課只教移動、跳、打、職技：沒解鎖的狼鍵不出現');
   assert.deepEqual((await measure(p)).ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'].sort());
-  await p.evaluate(() => { S.relicOverride.wolf = true; updateSkillUI(); });
+  await p.evaluate(() => { S.relics.wolf = true; updateSkillUI(); });
   assert.deepEqual((await wolf()).slice(0, 3), [true, 'none', false], '就算已有變身，練習課也不出現，不壓到石碑');
-  await p.evaluate(() => { S.relicOverride.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
+  await p.evaluate(() => { S.relics.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
   assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
   /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
   await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
@@ -323,7 +323,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await p.click('#layoutDone');
   const combos = [[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1], [0, 1, 0], [0, 0, 1], [0, 1, 1], [0, 0, 0]];
   for (const [w, b, m] of combos) {
-    await p.evaluate(([w, b, m]) => { S.relicOverride = {wolf: !!w, bat: !!b, mist: !!m}; updateSkillUI(); }, [w, b, m]);
+    await p.evaluate(([w, b, m]) => { S.relics = {wolf: !!w, bat: !!b, mist: !!m}; updateSkillUI(); }, [w, b, m]);
     const tag = '解鎖 ' + [w, b, m];
     const info = await measure(p);
     assert.deepEqual(info.overlaps, [], tag + ' 不可重疊 ' + JSON.stringify(info.ids));
@@ -355,7 +355,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await p.setViewportSize({width: 844, height: 390});
   await p.waitForTimeout(200);
   /* 練習中解鎖了狼：同一位置 */
-  await p.evaluate(() => { S.relicOverride = {wolf: true, bat: null, mist: null}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
+  await p.evaluate(() => { S.relics = {wolf: true, bat: false, mist: false}; battleScene.tutorial = true; FOES.off = false; updateSkillUI(); });
   assert.equal(await p.evaluate(() => battleScene.practicing), true);
   const c = await centerOf(p, '.t-wolf');
   assert.ok(Math.abs(c.x - target.x) <= 1 && Math.abs(c.y - target.y) <= 1, '練習中的狼鍵 ' + JSON.stringify([target, c]));
@@ -366,7 +366,7 @@ test('未自訂的變身鍵：部分解鎖時，編輯前、編輯中、離開�
   const {p} = await open(t);
   await enterGame(p);
   for (const [form, sel] of [['wolf', '.t-wolf'], ['bat', '.t-bat'], ['mist', '.t-mist']]) {
-    await p.evaluate(form => { S.relicOverride = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
+    await p.evaluate(form => { S.relics = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
     const before = await centerOf(p, sel);
     await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
     await p.waitForFunction(() => document.querySelector('#scr-game').classList.contains('layout-edit'));

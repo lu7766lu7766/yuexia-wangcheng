@@ -825,7 +825,7 @@ test('一般探索提示約 6 秒淡出，練習提示持續', { timeout: 180000
 
 /* 手動變身、解鎖全部獸印，供破盾瞬間的各種狀態使用 */
 const unlockForms = page => page.evaluate(() => {
-  S.relicOverride = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; save();
+  for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test'); S.transformMode = 'manual'; save();
 });
 
 test('任何狀態破盾都能答題：狼、蝙蝠、霧、聚氣、舉盾、空中；答題期間不收職技、魔法、變身', { timeout: 300000 }, async t => {
@@ -2616,11 +2616,13 @@ test('戰場新圖還沒載完就離場或回黑板：不會跳回戰場，圖�
 test('v63 急速狼衝在 Boss 場衝得到：起點按住就能撞傷信使並彈回；咒卷、赤焰、突進都傷不到', { timeout: 120000 }, async t => {
   const { page, errors } = await open(t);
   for (const job of ['builder', 'mechanic', 'appraiser']) {
-    await start(page, job); await enterBoss(page);
+    await start(page, job);
+    await page.evaluate(() => grantAbility('wolf', 'test'));
+    await enterBoss(page);
     const r = await page.evaluate(async () => {
       const s = battleScene, f = T.f, out = {};
       const wolf = () => { s.hp = s.maxhp; s.invulnUntil = 0; s.mana = 100; s.transformCdUntilByForm['狼'] = 0; s.lastTransformAt = -1e9;
-        S.relicOverride = { wolf: true, bat: true, mist: true }; BattleInput.wolf = true; s.transform('狼'); };
+        BattleInput.wolf = true; s.transform('狼'); };
       const end = async () => { BattleInput.wolf = false; await T.until(() => s.form === '人' && f.grounded()); await T.sleep(500); };
       /* 從開場位置直接衝向信使 */
       T.hold(); await T.until(() => Math.abs(s.boss.x - BOSS_ARENA.bossX) < 3);

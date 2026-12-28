@@ -19,7 +19,11 @@ const Teacher=(()=>{
   const raw=await crypto.subtle.importKey("raw",new TextEncoder().encode(clean(text)),"PBKDF2",false,["deriveBits"]);
   return hex(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:bytes(key.salt),iterations:key.rounds},raw,256));
  }
- function set(value){on=!!value;try{on?sessionStorage.setItem(ROLE,"teacher"):sessionStorage.removeItem(ROLE)}catch(e){}mark()}
+ function set(value){
+  if(on===value)return;
+  on=value;try{on?sessionStorage.setItem(ROLE,"teacher"):sessionStorage.removeItem(ROLE)}catch(e){}mark();
+  if(typeof reconcileAbilities==="function")reconcileAbilities();
+ }
  mark();
  return {KEY,
   is:()=>on,
@@ -62,7 +66,9 @@ function renderTeacher(message=""){
  if(on){
   $("teacherInfo").textContent=S.cls+" 班・已點亮 "+S.lit.length+"/5 房・戰鬥等級 "+S.hero.lv;
   renderGates();
-  $("btnTrial").textContent="測試模式："+(TRIAL.on?"開":"關");$("btnTrial").setAttribute("aria-pressed",String(TRIAL.on));
+  const trial=$("btnTrial");
+  trial.textContent="測試模式："+(TRIAL.on?"開":"關");trial.setAttribute("aria-pressed",String(TRIAL.on));
+  if(trial.nextElementSibling)trial.nextElementSibling.textContent="教師可以試穿裝備、試用變身和二段跳。能力的持有狀態照原進度。";
  }
  if(!$("teacherPanel").classList.contains("hidden"))$(on?"teacherClose":"teacherPw").focus({preventScroll:true});
 }
@@ -88,13 +94,12 @@ async function teacherLogin(event){
 }
 /* 換身分時收掉剛才開著的房間，「回房間」才不會露出另一種身分的畫面 */
 function dropRoomView(){currentRoom=null;$("view-room").textContent=""}
-function teacherLeave(){Teacher.leave();dropRoomView();syncGear();save();refreshChar();closeTeacher();renderTeacher();gatesChanged();toolsTab("clues")} /* 試穿的裝備先脫下 */
-/* 測試模式：全部裝備、變身、二段跳先開放，可以試等級。關掉後回到靠過關與打怪取得 */
+function teacherLeave(){Teacher.leave();dropRoomView();save();refreshChar();closeTeacher();renderTeacher();gatesChanged();toolsTab("clues")} /* 試穿的裝備先脫下 */
+/* 教師測試模式可試穿裝備、試變身及二段跳。 */
 function setTrial(on){
  if(!Teacher.is())return;
  TRIAL.on=AIR_JUMP.trial=!!on;Teacher.saveTrial(TRIAL.on);
- pruneGear();if(battleScene?.form&&battleScene.form!=="人")battleScene.revertForm("teacher");
- gearChanged();renderRelicPanel();refreshChar();renderTeacher();
+ reconcileAbilities();save();renderTeacher();
 }
 /* 學期末清掉這台裝置上的全部紀錄格與正在玩的這一局，按鍵與觸控鍵位置、音效開關留著 */
 let deviceWiped=false;
