@@ -63,7 +63,7 @@ async function take(page, from, op) {
     await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人', null, { timeout: 15000 });
   }
   /* v92 其他區的能力障礙：真的做動作由 ability-* 測試走，這裡只看開口通不通 */
-  else if (!['sort-6', 'reply-6'].includes(from)) await run(page, id => { const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id); if (typeof op?.needRoute === 'string') q.completeRoute(op.needRoute); }, op.id);
+  else if (!['sort-6', 'reply-6'].includes(from)) await run(page, id => { const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id); const need = q.needOf?.(op); if (need) q.completeRoute(need); }, op.id);
   /* v92 分揀室高台的門：先明確給蝠、真的飛到羽翼記號再變回人 */
   if (from === 'sort-6' && op.id === 'to-7') {
     await run(page, async () => { grantAbility('bat', 'test'); await battleScene.loadFormArt('bat'); });
