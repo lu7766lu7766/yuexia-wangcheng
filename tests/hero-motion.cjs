@@ -26,6 +26,7 @@ async function open(browser, job, gender, setup, block = []) {
   }, { job, gender });
   await page.waitForFunction(job => battleScene?.cfg.jobKey === job && battleScene.sys.isActive() &&
     battleScene.hero?.body.blocked.down && battleScene.kbReady, job);
+  await page.evaluate(() => battleScene.mobs.clear(true, true)); /* v91 大廳開場就有骷髏，會撞斷跑步 */
   return { page, errors };
 }
 

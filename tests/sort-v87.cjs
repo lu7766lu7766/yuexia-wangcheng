@@ -104,6 +104,11 @@ async function step(page) {
   await idle(page);
   const { a, id } = await page.evaluate(() => { const q = battleScene.quest, a = q.puzzle.host.next(); return { a, id: a && q.puzzle.view.thingFor(a) }; });
   if (!a) return;
+  if (id === 'parts-pile') { /* v91 隔牆口要帶著零件上去：先在樓下拿一個 */
+    await press(page, id);
+    await page.waitForFunction(() => battleScene.quest.puzzle.view.holding(), null, { timeout: 5000 });
+    return;
+  }
   if (a === 'walk:upper') return climb(page);
   if (a === 'walk:floor') return drop(page);
   return use(page, id);

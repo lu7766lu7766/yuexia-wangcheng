@@ -48,6 +48,7 @@
     const step=(type,target)=>{const before=state;state=PuzzleFrames.apply(state,{type,id:target});return state!==before};
     const spec=item=>def.items[item];
     const itemIn=place=>Object.keys(state.at).find(k=>state.at[k]===place);
+    const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
 
     /* ---------- 佈景 ---------- */
     /* 島與島之間：深淵上掛著鎖鏈簾，出口台那一側是鐵柵 */
@@ -386,20 +387,22 @@
         g.fillStyle(0xffe38a,.22).fillEllipse(0,-2,76,18);g.lineStyle(3,0xffe38a,.9).strokeEllipse(0,-2,76,18);
         mark.add(g);mark.setVisible(false);
         const tag=V.tag(s,0,0,"放這裡",{size:14,color:"#ffe694"}).setVisible(false);
-        const t=target("drop-"+place,{kind:"spot",key:place,mark_:mark,tag,use:()=>putDown("drop",place),mark:()=>"seen",
+        const t=target("drop-"+place,{kind:"spot",key:place,mark_:mark,tag,use:()=>putDown("drop",place),putHeld:()=>putDown("drop",place),mark:()=>"seen",
           focus:()=>({x:t.x,y:t.base,w:70,top:t.base-40})});
       }
       for(const o of Object.values(slots)){
         const h=o.h;
         if(h.kind==="lock"&&h.opens)continue; /* 門上的鎖跟門是同一個目標 */
         target("slot-"+h.id,{kind:"slot",key:h.id,def:h.kind==="lock"&&NEXT[id]?{to:NEXT[id][0]}:{},r:h.kind==="door"?40:h.kind==="lock"?48:54,x:o.x,base:h.y,
-          use:()=>useSlot(o),mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
-        if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},mark:()=>"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})});
+          use:()=>useSlot(o),putHeld:()=>h.kind!=="lock"&&!PuzzleFrames.doorTarget(def,state,h.id)?.open&&putDown("put",h.id),
+          mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
+        if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},
+          mark:()=>legal("pick",itemIn(h.id))?"new":"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})}); /* 拿得下來重用的：亮 */
       }
       for(const o of Object.values(portals))target("portal-"+o.p.id,{kind:"portal",key:o.p.id,r:44,x:o.x,base:o.p.y,use:()=>usePortal(o),
         mark:()=>!o.p.when||o.p.when(state)||done()?"seen":"shut"});
-      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),
-        mark:()=>legal("use",b.b.id)?"new":"seen"});
+      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),upOnly:b.b.kind==="reset",
+        mark:()=>b.b.kind!=="reset"&&legal("use",b.b.id)?"new":"seen"}); /* 歸位鈴一律暗色 */
     }
 
     /* ---------- 操作 ---------- */
@@ -427,11 +430,11 @@
     /* 放進凹槽（put）或放回本島的地上（drop） */
     function putDown(type,where){
       const item=state.hold;
-      if(busy()||!item||Carry.holding()!==items[item]||!legal(type,where))return;
+      if(busy()||!item||Carry.holding()!==items[item]||!legal(type,where))return false;
       const h=type==="put"?def.slotById[where]:null,spot=h?slotSpot(h,spec(item).kind):{x:X(def.places[where][item].x),y:def.places[where][item].y+2,depth:6.6};
       const before=state;step(type,where);keep();
-      if(!Carry.drop(room,spot,()=>placed(item,h))){state=before;keep();return}
-      refresh();
+      if(!Carry.drop(room,spot,()=>placed(item,h))){state=before;keep();return false}
+      refresh();return true;
     }
     function placed(item,h){
       if(h?.kind==="frame"){zoneSfx("painting-alive");s.fxRing(X(h.x),frameY(h),0x9fe8ff,1.6);s.fxBurst(X(h.x),frameY(h),{n:14,speed:[60,200],grav:200,colors:[0xbfe8ff,0xffe9a8],ttl:[300,700]})}
@@ -528,7 +531,7 @@
     }
     function slotMark(o){
       const h=o.h;
-      if(h.kind==="lock")return done()||legal("put",h.id)?"new":"shut";
+      if(h.kind==="lock")return done()?"seen":legal("put",h.id)?"new":"shut";
       if(h.kind==="door"||h.doorTo){
         const lock=def.slots.find(q=>q.opens===h.id);
         if(lock&&legal("put",lock.id))return "new";
@@ -536,7 +539,9 @@
         if(door?.open)return "seen";
       }
       if(state.hold)return legal("put",h.id)?"new":"shut";
-      return "seen";
+      /* 空手：裝著拿得下來的畫或牌就亮；已經放對、讓守衛讓路或出口開了的那一塊不亮 */
+      const item=itemIn(h.id),right=h.kind==="card"&&item===(h.id==="card1"?"litLamp":"fire");
+      return !done()&&!right&&legal("pick",item)?"new":"seen";
     }
 
     /* 站上高處時頭和符號會頂到上方的目標字：疊到就先收起來（盤面房不走房間自己的那一套） */
@@ -551,7 +556,11 @@
     const next=()=>{if(asked!==state){asked=state;answer=ZonePuzzle.solve(PuzzleFrames,id,state)?.[0]||null}return answer};
     function point(){
       const a=next();if(!a)return [-999,-999];
-      if(a.type==="pick"){const p=placeOf(a.id);return p?[p.x,p.y-20]:[-999,-999]}
+      if(a.type==="pick"){
+        const at=def.slotById[state.at[a.id]],cord=at&&slots[at.id]?.cord; /* 掛在門上的牌和畫要按旁邊的取物鉤，不是門本身 */
+        if(cord)return [cord.x,at.y-60];
+        const p=placeOf(a.id);return p?[p.x,p.y-20]:[-999,-999];
+      }
       if(a.type==="drop"){const spot=def.places[a.id][state.hold];return [X(spot.x),spot.y-16]}
       if(a.type==="use")return [bells[a.id].x,bells[a.id].b.y-40];
       if(portals[a.id])return [portals[a.id].x,portals[a.id].p.y-90];
@@ -564,6 +573,8 @@
       board:{get state(){return state},next,point,items,targets,emblems,room:id,ox,
         act:(type,target_)=>type==="pick"?take(target_):type==="put"&&def.slotById[target_]?.kind==="lock"?useKey(target_):type==="put"||type==="drop"?putDown(type,target_):type==="use"?ring(bells[target_]):portals[target_]?usePortal(portals[target_]):goThrough(target_)},
       get glowAt(){return point()},
+      dirty:()=>layoutKey(state)!==layoutKey(PuzzleFrames.start(id)),
+      clear:()=>{state=PuzzleFrames.start(id);from=null;keep()},
       demo(){ /* 第三段提示：一顆光點從主角身上飛到下一步要按的地方 */
         const [x,y]=point();if(x<0)return;
         const dot=s.add.image(s.hero.x,s.hero.y-60,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0b8).setScale(1.6).setDepth(12);
@@ -692,7 +703,7 @@
     return base(name,{width:L.width,gaps,platforms,solve:key,carry:true,smallMap:true,...o,things:[{type:"fr-board",id:"next",board:n},...(o.things||[])]});
   }
   Object.assign(ZONES.rooms,{
-    "frames-1":base("畫廊前廳",{
+    "frames-1":base("畫廊前廳",{width:1580,padR:250,earlyFight:true,mobs:[[1120,"skeleton"],[1280,"grimoire"]],
       goal:"目標：往右走進畫廊",intro:"牆上掛著畫，畫下各有一行小字。看守人蒙著眼站在那裡。",
       things:[
         {type:"fr-show",id:"show-a",x:300,shows:"bridge",text:"能走過溪的扶手石橋"},
@@ -704,9 +715,11 @@
       goal:"目標：走到對面的鹿島",doneGoal:"目標：往右走到下一間",intro:"三座浮島隔著深淵，島上立著拱門。",doneText:"石橋升起來了！往右走。",
       hints:hints("地上那塊牌子可以抱起來。門上有掛鉤。","牌上畫什麼，門就通到那座島。")}),
     "frames-3":puzzleRoom("3","空畫框",{entry:"to-f2",
+      afterMobs:{mobs:[[920,"skeleton"],[1050,"grimoire"]],range:[390,1135]},
       goal:"目標：走到右邊的出口",doneGoal:"目標：往右走到下一間",intro:"前面斷了一截。空畫框下寫著一行小字。",doneText:"橋接上了！過橋走出口門。",
       hints:hints("讀一讀畫框下面那行小字。","放對的畫，畫裡的東西會變成真的。")}),
     "frames-4":puzzleRoom("4","少一張牌",{entry:"to-f3",
+      afterMobs:{mobs:[[820,"skeleton"],[960,"grimoire"]],range:[790,1200]},
       goal:"目標：打開鴉島的出口鎖",doneGoal:"目標：走進打開的出口",intro:"三座門，門牌卻只有兩張。鴉島盡頭的出口上了鎖。",doneText:"出口打開了！走到門前按上。",
       hints:hints("留在門上的牌子帶不走。想想哪一張之後還用得到。","收回鈴能把掛在別座島的牌叫回身邊。")}),
     "frames-5":puzzleRoom("5","描述對不上",{entry:"to-f4",
@@ -839,7 +852,7 @@
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
     links:[["frames-1","frames-2"],["frames-2","frames-3"],["frames-3","frames-4"],["frames-4","frames-5"],["frames-5","frames-6"],["frames-6","frames-7"],["frames-7","frames-8"],["frames-8","frames-9"],["frames-1","frames-10"]],
     names,
-    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",...extra}])),
+    rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",width:ZONES.rooms[k]?.width,...extra}])),
     openings:{
       "frames-1":[edge("to-fork","left","ch1-fork","to-frames"),edge("to-f2","right","frames-2","to-f1"),
         edge("to-f10","up","frames-10","to-f1",{kind:"stair",x:930,y:GROUND_Y,w:90,needMsg:"一道很細的裂縫。人擠不進去，變成霧也許可以。",

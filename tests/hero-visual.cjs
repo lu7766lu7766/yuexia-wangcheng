@@ -63,6 +63,8 @@ function frameChanges(frames) {
 async function select(page, job, gender) {
   const key = `hero-${job}-${gender === '男版' ? 'm' : 'f'}`;
   await page.evaluate(([job, gender]) => {
+    /* v91 起站在門前按攻擊會進門：量動作時移到旁邊沒有門的地方 */
+    window.clearOfDoors = () => { const s = battleScene; s.hero.setPosition(870, s.hero.y); s.syncHeroBody(); };
     S.tutorialDone = true;
     pickJob(job);
     pickGender(gender);
@@ -70,7 +72,7 @@ async function select(page, job, gender) {
   }, [job, gender]);
   await until(page, key => battleScene?.sys.isActive() &&
     battleScene.heroVisual?.texture.key === key && battleScene.hero.body.blocked.down, key);
-  await page.evaluate(() => battleScene.mobs.clear(true, true));
+  await page.evaluate(() => { battleScene.mobs.clear(true, true); clearOfDoors(); });
   return key;
 }
 
@@ -283,7 +285,8 @@ async function checkHuman(page, key) {
   groundedAt(land);
   await until(page, key => battleScene.heroVisual.texture.key === key, key);
 
-  await until(page, () => battleScene.time.now - battleScene.lastAtk >= battleScene.weapon().cd);
+  await page.evaluate(() => clearOfDoors());
+  await until(page, () => !battleScene.nearDoor && battleScene.time.now - battleScene.lastAtk >= battleScene.weapon().cd);
   const attackPose = await watch(page, [key => battleScene.heroVisual.texture.key === key &&
     !battleScene.heroVisual.anims.isPlaying, await page.evaluate(() => battleScene.motion.atk1?.key || battleScene.heroAttack2Sheet)]);
   await page.keyboard.press('z');

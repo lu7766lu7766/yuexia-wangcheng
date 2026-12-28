@@ -95,7 +95,7 @@ function roomFoes(key){
   const r=typeof ZONES!=="undefined"?ZONES.rooms[key]:null;
   return [...new Set([...key==="cloud-pier"?["skeleton"]:[], /* 雲渡口第一堂課的陪練 */
     ...r?.foes||[], /* 機關自己叫怪的房間（spawnMobs 寫在機關裡）要在房間資料宣告 foes:[種類] */
-    ...[...r?.mobs||[],...r?.ambush?.mobs||[],...(r?.things||[]).flatMap(t=>t.mobs||[])].map(m=>m[1])])].filter(k=>FOE_ART[k]?.s);
+    ...[...r?.mobs||[],...r?.afterMobs?.mobs||[],...r?.ambush?.mobs||[],...(r?.things||[]).flatMap(t=>t.mobs||[])].map(m=>m[1])])].filter(k=>FOE_ART[k]?.s);
 }
 function sceneFoes(cfg){
   if(cfg.mode==="quest")return cfg.zone?roomFoes(cfg.zone):[];
@@ -110,7 +110,8 @@ const FOE_SCENE={
   /* 小怪用小張圖集（foe-<怪>-s），守衛戰才載入大張 */
   loadFoes(load){
     const room=this.cfg.zone&&ZONES.rooms[this.cfg.zone];
-    const guard=this.cfg.mode==="quest"?(room?.questData?.()||questRoomData(this.cfg.questId))?.boss?.pose:null;
+    const guard=this.cfg.mode==="quest"&&(!room||room.arena)?
+      (room?.questData?.()||questRoomData(this.cfg.questId))?.boss?.pose:null;
     if(foeFile(guard,false))load("foe-"+guard,foeFile(guard,false));
     if(guard==="guard-mason")load(...MASON_HEAD_ART);
     for(const kind of sceneFoes(this.cfg))load("foe-"+kind+"-s",foeFile(kind,true));

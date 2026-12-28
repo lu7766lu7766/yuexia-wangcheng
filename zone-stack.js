@@ -250,9 +250,9 @@
       part.tried(flag);refresh(true);
     }
     function put(slot){
-      const id=heldId();if(!id||!commit("put",slot,room.slots[slot].island,id))return;
+      const id=heldId();if(!id||!commit("put",slot,room.slots[slot].island,id))return false;
       const o=sprites[id],p=spotOf(id);persist();
-      Carry.drop(part,{x:p.x,y:p.y,depth:depthOf(id)},()=>{
+      return Carry.drop(part,{x:p.x,y:p.y,depth:depthOf(id)},()=>{
         if(room.slots[slot].frame){const wood=slot==="whole"||slot.startsWith("split");zoneSfx(wood?"frame-fall":"rack-click");
           if(slot==="whole"&&N==="3"){s.fxShake(360,.007);for(let dx=-60;dx<=60;dx+=40)s.fxDust(g.X(734)+dx,F+2,1.8,.85)}}
         else if(id==="dot"||id==="rack"||slot.startsWith("stair")||slot.startsWith("bridge"))zoneSfx("rack-click");
@@ -260,8 +260,8 @@
       });
     }
     function drop(island){
-      const id=heldId();if(!id||!commit("drop",island,island,id))return;
-      const p=spotOf(id);persist();Carry.drop(part,{x:p.x,y:p.y,depth:6.2},()=>refresh(true));
+      const id=heldId();if(!id||!commit("drop",island,island,id))return false;
+      const p=spotOf(id);persist();return Carry.drop(part,{x:p.x,y:p.y,depth:6.2},()=>refresh(true));
     }
     function use(id){
       if(done()||!can("use",id,room.controls[id].island))return;
@@ -284,7 +284,9 @@
     const reachX=slot=>g.X(room.slots[slot].x+(REACH[N]?.[slot]||0));
     const standingOn=slot=>{const under=COVER[N]?.[slot];if(!under)return false;const [a,b]=g.span(...(FILLS[N]?.[slot]||[room.sites[under].left,room.sites[under].right])),h=s.hero;
       return h.x>a&&h.x<b&&Math.abs(h.body.bottom-(siteY(under)??F))<6};
-    return {N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
+    const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
+    const dirty=()=>layoutKey(state)!==layoutKey(PuzzleStack.start(N)),clear=()=>{state=PuzzleStack.start(N);persist()};
+    return {dirty,clear,N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
       dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
   }
 
@@ -412,7 +414,7 @@
       for(const [from,to] of PITS[d.room]?.()||[])chasm(s,from,to);
       if(s.form!=="人"&&!b.done())s.revertForm(s.autoForm?"auto":"toggle"); /* 解開以後可以變身：蝙蝠密室從這裡上去 */
       return {
-        arrive:()=>b.refresh(true),sync:()=>{},
+        arrive:()=>b.refresh(true),sync:()=>{},dirty:b.dirty,clear:b.clear,
         update:time=>{if(!room.stackReady){room.stackReady=true;room.entryPoint=[s.hero.x,s.hero.body.bottom];b.refresh(true)}room.safe=room.entry;b.drawSlots(time)},
         dispose:()=>b.dispose()
       };
@@ -422,7 +424,7 @@
       const t={r:40,above:56,use:()=>b.pick(id),mark:()=>"new",
         focus:()=>({x:o.sprite.x,y:o.sprite.y,w:o.sprite.displayWidth,top:o.sprite.y-o.sprite.displayHeight}),
         update:()=>{
-          const free=!Carry.holding()&&!b.done()&&b.can("pick",id,b.islandOf(id)),loc=b.state.at[id];
+          const free=!Carry.holding()&&!o.landing&&!b.done()&&b.can("pick",id,b.islandOf(id)),loc=b.state.at[id]; /* 還在落地的抱不起來，符號也不出 */
           const home=loc.startsWith("home:"),site=home?loc.slice(5):b.room.slots[loc].island;
           t.x=home?o.sprite.x:b.reachX(loc);t.base=b.siteY(site)??GROUND_Y;
           t.r=free&&(home||!b.standingOn(loc))?Math.max(40,o.sprite.displayWidth/2):-1; /* 大石很寬：人站在它任何一段前面都搆得到 */
@@ -432,7 +434,7 @@
     c1slot(room,d){
       const b=room.stack,id=d.slot,slot=b.room.slots[id];
       const x=b.g.X(slot.x);
-      const t={r:-1,above:56,use:()=>b.put(id),mark:()=>"new",
+      const t={r:-1,above:56,use:()=>b.put(id),putHeld:()=>b.put(id),mark:()=>"new",
         focus:()=>({x,y:t.base,w:slot.frame?92:70,top:t.base-44}),
         update:()=>{
           const held=b.heldId(),fits=!!held&&!b.done()&&b.can("put",id,slot.island,held);
@@ -443,7 +445,7 @@
     /* 石堆（有「家」的島）：抱著東西、附近沒有凹槽時按上，放回石堆 */
     c1pile(room,d){
       const b=room.stack,island=d.island,s=room.s,[x1,x2]=b.g.span(b.room.sites[island].left,b.room.sites[island].right);
-      const t={r:-1,above:40,use:()=>b.drop(island),mark:()=>"seen",
+      const t={r:-1,above:40,use:()=>b.drop(island),putHeld:()=>b.drop(island),mark:()=>"seen",
         focus:()=>({x:s.hero.x,y:t.base,w:70,top:t.base-44}),
         update:()=>{
           const inside=s.hero.x>=x1-20&&s.hero.x<=x2+20,on=!!b.heldId()&&inside;
@@ -465,7 +467,7 @@
       else s.add.image(d.x,base+4,canvas(s,"c1s-x-bell",100,132,c=>{box(c,46,40,8,92,"#6b4a2c");c.fillStyle="#d9b46a";c.beginPath();c.moveTo(20,62);c.quadraticCurveTo(24,8,50,8);c.quadraticCurveTo(76,8,80,62);c.closePath();c.fill();c.strokeStyle="#20243a";c.lineWidth=4;c.stroke()})).setOrigin(.5,1).setDisplaySize(44,58).setDepth(4.9);
       room.plate(d.x,base-86,"歸位鈴");
       /* 手上抱著東西時鈴不反應：不然把石頭放在鈴旁邊一按，整間就歸位了。先放下再敲 */
-      const t={r:34,above:56,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
+      const t={r:34,above:56,upOnly:true,mark:()=>"seen",use:()=>b.reset(b.room.entry),update:()=>{t.r=Carry.holding()?-1:34}};
       return t;
     },
     /* 石匠：給線索。第 1 房講這一關的規矩，解謎房裡三段提示 */
@@ -527,15 +529,17 @@
   };
 
   Object.assign(ZONES.rooms,{
-    "stack-1":base("石匠前廳","stack-1",{bg:"c1s-bg-yard",
+    "stack-1":base("石匠前廳","stack-1",{bg:"c1s-bg-yard",width:1580,padL:220,
+      earlyFight:true,mobs:[[460,"skeleton"],[615,"imp"]],
       goal:"目標：往左走，進石匠的院子",intro:"高處有一扇守衛的門，旁邊的石塔倒了一地。",
       things:[
         {type:"c1ruin",id:"ruin",x:420,say:"倒下的石塔。大塊在下面，小塊滾得到處都是。"},
         {type:"prop",id:"high-door",x:640,base:244,tex:"door",h:128,w:74,label:"守衛的門",labelY:262,noShadow:true,depth:2.2},
-        {type:"c1mason",id:"mason",x:830,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
+        {type:"c1mason",id:"mason",x:1010,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
           "搬石頭：走到石頭前按上抱起來，再按上放進發亮的地方。弄亂了就敲歸位鈴。"]},
         {type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1020}]}),
-    "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",
+    "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",padL:220,
+      afterMobs:{mobs:[[390,"skeleton"],[535,"imp"]],range:[80,820],avoid:[1000]},
       goal:"目標：走到高處的出口",intro:"地上三塊石頭，只有一個石座亮著。",
       hints:hints("出口很高。三塊石頭疊起來，每一塊都是一級台階。","先看哪裡在發亮：亮的地方才放得下東西。","大的放上石座，中的放大的上面，小的放中的上面，再從塔頂跳過去。"),
       entry:"from-1",before:[{type:"c1bell",id:"bell",x:G[2].X(640),base:F},{type:"c1mason",id:"mason",x:1000}]}),
@@ -543,7 +547,8 @@
       goal:"目標：到下面打開左邊的出口",intro:"下面看得到一根門閂。碎石一踩就散，框起來才站得住。",
       hints:hints("整框框起來會怎樣？看看它把哪裡堵住了。","框有兩個，一長一短。分開放，中間留一條縫。","歸位後，兩個框放在右邊兩個亮處，踩著石階下去拉門閂。"),
       entry:"from-2",before:[{type:"c1bell",id:"bell",x:G[3].X(70),base:VY(350)},{type:"c1bell",id:"bell-low",x:G[3].X(1040),base:F},{type:"c1mason",id:"mason",x:G[3].X(122),base:VY(350)}]}),
-    "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",
+    "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",padL:220,
+      afterMobs:{mobs:[[405,"skeleton"],[580,"imp"]],range:[75,1250],avoid:[G[4].X(400)]},
       goal:"目標：過坑走到出口",intro:"斜的架子刻著一、二、三；平的架子刻著圓點。石頭只有三塊。",
       hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭樓梯。哪一塊放第一格，跳得到下一格嗎？","斜架搭好上去拉閘，扣住以後把三塊搬下來，一塊塊鋪進坑上的圓點槽。"),
       entry:"from-3",before:[{type:"c1bell",id:"bell",x:G[4].X(40),base:F},{type:"c1mason",id:"mason",x:G[4].X(400)}]}),
@@ -586,7 +591,7 @@
     links:[["stack-1","stack-2"],["stack-2","stack-3"],["stack-3","stack-4"],["stack-4","stack-5"],["stack-5","stack-6"],["stack-6","stack-7"],["stack-7","stack-8"],["stack-8","stack-9"],["stack-5","stack-10"]],
     names:{"stack-1":"前廳","stack-2":"大中小","stack-3":"分段","stack-4":"架子","stack-5":"雙塔","stack-6":"採石坑","stack-7":"架中架","stack-8":"倒塔","stack-9":"石匠像","stack-10":"密室"},
     rooms:{
-      "stack-1":def("石匠前廳",-1,8,0,{bg:"c1s-bg-yard"}),
+      "stack-1":def("石匠前廳",-1,8,0,{bg:"c1s-bg-yard",width:ZONES.rooms["stack-1"].width}),
       "stack-2":def("大中小",-2,8,2,{bg:"c1s-bg-yard"}),
       "stack-3":def("雙框分段",-2,9,3,{bg:"c1s-bg-yard"}),
       "stack-4":def("兩種架子",-3,9,4,{bg:"c1s-bg-tower"}),

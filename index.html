@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=90">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=90">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=90">
-<link rel="stylesheet" href="style.css?v=90">
+<link rel="manifest" href="manifest.webmanifest?v=91">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=91">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=91">
+<link rel="stylesheet" href="style.css?v=91">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -127,6 +127,7 @@ if ("serviceWorker" in navigator) {
   <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom" hidden>長廊</b><span id="hudGoal" hidden>目標：探索房間</span><span id="gameTimer" class="teacher-only">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues" hidden>線索 0</span></span>
   <span>
    <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
+   <button type="button" class="hud-ico" id="btnReset" onclick="askResetRoom()" aria-label="重置這間的機關" hidden><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.4" r="7.4" fill="currentColor" fill-opacity=".22"/><path d="M5.7 8.8A7.3 7.3 0 1 1 4.7 12.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.4 4.6 5.5 9.1l4.5-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span><small>重置</small></button>
    <button type="button" class="hud-ico " id="btnMap" onclick="openTools('map')" aria-label="地圖"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.2 8.6 4l6.8 2.4L21 4.2v13.6L15.4 20l-6.8-2.4L3 19.8z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.6 4v13.6M15.4 6.4V20" stroke="currentColor" stroke-width="1.3"/><path d="m11 10 2.4 2.6M13.4 10 11 12.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><small>地圖</small></button>
    <button type="button" class="hud-ico " id="btnEquip" onclick="openTools('equip')" aria-label="裝備"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20 5v6.4c0 5-3.3 8.3-8 10-4.700-1.700-8-5-8-10V5z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 6.400v11M8 10.200h8" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg></span><small>裝備</small></button>
    <button type="button" class="hud-ico btn-menu" id="btnMenu" onclick="openMenu()" aria-label="選單" aria-haspopup="dialog"><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="m12 2.600 1.300 1.300L12 5.200l-1.300-1.300z" fill="currentColor"/></svg></span><small>選單</small></button>
@@ -492,61 +493,62 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=90"></script>
-<script src="prologue.js?v=90"></script>
-<script src="lesson.js?v=90"></script>
-<script src="gear.js?v=90"></script>
-<script src="level.js?v=90"></script>
-<script src="teacher.js?v=90"></script>
-<script src="slots.js?v=90"></script>
-<script src="qr.js?v=90"></script>
-<script src="pass.js?v=90"></script>
-<script src="gates.js?v=90"></script>
-<script src="quest-rooms.js?v=90"></script>
-<script src="quest-foes.js?v=90"></script>
-<script src="quest-giant.js?v=90"></script>
-<script id="gameScript" src="game.js?v=90"></script>
-<script src="boss.js?v=90"></script>
-<script src="quest.js?v=90"></script>
-<script src="castle.js?v=90"></script>
-<script src="carry.js?v=90"></script>
-<script src="zones.js?v=90"></script>
-<script src="zone-puzzle.js?v=90"></script>
-<script src="zone-guard.js?v=90"></script>
-<script src="boss-nameless.js?v=90"></script>
-<script src="zones-rooms.js?v=90"></script>
-<script src="zones-square.js?v=90"></script>
-<script src="trunk.js?v=90"></script>
-<script src="pier.js?v=90"></script>
-<script src="puzzle-pipes.js?v=90"></script>
-<script src="zone-hall-pipes.js?v=90"></script>
-<script src="zone-hall.js?v=90"></script>
-<script src="puzzle-rails.js?v=90"></script>
-<script src="zone-map.js?v=90"></script>
-<script src="puzzle-belts.js?v=90"></script>
-<script src="zone-sort-view.js?v=90"></script>
-<script src="zone-sort.js?v=90"></script>
-<script src="puzzle-gates.js?v=90"></script>
-<script src="zone-reply.js?v=90"></script>
-<script src="puzzle-stack.js?v=90"></script>
-<script src="zone-stack.js?v=90"></script>
-<script src="puzzle-giant.js?v=90"></script>
-<script src="puzzle-frames.js?v=90"></script>
-<script src="zone-frames-view.js?v=90"></script>
-<script src="zone-frames.js?v=90"></script>
-<script src="zone-giant-view.js?v=90"></script>
-<script src="zone-giant.js?v=90"></script>
-<script src="zone-ch1.js?v=90"></script>
-<script src="ch1-common.js?v=90"></script>
-<script src="castle-map.js?v=90"></script>
-<script src="proof.js?v=90"></script>
-<script src="jobs.js?v=90"></script>
-<script src="world.js?v=90"></script>
-<script src="scene.js?v=90"></script>
-<script src="intro.js?v=90"></script>
-<script src="foes.js?v=90"></script>
-<script src="music.js?v=90"></script>
-<script src="pwa.js?v=90"></script>
+<script src="assets/phaser.min.js?v=91"></script>
+<script src="prologue.js?v=91"></script>
+<script src="lesson.js?v=91"></script>
+<script src="gear.js?v=91"></script>
+<script src="level.js?v=91"></script>
+<script src="teacher.js?v=91"></script>
+<script src="slots.js?v=91"></script>
+<script src="qr.js?v=91"></script>
+<script src="pass.js?v=91"></script>
+<script src="gates.js?v=91"></script>
+<script src="quest-rooms.js?v=91"></script>
+<script src="quest-foes.js?v=91"></script>
+<script src="quest-giant.js?v=91"></script>
+<script id="gameScript" src="game.js?v=91"></script>
+<script src="boss.js?v=91"></script>
+<script src="quest.js?v=91"></script>
+<script src="castle.js?v=91"></script>
+<script src="carry.js?v=91"></script>
+<script src="zones.js?v=91"></script>
+<script src="zone-reset.js?v=91"></script>
+<script src="zone-puzzle.js?v=91"></script>
+<script src="zone-guard.js?v=91"></script>
+<script src="boss-nameless.js?v=91"></script>
+<script src="zones-rooms.js?v=91"></script>
+<script src="zones-square.js?v=91"></script>
+<script src="trunk.js?v=91"></script>
+<script src="pier.js?v=91"></script>
+<script src="puzzle-pipes.js?v=91"></script>
+<script src="zone-hall-pipes.js?v=91"></script>
+<script src="zone-hall.js?v=91"></script>
+<script src="puzzle-rails.js?v=91"></script>
+<script src="zone-map.js?v=91"></script>
+<script src="puzzle-belts.js?v=91"></script>
+<script src="zone-sort-view.js?v=91"></script>
+<script src="zone-sort.js?v=91"></script>
+<script src="puzzle-gates.js?v=91"></script>
+<script src="zone-reply.js?v=91"></script>
+<script src="puzzle-stack.js?v=91"></script>
+<script src="zone-stack.js?v=91"></script>
+<script src="puzzle-giant.js?v=91"></script>
+<script src="puzzle-frames.js?v=91"></script>
+<script src="zone-frames-view.js?v=91"></script>
+<script src="zone-frames.js?v=91"></script>
+<script src="zone-giant-view.js?v=91"></script>
+<script src="zone-giant.js?v=91"></script>
+<script src="zone-ch1.js?v=91"></script>
+<script src="ch1-common.js?v=91"></script>
+<script src="castle-map.js?v=91"></script>
+<script src="proof.js?v=91"></script>
+<script src="jobs.js?v=91"></script>
+<script src="world.js?v=91"></script>
+<script src="scene.js?v=91"></script>
+<script src="intro.js?v=91"></script>
+<script src="foes.js?v=91"></script>
+<script src="music.js?v=91"></script>
+<script src="pwa.js?v=91"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

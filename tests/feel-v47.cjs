@@ -179,7 +179,8 @@ test('v47 50%／70% 手機輸入與浮動底座、觸控出招鎖向、鏡頭前
     return {half,full,shifted,returnedAxis,restored};
   });
   const touchFace = await p.evaluate(() => {
-    const {s,b,step} = feel;
+    const {s,b,step,place} = feel;
+    place(870); /* 避開門：v91 起站在門前按攻擊會進門 */
     s.face=1;b.setVelocityX(100);
     BattleInput.axisX=-1;
     const attack=$('tAtk');

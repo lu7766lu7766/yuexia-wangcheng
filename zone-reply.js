@@ -607,6 +607,7 @@ function replyGateView(room,initState,cfg){
 
   return {
     arrive:()=>{},
+    chasing:()=>chaseOn,
     control(id,ctlDef){
       const h=def.handles.find(x=>x.action===id);
       const isClose=h?.kind==="close",isPlat=h?.kind==="platform",isBr=h?.kind==="bridge",isGt=h?.kind==="gate",x=ctlDef.x??h?.x??200;
@@ -877,7 +878,7 @@ function replyShortcutPart(room,d){
   };
   paint();room.plate(d.x,GROUND_Y-266,"捷徑梯");
   if(room.opened("reply-8")&&!w().short.includes("trunk"))drop();
-  return {r:56,mark:()=>active()?"new":"seen",
+  return {r:56,mark:()=>active()&&!done()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("梯子鎖住了，過了這一間再放下來。");return}
       if(!w().short.includes("trunk")){drop();return}
@@ -948,7 +949,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     Castle.registerPart(t,p);
   }
   Object.assign(ZONES.rooms,{
-    "reply-1":{name:"抄寫前廳",width:1170,safe:true,entry:"to-trunk",bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
+    "reply-1":{name:"抄寫前廳",width:1580,safe:true,padR:250,earlyFight:true,mobs:[[1150,"grimoire"],[1305,"gargoyle"]],entry:"to-trunk",bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
       goal:()=>S.lit.includes("pro-05")?"目標：回信室已點亮，可自由探索或回上層迴廊":zoneWorld("pro-05").solved.includes("reply-8")?"目標：到失控長廊盡頭的守衛房":"目標：往右探索回信室",
       intro:()=>S.lit.includes("pro-05")?"石門都恢復平靜了，往右或回上層迴廊都可以。":zoneWorld("pro-05").solved.includes("reply-8")?"失控長廊的機關收好了，往盡頭的守衛房去吧！":"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
       things:[
@@ -966,6 +967,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:80,text:"翻過石牆後，出口前好像也有東西擋著。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "reply-3":{...replyGateRoom(3,"r-bg-gate",1136,{
+      afterMobs:{mobs:[[740,"grimoire"],[890,"gargoyle"]],range:[290,940]},
       goal:"目標：升起右邊的閘門",
       intro:"這間房好像有人忘了什麼，出口被擋住了。",
       doneText:"閘門升起了！往右進下一間。",
@@ -986,6 +988,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),entry:"to-reply3"},
     "reply-5":{...replyGateRoom(5,"r-bg-gate",36,{
+      afterMobs:{mobs:[[610,"grimoire"],[760,"gargoyle"]],range:[280,1240]},
       goal:"目標：到對面的高台，再打開出口閘門",
       intro:"房裡有兩道不同的月門，各自連著不同的石頭。",
       doneText:"出口閘門開了！往左進下一間。",
@@ -994,7 +997,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:45,text:"新月和滿月刻紋對應各自的石頭，留意它們會停在哪裡。"},
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
-    "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+    "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       foes:["grimoire","gargoyle"],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
@@ -1044,7 +1047,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const grid=(x,y,w=1)=>({x,y,w,h:1});
-  const cell=(name,g,extra)=>({name,grid:g,bg:"r-bg-gate",ledge:"stone",built:!!ZONES.rooms[extra?.key],...extra});
+  const cell=(name,g,extra)=>({name,grid:g,bg:"r-bg-gate",ledge:"stone",built:!!ZONES.rooms[extra?.key],width:ZONES.rooms[extra?.key]?.width,...extra});
   const rooms={
     "reply-1":["抄寫前廳",grid(0,-2),{bg:"r-bg-front"}],
     "reply-2":["一開一關",grid(1,-2)],

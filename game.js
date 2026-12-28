@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="90";
+const GAME_VERSION="91";
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1220,7 +1220,7 @@ function teleportHero(x,msg){
  if(battleScene&&battleScene.hero&&battleActive){
   if(battleScene.autoForm||battleScene.flying)battleScene.revertForm("teacher");
   battleScene.clearClassActions();
-  battleScene.face=1;
+  battleScene.face=1;battleScene.arrivalRoom=null;
   battleScene.fallPeakY=GROUND_Y;battleScene.wolfRun=null; /* 殘影不從舊位置拉過來 */
   battleScene.hero.setPosition(x,GROUND_Y);battleScene.hero.setVelocity(0,0); /* v31 傳送靴底貼地 */
   if(battleScene.hero.body)battleScene.syncHeroBody&&battleScene.syncHeroBody();
@@ -1873,7 +1873,7 @@ if(params.get("mode")==="student"){
 const resetTouchControls=[];
 const REST_BUFFER_MS=150; /* 重擊喘息結束前多久內按下才接上 */
 const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, wolf: false, axisX: 0, axisY: 0, joyActive: false,
-  jumpTap: false, attackTap: false, dashTap: false, magicTap: false }; /* 職技在按下時記住方向，同幀放開搖桿也不反向。 */
+  jumpTap: false, attackTap: false, used: false, dashTap: false, magicTap: false }; /* 職技在按下時記住方向，同幀放開搖桿也不反向。 */
 function resetBattleInput(clearScene=true){
  for(const reset of resetTouchControls)reset();
  if(clearScene&&battleScene){
@@ -2219,7 +2219,7 @@ function startBattle(entryMessage,buffTopic=""){
   phaserGame.scene.start("Explore",{...sceneData("battle"),entryMessage,buffTopic});
 }
 function transform(f){if(battleScene&&battleActive)battleScene.transform(f)}
-function tryEnterDoor(){if(keyGameActive())battleScene.tryEnterDoor()}
+function tryEnterDoor(){if(keyGameActive())battleScene.pressUp()}
 function skipPractice(){if(keyGameActive()&&battleScene.practicing)battleScene.finishPractice(true)}
 function finishBonus(){
  if(battleScene?.mode==="battle"&&!battleScene.dead&&canResumeExplore())battleScene.finish("提前返回");
@@ -2287,7 +2287,11 @@ function bindTouch(id, prop) {
   const on = e => { e.preventDefault(); if(!keyGameActive())return; pointers.add(e.pointerId);
     try{el.setPointerCapture(e.pointerId)}catch(_){}
     if((prop==="dash"||prop==="magic")&&!BattleInput[prop])BattleInput[prop+"Tap"]=battleScene?.dashDirection(prop==="dash")||false;
-    BattleInput[prop] = true; if(prop==="jump")BattleInput.jumpTap=true; else if(prop==="attack")BattleInput.attackTap=battleScene.attackDirection();
+    if(prop==="attack"){
+      if(pointers.size===1&&battleScene.useByAttack()){el.classList.add("pressed");return} /* 這一下用在互動：不揮武器 */
+      BattleInput.attackTap=battleScene.attackDirection();
+    }
+    BattleInput[prop] = true; if(prop==="jump")BattleInput.jumpTap=true;
     el.classList.add("pressed"); };
   const off = e => { e.preventDefault(); if(!pointers.delete(e.pointerId))return;
     if(!pointers.size){
@@ -2396,7 +2400,7 @@ updateSkillUI();
     if(doorArmed&&ay<-.60&&Math.abs(ay)>1.4*Math.abs(rawX)&&keyGameActive()){
       const door=battleScene.doorInRange();
       if(battleScene.flying)doorArmed=false; /* 往上飛時變回人形，要先放開再上推才進門 */
-      else if(door){doorArmed=false;tryEnterDoor()} /* 還沒開放的門也要回話，說明為什麼進不去 */
+      else if(door){doorArmed=false;battleScene.pressUp()} /* 還沒開放的門也要回話，說明為什麼進不去 */
     }
     if(ay>-.45)doorArmed=true;
   });
@@ -2428,13 +2432,13 @@ function keyGameActive(){
   const sc=battleScene,typing=isTyping(),mod=e.ctrlKey||e.metaKey||e.altKey,plain=!typing&&!mod&&!e.repeat;
   if(!typing&&!mod&&(!e.repeat||KeyInput.down.has(e.code)))KeyInput.down.add(e.code); /* 暫停期間按住的鍵，恢復後的自動重複不算按下 */
   for(const a of acts){
-   if(a==="attack"){if(plain)sc.attack()}
+   if(a==="attack"){if(plain)sc.keyAttack()}
    else if(a==="skill"){if(plain)sc.kbDashTap=sc.dashDirection(true)}
    else if(a==="magic"){if(plain)sc.kbMagicTap=sc.dashDirection()}
    else if(a==="wolf"){if(plain)sc.transform("狼")}
    else if(a==="bat"){if(plain)sc.transform("蝙蝠")}
    else if(a==="mist"){if(plain)sc.transform("霧")}
-   else if(a==="door"){if(plain&&!(sc.flying&&e.code==="ArrowUp"))sc.tryEnterDoor()} /* 飛行中 ↑ 是往上飛 */
+   else if(a==="door"){if(plain&&!(sc.flying&&e.code==="ArrowUp"))sc.pressUp()} /* 飛行中 ↑ 是往上飛 */
    else if(a==="jump"){if(plain)sc.kbJumpTap=true}}
   /* 空白鍵交給既有的 initSpaceGuard（避免按鈕被誤按）；其餘綁定鍵不讓瀏覽器做預設動作（捲動、快速尋找） */
   if(!typing&&!mod&&e.code!=="Space")e.preventDefault()});
@@ -3651,7 +3655,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const arena=this.mode==="boss",field=this.openField,qroom=this.mode==="quest"?questRoomData(this.cfg.questId):null;
     const zroom=this.mode==="quest"&&this.cfg.zone?ZONES.rooms[this.cfg.zone]:null;
     this.worldL=0;this.worldW=arena?BOSS_ARENA.width:zroom?zroom.width:qroom?qroom.width:WORLD_W;
-    this.bossFight=null;this.quest=null;this.stale=false;this._bannerName="";
+    this.bossFight=null;this.quest=null;this.stale=false;this._bannerName="";this.arrivalRoom=this.arrivalDoor=null;
     this.tweens.getDelta=()=>simDelta;
     const st = this.cfg.stats, sheet = this.cfg.sheet;
     this.setArm();
@@ -3767,7 +3771,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.atkBufferUntil=0;this.jumpBufferUntil=0; /* 重進場景不沿用舊輸入 */
     this.attackSample=null;this.heroPath=[];
     this.jumpPhase=null;this.landUntil=0;this.prevAttackInput=false;this.resetAirJump();
-    this.lastAtk = 0; this.invulnUntil = 0; this.lockUntil = 0;
+    this.lastAtk = 0; this.lastMobDownAt=-Infinity; this.invulnUntil = 0; this.lockUntil = 0;
     this.dash=null;this.kbDashTap=false;
     this.holdSoundPlayed=false;this.holdFace=0;
     this.queuedDash=0;this.dashHintUntil=0;
@@ -4236,6 +4240,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   updateDoorPrompt(){
     if(!this.heroMark)return;
     this.nearDoor=this.doorInRange();
+    /* 剛進房時站在身邊的那扇門：離開過它以前，攻擊鍵不觸發，免得一進來揮武器就被送回去（按上照常） */
+    if(this.arrivalRoom!==(this.quest||this)){this.arrivalRoom=this.quest||this;this.arrivalDoor=this.nearDoor}
+    else if(this.arrivalDoor&&!this.sameUseTarget(this.arrivalDoor,this.nearDoor))this.arrivalDoor=null;
     const kind=this.markKind();
     if(kind===this.heroMark.kind)return;
     if(kind&&!this.heroMark.kind)this.heroMark.since=this.time.now; /* 剛出現時彈一下 */
@@ -4287,19 +4294,65 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.quest?.data?.smallMap&&m.im.y-m.im.displayHeight-cam.scrollY<60)
       m.im.setPosition(this.hero.x+(this.hero.x-cam.scrollX<585?64:-64),this.hero.body.bottom-92+bob);
   }
-  tryEnterDoor(){
+  tryEnterDoor(target){
     if(this.ended||this.dead||this.cast||!canResumeExplore()||this.scene.isPaused()||this.mode!=="explore"&&!this.quest)return; /* 大絕放完才能進門 */
     if(this.dash?.hold)return; /* 格擋、聚氣中不觸發，跟頭上符號一致 */
-    if(this.quest){const p=this.flying?null:this.quest.near();if(p)this.quest.use(p);return}
-    const door=this.doorInRange();
+    if(this.quest){const p=this.flying?null:target||this.quest.near();if(p){this.quest.use(p);return true}return}
+    const door=target||this.doorInRange();
     if(!door){setMsg("附近沒有門，沿長廊走到房間門口即可進入。");return}
     if(this.flying){setMsg("變回人形才能進門");return}
-    if(door.id==="chest"){this.openHallChest();return}
-    if(door.id==="rest"){enterRest();return}
+    if(door.id==="chest"){this.openHallChest();return true}
+    if(door.id==="rest"){enterRest();return true}
     const u=roomUnlock(door.id);
-    if(!u.open){lockedMsg(door.id);return}
+    if(!u.open){lockedMsg(door.id);return true}
     S.posX=Math.round(this.hero.x);save();
     if(door.id==="boss"){playSfx("door");showBoss()}else openRoom(door.id);
+    return true;
+  }
+  attackUseReady(now){
+    const q=this.quest;
+    return this.form==="人"&&!this.flying&&!this.practicing&&!this.dash&&!this.cast&&!this.queuedDash&&
+      now>=this.hurtUntil&&now>=this.atkPoseUntil&&now>=this.comboRestUntil&&
+      !this.comboCanContinue(now)&&(!this.atkSeq||now-this.lastAtk>=800)&&now-this.lastMobDownAt>=1200&&
+      !this.boomerang&&!this.attacks.some(a=>a.projectile)&&
+      this.mode!=="battle"&&this.mode!=="boss"&&!q?.locked&&!q?.fighting&&!q?.ambushOn&&!q?.things?.some(t=>t.chasing?.());
+  }
+  sameUseTarget(a,b){
+    /* 舊守衛房與長廊的寶箱每次查詢會建立新物件，座標和編號仍固定。 */
+    return a===b||!!a&&!!b&&!this.quest?.things&&a.id===b.id&&a.x===b.x&&a.base===b.base;
+  }
+  /* 面前有要用武器敲的東西（閥門、木箱、鐘…）：它比頭上符號指的那樣更近、或那樣東西在背後，攻擊就去敲它。這間解完就不再讓 */
+  facingStrikeable(target){
+    const q=this.quest,h=this.hero,dx=target.x-h.x,reach=dx*this.face<-20?ZONE_REACH:Math.abs(dx);
+    return !!q?.puzzleOpen&&!!q.things?.some(t=>t.box&&(t.x-h.x)*this.face>-20&&Math.abs(t.x-h.x)<=reach&&q.onLevel(t)&&!q.blocked(h.x,t.x));
+  }
+  attackUseTarget(){
+    const mark=this.heroMark,b=this.hero.body;
+    if(!mark?.im.visible||!["new","seen"].includes(mark.kind)||
+      !(b.blocked.down||b.touching.down)||!this.attackUseReady(this.time.now))return null;
+    const target=this.doorInRange();
+    if(!target||!this.sameUseTarget(target,this.nearDoor)||target.box||target.upOnly||target.def?.upOnly||
+      target===this.arrivalDoor||this.arrivalDoor&&this.sameUseTarget(target,this.arrivalDoor)||this.facingStrikeable(target)||
+      !["new","seen"].includes(this.markKind()))return null;
+    const view=this.cameras.main.worldView;
+    const visible=o=>o.active&&o.visible&&o.body?.enable&&!o.getData("dead")&&
+      Phaser.Geom.Intersects.RectangleToRectangle(view,o.getBounds());
+    return this.mobs.getChildren().some(visible)||this.letters.getChildren().some(visible)?null:target;
+  }
+  /* 「上」和攻擊都在按下的當下處理：換房會整個重開場景，不能放在 update 裡做。同一幀只認先按的那一個。 */
+  pressUp(){
+    if(!BattleInput.used&&this.tryEnterDoor())BattleInput.used=true;
+  }
+  keyAttack(){if(!this.useByAttack())this.attack()}
+  /* 回傳 true＝這一下攻擊已經用掉了（觸發互動，或同一幀剛按過上） */
+  useByAttack(){
+    if(BattleInput.used)return true;
+    const target=this.attackUseTarget();if(!target)return false;
+    if(this.carrying){
+      if(Carry.canPutFromAttack(this)&&(!target.putHeld||target.putHeld()===false))Carry.nag();
+    }else if(!this.tryEnterDoor(target))return false;
+    BattleInput.used=true;this.atkBufferUntil=0;this.comboQueued=false;
+    return true;
   }
   weapon(){return this.arm?.weapon||this.cfg.stats.weapon||WEAPONS.builder}
   /* 目前拿的武器：g＝裝備資料、tune＝效果與數值、weapon＝調整後的三段普攻 */
@@ -7522,7 +7575,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     }
     if(killed){
-      m.setData("dead",true);this.kills++;m.recoil?.stop();
+      m.setData("dead",true);this.kills++;this.lastMobDownAt=this.time.now;m.recoil?.stop();
       if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&this.quest?.key&&m.getData("spawnIdx")!==undefined)Castle.markMobKilled(this.quest.key,m.getData("spawnIdx"));
       m.setVelocityX(0);if(m.body)m.body.enable=false;
       m.clearTint();this.fxDissolve(m.x,m.y-12,false);this.fxSoul(m.x,m.y-20);
@@ -7834,9 +7887,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const jumpTapped=!rooted&&(this.kbJumpTap||BattleInput.jumpTap); /* 手感優化：同幀內按下又放開的短按也算一次起跳 */
     this.kbJumpTap=false;BattleInput.jumpTap=false;
     /* 攻擊改邊緣觸發：連段要一下一下按，取消窗排隊才有意義（鍵盤 Z/J 本來就是 keydown） */
-    const atkPressed=(BattleInput.attack&&!this.prevAttackInput)||BattleInput.attackTap;
-    const attackFace=BattleInput.attackTap===-1||BattleInput.attackTap===1?BattleInput.attackTap:this.attackDirection();
-    this.prevAttackInput=BattleInput.attack;BattleInput.attackTap=false;
+    const attackTap=BattleInput.attackTap;
+    const atkPressed=attackTap||(BattleInput.attack&&!this.prevAttackInput);
+    const attackFace=attackTap===-1||attackTap===1?attackTap:this.attackDirection();
+    this.prevAttackInput=BattleInput.attack;BattleInput.attackTap=BattleInput.used=false;
     const jumpEdge=jumpTapped||(jump&&!this.prevJump);
     this.updateHold(time,jumpEdge||atkPressed);
     this.readMagicInput();
@@ -8015,6 +8069,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
         const showWarn=m.elite?.act?m.elite.act.stage==="wind":time<(m.getData("telegraphUntil")||0);
         if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-(m.elite?44:20))}}
+      if(this.time.now<m.getData("appearUntil")){m.setVelocityX(0);return}
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
       else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}

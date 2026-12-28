@@ -43,7 +43,7 @@ function hallLiftPart(room,d){
   return {r:100,
     get base(){return room.up?top:GROUND_Y},set base(v){},
     get glowAt(){return [cx,(room.up?top:GROUND_Y)-60]},
-    mark:()=>room.up?host.can("call")?"new":"seen":host.can("walk:upper")?"new":"seen",
+    mark:()=>host.useful(room.up?"call":"walk:upper")?"new":"seen",
     use:()=>{
       if(busy||host.running)return;
       const open=solved()||host.state.lift==="upper";
@@ -174,7 +174,7 @@ function hallShelfPart(room,d){
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
   };
   return {r:64,glowAt:[x,GROUND_Y-80],
-    mark:()=>active()?"new":"seen",
+    mark:()=>active()&&!pushed()?"new":"seen",
     use:()=>{
       if(!active()){room.say0("一座高高的信櫃，後面好像有風。現在推它還太早。");return}
       if(pushed()){room.go("trunk-hall","hall-ladder");return}
@@ -201,7 +201,7 @@ function hallPipeRoom(board,view,things,text){
   const bells=[...new Set(data.trips.filter(t=>t.action==="ring").map(t=>t.from))];
   bells.forEach((id,i)=>{const t=data.tiles[id];list.push(ctl(i?"ring-b":"ring",t.px,{act:"ring",at:t.position,base:y(t.position)}))});
   for(const [position,spot] of Object.entries(data.positions))if(spot.reset!==undefined&&position!=="nest")
-    list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46}));
+    list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46,upOnly:true}));
   return {name:data.name,width:data.width,safe:true,bg:"h-bg-pipe",ledge:"brass",gaps:[],platforms:[],solve:key,hintBy:"信使長",
     doneGoal:"目標：往右走，進下一間",things:[...list,...things],...text};
 }
@@ -221,7 +221,7 @@ function hallRooms(){
       {type:"hall-box",id:"box",x:760},
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
       {type:"chest",id:"hall-post-chest",x:700,base:GROUND_Y-230}
-    ],{platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
+    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
       goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
         :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
       intro:w=>S.lit.includes("pro-02")?"公告信又能寄到了。":w.solved.includes("hall-8")?"兩個櫃台都回信了，守衛門開了。"
@@ -232,6 +232,7 @@ function hallRooms(){
       doneText:"櫃台收到信了！右邊的石門開了。",
       hints:hallHints("綠球要從寄件台一路滾到櫃台。先送一次，看它從哪個管口掉出來。","把手在轉輪下方，指針畫的就是轉輪現在的兩個管口。",40)}),
     "hall-3":hallPipeRoom(3,{counters:[{sink:"C",x:846,bell:800,label:"櫃台・鈴"}]},[hallRight("hall-3")],{
+      afterMobs:{mobs:[[760,"imp"],[900,"gargoyle"]],range:[290,940]},
       goal:()=>hallStep("hall-3")?"目標：讓回信回到回信匣":"目標：把信送到櫃台",
       intro:"信寄到了還不算完，回信匣也要收到回信。",
       doneText:"回信進匣子了！有去有回，石門開了。",
@@ -243,6 +244,7 @@ function hallRooms(){
       hints:hallHints("看清楚：去信的綠球和回信的金球，用的是同一組轉輪。","亮起來的那一樣，先動它。",45)}),
     "hall-5":hallPipeRoom(5,{counters:[{sink:"C",x:1106,bell:1060,label:"櫃台・鈴"}],dark:{x1:575,x2:922,y1:104,y2:312}},
       [{type:"door",id:"to-hall6",x:1200,to:"hall-6",at:"to-hall5",label:"往夾層郵道",need:"hall-5",needMsg:"回信還沒進匣子，這扇門打不開。"}],{
+        afterMobs:{mobs:[[1090,"imp"],[1280,"gargoyle"]],range:[310,1280]},
       goal:()=>hallStep("hall-5")?"目標：讓回信回到回信匣":"目標：讓信穿過牆，送到櫃台",
       intro:"有一段管子藏進牆裡了，只剩幾扇小窗。",
       doneText:"回信進匣子了！往下的門開了。",
@@ -310,7 +312,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
     chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],
     solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],
     textures:HALL_TEX,
-    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,...extra}])),
+    rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
       /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
       "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{kind:"door"}),

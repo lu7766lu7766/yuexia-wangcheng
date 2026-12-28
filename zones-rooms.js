@@ -199,6 +199,7 @@ Object.assign(ZONE_PARTS,{
         t.index=(t.index+1)%d.states.length;t.show();room.tried(room.data.solve);playSfx("hit",{light:true});playCue("ui-click",1.3);
         s.fxSpark(d.x,t.base-76-up,1,0xcfe4ff);
       },
+      dirty:()=>t.index!==(d.init||0),
       reset:()=>{if(room.puzzleOpen){t.index=d.init||0;t.show()}},
       solved:(flag,now)=>{if(now&&flag===room.data.solve){t.index=d.answer;t.show()}},
       /* 月光掃到時光束本身就看得出方向；沒照到才畫箭頭。朝牆（背對）不畫 */
@@ -230,6 +231,7 @@ Object.assign(ZONE_PARTS,{
         t.broken=true;t.use=null;t.box=null;show(false);room.tried(room.data.solve);playSfx("hit",{crash:true});s.fxShake(180,.005);
         s.fxBurst(d.x,d.y,{n:22,speed:[80,300],grav:760,colors:[0x8a5a2c,0xc98a45,0x4a2f18],blend:"NORMAL",ttl:[360,820],scale:1.4});
       },
+      dirty:()=>t.broken,
       reset:()=>{if(room.puzzleOpen){t.broken=false;t.use=use;t.box=box;show(true)}},
       solved:(flag,now)=>{if(now&&flag===room.data.solve){t.broken=true;t.use=null;t.box=null;show(false)}}};
     return t;
@@ -446,6 +448,7 @@ Object.assign(ZONE_PARTS,{
     const under=d.floatY?zoneSubmerged(room):null;
     const t={full:!!d.full,level:d.full?FY:empty,float:FY,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?FY:empty;else playSfx("dash")},
+      dirty:()=>t.full!==!!d.full,
       reset:()=>{if(room.puzzleOpen)t.set(!!d.full)},
       solved:(flag,now)=>{if(now&&flag===room.data.solve)t.set(!(d.dryAfter&&zoneWorld().keys.includes(d.dryAfter))&&!!d.answer,true)},
       update:(time,dt)=>{
@@ -561,17 +564,19 @@ Object.assign(ZONE_PARTS,{
     let slide=null;
     const settle=()=>{slide?.remove();slide=null;t.moving=false;place(d.slots[t.slot])};
     const wobble=text=>{room.say0(text);playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-5,to:5},duration:70,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)})};
+    const soaked=()=>room.things.some(o=>o.type==="pool"&&o.full); /* 有水就推不動 */
     const t={r:66,slot:d.start,y:floor+H/2,moving:false,glowAt:[d.slots[d.start],floor+H/2],box:{left:0,right:0,top:floor-10,bottom:GROUND_Y},
-      mark:()=>room.puzzleOpen?"new":"seen",
+      mark:()=>{const next=t.slot+(Math.sign(t.x-s.hero.x)||1);return room.puzzleOpen&&!soaked()&&next>=0&&next<d.slots.length?"new":"seen"},
       use:()=>room.trigger(t),
       act:by=>{
         if(t.moving||zoneStuck(room,"箱子卡在這裡就好。"))return;
-        if(room.things.some(o=>o.type==="pool"&&o.full)){wobble(room.things.some(o=>o.type==="sluice")?"水閘關著，箱子只晃了一下。先把水都排掉。":"箱子浮在水上推不動，先把水排掉。");return}
+        if(soaked()){wobble(room.things.some(o=>o.type==="sluice")?"水閘關著，箱子只晃了一下。先把水都排掉。":"箱子浮在水上推不動，先把水排掉。");return}
         const dir=by==="hit"?s.face:Math.sign(t.x-s.hero.x)||1,next=t.slot+dir;
         if(next<0||next>=d.slots.length){wobble(dir<0?"箱子到最左邊了。繞到箱子左邊，往右推。":"箱子到最右邊了。繞到箱子右邊，往左推。");return}
         t.slot=next;t.moving=true;room.tried(room.data.solve);playSfx("hit",{heavy:true});s.fxDust(t.x,GROUND_Y+2,1.2,.6);
         slide=s.tweens.addCounter({from:t.x,to:d.slots[next],duration:300,ease:"Quad.Out",onUpdate:tw=>place(tw.getValue()),onComplete:settle});
       },
+      dirty:()=>t.slot!==(d.answerOn&&room.done(d.answerOn)?d.answer:d.start),
       reset:()=>{if(room.puzzleOpen){t.slot=d.start;settle()}},
       solved:(flag,now)=>{if(now&&(flag===room.data.solve||flag===d.answerOn)){t.slot=d.answer;settle()}},
       /* 水面高過地板就浮起來，頂面跟著水走，才站得上去；排乾就坐回地上（只是擺設） */
@@ -614,6 +619,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 水道一：認識排水 ---------- */
   water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
+    afterMobs:{mobs:[[725,"imp"],[890,"skeleton"]],range:[300,940]},
     goal:"目標：讓鐵閘升起來",doneGoal:"目標：走進下一間",
     intro:"鐵閘泡在水裡，關得緊緊的。牆上的水管接著那個藍色閥門。",doneText:"水排掉了，鐵閘升起來了！",
     keeperTalk:["閥門轉一下水就動，不用等誰。下一間有個會浮的箱子。"],
@@ -700,7 +706,7 @@ Object.assign(ZONE_PARTS,{
     /* needLit＝旁邊那顆小光石亮著，鐘錘才動得了；兩者用一根光管連著，沒光時整口鐘是灰的 */
     const dark=()=>!!d.needLit&&!room.thing(d.needLit).lit,tube=d.needLit?s.add.graphics().setDepth(6.45):null;
     const t={r:66,y:cy,glowAt:[d.x,cy],box:{left:d.x-38,right:d.x+38,top:B-132,bottom:B-40},
-      mark:()=>room.puzzleOpen?"new":"seen",
+      mark:()=>room.puzzleOpen&&!dark()&&!room.data.dull?.(room,d.id)?"new":"seen",
       use:()=>room.trigger(t),
       act:()=>{
         if(dark()){room.say0("鐘沒有光，敲不響。");playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-3,to:3},duration:60,yoyo:true,onComplete:()=>im.setAngle(0)});return}
@@ -738,6 +744,7 @@ Object.assign(ZONE_PARTS,{
     const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,
       extend:secs=>{if(t.locked)return;t.on=true;t.left=t.total=secs;playCue("door")},
       lock:()=>{t.locked=t.on=true;t.left=null;w=full},
+      dirty:()=>t.on&&!t.locked,
       reset:()=>{t.ticket++;if(!t.locked){t.on=false;t.left=null}}, /* ticket：還沒伸出來的那一次一起作廢 */
       solved:flag=>{if(flag===room.data.solve)t.lock()},
       step:dt=>{
@@ -778,7 +785,7 @@ Object.assign(ZONE_PARTS,{
       g.fillStyle(room.free?0x8fd8ff:0xffd76a,1).fillTriangle(x-13,B-59,x+13,B-59,x,B-36).fillTriangle(x-13,B-12,x+13,B-12,x,B-36);
       g.lineStyle(2,0xfff4d6,.9).strokeTriangle(x-13,B-59,x+13,B-59,x,B-36).strokeTriangle(x-13,B-12,x+13,B-12,x,B-36)};
     const use=()=>{room.free=!room.free;playCue("gear-equip");room.say0(room.free?"沙漏翻過來了：鐘不倒數，慢慢走。":"沙漏轉回來了：鐘照常倒數。")};
-    const t={r:50,glowAt:[x,B-36],mark:()=>"new",update:()=>{t.use=room.fails>=3?use:null;draw()}};
+    const t={r:50,glowAt:[x,B-36],mark:()=>room.puzzleOpen&&!room.free?"new":"seen",update:()=>{t.use=room.fails>=3?use:null;draw()}};
     return t;
   }
 });
@@ -860,6 +867,8 @@ Object.assign(ZONES.rooms,{
     hints:[{at:40,text:"先想辦法上到中層。下面那口鐘管哪一塊？",when:room=>room.thing("lift").locked===null},
       {at:80,text:"搭上升降台以後，敲中層那口鐘。",glow:"bellB",when:room=>room.thing("lift").locked===null},
       {at:120,text:"遠方的鐘回敲，橋就會伸出來。趁它沒收回去走過去。",glow:"bellB",demo:"bellB"}],
+    /* 現在敲了不會有新結果：日鐘在升降台扣住以後、月鐘在升降台還沒停到上面時 */
+    dull:(room,id)=>{const L=room.thing("lift");return id==="bellA"?L.locked!==null:L.locked===null&&Math.abs(L.ledge.top-L.high)>1},
     ring:(room,id)=>{
       const L=room.thing("lift");
       if(id==="bellA"){if(L.locked!==null)room.say0("升降台已經扣住了。站到它下面，它會下來接你。");else L.start(zoneBellSecs(room));return}
@@ -972,6 +981,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 機房一：光＋鐘 ---------- */
   engine1:{name:"內門機房・升光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine1",show:"m2",secs:[6,10],
+    afterMobs:{mobs:[[360,"skeleton"],[520,"imp"]],range:[270,940]},
     goal:"目標：讓月光照到高處的光石",doneGoal:"目標：走進下一間",
     intro:"日鐘一敲，升降台載著鏡子上去，沒多久又降回來。",doneText:"光石亮了，石門開了。",
     keeperTalk:["不錯。下一間得跟水打交道。"],

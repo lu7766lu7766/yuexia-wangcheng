@@ -302,7 +302,7 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
       const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
       for (const b of document.querySelectorAll('.game-top .hud-ico,#pausePanel button')) if (b.offsetParent && !inside(b)) out.push('裁切 ' + b.textContent);
       const msg = box(document.querySelector('#tutorialMsg'));
-      for (const b of document.querySelectorAll('.game-top .hud-ico')) { if (hit(msg, box(b))) out.push('提示蓋住 ' + b.textContent); if (box(b).width < 40 || box(b).height < 40) out.push('太小'); }
+      for (const b of document.querySelectorAll('.game-top .hud-ico')) { if (!b.offsetParent) continue; /* 重置鍵只在能重置的房間出現 */ if (hit(msg, box(b))) out.push('提示蓋住 ' + b.textContent); if (box(b).width < 40 || box(b).height < 40) out.push('太小'); }
       if (hit(msg, box(document.querySelector('#domHud .bar')))) out.push('提示蓋住血條');
       closeMenu(); openTools('equip'); gearTabSet('relic'); const eq = document.querySelector('#equip');
       for (const b of eq.querySelectorAll('button')) if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) out.push('字被切 ' + b.textContent);
