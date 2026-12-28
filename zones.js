@@ -170,9 +170,12 @@ const Zones={
     if(!reset&&ZONES.rooms[toKey].restBack){enterRest(undefined,ZONES.rooms[toKey].restBack);return true}
     /* 確定要換過去了才寫存檔：進過這一關、單向捷徑打通。載圖途中取消的話一個字都不能動 */
     const commit=()=>{
+      Castle.commitCarry(carry);
       if(reset)return;
       Castle.markEntered(toZone);
-      if(opening.oneWay&&opening.short){const zs=zoneWorld(fromZone);if(!zs.short.includes(opening.short)){zs.short.push(opening.short);save(true)}}
+      const zs=zoneWorld(fromZone),add=(list,v)=>{if(v&&!list.includes(v)){list.push(v);save(true)}};
+      if(opening.oneWay)add(zs.short,opening.short);
+      add(zs.solved,opening.setFlag); /* 舊的解題旗標（旅誌密語靠它記捷徑） */
     };
     const carry=Castle.snapshotCarry(s,fromRoom.key,toKey,dir,opening);
     /* 守衛房進出沿用既有 Explore 重啟流程，並帶走變身型態、冷卻與剩餘無敵 */
@@ -188,15 +191,18 @@ const Zones={
     }
     fromRoom.busy=true;fromRoom.phase="scene";
     const needTex=Castle.roomTextures(toKey).filter(([k])=>!s.textures.exists(k));
+    let waited=false;
     const finish=()=>{
       if(s.quest!==fromRoom||fromRoom._disposed)return false;
+      /* 交還操作的時間從這裡起算的基準：素材本來就在＝確認越界；要等圖＝圖到齊（等圖另外記） */
+      const since=waited?performance.now():startPerf;
       commit();
       const slides=!reset&&!!dir&&opening.kind!=="door"&&!opening.teleport&&(Passage.isPass(opening)||dir==="left"||dir==="right");
-      /* 上下換房：記下舊房那個口在螢幕上的位置，新房捲進來時對齊它 */
-      const mouth=slides&&Passage.isPass(opening)&&opening.at?opening.x-s.cameras.main.scrollX:null;
-      const shot=slides&&Passage.snapshot(fromRoom); /* 拆舊房之前先拍下來 */
+      /* 拆舊房之前先拍下來；上下換房順便量舊房那個口在照片上的位置，新房捲進來時對齊它 */
+      const shot=slides&&Passage.snapshot(fromRoom,Passage.isPass(opening)&&opening.at?opening:null);
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
+      const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
       fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg,clearKids:true});
       if(fromZone===ZONES.stage&&toZone!==fromZone)this.release(s,Castle.roomTextures(toKey).map(([k])=>k)); /* 走出城門：城門的圖丟掉 */
       for(const m of s.mobs.getChildren().slice()){
@@ -248,14 +254,16 @@ const Zones={
       Castle.releaseZoneTextures(s,fromZone,toZone);
       Castle.prefetchNeighbors(s,toKey);
       if(typeof Music!=="undefined")Music.refresh?.();
-      if(CastleRun.stats){CastleRun.stats.push({mode:fromZone===toZone?(sameBg?"same-bg":"diff-bg"):"cross-zone",ms:performance.now()-startPerf,from:fromRoom.key,to:toKey,at:performance.now()})}
-      const back=mouth===null?null:Passage.openings(toKey).find(o=>o.id===opening.at);
-      if(shot)Passage.slide(nextRoom,dir,back&&{x:back.x,screen:mouth});else Passage.landed(nextRoom);
+      for(const d of drops)s.takeDrop(d);
+      const stat=CastleRun.stats&&{mode:fromZone===toZone?(sameBg?"same-bg":"diff-bg"):"cross-zone",ms:performance.now()-since,wait:since-startPerf,from:fromRoom.key,to:toKey,at:performance.now()};
+      stat&&CastleRun.stats.push(stat);
+      const back=!shot||shot.mouth===null?null:Passage.openings(toKey).find(o=>o.id===opening.at);
+      if(shot)Passage.slide(nextRoom,dir,back&&{x:back.x,screen:shot.mouth},since);
+      else{Passage.dock(nextRoom);Passage.landed(nextRoom);if(stat)stat.ready=stat.done=performance.now()-since}
       return true;
     };
     if(needTex.length){
-      /* 圖還沒載好：停在舊畫面等，不黑幕 */
-      if(s.autoForm)s.revertForm("auto");
+      /* 圖還沒載好：停在舊畫面等，不黑幕。載圖失敗或逾時不取消：照換房、用備援底色 */
       const release=Passage.wait(s);
       const leave=()=>{s.events.off("resume",arrive);release()};
       s.events.once("shutdown",leave);
@@ -270,6 +278,7 @@ const Zones={
           if(why)fromRoom.say0?.(why);
           return;
         }
+        waited=true;
         finish();
       };
       Castle.ensureRoomTextures(s,toKey).then(arrive);
@@ -861,6 +870,13 @@ class ZoneRoom{
       const persist=new Set([...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).flatMap(g=>[g.spr,g.arm]),...(s.wolfEcho?.spr||[]),
         s.hero,s.heroVisual,s.heroShadow,s.boss,s.bossShadow,s.hudG,s.hudT,s.bgFar,s.bgMid,s.bgFore,...(s.sayParts||[]), /* 主線字幕講到一半換房，繼續講完 */
         s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im,s.passageRT].filter(Boolean));
+      /* 指著房內暫時圖的欄位一起歸零；物件池（影子）留著，但畫面上還亮著的舊影子要收掉 */
+      s.clearTrail?.();
+      s.eliteG?.destroy();s.eliteG=null;s.eliteDrawn=false;
+      s.drops?.splice(0); /* 圖跟著房間拆掉；東西在掉出來時就已經入帳 */
+      for(const g of s.fxGhosts||[]){g.active=false;g.spr.setVisible(false);g.arm?.setVisible(false)}
+      if(s.wolfEcho){const E=s.wolfEcho;E.live=false;E.open=0;E.path.length=0;for(const g of E.spr)g?.setVisible(false)}
+      s.wolfRun=null;
       const calm=o=>{s.tweens?.killTweensOf?.(o);o.list?.forEach?.(calm)}; /* 容器裡的小物件也有自己的動畫，要一起停 */
       for(const kid of s.children.list.slice()){
         if(this._beforeKids.has(kid)||this._beforeGrounds.has(kid)||kid===keep||persist.has(kid))continue;
@@ -869,8 +885,6 @@ class ZoneRoom{
         kid.destroy?.();
       }
       s.candles=(s.candles||[]).filter(c=>c.active);
-      if(s.wolfEcho)s.wolfEcho.path.length=0; /* 上一房跑過的位置不拿到下一房用 */
-      if(s.eliteG&&!s.eliteG.scene)s.eliteG=null; /* 精英蓄力圈被清掉了，下次重畫一個 */
       if(!keep&&this._bgImg){s.tweens?.killTweensOf?.(this._bgImg);this._bgImg.destroy?.();this._bgImg=null}
     }
     if(!keepBgTex)s.dropTexture(this.data.bg);
@@ -1333,9 +1347,17 @@ class ZoneRoom{
     if(hit.dir==="up"||hit.dir==="down"){this.edgeDwell=0;this.edgeDir=null;return Zones.edgeGo(this,hit.to,hit.dir,hit)}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}
     else this.edgeDwell+=dt;
-    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    if(this.edgeDwell<CASTLE.edgeBufferMs&&!s.autoForm?.atExit)return false; /* 全速撞到開著的出口：不等那 60ms */
     this.edgeDwell=0;this.edgeDir=null;
     return Zones.edgeGo(this,hit.to,hit.dir,hit);
+  }
+  /* 全速狼衝頂到房間邊時問一聲：這一側、這個高度有沒有現在走得過的出口。有就不反彈，交給 checkEdge 換房 */
+  dashExit(face){
+    if(typeof CASTLE==="undefined"||!CASTLE.on||this.busy||QuestUi.open||this.s.dead||!["explore","puzzle"].includes(this.phase))return false;
+    const ops=Castle.openings(this.key),dir=face>0?"right":"left",foot=this.s.hero.body.bottom;
+    const side=o=>o.kind!=="door"&&!Passage.isPass(o);
+    return ops.some(op=>side(op)&&op.to&&op.dir===dir&&!Passage.why(this,op)
+      &&(!Number.isFinite(op.y)||Math.abs(foot-op.y)<52||!ops.some(o=>o!==op&&o.dir===op.dir&&side(o))));
   }
   /* ---------- v92 能力石座與能力障礙 ---------- */
   needOf(spec){const n=spec?.needRoute;return (typeof n==="function"?n(zoneWorld(this.zoneId),this):n)||""}

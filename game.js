@@ -5789,6 +5789,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(y>=floor)af.vy=0;
     }
     this.hero.setPosition(x,y);
+    af.atExit=false;
     if(over&&running&&!this.fxReduced&&time-(af.fxAt||0)>75){
       af.fxAt=time;
       if(y>=GROUND_Y-2)this.fxDust(x-af.face*30,y+3,1.05,.5);
@@ -5796,6 +5797,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(x!==want){
       if(fenced!==want&&(over||af.hold)&&!af.told){af.told=true;setMsg("鐵柵欄擋住了狼：用霧穿過去，或用蝠飛越。")}
       if(boss&&!af.rush&&this.wolfHurt(this.boss.x))return false;
+      if(!boss&&fenced===want&&this.quest?.dashExit?.(af.face)){af.atExit=true;return false} /* 開著的出口：不反彈、不降速，這一格就換房 */
       if(fast){this.startWolfBounce(af,time);return false}
       af.run=af.ran=0;af.v=base; /* 頂著牆不會累積速度 */
       return over;
@@ -8067,7 +8069,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* ===== 形態移動 ===== */
     this.batRising=false;
-    if(this.autoForm){
+    if(this.autoForm&&!this.passageWait){ /* 換房等圖時狼衝凍住，不前進也不結束 */
       const af=this.autoForm,fromX=this.hero.x;
       this.face=af.face;
       if(af.form==="狼"){
@@ -8153,7 +8155,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.hero.y-=this.hero.body.bottom-GROUND_Y; this.hero.setVelocityY(0);
       this.syncHeroBody();}
     /* 怪物 AI */
-    if(this.eliteDrawn){this.eliteG.clear();this.eliteDrawn=false}
+    if(this.eliteDrawn){this.eliteG?.clear();this.eliteDrawn=false}
     this.mobs.getChildren().forEach(m => {
       if (m.getData("dead") || !m.body || !m.body.enable) return;
       if (m.getData("fly")&&!this.quakeAir.has(m)) m.setVelocityY(m.elite?this.eliteFloat(m):Math.sin(this.time.now/420+m.getData("phase"))*36);

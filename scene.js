@@ -224,7 +224,7 @@ const SCENE_V82={
       const t=this.add.text(585,128,item[0].replace(/([。：])(?=.)/,"$1\n"),{...serif(27,"#fdf0c8"),lineSpacing:6}).setOrigin(.5).setScrollFactor(0).setDepth(52).setAlpha(0);
       const pad=softPad(this,585,128,t.width*1.7,t.height*2.1,0);this.sayParts=[t,pad];
       this.tweens.add({targets:pad,alpha:.82,duration:600});
-      this.tweens.add({targets:t,alpha:1,duration:600,onComplete:()=>this.tweens.add({targets:[t,pad],alpha:0,delay:item[1],duration:600,onComplete:()=>{t.destroy();pad.destroy();next()}})});
+      this.tweens.add({targets:t,alpha:1,duration:600,onComplete:()=>this.tweens.add({targets:[t,pad],alpha:0,delay:item[1],duration:600,onComplete:()=>{t.destroy();pad.destroy();if(this.sayParts?.[0]===t)this.sayParts=null;next()}})});
     };
     next();
   },

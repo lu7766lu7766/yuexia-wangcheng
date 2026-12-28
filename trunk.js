@@ -262,7 +262,7 @@
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
         {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",x:700,land:[800,GROUND_Y]}, /* v93 裂口升降籠 */
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[

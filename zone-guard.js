@@ -33,7 +33,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y];this.safe=this.entry;
     this.walls=[];this.lastX=this.entry[0];this.toldAt=-1e9; /* 牆、缺口、安全復位和一般房同一套（檔尾借用 ZoneRoom 的方法） */
     Passage.attach(this);
-    if(s.cfg.carry&&typeof Castle!=="undefined"){Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);Passage.landed(this)} /* 重開場景沒有捲動：畫面到位就是現在 */
+    if(s.cfg.carry&&typeof Castle!=="undefined"){Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);Passage.dock(this);Passage.landed(this)} /* 重開場景沒有捲動：畫面到位就是現在 */
     else Passage.settle(this);
     this.extras();this.buildDecor();this.buildMap();this.drawGoal();zoneBody(true);
     s.events.once("shutdown",()=>{Passage.detach(this);s.dropTexture(this.data.guard.bg);zoneBody(false)});
@@ -105,7 +105,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
       ||op.dir==="left"&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0)));
     if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
-    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    if(this.edgeDwell<CASTLE.edgeBufferMs&&!s.autoForm?.atExit)return false;
     this.edgeDwell=0;this.edgeDir=null;
     const why=Passage.why(this,hit);
     if(why){if(time-(this.toldAt??-1e9)>1200){this.toldAt=time;showTip($("tutorialMsg"),why,true)}return false}
@@ -154,6 +154,6 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */
 if(GuardRoom){
   if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal",
-    "place","say0","routeForget","routeBarrier","routeBumped","clampX","bumped","wallStop","blocked","openPits","openGaps","overGap","dashLimit"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
+    "place","say0","routeForget","routeBarrier","routeBumped","clampX","bumped","wallStop","blocked","openPits","openGaps","overGap","dashLimit","dashExit"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
   Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
 }

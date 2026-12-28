@@ -241,39 +241,42 @@ const Castle={
     }
     for(const mark of stale)errs.push(`待辦清單過期：${mark} 已經相鄰或不存在，從 castle-grid.js 的 pending 拿掉`);
     if(typeof Passage!=="undefined"&&typeof ZONES!=="undefined")for(const z of Object.values(this.zones))
-      for(const [fromKey,ops] of Object.entries(z.openings))for(const op of ops)
-        if(Passage.isPass(op))for(const why of this.checkPass(fromKey,op))errs.push(`通路資料：${z.id}/${fromKey}.${op.id} ${why}`);
+      for(const [fromKey,ops] of Object.entries(z.openings))for(const op of ops) /* 凡是宣告了 pass 的都驗，寫壞的也不能漏掉 */
+        if(op.pass!==undefined)for(const why of this.checkPass(fromKey,op))errs.push(`通路資料：${z.id}/${fromKey}.${op.id} ${why}`);
     return errs;
   },
   /* v93 缺口、升降籠、飛行通道逐一驗：配對、方向、落點與支撐面、範圍、飛行碰得到 */
   checkPass(fromKey,op){
     const errs=[],from=this.roomDef(fromKey),width=ZONES.rooms[fromKey]?.width||from?.width||1170;
     const raw=key=>this.zones[this.zoneOf(key)]?.openings?.[key]||[]; /* 直接讀登記的資料：大地圖開關關著也要驗得出來 */
-    if(!op.to||!this.roomDef(op.to))return ["沒有寫得出來的目的房 to"];
+    const kinds=["hole","ride","flight"];
+    if(!kinds.includes(op.pass))errs.push(`pass「${op.pass}」不是 hole／ride／flight`);
+    if(!op.id)errs.push("沒有代號 id");
     if(op.dir!=="up"&&op.dir!=="down")errs.push("方向 dir 要是 up 或 down");
+    if(op.w!==undefined&&!(Number.isFinite(op.w)&&op.w>=PASSAGE.minWidth))errs.push(`缺口淨寬 w=${op.w} 不合理（至少 ${PASSAGE.minWidth}）`);
+    if(op.short&&!op.oneWay)errs.push("short 要和 oneWay:true 一起寫，旗標才寫得進去");
     if(!Number.isFinite(op.x))errs.push("缺口中心 x 沒寫");
     else{const [a,b]=Passage.range(op);if(a<0||b>width)errs.push(`缺口 ${a}～${b} 超出房寬 ${width}`)}
-    const back=raw(op.to).find(o=>o.id===op.at);
-    if(!back)errs.push(`配對不到：${op.to} 沒有代號 ${op.at||"(空)"} 的開口`);
+    if(!op.to||!this.roomDef(op.to))errs.push("沒有寫得出來的目的房 to");
     else{
-      if(!Passage.isPass(back))errs.push(`配對的 ${op.to}.${back.id} 不是缺口、升降籠或飛行通道`);
-      else if(back.dir===op.dir)errs.push(`方向不成對：兩邊都是 ${op.dir}`);
-      if((op.pass==="ride")!==(back.pass==="ride"))errs.push(`升降籠要兩邊都是 ride（對面是 ${back.pass||"無"}）`);
-      if(!op.oneWay&&(back.to!==fromKey||back.at!==op.id))errs.push(`配對的 ${op.to}.${back.id} 沒有指回 ${fromKey}.${op.id}`);
+      const back=raw(op.to).find(o=>o.id===op.at);
+      if(!back)errs.push(`配對不到：${op.to} 沒有代號 ${op.at||"(空)"} 的開口`);
+      else{
+        if(!kinds.includes(back.pass))errs.push(`配對的 ${op.to}.${back.id} 不是缺口、升降籠或飛行通道`);
+        else if(back.dir===op.dir)errs.push(`方向不成對：兩邊都是 ${op.dir}`);
+        if((op.pass==="ride")!==(back.pass==="ride"))errs.push(`升降籠要兩邊都是 ride（對面是 ${back.pass||"無"}）`);
+        if(op.arriveOnly&&back.arriveOnly)errs.push("兩邊都是 arriveOnly，沒有人走得過去");
+        if(!op.oneWay&&(back.to!==fromKey||back.at!==op.id))errs.push(`配對的 ${op.to}.${back.id} 沒有指回 ${fromKey}.${op.id}`);
+      }
     }
-    /* land＝從這個口進到本房時的落腳點：要在房內、整個人不壓在任何缺口上、腳下有東西 */
+    /* land＝從這個口進到本房時的落腳點：和執行期同一個判斷（Passage.safeRanges） */
     const land=op.land;
     if(!Array.isArray(land)||!Number.isFinite(land[0])||!Number.isFinite(land[1]))errs.push("沒有寫落點 land:[x,y]");
     else{
-      const [x,y]=land,room=ZONES.rooms[fromKey]||{},half=20;
-      if(x<half||x>width-half)errs.push(`落點 x=${x} 超出房寬 ${width}`);
-      else if(Math.abs(y-GROUND_Y)<4){
-        const cut=[...(room.gaps||[]),...Passage.floorCuts(fromKey,raw(fromKey))].find(c=>x+half>c.from&&x-half<c.to);
-        if(cut)errs.push(`落點 ${x},${y} 壓在缺口 ${cut.from}～${cut.to} 上`);
-      }else{
-        const tops=[...(room.platforms||[]),...(room.steps||[]),...(room.supports||[])];
-        if(!tops.some(p=>Math.abs(p.top-y)<4&&x>=p.x1&&x<=p.x2))errs.push(`落點 ${x},${y} 底下沒有支撐面（platforms／steps／supports）`);
-      }
+      const [x,y]=land;
+      if(x<PASSAGE.side||x>width-PASSAGE.side)errs.push(`落點 x=${x} 超出房寬 ${width}`);
+      else if(!Passage.safeAt(fromKey,x,y,raw(fromKey)))
+        errs.push(`落點 ${x},${y} 不安全：要在一直都在的地面或台面（platforms／steps／supports）上，離缺口邊至少 ${PASSAGE.clear}`);
     }
     if(op.pass==="flight"){
       const forms=[].concat(op.ability||[]);
@@ -696,7 +699,6 @@ const Castle={
     if(scene.form==="狼"&&(scene.autoForm||Math.abs(vx)>normalMax+1)){
       wolfDowngraded=true;
       vx=Math.sign(vx||scene.face||1)*Math.min(Math.abs(vx)||normalMax,normalMax);
-      CastleRun.wolfRampReadyAt=pnow+CASTLE.wolfRampDelayMs;
     }else if(Math.abs(vx)>normalMax){
       vx=Math.sign(vx)*normalMax;
     }
@@ -706,8 +708,6 @@ const Castle={
     const magicLeft=Math.max(0,(scene.magicReadyAt||0)-now);
     const dashLeft=Math.max(0,(scene.dashCdUntil||0)-now);
     const grantEdgeInvuln=!opening.reset&&pnow>=CastleRun.edgeInvulnCdUntil;
-    if(grantEdgeInvuln)CastleRun.edgeInvulnCdUntil=pnow+CASTLE.edgeInvulnCdMs;
-    CastleRun.edgeLockUntil=pnow+CASTLE.edgeNoBackMs;
     return {
       fromKey,toKey,dir,atPerf:pnow,
       face:scene.face||1,
@@ -721,6 +721,13 @@ const Castle={
       wasAirborne:!(b?.blocked?.down||b?.touching?.down)&&scene.hero?.y<GROUND_Y-4,
       fromY:scene.hero?.y??GROUND_Y
     };
+  },
+  /* 換房確定成功才寫冷卻。snapshotCarry 只算不寫：載圖途中取消的話什麼都不能少 */
+  commitCarry(carry){
+    const pnow=castleNow();
+    if(carry.wolfDowngraded)CastleRun.wolfRampReadyAt=pnow+CASTLE.wolfRampDelayMs;
+    if(carry.grantEdgeInvuln)CastleRun.edgeInvulnCdUntil=pnow+CASTLE.edgeInvulnCdMs;
+    CastleRun.edgeLockUntil=pnow+CASTLE.edgeNoBackMs;
   },
   applyCarry(scene,room,carry,opening={}){
     if(!carry)return;
