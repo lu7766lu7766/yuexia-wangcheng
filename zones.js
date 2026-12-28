@@ -433,6 +433,7 @@ const ZONE_PARTS={
     const t={r:66,y,state:0,count:0,box:{left:d.x-30,right:d.x+30,top:y-30,bottom:y+30},glowAt:[d.x,y],
       mark:()=>"seen",use:()=>room.trigger(t),
       act:()=>{t.state=(t.state+1)%(d.states||2);t.count++;draw();playSfx("hit",{light:true});s.fxSpark(d.x,y,.9,0xffe27a);d.onChange?.(room,t.state)},
+      dirty:()=>t.state!==0,
       reset:()=>{t.state=0;draw();d.onChange?.(room,0)}};
     draw();return t;
   },
@@ -532,6 +533,7 @@ const ZONE_PARTS={
       go:top=>{if(t.locked===null){t.target=top;t.left=null}},
       start:(secs=d.secs===undefined?12:d.secs)=>{if(t.locked===null){if(ledge.top===home)t.wait=d.delay||0;t.target=away;t.left=t.total=secs}}, /* delay＝敲完先停一下，讓人走上去 */
       reset:()=>{if(t.locked===null){t.target=home;t.left=null;t.wait=0}},
+      dirty:()=>t.locked===null&&!d.cycle&&(t.target!==home||t.wait>0),
       /* 鎖住：不再倒數、歸位鈴也拉不動。call＝站到正下方，平台會下來接人再送回去 */
       lock:top=>{t.locked=top;t.target=top;t.left=null;t.wait=0},
       step:dt=>{
@@ -632,6 +634,7 @@ class ZoneRoom{
   dispose({keepBgTex=false,keepBgImg=false,clearKids=false}={}){
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
+    ResetKey.hide();
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
     s.shardPickups=null;s.hallChest=null;
     this._world?.off("worldstep",this._onStep);
@@ -1197,6 +1200,7 @@ class ZoneRoom{
   won(){}
   look(){}
   update(time,dt){
+    ResetKey.sync(this);
     const s=this.s,h=s.hero,b=h.body,calm=s.fxReduced;
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}

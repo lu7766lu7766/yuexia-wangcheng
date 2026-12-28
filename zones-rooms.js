@@ -199,6 +199,7 @@ Object.assign(ZONE_PARTS,{
         t.index=(t.index+1)%d.states.length;t.show();room.tried(room.data.solve);playSfx("hit",{light:true});playCue("ui-click",1.3);
         s.fxSpark(d.x,t.base-76-up,1,0xcfe4ff);
       },
+      dirty:()=>t.index!==(d.init||0),
       reset:()=>{if(room.puzzleOpen){t.index=d.init||0;t.show()}},
       solved:(flag,now)=>{if(now&&flag===room.data.solve){t.index=d.answer;t.show()}},
       /* 月光掃到時光束本身就看得出方向；沒照到才畫箭頭。朝牆（背對）不畫 */
@@ -230,6 +231,7 @@ Object.assign(ZONE_PARTS,{
         t.broken=true;t.use=null;t.box=null;show(false);room.tried(room.data.solve);playSfx("hit",{crash:true});s.fxShake(180,.005);
         s.fxBurst(d.x,d.y,{n:22,speed:[80,300],grav:760,colors:[0x8a5a2c,0xc98a45,0x4a2f18],blend:"NORMAL",ttl:[360,820],scale:1.4});
       },
+      dirty:()=>t.broken,
       reset:()=>{if(room.puzzleOpen){t.broken=false;t.use=use;t.box=box;show(true)}},
       solved:(flag,now)=>{if(now&&flag===room.data.solve){t.broken=true;t.use=null;t.box=null;show(false)}}};
     return t;
@@ -446,6 +448,7 @@ Object.assign(ZONE_PARTS,{
     const under=d.floatY?zoneSubmerged(room):null;
     const t={full:!!d.full,level:d.full?FY:empty,float:FY,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?FY:empty;else playSfx("dash")},
+      dirty:()=>t.full!==!!d.full,
       reset:()=>{if(room.puzzleOpen)t.set(!!d.full)},
       solved:(flag,now)=>{if(now&&flag===room.data.solve)t.set(!(d.dryAfter&&zoneWorld().keys.includes(d.dryAfter))&&!!d.answer,true)},
       update:(time,dt)=>{
@@ -573,6 +576,7 @@ Object.assign(ZONE_PARTS,{
         t.slot=next;t.moving=true;room.tried(room.data.solve);playSfx("hit",{heavy:true});s.fxDust(t.x,GROUND_Y+2,1.2,.6);
         slide=s.tweens.addCounter({from:t.x,to:d.slots[next],duration:300,ease:"Quad.Out",onUpdate:tw=>place(tw.getValue()),onComplete:settle});
       },
+      dirty:()=>t.slot!==(d.answerOn&&room.done(d.answerOn)?d.answer:d.start),
       reset:()=>{if(room.puzzleOpen){t.slot=d.start;settle()}},
       solved:(flag,now)=>{if(now&&(flag===room.data.solve||flag===d.answerOn)){t.slot=d.answer;settle()}},
       /* 水面高過地板就浮起來，頂面跟著水走，才站得上去；排乾就坐回地上（只是擺設） */
@@ -739,6 +743,7 @@ Object.assign(ZONE_PARTS,{
     const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,
       extend:secs=>{if(t.locked)return;t.on=true;t.left=t.total=secs;playCue("door")},
       lock:()=>{t.locked=t.on=true;t.left=null;w=full},
+      dirty:()=>t.on&&!t.locked,
       reset:()=>{t.ticket++;if(!t.locked){t.on=false;t.left=null}}, /* ticket：還沒伸出來的那一次一起作廢 */
       solved:flag=>{if(flag===room.data.solve)t.lock()},
       step:dt=>{

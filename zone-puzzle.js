@@ -89,6 +89,9 @@ function zonePuzzlePart(room,d){
     /* 提示要指的位置：下一步的機關；一個 action 有好幾個機關（兩座鈴）或是走路，view.thingFor／view.point 來指 */
     get glowAt(){const a=host.next();if(!a)return [-999,-999];const t=room.thing(view.thingFor?.(a,state)??a);return t?t.glowAt:view.point?.(a,state)??[-999,-999]},
     demo:()=>{const a=host.next();if(a&&!host.running)view.demo(a,state)},
+    dirty:()=>look(state)!==look(logic.start(d.board,flags)),
+    clear:()=>{state=logic.start(d.board,flags);keep()},
+    chasing:()=>view.chasing?.(),
     sync:()=>{if(owed){owed=false;room.solve(d.flag)}},
     solved:(flag,now)=>{if(flag!==d.flag)return;view.solved();if(!now)zoneSfx("puzzle-solved")},
     dispose:()=>view.dispose?.(),

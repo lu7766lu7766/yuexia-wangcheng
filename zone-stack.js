@@ -284,7 +284,9 @@
     const reachX=slot=>g.X(room.slots[slot].x+(REACH[N]?.[slot]||0));
     const standingOn=slot=>{const under=COVER[N]?.[slot];if(!under)return false;const [a,b]=g.span(...(FILLS[N]?.[slot]||[room.sites[under].left,room.sites[under].right])),h=s.hero;
       return h.x>a&&h.x<b&&Math.abs(h.body.bottom-(siteY(under)??F))<6};
-    return {N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
+    const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
+    const dirty=()=>layoutKey(state)!==layoutKey(PuzzleStack.start(N)),clear=()=>{state=PuzzleStack.start(N);persist()};
+    return {dirty,clear,N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
       dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
   }
 
@@ -412,7 +414,7 @@
       for(const [from,to] of PITS[d.room]?.()||[])chasm(s,from,to);
       if(s.form!=="人"&&!b.done())s.revertForm(s.autoForm?"auto":"toggle"); /* 解開以後可以變身：蝙蝠密室從這裡上去 */
       return {
-        arrive:()=>b.refresh(true),sync:()=>{},
+        arrive:()=>b.refresh(true),sync:()=>{},dirty:b.dirty,clear:b.clear,
         update:time=>{if(!room.stackReady){room.stackReady=true;room.entryPoint=[s.hero.x,s.hero.body.bottom];b.refresh(true)}room.safe=room.entry;b.drawSlots(time)},
         dispose:()=>b.dispose()
       };

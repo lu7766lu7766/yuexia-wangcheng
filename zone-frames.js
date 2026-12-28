@@ -48,6 +48,7 @@
     const step=(type,target)=>{const before=state;state=PuzzleFrames.apply(state,{type,id:target});return state!==before};
     const spec=item=>def.items[item];
     const itemIn=place=>Object.keys(state.at).find(k=>state.at[k]===place);
+    const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
 
     /* ---------- 佈景 ---------- */
     /* 島與島之間：深淵上掛著鎖鏈簾，出口台那一側是鐵柵 */
@@ -567,6 +568,8 @@
       board:{get state(){return state},next,point,items,targets,emblems,room:id,ox,
         act:(type,target_)=>type==="pick"?take(target_):type==="put"&&def.slotById[target_]?.kind==="lock"?useKey(target_):type==="put"||type==="drop"?putDown(type,target_):type==="use"?ring(bells[target_]):portals[target_]?usePortal(portals[target_]):goThrough(target_)},
       get glowAt(){return point()},
+      dirty:()=>layoutKey(state)!==layoutKey(PuzzleFrames.start(id)),
+      clear:()=>{state=PuzzleFrames.start(id);from=null;keep()},
       demo(){ /* 第三段提示：一顆光點從主角身上飛到下一步要按的地方 */
         const [x,y]=point();if(x<0)return;
         const dot=s.add.image(s.hero.x,s.hero.y-60,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0b8).setScale(1.6).setDepth(12);

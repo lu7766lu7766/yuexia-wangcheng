@@ -112,6 +112,7 @@ function corePart(room,d){
   const can=(type,id)=>logic.actions(state).some(a=>a.type===type&&a.id===id);
   const step=(type,id)=>{if(!can(type,id))return false;state=logic.apply(state,{type,id});return true};
   const occupant=slot=>logic.occupant(state,slot);
+  const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
 
   /* ---------- 擺東西 ---------- */
   const figs=(L.giants||[]).map(cfg=>figure(s,cfg,(f,part)=>!!cfg.fixed?.[part]||!!cfg.slots?.[part]&&!!occupant(cfg.slots[part])));
@@ -204,6 +205,8 @@ function corePart(room,d){
     r:0,figs,items,L,rules:def,s,room,
     get state(){return state},get busy(){return busy},set busy(v){busy=v},
     occupant,done,can,degFor,swing,
+    dirty:()=>layoutKey(rest)!==layoutKey(logic.start(L.board)),
+    clear:()=>{state=rest=logic.start(L.board);keep()},
     at:(id)=>state.at[id],
     heldId(){const h=Carry.holding();return h?Object.keys(items).find(k=>items[k]===h)||"":""},
     slotPoint(slot){

@@ -607,6 +607,7 @@ function replyGateView(room,initState,cfg){
 
   return {
     arrive:()=>{},
+    chasing:()=>chaseOn,
     control(id,ctlDef){
       const h=def.handles.find(x=>x.action===id);
       const isClose=h?.kind==="close",isPlat=h?.kind==="platform",isBr=h?.kind==="bridge",isGt=h?.kind==="gate",x=ctlDef.x??h?.x??200;
@@ -994,7 +995,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:45,text:"新月和滿月刻紋對應各自的石頭，留意它們會停在哪裡。"},
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
-    "reply-6":{name:"墨水庫",width:1170,safe:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+    "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
       foes:["grimoire","gargoyle"],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",

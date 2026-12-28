@@ -1293,7 +1293,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-map6",x:1740,to:"map-6",at:"to-map5",need:"map-5",label:"礦坑"}]),
-    "map-6":{name:"礦坑",width:1170,safe:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
+    "map-6":{name:"礦坑",width:1170,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
       goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
       doneGoal:"目標：前往左側開啟的門",

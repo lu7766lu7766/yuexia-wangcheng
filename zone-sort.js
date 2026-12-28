@@ -119,6 +119,7 @@ function sortPartsPart(room,d){
       else if(view.holding())room.say0("手上已經拿著一個零件。帶去樓上的隔牆口。");
       else view.take();
     },
+    dirty:()=>view.holding(),
     lost:()=>view.letGo()};
 }
 

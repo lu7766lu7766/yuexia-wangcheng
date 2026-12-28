@@ -2156,6 +2156,17 @@ body.stick-yield #joyBase:not(.active){opacity:calc(.12*var(--ctl-o,1)*var(--all
 .hud-ico:focus-visible{outline:2px solid #ffe9a8!important;outline-offset:2px}
 .hud-ico.has-new::after{content:"新";position:absolute;top:-3px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:#c22a3f;border:1px solid #ffd9a0;color:#fff;font-size:11px;font-weight:900;line-height:17px}
 #scr-game .game-top #leaveBattle{align-self:center}
+/* v91 重置這間的機關：只在還沒解開的盤面房出現；戰鬥、演出中變暗 */
+#scr-game .game-top #btnReset[hidden]{display:none!important}
+#scr-game .game-top #btnReset.is-off{opacity:.45;filter:grayscale(.8)}
+/* 多了一顆，提示框右邊要多讓一格；矮螢幕四顆收窄一點，提示框才不會太擠 */
+#scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(236px + env(safe-area-inset-right))}
+@media(min-width:900px) and (min-height:600px){#scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(292px + env(safe-area-inset-right))}}
+@media(max-height:520px){
+ #scr-game .game-top>span:last-child{gap:3px!important}
+ #scr-game .game-top>span:last-child>.hud-ico{width:44px!important}
+ #scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(210px + env(safe-area-inset-right))}
+}
 
 #pausePanel{background:rgba(3,4,14,.66)}
 .menu-card{width:min(440px,94vw);padding:16px 22px 18px}
@@ -2908,7 +2919,7 @@ body[data-input="keyboard"] .hotkey-row[data-flash~="mist"] [data-hk="mist"] i{
 }
 
 /* 共識 23：最終 Boss 戰場與守衛同規格介面 */
-#scr-game.boss-mode #btnMap,#scr-game.boss-mode #btnEquip,#scr-game.boss-mode #leaveBattle,
+#scr-game.boss-mode #btnMap,#scr-game.boss-mode #btnEquip,#scr-game.boss-mode #btnReset,#scr-game.boss-mode #leaveBattle,
 #scr-game.boss-mode #battleResult,#scr-game.boss-mode #persistentHud{display:none}
 #scr-game.boss-mode .game-top{display:flex;pointer-events:none}
 #pausePanel.is-boss #menuResume,#pausePanel.is-boss .menu-grid button:not(.in-boss),#pausePanel.is-boss .menu-class{display:none}
