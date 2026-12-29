@@ -90,10 +90,7 @@
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
-  /* 各關末端打通的捷徑：岔路廳這頭的梯子放下來，按上直接回到那一關深處 */
-  const shortAt={stack:170};
-  const shorts=Object.entries(WINGS).filter(([k,w])=>built(w)&&k!=="frames"&&k!=="giant").map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
-    zone:w.zone,flag:"trunk",above:90,label:w.label+"捷徑",msg:"梯子收在上面，要從那一關裡放下來。",to:w.last,toAt:"short-fork"}));
+  /* 各關末端打通的捷徑皆已改為升降籠（pass:"ride"），宣告在 ch1-fork 的 openings */
 
   const FORK_W=2000; /* 岔路廳：左半往上與高井，右半三台升降籠；直走、狼衝都不會掉下去 */
   Object.assign(ZONES.rooms,{
@@ -116,7 +113,6 @@
       things:[
         {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
         {type:"echo",id:"echo",x:550},
-        ...shorts,
         {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1455},{type:"candle",id:"d",x:1690}]}),
     /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
     "ch1-rest":room("歇腳間","ch1-rest",{restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},goal:"目標：在月光泉歇一會"}),
@@ -171,6 +167,9 @@
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",pass:"hole",x:770,land:[680,GROUND_Y],light:0xb1bfd0},
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
+        ...(built(WINGS.stack)?[{id:"short-stack",dir:"up",to:"stack-8",at:"short-fork",pass:"ride",stopOnly:true,x:170,w:100,land:[255,GROUND_Y],
+          ready:()=>{const w=zoneWorld("ch1-stack");return w.short.includes("trunk")||w.solved.includes("stack-guard")},
+          needMsg:"這台石籠要打贏疊石庭的守衛才放得下來。"}]:[]),
         ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",stopOnly:true,x:1345,w:100,land:[1440,GROUND_Y],
           ready:()=>{const w=zoneWorld("ch1-giant");return w.short.includes("trunk")||w.solved.includes("giant-8")},
           needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),

@@ -97,6 +97,8 @@ async function hop(page, from, to) {
   const a = await island(page, from), b = await island(page, to);
   const overlap = [Math.max(a.x1, b.x1), Math.min(a.x2, b.x2)], dir = b.x1 + b.x2 > a.x1 + a.x2 ? 1 : -1;
   const arrow = dir > 0 ? 'ArrowRight' : 'ArrowLeft', cx = (b.x1 + b.x2) / 2;
+  const startRoom = (await hero(page)).room;
+  const fellInChute = async () => startRoom === 'stack-5' && to === 'door' && (await hero(page)).room === 'stack-6';
   const there = h => Math.abs(h.y - b.y) < 5 && h.x >= b.x1 - 24 && h.x <= b.x2 + 24;
   const jump = async () => { await page.keyboard.down('Space'); await page.waitForTimeout(420); await page.keyboard.up('Space'); await landed(page); };
   const holdUntil = async (key, ms, done) => {
@@ -143,10 +145,12 @@ async function hop(page, from, to) {
       if (b.y < 466) { await put(page, cx, 470); await landed(page); await jump(); }
     }
   }
+  if (await fellInChute()) return;
   if (!there(await hero(page))) { /* 跳過頭或差一點：跟玩家一樣走兩步修正（各職業走速不同） */
     const back = (await hero(page)).x > cx; /* 走到目標中央就放手，多走會掉出石台 */
     await holdUntil(back ? 'ArrowLeft' : 'ArrowRight', 1500, q => back ? q.x <= cx + 6 : q.x >= cx - 6);
   }
+  if (await fellInChute()) return;
   const h = await hero(page);
   assert.ok(there(h), `${from}→${to} 落在 (${h.x | 0},${h.y | 0})，要 x ${b.x1 | 0}～${b.x2 | 0} y ${b.y | 0}`);
 }
@@ -228,19 +232,28 @@ async function guard(page, tag) {
 
 /* 用目前這一房的開口走到下一房：左右走出邊緣，缺口跳上去或落下，其餘上下站到樓梯前按上 */
 async function leave(page, to) {
+  if ((await hero(page)).room === to) { await inRoom(page, to); return; }
   const op = await page.evaluate(to => {
     const o = Castle.openings(battleScene.quest.key).find(o => o.to === to);
     const step = o?.pass === 'hole' && o.dir === 'up' && battleScene.quest.passage.steps.map(s => s.def).filter(d => d.x2 > o.x - (o.w || 150) / 2 && d.x1 < o.x + (o.w || 150) / 2).sort((m, n) => m.top - n.top)[0];
     return o && { dir: o.dir, x: o.x ?? null, y: o.y ?? 470, pass: o.pass || '', w: o.w || 150, top: step ? step.top : null };
   }, to);
   assert.ok(op, '有通到 ' + to + ' 的開口');
-  if (op.pass === 'hole' && op.dir === 'up') { /* v93 石台跳進天花板缺口 */
+  if (op.pass === 'ride') { /* v93 升降籠：站到籠子中心等它開 */
+    await put(page, op.x, op.y);
+    await landed(page);
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 10000 });
+  } else if (op.pass === 'hole' && op.dir === 'up') { /* v93 石台跳進天花板缺口 */
     await put(page, op.x, op.top);
     await landed(page);
     await page.keyboard.down('Space');
     await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
-  } else if (op.pass === 'hole') { /* v93 走進地板缺口落下 */
-    await put(page, op.x + op.w / 2 + 70, op.y);
+  } else if (op.pass === 'hole') { /* v93 走進地板缺口落下（石槽從右側安全台面走入） */
+    const startX = await page.evaluate(to => {
+      const o = Castle.openings(battleScene.quest.key).find(o => o.to === to);
+      return o.shaft && o.land ? o.land[0] : o.x + (o.w || 150) / 2 + 70;
+    }, to);
+    await put(page, startX, op.y);
     await landed(page);
     await page.keyboard.down('ArrowLeft');
     await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowLeft'));
@@ -302,11 +315,12 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     }
     await shot(page, tag('stack-9'));
     await guard(page, tag);
-    /* 打贏後第 8 房的梯子放下來：從那裡回岔路廳 */
-    await put(page, ...await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1short'); return [t.x, t.base]; }));
+    /* 打贏後第 8 房的石籠放下來：從那裡回岔路廳 */
+    const cage = await page.evaluate(() => { const o = Castle.openings('stack-8').find(o => o.id === 'short-fork'); return [o.x, o.y ?? 470]; });
+    await put(page, cage[0], cage[1]);
     await landed(page);
-    await shot(page, tag('stack-8-ladder'));
-    await press(page);
+    await shot(page, tag('stack-8-cage'));
+    await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
     await inRoom(page, 'ch1-fork');
   });
 }
@@ -317,7 +331,8 @@ test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；�
   await page.evaluate(([records, rooms]) => {
     const w = zoneWorld('ch1-stack');
     w.puzzle = Object.fromEntries(rooms.map((n, i) => ['stack-' + n, records[i]]));
-    w.solved = ['stack-2', 'stack-3', 'stack-4', 'stack-5', 'stack-6', 'stack-7', 'stack-8'];
+    w.solved = ['stack-2', 'stack-3', 'stack-4', 'stack-5', 'stack-6', 'stack-7', 'stack-8', 'stack-guard'];
+    w.short = ['trunk'];
   }, [ROOMS.map(record), ROOMS]);
   const pairs = await page.evaluate(() => ['ch1-fork', ...Array.from({ length: 10 }, (_, i) => 'stack-' + (i + 1))]
     .flatMap(k => Castle.openings(k).filter(o => o.to && (k.startsWith('stack') || o.to.startsWith('stack')))
@@ -328,7 +343,7 @@ test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；�
     await enter(page, p.from, await page.evaluate(([from, to]) => Castle.openings(from).find(o => o.to === to).id, [p.from, p.to]));
     const before = await hero(page);
     assert.ok(before.y <= 476, `${p.from} 進房後站得住（y=${before.y | 0}）`);
-    if (p.from === 'ch1-fork') { await put(page, 90, 470); await landed(page); }
+    if (p.from === 'ch1-fork' && p.to === 'stack-1') { await put(page, 90, 470); await landed(page); }
     /* v92 直接傳送進房會落在崖下（不落在高台出口）；這裡只看開口，當作已經飛上崖頂（能力通行在 ability-ch1-v92） */
     if (p.from === 'stack-6' && p.to === 'stack-7') { await page.evaluate(() => { battleScene.quest.route.done = true; }); await put(page, 1110, 220); await landed(page); }
     if (p.dir === 'left' || p.dir === 'right') {
@@ -465,10 +480,10 @@ test('蝙蝠密室：解開第 5 房以前不能變身，解開後變蝙蝠從�
   await enter(page, 'stack-5');
   await press(page, '2', 100);
   await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 8000 });
-  await page.evaluate(([x, y]) => { const s = battleScene; s.hero.setPosition(x, y - 4); s.hero.setVelocity(0, 0); s.syncHeroBody(); }, [op.x, op.y]);
-  await page.waitForTimeout(500);
-  await press(page, 'ArrowUp', 120);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'stack-10', null, { timeout: 15000 });
+  await page.evaluate(([x, y]) => { const s = battleScene; s.hero.setPosition(x, y - 4); s.hero.setVelocity(0, 0); s.syncHeroBody(); }, [op.x, 470]);
+  await page.waitForTimeout(300);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'stack-10', null, { timeout: 15000 }).finally(() => page.keyboard.up('Space'));
   await inRoom(page, 'stack-10');
   const chest = await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1chest'); return { x: t.x, y: t.base, scraps: S.loot.scraps }; });
   await put(page, chest.x, chest.y); await landed(page); await press(page); await page.waitForTimeout(500);

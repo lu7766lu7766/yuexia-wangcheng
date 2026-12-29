@@ -14,7 +14,7 @@
     ...Object.fromEntries(["frame-wide","frame-half","framed-block","framed-post","rubble","rubble-slide","rack-flat-hook","rack-legs","plank-1","plank-2","plank-3","rail-1","rail-2","rail-3","seat-big","seat-glow","latch","gate","gate-hook","mason","key","ruin-tower"].map(n=>["c1s-"+n,ART+n+".webp"])),
     "c1s-reset-bell":"assets/hd82/reset-bell.webp",
     ...Object.fromEntries(["deep","left","right"].map(n=>["m-chasm-"+n,"assets/hd86/chasm-"+n+".webp"])),
-    "c1s-stairs-up":"assets/hd84/stairs-up.webp","c1s-stairs-down":"assets/hd84/stairs-down.webp","c1s-ladder":"assets/hd84/ladder.webp","c1s-chest-shut":"assets/hd83/chest-shut.webp","c1s-chest-open":"assets/hd83/chest-open.webp"
+    "c1s-chest-shut":"assets/hd83/chest-shut.webp","c1s-chest-open":"assets/hd83/chest-open.webp"
   };
 
   /* ---------- 歸位鈴的替身圖（共用鈴圖沒載到時） ---------- */
@@ -383,11 +383,11 @@
       b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
       const w=zoneWorld(ZID);
       if(first)w.solved.push(GUARD_WON);
-      if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房回岔路廳的梯子放下來 */
+      if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房回岔路廳的石籠放下來 */
       this.q.pass=false;this.q.lose=0;delete this.q.answered;
       const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=["戰鬥經驗 +"+xp],up=gainHeroXp(xp);
       if(up)list.push("升到 Lv "+up);
-      if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的梯子放下來了")}
+      if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的石籠放下來了")}
       const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
       S.jobPass=true;list.push("到歇腳間可以轉職一次");
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
@@ -497,13 +497,6 @@
       if(d.say)return {r:60,mark:()=>"seen",use:()=>room.say0(d.say)};
       return {};
     },
-    /* 第 8 房的回程梯：守衛打贏以後放下來 */
-    c1short(room,d){
-      const s=room.s,open=()=>zoneWorld(ZID).short.includes("trunk");
-      const im=zoneImg(s,"c1s-ladder",d.x,d.base+(open()?4:-120),200,3.2,60),name=room.plate(d.x,d.base-232,"回岔路廳的捷徑");
-      if(!open())im.setTint(0xb8bdd8);void name;
-      return {r:44,mark:()=>open()?"seen":"shut",use:()=>{open()?room.go("ch1-fork","short-stack"):room.say0("梯子收在上面，守衛房打贏了才放得下來。")}};
-    },
     /* 第 6 房：一走進去就被包圍 */
     c1ambush(room){return {arrive:()=>{if(!room.done(room.data.ambush.flag))room.later(700,()=>room.ambush(true))}}},
     c1chest(room,d){
@@ -567,10 +560,14 @@
       hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭樓梯。哪一塊放第一格，跳得到下一格嗎？","斜架搭好上去拉閘，扣住以後把三塊搬下來，一塊塊鋪進坑上的圓點槽。"),
       entry:"from-3",before:[{type:"c1bell",id:"bell",x:G[4].X(40),base:F},{type:"c1mason",id:"mason",x:G[4].X(400)}]}),
     "stack-5":puzzle("5","雙塔",{bg:"c1s-bg-tower",
+      alias:{"stairs-down":"to-6","stairs-secret":"to-secret"},
       goal:"目標：走到高處的出口",intro:"一塊大石能撐兩座塔。小石只有一塊。",
       hints:hints("左邊高台有拉桿，右邊高台是出口。兩邊都要上得去。","小石只有一塊，但不用同時在兩邊。","先把小石疊在左塔上去拉桿，再把同一塊小石搬到右塔。"),
-      entry:"from-4",before:[{type:"c1bell",id:"bell",x:G[5].X(62),base:F},{type:"c1mason",id:"mason",x:G[5].X(1040)}]}),
+      entry:"from-4",before:[{type:"c1bell",id:"bell",x:G[5].X(62),base:F},{type:"c1mason",id:"mason",x:960}]}),
     "stack-6":base("採石坑","stack-6",{bg:"c1s-bg-quarry",
+      entry:"from-5",alias:{"stairs-up":"from-5"},
+      /* v93 回第 5 房：四階骨石台接頂口（階差 88～90、最上階 top 112，踏面 180～210） */
+      steps:[{x1:200,x2:370,top:380},{x1:40,x2:220,top:290},{x1:200,x2:370,top:200},{x1:40,x2:250,top:112}],
       goal:(w,room)=>!w.solved.includes("stack-6")?"目標：打退守在坑裡的怪物":Ch1Route.passed(room)?"目標：往右走":abilityUsable("bat")?"目標：化蝠飛上右邊的高崖":"目標：到石座拿天空羽翼",
       intro:(w)=>w.solved.includes("stack-6")?"坑裡安靜了。右邊是一道很高的崖。":"採石坑裡有東西在動。右邊是一道很高的崖。",
       /* v92 打退怪物升起蝠石座；右緣高崖要化蝠先往上再往右飛出崖口 */
@@ -579,7 +576,7 @@
       abilityRoute:{id:"stack-cliff",key:"bat",kind:"fly",fromX:1044,toX:1170,top:F-250,markX:1108,markY:268,safeBefore:970,safeAfter:970,
         reason:"高崖太高，跳不上去。要從崖頂上面飛過去。",where:"打退坑裡的怪物，石座就會升起。",doneText:"飛上崖口了！往右走。"},
       ambush:{flag:"stack-6",manual:true,say:"石堆裡爬出守坑的傢伙！打退牠們，右邊的路才開。",mobs:[[500,"skeleton"],[760,"imp"],[980,"skeleton"]]},
-      things:[{type:"c1ambush",id:"ambush"},{type:"c1-barrier",id:"cliff",style:"cliff",x:1040,top:F-250,route:"stack-cliff"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:300},{type:"candle",id:"b",x:900}]}),
+      things:[{type:"c1ambush",id:"ambush"},{type:"c1-barrier",id:"cliff",style:"cliff",x:1040,top:F-250,route:"stack-cliff"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:460},{type:"candle",id:"b",x:900}]}),
     "stack-7":puzzle("7","架中架",{bg:"c1s-bg-tower",
       goal:"目標：拿到鑰匙，走到右邊高處的出口",intro:"左邊高台上有一把石鑰匙。階梯中間的掛鉤掛得住平橋架。",
       hints:hints("鑰匙在左邊高台。階梯中間那一層可以往左搭出去。","平橋架掛在中階，要兩塊石頭鋪橋。第三格用的那塊可以先借來。","搭兩階、掛橋架、鋪橋拿鑰匙；再把橋拆掉、架子拿下，補回第三階。"),
@@ -587,18 +584,13 @@
     "stack-8":puzzle("8","倒塔重建",{bg:"c1s-bg-yard",
       goal:"目標：走到最右邊高處的守衛門",intro:"整塊框好的石頭底下壓著什麼。高台上有架子和一小塊石芯。",
       hints:hints("石座被壓在底下。框能裝上去，也能拆下來。","把兩個框分開放在兩邊，石座就露出來了。","拆框、分兩邊、疊三層上高台，再把平橋架和石芯架到右邊。"),
-      entry:"from-7",before:[{type:"c1bell",id:"bell",x:G[8].X(70),base:F},{type:"c1bell",id:"bell-high",x:G[8].X(1000),base:VY(120)},{type:"c1mason",id:"mason",x:G[8].X(1420)},{type:"c1short",id:"short-fork",x:G[8].X(1620)}]}),
+      entry:"from-7",before:[{type:"c1bell",id:"bell",x:G[8].X(70),base:F},{type:"c1bell",id:"bell-high",x:G[8].X(1000),base:VY(120)},{type:"c1mason",id:"mason",x:G[8].X(1420)}]}),
     "stack-9":base("守衛房","stack-9",{width:1170,arena:true,bg:"c1s-bg-yard",questData:stackGuardData,make:scene=>new StackGuardRoom(scene),things:[{type:"door",id:"back",x:90}]}),
-    "stack-10":base("石匠的密室","stack-10",{bg:"c1s-bg-tower",goal:"目標：看看箱子裡有什麼",intro:"石匠藏東西的小房間。",
+    "stack-10":base("石匠的密室","stack-10",{bg:"c1s-bg-tower",entry:"from-5",alias:{"stairs-down":"from-5"},goal:"目標：看看箱子裡有什麼",intro:"石匠藏東西的小房間。",
       things:[{type:"c1chest",id:"chest",x:780,chest:"stack-secret"},{type:"candle",id:"a",x:420},{type:"candle",id:"b",x:980}]})
   });
 
   const X=(N,x)=>G[N].X(x);
-  const stair=(room,id,dir,x,base,label)=>ZONES.rooms[room].things.push({type:"prop",id,x,base,tex:"c1s-stairs-"+dir,h:base<200?104:140,w:90,depth:3.2,...(label&&{label})});
-  stair("stack-5","stairs-down",  "down",X(5,1110),VY(120));
-  stair("stack-5","stairs-secret","up",  X(5,950),F,"密室");
-  stair("stack-6","stairs-up",    "up",  150,F);
-  stair("stack-10","stairs-down", "down",150,F);
   const def=(name,x,y,N,o={})=>({name,kind:"room",grid:{x,y,w:1,h:1},ledge:"stone",bgm:"crypt",width:N?G[N].W:1170,...o});
   Castle.registerZone(ZID,{
     name:"疊石庭",prefix:"疊石庭",chapter:"ch1",stageId:ZID,gateKey:"疊石庭",legacyDefaultOpen:false,built:true,
@@ -623,7 +615,7 @@
     openings:{
       "stack-1":[
         {id:"to-fork",dir:"right",to:"ch1-fork",at:"to-stack",toX:84,toY:F},
-        {id:"to-2",dir:"left",to:"stack-2",at:"from-1",label:"大中小",toX:1085,toY:F}
+        {id:"to-2",dir:"left",to:"stack-2",at:"from-1",toX:1085,toY:F}
       ],
       "stack-2":[
         {id:"from-1",dir:"right",to:"stack-1",at:"to-2",toX:90,toY:F},
@@ -631,31 +623,33 @@
       ],
       "stack-3":[
         {id:"from-2",dir:"up",to:"stack-2",at:"to-3",pass:"hole",x:X(3,200),land:[470,VY(350)]},
-        {id:"to-4",dir:"left",to:"stack-4",at:"from-3",y:VY(350),label:"兩種架子",need:"stack-3",needMsg:"門還鎖著：門閂在下面。",toX:1460,toY:F}
+        {id:"to-4",dir:"left",to:"stack-4",at:"from-3",y:VY(350),need:"stack-3",needMsg:"門還鎖著：門閂在下面。",toX:1460,toY:F}
       ],
       "stack-4":[
         {id:"from-3",dir:"right",to:"stack-3",at:"to-4",toX:90,toY:VY(350)},
-        {id:"to-5",dir:"left",to:"stack-5",at:"from-4",label:"雙塔",need:"stack-4",needMsg:"出口還扣著：橋要鋪到對面。",toX:1190,toY:F}
+        {id:"to-5",dir:"left",to:"stack-5",at:"from-4",need:"stack-4",needMsg:"出口還扣著：橋要鋪到對面。",toX:1190,toY:F}
       ],
       "stack-5":[
         {id:"from-4",dir:"right",to:"stack-4",at:"to-5",toX:90,toY:F},
-        {id:"to-6",dir:"down",to:"stack-6",at:"from-5",kind:"stair",x:X(5,1110),y:VY(120),w:90,need:"stack-5",needMsg:"出口還扣著：右塔也要上得去。",toX:220,toY:F},
-        {id:"to-secret",dir:"up",to:"stack-10",at:"from-5",kind:"stair",x:X(5,950),y:F,w:90,ability:"bat",toX:220,toY:F}
+        {id:"to-6",dir:"down",to:"stack-6",at:"from-5",pass:"hole",shaft:true,x:X(5,1110),w:100,y:VY(120),land:[255,VY(120)],need:"stack-5",needMsg:"出口還扣著：右塔也要上得去。"},
+        {id:"to-secret",dir:"up",to:"stack-10",at:"from-5",pass:"flight",ability:"bat",x:X(5,950),w:95,y:190,land:[X(5,950),F],need:"stack-5",needMsg:"解開雙塔，才可以變成蝙蝠飛進這裡。"}
       ],
       "stack-6":[
-        {id:"from-5",dir:"up",to:"stack-5",at:"to-6",kind:"stair",x:150,y:F,w:90,toX:X(5,1090),toY:VY(120)},
-        {id:"to-7",dir:"right",to:"stack-7",at:"from-6",y:F-250,label:"架中架",need:"stack-6",needRoute:(w,room)=>Ch1Route.behind(room)?"":"stack-cliff",toX:90,toY:F}
+        {id:"from-5",dir:"up",to:"stack-5",at:"to-6",pass:"hole",x:150,w:100,land:[300,F]},
+        {id:"to-7",dir:"right",to:"stack-7",at:"from-6",y:F-250,need:"stack-6",needRoute:(w,room)=>Ch1Route.behind(room)?"":"stack-cliff",toX:90,toY:F}
       ],
       "stack-7":[
         {id:"from-6",dir:"left",to:"stack-6",at:"to-7",toX:1110,toY:F-250}, /* 走回頭路落在崖頂，免能力往下跳 */
-        {id:"to-8",dir:"right",to:"stack-8",at:"from-7",y:VY(135),label:"倒塔重建",need:"stack-7",needMsg:"石閘還沒開。",toX:80,toY:F}
+        {id:"to-8",dir:"right",to:"stack-8",at:"from-7",y:VY(135),need:"stack-7",needMsg:"石閘還沒開。",toX:80,toY:F}
       ],
       "stack-8":[
         {id:"from-7",dir:"left",to:"stack-7",at:"to-8",toX:G[7].W-90,toY:VY(135)},
-        {id:"to-guard",dir:"right",to:"stack-9",at:"from-8",y:VY(120),label:"守衛房",need:"stack-8",needMsg:"守衛門還扣著。",toX:220,toY:F}
+        {id:"to-guard",dir:"right",to:"stack-9",at:"from-8",y:VY(120),need:"stack-8",needMsg:"守衛門還扣著。",toX:220,toY:F},
+        {id:"short-fork",dir:"down",to:"ch1-fork",at:"short-stack",pass:"ride",x:G[8].X(1620),w:76,y:F,land:[G[8].X(1500),F],
+          need:GUARD_WON,oneWay:true,short:"trunk",setFlag:GUARD_WON,needMsg:"這台石籠要打贏守衛房的石匠像才放得下來。"}
       ],
       "stack-9":[{id:"from-8",dir:"left",to:"stack-8",at:"to-guard",toX:G[8].W-90,toY:VY(120)}],
-      "stack-10":[{id:"from-5",dir:"down",to:"stack-5",at:"to-secret",kind:"stair",x:150,y:F,w:90,toX:X(5,950),toY:F}]
+      "stack-10":[{id:"from-5",dir:"down",to:"stack-5",at:"to-secret",pass:"hole",x:150,w:100,land:[330,F]}]
     }
   });
 })();

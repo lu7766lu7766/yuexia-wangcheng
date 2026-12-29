@@ -111,14 +111,14 @@ test('包6 靜態契約：Castle.check 為空、無普通 door、stack-8 捷徑�
     }
     const forkOps = Castle.openings('ch1-fork');
     const forkPlain = forkOps.filter(o => o.kind === 'door' && ['to-frames', 'to-giant', 'short-frames', 'short-giant'].includes(o.id)).map(o => o.id);
-    const hasShortStack = ZONES.rooms['ch1-fork'].things.some(t => t.id === 'short-stack');
+    const hasShortStack = ZONES.rooms['ch1-fork'].things.some(t => t.id === 'short-stack'); /* 舊梯子道具已改成升降籠 */
     const tele = ['ch1-frames', 'ch1-giant'].flatMap(zid => Object.entries(Castle.zones[zid].openings).flatMap(([rk, ops]) => ops.filter(o => o.teleport).map(o => `${rk}.${o.id}`)));
     return { check: Castle.check(), plainDoors, forkPlain, hasShortStack, tele };
   });
   assert.deepEqual(r.check, [], 'Castle.check() 應為空');
   assert.deepEqual(r.plainDoors, [], '畫廊與巨人不可留普通門');
   assert.deepEqual(r.forkPlain, [], '岔路廳往畫廊、巨人與捷徑不可為普通門');
-  assert.equal(r.hasShortStack, true, 'stack-8 舊捷徑 short-stack 不可被改動');
+  assert.equal(r.hasShortStack, false, '疊石庭捷徑已改成升降籠，不可殘留舊梯子');
   assert.deepEqual(r.tele, [], '不可新增 teleport');
 });
 
