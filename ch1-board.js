@@ -118,14 +118,14 @@
       slot_foot: "<footer>", slot_body: "<main>", slot_head: "<header>",
       low_foot: "<footer>", low_body: "<main>", low_head: "<header>",
       up_foot: "<footer>", up_body: "<main>", up_head: "<header>",
-      slot_gold_round: '<label>人數</label>\n<input type="number" required>',
-      slot_square: '<label>日徽</label>\n<input type="text">',
-      slot_1: '<label>左爐</label>\n<input type="number" required>',
-      slot_2: '<label>右爐</label>\n<input type="number" required>',
-      slot_3: '<label>徽記</label>\n<input type="text" required>',
-      pwr_foot: '<label>左爐</label>\n<input type="number" required>',
-      pwr_body: '<label>徽記</label>\n<input type="text" required>',
-      pwr_head: '<label>右爐</label>\n<input type="number" required>',
+      slot_gold_round: "<label>人數\ntype=number\nrequired",
+      slot_square: "<label>日徽\ntype=text",
+      slot_1: "<label>左爐\ntype=number\nrequired",
+      slot_2: "<label>右爐\ntype=number\nrequired",
+      slot_3: "<label>徽記\ntype=text\nrequired",
+      pwr_foot: "<label>左爐\ntype=number\nrequired",
+      pwr_body: "<label>徽記\ntype=text\nrequired",
+      pwr_head: "<label>右爐\ntype=number\nrequired",
     },
   };
 
@@ -255,6 +255,7 @@
   }
 
   function diffHighlight(zone, roomId, prev, cur, fallback) {
+    if (fallback && fallback.reason && !fallback.reason.startsWith("等待")) return fallback;
     if (!prev) return fallback;
     const pa = prev.at || {}, ca = cur.at || {};
     for (const k of Object.keys(ca)) {

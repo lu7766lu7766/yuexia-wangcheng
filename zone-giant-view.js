@@ -152,7 +152,7 @@ function corePart(room,d){
     const sl=def.slots[slot];
     if(typeof Ch1BoardView!=="undefined"&&typeof Ch1Board!=="undefined"){
       const stg=Ch1Board.slotTag("giant",L.board,slot);
-      if(stg){const bt=Ch1BoardView.tag(s,stg,{x:q.x,y:sl.kind==="glyph"?q.base+16:q.y+46,size:10,depth:5.3,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
+      if(stg){const bt=Ch1BoardView.tag(s,stg,{x:q.x,y:sl.kind==="glyph"?q.base+16:q.y+48,size:9,depth:5.3,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
     }
     if(sl.kind==="glyph"){
       const seat=zoneImg(s,key("glyph-seat"),q.x,q.base+2,40,4.6,80);seat.setDisplaySize(80,40);
@@ -207,7 +207,7 @@ function corePart(room,d){
       f.setPose(full&&up?up:"base");
     }
   };
-  const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"giant",L.board,()=>state,{x:660,y:82}):null;
+  const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"giant",L.board,()=>state,{x:660,y:112}):null;
   const refresh=()=>{rest3();layout();sockState();if(needle)swing(done()?degFor(def.gauge.min):172,200);wall?.sync(false);L.changed?.(part)};
 
   /* ---------- 抱起、放下、拉桿 ---------- */

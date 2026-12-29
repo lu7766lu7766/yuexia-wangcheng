@@ -22,7 +22,7 @@ const Ch1BoardView = (() => {
       strokeThickness: 2,
       align: "center",
       padding: { left: 4, right: 4, top: 2, bottom: 2 },
-    }).setOrigin(0.5).setDepth(opt.depth ?? 7.1);
+    }).setOrigin(0.5).setDepth(opt.depth ?? 7.1).setResolution(2);
     return t;
   }
 
@@ -37,7 +37,8 @@ const Ch1BoardView = (() => {
       t.setVisible(show);
       if (show) {
         const top = sprite.originY === 1 ? sprite.y - sprite.displayHeight : sprite.y - sprite.displayHeight / 2;
-        t.setPosition(sprite.x + (opt.dx || 0), top + dy);
+        const offY = typeof dy === "function" ? dy(sprite) : dy;
+        t.setPosition(sprite.x + (opt.dx || 0), top + offY);
       }
     };
     sync();
@@ -48,7 +49,7 @@ const Ch1BoardView = (() => {
   function mountWall(room, zone, roomId, getState, opt = {}) {
     const s = room.s;
     const x = opt.x ?? (zone === "frames" ? 150 : roomId === "3" ? 740 : 660);
-    const y = opt.y ?? (zone === "frames" ? 88 : 82);
+    const y = opt.y ?? (zone === "frames" ? 102 : 112);
     const c = s.add.container(x, y).setDepth(opt.depth ?? 3.18);
     const bg = s.add.graphics();
     const border = s.add.graphics();
@@ -60,7 +61,7 @@ const Ch1BoardView = (() => {
       while (texts.length) texts.pop().destroy();
     };
     const addTxt = (tx, ty, str, style) => {
-      const o = s.add.text(tx, ty, str, style);
+      const o = s.add.text(tx, ty, str, style).setResolution(2);
       texts.push(o);
       c.add(o);
       return o;
@@ -216,6 +217,7 @@ const Ch1BoardView = (() => {
       panel.classList.add("hidden");
       panel.classList.remove("is-auto", "is-calm");
     }
+    $("ch1BoardFrame")?.remove();
     clearGameInput();
     if (m.pausedGame) {
       try { resumeExplore?.(); } catch (e) {}
@@ -247,13 +249,6 @@ const Ch1BoardView = (() => {
       return `<li${cls}><code>${htmlText(line)}</code></li>`;
     }).join("");
 
-    const frame = $("ch1BoardFrame");
-    if (frame) {
-      frame.setAttribute("sandbox", "");
-      frame.setAttribute("referrerpolicy", "no-referrer");
-      frame.srcdoc = view.html || "";
-    }
-
     const demo = $("ch1BoardDemo");
     if (demo) {
       demo.hidden = !view.demoNotice;
@@ -277,6 +272,17 @@ const Ch1BoardView = (() => {
     panel.classList.remove("hidden");
     panel.classList.toggle("is-auto", auto);
     panel.classList.toggle("is-calm", calm);
+    const host = $("ch1BoardFrameHost");
+    if (host) {
+      const next = document.createElement("iframe");
+      next.id = "ch1BoardFrame";
+      next.className = "ch1-board-frame";
+      next.title = "網頁預覽";
+      next.setAttribute("sandbox", "");
+      next.setAttribute("referrerpolicy", "no-referrer");
+      next.srcdoc = view.html || "";
+      host.replaceChildren(next);
+    }
     clearGameInput();
     if (pausedGame) {
       try { pauseExplore?.(); } catch (e) {}

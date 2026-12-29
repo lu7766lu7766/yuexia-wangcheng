@@ -195,7 +195,7 @@
           const bt=Ch1BoardView.tag(s,stg,{x,y:sy,size:11,depth:5.35,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
       }
     }
-    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(part,"stack",N,()=>state,{x:N==="3"?740:660,y:82}):null;
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(part,"stack",N,()=>state,{x:N==="3"?740:660,y:112}):null;
 
     /* ---------- 畫面跟著盤面更新 ---------- */
     let openSlots=null;
@@ -378,7 +378,7 @@
     life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"}],
     heading:"剛才學到的其實就是——標題、段落與清單",
     rows:[
-      {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h3）",sub:"建議一頁一個 h1，不說禁止",castle:"大石在下、小石在上",life:"先立主標 <h1>，次標 <h2>、<h3> 才有地方掛",mem:"層級看主從關係，不是字想多大。"},
+      {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h3）",sub:"建議一頁一個 h1",castle:"大石在下、小石在上",life:"先立主標 <h1>，次標 <h2>、<h3> 才有地方掛",mem:"層級看主從關係，不是字想多大。"},
       {kind:"far",icon:"far",title:"分段與清單＝<p>、<ol>、<ul>、<li>",sub:"原始碼換行通常不自動分段",castle:"碎石框與兩種架子",life:"要分兩段就用兩個 <p>；有先後用 <ol>，沒先後用 <ul>，本章的 <li> 放在 <ol> 或 <ul> 裡",mem:"換到 <ul> 仍有順序，但不再表示有先後的步驟。"}],
     html:`<p class="q-url-note">口訣：<b>標題管主從，雙 p 才分段，有先後用 ol。</b></p>`};
   const TALK={exit:"回倒塔",keeper:"石匠",statue:"疊錯的石匠像",boss:"疊錯的石匠像",

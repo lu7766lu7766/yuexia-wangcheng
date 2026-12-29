@@ -95,7 +95,10 @@
       const halo=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe2a0).setScale(1.5).setAlpha(.34).setDepth(6.4).setVisible(false);
       const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("frames",id,item):"";
       const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("frames",id,item):"";
-      const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,im,label,{dy:-6,size:11,depth:7.2,hideWhen:()=>Carry.holding()===items[item]}):null;
+      const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,im,label,{
+        dy:sp.kind==="plaque"?()=>def.slotById[state.at[item]]?.kind==="door"?91:-6:-6,
+        size:sp.kind==="plaque"?10:11,depth:7.2,hideWhen:()=>Carry.holding()===items[item]
+      }):null;
       items[item]={id:item,sprite:im,halo,tag:carryLabel,badge,size:"sm",held,sx:im.scaleX,sy:im.scaleY,
         /* 沒放下就離房、掉下去、敲歸位鈴：放回抱起來的地方 */
         onReturn:()=>{if(state.hold===item){state={...state,hold:null,at:{...state.at,[item]:from}};keep();refresh()}}};
@@ -128,7 +131,7 @@
         const y=frameY(h);
         o.frame=s.add.image(x,y,V.emptyFrame(s)).setDepth(5.4);
         o.desc=V.paper(s,x,h.id==="stairs"?314:y-68,h.desc);
-        if(typeof Ch1BoardView!=="undefined")o.tagMark=Ch1BoardView.tag(s,"<img>",{x,y:y+56,size:11,depth:5.8,color:"#dbeafe"});
+        if(typeof Ch1BoardView!=="undefined")o.tagMark=Ch1BoardView.tag(s,"<img>",{x:x+36,y:y+48,size:11,depth:5.8,color:"#dbeafe"});
         if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168,"door");o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
       }else if(h.kind==="card"){
         s.add.image(x,frameY(h),V.emptyFrame(s)).setDepth(5.4);
@@ -309,7 +312,7 @@
       const spot=def.places[at]?.[item];
       return spot?{x:X(spot.x),y:spot.y+(spec(item).kind==="plaque"?-2:2),depth:6.6,island:spot.island}:null;
     }
-    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"frames",id,()=>state,{x:id==="8"?660:150,y:88}):null;
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"frames",id,()=>state,{x:id==="8"?660:150,y:102}):null;
     const pocket=V.tag(s,18,124,"口袋：鑰匙",{size:16,color:"#ffdf6b",bg:"#241d38",depth:49}).setOrigin(0,.5).setScrollFactor(0).setVisible(false);
     function refresh(){
       for(const [item,o] of Object.entries(items)){
@@ -414,7 +417,7 @@
 
     /* ---------- 操作 ---------- */
     const busy=()=>room.phase==="scene"||room.busy;
-    function after(){refresh();room.idle=0;if(!done()&&PuzzleFrames.solved(state)){room.solve(flag);wall?.sync(true,{solvedJustNow:true})}}
+    function after(){refresh();room.idle=0;if(!done()&&PuzzleFrames.solved(state))room.solve(flag)}
     function fly(sprite,x,y,ms,then){
       s.tweens.killTweensOf(sprite);
       s.tweens.add({targets:sprite,x,y,duration:ms,ease:"Quad.InOut",onComplete:()=>{then?.()}});
@@ -604,8 +607,8 @@
       },
       solved(f,now){
         if(f!==flag)return;
-        if(!now){zoneSfx("puzzle-solved");openBarriers(false);room.say0(room.data.doneText)}
         if(targets.length)refresh();
+        if(!now){zoneSfx("puzzle-solved");openBarriers(false);room.say0(room.data.doneText);wall?.sync(true,{solvedJustNow:true})}
       },
       update(time){
         /* 人走到哪座島，盤面就記哪座島 */
@@ -613,7 +616,7 @@
           const x=s.hero.x-ox,bottom=s.hero.body.bottom;let where=null,best=1e9;
           if(id==="8"&&(state.on.door4||done())&&bottom<XT.y+60&&x<=XT.x1+30)where="X";
           else for(const [k,isl] of islands){const gap=x<isl.x0?isl.x0-x:x>isl.x1?x-isl.x1:0;if(gap<best){best=gap;where=k}}
-          if(where&&where!==state.island){state={...state,island:where};keep();refresh();if(PuzzleFrames.solved(state))room.solve(flag)}
+          if(where&&where!==state.island){state={...state,island:where};keep();refresh();if(!done()&&PuzzleFrames.solved(state))room.solve(flag)}
         }
         drawWater(time);
         for(const o of Object.values(items)){const sp=o.sprite;o.halo.setVisible(sp.visible).setPosition(sp.x,sp.y-sp.displayHeight/2)}
