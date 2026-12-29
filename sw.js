@@ -159,6 +159,12 @@ const HOME_ON_UPDATE = [
   "assets/hd82/deco-floor-line.webp",
   "assets/hd90/trunk/lift.webp",
   "assets/hd90/trunk/lift-chain.webp",
+  "assets/hd922/hero-builder-f-idle.webp",
+  "assets/hd922/hero-builder-m-idle.webp",
+  "assets/hd922/hero-mechanic-f-hurt.webp",
+  "assets/hd922/hero-mechanic-f-idle.webp",
+  "assets/hd922/hero-mechanic-m-hurt.webp",
+  "assets/hd922/hero-mechanic-m-idle.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */

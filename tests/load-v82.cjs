@@ -352,6 +352,7 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v' + now + '-core']);
   const have = new Set(await cached(page));
   for (const f of ['assets/bgm77/boss.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
+  for (const f of ['builder-f-idle', 'builder-m-idle', 'mechanic-f-idle', 'mechanic-m-idle', 'mechanic-f-hurt', 'mechanic-m-hurt']) assert.ok(have.has('assets/hd922/hero-' + f + '.webp'), '換過的站立圖要一起抓：四個角色更新完斷網都進得去 ' + f);
   await page.context().setOffline(true);
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
