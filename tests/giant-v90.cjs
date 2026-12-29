@@ -54,6 +54,7 @@ const watchHero = page => page.evaluate(() => {
     const canvas = document.querySelector('#phaser-wrap canvas');
     if (!q || !h?.visible || !canvas || !q.key?.startsWith('giant-') || QuestUi.open) return;
     if (!q.riding && !s.hero.body?.blocked.down) return; /* 量站著（含站在巨人手上）的時候，跳到一半不算 */
+    if (s.cameras.main.scrollX < -1) return; /* v93 從上一間掉進來，鏡頭還在滑進這一間（約半秒）：不算擋住 */
     window.__frames++;
     const R = canvas.getBoundingClientRect(), k = R.width / s.scale.width, cam = s.cameras.main;
     const screen = (x, y, w, ht, fixed) => ({ l: R.left + (x - (fixed ? 0 : cam.scrollX)) * k, t: R.top + (y - (fixed ? 0 : cam.scrollY)) * k, r: R.left + (x + w - (fixed ? 0 : cam.scrollX)) * k, b: R.top + (y + ht - (fixed ? 0 : cam.scrollY)) * k });
