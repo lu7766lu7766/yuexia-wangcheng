@@ -633,8 +633,9 @@ const Castle={
       if(zroom?.bg)keep.add(zroom.bg);
     }
     if(typeof roomFoes==="function"){
-      for(const rk of Object.keys(z?.rooms||{}))for(const kind of roomFoes(rk))keep.add("foe-"+kind+"-s");
-      for(const kind of roomFoes(toKey))keep.add("foe-"+kind+"-s");
+      const foeRooms=[toKey];
+      for(const op of this.openings(toKey))if(op.to&&this.zoneOf(op.to)===toZone)foeRooms.push(op.to);
+      for(const rk of foeRooms)for(const kind of roomFoes(rk))keep.add("foe-"+kind+"-s");
     }
     if(zroom?.arena){
       if(zroom.nameless&&typeof NamelessBoss!=="undefined")for(const [k] of NamelessBoss.textures())keep.add(k);

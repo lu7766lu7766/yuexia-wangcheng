@@ -40,6 +40,7 @@ async function inspectTitle(page) {
     const isHit = (a, b) => !!(a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
     const vr = ver.getBoundingClientRect();
     const cr = chap.getBoundingClientRect();
+    const tr = document.querySelector('#scr-title .game-title').getBoundingClientRect();
     const br = badge && !badge.hidden ? badge.getBoundingClientRect() : null;
     const nr = rect(btnNew);
     const buttons = [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.checkVisibility() && isHit(vr, b.getBoundingClientRect())).map(b => b.id || b.textContent);
@@ -48,6 +49,7 @@ async function inspectTitle(page) {
       want: 'v' + GAME_VERSION,
       w: innerWidth,
       h: innerHeight,
+      titleRect: { left: tr.left, right: tr.right, top: tr.top, bottom: tr.bottom },
       ver: { left: vr.left, right: vr.right, top: vr.top, bottom: vr.bottom, width: vr.width },
       chap: { left: cr.left, right: cr.right, top: cr.top, bottom: cr.bottom },
       badge: br ? { left: br.left, right: br.right, top: br.top, bottom: br.bottom } : null,
@@ -64,6 +66,7 @@ async function inspectTitle(page) {
 
 function assertTitleLayout(info, label) {
   assert.equal(info.text, info.want, label + ' 版號文字');
+  assert.ok(info.titleRect.left >= 0 && info.titleRect.right <= info.w, label + ` 大標題左右裁切 left=${info.titleRect.left.toFixed(1)} right=${info.titleRect.right.toFixed(1)} w=${info.w}`);
   assert.equal(info.inside, true, label + ' 版號須在視窗內 ' + JSON.stringify(info.ver));
   assert.deepEqual(info.overButtons, [], label + ' 版號不可壓到按鈕');
   assert.equal(info.overNew, false, label + ' 版號不可壓到開始鈕');
@@ -81,6 +84,15 @@ for (const [w, h, touch] of [[1280, 720, false], [844, 390, true], [667, 375, tr
   test(`主選單置中與小版號 ${w}×${h}：無續玩、長字續玩、教師版與遊戲選單`, { timeout: 60000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch });
     const snap = async name => { if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, `ver-${name}-${w}.png`) }); } };
+
+    // 直向先留一張真實「請旋轉手機」提示截圖，再於測試內暫隱遮罩以目視檢查主選單版面
+    if (w < h) {
+      await snap('rotate');
+      await page.evaluate(() => {
+        const hint = document.getElementById('rotateHint');
+        if (hint) hint.style.setProperty('display', 'none', 'important');
+      });
+    }
 
     // 1) 一般主選單（無續玩鈕）
     const title = await inspectTitle(page);

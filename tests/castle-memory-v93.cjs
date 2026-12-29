@@ -86,6 +86,20 @@ test('v93.1 城堡走圖：最重角色跨區走 14 房、貼圖不累積、無�
   await page.waitForFunction(() => battleScene?.sys?.isActive() && battleScene?.quest?.key === 'trunk-hall' && battleScene?.kbReady, null, { timeout: 30000 });
   // 等待 loadWhenIdle 與背景預熱完成
   await page.waitForTimeout(2600);
+  await page.evaluate(() => {
+    window.__loadPeaks = [];
+    const orig = Castle.ensureRoomTextures;
+    Castle.ensureRoomTextures = async function (sc, rk) {
+      const res = await orig.call(this, sc, rk);
+      let totalMB = 0;
+      const keys = sc.textures.getTextureKeys();
+      for (const k of keys) {
+        for (const src of sc.textures.get(k).source) totalMB += src.width * src.height * 4 / 1048576;
+      }
+      window.__loadPeaks.push({ room: rk, totalMB: +totalMB.toFixed(1), texKeys: keys.length });
+      return res;
+    };
+  });
   const start = await measure(page);
   assert.ok(start.totalMB <= 170, `起始記憶體過高: ${start.totalMB} MB`);
   assert.equal(start.hasBgFar, false, 'quest 模式不可建立 bg-far / bg-mid');
@@ -114,7 +128,7 @@ test('v93.1 城堡走圖：最重角色跨區走 14 房、貼圖不累積、無�
     await page.waitForTimeout(450);
     const m = await measure(page);
     seen.push(m);
-    assert.ok(m.totalMB <= 175, `${to} 記憶體過高: ${m.totalMB} MB (keys=${m.texKeys})`);
+    assert.ok(m.totalMB <= 170, `${to} 記憶體過高: ${m.totalMB} MB (keys=${m.texKeys})`);
     assert.ok(m.texKeys <= 130, `${to} 貼圖數量過高: ${m.texKeys}`);
     assert.deepEqual(m.staleAnims, [], `${to} 有指向已銷毀貼圖的動畫`);
     assert.equal(m.dollCache, baseDollCache, `${to} dollImages 異常成長: ${baseDollCache} -> ${m.dollCache}`);
@@ -170,6 +184,12 @@ test('v93.1 城堡走圖：最重角色跨區走 14 房、貼圖不累積、無�
   await page.waitForTimeout(300);
   const back = await measure(page);
   assert.deepEqual(back.staleAnims, [], '回到 trunk-west 後不可有壞動畫');
+  const loadPeaks = await page.evaluate(() => window.__loadPeaks);
+  const worstLoad = loadPeaks.reduce((a, b) => !a || b.totalMB > a.totalMB ? b : a, null);
+  for (const p of loadPeaks) {
+    assert.ok(p.totalMB <= 170, `${p.room} 載圖當下記憶體過高: ${p.totalMB} MB (keys=${p.texKeys})`);
+  }
   console.log('castle-memory-v93 max MB:', Math.max(start.totalMB, ...seen.map(x => x.totalMB), giant.totalMB, afterGuard.totalMB, afterBoss.totalMB),
-    'max keys:', Math.max(start.texKeys, ...seen.map(x => x.texKeys), giant.texKeys));
+    'max keys:', Math.max(start.texKeys, ...seen.map(x => x.texKeys), giant.texKeys),
+    'transient max MB:', worstLoad ? `${worstLoad.totalMB} (${worstLoad.room}, keys=${worstLoad.texKeys})` : 'none');
 });
