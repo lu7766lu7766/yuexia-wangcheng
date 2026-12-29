@@ -26,7 +26,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   return page;
 }
 /* 歇腳間不是分區房，房名放在 quest.id */
-const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && (k === 'rest' ? q.id === 'rest' : q.key === k) && battleScene.hero?.body?.blocked.down && !q.busy && !enteringExplore; }, key, { timeout: 30000 });
+const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && (k === 'rest' ? q.id === 'rest' : q.key === k) && battleScene.hero?.body?.blocked.down && !q.busy && !q.passage?.riding && !enteringExplore; }, key, { timeout: 30000 });
 const run = (page, fn, arg) => page.evaluate(fn, arg);
 const where = page => run(page, () => { const s = battleScene, h = s.hero; return { room: s.quest?.key || s.quest?.id, x: Math.round(h.x), y: Math.round(h.body.bottom), phase: s.quest?.phase }; });
 const openAll = page => run(page, solved => {
@@ -68,16 +68,22 @@ async function passThrough(page, op) {
     try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
     return;
   }
-  /* 從同一高度的安全落點走向開口，避免試裂口房缺口時先踩到東翼升降籠。 */
+  if (op.id === 'water') { /* v93 井口：走過去不會掉，站到井上原地跳 */
+    await put(page, info.x, info.y); await page.waitForTimeout(350);
+    await press(page, 'Space', 200); await inRoom(page, op.to);
+    return;
+  }
+  /* 從同一高度的安全落點走向開口，避免試裂口房缺口時先踩到東翼升降籠；高處的升降籠要從撐得住人的那一側走 */
   const fallbackX = info.x1 + 100 < info.width - 40 ? info.x1 + 80 : info.x0 - 80;
-  const start = info.land?.[1] === info.y ? info.land[0] : fallbackX;
-  const fromRight = start > info.x, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
+  const start = info.land?.[1] === info.y ? info.land[0]
+    : info.y < 470 ? await run(page, ([x0, x1, y]) => Passage.supported(battleScene.quest, x0 - 30, y) ? x0 - 30 : x1 + 10, [info.x0, info.x1, info.y]) : fallbackX;
+  const fromRight = start > info.x, way = fromRight ? 'ArrowLeft' : 'ArrowRight';
   await put(page, start, info.y); await page.waitForTimeout(350);
-  await page.keyboard.down(arrow);
+  await page.keyboard.down(way);
   try {
     if (op.pass === 'ride' || op.pass === 'boat') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || battleScene.quest.passage?.sailing || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
     else await inRoom(page, op.to);
-  } finally { await page.keyboard.up(arrow); }
+  } finally { await page.keyboard.up(way); }
   await inRoom(page, op.to);
 }
 /* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；井口按上掀蓋再跳；門、梯子、舊升降台站到跟前按上 */
@@ -217,8 +223,22 @@ const walker = page => ({
   },
   /* 按上進門／樓梯／升降台 */
   async up(to) { await page.waitForTimeout(200); await press(page, 'ArrowUp'); try { await inRoom(page, to); } catch (e) { throw new Error('按上沒到 ' + to + ' ' + JSON.stringify(await where(page))); } await page.waitForTimeout(350); },
-  async board(x, to) { await this.walk(x); await inRoom(page, to); await page.waitForTimeout(350); },
   async well(to) { await press(page, 'ArrowUp'); await page.waitForTimeout(500); if ((await where(page)).room === 'court') await press(page, 'Space', 200); await inRoom(page, to); await page.waitForTimeout(350); },
+  /* v93 升降籠：走到籠子中間停住就載走（不做放鍵後的往回修正，那會按到下一房） */
+  async board(x, to) {
+    const at = await where(page), arrow = x > at.x ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down(arrow);
+    try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' }); }
+    finally { await page.keyboard.up(arrow); }
+    await inRoom(page, to); await page.waitForTimeout(350);
+  },
+  /* v93 頂口：站在最高的石台往上跳 */
+  async jumpUp(to) {
+    await page.waitForTimeout(150); await page.keyboard.down('Space');
+    try { await inRoom(page, to); } catch (e) { throw new Error('跳不上 ' + to + ' ' + JSON.stringify(await where(page))); }
+    finally { await page.keyboard.up('Space'); }
+    await page.waitForTimeout(350);
+  },
   /* 按住跳，空中往目標修方向 */
   async leap(x, top) {
     await page.waitForTimeout(150);
@@ -235,6 +255,16 @@ const walker = page => ({
     const at = await where(page);
     assert.ok(Math.abs(at.y - top) < 6, '跳不上 ' + top + '：' + JSON.stringify(at));
   },
+  /* v93 升降籠在石台上：跳上去就被載走 */
+  async hopOn(x, to) {
+    await page.waitForTimeout(150);
+    const dir = x > (await where(page)).x ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down('Space'); await page.keyboard.down(dir);
+    try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, dir === 'ArrowRight' ? 1 : -1], { polling: 'raf', timeout: 8000 }); }
+    finally { await page.keyboard.up(dir); }
+    await page.waitForTimeout(250); await page.keyboard.up('Space');
+    await inRoom(page, to); await page.waitForTimeout(350);
+  },
   async height(y) { try { await page.waitForFunction(y => Math.abs(battleScene.hero.body.bottom - y) < 3 && battleScene.hero.body.blocked.down, y, { timeout: 20000, polling: 'raf' }); } catch (e) { throw new Error('等不到高度 ' + y + ' ' + JSON.stringify(await where(page))); } },
 });
 
@@ -248,26 +278,28 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   /* 雲渡口 → 吊橋 → 前庭 → 歇腳間來回 */
   await go('exit', 'ArrowRight', 'bridge'); await go('exit', 'ArrowRight', 'court');
   await go('walk', 320); await go('up', 'rest'); await go('walk', 120); await go('up', 'court');
-  /* 地下水道：井口下去、三間走到底、捷徑回前庭，再從捷徑進去倒著走回梯子上來 */
+  /* 地下水道：井口下去、三間走到底、捷徑回前庭，再從捷徑進去倒著走回石台跳上來 */
   await go('walk', 545); await go('well', 'water1'); await go('exit', 'ArrowRight', 'water2');
   await go('walk', 590); await go('leap', 670, 375); await go('leap', 780, 285); await go('exit', 'ArrowRight', 'water3');
-  await go('walk', 1112); await go('up', 'court');
-  await go('walk', 196); await go('up', 'water3'); await go('exit', 'ArrowLeft', 'water2'); await go('exit', 'ArrowLeft', 'water1');
-  await go('walk', await run(page, () => battleScene.quest.thing('back').x)); await go('up', 'court');
-  /* 城樓 */
-  await go('walk', 1325); await go('up', 'tower1'); await go('exit', 'ArrowRight', 'tower2'); await go('exit', 'ArrowRight', 'tower3');
-  await go('walk', 1112); await go('up', 'court');
-  await go('walk', 1645); await go('up', 'tower3'); await go('exit', 'ArrowLeft', 'tower2'); await go('exit', 'ArrowLeft', 'tower1');
-  await go('walk', await run(page, () => battleScene.quest.thing('back').x)); await go('up', 'court');
-  /* 鐘樓：升降台上去，高處三間走到底，再倒著走回來 */
-  await go('walk', 1760); await go('up', 'belfry1');
+  await go('board', 1110, 'court');
+  await go('walk', 1600); await go('board', 1760, 'water3'); await go('exit', 'ArrowLeft', 'water2'); await go('exit', 'ArrowLeft', 'water1');
+  await go('walk', 320); await go('leap', 200, 360); await go('leap', 170, 250); await go('leap', 140, 140); await go('jumpUp', 'court');
+  /* 城樓：三階石台跳進頂口 */
+  await go('walk', 1150); await go('leap', 1240, 360); await go('leap', 1380, 250); await go('leap', 1325, 140); await go('jumpUp', 'tower1');
+  await go('exit', 'ArrowRight', 'tower2'); await go('exit', 'ArrowRight', 'tower3');
+  await go('board', 1110, 'court');
+  await go('walk', 1850); await go('board', 1970, 'tower3'); await go('exit', 'ArrowLeft', 'tower2'); await go('exit', 'ArrowLeft', 'tower1');
+  await go('exit', 'ArrowLeft', 'court'); /* 地板缺口落回前庭 */
+  /* 鐘樓：鏈條升降籠上去，高處三間走到底，再倒著走回來 */
+  await go('walk', 300); await go('board', 190, 'belfry1');
   await go('walk', 588); await go('height', 285); await go('exit', 'ArrowRight', 'belfry2');
   await go('walk', 384); await go('height', 295); await go('walk', 425); await go('leap', 660, 212); await go('exit', 'ArrowRight', 'belfry3');
-  await go('walk', 362); await go('height', 295); await go('walk', 920); await go('up', 'court');
-  await go('walk', 1875); await go('up', 'belfry3'); await go('exit', 'ArrowLeft', 'belfry2'); await go('exit', 'ArrowLeft', 'belfry1');
-  await go('walk', await run(page, () => battleScene.quest.thing('back').x)); await go('up', 'court');
+  await go('walk', 362); await go('height', 295); await go('board', 960, 'court');
+  await go('walk', 800); await go('walk', 300); await go('leap', 430, 360); await go('hopOn', 630, 'belfry3');
+  await go('exit', 'ArrowLeft', 'belfry2'); await go('exit', 'ArrowLeft', 'belfry1');
+  await go('board', 100, 'court');
   /* 內門機房 → 守衛廳 → 主幹 */
-  await go('walk', 2000); await go('up', 'engine1'); await go('exit', 'ArrowRight', 'engine2'); await go('exit', 'ArrowRight', 'engine3');
+  await go('exit', 'ArrowRight', 'engine1'); /* v93 機房解完：前庭右邊的側廊 */ await go('exit', 'ArrowRight', 'engine2'); await go('exit', 'ArrowRight', 'engine3');
   await go('walk', 1130); await go('up', 'square');
   /* v93 守衛廳往主幹的出口在高台：右邊石台 → 第三階 → 走出去 */
   await go('walk', 800); await go('leap', 900, 355); await go('walk', 960); await go('leap', 1085, 245); await go('exit', 'ArrowRight', 'trunk-west');
@@ -322,7 +354,7 @@ test('v84 機關沒解開：三變身、二段跳全開也過不了任何城門�
   }
   /* 前庭的門：大門沒解開、三條捷徑沒打開，按上都不換房 */
   await run(page, () => { zoneWorld('pro-01').solved = ['bridge']; zoneWorld('pro-01').keys = []; zoneWorld('pro-01').short = []; });
-  for (const x of [965, 196, 1645, 1875]) { await jump(page, 'court', 'toBridge'); await put(page, x, 470); await page.waitForTimeout(300); await press(page, 'ArrowUp'); await page.waitForTimeout(700); const at = await where(page); if (at.room !== 'court') bad.push('court x=' + x + ' → ' + at.room); }
+  for (const x of [965, 1760, 1970, 630]) { await jump(page, 'court', 'toBridge'); await put(page, x - 110, 470); await page.waitForTimeout(200); await put(page, x, 470); await page.waitForTimeout(900); await press(page, 'ArrowUp'); await page.waitForTimeout(700); const at = await where(page); if (at.room !== 'court') bad.push('court x=' + x + ' → ' + at.room); }
   assert.deepEqual(bad, []);
 });
 
@@ -340,12 +372,14 @@ test('v84 舊存檔：停在長廊、城門、歇腳間的都回到對的房間�
 
 test('v84 三條捷徑：沒開時看得到、過不去；開了直接通；存檔讀回來照舊', { timeout: 300000 }, async t => {
   const page = await open(t);
-  const cuts = [['water', 196, 'water3'], ['tower', 1645, 'tower3'], ['belfry', 1875, 'belfry3']];
-  for (const [short, x, to] of cuts) {
+  const cuts = [['water', 1760, 470, 'water3'], ['tower', 1970, 470, 'tower3'], ['belfry', 630, 255, 'belfry3']];
+  /* 升降籠：先站到旁邊、再走上籠子停住，按上 */
+  const step = async (x, y) => { await put(page, x + (y < 470 ? 70 : -110), y); await page.waitForTimeout(250); await put(page, x, y); await page.waitForTimeout(350); await press(page, 'ArrowUp'); };
+  for (const [short, x, y, to] of cuts) {
     await run(page, () => { const w = zoneWorld('pro-01'); w.solved = ['bridge', 'well-open']; w.keys = []; w.short = []; save(true); });
     await jump(page, 'court', 'toBridge');
-    assert.equal(await run(page, id => !!battleScene.quest.thing(id), 'cut-' + short), true, short + ' 沒開時看得到');
-    await put(page, x, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); await page.waitForTimeout(700);
+    assert.equal(await run(page, id => !!battleScene.quest.thing(id), 'art-cut-' + short), true, short + ' 沒開時看得到');
+    await step(x, 470); await page.waitForTimeout(900);
     assert.equal((await where(page)).room, 'court', short + ' 沒開時過不去');
     await run(page, ([short]) => { const w = zoneWorld('pro-01'); w.short = [short]; w.solved.push('cut-' + short); save(true); }, [short]);
     /* 存進紀錄格、清掉、讀回來 */
@@ -353,7 +387,7 @@ test('v84 三條捷徑：沒開時看得到、過不去；開了直接通；存�
     await run(page, () => { battleScene.quest.old = true; loadFromSlot(0); });
     await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old && !enteringExplore && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
     assert.deepEqual(await run(page, () => zoneWorld('pro-01').short), [short], '讀檔後捷徑還在');
-    await jump(page, 'court', 'toBridge'); await put(page, x, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
+    await jump(page, 'court', 'toBridge'); await step(x, y);
     await inRoom(page, to);
   }
 });
@@ -462,12 +496,12 @@ test('v84 預抓過的分區圖被釋放以後，下次靠近還會再抓', { ti
   await page.waitForFunction(() => Castle.roomTextures('square').every(([k]) => battleScene.textures.exists(k)), null, { timeout: 30000 });
 });
 
-test('v84 井口：頭上有符號的範圍內原地跳就落得進去；中間幾幀沒跑到也算；走過去不會掉', { timeout: 120000 }, async t => {
+test('v84 井口：井口範圍內原地跳就落得進去；中間幾幀沒跑到也算；走過去不會掉', { timeout: 120000 }, async t => {
   const page = await open(t); await openAll(page);
   const x = await (async () => { await jump(page, 'court', 'toBridge'); return run(page, () => battleScene.quest.things.find(t => t.def?.type === 'well').x); })();
-  for (const off of [-55, 55]) {
+  for (const off of [-50, 50]) { /* v93 落井看的是井口本身（寬 150），整個人要在井口上方 */
     await jump(page, 'court', 'toBridge'); await put(page, x + off, 470); await page.waitForTimeout(300);
-    assert.equal(await run(page, () => battleScene.quest.near()?.def?.type), 'well', off + '：頭上有符號');
+    assert.notEqual(await run(page, () => battleScene.quest.near()?.def?.type), 'well', off + '：蓋子開了就沒有可以按的東西');
     await press(page, 'Space', 200); await inRoom(page, 'water1');
   }
   /* 走過去不會掉 */

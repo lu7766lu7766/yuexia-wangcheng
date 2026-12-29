@@ -247,7 +247,7 @@
     },
     openings:{
       "trunk-west":[
-        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,
+        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,band:[290,470], /* 霧只擋地面這一段，左上往分揀室的口留著 */
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},

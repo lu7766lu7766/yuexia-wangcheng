@@ -478,11 +478,13 @@ const Passage={
   },
   /* 升降籠抵達：籠子跟著捲動一起進站，交還操作時一定已經停好 */
   dock(room){
+    if(!room.s.hero?.body)return; /* 捲動途中場景被重開 */
     const trip=room.passage?.sailing;
     if(trip?.mode==="arrive"){this.stopBoat(room,true);return}
     const r=room.passage?.riding;
     if(r?.mode!=="arrive")return;
     r.t=r.dur||PASSAGE.ride;this.rideStep(room,0);
+    room.s.syncHeroBody(); /* 發車定位和到站落在同一格時，免得物理結算把這段位移再加一次、人浮在籠子上方 */
   },
   /* ---------- 渡船 ---------- */
   buildBoat(room,op){
