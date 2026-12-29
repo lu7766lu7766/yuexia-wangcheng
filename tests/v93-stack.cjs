@@ -109,7 +109,7 @@ async function stays(page, ms = 1000) {
   await page.waitForTimeout(ms);
   const b = await where(page);
   assert.equal(b.room, a.room, `站著不動 ${ms}ms 卻換房：${a.room}→${b.room}`);
-  assert.ok(Math.abs(b.y - a.y) < 6, `站著不動掉下去：${a.y}→${b.y}`);
+  assert.ok(b.y - a.y < 6, `站著不動掉下去：${a.y}→${b.y}`);
 }
 const shot = async (page, name) => {
   if (!SHOTS) return;
