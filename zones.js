@@ -23,6 +23,7 @@ const ZONE_TEX={
   ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
+const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
 
 const ZONES={
   on:true,stage:"pro-01",start:"bridge",
@@ -307,7 +308,7 @@ const Zones={
     const guard=room.nameless&&typeof NamelessBoss!=="undefined"?NamelessBoss.textures():
       room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return [...Castle.roomTextures(key),...guard];
-    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[])];
+    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[])];
     if(arena)return [...list,...guard];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },
@@ -316,7 +317,11 @@ const Zones={
     const extra=new Set(),stay=new Set(keep);
     if(typeof Castle!=="undefined")for(const z of Object.values(Castle.zones))for(const k of Object.keys(z.textures||{}))if(!k.startsWith("z-"))extra.add(k);
     /* z-cm-fogblob 是現場畫的小霧團，每個有霧口的房間都在用（含還活著的這一間）：留著不丟 */
-    for(const k of scene.textures.getTextureKeys())if(k!=="z-cm-fogblob"&&!stay.has(k)&&(k.startsWith("z-")||k.startsWith("quest-ledge-")||k.startsWith("f-bgmix-")||k.startsWith("h-elbow-")||k.startsWith("m-cv-")||k.startsWith("r-cv-")||k.startsWith("c1g-empty-")||k.startsWith("c1-carry-")||extra.has(k)))scene.dropTexture(k);
+    for(const k of scene.textures.getTextureKeys()){
+      if(k==="z-cm-fogblob"||stay.has(k))continue;
+      if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
+      else if(scene.cfg?.mode==="boss"&&castleOn()&&/^foe-/.test(k))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
+    }
   },
   /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */
   releaseOthers(scene,key){

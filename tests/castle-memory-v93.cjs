@@ -1,7 +1,8 @@
 /* v93.1 城堡大地圖走圖記憶體回歸測試（防止 iOS Safari 殺頁「重複發生問題」）。
-   涵蓋：主幹／信使大廳（真按鍵走籠）／地圖室／畫廊 1..8／巨人 1..6 與 giant-5->4 跨區及同區換房；
-   穩態（預抓完成後）與載圖瞬間（pruneTextures 前）雙門檻皆以原始浮點數 <= 170 MiB 嚴格比對；
-   以及載圖逾時後離開該區，延遲抵達的舊房貼圖不可回填。 */
+   涵蓋：主幹／信使大廳（真按鍵走籠）／地圖室／畫廊 1..8／巨人 1..6 與換裝連星雙晶杖折返／
+   城門前庭／守衛廳 square（本身峰值）／水道一／城樓一；
+   全程監聽 webglcontextlost 與 addtexture 瞬態峰值（原始浮點數 <= 170 MiB）；
+   載圖逾時防回填；以及抱姿圖延遲載入三情境（離房／連續搬運房／換角）。 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -38,7 +39,35 @@ async function waitPrefetch(page) {
   await page.waitForFunction(() => CastleRun.prefetched.size === 0, null, { timeout: 10000 });
 }
 
+async function hookProbes(page) {
+  await page.evaluate(() => {
+    window.__allTexPeak ??= { mb: 0, room: '', key: '', keys: 0 };
+    window.__contextLost ??= 0;
+    const cv = document.querySelector('canvas');
+    if (cv && !cv.__lossHooked) {
+      cv.__lossHooked = true;
+      cv.addEventListener('webglcontextlost', () => { window.__contextLost++; });
+    }
+    const T = battleScene?.textures;
+    if (T && !T.__addHooked) {
+      T.__addHooked = true;
+      const sample = key => {
+        const keys = T.getTextureKeys();
+        let bytes = 0;
+        for (const k of keys) for (const src of T.get(k).source) bytes += src.width * src.height * 4;
+        const mb = bytes / 1048576;
+        if (mb > window.__allTexPeak.mb) {
+          window.__allTexPeak = { mb, room: battleScene?.quest?.key || battleScene?.mode || '', key: String(key || ''), keys: keys.length };
+        }
+      };
+      T.on('addtexture', sample);
+      sample('__init__');
+    }
+  });
+}
+
 async function measure(page) {
+  await hookProbes(page);
   return page.evaluate(() => {
     const s = battleScene, T = s.textures, keys = T.getTextureKeys();
     let totalBytes = 0, canvasBytes = 0;
@@ -66,11 +95,12 @@ async function measure(page) {
       dollCache: typeof dollImages !== 'undefined' ? dollImages.size : -1,
       staleAnims,
       prefetched: CastleRun.prefetched.size,
+      magicSkin: s.magicSkin || '',
     };
   });
 }
 
-test('v93.1 城堡走圖：最重角色跨區走主幹／信使大廳／地圖室／畫廊／巨人 1..6 並驗證載圖瞬態 <=170 MiB', { timeout: 240000 }, async t => {
+test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖巨人折返 <=170 MiB', { timeout: 240000 }, async t => {
   const url = await startServer(t);
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
@@ -93,6 +123,7 @@ test('v93.1 城堡走圖：最重角色跨區走主幹／信使大廳／地圖�
   await page.waitForFunction(() => battleScene?.sys?.isActive() && battleScene?.quest?.key === 'trunk-hall' && battleScene?.kbReady, null, { timeout: 30000 });
   await page.waitForTimeout(2600);
   await waitPrefetch(page);
+  await hookProbes(page);
   await page.evaluate(() => {
     window.__loadPeaks = [];
     const orig = Castle.ensureRoomTextures;
@@ -125,7 +156,6 @@ test('v93.1 城堡走圖：最重角色跨區走主幹／信使大廳／地圖�
   const hall1 = await measure(page);
   assert.ok(hall1.totalMB <= 170, `hall-1 穩態過高: ${hall1.totalMB.toFixed(3)} MiB`);
 
-  // 經由真實 Zones.edgeGo 走訪主幹 → 地圖室 → 畫廊 1..8 → 岔路廳 → 巨人 1..6 → 巨人 4
   const route = [
     ['trunk-hall', 'up'], ['trunk-west', 'left'], ['trunk-hall', 'right'], ['trunk-east', 'right'],
     ['map-1', 'right'], ['trunk-east', 'left'], ['trunk-upper', 'up'], ['trunk-east', 'down'],
@@ -167,9 +197,72 @@ test('v93.1 城堡走圖：最重角色跨區走主幹／信使大廳／地圖�
   assert.deepEqual(giant.bgMix, [], '離開畫廊後 f-bgmix 必須清掉');
   assert.deepEqual(giant.staleKeysOther, [], '進入石巨人後不可殘留他區貼圖');
 
-  // 進守衛房 square 再回 trunk-hall：foe-gargoyle 大圖須釋放
+  // MF-1：換裝「連星雙晶杖」（w-appraiser-1）後於 giant-4 -> giant-5 -> giant-4 折返
+  await page.evaluate(() => {
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    battleScene.applyGear();
+  });
+  await page.waitForTimeout(300);
+  const staffG4 = await measure(page);
+  assert.equal(staffG4.magicSkin, '-w-appraiser-1', '換連星雙晶杖後應生成染色法術 skin');
+  assert.ok(staffG4.totalMB <= 170, `換杖後 giant-4 過高: ${staffG4.totalMB.toFixed(3)} MiB`);
+  for (const to of ['giant-5', 'giant-4']) {
+    const ok = await page.evaluate(to => {
+      const r = battleScene.quest, op = Castle.openings(r.key).find(o => o.to === to);
+      if (op.need && !zoneWorld(r.zoneId).solved.includes(op.need)) zoneWorld(r.zoneId).solved.push(op.need);
+      return Zones.edgeGo(r, to, op.dir, op);
+    }, to);
+    assert.equal(ok, true, `換杖後往 ${to} 失敗`);
+    await page.waitForFunction(to => battleScene?.quest?.key === to && !battleScene.quest.busy, to, { timeout: 15000 });
+    await page.waitForTimeout(300);
+    await waitPrefetch(page);
+    const ms = await measure(page);
+    seen.push(ms);
+    assert.ok(ms.totalMB <= 170, `換杖後 ${to} 過高: ${ms.totalMB.toFixed(3)} MiB`);
+  }
+
+  // MF-1：城門前庭 -> 守衛廳 square（量測 square 本身！）-> 前庭 -> 水道一 -> 前庭 -> 城樓一
+  await page.evaluate(() => {
+    const w = zoneWorld('pro-01');
+    for (const f of ['bridge', 'well-open', 'gate', 'engine3']) if (!w.solved.includes(f)) w.solved.push(f);
+    return Zones.enter('court');
+  });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  const court1 = await measure(page);
+  assert.ok(court1.totalMB <= 170, `court 過高: ${court1.totalMB.toFixed(3)} MiB`);
+
   await page.evaluate(() => Zones.enter('square'));
-  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 })
+    .catch(async e => {
+      const st = await page.evaluate(() => ({ key: battleScene?.quest?.key, kb: battleScene?.kbReady, mode: battleScene?.mode, missing: battleScene?.missing, active: battleScene?.sys?.isActive() }));
+      throw new Error(`${e.message} state=${JSON.stringify(st)} errs=${JSON.stringify(errors)}`);
+    });
+  await page.waitForTimeout(450);
+  await waitPrefetch(page);
+  const inSquare = await measure(page);
+  assert.ok(inSquare.totalMB <= 170, `square 守衛廳本身過高: ${inSquare.totalMB.toFixed(3)} MiB`);
+
+  await page.evaluate(() => Zones.enter('court'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  for (const to of ['water1', 'court', 'tower1']) {
+    const ok = await page.evaluate(to => {
+      const r = battleScene.quest, op = Castle.openings(r.key).find(o => o.to === to);
+      if (op.need && !zoneWorld(r.zoneId).solved.includes(op.need)) zoneWorld(r.zoneId).solved.push(op.need);
+      return Zones.edgeGo(r, to, op.dir, op);
+    }, to);
+    assert.equal(ok, true, `城門路線往 ${to} 失敗`);
+    await page.waitForFunction(to => battleScene?.quest?.key === to && !battleScene.quest.busy, to, { timeout: 15000 });
+    await page.waitForTimeout(300);
+    await waitPrefetch(page);
+    const mc = await measure(page);
+    seen.push(mc);
+    assert.ok(mc.totalMB <= 170, `${to} 記憶體過高: ${mc.totalMB.toFixed(3)} MiB`);
+  }
+
+  // 回 trunk-hall 確認 foe-gargoyle 大圖釋放
   await page.evaluate(() => Zones.enter('trunk-hall'));
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 20000 });
   await waitPrefetch(page);
@@ -201,8 +294,12 @@ test('v93.1 城堡走圖：最重角色跨區走主幹／信使大廳／地圖�
   for (const p of loadPeaks) {
     assert.ok(p.totalMB <= 170, `${p.room} 載圖當下記憶體過高: ${p.totalMB.toFixed(3)} MiB (keys=${p.texKeys})`);
   }
-  const steadyMax = Math.max(start.totalMB, ...seen.map(x => x.totalMB), afterGuard.totalMB, afterBoss.totalMB);
-  console.log(`castle-memory-v93 max MiB: ${steadyMax.toFixed(3)} max keys: ${Math.max(start.texKeys, ...seen.map(x => x.texKeys))} transient max MiB: ${worstLoad.totalMB.toFixed(3)} (${worstLoad.room}, keys=${worstLoad.texKeys})`);
+  const allPeak = await page.evaluate(() => window.__allTexPeak);
+  const ctxLost = await page.evaluate(() => window.__contextLost);
+  assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
+  assert.ok(allPeak.mb <= 170, `addtexture 全程峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  const steadyMax = Math.max(start.totalMB, ...seen.map(x => x.totalMB), inSquare.totalMB, court1.totalMB, staffG4.totalMB, afterGuard.totalMB, afterBoss.totalMB);
+  console.log(`castle-memory-v93 max MiB: ${steadyMax.toFixed(3)} square: ${inSquare.totalMB.toFixed(3)} allTexPeak: ${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key}) transient max MiB: ${worstLoad.totalMB.toFixed(3)} (${worstLoad.room})`);
 });
 
 test('v93.1 載圖逾時後返回前房：延遲抵達的舊房貼圖不可回填', { timeout: 60000 }, async t => {
@@ -244,4 +341,76 @@ test('v93.1 載圖逾時後返回前房：延遲抵達的舊房貼圖不可回�
   }));
   assert.equal(state.hasRift, false, '逾時並離開裂口後，c1-bg-rift 不可回填進貼圖庫');
   assert.equal(state.pending, 0, '延遲圖片完成後 pendingSceneImages 應清空');
+});
+
+test('v93.1 MF-2 抱姿延遲載入：離房不回填、連續搬運房正常載入、換角不回填', { timeout: 120000 }, async t => {
+  const url = await startServer(t, 'hero-carry-appraiser-f.webp', 6800);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const boot = async () => {
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+    const errs = [];
+    page.on('pageerror', e => errs.push(e.message));
+    await page.goto(url);
+    await page.waitForFunction(() => preloadState.done);
+    await page.evaluate(async () => {
+      await showSelect(); pickJob('appraiser'); pickGender('女版'); S.tutorialDone = true;
+      for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
+      for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
+      S.teacher = true; startGame();
+    });
+    await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
+    return { page, errs };
+  };
+
+  // 1) giant-3 -> giant-2 -> giant-1（離開搬運房後延遲抵達不可回填）
+  {
+    const { page, errs } = await boot();
+    await page.evaluate(() => Zones.enter('giant-3'));
+    await page.waitForFunction(() => battleScene?.quest?.key === 'giant-3' && battleScene.kbReady, null, { timeout: 20000 });
+    for (const to of ['giant-2', 'giant-1']) {
+      await page.evaluate(to => {
+        const r = battleScene.quest, op = Castle.openings(r.key).find(o => o.to === to);
+        return Zones.edgeGo(r, to, op.dir, op);
+      }, to);
+      await page.waitForFunction(to => battleScene?.quest?.key === to && !battleScene.quest.busy, to, { timeout: 15000 });
+    }
+    await page.waitForTimeout(7400);
+    assert.equal(await page.evaluate(() => battleScene.textures.exists('c1-carry-appraiser-f')), false, '離至非搬運房 giant-1 後不可回填抱姿圖');
+    assert.deepEqual(errs, []);
+    await page.close();
+  }
+
+  // 2) giant-3 -> giant-2（連續搬運房，仍須合法載入並切格）
+  {
+    const { page, errs } = await boot();
+    await page.evaluate(() => Zones.enter('giant-3'));
+    await page.waitForFunction(() => battleScene?.quest?.key === 'giant-3' && battleScene.kbReady, null, { timeout: 20000 });
+    await page.evaluate(() => {
+      const r = battleScene.quest, op = Castle.openings(r.key).find(o => o.to === 'giant-2');
+      return Zones.edgeGo(r, 'giant-2', op.dir, op);
+    });
+    await page.waitForFunction(() => battleScene?.quest?.key === 'giant-2' && !battleScene.quest.busy, null, { timeout: 15000 });
+    await page.waitForFunction(() => battleScene.textures.exists('c1-carry-appraiser-f') && battleScene.textures.get('c1-carry-appraiser-f').has(4), null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => battleScene.textures.exists('c1-carry-appraiser-f') && battleScene.textures.get('c1-carry-appraiser-f').has(4)), true, '連續搬運房 giant-3->giant-2 應合法完成載入');
+    assert.deepEqual(errs, []);
+    await page.close();
+  }
+
+  // 3) 載圖中途換角為 builder-m 進 trunk-hall（舊角抱姿不可回填）
+  {
+    const { page, errs } = await boot();
+    await page.evaluate(() => Zones.enter('giant-3'));
+    await page.waitForFunction(() => battleScene?.quest?.key === 'giant-3' && battleScene.kbReady, null, { timeout: 20000 });
+    await page.evaluate(async () => {
+      await showSelect(); pickJob('builder'); pickGender('男版'); S.tutorialDone = true;
+      if (S.castle) { S.castle.zone = 'trunk'; S.castle.room = 'trunk-hall'; S.castle.entry = ''; }
+      startGame();
+    });
+    await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.cfg?.sheet === 'hero-builder-m' && battleScene.kbReady, null, { timeout: 30000 });
+    await page.waitForTimeout(7400);
+    assert.equal(await page.evaluate(() => battleScene.textures.exists('c1-carry-appraiser-f')), false, '換角後舊角色抱姿圖不可回填');
+    assert.deepEqual(errs, []);
+    await page.close();
+  }
 });

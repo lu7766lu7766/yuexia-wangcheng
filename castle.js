@@ -592,8 +592,9 @@ const Castle={
     }
     if(r?.ledge)list.push(["quest-ledge-"+r.ledge,"assets/hd82/ledge-"+r.ledge+".webp"]);
     if(z?.textures){
+      const sq=typeof ZONES!=="undefined"&&r.zone===ZONES.stage&&ZONES.rooms[roomKey]?.arena;
       for(const [k,u] of Object.entries(z.textures)){
-        if(!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
+        if(sq?SQUARE_Z_TEX.has(k)||k===r?.bg:!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
       }
     }
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
@@ -650,8 +651,9 @@ const Castle={
       ||(k.startsWith("m-cv-")&&toZone!=="pro-03")
       ||(k.startsWith("r-cv-")&&toZone!=="pro-05")
       ||(k.startsWith("c1g-empty-")&&toZone!=="ch1-giant")
+      ||((k.startsWith("f-card-")||k.startsWith("f-pic-")||k.startsWith("f-frame-"))&&toZone!=="ch1-frames")
       ||(k.startsWith("z-cv-")&&!keepZCv)
-      ||(withFoes&&(k.startsWith("quest-ledge-")||/^foe-/.test(k)));
+      ||(withFoes&&(k.startsWith("quest-ledge-")||k.startsWith("p93-")||k.startsWith("stone-pit-")||k.startsWith("stone-slab-")||/^foe-/.test(k)));
   },
   allZoneKeys(){
     const s=new Set();
@@ -664,13 +666,15 @@ const Castle={
     CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();
     const toZone=this.zoneOf(toKey),z=this.zone(toZone),zr=typeof ZONES!=="undefined"?ZONES.rooms[toKey]:null;
     const keep=new Set(this.roomTextures(toKey).map(([k])=>k));
-    if(z?.textures)for(const k of Object.keys(z.textures))if(!k.includes("-bg-"))keep.add(k);
+    const sq=typeof ZONES!=="undefined"&&toZone===ZONES.stage&&zr?.arena;
+    if(z?.textures&&!sq)for(const k of Object.keys(z.textures))if(!k.includes("-bg-"))keep.add(k);
     keep.add("z-cm-fog");keep.add("z-cm-fogblob");
     if(typeof ZONES!=="undefined"&&typeof ZONE_TEX!=="undefined"&&toZone===ZONES.stage){
-      for(const k of Object.keys(ZONE_TEX))if(!k.startsWith("z-bg-"))keep.add(k);
+      if(zr?.arena){for(const k of SQUARE_Z_TEX)keep.add(k)}
+      else for(const k of Object.keys(ZONE_TEX))if(!k.startsWith("z-bg-"))keep.add(k);
       if(zr?.bg)keep.add(zr.bg);
     }
-    if(typeof roomFoes==="function"){
+    if(typeof roomFoes==="function"&&!zr?.arena){
       const rs=[toKey];
       for(const op of this.openings(toKey))if(op.to&&this.zoneOf(op.to)===toZone)rs.push(op.to);
       for(const rk of rs)for(const kind of roomFoes(rk))keep.add("foe-"+kind+"-s");
@@ -745,11 +749,12 @@ const Castle={
   },
   prefetchNeighbors(scene,roomKey,walkOnly){
     if(!scene?.textures)return;
+    if(walkOnly&&typeof ZONES!=="undefined"&&ZONES.rooms[roomKey]?.arena)return;
     const gen=CastleRun.prefetchGen,myZone=this.zoneOf(roomKey);
     const ops=[...this.openings(roomKey)];
     if(walkOnly)ops.sort((a,b)=>(a.dir==="left"?1:0)-(b.dir==="left"?1:0));
     let budget=walkOnly?this.textureBytes(scene):0;
-    const BG_EST=3.6*1048576,BG_CAP=167.5*1048576;
+    const CAP=164.5*1048576,LOAD_CAP=165.5*1048576;
     for(const op of ops){
       if(!op.to||op.arriveOnly||(walkOnly&&op.kind==="door"))continue;
       const def=this.roomDef(op.to);
@@ -757,13 +762,17 @@ const Castle={
       if(walkOnly&&def.zone!==myZone)continue;
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
-        if(walkOnly&&k.includes("-bg-")){if(budget+BG_EST>BG_CAP)continue;budget+=BG_EST}
+        if(walkOnly){
+          const est=k.includes("-bg-")?3.6*1048576:/^foe-.*-s$/.test(k)?6.2*1048576:0.6*1048576;
+          if(budget+est>CAP)continue;
+          budget+=est;
+        }
         CastleRun.prefetched.add(k);
         const im=new Image();im.decoding="async";
         im.onload=()=>{
           if(gen===CastleRun.prefetchGen)CastleRun.prefetched.delete(k);
           if(gen!==CastleRun.prefetchGen||!scene.textures?.game?.isBooted||(walkOnly&&scene.quest?.zoneId!==myZone))return;
-          if(walkOnly&&k.includes("-bg-")&&this.textureBytes(scene)+im.naturalWidth*im.naturalHeight*4>168.5*1048576)return;
+          if(walkOnly&&this.textureBytes(scene)+im.naturalWidth*im.naturalHeight*4>LOAD_CAP)return;
           if(!scene.textures.exists(k))scene.textures.addImage(k,im);
         };
         im.onerror=()=>{if(gen===CastleRun.prefetchGen)CastleRun.prefetched.delete(k)};

@@ -3562,7 +3562,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const img=this.textures.get(raw).getSourceImage(); if(!img||!img.width)return raw;
     const c=document.createElement("canvas");c.width=img.width*2;c.height=img.height;
     const x=c.getContext("2d");x.drawImage(img,0,0);x.save();x.translate(img.width*2,0);x.scale(-1,1);x.drawImage(img,0,0);x.restore();
-    this.textures.addCanvas(out,c);this.dropTexture(raw);return out}
+    this.dropTexture(raw);this.textures.addCanvas(out,c);return out}
   anim(key, sheet, start, end, rate, repeat) {
     if (this.anims.exists(key)) return;
     this.anims.create({ key, frames: [{ key: sheet }], frameRate: rate,
@@ -3820,7 +3820,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 骷髏圖缺檔時照舊借用石像鬼，不退成方塊 */
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
-    if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("candle", 2, 64, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
@@ -3828,17 +3827,24 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(typeof FOE_ART!=="undefined")this.readyFoes(sceneFoes(this.cfg));
     /* Boss 戰場的真姿勢：四張齊全才登記；離場把貼圖與動畫一起放掉。 */
     const keys=typeof BOSS_ART!=="undefined"?BOSS_ART.names.map(n=>"boss-"+n+"-v50"):[];
+    const bossV50=arena&&keys.length>0&&keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5);
     if(!arena)keys.forEach(k=>this.dropTexture(k));
     else{
-      if(keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5))
+      if(bossV50){
         keys.forEach((k,i)=>this.motionAnim(k,k,[5,8,8,7][i],i?0:-1));
+        for(const act of ["idle","attack","hurt","die"]){if(this.anims.exists("boss-"+act))this.anims.remove("boss-"+act);this.dropTexture("boss-"+act+"-motion");}
+        this.dropTexture("boss-messenger");
+      }
       this.events.once("shutdown",()=>{keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)});
         for(const k of ["boss-shield-rune","boss-seal-altar","boss-seal-gem","boss-ledge-stone"])this.dropTexture(k)});
     }
     this.bossSheets={};
-    if(arena||this.mode==="battle")[["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
-      const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
-      this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
+    if((arena&&!bossV50)||this.mode==="battle"){
+      this.ensureSheet("boss-messenger", 16, 128, FB.boss);
+      [["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
+        const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
+        this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
+    }
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
     this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6);
     this.jumpTilts=this.heroJumpSheet&&poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.tilt[sheet.slice(5)]:null;
@@ -4034,7 +4040,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
 
     /* Boss：迷途信使（長廊盡頭，擲咒卷攻擊） */
-    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||sheet, 0).setDepth(9);
+    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||(bossV50?"boss-idle-v50":sheet), 0).setDepth(9);
     this.hdFit(this.boss,248);
     this.bossShadow=this.add.ellipse(this.boss.x,GROUND_Y+6,86,14,0x000000,.45).setDepth(3);
     this.boss.body.setAllowGravity(false);

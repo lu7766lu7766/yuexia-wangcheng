@@ -201,10 +201,14 @@ test('P1-3 撞頂同幀死亡：復活回入口後不可殘留 upHit 誤換至�
       if (!hole.upHit) return;
       s.physics.world.off('worldstep', on);
       window.__p13.sawLatch = true;
+      window.__p13.latchFrame = s.game.loop.frame;
       const letter = s.makeBolt(s.hero.body.center.x, s.hero.body.center.y, false, -1);
       s.physics.add.existing(letter); s.letters.add(letter);
       letter.body.setAllowGravity(false); s.boltBody(letter, 48, 48);
-      s.physics.world.once('worldstep', () => { if (s.dead) window.__p13.sawDead = true; });
+      const col = s.physics.world.colliders.getActive().find(c => c.object1 === s.hero && c.object2 === s.letters);
+      if (col) col.collideCallback(s.hero, letter);
+      window.__p13.deadFrame = s.game.loop.frame;
+      window.__p13.sawDead = !!s.dead;
     };
     s.physics.world.on('worldstep', on);
   });
@@ -221,6 +225,7 @@ test('P1-3 撞頂同幀死亡：復活回入口後不可殘留 upHit 誤換至�
   }));
   assert.equal(res.sawLatch, true, '應先觸發撞頂鎖存 upHit');
   assert.equal(res.sawDead, true, '應在鎖存後同幀觸發死亡');
+  assert.equal(res.deadFrame, res.latchFrame, '死亡與撞頂鎖存須在同一畫面幀');
   assert.equal(res.room, 'trunk-east', '復活回入口後不可誤換房至 trunk-upper');
   assert.equal(res.y, 470, '復活後應站在入口地面');
   assert.equal(res.holeUpHit, 0, '復活後 upHit 必須為 0');
