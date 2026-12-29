@@ -28,7 +28,7 @@ const PASSAGE_ART={
   files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
     "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage",
-    "p93-boat":"ferry-boat","p93-shrine":"mana-shrine"},
+    "p93-boat":"ferry-boat","p93-shrine":"mana-shrine","p93-breach":"wall-breach"},
   pending:[]
 };
 const Passage={
@@ -40,7 +40,7 @@ const Passage={
       if(this.isPass(op)){
         if(this.isBoat(op))want.add("p93-boat");
         else if(op.pass==="ride")want.add("p93-cage");
-        else if(op.pass==="flight")want.add("p93-grate");
+        else if(op.pass==="flight"){want.add("p93-grate");want.add("p93-breach")}
         else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
         if(op.arch!==false)want.add(/^ch1/.test(zone)?"p93-arch-crypt":"p93-arch");
@@ -291,9 +291,19 @@ const Passage={
     if(!H.shut)for(const g of H.grate)g.setVisible(false);
     return H;
   },
-  /* 飛行通道的口子：半空中一圈石框，裡面漸暗、透一點光 */
+  /* 飛行通道的牆洞：碎石比淨寬多伸出一點，洞心對齊原本的口子。 */
   mouth(s,H){
-    const top=this.seam(H.op)-52,w=H.x1-H.x0,g=s.add.graphics().setDepth(2.15),tint=H.op.light??0x8fb8ff;
+    const top=this.seam(H.op)-52,w=H.x1-H.x0,tint=H.op.light??0x8fb8ff;
+    if(s.textures.exists("p93-breach")){
+      const x=(H.x0+H.x1)/2,y=top+28;
+      /* 分揀室的舊通風柵只是裝飾，會蓋住同一個飛行口。 */
+      s.children.list.find(o=>o.texture?.key==="s-vent"&&o.x===x&&o.y===top+52)?.setVisible(false);
+      s.add.image(x,y,"p93-breach").setDisplaySize(w+24,80).setDepth(2.15);
+      s.add.image(x,y+(H.up?5:-5),"dress-glow").setDisplaySize(w-30,32).setDepth(2.2)
+        .setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setAlpha(.14);
+      return;
+    }
+    const g=s.add.graphics().setDepth(2.15);
     g.fillStyle(0x070b18,.92).fillRoundedRect(H.x0,top,w,56,14);
     g.lineStyle(9,0x3a3f55,1).strokeRoundedRect(H.x0,top,w,56,14);
     g.lineStyle(2,0xc6ccf0,.75).strokeRoundedRect(H.x0-4,top-4,w+8,64,16);
