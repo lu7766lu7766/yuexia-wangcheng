@@ -85,13 +85,13 @@
   const WINGS={
     stack:{zone:"ch1-stack",label:"疊石庭",first:"stack-1",last:"stack-8",op:{id:"to-stack",dir:"left",at:"to-fork"}},
     frames:{zone:"ch1-frames",label:"懸門畫廊",first:"frames-1",last:"frames-8",op:{id:"to-frames",dir:"right",at:"to-fork"}},
-    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",kind:"stair",x:1430,y:GROUND_Y,w:110,toX:200}}
+    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"hole",x:1430,w:150,land:[1310,GROUND_Y]}}
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
   /* 各關末端打通的捷徑：岔路廳這頭的梯子放下來，按上直接回到那一關深處 */
   const shortAt={stack:170,frames:1565,giant:1215};
-  const shorts=Object.entries(WINGS).filter(([k,w])=>built(w)&&k!=="frames").map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
+  const shorts=Object.entries(WINGS).filter(([k,w])=>built(w)&&k!=="frames"&&k!=="giant").map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
     zone:w.zone,flag:"trunk",above:90,label:w.label+"捷徑",msg:"梯子收在上面，要從那一關裡放下來。",to:w.last,toAt:"short-fork"}));
 
   Object.assign(ZONES.rooms,{
@@ -101,14 +101,13 @@
         {type:"c1tablet",id:"tablet",x:650,tilt:-6,say:"一塊石牌，上面一個字也沒有。"},
         {type:"prop",id:"stairs",x:930,tex:"c1-stairs-down",h:150,w:110,label:"岔路廳",depth:3.2},
         {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:780}]}),
-    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:1700,echoArt:["c1-echo-door","c1-echo-door-on"],
+    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:1700,echoArt:["c1-echo-door","c1-echo-door-on"],alias:{"stairs-giant":"to-giant"},
       goal:"目標：選一條路往裡走",intro:"三座石骨拱門通向不同的地方。",
       things:[
         {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間"},
         {type:"echo",id:"echo",x:550},
         {type:"prop",id:"stairs-up",x:770,tex:"c1-stairs-up",h:150,w:110,label:"上去",depth:3.2},
         {type:"prop",id:"stairs-ante",x:1010,tex:"c1-stairs-down",h:150,w:110,label:"骸骨前廳",depth:3.2},
-        {type:"prop",id:"stairs-giant",x:1430,tex:"c1-stairs-down",h:150,w:110,label:"石巨人之廳",depth:3.2},
         ...shorts,
         {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1320}]}),
     /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
@@ -159,6 +158,9 @@
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",kind:"stair",x:770,y:GROUND_Y,w:110},
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",kind:"stair",x:1010,y:GROUND_Y,w:110},
+        ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",x:1215,w:100,land:[1125,GROUND_Y],
+          ready:()=>{const w=zoneWorld("ch1-giant");return w.short.includes("trunk")||w.solved.includes("giant-8")},
+          needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),
         ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",x:1595,w:100,land:[1310,GROUND_Y],
           ready:()=>{const w=zoneWorld("ch1-frames");return w.short.includes("trunk")||w.solved.includes("trunk")||w.solved.includes("frames-8")},
           needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
