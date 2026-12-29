@@ -153,6 +153,32 @@ test('第 3 對 前庭↔水道：蓋著跳不下去；掀開後走過和從高�
   at = await where(page); assert.equal(at.room, 'court', '從高台走下來掉進井裡了'); assert.equal(at.y, 470);
 });
 
+test('第 3 對回歸 水道一向上頂口：輕點跳錯開幀相位 3 次皆回前庭；第 2 階滿跳不誤觸', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await solve(page, ['bridge', 'well-open']);
+  for (const delay of [0, 7, 13]) {
+    await enter(page, 'water1', 'to-court');
+    await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 270, 140);
+    await walk(page, 285);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
+    if (delay) await page.waitForTimeout(delay);
+    await page.keyboard.down('Space'); await page.waitForTimeout(60); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene?.quest?.key === 'court', null, { timeout: 8000 })
+      .catch(async () => { throw new Error(`delay=${delay}ms 輕點跳沒回前庭：${JSON.stringify(await where(page))}`); });
+    await settled(page, 'court'); await quiet(page);
+    const at = await where(page);
+    assert.equal(at.y, 470, `delay=${delay}ms 沒落回前庭地面`);
+    await stays(page, `water1-tap-${delay}`);
+  }
+  await enter(page, 'water1', 'to-court');
+  await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await walk(page, 225);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
+  await page.keyboard.down('Space'); await page.waitForTimeout(450); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
+  await page.waitForTimeout(400);
+  assert.equal((await where(page)).room, 'water1', '站在第 2 階滿跳不可誤觸頂口');
+});
+
 test('第 4 對 前庭↔水道三捷徑：沒鑰匙鐵柵擋著；拿到鑰匙搭籠回前庭，回頭也通', { timeout: 240000 }, async t => {
   const page = await open(t);
   await enter(page, 'court', 'short-belfry');

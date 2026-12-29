@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="93";
+const GAME_VERSION="93.1";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -1543,6 +1543,19 @@ const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
 function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();
  const n=dollFails.get(src)||0,fail=()=>{clearTimeout(slow);dollFails.set(src,n+1);if(dollImages.get(src)===p)dollImages.delete(src);done(null)},slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS); /* 連線卡住沒有回應也算失敗：中斷並清掉，才能重抓 */
  im.onload=()=>{clearTimeout(slow);done(im)};im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src}));return p} /* 失敗過就換個查詢字串：同一網址會排在卡住的那一條後面 */
+const pendingSceneImages=new Map();
+function loadTransientImage(src){
+ let p=pendingSceneImages.get(src);if(p)return p;
+ const n=dollFails.get(src)||0;
+ p=new Promise(done=>{
+  const im=new Image();let settled=false;
+  const finish=res=>{if(settled)return;settled=true;clearTimeout(slow);if(pendingSceneImages.get(src)===p)pendingSceneImages.delete(src);done(res)};
+  const fail=()=>{dollFails.set(src,n+1);finish(null)};
+  const slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS);
+  im.onload=()=>finish(im);im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src;
+ });
+ pendingSceneImages.set(src,p);return p;
+}
 let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
@@ -1558,10 +1571,12 @@ async function drawDoll(){
  if(dye){const d=o.getImageData(0,0,own.width,own.height);dyePixels(d.data,S.job,dye);o.putImageData(d,0,0)}
  const [ax,ay,deg]=WEAPON_ANCHORS[art].idle[0],drawArm=()=>{if(!arm)return;
   const t=document.createElement("canvas");t.width=t.height=192;const q=t.getContext("2d");q.drawImage(arm,0,0);if(S.job==="mechanic")q.clearRect(83,0,26,192);
-  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore()};
+  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore();
+  t.width=t.height=0};
  const front=WEAPON_FRONT[art]===true;
  if(!front)drawArm();
  ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
+ own.width=own.height=0;
  if(front)drawArm();
  const boots=tone("boots");if(boots)glow(X,Y-12,62,22,boots,.6);
  const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,1);glow(X-104,Y-232,13,13,"#ffffff",.95)}
@@ -2227,8 +2242,11 @@ function destroyGame(){
   /* v84 大地圖的房間：重建後站回原地（站在地面或台子上才記高度） */
   if(castleOn()&&s?.quest?.zoneId&&s.hero?.active&&s.hero.body.blocked.down)Castle.spot={room:s.quest.key,x:Math.round(s.hero.x),y:Math.round(s.hero.y)};
   resetBattleInput();
+  const canvases=[];
+  try{for(const k of old.textures.getTextureKeys())for(const src of old.textures.get(k).source)if(src.image instanceof HTMLCanvasElement&&src.image!==old.canvas)canvases.push(src.image)}catch(e){}
   for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
     try{step()}catch(e){console.warn("拆除舊畫面",e)}
+  for(const c of canvases)try{c.width=c.height=0}catch(e){}
   old.canvas?.remove();
   phaserGame=null;battleScene=null;
   if(bossArenaOn){bossArenaOn=false;BossUi.hide()}
@@ -3299,6 +3317,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   init(data) {
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
+    this.passageRT = null;
     /* v84 要回長廊的地方（開遊戲、讀檔、打完關卡、離開戰場）一律改進主幹或學生原本所在的房間；要在載圖前換好 */
     if(castleOn()&&this.cfg.mode==="explore")this.cfg=Castle.home(this.cfg);
     if(this.cfg.mode==="quest"&&this.cfg.zone&&castleOn())activeQuestId=this.cfg.questId;
@@ -3344,6 +3363,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.mode!=="quest")["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
+    else for(const k of ["raw-bg-far-seamless","raw-bg-mid-seamless","raw-bg-fore-seamless","bg-far","bg-mid"])this.dropTexture(k);
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
     if(this.cfg.jobKey==="builder")for(const [k,w,h] of [["rock",256,320],["chunk",128,128],["dust",384,256]]) /* v75 大地之鎚：手繪岩柱、碎石、塵土（缺檔時退回程式畫的碎石） */
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
@@ -3413,7 +3433,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   async loadSceneImage(key,path){
     const textures=this.textures;
     if(textures.exists(key))return true;
-    const im=await dollImage(path);
+    const im=await loadTransientImage(path);
     if(!im||!textures.game?.isBooted)return false;
     if(!textures.exists(key))textures.addImage(key,im);
     return textures.exists(key)
@@ -3483,6 +3503,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.textures.remove(key);
     const shared=img=>this.textures.getTextureKeys().some(k=>this.textures.get(k).source.some(s=>s.image===img));
     for(const img of images)if(img instanceof HTMLCanvasElement&&!shared(img))img.width=img.height=0;
+  }
+  dropFoeTexture(key){
+    for(const anim of Object.values(this.anims.anims?.entries||{}))
+      if(anim.frames.some(f=>f.textureKey===key))this.anims.remove(anim.key);
+    if(this.mobSheets)for(const [pre,sh] of Object.entries(this.mobSheets))if(sh?.walk===key)delete this.mobSheets[pre];
+    this.dropTexture(key);
   }
   /* 換角色時釋放其他角色的所有貼圖與引用它們的動畫（本場景剛啟動，舊場景已 shutdown，沒有 sprite 還在引用） */
   releaseOtherHeroes(){
@@ -3840,12 +3866,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }});
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
+    this.events.once("shutdown",()=>{if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
-    /* raw 原圖拼完就移除，重進場景時看拼好的 seamless */
-    const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
-    const bgKey=(raw,far)=>hasBg(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
-    this.bgFar = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-far",true)).setScrollFactor(0).setDepth(0); /* v14 加寬鋪滿右緣 */
-    this.bgMid = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-mid",false)).setScrollFactor(0).setDepth(1);
+    /* raw 原圖拼完就移除，重進場景時看拼好的 seamless；城堡房間自有背景，改用空白隱藏佔位省畫布記憶體 */
+    if(this.cfg.mode==="quest"){
+      this.bgFar = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(0).setVisible(false);
+      this.bgMid = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(1).setVisible(false);
+    }else{
+      const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
+      const bgKey=(raw,far)=>hasBg(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
+      this.bgFar = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-far",true)).setScrollFactor(0).setDepth(0); /* v14 加寬鋪滿右緣 */
+      this.bgMid = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-mid",false)).setScrollFactor(0).setDepth(1);
+    }
     [this.bgFar, this.bgMid].forEach(bg=>{bg.tileScaleX=.95;bg.tileScaleY=.95});
     /* 有缺口的地面切成幾段：長廊的斷橋、城門分區房間的缺口 */
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
@@ -3855,7 +3887,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
     this.padR=zroom?.padR??(zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0);
     this.floorTiles=[];this.buildFloor(spans);
-    this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
+    if(this.cfg.mode==="quest"){
+      this.bgFore = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(20).setAlpha(0.34).setVisible(false);
+    }else{
+      const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
+      this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
+    }
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
     this.physics.world.setBounds(0, 0, this.worldW, 540);

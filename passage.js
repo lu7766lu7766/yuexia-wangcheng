@@ -246,7 +246,7 @@ const Passage={
   },
   buildHole(room,op){
     const s=room.s,[x0,x1]=this.range(op),y=this.y(op),up=op.dir==="up",cx=op.x;
-    const H={op,x0,x1,y,up,shut:false,why:"",lid:null,grate:[],cage:null,flight:op.pass==="flight",armed:false};
+    const H={op,x0,x1,y,up,shut:false,why:"",lid:null,grate:[],cage:null,flight:op.pass==="flight",armed:false,upHit:false};
     if(H.flight){
       this.mouth(s,H);
       H.grate=this.grate(room,cx,this.seam(op)+(up?-22:22),x1-x0);
@@ -639,7 +639,9 @@ const Passage={
   tick(room,time,dt){
     const st=room.passage,s=room.s,b=s.hero?.body;
     if(!st||st.dead||!b)return false;
+    const clearUp=()=>{for(const H of st.holes)H.upHit=false};
     if(st.sailing){
+      clearUp();
       if(st.sailing.mode==="load"){
         const why=this.why(room,st.sailing.boat.op);
         if(why){this.restore(room);this.say(room,why,time)}
@@ -668,19 +670,20 @@ const Passage={
     }
     const P=st.perch;
     if(P&&P.since!==null&&time-P.since>=PASSAGE.perchMs&&(x+b.halfWidth<P.x0||x-b.halfWidth>P.x1))this.dropPerch(room);
-    if(st.riding||this.busy(room)||s.dead)return false;
+    if(st.riding||this.busy(room)||s.dead){clearUp();return false}
     for(const boat of st.boats){
       this.boardBoat(room,boat,time,dt);
-      if(st.sailing)return true;
+      if(st.sailing){clearUp();return true}
     }
     for(const H of st.holes){
+      const upHit=H.upHit;H.upHit=false;
       const inside=x>H.x0&&x<H.x1;
       if(H.cage){if(!H.hidden&&this.board(room,H,time,dt))return true;continue}
       if(H.flight){if(this.fly(room,H,time,inside))return true;continue}
-      if(!inside||time<room.edgeLockUntil)continue;
+      if((!inside&&!(H.up&&upHit))||time<room.edgeLockUntil)continue;
       if(H.up){
         if(H.shut){if(foot<=PASSAGE.seam+20)this.say(room,H.why,time);continue}
-        if(!locked&&foot<=PASSAGE.seam&&b.velocity.y<=0)return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
+        if(!locked&&(upHit||foot<=PASSAGE.seam&&b.velocity.y<=0))return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
       }else if(foot>H.y+PASSAGE.fall&&b.velocity.y>=-1){
         if(locked){this.restore(room);return false} /* 挨打時已經掉過了頭：送回安全的地方 */
         if(!H.why&&Zones.edgeGo(room,H.op.to,H.op.dir,H.op))return true;
@@ -730,6 +733,13 @@ const Passage={
       const x=b.center.x,held=KeyInput.isDown("left")||KeyInput.isDown("right")||Math.abs(BattleInput.axisX)>.2;
       if(held||D.t>.9||x<D.x0-b.halfWidth-6||x>D.x1+b.halfWidth+6)st.drift=null; /* 整個人離開缺口 */
       else{b.position.x+=D.dir*PASSAGE.drift*dt;b.updateCenter();room.lastX=b.center.x}
+    }
+    if(!this.busy(room)&&!s.dead){
+      const time=s.time.now;
+      if(time>=room.edgeLockUntil&&time>=s.hurtUntil){
+        const x=b.center.x,foot=b.bottom;
+        if(foot<=PASSAGE.seam&&(b.velocity.y<=0||b.blocked.up))for(const H of st.holes)if(H.up&&!H.cage&&!H.flight&&!H.shut&&x>H.x0&&x<H.x1)H.upHit=true;
+      }
     }
   },
   dropPerch(room){

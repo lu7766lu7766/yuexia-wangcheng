@@ -212,7 +212,7 @@ const Zones={
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
-      fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg,clearKids:true});
+      fromRoom.dispose({keepBgTex:sameBg,keepBgImg:!!keepBgImg,clearKids:true});
       if(fromZone===ZONES.stage&&toZone!==fromZone)this.release(s,Castle.roomTextures(toKey).map(([k])=>k)); /* 走出城門：城門的圖丟掉 */
       for(const m of s.mobs.getChildren().slice()){
         m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
@@ -223,6 +223,7 @@ const Zones={
       for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
       s.letters.clear(false,false);
       s.clearAttacks?.();
+      if(typeof Castle!=="undefined"&&Castle.pruneTextures)Castle.pruneTextures(s,toKey,fromZone);
       if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
@@ -260,8 +261,7 @@ const Zones={
       const nextRoom=new ZoneRoom(s,{inScene:true,carry,edge:true,opening,bgImg:keepBgImg});
       s.quest=nextRoom;
       s.cameras.main.scrollX=Phaser.Math.Clamp(s.hero.x-585,-s.padL,Math.max(-s.padL,s.worldW+s.padR-1170));
-      Castle.releaseZoneTextures(s,fromZone,toZone);
-      Castle.prefetchNeighbors(s,toKey);
+      Castle.prefetchNeighbors(s,toKey,true);
       if(typeof Music!=="undefined")Music.refresh?.();
       for(const d of drops)s.takeDrop(d);
       const stat=CastleRun.stats&&{mode:fromZone===toZone?(sameBg?"same-bg":"diff-bg"):"cross-zone",ms:performance.now()-since,wait:since-startPerf,from:fromRoom.key,to:toKey,at:performance.now()};
@@ -314,10 +314,11 @@ const Zones={
     const extra=new Set(),stay=new Set(keep);
     if(typeof Castle!=="undefined")for(const z of Object.values(Castle.zones))for(const k of Object.keys(z.textures||{}))if(!k.startsWith("z-"))extra.add(k);
     /* z-cm-fogblob 是現場畫的小霧團，每個有霧口的房間都在用（含還活著的這一間）：留著不丟 */
-    for(const k of scene.textures.getTextureKeys())if(k!=="z-cm-fogblob"&&!stay.has(k)&&(k.startsWith("z-")||k.startsWith("quest-ledge-")||extra.has(k)))scene.dropTexture(k);
+    for(const k of scene.textures.getTextureKeys())if(k!=="z-cm-fogblob"&&!stay.has(k)&&(k.startsWith("z-")||k.startsWith("quest-ledge-")||k.startsWith("f-bgmix-")||k.startsWith("h-elbow-")||k.startsWith("m-cv-")||k.startsWith("r-cv-")||k.startsWith("c1g-empty-")||k.startsWith("c1-carry-")||extra.has(k)))scene.dropTexture(k);
   },
   /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */
   releaseOthers(scene,key){
+    if(key&&typeof Castle!=="undefined"&&Castle.pruneTextures){Castle.pruneTextures(scene,key,null);return}
     const zid=key&&typeof Castle!=="undefined"?Castle.zoneOf(key):null;
     if(!key||zid&&zid!==ZONES.stage){this.release(scene,key?this.textures(key).map(([k])=>k):[]);return}
     if(zid)for(const z of Object.keys(Castle.zones))if(z!==zid)Castle.releaseZoneTextures(scene,z,zid);

@@ -95,6 +95,7 @@ function zoneTube(src,hex,w){
 function zoneCollar(ctx,src,hex,x,y,angle,w=11,h=22){
   const ring=zoneTinted(hex,11,22,q=>{const [img,ox,oy]=src;if(img)q.drawImage(img,ox,oy,13,25,0,0,11,22);else{q.fillStyle="#8a6a2c";q.fillRect(0,0,11,22)}});
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-w/2-1,-h/2-1,w+2,h+2);ctx.drawImage(ring,-w/2,-h/2,w,h);
+  ring.width=ring.height=0;
   ctx.fillStyle="rgba(255,240,200,.4)";ctx.fillRect(-w/2+1.5,-h/2+3,w-3,1.5);ctx.restore();
 }
 /* 尖拱路徑：x,y,w,h 是外框，rise 是拱高 */
@@ -424,7 +425,7 @@ function valvePost(scene,tint,name){
 function zonePost(room,hex,name){
   return zoneArt(room,"z-cv-engine-post-"+name,38,74,(ctx,bg)=>{
     const src=zoneMat(room,bg).pipe;
-    ctx.save();ctx.translate(19,68);ctx.rotate(-Math.PI/2);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(0,-8.5,64,17);ctx.drawImage(zoneTube(src,hex,64),0,-7,64,14);ctx.restore();
+    const tube=zoneTube(src,hex,64);ctx.save();ctx.translate(19,68);ctx.rotate(-Math.PI/2);ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(0,-8.5,64,17);ctx.drawImage(tube,0,-7,64,14);tube.width=tube.height=0;ctx.restore();
     zoneCollar(ctx,src,hex,19,7,Math.PI/2,9,20);zoneCollar(ctx,src,hex,19,39,Math.PI/2,8,19);zoneCollar(ctx,src,hex,19,68,Math.PI/2,10,30);
   });
 }
@@ -477,7 +478,7 @@ Object.assign(ZONE_PARTS,{
       for(let i=1;i<d.points.length;i++){
         const [ax,ay]=d.points[i-1],[bx,by]=d.points[i],len=Math.hypot(bx-ax,by-ay),tube=zoneTube(src,hex,Math.ceil(len));
         ctx.save();ctx.translate(ax-ox,ay-oy);ctx.rotate(Math.atan2(by-ay,bx-ax));
-        ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-1,-8.5,len+2,18);ctx.drawImage(tube,0,-7,Math.ceil(len),14);
+        ctx.fillStyle="rgba(4,4,10,.65)";ctx.fillRect(-1,-8.5,len+2,18);ctx.drawImage(tube,0,-7,Math.ceil(len),14);tube.width=tube.height=0;
         ctx.fillStyle=hex;ctx.globalAlpha=.5;ctx.fillRect(0,-3.5,len,1.5);ctx.globalAlpha=1;
         ctx.restore();
       }
@@ -956,6 +957,7 @@ Object.assign(ZONE_PARTS,{
       if(s.textures.exists("z-bridge-gear"))q.drawImage(s.textures.get("z-bridge-gear").getSourceImage(),4,0,44,28,0,0,44,56);else{q.fillStyle="#8a6420";q.fillRect(0,0,44,56)}
       ctx.lineCap="round";path();ctx.lineWidth=13;ctx.strokeStyle="#140b04";ctx.stroke();
       path();ctx.lineWidth=10;ctx.strokeStyle=ctx.createPattern(brass,"no-repeat");ctx.stroke();
+      brass.width=brass.height=0;
       ctx.save();ctx.translate(-1.5,-2);path();ctx.lineWidth=2;ctx.strokeStyle="rgba(255,226,160,.55)";ctx.stroke();ctx.restore();
       ctx.save();ctx.translate(2,2.5);path();ctx.lineWidth=2.5;ctx.strokeStyle="rgba(0,0,0,.45)";ctx.stroke();ctx.restore();
       const hinge=ctx.createRadialGradient(11,39,1,14,42,13);hinge.addColorStop(0,"#f2d58c");hinge.addColorStop(.45,"#9c7028");hinge.addColorStop(1,"#2a1906");
