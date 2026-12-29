@@ -380,7 +380,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
       /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
-      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"ride",x:370,land:[500,GROUND_Y]}),
+      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"ride",stopOnly:true,x:370,land:[500,GROUND_Y]}),
         edge("to-square","left","square","to-hall",{y:GROUND_Y,ready:()=>S.lit.includes("pro-01"),needMsg:"城門的考驗還沒過，這條路走不通。"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
       "hall-2":[edge("to-hall1","left","hall-1","to-hall2"),edge("to-hall3","right","hall-3","to-hall2",{need:"hall-2"})],
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],

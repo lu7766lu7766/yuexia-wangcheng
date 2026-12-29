@@ -345,8 +345,8 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await inRoom(page, 'ch1-fork');
   assert.ok((await world(page)).short.includes('trunk'), '搭過捷徑籠才寫旗標');
-  await walk(page, 1450, 20);
-  await walk(page, 1595, 16);
+  await walk(page, 1700, 20);
+  await walk(page, 1800, 16);
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-8', null, { timeout: 10000 });
   await inRoom(page, 'frames-8');
   assert.ok((await hero(page)).bottom < 245, '回到出口台上');

@@ -538,7 +538,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "giant-7":[way("to-6","up","giant-6","to-7",{pass:"hole",x:310,w:120,land:[400,GROUND_Y]}),
         way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",lockWall:false,needMsg:"上面的門還閂著。"})],
       "giant-8":[way("to-7","left","giant-7","to-8",{toY:240}),way("to-9","down","giant-9","back",{kind:"door"}),
-        way("short-fork","down","ch1-fork","short-giant",{pass:"ride",x:1555,w:76,y:240,land:[1485,240],need:"giant-8",oneWay:true,short:"trunk",setFlag:"giant-8",needMsg:"先讓石巨人站起來，升降籠才放得下去。"})],
+        way("short-fork","down","ch1-fork","short-giant",{pass:"ride",x:1540,w:76,y:240,land:[1485,240],need:"giant-8",oneWay:true,short:"trunk",setFlag:"giant-8",needMsg:"先讓石巨人站起來，升降籠才放得下去。"})],
       "giant-9":[way("back","up","giant-8","to-9",{kind:"door"})]
     }
   });

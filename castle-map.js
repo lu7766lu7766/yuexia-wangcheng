@@ -1085,10 +1085,12 @@ const CastleMap=(()=>{
       const box=s.add.container(edge-side*w/2,0).setDepth(9.3);
       /* 底下一層由邊緣往內淡出的濃霧：亮背景前也看得出這裡過不去 */
       const base=s.add.graphics(),solid=side>0?[0,.92,0,.92]:[.92,0,.92,0];
-      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,top,w,fillH);box.add(base);
+      const soft=band&&top>0?Math.min(90,h/2):0; /* 只蓋一段高度的霧：上緣慢慢散開，不要像一塊切齊的板子 */
+      if(soft)for(let i=0;i<18;i++)base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid.map(v=>v*(i+.5)/18)).fillRect(-w/2,top+soft*i/18,w,soft/18);
+      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,top+soft,w,fillH-soft);box.add(base);
       [[0,1,1,3400],[-side*22,1.45,.85,5600]].forEach(([dx,k,alpha,ms])=>{
         const t=s.add.tileSprite(dx,tileY,w,h,"z-cm-fog").setTileScale(w/160*k,w/160*k).setAlpha(alpha).setTint(0xdbe5ff);
-        t.tilePositionX=(160-w/(w/160*k))/2;box.add(t);
+        t.tilePositionX=(160-w/(w/160*k))/2;if(soft)t.setAlpha(0,0,alpha*.9,alpha*.9);box.add(t);
         if(!calm){s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:ms,repeat:-1});
           s.tweens.add({targets:t,x:dx+(dx?-12:10),duration:ms*.7,yoyo:true,repeat:-1,ease:"Sine.easeInOut"})}
       });

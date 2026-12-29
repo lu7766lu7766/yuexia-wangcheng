@@ -807,7 +807,7 @@ function replyGateView(room,initState,cfg){
       }
 
       /* 4. 房 8 掉落缺口安全拉回（永不卡死） */
-      if(hb&&hero.y>GROUND_Y+45){
+      if(room.key==="reply-8"&&hb&&hero.y>GROUND_Y+45&&!room.passage?.riding&&room.openPits().some(p=>hero.x>p.from&&hero.x<p.to)){
         const safe=hero.x<420?195:hero.x<960?865:1185;
         hero.x=safe;hero.y=GROUND_Y-8;hb.setVelocity(0,0);s.syncHeroBody();
       }
@@ -994,9 +994,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
       entry:"to-reply2"},
     "reply-4":{...replyGateRoom(4,"r-bg-gate",36,{
-      goal:"目標：升起左邊的閘門離開",
+      goal:"目標：拉起右邊的鎖閘，再從最左邊離開",
       intro:"高台分成兩段，中間還有吊橋沒放下。",
-      doneText:"閘門升起了！往左進下一間。",
+      doneText:"鎖閘拉起了！最左邊的出口也開了。",
       doneGoal:"目標：往左進下一間",
       hints:[
         {at:45,text:"看看橫樑上的燈，亮起的順序代表什麼？"},
@@ -1094,7 +1094,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         edge("to-reply2","right","reply-2","to-reply1")],
       "reply-2":[edge("to-reply1","left","reply-1","to-reply2"),edge("to-reply3","right","reply-3","to-reply2",{need:"reply-2"})],
       "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"ride",x:1030,w:120,land:[880,GROUND_Y],need:"reply-3",needMsg:"右邊的閘門還沒升起，這台升降籠鎖著。"})],
-      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"ride",x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
+      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"ride",stopOnly:true,x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
       "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],

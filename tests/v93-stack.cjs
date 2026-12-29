@@ -279,11 +279,11 @@ test('第 38 對 stack-5 ↔ stack-6：未解擋住、地面與密室碰不到�
   await solveFlags(page, 'ch1-stack', ['stack-6']);
   await enter(page, 'stack-6', 'from-5');
   await quiet(page);
-  await walk(page, 420);
-  await hop(page, 285, 380);
-  await hop(page, 130, 290);
-  await hop(page, 285, 200);
-  await hop(page, 150, 112);
+  await walk(page, 260);
+  await hop(page, 130, 380);
+  await hop(page, 285, 290);
+  await hop(page, 130, 200);
+  await hop(page, 285, 112);
   await page.keyboard.down('Space');
   await page.waitForFunction(() => battleScene?.quest?.key === 'stack-5', null, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
   await settled(page, 'stack-5'); await quiet(page);
@@ -295,7 +295,7 @@ test('第 38 對 stack-5 ↔ stack-6：未解擋住、地面與密室碰不到�
 });
 
 /* 照 passage-v93 最後那組「三階石台」測試的寫法：三職業從 stack-6 倒數第二階（top:200）多個位置按住方向跳，都落得上最上階（top:112）或直進頂口 */
-for (const job of JOBS) test(`疊石庭 stack-6 四階石台（${job}）：在倒數第二階任何位置按住左邊跳，都落得上最上階或頂口`, { timeout: 120000 }, async t => {
+for (const job of JOBS) test(`疊石庭 stack-6 四階石台（${job}）：在倒數第二階任何位置按住右邊跳，都落得上最上階或頂口`, { timeout: 120000 }, async t => {
   const page = await open(t, { job });
   await solveFlags(page, 'ch1-stack', ['stack-5', 'stack-6'], { 'stack-5': rec('5') });
   await enter(page, 'stack-6', 'from-5'); await quiet(page);
@@ -306,7 +306,7 @@ for (const job of JOBS) test(`疊石庭 stack-6 四階石台（${job}）：在�
     await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
     await page.waitForTimeout(80);
     assert.equal((await where(page)).y, s3.top, '起跳點不在倒數第二階');
-    await page.keyboard.down('ArrowLeft'); await page.keyboard.down('Space');
+    await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
     const result = await run(page, () => new Promise(done => {
       const s = battleScene, t0 = performance.now();
       let leftGround = false;
@@ -320,7 +320,7 @@ for (const job of JOBS) test(`疊石庭 stack-6 四階石台（${job}）：在�
       };
       s.events.on('postupdate', f);
     }));
-    await page.keyboard.up('Space'); await page.keyboard.up('ArrowLeft');
+    await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight');
     assert.ok(result[0] === 'entered-stack-5' || result[1] === 112, `${job} 從 ${x} 起跳結果：${JSON.stringify(result)}`);
   }
 });

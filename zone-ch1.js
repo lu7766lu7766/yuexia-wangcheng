@@ -118,9 +118,9 @@
     "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",smallMap:true,
       entry:"to-fork",alias:{stairs:"to-fork"},
       steps:[
-        {x1:60,x2:235,top:360,mat:"bone"},
-        {x1:175,x2:355,top:250,mat:"bone"},
-        {x1:70,x2:250,top:140,mat:"bone"}
+        {x1:175,x2:355,top:360,mat:"bone"},
+        {x1:60,x2:235,top:250,mat:"bone"},
+        {x1:190,x2:370,top:140,mat:"bone"} /* 頂口避開左上角的血條 */
       ],
       goal:"目標：看看最裡面那扇門",intro:"滿地都是沒有字的石牌。",
       things:[
@@ -159,7 +159,7 @@
     openings:{
       "ch1-lift":[
         {id:"from-east",dir:"up",to:"trunk-east",at:"to-ch1",pass:"ride",stopOnly:true,x:1010,w:100,land:[1125,GROUND_Y]},
-        {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",x:390,land:[540,GROUND_Y]},
+        {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",stopOnly:true,x:390,land:[540,GROUND_Y]},
         {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",pass:"hole",x:850,land:[715,GROUND_Y],light:0x8ca7c5}
       ],
       "ch1-fork":[
@@ -167,19 +167,19 @@
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
         ...(built(WINGS.stack)?[{id:"short-stack",dir:"up",to:"stack-8",at:"short-fork",pass:"ride",stopOnly:true,x:170,w:100,land:[255,GROUND_Y],
-          ready:()=>{const w=zoneWorld("ch1-stack");return w.short.includes("trunk")||w.solved.includes("stack-guard")},
+          veil:true,ready:()=>zoneShortOpen("ch1-stack","stack-guard"),
           needMsg:"這台石籠要打贏疊石庭的守衛才放得下來。"}]:[]),
         ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",stopOnly:true,x:1345,w:100,land:[1440,GROUND_Y],
-          ready:()=>{const w=zoneWorld("ch1-giant");return w.short.includes("trunk")||w.solved.includes("giant-8")},
+          veil:true,ready:()=>zoneShortOpen("ch1-giant","giant-8"),
           needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),
         ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",stopOnly:true,x:1800,w:100,land:[1710,GROUND_Y],
-          ready:()=>{const w=zoneWorld("ch1-frames");return w.short.includes("trunk")||w.solved.includes("trunk")||w.solved.includes("frames-8")},
+          veil:true,ready:()=>zoneShortOpen("ch1-frames","frames-8","trunk"),
           needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
       "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",kind:"door"}],
       "ch1-ante":[
-        {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:170,land:[290,GROUND_Y],light:0xb1bfd0},
+        {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:285,land:[290,GROUND_Y],light:0xb1bfd0},
         {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door",ready:bossOpen,needMsg:"老師還沒開放這場考驗。"}
       ],
       "ch1-boss":[{id:"from-ante",dir:"up",to:"ch1-ante",at:"to-boss",kind:"door"}]

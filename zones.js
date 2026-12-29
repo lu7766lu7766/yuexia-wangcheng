@@ -105,7 +105,10 @@ function zoneWorld(zoneId){
 }
 /* 內門機房過了沒：三房解完；舊存檔（已點亮、答對待戰）本來就在城門裡面，不必重走 */
 const ZONE_AMBUSH_SAY="機關驚動了守在這裡的怪物！打退牠們，門才會開。";
-const zoneEngineDone=()=>zoneWorld(ZONES.stage).solved.includes("engine3")||!!questState(ZONES.stage).pass||S.lit.includes(ZONES.stage);
+/* 只讀不建：問別區打通沒時不可生出空的分區紀錄，否則剛開局就被當成有沒存檔的進度 */
+const zonePeek=id=>(typeof Castle!=="undefined"?Castle.world().zones[id]:null)||S.quest?.[id]?.world||null;
+const zoneShortOpen=(id,...flags)=>{const w=zonePeek(id);return !!w&&(!!w.short?.includes("trunk")||flags.some(f=>!!w.solved?.includes(f)))};
+const zoneEngineDone=()=>!!zonePeek(ZONES.stage)?.solved?.includes("engine3")||!!S.quest?.[ZONES.stage]?.pass||S.lit.includes(ZONES.stage);
 const Zones={
   active:id=>ZONES.on&&id===ZONES.stage,
   data(key,at,keep={}){
@@ -1893,7 +1896,7 @@ if(typeof Castle!=="undefined"){
         {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
         {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
         {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",teleport:true,needMsg:"機房的機關還沒解完。", /* 機房解完（或已待戰、點亮），大門直通守衛廳（守衛廳的門回到這裡） */
-          ready:()=>zoneWorld("pro-01").solved.includes("engine3")||!!questState("pro-01").pass||S.lit.includes("pro-01")},
+          ready:()=>zoneEngineDone()},
         {id:"side-engine",dir:"right",to:"engine1",at:"to-court",grate:true,ready:()=>zoneEngineDone(),needMsg:"側廊的鐵柵還關著。內門機房的機關解完才會開。",toX:80,toY:GROUND_Y}, /* 大門改通守衛廳後，從側廊回機房 */
         {id:"cut-water",dir:"down",to:"water3",at:"short-water",pass:"ride",stopOnly:true,x:1760,w:120,needShort:"water",needMsg:"側井的鐵柵鎖著。拿到水滴的鑰匙才打得開。",land:[1660,GROUND_Y]},
         {id:"cut-tower",dir:"up",to:"tower3",at:"short-tower",pass:"ride",stopOnly:true,x:1970,w:120,needShort:"tower",needMsg:"配重台收在上面。拿到月亮的鑰匙才放得下來。",land:[1860,GROUND_Y]},
@@ -1911,7 +1914,7 @@ if(typeof Castle!=="undefined"){
         {id:"to-tower3",dir:"right",to:"tower3",at:"back",need:"tower2-fight",label:"下一間",toX:80,toY:GROUND_Y}],
       tower3:[{id:"to-tower2",dir:"left",to:"tower2",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
         {id:"short-tower",dir:"down",to:"court",at:"cut-tower",pass:"ride",x:1110,w:120,needShort:"tower",needMsg:"台座上的鑰匙還沒拿。",land:[1005,GROUND_Y]}],
-      water1:[{id:"to-court",dir:"up",to:"court",at:"water",pass:"hole",x:120,land:[280,GROUND_Y]},
+      water1:[{id:"to-court",dir:"up",to:"court",at:"water",pass:"hole",x:285,land:[280,GROUND_Y]},
         {id:"to-water2",dir:"right",to:"water2",at:"back",need:"water1",label:"下一間",toX:80,toY:GROUND_Y}],
       water2:[{id:"to-water1",dir:"left",to:"water1",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
         {id:"to-water3",dir:"right",to:"water3",at:"back",y:285,need:"water2-fight",needMsg:"高台的門卡著。要讓箱子浮在發亮的卡槽上。",label:"下一間",toX:80,toY:GROUND_Y}],

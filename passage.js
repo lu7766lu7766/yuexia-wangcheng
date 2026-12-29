@@ -286,7 +286,8 @@ const Passage={
     }
     if(op.pass==="ride")H.cage=this.buildCage(room,H);
     H.shut=!!this.why(room,op);
-    if(H.lid)H.lid.body.enable=op.pass==="ride"||H.shut;
+    if(H.cage)this.hideCage(room,H);
+    if(H.lid)H.lid.body.enable=(op.pass==="ride"&&!H.hidden)||(op.pass!=="ride"&&H.shut);
     if(!H.shut)for(const g of H.grate)g.setVisible(false);
     return H;
   },
@@ -418,9 +419,15 @@ const Passage={
     })??live();
   },
   /* ---------- 升降籠 ---------- */
+  /* show：台子還沒升起之類的時候，籠子先不出現，也不能踩 */
+  hideCage(room,H){
+    H.hidden=!!H.op.show&&!H.op.show(room);
+    H.cage.box.setVisible(!H.hidden);H.cage.plate.setVisible(!H.hidden&&!!this.why(room,H.op));
+    if(H.op.show&&H.lid&&!room.passage?.riding)H.lid.body.enable=!H.hidden;
+  },
   buildCage(room,H){
     const s=room.s,w=H.x1-H.x0,c=s.add.container(H.op.x,H.y).setDepth(3.4);
-    if(s.textures.exists("p93-cage"))c.add(s.add.image(0,0,"p93-cage").setOrigin(.5,.9).setScale(.5));
+    if(s.textures.exists("p93-cage"))c.add(s.add.image(0,0,"p93-cage").setOrigin(.5,.9).setScale(.5*w/PASSAGE.width,.5*Math.max(.82,Math.min(1,w/PASSAGE.width))));
     else if(s.textures.exists("c1-lift")&&s.textures.exists("c1-lift-chain")){
       for(const x of [-w/2+10,w/2-10])c.add(s.add.tileSprite(x,4,28,620,"c1-lift-chain").setOrigin(.5,1).setTileScale(.35,.35).setAlpha(.9));
       c.add(s.add.image(0,-5,"c1-lift").setOrigin(.5,.05).setDisplaySize(w+22,42));
@@ -435,18 +442,19 @@ const Passage={
       c.add(g);
     }
     /* 沒開放：鐵板蓋住，籠子不動 */
-    const plate=s.add.graphics().setDepth(3.6);
-    plate.fillStyle(0x3a3f55,1).fillRect(H.x0,H.y-4,w,14);plate.lineStyle(2,0x8d94b8,1).strokeRect(H.x0,H.y-4,w,14);
-    for(let x=H.x0+16;x<H.x1;x+=30)plate.fillStyle(0xb8bedc,1).fillCircle(x,H.y+3,3);
+    let plate;
+    if(s.textures.exists("p93-grate")){plate=s.add.image(H.op.x,H.y+3,"p93-grate").setDepth(3.6);plate.setScale((w+8)/plate.width,.5)}
+    else{
+      plate=s.add.graphics().setDepth(3.6);
+      plate.fillStyle(0x3a3f55,1).fillRect(H.x0,H.y-4,w,14);plate.lineStyle(2,0x8d94b8,1).strokeRect(H.x0,H.y-4,w,14);
+    }
     return {box:c,plate,armed:false,stand:0,H};
   },
   cageAt(room,C,offset){
     C.box.y=C.H.y+offset;
-    const s=room.s,b=s.hero.body,foot=C.H.y+offset;
-    if(C.H.op.stopOnly){
-      /* 從物理步切進遠處的籠子時，Arcade 可能還有上一房的水平位移。 */
-      s.hero.setPosition(C.H.op.x,foot);s.syncHeroBody();room.lastX=C.H.op.x;
-    }else{b.position.y=foot-b.height;b.updateCenter();s.hero.y=foot}
+    const s=room.s,b=s.hero.body;
+    /* 人和碰撞框一起對到籠底：Arcade 可能還留著上一房或上一格的位移，不同步人會浮起來或沉下去。 */
+    s.hero.setPosition(C.H.op.x,C.H.y+offset);s.syncHeroBody();room.lastX=C.H.op.x;
     b.setVelocity(0,0);b.blocked.down=true;
   },
   rideStart(room,C,from,to,mode){
@@ -632,9 +640,7 @@ const Passage={
     const locked=time<s.hurtUntil; /* 擊退硬直中：缺口接住人、口子和籠子都不走 */
     for(const H of st.holes){
       H.why=this.why(room,H.op);
-      if(H.cage){ /* show：台子還沒升起之類的時候，籠子先不出現 */
-        H.hidden=!!H.op.show&&!H.op.show(room);
-        H.cage.box.setVisible(!H.hidden);H.cage.plate.setVisible(!H.hidden&&!!H.why);continue}
+      if(H.cage){this.hideCage(room,H);continue}
       const shut=H.flight?!!this.barred(room,H.op):!!H.why;
       /* 講話、演出中不改開合：解開的那一下鐵柵要讓人看得到 */
       if(shut!==H.shut&&!QuestUi.open)this.setShut(room,H,shut);

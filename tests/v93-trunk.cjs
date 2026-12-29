@@ -521,7 +521,7 @@ for (const job of JOBS) {
     await walkOut(page, -1, 'ch1-ante'); await still(page);
     assert.equal((await where(page)).y, 140);
     await show(page, '50-ante');
-    await walk(page, 170); await jumpOut(page, 'ch1-fork'); await still(page);
+    await walk(page, 285); await jumpOut(page, 'ch1-fork'); await still(page);
     assert.equal((await where(page)).y, 360);
     if (job === 'builder') await verifyEntries(page, [['ch1-fork', 'stairs-ante', 885, 360], ['ch1-ante', 'stairs', 290, 470]]);
   });

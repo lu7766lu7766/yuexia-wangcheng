@@ -236,8 +236,8 @@
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
         {id:"to-sort1",dir:"left",to:"sort-1",at:"to-trunk",y:256,grate:true,band:[0,285],needMsg:"分揀室還沒開放。"}, /* v93 分揀室：西翼高台左緣 */
-        {id:"short-sort",dir:"up",to:"sort-8",at:"short-sort",pass:"ride",x:275,land:[420,GROUND_Y],
-          ready:()=>{const w=zoneWorld("pro-04");return w.short.includes("trunk")||w.solved.includes("sort-short")},
+        {id:"short-sort",dir:"up",to:"sort-8",at:"short-sort",pass:"ride",stopOnly:true,x:275,land:[420,GROUND_Y],
+          ready:()=>zoneShortOpen("pro-04","sort-short"),
           needMsg:"這條廢信滑道要從分揀室那一邊打通。"}
       ],
       "trunk-hall":[
@@ -263,8 +263,8 @@
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
         {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",pass:"hole",x:1570,land:[1420,GROUND_Y]},
         {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",pass:"hole",x:890,land:[760,GROUND_Y]}, /* v93 回信室：上層迴廊三階石台頂口 */
-        {id:"short-reply",dir:"up",to:"reply-8",at:"short-reply",pass:"ride",x:640,land:[500,GROUND_Y],
-          ready:()=>{const w=zoneWorld("pro-05");return w.short.includes("trunk")||w.solved.includes("reply-short")},
+        {id:"short-reply",dir:"up",to:"reply-8",at:"short-reply",pass:"ride",stopOnly:true,x:640,land:[500,GROUND_Y],
+          ready:()=>zoneShortOpen("pro-05","reply-short"),
           needMsg:"這台升降籠要從回信室那一邊放下來。"}
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],

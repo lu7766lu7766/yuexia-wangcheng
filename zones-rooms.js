@@ -620,7 +620,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 水道一：認識排水 ---------- */
   water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
-    steps:[{x1:80,x2:240,top:360,mat:"iron"},{x1:80,x2:245,top:250,mat:"iron"},{x1:70,x2:230,top:140,mat:"iron"}],
+    steps:[{x1:80,x2:240,top:360,mat:"iron"},{x1:80,x2:245,top:250,mat:"iron"},{x1:205,x2:365,top:140,mat:"iron"}],
     afterMobs:{mobs:[[725,"imp"],[890,"skeleton"]],range:[300,940]},
     goal:"目標：讓鐵閘升起來",doneGoal:"目標：走進下一間",
     intro:"鐵閘泡在水裡，關得緊緊的。牆上的水管接著那個藍色閥門。",doneText:"水排掉了，鐵閘升起來了！",

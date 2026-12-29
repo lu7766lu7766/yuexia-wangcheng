@@ -140,7 +140,7 @@ test('第 3 對 前庭↔水道：蓋著跳不下去；掀開後走過和從高�
   await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.quest.key === 'water1', null, { timeout: 8000 }); await page.keyboard.up('Space');
   await settled(page, 'water1'); await quiet(page); await shot(page, 'p3-water-landed');
   await stays(page, 'water1');
-  await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 140, 140);
+  await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 270, 140);
   await shot(page, 'p3-water-before');
   await jumpOut(page, 'court');
   at = await where(page); assert.equal(at.y, 470); assert.ok(at.x < 470 || at.x > 620, `落在井旁 ${at.x}`); await stays(page, 'court');
@@ -330,7 +330,7 @@ test('手機 844×390 觸控：前庭三階石台上城樓、走回缺口下來�
   await stick(-1); await page.waitForFunction(() => battleScene?.quest?.key === 'court', null, { timeout: 10000 }); await stick(0);
   await settled(page, 'court'); await quiet(page);
   await enter(page, 'water1', 'to-court');
-  await go(320); await leap(200, 360); await leap(170, 250); await leap(140, 140);
+  await go(320); await leap(200, 360); await leap(170, 250); await leap(270, 140);
   await shot(page, 'p3-mobile-before');
   await out('court'); await shot(page, 'p3-mobile-landed');
   assert.equal((await where(page)).y, 470);
