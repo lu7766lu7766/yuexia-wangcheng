@@ -6,7 +6,7 @@
 (function registerChapterOne(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd90/trunk/";
-  const bossOpen=()=>zoneWorld("ch1").solved.includes("nameless")||Castle.stageStatus("無名骸骨","ch1-boss").open;
+  const bossOpen=()=>!!zonePeek("ch1")?.solved?.includes("nameless")||Castle.stageStatus("無名骸骨","ch1-boss").open;
   /* 紋理鍵照美術工作單。圖沒載到時，升降台、鎖鏈、石牌由下面的 canvas 畫替身。 */
   const TEX={
     /* 升降台和前廳的房寬只有一畫面，寬背景兩側的骨柱會被裁掉，用抽掉中段暗處的窄版 */
@@ -120,7 +120,7 @@
       steps:[
         {x1:175,x2:355,top:360,mat:"bone"},
         {x1:60,x2:235,top:250,mat:"bone"},
-        {x1:190,x2:370,top:140,mat:"bone"} /* 頂口避開左上角的血條 */
+        {x1:170,x2:350,top:140,mat:"bone"} /* 頂口避開左上角的血條 */
       ],
       goal:"目標：看看最裡面那扇門",intro:"滿地都是沒有字的石牌。",
       things:[

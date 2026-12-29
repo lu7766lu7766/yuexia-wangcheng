@@ -275,7 +275,7 @@ test('包6 巨人（45～47 與捷徑）：未解、已解、反向、關區、�
   await run(page, () => { zoneWorld('ch1-giant').solved.push('giant-8'); });
   await enter(page, 'giant-8', 'to-9');
   await shot(page, 'v93-giant8-cage');
-  await walk(page, 1555, 12);
+  await walk(page, 1548, 12);
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await settled(page, 'ch1-fork'); await stays(page);
   assert.ok(await run(page, () => zoneWorld('ch1-giant').short.includes('trunk') && zoneWorld('ch1-giant').solved.includes('giant-8')), '寫入 short 與 setFlag');

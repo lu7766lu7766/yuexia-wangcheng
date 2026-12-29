@@ -512,12 +512,12 @@ test('giant-8 的捷徑籠要先解開起身廳：飛上高廊也不能先搭下
   const page = await open(t);
   await give(page, 'wolf', 'mist', 'bat', 'airJump');
   await go(page, 'giant-8', 'to-7');
-  await put(page, 1555, 240); await landed(page);
+  await put(page, 1548, 240); await landed(page);
   await press(page, 'ArrowDown'); await page.waitForTimeout(600);
   assert.deepEqual(await run(page, () => [battleScene.quest.key, zoneWorld('ch1-giant').short.includes('trunk')]), ['giant-8', false]);
   assert.match((await at(page)).say, /先讓石巨人站起來/);
   await run(page, () => zoneWorld('ch1-giant').solved.push('giant-8'));
-  await go(page, 'giant-8', 'to-7'); await put(page, 1555, 240); await landed(page);
+  await go(page, 'giant-8', 'to-7'); await put(page, 1548, 240); await landed(page);
   await page.waitForFunction(() => battleScene.quest.key === 'ch1-fork', null, { timeout: 10000 });
   assert.equal(await run(page, () => zoneWorld('ch1-giant').short.includes('trunk')), true);
 });

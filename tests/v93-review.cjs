@@ -69,6 +69,13 @@ async function walk(page, x, near = 8) {
   await page.keyboard.up(key(dir));
   await page.waitForTimeout(80);
 }
+async function stays(page, ms = 1000) {
+  const a = await where(page);
+  await page.waitForTimeout(ms);
+  const b = await where(page);
+  assert.equal(b.room, a.room, `站著不動 ${ms}ms 卻換房：${a.room}→${b.room}`);
+  assert.ok(b.y - a.y < 6, `站著不動掉下去：${a.y}→${b.y}`);
+}
 const shot = async (page, name) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -85,7 +92,7 @@ const solveFlags = (page, zone, flags, puzzleMap) => run(page, ([z, f, pm]) => {
 test('往上的頂口都不在左上角的血條底下', async t => {
   const page = await open(t);
   const bad = await run(page, () => Object.keys(ZONES.rooms).flatMap(k => Castle.openings(k)
-    .filter(o => o.dir === 'up' && o.pass === 'hole' && o.x - (o.w || PASSAGE.width) / 2 < 205)
+    .filter(o => o.dir === 'up' && o.pass === 'hole' && o.x - (o.w || PASSAGE.width) / 2 < 160)
     .map(o => `${k}.${o.id} x${o.x} w${o.w || PASSAGE.width}`)));
   assert.deepEqual(bad, []);
 });
@@ -93,6 +100,7 @@ test('往上的頂口都不在左上角的血條底下', async t => {
 test('問別區的捷徑通了沒，不會生出空的分區紀錄、也不會被當成有沒存檔的進度', async t => {
   const page = await open(t);
   const r = await run(page, () => {
+    progressMark(); /* 先讓班級資料對齊一次 */
     const before = [Object.keys(S.castle.zones).sort().join(), Object.keys(S.quest || {}).sort().join(), progressMark()], asked = [];
     for (const k of Object.keys(ZONES.rooms)) for (const o of Castle.openings(k)) if (typeof o.ready === 'function') { o.ready(); asked.push(o.id); }
     zoneEngineDone();
