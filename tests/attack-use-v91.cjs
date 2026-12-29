@@ -159,7 +159,7 @@ test('回信室追逐中：攻擊鍵照常揮武器，不會拉到機關；關�
   const on = await stand(); assert.ok(['new', 'seen'].includes(on.mark), '頭上有驚嘆號');
   const swung = await press();
   assert.equal(swung.uses, 0, '追逐中不觸發'); assert.ok(swung.seq > on.seq, '照常揮武器');
-  await page.evaluate(() => { battleScene.quest.replyState.toggleChase(false); v91.step(90); });
+  await page.evaluate(() => { battleScene.quest.replyState.toggleChase(false); v91.put(v91.lever.x + 130); v91.step(90); }); /* v93 進房就落在這根把手旁邊：先走開再回來，才不算「剛進房」 */
   await stand(); assert.equal((await press()).uses, 1, '關掉追逐就能用');
 });
 

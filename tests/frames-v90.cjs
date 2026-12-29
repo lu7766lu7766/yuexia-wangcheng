@@ -161,7 +161,19 @@ async function edge(page, key, dir) {
   finally { await page.keyboard.up(arrow); }
   await inRoom(page, key);
 }
-/* 第 6 房：伏擊打退（怪物直接清掉，戰鬥本身不在這裡測）→ 走上樓梯 */
+/* 爬上 frames-6 霧牆後的三階石台跳進天花板缺口 */
+async function hopUp(page, x, top) {
+  const from = (await hero(page)).x, dir = Math.abs(from - x) < 12 ? 0 : Math.sign(x - from);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf', timeout: 8000 });
+  await page.keyboard.down('Space');
+  if (dir) {
+    await page.keyboard.down(dir < 0 ? 'ArrowLeft' : 'ArrowRight');
+    await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir], { polling: 'raf', timeout: 8000 });
+    await page.keyboard.up(dir < 0 ? 'ArrowLeft' : 'ArrowRight');
+  }
+  await page.waitForTimeout(260); await page.keyboard.up('Space');
+  await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 8, top, { timeout: 8000 });
+}
 async function climb(page) {
   /* FOES.off 會讓小怪隱形又沒有身體，房間當場就算清光：這一房要開著才驗得到真的出怪 */
   await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
@@ -170,7 +182,7 @@ async function climb(page) {
   await page.waitForFunction(() => battleScene.mobs.countActive(true) > 0, null, { timeout: 8000 });
   await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => [battleScene.mobs.getChildren().filter(m => !m.getData('dead') && m.visible && m.body?.enable).length,
-    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [2, true, false], '兩隻怪真的站在場上，打退前樓梯不通');
+    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [2, true, false], '兩隻怪真的站在場上，打退前缺口不通');
   await shot(page, 'frames-6-mid');
   for (let i = 0; i < 40 && !await done(page, 'frames-ambush'); i++) {
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) if (m.active && !m.getData('dead') && m.body?.enable) battleScene.damageMob(m, 99999, 1, false, 0); });
@@ -179,7 +191,7 @@ async function climb(page) {
   assert.ok(await done(page, 'frames-ambush'), '伏擊打退');
   await idle(page); await shot(page, 'frames-6-solved');
   await page.evaluate(() => { FOES.off = true; });
-  /* v92：石座拿透明薄紗 → 化霧稍微升起、飄過缺口 → 還原上樓梯 */
+  /* v92：石座拿透明薄紗 → 化霧稍微升起、飄過缺口 → 還原踩石台跳上頂口 */
   assert.equal(await page.evaluate(() => abilityOwned('mist')), false);
   await page.waitForFunction(() => battleScene.quest.thing('ability-mist').use, null, { timeout: 8000 });
   await press(page, 'ability-mist');
@@ -193,9 +205,12 @@ async function climb(page) {
   await page.keyboard.press('Digit3', { delay: 90 });
   await page.waitForFunction(() => battleScene.form === '人' && battleScene.quest.route.done, null, { timeout: 8000 });
   await ground(page);
-  await moveTo(page, await page.evaluate(() => Castle.openings('frames-6').find(o => o.id === 'to-f7').x), 470);
-  await page.keyboard.down('ArrowUp');
-  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-7', null, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowUp'));
+  await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length === 3, null, { timeout: 8000 });
+  await walk(page, 940); await hopUp(page, 980, 360);
+  await walk(page, 1020); await hopUp(page, 1070, 250);
+  await walk(page, 1020); await hopUp(page, 990, 140);
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-7', null, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
   await inRoom(page, 'frames-7');
 }
 
@@ -209,14 +224,13 @@ for (const [label, opts] of [['建造師・桌機', { job: 'builder' }], ['維�
       await shot(page, key + '-enter');
       await solveRoom(page, key, n === '2' ? 1 : 4);
       await shot(page, key + '-solved');
-      if (n === '2' || n === '3' || n === '5') await edge(page, 'frames-' + (+n + 1), 'right');
-      else { await press(page, 'slot-gate'); await inRoom(page, 'frames-5'); }
+      await edge(page, 'frames-' + (+n + 1), 'right');
     }
     await shot(page, 'frames-6-enter');
     await climb(page);
     await shot(page, 'frames-7-enter');
     await solveRoom(page, 'frames-7', 8); await shot(page, 'frames-7-solved');
-    await press(page, 'slot-gate'); await inRoom(page, 'frames-8');
+    await edge(page, 'frames-8', 'right');
     await shot(page, 'frames-8-enter');
     await solveRoom(page, 'frames-8', 12); await shot(page, 'frames-8-solved');
     await press(page, 'guard-door'); await inRoom(page, 'frames-9'); await shot(page, 'frames-9-enter'); await memory(page, 'frames-9');
@@ -306,12 +320,15 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   const page = await open(t);
   await go(page, 'frames-1', 'to-f2');
   await walk(page, 930);
-  await pressUp(page); await page.waitForTimeout(600);
-  assert.equal(await page.evaluate(() => battleScene.quest.key), 'frames-1', '人鑽不進裂縫');
+  await pressUp(page); await page.waitForTimeout(400);
+  await page.keyboard.down('Space'); await page.waitForTimeout(450); await page.keyboard.up('Space');
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => battleScene.quest.key), 'frames-1', '人跳不進霧道');
   await page.evaluate(() => { grantAbility('mist', 'test'); save(true); });
   await page.keyboard.press('Digit3');
   await page.waitForFunction(() => battleScene.form === '霧', null, { timeout: 5000 });
-  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-10', null, { timeout: 8000 }); /* 霧在裂縫前就飄進去了 */
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-10', null, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
   await inRoom(page, 'frames-10');
   await shot(page, 'frames-10-enter');
   await press(page, 'frames-c1');
@@ -319,16 +336,18 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   await shot(page, 'frames-10-solved');
   await page.waitForTimeout(1500);
   await moveTo(page, 200, 470);
-  await page.keyboard.down('ArrowDown');
-  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-1', null, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowDown'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-1', null, { timeout: 8000 });
   await inRoom(page, 'frames-1');
-  /* 出口台的梯子通回岔路廳 */
+  /* 出口台的升降籠通回岔路廳 */
   await go(page, 'frames-8', 'to-f7');
   await solveRoom(page, 'frames-8');
-  assert.ok((await world(page)).short.includes('trunk'), '捷徑打開');
-  await press(page, 'short-fork');
+  await walk(page, 388, 12);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await inRoom(page, 'ch1-fork');
-  await press(page, 'short-frames');
+  assert.ok((await world(page)).short.includes('trunk'), '搭過捷徑籠才寫旗標');
+  await walk(page, 1700, 20);
+  await walk(page, 1800, 16);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-8', null, { timeout: 10000 });
   await inRoom(page, 'frames-8');
   assert.ok((await hero(page)).bottom < 245, '回到出口台上');
 });
@@ -537,12 +556,31 @@ test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得�
   await page.evaluate(() => { zoneWorld('ch1-frames').solved.push('frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-ambush', 'frames-7', 'frames-8', 'frames-guard'); zoneWorld('ch1-frames').short.push('trunk'); save(true); });
   const rooms = ['ch1-fork', ...Array.from({ length: 10 }, (_, i) => 'frames-' + (i + 1))];
   const pairs = await page.evaluate(list => list.flatMap(k => Castle.openings(k).filter(o => o.to && !o.ability && (k.startsWith('frames') || o.to.startsWith('frames')))
-    .map(o => ({ from: k, to: o.to, id: o.id, dir: o.dir, kind: o.kind || '', x: o.x, y: o.y }))), rooms);
+    .map(o => ({ from: k, to: o.to, id: o.id, dir: o.dir, kind: o.kind || '', pass: o.pass || '', x: o.x, y: o.y }))), rooms);
   assert.ok(pairs.length >= 18, '開口數 ' + pairs.length);
   for (const p of pairs.filter(p => p.from !== 'frames-1' || p.to !== 'frames-10')) { /* 密室要變霧，另一條測 */
     await go(page, p.from, p.id);
     assert.ok((await hero(page)).bottom <= 476, `${p.from} 從 ${p.id} 進房後站得住`);
-    if (p.kind === 'door' || p.kind === 'stair') {
+    if (p.pass === 'ride') {
+      if (p.y && p.y < 300) { await page.evaluate(() => { const w = zoneWorld('ch1-frames'); if (!w.solved.includes('frames-8')) w.solved.push('frames-8'); }); await go(page, p.from, 'to-guard'); }
+      await moveTo(page, p.x, p.y ?? 470);
+      await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 15000 }).catch(() => assert.fail(`${p.from}→${p.to} 搭升降籠沒過去`));
+      await inRoom(page, p.to);
+    } else if (p.pass === 'hole') {
+      if (p.dir === 'up') {
+        await page.evaluate(() => { const r = battleScene.quest.route; if (r) r.done = true; });
+        await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length === 3, null, { timeout: 8000 });
+        await walk(page, 940); await hopUp(page, 980, 360);
+        await walk(page, 1020); await hopUp(page, 1070, 250);
+        await walk(page, 1020); await hopUp(page, 990, 140);
+        await page.keyboard.down('Space');
+        await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
+      } else {
+        await walk(page, p.x, 12);
+        await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 8000 }).catch(() => assert.fail(`${p.from}→${p.to} 掉缺口沒過去`));
+      }
+      await inRoom(page, p.to);
+    } else if (p.kind === 'door' || p.kind === 'stair') {
       const x = p.x ?? await page.evaluate(() => battleScene.quest.data.exit); /* 守衛房的門由房間自己管 */
       await moveTo(page, x, p.y ?? 470);
       await pressUp(page);

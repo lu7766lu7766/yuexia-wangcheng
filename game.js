@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="92.2";
+const GAME_VERSION="93";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -3849,7 +3849,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     [this.bgFar, this.bgMid].forEach(bg=>{bg.tileScaleX=.95;bg.tileScaleY=.95});
     /* 有缺口的地面切成幾段：長廊的斷橋、城門分區房間的缺口 */
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
-    const spans=[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
+    const spans=zroom?Passage.spans(this.cfg.zone,gaps,this.worldW) /* v93 通路缺口另外鋪蓋子 */
+      :[0,...gaps.flatMap(g=>[g.from,g.to]),this.worldW].reduce((all,x,i,a)=>i%2?[...all,[a[i-1],x]]:all,[]);
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面；padL 同理讓開左下搖桿 */
     this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
     this.padR=zroom?.padR??(zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0);
@@ -3880,6 +3881,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.queuedDash=0;this.dashHintUntil=0;
     this.actionLift=0;this.comboRestUntil=0;this.comboRestFrom=0;this.sweatAt=0;this.effortSeq=-1;this.lunge=null;this.boomerang=null;this.trail=null;this.meleeContact=null;this.cast=null;this.quake=null;this.quakeAir=new Map();this.magicReadyAt=0;this.kbMagicTap=false;
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
+    const beforeHero=new Set(this.children.list);
     this.actionFx=this.add.graphics().setDepth(11);this.effortFx=this.add.graphics().setDepth(11); /* 職技會移動 actionFx 的原點，普攻蓄力與喘息條另用一層 */
     this.chargeFlames=this.chargeFx=this.chargeGlow=this.chargeColumn=this.starShow=this.chargeText=this.chargeBounds=null;
     if(this.cfg.jobKey==="appraiser"){
@@ -3937,6 +3939,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.heroVisual=this.add.sprite(this.hero.x,this.hero.y,sheet,0).setDepth(10);
     this.heroVisualFrame=null;
     this.buildDress();
+    this.passageSkip=this.children.list.filter(o=>!beforeHero.has(o)); /* v93 主角和身上的特效：換房截圖不拍 */
     this.heroAttackLean=null;
     this.heroLean=0;this.landSquashUntil=0;
     this.atkPoseUntil=0;this.hurtUntil=0;
@@ -5713,7 +5716,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(b.bottom<=top+2&&y<0&&this.form==="霧"&&this.hero.x>DEMO.fenceX&&!this.flyCapTold){this.flyCapTold=true;setMsg("霧飄不到高台，要用蝠飛上去。",true)}
     if(b.bottom<top)v=Math.max(v,Math.min(160,(top-b.bottom)*6)); /* 超過上限就緩緩降回來 */
     else if(v<0)v=Math.max(v,(top-b.bottom)*1000/dt);
-    if(b.bottom>=GROUND_Y){
+    if(b.bottom>=GROUND_Y&&!this.quest?.passage?.holes.some(h=>h.lid&&!h.lid.body?.enable&&this.hero.x>h.x0&&this.hero.x<h.x1&&h.y>=GROUND_Y-1)){
       if(b.bottom>GROUND_Y){this.hero.y-=b.bottom-GROUND_Y;this.syncHeroBody()}
       v=Math.min(v,0);
     }else if(v>0)v=Math.min(v,(GROUND_Y-b.bottom)*1000/dt);
@@ -5790,6 +5793,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(y>=floor)af.vy=0;
     }
     this.hero.setPosition(x,y);
+    af.atExit=false;
     if(over&&running&&!this.fxReduced&&time-(af.fxAt||0)>75){
       af.fxAt=time;
       if(y>=GROUND_Y-2)this.fxDust(x-af.face*30,y+3,1.05,.5);
@@ -5797,6 +5801,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(x!==want){
       if(fenced!==want&&(over||af.hold)&&!af.told){af.told=true;setMsg("鐵柵欄擋住了狼：用霧穿過去，或用蝠飛越。")}
       if(boss&&!af.rush&&this.wolfHurt(this.boss.x))return false;
+      if(!boss&&fenced===want&&this.quest?.dashExit?.(af.face)){af.atExit=true;return false} /* 開著的出口：不反彈、不降速，這一格就換房 */
       if(fast){this.startWolfBounce(af,time);return false}
       af.run=af.ran=0;af.v=base; /* 頂著牆不會累積速度 */
       return over;
@@ -8068,7 +8073,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
 
     /* ===== 形態移動 ===== */
     this.batRising=false;
-    if(this.autoForm){
+    if(this.autoForm&&!this.passageWait){ /* 換房等圖時狼衝凍住，不前進也不結束 */
       const af=this.autoForm,fromX=this.hero.x;
       this.face=af.face;
       if(af.form==="狼"){
@@ -8154,7 +8159,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.hero.y-=this.hero.body.bottom-GROUND_Y; this.hero.setVelocityY(0);
       this.syncHeroBody();}
     /* 怪物 AI */
-    if(this.eliteDrawn){this.eliteG.clear();this.eliteDrawn=false}
+    if(this.eliteDrawn){this.eliteG?.clear();this.eliteDrawn=false}
     this.mobs.getChildren().forEach(m => {
       if (m.getData("dead") || !m.body || !m.body.enable) return;
       if (m.getData("fly")&&!this.quakeAir.has(m)) m.setVelocityY(m.elite?this.eliteFloat(m):Math.sin(this.time.now/420+m.getData("phase"))*36);

@@ -49,11 +49,6 @@ const CastleMap=(()=>{
     const from={},goal=findGoal(rooms,cur,from);
     return {rooms,zones,cur,progress,goal,goalFrom:from[goal]||""};
   }
-  /* 走得過去嗎：跟 ZoneRoom.checkEdge 讀同一份旗標；要變身能力的捷徑不算主線 */
-  function passable(op,fromKey){
-    const zid=Castle.zoneOf(fromKey),to=Castle.roomDef(op.to);
-    return !!to&&to.built&&Castle.isOpen(to.zone)&&!op.ability&&(!op.need||has(zid,"solved",op.need))&&(!op.needShort||has(zid,"short",op.needShort));
-  }
   /* 下一個可達目標：從現在的房間往外找最近的「沒去過、機關沒解、守衛沒打」；歇腳間和密室排在最後 */
   function findGoal(rooms,cur,from={}){
     const todo=key=>{
@@ -69,7 +64,13 @@ const CastleMap=(()=>{
       const key=queue[i],want=todo(key);
       if(want===2)return key;
       if(want===1&&!spare)spare=key;
-      for(const op of Castle.openings(key))if(!seen.has(op.to)&&passable(op,key)){seen.add(op.to);from[op.to]=key;queue.push(op.to)}
+      for(const op of Castle.openings(key)){
+        if(seen.has(op.to))continue;
+        if(Passage.passable(op,key)){seen.add(op.to);from[op.to]=key;queue.push(op.to);continue} /* 和換房同一套判定 */
+        /* 只差能力、能力道具就在這一間：目標指回這裡，不指到走不到的房 */
+        const need=Passage.routeKey(key,op);
+        if(need&&!abilityUsable(need)&&ZONES.rooms[key]?.abilityPickup?.key===need&&Passage.reachable(op,key)&&Passage.passable({...op,needRoute:null},key))return key;
+      }
     }
     return spare;
   }
@@ -81,6 +82,48 @@ const CastleMap=(()=>{
     return String(text||"").replace(/^目標：/,"");
   }
   const roomTitle=r=>r.zoneName+"｜"+r.name;
+  /* ---------- 通路分類與狀態（一律問 Passage.passable／Passage.reachable，不寫死房名） ---------- */
+  const PASS_RANK={boat:9,ride:8,flight:7,hole:6,guard:5,rest:4,high:3,door:2,edge:1};
+  const STATE_RANK={closed:4,form:3,shortcut:2,locked:1,open:0};
+  const STATE_TEXT={open:"走得過",locked:"機關未解",shortcut:"捷徑未通",form:"要變身",closed:"老師沒開"};
+  const PASS_TEXT={hole:"上下缺口",ride:"升降籠",boat:"船",flight:"飛行通道",high:"高低出口",guard:"守衛門",rest:"歇腳間",door:"門",edge:"通路"};
+  const FORM_TEXT={bat:"蝙蝠",mist:"霧",wolf:"狼",airJump:"二段跳"};
+  const GY=()=>typeof GROUND_Y==="number"?GROUND_Y:470;
+  function opForms(op,fromKey){
+    const set=new Set([].concat(op?.ability||[]));
+    if(fromKey&&typeof Passage!=="undefined"){
+      const rk=Passage.routeKey(fromKey,op);
+      if(rk)set.add(rk);
+    }
+    return [...set].filter(Boolean);
+  }
+  const isShortcutOp=(op,backOp)=>!!(op?.needShort||op?.short||backOp?.short||/^short-|^cut-/.test(op?.id||""));
+  const isHighExit=op=>!!op&&(op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.pass!=="boat"&&Number.isFinite(op.y)&&Math.abs(op.y-GY())>=40;
+  function classifyPass(op,toRoom,fromRoom){
+    if(!op)return "edge";
+    if(op.pass==="boat")return "boat";
+    if(op.pass==="ride"||op.kind==="lift")return "ride";
+    if(op.pass==="flight")return "flight";
+    if(op.pass==="hole"||op.kind==="stair"||op.kind==="shaft"||op.kind==="well"||op.kind==="ladder")return "hole";
+    if(toRoom?.kind==="rest"||!!toRoom?.restId||fromRoom?.kind==="rest"||!!fromRoom?.restId)return "rest";
+    if(op.kind==="door"&&(toRoom?.kind==="guard"||toRoom?.kind==="boss"||!!toRoom?.bossId||fromRoom?.kind==="guard"||fromRoom?.kind==="boss"||!!fromRoom?.bossId))return "guard";
+    if(isHighExit(op))return "high";
+    if(op.kind==="door")return "door";
+    return "edge";
+  }
+  function evalOpState(op,fromKey,backOp){
+    if(!op)return "locked";
+    if(Passage.passable(op,fromKey))return "open";
+    const reach=Passage.reachable(op,fromKey);
+    const toDef=Castle.roomDef(op.to);
+    if(!toDef||!toDef.built||!Castle.isOpen(toDef.zone))return "closed";
+    const ab=[].concat(op.ability||[]).length>0||op.pass==="flight";
+    const rk=Passage.routeKey(fromKey,op);
+    const routeLock=!!rk&&typeof abilityUsable==="function"&&!abilityUsable(rk);
+    if(ab||(!reach&&!op.arriveOnly)||routeLock)return "form";
+    if(isShortcutOp(op,backOp))return "shortcut";
+    return "locked";
+  }
   function roomInfo(r){
     const bits=[roomTitle(r)];
     if(!r.visited)bits.push("還沒去過");
@@ -88,6 +131,16 @@ const CastleMap=(()=>{
     if(r.echo&&r.visited)bits.push(r.echoOn?"回音門已啟用":"回音門未啟用");
     if(r.guard)bits.push(r.beaten?"守衛已打贏":"守衛在這裡");
     if(r.chest)bits.push("還有寶箱沒拿");
+    if(r.visited){
+      const ops=Castle.openings(r.key);
+      if(ops.some(o=>o.pass==="boat"))bits.push("有船");
+      if(ops.some(o=>o.pass==="ride"))bits.push("有升降籠");
+      const fl=new Set();for(const o of ops)if(o.pass==="flight")for(const f of [].concat(o.ability||[]))fl.add(FORM_TEXT[f]||f);
+      if(fl.size)bits.push("有飛行通道（"+[...fl].join("、")+"）");
+      if(ops.some(o=>o.arriveOnly))bits.push("有只能抵達的口");
+      if(ops.some(o=>isShortcutOp(o)&&!Passage.passable(o,r.key)))bits.push("有捷徑未通");
+      if(ops.some(o=>!o.arriveOnly&&evalOpState(o,r.key)==="locked"))bits.push("有未解鎖的口");
+    }
     return bits.join("　");
   }
 
@@ -102,15 +155,82 @@ const CastleMap=(()=>{
     if(m!==null&&b.y+b.h===a.y)return {axis:"h",at:a.y,mid:m,dir:-1};
     return null;
   }
-  /* 走過的房間身上每一個開口：兩邊都走過＝通道；只走過一邊＝缺口；回不去的＝單向箭頭 */
+  /* 走過的房間身上每一個開口：兩邊都走過＝通道或走廊；只走過一邊＝缺口或短記號（不洩漏沒去過的地方） */
+  function matchBack(fromKey,op,toOps){
+    const list=toOps.filter(o=>o.to===fromKey);
+    if(!list.length)return null;
+    if(op.at){const hit=list.find(o=>o.id===op.at);if(hit)return hit}
+    const rev=list.find(o=>o.at&&o.at===op.id);
+    return rev||list[0];
+  }
   function links(m){
-    const out=new Map();
+    const out=new Map(),pairCount=new Map();
+    const pairKey=(ka,kb,opA,opB)=>{
+      const base=[ka,kb].sort().join("|");
+      const idA=opA?.id||"",idB=opB?.id||"";
+      const sub=ka<=kb?idA+"~"+idB:idB+"~"+idA;
+      return {base,key:base+"|"+sub};
+    };
+    const seenPair=new Set();
     for(const a of Object.values(m.rooms)){
       if(!a.visited)continue;
       for(const op of Castle.openings(a.key)){
         const b=m.rooms[op.to];if(!b)continue;
-        const id=[a.key,b.key].sort().join("|"),oneWay=!Castle.openings(b.key).some(o=>o.to===a.key);
-        if(!out.has(id))out.set(id,{id,a,b,oneWay,both:b.visited,seam:seam(a.g,b.g)});
+        const backOp=matchBack(a.key,op,Castle.openings(b.key));
+        const pk=pairKey(a.key,b.key,op,backOp);
+        if(seenPair.has(pk.key))continue;
+        seenPair.add(pk.key);
+        const n=(pairCount.get(pk.base)||0)+1;pairCount.set(pk.base,n);
+        const id=n===1?pk.base:pk.base+"#"+n;
+        const both=b.visited,s=seam(a.g,b.g);
+        let from=a,to=b,opF=op,opT=backOp,oneWay=false,arriveOnly=false,arriveEnd="",openDir=0,state="open";
+        if(!both){
+          /* 只走過 a：不讀 b 的鎖或秘密，避免洩漏沒去過的地方 */
+          arriveOnly=!!op.arriveOnly;
+          if(arriveOnly)arriveEnd=a.key;
+          oneWay=!arriveOnly&&!backOp;
+          state=arriveOnly?"locked":evalOpState(op,a.key,backOp);
+          if(s&&s.axis==="v"&&op.dir&&(op.dir==="left"||op.dir==="right")){/* 保留方向 */}
+        }else{
+          const aArr=!!op.arriveOnly,bArr=!!backOp?.arriveOnly;
+          if(!backOp){
+            oneWay=true;from=a;to=b;opF=op;opT=null;
+            state=evalOpState(op,a.key,null);
+          }else if(aArr&&!bArr){
+            oneWay=true;arriveOnly=true;arriveEnd=a.key;from=b;to=a;opF=backOp;opT=op;
+            state=evalOpState(backOp,b.key,op);
+          }else if(bArr&&!aArr){
+            oneWay=true;arriveOnly=true;arriveEnd=b.key;from=a;to=b;opF=op;opT=backOp;
+            state=evalOpState(op,a.key,backOp);
+          }else if(aArr&&bArr){
+            arriveOnly=true;state="locked";
+          }else{
+            const passA=Passage.passable(op,a.key),passB=Passage.passable(backOp,b.key);
+            const formA=!!(op.ability||op.pass==="flight"||op.needRoute),formB=!!(backOp.ability||backOp.pass==="flight"||backOp.needRoute);
+            if(!a.open||!b.open)state="closed";
+            else if(passA&&passB)state="open";
+            else if((!passA&&formA)||(!passB&&formB)){
+              const sA=passA?"open":evalOpState(op,a.key,backOp),sB=passB?"open":evalOpState(backOp,b.key,op);
+              state=STATE_RANK[sA]>=STATE_RANK[sB]?sA:sB;
+              if(passA)openDir=1;else if(passB)openDir=-1;
+            }else if(passA){state="open";openDir=1}
+            else if(passB){state="open";openDir=-1}
+            else{
+              const sA=evalOpState(op,a.key,backOp),sB=evalOpState(backOp,b.key,op);
+              state=STATE_RANK[sA]>=STATE_RANK[sB]?sA:sB;
+            }
+          }
+        }
+        const pF=classifyPass(opF,to,from),pT=opT&&both?classifyPass(opT,from,to):"edge";
+        const passKind=PASS_RANK[pF]>=PASS_RANK[pT]?pF:pT;
+        const formSet=new Set(opForms(opF,from.key));
+        if(opT&&both)for(const f of opForms(opT,to.key))formSet.add(f);
+        const forms=[...formSet];
+        const shortcut=isShortcutOp(opF,both?opT:null)||(both&&opT?isShortcutOp(opT,opF):false);
+        const high=isHighExit(opF)||(both&&isHighExit(opT));
+        const opY=Number.isFinite(opF.y)?opF.y:both&&Number.isFinite(opT?.y)?opT.y:null;
+        const realSeam=seam(from.g,to.g);
+        out.set(id,{id,a:from,b:to,op:opF,opBack:both?opT:null,oneWay,arriveOnly,arriveEnd,openDir,both,seam:realSeam,passKind,state,forms,shortcut,high,opY,dir:opF.dir||""});
       }
     }
     return [...out.values()];
@@ -123,7 +243,282 @@ const CastleMap=(()=>{
     return s.axis==="v"?{x:s.at+s.dir*.19,y:s.mid}:{x:s.mid,y:s.at+s.dir*.25};
   }
 
+  /* ---------- 遠距走廊繞行（沿格子間的溝槽走，絕對不穿過房間，交會不相通畫跨橋） ---------- */
+  let graphCache={sig:"",g:null};
+  function buildGutterGraph(rooms){
+    const list=Object.values(rooms);
+    let sig="";
+    for(const r of list)sig+=`${r.key}:${r.g.x},${r.g.y},${r.g.w},${r.g.h};`;
+    if(graphCache.sig===sig&&graphCache.g)return graphCache.g;
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const r of list){minX=Math.min(minX,r.g.x);maxX=Math.max(maxX,r.g.x+r.g.w);minY=Math.min(minY,r.g.y);maxY=Math.max(maxY,r.g.y+r.g.h)}
+    if(!list.length)return null;
+    minX-=1;maxX+=1;minY-=1;maxY+=1;
+    const W=maxX-minX+1,H=maxY-minY+1;
+    const idx=(x,y)=>(y-minY)*W+(x-minX);
+    const blockedH=new Uint8Array(W*H),blockedV=new Uint8Array(W*H);
+    const seamH=new Uint8Array(W*H),seamV=new Uint8Array(W*H);
+    for(const r of list){
+      const {x,y,w,h}=r.g;
+      for(let gy=y+1;gy<y+h;gy++)for(let gx=x;gx<x+w;gx++)blockedH[idx(gx,gy)]=1;
+      for(let gx=x+1;gx<x+w;gx++)for(let gy=y;gy<y+h;gy++)blockedV[idx(gx,gy)]=1;
+    }
+    /* 記住相鄰房間之間的縫，走廊盡量避開直接壓過門口 */
+    for(const r of list){
+      for(const op of Castle.openings(r.key)){
+        const t=rooms[op.to];if(!t)continue;
+        const s=seam(r.g,t.g);if(!s)continue;
+        if(s.axis==="v"){const gx=s.at,gy=Math.floor(s.mid);if(gx>=minX&&gx<=maxX&&gy>=minY&&gy<maxY)seamV[idx(gx,gy)]=1}
+        else{const gy=s.at,gx=Math.floor(s.mid);if(gy>=minY&&gy<=maxY&&gx>=minX&&gx<maxX)seamH[idx(gx,gy)]=1}
+      }
+    }
+    const g={minX,maxX,minY,maxY,W,H,idx,blockedH,blockedV,seamH,seamV};
+    graphCache={sig,g};
+    return g;
+  }
+  function sidePorts(g,dir,want){
+    const ports=[],add=(side,x,y,nx,ny)=>ports.push({side,x,y,nx,ny,pref:side===want?0:1});
+    const {x,y,w,h}=g;
+    if(!dir||dir==="up")for(let i=0;i<=w;i++)add("up",x+i,y,0,-1);
+    if(!dir||dir==="down")for(let i=0;i<=w;i++)add("down",x+i,y+h,0,1);
+    if(!dir||dir==="left")for(let j=0;j<=h;j++)add("left",x,y+j,-1,0);
+    if(!dir||dir==="right")for(let j=0;j<=h;j++)add("right",x+w,y+j,1,0);
+    return ports;
+  }
+  function astarGutter(gr,startPorts,endPorts,usedEdge,usedNode){
+    const {minX,maxX,minY,maxY,W,H,idx,blockedH,blockedV,seamH,seamV}=gr;
+    const N=W*H*4; /* state = node*4 + dir (0=E,1=W,2=S,3=N) */
+    const dist=new Float32Array(N);dist.fill(1e12);
+    const prev=new Int32Array(N);prev.fill(-1);
+    const closed=new Uint8Array(N);
+    const target=new Set();
+    let tx=0,ty=0;
+    for(const p of endPorts){target.add(idx(p.x,p.y));tx+=p.x*CW;ty+=p.y*CH}
+    tx/=endPorts.length||1;ty/=endPorts.length||1;
+    const heap=[];
+    const push=(s,f)=>{let i=heap.length;heap.push([f,s]);while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+    const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let l=i*2+1,r=l+1,m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[i],heap[m]]=[heap[m],heap[i]];i=m}}return top};
+    const hVal=(x,y)=>(Math.abs(x*CW-tx)+Math.abs(y*CH-ty))*.85;
+    const dirMap={right:0,left:1,down:2,up:3};
+    for(const p of startPorts){
+      const id=idx(p.x,p.y),d=dirMap[p.side]??0,s=id*4+d;
+      const c=p.pref*18;
+      if(c<dist[s]){dist[s]=c;push(s,c+hVal(p.x,p.y))}
+    }
+    const DX=[1,-1,0,0],DY=[0,0,1,-1],COST=[CW,CW,CH,CH];
+    let bestS=-1,bestD=1e12;
+    while(heap.length){
+      const [f,s]=pop();
+      if(closed[s])continue;
+      if(f>bestD)break;
+      closed[s]=1;
+      const nid=s>>2,dir=s&3;
+      const gx=minX+(nid%W),gy=minY+Math.floor(nid/W);
+      if(target.has(nid)){
+        const ep=endPorts.find(p=>p.x===gx&&p.y===gy);
+        const total=dist[s]+(ep?.pref||0)*18;
+        if(total<bestD){bestD=total;bestS=s}
+        continue;
+      }
+      for(let nd=0;nd<4;nd++){
+        const nx=gx+DX[nd],ny=gy+DY[nd];
+        if(nx<minX||nx>maxX||ny<minY||ny>maxY)continue;
+        const ex=nd===1?nx:gx,ey=nd===3?ny:gy;
+        const eKey=(nd<2?"H:":"V:")+ex+","+ey;
+        const eIdx=idx(ex,ey);
+        if(nd<2?blockedH[eIdx]:blockedV[eIdx])continue;
+        const nnid=idx(nx,ny),ns=nnid*4+nd;
+        if(closed[ns])continue;
+        const turn=nd===dir?0:16;
+        const share=(usedEdge.get(eKey)||0)*34;
+        const seamPen=(nd<2?seamH[eIdx]:seamV[eIdx])?24:0;
+        const cross=(usedNode.get(nnid)||0)*10;
+        const c=dist[s]+COST[nd]+turn+share+seamPen+cross;
+        if(c<dist[ns]){dist[ns]=c;prev[ns]=s;push(ns,c+hVal(nx,ny))}
+      }
+    }
+    if(bestS<0)return null;
+    const pts=[];
+    for(let s=bestS;s>=0;s=prev[s]){
+      const nid=s>>2;
+      pts.push([minX+(nid%W),minY+Math.floor(nid/W)]);
+    }
+    pts.reverse();
+    return pts;
+  }
+  /* 幫房間挑出離開溝槽進入房邊的那一小段接頭，剛好停在房間邊線上 */
+  function attachStub(g,gx,gy,otherX,otherY){
+    const r=rect(g),px=gx*CW,py=gy*CH;
+    const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    /* 若就在房間四個邊線上，往房內拉 PAD 距離接到房邊 */
+    const nearL=Math.abs(px-g.x*CW)<1,nearR=Math.abs(px-(g.x+g.w)*CW)<1;
+    const nearT=Math.abs(py-g.y*CH)<1,nearB=Math.abs(py-(g.y+g.h)*CH)<1;
+    if((nearT||nearB)&&!nearL&&!nearR){
+      const y=nearT?r.y:r.y+r.h,x=clamp(px,r.x+6,r.x+r.w-6);
+      return [x,y];
+    }
+    if((nearL||nearR)&&!nearT&&!nearB){
+      const x=nearL?r.x:r.x+r.w,y=clamp(py,r.y+6,r.y+r.h-6);
+      return [x,y];
+    }
+    /* 在角落節點：看往下一點方向是水平還是垂直，決定從哪一邊接出 */
+    const horiz=Math.abs(otherX-gx)>=Math.abs(otherY-gy);
+    if(horiz){
+      const x=nearL?r.x:r.x+r.w,y=nearT?r.y+9:r.y+r.h-9;
+      return [[x,y],[px,y]];
+    }
+    const x=nearL?r.x+9:r.x+r.w-9,y=nearT?r.y:r.y+r.h;
+    return [[x,y],[x,py]];
+  }
+  let routeCache={key:"",routes:null};
+  function routeFarCorridors(farList,m){
+    if(!farList.length)return new Map();
+    const gr=buildGutterGraph(m.rooms);
+    if(!gr)return new Map();
+    const cacheKey=graphCache.sig+"#"+farList.map(l=>`${l.id}:${l.a.key}>${l.b.key}:${l.op?.dir||""}/${l.opBack?.dir||""}`).sort().join("|");
+    if(routeCache.key===cacheKey&&routeCache.routes)return routeCache.routes;
+    const out=new Map();
+    const usedEdge=new Map(),usedNode=new Map();
+    /* 排序讓短的、船／主線先走乾淨的路線，結果也固定不飄 */
+    const ordered=[...farList].sort((x,y)=>{
+      const d=l=>Math.abs((l.a.g.x+l.a.g.w/2)-(l.b.g.x+l.b.g.w/2))+Math.abs((l.a.g.y+l.a.g.h/2)-(l.b.g.y+l.b.g.h/2));
+      return d(x)-d(y)||x.id.localeCompare(y.id);
+    });
+    const rawRoutes=[];
+    const edgeUsers=new Map();
+    for(const l of ordered){
+      const sPorts=sidePorts(l.a.g,null,l.op?.dir),ePorts=sidePorts(l.b.g,null,l.opBack?.dir);
+      let gPts=astarGutter(gr,sPorts,ePorts,usedEdge,usedNode);
+      if(!gPts||gPts.length<2){
+        /* 理論上外圍環繞保證有路；真的找不到才走外框折線 */
+        const ax=l.a.g.x+l.a.g.w/2,bx=l.b.g.x+l.b.g.w/2,oy=gr.minY;
+        gPts=[[Math.round(ax),l.a.g.y],[Math.round(ax),oy],[Math.round(bx),oy],[Math.round(bx),l.b.g.y]];
+      }
+      const edges=[];
+      for(let i=0;i<gPts.length-1;i++){
+        const [x1,y1]=gPts[i],[x2,y2]=gPts[i+1];
+        const horiz=y1===y2,k=(horiz?"H:":"V:")+Math.min(x1,x2)+","+Math.min(y1,y2);
+        edges.push({k,horiz,x1,y1,x2,y2});
+        usedEdge.set(k,(usedEdge.get(k)||0)+1);
+        if(!edgeUsers.has(k))edgeUsers.set(k,[]);
+        edgeUsers.get(k).push(l.id);
+      }
+      for(const [x,y] of gPts){const nid=gr.idx(x,y);usedNode.set(nid,(usedNode.get(nid)||0)+1)}
+      rawRoutes.push({link:l,gPts,edges});
+    }
+    /* 同一個溝槽邊若有多條走廊共用，左右／上下各錯開一點（最多 ±2.6px，保證仍在 PAD=5 的縫裡不碰房間） */
+    const laneOffset=(k,id)=>{
+      const users=edgeUsers.get(k);
+      if(!users||users.length<=1)return 0;
+      const pos=users.indexOf(id),span=Math.min(5.2,(users.length-1)*2.6);
+      return -span/2+(pos/(users.length-1))*span;
+    };
+    const allSegs=[];
+    for(const rr of rawRoutes){
+      const {link:l,gPts,edges}=rr;
+      const pts=[];
+      const [sx,sy]=gPts[0],[nx,ny]=gPts[1];
+      const sCap=attachStub(l.a.g,sx,sy,nx,ny);
+      if(Array.isArray(sCap[0]))pts.push(...sCap);else pts.push(sCap);
+      const segs=[];
+      /* 把每條格子邊加上平行車道偏移，轉成正交像素折線 */
+      for(let i=0;i<edges.length;i++){
+        const e=edges[i],off=laneOffset(e.k,l.id);
+        const p1=[e.x1*CW+(e.horiz?0:off),e.y1*CH+(e.horiz?off:0)];
+        const p2=[e.x2*CW+(e.horiz?0:off),e.y2*CH+(e.horiz?off:0)];
+        if(pts.length){
+          const last=pts[pts.length-1];
+          if(Math.abs(last[0]-p1[0])>.05&&Math.abs(last[1]-p1[1])>.05)pts.push(e.horiz?[last[0],p1[1]]:[p1[0],last[1]]);
+          if(Math.hypot(last[0]-p1[0],last[1]-p1[1])>.05)pts.push(p1);
+        }else pts.push(p1);
+        pts.push(p2);
+        segs.push({id:l.id,horiz:e.horiz,x1:p1[0],y1:p1[1],x2:p2[0],y2:p2[1],len:Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),isGutter:true});
+      }
+      const [ex,ey]=gPts[gPts.length-1],[px,py]=gPts[gPts.length-2];
+      const eCap=attachStub(l.b.g,ex,ey,px,py);
+      const eArr=Array.isArray(eCap[0])?eCap.slice().reverse():[eCap];
+      for(const p of eArr){
+        const last=pts[pts.length-1];
+        if(Math.abs(last[0]-p[0])>.05&&Math.abs(last[1]-p[1])>.05)pts.push(Math.abs(last[0]-p[0])>Math.abs(last[1]-p[1])?[p[0],last[1]]:[last[0],p[1]]);
+        if(Math.hypot(last[0]-p[0],last[1]-p[1])>.05)pts.push(p);
+      }
+      /* 合併共線點，SVG 乾淨、找最長直線也準 */
+      const clean=[pts[0]];
+      for(let i=1;i<pts.length-1;i++){
+        const a=clean[clean.length-1],b=pts[i],c=pts[i+1];
+        const colX=Math.abs(a[0]-b[0])<.05&&Math.abs(b[0]-c[0])<.05;
+        const colY=Math.abs(a[1]-b[1])<.05&&Math.abs(b[1]-c[1])<.05;
+        if(!colX&&!colY)clean.push(b);
+      }
+      clean.push(pts[pts.length-1]);
+      let best=null;
+      const mergedSegs=[];
+      for(let i=0;i<clean.length-1;i++){
+        const p=clean[i],q=clean[i+1],len=Math.hypot(q[0]-p[0],q[1]-p[1]);
+        const horiz=Math.abs(q[1]-p[1])<.05;
+        const seg={id:l.id,horiz,x1:p[0],y1:p[1],x2:q[0],y2:q[1],len};
+        mergedSegs.push(seg);allSegs.push(seg);
+        if(!best||len>best.len)best=seg;
+      }
+      const badgePt=best?[(best.x1+best.x2)/2,(best.y1+best.y2)/2]:clean[0];
+      const endPrev=clean[clean.length-2],endPt=clean[clean.length-1];
+      const endDeg=Math.atan2(endPt[1]-endPrev[1],endPt[0]-endPrev[0])*180/Math.PI;
+      const startNext=clean[1],startPt=clean[0];
+      const startDeg=Math.atan2(startPt[1]-startNext[1],startPt[0]-startNext[0])*180/Math.PI;
+      const f=v=>v.toFixed(1);
+      const d=clean.map((p,i)=>(i?"L":"M")+f(p[0])+" "+f(p[1])).join("");
+      out.set(l.id,{id:l.id,pts:clean,segs:mergedSegs,d,badgePt,endPt,endDeg,startPt,startDeg,hops:[],crossings:0});
+      void segs;
+    }
+    /* 偵測正交交會但不相通：水平段畫在垂直段上，在交會點挖暗縫並拱一小座跨橋 */
+    for(let i=0;i<allSegs.length;i++){
+      const s1=allSegs[i];if(!s1.horiz)continue;
+      const xMin=Math.min(s1.x1,s1.x2)+4,xMax=Math.max(s1.x1,s1.x2)-4,hy=s1.y1;
+      for(let j=0;j<allSegs.length;j++){
+        const s2=allSegs[j];if(s2.horiz||s2.id===s1.id)continue;
+        const yMin=Math.min(s2.y1,s2.y2)+4,yMax=Math.max(s2.y1,s2.y2)-4,vx=s2.x1;
+        if(vx>xMin&&vx<xMax&&hy>yMin&&hy<yMax){
+          const r1=out.get(s1.id),r2=out.get(s2.id);
+          r1.hops.push({x:vx,y:hy,horiz:true});
+          r1.crossings++;r2.crossings++;
+        }
+      }
+    }
+    routeCache={key:cacheKey,routes:out};
+    return out;
+  }
   /* ---------- 全圖（SVG） ---------- */
+  const STATE_COLOR={open:"#f0cf7e",locked:"#f08c42",shortcut:"#66c9e0",form:"#c28cff",closed:"#8c98b8"};
+  const STATE_DASH={open:"",locked:"4 3",shortcut:"8 3 2 3",form:"2 3",closed:"2 4"};
+  /* 小記號（精簡 inline SVG path，不包多餘 <g>，色弱也能靠形狀辨認） */
+  function glyph(kind,x,y,col,forms){
+    const f=v=>v.toFixed(1),tr=`transform="translate(${f(x)} ${f(y)})"`;
+    if(kind==="hole")return `<path ${tr} class="cm-glyph" d="M-3-1L0-4.5 3-1M-3 1L0 4.5 3 1" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if(kind==="ride")return `<path ${tr} class="cm-glyph" d="M0-5V5M-3.2-3h6.4v6h-6.4z" fill="#0b1128" stroke="${col}" stroke-width="1.2"/>`;
+    if(kind==="boat")return `<g ${tr} class="cm-glyph"><path d="M-5-1h10l-2 3.2h-6z" fill="${col}"/><path d="M-5.5 4q2.7-1.6 5.5 0t5.5 0" fill="none" stroke="#8fd8ff" stroke-width="1.2"/></g>`;
+    if(kind==="flight"){
+      if(forms?.includes("mist")&&!forms?.includes("bat"))return `<path ${tr} class="cm-glyph" d="M-4.5-2.5q2.2-1.6 4.5 0t4.5 0M-4.5 0.5q2.2-1.6 4.5 0t4.5 0M-3.5 3.5q1.8-1.4 3.5 0t3.5 0" fill="none" stroke="${col}" stroke-width="1.3" stroke-linecap="round"/>`;
+      return `<path ${tr} class="cm-glyph" d="M0 1.8c-1.8-3.4-4.5-4.4-6-2.4 1.2.4 1.8 1.5 2.4 2.8 1-.6 2.2-.8 3.6-.4 1.4-.4 2.6-.2 3.6.4.6-1.3 1.2-2.4 2.4-2.8-1.5-2-4.2-1-6 2.4z" fill="${col}"/>`;
+    }
+    if(kind==="high")return `<path ${tr} class="cm-glyph" d="M-4 3h2.8V0h2.8v-3h2.4" fill="none" stroke="${col}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if(kind==="guard")return `<path ${tr} class="cm-glyph" d="M0-4.8 4-3.2v2.8c0 2.3-1.7 3.8-4 4.8-2.3-1-4-2.5-4-4.8v-2.8z" fill="#b8323e" stroke="${col}" stroke-width="1.1"/>`;
+    if(kind==="rest")return `<path ${tr} class="cm-glyph" d="M1-4a3.8 3.8 0 1 0 3.2 5.4 3.2 3.2 0 0 1-3.2-5.4z" fill="#cfe8ff" stroke="#0a1030" stroke-width=".6"/>`;
+    if(kind==="door")return `<path ${tr} class="cm-glyph" d="M-3.2 4V-1a3.2 3.2 0 0 1 6.4 0v5z" fill="#182042" stroke="${col}" stroke-width="1.3"/>`;
+    return "";
+  }
+  function stateMark(state,x,y,forms){
+    const f=v=>v.toFixed(1),tr=`transform="translate(${f(x)} ${f(y)})"`;
+    if(state==="locked")return `<path ${tr} class="cm-stmark" d="M-3.4-1.2h6.8v4.6h-6.8zM-1.8-1.2v-1.2a1.8 1.8 0 0 1 3.6 0v1.2" fill="#f08c42" stroke="#2a1204" stroke-width=".9"/>`;
+    if(state==="shortcut")return `<path ${tr} class="cm-stmark" d="M0-4.4 4.4 0 0 4.4-4.4 0z" fill="#071e2b" stroke="#66c9e0" stroke-width="1.4"/>`;
+    if(state==="closed")return `<path ${tr} class="cm-stmark" d="M-3.2-3.2 3.2 3.2M3.2-3.2-3.2 3.2" stroke="#b0bddb" stroke-width="1.6" stroke-linecap="round"/>`;
+    if(state==="form"){
+      if(forms?.includes("mist"))return glyph("flight",x,y,"#d6b3ff",["mist"]);
+      if(forms?.includes("wolf"))return `<path ${tr} class="cm-stmark" d="M-3.5 3-3-3.5 0-0.5 3-3.5 3.5 3z" fill="#c28cff" stroke="#1d0d33" stroke-width=".9" stroke-linejoin="round"/>`;
+      if(forms?.includes("airJump"))return `<path ${tr} class="cm-stmark" d="M-3.2 0.2L0-3 3.2 0.2M-3.2 3.8L0 .6 3.2 3.8" fill="none" stroke="#d6b3ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      return glyph("flight",x,y,"#d6b3ff",["bat"]);
+    }
+    return "";
+  }
   const ICON={
     rest:`<path d="M12 3.2a5.6 5.6 0 1 0 5.4 7.1A4.6 4.6 0 0 1 12 3.2z" fill="#cfe8ff" stroke="#0a1030" stroke-width="1.2"/><path d="M4 16.5q4-2.6 8 0t8 0M6 20.5q3-2 6 0t6 0" fill="none" stroke="#7fd0ff" stroke-width="2.2" stroke-linecap="round"/>`,
     "echo-off":`<path d="M5 21V10q0-6 7-8 7 2 7 8v11z" fill="#151a36" stroke="#9aa2bc" stroke-width="2.2" stroke-linejoin="round"/>`,
@@ -160,35 +555,118 @@ const CastleMap=(()=>{
       <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/>
       ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}</g>`;
   }
-  function drawLink(l,zoneColor){
-    const {id,a,b,seam:s,both,oneWay}=l;
-    if(!s)return both?drawFar(l):""; /* 地圖上不相鄰（回前庭的捷徑）：畫一道弧線，單向的在落點加箭頭 */
-    const X=s.at*(s.axis==="v"?CW:CH),M=s.mid*(s.axis==="v"?CH:CW),along=PAD+2,half=8;
-    const xy=(u,v)=>s.axis==="v"?[u,v]:[v,u],line=(u1,v1,u2,v2,cls)=>{const [x1,y1]=xy(u1,v1),[x2,y2]=xy(u2,v2);return `<path class="${cls}" d="M${x1} ${y1}L${x2} ${y2}"/>`};
+  function linkAttrs(l,kind){
+    return `data-link="${l.id}" data-kind="${kind}" data-pass="${l.passKind}" data-state="${l.state}"`
+      +(l.oneWay?' data-oneway="1"':"")
+      +(l.arriveOnly?' data-arrive-only="1"':"")
+      +(l.shortcut?' data-shortcut="1"':"")
+      +(l.forms?.length?` data-forms="${l.forms.join(",")}"`:"");
+  }
+  /* 不相鄰且目的地還沒去過：只在出發房牆邊畫一小段開口記號（不畫走廊、不洩漏目的地位置） */
+  function drawFarStub(l,zoneColor){
+    const r=rect(l.a.g),col=STATE_COLOR[l.state]||"#e6c478",dash=STATE_DASH[l.state];
+    const dir=l.dir||(l.passKind==="boat"?"right":"down");
+    let x1,y1,x2,y2,gx,gy;
+    if(dir==="left"){x1=r.x;y1=r.y+r.h*.5;x2=r.x-10;y2=y1;gx=r.x-14;gy=y1}
+    else if(dir==="right"){x1=r.x+r.w;y1=r.y+r.h*.5;x2=r.x+r.w+10;y2=y1;gx=r.x+r.w+14;gy=y1}
+    else if(dir==="up"){x1=r.x+r.w*.5;y1=r.y;x2=x1;y2=r.y-10;gx=x1;gy=r.y-14}
+    else{x1=r.x+r.w*.5;y1=r.y+r.h;x2=x1;y2=r.y+r.h+10;gx=x1;gy=r.y+r.h+14}
+    const f=v=>v.toFixed(1),st=dash?` stroke-dasharray="${dash}"`:"";
+    const mark=l.arriveOnly
+      ?`<path class="cm-arrive-cap" d="M${f(x2-(dir==="up"||dir==="down"?5:0))} ${f(y2-(dir==="left"||dir==="right"?5:0))}L${f(x2+(dir==="up"||dir==="down"?5:0))} ${f(y2+(dir==="left"||dir==="right"?5:0))}" stroke="${col}" stroke-width="2.6"/>`
+      :l.state!=="open"&&l.passKind==="edge"?stateMark(l.state,gx,gy,l.forms):glyph(l.passKind,gx,gy,col,l.forms);
+    const badge=(l.passKind!=="edge"&&l.state!=="open"&&!l.arriveOnly)?stateMark(l.state,gx+(dir==="left"?-9:dir==="right"?9:9),gy,l.forms):"";
+    void zoneColor;
+    return `<g ${linkAttrs(l,"gap")} class="cm-link cm-state-${l.state}"><path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="${col}" stroke-width="2.4" fill="none"${st}/>${mark}${badge}</g>`;
+  }
+  function drawLink(l,zoneColor,farRoute){
+    const {a,b,seam:s,both,oneWay,arriveOnly,state,passKind,forms,high}=l;
+    if(!s)return both?drawFar(l,farRoute):drawFarStub(l,zoneColor);
+    const X=s.at*(s.axis==="v"?CW:CH);
+    /* 高低水平出口：依高度稍微往上靠，避免看起來都一樣高 */
+    let M=s.mid*(s.axis==="v"?CH:CW);
+    if(s.axis==="v"&&high&&Number.isFinite(l.opY)){
+      const lo=Math.max(a.g.y,b.g.y)*CH+PAD+11,hi=Math.min(a.g.y+a.g.h,b.g.y+b.g.h)*CH-PAD-11;
+      if(hi>lo){const k=Math.max(0,Math.min(1,(l.opY-120)/(GY()-120)));M=lo+(hi-lo)*k}
+    }
+    const along=PAD+2,half=8,col=STATE_COLOR[state]||"#e6c478",dash=STATE_DASH[state];
+    const xy=(u,v)=>s.axis==="v"?[u,v]:[v,u],jambs=(u1,u2,cls,st="")=>{
+      const [x1,y1]=xy(u1,M-half),[x2,y2]=xy(u2,M-half),[x3,y3]=xy(u1,M+half),[x4,y4]=xy(u2,M+half);
+      return `<path class="${cls}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}M${x3.toFixed(1)} ${y3.toFixed(1)}L${x4.toFixed(1)} ${y4.toFixed(1)}"${st}/>`;
+    };
     const box=(u1,u2,cls,fill)=>{const [x1,y1]=xy(u1,M-half),[x2,y2]=xy(u2,M+half);
-      return `<rect class="${cls}" x="${Math.min(x1,x2)}" y="${Math.min(y1,y2)}" width="${Math.abs(x2-x1)}" height="${Math.abs(y2-y1)}" fill="${fill}"/>`};
+      return `<rect class="${cls}" x="${Math.min(x1,x2).toFixed(1)}" y="${Math.min(y1,y2).toFixed(1)}" width="${Math.abs(x2-x1).toFixed(1)}" height="${Math.abs(y2-y1).toFixed(1)}" fill="${fill}"/>`};
+    const jambStyle=` stroke="${col}"${dash?` stroke-dasharray="${dash}"`:""}`;
     let html="";
     if(both){
-      html=box(X-along,X+along,"cm-pass",zoneColor)+line(X-along,M-half,X+along,M-half,"cm-jamb")+line(X-along,M+half,X+along,M+half,"cm-jamb");
-    }else{ /* 缺口：牆上開了一段，往外伸一小截虛線 */
+      const fill=state==="open"?zoneColor:state==="closed"?"#252c44":state==="form"?"#341e4d":state==="shortcut"?"#103440":"#3d200c";
+      html=box(X-along,X+along,"cm-pass",fill)+jambs(X-along,X+along,"cm-jamb",jambStyle);
+    }else{ /* 缺口：牆上開了一段，往外伸一小截 */
       const edge=X-s.dir*PAD;
-      html=box(edge-s.dir*2.5,edge+s.dir*2.5,"cm-hole",zoneColor)+line(edge,M-half,edge+s.dir*9,M-half,"cm-stub")+line(edge,M+half,edge+s.dir*9,M+half,"cm-stub");
+      html=box(edge-s.dir*2.5,edge+s.dir*2.5,"cm-hole",state==="open"?zoneColor:"#1a1e33")+jambs(edge,edge+s.dir*9,"cm-stub",jambStyle);
+    }
+    const [mx,my]=xy(both?X:X-s.dir*PAD+s.dir*5,M);
+    /* 只能抵達的單向口：在抵達端畫平頭封板 */
+    if(arriveOnly){
+      const endU=both?(l.arriveEnd===a.key?X-s.dir*along:X+s.dir*along):X-s.dir*PAD+s.dir*2;
+      const [cx1,cy1]=xy(endU,M-half-1),[cx2,cy2]=xy(endU,M+half+1);
+      html+=`<path class="cm-arrive-cap" d="M${cx1.toFixed(1)} ${cy1.toFixed(1)}L${cx2.toFixed(1)} ${cy2.toFixed(1)}" stroke="${col}" stroke-width="2.8"/>`;
     }
     if(oneWay){
-      const [x,y]=xy(both?X:X-s.dir*PAD+s.dir*4,M),deg=s.axis==="v"?(s.dir>0?0:180):(s.dir>0?90:270);
-      html+=`<path class="cm-oneway" transform="translate(${x} ${y}) rotate(${deg})" d="M-5-6 6 0-5 6z"/>`;
+      const deg=s.axis==="v"?(s.dir>0?0:180):(s.dir>0?90:270);
+      html+=`<path class="cm-oneway" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${deg})" d="M-5-5.5 5.5 0-5.5 5.5z" fill="${col}"/>`;
+    }else if(l.openDir){
+      const d=l.openDir*s.dir,deg=s.axis==="v"?(d>0?0:180):(d>0?90:270);
+      html+=`<path class="cm-oneway cm-opendir" transform="translate(${mx.toFixed(1)} ${my.toFixed(1)}) rotate(${deg})" d="M-3.5-4 4 0-3.5 4z" fill="${col}"/>`;
     }
-    return `<g data-link="${id}" data-kind="${both?"pass":"gap"}"${oneWay?' data-oneway="1"':""}>${html}</g>`;
+    /* 型態與狀態小記號（放在不擋箭頭的位置） */
+    if(state!=="open"){
+      const [sx,sy]=xy(both?X:X-s.dir*PAD+s.dir*11,M+(oneWay?half-2:0));
+      html+=`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5.2" fill="#090e26" stroke="${col}" stroke-width=".9"/>`+stateMark(state,sx,sy,forms);
+    }else if(passKind!=="edge"&&!oneWay){
+      html+=`<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="5.2" fill="#090e26" opacity=".88"/>`+glyph(passKind,mx,my,col,forms);
+    }else if(high&&!oneWay){
+      html+=`<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.8" fill="#090e26" opacity=".88"/>`+glyph("high",mx,my,col,forms);
+    }
+    return `<g ${linkAttrs(l,both?"pass":"gap")} class="cm-link cm-state-${state}">${html}</g>`;
   }
-  function drawFar({id,a,b,oneWay}){
-    const mid=g=>{const r=rect(g);return {x:r.x+r.w/2,y:r.y+r.h/2,w:r.w/2,h:r.h/2}},p=mid(a.g),q=mid(b.g);
-    const dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,flip=(dx/len)*(dy>0?-1:1)>0?1:-1,bow=Math.min(46,len*.22);
-    const c={x:(p.x+q.x)/2-dy/len*bow*flip,y:(p.y+q.y)/2+dx/len*bow*flip};
-    /* 兩端停在房間邊上，不蓋住房裡的圖示 */
-    const edge=r=>{const ux=c.x-r.x,uy=c.y-r.y,k=Math.min(1,r.w/(Math.abs(ux)||1e-6),r.h/(Math.abs(uy)||1e-6));return [r.x+ux*k,r.y+uy*k]};
-    const [x1,y1]=edge(p),[x2,y2]=edge(q),deg=Math.atan2(y2-c.y,x2-c.x)*180/Math.PI,f=v=>v.toFixed(1);
-    return `<g data-link="${id}" data-kind="far"${oneWay?' data-oneway="1"':""}><path class="cm-far" d="M${f(x1)} ${f(y1)}Q${f(c.x)} ${f(c.y)} ${f(x2)} ${f(y2)}"/>`
-      +(oneWay?`<path class="cm-oneway" transform="translate(${f(x2)} ${f(y2)}) rotate(${f(deg)})" d="M-11-6 0 0-11 6z"/>`:"")+`</g>`;
+  function drawFar(l,route){
+    if(!route)return "";
+    const col=STATE_COLOR[l.state]||"#e6c478",dash=STATE_DASH[l.state],f=v=>v.toFixed(1);
+    const st=dash?` stroke-dasharray="${dash}"`:"";
+    /* 暗底外框＋走廊細線：交會處才看得清楚誰在上面 */
+    let html=`<path class="cm-far-bg" d="${route.d}"/><path class="cm-far" d="${route.d}" stroke="${col}"${st}/>`;
+    /* 交會不相通：在水平穿越點挖斷下層並拱一小座橋 */
+    for(const h of route.hops){
+      html+=`<path class="cm-cross-gap" d="M${f(h.x-5.5)} ${f(h.y)}L${f(h.x+5.5)} ${f(h.y)}"/>`
+        +`<path class="cm-cross-hop" d="M${f(h.x-5)} ${f(h.y)}A5 4.2 0 0 1 ${f(h.x+5)} ${f(h.y)}" stroke="${col}"/>`;
+    }
+    if(l.arriveOnly){
+      const [px,py]=l.arriveEnd===l.a.key?route.startPt:route.endPt;
+      const deg=(l.arriveEnd===l.a.key?route.startDeg:route.endDeg)+90;
+      html+=`<path class="cm-arrive-cap" transform="translate(${f(px)} ${f(py)}) rotate(${f(deg)})" d="M-5 0L5 0" stroke="${col}" stroke-width="2.8"/>`;
+    }
+    if(l.oneWay){
+      const [x2,y2]=route.endPt;
+      html+=`<path class="cm-oneway" transform="translate(${f(x2)} ${f(y2)}) rotate(${f(route.endDeg)})" d="M-10-5 0 0-10 5z" fill="${col}"/>`;
+    }else if(l.openDir){
+      const [px,py]=l.openDir>0?route.endPt:route.startPt;
+      const deg=l.openDir>0?route.endDeg:route.startDeg;
+      html+=`<path class="cm-oneway cm-opendir" transform="translate(${f(px)} ${f(py)}) rotate(${f(deg)})" d="M-8-4 0 0-8 4z" fill="${col}"/>`;
+    }
+    /* 走廊最長段放一個清楚的小膠囊記號（不重疊兩個圓圈） */
+    if(route.badgePt){
+      const [bx,by]=route.badgePt;
+      const showTwo=l.state!=="open"&&l.passKind!=="edge"&&l.passKind!=="door"&&l.passKind!=="guard";
+      if(showTwo){
+        html+=`<rect class="cm-badge" x="${f(bx-13)}" y="${f(by-6.8)}" width="26" height="13.6" rx="6.8" fill="#090e26" stroke="${col}" stroke-width="1.1"/>`
+          +stateMark(l.state,bx-6,by,l.forms)+glyph(l.passKind,bx+6,by,col,l.forms);
+      }else{
+        html+=`<circle class="cm-badge" cx="${f(bx)}" cy="${f(by)}" r="6.8" fill="#090e26" stroke="${col}" stroke-width="1.2"/>`
+          +(l.state!=="open"?stateMark(l.state,bx,by,l.forms):glyph(l.passKind==="edge"?"door":l.passKind,bx,by,col,l.forms));
+      }
+    }
+    return `<g ${linkAttrs(l,"far")} data-crossings="${route.crossings}" class="cm-link cm-state-${l.state}">${html}</g>`;
   }
   function drawFog(z,m){
     const boxes=z.rooms.map(r=>rect(r.g));
@@ -201,24 +679,73 @@ const CastleMap=(()=>{
     }).join("");
     return `<g class="cm-fog" data-zone="${z.id}">${puffs}<g class="cm-fog-label"><rect x="${near[0]-31}" y="${near[1]-22}" width="62" height="45" rx="6"/>${icon("lock",near[0],near[1]-11,17)}<text x="${near[0]}" y="${near[1]+8}">${esc(z.name)}</text><text class="cm-shut" x="${near[0]}" y="${near[1]+19}">尚未開放</text></g></g>`;
   }
-  function svgBody(m){
+  function svgBody(m,list,routes){
     const color=id=>m.zones.find(z=>z.id===id)?.color||"#5276c4";
-    const seen=Object.values(m.rooms).filter(r=>r.visited),list=links(m),spot=goalSpot(m,list);
+    const seen=Object.values(m.rooms).filter(r=>r.visited),spot=goalSpot(m,list);
     const flag=spot?`<g class="cm-goal-spot" data-goal="${m.goal}"><circle cx="${spot.x*CW}" cy="${spot.y*CH}" r="10"/>${icon("goal",spot.x*CW,spot.y*CH,15,"cm-bob")}</g>`:"";
+    const adj=[],far=[];
+    for(const l of list)(l.seam?adj:far).push(l);
     return `<defs><radialGradient id="cm-mist"><stop offset="0" stop-color="#cfd9f4" stop-opacity=".62"/><stop offset=".6" stop-color="#a9b7dc" stop-opacity=".34"/><stop offset="1" stop-color="#8ea4d8" stop-opacity="0"/></radialGradient></defs>`
       +`<g class="cm-pan">`
+      +far.map(l=>drawLink(l,color(l.a.zone),routes.get(l.id))).join("")
       +seen.map(r=>drawRoom(r,m,{color:color(r.zone)})).join("")
-      +list.map(l=>drawLink(l,color(l.a.zone))).join("")
+      +adj.map(l=>drawLink(l,color(l.a.zone))).join("")
       +m.zones.filter(z=>!z.open).map(z=>drawFog(z,m)).join("")
       +flag+`</g>`;
   }
+  function legendHtml(){
+    const sw=inner=>`<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+    const items=[
+      ["here","目前位置"],["goal","下一個目標"],["rest","歇腳間"],["echo-on","回音門（已啟用）"],
+      ["echo-off","回音門（未啟用）"],["guard","守衛"],["beaten","守衛已打贏"],["chest","寶箱還沒拿"],
+      ["lock","尚未開放"]
+    ].map(([k,t])=>`<li>${sw(ICON[k])}${t}</li>`);
+    const extra=[
+      [`<path d="M2 12h20" stroke="#f0cf7e" stroke-width="2.6"/>`,"走得過"],
+      [`<path d="M2 12h20" stroke="#f08c42" stroke-width="2.4" stroke-dasharray="4 3"/>${stateMark("locked",12,12)}`,"鎖住（機關未解）"],
+      [`<path d="M2 12h20" stroke="#66c9e0" stroke-width="2.4" stroke-dasharray="8 3 2 3"/>${stateMark("shortcut",12,12)}`,"捷徑未通"],
+      [`<path d="M2 12h20" stroke="#c28cff" stroke-width="2.4" stroke-dasharray="2 3"/>${stateMark("form",12,12,["bat"])}`,"要變身"],
+      [`<path d="M2 12h20" stroke="#8c98b8" stroke-width="2.2" stroke-dasharray="2 4"/>${stateMark("closed",12,12)}`,"老師沒開"],
+      [`<path d="M8 3v5M8 16v5" stroke="#e6c478" stroke-width="3"/><path d="M8 8h12M8 16h12" stroke="#e6c478" stroke-width="2" stroke-dasharray="3 3" fill="none"/>`,"沒走過的通路"],
+      [glyph("hole",12,12,"#f0cf7e"),"上下缺口"],
+      [glyph("ride",12,12,"#f0cf7e"),"升降籠"],
+      [glyph("boat",12,12,"#f0cf7e"),"船"],
+      [glyph("high",12,12,"#f0cf7e"),"高低出口"],
+      [glyph("flight",12,12,"#c28cff",["bat"]),"飛行（蝙蝠）"],
+      [glyph("flight",12,12,"#c28cff",["mist"]),"飛行（霧）"],
+      [`<path d="M6 5l13 7-13 7z" fill="#ffe694"/>`,"單向通路"],
+      [`<path d="M4 12h12" stroke="#f0cf7e" stroke-width="2.4"/><path d="M16 5v14" stroke="#f0cf7e" stroke-width="3"/>`,"只能抵達"],
+      [`<path d="M12 3v18" stroke="#66c9e0" stroke-width="2"/><path d="M3 12h4.5M16.5 12H21" stroke="#f0cf7e" stroke-width="2.2"/><path d="M7.5 12A4.5 4.2 0 0 1 16.5 12" fill="none" stroke="#f0cf7e" stroke-width="2.2"/>`,"交會不相通"]
+    ].map(([svg,t])=>`<li>${sw(svg)}${t}</li>`);
+    return items.concat(extra).join("");
+  }
+  function ensureStyle(){
+    if($("cmV93Style"))return;
+    const st=document.createElement("style");st.id="cmV93Style";
+    st.textContent=`.cm-far-bg{fill:none;stroke:#080c24;stroke-width:5.4;stroke-linejoin:round;stroke-linecap:round;opacity:.88}
+.cm-far{fill:none;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;opacity:.95}
+.cm-cross-gap{fill:none;stroke:#080c24;stroke-width:6.8;stroke-linecap:butt}
+.cm-cross-hop{fill:none;stroke-width:2.1;stroke-linecap:round}
+.cm-arrive-cap{fill:none;stroke-linecap:square}
+.cm-badge{pointer-events:none}
+.cm-glyph,.cm-stmark{pointer-events:none}
+#cmInfo{z-index:4}
+.cm-ctrl{z-index:5}
+#cmLegend{z-index:6;max-height:calc(100% - 112px)}
+@media (max-height:520px){
+ #cmLegend{grid-template-columns:repeat(3,auto);gap:2px 9px;padding:5px 8px;font-size:11.5px;bottom:48px;max-height:calc(100% - 86px)}
+ #cmLegend svg{width:15px;height:15px}
+}`;
+    document.head.append(st);
+  }
 
   /* ---------- 畫面、拖曳與縮放 ---------- */
-  const view={x:0,y:0,z:1,shown:false,box:null,model:null,auto:"",extent:null};
+  const view={x:0,y:0,z:1,shown:false,box:null,model:null,links:[],routes:new Map(),auto:"",extent:null};
   let ui=null;
   const visible=()=>{const v=$("view-map"),main=$("scr-main");return !!v&&!v.classList.contains("hidden")&&!!main&&!main.classList.contains("hidden")};
   function build(){
     if(ui)return ui;
+    ensureStyle();
     const host=$("view-map");if(!host)return null;
     const head=host.querySelector(".map-head"),proof=$("proofOpen");
     const tools=document.createElement("div");tools.className="cm-head";
@@ -228,8 +755,7 @@ const CastleMap=(()=>{
     wrap.innerHTML=`<div class="cm-view" id="cmView" tabindex="0" role="application" aria-label="城堡地圖：方向鍵移動，加減鍵縮放，0 回到目前位置">
         <svg id="cmSvg" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="cm-ctrl"><button type="button" id="cmIn" aria-label="放大">＋</button><button type="button" id="cmOut" aria-label="縮小">－</button><button type="button" id="cmHome">回到目前位置</button><button type="button" id="cmAll">看全部</button><button type="button" id="cmLegendBtn" aria-expanded="false" aria-controls="cmLegend">圖例</button></div>
-        <ul id="cmLegend" hidden>${[["here","目前位置"],["goal","下一個目標"],["rest","歇腳間"],["echo-on","回音門（已啟用）"],["echo-off","回音門（未啟用）"],["guard","守衛"],["beaten","守衛已打贏"],["chest","寶箱還沒拿"],["gap","還沒走過的通路"],["oneway","單向通路"],["lock","尚未開放"]]
-          .map(([k,t])=>`<li><svg viewBox="0 0 24 24" aria-hidden="true">${k==="gap"?'<path d="M9 3v5M9 16v5" stroke="#e6c478" stroke-width="3"/><path d="M9 8h11M9 16h11" stroke="#e6c478" stroke-width="2" stroke-dasharray="3 3" fill="none"/>':k==="oneway"?'<path d="M6 5l13 7-13 7z" fill="#ffe694"/>':ICON[k]}</svg>${t}</li>`).join("")}</ul>
+        <ul id="cmLegend" hidden>${legendHtml()}</ul>
         <p id="cmInfo" role="status"></p>
         ${[["left","◀"],["right","▶"],["up","▲"],["down","▼"]].map(([d,c])=>`<span class="cm-more" data-dir="${d}" aria-hidden="true" hidden>${c}</span>`).join("")}
       </div>
@@ -269,18 +795,41 @@ const CastleMap=(()=>{
     const over=e&&{left:view.x+e.x1*view.z<-6,right:view.x+e.x2*view.z>view.box.w+6,up:view.y+e.y1*view.z<-6,down:view.y+e.y2*view.z>view.box.h+6};
     for(const a of ui.view.querySelectorAll(".cm-more"))a.hidden=!over?.[a.dataset.dir];
   }
-  /* 地圖座標裡畫了東西的範圍；all 連未開放區的霧一起算 */
+  /* 地圖座標裡畫了東西的範圍（直接由幾何算，免掉 200 多次 getBBox 重排）；all 連未開放區的霧一起算 */
   function extent(all){
+    const m=view.model;if(!m)return null;
     let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
-    for(const el of ui.svg.querySelectorAll(".cm-room,[data-link],.cm-goal-spot"+(all?",.cm-fog":""))){
-      const b=el.getBBox();if(!b.width&&!b.height)continue;
-      x1=Math.min(x1,b.x);y1=Math.min(y1,b.y);x2=Math.max(x2,b.x+b.width);y2=Math.max(y2,b.y+b.height);
+    const add=(ax,ay,bx,by)=>{x1=Math.min(x1,ax);y1=Math.min(y1,ay);x2=Math.max(x2,bx);y2=Math.max(y2,by)};
+    for(const r of Object.values(m.rooms)){
+      if(!r.visited&&!(all&&!r.open))continue;
+      const b=rect(r.g);add(b.x-2,b.y-2,b.x+b.w+2,b.y+b.h+2);
     }
+    for(const l of view.links){
+      if(l.seam){
+        const X=l.seam.at*(l.seam.axis==="v"?CW:CH),M=l.seam.mid*(l.seam.axis==="v"?CH:CW);
+        if(!l.both){
+          const edge=X-l.seam.dir*PAD,ex=edge+l.seam.dir*14;
+          if(l.seam.axis==="v")add(Math.min(edge,ex),M-10,Math.max(edge,ex),M+10);
+          else add(M-10,Math.min(edge,ex),M+10,Math.max(edge,ex));
+        }
+      }else if(l.both){
+        const rt=view.routes.get(l.id);
+        if(rt)for(const [px,py] of rt.pts)add(px-8,py-8,px+8,py+8);
+      }else{
+        const b=rect(l.a.g),d=l.dir||(l.passKind==="boat"?"right":"down");
+        if(d==="left")add(b.x-24,b.y+b.h/2-8,b.x,b.y+b.h/2+8);
+        else if(d==="right")add(b.x+b.w,b.y+b.h/2-8,b.x+b.w+24,b.y+b.h/2+8);
+        else if(d==="up")add(b.x+b.w/2-8,b.y-24,b.x+b.w/2+8,b.y);
+        else add(b.x+b.w/2-8,b.y+b.h,b.x+b.w/2+8,b.y+b.h+24);
+      }
+    }
+    const spot=goalSpot(m,view.links);
+    if(spot)add(spot.x*CW-11,spot.y*CH-11,spot.x*CW+11,spot.y*CH+11);
     return x1<=x2?{x1,y1,x2,y2}:null;
   }
   function zoomTo(z,cx,cy){
     if(!view.box)return;
-    const next=Math.max(.2,Math.min(3,z)),k=next/view.z;view.auto="";
+    const next=Math.max(.12,Math.min(3,z)),k=next/view.z;view.auto="";
     view.x=cx-(cx-view.x)*k;view.y=cy-(cy-view.y)*k;view.z=next;apply();
   }
   const zoomBy=f=>view.box&&zoomTo(view.z*f,view.box.w/2,view.box.h/2);
@@ -303,7 +852,7 @@ const CastleMap=(()=>{
     view.box={w:r.width,h:r.height};
     const top=ui.info.offsetHeight+10,bottom=ui.view.querySelector(".cm-ctrl").offsetHeight+10,side=12;
     const w=r.width-side*2,h=Math.max(60,r.height-top-bottom),room=Math.min(w/(e.x2-e.x1),h/(e.y2-e.y1));
-    view.z=Math.max(all?.2:FIT.min,Math.min(FIT.max,room));
+    view.z=Math.max(all?.12:FIT.min,Math.min(FIT.max,room));
     if(room<view.z-.001)centerOn(view.model.cur);
     else{view.x=side+w/2-(e.x1+e.x2)/2*view.z;view.y=top+h/2-(e.y1+e.y2)/2*view.z;apply()}
     view.auto=all?"all":"walked";
@@ -318,7 +867,7 @@ const CastleMap=(()=>{
   function tellDefault(){
     const m=view.model,cur=m.rooms[m.cur],goal=m.rooms[m.goal];
     const here=m.goal===m.cur,note=here?goalNote(m.goal):Castle.roomDef(m.goal)?.nextGoal||"";
-    const where=here?"就在這一間":goal&&!goal.visited&&goalSpot(m,links(m))?"旗子那個還沒走過的通路":goal&&roomTitle(goal);
+    const where=here?"就在這一間":goal&&!goal.visited&&goalSpot(m,view.links)?"旗子那個還沒走過的通路":goal&&roomTitle(goal);
     ui.info.innerHTML=(cur?`<span>目前：${esc(roomTitle(cur))}</span>`:"")
       +(goal?`<span><b>下一個目標：</b>${esc(where)}${note?"・"+esc(note):""}</span>`:`<span>能走到的地方都探索完了。</span>`);
   }
@@ -412,12 +961,19 @@ const CastleMap=(()=>{
     $("cmNotes").hidden=!on;$("cmClose").hidden=!on;$("cmBoss").hidden=!on||!roomUnlock("boss").open;
     if(!on||!visible())return;
     view.model=model();
+    view.links=links(view.model);
+    view.routes=routeFarCorridors(view.links.filter(l=>!l.seam&&l.both),view.model);
     $("cmTitle").textContent=" 城堡地圖｜"+CHAPTER_NAME[chapterOf(view.model.cur)];
-    ui.svg.innerHTML=svgBody(view.model);
-    ui.side.innerHTML=sideHtml(view.model);
-    ui.side.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(+b.dataset.claim));
-    ui.side.querySelectorAll("[data-warp]").forEach(b=>b.onclick=()=>warp(b.dataset.warp));
-    ui.side.querySelectorAll("[data-lesson]").forEach(b=>b.onclick=()=>openLesson(b.dataset.lesson));
+    /* 簡短狀態：同內容重開不重寫 SVG DOM */
+    const nextSvg=svgBody(view.model,view.links,view.routes);
+    if(view.lastSvg!==nextSvg){view.lastSvg=nextSvg;ui.svg.innerHTML=nextSvg}
+    const nextSide=sideHtml(view.model);
+    if(view.lastSide!==nextSide){
+      view.lastSide=nextSide;ui.side.innerHTML=nextSide;
+      ui.side.querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>claim(+b.dataset.claim));
+      ui.side.querySelectorAll("[data-warp]").forEach(b=>b.onclick=()=>warp(b.dataset.warp));
+      ui.side.querySelectorAll("[data-lesson]").forEach(b=>b.onclick=()=>openLesson(b.dataset.lesson));
+    }
     tellDefault();
     view.extent=extent(false);
     if(!view.shown){view.shown=true;fit()}else if(view.auto)fit(view.auto==="all");else apply(); /* 使用者自己拖過就不動 */
@@ -449,12 +1005,30 @@ const CastleMap=(()=>{
         fill(b.x+1.5,b.y+1.5,b.w-3,b.h-3,here?0xf3c64a:Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===r.zone).color).color);
       }
       const list=links(m),flag=(x,y)=>g.fillStyle(0xff6a4a,1).fillTriangle(x-2.6,y-3.6,x+3.8,y-1.4,x-2.6,y+.8).fillRect(x-3.2,y-3.6,1.2,7.4);
+      const stateHex={open:0xf0cf7e,locked:0xf08c42,shortcut:0x66c9e0,form:0xc28cff,closed:0x8c98b8};
       for(const l of list){
-        const k=l.seam;if(!k)continue;
+        const k=l.seam,sc=stateHex[l.state]||0xffe694;
+        if(!k){
+          /* 非相鄰開口（船、升降籠、遠距捷徑）：只在出發房邊上畫一個小記號，讓玩家知道這裡有路 */
+          if(!l.a.visited)continue;
+          const b=box(l.a),d=l.dir||(l.passKind==="boat"?"right":"down");
+          if(d==="left")fill(b.x-3,b.y+b.h/2-2.5,3,5,sc);
+          else if(d==="right")fill(b.x+b.w,b.y+b.h/2-2.5,3,5,sc);
+          else if(d==="up")fill(b.x+b.w/2-3.5,b.y-3,7,3,sc);
+          else fill(b.x+b.w/2-3.5,b.y+b.h,7,3,sc);
+          continue;
+        }
         const v=k.axis==="v",X=v?px(k.at):py(k.at),M=v?py(k.mid):px(k.mid),color=Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===l.a.zone).color).color;
         const put=(u,w,n,h,col)=>v?fill(u,n,w,h,col):fill(n,u,h,w,col);
-        if(l.both)put(X-3.5,7,M-3.5,7,l.a.key===m.cur||l.b.key===m.cur?0xf3c64a:color);
-        else{const edge=X-k.dir*2;put(k.dir>0?edge-2:edge-1,3,M-3.5,7,color);for(const n of [M-4.5,M+3])put(k.dir>0?edge:edge-6,6,n,1.5,0xffe694)}
+        if(l.both){
+          const open=l.state==="open";
+          put(X-3.5,7,M-3.5,7,open&&(l.a.key===m.cur||l.b.key===m.cur)?0xf3c64a:open?color:sc);
+          if(!v&&(l.passKind==="hole"||l.passKind==="ride"||l.passKind==="flight"))put(X-1.5,3,M-4.5,9,open?0xfff3b0:sc);
+        }else{
+          const edge=X-k.dir*2;
+          put(k.dir>0?edge-2:edge-1,3,M-3.5,7,l.state==="open"?color:sc);
+          for(const n of [M-4.5,M+3])put(k.dir>0?edge:edge-6,6,n,1.5,sc);
+        }
       }
       for(const r of Object.values(m.rooms)){
         if(!r.visited)continue;
@@ -499,33 +1073,40 @@ const CastleMap=(()=>{
     }
     return key;
   }
-  /* 流動的霧：左右開口是一整面往上飄的霧牆；樓梯、豎井只在開口那一小塊翻騰 */
+  /* 流動的霧：左右開口是一整面往上飄的霧牆；上下缺口只在開口那一小塊翻騰 */
   function fogSprite(s,fog){
-    if(!s.textures.exists("z-cm-fog"))return s.add.rectangle(fog.x,fog.vertical?fog.y-fog.h/2:fog.h/2,fog.w,fog.h,0x8ea4d8,.38).setDepth(7.6);
+    if(!s.textures.exists("z-cm-fog"))return s.add.rectangle(fog.x,fog.vertical?fog.y-fog.h/2:fog.band?(fog.band[0]+fog.band[1])/2:fog.h/2,fog.w,fog.h,0x8ea4d8,.38).setDepth(7.6);
     const calm=s.fxReduced;
     if(!fog.vertical){
-      const w=200,h=GROUND_Y+24,side=fog.dir==="right"?1:-1,edge=fog.x+side*18; /* 畫面邊緣 */
+      const w=200,side=fog.dir==="right"?1:-1,edge=fog.x+side*18; /* 畫面邊緣 */
+      /* 有 band 的霧只蓋那一段高度（和擋人的範圍一致）；沒有的照舊從頂蓋到地面下 */
+      const band=fog.band,top=band?band[0]:0,h=band?band[1]-band[0]:GROUND_Y+24;
+      const tileY=band?top+h/2:h/2-12,fillH=band?h:h-12,fillY=top+fillH/2;
       const box=s.add.container(edge-side*w/2,0).setDepth(9.3);
       /* 底下一層由邊緣往內淡出的濃霧：亮背景前也看得出這裡過不去 */
       const base=s.add.graphics(),solid=side>0?[0,.92,0,.92]:[.92,0,.92,0];
-      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,0,w,h-12);box.add(base);
+      const soft=band&&top>0?Math.min(90,h/2):0; /* 只蓋一段高度的霧：上緣慢慢散開，不要像一塊切齊的板子 */
+      if(soft)for(let i=0;i<18;i++)base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid.map(v=>v*(i+.5)/18)).fillRect(-w/2,top+soft*i/18,w,soft/18);
+      base.fillGradientStyle(0x9fb0de,0x9fb0de,0x9fb0de,0x9fb0de,...solid).fillRect(-w/2,top+soft,w,fillH-soft);box.add(base);
       [[0,1,1,3400],[-side*22,1.45,.85,5600]].forEach(([dx,k,alpha,ms])=>{
-        const t=s.add.tileSprite(dx,h/2-12,w,h,"z-cm-fog").setTileScale(w/160*k,w/160*k).setAlpha(alpha).setTint(0xdbe5ff);
-        t.tilePositionX=(160-w/(w/160*k))/2;box.add(t);
+        const t=s.add.tileSprite(dx,tileY,w,h,"z-cm-fog").setTileScale(w/160*k,w/160*k).setAlpha(alpha).setTint(0xdbe5ff);
+        t.tilePositionX=(160-w/(w/160*k))/2;if(soft)t.setAlpha(0,0,alpha*.9,alpha*.9);box.add(t);
         if(!calm){s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:ms,repeat:-1});
           s.tweens.add({targets:t,x:dx+(dx?-12:10),duration:ms*.7,yoyo:true,repeat:-1,ease:"Sine.easeInOut"})}
       });
       /* 右邊鏡頭比房間多看一截（留給小地圖）：那一段一起蓋滿，霧牆才不會像一塊板子、後面又露出背景 */
       const pad=side>0?s.padR||0:0;
       if(pad){
-        box.add(s.add.rectangle(w/2+pad/2,(h-12)/2,pad,h-12,0x9fb0de,.92));
-        const t=s.add.tileSprite(w/2+pad/2,h/2-12,pad,h,"z-cm-fog").setTileScale(w/160,w/160).setAlpha(.85).setTint(0xdbe5ff);box.add(t);
+        box.add(s.add.rectangle(w/2+pad/2,fillY,pad,fillH,0x9fb0de,.92));
+        const t=s.add.tileSprite(w/2+pad/2,tileY,pad,h,"z-cm-fog").setTileScale(w/160,w/160).setAlpha(.85).setTint(0xdbe5ff);box.add(t);
         if(!calm)s.tweens.add({targets:t,tilePositionY:{from:270,to:0},duration:4200,repeat:-1});
       }
       const blob=mistBlob(s);
-      [[14,GROUND_Y-40,190,2900],[-6,GROUND_Y-230,150,3700],[24,70,170,4300]].forEach(([dx,y,size,ms],i)=>{
+      /* 矮的一段霧：三團縮小、排在那一段裡面，上下飄的幅度也收小 */
+      const fit=size=>band?Math.min(size,h*.6):size,low=band?top+h-fit(190)*.575:GROUND_Y-40,high=band?top+fit(170)*.575+8:70,mid=band?top+h/2:GROUND_Y-230,lift=band?8:26;
+      [[14,low,fit(190),2900],[-6,mid,fit(150),3700],[24,high,fit(170),4300]].forEach(([dx,y,size,ms],i)=>{
         const im=s.add.image(side*dx,y,blob).setDisplaySize(size,size*1.15).setAlpha(.8).setTint(0xe4ecff).setFlipX(i===1);box.add(im);
-        if(!calm)s.tweens.add({targets:im,x:side*(dx-34),y:y-26,angle:i%2?10:-10,duration:ms,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
+        if(!calm)s.tweens.add({targets:im,x:side*(dx-34),y:y-lift,angle:i%2?10:-10,duration:ms,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
       });
       return box;
     }
@@ -541,9 +1122,9 @@ const CastleMap=(()=>{
   function setFog(room,fog,on){
     const s=room.s,sp=fog.sprite;
     if(fog.was===true&&!on&&sp?.active){
-      const x=sp.x,y=fog.vertical?fog.y-fog.h/2:GROUND_Y-110;
+      const x=sp.x,y=fog.vertical?fog.y-fog.h/2:fog.band?(fog.band[0]+fog.band[1])/2:GROUND_Y-110;
       sp.setVisible(true);playCue("prop-spark",.7);
-      for(const dy of fog.vertical?[0]:[-190,-80,40])s.fxBurst(x,y+dy,{n:12,speed:[50,190],grav:-40,colors:[0xffffff,0xcfdcff,0x8ea4d8],ttl:[500,1100],scale:1.6,shrink:.3});
+      for(const dy of fog.vertical?[0]:fog.band?[-fog.h/3,0,fog.h/3]:[-190,-80,40])s.fxBurst(x,y+dy,{n:12,speed:[50,190],grav:-40,colors:[0xffffff,0xcfdcff,0x8ea4d8],ttl:[500,1100],scale:1.6,shrink:.3});
       s.tweens.add({targets:sp,alpha:0,scaleX:2.1,scaleY:fog.vertical?2.1:1.06,duration:s.fxReduced?250:1100,ease:"Sine.easeOut",onComplete:()=>sp.setVisible(false)});
     }else if(on){sp?.setVisible?.(true);sp?.setAlpha?.(1)}
     else if(fog.was!==true)sp?.setVisible?.(false);
@@ -551,7 +1132,7 @@ const CastleMap=(()=>{
     fog.was=on;
   }
   /* 霧牆前可以按上：頭上出現鎖頭，按了說原因 */
-  const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:GROUND_Y,r:f.vertical?f.w/2+30:120,
+  const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:f.band?Math.min(f.band[1],GROUND_Y):GROUND_Y,r:f.vertical?f.w/2+30:120,
     mark:()=>"shut",use:()=>room.say0(f.reason())}));
 
   /* ---------- 回音門 ---------- */
@@ -700,5 +1281,5 @@ const CastleMap=(()=>{
     },true);
   }
 
-  return {active,render,model,claim,warp,drawMini,fogSprite,setFog,fogThings,prepare,roomArt,openEcho,closeEcho,travel,echoList,view,CW,CH,MILESTONE};
+  return {active,render,model,claim,warp,drawMini,fogSprite,setFog,fogThings,prepare,roomArt,openEcho,closeEcho,travel,echoList,view,CW,CH,MILESTONE,PASS_TEXT,STATE_TEXT};
 })();

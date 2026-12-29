@@ -166,7 +166,7 @@ test('只在真二段跳時通知房間，霧只改旗標時不通知', { timeou
     let jumps = 0;
     scene.quest.onAirJump = () => jumps++;
     const jumpTwice = () => {
-      v91.put(300);
+      v91.put(900); /* 大廳 x300 是渡船，站著會開船 */
       v91.step(12);
       for (let n = 0; n < 2; n++) {
         BattleInput.jump = BattleInput.jumpTap = true;

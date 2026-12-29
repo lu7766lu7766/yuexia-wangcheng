@@ -271,7 +271,7 @@ test('v83 機房存檔、寶箱、密語與貼圖：重新整理回到原房，�
 
 test('v83 城門接機房：開門後走進機房，三房解完大門直通守衛廳、旁邊留一扇回機房的門；舊存檔直接進守衛廳', { timeout: 200000 }, async t => {
   const page = await open(t); await go(page, 'court', 'toBridge');
-  const look = () => run(page, () => { const q = T.q(); T.step(10); return [q.goal(), q.words(q.thing('gate').def.to), !!q.thing('toEngine').use]; });
+  const look = () => run(page, () => { const q = T.q(); T.step(10); return [q.goal(), q.words(q.thing('gate').def.to), !Passage.why(q, Castle.openings('court').find(o => o.id === 'side-engine'))]; }); /* v93：回機房的小門改成右邊側廊的鐵柵 */
   /* v92 大門還要點亮獸印：沒能力時按了進不去；先明確給狼、真的鑽過矮拱 */
   assert.deepEqual(await look(), ['目標：到大門旁的石座拿獸印', 'engine1', false]);
   assert.equal(await run(page, () => { T.wake(); T.put(965); T.q().use(T.o('gate')); return T.q().busy; }), false);
@@ -282,7 +282,8 @@ test('v83 城門接機房：開門後走進機房，三房解完大門直通守�
   await run(page, () => { zoneWorld('pro-01').solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); });
   await go(page, 'court', 'toBridge');
   assert.deepEqual(await look(), ['目標：走進守衛廳', 'square', true]);
-  await run(page, () => { T.wake(); T.put(T.o('toEngine').x); T.q().use(T.o('toEngine')); }); await inRoom(page, 'engine1');
+  await run(page, () => { T.wake(); T.put(2400); });
+  await page.keyboard.down('ArrowRight'); await inRoom(page, 'engine1'); await page.keyboard.up('ArrowRight');
   await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; S.lit = ['pro-01']; save(true); });
   await go(page, 'court', 'toBridge');
   assert.deepEqual((await look()).slice(1), ['square', true]);
@@ -354,9 +355,12 @@ test('v83 機關圖讀不到：箱子、門、拉桿、鏡子、鐘、閥門都�
     missing.push(...await run(page, () => {
       const q = T.q(), s = battleScene, need = ['passage', 'liftpad', 'well', 'cut', 'door', 'keeper', 'barrel', 'lever', 'chest', 'telegraph', 'gate', 'boards', 'mirror', 'lightstone', 'key', 'valve', 'crate', 'plate', 'bell'];
       const seen = s.children.list.filter(o => o.texture && o.visible && o.alpha > .3 && o.displayWidth >= 20 && o.displayHeight >= 14 && (/^(door$|z-cv-miss-)/.test(o.texture.key) && o.displayHeight >= 20 || String(o.texture.key).startsWith('z-cv-liftpad'))); /* 升降台沒圖時畫石板（扁的） */
-      const out = q.things.filter(o => need.includes(o.type) && !(o.type === 'key' && zoneWorld('pro-01').keys.includes(o.def.key)) && !(o.type === 'door' && o.def.when && !o.def.when()) && !(o.type === 'door' && Castle.isEdgeReplacedDoor(q.key, o.id))) /* 改走邊緣的門沒有門框，路口是文字指路牌 */
+      /* v93 吊在半空的升降籠是通路自己畫的；側廊鐵柵的牆看的是那扇鐵柵 */
+      const hung = o => o.type === 'cut' && o.def.style === 'hoist' && q.passage.holes.some(h => h.op.id === o.def.op && h.cage.box.visible && h.cage.box.list.length > 0);
+      const barred = w => (q.passage?.sides || []).some(p => p.shut && Math.abs(p.img.x - w.x) < 2 && p.img.visible && p.img.getBounds().height >= 40);
+      const out = q.things.filter(o => need.includes(o.type) && !hung(o) && !(o.type === 'key' && zoneWorld('pro-01').keys.includes(o.def.key)) && !(o.type === 'door' && o.def.when && !o.def.when()) && !(o.type === 'door' && Castle.isEdgeReplacedDoor(q.key, o.id))) /* 改走邊緣的門沒有門框，路口是文字指路牌 */
         .filter(o => !seen.some(i => Math.abs(i.getBounds().centerX - (o.type === 'crate' ? o.def.slots[o.slot] : o.x)) <= 45)).map(o => q.key + ' ' + o.id);
-      for (const w of q.walls) if (w.show?.() && !(w.sprite?.visible && w.sprite.displayHeight >= 40)) out.push(q.key + ' 看不見的牆 x=' + w.x);
+      for (const w of q.walls) if (w.show?.() && !(w.sprite?.visible && w.sprite.displayHeight >= 40) && !barred(w)) out.push(q.key + ' 看不見的牆 x=' + w.x);
       return out.concat(s.children.list.filter(o => o.visible && o.texture?.key === '__MISSING').map(o => q.key + ' 缺圖方塊 ' + Math.round(o.x)));
     }));
   }
@@ -418,14 +422,20 @@ test('v83 被擋住的門不掛門牌：機關沒解開、石門沒升起來之�
   for (const [key, flags, text] of [['engine1', ['engine1'], '下一間 ▶'], ['engine2', ['engine2-chain', 'engine2', 'engine2-fight'], '下一間 ▶'], ['engine3', ['engine3-lock', 'engine3'], '往守衛廳'], ['tower2', ['tower2', 'tower2-fight'], '下一間 ▶']]) {
     await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; });
     await go(page, key);
+    /* v93 拿掉普通出口的房名箭頭牌：任何狀態都不掛；路通不通改看通行判定 */
+    const forward = () => run(page, () => { const q = battleScene.quest; return Castle.openings(q.key).filter(o => o.dir === 'right' || o.id === 'to-square' || o.to === 'square').map(o => Passage.why(q, o) === ''); });
     assert.equal(await plate(text), false, key + ' 沒解開');
-    assert.equal(await plate(key === 'engine1' ? '◀ 回前庭' : '◀ 上一間'), true, key + ' 來的那條路');
+    assert.equal(await plate(key === 'engine1' ? '◀ 回前庭' : '◀ 上一間'), false, key + ' 來的那條路也不掛牌');
+    assert.ok((await forward()).length && (await forward()).every(open => !open), key + ' 沒解開走不過去');
     if (flags.length > 1 && flags.at(-1).endsWith('-fight')) {
       await run(page, f => zoneWorld('pro-01').solved.push(...f), flags.slice(0, -1)); await go(page, key);
       assert.equal(await plate(text), false, key + ' 怪物還在');
+      assert.ok((await forward()).every(open => !open), key + ' 怪物還在走不過去');
     }
     await run(page, f => { for (const x of f) if (!zoneWorld('pro-01').solved.includes(x)) zoneWorld('pro-01').solved.push(x); }, flags); await go(page, key);
-    assert.equal(await plate(text), true, key + ' 解開後');
+    /* 守衛廳那扇大門還是「門」（城門區改造前），門牌照舊；普通出口的箭頭牌已拿掉 */
+    assert.equal(await plate(text), key === 'engine3', key + ' 解開後');
+    assert.ok((await forward()).some(open => open), key + ' 解開後走得過去');
   }
 });
 

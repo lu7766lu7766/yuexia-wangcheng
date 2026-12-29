@@ -15,7 +15,6 @@ const REPLY_TEX={
   "r-candle":"assets/hd12/candle.webp",
   "r-crack-wall":"assets/hd84/crack-wall.webp",
   "r-crack-wall-broken":"assets/hd84/crack-wall-broken.webp",
-  "r-ladder":"assets/hd84/ladder.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp",
   "z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries([
@@ -808,7 +807,7 @@ function replyGateView(room,initState,cfg){
       }
 
       /* 4. 房 8 掉落缺口安全拉回（永不卡死） */
-      if(hb&&hero.y>GROUND_Y+45){
+      if(room.key==="reply-8"&&hb&&hero.y>GROUND_Y+45&&!room.passage?.riding&&room.openPits().some(p=>hero.x>p.from&&hero.x<p.to)){
         const safe=hero.x<420?195:hero.x<960?865:1185;
         hero.x=safe;hero.y=GROUND_Y-8;hb.setVelocity(0,0);s.syncHeroBody();
       }
@@ -855,7 +854,7 @@ function replyGateView(room,initState,cfg){
   };
 }
 
-/* ===== 專用零件：回信室石門、NPC、破石板、捷徑梯、裂牆石縫、寶箱 ===== */
+/* ===== 專用零件：回信室石門、NPC、破石板、裂牆石縫、寶箱 ===== */
 function replyNpcPart(room,d){
   const s=room.s,B=GROUND_Y+4;
   s.add.ellipse(d.x,B+2,70,12,0x000000,.42).setDepth(3);
@@ -884,15 +883,12 @@ function replyCrackPart(room,d){
   return {r:68,mark:()=>"seen",use:()=>room.say0("石縫很窄，變成霧也許穿得過去。")};
 }
 function replyAmbushPart(room,d){
-  const s=room.s;let triggered=false,cleared=false;
-  const live=()=>FOES.off?0:s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
+  const s=room.s;let triggered=false;
   return {r:0,update:()=>{
-    if(cleared||room.opened(d.flag))return;
-    if(!triggered&&Math.abs(s.hero.x-(d.triggerX||600))<420){
-      triggered=true;
-      if(!FOES.off){s.spawnMobs(d.mobs||[[520,"grimoire"],[780,"gargoyle"]]);room.say0("墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。")}
-      else{cleared=true;room.solve(d.flag)}
-    }else if(triggered&&live()===0){cleared=true;room.solve(d.flag)}
+    if(triggered||room.opened(d.flag)||Math.abs(s.hero.x-(d.triggerX||600))>=420)return;
+    triggered=true;
+    if(FOES.off){room.solve(d.flag);return}
+    room.lockAmbush({flag:d.flag,mobs:d.mobs||[[520,"grimoire"],[780,"gargoyle"]],say:"墨水庫裡的飛書與石像鬼撲上來了！打退牠們，門就會開。",clearText:"怪物打退了，門開了。"});
   }};
 }
 function replyChestPart(room,d){
@@ -906,30 +902,6 @@ function replyChestPart(room,d){
     s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
     s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",22,false,"rgba(10,12,28,.88)");s.drawHud();
   }};
-}
-function replyShortcutPart(room,d){
-  const s=room.s,w=()=>zoneWorld(room.zoneId),done=()=>w().short.includes("trunk")||room.done("reply-short"),active=()=>room.opened("reply-8")||done();
-  const im=s.textures.exists("r-ladder")
-    ?s.add.image(d.x,GROUND_Y+4,"r-ladder").setOrigin(.5,1).setDisplaySize(54,152).setDepth(3.6)
-    :s.add.rectangle(d.x,GROUND_Y-54,32,108,0x475569).setDepth(3.6);
-  const paint=()=>{im.setTint(active()?0xffffff:0x7e88a3).setAlpha(active()?1:.72)};
-  const drop=()=>{
-    if(!room.opened("reply-8")||w().short.includes("trunk"))return;
-    w().short.push("trunk");
-    if(!w().solved.includes("reply-short"))w().solved.push("reply-short");
-    save(true);
-    paint();
-    room.say0("通往上層迴廊的捷徑梯放下來了");
-  };
-  paint();room.plate(d.x,GROUND_Y-266,"捷徑梯");
-  if(room.opened("reply-8")&&!w().short.includes("trunk"))drop();
-  return {r:56,mark:()=>active()&&!done()?"new":"seen",
-    use:()=>{
-      if(!active()){room.say0("梯子鎖住了，過了這一間再放下來。");return}
-      if(!w().short.includes("trunk")){drop();return}
-      room.go("trunk-upper","reply-ladder");
-    },
-    solved:flag=>{if(flag==="reply-8"){paint();drop()}}};
 }
 function replyDecorPart(room){
   const s=room.s,B=GROUND_Y+4;
@@ -990,7 +962,7 @@ function replyGuardData(){
 /* ===== 註冊回信室分區（全 10 房依序接入） ===== */
 if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=="undefined"&&typeof zoneControlPart==="function"&&typeof guardData==="function"){
   for(const [t,p] of [["reply-door",replyDoorPart],["reply-npc",replyNpcPart],["reply-slab",replySlabPart],
-    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-shortcut",replyShortcutPart],["reply-decor",replyDecorPart],["reply-ambush",replyAmbushPart]]){
+    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-decor",replyDecorPart],["reply-ambush",replyAmbushPart]]){
     Castle.registerPart(t,p);
   }
   Object.assign(ZONES.rooms,{
@@ -998,7 +970,6 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       goal:()=>S.lit.includes("pro-05")?"目標：回信室已點亮，可自由探索或回上層迴廊":zoneWorld("pro-05").solved.includes("reply-8")?"目標：到失控長廊盡頭的守衛房":"目標：往右探索回信室",
       intro:()=>S.lit.includes("pro-05")?"石門都恢復平靜了，往右或回上層迴廊都可以。":zoneWorld("pro-05").solved.includes("reply-8")?"失控長廊的機關收好了，往盡頭的守衛房去吧！":"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
       things:[
-        {type:"door",id:"to-trunk",x:310,to:"trunk-upper",at:"to-reply1",label:"回上層迴廊"},
         {type:"reply-npc",id:"npc",x:620},
         {type:"reply-slab",id:"slab",x:780},
         {type:"reply-chest",id:"reply-c1",x:920}
@@ -1015,23 +986,22 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       afterMobs:{mobs:[[740,"grimoire"],[890,"gargoyle"]],range:[290,940]},
       goal:"目標：升起右邊的閘門",
       intro:"這間房好像有人忘了什麼，出口被擋住了。",
-      doneText:"閘門升起了！往右進下一間。",
-      doneGoal:"目標：進右側的門",
+      doneText:"閘門升起了！右邊通往門中門的升降籠打開了。",
+      doneGoal:"目標：搭右邊的升降籠上去",
       hints:[
         {at:40,text:"進房時已經有一道門開著，高處似乎有東西可以碰。"},
         {at:80,text:"石頭縮回去之後，右邊的閘門把手才走得到。",glow:"next"},
-        {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply4",x:1045,to:"reply-4",at:"to-reply3",need:"reply-3",label:"門中門"}]),entry:"to-reply2"},
+        {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
+      entry:"to-reply2"},
     "reply-4":{...replyGateRoom(4,"r-bg-gate",36,{
-      goal:"目標：升起左邊的閘門離開",
+      goal:"目標：拉起右邊的鎖閘，再從最左邊離開",
       intro:"高台分成兩段，中間還有吊橋沒放下。",
-      doneText:"閘門升起了！往左進下一間。",
+      doneText:"鎖閘拉起了！最左邊的出口也開了。",
       doneGoal:"目標：往左進下一間",
       hints:[
         {at:45,text:"看看橫樑上的燈，亮起的順序代表什麼？"},
         {at:90,text:"若關門沒反應，留意發黃圈的那一道。",glow:"next"},
-        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply3",x:82,to:"reply-3",at:"to-reply4",label:"回忘了關"}]),entry:"to-reply3"},
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply3"},
     "reply-5":{...replyGateRoom(5,"r-bg-gate",36,{
       afterMobs:{mobs:[[610,"grimoire"],[760,"gargoyle"]],range:[280,1240]},
       goal:"目標：到對面的高台，再打開出口閘門",
@@ -1043,26 +1013,29 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:90,text:"兩道都開著時，高台之間似乎才走得通。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-reply4"},
     "reply-6":{name:"墨水庫",width:1170,safe:true,noReset:true,bg:"r-bg-gate",ledge:"stone",gaps:[],hints:[],
+      entry:"to-reply7", /* v93 沒帶入口時站在石門內側、缺口下方的地面（原本是靠那扇門決定） */
       foes:["grimoire","gargoyle"],
       /* v92 往第 7 房的門在左邊高台上（單跳上不去）；石門往右移到高台外側，伏擊清掉以前照樣走不到左邊 */
       platforms:[{x1:140,x2:340,top:275},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
+      /* v93 二段跳踩上落台以後，才伸出通往天花板缺口的石台 */
+      steps:[{x1:160,x2:320,top:165,when:room=>room.routeDone("reply-boots")}],
       abilityPickup:{key:"airJump",x:660,ready:room=>room.opened("reply-ambush"),
         riseText:"墨水庫中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
       abilityRoute:{id:"reply-boots",key:"airJump",kind:"doubleJump",fromX:340,toX:140,top:275,markX:240,safeBefore:470,safeAfter:180,refill:false,
-        reason:"高台上的門，要二段跳踩上台面它才認你。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！按上進門。"},
+        reason:"上面的缺口，要二段跳踩上左邊的高台才會伸出石台。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！往上的石台伸出來了。"},
       goal:(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：打退怪物後前往左邊",
-      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：走進高台上的門":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
-      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上有一扇門。":"空氣裡都是濃墨味，小心周圍動靜！",
-      doneText:"伏擊清空了！左邊的石門開了。",
+      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：踩著石台跳進上面的缺口":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
+      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上方有一個缺口。":"空氣裡都是濃墨味，小心周圍動靜！",
+      doneText:"伏擊清空了！左邊的石門開了，裡面高台上方有缺口。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
         {type:"reply-ambush",id:"ambush",x:620,flag:"reply-ambush",triggerX:620,mobs:[[520,"grimoire"],[780,"gargoyle"]]},
         {type:"reply-crack",id:"crack",x:86},
-        {type:"door",id:"to-reply7",x:240,base:275,tex:"door",h:150,to:"reply-7",at:"to-reply6",need:"reply-ambush",needRoute:"reply-boots",label:"雙層交錯"},
         {type:"reply-door",id:"exit",x:390,flag:"reply-ambush"}
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
+      entry:"to-reply6", /* v93 沒帶入口時站在缺口右邊 */
       goal:"目標：抵達右邊的出口閘門",
       intro:"上下兩層交錯著不同的石頭，頂上還有機關。",
       doneText:"出口開了！往右進失控長廊。",
@@ -1070,18 +1043,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       hints:[
         {at:45,text:"下層和上層各自需要留意不同刻紋的石頭。"},
         {at:90,text:"上方的踏板壓下去時，右邊的橋似乎會有反應。",glow:"next"},
-        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-reply6",x:92,to:"reply-6",at:"to-reply7",label:"回墨水庫"}]),
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},[]),
     "reply-8":{...replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：走到長廊盡頭，別留下開著的門",
       intro:"長廊上有好幾道門與移台。左上角可隨時開關追逐。",
-      doneText:"長廊盡頭的門開了！右邊通往守衛房，左邊的捷徑梯也放下來了。",
+      doneText:"長廊盡頭的門開了！右邊通往守衛房，左邊往主幹的升降籠也打開了。",
       hints:[
         {at:45,text:"留意橫樑燈亮起的先後，後面關門的順序會用到。"},
         {at:90,text:"移台會接起地面缺口；若關錯，發亮的那一道還開著。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"},
-       {type:"reply-shortcut",id:"short-reply",x:82}]),padL:180,entry:"to-reply7"},
+      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"}]),padL:180,entry:"to-reply7"},
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
       platforms:[{x1:230,x2:390,top:GROUND_Y-140},{x1:780,x2:940,top:GROUND_Y-140}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),
@@ -1119,17 +1090,17 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     textures:REPLY_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
-      "reply-1":[edge("to-trunk","down","trunk-upper","to-reply1",{kind:"door"}),
+      "reply-1":[edge("to-trunk","down","trunk-upper","to-reply1",{pass:"hole",x:310,land:[450,GROUND_Y]}),
         edge("to-reply2","right","reply-2","to-reply1")],
       "reply-2":[edge("to-reply1","left","reply-1","to-reply2"),edge("to-reply3","right","reply-3","to-reply2",{need:"reply-2"})],
-      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{kind:"door",need:"reply-3"})],
-      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{kind:"door"}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
+      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"ride",x:1030,w:120,land:[880,GROUND_Y],need:"reply-3",needMsg:"右邊的閘門還沒升起，這台升降籠鎖著。"})],
+      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"ride",stopOnly:true,x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
-      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{kind:"door",need:"reply-ambush",needRoute:"reply-boots"}),
+      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
-      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{kind:"door"}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
+      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{pass:"hole",x:50,w:100,land:[280,GROUND_Y]}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","up","reply-9","to-reply8",{kind:"door",need:"reply-8"}),
-        edge("short-reply","down","trunk-upper","",{kind:"door",oneWay:true,short:"trunk"})],
+        edge("short-reply","down","trunk-upper","short-reply",{pass:"ride",x:82,land:[220,GROUND_Y],need:"reply-8",oneWay:true,short:"trunk",setFlag:"reply-short"})],
       "reply-9":[edge("to-reply8","down","reply-8","to-guard",{kind:"door"})],
       "reply-10":[edge("to-reply6","right","reply-6","to-secret",{toX:170})] /* 落在石縫這一側：能力被放回也走得回去 */
     },

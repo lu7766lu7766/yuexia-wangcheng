@@ -24,13 +24,19 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     this.key=key;this.zoneId=(typeof Castle!=="undefined"&&Castle.zoneOf(key))||ZONES.stage;
     this.roomName=((typeof Castle!=="undefined"&&Castle.zone(this.zoneId)?.prefix)||this.data.name)+"・"+ZONES.rooms[key].name;
     this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
-    const s=this.s,w=zoneWorld(this.zoneId);w.here=key;w.safe="back";if(!w.seen.includes(key))w.seen.push(key);
-    if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=this.zoneId;cw.room=key;cw.entry="back"} /* 重新整理要回到守衛房 */
+    const s=this.s,w=zoneWorld(this.zoneId);
+    const at=typeof Castle!=="undefined"&&Castle.openings(key).some(o=>o.id===s.cfg.at)?s.cfg.at:"back"; /* 從哪個口進來就記哪個 */
+    w.here=key;w.safe=at;if(!w.seen.includes(key))w.seen.push(key);
+    if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=this.zoneId;cw.room=key;cw.entry=at} /* 重新整理要回到守衛房 */
     save(true);
     this.shownKeys="";
-    if(s.cfg.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);
+    this.entry=[s.cfg.startX,s.cfg.startY??GROUND_Y];this.safe=this.entry;
+    this.walls=[];this.lastX=this.entry[0];this.toldAt=-1e9; /* 牆、缺口、安全復位和一般房同一套（檔尾借用 ZoneRoom 的方法） */
+    Passage.attach(this);
+    if(s.cfg.carry&&typeof Castle!=="undefined"){Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);Passage.dock(this);Passage.landed(this)} /* 重開場景沒有捲動：畫面到位就是現在 */
+    else Passage.settle(this);
     this.extras();this.buildDecor();this.buildMap();this.drawGoal();zoneBody(true);
-    s.events.once("shutdown",()=>{s.dropTexture(this.data.guard.bg);zoneBody(false)});
+    s.events.once("shutdown",()=>{Passage.detach(this);s.dropTexture(this.data.guard.bg);zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
   }
@@ -87,20 +93,32 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
   /* 左右邊緣有開口就能走出去（對戰、出題中不換房） */
   checkEdge(time,dt,axis){
     if(typeof CASTLE==="undefined"||!CASTLE.on||typeof Castle==="undefined")return false;
+    if(this.passage&&Passage.tick(this,time,dt))return true;
     if(this.busy||this.phase!=="explore"||this.s.dead||time<this.s.hurtUntil||time<this.edgeLockUntil){
       this.edgeDwell=0;this.edgeDir=null;return false;
     }
     const ops=Castle.openings(this.key);if(!ops.length)return false;
     const s=this.s,x=s.hero.x,w=s.worldW,m=CASTLE.edgeMargin;
-    const hit=ops.find(op=>op.kind!=="door"&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
+    const foot=s.hero.body.bottom; /* 高低兩個出口：站在哪一層走哪一個 */
+    const level=op=>!Number.isFinite(op.y)||Math.abs(foot-op.y)<52||!ops.some(o=>o!==op&&o.dir===op.dir&&o.kind!=="door"&&!Passage.isPass(o));
+    const hit=ops.find(op=>op.kind!=="door"&&level(op)&&(op.dir==="right"&&x>=w-m&&(axis>.1||s.hero.body.velocity.x>10||s.autoForm?.face>0)
       ||op.dir==="left"&&x<=m&&(axis<-.1||s.hero.body.velocity.x<-10||s.autoForm?.face<0)));
     if(!hit){this.edgeDwell=0;this.edgeDir=null;return false}
     if(this.edgeDir!==hit.dir){this.edgeDir=hit.dir;this.edgeDwell=dt}else this.edgeDwell+=dt;
-    if(this.edgeDwell<CASTLE.edgeBufferMs)return false;
+    if(this.edgeDwell<CASTLE.edgeBufferMs&&!s.autoForm?.atExit)return false;
     this.edgeDwell=0;this.edgeDir=null;
+    const why=Passage.why(this,hit);
+    if(why){if(time-(this.toldAt??-1e9)>1200){this.toldAt=time;showTip($("tutorialMsg"),why,true)}return false}
     return Zones.edgeGo(this,hit.to,hit.dir,hit);
   }
-  dispose(){this._disposed=true}
+  get puzzleOpen(){return false}
+  wallStep(){
+    const s=this.s,b=s.hero?.body;if(!b)return;
+    const x=this.clampX(this.lastX,b.center.x);
+    if(x!==b.center.x){b.position.x=x-b.halfWidth;b.updateCenter();b.setVelocityX(0)}
+    this.lastX=x;
+  }
+  dispose(){this._disposed=true;Passage.detach(this)}
   judge(res,qdef){
     const tie=!res.ok&&this.data.guard.ties?.[res.item?.id];
     super.judge(tie?{...res,body:res.body+`<p class="q-tie">${htmlText(tie)}</p>`}:res,qdef);
@@ -125,15 +143,17 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
   }
   update(time,dt){
     super.update(time,dt);
+    {const s=this.s,x=this.clampX(this.lastX,s.hero.x);if(x!==s.hero.x){s.hero.x=x;s.syncHeroBody()}this.lastX=x} /* 狼衝是直接改座標 */
     this.mark.setVisible(false);
     const calm=this.phase==="explore";
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
-    this.drawGoal();
+    this.drawGoal();if(calm)this.fadeMap(dt); /* 走到小地圖底下就淡掉 */
     const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }
 }:null;
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */
 if(GuardRoom){
-  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","drawIcon","nodeOf","drawGoal"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
+  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal",
+    "place","say0","routeForget","routeBarrier","routeBumped","clampX","bumped","wallStop","blocked","openPits","openGaps","overGap","dashLimit","dashExit"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
   Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
 }

@@ -12,7 +12,6 @@
      手機進房落點固定在 x=260（zoneSafeX），所以 ox 要讓鈴和牌子離 260 超過按上範圍。 */
   const LAYOUT={"2":{ox:270,width:1240},"3":{ox:270,width:1590},"4":{ox:300,width:2070},"5":{ox:300,width:1620},"7":{ox:300,width:2240},"8":{ox:310,width:2250}};
   const ROOM_KEY=id=>"frames-"+id;
-  const NEXT={"4":["frames-5","to-f4"],"7":["frames-8","to-f7"]}; /* 用鑰匙開的出口通到哪 */
 
   /* ---------- 存檔：攤成一層的字串清單（分區存檔不收巢狀物件） ---------- */
   const pair=text=>{const i=text.indexOf(":");return [text.slice(0,i),text.slice(i+1)]};
@@ -279,8 +278,8 @@
         else if(lit){shine.fillStyle(0xc9a227,1).fillTriangle(x-24,362,x+24,362,x,336);shine.fillStyle(0xfff2b0,1).fillCircle(x,366,10)}
       }
     }
-    /* 第 8 房出口台上的守衛房門、捷徑梯子是房間資料裡的零件：台子升起來才看得到 */
-    function exitShow(on){for(const t of room.things||[])if(t.type==="fr-guard-door"||t.type==="fr-short")t.show?.(on)}
+    /* 第 8 房出口台上的守衛房門是房間資料裡的零件（捷徑籠看 room.exitUp）：台子升起來才看得到 */
+    function exitShow(on){room.exitUp=on;for(const t of room.things||[])if(t.type==="fr-guard-door")t.show?.(on)}
 
     /* 瀑布與斷橋缺口裡的水氣（會動） */
     function drawWater(time){
@@ -393,7 +392,7 @@
       for(const o of Object.values(slots)){
         const h=o.h;
         if(h.kind==="lock"&&h.opens)continue; /* 門上的鎖跟門是同一個目標 */
-        target("slot-"+h.id,{kind:"slot",key:h.id,def:h.kind==="lock"&&NEXT[id]?{to:NEXT[id][0]}:{},r:h.kind==="door"?40:h.kind==="lock"?48:54,x:o.x,base:h.y,
+        target("slot-"+h.id,{kind:"slot",key:h.id,def:{},r:h.kind==="door"?40:h.kind==="lock"?48:54,x:o.x,base:h.y,
           use:()=>useSlot(o),putHeld:()=>h.kind!=="lock"&&!PuzzleFrames.doorTarget(def,state,h.id)?.open&&putDown("put",h.id),
           mark:()=>slotMark(o),focus:()=>({x:o.x,y:h.kind==="card"?352:h.y,w:h.kind==="card"?112:96,top:h.kind==="card"?312:h.y-96})});
         if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},
@@ -482,7 +481,7 @@
       if(busy())return;
       const h=o.h,item=itemIn(h.id),held=state.hold;
       if(h.kind==="lock"){
-        if(done()){const [to,at]=NEXT[id];room.go(to,at);return}
+        if(done()){room.say0("出口打開了，往右走過去。");return}
         if(!useKey(h.id)){playCue("door-locked");room.say0("出口鎖著，要找鑰匙。")}
         return;
       }
@@ -598,7 +597,6 @@
       solved(f,now){
         if(f!==flag)return;
         if(!now){zoneSfx("puzzle-solved");openBarriers(false);room.say0(room.data.doneText)}
-        if(id==="8"){const w=zoneWorld(ZID);if(!w.short.includes("trunk")){w.short.push("trunk");save(true)}}
         if(targets.length)refresh();
       },
       update(time){
@@ -651,13 +649,6 @@
       if(armed&&s.form==="霧"&&!room.busy&&room.phase==="explore"){armed=false;room.go("frames-10","to-f1")}
     }};
   }
-  /* 上下樓的地方要看得到梯子（走到跟前按上或下由開口處理） */
-  function frStair(room,d){
-    const s=room.s,x=d.x,B=GROUND_Y;
-    if(d.down){s.add.graphics().setDepth(3.2).fillStyle(0x05040c,.95).fillEllipse(x,B+4,96,20).lineStyle(3,0x8c84ad,1).strokeEllipse(x,B+4,96,20);zoneImg(s,"c1-ladder",x,B+8,62,3.3,44)}
-    else zoneImg(s,"c1-ladder",x,B+4,230,3.3,56);
-    return {};
-  }
   /* 缺角門牌的門：走進去原地彈回，怪物跟著醒來 */
   function frChip(room,d){
     const s=room.s,x=d.x,B=d.base,arch=V.arch(s,x,B);arch.set("月");
@@ -669,13 +660,6 @@
       use:()=>{zoneSfx("portal-bounce");s.fxRing(x,B-80,0xff9ca8,1.6);s.fxShake(180,.006);
         room.place(x-110,B);s.hero.setVelocity(-220,-200);room.say0("牌缺了角，門把人彈了回來！");wake()},
       update:()=>{if(s.hero.x>d.trigger&&!s.dead&&room.phase==="explore")wake();p.setAlpha(.85+.15*Math.sin(s.time.now/260))}};
-  }
-  /* 出口台上通回岔路廳的梯子 */
-  function frShort(room,d){
-    const s=room.s,im=zoneImg(s,"c1-ladder",d.x,d.base+4,130,3.3,44),tag=V.tag(s,d.x,d.base-142,"往岔路廳",{size:15});nameplate(room,tag);
-    return {r:44,above:40,show:on=>{im.setVisible(on);tag.setVisible(on)},
-      mark:()=>zoneWorld(ZID).short.includes("trunk")?"seen":"shut",
-      use:()=>{if(!zoneWorld(ZID).short.includes("trunk")){room.say0("梯子還收著。");return}room.go("ch1-fork","short-frames")}};
   }
   /* 第 8 房出口台上的守衛房門：台子升起來才出現 */
   function frGuardDoor(room,d){
@@ -703,13 +687,12 @@
     return base(name,{width:L.width,gaps,platforms,solve:key,carry:true,smallMap:true,...o,things:[{type:"fr-board",id:"next",board:n},...(o.things||[])]});
   }
   Object.assign(ZONES.rooms,{
-    "frames-1":base("畫廊前廳",{width:1580,padR:250,earlyFight:true,mobs:[[1120,"skeleton"],[1280,"grimoire"]],
+    "frames-1":base("畫廊前廳",{width:1580,padR:250,earlyFight:true,mobs:[[1120,"skeleton"],[1280,"grimoire"]],alias:{"crack":"to-f10"},
       goal:"目標：往右走進畫廊",intro:"牆上掛著畫，畫下各有一行小字。看守人蒙著眼站在那裡。",
       things:[
         {type:"fr-show",id:"show-a",x:300,shows:"bridge",text:"能走過溪的扶手石橋"},
         {type:"fr-keeper",id:"keeper",x:560},
         {type:"fr-show",id:"show-b",x:760,shows:"lamp",text:"照亮夜路的銅吊燈"},
-        {type:"fr-crack",id:"crack",x:930},
         {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:1060}]}),
     "frames-2":puzzleRoom("2","掛門牌",{entry:"to-f1",
       goal:"目標：走到對面的鹿島",doneGoal:"目標：往右走到下一間",intro:"三座浮島隔著深淵，島上立著拱門。",doneText:"石橋升起來了！往右走。",
@@ -720,32 +703,36 @@
       hints:hints("讀一讀畫框下面那行小字。","放對的畫，畫裡的東西會變成真的。")}),
     "frames-4":puzzleRoom("4","少一張牌",{entry:"to-f3",
       afterMobs:{mobs:[[820,"skeleton"],[960,"grimoire"]],range:[790,1200]},
-      goal:"目標：打開鴉島的出口鎖",doneGoal:"目標：走進打開的出口",intro:"三座門，門牌卻只有兩張。鴉島盡頭的出口上了鎖。",doneText:"出口打開了！走到門前按上。",
+      goal:"目標：打開鴉島的出口鎖",doneGoal:"目標：往右走進下一間",intro:"三座門，門牌卻只有兩張。鴉島盡頭的出口上了鎖。",doneText:"出口打開了！石橋也升起來了，往右走。",
       hints:hints("留在門上的牌子帶不走。想想哪一張之後還用得到。","收回鈴能把掛在別座島的牌叫回身邊。")}),
     "frames-5":puzzleRoom("5","描述對不上",{entry:"to-f4",
       goal:"目標：讓盲眼守衛讓路，走到出口",doneGoal:"目標：往右走到下一間",intro:"盲眼守衛用手摸畫下的牌子。牠看不見畫。",doneText:"出口亮了！走進出口門。",
       hints:hints("守衛摸的是牌子上的字。看看字跟畫合不合。","地上的牌子不只一張，把對得上的那張換上去。")}),
-    "frames-6":base("斷頭路",{entry:"to-f5",
-      goal:(w,room)=>room.ambushOn?"目標：打退守在這裡的怪物":!room.done(AMBUSH)?"目標：找路上樓":Ch1Route.passed(room)?"目標：上樓梯":abilityUsable("mist")?"目標：化霧飄過牆上的缺口":"目標：到石座拿透明薄紗",
-      intro:"路到這裡就斷了。只有一座掛著缺角牌的門，樓梯被一道牆隔開。",foes:["skeleton","grimoire"],
-      ambush:{flag:AMBUSH,manual:true,mobs:[[760,"skeleton"],[300,"grimoire"]],say:"門裡的怪物被驚動了！打退牠們，樓梯才走得上去。"},
-      /* v92 打退怪物：牆上露出偏高的缺口、霧石座升起；化霧稍微升起飄過去，再走樓梯 */
+    "frames-6":base("斷頭路",{entry:"to-f5",alias:{"stair":"to-f7"},
+      steps:[
+        {x1:880,x2:1060,top:360,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)},
+        {x1:990,x2:1160,top:250,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)},
+        {x1:880,x2:1080,top:140,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)}
+      ],
+      goal:(w,room)=>room.ambushOn?"目標：打退守在這裡的怪物":!room.done(AMBUSH)?"目標：找路往上走":Ch1Route.passed(room)?"目標：踩石台跳上缺口":abilityUsable("mist")?"目標：化霧飄過牆上的缺口":"目標：到石座拿透明薄紗",
+      intro:"路到這裡就斷了。只有一座掛著缺角牌的門，缺口被一道牆隔開。",foes:["skeleton","grimoire"],
+      ambush:{flag:AMBUSH,manual:true,mobs:[[760,"skeleton"],[300,"grimoire"]],say:"門裡的怪物被驚動了！打退牠們，石台才會伸出來。"},
+      /* v92 打退怪物：牆上露出偏高的缺口、霧石座升起；化霧稍微升起飄過去，石台伸出後跳上缺口 */
       abilityPickup:{key:"mist",x:690,ready:()=>zoneWorld(ZID).solved.includes(AMBUSH),riseText:"牆上的石板碎了，露出一個缺口！石座也升起來了。",hint:"缺口的邊緣沾著一層白霧。"},
       abilityRoute:{id:"frames-gap",key:"mist",kind:"mist",fromX:780,toX:860,top:420,art:"frame-crack",safeBefore:690,safeAfter:930,
-        reason:"缺口開得偏高，人跨不過去。",where:"打退怪物，缺口和石座就會出現。",doneText:"飄過缺口了！變回人形，走樓梯上去。"},
-      things:[{type:"fr-chip",id:"chip",x:560,trigger:680},{type:"c1-barrier",id:"gapwall",style:"frame",x:820,flag:AMBUSH},{type:"fr-stair",id:"stair",x:940},{type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1070}]}),
-    "frames-7":puzzleRoom("7","畫中門",{entry:"to-f6",
-      goal:"目標：打開最遠那頭的出口鎖",doneGoal:"目標：走進打開的出口",intro:"兩面牆、幾幅畫。出口鎖在最遠的那一頭。",doneText:"出口打開了！走到門前按上。",
-      hints:hints("畫框下的小字寫著這面牆要什麼。","門的畫掛上牆，就是一扇走得進去的門。"),
-      things:[{type:"fr-stair",id:"stair",x:200,down:true}]}),
-    "frames-8":puzzleRoom("8","迴廊總圖",{entry:"to-f7",
+        reason:"缺口開得偏高，人跨不過去。",where:"打退怪物，缺口和石座就會出現。",doneText:"飄過缺口了！變回人形，踩石台往上去。"},
+      things:[{type:"fr-chip",id:"chip",x:560,trigger:680},{type:"c1-barrier",id:"gapwall",style:"frame",x:820,flag:AMBUSH},{type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1070}]}),
+    "frames-7":puzzleRoom("7","畫中門",{entry:"to-f6",alias:{"stair":"to-f6"},
+      goal:"目標：打開最遠那頭的出口鎖",doneGoal:"目標：往右走進下一間",intro:"兩面牆、幾幅畫。出口鎖在最遠的那一頭。",doneText:"出口打開了！往右走出去。",
+      hints:hints("畫框下的小字寫著這面牆要什麼。","門的畫掛上牆，就是一扇走得進去的門。")}),
+    "frames-8":puzzleRoom("8","迴廊總圖",{entry:"to-f7",alias:{"back-7":"to-f7"},
       goal:"目標：走上月島出口台",doneGoal:"目標：上出口台，進守衛房",intro:"四座門、三張牌、兩幅畫。月島上方的出口台四面都鎖著。",doneText:"出口台通了！上面的門通往守衛房。",
       hints:hints("暗處要先有光。缺口要先有橋。","掛過的牌可以用收回鈴叫回來。"),
-      things:[{type:"door",id:"back-7",x:150,to:"frames-7",at:"to-f8",label:"畫中門"},{type:"fr-guard-door",id:"guard-door",to:"frames-9",x:LAYOUT["8"].ox+190,base:230},{type:"fr-short",id:"short-fork",x:LAYOUT["8"].ox+60,base:230}]}),
-    "frames-10":base("密室",{
-      goal:w=>w.chests.includes("frames-c1")?"目標：往下回畫廊前廳":"目標：看看裂縫後藏了什麼",intro:"裂縫後是一間堆著舊畫框的小室。",
+      things:[{type:"fr-guard-door",id:"guard-door",to:"frames-9",x:LAYOUT["8"].ox+190,base:230}]}),
+    "frames-10":base("密室",{alias:{"stair":"to-f1"},
+      goal:w=>w.chests.includes("frames-c1")?"目標：從缺口落下回畫廊前廳":"目標：看看霧道後藏了什麼",intro:"霧道後是一間堆著舊畫框的小室。",
       platforms:[{x1:760,x2:920,top:GROUND_Y-115}],
-      things:[{type:"fr-stair",id:"stair",x:200,down:true},{type:"fr-show",id:"old",x:430,shows:"door",text:"回家的那扇門"},{type:"chest",id:"frames-c1",x:840,base:GROUND_Y-115},{type:"candle",id:"a",x:620}]})
+      things:[{type:"fr-show",id:"old",x:430,shows:"door",text:"回家的那扇門"},{type:"chest",id:"frames-c1",x:840,base:GROUND_Y-115},{type:"candle",id:"a",x:620}]})
   });
 
   /* ================= 守衛房：缺角畫框 ================= */
@@ -837,7 +824,7 @@
     questData:framesGuardData,make:scene=>new FramesGuardRoom(scene),things:[{type:"door",id:"back",x:90}]};
 
   /* ================= 註冊 ================= */
-  for(const [type,part] of [["fr-board",frBoard],["fr-dim",frDim],["fr-keeper",frKeeper],["fr-show",frShow],["fr-crack",frCrack],["fr-stair",frStair],["fr-chip",frChip],["fr-short",frShort],["fr-guard-door",frGuardDoor]])Castle.registerPart(type,part);
+  for(const [type,part] of [["fr-board",frBoard],["fr-dim",frDim],["fr-keeper",frKeeper],["fr-show",frShow],["fr-crack",frCrack],["fr-chip",frChip],["fr-guard-door",frGuardDoor]])Castle.registerPart(type,part);
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const grid=(x,y,w=1)=>({x,y,w,h:1});
   const X7=LAYOUT["7"].ox,X4=LAYOUT["4"].ox;
@@ -850,7 +837,7 @@
   const names=Object.fromEntries(Object.entries(CELLS).map(([k,[n]])=>[k,n]));
   Castle.registerZone(ZID,{
     name:"懸門畫廊",prefix:"懸門畫廊",chapter:"ch1",stageId:ZID,gateKey:"懸門畫廊",legacyDefaultOpen:false,built:true,
-    start:"frames-1",bgm:"crypt",textures:{...FRAMES_TEX,"c1-ladder":"assets/hd84/ladder.webp","z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
+    start:"frames-1",bgm:"crypt",textures:{...FRAMES_TEX,"z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
     chests:["frames-c1"],shorts:["trunk"],
     solved:["frames-2","frames-3","frames-4","frames-5",AMBUSH,"frames-7","frames-8",GUARD_WON,"trunk"],
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
@@ -859,20 +846,21 @@
     rooms:Object.fromEntries(Object.entries(CELLS).map(([k,[name,g,extra]])=>[k,{name,grid:g,bg:"f-bg-gal-front",ledge:"stone",bgm:"crypt",width:ZONES.rooms[k]?.width,...extra}])),
     openings:{
       "frames-1":[edge("to-fork","left","ch1-fork","to-frames"),edge("to-f2","right","frames-2","to-f1"),
-        edge("to-f10","up","frames-10","to-f1",{kind:"stair",x:930,y:GROUND_Y,w:90,needMsg:"一道很細的裂縫。人擠不進去，變成霧也許可以。",
-          ready:()=>typeof battleScene!=="undefined"&&battleScene?.form==="霧"})],
+        edge("to-f10","up","frames-10","to-f1",{pass:"flight",ability:"mist",x:930,w:95,y:260,land:[830,GROUND_Y],
+          needMsg:"一道很細的霧道。變成霧才能飛進去。"})],
       "frames-2":[edge("to-f1","left","frames-1","to-f2"),edge("to-f3","right","frames-3","to-f2",{need:"frames-2"})],
       "frames-3":[edge("to-f2","left","frames-2","to-f3"),edge("to-f4","right","frames-4","to-f3",{need:"frames-3"})],
-      "frames-4":[edge("to-f3","left","frames-3","to-f4"),edge("to-f5","right","frames-5","to-f4",{kind:"door",need:"frames-4",x:940+X4})],
+      "frames-4":[edge("to-f3","left","frames-3","to-f4"),edge("to-f5","right","frames-5","to-f4",{need:"frames-4",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
       "frames-5":[edge("to-f4","left","frames-4","to-f5"),edge("to-f6","right","frames-6","to-f5",{need:"frames-5"})],
       "frames-6":[edge("to-f5","left","frames-5","to-f6"),
-        edge("to-f7","up","frames-7","to-f6",{kind:"stair",x:940,y:GROUND_Y,w:100,need:AMBUSH,needMsg:"怪物守著樓梯，先把牠們打退。",needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"})],
-      "frames-7":[edge("to-f6","down","frames-6","to-f7",{kind:"stair",x:200,y:GROUND_Y,w:80,toX:940,toY:GROUND_Y}),
-        edge("to-f8","left","frames-8","to-f7",{kind:"door",need:"frames-7",x:1670+X7})],
-      "frames-8":[edge("to-f7","right","frames-7","to-f8",{kind:"door",x:150}),
-        edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230})],
+        edge("to-f7","up","frames-7","to-f6",{pass:"hole",x:1000,w:150,land:[930,GROUND_Y],need:AMBUSH,needMsg:"怪物守著這裡，先把牠們打退。",needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"})],
+      "frames-7":[edge("to-f6","down","frames-6","to-f7",{pass:"hole",x:200,w:150,land:[310,GROUND_Y]}),
+        edge("to-f8","right","frames-8","to-f7",{need:"frames-7",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
+      "frames-8":[edge("to-f7","left","frames-7","to-f8"),
+        edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230}),
+        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+78,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",show:room=>!!room.exitUp,needMsg:"出口台還沒通。"})],
       "frames-9":[edge("back","right","frames-8","to-guard",{kind:"door"})],
-      "frames-10":[edge("to-f1","down","frames-1","to-f10",{kind:"stair",x:200,y:GROUND_Y,w:100})]
+      "frames-10":[edge("to-f1","down","frames-1","to-f10",{pass:"hole",x:200,w:100,land:[360,GROUND_Y]})]
     },
     extra:{
       optionalGate:true,

@@ -7,12 +7,14 @@
   const ART="assets/hd84/",OLD="assets/hd82/";
   const TEX={"t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
     "t-bg-hall-up":ART+"bg-hall-up.webp","t-bg-trial":ART+"bg-trial.webp",
-    ...Object.fromEntries(["arch-exit","ladder","shutter","crack-wall","crack-wall-broken","stairs-up","stairs-down"].map(n=>["t-"+n,ART+n+".webp"])),
-    ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
-      "chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
+    ...Object.fromEntries(["shutter"].map(n=>["t-"+n,ART+n+".webp"])),
+    ...Object.fromEntries(["chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
     "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
+    "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
     /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
-    "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp"
+    "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp",
+    /* 東翼的地圖室捷徑礦車：跟 zone-map.js 同鍵同檔 */
+    "m-cart-stone":"assets/hd86/cart-stone.webp","m-cart-front":"assets/hd86/cart-front.webp","m-rail":"assets/hd86/rail.webp"
   };
   const plate=(s,x,y,text,color="#fff4d6",size=19)=>s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:size+"px",fontStyle:"bold",color,stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2);
 
@@ -54,21 +56,6 @@
           playSfx("door");
           if(boss)showBoss();else openRoom(d.zone);
         }};
-    },
-    /* 各區捷徑的回程口：另一頭還沒打開時看得到、過不去 */
-    shortcut(room,d){
-      const s=room.s,open=()=>!!Castle.world().zones[d.zone]?.short?.includes(d.flag);
-      if(d.to&&open()){d.base=GROUND_Y;d.labelY=GROUND_Y-d.h-14} /* 梯子放下來了：碰得到地面 */
-      const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
-      if(!open())im.setTint(0xb8bdd8);
-      const name=room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
-      /* 做好的區被老師關掉時，捷徑也標成鎖住 */
-      const shut=()=>!!Castle.zone(d.zone)?.built&&!Castle.isOpen(d.zone),sync=()=>name.setText(d.label+(shut()?"（未開）":""));
-      sync();
-      /* d.to＝打通以後按上走回那一區（沒寫的只是看得到的回程口） */
-      return {r:56,above:d.above||90,syncGates:sync,mark:()=>open()&&!shut()?"seen":"shut",use:()=>{
-        if(shut())room.say0(Castle.gateStatus(d.zone).reason);
-        else if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
     },
     /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
     candle(room,d){
@@ -162,59 +149,53 @@
   Object.assign(ZONES.rooms,{
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
-      goal:"目標：選一條路出發",intro:"主幹的底層大廳。左右通往兩翼，門後是各區。",
+      alias:{trialDoor:"to-trial","door-pro-02":"to-hall1","hall-ladder":"short-hall"}, /* v93 門與梯子改成升降籠 */
+      goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊兩台升降籠，一台到信使大廳，一台到月光試煉場。",
       things:[
-        {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
         {type:"candle",id:"a",x:390},
-        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
+        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
         {type:"c1rift",id:"rift",x:700},
-        {type:"c1lift",id:"to-lift",x:700,op:"to-lift",label:"往地下"},
-        {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
-          label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。",to:"hall-8",toAt:"shelf"},
+        {type:"zone-sign",id:"sign-short",x:900,text:"信使大廳",when:()=>hallShortcutOpen()},
         {type:"candle",id:"b",x:990},
-        {type:"zonedoor",id:"door-pro-02",x:1180,zone:"pro-02",art:"hall"},
-        {type:"door",id:"trialDoor",x:1470,to:"trial-field",at:"fromHall",label:"月光試煉場"},
+        {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳"},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
       platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256},{x1:540,x2:660,top:235}],
-      mobs:[[640,"skeleton"],[1180,"imp"]],
+      steps:[{x1:1180,x2:1340,top:145}], /* v93 第三階：跳上天花板缺口 */
+      alias:{"stairs-up":"to-upper","door-pro-03":"to-map1","map-shutter":"short-map"},
+      mobs:[[640,"skeleton"],[990,"imp"]],
       /* v92 高處壁龕：化蝠飛到才打得開（二段跳踩得到那一層也不算） */
       abilityRoute:{id:"niche-bat",key:"bat",kind:"fly",fromX:540,toX:660,top:235,refill:false,safeBefore:500,safeAfter:700,markX:690,markY:185,
         reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
-      goal:"目標：跳上石台，走樓梯去上層",intro:"東翼。石台盡頭的樓梯通往上層迴廊。",
+      goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口。",
       things:[
-        {type:"shortcut",id:"map-shutter",x:320,tex:"t-shutter",h:230,w:92,zone:"pro-03",flag:"trunk",to:"map-8",toAt:"short-map",label:"地圖室捷徑",msg:"鐵柵從另一邊鎖住了。"},
+        {type:"map-cart",id:"cart-map",op:"short-map",x:320,away:true},
+        {type:"zone-sign",id:"sign-map",x:320,text:"地圖室",when:()=>mapShortcutOpen()},
         {type:"candle",id:"a",x:500},
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
-        {type:"prop",id:"stairs-up",x:1255,base:256,tex:"t-stairs-up",h:150,w:110,label:"上層迴廊",labelY:122},
-        {type:"zonedoor",id:"door-pro-03",x:1405,zone:"pro-03",art:"map"}, /* 門要留在小地圖和石骨迴廊霧牆左邊 */
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
-      mobs:[[640,"grimoire"],[1370,"skeleton"]],
-      goal:"目標：看看高處的兩扇門",intro:"上層迴廊。左邊往西翼，右邊樓梯下到東翼。",
+      mobs:[[640,"grimoire"],[1150,"skeleton"]],
+      steps:[{x1:760,x2:940,top:360},{x1:920,x2:1100,top:250},{x1:800,x2:980,top:140}], /* v93 三階通往回信室頂口 x890（避開 x640 籠與 x1210 Boss 門） */
+      alias:{"stairs-down":"from-east","door-pro-05":"to-reply1","reply-ladder":"short-reply"},
+      goal:"目標：看看高處的通道與門",intro:"上層迴廊。中間石台通往回信室，左邊往西翼，右邊地板的缺口通到東翼。",
       things:[
         {type:"hallchest",id:"hall-chest",x:250,sign:390},
         {type:"candle",id:"a",x:540},
-        {type:"shortcut",id:"reply-ladder",x:640,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-05",flag:"trunk",to:"reply-8",toAt:"short-reply",
-          label:"回信室捷徑",msg:"梯子收在上面，要從另一邊放下來。"},
-        {type:"zonedoor",id:"door-pro-05",x:890,zone:"pro-05",art:"reply"},
         {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
         {type:"candle",id:"b",x:1380},
-        {type:"prop",id:"stairs-down",x:1570,tex:"t-stairs-down",h:150,w:110,label:"東翼樓梯",depth:3.2},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
-      platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
+      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256},{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}], /* v93 左上兩階往分揀前廳（避開地面 x200～350 的捷徑籠），右邊兩階往上層迴廊 */
+      alias:{"door-pro-04":"to-sort1","sort-wall":"short-sort"},
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
       /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
       abilityRoute:{id:"niche-wolf",key:"wolf",kind:"crawl",fromX:830,toX:950,block:false,refill:false,safeBefore:795,safeAfter:990, /* 離右邊緣遠一點：狼點一下衝完不會直接衝出房間 */
         reason:"矮牆後的箱子扣著，扣環在矮拱裡面。"},
       goal:"目標：左邊回城門，高台往上層",intro:"西翼豎井。跳上石台，從右上方走到上層迴廊。",
       things:[
-        {type:"shortcut",id:"sort-wall",x:275,tex:"t-crack-wall",openTex:"t-crack-wall-broken",h:220,w:110,zone:"pro-04",flag:"trunk",
-          label:"分揀室捷徑",msg:"牆裂了一道縫。要從另一邊撞開。",to:"sort-8",toAt:"pile"},
-        {type:"zonedoor",id:"door-pro-04",x:420,zone:"pro-04",art:"sort"},
         {type:"candle",id:"a",x:560},
         {type:"niche",id:"niche-wolf",x:890,label:"矮牆壁龕",route:"niche-wolf",chest:"trunk-wolf"},
         {type:"chest",id:"trunk-wolf",x:890,tex:"t-",needRoute:"niche-wolf"},
@@ -223,15 +204,15 @@
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
     "trial-field":room("trial-field",{bg:"t-bg-trial",
       gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
-      goal:"目標：用月光能力拿三片碎片",intro:"月光試煉場。狼能衝過斷橋、霧能穿鐵柵、蝠能飛上高台。沒有能力也能從門回去。",
+      entry:"fromHall",
+      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。入口的升降籠可以回大廳。",
       things:[
-        {type:"door",id:"fromHall",x:150,to:"trunk-hall",at:"trialDoor",label:"回大廳"},
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
-        {type:"homebell",id:"home-mid",x:830,to:150}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
+        {type:"homebell",id:"home-mid",x:830,to:290}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
         {type:"shard",id:"demo-fence",x:1110,y:GROUND_Y-48},
         {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304},
-        {type:"homebell",id:"home",x:1630,to:150}],
+        {type:"homebell",id:"home",x:1630,to:290}],
       signs:[[520,250,"斷橋・狼衝或蝠飛"],[960,168,"鐵柵・霧穿"],[1270,300,"高台・蝠飛"]]})
   });
 
@@ -250,33 +231,44 @@
     },
     openings:{
       "trunk-west":[
-        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,toX:1080,toY:GROUND_Y,
+        {id:"to-square",dir:"left",to:"square",at:"edge-trunk",y:GROUND_Y,band:[290,470], /* 霧只擋地面這一段，左上往分揀室的口留著 */
           ready:()=>zoneEngineDone(),needMsg:"這條路要從城門那邊打通：走吊橋進城，打開城門和內門。"},
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
-        {id:"to-sort1",dir:"down",to:"sort-1",at:"to-trunk",kind:"door"} /* v87 分揀室（按大門走進去） */
+        {id:"to-sort1",dir:"left",to:"sort-1",at:"to-trunk",y:256,grate:true,band:[0,285],needMsg:"分揀室還沒開放。"}, /* v93 分揀室：西翼高台左緣 */
+        {id:"short-sort",dir:"up",to:"sort-8",at:"short-sort",pass:"ride",stopOnly:true,x:275,land:[420,GROUND_Y],
+          ready:()=>zoneShortOpen("pro-04","sort-short"),
+          needMsg:"這條廢信滑道要從分揀室那一邊打通。"}
       ],
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
-        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
-        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",kind:"door",x:700,toX:390,toY:GROUND_Y}, /* v90 裂口升降台 */
-        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
+        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
+        {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
+        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"ride",stopOnly:true,x:1180,land:[1060,GROUND_Y]}, /* v93 郵袋輸送籠 → 信使大廳 */
+        {id:"short-hall",dir:"down",to:"hall-8",at:"short-hall",pass:"ride",stopOnly:true,veil:true,x:900,w:100,land:[1010,GROUND_Y], /* v93 大廳捷徑的貨運升降籠 */
+          ready:()=>hallShortcutOpen(),needMsg:"這台升降籠要從信使大廳那一邊打開。"}
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
-        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",kind:"stair",x:1255,y:256,w:120,toX:1470,toY:GROUND_Y},
-        {id:"to-ch1",dir:"right",to:"ch1-lift",at:"from-east",label:"石骨迴廊",teleport:true}
+        {id:"to-map1",dir:"right",to:"map-1",at:"to-trunk",y:GROUND_Y,grate:true}, /* v93 走過右邊進地圖室 */
+        {id:"short-map",dir:"down",to:"map-8",at:"short-map",pass:"ride",stopOnly:true,x:320,land:[460,GROUND_Y], /* v93 地圖室的捷徑礦車 */
+          ready:()=>mapShortcutOpen(),needMsg:"軌道要從地圖室那一邊接通。"},
+        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
+        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",stopOnly:true,x:1540,w:100,land:[1425,GROUND_Y]}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
-        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",kind:"stair",x:1570,y:GROUND_Y,w:120,toX:1130,toY:256},
-        {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",kind:"door"} /* v88 回信室（從上層迴廊的大門進去） */
+        {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",pass:"hole",x:1570,land:[1420,GROUND_Y]},
+        {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",pass:"hole",x:890,land:[760,GROUND_Y]}, /* v93 回信室：上層迴廊三階石台頂口 */
+        {id:"short-reply",dir:"up",to:"reply-8",at:"short-reply",pass:"ride",stopOnly:true,x:640,land:[500,GROUND_Y],
+          ready:()=>zoneShortOpen("pro-05","reply-short"),
+          needMsg:"這台升降籠要從回信室那一邊放下來。"}
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
-      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}]
+      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"ride",stopOnly:true,x:165,land:[290,GROUND_Y]}]
     }
   });
 })();

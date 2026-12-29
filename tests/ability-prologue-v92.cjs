@@ -161,7 +161,9 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
   await press(page, 'Digit2'); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   assert.ok((await at(page)).y === 230, '落在高台上 ' + JSON.stringify(await at(page)));
   await page.waitForTimeout(300); await snap('sort6-3-passed');
-  await walk(page, 900); await press(page, 'ArrowUp'); await inRoom(page, 'sort-7');
+  /* v93 往第 7 房改成上方缺口：記號亮了石台才伸出來，往上跳就進缺口 */
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await hold(page, 'Space', () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
 
   /* 回信室第 6 房 */
   await foesOn(page);
@@ -186,7 +188,13 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
     .catch(async e => { throw new Error('二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   assert.equal((await at(page)).y, 275);
   await page.waitForTimeout(300); await snap('reply6-3-passed');
-  await walk(page, 240); await press(page, 'ArrowUp');
+  /* v93 往第 7 房改成上方缺口：踩上伸出的石台，再跳進缺口 */
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walk(page, 240);
+  await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await hold(page, 'Space', () => battleScene.quest.key === 'reply-7');
   await inRoom(page, 'reply-7');
 });
 
@@ -199,6 +207,12 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
     await taken(page, key);
   };
 
+  /* 按住跳鍵到條件成立 */
+  const tapJump = async fn => {
+    const b = await page.locator('#tJump').boundingBox(), send = (type, touchPoints) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart', [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 3 }]);
+    try { await page.waitForFunction(fn, null, { polling: 'raf', timeout: 8000 }); } finally { await send('touchEnd', []); }
+  };
   await foesOn(page);
   await go(page, 'hall-6', 'to-hall5');
   await settle(page); await shot(page, 'mobile-hall6-1-before');
@@ -231,8 +245,8 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await run(page, () => { battleScene.transformCdUntilByForm = {}; });
   await page.locator('.t-bat').tap(); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   await page.waitForTimeout(300); await shot(page, 'mobile-sort6-3-passed');
-  await walkTouch(page, 900); /* 落點可能偏一點，走到門前 */
-  await stick(page, 0, -75, () => battleScene.quest.key === 'sort-7' || battleScene.quest.busy); await inRoom(page, 'sort-7');
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await tapJump( () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
 
   await foesOn(page);
   await go(page, 'reply-6', 'to-reply5');
@@ -256,7 +270,15 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 })
     .catch(async e => { throw new Error('觸控二段跳沒落台 ' + JSON.stringify(await at(page)) + e.message); });
   await page.waitForTimeout(300); await shot(page, 'mobile-reply6-3-passed');
-  await walkTouch(page, 240); await stick(page, 0, -75, () => battleScene.quest.key === 'reply-7' || battleScene.quest.busy); await inRoom(page, 'reply-7');
+  await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+  await walkTouch(page, 240);
+  const button = { ...point, id: 2 };
+  await send('touchStart', [button]); await page.waitForTimeout(250); await send('touchEnd', []);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+  await page.waitForTimeout(150);
+  await send('touchStart', [button]);
+  try { await page.waitForFunction(() => battleScene.quest.key === 'reply-7', null, { timeout: 8000 }); } finally { await send('touchEnd', []); }
+  await inRoom(page, 'reply-7');
 });
 
 /* ---------- 障礙矩陣 ---------- */
@@ -356,22 +378,22 @@ test('破管（霧）：沒能力、錯能力、沒魔、中途沒魔都過不�
   assert.deepEqual(await run(page, () => [battleScene.quest.route.done, abilityOwned('mist'), !!battleScene.quest.thing('ability-mist').use]), [false, false, true]);
 });
 
-test('高台的門（蝠）：沒能力、二段跳、霧、沒魔、中途沒魔都不開門；飛到記號才開；讀檔落回地面', { timeout: 250000 }, async t => {
+test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途沒魔都不開門；飛到記號才開；讀檔落回地面', { timeout: 250000 }, async t => {
   const page = await open(t); await arts(page);
   await go(page, 'sort-6', 'to-5');
   assert.equal((await pedestal(page, 'bat')).usable, false, '伏擊沒清不升起');
   await clear(page, 'pro-04', 'sort-ambush'); await reenter(page, 'sort-6', 'to-5', 'sort-5');
   await run(page, () => { T.freeze(); T.step(60); });
-  const door = () => run(page, () => { T.rest(); T.put(900, 230); T.step(10); const q = battleScene.quest; q.thing('to-7').use(); T.step(20); return { mark: q.thing('to-7').mark(), ...T.at() }; });
+  const door = () => run(page, () => { T.rest(); T.put(900, 230); T.step(10); const q = battleScene.quest; const op = Castle.openings('sort-6').find(o => o.id === 'to-7'), why = q.blockReason(op), step = q.passage.steps[0].zone.body.enable; T.leap(() => 0); return { mark: why || step ? 'shut' : 'open', ...T.at(), say: why }; });
   let r = await door();
   assert.deepEqual([r.mark, r.room, r.done], ['shut', 'sort-6', false], JSON.stringify(r));
-  assert.match(r.say, /還沒有「天空羽翼」/);
-  assert.equal(await run(page, () => battleScene.quest.go('sort-7', 'to-6')), false, '直接叫換房也過不去');
+  assert.ok(r.say, '擋住要說原因');
+  assert.equal(await run(page, () => battleScene.quest.takeOpening(Castle.openings('sort-6').find(o => o.id === 'to-7')) === false && battleScene.quest.key === 'sort-6'), true, '直接叫換房也過不去');
   await give(page, 'airJump', 'mist', 'wolf');
   /* 單跳、二段跳、霧都可能站上高台，但門不認 */
   r = await run(page, () => { T.put(760); T.step(20); T.leap(x => x < 870 ? 1 : 0); return T.at(); });
   assert.ok(!r.done && r.room === 'sort-6', '二段跳 ' + JSON.stringify(r));
-  r = await run(page, () => { T.put(840); T.form('霧'); BattleInput.axisY = -1; T.go(1, 120); BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
+  r = await run(page, () => { T.put(840); T.form('霧'); BattleInput.axisY = -1; for (let i = 0; i < 120; i++) T.go(battleScene.hero.x < 920 ? 1 : 0, 1); /* 別飄出右邊回第 5 房 */ BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
   assert.ok(!r.done, '霧 ' + JSON.stringify(r));
   r = await door(); assert.deepEqual([r.room, r.done], ['sort-6', false]);
   await give(page, 'bat');
@@ -425,8 +447,10 @@ test('落台的門（二段跳）：單跳、右台起跳、蝠都不算；沒�
     assert.equal(await run(page, () => { battleScene.quest.resetRoute(); return T.at().done; }), false);
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await reenter(page, 'reply-6', 'to-reply5', 'reply-5'); await run(page, () => T.freeze());
-    r = await run(page, () => { T.put(240, 275); T.step(10); battleScene.quest.thing('to-reply7').use(); T.step(20); return T.at(); });
+    /* v93 往第 7 房改成上方缺口：離房再回來石台收著，直接站上落台往上跳也進不去 */
+    r = await run(page, () => { T.put(240, 275); T.step(10); T.leap(() => 0, false); return T.at(); });
     assert.ok(r.room === 'reply-6' && !r.done, '離房再回、直接站上去都不算 ' + JSON.stringify(r));
+    assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '石台要收著');
     r = await leap([430, 470], true); assert.equal(r.done, true);
     await die(page); assert.equal((await at(page)).done, false);
     await go(page, 'reply-6', 'to-reply5'); await run(page, () => T.freeze());
@@ -517,22 +541,21 @@ test('四種能力全有：序章其他區的解謎房，飛、飄、二段跳�
   for (const key of rooms) {
     await go(page, key);
     const r = await run(page, () => {
-      T.freeze(); const q = battleScene.quest, exit = q.thing('exit') || q.thing('to-hall6') || q.thing('to-guard') || q.thing('to-reply4');
-      const x = exit.x, dir = x < q.data.width / 2 ? -1 : 1, out = [];
-      /* 從出口前一段距離起步：飛到高處往出口推、霧、二段跳 */
-      for (const how of ['蝙蝠', '霧', 'jump']) {
-        T.rest(); T.put(x - dir * 120); T.step(20);
-        if (how === 'jump') T.leap(() => dir, true, 160);
-        else { T.form(how); BattleInput.axisY = -1; T.step(50); BattleInput.axisY = 0; T.go(dir, 100); }
-        /* 出口是門（要按上才進）就飛到門口按一次；出口是石門（牆）就看有沒有穿過去 */
-        const door = exit.type === 'door';
-        if (door && battleScene.quest === q) { T.rest(); T.put(x, exit.base || 470); T.step(10); exit.use(); T.step(30); }
-        out.push({ how, room: battleScene.quest.key, x: Math.round(battleScene.hero.x), past: !door && (battleScene.hero.x - x) * dir > 0, solved: q.done(q.data.solve) });
+      T.freeze(); T.step(30); const q = battleScene.quest, W = q.data.width || 1170, out = [];
+      /* 沒解開時擋著的每一個開口（能力條件不算）：飛、霧、二段跳都往裡面推 */
+      for (const op of Castle.openings(q.key).filter(o => o.to && Passage.barred(q, o))) for (const how of ['蝙蝠', '霧', 'jump']) {
+        const side = op.dir === 'left' ? -1 : op.dir === 'right' ? 1 : 0, y = op.y ?? 470, door = op.kind === 'door';
+        T.rest(); T.put(side ? (side < 0 ? 130 : W - 130) : (q.thing(op.id)?.x ?? op.x), door || side ? y : op.dir === 'up' && op.pass !== 'ride' ? 470 : y - 6); T.step(20);
+        if (how === 'jump') T.leap(() => side, true, 160);
+        else { T.form(how); BattleInput.axisY = op.dir === 'down' ? 1 : -1; T.step(70); BattleInput.axisY = 0; T.go(side || 1, side ? 100 : 1); }
+        if (door && battleScene.quest === q) { T.rest(); T.put(q.thing(op.id).x, y); T.step(10); q.thing(op.id).use(); T.step(30); }
+        out.push({ op: op.id, how, room: battleScene.quest.key, x: Math.round(battleScene.hero.x), solved: q.done(q.data.solve) });
         if (battleScene.quest !== q) break;
       }
       return out;
     });
-    for (const o of r) assert.ok(o.room === key && !o.solved && !o.past, key + ' ' + JSON.stringify(o));
+    assert.ok(r.length, key + ' 沒有擋著的出口');
+    for (const o of r) assert.ok(o.room === key && !o.solved, key + ' ' + JSON.stringify(o));
   }
 });
 

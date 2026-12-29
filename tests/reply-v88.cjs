@@ -353,9 +353,21 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await pressUp(page);
       await inRoom(page, toKey);
     };
-    /* 從主幹上層迴廊走進回信室大門 */
+    /* v93：從主幹上層迴廊爬三階墨石浮台跳進 reply-1 頂口（原本是按 door-pro-05） */
     await go(page, 'trunk-upper', 'from-west');
-    await enterDoor('door-pro-05', 'reply-1');
+    await walk(page, 850);
+    await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 360) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space'); await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => battleScene.hero.x >= 990, null, { polling: 'raf', timeout: 8000 });
+    await page.keyboard.up('ArrowRight'); await page.waitForTimeout(160); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 250) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space'); await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.hero.x <= 900, null, { polling: 'raf', timeout: 8000 });
+    await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(160); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 140) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space');
+    try { await inRoom(page, 'reply-1'); } finally { await page.keyboard.up('Space'); }
     await crossEdge('right', 'reply-2');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'));
@@ -363,10 +375,13 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await crossEdge('right', 'reply-3');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-3'));
-    await enterDoor('to-reply4', 'reply-4');
+    /* v93：閘門升起後，走上右側升降籠（x1030）搭上 reply-4 */
+    await walk(page, 1030);
+    await inRoom(page, 'reply-4');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-4'));
     await page.waitForTimeout(900);
+    /* v93 必修：reply-4 改為升降籠後，從右側直走到底也不會誤掉回 reply-3 */
     await crossEdge('left', 'reply-5');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-5'));
@@ -390,7 +405,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => battleScene.airJumped && battleScene.hero.body.velocity.y >= 0 || battleScene.hero.body.blocked.down, null, { polling: 'raf' }); /* 跳鍵按到最高點才放 */
     await page.keyboard.up('Space');
     await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
-    await enterDoor('to-reply7', 'reply-7');
+    /* v93：落台上方伸出石台，再跳進天花板缺口（原本是按上進門） */
+    await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
+    await walk(page, 240);
+    await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 165) < 6, null, { timeout: 8000 });
+    await page.waitForTimeout(150);
+    await page.keyboard.down('Space');
+    try { await inRoom(page, 'reply-7'); } finally { await page.keyboard.up('Space'); }
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-7'));
     await page.waitForTimeout(900);
@@ -399,18 +421,27 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-8'));
     await enterDoor('to-guard', 'reply-9');
     await beatGuard(page);
-    /* 守衛房出來回到 reply-8 → 捷徑梯已自動放下，直通上層迴廊 → 點亮後大門會先開 #roomPanel，點「再次挑戰守衛」回前廳 → 房 2 → 前廳 → 上層迴廊 */
-    assert.equal(await page.evaluate(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short')), true, '解完 reply-8 捷徑梯應自動放下');
-    await enterDoor('short-reply', 'trunk-upper');
-    const doorX = await page.evaluate(() => battleScene.quest.thing('door-pro-05')?.x);
-    await walk(page, doorX);
-    await pressUp(page);
-    await page.waitForSelector('#roomPanel:not(.hidden)', { timeout: 10000 });
-    await page.click('#roomQuest');
-    await inRoom(page, 'reply-1');
+    /* 守衛房出來回到 reply-8 → 踩左端捷徑籠直通上層迴廊（自動寫 short.trunk + reply-short）→ 爬回 reply-1 → 房 2 → 前廳 → 從 x310 缺口落下回上層迴廊 */
+    await walk(page, 82);
+    await inRoom(page, 'trunk-upper');
+    assert.equal(await page.evaluate(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short')), true, '搭捷徑籠回主幹應寫入 short.trunk 與 reply-short');
+    await walk(page, 850);
+    await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 360) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space'); await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(() => battleScene.hero.x >= 990, null, { polling: 'raf', timeout: 8000 });
+    await page.keyboard.up('ArrowRight'); await page.waitForTimeout(160); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 250) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space'); await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.hero.x <= 900, null, { polling: 'raf', timeout: 8000 });
+    await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(160); await page.keyboard.up('Space');
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 140) < 8, null, { timeout: 8000 });
+    await page.keyboard.down('Space');
+    try { await inRoom(page, 'reply-1'); } finally { await page.keyboard.up('Space'); }
     await crossEdge('right', 'reply-2');
     await crossEdge('left', 'reply-1');
-    await enterDoor('to-trunk', 'trunk-upper');
+    await walk(page, 310);
+    await inRoom(page, 'trunk-upper');
     assert.equal(await page.evaluate(() => battleScene.quest.key), 'trunk-upper');
   });
 }
@@ -448,15 +479,14 @@ test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊�
   }
   t.diagnostic('無入口桌面落點：' + JSON.stringify(spawns));
 
-  /* 3. reply-8 已解時（含舊存檔未設 short）進房自動放捷徑梯，且雙向互通 trunk-upper reply-ladder */
+  /* 3. reply-8 已解時（含舊存檔未設 short）踩左端捷徑籠自動寫 short.trunk + reply-short，且雙向互通 trunk-upper x640 */
   await page.evaluate(() => { const w = zoneWorld('pro-05'); if (!w.solved.includes('reply-8')) w.solved.push('reply-8'); w.short = []; w.solved = w.solved.filter(x => x !== 'reply-short'); save(true); });
   await go(page, 'reply-8', 'to-reply7');
-  await page.waitForFunction(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short'), null, { timeout: 10000 });
-  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
-  await pressUp(page);
+  await walk(page, 82);
   await inRoom(page, 'trunk-upper');
-  await walk(page, await page.evaluate(() => battleScene.quest.thing('reply-ladder').x));
-  await pressUp(page);
+  await page.waitForFunction(() => zoneWorld('pro-05').short.includes('trunk') && zoneWorld('pro-05').solved.includes('reply-short'), null, { timeout: 10000 });
+  await walk(page, 500);
+  await walk(page, 640);
   await inRoom(page, 'reply-8');
 
   /* 4. 舊存檔已點亮 pro-05：reply-1 目標切換、reply-6 不伏擊、reply-8 閘門皆開 */
@@ -547,15 +577,15 @@ test('v88 手機 844×390 padL：edgeGo、門（reply-ladder）、重新整理�
   await shot(page, 'reply-8-padl-edge-844');
 
   /* 離開回 trunk-upper，padL 應歸零 */
-  await walk(page, await page.evaluate(() => battleScene.quest.thing('short-reply').x));
-  await pressUp(page);
+  await walk(page, 82);
   await inRoom(page, 'trunk-upper');
   assert.equal(await page.evaluate(() => battleScene.padL), 0, '離開 reply-8 後 padL 應重設為 0');
 
-  /* 2. 門：從 trunk-upper 按 reply-ladder 進 reply-8 */
-  await walk(page, await page.evaluate(() => battleScene.quest.thing('reply-ladder').x));
-  await pressUp(page);
+  /* 2. 捷徑籠：從 trunk-upper 先下籠再踩回 x640 進 reply-8，等捲動回正結束再量背景 */
+  await walk(page, 500);
+  await walk(page, 640);
   await inRoom(page, 'reply-8');
+  await page.waitForFunction(() => !battleScene.passageSlide, null, { timeout: 5000 });
   await page.waitForTimeout(250);
   await checkPadL('door');
 

@@ -359,6 +359,6 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   await ready(page);
   /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
   assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
-  /* v84 長廊的門搬到主幹：更新完馬上斷網，大廳那扇信使大廳的門照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
-  assert.deepEqual(await page.evaluate(() => battleScene.children.list.filter(o => /^t-door-/.test(o.texture?.key)).map(o => o.texture.key)), ['t-door-hall-on']);
+  /* v93 大廳改成升降籠：更新完馬上斷網，籠子和歇腳間的門照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
+  assert.deepEqual(await page.evaluate(() => ['p93-cage', 'p93-rest-arch'].filter(k => !battleScene.textures.exists(k))), []);
 });

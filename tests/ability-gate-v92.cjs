@@ -166,7 +166,8 @@ test('三種第一把鑰匙都升起石座；機房解完、待戰、通關照�
   await run(page, () => { zoneWorld('pro-01').keys = []; });
   await jumpTo(page, 'court', 'toBridge'); await page.waitForTimeout(800);
   assert.equal((await pedestal(page)).usable, false);
-  /* 三條支路的門不受影響 */
+  /* 三條支路不受獸印影響（v93 水道要先掀開井蓋） */
+  await run(page, () => { zoneWorld('pro-01').solved.push('well-open'); });
   for (const [id, to] of [['water', 'water1'], ['tower', 'tower1'], ['belfry', 'belfry1']]) {
     await jumpTo(page, 'court', 'toBridge');
     assert.equal(await run(page, ([id, to]) => { const q = battleScene.quest; return q.routeBlock(q.thing(id).def) === '' && q.go(to, 'back'); }, [id, to]), true, id);
@@ -241,7 +242,8 @@ test('試煉場斷橋與鐵柵之間按上回得了入口', { timeout: 120000 },
   await jumpTo(page, 'trial-field', 'fromHall');
   await run(page, () => { battleScene.hero.setPosition(830, 470); battleScene.syncHeroBody(); battleScene.quest.lastX = 830; }); await page.waitForTimeout(300);
   await press(page, 'ArrowUp'); await page.waitForTimeout(500);
-  assert.ok((await at(page)).x < 250);
+  await page.waitForTimeout(1500); /* 落在籠子旁邊，站著不會被載走 */
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, Math.round(battleScene.hero.x)]), ['trial-field', 290]);
 });
 
 test('換房收尾：飛行狀態走進剛用能力穿過的出口或禁變身房，落地是人形、沒有殘留速度', { timeout: 120000 }, async t => {

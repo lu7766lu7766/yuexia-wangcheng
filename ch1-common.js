@@ -166,10 +166,12 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
   const def=room.data.abilityRoute,cx=(def.fromX+def.toX)/2,lo=def.fromX,w=def.toX-def.fromX;
   /* 石樑上面塌下來的石牆一路堆到頂：飛起來也過不去 */
   c1Stone(s,lo+12,-10,w-24,330,0x6d7194,6.52);
-  /* 煞車台：鑽出石樑就踩到的厚石板，金色止步紋 */
-  const pad=s.add.graphics().setDepth(6.65),px=def.toX+2,pw=98; /* 蓋在石樑柱腳前面、主角後面 */
-  pad.fillStyle(0x05040c,.6).fillRect(px-3,B-13,pw+6,22);pad.fillStyle(0x596089,1).fillRect(px,B-10,pw,16).fillStyle(0xd8d2c2,1).fillRect(px,B-10,pw,3);
-  pad.fillStyle(0xffd76a,.95);for(let i=0;i<5;i++){const ax=px+8+i*19;pad.fillPoints([{x:ax,y:B+4},{x:ax+7,y:B-5},{x:ax+13,y:B-5},{x:ax+6,y:B+4}],true)}
-  s.add.image(px+pw/2,B-4,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd76a).setDisplaySize(150,34).setAlpha(.4).setDepth(6.66);
+  /* 煞車台：鑽出石樑就踩到的厚石板，冷灰石面、暗金壓邊 */
+  const pad=s.add.graphics().setDepth(6.65),px=def.toX+2,pw=86; /* 蓋在石樑柱腳前面、主角後面 */
+  pad.fillStyle(0x05040c,.55).fillRect(px-3,B-13,pw+6,20);
+  pad.fillGradientStyle(0x737a99,0x737a99,0x464c68,0x464c68,1).fillRect(px,B-10,pw,16);
+  pad.fillStyle(0xa9b0cc,.9).fillRect(px,B-10,pw,2);
+  pad.lineStyle(2,0x8a7440,.9).strokeRect(px+5,B-5,pw-10,8);
+  pad.lineStyle(1,0x2a2f48,.9);for(let i=1;i<3;i++)pad.lineBetween(px+i*pw/3,B-10,px+i*pw/3,B+6);
   return {update:()=>{keepMobs(def.fromX-30);fit("low-beam",cx,B+4,w+80,170)}};
 };
