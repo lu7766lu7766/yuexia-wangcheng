@@ -28,13 +28,13 @@ for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && !battleScene.quest.old && battleScene.hero.body.blocked.down, null, { timeout: 30000 });
   const wolf = async (face, x) => {
     await page.evaluate(async ([face, x]) => { const s = battleScene; await s.loadFormArt('wolf'); s.invulnUntil = 1e12; s.transformCdUntilByForm['狼'] = 0; s.mp = 100; s.face = face; if (x) s.quest.place(x, 470); }, [face, x]);
-    const from = await page.evaluate(() => battleScene.hero.x);
+    const [from, room] = await page.evaluate(() => [battleScene.hero.x, battleScene.quest.key]);
     await page.keyboard.down('Digit1'); await page.waitForTimeout(900); await page.keyboard.up('Digit1');
     await page.waitForFunction(() => battleScene.form === '人' && !battleScene.autoForm, null, { timeout: 8000 });
-    return page.evaluate(from => {
+    return page.evaluate(([from, room]) => {
       const s = battleScene, pool = [...s.fxGhosts.flatMap(g => [g.spr, g.arm]), ...(s.wolfEcho?.spr || [])].filter(Boolean);
-      return { moved: Math.abs(s.hero.x - from), arms: s.fxGhosts.filter(g => g.arm).length, echoes: s.wolfEcho?.spr.length || 0, dead: pool.filter(o => !o.scene).length };
-    }, from);
+      return { moved: s.quest.key === room ? Math.abs(s.hero.x - from) : s.worldW, /* v93 右邊直接通下一間：衝過去也算衝得出去 */ arms: s.fxGhosts.filter(g => g.arm).length, echoes: s.wolfEcho?.spr.length || 0, dead: pool.filter(o => !o.scene).length };
+    }, [from, room]);
   };
   const first = await wolf(-1, 1300);
   assert.ok(first.arms && first.echoes, '第一次狼衝沒有做出殘影與狼影：' + JSON.stringify(first));
