@@ -29,7 +29,9 @@ const hall = (page, key) => page.waitForFunction(k => { const q = battleScene?.q
   .catch(async e => { throw Error('回不到主幹 ' + key + '：' + JSON.stringify(await page.evaluate(() => [battleScene?.mode, battleScene?.quest?.key, battleScene?.quest?.id, battleScene?.quest?.phase, QuestUi.mode]))); });
 const useDoor = async (page, id) => {
   await page.evaluate(k => { if (battleScene.quest.key !== k) Zones.enter(k, ''); }, DOOR_ROOM[id]); await hall(page, DOOR_ROOM[id]);
-  await page.evaluate(id => { const q = battleScene.quest; q.use(q.thing('door-' + id)); }, id);
+  /* v93 四區改成走邊緣、跳缺口、搭升降籠進去；只有最終考驗還是門 */
+  const way = { 'pro-02': 'to-hall1', 'pro-03': 'to-map1', 'pro-04': 'to-sort1', 'pro-05': 'to-reply1' }[id];
+  await page.evaluate(([id, way]) => { const q = battleScene.quest; if (way) q.takeOpening(Castle.openings(q.key).find(o => o.id === way)); else q.use(q.thing('door-' + id)); }, [id, way]);
 };
 const inRoom = (page, id) => page.waitForFunction(id => battleScene?.quest?.id === id && battleScene.hero?.body?.blocked.down, id)
   .catch(async e => { throw Error(id + ' 進不去：' + JSON.stringify(await page.evaluate(() => [battleScene?.mode, battleScene?.quest?.id, battleScene?.quest?.phase, battleScene?.scene.isPaused(), enteringExplore, overlayOpen(), document.querySelector('.screen:not(.hidden)')?.id, S.lit, battleScene?.hero?.body?.blocked.down, QuestUi.mode]))); });

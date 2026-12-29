@@ -7,9 +7,8 @@
   const ART="assets/hd84/",OLD="assets/hd82/";
   const TEX={"t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
     "t-bg-hall-up":ART+"bg-hall-up.webp","t-bg-trial":ART+"bg-trial.webp",
-    ...Object.fromEntries(["arch-exit","ladder","shutter","crack-wall","crack-wall-broken","stairs-up","stairs-down"].map(n=>["t-"+n,ART+n+".webp"])),
-    ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
-      "chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
+    ...Object.fromEntries(["shutter"].map(n=>["t-"+n,ART+n+".webp"])),
+    ...Object.fromEntries(["chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
     "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
     "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
     /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
@@ -57,21 +56,6 @@
           playSfx("door");
           if(boss)showBoss();else openRoom(d.zone);
         }};
-    },
-    /* 各區捷徑的回程口：另一頭還沒打開時看得到、過不去 */
-    shortcut(room,d){
-      const s=room.s,open=()=>!!Castle.world().zones[d.zone]?.short?.includes(d.flag);
-      if(d.to&&open()){d.base=GROUND_Y;d.labelY=GROUND_Y-d.h-14} /* 梯子放下來了：碰得到地面 */
-      const im=zoneImg(s,open()&&d.openTex?d.openTex:d.tex,d.x,d.base+(d.dy??6),d.h,d.depth||3.2,d.w);
-      if(!open())im.setTint(0xb8bdd8);
-      const name=room.plate(d.x,d.labelY??d.base-d.h-14,d.label);
-      /* 做好的區被老師關掉時，捷徑也標成鎖住 */
-      const shut=()=>!!Castle.zone(d.zone)?.built&&!Castle.isOpen(d.zone),sync=()=>name.setText(d.label+(shut()?"（未開）":""));
-      sync();
-      /* d.to＝打通以後按上走回那一區（沒寫的只是看得到的回程口） */
-      return {r:56,above:d.above||90,syncGates:sync,mark:()=>open()&&!shut()?"seen":"shut",use:()=>{
-        if(shut())room.say0(Castle.gateStatus(d.zone).reason);
-        else if(open()&&d.to&&ZONES.rooms[d.to])room.go(d.to,d.toAt);else room.say0(open()?"這條捷徑通了。":d.msg)}};
     },
     /* 燭台：打破掉愛心；剛打掉的不會馬上長回來 */
     candle(room,d){
