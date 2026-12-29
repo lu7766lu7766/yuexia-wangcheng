@@ -232,7 +232,7 @@ test('23 東翼 ↔ 製圖前廳：走過右邊；地圖室沒開只封地面右
   await walk(page, 1600); await push(page, 1);
   assert.equal((await where(page)).room, 'trunk-east');
   assert.match(await run(page, () => $('tutorialMsg').textContent), /開放/);
-  await walk(page, 1540); await page.waitForTimeout(400); await shot(page, '23-trunk-east-shut');
+  await walk(page, 1440); await page.waitForTimeout(400); await shot(page, '23-trunk-east-shut'); /* 1490～1590 是往第 1 章的升降籠，停在上面會被載走 */
   /* 石台路不受影響 */
   await walk(page, 700); await hop(page, 800, 360); await walk(page, 940); await hop(page, 1070, 256); await walk(page, 1255); await hop(page, 1255, 145);
   await jumpOut(page, 'trunk-upper');
