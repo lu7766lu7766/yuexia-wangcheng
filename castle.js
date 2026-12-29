@@ -367,16 +367,23 @@ const Castle={
     return ok?{open:true,reason:""}:{open:false,reason:"老師還沒開放這一區"};
   },
   isOpen(zoneId){return this.gateStatus(zoneId).open},
+  /* 第一堂操作課還沒上完、也沒點亮過任何一關 */
+  isFresh(state=typeof S!=="undefined"?S:null){return !state?.tutorialDone&&!(state?.lit||[]).length&&!!this.zone("cloud-pier")},
+  /* 沒有原地可回時的落腳處：還沒上完第一堂課的人是雲渡口，其他人是主幹大廳 */
+  fallback(){
+    const pier=this.isFresh()&&this.zone("cloud-pier");
+    return pier?{zone:"cloud-pier",room:pier.start,entry:"",fallback:true}:{zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
+  },
   /* 讀檔、傳送、重生目標解析：認不得／未製作／未開放一律退回主幹 */
   resolveTarget(zoneId,roomKey,entry=""){
     const z=this.zone(zoneId)||this.zone(this.zoneOf(roomKey));
-    if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
-    if(!this.isOpen(z.id))return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
+    if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return this.fallback();
+    if(!this.isOpen(z.id))return this.fallback();
     return {zone:z.id,room:roomKey,entry:castleOkId(entry)?entry:"",fallback:false};
   },
   /* 大地圖開著時沒有「長廊」：任何要回長廊的地方都改回學生目前所在的房間（讀檔、打完關卡、離開 Boss 戰、獎勵戰結束） */
   home(keep={}){
-    const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):{room:CASTLE.trunkStart,entry:""};
+    const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):this.fallback();
     const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
     const spot=this.spot;this.spot=null; /* 畫面重建前站的位置，只用一次 */
     if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
@@ -517,7 +524,7 @@ const Castle={
       }
     }
     const at=state?.resumeAt&&state.resumeAt.cls===state.cls?state.resumeAt.id:"";
-    if(!at&&!state?.tutorialDone&&!(state?.lit||[]).length&&this.zone("cloud-pier")){
+    if((!at||at==="hall")&&this.isFresh(state)){
       /* 新冒險（還沒上過第一堂操作課）：從雲渡口下船開始 */
       base.zone="cloud-pier";base.room=this.zone("cloud-pier").start;base.entry="";
     }else if(at==="rest"){

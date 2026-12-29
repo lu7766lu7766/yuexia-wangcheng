@@ -186,7 +186,7 @@ const stopped = { title: true, ingame: null, booting: null, save: true, continue
 
 test('重載斷路器：載入途中被重載、或 60 秒內第 2 次自動續玩，都停在主選單且保留存檔', { timeout: 180000 }, async t => {
   let stall = true;
-  const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd65/hero-mechanic-m-hurt.webp' });
+  const { page, errors } = await open(t, { hold: file => stall && file === 'assets/hd922/hero-mechanic-m-hurt.webp' });
   /* 進場途中（素材還沒載完）就被重載 */
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => phaserGame?.scene.getScene('Explore')?.load.isLoading());
