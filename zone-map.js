@@ -1095,34 +1095,34 @@ function mapFerryPart(room,d){
     update:base.update
   };
 }
-/* 第 8 房直通主幹的捷徑礦車（照 hallShelfPart：開過旗標 "trunk" 並雙向互通 trunk-east 的 map-shutter） */
-function mapShortCartPart(room,d){
-  const s=room.s,x=d.x,B=GROUND_Y+4,w=()=>zoneWorld(room.zoneId),
-    opened=()=>w().short.includes("trunk")||room.done("trunk"),active=()=>room.opened("map-8")||opened();
-  if(s.textures.exists("m-rail"))s.add.tileSprite(x,B-6,120,16,"m-rail").setTileScale(16/48).setDepth(3.2);
-  const im=s.add.image(x,B-14,s.textures.exists("m-cart-stone")?"m-cart-stone":"m-cart").setOrigin(.5,1).setDisplaySize(76,56).setDepth(6.2);
-  const plate=room.plate(x,B-84,opened()?"回主幹（捷徑）":active()?"啟用捷徑":"捷徑礦車（未開）");
-  let busy=false;
-  const setLabel=text=>{plate.setText(text);const p=room.plates.find(o=>o.t===plate);if(p)p.y0=B-84};
-  const sync=()=>{im.setTint(opened()?0xffffff:active()?0xffe9b5:0x8892aa);setLabel(opened()?"回主幹（捷徑）":active()?"啟用捷徑":"捷徑礦車（未開）")};
-  sync();
-  return {
-    r:62,glowAt:[x,B-50],
-    mark:()=>active()&&!opened()?"new":"seen",
-    solved:flag=>{if(flag==="map-8"||flag==="trunk")sync()},
-    use:()=>{
-      if(!active()){room.say0("這台捷徑礦車的軌道斷著，補好橋就能啟用。");return}
-      if(opened()){if(!w().short.includes("trunk"))w().short.push("trunk");room.go("trunk-east","map-shutter");return}
-      if(busy)return;busy=true;
-      room.cutscene(600,()=>{
-        busy=false;
-        if(!w().short.includes("trunk"))w().short.push("trunk");
-        room.solve("trunk");sync();
-        s.fxShake(300,.005);s.fxDust(x,GROUND_Y+2,1.6,.7);
-        room.say0("捷徑礦車接通主幹了！再按一次就能直達主幹東翼。");
-      });
-    }
+/* 通回主幹的礦車開通了沒（主幹東翼那一邊也讀這裡） */
+const mapShortcutOpen=()=>{const w=Castle.world().zones["pro-03"];return !!(w?.short?.includes("trunk")||w?.solved?.includes("trunk"))}; /* 只讀不建（主幹也會問） */
+
+/* 捷徑礦車：掛在升降籠的位置上（籠子的圖換成礦車），站上去就走。op＝這一房的開口代號；
+   away＝主幹那一頭：沒打通時車還在地圖室，這邊只有鐵軌 */
+function mapCartPart(room,d){
+  const s=room.s,x=d.x,has=k=>s.textures.exists(k);
+  if(has("m-rail"))s.add.tileSprite(x,GROUND_Y-2,150,16,"m-rail").setTileScale(16/48).setDepth(3.2);
+  const plate=d.label?room.plate(x,GROUND_Y-86,d.label):null;
+  let C=null,car=null,front=null,ropes=null;
+  const sync=()=>{
+    if(!C||!car?.active)return;
+    const riding=room.passage?.riding?.C===C,shut=!!Passage.why(room,C.H.op);
+    car.setVisible(!(d.away&&shut)).setTint(shut?0x8892aa:0xffffff);
+    front?.setPosition(C.box.x,C.box.y-4).setVisible(riding);
+    ropes.setVisible(riding);
   };
+  const mount=()=>{
+    if(C)return;C=room.passage?.holes.find(h=>h.op.id===d.op)?.cage;if(!C)return;
+    C.box.removeAll(true); /* 換掉籠子的圖 */
+    ropes=s.add.graphics();ropes.lineStyle(3,0x2a2e48,.95).lineBetween(-26,-44,-26,-640).lineBetween(26,-44,26,-640);
+    car=s.add.image(0,2,has("m-cart-stone")?"m-cart-stone":"m-cart").setOrigin(.5,1).setDisplaySize(92,68);
+    C.box.add([ropes,car]);
+    if(has("m-cart-front"))front=s.add.image(x,GROUND_Y,"m-cart-front").setOrigin(.5,1).setDisplaySize(90,39).setDepth((s.heroVisual?.depth??s.hero.depth)+.05).setVisible(false);
+    s.events.on("postupdate",sync); /* 換房捲動時世界暫停，車身靠這裡跟著籠子走 */
+    sync();
+  };
+  return {arrive:mount,update:()=>{mount();if(plate)plate.setAlpha(1)},dispose:()=>s.events.off("postupdate",sync)};
 }
 
 function mapChestPart(room,d){
@@ -1157,25 +1157,43 @@ function mapNpcPart(room,d){
   };
 }
 
+/* 前廳斷橋。上層是棧道（走主線）、下層是斷橋（通守衛）：擋人的牆只擋腳在棧道以下的人 */
 function mapTeaserBridgePart(room,d){
-  const s=room.s,base=d.base??GROUND_Y,repaired=()=>room.opened("map-8");
+  const s=room.s,base=d.base??GROUND_Y,repaired=()=>room.opened("map-8"),walk=d.walk,below=()=>s.hero.body.bottom>walk+1;
   mapChasm(s,d.from||560,d.to||850);
   s.add.image(d.x,base+18,repaired()?"m-bridge-3":"m-bridge-0").setOrigin(.5,1).setDisplaySize(320,68).setDepth(3.6);
   room.plate(d.x,base-64,repaired()?"橋已補好・可過橋進守衛房":"斷橋・需運石料補齊");
   const guardSeal=room.plate(980,GROUND_Y-204,"守衛房（未開）").setVisible(!repaired());
   const wallX=(d.from||560)-14;
-  room.walls.push({x:wallX,half:18,solid:true,on:()=>!repaired()});
+  /* 棧道下的整條石樑、右端撐住棧道的石柱（下層走到柱子就停，碰不到棧道那一層的出口） */
+  const stone=(x,y,w,h,tint,depth)=>{
+    if(s.textures.exists("raw-floor"))s.add.tileSprite(x,y,w,h,"raw-floor").setTileScale(.34,.34).setTint(tint).setDepth(depth);
+    else s.add.rectangle(x,y,w,h,0x3a3f55,1).setDepth(depth);
+  };
+  stone((d.walkFrom+room.data.width)/2,walk+22,room.data.width-d.walkFrom,16,0x8d97b6,2.9);
+  stone(d.pillar,(walk+base)/2+12,40,base-walk-24,0xaab4d0,3.2);
+  /* 沒補橋：缺口前一道從石樑垂到地面的鐵柵 */
+  const fence=s.add.graphics().setDepth(6.6);
+  fence.fillStyle(0x3a3f55,1).fillRect(wallX-20,walk+30,40,10).fillRect(wallX-20,base-60,40,8);
+  for(let x=wallX-14;x<=wallX+14;x+=14){
+    fence.fillStyle(0x2a2e48,1).fillRect(x-3,walk+30,6,base-walk-30);
+    fence.fillStyle(0x8d94b8,.9).fillRect(x-3,walk+30,2,base-walk-30);
+  }
+  fence.setVisible(!repaired());
+  room.walls.push({x:wallX,half:18,solid:true,on:()=>!repaired()&&below()},
+    {x:d.pillar,half:20,solid:true,on:below});
   if(repaired()){
     room.addFloor(d.from||560,d.to||850);
     if(s.groundCollider)s.physics.world.removeCollider(s.groundCollider);
     s.groundCollider=s.physics.add.collider(s.hero,s.grounds,null,()=>s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=GROUND_Y+14,s);
   }
+  const putBack=x=>{s.hero.x=x;s.hero.body.updateCenter?.();room.lastX=x};
   return {
-    solved:flag=>{if(flag==="map-8")guardSeal.setVisible(false)},
+    solved:flag=>{if(flag==="map-8"){guardSeal.setVisible(false);fence.setVisible(false)}},
     update:()=>{
-      guardSeal.setVisible(!repaired());
-      if(!repaired()&&s.hero.x>(d.from||560)+4){s.hero.x=wallX-44;s.hero.body.updateCenter?.();s.hero.body.setVelocityX(Math.min(0,s.hero.body.velocity.x))}
-      if(s.hero.y>GROUND_Y+45){s.hero.x=(d.from||560)-46;s.hero.y=GROUND_Y-10;s.hero.body.setVelocity(0,0)}
+      guardSeal.setVisible(!repaired());fence.setVisible(!repaired());
+      if(!repaired()&&below()&&s.hero.x>(d.from||560)+4){putBack(wallX-44);s.hero.body.setVelocityX(Math.min(0,s.hero.body.velocity.x))}
+      if(s.hero.y>GROUND_Y+45){putBack((d.from||560)-46);s.hero.y=GROUND_Y-10;s.hero.body.setVelocity(0,0)}
     }
   };
 }
@@ -1230,7 +1248,7 @@ function mapRailRoom(board,bg,doorX,text,extraDoors=[]){
   const gaps=layout.chasm?[layout.chasm]:layout.bridge?.from?[{from:layout.bridge.from,to:layout.bridge.to}]:[];
   return {name:data.name,width:layout.width,safe:true,bg,ledge:"wood",gaps,platforms:[],solve:key,hintBy:"老製圖師",
     clueText:board===8?()=>"斷橋 "+(zoneWorld("pro-03").puzzle?.["map-8"]?.br||0)+"/3":undefined,
-    doneGoal:board===8?"目標：往左過橋進守衛房":board===7?"目標：往左進補橋總站":board===5?"目標：往右進礦坑門":board===4?"目標：往右進換號":board===3?"目標：往右進兩段路":"目標：往右進轉盤間",things,...text};
+    doneGoal:board===8?"目標：往左過橋進守衛房":board===7?"目標：往左進補橋總站":board===5?"目標：往右跳下礦車井":board===4?"目標：往右進換號":board===3?"目標：往右進兩段路":"目標：往右進轉盤間",things,...text};
 }
 
 /* ===== 註冊地圖室分區 ===== */
@@ -1239,7 +1257,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-recall",mapRecallPart);
   Castle.registerPart("map-recall-east",mapRecallEastPart);
   Castle.registerPart("map-ferry",mapFerryPart);
-  Castle.registerPart("map-short-cart",mapShortCartPart);
+  Castle.registerPart("map-cart",mapCartPart);
   Castle.registerPart("map-chest",mapChestPart);
   Castle.registerPart("map-npc",mapNpcPart);
   Castle.registerPart("map-bridge-teaser",mapTeaserBridgePart);
@@ -1247,14 +1265,14 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   Castle.registerPart("map-ambush",mapAmbushPart);
   Object.assign(ZONES.rooms,{
     "map-1":{name:"製圖前廳",width:1170,safe:true,entry:"to-trunk",bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
-      goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：往右過橋進守衛房":"目標：進「名冊閣」門開始探索",
-      intro:()=>S.lit.includes("pro-03")?"航線已經恢復，往右過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，往右進守衛房吧！":"這裡是地圖室前廳，可以和老製圖師聊聊再出發。",
+      alias:{"to-map1":"to-map2"}, /* v93 名冊閣的門改成上層棧道走過去 */
+      steps:[{x1:360,x2:520,top:GROUND_Y-115,mat:"brass"},{x1:500,x2:1170,top:GROUND_Y-235,mat:"brass"}], /* 石階＋棧道：走主線；下層斷橋通守衛 */
+      goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：走下層過橋進守衛房":"目標：踩石階上棧道，往右走",
+      intro:()=>S.lit.includes("pro-03")?"航線已經恢復，下層過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，走下層過橋進守衛房吧！":"這裡是地圖室前廳，踩石階上棧道，就能往裡面走。",
       things:[
-        {type:"door",id:"to-trunk",x:120,to:"trunk-east",at:"door-pro-03",label:"回主幹"},
-        {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["先走進前方的「名冊閣」門，學會查名冊再一路運石到總站！","右側那座斷橋通往守衛房，補好三段石料就能走過去。"]},
+        {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["踩石階上棧道，往右走就是名冊閣。學會查名冊，再一路運石到總站！","下面那座斷橋通往守衛房，補好三段石料就能走過去。"]},
         {type:"map-chest",id:"map-c1",x:355},
-        {type:"door",id:"to-map1",x:480,to:"map-2",at:"to-map1",label:"名冊閣"},
-        {type:"map-bridge-teaser",id:"teaser",x:705,from:560,to:850,label:"斷橋・需運石料補齊"},
+        {type:"map-bridge-teaser",id:"teaser",x:705,from:560,to:850,walk:GROUND_Y-235,walkFrom:500,pillar:1150,label:"斷橋・需運石料補齊"},
         {type:"door",id:"to-guard",x:980,to:"map-9",at:"back",need:"map-8",label:"守衛房"}
       ]},
     "map-2":mapRailRoom(2,"m-bg-map-room",1136,{
@@ -1285,23 +1303,22 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"走錯了可以搖回車鈴再試一次。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-5":mapRailRoom(5,"m-bg-map-room",1820,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：弄清楚新漆的號碼":st.st>=2?"目標：往右進礦坑門":"目標：完成兩趟貨運（"+(st.st||0)+"/2）"},
+      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：弄清楚新漆的號碼":st.st>=2?"目標：往右跳下礦車井":"目標：完成兩趟貨運（"+(st.st||0)+"/2）"},
       intro:"舊名冊有污漬，好像有條短程線可以去看看。",
-      doneText:"兩趟貨運都送達了！右邊通往礦坑的門開了。",
+      doneText:"兩趟貨運都送達了！右邊地板的礦車井打開了。",
       hints:[
         {at:45,text:"轉盤旁亮著鎖頭代表貨運未開，留意觀光線通往哪裡。"},
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
-        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-map6",x:1740,to:"map-6",at:"to-map5",need:"map-5",label:"礦坑"}]),
+        {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-6":{name:"礦坑",width:1170,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
+      steps:[{x1:880,x2:1060,top:GROUND_Y-215,mat:"iron"},{x1:920,x2:1100,top:GROUND_Y-325,mat:"iron"}], /* v93 接右邊石台，跳回礦車井 */
       goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
       doneGoal:"目標：前往左側開啟的門",
       doneText:"伏擊清空了！左邊的門開了。",
       things:[
         {type:"map-mine-decor",id:"decor",x:585},
         {type:"map-ambush",id:"ambush",x:420,flag:"map-ambush",triggerX:300,mobs:[[620,"grimoire"],[810,"skeleton"]]},
-        {type:"door",id:"to-map5",x:1005,to:"map-5",at:"to-map6",label:"回換號"},
         {type:"map-door",id:"exit",x:46,flag:"map-ambush"}
       ]},
     "map-7":{...mapRailRoom(7,"m-bg-mine",44,{
@@ -1321,7 +1338,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
       [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
-       {type:"map-short-cart",id:"short-map",x:480}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
+       {type:"map-cart",id:"cart-short",op:"short-map",x:480,label:"捷徑礦車"},
+       {type:"zone-sign",id:"sign-trunk",x:470,y:GROUND_Y-116,text:"中央主幹",when:()=>mapShortcutOpen()}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-120},{x1:790,x2:950,top:GROUND_Y-120}], /* v92 浮台降到 120：裸裝單跳穩穩上得去 */
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
@@ -1358,17 +1376,18 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
     textures:MAP_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,extra]])=>[key,cell(name,g,{...extra,key})])),
     openings:{
-      "map-1":[edge("to-trunk","left","trunk-east","door-pro-03",{kind:"door",oneWay:true}),edge("to-map2","right","map-2","to-map1",{kind:"door"}),
+      "map-1":[edge("to-trunk","left","trunk-east","to-map1"),edge("to-map2","right","map-2","to-map1",{y:GROUND_Y-235,land:[1080,GROUND_Y-235]}),
         edge("to-guard","down","map-9","to-map1",{kind:"door",need:"map-8"})],
-      "map-2":[edge("to-map1","left","map-1","to-map1",{toX:480}),edge("to-map3","right","map-3","to-map2",{need:"map-2"})],
+      "map-2":[edge("to-map1","left","map-1","to-map2",{y:GROUND_Y}),edge("to-map3","right","map-3","to-map2",{need:"map-2"})],
       "map-3":[edge("to-map2","left","map-2","to-map3"),edge("to-map4","right","map-4","to-map3",{need:"map-3"})],
       "map-4":[edge("to-map3","left","map-3","to-map4"),edge("to-map5","right","map-5","to-map4",{need:"map-4"})],
-      "map-5":[edge("to-map4","left","map-4","to-map5"),edge("to-map6","down","map-6","to-map5",{kind:"door",need:"map-5"})],
-      "map-6":[edge("to-map5","up","map-5","to-map6",{kind:"door"}),edge("to-map7","left","map-7","to-map6",{need:"map-ambush",toX:1420}),
+      "map-5":[edge("to-map4","left","map-4","to-map5"),edge("to-map6","down","map-6","to-map5",{pass:"hole",x:1740,land:[1560,GROUND_Y],need:"map-5",needMsg:"兩趟貨運送到了，礦車井的鐵柵才會打開。"})],
+      "map-6":[edge("to-map5","up","map-5","to-map6",{pass:"hole",x:1000,land:[1000,GROUND_Y]}),edge("to-map7","left","map-7","to-map6",{need:"map-ambush",toX:1420}),
         edge("to-secret","right","map-10","to-map6",{ability:"wolf"})],
       "map-7":[edge("to-map6","right","map-6","to-map7",{toX:100}),edge("to-map8","left","map-8","to-map7",{need:"map-7",toX:1810})],
       "map-8":[edge("to-map7","right","map-7","to-map8",{toX:300}),edge("to-guard","left","map-9","to-map8",{kind:"door",need:"map-8",toX:980}),
-        edge("short-map","up","trunk-east","map-shutter",{kind:"door",oneWay:true,short:"trunk"})],
+        edge("short-map","up","trunk-east","short-map",{pass:"ride",x:480,land:[660,GROUND_Y],need:"map-8",oneWay:true,short:"trunk",setFlag:"trunk",
+          needMsg:"這台礦車的軌道斷著，補好橋才推得動。"})],
       "map-9":[edge("to-map8","right","map-8","to-guard",{toX:480}),edge("to-map1","up","map-1","to-guard",{kind:"door"})],
       "map-10":[edge("to-map6","left","map-6","to-secret")]
     },

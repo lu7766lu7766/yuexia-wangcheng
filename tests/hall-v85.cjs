@@ -176,7 +176,13 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForTimeout(1100);
     /* 進夾層郵道：偷信鬼叼走管節、叫同伴；打退以前左邊的門走不過去 */
     await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
-    await press(page, 'to-hall6');
+    /* v93：回信送達後郵道地板縮回去，走到缺口上掉下去 */
+    {
+      const dir = await page.evaluate(() => battleScene.hero.x < 1270 ? 1 : -1), arrow = dir > 0 ? 'ArrowRight' : 'ArrowLeft';
+      await page.keyboard.down(arrow);
+      await page.waitForFunction(d => battleScene.quest.key === 'hall-6' || (battleScene.hero.x - 1270) * d >= -20, dir, { polling: 'raf', timeout: 20000 });
+      await page.keyboard.up(arrow);
+    }
     await inRoom(page, 'hall-6');
     await page.evaluate(() => { battleScene.hurtHero = () => {}; });
     await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 15000 });
@@ -221,14 +227,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await shot(page, `hall-8-${job}-solved`);
     await textures('hall-8');
     await page.waitForTimeout(1200);
-    /* 推倒信櫃 → 掉回主幹 → 梯子放下來了，爬得回去 */
+    /* v93：推倒信櫃 → 站上露出的升降籠回主幹 → 走開再站上去回得來 */
     await press(page, 'shelf');
     await page.waitForFunction(() => zoneWorld('pro-02').short.includes('trunk'), null, { timeout: 8000 });
     await idle(page);
-    await press(page, 'shelf');
+    await walk(page, 730); await walk(page, 590);
     await inRoom(page, 'trunk-hall');
     await shot(page, `trunk-ladder-${job}`);
-    await press(page, 'hall-ladder');
+    await walk(page, 1010); await walk(page, 900);
     await inRoom(page, 'hall-8');
     await edge(page, 'hall-9', 'left');
     await textures('hall-9');
@@ -240,15 +246,15 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
 
 test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 房；守衛門鎖著；密室要變霧', { timeout: 150000 }, async t => {
   const page = await open(t);
-  /* 底層大廳的大門走進第 1 房（不是開課程面板） */
-  await page.evaluate(() => battleScene.quest.thing('door-pro-02').use());
+  /* v93：底層大廳的郵袋籠站上去就到第 1 房（不是開課程面板） */
+  await walk(page, 1180);
   await inRoom(page, 'hall-1');
   await press(page, 'to-guard');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1', '守衛門鎖著');
   await page.waitForTimeout(300);
-  await press(page, 'to-trunk');
+  await walk(page, 500); await walk(page, 370);
   await inRoom(page, 'trunk-hall');
-  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('door-pro-02').x)) < 120, '回到大門前');
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 120, '回到郵袋籠上');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
   /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */
