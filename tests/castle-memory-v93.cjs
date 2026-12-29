@@ -152,7 +152,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   const moveKey = hallCageX < startX ? 'ArrowLeft' : 'ArrowRight';
   const dirSign = Math.sign(hallCageX - startX);
   await page.keyboard.down(moveKey);
-  await page.waitForFunction(([tx, d]) => battleScene.quest.key === 'hall-1' || (battleScene.hero.x - tx) * d >= -4, [hallCageX, dirSign], { polling: 'raf', timeout: 15000 });
+  await page.waitForFunction(([tx, d]) => battleScene.quest.key === 'hall-1' || (battleScene.hero.x - tx) * d >= -25, [hallCageX, dirSign], { polling: 'raf', timeout: 15000 });
   await page.keyboard.up(moveKey);
   await page.waitForFunction(() => battleScene?.quest?.key === 'hall-1' && battleScene.kbReady && !battleScene.quest.busy, null, { timeout: 15000 });
   await page.waitForTimeout(300);
@@ -567,4 +567,102 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
   assert.ok(allPeak.mb <= 170, `MF-5 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
   console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} sqBattle=${sqBattle.totalMB.toFixed(3)} g1Battle=${g1Battle.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
+});
+
+test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-court 不可回填，返城後正常載入', { timeout: 120000 }, async t => {
+  const gates = {};
+  const makeGate = key => {
+    let release, hit;
+    const reached = new Promise(r => { hit = r; });
+    const wait = new Promise(r => { release = r; });
+    gates[key] = { reached, wait, release, hit, count: 0 };
+  };
+  makeGate('bg-court.webp');
+  makeGate('boss-messenger.webp');
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://127.0.0.1');
+    const f = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname.slice(1));
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
+    const gKey = Object.keys(gates).find(k => f.includes(k));
+    if (gKey && gates[gKey].count === 0) {
+      const g = gates[gKey];
+      g.count++;
+      g.hit();
+      g.wait.then(() => {
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+        fs.createReadStream(p).pipe(res);
+      });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+    fs.createReadStream(p).pipe(res);
+  });
+  const url = await new Promise(resolve => {
+    srv.listen(0, '127.0.0.1', () => { t.after(() => srv.close()); resolve(`http://127.0.0.1:${srv.address().port}/`); });
+  });
+
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+
+  await page.goto(url);
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async () => {
+    await showSelect(); pickJob('appraiser'); pickGender('女版'); S.tutorialDone = true;
+    for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
+    for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
+    S.teacher = true;
+    startGame();
+  });
+  await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
+  await hookProbes(page);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
+  await page.evaluate(() => {
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    battleScene.applyGear();
+    return Zones.enter('bridge');
+  });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'bridge' && battleScene.kbReady, null, { timeout: 20000 });
+  await gates['bg-court.webp'].reached;
+
+  await page.evaluate(() => {
+    window.__oldBridge = battleScene.quest;
+    startBattle();
+  });
+  await gates['boss-messenger.webp'].reached;
+  const mid = await page.evaluate(() => ({
+    oldDisposed: !!window.__oldBridge?._disposed,
+    cfgMode: phaserGame.scene.getScene('Explore')?.cfg?.mode || '',
+  }));
+  assert.equal(mid.oldDisposed, true, '切入 battle 載入期後原 bridge 房間須已 disposed');
+  assert.equal(mid.cfgMode, 'battle', '新場景須已進入 battle 載入階段');
+
+  gates['bg-court.webp'].release();
+  await page.waitForTimeout(300);
+  gates['boss-messenger.webp'].release();
+
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
+  const inBattle = await measure(page);
+  assert.equal(inBattle.magicSkin, '-w-appraiser-1', 'P1-01 須真實換裝連星雙晶杖');
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-court')), false, '載入期抵達之 z-bg-court 不可回填進 battle');
+  assert.ok(inBattle.totalMB <= 170, `battle 過高: ${inBattle.totalMB.toFixed(3)} MiB`);
+
+  await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'bridge' && battleScene.kbReady, null, { timeout: 20000 });
+  await page.evaluate(() => Zones.enter('court'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  const inCourt = await measure(page);
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-court')), true, '返回後進入 court 須正常載入 z-bg-court');
+  assert.deepEqual(inCourt.staleAnims, [], '進入 court 後不可有壞動畫');
+  const allPeak = await page.evaluate(() => window.__allTexPeak);
+  const ctxLost = await page.evaluate(() => window.__contextLost);
+  assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
+  assert.ok(allPeak.mb <= 170, `P1-01 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  console.log(`P1-01 battle=${inBattle.totalMB.toFixed(3)} court=${inCourt.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });

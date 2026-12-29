@@ -748,7 +748,9 @@ const Castle={
     }
   },
   prefetchNeighbors(scene,roomKey,walkOnly){
-    if(!scene?.textures)return;
+    if(!scene?.textures||scene.mode!=="quest"||scene.cfg?.mode!=="quest")return;
+    const origin=scene.quest;
+    if(!origin||origin._disposed||(walkOnly&&origin.key!==roomKey))return;
     if(walkOnly&&typeof ZONES!=="undefined"&&ZONES.rooms[roomKey]?.arena)return;
     const gen=CastleRun.prefetchGen,myZone=this.zoneOf(roomKey);
     const ops=[...this.openings(roomKey)];
@@ -771,7 +773,7 @@ const Castle={
         const im=new Image();im.decoding="async";
         im.onload=()=>{
           if(gen===CastleRun.prefetchGen)CastleRun.prefetched.delete(k);
-          if(gen!==CastleRun.prefetchGen||!scene.textures?.game?.isBooted||(walkOnly&&scene.quest?.zoneId!==myZone))return;
+          if(gen!==CastleRun.prefetchGen||!scene.textures?.game?.isBooted||scene.mode!=="quest"||scene.cfg?.mode!=="quest"||scene.quest!==origin||origin._disposed||(walkOnly&&origin.zoneId!==myZone))return;
           if(walkOnly&&this.textureBytes(scene)+im.naturalWidth*im.naturalHeight*4>LOAD_CAP)return;
           if(!scene.textures.exists(k))scene.textures.addImage(k,im);
         };

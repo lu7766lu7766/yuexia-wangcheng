@@ -3308,7 +3308,7 @@ const HeroClothPipeline = typeof Phaser === "undefined" ? null : class extends P
 const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
   constructor() { super("Explore"); }
   init(data) {
-    if(typeof CastleRun!=="undefined")CastleRun.loadGen++;
+    if(typeof CastleRun!=="undefined"){CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();} this.quest=null;
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
     this.passageRT = null;
@@ -3868,7 +3868,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }});
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
-    this.events.once("shutdown",()=>{if(typeof CastleRun!=="undefined")CastleRun.loadGen++;if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
+    this.events.once("shutdown",()=>{if(typeof CastleRun!=="undefined"){CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();}if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
     /* raw 原圖拼完就移除，重進場景時看拼好的 seamless；城堡房間自有背景，改用空白隱藏佔位省畫布記憶體 */
     if(this.cfg.mode==="quest"){
