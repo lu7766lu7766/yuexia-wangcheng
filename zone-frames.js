@@ -858,7 +858,7 @@
         edge("to-f8","right","frames-8","to-f7",{need:"frames-7",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
       "frames-8":[edge("to-f7","left","frames-7","to-f8"),
         edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230}),
-        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+60,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",show:room=>!!room.exitUp,needMsg:"出口台還沒通。"})],
+        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+78,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",show:room=>!!room.exitUp,needMsg:"出口台還沒通。"})],
       "frames-9":[edge("back","right","frames-8","to-guard",{kind:"door"})],
       "frames-10":[edge("to-f1","down","frames-1","to-f10",{pass:"hole",x:200,w:100,land:[360,GROUND_Y]})]
     },

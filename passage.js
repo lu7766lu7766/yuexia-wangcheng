@@ -196,7 +196,7 @@ const Passage={
       for(const H of st.holes){
         H.armed=false;
         if(H.cage){H.cage.box.y=H.y;H.cage.armed=false;H.cage.stand=0}
-        if(H.lid?.body)H.lid.body.enable=H.op.pass==="ride"||H.shut;
+        if(H.lid?.body)H.lid.body.enable=(H.op.pass==="ride"&&!H.hidden)||(H.op.pass!=="ride"&&H.shut);
       }
     }
     this.stopSlide(s);

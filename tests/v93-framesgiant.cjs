@@ -211,7 +211,7 @@ test('包6 畫廊（40～44、出入口與捷徑）：未解、已解、反向�
   await run(page, () => { zoneWorld('ch1-frames').solved.push('frames-8'); });
   await enter(page, 'frames-8', 'to-guard');
   await shot(page, 'v93-frames8-cage');
-  await walk(page, 370, 12);
+  await walk(page, 388, 12);
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await settled(page, 'ch1-fork'); await stays(page);
   assert.ok(await run(page, () => zoneWorld('ch1-frames').short.includes('trunk') && zoneWorld('ch1-frames').solved.includes('trunk')), '寫入 short 與舊旗標');

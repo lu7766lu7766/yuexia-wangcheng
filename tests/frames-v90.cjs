@@ -341,7 +341,7 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   /* 出口台的升降籠通回岔路廳 */
   await go(page, 'frames-8', 'to-f7');
   await solveRoom(page, 'frames-8');
-  await walk(page, 370, 12);
+  await walk(page, 388, 12);
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await inRoom(page, 'ch1-fork');
   assert.ok((await world(page)).short.includes('trunk'), '搭過捷徑籠才寫旗標');
