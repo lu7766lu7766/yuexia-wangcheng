@@ -315,12 +315,13 @@ const Zones={
   /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；其他自註冊分區的貼圖也一併釋放。keep＝下一間馬上要用的 */
   release(scene,keep=[]){
     const extra=new Set(),stay=new Set(keep);
+    const needFoes=castleOn()&&scene.cfg?.mode!=="quest"&&typeof sceneFoes==="function"?new Set(sceneFoes(scene.cfg).map(f=>"foe-"+f+"-s")):null;
     if(typeof Castle!=="undefined")for(const z of Object.values(Castle.zones))for(const k of Object.keys(z.textures||{}))if(!k.startsWith("z-"))extra.add(k);
     /* z-cm-fogblob 是現場畫的小霧團，每個有霧口的房間都在用（含還活著的這一間）：留著不丟 */
     for(const k of scene.textures.getTextureKeys()){
       if(k==="z-cm-fogblob"||stay.has(k))continue;
       if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
-      else if(castleOn()&&((scene.cfg?.mode==="boss"&&/^foe-/.test(k))||(scene.cfg?.mode!=="quest"&&/^foe-(?!.*-s$)/.test(k))))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
+      else if(needFoes&&/^foe-/.test(k)&&!needFoes.has(k))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
     }
   },
   /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */

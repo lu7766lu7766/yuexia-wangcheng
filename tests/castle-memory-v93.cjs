@@ -435,16 +435,20 @@ test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與
     for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
     for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
     S.teacher = true;
-    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
-    wearGear('w-appraiser-1', 'weapon');
     startGame();
   });
   await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
   await hookProbes(page);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
-  await page.evaluate(() => { battleScene.applyGear(); S.lit = ROOMS.map(r => r.id); S.boss = 100; startBossBattle(); });
+  await page.evaluate(() => {
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    battleScene.applyGear();
+    S.lit = ROOMS.map(r => r.id); S.boss = 100; startBossBattle();
+  });
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.kbReady, null, { timeout: 20000 });
   const inBoss = await measure(page);
+  assert.equal(inBoss.magicSkin, '-w-appraiser-1', 'MF-4 須真實換裝連星雙晶杖並生成染色 skin');
   const bossFlags = await page.evaluate(() => {
     const T = battleScene.textures;
     return {
@@ -495,16 +499,20 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
     for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
     for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
     S.teacher = true;
-    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
-    wearGear('w-appraiser-1', 'weapon');
     startGame();
   });
   await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
   await hookProbes(page);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
-  await page.evaluate(() => { battleScene.applyGear(); startBattle(); });
+  await page.evaluate(() => {
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    battleScene.applyGear();
+    startBattle();
+  });
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
   const inBattle = await measure(page);
+  assert.equal(inBattle.magicSkin, '-w-appraiser-1', 'MF-5 須真實換裝連星雙晶杖並生成染色 skin');
   const battleFlags = await page.evaluate(() => ({
     hasSrc: battleScene.textures.exists('boss-messenger'),
     doors: ['door-lit', 'door-boss', 'sign-stone'].filter(k => battleScene.textures.exists(k)),
@@ -526,10 +534,37 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   await page.waitForTimeout(450);
   await waitPrefetch(page);
   const inSq = await measure(page);
+  assert.ok(inSq.totalMB <= 170, `獎勵戰後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
+
+  // square -> startBattle() -> finishBonus()（須釋放大張守衛圖 foe-gargoyle）
+  await page.evaluate(() => startBattle());
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
+  const sqBattle = await measure(page);
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('foe-gargoyle')), false, 'square 進獎勵戰須釋放 foe-gargoyle 大圖');
+  assert.ok(sqBattle.totalMB <= 170, `square 進獎勵戰過高: ${sqBattle.totalMB.toFixed(3)} MiB`);
+  await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+
+  // giant-1 -> startBattle() -> finishBonus() -> giant-1（須釋放第 1 章小怪 foe-boneguard-s / foe-rollbug-s）
+  await page.evaluate(() => Zones.enter('giant-1'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('foe-boneguard-s') && battleScene.textures.exists('foe-rollbug-s')), true, 'giant-1 須先載入兩隻第 1 章小怪');
+  await page.evaluate(() => startBattle());
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
+  const g1Battle = await measure(page);
+  const g1Left = await page.evaluate(() => ['foe-boneguard-s', 'foe-rollbug-s', 'foe-gargoyle'].filter(k => battleScene.textures.exists(k)));
+  assert.deepEqual(g1Left, [], `giant-1 進獎勵戰須釋放非獎勵戰小怪: ${g1Left.join(',')}`);
+  assert.ok(g1Battle.totalMB <= 170, `giant-1 進獎勵戰過高: ${g1Battle.totalMB.toFixed(3)} MiB`);
+  await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  const g1Back = await measure(page);
+  assert.deepEqual(g1Back.staleAnims, [], 'giant-1 回房後不可有壞動畫');
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
-  assert.ok(inSq.totalMB <= 170, `獎勵戰後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
   assert.ok(allPeak.mb <= 170, `MF-5 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
-  console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
+  console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} sqBattle=${sqBattle.totalMB.toFixed(3)} g1Battle=${g1Battle.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });
