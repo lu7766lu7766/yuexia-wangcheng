@@ -1,5 +1,6 @@
 "use strict";
-const GAME_VERSION="92.1";
+const GAME_VERSION="92.2";
+for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -1054,6 +1055,9 @@ const CRITICAL_ASSETS=[
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
 const HERO_DIR="assets/hd65/";
+/* v92.2 站立圖改用攻擊圖條裡的同一個人、同一個比例：以前站立圖是另一套較瘦、頭較小的畫法，一停下來像縮小。鑑定師兩套本來就一致 */
+const HERO_STAND_DIR=sheet=>/appraiser/.test(sheet)?HERO_DIR:"assets/hd922/";
+const HERO_HURT_DIR=sheet=>/mechanic/.test(sheet)?"hd922":"hd65"; /* 盜賊受傷的最後兩格就是站立 */
 const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"};
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
@@ -1543,7 +1547,7 @@ let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
  if(!cv)return;
- const [body,arm]=await Promise.all([dollImage(GEAR_DIR+sheet+"-idle.webp"),dollImage(weaponFile(wid,sheet))]);
+ const [body,arm]=await Promise.all([dollImage(HERO_STAND_DIR(sheet)+sheet+"-idle.webp"),dollImage(weaponFile(wid,sheet))]);
  if(turn!==dollTurn||!cv.isConnected||!body)return;
  const ctx=cv.getContext("2d"),k=.86,[fx,fy]=HERO_POSES[art].idle[1],X=152,Y=304,tone=slot=>{const t=gearById(wornId(slot))?.tone;return t===undefined?null:"#"+t.toString(16).padStart(6,"0")};
  const glow=(x,y,rx,ry,color,a)=>{ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.globalCompositeOperation="lighter";const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,color);g.addColorStop(1,color+"00");ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()};
@@ -2056,7 +2060,7 @@ const HERO_JUMP_ART={cell:512,crouch:0,land:9,leap:[1,2],apex:[3,4],fall:[5,6],d
 const HERO_POSES={
   "builder-m":{
     guard:[300,[210,480]],
-    idle:[300,[89,305]],
+    idle:[300,[135,307]],
     walk:[428,[262,451, 246,432, 262,446, 232,432, 252,432, 232,439]],
     jump:[[360,318,315,315,325,360],[260,494, 243,458, 256,426, 265,402, 273,444, 260,494]],
     attack2:[386,[340,489, 302,490, 282,490, 300,490, 360,489, 300,490, 285,489, 322,489, 307,489, 330,490, 325,490, 339,489],438],
@@ -2065,7 +2069,7 @@ const HERO_POSES={
   },
   "builder-f":{
     guard:[300,[210,480]],
-    idle:[300,[102,310]],
+    idle:[300,[142,324]],
     walk:[432,[265,436, 255,432, 260,436, 270,432, 255,383, 250,444]],
     jump:[[357,334,346,340,328,337],[256,494, 239,458, 243,426, 252,401, 269,443, 265,494]],
     attack2:[386,[372,489, 290,489, 292,490, 345,490, 366,489, 320,490, 275,482, 322,490, 335,489, 344,489, 360,490, 327,489],431],
@@ -2073,7 +2077,7 @@ const HERO_POSES={
     hurt:[421,[240,431, 248,432, 240,432, 252,432]],
   },
   "mechanic-m":{
-    idle:[300,[70,304]],
+    idle:[300,[99,315]],
     walk:[429,[255,432, 258,433, 260,405, 262,432, 260,433, 250,415]],
     jump:[[300,300,300,300,300,300],[256,480, 256,480, 256,480, 256,480, 256,480, 256,480]],
     attack2:[409,[320,490, 320,489, 290,490, 331,489, 322,490, 295,489, 295,490, 300,490, 330,490, 310,489, 240,489, 339,489],472],
@@ -2081,7 +2085,7 @@ const HERO_POSES={
     hurt:[300,[256,480, 256,480, 256,480, 256,480, 256,480, 256,480]],
   },
   "mechanic-f":{
-    idle:[300,[70,307]],
+    idle:[300,[114,322]],
     walk:[416,[265,427, 262,435, 268,423, 262,439, 268,445, 270,417]],
     jump:[[300,300,300,300,300,300],[256,480, 256,480, 256,480, 256,480, 256,480, 256,480]],
     attack2:[400,[330,490, 325,489, 305,490, 315,490, 340,490, 305,489, 300,465, 340,490, 335,490, 300,490, 295,489, 335,489],463],
@@ -3356,8 +3360,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       hallLoad(loadImg);
     }
     /* v42 待機圖換了尺寸，路徑一定要跟著換：舊版 service worker 對同一路徑會一直給舊圖（版號參數無效） */
-    loadImg(sheet, HERO_DIR + sheet + "-idle.webp");
-    loadStrip("hurt","hd65"); /* v20 同人多幀 */
+    loadImg(sheet, HERO_STAND_DIR(sheet) + sheet + "-idle.webp");
+    loadStrip("hurt",HERO_HURT_DIR(sheet)); /* v20 同人多幀 */
     /* v23 hd23：跳躍6幀/攻擊12幀/變身8幀（缺圖走 fallback，不覆蓋 hd23） */
     loadStrip("jump","hd65");
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);

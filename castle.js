@@ -312,7 +312,11 @@ const Castle={
   resolveTarget(zoneId,roomKey,entry=""){
     const z=this.zone(zoneId)||this.zone(this.zoneOf(roomKey));
     if(!z||!z.rooms[roomKey]||!z.rooms[roomKey].built)return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
-    if(!this.isOpen(z.id))return {zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
+    if(!this.isOpen(z.id)){
+      /* 第一堂操作課還沒上完的人退回雲渡口，不是直接丟進大廳 */
+      const pier=typeof S!=="undefined"&&!S.tutorialDone&&!(S.lit||[]).length&&this.zone("cloud-pier");
+      return pier?{zone:"cloud-pier",room:pier.start,entry:"",fallback:true}:{zone:CASTLE.trunkZone,room:CASTLE.trunkStart,entry:"",fallback:true};
+    }
     return {zone:z.id,room:roomKey,entry:castleOkId(entry)?entry:"",fallback:false};
   },
   /* 大地圖開著時沒有「長廊」：任何要回長廊的地方都改回學生目前所在的房間（讀檔、打完關卡、離開 Boss 戰、獎勵戰結束） */
