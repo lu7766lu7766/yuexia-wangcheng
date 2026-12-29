@@ -126,7 +126,7 @@ function sortRooms(){
       {type:"sort-mouths",id:"mouths",x:410},
       {type:"sort-npc",id:"chief",x:600},
       {type:"door",id:"to-guard",x:900,to:"sort-9",at:"back",label:"守衛房",ready:room=>room.opened("sort-8"),readyMsg:"守衛門鎖著。信全部分對了，它才會開。"}
-    ],{width:1580,padR:250,entry:"to-trunk",alias:{"door-pro-04":"to-trunk"},earlyFight:true,mobs:[[1140,"imp"],[1295,"skeleton"]],goal:w=>S.lit.includes("pro-04")?"目標：印章拿回來了，到處看看或回主幹":w.solved.includes("sort-8")?"目標：到守衛房找骨頭總管"
+    ],{width:1580,padR:250,entry:"to-trunk",alias:{"door-pro-04":"to-trunk"},earlyFight:true,mobs:[[1010,"imp"],[1155,"skeleton"]],goal:w=>S.lit.includes("pro-04")?"目標：印章拿回來了，到處看看或回主幹":w.solved.includes("sort-8")?"目標：到守衛房找骨頭總管"
         :w.solved.includes("sort-2")?"目標：往左走，把信分完":"目標：往左走，開始分信",
       intro:w=>S.lit.includes("pro-04")?"回信又看得懂了。":w.solved.includes("sort-8")?"信全分對了，守衛門開了。"
         :w.solved.includes("sort-2")?"分信的帶子接到一半了。卡住就找分揀長問問。":"回信堆成山了，分揀長忙不過來。"}),

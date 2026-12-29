@@ -118,9 +118,9 @@ test('v85 來回換房 12 趟：沒有動畫留在已經拆掉的東西上', { t
     const s = battleScene, frame = () => new Promise(requestAnimationFrame);
     const dead = () => s.tweens.tweens.filter(t => t.targets?.some(o => o && 'scene' in o && !o.scene)).length;
     const go = async k => { const op = Castle.openings(s.quest.key).find(o => o.to === k); Zones.edgeGo(s.quest, k, op.dir, op); while (s.quest.busy || CastleRun.prefetched.size) await frame(); await frame(); };
-    await go('trunk-east'); await go('trunk-upper'); await go('trunk-east'); await new Promise(r => setTimeout(r, 100));
+    await go('trunk-east'); await go('trunk-upper'); await new Promise(r => setTimeout(r, 100));
     const loops = () => s.tweens.tweens.filter(t => t.data?.[0]?.repeat === -1).length, first = loops(); /* 只數一直循環的；短動畫會自己結束 */
-    for (let i = 0; i < 12; i++) { await go('trunk-upper'); await go('trunk-east'); }
+    for (let i = 0; i < 12; i++) { await go('trunk-east'); await go('trunk-upper'); }
     await new Promise(r => setTimeout(r, 100));
     return { first, last: loops(), dead: dead() };
   });
