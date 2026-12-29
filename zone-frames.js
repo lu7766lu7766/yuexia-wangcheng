@@ -278,8 +278,8 @@
         else if(lit){shine.fillStyle(0xc9a227,1).fillTriangle(x-24,362,x+24,362,x,336);shine.fillStyle(0xfff2b0,1).fillCircle(x,366,10)}
       }
     }
-    /* 第 8 房出口台上的守衛房門、捷徑梯子是房間資料裡的零件：台子升起來才看得到 */
-    function exitShow(on){for(const t of room.things||[])if(t.type==="fr-guard-door"||t.type==="fr-short")t.show?.(on)}
+    /* 第 8 房出口台上的守衛房門是房間資料裡的零件（捷徑籠看 room.exitUp）：台子升起來才看得到 */
+    function exitShow(on){room.exitUp=on;for(const t of room.things||[])if(t.type==="fr-guard-door")t.show?.(on)}
 
     /* 瀑布與斷橋缺口裡的水氣（會動） */
     function drawWater(time){
@@ -649,13 +649,6 @@
       if(armed&&s.form==="霧"&&!room.busy&&room.phase==="explore"){armed=false;room.go("frames-10","to-f1")}
     }};
   }
-  /* 上下樓的地方要看得到梯子（走到跟前按上或下由開口處理） */
-  function frStair(room,d){
-    const s=room.s,x=d.x,B=GROUND_Y;
-    if(d.down){s.add.graphics().setDepth(3.2).fillStyle(0x05040c,.95).fillEllipse(x,B+4,96,20).lineStyle(3,0x8c84ad,1).strokeEllipse(x,B+4,96,20);zoneImg(s,"c1-ladder",x,B+8,62,3.3,44)}
-    else zoneImg(s,"c1-ladder",x,B+4,230,3.3,56);
-    return {};
-  }
   /* 缺角門牌的門：走進去原地彈回，怪物跟著醒來 */
   function frChip(room,d){
     const s=room.s,x=d.x,B=d.base,arch=V.arch(s,x,B);arch.set("月");
@@ -667,13 +660,6 @@
       use:()=>{zoneSfx("portal-bounce");s.fxRing(x,B-80,0xff9ca8,1.6);s.fxShake(180,.006);
         room.place(x-110,B);s.hero.setVelocity(-220,-200);room.say0("牌缺了角，門把人彈了回來！");wake()},
       update:()=>{if(s.hero.x>d.trigger&&!s.dead&&room.phase==="explore")wake();p.setAlpha(.85+.15*Math.sin(s.time.now/260))}};
-  }
-  /* 出口台上通回岔路廳的梯子 */
-  function frShort(room,d){
-    const s=room.s,im=zoneImg(s,"c1-ladder",d.x,d.base+4,130,3.3,44),tag=V.tag(s,d.x,d.base-142,"往岔路廳",{size:15});nameplate(room,tag);
-    return {r:44,above:40,show:on=>{im.setVisible(on);tag.setVisible(on)},
-      mark:()=>zoneWorld(ZID).short.includes("trunk")?"seen":"shut",
-      use:()=>{if(!zoneWorld(ZID).short.includes("trunk")){room.say0("梯子還收著。");return}room.go("ch1-fork","short-frames")}};
   }
   /* 第 8 房出口台上的守衛房門：台子升起來才出現 */
   function frGuardDoor(room,d){
@@ -838,7 +824,7 @@
     questData:framesGuardData,make:scene=>new FramesGuardRoom(scene),things:[{type:"door",id:"back",x:90}]};
 
   /* ================= 註冊 ================= */
-  for(const [type,part] of [["fr-board",frBoard],["fr-dim",frDim],["fr-keeper",frKeeper],["fr-show",frShow],["fr-crack",frCrack],["fr-stair",frStair],["fr-chip",frChip],["fr-short",frShort],["fr-guard-door",frGuardDoor]])Castle.registerPart(type,part);
+  for(const [type,part] of [["fr-board",frBoard],["fr-dim",frDim],["fr-keeper",frKeeper],["fr-show",frShow],["fr-crack",frCrack],["fr-chip",frChip],["fr-guard-door",frGuardDoor]])Castle.registerPart(type,part);
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const grid=(x,y,w=1)=>({x,y,w,h:1});
   const X7=LAYOUT["7"].ox,X4=LAYOUT["4"].ox;
@@ -851,7 +837,7 @@
   const names=Object.fromEntries(Object.entries(CELLS).map(([k,[n]])=>[k,n]));
   Castle.registerZone(ZID,{
     name:"懸門畫廊",prefix:"懸門畫廊",chapter:"ch1",stageId:ZID,gateKey:"懸門畫廊",legacyDefaultOpen:false,built:true,
-    start:"frames-1",bgm:"crypt",textures:{...FRAMES_TEX,"c1-ladder":"assets/hd84/ladder.webp","z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
+    start:"frames-1",bgm:"crypt",textures:{...FRAMES_TEX,"z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
     chests:["frames-c1"],shorts:["trunk"],
     solved:["frames-2","frames-3","frames-4","frames-5",AMBUSH,"frames-7","frames-8",GUARD_WON,"trunk"],
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
@@ -872,7 +858,7 @@
         edge("to-f8","right","frames-8","to-f7",{need:"frames-7",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
       "frames-8":[edge("to-f7","left","frames-7","to-f8"),
         edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230}),
-        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+60,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",needMsg:"出口台還沒通。"})],
+        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+60,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",show:room=>!!room.exitUp,needMsg:"出口台還沒通。"})],
       "frames-9":[edge("back","right","frames-8","to-guard",{kind:"door"})],
       "frames-10":[edge("to-f1","down","frames-1","to-f10",{pass:"hole",x:200,w:100,land:[360,GROUND_Y]})]
     },

@@ -65,7 +65,6 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "glyph-seat","ledge-dark","ledge-lit","bolt","bolt-hook","foreman"].map(n=>["c1g-"+n,"assets/hd90/giant/"+n+".webp"])),
     "c1g-reset-bell":"assets/hd82/reset-bell.webp","c1g-door-stone":"assets/hd82/door-stone.webp",
     "c1g-crack-wall":"assets/hd84/crack-wall.webp","c1g-ledge-stone":"assets/hd82/ledge-stone.webp","c1g-blank-tablet":"assets/hd90/trunk/blank-tablet.webp","c1g-lid":"assets/hd90/stack/stone-small.webp","c1g-rubble":"assets/hd90/stack/rubble.webp",
-    "c1-stairs-up":"assets/hd84/stairs-up.webp","c1-stairs-down":"assets/hd84/stairs-down.webp","c1-ladder":"assets/hd84/ladder.webp",
     "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp",
     ...Object.fromEntries(["deep","left","right"].map(n=>["c1g-chasm-"+n,"assets/hd86/chasm-"+n+".webp"]))
   };
@@ -170,19 +169,6 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
           room.tried("giant-4");board.use(d.mech);
         },
         update:()=>perch.setVisible(true)};
-    },
-    /* 起身廳通回岔路廳的梯子：放下來以後兩邊都能走 */
-    "giant-short"(room,d){
-      const s=room.s,B=d.base,has=()=>zoneWorld(room.zoneId).short.includes("trunk");
-      const im=zoneImg(s,"c1-ladder",d.x,B+4,170,3.3,44);im.setAlpha(has()?1:.55);
-      room.plate(d.x,B+36,"回岔路廳"); /* 掛在壁架下面，手機上方的提示才壓不到 */
-      return {r:42,glowAt:[d.x,B-80],mark:()=>has()?"seen":room.done("giant-8")?"new":"shut",
-        use:()=>{
-          if(!has()){
-            if(!room.done("giant-8")){room.say0("先讓石巨人站起來，梯子才放得下去。");return} /* v92 飛得上高廊也不能先放梯子 */
-            zoneWorld(room.zoneId).short.push("trunk");save(true);im.setAlpha(1);zoneSfx("stone-put-md");room.say0("梯子放下來了！以後可以從岔路廳直接爬上來。");return}
-          room.go("ch1-fork","short-giant");
-        }};
     },
     /* 工頭留下的舊石牌 */
     "giant-tablet"(room,d){

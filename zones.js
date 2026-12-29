@@ -1515,6 +1515,7 @@ class ZoneRoom{
     this._artSwaps=this._artSwaps.filter(([from,to])=>{if(!to.active)return false;to.setAlpha(from.alpha).setDepth(from.depth);return true});
     const s=this.s,a=this.data.ambush,clear=!this.ambushOn&&(!a||this.done(a.flag));
     for(const o of this.routeArt.orbs){
+      o.lamp?.setTint(clear?0xffffff:0x5d6480);
       o.im.setVisible(clear).setAlpha(.5+Math.sin(time/260+o.x)*.2);
       if(clear&&!s.dead&&Math.abs(s.hero.x-o.x)<ABILITY_REFILL.reach&&s.mana<ABILITY_REFILL.mana&&s.form==="人"){
         s.mana=ABILITY_REFILL.mana;s.fxRing(o.x,GROUND_Y-50,0x8fd8ff,1.1);playCue("ui-click",1.6);s.drawHud();
@@ -1567,7 +1568,11 @@ class ZoneRoom{
     /* 做到了：記號亮起金光；爬行的石樑碎石依序落下 */
     const glow=s.add.image(d.kind==="fly"?d.markX??cx:cx,d.kind==="fly"?d.markY??d.top-64:d.kind==="doubleJump"?d.top+24:B-60,"dress-glow")
       .setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd76a).setScale(d.kind==="crawl"||d.kind==="mist"?4:2.6).setDepth(d.block?6.7:3.7).setVisible(false);
-    const orbs=d.refill===false?[]:[d.safeBefore,d.safeAfter].map(x=>({x,im:s.add.image(x,GROUND_Y-42,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fd8ff).setScale(1.5).setDepth(3.55)}));
+    const orbs=d.refill===false?[]:[d.safeBefore,d.safeAfter].filter((x,i,all)=>all.indexOf(x)===i).map(x=>{
+      /* v93 光有來源：地上的月光燈座，水晶亮起來才會補魔力 */
+      const lamp=s.textures.exists("p93-shrine")?s.add.image(x,GROUND_Y+2,"p93-shrine").setOrigin(.5,94/96).setDisplaySize(72,96).setDepth(3.5):null;
+      return {x,lamp,im:s.add.image(x,GROUND_Y-(lamp?68:42),"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fd8ff).setScale(1.5).setDepth(3.55)};
+    });
     return {orbs,body,
       done:on=>{
         glow.setVisible(on);

@@ -12,8 +12,7 @@
     /* 升降台和前廳的房寬只有一畫面，寬背景兩側的骨柱會被裁掉，用抽掉中段暗處的窄版 */
     ...Object.fromEntries(["rift","fork","ante","boss"].map(n=>["c1-bg-"+n,ART+"bg-"+n+(n==="rift"||n==="ante"?"-narrow":"")+".webp"])),
     ...Object.fromEntries(["lift","lift-chain","blank-tablet","echo-door","echo-door-on","boss-door"].map(n=>["c1-"+n,ART+n+".webp"])),
-    "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
-    "c1-stairs-down":"assets/hd84/stairs-down.webp","c1-ladder":"assets/hd84/ladder.webp"
+    "p93-rest-arch":"assets/hd93/door-rest-arch.webp"
   };
   const canvas=(s,key,w,h,paint)=>{
     if(!s.textures.exists(key)){const t=s.textures.createCanvas(key,w,h);paint(t.getContext(),w,h);t.refresh()}

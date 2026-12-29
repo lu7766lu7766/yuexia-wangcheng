@@ -28,7 +28,7 @@ const PASSAGE_ART={
   files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
     "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage",
-    "p93-boat":"ferry-boat"},
+    "p93-boat":"ferry-boat","p93-shrine":"mana-shrine"},
   pending:[]
 };
 const Passage={
@@ -47,6 +47,7 @@ const Passage={
         if(op.grate)want.add("p93-grate");
       }
     }
+    if(data.abilityRoute&&data.abilityRoute.refill!==false)want.add("p93-shrine"); /* 能力牆兩側回魔的月光燈座 */
     for(const def of data.steps||[]){want.add("p93-step-"+(def.mat||"stone"));if(def.when!==undefined)want.add("p93-slot")}
     return [...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"]);
   },
@@ -629,7 +630,9 @@ const Passage={
     const locked=time<s.hurtUntil; /* 擊退硬直中：缺口接住人、口子和籠子都不走 */
     for(const H of st.holes){
       H.why=this.why(room,H.op);
-      if(H.cage){H.cage.plate.setVisible(!!H.why);continue}
+      if(H.cage){ /* show：台子還沒升起之類的時候，籠子先不出現 */
+        H.hidden=!!H.op.show&&!H.op.show(room);
+        H.cage.box.setVisible(!H.hidden);H.cage.plate.setVisible(!H.hidden&&!!H.why);continue}
       const shut=H.flight?!!this.barred(room,H.op):!!H.why;
       /* 講話、演出中不改開合：解開的那一下鐵柵要讓人看得到 */
       if(shut!==H.shut&&!QuestUi.open)this.setShut(room,H,shut);
@@ -654,7 +657,7 @@ const Passage={
     }
     for(const H of st.holes){
       const inside=x>H.x0&&x<H.x1;
-      if(H.cage){if(this.board(room,H,time,dt))return true;continue}
+      if(H.cage){if(!H.hidden&&this.board(room,H,time,dt))return true;continue}
       if(H.flight){if(this.fly(room,H,time,inside))return true;continue}
       if(!inside||time<room.edgeLockUntil)continue;
       if(H.up){
