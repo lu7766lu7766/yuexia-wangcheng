@@ -93,7 +93,10 @@
       else{im=s.add.image(0,0,V.keyArt(s));held=1}
       im.setOrigin(.5,1).setDepth(6.6);
       const halo=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffe2a0).setScale(1.5).setAlpha(.34).setDepth(6.4).setVisible(false);
-      items[item]={id:item,sprite:im,halo,size:"sm",held,sx:im.scaleX,sy:im.scaleY,
+      const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("frames",id,item):"";
+      const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("frames",id,item):"";
+      const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,im,label,{dy:-6,size:11,depth:7.2,hideWhen:()=>Carry.holding()===items[item]}):null;
+      items[item]={id:item,sprite:im,halo,tag:carryLabel,badge,size:"sm",held,sx:im.scaleX,sy:im.scaleY,
         /* 沒放下就離房、掉下去、敲歸位鈴：放回抱起來的地方 */
         onReturn:()=>{if(state.hold===item){state={...state,hold:null,at:{...state.at,[item]:from}};keep();refresh()}}};
     }
@@ -116,6 +119,7 @@
       if(h.kind==="door"){
         o.arch=V.arch(s,x,h.y);
         o.dest=nameplate(room,V.tag(s,x,plaqueY(h)-42,"",{size:17,depth:9.2})).t;
+        if(typeof Ch1BoardView!=="undefined")o.tagMark=Ch1BoardView.tag(s,"<a>",{x,y:h.y-146,size:11,depth:5.8,color:"#dbeafe"});
         const hook=s.add.graphics().setDepth(5.5); /* 掛牌的鐵鉤 */
         hook.lineStyle(3,0x8a7a4a,1).lineBetween(x,plaqueY(h)-30,x,h.y-166);hook.strokeCircle(x,plaqueY(h)-31,4);
         hook.lineStyle(2,0x8a7a4a,.8).strokeCircle(x,plaqueY(h),27);
@@ -124,6 +128,7 @@
         const y=frameY(h);
         o.frame=s.add.image(x,y,V.emptyFrame(s)).setDepth(5.4);
         o.desc=V.paper(s,x,h.id==="stairs"?314:y-68,h.desc);
+        if(typeof Ch1BoardView!=="undefined")o.tagMark=Ch1BoardView.tag(s,"<img>",{x,y:y+56,size:11,depth:5.8,color:"#dbeafe"});
         if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168,"door");o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
       }else if(h.kind==="card"){
         s.add.image(x,frameY(h),V.emptyFrame(s)).setDepth(5.4);
@@ -304,13 +309,15 @@
       const spot=def.places[at]?.[item];
       return spot?{x:X(spot.x),y:spot.y+(spec(item).kind==="plaque"?-2:2),depth:6.6,island:spot.island}:null;
     }
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"frames",id,()=>state,{x:id==="8"?660:150,y:88}):null;
     const pocket=V.tag(s,18,124,"口袋：鑰匙",{size:16,color:"#ffdf6b",bg:"#241d38",depth:49}).setOrigin(0,.5).setScrollFactor(0).setVisible(false);
     function refresh(){
       for(const [item,o] of Object.entries(items)){
-        if(busyItem(item))continue;
+        if(busyItem(item)){o.badge?.sync();continue}
         const p=placeOf(item),sp=o.sprite;
         sp.setVisible(!!p&&(!spec(item).visible||spec(item).visible(state)));
         if(p)sp.setPosition(p.x,p.y).setScale(o.sx,o.sy).setDepth(p.depth).setAlpha(1);
+        o.badge?.sync();
       }
       for(const o of Object.values(slots)){
         const h=o.h,item=itemIn(h.id);
@@ -341,6 +348,7 @@
       for(const b of Object.values(bells)){b.g.setAlpha(done()?.35:1);if(done())b.name.setColor("#8f8aa8")}
       pocket.setVisible(!done()&&Object.values(state.at).includes("pocket"));
       drawReal();
+      wall?.sync(false);
       if(guard){
         const open=done()||guardOpen(),x=open?guard.home+52:guard.home;
         if(!guard.moving)guardPose(open?"-aside":"");
@@ -406,7 +414,7 @@
 
     /* ---------- 操作 ---------- */
     const busy=()=>room.phase==="scene"||room.busy;
-    function after(){refresh();room.idle=0;if(PuzzleFrames.solved(state))room.solve(flag)}
+    function after(){refresh();room.idle=0;if(!done()&&PuzzleFrames.solved(state)){room.solve(flag);wall?.sync(true,{solvedJustNow:true})}}
     function fly(sprite,x,y,ms,then){
       s.tweens.killTweensOf(sprite);
       s.tweens.add({targets:sprite,x,y,duration:ms,ease:"Quad.InOut",onComplete:()=>{then?.()}});
@@ -568,8 +576,8 @@
     }
 
     const part={
-      r:0,
-      board:{get state(){return state},next,point,items,targets,emblems,room:id,ox,
+      r:0,wall,
+      board:{get state(){return state},next,point,items,targets,emblems,room:id,ox,wall,
         act:(type,target_)=>type==="pick"?take(target_):type==="put"&&def.slotById[target_]?.kind==="lock"?useKey(target_):type==="put"||type==="drop"?putDown(type,target_):type==="use"?ring(bells[target_]):portals[target_]?usePortal(portals[target_]):goThrough(target_)},
       get glowAt(){return point()},
       dirty:()=>layoutKey(state)!==layoutKey(PuzzleFrames.start(id)),
@@ -613,7 +621,8 @@
         if(!s.fxReduced)for(const [item,o] of Object.entries(items))if(spec(item).kind==="key"&&o.sprite.visible&&!def.slotById[state.at[item]]){
           const p=placeOf(item);if(p)o.sprite.y=p.y-6+Math.sin(time/240)*4;
         }
-      }
+      },
+      dispose(){wall?.dispose();for(const o of Object.values(items))o.badge?.destroy();for(const o of Object.values(slots))o.tagMark?.destroy()}
     };
     return part;
   }
@@ -625,9 +634,9 @@
     room.plate(d.x,d.base-160,"畫廊看守人");
     return {r:70,mark:()=>zoneWorld(ZID).puzzle?.keeper?"seen":"new",
       use:()=>{putRecord("keeper",{seen:true});room.say("畫廊看守人","",[
-        "我的眼睛看不見。要我認出哪幅畫，得用說的。",
-        "門上掛什麼牌，門就通到哪。門本身長什麼樣子，騙不了人。",
-        "畫下面那行小字，要說出這幅畫拿來做什麼。只說顏色形狀，我還是認不出來。"])}};
+        "我的眼睛看不見。alt 替代文字讓我聽得懂這張圖；純裝飾的圖寫 alt=\"\"。",
+        "門楣是 <a>，門牌 href 寫要去的檔名（例如 crow.html），中文檔名也合法。",
+        "<img> 沒有結尾標籤，src 指圖片位置；載不到時 alt 也可能直接顯示。"])}};
   }
   /* 牆上掛著看的畫（附小字），不能拿 */
   function frShow(room,d){
@@ -655,10 +664,14 @@
     const chip=s.textures.exists("f-plaque-chip"),p=s.add.image(x,B-176,chip?"f-plaque-chip":V.plaque(s,"月")).setDisplaySize(50,50).setDepth(6.5);
     if(!chip)s.add.graphics().setDepth(6.6).fillStyle(0x0d0a18,1).fillTriangle(x+4,B-203,x+28,B-203,x+28,B-179);
     nameplate(room,V.tag(s,x,B-218,"缺角的牌",{color:"#ffb3b3",size:16}));
+    const chipTag=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,'href=\n"cro.html"',{x,y:B-142,size:11,depth:6.8,color:"#fecaca",bg:"#5c1919"}):null;
     const wake=()=>{if(!room.done(AMBUSH)&&!room.ambushOn){zoneSfx("portal-bounce");room.ambush(true)}};
     return {r:44,mark:()=>"seen",
       use:()=>{zoneSfx("portal-bounce");s.fxRing(x,B-80,0xff9ca8,1.6);s.fxShake(180,.006);
-        room.place(x-110,B);s.hero.setVelocity(-220,-200);room.say0("牌缺了角，門把人彈了回來！");wake()},
+        room.place(x-110,B);s.hero.setVelocity(-220,-200);room.say0("模擬：伺服器說找不到 cro.html（404），門把人彈回來了！");
+        if(typeof Ch1Board!=="undefined"&&typeof Ch1BoardView!=="undefined")Ch1BoardView.openModal(Ch1Board.renderBrokenLink(),{auto:true});
+        wake()},
+      dispose:()=>chipTag?.destroy(),
       update:()=>{if(s.hero.x>d.trigger&&!s.dead&&room.phase==="explore")wake();p.setAlpha(.85+.15*Math.sin(s.time.now/260))}};
   }
   /* 第 8 房出口台上的守衛房門：台子升起來才出現 */
@@ -738,22 +751,65 @@
   /* ================= 守衛房：缺角畫框 ================= */
   const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
   const PLATFORMS=[{x1:220,x2:380,top:GROUND_Y-135},{x1:780,x2:940,top:GROUND_Y-135}];
-  const pickItem=(iid,group,prompt,options,why)=>({id:iid,group,prompt,options,ans:0,why,shuffle:true});
-  const QUIZ={type:"pick",rule:"回想剛才的畫廊，選出正確答案",count:2,reducedCount:1,reduceAt:3,hintAt:2,submitLabel:"說給畫框聽",
+  const fDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
+  const pickItem=(iid,group,kind,prompt,options,why,demo)=>({id:iid,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
+  const QUIZ={type:"pick",keepCorrect:true,rule:"回想剛才的畫廊，選出正確的 HTML 答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給畫框聽",
     items:[
-      pickItem("g1","door","門上掛著鹿牌，門框上刻的卻是鴉。走進去會到哪裡？",["鹿島","鴉島","原地不動"],"門只認掛上去的牌，門框刻什麼不算。"),
-      pickItem("g2","door","想去月島。哪一座門走得到？",["掛著月牌的門","離月島最近的門","沒掛牌但刻著月亮的門"],"去哪裡看掛的牌，不看門在哪、長怎樣。"),
-      pickItem("g3","door","一座門什麼牌都沒掛。走進去呢？",["哪裡也到不了","回到上一座島","隨便到一座島"],"沒掛牌的門沒有寫去哪，哪裡都到不了。"),
-      pickItem("w1","words","盲眼守衛看不見畫。哪一行字讓牠知道這幅畫能做什麼？",["能走過溪的扶手石橋","很漂亮的一幅畫","一張長方形的東西"],"要說出畫裡是什麼、能拿來做什麼。"),
-      pickItem("w2","words","畫裡是通往高台的石階。哪一行字最合用？",["通到高台的石階","幾條咖啡色的線","掛在左邊那一張"],"看不到畫的人，只靠這行字認出用途。"),
-      pickItem("w3","words","畫裡是一扇走得過去的門。哪一行字最合用？",["開著的石拱門","第三幅畫","灰灰的一大塊"],"編號和顏色說不出它能做什麼。")]};
-  const RESULT={core:"門牌寫的是要去哪裡；畫下的小字，說的是這張圖有什麼用。",
-    life:[{t:"點網頁上的「看成績」",d:"可以點的那幾個字，決定你會被帶到哪一頁"},{t:"圖片載不出來",d:"原本的位置出現一行說明，你還是知道那是什麼"}],
+      pickItem("g1","href-swap","bug","想連到目標檔名 crow.html，畫面顯示字為「鴉島」。原碼寫 <a href=\"鴉島\">crow.html</a>，錯在哪？",
+        ["href 要寫 crow.html，中間才放「鴉島」","<a> 要改成 <img>","檔名不可含 .html"],
+        "href 是要去的目標檔名，標籤夾住的是給人看的文字；中文檔名本身合法，錯在對不上實際檔名。",
+        ()=>fDemo("模擬：伺服器說找不到","<a href=\"鴉島\">crow.html</a>","<p class=\"err\">模擬點擊：伺服器說找不到「鴉島」（404）</p><p>畫面字卻印成：<a>crow.html</a></p>")),
+      pickItem("g2","href-swap","view","網頁上出現藍色底線可點文字「鹿島」，點下去前往 deer.html，對應原碼是？",
+        ["<a href=\"deer.html\">鹿島</a>","<a href=\"鹿島\">deer.html</a>","<img src=\"deer.html\">"],
+        "href 寫要去的位置 deer.html，中間放給人看的「鹿島」。",
+        ()=>fDemo("正確連結結果","<a href=\"deer.html\">鹿島</a>","<p><a href=\"#deer\">鹿島</a> <span class=\"badge ok-tag\">前往 deer.html</span></p>")),
+      pickItem("b1","bad-404","code","缺角門牌寫 <a href=\"cro.html\">鴉島</a>（少了字、檔案不存在），點下去會怎樣？",
+        ["模擬：伺服器說找不到（404）","瀏覽器會自動猜成 crow.html","網頁把門牌改寫成正確檔名"],
+        "404 是伺服器找不到檔案時回的訊息，瀏覽器不會替你改錯字。",
+        ()=>fDemo("模擬：伺服器說找不到","<a href=\"cro.html\">鴉島</a>","<p class=\"err\">模擬：伺服器說找不到 cro.html（404）</p>")),
+      pickItem("b2","bad-404","bug","門牌寫 <a href=\"中文頁.html\">說明</a> 但伺服器裡根本沒有這個檔。真正的原因是？",
+        ["寫的檔名跟實際存在的檔名對不上","中文檔名在 HTML 裡是非法的","少了 </a> 結尾標籤"],
+        "中文檔名也合法；找不到檔案的原因是它對不上伺服器裡真正的檔名。",
+        ()=>fDemo("模擬 404 說明","<a href=\"中文頁.html\">說明</a>","<p class=\"err\">模擬：伺服器說找不到「中文頁.html」（中文檔名合法，但檔案不存在）。</p>")),
+      pickItem("i1","img-tag","bug","寫成 <img src=\"bridge.png\"></img> 放扶手石橋圖，哪個說法最正確？",
+        ["<img> 沒有結尾標籤，不寫 </img>","<img> 必須包文字在中間","src 只能寫中文名稱"],
+        "img 的 src 是圖片位置，是單標籤、沒有結尾標籤。",
+        ()=>fDemo("<img> 正確寫法","<img src=\"bridge.png\" alt=\"扶手石橋\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.bridge:"")+"<div><b>扶手石橋</b><br><small>單標籤無 &lt;/img&gt;</small></div></div>")),
+      pickItem("i2","img-tag","view","圖框裡還沒放圖，先顯示「待放圖」。要放扶手橋圖片應該怎麼填？",
+        ["在 src 填 bridge.png","把 alt 改成 bridge.png","改成 <a href=\"bridge.png\">"],
+        "src 決定要載入哪一張圖，alt 是替代文字。",
+        ()=>fDemo("載入 bridge.png 結果","<img src=\"bridge.png\" alt=\"扶手石橋\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.bridge:"")+"<div>bridge.png 已顯示</div></div>")),
+      pickItem("w1","alt-purpose","code","盲眼守衛看不見吊燈圖，<img src=\"lamp.png\" alt=\"…\"> 的替代文字該寫什麼？",
+        ["亮著的銅吊燈","lamp.png","圖一"],
+        "alt 是給看不見圖的人聽的說明，破圖時也可能顯示；寫檔名或編號沒辦法讓人懂。",
+        ()=>fDemo("守衛聽到的話","<img src=\"lamp.png\" alt=\"亮著的銅吊燈\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.lamp:"")+"<div class=\"say ok\">守衛聽到：亮著的銅吊燈 ✓</div></div>")),
+      pickItem("w2","alt-purpose","view","圖片破圖時，<img src=\"brazier.png\" alt=\"燒旺的火盆\"> 通常能讓讀者看見什麼？",
+        ["破圖圖示配文字「燒旺的火盆」","什麼都看不到變成全黑","自動跳轉到首頁"],
+        "圖片載不出來時，alt 文字也可能顯示在破圖旁，協助人理解圖片內容。",
+        ()=>fDemo("破圖＋alt 實際結果","<img src=\"brazier.png\" alt=\"燒旺的火盆\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.brokenImg:"")+"<div><b>燒旺的火盆</b><br><small>圖片失敗仍讀得到 alt</small></div></div>")),
+      pickItem("d1","alt-deco","code","一張純粹裝飾用的金色花邊線條，alt 應該怎麼寫？",
+        ["alt=\"\"（空字串）","alt=\"一條很漂亮的金色裝飾線條\"","把 <img> 改成 <a>"],
+        "純裝飾的圖寫 alt=\"\"，讀螢幕軟體就會安靜跳過，不會干擾聽重點。",
+        ()=>fDemo("純裝飾 alt=\"\" 示範","<img src=\"border.png\" alt=\"\">","<p class=\"note\">讀螢幕：安靜略過裝飾線，直接讀下一個重點。</p>")),
+      pickItem("d2","alt-deco","bug","如果每條裝飾花邊都硬寫很長的 alt，對看不見圖的人有什麼影響？",
+        ["會聽到一堆沒用的重複說明，較慢找到重點","圖片會自動隱形","瀏覽器會跳出 404"],
+        "純裝飾圖寫 alt=\"\" 才能讓讀螢幕專心讀真正的資訊。",
+        ()=>fDemo("裝飾圖寫太長 vs alt=\"\"","<img src=\"border.png\" alt=\"\">","<p class=\"err\">硬寫：花邊花邊花邊……（干擾閱讀）</p><p class=\"hl\">寫 alt=\"\"：安靜略過。</p>")),
+      pickItem("t1","link-text","view","多島換乘表上，把鴉牌從門一召回後，門一在網頁上會變成什麼？",
+        ["沒有 href 的無效門（變灰不可連）","仍然能傳送去鴉島","自動改成連到鹿島"],
+        "牌召回後原門失去 href，連結同步失效變灰。",
+        ()=>fDemo("召回後原門結果","<a>門一（已失效）</a>","<p><span class=\"off\">門一（無牌，已失效）</span></p>")),
+      pickItem("t2","link-text","code","<a href=\"moon.html\">月島出口台</a> 裡的「月島出口台」有什麼作用？",
+        ["顯示在畫面上給人看並點擊的文字","伺服器必須建立的資料夾名稱","圖片的替代文字"],
+        "href 是目標位置，標籤中間夾住的是給人看的連結文字。",
+        ()=>fDemo("原碼實際結果","<a href=\"moon.html\">月島出口台</a>","<p><a href=\"#moon\">月島出口台</a> <span class=\"badge ok-tag\">連到 moon.html</span></p>"))]};
+  const RESULT={core:"<a> 的 href 寫去哪、中間放顯示字；<img> 無結尾標籤，alt 說明圖片（純裝飾寫 alt=\"\"）。",
+    life:[{t:"點網頁上的連結",d:"href 決定去哪一頁，404 是伺服器說找不到（中文檔名合法）"},{t:"圖片載不出來",d:"alt 給看不見圖的人聽，破圖時也可能顯示"}],
     heading:"剛才學到的其實就是——超連結與替代文字",
     rows:[
-      {kind:"self",icon:"self",title:"門牌＝超連結（Link）",sub:"寫去哪就到哪",castle:"掛牌的拱門",life:"可以點的文字或圖，指向另一個網址",mem:"文字要讓人看得出點下去會到哪裡。"},
-      {kind:"far",icon:"far",title:"小字＝替代文字（alt）",sub:"說這張圖拿來做什麼",castle:"畫下的描述牌",life:"圖片看不到時顯示、或由朗讀軟體唸出的說明",mem:"寫這張圖的用途，不只描述外觀。"}],
-    html:`<p class="q-url-note">口訣：<b>牌子說去哪，小字說做什麼用。</b></p>`};
+      {kind:"self",icon:"self",title:"門楣與門牌＝<a href=\"…\">顯示字</a>",sub:"404 是伺服器找不到檔案",castle:"掛牌的拱門與缺角牌",life:"<a href=\"crow.html\">鴉島</a>；缺字 cro.html 會找不到",mem:"href 寫目標檔名，中間才是給人看的字。"},
+      {kind:"far",icon:"far",title:"畫框與描述牌＝<img src=\"…\" alt=\"…\">",sub:"<img> 沒有結尾標籤",castle:"空畫框與守衛聽到的話",life:"alt 讓看不見圖的人聽得懂，純裝飾圖寫 alt=\"\"",mem:"src 指位置，alt 講內容。"}],
+    html:`<p class="q-url-note">口訣：<b>href 寫去哪，alt 說圖是什麼，裝飾留 alt=""。</b></p>`};
   const TALK={exit:"回迴廊總圖",keeper:"畫廊看守人",statue:"缺角畫框",boss:"缺角畫框",
     ask:"缺了一角的我，只認得說得清楚的人。先答我！",rule:QUIZ.rule,
     pass:"說得清楚……那就看你打不打得過我！",roar:"畫框動起來了！",
@@ -761,7 +817,7 @@
     winTitle:"缺角畫框倒下了！",replayTitle:"再次擊敗缺角畫框！",hint:"想想剛才的門和畫：門看掛的牌，畫看那行小字說它做什麼。",retry:"再想一想",
     tipAsk:"走近缺角畫框，頭上出現符號就按上。",tipPass:"考驗已通過：走近畫框按上，直接開戰。",tipWon:"畫廊安靜了。想再挑戰，走近按上就行。",
     goalAsk:"目標：通過缺角畫框的考驗",goalFight:"目標：打倒缺角畫框",goalWon:"缺角畫框倒下了",goalBattle:"目標：打倒缺角畫框"};
-  const NOTES=["門牌寫去哪，門就通到哪","畫下的小字要說出畫的用途"];
+  const NOTES=["href 寫目標檔名，中文檔名合法；404 是伺服器說找不到","<img> 無結尾標籤；純裝飾圖寫 alt=\"\""];
   function framesGuardData(){
     const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null},
       guard:{bg:"f-bg-gal-front",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
@@ -785,6 +841,7 @@
       }
       const hint=this.fails+1>=(qdef?.hintAt??2),t=this.data.talk;
       this.fails++;playCue("quiz-wrong");
+      if(qdef?.keepCorrect){this.pageCorrect||=[];this.pageMissedGroups||=[];this.pageCorrect[this.page]=res.correctItems||[];this.pageMissedGroups[this.page]=res.wrongGroups||[]}
       QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(t.keeper)}</b>${htmlText(t.hint)}</p>`:""}`,
         [["再試一次",()=>this.ask()],["先回去看看",()=>{this.lookBoss(false);this.tip()}]]);
     }

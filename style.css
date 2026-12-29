@@ -3400,3 +3400,40 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  body.in-puzzle .tip-row .tutorial-msg{font-size:13px;line-height:1.28;padding:3px 8px}
  body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:13px;line-height:1.3}
 }
+/* v94 第 1 章網頁石板放大檢視、筆記重看列與守衛答錯 HTML 示範 */
+.ch1-board-panel{z-index:92;background:rgba(6,10,20,.78);padding:12px}
+.ch1-board-card{width:min(760px,92vw);max-height:min(360px,84vh);display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:#162233;border:2px solid #d9b465;border-radius:10px;color:#f5f2e8;overflow:auto}
+.ch1-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ch1-board-head h2{margin:0;font-size:17px;color:#fff4d6;display:inline}
+.ch1-board-file{margin-left:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#bfdbfe}
+.ch1-board-reason{margin-left:8px;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;background:#27406b;color:#fef3c7}
+.ch1-board-reason.is-err{background:#7f1d1d;color:#fee2e2}
+.ch1-board-reason.is-ok{background:#14532d;color:#dcfce7}
+.ch1-board-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;min-height:190px;flex:1 1 auto}
+.ch1-board-code{margin:0;padding:8px 8px 8px 28px;background:#0f172a;border:1px solid #334155;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.5;color:#e2e8f0;overflow:auto}
+.ch1-board-code li{padding:1px 4px;border-radius:3px;white-space:pre-wrap;word-break:break-word}
+.ch1-board-code li.is-hl{background:#453512;color:#fef08a}
+.ch1-board-code li.is-err{background:#5c1919;color:#fecaca}
+.ch1-board-frame{width:100%;height:100%;min-height:190px;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.ch1-demo-tip{margin:0;padding:5px 9px;background:#7f1d1d;color:#fee2e2;border:1px solid #f87171;border-radius:5px;font-size:13px;font-weight:700}
+.ch1-board-hint{margin:0;font-size:12px;color:#cbd5e1;text-align:center}
+.ch1-board-panel.is-auto:not(.is-calm) .ch1-board-card{animation:ch1BoardPop .24s ease-out}
+@keyframes ch1BoardPop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
+.ch1-note-boards{margin-top:8px;padding:8px;border:1px solid #334155;border-radius:6px;background:rgba(15,23,42,.55)}
+.ch1-note-boards h5{margin:0 0 6px;font-size:13px;color:#fde68a}
+.ch1-note-btns{display:flex;flex-wrap:wrap;gap:6px}
+.ch1-note-btns button{font-size:12.5px;padding:4px 9px;margin:0}
+.q-wrong-demo{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.q-wrong-demo-label{font-size:12.5px;font-weight:700;color:#fde68a;margin:0}
+.q-wrong-code{margin:0;padding:6px 8px;background:#0f172a;color:#e2e8f0;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+.q-wrong-frame{width:100%;height:120px;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.q-intro-demo{margin-bottom:8px;padding:6px 8px;background:#0f172a;border:1px solid #d9b465;border-radius:6px}
+.q-intro-demo p{margin:0 0 4px;font-size:12.5px;color:#fde68a}
+.q-intro-demo iframe{width:100%;height:105px;border:1px solid #cbd5e1;border-radius:5px;background:#f5f2e8}
+@media (max-width:700px),(max-height:520px){
+ .ch1-board-card{width:92vw;max-height:78vh;padding:9px 10px}
+ .ch1-board-grid{grid-template-columns:1fr 1.1fr;min-height:150px;gap:6px}
+ .ch1-board-code{font-size:14px}
+ .ch1-board-frame{min-height:150px}
+}
+@media (prefers-reduced-motion:reduce){.ch1-board-panel .ch1-board-card{animation:none!important}}

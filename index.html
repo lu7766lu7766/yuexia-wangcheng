@@ -488,6 +488,22 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
+<!-- v94 第 1 章網頁石板放大檢視：左原始碼、右 sandbox srcdoc 真實 HTML -->
+<div id="ch1BoardModal" class="hidden help-panel ch1-board-panel" role="dialog" aria-modal="true" aria-labelledby="ch1BoardTitle">
+ <div class="help-card ch1-board-card">
+  <header class="ch1-board-head">
+   <div><h2 id="ch1BoardTitle">網頁石板</h2><small id="ch1BoardFile" class="ch1-board-file"></small><span id="ch1BoardReason" class="ch1-board-reason"></span></div>
+   <button type="button" id="ch1BoardClose" class="primary">關閉</button>
+  </header>
+  <p id="ch1BoardDemo" class="ch1-demo-tip" role="status" aria-live="polite" hidden></p>
+  <div class="ch1-board-grid">
+   <ol id="ch1BoardCode" class="ch1-board-code" aria-label="原始碼"></ol>
+   <iframe id="ch1BoardFrame" class="ch1-board-frame" title="網頁預覽" sandbox="" referrerpolicy="no-referrer"></iframe>
+  </div>
+  <p id="ch1BoardSrText" class="sr-only"></p>
+  <p id="ch1BoardHint" class="ch1-board-hint"></p>
+ </div>
+</div>
 <dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
  style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
  <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
@@ -536,6 +552,8 @@ if ("serviceWorker" in navigator) {
 <script src="zone-stack.js?v=93"></script>
 <script src="puzzle-giant.js?v=93"></script>
 <script src="puzzle-frames.js?v=93"></script>
+<script src="ch1-board.js?v=93"></script>
+<script src="ch1-board-view.js?v=93"></script>
 <script src="zone-frames-view.js?v=93"></script>
 <script src="zone-frames.js?v=93"></script>
 <script src="zone-giant-view.js?v=93"></script>
