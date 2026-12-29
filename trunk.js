@@ -209,10 +209,10 @@
       things:[
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
-        {type:"homebell",id:"home-mid",x:830,to:150}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
+        {type:"homebell",id:"home-mid",x:830,to:290}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
         {type:"shard",id:"demo-fence",x:1110,y:GROUND_Y-48},
         {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304},
-        {type:"homebell",id:"home",x:1630,to:150}],
+        {type:"homebell",id:"home",x:1630,to:290}],
       signs:[[520,250,"斷橋・狼衝或蝠飛"],[960,168,"鐵柵・霧穿"],[1270,300,"高台・蝠飛"]]})
   });
 

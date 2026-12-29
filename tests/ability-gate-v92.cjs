@@ -242,7 +242,8 @@ test('試煉場斷橋與鐵柵之間按上回得了入口', { timeout: 120000 },
   await jumpTo(page, 'trial-field', 'fromHall');
   await run(page, () => { battleScene.hero.setPosition(830, 470); battleScene.syncHeroBody(); battleScene.quest.lastX = 830; }); await page.waitForTimeout(300);
   await press(page, 'ArrowUp'); await page.waitForTimeout(500);
-  assert.ok((await at(page)).x < 250);
+  await page.waitForTimeout(1500); /* 落在籠子旁邊，站著不會被載走 */
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, Math.round(battleScene.hero.x)]), ['trial-field', 290]);
 });
 
 test('換房收尾：飛行狀態走進剛用能力穿過的出口或禁變身房，落地是人形、沒有殘留速度', { timeout: 120000 }, async t => {
