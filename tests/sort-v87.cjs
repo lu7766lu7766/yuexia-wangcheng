@@ -62,11 +62,30 @@ async function edge(page, key, dir) {
   finally { await page.keyboard.up(arrow); }
   await inRoom(page, key);
 }
-/* 撞一下出口，確定還過不去 */
+/* 撞一下出口，確定還過不去（下排 sort-2~5 向西走，其餘向右走） */
 async function shut(page, key, why) {
-  await walk(page, await page.evaluate(() => battleScene.quest.data.width - 150));
-  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
+  const west = ['sort-2', 'sort-3', 'sort-4', 'sort-5'].includes(key);
+  await walk(page, await page.evaluate(w => w ? 150 : battleScene.quest.data.width - 150, west));
+  await page.keyboard.down(west ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up(west ? 'ArrowLeft' : 'ArrowRight');
   assert.equal(await page.evaluate(() => battleScene.quest.key), key, why);
+}
+/* 爬上西翼左上兩階高台，往左走進 sort-1（取代原本的 door-pro-04） */
+async function enterSort1FromWest(page) {
+  await walk(page, 420);
+  await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 360) < 8, null, { timeout: 8000 });
+  await walk(page, 370);
+  await page.keyboard.down('Space'); await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => battleScene.hero.x < 240, null, { polling: 'raf', timeout: 8000 });
+  await page.keyboard.up('ArrowLeft'); await page.waitForTimeout(160); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 256) < 8, null, { timeout: 8000 });
+  await edge(page, 'sort-1', 'left');
+}
+/* 踩上升降籠並等抵達（若已在籠上先走開再踩） */
+async function rideCage(page, toKey, x, offX) {
+  if (offX !== undefined) await walk(page, offX);
+  await walk(page, x);
+  await inRoom(page, toKey);
 }
 const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.waitForTimeout(90); await page.keyboard.up('ArrowUp'); };
 /* 走到一個東西前按上 */
@@ -163,13 +182,13 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
 for (const job of ['builder', 'mechanic', 'appraiser']) {
   test(`v87 整區走一遍（${job}，不二段跳；高台的門化蝠飛上去）：主幹大門→十房解謎→守衛房→原路折返→捷徑來回`, { timeout: 600000 }, async t => {
     const page = await open(t, { job });
-    /* 底層大廳往左走到西翼豎井，按上進大門 */
+    /* v93：先標記城門已完成（避免包 1 的 to-square 無 band 霧牆整面蓋住左上出口），底層大廳往左走到西翼豎井，爬左上高台進 sort-1 */
+    await page.evaluate(() => { if (!S.lit.includes('pro-01')) S.lit.push('pro-01'); const w = zoneWorld('pro-01'); if (!w.solved.includes('engine3')) w.solved.push('engine3'); save(true); });
     await edge(page, 'trunk-west', 'left');
-    await press(page, 'door-pro-04');
-    await inRoom(page, 'sort-1');
+    await enterSort1FromWest(page);
     await shot(page, `sort-1-${job}`);
     await small(page, 'sort-1');
-    await edge(page, 'sort-2', 'right');
+    await edge(page, 'sort-2', 'left');
     for (const [key, next, least] of [['sort-2', 'sort-3', 4], ['sort-3', 'sort-4', 3], ['sort-4', 'sort-5', 9], ['sort-5', 'sort-6', 10]]) {
       await shut(page, key, key + ' 沒解開不能過門');
       assert.ok((await shortest(page)).length >= least, key + ' 最短步數');
@@ -178,19 +197,19 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await small(page, key);
       await page.waitForTimeout(1100);
       if (next === 'sort-6') await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
-      await edge(page, next, 'right');
+      await edge(page, next, 'left');
     }
     /* 廢信坑：打退以前門打不開、也退不回去 */
     await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 15000 });
     await page.evaluate(() => { battleScene.hurtHero = () => {}; });
     await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead')), null, { timeout: 5000 });
     await shot(page, `sort-6-${job}-ambush`);
-    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1000); await page.keyboard.up('ArrowLeft');
+    await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1000); await page.keyboard.up('ArrowRight');
     assert.equal(await page.evaluate(() => battleScene.quest.key), 'sort-6', '伏擊沒清完不能走');
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; });
     await page.waitForFunction(() => zoneWorld('pro-04').solved.includes('sort-ambush'), null, { timeout: 5000 });
     await page.waitForTimeout(1200);
-    /* v92：往共用帶的門在高台上：石座拿羽翼 → 化蝠飛到記號 → 落台變回人 → 按上 */
+    /* v93：往共用帶的頂口在高台上方：石座拿羽翼 → 化蝠飛到記號 → 落台變回人 → 等 y130 石台伸出 → 跳進頂口 */
     await claim(page, 'bat');
     await page.evaluate(() => battleScene.loadFormArt('bat'));
     await walk(page, 800);
@@ -205,8 +224,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.keyboard.press('Digit2');
     await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     assert.equal(await feet(page), 230, '落在高台上');
-    await press(page, 'to-7');
-    await inRoom(page, 'sort-7');
+    await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable, null, { timeout: 5000 });
+    await walk(page, 920);
+    await page.keyboard.down('Space');
+    try { await inRoom(page, 'sort-7'); } finally { await page.keyboard.up('Space'); }
     await solveRoom(page, 'sort-7');
     await shot(page, `sort-7-${job}-solved`);
     await small(page, 'sort-7');
@@ -220,8 +241,12 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await edge(page, 'sort-9', 'right');
     await small(page, 'sort-9');
     await shot(page, `sort-9-${job}`);
-    /* 原路折返：一間一間走回前廳 */
-    for (const key of ['sort-8', 'sort-7', 'sort-6', 'sort-5', 'sort-4', 'sort-3', 'sort-2', 'sort-1']) await edge(page, key, 'left');
+    /* 原路折返：一間一間走回前廳（sort-9 守衛房先回 sort-8，sort-7 走 x130 地板缺口落下回 sort-6，下排向右折返） */
+    await edge(page, 'sort-8', 'left');
+    await edge(page, 'sort-7', 'left');
+    await walk(page, 130);
+    await inRoom(page, 'sort-6');
+    for (const key of ['sort-5', 'sort-4', 'sort-3', 'sort-2', 'sort-1']) await edge(page, key, 'right');
     /* 前廳的守衛門現在開了，守衛房的出口回到同一扇門 */
     await press(page, 'to-guard');
     await inRoom(page, 'sort-9');
@@ -229,22 +254,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await walk(page, await page.evaluate(() => battleScene.quest.data.exit)); await pressUp(page);
     await inRoom(page, 'sort-1');
     assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('to-guard').x)) < 130, '回到守衛門前');
-    await press(page, 'to-trunk');
-    await inRoom(page, 'trunk-west');
-    assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('door-pro-04').x)) < 130, '回到大門前');
-    /* 回到第 8 房推倒廢信堆：掉回西翼豎井，裂牆打通了，走得回去 */
-    await press(page, 'door-pro-04');
-    await page.waitForFunction(() => battleScene?.quest?.key?.startsWith('sort-') && !battleScene.quest.busy, null, { timeout: 30000 });
+    await edge(page, 'trunk-west', 'right');
+    assert.ok(await page.evaluate(() => battleScene.hero.x < 180 && Math.abs(battleScene.hero.body.bottom - 256) < 8), '回到西翼左上高台');
+    /* 回到第 8 房踩廢信滑道籠：降回西翼豎井並寫 short.trunk + sort-short，走下籠子再搭回第 8 房 */
     await go(page, 'sort-8', 'to-7');
-    await press(page, 'pile');
-    await page.waitForFunction(() => zoneWorld('pro-04').short.includes('trunk'), null, { timeout: 8000 });
-    await idle(page);
-    await page.waitForTimeout(500);
-    await press(page, 'pile');
-    await inRoom(page, 'trunk-west');
+    await rideCage(page, 'trunk-west', 1450);
+    await page.waitForFunction(() => zoneWorld('pro-04').short.includes('trunk') && zoneWorld('pro-04').solved.includes('sort-short'), null, { timeout: 8000 });
     await shot(page, `trunk-slide-${job}`);
-    await press(page, 'sort-wall');
-    await inRoom(page, 'sort-8');
+    await rideCage(page, 'sort-8', 275, 440);
     const w = await world(page);
     for (const f of FLAGS) assert.ok(w.solved.includes(f), '缺旗標 ' + f);
     assert.equal(await feet(page), 470);
@@ -255,23 +272,23 @@ test('v87 密室：通風口跳不上去，變蝠才飛得進去，拿得到寶�
   const page = await open(t);
   await page.evaluate(() => { const w = zoneWorld('pro-04'); w.solved.push('sort-ambush'); grantAbility('bat', 'test'); });
   await go(page, 'sort-6', 'to-5');
-  await walk(page, 720);
+  await walk(page, 707);
   await page.keyboard.down('Space'); await page.waitForTimeout(500); await page.keyboard.up('Space');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'sort-6', '人跳不上通風口');
   await page.waitForFunction(() => battleScene.hero.body.blocked.down);
   await page.keyboard.press('Digit2');
   await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 5000 });
-  await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('Space');
   await page.waitForFunction(() => battleScene.quest.key === 'sort-10', null, { timeout: 15000 });
-  await page.keyboard.up('ArrowUp');
+  await page.keyboard.up('Space');
   if (await page.evaluate(() => battleScene.form === '蝙蝠')) await page.keyboard.press('Digit2');
   await inRoom(page, 'sort-10');
   await shot(page, 'sort-10-bat');
   await press(page, 'sort-vent-chest');
   assert.ok((await world(page)).chests.includes('sort-vent-chest'));
   await page.waitForTimeout(500);
-  await press(page, 'to-6');
+  await walk(page, 300);
   await inRoom(page, 'sort-6');
 });
 
@@ -345,16 +362,13 @@ test('v87 守衛房：原本的題目→必戰→打贏點亮結算→回分揀�
 
 test('v87 舊存檔已點亮分揀室：不被丟進守衛房、門都開著、機關照樣能玩', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { S.lit.push('pro-04'); save(true); });
+  await page.evaluate(() => { S.lit.push('pro-01', 'pro-04'); const w = zoneWorld('pro-01'); if (!w.solved.includes('engine3')) w.solved.push('engine3'); save(true); });
   await edge(page, 'trunk-west', 'left');
-  await press(page, 'door-pro-04');
-  /* 點亮過的大門先出面板（再次挑戰／複習），按「再次挑戰守衛」走進分揀室 */
-  await page.click('#roomQuest');
-  await inRoom(page, 'sort-1');
-  await edge(page, 'sort-2', 'right');
+  await enterSort1FromWest(page);
+  await edge(page, 'sort-2', 'left');
   assert.equal(await solved(page, 'sort-2'), false);
   await step(page); /* 機關可自由玩 */
-  await edge(page, 'sort-3', 'right'); /* 沒解開也走得過去 */
+  await edge(page, 'sort-3', 'left'); /* 沒解開也走得過去 */
   await go(page, 'sort-1');
   await press(page, 'to-guard');
   await inRoom(page, 'sort-9');
@@ -414,8 +428,9 @@ test('v87 沒帶入口：各房站在什麼都沒解時走得出去的那一側�
   const page = await open(t);
   for (const key of [...BOARDS, 'sort-6']) {
     await go(page, key);
-    const x = await page.evaluate(() => battleScene.hero.x);
-    assert.ok(x < 300, `${key} 要站左邊的來路：${x}`);
+    const [x, w] = await page.evaluate(() => [battleScene.hero.x, battleScene.quest.data.width || 1170]);
+    if (['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-6'].includes(key)) assert.ok(x > w - 300, `${key} 要站右邊的來路：${x}`);
+    else assert.ok(x < 300, `${key} 要站左邊的來路：${x}`);
   }
   await page.evaluate(() => { zoneWorld('pro-04').solved.push('sort-8'); });
   await go(page, 'sort-1');
@@ -451,7 +466,7 @@ test('v87 石門升到人走得過去才拆牆', { timeout: 120000 }, async t =>
   const page = await open(t);
   await go(page, 'sort-2');
   const [before, just] = await page.evaluate(() => {
-    const q = battleScene.quest; window.stone = q.walls.find(w => w.x === q.data.width - 34);
+    const q = battleScene.quest; window.stone = q.walls.find(w => w.x === 34);
     const before = stone.on(); q.solve('sort-2'); return [before, stone.on()];
   });
   assert.deepEqual([before, just], [true, true], '門圖還在地上時不能穿過去');

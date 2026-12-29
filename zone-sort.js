@@ -198,10 +198,11 @@ function sortRooms(){
       intro:"紅印是對方的機器壞了，寄幾次都一樣。",
       doneText:"四封都收到了！左邊的石門開了。",
       hints:partHints(sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","右邊有一堆零件，先拿一個。",50))}),
-    "sort-8":sortBeltRoom(8,{x:808,y:262},[{type:"sort-pile",id:"pile",x:1450}],{
+    "sort-8":sortBeltRoom(8,{x:808,y:262},[],{
+      alias:{"pile":"short-sort"},
       goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：讓左邊的出信機出信",
       intro:"出信機壞了，一封信都出不來。",
-      doneText:"四封都收到了！右邊往守衛房的石門開了。",
+      doneText:"四封都收到了！右邊往守衛房的石門和往主幹的滑道籠開了。",
       hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要先拿零件修機器；黃印挑缺口對得上的附件。",60)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
@@ -263,7 +264,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
       "sort-7":[edge("to-6","down","sort-6","to-7",{pass:"hole",x:130,w:100,land:[230,GROUND_Y]}),
         edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
       "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"}),
-        edge("short-sort","down","trunk-west","",{kind:"door",oneWay:true,short:"trunk"})],
+        edge("short-sort","down","trunk-west","short-sort",{pass:"ride",x:1450,land:[1260,GROUND_Y],need:"sort-8",oneWay:true,short:"trunk",setFlag:"sort-short"})],
       "sort-9":[edge("to-sort8","left","sort-8","to-guard"),edge("to-sort1","down","sort-1","to-guard",{kind:"door"})],
       "sort-10":[edge("to-6","down","sort-6","to-secret",{pass:"hole",x:300,w:100,land:[480,GROUND_Y]})]
     },

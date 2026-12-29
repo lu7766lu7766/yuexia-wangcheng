@@ -147,7 +147,8 @@ test('分揀室資料：Castle.check() 空、Castle.pending 空、下排無 tele
     pending: Castle.pending,
     tele: Object.keys(Castle.zones['pro-04'].openings).flatMap(k => Castle.openings(k).filter(o => o.teleport).map(o => k + '.' + o.id)),
     sortDoorX: [2, 3, 4, 5, 7, 8].map(n => [n, ZONES.rooms['sort-' + n].things.find(t => t.type === 'sort-door')?.x]),
-    sortDoorsLeft: ['sort-1', 'sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-6', 'sort-7', 'sort-8', 'sort-10'].flatMap(k => Castle.openings(k).filter(o => o.kind === 'door' && o.id !== 'to-guard' && o.id !== 'short-sort').map(o => k + '.' + o.id)),
+    sortDoorsLeft: ['sort-1', 'sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-6', 'sort-7', 'sort-8', 'sort-10'].flatMap(k => Castle.openings(k).filter(o => o.kind === 'door' && o.id !== 'to-guard').map(o => k + '.' + o.id)),
+    replyDoorsLeft: ['reply-1', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-10'].flatMap(k => Castle.openings(k).filter(o => o.kind === 'door' && o.id !== 'to-guard').map(o => k + '.' + o.id)),
     safeSort1: Passage.safeSpot({ key: 'sort-1', s: battleScene }, 100, 470),
     dirs: [1, 2, 3, 4, 5].map(n => Castle.openings('sort-' + n).find(o => o.id === 'to-' + (n + 1)).dir),
     backDirs: [2, 3, 4, 5, 6].map(n => Castle.openings('sort-' + n).find(o => o.id === 'to-' + (n - 1)).dir),
@@ -160,7 +161,8 @@ test('分揀室資料：Castle.check() 空、Castle.pending 空、下排無 tele
   assert.deepEqual(r.sortDoorX, [[2, 34], [3, 34], [4, 34], [5, 34], [7, 1666], [8, 1666]], 'sort-2~5 擋板在 x34，sort-7/8 在右側');
   assert.deepEqual(r.dirs, ['left', 'left', 'left', 'left', 'left'], '下排前進方向為 left');
   assert.deepEqual(r.backDirs, ['right', 'right', 'right', 'right', 'right'], '下排回程方向為 right');
-  assert.deepEqual(r.sortDoorsLeft, [], '除守衛門與暫未改的 short-sort 外不應有普通 door');
+  assert.deepEqual(r.sortDoorsLeft, [], '分揀室除守衛門外不應有普通 door');
+  assert.deepEqual(r.replyDoorsLeft, [], '回信室除守衛門外不應有普通 door');
   assert.equal(r.oldAliasWest, 'to-sort1');
   assert.equal(r.oldAliasSort1, 'to-trunk');
   // 舊代號進房檢查
@@ -370,4 +372,222 @@ test('手機 844×390 截圖：第 19、30、31 對（西翼左上高台、廢�
   await shot(page, 'p30-sort7-mobile');
   await enter(page, 'sort-10', 'to-6');
   await shot(page, 'p31-sort10-mobile');
+  await solve(page, 'pro-04', ['sort-8']);
+  await enter(page, 'sort-8', 'to-7');
+  await shot(page, 'p32-sort8-mobile');
+  await enter(page, 'trunk-upper', 'from-west');
+  await walk(page, 890);
+  await shot(page, 'p18-36-upper-mobile');
+  await solve(page, 'pro-05', ['reply-3', 'reply-ambush', 'reply-8']);
+  await enter(page, 'reply-3', 'to-reply2');
+  await walk(page, 1000);
+  await shot(page, 'p33-reply3-mobile');
+  await enter(page, 'reply-4', 'to-reply3');
+  await shot(page, 'p33-reply4-mobile');
+  await enter(page, 'reply-8', 'to-reply7');
+  await shot(page, 'p36-reply8-mobile');
+});
+
+/* 等升降籠把人送進目的房並停穩 */
+async function rideTo(page, toRoom, standX) {
+  await walk(page, standX);
+  await page.waitForFunction(k => battleScene?.quest?.key === k, toRoom, { timeout: 12000 });
+  await settled(page, toRoom); await quiet(page);
+}
+
+test('第 32 對 sort-8 ↔ trunk-west：廢信滑道籠未解擋住、解開搭下去寫 sort-short、反向搭回、舊旗標相容', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'sort-8', 'to-7');
+  await stays(page);
+  // 未解 sort-8：鐵板蓋著過不去
+  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('sort-8').find(o => o.id === 'short-sort'))));
+  await walk(page, 1450);
+  await page.waitForTimeout(700);
+  assert.equal((await where(page)).room, 'sort-8', '未解 sort-8 不可搭滑道籠');
+  // 反向西翼也未開
+  await enter(page, 'trunk-west', 'to-hall');
+  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-west').find(o => o.id === 'short-sort'))));
+  // 解開 sort-8 後從 sort-8 搭籠下去到 trunk-west，自動寫入 short:["trunk"] 與 sort-short
+  await solve(page, 'pro-04', ['sort-8']);
+  await enter(page, 'sort-8', 'to-7');
+  await walk(page, 1440);
+  await shot(page, 'p32-sort8-open-desktop');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-west', null, { timeout: 12000 });
+  await settled(page, 'trunk-west'); await quiet(page);
+  await stays(page);
+  const f = await run(page, () => [zoneWorld('pro-04').short.includes('trunk'), zoneWorld('pro-04').solved.includes('sort-short')]);
+  assert.deepEqual(f, [true, true], '滑道籠換房成功後應寫入 short.trunk 與 sort-short');
+  await shot(page, 'p32-west-open-desktop');
+  // 反向從 trunk-west 搭回 sort-8
+  await walk(page, 440);
+  await rideTo(page, 'sort-8', 275);
+  await stays(page);
+  // 舊存檔只有 sort-short 沒寫 short.trunk，主幹一樣搭得上去
+  await run(page, () => { const w = zoneWorld('pro-04'); w.short = []; if (!w.solved.includes('sort-short')) w.solved.push('sort-short'); save(true); });
+  await enter(page, 'trunk-west', 'to-hall');
+  await rideTo(page, 'sort-8', 275);
+  await stays(page);
+  // 老師關分揀室：西翼滑道籠擋住且說原因
+  await setGates(page, ['trunk', 'pro-01']);
+  await enter(page, 'trunk-west', 'to-hall');
+  const whyOff = await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-west').find(o => o.id === 'short-sort')));
+  assert.ok(whyOff.includes('還沒開放'), '老師關區應擋住滑道籠：' + whyOff);
+  // 舊代號安全點
+  await setGates(page, Object.keys(await run(page, () => Castle.zones)));
+  await enter(page, 'trunk-west', 'sort-wall');
+  await stays(page);
+  await enter(page, 'sort-8', 'pile');
+  await stays(page);
+});
+
+test('第 18 對 trunk-upper ↔ reply-1：三階墨石浮台跳進頂口、反向落下、老師關區擋住', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  // 老師關回信室：頂口擋住且說原因
+  await setGates(page, ['trunk', 'pro-01']);
+  await enter(page, 'trunk-upper', 'from-west');
+  const whyOff = await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-upper').find(o => o.id === 'to-reply1')));
+  assert.ok(whyOff.includes('還沒開放'), '老師關區應擋住：' + whyOff);
+  await setGates(page, Object.keys(await run(page, () => Castle.zones)));
+  await enter(page, 'trunk-upper', 'from-west');
+  await walk(page, 850);
+  await hop(page, 850, 360);
+  await hop(page, 1000, 250);
+  await hop(page, 890, 140);
+  await shot(page, 'p18-upper-desktop');
+  await jumpOut(page, 'reply-1');
+  await stays(page);
+  await shot(page, 'p18-reply1-landed-desktop');
+  // 反向從 reply-1 x310 缺口落下回 trunk-upper
+  await walk(page, 310);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-upper', null, { timeout: 10000 });
+  await settled(page, 'trunk-upper'); await quiet(page);
+  await stays(page);
+  // 舊代號進房
+  await enter(page, 'trunk-upper', 'door-pro-05');
+  await stays(page);
+});
+
+test('第 33 對 reply-3 ↔ reply-4：閘門升起後才伸踏板、不碰 x830 把手、來回走通', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  const checkGeom = await run(page, () => {
+    const steps = ZONES.rooms['reply-3'].steps;
+    const h = PuzzleGates.ROOMS[3].handles.find(x => x.action === 'gate:g1');
+    const g = PuzzleGates.ROOMS[3].gates.g1;
+    const r4 = Castle.openings('reply-4').find(o => o.id === 'to-reply3');
+    return { steps, hx: h.x, gx: g.x, r4 };
+  });
+  for (const s of checkGeom.steps) {
+    assert.ok(s.x1 > checkGeom.gx, `踏板左緣 ${s.x1} 必須在閘門 ${checkGeom.gx} 右側`);
+    assert.ok(s.x1 > checkGeom.hx + 80, `踏板左緣 ${s.x1} 不可碰到 x830 把手`);
+    assert.ok(s.x2 - s.x1 >= 160, '踏面寬度至少 160');
+  }
+  await enter(page, 'reply-3', 'to-reply2');
+  await stays(page);
+  // 未解 reply-3：踏板未伸出、頂口鎖住
+  assert.equal(await run(page, () => battleScene.quest.passage.steps.every(s => !s.on)), true, '未解前不可伸出踏板');
+  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('reply-3').find(o => o.id === 'to-reply4'))));
+  // 解開 reply-3：踏板伸出、從 x935+ 三階跳進頂口
+  await solve(page, 'pro-05', ['reply-3']);
+  await enter(page, 'reply-3', 'to-reply2');
+  await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => s.zone.body.enable), null, { timeout: 5000 });
+  await walk(page, 980);
+  await hop(page, 1020, 360);
+  await hop(page, 1020, 250);
+  await hop(page, 1050, 140);
+  await shot(page, 'p33-reply3-open-desktop');
+  await jumpOut(page, 'reply-4');
+  await stays(page);
+  await shot(page, 'p33-reply4-landed-desktop');
+  // 反向從 reply-4 缺口 x915 落下回 reply-3
+  await walk(page, 915);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-3', null, { timeout: 10000 });
+  await settled(page, 'reply-3'); await quiet(page);
+  await stays(page);
+});
+
+test('第 34 對 reply-6 ↔ reply-7 核對：二段跳落台後才伸 y165 石台、霧縫保留、無能力退得回來', { timeout: 150000 }, async t => {
+  const page = await open(t);
+  // 1. 核對資料與伏擊共用 lockAmbush、霧縫 x86 保留
+  const info = await run(page, () => ({
+    crack: ZONES.rooms['reply-6'].things.find(x => x.id === 'crack'),
+    step: ZONES.rooms['reply-6'].steps[0],
+    r6Op: Castle.openings('reply-6').find(o => o.id === 'to-reply7'),
+    r7Op: Castle.openings('reply-7').find(o => o.id === 'to-reply6'),
+  }));
+  assert.equal(info.crack.x, 86);
+  assert.equal(info.step.top, 165);
+  assert.equal(info.r6Op.x, 240);
+  assert.equal(info.r7Op.x, 50);
+
+  // 2. 無能力：未解伏擊不可進 reply-7、石台未伸出、從右緣退得回 reply-5
+  await enter(page, 'reply-6', 'to-reply5');
+  await stays(page);
+  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('reply-6').find(o => o.id === 'to-reply7'))));
+  assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false);
+  await walkOut(page, 1, 'reply-5');
+  await stays(page);
+
+  // 3. 解開伏擊但無二段跳：仍過不去也退得回來
+  await solve(page, 'pro-05', ['reply-ambush']);
+  await enter(page, 'reply-6', 'to-reply5');
+  assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '未完成二段跳落台前不可伸出 y165');
+  await walkOut(page, 1, 'reply-5');
+  await stays(page);
+});
+
+test('第 35 對 reply-8 ↔ reply-9 & 第 36 對 reply-8 ↔ trunk-upper：守衛門與捷徑籠（追逐起點不可提前落井）', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'reply-8', 'to-reply7');
+  await stays(page);
+  // 未解 reply-8：守衛門與捷徑籠都擋住（追逐起點不可提前落井）
+  const pre = await run(page, () => ({
+    whyGuard: Passage.why(battleScene.quest, Castle.openings('reply-8').find(o => o.id === 'to-guard')),
+    whyShort: Passage.why(battleScene.quest, Castle.openings('reply-8').find(o => o.id === 'short-reply')),
+  }));
+  assert.ok(pre.whyGuard, '未解 reply-8 不可進守衛房');
+  assert.ok(pre.whyShort, '未解 reply-8 不可提前落捷徑籠');
+  await walk(page, 82);
+  await page.waitForTimeout(700);
+  assert.equal((await where(page)).room, 'reply-8', '追逐起點不可提前落井');
+  // 反向主幹也擋住
+  await enter(page, 'trunk-upper', 'from-west');
+  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-upper').find(o => o.id === 'short-reply'))));
+  // 解開 reply-8：守衛門來回
+  await solve(page, 'pro-05', ['reply-8']);
+  await enter(page, 'reply-8', 'to-reply7');
+  await walk(page, 1590);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-9', null, { timeout: 15000 });
+  await settled(page, 'reply-9');
+  await stays(page);
+  await walk(page, 90);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-8', null, { timeout: 15000 });
+  await settled(page, 'reply-8');
+  await stays(page);
+  // 捷徑籠：reply-8 → trunk-upper 寫入 short.trunk 與 reply-short
+  await walk(page, 82);
+  await shot(page, 'p36-reply8-open-desktop');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-upper', null, { timeout: 12000 });
+  await settled(page, 'trunk-upper'); await quiet(page);
+  await stays(page);
+  const f = await run(page, () => [zoneWorld('pro-05').short.includes('trunk'), zoneWorld('pro-05').solved.includes('reply-short')]);
+  assert.deepEqual(f, [true, true], '捷徑籠換房成功應寫入 short.trunk 與 reply-short');
+  // 反向搭回 reply-8（先走下籠子讓籠子重新待命）
+  await walk(page, 500);
+  await rideTo(page, 'reply-8', 640);
+  await stays(page);
+  // 舊旗標相容
+  await run(page, () => { const w = zoneWorld('pro-05'); w.short = []; if (!w.solved.includes('reply-short')) w.solved.push('reply-short'); save(true); });
+  await enter(page, 'trunk-upper', 'from-west');
+  await rideTo(page, 'reply-8', 640);
+  await stays(page);
+  // 舊代號進房
+  await enter(page, 'trunk-upper', 'reply-ladder');
+  await stays(page);
+  // 老師關回信室擋住捷徑籠
+  await setGates(page, ['trunk', 'pro-01']);
+  await enter(page, 'trunk-upper', 'from-west');
+  const whyOff = await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-upper').find(o => o.id === 'short-reply')));
+  assert.ok(whyOff.includes('還沒開放'), '老師關區應擋住捷徑籠：' + whyOff);
 });
