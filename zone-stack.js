@@ -322,7 +322,8 @@
   const GUARD_WON="stack-guard",GUARD_CLUE="疊石庭・";
   const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
   const sDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
-  const guessNote=(c,it)=>`<p class="note err">你猜的是「${it.options[c]}」，跟實際結果不同。</p>`;
+  const sEsc=s=>typeof Ch1Board!=="undefined"&&Ch1Board.esc?Ch1Board.esc(s):String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const guessNote=(c,it)=>`<p class="note err">你猜的是「${sEsc(it.options[c])}」，跟實際結果不同。</p>`;
   const pickItem=(iid,group,kind,prompt,options,why,demo)=>({id:iid,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
   const QUIZ={type:"pick",keepCorrect:true,rule:"石匠像要聽排得清清楚楚的 HTML 答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給石匠像聽",
     items:[
@@ -375,12 +376,12 @@
       pickItem("l1","li-parent","bug","本章練習裡，<li> 該放進哪一種外層標籤裡？",
         ["<ol> 或 <ul> 裡面","<h1> 裡面","<p> 的屬性裡"],
         "本章的 <li> 放在 <ol> 或 <ul> 裡，讓瀏覽器知道它是哪種清單的項目。",
-        c=>c===1?sDemo("你選的放進 <h1> 裡","<h1><li>觀景橋芯</li></h1>","<h1 class=\"err\"><li>觀景橋芯</li></h1><p class=\"note\">少了 <ol> 或 <ul> 外層，結構不正確。</p>")
+        c=>c===1?sDemo("你選的放進 <h1> 裡","<h1><li>觀景橋芯</li></h1>","<h1 class=\"err\"><li>觀景橋芯</li></h1><p class=\"note\">少了 &lt;ol&gt; 或 &lt;ul&gt; 外層，結構不正確。</p>")
           :sDemo("你選的放進 <p> 屬性裡","<p li=\"觀景橋芯\">…</p>","<p class=\"err\">…</p><p class=\"note\">屬性不會變成清單項目，文字直接不見。</p>")),
       pickItem("l2","li-parent","code","<ol><li>燒水</li><li>下骨</li></ol> 裡的 <li> 代表什麼？",
         ["清單裡的其中一項","整頁的大標題","跳轉去別頁的門牌"],
         "<li> 是清單項目，外層 <ol> 表示這些項目有先後順序。",
-        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 <li> 各是編號清單裡的其中一項。</p>"))]};
+        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 &lt;li&gt; 各是編號清單裡的其中一項。</p>"))]};
   const RESULT={core:"標題（h1～h3）管主從、段落（p）管分段、清單（ol／ul／li）看有沒有先後。",
     life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"}],
     heading:"剛才學到的其實就是——標題、段落與清單",

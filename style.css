@@ -3418,8 +3418,8 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
 .ch1-board-code li{padding:1px 4px;border-radius:3px;white-space:pre-wrap;word-break:break-word}
 .ch1-board-code li.is-hl{background:#453512;color:#fef08a}
 .ch1-board-code li.is-err{background:#5c1919;color:#fecaca}
-.ch1-board-frame-host{display:flex;min-height:190px}
-.ch1-board-frame{width:100%;height:100%;min-height:190px;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.ch1-board-frame-host{display:block;min-height:190px;max-height:56vh;overflow-y:auto;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.ch1-board-frame{display:block;width:100%;min-height:190px;border:0;background:#f5f2e8;pointer-events:none}
 .ch1-demo-tip{margin:0;padding:5px 9px;background:#7f1d1d;color:#fee2e2;border:1px solid #f87171;border-radius:5px;font-size:13px;font-weight:700}
 .ch1-board-hint{margin:0;font-size:12px;color:#cbd5e1;text-align:center}
 .ch1-board-panel.is-auto:not(.is-calm) .ch1-board-card{animation:ch1BoardPop .24s ease-out}

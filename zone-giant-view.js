@@ -124,7 +124,7 @@ function corePart(room,d){
     sprite.setDisplaySize(a.w*k,a.h*k);
     const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,item.id):"";
     const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("giant",L.board,item.id):"";
-    const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,hideWhen:()=>Carry.holding()===items[item.id]}):null;
+    const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,hideWhen:()=>Carry.holding()===items[item.id]||def.slots[state.at[item.id]]?.kind==="power"}):null;
     items[item.id]={id:"c1g-"+item.id,sprite,tag:carryLabel,badge,size:a.size,held:a.held,onReturn:()=>{state=rest;layout();wall?.sync(false)}};
   }
   const height=id=>art[id].h*(art[id].part?L.partScale:1),width=id=>art[id].w*(art[id].part?L.partScale:1);
@@ -144,16 +144,25 @@ function corePart(room,d){
       it.sprite.setPosition(p.x,p.y).setAngle(p.a).setDepth(p.depth).setDisplaySize(art[id].w*k,art[id].h*k);
       it.badge?.sync();
     }
+    for(const [slot,bt] of Object.entries(slotBadgeMap)){
+      const base=slotBaseTag[slot];if(!base)continue;
+      const occ=occupant(slot);
+      if(!occ){bt.setText(base);continue}
+      const val=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,occ):"";
+      const lines=base.split("\n");
+      lines[0]=val?`${lines[0]} value="${val}"`:lines[0];
+      bt.setText(lines.join("\n"));
+    }
   };
 
   /* ---------- 動力爐、石座、壓力針 ---------- */
   const SLOT_TAG_POS={
-    "3":{slot_gold_round:[855,290],slot_square:[1005,236]},
-    "5":{slot_1:[815,290],slot_2:[995,234],slot_3:[1070,290]},
-    "8":{pwr_foot:[895,224],pwr_body:[1100,224],pwr_head:[1305,224]},
+    "3":{slot_gold_round:[830,276],slot_square:[1005,222]},
+    "5":{slot_1:[815,278],slot_2:[995,220],slot_3:[1075,278]},
+    "8":{pwr_foot:[880,244],pwr_body:[1100,214],pwr_head:[1320,244]},
   };
   const WALL_X={"2":350,"3":340,"4":440,"5":340,"7":760,"8":340};
-  const sockets={},lids={},seats={},slotBadges=[];
+  const sockets={},lids={},seats={},slotBadges=[],slotBadgeMap={},slotBaseTag={},tagLineSegs=[];
   const tagLines=s.add.graphics().setDepth(5.25);
   for(const [slot,q] of Object.entries(L.sockets||{})){
     const sl=def.slots[slot];
@@ -169,9 +178,13 @@ function corePart(room,d){
           const bt=Ch1BoardView.tag(s,stg,{x:tx,y:ty,size:10.5,depth:5.35,color:"#dbeafe",bg:"#162233"});
           if(bt){
             slotBadges.push(bt);
+            slotBadgeMap[slot]=bt;
+            slotBaseTag[slot]=stg;
             const startY=bt.y+bt.displayHeight/2;
-            tagLines.lineStyle(1.5,0xd9b465,0.75).beginPath().moveTo(tx,startY).lineTo(q.x,q.y-30).strokePath();
-            tagLines.fillStyle(0xd9b465,0.85).fillCircle(q.x,q.y-30,2.5);
+            const endY=Math.min(q.y-34,322);
+            tagLines.lineStyle(1.5,0xd9b465,0.75).beginPath().moveTo(tx,startY).lineTo(q.x,endY).strokePath();
+            tagLines.fillStyle(0xd9b465,0.85).fillTriangle(q.x-3,endY-5,q.x+3,endY-5,q.x,endY+1);
+            tagLineSegs.push({slot,x1:tx,y1:startY,x2:q.x,y2:endY});
           }
         }
       }
@@ -371,6 +384,7 @@ function corePart(room,d){
   part.dispose=()=>{part.rideStop?.();wall?.dispose();tagLines.destroy();for(const it of Object.values(items))it.badge?.destroy();for(const bt of slotBadges)bt.destroy();busy=false;L.dispose?.(part)};
   part.arrive=()=>{L.arrive?.(part)};
   part.wall=wall;
+  part.tagLineSegs=tagLineSegs;
   room.giant=part;
   rest3();layout();sockState();
   if(needle&&done()){needleAt=degFor(def.gauge.min);needle.setAngle(-needleAt)}
@@ -419,7 +433,7 @@ function leverPart(room,d){
   const s=room.s,board=room.giant;
   softShadow(s,d.x,GROUND_Y+4,80,13,.6);
   const im=zoneImg(s,key("wake-lever"),d.x,GROUND_Y+6,100,6.3,70);
-  const bt=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,"<button>",{x:d.x,y:GROUND_Y-104,size:11,depth:6.5,color:"#dbeafe",bg:"#1e293b"}):null;
+  const bt=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,"<button>",{x:d.x,y:GROUND_Y-158,size:11,depth:6.5,color:"#dbeafe",bg:"#1e293b"}):null;
   const pull=()=>{s.tweens.add({targets:im,angle:14,duration:110,yoyo:true,hold:120});zoneSfx("switch-throw")};
   return {r:56,glowAt:[d.x,GROUND_Y-60],
     mark:()=>board.done()||board.heldId()?"seen":"new",

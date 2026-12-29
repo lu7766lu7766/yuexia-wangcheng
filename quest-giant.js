@@ -5,7 +5,8 @@
   if(typeof QUEST_ROOMS==="undefined")return;
   const base=QUEST_ROOMS["pro-01"];
   const gDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
-  const guessNote=(c,it)=>`<p class="note err">你猜的是「${it.options[c]}」，跟實際結果不同。</p>`;
+  const gEsc=s=>typeof Ch1Board!=="undefined"&&Ch1Board.esc?Ch1Board.esc(s):String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const guessNote=(c,it)=>`<p class="note err">你猜的是「${gEsc(it.options[c])}」，跟實際結果不同。</p>`;
   const qItem=(id,group,kind,prompt,options,why,demo)=>({id,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
   QUEST_ROOMS["ch1-giant"]={
     id:"ch1-giant",
@@ -50,12 +51,12 @@
           qItem("ord2","order","view","網頁畫面最上面是「頁尾」，下面才是「頁首」與「主要內容」（無額外樣式），代表原碼怎麼寫？",
             ["<footer> 寫在 <header> 前面","一定用了錯誤的 <nav>","必須刪掉 <main>"],
             "無額外樣式時，瀏覽器只照原始碼先後順序排版。",
-            c=>c===1?gDemo("你猜的錯誤 <nav>","<nav><a>頁首</a></nav>\n<header>頁首</header>","<nav><span class=\"on\">頁首</span></nav><header>頁首</header><p class=\"note err\">nav 只是導覽列，不會把 footer 推到 header 上面。</p>")
+            c=>c===1?gDemo("你猜的錯誤 <nav>","<nav><a>頁首</a></nav>\n<header>頁首</header>","<nav><a href=\"#top\" class=\"on\">頁首</a></nav><header>頁首</header><p class=\"note err\">nav 只是導覽列，不會把 footer 推到 header 上面。</p>")
               :gDemo("你猜的刪掉 <main>","<header>頁首</header>\n<footer>頁尾</footer>","<header>頁首</header><footer>頁尾</footer><p class=\"note err\">刪掉 main 後，只要 header 寫在前面仍在上面。</p>")),
           qItem("lm1","landmark","code","加上 <header>、<main>、<footer> 後，對使用讀螢幕的人有什麼幫助？",
             ["可以直接跳到這些地標區，不必慢慢找","沒有這些標籤網頁就完全唸不出來","會自動幫文章翻譯"],
             "沒有這些標籤還是能靠標題等方式找，只是比較慢；地標讓人直接跳區。",
-            (c,it)=>gDemo("地標跳轉實際效果","<header>…</header><main>…</main><footer>…</footer>","<div class=\"skip lit\">header 地標 ✓</div><div class=\"skip lit\">main 地標 ✓</div><div class=\"skip lit\">footer 地標 ✓</div>"+guessNote(c,it)+"<p class=\"note\">沒有地標仍唸得出來（只是較慢），也不會翻譯。</p>")),
+            (c,it)=>gDemo("地標跳轉實際效果","<header>…</header><main>…</main><footer>…</footer>","<header class=\"lit\">header 地標 ✓</header><main class=\"lit\">main 地標 ✓</main><footer class=\"lit\">footer 地標 ✓</footer>"+guessNote(c,it)+"<p class=\"note\">沒有地標仍唸得出來（只是較慢），也不會翻譯。</p>")),
           qItem("lm2","landmark","bug","報路鳥飛過素石 <div>，只停在刻有 footer、main、header 的石頭上。這比喻什麼？",
             ["<div> 不是地標，讀螢幕沒辦法直接跳過去","<div> 裡面的字完全不會顯示","網頁不能有超過一個 <div>"],
             "<div> 的文字仍讀得到，只是不能當作語意地標直接跳轉。",
@@ -63,7 +64,7 @@
           qItem("nv1","nav","view","閘門頁與升空頁頂部共用的頁籤列，該用哪個標籤包起來？",
             ["<nav>","<footer>","<input>"],
             "<nav> 標示導覽連結區，工具袋只是干擾件，不是標籤。",
-            c=>c===1?gDemo("你選的 <footer> 實際結果","<footer><a href=\"gate.html\">閘門頁</a> <a href=\"lift.html\">升空頁</a></footer>","<footer class=\"err\">閘門頁　升空頁</footer><p class=\"note\">這是頁尾地標，不是共用導覽列。</p>")
+            c=>c===1?gDemo("你選的 <footer> 實際結果","<footer><a href=\"gate.html\">閘門頁</a> <a href=\"lift.html\">升空頁</a></footer>","<footer class=\"err\"><a href=\"#gate\">閘門頁</a> <a href=\"#lift\">升空頁</a></footer><p class=\"note\">這是頁尾地標，不是共用導覽列。</p>")
               :gDemo("你選的 <input> 實際結果","<input value=\"閘門頁 升空頁\">","<input class=\"err\" readonly value=\"閘門頁 升空頁\"><p class=\"note\">變成輸入框，不是頁籤導覽列。</p>")),
           qItem("nv2","nav","code","看到 <nav><a href=\"gate.html\">閘門頁</a><a href=\"lift.html\">升空頁</a></nav>，代表什麼？",
             ["兩頁共用的導覽連結區","必須填寫數字的表單欄位","頁尾版權聲明"],
@@ -76,7 +77,7 @@
             ["把 type=\"text\" 改成 type=\"number\"","刪掉 required","把 <label> 移進 <button>"],
             "required 只擋「沒填」；型別由 type 管（且 number 也收得下負數）。",
             c=>c===1?gDemo("你選的刪掉 required","<input id=\"qty\" name=\"qty\" type=\"text\">","<form><label for=\"qty\">數量 <input id=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"></label></form><p class=\"note\">刪掉 required 後連空白都放行，仍擋不住文字。</p>")
-              :gDemo("你選的把 <label> 移進 <button>","<button><label for=\"qty\">數量</label></button>","<form><input id=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"><button type=\"button\">數量</button></form><p class=\"note\">這沒改變 type=\"text\"，文字「阿明」仍能填入。</p>")),
+              :gDemo("你選的把 <label> 移進 <button>","<button><label for=\"qty\">數量</label></button>","<form><input id=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"><button type=\"button\"><label for=\"qty\">數量</label></button></form><p class=\"note\">這沒改變 type=\"text\"，文字「阿明」仍能填入。</p>")),
           qItem("tp2","type","code","<input id=\"qty\" name=\"qty\" type=\"number\" required> 裡面輸入 -3，就型別來說呢？",
             ["收得下負數（required 只擋沒填）","一定會報錯，因為 number 不能負","必須改成 type=\"text\""],
             "required 只檢查有沒有填，type=\"number\" 本身也收得下負數。",
@@ -94,7 +95,7 @@
             ["用 for 對到 input 的 id（或把欄位包在 label 裡面）","把 label 改成 footer","兩者只要顏色一樣就行"],
             "label 用 for 對應到 input 的 id，或直接把 input 包進 label 裡。",
             c=>c===1?gDemo("你選的把 label 改成 footer","<footer>數量</footer><input id=\"qty\" type=\"number\">","<footer class=\"err\">數量</footer><input id=\"qty\" type=\"number\" readonly value=\"3\"><p class=\"note\">footer 與 input 沒有綁定關係。</p>")
-              :gDemo("你選的只靠顏色一樣","<span style=\"color:red\">數量</span><input style=\"border-color:red\">","<p class=\"err\"><b>數量</b> <input readonly value=\"3\"></p><p class=\"note\">只靠顏色一樣，讀螢幕與點擊文字都無法對應欄位。</p>")),
+              :gDemo("你選的只靠顏色一樣","<span style=\"color:red\">數量</span><input style=\"border-color:red\">","<p class=\"err\"><span style=\"color:#b91c1c;font-weight:700\">數量</span> <input style=\"border-color:#dc2626\" readonly value=\"3\"></p><p class=\"note\">只靠顏色一樣，讀螢幕與點擊文字都無法對應欄位。</p>")),
           qItem("lb2","label","view","示範「送出」表單時，應該用什麼標籤把 label、input 和 button 包在一起？",
             ["<form>","<ul>","<img>"],
             "示範送出功能時才外層包 <form>。",

@@ -283,10 +283,56 @@ test("Must-Fix #5 & #6：巨人錯誤實值、第 8 房精確錯誤行號與差�
   assert.equal(f8v.highlight.line, 2);
   assert.match(f8v.highlight.reason, /門2/);
 
-  // giant-5: 放入徽記突出第 4 行
+  // giant-5: 放入徽記突出第 4 行，且僅 1 個 .hl
   const g5a = { at: { g_2: "slot_1", g_3: "slot_2", g_5: "home:floor", n_ok: "home:floor", n_chip: "home:floor" }, on: {}, seen: {} };
   const g5b = { at: { g_2: "slot_1", g_3: "slot_2", g_5: "home:floor", n_ok: "slot_3", n_chip: "home:floor" }, on: {}, seen: {} };
   const g5v = Ch1Board.render("giant", "5", g5b, g5a);
   assert.equal(g5v.highlight.line, 4);
   assert.match(g5v.html, /id="e"[^>]*class="req hl"/);
+  assert.equal((g5v.html.match(/class="[^"]*\bhl\b[^"]*"/g) || []).length, 1);
+
+  // MF#2: giant-5 左 5 右空（too_low）-> 顯示層應改報必填欄不可空，絕不誤報合計不足 5
+  const g5Empty = Ch1Board.render("giant", "5", {
+    at: { g_5: "slot_1", g_2: "home:floor", g_3: "home:floor", n_ok: "home:floor", n_chip: "home:floor" },
+    on: {},
+    seen: { firstError: { slot: "slot_2", reason: "too_low", needle: 5 } },
+  });
+  assert.match(g5Empty.highlight.reason, /必填欄不可空/);
+  assert.doesNotMatch(g5Empty.html, /合計不足 5/);
+  assert.match(g5Empty.demoNotice, /請填寫這一格/);
+
+  // MF#2: giant-5 左放缺角日徽、右空、徽放 3 -> 只標紅第一個錯處（1 個 err / 1 個 bad-tag）
+  const g5Multi = Ch1Board.render("giant", "5", {
+    at: { n_chip: "slot_1", g_2: "home:floor", g_3: "slot_3", g_5: "home:floor", n_ok: "home:floor" },
+    on: {},
+    seen: { firstError: { slot: "slot_1", reason: "wrong_shape" } },
+  });
+  assert.equal((g5Multi.html.match(/class="[^"]*\berr\b[^"]*"/g) || []).length, 2); // input.err + p.err 說明
+  assert.equal((g5Multi.html.match(/class="[^"]*\bbad-tag\b[^"]*"/g) || []).length, 1);
+  assert.equal((g5Multi.html.match(/<input\b[^>]*class="[^"]*\berr\b/g) || []).length, 1);
+
+  // MF#2: giant-3 人數正確而日徽槽放數字 -> 指向第 5 行（seal），不誤指第 3 行
+  const g3Sq = Ch1Board.render("giant", "3", {
+    at: { body: "slot_body", gauge: "slot_gold_round", gauge_alt: "slot_square", name: "home:floor" },
+    on: {},
+    seen: {},
+  });
+  assert.equal(g3Sq.highlight.line, 5);
+  assert.equal((g3Sq.html.match(/<input\b[^>]*class="[^"]*\berr\b/g) || []).length, 1);
+
+  // MF#3: giant-2 移開 head -> 原因顯示移開 <header> 且空槽亮 .hl；head 放 slot_foot 指第 3 行
+  const g2Put = { at: { head: "slot_head", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} };
+  const g2Rem = { at: { head: "held", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} };
+  const g2RemV = Ch1Board.render("giant", "2", g2Rem, g2Put);
+  assert.match(g2RemV.highlight.reason, /移開 <header>/);
+  assert.match(g2RemV.html, /class="box hl"[^>]*>（上槽空）/);
+  const g2Foot = Ch1Board.render("giant", "2", { at: { head: "slot_foot", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} }, { at: { head: "held", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} });
+  assert.equal(g2Foot.highlight.line, 3);
+
+  // MF#3: frames-8 開鎖第四門 -> 右側門4 可連帶 .hl
+  const f8Lock = { at: { moon: "door4", crow: "door1", deer: "door3", bridgePic: "bridgeFrame", lampPic: "lampFrame", key: "pocket" }, on: {}, seen: {} };
+  const f8Unlock = { at: { moon: "door4", crow: "door1", deer: "door3", bridgePic: "bridgeFrame", lampPic: "lampFrame", key: "lock4" }, on: { door4: true }, seen: {} };
+  const f8UnlockV = Ch1Board.render("frames", "8", f8Unlock, f8Lock);
+  assert.equal(f8UnlockV.highlight.line, 4);
+  assert.match(f8UnlockV.html, /class="badge ok-tag hl"[^>]*>門4 可連/);
 });

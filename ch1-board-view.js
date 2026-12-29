@@ -85,6 +85,7 @@ const Ch1BoardView = (() => {
 
     let lastSig = "";
     let prevState = null;
+    let lastChangedPrev = null;
     let currentView = null;
     let flashTimer = null;
 
@@ -168,11 +169,14 @@ const Ch1BoardView = (() => {
       const sig = JSON.stringify([st.at, st.on, st.seen]);
       if (!force && sig === lastSig && !opts.solvedJustNow) return currentView;
       const first = !lastSig;
+      const sameSig = sig === lastSig;
+      const usedPrev = first ? null : (sameSig ? lastChangedPrev : prevState);
+      if (!sameSig && !first) lastChangedPrev = prevState;
       lastSig = sig;
-      const view = Ch1Board.render(zone, roomId, st, first ? null : prevState);
+      const view = Ch1Board.render(zone, roomId, st, usedPrev);
       prevState = clonePlain(st);
       paint(view);
-      if (!first) flash(view);
+      if (!first && !sameSig) flash(view);
       if (opts.solvedJustNow) openModal(view, { auto: true });
       return view;
     }
@@ -294,6 +298,8 @@ const Ch1BoardView = (() => {
       next.title = "網頁預覽";
       next.setAttribute("sandbox", "");
       next.setAttribute("referrerpolicy", "no-referrer");
+      next.setAttribute("tabindex", "-1");
+      next.style.height = (view.frameHeight || 205) + "px";
       next.srcdoc = view.html || "";
       host.replaceChildren(next);
     }

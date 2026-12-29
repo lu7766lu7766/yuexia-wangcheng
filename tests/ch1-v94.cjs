@@ -53,7 +53,7 @@ async function openGame(t, viewport = { width: 844, height: 390 }, { reducedMoti
 
 async function enter(page, roomKey, entry = "") {
   await page.evaluate(([k, e]) => Zones.enter(k, e), [roomKey, entry]);
-  await page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.active, roomKey, { timeout: 15000 });
+  await page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.active && battleScene.hero?.body?.blocked?.down && !battleScene.quest.locked && !battleScene.quest.busy && !enteringExplore, roomKey, { timeout: 20000 });
   await page.waitForTimeout(350);
 }
 
@@ -250,35 +250,37 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
         : rk === "frames-9" ? ZONES.rooms["frames-9"]?.questData?.()
           : QUEST_ROOMS["ch1-giant"];
       const pages = def ? questPages(def) : [];
-      if (!pages.length) continue;
-      const qdef = pages[0];
-      const expected = qdef.count;
-      let locked = [], missed = [], last = [];
-      for (let fail = 1; fail <= 3; fail++) {
-        const deal = QUEST_QUIZ.pick.deal(qdef, fail, last, locked, missed);
-        const picks = deal.map((it, idx) => idx < deal.length - 1 ? it.ansIndex : (it.ansIndex + 1) % it.shownOptions.length);
-        const res = QUEST_QUIZ.pick.judge(qdef, deal, { picks });
-        if (res.ok) return { err: `${rk} fail=${fail} 竟然通過` };
-        if (deal.length !== expected) return { err: `${rk} fail=${fail} 題數從 ${expected} 變成 ${deal.length}` };
-        if (qdef._missedGroups) return { err: `${rk} 污染了共用 _missedGroups` };
-        locked = res.correctItems;
-        missed = res.wrongGroups;
-        last = deal.map(d => d.id);
+      for (const [pIdx, qdef] of pages.entries()) {
+        const expected = qdef.count;
+        let locked = [], missed = [], last = [];
+        for (let fail = 1; fail <= 3; fail++) {
+          const deal = QUEST_QUIZ.pick.deal(qdef, fail, last, locked, missed);
+          const picks = deal.map((it, idx) => idx < deal.length - 1 ? it.ansIndex : (it.ansIndex + 1) % it.shownOptions.length);
+          const res = QUEST_QUIZ.pick.judge(qdef, deal, { picks });
+          if (res.ok) return { err: `${rk} p${pIdx} fail=${fail} 竟然通過` };
+          if (deal.length !== expected) return { err: `${rk} p${pIdx} fail=${fail} 題數從 ${expected} 變成 ${deal.length}` };
+          if (qdef._missedGroups) return { err: `${rk} p${pIdx} 污染了共用 _missedGroups` };
+          locked = res.correctItems;
+          missed = res.wrongGroups;
+          last = deal.map(d => d.id);
+        }
+        // 確認鍵盤無法竄改已鎖定題答案（多題頁才有已鎖定題）
+        const dealAfter = QUEST_QUIZ.pick.deal(qdef, 3, last, locked, missed);
+        const st = QUEST_QUIZ.pick.init(qdef, dealAfter);
+        if (locked.length > 0) {
+          const beforeLocked = st.picks[0];
+          const fakeApi = { root: () => document.createElement("div"), syncSubmit() {}, ready: () => true, submit() {} };
+          const mkEvt = code => ({ code, repeat: false, preventDefault() {}, stopImmediatePropagation() {} });
+          const ctxBase = { s: st, deal: dealAfter, is: () => false, ok: false, eat() {}, api: fakeApi };
+          QUEST_QUIZ.pick.key(mkEvt("ArrowUp"), ctxBase);
+          QUEST_QUIZ.pick.key(mkEvt("Digit2"), ctxBase);
+          QUEST_QUIZ.pick.key(mkEvt("Digit3"), ctxBase);
+          if (st.picks[0] !== beforeLocked) return { err: `${rk} p${pIdx} 鍵盤改動了鎖定題答案: ${beforeLocked} -> ${st.picks[0]}` };
+        }
+        results.push({ rk, pIdx, expected, finalLen: dealAfter.length, lockedCount: locked.length });
       }
-      // 確認鍵盤無法竄改已鎖定題答案
-      const dealAfter = QUEST_QUIZ.pick.deal(qdef, 3, last, locked, missed);
-      const st = QUEST_QUIZ.pick.init(qdef, dealAfter);
-      const beforeLocked = st.picks[0];
-      const fakeApi = { root: () => document.createElement("div"), syncSubmit() {}, ready: () => true, submit() {} };
-      const mkEvt = code => ({ code, repeat: false, preventDefault() {}, stopImmediatePropagation() {} });
-      const ctxBase = { s: st, deal: dealAfter, is: (k, alt) => false, ok: false, eat() {}, api: fakeApi };
-      QUEST_QUIZ.pick.key(mkEvt("ArrowUp"), ctxBase);
-      QUEST_QUIZ.pick.key(mkEvt("Digit2"), ctxBase);
-      QUEST_QUIZ.pick.key(mkEvt("Digit3"), ctxBase);
-      if (st.picks[0] !== beforeLocked) return { err: `${rk} 鍵盤改動了鎖定題答案: ${beforeLocked} -> ${st.picks[0]}` };
-      results.push({ rk, expected, finalLen: dealAfter.length, lockedCount: locked.length });
     }
-    // 檢查 42 題每個錯誤選項皆回傳合法 HTML 且不同錯選項（或預測類）反映實際選擇
+    // 檢查 42 題／84 錯選項：用真實 DOMParser 解析 HTML，確認標籤零吞字與 DOM 結構吻合
     let checkedWrong = 0;
     const allPools = [];
     for (const [rk] of targets) {
@@ -290,14 +292,43 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
     for (const [sIdx, arr] of NAMELESS_QUESTIONS.entries()) {
       arr.forEach(([prompt, options, why, ans = 0, demo], i) => allPools.push({ id: `boss-${sIdx}-${i}`, prompt, options, why, ans, demo }));
     }
+    const parser = new DOMParser();
     for (const it of allPools) {
       for (let oi = 0; oi < it.options.length; oi++) {
         if (oi === it.ans) continue;
         const d = it.demo(oi, it);
         if (!d || !d.html || !d.html.includes("<!doctype html>")) return { err: `${it.id} opt=${oi} 缺示範 HTML` };
+        const doc = parser.parseFromString(d.html, "text/html");
+        const bodyText = doc.body.textContent || "";
+        // 凡選項文字出現在「你猜」說明內，該選項裡的 <tag> / </tag> 都必須完整出現在 textContent
+        if (bodyText.includes("你猜")) {
+          const tags = String(it.options[oi]).match(/<\/?[a-zA-Z0-9]+[^>]*>/g) || [];
+          for (const tg of tags) {
+            if (!bodyText.includes(tg)) return { err: `${it.id} opt=${oi} 猜測文字標籤被吞掉: 缺 ${tg} in ${bodyText}` };
+          }
+        }
+        // 檢查固定說明內沒有雙空白吞字痕跡
+        if (/少了\s{2,}結尾|已經有\s{2,}；|兩個\s{2,}各是/.test(bodyText)) {
+          return { err: `${it.id} opt=${oi} 固定說明疑似吞掉標籤: ${bodyText}` };
+        }
+        // 關鍵真實 DOM 斷言
+        if (it.id === "lm1" && !(doc.querySelector("header") && doc.querySelector("main") && doc.querySelector("footer"))) {
+          return { err: `lm1 opt=${oi} 缺真實 header/main/footer 地標` };
+        }
+        if (it.id === "tp1" && oi === 2 && !doc.querySelector("button label")) {
+          return { err: `tp1 opt=2 缺真實 button > label` };
+        }
+        if (it.id === "ord2" && oi === 1 && !doc.querySelector("nav a")) {
+          return { err: `ord2 opt=1 缺真實 nav a` };
+        }
+        if (it.id === "nv1" && oi === 1 && !doc.querySelector("footer a")) {
+          return { err: `nv1 opt=1 缺真實 footer a` };
+        }
+        if ((it.id === "d1" && oi === 1) || it.id === "d2" || (it.id === "boss-1-1")) {
+          if (!doc.querySelector("img[alt]")) return { err: `${it.id} opt=${oi} 缺真實裝飾圖片 <img alt>` };
+        }
         checkedWrong++;
       }
-      // 有 2 個錯選項的 HTML 題目，確認兩個錯選項輸出不會無腦相同
       const wrongs = it.options.map((_, i) => i).filter(i => i !== it.ans);
       if (wrongs.length === 2) {
         const d1 = it.demo(wrongs[0], it);
@@ -355,12 +386,20 @@ async function waitTagNoOverlap(page, label) {
     const s = battleScene, cam = s.cameras.main, c = s.game.canvas.getBoundingClientRect();
     const kx = c.width / s.scale.width, ky = c.height / s.scale.height;
     const toScreen = b => ({ l: c.left + (b.left - cam.scrollX) * kx, t: c.top + (b.top - cam.scrollY) * ky, r: c.left + (b.right - cam.scrollX) * kx, b: c.top + (b.bottom - cam.scrollY) * ky });
+    const ptScreen = (x, y) => ({ x: c.left + (x - cam.scrollX) * kx, y: c.top + (y - cam.scrollY) * ky });
     const tags = s.children.list
-      .filter(o => o.type === "Text" && o.visible && o.alpha > 0.5 && o.text.includes("<input"))
+      .filter(o => o.type === "Text" && o.visible && o.alpha > 0.5 && (o.text.includes("<input") || o.text.includes("<button") || o.text.includes("日徽") || o.text.includes("value=") || /^[1-5]$/.test(o.text.trim())))
       .map(o => ({ text: o.text.replace(/\n/g, " "), box: toScreen(o.getBounds()) }));
     const btns = [...document.querySelectorAll(".skill-cluster button,#tJump,#tAtk,#tGuard,#tSkill,#btnReset,#btnMap,#btnEquip,#btnMenu")]
       .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none"; })
       .map(el => ({ id: el.id || el.className, box: { l: el.getBoundingClientRect().left, t: el.getBoundingClientRect().top, r: el.getBoundingClientRect().right, b: el.getBoundingClientRect().bottom } }));
+    const segHitsRect = (p1, p2, r) => {
+      for (let k = 0; k <= 12; k++) {
+        const px = p1.x + (p2.x - p1.x) * (k / 12), py = p1.y + (p2.y - p1.y) * (k / 12);
+        if (px > r.l + 1 && px < r.r - 1 && py > r.t + 1 && py < r.b - 1) return true;
+      }
+      return false;
+    };
     const hits = [];
     for (let i = 0; i < tags.length; i++) {
       for (let j = i + 1; j < tags.length; j++) {
@@ -372,10 +411,17 @@ async function waitTagNoOverlap(page, label) {
         if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2) hits.push(`標籤壓按鍵：${tags[i].text} × ${btn.id}`);
       }
     }
-    return { count: tags.length, hits };
+    const segs = battleScene.quest.giant?.tagLineSegs || [];
+    for (const seg of segs) {
+      const p1 = ptScreen(seg.x1, seg.y1), p2 = ptScreen(seg.x2, seg.y2);
+      for (const btn of btns) {
+        if (segHitsRect(p1, p2, btn.box)) hits.push(`引線壓按鍵：${seg.slot} × ${btn.id}`);
+      }
+    }
+    return { count: tags.length, inputCount: tags.filter(t => t.text.includes("<input")).length, segCount: segs.length, hits };
   });
-  assert.ok(res.count > 0, `${label} 應量到 <input> 槽位標籤`);
-  assert.deepEqual(res.hits, [], `${label} 刻字重疊：${res.hits.join("; ")}`);
+  assert.ok(res.inputCount > 0, `${label} 應量到 <input> 槽位標籤`);
+  assert.deepEqual(res.hits, [], `${label} 刻字/引線重疊：${res.hits.join("; ")}`);
 }
 
 for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
@@ -409,16 +455,22 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
     await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("small"); b.put("top-slot"); });
     await page.waitForFunction(() => Ch1BoardView.isOpen() && Ch1BoardView.getModalState()?.auto === true, null, { timeout: 6000 });
+    const autoOpenedAt = Date.now();
     await assertModalFrame(page, `stack-2-modal-${tag}`, async fl => {
       assert.equal(await fl.locator("h1").count(), 1);
       assert.equal(await fl.locator("h2").count(), 1);
-      assert.equal(await fl.locator("h3").count(), 1);
+      assert.equal(await fl.locator("h3.hl").count(), 1, "stack-2 解開右側 h3 必須保留高亮");
     });
     await page.waitForTimeout(200);
     await shot(page, `stack-2-modal-${tag}`);
     if (vp.width === 844) {
-      // 驗證解開自動彈窗會自己收起；手動打開超過 3.1 秒仍開著
-      await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 5000 });
+      // 量測約 2.8s 自動收起（1.5s 仍開、2.2s~4.5s 間關閉），手動開啟超過 3.1s 仍開著
+      const waitLeft = Math.max(0, 1500 - (Date.now() - autoOpenedAt));
+      if (waitLeft > 0) await page.waitForTimeout(waitLeft);
+      assert.equal(await page.evaluate(() => Ch1BoardView.isOpen()), true, "自動彈窗 1.5s 內不應提前關閉");
+      await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 3200 });
+      const closedMs = Date.now() - autoOpenedAt;
+      assert.ok(closedMs >= 2200 && closedMs <= 4500, `自動收起時間應約 2.8s，實得 ${closedMs}ms`);
       await page.evaluate(() => battleScene.quest.stack.wall.open(false));
       await page.waitForTimeout(3100);
       assert.equal(await page.evaluate(() => Ch1BoardView.isOpen()), true, "手動開啟不應在 2.8s 後自動關閉");
@@ -444,25 +496,21 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await page.waitForTimeout(250);
     await shot(page, `frames-3-err-${tag}`);
 
-    // 懸門畫廊 5 真實換妥兩張描述卡＋走過出口門觸發自動彈窗（跳過一次性開場運鏡避免搶拍）
+    // 懸門畫廊 5 真實搬運換妥兩張描述卡＋走過出口門觸發自動彈窗（跳過一次性開場運鏡避免搶拍）
     await page.evaluate(() => { const w = zoneWorld("ch1-frames"); w.puzzle = { ...w.puzzle, "frames-5-demo": { seen: true } }; });
     await enter(page, "frames-5", "to-f4");
-    await page.evaluate(() => {
-      const b = battleScene.quest.things.find(t => t.type === "fr-board")?.board;
-      b.state.at.fire = "home:A"; b.state.at.ladderWords = "home:A"; b.state.at.darkLamp = "home:A"; b.state.at.litLamp = "card1";
-      b.act("pick", "fire");
-    });
-    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
-    await page.waitForTimeout(220);
-    await page.evaluate(() => {
-      const b = battleScene.quest.things.find(t => t.type === "fr-board")?.board;
-      b.act("put", "card2");
-    });
-    await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
-    await page.evaluate(() => {
-      const b = battleScene.quest.things.find(t => t.type === "fr-board")?.board;
-      b.act("go", "exit");
-    });
+    const frMove = async (item, dropOrPut, target) => {
+      await page.evaluate(id => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("pick", id), item);
+      await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+      await page.waitForTimeout(220);
+      await page.evaluate(([t, id]) => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act(t, id), [dropOrPut, target]);
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    };
+    await frMove("fire", "drop", "home:A");
+    await frMove("litLamp", "put", "card1");
+    await frMove("ladderWords", "drop", "home:A");
+    await frMove("fire", "put", "card2");
+    await page.evaluate(() => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("go", "exit"));
     await page.waitForFunction(() => Ch1BoardView.isOpen() && Ch1BoardView.getModalState()?.auto === true, null, { timeout: 8000 });
     await assertModalFrame(page, `frames-5-modal-${tag}`, async fl => {
       assert.equal(await fl.locator("img[alt]").count(), 2, "frames-5 iframe 須含 2 張真實 <img alt>");
@@ -471,34 +519,75 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await shot(page, `frames-5-modal-${tag}`);
     await page.evaluate(() => Ch1BoardView.closeModal());
 
-    // 石巨人之廳 5 真實操作放 g_2, g_3, n_chip 並拉桿觸發退件紅框 + 驗證刻字不與觸控鍵重疊
+    const gMove = async (item, slot) => {
+      await page.evaluate(id => battleScene.quest.giant.pick(id), item);
+      await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+      await page.waitForTimeout(220);
+      await page.evaluate(sl => battleScene.quest.giant.put(sl), slot);
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    };
+
+    // 石巨人之廳 5 真實搬運放 g_2, g_3, n_chip 並拉桿觸發退件紅框 + 驗證刻字/引線不與觸控鍵重疊
     await enter(page, "giant-5", "to-4");
-    await page.evaluate(() => {
-      const b = battleScene.quest.giant;
-      b.state.at.g_2 = "slot_1"; b.state.at.g_3 = "slot_2"; b.state.at.n_chip = "slot_3";
-      b.refresh(); b.use("wake");
-    });
+    await gMove("g_2", "slot_1");
+    await gMove("g_3", "slot_2");
+    await gMove("n_chip", "slot_3");
+    await page.evaluate(() => battleScene.quest.giant.use("wake"));
     await page.waitForFunction(() => battleScene.quest.giant.wall.getView().error, null, { timeout: 6000 });
     await waitBannerGone(page);
     await page.waitForTimeout(250);
     await waitTagNoOverlap(page, `giant-5-${tag}`);
     await shot(page, `giant-5-err-${tag}`);
 
-    // 石巨人之廳 3 真實裝上身石、圓石、方石並拉桿觸發解開自動彈窗
+    // 石巨人之廳 3 真實搬運裝身石、圓石、方石並驗證按 B 開石板點擊預覽後 Esc 仍可關閉
     await enter(page, "giant-3", "to-2");
     await waitTagNoOverlap(page, `giant-3-${tag}`);
-    await page.evaluate(() => {
-      const b = battleScene.quest.giant;
-      b.state.at.body = "slot_body"; b.state.at.gauge = "slot_gold_round"; b.state.at.name = "slot_square";
-      b.refresh(); b.use("wake");
-    });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(900);
+    const hostBox = await page.locator("#ch1BoardFrameHost").boundingBox();
+    assert.ok(hostBox && hostBox.width > 50, "預覽外框須可見");
+    await page.mouse.click(hostBox.x + hostBox.width * 0.45, hostBox.y + 40);
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen() && !phaserGame.scene.isPaused("Explore"), null, { timeout: 3000 });
+
+    await gMove("body", "slot_body");
+    await gMove("gauge", "slot_gold_round");
+    await gMove("name", "slot_square");
+    await page.evaluate(() => battleScene.quest.giant.use("wake"));
     await page.waitForFunction(() => Ch1BoardView.isOpen() && Ch1BoardView.getModalState()?.auto === true, null, { timeout: 8000 });
     await assertModalFrame(page, `giant-3-modal-${tag}`, async fl => {
       assert.equal(await fl.locator('input[type="number"][required]').count(), 1, "giant-3 iframe 須含 type=number required");
+      assert.ok((await fl.locator(".hl").count()) <= 1, "giant-3 解開右側不應同時高亮多欄");
     });
     await page.waitForTimeout(200);
     await shot(page, `giant-3-modal-${tag}`);
     await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 石巨人之廳 8 鏡頭捲動至右側爐槽與拉桿區（對齊玩家操作爐槽與喚醒桿時的實際右緣視角），驗證標籤/引線不互疊也不壓觸控鍵
+    await enter(page, "giant-8", "to-7");
+    await page.evaluate(() => {
+      const s = battleScene;
+      s.cameras.main.stopFollow();
+      s.cameras.main.scrollX = Math.max(0, Math.min(s.worldW - s.scale.width, 1340 - s.scale.width / 2));
+    });
+    await page.waitForTimeout(200);
+    await waitTagNoOverlap(page, `giant-8-scrolled-${tag}`);
+    if (vp.width === 844) {
+      // 驗證 giant-8 重看模式首屏（免捲動）看得到核准起身按鈕並留截圖
+      await page.evaluate(() => Ch1BoardView.openSaved("giant", "8"));
+      await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+      await assertModalFrame(page, "giant-8-saved-844x390", async fl => {
+        const btnBox = await fl.locator("button").boundingBox();
+        const hBox = await page.locator("#ch1BoardFrameHost").boundingBox();
+        assert.ok(btnBox && hBox, "須量到核准起身鈕與預覽外框");
+        assert.ok(btnBox.y + btnBox.height <= hBox.y + hBox.height + 2, `giant-8 核准起身鈕超出首屏：btnBottom=${btnBox.y + btnBox.height}, hostBottom=${hBox.y + hBox.height}`);
+      });
+      await page.waitForTimeout(200);
+      await shot(page, "giant-8-saved-844x390");
+      await page.evaluate(() => Ch1BoardView.closeModal());
+    }
 
     // 守衛答錯 HTML 示範截圖：強制顯示 #journalSaved 時答題卡須隱藏之不遮字
     await enter(page, "frames-9", "back");

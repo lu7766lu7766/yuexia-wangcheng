@@ -199,6 +199,7 @@
     ladder: '<svg viewBox="0 0 80 48" width="80" height="48" aria-hidden="true"><rect width="80" height="48" rx="4" fill="#272038"/><line x1="28" y1="4" x2="22" y2="44" stroke="#f59e0b" stroke-width="4"/><line x1="52" y1="4" x2="58" y2="44" stroke="#f59e0b" stroke-width="4"/><path d="M26 12h28M25 22h30M23 32h34" stroke="#fbbf24" stroke-width="3"/></svg>',
     empty: '<svg viewBox="0 0 80 48" width="80" height="48" aria-hidden="true"><rect x="2" y="2" width="76" height="44" rx="4" fill="#e5e7eb" stroke="#9ca3af" stroke-dasharray="4 3" stroke-width="2"/><text x="40" y="29" text-anchor="middle" font-size="13" fill="#4b5563">待放圖</text></svg>',
     brokenImg: '<svg viewBox="0 0 80 48" width="80" height="48" aria-hidden="true"><rect x="2" y="2" width="76" height="44" rx="4" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/><line x1="28" y1="14" x2="52" y2="34" stroke="#dc2626" stroke-width="3"/><line x1="52" y1="14" x2="28" y2="34" stroke="#dc2626" stroke-width="3"/></svg>',
+    decoBorder: '<svg viewBox="0 0 80 48" width="80" height="48" aria-hidden="true"><rect width="80" height="48" rx="4" fill="#231c2e"/><rect x="6" y="8" width="68" height="32" rx="3" fill="none" stroke="#d9b465" stroke-width="2.5" stroke-dasharray="6 3"/><path d="M12 24h56M20 14l4 10-4 10M60 14l-4 10 4 10" fill="none" stroke="#fde68a" stroke-width="2"/></svg>',
   };
 
   function svgDataUri(name) {
@@ -213,32 +214,42 @@
 
   const DOC_CSS = [
     "*{box-sizing:border-box}",
-    "body{margin:0;padding:12px 14px;background:#f5f2e8;color:#1e2430;font:14px/1.55 'PingFang TC','Noto Sans TC',sans-serif}",
-    "h1{margin:2px 0 6px;font-size:21px;line-height:1.25;border-left:4px solid #35548d;padding-left:8px}",
-    "h2{margin:4px 0 4px 8px;font-size:16px;line-height:1.25;color:#27406b}",
-    "h3{margin:2px 0 4px 20px;font-size:14px;line-height:1.25;color:#475569}",
-    "header,main,footer,section{display:block;padding:6px 8px;margin:4px 0;border:1px solid #94a3b8;border-radius:5px;background:#fff}",
-    "p{margin:6px 0;padding:4px 7px;background:#fff;border:1px solid #d6d0c4;border-radius:4px}",
-    "ol,ul{margin:4px 0 6px;padding-left:24px}",
+    "body{margin:0;padding:8px 11px;background:#f5f2e8;color:#1e2430;font:13.5px/1.42 'PingFang TC','Noto Sans TC',sans-serif}",
+    "h1{margin:2px 0 5px;font-size:20px;line-height:1.22;border-left:4px solid #35548d;padding-left:8px}",
+    "h2{margin:3px 0 3px 8px;font-size:15.5px;line-height:1.22;color:#27406b}",
+    "h3{margin:2px 0 3px 20px;font-size:13.5px;line-height:1.22;color:#475569}",
+    "header,main,footer,section{display:block;padding:4px 7px;margin:3px 0;border:1px solid #94a3b8;border-radius:5px;background:#fff}",
+    "p{margin:5px 0;padding:4px 7px;background:#fff;border:1px solid #d6d0c4;border-radius:4px}",
+    "ol,ul{margin:4px 0 5px;padding-left:24px}",
     "li{margin:2px 0}",
     "img{display:block;flex:0 0 auto;border-radius:4px}",
     "a{color:#1d4ed8;text-decoration:underline;font-weight:700}",
     ".off{color:#64748b;text-decoration:none;background:#e2e8f0;padding:1px 6px;border-radius:3px}",
     ".hl{outline:2px solid #d97706;outline-offset:1px;background:#fef3c7!important}",
     ".err{outline:2px solid #dc2626;outline-offset:1px;background:#fee2e2!important;color:#991b1b}",
-    ".note{font-size:12px;color:#475569;margin-top:6px;background:#ece7da;border-color:#c8c0ad}",
-    ".row{display:flex;gap:10px;align-items:center;margin:6px 0;padding:6px;background:#fff;border:1px solid #d6d0c4;border-radius:5px}",
-    ".say{flex:1;padding:6px 8px;border-radius:6px;background:#1e293b;color:#f8fafc;font-size:13px}",
+    ".note{font-size:12px;color:#475569;margin:4px 0 0;padding:3px 6px;background:#ece7da;border-color:#c8c0ad}",
+    ".row{display:flex;gap:10px;align-items:center;margin:5px 0;padding:5px 6px;background:#fff;border:1px solid #d6d0c4;border-radius:5px}",
+    ".say{flex:1;padding:5px 7px;border-radius:6px;background:#1e293b;color:#f8fafc;font-size:12.5px}",
     ".say.ok{border:2px solid #22c55e}.say.bad{border:2px solid #ef4444}",
-    ".box{padding:6px 8px;margin:4px 0;border:1px solid #94a3b8;border-radius:5px;background:#fff}",
-    ".badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 5px;border-radius:3px;background:#e2e8f0;color:#1e293b;margin-right:4px}",
+    ".box{padding:5px 7px;margin:3px 0;border:1px solid #94a3b8;border-radius:5px;background:#fff}",
+    ".badge{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 4px;border-radius:3px;background:#e2e8f0;color:#1e293b;margin-right:3px}",
     ".ok-tag{background:#dcfce7;color:#166534}.bad-tag{background:#fee2e2;color:#991b1b}",
-    "form{display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px}",
-    "label{font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}",
-    "input{width:110px;padding:3px 6px;border:1px solid #94a3b8;border-radius:4px;font-size:14px;background:#f8fafc;color:#0f172a}",
+    "form{display:flex;flex-direction:column;gap:5px;padding:6px 8px;background:#fff;border:1px solid #cbd5e1;border-radius:6px}",
+    "label{font-weight:700;font-size:12.5px;display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}",
+    "input{width:96px;padding:2px 5px;border:1px solid #94a3b8;border-radius:4px;font-size:13px;background:#f8fafc;color:#0f172a}",
     "input.req{border:2px solid #d97706}",
-    "button{align-self:flex-start;padding:4px 12px;border-radius:4px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:13px;font-weight:700}",
-    "nav{display:flex;gap:6px;margin-bottom:8px;padding:4px 6px;background:#e2e8f0;border-radius:4px}",
+    "button{align-self:flex-start;padding:3px 11px;border-radius:4px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:12.5px;font-weight:700}",
+    ".g8-lands{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}",
+    ".g8-lands>header,.g8-lands>main,.g8-lands>footer{margin:0;padding:3px 4px;font-size:11.5px;line-height:1.25;text-align:center}",
+    ".g8-lands .badge{display:block;margin:0 0 1px;font-size:10px}",
+    ".g8-form{padding:5px 7px;gap:4px}",
+    ".g8-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:center}",
+    ".g8-fields label{font-size:11.5px;gap:3px;flex-wrap:nowrap;white-space:nowrap}",
+    ".g8-fields input{width:54px;padding:2px 4px;font-size:12px}",
+    ".g8-fields .badge{font-size:9.5px;padding:0 3px;margin:0}",
+    ".g8-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px}",
+    ".g8-note{margin:0;padding:2px 5px;font-size:11px;line-height:1.25}",
+    "nav{display:flex;gap:6px;margin-bottom:6px;padding:4px 6px;background:#e2e8f0;border-radius:4px}",
     "nav a{padding:2px 8px;border-radius:3px;font-size:12px;font-weight:700;text-decoration:none}",
     "nav a.on{background:#1d4ed8;color:#fff}nav a.dim{background:#cbd5e1;color:#475569}",
     ".stamp{display:inline-block;border:2px solid #15803d;color:#15803d;padding:1px 6px;border-radius:4px;font-weight:700;font-size:12px;transform:rotate(-2deg)}",
@@ -367,7 +378,8 @@
         h2 ? "<h2>城門時辰</h2>" : "<!-- 待放 <h2> -->",
         h3 ? "<h3>遲到罰搬磚</h3>" : "<!-- 待放 <h3> -->",
       ];
-      const clsOf = slot => hitSlot === slot ? ' class="hl"' : "";
+      const activeSlot = hitSlot || (solved ? "top-slot" : "");
+      const clsOf = slot => activeSlot === slot ? ' class="hl"' : "";
       body = (h1 ? `<h1${clsOf("base-slot")}>石骨城宵禁</h1>` : '<p class="note">（還沒立主標 h1）</p>') +
         (h2 ? `<h2${clsOf("mid-slot")}>城門時辰</h2>` : "") +
         (h3 ? `<h3${clsOf("top-slot")}>遲到罰搬磚</h3>` : "") +
@@ -398,10 +410,11 @@
         wallBlocks = [{ kind: "p", text: "掉鐵鞋 偷吃滷蛋（同段）", err: true }];
         hl = { line: 1, part: "whole", reason: "單 p 兩事擠同段" };
       } else if (sl && sr) {
+        const activeSplit = hitSlot === "split-left" || hitSlot === "split-right" ? hitSlot : "split-right";
         sourceLines = ["<p>掉了一隻鐵鞋</p>", "<p>誰偷吃滷蛋</p>"];
-        body = `<p class="hl">掉了一隻鐵鞋</p><p class="hl">誰偷吃滷蛋</p><p class="note">要變成兩個段落，就用兩個 p。</p>`;
+        body = `<p${activeSplit === "split-left" ? ' class="hl"' : ""}>掉了一隻鐵鞋</p><p${activeSplit === "split-right" ? ' class="hl"' : ""}>誰偷吃滷蛋</p><p class="note">要變成兩個段落，就用兩個 p。</p>`;
         wallBlocks = [{ kind: "p", text: "掉了一隻鐵鞋" }, { kind: "p", text: "誰偷吃滷蛋" }];
-        hl = { line: hitSlot === "split-left" ? 1 : 2, part: hitSlot || "split-right", reason: "拆兩 p 變兩段" };
+        hl = { line: activeSplit === "split-left" ? 1 : 2, part: activeSplit, reason: "拆兩 p 變兩段" };
         usedDiff = !!hitSlot;
       } else if (sl || sr) {
         sourceLines = [sl ? "<p>掉了一隻鐵鞋</p>" : "<!-- 待放左 p -->", sr ? "<p>誰偷吃滷蛋</p>" : "<!-- 待放右 p -->"];
@@ -495,12 +508,13 @@
       lineMap["mid-right"] = sourceLines.length + 1;
       sourceLines.push(mr ? `<h2>${rightLabel}</h2>` : "<!-- 待放右 <h2> -->");
       if (tr) { lineMap["top-right"] = sourceLines.length + 1; sourceLines.push("  <h3>趕蝙蝠</h3>"); }
-      const c = slot => hitSlot === slot ? ' class="hl"' : "";
+      const activeSlot5 = hitSlot && lineMap[hitSlot] ? hitSlot : (tr ? "top-right" : tl ? "top-left" : "");
+      const c = slot => activeSlot5 === slot ? ' class="hl"' : "";
       body = (h1 ? `<h1${c("base-slot")}>值夜表</h1>` : '<p class="note">（先立 h1）</p>') +
         (ml ? `<h2${c("mid-left")}>${leftLabel}</h2>` : "") +
-        (tl ? `<h3 class="${hitSlot === "top-left" || !hitSlot ? "hl" : ""}">點燈</h3>` : "") +
+        (tl ? `<h3${c("top-left")}>點燈</h3>` : "") +
         (mr ? `<h2${c("mid-right")}>${rightLabel}</h2>` : "") +
-        (tr ? `<h3 class="${hitSlot === "top-right" || !hitSlot ? "hl" : ""}">趕蝙蝠</h3>` : "") +
+        (tr ? `<h3${c("top-right")}>趕蝙蝠</h3>` : "") +
         '<p class="note">同一顆 h3 放在哪座塔，就掛在哪一班底下。</p>';
       wallBlocks = [
         { kind: "h1", text: h1 ? "值夜表" : "待放 h1", dim: !h1 },
@@ -508,7 +522,8 @@
         { kind: "h2", text: mr ? `${rightLabel}${tr ? " › 趕蝙蝠" : ""}` : "右班空", dim: !mr },
       ];
       if (hitSlot && lineMap[hitSlot]) {
-        hl = { line: lineMap[hitSlot], part: hitSlot, reason: hitSlot === "top-right" ? "h3 移到右班" : hitSlot === "top-left" ? "h3 掛在左班" : `更新 ${slotTag("stack", r, hitSlot)}` };
+        const verb = diff.kind === "remove" ? "移開" : "更新";
+        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `${verb} ${slotTag("stack", r, hitSlot)}` : hitSlot === "top-right" ? "h3 移到右班" : hitSlot === "top-left" ? "h3 掛在左班" : `${verb} ${slotTag("stack", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = tr ? { line: lineMap["top-right"] || sourceLines.length, part: "top-right", reason: "h3 移到右班" }
@@ -538,13 +553,14 @@
       }
       if (s3) { lineMap["stair-3"] = sourceLines.length + 1; sourceLines.push("  <li>鎖門</li>"); }
       sourceLines.push("</ol>");
+      const activeSlot7 = hitSlot || (m ? (subPairs[0]?.[0] || "mount") : s3 ? "stair-3" : "");
       const inner = m
-        ? `<ul>${subPairs.length ? subPairs.map(([sl, i]) => `<li class="${hitSlot === sl || !hitSlot ? "hl" : ""}">${i === "three" ? "掃把" : "水桶"}</li>`).join("") : `<li${hitSlot === "mount" ? ' class="hl"' : ""}>（子清單待放）</li>`}</ul>`
+        ? `<ul>${subPairs.length ? subPairs.map(([sl, i]) => `<li${activeSlot7 === sl ? ' class="hl"' : ""}>${i === "three" ? "掃把" : "水桶"}</li>`).join("") : `<li${activeSlot7 === "mount" ? ' class="hl"' : ""}>（子清單待放）</li>`}</ul>`
         : "";
       body = `<ol>` +
-        (s1 ? `<li${hitSlot === "stair-1" ? ' class="hl"' : ""}>搬桌</li>` : "") +
-        (s2 ? `<li${hitSlot === "stair-2" ? ' class="hl"' : ""}>清溝${inner}</li>` : "") +
-        (s3 ? `<li class="${hitSlot === "stair-3" || solved ? "hl" : ""}">鎖門</li>` : "") +
+        (s1 ? `<li${activeSlot7 === "stair-1" ? ' class="hl"' : ""}>搬桌</li>` : "") +
+        (s2 ? `<li${activeSlot7 === "stair-2" ? ' class="hl"' : ""}>清溝${inner}</li>` : "") +
+        (s3 ? `<li${activeSlot7 === "stair-3" ? ' class="hl"' : ""}>鎖門</li>` : "") +
         `</ol>` +
         '<p class="note">本章的 li 放在 ol 或 ul 裡；子清單 ul 裝在第二個 li 裡面。</p>';
       wallBlocks = [
@@ -552,7 +568,7 @@
         { kind: "ul", text: m ? `子清單：${subItems.join("、") || "空"}` : "無子清單", dim: !m },
       ];
       if (hitSlot && lineMap[hitSlot]) {
-        hl = { line: lineMap[hitSlot], part: hitSlot, reason: hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? "拆橋補回第三項" : `更新 ${slotTag("stack", r, hitSlot)}` };
+        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${slotTag("stack", r, hitSlot)}` : hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? "拆橋補回第三項" : `更新 ${slotTag("stack", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = m
@@ -581,14 +597,15 @@
         sourceLines.push(`<ul>${core ? "<li>觀景橋芯</li>" : "<!-- 待放一項 -->"}</ul>`);
       }
       if (!sourceLines.length) sourceLines = ["<!-- 拆開整框露出石座 -->"];
-      const c = slot => hitSlot === slot ? ' class="hl"' : "";
+      const activeSlot8 = hitSlot || (core ? "bridge-core" : h3 ? "top-slot" : "");
+      const c = slot => activeSlot8 === slot ? ' class="hl"' : "";
       body = (sl ? `<p${c("split-left")}>城門簡介</p>` : "") +
         (sr ? `<p${c("split-right")}>參觀須知</p>` : "") +
         (!sl && !sr ? '<p class="err">全框壓住石座，還沒分成兩段 p。</p>' : "") +
         (h1 ? `<h1${c("base-slot")}>石骨城導覽</h1>` : "") +
         (h2 ? `<h2${c("mid-slot")}>高塔區</h2>` : "") +
         (h3 ? `<h3${c("top-slot")}>觀景台</h3>` : "") +
-        (m ? `<ul>${core ? `<li class="${hitSlot === "bridge-core" || solved ? "hl" : ""}">觀景橋芯</li>` : "<li>（待放景點）</li>"}</ul>` : "") +
+        (m ? `<ul>${core ? `<li${c("bridge-core")}>觀景橋芯</li>` : `<li${c("bridge-mount")}>（待放景點）</li>`}</ul>` : "") +
         '<p class="note">本房橋芯只有一顆，ul 裡只列一項景點。</p>';
       wallBlocks = [
         { kind: "p", text: sl && sr ? "兩段簡介已分" : "拆開 p 露石座", dim: !(sl && sr), err: !(sl && sr) },
@@ -596,7 +613,7 @@
         { kind: "ul", text: core ? "• 觀景橋芯（1項）" : "景點待放", dim: !core },
       ];
       if (hitSlot && lineMap[hitSlot]) {
-        hl = { line: lineMap[hitSlot], part: hitSlot, reason: hitSlot === "bridge-core" ? "景點 li 就位" : `更新 ${slotTag("stack", r, hitSlot)}` };
+        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${slotTag("stack", r, hitSlot)}` : hitSlot === "bridge-core" ? "景點 li 就位" : `更新 ${slotTag("stack", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = core ? { line: lineMap["bridge-core"] || sourceLines.length, part: "bridge-core", reason: "景點 li 就位" }
@@ -782,10 +799,12 @@
         `<img src="${bf ? PIC_SRC[bf] : ""}" alt="跨過缺口的石橋">`,
         `<img src="${lf ? PIC_SRC[lf] : ""}" alt="照亮暗處的燈">`,
       ];
+      const unlocked4 = (!!prev && !prev.on?.door4 && !!on.door4) || (diff?.kind === "put" && diff.to === "lock4");
+      const activeSlot = unlocked4 ? "door4" : (hitSlot || (diff?.kind === "on" && diff.key === "door4" ? "door4" : ""));
       const dBadge = (num, occ, active, slot) => {
-        const cls = hitSlot === slot ? " hl" : "";
+        const cls = activeSlot === slot ? " hl" : "";
         return active
-          ? `<a class="badge ok-tag${cls}" href="#${esc(occ)}">門${num} 可連</a>`
+          ? `<a tabindex="-1" class="badge ok-tag${cls}" href="#${esc(occ)}">門${num} 可連</a>`
           : `<span class="badge${cls}">${num === 4 ? "門4 上鎖" : `門${num} 失效`}</span>`;
       };
       body = `<p>${dBadge(1, d1, !!d1, "door1")} ${dBadge(2, d2, !!d2, "door2")} ${dBadge(3, d3, !!d3, "door3")} ${dBadge(4, d4, d4Open, "door4")}</p>` +
@@ -797,7 +816,10 @@
         { kind: "img", text: `橋:${bf ? "有" : "空"} 燈:${lf ? "亮" : "暗"}`, dim: !bf && !lf },
       ];
       const map8 = { door1: 1, door2: 2, door3: 3, door4: 4, bridgeFrame: 5, lampFrame: 6 };
-      if (hitSlot && map8[hitSlot]) {
+      if (unlocked4) {
+        hl = { line: 4, part: "door4", reason: "第四門開鎖啟用" };
+        usedDiff = true;
+      } else if (hitSlot && map8[hitSlot]) {
         const lineNum = map8[hitSlot];
         const reason = lineNum <= 4
           ? (diff.kind === "put" ? `門${lineNum}連結啟用` : `門${lineNum}牌已撤下`)
@@ -856,29 +878,37 @@
   };
   const isNumItem = id => ["gauge", "gauge_alt", "g_1", "g_2", "g_3", "g_4", "g_5"].includes(id);
 
-  function renderGiantInput(id, label, expectedType, required, occ, errSlot, errReason, hitSlot) {
+  function resolveGiantErrReason(at, errSlot, errReason) {
+    if (errReason === "too_low" && errSlot && !occupant(at, errSlot)) return "missing_required";
+    return errReason;
+  }
+
+  function renderGiantInput(id, label, expectedType, required, occ, activeErrId, hitId, compact = false) {
     const raw = occ ? (GIANT_VAL[occ] || occ) : "";
     const badType = expectedType === "number" && occ && !isNumItem(occ);
     const badText = expectedType === "text" && occ && isNumItem(occ);
     const mismatch = badType || badText;
-    const isErr = errSlot === id || mismatch;
-    const cls = [required ? "req" : "", isErr ? "err" : (hitSlot === id || occ) ? "hl" : ""].filter(Boolean).join(" ");
+    const isErr = activeErrId === id;
+    const isHl = !isErr && hitId === id;
+    const cls = [required ? "req" : "", isErr ? "err" : isHl ? "hl" : ""].filter(Boolean).join(" ");
     const domVal = badType ? "" : raw;
-    const extraBadge = badType
-      ? `<span class="badge bad-tag">放入「${esc(raw)}」非數字</span>`
-      : badText
-        ? `<span class="badge bad-tag">放入數字「${esc(raw)}」非徽記</span>`
-        : required
-          ? '<span class="badge">required</span>'
-          : '<span class="badge">選填</span>';
-    return `<label for="${esc(id)}">${esc(label)} <input id="${esc(id)}" type="${expectedType}"${required ? " required" : ""}${cls ? ` class="${cls}"` : ""} readonly value="${esc(domVal)}"> ${extraBadge}</label>`;
+    const extraBadge = isErr && badType
+      ? `<span class="badge bad-tag">${compact ? `「${esc(raw)}」非數字` : `放入「${esc(raw)}」非數字`}</span>`
+      : isErr && badText
+        ? `<span class="badge bad-tag">${compact ? `「${esc(raw)}」非徽記` : `放入數字「${esc(raw)}」非徽記`}</span>`
+        : !isErr && mismatch
+          ? `<span class="badge">${compact ? `放「${esc(raw)}」` : `目前放入「${esc(raw)}」`}</span>`
+          : required
+            ? `<span class="badge">${compact ? "必填" : "required"}</span>`
+            : '<span class="badge">選填</span>';
+    return `<label for="${esc(id)}">${esc(label)} <input tabindex="-1" id="${esc(id)}" type="${expectedType}"${required ? " required" : ""}${cls ? ` class="${cls}"` : ""} readonly value="${esc(domVal)}"> ${extraBadge}</label>`;
   }
 
   function renderGiant(r, st, prev) {
     const at = st.at, on = st.on, seen = st.seen;
     const diff = detectDiff(prev, st);
     const hitSlot = diff?.kind === "put" ? diff.to : diff?.kind === "remove" ? diff.from : "";
-    let file = "hall.html", title = "石巨人之廳", sourceLines = [], body = "", wallBlocks = [], error = false, solved = false, demoNotice = "", tabs = null;
+    let file = "hall.html", title = "石巨人之廳", sourceLines = [], body = "", wallBlocks = [], error = false, solved = false, demoNotice = "", tabs = null, frameHeight = 205;
     let hl = { line: 1, part: "", reason: "等待組裝" };
     let usedDiff = false;
 
@@ -886,31 +916,37 @@
       file = "index.html"; title = "公所首頁";
       const top = occupant(at, "slot_head"), mid = occupant(at, "slot_body"), bot = occupant(at, "slot_foot");
       const orderOk = top === "head" && mid === "body" && bot === "foot";
-      error = !!(seen.wobble?.length) || (!!(top || mid || bot) && !orderOk && ((top && top !== "head") || (mid && mid !== "body") || (bot && bot !== "foot")));
+      const isWrongAt = (slot, occ) => !!occ && ((slot === "slot_head" && occ !== "head") || (slot === "slot_body" && occ !== "body") || (slot === "slot_foot" && occ !== "foot"));
+      const firstWrongSlot = seen.wobble?.[0]
+        || (hitSlot && isWrongAt(hitSlot, occupant(at, hitSlot)) ? hitSlot : "")
+        || [["slot_head", top], ["slot_body", mid], ["slot_foot", bot]].find(([sl, oc]) => isWrongAt(sl, oc))?.[0]
+        || "";
+      error = !!(seen.wobble?.length) || !!firstWrongSlot;
       solved = !!(seen.awake && orderOk);
       const line = occ => occ ? `${BODY_TAG[occ]}${BODY_TEXT[occ]}${BODY_CLOSE[occ]}` : "<!-- 空槽 -->";
       sourceLines = [line(top), line(mid), line(bot)];
       const el = (occ, pos, slot) => {
-        if (!occ) return `<div class="box" style="color:#94a3b8">（${pos === "top" ? "上槽" : pos === "mid" ? "中槽" : "下槽"}空）</div>`;
-        const wrong = (pos === "top" && occ !== "head") || (pos === "mid" && occ !== "body") || (pos === "bot" && occ !== "foot");
+        if (!occ) return `<div class="box${hitSlot === slot ? " hl" : ""}" style="color:#94a3b8">（${pos === "top" ? "上槽" : pos === "mid" ? "中槽" : "下槽"}空）</div>`;
+        const wrong = isWrongAt(slot, occ);
         const tagName = occ === "head" ? "header" : occ === "body" ? "main" : "footer";
-        const cls = wrong ? "err" : hitSlot === slot || solved ? "hl" : "";
+        const cls = wrong ? "err" : hitSlot === slot ? "hl" : "";
         return `<${tagName}${cls ? ` class="${cls}"` : ""}><span class="badge">${esc(BODY_TAG[occ])}</span> ${BODY_TEXT[occ]}</${tagName}>`;
       };
       body = el(top, "top", "slot_head") + el(mid, "mid", "slot_body") + el(bot, "bot", "slot_foot") +
         '<p class="note">沒有另外設定樣式時，寫在前面的先出現，標籤名不會自動排位置。</p>';
       wallBlocks = [
-        { kind: "sec", text: top ? `上：${BODY_TAG[top]}` : "上槽空", err: !!(top && top !== "head"), dim: !top },
-        { kind: "sec", text: mid ? `中：${BODY_TAG[mid]}` : "中槽空", err: !!(mid && mid !== "body"), dim: !mid },
-        { kind: "sec", text: bot ? `下：${BODY_TAG[bot]}` : "下槽空", err: !!(bot && bot !== "foot"), dim: !bot },
+        { kind: "sec", text: top ? `上：${BODY_TAG[top]}` : "上槽空", err: isWrongAt("slot_head", top), dim: !top },
+        { kind: "sec", text: mid ? `中：${BODY_TAG[mid]}` : "中槽空", err: isWrongAt("slot_body", mid), dim: !mid },
+        { kind: "sec", text: bot ? `下：${BODY_TAG[bot]}` : "下槽空", err: isWrongAt("slot_foot", bot), dim: !bot },
       ];
       const map2 = { slot_head: 1, slot_body: 2, slot_foot: 3 };
       if (!error && hitSlot && map2[hitSlot]) {
-        hl = { line: map2[hitSlot], part: hitSlot, reason: `放入 ${slotTag("giant", r, hitSlot)}` };
+        const verb = diff.kind === "remove" ? "移開" : "放入";
+        hl = { line: map2[hitSlot], part: hitSlot, reason: `${verb} ${slotTag("giant", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = solved ? { line: 1, part: "slot_head", reason: "語意順序正確" }
-          : error ? { line: map2[seen.wobble?.[0]] || 1, part: seen.wobble?.[0] || "slot_head", reason: "照錯的順序顯示" }
+          : error ? { line: map2[firstWrongSlot] || 1, part: firstWrongSlot || "slot_head", reason: "照錯的順序顯示" }
             : { line: 1, part: "slot_head", reason: "放對頭身腳順序" };
       }
     } else if (r === "3") {
@@ -919,15 +955,18 @@
       const numVal = num ? (GIANT_VAL[num] || num) : "";
       const sqVal = sq ? (GIANT_VAL[sq] || sq) : "";
       const errSlot = seen.firstError?.slot;
-      const errReason = seen.firstError?.reason;
+      const dispReason = resolveGiantErrReason(at, errSlot, seen.firstError?.reason);
       const numMismatch = !!(num && !isNumItem(num));
       const sqMismatch = !!(sq && isNumItem(sq));
-      error = !!errSlot || numMismatch || sqMismatch;
+      const activeErrSlot = errSlot || (numMismatch ? "slot_gold_round" : sqMismatch ? "slot_square" : "");
+      const activeErrId = activeErrSlot === "slot_gold_round" ? "qty" : activeErrSlot === "slot_square" ? "seal" : "";
+      error = !!activeErrSlot;
       solved = !!(seen.awake && core === "body" && num && isNumItem(num));
-      if (errSlot === "slot_gold_round" && errReason === "missing_required") {
+      frameHeight = errSlot ? 248 : 205;
+      if (errSlot && dispReason === "missing_required") {
         demoNotice = "示範提示：請填寫這一格";
-      } else if (errSlot && errReason) {
-        demoNotice = `第一個錯處：${GIANT_ERR_TEXT[errReason] || "有錯處"}`;
+      } else if (errSlot && dispReason) {
+        demoNotice = `第一個錯處：${GIANT_ERR_TEXT[dispReason] || "有錯處"}`;
       }
       sourceLines = [
         "<form>",
@@ -938,27 +977,30 @@
         `  <button type="submit">送出</button>`,
         "</form>",
       ];
+      const activeHitId = !error ? (hitSlot === "slot_gold_round" ? "qty" : hitSlot === "slot_square" ? "seal" : "") : "";
       body = `<form>` +
-        renderGiantInput("qty", "人數", "number", true, num, errSlot === "slot_gold_round" ? "qty" : "", errReason, hitSlot === "slot_gold_round" ? "qty" : "") +
-        renderGiantInput("seal", "日徽", "text", false, sq, errSlot === "slot_square" ? "seal" : "", errReason, hitSlot === "slot_square" ? "seal" : "") +
-        `<button type="button">送出</button></form>` +
-        (errSlot ? `<p class="err">第一個錯處：${esc(GIANT_ERR_TEXT[errReason] || "型別與槽位不符")}</p>` : "") +
+        renderGiantInput("qty", "人數", "number", true, num, activeErrId, activeHitId) +
+        renderGiantInput("seal", "日徽", "text", false, sq, activeErrId, activeHitId) +
+        `<button tabindex="-1" type="button">送出</button></form>` +
+        (errSlot ? `<p class="err">第一個錯處：${esc(GIANT_ERR_TEXT[dispReason] || "型別與槽位不符")}</p>` : "") +
         '<p class="note">required 只擋沒填；型別由 type 管，number 也收得下負數。</p>';
       wallBlocks = [
-        { kind: "inp", text: `人數:${numVal || "未填"} (必填)`, err: errSlot === "slot_gold_round" || numMismatch },
-        { kind: "inp", text: `日徽:${sqVal || "略"} (選填)`, err: errSlot === "slot_square" || sqMismatch, dim: !sq },
+        { kind: "inp", text: `人數:${numVal || "未填"} (必填)`, err: activeErrSlot === "slot_gold_round" },
+        { kind: "inp", text: `日徽:${sqVal || "略"} (選填)`, err: activeErrSlot === "slot_square", dim: !sq },
       ];
       if (!error && (hitSlot === "slot_gold_round" || hitSlot === "slot_square")) {
-        hl = { line: hitSlot === "slot_gold_round" ? 3 : 5, part: hitSlot, reason: hitSlot === "slot_gold_round" ? `填入人數 ${numVal || "空"}` : `填入日徽 ${sqVal || "空"}` };
+        const isRem = diff.kind === "remove";
+        hl = { line: hitSlot === "slot_gold_round" ? 3 : 5, part: hitSlot, reason: isRem ? (hitSlot === "slot_gold_round" ? "移開人數石" : "移開日徽") : (hitSlot === "slot_gold_round" ? `填入人數 ${numVal || "空"}` : `填入日徽 ${sqVal || "空"}`) };
         usedDiff = true;
       } else {
         hl = errSlot === "slot_gold_round"
-          ? { line: 3, part: "slot_gold_round", reason: clip(GIANT_ERR_SHORT[errReason] || "型別與槽位不符") }
+          ? { line: 3, part: "slot_gold_round", reason: clip(GIANT_ERR_SHORT[dispReason] || "型別與槽位不符") }
           : errSlot === "slot_square"
-            ? { line: 5, part: "slot_square", reason: clip(GIANT_ERR_SHORT[errReason] || "型別與槽位不符") }
+            ? { line: 5, part: "slot_square", reason: clip(GIANT_ERR_SHORT[dispReason] || "型別與槽位不符") }
             : numMismatch ? { line: 3, part: "slot_gold_round", reason: "型別與槽位不符" }
-              : solved ? { line: 6, part: "wake", reason: "登記送出成功" }
-                : { line: 3, part: "slot_gold_round", reason: "數字必填日徽選" };
+              : sqMismatch ? { line: 5, part: "slot_square", reason: "型別與槽位不符" }
+                : solved ? { line: 6, part: "wake", reason: "登記送出成功" }
+                  : { line: 3, part: "slot_gold_round", reason: "數字必填日徽選" };
       }
     } else if (r === "4") {
       file = "landmarks.html"; title = "公所地標";
@@ -990,7 +1032,8 @@
       ];
       const map4 = { slot_1: 1, slot_2: 2, slot_3: 3 };
       if (!error && hitSlot && map4[hitSlot]) {
-        hl = { line: map4[hitSlot], part: hitSlot, reason: `放入 ${slotTag("giant", r, hitSlot)}` };
+        const verb = diff.kind === "remove" ? "移開" : "放入";
+        hl = { line: map4[hitSlot], part: hitSlot, reason: `${verb} ${slotTag("giant", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = seen.firstError?.reason === "blank_stone"
@@ -1002,9 +1045,12 @@
       file = "pass.html"; title = "夜間通行證";
       const s1 = occupant(at, "slot_1"), s2 = occupant(at, "slot_2"), s3 = occupant(at, "slot_3");
       const errSlot = seen.firstError?.slot;
-      const errReason = seen.firstError?.reason;
+      const dispReason = resolveGiantErrReason(at, errSlot, seen.firstError?.reason);
+      const activeErrId = errSlot === "slot_1" ? "l" : errSlot === "slot_2" ? "r" : errSlot === "slot_3" ? "e" : "";
+      const activeHitId = !errSlot ? (hitSlot === "slot_1" ? "l" : hitSlot === "slot_2" ? "r" : hitSlot === "slot_3" ? "e" : "") : "";
       error = !!errSlot;
       solved = !!seen.awake;
+      frameHeight = errSlot ? 255 : 210;
       sourceLines = [
         "<form>",
         `  <label for="l">左爐</label><input id="l" type="number" value="${GIANT_VAL[s1] || ""}" required>`,
@@ -1013,12 +1059,12 @@
         "  <button>送出</button>",
         "</form>",
       ];
-      const errMsg = seen.firstError ? (GIANT_ERR_TEXT[errReason] || "有錯處") : "";
+      const errMsg = seen.firstError ? (GIANT_ERR_TEXT[dispReason] || "有錯處") : "";
       body = `<form>` +
-        renderGiantInput("l", "左爐", "number", true, s1, errSlot === "slot_1" ? "l" : "", errReason, hitSlot === "slot_1" ? "l" : "") +
-        renderGiantInput("r", "右爐", "number", true, s2, errSlot === "slot_2" ? "r" : "", errReason, hitSlot === "slot_2" ? "r" : "") +
-        renderGiantInput("e", "徽記", "text", true, s3, errSlot === "slot_3" ? "e" : "", errReason, hitSlot === "slot_3" ? "e" : "") +
-        `<button type="button">送出</button></form>` +
+        renderGiantInput("l", "左爐", "number", true, s1, activeErrId, activeHitId) +
+        renderGiantInput("r", "右爐", "number", true, s2, activeErrId, activeHitId) +
+        renderGiantInput("e", "徽記", "text", true, s3, activeErrId, activeHitId) +
+        `<button tabindex="-1" type="button">送出</button></form>` +
         (errMsg ? `<p class="err">第一個錯處：${esc(errMsg)}</p>` : "") +
         '<p class="note">合計 5～6 與完整日徽皆為<b>公所規定</b>，不是 HTML 內建功能。</p>';
       wallBlocks = [
@@ -1026,14 +1072,14 @@
         { kind: "inp", text: `徽記:${GIANT_VAL[s3] || "空"} (公所規定)`, err: errSlot === "slot_3" },
       ];
       if (errSlot === "slot_1" || errSlot === "slot_2" || errSlot === "slot_3") {
-        demoNotice = errReason === "missing_required" ? "示範提示：請填寫這一格" : `第一個錯處：${errMsg}`;
+        demoNotice = dispReason === "missing_required" ? "示範提示：請填寫這一格" : `第一個錯處：${errMsg}`;
       }
       const map5 = { slot_1: 2, slot_2: 3, slot_3: 4 };
       if (!error && hitSlot && map5[hitSlot]) {
         hl = { line: map5[hitSlot], part: hitSlot, reason: diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : `移開 ${hitSlot === "slot_3" ? "徽記" : "動力石"}` };
         usedDiff = true;
       } else {
-        hl = errSlot ? { line: map5[errSlot] || 2, part: errSlot, reason: clip(GIANT_ERR_SHORT[errReason] || "公所規定先改錯") }
+        hl = errSlot ? { line: map5[errSlot] || 2, part: errSlot, reason: clip(GIANT_ERR_SHORT[dispReason] || "公所規定先改錯") }
           : solved ? { line: 5, part: "wake", reason: "通行證已核准" }
             : { line: 2, part: "slot_1", reason: "合計5～6公所規定" };
       }
@@ -1055,7 +1101,7 @@
         `<section class="gate">${latched ? "門閂已鎖" : lowAll ? "下尊就緒" : "下尊待組"}</section>`,
         `<section class="lift">${upAll ? "上尊就緒" : "上尊待組"}</section>`,
       ];
-      body = `<nav><a href="#gate" class="${activeTab === "gate" ? "on" : "dim"}">閘門頁</a><a href="#lift" class="${activeTab === "lift" ? "on" : "dim"}">升空頁</a></nav>` +
+      body = `<nav><a tabindex="-1" href="#gate" class="${activeTab === "gate" ? "on" : "dim"}">閘門頁</a><a tabindex="-1" href="#lift" class="${activeTab === "lift" ? "on" : "dim"}">升空頁</a></nav>` +
         `<div class="grid2">` +
         `<section class="${latched && activeTab === "lift" ? "gray" : activeTab === "gate" ? "hl" : ""}"><b>閘門頁</b><br>${latched ? '<span class="stamp">門閂已鎖</span>' : lowAll ? "三塊就位" : "待組裝"}</section>` +
         `<section class="${upAll ? "hl" : "gray"}"><b>升空頁</b><br>${solved ? '<span class="stamp">已升空</span>' : upAll ? "三塊就位" : "待搬部件"}</section></div>` +
@@ -1075,9 +1121,12 @@
       const h = occupant(at, "slot_head"), b = occupant(at, "slot_body"), f = occupant(at, "slot_foot");
       const pf = occupant(at, "pwr_foot"), pb = occupant(at, "pwr_body"), ph = occupant(at, "pwr_head");
       const errSlot = seen.firstError?.slot;
-      const errReason = seen.firstError?.reason;
+      const dispReason = resolveGiantErrReason(at, errSlot, seen.firstError?.reason);
+      const activeErrId = errSlot === "pwr_foot" ? "l" : errSlot === "pwr_body" ? "e" : errSlot === "pwr_head" ? "r" : "";
+      const activeHitId = !errSlot ? (hitSlot === "pwr_foot" ? "l" : hitSlot === "pwr_body" ? "e" : hitSlot === "pwr_head" ? "r" : "") : "";
       error = !!errSlot || !!(seen.wobble?.length);
       solved = !!seen.awake;
+      frameHeight = errSlot ? 245 : 206;
       const structLine = [
         h ? `${BODY_TAG[h]}${BODY_TEXT[h]}${BODY_CLOSE[h]}` : "",
         b ? `${BODY_TAG[b]}${BODY_TEXT[b]}${BODY_CLOSE[b]}` : "",
@@ -1092,32 +1141,32 @@
         "  <button>核准起身</button>",
         "</form>",
       ];
-      const errMsg = seen.firstError ? (GIANT_ERR_TEXT[errReason] || "有錯處") : "";
+      const errMsg = seen.firstError ? (GIANT_ERR_TEXT[dispReason] || "有錯處") : "";
       const secEl = (occ, slot) => {
         if (!occ) return "";
         const tn = occ === "head" ? "header" : occ === "body" ? "main" : "footer";
-        return `<${tn}${hitSlot === slot ? ' class="hl"' : ""}><span class="badge ok-tag">${esc(BODY_TAG[occ])}</span> ${BODY_TEXT[occ]}</${tn}>`;
+        return `<${tn}${hitSlot === slot ? ' class="hl"' : ""}><span class="badge ok-tag">${esc(BODY_TAG[occ])}</span>${BODY_TEXT[occ]}</${tn}>`;
       };
-      body = `<div>${secEl(h, "slot_head")}${secEl(b, "slot_body")}${secEl(f, "slot_foot")}${(!h && !b && !f) ? "（先組三塊骨架）" : ""}</div>` +
-        `<form>` +
-        renderGiantInput("l", "左爐", "number", true, pf, errSlot === "pwr_foot" ? "l" : "", errReason, hitSlot === "pwr_foot" ? "l" : "") +
-        renderGiantInput("e", "徽記", "text", true, pb, errSlot === "pwr_body" ? "e" : "", errReason, hitSlot === "pwr_body" ? "e" : "") +
-        renderGiantInput("r", "右爐", "number", true, ph, errSlot === "pwr_head" ? "r" : "", errReason, hitSlot === "pwr_head" ? "r" : "") +
-        `<button type="button">${solved ? "核准起身 ✓" : "核准起身"}</button></form>` +
-        (errMsg ? `<p class="err">第一個錯處：${esc(errMsg)}</p>` : "") +
-        '<p class="note">合計 5～6 與完整日徽是<b>公所規定</b>。</p>';
+      body = `<div class="g8-lands">${secEl(h, "slot_head")}${secEl(b, "slot_body")}${secEl(f, "slot_foot")}${(!h && !b && !f) ? '<div class="box">先組三塊骨架</div>' : ""}</div>` +
+        `<form class="g8-form"><div class="g8-fields">` +
+        renderGiantInput("l", "左爐", "number", true, pf, activeErrId, activeHitId, true) +
+        renderGiantInput("e", "徽記", "text", true, pb, activeErrId, activeHitId, true) +
+        renderGiantInput("r", "右爐", "number", true, ph, activeErrId, activeHitId, true) +
+        `</div><div class="g8-foot"><button tabindex="-1" type="button">${solved ? "核准起身 ✓" : "核准起身"}</button>` +
+        `<p class="note g8-note">合計 5～6 與完整日徽是<b>公所規定</b>。</p></div></form>` +
+        (errMsg ? `<p class="err">第一個錯處：${esc(errMsg)}</p>` : "");
       wallBlocks = [
         { kind: "sec", text: `骨架：${[h, b, f].filter(Boolean).length}/3`, dim: !h || !b || !f },
         { kind: "inp", text: `爐:${GIANT_VAL[pf] || "空"}+${GIANT_VAL[ph] || "空"} 徽:${GIANT_VAL[pb] || "空"}`, err: !!errSlot },
       ];
-      if (errSlot) demoNotice = errReason === "missing_required" ? "示範提示：請填寫這一格" : `第一個錯處：${errMsg}`;
+      if (errSlot) demoNotice = dispReason === "missing_required" ? "示範提示：請填寫這一格" : `第一個錯處：${errMsg}`;
       const map8 = { slot_head: 1, slot_body: 1, slot_foot: 1, pwr_foot: 3, pwr_body: 4, pwr_head: 5 };
       if (!error && hitSlot && map8[hitSlot]) {
         hl = { line: map8[hitSlot], part: hitSlot, reason: map8[hitSlot] === 1 ? "骨架已更新" : diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : "移開動力石" };
         usedDiff = true;
       } else {
         hl = solved ? { line: 6, part: "wake", reason: "核准起身通過" }
-          : errSlot ? { line: map8[errSlot] || 3, part: errSlot, reason: clip(GIANT_ERR_SHORT[errReason] || "先改第一個錯處") }
+          : errSlot ? { line: map8[errSlot] || 3, part: errSlot, reason: clip(GIANT_ERR_SHORT[dispReason] || "先改第一個錯處") }
             : seen.wobble?.length ? { line: 1, part: seen.wobble[0], reason: "骨架順序有誤" }
               : (pf && ph && pb) ? { line: 6, part: "wake", reason: "拉按鈕送出表單" }
                 : { line: 1, part: "slot_head", reason: "組骨架填三必填" };
@@ -1134,6 +1183,7 @@
       highlight: { ...finalHl, reason: clip(finalHl.reason || hl.reason) },
       demoNotice,
       tabs,
+      frameHeight,
     };
   }
 
@@ -1157,7 +1207,7 @@
   }
 
   const api = {
-    itemTag, carryTag, slotTag, npcIntro, render, renderBrokenLink, demoHtml, svgDataUri, realImg,
+    esc, itemTag, carryTag, slotTag, npcIntro, render, renderBrokenLink, demoHtml, svgDataUri, realImg,
     INLINE_SVG, ITEM_TAGS, SLOT_TAGS, NPC_INTROS,
     ROOM_LIST: {
       stack: ["2", "3", "4", "5", "7", "8"],
