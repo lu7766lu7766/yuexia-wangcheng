@@ -208,7 +208,7 @@ test('靜態檢查：Castle.check 為空、無普通門或樓梯、無舊房名�
   assert.equal(r.stack5To6.x, 170); assert.equal(r.stack5To6.y, 155); assert.equal(r.stack5To6.shaft, true);
   assert.equal(r.stack5Secret.x, 330); assert.equal(r.stack5Secret.y, 190);
   assert.equal(r.stack5Secret.pass, 'flight'); assert.equal(r.stack5Secret.ability, 'bat');
-  assert.equal(r.stack6From5.x, 150); assert.equal(r.stack6From5.pass, 'hole');
+  assert.equal(r.stack6From5.x, 285); assert.equal(r.stack6From5.pass, 'hole');
   assert.equal(r.stack10From5.x, 150); assert.equal(r.stack10From5.pass, 'hole');
   assert.equal(r.stack8Short.x, 1760); assert.equal(r.stack8Short.pass, 'ride');
   assert.equal(r.stack8Short.oneWay, true); assert.equal(r.stack8Short.short, 'trunk'); assert.equal(r.stack8Short.setFlag, 'stack-guard');

@@ -152,7 +152,7 @@ for (const [zone, flags, room, id, to] of RIDES) test(`${room} 的籠子來回�
     const land = await run(page, ([f, d]) => { const o = Castle.openings(d).find(o => o.pass === 'ride' && o.to === f); return [battleScene.hero.x - o.x, battleScene.hero.body.bottom - (o.y ?? GROUND_Y)]; }, [from, dest]);
     assert.ok(Math.abs(land[0]) < 6 && Math.abs(land[1]) < 3, `${from}→${dest} 到站位置差 ${land}`);
     await stays(page, 500);
-    await walk(page, (await where(page)).x + (op[0] > 900 ? -140 : 140));
+    const here = (await where(page)).x; await walk(page, here + (here > 700 ? -140 : 140)); /* 往房間中間走開，免得走出左右出口 */
   }
   assert.deepEqual(await run(page, () => window.off.slice(0, 5)), []);
 });
