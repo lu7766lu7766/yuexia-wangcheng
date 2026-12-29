@@ -34,7 +34,7 @@ const PASSAGE_ART={
 const Passage={
   /* 這一間用得到的通路圖（跟房間的其他圖一起載，不在開機時全抓） */
   roomArt(key){
-    const ops=this.openings(key);if(!ops.length)return [];
+    const ops=this.allOpenings(key);if(!ops.length)return []; /* 藏著的也先載圖：從另一頭打通走過來時馬上要用 */
     const data=(typeof ZONES!=="undefined"&&ZONES.rooms[key])||{},want=new Set(),zone=Castle.zoneOf(key);
     for(const op of ops){
       if(this.isPass(op)){
@@ -60,7 +60,10 @@ const Passage={
   seam(op){return Number.isFinite(op?.seam)?op.seam:this.y(op)},
   forms(op){return [].concat(op?.ability||[]).map(a=>PASSAGE.forms[a]||a)},
   range(op){const w=op.w||PASSAGE.width;return [op.x-w/2,op.x+w/2]},
-  openings(key){return typeof Castle!=="undefined"&&typeof CASTLE!=="undefined"&&CASTLE.on?Castle.openings(key):[]},
+  openings(key){return typeof Castle!=="undefined"&&typeof CASTLE!=="undefined"&&CASTLE.on?Castle.openings(key).filter(op=>!this.veiled(op)):[]},
+  /* 還沒從另一頭打通的捷徑（veil）：在這一頭完全看不到，地板是完整的，免得大廳站一排不能用的籠子 */
+  veiled:op=>!!op?.veil&&typeof op.ready==="function"&&!op.ready(),
+  allOpenings(key){return typeof Castle!=="undefined"&&typeof CASTLE!=="undefined"&&CASTLE.on?Castle.openings(key):[]},
   holes(key){return this.openings(key).filter(op=>this.isPass(op)&&!this.isBoat(op))},
   /* 地面上被挖開（或蓋著鐵柵、停著升降籠）的範圍：這裡的地板另外鋪蓋子 */
   floorCuts(key,ops=this.openings(key)){return ops.filter(op=>this.isPass(op)&&!this.isBoat(op)&&op.dir==="down"&&op.pass!=="flight"&&this.y(op)>=GROUND_Y-1).map(op=>{const [from,to]=this.range(op);return {from,to}})},
@@ -113,7 +116,7 @@ const Passage={
   /* 換房端拿到的可能只是半套資料（只有 at）：依出發房、目的房、入口找出實際那一個開口。
      找不到、不只一個、缺欄位＝丟出看得懂的錯誤，呼叫端一律不放行 */
   resolve(fromKey,toKey,part={}){
-    const all=this.openings(fromKey),where=Castle.zoneOf(fromKey)+"/"+fromKey;
+    const all=this.allOpenings(fromKey),where=Castle.zoneOf(fromKey)+"/"+fromKey;
     let list=all.includes(part)&&part.to===toKey?[part]:all.filter(o=>o.to===toKey);
     if(list.length>1&&part.id)list=list.filter(o=>o.id===part.id);
     else if(list.length&&part.at)list=list.filter(o=>o.at===part.at);

@@ -264,7 +264,7 @@
         {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
         {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"ride",stopOnly:true,x:1180,land:[1060,GROUND_Y]}, /* v93 郵袋輸送籠 → 信使大廳 */
-        {id:"short-hall",dir:"down",to:"hall-8",at:"short-hall",pass:"ride",stopOnly:true,x:900,w:100,land:[1010,GROUND_Y], /* v93 大廳捷徑的貨運升降籠 */
+        {id:"short-hall",dir:"down",to:"hall-8",at:"short-hall",pass:"ride",stopOnly:true,veil:true,x:900,w:100,land:[1010,GROUND_Y], /* v93 大廳捷徑的貨運升降籠 */
           ready:()=>hallShortcutOpen(),needMsg:"這台升降籠要從信使大廳那一邊打開。"}
       ],
       "trunk-east":[

@@ -193,7 +193,9 @@ test('21 三職業：1 級沒裝備走得下去也跳得回來', { timeout: 3000
 test('22 總收發間 ↔ 大廳：信櫃沒推倒兩邊都走不了；推倒後升降籠雙向', { timeout: 300000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-hall', 'from-east');
-  await noRide(page, 900, /信使大廳那一邊/);
+  /* 還沒從信使大廳打通：大廳這一頭完全看不到籠子，地板是完整的 */
+  assert.equal(await run(page, () => battleScene.quest.passage.holes.some(h => h.op.id === 'short-hall')), false, '沒打通就露出籠子');
+  await noRide(page, 900);
   await solve(page, 'pro-02', ['hall-2', 'hall-3', 'hall-4', 'hall-5']);
   await enter(page, 'hall-8', 'to-hall7');
   await push(page, -1, 2500);
