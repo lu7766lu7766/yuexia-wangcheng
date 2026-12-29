@@ -27,6 +27,8 @@ async function open(t, { job = 'builder', mobs = false, phone = null } = {}) {
       /* 敲到指定狀態（鏡子） */
       turn(id, want) { for (let i = 0; i < 5 && T.o(id).index !== want; i++) T.press(id); return T.o(id).index === want; },
       reset() { return T.press('bell', 60); },
+      /* v93 回前庭的升降籠：從籠子旁邊走上去站著等（沒拿鑰匙就只講原因、不走） */
+      board() { const H = T.q().passage.holes.find(h => h.cage); T.put(H.op.x - 110, H.y); T.step(10); BattleInput.axisX = 1; for (let i = 0; i < 200 && battleScene.hero.x < H.op.x - 6; i++) T.step(); BattleInput.axisX = 0; T.step(90); return Math.abs(battleScene.hero.x - H.op.x) < 45 ? 'ok' : 'x=' + Math.round(battleScene.hero.x); },
       /* 真的用走的（左右鍵），回傳腳的高度 */
       walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; for (let i = 0; i < 400 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(6); return Math.round(h.body.bottom); },
       until(cond, max = 900) { for (let i = 0; i < max; i++) { if (cond()) return true; T.step(); } return false; },
@@ -47,7 +49,13 @@ async function hit(page, id, dx = -60, dy, after = 70) {
 /* 出口：回傳走過去之後停在哪一間（沒開就還在原地）。v84 房間之間走邊緣換房，門與梯子仍按上 */
 async function exit(page, from, id = 'next') {
   const walk = await page.evaluate(id => Castle.isEdgeReplacedDoor(T.q().key, id), id);
-  if (walk) {
+  if (id === 'home') { /* v93 回前庭改搭升降籠：從籠子旁邊走上去，停住就載走 */
+    const x = await page.evaluate(() => { const H = T.q().passage.holes.find(h => h.cage); T.put(H.op.x - 110, H.y); T.step(3); T.wake(); return H.op.x; });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction(x => battleScene.hero.x >= x - 6, x, { polling: 'raf', timeout: 4000 }).catch(() => {});
+    await page.keyboard.up('ArrowRight');
+    await page.waitForFunction(k => battleScene.quest.key !== k, from, { timeout: 5000 }).catch(() => {});
+  } else if (walk) {
     await page.evaluate(id => { const t = T.o(id); T.put(t.x, t.def.base); T.step(3); T.wake(); }, id);
     const arrow = id === 'next' ? 'ArrowRight' : 'ArrowLeft'; await page.keyboard.down(arrow);
     await page.waitForFunction(k => battleScene.quest.key !== k, from, { timeout: 2500 }).catch(() => {});
@@ -146,7 +154,7 @@ test('城樓跳不過：三變身、二段跳全開時石門仍擋住，出口�
     for (const [form, x] of Object.entries(far)) assert.ok(x < wall - 40, room + ' ' + form + ' 到了 ' + x);
     /* 就算硬放到門前，門和鑰匙也不理 */
     const msg = await run(page, () => {
-      if (T.o('home')) { const out = T.press('home', 20); return [out, T.q().key, $('tutorialMsg').textContent]; }
+      if (T.o('home')) { $('tutorialMsg').textContent = ''; const out = T.board(); return [out, T.q().key, $('tutorialMsg').textContent]; }
       $('tutorialMsg').textContent = ''; T.put(1060, T.o('next').def.base); BattleInput.axisX = 1; T.step(30); BattleInput.axisX = 0; return ['ok', T.q().key, $('tutorialMsg').textContent];
     });
     assert.equal(msg[0], 'ok'); assert.equal(msg[1], room); assert.match(msg[2], /不通|鑰匙/);
@@ -263,7 +271,7 @@ for (const job of JOBS) test('水道正解：' + job + ' 不變身、不二段�
   await run(page, () => T.step(150));
   assert.deepEqual(await run(page, () => [zoneWorld('pro-01').keys, zoneWorld('pro-01').short, T.o('left').full, T.o('right').full, Math.round(T.o('right').level) > 470]), [['drop'], ['water'], false, false, true], '拿到鑰匙後水全退掉');
   assert.equal(await exit(page, 'water3', 'home'), 'court');
-  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 196, '回到前庭的水道捷徑');
+  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 1760, '回到前庭的水道捷徑');
 });
 
 test('水道錯誤順序不會過、有水推不動、亂倒也能倒回來', { timeout: 150000 }, async t => {
@@ -390,7 +398,7 @@ for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段�
   assert.equal(await press(page, 'key'), 'ok');
   assert.deepEqual(await run(page, () => [zoneWorld('pro-01').keys, zoneWorld('pro-01').short]), [['bell'], ['belfry']]);
   assert.equal(await exit(page, 'belfry3', 'home'), 'court');
-  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 1875, '回到前庭的鐘樓捷徑');
+  assert.equal(await run(page, () => Math.round(battleScene.hero.x)), 630, '回到前庭的鐘樓捷徑');
 });
 
 test('鐘樓錯誤順序不會過：直接上右邊升降台、升降台沒升上去就敲中層鐘、橋收回去退回中層', { timeout: 180000 }, async t => {
@@ -439,7 +447,7 @@ test('鐘樓跳不過：變身、二段跳全開也拿不到進度與鑰匙', { 
       AIR_JUMP.trial = false;
     });
     const out = await run(page, () => {
-      if (T.o('home')) { T.put(T.o('home').x, T.o('home').base); T.step(10); return [T.press('home', 20), T.q().key]; }
+      if (T.o('home')) return [T.board(), T.q().key];
       T.put(1060, T.o('next').def.base); T.step(10); BattleInput.axisX = 1; T.step(30); BattleInput.axisX = 0; return ['ok', T.q().key];
     });
     assert.deepEqual(out, ['ok', room], room);
@@ -719,10 +727,11 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('v83 手機 ' + w + '×' + h
   assert.ok(r.tipTop > 440, '提示框在地板帶：' + r.tipTop); assert.ok(r.markTop >= 0);
   assert.ok(r.names.every(y => y > 212 && y < 540), String(r.names));
   await go(page, 'belfry3');
+  /* v93 高台的出口是升降籠，不掛名牌：提燈的名牌要留在高台下面，不和籠子疊在一起 */
   const gap = await run(page, () => { T.q().phase = 'explore'; T.put(835, 295); T.step(90);
-    const at = text => T.q().plates.find(p => p.t.text === text).t.getBounds(), home = at('回前庭'), lamp = at('守門人提燈');
-    return { home: home.y, overlap: Math.min(home.right, lamp.right) - Math.max(home.x, lamp.x), body: document.body.classList.contains('hero-high') }; });
-  assert.ok(gap.home > 295 && gap.overlap <= 0 && !gap.body, JSON.stringify(gap));
+    const lamp = T.q().plates.find(p => p.t.text === '守門人提燈').t.getBounds(), cage = T.q().passage.holes.find(h => h.cage);
+    return { lamp: lamp.y, cage: cage.y, body: document.body.classList.contains('hero-high') }; });
+  assert.ok(gap.cage === 295 && gap.lamp > 315 && !gap.body, JSON.stringify(gap));
 });
 
 test('v83 卡住時看得懂：浮箱推到底說繞哪邊、望塔兩個落點、鐘梯站到頂、雙台齊平喊往右、月鐘沒接上會講', { timeout: 200000 }, async t => {
@@ -770,9 +779,9 @@ test('v83 手機高台：頭上符號壓到目標字時先收起來，走開就�
   const at = x => run(page, x => { T.q().phase = 'explore'; T.put(x, 295); T.step(40); const s = battleScene, g = T.q().goalT, m = s.heroMark.im;
     const over = m.visible && m.getBounds().y < g.y + g.height && Math.abs(s.hero.x - s.cameras.main.scrollX - 585) < g.width / 2 + 30;
     return [g.text.length > 0, m.visible, over, g.alpha]; }, x);
-  const door = await run(page, () => T.o('home').x); /* 鐘梯高台的出口改成直接走過去，改用回聲橋高台上還是門的「回前庭」 */
+  const door = await run(page, () => T.o('key').x); /* v93 高台上的出口改成升降籠，改用同一座高台上還沒拿的鑰匙（頭上一樣有符號） */
   const near = await at(door);
-  assert.deepEqual([near[0], near[1], near[2], near[3]], [true, true, true, 0], '站在高台上的門前：頭上符號壓到字，字收起來：' + JSON.stringify(near));
+  assert.deepEqual([near[0], near[1], near[2], near[3]], [true, true, true, 0], '站在高台的鑰匙前：頭上符號壓到字，字收起來：' + JSON.stringify(near));
   const away = await run(page, () => { T.q().phase = 'explore'; T.put(300, 470); T.step(40); return T.q().goalT.alpha; });
   assert.equal(away, 1, '下到地面、離開那行字，字就回來');
 });

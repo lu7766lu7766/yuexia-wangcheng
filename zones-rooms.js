@@ -312,7 +312,8 @@ Object.assign(ZONE_PARTS,{
       use:()=>{
         if(have())return;
         if(d.need&&!room.done(d.need)){room.say0(d.needMsg||"機關還沒解開，拿不起來。");return}
-        room.giveKey(d.key,d.short);room.say0("拿到「"+name+"」的鑰匙！旁邊的捷徑通回前庭。");
+        room.giveKey(d.key,d.short);playCue("gate-open");s.fxShake(260,.004); /* 遠處的前庭同時多了一條路 */
+        room.say0("拿到「"+name+"」的鑰匙！遠處喀啦一聲，前庭多了一條路。旁邊的升降籠通回去。");
       },
       update:time=>{const gone=have();im.setVisible(!gone);halo.setVisible(!gone);im.y=B-52+Math.sin(time/380)*4;if(gone)t.use=null}};
     return t;
@@ -335,7 +336,7 @@ Object.assign(ZONES.rooms,{
       {at:120,text:"看淡淡的那道光：鏡子轉到這個方向就行了。",glow:"m1",demo:"m1"}],
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"tower",label:"回前庭"},
-      {type:"lamp",id:"lamp",x:185},
+      {type:"lamp",id:"lamp",x:255},
       {type:"mirror",id:"m1",x:430,answer:2,states:[{face:"upleft",to:{x:230,y:150}},{face:"upright",to:{x:650,y:90}},{face:"right",to:{x:840,y:394}}]},
       {type:"lightstone",id:"eye",x:840,y:394,opens:true},
       {type:"light",id:"light",from:{x:330,y:40},to:"m1"},
@@ -366,7 +367,7 @@ Object.assign(ZONES.rooms,{
   /* ---------- 城樓三：鏡子放在升降台上，有先後順序 ---------- */
   tower3:{name:"城樓・望塔",node:"tower",width:1170,bg:"z-bg-tower",ledge:"stone",gaps:[],platforms:[],solve:"tower3",show:"m1",
     goal:"目標：讓月光從望塔窗口射出去",
-    doneGoal:(w)=>w.keys.includes("moon")?"目標：走捷徑回前庭":"目標：拿走月亮鑰匙",
+    doneGoal:(w)=>w.keys.includes("moon")?"目標：搭升降籠回前庭":"目標：拿走月亮鑰匙",
     intro:"升降台上的鏡子背對著你。下面這面鏡子，能把月光送到兩個地方。",doneText:"遠方哨塔亮了，光沿著原路傳回來，石門開了！",
     keeperTalk:["升降台升上去以後就不會掉下來。慢慢來。"],
     hints:[{at:40,text:"下面的鏡子先照右邊那顆光石，看看什麼會動。",glow:"m1",when:room=>room.thing("lift").locked===null},
@@ -385,7 +386,7 @@ Object.assign(ZONES.rooms,{
       {type:"window",id:"window",x:765,y:165},
       {type:"light",id:"light",from:{x:540,y:40},to:"m1"},
       {type:"stone",id:"stone",x:940,flag:"tower3"},
-      {type:"key",id:"key",x:1018,key:"moon",short:"tower",need:"tower3"},
+      {type:"key",id:"key",x:1000,key:"moon",short:"tower",need:"tower3"},
       {type:"door",id:"home",x:1112,to:"court",at:"tower",label:"回前庭",ready:room=>zoneWorld().keys.includes("moon"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });
 
@@ -619,6 +620,7 @@ Object.assign(ZONE_PARTS,{
 Object.assign(ZONES.rooms,{
   /* ---------- 水道一：認識排水 ---------- */
   water1:{name:"地下水道・引水口",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[{x1:545,x2:665,top:345}],solve:"water1",show:"valve",
+    steps:[{x1:80,x2:240,top:360,mat:"iron"},{x1:80,x2:245,top:250,mat:"iron"},{x1:70,x2:230,top:140,mat:"iron"}],
     afterMobs:{mobs:[[725,"imp"],[890,"skeleton"]],range:[300,940]},
     goal:"目標：讓鐵閘升起來",doneGoal:"目標：走進下一間",
     intro:"鐵閘泡在水裡，關得緊緊的。牆上的水管接著那個藍色閥門。",doneText:"水排掉了，鐵閘升起來了！",
@@ -629,7 +631,7 @@ Object.assign(ZONES.rooms,{
     rule:room=>{if(!room.thing("pool").full&&room.thing("grate").open)room.solve("water1")},
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"water",label:"回前庭"},
-      {type:"lamp",id:"lamp",x:185},
+      {type:"lamp",id:"lamp",x:905},
       {type:"pipe",id:"pipe",color:"drop",points:[[300,390],[300,200],[500,200],[500,456]],badge:[400,200]},
       {type:"valve",id:"valve",x:300,color:"drop",pools:["pool"]},
       {type:"pool",id:"pool",x1:420,x2:860,full:true,answer:false},
@@ -657,7 +659,7 @@ Object.assign(ZONES.rooms,{
   /* ---------- 水道三：兩個水池，順序不能錯 ---------- */
   water3:{name:"地下水道・雙水池",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[],solve:"water3",show:"crate",
     goal:"目標：讓箱子頂到右邊的感應板",
-    doneGoal:w=>w.keys.includes("drop")?"目標：走捷徑回前庭":"目標：拿走水滴鑰匙",
+    doneGoal:w=>w.keys.includes("drop")?"目標：搭升降籠回前庭":"目標：拿走水滴鑰匙",
     intro:"箱子浮在左邊的金色水池裡。右邊的藍色水池上面，吊著一塊感應板。",doneText:"感應板亮了，石門升起來了！",
     keeperTalk:["水閘只有兩邊都沒水的時候才打開。"],
     hints:[{at:40,text:"箱子要到右邊去，可是中間的水閘關著。什麼時候它才會開？",when:room=>room.thing("crate").slot<2},
@@ -677,7 +679,7 @@ Object.assign(ZONES.rooms,{
       {type:"plate",id:"plate",x:737,crate:"crate",pool:"right",slot:2},
       {type:"valve",id:"blue",x:858,color:"drop",pools:["right"]},
       {type:"stone",id:"stone",x:940,flag:"water3"},
-      {type:"key",id:"key",x:1018,key:"drop",short:"water",need:"water3"},
+      {type:"key",id:"key",x:1000,key:"drop",short:"water",need:"water3"},
       {type:"door",id:"home",x:1112,to:"court",at:"water",label:"回前庭",ready:room=>zoneWorld().keys.includes("drop"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });
 
@@ -816,7 +818,7 @@ Object.assign(ZONES.rooms,{
       if(zoneLate(room,"lift",L))zoneFail(room)},
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"belfry",label:"回前庭"},
-      {type:"lamp",id:"lamp",x:170},
+      {type:"lamp",id:"lamp",x:1040},
       {type:"reset",id:"reset",x:720,resets:["lift"]},
       {type:"chest",id:"belfry-chest",x:272,base:345},
       {type:"bell",id:"bell",x:420,art:"sun",label:"日鐘",watch:"lift"},
@@ -872,7 +874,7 @@ Object.assign(ZONES.rooms,{
   /* ---------- 鐘樓三：兩段計時，等遠方回敲 ---------- */
   belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
     goal:"目標：走到右邊高台",
-    doneGoal:w=>w.keys.includes("bell")?"目標：走捷徑回前庭":"目標：拿走鐘的鑰匙",
+    doneGoal:w=>w.keys.includes("bell")?"目標：搭升降籠回前庭":"目標：拿走鐘的鑰匙",
     intro:"左邊一塊升降台，右邊的橋收著。中層還掛著另一口鐘。",doneText:"走過來了！橋扣住了，不會再收回去。",
     keeperTalk:["這裡的鐘聲要等遠方回敲。沒有回音，橋就不會動。"],
     hints:[{at:40,text:"先想辦法上到中層。下面那口鐘管哪一塊？",when:room=>room.thing("lift").locked===null},

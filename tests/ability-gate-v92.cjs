@@ -166,7 +166,8 @@ test('三種第一把鑰匙都升起石座；機房解完、待戰、通關照�
   await run(page, () => { zoneWorld('pro-01').keys = []; });
   await jumpTo(page, 'court', 'toBridge'); await page.waitForTimeout(800);
   assert.equal((await pedestal(page)).usable, false);
-  /* 三條支路的門不受影響 */
+  /* 三條支路不受獸印影響（v93 水道要先掀開井蓋） */
+  await run(page, () => { zoneWorld('pro-01').solved.push('well-open'); });
   for (const [id, to] of [['water', 'water1'], ['tower', 'tower1'], ['belfry', 'belfry1']]) {
     await jumpTo(page, 'court', 'toBridge');
     assert.equal(await run(page, ([id, to]) => { const q = battleScene.quest; return q.routeBlock(q.thing(id).def) === '' && q.go(to, 'back'); }, [id, to]), true, id);
