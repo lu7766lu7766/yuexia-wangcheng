@@ -320,7 +320,7 @@ const Zones={
     for(const k of scene.textures.getTextureKeys()){
       if(k==="z-cm-fogblob"||stay.has(k))continue;
       if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
-      else if(scene.cfg?.mode==="boss"&&castleOn()&&/^foe-/.test(k))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
+      else if(castleOn()&&((scene.cfg?.mode==="boss"&&/^foe-/.test(k))||(scene.cfg?.mode!=="quest"&&/^foe-(?!.*-s$)/.test(k))))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
     }
   },
   /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */

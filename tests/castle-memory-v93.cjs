@@ -17,10 +17,11 @@ const MIME = {
   '.webmanifest': 'application/manifest+json', '.json': 'application/json',
 };
 
-function startServer(t, delayMatch = null, delayMs = 0) {
+function startServer(t, delayMatch = null, delayMs = 0, blockMatch = null) {
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
     const f = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname.slice(1));
+    if (blockMatch && f.includes(blockMatch)) { res.writeHead(404); res.end(); return; }
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
@@ -48,7 +49,7 @@ async function hookProbes(page) {
       cv.__lossHooked = true;
       cv.addEventListener('webglcontextlost', () => { window.__contextLost++; });
     }
-    const T = battleScene?.textures;
+    const T = phaserGame?.textures || battleScene?.textures;
     if (T && !T.__addHooked) {
       T.__addHooked = true;
       const sample = key => {
@@ -57,7 +58,7 @@ async function hookProbes(page) {
         for (const k of keys) for (const src of T.get(k).source) bytes += src.width * src.height * 4;
         const mb = bytes / 1048576;
         if (mb > window.__allTexPeak.mb) {
-          window.__allTexPeak = { mb, room: battleScene?.quest?.key || battleScene?.mode || '', key: String(key || ''), keys: keys.length };
+          window.__allTexPeak = { mb, room: battleScene?.quest?.key || battleScene?.mode || 'boot', key: String(key || ''), keys: keys.length };
         }
       };
       T.on('addtexture', sample);
@@ -120,6 +121,8 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     S.teacher = true;
     startGame();
   });
+  await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
+  await hookProbes(page);
   await page.waitForFunction(() => battleScene?.sys?.isActive() && battleScene?.quest?.key === 'trunk-hall' && battleScene?.kbReady, null, { timeout: 30000 });
   await page.waitForTimeout(2600);
   await waitPrefetch(page);
@@ -142,7 +145,8 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   assert.ok(start.dollCache <= 2, `loadSceneImage 不可洩漏到 dollImages: ${start.dollCache}`);
   const baseDollCache = start.dollCache;
 
-  // 從底層大廳真實按方向鍵走到左側升降籠，進入信使大廳 hall-1
+  // 從底層大廳真實按方向鍵走到左側升降籠，進入信使大廳 hall-1（免受骷髏擊退干擾）
+  await page.evaluate(() => { battleScene.invulnUntil = Infinity; });
   const hallCageX = await page.evaluate(() => Castle.openings('trunk-hall').find(o => o.to === 'hall-1').x);
   const startX = await page.evaluate(() => battleScene.hero.x);
   const moveKey = hallCageX < startX ? 'ArrowLeft' : 'ArrowRight';
@@ -413,4 +417,119 @@ test('v93.1 MF-2 抱姿延遲載入：離房不回填、連續搬運房正常載
     assert.deepEqual(errs, []);
     await page.close();
   }
+});
+
+test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與來源圖，進 square <=170 MiB', { timeout: 120000 }, async t => {
+  const url = await startServer(t, null, 0, 'boss-messenger-charge.webp');
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+
+  await page.goto(url);
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async () => {
+    await showSelect(); pickJob('appraiser'); pickGender('女版'); S.tutorialDone = true;
+    for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
+    for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
+    S.teacher = true;
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    startGame();
+  });
+  await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
+  await hookProbes(page);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
+  await page.evaluate(() => { battleScene.applyGear(); S.lit = ROOMS.map(r => r.id); S.boss = 100; startBossBattle(); });
+  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.kbReady, null, { timeout: 20000 });
+  const inBoss = await measure(page);
+  const bossFlags = await page.evaluate(() => {
+    const T = battleScene.textures;
+    return {
+      hasMotion: T.exists('boss-idle-motion'),
+      hasV50: ['idle', 'throw', 'charge', 'kneel'].filter(n => T.exists(`boss-${n}-v50`)),
+      hasSrc: T.exists('boss-messenger'),
+    };
+  });
+  assert.equal(bossFlags.hasMotion, true, '缺圖備援應建立 boss-idle-motion');
+  assert.deepEqual(bossFlags.hasV50, [], '缺圖備援應立即釋放所有 v50 貼圖');
+  assert.equal(bossFlags.hasSrc, false, '建完 motion sheet 後應釋放 boss-messenger');
+  assert.ok(inBoss.totalMB <= 170, `缺圖 Boss 戰場過高: ${inBoss.totalMB.toFixed(3)} MiB`);
+
+  await page.evaluate(() => Zones.enter('trunk-hall'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  const inHall = await measure(page);
+  const hallLeft = await page.evaluate(() => ['boss-messenger', ...['idle', 'attack', 'hurt', 'die'].map(a => `boss-${a}-motion`)].filter(k => battleScene.textures.exists(k)));
+  assert.deepEqual(hallLeft, [], `離開缺圖 Boss 後不可殘留舊圖: ${hallLeft.join(',')}`);
+  assert.deepEqual(inHall.staleAnims, [], '離開缺圖 Boss 後不可有壞動畫');
+
+  await page.evaluate(() => Zones.enter('square'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 });
+  await page.waitForTimeout(450);
+  await waitPrefetch(page);
+  const inSq = await measure(page);
+  const allPeak = await page.evaluate(() => window.__allTexPeak);
+  const ctxLost = await page.evaluate(() => window.__contextLost);
+  assert.ok(inSq.totalMB <= 170, `缺圖 Boss 後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
+  assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
+  assert.ok(allPeak.mb <= 170, `MF-4 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  console.log(`MF-4 bossFallback=${inBoss.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
+});
+
+test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長廊素材，進 square <=170 MiB', { timeout: 120000 }, async t => {
+  const url = await startServer(t);
+  const browser = await chromium.launch({ channel: 'chrome' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+
+  await page.goto(url);
+  await page.waitForFunction(() => preloadState.done);
+  await page.evaluate(async () => {
+    await showSelect(); pickJob('appraiser'); pickGender('女版'); S.tutorialDone = true;
+    for (const k of ['wolf', 'mist', 'bat', 'airJump']) grantAbility(k, 'test');
+    for (const z of Object.values(Castle.zones)) z.legacyDefaultOpen = true;
+    S.teacher = true;
+    if (!S.loot.own.includes('w-appraiser-1')) S.loot.own.push('w-appraiser-1');
+    wearGear('w-appraiser-1', 'weapon');
+    startGame();
+  });
+  await page.waitForFunction(() => !!phaserGame?.textures && !!document.querySelector('canvas'), null, { timeout: 15000 });
+  await hookProbes(page);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 30000 });
+  await page.evaluate(() => { battleScene.applyGear(); startBattle(); });
+  await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
+  const inBattle = await measure(page);
+  const battleFlags = await page.evaluate(() => ({
+    hasSrc: battleScene.textures.exists('boss-messenger'),
+    doors: ['door-lit', 'door-boss', 'sign-stone'].filter(k => battleScene.textures.exists(k)),
+  }));
+  assert.equal(battleFlags.hasSrc, false, '獎勵戰建完 motion sheet 後應釋放 boss-messenger');
+  assert.deepEqual(battleFlags.doors, [], `大地圖獎勵戰不可載入長廊門與告示牌: ${battleFlags.doors.join(',')}`);
+  assert.ok(inBattle.totalMB <= 170, `獎勵戰過高: ${inBattle.totalMB.toFixed(3)} MiB`);
+
+  await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 20000 });
+  await waitPrefetch(page);
+  const inHall = await measure(page);
+  const hallLeft = await page.evaluate(() => ['boss-messenger', 'door-lit', 'door-boss', 'sign-stone', 'raw-bg-far-seamless', 'raw-bg-mid-seamless', 'raw-bg-fore-seamless', ...['idle', 'attack', 'hurt', 'die'].map(a => `boss-${a}-motion`)].filter(k => battleScene.textures.exists(k)));
+  assert.deepEqual(hallLeft, [], `獎勵戰回大地圖不可殘留舊素材: ${hallLeft.join(',')}`);
+  assert.deepEqual(inHall.staleAnims, [], '獎勵戰回大地圖不可有壞動畫');
+
+  await page.evaluate(() => Zones.enter('square'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 });
+  await page.waitForTimeout(450);
+  await waitPrefetch(page);
+  const inSq = await measure(page);
+  const allPeak = await page.evaluate(() => window.__allTexPeak);
+  const ctxLost = await page.evaluate(() => window.__contextLost);
+  assert.ok(inSq.totalMB <= 170, `獎勵戰後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
+  assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
+  assert.ok(allPeak.mb <= 170, `MF-5 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });
