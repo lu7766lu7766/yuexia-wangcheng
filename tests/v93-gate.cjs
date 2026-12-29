@@ -140,7 +140,7 @@ test('第 3 對 前庭↔水道：蓋著跳不下去；掀開後走過和從高�
   await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.quest.key === 'water1', null, { timeout: 8000 }); await page.keyboard.up('Space');
   await settled(page, 'water1'); await quiet(page); await shot(page, 'p3-water-landed');
   await stays(page, 'water1');
-  await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 270, 140);
+  await walk(page, 400); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 270, 140);
   await shot(page, 'p3-water-before');
   await jumpOut(page, 'court');
   at = await where(page); assert.equal(at.y, 470); assert.ok(at.x < 470 || at.x > 620, `落在井旁 ${at.x}`); await stays(page, 'court');
