@@ -42,21 +42,12 @@ async function jump(page, room, at = '') {
 const put = (page, x, y) => run(page, ([x, y]) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, [x, y]);
 const press = async (page, key, ms = 90) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
 
-/* 船夫：講完話，按「上船」 */
-async function ride(page) {
-  await page.waitForTimeout(400);
-  for (let i = 0; i < 40; i++) {
-    const got = await run(page, () => { const b = [...document.querySelectorAll('#questUi button')].find(b => b.textContent.startsWith('上船')); QuestUi.lock = 0; if (b) { b.click(); return true; } if (QuestUi.open && QuestUi.mode === 'say') QuestUi.next(); return !QuestUi.open && battleScene?.quest?.key !== 'cloud-pier'; });
-    if (got) return;
-    await page.waitForTimeout(120);
-  }
-}
-/* v93 缺口與升降籠：踩上升降籠；頂口站在最高的台面往上跳；地板缺口走過去落下 */
+/* v93 通路：踩上升降籠或渡船；頂口往上跳；地板缺口走過去落下 */
 async function passThrough(page, op) {
   const info = await run(page, id => {
     const q = battleScene.quest, o = Castle.openings(q.key).find(x => x.id === id), w = o.w || 150, x0 = o.x - w / 2, x1 = o.x + w / 2;
     const step = q.passage.steps.filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0];
-    return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
+    return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, land: o.land, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
   }, op.id);
   if (op.pass === 'flight') {
     const up = op.dir === 'up', form = [].concat(await run(page, id => Castle.openings(battleScene.quest.key).find(x => x.id === id)?.ability, op.id))[0];
@@ -77,12 +68,14 @@ async function passThrough(page, op) {
     try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
     return;
   }
-  /* 升降籠從旁邊走上去；地板缺口從旁邊走進去 */
-  const fromRight = info.x1 + 100 < info.width - 40, start = fromRight ? info.x1 + 80 : info.x0 - 80, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
+  /* 從同一高度的安全落點走向開口，避免試裂口房缺口時先踩到東翼升降籠。 */
+  const fallbackX = info.x1 + 100 < info.width - 40 ? info.x1 + 80 : info.x0 - 80;
+  const start = info.land?.[1] === info.y ? info.land[0] : fallbackX;
+  const fromRight = start > info.x, arrow = fromRight ? 'ArrowLeft' : 'ArrowRight';
   await put(page, start, info.y); await page.waitForTimeout(350);
   await page.keyboard.down(arrow);
   try {
-    if (op.pass === 'ride') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
+    if (op.pass === 'ride' || op.pass === 'boat') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || battleScene.quest.passage?.sailing || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
     else await inRoom(page, op.to);
   } finally { await page.keyboard.up(arrow); }
   await inRoom(page, op.to);
@@ -149,7 +142,6 @@ async function take(page, from, op) {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
     await press(page, op.id === 'to-f10' ? 'Digit3' : 'ArrowUp'); /* 懸門畫廊的細裂縫：變成霧就飄進去 */
-    if (spot.type === 'ferry') await ride(page);
     if (spot.type === 'sort-vent') { /* 通風口跳不上去：變蝠飛上去 */
       await press(page, 'Digit2');
       await page.waitForFunction(() => battleScene.form === '蝙蝠', null, { timeout: 5000 });
@@ -225,6 +217,7 @@ const walker = page => ({
   },
   /* 按上進門／樓梯／升降台 */
   async up(to) { await page.waitForTimeout(200); await press(page, 'ArrowUp'); try { await inRoom(page, to); } catch (e) { throw new Error('按上沒到 ' + to + ' ' + JSON.stringify(await where(page))); } await page.waitForTimeout(350); },
+  async board(x, to) { await this.walk(x); await inRoom(page, to); await page.waitForTimeout(350); },
   async well(to) { await press(page, 'ArrowUp'); await page.waitForTimeout(500); if ((await where(page)).room === 'court') await press(page, 'Space', 200); await inRoom(page, to); await page.waitForTimeout(350); },
   /* 按住跳，空中往目標修方向 */
   async leap(x, top) {
@@ -281,9 +274,9 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 560); await go('leap', 700, 362); await go('walk', 790); await go('leap', 960, 256); await go('exit', 'ArrowRight', 'trunk-upper');
   await go('exit', 'ArrowRight', 'trunk-east'); /* v93 上層迴廊右邊的地板缺口 */
   await go('exit', 'ArrowLeft', 'trunk-hall');
-  await go('walk', await run(page, () => battleScene.quest.thing('to-trial')?.x ?? battleScene.quest.things.find(t => t.def.to === 'trial-field').x)); await go('up', 'trial-field');
-  await go('walk', 150); await go('up', 'trunk-hall');
-  await go('walk', await run(page, () => battleScene.quest.things.find(t => t.def.to === 'cloud-pier').x)); await go('up', 'cloud-pier');
+  await go('board', 1470, 'trial-field');
+  await go('walk', 310); await go('board', 165, 'trunk-hall');
+  await go('board', 230, 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
   assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
 });

@@ -4,7 +4,7 @@
 (function registerPier(){
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd84/";
-  const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-arch-exit":ART+"arch-exit.webp","p-sign-stone":"assets/hd82/sign-stone.webp","p-boatman":"assets/hd85/npc-boatman.webp"};
+  const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-sign-stone":"assets/hd82/sign-stone.webp","p-boatman":"assets/hd85/npc-boatman.webp"};
   /* 船夫立繪 190×500，遊戲裡高 250，臉朝左；燈籠在圖上 (172,270) */
   const MAN={scale:.5,lamp:[(172-95)*.5,-(500-270)*.5],face:[30,6,128]};
   /* 立繪沒載到時的備援：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，只有朝燈籠那一側染上暖光，其餘沉進夜色（臉朝右） */
@@ -54,38 +54,23 @@
     c.getContext("2d").drawImage(s.textures.get(art?"p-boatman":ferrymanTexture(s)).getSourceImage(),x,y,w,w,0,0,200,200);
     return c.toDataURL();
   }
-  const HELLO=["到了。雲城就在吊橋那一頭。","你口袋裡那封信，還是一片白吧？城門有人在等回音，先去那裡。","想去別的地方，上我的船，我載你到主幹大廳。"];
+  const HELLO=["到了。雲城就在吊橋那一頭。","你口袋裡那封信，還是一片白吧？城門有人在等回音，先去那裡。"];
+  const BOARD="要去主幹大廳，站上右邊的船就走。";
   Object.assign(ZONE_PARTS,{
-    /* 渡船：渡口這頭是船夫本人；主幹那頭是一座拱門，通回渡口 */
-    ferry(room,d){
-      const s=room.s,B=d.base,arch=d.art==="arch",gate=()=>Castle.gateStatus("pro-01").open;
-      let im,lamp=null,art=false;
-      if(arch){
-        softShadow(s,d.x,B+5,130,16,.55);
-        im=zoneImg(s,"t-arch-exit",d.x,B+8,226,3.4,104);
-        room.plate(d.x,B-240,"回雲渡口");
-      }else{
-        softShadow(s,d.x,B+4,170,24,.85); /* 腳下的影子：不然像貼在畫面上 */
-        art=s.textures.exists("p-boatman");
-        im=s.add.image(d.x,B+6,art?"p-boatman":ferrymanTexture(s)).setOrigin(.5,1).setScale(art?MAN.scale:.56).setDepth(8.4);
-        if(art)lamp=s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.9).setAlpha(.55).setDepth(8.45);
-        room.plate(d.x+2,art?B-264:B-216,"船夫");
-      }
+    ferryman(room,d){
+      const s=room.s,B=d.base,art=s.textures.exists("p-boatman");
+      softShadow(s,d.x,B+4,170,24,.85);
+      const im=s.add.image(d.x,B+6,art?"p-boatman":ferrymanTexture(s)).setOrigin(.5,1).setScale(art?MAN.scale:.56).setDepth(8.4);
+      const lamp=art?s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.9).setAlpha(.55).setDepth(8.45):null;
+      room.plate(d.x+2,art?B-264:B-216,"船夫");
       let talked=false;
-      const ride=()=>room.go(d.to,d.at);
-      return {r:80,
-        mark:()=>!arch&&!talked?"new":"seen",
+      return {r:80,mark:()=>talked?"seen":"new",
         use:()=>{
-          if(arch){ride();return}
-          const first=!talked;talked=true;
-          const offer=()=>{room.halt();QuestUi.card("渡船",`<p>要搭船到主幹的底層大廳嗎？</p>${gate()?"":'<p class="q-hint">老師還沒開放城門。先搭船去別的地方看看。</p>'}`,
-            [["上船，去主幹大廳",ride],["先不要",null]])};
-          if(first)room.say("船夫",ferrymanFace(s),gate()?HELLO:["到了。城門那邊暫時過不去。","上我的船，我載你到主幹大廳。"],offer);
-          else offer();
+          const lines=talked?[]:Castle.gateStatus("pro-01").open?HELLO:["到了。城門那邊暫時過不去。"];
+          talked=true;room.say("船夫",ferrymanFace(s),[...lines,BOARD]);
         },
         update:()=>{
-          if(arch)return;
-          const flip=art?s.hero.x>d.x:s.hero.x<d.x; /* 臉朝著主角；燈籠的光暈跟著換邊 */
+          const flip=art?s.hero.x>d.x:s.hero.x<d.x;
           im.setFlipX(flip);lamp?.setX(d.x+(flip?-1:1)*MAN.lamp[0]);
         }};
     }
@@ -93,11 +78,11 @@
 
   Object.assign(ZONES.rooms,{
     "cloud-pier":{name:"碼頭",node:"cloud-pier",width:1700,bg:"p-bg-ferry",bgTop:true,ledge:"stone",gaps:[],platforms:[],bgm:"explore",hints:[],
-      goal:()=>Castle.gateStatus("pro-01").open?"目標：往右走，去城門":"目標：找船夫，搭船去主幹",
-      intro:()=>Castle.gateStatus("pro-01").open?"剛下船。右邊是城門吊橋，往右走。":"剛下船。城門還沒開，找船夫搭船。",
+      goal:()=>Castle.gateStatus("pro-01").open?"目標：往右走，去城門":"目標：站上渡船，去主幹",
+      intro:()=>Castle.gateStatus("pro-01").open?"剛下船。右邊是城門吊橋，往右走。":"城門那邊暫時過不去。往右走，站上船就能去主幹。",
       things:[
         {type:"candle",id:"a",x:420},
-        {type:"ferry",id:"ferry",x:820,to:"trunk-hall",at:"to-pier"},
+        {type:"ferryman",id:"boatman",x:820},
         {type:"candle",id:"b",x:1480}]}
   });
 
@@ -108,7 +93,7 @@
     rooms:{"cloud-pier":{name:"碼頭",kind:"trunk",grid:{x:-10,y:2,w:2,h:1},bg:"p-bg-ferry",ledge:"stone",bgm:"explore",width:1700}},
     openings:{"cloud-pier":[
       {id:"to-bridge",dir:"right",to:"bridge",at:"edge-pier"},
-      {id:"ferry",dir:"up",to:"trunk-hall",at:"to-pier",kind:"door"}
+      {id:"ferry",dir:"right",to:"trunk-hall",at:"to-pier",pass:"boat",x:1030,w:200,land:[880,GROUND_Y]}
     ]}
   });
 })();

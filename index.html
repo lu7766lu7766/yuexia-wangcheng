@@ -61,6 +61,7 @@ if ("serviceWorker" in navigator) {
   <button type="button" id="btnContinue" class="title-back" onclick="continueGame()" aria-describedby="resumeLocation" hidden></button>
   <small id="resumeLocation" hidden></small>
  </nav>
+ <small class="ver-tag" data-version></small>
  <button type="button" id="btnTeacher" class="key-ico" onclick="openTeacher()" title="教師版" aria-label="教師版"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.5 5.5a4.5 4.5 0 0 1 4.3 3.2H19v2.6h-1.6V14h-2.6v-2.7h-4a4.5 4.5 0 1 1-4.3-5.8zm0 2.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg></button>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
@@ -218,7 +219,7 @@ if ("serviceWorker" in navigator) {
 <!-- v64 遊戲選單：右上角「選單」或 Esc -->
 <div id="pausePanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
  <div class="help-card menu-card">
-  <h2 id="menuTitle"><span class="dia" aria-hidden="true"></span> 選單</h2>
+  <h2 id="menuTitle"><span class="dia" aria-hidden="true"></span> 選單 <small class="ver-tag" data-version></small></h2>
   <p id="menuMeta" class="menu-meta"></p>
   <div class="menu-boss" id="menuBossRow" hidden>
    <button type="button" id="menuBossResume" class="primary" onclick="closeMenu()">繼續戰鬥</button>

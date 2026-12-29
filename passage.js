@@ -1,4 +1,4 @@
-/* passage.js — v93 城堡通路：缺口、跳台、升降籠、通行判定、安全落點、捲動換房。
+/* passage.js — v93 城堡通路：缺口、跳台、升降籠、渡船、通行判定、安全落點、捲動換房。
    怎麼寫資料看 docs/契約_大地圖資料.md「通路怎麼寫」；各區只宣告資料，行為都在這裡。 */
 const PASSAGE={
   width:150,          /* 缺口淨寬 */
@@ -13,6 +13,7 @@ const PASSAGE={
   moonMs:180,         /* 圖還沒載好：多久後才出現小月牙 */
   board:250,          /* 站上升降籠多久就開 */
   ride:420,
+  sail:{normal:1200,calm:480},
   rearm:48,           /* 飛行通道：離開口子這麼遠才重新待命 */
   clear:30,           /* 安全落點：中心離缺口、深坑邊至少這麼遠 */
   side:20,            /* 安全落點：中心離房間左右邊至少這麼遠（主角半寬） */
@@ -26,7 +27,8 @@ const PASSAGE_ART={
   dir:"assets/hd93/",
   files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
-    "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage"},
+    "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage",
+    "p93-boat":"ferry-boat"},
   pending:[]
 };
 const Passage={
@@ -36,7 +38,8 @@ const Passage={
     const data=(typeof ZONES!=="undefined"&&ZONES.rooms[key])||{},want=new Set(),zone=Castle.zoneOf(key);
     for(const op of ops){
       if(this.isPass(op)){
-        if(op.pass==="ride")want.add("p93-cage");
+        if(this.isBoat(op))want.add("p93-boat");
+        else if(op.pass==="ride")want.add("p93-cage");
         else if(op.pass==="flight")want.add("p93-grate");
         else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
@@ -49,17 +52,18 @@ const Passage={
   },
   /* ---------- 開口的幾何 ---------- */
   vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
-  /* 走得通的上下開口（缺口、升降籠、飛行通道）。沒寫 pass 的上下開口還是舊的樓梯／門 */
-  isPass(op){return this.vertical(op)&&(op.pass==="hole"||op.pass==="ride"||op.pass==="flight")},
+  isBoat:op=>op?.pass==="boat",
+  /* 新式通路含上下缺口、升降籠、飛行通道，以及橫向渡船。 */
+  isPass(op){return this.isBoat(op)||this.vertical(op)&&(op.pass==="hole"||op.pass==="ride"||op.pass==="flight")},
   y:op=>Number.isFinite(op?.y)?op.y:GROUND_Y,
   /* 飛行通道的觸發高度（腳底）。預設就是口子的 y */
   seam(op){return Number.isFinite(op?.seam)?op.seam:this.y(op)},
   forms(op){return [].concat(op?.ability||[]).map(a=>PASSAGE.forms[a]||a)},
   range(op){const w=op.w||PASSAGE.width;return [op.x-w/2,op.x+w/2]},
   openings(key){return typeof Castle!=="undefined"&&typeof CASTLE!=="undefined"&&CASTLE.on?Castle.openings(key):[]},
-  holes(key){return this.openings(key).filter(op=>this.isPass(op))},
+  holes(key){return this.openings(key).filter(op=>this.isPass(op)&&!this.isBoat(op))},
   /* 地面上被挖開（或蓋著鐵柵、停著升降籠）的範圍：這裡的地板另外鋪蓋子 */
-  floorCuts(key,ops=this.openings(key)){return ops.filter(op=>this.isPass(op)&&op.dir==="down"&&op.pass!=="flight"&&this.y(op)>=GROUND_Y-1).map(op=>{const [from,to]=this.range(op);return {from,to}})},
+  floorCuts(key,ops=this.openings(key)){return ops.filter(op=>this.isPass(op)&&!this.isBoat(op)&&op.dir==="down"&&op.pass!=="flight"&&this.y(op)>=GROUND_Y-1).map(op=>{const [from,to]=this.range(op);return {from,to}})},
   /* 要鋪實地的段落：扣掉致命深坑和地面缺口 */
   spans(key,pits,width){
     const cuts=[...(pits||[]),...this.floorCuts(key)].sort((a,b)=>a.from-b.from),out=[];
@@ -119,7 +123,10 @@ const Passage={
     return part===op||part.toX===undefined&&part.toY===undefined?op:{...op,toX:part.toX??op.toX,toY:part.toY??op.toY};
   },
   /* ---------- 安全落腳點：讀檔、倒下、重整、被送回都經過這裡 ---------- */
-  cuts(key){return [...(ZONES.rooms[key]?.gaps||[]),...this.floorCuts(key)]},
+  cuts(key){
+    const boats=this.openings(key).filter(op=>this.isBoat(op)).map(op=>{const [from,to]=this.range(op);return {from,to}});
+    return [...(ZONES.rooms[key]?.gaps||[]),...this.floorCuts(key),...boats];
+  },
   inCut(room,x,pad=0){return this.cuts(room.key).find(c=>x>c.from-pad&&x<c.to+pad)||null},
   /* ---------- 安全落點：Castle.check() 和執行期都用這一套 ----------
      某個高度上整個人站得住的區間（主角中心 x）。撐得住的：地面整條；高處只算資料寫明、一直都在的台面
@@ -134,7 +141,7 @@ const Passage={
       /* 不先過濾寫壞的資料：宣告了 pass、不是往上的口、有座標，就當成洞。升降籠上下兩端都佔地面 */
       if(op.pass===undefined||op.pass==="flight"||(op.dir==="up"&&op.pass!=="ride")||!Number.isFinite(op.x))continue;
       const half=Math.abs(op.w||PASSAGE.width)/2,at=this.y(op);
-      if(Math.abs(at-y)<4)cuts.push([op.x-half,op.x+half]);
+      if((this.isBoat(op)&&floor)||Math.abs(at-y)<4)cuts.push([op.x-half,op.x+half]);
       else if(floor&&op.shaft)cuts.push([op.x-half-22,op.x+half+22]); /* 石槽兩側是牆，地面上站進去出不來 */
     }
     for(const [c0,c1] of cuts)out=out.flatMap(([a,b])=>[[a,Math.min(b,c0-clear)],[Math.max(a,c1+clear),b]].filter(([m,n])=>n>=m));
@@ -179,6 +186,8 @@ const Passage={
   restore(room,move=true){
     const s=room.s,st=room.passage;
     if(st){
+      if(st.sailing)this.stopBoat(room,true);
+      if(st.riding?.C.H.op.stopOnly)s.hero.body.moves=st.riding.moves;
       st.riding=null;st.drift=null;this.dropPerch(room);
       for(const H of st.holes){
         H.armed=false;
@@ -196,9 +205,10 @@ const Passage={
   attach(room){
     this.detach(room);
     const s=room.s,data=ZONES.rooms[room.key]||{},ops=this.openings(room.key),width=data.width||1170;
-    const st=room.passage={holes:[],sides:[],steps:[],names:[],perch:null,drift:null,riding:null,dead:false,toldAt:-1e9,stuck:0};
+    const st=room.passage={holes:[],sides:[],steps:[],boats:[],names:[],perch:null,drift:null,riding:null,sailing:null,dead:false,toldAt:-1e9,stuck:0};
     for(const op of ops){
-      if(this.isPass(op))st.holes.push(this.buildHole(room,op));
+      if(this.isBoat(op))st.boats.push(this.buildBoat(room,op));
+      else if(this.isPass(op))st.holes.push(this.buildHole(room,op));
       else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to)this.buildSide(room,st,op,width);
     }
     const tops=st.holes.filter(h=>h.up);
@@ -218,6 +228,7 @@ const Passage={
   detach(room){
     const st=room?.passage;if(!st||st.dead)return;
     st.dead=true;st.world?.off("worldstep",st.onStep);
+    if(st.sailing)this.stopBoat(room);
     this.dropPerch(room);
   },
   /* 單向踏面：只從上方承接。zone 放進 s.arenaPlatforms，換房時引擎一起清 */
@@ -428,14 +439,19 @@ const Passage={
   cageAt(room,C,offset){
     C.box.y=C.H.y+offset;
     const s=room.s,b=s.hero.body,foot=C.H.y+offset;
-    b.position.y=foot-b.height;b.updateCenter();b.setVelocity(0,0);b.blocked.down=true;s.hero.y=foot;
+    if(C.H.op.stopOnly){
+      /* 從物理步切進遠處的籠子時，Arcade 可能還有上一房的水平位移。 */
+      s.hero.setPosition(C.H.op.x,foot);s.syncHeroBody();room.lastX=C.H.op.x;
+    }else{b.position.y=foot-b.height;b.updateCenter();s.hero.y=foot}
+    b.setVelocity(0,0);b.blocked.down=true;
   },
   rideStart(room,C,from,to,mode){
     const st=room.passage,s=room.s;
-    st.riding={C,from,to,mode,t:0,phase:room.phase};
+    st.riding={C,from,to,mode,t:0,phase:room.phase,moves:s.hero.body.moves};
     room.halt?.();room.phase="scene";
     if(C.H.lid)C.H.lid.body.enable=false;
     s.hero.body.setAllowGravity(false);
+    if(C.H.op.stopOnly)s.hero.body.moves=false;
     s.hero.setPosition(C.H.op.x,C.H.y+from);s.hero.setVelocity(0,0);s.syncHeroBody();room.lastX=C.H.op.x;
     C.box.y=C.H.y+from;
     playCue("prop-stamp",.7);
@@ -449,6 +465,7 @@ const Passage={
     const done=r.mode==="arrive"?k>=1:k>=.75;
     if(!done)return;
     st.riding=null;s.hero.body.setAllowGravity(true);
+    if(H.op.stopOnly)s.hero.body.moves=r.moves;
     room.phase=r.phase==="scene"?(room.puzzleOpen?"puzzle":"explore"):r.phase;
     if(r.mode==="arrive"){
       this.cageAt(room,C,0);if(H.lid)H.lid.body.enable=true;C.armed=false;C.stand=0;return;
@@ -457,9 +474,113 @@ const Passage={
   },
   /* 升降籠抵達：籠子跟著捲動一起進站，交還操作時一定已經停好 */
   dock(room){
+    const trip=room.passage?.sailing;
+    if(trip?.mode==="arrive"){this.stopBoat(room,true);return}
     const r=room.passage?.riding;
     if(r?.mode!=="arrive")return;
     r.t=r.dur||PASSAGE.ride;this.rideStep(room,0);
+  },
+  /* ---------- 渡船 ---------- */
+  buildBoat(room,op){
+    const s=room.s,[x0,x1]=this.range(op),y=GROUND_Y;
+    const box=s.add.container(op.x,y).setDepth(4.1);
+    const sprite=this.img(s,"p93-boat",0,0,.5,45/64);
+    if(sprite)box.add(sprite.setFlipX(op.dir==="left"));
+    else box.add(s.add.rectangle(0,11,x1-x0,22,0x523b3b).setStrokeStyle(2,0xc3986d));
+    /* 船泊在前景，走道照樣連通。水面的暗色和碼頭石沿留在岸上。 */
+    const quay=s.add.graphics().setDepth(4);
+    quay.fillGradientStyle(0x091221,0x091221,0x07091a,0x07091a,.72).fillRoundedRect(x0-24,y+3,x1-x0+48,66,12);
+    quay.lineStyle(3,0x7892a8,.7).lineBetween(x0-25,y+4,x1+25,y+4);
+    return {op,box,x0,x1,y,stand:0,armed:false};
+  },
+  boardingPose(s,time){
+    return s.form==="人"&&!s.autoForm&&!s.carrying&&!s.dash&&!s.cast&&!s.lunge&&
+      time>=s.hurtUntil&&time>=s.atkPoseUntil;
+  },
+  boardBoat(room,boat,time,dt){
+    const s=room.s,b=s.hero.body,x=s.hero.x;
+    const onDeck=x>boat.x0+24&&x<boat.x1-24;
+    if(!onDeck){boat.armed=true;boat.stand=0;return}
+    if(!this.boardingPose(s,time)){boat.armed=false;boat.stand=0;return}
+    const walking=KeyInput.isDown("left")||KeyInput.isDown("right")||Math.abs(BattleInput.axisX)>.2;
+    if(!boat.armed||(!b.blocked.down&&!b.touching.down)||Math.abs(b.bottom-boat.y)>=8||
+      walking||Math.abs(b.velocity.x)>=30||s.carrying||time<room.edgeLockUntil){
+      boat.stand=0;return;
+    }
+    boat.stand+=dt;
+    if(boat.stand<PASSAGE.board)return;
+    const why=this.why(room,boat.op);
+    boat.armed=false;boat.stand=0;
+    if(why){this.say(room,why,time);return}
+    this.startBoat(room,boat,false);
+  },
+  startBoat(room,boat,arriving){
+    const s=room.s,b=s.hero.body,sign=boat.op.dir==="right"?1:-1;
+    const cam=s.cameras.main,edge=sign>0?cam.scrollX+cam.width/cam.zoom:cam.scrollX;
+    const distance=Math.max(365,(edge-boat.op.x)*sign+125);
+    const seat=arriving?0:s.hero.x-boat.op.x;
+    const trip=room.passage.sailing={boat,mode:arriving?"arrive":"depart",t:0,seat,
+      from:arriving?sign*155:0,to:arriving?0:sign*distance,
+      dur:arriving?PASSAGE.hold.normal:s.fxReduced?PASSAGE.sail.calm:PASSAGE.sail.normal,moves:b.moves,phase:room.phase};
+    room.halt?.();room.phase="scene";b.moves=false;b.setAllowGravity(false);
+    this.boatAt(room,trip,0);
+    if(arriving)return;
+    showTip($("tutorialMsg"),"跳躍、攻擊或點畫面可略過航程。",true);
+    const skip=e=>{
+      if(s.sys.isPaused()||(e.type==="keydown"&&(e.repeat||e.ctrlKey||e.metaKey||e.altKey||
+        !KeyInput.actionsFor(e.code).some(a=>a==="jump"||a==="attack"))))return;
+      e.preventDefault();e.stopImmediatePropagation();trip.t=trip.dur;
+    };
+    addEventListener("keydown",skip,true);addEventListener("pointerdown",skip,true);
+    trip.unbind=()=>{removeEventListener("keydown",skip,true);removeEventListener("pointerdown",skip,true)};
+    trip.stopSound=this.sailSound(trip.dur);
+  },
+  /* 短水聲用帶通噪音，輸出走遊戲原有的靜音總線。 */
+  sailSound(ms){
+    if(muted)return null;
+    const bus=AudioSfx.bus(true);
+    if(!bus)return null;
+    const {ctx,out}=bus,seconds=ms/1000,buffer=ctx.createBuffer(1,Math.ceil(22050*seconds),22050);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),now=ctx.currentTime;
+    source.buffer=buffer;filter.type="bandpass";filter.frequency.setValueAtTime(680,now);
+    filter.frequency.linearRampToValueAtTime(320,now+seconds);filter.Q.value=.7;
+    gain.gain.setValueCurveAtTime(new Float32Array([0,.045,.12,.062,.09,.035,0]),now,seconds);
+    source.connect(filter).connect(gain).connect(out);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect()};
+    source.start(now);
+    return ()=>{if(ctx.currentTime<now+seconds)source.stop()};
+  },
+  boatAt(room,trip,k){
+    const {boat,seat,from,to}=trip,s=room.s,b=s.hero.body,e=k*k*(3-2*k);
+    const bob=s.fxReduced?0:Math.sin(k*Math.PI*4)*Math.sin(k*Math.PI)*4;
+    boat.box.setPosition(boat.op.x+from+(to-from)*e,boat.y+bob);
+    s.hero.setPosition(boat.box.x+seat,boat.box.y);s.hero.setVelocity(0,0);s.syncHeroBody();
+    b.blocked.down=true;room.lastX=s.hero.x;
+  },
+  stopBoat(room,dock=false){
+    const st=room.passage,trip=st.sailing,s=room.s;
+    if(!trip)return;
+    st.sailing=null;
+    trip.unbind?.();trip.stopSound?.();trip.cancelLoad?.();
+    if(dock){
+      trip.from=trip.to=0;this.boatAt(room,trip,1);
+      room.safe=this.safeSpot(room,...(trip.boat.op.land||[trip.boat.op.x]));
+    }
+    if(s.hero?.body){s.hero.body.moves=trip.moves;s.hero.body.setAllowGravity(!s.flying)}
+    room.phase=trip.phase;
+  },
+  boatStep(room,ms){
+    const trip=room.passage.sailing,s=room.s,op=trip.boat.op;
+    const why=trip.mode==="depart"&&this.why(room,op);
+    if(s.dead||why){this.restore(room);this.say(room,why,s.time.now);return}
+    const k=Math.min(1,(trip.t+=ms)/trip.dur);
+    this.boatAt(room,trip,k);
+    if(k<1)return;
+    if(trip.mode==="arrive"){this.dock(room);return}
+    trip.mode="load";trip.unbind?.();trip.unbind=null;trip.stopSound?.();trip.stopSound=null;
+    if(!Zones.edgeGo(room,op.to,op.dir,op))this.restore(room);
   },
   /* ---------- 左右出口：拱框、鐵柵、跨區名 ---------- */
   buildSide(room,st,op,width){
@@ -494,6 +615,13 @@ const Passage={
   tick(room,time,dt){
     const st=room.passage,s=room.s,b=s.hero?.body;
     if(!st||st.dead||!b)return false;
+    if(st.sailing){
+      if(st.sailing.mode==="load"){
+        const why=this.why(room,st.sailing.boat.op);
+        if(why){this.restore(room);this.say(room,why,time)}
+      }
+      return true;
+    }
     const x=s.hero.x,foot=b.bottom;
     const locked=time<s.hurtUntil; /* 擊退硬直中：缺口接住人、口子和籠子都不走 */
     for(const H of st.holes){
@@ -517,6 +645,10 @@ const Passage={
     const P=st.perch;
     if(P&&P.since!==null&&time-P.since>=PASSAGE.perchMs&&(x+b.halfWidth<P.x0||x-b.halfWidth>P.x1))this.dropPerch(room);
     if(st.riding||this.busy(room)||s.dead)return false;
+    for(const boat of st.boats){
+      this.boardBoat(room,boat,time,dt);
+      if(st.sailing)return true;
+    }
     for(const H of st.holes){
       const inside=x>H.x0&&x<H.x1;
       if(H.cage){if(this.board(room,H,time,dt))return true;continue}
@@ -550,11 +682,13 @@ const Passage={
     const over=x>H.x0+12&&x<H.x1-12;
     /* 只有走出籠子或跳高離開才重新待命；剛抵達那一格還沒踩實不算離開 */
     if(!over||b.bottom<H.y-24){C.armed=true;C.stand=0;return false}
+    /* 主走道上的籠子要由人形走進中央。衝刺或攻擊停在上面時，先走下來再搭。 */
+    if(H.op.stopOnly&&!this.boardingPose(s,time)){C.armed=false;C.stand=0;return false}
     if(Math.abs(b.bottom-H.y)>=8||!b.blocked.down){C.stand=0;return false}
     if(!C.armed||s.form!=="人"||s.autoForm||s.carrying||time<room.edgeLockUntil||time<s.hurtUntil){C.stand=0;return false}
     const down=H.op.dir==="down";
-    const pressed=down?KeyInput.isDown("down")||BattleInput.axisY>.45:KeyInput.isDown("door")||BattleInput.axisY<-.45;
-    C.stand=Math.abs(b.velocity.x)<30?C.stand+dt:0;
+    const pressed=!H.op.stopOnly&&(down?KeyInput.isDown("down")||BattleInput.axisY>.45:KeyInput.isDown("door")||BattleInput.axisY<-.45);
+    C.stand=Math.abs(b.velocity.x)<30&&(!H.op.stopOnly||Math.abs(s.moveAxis())<=.05)?C.stand+dt:0;
     if(C.stand<PASSAGE.board&&!pressed)return false;
     if(H.why){C.armed=false;this.say(room,H.why,time);return false}
     this.rideStart(room,C,0,down?150:-280,"depart");
@@ -563,6 +697,7 @@ const Passage={
   step(room,dt){
     const st=room.passage,s=room.s,b=s.hero?.body;
     if(!st||st.dead||!b)return;
+    if(st.sailing){if(st.sailing.mode!=="load")this.boatStep(room,dt*1000);return}
     room.wallStep?.(); /* 守衛房沒有自己的物理步：牆在這裡擋 */
     if(st.riding){this.rideStep(room,dt*1000);return}
     const D=st.drift;
@@ -588,6 +723,10 @@ const Passage={
     /* 資料寫壞的落點（壓在洞上、靠還沒開的石台）不採用 */
     const land=B.land&&this.safeAt(room.key,...B.land)?B.land:this.safeSpot(room,...(B.land||[B.x]));
     room.entry=[...land];room.safe=room.entry;
+    if(this.isBoat(B)){
+      this.startBoat(room,room.passage.boats.find(boat=>boat.op.id===B.id),true);
+      return true;
+    }
     if(B.pass==="ride"){
       const H=room.passage.holes.find(h=>h.op.id===B.id);
       this.rideStart(room,H.cage,B.dir==="up"?-260:110,0,"arrive");
@@ -647,6 +786,8 @@ const Passage={
     const from=since??performance.now(),hold=Math.max(0,(calm?PASSAGE.hold.calm:PASSAGE.hold.normal)-(performance.now()-from));
     const ride=room.passage?.riding;
     if(ride?.mode==="arrive")ride.dur=Math.max(1,hold);
+    const trip=room.passage?.sailing;
+    if(trip?.mode==="arrive")trip.dur=Math.max(1,hold);
     const back=align?(calm?PASSAGE.settle.calm:PASSAGE.settle.y):0;
     /* 新房裡固定或視差的底圖也要跟著滑：位置暫時補上 */
     const lag=s.children.list.filter(o=>o!==rt&&o.depth<5&&(o.scrollFactorX<1||o.scrollFactorY<1)).map(o=>({o,x:o.x,y:o.y}));
@@ -686,6 +827,7 @@ const Passage={
       unshift(); /* 鏡頭跟隨要照沒偏移的位置算，不然每一格都多拉一點 */
       S.t+=Math.min(delta,50);
       if(S.held&&room.passage?.riding?.mode==="arrive")this.rideStep(room,Math.min(delta,50)); /* 世界暫停中，籠子跟著捲動進站 */
+      if(S.held&&room.passage?.sailing?.mode==="arrive")this.boatStep(room,Math.min(delta,50));
       if(S.moving){
         const k=Math.min(1,S.t/total);
         apply(k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2);

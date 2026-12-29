@@ -83,6 +83,13 @@ async function walkOut(page, dir, toRoom) {
   await page.waitForFunction(k => battleScene?.quest?.key === k, toRoom, { timeout: 20000 }).finally(() => page.keyboard.up(arrow(dir)));
   await settled(page, toRoom); await quiet(page);
 }
+/* 岔路廳：踩石台跳過 x1010 的高井，站到右半邊地面 */
+async function pastWell(page) {
+  await walk(page, 840, 14); await hopTo(page, 890, 360);
+  await walk(page, 912, 8); await hopTo(page, 1120, 360);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => battleScene.hero.x > 1275 && battleScene.hero.body.blocked.down && battleScene.hero.body.bottom > 460, null, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowRight'));
+}
 const shot = async (page, name) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -121,20 +128,16 @@ test('包6 畫廊（40～44、出入口與捷徑）：未解、已解、反向�
   /* 老師關畫廊時（還沒進去過）擋住並說得出原因 */
   await setGates(page, ['pro-01', 'ch1', 'ch1-giant'], ['城門', '石骨迴廊', '石巨人之廳']);
   await enter(page, 'ch1-fork', 'to-lift');
-  await walk(page, 1320, 14);
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
-  await page.waitForFunction(() => battleScene.hero.x > 1520 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight'); });
-  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1650, null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
+  await pastWell(page);
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1950, null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
   assert.equal((await where(page)).room, 'ch1-fork', '關區進不去 frames-1');
   assert.ok(await run(page, () => !Passage.passable(Castle.openings('ch1-fork').find(o => o.id === 'short-frames'), 'ch1-fork')), '關區也擋捷徑');
   assert.ok(await run(page, () => Passage.blocker('ch1-fork', Castle.openings('ch1-fork').find(o => o.id === 'to-frames')).length > 0), '說得出原因');
   await setGates(page, Object.keys(await run(page, () => Castle.zones)), COLUMNS);
 
-  /* ch1-fork ↔ frames-1 出入口（先跳過 to-giant 落井 1355～1505） */
+  /* ch1-fork ↔ frames-1 出入口：過了高井以後一路往右直走，三台升降籠都不會誤搭 */
   await enter(page, 'ch1-fork', 'to-lift');
-  await walk(page, 1320, 14);
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
-  await page.waitForFunction(() => battleScene.hero.x > 1520 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight'); });
+  await pastWell(page);
   await walkOut(page, 1, 'frames-1');
   await stays(page);
   await walkOut(page, -1, 'ch1-fork');
@@ -212,8 +215,8 @@ test('包6 畫廊（40～44、出入口與捷徑）：未解、已解、反向�
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await settled(page, 'ch1-fork'); await stays(page);
   assert.ok(await run(page, () => zoneWorld('ch1-frames').short.includes('trunk') && zoneWorld('ch1-frames').solved.includes('trunk')), '寫入 short 與舊旗標');
-  await walk(page, 1660, 10);
-  await walk(page, 1595, 12);
+  await walk(page, 1710, 10);
+  await walk(page, 1800, 12);
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-8', null, { timeout: 10000 });
   await settled(page, 'frames-8'); await stays(page);
   assert.ok((await where(page)).y < 245, '回到出口台 y230');
@@ -222,24 +225,26 @@ test('包6 畫廊（40～44、出入口與捷徑）：未解、已解、反向�
 test('包6 巨人（45～47 與捷徑）：未解、已解、反向、關區、煞車與落井、舊代號、不折返', { timeout: 300000 }, async t => {
   const page = await open(t);
 
-  /* 老師關巨人區時 ch1-fork 的落井封住且說得出原因 */
+  /* 老師關巨人區時 ch1-fork 的升降籠封住且說得出原因 */
   await setGates(page, ['pro-01', 'ch1', 'ch1-frames'], ['城門', '石骨迴廊', '懸門畫廊']);
   await enter(page, 'ch1-fork', 'to-lift');
-  await walk(page, 1430, 14);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-1' || battleScene?.quest?.key === 'ch1-fork', null, { timeout: 2000 }).catch(() => {});
-  assert.equal((await where(page)).room, 'ch1-fork', '關區掉不進 giant-1');
+  await pastWell(page); await walk(page, 1560, 14);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1' || battleScene?.quest?.key === 'ch1-fork', null, { timeout: 2000 }).catch(() => {});
+  assert.equal((await where(page)).room, 'ch1-fork', '關區搭不進 giant-1');
   assert.ok(await run(page, () => Passage.blocker('ch1-fork', Castle.openings('ch1-fork').find(o => o.id === 'to-giant')).length > 0));
   await setGates(page, Object.keys(await run(page, () => Castle.zones)), COLUMNS);
 
   /* 45: ch1-fork ↔ giant-1 */
   await enter(page, 'ch1-fork', 'to-lift');
-  await shot(page, 'v93-fork-giant-hole');
-  await walk(page, 1430, 14);
+  await pastWell(page); await walk(page, 1440, 14); await shot(page, 'v93-fork-giant-cage');
+  await walk(page, 1560, 14);
   await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1', null, { timeout: 8000 });
   await settled(page, 'giant-1'); await stays(page);
   assert.ok((await where(page)).x < 520, '落在工頭左側');
-  await shot(page, 'v93-giant1-steps');
-  await climbAndExit(page, 'ch1-fork'); await stays(page);
+  await shot(page, 'v93-giant1-cage');
+  await walk(page, 350, 14); await walk(page, 200, 14);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 8000 });
+  await settled(page, 'ch1-fork'); await stays(page);
   await enter(page, 'giant-1', 'stairs'); await stays(page);
   await enter(page, 'ch1-fork', 'stairs-giant'); await stays(page);
 
@@ -274,8 +279,8 @@ test('包6 巨人（45～47 與捷徑）：未解、已解、反向、關區、�
   await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
   await settled(page, 'ch1-fork'); await stays(page);
   assert.ok(await run(page, () => zoneWorld('ch1-giant').short.includes('trunk') && zoneWorld('ch1-giant').solved.includes('giant-8')), '寫入 short 與 setFlag');
-  await walk(page, 1125, 10);
-  await walk(page, 1215, 12);
+  await walk(page, 1440, 10);
+  await walk(page, 1345, 12);
   await page.waitForFunction(() => battleScene?.quest?.key === 'giant-8', null, { timeout: 10000 });
   await settled(page, 'giant-8'); await stays(page);
   assert.ok((await where(page)).y === 240, '回到高廊 y240');
@@ -295,7 +300,7 @@ test('包6 手機 844×390 截圖：關鍵缺口與跳台', { timeout: 180000 },
     ['frames-8', 'to-guard', 'v93-frames8-cage'],
     ['frames-10', 'to-f1', 'v93-frames10-hole'],
     ['ch1-fork', 'to-lift', 'v93-fork-holes'],
-    ['giant-1', 'to-fork', 'v93-giant1-steps'],
+    ['giant-1', 'to-fork', 'v93-giant1-cage'],
     ['giant-6', 'to-7', 'v93-giant6-well'],
     ['giant-7', 'to-6', 'v93-giant7-steps'],
     ['giant-8', 'to-9', 'v93-giant8-cage']

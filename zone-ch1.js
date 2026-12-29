@@ -12,7 +12,8 @@
     /* 升降台和前廳的房寬只有一畫面，寬背景兩側的骨柱會被裁掉，用抽掉中段暗處的窄版 */
     ...Object.fromEntries(["rift","fork","ante","boss"].map(n=>["c1-bg-"+n,ART+"bg-"+n+(n==="rift"||n==="ante"?"-narrow":"")+".webp"])),
     ...Object.fromEntries(["lift","lift-chain","blank-tablet","echo-door","echo-door-on","boss-door"].map(n=>["c1-"+n,ART+n+".webp"])),
-    "c1-stairs-up":"assets/hd84/stairs-up.webp","c1-stairs-down":"assets/hd84/stairs-down.webp","c1-ladder":"assets/hd84/ladder.webp"
+    "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
+    "c1-stairs-down":"assets/hd84/stairs-down.webp","c1-ladder":"assets/hd84/ladder.webp"
   };
   const canvas=(s,key,w,h,paint)=>{
     if(!s.textures.exists(key)){const t=s.textures.createCanvas(key,w,h);paint(t.getContext(),w,h);t.refresh()}
@@ -85,37 +86,49 @@
   const WINGS={
     stack:{zone:"ch1-stack",label:"疊石庭",first:"stack-1",last:"stack-8",op:{id:"to-stack",dir:"left",at:"to-fork"}},
     frames:{zone:"ch1-frames",label:"懸門畫廊",first:"frames-1",last:"frames-8",op:{id:"to-frames",dir:"right",at:"to-fork"}},
-    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"hole",x:1430,w:150,land:[1310,GROUND_Y]}}
+    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"ride",stopOnly:true,x:1560,w:150,land:[1440,GROUND_Y]}}
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
   /* 各關末端打通的捷徑：岔路廳這頭的梯子放下來，按上直接回到那一關深處 */
-  const shortAt={stack:170,frames:1565,giant:1215};
+  const shortAt={stack:170};
   const shorts=Object.entries(WINGS).filter(([k,w])=>built(w)&&k!=="frames"&&k!=="giant").map(([k,w])=>({type:"shortcut",id:"short-"+k,x:shortAt[k],tex:"c1-ladder",h:240,w:60,base:250,dy:0,labelY:276,
     zone:w.zone,flag:"trunk",above:90,label:w.label+"捷徑",msg:"梯子收在上面，要從那一關裡放下來。",to:w.last,toAt:"short-fork"}));
 
+  const FORK_W=2000; /* 岔路廳：左半往上與高井，右半三台升降籠；直走、狼衝都不會掉下去 */
   Object.assign(ZONES.rooms,{
     "ch1-lift":room("裂口升降台","ch1-lift",{bg:"c1-bg-rift",
-      goal:"目標：走樓梯下到岔路廳",intro:"地板下面是一座石骨砌的城。",
+      entry:"up",alias:{stairs:"to-fork"},
+      goal:"目標：從石板缺口下到岔路廳",intro:"地板下面是一座石骨砌的城。兩座升降籠通往大廳和東翼。",
       things:[
         {type:"c1tablet",id:"tablet",x:650,tilt:-6,say:"一塊石牌，上面一個字也沒有。"},
-        {type:"prop",id:"stairs",x:930,tex:"c1-stairs-down",h:150,w:110,label:"岔路廳",depth:3.2},
-        {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:780}]}),
-    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:1700,echoArt:["c1-echo-door","c1-echo-door-on"],alias:{"stairs-giant":"to-giant"},
-      goal:"目標：選一條路往裡走",intro:"三座石骨拱門通向不同的地方。",
+        {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:710}]}),
+    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:FORK_W,smallMap:true,echoArt:["c1-echo-door","c1-echo-door-on"],
+      alias:{"stairs-up":"to-lift","stairs-ante":"to-ante","stairs-giant":"to-giant"},
+      steps:[
+        {x1:570,x2:750,top:360,mat:"bone"},
+        {x1:790,x2:950,top:250,mat:"bone"},
+        {x1:620,x2:810,top:140,mat:"bone"},
+        {x1:755,x2:935,top:360,mat:"bone"},
+        {x1:1085,x2:1265,top:360,mat:"bone"}
+      ],
+      goal:"目標：選一條路往裡走",intro:"骨石台往上通到升降台，突起的石槽往下是骸骨前廳。右邊還有往石巨人之廳的升降籠。",
       things:[
-        {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間"},
+        {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
         {type:"echo",id:"echo",x:550},
-        {type:"prop",id:"stairs-up",x:770,tex:"c1-stairs-up",h:150,w:110,label:"上去",depth:3.2},
-        {type:"prop",id:"stairs-ante",x:1010,tex:"c1-stairs-down",h:150,w:110,label:"骸骨前廳",depth:3.2},
         ...shorts,
-        {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1320}]}),
+        {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1455},{type:"candle",id:"d",x:1690}]}),
     /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
     "ch1-rest":room("歇腳間","ch1-rest",{restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},goal:"目標：在月光泉歇一會"}),
-    "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",
+    "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",smallMap:true,
+      entry:"to-fork",alias:{stairs:"to-fork"},
+      steps:[
+        {x1:60,x2:235,top:360,mat:"bone"},
+        {x1:175,x2:355,top:250,mat:"bone"},
+        {x1:70,x2:250,top:140,mat:"bone"}
+      ],
       goal:"目標：看看最裡面那扇門",intro:"滿地都是沒有字的石牌。",
       things:[
-        {type:"prop",id:"stairs",x:170,tex:"c1-stairs-up",h:150,w:110,label:"岔路廳",depth:3.2},
         {type:"c1tablet",id:"t1",x:390,tilt:-9,say:"石牌是空的。也許本來刻著名字。"},
         {type:"c1tablet",id:"t2",x:520,h:64,w:52,tilt:12},
         {type:"c1tablet",id:"t3",x:700,h:92,w:66,tilt:4},
@@ -143,33 +156,33 @@
     extra:{anyOf:Object.entries(typeof GATE_OPTIONAL!=="undefined"?GATE_OPTIONAL:{})},
     rooms:{
       "ch1-lift":{name:"裂口升降台",kind:"trunk",grid:{x:1,y:7,w:1,h:1},bg:"c1-bg-rift",ledge:"stone",bgm:"crypt"},
-      "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:1700,echoId:"echo-ch1"},
+      "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:FORK_W,echoId:"echo-ch1"},
       "ch1-rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:9,w:1,h:1},restId:"ch1-rest-spring"},
       "ch1-ante":{name:"骸骨前廳",kind:"trunk",grid:{x:1,y:9,w:1,h:1},bg:"c1-bg-ante",ledge:"stone",bgm:"crypt"},
       "ch1-boss":{name:"骸骨之間",kind:"boss",grid:{x:1,y:10,w:1,h:1},bg:"c1-bg-boss",ledge:"stone",bgm:"crypt"}
     },
     openings:{
       "ch1-lift":[
-        {id:"from-east",dir:"left",to:"trunk-east",at:"to-ch1",teleport:true,label:"東翼樓梯"},
+        {id:"from-east",dir:"up",to:"trunk-east",at:"to-ch1",pass:"ride",stopOnly:true,x:1010,w:100,land:[1125,GROUND_Y]},
         {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",x:390,land:[540,GROUND_Y]},
-        {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",kind:"stair",x:930,y:GROUND_Y,w:110}
+        {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",pass:"hole",x:850,land:[715,GROUND_Y],light:0x8ca7c5}
       ],
       "ch1-fork":[
-        {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",kind:"stair",x:770,y:GROUND_Y,w:110},
+        {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",pass:"hole",x:770,land:[680,GROUND_Y],light:0xb1bfd0},
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
-        {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",kind:"stair",x:1010,y:GROUND_Y,w:110},
-        ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",x:1215,w:100,land:[1125,GROUND_Y],
+        {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
+        ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",stopOnly:true,x:1345,w:100,land:[1440,GROUND_Y],
           ready:()=>{const w=zoneWorld("ch1-giant");return w.short.includes("trunk")||w.solved.includes("giant-8")},
           needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),
-        ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",x:1595,w:100,land:[1310,GROUND_Y],
+        ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",stopOnly:true,x:1800,w:100,land:[1710,GROUND_Y],
           ready:()=>{const w=zoneWorld("ch1-frames");return w.short.includes("trunk")||w.solved.includes("trunk")||w.solved.includes("frames-8")},
           needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
       "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",kind:"door"}],
       "ch1-ante":[
-        {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",kind:"stair",x:170,y:GROUND_Y,w:110},
-        {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door"}
+        {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:170,land:[290,GROUND_Y],light:0xb1bfd0},
+        {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door",ready:bossOpen,needMsg:"老師還沒開放這場考驗。"}
       ],
       "ch1-boss":[{id:"from-ante",dir:"up",to:"ch1-ante",at:"to-boss",kind:"door"}]
     }

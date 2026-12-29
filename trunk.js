@@ -11,6 +11,7 @@
     ...Object.fromEntries(["door-hall","door-hall-on","door-map","door-map-on","door-sort","door-sort-on","door-reply","door-reply-on",
       "chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
     "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
+    "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
     /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
     "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp"
   };
@@ -162,17 +163,16 @@
   Object.assign(ZONES.rooms,{
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
-      goal:"目標：選一條路出發",intro:"主幹的底層大廳。左右通往兩翼，門後是各區。",
+      alias:{trialDoor:"to-trial"},
+      goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊的升降籠通往月光試煉場。",
       things:[
-        {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
         {type:"candle",id:"a",x:390},
-        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間"},
+        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
         {type:"c1rift",id:"rift",x:700},
         {type:"shortcut",id:"hall-ladder",x:850,tex:"t-ladder",h:240,w:60,base:250,dy:0,labelY:276,zone:"pro-02",flag:"trunk",above:90,
           label:"信使大廳捷徑",msg:"梯子收在上面，要從另一邊放下來。",to:"hall-8",toAt:"shelf"},
         {type:"candle",id:"b",x:990},
         {type:"zonedoor",id:"door-pro-02",x:1180,zone:"pro-02",art:"hall"},
-        {type:"door",id:"trialDoor",x:1470,to:"trial-field",at:"fromHall",label:"月光試煉場"},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
@@ -203,8 +203,7 @@
         {type:"candle",id:"b",x:1380},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
-      platforms:[{x1:620,x2:810,top:362},{x1:900,x2:1170,top:256}],
-      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256}], /* v93 左上兩階通往分揀前廳（避開地面 x200～350 捷徑位） */
+      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256},{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}], /* v93 左上兩階往分揀前廳（避開地面 x200～350 的捷徑籠），右邊兩階往上層迴廊 */
       alias:{"door-pro-04":"to-sort1","sort-wall":"short-sort"},
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
       /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
@@ -220,9 +219,9 @@
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
     "trial-field":room("trial-field",{bg:"t-bg-trial",
       gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
-      goal:"目標：用月光能力拿三片碎片",intro:"月光試煉場。狼能衝過斷橋、霧能穿鐵柵、蝠能飛上高台。沒有能力也能從門回去。",
+      entry:"fromHall",
+      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。入口的升降籠可以回大廳。",
       things:[
-        {type:"door",id:"fromHall",x:150,to:"trunk-hall",at:"trialDoor",label:"回大廳"},
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
         {type:"homebell",id:"home-mid",x:830,to:150}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
@@ -260,15 +259,15 @@
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
-        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",kind:"door"},
-        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
+        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
+        {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
         {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
-        {id:"to-ch1",dir:"right",to:"ch1-lift",at:"from-east",label:"石骨迴廊",teleport:true}
+        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",stopOnly:true,x:1540,w:100,land:[1425,GROUND_Y]}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
@@ -279,7 +278,7 @@
           needMsg:"這台升降籠要從回信室那一邊放下來。"}
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
-      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",kind:"door"}]
+      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"ride",stopOnly:true,x:165,land:[290,GROUND_Y]}]
     }
   });
 })();

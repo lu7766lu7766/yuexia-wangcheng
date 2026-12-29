@@ -391,7 +391,6 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
 
   Object.assign(ZONES.rooms,{
     "giant-1":room("石巨人前廳",{width:1580,padR:250,entry:"to-fork",alias:{"stairs":"to-fork"},earlyFight:true,mobs:[[1130,"boneguard"],[1295,"rollbug"]],
-      steps:[{x1:200,x2:380,top:360},{x1:60,x2:260,top:250},{x1:120,x2:300,top:140}],
       goal:"目標：問問工頭，往右走",intro:"一尊很大的石巨人坐著睡著了。",
       things:[
         {type:"giant-statue",id:"statue",x:930,s:.82},
@@ -541,7 +540,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "giant-7":R("兩個巨人",7,10,{width:ZONES.rooms["giant-7"].width}),"giant-8":R("起身廳",8,10),"giant-9":R("無頭石衛之間",8,11,{kind:"guard",bossId:"ch1-giant"})
     },
     openings:{
-      "giant-1":[way("to-fork","up","ch1-fork","to-giant",{pass:"hole",x:200,w:150,land:[350,GROUND_Y]}),way("to-2","right","giant-2","to-1")],
+      "giant-1":[way("to-fork","up","ch1-fork","to-giant",{pass:"ride",x:200,w:150,land:[350,GROUND_Y]}),way("to-2","right","giant-2","to-1")],
       "giant-2":[way("to-1","left","giant-1","to-2"),way("to-3","right","giant-3","to-2",{need:"giant-2",needMsg:"深谷還沒過去。"})],
       "giant-3":[way("to-2","left","giant-2","to-3"),way("to-4","right","giant-4","to-3",{need:"giant-3",needMsg:"石門還關著。"})],
       "giant-4":[way("to-3","left","giant-3","to-4"),way("to-5","right","giant-5","to-4",{y:240,toY:GROUND_Y,need:"giant-4",lockWall:false,needMsg:"高台那頭還是暗的。"})],
