@@ -283,7 +283,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 590); await go('leap', 670, 375); await go('leap', 780, 285); await go('exit', 'ArrowRight', 'water3');
   await go('board', 1110, 'court');
   await go('walk', 1600); await go('board', 1760, 'water3'); await go('exit', 'ArrowLeft', 'water2'); await go('exit', 'ArrowLeft', 'water1');
-  await go('walk', 320); await go('leap', 200, 360); await go('leap', 170, 250); await go('leap', 140, 140); await go('jumpUp', 'court');
+  await go('walk', 320); await go('leap', 200, 360); await go('leap', 170, 250); await go('leap', 270, 140); await go('jumpUp', 'court');
   /* 城樓：三階石台跳進頂口 */
   await go('walk', 1150); await go('leap', 1240, 360); await go('leap', 1380, 250); await go('leap', 1325, 140); await go('jumpUp', 'tower1');
   await go('exit', 'ArrowRight', 'tower2'); await go('exit', 'ArrowRight', 'tower3');
