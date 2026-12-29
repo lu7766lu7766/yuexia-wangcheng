@@ -1,5 +1,6 @@
 "use strict";
 const GAME_VERSION="92.1";
+for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
@@ -2839,7 +2840,7 @@ function refreshTouchSettings(){
  const note=$("touchNote");if(note)note.textContent=isDesktop()?"電腦版以鍵盤操作；這一區在手機或平板上才會用到。":"在手機上按「調整按鍵位置」，拖曳每顆鍵到順手的地方。"}
 function syncResetBtn(){const rb=$("layoutResetBtn");if(rb)rb.disabled=!TouchLayout.isCustom()}
 function openSettings(){
- $("appVersion").textContent="版本 "+GAME_VERSION;for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION;
+ $("appVersion").textContent="版本 "+GAME_VERSION;
  const p=$("settingsPanel");if(!p||!p.classList.contains("hidden"))return;
  settingsReturnFocus=document.activeElement;settingsKeyboardOpen=!!settingsReturnFocus?.matches?.(":focus-visible");
  const help=$("helpPanel");if(help&&!help.classList.contains("hidden"))help.classList.add("hidden");
