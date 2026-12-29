@@ -87,6 +87,8 @@ async function through(page, id, key) {
   }, [id, key]);
   if (kind === 'ride') { /* v93 人已經走到籠子上：停住就載走 */
     await run(page, () => T.wake()); await inRoom(page, key);
+    /* 籠子到站才停時鐘；第三把鑰匙回來時，等開門演出接手 */
+    await page.waitForFunction(() => { const q = battleScene.quest, gate = q.thing('gate'); return !q.passage.riding && (!gate || gate.opened() || zoneWorld('pro-01').keys.length < 3 || q.phase === 'scene'); });
   } else if (kind === 'jump') { /* v93 站在最高的石台，跳進頂口 */
     await run(page, () => T.wake()); await page.keyboard.down('Space'); await page.waitForFunction(k => battleScene?.quest?.key === k, key, { timeout: 15000 }); await page.keyboard.up('Space'); await inRoom(page, key);
   } else if (kind === 'edge') {

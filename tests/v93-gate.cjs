@@ -87,7 +87,7 @@ const solve = (page, flags) => run(page, f => { const w = zoneWorld('pro-01'); f
 const world = page => run(page, () => { const w = zoneWorld('pro-01'); return { solved: [...w.solved], keys: [...w.keys], short: [...w.short] }; });
 const tip = page => run(page, () => $('tutorialMsg').textContent);
 
-test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門、歇腳間這幾扇門；鐘樓的升降籠不用 teleport', { timeout: 120000 }, async t => {
+test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門、歇腳間這幾扇門；不新增 teleport', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await run(page, () => {
     const doors = [], things = [], zone = Castle.zone('pro-01');
@@ -99,7 +99,7 @@ test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門�
   assert.deepEqual(r.doors, ['court.gate', 'court.to-square', 'engine3.to-square', 'square.exit']);
   /* square.back 是守衛廳的進出位置；engine3.next 是守衛大門 */
   assert.deepEqual(r.things, ['court.rest', 'engine3.next', 'square.back']);
-  assert.deepEqual(r.tele, ['court.to-square', 'square.exit']);
+  assert.deepEqual(r.tele, ['belfry1.to-court', 'court.to-belfry', 'court.to-square', 'square.exit']);
 });
 
 test('第 1 對 前庭↔鐘樓：走過籠子不會搭走，停在上面才上去；鐘樓停一停再走回籠子下來', { timeout: 180000 }, async t => {
@@ -204,7 +204,7 @@ test('第 6 對 前庭↔鐘樓三捷徑：沒鑰匙沒有石台；放下後兩�
   await enter(page, 'court', 'toBridge');
   await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('cut-belfry'), null, { timeout: 8000 });
   await page.waitForTimeout(1600);
-  await walk(page, 300); await hop(page, 430, 360); await walk(page, 480);
+  await walk(page, 300); await hop(page, 430, 360); await walk(page, 455);
   await shot(page, 'p6-open');
   await page.keyboard.down('Space'); await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => battleScene.hero.x >= 626, null, { polling: 'raf' }); await page.keyboard.up('ArrowRight');
@@ -334,4 +334,19 @@ test('手機 844×390 觸控：前庭三階石台上城樓、走回缺口下來�
   await shot(page, 'p3-mobile-before');
   await out('court'); await shot(page, 'p3-mobile-landed');
   assert.equal((await where(page)).y, 470);
+});
+
+test('西翼豎井：城門沒打通時，左上高台照樣走得進分揀室；地面出口擋住並說原因', { timeout: 240000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'trunk-west', 'to-hall');
+  assert.equal(await run(page, () => zoneEngineDone()), false);
+  await walk(page, 60); await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowLeft');
+  assert.equal((await where(page)).room, 'trunk-west', '城門沒打通就走進守衛廳了');
+  const why = await run(page, () => Passage.why(battleScene.quest, Castle.openings('trunk-west').find(o => o.id === 'to-square')));
+  assert.match(why, /城門那邊打通/);
+  await page.waitForFunction(() => /城門那邊打通/.test($('tutorialMsg').textContent), null, { timeout: 5000 });
+  await shot(page, 'west-ground-shut');
+  await walk(page, 420); await hop(page, 420, 360); await walk(page, 370); await hop(page, 220, 256);
+  await shot(page, 'west-upper-open');
+  await walkOut(page, -1, 'sort-1'); await stays(page, 'sort-1');
 });

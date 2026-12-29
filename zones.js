@@ -57,7 +57,7 @@ const ZONES={
     court:{name:"中央前庭",width:2080,bg:"z-bg-court",ledge:"stone",platforms:[{x1:1440,x2:1610,top:GROUND_Y-125}],
       /* v93 右邊三階石台跳進城樓；左邊兩階是鐘索台，拿到鐘的鑰匙才伸出來 */
       steps:[{x1:1180,x2:1340,top:360},{x1:1290,x2:1450,top:250},{x1:1230,x2:1410,top:140},
-        {x1:350,x2:510,top:360,when:()=>zoneWorld(ZONES.stage).short.includes("belfry")},
+        {x1:290,x2:450,top:360,when:()=>zoneWorld(ZONES.stage).short.includes("belfry")},
         {x1:550,x2:710,top:255,when:()=>zoneWorld(ZONES.stage).short.includes("belfry")}],
       mobs:[[830,"skeleton"],[1630,"imp"]],
       mobWhen:idx=>idx!==0||!zoneWorld(ZONES.stage).keys.length, /* v92 石座升起後，門前的骷髏不再出現：牠站的地方就是狼衝起跑點，會一直打斷 */
@@ -1788,10 +1788,22 @@ const CITY_EXTRA={court:[
   {type:"cut",id:"art-cut-belfry",x:630,base:255,short:"belfry",op:"cut-belfry",style:"hoist",flag:"cut-belfry",label:"鐘樓的鐘索台放下來了！"},
   /* 哪一條路通哪一把鑰匙：只留圖案，不掛房名牌 */
   {type:"sign",id:"sign-belfry",x:190,y:226,icon:"bell"},{type:"sign",id:"sign-water",x:565,y:385,icon:"drop"},
-  {type:"sign",id:"sign-tower",x:1215,y:300,icon:"moon"}]};
+  {type:"sign",id:"sign-tower",x:1215,y:300,icon:"moon"},{type:"seat",id:"art-seat-court",at:"to-belfry"}],
+  belfry1:[{type:"seat",id:"art-seat-belfry",at:"to-court"}]};
 const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
 Object.assign(ZONE_PARTS,{
   sign(room,d){room.emblem(d.x,d.y,d.icon,true);return {}},
+  /* 不捲動（teleport）的升降籠：到站和發車定位在同一格，物理結算會把那段位移再加一次，
+     人浮在籠子上方，落回去又被當成重新踩上、自動載回去。結算完立刻把人放回籠面（引擎凍結，先在這裡補） */
+  seat(room,d){
+    const s=room.s;
+    if(s.cfg.at===d.at)s.events.once("postupdate",()=>{
+      const H=s.quest===room&&room.passage?.holes.find(o=>o.op.id===d.at);
+      if(!H?.cage||room.passage.riding||Math.abs(s.hero.x-H.op.x)>2)return;
+      s.hero.setPosition(H.op.x,H.y);s.hero.setVelocity(0,0);s.syncHeroBody();
+    });
+    return {};
+  },
   /* 井口：先按上掀蓋子（只要一次），之後從地面跳起來落進去。走路經過、從高台走下來都掉不進去，
      沿路直走不會誤掉（缺口本身由 passage.js 管，這裡只決定這一刻井口上有沒有蓋子） */
   well(room,d){
@@ -1877,7 +1889,7 @@ if(typeof Castle!=="undefined"){
         {id:"edge-court",dir:"right",to:"court",at:"toBridge",need:"bridge",needMsg:"橋還沒放下來，過不去。",label:"中央前庭",toX:100,toY:GROUND_Y}],
       court:[
         {id:"edge-bridge",dir:"left",to:"bridge",at:"toCourt",label:"吊橋外",toX:1526,toY:GROUND_Y},
-        {id:"to-belfry",dir:"up",to:"belfry1",at:"to-court",pass:"ride",x:190,w:120,land:[300,GROUND_Y]}, /* 鏈條升降籠上鐘樓 */
+        {id:"to-belfry",dir:"up",to:"belfry1",at:"to-court",pass:"ride",x:190,w:120,land:[300,GROUND_Y],teleport:true}, /* 鏈條升降籠上鐘樓：兩房在地圖上隔得遠，不做捲動 */
         {id:"to-tower",dir:"up",to:"tower1",at:"to-court",pass:"hole",x:1325,land:[1130,GROUND_Y]}, /* 三階石台跳進城樓 */
         {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
         {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
@@ -1888,7 +1900,7 @@ if(typeof Castle!=="undefined"){
         {id:"cut-tower",dir:"up",to:"tower3",at:"short-tower",pass:"ride",x:1970,w:120,needShort:"tower",needMsg:"配重台收在上面。拿到月亮的鑰匙才放得下來。",land:[1860,GROUND_Y]},
         {id:"cut-belfry",dir:"up",to:"belfry3",at:"short-belfry",pass:"ride",x:630,w:120,y:255,needShort:"belfry",needMsg:"鐘索收在上面。拿到鐘的鑰匙才放得下來。",land:[430,GROUND_Y]}
       ],
-      belfry1:[{id:"to-court",dir:"down",to:"court",at:"to-belfry",pass:"ride",x:100,w:120,land:[230,GROUND_Y]},
+      belfry1:[{id:"to-court",dir:"down",to:"court",at:"to-belfry",pass:"ride",x:100,w:120,land:[230,GROUND_Y],teleport:true},
         {id:"to-belfry2",dir:"right",to:"belfry2",at:"back",y:285,need:"belfry1",needMsg:"門還鎖著：要搭升降台，站到頂再離開。",label:"下一間",toX:80,toY:GROUND_Y}],
       belfry2:[{id:"to-belfry1",dir:"left",to:"belfry1",at:"next",label:"上一間",toX:1080,toY:285},
         {id:"to-belfry3",dir:"right",to:"belfry3",at:"back",y:212,need:"belfry2-fight",needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",label:"下一間",toX:80,toY:GROUND_Y}],

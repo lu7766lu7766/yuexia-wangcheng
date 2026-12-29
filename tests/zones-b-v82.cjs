@@ -106,7 +106,7 @@ for (const job of JOBS) test('城樓正解：' + job + ' 不變身、不二段�
   assert.equal(await run(page, () => T.press('key')), 'ok');
   assert.deepEqual(await run(page, () => [zoneWorld('pro-01').keys, zoneWorld('pro-01').short]), [['moon'], ['tower']]);
   assert.equal(await exit(page, 'tower3', 'home'), 'court');
-  assert.deepEqual(await run(page, () => [Math.round(battleScene.hero.x), battleScene.quest.thing('gate').opened()]), [1645, false], '走鑰匙房的門回到前庭的城樓捷徑');
+  assert.deepEqual(await run(page, () => [Math.round(battleScene.hero.x), battleScene.quest.thing('gate').opened()]), [1970, false], '走鑰匙房的門回到前庭的城樓捷徑');
 });
 
 test('城樓錯誤順序不會過：木板沒敲、鏡二沒升上去、只轉鏡一都不算解開', { timeout: 150000 }, async t => {

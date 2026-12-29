@@ -26,7 +26,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   return page;
 }
 /* 歇腳間不是分區房，房名放在 quest.id */
-const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && (k === 'rest' ? q.id === 'rest' : q.key === k) && battleScene.hero?.body?.blocked.down && !q.busy && !enteringExplore; }, key, { timeout: 30000 });
+const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && (k === 'rest' ? q.id === 'rest' : q.key === k) && battleScene.hero?.body?.blocked.down && !q.busy && !q.passage?.riding && !enteringExplore; }, key, { timeout: 30000 });
 const run = (page, fn, arg) => page.evaluate(fn, arg);
 const where = page => run(page, () => { const s = battleScene, h = s.hero; return { room: s.quest?.key || s.quest?.id, x: Math.round(h.x), y: Math.round(h.body.bottom), phase: s.quest?.phase }; });
 const openAll = page => run(page, solved => {
@@ -265,6 +265,16 @@ const walker = page => ({
     const at = await where(page);
     assert.ok(Math.abs(at.y - top) < 6, '跳不上 ' + top + '：' + JSON.stringify(at));
   },
+  /* v93 升降籠在石台上：跳上去就被載走 */
+  async hopOn(x, to) {
+    await page.waitForTimeout(150);
+    const dir = x > (await where(page)).x ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down('Space'); await page.keyboard.down(dir);
+    try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, dir === 'ArrowRight' ? 1 : -1], { polling: 'raf', timeout: 8000 }); }
+    finally { await page.keyboard.up(dir); }
+    await page.waitForTimeout(250); await page.keyboard.up('Space');
+    await inRoom(page, to); await page.waitForTimeout(350);
+  },
   async height(y) { try { await page.waitForFunction(y => Math.abs(battleScene.hero.body.bottom - y) < 3 && battleScene.hero.body.blocked.down, y, { timeout: 20000, polling: 'raf' }); } catch (e) { throw new Error('等不到高度 ' + y + ' ' + JSON.stringify(await where(page))); } },
 });
 
@@ -295,7 +305,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 588); await go('height', 285); await go('exit', 'ArrowRight', 'belfry2');
   await go('walk', 384); await go('height', 295); await go('walk', 425); await go('leap', 660, 212); await go('exit', 'ArrowRight', 'belfry3');
   await go('walk', 362); await go('height', 295); await go('board', 960, 'court');
-  await go('walk', 800); await go('walk', 300); await go('leap', 430, 360); await go('leap', 630, 255); await inRoom(page, 'belfry3'); await mark();
+  await go('walk', 800); await go('walk', 300); await go('leap', 430, 360); await go('hopOn', 630, 'belfry3');
   await go('exit', 'ArrowLeft', 'belfry2'); await go('exit', 'ArrowLeft', 'belfry1');
   await go('board', 100, 'court');
   /* 內門機房 → 守衛廳 → 主幹 */
@@ -499,7 +509,7 @@ test('v84 預抓過的分區圖被釋放以後，下次靠近還會再抓', { ti
 test('v84 井口：井口範圍內原地跳就落得進去；中間幾幀沒跑到也算；走過去不會掉', { timeout: 120000 }, async t => {
   const page = await open(t); await openAll(page);
   const x = await (async () => { await jump(page, 'court', 'toBridge'); return run(page, () => battleScene.quest.things.find(t => t.def?.type === 'well').x); })();
-  for (const off of [-55, 55]) {
+  for (const off of [-50, 50]) { /* v93 落井看的是井口本身（寬 150），整個人要在井口上方 */
     await jump(page, 'court', 'toBridge'); await put(page, x + off, 470); await page.waitForTimeout(300);
     assert.notEqual(await run(page, () => battleScene.quest.near()?.def?.type), 'well', off + '：蓋子開了就沒有可以按的東西');
     await press(page, 'Space', 200); await inRoom(page, 'water1');
