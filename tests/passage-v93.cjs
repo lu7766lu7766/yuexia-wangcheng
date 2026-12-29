@@ -93,14 +93,14 @@ async function climbEast(page) {
   await walk(page, 1255); await hop(page, 1255, 145);
 }
 
-test('格子：Castle.check() 為空、待辦清單只剩分揀室那一串、沒有用 teleport 蓋過去', { timeout: 120000 }, async t => {
+test('格子：Castle.check() 為空、待辦清單已清空、沒有用 teleport 蓋過去', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms, 97);
-  assert.ok(r.pending.every(m => m.startsWith('pro-04/sort-')), r.pending.join());
-  /* 這七個是 v92 就有的（升降台、大門、守衛廳大門、分揀室、第 1 章）；通路引擎不可再加新的 */
-  assert.deepEqual(r.tele, ['belfry1.to-court', 'ch1-lift.from-east', 'court.to-belfry', 'court.to-square', 'sort-7.to-6', 'square.exit', 'trunk-east.to-ch1'], '本版不可新增 teleport');
+  assert.deepEqual(r.pending, []);
+  /* 這六個是 v92 就有的（升降台、大門、守衛廳大門、第 1 章）；通路引擎不可再加新的 */
+  assert.deepEqual(r.tele, ['belfry1.to-court', 'ch1-lift.from-east', 'court.to-belfry', 'court.to-square', 'square.exit', 'trunk-east.to-ch1'], '本版不可新增 teleport');
 });
 
 test('A 東翼 ↔ 上層迴廊：三階石台跳進頂口，回頭從地板缺口下去；捲動期間不黑幕', { timeout: 180000 }, async t => {

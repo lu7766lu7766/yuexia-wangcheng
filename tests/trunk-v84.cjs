@@ -58,6 +58,17 @@ async function passThrough(page, op) {
     const step = q.passage.steps.filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0];
     return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
   }, op.id);
+  if (op.pass === 'flight') {
+    const up = op.dir === 'up', form = [].concat(await run(page, id => Castle.openings(battleScene.quest.key).find(x => x.id === id)?.ability, op.id))[0];
+    const fName = { bat: '蝙蝠', mist: '霧' }[form] || '蝙蝠';
+    await run(page, async ([k, fn]) => { grantAbility(k, 'test'); await battleScene.loadFormArt(k); const s = battleScene; s.mana = 200; s.transformCdUntilByForm = {}; }, [form, fName]);
+    await put(page, info.x, 470); await page.waitForTimeout(200);
+    await run(page, fn => { battleScene.transform(fn); }, fName);
+    await page.waitForFunction(fn => battleScene.form === fn, fName, { timeout: 5000 });
+    await page.keyboard.down(up ? 'Space' : 'ArrowDown');
+    try { await inRoom(page, op.to); } finally { await page.keyboard.up(up ? 'Space' : 'ArrowDown'); }
+    return;
+  }
   if (op.pass === 'hole' && op.dir === 'up') {
     assert.ok(info.step, '頂口下面要有台面');
     await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => !s.on || s.zone.body.enable));
@@ -136,7 +147,8 @@ async function take(page, from, op) {
   assert.ok(!spot?.missing, from + '.' + op.id + '：畫面上沒有可以按的東西');
   if (!spot) {
     const right = op.dir === 'right', y = op.y ?? 470, width = await run(page, () => battleScene.quest.data.width || 1170);
-    await put(page, right ? width - 90 : 90, y); await page.waitForTimeout(250);
+    await put(page, from === 'reply-8' && op.id === 'to-reply7' ? 200 : right ? width - 90 : 90, y);
+    await page.waitForTimeout(from === 'reply-8' && op.id === 'to-reply7' ? 40 : 250);
     const arrow = right ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
     if (op.id === 'to-secret') { if (from === 'map-6') await page.keyboard.down('Digit1'); else await press(page, 'Digit3'); } /* 裂牆用狼撞、空管變霧 */
