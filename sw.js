@@ -190,6 +190,7 @@ const OFFLINE_ASSETS = [
   "assets/hd93/gate-gap-grate.webp",
   "assets/hd93/gap-floor-frame.webp",
   "assets/hd93/gap-ceil-frame.webp",
+  "assets/hd93/wall-breach.webp",
   "assets/hd93/gap-light-shaft.webp",
   "assets/hd93/ceil-trim-stone.webp",
   "assets/hd93/arch-edge-stone.webp",
