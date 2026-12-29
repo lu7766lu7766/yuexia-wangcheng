@@ -162,6 +162,8 @@ const Zones={
       try{opening=Passage.resolve(fromRoom.key,toKey,opening)}
       catch(e){console.error(e.message);fromRoom.say0?.("這條路的資料不完整，走不通。");return false}
     }
+    const boat=Passage.isBoat(opening),trip=boat?fromRoom.passage?.sailing:null;
+    if(boat&&(trip?.mode!=="load"||trip.boat.op.id!==opening.id))return false;
     const s=fromRoom.s,startPerf=performance.now();
     const fromZone=fromRoom.zoneId||Castle.zoneOf(fromRoom.key)||ZONES.stage;
     const toZone=Castle.zoneOf(toKey)||fromZone;
@@ -199,7 +201,7 @@ const Zones={
       commit();
       const slides=!reset&&!!dir&&opening.kind!=="door"&&!opening.teleport&&(Passage.isPass(opening)||dir==="left"||dir==="right");
       /* 拆舊房之前先拍下來；上下換房順便量舊房那個口在照片上的位置，新房捲進來時對齊它 */
-      const shot=slides&&Passage.snapshot(fromRoom,Passage.isPass(opening)&&opening.at?opening:null);
+      const shot=slides&&Passage.snapshot(fromRoom,!boat&&Passage.isPass(opening)&&opening.at?opening:null);
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
@@ -263,16 +265,20 @@ const Zones={
       return true;
     };
     if(needTex.length){
-      /* 圖還沒載好：停在舊畫面等，不黑幕。載圖失敗或逾時不取消：照換房、用備援底色 */
+      /* 等圖時留在舊畫面。失敗時渡船復位，其餘通路照常換房並用備援底色。 */
       const release=Passage.wait(s);
       const leave=()=>{s.events.off("resume",arrive);release()};
       s.events.once("shutdown",leave);
+      if(trip)trip.cancelLoad=()=>{s.events.off("shutdown",leave);leave()};
+      let loaded=true;
       const arrive=()=>{
+        if(trip&&fromRoom.passage.sailing!==trip)return;
         if(battleScene===s&&s.quest===fromRoom&&!fromRoom._disposed&&s.sys?.isPaused?.()){s.events.once("resume",arrive);return} /* 載圖時按了暫停：等恢復才換房，不然會卡在鎖住的舊房間 */
         s.events?.off?.("shutdown",leave);
         release();
+        if(trip)trip.cancelLoad=null;
         if(battleScene!==s||!s.sys?.isActive?.()||s.quest!==fromRoom||fromRoom._disposed)return;
-        const why=allowed();
+        const why=allowed()||(boat&&!loaded?"碼頭的畫面沒載好，等一下再搭船。":"");
         if(why||s.dead){ /* 等的時候老師關了區、或倒下了：取消換房，籠子地板人鏡頭整套復位 */
           Passage.restore(fromRoom,!!why);
           if(why)fromRoom.say0?.(why);
@@ -281,7 +287,7 @@ const Zones={
         waited=true;
         finish();
       };
-      Castle.ensureRoomTextures(s,toKey).then(arrive);
+      Castle.ensureRoomTextures(s,toKey).then(ok=>{loaded=ok;arrive()});
       return true;
     }
     return finish();
@@ -1675,7 +1681,7 @@ class ZoneRoom{
     s.hero.setPosition(x,y);s.hero.setVelocity(0,0);s.syncHeroBody();s.restoreHeroIdle();this.lastX=x;this.rider=null;
     this.routeForget(); /* 瞬移過去的那一段不算走過 */
   }
-  onDown(){this.rider=null;this.resetRoute()}
+  onDown(){if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
   lost(){
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);

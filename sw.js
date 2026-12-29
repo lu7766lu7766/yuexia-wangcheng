@@ -163,6 +163,8 @@ const HOME_ON_UPDATE = [
   "assets/hd90/trunk/lift-chain.webp",
   "assets/hd93/arch-edge-stone.webp",
   "assets/hd93/well-cage.webp",
+  "assets/hd93/door-rest-arch.webp",
+  "assets/hd93/ferry-boat.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -184,6 +186,7 @@ const OFFLINE_ASSETS = [
   "assets/hd93/step-crypt-corbel.webp",
   "assets/hd93/well-cage.webp",
   "assets/hd93/door-rest-arch.webp",
+  "assets/hd93/ferry-boat.webp",
   "assets/hd93/step-slot-wall.webp",
   "assets/hd93/gate-gap-grate.webp",
   "assets/hd93/gap-floor-frame.webp",

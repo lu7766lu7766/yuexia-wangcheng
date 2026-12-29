@@ -223,7 +223,7 @@ const Castle={
             const back=(toZone?.openings[to.id]||[]).some(b=>b.to===fromKey);
             if(!back)errs.push(`缺回程：${z.id}/${fromKey}.${op.id} → ${to.zone}/${to.id} 沒有回到 ${fromKey} 的開口`);
           }
-          if(op.kind!=="door"&&op.pass!=="ride"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
+          if(op.kind!=="door"&&op.pass!=="ride"&&op.pass!=="boat"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
             const mark=z.id+"/"+from.id+"."+op.id;
             if(this.pending.includes(mark)){stale.delete(mark);continue} /* v93 還沒改成新出口的舊開口 */
             errs.push(`方向不符：${z.id}/${fromKey}.${op.id} (${op.dir}) 與 ${to.zone}/${to.id} 方格不相鄰`);
@@ -252,11 +252,13 @@ const Castle={
   checkPass(fromKey,op){
     const errs=[],from=this.roomDef(fromKey),width=ZONES.rooms[fromKey]?.width||from?.width||1170;
     const raw=key=>this.zones[this.zoneOf(key)]?.openings?.[key]||[]; /* 直接讀登記的資料：大地圖開關關著也要驗得出來 */
-    const kinds=["hole","ride","flight"];
-    if(!kinds.includes(op.pass))errs.push(`pass「${op.pass}」不是 hole／ride／flight`);
+    const kinds=["hole","ride","flight","boat"],boat=op.pass==="boat";
+    if(!kinds.includes(op.pass))errs.push(`pass「${op.pass}」不是 hole／ride／flight／boat`);
     if(!op.id)errs.push("沒有代號 id");
-    if(op.dir!=="up"&&op.dir!=="down")errs.push("方向 dir 要是 up 或 down");
-    if(op.w!==undefined&&!(Number.isFinite(op.w)&&op.w>=PASSAGE.minWidth))errs.push(`缺口淨寬 w=${op.w} 不合理（至少 ${PASSAGE.minWidth}）`);
+    if(boat?op.dir!=="left"&&op.dir!=="right":op.dir!=="up"&&op.dir!=="down")
+      errs.push(boat?"船的方向 dir 要是 left 或 right":"方向 dir 要是 up 或 down");
+    if((boat||op.w!==undefined)&&!(Number.isFinite(op.w)&&op.w>=PASSAGE.minWidth))
+      errs.push(`通路淨寬 w=${op.w} 不合理（至少 ${PASSAGE.minWidth}）`);
     if(op.short&&!op.oneWay)errs.push("short 要和 oneWay:true 一起寫，旗標才寫得進去");
     if(!Number.isFinite(op.x))errs.push("缺口中心 x 沒寫");
     else{const [a,b]=Passage.range(op);if(a<0||b>width)errs.push(`缺口 ${a}～${b} 超出房寬 ${width}`)}
@@ -265,11 +267,13 @@ const Castle={
       const back=raw(op.to).find(o=>o.id===op.at);
       if(!back)errs.push(`配對不到：${op.to} 沒有代號 ${op.at||"(空)"} 的開口`);
       else{
-        if(!kinds.includes(back.pass))errs.push(`配對的 ${op.to}.${back.id} 不是缺口、升降籠或飛行通道`);
+        if(!kinds.includes(back.pass))errs.push(`配對的 ${op.to}.${back.id} 不是缺口、升降籠、飛行通道或船`);
         else if(back.dir===op.dir)errs.push(`方向不成對：兩邊都是 ${op.dir}`);
+        if(boat!==(back.pass==="boat"))errs.push(`船要兩邊都是 boat（對面是 ${back.pass||"無"}）`);
+        if(boat&&back.dir!==(op.dir==="left"?"right":"left")&&back.dir!==op.dir)errs.push("兩端船的方向要相反");
         if((op.pass==="ride")!==(back.pass==="ride"))errs.push(`升降籠要兩邊都是 ride（對面是 ${back.pass||"無"}）`);
         if(op.arriveOnly&&back.arriveOnly)errs.push("兩邊都是 arriveOnly，沒有人走得過去");
-        if(!op.oneWay&&(back.to!==fromKey||back.at!==op.id))errs.push(`配對的 ${op.to}.${back.id} 沒有指回 ${fromKey}.${op.id}`);
+        if((boat||!op.oneWay)&&(back.to!==fromKey||back.at!==op.id))errs.push(`配對的 ${op.to}.${back.id} 沒有指回 ${fromKey}.${op.id}`);
       }
     }
     /* land＝從這個口進到本房時的落腳點：和執行期同一個判斷（Passage.safeRanges） */
@@ -278,6 +282,7 @@ const Castle={
     else{
       const [x,y]=land;
       if(x<PASSAGE.side||x>width-PASSAGE.side)errs.push(`落點 x=${x} 超出房寬 ${width}`);
+      else if(boat&&Math.abs(x-op.x)<op.w/2+PASSAGE.clear)errs.push(`落點 x=${x} 離船邊不到 ${PASSAGE.clear}`);
       else if(!Passage.safeAt(fromKey,x,y,raw(fromKey)))
         errs.push(`落點 ${x},${y} 不安全：要在一直都在的地面或台面（platforms／steps／supports）上，離缺口邊至少 ${PASSAGE.clear}`);
     }

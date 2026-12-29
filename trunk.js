@@ -164,9 +164,8 @@
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
       alias:{trialDoor:"to-trial"},
-      goal:"目標：選一條路出發",intro:"左右通往兩翼。地板的缺口通往月光試煉場。",
+      goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊的升降籠通往月光試煉場。",
       things:[
-        {type:"ferry",id:"to-pier",x:230,to:"cloud-pier",at:"ferry",art:"arch"},
         {type:"candle",id:"a",x:390},
         {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
         {type:"c1rift",id:"rift",x:700},
@@ -222,11 +221,10 @@
         {type:"candle",id:"b",x:1040},
         {type:"litdeco",id:"deco-bells",zone:"pro-01",kind:"bells",xs:[120,320,560]},
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
-    "trial-field":room("trial-field",{bg:"t-bg-trial",smallMap:true,
+    "trial-field":room("trial-field",{bg:"t-bg-trial",
       gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
       entry:"fromHall",
-      steps:[{x1:60,x2:230,top:360},{x1:170,x2:350,top:250},{x1:65,x2:245,top:140}],
-      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。踩入口旁的石台就能回大廳。",
+      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。入口的升降籠可以回大廳。",
       things:[
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
@@ -262,15 +260,15 @@
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
         {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
-        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"hole",x:1470,land:[1335,GROUND_Y]},
-        {id:"to-pier",dir:"down",to:"cloud-pier",at:"ferry",kind:"door"},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
+        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
+        {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
         {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",kind:"door"} /* v85 信使大廳（從底層大廳的大門進去） */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
         {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
-        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",x:1540,w:100,land:[1425,GROUND_Y]}
+        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",stopOnly:true,x:1540,w:100,land:[1425,GROUND_Y]}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
@@ -278,7 +276,7 @@
         {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",kind:"door"} /* v88 回信室（從上層迴廊的大門進去） */
       ],
       "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
-      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"hole",x:165,land:[290,GROUND_Y]}]
+      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"ride",stopOnly:true,x:165,land:[290,GROUND_Y]}]
     }
   });
 })();

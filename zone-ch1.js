@@ -163,7 +163,7 @@
     },
     openings:{
       "ch1-lift":[
-        {id:"from-east",dir:"up",to:"trunk-east",at:"to-ch1",pass:"ride",x:1010,w:100,land:[1125,GROUND_Y]},
+        {id:"from-east",dir:"up",to:"trunk-east",at:"to-ch1",pass:"ride",stopOnly:true,x:1010,w:100,land:[1125,GROUND_Y]},
         {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",x:390,land:[540,GROUND_Y]},
         {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",pass:"hole",x:850,land:[715,GROUND_Y],light:0x8ca7c5}
       ],

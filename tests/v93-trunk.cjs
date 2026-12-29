@@ -207,10 +207,14 @@ test('主幹正反向開口與舊入口屬於原分區，Castle.check() 無錯',
     return {
       errors: Castle.check(),
       trial: [find('trunk-hall', 'to-trial'), find('trial-field', 'fromHall')].map(op => [op.pass, op.x, op.at]),
-      trialSteps: ZONES.rooms['trial-field'].steps.every(p => p.x1 >= 60 && p.x2 <= 350 && p.x2 - p.x1 >= 160)
+      boats: [find('trunk-hall', 'to-pier'), find('cloud-pier', 'ferry')].map(op => [op.pass, op.x, op.dir]),
+      trialSteps: ZONES.rooms['trial-field'].steps || []
     };
   });
-  assert.deepEqual(result, { errors: [], trial: [['hole', 1470, 'fromHall'], ['hole', 165, 'to-trial']], trialSteps: true });
+  assert.deepEqual(result, {
+    errors: [], trial: [['ride', 1470, 'fromHall'], ['ride', 165, 'to-trial']],
+    boats: [['boat', 230, 'left'], ['boat', 1030, 'right']], trialSteps: []
+  });
 });
 
 test('11 主幹歇腳間從 x540 進去、從泉水回程口回主幹', { timeout: 90000 }, async t => {
@@ -222,38 +226,171 @@ test('11 主幹歇腳間從 x540 進去、從泉水回程口回主幹', { timeou
   assert.ok(Math.abs((await where(page)).x - 540) < 10);
 });
 
-test('13 既有渡船在老師只開信使大廳時仍可來回', { timeout: 90000 }, async t => {
+for (const mobile of [false, true]) {
+  const size = mobile ? 'mobile' : 'desktop';
+  test('13 只開信使大廳也能站上船雙向航行 ' + size, { timeout: 90000 }, async t => {
+    const page = await open(t, { mobile });
+    await gates(page, ['pro-02']);
+    await enter(page, 'cloud-pier', 'ferry');
+    await run(page, () => { CastleRun.stats = []; });
+    assert.equal(await run(page, () => Castle.gateStatus('pro-01').open), false);
+    await shot(page, '13-pier-docked-' + size);
+    await walk(page, 820); await page.walkInput.use();
+    const line = page.locator('#questLine');
+    await line.waitFor();
+    const next = page.getByRole('button', { name: '繼續' });
+    await until(page, () => performance.now() >= QuestUi.lock);
+    await next.click();
+    assert.match(await line.textContent(), /站上右邊的船就走/);
+    await until(page, () => performance.now() >= QuestUi.lock);
+    await next.click();
+    assert.equal(await run(page, () => QuestUi.open), false);
+    await walk(page, 1030);
+    await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
+    await shot(page, '13-pier-sailing-' + size);
+    await settled(page, 'trunk-hall'); await still(page);
+    await shot(page, '13-hall-arrived-' + size);
+    const info = await run(page, () => CastleRun.stats.at(-1));
+    assert.deepEqual([info.from, info.to], ['cloud-pier', 'trunk-hall']);
+    assert.ok(info.ready <= 180, '靠岸後交還操作超過 180 毫秒');
+    t.diagnostic(size + ' 進房交還操作 ' + Math.round(info.ready) + 'ms');
+    await walk(page, 375); await shot(page, '13-hall-docked-' + size);
+    await walk(page, 230);
+    await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
+    await shot(page, '13-hall-sailing-' + size);
+    await settled(page, 'cloud-pier'); await still(page);
+    await shot(page, '13-pier-arrived-' + size);
+    await verifyEntries(page, [['cloud-pier', 'ferry', 880, 470], ['trunk-hall', 'to-pier', 375, 470]]);
+  });
+}
+
+test('13 前往城門時跑過渡船，跳躍與點畫面可略過平靜航程', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  await gates(page, ['pro-01']);
+  await enter(page, 'cloud-pier', 'ferry');
+  await walkOut(page, 1, 'bridge');
+  await walkOut(page, -1, 'cloud-pier');
+  await run(page, () => { battleScene.fxReduced = true; });
+  await walk(page, 1030);
+  await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
+  assert.equal(await run(page, () => battleScene.quest.passage.sailing.dur), 480);
+  const departed = () => run(page, () => {
+    const trip = battleScene.quest.passage.sailing;
+    return trip?.mode !== 'depart' || trip.t >= trip.dur;
+  });
+  await page.keyboard.press('Space');
+  assert.equal(await departed(), true, '跳躍沒有略過正在播放的航程');
+  await settled(page, 'trunk-hall');
+  await walk(page, 375); await walk(page, 230);
+  await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
+  await page.mouse.click(540, 230);
+  assert.equal(await departed(), true, '點畫面沒有略過正在播放的航程');
+  await settled(page, 'cloud-pier');
+});
+
+test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒有提交', { timeout: 120000 }, async t => {
   const page = await open(t);
   await gates(page, ['pro-02']);
-  await enter(page, 'cloud-pier', 'to-bridge');
-  assert.equal(await run(page, () => Castle.gateStatus('pro-01').open), false);
-  await walk(page, 820); await page.walkInput.use();
-  const board = page.getByRole('button', { name: '上船，去主幹大廳' });
-  while (!await board.isVisible()) await page.getByRole('button', { name: '繼續' }).click();
-  await until(page, () => performance.now() >= QuestUi.lock);
-  await board.click(); await settled(page, 'trunk-hall'); await still(page);
-  await walk(page, 230); await page.walkInput.use(); await settled(page, 'cloud-pier'); await still(page);
+  await enter(page, 'cloud-pier', 'ferry');
+  await run(page, () => {
+    const gateStatus = Castle.gateStatus, commit = Castle.commitCarry;
+    window.boatCommits = 0;
+    Castle.gateStatus = function (zone) {
+      return zone === 'trunk' && window.dockClosed ? { open: false, reason: '老師關閉了碼頭' } : gateStatus.call(this, zone);
+    };
+    Castle.commitCarry = function (carry) { window.boatCommits++; return commit.call(this, carry); };
+  });
+  const departures = () => until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
+  const checkRestored = async () => {
+    await settled(page, 'cloud-pier');
+    assert.deepEqual(await run(page, () => {
+      const q = battleScene.quest, boat = q.passage.boats[0], b = battleScene.hero.body;
+      return [boat.box.x, boat.box.y, q.passage.sailing, b.moves, b.allowGravity, window.boatCommits];
+    }), [1030, 470, null, true, true, 0]);
+  };
+  await walk(page, 1030); await departures();
+  await run(page, () => { window.dockClosed = true; });
+  await checkRestored();
+  assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /老師關閉了碼頭/);
+  await run(page, () => { window.dockClosed = false; });
+
+  const bg = '**/bg-hall-low.webp';
+  const dropTexture = async () => {
+    await until(page, () => CastleRun.prefetched.size === 0);
+    await run(page, () => { if (battleScene.textures.exists('t-bg-hall-low')) battleScene.textures.remove('t-bg-hall-low'); });
+  };
+  /* Force the load error first. A successful request also caches the decoded image outside Phaser. */
+  await dropTexture();
+  await page.route(bg, async route => {
+    await new Promise(resolve => setTimeout(resolve, 650));
+    await route.fulfill({ status: 404 });
+  });
+  await walk(page, 1030); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
+  await checkRestored();
+  assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /沒載好/);
+  await page.unroute(bg);
+
+  await dropTexture();
+  await page.route(bg, async route => {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    await route.fallback();
+  });
+  await walk(page, 1030); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
+  await run(page, () => { window.dockClosed = true; });
+  await checkRestored();
+  await run(page, () => { window.dockClosed = false; });
+  await page.waitForTimeout(1300);
+  await checkRestored(); /* 舊載圖請求晚回來也不能提交。 */
+  await page.unroute(bg);
+
+  await walk(page, 1030); await departures();
+  await run(page, () => battleScene.die());
+  await until(page, () => !battleScene.dead);
+  await checkRestored();
+  await walk(page, 1030); await settled(page, 'trunk-hall'); await still(page);
+  assert.equal(await run(page, () => window.boatCommits), 1);
+});
+
+test('13 Castle.check 抓得到船的單端、同向與不安全落點', { timeout: 90000 }, async t => {
+  const page = await open(t);
+  const result = await run(page, () => {
+    const a = Castle.openings('cloud-pier').find(o => o.id === 'ferry');
+    const b = Castle.openings('trunk-hall').find(o => o.id === 'to-pier');
+    const cases = {};
+    delete b.pass; cases.unpaired = Castle.check().join('｜'); b.pass = 'boat';
+    b.dir = a.dir; cases.direction = Castle.check().join('｜'); b.dir = 'left';
+    b.land = [230, 470]; cases.onDeck = Castle.check().join('｜');
+    b.land = [355, 470]; cases.nearDeck = Castle.check().join('｜');
+    b.land = [360, 470]; cases.safe = Castle.check();
+    return cases;
+  });
+  assert.match(result.unpaired, /兩邊都是 boat/);
+  assert.match(result.direction, /方向不成對/);
+  assert.match(result.onDeck, /離船邊不到 30/);
+  assert.match(result.nearDeck, /離船邊不到 30/);
+  assert.deepEqual(result.safe, []);
 });
 
 for (const job of JOBS) {
   const mobile = job === 'mechanic';
-  test('12 大廳與試煉場來回，回程石台不能繞過斷橋 ' + job, { timeout: 120000 }, async t => {
+  test('12 大廳與試煉場的升降籠來回，普通跳躍不能繞過斷橋 ' + job, { timeout: 120000 }, async t => {
     const page = await open(t, { job, mobile }), size = mobile ? 'mobile' : 'desktop';
     await enter(page, 'trunk-hall', 'from-west');
     await walk(page, 1335);
     if (job !== 'appraiser') await shot(page, '12-hall-' + size);
-    await walkOut(page, 1, 'trial-field'); await still(page);
-    assert.equal((await where(page)).y, 140, '從大廳落在試煉場的承接台');
-    await walk(page, 240); await hop(page, 380, 470);
+    await walk(page, 1470); await settled(page, 'trial-field'); await still(page);
+    assert.equal((await where(page)).y, 470, '升降籠在試煉場平層停穩');
+    await walk(page, 380);
     await page.walkInput.jump(true); await page.walkInput.direction(1);
     try { await until(page, () => battleScene.hero.x >= 465); } finally { await page.walkInput.direction(0); await page.walkInput.jump(false); }
     await settled(page, 'trial-field');
     assert.ok((await where(page)).x < 430, '普通跳穿過斷橋');
     assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
-    await walk(page, 272); await hop(page, 205, 360); await hop(page, 260, 250); await hop(page, 165, 140);
+    await walk(page, 300);
     if (job !== 'appraiser') await shot(page, '12-trial-' + size);
-    await jumpOut(page, 'trunk-hall'); await still(page);
-    assert.ok((await where(page)).x < 1395, '回到缺口西邊');
+    await walk(page, 165); await settled(page, 'trunk-hall'); await still(page);
+    const landing = await where(page);
+    assert.ok(Math.abs(landing.x - 1470) < 20, '回到大廳的升降籠上 ' + JSON.stringify(landing));
     if (!mobile) await verifyEntries(page, [['trunk-hall', 'trialDoor', 1335, 470], ['trial-field', 'fromHall', 290, 470]]);
   });
 }
@@ -284,6 +421,28 @@ test('14 裂口升降籠可用手機搖桿雙向搭乘', { timeout: 90000 }, asy
   await walk(page, 540); await walk(page, 390); await settled(page, 'trunk-hall'); await still(page);
 });
 
+test('14 狼衝煞停在裂口籠上時留在大廳，重新走入才搭乘', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  await gates(page, ['ch1-stack']);
+  await enter(page, 'trunk-hall', 'to-east');
+  await walk(page, 1590);
+  await run(page, async () => {
+    const s = battleScene;
+    grantAbility('wolf', 'test'); await s.loadFormArt('wolf');
+    S.transformMode = 'auto'; s.face = -1; s.mana = 100;
+  });
+  await page.keyboard.down('Digit1');
+  try { await until(page, () => battleScene.autoForm?.rush && battleScene.hero.x <= 805); }
+  finally { await page.keyboard.up('Digit1'); }
+  await until(page, () => battleScene.form === '人');
+  const pos = await where(page);
+  assert.equal(pos.room, 'trunk-hall');
+  assert.ok(Math.abs(pos.x - 700) < 63, '狼衝沒有停在裂口籠的踩踏區 x=' + pos.x);
+  await still(page);
+  await walk(page, 820); await walk(page, 700);
+  await settled(page, 'ch1-lift'); await still(page);
+});
+
 test('16 東翼與上層迴廊三階來回，舊樓梯入口落地安全', { timeout: 120000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-east', 'from-hall');
@@ -294,13 +453,27 @@ test('16 東翼與上層迴廊三階來回，舊樓梯入口落地安全', { tim
   await verifyEntries(page, [['trunk-east', 'stairs-up', 1100, 470], ['trunk-upper', 'stairs-down', 1420, 470]]);
 });
 
-test('12 試煉場缺口兩側保留通往東翼的普通跳躍路線', { timeout: 90000 }, async t => {
+test('12 從 x1335 直接跑或狼衝都能抵達東翼', { timeout: 90000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-west');
-  await walk(page, 1375); await hop(page, 1570, 470); await walkOut(page, 1, 'trunk-east'); await still(page);
-  await walkOut(page, -1, 'trunk-hall');
-  await walk(page, 1565); await hop(page, 1365, 470);
-  assert.ok((await where(page)).x < 1395);
+  await enter(page, 'trunk-hall', 'trialDoor');
+  assert.equal((await where(page)).x, 1335);
+  await walkOut(page, 1, 'trunk-east'); await still(page);
+  await enter(page, 'trunk-hall', 'trialDoor');
+  await walk(page, 675); /* 先拉開 560px 以上的助跑距離，在 x1335 前進入急速 */
+  await run(page, async () => {
+    const s = battleScene;
+    grantAbility('wolf', 'test'); await s.loadFormArt('wolf');
+    S.transformMode = 'auto'; s.face = 1; s.mana = 100;
+    window.wolfProof = { rush: false, bounce: false };
+    s.events.on('postupdate', () => {
+      if (s.quest.key === 'trunk-hall' && s.hero.x >= 1335 && s.hero.x <= 1545 && s.autoForm?.rush) window.wolfProof.rush = true;
+      if (s.autoForm?.bounce) window.wolfProof.bounce = true;
+    });
+  });
+  await page.keyboard.down('Digit1');
+  try { await reached(page, 'trunk-east'); } finally { await page.keyboard.up('Digit1'); }
+  await settled(page, 'trunk-east');
+  assert.deepEqual(await run(page, () => window.wolfProof), { rush: true, bounce: false });
 });
 
 for (const job of JOBS) {
@@ -323,7 +496,12 @@ for (const job of JOBS) {
     await gates(page, ['ch1-stack']);
     await enter(page, 'ch1-lift', 'up');
     await walk(page, 735); await show(page, '48-lift');
-    await walkOut(page, 1, 'ch1-fork'); await still(page);
+    /* 踏空就放開方向。持續右推會在岔路廳繼續前進，落到第二階。 */
+    await page.walkInput.direction(1);
+    try {
+      await until(page, () => battleScene.quest.key === 'ch1-lift' && battleScene.hero.body.bottom > 474);
+    } finally { await page.walkInput.direction(0); }
+    await settled(page, 'ch1-fork'); await still(page);
     assert.equal((await where(page)).y, 140);
     await walk(page, 770); await show(page, '48-fork'); await jumpOut(page, 'ch1-lift'); await still(page);
     if (job === 'builder') await verifyEntries(page, [['ch1-lift', 'stairs', 715, 470], ['ch1-fork', 'stairs-up', 680, 470]]);
@@ -388,5 +566,26 @@ for (const mobile of [false, true]) {
     await shot(page, 'east-cage-lift-' + size);
     await walk(page, 1125); await walk(page, 1010); await settled(page, 'trunk-east'); await still(page);
     if (!mobile) await verifyEntries(page, [['trunk-east', 'to-ch1', 1425, 470], ['ch1-lift', 'from-east', 1125, 470]]);
+  });
+}
+
+for (const job of JOBS) {
+  test('東翼狼衝撞牆後不會誤搭側井 ' + job, { timeout: 45000 }, async t => {
+    const page = await open(t, { job });
+    await gates(page, ['ch1-stack']);
+    await enter(page, 'trunk-east', 'from-hall');
+    await run(page, async () => {
+      const s = battleScene;
+      grantAbility('wolf', 'test'); await s.loadFormArt('wolf');
+      S.transformMode = 'auto'; s.face = 1; s.mana = 100;
+    });
+    await page.keyboard.down('Digit1');
+    try { await until(page, () => battleScene.autoForm?.bounce); }
+    finally { await page.keyboard.up('Digit1'); }
+    await until(page, () => battleScene.form === '人');
+    await page.waitForTimeout(1150);
+    assert.equal((await where(page)).room, 'trunk-east');
+    await walk(page, 1425); await walk(page, 1540);
+    await settled(page, 'ch1-lift'); await still(page);
   });
 }
