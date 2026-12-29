@@ -3315,6 +3315,7 @@ const HeroClothPipeline = typeof Phaser === "undefined" ? null : class extends P
 const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
   constructor() { super("Explore"); }
   init(data) {
+    if(typeof CastleRun!=="undefined")CastleRun.loadGen++;
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
     this.passageRT = null;
@@ -3430,11 +3431,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
     this.guardLoad();
   }
-  async loadSceneImage(key,path){
+  async loadSceneImage(key,path,guard){
     const textures=this.textures;
     if(textures.exists(key))return true;
     const im=await loadTransientImage(path);
-    if(!im||!textures.game?.isBooted)return false;
+    if(!im||!textures.game?.isBooted||(guard&&!guard()))return false;
     if(!textures.exists(key))textures.addImage(key,im);
     return textures.exists(key)
   }
@@ -3866,7 +3867,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }});
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
-    this.events.once("shutdown",()=>{if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
+    this.events.once("shutdown",()=>{if(typeof CastleRun!=="undefined")CastleRun.loadGen++;if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
     /* raw 原圖拼完就移除，重進場景時看拼好的 seamless；城堡房間自有背景，改用空白隱藏佔位省畫布記憶體 */
     if(this.cfg.mode==="quest"){
@@ -8019,7 +8020,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const hgt=Math.max(0,GROUND_Y-this.hero.body.bottom);
       this.heroShadow.setScale(Math.max(.4,1-hgt/420));
       this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
-    if (this.dead) return;
+    if (this.dead) { if (typeof Passage !== "undefined") Passage.clearHits(this.quest); return; }
     this.stepHall(delta);
     if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>t.width/2+6&&vx<1164-t.width/2)}); /* v28 示範牌半截字隱藏 */
     this.updateDoorPrompt();

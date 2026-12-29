@@ -156,6 +156,7 @@ const Zones={
       Castle.markEntered(zid);
     }
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
+    if(typeof CastleRun!=="undefined")CastleRun.loadGen++;
     activeQuestId=stageId;QuestUi.close();resetBattleInput();
     phaserGame.scene.start("Explore",this.data(key,at,keep));return true;
   },
@@ -294,6 +295,7 @@ const Zones={
         waited=true;
         finish();
       };
+      Castle.pruneBeforeLoad?.(s,fromRoom.key,toKey);
       Castle.ensureRoomTextures(s,toKey).then(ok=>{loaded=ok;arrive()});
       return true;
     }
@@ -1688,15 +1690,17 @@ class ZoneRoom{
   /* ---------- 掉下去、倒下 ---------- */
   place(x,y=GROUND_Y){
     const s=this.s;
+    Passage.clearHits(this);
     if(s.autoForm)s.revertForm("auto");
     s.clearClassActions();s.jumpBufferUntil=0;s.coyoteUntil=0;s.jumpPhase=null;s.landUntil=0;
     s.fxWasFloor=true;s.fxPrevVy=0;s.fallPeakY=y;s.suppressLandUntil=s.time.now+320;
     s.hero.setPosition(x,y);s.hero.setVelocity(0,0);s.syncHeroBody();s.restoreHeroIdle();this.lastX=x;this.rider=null;
     this.routeForget(); /* 瞬移過去的那一段不算走過 */
   }
-  onDown(){if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
+  onDown(){Passage.clearHits(this);if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
   lost(){
+    Passage.clearHits(this);
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
     for(const t of this.things)t.lost?.(); /* 倒下：手上拿的小東西放回原位 */
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){

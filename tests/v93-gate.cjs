@@ -179,6 +179,54 @@ test('第 3 對回歸 水道一向上頂口：輕點跳錯開幀相位 3 次皆�
   assert.equal((await where(page)).room, 'water1', '站在第 2 階滿跳不可誤觸頂口');
 });
 
+test('P1-3 撞頂同幀死亡：復活回入口後不可殘留 upHit 誤換至上房', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'trunk-east', 'from-hall');
+  await run(page, () => {
+    const s = battleScene, q = s.quest;
+    const hole = q.passage.holes.find(h => h.up && !h.cage);
+    q.place(1255, 145); s.invulnUntil = 0; s.hp = 1;
+    window.__p13 = { sawLatch: false, sawDead: false, sawLost: false, edgeEvents: [] };
+    const eg = Zones.edgeGo;
+    Zones.edgeGo = function (r, k, ...rest) {
+      window.__p13.edgeEvents.push([r.key, k, s.hero.x, s.hero.body.bottom, s.dead]);
+      return eg.call(this, r, k, ...rest);
+    };
+    const lost = q.lost;
+    q.lost = function (...a) {
+      lost.call(this, ...a);
+      window.__p13.sawLost = true;
+    };
+    const on = () => {
+      if (!hole.upHit) return;
+      s.physics.world.off('worldstep', on);
+      window.__p13.sawLatch = true;
+      const letter = s.makeBolt(s.hero.body.center.x, s.hero.body.center.y, false, -1);
+      s.physics.add.existing(letter); s.letters.add(letter);
+      letter.body.setAllowGravity(false); s.boltBody(letter, 48, 48);
+      s.physics.world.once('worldstep', () => { if (s.dead) window.__p13.sawDead = true; });
+    };
+    s.physics.world.on('worldstep', on);
+  });
+  await page.waitForTimeout(200);
+  await page.keyboard.down('Space'); await page.waitForTimeout(150); await page.keyboard.up('Space');
+  await page.waitForFunction(() => window.__p13.sawLost && !battleScene.dead, null, { timeout: 10000 });
+  await page.waitForTimeout(900);
+  const res = await run(page, () => ({
+    ...window.__p13,
+    room: battleScene.quest.key,
+    x: Math.round(battleScene.hero.x),
+    y: Math.round(battleScene.hero.body.bottom),
+    holeUpHit: battleScene.quest.passage.holes.find(h => h.up && !h.cage)?.upHit || 0,
+  }));
+  assert.equal(res.sawLatch, true, '應先觸發撞頂鎖存 upHit');
+  assert.equal(res.sawDead, true, '應在鎖存後同幀觸發死亡');
+  assert.equal(res.room, 'trunk-east', '復活回入口後不可誤換房至 trunk-upper');
+  assert.equal(res.y, 470, '復活後應站在入口地面');
+  assert.equal(res.holeUpHit, 0, '復活後 upHit 必須為 0');
+  assert.deepEqual(res.edgeEvents, [], '復活後不可呼叫 edgeGo');
+});
+
 test('第 4 對 前庭↔水道三捷徑：沒鑰匙鐵柵擋著；拿到鑰匙搭籠回前庭，回頭也通', { timeout: 240000 }, async t => {
   const page = await open(t);
   await enter(page, 'court', 'short-belfry');

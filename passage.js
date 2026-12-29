@@ -187,9 +187,12 @@ const Passage={
   },
   /* 換房沒走成（老師關區、資料擋下、倒下）：籠子、地板、角色、控制權、鏡頭、旗標全部回到出發前。
      同步拒絕和載圖中途取消都走這一個 */
+  clearHits(room){for(const H of room?.passage?.holes||[])H.upHit=0},
   restore(room,move=true){
     const s=room.s,st=room.passage;
+    if(typeof CastleRun!=="undefined")CastleRun.loadGen++;
     if(st){
+      this.clearHits(room);
       if(st.sailing)this.stopBoat(room,true);
       if(st.riding?.C.H.op.stopOnly)s.hero.body.moves=st.riding.moves;
       st.riding=null;st.drift=null;this.dropPerch(room);
@@ -246,7 +249,7 @@ const Passage={
   },
   buildHole(room,op){
     const s=room.s,[x0,x1]=this.range(op),y=this.y(op),up=op.dir==="up",cx=op.x;
-    const H={op,x0,x1,y,up,shut:false,why:"",lid:null,grate:[],cage:null,flight:op.pass==="flight",armed:false,upHit:false};
+    const H={op,x0,x1,y,up,shut:false,why:"",lid:null,grate:[],cage:null,flight:op.pass==="flight",armed:false,upHit:0};
     if(H.flight){
       this.mouth(s,H);
       H.grate=this.grate(room,cx,this.seam(op)+(up?-22:22),x1-x0);
@@ -639,9 +642,8 @@ const Passage={
   tick(room,time,dt){
     const st=room.passage,s=room.s,b=s.hero?.body;
     if(!st||st.dead||!b)return false;
-    const clearUp=()=>{for(const H of st.holes)H.upHit=false};
     if(st.sailing){
-      clearUp();
+      this.clearHits(room);
       if(st.sailing.mode==="load"){
         const why=this.why(room,st.sailing.boat.op);
         if(why){this.restore(room);this.say(room,why,time)}
@@ -670,20 +672,21 @@ const Passage={
     }
     const P=st.perch;
     if(P&&P.since!==null&&time-P.since>=PASSAGE.perchMs&&(x+b.halfWidth<P.x0||x-b.halfWidth>P.x1))this.dropPerch(room);
-    if(st.riding||this.busy(room)||s.dead){clearUp();return false}
+    if(st.riding||this.busy(room)||s.dead){this.clearHits(room);return false}
     for(const boat of st.boats){
       this.boardBoat(room,boat,time,dt);
-      if(st.sailing){clearUp();return true}
+      if(st.sailing){this.clearHits(room);return true}
     }
     for(const H of st.holes){
-      const upHit=H.upHit;H.upHit=false;
+      const hitAt=H.upHit;H.upHit=0;
       const inside=x>H.x0&&x<H.x1;
+      const now=s.time.now,nearUp=!!hitAt&&now>=hitAt&&now-hitAt<=Math.max(dt,50)+5&&Math.abs(x-H.op.x)<=(H.x1-H.x0)/2+32&&foot<=PASSAGE.seam+90;
       if(H.cage){if(!H.hidden&&this.board(room,H,time,dt))return true;continue}
       if(H.flight){if(this.fly(room,H,time,inside))return true;continue}
-      if((!inside&&!(H.up&&upHit))||time<room.edgeLockUntil)continue;
+      if((!inside&&!(H.up&&nearUp))||time<room.edgeLockUntil)continue;
       if(H.up){
         if(H.shut){if(foot<=PASSAGE.seam+20)this.say(room,H.why,time);continue}
-        if(!locked&&(upHit||foot<=PASSAGE.seam&&b.velocity.y<=0))return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
+        if(!locked&&(nearUp||foot<=PASSAGE.seam&&b.velocity.y<=0))return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
       }else if(foot>H.y+PASSAGE.fall&&b.velocity.y>=-1){
         if(locked){this.restore(room);return false} /* 挨打時已經掉過了頭：送回安全的地方 */
         if(!H.why&&Zones.edgeGo(room,H.op.to,H.op.dir,H.op))return true;
@@ -738,7 +741,7 @@ const Passage={
       const time=s.time.now;
       if(time>=room.edgeLockUntil&&time>=s.hurtUntil){
         const x=b.center.x,foot=b.bottom;
-        if(foot<=PASSAGE.seam&&(b.velocity.y<=0||b.blocked.up))for(const H of st.holes)if(H.up&&!H.cage&&!H.flight&&!H.shut&&x>H.x0&&x<H.x1)H.upHit=true;
+        if(foot<=PASSAGE.seam&&(b.velocity.y<=0||b.blocked.up))for(const H of st.holes)if(H.up&&!H.cage&&!H.flight&&!H.shut&&x>H.x0&&x<H.x1)H.upHit=time||1;
       }
     }
   },

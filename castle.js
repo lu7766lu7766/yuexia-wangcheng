@@ -1,24 +1,21 @@
 "use strict";
-/* v84 城堡大地圖通用多區契約＋切房規則＋跨房執行期狀態。
-   CASTLE.on=false 時所有關卡與城門流程照舊（v83）；開著時啟用同場景多區邊緣切房引擎。
-   新章節各自註冊到 Castle.zones，核心引擎不寫死 "pro-01"、64 筆上限或三把鑰匙。 */
+/* v84 城堡多區契約與切房引擎（CASTLE.on=false 時退回 v83）。 */
 const CASTLE={
   on:true,
   version:1,
   trunkZone:"trunk",
   trunkStart:"trunk-hall",
-  edgeMargin:40, /* 離邊界多少 px 內開始算貼邊 */
-  edgeBufferMs:60, /* 貼邊防誤觸緩衝（連續朝邊界推進才換房） */
-  edgeNoBackMs:300, /* 進房後多久內不折返 */
-  edgeInvulnMs:800, /* 進房無敵長度 */
-  edgeInvulnCdMs:3000, /* 來回換房不反覆刷新無敵的冷卻窗 */
-  wolfRampDelayMs:300, /* 狼極速／自動狼衝換房降速後，多久才重新累積 */
-  saveThrottleMs:3000, /* 一般換房存檔節流 */
-  mobRespawnMs:60000, /* 同區來回換房不復活剛打死的怪／不重掉寶 */
-  loadTimeoutMs:5000, /* 切房等貼圖載入的逾時上限（逾時用備援背景） */
-  foeTimeoutMs:60000, /* 小怪動作圖慢就在簾幕後面等（怪不能沒有身體）；真的抓失敗才用替代圖，這個上限只防卡死 */
-  milestones:[50,80,100], /* 本章探索裝備里程碑（每檔限領一次） */
-  /* C 節：序章與第 1 章方格範圍（x 向右、y 向下；各區只能用自己的範圍） */
+  edgeMargin:40,
+  edgeBufferMs:60,
+  edgeNoBackMs:300,
+  edgeInvulnMs:800,
+  edgeInvulnCdMs:3000,
+  wolfRampDelayMs:300,
+  saveThrottleMs:3000,
+  mobRespawnMs:60000,
+  loadTimeoutMs:5000,
+  foeTimeoutMs:60000,
+  milestones:[50,80,100],
   bounds:{
     "cloud-pier":{x1:-10,x2:-9,y1:1,y2:4},
     "pro-01":{x1:-8,x2:-2,y1:1,y2:4},
@@ -44,12 +41,13 @@ const CastleRun={
   moveSaveTimer:0,
   prefetched:new Set(),
   prefetchGen:0,
+  loadGen:0,
   stats:null, /* 量測記錄器（測試掛載） */
   reset(){
     this.phoenixUsed.clear();this.edgeInvulnCdUntil=0;this.edgeLockUntil=0;
     this.wolfRampReadyAt=0;this.mobRespawn.clear();this.lastMoveSaveAt=0;
     clearTimeout(this.moveSaveTimer);this.moveSaveTimer=0;this.prefetched.clear();
-    this.prefetchGen++;
+    this.prefetchGen++;this.loadGen++;
   }
 };
 
@@ -603,90 +601,107 @@ const Castle={
     if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },
-  async ensureRoomTextures(scene,roomKey){
-    const need=this.roomTextures(roomKey).filter(([k])=>!scene.textures.exists(k));
-    if(!need.length)return true;
-    const load=async(k,u)=>!!scene.loadSceneImage&&await scene.loadSceneImage(k,u);
-    /* 小怪圖抓不到：再試一次，還是不行就抓舊單張圖頂著 */
-    const loadFoe=async(k,u)=>{
-      if(await load(k,u)||await load(k,u+"?retry=1"))return true;
-      await load(...FOE_BACKUP[k.slice(4,-2)]);return false};
-    const within=(list,ms)=>{let t;return Promise.race([Promise.all(list),new Promise(res=>{t=setTimeout(()=>res([false]),ms)})]).finally(()=>clearTimeout(t))};
-    const isFoe=([k])=>k.startsWith("foe-");
-    try{ /* 背景慢了有底色頂著；怪物一定要有身體，多等一下 */
-      const ok=await Promise.all([
-        within(need.filter(e=>!isFoe(e)).map(e=>load(...e)),CASTLE.loadTimeoutMs),
-        within(need.filter(isFoe).map(e=>loadFoe(...e)),CASTLE.foeTimeoutMs)]);
-      return ok.flat().every(Boolean)}
-    catch{return false}
+  textureBytes(scene){
+    let b=0;
+    for(const k of scene.textures.getTextureKeys())for(const s of scene.textures.get(k).source)b+=s.width*s.height*4;
+    return b;
   },
-  /* 清掉非目標區、他房背景、過期動態畫布與不需要的小怪／守衛圖，避免 iOS 統一記憶體累積爆掉 */
-  pruneTextures(scene,toKey,fromZoneId=null){
+  pruneBeforeLoad(scene,fromKey,toKey){
     if(!scene?.textures)return;
     CastleRun.prefetchGen++;CastleRun.prefetched.clear();
-    const toZone=this.zoneOf(toKey),z=this.zone(toZone),zroom=typeof ZONES!=="undefined"?ZONES.rooms[toKey]:null;
-    const keep=new Set(this.roomTextures(toKey).map(([k])=>k));
-    if(z?.textures)for(const k of Object.keys(z.textures))if(!k.includes("-bg-"))keep.add(k);
-    keep.add("z-cm-fog");keep.add("z-cm-fogblob");
-    if(typeof ZONES!=="undefined"&&typeof ZONE_TEX!=="undefined"&&toZone===ZONES.stage){
-      for(const k of Object.keys(ZONE_TEX))if(!k.startsWith("z-bg-"))keep.add(k);
-      if(zroom?.bg)keep.add(zroom.bg);
-    }
-    if(typeof roomFoes==="function"){
-      const foeRooms=[toKey];
-      for(const op of this.openings(toKey))if(op.to&&this.zoneOf(op.to)===toZone)foeRooms.push(op.to);
-      for(const rk of foeRooms)for(const kind of roomFoes(rk))keep.add("foe-"+kind+"-s");
-    }
-    if(zroom?.arena){
-      if(zroom.nameless&&typeof NamelessBoss!=="undefined")for(const [k] of NamelessBoss.textures())keep.add(k);
-      else{
-        const qdata=zroom.questData?.()||(!zroom.questData&&typeof squareData==="function"?squareData():null);
-        if(qdata&&typeof questTexMap==="function")for(const k of Object.keys(questTexMap(qdata)))keep.add(k);
-        const pose=qdata?.boss?.pose;
-        if(pose){keep.add("foe-"+pose);if(pose==="guard-mason"&&typeof MASON_HEAD_ART!=="undefined")keep.add(MASON_HEAD_ART[0])}
-      }
-    }
-    const zoneKeys=new Set();
-    for(const zone of Object.values(this.zones))for(const k of Object.keys(zone.textures||{}))zoneKeys.add(k);
-    if(typeof ZONE_TEX!=="undefined")for(const k of Object.keys(ZONE_TEX))zoneKeys.add(k);
-    const keepZCv=fromZoneId===toZone&&(toZone==="pro-01"||toZone==="pro-04"||toZone==="cloud-pier");
-    const keepBgMix=typeof toKey==="string"&&toKey.startsWith("frames-")?"f-bgmix-"+toKey.slice(7):"";
+    const keep=new Set([...this.roomTextures(fromKey),...this.roomTextures(toKey)].map(([k])=>k));
     const drop=[];
     for(const k of scene.textures.getTextureKeys()){
       if(keep.has(k))continue;
-      if(zoneKeys.has(k)||k.startsWith("quest-ledge-")||k.startsWith("c1-carry-")
-        ||(k.startsWith("f-bgmix-")&&k!==keepBgMix)
-        ||(k.startsWith("h-elbow-")&&toZone!=="pro-02")
-        ||(k.startsWith("m-cv-")&&toZone!=="pro-03")
-        ||(k.startsWith("r-cv-")&&toZone!=="pro-05")
-        ||(k.startsWith("c1g-empty-")&&toZone!=="ch1-giant")
-        ||(k.startsWith("z-cv-")&&!keepZCv)
-        ||/^foe-/.test(k))drop.push(k);
+      if((k.includes("-bg-")&&!k.startsWith("f-bgmix-"))||/^foe-.*-s$/.test(k))drop.push(k);
     }
     for(const k of drop){
       if(/^foe-.*-s$/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);
       else scene.dropTexture(k);
     }
   },
-  /* 釋放離開區獨有、且新區沒用到的背景／貼圖（保留目標區全部貼圖） */
+  async ensureRoomTextures(scene,roomKey){
+    const need=this.roomTextures(roomKey).filter(([k])=>!scene.textures.exists(k));
+    if(!need.length)return true;
+    let active=true;
+    const gen=++CastleRun.loadGen,startRoom=scene.quest;
+    const alive=()=>active&&gen===CastleRun.loadGen&&battleScene===scene&&!!scene.textures?.game?.isBooted&&(!startRoom||scene.quest===startRoom&&!startRoom._disposed);
+    const load=async(k,u)=>alive()&&!!scene.loadSceneImage&&await scene.loadSceneImage(k,u,alive);
+    const loadFoe=async(k,u)=>{
+      if(await load(k,u))return true;
+      if(!alive())return false;
+      if(await load(k,u+"?retry=1"))return true;
+      if(!alive())return false;
+      await load(...FOE_BACKUP[k.slice(4,-2)]);return false};
+    const within=(list,ms)=>{let t;return Promise.race([Promise.all(list),new Promise(res=>{t=setTimeout(()=>res([false]),ms)})]).finally(()=>clearTimeout(t))};
+    const isFoe=([k])=>k.startsWith("foe-");
+    try{
+      const ok=await Promise.all([
+        within(need.filter(e=>!isFoe(e)).map(e=>load(...e)),CASTLE.loadTimeoutMs),
+        within(need.filter(isFoe).map(e=>loadFoe(...e)),CASTLE.foeTimeoutMs)]);
+      return ok.flat().every(Boolean)}
+    catch{return false}
+    finally{active=false}
+  },
+  staleKey(k,toZone,keepZCv,keepBgMix,zoneKeys,withFoes){
+    return zoneKeys.has(k)||k.startsWith("c1-carry-")
+      ||(k.startsWith("f-bgmix-")&&k!==keepBgMix)
+      ||(k.startsWith("h-elbow-")&&toZone!=="pro-02")
+      ||(k.startsWith("m-cv-")&&toZone!=="pro-03")
+      ||(k.startsWith("r-cv-")&&toZone!=="pro-05")
+      ||(k.startsWith("c1g-empty-")&&toZone!=="ch1-giant")
+      ||(k.startsWith("z-cv-")&&!keepZCv)
+      ||(withFoes&&(k.startsWith("quest-ledge-")||/^foe-/.test(k)));
+  },
+  allZoneKeys(){
+    const s=new Set();
+    for(const z of Object.values(this.zones))for(const k of Object.keys(z.textures||{}))s.add(k);
+    if(typeof ZONE_TEX!=="undefined")for(const k of Object.keys(ZONE_TEX))s.add(k);
+    return s;
+  },
+  pruneTextures(scene,toKey,fromZoneId=null){
+    if(!scene?.textures)return;
+    CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();
+    const toZone=this.zoneOf(toKey),z=this.zone(toZone),zr=typeof ZONES!=="undefined"?ZONES.rooms[toKey]:null;
+    const keep=new Set(this.roomTextures(toKey).map(([k])=>k));
+    if(z?.textures)for(const k of Object.keys(z.textures))if(!k.includes("-bg-"))keep.add(k);
+    keep.add("z-cm-fog");keep.add("z-cm-fogblob");
+    if(typeof ZONES!=="undefined"&&typeof ZONE_TEX!=="undefined"&&toZone===ZONES.stage){
+      for(const k of Object.keys(ZONE_TEX))if(!k.startsWith("z-bg-"))keep.add(k);
+      if(zr?.bg)keep.add(zr.bg);
+    }
+    if(typeof roomFoes==="function"){
+      const rs=[toKey];
+      for(const op of this.openings(toKey))if(op.to&&this.zoneOf(op.to)===toZone)rs.push(op.to);
+      for(const rk of rs)for(const kind of roomFoes(rk))keep.add("foe-"+kind+"-s");
+    }
+    if(zr?.arena){
+      if(zr.nameless&&typeof NamelessBoss!=="undefined")for(const [k] of NamelessBoss.textures())keep.add(k);
+      else{
+        const qd=zr.questData?.()||(!zr.questData&&typeof squareData==="function"?squareData():null);
+        if(qd&&typeof questTexMap==="function")for(const k of Object.keys(questTexMap(qd)))keep.add(k);
+        const pose=qd?.boss?.pose;
+        if(pose){keep.add("foe-"+pose);if(pose==="guard-mason"&&typeof MASON_HEAD_ART!=="undefined")keep.add(MASON_HEAD_ART[0])}
+      }
+    }
+    const zk=this.allZoneKeys(),kz=fromZoneId===toZone&&(toZone==="pro-01"||toZone==="pro-04"||toZone==="cloud-pier");
+    const km=typeof toKey==="string"&&toKey.startsWith("frames-")?"f-bgmix-"+toKey.slice(7):"";
+    for(const k of scene.textures.getTextureKeys().slice()){
+      if(keep.has(k)||!this.staleKey(k,toZone,kz,km,zk,true))continue;
+      if(/^foe-.*-s$/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);
+      else scene.dropTexture(k);
+    }
+  },
   releaseZoneTextures(scene,fromZoneId,toZoneId){
     if(!scene?.textures||!fromZoneId||fromZoneId===toZoneId)return;
+    CastleRun.loadGen++;
     const keep=new Set(Object.keys(this.zone(toZoneId)?.textures||{}));
     keep.add("z-cm-fog");keep.add("z-cm-fogblob");
     if(typeof ZONES!=="undefined"&&typeof ZONE_TEX!=="undefined"&&toZoneId===ZONES.stage)
       for(const k of Object.keys(ZONE_TEX))keep.add(k);
-    const drop=new Set(Object.keys(this.zone(fromZoneId)?.textures||{}));
-    for(const zone of Object.values(this.zones))for(const k of Object.keys(zone.textures||{}))drop.add(k);
-    if(typeof ZONE_TEX!=="undefined")for(const k of Object.keys(ZONE_TEX))drop.add(k);
-    const keepZCv=toZoneId==="pro-01"||toZoneId==="pro-04"||toZoneId==="cloud-pier";
-    for(const k of scene.textures.getTextureKeys()){
-      if(keep.has(k))continue;
-      if(drop.has(k)||k.startsWith("f-bgmix-")||k.startsWith("c1-carry-")
-        ||(k.startsWith("h-elbow-")&&toZoneId!=="pro-02")
-        ||(k.startsWith("m-cv-")&&toZoneId!=="pro-03")
-        ||(k.startsWith("r-cv-")&&toZoneId!=="pro-05")
-        ||(k.startsWith("c1g-empty-")&&toZoneId!=="ch1-giant")
-        ||(k.startsWith("z-cv-")&&!keepZCv))scene.dropTexture(k);
+    const zk=this.allZoneKeys(),kz=toZoneId==="pro-01"||toZoneId==="pro-04"||toZoneId==="cloud-pier";
+    for(const k of scene.textures.getTextureKeys().slice()){
+      if(!keep.has(k)&&this.staleKey(k,toZoneId,kz,"",zk,false))scene.dropTexture(k);
     }
   },
   /* ===== 換房規則（第 2 節） ===== */
@@ -728,21 +743,27 @@ const Castle={
       if(typeof flushAuto==="function")flushAuto(false);
     }
   },
-  prefetchNeighbors(scene,roomKey,walkOnly){ /* walkOnly：只抓同區、走過去就到的隔壁（跨區切換由 ensureRoomTextures 載入，避免搶頻寬與灌爆 GPU） */
+  prefetchNeighbors(scene,roomKey,walkOnly){
     if(!scene?.textures)return;
     const gen=CastleRun.prefetchGen,myZone=this.zoneOf(roomKey);
-    for(const op of this.openings(roomKey)){
+    const ops=[...this.openings(roomKey)];
+    if(walkOnly)ops.sort((a,b)=>(a.dir==="left"?1:0)-(b.dir==="left"?1:0));
+    let budget=walkOnly?this.textureBytes(scene):0;
+    const BG_EST=3.6*1048576,BG_CAP=167.5*1048576;
+    for(const op of ops){
       if(!op.to||op.arriveOnly||(walkOnly&&op.kind==="door"))continue;
       const def=this.roomDef(op.to);
       if(!def?.built||!this.isOpen(def.zone))continue;
       if(walkOnly&&def.zone!==myZone)continue;
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
-        CastleRun.prefetched.add(k); /* 只記「正在抓」：抓完就清掉，貼圖之後被釋放了才會再預抓 */
+        if(walkOnly&&k.includes("-bg-")){if(budget+BG_EST>BG_CAP)continue;budget+=BG_EST}
+        CastleRun.prefetched.add(k);
         const im=new Image();im.decoding="async";
         im.onload=()=>{
           if(gen===CastleRun.prefetchGen)CastleRun.prefetched.delete(k);
           if(gen!==CastleRun.prefetchGen||!scene.textures?.game?.isBooted||(walkOnly&&scene.quest?.zoneId!==myZone))return;
+          if(walkOnly&&k.includes("-bg-")&&this.textureBytes(scene)+im.naturalWidth*im.naturalHeight*4>168.5*1048576)return;
           if(!scene.textures.exists(k))scene.textures.addImage(k,im);
         };
         im.onerror=()=>{if(gen===CastleRun.prefetchGen)CastleRun.prefetched.delete(k)};
