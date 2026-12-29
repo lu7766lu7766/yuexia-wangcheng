@@ -79,7 +79,7 @@ test('遊玩中繪圖環境被收回：自動重建並留在原地；在背景�
     if (mode === 'Boss') {
       await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); });
       await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.hero);
-    } else await page.evaluate(() => { battleScene.hero.setPosition(1500, GROUND_Y); battleScene.syncHeroBody(); battleScene.mobs.getChildren().forEach(m => { m.body.enable = false; }); });
+    } else await page.evaluate(() => { battleScene.hero.setPosition(900, GROUND_Y); /* v93 大廳 x1500 是升降籠，重建時會改放在旁邊的實地 */ battleScene.syncHeroBody(); battleScene.mobs.getChildren().forEach(m => { m.body.enable = false; }); });
     await page.evaluate(mode => { window.old = phaserGame; if (mode === '背景') hide(true); if (mode === '設定面板') openSettings(); lose(); }, mode);
     await page.waitForTimeout(1200);
     if (mode === '背景') { assert.equal(await page.evaluate(() => phaserGame === old), true, mode); await page.evaluate(() => hide(false)); }
@@ -87,7 +87,7 @@ test('遊玩中繪圖環境被收回：自動重建並留在原地；在背景�
     await page.waitForFunction(() => phaserGame && phaserGame !== old); await ready(page);
     const r = await look(page); fine(r);
     assert.equal(await page.evaluate(() => battleScene.mode + bossArenaOn + document.getElementById('scr-game').classList.contains('boss-mode')), 'questfalsefalse', mode); /* v84 大地圖：回到的是主幹的房間，不是長廊 */
-    if (mode !== 'Boss') assert.ok(Math.abs(r.x - 1500) < 30, mode + r.x);
+    if (mode !== 'Boss') assert.ok(Math.abs(r.x - 900) < 30, mode + r.x);
   }));
 });
 
