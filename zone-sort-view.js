@@ -9,14 +9,14 @@ const SORT_TEX={
   ...Object.fromEntries(["belt","belt-dead","belt-broken","belt-spare","belt-arrow","roller","flap","handle","handle-go",
     "seal-green","seal-blue","seal-yellow","letter","letter-torn-1","letter-torn-2","letter-torn-3","patch-1","patch-2","patch-3",
     "outlet","inbox","desk-address","seal-red","tray","outlet-broken","desk-write","rack-repair","part","wall-window",
-    "lamp-red","lamp-green","slots","heap","chute","vent"].map(n=>["s-"+n,SORT_ART+n+".webp"]))
+    "lamp-red","lamp-green","slots","heap","vent"].map(n=>["s-"+n,SORT_ART+n+".webp"]))
 };
 /* 遊戲內顯示寬高（圖檔是 2 倍圖） */
 const SORT_SIZE={belt:[64,26],"belt-dead":[64,26],"belt-broken":[80,60],"belt-spare":[90,40],"belt-arrow":[44,26],roller:[40,40],
   flap:[70,24],handle:[60,80],"handle-go":[60,90],"seal-green":[30,30],"seal-blue":[30,30],"seal-yellow":[30,30],"seal-red":[30,30],
   letter:[56,40],"letter-torn-1":[56,40],"letter-torn-2":[56,40],"letter-torn-3":[56,40],"patch-1":[24,24],"patch-2":[24,24],"patch-3":[24,24],
   outlet:[90,110],"outlet-broken":[90,110],inbox:[100,130],"desk-address":[130,120],"desk-write":[130,120],"rack-repair":[110,130],
-  heap:[220,140],chute:[200,160],vent:[90,70],slots:[200,60],part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
+  heap:[220,140],vent:[90,70],slots:[200,60],part:[40,40],"wall-window":[90,100],"lamp-red":[28,28],"lamp-green":[28,28],tray:[56,20]};
 /* 缺角形狀 → 圖號：斜角（三角）、方口、弧口 */
 const SORT_PIECE={triangle:1,square:2,round:3};
 const SORT_STATION={green:"inbox",blue:"desk-address",yellow:"desk-write",red:"rack-repair"};
