@@ -2443,6 +2443,9 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .tool-ico svg{width:19px;height:19px}.tool-ico.hidden{display:none!important}
 @media(pointer:coarse){.title-tools{right:calc(64px + env(safe-area-inset-right))}.tool-ico,.gear-ico{width:44px;height:44px;border-radius:50%}.tool-fs{display:none!important}}
 .key-ico{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;color:#e9d7a4;opacity:.32}
+/* 小版號：主選單左下角、遊戲選單標題旁 */
+.ver-tag{font-size:13px;font-weight:400;letter-spacing:.04em;color:#cfd6ee;opacity:.6;pointer-events:none}
+.title-screen>.ver-tag{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;text-shadow:0 1px 3px #000}
 .key-ico::before,.key-ico::after,.title-back::before,.title-back::after{content:none!important}
 .key-ico:not(:focus-visible),.title-main .title-back:not(:focus-visible){outline:0!important}
 .key-ico svg{width:22px;height:22px}

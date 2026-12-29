@@ -104,7 +104,7 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
     assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77|assets\/(hd90|bgm90|sfx90)\//.test(f) || LATE.test(f)), [], '用不到的先不抓');
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
     /* 第一次開就用過的東西要進得了快取 */
-    await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && 'assets/hd65/' + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });
+    await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && HERO_STAND_DIR(heroSheetKey()) + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });
     await page.context().setOffline(true);
     await page.reload(); await page.waitForFunction(() => preloadState.done); await ready(page);
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
@@ -352,6 +352,7 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v' + now + '-core']);
   const have = new Set(await cached(page));
   for (const f of ['assets/bgm77/boss.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
+  for (const f of ['builder-f-idle', 'builder-m-idle', 'mechanic-f-idle', 'mechanic-m-idle', 'mechanic-f-hurt', 'mechanic-m-hurt']) assert.ok(have.has('assets/hd922/hero-' + f + '.webp'), '換過的站立圖要一起抓：四個角色更新完斷網都進得去 ' + f);
   await page.context().setOffline(true);
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');

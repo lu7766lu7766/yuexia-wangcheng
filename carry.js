@@ -6,7 +6,9 @@
 const Carry=(()=>{
   const DIR="assets/hd90/chars/hero-carry-";
   /* 各職業男女的雙手托物位置（遊戲內像素，面向右、相對腳底中點）；照抱姿圖量的 */
-  const HANDS={"builder-m":[21,-98],"builder-f":[19,-100],"mechanic-m":[20,-99],"mechanic-f":[20,-99],"appraiser-m":[15,-106],"appraiser-f":[11,-108]};
+  const HANDS={"builder-m":[22,-103],"builder-f":[20,-103],"mechanic-m":[21,-105],"mechanic-f":[21,-106],"appraiser-m":[15,-106],"appraiser-f":[11,-108]};
+  /* 抱姿圖比站立與攻擊的身形瘦一點：依角色調站高，抱起東西時人才不會縮小（HANDS 已是調過的位置） */
+  const TALL={"builder-m":285,"builder-f":290,"mechanic-m":283,"mechanic-f":280},poseOf=s=>[TALL[art(s)]||300,[256,480,256,480,256,480,256,480,256,480]];
   const HELD=.6,LIFT_MS=180,STRIDE=92,DEPTH=10.2;
   const SHAKE={sm:[80,.0018],md:[100,.0028],lg:[130,.0045]};
   let held=null,hooked=null,nagAt=0;
@@ -91,7 +93,7 @@ const Carry=(()=>{
     item.base={x:sp.x,y:sp.y,sx:sp.scaleX,sy:sp.scaleY,depth:sp.depth,flip:sp.flipX};
     held={scene:s,room,item,from:{x:sp.x,y:sp.y},lift:0,dist:0,lastX:s.hero.x,pickedAt:s.time.now};
     hook(s);
-    if(ready(s))s.heroPoses[keyOf(s)]=[300,[256,480,256,480,256,480,256,480,256,480]];else load(s).then(ok=>{if(ok&&s.heroPoses)s.heroPoses[keyOf(s)]=[300,[256,480,256,480,256,480,256,480,256,480]]});
+    if(ready(s))s.heroPoses[keyOf(s)]=poseOf(s);else load(s).then(ok=>{if(ok&&s.heroPoses)s.heroPoses[keyOf(s)]=poseOf(s)});
     effects(s,item,sp.x,sp.y,"pick");
     const mine=held;
     s.tweens.addCounter({from:0,to:1,duration:LIFT_MS,onUpdate:tw=>{mine.lift=tw.getValue()},onComplete:()=>{mine.lift=1}});
@@ -135,7 +137,7 @@ const Carry=(()=>{
     held.lastX=s.hero.x;
     const walking=onFloor&&Math.abs(s.hero.body.velocity.x)>12&&dx<60;
     if(walking)held.dist=(held.dist+dx)%STRIDE;else held.dist=0;
-    s.heroPoses[key]||=[300,[256,480,256,480,256,480,256,480,256,480]];
+    s.heroPoses[key]||=poseOf(s);
     s.setHeroFrame(key,walking?1+Math.floor(held.dist/STRIDE*4):0);
     return true;
   }
