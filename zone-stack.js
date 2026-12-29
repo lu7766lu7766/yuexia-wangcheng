@@ -322,58 +322,65 @@
   const GUARD_WON="stack-guard",GUARD_CLUE="疊石庭・";
   const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
   const sDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
+  const guessNote=(c,it)=>`<p class="note err">你猜的是「${it.options[c]}」，跟實際結果不同。</p>`;
   const pickItem=(iid,group,kind,prompt,options,why,demo)=>({id:iid,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
   const QUIZ={type:"pick",keepCorrect:true,rule:"石匠像要聽排得清清楚楚的 HTML 答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給石匠像聽",
     items:[
       pickItem("ol1","ol-ul","view","石板顯示有先後步驟「1.拔栓 2.推門 3.進城」，應該用哪組標籤？",
         ["<ol> 包 <li>","<ul> 包 <li>","三個 <p>"],
         "有先後順序、換了會做錯時用 <ol> 包 <li>；<ul> 換過去不再表示先後。",
-        c=>c===1?sDemo("你選的 <ul> 實際結果","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul>","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul><p class=\"note\">變圓點，不再表示有先後的步驟。</p>")
-          :sDemo("三個 <p> 實際結果","<p>拔栓</p><p>推門</p><p>進城</p>","<p>拔栓</p><p>推門</p><p>進城</p><p class=\"note\">變成三個獨立段落，沒有編號順序。</p>")),
+        c=>c===1?sDemo("你選的 <ul> 實際結果","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul>","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul><p class=\"note err\">變成圓點清單，不再表示有先後的步驟。</p>")
+          :sDemo("你選的三個 <p> 實際結果","<p>拔栓</p><p>推門</p><p>進城</p>","<p>拔栓</p><p>推門</p><p>進城</p><p class=\"note err\">變成三個獨立段落，沒有編號順序。</p>")),
       pickItem("ol2","ol-ul","code","把泡麵步驟（撕蓋、加熱水、等三分鐘）換到 <ul> 裡，會有什麼差別？",
         ["仍有排列順序，但不再表示「有先後的步驟」","網頁會把項目隨機打亂","網頁會報錯拒絕顯示"],
         "<ul> 仍照你寫的順序排，只是語意上不再代表步驟有先後。",
-        ()=>sDemo("<ul> 原碼實際結果","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul>","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul><p class=\"note\">仍照寫的順序出現，只是語意不表示先後。</p>")),
+        (c,it)=>sDemo("<ul> 原碼實際結果","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul>","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul>"+guessNote(c,it)+"<p class=\"note\">仍照寫的順序出現，只是語意不表示先後。</p>")),
       pickItem("p1","para","bug","<p>掉了一隻鐵鞋\n誰偷吃滷蛋</p> 想分兩段卻擠在一起，怎麼修？",
         ["拆成兩個 <p>","多按幾次 Enter 換行","把 <p> 改成 <h3>"],
         "原始碼換行網頁通常不跟著換行；要分成兩個段落就用兩個 <p>。",
-        ()=>sDemo("單 <p> vs 雙 <p>","<p>掉了一隻鐵鞋</p>\n<p>誰偷吃滷蛋</p>","<p class=\"err\">單 p：掉了一隻鐵鞋 誰偷吃滷蛋</p><p class=\"hl\">雙 p 第一段：掉了一隻鐵鞋</p><p class=\"hl\">雙 p 第二段：誰偷吃滷蛋</p>")),
+        c=>c===1?sDemo("你選的多按 Enter 實際結果","<p>掉了一隻鐵鞋\n\n\n誰偷吃滷蛋</p>","<p class=\"err\">掉了一隻鐵鞋 誰偷吃滷蛋</p><p class=\"note\">原始碼裡多按 Enter 換行，網頁通常還是擠在同一段。</p>")
+          :sDemo("你選的改成 <h3> 實際結果","<h3>掉了一隻鐵鞋\n誰偷吃滷蛋</h3>","<h3 class=\"err\">掉了一隻鐵鞋 誰偷吃滷蛋</h3><p class=\"note\">變成三級標題，仍然擠在同一行且層級錯誤。</p>")),
       pickItem("p2","para","view","兩則不同公告在網頁上分上下兩塊，原始碼通常是哪一種？",
         ["兩個 <p> 分開包","一個 <p> 中間換行","一段沒有標籤的純文字"],
         "要分兩段就寫兩個 <p>，不是靠原始碼裡按換行。",
-        ()=>sDemo("原始碼只換行實際結果","明天停課\n週五交回條","<p class=\"err\">明天停課 週五交回條</p><p class=\"note\">沒用兩個 p，瀏覽器通常不會照換行分段。</p>")),
+        c=>c===1?sDemo("你選的一個 <p> 中間換行","<p>明天停課\n週五交回條</p>","<p class=\"err\">明天停課 週五交回條</p><p class=\"note\">沒用兩個 p，瀏覽器通常不會照換行分段。</p>")
+          :sDemo("你選的純文字實際結果","明天停課\n週五交回條","<div class=\"raw err\">明天停課 週五交回條</div><p class=\"note\">純文字沒有段落標籤，換行也不會自動分兩段。</p>")),
       pickItem("h1","heading","code","<h1>石骨城宵禁</h1><h2>城門時辰</h2> 在網頁上呈現什麼關係？",
         ["主標底下掛著次標（建議一頁一個 h1）","兩個毫無關係、只是字一大一小的句子","系統禁止使用 h2，必須改 h1"],
         "h1～h3 是內容的主從層級，字變小只是預設樣子；建議一頁一個 h1。",
-        ()=>sDemo("原碼實際階層","<h1>石骨城宵禁</h1>\n<h2>城門時辰</h2>","<h1>石骨城宵禁</h1><h2>城門時辰</h2><p class=\"note\">先立主標，次標才有地方掛。</p>")),
+        (c,it)=>sDemo("原碼實際階層","<h1>石骨城宵禁</h1>\n<h2>城門時辰</h2>","<h1>石骨城宵禁</h1><h2>城門時辰</h2>"+guessNote(c,it)+"<p class=\"note\">先立主標，次標才有地方掛（建議一頁一個 h1）。</p>")),
       pickItem("h2","heading","bug","把小提醒設成 <h1>，只因為想把字放大。這有什麼問題？",
         ["主從層級亂了，h1 該留給整頁主題","<h1> 不能放中文字","瀏覽器會自動把它縮小"],
         "h1～h3 表達主從關係，不是用來調字體大小；建議一頁一個 h1。",
-        ()=>sDemo("錯用 <h1> 的結果","<h1>（提醒）請關燈</h1>\n<h2>石骨城宵禁</h2>","<h1>（提醒）請關燈</h1><h2>石骨城宵禁</h2><p class=\"note\">讀結構的人會以為整頁主題是「請關燈」。</p>")),
+        (c,it)=>sDemo("錯用 <h1> 的實際結果","<h1>（提醒）請關燈</h1>\n<h2>石骨城宵禁</h2>","<h1 class=\"err\">（提醒）請關燈</h1><h2>石骨城宵禁</h2>"+guessNote(c,it)+"<p class=\"note\">字一樣能顯示且不會自動縮小，但主從層級亂了。</p>")),
       pickItem("u1","ul-list","view","露營必帶清單（手電筒、雨衣、水壺，沒規定先後）適合用哪組標籤？",
         ["<ul> 包 <li>","<ol> 包 <li>","<h1>～<h3>"],
         "沒有先後順序的項目放 <ul>，每一項用 <li>。",
-        ()=>sDemo("<ul> 實際結果","<ul><li>手電筒</li><li>雨衣</li><li>水壺</li></ul>","<ul><li>手電筒</li><li>雨衣</li><li>水壺</li></ul>")),
+        c=>c===1?sDemo("你選的 <ol> 實際結果","<ol><li>手電筒</li><li>雨衣</li><li>水壺</li></ol>","<ol><li>手電筒</li><li>雨衣</li><li>水壺</li></ol><p class=\"note err\">變成有編號的步驟，誤表先後順序。</p>")
+          :sDemo("你選的 <h1>～<h3> 實際結果","<h1>手電筒</h1><h2>雨衣</h2><h3>水壺</h3>","<h1>手電筒</h1><h2>雨衣</h2><h3>水壺</h3><p class=\"note err\">變成層層遞減的標題，不是並列清單。</p>")),
       pickItem("u2","ul-list","code","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul> 畫面上會長什麼樣？",
         ["三個圓點項目，沒有編號","自動從一排到三","全部黏成一句話"],
         "<ul> 預設顯示圓點項目符號，代表並列且不強調先後。",
-        ()=>sDemo("<ul> 實際結果","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>")),
+        (c,it)=>sDemo("<ul> 原碼實際結果","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>"+guessNote(c,it)+"<p class=\"note\">實際呈現三個圓點項目，沒有數字編號。</p>")),
       pickItem("n1","nest","bug","想在「清溝」底下放工具子清單，<ul> 該放在哪裡？",
         ["放進「清溝」那個 <li> 裡面","直接貼在最外層 <ol> 外面","放進 <h1> 標題裡"],
         "子清單要放在所屬的 <li> 裡面，才看得出它屬於那一項。",
-        ()=>sDemo("正確巢狀結果","<li>清溝<ul><li>掃把</li></ul></li>","<ol><li>搬桌</li><li>清溝<ul><li>掃把</li></ul></li></ol>")),
+        c=>c===1?sDemo("你選的放在 <ol> 外面","<ol><li>搬桌</li><li>清溝</li></ol>\n<ul><li>掃把</li></ul>","<ol><li>搬桌</li><li>清溝</li></ol><ul class=\"err\"><li>掃把</li></ul><p class=\"note\">子清單跑到外面，看不出屬於「清溝」。</p>")
+          :sDemo("你選的放進 <h1> 裡","<h1>大掃除<ul><li>掃把</li></ul></h1>","<h1 class=\"err\">大掃除<ul><li>掃把</li></ul></h1><p class=\"note\">標題裡不該塞清單，也沒有掛在「清溝」底下。</p>")),
       pickItem("n2","nest","view","網頁上「2. 清溝」底下縮排著「• 掃把」，表示原碼怎麼寫？",
         ["第二個 <li> 裡面包著 <ul>","兩個平行的 <p>","一個 <h3> 包著 <ol>"],
         "子清單包在第二個 <li> 裡，所以會縮排在它底下。",
-        ()=>sDemo("巢狀實際畫面","<ol><li>搬桌</li><li>清溝<ul><li>掃把</li></ul></li></ol>","<ol><li>搬桌</li><li>清溝<ul><li>掃把</li></ul></li></ol>")),
+        c=>c===1?sDemo("你選的兩個平行 <p>","<p>清溝</p><p>掃把</p>","<p>清溝</p><p>掃把</p><p class=\"note err\">只是兩段平行文字，沒有編號也沒有縮排階層。</p>")
+          :sDemo("你選的 <h3> 包 <ol>","<h3>清溝<ol><li>掃把</li></ol></h3>","<h3>清溝<ol><li>掃把</li></ol></h3><p class=\"note err\">變成標題包編號清單，跟「2. 清溝 › • 掃把」不同。</p>")),
       pickItem("l1","li-parent","bug","本章練習裡，<li> 該放進哪一種外層標籤裡？",
         ["<ol> 或 <ul> 裡面","<h1> 裡面","<p> 的屬性裡"],
         "本章的 <li> 放在 <ol> 或 <ul> 裡，讓瀏覽器知道它是哪種清單的項目。",
-        ()=>sDemo("放對外層的樣子","<ul><li>觀景橋芯</li></ul>","<ul><li>觀景橋芯</li></ul>")),
+        c=>c===1?sDemo("你選的放進 <h1> 裡","<h1><li>觀景橋芯</li></h1>","<h1 class=\"err\"><li>觀景橋芯</li></h1><p class=\"note\">少了 <ol> 或 <ul> 外層，結構不正確。</p>")
+          :sDemo("你選的放進 <p> 屬性裡","<p li=\"觀景橋芯\">…</p>","<p class=\"err\">…</p><p class=\"note\">屬性不會變成清單項目，文字直接不見。</p>")),
       pickItem("l2","li-parent","code","<ol><li>燒水</li><li>下骨</li></ol> 裡的 <li> 代表什麼？",
         ["清單裡的其中一項","整頁的大標題","跳轉去別頁的門牌"],
         "<li> 是清單項目，外層 <ol> 表示這些項目有先後順序。",
-        ()=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"))]};
+        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 <li> 各是編號清單裡的其中一項。</p>"))]};
   const RESULT={core:"標題（h1～h3）管主從、段落（p）管分段、清單（ol／ul／li）看有沒有先後。",
     life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"}],
     heading:"剛才學到的其實就是——標題、段落與清單",
@@ -407,6 +414,8 @@
     review(done){done()}
     judge(res,qdef){
       if(res.ok){
+        if(this.pageCorrect)this.pageCorrect[this.page]=[];
+        if(this.pageMissedGroups)this.pageMissedGroups[this.page]=[];
         if(this.page+1<questPages(this.data).length)this.q.answered=this.page+1;else this.q.pass=true;
         save(true);this.advancePage();return;
       }

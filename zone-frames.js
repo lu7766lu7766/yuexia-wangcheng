@@ -755,57 +755,65 @@
   const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
   const PLATFORMS=[{x1:220,x2:380,top:GROUND_Y-135},{x1:780,x2:940,top:GROUND_Y-135}];
   const fDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
+  const fImg=(k,alt)=>typeof Ch1Board!=="undefined"&&Ch1Board.realImg?Ch1Board.realImg(k,alt):"";
+  const guessNote=(c,it)=>`<p class="note err">你猜的是「${it.options[c]}」，跟實際結果不同。</p>`;
   const pickItem=(iid,group,kind,prompt,options,why,demo)=>({id:iid,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
   const QUIZ={type:"pick",keepCorrect:true,rule:"回想剛才的畫廊，選出正確的 HTML 答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給畫框聽",
     items:[
       pickItem("g1","href-swap","bug","想連到目標檔名 crow.html，畫面顯示字為「鴉島」。原碼寫 <a href=\"鴉島\">crow.html</a>，錯在哪？",
         ["href 要寫 crow.html，中間才放「鴉島」","<a> 要改成 <img>","檔名不可含 .html"],
         "href 是要去的目標檔名，標籤夾住的是給人看的文字；中文檔名本身合法，錯在對不上實際檔名。",
-        ()=>fDemo("模擬：伺服器說找不到","<a href=\"鴉島\">crow.html</a>","<p class=\"err\">模擬點擊：伺服器說找不到「鴉島」（404）</p><p>畫面字卻印成：<a>crow.html</a></p>")),
+        c=>c===1?fDemo("你選的改成 <img> 實際結果","<img src=\"鴉島\" alt=\"crow.html\">","<div class=\"row err\">"+fImg("brokenImg","crow.html")+"<div><b>img 不是超連結</b><br><small>點了不會跳頁，且找不到「鴉島」圖檔。</small></div></div>")
+          :fDemo("原碼實際結果（.html 是合法副檔名）","<a href=\"鴉島\">crow.html</a>","<p class=\"err\">模擬點擊：伺服器說找不到「鴉島」（404）</p><p>畫面字印成：<a>crow.html</a>；檔名含 .html 完全合法。</p>")),
       pickItem("g2","href-swap","view","網頁上出現藍色底線可點文字「鹿島」，點下去前往 deer.html，對應原碼是？",
         ["<a href=\"deer.html\">鹿島</a>","<a href=\"鹿島\">deer.html</a>","<img src=\"deer.html\">"],
         "href 寫要去的位置 deer.html，中間放給人看的「鹿島」。",
-        ()=>fDemo("正確連結結果","<a href=\"deer.html\">鹿島</a>","<p><a href=\"#deer\">鹿島</a> <span class=\"badge ok-tag\">前往 deer.html</span></p>")),
+        c=>c===1?fDemo("你選的 <a href=\"鹿島\">deer.html</a>","<a href=\"鹿島\">deer.html</a>","<p class=\"err\">畫面顯示成 <a>deer.html</a>，點下去會找「鹿島」（模擬 404）。</p>")
+          :fDemo("你選的 <img src=\"deer.html\">","<img src=\"deer.html\">","<div class=\"row err\">"+fImg("brokenImg","")+"<div><b>這不是連結</b><br><small>把 HTML 網頁當圖片載入只會破圖。</small></div></div>")),
       pickItem("b1","bad-404","code","缺角門牌寫 <a href=\"cro.html\">鴉島</a>（少了字、檔案不存在），點下去會怎樣？",
         ["模擬：伺服器說找不到（404）","瀏覽器會自動猜成 crow.html","網頁把門牌改寫成正確檔名"],
         "404 是伺服器找不到檔案時回的訊息，瀏覽器不會替你改錯字。",
-        ()=>fDemo("模擬：伺服器說找不到","<a href=\"cro.html\">鴉島</a>","<p class=\"err\">模擬：伺服器說找不到 cro.html（404）</p>")),
+        (c,it)=>fDemo("模擬：伺服器說找不到","<a href=\"cro.html\">鴉島</a>","<p class=\"err\">模擬：伺服器說找不到 cro.html（404）</p>"+guessNote(c,it)+"<p class=\"note\">瀏覽器不會猜成 crow.html，也不會改寫門牌。</p>")),
       pickItem("b2","bad-404","bug","門牌寫 <a href=\"中文頁.html\">說明</a> 但伺服器裡根本沒有這個檔。真正的原因是？",
         ["寫的檔名跟實際存在的檔名對不上","中文檔名在 HTML 裡是非法的","少了 </a> 結尾標籤"],
         "中文檔名也合法；找不到檔案的原因是它對不上伺服器裡真正的檔名。",
-        ()=>fDemo("模擬 404 說明","<a href=\"中文頁.html\">說明</a>","<p class=\"err\">模擬：伺服器說找不到「中文頁.html」（中文檔名合法，但檔案不存在）。</p>")),
+        (c,it)=>fDemo("模擬 404 說明","<a href=\"中文頁.html\">說明</a>","<p class=\"err\">模擬：伺服器說找不到「中文頁.html」（404）</p>"+guessNote(c,it)+"<p class=\"note\">中文檔名合法，且原碼已經有 </a>；問題只在檔案不存在。</p>")),
       pickItem("i1","img-tag","bug","寫成 <img src=\"bridge.png\"></img> 放扶手石橋圖，哪個說法最正確？",
         ["<img> 沒有結尾標籤，不寫 </img>","<img> 必須包文字在中間","src 只能寫中文名稱"],
         "img 的 src 是圖片位置，是單標籤、沒有結尾標籤。",
-        ()=>fDemo("<img> 正確寫法","<img src=\"bridge.png\" alt=\"扶手石橋\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.bridge:"")+"<div><b>扶手石橋</b><br><small>單標籤無 &lt;/img&gt;</small></div></div>")),
+        c=>c===1?fDemo("你說 <img> 要包文字","<img src=\"bridge.png\">扶手石橋</img>","<div class=\"row err\">"+fImg("bridge","")+"<div><b>扶手石橋</b>（文字不會收進圖裡）</div></div><p class=\"note\"><img> 是單標籤，替代文字要寫在 alt 屬性。</p>")
+          :fDemo("英文檔名完全合法","<img src=\"bridge.png\" alt=\"扶手石橋\">","<div class=\"row\">"+fImg("bridge","扶手石橋")+"<div><b>bridge.png 正常載入</b></div></div><p class=\"note err\">src 可用英文或中文檔名，沒有「只能中文」。</p>")),
       pickItem("i2","img-tag","view","圖框裡還沒放圖，先顯示「待放圖」。要放扶手橋圖片應該怎麼填？",
         ["在 src 填 bridge.png","把 alt 改成 bridge.png","改成 <a href=\"bridge.png\">"],
         "src 決定要載入哪一張圖，alt 是替代文字。",
-        ()=>fDemo("載入 bridge.png 結果","<img src=\"bridge.png\" alt=\"扶手石橋\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.bridge:"")+"<div>bridge.png 已顯示</div></div>")),
+        c=>c===1?fDemo("你選的把 alt 改成 bridge.png","<img src=\"\" alt=\"bridge.png\">","<div class=\"row err\">"+fImg("empty","bridge.png")+"<div><b>還是沒圖</b><br><small>alt 只是說明文字，不會載入圖片。</small></div></div>")
+          :fDemo("你選的改成 <a href=\"bridge.png\">","<a href=\"bridge.png\">扶手橋</a>","<p class=\"err\"><a href=\"#bridge\">扶手橋</a> → 變成超連結，不會把圖直接放進畫框。</p>")),
       pickItem("w1","alt-purpose","code","盲眼守衛看不見吊燈圖，<img src=\"lamp.png\" alt=\"…\"> 的替代文字該寫什麼？",
         ["亮著的銅吊燈","lamp.png","圖一"],
         "alt 是給看不見圖的人聽的說明，破圖時也可能顯示；寫檔名或編號沒辦法讓人懂。",
-        ()=>fDemo("守衛聽到的話","<img src=\"lamp.png\" alt=\"亮著的銅吊燈\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.lamp:"")+"<div class=\"say ok\">守衛聽到：亮著的銅吊燈 ✓</div></div>")),
+        c=>c===1?fDemo("你選的 alt=\"lamp.png\"","<img src=\"lamp.png\" alt=\"lamp.png\">","<div class=\"row\">"+fImg("lamp","lamp.png")+"<div class=\"say bad\">守衛聽到：lamp.png ✕（只聽到檔名）</div></div>")
+          :fDemo("你選的 alt=\"圖一\"","<img src=\"lamp.png\" alt=\"圖一\">","<div class=\"row\">"+fImg("lamp","圖一")+"<div class=\"say bad\">守衛聽到：圖一 ✕（不知是什麼圖）</div></div>")),
       pickItem("w2","alt-purpose","view","圖片破圖時，<img src=\"brazier.png\" alt=\"燒旺的火盆\"> 通常能讓讀者看見什麼？",
         ["破圖圖示配文字「燒旺的火盆」","什麼都看不到變成全黑","自動跳轉到首頁"],
         "圖片載不出來時，alt 文字也可能顯示在破圖旁，協助人理解圖片內容。",
-        ()=>fDemo("破圖＋alt 實際結果","<img src=\"brazier.png\" alt=\"燒旺的火盆\">","<div class=\"row\">"+(typeof Ch1Board!=="undefined"?Ch1Board.INLINE_SVG.brokenImg:"")+"<div><b>燒旺的火盆</b><br><small>圖片失敗仍讀得到 alt</small></div></div>")),
+        (c,it)=>fDemo("破圖＋alt 實際結果","<img src=\"brazier.png\" alt=\"燒旺的火盆\">","<div class=\"row\">"+fImg("brokenImg","燒旺的火盆")+"<div><b>燒旺的火盆</b></div></div>"+guessNote(c,it)+"<p class=\"note\">不會變全黑，也不會自動跳回首頁。</p>")),
       pickItem("d1","alt-deco","code","一張純粹裝飾用的金色花邊線條，alt 應該怎麼寫？",
         ["alt=\"\"（空字串）","alt=\"一條很漂亮的金色裝飾線條\"","把 <img> 改成 <a>"],
         "純裝飾的圖寫 alt=\"\"，讀螢幕軟體就會安靜跳過，不會干擾聽重點。",
-        ()=>fDemo("純裝飾 alt=\"\" 示範","<img src=\"border.png\" alt=\"\">","<p class=\"note\">讀螢幕：安靜略過裝飾線，直接讀下一個重點。</p>")),
+        c=>c===1?fDemo("你選的長文字 alt","<img src=\"border.png\" alt=\"一條很漂亮的金色裝飾線條\">","<div class=\"say bad\">讀螢幕：一條很漂亮的金色裝飾線條……（干擾閱讀重點）</div>")
+          :fDemo("你選的改成 <a>","<a href=\"border.png\"></a>","<p class=\"err\">裝飾線條變成空的超連結，更會讓讀螢幕混亂。</p>")),
       pickItem("d2","alt-deco","bug","如果每條裝飾花邊都硬寫很長的 alt，對看不見圖的人有什麼影響？",
         ["會聽到一堆沒用的重複說明，較慢找到重點","圖片會自動隱形","瀏覽器會跳出 404"],
         "純裝飾圖寫 alt=\"\" 才能讓讀螢幕專心讀真正的資訊。",
-        ()=>fDemo("裝飾圖寫太長 vs alt=\"\"","<img src=\"border.png\" alt=\"\">","<p class=\"err\">硬寫：花邊花邊花邊……（干擾閱讀）</p><p class=\"hl\">寫 alt=\"\"：安靜略過。</p>")),
+        (c,it)=>fDemo("裝飾圖寫太長 vs alt=\"\"","<img src=\"border.png\" alt=\"金色花邊\">","<p class=\"err\">讀螢幕會一直唸出「金色花邊、金色花邊…」</p>"+guessNote(c,it)+"<p class=\"note\">圖片不會隱形，也不會因此變 404。</p>")),
       pickItem("t1","link-text","view","多島換乘表上，把鴉牌從門一召回後，門一在網頁上會變成什麼？",
         ["沒有 href 的無效門（變灰不可連）","仍然能傳送去鴉島","自動改成連到鹿島"],
         "牌召回後原門失去 href，連結同步失效變灰。",
-        ()=>fDemo("召回後原門結果","<a>門一（已失效）</a>","<p><span class=\"off\">門一（無牌，已失效）</span></p>")),
+        (c,it)=>fDemo("召回後原門實際結果","<a>門一（已失效）</a>","<p><span class=\"off\">門一（無牌，已失效）</span></p>"+guessNote(c,it)+"<p class=\"note\">原門不會保留連結，也不會自己改連鹿島。</p>")),
       pickItem("t2","link-text","code","<a href=\"moon.html\">月島出口台</a> 裡的「月島出口台」有什麼作用？",
         ["顯示在畫面上給人看並點擊的文字","伺服器必須建立的資料夾名稱","圖片的替代文字"],
         "href 是目標位置，標籤中間夾住的是給人看的連結文字。",
-        ()=>fDemo("原碼實際結果","<a href=\"moon.html\">月島出口台</a>","<p><a href=\"#moon\">月島出口台</a> <span class=\"badge ok-tag\">連到 moon.html</span></p>"))]};
+        (c,it)=>fDemo("原碼實際結果","<a href=\"moon.html\">月島出口台</a>","<p><a href=\"#moon\">月島出口台</a> <span class=\"badge ok-tag\">前往 moon.html</span></p>"+guessNote(c,it)+"<p class=\"note\">標籤中間的字是顯示在畫面的連結文字。</p>"))]};
   const RESULT={core:"<a> 的 href 寫去哪、中間放顯示字；<img> 無結尾標籤，alt 說明圖片（純裝飾寫 alt=\"\"）。",
     life:[{t:"點網頁上的連結",d:"href 決定去哪一頁，404 是伺服器說找不到（中文檔名合法）"},{t:"圖片載不出來",d:"alt 給看不見圖的人聽，破圖時也可能顯示"}],
     heading:"剛才學到的其實就是——超連結與替代文字",
@@ -839,6 +847,8 @@
     review(done){done()}
     judge(res,qdef){
       if(res.ok){
+        if(this.pageCorrect)this.pageCorrect[this.page]=[];
+        if(this.pageMissedGroups)this.pageMissedGroups[this.page]=[];
         if(this.page+1<questPages(this.data).length)this.q.answered=this.page+1;else this.q.pass=true;
         save(true);this.advancePage();return;
       }

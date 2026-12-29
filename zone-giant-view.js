@@ -125,7 +125,7 @@ function corePart(room,d){
     const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,item.id):"";
     const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("giant",L.board,item.id):"";
     const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,hideWhen:()=>Carry.holding()===items[item.id]}):null;
-    items[item.id]={id:"c1g-"+item.id,sprite,tag:carryLabel,badge,size:a.size,held:a.held,onReturn:()=>{state=rest;layout()}};
+    items[item.id]={id:"c1g-"+item.id,sprite,tag:carryLabel,badge,size:a.size,held:a.held,onReturn:()=>{state=rest;layout();wall?.sync(false)}};
   }
   const height=id=>art[id].h*(art[id].part?L.partScale:1),width=id=>art[id].w*(art[id].part?L.partScale:1);
   /* 一樣東西在某個地方時：底邊中點與角度 */
@@ -147,12 +147,34 @@ function corePart(room,d){
   };
 
   /* ---------- 動力爐、石座、壓力針 ---------- */
+  const SLOT_TAG_POS={
+    "3":{slot_gold_round:[855,290],slot_square:[1005,236]},
+    "5":{slot_1:[815,290],slot_2:[995,234],slot_3:[1070,290]},
+    "8":{pwr_foot:[895,224],pwr_body:[1100,224],pwr_head:[1305,224]},
+  };
+  const WALL_X={"2":350,"3":340,"4":440,"5":340,"7":760,"8":340};
   const sockets={},lids={},seats={},slotBadges=[];
+  const tagLines=s.add.graphics().setDepth(5.25);
   for(const [slot,q] of Object.entries(L.sockets||{})){
     const sl=def.slots[slot];
     if(typeof Ch1BoardView!=="undefined"&&typeof Ch1Board!=="undefined"){
       const stg=Ch1Board.slotTag("giant",L.board,slot);
-      if(stg){const bt=Ch1BoardView.tag(s,stg,{x:q.x,y:sl.kind==="glyph"?q.base+16:q.y+48,size:9,depth:5.3,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
+      if(stg){
+        const pos=SLOT_TAG_POS[L.board]?.[slot];
+        if(sl.kind==="glyph"){
+          const bt=Ch1BoardView.tag(s,stg,{x:q.x,y:q.base+14,size:11,depth:5.3,color:"#dbeafe",bg:"#1e293b"});
+          if(bt)slotBadges.push(bt);
+        }else if(pos){
+          const [tx,ty]=pos;
+          const bt=Ch1BoardView.tag(s,stg,{x:tx,y:ty,size:10.5,depth:5.35,color:"#dbeafe",bg:"#162233"});
+          if(bt){
+            slotBadges.push(bt);
+            const startY=bt.y+bt.displayHeight/2;
+            tagLines.lineStyle(1.5,0xd9b465,0.75).beginPath().moveTo(tx,startY).lineTo(q.x,q.y-30).strokePath();
+            tagLines.fillStyle(0xd9b465,0.85).fillCircle(q.x,q.y-30,2.5);
+          }
+        }
+      }
     }
     if(sl.kind==="glyph"){
       const seat=zoneImg(s,key("glyph-seat"),q.x,q.base+2,40,4.6,80);seat.setDisplaySize(80,40);
@@ -207,7 +229,7 @@ function corePart(room,d){
       f.setPose(full&&up?up:"base");
     }
   };
-  const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"giant",L.board,()=>state,{x:660,y:112}):null;
+  const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"giant",L.board,()=>state,{x:WALL_X[L.board]??340,y:112}):null;
   const refresh=()=>{rest3();layout();sockState();if(needle)swing(done()?degFor(def.gauge.min):172,200);wall?.sync(false);L.changed?.(part)};
 
   /* ---------- 抱起、放下、拉桿 ---------- */
@@ -227,7 +249,7 @@ function corePart(room,d){
     pilePoint(id){return {x:L.pile[id],y:FLOOR,top:FLOOR-height(id),w:width(id)}},
     pick(id){
       if(busy||!can("pick",id)||!Carry.pick(room,items[id]))return false;
-      clearBad();step("pick",id);rest3();layout();sockState();if(needle)swing(172,200);L.changed?.(part);
+      clearBad();step("pick",id);rest3();layout();sockState();if(needle)swing(172,200);wall?.sync(false);L.changed?.(part);
       room.idle=0;return true;
     },
     put(slot){
@@ -346,7 +368,7 @@ function corePart(room,d){
     L.update?.(part);
   };
   part.solved=(flag2,now)=>{if(flag2!==L.flag)return;rest3();layout();sockState();L.solvedArt?.(part,now);if(!now){zoneSfx("puzzle-solved");wall?.sync(true,{solvedJustNow:true})}};
-  part.dispose=()=>{part.rideStop?.();wall?.dispose();for(const it of Object.values(items))it.badge?.destroy();for(const bt of slotBadges)bt.destroy();busy=false;L.dispose?.(part)};
+  part.dispose=()=>{part.rideStop?.();wall?.dispose();tagLines.destroy();for(const it of Object.values(items))it.badge?.destroy();for(const bt of slotBadges)bt.destroy();busy=false;L.dispose?.(part)};
   part.arrive=()=>{L.arrive?.(part)};
   part.wall=wall;
   room.giant=part;

@@ -324,30 +324,33 @@ const QUEST_QUIZ={
 
   /* 選擇題：一頁可放 1～2 小題，各三選一（或 N 選一） */
   pick:{
-    deal(quiz,fails=0,last=[],lockedCorrect=[]){
-      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
+    deal(quiz,fails=0,last=[],lockedCorrect=[],missedGroups=[]){
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=!quiz.keepCorrect&&fails>=(quiz.reduceAt??3);
       const total=reduce?(quiz.reducedCount||1):(quiz.count||2);
       const keep=quiz.keepCorrect&&Array.isArray(lockedCorrect)?lockedCorrect.slice(0,total):[];
-      const usedIds=new Set([...last,...keep.map(k=>k.id)]);
+      const prevSet=new Set(last||[]),usedIds=new Set([...(last||[]),...keep.map(k=>k.id)]);
       const picked=keep.map(k=>({...k,locked:true}));
       const needGroups=keep.map(k=>k.origItem?.group).filter(Boolean);
       const allGroups=[...new Set(items.map(i=>i.group).filter(Boolean))];
-      // 答錯的題優先換同概念（group）的另一題，不重複 id
-      const missedGroups=(quiz.keepCorrect&&Array.isArray(quiz._missedGroups)?quiz._missedGroups:[]);
-      for(const g of missedGroups){
+      // 答錯的題優先換同概念（group）的另一題，且優先避開前一次剛答錯的 id
+      const missed=quiz.keepCorrect&&Array.isArray(missedGroups)?missedGroups:[];
+      for(const g of missed){
         if(picked.length>=total)break;
-        const cand=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id))).sort((a,b)=>usedIds.has(a.id)-usedIds.has(b.id))[0];
+        const cand=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id)))
+          .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)))[0];
         if(cand)picked.push(cand);
       }
       if(picked.length<total&&allGroups.length>=total){
         for(const g of bossShuffle(allGroups.filter(g=>!needGroups.includes(g)))){
           if(picked.length>=total)break;
-          const c=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id))).sort((a,b)=>usedIds.has(a.id)-usedIds.has(b.id))[0];
+          const c=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id)))
+            .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)))[0];
           if(c)picked.push(c);
         }
       }
       if(picked.length<total){
-        const rest=bossShuffle(items.filter(i=>!picked.some(p=>p.id===i.id))).sort((a,b)=>usedIds.has(a.id)-usedIds.has(b.id));
+        const rest=bossShuffle(items.filter(i=>!picked.some(p=>p.id===i.id)))
+          .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)));
         picked.push(...rest.slice(0,total-picked.length));
       }
       return picked.map(it=>{
@@ -356,7 +359,7 @@ const QUEST_QUIZ={
         return {...it,origItem:it,shownOptions:opts,ansIndex:opts.findIndex(o=>o.orig===it.ans)};
       });
     },
-    init(_q,deal){const picks=deal.map(it=>it.locked?it.ansIndex:null),at=picks.indexOf(null);return {picks,at:at<0?0:at}},
+    init(_q,deal){const picks=deal.map(it=>it.locked?it.ansIndex:null),at=deal.findIndex(it=>!it.locked);return {picks,at:at<0?0:at,deal}},
     canSubmit(_q,_d,s){return !s.picks.includes(null)},
     render(quiz,deal,s,root,api){
       if(quiz.introHtml){const intro=document.createElement("div");intro.className="q-intro-demo";intro.innerHTML=quiz.introHtml;root.append(intro)}
@@ -365,12 +368,14 @@ const QUEST_QUIZ={
       root.append(wrap);
       wrap.addEventListener("click",e=>{
         const b=e.target.closest("button[data-opt]");if(!b||b.disabled||!api.ready())return;b.blur();
-        this.choose(s,+b.closest("li").dataset.row,+b.dataset.opt,api);
+        this.choose(s,+b.closest("li").dataset.row,+b.dataset.opt,api,deal);
       });
       this.sync(s,root,api);
     },
-    choose(s,ri,oi,api){
-      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri);
+    choose(s,ri,oi,api,deal){
+      const list=deal||s.deal;
+      if(list?.[ri]?.locked)return;
+      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri&&!list?.[k]?.locked);
       s.picks[ri]=oi;s.at=next<0?ri:next;
       this.sync(s,api.root(),api);api.onPick?.(s.picks);
     },
@@ -406,17 +411,25 @@ const QUEST_QUIZ={
       };
     },
     key(e,ctx){
-      const {s,deal,is,ok,eat,api}=ctx,n=deal.length;
+      const {s,deal,is,ok,eat,api}=ctx;
+      const unlocked=deal.map((it,i)=>it.locked?-1:i).filter(i=>i>=0);
       if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
-        eat();if(!e.repeat){s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.sync(s,api.root(),api)}return true;
+        eat();
+        if(!e.repeat&&unlocked.length){
+          const pos=unlocked.indexOf(s.at),dir=e.code==="ArrowUp"||e.code==="KeyW"?-1:1;
+          s.at=unlocked[(pos<0?0:pos+dir+unlocked.length)%unlocked.length];
+          this.sync(s,api.root(),api);
+        }
+        return true;
       }
+      if(deal[s.at]?.locked&&unlocked.length)s.at=unlocked[0];
       const cols=deal[s.at]?.shownOptions?.length||0;
       if(is("left","ArrowLeft")||is("right","ArrowRight")){
-        eat();if(!e.repeat&&cols){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
-          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api)}return true;
+        eat();if(!e.repeat&&cols&&unlocked.length&&!deal[s.at]?.locked){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
+          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api,deal)}return true;
       }
       if(/^Digit[1-9]$/.test(e.code)){
-        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat)this.choose(s,s.at,idx,api);return true}
+        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat&&unlocked.length&&!deal[s.at]?.locked)this.choose(s,s.at,idx,api,deal);return true}
       }
       if(ok){eat();if(!e.repeat&&api.ready())api.submit();return true}
       return false;
@@ -1044,9 +1057,8 @@ class QuestRoom{
     if(this.page>=pages.length)this.page=0;
     this.page=Math.max(this.page,Math.min(this.q.answered||0,pages.length-1));
     const qdef=pages[this.page],qt=QUEST_QUIZ[qdef.type||"sort"];
-    this.pageCorrect||=[];
-    if(qdef.keepCorrect&&this.pageMissedGroups?.[this.page])qdef._missedGroups=this.pageMissedGroups[this.page];
-    this.deal=qt.deal(qdef,this.fails,this.last,qdef.keepCorrect?this.pageCorrect[this.page]:[]);
+    this.pageCorrect||=[];this.pageMissedGroups||=[];
+    this.deal=qt.deal(qdef,this.fails,this.last,qdef.keepCorrect?(this.pageCorrect[this.page]||[]):[],qdef.keepCorrect?(this.pageMissedGroups[this.page]||[]):[]);
     this.last=Array.isArray(this.deal)?this.deal.map(i=>i.id):[this.deal.id];
     this.fires=[0,0];
     QuestUi.quiz(this.deal,{quiz:qdef,room:r,pageIndex:this.page,pageTotal:pages.length,
@@ -1078,6 +1090,8 @@ class QuestRoom{
     save();
     if(res.ok){
       const q=this.q;
+      if(this.pageCorrect)this.pageCorrect[this.page]=[];
+      if(this.pageMissedGroups)this.pageMissedGroups[this.page]=[];
       if(this.page+1<questPages(r).length)q.answered=this.page+1;
       else q.pass=true;
       save(true);

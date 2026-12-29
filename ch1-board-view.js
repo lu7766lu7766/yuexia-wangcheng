@@ -149,7 +149,7 @@ const Ch1BoardView = (() => {
     }
 
     function flash(view) {
-      if (s.fxReduced) return;
+      if (s.fxReduced || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
       if (flashTimer) { flashTimer.remove(); flashTimer = null; }
       const col = view.error ? 0xef4444 : 0xffdf6b;
       drawFrame(col, 4);
@@ -183,6 +183,19 @@ const Ch1BoardView = (() => {
     };
     hit.on("pointerup", onTap);
 
+    const onKey = e => {
+      if (e.code !== "KeyB" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!currentView || modal) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (typeof QuestUi !== "undefined" && QuestUi.open) return;
+      if (typeof overlayOpen === "function" && overlayOpen()) return;
+      if (!phaserGame?.scene?.isActive?.("Explore")) return;
+      e.preventDefault();
+      openModal(currentView, { auto: false });
+    };
+    if (typeof addEventListener === "function") addEventListener("keydown", onKey);
+
     const api = {
       container: c,
       x, y, w: W, h: H,
@@ -191,6 +204,7 @@ const Ch1BoardView = (() => {
       open: (auto = false) => currentView && openModal(currentView, { auto }),
       dispose() {
         hit.off("pointerup", onTap);
+        if (typeof removeEventListener === "function") removeEventListener("keydown", onKey);
         if (flashTimer) { flashTimer.remove(); flashTimer = null; }
         clearTexts();
         c.destroy();

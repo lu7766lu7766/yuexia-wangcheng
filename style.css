@@ -3249,6 +3249,9 @@ body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
 .q-wrong+.q-tie,.q-tie{margin:8px 0 0;color:#ffe7ae;font-weight:700}
 /* v83 分區房間右上有小地圖：「已記入旅誌」改放左上血條下面 */
 body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;left:calc(8px + env(safe-area-inset-left))}
+/* v94 答題卡與石板放大檢視開啟時隱藏「已記入旅誌」，避免遮住說明開頭 */
+body:has(#questUi:not([hidden])) #journalSaved,
+body:has(#ch1BoardModal:not(.hidden)) #journalSaved{display:none!important}
 
 /* v83 城門分區：房名橫幅下移，不蓋目標文字；手機上主角站上高台時，提示框改到腳下的地板帶 */
 body.in-zone #scr-game .room-banner{top:30%}

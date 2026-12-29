@@ -171,8 +171,9 @@ test("共識 v94 全部覆寫條件逐條驗證", () => {
     on: {},
     seen: { birdLit: { slot_1: true } },
   });
-  assert.match(g4One.html, /footer[\s\S]*地標已亮/);
-  assert.doesNotMatch(g4One.html, /main[\s\S]*地標已亮/);
+  assert.match(g4One.html, /<footer class="lit">[^<]*地標已亮[^<]*<\/footer>/);
+  assert.doesNotMatch(g4One.html, /<main class="lit">/);
+  assert.doesNotMatch(g4One.html, /<header class="lit">/);
 
   // 10. giant-5 / giant-8 一次只指第一個錯處，標明「公所規定」；giant-8 無工具袋
   const g5Err = Ch1Board.render("giant", "5", {
@@ -207,6 +208,85 @@ test("stack-3 全框擠同段錯誤態與 giant-2 錯序照寫順序渲染", () 
 test("Ch1Board 可於瀏覽器全域載入", () => {
   const ctx = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../ch1-board.js"), "utf8"), ctx);
-  assert.equal(ctx.Ch1Board.itemTag("stack", "2", "big"), "<h1>");
+  assert.ok(ctx.Ch1Board.itemTag("stack", "2", "big") === "<h1>");
   assert.equal(ctx.Ch1Board.itemTag("giant", "7", "bag"), "");
+});
+
+test("真實語意 HTML（img/alt、header/main/footer、input type/required）與 closed 兄弟標籤", () => {
+  for (const r of ["3", "5", "7", "8"]) {
+    const sol = findSolution(PuzzleFrames, r);
+    let st = PuzzleFrames.start(r);
+    for (const a of sol) st = PuzzleFrames.apply(st, a);
+    const v = Ch1Board.render("frames", r, st);
+    assert.match(v.html, /<img\b[^>]*alt="/, `frames-${r} 右側須含真實 <img alt="...">`);
+  }
+  for (const r of ["2", "4", "8"]) {
+    const sol = findSolution(PuzzleGiant, r);
+    let st = PuzzleGiant.start(r);
+    for (const a of sol) st = PuzzleGiant.apply(st, a);
+    const v = Ch1Board.render("giant", r, st);
+    assert.match(v.html, /<header\b/i, `giant-${r} 須含 <header>`);
+    assert.match(v.html, /<main\b/i, `giant-${r} 須含 <main>`);
+    assert.match(v.html, /<footer\b/i, `giant-${r} 須含 <footer>`);
+    if (r === "8") {
+      assert.match(v.sourceLines[0], /<header>.*<\/header>.*<main>.*<\/main>.*<footer>.*<\/footer>/, "giant-8 左側原碼須含完整閉合兄弟標籤");
+    }
+  }
+  for (const r of ["3", "5", "8"]) {
+    const st = PuzzleGiant.start(r);
+    const v = Ch1Board.render("giant", r, st);
+    assert.match(v.html, /<input\b[^>]*type="number"[^>]*required/i, `giant-${r} 須含 type="number" required`);
+  }
+  assert.match(Ch1Board.slotTag("giant", "3", "slot_gold_round"), /<input type="number" required>/);
+  assert.match(Ch1Board.slotTag("giant", "5", "slot_1"), /<input type="number" required>/);
+  assert.match(Ch1Board.slotTag("giant", "8", "pwr_body"), /<input type="text" required>/);
+});
+
+test("Must-Fix #5 & #6：巨人錯誤實值、第 8 房精確錯誤行號與差異突出", () => {
+  // giant-3: 日徽放進圓槽再拉桿 -> wrong_shape，顯示「日徽」而非「3」／「必填欄不可空」
+  let g3 = PuzzleGiant.start("3");
+  g3 = PuzzleGiant.apply(g3, { type: "pick", id: "body" });
+  g3 = PuzzleGiant.apply(g3, { type: "put", id: "slot_body" });
+  g3 = PuzzleGiant.apply(g3, { type: "pick", id: "name" });
+  g3 = PuzzleGiant.apply(g3, { type: "put", id: "slot_gold_round" });
+  const g3Prev = g3;
+  g3 = PuzzleGiant.apply(g3, { type: "use", id: "wake" });
+  const g3View = Ch1Board.render("giant", "3", g3, g3Prev);
+  assert.equal(g3.seen.firstError?.reason, "wrong_shape");
+  assert.match(g3View.sourceLines[2], /value="日徽"/);
+  assert.match(g3View.html, /型別與槽位不符/);
+  assert.doesNotMatch(g3View.highlight.reason, /必填欄不可空/);
+
+  // giant-8: 填 g_1 與 g_4、留空 pwr_body -> pwr_body missing_required 須突出第 4 行
+  const g8 = {
+    at: { foot: "slot_foot", body: "slot_body", head: "slot_head", g_1: "pwr_foot", g_4: "pwr_head", g_3: "home:mid", n_ok: "home:mid" },
+    on: {},
+    seen: { firstError: { slot: "pwr_body", reason: "missing_required" } },
+  };
+  const g8View = Ch1Board.render("giant", "8", g8);
+  assert.equal(g8View.highlight.line, 4);
+  assert.match(g8View.highlight.reason, /必填欄不可空/);
+  assert.match(g8View.demoNotice, /請填寫這一格/);
+
+  // stack-4: 放第 2、3 階分別突出對應 li 行（line 3 / line 4）
+  const s4a = { at: { one: "stair-1", two: "home:pile", three: "home:pile" }, on: {}, seen: {} };
+  const s4b = { at: { one: "stair-1", two: "stair-2", three: "home:pile" }, on: {}, seen: {} };
+  const s4c = { at: { one: "stair-1", two: "stair-2", three: "stair-3" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("stack", "4", s4b, s4a).highlight.line, 3);
+  assert.equal(Ch1Board.render("stack", "4", s4c, s4b).highlight.line, 4);
+  assert.match(Ch1Board.render("stack", "4", s4c, s4b).html, /<li class="hl">熄火<\/li>/);
+
+  // frames-8: 召回門二（deer）突出第 2 行，而非卡在燈畫
+  const f8a = { at: { moon: "door4", crow: "door1", deer: "door2", bridgePic: "bridgeFrame", lampPic: "lampFrame", key: "pocket" }, on: {}, seen: {} };
+  const f8b = { at: { moon: "door4", crow: "door1", deer: "home:B", bridgePic: "bridgeFrame", lampPic: "lampFrame", key: "pocket" }, on: {}, seen: {} };
+  const f8v = Ch1Board.render("frames", "8", f8b, f8a);
+  assert.equal(f8v.highlight.line, 2);
+  assert.match(f8v.highlight.reason, /門2/);
+
+  // giant-5: 放入徽記突出第 4 行
+  const g5a = { at: { g_2: "slot_1", g_3: "slot_2", g_5: "home:floor", n_ok: "home:floor", n_chip: "home:floor" }, on: {}, seen: {} };
+  const g5b = { at: { g_2: "slot_1", g_3: "slot_2", g_5: "home:floor", n_ok: "slot_3", n_chip: "home:floor" }, on: {}, seen: {} };
+  const g5v = Ch1Board.render("giant", "5", g5b, g5a);
+  assert.equal(g5v.highlight.line, 4);
+  assert.match(g5v.html, /id="e"[^>]*class="req hl"/);
 });

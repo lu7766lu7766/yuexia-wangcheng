@@ -21,19 +21,23 @@ const NAMELESS_DEMO=(label,code,body)=>({label,code,html:typeof Ch1Board!=="unde
 const NAMELESS_QUESTIONS=[
   [
     ["【疊石庭】想把「拔栓、推門、進城」寫成有先後的步驟，該用哪一組？",["<ol> 包 <li>","<ul> 包 <li>","三個 <p>"],"有先後順序的步驟用 <ol> 包 <li>；<ul> 不再表示先後。",0,
-      ()=>NAMELESS_DEMO("<ol> 步驟示範","<ol><li>拔栓</li><li>推門</li><li>進城</li></ol>","<ol><li>拔栓</li><li>推門</li><li>進城</li></ol>")],
+      c=>c===1?NAMELESS_DEMO("你選的 <ul> 實際結果","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul>","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul><p class=\"note err\">變成圓點，不再表示有先後的步驟。</p>")
+        :NAMELESS_DEMO("你選的三個 <p> 實際結果","<p>拔栓</p><p>推門</p><p>進城</p>","<p>拔栓</p><p>推門</p><p>進城</p><p class=\"note err\">變成三個段落，沒有編號順序。</p>")],
     ["【疊石庭】<p>掉鐵鞋\n偷吃滷蛋</p> 擠成一段，該怎麼分兩段？",["拆成兩個 <p>","多按 Enter 換行","換成 <h3>"],"原始碼換行網頁通常不跟著換行；要分兩段就用兩個 <p>。",0,
-      ()=>NAMELESS_DEMO("雙 <p> 分段示範","<p>掉鐵鞋</p><p>偷吃滷蛋</p>","<p>掉鐵鞋</p><p>偷吃滷蛋</p>")]
+      c=>c===1?NAMELESS_DEMO("你選的多按 Enter","<p>掉鐵鞋\n\n\n偷吃滷蛋</p>","<p class=\"err\">掉鐵鞋 偷吃滷蛋</p><p class=\"note\">原始碼換行，網頁通常仍擠在同一段。</p>")
+        :NAMELESS_DEMO("你選的換成 <h3>","<h3>掉鐵鞋\n偷吃滷蛋</h3>","<h3 class=\"err\">掉鐵鞋 偷吃滷蛋</h3><p class=\"note\">變三級標題，仍然擠在同一行且層級錯誤。</p>")]
   ],[
     ["【懸門畫廊】想連到 crow.html 並顯示「鴉島」，哪個寫法正確？",["<a href=\"鴉島\">crow.html</a>","<img src=\"crow.html\">","<a href=\"crow.html\">鴉島</a>"],"href 要放目標檔名 crow.html，標籤夾住的才是顯示字「鴉島」。",2,
-      ()=>NAMELESS_DEMO("正確超連結","<a href=\"crow.html\">鴉島</a>","<p><a href=\"#crow\">鴉島</a> → crow.html</p>")],
+      c=>c===0?NAMELESS_DEMO("你選的 href 寫反了","<a href=\"鴉島\">crow.html</a>","<p class=\"err\">模擬點擊：伺服器說找不到「鴉島」（404）</p><p>畫面字印成 <a>crow.html</a>。</p>")
+        :NAMELESS_DEMO("你選的 <img src=\"crow.html\">","<img src=\"crow.html\">","<div class=\"row err\">"+(typeof Ch1Board!=="undefined"&&Ch1Board.realImg?Ch1Board.realImg("brokenImg",""):"")+"<div>不是超連結，把網頁當圖片會破圖。</div></div>")],
     ["【懸門畫廊】純裝飾的邊框圖 <img src=\"border.png\" alt=\"…\">，alt 該怎麼寫？",["alt=\"\"","alt=\"border.png\"","alt=\"圖一\""],"純裝飾的圖寫 alt=\"\"，讀螢幕就會安靜跳過。",0,
-      ()=>NAMELESS_DEMO("純裝飾 alt=\"\"","<img src=\"border.png\" alt=\"\">","<p class=\"note\">純裝飾留空 alt=\"\"，不干擾閱讀重點。</p>")]
+      c=>c===1?NAMELESS_DEMO("你選的 alt=\"border.png\"","<img src=\"border.png\" alt=\"border.png\">","<div class=\"say bad\">讀螢幕唸出檔名：border.png ✕（干擾重點）</div>")
+        :NAMELESS_DEMO("你選的 alt=\"圖一\"","<img src=\"border.png\" alt=\"圖一\">","<div class=\"say bad\">讀螢幕唸出無意義編號：圖一 ✕</div>")]
   ],[
     ["【石巨人之廳】沒有另外設定樣式時，<footer>頁尾</footer><header>頁首</header> 會怎麼排？",["自動把 header 放最上","照寫的順序由上到下出現","整頁變白"],"標籤名不會自動排位置；無額外樣式時寫在前面的先出現。",1,
-      ()=>NAMELESS_DEMO("照寫的順序出現","<footer>頁尾</footer><header>頁首</header>","<div class=\"box err\">頁尾（在上面）</div><div class=\"box\">頁首（在下面）</div>")],
+      (c,it)=>NAMELESS_DEMO("照寫的順序出現","<footer>頁尾</footer>\n<header>頁首</header>","<footer class=\"err\">頁尾（寫在最前面）</footer><header>頁首（寫在後面）</header><p class=\"note err\">你猜「"+it.options[c]+"」，實際照原始碼順序排。</p>")],
     ["【石巨人之廳】<input id=\"qty\" name=\"qty\" type=\"number\" required> 裡面的 required 管什麼？",["自動擋掉負數","只擋「沒填」","自動把兩格加起來"],"required 只擋沒填；型別交給 type，number 也收得下負數。",1,
-      ()=>NAMELESS_DEMO("required 只擋空白","<input id=\"qty\" type=\"number\" required>","<form><label>數量 <input class=\"req err\" readonly value=\"\"></label></form><p class=\"err\">示範提示：請填寫這一格</p>")]
+      (c,it)=>NAMELESS_DEMO("required 只擋空白","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" type=\"number\" class=\"req err\" readonly value=\"\"></label></form><p class=\"note err\">你猜「"+it.options[c]+"」；required 只擋空白（-3 也收得下），加總也不是它的功能。</p>")]
   ]
 ];
 function namelessGiantIntro(){
@@ -266,7 +270,7 @@ class NamelessBoss{
     this.phase="quiz";this.act=null;this.syncTargets();this.fx.clear();this.sign.setVisible(false);
     const items=NAMELESS_QUESTIONS[this.stage-1].map(([prompt,options,why,ans=0,demo],i)=>({id:"nameless-"+this.stage+"-"+i,prompt,options,why,ans,demo,shuffle:true}));
     const quiz={type:"pick",count:1,rule:NAMELESS_LINES[this.stage-1],submitLabel:"回答"};
-    if(this.stage===3&&!this.giantReady)quiz.introHtml=namelessGiantIntro();
+    if(this.stage===3&&!this.options.hasGiant?.())quiz.introHtml=namelessGiantIntro();
     const q={...quiz,items};
     this.s.clearAttacks();
     this.s.hero.setVelocityX(0);
