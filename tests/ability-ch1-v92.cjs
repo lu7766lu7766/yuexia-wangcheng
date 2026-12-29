@@ -51,15 +51,16 @@ const press = async (page, key, ms = 90) => { await page.keyboard.down(key); awa
 const put = (page, x, y = 470) => run(page, ([x, y]) => { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; s.quest.routeForget(); }, [x, y]);
 const landed = page => page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5, null, { timeout: 8000 });
 const rest = page => run(page, () => { battleScene.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; battleScene.lastTransformAt = -1e9; battleScene.mana = 100; });
-/* 按著方向鍵走到 x（跟玩家一樣） */
+/* 按著方向鍵走到 x（跟玩家一樣；若中途換房立即停止） */
 async function walk(page, x, near = 18) {
+  const sr = (await at(page)).room;
   for (let i = 0; i < 10; i++) {
-    const now = (await at(page)).x;
-    if (Math.abs(now - x) <= near) return;
-    const key = now < x ? 'ArrowRight' : 'ArrowLeft';
+    const cur = await at(page);
+    if (cur.room !== sr || Math.abs(cur.x - x) <= near) return;
+    const key = cur.x < x ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(key);
-    if (Math.abs(now - x) > 60) await page.waitForFunction(([k, to]) => k === 'ArrowRight' ? battleScene.hero.x >= to - 30 : battleScene.hero.x <= to + 30, [key, x], { polling: 'raf', timeout: 15000 }).catch(() => {});
-    else await page.waitForTimeout(Math.max(16, Math.abs(now - x) * 2));
+    if (Math.abs(cur.x - x) > 60) await page.waitForFunction(([sr, k, to]) => battleScene?.quest?.key !== sr || (k === 'ArrowRight' ? battleScene.hero.x >= to - 30 : battleScene.hero.x <= to + 30), [sr, key, x], { polling: 'raf', timeout: 15000 }).catch(() => {});
+    else await page.waitForTimeout(Math.max(16, Math.abs(cur.x - x) * 2));
     await page.keyboard.up(key); await page.waitForTimeout(120);
   }
   assert.fail(`走不到 x=${x}：${JSON.stringify(await at(page))}`);
@@ -108,6 +109,29 @@ const pedestal = (page, key) => run(page, k => { const t = battleScene.quest.thi
 const raised = (page, key) => page.waitForFunction(k => !!battleScene.quest.thing('ability-' + k).use, key, { timeout: 15000 });
 const taken = (page, key) => page.waitForFunction(k => battleScene.quest.phase === 'explore' && !battleScene.quest.thing('ability-' + k).use && abilityOwned(k), key, { timeout: 15000 });
 
+/* v93 跳上 frames-6 霧牆後的三階石台並跳進頂口 */
+async function climbFrames6(page) {
+  await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length === 3, null, { timeout: 8000 });
+  const curY = (await at(page)).y;
+  const hopTo = async (x, top) => {
+    const now = (await at(page)).x, dir = Math.abs(now - x) < 10 ? 0 : Math.sign(x - now);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf', timeout: 8000 });
+    await page.keyboard.down('Space');
+    if (dir) {
+      const k = dir < 0 ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(k);
+      await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -4, [x, dir], { polling: 'raf', timeout: 8000 });
+      await page.keyboard.up(k);
+    }
+    await page.waitForTimeout(260); await page.keyboard.up('Space');
+    await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 8, top, { timeout: 8000 });
+  };
+  if (curY > 370) { await walk(page, 940); await hopTo(980, 360); }
+  if (curY > 260) { await walk(page, 1020); await hopTo(1070, 250); }
+  if (curY > 150) { await walk(page, 1020); await hopTo(990, 140); }
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-7', null, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
+}
 /* 做出能力動作並走到下一房（桌機真按鍵）。manual＝手動形態（狼要自己按回人形） */
 async function act(page, Z, manual = false) {
   await rest(page);
@@ -128,7 +152,7 @@ async function act(page, Z, manual = false) {
     await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 900, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight');
     assert.equal((await at(page)).done, true, '飄過缺口才算');
     await press(page, Z.digit); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 8000 });
-    await walk(page, 940); await press(page, 'ArrowUp');
+    await climbFrames6(page);
   } else {
     await walk(page, 795);
     if ((await at(page)).x > 830) await walk(page, 800);
@@ -136,14 +160,15 @@ async function act(page, Z, manual = false) {
     await press(page, Z.digit);
     if (manual) {
       await page.waitForFunction(() => battleScene.form === '狼', null, { timeout: 8000 });
-      await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1030, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight');
-      await page.waitForTimeout(500); await press(page, Z.digit);
+      await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1020, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight');
+      await page.waitForFunction(() => battleScene.time.now >= (battleScene.lastTransformAt || 0) + 500, null, { timeout: 4000 });
+      await press(page, Z.digit);
     }
     await page.waitForFunction(() => battleScene.quest.routeDone('giant-beam') && battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     const stop = await at(page);
     assert.equal(stop.room, 'giant-6', '一鍵狼衝停在煞車台，不會衝進密室');
-    assert.ok(stop.x < 1180, '煞車台停得住：' + JSON.stringify(stop));
-    await walk(page, 1130); await press(page, 'ArrowDown');
+    assert.ok(stop.x < (manual ? 1100 : 1090), '煞車台停在落井 1090 之前：' + JSON.stringify(stop));
+    await walk(page, 1150, 14);
   }
   await inRoom(page, Z.next);
   const next = await at(page);
@@ -220,7 +245,7 @@ test('飛著過出口：採石坑飛出崖口進下一房第一刻就是人形�
   await run(page, () => { battleScene.mana = 100; }); await press(page, 'ArrowUp', 120); await page.waitForTimeout(500);
   let now = await at(page);
   assert.ok(now.room === 'frames-6' && now.form === '霧' && now.done, '飛著按上不上樓：' + JSON.stringify(now));
-  await press(page, 'Digit3'); await landed(page); await walk(page, 940); await press(page, 'ArrowUp'); await inRoom(page, 'frames-7');
+  await press(page, 'Digit3'); await landed(page); await climbFrames6(page); await inRoom(page, 'frames-7');
   assert.equal((await at(page)).form, '人');
 });
 
@@ -377,12 +402,28 @@ for (const id of ['stack', 'frames', 'giant']) {
     await act(page, Z);
     await run(page, k => returnAbility(k), Z.key);
     /* 從下一房按原路走回來 */
-    const dir = { stack: 'ArrowLeft', frames: 'ArrowDown', giant: 'ArrowUp' }[id];
     await page.waitForTimeout(700);
-    if (id !== 'stack') { const o = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to), Z.room); await walk(page, o.x); }
-    await page.keyboard.down(dir);
-    try { await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }); }
-    finally { await page.keyboard.up(dir); }
+    if (id === 'stack') {
+      await page.keyboard.down('ArrowLeft');
+      try { await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }); }
+      finally { await page.keyboard.up('ArrowLeft'); }
+    } else if (id === 'frames') {
+      const o = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to), Z.room);
+      await walk(page, o.x, 14);
+      await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 });
+    } else {
+      const curY = (await at(page)).y;
+      const steps = (await run(page, () => (ZONES.rooms['giant-7'].steps || []).map(p => [Math.round((p.x1 + p.x2) / 2), p.top]))).filter(([, stop]) => stop < curY - 10);
+      for (const [sx, stop] of steps) {
+        await walk(page, sx, 20);
+        const nowX = (await at(page)).x, dir = Math.abs(nowX - sx) < 10 ? 0 : Math.sign(sx - nowX);
+        await page.keyboard.down('Space');
+        if (dir) { const k = dir < 0 ? 'ArrowLeft' : 'ArrowRight'; await page.keyboard.down(k); await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -4, [sx, dir], { polling: 'raf', timeout: 8000 }); await page.keyboard.up(k); }
+        await page.waitForTimeout(260); await page.keyboard.up('Space');
+        await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 10, stop, { timeout: 8000 });
+      }
+      await page.keyboard.down('Space'); await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }).finally(() => page.keyboard.up('Space'));
+    }
     await inRoom(page, Z.room); await page.waitForTimeout(700);
     let now = await at(page);
     assert.equal(now.room, Z.room, '不會一進房就彈回去');
@@ -390,14 +431,32 @@ for (const id of ['stack', 'frames', 'giant']) {
     assert.equal(await has(page, Z.key), false);
     /* 原路回下一房：不用能力 */
     if (id === 'stack') { await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene?.quest?.key === 'stack-7', null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight'); }
-    else { await walk(page, id === 'frames' ? 940 : 1130); await press(page, id === 'frames' ? 'ArrowUp' : 'ArrowDown'); }
+    else if (id === 'frames') await climbFrames6(page);
+    else await walk(page, 1150, 14);
     await inRoom(page, Z.next);
     /* 再回來一次，這次往前面走：回程不擋 */
     await page.waitForTimeout(700);
-    if (id !== 'stack') { const o = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to), Z.room); await walk(page, o.x); }
-    await page.keyboard.down(dir);
-    try { await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }); }
-    finally { await page.keyboard.up(dir); }
+    if (id === 'stack') {
+      await page.keyboard.down('ArrowLeft');
+      try { await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }); }
+      finally { await page.keyboard.up('ArrowLeft'); }
+    } else if (id === 'frames') {
+      const o = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to), Z.room);
+      await walk(page, o.x, 14);
+      await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 });
+    } else {
+      const curY = (await at(page)).y;
+      const steps = (await run(page, () => (ZONES.rooms['giant-7'].steps || []).map(p => [Math.round((p.x1 + p.x2) / 2), p.top]))).filter(([, stop]) => stop < curY - 10);
+      for (const [sx, stop] of steps) {
+        await walk(page, sx, 20);
+        const nowX = (await at(page)).x, dir = Math.abs(nowX - sx) < 10 ? 0 : Math.sign(sx - nowX);
+        await page.keyboard.down('Space');
+        if (dir) { const k = dir < 0 ? 'ArrowLeft' : 'ArrowRight'; await page.keyboard.down(k); await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -4, [sx, dir], { polling: 'raf', timeout: 8000 }); await page.keyboard.up(k); }
+        await page.waitForTimeout(260); await page.keyboard.up('Space');
+        await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 10, stop, { timeout: 8000 });
+      }
+      await page.keyboard.down('Space'); await page.waitForFunction(k => battleScene?.quest?.key === k, Z.room, { polling: 'raf', timeout: 15000 }).finally(() => page.keyboard.up('Space'));
+    }
     await inRoom(page, Z.room); await page.waitForTimeout(500);
     await page.keyboard.down('ArrowLeft'); await page.waitForFunction(x => battleScene.hero.x < x - 120, Z.wall, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowLeft');
     await landed(page);
@@ -435,32 +494,30 @@ for (const id of ['stack', 'frames', 'giant']) {
       assert.equal((await at(page)).done, true);
       await page.locator(Z.button).tap(); await landed(page); await page.waitForTimeout(400);
       await shot(page, tag + '-3-after');
-      await walkTouch(page, 940);
-      await stick(page, 0, -75, () => battleScene.quest.key === 'frames-7' || battleScene.quest.busy);
+      await climbFrames6(page);
     } else {
       await walkTouch(page, 760); await walkTouch(page, 800);
       await page.locator(Z.button).tap();
       await page.waitForFunction(() => battleScene.quest.routeDone('giant-beam') && battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
       await page.waitForTimeout(500); await shot(page, tag + '-3-after');
-      assert.ok((await at(page)).x < 1180, '煞車台停得住');
-      await walkTouch(page, 1130);
-      await stick(page, 0, 75, () => battleScene.quest.key === 'giant-7' || battleScene.quest.busy);
+      assert.ok((await at(page)).x < 1100, '煞車台停在落井 1090 之前');
+      await walkTouch(page, 1150, 18);
     }
     await inRoom(page, Z.next);
     assert.equal((await at(page)).form, '人');
   });
 }
 
-test('giant-8 的捷徑梯要先解開起身廳：飛上高廊也不能先放梯子', { timeout: 150000 }, async t => {
+test('giant-8 的捷徑籠要先解開起身廳：飛上高廊也不能先搭下去', { timeout: 150000 }, async t => {
   const page = await open(t);
   await give(page, 'wolf', 'mist', 'bat', 'airJump');
   await go(page, 'giant-8', 'to-7');
   await put(page, 1555, 240); await landed(page);
-  await press(page, 'ArrowUp'); await page.waitForTimeout(500);
-  assert.deepEqual(await run(page, () => [zoneWorld('ch1-giant').short.includes('trunk'), battleScene.quest.thing('short-fork').mark()]), [false, 'shut']);
+  await press(page, 'ArrowDown'); await page.waitForTimeout(600);
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, zoneWorld('ch1-giant').short.includes('trunk')]), ['giant-8', false]);
   assert.match((await at(page)).say, /先讓石巨人站起來/);
   await run(page, () => zoneWorld('ch1-giant').solved.push('giant-8'));
   await go(page, 'giant-8', 'to-7'); await put(page, 1555, 240); await landed(page);
-  await press(page, 'ArrowUp'); await page.waitForTimeout(500);
+  await page.waitForFunction(() => battleScene.quest.key === 'ch1-fork', null, { timeout: 10000 });
   assert.equal(await run(page, () => zoneWorld('ch1-giant').short.includes('trunk')), true);
 });
