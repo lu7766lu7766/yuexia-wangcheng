@@ -37,17 +37,5 @@
     const z=Castle.zone(id);if(z)z.bounds=b;
   }
   /* 格子搬了、出口還沒改成缺口或升降籠的舊開口（"分區/房間.開口代號"）。改好一條就刪一條；整合完必須是空的 */
-  Castle.pending=[
-    /* 分揀室下排改成向西走（工包：分揀室） */
-    "pro-04/sort-1.to-2",
-    "pro-04/sort-2.to-1",
-    "pro-04/sort-2.to-3",
-    "pro-04/sort-3.to-2",
-    "pro-04/sort-3.to-4",
-    "pro-04/sort-4.to-3",
-    "pro-04/sort-4.to-5",
-    "pro-04/sort-5.to-4",
-    "pro-04/sort-5.to-6",
-    "pro-04/sort-6.to-5"
-  ];
+  Castle.pending=[];
 })();
