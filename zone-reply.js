@@ -15,7 +15,6 @@ const REPLY_TEX={
   "r-candle":"assets/hd12/candle.webp",
   "r-crack-wall":"assets/hd84/crack-wall.webp",
   "r-crack-wall-broken":"assets/hd84/crack-wall-broken.webp",
-  "r-ladder":"assets/hd84/ladder.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp",
   "z-chest-open":"assets/hd83/chest-open.webp",
   ...Object.fromEntries([
@@ -855,7 +854,7 @@ function replyGateView(room,initState,cfg){
   };
 }
 
-/* ===== 專用零件：回信室石門、NPC、破石板、捷徑梯、裂牆石縫、寶箱 ===== */
+/* ===== 專用零件：回信室石門、NPC、破石板、裂牆石縫、寶箱 ===== */
 function replyNpcPart(room,d){
   const s=room.s,B=GROUND_Y+4;
   s.add.ellipse(d.x,B+2,70,12,0x000000,.42).setDepth(3);
@@ -903,30 +902,6 @@ function replyChestPart(room,d){
     s.heal(Math.round(s.maxhp*.3),false);grantMoonShards(1,"寶箱",false);save(true);
     s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",22,false,"rgba(10,12,28,.88)");s.drawHud();
   }};
-}
-function replyShortcutPart(room,d){
-  const s=room.s,w=()=>zoneWorld(room.zoneId),done=()=>w().short.includes("trunk")||room.done("reply-short"),active=()=>room.opened("reply-8")||done();
-  const im=s.textures.exists("r-ladder")
-    ?s.add.image(d.x,GROUND_Y+4,"r-ladder").setOrigin(.5,1).setDisplaySize(54,152).setDepth(3.6)
-    :s.add.rectangle(d.x,GROUND_Y-54,32,108,0x475569).setDepth(3.6);
-  const paint=()=>{im.setTint(active()?0xffffff:0x7e88a3).setAlpha(active()?1:.72)};
-  const drop=()=>{
-    if(!room.opened("reply-8")||w().short.includes("trunk"))return;
-    w().short.push("trunk");
-    if(!w().solved.includes("reply-short"))w().solved.push("reply-short");
-    save(true);
-    paint();
-    room.say0("通往上層迴廊的捷徑梯放下來了");
-  };
-  paint();room.plate(d.x,GROUND_Y-266,"捷徑梯");
-  if(room.opened("reply-8")&&!w().short.includes("trunk"))drop();
-  return {r:56,mark:()=>active()&&!done()?"new":"seen",
-    use:()=>{
-      if(!active()){room.say0("梯子鎖住了，過了這一間再放下來。");return}
-      if(!w().short.includes("trunk")){drop();return}
-      room.go("trunk-upper","reply-ladder");
-    },
-    solved:flag=>{if(flag==="reply-8"){paint();drop()}}};
 }
 function replyDecorPart(room){
   const s=room.s,B=GROUND_Y+4;
@@ -987,7 +962,7 @@ function replyGuardData(){
 /* ===== 註冊回信室分區（全 10 房依序接入） ===== */
 if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=="undefined"&&typeof zoneControlPart==="function"&&typeof guardData==="function"){
   for(const [t,p] of [["reply-door",replyDoorPart],["reply-npc",replyNpcPart],["reply-slab",replySlabPart],
-    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-shortcut",replyShortcutPart],["reply-decor",replyDecorPart],["reply-ambush",replyAmbushPart]]){
+    ["reply-crack",replyCrackPart],["reply-chest",replyChestPart],["reply-decor",replyDecorPart],["reply-ambush",replyAmbushPart]]){
     Castle.registerPart(t,p);
   }
   Object.assign(ZONES.rooms,{
@@ -1011,14 +986,12 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       afterMobs:{mobs:[[740,"grimoire"],[890,"gargoyle"]],range:[290,940]},
       goal:"目標：升起右邊的閘門",
       intro:"這間房好像有人忘了什麼，出口被擋住了。",
-      doneText:"閘門升起了！石台伸出來了，跳上上面的缺口。",
-      doneGoal:"目標：踩著石台跳進上面的缺口",
+      doneText:"閘門升起了！右邊通往門中門的升降籠打開了。",
+      doneGoal:"目標：搭右邊的升降籠上去",
       hints:[
         {at:40,text:"進房時已經有一道門開著，高處似乎有東西可以碰。"},
         {at:80,text:"石頭縮回去之後，右邊的閘門把手才走得到。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-      /* v93 閘門升起後才伸出踏板，全在 x925 閘門右側，絕不碰到 x830 的把手 */
-      steps:[{x1:935,x2:1110,top:360,when:"reply-3"},{x1:935,x2:1110,top:250,when:"reply-3"},{x1:965,x2:1135,top:140,when:"reply-3"}],
       entry:"to-reply2"},
     "reply-4":{...replyGateRoom(4,"r-bg-gate",36,{
       goal:"目標：升起左邊的閘門離開",
@@ -1120,8 +1093,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-1":[edge("to-trunk","down","trunk-upper","to-reply1",{pass:"hole",x:310,land:[450,GROUND_Y]}),
         edge("to-reply2","right","reply-2","to-reply1")],
       "reply-2":[edge("to-reply1","left","reply-1","to-reply2"),edge("to-reply3","right","reply-3","to-reply2",{need:"reply-2"})],
-      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"hole",x:1050,land:[860,GROUND_Y],need:"reply-3"})],
-      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"hole",x:915,w:100,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
+      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"ride",x:1030,w:120,land:[880,GROUND_Y],need:"reply-3",needMsg:"右邊的閘門還沒升起，這台升降籠鎖著。"})],
+      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"ride",x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
       "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
       "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],

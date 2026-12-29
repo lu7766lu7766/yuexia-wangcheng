@@ -56,34 +56,6 @@ function sortVentPart(room,d){
   return {};
 }
 
-/* 第 8 房的廢信堆：信分完後推下去，堆成通回主幹的滑道 */
-function sortPilePart(room,d){
-  const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
-    pushed=()=>w().short.includes("trunk")||room.done("sort-short"),active=()=>room.opened("sort-8")||pushed();
-  softShadow(s,x,GROUND_Y+5,130,14,.55);
-  const heap=sortPic(s,"heap",x,GROUND_Y+8,6.1,.72),chute=sortPic(s,"chute",x,GROUND_Y+8,6.1,.72).setVisible(false);
-  const plate=room.plate(x-56,GROUND_Y+6,"廢信堆"); /* 字往左挪：手機上房尾不壓到跳躍鍵 */
-  let busy=false;
-  const flat=()=>{heap.setVisible(false);chute.setVisible(true);plate.setText("滑道回主幹")};
-  const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")}; /* 旗標名跟主幹那面裂牆一致 */
-  return {glowAt:[x,GROUND_Y-60],
-    /* 機器還沒修好時讓給旁邊的零件堆 */
-    get r(){return !active()&&room.puzzle?.host.state.settings.machine===false?-1:64},
-    mark:()=>active()&&!pushed()?"new":"seen",
-    use:()=>{
-      if(!active()){room.say0("一大堆退回的廢信，後面好像有風。現在推它還太早。");return}
-      if(pushed()){room.go("trunk-west","sort-wall");return}
-      if(busy)return;busy=true;
-      zoneSfx("belt-flap");s.tweens.add({targets:heap,angle:-16,y:heap.y+14,scaleY:heap.scaleY*.6,duration:560,ease:"Quad.In"});
-      room.cutscene(640,()=>{
-        busy=false;keep();flat();s.fxShake(300,.005);s.fxDust(x,GROUND_Y+2,2,.8);
-        room.solve("sort-short");room.say0("廢信堆滑下去，堆成一道通回主幹的滑道！");
-      });
-    },
-    arrive:()=>{if(active()&&pushed()){keep();flat()}}
-  };
-}
-
 /* 存檔格式：大地圖的存檔只收扁平的值（布林、整數、字串、陣列），盤面裡的巢狀物件重開遊戲會被丟掉。
    這裡把擋板設定攤成陣列（照房間設定的順序）、信攤成 [位置, 印章]；規則還是盤面模組自己的。 */
 const SortBelts=typeof PuzzleBelts==="undefined"?null:{...PuzzleBelts,
@@ -231,7 +203,7 @@ function sortGuardData(){
 if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=="undefined"&&typeof sortBeltView==="function"
    &&typeof zoneControlPart==="function"&&typeof guardData==="function"&&typeof GuardRoom==="function"&&typeof hallDoorPart==="function"){
   for(const [type,part] of [["sort-fit",sortFitPart],["sort-npc",sortNpcPart],["sort-mouths",sortMouthsPart],["sort-heap",sortHeapPart],
-    ["sort-vent",sortVentPart],["sort-pile",sortPilePart],["sort-parts",sortPartsPart],["sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"})]])Castle.registerPart(type,part);
+    ["sort-vent",sortVentPart],["sort-parts",sortPartsPart],["sort-door",(room,d)=>hallDoorPart(room,{...d,tex:"s-door"})]])Castle.registerPart(type,part);
   Object.assign(ZONES.rooms,sortRooms());
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});

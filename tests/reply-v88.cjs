@@ -375,27 +375,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await crossEdge('right', 'reply-3');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-3'));
-    /* v93：閘門升起後踏板伸出，從 x935+ 三階跳進 reply-4 頂口 */
-    await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => s.zone.body.enable), null, { timeout: 5000 });
-    await walk(page, 1020);
-    await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
-    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 360) < 8, null, { timeout: 8000 });
-    await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
-    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 250) < 8, null, { timeout: 8000 });
-    await page.keyboard.down('Space'); await page.waitForTimeout(260); await page.keyboard.up('Space');
-    await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 140) < 8, null, { timeout: 8000 });
-    await page.keyboard.down('Space');
-    try { await inRoom(page, 'reply-4'); } finally { await page.keyboard.up('Space'); }
+    /* v93：閘門升起後，走上右側升降籠（x1030）搭上 reply-4 */
+    await walk(page, 1030);
+    await inRoom(page, 'reply-4');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-4'));
     await page.waitForTimeout(900);
-    /* v93：往左走回 reply-5 時先跳過 x915（865～965）通往 reply-3 的地板缺口 */
-    await walk(page, 1020);
-    await page.keyboard.down('ArrowLeft');
-    await page.keyboard.down('Space');
-    await page.waitForFunction(() => battleScene.hero.x < 850, null, { polling: 'raf', timeout: 8000 });
-    await page.keyboard.up('Space');
-    try { await inRoom(page, 'reply-5'); } finally { await page.keyboard.up('ArrowLeft'); }
+    /* v93 必修：reply-4 改為升降籠後，從右側直走到底也不會誤掉回 reply-3 */
+    await crossEdge('left', 'reply-5');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-5'));
     await page.waitForTimeout(900);

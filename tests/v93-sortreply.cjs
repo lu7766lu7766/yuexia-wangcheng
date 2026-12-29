@@ -378,12 +378,24 @@ test('手機 844×390 截圖：第 19、30、31 對（西翼左上高台、廢�
   await enter(page, 'trunk-upper', 'from-west');
   await walk(page, 890);
   await shot(page, 'p18-36-upper-mobile');
-  await solve(page, 'pro-05', ['reply-3', 'reply-ambush', 'reply-8']);
+  await solve(page, 'pro-05', ['reply-ambush', 'reply-8']);
+  // reply-3 鎖著手機截圖（未解時 m3 月石擋在 x720，停在 x640）
+  await run(page, () => { const w = zoneWorld('pro-05'); w.solved = w.solved.filter(x => x !== 'reply-3'); save(true); });
   await enter(page, 'reply-3', 'to-reply2');
-  await walk(page, 1000);
-  await shot(page, 'p33-reply3-mobile');
+  await walk(page, 640);
+  await shot(page, 'p33-reply3-locked-mobile');
+  // reply-3 可搭手機截圖
+  await solve(page, 'pro-05', ['reply-3']);
+  await enter(page, 'reply-3', 'to-reply2');
+  await walk(page, 940);
+  await shot(page, 'p33-reply3-open-mobile');
+  // reply-4 人站在吊橋上（解完顯示吊橋 b1）手機截圖
+  await solve(page, 'pro-05', ['reply-4']);
   await enter(page, 'reply-4', 'to-reply3');
   await shot(page, 'p33-reply4-mobile');
+  await run(page, () => { const s = battleScene; s.hero.setPosition(915, 290); s.hero.body.setVelocity(0, 0); s.syncHeroBody(); });
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 290) < 6, null, { timeout: 5000 });
+  await shot(page, 'p33-reply4-bridge-mobile');
   await enter(page, 'reply-8', 'to-reply7');
   await shot(page, 'p36-reply8-mobile');
 });
@@ -467,41 +479,78 @@ test('第 18 對 trunk-upper ↔ reply-1：三階墨石浮台跳進頂口、反�
   await stays(page);
 });
 
-test('第 33 對 reply-3 ↔ reply-4：閘門升起後才伸踏板、不碰 x830 把手、來回走通', { timeout: 150000 }, async t => {
+test('第 33 對 reply-3 ↔ reply-4：升降籠（未解封板說原因、搭上來回、站在吊橋不誤搭、直走與狼衝都不掉回 reply-3）', { timeout: 180000 }, async t => {
   const page = await open(t);
   const checkGeom = await run(page, () => {
-    const steps = ZONES.rooms['reply-3'].steps;
+    const r3Op = Castle.openings('reply-3').find(o => o.id === 'to-reply4');
+    const r4Op = Castle.openings('reply-4').find(o => o.id === 'to-reply3');
     const h = PuzzleGates.ROOMS[3].handles.find(x => x.action === 'gate:g1');
     const g = PuzzleGates.ROOMS[3].gates.g1;
-    const r4 = Castle.openings('reply-4').find(o => o.id === 'to-reply3');
-    return { steps, hx: h.x, gx: g.x, r4 };
+    const steps = ZONES.rooms['reply-3'].steps || [];
+    const oldParts = [typeof sortPilePart, typeof replyShortcutPart, !!SORT_TEX['s-chute'], !!REPLY_TEX['r-ladder']];
+    return { r3Op, r4Op, r3Range: Passage.range(r3Op), r4Range: Passage.range(r4Op), hx: h.x, gx: g.x, steps, oldParts };
   });
-  for (const s of checkGeom.steps) {
-    assert.ok(s.x1 > checkGeom.gx, `踏板左緣 ${s.x1} 必須在閘門 ${checkGeom.gx} 右側`);
-    assert.ok(s.x1 > checkGeom.hx + 80, `踏板左緣 ${s.x1} 不可碰到 x830 把手`);
-    assert.ok(s.x2 - s.x1 >= 160, '踏面寬度至少 160');
-  }
+  assert.equal(checkGeom.r3Op.pass, 'ride');
+  assert.equal(checkGeom.r4Op.pass, 'ride');
+  assert.equal(checkGeom.steps.length, 0, 'reply-3 改用升降籠後不再有 steps');
+  assert.ok(checkGeom.r3Range[0] > checkGeom.gx, `籠子左緣 ${checkGeom.r3Range[0]} 必須在閘門 ${checkGeom.gx} 右側`);
+  assert.ok(checkGeom.r3Range[0] > checkGeom.hx + 100, `籠子左緣 ${checkGeom.r3Range[0]} 不可碰到 x830 把手`);
+  assert.deepEqual(checkGeom.oldParts, ['undefined', 'undefined', false, false], '舊零件與專用貼圖應已清除');
+
+  // 1. 未解 reply-3：鐵板蓋著、說得出原因
   await enter(page, 'reply-3', 'to-reply2');
   await stays(page);
-  // 未解 reply-3：踏板未伸出、頂口鎖住
-  assert.equal(await run(page, () => battleScene.quest.passage.steps.every(s => !s.on)), true, '未解前不可伸出踏板');
-  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('reply-3').find(o => o.id === 'to-reply4'))));
-  // 解開 reply-3：踏板伸出、從 x935+ 三階跳進頂口
+  const lockedInfo = await run(page, () => {
+    const op = Castle.openings('reply-3').find(o => o.id === 'to-reply4');
+    const H = battleScene.quest.passage.holes.find(h => h.op.id === 'to-reply4');
+    return { why: Passage.why(battleScene.quest, op), plateVisible: !!H?.cage?.plate?.visible };
+  });
+  assert.ok(lockedInfo.why && lockedInfo.why.includes('閘門'), '未解應擋住並說原因：' + lockedInfo.why);
+  assert.equal(lockedInfo.plateVisible, true, '未解時升降籠應蓋著鐵板');
+  await walk(page, 640);
+  await shot(page, 'p33-reply3-locked-desktop');
+
+  // 2. 解開 reply-3：鐵板開啟、搭籠上 reply-4
   await solve(page, 'pro-05', ['reply-3']);
   await enter(page, 'reply-3', 'to-reply2');
-  await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => s.zone.body.enable), null, { timeout: 5000 });
-  await walk(page, 980);
-  await hop(page, 1020, 360);
-  await hop(page, 1020, 250);
-  await hop(page, 1050, 140);
+  await walk(page, 940);
   await shot(page, 'p33-reply3-open-desktop');
-  await jumpOut(page, 'reply-4');
+  await rideTo(page, 'reply-4', 1030);
   await stays(page);
   await shot(page, 'p33-reply4-landed-desktop');
-  // 反向從 reply-4 缺口 x915 落下回 reply-3
-  await walk(page, 915);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'reply-3', null, { timeout: 10000 });
-  await settled(page, 'reply-3'); await quiet(page);
+  // 反向搭回 reply-3（先走下籠子再踩回 x915）
+  await walk(page, 780);
+  await rideTo(page, 'reply-3', 915);
+  await stays(page);
+
+  // 3. reply-4 解開後：站在吊橋 b1 (y290) 上 1 秒不誤搭下方升降籠
+  await solve(page, 'pro-05', ['reply-4']);
+  await enter(page, 'reply-4', 'to-reply3');
+  await run(page, () => { const s = battleScene; s.hero.setPosition(915, 290); s.hero.body.setVelocity(0, 0); s.syncHeroBody(); });
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 290) < 6, null, { timeout: 5000 });
+  await shot(page, 'p33-reply4-bridge-desktop');
+  await stays(page);
+
+  // 4. 主線直走：從 x1360 一路往左直走到左邊出口進 reply-5，不會誤搭回 reply-3
+  await enter(page, 'reply-4', 'to-reply3');
+  await walk(page, 1360);
+  await walkOut(page, -1, 'reply-5');
+  await stays(page);
+
+  // 5. 全速狼衝：從 x1360 往左全速狼衝到左邊出口進 reply-5，不會誤搭回 reply-3
+  await run(page, async () => { grantAbility('wolf', 'test'); await battleScene.loadFormArt('wolf'); });
+  await enter(page, 'reply-4', 'to-reply3');
+  await walk(page, 1360);
+  await run(page, () => { const s = battleScene; s.mana = 200; s.transformCdUntilByForm = {}; s.face = -1; s.transform('狼'); });
+  await page.waitForFunction(() => battleScene.form === '狼', null, { timeout: 5000 });
+  await page.keyboard.down('ArrowLeft');
+  try {
+    await page.waitForFunction(() => battleScene.quest.key === 'reply-5' || battleScene.quest.key === 'reply-3', null, { timeout: 15000 });
+  } finally {
+    await page.keyboard.up('ArrowLeft');
+  }
+  assert.equal((await where(page)).room, 'reply-5', '全速狼衝經過 x915 籠子不可被送回 reply-3');
+  await settled(page, 'reply-5'); await quiet(page);
   await stays(page);
 });
 
