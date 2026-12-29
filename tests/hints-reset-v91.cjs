@@ -197,6 +197,7 @@ function scramble() {
     }
     found ||= queue.find(s => look(s) !== look(start));
     if (!found) return 'none';
+    q.puzzle.host.place = () => {}; /* 這間還開著：站位同步會把剛改的盤面蓋回去 */
     w.puzzle = { ...w.puzzle, [key]: logic.save(found) }; save();
     return 'reload';
   }
