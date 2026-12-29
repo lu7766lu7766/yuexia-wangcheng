@@ -161,11 +161,9 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
   await press(page, 'Digit2'); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   assert.ok((await at(page)).y === 230, '落在高台上 ' + JSON.stringify(await at(page)));
   await page.waitForTimeout(300); await snap('sort6-3-passed');
-  /* v93 往第 7 房改成上方缺口：記號亮了石台才伸出來，踩上去再跳進缺口 */
+  /* v93 往第 7 房改成上方缺口：記號亮了石台才伸出來，往上跳就進缺口 */
   await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
-  await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space');
-  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 130) < 6, null, { timeout: 8000 });
-  await page.waitForTimeout(150); await hold(page, 'Space', () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
+  await hold(page, 'Space', () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
 
   /* 回信室第 6 房 */
   await foesOn(page);
@@ -209,11 +207,11 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
     await taken(page, key);
   };
 
-  /* 按住跳鍵：指定毫秒，或按到條件成立 */
-  const tapJump = async (ms, fn) => {
+  /* 按住跳鍵到條件成立 */
+  const tapJump = async fn => {
     const b = await page.locator('#tJump').boundingBox(), send = (type, touchPoints) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     await send('touchStart', [{ x: b.x + b.width / 2, y: b.y + b.height / 2, id: 3 }]);
-    try { if (fn) await page.waitForFunction(fn, null, { polling: 'raf', timeout: 8000 }); else await page.waitForTimeout(ms); } finally { await send('touchEnd', []); }
+    try { await page.waitForFunction(fn, null, { polling: 'raf', timeout: 8000 }); } finally { await send('touchEnd', []); }
   };
   await foesOn(page);
   await go(page, 'hall-6', 'to-hall5');
@@ -248,9 +246,7 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await page.locator('.t-bat').tap(); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   await page.waitForTimeout(300); await shot(page, 'mobile-sort6-3-passed');
   await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable);
-  await tapJump(250);
-  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 130) < 6, null, { timeout: 8000 });
-  await page.waitForTimeout(150); await tapJump(0, () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
+  await tapJump( () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
 
   await foesOn(page);
   await go(page, 'reply-6', 'to-reply5');
@@ -397,7 +393,7 @@ test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途�
   /* 單跳、二段跳、霧都可能站上高台，但門不認 */
   r = await run(page, () => { T.put(760); T.step(20); T.leap(x => x < 870 ? 1 : 0); return T.at(); });
   assert.ok(!r.done && r.room === 'sort-6', '二段跳 ' + JSON.stringify(r));
-  r = await run(page, () => { T.put(840); T.form('霧'); BattleInput.axisY = -1; T.go(1, 120); BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
+  r = await run(page, () => { T.put(840); T.form('霧'); BattleInput.axisY = -1; for (let i = 0; i < 120; i++) T.go(battleScene.hero.x < 920 ? 1 : 0, 1); /* 別飄出右邊回第 5 房 */ BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
   assert.ok(!r.done, '霧 ' + JSON.stringify(r));
   r = await door(); assert.deepEqual([r.room, r.done], ['sort-6', false]);
   await give(page, 'bat');
