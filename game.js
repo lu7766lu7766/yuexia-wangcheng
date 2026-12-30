@@ -1651,6 +1651,7 @@ function renderEquip(){
   ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div><p class="small">二段跳・${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH}</p>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
   ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"教師測試可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
  </section>`;
+ if(typeof UI94!=="undefined")UI94.afterEquip(el,{all,pick}); /* v94：剪影、大圖、差異 */
  const box=el.querySelector(".gear-cards");
  if(box){if(keep!==null)box.scrollTop=keep;else box.querySelector(".pick")?.scrollIntoView({block:"nearest"})}
  drawDoll();}
@@ -1724,7 +1725,7 @@ async function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)ret
    if(sc!==battleScene||run!==S||gearPick!==id)return;
   }
  }
- wearGear(gearWorn(id)?null:id,g.slot);playCue("gear-equip");gearChanged(focus)}
+ wearGear(gearWorn(id)?null:id,g.slot);playCue("gear-equip");if(typeof UI94!=="undefined")UI94.swap();gearChanged(focus)}
 function wearGear(id,slot){const w=S.loot.wear;if(slot==="weapon")w.weapon[S.job]=id;else w[slot]=id}
 /* 鍛造：做出來才知道是哪一件，一定是這個部位還沒有的 */
 function craftGear(){
