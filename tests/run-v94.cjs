@@ -25,9 +25,22 @@ async function open(t, { job = 'builder', foes = false } = {}) {
     KeyInput.isDown = a => a in bot ? bot[a] || real(a) : real(a);
     window.stop = () => { bot.right = bot.left = bot.jump = false; };
     window.runSteps = (list, room, limit = 60000) => new Promise(done => {
-      let i = 0, stage = 0; const t0 = performance.now();
+      let i = 0, stage = 0, seen = null; const t0 = performance.now();
+      /* 被機關打回去：從頭找第一個還沒走過的步驟（人也是回到那裡接著走） */
+      const passed = (st, x) => {
+        if (st.to !== undefined) return x >= st.to - 5 && x <= st.to + 5 ? true : null;
+        if (st.jump !== undefined) return (st.dir === 'left' ? x < st.jump - 20 : x > st.jump + 20);
+        if (st.blade) return x >= st.until;
+        return null;
+      };
+      const rewind = x => { i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
+        if (done === null) { const next = list.slice(i + 1).find(n => n.jump !== undefined || n.blade), dir = next?.dir === 'left' || list.some(n => n.dir === 'left') ? -1 : 1;
+          done = st.to !== undefined ? (x - st.to) * dir >= 0 : !!next && passed(next, x); }
+        if (!done) break; i++; } };
       const tick = () => {
-        const s = battleScene, q = s.quest, h = s.hero, b = h?.body, st = list[i];
+        const s = battleScene, q = s.quest, h = s.hero, b = h?.body, falls = q?.run?.falls || 0;
+        seen ??= falls; if (falls !== seen) { seen = falls; rewind(h.x); }
+        const st = list[i];
         if (!st || q?.key !== room || performance.now() - t0 > limit) { stop(); return done({ ok: !st, at: i, key: q?.key, x: Math.round(h.x), y: Math.round(b.bottom), falls: q?.run?.falls || 0, ms: Math.round(performance.now() - t0) }); }
         const floor = b.blocked.down, next = () => { i++; stage = 0; };
         if (st.to !== undefined) {
@@ -39,10 +52,13 @@ async function open(t, { job = 'builder', foes = false } = {}) {
           else if (stage === 1) { if (!floor) stage = 2; }
           else { bot[dir] = st.until === undefined || !past(st.until); if (floor) { stop(); next(); } else if (b.velocity.y > 0) bot.jump = false; }
         } else if (st.blade) {
-          const p = q.thing(st.blade).tip, v = p.x - (st.px ?? p.x); st.px = p.x; const gap = p.x - h.x;
-          bot.right = !(v > 0 && gap > 0 && gap < 110);
-          if (floor && ((v < 0 && gap > 30 && gap < 150) || (v >= 0 && gap > -10 && gap < 50))) { bot.jump = true; BattleInput.jumpTap = true; stage = 1; }
-          else if (stage === 1 && b.velocity.y > 0) bot.jump = false;
+          /* 刀迎面盪過來才跳；刀往遠處盪時在後面等。69＝刀刃半寬＋受擊箱半寬 */
+          const p = q.thing(st.blade).tip, now = performance.now(), v = st.px === undefined ? 0 : (p.x - st.px) / Math.max(8, now - st.pt) * 1000; st.px = p.x; st.pt = now;
+          const gap = p.x - h.x, coming = v < -80;
+          if (!floor) bot.right = true;
+          else bot.right = gap < -69 || coming || gap > 130;
+          if (floor && coming && gap > 45 && gap - 69 < (260 - v) * .15) { bot.jump = true; BattleInput.jumpTap = true; }
+          else if (b.velocity.y > 0) bot.jump = false;
           if (h.x >= st.until && floor) { stop(); next(); }
         } else {
           stop(); if (new Function('s', 'q', 'h', 'return ' + st.wait)(s, q, h)) next();

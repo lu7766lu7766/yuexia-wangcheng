@@ -235,7 +235,7 @@ function runBladePart(room,d){
     for(let x=-span;x<span;x+=18)g.lineBetween(x,0,x+9,0);
   }).setDepth(5.4);
   const shadow=s.add.ellipse(d.x,floor+3,96,13,0x000000,.4).setDepth(5.5);
-  run.hazards.push({x1:d.x-span-12,x2:d.x+span+12,top:floor});
+  run.hazards.push({x1:d.x-reach-RUN_BLADE.w,x2:d.x+reach+RUN_BLADE.w,top:floor}); /* 刀刃掃得到的範圍；安全點另外再退 30 */
   let clock=(d.phase??0)*period,side=0;
   const part={tip:{x:d.x,y:py+bc},
     update(time,dt){
