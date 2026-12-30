@@ -156,6 +156,7 @@ class RestRoom{
     }
     s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});
     this.tip();
+    if(typeof SaveLamp!=="undefined")SaveLamp.arrived(s);
   }
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   get fighting(){return false}
@@ -167,7 +168,7 @@ class RestRoom{
     if(this.farOpen&&Math.abs(h.x-REST_ROOM.far)<=78)return {id:"far",x:REST_ROOM.far};
     return Math.abs(h.x-REST_ROOM.exit)<=78?{id:"exit",x:REST_ROOM.exit}:null;
   }
-  fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
+  fresh(p){return p.id==="font"&&this.s.hp<this.s.maxhp}
   use(p){
     const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
     if(p.id==="exit"){
@@ -209,6 +210,7 @@ class RestRoom{
         const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
         const here=back?.room||back?.zone;
         cw.rest=origin?{zone:origin,room:here,id:Castle.roomDef(here).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+        if(typeof SaveLamp!=="undefined")SaveLamp.spring(); /* v94 喝過的泉水＝最近的存檔點 */
       }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
@@ -217,9 +219,8 @@ class RestRoom{
     }});
   }
   menu(kept){
-    const can=canSwapJob(),note=can?"現在可以轉職一次，三個職業的裝備都能先比較。":"打贏任何一位守衛，就能在這裡轉職一次。";
-    const list=[["存到紀錄格",()=>openSlots("save")]];
-    if(can)list.push(["轉職",()=>openJobPanel()]);
+    const note="想換職業隨時可以換，等級和裝備都帶得走。";
+    const list=[["存到紀錄格",()=>openSlots("save")],["換職業",()=>openJobPanel()]];
     list.push(["繼續冒險",null]);
     QuestUi.card("月光泉",`<p>血和魔力都補滿了${kept?"，進度也自動存好了":""}。</p><p class="q-hint">${note}</p>`,list,"is-rest");
   }
