@@ -217,7 +217,7 @@ test('三枚印記：由旗標推算、缺的寫明在哪間、第一次湊齊�
     return { before, almost, none, once, twice, reload, title: Treasure.title(), count: Treasure.markCount(), html: Treasure.markHtml(z, '信使大廳') };
   });
   assert.equal(r.before.guard.miss, '還沒打贏守衛');
-  assert.match(r.before.chests.miss, /還有 3 個寶箱：.+/);
+  assert.match(r.before.chests.miss, /還有 8 個寶箱：.+/);
   assert.match(r.before.cards.miss, /還差 6 張卡：.+/);
   assert.match(r.almost.cards.miss, /還差 1 張卡：.+/);
   assert.equal(r.almost.guard.done && r.almost.chests.done, true);
