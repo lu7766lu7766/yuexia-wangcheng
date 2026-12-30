@@ -50,8 +50,26 @@ const env = { ...process.env }; for (const k of Object.keys(env)) if (/SHOT/.tes
 const jobs = +val('jobs', Math.max(2, Math.min(6, Math.floor(os.cpus().length / 2))));
 console.log(`受測 ${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain', '-uno') ? '（有未提交修改）' : ''}　${files.length} 檔分成 ${units.length} 份，同時 ${jobs} 份　紀錄 ${LOG}`);
 
+/* 全機共用名額：好幾個代理同時測試時，全部加起來最多 6 份，免得電腦過載讓大家一起變慢、誤判逾時。
+   名額是一個檔，裡面寫程序編號；程序不在了就當作空位收回。 */
+const SLOTS = path.join(os.tmpdir(), 'yunxia-test-slots'), MAX = 6; fs.mkdirSync(SLOTS, { recursive: true });
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const mine = new Set(); process.on('exit', () => { for (const f of mine) fs.rmSync(f, { force: true }); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
+const slot = async () => {
+  for (;;) {
+    for (let i = 0; i < MAX; i++) {
+      const f = path.join(SLOTS, String(i));
+      try { fs.writeFileSync(f, String(process.pid), { flag: 'wx' }); mine.add(f); return () => { mine.delete(f); fs.rmSync(f, { force: true }); }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+      try { const pid = +fs.readFileSync(f, 'utf8'); if (pid && !alive(pid)) fs.rmSync(f, { force: true }); } catch {}
+    }
+    await new Promise(r => setTimeout(r, 200 + Math.random() * 400));
+  }
+};
+
 let serial = 0;
-const run = (u, real) => new Promise(done => {
+const run = async (u, real) => { const free = await slot(); try { return await runNow(u, real); } finally { free(); } };
+const runNow = (u, real) => new Promise(done => {
   const out = path.join(LOG, String(++serial).padStart(4, '0') + '-' + u.file + (real && !u.real ? '-原速' : '') + '.tap'), fd = fs.openSync(out, 'w');
   const a = real ? [] : ['--require', path.join(__dirname, 'test-turbo.cjs')];
   a.push('--test', '--test-concurrency=1', '--test-reporter=tap');
