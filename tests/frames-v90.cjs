@@ -382,7 +382,7 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
     await shot(page, 'frames-9-fight');
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     await shot(page, 'frames-9-solved');
     const w = await world(page);
     assert.ok(w.solved.includes('frames-guard'), '這一關記下打贏');

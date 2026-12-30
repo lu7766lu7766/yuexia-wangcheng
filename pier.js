@@ -54,7 +54,6 @@
     c.getContext("2d").drawImage(s.textures.get(art?"p-boatman":ferrymanTexture(s)).getSourceImage(),x,y,w,w,0,0,200,200);
     return c.toDataURL();
   }
-  const HELLO=["到了。雲城就在吊橋那一頭。","你口袋裡那封信，還是一片白吧？城門有人在等回音，先去那裡。"];
   const WAIT="先往右，城門在等你。";
   /* v94 城門開著、還沒打贏第一次：船先不開，免得新生一下船就跳過城門 */
   const boatReady=()=>!!Teacher.is?.()||S.lit.includes("pro-01")||!Castle.gateStatus("pro-01").open;
@@ -66,12 +65,24 @@
       const im=s.add.image(d.x,B+6,art?"p-boatman":ferrymanTexture(s)).setOrigin(.5,1).setScale(art?MAN.scale:.56).setDepth(8.4);
       const lamp=art?s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.9).setAlpha(.55).setDepth(8.45):null;
       room.plate(d.x+2,art?B-264:B-216,"船夫");
-      let talked=false;
+      let talked=false,sent=0; /* sent＝送行的兩句講到第幾句 */
+      const {hello,send}=STORY.boatman;
+      /* 每次最多三句。靠岸講三句；暖完身後再找他，講送行那兩句；之後只提醒怎麼走。
+         船可以開了（老師、點亮過城門、城門沒開）就把其中一句換成怎麼搭船 */
+      const talk=()=>{
+        const done=S.tutorialDone,ride=boatReady();
+        if(!talked){
+          talked=true;
+          if(!Castle.gateStatus("pro-01").open)return ["到了。城門那邊暫時過不去。",board()];
+          if(ride)return [hello[0],hello[1],board()];
+          if(done)sent=1;
+          return [hello[0],hello[1],done?send[0]:hello[2]];
+        }
+        if(done&&!ride&&sent<2){const rest=send.slice(sent);sent=2;return rest}
+        return [ride?board():WAIT];
+      };
       return {r:80,mark:()=>talked?"seen":"new",
-        use:()=>{
-          const lines=talked?[]:Castle.gateStatus("pro-01").open?HELLO:["到了。城門那邊暫時過不去。"];
-          talked=true;room.say("船夫",ferrymanFace(s),[...lines,boatReady()?board():WAIT]);
-        },
+        use:()=>room.say("船夫",ferrymanFace(s),talk()),
         update:()=>{
           const flip=art?s.hero.x>d.x:s.hero.x<d.x;
           im.setFlipX(flip);lamp?.setX(d.x+(flip?-1:1)*MAN.lamp[0]);
@@ -98,7 +109,7 @@
       {id:"to-bridge",dir:"right",to:"bridge",at:"edge-pier"},
       {id:"ferry",dir:"right",to:"trunk-hall",at:"to-pier",pass:"boat",x:1030,w:200,land:[880,GROUND_Y],
         ready:boatReady,needMsg:WAIT,fresh:()=>!Castle.gateStatus("pro-01").open, /* 城門沒開：船是唯一的路，給金色驚嘆號 */
-        refuse:room=>room.say("船夫",ferrymanFace(room.s),[WAIT])}
+        refuse:room=>room.say("船夫",ferrymanFace(room.s),[S.tutorialDone?WAIT:STORY.eggs.ferry])} /* 彩蛋：身子沒暖就想搭船 */
     ]}
   });
 })();

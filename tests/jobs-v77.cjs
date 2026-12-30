@@ -68,7 +68,7 @@ test('v80 Boss 戰打完先演完再出結算', { timeout: 120000 }, async t => 
   await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.bossStages = [0, 1]; S.boss = 40; save(); startBossBattle(); });
   await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight && battleScene.hero?.body.blocked.down, null, { timeout: 60000 });
   await page.evaluate(() => { const f = battleScene.bossFight; f.stage = 2; f.question = { options: [{ ok: true, why: '測試' }] }; f.complete(); });
-  const t0 = Date.now(); await page.waitForFunction(() => battleScene.bossFight.phase === 'done', null, { timeout: 25000 }); assert.ok(Date.now() - t0 > 6000, '演出沒演完就跳結算');
+  const t0 = Date.now(); await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } document.getElementById('storyReveal')?.click(); return battleScene.bossFight.phase === 'done'; }, null, { timeout: 25000 }); assert.ok(Date.now() - t0 > 6000, '演出沒演完就跳結算');
   const text = await page.textContent('#bfText'); assert.match(text, /這場學到三件事/); assert.doesNotMatch(text, /轉職/, '換職業不再是打贏的獎勵');
   assert.deepEqual(await page.evaluate(() => [$('bfConfirm').hidden, S.jobPass, battleScene.boss.visible, battleScene.cameras.main.zoom]), [true, true, true, 1]);
 });

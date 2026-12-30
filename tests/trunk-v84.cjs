@@ -438,7 +438,7 @@ test('v84 打贏守衛後按「回到主幹」：走到主幹底層大廳，知�
   await run(page, () => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await run(page, () => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   await run(page, () => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await run(page, () => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   await inRoom(page, 'trunk-hall');

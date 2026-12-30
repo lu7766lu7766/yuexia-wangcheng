@@ -18,7 +18,7 @@ const Volume=(()=>{
 function musicCue(){
   const on=id=>{const e=$(id);return !!e&&!e.classList.contains("hidden")};
   const menu=on("pausePanel")||on("settingsPanel")||on("slotPanel")||on("teacherPanel")||on("helpPanel")||on("jobPanel");
-  if(on("scr-title")||on("scr-select"))return{name:"title",soft:false};
+  if($("introLayer")||on("scr-title")||on("scr-select"))return{name:"title",soft:false};
   if(on("scr-student"))return{name:null};
   if(on("scr-main"))return on("view-room")?{name:null}:{keep:true,soft:true}; /* 老師講課時安靜；看地圖、裝備時沿用原曲轉小聲 */
   const s=typeof battleScene!=="undefined"?battleScene:null;

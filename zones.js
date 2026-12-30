@@ -563,10 +563,12 @@ const ZONE_PARTS={
     const s=room.s,im=zoneImg(s,"z-keeper",d.x,d.base+5,160,8.4);
     s.add.ellipse(d.x,d.base+6,74,12,0x000000,.42).setDepth(3);
     room.plate(d.x,d.base-178,"老守門人");
-    let talked=false;
+    let talked=false,egg=false;
     return {r:66,im,
       mark:()=>!talked&&room.puzzleOpen?"new":"seen",
-      use:()=>{talked=true;room.askKeeper()},
+      use:()=>{
+        if(!egg&&s.form==="狼"){egg=true;room.say("老守門人","assets/hd72/face-keeper.webp",[STORY.eggs.wolf]);return} /* v94 彩蛋：變狼找守門人 */
+        talked=true;room.askKeeper()},
       update:()=>im.setFlipX(s.hero.x>d.x)};
   },
   /* 石槽上的木桶：敲或按上，沿虛線飛去砸拉桿；1.5 秒後補一個 */
