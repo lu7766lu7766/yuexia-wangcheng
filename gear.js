@@ -470,7 +470,7 @@ const GEAR_SCENE={
     if(!this.textures.exists(key))this.loadSceneImage(key,gearIcon(g)).then(ok=>{
       if(ok&&drop.img.active)drop.img.setTexture(key).setDisplaySize(46,46);
     });
-    playCue("loot-get",0.9)},
+    if(g.rare>=2)playCue(g.rare===3?"loot-legend":"loot-rare");else playCue("loot-get",0.9)}, /* 稀有以上一落地就聽得出來 */
   stepDrop(d,time){
     const dt=Math.min(50,time-d.last)/1000,age=time-d.born,h=this.hero;d.last=time;
     if(!d.rest){d.vy+=1300*dt;d.y+=d.vy*dt;d.x+=d.vx*dt;

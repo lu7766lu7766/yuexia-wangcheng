@@ -146,6 +146,7 @@ const Carry=(()=>{
     if(walking)held.dist=(held.dist+dx)%STRIDE;else held.dist=0;
     s.heroPoses[key]||=poseOf(s);
     s.setHeroFrame(key,walking?1+Math.floor(held.dist/STRIDE*4):0);
+    if(walking&&typeof SfxWorld!=="undefined")SfxWorld.carry(s,Math.floor(held.dist/STRIDE*4));
     return true;
   }
   /* 抱著還按攻擊、技能：提醒一下就好 */
