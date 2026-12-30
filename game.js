@@ -1543,6 +1543,19 @@ const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
 function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();
  const n=dollFails.get(src)||0,fail=()=>{clearTimeout(slow);dollFails.set(src,n+1);if(dollImages.get(src)===p)dollImages.delete(src);done(null)},slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS); /* 連線卡住沒有回應也算失敗：中斷並清掉，才能重抓 */
  im.onload=()=>{clearTimeout(slow);done(im)};im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src}));return p} /* 失敗過就換個查詢字串：同一網址會排在卡住的那一條後面 */
+const pendingSceneImages=new Map();
+function loadTransientImage(src){
+ let p=pendingSceneImages.get(src);if(p)return p;
+ const n=dollFails.get(src)||0;
+ p=new Promise(done=>{
+  const im=new Image();let settled=false;
+  const finish=res=>{if(settled)return;settled=true;clearTimeout(slow);if(pendingSceneImages.get(src)===p)pendingSceneImages.delete(src);done(res)};
+  const fail=()=>{dollFails.set(src,n+1);finish(null)};
+  const slow=setTimeout(()=>{im.onload=im.onerror=null;im.src="";fail()},DOLL_WAIT_MS);
+  im.onload=()=>finish(im);im.onerror=fail;im.src=n?src+(src.includes("?")?"&":"?")+"again="+n:src;
+ });
+ pendingSceneImages.set(src,p);return p;
+}
 let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
@@ -1558,10 +1571,12 @@ async function drawDoll(){
  if(dye){const d=o.getImageData(0,0,own.width,own.height);dyePixels(d.data,S.job,dye);o.putImageData(d,0,0)}
  const [ax,ay,deg]=WEAPON_ANCHORS[art].idle[0],drawArm=()=>{if(!arm)return;
   const t=document.createElement("canvas");t.width=t.height=192;const q=t.getContext("2d");q.drawImage(arm,0,0);if(S.job==="mechanic")q.clearRect(83,0,26,192);
-  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore()};
+  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore();
+  t.width=t.height=0};
  const front=WEAPON_FRONT[art]===true;
  if(!front)drawArm();
  ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
+ own.width=own.height=0;
  if(front)drawArm();
  const boots=tone("boots");if(boots)glow(X,Y-12,62,22,boots,.6);
  const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,1);glow(X-104,Y-232,13,13,"#ffffff",.95)}
@@ -1949,14 +1964,7 @@ if(params.get("mode")==="student"){
 }else{const resume=takeAutoResume();
  if(resume){showTitle();enterFromJournal(true)}else{showTitle();ensurePreloaded().catch(()=>{})}}
 
-/* ================= ARPG 戰鬥（Phaser 3.60，1170×540，平滑抗鋸齒，FIT） =================
-   素材規格（單列 strip 或方格 grid 皆可，載入後依實際尺寸切幀）：
-   hero-{builder,mechanic,appraiser}-{m,f}.png 96×96：idle0-3 walk4-11 jump12-14 attack15-20 hurt21-22（sprites2 硬邊降色版）
-   skeleton.png 96×96：walk0-5 attack6-9 hurt10 die11-14
-   boss-messenger.png 128×128：idle0-3 attack4-7 hurt8-9 die10-15
-   wolf.png 6幀 / bat.png 4幀 / mist.png 2幀 / candle.png 2幀 / heart.png 1幀
-   背景 assets/hd12 三層真視差 far0.2/mid0.5/fore1.2＋floor 地面＋door/door-lit 門 sprite（乾淨無UI版）
-   任一素材缺失（404）→ 自動生成色塊 fallback sprite／背景，不崩潰。 */
+/* ARPG 戰鬥（Phaser 3.60，1170×540，FIT；缺圖自動色塊 fallback） */
 const resetTouchControls=[];
 const REST_BUFFER_MS=150; /* 重擊喘息結束前多久內按下才接上 */
 const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, wolf: false, axisX: 0, axisY: 0, joyActive: false,
@@ -2227,8 +2235,11 @@ function destroyGame(){
   /* v84 大地圖的房間：重建後站回原地（站在地面或台子上才記高度） */
   if(castleOn()&&s?.quest?.zoneId&&s.hero?.active&&s.hero.body.blocked.down)Castle.spot={room:s.quest.key,x:Math.round(s.hero.x),y:Math.round(s.hero.y)};
   resetBattleInput();
+  const canvases=[];
+  try{for(const k of old.textures.getTextureKeys())for(const src of old.textures.get(k).source)if(src.image instanceof HTMLCanvasElement&&src.image!==old.canvas)canvases.push(src.image)}catch(e){}
   for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
     try{step()}catch(e){console.warn("拆除舊畫面",e)}
+  for(const c of canvases)try{c.width=c.height=0}catch(e){}
   old.canvas?.remove();
   phaserGame=null;battleScene=null;
   if(bossArenaOn){bossArenaOn=false;BossUi.hide()}
@@ -3297,8 +3308,10 @@ const HeroClothPipeline = typeof Phaser === "undefined" ? null : class extends P
 const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene extends Phaser.Scene {
   constructor() { super("Explore"); }
   init(data) {
+    if(typeof CastleRun!=="undefined"){CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();} this.quest=null;
     this.cfg = (data && data.stats) ? data : this.registry.get("battleData");
     this.missing = [];
+    this.passageRT = null;
     /* v84 要回長廊的地方（開遊戲、讀檔、打完關卡、離開戰場）一律改進主幹或學生原本所在的房間；要在載圖前換好 */
     if(castleOn()&&this.cfg.mode==="explore")this.cfg=Castle.home(this.cfg);
     if(this.cfg.mode==="quest"&&this.cfg.zone&&castleOn())activeQuestId=this.cfg.questId;
@@ -3340,10 +3353,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         prev.call(this);
       };
     });
-    /* 關卡房間、歇腳間都有自己的背景；長廊石牆只有舊長廊、獎勵戰、Boss 戰場看得到 */
+    /* quest 自帶背景，僅長廊／獎勵戰／Boss 載入石牆 */
     if(this.cfg.mode!=="quest")["raw-bg-far","raw-bg-mid","raw-bg-fore"].forEach(k=>{
       if(!this.textures.exists(k+"-seamless"))loadImg(k,"assets/hd12/corridor-"+k.slice(7)+".webp");
     });
+    else{
+      for(const k of ["raw-bg-far-seamless","raw-bg-mid-seamless","raw-bg-fore-seamless","bg-far","bg-mid","boss-messenger"])this.dropTexture(k);
+      for(const a of ["idle","attack","hurt","die"]){if(this.anims.exists("boss-"+a))this.anims.remove("boss-"+a);this.dropTexture("boss-"+a+"-motion")}
+      for(const k of this.textures.getTextureKeys())if(/^(door-(lit|boss|lock|gate|hall|map|sort|reply|rest)(-on)?|sign-stone|deco-.*|chest-(shut|open)|fence-iron)$/.test(k))this.dropTexture(k);
+    }
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
     if(this.cfg.jobKey==="builder")for(const [k,w,h] of [["rock",256,320],["chunk",128,128],["dust",384,256]]) /* v75 大地之鎚：手繪岩柱、碎石、塵土（缺檔時退回程式畫的碎石） */
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
@@ -3354,7 +3372,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
     loadImg("door", "assets/hd27/door.webp");
-    if(this.cfg.mode!=="quest"&&this.cfg.mode!=="boss"){ /* 長廊的門：亮門、Boss 門、主題門與裝飾（scene.js） */
+    if(this.cfg.mode==="explore"||(this.cfg.mode==="battle"&&!castleOn())){
       loadImg("door-lit", "assets/hd27/door-lit.webp");
       loadImg("door-boss", "assets/hd27/door-boss.webp");
       hallLoad(loadImg);
@@ -3405,16 +3423,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           if(f&&!this.textures.exists(k))this.load.image(k,f);
       }
     }
-    if(this.cfg.mode==="boss"||this.cfg.mode==="battle")loadImg("boss-messenger","assets/hd12/boss-messenger.webp");
+    if((this.cfg.mode==="boss"||this.cfg.mode==="battle")&&!["idle","attack","hurt","die"].every(a=>this.textures.exists("boss-"+a+"-motion")))loadImg("boss-messenger","assets/hd12/boss-messenger.webp");
     for(const k of ["candle","heart"])loadImg(k,"assets/hd12/"+k+".webp");
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
     this.guardLoad();
   }
-  async loadSceneImage(key,path){
+  async loadSceneImage(key,path,guard){
     const textures=this.textures;
     if(textures.exists(key))return true;
-    const im=await dollImage(path);
-    if(!im||!textures.game?.isBooted)return false;
+    const im=await loadTransientImage(path);
+    if(!im||!textures.game?.isBooted||(guard&&!guard()))return false;
     if(!textures.exists(key))textures.addImage(key,im);
     return textures.exists(key)
   }
@@ -3484,6 +3502,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const shared=img=>this.textures.getTextureKeys().some(k=>this.textures.get(k).source.some(s=>s.image===img));
     for(const img of images)if(img instanceof HTMLCanvasElement&&!shared(img))img.width=img.height=0;
   }
+  dropFoeTexture(key){
+    for(const anim of Object.values(this.anims.anims?.entries||{}))
+      if(anim.frames.some(f=>f.textureKey===key))this.anims.remove(anim.key);
+    if(this.mobSheets)for(const [pre,sh] of Object.entries(this.mobSheets))if(sh?.walk===key)delete this.mobSheets[pre];
+    this.dropTexture(key);
+  }
   /* 換角色時釋放其他角色的所有貼圖與引用它們的動畫（本場景剛啟動，舊場景已 shutdown，沒有 sprite 還在引用） */
   releaseOtherHeroes(){
     const sheet=this.cfg.sheet,own="hero42-"+sheet.slice(5)+"-";
@@ -3535,14 +3559,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const img=this.textures.get(raw).getSourceImage(); if(!img||!img.width)return raw;
     const c=document.createElement("canvas");c.width=img.width*2;c.height=img.height;
     const x=c.getContext("2d");x.drawImage(img,0,0);x.save();x.translate(img.width*2,0);x.scale(-1,1);x.drawImage(img,0,0);x.restore();
-    this.textures.addCanvas(out,c);this.dropTexture(raw);return out}
+    this.dropTexture(raw);this.textures.addCanvas(out,c);return out}
   anim(key, sheet, start, end, rate, repeat) {
     if (this.anims.exists(key)) return;
     this.anims.create({ key, frames: [{ key: sheet }], frameRate: rate,
       repeat: repeat === undefined ? -1 : repeat }); /* v12 HD 單圖，動態靠程序化 bob/lean */
   }
-  /* v21 單張圖程序化多幀：怪物/Boss/變身形態以位移/縮放/傾斜/透明度做走動、拍翅、漂移、受擊幀；
-     依顯示高度上限（約1.75倍）等比高品質縮繪並共用同源同參數貼圖，降低記憶體與初次進城卡頓 */
+  /* v21 程序化多幀，共用同源同參數貼圖 */
   usesGargoyleArt(key){
     return this.textures.exists(key)&&this.textures.exists("enemy-gargoyle")
       &&this.textures.get(key).getSourceImage()===this.textures.get("enemy-gargoyle").getSourceImage();
@@ -3554,7 +3577,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!img||!img.width||!img.height)return srcKey;
     const f0=tex.has(0)?tex.get(0):tex.get();
     const sx0=f0?f0.cutX:0,sy0=f0?f0.cutY:0,sw=(f0&&f0.cutWidth)||img.width,sh=(f0&&f0.cutHeight)||img.height;
-    const cap=maxH>0?maxH:(srcKey==="boss-messenger"?434:/^(wolf|bat|mist)$/.test(srcKey)?512:224);
+    const cap=maxH>0?maxH:(srcKey==="boss-messenger"?260:/^(wolf|bat|mist)$/.test(srcKey)?512:224);
     const sc=cap>0&&sh>cap?cap/sh:1;
     const fw=Math.max(1,Math.round(sw*sc)),fh=Math.max(1,Math.round(sh*sc));
     const cache=this.textures._motionCache||(this.textures._motionCache={});
@@ -3793,7 +3816,6 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 骷髏圖缺檔時照舊借用石像鬼，不退成方塊 */
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
-    if(arena||this.mode==="battle")this.ensureSheet("boss-messenger", 16, 128, FB.boss);
     this.ensureSheet("candle", 2, 64, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
@@ -3801,17 +3823,23 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(typeof FOE_ART!=="undefined")this.readyFoes(sceneFoes(this.cfg));
     /* Boss 戰場的真姿勢：四張齊全才登記；離場把貼圖與動畫一起放掉。 */
     const keys=typeof BOSS_ART!=="undefined"?BOSS_ART.names.map(n=>"boss-"+n+"-v50"):[];
-    if(!arena)keys.forEach(k=>this.dropTexture(k));
-    else{
-      if(keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5))
-        keys.forEach((k,i)=>this.motionAnim(k,k,[5,8,8,7][i],i?0:-1));
+    const bossV50=arena&&keys.length>0&&keys.every(k=>this.textures.exists(k)&&this.textures.get(k).frameTotal===5);
+    const dropBossOld=()=>{for(const a of ["idle","attack","hurt","die"]){if(this.anims.exists("boss-"+a))this.anims.remove("boss-"+a);this.dropTexture("boss-"+a+"-motion")}this.dropTexture("boss-messenger")};
+    if(!bossV50)keys.forEach(k=>this.dropTexture(k));
+    if(arena){
+      if(bossV50){keys.forEach((k,i)=>this.motionAnim(k,k,[5,8,8,7][i],i?0:-1));dropBossOld();}
       this.events.once("shutdown",()=>{keys.forEach(k=>{if(this.anims.exists(k))this.anims.remove(k);this.dropTexture(k)});
+        if(!bossV50)dropBossOld();
         for(const k of ["boss-shield-rune","boss-seal-altar","boss-seal-gem","boss-ledge-stone"])this.dropTexture(k)});
     }
     this.bossSheets={};
-    if(arena||this.mode==="battle")[["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
-      const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,434);
-      this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
+    if((arena&&!bossV50)||this.mode==="battle"){
+      this.ensureSheet("boss-messenger", 16, 128, FB.boss);
+      [["idle","boss",5,-1],["attack","attack",10,0],["hurt","hurt",9,0],["die","die",6,0]].forEach(([act,md,rate,rep])=>{
+        const mk=this.makeMotionSheet("boss-messenger","boss-"+act+"-motion",6,md,260);
+        this.bossSheets[act]=mk;this.motionAnim("boss-"+act,mk,rate,rep)});
+      if(this.bossSheets.idle!=="boss-messenger")this.dropTexture("boss-messenger");
+    }
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
     this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6);
     this.jumpTilts=this.heroJumpSheet&&poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.tilt[sheet.slice(5)]:null;
@@ -3840,12 +3868,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }});
     this.anim("candle-flicker", "candle", 0, 1, 6);
 
+    this.events.once("shutdown",()=>{if(typeof CastleRun!=="undefined"){CastleRun.loadGen++;CastleRun.prefetchGen++;CastleRun.prefetched.clear();}if(this.passageRT?.scene)this.passageRT.destroy();this.passageRT=null});
     /* 三層真視差：遠景月窗0.2 / 中景牆柱0.5 / 前景柱影1.2（bg2 乾淨無UI） */
-    /* raw 原圖拼完就移除，重進場景時看拼好的 seamless */
-    const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
-    const bgKey=(raw,far)=>hasBg(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
-    this.bgFar = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-far",true)).setScrollFactor(0).setDepth(0); /* v14 加寬鋪滿右緣 */
-    this.bgMid = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-mid",false)).setScrollFactor(0).setDepth(1);
+    /* raw 原圖拼完就移除，重進場景時看拼好的 seamless；城堡房間自有背景，改用空白隱藏佔位省畫布記憶體 */
+    if(this.cfg.mode==="quest"){
+      this.bgFar = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(0).setVisible(false);
+      this.bgMid = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(1).setVisible(false);
+    }else{
+      const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
+      const bgKey=(raw,far)=>hasBg(raw)?this.makeSeamless(raw,raw+"-seamless"):(this.ensureBg(far?"bg-far":"bg-mid",far),far?"bg-far":"bg-mid");
+      this.bgFar = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-far",true)).setScrollFactor(0).setDepth(0); /* v14 加寬鋪滿右緣 */
+      this.bgMid = this.add.tileSprite(585, 270, 1290, 540, bgKey("raw-bg-mid",false)).setScrollFactor(0).setDepth(1);
+    }
     [this.bgFar, this.bgMid].forEach(bg=>{bg.tileScaleX=.95;bg.tileScaleY=.95});
     /* 有缺口的地面切成幾段：長廊的斷橋、城門分區房間的缺口 */
     const gaps=zroom?zroom.gaps||[]:field?[]:[{from:DEMO.bridgeGap[0],to:DEMO.bridgeGap[1]}];
@@ -3855,7 +3889,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
     this.padR=zroom?.padR??(zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0);
     this.floorTiles=[];this.buildFloor(spans);
-    this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
+    if(this.cfg.mode==="quest"){
+      this.bgFore = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(20).setAlpha(0.34).setVisible(false);
+    }else{
+      const hasBg=raw=>this.textures.exists(raw+"-seamless")||this.textures.exists(raw);
+      this.bgFore = this.add.tileSprite(585, 270, 1290, 540, hasBg("raw-bg-fore")?this.makeSeamless("raw-bg-fore","raw-bg-fore-seamless"):"bg-mid").setScrollFactor(0).setDepth(20).setAlpha(0.34); this.bgFore.tilePositionX=210; /* v14 柱影不貼右緣成黑邊 */
+    }
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
     this.physics.world.setBounds(0, 0, this.worldW, 540);
@@ -3996,7 +4035,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
 
     /* Boss：迷途信使（長廊盡頭，擲咒卷攻擊） */
-    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||sheet, 0).setDepth(9);
+    this.boss = this.physics.add.sprite(this.mode==="battle"?2950:3150, 318, this.bossSheets.idle||(bossV50?"boss-idle-v50":sheet), 0).setDepth(9);
     this.hdFit(this.boss,248);
     this.bossShadow=this.add.ellipse(this.boss.x,GROUND_Y+6,86,14,0x000000,.45).setDepth(3);
     this.boss.body.setAllowGravity(false);
@@ -7982,7 +8021,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const hgt=Math.max(0,GROUND_Y-this.hero.body.bottom);
       this.heroShadow.setScale(Math.max(.4,1-hgt/420));
       this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
-    if (this.dead) return;
+    if (this.dead) { if (typeof Passage !== "undefined") Passage.clearHits(this.quest); return; }
     this.stepHall(delta);
     if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>t.width/2+6&&vx<1164-t.width/2)}); /* v28 示範牌半截字隱藏 */
     this.updateDoorPrompt();

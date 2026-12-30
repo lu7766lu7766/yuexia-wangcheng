@@ -327,6 +327,24 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
         if ((it.id === "d1" && oi === 1) || it.id === "d2" || (it.id === "boss-1-1")) {
           if (!doc.querySelector("img[alt]")) return { err: `${it.id} opt=${oi} 缺真實裝飾圖片 <img alt>` };
         }
+        // Astra R3 MF#3：核對原碼教的真實表單與連結屬性
+        if (it.id === "tp1" && oi === 1 && !doc.querySelector('input#qty[name="qty"][type="text"]')) {
+          return { err: `tp1 opt=1 缺 input#qty[name="qty"][type="text"]` };
+        }
+        if (it.id === "tp2" && !doc.querySelector('input#qty[name="qty"][type="number"][required]')) {
+          return { err: `tp2 opt=${oi} 缺 input#qty[name="qty"][type="number"][required]` };
+        }
+        if (it.id === "lb2" && oi === 1) {
+          const inp = doc.querySelector("ul input");
+          if (!inp || inp.type !== "text") return { err: `lb2 opt=1 ul 內 input 應為預設 text 欄，實得 ${inp?.type}` };
+        }
+        if (it.id === "boss-2-1" && !doc.querySelector('input#qty[name="qty"][type="number"][required]')) {
+          return { err: `boss-2-1 opt=${oi} 缺 input#qty[name="qty"][type="number"][required]` };
+        }
+        if (it.id === "t1") {
+          const a = doc.querySelector("a.off");
+          if (!a || a.hasAttribute("href")) return { err: `t1 opt=${oi} 應為無 href 的 <a class="off">` };
+        }
         checkedWrong++;
       }
       const wrongs = it.options.map((_, i) => i).filter(i => i !== it.ans);
@@ -340,6 +358,7 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
   });
   assert.equal(quizAudit.ok, true, JSON.stringify(quizAudit));
   assert.equal(quizAudit.totalItems, 42, "應涵蓋全部 42 題");
+  assert.equal(quizAudit.checkedWrong, 84, "應涵蓋全部 84 個錯選項");
 
   // 巨人 pick() 即時同步牆上石板
   await enter(page, "giant-2", "to-1");
@@ -381,7 +400,7 @@ async function assertModalFrame(page, label, domCheck) {
   if (domCheck) await domCheck(fl, label);
 }
 
-async function waitTagNoOverlap(page, label) {
+async function waitTagNoOverlap(page, label, { requireInput = true } = {}) {
   const res = await page.evaluate(() => {
     const s = battleScene, cam = s.cameras.main, c = s.game.canvas.getBoundingClientRect();
     const kx = c.width / s.scale.width, ky = c.height / s.scale.height;
@@ -390,7 +409,7 @@ async function waitTagNoOverlap(page, label) {
     const tags = s.children.list
       .filter(o => o.type === "Text" && o.visible && o.alpha > 0.5 && (o.text.includes("<input") || o.text.includes("<button") || o.text.includes("日徽") || o.text.includes("value=") || /^[1-5]$/.test(o.text.trim())))
       .map(o => ({ text: o.text.replace(/\n/g, " "), box: toScreen(o.getBounds()) }));
-    const btns = [...document.querySelectorAll(".skill-cluster button,#tJump,#tAtk,#tGuard,#tSkill,#btnReset,#btnMap,#btnEquip,#btnMenu")]
+    const btns = [...document.querySelectorAll(".skill-cluster button,#tDash,#tMagic,#tJump,#tAtk,#tGuard,#tSkill,#joyBase,#btnReset,#btnMap,#btnEquip,#btnMenu")]
       .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && getComputedStyle(el).display !== "none"; })
       .map(el => ({ id: el.id || el.className, box: { l: el.getBoundingClientRect().left, t: el.getBoundingClientRect().top, r: el.getBoundingClientRect().right, b: el.getBoundingClientRect().bottom } }));
     const segHitsRect = (p1, p2, r) => {
@@ -418,16 +437,68 @@ async function waitTagNoOverlap(page, label) {
         if (segHitsRect(p1, p2, btn.box)) hits.push(`引線壓按鍵：${seg.slot} × ${btn.id}`);
       }
     }
-    return { count: tags.length, inputCount: tags.filter(t => t.text.includes("<input")).length, segCount: segs.length, hits };
+    return {
+      count: tags.length,
+      inputCount: tags.filter(t => t.text.includes("<input")).length,
+      hasDashBtn: btns.some(b => b.id === "tDash"),
+      sunVisible: tags.some(t => t.text.includes("日徽")),
+      segCount: segs.length,
+      hits,
+    };
   });
-  assert.ok(res.inputCount > 0, `${label} 應量到 <input> 槽位標籤`);
+  if (requireInput) assert.ok(res.inputCount > 0, `${label} 應量到 <input> 槽位標籤`);
   assert.deepEqual(res.hits, [], `${label} 刻字/引線重疊：${res.hits.join("; ")}`);
+  return res;
+}
+
+async function assertFrameFits(page, label) {
+  await page.waitForFunction(() => {
+    const f = document.getElementById("ch1BoardFrame");
+    return !!f && f.srcdoc.includes("<!doctype html>");
+  }, null, { timeout: 5000 });
+  const fl = page.frameLocator("#ch1BoardFrame");
+  const metrics = await fl.locator("html").evaluate(el => ({
+    sh: el.scrollHeight,
+    ch: el.clientHeight,
+    textLen: (document.body.innerText || "").trim().length,
+  }));
+  assert.ok(metrics.textLen > 0, `${label} iframe 內容不可空白`);
+  assert.ok(metrics.sh <= metrics.ch + 2, `${label} iframe 內容被裁切：scrollHeight=${metrics.sh}, clientHeight=${metrics.ch}`);
+  return fl;
 }
 
 for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
   const tag = `${vp.width}x${vp.height}`;
   test(`雙尺寸真實操作與截圖驗證（${tag}）：錯誤態、真實解開自動彈窗、抱物刻字、守衛 HTML 示範`, { timeout: 180000 }, async t => {
     const { page, errors } = await openGame(t, vp);
+
+    // 疊石庭 5 移除小石：左右高亮均須同步指向原班別佔位
+    await enter(page, "stack-5", "from-4");
+    await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("big"); b.put("base-slot"); });
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
+    await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("left"); b.put("mid-left"); });
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
+    await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("small"); b.put("top-left"); });
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
+    await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("small"); });
+    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await page.waitForTimeout(180);
+    await page.evaluate(() => { const b = battleScene.quest.stack; b.drop("pile"); });
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    const s5RemInfo = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { line: v.highlight.line, code: v.sourceLines[2] || "", reason: v.highlight.reason };
+    });
+    assert.equal(s5RemInfo.line, 3, `stack-5 移除後左側應高亮第 3 行，實得 ${s5RemInfo.line}`);
+    assert.match(s5RemInfo.code, /已移開 <h3>/);
+    await page.evaluate(() => battleScene.quest.stack.wall.open(false));
+    await assertModalFrame(page, `stack-5-remove-${tag}`, async fl => {
+      assert.equal(await fl.locator(".hl").count(), 1, "stack-5 移除右側須恰 1 個 .hl");
+      assert.match(await fl.locator(".hl").innerText(), /左班已移開/);
+    });
+    await page.waitForTimeout(150);
+    await shot(page, `stack-5-remove-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
 
     // 疊石庭 3 真實放整框觸發錯誤態
     await enter(page, "stack-3", "from-2");
@@ -527,7 +598,25 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
       await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
     };
 
+    // 石巨人之廳 5 左 5 右空拉桿：場景紅框須指 slot_2 且顯示必填提示（不可誤指左爐或「力氣不夠」）
+    await enter(page, "giant-5", "to-4");
+    await gMove("g_5", "slot_1");
+    await page.evaluate(() => battleScene.quest.giant.use("wake"));
+    await page.waitForFunction(() => battleScene.quest.giant.wrongSlot === "slot_2", null, { timeout: 6000 });
+    const g5EmptyScene = await page.evaluate(() => ({
+      wrongSlot: battleScene.quest.giant.wrongSlot,
+      msg: document.getElementById("tutorialMsg")?.textContent || "",
+    }));
+    assert.equal(g5EmptyScene.wrongSlot, "slot_2", "giant-5 左 5 右空場景紅框須指 slot_2");
+    assert.match(g5EmptyScene.msg, /亮紅框的槽一定要裝。/);
+    assert.doesNotMatch(g5EmptyScene.msg, /力氣不夠/);
+    await waitBannerGone(page);
+    await page.waitForTimeout(200);
+    await shot(page, `giant-5-empty-right-${tag}`);
+
     // 石巨人之廳 5 真實搬運放 g_2, g_3, n_chip 並拉桿觸發退件紅框 + 驗證刻字/引線不與觸控鍵重疊
+    await enter(page, "giant-5", "to-4");
+    await page.evaluate(() => { battleScene.quest.giant.clear(); });
     await enter(page, "giant-5", "to-4");
     await gMove("g_2", "slot_1");
     await gMove("g_3", "slot_2");
@@ -539,18 +628,19 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await waitTagNoOverlap(page, `giant-5-${tag}`);
     await shot(page, `giant-5-err-${tag}`);
 
-    // 石巨人之廳 3 真實搬運裝身石、圓石、方石並驗證按 B 開石板點擊預覽後 Esc 仍可關閉
+    // 石巨人之廳 3 真實搬運裝身石、圓石、方石並驗證手動按 B 立即點預覽再按 Esc 不受 800ms 鎖阻擋
     await enter(page, "giant-3", "to-2");
     await waitTagNoOverlap(page, `giant-3-${tag}`);
     await page.keyboard.press("KeyB");
     await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
-    await page.waitForTimeout(900);
+    const manualOpenedAt = Date.now();
     const hostBox = await page.locator("#ch1BoardFrameHost").boundingBox();
     assert.ok(hostBox && hostBox.width > 50, "預覽外框須可見");
     await page.mouse.click(hostBox.x + hostBox.width * 0.45, hostBox.y + 40);
-    await page.waitForTimeout(100);
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !Ch1BoardView.isOpen() && !phaserGame.scene.isPaused("Explore"), null, { timeout: 3000 });
+    await page.waitForFunction(() => !Ch1BoardView.isOpen() && !phaserGame.scene.isPaused("Explore"), null, { timeout: 600 });
+    const manualClosedMs = Date.now() - manualOpenedAt;
+    assert.ok(manualClosedMs < 800, `手動 KeyB 開啟不應被 800ms 鎖擋住，實得 ${manualClosedMs}ms`);
 
     await gMove("body", "slot_body");
     await gMove("gauge", "slot_gold_round");
@@ -559,14 +649,64 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await page.waitForFunction(() => Ch1BoardView.isOpen() && Ch1BoardView.getModalState()?.auto === true, null, { timeout: 8000 });
     await assertModalFrame(page, `giant-3-modal-${tag}`, async fl => {
       assert.equal(await fl.locator('input[type="number"][required]').count(), 1, "giant-3 iframe 須含 type=number required");
-      assert.ok((await fl.locator(".hl").count()) <= 1, "giant-3 解開右側不應同時高亮多欄");
+      assert.equal(await fl.locator(".hl").count(), 1, "giant-3 解開右側須恰 1 個 .hl");
+      assert.equal(await fl.locator("button.hl").count(), 1, "giant-3 解開右側須高亮 button.hl");
     });
     await page.waitForTimeout(200);
     await shot(page, `giant-3-modal-${tag}`);
     await page.evaluate(() => Ch1BoardView.closeModal());
 
-    // 石巨人之廳 8 鏡頭捲動至右側爐槽與拉桿區（對齊玩家操作爐槽與喚醒桿時的實際右緣視角），驗證標籤/引線不互疊也不壓觸控鍵
+    // 石巨人之廳 8 自然鏡頭鍵盤行走（不 stopFollow、不手改 scrollX）：驗證地面值牌零壓觸控鍵（含 tDash）
     await enter(page, "giant-8", "to-7");
+    if (vp.width === 667) {
+      let shotWalk = false;
+      let sawSunRecovered = false;
+      await page.keyboard.down("ArrowRight");
+      for (let i = 0; i < 65; i++) {
+        await page.waitForTimeout(70);
+        const pos = await page.evaluate(() => ({ x: Math.round(battleScene.hero.x), sx: Math.round(battleScene.cameras.main.scrollX) }));
+        const info = await waitTagNoOverlap(page, `giant-8-walk-${tag}-x${pos.x}`, { requireInput: false });
+        if (info.sunVisible && pos.x >= 900) sawSunRecovered = true;
+        if (!shotWalk && pos.x >= 725) {
+          shotWalk = true;
+          await page.keyboard.up("ArrowRight");
+          await page.waitForTimeout(100);
+          await waitTagNoOverlap(page, `giant-8-walk-stop-${tag}-x${pos.x}`, { requireInput: false });
+          await shot(page, `giant-8-walk-${tag}`);
+          await page.keyboard.down("ArrowRight");
+        }
+        if (pos.x >= 1150) break;
+      }
+      await page.keyboard.up("ArrowRight");
+      await page.waitForTimeout(150);
+      const afterWalk = await waitTagNoOverlap(page, `giant-8-walk-end-${tag}`, { requireInput: false });
+      assert.ok(sawSunRecovered || afterWalk.sunVisible, "giant-8 走到爐槽附近後，日徽值牌應恢復顯示");
+    }
+
+    // 石巨人之廳 8 右爐留空拉桿：場景紅框須指 pwr_head 且顯示必填提示
+    const gMoveMid = async (item, slot) => {
+      await page.evaluate(id => { const b = battleScene.quest.giant; b.walk("floor"); b.pick(id); }, item);
+      await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+      await page.waitForTimeout(180);
+      await page.evaluate(sl => { const b = battleScene.quest.giant; b.walk("mid"); b.put(sl); }, slot);
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    };
+    await gMove("foot", "slot_foot");
+    await gMove("body", "slot_body");
+    await gMove("head", "slot_head");
+    await gMoveMid("g_1", "pwr_foot");
+    await gMoveMid("n_ok", "pwr_body");
+    await page.evaluate(() => { const b = battleScene.quest.giant; b.walk("floor"); b.use("wake"); });
+    await page.waitForFunction(() => battleScene.quest.giant.wrongSlot === "pwr_head", null, { timeout: 6000 });
+    const g8EmptyScene = await page.evaluate(() => ({
+      wrongSlot: battleScene.quest.giant.wrongSlot,
+      msg: document.getElementById("tutorialMsg")?.textContent || "",
+    }));
+    assert.equal(g8EmptyScene.wrongSlot, "pwr_head", "giant-8 右爐空槽場景紅框須指 pwr_head");
+    assert.match(g8EmptyScene.msg, /亮紅框的槽一定要裝。/);
+    assert.doesNotMatch(g8EmptyScene.msg, /力氣不夠/);
+
+    // 鏡頭捲動至右側爐槽與拉桿區，驗證標籤/引線不互疊也不壓觸控鍵
     await page.evaluate(() => {
       const s = battleScene;
       s.cameras.main.stopFollow();
@@ -574,10 +714,39 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     });
     await page.waitForTimeout(200);
     await waitTagNoOverlap(page, `giant-8-scrolled-${tag}`);
+
+    // 雙尺寸遍歷全部 18 房重看態，驗證 iframe 內容零裁切（疊石 4 加拍截圖並確認末句可見）
+    for (const roomKey of ALL_18) {
+      const [zone, r] = roomKey.split("-");
+      await page.evaluate(([z, id]) => Ch1BoardView.openSaved(z, id), [zone, r]);
+      const fl = await assertFrameFits(page, `${roomKey}-saved-${tag}`);
+      if (roomKey === "stack-4" && vp.width === 667) {
+        const noteText = (await fl.locator("p.note").last().innerText()).trim();
+        assert.match(noteText, /不再表示「這是有先後的步驟」/);
+        await page.waitForTimeout(150);
+        await shot(page, `stack-4-saved-${tag}`);
+        const hostScroll = await page.evaluate(() => {
+          const host = document.getElementById("ch1BoardFrameHost");
+          const canScroll = host.scrollHeight > host.clientHeight;
+          host.scrollTop = host.scrollHeight;
+          return { sh: host.scrollHeight, ch: host.clientHeight, st: host.scrollTop, canScroll };
+        });
+        assert.equal(hostScroll.canScroll, true, `stack-4 外層捲動區應可捲動：${JSON.stringify(hostScroll)}`);
+        assert.ok(hostScroll.st > 0, `stack-4 外層捲動區應能捲到底：${JSON.stringify(hostScroll)}`);
+        await page.waitForTimeout(100);
+        const noteBox = await fl.locator("p.note").last().boundingBox();
+        const hostBox2 = await page.locator("#ch1BoardFrameHost").boundingBox();
+        assert.ok(noteBox && hostBox2, "須量到 stack-4 末句與預覽外框");
+        assert.ok(noteBox.y + noteBox.height <= hostBox2.y + hostBox2.height + 2,
+          `stack-4 捲底後末句仍被裁切：noteBottom=${noteBox.y + noteBox.height}, hostBottom=${hostBox2.y + hostBox2.height}`);
+        await shot(page, `stack-4-saved-scrolled-${tag}`);
+      }
+      await page.evaluate(() => Ch1BoardView.closeModal());
+    }
+
     if (vp.width === 844) {
       // 驗證 giant-8 重看模式首屏（免捲動）看得到核准起身按鈕並留截圖
       await page.evaluate(() => Ch1BoardView.openSaved("giant", "8"));
-      await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
       await assertModalFrame(page, "giant-8-saved-844x390", async fl => {
         const btnBox = await fl.locator("button").boundingBox();
         const hBox = await page.locator("#ch1BoardFrameHost").boundingBox();

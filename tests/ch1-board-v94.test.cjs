@@ -336,3 +336,85 @@ test("Must-Fix #5 & #6：巨人錯誤實值、第 8 房精確錯誤行號與差�
   assert.equal(f8UnlockV.highlight.line, 4);
   assert.match(f8UnlockV.html, /class="badge ok-tag hl"[^>]*>門4 可連/);
 });
+
+test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 移除路徑與疊石 4 高度", () => {
+  const countHl = html => (html.match(/class="[^"]*\bhl\b[^"]*"/g) || []).length;
+
+  // 巨人 3/5/8 解開態：hl.part === "wake" 且右側恰 1 個 .hl 且是 button.hl
+  for (const r of ["3", "5", "8"]) {
+    const sol = findSolution(PuzzleGiant, r);
+    let st = PuzzleGiant.start(r);
+    let prev = null;
+    for (const a of sol) { prev = st; st = PuzzleGiant.apply(st, a); }
+    const v = Ch1Board.render("giant", r, st, prev);
+    assert.equal(v.solved, true, `giant-${r} 須已解開`);
+    assert.equal(v.highlight.part, "wake", `giant-${r} 須指向 wake`);
+    assert.equal(countHl(v.html), 1, `giant-${r} 解開態右側須恰 1 個 .hl`);
+    assert.match(v.html, /<button\b[^>]*class="hl"/, `giant-${r} 解開態須高亮 button.hl`);
+  }
+
+  // 疊石 5：移開 top-left 與 top-right 後，左右都指向原班別並保留佔位註解
+  const s5LeftPut = { at: { big: "base-slot", left: "mid-left", small: "top-left", right: "home:pile" }, on: {}, seen: {} };
+  const s5LeftRem = { at: { big: "base-slot", left: "mid-left", small: "home:pile", right: "home:pile" }, on: {}, seen: {} };
+  const s5LeftV = Ch1Board.render("stack", "5", s5LeftRem, s5LeftPut);
+  assert.equal(s5LeftV.highlight.line, 3);
+  assert.match(s5LeftV.sourceLines[2], /已移開 <h3>/);
+  assert.equal(countHl(s5LeftV.html), 1);
+  assert.match(s5LeftV.html, /class="note hl">（左班已移開 &lt;h3&gt;）/);
+
+  const s5RightPut = { at: { big: "base-slot", left: "mid-left", right: "mid-right", small: "top-right" }, on: {}, seen: {} };
+  const s5RightRem = { at: { big: "base-slot", left: "mid-left", right: "mid-right", small: "home:pile" }, on: {}, seen: {} };
+  const s5RightV = Ch1Board.render("stack", "5", s5RightRem, s5RightPut);
+  assert.equal(s5RightV.highlight.line, 4);
+  assert.match(s5RightV.sourceLines[3], /已移開 <h3>/);
+  assert.equal(countHl(s5RightV.html), 1);
+  assert.match(s5RightV.html, /class="note hl">（右班已移開 &lt;h3&gt;）/);
+
+  // 疊石 7：拆下 mount、移開 stair-3、移開 bridge-1
+  const s7MountPut = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s7MountRem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s7MountV = Ch1Board.render("stack", "7", s7MountRem, s7MountPut);
+  assert.equal(s7MountV.highlight.line, 4);
+  assert.match(s7MountV.sourceLines[3], /已拆下子清單 <ul>/);
+  assert.equal(countHl(s7MountV.html), 1);
+
+  const s7S3Put = { at: { one: "stair-1", two: "stair-2", three: "stair-3", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s7S3Rem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s7S3V = Ch1Board.render("stack", "7", s7S3Rem, s7S3Put);
+  assert.equal(s7S3V.highlight.line, 4);
+  assert.match(s7S3V.sourceLines[3], /已移開第三項 <li>/);
+  assert.equal(countHl(s7S3V.html), 1);
+
+  const s7B1Put = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "bridge-1" }, on: {}, seen: {} };
+  const s7B1Rem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s7B1V = Ch1Board.render("stack", "7", s7B1Rem, s7B1Put);
+  assert.equal(s7B1V.highlight.line, 4);
+  assert.equal(countHl(s7B1V.html), 1);
+  assert.match(s7B1V.html, /<ul class="hl">/);
+
+  // 疊石 8：移開 top-slot、bridge-mount、bridge-core
+  const s8TopPut = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s8TopRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s8TopV = Ch1Board.render("stack", "8", s8TopRem, s8TopPut);
+  assert.equal(s8TopV.highlight.line, 5);
+  assert.match(s8TopV.sourceLines[4], /已移開 <h3>/);
+  assert.equal(countHl(s8TopV.html), 1);
+
+  const s8MPut = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s8MRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s8MV = Ch1Board.render("stack", "8", s8MRem, s8MPut);
+  assert.equal(s8MV.highlight.line, 6);
+  assert.match(s8MV.sourceLines[5], /已移開 <ul>/);
+  assert.equal(countHl(s8MV.html), 1);
+
+  const s8CPut = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "bridge-core" }, on: {}, seen: {} };
+  const s8CRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s8CV = Ch1Board.render("stack", "8", s8CRem, s8CPut);
+  assert.equal(s8CV.highlight.line, 6);
+  assert.equal(countHl(s8CV.html), 1);
+  assert.match(s8CV.html, /<li class="hl">（待放景點）<\/li>/);
+
+  // 疊石 4 frameHeight 至少 245px（修復 667×375 裁切）
+  const s4 = Ch1Board.render("stack", "4", PuzzleStack.start("4"));
+  assert.ok(s4.frameHeight >= 245, `stack-4 frameHeight 過小：${s4.frameHeight}`);
+});

@@ -126,12 +126,6 @@ const PRECACHE = [
   "scene.js?v=94",
   "intro.js?v=94",
   "assets/hd82/sign-stone.webp",
-  "assets/hd82/door-gate.webp",
-  "assets/hd82/door-hall.webp",
-  "assets/hd82/door-map.webp",
-  "assets/hd82/door-reply.webp",
-  "assets/hd82/door-rest.webp",
-  "assets/hd82/door-sort.webp",
 ];
 
 /* v84 回到遊戲的人落在主幹底層大廳或雲渡口：從舊版更新時先把這兩間抓齊（更新完馬上斷網也進得去）；
@@ -760,6 +754,12 @@ const OFFLINE_ASSETS = [
   "assets/hd82/deco-gear.webp",
   "assets/hd82/deco-letter.webp",
   "assets/hd82/deco-tube.webp",
+  "assets/hd82/door-gate.webp",
+  "assets/hd82/door-hall.webp",
+  "assets/hd82/door-map.webp",
+  "assets/hd82/door-reply.webp",
+  "assets/hd82/door-rest.webp",
+  "assets/hd82/door-sort.webp",
   "assets/hd82/door-gate-on.webp",
   "assets/hd82/door-hall-on.webp",
   "assets/hd82/door-map-on.webp",

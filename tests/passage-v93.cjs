@@ -279,13 +279,14 @@ test('舊存檔代號、倒下、重整：都站在腳下有地板的地方', { 
 /* 讓某張鄰房背景變成「還沒下載過」：等預抓真的抓完（只看待抓數是 0，會誤判成還沒開始抓的那一刻）再拿掉，
    並換一個沒抓過的網址，不然瀏覽器直接拿記得的那張，慢網路會瞬間完成 */
 async function forget(page, room, prefix) {
-  await page.waitForFunction(([r, p]) => CastleRun.prefetched.size === 0 && Castle.roomTextures(r).filter(([k]) => k.startsWith(p)).every(([k]) => battleScene.textures.exists(k)), [room, prefix], { timeout: 20000 });
+  await page.waitForFunction(([r, p]) => CastleRun.prefetched.size === 0 && (Castle.zoneOf(r) !== battleScene.quest.zoneId || Castle.roomTextures(r).filter(([k]) => k.startsWith(p)).every(([k]) => battleScene.textures.exists(k))), [room, prefix], { timeout: 20000 });
   assert.ok(await run(page, ([r, p]) => {
     const real = Castle.roomTextures, keys = real.call(Castle, r).map(([k]) => k).filter(k => k.startsWith(p));
+    if (Castle.zoneOf(r) !== battleScene.quest.zoneId && keys.some(k => battleScene.textures.exists(k))) return 0;
     Castle.roomTextures = function (...a) { return real.apply(this, a).map(([k, url, ...rest]) => [k, keys.includes(k) ? url + '?again=' + p : url, ...rest]); };
-    for (const k of keys) battleScene.textures.remove(k);
+    for (const k of keys) if (battleScene.textures.exists(k)) battleScene.textures.remove(k);
     return keys.length;
-  }, [room, prefix]), '沒有拿掉任何一張背景');
+  }, [room, prefix]), '跨區不可已預抓進 GPU，且須找得到目標背景鍵');
 }
 test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕；等的時候老師關區就取消', { timeout: 180000 }, async t => {
   const page = await open(t);

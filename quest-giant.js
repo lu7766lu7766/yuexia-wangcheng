@@ -76,12 +76,12 @@
           qItem("tp1","type","bug","<form><label for=\"qty\">數量</label><input id=\"qty\" name=\"qty\" type=\"text\" required><button>送出</button></form> 填「阿明」竟能送出，怎麼修？",
             ["把 type=\"text\" 改成 type=\"number\"","刪掉 required","把 <label> 移進 <button>"],
             "required 只擋「沒填」；型別由 type 管（且 number 也收得下負數）。",
-            c=>c===1?gDemo("你選的刪掉 required","<input id=\"qty\" name=\"qty\" type=\"text\">","<form><label for=\"qty\">數量 <input id=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"></label></form><p class=\"note\">刪掉 required 後連空白都放行，仍擋不住文字。</p>")
-              :gDemo("你選的把 <label> 移進 <button>","<button><label for=\"qty\">數量</label></button>","<form><input id=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"><button type=\"button\"><label for=\"qty\">數量</label></button></form><p class=\"note\">這沒改變 type=\"text\"，文字「阿明」仍能填入。</p>")),
+            c=>c===1?gDemo("你選的刪掉 required","<input id=\"qty\" name=\"qty\" type=\"text\">","<form><label for=\"qty\">數量 <input id=\"qty\" name=\"qty\" type=\"text\" readonly value=\"阿明\" class=\"err\"></label></form><p class=\"note\">刪掉 required 後連空白都放行，仍擋不住文字。</p>")
+              :gDemo("你選的把 <label> 移進 <button>","<button><label for=\"qty\">數量</label></button>","<form><input id=\"qty\" name=\"qty\" type=\"text\" required readonly value=\"阿明\" class=\"err\"><button type=\"button\"><label for=\"qty\">數量</label></button></form><p class=\"note\">這沒改變 type=\"text\"，文字「阿明」仍能填入。</p>")),
           qItem("tp2","type","code","<input id=\"qty\" name=\"qty\" type=\"number\" required> 裡面輸入 -3，就型別來說呢？",
             ["收得下負數（required 只擋沒填）","一定會報錯，因為 number 不能負","必須改成 type=\"text\""],
             "required 只檢查有沒有填，type=\"number\" 本身也收得下負數。",
-            (c,it)=>gDemo("type=\"number\" 實際結果","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" type=\"number\" readonly value=\"-3\" class=\"req hl\"></label></form>"+guessNote(c,it)+"<p class=\"note\">type=\"number\" 本身收得下負數，不會因此報錯。</p>")),
+            (c,it)=>gDemo("type=\"number\" 實際結果","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" name=\"qty\" type=\"number\" required readonly value=\"-3\" class=\"req hl\"></label></form>"+guessNote(c,it)+"<p class=\"note\">type=\"number\" 本身收得下負數，不會因此報錯。</p>")),
           qItem("rq1","required","view","訪客登記表裡「人數」必填、「日徽」選填，原碼應該怎麼分？",
             ["只在「人數」的 input 加上 required","兩個 input 都要刪掉 type","把選填寫成 <footer>"],
             "required 只加在一定要填的那一格，沒填時才能擋下。",
@@ -99,7 +99,7 @@
           qItem("lb2","label","view","示範「送出」表單時，應該用什麼標籤把 label、input 和 button 包在一起？",
             ["<form>","<ul>","<img>"],
             "示範送出功能時才外層包 <form>。",
-            c=>c===1?gDemo("你選的用 <ul> 包","<ul><li>數量</li><li><input></li><li><button>送出</button></li></ul>","<ul class=\"err\"><li>數量</li><li><input type=\"number\" readonly value=\"3\"></li><li><button type=\"button\">送出</button></li></ul><p class=\"note\">ul 只是圓點清單，不是表單。</p>")
+            c=>c===1?gDemo("你選的用 <ul> 包","<ul><li>數量</li><li><input></li><li><button>送出</button></li></ul>","<ul class=\"err\"><li>數量</li><li><input readonly value=\"3\"></li><li><button type=\"button\">送出</button></li></ul><p class=\"note\">ul 只是圓點清單，不是表單。</p>")
               :gDemo("你選的用 <img> 包","<img src=\"form.png\" alt=\"表單\">","<div class=\"row err\">"+(typeof Ch1Board!=="undefined"&&Ch1Board.realImg?Ch1Board.realImg("brokenImg","表單"):"")+"<div>img 不能包住 label、input 與 button。</div></div>"))]}],
     boss:ch1GuardBoss("headless"),
     result:{

@@ -124,7 +124,7 @@ function corePart(room,d){
     sprite.setDisplaySize(a.w*k,a.h*k);
     const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,item.id):"";
     const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("giant",L.board,item.id):"";
-    const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,hideWhen:()=>Carry.holding()===items[item.id]||def.slots[state.at[item.id]]?.kind==="power"}):null;
+    const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,avoidTouch:true,hideWhen:()=>Carry.holding()===items[item.id]||def.slots[state.at[item.id]]?.kind==="power"}):null;
     items[item.id]={id:"c1g-"+item.id,sprite,tag:carryLabel,badge,size:a.size,held:a.held,onReturn:()=>{state=rest;layout();wall?.sync(false)}};
   }
   const height=id=>art[id].h*(art[id].part?L.partScale:1),width=id=>art[id].w*(art[id].part?L.partScale:1);
@@ -248,7 +248,7 @@ function corePart(room,d){
   /* ---------- 抱起、放下、拉桿 ---------- */
   const part={
     r:0,figs,items,L,rules:def,s,room,
-    get state(){return state},get busy(){return busy},set busy(v){busy=v},
+    get state(){return state},get busy(){return busy},set busy(v){busy=v},get wrongSlot(){return wrongSlot},
     occupant,done,can,degFor,swing,
     dirty:()=>layoutKey(rest)!==layoutKey(logic.start(L.board)),
     clear:()=>{state=rest=logic.start(L.board);keep()},
@@ -344,7 +344,9 @@ function corePart(room,d){
     });
   }
   function powerFail(run){
-    const e=run.firstError,level=e.reason==="too_low"||e.reason==="too_high";
+    const e=run.firstError;
+    const reason=(e.reason==="too_low"&&e.slot&&!occupant(e.slot))?"missing_required":e.reason;
+    const level=reason==="too_low"||reason==="too_high";
     zoneSfx("switch-throw");
     lock(level?1150:700);
     if(level){
@@ -352,7 +354,7 @@ function corePart(room,d){
       room.later(460,()=>{
         part.showWrong(def.gauge.slots[0]);
         for(const slot of def.gauge.slots)if(occupant(slot))s.tweens.add({targets:items[occupant(slot)].sprite,x:"+=5",yoyo:true,repeat:3,duration:50});
-        if(e.reason==="too_high"){zoneSfx("gauge-steam");s.fxShake(220,.006);
+        if(reason==="too_high"){zoneSfx("gauge-steam");s.fxShake(220,.006);
           s.fxBurst(L.gauge.x+40,L.gauge.y,{n:22,dir:-Math.PI/2,spread:1.1,speed:[90,260],grav:-60,colors:[0xffffff,0xdfe8ff],ttl:[320,720],scale:1.6});
           room.say0("壓力太大，蒸氣噴出來了！");
         }else room.say0("指針沒到綠色區，力氣不夠。");
@@ -363,13 +365,14 @@ function corePart(room,d){
     const occ=occupant(e.slot);
     if(occ)s.tweens.add({targets:items[occ].sprite,x:"+=6",yoyo:true,repeat:3,duration:55});
     room.say0({missing_required:"亮紅框的槽一定要裝。",wrong_shape:"亮紅框那一塊，形狀跟槽對不上。",chipped:"那塊石頭缺了一角。",
-      wrong_emblem:"徽記對不起來。",wrong_mark:"那塊石頭的刻痕不合。"}[e.reason]||"亮紅框的地方不對。");
+      wrong_emblem:"徽記對不起來。",wrong_mark:"那塊石頭的刻痕不合。"}[reason]||"亮紅框的地方不對。");
   }
 
   part.marks=()=>{for(const [slot,x] of Object.entries(seats))x.mark.setVisible(def.slots[slot].open(state))};
   part.update=()=>{
     const h=s.hero;
     if(!busy&&L.islandAt&&h?.body){const isle=L.islandAt(part);if(isle)part.walk(isle)}
+    for(const it of Object.values(items))it.badge?.sync();
     flag.clear();
     if(wrongSlot&&s.time.now<wrongUntil){
       const p=part.slotPoint(wrongSlot);

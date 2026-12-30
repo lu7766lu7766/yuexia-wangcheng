@@ -5,6 +5,48 @@ const Ch1BoardView = (() => {
   const W = 248, H = 152;
   const AUTO_MS = 2800, LOCK_MS = 800;
   let modal = null;
+  let touchRectCache = { at: 0, w: 0, h: 0, rects: [] };
+
+  function getTouchBtnRects() {
+    if (typeof document === "undefined") return [];
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const w = window.innerWidth || 0, h = window.innerHeight || 0;
+    if (now - touchRectCache.at < 120 && touchRectCache.w === w && touchRectCache.h === h) return touchRectCache.rects;
+    const rects = [];
+    const els = document.querySelectorAll(".skill-cluster button,#tDash,#tMagic,#tJump,#tAtk,#tGuard,#tSkill,#joyBase,#btnReset,#btnMap,#btnEquip,#btnMenu");
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      let cur = el, vis = true;
+      while (cur && cur.nodeType === 1) {
+        const cs = getComputedStyle(cur);
+        if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) <= 0.01) { vis = false; break; }
+        cur = cur.parentElement;
+      }
+      if (vis) rects.push({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+    }
+    touchRectCache = { at: now, w, h, rects };
+    return rects;
+  }
+
+  function hitsTouchRect(s, t, pad = 4) {
+    const cam = s.cameras?.main, canvas = s.game?.canvas;
+    if (!cam || !canvas || !s.scale?.width || !s.scale?.height) return false;
+    const c = canvas.getBoundingClientRect();
+    if (c.width <= 0 || c.height <= 0) return false;
+    const kx = c.width / s.scale.width, ky = c.height / s.scale.height;
+    const b = t.getBounds();
+    const box = {
+      l: c.left + (b.left - cam.scrollX) * kx - pad,
+      t: c.top + (b.top - cam.scrollY) * ky - pad,
+      r: c.left + (b.right - cam.scrollX) * kx + pad,
+      b: c.top + (b.bottom - cam.scrollY) * ky + pad,
+    };
+    for (const r of getTouchBtnRects()) {
+      if (Math.min(box.r, r.r) - Math.max(box.l, r.l) > 0 && Math.min(box.b, r.b) - Math.max(box.t, r.t) > 0) return true;
+    }
+    return false;
+  }
 
   /* 物件／槽位上的高對比刻字小貼片（絕不加入 room.plates，避免幹擾原有標題名牌間距檢查） */
   function tag(s, text, opt = {}) {
@@ -34,12 +76,11 @@ const Ch1BoardView = (() => {
     const sync = () => {
       if (!t?.scene || !sprite?.scene) return;
       const show = sprite.visible && sprite.alpha > 0.05 && !(opt.hideWhen?.());
-      t.setVisible(show);
-      if (show) {
-        const top = sprite.originY === 1 ? sprite.y - sprite.displayHeight : sprite.y - sprite.displayHeight / 2;
-        const offY = typeof dy === "function" ? dy(sprite) : dy;
-        t.setPosition(sprite.x + (opt.dx || 0), top + offY);
-      }
+      if (!show) { t.setVisible(false); return; }
+      const top = sprite.originY === 1 ? sprite.y - sprite.displayHeight : sprite.y - sprite.displayHeight / 2;
+      const offY = typeof dy === "function" ? dy(sprite) : dy;
+      t.setPosition(sprite.x + (opt.dx || 0), top + offY);
+      t.setVisible(opt.avoidTouch ? !hitsTouchRect(s, t) : true);
     };
     sync();
     return { t, sync, destroy: () => t?.destroy() };
@@ -309,7 +350,7 @@ const Ch1BoardView = (() => {
     }
 
     const openedAt = performance.now();
-    const lockUntil = openedAt + LOCK_MS;
+    const lockUntil = auto ? openedAt + LOCK_MS : openedAt;
     const keyHandler = e => {
       if (!modal) return;
       if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;

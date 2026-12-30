@@ -39,7 +39,7 @@ const NAMELESS_QUESTIONS=[
     ["【石巨人之廳】沒有另外設定樣式時，<footer>頁尾</footer><header>頁首</header> 會怎麼排？",["自動把 header 放最上","照寫的順序由上到下出現","整頁變白"],"標籤名不會自動排位置；無額外樣式時寫在前面的先出現。",1,
       (c,it)=>NAMELESS_DEMO("照寫的順序出現","<footer>頁尾</footer>\n<header>頁首</header>","<footer class=\"err\">頁尾（寫在最前面）</footer><header>頁首（寫在後面）</header><p class=\"note err\">你猜「"+NAMELESS_ESC(it.options[c])+"」，實際照原始碼順序排。</p>")],
     ["【石巨人之廳】<input id=\"qty\" name=\"qty\" type=\"number\" required> 裡面的 required 管什麼？",["自動擋掉負數","只擋「沒填」","自動把兩格加起來"],"required 只擋沒填；型別交給 type，number 也收得下負數。",1,
-      (c,it)=>NAMELESS_DEMO("required 只擋空白","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" type=\"number\" class=\"req err\" readonly value=\"\"></label></form><p class=\"note err\">你猜「"+NAMELESS_ESC(it.options[c])+"」；required 只擋空白（-3 也收得下），加總也不是它的功能。</p>")]
+      (c,it)=>NAMELESS_DEMO("required 只擋空白","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" name=\"qty\" type=\"number\" required class=\"req err\" readonly value=\"\"></label></form><p class=\"note err\">你猜「"+NAMELESS_ESC(it.options[c])+"」；required 只擋空白（-3 也收得下），加總也不是它的功能。</p>")]
   ]
 ];
 function namelessGiantIntro(){

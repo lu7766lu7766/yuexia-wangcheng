@@ -435,6 +435,7 @@ const GEAR_SCENE={
     if(this.magicSkin)for(const k of ["fx-orb","fx-shard","fx-magic-hit"]){this.anims.remove(k+this.magicSkin+"-play");this.dropTexture(k+this.magicSkin)}
     this.magicSkin="";
     if(!tone||!["fx-orb","fx-shard","fx-magic-hit"].every(k=>this.textures.exists(k)))return;
+    if(this.quest?.key&&typeof Castle!=="undefined"&&Castle.pruneBeforeLoad)Castle.pruneBeforeLoad(this,this.quest.key,this.quest.key);
     const rgb=c=>[c>>16&255,c>>8&255,c&255],[lo,hi]=tone.map(rgb);
     for(const k of ["fx-orb","fx-shard","fx-magic-hit"]){
       const src=this.textures.get(k).getSourceImage(),c=document.createElement("canvas");c.width=src.width;c.height=src.height;

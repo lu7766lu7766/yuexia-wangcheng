@@ -202,6 +202,7 @@
             g.globalCompositeOperation="destination-in";g.fillStyle=fade;g.fillRect(0,0,w,540);
           }
           c.drawImage(part,from,0);
+          part.width=part.height=0;
         });
         t.refresh();
       }
@@ -810,7 +811,7 @@
       pickItem("t1","link-text","view","多島換乘表上，把鴉牌從門一召回後，門一在網頁上會變成什麼？",
         ["沒有 href 的無效門（變灰不可連）","仍然能傳送去鴉島","自動改成連到鹿島"],
         "牌召回後原門失去 href，連結同步失效變灰。",
-        (c,it)=>fDemo("召回後原門實際結果","<a>門一（已失效）</a>","<p><span class=\"off\">門一（無牌，已失效）</span></p>"+guessNote(c,it)+"<p class=\"note\">原門不會保留連結，也不會自己改連鹿島。</p>")),
+        (c,it)=>fDemo("召回後原門實際結果","<a>門一（已失效）</a>","<p><a class=\"off\">門一（無牌，已失效）</a></p>"+guessNote(c,it)+"<p class=\"note\">原門不會保留連結，也不會自己改連鹿島。</p>")),
       pickItem("t2","link-text","code","<a href=\"moon.html\">月島出口台</a> 裡的「月島出口台」有什麼作用？",
         ["顯示在畫面上給人看並點擊的文字","伺服器必須建立的資料夾名稱","圖片的替代文字"],
         "href 是目標位置，標籤中間夾住的是給人看的連結文字。",
