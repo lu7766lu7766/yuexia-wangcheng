@@ -23,6 +23,7 @@ const ZONE_TEX={
   ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
+const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
 
 const ZONES={
   on:true,stage:"pro-01",start:"bridge",
@@ -156,6 +157,7 @@ const Zones={
       Castle.markEntered(zid);
     }
     const stageId=typeof Castle!=="undefined"?(Castle.zone(zid)?.stageId||zid):ZONES.stage;
+    if(typeof CastleRun!=="undefined")CastleRun.loadGen++;
     activeQuestId=stageId;QuestUi.close();resetBattleInput();
     phaserGame.scene.start("Explore",this.data(key,at,keep));return true;
   },
@@ -212,7 +214,7 @@ const Zones={
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
-      fromRoom.dispose({keepBgTex:fromZone===toZone,keepBgImg:!!keepBgImg,clearKids:true});
+      fromRoom.dispose({keepBgTex:sameBg,keepBgImg:!!keepBgImg,clearKids:true});
       if(fromZone===ZONES.stage&&toZone!==fromZone)this.release(s,Castle.roomTextures(toKey).map(([k])=>k)); /* 走出城門：城門的圖丟掉 */
       for(const m of s.mobs.getChildren().slice()){
         m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
@@ -223,6 +225,7 @@ const Zones={
       for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
       s.letters.clear(false,false);
       s.clearAttacks?.();
+      if(typeof Castle!=="undefined"&&Castle.pruneTextures)Castle.pruneTextures(s,toKey,fromZone);
       if(typeof CastleMap!=="undefined")CastleMap.prepare(toKey); /* v84 回音門會加寬房間：要在讀房寬之前 */
       const nextDef=ZONES.rooms[toKey],gaps=nextDef.gaps||[];
       s.worldL=0;s.worldW=nextDef.width||1170;
@@ -260,8 +263,7 @@ const Zones={
       const nextRoom=new ZoneRoom(s,{inScene:true,carry,edge:true,opening,bgImg:keepBgImg});
       s.quest=nextRoom;
       s.cameras.main.scrollX=Phaser.Math.Clamp(s.hero.x-585,-s.padL,Math.max(-s.padL,s.worldW+s.padR-1170));
-      Castle.releaseZoneTextures(s,fromZone,toZone);
-      Castle.prefetchNeighbors(s,toKey);
+      Castle.prefetchNeighbors(s,toKey,true);
       if(typeof Music!=="undefined")Music.refresh?.();
       for(const d of drops)s.takeDrop(d);
       const stat=CastleRun.stats&&{mode:fromZone===toZone?(sameBg?"same-bg":"diff-bg"):"cross-zone",ms:performance.now()-since,wait:since-startPerf,from:fromRoom.key,to:toKey,at:performance.now()};
@@ -294,6 +296,7 @@ const Zones={
         waited=true;
         finish();
       };
+      Castle.pruneBeforeLoad?.(s,fromRoom.key,toKey);
       Castle.ensureRoomTextures(s,toKey).then(ok=>{loaded=ok;arrive()});
       return true;
     }
@@ -305,19 +308,25 @@ const Zones={
     const guard=room.nameless&&typeof NamelessBoss!=="undefined"?NamelessBoss.textures():
       room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return [...Castle.roomTextures(key),...guard];
-    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>!k.startsWith("z-bg-")||k===bg),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[])];
+    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[])];
     if(arena)return [...list,...guard];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },
   /* 離開分區：載入的和房裡畫出來的（z-cv-*）一起丟；其他自註冊分區的貼圖也一併釋放。keep＝下一間馬上要用的 */
   release(scene,keep=[]){
     const extra=new Set(),stay=new Set(keep);
+    const needFoes=castleOn()&&scene.cfg?.mode!=="quest"&&typeof sceneFoes==="function"?new Set(sceneFoes(scene.cfg).map(f=>"foe-"+f+"-s")):null;
     if(typeof Castle!=="undefined")for(const z of Object.values(Castle.zones))for(const k of Object.keys(z.textures||{}))if(!k.startsWith("z-"))extra.add(k);
     /* z-cm-fogblob 是現場畫的小霧團，每個有霧口的房間都在用（含還活著的這一間）：留著不丟 */
-    for(const k of scene.textures.getTextureKeys())if(k!=="z-cm-fogblob"&&!stay.has(k)&&(k.startsWith("z-")||k.startsWith("quest-ledge-")||extra.has(k)))scene.dropTexture(k);
+    for(const k of scene.textures.getTextureKeys()){
+      if(k==="z-cm-fogblob"||stay.has(k))continue;
+      if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
+      else if(needFoes&&/^foe-/.test(k)&&!needFoes.has(k))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
+    }
   },
   /* 開場時只留這一間要用的那一區的圖（大地圖上城門和主幹、渡口互相走得到） */
   releaseOthers(scene,key){
+    if(key&&typeof Castle!=="undefined"&&Castle.pruneTextures){Castle.pruneTextures(scene,key,null);return}
     const zid=key&&typeof Castle!=="undefined"?Castle.zoneOf(key):null;
     if(!key||zid&&zid!==ZONES.stage){this.release(scene,key?this.textures(key).map(([k])=>k):[]);return}
     if(zid)for(const z of Object.keys(Castle.zones))if(z!==zid)Castle.releaseZoneTextures(scene,z,zid);
@@ -1687,15 +1696,17 @@ class ZoneRoom{
   /* ---------- 掉下去、倒下 ---------- */
   place(x,y=GROUND_Y){
     const s=this.s;
+    Passage.clearHits(this);
     if(s.autoForm)s.revertForm("auto");
     s.clearClassActions();s.jumpBufferUntil=0;s.coyoteUntil=0;s.jumpPhase=null;s.landUntil=0;
     s.fxWasFloor=true;s.fxPrevVy=0;s.fallPeakY=y;s.suppressLandUntil=s.time.now+320;
     s.hero.setPosition(x,y);s.hero.setVelocity(0,0);s.syncHeroBody();s.restoreHeroIdle();this.lastX=x;this.rider=null;
     this.routeForget(); /* 瞬移過去的那一段不算走過 */
   }
-  onDown(){if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
+  onDown(){Passage.clearHits(this);if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
   lost(){
+    Passage.clearHits(this);
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
     for(const t of this.things)t.lost?.(); /* 倒下：手上拿的小東西放回原位 */
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){

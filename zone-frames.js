@@ -194,6 +194,7 @@
             g.globalCompositeOperation="destination-in";g.fillStyle=fade;g.fillRect(0,0,w,540);
           }
           c.drawImage(part,from,0);
+          part.width=part.height=0;
         });
         t.refresh();
       }

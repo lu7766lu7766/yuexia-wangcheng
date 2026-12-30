@@ -364,14 +364,14 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .title-moon{display:block;width:min(124px,16dvh);height:min(124px,16dvh);border-radius:0;
  background:url("assets/ui/moon-emblem.png") center/contain no-repeat;box-shadow:none;
  filter:drop-shadow(0 0 18px #c9a22788)}
-.title-sub{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:8px}
+.title-sub{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:8px;text-indent:8px}
 .game-title{background:linear-gradient(180deg,#fff4d6 0,#f3d27a 38%,#c9a227 62%,#8a6410 100%);
  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
  text-shadow:none;filter:drop-shadow(4px 4px 0 var(--wine)) drop-shadow(0 0 22px #c9a22766);
- letter-spacing:.14em;font-weight:900}
+ letter-spacing:.14em;text-indent:.14em;font-weight:900}
 .title-rule{width:min(560px,86vw);height:clamp(20px,4dvh,34px);
  background:url("assets/ui/divider.png") center/contain no-repeat;margin:2px 0}
-.title-chapter{color:var(--bone);text-shadow:0 2px 4px #000}
+.title-chapter{position:relative;display:inline-block;text-indent:10px;color:var(--bone);text-shadow:0 2px 4px #000}
 .title-foot{background:rgba(5,6,20,.66);border:1px solid #c9a22788;padding:7px 16px;color:#d8dcf2}
 
 /* ---- 選角：拱窗框 + 職業徽記寶石 + 寶石刻度條 ---- */
@@ -586,10 +586,10 @@ main>section{box-sizing:border-box;max-width:100%}
  .title-screen{padding-top:calc(4px + env(safe-area-inset-top));
   padding-bottom:calc(4px + env(safe-area-inset-bottom))}
  .title-moon{width:38px;height:38px}
- .title-sub{margin:0;font-size:11px;letter-spacing:4px}
+ .title-sub{margin:0;font-size:11px;letter-spacing:4px;text-indent:4px}
  .game-title{font-size:clamp(32px,9.5dvh,48px);margin:0;line-height:1.15}
  .title-rule{height:14px;margin:0}
- .title-chapter{margin:0 0 6px;font-size:13px;letter-spacing:6px}
+ .title-chapter{margin:0 0 6px;font-size:13px;letter-spacing:6px;text-indent:6px}
  .student-menu{margin-top:6px;padding:6px 10px}
  .student-menu a{min-height:36px;font-size:15px;padding:2px 10px}
  .title-foot{display:none}
@@ -992,7 +992,7 @@ button.primary{
  /* 主選單 */
  .title-screen{min-height:0;height:100%;padding:4px;justify-content:center;gap:2px}
  .title-moon{width:44px;height:44px;margin:0}
- .game-title{font-size:44px;letter-spacing:8px;margin:0;line-height:1.1}
+ .game-title{font-size:44px;letter-spacing:8px;text-indent:8px;margin:0;line-height:1.1}
  .title-sub{margin:0;font-size:12px}.title-chapter{margin:0;font-size:13px}.title-rule{display:none}
  .title-foot{display:none}
  /* 選角重做 */
@@ -2350,7 +2350,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 [hidden].ls-battle-btn{display:none!important}
 .menu-class{grid-template-columns:auto 1fr 1fr 1fr 1fr}
 @media(min-height:521px){.menu-class{grid-template-columns:1fr 1fr}.menu-class span{grid-column:1/-1}}
-#teacherBadge{display:inline-block;margin-left:8px;padding:1px 10px;border:1px solid #d9b14a;border-radius:9px;background:#3a1620;color:#ffe3a0;font-size:14px;letter-spacing:.1em;vertical-align:middle}
+#teacherBadge{display:inline-block;margin-left:8px;padding:1px 10px;border:1px solid #d9b14a;border-radius:9px;background:#3a1620;color:#ffe3a0;font-size:14px;letter-spacing:.1em;text-indent:0;vertical-align:middle}
 #teacherBadge[hidden]{display:none}
 #teacherPanel{background:rgba(3,4,14,.72)}
 .teacher-card{width:min(560px,94vw)}
@@ -2430,22 +2430,22 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .hud-ico.needs-save::after{content:"";position:absolute;top:0;right:2px;width:12px;height:12px;border-radius:50%;background:#c22a3f;border:1px solid #ffd9a0}
 .help-save{margin:0 0 10px;padding:7px 12px;border:1px solid #d9b14a;border-radius:6px;background:rgba(217,177,74,.14);text-align:left}
 /* v71 主選單：只留開始與讀取兩件事；說明、安裝、設定在右上角小圖示，教師入口是右下角的鑰匙 */
-.title-main{display:grid;gap:clamp(8px,2dvh,14px);width:min(360px,80vw)}
-.title-main button{display:grid;gap:1px;justify-items:center;align-content:center;width:100%;margin:0;min-height:clamp(54px,12.5dvh,76px);padding:4px 16px;line-height:1.2}
+.title-main{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.5dvh,12px);width:min(100%,620px);max-width:100%;margin:clamp(6px,1.6dvh,14px) auto 0}
+.title-main button{display:grid;gap:1px;justify-items:center;align-content:center;width:min(360px,80vw);max-width:100%;margin:0;min-height:clamp(54px,12.5dvh,76px);padding:4px 16px;line-height:1.2}
 .title-main b{font-size:clamp(20px,4.8dvh,27px);letter-spacing:.32em;text-indent:.32em;font-weight:700}
-.title-main small{font-size:clamp(13px,2.5dvh,15px);letter-spacing:.14em;opacity:.82}
+.title-main small{font-size:clamp(13px,2.5dvh,15px);letter-spacing:.14em;text-indent:.14em;opacity:.82}
 .title-main button:disabled{opacity:.5}
-.title-main .title-back{min-height:44px;width:max-content;max-width:96vw;justify-self:center;align-self:center;white-space:nowrap;background:none!important;border:0!important;box-shadow:none!important;color:#f3dfae;font-size:clamp(15px,2.8dvh,17px);letter-spacing:.06em;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(243,210,122,.5)}
-@media(max-width:520px){.title-main .title-back{width:auto;white-space:normal}}
+.title-main .title-back{min-height:44px;width:auto;max-width:100%;white-space:normal;text-align:center;line-height:1.35;margin-top:clamp(2px,.8dvh,6px);background:none!important;border:0!important;box-shadow:none!important;color:#f3dfae;font-size:clamp(15px,2.8dvh,17px);letter-spacing:.06em;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(243,210,122,.5)}
+@media(max-width:520px){.game-title{font-size:clamp(34px,11.5vw,56px);letter-spacing:5px;text-indent:5px}.title-chapter{letter-spacing:3px;text-indent:3px;font-size:clamp(12px,3.3vw,15px)}.title-main .title-back{width:auto;white-space:normal}}
 .title-main .title-back[hidden]{display:none}
 .title-tools{display:flex;gap:8px;position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right));z-index:5}
 .tool-ico{width:36px;height:36px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;opacity:.8}
 .tool-ico svg{width:19px;height:19px}.tool-ico.hidden{display:none!important}
 @media(pointer:coarse){.title-tools{right:calc(64px + env(safe-area-inset-right))}.tool-ico,.gear-ico{width:44px;height:44px;border-radius:50%}.tool-fs{display:none!important}}
 .key-ico{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;color:#e9d7a4;opacity:.32}
-/* 小版號：主選單左下角、遊戲選單標題旁 */
+/* 小版號：副標右下、遊戲選單標題旁 */
 .ver-tag{font-size:13px;font-weight:400;letter-spacing:.04em;color:#cfd6ee;opacity:.6;pointer-events:none}
-.title-screen>.ver-tag{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;text-shadow:0 1px 3px #000}
+#scr-title .title-chapter>.ver-tag{position:absolute;left:calc(100% + 4px);bottom:-2px;margin:0;white-space:nowrap;text-indent:0;letter-spacing:.04em;line-height:1;font-size:clamp(11px,2.1dvh,13px);text-shadow:0 1px 3px #000}
 .key-ico::before,.key-ico::after,.title-back::before,.title-back::after{content:none!important}
 .key-ico:not(:focus-visible),.title-main .title-back:not(:focus-visible){outline:0!important}
 .key-ico svg{width:22px;height:22px}

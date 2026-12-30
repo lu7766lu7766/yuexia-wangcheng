@@ -21,12 +21,13 @@ const Carry=(()=>{
 
   /* 只抓目前角色那一套（換角色時丟掉別套） */
   async function load(s){
-    const key=keyOf(s),a=art(s);
+    const key=keyOf(s),a=art(s),sheet=s.cfg?.sheet;
     if(!HANDS[a])return false;
+    const guard=()=>battleScene===s&&!!s.textures?.game?.isBooted&&s.cfg?.sheet===sheet&&!!s.quest&&!s.quest._disposed&&!!(s.quest.data?.carry||(s.quest.key&&typeof ZONES!=="undefined"&&ZONES.rooms[s.quest.key]?.carry));
     for(const k of s.textures.getTextureKeys())if(k.startsWith("c1-carry-")&&k!==key)s.textures.remove(k);
     if(!s.textures.exists(key)){
-      const ok=await s.loadSceneImage?.(key,DIR+a+".webp");
-      if(!ok||!s.textures.exists(key))return false;
+      const ok=await s.loadSceneImage?.(key,DIR+a+".webp",guard);
+      if(!ok||!guard()||!s.textures.exists(key))return false;
     }
     const tex=s.textures.get(key);
     for(let i=0;i<5;i++)if(!tex.has(i))tex.add(i,0,i*512,0,512,512);
