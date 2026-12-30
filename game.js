@@ -31,17 +31,17 @@ function nextRoom(){return ROOMS.find(room=>!S.lit.includes(room.id)&&roomUnlock
    蝠最高 300（再高會被上方按鈕遮住）；霧比蝠慢，最高只飄到 240（低於 260 的高台），所以高台與斷橋仍要靠蝠。人回復8/s、手動狼回復15/s。 */
 const RELICS={
  wolf:{form:"狼",name:"疾行獸印",tiers:[
-  {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"起步×2.0・急速×20、急速無敵、衝撞12、按住耗魔15/s"},
-  {entry:0,regen:15,drain:12,speedMul:2.2,ramDmg:18,ramKnock:260,ramCd:550,desc:"起步×2.2・急速×22、急速無敵、衝撞18、按住耗魔12/s"},
-  {entry:0,regen:18,drain:9,speedMul:2.45,ramDmg:26,ramKnock:360,ramCd:420,desc:"起步×2.45・急速×24.5、急速無敵、衝撞26、按住耗魔9/s"}]},
+  {entry:0,regen:15,drain:15,speedMul:2.0,ramDmg:12,ramKnock:180,ramCd:700,desc:"按住狂奔，全速時不會受傷，撞到怪 12 傷害。每秒耗魔 15"},
+  {entry:0,regen:15,drain:12,speedMul:2.2,ramDmg:18,ramKnock:260,ramCd:550,desc:"跑得更快，撞到怪 18 傷害。每秒耗魔 12"},
+  {entry:0,regen:18,drain:9,speedMul:2.45,ramDmg:26,ramKnock:360,ramCd:420,desc:"跑得最快，撞到怪 26 傷害。每秒耗魔 9"}]},
  mist:{form:"霧",name:"透明薄紗",tiers:[
-  {entry:15,drain:15,speedMul:.72,riseSpeed:170,cap:240,takenMul:.5,desc:"進場15、耗魔15/s、受傷減半、飄得比蝠慢"},
-  {entry:12,drain:11,speedMul:.78,riseSpeed:185,cap:240,takenMul:.42,desc:"進場12、耗魔11/s、受傷×0.42"},
-  {entry:10,drain:8,speedMul:.84,riseSpeed:200,cap:240,takenMul:.35,desc:"進場10、耗魔8/s、受傷×0.35"}]},
+  {entry:15,drain:15,speedMul:.72,riseSpeed:170,cap:240,takenMul:.5,desc:"鑽過窄縫、慢慢飄起，受傷減半。變身 15 魔，每秒再耗 15"},
+  {entry:12,drain:11,speedMul:.78,riseSpeed:185,cap:240,takenMul:.42,desc:"飄得快一點，受傷少 58%。變身 12 魔，每秒再耗 11"},
+  {entry:10,drain:8,speedMul:.84,riseSpeed:200,cap:240,takenMul:.35,desc:"飄得最快，受傷少 65%。變身 10 魔，每秒再耗 8"}]},
  bat:{form:"蝙蝠",name:"天空羽翼",tiers:[
-  {entry:10,riseDrain:20,glideDrain:8,cap:300,riseSpeed:300,speedMul:1.25,desc:"進場10、上升20/s・平飛8/s、速度×1.25"},
-  {entry:10,riseDrain:16,glideDrain:6.5,cap:300,riseSpeed:330,speedMul:1.32,desc:"上升16/s・平飛6.5/s、速度×1.32"},
-  {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"進場8、上升13/s・平飛5/s、速度×1.4"}]}};
+  {entry:10,riseDrain:20,glideDrain:8,cap:300,riseSpeed:300,speedMul:1.25,desc:"自由飛行，比走路快四分之一。變身 10 魔，往上飛每秒 20、平飛 8"},
+  {entry:10,riseDrain:16,glideDrain:6.5,cap:300,riseSpeed:330,speedMul:1.32,desc:"飛得更快更省。變身 10 魔，往上飛每秒 16、平飛 6.5"},
+  {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"飛得最快最省。變身 8 魔，往上飛每秒 13、平飛 5"}]}};
 /* 教師測試開關；關卡開放仍讀 TRIAL.on。 */
 const AIR_JUMP={name:"月影之靴",trial:true};
 const TRIAL={on:true};
@@ -75,6 +75,9 @@ function gearMods(list=wornGear()){
 const ABILITY_VERSION=1;
 const ABILITY_KEYS=[...Object.keys(RELICS),"airJump"];
 const ABILITY_SEARCH="在城裡找得到。";
+/* v94 還沒拿到時給一個想去看看的地方（對應該區的能力牆，見 docs/共識_v92_能力道具.md） */
+const ABILITY_LURE={wolf:"城門前庭有道矮拱，人彎著腰也鑽不過。",mist:"信使大廳有截破管，縫比手掌還窄。",
+ bat:"分揀室有個平台，怎麼跳都碰不到。",airJump:"回信室有座落台，總是差那麼一步。"};
 const abilityName=key=>key==="airJump"?AIR_JUMP.name:RELICS[key]?.name;
 const emptyAbilities=()=>({wolf:false,mist:false,bat:false,airJump:false});
 function abilityOwned(key,c=S){return ABILITY_KEYS.includes(key)&&c?.relics?.[key]===true}
@@ -1629,12 +1632,12 @@ function renderEquip(){
  const all=GEAR.filter(g=>g.slot===gearTab&&(!g.job||g.job===S.job)),list=all.filter(gearOwned),keep=$("equip").querySelector(".gear-cards")?.dataset.tab===gearTab?$("equip").querySelector(".gear-cards").scrollTop:null,pick=list.find(g=>g.id===gearPick)||list.find(g=>gearWorn(g.id))||list[0];
  const tabs=[...GEAR_SLOTS,["relic","變身"],["level","等級"]].map(([slot,label])=>{
   const g=slot==="relic"||slot==="level"?null:gearById(wornId(slot)),n=GEAR.filter(x=>x.slot===slot&&(!x.job||x.job===S.job)&&gearNew.has(x.id)).length;
-  const img=slot==="relic"?"assets/hd14/ico-wolf.webp":g?gearIcon(g):"";
+  const img=slot==="relic"?"assets/hd94/ui/ico-wolf.webp":g?gearIcon(g):"";
   return `<button type="button" role="tab" data-gear-tab="${slot}" class="gear-tab${slot===gearTab?" on":""}" aria-selected="${slot===gearTab}" onclick="gearTabSet('${slot}')">${img?`<img src="${img}" alt="">`:slot==="level"?`<i class="gear-lvico">${heroLv()}</i>`:`<i class="gear-none"></i>`}<span>${label}${n?`<sup>${n}</sup>`:""}</span></button>`}).join("");
  const card=g=>{const on=gearWorn(g.id);
   return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${g.good}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:""}</button>`};
  const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
-  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH}</em></p>
+  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd94/ui/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE[k]}</i>`}</em></p>
    <span class="gear-lv">${gearTrial()&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
  const detail=g=>{if(!g)return `<div class="gear-detail"><p><span>還沒有打到這個部位的裝備。打倒怪物、守衛和 Boss 都有機會掉。</span></p></div>`;
   const on=gearWorn(g.id),set=gearSetOf(g.id),mate=set&&gearById(set.need.find(id=>id!==g.id));
@@ -1649,7 +1652,7 @@ function renderEquip(){
  <section class="gear-main">
   <p id="gearStatus" role="status" hidden></p>
   <div class="gear-tabs" role="tablist" aria-label="裝備部位">${tabs}</div>
-  ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div><p class="small">二段跳・${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH}</p>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
+  ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}<div class="gear-relic${airJumpUnlocked()?"":" locked"}"><img src="assets/hd92/ability/item-boots.webp" alt=""><p><b>二段跳・月影之靴</b><em>${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE.airJump}</i>`}</em></p></div></div>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
   ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"教師測試可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
  </section>`;
  if(typeof UI94!=="undefined")UI94.afterEquip(el,{all,pick}); /* v94：剪影、大圖、差異 */
@@ -2356,7 +2359,7 @@ function gameOnScreen(){return !document.hidden&&!$("scr-game").classList.contai
 /* 以「前景中連續幾秒沒有進展」計算：主執行緒忙著編譯時計時器只會補一次，不會誤判 */
 function watchBoot(){
   clearInterval(bootTimer);bootIdle=0;
-  bootTimer=setInterval(()=>{if(gameOnScreen()&&++bootIdle>=BOOT_STALL)recoverGame()},1000);
+  bootTimer=setInterval(()=>{if(gameOnScreen()&&document.readyState!=="loading"&&++bootIdle>=BOOT_STALL)recoverGame()},1000);
 }
 function bootDone(){clearInterval(bootTimer);bootTimer=0}
 function bootFailed(){
@@ -2372,6 +2375,7 @@ function destroyGame(){
   /* v84 大地圖的房間：重建後站回原地（站在地面或台子上才記高度） */
   if(castleOn()&&s?.quest?.zoneId&&s.hero?.active&&s.hero.body.blocked.down)Castle.spot={room:s.quest.key,x:Math.round(s.hero.x),y:Math.round(s.hero.y)};
   resetBattleInput();
+  if(!old.isBooted)old.dropped=true; /* 網頁還沒讀完、畫布還沒建：建好的那一刻自己收掉，才不會多一張畫布 */
   const canvases=[];
   try{for(const k of old.textures.getTextureKeys())for(const src of old.textures.get(k).source)if(src.image instanceof HTMLCanvasElement&&src.image!==old.canvas)canvases.push(src.image)}catch(e){}
   for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
@@ -2423,12 +2427,12 @@ function startExplore(force){
     showTip($("tutorialMsg"),""); return;
   }
   battleActive=true;
-  if(gameLost()||exploreBooting())destroyGame(); /* 沿用不了：重新開一個 */
+  if(gameLost()||exploreBooting()&&phaserGame.isBooted)destroyGame(); /* 沿用不了：重新開一個 */
   watchBoot();
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:syncGameClock},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{if(game.dropped){game.destroy(true);return}syncGameClock(game);Sharp.attach(game)}},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -2437,7 +2441,8 @@ function startExplore(force){
     phaserGame.registry.set("battleData",data); /* 先給進場資料：下面任何一步出錯都不能讓場景拿到空資料 */
     watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
     requestAnimationFrame(()=>refreshScale());
-  }else{
+  }else if(!phaserGame.isBooted)phaserGame.registry.set("battleData",data); /* 網頁還沒讀完，引擎在等：沿用同一個，換成最新的進場資料 */
+  else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
     if(!force&&!heroChanged()&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();

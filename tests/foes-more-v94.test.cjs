@@ -167,7 +167,7 @@ for (const job of ['builder', 'mechanic', 'appraiser'])
     assert.deepEqual(r.filter(x => !(x.ult > 0)).map(x => x.kind), [], JSON.stringify(r));
   });
 
-test('幽魂淡出時打不到；郵筒怪靠近前不動、先下手多一半傷害還多一片碎片；發條衛兵停住時更痛', { timeout: 90000 }, async t => {
+test('幽魂淡出時打不到；寶箱怪靠近前不動、先下手多一半傷害還多一片碎片；發條衛兵停住時更痛', { timeout: 90000 }, async t => {
   const page = await open(t); await arena(page, ['ghost', 'mimic', 'clockwork']);
   const r = await page.evaluate(() => {
     const s = battleScene, out = {};

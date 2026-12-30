@@ -462,12 +462,10 @@ class BossFight{
       b.y+=(low-b.y)*Math.min(1,dt/90);
       if(this.art)this.frame("charge",age<BOSS_RULE.chargeWind-220?0:1); /* 蓄力→起步 */
       else b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
-      const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad,pulse=.3+.25*Math.abs(Math.sin(age/90));
+      const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad;
       fx.clear();
-      fx.fillStyle(0xff2d45,pulse);fx.fillRect(Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+6);
-      fx.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*90;a.dir>0?x<end-20:x>end+20;x+=a.dir*84)
-        fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      dangerBand(fx,Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+4,.35+.65*Math.min(1,age/BOSS_RULE.chargeWind));
+      dangerArrows(fx,b.x+a.dir*90,end-20*a.dir,a.dir,GROUND_Y-46);
       this.triggerWarn("charge","突進！跳開或上平台",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
       if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.seen.add("charge");
         this.warn.setVisible(false);fx.clear();this.frame("charge",2);playSfx("dash")}

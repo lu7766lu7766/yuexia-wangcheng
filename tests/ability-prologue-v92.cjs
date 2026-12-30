@@ -102,8 +102,8 @@ const taken = (page, key) => page.waitForFunction(k => battleScene.quest.phase =
 /* 打伏擊：讓怪出場後全部打倒（不讓主角受傷） */
 async function fight(page, flag, zone) {
   await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead')), null, { timeout: 20000 });
-  await run(page, () => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } });
-  await page.waitForFunction(([z, f]) => zoneWorld(z).solved.includes(f), [zone, flag], { timeout: 10000 });
+  /* v94 伏擊有兩波：打完一波再來一波，直到算打完 */
+  await page.waitForFunction(([z, f]) => { for (const m of battleScene.mobs.getChildren()) if (m.body?.enable) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } return zoneWorld(z).solved.includes(f); }, [zone, flag], { polling: 200, timeout: 20000 });
   await run(page, () => { FOES.off = true; });
 }
 const foesOn = page => run(page, () => { FOES.off = false; battleScene.hurtHero = () => {}; });

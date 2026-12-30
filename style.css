@@ -1864,9 +1864,9 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .skill-transform .skill-ico{width:calc(var(--vis)*.62);height:calc(var(--vis)*.62)}
 .ico-wolf,.ico-bat,.ico-mist{background:center/contain no-repeat;
  filter:brightness(1.8) saturate(1.4) drop-shadow(0 0 4px rgba(243,210,122,.7)) drop-shadow(0 1px 2px #000)}
-.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp")}
-.ico-bat{background-image:url("assets/hd14/ico-bat.webp")}
-.ico-mist{background-image:url("assets/hd14/ico-mist.webp")}
+.ico-wolf{background-image:url("assets/hd94/ui/ico-wolf.webp")}
+.ico-bat{background-image:url("assets/hd94/ui/ico-bat.webp")}
+.ico-mist{background-image:url("assets/hd94/ui/ico-mist.webp")}
 .skill-jump .ico-jump{position:relative;width:calc(var(--vis)*.5);height:calc(var(--vis)*.5);filter:none}
 .skill-jump .ico-jump::before{content:"";position:absolute;left:6%;top:12%;width:88%;height:76%;
  background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);
@@ -2233,9 +2233,9 @@ body.stick-yield #joyBase:not(.active){opacity:calc(.12*var(--ctl-o,1)*var(--all
 .gear-detail .from{color:#aab2dc}
 #equip .gear-detail button{margin:0;min-height:42px;padding:2px 16px;font-size:15.5px;white-space:nowrap}
 .gear-foot{margin:auto 0 0;font-size:13px;color:#cfd3ee;text-align:center}
-.gear-relics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gear-relics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .gear-relic{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:7px 9px;border:1px solid rgba(150,120,220,.55);border-radius:7px;background:rgba(28,18,62,.72);min-width:0}
-.gear-relic.locked{opacity:.6}
+.gear-relic.locked{opacity:1;filter:none;cursor:default;border-color:rgba(150,140,200,.35);background:rgba(16,14,40,.72)}.gear-relic.locked img{filter:grayscale(1) brightness(.75);opacity:.7}.gear-relic.locked b{color:#c9c3e2}.gear-relic.locked em{color:#aaa5cc}.gear-relic em i{display:block;font-style:normal;color:#f0d79a}
 .gear-relic img{width:40px;height:46px;object-fit:contain}
 .gear-relic p{margin:0;min-width:0}
 .gear-relic b{display:block;font-size:15px;color:#fff4d6}
@@ -2742,7 +2742,7 @@ button{font-weight:600}
 
 /* 共識 11：左上 HUD（單一來源，手機總高 ≤60px） */
 #domHud{
- position:absolute;z-index:6;pointer-events:none;
+ position:absolute;z-index:9;/* 要在頂列（z8）的黑色漸層之上，不然手機、平板的血條會蓋成灰的 */pointer-events:none;
  left:calc(8px + env(safe-area-inset-left));top:calc(6px + env(safe-area-inset-top));
  display:flex;align-items:center;gap:7px;
  width:202px;padding:4px 8px 4px 4px;
@@ -3698,3 +3698,6 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
 @keyframes tm-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes tm-flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#treasureCard{animation:none}#treasureFlash.on{animation:none}}
+/* v94 1080p 以上的大螢幕：對話與答題框跟著放大，不必湊近看 */
+@media(min-width:1600px) and (min-height:840px){#questUi{zoom:1.28}#equip{zoom:1.25}}
+.gear-card .gear-tag{text-shadow:none}
