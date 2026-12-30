@@ -332,6 +332,15 @@ const OFFLINE_ASSETS = [
   "assets/hd90/chars/foe-rollbug-idle.webp",
   "assets/hd94/foes/foe-hound-s.webp",
   "assets/hd94/foes/foe-hound-idle.webp",
+  /* v94 跑圖房機關 */
+  "assets/hd94/props/pendulum.webp",
+  "assets/hd94/props/ledge.webp",
+  "assets/hd94/props/ledge-broken.webp",
+  "assets/hd94/props/lift.webp",
+  "assets/hd94/props/spikes.webp",
+  "assets/hd94/props/chandelier.webp",
+  "assets/hd94/props/crack-wall.webp",
+  "assets/hd94/props/rubble-pile.webp",
   /* 首次載入不抓：舊長廊的石牆與門、還沒遇到的小怪（用到時由畫面載入） */
   "assets/hd12/corridor-far.webp",
   "assets/hd12/corridor-fore.webp",
