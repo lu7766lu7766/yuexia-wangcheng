@@ -40,6 +40,8 @@ const PRECACHE = [
   "puzzle-pipes.js?v=94",
   "zone-hall-pipes.js?v=94",
   "zone-hall.js?v=94",
+  "run-parts.js?v=94",
+  "zone-hall-run.js?v=94",
   "puzzle-rails.js?v=94",
   "zone-map.js?v=94",
   "puzzle-belts.js?v=94",
@@ -156,7 +158,6 @@ const HOME_ON_UPDATE = [
   "assets/hd86/rail.webp",
   "assets/hd93/arch-edge-stone.webp",
   "assets/hd93/well-cage.webp",
-  "assets/hd93/door-rest-arch.webp",
   "assets/hd93/ferry-boat.webp",
   "assets/hd922/hero-builder-f-idle.webp",
   "assets/hd922/hero-builder-m-idle.webp",
@@ -190,7 +191,6 @@ const OFFLINE_ASSETS = [
   "assets/hd93/step-iron-corbel.webp",
   "assets/hd93/step-crypt-corbel.webp",
   "assets/hd93/well-cage.webp",
-  "assets/hd93/door-rest-arch.webp",
   "assets/hd93/ferry-boat.webp",
   "assets/hd93/step-slot-wall.webp",
   "assets/hd93/gate-gap-grate.webp",
@@ -349,8 +349,6 @@ const OFFLINE_ASSETS = [
   "assets/hd90/trunk/bg-rift-narrow.webp",
   "assets/hd90/trunk/blank-tablet.webp",
   "assets/hd90/trunk/boss-door.webp",
-  "assets/hd90/trunk/echo-door-on.webp",
-  "assets/hd90/trunk/echo-door.webp",
   "assets/sfx9319/frame-wrong-1.wav",
   "assets/sfx90/painting-alive-1.wav",
   "assets/sfx90/frame-fall-1.wav",
@@ -847,11 +845,9 @@ const OFFLINE_ASSETS = [
   "assets/hd84/bg-ferry.webp",
   "assets/hd84/bg-hall-low.webp",
   "assets/hd84/fog-wall.webp",
-  "assets/hd84/echo-gate-off2.webp",
   "assets/hd84/i-c-scout.webp",
   "assets/hd84/i-o12.webp",
   "assets/hd84/i-a-atlas.webp",
-  "assets/hd84/echo-gate-on.webp",
   "assets/hd85/bg-hall-front.webp",
   "assets/hd85/npc-boatman.webp",
   "assets/hd85/hatch.webp",
@@ -1133,7 +1129,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

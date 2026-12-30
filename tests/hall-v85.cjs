@@ -169,6 +169,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await shot(page, `${key}-${job}-solved`);
       await textures(key);
       await page.waitForTimeout(1100);
+      if (key === 'hall-2') { /* v94 第 2 房出去是郵道長橋（跑圖走法在 run-v94），走到橋的盡頭接第 3 房 */
+        await edge(page, 'hall-r1', 'right');
+        await page.evaluate(() => { const s = battleScene; s.hero.setPosition(3400, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 3400; });
+      }
       await edge(page, next, 'right');
     }
     await solveRoom(page, 'hall-5');

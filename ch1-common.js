@@ -36,29 +36,9 @@ const Chapter1=(()=>{
     if(!w.solved.includes(WIN))w.solved.push(WIN);
     if(!S.clues.includes(CLUE))S.clues.push(CLUE);
     save(true);renderClues();
-    const lines=["信紙多了一行：「"+LETTER+"」","拿到遺物「刻名骨牌」！打開地圖，就能傳回啟用過的回音門。"];
+    const lines=["信紙多了一行：「"+LETTER+"」","拿到遺物「刻名骨牌」！打開地圖，沒去過的房間也標得出寶箱。"];
     setMsg(lines[1]);
     return {first,letter:LETTER,lines};
-  }
-
-  /* ---------- 刻名骨牌 ---------- */
-  /* 現在能不能用：回傳空字串＝可以；否則是白話的原因 */
-  function warpBlock(){
-    const s=typeof battleScene!=="undefined"?battleScene:null,room=s?.quest;
-    if(!beaten())return "還沒有刻名骨牌。";
-    if(!s||s.mode!=="quest"||!room||!s.hero?.active||s.dead)return "回到城堡房間裡才能用。";
-    if(room.busy)return "先把眼前的事做完。";
-    if(room.id!=="rest"){
-      const key=room.key,data=key&&ZONES.rooms[key];
-      if(!data||data.arena)return "守衛房裡不能用。";
-      if(room.ambushOn)return "先打退怪物。";
-      const open=room.phase==="puzzle"; /* 解謎房盤面開著時是 puzzle，不是過場 */
-      if(!open&&room.phase!=="explore")return "先把眼前的事做完。";
-      const flag=data.solve||data.puzzleFlag||(data.carry?key:"");
-      if(open||flag&&!solvedIn(Castle.zoneOf(key)).includes(flag))return "這一間的機關還沒解開。";
-    }
-    if(s.mobs?.getChildren().some(m=>!m.getData("dead")&&m.body?.enable&&Math.abs(m.x-s.hero.x)<480))return "身邊還有怪物，先甩開牠們。";
-    return "";
   }
 
   /* ---------- 課堂筆記：打贏哪一關才列哪一關 ----------
@@ -93,7 +73,7 @@ const Chapter1=(()=>{
     return out;
   }
 
-  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes,solvedBoards};
+  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,notes,solvedBoards};
 })();
 
 /* Boss 房（zone-ch1.js 的 onWin）呼叫：發章末獎勵，要列在結算卡的字交給 Boss 房 */

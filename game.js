@@ -1317,7 +1317,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel","ch1BoardModal","lorePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -2993,7 +2993,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;

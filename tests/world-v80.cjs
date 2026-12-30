@@ -35,7 +35,7 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   await page.evaluate(() => { battleScene.hp = 30; battleScene.mana = 5; });
   await enterRoom(page, 2925); assert.equal(await page.evaluate(() => S.posX), 2925);
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '走進來不會自己補滿'); assert.ok(await page.evaluate(() => battleScene.mana) < 40);
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore'); /* 站上升降籠就回去 */
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '沒喝泉水就離開也不會補'); await enterRoom(page, 2925);
   await page.evaluate(() => { S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
   await goto(page, 540); await mark(page, 'new'); await page.keyboard.press('ArrowUp');
@@ -49,7 +49,7 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   await page.evaluate(() => openJobPanel()); assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), true);
   await choose(page, '存到紀錄格'); assert.equal(await page.evaluate(() => slotMode === 'save' && !$('slotPanel').classList.contains('hidden')), true);
   await page.evaluate(() => { saveToSlot(0); closeSlots(); }); assert.equal(await page.evaluate(() => !!readSlots()[0]), true);
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore'); /* 站上升降籠就回去 */
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 2925) < 60, '回到原來那扇門前');
 });
 

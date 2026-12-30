@@ -10,7 +10,6 @@
     ...Object.fromEntries(["shutter"].map(n=>["t-"+n,ART+n+".webp"])),
     ...Object.fromEntries(["chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
     "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
-    "p93-rest-arch":"assets/hd93/door-rest-arch.webp",
     /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
     "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp",
     /* 東翼的地圖室捷徑礦車：跟 zone-map.js 同鍵同檔 */
@@ -62,6 +61,7 @@
       const s=room.s,id="c:"+d.id;
       if(typeof Castle!=="undefined"&&!Castle.canSpawnMob(room.key,id))return {};
       s.addCandle(d.x);const c=s.candles.at(-1);let gone=false;
+      if(d.y!==undefined)c.y=d.y-30; /* 擺在石台上的燭台 */
       return {update:()=>{if(!gone&&(!c.active||!c.getData("on"))){gone=true;Castle.markMobKilled(room.key,id)}}};
     },
     /* 舊長廊尾端寶箱（點亮三間，鐵柵升起） */
@@ -148,13 +148,15 @@
   const room=(key,o)=>({name:NAMES[key],node:key,width:1700,ledge:"stone",bgTop:true,gaps:[],platforms:[],bgm:"explore",hints:[],things:[],...o});
 
   Object.assign(ZONES.rooms,{
+    /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪裡進來、出去回哪」 */
+    "rest":room("rest",{width:1170,restBack:{zone:"trunk-hall",at:"restDoor"},goal:"目標：在月光泉歇一會"}),
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
-      alias:{trialDoor:"to-trial","door-pro-02":"to-hall1","hall-ladder":"short-hall"}, /* v93 門與梯子改成升降籠 */
+      alias:{trialDoor:"to-trial","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"short-hall"}, /* v93 門與梯子改成升降籠 */
       goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊兩台升降籠，一台到信使大廳，一台到月光試煉場。",
       things:[
         {type:"candle",id:"a",x:390},
-        {type:"door",id:"restDoor",x:540,to:"rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
+        {type:"rest-mark",id:"rest-mark",x:540},
         {type:"c1rift",id:"rift",x:700},
         {type:"zone-sign",id:"sign-short",x:900,text:"信使大廳",when:()=>hallShortcutOpen()},
         {type:"candle",id:"b",x:990},
@@ -177,7 +179,7 @@
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
-    "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",
+    "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",width:2130, /* 原本回音門撐出來的寬度留著，右邊的東西才不擠 */
       mobs:[[640,"grimoire"],[1150,"skeleton"]],
       steps:[{x1:760,x2:940,top:360},{x1:920,x2:1100,top:250},{x1:800,x2:980,top:140}], /* v93 三階通往回信室頂口 x890（避開 x640 籠與 x1210 Boss 門） */
       alias:{"stairs-down":"from-east","door-pro-05":"to-reply1","reply-ladder":"short-reply"},
@@ -186,7 +188,7 @@
         {type:"hallchest",id:"hall-chest",x:250,sign:390},
         {type:"candle",id:"a",x:540},
         {type:"zonedoor",id:"door-boss",x:1210,zone:"boss"},
-        {type:"candle",id:"b",x:1380},
+        {type:"candle",id:"b",x:1380},{type:"candle",id:"d",x:1900},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
       steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256},{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}], /* v93 左上兩階往分揀前廳（避開地面 x200～350 的捷徑籠），右邊兩階往上層迴廊 */
@@ -225,7 +227,7 @@
     rooms:{
       "trunk-hall":{name:"底層大廳",kind:"trunk",grid:{x:0,y:0,w:2,h:1},bg:"t-bg-hall-low",ledge:"stone",bgm:"explore",width:1700},
       "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700,chests:["trunk-bat"]},
-      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:1700,echoId:"echo-trunk"},
+      "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:2130},
       "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170,chests:["trunk-wolf"]},
       "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"},
       "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:"t-bg-trial",ledge:"stone",bgm:"explore",width:1700}
@@ -244,7 +246,7 @@
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
-        {id:"to-rest",dir:"down",to:"rest",at:"exit",kind:"door"},
+        {id:"restDoor",dir:"down",to:"rest",at:"exit",pass:"ride",stopOnly:true,x:540,w:100,land:[440,GROUND_Y]}, /* v94 搭升降籠下去歇腳 */
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
         {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
         {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
@@ -268,7 +270,7 @@
           ready:()=>zoneShortOpen("pro-05","reply-short"),
           needMsg:"這台升降籠要從回信室那一邊放下來。"}
       ],
-      "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"to-rest",kind:"door"}],
+      "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"restDoor",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]}],
       "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"ride",stopOnly:true,x:165,land:[290,GROUND_Y]}]
     }
   });

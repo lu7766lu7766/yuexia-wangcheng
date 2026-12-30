@@ -446,6 +446,7 @@ const Castle={
     const room=z?(Object.hasOwn(z.rooms,rawRoom)?rawRoom:""):rawRoom;
     const rest=typeof w.rest==="object"&&w.rest&&!Array.isArray(w.rest)&&castleOkId(w.rest.room)
       ?{zone:id(w.rest.zone),room:id(w.rest.room),id:id(w.rest.id)}:null;
+    if(rest?.zone==="pro-01"&&rest.room==="court")rest.room="court-rest"; /* v94 前庭的歇腳門改成走得進去的房間 */
     const zones={};
     if(typeof w.zones==="object"&&w.zones&&!Array.isArray(w.zones)){
       for(const [zid,zv] of Object.entries(w.zones)){

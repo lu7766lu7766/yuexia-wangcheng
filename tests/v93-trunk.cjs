@@ -220,10 +220,10 @@ test('主幹正反向開口與舊入口屬於原分區，Castle.check() 無錯',
 test('11 主幹歇腳間從 x540 進去、從泉水回程口回主幹', { timeout: 90000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-hall', 'from-west');
-  await walk(page, 540); await page.walkInput.use(); await settled(page, 'rest'); await still(page);
+  await walk(page, 540); await settled(page, 'rest'); await still(page); /* 站上升降籠就下去 */
   await walk(page, await run(page, () => REST_ROOM.exit));
-  await page.walkInput.use(); await settled(page, 'trunk-hall'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 540) < 10);
+  await settled(page, 'trunk-hall'); await still(page);
+  assert.ok(Math.abs((await where(page)).x - 440) < 10);
 });
 
 for (const mobile of [false, true]) {
@@ -608,14 +608,14 @@ for (const job of JOBS) {
   });
 }
 
-test('49 岔路廳歇腳間從 x310 進去，從月光泉回岔路廳', { timeout: 90000 }, async t => {
+test('49 岔路廳歇腳間從 x430 進去，從月光泉回岔路廳', { timeout: 90000 }, async t => {
   const page = await open(t);
   await gates(page, ['ch1-stack']);
   await enter(page, 'ch1-fork', 'to-lift');
-  await walk(page, 310); await page.walkInput.use(); await settled(page, 'ch1-rest'); await still(page);
+  await walk(page, 430); await settled(page, 'ch1-rest'); await still(page);
   await walk(page, await run(page, () => REST_ROOM.exit));
-  await page.walkInput.use(); await settled(page, 'ch1-fork'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 310) < 10);
+  await settled(page, 'ch1-fork'); await still(page);
+  assert.ok(Math.abs((await where(page)).x - 540) < 10);
 });
 
 test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', { timeout: 90000 }, async t => {
