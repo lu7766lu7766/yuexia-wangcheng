@@ -24,7 +24,7 @@ if (!process.env.PLAYWRIGHT_MODULE) {
 }
 
 /* 量真實時間、下載量、記憶體或聲音的測試不快轉 */
-const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|offline|boot-recovery|motion-regression|fx-pool)/;
+const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|music-v|offline|boot-recovery|motion-regression|fx-pool)/;
 const SPLIT = 45; /* 原速超過這麼多秒的檔拆成一條一條，免得最後等一個大檔 */
 const TIMES = path.join(ROOT, 'tests/timings.json'), times = fs.existsSync(TIMES) ? JSON.parse(fs.readFileSync(TIMES, 'utf8')) : {};
 const esc = s => '^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$';

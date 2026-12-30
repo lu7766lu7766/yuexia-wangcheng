@@ -125,6 +125,7 @@ const Lore={
    (this.now.full?`<span class="lore-bonus">${htmlText(c.region)}知識卡收滿！鍛造碎片 +1</span>`:"");
   el.classList.toggle("is-calm",!!battleScene.fxReduced);
   el.hidden=false;
+  if(this.now.full&&!this.now.rang&&typeof musicJingle==="function"){this.now.rang=true;musicJingle("lore")}
   this.place(el);
  },
  hide(){if(this.el)this.el.hidden=true},

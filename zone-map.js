@@ -1416,7 +1416,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-03",{
     name:"地圖室",prefix:"地圖室",chapter:"pro",stageId:"pro-03",gateKey:"地圖室",legacyDefaultOpen:true,built:true,
-    start:"map-1",fallback:"trunk-hall",bgm:"search",
+    start:"map-1",fallback:"trunk-hall",bgm:"atlas",
     chests:["map-c1","map-c2","map-c3"],
     shorts:["trunk"],
     solved:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],
