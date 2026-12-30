@@ -73,8 +73,27 @@ const Chapter1=(()=>{
     return null;
   }
   const notes=()=>Object.keys(STAGES).filter(cleared).map(stageResult).filter(Boolean);
+  /* v94 課堂筆記收錄第 1 章已解開的網頁石板（不改存檔格式） */
+  const BOARD_ROOMS={
+    stack:["2","3","4","5","7","8"],
+    frames:["2","3","4","5","7","8"],
+    giant:["2","3","4","5","7","8"]
+  };
+  const BOARD_TITLES={
+    "stack-2":"宵禁公告","stack-3":"失物招領","stack-4":"石匠煮湯","stack-5":"值夜表","stack-7":"大掃除","stack-8":"石骨城導覽",
+    "frames-2":"傳送目錄","frames-3":"斷崖圖鑑","frames-4":"換乘表","frames-5":"語音圖鑑","frames-7":"雙層密室","frames-8":"畫廊手冊",
+    "giant-2":"公所首頁","giant-3":"訪客登記","giant-4":"公所地標","giant-5":"夜間通行證","giant-7":"閘門／升空","giant-8":"巨人啟用單"
+  };
+  function solvedBoards(){
+    const out=[];
+    for(const [z,rooms] of Object.entries(BOARD_ROOMS)){
+      const s=solvedIn("ch1-"+z);
+      for(const r of rooms){const key=z+"-"+r;if(s.includes(key))out.push({zone:z,roomId:r,key,title:BOARD_TITLES[key]||key})}
+    }
+    return out;
+  }
 
-  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes};
+  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes,solvedBoards};
 })();
 
 /* Boss 房（zone-ch1.js 的 onWin）呼叫：發章末獎勵，要列在結算卡的字交給 Boss 房 */
@@ -121,13 +140,13 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
 
   if(d.style==="cliff"){ /* 右緣高崖：人被崖壁擋住，蝠飛過崖頂才上得去 */
     const x=d.x,top=d.top,w=(room.data.width||1170)+s.padR-x+20,h=B-top+80;
-    c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
+    const face=c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
     const rock=s.add.graphics().setDepth(2.71); /* 崖面的橫向岩層和裂縫 */
     for(const [y,a,len] of [[top+74,14,70],[top+138,40,62],[top+196,8,96]]){
       rock.lineStyle(4,0x05040c,.6).lineBetween(x+a,y,x+a+len,y+7);rock.lineStyle(2,0xaab4e6,.28).lineBetween(x+a,y+5,x+a+len,y+12);
     }
     rock.lineStyle(3,0x05040c,.7).lineBetween(x+58,top+30,x+46,top+70).lineBetween(x+46,top+70,x+62,top+112);
-    room.walls.push({x:x+4,half:4,solid:true,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
+    room.walls.push({x:x+4,half:4,solid:true,art:face,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
       on:()=>s.hero.body.bottom>top+4});
     return {};
   }

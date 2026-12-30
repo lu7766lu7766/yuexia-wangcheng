@@ -59,6 +59,21 @@ const LESSONS=[
   {btn:"skill-jump",icon:"▲",text:()=>(isDesktop()?"按 "+KeyInput.first("jump"):"按「跳躍」")+"\n跳起來"},
   {btn:"skill-atk",icon:"⚔︎",text:()=>(isDesktop()?"按 "+KeyInput.first("attack"):"按「攻擊」")+"\n揮一下"},
   {btn:"skill-dash",icon:"✦",text:job=>(CLASS_SKILLS[job].hold?"按住":"按")+(isDesktop()?" "+KeyInput.first("skill")+"\n":"\n")+"「"+skillName(job)+"」"}];
+/* v94 練習石碑的圖用自己的鍵：換房時各區的圖會放掉，這一張不屬於任何區，邊走邊練到哪一間都在 */
+const LESSON_STONE="lesson-stone",LESSON_STONE_URL="assets/hd82/sign-stone.webp",LESSON_SLAB="lesson-slab";
+function lessonStoneKey(scene){
+  const key=[LESSON_STONE,"sign-stone","p-sign-stone"].find(k=>scene.textures.exists(k));
+  if(key)return key;
+  if(!scene.textures.exists(LESSON_SLAB)){
+    const g=scene.make.graphics({add:false});
+    g.fillStyle(0x151a2c,1).fillRoundedRect(14,8,198,272,{tl:92,tr:92,bl:6,br:6});
+    g.lineStyle(7,0x596483,1).strokeRoundedRect(14,8,198,272,{tl:92,tr:92,bl:6,br:6});
+    g.lineStyle(2,0xb9c2dc,.6).strokeRoundedRect(24,18,178,256,{tl:82,tr:82,bl:4,br:4});
+    g.fillStyle(0x3a425e,1).fillRoundedRect(2,262,222,18,4);
+    g.generateTexture(LESSON_SLAB,226,280);g.destroy();
+  }
+  return LESSON_SLAB;
+}
 const LESSON_SCENE={
   /* 石碑、頭上符號、該按的鍵：換一課就換一次 */
   lessonStep(){
@@ -68,15 +83,21 @@ const LESSON_SCENE={
     let b=this.board;
     if(!b){
       const x=this.mode==="quest"?PIER_BOARD_X[0]:900; /* 建石碑時房間物件還沒生出來，看模式就好 */ /* 雲渡口：下船處與船夫之間；長廊：兩扇門之間的空牆 */
-      const stone=this.add.image(0,0,["sign-stone","p-sign-stone"].find(k=>this.textures.exists(k))||"__WHITE").setOrigin(.5,1);
+      const art=lessonStoneKey(this),dark=art===LESSON_SLAB; /* 圖不在就畫深色石板，絕不用白方塊 */
+      const stone=this.add.image(0,0,art).setOrigin(.5,1);
       stone.setDisplaySize(226,280);
-      const ink={fontFamily:FLOAT_FONT,fontStyle:"bold",color:"#3b2410",align:"center",padding:{top:2,bottom:2}};
-      const head=this.add.text(5,-175,"",{...ink,fontSize:"16px",color:"#7a5426"}).setOrigin(.5);
+      const ink={fontFamily:FLOAT_FONT,fontStyle:"bold",color:dark?"#f3e6c8":"#3b2410",align:"center",padding:{top:2,bottom:2}};
+      const head=this.add.text(5,-175,"",{...ink,fontSize:"16px",color:dark?"#e0c27e":"#7a5426"}).setOrigin(.5);
       const body=this.add.text(5,-132,"",{...ink,fontSize:"20px",lineSpacing:9}).setOrigin(.5);
       const root=this.add.container(x,GROUND_Y+8,[stone,head,body]).setDepth(6.4);
       const bubble=this.add.graphics().fillStyle(0x140c1e,.92).fillCircle(0,0,19).lineStyle(3,0xf3d27a,1).strokeCircle(0,0,19).fillStyle(0xf3d27a,1).fillTriangle(-7,17,7,17,0,27);
       const glyph=this.add.text(0,0,"",{fontSize:"23px",fontStyle:"bold",color:"#ffe694",padding:{top:2,bottom:2}}).setOrigin(.5);
       b=this.board={root,head,body,icon:this.add.container(this.hero.x,GROUND_Y-160,[bubble,glyph]).setDepth(12),glyph};
+      if(dark)this.loadSceneImage?.(LESSON_STONE,LESSON_STONE_URL,()=>this.board===b).then(ok=>{
+        if(!ok||this.board!==b)return;
+        stone.setTexture(LESSON_STONE).setDisplaySize(226,280);
+        head.setColor("#7a5426");body.setColor("#3b2410");
+      });
     }
     b.head.setText("第 "+(i+1)+" 課　共 "+LESSONS.length+" 課");b.body.setText(L.text(job));b.glyph.setText(L.icon);
     if(b.btn!==L.btn){this.unflashLesson();b.btn=L.btn;flashKey(L.btn,600000)}
@@ -85,9 +106,21 @@ const LESSON_SCENE={
     for(const el of document.querySelectorAll("."+(this.board?.btn||"hint-none"))){clearTimeout(el.flashTimer);el.classList.remove("hint-flash")}
   },
   /* 每幀：符號跟著主角；主角走遠了，石碑挪到畫面裡 */
+  /* v94 四步沒做完就快走出碼頭：石碑挪到右緣提醒一次，只提醒、不擋路 */
+  nudgeLesson(){
+    const b=this.board;
+    if(this.lessonNudged||this.quest?.key!=="cloud-pier"||!this.practicing||this.hero.x<PIER_NUDGE_X)return;
+    this.lessonNudged=true;
+    const left=LESSONS.length-this.tutStep;
+    b.nudge=this.time.now+4200;b.root.x=PIER_NUDGE_STONE_X;
+    b.head.setText("練習還沒做完");b.body.setText("還剩 "+left+" 步\n邊走邊練也行");
+    showTip($("tutorialMsg"),"練習還剩 "+left+" 步。想邊走邊練也可以。",true);
+  },
   stepLesson(){
     const b=this.board;if(!b)return;
     const h=this.hero,cam=this.cameras.main;
+    this.nudgeLesson();
+    if(b.nudge&&this.time.now>=b.nudge){b.nudge=0;this.lessonStep()}
     b.icon.setPosition(h.x,h.body.top-34+(this.fxReduced?0:Math.sin(this.time.now/220)*4)).setVisible(!this.heroMark?.kind);
     const vx=b.root.x-cam.scrollX;
     if(vx<90||vx>1080){

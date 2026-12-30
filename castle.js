@@ -453,6 +453,10 @@ const Castle={
         zones[zid]=this.validZoneSave(zv,zid);
       }
     }
+    /* v94 存檔點、點亮過的燈、Boss 倒下時打到哪一段：沒有就不放欄位（舊存檔維持原樣） */
+    const sp=w.savepoint,f=w.fallen,lamps=castleList(w.lamps);
+    const savepoint=sp&&(sp.kind==="lamp"||sp.kind==="spring")&&castleOkId(sp.room)?{kind:sp.kind,zone:id(sp.zone),room:sp.room}:null;
+    const fallen=f&&castleOkId(f.room)&&[1,2,3].includes(f.stage)?{room:f.room,stage:f.stage}:null;
     const echoesAllow=hasReg?this.knownEchoes():null;
     const rewardsAllow=hasReg?this.knownRewards():null;
     return {
@@ -463,7 +467,8 @@ const Castle={
       rest,
       echoes:castleList(w.echoes,echoesAllow),
       rewards:castleList(w.rewards,rewardsAllow),
-      zones
+      zones,
+      ...(savepoint?{savepoint}:{}),...(lamps.length?{lamps}:{}),...(fallen?{fallen}:{})
     };
   },
   world(){
@@ -556,6 +561,7 @@ const Castle={
     const parts=[];
     const cw=state?.castle;
     if(cw)parts.push(cw.zone+":"+cw.room+":"+cw.entry);
+    if(cw?.savepoint)parts.push("save:"+cw.savepoint.kind+":"+cw.savepoint.room);
     for(const z of Object.values(this.zones)){
       const sid=z.stageId||z.id;
       const w=cw?.zones?.[z.id]||state?.quest?.[sid]?.world;

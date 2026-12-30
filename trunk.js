@@ -119,12 +119,13 @@
     /* 月光試煉場（舊長廊的變身示範）：斷橋的風、鐵柵 */
     trial(room,d){
       const s=room.s;
-      room.walls.push({x:d.wind,half:5,solid:false,on:()=>s.form==="人",msg:()=>"橋下的風太大，跳不過去。用狼衝，或變蝠飛過去。"});
+      room.walls.push({x:d.wind,half:5,solid:false,gap:true,on:()=>s.form==="人",msg:()=>"橋下的風太大，跳不過去。用狼衝，或變蝠飛過去。"});
       const fence=s.textures.exists("t-fence-iron");
-      if(fence)for(let i=-1;i<=1;i++){const im=s.add.image(d.fence+i*17,GROUND_Y+6,"t-fence-iron").setOrigin(.5,1).setDepth(6.6);im.setScale(262/im.height)}
-      else zoneImg(s,"t-shutter",d.fence,GROUND_Y+6,262,6.6,70);
+      const bars=[];
+      if(fence)for(let i=-1;i<=1;i++){const im=s.add.image(d.fence+i*17,GROUND_Y+6,"t-fence-iron").setOrigin(.5,1).setDepth(6.6);im.setScale(262/im.height);bars.push(im)}
+      else bars.push(zoneImg(s,"t-shutter",d.fence,GROUND_Y+6,262,6.6,70));
       softShadow(s,d.fence,GROUND_Y+4,90,16,.7);
-      room.walls.push({x:d.fence,half:22,solid:true,on:()=>s.form!=="霧"&&s.hero.body.bottom>GROUND_Y-252,
+      room.walls.push({x:d.fence,half:22,solid:true,art:bars,shake:()=>bars.forEach(im=>Barrier.shake(s,im)),on:()=>s.form!=="霧"&&s.hero.body.bottom>GROUND_Y-252,
         msg:()=>"鐵柵擋住了：用霧穿過去，或用蝠從上面飛過。"});
       return {};
     },

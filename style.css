@@ -479,6 +479,7 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .weapon-ico{width:34px;height:34px;flex:0 0 auto;image-rendering:auto;
  filter:drop-shadow(0 2px 3px #000)}
 .job .weapon-line{margin:6px 0 4px;color:var(--gold2)}
+.job .pick{display:none} /* v94 手機卡片的一句話選角建議（下面矮畫面才顯示） */
 .preview-card .weapon-ico{width:30px;height:30px}
 
 /* ---- 命運骰 / 裝備欄 / 地圖 ---- */
@@ -1014,6 +1015,7 @@ button.primary{
  #jobs .job h2{font-size:17px;margin:0}
  #jobs .job p{margin:0;font-size:12px;line-height:1.3}
  #jobs .job .desc,#jobs .job .role{display:none}
+ #jobs .job .pick{display:block;font-size:12px;line-height:1.3;color:#ffe9a8;white-space:nowrap}
  #jobs .stat{width:100%;grid-template-columns:34px 1fr 30px;font-size:12px;margin:2px 0;gap:4px}
  .select-layout .select-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 10px}
  .select-layout .select-actions p{margin:0;font-size:13px;white-space:nowrap}
@@ -2546,7 +2548,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 #questUi .q-step-opt{display:flex;align-items:center;justify-content:center;gap:6px;min-width:130px;min-height:46px;padding:4px 10px;font-size:16px;letter-spacing:0;white-space:nowrap;border:2px solid #59638f!important;background:#1b2148!important;color:#e6e9ff!important;box-shadow:none!important;text-shadow:none!important}
 .q-step-lbl{display:flex;flex-direction:column;align-items:flex-start;line-height:1.18;text-align:left}
 .q-step-lbl b{font-size:inherit;font-weight:800}
-.q-step-sub{font-size:11.5px;font-weight:600;opacity:.88;white-space:nowrap}
+.q-step-sub{font-size:13px;font-weight:600;opacity:.88;white-space:nowrap}
 #questUi .q-step-opt[data-tone="green"]{border-color:#49b372!important}#questUi .q-step-opt[data-tone="green"] svg{color:#7ee0a0}
 #questUi .q-step-opt[data-tone="blue"]{border-color:#5b97e0!important}#questUi .q-step-opt[data-tone="blue"] svg{color:#9fd0ff}
 #questUi .q-step-opt[data-tone="yellow"]{border-color:#d6a938!important}#questUi .q-step-opt[data-tone="yellow"] svg{color:#ffe07a}
@@ -2639,7 +2641,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #questUi .q-step-tab{min-width:56px;min-height:44px;font-size:14.5px;padding:2px 6px}
  .q-step-card{padding:8px 12px}.q-step-name{font-size:17px;line-height:1.35}
  #questUi .q-step-opt{min-width:130px;min-height:46px;font-size:14.5px;padding:3px 7px}
- .q-step-sub{font-size:11px}
+ .q-step-sub{font-size:15px;letter-spacing:0}
  .q-order{margin:4px 0}.q-ord-grid{gap:5px 8px}
  #questUi .q-ord-card{min-height:46px;padding:4px 8px;font-size:14.5px}
  .q-picks{gap:5px;margin:4px 0}.q-picks li{padding:4px 8px;gap:3px}
@@ -3253,11 +3255,15 @@ body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
 .q-wrong+.q-tie,.q-tie{margin:8px 0 0;color:#ffe7ae;font-weight:700}
 /* v83 分區房間右上有小地圖：「已記入旅誌」改放左上血條下面 */
 body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;left:calc(8px + env(safe-area-inset-left))}
+/* v94 答題卡與石板放大檢視開啟時隱藏「已記入旅誌」，避免遮住說明開頭 */
+body:has(#questUi:not([hidden])) #journalSaved,
+body:has(#ch1BoardModal:not(.hidden)) #journalSaved{display:none!important}
 
-/* v83 城門分區：房名橫幅下移，不蓋目標文字；手機上主角站上高台時，提示框改到腳下的地板帶 */
-body.in-zone #scr-game .room-banner{top:30%}
+/* v94 房名橫幅放最上面一格（血條和按鈕中間），出現的那 1.6 秒提示框先讓位：石板、名牌、目標文字都不會被蓋到 */
+body.in-zone #scr-game .room-banner{top:calc(4px + env(safe-area-inset-top))}
+body.in-zone.banner-on .tip-row,body.in-zone.banner-on #skipPractice{visibility:hidden}
+/* v83 手機上主角站上高台時，提示框改到腳下的地板帶 */
 @media (max-height:520px){
- body.in-zone #scr-game .room-banner{top:calc(112px + env(safe-area-inset-top))}
  body.in-zone.hero-high #scr-game .tip-row{top:auto;bottom:calc(6px + env(safe-area-inset-bottom))}
 }
 /* v83 出題面板的鍵盤說明：只有用鍵盤時才出現 */
@@ -3392,9 +3398,7 @@ body[data-input="keyboard"] .q-keys{display:block}
 }
 @media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff,.cm-icon[data-icon="here"]{animation:none}}
 /* v85 盤面房：目標併在提示框下緣；提示幾秒後收成只剩目標，盤面上方不堆字 */
-/* 盤面從 y≥95 開始：房名、提示、目標都收在它上面。房名佔最上方那一格，淡出前提示框不顯示 */
-body.in-puzzle #scr-game .room-banner{top:calc(4px + env(safe-area-inset-top))}
-body.in-puzzle.banner-on .tip-row{visibility:hidden}
+/* 盤面從 y≥95 開始：房名、提示、目標都收在它上面（房名的位置和分區房間同一套） */
 body.in-puzzle .tip-row .tutorial-msg::after{content:attr(data-goal);display:block;color:#ffd96a;font-size:.94em;line-height:1.3}
 body.in-puzzle .tip-row .tutorial-msg:empty{display:block}
 body.in-puzzle .tip-row .tutorial-msg.hint-faded{visibility:visible;opacity:1!important;font-size:0!important;line-height:0;transition:none}
@@ -3403,4 +3407,263 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  body.in-puzzle .tip-row{top:calc(4px + env(safe-area-inset-top))}
  body.in-puzzle .tip-row .tutorial-msg{font-size:13px;line-height:1.28;padding:3px 8px}
  body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:13px;line-height:1.3}
+}
+/* v94 第 1 章網頁石板放大檢視、筆記重看列與守衛答錯 HTML 示範 */
+.ch1-board-panel{z-index:92;background:rgba(6,10,20,.78);padding:12px}
+.ch1-board-card{width:min(760px,92vw);max-height:min(380px,88vh);display:flex;flex-direction:column;gap:7px;padding:10px 12px;background:#162233!important;background-image:none!important;border:2px solid #d9b465;border-radius:10px;color:#f5f2e8;text-align:left;overflow:auto}
+.ch1-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ch1-board-head button{margin:0;flex:0 0 auto}
+.ch1-board-head h2{margin:0;font-size:17px;color:#fff4d6;display:inline}
+.ch1-board-file{margin-left:8px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:#bfdbfe}
+.ch1-board-reason{margin-left:8px;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;background:#27406b;color:#fef3c7}
+.ch1-board-reason.is-err{background:#7f1d1d;color:#fee2e2}
+.ch1-board-reason.is-ok{background:#14532d;color:#dcfce7}
+.ch1-board-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;min-height:190px;flex:1 1 auto}
+.ch1-board-code{margin:0;padding:7px 8px 7px 26px;background:#0f172a;border:1px solid #334155;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.42;color:#e2e8f0;text-align:left;overflow:auto}
+.ch1-board-code li{padding:1px 4px;border-radius:3px;white-space:pre-wrap;word-break:break-word}
+.ch1-board-code li.is-hl{background:#453512;color:#fef08a}
+.ch1-board-code li.is-err{background:#5c1919;color:#fecaca}
+.ch1-board-frame-host{display:block;min-height:190px;max-height:56vh;overflow-y:auto;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.ch1-board-frame{display:block;width:100%;min-height:190px;border:0;background:#f5f2e8;pointer-events:none}
+.ch1-demo-tip{margin:0;padding:5px 9px;background:#7f1d1d;color:#fee2e2;border:1px solid #f87171;border-radius:5px;font-size:13px;font-weight:700}
+.ch1-board-hint{margin:0;font-size:12px;color:#cbd5e1;text-align:center}
+.ch1-board-panel.is-auto:not(.is-calm) .ch1-board-card{animation:ch1BoardPop .24s ease-out}
+@keyframes ch1BoardPop{from{transform:scale(.94);opacity:.4}to{transform:scale(1);opacity:1}}
+.ch1-note-boards{margin-top:8px;padding:8px;border:1px solid #334155;border-radius:6px;background:rgba(15,23,42,.55)}
+.ch1-note-boards h5{margin:0 0 6px;font-size:13px;color:#fde68a}
+.ch1-note-btns{display:flex;flex-wrap:wrap;gap:6px}
+.ch1-note-btns button{font-size:12.5px;padding:4px 9px;margin:0}
+.q-wrong-demo{margin-top:8px;display:flex;flex-direction:column;gap:4px}
+.q-wrong-demo-label{font-size:12.5px;font-weight:700;color:#fde68a;margin:0}
+.q-wrong-code{margin:0;padding:6px 8px;background:#0f172a;color:#e2e8f0;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+.q-wrong-frame{width:100%;height:120px;border:2px solid #cbd5e1;border-radius:6px;background:#f5f2e8}
+.q-intro-demo{margin-bottom:8px;padding:6px 8px;background:#0f172a;border:1px solid #d9b465;border-radius:6px}
+.q-intro-demo p{margin:0 0 4px;font-size:12.5px;color:#fde68a}
+.q-intro-demo iframe{width:100%;height:105px;border:1px solid #cbd5e1;border-radius:5px;background:#f5f2e8}
+@media (max-width:700px),(max-height:520px){
+ .ch1-board-card{width:92vw;max-height:84vh;padding:8px 10px}
+ .ch1-board-grid{grid-template-columns:1fr 1.15fr;min-height:165px;gap:6px}
+ .ch1-board-code{font-size:12px;line-height:1.38}
+ .ch1-board-frame-host{min-height:165px}
+ .ch1-board-frame{min-height:165px}
+}
+@media (prefers-reduced-motion:reduce){.ch1-board-panel .ch1-board-card{animation:none!important}}
+
+/* ===== v94 知識卡（lore.js）：角落滑出卡、細看、「線索」頁收集；字最小 14px ===== */
+#loreCard{position:fixed;z-index:20;display:block;width:clamp(264px,44vw,340px);height:auto;min-height:0;margin:0;padding:6px 10px 7px;
+ border:3px double var(--gold);border-image:none;border-radius:4px;outline:1px solid #000;outline-offset:0;
+ background:linear-gradient(180deg,rgba(26,33,82,.97),rgba(10,14,42,.97));box-shadow:0 8px 22px #000b;
+ color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:14px;font-weight:400;letter-spacing:0;line-height:1.36;
+ text-align:left;text-shadow:0 1px 2px #000;white-space:normal;overflow-wrap:anywhere;cursor:pointer;animation:lore-in-left .32s ease-out}
+#loreCard[hidden]{display:none}
+@media (min-width:900px) and (min-height:600px){#loreCard{width:366px;font-size:15px}#loreCard .lore-title{font-size:20px}}
+#loreCard[data-side="right"]{animation-name:lore-in-right}
+#loreCard.is-calm{animation:none}
+#loreCard span,#loreCard b{display:block}
+#loreCard i{font-style:normal;font-weight:700;color:#9fd4ff;margin-right:6px}
+#loreCard .lore-kicker{display:flex;align-items:center;gap:5px;color:var(--gold2);font-weight:700}
+#loreCard .lore-kicker em{margin-left:auto;font-style:normal;font-weight:400;color:var(--mut);white-space:nowrap}
+#loreCard .lore-title{font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;line-height:1.3;color:var(--gold2);margin:1px 0 2px}
+#loreCard .lore-line{margin-top:1px}
+#loreCard .lore-bonus{margin-top:5px;padding-top:4px;border-top:1px solid #c9a22766;color:#ffe58a;font-weight:700}
+@keyframes lore-in-left{from{transform:translateX(-115%);opacity:0}to{transform:none;opacity:1}}
+@keyframes lore-in-right{from{transform:translateX(115%);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#loreCard{animation:none!important}}
+.lore-kicker svg,.lore-chip svg,.q-lore svg{width:14px;height:14px;flex:0 0 14px}
+#loreCard code,.lore-detail code,#loreBook code,.q-lore code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1em;letter-spacing:0;
+ background:rgba(122,184,255,.16);border-radius:3px;padding:0 3px;color:#d6ecff}
+.lore-panel{z-index:93;padding:10px}
+.lore-detail{width:min(560px,96vw);max-height:calc(100dvh - 20px);overflow-y:auto;padding:14px 18px;text-align:left;line-height:1.6;
+ background:linear-gradient(180deg,#171e4a,#0a0f2e);border:3px double var(--gold);border-radius:4px;box-shadow:0 18px 60px #000c;overflow-wrap:anywhere}
+.lore-detail .lore-kicker{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mut);font-size:14px}
+.lore-detail .lore-kicker svg{color:var(--gold2)}
+.lore-detail h2{margin:2px 0 8px;text-align:center;font-size:22px}
+.lore-part{display:grid;grid-template-columns:5.2em 1fr;gap:8px;padding:7px 0;border-top:1px solid #c9a22744}
+.lore-part i{font-style:normal;font-weight:700;color:#9fd4ff;font-size:15px}
+.lore-detail .lore-part p{margin:0;font-size:16px;line-height:1.6;text-align:left}
+.lore-detail .lore-close{display:block;margin:8px auto 0;min-width:140px;min-height:44px}
+@media (min-width:900px) and (min-height:600px){.lore-detail{width:660px;padding:20px 28px}.lore-detail h2{font-size:28px}.lore-part i{font-size:17px}.lore-detail .lore-part p{font-size:19px}}
+/* 「線索」頁：線索欄與知識卡兩張卡片上下排，整頁一起捲 */
+.tools-pane[data-tools-pane="clues"]{justify-content:flex-start;overflow-y:auto}
+.tools-pane[data-tools-pane="clues"]>.card{flex:0 0 auto;height:auto;max-height:none}
+.tools-pane .card.lore-book{justify-content:flex-start;gap:4px}
+#loreJump{min-height:44px;margin:0;padding:2px 14px;font-size:15px;color:var(--gold2)}
+#loreJump:empty{display:none}
+#loreBook h3{margin:0 0 2px;color:var(--gold2)}
+#loreBook .lore-region{width:100%}
+#loreBook h4{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:16px;color:var(--gold2);text-align:left;border-bottom:1px solid #c9a22755}
+#loreBook h4 span{color:var(--mut);font-weight:400;font-size:14px}
+#loreBook .lore-full{margin-left:auto;font-style:normal;font-size:14px;color:#241a02;background:linear-gradient(180deg,#f3d27a,#c9a227);border-radius:3px;padding:0 8px;text-shadow:none}
+.lore-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:5px}
+#loreBook .lore-chip{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;padding:3px 8px;font-size:14px;line-height:1.35;letter-spacing:0;text-align:center}
+#loreBook .lore-chip.is-locked{border:1px dashed #59638f;border-radius:4px;color:#8f9ac4;background:rgba(5,8,24,.55)}
+/* 守衛答錯：指回相關的那張卡 */
+.q-lore{margin:8px 0 0!important;text-align:center}
+.q-lore button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:2px 12px;font-size:15px;letter-spacing:0;color:var(--gold2)}
+/* ===== v94 版面：畫面不變形＋平板 =====
+   1) 原圖 1170×540（2.167）。顯示比例最低 2.06（最多只拉長 5%）：比 2.06 方的螢幕（電腦、iPad、小手機）畫布滿寬、高＝寬÷2.06，
+      上下空出的地方是石牆，放血條、按鈕與按鍵。比 2.06 寬的手機橫拿不套，一個像素都不變。
+      觸控裝置上三成、下七成；電腦下面只留按鍵說明列，其餘給上面的血條與按鈕。
+   2) 按鍵依螢幕短邊放大：短邊 500→700px 平順過渡，≥700px 攻擊約短邊 15%；手機（短邊 <500px）維持原樣。
+   3) 平板的血條、上方按鈕、選角版面放大。判斷只看觸控與尺寸，不看瀏覽器名稱（iPad Safari 自稱 Mac）。 */
+@media(max-aspect-ratio:206/100){
+ #scr-game{--stage-h:calc(100vw / 2.06);--stage-gap:calc(100% - var(--stage-h));
+  --stage-bottom:calc(var(--stage-gap)*.7);--stage-top:calc(var(--stage-gap) - var(--stage-bottom));
+  background-color:#0a0c1c;
+  background-image:linear-gradient(180deg,rgba(4,5,16,.52) 0,rgba(10,12,34,.22) 30%,rgba(10,12,34,.26) 70%,rgba(2,3,10,.74) 100%),url("assets/hd13/ui-stone.webp");
+  background-size:100% 100%,340px 340px}
+ body[data-input="keyboard"] #scr-game{--stage-bottom:min(46px,calc(var(--stage-gap)*.45))}
+ #scr-game #phaser-wrap{top:var(--stage-top);bottom:auto;height:var(--stage-h)!important}
+ body #scr-game #phaser-wrap{box-shadow:0 0 0 1px #d9b14a,0 0 0 3px #120d06,0 0 0 4px rgba(217,177,74,.42),0 0 22px 6px rgba(0,0,0,.66)!important}
+ body[data-input="touch"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}
+ body[data-input="keyboard"] #scr-game .hotkey-row{bottom:calc(2px + env(safe-area-inset-bottom))}
+ body[data-input="keyboard"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}
+}
+/* 一般寬螢幕電腦（例如 1366×768、1280×720）上方空帶只有 55～80px：血條與按鈕收小一號，剛好放進去、不壓畫面 */
+@media(max-aspect-ratio:206/100) and (min-aspect-ratio:17/10) and (max-height:900px) and (min-height:521px) and (hover:hover) and (pointer:fine){
+ #scr-game .game-top{padding:1px 12px 0}
+ #scr-game #domHud{width:236px;padding:2px 10px 2px 4px;gap:8px;top:2px}
+ #scr-game #domHud .hud-avatar,#scr-game #domHud .hud-avatar-ring{width:40px;height:40px}
+ #scr-game #domHud .hud-bar{height:17px}
+ #scr-game #domHud .hud-bar.mp-bar{height:14px}
+ #scr-game #domHud .hud-bar.exp-bar{height:5px}
+ #scr-game .game-top .hud-ico{width:54px!important;gap:0}
+ #scr-game .game-top .hud-gem{width:38px;height:38px}
+ #scr-game .game-top .hud-gem svg{width:21px!important;height:21px!important}
+ #scr-game .game-top .hud-ico small{font-size:11.5px;line-height:1.15}
+ #scr-game .tip-row{top:4px}
+ #scr-game .tip-row .tutorial-msg{font-size:15px;line-height:1.3;padding:2px 12px}
+}
+
+/* 平板觸控鍵：以攻擊鍵圓心為原點，跳躍、職技、魔法沿內圈弧線，變身鍵在外圈（角度從左下往正上方） */
+@media(min-width:500px) and (min-height:500px){
+ body[data-input="touch"] .skill-cluster{
+  --A:min(140px,15vmin,max(58px,58px + (100vmin - 500px)*.235));
+  --K:min(98px,10.5vmin,max(46px,46px + (100vmin - 500px)*.1375));
+  --T:min(80px,8.5vmin,max(36px,36px + (100vmin - 500px)*.1175));
+  --G:clamp(12px,1.8vmin,18px);--lift:0px;
+  --R1:calc((var(--K) + var(--G))*1.33);--R2:calc(var(--R1) + var(--K)/2 + var(--T)/2 + var(--G));
+  right:calc(14px + env(safe-area-inset-right));bottom:calc(18px + var(--lift) + env(safe-area-inset-bottom));
+  width:calc(var(--R2) + var(--A)/2 + var(--T)/2);height:calc(var(--R2) + var(--A)/2 + var(--T)/2)}
+ body[data-input="touch"] .tf-row{right:0;bottom:0;width:0;height:0}
+ /* --x／--y＝按鍵圓心離攻擊鍵圓心往左、往上幾倍半徑；自訂過位置的鍵（ctl-custom）不套 */
+ body[data-input="touch"] .skill:not(.ctl-custom):not(.skill-atk){
+  right:max(-2px,calc(var(--A)/2 + var(--x)*var(--r) - var(--hit)/2));
+  bottom:max(-6px,calc(var(--A)/2 + var(--y)*var(--r) - var(--hit)/2))}
+ body[data-input="touch"] .skill-jump{--r:var(--R1);--x:.99;--y:-.139}
+ body[data-input="touch"] .skill-dash{--r:var(--R1);--x:.788;--y:.616}
+ body[data-input="touch"] .skill-magic{--r:var(--R1);--x:.105;--y:.995}
+ body[data-input="touch"] .tf-row .t-wolf{--r:var(--R2);--x:.743;--y:.669}
+ body[data-input="touch"] .tf-row .t-bat{--r:var(--R2);--x:.946;--y:.326}
+ body[data-input="touch"] .tf-row .t-mist{--r:var(--R2);--x:.998;--y:-.07}
+ body[data-input="touch"] .skill-magic .skill-state{font-size:max(10px,calc(var(--K)*.2))}
+ body[data-input="touch"] #scr-game.layout-edit .skill .skill-label{font-size:max(10px,calc(var(--K)*.2))}
+ body[data-input="touch"] #joyBase{--J:min(230px,24vmin,max(132px,132px + (100vmin - 500px)*.2));--lift:0px;
+  width:var(--J);height:var(--J);
+  left:calc(var(--J)/2 + 24px + env(safe-area-inset-left));top:calc(100% - var(--J)/2 - 22px - var(--lift) - env(safe-area-inset-bottom))}
+}
+/* 直拿平板：拇指握在下三分之一，按鍵整組稍微抬高 */
+@media(min-width:700px) and (min-height:900px) and (orientation:portrait){
+ body[data-input="touch"] .skill-cluster,body[data-input="touch"] #joyBase{--lift:6vh}
+}
+
+/* 平板的血條與上方按鈕 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:600px){
+ #scr-game{--hud-w:clamp(280px,39vmin,360px);--ico-w:clamp(62px,8.4vmin,78px);--gem:clamp(54px,7vmin,68px)}
+ #scr-game .game-top{padding-top:calc(2px + env(safe-area-inset-top))}
+ #scr-game #domHud{width:var(--hud-w);padding:5px 14px 5px 8px;gap:12px;top:calc(4px + env(safe-area-inset-top))}
+ #scr-game #domHud .hud-avatar,#scr-game #domHud .hud-avatar-ring{width:var(--gem);height:var(--gem)}
+ #scr-game #domHud .hud-avatar-ring{padding:8px}
+ #scr-game .hud-lv-badge{font-size:13px;line-height:17px;padding:0 8px}
+ #scr-game #domHud .hud-bar{height:clamp(22px,2.8vmin,28px)}
+ #scr-game #domHud .hud-bar.mp-bar{height:clamp(19px,2.4vmin,24px)}
+ #scr-game #domHud .hud-bar.exp-bar{height:8px}
+ #scr-game #domHud .hud-bar span{font-size:clamp(13px,1.8vmin,16px)}
+ #scr-game #domHud .hud-bar.mp-bar span{font-size:clamp(12px,1.6vmin,15px)}
+ #scr-game .game-top .hud-ico{width:var(--ico-w)!important;gap:0}
+ #scr-game .game-top>span:last-child{gap:10px!important}
+ #scr-game .game-top .hud-gem{width:var(--gem);height:var(--gem)}
+ #scr-game .game-top .hud-gem svg{width:calc(var(--gem)*.56)!important;height:calc(var(--gem)*.56)!important}
+ #scr-game .game-top .hud-ico small{font-size:clamp(13px,1.7vmin,16px);line-height:1.15}
+ /* 放大後，提示框、守衛血條、Boss 血條都要讓開左上血條與右上按鈕 */
+ #scr-game .tip-row,#scr-game:has(#btnReset:not([hidden])) .tip-row{
+  left:calc(var(--hud-w) + 20px + env(safe-area-inset-left));right:calc(var(--ico-w)*3 + 40px + env(safe-area-inset-right))}
+ #scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(var(--ico-w)*4 + 50px + env(safe-area-inset-right))}
+ #scr-game .tip-row .tutorial-msg{font-size:clamp(16px,2.1vmin,20px)}
+ #scr-game .quest-bar{top:calc(18px + env(safe-area-inset-top));left:calc(var(--hud-w) + 24px + env(safe-area-inset-left));right:calc(var(--ico-w)*3 + 44px + env(safe-area-inset-right));width:auto;max-width:520px;margin:0 auto;transform:none}
+ #scr-game .boss-top,#scr-game .boss-toast{left:calc(var(--hud-w) + 20px + env(safe-area-inset-left));right:calc(var(--ico-w)*3 + 40px + env(safe-area-inset-right))}
+ #scr-game .boss-toast{top:calc(78px + env(safe-area-inset-top));max-width:calc(100% - var(--hud-w) - var(--ico-w)*3 - 60px)}
+ body #scr-game #mapRosterBtn{left:calc(12px + env(safe-area-inset-left));top:calc(104px + env(safe-area-inset-top));height:40px;font-size:15px}
+ body.in-zone #journalSaved{top:calc(104px + env(safe-area-inset-top))}
+}
+/* 直拿平板：上方空間多、左右窄，提示框與血條改放到血條下面那一列 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:900px) and (orientation:portrait){
+ #scr-game .tip-row,#scr-game:has(#btnReset:not([hidden])) .tip-row,#scr-game .quest-bar,#scr-game .boss-top{left:16px;right:16px;top:calc(112px + env(safe-area-inset-top))}
+ #scr-game .boss-toast{left:16px;right:16px;top:calc(176px + env(safe-area-inset-top));max-width:calc(100% - 32px)}
+ body.in-zone #scr-game .room-banner,body.in-puzzle #scr-game .room-banner{top:calc(112px + env(safe-area-inset-top))}
+}
+
+/* 平板選角：卡片貼合內容、圖與字放大，整組垂直置中 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:600px){
+ #scr-select{justify-content:center;justify-content:safe center;padding:calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+ #scr-select>h2{font-size:clamp(26px,4vmin,40px);line-height:1.25;margin:0 0 12px;text-align:center}
+ #scr-select>.h2-rule{margin:0 auto 14px;flex:0 0 auto}
+ #scr-select .select-layout{flex:0 0 auto;width:100%;max-width:1240px;margin:0 auto;grid-template-columns:minmax(230px,28%) minmax(0,1fr);gap:14px}
+ #scr-select .select-layout>div:last-child{gap:12px}
+ #scr-select .preview-card{justify-content:center;gap:8px;padding:14px}
+ #scr-select .hero-preview{width:100%;height:min(440px,46vh);max-width:100%}
+ #scr-select .preview-card h2{font-size:clamp(20px,3vmin,30px)}
+ #scr-select .preview-card p{font-size:clamp(14px,1.9vmin,18px)}
+ #scr-select .gender-row button{min-height:52px;min-width:104px;font-size:clamp(17px,2.3vmin,22px)}
+ #scr-select #jobs{flex:0 0 auto;gap:12px}
+ #scr-select #jobs .job{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:4px;padding:10px 12px 26px;text-align:center}
+ #scr-select #jobs .job .portrait{flex:0 0 auto;height:auto;margin:0 0 4px;padding:8px 4px 0}
+ #scr-select #jobs .job .mini-hero{width:100%;height:min(330px,max(130px,calc(100vh - 550px)));height:min(330px,max(130px,calc(100dvh - 550px)))} /* 卡片其餘內容固定約 550px，立繪吃剩下的高度，整頁不用捲 */
+ #scr-select #jobs .job h2{font-size:clamp(23px,3.3vmin,34px);margin:2px 0}
+ #scr-select #jobs .job p{font-size:clamp(15px,1.95vmin,19px);line-height:1.4;margin:0}
+ #scr-select #jobs .job .small{display:block;font-size:clamp(13px,1.7vmin,17px);min-height:4.2em}
+ #scr-select #jobs .job .weapon-line{margin:2px 0}
+ #scr-select #jobs .job .weapon-ico,#scr-select .preview-card .weapon-ico{width:32px;height:32px}
+ #scr-select #jobs .job .stat{flex:none;margin:3px 0;font-size:clamp(14px,1.8vmin,18px);grid-template-columns:2.8em minmax(0,1fr) 2.8em;gap:8px}
+ #scr-select #jobs .job .stat .track{height:clamp(13px,1.8vmin,18px)}
+ #scr-select .select-actions{display:flex;justify-content:center;align-items:center;gap:14px;padding:10px 16px}
+ #scr-select .select-actions p{font-size:clamp(16px,2.1vmin,20px);margin:0}
+ #scr-select .select-actions input{min-height:52px;font-size:19px;width:6em}
+ #scr-select .select-actions button{min-height:56px;font-size:clamp(18px,2.4vmin,22px);padding:6px 20px;margin:0}
+ #scr-select .select-actions .big{font-size:clamp(20px,2.8vmin,26px);padding:6px 30px}
+}
+/* 直拿平板選角：立繪橫排在上、三張職業卡在下 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:900px) and (orientation:portrait){
+ #scr-select .select-layout{grid-template-columns:minmax(0,1fr)}
+ #scr-select .preview-card{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto auto auto 1fr;align-items:center;justify-items:center;column-gap:12px}
+ #scr-select .preview-card .arch-wrap{grid-column:1;grid-row:1/-1;width:100%}
+ #scr-select .preview-card #previewName{grid-column:2;grid-row:2}
+ #scr-select .preview-card #previewRole{grid-column:2;grid-row:3}
+ #scr-select .preview-card .gender-row{grid-column:2;grid-row:4}
+ #scr-select .preview-card>p:last-child{grid-column:2;grid-row:5}
+ #scr-select .hero-preview{height:min(360px,23vh)}
+ #scr-select #jobs .job .mini-hero{height:min(270px,20vh)}
+ #scr-select .gender-row{display:flex;gap:10px}
+}
+
+/* 直拿平板的裝備頁：左右兩欄太窄、分頁字會折行，改成上下排，分頁圖在上字在下 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:900px) and (orientation:portrait){
+ #scr-main #equip.gear-view{grid-template-columns:minmax(0,1fr);align-content:safe center;gap:12px}
+ #equip .gear-hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center;column-gap:14px}
+ #equip .gear-hero h3{grid-column:1/-1;font-size:22px}
+ #equip .gear-doll{width:100%}
+ #equip .gear-stats div{font-size:17px;line-height:1.9}
+ #equip .gear-tab{flex-direction:column;gap:2px;min-height:68px;font-size:16px;white-space:nowrap}
+ #equip .gear-tab img{width:34px;height:34px}
+ #equip .gear-cards{grid-template-columns:repeat(2,minmax(0,1fr));max-height:30vh}
+ #charCard #charTitle{font-size:17px}
+}
+
+/* 直拿提示：手機照舊；平板可以按「直著也能玩」收起來 */
+#rotateOk,#rotateHint .rotate-tablet{display:none}
+@media(orientation:portrait) and (pointer:coarse) and (min-width:700px) and (min-height:600px){
+ #rotateHint .rotate-handset{display:none}
+ #rotateHint .rotate-tablet{display:block}
+ #rotateOk{display:block;min-height:56px;margin-top:18px;padding:6px 28px;font-size:20px}
+ body.rotate-ok #rotateHint{display:none}
 }
