@@ -485,7 +485,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":77},"swing-wrench":{"n":4,"job":"mechanic","v":77},"throw-wrench":{"n":2,"job":"mechanic"},"charge":{"n":3,"v":77},"cast-bolt":{"n":4,"job":"appraiser","v":59},"cast-heavy":{"n":2,"job":"appraiser","v":59},"hit-hammer":{"n":4,"job":"builder","v":77},"hit-wrench":{"n":4,"job":"mechanic"},"hit-magic":{"n":4,"v":59},"hit-magic-heavy":{"n":2,"job":"appraiser","v":59},"hit-claw":{"n":3,"v":77},"crit":{"n":2,"v":77},"kill":{"n":3,"v":77},"light":{"n":3,"v":77},"guard":{"n":3,"job":"builder"},"hurt":{"n":3,"v":77},"dash":{"n":3,"v":77},"jump":{"n":3,"v":77},"land":{"n":3},"land-hard":{"n":2,"v":77},"quake":{"n":1,"job":"builder"},"blades":{"n":1,"job":"mechanic","v":77},"stars":{"n":1,"job":"appraiser","v":77},"swing-claw":{"n":3,"v":77},"wolf":{"n":1,"v":77},"bat":{"n":1},"mist":{"n":1,"v":77},"revert":{"n":1,"v":77},"boom":{"n":1},"crash":{"n":1},"door":{"n":1,"v":77},"foe-warn":{"n":1,"v":77},"foe-roar":{"n":2,"v":77},"foe-paper":{"n":2,"v":77},"foe-ink":{"n":2,"v":77},"foe-spell":{"n":2,"v":77},"foe-blade":{"n":2,"v":77},"prop-stamp":{"n":2,"v":77},"prop-spark":{"n":2,"v":77},"door-locked":{"n":1,"v":77},"gear-equip":{"n":2,"v":77},"shield-break":{"n":1,"v":77},"boss-heavy":{"n":1,"v":77},"npc-talk":{"n":2,"v":77},"ui-click":{"n":2,"v":77},"quiz-ok":{"n":1,"v":77},"quiz-wrong":{"n":1,"v":77},"stage-clear":{"n":1,"v":77},"level-up":{"n":1,"v":77},"loot-get":{"n":1,"v":77},"heart-heal":{"n":1,"v":77},"prop-bell":{"n":1,"v":77},"save-chime":{"n":1,"v":77},"hero-revive":{"n":1,"v":77},"hero-down":{"n":1,"v":77},"gag-meow":{"n":2,"job":"builder","v":77},"gag-slap":{"n":2,"job":"mechanic","v":77},"gag-pop":{"n":2,"job":"appraiser","v":77},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":85},"chest-open":{"n":1,"v":85},"room-reset":{"n":1,"v":85,"z":"pro-02 ch1-stack ch1-giant ch1-frames"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack ch1-giant"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03 ch1-frames"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03 pro-05 ch1 ch1-stack ch1-frames"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"slab-grow":{"n":1,"v":90,"z":"ch1-stack ch1-boss"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":89,"z":"pro-05"},"frame-fall":{"n":1,"v":90,"z":"ch1-stack"},"rack-click":{"n":1,"v":90,"z":"ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant ch1-boss"},"portal-in":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"portal-bounce":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"giant-stand":{"n":1,"v":90,"z":"ch1-boss ch1-giant"},"name-tag-set":{"n":1,"v":90,"z":"ch1-boss"},"giant-sit":{"n":1,"v":90,"z":"ch1-giant"},"wing-flap":{"n":1,"v":90,"z":"ch1-giant"},"bird-chirp":{"n":1,"v":90,"z":"ch1-giant"},"gauge-steam":{"n":1,"v":90,"z":"ch1-giant"},"painting-alive":{"n":1,"v":90,"z":"ch1-frames"},"frame-wrong":{"n":1,"v":90,"z":"ch1-frames"}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":9319},"swing-wrench":{"n":4,"job":"mechanic","v":9319},"throw-wrench":{"n":2,"job":"mechanic","v":9319},"charge":{"n":3,"v":9319},"cast-bolt":{"n":4,"job":"appraiser","v":9319},"cast-heavy":{"n":2,"job":"appraiser","v":9319},"hit-hammer":{"n":4,"job":"builder","v":9319},"hit-wrench":{"n":4,"job":"mechanic","v":9319},"hit-magic":{"n":4,"v":9319},"hit-magic-heavy":{"n":2,"job":"appraiser","v":9319},"hit-claw":{"n":3,"v":9319},"crit":{"n":2,"v":9319},"kill":{"n":3,"v":9319},"light":{"n":3,"v":9319},"guard":{"n":3,"job":"builder","v":9319},"hurt":{"n":3,"v":9319},"dash":{"n":3,"v":9319},"jump":{"n":3,"v":9319},"land":{"n":3,"v":9319},"land-hard":{"n":2,"v":9319},"quake":{"n":1,"job":"builder","v":9319},"blades":{"n":1,"job":"mechanic","v":9319},"stars":{"n":1,"job":"appraiser","v":9319},"swing-claw":{"n":3,"v":9319},"wolf":{"n":1,"v":9319},"bat":{"n":1,"v":9319},"mist":{"n":1,"v":9319},"revert":{"n":1,"v":9319},"boom":{"n":1,"v":9319},"crash":{"n":1,"v":9319},"door":{"n":1,"v":9319},"foe-warn":{"n":1,"v":9319},"foe-roar":{"n":2,"v":9319},"foe-paper":{"n":2,"v":9319},"foe-ink":{"n":2,"v":9319},"foe-spell":{"n":2,"v":9319},"foe-blade":{"n":2,"v":9319},"prop-stamp":{"n":2,"v":9319},"prop-spark":{"n":2,"v":9319},"door-locked":{"n":1,"v":9319},"gear-equip":{"n":2,"v":9319},"shield-break":{"n":1,"v":9319},"boss-heavy":{"n":1,"v":9319},"npc-talk":{"n":2,"v":9319},"ui-click":{"n":2,"v":9319},"quiz-ok":{"n":1,"v":9319},"quiz-wrong":{"n":1,"v":9319},"stage-clear":{"n":1,"v":9319},"level-up":{"n":1,"v":9319},"loot-get":{"n":1,"v":9319},"heart-heal":{"n":1,"v":9319},"prop-bell":{"n":1,"v":9319},"save-chime":{"n":1,"v":9319},"hero-revive":{"n":1,"v":9319},"hero-down":{"n":1,"v":9319},"gag-meow":{"n":2,"job":"builder","v":9319},"gag-slap":{"n":2,"job":"mechanic","v":9319},"gag-pop":{"n":2,"job":"appraiser","v":9319},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":9319},"chest-open":{"n":1,"v":9319},"room-reset":{"n":1,"v":85,"z":"pro-02 ch1-stack ch1-giant ch1-frames"},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack ch1-giant"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03 ch1-frames"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"pro-03 pro-05 ch1 ch1-stack ch1-frames"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"slab-grow":{"n":1,"v":90,"z":"ch1-stack ch1-boss"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":9319,"z":"pro-05"},"frame-fall":{"n":1,"v":90,"z":"ch1-stack"},"rack-click":{"n":1,"v":90,"z":"ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant ch1-boss"},"portal-in":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"portal-bounce":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"giant-stand":{"n":1,"v":90,"z":"ch1-boss ch1-giant"},"name-tag-set":{"n":1,"v":90,"z":"ch1-boss"},"giant-sit":{"n":1,"v":90,"z":"ch1-giant"},"wing-flap":{"n":1,"v":90,"z":"ch1-giant"},"bird-chirp":{"n":1,"v":90,"z":"ch1-giant"},"gauge-steam":{"n":1,"v":90,"z":"ch1-giant"},"painting-alive":{"n":1,"v":90,"z":"ch1-frames"},"frame-wrong":{"n":1,"v":9319,"z":"ch1-frames"}}/*SFX*/;
 /* z＝只有這幾區會用的機關音效（空白分隔）：進到那一區才下載，不算進第一次載入 */
 const zoneSounds=zone=>Object.keys(SFX_FILES).filter(k=>SFX_FILES[k].z?.split(" ").includes(zone));
 const sfxPath=(name,i)=>"assets/sfx"+(SFX_FILES[name].v||58)+"/"+name+"-"+i+".wav"; /* v＝哪一版換過，換音檔一律換資料夾 */
@@ -500,7 +500,7 @@ function sfxCues(kind,opts={}){
       if(job==="appraiser")return [["charge",[.3,.34,.6][stage],[1.12,1.04,.9][stage]]];
       if(job==="mechanic")return stage===2?[["throw-wrench"]]:[["swing-wrench",.9,stage?.95:1.05]];
       return [["swing-hammer",[.8,.88,1][stage],[1.1,1.02,.88][stage]]];
-    case "cast":return stage===2?[["cast-heavy"]]:[["cast-bolt",.9,stage?.95:1.04]]; /* 法球離開杖尖的那一刻 */
+    case "cast":return stage===2?[["cast-heavy"]]:[["cast-bolt",.72,stage?.95:1.04]]; /* 法球離開杖尖的那一刻 */
     case "magicStart":return [["charge",.9,.8]];
     case "magic":return [[{builder:"quake",mechanic:"blades",appraiser:"stars"}[job]]];
     case "hit":{
@@ -508,8 +508,8 @@ function sfxCues(kind,opts={}){
       if(opts.crash)return [["crash"]];
       if(!src)return [["light",.8]];
       const cues=src==="magic"&&job==="appraiser"&&stage===2?[["hit-magic-heavy"]]:[["hit-"+src,([.88,.94,1][stage]||1)*(src==="wrench"?.62:1),[1.05,1,.9][stage]||1]];
-      if(opts.crit)cues.push(["crit",.75]);
-      if(opts.killed)cues.push(["kill",.8]);
+      if(opts.crit)cues.push(["crit",.55]);
+      if(opts.killed)cues.push(["kill",.58]);
       return cues;
     }
     case "hurt":return [["hurt"]];
@@ -526,11 +526,15 @@ function sfxCues(kind,opts={}){
   return SFX_FILES[kind]?[[kind,SFX_MIX[kind]||1,opts.rate||1]]:[]; /* 依情境命名的聲音：事件名就是檔名 */
 }
 /* 實戰混音後的微調：預兆要最先聽到，怒吼不炸耳 */
-const SFX_MIX={"foe-warn":1.7,"foe-roar":.7,"shield-break":1.25,"prop-spark":1.1,"ui-click":1.3,"boss-heavy":.85};
+const SFX_MIX={"foe-warn":1.45,"foe-roar":.65,"shield-break":1.1,"boss-heavy":.85,"quiz-ok":.82,"quiz-wrong":.78,"puzzle-solved":.86,
+  "gag-meow":.65,"gag-slap":.65,"gag-pop":.65};
 const WARN_CLEAR={ms:320,gain:.5,kinds:["attack","hit","land","dash"]}; /* 預兆響起的瞬間，自己的動作聲退一步 */
 /* 新聲音缺檔時，用最接近的合成音頂替 */
-const SFX_BACKUP={"foe-roar":"hurt","foe-warn":"door","foe-paper":"dash","foe-ink":"dash","foe-spell":"dash","foe-blade":"dash","prop-stamp":"land","prop-bell":"reveal","prop-spark":"heal",
-  "door-locked":"land","gear-equip":"land","shield-break":"starfall","boss-heavy":"starfall","hero-down":"hurt","hero-revive":"heal","quiz-wrong":"land","ui-click":"land","npc-talk":"land"};
+const SFX_BACKUP={"foe-roar":"dread","foe-warn":"dread","foe-paper":"dash","foe-ink":"cast","foe-spell":"cast","foe-blade":"dash",
+  "prop-stamp":"land","prop-bell":"reveal","prop-spark":"cast","door-locked":"latch","gear-equip":"latch","ui-click":"latch","save-chime":"latch",
+  "loot-get":"latch","chest-open":"door","gag-meow":"dash","gag-slap":"hit","gag-pop":"cast","npc-talk":"dash",
+  "quiz-wrong":"dread","order-wrong":"dread","frame-wrong":"dread","quiz-ok":"reveal","puzzle-solved":"reveal","stage-clear":"reveal","level-up":"reveal",
+  "shield-break":"starfall","boss-heavy":"starfall","hero-down":"hurt","hero-revive":"heal","heart-heal":"heal"};
 const AudioSfx=(()=>{
  const MAX_VOICES=10,MASTER_LEVEL=.9;
  const COOLDOWN_MS={attack:45,cast:45,magic:90,hit:38,hurt:90,jump:75,land:110,door:180,reveal:140,transform:90,heal:80,"ui-click":60,"foe-warn":120,"foe-spell":60,"shield-break":120};
@@ -696,7 +700,7 @@ const AudioSfx=(()=>{
     tone(ctx,dest,{at:base,type:"triangle",f0:390*mul,f1:185*mul,dur:.068,atk:.004,gain:.04});
    }else if(job==="appraiser"){
     burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:960*mul,ff1:380*mul,q:2.1,dur:.088,atk:.007,gain:.04});
-    tone(ctx,dest,{at:base,type:"sine",f0:620*mul,f1:340*mul,dur:.095,atk:.005,gain:.042});
+    tone(ctx,dest,{at:base,type:"triangle",f0:286*mul,f1:173*mul,dur:.095,atk:.005,gain:.042});
    }else{
     burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:640*mul,ff1:210*mul,q:1.6,dur:.105,atk:.009,gain:.052});
     tone(ctx,dest,{at:base,type:"triangle",f0:235*mul,f1:96*mul,dur:.095,atk:.005,gain:.048});
@@ -705,7 +709,7 @@ const AudioSfx=(()=>{
    const crit=!!opts.crit,light=!!opts.light;
    tone(ctx,dest,{at:base,type:"triangle",f0:crit?245:light?260:195,f1:light?110:56,dur:crit?.11:light?.072:.09,atk:.003,gain:crit?.08:light?.046:.068});
    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:crit?1450:light?1750:1050,ff1:420,q:1.5,dur:.048,atk:.003,gain:crit?.052:.04});
-   if(crit)tone(ctx,dest,{at:base+.006,type:"sine",f0:880,f1:587.3,dur:.085,atk:.004,gain:.035});
+   if(crit)burstNoise(ctx,dest,buf,{at:base,ff0:2100,ff1:820,q:2.4,dur:.08,atk:.003,gain:.046});
   }else if(kind==="hurt"){
    tone(ctx,dest,{at:base,type:"sawtooth",f0:265,f1:102,dur:.16,atk:.005,gain:.05,filter:"lowpass",ff0:880,ff1:320});
    tone(ctx,dest,{at:base,type:"triangle",f0:136,f1:54,dur:.14,atk:.004,gain:.05});
@@ -713,6 +717,10 @@ const AudioSfx=(()=>{
    synth(ctx,dest,buf,"transform",{form:"霧"});
   }else if(kind==="magic"){
    synth(ctx,dest,buf,opts.job==="mechanic"?"dash":"attack",{job:opts.job,stage:2});
+  }else if(kind==="cast"){
+   const heavy=opts.stage===2;
+   tone(ctx,dest,{at:base,type:"triangle",f0:heavy?220:350,f1:heavy?78:140,dur:heavy?.24:.13,atk:.005,gain:.048});
+   burstNoise(ctx,dest,buf,{at:base,ff0:1250,ff1:430,q:1.4,dur:.14,atk:.005,gain:.055});
   }else if(kind==="stardive"){
    tone(ctx,dest,{at:base,type:"sine",f0:900,f1:180,dur:.26,atk:.02,gain:.04});
   }else if(kind==="starfall"){
@@ -721,42 +729,42 @@ const AudioSfx=(()=>{
   }else if(kind==="dash"||kind==="boom"){
    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:1750,ff1:370,q:1.1,dur:.138,atk:.033,gain:.085});
   }else if(kind==="jump"){
-   const form=opts.form||"人";
-   if(form==="霧"){
-    tone(ctx,dest,{at:base,type:"sine",f0:280,f1:470,dur:.1,atk:.012,gain:.032});
-   }else{
-    const wolf=form==="狼";
-    tone(ctx,dest,{at:base,type:"triangle",f0:wolf?195:235,f1:wolf?395:465,dur:.082,atk:.005,gain:wolf?.044:.04});
-    burstNoise(ctx,dest,buf,{at:base,filter:"highpass",ff0:1250,ff1:700,q:.9,dur:.042,atk:.004,gain:.018});
-   }
+   const mist=opts.form==="霧",wolf=opts.form==="狼";
+   burstNoise(ctx,dest,buf,{at:base,ff0:mist?700:1180,ff1:mist?300:580,q:1.2,dur:mist?.11:.07,atk:.005,gain:.072});
+   if(!mist)tone(ctx,dest,{at:base,type:"sine",f0:wolf?136:178,f1:85,dur:.052,atk:.003,gain:.034});
   }else if(kind==="land"){
    const hard=!!opts.hard;
    tone(ctx,dest,{at:base,type:hard?"triangle":"sine",f0:hard?148:118,f1:hard?45:54,dur:hard?.095:.065,atk:.004,gain:hard?.056:.035});
    burstNoise(ctx,dest,buf,{at:base,filter:"lowpass",ff0:hard?680:500,ff1:220,q:1,dur:hard?.066:.042,atk:.004,gain:hard?.035:.022});
   }else if(kind==="door"){
-   tone(ctx,dest,{at:base,type:"triangle",f0:196,f1:146.8,dur:.2,atk:.01,gain:.048});
-   tone(ctx,dest,{at:base+.03,type:"sine",f0:392,f1:392,dur:.16,atk:.008,gain:.04});
-   tone(ctx,dest,{at:base+.09,type:"sine",f0:587.33,f1:587.33,dur:.2,atk:.008,gain:.042});
+   synth(ctx,dest,buf,"latch",{});
+   tone(ctx,dest,{at:base+.025,type:"triangle",f0:202,f1:109,dur:.24,atk:.012,gain:.066});
+  }else if(kind==="latch"){
+   burstNoise(ctx,dest,buf,{at:base,ff0:1810,ff1:670,q:2.1,dur:.063,atk:.003,gain:.095});
+   tone(ctx,dest,{at:base+.012,type:"triangle",f0:414,f1:351,dur:.051,atk:.003,gain:.037});
+  }else if(kind==="dread"){
+   tone(ctx,dest,{at:base,type:"sawtooth",f0:166,f1:81,dur:.22,atk:.008,gain:.071,filter:"lowpass",ff0:790,ff1:335});
+   burstNoise(ctx,dest,buf,{at:base,ff0:1020,ff1:355,q:2,dur:.14,atk:.006,gain:.062});
   }else if(kind==="reveal"){
-   tone(ctx,dest,{at:base,type:"triangle",f0:523.25,f1:523.25,dur:.22,atk:.007,gain:.088});
-   tone(ctx,dest,{at:base+.065,type:"triangle",f0:659.25,f1:659.25,dur:.24,atk:.007,gain:.084});
-   tone(ctx,dest,{at:base+.13,type:"sine",f0:783.99,f1:783.99,dur:.28,atk:.008,gain:.088});
-   tone(ctx,dest,{at:base+.135,type:"sine",f0:1046.5,f1:1046.5,dur:.24,atk:.008,gain:.048});
+   /* 同一個鐘擊的非整數倍泛音，高頻先消退。 */
+   for(const [f0,dur,gain] of [[171,.42,.075],[286,.34,.048],[493,.25,.038],[743,.12,.028]]){
+    tone(ctx,dest,{at:base,type:"sine",f0,dur,atk:.005,gain});
+   }
   }else if(kind==="transform"){
    if(opts.revert){
-    tone(ctx,dest,{at:base,type:"triangle",f0:493.88,f1:293.66,dur:.15,atk:.008,gain:.036});
+    tone(ctx,dest,{at:base,type:"triangle",f0:262,f1:125,dur:.15,atk:.008,gain:.036});
     burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:720,ff1:320,q:1.4,dur:.11,atk:.008,gain:.022});
    }else{
     const f=opts.form||"狼";
-    const f0=f==="蝙蝠"?370:f==="霧"?311.13:293.66,f1=f==="蝙蝠"?740:f==="霧"?523.25:587.33;
+    const f0=f==="蝙蝠"?395:f==="霧"?224:168,f1=f==="蝙蝠"?184:f==="霧"?152:88;
     tone(ctx,dest,{at:base,type:"triangle",f0,f1,dur:.19,atk:.008,gain:.046});
-    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:420,ff1:1100,q:1.6,dur:.14,atk:.01,gain:.028});
+    burstNoise(ctx,dest,buf,{at:base,filter:"bandpass",ff0:940,ff1:420,q:1.6,dur:.14,atk:.01,gain:.049});
    }
   }else if(kind==="heal"){
-   tone(ctx,dest,{at:base,type:"sine",f0:587.33,f1:587.33,dur:.11,atk:.006,gain:.068});
-   tone(ctx,dest,{at:base+.055,type:"sine",f0:880,f1:880,dur:.13,atk:.006,gain:.068});
+   tone(ctx,dest,{at:base,type:"sine",f0:297,f1:218,dur:.19,atk:.013,gain:.059});
+   burstNoise(ctx,dest,buf,{at:base,ff0:750,ff1:475,q:1.2,dur:.14,atk:.012,gain:.041});
   }else{
-   synth(ctx,dest,buf,SFX_BACKUP[kind]||"reveal",kind==="boss-heavy"?{big:true}:{});
+   synth(ctx,dest,buf,SFX_BACKUP[kind]||"land",kind==="boss-heavy"?{big:true}:{});
   }
  }
  function resumeCtx(ctx,fromGesture){
@@ -866,7 +874,7 @@ const AudioSfx=(()=>{
   const voice=playBank(ctx,cues,WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
   chainSpell(kind,opts,voice);
   if(opts?.hold&&voice?.src){stopHeld(kind);held.set(kind,voice)}
-  if(!voice&&kind!=="cast")synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
+  if(!voice)synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
   return true;
  }
  function setMuted(next){
