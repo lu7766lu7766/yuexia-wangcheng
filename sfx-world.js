@@ -17,7 +17,7 @@ const SfxWorld=(()=>{
   const MATERIALS=["bone","paper","stone","ink","iron","spirit","bird","bug","wood","flesh"];
   /* 房間背景 → 地面。沒列到的一律當石頭。 */
   const FLOOR={
-    "z-bg-bridge":"wood","z-bg-belfry":"wood","m-bg-map-room":"wood","h-bg-front":"wood","h-bg-bridge":"wood","h-bg-water":"stone","h-bg-tower":"stone",
+    "z-bg-bridge":"wood","z-bg-belfry":"wood","m-bg-map-room":"wood","h-bg-front":"wood","run-bg-rampart":"stone","run-bg-catacomb":"stone","run-bg-clockhall":"metal",
     "z-bg-engine":"metal","h-bg-pipe":"metal","s-bg-front":"metal","s-bg-belt":"metal","s-bg-main":"metal",
     "m-bg-mine":"earth","c1s-bg-quarry":"earth","c1g-bg-works":"earth",
     /* 跑圖房的背景名（還沒有這些房也沒關係） */

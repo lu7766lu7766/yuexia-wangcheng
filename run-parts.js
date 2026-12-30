@@ -1,34 +1,35 @@
 "use strict";
 /* v94 跑圖房的機關零件：崩落石台、移動平台、擺錘刀、地刺、落下吊燈、裂牆、寶箱剪影、畫板，
-   加一個管「安全落腳點、遭遇波次、近景剪影」的控制器。房間資料直接擺 {type:"run-…"}，做法見 docs/v94/跑圖與新怪.md。
-   掉下去或踩到機關只扣 8% 血（不會因此倒下），回到最近一次踩穩的石台。圖都是現場畫的，之後可換成正式圖。 */
+   加一個管「安全落腳點、遭遇波次」的控制器。房間資料直接擺 {type:"run-…"}，做法見 docs/v94/跑圖與新怪.md。
+   掉下去或踩到機關只扣 8% 血（不會因此倒下），回到最近一次踩穩的石台。道具圖在 assets/hd94/props/，沒載到時退回程式畫的。 */
 const RUN_TRAP={ratio:.08,again:900,safe:1200,edge:40};
 const RUN_CRUMBLE={shake:.5,gone:3};
 const RUN_SPIKE={off:1.4,on:.9,warn:.4,height:30};
 const RUN_LAMP={sway:.6,gravity:2200,down:2.4,damage:60};
-const RUN_BLADE_R=28;
+const RUN_BLADE={w:46,up:20,down:40};
 
-/* 正式素材的固定路徑：圖還沒到或載入失敗，零件就用程式畫的樣子。size.json 記每樣道具「可站的上緣」在圖裡往下幾像素 */
-const RUN_ART={dir:"assets/hd94/",size:null,
-  props:{"run-crumble":"ledge-broken","run-mover":"lift","run-blade":"pendulum","run-spikes":"spikes","run-lamp":"chandelier","run-wall":"crack-wall"}};
-/* 一間房要抓哪些圖（Castle.roomTextures 會一起載）；房間資料的 art 是背景名 */
+/* 正式道具圖（assets/hd94/props/）。下面的像素位置照同資料夾的 size.json 與原圖量好寫死 */
+const RUN_PROPS="assets/hd94/props/";
+const RUN_NEEDS={"run-crumble":["ledge","ledge-broken"],"run-mover":["lift"],"run-blade":["pendulum"],"run-spikes":["spikes"],"run-lamp":["chandelier"],"run-wall":["crack-wall","rubble-pile"]};
+const RUN_DECOR={brazier:[80,242],candelabra:[52,262],banner:[105,17],books:[122,165],"big-gear":[144,292],sarcophagus:[76,302]}; /* 對齊點：底邊中央或掛點 */
+/* 一間房要抓哪些道具圖（Castle.roomTextures 會一起載） */
 function runArtFiles(key){
   const d=typeof ZONES!=="undefined"&&ZONES.rooms[key];if(!d)return [];
-  const names=new Set((d.things||[]).map(t=>RUN_ART.props[t.type]).filter(Boolean));
-  return [...(d.art?[["run-bg-"+d.art,RUN_ART.dir+"bg/"+d.art+".webp"]]:[]),...[...names].map(n=>["run-art-"+n,RUN_ART.dir+"props/"+n+".webp"])];
+  const names=new Set((d.things||[]).flatMap(t=>t.type==="run-decor"?[t.name]:RUN_NEEDS[t.type]||[]));
+  return [...names].map(n=>["run-art-"+n,RUN_PROPS+n+".webp"]);
 }
-const runArt=(s,name)=>s.textures.exists("run-art-"+name)?"run-art-"+name:null;
-/* 站得上去的道具：寬度照石台，可站的上緣對齊 top */
-function runSlab(s,name,fallback,x,top,w){
-  const key=runArt(s,name);if(!key)return stoneImage(s,fallback,x,top,6.2);
-  const src=s.textures.get(key).getSourceImage(),e=RUN_ART.size?.[name],stand=e?.top??e?.stand??0;
-  return s.add.image(x,top,key).setOrigin(0,stand/src.height).setScale(w/src.width).setDepth(6.2);
+const runArt=(s,name)=>s.textures.exists("run-art-"+name);
+/* 道具圖的一塊（原圖像素 crop），讓原圖的 (ox,oy) 這一點落在 (x,y)；沒載到回 null，零件改用程式畫的 */
+function runPiece(s,name,x,y,crop,[ox,oy],sx,sy=sx){
+  if(!runArt(s,name))return null;
+  const im=s.add.image(x,y,"run-art-"+name);
+  if(crop)im.setCrop(...crop);
+  return im.setOrigin(ox/im.width,oy/im.height).setScale(sx,sy);
 }
 
 /* 這間房的共用狀態：第一個用到的零件建立 */
 function runCtl(room){
   if(room.run)return room.run;
-  if(!RUN_ART.size){RUN_ART.size={};fetch(RUN_ART.dir+"props/size.json").then(r=>r.ok?r.json():{}).then(j=>{RUN_ART.size=j}).catch(()=>{})}
   const s=room.s;
   const run=room.run={hazards:[],safe:null,at:-1e9,falls:0, /* safe＝null：還沒踩穩過，用進房的落點（那時缺口修正過了） */
     near:x=>Math.abs(s.hero.x-x)<640,
@@ -117,10 +118,9 @@ function runChain(s,x,depth,alpha){
   return s.add.tileSprite(x,0,8,10,key).setOrigin(.5,0).setTileScale(.5).setDepth(depth).setAlpha(alpha);
 }
 
-/* {type:"run-course",waves:[{zone:[a,b],mobs:[...]}],backdrop:"bridge"|"pipes"|"tower"} 主角走進 zone 才出那一波 */
+/* {type:"run-course",waves:[{zone:[a,b],mobs:[...]}]} 主角走進 zone 才出那一波 */
 function runCoursePart(room,d){
   const s=room.s,run=runCtl(room),sent=new Set();
-  if(d.backdrop&&!s.fxReduced)runBackdrop(s,d.backdrop,room.data.width);
   return {
     waves:d.waves||[],sent,
     update(){
@@ -136,40 +136,13 @@ function runCoursePart(room,d){
   };
 }
 
-/* 近一層的剪影，走動時比背景快，看得出深度。減少動畫時不畫。只畫一段（寬 period），用重複貼圖鋪滿 */
-const RUN_BACK={
-  bridge:{period:390,left:-130,draw(g){
-    const dark=0x070a18,rim=0x6f86c8;
-    g.fillStyle(dark,.42).fillRect(10,90,34,400).fillRect(0,80,54,16);
-    g.fillTriangle(2,80,27,42,52,80);
-    g.lineStyle(2,rim,.28).lineBetween(44,96,44,470);
-    for(const at of [27,27-390]){ /* 垂下來的索跨到下一段：兩邊都畫才接得起來 */
-      g.lineStyle(3,dark,.45).beginPath();
-      for(let i=0;i<=16;i++){const t=i/16,px=at+390*t,py=92+Math.sin(Math.PI*t)*150;i?g.lineTo(px,py):g.moveTo(px,py)}
-      g.strokePath();
-    }
-  }},
-  pipes:{period:420,left:-90,draw(g){
-    g.fillStyle(0x070a18,.42).fillRect(10,0,34,480);
-    for(const y of [64,236,400])g.fillRoundedRect(1,y,52,20,5);
-  }},
-  tower:{period:380,left:-140,draw(g){
-    g.fillStyle(0x070a18,.45).fillRect(40,0,50,480);
-    g.fillTriangle(2,480,40,260,40,480);g.fillTriangle(128,480,90,260,90,480);
-    for(let y=120;y<420;y+=140){g.fillStyle(0xffd98a,.14).fillRoundedRect(58,y,14,32,{tl:7,tr:7,bl:0,br:0})}
-  }}
-};
-function runBackdrop(s,kind,width){
-  const speed=.5,span=(width-1170)*speed+1170+400,b=RUN_BACK[kind]||RUN_BACK.tower,key="run-g-back-"+kind;
-  if(!s.textures.exists(key)){const g=s.make.graphics({x:0,y:0},false);b.draw(g);g.generateTexture(key,b.period,512);g.destroy()}
-  return s.add.tileSprite(b.left,0,span+200,512,key).setOrigin(0,0).setDepth(1.6).setScrollFactor(speed,0);
-}
-
 /* {type:"run-crumble",x1,x2,top} 站上去抖 0.5 秒掉下去，3 秒後長回來 */
 function runCrumblePart(room,d){
   const s=room.s,run=runCtl(room),top=d.top??GROUND_Y,w=d.x2-d.x1,mid=(d.x1+d.x2)/2,ledge={x1:d.x1,x2:d.x2,top,lift:true};
   for(const x of [d.x1+10,d.x2-10])runChain(s,x,2.6,.4).setSize(8,top);
-  const img=runSlab(s,"ledge-broken",runSlabKey(s,"crk",w),d.x1,top,w);
+  /* 完好時是帶裂痕的石台（偏暖色，和不會掉的台分得出來），掉下去換成碎開的那張 */
+  const k=w/324,img=runPiece(s,"ledge",d.x1,top,null,[0,2],k)?.setTint(0xffd2a0).setDepth(6.2)||stoneImage(s,runSlabKey(s,"crk",w),d.x1,top,6.2);
+  const skin=name=>{if(runArt(s,name))img.setTexture("run-art-"+name).setOrigin(0,2/img.height).setScale(k)};
   s.ledges.push(ledge);
   let state="idle",t=0,dust=0;
   const set=v=>{state=v;t=0};
@@ -178,12 +151,12 @@ function runCrumblePart(room,d){
       if(state==="idle"){if(room.rider===part){set("shake");dust=0;run.sound("door-locked",mid,{rate:.8})}return}
       t+=dt;
       if(state==="shake"&&t>=RUN_CRUMBLE.shake){
-        ledge.top=GROUND_Y+600;set("gone");run.sound("land-hard",mid,{rate:.8});
+        ledge.top=GROUND_Y+600;set("gone");skin("ledge-broken");run.sound("land-hard",mid,{rate:.8});
         s.fxDust(mid,top+10,1.1,.7);
         s.tweens.add({targets:img,y:top+150,angle:d.x1%2?7:-7,alpha:0,duration:520,ease:"Quad.in"});
       }else if(state==="gone"&&t>=RUN_CRUMBLE.gone){
         if(runTouch(s,d.x1,d.x2,top-2,top+30))return;
-        ledge.top=top;set("idle");s.tweens.killTweensOf(img);
+        ledge.top=top;set("idle");s.tweens.killTweensOf(img);skin("ledge");
         img.setPosition(d.x1,top).setAngle(0).setAlpha(0);s.tweens.add({targets:img,alpha:1,duration:260});
       }
     },
@@ -202,7 +175,9 @@ function runMoverPart(room,d){
   const s=room.s,w=d.x2-d.x1,to=d.to||{},dur=d.period??2.2,pause=d.pause??.7,cycle=dur+pause;
   const ledge={x1:d.x1,x2:d.x2,top:d.top,lift:true};
   runCtl(room);
-  const chains=[0,1].map(()=>runChain(s,d.x1,2.6,.6)),img=runSlab(s,"lift",runSlabKey(s,"mov",w),d.x1,d.top,w);
+  /* 吊板圖自帶一小段鏈子（台面上方 147px），再往上接到天花板 */
+  const k=w/324,art=runPiece(s,"lift",d.x1,d.top,null,[0,147],k)?.setDepth(6.2),img=art||stoneImage(s,runSlabKey(s,"mov",w),d.x1,d.top,6.2);
+  const chains=[0,1].map(()=>runChain(s,d.x1,2.6,.6)),hang=art?18*k:10,bare=art?147*k:0;
   /* 軌道：看得出它會走到哪裡 */
   const ex=(to.x||0),ey=(to.top??d.top)-d.top; /* 相對起點中央 */
   runBake(s,"run-g-rail-"+[ex,ey].join("_"),d.x1+w/2,d.top+8,[Math.min(0,ex)-3,Math.min(0,ey)-3,Math.abs(ex)+6,Math.abs(ey)+6],g=>{
@@ -213,7 +188,7 @@ function runMoverPart(room,d){
   let clock=(d.phase??0)*cycle*2;
   const draw=()=>{
     img.setPosition(ledge.x1,ledge.top);
-    chains.forEach((c,i)=>{c.x=i?ledge.x2-10:ledge.x1+10;c.setSize(8,Math.max(4,ledge.top))});
+    chains.forEach((c,i)=>{c.x=i?ledge.x2-hang:ledge.x1+hang;c.setSize(8,Math.max(4,ledge.top-bare))});
   };
   const part={ledge,
     step(dt){
@@ -232,33 +207,37 @@ function runMoverPart(room,d){
   return part;
 }
 
-/* {type:"run-blade",x,len,y,arc,period,phase,floor} 擺錘刀：影子先到、刀後到，刀盪到面前時跳過去（幅度小才跳得過，不要加大） */
+/* {type:"run-blade",x,len,y,arc,period,phase,floor} 擺錘刀：影子先到、刀後到，刀盪到面前時跳過去（幅度小才跳得過，不要加大）。
+   只有刀刃那一段傷人（RUN_BLADE：以刀的中心算的左右半寬與上下），柄和鏈子不傷 */
 function runBladePart(room,d){
   const s=room.s,run=runCtl(room),floor=d.floor??GROUND_Y,py=d.y??24,len=d.len??(floor-48-py);
   const arc=Phaser.Math.DegToRad(d.arc??20),period=d.period??2.6,reach=len*Math.sin(arc);
-  const arm=s.add.container(d.x,py).setDepth(7.2),art=runArt(s,"pendulum");
-  if(art){const im=s.add.image(0,0,art).setOrigin(.5,0);im.setScale(len/im.height);arm.add(im)} /* 整支擺錘：上緣是軸，下緣是刀 */
-  else{
+  const arm=s.add.container(d.x,py).setDepth(7.2),bc=len-18,k=.62; /* bc＝刀的中心離軸多遠；刀寬約 116px */
+  if(runArt(s,"pendulum")){
+    const from=40*k,shaft=bc-(322-244)*k+8-from; /* 原圖：軸頭 0～60 列、直柄 90～240、刀 244 以下（中心 322） */
+    arm.add([runPiece(s,"pendulum",0,from,[76,90,44,150],[97,90],k,shaft/150),
+      runPiece(s,"pendulum",0,0,[0,0,194,60],[97,8],k),
+      runPiece(s,"pendulum",0,bc,[0,244,194,150],[97,322],k)]);
+  }else{
     arm.add(runChain(s,0,7.2,1).setSize(8,len-40).setPosition(0,0));
     arm.add(runBake(s,"run-g-blade-"+len,0,0,[-58,len-58,116,66],g=>{
       g.fillStyle(0x3a4163,1).fillRect(-5,len-46,10,30);
       /* 月牙刀 */
       g.fillStyle(0xdfe7ff,1).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.arc(0,len-58,54,Math.PI*.74,Math.PI*.26,true);g.closePath();g.fillPath();
-      g.lineStyle(2.5,0xffffff,.95).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.strokePath();
       g.fillStyle(0xc9a227,1).fillCircle(0,len-18,8);
     }));
   }
   runBake(s,"run-g-pivot",d.x,py,[-16,-16,32,32],g=>g.fillStyle(0x0b1020,1).fillCircle(0,0,13).lineStyle(3,0xc9a227,.9).strokeCircle(0,0,13)).setDepth(2.4);
   /* 掃過的範圍一直畫在地上：走進去以前就看得出危險 */
-  const span=Math.ceil(reach+20);
+  const span=Math.ceil(reach+RUN_BLADE.w+10);
   runBake(s,"run-g-mark-"+span,d.x,floor+4,[-span-2,-3,span*2+14,6],g=>{
     g.lineStyle(3,0xe5654f,.55);
     for(let x=-span;x<span;x+=18)g.lineBetween(x,0,x+9,0);
   }).setDepth(5.4);
   const shadow=s.add.ellipse(d.x,floor+3,96,13,0x000000,.4).setDepth(5.5);
-  run.hazards.push({x1:d.x-reach-30,x2:d.x+reach+30,top:floor});
+  run.hazards.push({x1:d.x-span-12,x2:d.x+span+12,top:floor});
   let clock=(d.phase??0)*period,side=0;
-  const part={tip:{x:d.x,y:py+len},
+  const part={tip:{x:d.x,y:py+bc},
     update(time,dt){
       if(!QuestUi.open)clock+=dt/1000;
       const a=arc*Math.sin(clock*Math.PI*2/period),x=d.x+Math.sin(a)*len,y=py+Math.cos(a)*len-18;
@@ -269,28 +248,36 @@ function runBladePart(room,d){
       if(side&&now!==side)run.sound("swing-claw",d.x,{rate:.65});
       side=now;
       if(QuestUi.open||s.dead)return;
-      const b=s.heroHurtBox(),cx=Phaser.Math.Clamp(x,b.left,b.right),cy=Phaser.Math.Clamp(y,b.top,b.bottom);
-      if(Math.hypot(x-cx,y-cy)<RUN_BLADE_R&&run.trap("被擺錘刀掃到了！刀盪到面前時，跳過去。"))s.fxSpark(x,y,1.2,0xffd98a,.9);
+      if(runTouch(s,x-RUN_BLADE.w,x+RUN_BLADE.w,y-RUN_BLADE.up,y+RUN_BLADE.down)&&run.trap("被擺錘刀掃到了！刀盪到面前時，跳過去。"))s.fxSpark(x,y,1.2,0xffd98a,.9);
     }
   };
   return part;
 }
 
-/* {type:"run-spikes",x1,x2,top,off,on,phase} 地刺：縮着 1.4 秒、伸出 0.9 秒，出來前會抖 */
+/* {type:"run-spikes",x1,x2,top,off,on,phase} 地刺：縮着 1.4 秒、伸出 0.9 秒，出來前會抖。縮著的時候只剩石座，踩上去沒事 */
 function runSpikesPart(room,d){
   const s=room.s,run=runCtl(room),top=d.top??GROUND_Y,w=d.x2-d.x1,off=d.off??RUN_SPIKE.off,on=d.on??RUN_SPIKE.on,cycle=off+on;
-  runBake(s,"run-g-plate-"+w,d.x1,top,[-2,-6,w+4,12],g=>g.fillStyle(0x10132a,1).fillRect(0,-4,w,8).lineStyle(2,0xe5654f,.75).strokeRect(0,-4,w,8)).setDepth(5.6);
-  const art=runArt(s,"spikes"),n=Math.max(2,Math.floor(w/18)),gap=w/n;
-  const teeth=art?s.add.image(d.x1,top,art).setOrigin(0,1).setDisplaySize(w,RUN_SPIKE.height+6)
-    :runBake(s,"run-g-teeth-"+w,d.x1,top,[0,-RUN_SPIKE.height-1,w,RUN_SPIKE.height+2],g=>{
+  /* 原圖 304 寬：尖刺 0～82 列、石座 80～126。窄的地刺只取中間一段，尖刺才不會矮到看不見 */
+  const k=Math.max(w/304,.34),cut=w/k,cx=(304-cut)/2,sill=top+8-44*k;
+  const base=runPiece(s,"spikes",d.x1,top+8,[cx,80,cut,46],[cx,124],k);
+  let teeth=runPiece(s,"spikes",d.x1,sill,[cx,0,cut,82],[cx,82],k),tall=78*k;
+  if(base)base.setDepth(7.12);
+  else{
+    runBake(s,"run-g-plate-"+w,d.x1,top,[-2,-6,w+4,12],g=>g.fillStyle(0x10132a,1).fillRect(0,-4,w,8).lineStyle(2,0xe5654f,.75).strokeRect(0,-4,w,8)).setDepth(5.6);
+    const n=Math.max(2,Math.floor(w/18)),gap=w/n;tall=RUN_SPIKE.height;
+    teeth=runBake(s,"run-g-teeth-"+w,d.x1,top,[0,-tall-1,w,tall+2],g=>{
       for(let i=0;i<n;i++){
         const x=gap*(i+.5);
-        g.fillStyle(0xaab4d8,1).fillTriangle(x-8,0,x,-RUN_SPIKE.height,x+8,0);
-        g.fillStyle(0xeef3ff,1).fillTriangle(x-2,0,x,-RUN_SPIKE.height,x+2,0);
+        g.fillStyle(0xaab4d8,1).fillTriangle(x-8,0,x,-tall,x+8,0);
+        g.fillStyle(0xeef3ff,1).fillTriangle(x-2,0,x,-tall,x+2,0);
       }
     });
+  }
+  /* 石座底下一條暗紅：走近以前就知道這裡會刺出東西 */
+  runBake(s,"run-g-warn-"+w,d.x1,top+9,[0,-2,w,4],g=>g.fillStyle(0xe5654f,.8).fillRect(0,-1.5,w,3)).setDepth(7.13);
   teeth.setDepth(7.1);
-  const full=teeth.scaleY;teeth.scaleY=0;
+  const glint=base&&runPiece(s,"spikes",d.x1,sill,[cx,0,cut,82],[cx,82],k)?.setDepth(7.11).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.45); /* 深色地面上也看得出尖刺 */
+  const full=teeth.scaleY,point=teeth.y-tall;teeth.scaleY=0;glint?.setScale(k,0);
   run.hazards.push({x1:d.x1,x2:d.x2,top});
   let clock=(d.phase??0)*cycle,was="in";
   const part={out:false,
@@ -301,8 +288,9 @@ function runSpikesPart(room,d){
       const want=state==="out"?1:state==="warn"?.24:0;
       teeth.scaleY+=(want*full-teeth.scaleY)*Math.min(1,dt/45);
       teeth.x=d.x1+(state==="warn"?Math.sin(time/16)*2:0);
+      if(glint){glint.scaleY=teeth.scaleY;glint.x=teeth.x}
       part.out=state==="out";
-      if(part.out&&!QuestUi.open&&!s.dead&&runTouch(s,d.x1+6,d.x2-6,top-RUN_SPIKE.height+6,top+2))run.trap("被地刺扎到了！看它縮回去再過。");
+      if(part.out&&teeth.scaleY>full*.5&&!QuestUi.open&&!s.dead&&runTouch(s,d.x1+6,d.x2-6,point+4,top+2))run.trap("被地刺扎到了！看它縮回去再過。");
     }
   };
   return part;
@@ -313,9 +301,9 @@ function runLampPart(room,d){
   const s=room.s,run=runCtl(room),floor=d.floor??GROUND_Y,y=d.y??210,has=k=>s.textures.exists(k);
   const chain=runChain(s,d.x,6.4,.95).setTint(0xd8c27a);
   const drawChain=to=>chain.setSize(8,Math.max(4,to)).setVisible(true);
-  const hung=runArt(s,"chandelier")||"h-lamp";
-  const img=has(hung)?s.add.image(d.x,y,hung).setOrigin(.5,1).setDisplaySize(100,102).setDepth(6.6)
-    :s.add.rectangle(d.x,y,80,40,0xc9a227).setOrigin(.5,1).setDepth(6.6);
+  /* 正式圖只取燈盤（原圖 96 列以下），上面的鏈子另外接到天花板 */
+  const art=runPiece(s,"chandelier",d.x,y,[0,96,224,188],[112,282],.5);
+  const img=(art||(has("h-lamp")?s.add.image(d.x,y,"h-lamp").setOrigin(.5,1).setDisplaySize(100,102):s.add.rectangle(d.x,y,80,40,0xc9a227).setOrigin(.5,1))).setDepth(6.6);
   const glow=has("dress-glow")?s.add.image(d.x,y-40,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc76a).setScale(2.6).setAlpha(.45).setDepth(6.3):null;
   const shadow=s.add.ellipse(d.x,floor+3,92,13,0x000000,.34).setDepth(5.5);
   run.hazards.push({x1:d.x-56,x2:d.x+56,top:floor});
@@ -323,10 +311,13 @@ function runLampPart(room,d){
   let state="hang",t=0,v=0;
   drawChain(y-96);
   const set=k=>{state=k;t=0};
-  const show=(key,h)=>{if(has(key)){img.setTexture(key);img.setDisplaySize(100,h)}};
+  const broken=on=>{ /* 砸在地上：歪掉、壓扁 */
+    if(art)img.setAngle(on?9:0).setScale(.5,on?.28:.5);
+    else if(has("h-lamp-down")){img.setTexture(on?"h-lamp-down":"h-lamp");img.setDisplaySize(100,on?46:102)}
+  };
   const drop=()=>{set("fall");v=60;part.box=null;chain.setVisible(false);run.sound("shield-break",d.x,{rate:1.3});s.fxSpark(d.x,y-100,.9,0xffe2a0,.8)};
   const smash=()=>{
-    set("down");img.y=floor+4;show("h-lamp-down",46);glow?.setVisible(false);
+    set("down");img.y=floor+4;broken(true);glow?.setVisible(false);
     run.sound("crash",d.x);
     if(run.near(d.x))s.fxShake(200,.006);
     s.fxDust(d.x-30,floor,1.3,.8);s.fxDust(d.x+30,floor,1.3,.8);
@@ -352,7 +343,7 @@ function runLampPart(room,d){
       }else if(state==="down"){
         if(t>=RUN_LAMP.down){set("back");s.tweens.add({targets:img,alpha:0,duration:300})}
       }else if(state==="back"&&t>=1.2){
-        set("hang");s.tweens.killTweensOf(img);show(hung,102);img.setPosition(d.x,y-70).setAlpha(0);
+        set("hang");s.tweens.killTweensOf(img);broken(false);img.setPosition(d.x,y-70).setAlpha(0);
         s.tweens.add({targets:img,y,alpha:1,duration:420,ease:"Back.out"});
         drawChain(y-96);glow?.setVisible(true);part.box=box;
       }
@@ -366,14 +357,16 @@ function runLampPart(room,d){
 /* {type:"run-wall",x,flag} 裂牆：敲三下打破。整面到天花板，跳不過去 */
 function runWallPart(room,d){
   const s=room.s,run=runCtl(room),base=d.base??GROUND_Y,x0=d.x-36;
+  /* 原圖牆面左半（有裂縫、沒有窗）：一段 72×143，往上疊到天花板 */
+  const k=72/132,seg=(x,y,cut,oy)=>runPiece(s,"crack-wall",x,y,cut,[0,oy],k);
   const rubble=()=>{
-    runBake(s,"run-g-rubble-"+base,d.x,base,[-45,-18,96,20],g=>{
-      for(const [dx,w,h] of [[-30,26,13],[-2,20,9],[20,28,16],[42,14,8]]){
-        g.fillStyle(0x4a5076,1).fillRoundedRect(dx-w/2,-h,w,h,4);g.lineStyle(1.5,0x99a3cf,.7).strokeRoundedRect(dx-w/2,-h,w,h,4);
-      }
-    }).setDepth(5.6);
-    runBake(s,"run-g-stub",x0,0,[0,0,72,60],g=>{
-      g.fillStyle(0x4a5076,1).fillRect(0,0,72,20);g.fillTriangle(0,20,22,20,6,58);g.fillTriangle(44,20,72,20,60,46);
+    if(runArt(s,"rubble-pile")){
+      runPiece(s,"rubble-pile",d.x,base+4,null,[151,117],96/304).setDepth(5.6);
+      seg(x0,50,[0,210,132,92],302)?.setDepth(5.6);
+      return;
+    }
+    runBake(s,"run-g-rubble",d.x,base,[-45,-18,96,20],g=>{
+      for(const [dx,w,h] of [[-30,26,13],[-2,20,9],[20,28,16],[42,14,8]])g.fillStyle(0x4a5076,1).fillRoundedRect(dx-w/2,-h,w,h,4);
     }).setDepth(5.6);
   };
   if(room.done(d.flag)){rubble();return {broken:true}}
@@ -389,8 +382,12 @@ function runWallPart(room,d){
     }
     fill(fade(0,0,72,0,["rgba(0,0,0,0)","rgba(0,0,0,.05)","rgba(0,0,0,.5)"]),0,0,72,base);
   });
-  const art=runArt(s,"crack-wall");
-  const g=art?s.add.image(x0,0,art).setOrigin(0,0).setDisplaySize(72,base).setDepth(6.4):stoneImage(s,key,x0,0,6.4),cracks=s.add.graphics().setDepth(6.45);
+  let g;
+  if(runArt(s,"crack-wall")){
+    g=s.add.container(x0,0).setDepth(6.4);
+    for(let y=base,i=0;y>0;y-=143,i++)g.add(seg(0,y,[0,40,132,262],302).setTint(i%2?0xc9cbe8:0xffffff));
+  }else g=stoneImage(s,key,x0,0,6.4);
+  const cracks=s.add.graphics().setDepth(6.45);
   const drawCracks=()=>{
     cracks.clear();
     const lines=[[[-6,-190],[8,-140],[-10,-96],[4,-40]],[[18,-250],[2,-196],[14,-150],[-16,-118],[-8,-64]],[[-24,-30],[0,-84],[24,-112],[14,-186],[30,-220]]];
@@ -444,6 +441,13 @@ function runPeekPart(room,d){
   return {taken};
 }
 
+/* {type:"run-decor",name,x,y} 不擋路、不傷人的擺設 */
+function runDecorPart(room,d){
+  const s=room.s,at=RUN_DECOR[d.name];
+  runPiece(s,d.name,d.x,d.y??GROUND_Y,null,at,d.k??.42)?.setDepth(2.6).setTint(0xc4c8e8);
+  return {};
+}
+
 /* {type:"run-reward",x,flag} 支線寶箱：這一間的機關解開才打得開 */
 function runRewardPart(room,d){
   const chest=ZONE_PARTS.chest(room,d),open=()=>zoneWorld(room.zoneId).chests.includes(d.id);
@@ -469,5 +473,5 @@ function runTabletPart(room,d){
 
 if(typeof Castle!=="undefined")
   for(const [type,part] of [["run-course",runCoursePart],["run-crumble",runCrumblePart],["run-mover",runMoverPart],["run-blade",runBladePart],
-    ["run-spikes",runSpikesPart],["run-lamp",runLampPart],["run-wall",runWallPart],["run-peek",runPeekPart],["run-reward",runRewardPart],["run-tablet",runTabletPart]])
+    ["run-spikes",runSpikesPart],["run-lamp",runLampPart],["run-wall",runWallPart],["run-decor",runDecorPart],["run-peek",runPeekPart],["run-reward",runRewardPart],["run-tablet",runTabletPart]])
     Castle.registerPart(type,part);
