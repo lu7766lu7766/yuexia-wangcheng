@@ -83,7 +83,13 @@ function syncAuto(){
  return true}
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 /* v84 以前的自動存檔只在還沒有新的時候讀一次；新舊版分頁同時開著也各寫各的，舊版不會蓋掉新進度 */
-function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO)??"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
+function readAuto(){
+ let raw=null;
+ try{raw=localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO);const o=JSON.parse(raw??"null");
+  if(isRecord(o)&&isRecord(o.data))return o}catch(e){}
+ /* 讀不懂的自動存檔先留一份原文，之後的自動存檔才不會把它蓋掉 */
+ try{const k=AUTO_STORE+"-broken";if(raw&&raw!=="null"&&localStorage.getItem(k)!==raw)localStorage.setItem(k,raw)}catch(e){}
+ return null}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
 function journalSaved(){

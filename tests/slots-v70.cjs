@@ -140,6 +140,15 @@ test('v70 壞掉的紀錄不會讓遊戲打不開，原始資料留一份；空�
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit]), ['builder', []]);
 });
 
+test('v94 讀不懂的自動存檔先留原文：遊戲照常開、之後的自動存檔不會把它蓋掉、清除紀錄時一起清掉', { timeout: 90000 }, async t => {
+  const page = await open(t, { seed: { 'wangcheng-auto-v2': '{"data":{"job":' } }), kept = () => page.evaluate(() => localStorage.getItem('wangcheng-auto-v2-broken'));
+  assert.equal(await page.evaluate(() => readAuto()), null); assert.equal(await kept(), '{"data":{"job":');
+  await play(page);
+  await page.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
+  assert.equal(await page.evaluate(() => !!readAuto()), true, '新的一局照樣自動存檔'); assert.equal(await kept(), '{"data":{"job":');
+  assert.match(await page.evaluate(() => fetch('teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
+});
+
 test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、匯入 CSV、上次沒存成，都不算「目前這局」', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page, 'builder', '112');
