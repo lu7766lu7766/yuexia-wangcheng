@@ -228,7 +228,7 @@ test('B：跨區往返（城門守衛廳↔主幹四房）、霧牆阻擋與原�
   await page.evaluate(() => Zones.edgeGo(battleScene.quest, 'square', 'left', { at: 'edge-trunk', toX: 1080, toY: GROUND_Y }));
   await inRoom(page, 'square');
   const musicGate = await page.evaluate(() => musicCue().name);
-  assert.equal(musicGate, 'search', '城門應播放 search');
+  assert.equal(musicGate, 'gate', '城門應播放自己的主題曲 gate（v94）');
   await page.evaluate(() => Zones.edgeGo(battleScene.quest, 'trunk-west', 'right', { at: 'to-square', toX: 100, toY: GROUND_Y }));
   await inRoom(page, 'trunk-west');
 

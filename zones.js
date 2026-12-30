@@ -129,7 +129,7 @@ const Zones={
     const w=room.width||1170;
     const opX=op?(Number.isFinite(op.x)?op.x:op.dir==="left"?120:op.dir==="right"?w-120:w/2):undefined;
     /* 沒門的空房（如主幹過道）：預設站左入口或房間中央 */
-    const baseX=door?door.x:op?.land?op.land[0]:opX??(keep.startX??(room.width?120:585));
+    const baseX=door?door.x:op?.land?op.land[0]:opX??(keep.startX??(room.width?(isDesktop()?120:260):585)); /* 手機第一眼不能被搖桿蓋住 */
     const baseY=door?(door.base??GROUND_Y):op?(op.land?op.land[1]:op.y??GROUND_Y):(keep.startY??GROUND_Y);
     /* 手機左下是搖桿：進門後往房內站一點，看得出從哪扇門進來，人也不會被蓋住 */
     const x=zoneSafeX(room,door&&!isDesktop()?baseX+(baseX<585?100:-100):baseX);

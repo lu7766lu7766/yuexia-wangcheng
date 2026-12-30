@@ -92,7 +92,7 @@ const LESSON_SCENE={
       const root=this.add.container(x,GROUND_Y+8,[stone,head,body]).setDepth(6.4);
       const bubble=this.add.graphics().fillStyle(0x140c1e,.92).fillCircle(0,0,19).lineStyle(3,0xf3d27a,1).strokeCircle(0,0,19).fillStyle(0xf3d27a,1).fillTriangle(-7,17,7,17,0,27);
       const glyph=this.add.text(0,0,"",{fontSize:"23px",fontStyle:"bold",color:"#ffe694",padding:{top:2,bottom:2}}).setOrigin(.5);
-      b=this.board={root,head,body,icon:this.add.container(this.hero.x,GROUND_Y-160,[bubble,glyph]).setDepth(12),glyph};
+      b=this.board={root,head,body,icon:this.add.container(this.hero.x,GROUND_Y-182,[bubble,glyph]).setDepth(12),glyph};
       if(dark)this.loadSceneImage?.(LESSON_STONE,LESSON_STONE_URL,()=>this.board===b).then(ok=>{
         if(!ok||this.board!==b)return;
         stone.setTexture(LESSON_STONE).setDisplaySize(226,280);
@@ -121,7 +121,7 @@ const LESSON_SCENE={
     const h=this.hero,cam=this.cameras.main;
     this.nudgeLesson();
     if(b.nudge&&this.time.now>=b.nudge){b.nudge=0;this.lessonStep()}
-    b.icon.setPosition(h.x,h.body.top-34+(this.fxReduced?0:Math.sin(this.time.now/220)*4)).setVisible(!this.heroMark?.kind);
+    b.icon.setPosition(h.x,h.body.bottom-182+(this.fxReduced?0:Math.sin(this.time.now/220)*4)).setVisible(!this.heroMark?.kind);
     const vx=b.root.x-cam.scrollX;
     if(vx<90||vx>1080){
       /* 渡口只有兩塊放得下的空地（不能蓋住船夫和陪練），長廊跟著鏡頭走 */
