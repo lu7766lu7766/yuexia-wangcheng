@@ -160,7 +160,8 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
   /* 戰鬥才用得到的信使 Boss 圖改成第一次進戰鬥才抓：先走一趟熱身，只准多抓這一張，之後 5 趟完全不成長、不再下載 */
   requests.length = 0;
   await go('battle'); await go('explore');
-  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !/^assets\/bgm\d+\//.test(f)), ['assets/hd12/boss-messenger.webp']);
+  /* 跳攻圖是起跳或進戰鬥時才抓（v94），可能在這之前就抓過，所以有沒有都對；抓過以後不能再抓 */
+  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !/^assets\/bgm\d+\//.test(f) && !/^assets\/hd-air\/hero-appraiser-m-attack\.webp$/.test(f)), ['assets/hd12/boss-messenger.webp']);
   const base = await measure(page);
   assert.ok(base.totalMB <= 210, '熱身後 ' + base.totalMB + ' MB');
   requests.splice(0, requests.length, ...requests.filter(f => /^assets\/bgm\d+\//.test(f)));
