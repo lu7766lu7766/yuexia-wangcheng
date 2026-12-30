@@ -405,6 +405,13 @@ button:active{transition:none}
  #equip .gear-detail .ui-big{width:42px;height:42px}
  .ui-diffs{margin-top:1px}.ui-diff{font-size:12px;line-height:16px;padding:0 5px}
 }
+/* 平板右上角按鈕：圓圈跟著頂欄高度縮，字才會整個落在金邊線上方。
+   頂欄高＝(畫面高－畫面寬/2.06)×0.3（見 style.css「v94 版面」）；22px＝上緣＋字＋下方留白。整顆按鈕仍 ≥44px。 */
+@media(pointer:coarse) and (min-width:700px) and (min-height:600px) and (max-aspect-ratio:206/100){
+ #scr-game .game-top{--top-gem:min(clamp(54px,7vmin,68px),max(38px,calc((100dvh - 100vw / 2.06) * .3 - 22px - env(safe-area-inset-top))))}
+ #scr-game .game-top .hud-gem{width:var(--top-gem);height:var(--top-gem)}
+ #scr-game .game-top .hud-gem svg{width:calc(var(--top-gem)*.56)!important;height:calc(var(--top-gem)*.56)!important}
+}
 /* 直拿平板：放大圖讓裝備區變高，清單自己縮短，底框才不會被切掉 */
 @media(pointer:coarse) and (min-width:700px) and (min-height:900px) and (orientation:portrait){
  #scr-main #equip.gear-view{grid-template-rows:auto minmax(0,max-content)}

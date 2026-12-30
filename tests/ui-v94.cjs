@@ -314,3 +314,26 @@ test('v94 介面：換區換色、角色頁、裝備剪影、舊紀錄照樣顯�
   await page.evaluate(() => { battleScene.hp = Math.max(1, battleScene.hp - 40); });
   await page.waitForFunction(() => document.getElementById('domHud').classList.contains('ui-hit'));
 });
+
+test('v94 平板右上角四顆按鈕：字整個落在頂欄金邊線上方，按鈕 ≥44px', { timeout: 180000 }, async t => {
+  const page = await open(t, { w: 1180, h: 820 });
+  await enter(page);
+  await page.evaluate(() => { $('btnReset').hidden = false; });
+  for (const [w, h] of [[1180, 820], [820, 1180], [1024, 768], [1133, 744], [1366, 1024]]) {
+    await page.setViewportSize({ width: w, height: h });
+    /* 換尺寸後舞台位置要一點時間才跟上 */
+    await page.waitForFunction(() => Math.abs($('phaser-wrap').getBoundingClientRect().width - innerWidth) < 2);
+    const m = await page.evaluate(() => ({
+      line: $('phaser-wrap').getBoundingClientRect().top - 1,
+      btn: [...document.querySelectorAll('.game-top .hud-ico')].filter(e => e.getClientRects().length).map(e => {
+        const r = e.getBoundingClientRect();
+        return [e.id, r.width, r.height, e.querySelector('small').getBoundingClientRect().bottom];
+      })
+    }));
+    assert.equal(m.btn.length, 4, `${w}x${h}`);
+    for (const [id, width, height, textBottom] of m.btn) {
+      assert.ok(width >= 43.5 && height >= 43.5, `${w}x${h} ${id} ${width}x${height}`);
+      assert.ok(textBottom <= m.line - 2, `${w}x${h} ${id} 字底 ${textBottom} 線 ${m.line}`);
+    }
+  }
+});
