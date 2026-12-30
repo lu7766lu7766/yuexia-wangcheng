@@ -6,7 +6,7 @@ vm.runInContext(fs.readFileSync(path.join(root, 'gear.js'), 'utf8') + ';globalTh
 const { GEAR, GEAR_SLOTS, GEAR_RARE, GEAR_SETS, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, gearById } = box.out;
 const MOB = { skeleton: '骷髏兵', grimoire: '飛魔書', gargoyle: '石像鬼', imp: '信件小鬼', 'pro-01': '城門守衛', 'pro-02': '信使大廳守衛', 'pro-03': '地圖室守衛', 'pro-04': '分揀室守衛', 'pro-05': '回信室守衛', 'ch1-stack': '疊石庭守衛', 'ch1-frames': '懸門畫廊守衛', 'ch1-giant': '石巨人之廳守衛', boss: '迷途信使（獎勵戰）' };
 const ROOM = { 'pro-01': '城門', 'pro-02': '信使大廳', 'pro-03': '地圖室', 'pro-04': '分揀室', 'pro-05': '回信室' };
-const JOB = { builder: '建城師', mechanic: '架構師', appraiser: '鑑定師' }, n = x => String(+x.toFixed(x < 1 ? 2 : 1)), rare = g => GEAR_RARE[g.rare].name;
+const JOB = { builder: '攻城師', mechanic: '架構師', appraiser: '鑑定師' }, n = x => String(+x.toFixed(x < 1 ? 2 : 1)), rare = g => GEAR_RARE[g.rare].name;
 const pct = (kind, g, elite) => lootTable(kind, { job: g.job || 'builder', elite }).find(e => e.g === g)?.pct || 0;
 const where = g => g.base ? '一開始就有' : g.room ? `第一次完成「${ROOM[g.room]}」` : g.how ? g.how :
   [...LOOT_MOBS.map(m => [m, pct(m, g)]).filter(x => x[1]).map(([m, p]) => `${MOB[m]} ${n(p)}%`),
@@ -29,7 +29,7 @@ let md = `# 裝備總表（共 ${GEAR.length} 件）
 - 新手練習不掉寶。裝備只影響戰鬥，不影響答題、課堂 EXP 與 Boss 階段扣血。
 
 ## 每種怪掉什麼
-| 怪物 | 一次擊倒掉寶的機率 | 掉落清單（以建城師為例） |
+| 怪物 | 一次擊倒掉寶的機率 | 掉落清單（以攻城師為例） |
 |---|---|---|
 `;
 for (const k of LOOT_MOBS) { const t = lootTable(k, { job: 'builder' }); md += `| ${MOB[k]} | ${n(t.reduce((a, e) => a + e.pct, 0))}% | ${t.filter(e => !e.g.job || e.g.job === 'builder').sort((a, b) => b.pct - a.pct).map(e => `${e.g.name} ${n(e.pct)}%`).join('、')} |\n`; }

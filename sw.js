@@ -168,6 +168,12 @@ const HOME_ON_UPDATE = [
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
 const OFFLINE_ASSETS = [
+  "assets/hd-air/hero-appraiser-f-attack.webp",
+  "assets/hd-air/hero-appraiser-m-attack.webp",
+  "assets/hd-air/hero-builder-f-attack.webp",
+  "assets/hd-air/hero-builder-m-attack.webp",
+  "assets/hd-air/hero-mechanic-f-attack.webp",
+  "assets/hd-air/hero-mechanic-m-attack.webp",
   "assets/hd92/ability/arch.webp",
   "assets/hd92/ability/frame-crack.webp",
   "assets/hd92/ability/item-bat.webp",
