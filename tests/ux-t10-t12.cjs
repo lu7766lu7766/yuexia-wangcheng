@@ -35,7 +35,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false 
 
 async function go(page, key, at = '') {
   await page.evaluate(([k, a]) => { if (battleScene.quest) battleScene.quest.old = true; Zones.enter(k, a); }, [key, at]);
-  await page.waitForFunction(k => battleScene?.quest && !battleScene.quest.old && battleScene.quest.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
+  await page.waitForFunction(k => battleScene?.quest && !battleScene.quest.old && battleScene.quest.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy && !enteringExplore, key, { timeout: 30000 });
 }
 
 test('T-12：名冊鈕與追逐鈕掛在 #scr-game，開地圖／裝備／選單時隱藏且零重疊，彈窗附用途說明', { timeout: 120000 }, async t => {
@@ -70,9 +70,23 @@ test('T-12：名冊鈕與追逐鈕掛在 #scr-game，開地圖／裝備／選單
 
     await page.click('#btnMenu');
     await page.waitForFunction(() => !document.getElementById('pausePanel').classList.contains('hidden'));
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), false, `${w}×${h} 開啟選單時名冊鈕必須完全隱藏`);
     const blockedMenu = await page.evaluate(() => { MapRosterUI.open(); return MapRosterUI.isOpen(); });
     assert.equal(blockedMenu, false, `${w}×${h} 開啟選單時不可開名冊彈窗`);
     await page.evaluate(() => closeMenu());
+    await page.waitForFunction(() => document.getElementById('pausePanel').classList.contains('hidden'));
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), true, `${w}×${h} 關回選單後名冊鈕須恢復`);
+
+    /* 開啟設定與說明覆蓋視窗時也必須完全隱藏 */
+    await page.evaluate(() => openSettings());
+    await page.waitForFunction(() => !document.getElementById('settingsPanel').classList.contains('hidden'));
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), false, `${w}×${h} 開啟設定時名冊鈕必須完全隱藏`);
+    await page.evaluate(() => closeSettings());
+    await page.evaluate(() => toggleHelp(true));
+    await page.waitForFunction(() => !document.getElementById('helpPanel').classList.contains('hidden'));
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), false, `${w}×${h} 開啟說明時名冊鈕必須完全隱藏`);
+    await page.evaluate(() => toggleHelp(false));
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), true, `${w}×${h} 關回說明後名冊鈕須恢復`);
 
     /* 各板名冊彈窗皆須含「對照表」說明 */
     if (w === 844) {
@@ -106,7 +120,50 @@ test('T-12：名冊鈕與追逐鈕掛在 #scr-game，開地圖／裝備／選單
       await page.click('#btnMap');
       await page.waitForFunction(() => document.getElementById('scr-game').classList.contains('hidden'));
       assert.equal(await page.locator('#replyChaseBtn').isVisible(), false, '開啟地圖時追逐鈕必須隱藏');
+      await page.evaluate(() => closeTools());
+      await page.waitForFunction(() => !document.getElementById('scr-game').classList.contains('hidden'));
+      await page.click('#btnMenu');
+      await page.waitForFunction(() => !document.getElementById('pausePanel').classList.contains('hidden'));
+      assert.equal(await page.locator('#replyChaseBtn').isVisible(), false, '開啟選單時追逐鈕必須完全隱藏');
+      await page.evaluate(() => closeMenu());
+      await page.waitForFunction(() => document.getElementById('pausePanel').classList.contains('hidden'));
+      assert.equal(await page.locator('#replyChaseBtn').isVisible(), true, '關回選單後追逐鈕須恢復');
     }
+  }
+
+  /* P1-01：手機名冊觸控未被全域 touchmove 攔截，且固定關閉鈕、最後一列與 map-4 房間代碼完整可見／可捲動 */
+  for (const [w, h, rm] of [[844, 390, 'map-2'], [667, 375, 'map-2'], [568, 320, 'map-4']]) {
+    const page = await open(t, { viewport: { width: w, height: h }, touch: true });
+    await go(page, rm);
+    await page.click('#mapRosterBtn');
+    await page.waitForFunction(() => MapRosterUI.isOpen());
+    const chk = await page.evaluate(() => {
+      const body = document.querySelector('#mapRosterModal .mr-body');
+      const closeBtn = document.querySelector('#mapRosterModal .mr-close');
+      const touchEvt = new TouchEvent('touchmove', { bubbles: true, cancelable: true });
+      body.dispatchEvent(touchEvt);
+      const prev = body.scrollTop;
+      body.scrollTop = body.scrollHeight;
+      const bodyRect = body.getBoundingClientRect();
+      const closeRect = closeBtn.getBoundingClientRect();
+      const rows = [...document.querySelectorAll('#mapRosterModal .mr-row')];
+      const lastRect = rows.at(-1)?.getBoundingClientRect();
+      const subRect = document.querySelector('#mapRosterModal .mr-sub')?.getBoundingClientRect();
+      return {
+        prevented: touchEvt.defaultPrevented,
+        maxScroll: body.scrollHeight - body.clientHeight,
+        scrolled: body.scrollTop >= prev,
+        closeVisible: closeRect.top >= 0 && closeRect.bottom <= innerHeight,
+        lastVisibleAfterScroll: !!lastRect && lastRect.bottom <= bodyRect.bottom + 2,
+        subVisibleAfterScroll: !subRect || subRect.bottom <= bodyRect.bottom + 2
+      };
+    });
+    assert.equal(chk.prevented, false, `${w}×${h} ${rm} 名冊內容 touchmove 不可被全域攔截`);
+    assert.equal(chk.closeVisible, true, `${w}×${h} ${rm} 關閉鈕須固定在可視範圍內`);
+    assert.equal(chk.lastVisibleAfterScroll, true, `${w}×${h} ${rm} 捲到底後最後一列須完整可見`);
+    assert.equal(chk.subVisibleAfterScroll, true, `${w}×${h} ${rm} 房間代碼須完整可見`);
+    if (w === 844 || w === 568) await shot(page, `roster-${rm}-${w}x${h}.png`);
+    await page.click('#mapRosterModal .mr-close');
   }
 });
 
@@ -117,7 +174,7 @@ test('T-11：map-1 說明名冊用途，map-2 去除左上角誤導、金色脈�
     const m2 = ZONES.rooms['map-2'], m3 = ZONES.rooms['map-3'];
     return {
       npcLines: npc.lines.join(' '),
-      m2Intro: m2.intro,
+      m2Intro: typeof m2.intro === 'function' ? m2.intro() : m2.intro,
       m2Hints: m2.hints.map(h => h.text).join(' '),
       m3Intro: m3.intro,
       m3Hint0: m3.hints[0].text
@@ -166,6 +223,14 @@ test('T-11：map-1 說明名冊用途，map-2 去除左上角誤導、金色脈�
   assert.equal(await page.evaluate(() => MapRosterUI.hasOpened()), true);
   assert.equal(await page.evaluate(() => document.getElementById('mapRosterBtn').classList.contains('mr-pulse')), false);
   await page.click('#mapRosterModal .mr-close');
+
+  /* 已開過名冊後再進房與 hint 文案不再說「發亮的」 */
+  const afterCopy = await page.evaluate(() => ({
+    intro: ZONES.rooms['map-2'].intro(),
+    hint0: battleScene.quest.hintText(ZONES.rooms['map-2'].hints[0])
+  }));
+  assert.ok(!afterCopy.intro.includes('發亮') && afterCopy.intro.includes('核對'), '開過名冊後 intro 應改為核對號碼：' + afterCopy.intro);
+  assert.ok(!afterCopy.hint0.includes('發亮') && afterCopy.hint0.includes('核對'), '開過名冊後 hint 應改為核對號碼：' + afterCopy.hint0);
 });
 
 test('T-10：骨頭總管恢復看線索、四選項附顏色副標、首錯即給口訣與機關對照、零網頁名詞', { timeout: 120000 }, async t => {

@@ -279,31 +279,51 @@ const MapRosterUI=(()=>{
       #mapRosterBtn.mr-pulse{border-color:#fff2a8;animation:mrPulse 1.3s ease-in-out infinite}
       @keyframes mrPulse{0%,100%{box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 0 rgba(255,220,104,.72)}50%{box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 7px rgba(255,220,104,0),0 0 14px rgba(255,220,104,.95)}}
       @media(prefers-reduced-motion:reduce){#mapRosterBtn.mr-pulse{animation:none;box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 3px rgba(255,220,104,.85)}}
-      #scr-game.hidden #mapRosterBtn,#scr-game.quest-talk #mapRosterBtn,#scr-game.layout-edit #mapRosterBtn,body.layout-editing #mapRosterBtn{display:none!important}
+      #scr-game.hidden #mapRosterBtn,#scr-game.quest-talk #mapRosterBtn,#scr-game.layout-edit #mapRosterBtn,body.layout-editing #mapRosterBtn,
+      body:has(#introLayer:not(.hidden),#helpPanel:not(.hidden),#settingsPanel:not(.hidden),#pausePanel:not(.hidden),#teacherPanel:not(.hidden),#slotPanel:not(.hidden),#roomPanel:not(.hidden),#jobPanel:not(.hidden),#bossMissingPanel:not(.hidden),#proofPanel:not(.hidden),#echoPanel:not(.hidden)) #mapRosterBtn{display:none!important}
       #mapRosterBtn:active{transform:scale(.96)}
       #mapRosterBtn img{width:22px;height:16px;object-fit:contain}
       #mapRosterModal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
         background:rgba(4,6,18,.68);padding:12px}
       #mapRosterModal[hidden]{display:none}
-      .mr-card{position:relative;width:min(560px,94vw);max-height:88vh;overflow:auto;
+      .mr-card{position:relative;display:flex;flex-direction:column;width:min(560px,94vw);max-height:88dvh;overflow:hidden;
         background:linear-gradient(180deg,#261e1a,#18141c);border:2px solid #d4b05e;border-radius:14px;
-        padding:16px 18px;color:#fff4db;font-family:system-ui,"Noto Sans TC",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.65)}
-      .mr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(212,176,94,.35);padding-bottom:8px;margin-bottom:10px}
-      .mr-head h3{margin:0;font-size:18px;color:#ffe694}
+        padding:12px 16px;color:#fff4db;font-family:system-ui,"Noto Sans TC",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.65)}
+      .mr-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(212,176,94,.35);padding-bottom:7px;margin-bottom:8px}
+      .mr-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding-right:2px}
+      .mr-head h3{margin:0;font-size:17px;color:#ffe694}
       .mr-close{border:1px solid #d4b05e;background:#2f2420;color:#ffe9a8;border-radius:8px;padding:4px 12px;font:700 14px system-ui;cursor:pointer}
-      .mr-order{background:rgba(255,214,102,.12);border:1px solid rgba(255,214,102,.45);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
-      .mr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-      .mr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,244,219,.08);border:1px solid rgba(212,176,94,.28);font-size:14px}
+      .mr-order{background:rgba(255,214,102,.12);border:1px solid rgba(255,214,102,.45);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13.5px}
+      .mr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+      .mr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(255,244,219,.08);border:1px solid rgba(212,176,94,.28);font-size:14px}
       .mr-row.is-old{background:rgba(120,62,48,.22);border-color:rgba(255,140,120,.45)}
       .mr-row b{color:#ffd86e;font-size:15px}
       .mr-meta{display:flex;align-items:center;gap:8px}
-      .mr-crest{width:30px;height:30px;object-fit:contain;flex:0 0 30px}
+      .mr-crest{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
       .mr-swatch{display:inline-block;width:16px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.55);vertical-align:middle;margin-right:5px}
       .mr-old-no{text-decoration:line-through;color:#e09a9a;margin-right:6px;font-size:13px}
-      .mr-what{margin:0 0 10px;padding:7px 10px;border-radius:8px;background:rgba(120,160,255,.12);border:1px solid rgba(160,196,255,.32);font-size:13px;color:#e6eeff;line-height:1.45}
-      .mr-note{margin:10px 0 0;font-size:13px;color:#d6ccb5;line-height:1.45}
-      .mr-sub{display:flex;gap:12px;margin-top:8px;font-size:13px;color:#ffe694}
-      @media(max-height:420px){#mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}#mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}#mapRosterBtn:active{transform:translateX(-50%) scale(.96)}#mapRosterBtn img{width:14px;height:11px}}
+      .mr-what{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:rgba(120,160,255,.12);border:1px solid rgba(160,196,255,.32);font-size:13px;color:#e6eeff;line-height:1.4}
+      .mr-note{margin:8px 0 0;font-size:12.5px;color:#d6ccb5;line-height:1.4}
+      .mr-sub{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#ffe694}
+      @media(max-height:420px){
+        #mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}
+        #mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}
+        #mapRosterBtn:active{transform:translateX(-50%) scale(.96)}
+        #mapRosterBtn img{width:14px;height:11px}
+        #mapRosterModal{padding:6px}
+        .mr-card{max-height:94dvh;padding:8px 12px;border-radius:11px}
+        .mr-head{padding-bottom:5px;margin-bottom:6px}
+        .mr-head h3{font-size:15px}
+        .mr-close{padding:3px 10px;font-size:12.5px}
+        .mr-what{margin-bottom:5px;padding:4px 8px;font-size:12px;line-height:1.3}
+        .mr-order{padding:4px 8px;margin-bottom:5px;font-size:12.5px}
+        .mr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+        .mr-row{padding:4px 8px;font-size:12.5px}
+        .mr-row b{font-size:13px}
+        .mr-crest{width:22px;height:22px;flex:0 0 22px}
+        .mr-sub{margin-top:5px;font-size:12px}
+        .mr-note{margin-top:5px;font-size:11.5px;line-height:1.3}
+      }
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
@@ -335,30 +355,27 @@ const MapRosterUI=(()=>{
       const target=board===2?"白塔城":"金獅港";
       const rows=Object.entries(rv.entries).map(([city,info])=>cityRowHtml(scene,city,info)).join("");
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>城名名冊（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
-        <p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：站牌只寫號碼，先查目標城市是幾號，再調軌道把礦車送過去。</p>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：站牌只寫號碼，查好號碼再調軌道。</p>
         <div class="mr-order">本次委託：把貨物送到 <b>${target}</b></div>
-        <div class="mr-grid">${rows}</div>
-        <p class="mr-note">站牌只有號碼，先在這裡查好號碼，再切換機關把礦車送過去。</p></div>`;
+        <div class="mr-grid">${rows}</div></div></div>`;
     }else if(board===4){
       const ord=PuzzleRails.R4_ORDERS[Math.min(state.orderIdx||0,PuzzleRails.R4_ORDERS.length-1)];
       const rows=PuzzleRails.R4_CITY_ORDER.map(c=>cityRowHtml(scene,c,rv.entries[c])).join("");
       const subs=Object.entries(rv.subCodes).map(([k,v])=>`<span>${htmlText(k)}＝<b>${v}</b></span>`).join("");
       const ordTxt=state.orderIdx>=2?"兩趟都送達了！":`第 ${(state.orderIdx||0)+1}/2 趟：送往 <b>${htmlText(ord.city)}</b> 的 <b>${htmlText(ord.room)}</b>`;
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>兩段路名冊（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
-        <p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：這裡多了一段房間代碼，站牌會寫成「城號-房碼」。</p>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：先選城進中轉站，再撥道岔選房碼（站牌寫「城號-房碼」）。</p>
         <div class="mr-order">${ordTxt}</div>
-        <div class="mr-grid">${rows}</div>
         <div class="mr-sub">房間代碼：${subs}</div>
-        <p class="mr-note">先選城進中轉站，再撥該城的道岔選房間（站牌寫「城號-房碼」）。</p></div>`;
+        <div class="mr-grid" style="margin-top:5px">${rows}</div></div></div>`;
     }else if(board===5){
       const target=state.step===0?"白塔城":"金獅港";
       const rows=["白塔城","白樺城","金獅港"].map(c=>cityRowHtml(scene,c,rv.entries[c])).join("");
       const badge=state.seenNewNo?"已看到新漆站牌，名冊已更新！":"舊頁有污漬！請先搭綠色觀光短程看新漆號碼。";
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>${state.seenNewNo?"更新後名冊":"泛黃舊名冊"}（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
-        <p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：如果號碼換新了，就要照更新後的新號碼送貨。</p>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：看到新漆號後舊號劃掉，貨運支線燈才會亮起。</p>
         <div class="mr-order">${badge}<br>目前委託（${(state.step||0)+1}/2）：<b>${target}</b></div>
-        <div class="mr-grid">${rows}</div>
-        <p class="mr-note">看到新漆號後，舊號會劃掉，貨運支線燈才會亮起。</p></div>`;
+        <div class="mr-grid">${rows}</div></div></div>`;
     }else{
       const ord=PuzzleRails.R8_ORDERS[Math.min(state.bridge||0,PuzzleRails.R8_ORDERS.length-1)];
       const rows=PuzzleRails.R8_ORDERS.map(o=>{
@@ -369,10 +386,10 @@ const MapRosterUI=(()=>{
       const fakeUrl=mapCrestUrl(scene,"fake",true);
       const doneTxt=state.bridge>=3?"全部三段石料都送到了，斷橋已補好！":`第 ${(state.bridge||0)+1}/3 趟委託：送石料到 <b>${htmlText(ord.city)}．${htmlText(ord.region)}</b>`;
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>補橋總站名冊（斷橋 ${state.bridge||0}/3）</h3><button type="button" class="mr-close">關閉</button></div>
-        <p class="mr-what">名冊是正式站台的對照表：核對完整站名、徽章與軌道顏色，別送到冒牌站。</p>
+        <div class="mr-body"><p class="mr-what">名冊是正式站台的對照表：核對完整站名、徽章與軌道顏色，別送到冒牌站。</p>
         <div class="mr-order">${doneTxt}</div>
         <div class="mr-grid">${rows}</div>
-        <p class="mr-note"><img src="${fakeUrl}" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">冒牌站使用缺角徽章、鉛灰軌，且招牌<b>從右往左</b>與正式城名不合。</p></div>`;
+        <p class="mr-note"><img src="${fakeUrl}" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">冒牌站使用缺角徽章、鉛灰軌，且招牌<b>從右往左</b>與正式城名不合。</p></div></div>`;
     }
     overlay.querySelector(".mr-close").onclick=()=>close();
   }
@@ -1309,10 +1326,10 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       earlyFight:true,mobs:[[585,"skeleton"],[755,"grimoire"]],
       afterMobs:{mobs:[[770,"skeleton"],[900,"grimoire"]],range:[300,940]},
       goal:"目標：把貨送到白塔城",
-      intro:"站牌只寫號碼！點發亮的「名冊」查白塔城是幾號，再撥道岔發車。",
+      intro:()=>MapRosterUI.hasOpened()?"站牌只寫號碼，點「名冊」核對白塔城是幾號，再撥道岔發車。":"站牌只寫號碼！點發亮的「名冊」查白塔城是幾號，再撥道岔發車。",
       doneText:"白塔城收到貨了！右邊的門開了。",
       hints:[
-        {at:18,text:"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。"},
+        {at:18,text:"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。",now:()=>MapRosterUI.hasOpened()?"不知道白塔城是幾號？點「名冊」（城名號碼對照表）核對一下。":"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。"},
         {at:50,text:"查好白塔城的號碼後，撥動道岔讓亮起來的軌道連到那個號碼站，再拉發車桿。",glow:"next"},
         {at:90,text:"看好了，先按發亮的這一樣。",glow:"next",demo:"next"}]}),
     "map-3":mapRailRoom(3,"m-bg-map-room",1136,{

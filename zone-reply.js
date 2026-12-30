@@ -62,7 +62,8 @@ const ReplyChaseUI=(()=>{
         padding:6px 12px;border-radius:999px;border:1.5px solid #c4a0f8;background:rgba(16,14,34,.92);
         color:#efe3ff;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #replyChaseBtn[hidden]{display:none}
-      #scr-game.hidden #replyChaseBtn,#scr-game.quest-talk #replyChaseBtn,#scr-game.layout-edit #replyChaseBtn,body.layout-editing #replyChaseBtn{display:none!important}
+      #scr-game.hidden #replyChaseBtn,#scr-game.quest-talk #replyChaseBtn,#scr-game.layout-edit #replyChaseBtn,body.layout-editing #replyChaseBtn,
+      body:has(#introLayer:not(.hidden),#helpPanel:not(.hidden),#settingsPanel:not(.hidden),#pausePanel:not(.hidden),#teacherPanel:not(.hidden),#slotPanel:not(.hidden),#roomPanel:not(.hidden),#jobPanel:not(.hidden),#bossMissingPanel:not(.hidden),#proofPanel:not(.hidden),#echoPanel:not(.hidden)) #replyChaseBtn{display:none!important}
       #replyChaseBtn.is-on{border-color:#ff8ea8;background:rgba(52,18,44,.94);color:#ffd6e0}
       #replyChaseBtn .rc-dot{width:9px;height:9px;border-radius:50%;background:#6b7280}
       #replyChaseBtn.is-on .rc-dot{background:#ff6b8b;box-shadow:0 0 8px #ff6b8b}

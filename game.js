@@ -8343,7 +8343,7 @@ function goFullscreen(){
   }
 }
 document.addEventListener("touchmove",e=>{
-  if(e.target.closest&&e.target.closest("textarea,input,#scr-main,#scr-student,#scr-select,.settings-card,.help-card,.tools-pane,.room-pane,.student-pane"))return;
+  if(e.target.closest&&e.target.closest("textarea,input,#scr-main,#scr-student,#scr-select,.settings-card,.help-card,.tools-pane,.room-pane,.student-pane,.mr-card"))return;
   e.preventDefault();
 },{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
