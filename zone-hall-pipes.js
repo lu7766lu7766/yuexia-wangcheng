@@ -254,7 +254,7 @@ function hallPipeView(room,state,cfg){
       if(has)im.setScale(h/im.height);
       grate.add(im);
     }
-    room.walls.push({x,half:28,solid:true,on:()=>!open()});
+    room.walls.push({x,half:28,solid:true,art:grate,shake:()=>Barrier.shake(s,grate),on:()=>!open()});
     if(open())grate.setVisible(false);
   }
   const openGrate=()=>{

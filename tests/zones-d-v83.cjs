@@ -309,7 +309,7 @@ test('v83 伏擊沒清完：石門不開、目標叫人打怪，重進照舊，�
       if (r.max !== null) assert.ok(r.max < -30, at);
       assert.ok(!/門(打)?開|升起來/.test(await run(page, () => T.q().words(T.q().data.doneText))), at);
     }
-    await run(page, () => { for (const m of battleScene.mobs.getChildren()) m.body && (m.body.enable = false); T.step(120); });
+    await run(page, () => { for (let wave = 0; wave < 2; wave++) { for (const m of battleScene.mobs.getChildren()) m.body && (m.body.enable = false); T.step(120); } }); /* v94 兩波 */
     const r = await look(), at = key + ' 清完 ' + JSON.stringify(r);
     assert.ok(await run(page, f => zoneWorld('pro-01').solved.includes(f), flag), at);
     assert.equal(r.goal, r.done, at);

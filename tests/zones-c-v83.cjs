@@ -26,7 +26,8 @@ const HARNESS = () => {
     strikeAt(x, i, low) { const h = battleScene.hero, dx = x - h.x, dir = Math.sign(dx) || 1; if (low && h.body.bottom < 455) BattleInput.axisX = h.body.blocked.down ? BattleInput.axisX || -dir : BattleInput.axisX; else if (Math.abs(dx) > 90) BattleInput.axisX = dir; else { BattleInput.axisX = 0; BattleInput.attackTap = dir; if (i % 90 === 45) BattleInput.magicTap = true; } },
     clear() {
       const s = battleScene, alive = () => s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable);
-      let i = 0; for (; i < 7200 && alive().length; i++) { s.invulnUntil = 1e12; const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
+      /* v94 伏擊有第二波：伏擊旗標沒解就繼續等、繼續打 */
+      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
       BattleInput.axisX = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
     },
     fight() {

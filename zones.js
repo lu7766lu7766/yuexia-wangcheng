@@ -87,6 +87,7 @@ const ZONES={
   }
 };
 
+const ZONE_BG_LIFT=.6;
 /* ===== 進出房間 ===== */
 /* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
 const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
@@ -223,6 +224,7 @@ const Zones={
       s.mobs.clear(false,false);
       s.heartsGroup.clear(true,true);
       for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
+      s.clearFoeShots?.();
       s.letters.clear(false,false);
       s.clearAttacks?.();
       if(typeof Castle!=="undefined"&&Castle.pruneTextures)Castle.pruneTextures(s,toKey,fromZone);
@@ -620,7 +622,7 @@ const ZONE_PARTS={
           land();playSfx("hit",{crash:true});s.fxShake(240,.007);for(let x=d.from;x<=d.to;x+=75)s.fxDust(x,GROUND_Y+2,1.2,.7)}});
       }};
     place(up);
-    room.walls.push({x:cx,half:4,solid:false,on:()=>!t.down});
+    room.walls.push({x:cx,half:4,solid:false,gap:true,on:()=>!t.down});
     return t;
   },
   /* 拉桿：唯一可以用遠程打中的機關 */
@@ -645,7 +647,7 @@ const ZONE_PARTS={
       playCue("door");s.fxShake(420,.004);
       s.tweens.add({targets:im,y:-12,duration:900,ease:"Quad.InOut",onComplete:()=>{t.open=true;im.setVisible(false);s.fxDust(d.x,GROUND_Y+2,1.6,.7)}});
     }};
-    room.walls.push({x:d.x,half:44,solid:true,on:()=>!(t.open&&room.done(d.flag))});
+    room.walls.push({x:d.x,half:44,solid:true,art:im,on:()=>!(t.open&&room.done(d.flag))});
     return t;
   },
   /* 通用開關（閥門、鏡子、鐘…先用程式畫）：敲或按上換下一個狀態 */
@@ -858,6 +860,7 @@ class ZoneRoom{
     s.events.once("shutdown",this._onShutdown);
     if(!opts.edge)s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
+    this.saveLamp=typeof SaveLamp!=="undefined"?SaveLamp.attach(this):null; /* v94 放在提示之後：回存檔點的那句話不被蓋掉 */
     const gate=this.thing("gate"),kList=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS;
     if(gate&&!gate.opened()&&kList.length&&zoneWorld(this.zoneId).keys.length===kList.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
   }
@@ -958,33 +961,39 @@ class ZoneRoom{
       }
     });
   }
+  /* v94 一波幾隻都行：一隻一隻找離原站位最近、彼此隔 120 的平地；這次放不下的記著，走開再補。
+     有 NPC 的房先挑離 NPC 380 以上的位置；patrol 只在「解開過、再進來」時出現，而且離入口 300 以上 */
   spawnAfterMobs(appear){
     const s=this.s,wave=this.data.afterMobs;
-    const entries=this.availableMobs(wave.mobs,this.data.mobs?.length||0);
-    if(entries.length){
-      const view=s.cameras.main.worldView,mobile=appear&&!isDesktop();
-      const xHero=appear?s.hero.x:this.entry[0];
-      const [lo,hi]=wave.range;
-      const spots=new Set(wave.mobs.map(([x])=>x));
-      for(let x=lo;x<=hi;x+=20)spots.add(x);
-      const living=s.mobs.getChildren().filter(m=>m.body?.enable&&!m.getData("dead"));
-      const allowed=[...spots].filter(x=>{
-        if(Math.abs(x-xHero)<(appear?280:180)||Math.abs(x-this.entry[0])<160)return false;
-        if(wave.avoid?.some(post=>Math.abs(x-post)<180))return false;
-        if(mobile&&(x<view.x+180||x>view.right-240))return false;
-        if(living.some(m=>Math.abs(x-m.x)<105))return false;
-        const [a,b]=this.groundSpan(x);
-        return b-a>=450&&x>=a+48&&x<=b-48;
-      });
-      const at=entries.map(({m:[home]})=>allowed.slice().sort((a,b)=>Math.abs(a-home)-Math.abs(b-home)));
-      const x=at[0].find(a=>!at[1]||at[1].some(b=>Math.abs(a-b)>=120));
-      if(x===undefined)return;
-      const positions=[x,at[1]?.find(b=>Math.abs(x-b)>=120)];
-      entries.forEach((e,i)=>{e.m=[positions[i],...e.m.slice(1)]});
-      this.spawnRoomMobs(entries,appear,true);
-      if(appear)this.say0("有怪物被驚動了！");
+    if(wave.patrol&&!this.reenteringAfterMobs){this.afterMobsDone=true;return}
+    const entries=this.afterPending??this.availableMobs(wave.mobs,this.data.mobs?.length||0);
+    const view=s.cameras.main.worldView,mobile=appear&&!isDesktop();
+    const xHero=appear?s.hero.x:this.entry[0];
+    const [lo,hi]=wave.range;
+    const spots=new Set(wave.mobs.map(([x])=>x));
+    for(let x=lo;x<=hi;x+=20)spots.add(x);
+    const living=s.mobs.getChildren().filter(m=>m.body?.enable&&!m.getData("dead"));
+    const npcs=this.things.filter(t=>/npc|keeper|mason/.test(t.type)).map(t=>t.x),crowds=x=>npcs.some(n=>Math.abs(x-n)<380)?1:0;
+    const allowed=[...spots].filter(x=>{
+      if(Math.abs(x-xHero)<(appear?280:180)||Math.abs(x-this.entry[0])<(wave.patrol?300:160))return false;
+      if(wave.avoid?.some(post=>Math.abs(x-post)<180))return false;
+      if(mobile&&(x<view.x+180||x>view.right-240))return false;
+      if(living.some(m=>Math.abs(x-m.x)<105))return false;
+      const [a,b]=this.groundSpan(x);
+      return b-a>=450&&x>=a+48&&x<=b-48;
+    });
+    const taken=[],now=[],rest=[];
+    for(const {m,idx} of entries){
+      const x=allowed.filter(a=>taken.every(t=>Math.abs(a-t)>=120)).sort((a,b)=>crowds(a)-crowds(b)||Math.abs(a-m[0])-Math.abs(b-m[0]))[0];
+      if(x===undefined){rest.push({m,idx});continue}
+      taken.push(x);now.push({m:[x,...m.slice(1)],idx});
     }
-    this.afterMobsDone=true;
+    if(now.length){
+      this.spawnRoomMobs(now,appear,true);
+      if(appear&&!this.afterPending)this.say0("有怪物被驚動了！");
+    }else if(entries.length)return;
+    this.afterPending=rest.length?rest:null;
+    this.afterMobsDone=!rest.length;
   }
   updateAfterMobs(time){
     const s=this.s;
@@ -1013,7 +1022,7 @@ class ZoneRoom{
   /* 所有伏擊都走這裡（房間資料的、機關自己觸發的）：鎖住出口、放怪；清光後 update 解旗標 */
   lockAmbush(a){
     if(this.ambushOn||this.done(a.flag))return;
-    this.ambushOn=true;this.ambushNow=a;this.s.spawnMobs(a.mobs);this.say0(a.say||ZONE_AMBUSH_SAY);
+    this.ambushOn=true;this.ambushNow=a;this.waveNext=a.wave2||this.data.wave2||null;this.spawnAmbush(a.mobs,1000);this.say0(a.say||ZONE_AMBUSH_SAY);
   }
   /* 短演出：角色站定，演完回到探索 */
   cutscene(ms,run){this.phase="scene";this.halt();this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
@@ -1040,6 +1049,9 @@ class ZoneRoom{
       }
       if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
+      /* v94 解謎房背景提亮一階：同一張圖再疊一層加色，按原本亮度等比例變亮（暗處仍暗、不泛灰）；機關與線路畫在上面，還是最亮 */
+      if(d.safe&&!d.arena)s.add.image(im.x,im.y,d.bg).setOrigin(im.originX,im.originY).setScale(im.scaleX,im.scaleY)
+        .setScrollFactor(im.scrollFactorX,im.scrollFactorY).setDepth(1.21).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ZONE_BG_LIFT).setName("bg-lift");
     }else if(d.bg){
       /* 貼圖逾時／載入失敗備援：畫石牆底色，絕不出現空背景 */
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
@@ -1164,7 +1176,7 @@ class ZoneRoom{
     this.mapT.setText(this.mapTitle).setPosition(X+70,Y+66);
   }
   /* 霧牆與高處出口鎖牆：
-     - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；高處／lockWall＝邊緣實心鎖牆，擋住二段跳與蝙蝠。
+     - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；機關、伏擊等條件擋著＝落下的鐵柵（barrier.js）。
      - 垂直開口（up／down）：不可在房內切出整面牆（會把房間切成兩半），只記錄開口位置／尺寸的霧狀態並攔截觸發。 */
   buildOpenWalls(){
     this.fogWalls=[];
@@ -1186,13 +1198,6 @@ class ZoneRoom{
         fog.sprite=typeof CastleMap!=="undefined"?CastleMap.fogSprite(s,fog):s.add.rectangle(fx,fy,fw,fh,0x8ea4d8,.38).setDepth(7.6);
         this.fogWalls.push(fog);
         if(!vertical)this.walls.push({x:fx,half:18,solid:true,isFog:true,fog,on:op.band?()=>fog.active()&&s.hero.body.bottom>op.band[0]&&s.hero.body.bottom<op.band[1]+40:fog.active});
-      }
-      if(!vertical&&!op.grate&&op.need&&(op.lockWall??((op.y??GROUND_Y)<GROUND_Y-120))){ /* lockWall:false＝這個高台出口的擋路物由房間自己畫 */
-        const lx=op.dir==="right"?w-24:24,by=op.y??GROUND_Y,shut=()=>!this.opened(op.need);
-        const wall={x:lx,half:20,solid:true,msg:()=>this.needText(op),show:shut,
-          on:()=>shut()&&this.s.hero.body.bottom<by+50}; /* 只擋站在那個高度的人，地面上不會撞到看不見的牆 */
-        wall.sprite=zoneImg(s,"z-shutter",lx,by+4,130,3.3,54).setVisible(shut()); /* 圖沒載到就畫替身，不能剩一道隱形牆 */
-        this.walls.push(wall);
       }
       /* 垂直開口還是舊式樓梯／豎井的：站到跟前按上就走（v93 不畫箭頭、不冒驚嘆號） */
       if(vertical&&op.to&&op.kind!=="door"&&Number.isFinite(op.x)){ /* 還沒做好的上下路口只有霧牆，按上由霧牆說原因 */
@@ -1631,7 +1636,7 @@ class ZoneRoom{
     const s=this.s,now=s.time.now;
     if(w.isFog){if(now-this.toldAt>=1200){this.toldAt=now;this.say0(w.fog.reason())}return}
     if(w.solid&&!w.msg||now-this.toldAt<1500)return;
-    this.toldAt=now;this.say0(w.msg?w.msg():"橋下的風太大，跳不過去。先把吊橋放下來！");
+    this.toldAt=now;w.shake?.();this.say0(w.msg?w.msg():"橋下的風太大，跳不過去。先把吊橋放下來！");
     if(w.solid)return;
     playSfx("dash");
     for(let y=GROUND_Y-30;y>GROUND_Y-230;y-=50)s.fxBurst(w.x,y,{n:6,dir:s.hero.x<w.x?Math.PI:0,spread:.5,speed:[120,320],grav:-40,colors:[0xdfe8ff,0x9fc4ff],ttl:[260,520]});
@@ -1705,10 +1710,11 @@ class ZoneRoom{
   }
   onDown(){Passage.clearHits(this);if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
-  lost(){
+  lost(quiet){
     Passage.clearHits(this);
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
     for(const t of this.things)t.lost?.(); /* 倒下：手上拿的小東西放回原位 */
+    if(quiet)return; /* v94 有存檔點：接下來由 SaveLamp 帶回去 */
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){
       const rest=Castle.world().rest;
       s.hp=halfHp;
@@ -1724,6 +1730,7 @@ class ZoneRoom{
       if(m.body?.enable){m.body.reset(m.getData("home"),m.getData("baseY"));m.setData("lockUntil",s.time.now+1200)}
     }
     s.fxPillar(x,.9);this.say0("倒下了……回到門口，血補到一半。解開的機關都還在。");
+    if(this.ambushOn)this.restartAmbush(); /* v94 伏擊沒打完就倒下：整場重來 */
   }
   clueText(){
     const list=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS.map(([id,name])=>({id,name}));
@@ -1738,6 +1745,7 @@ class ZoneRoom{
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
     this.lastX=x;
+    this.saveLamp?.update(time);
     const pits=this.openPits();
     if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<4&&!pits.some(g=>x>g.from-60&&x<g.to+60)&&!Passage.inCut(this,x,60))this.safe=[x,GROUND_Y]; /* 只記地面上的落腳點 */
     if(!s.flying&&b.bottom>GROUND_Y+30&&pits.some(g=>b.center.x>g.from&&b.center.x<g.to)){
@@ -1748,7 +1756,7 @@ class ZoneRoom{
     /* 狼衝中不搭平台（高度由狼衝決定），但平台從腳下升上來要托住，不然會穿過去 */
     if(s.autoForm?.form==="狼")for(const {ledge} of this.lifts)if(h.x>=ledge.x1&&h.x<=ledge.x2&&h.y>ledge.top&&h.y-ledge.top<=24){h.y=ledge.top;s.autoForm.vy=0;s.syncHeroBody()}
     for(const m of s.mobs.getChildren()){ /* 小怪也不穿牆 */
-      if(!m.body?.enable)continue;
+      if(!m.body?.enable||m.getData("noclip"))continue; /* 穿牆的幽魂、泡在坑裡的魚人、掛畫 */
       for(const w of this.walls)if(w.solid&&w.on()&&Math.abs(m.x-w.x)<w.half+20)m.x=w.x+Math.sign(m.getData("home")-w.x||1)*(w.half+20);
       if(!m.getData("fly"))for(const g of this.openGaps())if(m.x>g.from-24&&m.x<g.to+24){ /* 小怪不掉進缺口 */
         m.x=m.x<(g.from+g.to)/2?g.from-24:g.to+24;m.body.updateFromGameObject();m.setVelocityX(0);
@@ -1761,14 +1769,14 @@ class ZoneRoom{
     }
     this.routeStep();this.routeShow(time);
     for(const t of this.things)t.update?.(time,dt);
-    if(this.ambushOn&&s.mobs.getChildren().every(m=>m.getData("dead")||!m.body?.enable)){
+    if(this.ambushOn&&!this.waveTimer&&s.mobs.getChildren().every(m=>m.getData("dead")||!m.body?.enable)){
       const a=this.ambushNow||this.data.ambush;
-      this.ambushOn=false;this.solve(a.flag);this.say0(a.clearText||"怪物打退了，門開了。");
+      if(this.waveNext)this.nextWave(); /* v94 兩波 */
+      else{this.ambushOn=false;this.solve(a.flag);this.say0(a.clearText||"怪物打退了，門開了。")}
     }
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     this.updateEntryMobs();
     this.updateAfterMobs(time);
-    for(const w of this.walls)w.sprite?.setVisible(w.show());
     this.liftView(dt);this.fadeMap(dt);this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */

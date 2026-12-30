@@ -441,7 +441,7 @@ function replyGateView(room,initState,cfg){
     const im=drawIronPortcullis(g.x,GROUND_Y+4,g.h);
     const go={id:gid,g,im,open:!!initState.gates[gid]};
     if(go.open)im.setY(GROUND_Y-g.h+34);
-    room.walls.push({x:g.x,half:18,solid:true,on:()=>!go.open});
+    room.walls.push({x:g.x,half:18,solid:true,art:{o:im,top:-g.h,bottom:0},shake:()=>Barrier.shake(s,im),on:()=>!go.open});
     gateObjs[gid]=go;
   }
   function syncGates(st,instant=false){
@@ -878,10 +878,11 @@ function replySlabPart(room,d){
 }
 function replyCrackPart(room,d){
   const s=room.s,B=GROUND_Y+4,x=d.x;
-  if(s.textures.exists("r-crack"))s.add.image(x,B,"r-crack").setOrigin(.5,1).setDisplaySize(60,150).setDepth(6.1);
-  else if(s.textures.exists("r-crack-wall"))s.add.image(x,B,"r-crack-wall").setOrigin(.5,1).setDisplaySize(102,210).setDepth(6.1);
+  let face=null;
+  if(s.textures.exists("r-crack"))face=s.add.image(x,B,"r-crack").setOrigin(.5,1).setDisplaySize(60,150).setDepth(6.1);
+  else if(s.textures.exists("r-crack-wall"))face=s.add.image(x,B,"r-crack-wall").setOrigin(.5,1).setDisplaySize(102,210).setDepth(6.1);
   room.plate(x+6,B-220,"變霧穿過");
-  room.walls.push({x,half:14,solid:true,on:()=>s.form!=="霧"&&s.hero.x>x});
+  room.walls.push({x,half:14,solid:true,art:face,on:()=>s.form!=="霧"&&s.hero.x>x});
   return {r:68,mark:()=>"seen",use:()=>room.say0("石縫很窄，變成霧也許穿得過去。")};
 }
 function replyAmbushPart(room,d){
@@ -926,7 +927,7 @@ function replyDoorPart(room,d){
     :s.add.rectangle(d.x,GROUND_Y+6,84,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
-  room.walls.push({x:d.x,half:40,solid:true,on:()=>!room.opened(d.flag)});
+  room.walls.push({x:d.x,half:40,solid:true,art:im,on:()=>!room.opened(d.flag)});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
