@@ -11,14 +11,10 @@ const CITY_CHESTS=["rampart-cache","catacomb-cache","rooftops-cache","clockhall-
 function runVeilPart(room,d){
   const s=room.s,w=room.data.width,L=s.padL||0,R=s.padR||0,full=w+L+R+400;
   if(d.alpha)s.add.rectangle((w+R-L)/2,270,full,560,d.tint??0x05070f,d.alpha).setDepth(1.3);
-  if(d.moon){
-    const {x,y,r}=d.moon;
-    const moon=runBake(s,"run-g-moon-"+r,x,y,[-r*2,-r*2,r*4,r*4],g=>{
-      for(let i=10;i;i--)g.fillStyle(0xffd9b0,.028).fillCircle(0,0,r+i*r*.09);
-      g.fillStyle(0xf2d2ae,.82).fillCircle(0,0,r);
-      g.fillStyle(0xe8c9a0,.55).fillCircle(-r*.3,-r*.2,r*.22).fillCircle(r*.28,r*.25,r*.15).fillCircle(r*.1,-r*.45,r*.1);
-    }).setDepth(1.32).setScrollFactor(d.moon.sf??.35,0);
-    moon.x=x-(1-(d.moon.sf??.35))*(x-585);
+  /* 手繪月亮（裁自城牆背景）：柔邊、壓暗，不搶過主角 */
+  if(d.moon&&runArt(s,"moon")){
+    const {x,y,r}=d.moon,sf=d.moon.sf??.35;
+    s.add.image(x-(1-sf)*(x-585),y,"run-art-moon").setDisplaySize(r*2.37,r*2.37).setScrollFactor(sf,0).setDepth(1.32).setAlpha(.62).setTint(d.moon.tint??0xd8c2bc);
   }
   if(d.fog!==undefined){
     const key="run-g-fog";
@@ -32,19 +28,9 @@ function runVeilPart(room,d){
   return {};
 }
 
-/* {type:"run-abyss",far,near,glow,mist} 坑裡畫遠處的屋頂、燈窗和一層薄霧：看得出掉下去很深。只畫在坑底，不碰石台邊 */
+/* {type:"run-abyss",art,mist} 坑裡疊一條遠處的屋頂（手繪屋頂裁縮壓暗）和一層薄霧：看得出掉下去很深。只畫在坑底，不碰石台邊 */
 function runAbyssPart(room,d){
-  const s=room.s,key="run-g-abyss-"+d.far+"-"+d.near;
-  if(!s.textures.exists(key)){
-    const g=s.make.graphics({x:0,y:0},false);
-    const roofs=(color,base,list)=>{g.fillStyle(color,1);for(const [x,w,h,tip] of list){g.fillRect(x,base-h,w,h+20);g.fillTriangle(x-3,base-h,x+w/2,base-h-tip,x+w+3,base-h)}};
-    roofs(d.far,46,[[8,34,6,14],[58,22,14,20],[96,46,4,12],[170,28,12,24],[214,40,6,10],[286,20,16,22],[322,52,5,13],[398,30,11,18],[446,44,7,11]]);
-    g.fillStyle(d.glow,.75);for(const [x,y] of [[68,38],[182,39],[190,45],[294,37],[409,40],[466,44],[30,45]])g.fillRect(x,y,3,4);
-    roofs(d.near,66,[[0,52,6,12],[76,38,12,16],[132,60,4,10],[238,44,14,18],[306,32,6,12],[364,58,10,14],[470,42,6,12]]);
-    g.fillStyle(d.glow,.45);for(const [x,y] of [[92,60],[252,58],[262,58],[388,62]])g.fillRect(x,y,3,3);
-    g.generateTexture(key,512,70);g.destroy();
-  }
-  const fog="run-g-mist";
+  const s=room.s,fog="run-g-mist";
   if(!s.textures.exists(fog)){
     const g=s.make.graphics({x:0,y:0},false);
     for(let i=0;i<9;i++)g.fillStyle(0xffffff,.05).fillEllipse(30+i*58,14+(i%3)*5,110,12+(i%2)*6);
@@ -52,7 +38,7 @@ function runAbyssPart(room,d){
   }
   for(const gap of room.data.gaps||[]){
     const x=gap.from+22,w=gap.to-gap.from-44;if(w<=0)continue;
-    s.add.tileSprite(x,540,w,62,key).setOrigin(0,1).setDepth(2.25).setTilePosition(gap.from%512,8);
+    if(runArt(s,d.art))s.add.tileSprite(x,540,w,72,"run-art-"+d.art).setOrigin(0,1).setDepth(2.25).setTilePosition(gap.from%760,16);
     s.add.tileSprite(x,520,w,32,fog).setOrigin(0,.5).setDepth(2.26).setTint(d.mist??0x9fb4e8).setTilePosition(gap.from%300,0);
   }
   return {};
@@ -90,7 +76,7 @@ function cityRunRooms(){
       intro:"城牆外的棧道年久失修：裂開的石板一踩就掉。別停，往前衝！",
       things:[
         {type:"run-veil",id:"veil",tint:0x071233,alpha:.22,fog:0x6f8fd8,fogAlpha:.32},
-        {type:"run-abyss",id:"abyss",far:0x1a2250,near:0x0d1230,glow:0xffc76a,mist:0x8fa8ee},
+        {type:"run-abyss",id:"abyss",art:"pit-night",mist:0x8fa8ee},
         {type:"run-course",id:"course",waves:[
           {zone:[0,420],mobs:[[660,"hound"]]},
           {zone:[920,1180],mobs:[[2420,"hound"],[2510,"archer",false,{top:360}]]},
@@ -135,8 +121,8 @@ function cityRunRooms(){
       goal:"目標：踩著屋脊到對面",
       intro:"腳下就是整條街。踩著屋脊過去，小心上面盪下來的大刀。",
       things:[
-        {type:"run-veil",id:"veil",tint:0x1c0620,alpha:.2,fog:0xb45a86,fogAlpha:.3,moon:{x:1800,y:150,r:66,sf:.2}},
-        {type:"run-abyss",id:"abyss",far:0x30193c,near:0x170c20,glow:0xffb45a,mist:0xd58ab0},
+        {type:"run-veil",id:"veil",tint:0x1c0620,alpha:.2,fog:0xb45a86,fogAlpha:.3,moon:{x:1800,y:150,r:54,sf:.2}},
+        {type:"run-abyss",id:"abyss",art:"pit-dusk",mist:0xd58ab0},
         {type:"run-tablet",id:"tablet",x:200,title:"城牆刻圖",lines:["刻圖上畫著一個人舉燈，光經過中間兩面鏡子，才傳到遠方的人手上。","中間斷一段就到不了。要送給遠方朋友的東西，也一樣得經過中間那段路。"]},
         {type:"run-course",id:"course",waves:[
           {zone:[400,560],mobs:[[985,"archer",false,{top:250}]]},
@@ -177,6 +163,7 @@ if(typeof Castle!=="undefined")for(const [type,part] of [["run-veil",runVeilPart
 
 /* 舊房的程式缺任何一支（快取沒更新齊）就整個不改接，讓首頁照舊提示重新載入 */
 if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&["bridge","tower1","tower2","tower3","water1","water2","water3","belfry1","belfry2","belfry3"].every(k=>ZONES.rooms[k])){
+  Object.assign(RUN_NEEDS,{"run-veil":["moon"],"run-abyss":["pit-night","pit-dusk"]});
   Object.assign(ZONES.rooms,cityRunRooms());
   const zone=Castle.zone("pro-01");
   for(const id of CITY_RUN)ZONE_TEX["z-bg-"+id]=zone.textures["z-bg-"+id]="assets/hd94/bg/"+id+".webp";
