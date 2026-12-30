@@ -7735,7 +7735,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(m.elite){this.endEliteAct(m);this.dropEliteLook(m)}
       if(!m.getData("practice")){
         this.killReward(m);
-        this.dropLoot(m.x,m.y,{kind:m.getData("kind"),elite:!!m.elite}); /* 菁英怪必掉 */
+        this.dropLoot(m.x,m.y,{kind:m.getData("kind"),elite:!!m.elite}); /* 菁英怪依 LOOT.elite 機率掉寶 */
         if(this.mode==="explore"&&!m.elite)this.respawns.push({kind:m.getData("kind"),home:m.getData("home"),at:this.time.now+LOOT.respawn});
       }
       this.drawHud();
