@@ -1,19 +1,20 @@
 'use strict';
-/* 守衛題目與選項只用城裡的東西和生活例子；網頁名詞留到結算與課堂筆記（AGENTS.md）。 */
+/* 序章守衛的題目與選項只用城裡的東西和生活例子；第 1 章起守衛直接考標籤（使用者 2026-12-28 同意，AGENTS.md）。 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const root = path.join(__dirname, '..');
 const BANNED = /<\/?[a-z]|&lt;|網頁|網址|標籤|瀏覽器|原始檔|標題|段落|清單|超連結|替代文字|表單|HTML|DOCTYPE/i;
-test('守衛題目不出現網頁名詞', () => {
-  const found = [];
-  for (const file of fs.readdirSync(root).filter(f => /^(zone.*|boss-nameless)\.js$/.test(f))) {
-    const src = fs.readFileSync(path.join(root, file), 'utf8');
-    const blocks = src.match(/pickItem\((?:"[^"]*"|\[[^\]]*\]|[\s,])+\)/g) || [];
-    if (file === 'boss-nameless.js') blocks.push(src.slice(src.indexOf('const NAMELESS_QUESTIONS'), src.indexOf('const NAMELESS_MOVES')));
-    for (const block of blocks) { const bad = block.match(BANNED); found.push({ file, bad: bad && bad[0], block: block.slice(0, 90) }); }
+const CH1 = ['zone-stack.js', 'zone-frames.js', 'zone-giant.js', 'boss-nameless.js'];
+test('序章守衛的題目不出現網頁名詞；第 1 章的守衛有考到標籤', () => {
+  const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+  const rooms = read('quest-rooms.js').match(/(?:prompt|ask):\s*"[^"]*"/g) || [];
+  assert.ok(rooms.length >= 9, '序章題目有檢查到：' + rooms.length);
+  assert.deepEqual(rooms.filter(q => BANNED.test(q)), []);
+  for (const f of fs.readdirSync(root).filter(f => /^zone.*\.js$/.test(f) && !CH1.includes(f)))
+    assert.deepEqual((read(f).match(/pickItem\((?:"[^"]*"|\[[^\]]*\]|[\s,])+\)/g) || []).filter(q => BANNED.test(q)), [], f);
+  for (const f of ['zone-stack.js', 'zone-frames.js']) {
+    const asks = read(f).match(/pickItem\("[^\n]*/g) || [];
+    assert.ok(asks.length >= 6 && asks.some(q => /<[a-z]/.test(q)), f + ' 守衛題數與標籤：' + asks.length);
   }
-  assert.ok(found.filter(f => f.file === 'zone-stack.js').length === 6, '疊石庭六題都有檢查到');
-  assert.ok(found.some(f => f.file === 'boss-nameless.js'));
-  assert.deepEqual(found.filter(f => f.bad), []);
 });

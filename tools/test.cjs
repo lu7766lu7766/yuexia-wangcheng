@@ -1,0 +1,106 @@
+/* 測試總入口：
+     node tools/test.cjs                 全套
+     node tools/test.cjs v93-trunk sfx   只跑檔名含這些字的測試
+     node tools/test.cjs --quick         只跑不開瀏覽器的純邏輯測試（十幾秒）
+   選項：--jobs=5 同時幾個、--real 全部原速、--log=資料夾 留紀錄、--save 更新 tests/timings.json
+   快轉：測試在「等」的時候遊戲全速往前推（tools/test-turbo.cjs），載圖時自動降回原速。
+   快轉沒過的一律用原速單獨重跑，以原速結果為準；兩次結果不同的會另外列出，要查原因。 */
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { spawn, spawnSync } = require('node:child_process');
+const ROOT = path.join(__dirname, '..'), args = process.argv.slice(2), flag = n => args.find(a => a === '--' + n || a.startsWith('--' + n + '='));
+const val = (n, d) => flag(n)?.split('=')[1] ?? d, words = args.filter(a => !a.startsWith('--'));
+
+/* 終端機可能跑在 Rosetta 底下，換回原生 arm64 會快好幾倍 */
+if (process.platform === 'darwin' && process.arch === 'x64' && spawnSync('sysctl', ['-n', 'hw.optional.arm64']).stdout?.toString().trim() === '1' && !process.env.TEST_ARCH) {
+  const own = path.join(os.homedir(), '.nvm/versions/node'), list = fs.existsSync(own) ? fs.readdirSync(own).map(v => path.join(own, v, 'bin/node')) : [];
+  for (const node of [process.execPath, ...list.reverse()]) {
+    if (spawnSync('arch', ['-arm64', node, '-v']).status === 0)
+      process.exit(spawnSync('arch', ['-arm64', node, __filename, ...args], { stdio: 'inherit', env: { ...process.env, TEST_ARCH: '1' } }).status ?? 1);
+  }
+}
+if (!process.env.PLAYWRIGHT_MODULE) {
+  const codex = path.join(os.homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+  if (fs.existsSync(codex)) process.env.PLAYWRIGHT_MODULE = codex;
+}
+
+/* 量真實時間、下載量、記憶體或聲音的測試不快轉 */
+const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|offline|boot-recovery|motion-regression|fx-pool)/;
+const SPLIT = 45; /* 原速超過這麼多秒的檔拆成一條一條，免得最後等一個大檔 */
+const TIMES = path.join(ROOT, 'tests/timings.json'), times = fs.existsSync(TIMES) ? JSON.parse(fs.readFileSync(TIMES, 'utf8')) : {};
+const esc = s => '^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$';
+let files = fs.readdirSync(path.join(ROOT, 'tests')).filter(f => /\.(cjs|js)$/.test(f));
+if (words.length) files = files.filter(f => words.some(w => f.includes(w)));
+if (flag('quick')) files = files.filter(f => f.endsWith('.test.cjs')); /* 純邏輯測試都叫 *.test.cjs */
+
+const units = [];
+for (const file of files) {
+  const t = times[file] || {}, names = Object.keys(t), sum = names.reduce((a, n) => a + t[n], 0), real = !!flag('real') || REAL.test(file);
+  if (sum < SPLIT || names.length < 2) { units.push({ file, real, est: sum || 20 }); continue; }
+  const big = names.filter(n => t[n] >= 12);
+  for (const n of big) units.push({ file, real, est: t[n], only: [n] });
+  /* 剩下的一包用「排除」來選：之後新加、還沒有紀錄的測試一定跑得到 */
+  units.push({ file, real, est: sum - big.reduce((a, n) => a + t[n], 0) + 1, skip: big });
+}
+units.sort((a, b) => b.est - a.est);
+
+const LOG = path.resolve(val('log', path.join(os.tmpdir(), 'yunxia-test-' + process.pid))); fs.mkdirSync(LOG, { recursive: true });
+for (const f of fs.readdirSync(LOG)) if (f.endsWith('.tap')) fs.unlinkSync(path.join(LOG, f));
+const git = (...a) => spawnSync('git', ['-C', ROOT, ...a]).stdout?.toString().trim() || '';
+const env = { ...process.env }; for (const k of Object.keys(env)) if (/SHOT/.test(k) || k === 'BROWSER') delete env[k];
+const jobs = +val('jobs', Math.max(2, Math.min(6, Math.floor(os.cpus().length / 2))));
+console.log(`受測 ${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain', '-uno') ? '（有未提交修改）' : ''}　${files.length} 檔分成 ${units.length} 份，同時 ${jobs} 份　紀錄 ${LOG}`);
+
+let serial = 0;
+const run = (u, real) => new Promise(done => {
+  const out = path.join(LOG, String(++serial).padStart(4, '0') + '-' + u.file + (real && !u.real ? '-原速' : '') + '.tap'), fd = fs.openSync(out, 'w');
+  const a = real ? [] : ['--require', path.join(__dirname, 'test-turbo.cjs')];
+  a.push('--test', '--test-concurrency=1', '--test-reporter=tap');
+  if (u.only) a.push('--test-name-pattern=' + u.only.map(esc).join('|'));
+  if (u.skip?.length) a.push('--test-skip-pattern=' + u.skip.map(esc).join('|'));
+  spawn(process.execPath, [...a, 'tests/' + u.file], { cwd: ROOT, env: { ...env, TURBO: real ? '' : '1' }, stdio: ['ignore', fd, fd] }).on('close', code => {
+    fs.closeSync(fd);
+    const s = fs.readFileSync(out, 'utf8'), res = [];
+    for (const m of s.matchAll(/^(not )?ok \d+ - (.*?)( # (?:SKIP|TODO).*)?\n  ---\n  duration_ms: ([\d.]+)/gm)) res.push({ name: m[2].replace(/\\(.)/g, '$1'), ok: !m[1], skip: !!m[3], s: +m[4] / 1000 });
+    /* 整個檔當掉時，node 會用檔名回報一條；檔名不是測試，成功時不算數、失敗時整份重跑 */
+    const whole = res.findIndex(r => r.name === 'tests/' + u.file);
+    if (whole >= 0) res.splice(whole, 1);
+    if (code && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 });
+    done({ res, out });
+  });
+});
+
+(async () => {
+  const t0 = Date.now(), total = { pass: 0, skip: 0 }, retry = [], failed = [], odd = [], seen = {}; let ended = 0, next = 0;
+  const note = (u, r) => { (seen[u.file] ||= {})[r.name] = r.s; };
+  await Promise.all(Array.from({ length: jobs }, async () => {
+    while (next < units.length) {
+      const u = units[next++], { res, out } = await run(u, u.real);
+      for (const r of res) {
+        note(u, r);
+        if (r.ok) total[r.skip ? 'skip' : 'pass']++;
+        else { (u.real ? failed : retry).push({ u, name: r.name, out }); console.log(`${u.real ? '✗ 沒過' : '… 快轉沒過，等一下原速重跑'}　${u.file}　${r.name}`); }
+      }
+      if (++ended % 25 === 0) console.log(`　${ended}/${units.length} 份　${Math.round((Date.now() - t0) / 1000)} 秒`);
+    }
+  }));
+  /* 原速重跑：同時最多 3 條，讓時間敏感的測試有足夠的資源 */
+  let k = 0;
+  await Promise.all(Array.from({ length: Math.min(3, jobs) }, async () => {
+    while (k < retry.length) {
+      const f = retry[k++], whole = f.name.startsWith('('), { res, out } = await run(whole ? f.u : { file: f.u.file, only: [f.name] }, true);
+      const bad = res.filter(r => !r.ok);
+      if (!res.length || bad.length) { failed.push({ ...f, out }); console.log(`✗ 沒過　${f.u.file}　${f.name}`); }
+      else { odd.push(f); total.pass += whole ? res.length : 1; }
+    }
+  }));
+  if (odd.length) { console.log(`\n快轉沒過、原速有過 ${odd.length} 條（以原速為準；常常出現的要查原因）：`); for (const f of odd) console.log(`　${f.u.file}　${f.name}`); }
+  if (failed.length) { console.log(`\n沒過 ${failed.length} 條：`); for (const f of failed) console.log(`　${f.u.file}　${f.name}\n　　${f.out}`); }
+  /* 有紀錄卻沒跑到的測試：名字改了或被刪了，列出來免得漏測 */
+  const lost = files.flatMap(f => Object.keys(times[f] || {}).filter(n => !(n in (seen[f] || {}))).map(n => f + '　' + n));
+  if (lost.length) { console.log(`\n紀錄裡有、這次沒跑到 ${lost.length} 條（改名或刪除就用 --save 更新紀錄）：`); for (const n of lost) console.log('　' + n); }
+  if (flag('save') && !failed.length) {
+    for (const f of files) times[f] = Object.fromEntries(Object.entries(seen[f] || {}).map(([n, s]) => [n, Math.round(s * 10) / 10]));
+    fs.writeFileSync(TIMES, JSON.stringify(Object.fromEntries(Object.entries(times).filter(([f]) => fs.existsSync(path.join(ROOT, 'tests', f))).sort()), null, 1) + '\n');
+  }
+  console.log(`\n通過 ${total.pass}　略過 ${total.skip}　沒過 ${failed.length}　共 ${total.pass + total.skip + failed.length} 條　${((Date.now() - t0) / 60000).toFixed(1)} 分鐘`);
+  process.exit(failed.length ? 1 : 0);
+})();
