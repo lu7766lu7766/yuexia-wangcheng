@@ -13,7 +13,7 @@ const MAP_TEX={
   "m-chest-shut":"assets/hd83/chest-shut.webp",
   "m-chest-open":"assets/hd83/chest-open.webp",
   "m-crate":"assets/hd82/crate.webp",
-  "m-candle":"assets/hd12/candle.webp",
+  "m-candle":"assets/hd94/props/candelabra.webp",
   "m-crack-wall":MAP_ART+"crack-wall.webp",
   "m-crack-wall-broken":MAP_ART+"crack-wall-broken.webp",
   ...Object.fromEntries([
@@ -1252,7 +1252,7 @@ function mapMineDecorPart(room){
   }
   if(s.textures.exists("m-candle")){
     for(const cx of [140,480,860,1030]){
-      const c=s.add.image(cx,B,"m-candle").setOrigin(.5,1).setScale(.34).setDepth(3.5);
+      const c=s.add.image(cx,B,"m-candle").setOrigin(.5,1).setScale(.3).setDepth(3.5);
       s.add.image(cx,B-c.displayHeight+4,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb454).setScale(1.1).setAlpha(.55).setDepth(3.6);
     }
   }

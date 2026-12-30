@@ -105,7 +105,7 @@ const PRECACHE = [
   "pass.js?v=94",
   "assets/ui/icon-192.png?v=94",
   "assets/ui/apple-touch-icon.png?v=94",
-  "assets/hd12/candle.webp",
+  "assets/hd94/props/candle-strip.webp",
   "assets/hd12/heart.webp",
   "assets/hd12/menu-castle.webp",
   "assets/hd12/select-hall.webp",
