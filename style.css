@@ -1864,9 +1864,9 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .skill-transform .skill-ico{width:calc(var(--vis)*.62);height:calc(var(--vis)*.62)}
 .ico-wolf,.ico-bat,.ico-mist{background:center/contain no-repeat;
  filter:brightness(1.8) saturate(1.4) drop-shadow(0 0 4px rgba(243,210,122,.7)) drop-shadow(0 1px 2px #000)}
-.ico-wolf{background-image:url("assets/hd14/ico-wolf.webp")}
-.ico-bat{background-image:url("assets/hd14/ico-bat.webp")}
-.ico-mist{background-image:url("assets/hd14/ico-mist.webp")}
+.ico-wolf{background-image:url("assets/hd94/ui/ico-wolf.webp")}
+.ico-bat{background-image:url("assets/hd94/ui/ico-bat.webp")}
+.ico-mist{background-image:url("assets/hd94/ui/ico-mist.webp")}
 .skill-jump .ico-jump{position:relative;width:calc(var(--vis)*.5);height:calc(var(--vis)*.5);filter:none}
 .skill-jump .ico-jump::before{content:"";position:absolute;left:6%;top:12%;width:88%;height:76%;
  background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);

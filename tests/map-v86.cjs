@@ -362,6 +362,9 @@ test('v86 守衛房：沿用失序的地圖冊題目→必戰→點亮結算含�
   for (const word of ['名冊：', '驛馬路標', '地址寫法', '冒牌招牌']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
   await shot(page, 'map-9-solved');
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回地圖室看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回地圖室看看', { timeout: 8000 });
   await page.waitForTimeout(400);
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回地圖室看看').click(); });
   await inRoom(page, 'map-1');
@@ -459,6 +462,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
     await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+    await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+    await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回地圖室看看'); /* v94 結算多一頁「接下來」 */
+    await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回地圖室看看', { timeout: 8000 });
     await page.waitForTimeout(300);
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回地圖室看看').click(); });
     await inRoom(page, 'map-1');

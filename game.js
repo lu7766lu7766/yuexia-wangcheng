@@ -1632,12 +1632,12 @@ function renderEquip(){
  const all=GEAR.filter(g=>g.slot===gearTab&&(!g.job||g.job===S.job)),list=all.filter(gearOwned),keep=$("equip").querySelector(".gear-cards")?.dataset.tab===gearTab?$("equip").querySelector(".gear-cards").scrollTop:null,pick=list.find(g=>g.id===gearPick)||list.find(g=>gearWorn(g.id))||list[0];
  const tabs=[...GEAR_SLOTS,["relic","變身"],["level","等級"]].map(([slot,label])=>{
   const g=slot==="relic"||slot==="level"?null:gearById(wornId(slot)),n=GEAR.filter(x=>x.slot===slot&&(!x.job||x.job===S.job)&&gearNew.has(x.id)).length;
-  const img=slot==="relic"?"assets/hd14/ico-wolf.webp":g?gearIcon(g):"";
+  const img=slot==="relic"?"assets/hd94/ui/ico-wolf.webp":g?gearIcon(g):"";
   return `<button type="button" role="tab" data-gear-tab="${slot}" class="gear-tab${slot===gearTab?" on":""}" aria-selected="${slot===gearTab}" onclick="gearTabSet('${slot}')">${img?`<img src="${img}" alt="">`:slot==="level"?`<i class="gear-lvico">${heroLv()}</i>`:`<i class="gear-none"></i>`}<span>${label}${n?`<sup>${n}</sup>`:""}</span></button>`}).join("");
  const card=g=>{const on=gearWorn(g.id);
   return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${g.good}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:""}</button>`};
  const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
-  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd14/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE[k]}</i>`}</em></p>
+  return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd94/ui/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE[k]}</i>`}</em></p>
    <span class="gear-lv">${gearTrial()&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
  const detail=g=>{if(!g)return `<div class="gear-detail"><p><span>還沒有打到這個部位的裝備。打倒怪物、守衛和 Boss 都有機會掉。</span></p></div>`;
   const on=gearWorn(g.id),set=gearSetOf(g.id),mate=set&&gearById(set.need.find(id=>id!==g.id));
