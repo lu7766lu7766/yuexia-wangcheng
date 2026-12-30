@@ -529,6 +529,31 @@ function sfxCues(kind,opts={}){
 const SFX_MIX={"foe-warn":1.45,"foe-roar":.65,"shield-break":1.1,"boss-heavy":.85,"quiz-ok":.82,"quiz-wrong":.78,"puzzle-solved":.86,
   "gag-meow":.65,"gag-slap":.65,"gag-pop":.65};
 const WARN_CLEAR={ms:320,gain:.5,kinds:["attack","hit","land","dash"]}; /* 預兆響起的瞬間，自己的動作聲退一步 */
+/* 城堡殘響（石造大教堂）：脈衝用程式算出來，不下載檔案。seconds＝尾音長度，pre＝第一道回聲前的空檔。 */
+const REVERB={seconds:1.6,pre:.018,wet:.7};
+/* 壓縮器後面的天花板：knee 以下原封不動，超過的部分平滑收在 top 以內，疊再多聲也不削波 */
+const SFX_CEILING={knee:.9,top:.99};
+/* 每種事件送多少進殘響（0＝乾聲）。連打的聲音要乾，才不會糊成一片。 */
+const REVERB_MUCH=.6,REVERB_MID=.28,REVERB_DRY=0,REVERB_OTHER=.1;
+const SFX_REVERB={
+  /* 送多：鐘、解謎、過關、升級、答題、門、寶箱、低吼、Boss 重擊、倒下、變身 */
+  "prop-bell":REVERB_MUCH,"desk-bell":REVERB_MUCH,"recall-bell":REVERB_MUCH,"puzzle-solved":REVERB_MUCH,"stage-clear":REVERB_MUCH,"level-up":REVERB_MUCH,
+  "quiz-ok":REVERB_MUCH,"quiz-wrong":REVERB_MUCH,"order-wrong":REVERB_MUCH,"frame-wrong":REVERB_MUCH,door:REVERB_MUCH,"door-locked":REVERB_MUCH,
+  "gate-open":REVERB_MUCH,"gate-shut":REVERB_MUCH,"chest-open":REVERB_MUCH,"portal-in":REVERB_MUCH,"foe-roar":REVERB_MUCH,"boss-heavy":REVERB_MUCH,
+  "shield-break":REVERB_MUCH,"hero-down":REVERB_MUCH,"hero-revive":REVERB_MUCH,transform:REVERB_MUCH,
+  /* 中等：大絕、重擊、大型機關 */
+  magic:REVERB_MID,magicStart:REVERB_MID,stardive:REVERB_MID,boom:REVERB_MID,crash:REVERB_MID,heal:REVERB_MID,"heart-heal":REVERB_MID,"save-chime":REVERB_MID,
+  "giant-stand":REVERB_MID,"giant-sit":REVERB_MID,"stone-put-lg":REVERB_MID,"frame-fall":REVERB_MID,"painting-alive":REVERB_MID,"bridge-piece":REVERB_MID,
+  /* 乾聲：普攻揮空、跳、落地、介面 */
+  attack:REVERB_DRY,jump:REVERB_DRY,land:REVERB_DRY,"ui-click":REVERB_DRY,"npc-talk":REVERB_DRY,"gear-equip":REVERB_DRY,"rack-click":REVERB_DRY
+}; /* 沒列到的（小機關、怪物出招、拾取）＝REVERB_OTHER */
+/* 同一種事件依輕重再分：一般命中很少，暴擊、擊倒、第三段才多一點 */
+function reverbAmount(kind,opts={}){
+  if(kind==="hit")return opts.crash?REVERB_MID:opts.light?REVERB_DRY:opts.guard?.06:opts.crit||opts.killed||opts.stage===2?.2:.07;
+  if(kind==="land")return opts.hard?.08:REVERB_DRY;
+  if(kind==="starfall")return opts.big?REVERB_MID:.08;
+  return SFX_REVERB[kind]??REVERB_OTHER;
+}
 /* 新聲音缺檔時，用最接近的合成音頂替 */
 const SFX_BACKUP={"foe-roar":"dread","foe-warn":"dread","foe-paper":"dash","foe-ink":"cast","foe-spell":"cast","foe-blade":"dash",
   "prop-stamp":"land","prop-bell":"reveal","prop-spark":"cast","door-locked":"latch","gear-equip":"latch","ui-click":"latch","save-chime":"latch",
@@ -540,6 +565,7 @@ const AudioSfx=(()=>{
  const COOLDOWN_MS={attack:45,cast:45,magic:90,hit:38,hurt:90,jump:75,land:110,door:180,reveal:140,transform:90,heal:80,"ui-click":60,"foe-warn":120,"foe-spell":60,"shield-break":120};
  let masterGain=null,sfxGain=null,sfxLevel=1,limiter=null,noiseBuf=null,boundCtx=null,unlocked=false,lastGestureAt=0,pending=null,resuming=null;
  const activeVoices=new Set(),lastPlayedAt={};
+ let reverb=null,impulse=null,reverbBroken=null;
  const nowMs=()=>typeof performance!=="undefined"&&performance.now?performance.now():Date.now();
  const isRunning=ctx=>!!ctx&&ctx.state==="running";
  const needsResume=ctx=>!!ctx&&ctx.state!=="running"&&ctx.state!=="closed";
@@ -553,21 +579,93 @@ const AudioSfx=(()=>{
    return buf;
   }catch(e){return null}
  }
+ /* 石造空間的脈衝：衰減噪音，越後面越悶（高頻衰得快），前面加幾道牆面早期反射。能量正規化，送出量才好估。 */
+ function buildImpulse(ctx){
+  const sr=ctx.sampleRate||44100,len=Math.floor(sr*REVERB.seconds),from=Math.floor(sr*REVERB.pre),buf=ctx.createBuffer(2,len,sr);
+  for(let c=0;c<2;c++){
+   const h=buf.getChannelData(c);
+   let low=0,energy=0;
+   for(let i=from;i<len;i++){
+    const k=(i-from)/(len-from);
+    low+=(.05+.7*(1-k)**3)*(Math.random()*2-1-low);
+    h[i]=low*10**(-3*k)*Math.min(1,(i-from)/(sr*.008));
+   }
+   for(const [ms,g] of c?[[23,.32],[41,-.24],[67,.17]]:[[19,.32],[37,-.25],[59,.18]])h[Math.floor(sr*ms/1000)]+=g;
+   for(let i=0;i<len;i++)energy+=h[i]*h[i];
+   const scale=1/Math.sqrt(energy||1);
+   for(let i=0;i<len;i++)h[i]*=scale;
+  }
+  return buf;
+ }
+ /* 送出匯流排：第一次能出聲、又真的需要時才建立。建不起來就照舊播乾聲。 */
+ function ensureReverb(ctx){
+  if(reverb?.ctx===ctx)return reverb;
+  if(reverbBroken===ctx||typeof ctx.createConvolver!=="function"||typeof ctx.createBuffer!=="function")return null;
+  try{
+   if(impulse?.ctx!==ctx)impulse={ctx,buffer:buildImpulse(ctx)};
+   const input=ctx.createGain(),conv=ctx.createConvolver(),wet=ctx.createGain();
+   conv.normalize=false;conv.buffer=impulse.buffer;wet.gain.setValueAtTime(REVERB.wet,ctx.currentTime||0);
+   input.connect(conv);conv.connect(wet);wet.connect(sfxGain);
+   reverb={ctx,input,conv,wet,buses:new Map()};
+   return reverb;
+  }catch(e){reverbBroken=ctx;return null}
+ }
+ /* 這一聲要接到哪裡：同樣送出量共用一個節點，乾聲接原本的音效音量，另一路送進殘響 */
+ function outputFor(ctx,amount){
+  const r=amount>0?ensureReverb(ctx):null;
+  if(!r)return sfxGain||ctx.destination;
+  let bus=r.buses.get(amount);
+  if(!bus){
+   try{
+    const dry=ctx.createGain(),send=ctx.createGain();
+    send.gain.setValueAtTime(amount,ctx.currentTime||0);
+    dry.connect(sfxGain);dry.connect(send);send.connect(r.input);
+    bus={dry,send};r.buses.set(amount,bus);
+   }catch(e){return sfxGain}
+  }
+  return bus.dry;
+ }
+ /* 停止全部、靜音、切到背景：連還在迴盪的尾音一起收掉，下一聲再重建 */
+ function flushReverb(){
+  const r=reverb;
+  if(!r)return;
+  reverb=null;
+  try{
+   const t=r.ctx.currentTime||0,g=r.wet.gain;
+   g.cancelScheduledValues(t);g.setValueAtTime(REVERB.wet,t);g.linearRampToValueAtTime(0,t+.008);
+  }catch(e){}
+  setTimeout(()=>{
+   for(const n of [r.wet,r.conv,r.input,...[...r.buses.values()].flatMap(b=>[b.dry,b.send])])try{n.disconnect()}catch(e){}
+  },40);
+ }
  function flushPending(){
   if(!pending||muted||!isRunning(audioCtx))return;
   const item=pending;pending=null;
   if(nowMs()-item.at<=160)dispatch(item.kind,item.opts,true);
  }
+ /* 回傳壓縮器要接的節點；建不起來就直接接喇叭 */
+ function ceiling(ctx){
+  if(typeof ctx.createWaveShaper!=="function")return ctx.destination;
+  try{
+   const node=ctx.createWaveShaper(),n=2049,curve=new Float32Array(n),{knee,top}=SFX_CEILING,room=top-knee;
+   for(let i=0;i<n;i++){
+    const x=i*2/(n-1)-1,a=Math.abs(x);
+    curve[i]=Math.sign(x)*(a<=knee?a:knee+room*Math.tanh((a-knee)/room));
+   }
+   node.curve=curve;node.connect(ctx.destination);
+   return node;
+  }catch(e){return ctx.destination}
+ }
  function ensureBus(){
   try{
-   if(audioCtx&&audioCtx.state==="closed"){audioCtx=null;boundCtx=null;masterGain=null;limiter=null;noiseBuf=null;unlocked=false}
+   if(audioCtx&&audioCtx.state==="closed"){audioCtx=null;boundCtx=null;masterGain=null;limiter=null;noiseBuf=null;reverb=null;impulse=null;unlocked=false}
    if(!audioCtx){
     const AC=typeof window!=="undefined"&&(window.AudioContext||window.webkitAudioContext);
     if(!AC)return null;
     audioCtx=new AC();
    }
    if(boundCtx!==audioCtx||!masterGain){
-    boundCtx=audioCtx;
+    boundCtx=audioCtx;reverb=null;
     masterGain=audioCtx.createGain();
     masterGain.gain.setValueAtTime(muted?0:MASTER_LEVEL,audioCtx.currentTime||0);
     limiter=null;
@@ -576,7 +674,7 @@ const AudioSfx=(()=>{
       const c=audioCtx.createDynamicsCompressor(),t=audioCtx.currentTime||0;
       c.threshold.setValueAtTime(-8,t);c.knee.setValueAtTime(10,t);c.ratio.setValueAtTime(12,t);
       c.attack.setValueAtTime(.002,t);c.release.setValueAtTime(.08,t);
-      masterGain.connect(c);c.connect(audioCtx.destination);limiter=c;
+      masterGain.connect(c);c.connect(ceiling(audioCtx));limiter=c;
      }catch(e){limiter=null;masterGain.connect(audioCtx.destination)}
     }else masterGain.connect(audioCtx.destination);
     sfxGain=audioCtx.createGain();sfxGain.gain.setValueAtTime(sfxLevel,audioCtx.currentTime||0);sfxGain.connect(masterGain); /* 音樂直接進 masterGain，音效多一層自己的音量 */
@@ -614,6 +712,7 @@ const AudioSfx=(()=>{
  function stopAllVoices(fast){
   Array.from(activeVoices).forEach(v=>killVoice(v,fast));
   activeVoices.clear();
+  flushReverb();
  }
  function trimPolyphony(need){
   while(activeVoices.size+need>MAX_VOICES){
@@ -829,7 +928,7 @@ const AudioSfx=(()=>{
   for(let i=0;i<4;i++)next();
  }
  // 每次換一個版本、音高微幅變動，連打才不會像同一聲一直重播。
- function playBank(ctx,cues,mix=1){
+ function playBank(ctx,cues,mix=1,out=sfxGain){
   let played=null;
   for(const [name,gain=1,rate=1] of cues){
    const all=(bank.get(name)||[]).filter(Boolean);
@@ -837,14 +936,14 @@ const AudioSfx=(()=>{
    let i=Math.floor(Math.random()*all.length);
    if(all.length>1&&i===lastVariant[name])i=(i+1)%all.length;
    lastVariant[name]=i;
-   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(.96+Math.random()*.08));played??=voice||true;
+   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(.96+Math.random()*.08),out);played??=voice||true;
   }
   return played;
  }
- function playSample(ctx,buffer,level=1,rate=1){
+ function playSample(ctx,buffer,level=1,rate=1,out=sfxGain){
   trimPolyphony(1);
   const src=ctx.createBufferSource(),gain=ctx.createGain();
-  src.buffer=buffer;gain.gain.setValueAtTime(level,ctx.currentTime);src.playbackRate?.setValueAtTime(rate,ctx.currentTime);src.connect(gain);gain.connect(sfxGain);
+  src.buffer=buffer;gain.gain.setValueAtTime(level,ctx.currentTime);src.playbackRate?.setValueAtTime(rate,ctx.currentTime);src.connect(gain);gain.connect(out);
   const voice=registerVoice(ctx,src,gain,[src,gain]);src.start();return voice;
  }
  // 法術的聲音一段接一段：法球離杖就收掉蓄力聲，炸開就收掉飛行聲，不會糊成一團。
@@ -871,10 +970,11 @@ const AudioSfx=(()=>{
   lastPlayedAt[kind]=now;
   syncMasterGain(false);
   const cues=sfxCues(kind,opts);prepare(opts?.job||S.job,cues.map(c=>c[0]));
-  const voice=playBank(ctx,cues,WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1);
+  const out=outputFor(ctx,reverbAmount(kind,opts));
+  const voice=playBank(ctx,cues,WARN_CLEAR.kinds.includes(kind)&&now-(lastPlayedAt["foe-warn"]??-1e9)<WARN_CLEAR.ms?WARN_CLEAR.gain:1,out);
   chainSpell(kind,opts,voice);
   if(opts?.hold&&voice?.src){stopHeld(kind);held.set(kind,voice)}
-  if(!voice)synth(ctx,sfxGain||ctx.destination,noiseBuf,kind,opts);
+  if(!voice)synth(ctx,out,noiseBuf,kind,opts);
   return true;
  }
  function setMuted(next){
@@ -3266,6 +3366,13 @@ const MAGIC={
   mechanic:{name:"瞬殺",cost:40,cd:1800,startup:150,recover:320,color:0xe8fbff,pose:8},
   appraiser:{name:"星落",cost:65,cd:2300,startup:430,recover:850,color:0xc498ff,pose:0}
 };
+/* 瞬殺演出（拔刀一閃、背後才綻放）：時間都從命中那一刻起算（ms）。
+   arcs 每一道＝[出現時間, 角度, 弧長, 最寬, 彎度, 偏移x, 偏移y]，以面向右為準；第一道必須是 0（與傷害同一幀），最後一道最大。 */
+const BLINK_FX={dim:.45,dimIn:110,dimHold:100,dimOut:150,shatter:280,end:700,reducedEnd:360,maxMarks:8,
+  arcs:[[0,-30,150,18,.22,-14,14],[46,58,128,14,-.3,30,-18],[90,-74,134,15,.2,-38,-12],[132,6,190,16,-.13,14,32],[188,-38,244,34,.26,2,-12]],
+  reducedArcs:[[0,-28,156,20,.24,-6,8],[90,46,192,25,-.24,6,-6]]};
+/* 斬弧要落在敵人身上，不是腳邊：碰撞框偏低，往上抬到胸口 */
+const blinkChest=t=>t.body?Math.min(t.body.center.y,t.body.bottom-70):t.y-24;
 /* v76 星落：四顆小星先落（各自獨立判定），最後一顆巨星砸在敵人頭上。時間都從「放出」起算。
    同樣 1.28 秒站著連打普攻約 5 倍，全中的星落約 11 倍，還能一次掃一整群。 */
 const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1,rx:62,ry:80,lift:58,knock:60},
@@ -4013,7 +4120,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.gait={x:null,distance:0,lean:0,movedAt:-Infinity};
     const beforeHero=new Set(this.children.list);
     this.actionFx=this.add.graphics().setDepth(11);this.effortFx=this.add.graphics().setDepth(11); /* 職技會移動 actionFx 的原點，普攻蓄力與喘息條另用一層 */
-    this.chargeFlames=this.chargeFx=this.chargeGlow=this.chargeColumn=this.starShow=this.chargeText=this.chargeBounds=null;
+    this.chargeFlames=this.chargeFx=this.chargeGlow=this.chargeColumn=this.starShow=this.blinkFx=this.chargeText=this.chargeBounds=null;this.blinkStrike=false;
     if(this.cfg.jobKey==="appraiser"){
       const light="arcane-light";
       if(!this.textures.exists(light))this.textures.addCanvas(light,fbCanvas(1,128,128,ctx=>{
@@ -4048,7 +4155,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.showDashHint("");
     const clearInput=()=>{resetBattleInput();resetSceneKeys();this.clearHitstop()};
-    this.events.once("shutdown",()=>{this.clearHitstop();this.clearQuake();this.clearStarShow()});
+    this.events.once("shutdown",()=>{this.clearHitstop();this.clearQuake();this.clearStarShow();this.clearBlinkFx()});
     this.events.on("pause",clearInput);
     this.events.once("shutdown",()=>{
       this.events.off("pause",clearInput);
@@ -5027,7 +5134,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.queuedDash=0;
     this.kbDashTap=this.kbMagicTap=BattleInput.dashTap=BattleInput.magicTap=false;
     this.actionFx?.clear();
-    this.clearChargeFx();this.clearStarShow();
+    this.clearChargeFx();this.clearStarShow();this.clearBlinkFx();
     if(this.attacks?.some(hit=>hit.magic)){
       this.attacks=this.attacks.filter(hit=>{
         if(hit.magic)hit.fx?.destroy();
@@ -6261,6 +6368,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.cast={spell,face,start:now,release:now+startup,freezeEnd:now+startup+freeze,
       end:now+startup+freeze+recover,t:0,startup,recover,freezeMs:freeze};
     if(this.cfg.jobKey==="appraiser")this.openStarShow(this.cast,b);
+    if(this.cfg.jobKey==="mechanic")this.openBlinkFx(this.cast);
     this.quakeClockAt=now;
     this.face=face;
     this.comboQueued=false;this.comboStage=-1;this.queuedDash=0;this.atkBufferUntil=0;
@@ -6572,63 +6680,196 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x0=this.hero.x,y0=this.hero.body.center.y,now=this.time.now;
     const dist=this.limitDash(face*BLINK_DISTANCE);
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,originX:x0,dmgMul:2.4,knock:300,stage:2,spell:true,ultimate:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:2.4,knock:300,stage:2,spell:true,ultimate:true,blink:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
       return cx>=lo&&cx<=hi&&Math.abs(cy-y0)<(target===this.boss?150:115);
     });
-    for(const target of hit.hitSet){
-      this.fxSlashMark(target.x,target.body?target.body.center.y:target.y-24,face);
+    const struck=[...hit.hitSet].sort((a,b)=>(a.body?0:1)-(b.body?0:1)); /* 名額先給敵人，燭台排後面 */
+    for(const target of struck){
+      this.fxSlashMark(target.x,blinkChest(target),face,target);
     }
-    this.fxBlinkCut(x0,x0+dist,y0);
+    this.fxBlinkCut(x0,x0+dist,this.hero.body.bottom-70,!struck.some(t=>t.body||t.isBossLetter));
     this.hero.setPosition(x0+dist,this.hero.y);
     this.hero.setVelocityX(0);
     this.syncHeroBody();
     this.invulnUntil=Math.max(this.invulnUntil,now+320);
     if(this.arm.fx==="phantom")this.empowerUp("phantom");
+    this.updateBlinkFx(); /* 第一道斬弧與傷害、停格、命中聲同一幀畫出來 */
   }
-  /* 瞬殺在命中點留交錯斬痕，光芯和外緣用同一條弧。 */
+  /* 起手：只壓暗背景與怪（主角在上層，保持亮）。 */
+  openBlinkFx(cast){
+    this.clearBlinkFx();
+    const q=this.blinkFx={cast,start:this.time.now,at:null,marks:[],trace:null,mid:[],dim:null,g:null,glow:null};
+    if(!this.fxReduced)q.dim=this.add.rectangle(585,270,1400,700,0x07030c).setScrollFactor(0).setDepth(9.5).setAlpha(0).setName("blink-dim");
+    return q;
+  }
+  /* 命中那一刻開始計時；沒有經過起手（直接呼叫）也補得起來 */
+  blinkStage(){
+    const now=this.time.now;
+    let q=this.blinkFx;
+    if(!q||q.at!==null&&q.at!==now)q=this.openBlinkFx(null);
+    if(q.at===null){
+      q.at=now;
+      q.glow=this.add.graphics().setDepth(13.9).setBlendMode(Phaser.BlendModes.ADD).setName("blink-glow");
+      q.g=this.add.graphics().setDepth(14).setName("blink-cut");
+    }
+    return q;
+  }
+  clearBlinkFx(){
+    const q=this.blinkFx;
+    if(!q)return;
+    this.blinkFx=null;
+    q.dim?.destroy();q.g?.destroy();q.glow?.destroy();
+  }
+  fxSlashMark(x,y,face,target){
+    const q=this.blinkStage();
+    if(q.marks.length>=BLINK_FX.maxMarks)return;
+    q.marks.push({x,y,face,target:target||null,seed:q.marks.length,
+      size:target&&target===this.boss?1.35:target&&!target.body&&!target.isBossLetter?.7:1}); /* 守衛大一號、燭台小一號 */
+  }
+  fxBlinkCut(from,to,y,missed){
+    const q=this.blinkStage(),span=to-from,face=Math.sign(span)||this.face,still=Math.abs(span)<8; /* 貼牆放不出距離：不畫光痕，月牙改斬在身前 */
+    if(!still)q.trace={x0:from-face*26,y0:y+9,x1:to+face*46,y1:y-9};
+    if(!missed)return;
+    const at=k=>from+(still?face*(30+90*k):span*k);
+    q.mid=[{x:at(.4),y:y+2,face,at:0,ang:-34,len:150,w:19,bend:.25},{x:at(.68),y:y-6,face,at:80,ang:46,len:176,w:23,bend:-.24}];
+  }
+  /* 月牙：沿弦放樣，內外兩條弧在兩端收尖、中段最厚。u0～u1 是目前畫出來的那一段（揮出、收掉用）。 */
+  blinkCrescent(g,cx,cy,face,ang,len,bend,width,color,alpha,u0=0,u1=1,shift=0){
+    if(alpha<=.01||width<=.2||u1-u0<.04)return;
+    const c=Math.cos(ang),sn=Math.sin(ang),dir=Math.sign(bend)||1,outer=[],inner=[],n=14;
+    const at=(along,off)=>({x:cx+face*(along*c-off*sn),y:cy+along*sn+off*c});
+    for(let i=0;i<=n;i++){
+      const k=i/n,u=u0+(u1-u0)*k,taper=Math.pow(Math.max(0,Math.sin(Math.PI*k)),1.15),
+        spine=bend*len*(Math.sin(Math.PI*u)-.62)+dir*width*shift*taper,along=(u-.5)*len;
+      outer.push(at(along,spine+dir*width*.5*taper));
+      if(i>0&&i<n)inner.push(at(along,spine-dir*width*.5*taper));
+    }
+    g.fillStyle(color,alpha).fillPoints(outer.concat(inner.reverse()),true);
+  }
+  /* 一道斬弧：深紅外緣、金橘中層、近白光芯；t＝出現後經過的時間，gone＝開始收掉後的進度 */
+  blinkArc(q,x,y,face,ang,len,bend,width,t,gone){
+    if(t<0||gone>=1)return;
+    const grow=Math.min(1,.62+t/55*.38),tail=gone*.82,
+      pop=1+Math.max(0,1-t/70)*.34,w=width*pop*(1-gone*.62),a=1-gone*gone;
+    this.blinkCrescent(q.glow,x,y,face,ang,len*1.04,bend,w*2.1,0x9a1022,.34*a,tail,grow,.02);
+    this.blinkCrescent(q.g,x,y,face,ang,len,bend,w,0x8c0c1e,.95*a,tail,grow);
+    this.blinkCrescent(q.g,x,y,face,ang,len*.94,bend,w*.6,0xff8a24,a,tail,grow,.16);
+    this.blinkCrescent(q.g,x,y,face,ang,len*.86,bend,w*.25,0xfff0da,a,tail,grow,.62);
+  }
+  /* 橫貫光痕：兩端收尖的細線，亮頭由起點掃到終點，尾端隨後收掉 */
+  blinkTrace(q,t){
+    const l=q.trace;
+    if(!l||t>=250)return;
+    const head=Math.min(1,.4+t/50*.6),tail=Phaser.Math.Clamp((t-80)/170,0,1),fade=1-Phaser.Math.Clamp((t-120)/130,0,1);
+    const line=(g,half,color,alpha)=>{
+      const dx=l.x1-l.x0,dy=l.y1-l.y0,d=Math.hypot(dx,dy)||1,nx=-dy/d,ny=dx/d,up=[],down=[];
+      for(let i=0;i<=10;i++){
+        const k=i/10,u=tail+(head-tail)*k,w=half*Math.pow(Math.max(0,Math.sin(Math.PI*k)),.7),x=l.x0+dx*u,y=l.y0+dy*u;
+        up.push({x:x+nx*w,y:y+ny*w});
+        if(i>0&&i<10)down.push({x:x-nx*w,y:y-ny*w});
+      }
+      g.fillStyle(color,alpha*fade).fillPoints(up.concat(down.reverse()),true);
+    };
+    if(head-tail<.04||fade<=.01)return;
+    line(q.glow,7.5,0xb0182a,.5);
+    line(q.g,3.2,0xff9a34,.9);
+    line(q.g,1.6,0xfff6e8,1);
+  }
+  /* 收勢：斬弧碎成血紅與金色的細火星，往下飄落 */
+  blinkEmbers(q,m,t){
+    const age=t-BLINK_FX.shatter;
+    if(age<0)return;
+    const sec=age/1000,fade=1-Phaser.Math.Clamp((age-140)/(BLINK_FX.end-BLINK_FX.shatter-140),0,1);
+    for(let i=0;i<14;i++){
+      const r=(i*.618+m.seed*.31)%1,r2=(i*.377+m.seed*.73)%1,
+        vx=(r-.5)*230,vy=-90+r2*120,x=m.x+(r-.5)*150*m.size+vx*sec,y=m.y+(r2-.6)*96*m.size+vy*sec+330*sec*sec,
+        size=(1.5+(i%3)*.55)*(1-sec*.9);
+      if(size<=.2)continue;
+      const fall=vy+660*sec,v=Math.hypot(vx,fall)||1,ux=vx/v,uy=fall/v,tail=size*(5+v/50); /* 順著飛行方向拉成細火星，不是紙屑 */
+      q.g.fillStyle(i%2?0xffb648:0xd8203a,fade).fillPoints([
+        {x:x+ux*size*2,y:y+uy*size*2},{x:x-uy*size,y:y+ux*size},{x:x-ux*tail,y:y-uy*tail},{x:x+uy*size,y:y-ux*size}
+      ],true);
+    }
+  }
+  updateBlinkFx(){
+    const q=this.blinkFx;
+    if(!q)return;
+    const now=this.time.now,F=BLINK_FX,reduced=this.fxReduced;
+    if(q.at===null){
+      if(this.cast!==q.cast){this.clearBlinkFx();return} /* 起手被打斷 */
+      q.dim?.setAlpha(F.dim*Math.min(1,(now-q.start)/F.dimIn));
+      return;
+    }
+    const t=now-q.at;
+    if(t>=(reduced?F.reducedEnd:F.end)){this.clearBlinkFx();return}
+    if(q.dim){
+      q.dim.setAlpha(F.dim*(1-Phaser.Math.Clamp((t-F.dimHold)/F.dimOut,0,1)));
+      if(t>=F.dimHold+F.dimOut){q.dim.destroy();q.dim=null}
+    }
+    q.g.clear();q.glow.clear();
+    this.blinkTrace(q,t);
+    const arcs=reduced?F.reducedArcs:F.arcs,/* 小弧一道接一道收掉，最後的大弧才不會被前面的蓋成一團 */
+    gone=(at,big)=>Phaser.Math.Clamp((t-(big?Math.max(at+140,F.shatter+50):Math.max(at+115,185)))/(reduced?110:170),0,1);
+    for(const m of q.mid)this.blinkArc(q,m.x,m.y,m.face,m.ang*Math.PI/180,m.len,m.bend,m.w,t-m.at,gone(m.at,true));
+    for(const m of q.marks){
+      const tg=m.target;
+      if(tg){ /* 跟著被打退的敵人走；倒下消失或突然跳走就留在原位播完 */
+        const x=tg.x,y=blinkChest(tg);
+        if(tg.active&&Math.hypot(x-m.x,y-m.y)<120){m.x=x;m.y=y}else m.target=null;
+      }
+      const flip=m.seed%2?-1:1; /* 相鄰兩隻上下翻面，不會長得一模一樣 */
+      arcs.forEach(([at,deg,len,w,bend,dx,dy],i)=>{
+        const big=i===arcs.length-1,vary=!big&&i>0,
+          ang=flip*(deg+(vary?((m.seed+i)%3-1)*9:0))*Math.PI/180,when=at+(vary?(m.seed*7)%12:0);
+        this.blinkArc(q,m.x+m.face*dx*m.size,m.y+(big?1:flip)*dy*m.size,m.face,ang,len*m.size,flip*bend,w*m.size,t-when,gone(when,big));
+        if(big&&!reduced&&t>=when&&t<when+70)this.blinkFlash(q,m.x,m.y-4,m.size,1-(t-when)/70);
+      });
+      if(!reduced)this.blinkEmbers(q,m,t);
+    }
+    if(!reduced&&!q.marks.length)q.mid.forEach((m,i)=>this.blinkEmbers(q,{x:m.x,y:m.y,seed:i,size:1},t));
+  }
+  /* 最後一道斬下時的短白閃：長短交錯的尖芒，不是圓 */
+  blinkFlash(q,x,y,size,k){
+    const star=(long,short,color,alpha)=>q.glow.fillStyle(color,alpha).fillPoints(Array.from({length:12},(_,i)=>{
+      const a=i*Math.PI/6-.3,r=(i%2?short:i%4?long*.55:long)*size*(.7+.3*k);
+      return {x:x+Math.cos(a)*r,y:y+Math.sin(a)*r*.8};
+    }),true);
+    star(132,22,0xffb45a,.6*k);
+    star(84,22,0xfff2e4,.95*k);
+  }
+  /* 扳手上的寒光與收勢餘光用的小刃形 */
   blinkBlade(g,x0,y0,x1,y1,bend,width){
     const p=(x,y)=>({x,y});
     const x=(x0+x1)/2,y=(y0+y1)/2-bend;
-    for(const [w,color,alpha] of [[width,0x713825,.72],[width*.58,0xffa64c,.95],[width*.19,0xffedc5,1]]){
+    for(const [w,color,alpha] of [[width,0x8c0c1e,.75],[width*.58,0xff8a24,.95],[width*.19,0xfff0da,1]]){
       g.fillStyle(color,alpha).fillPoints([
         p(x0,y0),p(x,y-w),p(x1,y1),p(x,y+w*.44)
       ],true);
     }
   }
-  fxSlashMark(x,y,face){
-    const g=this.add.graphics().setDepth(14).setPosition(x,y);
-    this.blinkBlade(g,-46*face,44,50*face,-52,13,19);
-    this.blinkBlade(g,-32*face,-24,30*face,27,-5,9);
-    if(!this.fxReduced){
-      for(const [dx,dy] of [[-46,-22],[18,-49],[39,23],[-34,34],[4,55]]){
-        g.fillStyle(0xffc36c,.9).fillPoints([
-          {x:dx*face,y:dy},{x:(dx-7)*face,y:dy+4},{x:(dx-3)*face,y:dy+10}
-        ],true);
-      }
-    }
-    this.tweens.add({targets:g,alpha:0,duration:this.fxReduced?185:250,onComplete:()=>g.destroy()});
-  }
-  fxBlinkCut(from,to,y){
-    const span=to-from;
-    if(Math.abs(span)<8)return;
-    const g=this.add.graphics().setDepth(12);
-    this.blinkBlade(g,from,y+25,to,y-38,28,13);
-    if(!this.fxReduced)this.blinkBlade(g,from+span*.22,y+37,from+span*.87,y-21,17,5);
-    this.tweens.add({targets:g,alpha:0,duration:this.fxReduced?150:220,onComplete:()=>g.destroy()});
+  blinkGlint(g,x,y,size,alpha=1){
+    const star=(r,thin,color,a)=>g.fillStyle(color,a*alpha).fillPoints([
+      {x,y:y-r*.62},{x:x+thin,y:y-thin},{x:x+r,y},{x:x+thin,y:y+thin},
+      {x,y:y+r*.62},{x:x-thin,y:y+thin},{x:x-r,y},{x:x-thin,y:y-thin}
+    ],true);
+    star(size,size*.16,0xffb45a,.7);
+    star(size*.7,size*.09,0xf2f4ff,1);
   }
   drawBlinkPose(cast,phase,progress,recovery){
     const {face,art}=cast,b=this.hero.body,g=this.actionFx.setPosition(0,0);
     const tip=art&&this.motionTip(art.motion,art.frame,b.center.x,b.bottom,face,0);
     const {x,y}=tip||{x:b.center.x-face*21,y:b.center.y-25};
-    if(phase<2){ /* 起手先在扳手邊聚光 */
-      const w=3+3*Phaser.Math.Clamp(progress,0,1);
-      this.blinkBlade(g,x-face*19,y+13,x+face*16,y-12,4,w);
-    }else if(phase===3&&recovery<.78){ /* 收勢沿扳手端留一記餘光 */
-      g.setAlpha(Phaser.Math.Clamp((.78-recovery)*4,0,1));
-      this.blinkBlade(g,x-face*23,y+8,x+face*13,y-4,1,3);
+    if(phase<2){ /* 起手：扳手尖端一點寒光 */
+      const k=Phaser.Math.Clamp(progress,0,1);
+      this.blinkBlade(g,x-face*19,y+13,x+face*16,y-12,4,2+2*k);
+      this.blinkGlint(g,x,y,9+19*k);
+    }else if(phase===3&&recovery<.9){ /* 收勢：扳手留一記餘光 */
+      g.setAlpha(Phaser.Math.Clamp((.9-recovery)*3,0,1));
+      this.blinkBlade(g,x-face*30,y+10,x+face*14,y-5,2,4);
+      this.blinkGlint(g,x,y,17,.8);
     }
   }
   /* 地裂的統一場景時鐘：動作時間 cast.t 只在「沒凍結」時前進。長幀會被切成 觸地前 → 觸地 → 停格 → 停格後 逐段結算，
@@ -6886,7 +7127,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.comboRestUntil=0;this.effortFx?.clear(); /* 受擊、變身、進答題都不帶著喘息 */
     this.attacks.forEach(hit=>hit.fx?.destroy());
     this.attacks.length=0;
-    this.clearStarShow();this.clearChargeFx();
+    this.clearStarShow();this.clearChargeFx();this.clearBlinkFx();
     this.attackSample=null;this.heroPath.length=0;
     this.meteors?.forEach(t=>this.dropMeteor(t));if(this.meteors)this.meteors.length=0;
     this.clearBoomerang();this.endLunge();
@@ -7714,6 +7955,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       critMul=(st.critMul||2)+G.critMul,low=this.hp<this.maxhp*.4,up=!this.hero.body.blocked.down&&!this.hero.body.touching.down,
       power=G.atk*this.lvMul*(hit.spell?G.magic:1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃 */
     this.breaking=!!hit.spell||hit.stage===2; /* 重擊與魔法打得斷菁英怪的招式 */
+    this.blinkStrike=!!hit.blink; /* 瞬殺的斬弧自己演，不疊通用星爆與光環 */
     this.gearShield=Math.max(G.shield,hit.spell?G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */
     for(const target of this.foes()){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
@@ -7753,7 +7995,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         }
       }
     }
-    this.gearShield=1;this.hitCap=null;this.breaking=false;
+    this.gearShield=1;this.hitCap=null;this.breaking=false;this.blinkStrike=false;
     if(landed.length&&arm.fx)this.armEffect(hit,landed,arm);
     this.quest?.strike?.(hit,touches);
     this.candles.forEach(cd=>{
@@ -7799,7 +8041,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:m.x-face*20,c?c.y:m.body.center.y,face,this.meleeStage||0);
     }else if(this.magicBlast){
       if(crit)this.fxRing(m.x,m.body.center.y,0xffd98a,1.3); /* 爆光由 fxMagicHit 畫在接觸點 */
-    }else if(!impact){
+    }else if(!impact&&!this.blinkStrike){
       const builderHit=this.cfg.jobKey==="builder",spell=this.hitSource(impact)==="magic";
       this.fxSpark(m.x-face*20,m.y-38,(crit?1.2:1)*(builderHit?1.12:1),builderHit?0xffc93c:spell?0xc79bff:undefined,builderHit?.55:undefined);
       this.fxBurst(m.x,m.y-24,{n:crit?14:8,dir:face>0?-.35:Math.PI+.35,
@@ -7872,7 +8114,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.fxMeleeHit(impact==="hammer"?"hammer":"wrench",c?c.x:this.boss.x-face*30,c?c.y:this.boss.body.center.y,face,this.meleeStage||0);
     }else if(this.magicBlast){
       this.fxRing(this.boss.x,this.boss.y-8,crit?0xffd98a:0xc9a0ff,crit?1.6:1.25);
-    }else if(!impact){
+    }else if(!impact&&!this.blinkStrike){
       this.fxSpark(this.boss.x-face*34,this.boss.y-34,crit?1.7:1.3);
       this.fxBurst(this.boss.x,this.boss.y-8,{n:crit?22:13,
         dir:face>0?-.3:Math.PI+.3,spread:1.8,speed:[100,420],grav:430,
@@ -8150,6 +8392,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const wasFrozen=!!this.quakeFreeze; /* 按下時仍在停格：這一幀剛好走完停格也要算 */
     this.updateMagicPose(time);
     this.updateStarShow(time);
+    this.updateBlinkFx();
     this.updateQuake(time);
     if((wasFrozen||this.quakeFreeze)&&this.cast){ /* 停格中的按鍵排隊：收招後接上 */
       if(atkPressed){this.atkBufferUntil=this.cast.end+160;this.bufferedAttackFace=attackFace;}
