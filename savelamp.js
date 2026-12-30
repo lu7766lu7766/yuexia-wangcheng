@@ -7,6 +7,7 @@
 const SAVE_LAMPS={
   /* 城門：前廳、伏擊房旁、守衛房前一間，另加中央前庭 */
   bridge:400,court:430,water1:1010,engine3:205,
+  rampart:1110,catacomb:980,rooftops:460,clockhall:1255,
   /* 信使大廳、地圖室、分揀室、回信室：前廳、伏擊房前一間、守衛房前一間 */
   "hall-1":1420,"hall-r1":2340,"hall-5":150,"hall-8":1690,
   "map-1":455,"map-5":140,"map-8":1990,

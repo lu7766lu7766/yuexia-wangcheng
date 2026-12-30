@@ -153,6 +153,8 @@ function passCastleBits(c,city){
  const detail=(z,w)=>PASS_DETAIL.map(([key,table])=>Array.from({length:PASS_SLOTS[table]},(_,i)=>i<(z?.[table].length||0)&&w[key]?.includes(z[table][i])?"1":"0").join("")).join("");
  const blocks=differ.slice(1).map(z=>passBits(PASS_ZONES.indexOf(z)+1,4)+detail(z,save(z.id))).join("");
  const listed=new Set([...PASS_HUB.map(([z])=>z),...PASS_ZONES.map(z=>z.id)]);
+ /* v94 城門跑圖房放不進固定 16 格的房間表：走過的紀錄和新寶箱帶不走 */
+ if(cw.zones?.["pro-01"]?.seen?.some(id=>!PASS_CITY_ROOMS.includes(id))||cw.zones?.["pro-01"]?.chests?.some(id=>!PASS_CHESTS.includes(id)))lost.push("城門跑圖房走過的紀錄和新寶箱");
  for(const [id,w] of Object.entries(cw.zones||{}))if(!listed.has(id)&&w.seen?.length)lost.push("「"+(typeof Castle!=="undefined"&&Castle.zone(id)?.name||id)+"」走過的房間");
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
