@@ -11,44 +11,44 @@ const GEAR_RARE=[{name:"普通",color:"#cfd6ee",hex:0xcfd6ee},{name:"精良",col
    room＝完成哪一間房取得；base＝一開始就有；how／owned＝其他取得方式。
    ch＝第 1 章的裝備（主題「石骨」）：序章的迷途信使不送；重打守衛才掉的那三件，要打贏過該關才鍛造得到。
    衣裝的 dye＝[色相, 飽和倍率, 明度倍率]；靴子、光靈、光環的 tone＝光的顏色。 */
-const LEGEND_ARM={skeleton:.4,grimoire:.4,gargoyle:.4,imp:.4,boss:20}; /* 每職一把的傳說武器：哪種怪都有極小機會，守衛與信使最容易出 */
+const LEGEND_ARM={skeleton:.2,grimoire:.2,gargoyle:.2,imp:.2,boss:20}; /* 每職一把的傳說武器：哪種怪都有極小機會，守衛與信使最容易出 */
 const GEAR=[
  {id:"o0",slot:"outfit",rare:0,name:"旅人布衣",icon:"hd78/i-o0",base:true,good:"輕便的旅行裝束",mod:{}},
- {id:"o1",slot:"outfit",rare:1,name:"緋紅戰袍",icon:"hd78/i-o1",drop:{skeleton:4},good:"攻擊 +18%",bad:"受到傷害 +10%",dye:[355,1,1.15],mod:{atk:1.18,taken:1.1}},
- {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",icon:"hd78/i-o2",drop:{grimoire:4},good:"暴擊率 +12%",dye:[255,.18,.62],mod:{crit:.12}},
+ {id:"o1",slot:"outfit",rare:1,name:"緋紅戰袍",icon:"hd78/i-o1",drop:{skeleton:2},good:"攻擊 +18%",bad:"受到傷害 +10%",dye:[355,1,1.15],mod:{atk:1.18,taken:1.1}},
+ {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",icon:"hd78/i-o2",drop:{grimoire:2},good:"暴擊率 +12%",dye:[255,.18,.62],mod:{crit:.12}},
  {id:"o3",slot:"outfit",rare:2,name:"彩繪聖袍",icon:"hd78/i-o3",room:"pro-03",good:"受到傷害 −35%",dye:[40,.62,1.55],mod:{taken:.65}},
  {id:"o4",slot:"outfit",rare:2,name:"時光斗篷",icon:"hd78/i-o4",room:"pro-05",good:"重擊喘息減半",dye:[326,.8,1.3],mod:{rest:.5}},
  {id:"o5",slot:"outfit",rare:2,name:"翠金學者袍",icon:"hd78/i-o5",room:"pro-02",good:"魔法 +50%、耗魔 −30%",dye:[132,.95,1.15],mod:{magic:1.5,cost:.7}},
- {id:"o6",slot:"outfit",rare:1,name:"薄荷巡夜服",dir:"hd78",drop:{imp:3},good:"移動 +10%、擊倒回 4 魔力",dye:[165,.75,1.35],mod:{speed:1.1,killMp:4}},
- {id:"o7",slot:"outfit",rare:1,name:"鐵灰重衣",dir:"hd78",drop:{gargoyle:4},good:"受到傷害 −22%",bad:"移動 −8%",dye:[215,.1,1.05],mod:{taken:.78,speed:.92}},
- {id:"o8",slot:"outfit",rare:2,name:"星空學士袍",dir:"hd78",drop:{grimoire:2},good:"每秒回魔 +5、魔法 +15%",bad:"生命 −10%",dye:[232,1.35,.85],mod:{regen:5,magic:1.15,hp:.9}},
- {id:"o9",slot:"outfit",rare:2,name:"玫瑰鬥士裝",dir:"hd78",drop:{skeleton:2},good:"生命低於四成時攻擊 +45%",dye:[338,1.05,1.1],mod:{rage:.45}},
- {id:"o10",slot:"outfit",rare:2,name:"黃小鴨雨衣",dir:"hd78",drop:{imp:1.5},good:"被打時五次有一次「呱！」滑開",dye:[50,1.15,2.5],mod:{dodge:.2}},
+ {id:"o6",slot:"outfit",rare:1,name:"薄荷巡夜服",dir:"hd78",drop:{imp:1.5},good:"移動 +10%、擊倒回 4 魔力",dye:[165,.75,1.35],mod:{speed:1.1,killMp:4}},
+ {id:"o7",slot:"outfit",rare:1,name:"鐵灰重衣",dir:"hd78",drop:{gargoyle:2},good:"受到傷害 −22%",bad:"移動 −8%",dye:[215,.1,1.05],mod:{taken:.78,speed:.92}},
+ {id:"o8",slot:"outfit",rare:2,name:"星空學士袍",dir:"hd78",drop:{grimoire:1},good:"每秒回魔 +5、魔法 +15%",bad:"生命 −10%",dye:[232,1.35,.85],mod:{regen:5,magic:1.15,hp:.9}},
+ {id:"o9",slot:"outfit",rare:2,name:"玫瑰鬥士裝",dir:"hd78",drop:{skeleton:1},good:"生命低於四成時攻擊 +45%",dye:[338,1.05,1.1],mod:{rage:.45}},
+ {id:"o10",slot:"outfit",rare:2,name:"黃小鴨雨衣",dir:"hd78",drop:{imp:.75},good:"被打時五次有一次「呱！」滑開",dye:[50,1.15,2.5],mod:{dodge:.2}},
  {id:"o11",slot:"outfit",rare:3,name:"白金禮服",dir:"hd78",drop:{"pro-05":20,boss:4},good:"攻擊 +15%、擊倒回 6 生命",dye:[48,.16,1.95],mod:{atk:1.15,killHp:6}},
  {id:"b0",slot:"boots",rare:0,name:"旅靴",icon:"hd78/i-b0",base:true,good:"走慣長路的靴子",mod:{}},
  {id:"b-moon",slot:"boots",rare:2,name:"月影之靴",icon:"hd78/i-b-moon",how:"從城裡的石座",owned:()=>airJumpEarned(),good:"移動 +20%",tone:0xbfd8ff,mod:{speed:1.2}},
- {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",icon:"hd78/i-b-wind",drop:{imp:4},good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
- {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",icon:"hd78/i-b-iron",drop:{gargoyle:4},good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
- {id:"b-gold",slot:"boots",rare:1,name:"尋寶短靴",dir:"hd78",drop:{imp:3},good:"移動 +8%、掉寶機率 ×1.2",tone:0xffcf5a,mod:{speed:1.08,luck:.2}},
- {id:"b-spike",slot:"boots",rare:1,name:"釘刺戰靴",dir:"hd78",drop:{skeleton:4},good:"跳起來攻擊 +30%",tone:0xff6b5a,mod:{air:.3}},
- {id:"b-slip",slot:"boots",rare:2,name:"兔子拖鞋",dir:"hd78",drop:{grimoire:2},good:"移動 +12%、擊倒回 4 生命",tone:0xffb3d1,mod:{speed:1.12,killHp:4}},
+ {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",icon:"hd78/i-b-wind",drop:{imp:2},good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
+ {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",icon:"hd78/i-b-iron",drop:{gargoyle:2},good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
+ {id:"b-gold",slot:"boots",rare:1,name:"尋寶短靴",dir:"hd78",drop:{imp:1.5},good:"移動 +8%、掉寶機率 ×1.2",tone:0xffcf5a,mod:{speed:1.08,luck:.2}},
+ {id:"b-spike",slot:"boots",rare:1,name:"釘刺戰靴",dir:"hd78",drop:{skeleton:2},good:"跳起來攻擊 +30%",tone:0xff6b5a,mod:{air:.3}},
+ {id:"b-slip",slot:"boots",rare:2,name:"兔子拖鞋",dir:"hd78",drop:{grimoire:1},good:"移動 +12%、擊倒回 4 生命",tone:0xffb3d1,mod:{speed:1.12,killHp:4}},
  {id:"b-star",slot:"boots",rare:3,name:"流星長靴",dir:"hd78",drop:{"pro-02":20,boss:4},good:"移動 +25%、重擊喘息 −25%",tone:0xa9c8ff,mod:{speed:1.25,rest:.75}},
  {id:"c-ask",slot:"charm",rare:0,name:"提問護符",icon:"hd78/i-c-ask",base:true,good:"每秒回魔 +4",tone:0x6fb4ff,mod:{regen:4}},
- {id:"c-fire",slot:"charm",rare:1,name:"火靈",icon:"hd78/i-c-fire",drop:{skeleton:4},good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},
- {id:"c-gold",slot:"charm",rare:1,name:"金靈",icon:"hd78/i-c-gold",drop:{imp:4},good:"掉寶機率 ×1.25",tone:0xffd24d,mod:{luck:.25}},
+ {id:"c-fire",slot:"charm",rare:1,name:"火靈",icon:"hd78/i-c-fire",drop:{skeleton:2},good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},
+ {id:"c-gold",slot:"charm",rare:1,name:"金靈",icon:"hd78/i-c-gold",drop:{imp:2},good:"掉寶機率 ×1.25",tone:0xffd24d,mod:{luck:.25}},
  {id:"c-lens",slot:"charm",rare:2,name:"鑑定之眼",icon:"hd78/i-c-lens",room:"pro-04",good:"暴擊 +15% 且更痛",tone:0xc88bff,mod:{crit:.15,critMul:.4,critShield:4}},
- {id:"c-heart",slot:"charm",rare:1,name:"心靈",dir:"hd78",drop:{gargoyle:4},good:"愛心回復加倍",tone:0xff7f9f,mod:{heart:1}},
- {id:"c-thorn",slot:"charm",rare:1,name:"荊棘靈",dir:"hd78",drop:{gargoyle:4},good:"被打時反彈傷害給身邊的怪",tone:0x7fd06a,mod:{thorn:1.2}},
- {id:"c-book",slot:"charm",rare:1,name:"書靈",dir:"hd78",drop:{grimoire:4},good:"打怪的戰鬥經驗 +20%",tone:0x8fb0ff,mod:{xp:.2}},
- {id:"c-moon",slot:"charm",rare:2,name:"月兔靈",dir:"hd78",drop:{imp:2},good:"變身耗魔 −30%",tone:0xe6e0ff,mod:{form:.7}},
- {id:"c-rage",slot:"charm",rare:2,name:"怒靈",dir:"hd78",drop:{skeleton:2},good:"生命低於四成時攻擊 +30%、跳擊 +10%",tone:0xff4a3a,mod:{rage:.3,air:.1}},
+ {id:"c-heart",slot:"charm",rare:1,name:"心靈",dir:"hd78",drop:{gargoyle:2},good:"愛心回復加倍",tone:0xff7f9f,mod:{heart:1}},
+ {id:"c-thorn",slot:"charm",rare:1,name:"荊棘靈",dir:"hd78",drop:{gargoyle:2},good:"被打時反彈傷害給身邊的怪",tone:0x7fd06a,mod:{thorn:1.2}},
+ {id:"c-book",slot:"charm",rare:1,name:"書靈",dir:"hd78",drop:{grimoire:2},good:"打怪的戰鬥經驗 +20%",tone:0x8fb0ff,mod:{xp:.2}},
+ {id:"c-moon",slot:"charm",rare:2,name:"月兔靈",dir:"hd78",drop:{imp:1},good:"變身耗魔 −30%",tone:0xe6e0ff,mod:{form:.7}},
+ {id:"c-rage",slot:"charm",rare:2,name:"怒靈",dir:"hd78",drop:{skeleton:1},good:"生命低於四成時攻擊 +30%、跳擊 +10%",tone:0xff4a3a,mod:{rage:.3,air:.1}},
  {id:"c-phoenix",slot:"charm",rare:3,name:"鳳凰羽",dir:"hd78",drop:{"pro-04":20,boss:4},good:"每張地圖一次，倒下時原地復活",tone:0xffa23c,mod:{revive:1}},
  {id:"a-tower",slot:"aura",rare:2,name:"燈塔徽記",icon:"hd78/i-a-tower",room:"pro-01",good:"生命 +40%",tone:0xffd98a,mod:{hp:1.4}},
- {id:"a-frost",slot:"aura",rare:2,name:"霜月光環",icon:"hd78/i-a-frost",drop:{grimoire:2},good:"受傷 −15%、耗魔 −10%",tone:0x8fe4ff,mod:{taken:.85,cost:.9}},
+ {id:"a-frost",slot:"aura",rare:2,name:"霜月光環",icon:"hd78/i-a-frost",drop:{grimoire:1},good:"受傷 −15%、耗魔 −10%",tone:0x8fe4ff,mod:{taken:.85,cost:.9}},
  {id:"a-forge",slot:"aura",rare:3,name:"淬火符石",icon:"hd64/gear-whetstone",how:"擊敗迷途信使",owned:()=>S.boss<=0,good:"攻擊 +30%、破盾更快",tone:0xff8a4a,mod:{atk:1.3,shield:1.35}},
- {id:"a-wind",slot:"aura",rare:1,name:"疾風光環",dir:"hd78",drop:{imp:3},good:"重擊喘息 −20%",tone:0x9dffd0,mod:{rest:.8}},
- {id:"a-blood",slot:"aura",rare:2,name:"緋月光環",dir:"hd78",drop:{skeleton:2},good:"擊倒回 5 生命",tone:0xff5a6e,mod:{killHp:5}},
- {id:"a-star",slot:"aura",rare:2,name:"星塵光環",dir:"hd78",drop:{grimoire:2},good:"魔法 +30%",tone:0xb9a2ff,mod:{magic:1.3}},
+ {id:"a-wind",slot:"aura",rare:1,name:"疾風光環",dir:"hd78",drop:{imp:1.5},good:"重擊喘息 −20%",tone:0x9dffd0,mod:{rest:.8}},
+ {id:"a-blood",slot:"aura",rare:2,name:"緋月光環",dir:"hd78",drop:{skeleton:1},good:"擊倒回 5 生命",tone:0xff5a6e,mod:{killHp:5}},
+ {id:"a-star",slot:"aura",rare:2,name:"星塵光環",dir:"hd78",drop:{grimoire:1},good:"魔法 +30%",tone:0xb9a2ff,mod:{magic:1.3}},
  {id:"a-crown",slot:"aura",rare:3,name:"雲王之冠",dir:"hd78",drop:{"pro-01":20,boss:4},good:"攻擊 +12%、生命 +15%、受傷 −8%",tone:0xffe9a0,mod:{atk:1.12,hp:1.15,taken:.92}},
  {id:"a-compass",slot:"aura",rare:3,name:"尋寶星盤",dir:"hd78",drop:{"pro-03":20,boss:4},good:"掉寶機率 ×1.5、每秒回魔 +2",tone:0x7fe0ff,mod:{luck:.5,regen:2}},
  /* v84 大地圖探索里程碑（50／80／100%）：在地圖頁領，每檔限一次，領過記在 castle.rewards；圖示暫時借用 */
@@ -57,29 +57,29 @@ const GEAR=[
  {id:"a-atlas",slot:"aura",rare:3,name:"雲城星圖",icon:"hd84/i-a-atlas",how:"序章地圖探索到 100%",owned:()=>castleReward("pro:100"),good:"攻擊 +12%、掉寶機率 ×1.3、每秒回魔 +2",tone:0xffe6a0,mod:{atk:1.12,luck:.3,regen:2}},
  /* ---- 武器：每職八把，各有好處與代價。數值調整在 WEAPON_TUNE ---- */
  {id:"w-builder-0",job:"builder",rare:0,name:"標記戰錘",base:true,good:"攻守平均的老搭檔"},
- {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",drop:{grimoire:2.5},good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
- {id:"w-builder-2",job:"builder",rare:2,name:"寒霜重錘",drop:{gargoyle:2.5},good:"打中會凍慢，凍慢的更容易暴擊",bad:"擊退 −35%",tone:[0x3f8fc4,0xc4f2ff]},
- {id:"w-builder-3",job:"builder",rare:2,name:"黑曜巨岩錘",drop:{skeleton:2.5},good:"又大又重：傷害 +35%、地裂更遠",bad:"揮得慢、喘得久",tone:[0x3a2f3c,0xc2633a]},
- {id:"w-builder-4",job:"builder",rare:1,name:"喵喵鎚",dir:"hd77",gag:"paw",drop:{imp:4},good:"貓掌連拍快 1/4、不太喘",bad:"傷害 −25%、打得近",tone:[0xd98a5a,0xffc6d2]},
+ {id:"w-builder-1",job:"builder",rare:2,name:"雷霆戰錘",drop:{grimoire:1.25},good:"重擊與地裂落雷，劈中附近敵人",bad:"前兩下 −12%",tone:[0x3a6fd8,0x8fd8ff]},
+ {id:"w-builder-2",job:"builder",rare:2,name:"寒霜重錘",drop:{gargoyle:1.25},good:"打中會凍慢，凍慢的更容易暴擊",bad:"擊退 −35%",tone:[0x3f8fc4,0xc4f2ff]},
+ {id:"w-builder-3",job:"builder",rare:2,name:"黑曜巨岩錘",drop:{skeleton:1.25},good:"又大又重：傷害 +35%、地裂更遠",bad:"揮得慢、喘得久",tone:[0x3a2f3c,0xc2633a]},
+ {id:"w-builder-4",job:"builder",rare:1,name:"喵喵鎚",dir:"hd77",gag:"paw",drop:{imp:2},good:"貓掌連拍快 1/4、不太喘",bad:"傷害 −25%、打得近",tone:[0xd98a5a,0xffc6d2]},
  {id:"w-builder-5",job:"builder",rare:3,name:"聖盾反擊錘",drop:LEGEND_ARM,good:"擋下攻擊後，下一擊必暴擊並回血",bad:"平時傷害 −15%",tone:[0xc08a2c,0xfff0b8]},
- {id:"w-builder-6",job:"builder",rare:2,name:"獠牙血錘",dir:"hd78",drop:{gargoyle:2.5},good:"每次打中都回一點生命",bad:"傷害 −15%",tone:[0xa02036,0xffa0a8]},
- {id:"w-builder-7",job:"builder",rare:2,name:"沼澤毒蕈鎚",dir:"hd78",drop:{grimoire:2.5},good:"打中會中毒，最多疊三層",bad:"直傷 −20%",tone:[0x5a7a2a,0xc8f06a]},
+ {id:"w-builder-6",job:"builder",rare:2,name:"獠牙血錘",dir:"hd78",drop:{gargoyle:1.25},good:"每次打中都回一點生命",bad:"傷害 −15%",tone:[0xa02036,0xffa0a8]},
+ {id:"w-builder-7",job:"builder",rare:2,name:"沼澤毒蕈鎚",dir:"hd78",drop:{grimoire:1.25},good:"打中會中毒，最多疊三層",bad:"直傷 −20%",tone:[0x5a7a2a,0xc8f06a]},
  {id:"w-mechanic-0",job:"mechanic",rare:0,name:"機關雙扳手",base:true,good:"快又準的老搭檔"},
- {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",drop:{imp:2.5},good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
- {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",drop:{grimoire:2.5},good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
- {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",drop:{skeleton:4},good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
- {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",drop:{gargoyle:2.5},good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
+ {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",drop:{imp:1.25},good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
+ {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",drop:{grimoire:1.25},good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
+ {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",drop:{skeleton:2},good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
+ {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",drop:{gargoyle:1.25},good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
  {id:"w-mechanic-5",job:"mechanic",rare:3,name:"幽影瞬切扳",drop:LEGEND_ARM,good:"閃過攻擊或瞬殺後，普攻必暴擊",bad:"生命 −15%",tone:[0x5a2fa0,0xd6a8ff],mod:{hp:.85}},
- {id:"w-mechanic-6",job:"mechanic",rare:2,name:"雷光感應扳",dir:"hd78",drop:{skeleton:2.5},good:"第三下落雷，劈中附近敵人",bad:"前兩下 −15%",tone:[0x3a6fd8,0xa8e4ff]},
- {id:"w-mechanic-7",job:"mechanic",rare:2,name:"寒鐵冰鉤扳",dir:"hd78",drop:{gargoyle:2.5},good:"打中會凍慢，凍慢的更容易暴擊",bad:"直傷 −10%",tone:[0x3f8fc4,0xd2f6ff]},
+ {id:"w-mechanic-6",job:"mechanic",rare:2,name:"雷光感應扳",dir:"hd78",drop:{skeleton:1.25},good:"第三下落雷，劈中附近敵人",bad:"前兩下 −15%",tone:[0x3a6fd8,0xa8e4ff]},
+ {id:"w-mechanic-7",job:"mechanic",rare:2,name:"寒鐵冰鉤扳",dir:"hd78",drop:{gargoyle:1.25},good:"打中會凍慢，凍慢的更容易暴擊",bad:"直傷 −10%",tone:[0x3f8fc4,0xd2f6ff]},
  {id:"w-appraiser-0",job:"appraiser",rare:0,name:"鑑定之眼杖",base:true,good:"追蹤又會爆炸的老搭檔"},
- {id:"w-appraiser-1",job:"appraiser",rare:1,name:"連星雙晶杖",drop:{imp:4},good:"每次連發兩顆、出手快",bad:"不會爆炸",tone:[0x3f8fff,0xc8ecff]},
- {id:"w-appraiser-2",job:"appraiser",rare:2,name:"緋紅爆裂杖",drop:{gargoyle:2.5},good:"爆炸大一半、重擊更痛",bad:"不追蹤、出手慢",tone:[0xe23a3a,0xffc08a]},
- {id:"w-appraiser-3",job:"appraiser",rare:2,name:"通靈馬桶吸",dir:"hd77",gag:"plunger",drop:{grimoire:2.5},good:"啵！吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
- {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",drop:{skeleton:2.5},good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
+ {id:"w-appraiser-1",job:"appraiser",rare:1,name:"連星雙晶杖",drop:{imp:2},good:"每次連發兩顆、出手快",bad:"不會爆炸",tone:[0x3f8fff,0xc8ecff]},
+ {id:"w-appraiser-2",job:"appraiser",rare:2,name:"緋紅爆裂杖",drop:{gargoyle:1.25},good:"爆炸大一半、重擊更痛",bad:"不追蹤、出手慢",tone:[0xe23a3a,0xffc08a]},
+ {id:"w-appraiser-3",job:"appraiser",rare:2,name:"通靈馬桶吸",dir:"hd77",gag:"plunger",drop:{grimoire:1.25},good:"啵！吸回魔力、星落更常放",bad:"直傷 −25%",tone:[0x2f9a6a,0xa8ffd0]},
+ {id:"w-appraiser-4",job:"appraiser",rare:2,name:"貫星雷棱杖",drop:{skeleton:1.25},good:"光彈貫穿一整排，射得最遠",bad:"不爆炸、幾乎不轉彎",tone:[0xd8a42c,0xfff2b0]},
  {id:"w-appraiser-5",job:"appraiser",rare:3,name:"星界召喚杖",drop:LEGEND_ARM,good:"重擊召來一顆星、聚氣時更耐打",bad:"前兩下射程短、重擊耗 10 魔",tone:[0xc04ad8,0xffd8f4]},
- {id:"w-appraiser-6",job:"appraiser",rare:2,name:"寒星雪花杖",dir:"hd78",drop:{grimoire:2.5},good:"光彈凍慢敵人，凍慢的更容易暴擊",bad:"直傷 −12%",tone:[0x4aa0e0,0xe8fbff]},
- {id:"w-appraiser-7",job:"appraiser",rare:2,name:"深紅血月杖",dir:"hd78",drop:{skeleton:2.5},good:"每次打中都回一點生命",bad:"直傷 −20%",tone:[0xb01c3c,0xffb0b8]},
+ {id:"w-appraiser-6",job:"appraiser",rare:2,name:"寒星雪花杖",dir:"hd78",drop:{grimoire:1.25},good:"光彈凍慢敵人，凍慢的更容易暴擊",bad:"直傷 −12%",tone:[0x4aa0e0,0xe8fbff]},
+ {id:"w-appraiser-7",job:"appraiser",rare:2,name:"深紅血月杖",dir:"hd78",drop:{skeleton:1.25},good:"每次打中都回一點生命",bad:"直傷 −20%",tone:[0xb01c3c,0xffb0b8]},
  /* ---- v90 第 1 章石骨迴廊（代號只往後加）。圖示在 assets/hd90/gear ---- */
  /* 疊石庭 */
  {id:"a-cairn",slot:"aura",rare:3,name:"疊石基環",ch:"ch1",icon:"hd90/gear/i-a-cairn",drop:{"ch1-stack":20},good:"生命 +20%、受傷 −10%、被打時反彈",tone:0xd8cfb4,mod:{hp:1.2,taken:.9,thorn:.8}},
@@ -178,8 +178,8 @@ const LOOT_OK=new WeakSet(); /* 檢查過的存檔不重做，S.loot 與班級�
 function checkedLoot(v){if(v&&typeof v==="object"&&LOOT_OK.has(v))return v;v=validLoot(v);LOOT_OK.add(v);return v}
 /* ---- 打寶 ---- */
 /* 一般怪：每件裝備各自的機率，一次最多掉一件；連續 pity 次沒掉，下一隻必掉。別的職業的武器是四分之一機率。
-   菁英怪、守衛、信使獎勵戰必掉一件，依 elite／guard 的稀有度比例分配。respawn＝同一張地圖待著時多久補一隻；換地圖回來則全部復活。 */
-const LOOT={pity:6,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,luck:.6,elite:[0,30,60,10],guard:[0,0,65,15]};
+   菁英怪依 LOOT.elite 總和機率（50%）掉落；守衛與信使獎勵戰必掉一件，依 guard 比例分配。respawn＝同一張地圖待著時多久補一隻；換地圖回來則全部復活。 */
+const LOOT={pity:12,scrap:[0,1,3,6],craft:[0,8,8,15],other:.25,fresh:.75,respawn:60000,luck:.6,elite:[0,15,30,5],guard:[0,0,65,15]};
 const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"gargoyle","pro-02":"imp","pro-03":"grimoire","pro-04":"skeleton","pro-05":null,boss:null,
  "ch1-stack":"gargoyle","ch1-frames":"grimoire","ch1-giant":"skeleton"};
 const lootable=g=>!!g.drop;
@@ -198,12 +198,15 @@ function lootTable(kind,{job="",elite=false}={}){
 /* 這次掉不掉、掉哪一件。state.dry＝連續沒掉的次數；luck 把一般怪的機率放大；rnd 可換成固定亂數測試 */
 function rollLoot(state,{kind,job,luck=0,elite=false,rnd=Math.random}){
  let list=lootTable(kind,{job,elite});if(!list.length)return null;
- const must=elite||Object.hasOwn(GUARD_THEME,kind);
- if(!must&&state.dry<LOOT.pity){
+ const guard=Object.hasOwn(GUARD_THEME,kind);
+ if(elite){
+  const total=list.reduce((n,e)=>n+e.pct,0);
+  if(rnd()*100>=total)return null;
+ }else if(!guard&&state.dry<LOOT.pity){
   let x=rnd()*100;for(const {g,pct} of list)if((x-=pct*(1+Math.min(luck,LOOT.luck)))<0){state.dry=0;return g}
   state.dry++;return null}
- if(!must)state.dry=0;
- const fresh=list.filter(e=>!state.own.includes(e.g.id));if(fresh.length&&rnd()<LOOT.fresh)list=fresh; /* 必掉的多半給還沒有的 */
+ else if(!guard)state.dry=0;
+ const fresh=list.filter(e=>!state.own.includes(e.g.id));if(fresh.length&&rnd()<LOOT.fresh)list=fresh; /* 必掉／菁英掉寶時多半給還沒有的 */
  let x=rnd()*list.reduce((n,e)=>n+e.pct,0);for(const e of list)if((x-=e.pct)<0)return e.g;
  return list.at(-1).g}
 /* 鍛造：用碎片做一件這個部位還沒有的，做出來才知道是哪件；只剩傳說時比較貴 */
