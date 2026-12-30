@@ -673,7 +673,7 @@
         { kind: "ul", text: m ? `子清單：${subItems.join("、") || "空"}` : "無子清單", dim: !m },
       ];
       if (hitSlot && lineMap[hitSlot]) {
-        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${remTag}` : hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? "拆橋補回第三項" : `更新 ${slotTag("stack", r, hitSlot)}` };
+        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${remTag}` : hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? (gotKey ? "拆橋補回第三項" : "放入第三項 <li>") : `更新 ${slotTag("stack", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = m
@@ -885,7 +885,13 @@
         { kind: "voice", text: `火盆：${t2 || "空"}`, ok: ok2, err: !!(c2 && !ok2) },
       ];
       if (!error && (hitSlot === "card1" || hitSlot === "card2")) {
-        hl = { line: hitSlot === "card1" ? 1 : 2, part: hitSlot, reason: hitSlot === "card1" ? "吊燈 alt 已更新" : "火盆 alt 已更新" };
+        hl = {
+          line: hitSlot === "card1" ? 1 : 2,
+          part: hitSlot,
+          reason: diff.kind === "remove"
+            ? clip(`移開${diffItemLabel("frames", r, diff.item)}`)
+            : hitSlot === "card1" ? "吊燈 alt 已更新" : "火盆 alt 已更新",
+        };
         usedDiff = true;
       } else {
         hl = solved ? { line: 2, part: "card2", reason: "兩幅 alt 全對" }
@@ -922,7 +928,15 @@
       ];
       const secLine = { wallU: 1, stairs: 2, wallL: 3 };
       if (hitSlot && secLine[hitSlot]) {
-        hl = { line: secLine[hitSlot], part: hitSlot, reason: hitSlot === "wallU" ? "門畫搬至上欄" : hitSlot === "stairs" ? "梯畫補進中區" : "更新下欄門畫" };
+        const lbl = diffItemLabel("frames", r, diff.item);
+        const reason = diff.kind === "remove"
+          ? `移開${lbl}`
+          : hitSlot === "wallU"
+            ? (wu === "doorPic" ? "門畫搬至上欄" : `上欄放入${lbl}`)
+            : hitSlot === "stairs"
+              ? (stp === "ladder" ? "梯畫補進中區" : `中區放入${lbl}`)
+              : (wl === "doorPic" ? "下欄放入門畫" : `下欄放入${lbl}`);
+        hl = { line: secLine[hitSlot], part: hitSlot, reason: clip(reason) };
         usedDiff = true;
       } else {
         hl = wu === "doorPic" ? { line: 1, part: "wallU", reason: "門畫搬至上欄" }
@@ -960,7 +974,7 @@
         '<p class="note">月牌固定在第四門，開鎖才啟用；召回的牌原門立刻失效。</p>';
       wallBlocks = [
         { kind: "a", text: [d1 && "門1", d2 && "門2", d3 && "門3", d4Open && "門4"].filter(Boolean).join(" ") || "四門待命", dim: !d1 && !d2 && !d3 && !d4Open },
-        { kind: "img", text: `橋:${bf ? "有" : "空"} 燈:${lf ? "亮" : "暗"}`, dim: !bf && !lf },
+        { kind: "img", text: `橋:${bf === "bridgePic" ? "有" : bf ? "錯圖" : "空"} 燈:${lf === "lampPic" ? "亮" : lf ? "錯圖" : "暗"}`, dim: bf !== "bridgePic" && lf !== "lampPic" },
       ];
       const map8 = { door1: 1, door2: 2, door3: 3, door4: 4, bridgeFrame: 5, lampFrame: 6 };
       if (unlocked4) {
@@ -968,10 +982,15 @@
         usedDiff = true;
       } else if (hitSlot && map8[hitSlot]) {
         const lineNum = map8[hitSlot];
+        const lbl = diffItemLabel("frames", r, diff.item);
         const reason = lineNum <= 4
           ? (diff.kind === "put" ? `門${lineNum}連結啟用` : `門${lineNum}牌已撤下`)
-          : (hitSlot === "bridgeFrame" ? "石橋圖接通對岸" : "吊燈圖照亮鑰匙");
-        hl = { line: lineNum, part: hitSlot, reason };
+          : diff.kind === "remove"
+            ? `移開${lbl}`
+            : hitSlot === "bridgeFrame"
+              ? (bf === "bridgePic" ? "石橋圖接通對岸" : `橋框放錯${lbl}`)
+              : (lf === "lampPic" ? "吊燈圖照亮鑰匙" : `燈框放錯${lbl}`);
+        hl = { line: lineNum, part: hitSlot, reason: clip(reason) };
         usedDiff = true;
       } else if (diff?.kind === "on" && diff.key === "door4") {
         hl = { line: 4, part: "door4", reason: "第四門開鎖啟用" };
@@ -1089,8 +1108,10 @@
       ];
       const map2 = { slot_head: 1, slot_body: 2, slot_foot: 3 };
       if (!error && hitSlot && map2[hitSlot]) {
-        const verb = diff.kind === "remove" ? "移開" : "放入";
-        hl = { line: map2[hitSlot], part: hitSlot, reason: `${verb} ${slotTag("giant", r, hitSlot)}` };
+        const reason = diff.kind === "remove"
+          ? `移開 ${itemTag("giant", r, diff.item) || slotTag("giant", r, hitSlot)}`
+          : `放入 ${slotTag("giant", r, hitSlot)}`;
+        hl = { line: map2[hitSlot], part: hitSlot, reason };
         usedDiff = true;
       } else {
         hl = solved ? { line: 1, part: "slot_head", reason: "語意順序正確" }
@@ -1127,7 +1148,7 @@
       ];
       if (!error && (hitSlot === "slot_gold_round" || hitSlot === "slot_square")) {
         const isRem = diff.kind === "remove";
-        hl = { line: hitSlot === "slot_gold_round" ? 3 : 5, part: hitSlot, reason: isRem ? (hitSlot === "slot_gold_round" ? "移開人數石" : "移開日徽") : (hitSlot === "slot_gold_round" ? `填入人數 ${numVal || "空"}` : `填入日徽 ${sqVal || "空"}`) };
+        hl = { line: hitSlot === "slot_gold_round" ? 3 : 5, part: hitSlot, reason: isRem ? clip(`移開${diffItemLabel("giant", r, diff.item)}`) : (hitSlot === "slot_gold_round" ? `填入人數 ${numVal || "空"}` : `填入日徽 ${sqVal || "空"}`) };
         usedDiff = true;
       } else {
         hl = errSlot === "slot_gold_round"
@@ -1182,7 +1203,7 @@
       const map4 = { slot_1: 1, slot_2: 2, slot_3: 3 };
       if (!error && hitSlot && map4[hitSlot]) {
         const verb = diff.kind === "remove" ? "移開" : "放入";
-        hl = { line: map4[hitSlot], part: hitSlot, reason: `${verb} ${slotTag("giant", r, hitSlot)}` };
+        hl = { line: map4[hitSlot], part: hitSlot, reason: `${verb} ${itemTag("giant", r, diff.item) || slotTag("giant", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = seen.firstError?.reason === "blank_stone"
@@ -1210,7 +1231,7 @@
       const errMsg = seen.firstError ? (GIANT_ERR_TEXT[dispReason] || "有錯處") : "";
       const map5 = { slot_1: 2, slot_2: 3, slot_3: 4 };
       if (!error && hitSlot && map5[hitSlot]) {
-        hl = { line: map5[hitSlot], part: hitSlot, reason: diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : `移開 ${hitSlot === "slot_3" ? "徽記" : "動力石"}` };
+        hl = { line: map5[hitSlot], part: hitSlot, reason: diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : clip(`移開${diffItemLabel("giant", r, diff.item)}`) };
         usedDiff = true;
       } else {
         hl = errSlot ? { line: map5[errSlot] || 2, part: errSlot, reason: clip(GIANT_ERR_SHORT[dispReason] || "公所規定先改錯") }
@@ -1293,7 +1314,7 @@
       const errMsg = seen.firstError ? (GIANT_ERR_TEXT[dispReason] || "有錯處") : "";
       const map8 = { slot_head: 1, slot_body: 1, slot_foot: 1, pwr_foot: 3, pwr_body: 4, pwr_head: 5 };
       if (!error && hitSlot && map8[hitSlot]) {
-        hl = { line: map8[hitSlot], part: hitSlot, reason: map8[hitSlot] === 1 ? "骨架已更新" : diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : "移開動力石" };
+        hl = { line: map8[hitSlot], part: hitSlot, reason: map8[hitSlot] === 1 ? "骨架已更新" : diff.kind === "put" ? `填入 ${GIANT_VAL[diff.item] || "物件"}` : clip(`移開${diffItemLabel("giant", r, diff.item)}`) };
         usedDiff = true;
       } else {
         hl = solved ? { line: 6, part: "wake", reason: "核准起身通過" }

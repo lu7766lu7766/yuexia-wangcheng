@@ -777,3 +777,92 @@ test("Astra R8 回歸：diffHighlight 零截斷、零屬性片段與全 18 房 r
   checked++;
   assert.ok(checked >= 350, `全 18 房掃描案例數過少：${checked}`);
 });
+
+test("Astra R9 回歸：畫廊 7/8 與全區錯放／移除語意準確與 clip 前原文長度檢查", () => {
+  // P1-01：frames-7 錯放與移除不可宣稱「梯畫補進中區」
+  const f7Start = PuzzleFrames.start("7");
+  const f7FallStairs = { ...f7Start, at: { ...f7Start.at, fall: "stairs" } };
+  assert.equal(Ch1Board.render("frames", "7", f7FallStairs, f7Start).highlight.reason, "中區放入瀑布畫");
+  assert.equal(Ch1Board.render("frames", "7", { ...f7Start, at: { ...f7Start.at, fall: "held" } }, f7FallStairs).highlight.reason, "移開瀑布畫");
+  const f7FallUp = { ...f7Start, at: { ...f7Start.at, fall: "wallU" } };
+  assert.equal(Ch1Board.render("frames", "7", f7FallUp, f7Start).highlight.reason, "上欄放入瀑布畫");
+  const f7DoorUp = { ...f7Start, at: { ...f7Start.at, doorPic: "wallU" } };
+  assert.equal(Ch1Board.render("frames", "7", f7DoorUp, f7Start).highlight.reason, "門畫搬至上欄");
+  assert.equal(Ch1Board.render("frames", "7", { ...f7Start, at: { ...f7Start.at, doorPic: "held" } }, f7DoorUp).highlight.reason, "移開門畫");
+  const f7LadStairs = { ...f7Start, at: { ...f7Start.at, ladder: "stairs" } };
+  assert.equal(Ch1Board.render("frames", "7", f7LadStairs, f7Start).highlight.reason, "梯畫補進中區");
+
+  // P1-02：frames-8 橋框／燈框移除與錯放不可宣稱接通或照亮
+  const f8Start = PuzzleFrames.start("8");
+  const f8BrOk = { ...f8Start, at: { ...f8Start.at, bridgePic: "bridgeFrame" } };
+  assert.equal(Ch1Board.render("frames", "8", f8BrOk, f8Start).highlight.reason, "石橋圖接通對岸");
+  assert.equal(Ch1Board.render("frames", "8", { ...f8Start, at: { ...f8Start.at, bridgePic: "held" } }, f8BrOk).highlight.reason, "移開石橋畫");
+  const f8BrBad = { ...f8Start, at: { ...f8Start.at, lampPic: "bridgeFrame" } };
+  const f8BrBadV = Ch1Board.render("frames", "8", f8BrBad, f8Start);
+  assert.equal(f8BrBadV.highlight.reason, "橋框放錯吊燈畫");
+  assert.match(f8BrBadV.wallBlocks[1].text, /橋:錯圖/);
+  const f8LpOk = { ...f8Start, at: { ...f8Start.at, lampPic: "lampFrame" } };
+  assert.equal(Ch1Board.render("frames", "8", f8LpOk, f8Start).highlight.reason, "吊燈圖照亮鑰匙");
+  assert.equal(Ch1Board.render("frames", "8", { ...f8Start, at: { ...f8Start.at, lampPic: "held" } }, f8LpOk).highlight.reason, "移開吊燈畫");
+  const f8LpBad = { ...f8Start, at: { ...f8Start.at, bridgePic: "lampFrame" } };
+  const f8LpBadV = Ch1Board.render("frames", "8", f8LpBad, f8Start);
+  assert.equal(f8LpBadV.highlight.reason, "燈框放錯石橋畫");
+  assert.match(f8LpBadV.wallBlocks[1].text, /燈:錯圖/);
+
+  // 同類語意盤點：frames-5、stack-7、giant-2/3/4/5/8
+  const f5WithLad = { at: { litLamp: "card1", darkLamp: "home:A", fire: "home:A", ladderWords: "card2" }, on: {}, seen: {} };
+  const f5RemLad = { at: { litLamp: "card1", darkLamp: "home:A", fire: "home:A", ladderWords: "home:A" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("frames", "5", f5RemLad, f5WithLad).highlight.reason, "移開石階牌");
+
+  const s7NoKey = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  const s7Put3 = { ...s7NoKey, at: { ...s7NoKey.at, three: "stair-3" } };
+  assert.equal(Ch1Board.render("stack", "7", s7Put3, s7NoKey).highlight.reason, "放入第三項 <li>");
+  assert.equal(Ch1Board.render("stack", "7", { ...s7Put3, seen: { key: true } }, { ...s7NoKey, seen: { key: true } }).highlight.reason, "拆橋補回第三項");
+
+  const g2HeadFoot = { at: { head: "slot_foot", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} };
+  const g2RemHead = { at: { head: "held", body: "home:floor", foot: "home:floor" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("giant", "2", g2RemHead, g2HeadFoot).highlight.reason, "移開 <header>");
+
+  const g3NameNum = { at: { body: "slot_body", gauge: "home:floor", gauge_alt: "home:floor", name: "slot_gold_round" }, on: {}, seen: {} };
+  const g3RemName = { at: { body: "slot_body", gauge: "home:floor", gauge_alt: "home:floor", name: "held" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("giant", "3", g3RemName, g3NameNum).highlight.reason, "移開日徽");
+
+  const g4Empty = { at: { glyph_1: "home:west", glyph_2: "home:west", glyph_3: "home:west", blank_1: "home:west", blank_2: "home:west" }, on: {}, seen: { birdLit: {} } };
+  const g4Blank = { ...g4Empty, at: { ...g4Empty.at, blank_1: "slot_1" } };
+  assert.equal(Ch1Board.render("giant", "4", g4Blank, g4Empty).highlight.reason, "放入 <div>");
+  assert.equal(Ch1Board.render("giant", "4", g4Empty, g4Blank).highlight.reason, "移開 <div>");
+
+  const g5Chip = { at: { g_2: "slot_1", g_3: "slot_2", g_5: "home:floor", n_ok: "home:floor", n_chip: "slot_3" }, on: {}, seen: {} };
+  const g5RemChip = { at: { ...g5Chip.at, n_chip: "home:floor" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("giant", "5", g5RemChip, g5Chip).highlight.reason, "移開缺角日徽");
+
+  const g8Ok = { at: { foot: "slot_foot", body: "slot_body", head: "slot_head", g_1: "pwr_foot", g_3: "home:floor", g_4: "pwr_head", n_ok: "pwr_body" }, on: {}, seen: {} };
+  const g8RemOk = { at: { ...g8Ok.at, n_ok: "home:floor" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("giant", "8", g8RemOk, g8Ok).highlight.reason, "移開日徽");
+
+  // 用 vm 監聽 clip() 截字前原文，確認全 18 房真實通關路徑＋合法槽位／抱放零超長截斷
+  const clipped = [];
+  const src = fs.readFileSync(path.join(__dirname, "../ch1-board.js"), "utf8");
+  const patched = src.replace("const clip = (s, max = 12) => {", "const clip = (s, max = 12) => { if (Array.from(String(s || \"\")).length > max) __onClip(String(s));");
+  const ctx = vm.createContext({ __onClip: s => clipped.push(s), module: { exports: {} } });
+  vm.runInContext(patched, ctx);
+  const Board = ctx.Ch1Board;
+  for (const [zone, logic, rooms] of ZONES) {
+    for (const r of rooms) {
+      const sol = findSolution(logic, r);
+      let st = logic.start(r), prev = null;
+      Board.render(zone, r, st, prev);
+      for (const a of sol) { prev = st; st = logic.apply(st, a); Board.render(zone, r, st, prev); }
+    }
+  }
+  const extraFrames = [
+    ["7", f7FallStairs, f7Start], ["7", { ...f7Start, at: { ...f7Start.at, fall: "held" } }, f7FallStairs],
+    ["7", f7FallUp, f7Start], ["7", f7DoorUp, f7Start],
+    ["8", f8BrBad, f8Start], ["8", f8LpBad, f8Start],
+    ["8", { ...f8Start, at: { ...f8Start.at, bridgePic: "held" } }, f8BrOk],
+    ["8", { ...f8Start, at: { ...f8Start.at, lampPic: "held" } }, f8LpOk],
+  ];
+  for (const [r, cur, prev] of extraFrames) Board.render("frames", r, cur, prev);
+  Board.renderBrokenLink();
+  assert.deepEqual(clipped, [], `發現 clip() 前超過 12 字的原文：${clipped.join(", ")}`);
+});

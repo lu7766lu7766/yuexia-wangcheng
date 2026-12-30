@@ -1223,6 +1223,45 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
     await checkFramesReason("放下門畫", `frames-7-drop-door-${tag}`);
 
+    // Astra R9 回歸 P1-01：frames-7 錯放瀑布畫到中區＋移開不可顯示「梯畫補進中區」
+    await frAct("pick", "fall");
+    await page.waitForFunction(() => Carry.holding()?.id === "fall", null, { timeout: 6000 });
+    await frAct("put", "stairs");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("中區放入瀑布畫", `frames-7-wrong-stairs-${tag}`);
+    await frAct("pick", "fall");
+    await page.waitForFunction(() => Carry.holding()?.id === "fall", null, { timeout: 6000 });
+    await checkFramesReason("移開瀑布畫", `frames-7-rem-stairs-${tag}`);
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+
+    // Astra R9 回歸 P1-02：frames-8 橋框移除與放錯吊燈畫不可宣稱「石橋圖接通對岸」
+    await enter(page, "frames-8");
+    await frAct("pick", "crow");
+    await page.waitForFunction(() => Carry.holding()?.id === "crow", null, { timeout: 6000 });
+    await frAct("put", "door1");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await frAct("go", "door1");
+    await page.waitForFunction(() => {
+      const b = battleScene.quest.things.find(x => x.type === "fr-board")?.board;
+      return b?.state?.island === "B" && !Carry.busy() && !battleScene.quest.busy && battleScene.quest.phase !== "scene";
+    }, null, { timeout: 8000 });
+    await frAct("pick", "bridgePic");
+    await page.waitForFunction(() => Carry.holding()?.id === "bridgePic", null, { timeout: 6000 });
+    await frAct("put", "bridgeFrame");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    assert.equal(await page.evaluate(() => battleScene.quest.things.find(x => x.type === "fr-board")?.board.wall.getView().highlight.reason), "石橋圖接通對岸");
+    await frAct("pick", "bridgePic");
+    await page.waitForFunction(() => Carry.holding()?.id === "bridgePic", null, { timeout: 6000 });
+    await checkFramesReason("移開石橋畫", `frames-8-rem-bridge-${tag}`);
+    await frAct("drop", "home:B");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await frAct("pick", "lampPic");
+    await page.waitForFunction(() => Carry.holding()?.id === "lampPic", null, { timeout: 6000 });
+    await frAct("put", "bridgeFrame");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("橋框放錯吊燈畫", `frames-8-wrong-bridge-${tag}`);
+
     assert.deepEqual(errors, [], errors.join("\n"));
   }
 });
