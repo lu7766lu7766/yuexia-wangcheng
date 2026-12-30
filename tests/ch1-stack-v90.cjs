@@ -39,7 +39,10 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(e.message || '')) return;
+    errors.push(e.message);
+  });
   page.on('dialog', d => d.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
@@ -186,7 +189,8 @@ async function play(page, n) {
   await inRoom(page, 'stack-' + n);
   await page.waitForTimeout(600);
   for (const step of solutions[n].steps) await act(page, step);
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen(), null, { timeout: 6000 });
+  await page.waitForTimeout(120);
   assert.equal(await page.evaluate(k => zoneWorld('ch1-stack').solved.includes(k), 'stack-' + n), true, n + ' 房解開');
   assert.equal(await page.evaluate(() => battleScene.quest.stack.gateShown()), false, n + ' 房解開後石閘的圖收起來');
   const queue = [[solutions[n].end, []]], seen = new Set([solutions[n].end.island]);
@@ -223,9 +227,11 @@ async function guard(page, tag) {
   await shot(page, tag('stack-9-result'));
   const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });
   assert.ok(got.solved.includes('stack-guard') && got.short.includes('trunk'), JSON.stringify(got));
-  await page.evaluate(() => { QuestUi.lock = 0; });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock); /* 照玩家的節奏：演出鎖住的 1.2 秒過了再點 */
   await page.getByRole('button', { name: '繼續' }).click();
   await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
+  await page.getByRole('button', { name: '繼續' }).click(); /* v94：今天記住 → 接下來 */
+  await page.waitForFunction(() => document.querySelector('#questUi .tm-next') && performance.now() >= QuestUi.lock);
   await page.getByRole('button', { name: '回倒塔看看' }).click();
   await inRoom(page, 'stack-8');
 }

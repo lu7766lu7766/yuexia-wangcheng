@@ -284,6 +284,7 @@ class BossFight{
   /* 約 2 秒的封印收尾：三盞燈依序點亮，封印石碑重新亮起。 */
   finale(){
     const s=this.s;
+    this.warn.setVisible(false); /* 倒下和告別時不能還掛著「跳起來」 */
     this.boardTitle.setText("雲城封印");
     this.lamps.forEach((l,i)=>{
       this.lampOn(i,false);
@@ -380,6 +381,7 @@ class BossFight{
     if(!pool.length){S.loot.scraps+=scraps;save();return "鍛造碎片 +"+scraps+"。"}
     const g=Phaser.Math.RND.pick(pool);
     gainLoot(S.loot,g);save();refreshChar();
+    if(rare===3)this.legendWon=true;
     return "獲得"+GEAR_RARE[rare].name+"裝備「"+g.name+"」！到「裝備」換上。"}
   shatter(){
     const s=this.s,b=this.boss;
@@ -460,12 +462,10 @@ class BossFight{
       b.y+=(low-b.y)*Math.min(1,dt/90);
       if(this.art)this.frame("charge",age<BOSS_RULE.chargeWind-220?0:1); /* 蓄力→起步 */
       else b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
-      const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad,pulse=.3+.25*Math.abs(Math.sin(age/90));
+      const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad;
       fx.clear();
-      fx.fillStyle(0xff2d45,pulse);fx.fillRect(Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+6);
-      fx.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*90;a.dir>0?x<end-20:x>end+20;x+=a.dir*84)
-        fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      dangerBand(fx,Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+4,.35+.65*Math.min(1,age/BOSS_RULE.chargeWind));
+      dangerArrows(fx,b.x+a.dir*90,end-20*a.dir,a.dir,GROUND_Y-46);
       this.triggerWarn("charge","突進！跳開或上平台",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
       if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.seen.add("charge");
         this.warn.setVisible(false);fx.clear();this.frame("charge",2);playSfx("dash")}
@@ -803,9 +803,11 @@ class BossFight{
       s.tweens.add({targets:hit,alpha:0,delay:1350,duration:350,onComplete:()=>hit.destroy()});
     }
     s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
-    const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()};
+    const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render();
+      if(this.legendWon&&typeof musicJingle==="function"){this.legendWon=false;musicJingle("legend")}}; /* 結算出來才放，過關短句還沒完就接在後面 */
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
-    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！","可以到歇腳間轉職一次"],done}));
+    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],
+      done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()})); /* v94 信使兩句話、信紙浮出第一行，才出結算 */
     else s.time.delayedCall(2000,done);
     this.render();
   }
@@ -863,7 +865,7 @@ class BossFight{
     if(this.phase==="board")return {bar,panel:true,title:"封印完成！",status:hp,text:"本班已完成封印。\n"+lessons};
     if(this.phase==="done"){
       const next=this.nextStage();
-      if(next<0)return {bar,panel:true,title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")+(S.jobPass?"\n到歇腳間的月光泉，可以轉職一次。":"")};
+      if(next<0)return {bar,panel:true,title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")};
       return {bar,panel:true,title:"第"+num[this.stage]+"階段完成！",status:hp,text:(this.reward?this.reward+"\n":"")+"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }

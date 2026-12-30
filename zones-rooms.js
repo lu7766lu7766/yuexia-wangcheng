@@ -537,7 +537,7 @@ Object.assign(ZONE_PARTS,{
         else s.tweens.add({targets:im,y:top+20,duration:700,delay:350,ease:"Quad.InOut",onComplete:()=>{t.open=true}});
       },
       solved:(flag,now)=>{if(now&&flag===room.data.solve&&!room.thing(d.pool).full){want=true;t.open=true;im.y=top+20}}};
-    room.walls.push({x:d.x,half:36,solid:true,on:()=>!t.open});
+    room.walls.push({x:d.x,half:36,solid:true,art:im,shake:()=>Barrier.shake(s,im),on:()=>!t.open});
     return t;
   },
   /* 兩池中間的水閘：任一邊有水就關著，箱子過不去（只是畫面，推箱子的規則在 crate） */
@@ -711,7 +711,7 @@ Object.assign(ZONE_PARTS,{
     const key="z-bell-"+d.art,has=s.textures.exists(key),im=s.add.image(d.x,B-138,has?key:zoneStandIn(s,72,100)).setOrigin(.5,0).setDepth(6.6);
     if(has)im.setScale(100/im.height);
     room.plate(d.x,B-154,d.label);
-    let tick=-1;
+    let tick=-1,egg=false;
     /* needLit＝旁邊那顆小光石亮著，鐘錘才動得了；兩者用一根光管連著，沒光時整口鐘是灰的 */
     const dark=()=>!!d.needLit&&!room.thing(d.needLit).lit,tube=d.needLit?s.add.graphics().setDepth(6.45):null;
     const t={r:66,y:cy,glowAt:[d.x,cy],box:{left:d.x-38,right:d.x+38,top:B-132,bottom:B-40},
@@ -721,7 +721,8 @@ Object.assign(ZONE_PARTS,{
         if(dark()){room.say0("鐘沒有光，敲不響。");playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-3,to:3},duration:60,yoyo:true,onComplete:()=>im.setAngle(0)});return}
         playCue("prop-bell",d.art==="sun"?1:.82);s.fxRing(d.x,cy,0xffe27a,1.1);
         s.tweens.add({targets:im,angle:{from:-11,to:11},duration:110,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});
-        room.data.ring(room,d.id)},
+        room.data.ring(room,d.id);
+        if(!egg&&room.data.solve&&room.done(room.data.solve)){egg=true;room.say0("守門人："+STORY.eggs.bell)}}, /* v94 彩蛋：解完了還在敲 */
       demo:()=>{ /* 鐘響一下、要動的那塊平台淡淡地走一遍 */
         s.fxRing(d.x,cy,0xffe27a,1.6);const L=room.thing(d.watch);if(!L)return;
         const w=L.ledge.x2-L.ledge.x1||(L.full??140),x=L.ledge.x1;

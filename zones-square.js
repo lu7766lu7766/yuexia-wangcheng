@@ -184,7 +184,7 @@ const SquareRoom=GuardRoom?class SquareRoom extends GuardRoom{
     super.step(time,dt);
     if(this.act?.lamp==="stun")this.say("✶ 砸暈了！快攻擊 ✶","#ffe27a");
   }
-  lost(){this.resetLamp();super.lost()}
+  lost(quiet){this.resetLamp();super.lost(quiet)}
   update(time,dt){
     super.update(time,dt);
     this.followLamp();this.stepLamp(time,dt);this.leverPlate();

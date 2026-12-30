@@ -238,7 +238,7 @@ test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房'
   await inRoom(page, 'trunk-hall');
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
   const art = await artOf(page);
-  assert.equal(art.mobs.length, 2);
+  assert.equal(art.mobs.length, 3);
   const gargoyle = art.mobs.find(m => m[0] === 'gargoyle');
   assert.equal(gargoyle[1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(gargoyle[2], false);
   assert.ok(art.mobs.some(m => m[0] === 'sk' && m[1] === 'foe-skeleton-s' && !m[2]));
@@ -299,6 +299,7 @@ test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完�
   const srv = await serve(t, { missing: f => broken && f === 'assets/hd50/boss-messenger-idle.webp' }), page = await open(t, srv.base);
   await start(page); await controlled(page);
   await page.evaluate(() => openSettings());
+  await page.click('#setTabScreen'); /* v94 設定分頁：下載全部在「畫面」 */
   const status = () => page.textContent('#downloadProgress');
   await page.click('#downloadOffline');
   await page.waitForFunction(() => /下載中 \d+／\d+/.test($('downloadProgress').textContent), null, { timeout: 30000 });
@@ -359,6 +360,6 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   await ready(page);
   /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
   assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
-  /* v93 大廳改成升降籠：更新完馬上斷網，籠子和歇腳間的門照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
-  assert.deepEqual(await page.evaluate(() => ['p93-cage', 'p93-rest-arch'].filter(k => !battleScene.textures.exists(k))), []);
+  /* v93 大廳改成升降籠：更新完馬上斷網，籠子（含往歇腳間的）照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
+  assert.deepEqual(await page.evaluate(() => ['p93-cage'].filter(k => !battleScene.textures.exists(k))), []);
 });

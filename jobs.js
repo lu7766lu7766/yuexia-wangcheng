@@ -1,6 +1,6 @@
-/* v77 換職業：選好就跟著走，打贏守衛或 Boss 才有一次機會換。換之前把三個職業的武器與數值擺在一起比。
-   機會記在 S.jobPass（每班一份），用掉才消失。v80 起在歇腳間的月光泉轉職，選單只留給教師版（走原本的選角頁）。 */
-function canSwapJob(){return Teacher.is()||!!S.jobPass}
+/* 換職業：在歇腳間的月光泉隨時可以換，不必先打贏守衛（使用者 2026-12-30 決定）。換之前把三個職業的武器與數值擺在一起比。
+   S.jobPass 是舊版「打贏才有一次機會」的紀錄，只為了舊存檔與旅誌密語照樣讀寫而留著，不再影響能不能換。 */
+function canSwapJob(){return Teacher.is()||battleScene?.quest?.id==="rest"}
 /* 這個職業現在拿得出什麼：best＝最稀有的那把；use＝換過去會拿的（換過武器就尊重原本的選擇） */
 function jobKit(job){
  const all=GEAR.filter(g=>g.slot==="weapon"&&g.job===job),own=all.filter(gearOwned);
@@ -38,7 +38,7 @@ function swapJob(){
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
  const resting=battleScene?.quest?.id==="rest",at=resting?Math.round(battleScene.hero.x):0,back=resting?battleScene.cfg.back:undefined;
  if(typeof activeQuestId!=="undefined")activeQuestId=null;
- S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;if(!Teacher.is())S.jobPass=false;
+ S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}
  save();playCue("gear-equip");
  if(resting){applySkillIcons(S.job);refreshChar();AudioSfx.prepare(S.job);enterRest(at,back)}else enterExplore(true)} /* 在歇腳間轉職：留在泉水旁 */
