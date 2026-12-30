@@ -25,11 +25,11 @@ const MARK_KEYS=[["guard","打贏守衛","key"],["chests","寶箱全開","chest"
 const MARK_TITLE={"pro-01":"城門開路人","pro-02":"大廳總信使","pro-03":"地圖領航員","pro-04":"分揀大師","pro-05":"回信達人"};
 /* 「接下來」：下一區的名字、底圖、守衛專屬裝備、一句懸念 */
 const NEXT_UP=[
- {id:"pro-01",name:"城門",bg:"assets/hd82/bg-court.webp",gear:"a-crown",line:"城門的燈一直亮著，可是沒有人知道今晚誰會來敲門。"},
+ {id:"pro-01",lit:1.15,name:"城門",bg:"assets/hd82/bg-court.webp",gear:"a-crown",line:"城門的燈一直亮著，可是沒有人知道今晚誰會來敲門。"},
  {id:"pro-02",name:"信使大廳",bg:"assets/hd85/bg-hall-main.webp",gear:"b-star",line:"大廳裡的信一封封寄出去，回信匣卻是空的。"},
- {id:"pro-03",name:"地圖室",bg:"assets/hd86/bg-map-room.webp",gear:"a-compass",line:"地圖上有一座城被人用墨塗掉了，名冊裡卻還留著它的號碼。"},
+ {id:"pro-03",lit:2.7,name:"地圖室",bg:"assets/hd86/bg-map-room.webp",gear:"a-compass",line:"地圖上有一座城被人用墨塗掉了，名冊裡卻還留著它的號碼。"},
  {id:"pro-04",name:"分揀室",bg:"assets/hd87/bg-sort-main.webp",gear:"c-phoenix",line:"退回來的信堆成小山，有一封蓋了三次印，還是沒人拆。"},
- {id:"pro-05",name:"回信室",bg:"assets/hd88/bg-reply-long.webp",gear:"o11",line:"回信寫到一半，筆停在收件人那一欄。"},
+ {id:"pro-05",lit:2.6,name:"回信室",bg:"assets/hd88/bg-reply-long.webp",gear:"o11",line:"回信寫到一半，筆停在收件人那一欄。"},
  {id:"boss",name:"迷途信使",bg:"assets/hd82/bg-hall.webp",gear:"",line:"五盞燈都亮了。那位一直找不到收件人的信使，正朝大廳走來。"},
  {id:"ch1-stack",name:"石骨迴廊",bg:"assets/hd90/stack/bg-stack-yard.webp",gear:"a-cairn",line:"城的下面還有一層，石頭上刻著看不懂的記號。"},
  {id:"ch1-frames",name:"懸門畫廊",bg:"assets/hd90/frames/bg-gal-front.webp",gear:"c-nameplate",line:"畫框裡的門打得開，但不是每一扇都通往它寫的地方。"},
@@ -344,7 +344,7 @@ const Treasure={
  showNext(room,buttons){
   const next=this.nextUp(room.id);if(!next){buttons[0]?.[1]?.();return}
   const g=gearById(next.gear);
-  QuestUi.card("接下來",`<div class="tm-next"><div class="tm-shot"><img src="${next.bg}" alt="" onerror="this.remove()"><b>${htmlText(next.name)}</b></div>`+
+  QuestUi.card("接下來",`<div class="tm-next"><div class="tm-shot"${next.lit?` style="--lit:${next.lit}"`:""}><img src="${next.bg}" alt="" onerror="this.remove()"><b>${htmlText(next.name)}</b></div>`+
    `<p class="q-core">${htmlText(next.line)}</p>`+
    (g?`<p class="tm-gear"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><span>那裡的守衛身上，有一件別處拿不到的裝備。</span></p>`:"")+`</div>`,
    buttons,"is-result is-lesson is-next");
