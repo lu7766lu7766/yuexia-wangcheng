@@ -174,7 +174,7 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   /* 歇腳間 */
   await page.evaluate(() => { battleScene.hp = 45; }); await up(page, 320); await inRest(page);
   assert.equal(await page.evaluate(() => battleScene.hp), 45);
-  await page.evaluate(() => { S.jobPass = true; openJobPanel(); pickSwap('mechanic'); swapJob(); });
+  await page.evaluate(() => { openJobPanel(); pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
   await up(page, 120); await inRoom(page, 'court');
   assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [320, 'mechanic', 1]);

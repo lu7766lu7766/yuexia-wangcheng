@@ -4407,7 +4407,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const warnTxt=this.add.text(mx,m.y-96,"!",{fontSize:"28px",fontStyle:"bold",color:"#ffdf6b",stroke:"#b81d2c",strokeThickness:4})
         .setOrigin(.5).setDepth(16).setVisible(false);
       if(kd.fly){m.body.setAllowGravity(false);m.body.checkCollision.down=false;}
-      const maxhp=practice?25:kd.hp;
+      const maxhp=practice?25:stone?kd.hp:Math.round(kd.hp*encounterHp(this.cfg.zone)); /* v94 血依區遞增（encounters.js） */
       m.setData({ hp: maxhp, maxhp, practice, kind, spawnIdx: idx, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
@@ -7849,15 +7849,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }else if(blocked){return}
     else if(m.elite&&impact!=="proc"&&!this.breaking&&stage!==2&&(m.elite.armor||m.elite.act&&m.elite.act.stage!=="rest")){
       this.fxSpark(m.x-face*24,m.body.center.y,.7,0xffe2a0,.5); /* 撐住了：照樣扣血，但打不退、打不斷 */
+    }else if(impact!=="proc"&&stage!==2&&!hit?.spell&&this.mobPoised?.(m)){
+      this.fxSpark(m.x-face*24,m.body.center.y,.6,0xffe2a0,.45); /* v94 出手中：照樣扣血，但打不退 */
     }else if(impact!=="proc"){
       if(m.elite)this.breakElite(m);
+      const orb=this.cfg.jobKey==="appraiser"&&!hit?.spell&&this.mobTune?.(m),kb=orb?orb.orbKnock:1; /* v94 房裡小怪不會被法球一路推著走 */
       m.play(m.getData("pre")+"-hurt",true);
-      m.setData("lockUntil",this.time.now+200);
+      m.setData("lockUntil",this.time.now+(orb?orb.orbStun:200));
       if(this.magicBlast&&!this.fxReduced){ /* 被炸得往後仰，再站回來 */
         m.recoil?.stop();m.lean=face*[9,11,18][stage]; /* 角度每幀由敵人更新處重設，後仰量另外記 */
         m.recoil=this.tweens.add({targets:m,lean:0,duration:[210,230,320][stage],ease:"Back.Out"});
       }
-      m.setPosition(m.x+face*(this.cfg.jobKey==="builder"||this.magicBlast?16:8),m.y);m.body.setDragX(950);m.setVelocityX(face*knock); /* v31 不用body.reset免漂移 */
+      m.setPosition(m.x+face*(this.cfg.jobKey==="builder"||this.magicBlast?16:8*kb),m.y);m.body.setDragX(950);m.setVelocityX(face*knock*kb); /* v31 不用body.reset免漂移 */
       this.time.delayedCall(230,()=>{if(m.active&&m.body)m.body.setDragX(0)});
     }
   }
@@ -8328,12 +8331,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(stone){this.stepStoneFoe(m,time,dt,slow,stone);return}
       if(m.elite&&this.stepElite(m,time,dt,slow))return;
       if (time < m.getData("lockUntil")) return;
+      if(m.getData("kind")==="grimoire"&&this.stepCaster(m,time,slow))return; /* v94 遠距魔書（encounters.js） */
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
+      const T=this.mobTune?.(m),ready=time-m.getData("lastAtk")>(T?T.gap:900)/slow; /* v94 房裡小怪的兇度（encounters.js） */
       if (m.getData("practice") && adx < 150) {
         m.setVelocityX(dx>0?-34:34); m.setFlipX(dx<0); m.play(m.getData("pre")+"-walk", true);
-      } else if (adx < 78 && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
+      } else if (adx < (T&&ready?T.strike:78) && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
         m.setVelocityX(0); m.setFlipX(dx > 0);
-        if (time - m.getData("lastAtk") > 900/slow) {
+        if (ready && (m.getData("practice")||this.canWarn(m,time))) {
+          if(T)m.setVelocityX((Math.sign(dx)||1)*T.lunge*slow);
           /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
           const atkDelay=m.getData("pre")==="gargoyle"?210:320;
           m.setData("lastAtk", time);
@@ -8343,17 +8349,17 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           m.setData("lockUntil", time + atkDelay + 140);
           this.time.delayedCall(atkDelay, () => {
             if (m.active&&!m.getData("dead")) m.clearTint();
-            if (m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
+            if (m.body?.enable && Math.abs(this.hero.x - m.x) < (T?T.hit:88) &&
                 Math.abs(this.hero.body.center.y-m.body.center.y)<92){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
               this.readDashInput();
-              this.hurtHero(m.elite?.dmg||8, m.x);
+              this.hurtHero(m.elite?.dmg||(T?T.dmg:8), m.x);
             }
           });
         }
-      } else if (adx < 340) {
+      } else if (adx < (T?T.chase:340)) {
         const dir = Math.sign(dx) || 1;
-        m.setVelocityX(dir * 98 * slow); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
+        m.setVelocityX(dir * (T?T.speed:98) * slow); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       } else {
         let dir = m.getData("dir");
         if (m.x < m.getData("home") - 140) dir = 1;

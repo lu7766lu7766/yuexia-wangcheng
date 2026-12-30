@@ -402,13 +402,12 @@ test('v84 三條捷徑：沒開時看得到、過不去；開了直接通；存�
   }
 });
 
-test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光泉補滿並自動存檔、轉職留在泉水旁、走出來回到原來那扇門', { timeout: 200000 }, async t => {
+test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光泉補滿並自動存檔、換職業留在泉水旁、走出來回到原來那扇門', { timeout: 200000 }, async t => {
   const page = await open(t);
   const doorX = () => run(page, () => battleScene.quest.things.find(t => t.def?.to === 'rest').x);
   const choose = name => run(page, n => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === n).click(); }, name);
   const enterRestRoom = async () => { await put(page, await doorX(), 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); await inRoom(page, 'rest'); await page.waitForTimeout(400); };
   const leave = async to => { await put(page, 120, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); await inRoom(page, to); };
-  await run(page, () => { S.jobPass = true; });
   for (const home of ['trunk-hall', 'court']) {
     if (home === 'court') await jump(page, 'court', 'toBridge');
     const x = await doorX();
@@ -424,12 +423,13 @@ test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光�
   await put(page, 540, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
   assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
-  await choose('轉職'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
+  await choose('換職業'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '換完留在泉水旁');
+  assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '沒打過守衛也能換，換完留在泉水旁');
   await page.waitForTimeout(500);
   await leave('trunk-hall');
   assert.equal(await run(page, () => S.job), 'mechanic');
+  assert.equal(await run(page, () => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); }), true, '離開歇腳間就不能換');
 });
 
 test('v84 打贏守衛後按「回到主幹」：走到主幹底層大廳，知識之力與獎勵提示帶得過去', { timeout: 120000 }, async t => {

@@ -226,7 +226,10 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 });
   await page.waitForTimeout(450);
   await shot(page, 'map-6-fight');
-  await page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  const wipe = () => page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  await wipe();
+  await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 }); /* v94 第二波 */
+  await wipe();
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(900); await shot(page, 'map-6-solved');
   await page.evaluate(() => { FOES.off = true; });

@@ -94,11 +94,11 @@ test('v70 十格各自獨立：蓋掉別格、讀取或開新局會不見的進�
   assert.deepEqual([(await slots(page))[0], (await slots(page))[9]], [['builder', '112', 1, 1], ['appraiser', '301', 3, 1]]);
 });
 
-test('v70 換職業沿用同一局進度（v80 起打贏 Boss 後在歇腳間換）；重新整理會接回這一局；已經自動存檔，離開前不再跳提醒', { timeout: 120000 }, async t => {
+test('v70 換職業沿用同一局進度（在歇腳間的月光泉換）；重新整理會接回這一局；已經自動存檔，離開前不再跳提醒', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page);
-  await page.evaluate(() => { S.lit.push('pro-01'); S.hero.lv = 5; S.jobPass = true; save(); });
-  await page.click('#btnMenu'); assert.equal(await page.locator('#menuJob').isVisible(), false, 'v80 學生改到歇腳間轉職');
+  await page.evaluate(() => { S.lit.push('pro-01'); S.hero.lv = 5; save(); });
+  await page.click('#btnMenu'); assert.equal(await page.locator('#menuJob').isVisible(), false, 'v80 學生改到歇腳間換職業');
   await page.keyboard.press('Escape'); await page.evaluate(() => { enterRest(); }); await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => openJobPanel());
   await page.click('[data-job=mechanic]'); await page.click('#jobGo');
