@@ -1103,7 +1103,7 @@ const KEY_ACTIONS=[
  {id:"attack",name:"攻擊",def:["KeyZ","KeyJ"]},
  {id:"skill",name:"職技",def:["KeyX","KeyK"]},
  {id:"magic",name:"魔法",def:["KeyC","KeyL"]},
- {id:"door",name:"進門",def:["ArrowUp",""]},
+ {id:"door",name:"互動",def:["ArrowUp",""]},
  {id:"wolf",name:"變身：狼衝",def:["Digit1",""]},
  {id:"bat",name:"變身：蝠飛",def:["Digit2",""]},
  {id:"mist",name:"變身：霧穿",def:["Digit3",""]}];
@@ -1175,7 +1175,7 @@ function isTyping(){return !!document.activeElement?.closest?.("input,textarea,s
 /* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
    舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
 const CRITICAL_ASSETS=[
- "assets/hd12/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd27/door.webp",
+ "assets/hd94/ui/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd27/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
@@ -2661,7 +2661,7 @@ function bridgeSignText(){return "斷橋 · 狼衝或蝠飛\n蝠飛時"+(isDeskt
 function kbHint(a){const k=KeyInput.first(a);return /^[A-Za-z0-9]$/.test(k)?k+" ":k}
 function kbSummary(){
  return KeyInput.first("left")+KeyInput.first("right")+" 移動・"+kbHint("jump")+"跳・"+kbHint("attack")+"攻擊・"+kbHint("skill")+"職技・"+kbHint("magic")+"魔法・"+
-  KeyInput.first("door")+" 進門・"+KeyInput.first("wolf")+"/"+KeyInput.first("bat")+"/"+KeyInput.first("mist")+" 變身"}
+  KeyInput.first("door")+" 互動・"+KeyInput.first("wolf")+"/"+KeyInput.first("bat")+"/"+KeyInput.first("mist")+" 變身"}
 function keyGameActive(){
  const sc=battleScene;
  return !!sc&&!!sc.kbReady&&!(typeof QuestUi!=="undefined"&&QuestUi.open)&&!sc.dead&&!sc.ended&&!KeyCapture.slot&&canResumeExplore()&&sc.scene.isActive()&&!sc.scene.isPaused()}
@@ -2728,7 +2728,7 @@ function renderKeyHints(){
   const i=(k,t,tag)=>'<span'+(tag?' data-hk="'+tag+'"':'')+'><i>'+htmlText(k)+'</i>'+t+'</span>';
   const form=(key,name)=>relicUnlocked(key)?i(KeyInput.first(key),name,key):"";
   row.innerHTML=i(KeyInput.first("left")+KeyInput.first("right"),"移動")+i(KeyInput.first("jump"),"跳")+i(KeyInput.first("attack"),"攻擊")+
-   i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"進門")+
+   i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"互動")+
    form("wolf","狼衝")+form("bat","蝠飛")+form("mist","霧穿");
   scheduleHotkeyFade(3000)}
  const help=$("helpKeys"),status=key=>abilityAvailable(key)?"":"（還沒拿到，"+ABILITY_SEARCH+"）";
@@ -2737,7 +2737,7 @@ function renderKeyHints(){
   kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
   kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
   kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
-  kbd("door")+' 進門、對話、查看（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝'+status("wolf")+'　'+kbd("bat")+' 蝠飛'+status("bat")+'　'+kbd("mist")+' 霧穿'+status("mist")+'<br>狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回。<br>'+
+  kbd("door")+' 互動：對話、調查、搭升降籠、進守衛的門（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝'+status("wolf")+'　'+kbd("bat")+' 蝠飛'+status("bat")+'　'+kbd("mist")+' 霧穿'+status("mist")+'<br>狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回。<br>'+
   '<span class="small">按鍵可在「選單 → 設定」自行更換。</span>';
  const touchHelp=help?.nextElementSibling;
  if(touchHelp)touchHelp.innerHTML='<b>手機</b><br>左手推搖桿移動。角色頭上出現「！」時，往上推就能互動。<br>'+
@@ -2751,7 +2751,7 @@ function renderKeyHints(){
  }
  const foot=document.querySelector(".title-foot");
  if(foot){const door=KeyInput.first("door");
-  foot.textContent="答錯不扣血，開口有經驗。左右移動・"+(door==="↑"?"上方向":door)+"進門・"+kbHint("jump")+"跳・"+kbHint("attack")+"攻擊・"+
+  foot.textContent="答錯不扣血，開口有經驗。左右移動・"+(door==="↑"?"上方向":door)+"互動・"+kbHint("jump")+"跳・"+kbHint("attack")+"攻擊・"+
    kbHint("skill")+"職技・"+kbHint("magic")+"魔法，手機左手搖桿、右手技能鍵。"}
  if(battleScene&&battleScene.kbReady){try{battleScene.tutMsg()}catch(_){}try{battleScene.bridgeSign?.setText(bridgeSignText())}catch(_){}}}
 
