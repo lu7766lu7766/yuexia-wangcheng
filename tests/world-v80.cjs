@@ -64,7 +64,7 @@ test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在�
   assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 640) < 30]), ['mechanic', false, true]);
   await page.evaluate(() => { openJobPanel(); pickSwap('builder'); swapJob(); });
   await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'builder');
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest);
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest); /* 站上升降籠就回去 */
   assert.equal(await page.evaluate(() => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); }), true, '離開歇腳間就不能換');
 });
 

@@ -140,6 +140,7 @@ const MORE_STEP={
   merman(s,m,S,time,dt,slow){
     const a=S.a,h=s.hero,dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
     if(S.pit){ /* 泡在坑裡：打不到，靠近了冒泡再躍出 */
+      m.setAlpha(0); /* 出場淡入會把牠顯出來，蹲在坑裡時每格蓋回去 */
       if(!a){
         m.setVelocity(0,0);s.morePose(m,"swell");
         if(gap<270&&s.moreReady(m,time,0,200))return s.moreWind(m,dir,{},.8);

@@ -361,7 +361,7 @@ function decodePass(input){
  if(!v3&&c.lit.includes("pro-01")){
   const city=c.quest["pro-01"]?.world;
   c.castle={v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:null,echoes:[],rewards:[],zones:{"pro-01":{
-   here:city?.here||"",safe:"",solved:[...(city?.solved||[])],keys:[...(city?.keys||[])],chests:[...(city?.chests||[])],short:[...(city?.short||[])],seen:[...PASS_CITY_ROOMS],log:{}}}}
+   here:city?.here||"",safe:"",solved:[...(city?.solved||[])],keys:[...(city?.keys||[])],chests:[...(city?.chests||[])],short:[...(city?.short||[])],seen:[...PASS_CITY_MAIN],log:{}}}}
  }
  if(c.loot.wear.boots==="b-moon"&&(abilities?!passCanWear("b-moon",c):c.lit.length<4))invalid();
  if(!abilities){delete c.abilityVersion;migrateAbilities(c)}
