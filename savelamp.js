@@ -14,6 +14,7 @@ const SAVE_LAMPS={
   "reply-1":505,"reply-5":505,"reply-8":1215,
   /* 分揀室跑圖房（v94） */
   "sort-r1":2460,"sort-r2":1060,"sort-r3":1565,"sort-r4":1730,
+  "reply-r1":600,"reply-r2":1600,"reply-r3":1080,"reply-r4":1700,
   /* 主幹與第 1 章 */
   "trunk-hall":1290,"ch1-fork":650,"ch1-ante":1075,
   "stack-1":1400,"stack-7":125,"stack-8":125,
