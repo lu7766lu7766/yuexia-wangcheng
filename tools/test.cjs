@@ -32,6 +32,7 @@ let files = fs.readdirSync(path.join(ROOT, 'tests')).filter(f => /\.(cjs|js)$/.t
 if (words.length) files = files.filter(f => words.some(w => f.includes(w)));
 if (flag('quick')) files = files.filter(f => !/playwright|require\('\.\/(helpers|v[0-9]|.*-v[0-9])/.test(fs.readFileSync(path.join(ROOT, 'tests', f), 'utf8'))); /* 不開瀏覽器的純邏輯測試 */
 
+if (!files.length) { console.error('沒有符合的測試檔，一條都沒跑：' + args.join(' ')); process.exit(2); }
 const units = [];
 for (const file of files) {
   const t = times[file] || {}, names = Object.keys(t), sum = names.reduce((a, n) => a + t[n], 0), real = !!flag('real') || REAL.test(file);
