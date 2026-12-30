@@ -15,7 +15,10 @@ async function open(t, job, { mobile = false, giant = false, throughDoor = false
     isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block'
   });
   const page = await context.newPage(), errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(error.message || '')) return;
+    errors.push(error.message);
+  });
   page.on('dialog', dialog => dialog.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {

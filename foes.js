@@ -141,7 +141,7 @@ const FOE_SCENE={
     if(!c||m.texture.key!=="foe-"+FOE_MOBS[pre].art+"-s")return 0;
     const s=mh/c.stature,foot=c.foot;
     m.setScale(s).setOrigin(.5,(foot-c.stature/2)/m.frame.realHeight);
-    const [w,h]=STONE_FOES[pre]?.body||[46,80];
+    const [w,h]=STONE_FOES[pre]?.body||typeof MORE_FOES!=="undefined"&&MORE_FOES[pre]?.body||[46,80];
     m.body.setSize(w/s,h/s,false).setOffset((m.frame.realWidth-w/s)/2,foot-h/s);
     return s
   },

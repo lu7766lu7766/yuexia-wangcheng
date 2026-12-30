@@ -805,7 +805,7 @@ class BossFight{
     s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
     const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()};
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
-    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！","可以到歇腳間轉職一次"],done}));
+    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],done}));
     else s.time.delayedCall(2000,done);
     this.render();
   }
@@ -863,7 +863,7 @@ class BossFight{
     if(this.phase==="board")return {bar,panel:true,title:"封印完成！",status:hp,text:"本班已完成封印。\n"+lessons};
     if(this.phase==="done"){
       const next=this.nextStage();
-      if(next<0)return {bar,panel:true,title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")+(S.jobPass?"\n到歇腳間的月光泉，可以轉職一次。":"")};
+      if(next<0)return {bar,panel:true,title:"封印完成！",status:hp,text:"這場學到三件事：\n"+lessons+(this.reward?"\n"+this.reward:"")};
       return {bar,panel:true,title:"第"+num[this.stage]+"階段完成！",status:hp,text:(this.reward?this.reward+"\n":"")+"信使還撐著。準備好就挑戰第"+num[next]+"階段。",
         confirm:{ready:this.s.time.now>=this.lockUntil,label:"迎戰第"+num[next]+"階段",wait:"迎戰第"+num[next]+"階段"}};
     }
