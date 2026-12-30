@@ -49,6 +49,7 @@ function progressMark(){syncClass();return markOf(S)}
 function markOf(state){
  const text=JSON.stringify([state.job,state.gender,state.cls,state.tutorialDone,state.classes],function(k,v){
   if(k==="castle"&&v)return progressCastle(v,this.quest);
+  if(k==="gap"&&this&&"kills" in this)return undefined; /* v94 loot.gap＝多久沒遇到金色信鬼，換房就會加一：不算進度，不然會蓋掉另一個分頁的自動存檔 */
   return k==="lessonFrom"||k==="lessonDate"||k==="told"||k==="here"||k==="safe"?undefined:v}); /* told＝長廊講過哪幾句，here／safe＝城門裡走到哪，都不算進度 */
  let a=0xdeadbeef,b=0x41c6ce57;
  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}

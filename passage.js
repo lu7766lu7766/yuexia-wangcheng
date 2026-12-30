@@ -12,6 +12,9 @@ const PASSAGE={
   hold:{normal:150,calm:90}, /* 捲動開始後多久交還操作 */
   moonMs:180,         /* 圖還沒載好：多久後才出現小月牙 */
   board:250,          /* 站上升降籠多久就開（船要按上才走） */
+  boardWalk:420,      /* 擋在主走道上的籠子（stopOnly）：停久一點才開，路過停一下不會被載走 */
+  boardFoe:1000,      /* 旁邊有醒著的怪：打到一半站住不算要搭，站滿一秒才開（要逃還是逃得掉） */
+  foeNear:360,
   ride:420,
   sail:{normal:1200,calm:480},
   rearm:48,           /* 飛行通道：離開口子這麼遠才重新待命 */
@@ -707,6 +710,11 @@ const Passage={
     H.armed=false;
     return Zones.edgeGo(room,H.op.to,H.op.dir,H.op);
   },
+  boardMs(s,op){
+    if(!op.stopOnly)return PASSAGE.board;
+    const h=s.hero,near=s.mobs?.getChildren().some(m=>m.active&&m.visible&&m.body?.enable&&!m.getData("dead")&&!m.getData("practice")&&
+      Math.abs(m.x-h.x)<PASSAGE.foeNear&&Math.abs(m.body.bottom-h.body.bottom)<140);
+    return near?PASSAGE.boardFoe:PASSAGE.boardWalk},
   board(room,H,time,dt){
     const s=room.s,b=s.hero.body,C=H.cage,x=s.hero.x;
     const over=x>H.x0+12&&x<H.x1-12;
@@ -719,7 +727,7 @@ const Passage={
     const down=H.op.dir==="down";
     const pressed=!H.op.stopOnly&&(down?KeyInput.isDown("down")||BattleInput.axisY>.45:KeyInput.isDown("door")||BattleInput.axisY<-.45);
     C.stand=Math.abs(b.velocity.x)<30&&(!H.op.stopOnly||Math.abs(s.moveAxis())<=.05)?C.stand+dt:0;
-    if(C.stand<PASSAGE.board&&!pressed)return false;
+    if(C.stand<this.boardMs(s,H.op)&&!pressed)return false;
     if(H.why){C.armed=false;this.say(room,H.why,time);return false}
     this.rideStart(room,C,0,down?150:-280,"depart");
     return false;

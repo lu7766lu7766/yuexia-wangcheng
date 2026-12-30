@@ -1211,6 +1211,28 @@ test('範例 17.4 升降籠：踩上去就走、下籠再踩回來', { timeout: 
   assert.equal((await where(page)).y, 470);
 });
 
+test('v94 升降籠：路過停一下不開；旁邊有怪時站滿一秒才開', { timeout: 180000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'trunk-hall', 'from-east');
+  /* 直接餵時間給 board，不受電腦快慢影響 */
+  const got = await run(page, () => {
+    const q = battleScene.quest, s = battleScene, H = q.passage.holes.find(h => h.op.id === 'to-lift');
+    const real = Passage.rideStart, open = () => {
+      let ms = 0, went = false; Passage.rideStart = () => { went = true; };
+      s.hero.setPosition(700, 470 - 60); s.hero.body.reset(700, s.hero.y); s.hero.body.y += H.y - s.hero.body.bottom; s.hero.body.blocked.down = true; s.hero.body.velocity.set(0, 0);
+      const old = Passage.boardMs(s, H.op); H.cage.armed = true; H.cage.stand = 0; q.edgeLockUntil = 0; s.hurtUntil = 0; s.atkPoseUntil = 0;
+      while (!went && ms < 3000) { ms += 20; Passage.board(q, H, s.time.now, 20); }
+      Passage.rideStart = real; H.cage.stand = 0; return { ms, old };
+    };
+    const quiet = open();
+    FOES.off = false; s.spawnMobs([[900, 'skeleton']]); const m = s.mobs.getChildren().at(-1); if (!m) return { quiet, none: true };
+    m.body.reset(900, m.y); m.body.y += H.y - m.body.bottom;
+    return { quiet, near: open() };
+  });
+  assert.equal(got.quiet.ms, 420, JSON.stringify(got)); assert.ok(!got.none, '底層大廳要有怪');
+  assert.equal(got.near.ms, 1000, JSON.stringify(got));
+});
+
 test('範例 17.12 渡船：走過、站著都不開船，按上才開，下船再搭回去', { timeout: 120000 }, async t => {
   const page = await example(t, 'boat');
   await run(page, () => { CastleRun.stats = []; });
