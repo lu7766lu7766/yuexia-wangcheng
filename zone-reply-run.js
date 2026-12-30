@@ -24,8 +24,8 @@ function replyRunRooms(){
         {type:"b-mood",id:"mood",tint:0xffd59a,veil:.3,shade:0x140a02,motes:"dust",
           glows:[[1190,120,0xffc46a,3,.34],[250,520,0xffb45a,3,.3],[2350,520,0xffb45a,3,.3]]},
         {type:"run-course",id:"course",waves:[
-          {zone:[200,450],mobs:[[760,"inkslime"]]},
-          {zone:[1100,1300],mobs:[[1900,"grimoire"],[2100,"quill"],[1760,"gargoyle"],[1700,"grimoire"]]},
+          {zone:[200,450],mobs:[[760,"quill"]]},
+          {zone:[1100,1300],mobs:[[2300,"quill"],[2100,"inkslime"],[1760,"gargoyle"],[1700,"grimoire"]]},
           {zone:[2100,2350],mobs:[[2460,"inkslime"],[1720,"grimoire"]]}]},
         crumble("c1",950,1050,250),crumble("c2",1340,1440,250),crumble("c3",1340,1440,140),crumble("c4",1520,1620,140),
         candle("a",120),candle("b",840,360),candle("c",1220,140),candle("d",1560,360),candle("e",2160),
@@ -48,7 +48,7 @@ function replyRunRooms(){
         {type:"run-course",id:"course",waves:[
           {zone:[200,450],mobs:[[1400,"quill"]]},
           {zone:[1300,1500],mobs:[[1900,"grimoire"],[2000,"gargoyle"],[1450,"inkslime"]]},
-          {zone:[1950,2150],mobs:[[2450,"inkslime"],[2700,"gargoyle"],[2600,"grimoire"]]}]},
+          {zone:[1950,2150],mobs:[[2450,"inkslime"],[2700,"gargoyle"],[2600,"quill"]]}]},
         {type:"run-mover",id:"ferryA",x1:600,x2:720,top:470,to:{x:220,top:470},period:2,pause:.8},
         {type:"run-mover",id:"ferryB",x1:980,x2:1100,top:470,to:{x:170,top:470},period:1.6,pause:1.2,phase:.5},
         {type:"run-mover",id:"ferryC",x1:1720,x2:1840,top:470,to:{x:360,top:470},period:2.4,pause:1},
@@ -72,7 +72,7 @@ function replyRunRooms(){
         {type:"run-course",id:"course",waves:[
           {zone:[2750,3200],mobs:[[2450,"quill"]]},
           {zone:[2300,2550],mobs:[[1900,"grimoire"],[1650,"inkslime"],[1800,"gargoyle"]]},
-          {zone:[1200,1400],mobs:[[700,"inkslime"],[560,"gargoyle"],[500,"grimoire"]]}]},
+          {zone:[1200,1400],mobs:[[700,"inkslime"],[560,"gargoyle"],[500,"quill"]]}]},
         lamp("lamp1",2600),lamp("lamp2",2420),lamp("lamp3",1990),lamp("lamp4",1260),lamp("lamp5",640),
         {type:"run-wall",id:"wall",x:230,flag:"reply-wall",say:"牆後面是一個往下的洞！"},
         candle("a",2960),candle("b",2330),candle("c",1620,250),candle("d",1000),candle("e",520),
@@ -92,7 +92,7 @@ function replyRunRooms(){
         {type:"run-course",id:"course",waves:[
           {zone:[1700,2400],mobs:[[1500,"quill"]]},
           {zone:[1450,1700],mobs:[[1050,"grimoire"],[620,"gargoyle"],[880,"inkslime"]]},
-          {zone:[1000,1200],mobs:[[220,"inkslime"],[300,"grimoire"],[520,"gargoyle"]]}]},
+          {zone:[1000,1200],mobs:[[220,"inkslime"],[300,"quill"],[520,"gargoyle"]]}]},
         {type:"run-blade",id:"blade1",x:810,arc:20,period:2.6},
         {type:"run-blade",id:"blade2",x:330,arc:20,period:2.4,phase:.5},
         candle("a",2280,140),candle("b",1900,250),candle("c",1480,250),candle("d",1020),

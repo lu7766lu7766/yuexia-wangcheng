@@ -1,8 +1,9 @@
 "use strict";
-/* v94 分揀室、回信室跑圖房多的三樣零件（其餘沿用 run-parts.js）：
+/* v94 分揀室、回信室跑圖房多的幾樣零件（其餘沿用 run-parts.js）：
    b-mood  房間氛圍：背景染色壓暗、光暈、飄浮物、墨河面、遠處大鐘擺。同一張背景的幾間房靠它分得出來。
    b-steam 蒸汽口：噴與停照固定節奏，停的時候走過去。
    b-belt  輸送帶：站在上面會被帶著走。
+   b-scrap 廢齒輪堆與斷鍊（擺設）。
    只在地面畫，不擋路（蒸汽口除外，噴出來時碰到扣血，跟地刺同一套）。 */
 const B_STEAM={off:1.6,on:1,warn:.45,height:122};
 const B_BELT={speed:96,calm:1500};
@@ -10,20 +11,19 @@ const B_BELT={speed:96,calm:1500};
 /* 飄浮物：螢幕座標，出界就從另一頭回來。[顏色, 寬, 高, 水平速度, 垂直速度, 透明度] */
 const B_MOTES={
   ember:[0xffb050,4,4,-8,-34,.75],
-  mist:[0xcffcff,150,46,-20,-5,.2],
   dust:[0xb9d6a0,3,3,-46,3,.4],
   star:[0xdbe6ff,3,3,-4,6,.6],
   page:[0xf2ead2,13,9,-150,14,.55],
   ink:[0xc9a8ff,5,5,-6,-16,.45]
 };
 
-/* 柔邊的一團：蒸汽與霧共用 */
+/* 柔邊的一團（中心濃、邊緣完全散掉）：蒸汽與噴口的小煙共用 */
 function bPuff(s){
   const key="run-g-puff";
   if(!s.textures.exists(key)){
-    const g=s.make.graphics({x:0,y:0},false);
-    for(const [r,a] of [[30,.16],[24,.28],[17,.45],[10,.7]])g.fillStyle(0xeaffff,a).fillCircle(32,32,r);
-    g.generateTexture(key,64,64);g.destroy();
+    const t=s.textures.createCanvas(key,64,64),ctx=t.context,g=ctx.createRadialGradient(32,32,2,32,32,32);
+    g.addColorStop(0,"rgba(240,255,255,.95)");g.addColorStop(.45,"rgba(230,250,252,.45)");g.addColorStop(1,"rgba(220,245,250,0)");
+    ctx.fillStyle=g;ctx.fillRect(0,0,64,64);t.refresh();
   }
   return key;
 }
@@ -65,9 +65,8 @@ function bMoodPart(room,d){
     const [color,w,h,vx,vy,alpha]=kind;
     for(let i=0;i<16;i++){
       const x=(i*173+40)%1200,y=60+(i*97)%400;
-      const o=d.motes==="page"?s.add.rectangle(x,y,w,h,color,alpha)
-        :d.motes==="mist"?s.add.image(x,y,bPuff(s)).setDisplaySize(w,h).setTint(color).setAlpha(alpha):s.add.ellipse(x,y,w,h,color,alpha);
-      o.setScrollFactor(0).setDepth(d.motes==="mist"?5.3:3.4);
+      const o=d.motes==="page"?s.add.rectangle(x,y,w,h,color,alpha):s.add.ellipse(x,y,w,h,color,alpha);
+      o.setScrollFactor(0).setDepth(3.4);
       motes.push({o,vx:vx*(.6+(i%5)*.2),vy:vy*(.6+(i%3)*.3),p:i*.9});
     }
   }
@@ -103,7 +102,7 @@ function bSteamPart(room,d){
   const glow=s.add.image(mid,top,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xff9a3c)
     .setDisplaySize(w*1.9,46).setDepth(5.61).setAlpha(0);
   const puff=bPuff(s);
-  const puffs=Array.from({length:8},()=>s.add.image(mid,top,puff).setDepth(7.1).setVisible(false));
+  const puffs=Array.from({length:12},()=>s.add.image(mid,top,puff).setDepth(7.1).setVisible(false));
   run.hazards.push({x1:d.x1,x2:d.x2,top});
   let clock=(d.phase??0)*cycle,was="in",rise=0;
   const part={out:false,state:"in",
@@ -116,10 +115,15 @@ function bSteamPart(room,d){
       glow.setAlpha(heat*(state==="warn"?.65+Math.sin(time/45)*.25:.55));
       rise+=((part.out?1:state==="warn"?.2:0)-rise)*Math.min(1,dt/70);
       puffs.forEach((o,i)=>{
-        const f=((time/(part.out?430:520)+i/puffs.length)%1);
-        o.setVisible(rise>.04&&(part.out||i%2===0)).setPosition(mid+Math.sin(time/90+i*2.1)*w*(part.out?.12:.3),top-8-f*(H-18)*rise)
-          .setScale(part.out?w/64*(.62+f*.55):.28+f*.3,part.out?(.6+f*.6)*Math.max(.35,rise):.28+f*.3)
-          .setAlpha((part.out?.95:.6)*(1-f*.5));
+        if(part.out){ /* 一股往上衝、越高越散越淡的白氣 */
+          const f=(time/460+i/puffs.length)%1;
+          o.setVisible(rise>.04).setPosition(mid+Math.sin(time/130+i*2.4)*w*.34*f,top-6-f*(H-10)*rise)
+            .setScale(w/64*(.5+f*1.15),(.55+f*.75)*Math.max(.35,rise)).setAlpha(.78*(1-f*f*.92));
+        }else{ /* 噴之前：格柵縫冒幾小團煙 */
+          const f=(time/560+i/4)%1,on=state==="warn"&&i<4;
+          o.setVisible(on).setPosition(mid+(i-1.5)*w*.22+Math.sin(time/100+i*3)*3,top-6-f*40)
+            .setScale(.3+f*.42).setAlpha(.85*(1-f)*Math.min(1,heat*2.5));
+        }
       });
       if(part.out&&rise>.5&&!QuestUi.open&&!s.dead&&runTouch(s,d.x1+8,d.x2-8,top-H+8,top+2))run.trap("被蒸汽燙到了！等它停了再走過去。");
     }
@@ -172,5 +176,56 @@ function bBeltPart(room,d){
   return part;
 }
 
+/* 一個廢齒輪：齒、輪圈、輻條、軸心、左上高光；half＝斷掉只剩半個 */
+function bGear(g,cx,cy,r,turn,body,lit,half){
+  const n=Math.round(r/3.6),from=half?Math.PI:0;
+  const at=(a,q)=>({x:cx+Math.cos(a)*q,y:cy+Math.sin(a)*q});
+  for(let i=0;i<n;i++){
+    const a=turn+i/n*Math.PI*2;if(half&&Math.sin(a)>.05)continue;
+    const w=Math.PI/n*.55;
+    g.fillStyle(0x140d06,1).fillPoints([at(a-w*1.3,r-2),at(a-w*.8,r+7),at(a+w*.8,r+7),at(a+w*1.3,r-2)],true);
+    g.fillStyle(body,1).fillPoints([at(a-w,r-2),at(a-w*.6,r+5),at(a+w*.6,r+5),at(a+w,r-2)],true);
+  }
+  g.lineStyle(r*.36+3,0x140d06,1).beginPath();g.arc(cx,cy,r*.78,from,Math.PI*2);g.strokePath();
+  g.lineStyle(r*.36,body,1).beginPath();g.arc(cx,cy,r*.78,from,Math.PI*2);g.strokePath();
+  g.lineStyle(2,lit,.9).beginPath();g.arc(cx,cy,r*.9,Math.PI*1.05,Math.PI*1.7);g.strokePath();
+  for(let i=0;i<4;i++){
+    const a=turn+i*Math.PI/2;if(half&&Math.sin(a)>.05)continue;
+    g.lineStyle(r*.17+2,0x140d06,1).lineBetween(cx,cy,at(a,r*.66).x,at(a,r*.66).y);
+    g.lineStyle(r*.17,body,1).lineBetween(cx,cy,at(a,r*.66).x,at(a,r*.66).y);
+  }
+  g.fillStyle(0x140d06,1).fillCircle(cx,cy,r*.24+2);g.fillStyle(lit,1).fillCircle(cx,cy,r*.2);g.fillStyle(0x140d06,1).fillCircle(cx,cy,r*.08);
+}
+/* {type:"b-scrap",x,kind:"gears"|"chain",len,flip} 廢件堆與斷鍊：只是擺設，不擋路不傷人 */
+function bScrapPart(room,d){
+  const s=room.s;
+  if(d.kind==="chain"){
+    const len=d.len??190,key="run-g-snapchain-"+len;
+    runBake(s,key,d.x,0,[-20,0,40,len+34],g=>{
+      const link=(y,side)=>{
+        const w=side?13:5,h=18;
+        g.lineStyle(6,0x0c0d0a,1).strokeRoundedRect(-w/2,y,w,h,side?6:2.4);
+        g.lineStyle(3,side?0x77705a:0x9a9070,1).strokeRoundedRect(-w/2,y,w,h,side?6:2.4);
+      };
+      let y=-4,i=0;for(;y<len;y+=13,i++)link(y,i%2===0);
+      /* 最後一環扯斷了，裂口翹開 */
+      for(const [w,c] of [[6,0x0c0d0a],[3,0x9a9070]]){g.lineStyle(w,c,1).beginPath();g.moveTo(-6,y+2);g.lineTo(-8,y+14);g.lineTo(-2,y+21);g.strokePath();
+        g.beginPath();g.moveTo(5,y+1);g.lineTo(10,y+11);g.strokePath()}
+    }).setDepth(2.5);
+    return {};
+  }
+  const im=runBake(s,"run-g-scrappile",d.x,GROUND_Y,[-95,-92,190,100],g=>{
+    g.fillStyle(0x15120c,.95).fillEllipse(0,0,178,22);
+    bGear(g,34,-30,36,.3,0x6e5a2c,0xc2a055);
+    bGear(g,-42,-18,26,1.1,0x5c4a33,0xa98a5c);
+    bGear(g,-6,-4,30,.2,0x4f5046,0x97998a,true);
+    bGear(g,66,-10,16,.7,0x6b3f26,0xb8764a);
+    for(const [w,c] of [[13,0x140d06],[8,0x56604a]]){g.lineStyle(w,c,1).beginPath();g.moveTo(-84,-4);g.lineTo(-58,-40);g.lineTo(-30,-48);g.strokePath()}
+    g.fillStyle(0x8c6b30,1);for(const [x,y] of [[-70,-4],[12,-6],[52,-2],[-24,-2]]){g.fillCircle(x,y,4);g.fillStyle(0x140d06,1).fillCircle(x,y,1.6);g.fillStyle(0x8c6b30,1)}
+  }).setDepth(2.65);
+  im.setFlipX(!!d.flip).setScale(d.k??1);
+  return {};
+}
+
 if(typeof Castle!=="undefined"&&typeof runCtl==="function")
-  for(const [type,part] of [["b-mood",bMoodPart],["b-steam",bSteamPart],["b-belt",bBeltPart]])Castle.registerPart(type,part);
+  for(const [type,part] of [["b-mood",bMoodPart],["b-steam",bSteamPart],["b-belt",bBeltPart],["b-scrap",bScrapPart]])Castle.registerPart(type,part);

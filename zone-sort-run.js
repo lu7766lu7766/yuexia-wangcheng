@@ -43,7 +43,7 @@ function sortRunRooms(){
       intro:"管線破了好幾處。蒸汽噴完會停一下，看準了走。",
       entry:"to-r1",
       things:[
-        {type:"b-mood",id:"mood",tint:0x6fd8dc,veil:.26,shade:0x02151a,motes:"mist",
+        {type:"b-mood",id:"mood",tint:0x6fd8dc,veil:.26,shade:0x02151a,
           glows:[[2000,540,0x6ff0ff,3,.28],[760,540,0x6ff0ff,4.6,.34],[1265,560,0xffb070,2,.4]]},
         {type:"run-course",id:"course",waves:[
           {zone:[2150,2600],mobs:[[1720,"mimic"]]},
@@ -75,7 +75,7 @@ function sortRunRooms(){
           glows:[[2160,560,0x86d05a,3.6,.34],[1240,560,0x86d05a,3.6,.34]]},
         {type:"run-course",id:"course",waves:[
           {zone:[2780,3200],mobs:[[2500,"mimic"]]},
-          {zone:[2380,2620],mobs:[[1800,"clockwork"],[1640,"imp"],[1700,"gargoyle"]]},
+          {zone:[2380,2620],mobs:[[1800,"clockwork"],[1640,"imp"],[1700,"gargoyle"],[1790,"mimic",false,{top:360}]]},/* 岔路矮台上那口「寶箱」也是寶箱怪 */
           {zone:[1520,1760],mobs:[[900,"skeleton"],[780,"clockwork"],[660,"imp"]]}]},
         {type:"b-belt",id:"belt-a",x1:2540,x2:2900},
         {type:"b-belt",id:"belt-b",x1:1600,x2:1840},
@@ -87,6 +87,8 @@ function sortRunRooms(){
         {type:"run-wall",id:"wall",x:240,flag:"sort-wall",say:"牆後面是一個往下的洞！"},
         candle("a",2960),candle("b",2490,360),candle("c",1610,250),candle("d",560),
         decor("big-gear",2980,0,.34),decor("big-gear",1520,0,.26),decor("brazier",960),
+        ...[[3060,1,1],[2700,1.15,0],[1760,.8,1],[900,1,1],[760,.7,0],[330,1.2,0]].map(([x,k,flip])=>({type:"b-scrap",id:"scrap"+x,x,k,flip,kind:"gears"})),
+        ...[[2880,170],[2470,130],[2150,250],[1720,150],[1200,270],[880,140],[420,200]].map(([x,len])=>({type:"b-scrap",id:"chain"+x,x,len,kind:"chain"})),
         {type:"chest",id:"sort-r3-chest",x:1625,base:250},
         sign("sign-end",500,"升降籠：總分揀台")]}),
     /* 丁（月光藍，密境）：從洞口掉下來→三段高台一路往下→地面兩座擺錘。走到底有寶箱（旁邊的郵筒不太對勁） */
