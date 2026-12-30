@@ -22,6 +22,8 @@ async function next(page, key) {
   }, key);
   await room(page, key);
 }
+/* v94 怪數由 encounters.js 的表決定：照房間資料算（等主角走開才出來的另計） */
+const roomCount = page => page.evaluate(() => battleScene.quest.data.mobs.length - (battleScene.quest.pendingEntryMobs?.length || 0));
 async function fight(page, expected, t) {
   const out = await page.evaluate(() => {
     const s = battleScene, q = s.quest;
@@ -83,10 +85,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
         return { early, types: defs.map(m => m[1]), phase: q.phase,
           next: openings.some(o => o.to === first), same: q.key === first, fight };
       }, route);
-      assert.deepEqual(data.early, [true, true], `${route.entry} ${JSON.stringify(data)}`);
+      assert.ok(data.early.length >= 1 && data.early.every(Boolean), `${route.entry} ${JSON.stringify(data)}`);
       assert.ok(data.same || data.next, route.entry);
       if (data.same) assert.equal(data.phase, 'puzzle');
-      await fight(page, 2, t);
+      await fight(page, await roomCount(page), t);
       if (!data.same) await next(page, route.first);
     }
   });
@@ -95,7 +97,8 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     const page = await open(t, job);
     for (const route of routes) for (const [index, key] of route.wave.entries()) {
       await go(page, key);
-      if (key === 'map-2') await fight(page, 2, t);
+      if (key === 'map-2') await fight(page, await roomCount(page), t);
+      const wave = await page.evaluate(() => battleScene.quest.data.afterMobs.mobs.length);
       const spawn = await page.evaluate(x => {
         const s = battleScene, q = s.quest;
         v91.freeze(); v91.put(x); v91.step(4);
@@ -119,10 +122,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
         return result;
       }, route.finishAt[index]);
       assert.equal(spawn.before, 0, key);
-      assert.equal(spawn.at.length, 2, `${key} ${JSON.stringify(spawn)}`);
+      assert.equal(spawn.at.length, wave, `${key} ${JSON.stringify(spawn)}`);
       assert.ok(spawn.at.every(m => m.safe && m.dx >= 280 && m.entry >= 160 && m.appear >= 483 && m.appear <= 501),
         `${key} ${JSON.stringify(spawn)}`);
-      await fight(page, 2, t);
+      await fight(page, wave, t);
     }
   });
 }
@@ -142,7 +145,7 @@ test('八區都有兩個解謎後遭遇，沿主線至伏擊前不連過三個�
       return { longest, waves: route.wave.map(key => ZONES.rooms[key].afterMobs?.mobs.length) };
     }, route);
     assert.ok(pacing.longest <= 2, route.entry);
-    assert.deepEqual(pacing.waves, [2, 2], route.entry);
+    assert.ok(pacing.waves.every(n => n === 2 || n === 3), route.entry + " " + pacing.waves);
   }
 });
 
@@ -176,7 +179,7 @@ test('解完、演出結束、放置落地後才計時，半秒內無傷，出�
       passage: q.blockReason(op), ambush: q.ambushOn, heroX: 340 };
   });
   assert.deepEqual([after.initial, after.blocked, after.stillHolding, after.landing, after.tooSoon], [0, true, 0, false, 0]);
-  assert.equal(after.spawned.length, 2, JSON.stringify(after));
+  assert.equal(after.spawned.length, 3, JSON.stringify(after));
   assert.ok(after.spawned.every(m => m.span >= 450 && Math.abs(m.x - after.heroX) >= 280 && m.delta >= 483 && m.delta <= 500));
   assert.equal(after.hp, after.startHp);
   assert.equal(after.passage, '');
@@ -189,7 +192,7 @@ test('解完、演出結束、放置落地後才計時，半秒內無傷，出�
   await next(page, 'hall-4');
   await next(page, 'hall-3');
   assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => m.body?.enable && !m.getData('dead')).length), 0);
-  assert.deepEqual(await page.evaluate(() => [Castle.canSpawnMob('hall-3', 0), Castle.canSpawnMob('hall-3', 1)]), [false, false]);
+  assert.deepEqual(await page.evaluate(() => [0, 1, 2].map(i => Castle.canSpawnMob('hall-3', i))), [false, false, false]);
 });
 
 test('加寬前廳的回程落點與讀檔位置正確，近落點的怪等玩家走開', { timeout: 60000 }, async t => {
@@ -205,7 +208,7 @@ test('加寬前廳的回程落點與讀檔位置正確，近落點的怪等玩�
   assert.equal(entry.mapped, entry.width);
   assert.equal(entry.actual, entry.width - 84);
   assert.equal(entry.read, entry.width - 120);
-  assert.deepEqual(entry.mobs, [1140]);
+  assert.deepEqual(entry.mobs, [1140, 990]); /* 1295 那隻貼著落點，等主角走開 */
   await page.evaluate(() => v91.put(900));
   await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.getData('home') === 1295));
 });
@@ -228,7 +231,7 @@ for (const mobile of [false, true]) {
     await go(page, 'court', 'toBridge'); await shot('court', 575);
     await shot('court', 1470, 'court-east');
     await go(page, 'bridge', 'back');
-    await fight(page, 2, t);
+    await fight(page, await roomCount(page), t);
     await page.evaluate(() => { v91.put(900); battleScene.quest.solve('bridge'); });
     await page.waitForFunction(() => battleScene.quest.thing('deck').down);
     await page.evaluate(() => v91.put(1030));
@@ -236,7 +239,7 @@ for (const mobile of [false, true]) {
     await shot('bridge', 1130, 'bridge-east');
     await go(page, 'hall-3', 'to-hall2');
     await page.evaluate(() => { v91.put(325); battleScene.quest.solve('hall-3'); });
-    await page.waitForFunction(() => battleScene.mobs.getChildren().length === 2);
+    await page.waitForFunction(() => battleScene.mobs.getChildren().length === 3);
     await shot('hall-3', 395, 'hall-3-cleared');
   });
 }

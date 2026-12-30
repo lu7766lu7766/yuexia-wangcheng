@@ -241,11 +241,13 @@ for (const mobile of [false, true]) {
     const next = page.getByRole('button', { name: '繼續' });
     await until(page, () => performance.now() >= QuestUi.lock);
     await next.click();
-    assert.match(await line.textContent(), /站上右邊的船就走/);
+    assert.match(await line.textContent(), /站到右邊的船上.*就開船/);
     await until(page, () => performance.now() >= QuestUi.lock);
     await next.click();
     assert.equal(await run(page, () => QuestUi.open), false);
     await walk(page, 1030);
+    await page.waitForTimeout(600);
+    assert.equal(await run(page, () => battleScene.quest.passage.sailing), null, 'v94 站上去不會自己開船'); await page.walkInput.use();
     await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
     await shot(page, '13-pier-sailing-' + size);
     await settled(page, 'trunk-hall'); await still(page);
@@ -255,7 +257,7 @@ for (const mobile of [false, true]) {
     assert.ok(info.ready <= 180, '靠岸後交還操作超過 180 毫秒');
     t.diagnostic(size + ' 進房交還操作 ' + Math.round(info.ready) + 'ms');
     await walk(page, 375); await shot(page, '13-hall-docked-' + size);
-    await walk(page, 230);
+    await walk(page, 230); await page.walkInput.use();
     await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
     await shot(page, '13-hall-sailing-' + size);
     await settled(page, 'cloud-pier'); await still(page);
@@ -271,7 +273,14 @@ test('13 前往城門時跑過渡船，跳躍與點畫面可略過平靜航程',
   await walkOut(page, 1, 'bridge');
   await walkOut(page, -1, 'cloud-pier');
   await run(page, () => { battleScene.fxReduced = true; });
-  await walk(page, 1030);
+  await walk(page, 1030); await page.walkInput.use();
+  assert.equal(await run(page, () => battleScene.quest.passage.sailing), null, 'v94 城門開著、還沒打贏：船不開');
+  await page.getByRole('button', { name: '繼續' }).waitFor();
+  assert.match(await page.locator('#questLine').textContent(), /城門在等你/);
+  await until(page, () => performance.now() >= QuestUi.lock);
+  await page.getByRole('button', { name: '繼續' }).click();
+  await run(page, () => { S.lit.push('pro-01'); });
+  await page.walkInput.use();
   await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
   assert.equal(await run(page, () => battleScene.quest.passage.sailing.dur), 480);
   const departed = () => run(page, () => {
@@ -281,7 +290,7 @@ test('13 前往城門時跑過渡船，跳躍與點畫面可略過平靜航程',
   await page.keyboard.press('Space');
   assert.equal(await departed(), true, '跳躍沒有略過正在播放的航程');
   await settled(page, 'trunk-hall');
-  await walk(page, 375); await walk(page, 230);
+  await walk(page, 375); await walk(page, 230); await page.walkInput.use();
   await until(page, () => battleScene.quest.passage.sailing?.mode === 'depart');
   await page.mouse.click(540, 230);
   assert.equal(await departed(), true, '點畫面沒有略過正在播放的航程');
@@ -308,7 +317,7 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
       return [boat.box.x, boat.box.y, q.passage.sailing, b.moves, b.allowGravity, window.boatCommits];
     }), [1030, 470, null, true, true, 0]);
   };
-  await walk(page, 1030); await departures();
+  await walk(page, 1030); await page.walkInput.use(); await departures();
   await run(page, () => { window.dockClosed = true; });
   await checkRestored();
   assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /老師關閉了碼頭/);
@@ -325,7 +334,7 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
     await new Promise(resolve => setTimeout(resolve, 650));
     await route.fulfill({ status: 404 });
   });
-  await walk(page, 1030); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
+  await walk(page, 1030); await page.walkInput.use(); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
   await checkRestored();
   assert.match(await run(page, () => document.querySelector('#tutorialMsg').textContent), /沒載好/);
   await page.unroute(bg);
@@ -335,7 +344,7 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
     await new Promise(resolve => setTimeout(resolve, 1200));
     await route.fallback();
   });
-  await walk(page, 1030); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
+  await walk(page, 1030); await page.walkInput.use(); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
   await run(page, () => { window.dockClosed = true; });
   await checkRestored();
   await run(page, () => { window.dockClosed = false; });
@@ -343,11 +352,11 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
   await checkRestored(); /* 舊載圖請求晚回來也不能提交。 */
   await page.unroute(bg);
 
-  await walk(page, 1030); await departures();
+  await walk(page, 1030); await page.walkInput.use(); await departures();
   await run(page, () => battleScene.die());
   await until(page, () => !battleScene.dead);
   await checkRestored();
-  await walk(page, 1030); await settled(page, 'trunk-hall'); await still(page);
+  await walk(page, 1030); await page.walkInput.use(); await settled(page, 'trunk-hall'); await still(page);
   assert.equal(await run(page, () => window.boatCommits), 1);
 });
 

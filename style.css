@@ -479,6 +479,7 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .weapon-ico{width:34px;height:34px;flex:0 0 auto;image-rendering:auto;
  filter:drop-shadow(0 2px 3px #000)}
 .job .weapon-line{margin:6px 0 4px;color:var(--gold2)}
+.job .pick{display:none} /* v94 手機卡片的一句話選角建議（下面矮畫面才顯示） */
 .preview-card .weapon-ico{width:30px;height:30px}
 
 /* ---- 命運骰 / 裝備欄 / 地圖 ---- */
@@ -1014,6 +1015,7 @@ button.primary{
  #jobs .job h2{font-size:17px;margin:0}
  #jobs .job p{margin:0;font-size:12px;line-height:1.3}
  #jobs .job .desc,#jobs .job .role{display:none}
+ #jobs .job .pick{display:block;font-size:12px;line-height:1.3;color:#ffe9a8;white-space:nowrap}
  #jobs .stat{width:100%;grid-template-columns:34px 1fr 30px;font-size:12px;margin:2px 0;gap:4px}
  .select-layout .select-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 10px}
  .select-layout .select-actions p{margin:0;font-size:13px;white-space:nowrap}
@@ -3257,10 +3259,11 @@ body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;
 body:has(#questUi:not([hidden])) #journalSaved,
 body:has(#ch1BoardModal:not(.hidden)) #journalSaved{display:none!important}
 
-/* v83 城門分區：房名橫幅下移，不蓋目標文字；手機上主角站上高台時，提示框改到腳下的地板帶 */
-body.in-zone #scr-game .room-banner{top:30%}
+/* v94 房名橫幅放最上面一格（血條和按鈕中間），出現的那 1.6 秒提示框先讓位：石板、名牌、目標文字都不會被蓋到 */
+body.in-zone #scr-game .room-banner{top:calc(4px + env(safe-area-inset-top))}
+body.in-zone.banner-on .tip-row,body.in-zone.banner-on #skipPractice{visibility:hidden}
+/* v83 手機上主角站上高台時，提示框改到腳下的地板帶 */
 @media (max-height:520px){
- body.in-zone #scr-game .room-banner{top:calc(112px + env(safe-area-inset-top))}
  body.in-zone.hero-high #scr-game .tip-row{top:auto;bottom:calc(6px + env(safe-area-inset-bottom))}
 }
 /* v83 出題面板的鍵盤說明：只有用鍵盤時才出現 */
@@ -3392,9 +3395,7 @@ body[data-input="keyboard"] .q-keys{display:block}
 }
 @media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff,.cm-icon[data-icon="here"]{animation:none}}
 /* v85 盤面房：目標併在提示框下緣；提示幾秒後收成只剩目標，盤面上方不堆字 */
-/* 盤面從 y≥95 開始：房名、提示、目標都收在它上面。房名佔最上方那一格，淡出前提示框不顯示 */
-body.in-puzzle #scr-game .room-banner{top:calc(4px + env(safe-area-inset-top))}
-body.in-puzzle.banner-on .tip-row{visibility:hidden}
+/* 盤面從 y≥95 開始：房名、提示、目標都收在它上面（房名的位置和分區房間同一套） */
 body.in-puzzle .tip-row .tutorial-msg::after{content:attr(data-goal);display:block;color:#ffd96a;font-size:.94em;line-height:1.3}
 body.in-puzzle .tip-row .tutorial-msg:empty{display:block}
 body.in-puzzle .tip-row .tutorial-msg.hint-faded{visibility:visible;opacity:1!important;font-size:0!important;line-height:0;transition:none}
@@ -3511,7 +3512,6 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  body[data-input="keyboard"] #scr-game{--stage-bottom:min(46px,calc(var(--stage-gap)*.45))}
  #scr-game #phaser-wrap{top:var(--stage-top);bottom:auto;height:var(--stage-h)!important}
  body #scr-game #phaser-wrap{box-shadow:0 0 0 1px #d9b14a,0 0 0 3px #120d06,0 0 0 4px rgba(217,177,74,.42),0 0 22px 6px rgba(0,0,0,.66)!important}
- body.in-zone:not(.in-puzzle) #scr-game .room-banner{top:calc(var(--stage-top) + var(--stage-h)*.3)}
  body[data-input="touch"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}
  body[data-input="keyboard"] #scr-game .hotkey-row{bottom:calc(2px + env(safe-area-inset-bottom))}
  body[data-input="keyboard"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}

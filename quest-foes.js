@@ -452,7 +452,7 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+5-b.y)*Math.min(1,dt/60);b.setAngle(2.5*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
     }
   },
-  /* 飛骨：先丟浮台高（GROUND_Y-145，站地不會中），隔 550ms 再丟貼地高（44，跳過） */
+  /* 飛骨：先丟浮台高（GROUND_Y-190，高過站著的頭頂；站地不會中），隔 550ms 再丟貼地高（44，跳過） */
   boneThrow:{
     wind(ctx,a,time,dt){
       const D=ctx.cfg,b=ctx.boss,h=ctx.hero,w=ctx.v(D.wind),p=Math.min(1,a.t/w),g=ctx.fx;
@@ -490,8 +490,8 @@ Object.assign(QUEST_MOVES,{
         g.fillStyle(0x2e2230,1).fillCircle(bx+ox,by+oy,7).fillCircle(bx-ox,by-oy,7);
         g.fillStyle(0xf5f0e1,1).fillCircle(bx+ox,by+oy,5).fillCircle(bx-ox,by-oy,5);
       }
-      const hitX=Math.abs(h.x-w.x)<32;
-      const hitY=w.kind==="high"?(h.body.top<w.y+18&&h.body.bottom>w.y-18):(h.body.bottom>GROUND_Y-D.lowH);
+      const hitX=Math.abs(h.x-w.x)<32,box=ctx.scene.heroHurtBox();
+      const hitY=w.kind==="high"?(box.top<w.y+18&&box.bottom>w.y-18):(box.bottom>GROUND_Y-D.lowH);
       if(!w.hit&&hitX&&hitY){w.hit=true;ctx.hurt(D.dmg,w.x-w.d*24)}
       return w.x>r.gate-60&&w.x<r.width+60;
     }
@@ -720,7 +720,7 @@ function ch1GuardBand(ctx,left,right,high,p){
   g.lineStyle(2,0xffbabb,.55+.4*p).strokeRect(left,GROUND_Y-high,w,high+3);
 }
 function ch1GuardContact(ctx,left,right,high){
-  const h=ctx.hero.body;
+  const h=ctx.scene.heroHurtBox();
   return h.right>left&&h.left<right&&h.bottom>GROUND_Y-high&&h.top<GROUND_Y+4;
 }
 

@@ -1314,9 +1314,9 @@ class QuestRoom{
     QuestUi.card("今天記住這一句",`<p class="q-core">${htmlText(res.core||"")}</p>${questLifeHtml(res)}<p class="q-tip">完整對照表收在「線索」裡，隨時可以回頭看。</p>`,buttons,"is-result is-lesson");
   }
   onDown(){this.act=null;this.waves=[];this.fx.clear();this.shots.clear();this.warn.setVisible(false);this.moveArt?.setVisible(false);this.boss.body.enable=false}
-  lost(){
+  lost(quiet){ /* quiet＝直接回存檔點，不跳選單 */
     const r=this.data,log=S.study[r.id];this.q.lose++;log.lose=Math.min(99,log.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
-    QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
+    if(!quiet)QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,
       this.lostChoices());
   }
   lostChoices(){return [["立刻再戰",()=>this.startFight()],["先回"+hallName(),()=>leaveQuest()]]}
