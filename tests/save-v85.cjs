@@ -39,6 +39,22 @@ const look = (page, on) => page.evaluate(v => { document.hasFocus = () => v; dis
 const autoKeys = page => page.evaluate(() => readAuto().data.classes[S.cls].castle.zones['pro-01']?.keys || []);
 const giveKey = page => page.evaluate(() => { const w = zoneWorld('pro-01'); w.solved.push('bridge'); w.seen.push('bridge', 'court'); w.keys.push('moon'); save(true); });
 
+test('v94 兩個分頁各玩一局：這邊只是重走去過的房，不可以蓋掉另一局的自動存檔；真的有進度才寫', { timeout: 120000 }, async t => {
+  const a = await open(t); await play(a);
+  for (const room of ['trunk-east', 'trunk-upper', 'trunk-hall']) await enter(a, room); /* 第一次走到算探索進度，先走過 */
+  await a.evaluate(() => {
+    FOES.off = false; battleScene.invulnUntil = 1e12; flushAuto();
+    localStorage.setItem(AUTO_STORE, JSON.stringify({ run: 'foreign', rev: 'a0', kept: true, data: { started: true, run: 'foreign', lit: ['pro-03'] } }));
+    autoStolen = true; stolenBase = progressMark();
+  });
+  for (const room of ['trunk-east', 'trunk-hall', 'trunk-east']) {
+    const gap = await a.evaluate(() => S.loot.gap);
+    await enter(a, room); await a.waitForFunction(n => S.loot.gap !== n, gap, { timeout: 15000 }); /* 金色信鬼的計數動了才測得到東西 */
+    assert.deepEqual(await a.evaluate(() => { save(true); return [flushAuto(), readAuto().run]; }), [false, 'foreign'], '走到 ' + room + ' 就蓋掉了另一局');
+  }
+  assert.deepEqual(await a.evaluate(() => { zoneWorld('pro-01').keys.push('moon'); return [flushAuto(), readAuto().run === S.run]; }), [true, true]);
+});
+
 test('v85 兩個分頁玩同一局：舊的那頁換房不會蓋掉新鑰匙；回到舊分頁就接上最新進度', { timeout: 120000 }, async t => {
   const a = await open(t); await play(a); await enter(a, 'trunk-upper'); await a.evaluate(() => flushAuto());
   await look(a, false);
@@ -80,11 +96,11 @@ test('v85 停在主選單、開著選單的舊分頁也接得上；自己讀舊�
   assert.deepEqual(await autoKeys(a), []);
 });
 
-test('v85 只在大地圖探索、啟用回音門也算有進度；剛開局站在大廳不算', { timeout: 60000 }, async t => {
+test('v85 只在大地圖探索也算有進度；剛開局站在大廳不算', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page);
   assert.equal(await page.evaluate(() => { flushAuto(); return readAuto(); }), null);
   await enter(page, 'trunk-upper');
-  assert.deepEqual(await page.evaluate(() => { battleScene.quest.things.find(t => t.id?.includes('echo') || t.type === 'echo')?.use(); flushAuto(); const c = readAuto().data.castle; return [c.room, c.echoes]; }), ['trunk-upper', ['echo-trunk']]);
+  assert.equal(await page.evaluate(() => { flushAuto(); return readAuto().data.castle.room; }), 'trunk-upper');
 });
 
 test('v85 換房還在載圖時按暫停：恢復後照常走進新房間，不會卡住', { timeout: 60000 }, async t => {

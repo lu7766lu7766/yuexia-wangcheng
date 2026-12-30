@@ -4,6 +4,8 @@
 const HALL_ART="assets/hd85/";
 const HALL_TEX={
   "h-bg-pipe":HALL_ART+"bg-hall-pipe.webp","h-bg-main":HALL_ART+"bg-hall-main.webp","h-bg-front":HALL_ART+"bg-hall-front.webp",
+  ...Object.fromEntries(["rampart","catacomb","clockhall"].map(n=>["run-bg-"+n,"assets/hd94/bg/"+n+".webp"])), /* 跑圖房 */
+  ...Object.fromEntries(["","-down"].map(n=>["h-lamp"+n,"assets/hd83/chandelier"+n+".webp"])),
   "h-door":"assets/hd82/door-stone.webp","h-npc":"assets/hd73/hall-npc.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp", /* 寶箱零件用的兩張（z- 開頭的退場時不另外丟） */
   ...Object.fromEntries(["ball-green","ball-gold","pipe-straight","pipe-bend","pipe-end","wheel","handle","pointer",
@@ -254,7 +256,7 @@ function hallPipeView(room,state,cfg){
       if(has)im.setScale(h/im.height);
       grate.add(im);
     }
-    room.walls.push({x,half:28,solid:true,on:()=>!open()});
+    room.walls.push({x,half:28,solid:true,art:grate,shake:()=>Barrier.shake(s,grate),on:()=>!open()});
     if(open())grate.setVisible(false);
   }
   const openGrate=()=>{

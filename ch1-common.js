@@ -4,7 +4,7 @@
 const Chapter1=(()=>{
   const ZONE="ch1",ROOM="ch1-boss";
   const WIN="nameless"; /* 打贏無名骸骨記在石骨迴廊的 solved（跟 Boss 包的預設旗標同名） */
-  const LETTER="我不知道該從哪裡寫起，",CLUE="信紙・"+LETTER;
+  const LETTER=STORY.letter[1],CLUE="信紙・"+LETTER;
   /* 順序固定。flag＝守衛打贏的旗標；rares＝首次打贏固定送的兩件（守衛專屬傳說是重打時掉，寫在 gear.js 的 drop） */
   const STAGES={
     "ch1-stack":{flag:"stack-guard",rares:["o13","b-cobble"]},
@@ -36,29 +36,9 @@ const Chapter1=(()=>{
     if(!w.solved.includes(WIN))w.solved.push(WIN);
     if(!S.clues.includes(CLUE))S.clues.push(CLUE);
     save(true);renderClues();
-    const lines=["信紙多了一行：「"+LETTER+"」","拿到遺物「刻名骨牌」！打開地圖，就能傳回啟用過的回音門。"];
+    const lines=["信紙多了一行：「"+LETTER+"」","拿到遺物「刻名骨牌」！打開地圖，沒去過的房間也標得出寶箱。"];
     setMsg(lines[1]);
     return {first,letter:LETTER,lines};
-  }
-
-  /* ---------- 刻名骨牌 ---------- */
-  /* 現在能不能用：回傳空字串＝可以；否則是白話的原因 */
-  function warpBlock(){
-    const s=typeof battleScene!=="undefined"?battleScene:null,room=s?.quest;
-    if(!beaten())return "還沒有刻名骨牌。";
-    if(!s||s.mode!=="quest"||!room||!s.hero?.active||s.dead)return "回到城堡房間裡才能用。";
-    if(room.busy)return "先把眼前的事做完。";
-    if(room.id!=="rest"){
-      const key=room.key,data=key&&ZONES.rooms[key];
-      if(!data||data.arena)return "守衛房裡不能用。";
-      if(room.ambushOn)return "先打退怪物。";
-      const open=room.phase==="puzzle"; /* 解謎房盤面開著時是 puzzle，不是過場 */
-      if(!open&&room.phase!=="explore")return "先把眼前的事做完。";
-      const flag=data.solve||data.puzzleFlag||(data.carry?key:"");
-      if(open||flag&&!solvedIn(Castle.zoneOf(key)).includes(flag))return "這一間的機關還沒解開。";
-    }
-    if(s.mobs?.getChildren().some(m=>!m.getData("dead")&&m.body?.enable&&Math.abs(m.x-s.hero.x)<480))return "身邊還有怪物，先甩開牠們。";
-    return "";
   }
 
   /* ---------- 課堂筆記：打贏哪一關才列哪一關 ----------
@@ -73,8 +53,27 @@ const Chapter1=(()=>{
     return null;
   }
   const notes=()=>Object.keys(STAGES).filter(cleared).map(stageResult).filter(Boolean);
+  /* v94 課堂筆記收錄第 1 章已解開的網頁石板（不改存檔格式） */
+  const BOARD_ROOMS={
+    stack:["2","3","4","5","7","8"],
+    frames:["2","3","4","5","7","8"],
+    giant:["2","3","4","5","7","8"]
+  };
+  const BOARD_TITLES={
+    "stack-2":"宵禁公告","stack-3":"失物招領","stack-4":"石匠煮湯","stack-5":"值夜表","stack-7":"大掃除","stack-8":"石骨城導覽",
+    "frames-2":"傳送目錄","frames-3":"斷崖圖鑑","frames-4":"換乘表","frames-5":"語音圖鑑","frames-7":"雙層密室","frames-8":"畫廊手冊",
+    "giant-2":"公所首頁","giant-3":"訪客登記","giant-4":"公所地標","giant-5":"夜間通行證","giant-7":"閘門／升空","giant-8":"巨人啟用單"
+  };
+  function solvedBoards(){
+    const out=[];
+    for(const [z,rooms] of Object.entries(BOARD_ROOMS)){
+      const s=solvedIn("ch1-"+z);
+      for(const r of rooms){const key=z+"-"+r;if(s.includes(key))out.push({zone:z,roomId:r,key,title:BOARD_TITLES[key]||key})}
+    }
+    return out;
+  }
 
-  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes};
+  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,notes,solvedBoards};
 })();
 
 /* Boss 房（zone-ch1.js 的 onWin）呼叫：發章末獎勵，要列在結算卡的字交給 Boss 房 */
@@ -121,13 +120,13 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
 
   if(d.style==="cliff"){ /* 右緣高崖：人被崖壁擋住，蝠飛過崖頂才上得去 */
     const x=d.x,top=d.top,w=(room.data.width||1170)+s.padR-x+20,h=B-top+80;
-    c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
+    const face=c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
     const rock=s.add.graphics().setDepth(2.71); /* 崖面的橫向岩層和裂縫 */
     for(const [y,a,len] of [[top+74,14,70],[top+138,40,62],[top+196,8,96]]){
       rock.lineStyle(4,0x05040c,.6).lineBetween(x+a,y,x+a+len,y+7);rock.lineStyle(2,0xaab4e6,.28).lineBetween(x+a,y+5,x+a+len,y+12);
     }
     rock.lineStyle(3,0x05040c,.7).lineBetween(x+58,top+30,x+46,top+70).lineBetween(x+46,top+70,x+62,top+112);
-    room.walls.push({x:x+4,half:4,solid:true,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
+    room.walls.push({x:x+4,half:4,solid:true,art:face,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
       on:()=>s.hero.body.bottom>top+4});
     return {};
   }
