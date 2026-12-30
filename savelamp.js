@@ -28,7 +28,8 @@ const saveLampArt=room=>SAVE_LAMPS[room]===undefined?[]:Object.entries(SAVE_LAMP
 /* 程式畫的替身：燈座、鐵柱、燈籠與月牙頂飾，亮不亮只換玻璃和光 */
 class SaveLampPost{
   constructor(room,x){
-    const s=this.s=room.s;this.room=room;this.x=x;this.base=GROUND_Y;this.lastX=s.hero.x;this.inside=false;
+    const s=this.s=room.s;this.room=room;this.x=x;this.base=GROUND_Y;this.lastX=s.hero.x;
+    this.inside=s.cfg?.at==="rest"; /* 剛從歇腳間回來就落在燈旁：不算走到燈，免得把剛喝過泉水的存檔點蓋掉 */
     this.lit=!!Castle.world().lamps?.includes(room.key);
     const add=Phaser.BlendModes.ADD,y=this.base,top=y-SAVE_LAMP.h;
     this.pool=s.add.image(x,y+2,"dress-glow").setBlendMode(add).setTint(0x9fd8ff).setDepth(3.2).setDisplaySize(150,30);

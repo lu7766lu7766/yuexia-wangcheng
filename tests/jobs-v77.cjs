@@ -53,9 +53,10 @@ test('v94 新遊戲第一次進歇腳間就能換職業；離開歇腳間就不�
     go: $('jobGo').disabled, text: $('jobNow').textContent, s: S.job }));
   assert.deepEqual([view.best, view.now, view.arms, view.go], [['mechanic'], 'builder', [2, 2, 1], true]); assert.match(view.text, /攻城師・Lv 9.*緋紅戰袍/s);
   await page.click('#jobStay'); assert.deepEqual(await page.evaluate(() => [S.job, $('jobPanel').classList.contains('hidden')]), ['builder', true], '先不換就維持原本的職業');
-  await page.evaluate(() => openJobPanel()); await page.click('[data-job=mechanic]'); await page.click('#jobFemale'); await page.click('#jobGo'); await ready(page, 'mechanic');
+  await page.evaluate(() => openJobPanel()); await page.click('[data-job=mechanic]'); await page.click('#jobFemale'); await page.evaluate(() => { battleScene.maxhp -= 40; battleScene.hp = battleScene.maxhp; }); await page.click('#jobGo'); await ready(page, 'mechanic');
   assert.deepEqual(await page.evaluate(() => { openMenu(); const v = $('menuJob').offsetParent !== null; closeMenu(); return [S.job, S.gender, S.jobPass, v, wornId('weapon'), wornId('outfit'), S.lit.length, S.hero.lv, S.boss]; }),
     ['mechanic', '女版', true, false, 'w-mechanic-5', 'o1', 5, 9, 0], '進度、共用裝備都帶著走，拿那一職最好的武器');
+  assert.ok(await page.evaluate(() => battleScene.hp === battleScene.maxhp), '滿血換職業，換完也是滿的');
   assert.equal(await blocked(page), false, '還在歇腳間就能再換回來');
   await page.evaluate(() => { closeJobPanel(); leaveQuest(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 });
