@@ -464,8 +464,8 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   await enter(d, 'giant-6', 'to-7'); /* v92 樓梯前有低石樑：從後面進房（停在煞車地板 1055），跳過落井 1090～1210 去測石縫 */
   await d.walk(1060, 14);
   const jr = await d.hold(1); await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.x > 1215 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await jr(); });
-  let release = await d.hold(1); await d.wait(700); await release();
-  assert.ok((await d.info()).x < 1270, '人形鑽不過石縫');
+  let release = await d.hold(1); await d.wait(1600); await release();
+  assert.ok((await d.info()).x < 1510, '人形鑽不過石縫'); /* v94：房間加寬接升降籠，石縫移到 1550 */
   await d.shot('r06-crack');
   await page.evaluate(() => { grantAbility('wolf', 'test'); battleScene.mana = 100; });
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');

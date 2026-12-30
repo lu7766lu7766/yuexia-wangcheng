@@ -221,7 +221,7 @@ test('B 疊石庭塔頂石槽：解開前地面進不了石槽；跳三階石台
   const page = await open(t);
   await enter(page, 'stack-2', 'from-1');
   await walk(page, 420); await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowLeft');
-  let at = await where(page); assert.equal(at.room, 'stack-2'); assert.ok(at.x >= 300, `地面穿進石槽了 x=${at.x}`);
+  let at = await where(page); assert.equal(at.room, 'stack-2'); assert.ok(at.x >= 278, `地面穿進石槽了 x=${at.x}`); /* v94：槽口收窄到 84（左牆右緣 279） */
   await solve(page, 'ch1-stack', ['stack-2']);
   await enter(page, 'stack-3', 'from-2');
   at = await where(page); assert.equal(at.y, 362);

@@ -110,7 +110,7 @@ const MAIN = {
     { wait: spikesDone('sp4') }, { to: 1490 }, { to: 1678 }, { wait: spikesDone('sp5') }, { to: 1890 }, { to: 1958 }, { wait: spikesDone('sp6') }, { to: 2160 }],
   'giant-r1': [R(1076, 1265), R(1876, 2065), { to: 2520 }],
   /* 工架直接走下去就落在下一層，不用跳 */
-  'giant-r2': [{ to: 2400 }, { wait: 'h.body.blocked.down' }, L(2345, 2185), { to: 2060 }, { blade: 'p1', dir: 'left', until: 1610 }, { to: 1250 }, { blade: 'p2', dir: 'left', until: 760 }, { blade: 'p3', dir: 'left', until: 300 }]
+  'giant-r2': [{ to: 2400 }, { wait: 'h.body.blocked.down' }, L(2345, 2185), { to: 2060 }, { blade: 'p1', dir: 'left', until: 1520 }, { to: 1250 }, { blade: 'p2', dir: 'left', until: 760 }, { blade: 'p3', dir: 'left', until: 300 }]
 };
 /* 高處寶箱的走法：[起點 x, 步驟, 起點 y（不給就是地面）] */
 const HIGH = {
@@ -119,7 +119,7 @@ const HIGH = {
   'frames-r1': [1660, [R(1690, 1765), R(1795, 1890), R(1925, 2045)]],
   'frames-r2': [640, [R(628, 710), R(748, 880), R(918, 1070), R(1122, 1300), { to: 1295 }]],
   'giant-r1': [1280, [R(1300, 1380), R(1415, 1520), R(1555, 1665)]],
-  'giant-r2': [1640, [L(1612, 1540), L(1515, 1410), L(1372, 1180)]]
+  'giant-r2': [1540, [L(1512, 1440), L(1415, 1310), L(1272, 1070)]]
 };
 
 test('資料：Castle.check() 為空；六間都登記、地圖不重疊；主線只要解每區三題', async t => {
