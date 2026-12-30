@@ -488,7 +488,7 @@ const GEAR_SCENE={
     this.floatText(this.hero.x,this.hero.y-176-row*34,scraps?g.name+"　碎片 +"+scraps:rare.name+"・"+g.name,rare.color,22,false,"rgba(10,12,28,.88)");
     this.fxBurst(this.hero.x,this.hero.y-60,{n:14,dir:-Math.PI/2,spread:2.4,speed:[60,220],grav:120,colors:[0xffffff,color],ttl:[360,700],scale:1.1});
     if(g.rare===3&&!scraps)this.fxPillar(this.hero.x,1);
-    playCue("loot-get",1.1);
+    if(!(g.rare===3&&!scraps&&typeof musicJingle==="function"&&musicJingle("legend")))playCue("loot-get",1.1);
     if(scraps)return;
     setMsg("撿到"+rare.name+"裝備「"+g.name+"」"+(g.job&&g.job!==S.job?"（"+JOBS[g.job].name+"用的）":"")+"！到「裝備」換上看看。");
     refreshChar()}
