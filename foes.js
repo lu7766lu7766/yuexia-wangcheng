@@ -194,7 +194,8 @@ const FOE_SCENE={
       const from=a.lastX,x=m.x;
       a.lastX=x;
       const lo=Math.min(from,x)-(a.dir>0?24:d.front),hi=Math.max(from,x)+(a.dir>0?d.front:24),foot=m.body.bottom;
-      if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>foot-d.high&&h.body.top<foot+8){
+      const box=this.heroHurtBox();
+      if(!a.hit&&box.right>lo&&box.left<hi&&box.bottom>foot-d.high&&box.top<foot+8){
         a.hit=true;
         this.readDashInput();
         this.hurtHero(m.elite?.dmg||d.dmg,m.x);

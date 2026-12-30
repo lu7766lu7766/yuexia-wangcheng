@@ -237,7 +237,7 @@ class NamelessBoss{
     if(p.id==="exit"){this.leave();return}
     if(p.id==="challenge"){
       if(!this.available){setMsg("老師還沒開放這場考驗。",true);return}
-      this.restart();return;
+      this.restart(typeof SaveLamp!=="undefined"?SaveLamp.resume(this.key):0);return;
     }
     if(p.id==="hook"){this.hang(p.i);return}
     if(p.id==="pick"){this.pickStone(p.stone);return}
@@ -370,7 +370,7 @@ class NamelessBoss{
     s.hurtHero(dmg,x);
   }
   touchBand(left,right,high){
-    const h=this.s.hero.body;
+    const h=this.s.heroHurtBox();
     return h.right>left&&h.left<right&&h.bottom>GROUND_Y-high&&h.top<GROUND_Y+4;
   }
   impact(a,d){
@@ -586,9 +586,10 @@ class NamelessBoss{
     this.phase="down";this.act=null;this.syncTargets();this.fx.clear();
     this.sign.setVisible(false);this.resetStones();this.tag.setVisible(false);
   }
-  lost(){
+  lost(quiet){
     this.phase="lost";
     QuestUi.bar(null,1);
+    if(quiet){SaveLamp.fell(this.key,this.stage);save(true);return} /* 回存檔點：記下打到第幾段 */
     QuestUi.card("倒下了", "<p>歇一下，就能從這一段接著打，答過的題不用再答。</p>",
       [["重新挑戰",()=>{QuestUi.close();this.restart(this.stage)}],["回前廳",()=>this.leave()]]);
   }
@@ -599,6 +600,7 @@ class NamelessBoss{
     const s=this.s;
     s.hero.setVelocityX(0);s.clearAttacks();
     const w=this.world;
+    if(typeof SaveLamp!=="undefined")SaveLamp.cleared(this.key);
     if(!w.solved.includes(this.winFlag)){
       w.solved.push(this.winFlag);
       S.clues.push("無名骸骨・"+NAMELESS_LESSON);

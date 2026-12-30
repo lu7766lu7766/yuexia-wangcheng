@@ -4137,15 +4137,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.boss.anims.timeScale=1;
     if(!field)this.tweens.add({ targets: this.boss, y: 330, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.InOut" });
     this.letters = this.physics.add.group();
-    this.physics.add.overlap(this.hero, this.letters, (hero, letter) => {
-      // 物理碰撞早於場景 update，與近戰一樣先讀當幀的職技。
+    this.letterHit = letter => { /* 碰不碰得到看受擊箱（hurtbox.js 的 stepHurt），不看 hero.body */
+      const hero=this.hero;
+      // 物理步早於場景 update，與近戰一樣先讀當幀的職技。
       this.readDashInput();
       /* 貼地赤焰燒到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
       if(letter.urgent&&Math.abs(hero.body.center.x-letter.x)>BOSS_RULE.lowCore)return;
       const dmg=letter.eliteBolt?letter.dmg:letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x,before=this.hp;
       this.destroyLetter(letter); this.hurtHero(dmg, x);
       if(letter.isBossLetter)this.bossFight?.resolveLetter(letter,this.hp<before);
-    });
+    };
+    world.on("worldstep",this.stepHurt,this);
+    this.events.once("shutdown",()=>world.off("worldstep",this.stepHurt,this));
     this.time.addEvent({ delay: 2400, loop: true, callback: () => this.bossThrow() });
 
     /* 房間門（探索核心）：走到門口，角色頭上出現符號時按上方向／上推搖桿進門 */
@@ -8023,16 +8026,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fxSmoke(this.hero.x,this.hero.y+6,1.3);this.fxDissolve(this.hero.x,this.hero.y-10,false);
     this.fxShake(260,.008);
     playCue("hero-down");
+    const spot=this.mode!=="battle"&&typeof SaveLamp!=="undefined"?SaveLamp.spot():null; /* v94 有存檔點就回存檔點 */
     this.quest?.onDown();if(this.quest||this.bossFight||this.mode==="battle")musicSting("lose");
-    if(!this.quest)setMsg(this.bossFight?"倒下了…原地復活，已完成的進度保留。":"倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。",!!this.bossFight);
+    if(!this.quest)setMsg(spot?"倒下了…回到存檔點。":this.bossFight?"倒下了…原地復活，已完成的進度保留。":"倒下了…讀檔重打，答錯不扣分，戰鬥也不扣分。",!!this.bossFight||!!spot);
     this.bossFight?.onHeroDown();
     this.hero.setVelocityX(0);
     this.heroVisual.clearTint().setTint(0xb8a88f); /* v15 倒下暖灰保留細節 */
     this.resetHeroLean();
     this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*82),duration:650});
     if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
-    this.time.delayedCall(1600, () => {
-      if(this.mode==="battle")this.finish("倒下讀檔重打");
+    const rise=() => {
+      if(spot)SaveLamp.respawn(this,spot);
+      else if(this.mode==="battle")this.finish("倒下讀檔重打");
       else if(this.bossFight){this.dead=false;this.hp=this.maxhp;this.heroVisual.clearTint();this.resetHeroLean();this.restoreHeroIdle();
         this.hero.setVelocity(0,0);this.syncHeroBody();this.invulnUntil=this.time.now+2000;this.drawHud();
         this.fxPillar(this.hero.x,.9);playCue("hero-revive");this.bossFight.onHeroRevive();}
@@ -8043,7 +8048,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.syncHeroBody();this.suppressLandUntil=this.time.now+500;this.drawHud();
         this.fxPillar(this.hero.x,.9);playCue("hero-revive");this.tutMsg();
         setMsg("在城門口讀檔重生，不扣分，繼續探索。",true);}
-    });
+    };
+    if(this.mode==="battle"||typeof SaveLamp==="undefined")this.time.delayedCall(1600,rise);
+    else SaveLamp.fall(this,!!spot,rise);
   }
   /* 所有信件（獎勵戰與 Boss 戰）都由這裡銷毀：旋轉用的循環 Tween 要一起收掉。 */
   destroyLetter(letter){this.tweens.killTweensOf(letter);letter.destroy()}
@@ -8329,7 +8336,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
       if (m.getData("practice") && adx < 150) {
         m.setVelocityX(dx>0?-34:34); m.setFlipX(dx<0); m.play(m.getData("pre")+"-walk", true);
-      } else if (adx < 78 && Math.abs(this.hero.body.center.y - m.body.center.y) < 84) {
+      } else if (adx < 78 && this.heroInReach(m,7)) {
         m.setVelocityX(0); m.setFlipX(dx > 0);
         if (time - m.getData("lastAtk") > 900/slow) {
           /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
@@ -8341,8 +8348,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           m.setData("lockUntil", time + atkDelay + 140);
           this.time.delayedCall(atkDelay, () => {
             if (m.active&&!m.getData("dead")) m.clearTint();
-            if (m.body?.enable && Math.abs(this.hero.x - m.x) < 88 &&
-                Math.abs(this.hero.body.center.y-m.body.center.y)<92){
+            if (m.body?.enable && Math.abs(this.hero.x - m.x) < 88 && this.heroInReach(m,15)){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
               this.readDashInput();
               this.hurtHero(m.elite?.dmg||8, m.x);

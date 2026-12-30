@@ -858,6 +858,7 @@ class ZoneRoom{
     s.events.once("shutdown",this._onShutdown);
     if(!opts.edge)s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
+    this.saveLamp=typeof SaveLamp!=="undefined"?SaveLamp.attach(this):null; /* v94 放在提示之後：回存檔點的那句話不被蓋掉 */
     const gate=this.thing("gate"),kList=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS;
     if(gate&&!gate.opened()&&kList.length&&zoneWorld(this.zoneId).keys.length===kList.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
   }
@@ -1705,10 +1706,11 @@ class ZoneRoom{
   }
   onDown(){Passage.clearHits(this);if(this.passage?.sailing)Passage.restore(this,false);this.rider=null;this.resetRoute()}
   /* 探索倒下不算敗北：大地圖上喝過泉水就回歇腳間（從哪扇門進去喝的，出門就回哪裡）；否則回本房入口。血補一半、已解機關保留 */
-  lost(){
+  lost(quiet){
     Passage.clearHits(this);
     const s=this.s,halfHp=Math.ceil(s.maxhp/2);
     for(const t of this.things)t.lost?.(); /* 倒下：手上拿的小東西放回原位 */
+    if(quiet)return; /* v94 有存檔點：接下來由 SaveLamp 帶回去 */
     if(typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"&&Castle.world().rest?.room){
       const rest=Castle.world().rest;
       s.hp=halfHp;
@@ -1738,6 +1740,7 @@ class ZoneRoom{
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
     this.lastX=x;
+    this.saveLamp?.update(time);
     const pits=this.openPits();
     if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<4&&!pits.some(g=>x>g.from-60&&x<g.to+60)&&!Passage.inCut(this,x,60))this.safe=[x,GROUND_Y]; /* 只記地面上的落腳點 */
     if(!s.flying&&b.bottom>GROUND_Y+30&&pits.some(g=>b.center.x>g.from&&b.center.x<g.to)){
