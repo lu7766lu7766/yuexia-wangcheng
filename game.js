@@ -3062,24 +3062,27 @@ const FB = {
       x.moveTo(w * .64, h * .5); x.lineTo(w * .8, h * .72); x.stroke(); }
     if (i >= 20) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
   },
+  /* 怪的圖都還沒抓到時的替身：一團披著破布的暗影，只看得到眼睛；圖到了就換回真的。不分怪種，所以不畫兵器 */
   skeleton: (x, i, w, h) => {
-    if (i >= 11) { const k = (i - 11) / 3; x.globalAlpha = 1 - k * .6;
-      x.fillStyle = "#e4ddca"; x.fillRect(w * .15, h * (.55 + k * .3), w * .7, h * .14);
-      x.beginPath(); x.arc(w * .22, h * (.5 + k * .3), w * .15, 0, 7); x.fill(); return; }
-    const leg = i < 6 ? Math.sin(i / 6 * 6.28) * 9 : 3;
-    x.fillStyle = "#d8d2c0";
-    x.fillRect(w * .38 - leg * .4, h * .68, w * .12, h * .26);
-    x.fillRect(w * .52 + leg * .4, h * .68, w * .12, h * .26);
-    x.fillStyle = "#e4ddca"; x.fillRect(w * .33, h * .36, w * .34, h * .34);
-    x.fillStyle = "#8a8474"; x.fillRect(w * .33, h * .46, w * .34, 4); x.fillRect(w * .33, h * .56, w * .34, 4);
-    x.fillStyle = "#efe9d8"; x.fillRect(w * .35, h * .08, w * .3, h * .28);
-    x.fillStyle = "#0a0718"; x.fillRect(w * .4, h * .18, w * .08, h * .1); x.fillRect(w * .54, h * .18, w * .08, h * .1);
-    x.fillStyle = "#ffdf6b"; x.fillRect(w * .42, h * .21, 3, 3); x.fillRect(w * .56, h * .21, 3, 3);
-    const a = i >= 6 && i < 10 ? -2 + (i - 6) / 3 * 2.4 : .7;
-    x.strokeStyle = "#cfd8ff"; x.lineWidth = 5; x.beginPath();
-    x.moveTo(w * .66, h * .44);
-    x.lineTo(w * .66 + Math.cos(a) * w * .3, h * .44 + Math.sin(a) * h * .3); x.stroke();
-    if (i === 10) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
+    const down = i >= 11 ? (i - 10) / 4 : 0, hit = i >= 6 && i < 10 ? (i - 6) / 3 : 0, sway = i < 6 ? Math.sin(i / 6 * 6.28) : 0;
+    x.globalAlpha = 1 - down * .8;
+    const top = h * (.08 + down * .5), lean = w * (hit * .12 - (i === 10 ? .1 : 0)), cx = w * .5 + lean, foot = h * .95;
+    const g = x.createLinearGradient(0, top, 0, foot);
+    g.addColorStop(0, "#2b2750"); g.addColorStop(.55, "#15132e"); g.addColorStop(1, "#07060f");
+    x.fillStyle = g; x.strokeStyle = i === 10 ? "#ff9a8a" : "#6f7fd0"; x.lineWidth = 1.5; x.lineJoin = "round";
+    x.beginPath(); x.moveTo(cx, top);
+    x.bezierCurveTo(cx + w * .17, top, cx + w * .16, h * .3 + top * .3, w * .74, h * .5 + top * .3);
+    x.lineTo(w * .78 + sway * 3, foot - h * .06);
+    for (let k = 0; k < 6; k++) x.lineTo(w * (.72 - k * .09) + sway * 3, k % 2 ? foot : foot - h * .13);
+    x.lineTo(w * .2 + sway * 3, foot - h * .04); x.lineTo(w * .27, h * .5 + top * .3);
+    x.bezierCurveTo(cx - w * .16, h * .3 + top * .3, cx - w * .17, top, cx, top);
+    x.closePath(); x.fill(); x.stroke();
+    if (!down) { /* 前臂：出手時往前伸 */
+      x.lineWidth = w * .07; x.lineCap = "round"; x.strokeStyle = "#1c1938"; x.beginPath(); x.moveTo(w * .62, h * .48);
+      x.lineTo(w * (.72 + hit * .2), h * (.62 - hit * .2)); x.stroke(); }
+    x.fillStyle = "#bfe3ff"; x.shadowColor = "#7ab8ff"; x.shadowBlur = 6;
+    for (const d of [.02, .11]) { x.beginPath(); x.ellipse(cx + w * d, top + h * .14, w * .024, h * .016, .2, 0, 7); x.fill(); }
+    x.shadowBlur = 0;
   },
   boss: (x, i, w, h) => {
     if (i >= 10) { const k = (i - 10) / 5; x.globalAlpha = 1 - k * .75;
