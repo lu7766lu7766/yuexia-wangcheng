@@ -687,7 +687,16 @@
         sourceLines.push("<!-- 已移開 <ul> -->");
       }
       if (!sourceLines.length) sourceLines = ["<!-- 拆開整框露出石座 -->"];
-      const activeSlot8 = hitSlot && lineMap[hitSlot] ? hitSlot : (core ? "bridge-core" : h3 ? "top-slot" : "");
+      const fallbackSlot8 = core ? "bridge-core"
+        : m ? "bridge-mount"
+          : h3 ? "top-slot"
+            : h2 ? "mid-slot"
+              : h1 ? "base-slot"
+                : (sl && sr) ? "split-right"
+                  : sl ? "split-left"
+                    : sr ? "split-right"
+                      : "";
+      const activeSlot8 = hitSlot && lineMap[hitSlot] ? hitSlot : fallbackSlot8;
       const c = slot => activeSlot8 === slot ? ' class="hl"' : "";
       const pPart8 = wh
         ? `<p class="err${activeSlot8 === "whole" ? " hl" : ""}">全框壓住石座，還沒分成兩段 p。</p>`
@@ -703,7 +712,7 @@
         (m ? (core ? `<ul><li${c("bridge-core")}>觀景橋芯</li></ul>` : `<p class="note${(activeSlot8 === "bridge-core" || activeSlot8 === "bridge-mount") ? " hl" : ""}">${rem8 === "bridge-core" ? "（&lt;ul&gt; 已移開 &lt;li&gt;）" : "（&lt;ul&gt; 目前空著，待放一項 &lt;li&gt;）"}</p>`) : rem8 === "bridge-mount" ? '<p class="note hl">（已移開 &lt;ul&gt;）</p>' : "") +
         '<p class="note">本房橋芯只有一顆，ul 裡只列一項景點。</p>';
       wallBlocks = [
-        { kind: "p", text: sl && sr ? "兩段簡介已分" : wh ? "全框壓住石座" : "待放兩段 p", dim: !(sl && sr), err: !!wh },
+        { kind: "p", text: sl && sr ? "兩段簡介已分" : wh ? "全框壓住石座" : sl ? "左段已放・補右段 p" : sr ? "右段已放・補左段 p" : "待放兩段 p", dim: !(sl && sr), err: !!wh },
         { kind: "h1", text: [h1 && "h1", h2 && "h2", h3 && "h3"].filter(Boolean).join(" › ") || "標題待疊", dim: !h1 },
         { kind: "ul", text: core ? "• 觀景橋芯（1項）" : "景點待放", dim: !core },
       ];
@@ -712,10 +721,15 @@
         usedDiff = true;
       } else {
         hl = core ? { line: lineMap["bridge-core"] || sourceLines.length, part: "bridge-core", reason: "景點 li 就位" }
-          : h3 ? { line: lineMap["top-slot"] || 1, part: "top-slot", reason: "三級標題就位" }
-            : sl && sr ? { line: 2, part: "split-right", reason: "雙 p 露出石座" }
-              : !wh && !sl && !sr ? { line: 1, part: "split-left", reason: "放入兩段 p" }
-                : { line: 1, part: "whole", reason: "先拆全框成雙 p" };
+          : m ? { line: lineMap["bridge-mount"] || sourceLines.length, part: "bridge-mount", reason: "已掛 <ul>，放入景點 li" }
+            : h3 ? { line: lineMap["top-slot"] || 1, part: "top-slot", reason: "三級標題就位" }
+              : h2 ? { line: lineMap["mid-slot"] || 1, part: "mid-slot", reason: "已有 <h2>，補 <h3>" }
+                : h1 ? { line: lineMap["base-slot"] || 1, part: "base-slot", reason: "已有 <h1>，補 <h2>" }
+                  : sl && sr ? { line: lineMap["split-right"] || 2, part: "split-right", reason: "雙 p 露出石座" }
+                    : sl ? { line: lineMap["split-left"] || 1, part: "split-left", reason: "左段已放，補右段 p" }
+                      : sr ? { line: lineMap["split-right"] || 1, part: "split-right", reason: "右段已放，補左段 p" }
+                        : !wh ? { line: 1, part: "split-left", reason: "全框已拆，放入兩段 p" }
+                          : { line: 1, part: "whole", reason: "先拆全框成雙 p" };
       }
     }
 

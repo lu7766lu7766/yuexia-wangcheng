@@ -1087,6 +1087,68 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     await shot(page, `stack-8-whole-drop-${tag}`);
     await page.evaluate(() => Ch1BoardView.closeModal());
 
+    // 疊石 8 單放左段＋離房重進（Astra R6 P1）
+    await stPut("wide", "split-left");
+    const s8LeftWall = await page.evaluate(() => battleScene.quest.stack.wall.getView().wallBlocks[0].text);
+    assert.equal(s8LeftWall, "左段已放・補右段 p");
+    await enter(page, "stack-7", "from-8");
+    await enter(page, "stack-8", "from-7");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v8Left = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { line: v.highlight.line, part: v.highlight.part, reason: v.highlight.reason, wb0: v.wallBlocks[0].text };
+    });
+    assert.equal(v8Left.line, 1);
+    assert.equal(v8Left.part, "split-left");
+    assert.ok(!v8Left.reason.includes("全框"), v8Left.reason);
+    assert.equal(v8Left.wb0, "左段已放・補右段 p");
+    const fl8l = await assertFrameFits(page, `stack-8-left-reopen-${tag}`);
+    assert.equal(await fl8l.locator(".hl").count(), 1);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-8-left-reopen-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 8 單放右段＋離房重進（Astra R6 P1）
+    await stRem("wide");
+    await stPut("half", "split-right");
+    const s8RightWall = await page.evaluate(() => battleScene.quest.stack.wall.getView().wallBlocks[0].text);
+    assert.equal(s8RightWall, "右段已放・補左段 p");
+    await enter(page, "stack-7", "from-8");
+    await enter(page, "stack-8", "from-7");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v8Right = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { line: v.highlight.line, part: v.highlight.part, reason: v.highlight.reason, wb0: v.wallBlocks[0].text };
+    });
+    assert.equal(v8Right.line, 1);
+    assert.equal(v8Right.part, "split-right");
+    assert.ok(!v8Right.reason.includes("全框"), v8Right.reason);
+    assert.equal(v8Right.wb0, "右段已放・補左段 p");
+    const fl8r = await assertFrameFits(page, `stack-8-right-reopen-${tag}`);
+    assert.equal(await fl8r.locator(".hl").count(), 1);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-8-right-reopen-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 8 雙段拆左段（保持移除態優先順序與單段提示）
+    await stPut("wide", "split-left");
+    await stRem("wide");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v8RemL = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { line: v.highlight.line, code0: v.sourceLines[0] || "", reason: v.highlight.reason, wb0: v.wallBlocks[0].text };
+    });
+    assert.equal(v8RemL.line, 1);
+    assert.match(v8RemL.code0, /已移開 <p>/);
+    assert.equal(v8RemL.reason, "移開 <p>");
+    assert.equal(v8RemL.wb0, "右段已放・補左段 p");
+    const fl8rl = await assertFrameFits(page, `stack-8-rem-left-${tag}`);
+    assert.equal(await fl8rl.locator(".hl").count(), 1);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
     assert.deepEqual(errors, [], errors.join("\n"));
   }
 });

@@ -498,10 +498,96 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
     assert.ok(!s8WhV.html.includes("全框壓住石座"), `dst=${dst} 右側不可仍顯示全框壓住石座`);
     assert.match(s8WhV.html, /class="note hl">/);
   }
-  const s8SplitLater = { at: { ...s8Init.at, wide: "home:pile", big: "base-slot" }, on: {}, seen: {} };
-  const s8SplitLaterV = Ch1Board.render("stack", "8", s8SplitLater, { at: { ...s8Init.at, wide: "home:pile" }, on: {}, seen: {} });
-  assert.ok(!s8SplitLaterV.sourceLines.join("\n").includes("全框壓住石座"), "全框已拆後原碼不可仍寫全框壓住石座");
-  assert.ok(!s8SplitLaterV.html.includes("全框壓住石座"), "全框已拆後右側不可仍寫全框壓住石座");
+  // 疊石 8 單段與拆空重進（Astra R6 P1，符合 puzzle-stack.js:227 真實可達規則）
+  const s8Empty = { at: { ...s8Init.at, wide: "home:pile" }, on: {}, seen: {} };
+  const s8EmptyReopen = Ch1Board.render("stack", "8", s8Empty, null);
+  assert.equal(s8EmptyReopen.wallBlocks[0].text, "待放兩段 p");
+  assert.equal(s8EmptyReopen.wallBlocks[0].err, false);
+  assert.notEqual(s8EmptyReopen.highlight.part, "whole");
+  assert.ok(!s8EmptyReopen.sourceLines.join("\n").includes("全框壓住石座"));
+  assert.ok(!s8EmptyReopen.html.includes("全框壓住石座"));
+
+  const s8Left = { at: { ...s8Init.at, wide: "split-left" }, on: {}, seen: {} };
+  for (const prev of [s8Empty, null]) {
+    const v = Ch1Board.render("stack", "8", s8Left, prev);
+    assert.equal(v.wallBlocks[0].text, "左段已放・補右段 p");
+    assert.equal(v.highlight.part, "split-left");
+    assert.equal(v.highlight.line, 1);
+    assert.ok(!v.highlight.reason.includes("全框"), `單左段 reason 不應提全框：${v.highlight.reason}`);
+    assert.equal(countHl(v.html), 1);
+  }
+
+  const s8Right = { at: { ...s8Init.at, wide: "home:pile", half: "split-right" }, on: {}, seen: {} };
+  for (const prev of [s8Empty, null]) {
+    const v = Ch1Board.render("stack", "8", s8Right, prev);
+    assert.equal(v.wallBlocks[0].text, "右段已放・補左段 p");
+    assert.equal(v.highlight.part, "split-right");
+    assert.equal(v.highlight.line, 1);
+    assert.ok(!v.highlight.reason.includes("全框"), `單右段 reason 不應提全框：${v.highlight.reason}`);
+    assert.equal(countHl(v.html), 1);
+  }
+
+  const s8Both = { at: { ...s8Init.at, wide: "split-left", half: "split-right" }, on: {}, seen: {} };
+  const s8RemLeft = Ch1Board.render("stack", "8", s8Right, s8Both);
+  assert.equal(s8RemLeft.highlight.line, 1);
+  assert.equal(s8RemLeft.highlight.reason, "移開 <p>");
+  assert.match(s8RemLeft.sourceLines[0], /已移開 <p>/);
+  assert.equal(s8RemLeft.wallBlocks[0].text, "右段已放・補左段 p");
+  assert.equal(countHl(s8RemLeft.html), 1);
+
+  const s8RemRight = Ch1Board.render("stack", "8", s8Left, s8Both);
+  assert.equal(s8RemRight.highlight.line, 2);
+  assert.equal(s8RemRight.highlight.reason, "移開 <p>");
+  assert.match(s8RemRight.sourceLines[1], /已移開 <p>/);
+  assert.equal(s8RemRight.wallBlocks[0].text, "左段已放・補右段 p");
+  assert.equal(countHl(s8RemRight.html), 1);
+
+  // 疊石 8 全可達狀態重進不變量檢查（prev = null）
+  const s8Queue = [PuzzleStack.start("8")];
+  const s8Seen = new Set();
+  const s8AtSeen = new Set();
+  let s8Checked = 0;
+  while (s8Queue.length) {
+    const cur = s8Queue.shift();
+    const fullKey = JSON.stringify([cur.island, cur.hold, Object.entries(cur.at).sort()]);
+    if (s8Seen.has(fullKey)) continue;
+    s8Seen.add(fullKey);
+    const normAt = {};
+    for (const [k, loc] of Object.entries(cur.at)) normAt[k] = loc.startsWith("home:") ? "home:pile" : loc;
+    if (cur.hold) normAt[cur.hold] = "home:pile";
+    const atKey = JSON.stringify(Object.entries(normAt).sort());
+    if (!s8AtSeen.has(atKey)) {
+      s8AtSeen.add(atKey);
+      const v = Ch1Board.render("stack", "8", { at: normAt, on: cur.on, seen: {} }, null);
+      s8Checked++;
+      assert.ok(v.sourceLines.length <= 8, `stack-8 重進 ${atKey} 行數超過 8`);
+      const values = Object.values(normAt);
+      const hasWhole = values.includes("whole");
+      const hasL = values.includes("split-left");
+      const hasR = values.includes("split-right");
+      const hasNonWhole = values.some(loc => loc !== "whole" && !loc.startsWith("home:"));
+      if (!hasWhole) {
+        assert.ok(!v.wallBlocks[0].text.includes("全框壓住石座"), `stack-8 重進 ${atKey} wallBlocks 仍寫全框壓住石座`);
+        assert.ok(!v.html.includes("全框壓住石座"), `stack-8 重進 ${atKey} html 仍寫全框壓住石座`);
+        assert.notEqual(v.highlight.part, "whole", `stack-8 重進 ${atKey} highlight.part 錯指 whole`);
+        assert.ok(!v.highlight.reason.includes("先拆全框"), `stack-8 重進 ${atKey} reason 仍寫先拆全框：${v.highlight.reason}`);
+      }
+      if ((hasL && !hasR) || (!hasL && hasR)) {
+        assert.match(v.wallBlocks[0].text, hasL ? /補右段/ : /補左段/, `stack-8 重進 ${atKey} 單段提示錯誤：${v.wallBlocks[0].text}`);
+      }
+      if (hasNonWhole) {
+        assert.equal(countHl(v.html), 1, `stack-8 重進 ${atKey} 須剛好 1 個 .hl`);
+        assert.ok(v.highlight.line >= 1 && v.highlight.line <= v.sourceLines.length, `stack-8 重進 ${atKey} 行號越界`);
+      }
+    }
+    if (s8Seen.size > 4000) break;
+    for (const act of PuzzleStack.actions(cur)) {
+      const next = PuzzleStack.apply(cur, act);
+      const nk = JSON.stringify([next.island, next.hold, Object.entries(next.at).sort()]);
+      if (!s8Seen.has(nk)) s8Queue.push(next);
+    }
+  }
+  assert.ok(s8Checked >= 20, `stack-8 可達盤面數過少：${s8Checked}`);
 
   // 全 6 疊石房單步移除不變量掃描（Astra R5 必修 3）
   const remCases = [
