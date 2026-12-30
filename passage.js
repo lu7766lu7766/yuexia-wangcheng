@@ -44,12 +44,13 @@ const Passage={
         else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
         if(op.arch!==false)want.add(/^ch1/.test(zone)?"p93-arch-crypt":"p93-arch");
-        if(op.grate)want.add("p93-grate");
+        if(op.need||op.needShort||op.ready||op.needRoute||op.grate||data.ambush||data.arena||data.make||(data.things||[]).some(t=>/ambush/.test(t.type)))want.add(BARRIER.key); /* 出口可能落鐵柵 */
       }
     }
     if(data.abilityRoute&&data.abilityRoute.refill!==false)want.add("p93-shrine"); /* 能力牆兩側回魔的月光燈座 */
     for(const def of data.steps||[]){want.add("p93-step-"+(def.mat||"stone"));if(def.when!==undefined)want.add("p93-slot")}
-    return [...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"]);
+    const barrier=want.delete(BARRIER.key)?[[BARRIER.key,BARRIER.path]]:[]; /* 沿用既有的圖，不在 hd93 */
+    return [...barrier,...[...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"])];
   },
   /* ---------- 開口的幾何 ---------- */
   vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
@@ -359,17 +360,17 @@ const Passage={
   },
   /* 塔身的石槽：平台以下兩側是牆，地面上走不進缺口 */
   chute(room,x0,x1,y){
-    const s=room.s,h=GROUND_Y-y-4,g=s.add.graphics().setDepth(2.15);
+    const s=room.s,h=GROUND_Y-y-4,g=s.add.graphics().setDepth(2.15),sides=[];
     if(s.textures.exists("raw-floor")){ /* 整座石槽是砌出來的：裡面暗、兩側的牆亮一階 */
       s.add.tileSprite((x0+x1)/2,y+4+h/2,x1-x0,h,"raw-floor").setTileScale(.34,.34).setTint(0x66718f).setDepth(2.1);
-      for(const x of [x0-11,x1+11])s.add.tileSprite(x,y+4+h/2,22,h,"raw-floor").setTileScale(.34,.34).setTint(0xd4dbec).setDepth(2.2);
-    }else{g.fillStyle(0x12141f,1).fillRect(x0,y+4,x1-x0,h);for(const x of [x0-22,x1])g.fillStyle(0x3a3f55,1).fillRect(x,y+4,22,h)}
+      for(const x of [x0-11,x1+11])sides.push(s.add.tileSprite(x,y+4+h/2,22,h,"raw-floor").setTileScale(.34,.34).setTint(0xd4dbec).setDepth(2.2));
+    }else{g.fillStyle(0x12141f,1).fillRect(x0,y+4,x1-x0,h);for(const x of [x0-22,x1])g.fillStyle(0x3a3f55,1).fillRect(x,y+4,22,h);sides.push(...[0,1].map(()=>({o:g,top:y+4,bottom:GROUND_Y})))}
     g.fillGradientStyle(0x04050b,0x04050b,0x04050b,0x04050b,.1,.1,.62,.62).fillRect(x0,y+4,x1-x0,h);
     const edge=s.add.graphics().setDepth(2.25);
     edge.fillGradientStyle(0x000000,0x000000,0x000000,0x000000,.6,0,.6,0).fillRect(x0,y+4,30,h);
     edge.fillGradientStyle(0x000000,0x000000,0x000000,0x000000,0,.6,0,.6).fillRect(x1-30,y+4,30,h);
     edge.lineStyle(2,0xc2cbe0,.35).lineBetween(x0-22,y+4,x0-22,GROUND_Y);edge.lineBetween(x1+22,y+4,x1+22,GROUND_Y);
-    for(const x of [x0-10,x1+10])room.walls?.push({x,half:10,solid:true,show:()=>true,msg:()=>"石槽的牆太滑，只能從上面落下去。",on:()=>s.hero.body.bottom>y+30});
+    for(const [i,x] of [x0-10,x1+10].entries())room.walls?.push({x,half:10,solid:true,art:sides[i],msg:()=>"石槽的牆太滑，只能從上面落下去。",on:()=>s.hero.body.bottom>y+30});
   },
   /* ---------- 跳台 ---------- */
   stepArt(s,x1,x2,top,mat){
@@ -609,7 +610,7 @@ const Passage={
     trip.mode="load";trip.unbind?.();trip.unbind=null;trip.stopSound?.();trip.stopSound=null;
     if(!Zones.edgeGo(room,op.to,op.dir,op))this.restore(room);
   },
-  /* ---------- 左右出口：拱框、鐵柵、跨區名 ---------- */
+  /* ---------- 左右出口：拱框、鐵柵（barrier.js）、跨區名 ---------- */
   buildSide(room,st,op,width){
     const s=room.s,right=op.dir==="right",y=this.y(op),zone=Castle.zoneOf(op.to);
     if(op.arch!==false){
@@ -617,14 +618,7 @@ const Passage={
       /* 半截石拱：柱子貼在畫面邊、拱往房內彎 */
       if(s.textures.exists(key))s.add.image(right?width+6:-6,y+2,key).setOrigin(right?126/128:2/128,319/320).setFlipX(right).setScale(scale).setDepth(8);
     }
-    if(op.grate){
-      const x=right?width-24:24,side={op,shut:false,why:"",img:null};
-      if(s.textures.exists("p93-grate")){side.img=s.add.image(x,y-78,"p93-grate").setAngle(90).setDepth(8.1);side.img.setScale(156/side.img.width,.55)}
-      else side.img=s.add.rectangle(x,y-78,14,156,0x3a3f55,1).setStrokeStyle(2,0x8d94b8).setDepth(8.1);
-      side.why=this.why(room,op);side.shut=!!side.why;side.img.setVisible(side.shut);
-      room.walls?.push({x,half:14,solid:true,msg:()=>side.why,show:()=>side.shut,on:()=>side.shut&&s.hero.body.bottom<y+50&&s.hero.body.bottom>y-150});
-      st.sides.push(side);
-    }
+    this.barrier(room,st,op,width); /* 擋著的時候要看得到：落下的鐵柵（barrier.js） */
     if(zone&&zone!==room.zoneId){ /* 只有跨大區的路口，走近才淡入區名 */
       const high=y<GROUND_Y-120,t=s.add.text(right?width-(high?270:120):(high?270:120),high?y-60:y-190, /* 高處的出口：字放在拱門內側，不壓到上方按鈕與小地圖 */
         Castle.zone(zone)?.name||"",{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
@@ -660,7 +654,7 @@ const Passage={
       if(shut!==H.shut&&!QuestUi.open)this.setShut(room,H,shut);
       if(H.lid)H.lid.body.enable=(H.shut||locked)&&!(x>H.x0&&x<H.x1&&foot>H.y+14);
     }
-    for(const side of st.sides){side.why=this.why(room,side.op);side.shut=!!side.why;side.img.setVisible(side.shut)}
+    for(const side of st.sides)this.barrierStep(room,side);
     let order=0;
     if(!QuestUi.open)for(const step of [...st.steps].sort((m,n)=>n.def.top-m.def.top)){
       const on=this.stepOn(room,step.def);

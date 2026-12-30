@@ -54,11 +54,16 @@
     const barriers=[];
     for(let i=1;i<islands.length;i++){
       const a=islands[i-1][1],b=islands[i][1],x1=X(a.x1),x2=X(b.x0),mid=(x1+x2)/2,pit=x2-x1>=40;
-      const g=s.add.graphics().setDepth(5.2);
-      if(pit)for(const cx of [x1+8,mid,x2-8])for(let y=70;y<GROUND_Y-6;y+=22)g.lineStyle(3,0x8c84ad,.5).strokeEllipse(cx,y+(cx===mid?11:0),9,17);
-      else{g.fillStyle(0x2a2438,1);for(const dx of [-11,0,11])g.fillRect(mid+dx-2,0,5,GROUND_Y);
-        g.fillStyle(0x8a7a4a,1);for(let y=40;y<GROUND_Y;y+=96)g.fillRect(mid-15,y,30,6);for(const dx of [-11,0,11])g.fillTriangle(mid+dx-4,GROUND_Y-12,mid+dx+5,GROUND_Y-12,mid+dx,GROUND_Y)}
-      room.walls.push({x:mid,half:Math.max(14,(x2-x1)/2),solid:true,on:()=>!done(),msg:()=>pit?"深淵跳不過去。要靠掛了牌的門。":"鐵柵放下來了，走不過去。"});
+      let g,art;
+      if(pit){ /* 坑上掛到地面的鎖鏈簾：暗框襯亮鏈，一看就知道過不去 */
+        g=s.add.graphics().setDepth(5.2);
+        for(const cx of [x1+8,mid,x2-8])for(let y=70;y<GROUND_Y-6;y+=22){
+          const cy=y+(cx===mid?11:0);g.lineStyle(6,0x120e22,.95).strokeEllipse(cx,cy,10,18);g.lineStyle(2.5,0xb4abd6,1).strokeEllipse(cx,cy,10,18);
+        }
+        g.fillStyle(0x2a2438,1).fillRect(x1,62,x2-x1,9);g.fillStyle(0x8a7a4a,1).fillRect(x1,62,x2-x1,3);
+        art={o:g,top:62,bottom:GROUND_Y-4};
+      }else art=g=Barrier.build(s,mid,GROUND_Y+4,GROUND_Y+24,{depth:5.2}); /* 出口台前的鐵柵：從頂上垂到地面 */
+      room.walls.push({x:mid,half:Math.max(14,(x2-x1)/2),solid:true,art,...(!pit&&{shake:()=>Barrier.shake(s,g)}),on:()=>!done(),msg:()=>pit?"深淵跳不過去。要靠掛了牌的門。":"鐵柵放下來了，走不過去。"});
       barriers.push({g,x1,x2,pit,open:false});
     }
     /* 解開之後石橋升起、石壁退掉，來回走動不會卡住 */
@@ -70,7 +75,7 @@
           const deck=stoneSlab(s,b.x1-4,GROUND_Y-2,b.x2-b.x1+8,22).setDepth(5.3);
           if(!now){deck.y+=90;deck.setAlpha(0);s.tweens.add({targets:deck,y:"-=90",alpha:1,duration:520,ease:"Back.Out",onComplete:()=>s.fxDust((b.x1+b.x2)/2,GROUND_Y+2,1.4,.8)})}
         }
-        if(now)b.g.setVisible(false);else s.tweens.add({targets:b.g,alpha:0,y:-30,duration:450});
+        if(now)b.g.setVisible(false);else{s.tweens.killTweensOf(b.g);s.tweens.add({targets:b.g,alpha:0,y:"-=30",duration:450,onComplete:()=>b.g.setVisible(false)})}
       }
     }
     /* 會出現、消失的平台（石階、出口台、補上的橋面）：走「會載人的平台」那一套，只改高度 */
@@ -228,7 +233,7 @@
       deck.push(...[X(XT.x0)+26,X(XT.x1)-26].map(x=>stoneCorbel(s,x,XT.y+28)),stoneSlab(s,X(XT.x0),XT.y,w,22))}
     if(id==="3"||id==="8"){
       const [x1,x2]=id==="3"?[X(620),X(760)]:[X(920),X(990)];
-      room.walls.push({x:(x1+x2)/2,half:(x2-x1)/2,solid:true,on:()=>!bridged(),msg:()=>"前面斷了一截，跳不過去。"});
+      room.walls.push({x:(x1+x2)/2,half:(x2-x1)/2,solid:true,gap:true,on:()=>!bridged(),msg:()=>"前面斷了一截，跳不過去。"});
     }
     function bridged(){return done()||(id==="3"?state.at.rail==="frame":state.at.bridgePic==="bridgeFrame")}
     /* 畫裡跑出來的實物（美術圖；沒載到就用下面程式畫的） */
@@ -246,7 +251,7 @@
       const x=X(690);
       guard=V.statue(s,x,GROUND_Y+2,150,"f-blind-guard");
       guard.plate=nameplate(room,V.tag(s,x,GROUND_Y-176,"盲眼守衛",{size:16}));guard.nameTag=guard.plate.t;guard.home=x;
-      room.walls.push({x,half:26,solid:true,on:()=>!done()&&!guardOpen(),msg:()=>"盲眼守衛伸手擋住路：「牌子不對，過不去。」"});
+      room.walls.push({x,half:26,solid:true,art:guard,on:()=>!done()&&!guardOpen(),msg:()=>"盲眼守衛伸手擋住路：「牌子不對，過不去。」"});
     }
     function guardOpen(){return state.at.litLamp==="card1"}
     let shownReal="";

@@ -29,6 +29,7 @@ const PRECACHE = [
   "carry.js?v=94",
   "zones.js?v=94",
   "passage.js?v=94",
+  "barrier.js?v=94",
   "zone-reset.js?v=94",
   "zone-puzzle.js?v=94",
   "zone-guard.js?v=94",

@@ -620,7 +620,7 @@ const ZONE_PARTS={
           land();playSfx("hit",{crash:true});s.fxShake(240,.007);for(let x=d.from;x<=d.to;x+=75)s.fxDust(x,GROUND_Y+2,1.2,.7)}});
       }};
     place(up);
-    room.walls.push({x:cx,half:4,solid:false,on:()=>!t.down});
+    room.walls.push({x:cx,half:4,solid:false,gap:true,on:()=>!t.down});
     return t;
   },
   /* 拉桿：唯一可以用遠程打中的機關 */
@@ -645,7 +645,7 @@ const ZONE_PARTS={
       playCue("door");s.fxShake(420,.004);
       s.tweens.add({targets:im,y:-12,duration:900,ease:"Quad.InOut",onComplete:()=>{t.open=true;im.setVisible(false);s.fxDust(d.x,GROUND_Y+2,1.6,.7)}});
     }};
-    room.walls.push({x:d.x,half:44,solid:true,on:()=>!(t.open&&room.done(d.flag))});
+    room.walls.push({x:d.x,half:44,solid:true,art:im,on:()=>!(t.open&&room.done(d.flag))});
     return t;
   },
   /* 通用開關（閥門、鏡子、鐘…先用程式畫）：敲或按上換下一個狀態 */
@@ -1164,7 +1164,7 @@ class ZoneRoom{
     this.mapT.setText(this.mapTitle).setPosition(X+70,Y+66);
   }
   /* 霧牆與高處出口鎖牆：
-     - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；高處／lockWall＝邊緣實心鎖牆，擋住二段跳與蝙蝠。
+     - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；機關、伏擊等條件擋著＝落下的鐵柵（barrier.js）。
      - 垂直開口（up／down）：不可在房內切出整面牆（會把房間切成兩半），只記錄開口位置／尺寸的霧狀態並攔截觸發。 */
   buildOpenWalls(){
     this.fogWalls=[];
@@ -1186,13 +1186,6 @@ class ZoneRoom{
         fog.sprite=typeof CastleMap!=="undefined"?CastleMap.fogSprite(s,fog):s.add.rectangle(fx,fy,fw,fh,0x8ea4d8,.38).setDepth(7.6);
         this.fogWalls.push(fog);
         if(!vertical)this.walls.push({x:fx,half:18,solid:true,isFog:true,fog,on:op.band?()=>fog.active()&&s.hero.body.bottom>op.band[0]&&s.hero.body.bottom<op.band[1]+40:fog.active});
-      }
-      if(!vertical&&!op.grate&&op.need&&(op.lockWall??((op.y??GROUND_Y)<GROUND_Y-120))){ /* lockWall:false＝這個高台出口的擋路物由房間自己畫 */
-        const lx=op.dir==="right"?w-24:24,by=op.y??GROUND_Y,shut=()=>!this.opened(op.need);
-        const wall={x:lx,half:20,solid:true,msg:()=>this.needText(op),show:shut,
-          on:()=>shut()&&this.s.hero.body.bottom<by+50}; /* 只擋站在那個高度的人，地面上不會撞到看不見的牆 */
-        wall.sprite=zoneImg(s,"z-shutter",lx,by+4,130,3.3,54).setVisible(shut()); /* 圖沒載到就畫替身，不能剩一道隱形牆 */
-        this.walls.push(wall);
       }
       /* 垂直開口還是舊式樓梯／豎井的：站到跟前按上就走（v93 不畫箭頭、不冒驚嘆號） */
       if(vertical&&op.to&&op.kind!=="door"&&Number.isFinite(op.x)){ /* 還沒做好的上下路口只有霧牆，按上由霧牆說原因 */
@@ -1631,7 +1624,7 @@ class ZoneRoom{
     const s=this.s,now=s.time.now;
     if(w.isFog){if(now-this.toldAt>=1200){this.toldAt=now;this.say0(w.fog.reason())}return}
     if(w.solid&&!w.msg||now-this.toldAt<1500)return;
-    this.toldAt=now;this.say0(w.msg?w.msg():"橋下的風太大，跳不過去。先把吊橋放下來！");
+    this.toldAt=now;w.shake?.();this.say0(w.msg?w.msg():"橋下的風太大，跳不過去。先把吊橋放下來！");
     if(w.solid)return;
     playSfx("dash");
     for(let y=GROUND_Y-30;y>GROUND_Y-230;y-=50)s.fxBurst(w.x,y,{n:6,dir:s.hero.x<w.x?Math.PI:0,spread:.5,speed:[120,320],grav:-40,colors:[0xdfe8ff,0x9fc4ff],ttl:[260,520]});
@@ -1768,7 +1761,6 @@ class ZoneRoom{
     if(this.puzzleOpen&&!s.dead)this.data.rule?.(this,this.rider);
     this.updateEntryMobs();
     this.updateAfterMobs(time);
-    for(const w of this.walls)w.sprite?.setVisible(w.show());
     this.liftView(dt);this.fadeMap(dt);this.drawGoal();this.makeRoom(b);this.yieldStick(time);
     const keys=zoneWorld(this.zoneId).keys.join();if(keys!==this.shownKeys){this.shownKeys=keys;this.thing("gate")?.keys();this.drawMap()}
     /* 頭上出現符號時，那樣東西的名字往上讓開 */

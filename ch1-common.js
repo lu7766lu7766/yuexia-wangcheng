@@ -140,13 +140,13 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
 
   if(d.style==="cliff"){ /* 右緣高崖：人被崖壁擋住，蝠飛過崖頂才上得去 */
     const x=d.x,top=d.top,w=(room.data.width||1170)+s.padR-x+20,h=B-top+80;
-    c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
+    const face=c1Stone(s,x,top+18,w,h-18,0x9298bc,2.7);
     const rock=s.add.graphics().setDepth(2.71); /* 崖面的橫向岩層和裂縫 */
     for(const [y,a,len] of [[top+74,14,70],[top+138,40,62],[top+196,8,96]]){
       rock.lineStyle(4,0x05040c,.6).lineBetween(x+a,y,x+a+len,y+7);rock.lineStyle(2,0xaab4e6,.28).lineBetween(x+a,y+5,x+a+len,y+12);
     }
     rock.lineStyle(3,0x05040c,.7).lineBetween(x+58,top+30,x+46,top+70).lineBetween(x+46,top+70,x+62,top+112);
-    room.walls.push({x:x+4,half:4,solid:true,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
+    room.walls.push({x:x+4,half:4,solid:true,art:face,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
       on:()=>s.hero.body.bottom>top+4});
     return {};
   }

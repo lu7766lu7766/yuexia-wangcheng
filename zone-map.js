@@ -718,7 +718,7 @@ function mapRailView(room,state,d){
       backgroundColor:"rgba(10,12,28,.78)",padding:{x:5,y:1}
     }).setOrigin(.5,1).setDepth(4.5);
     if(wallX){
-      room.walls.push({x:wallX,half:18,solid:true,on:()=>!room.opened("map-8")});
+      room.walls.push({x:wallX,half:18,solid:true,gap:true,on:()=>!room.opened("map-8")});
     }
     const ensureBridgeFloor=()=>{
       if(bridgeFloorAdded||!from||!to)return;
@@ -1092,7 +1092,7 @@ function mapDoorPart(room,d){
     :s.add.rectangle(d.x,GROUND_Y+6,84,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
-  room.walls.push({x:d.x,half:40,solid:true,on:()=>!room.opened(d.flag)});
+  room.walls.push({x:d.x,half:40,solid:true,art:im,on:()=>!room.opened(d.flag)});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
@@ -1213,12 +1213,11 @@ function mapTeaserBridgePart(room,d){
   const guardSeal=room.plate(980,GROUND_Y-204,"守衛房（未開）").setVisible(!repaired());
   const wallX=(d.from||560)-14;
   /* 棧道下的整條石樑、右端撐住棧道的石柱（下層走到柱子就停，碰不到棧道那一層的出口） */
-  const stone=(x,y,w,h,tint,depth)=>{
-    if(s.textures.exists("raw-floor"))s.add.tileSprite(x,y,w,h,"raw-floor").setTileScale(.34,.34).setTint(tint).setDepth(depth);
-    else s.add.rectangle(x,y,w,h,0x3a3f55,1).setDepth(depth);
-  };
+  const stone=(x,y,w,h,tint,depth)=>s.textures.exists("raw-floor")
+    ?s.add.tileSprite(x,y,w,h,"raw-floor").setTileScale(.34,.34).setTint(tint).setDepth(depth)
+    :s.add.rectangle(x,y,w,h,0x3a3f55,1).setDepth(depth);
   stone((d.walkFrom+room.data.width)/2,walk+22,room.data.width-d.walkFrom,16,0x8d97b6,2.9);
-  stone(d.pillar,(walk+base)/2+12,40,base-walk-24,0xaab4d0,3.2);
+  const pillar=stone(d.pillar,(walk+base)/2+12,40,base-walk-24,0xaab4d0,3.2);
   /* 沒補橋：缺口前一道從石樑垂到地面的鐵柵 */
   const fence=s.add.graphics().setDepth(6.6);
   fence.fillStyle(0x3a3f55,1).fillRect(wallX-20,walk+30,40,10).fillRect(wallX-20,base-60,40,8);
@@ -1227,8 +1226,8 @@ function mapTeaserBridgePart(room,d){
     fence.fillStyle(0x8d94b8,.9).fillRect(x-3,walk+30,2,base-walk-30);
   }
   fence.setVisible(!repaired());
-  room.walls.push({x:wallX,half:18,solid:true,on:()=>!repaired()&&below()},
-    {x:d.pillar,half:20,solid:true,on:below});
+  room.walls.push({x:wallX,half:18,solid:true,art:{o:fence,top:walk+30,bottom:base},shake:()=>Barrier.shake(s,fence),on:()=>!repaired()&&below()},
+    {x:d.pillar,half:20,solid:true,art:pillar,on:below});
   if(repaired()){
     room.addFloor(d.from||560,d.to||850);
     if(s.groundCollider)s.physics.world.removeCollider(s.groundCollider);
@@ -1261,9 +1260,12 @@ function mapMineDecorPart(room){
   if(s.textures.exists("m-cart"))s.add.image(580,B-30,"m-cart").setDisplaySize(74,56).setDepth(3.5);
   /* 右側裂牆：沿用 release-v84 的 crack-wall.webp */
   const wx=1122;
-  if(s.textures.exists("m-crack-wall")){
-    s.add.image(wx,B+4,"m-crack-wall").setOrigin(.5,1).setDisplaySize(102,204).setDepth(5.8);
-  }
+  const face=s.textures.exists("m-crack-wall")
+    ?s.add.image(wx,B+4,"m-crack-wall").setOrigin(.5,1).setDisplaySize(102,204)
+    :s.add.rectangle(wx,B+4,84,204,0x3b4060).setOrigin(.5,1);
+  face.setDepth(5.8);
+  /* 看得到的裂牆就擋在這裡，不讓人穿過圖、走到房邊才被看不見的東西擋住 */
+  room.walls.push({x:wx,half:26,solid:true,art:face,msg:()=>"裂牆擋著。變成狼才撞得過去。",on:()=>s.form!=="狼"&&s.hero.x<wx});
   room.plate(wx-18,B-210,"裂牆・狼撞開");
   return {};
 }
