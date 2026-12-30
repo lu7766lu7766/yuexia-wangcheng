@@ -4106,7 +4106,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(arena)this.buildBossZone();else if(field)this.buildQuestZone(zroom?{platforms:zroom.platforms.map(p=>({...p})),ledge:zroom.ledge}:qroom);else{this.buildDemoZone();this.buildBalconies()}
 
     /* 主角 */
-    this.levelSceneInit();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=Number.isFinite(this.cfg.hp)?Phaser.Math.Clamp(this.cfg.hp,1,this.maxhp):this.maxhp; /* v80 進出歇腳間帶著原本的血魔 */ this.kills = 0; this.hearts = 0;
+    this.levelSceneInit();this.moreFoeInit?.();this.gear=gearMods();this.maxhp=heroMaxHp(this.gear);this.hp=Number.isFinite(this.cfg.hp)?Phaser.Math.Clamp(this.cfg.hp,1,this.maxhp):this.maxhp; /* v80 進出歇腳間帶著原本的血魔 */ this.kills = 0; this.hearts = 0;
     this.form = "人"; this.formUntil = 0; this.face = 1; /* v23 無到期時間，只耗魔 */
     this.mana=Number.isFinite(this.cfg.mana)?Phaser.Math.Clamp(this.cfg.mana,0,100):100;this.transformCdUntil=0;this.transformCdUntilByForm={"狼":0,"蝙蝠":0,"霧":0}; /* v25 獨立冷卻，transformCdUntil僅相容舊QA */this.lastTransformAt=0;this.batRising=false;this.autoForm=null;this.wolfCam=0;this.wolfRun=null;this.fenceShake=null;this.formGlow=null;
     this.comboStage=-1;this.comboQueued=false;this.attacks=[];this.atkSeq=0;
@@ -4493,9 +4493,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
       gargoyle:{sheet:"enemy-gargoyle",pre:"gargoyle",hp:58,fly:true},
       imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
-    mobDefs.forEach(([mx,kind,elite], idx) => {
-      const stone=typeof STONE_FOES!=="undefined"?STONE_FOES[kind]:null;
-      const kd=stone?{sheet:kind,pre:kind,hp:stone.hp,fly:false}:MOB_KINDS[kind];
+    mobDefs.forEach(([mx,kind,elite,opt], idx) => { /* opt：新怪的高度等（foes-more.js） */
+      const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[kind]||typeof MORE_FOES!=="undefined"&&MORE_FOES[kind]||null;
+      const kd=stone?{sheet:kind,pre:kind,hp:stone.hp,fly:!!stone.fly}:MOB_KINDS[kind];
       if(!kd)return;
       const mh=stone?.height??{skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet];
       const tall=mh*(elite?ELITE_RULE.size:1);
@@ -4518,6 +4518,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       if(elite)this.makeElite(m,kind);
+      this.initMoreFoe?.(m,opt);
       m.setVisible(!FOES.off);msh.setVisible(!FOES.off);
       m.body.enable=!FOES.off;
       m.play(kd.pre+"-walk");
@@ -7630,7 +7631,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   /* ===== v42 盜賊第三段：真的丟出去的扳手（獨立物件）去程→折返→回手接住 ===== */
   foes(){
     const weak=this.quest?.weakTarget;
-    return [...this.mobs.getChildren(),this.boss,...weak?.body.enable?[weak]:[],...(this.bossFight?this.bossFight.letters():this.eliteBolts())];
+    return [...this.mobs.getChildren().filter(m=>!m.getData("untouchable")),this.boss,...weak?.body.enable?[weak]:[],...(this.bossFight?this.bossFight.letters():this.eliteBolts())];
   }
   attackBodies(){
     const bodies=new Map();
@@ -8030,8 +8031,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return {builder:"hammer",mechanic:"wrench",appraiser:"magic"}[this.cfg.jobKey];
   }
   damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
-    if(!m.body?.enable||m.getData("dead"))return;
-    const mul=this.stoneFoeHit?.(m,face,hit)??1,blocked=mul<1;
+    if(!m.body?.enable||m.getData("dead")||m.getData("untouchable"))return;
+    const mul=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=mul<1;
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
@@ -8077,14 +8078,15 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
       m.setData({hpBg:null,hpFill:null,warnTxt:null});
       m.play(m.getData("pre")+"-die",true);
-      const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[m.getData("kind")];
+      const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[m.getData("kind")]||m.more;
+      this.moreFoeDied?.(m);
       this.tweens.add({targets:m,alpha:0,...(stone?{}:{angle:face*24,y:m.y+10}),duration:700,ease:"Quad.In"});
       this.time.delayedCall(750,()=>{if(m.active){m.getData("shadow").destroy();m.destroy()}});
       if(m.elite){this.endEliteAct(m);this.dropEliteLook(m)}
-      if(!m.getData("practice")){
+      if(!m.getData("practice")&&!m.getData("noReward")){
         this.killReward(m);
         this.dropLoot(m.x,m.y,{kind:m.getData("kind"),elite:!!m.elite}); /* 菁英怪依 LOOT.elite 機率掉寶 */
-        if(this.mode==="explore"&&!m.elite)this.respawns.push({kind:m.getData("kind"),home:m.getData("home"),at:this.time.now+LOOT.respawn});
+        if(this.mode==="explore"&&!m.elite&&!m.getData("noRespawn"))this.respawns.push({kind:m.getData("kind"),home:m.getData("home"),opt:m.getData("opt"),at:this.time.now+LOOT.respawn});
       }
       this.drawHud();
     }else if(blocked){return}
@@ -8258,7 +8260,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
     if(typeof Carry!=="undefined")Carry.cancel(); /* 倒下：手上的東西回到原位 */
-    resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();
+    resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();this.clearMoreFoes?.();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
     this.wolfEcho?.spr.forEach(g=>g.setVisible(false));this.wolfEcho=null; /* 倒下後畫面不再更新，狼影不能定格 */
@@ -8551,13 +8553,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (m.getData("fly")&&!this.quakeAir.has(m)) m.setVelocityY(m.elite?this.eliteFloat(m):Math.sin(this.time.now/420+m.getData("phase"))*36);
       if(m.elite)this.lookElite(m);
       const stone=typeof STONE_FOES!=="undefined"?STONE_FOES[m.getData("kind")]:null;
-      m.setAngle(stone?0:Math.sin(this.time.now/460+m.getData("phase"))*2.2+(m.lean||0));
+      m.setAngle(stone||m.more?0:Math.sin(this.time.now/460+m.getData("phase"))*2.2+(m.lean||0));
       {const sh=m.getData("shadow");if(sh){sh.x=m.x;sh.setAlpha(m.getData("fly")?.25:.42)}}
       {const hb=m.getData("hpBg"),hf=m.getData("hpFill"),wt=m.getData("warnTxt");
         const hpLeft=(m.getData("hpUntil")||0)-time;
         const showHp=hpLeft>0&&m.getData("hp")>0;
         const hpAlpha=showHp?(hpLeft<500?Math.max(0,hpLeft/500):1):0;
-        const barY=m.y-(m.getData("fly")?64:74);
+        const barY=m.y-(m.getData("barDY")??(m.getData("fly")?64:74));
         if(hb){hb.setVisible(showHp).setAlpha(hpAlpha*.94).setPosition(m.x,barY)}
         if(hf){const pct=Math.max(0,Math.min(1,m.getData("hp")/(m.getData("maxhp")||40)));
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
@@ -8568,6 +8570,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
       else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}
       if(stone){this.stepStoneFoe(m,time,dt,slow,stone);return}
+      if(m.more){this.stepMoreFoe(m,time,dt,slow);return}
       if(m.elite&&this.stepElite(m,time,dt,slow))return;
       if (time < m.getData("lockUntil")) return;
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
@@ -8604,6 +8607,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         m.setVelocityX(dir * 55 * slow); m.setFlipX(dir > 0); m.play(m.getData("pre")+"-walk", true);
       }
     });
+    this.stepFoeShots?.(time,dt);
     if (this.boss && !this.boss.getData("dead") && !this.bossFight && !this.quest)
       this.boss.setFlipX(this.hero.x > this.boss.x);
     if(this.bossFight){

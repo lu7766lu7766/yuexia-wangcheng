@@ -296,7 +296,7 @@ test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成�
   assert.deepEqual(await page.evaluate(() => [S.hero, battleScene.maxhp, battleScene.cfg.sheet]), [{ lv: 9, xp: 10 }, Math.round(110 * 1.16) + 8, 'hero-mechanic-f']);
 });
 
-test('v69 場景裡沒有破圖：六種菁英怪、獎勵戰與穿滿裝備的主角都有貼圖', { timeout: 90000 }, async t => {
+test('v69 場景裡沒有破圖：每一種菁英怪、獎勵戰與穿滿裝備的主角都有貼圖', { timeout: 90000 }, async t => {
   const page = await open(t, 'appraiser', 6, '女版');
   const broken = () => page.evaluate(() => battleScene.children.list.filter(o => o.texture?.key === '__MISSING').map(o => o.type + '@' + Math.round(o.x)));
   const kinds = await page.evaluate(() => {
@@ -306,7 +306,7 @@ test('v69 場景裡沒有破圖：六種菁英怪、獎勵戰與穿滿裝備的�
     for (const kind of Object.keys(ELITES)) { const m = arena(kind, 260); step(); out.push([kind, m.elite.ring.texture.key, m.elite.glow.texture.key]); }
     return out;
   });
-  assert.deepEqual(kinds.map(k => k.slice(1)), kinds.map(() => ['elite-ring', 'dress-glow'])); assert.deepEqual(kinds.map(k => k[0]).sort(), ['boneguard', 'gargoyle', 'grimoire', 'imp', 'rollbug', 'skeleton']); /* v90 多了第 1 章的石骨兵與滾石蟲 */
+  assert.deepEqual(kinds.map(k => k.slice(1)), kinds.map(() => ['elite-ring', 'dress-glow'])); assert.deepEqual(kinds.map(k => k[0]).sort(), ['archer', 'boneguard', 'clockwork', 'gargoyle', 'ghost', 'grimoire', 'hound', 'imp', 'inkslime', 'merman', 'mimic', 'portrait', 'quill', 'raven', 'rollbug', 'rubble', 'skeleton', 'snakehead', 'spider']); /* v90 石骨兵與滾石蟲；v94 十三種新怪 */
   assert.deepEqual(await broken(), []);
   await page.evaluate(() => { S.hero.lv = 12; phaserGame.loop.wake(); startBattle(''); });
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero?.body.blocked.down && battleScene.kbReady && battleScene.eliteAlive() === 2);

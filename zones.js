@@ -223,6 +223,7 @@ const Zones={
       s.mobs.clear(false,false);
       s.heartsGroup.clear(true,true);
       for(const l of s.letters.getChildren().slice())s.destroyLetter(l);
+      s.clearFoeShots?.();
       s.letters.clear(false,false);
       s.clearAttacks?.();
       if(typeof Castle!=="undefined"&&Castle.pruneTextures)Castle.pruneTextures(s,toKey,fromZone);
@@ -1748,7 +1749,7 @@ class ZoneRoom{
     /* 狼衝中不搭平台（高度由狼衝決定），但平台從腳下升上來要托住，不然會穿過去 */
     if(s.autoForm?.form==="狼")for(const {ledge} of this.lifts)if(h.x>=ledge.x1&&h.x<=ledge.x2&&h.y>ledge.top&&h.y-ledge.top<=24){h.y=ledge.top;s.autoForm.vy=0;s.syncHeroBody()}
     for(const m of s.mobs.getChildren()){ /* 小怪也不穿牆 */
-      if(!m.body?.enable)continue;
+      if(!m.body?.enable||m.getData("noclip"))continue; /* 穿牆的幽魂、泡在坑裡的魚人、掛畫 */
       for(const w of this.walls)if(w.solid&&w.on()&&Math.abs(m.x-w.x)<w.half+20)m.x=w.x+Math.sign(m.getData("home")-w.x||1)*(w.half+20);
       if(!m.getData("fly"))for(const g of this.openGaps())if(m.x>g.from-24&&m.x<g.to+24){ /* 小怪不掉進缺口 */
         m.x=m.x<(g.from+g.to)/2?g.from-24:g.to+24;m.body.updateFromGameObject();m.setVelocityX(0);

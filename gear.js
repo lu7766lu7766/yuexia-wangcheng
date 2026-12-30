@@ -185,7 +185,8 @@ const LOOT_MOBS=["skeleton","grimoire","gargoyle","imp"],GUARD_THEME={"pro-01":"
 const lootable=g=>!!g.drop;
 /* 這隻怪身上有什麼、各幾 %：畫面、總表、實際掉落都讀這一份 */
 function lootTable(kind,{job="",elite=false}={}){
- kind=({boneguard:"skeleton",rollbug:"gargoyle"})[kind]||kind;
+ kind=({boneguard:"skeleton",rollbug:"gargoyle", /* 後來的怪沿用四種基本怪的掉落 */
+  hound:"skeleton",archer:"skeleton",merman:"gargoyle",raven:"imp",ghost:"grimoire",spider:"gargoyle",clockwork:"skeleton",mimic:"grimoire",inkslime:"grimoire",quill:"skeleton",snakehead:"imp",rubble:"gargoyle",portrait:"grimoire"})[kind]||kind;
  const own=g=>!g.job||g.job===job?1:LOOT.other,guard=Object.hasOwn(GUARD_THEME,kind);
  if(!elite&&!guard)return GEAR.filter(g=>g.drop?.[kind]).map(g=>({g,pct:g.drop[kind]*own(g)}));
  const share=guard?LOOT.guard:LOOT.elite,theme=guard?GUARD_THEME[kind]:kind,out=[];
@@ -387,7 +388,7 @@ const GEAR_SCENE={
     const v=this.cameras.main.worldView;
     if(this.respawns.length&&v.width)this.respawns=this.respawns.filter(r=>{
       if(time<r.at||r.home>v.left-80&&r.home<v.right+80)return true; /* 只在畫面外補，不會在眼前冒出來 */
-      this.spawnMobs([[r.home,r.kind]]); /* 菁英怪只在換地圖回來時重新出現 */
+      this.spawnMobs([[r.home,r.kind,false,r.opt]]); /* 菁英怪只在換地圖回來時重新出現 */
       const m=this.mobs.getChildren().at(-1);m.setAlpha(0);this.tweens.add({targets:m,alpha:1,duration:500});
       this.fxSmoke(r.home,m.y+10,.9);return false})},
   poisonHit(m,dmg){const f=Math.sign(m.x-this.hero.x)||1;m===this.boss?this.damageBoss(dmg,f,false,"proc"):this.damageMob(m,dmg,f,false,0,0,"proc")},
