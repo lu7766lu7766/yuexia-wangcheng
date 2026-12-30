@@ -5,7 +5,7 @@
 const giantGuardData=()=>guardData("ch1-giant",{startX:250,exit:100,platforms:[],
   boss:ch1GuardBoss("headless"), /* 再給一次：guardData 會把序章的左右邊界左移，這間房要用自己的座標 */
   guard:{bg:"c1g-bg-hall",exit:["giant-8","to-9"],after:["回起身廳","giant-8","to-9"],backlight:0x9fb4e8,
-    notes:["位置說明用途：冠與眼在上、核心在中、足紋在下。","金框槽一定要裝；失敗時先改亮起的第一個錯處。"]}});
+    notes:["header、main、footer 讓讀螢幕直接跳地標；沒有另外設定樣式時照寫的順序出現。","required 只擋沒填，型別交給 type；合計 5～6 與完整日徽是公所規定。"]}});
 
 /* 無頭石衛：打贏後的獎勵不走序章那套（這一關不是序章的房），進度記在本區存檔 */
 const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends GuardRoom{
@@ -159,7 +159,9 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       const s=room.s,board=room.giant,B=d.base;
       const perch=zoneImg(s,key("perch"),d.px,B+3,104,3.4,48);
       const rope=zoneImg(s,key("bird-rope"),d.x,B-34,120,6.2,30);
+      const bt=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,"<button>",{x:d.x,y:B-142,size:10,depth:6.4,color:"#dbeafe",bg:"#1e293b"}):null;
       return {r:44,glowAt:[d.x,B-60],
+        dispose:()=>bt?.destroy(),
         mark:()=>board.done()||board.heldId()?"seen":"new",
         use:()=>{
           if(board.busy)return;
@@ -381,11 +383,11 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       things:[
         {type:"giant-statue",id:"statue",x:930,s:.82},
         {type:"giant-foreman",id:"foreman",x:520,lines:[
-          "這是守廳的石巨人。牠睡太久，身上的方石都掉光了。",
-          "牠身上有三塊凹下去的淺浮雕。方石要跟浮雕對得上，牠才站得穩。",
-          "冠和眼睛在最上面，讓人一看就知道這是誰。核心在正中央，最要緊的東西放這裡，一尊只有一顆。",
-          "腳上的足紋在最下面，收尾、指路；蓋牠的人也把名號刻在腳邊。帶側鉤的是工具袋，不是牠身上的。",
-          "裝好就拉喚醒桿。裝錯了牠會坐回去，晃的地方就是錯的。"]},
+          "這是守廳的石巨人。牠身上的方石都刻著 HTML 語意標籤：<header>、<main>、<footer>。",
+          "沒有另外設定樣式時，寫在前面的先出現，標籤名不會自動幫你排位置。",
+          "讀螢幕的人可以靠 header、main、footer 直接跳地標；沒這些標籤仍可靠標題找，只是比較慢。",
+          "動力槽是 <input type=\"number\"> 與 <input type=\"text\">，槽旁標 <label>；金框 required 只擋沒填。工具袋不刻字，只是干擾件。",
+          "喚醒桿是 <button>。裝錯了牠會坐回去，一次只指第一個錯處；合計 5～6 與完整日徽是公所規定。"]},
         ...candles(360,720)]}),
 
     "giant-2":room("頭身腳",{solve:"giant-2",smallMap:true,padR:250,width:1650,carry:true,gaps:[{from:1190,to:1360}],

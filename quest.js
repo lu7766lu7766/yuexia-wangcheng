@@ -99,7 +99,9 @@ function questNotesHtml(){
     return `<details class="q-note-room"><summary>${htmlText(name)}：${htmlText(res.core||"")}</summary>${questLifeHtml(res)}<h5>${htmlText(res.heading||"")}</h5><div class="q-map">${rows}</div>${res.html?`<div class="q-result-extra">${res.html}</div>`:""}</details>`;
   };
   const prologue=ROOMS.filter(r=>S.lit.includes(r.id)).map(r=>({name:r.name,res:questResult(r.id)})).filter(n=>n.res);
-  return [...prologue,...(typeof Chapter1!=="undefined"?Chapter1.notes():[])].map(note).join("");
+  const boards=typeof Chapter1!=="undefined"&&Chapter1.solvedBoards?Chapter1.solvedBoards():[];
+  const boardHtml=boards.length?`<div class="ch1-note-boards"><h5>第 1 章解開的網頁石板（點開重看）</h5><div class="ch1-note-btns">${boards.map(b=>`<button type="button" onclick="Ch1BoardView.openSaved('${htmlText(b.zone)}','${htmlText(b.roomId)}',this)">${htmlText(b.title)}</button>`).join("")}</div></div>`:"";
+  return [...prologue,...(typeof Chapter1!=="undefined"?Chapter1.notes():[])].map(note).join("")+boardHtml;
 }
 
 /* ===== 可插換題型：統一介面 { deal(quiz,fails,last), init(quiz,deal), render(quiz,deal,state,root,api), canSubmit(quiz,deal,state), judge(quiz,deal,state,room), key(e,ctx) } ===== */
@@ -324,40 +326,58 @@ const QUEST_QUIZ={
 
   /* 選擇題：一頁可放 1～2 小題，各三選一（或 N 選一） */
   pick:{
-    deal(quiz,fails=0,last=[]){
-      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=fails>=(quiz.reduceAt??3);
+    deal(quiz,fails=0,last=[],lockedCorrect=[],missedGroups=[]){
+      const items=typeof quiz.items==="function"?quiz.items(fails,last):(quiz.items||[]),reduce=!quiz.keepCorrect&&fails>=(quiz.reduceAt??3);
       const total=reduce?(quiz.reducedCount||1):(quiz.count||2);
-      const groups=[...new Set(items.map(i=>i.group).filter(Boolean))];
-      let picked=[];
-      if(groups.length>=total){
-        for(const g of bossShuffle(groups).slice(0,total)){
-          const c=bossShuffle(items.filter(i=>i.group===g)).sort((a,b)=>last.includes(a.id)-last.includes(b.id))[0];
+      const keep=quiz.keepCorrect&&Array.isArray(lockedCorrect)?lockedCorrect.slice(0,total):[];
+      const prevSet=new Set(last||[]),usedIds=new Set([...(last||[]),...keep.map(k=>k.id)]);
+      const picked=keep.map(k=>({...k,locked:true}));
+      const needGroups=keep.map(k=>k.origItem?.group).filter(Boolean);
+      const allGroups=[...new Set(items.map(i=>i.group).filter(Boolean))];
+      // 答錯的題優先換同概念（group）的另一題，且優先避開前一次剛答錯的 id
+      const missed=quiz.keepCorrect&&Array.isArray(missedGroups)?missedGroups:[];
+      for(const g of missed){
+        if(picked.length>=total)break;
+        const cand=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id)))
+          .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)))[0];
+        if(cand)picked.push(cand);
+      }
+      if(picked.length<total&&allGroups.length>=total){
+        for(const g of bossShuffle(allGroups.filter(g=>!needGroups.includes(g)))){
+          if(picked.length>=total)break;
+          const c=bossShuffle(items.filter(i=>i.group===g&&!picked.some(p=>p.id===i.id)))
+            .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)))[0];
           if(c)picked.push(c);
         }
       }
       if(picked.length<total){
-        const rest=bossShuffle(items.filter(i=>!picked.includes(i))).sort((a,b)=>last.includes(a.id)-last.includes(b.id));
+        const rest=bossShuffle(items.filter(i=>!picked.some(p=>p.id===i.id)))
+          .sort((a,b)=>(prevSet.has(a.id)-prevSet.has(b.id))||(usedIds.has(a.id)-usedIds.has(b.id)));
         picked.push(...rest.slice(0,total-picked.length));
       }
       return picked.map(it=>{
+        if(it.locked)return it;
         const opts=it.shuffle?bossShuffle(it.options.map((label,orig)=>({label,orig}))):it.options.map((label,orig)=>({label,orig}));
-        return {...it,shownOptions:opts,ansIndex:opts.findIndex(o=>o.orig===it.ans)};
+        return {...it,origItem:it,shownOptions:opts,ansIndex:opts.findIndex(o=>o.orig===it.ans)};
       });
     },
-    init(_q,deal){return {picks:Array(deal.length).fill(null),at:0}},
+    init(_q,deal){const picks=deal.map(it=>it.locked?it.ansIndex:null),at=deal.findIndex(it=>!it.locked);return {picks,at:at<0?0:at,deal}},
     canSubmit(_q,_d,s){return !s.picks.includes(null)},
-    render(_quiz,deal,s,root,api){
+    render(quiz,deal,s,root,api){
+      if(quiz.introHtml){const intro=document.createElement("div");intro.className="q-intro-demo";intro.innerHTML=quiz.introHtml;root.append(intro)}
       const wrap=document.createElement("ul");wrap.className="q-picks";
-      wrap.innerHTML=deal.map((it,ri)=>`<li data-row="${ri}"><p class="q-pick-q">${deal.length>1?circledNum(ri)+" ":""}${htmlText(it.prompt)}</p><div class="q-pick-opts">${it.shownOptions.map((o,oi)=>`<button type="button" data-opt="${oi}" aria-pressed="false">${htmlText(o.label)}</button>`).join("")}</div></li>`).join("");
+      wrap.innerHTML=deal.map((it,ri)=>`<li data-row="${ri}"${it.locked?' class="is-locked"':""}><p class="q-pick-q">${deal.length>1?circledNum(ri)+" ":""}${it.locked?'<span class="badge ok-tag">已答對</span> ':""}${htmlText(it.prompt)}</p><div class="q-pick-opts">${it.shownOptions.map((o,oi)=>`<button type="button" data-opt="${oi}"${it.locked?" disabled":""} aria-pressed="false">${htmlText(o.label)}</button>`).join("")}</div></li>`).join("");
       root.append(wrap);
       wrap.addEventListener("click",e=>{
-        const b=e.target.closest("button[data-opt]");if(!b||!api.ready())return;b.blur();
-        this.choose(s,+b.closest("li").dataset.row,+b.dataset.opt,api);
+        const b=e.target.closest("button[data-opt]");if(!b||b.disabled||!api.ready())return;b.blur();
+        this.choose(s,+b.closest("li").dataset.row,+b.dataset.opt,api,deal);
       });
       this.sync(s,root,api);
     },
-    choose(s,ri,oi,api){
-      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri);
+    choose(s,ri,oi,api,deal){
+      const list=deal||s.deal;
+      if(list?.[ri]?.locked)return;
+      const next=s.picks.findIndex((p,k)=>p===null&&k!==ri&&!list?.[k]?.locked);
       s.picks[ri]=oi;s.at=next<0?ri:next;
       this.sync(s,api.root(),api);api.onPick?.(s.picks);
     },
@@ -369,26 +389,49 @@ const QUEST_QUIZ={
       api.syncSubmit();
     },
     judge(_quiz,deal,s){
+      const correctItems=[],wrongItems=[];
       for(let i=0;i<deal.length;i++){
         const it=deal[i];
-        if(s.picks[i]!==it.ansIndex){
-          return {ok:false,title:(deal.length>1?"第 "+(i+1)+" 題":"這一題")+"選錯了",body:`<div class="q-wrong is-text"><p>${htmlText(it.why||"再想想看哪一個最符合！")}</p></div>`};
+        if(s.picks[i]===it.ansIndex)correctItems.push(it);
+        else wrongItems.push({it,index:i,chosen:it.shownOptions[s.picks[i]]?.orig});
+      }
+      if(!wrongItems.length)return {ok:true,correctItems};
+      const first=wrongItems[0],it=first.it;
+      let demoBlock="";
+      if(typeof it.demo==="function"){
+        const d=it.demo(first.chosen,it);
+        if(d&&d.html){
+          demoBlock=`<div class="q-wrong-demo"><p class="q-wrong-demo-label">${htmlText(d.label||"石板實際顯示結果")}</p>${d.code?`<pre class="q-wrong-code">${htmlText(d.code)}</pre>`:""}<iframe class="q-wrong-frame" title="示範結果" sandbox="" referrerpolicy="no-referrer" srcdoc="${htmlText(d.html)}"></iframe></div>`;
         }
       }
-      return {ok:true};
+      return {
+        ok:false,
+        correctItems,
+        wrongGroups:wrongItems.map(w=>w.it.origItem?.group).filter(Boolean),
+        title:(deal.length>1?"第 "+(first.index+1)+" 題":"這一題")+"選錯了",
+        body:`<div class="q-wrong is-text"><p>${htmlText(it.why||"再想想看哪一個最符合！")}</p>${demoBlock}</div>`
+      };
     },
     key(e,ctx){
-      const {s,deal,is,ok,eat,api}=ctx,n=deal.length;
+      const {s,deal,is,ok,eat,api}=ctx;
+      const unlocked=deal.map((it,i)=>it.locked?-1:i).filter(i=>i>=0);
       if(e.code==="ArrowUp"||e.code==="ArrowDown"||e.code==="KeyW"||is("down")){
-        eat();if(!e.repeat){s.at=(s.at+(e.code==="ArrowUp"||e.code==="KeyW"?n-1:1))%n;this.sync(s,api.root(),api)}return true;
+        eat();
+        if(!e.repeat&&unlocked.length){
+          const pos=unlocked.indexOf(s.at),dir=e.code==="ArrowUp"||e.code==="KeyW"?-1:1;
+          s.at=unlocked[(pos<0?0:pos+dir+unlocked.length)%unlocked.length];
+          this.sync(s,api.root(),api);
+        }
+        return true;
       }
+      if(deal[s.at]?.locked&&unlocked.length)s.at=unlocked[0];
       const cols=deal[s.at]?.shownOptions?.length||0;
       if(is("left","ArrowLeft")||is("right","ArrowRight")){
-        eat();if(!e.repeat&&cols){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
-          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api)}return true;
+        eat();if(!e.repeat&&cols&&unlocked.length&&!deal[s.at]?.locked){const cur=s.picks[s.at],d=is("left","ArrowLeft")?-1:1;
+          this.choose(s,s.at,cur===null?(d>0?0:cols-1):(cur+d+cols)%cols,api,deal)}return true;
       }
       if(/^Digit[1-9]$/.test(e.code)){
-        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat)this.choose(s,s.at,idx,api);return true}
+        const idx=+e.code.slice(5)-1;if(idx<cols){eat();if(!e.repeat&&unlocked.length&&!deal[s.at]?.locked)this.choose(s,s.at,idx,api,deal);return true}
       }
       if(ok){eat();if(!e.repeat&&api.ready())api.submit();return true}
       return false;
@@ -1017,7 +1060,8 @@ class QuestRoom{
     if(this.page>=pages.length)this.page=0;
     this.page=Math.max(this.page,Math.min(this.q.answered||0,pages.length-1));
     const qdef=pages[this.page],qt=QUEST_QUIZ[qdef.type||"sort"];
-    this.deal=qt.deal(qdef,this.fails,this.last);
+    this.pageCorrect||=[];this.pageMissedGroups||=[];
+    this.deal=qt.deal(qdef,this.fails,this.last,qdef.keepCorrect?(this.pageCorrect[this.page]||[]):[],qdef.keepCorrect?(this.pageMissedGroups[this.page]||[]):[]);
     this.last=Array.isArray(this.deal)?this.deal.map(i=>i.id):[this.deal.id];
     this.fires=[0,0];
     QuestUi.quiz(this.deal,{quiz:qdef,room:r,pageIndex:this.page,pageTotal:pages.length,
@@ -1049,6 +1093,8 @@ class QuestRoom{
     save();
     if(res.ok){
       const q=this.q;
+      if(this.pageCorrect)this.pageCorrect[this.page]=[];
+      if(this.pageMissedGroups)this.pageMissedGroups[this.page]=[];
       if(this.page+1<questPages(r).length)q.answered=this.page+1;
       else q.pass=true;
       save(true);
@@ -1060,13 +1106,18 @@ class QuestRoom{
       this.advancePage();return;
     }
     this.fails++;this.fires=[0,0];playCue("quiz-wrong");
+    if(qdef?.keepCorrect){
+      this.pageCorrect||=[];this.pageMissedGroups||=[];
+      this.pageCorrect[this.page]=res.correctItems||[];
+      this.pageMissedGroups[this.page]=res.wrongGroups||[];
+    }
     for(const x of r.braziers||[])s.fxSmoke(x,r.brazierY,1.2);
     QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(r.talk.keeper)}</b>${htmlText(r.talk.hint)}</p>`:""}`,
       [["再試一次",()=>this.ask()],[r.talk.retry||"先去看看那四樣東西",()=>{this.lookBoss(false);this.tip()}]]);
   }
   passed(){
     const s=this.s,r=this.data,q=this.q;
-    q.pass=true;delete q.answered;this.pageFails=[];this.pageLast=[];save(true);QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
+    q.pass=true;delete q.answered;this.pageFails=[];this.pageLast=[];this.pageCorrect=[];this.pageMissedGroups=[];save(true);QuestUi.close();setMsg("");this.busy=true;playCue("stage-clear");
     const gc=r.scene?.braziers?.glowColors||[0xffb24a,0x7fc4ff];
     (r.braziers||[]).forEach((x,i)=>{for(let n=0;n<7;n++){
       const o=this.glow(x,r.brazierY,gc[i]||0xffd98a,1.5,12);

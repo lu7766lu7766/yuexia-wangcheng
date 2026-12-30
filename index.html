@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=93.1">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=93.1">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=93.1">
-<link rel="stylesheet" href="style.css?v=93.1">
+<link rel="manifest" href="manifest.webmanifest?v=94">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/ui/icon-192.png?v=94">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/ui/apple-touch-icon.png?v=94">
+<link rel="stylesheet" href="style.css?v=94">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -487,70 +487,88 @@ if ("serviceWorker" in navigator) {
 
 <section id="scr-student" class="hidden"></section>
 </main>
+<!-- v94 第 1 章網頁石板放大檢視：左原始碼、右 sandbox srcdoc 真實 HTML -->
+<div id="ch1BoardModal" class="hidden help-panel ch1-board-panel" role="dialog" aria-modal="true" aria-labelledby="ch1BoardTitle">
+ <div class="help-card ch1-board-card">
+  <div class="ch1-board-head">
+   <div><h2 id="ch1BoardTitle">網頁石板</h2><small id="ch1BoardFile" class="ch1-board-file"></small><span id="ch1BoardReason" class="ch1-board-reason"></span></div>
+   <button type="button" id="ch1BoardClose" class="primary">關閉</button>
+  </div>
+  <p id="ch1BoardDemo" class="ch1-demo-tip" role="status" aria-live="polite" hidden></p>
+  <div class="ch1-board-grid">
+   <ol id="ch1BoardCode" class="ch1-board-code" aria-label="原始碼"></ol>
+   <div id="ch1BoardFrameHost" class="ch1-board-frame-host"></div>
+  </div>
+  <p id="ch1BoardSrText" class="sr-only"></p>
+  <p id="ch1BoardHint" class="ch1-board-hint"></p>
+ </div>
+</div>
 <dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
  style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
  <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=93.1"></script>
-<script src="prologue.js?v=93.1"></script>
-<script src="lesson.js?v=93.1"></script>
-<script src="gear.js?v=93.1"></script>
-<script src="level.js?v=93.1"></script>
-<script src="teacher.js?v=93.1"></script>
-<script src="slots.js?v=93.1"></script>
-<script src="qr.js?v=93.1"></script>
-<script src="pass.js?v=93.1"></script>
-<script src="gates.js?v=93.1"></script>
-<script src="quest-rooms.js?v=93.1"></script>
-<script src="quest-foes.js?v=93.1"></script>
-<script src="quest-giant.js?v=93.1"></script>
-<script id="gameScript" src="game.js?v=93.1"></script>
-<script src="boss.js?v=93.1"></script>
-<script src="quest.js?v=93.1"></script>
-<script src="castle.js?v=93.1"></script>
-<script src="carry.js?v=93.1"></script>
-<script src="zones.js?v=93.1"></script>
-<script src="passage.js?v=93.1"></script>
-<script src="zone-reset.js?v=93.1"></script>
-<script src="zone-puzzle.js?v=93.1"></script>
-<script src="zone-guard.js?v=93.1"></script>
-<script src="boss-nameless.js?v=93.1"></script>
-<script src="zones-rooms.js?v=93.1"></script>
-<script src="zones-square.js?v=93.1"></script>
-<script src="trunk.js?v=93.1"></script>
-<script src="pier.js?v=93.1"></script>
-<script src="puzzle-pipes.js?v=93.1"></script>
-<script src="zone-hall-pipes.js?v=93.1"></script>
-<script src="zone-hall.js?v=93.1"></script>
-<script src="puzzle-rails.js?v=93.1"></script>
-<script src="zone-map.js?v=93.1"></script>
-<script src="puzzle-belts.js?v=93.1"></script>
-<script src="zone-sort-view.js?v=93.1"></script>
-<script src="zone-sort.js?v=93.1"></script>
-<script src="puzzle-gates.js?v=93.1"></script>
-<script src="zone-reply.js?v=93.1"></script>
-<script src="puzzle-stack.js?v=93.1"></script>
-<script src="zone-stack.js?v=93.1"></script>
-<script src="puzzle-giant.js?v=93.1"></script>
-<script src="puzzle-frames.js?v=93.1"></script>
-<script src="zone-frames-view.js?v=93.1"></script>
-<script src="zone-frames.js?v=93.1"></script>
-<script src="zone-giant-view.js?v=93.1"></script>
-<script src="zone-giant.js?v=93.1"></script>
-<script src="zone-ch1.js?v=93.1"></script>
-<script src="ch1-common.js?v=93.1"></script>
-<script src="castle-grid.js?v=93.1"></script>
-<script src="castle-map.js?v=93.1"></script>
-<script src="proof.js?v=93.1"></script>
-<script src="jobs.js?v=93.1"></script>
-<script src="world.js?v=93.1"></script>
-<script src="scene.js?v=93.1"></script>
-<script src="intro.js?v=93.1"></script>
-<script src="foes.js?v=93.1"></script>
-<script src="music.js?v=93.1"></script>
-<script src="pwa.js?v=93.1"></script>
+<script src="assets/phaser.min.js?v=94"></script>
+<script src="prologue.js?v=94"></script>
+<script src="lesson.js?v=94"></script>
+<script src="gear.js?v=94"></script>
+<script src="level.js?v=94"></script>
+<script src="teacher.js?v=94"></script>
+<script src="slots.js?v=94"></script>
+<script src="qr.js?v=94"></script>
+<script src="pass.js?v=94"></script>
+<script src="gates.js?v=94"></script>
+<script src="quest-rooms.js?v=94"></script>
+<script src="quest-foes.js?v=94"></script>
+<script src="quest-giant.js?v=94"></script>
+<script id="gameScript" src="game.js?v=94"></script>
+<script src="boss.js?v=94"></script>
+<script src="quest.js?v=94"></script>
+<script src="castle.js?v=94"></script>
+<script src="carry.js?v=94"></script>
+<script src="zones.js?v=94"></script>
+<script src="passage.js?v=94"></script>
+<script src="zone-reset.js?v=94"></script>
+<script src="zone-puzzle.js?v=94"></script>
+<script src="zone-guard.js?v=94"></script>
+<script src="boss-nameless.js?v=94"></script>
+<script src="zones-rooms.js?v=94"></script>
+<script src="zones-square.js?v=94"></script>
+<script src="trunk.js?v=94"></script>
+<script src="pier.js?v=94"></script>
+<script src="puzzle-pipes.js?v=94"></script>
+<script src="zone-hall-pipes.js?v=94"></script>
+<script src="zone-hall.js?v=94"></script>
+<script src="puzzle-rails.js?v=94"></script>
+<script src="zone-map.js?v=94"></script>
+<script src="puzzle-belts.js?v=94"></script>
+<script src="zone-sort-view.js?v=94"></script>
+<script src="zone-sort.js?v=94"></script>
+<script src="puzzle-gates.js?v=94"></script>
+<script src="zone-reply.js?v=94"></script>
+<script src="puzzle-stack.js?v=94"></script>
+<script src="zone-stack.js?v=94"></script>
+<script src="puzzle-giant.js?v=94"></script>
+<script src="puzzle-frames.js?v=94"></script>
+<script src="ch1-board.js?v=94"></script>
+<script src="ch1-board-view.js?v=94"></script>
+<script src="zone-frames-view.js?v=94"></script>
+<script src="zone-frames.js?v=94"></script>
+<script src="zone-giant-view.js?v=94"></script>
+<script src="zone-giant.js?v=94"></script>
+<script src="zone-ch1.js?v=94"></script>
+<script src="ch1-common.js?v=94"></script>
+<script src="castle-grid.js?v=94"></script>
+<script src="castle-map.js?v=94"></script>
+<script src="proof.js?v=94"></script>
+<script src="jobs.js?v=94"></script>
+<script src="world.js?v=94"></script>
+<script src="scene.js?v=94"></script>
+<script src="intro.js?v=94"></script>
+<script src="foes.js?v=94"></script>
+<script src="music.js?v=94"></script>
+<script src="pwa.js?v=94"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
