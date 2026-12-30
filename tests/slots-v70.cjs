@@ -58,13 +58,13 @@ test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，
   await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.locator('#slotList .slot').nth(3).click();
-  assert.match(await page.textContent('#slotStatus'), /已存到第 4 格/); assert.match(await page.locator('#slotList .slot').nth(3).textContent(), /建城師（男）・112 班・Lv 7・2\/5 房.*目前這局/);
+  assert.match(await page.textContent('#slotStatus'), /已存到第 4 格/); assert.match(await page.locator('#slotList .slot').nth(3).textContent(), /攻城師（男）・112 班・Lv 7・2\/5 房.*目前這局/);
   assert.deepEqual((await slots(page)).map((s, i) => s && [i, ...s]).filter(Boolean), [[3, 'builder', '112', 2, 7]]);
   await page.click('#slotClose'); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), false);
   assert.equal(await page.evaluate(() => unsaved()), false); assert.deepEqual(page.asked, []);
   const b = await page.newTab();
   assert.equal(await b.evaluate(() => S.lit.length), 0, '另一個分頁沒有進行中的局');
-  assert.match(await b.textContent('#btnContinue'), /^接著上次的冒險：建城師（男）・112 班・Lv 7・2\/5 房$/); assert.equal(await b.textContent('#loadNote'), '讀取紀錄（1/10）');
+  assert.match(await b.textContent('#btnContinue'), /^接著上次的冒險：攻城師（男）・112 班・Lv 7・2\/5 房$/); assert.equal(await b.textContent('#loadNote'), '讀取紀錄（1/10）');
   await b.click('#btnLoad'); assert.equal(await b.locator('#slotList .slot:disabled').count(), 9);
   await b.locator('#slotList .slot[data-slot="3"]').click(); await ready(b);
   assert.deepEqual(await b.evaluate(() => [S.job, S.gender, S.cls, S.lit, S.hero.lv, S.moonShards, S.loot.own.includes('b-moon'), S.clues, unsaved()]),
@@ -80,7 +80,7 @@ test('v70 十格各自獨立：蓋掉別格、讀取或開新局會不見的進�
   await play(page, 'appraiser', '301');
   await page.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); openSlots('save'); });
   page.answer = false; await page.locator('#slotList .slot').first().click();
-  assert.match(page.asked[0][1], /第 1 格已經有紀錄：\n建城師（男）・112 班/); assert.deepEqual((await slots(page))[0], ['builder', '112', 1, 1]);
+  assert.match(page.asked[0][1], /第 1 格已經有紀錄：\n攻城師（男）・112 班/); assert.deepEqual((await slots(page))[0], ['builder', '112', 1, 1]);
   await page.locator('#slotList .slot').nth(9).click(); assert.equal(page.asked.length, 1, '空格不用問');
   await page.locator('#slotList .slot').nth(9).click(); assert.equal(page.asked.length, 1, '存回自己那一格不用問');
   await page.evaluate(() => { closeSlots(); S.lit.push('pro-04'); });
