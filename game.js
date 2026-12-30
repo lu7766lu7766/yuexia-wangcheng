@@ -2476,7 +2476,7 @@ updateSkillUI();
   if(!zone||!base||!knob)return;
   let pid=null,cx=0,cy=0,doorArmed=true;
   const scaleOf=()=>TouchLayout.scaleOf("joy");
-  const R=()=>Math.max(34,Math.min(52,base.offsetWidth/2))*scaleOf();
+  const R=()=>Math.max(34,Math.min(Math.max(52,base.offsetWidth*.36),base.offsetWidth/2))*scaleOf(); /* 平板的大搖桿行程跟著放大；手機仍是 52px */
   function setKnob(dx,dy){const k=scaleOf();dx/=k;dy/=k;knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`}
   function placeBase(x,y){
     const zr=zone.getBoundingClientRect(),bd=TouchLayout.bounds(),br=base.offsetWidth*scaleOf()/2;
@@ -8452,6 +8452,12 @@ document.addEventListener("touchmove",e=>{
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("dblclick",e=>e.preventDefault());
 function refreshScale(){if(phaserGame&&phaserGame.scale)phaserGame.scale.refresh()}
+/* 直拿平板按過「直著也能玩」：這次開著的期間不再擋畫面（手機沒有這顆鈕） */
+(function initRotateOk(){
+  const key="wangcheng-portrait-ok",on=()=>document.body.classList.add("rotate-ok");
+  try{if(sessionStorage.getItem(key))on()}catch(_){}
+  $("rotateOk")?.addEventListener("click",()=>{on();try{sessionStorage.setItem(key,"1")}catch(_){}});
+})();
 addEventListener("resize",refreshScale);
 addEventListener("orientationchange",()=>setTimeout(refreshScale,120));
 if(window.visualViewport)visualViewport.addEventListener("resize",refreshScale);
