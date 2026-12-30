@@ -156,7 +156,7 @@ test('pro-05 完整流程：作答時無預覽、送出後才畫石板、答錯�
   await fight(page);
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2800);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   /* 第二拍只留一句話；完整對照表收在線索頁 */
   await primary(page);
   assert.match(await page.textContent('.q-core'), /HTML/);
@@ -243,7 +243,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await primary(page);
     await fight(page);
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
     await checkBox(page, 'pro-05 result', { touch, minBtnH: 44 });
     await primary(page);
     await checkBox(page, 'pro-05 result 2', { touch, minBtnH: 44 });

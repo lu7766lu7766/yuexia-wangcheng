@@ -138,13 +138,14 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
     const z = Castle.zone('pro-02');
     const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open', 'room-reset'];
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]), tex: Object.values(HALL_TEX),
-      sfx: sfx.map(n => [n, SFX_FILES[n]?.v]) };
+      sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 10);
-  assert.equal(r.built.length, 10);
+  assert.equal(r.rooms.length, 14); /* v94 加了四間跑圖房 */
+  assert.equal(r.built.length, 14);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const [n, v] of r.sfx) { assert.equal(v, 85, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx85/${n}-1.wav`); }
+  assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
+  r.tex.push(...r.sfx);
   for (const f of [...r.tex, 'puzzle-pipes.js', 'zone-puzzle.js', 'zone-guard.js', 'zone-hall-pipes.js', 'zone-hall.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
@@ -168,6 +169,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await shot(page, `${key}-${job}-solved`);
       await textures(key);
       await page.waitForTimeout(1100);
+      if (key === 'hall-2') { /* v94 第 2 房出去是郵道長橋（跑圖走法在 run-v94），走到橋的盡頭接第 3 房 */
+        await edge(page, 'hall-r1', 'right');
+        await page.evaluate(() => { const s = battleScene; s.hero.setPosition(3400, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 3400; });
+      }
       await edge(page, next, 'right');
     }
     await solveRoom(page, 'hall-5');
@@ -346,7 +351,7 @@ test('v85 守衛房：原本的題目→必戰→打贏點亮並結算四條線�
   await shot(page, 'hall-9-fight');
   assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-02')));
   await shot(page, 'hall-9-card');
   const text = await page.textContent('#questUi');
@@ -364,7 +369,7 @@ test('v85 舊存檔已點亮信使大廳：進大廳不被丟進守衛房、門�
   await enterHall(page, 'hall-2');
   assert.equal((await world(page)).solved.includes('hall-2'), false);
   await use(page, (await shortest(page))[0]); /* 機關可自由玩 */
-  await edge(page, 'hall-3', 'right'); /* 沒解開也走得過去 */
+  await edge(page, 'hall-r1', 'right'); /* 沒解開也走得過去：出去是郵道長橋 */
   await go(page, 'hall-1');
   await press(page, 'to-guard');
   await inRoom(page, 'hall-9');

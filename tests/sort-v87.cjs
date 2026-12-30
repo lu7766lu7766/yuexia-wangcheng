@@ -352,7 +352,7 @@ test('v87 守衛房：原本的題目→必戰→打贏點亮結算→回分揀�
   await shot(page, 'sort-9-fight');
   await small(page, '戰鬥中');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-04')));
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.waitForTimeout(600);

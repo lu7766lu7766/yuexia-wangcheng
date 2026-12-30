@@ -107,3 +107,15 @@ test('啟動途中繪圖環境就被收回也能救回；每次都被收回時�
     await page.waitForFunction(() => !document.getElementById('scr-title').classList.contains('hidden'));
   }));
 });
+
+test('重新整理時網頁還沒讀完就先接回上一局：不出錯，照樣站回遊戲裡', { timeout: 60000 }, async t => {
+  const { page } = await open(t), errors = [];
+  await enter(page); await ready(page);
+  page.on('pageerror', e => errors.push(e.message));
+  /* 最後一支程式慢 6 秒才到：引擎要等網頁讀完才建畫布，續玩卻已經開始 */
+  await page.route('**/pwa.js*', async route => { await new Promise(done => setTimeout(done, 6000)); await route.fallback(); });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => typeof phaserGame !== 'undefined' && !!phaserGame && !phaserGame.canvas && document.readyState === 'loading', null, { timeout: 20000 });
+  await ready(page, 'mechanic', 30000); fine(await look(page));
+  assert.deepEqual(errors, []);
+});

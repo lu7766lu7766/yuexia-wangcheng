@@ -67,19 +67,20 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   assert.deepEqual([before.hp, before.arena], [2000, 1160]);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); }); assert.equal(await page.evaluate(() => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await page.evaluate(() => battleScene.damageBoss(9999, 1, true));
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, quest: questState('pro-01'), gear: S.equipment.length, shards: S.moonShards, xp: S.hero.xp, lv: S.hero.lv, text: $('questUi').textContent }));
   assert.deepEqual([got.lit, got.quest.pass, got.quest.lose], [['pro-01'], false, 0]); assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
   /* 第一拍只給戰利品；第二拍一句話＋生活例子，完整對照表收進線索頁 */
   assert.equal((got.text.match(/經驗/g) || []).length, 1);
   await primary(page); assert.match(await page.textContent('.q-core'), /手機[\s\S]*連線/);
   assert.match(await page.evaluate(() => questNotesHtml()), /本機[\s\S]*伺服器/);
-  await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
+  await primary(page); await primary(page); /* v94：今天記住 → 接下來 → 離開 */
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
   /* 重玩：打贏只給裝備與經驗，不會再點亮一次或再拿碎片 */
   await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可選再挑戰或看教材');
   await page.evaluate(() => { closeRoomPanel(); startQuest(); }); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down && QuestUi.open === false);
   await toPass(page); await fight(page); await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [1, got.shards]);
 });
 
@@ -101,7 +102,7 @@ test('v72 倒下可以立刻再戰，不必重答；守衛越打越弱但有下�
   for (let n = 0; n < 3; n++) {
     seen.push(await page.evaluate(() => battleScene.quest.maxhp));
     await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); if (!battleScene.dead) { battleScene.time.now += 5000; battleScene.hurtHero(99, battleScene.hero.x + 40); } });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 }); assert.equal(await page.evaluate(() => questState('pro-01').pass), true);
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 9000 }); assert.equal(await page.evaluate(() => questState('pro-01').pass), true);
     await primary(page); await page.waitForFunction(() => battleScene.quest.phase === 'fight' && !battleScene.dead && battleScene.hp === battleScene.maxhp, null, { timeout: 8000 });
   }
   seen.push(await page.evaluate(() => battleScene.quest.maxhp));
@@ -124,7 +125,7 @@ test('v72 進度跟著紀錄格與班級；揮武器也敲得到機關；打贏�
 
 test('v72 倒下後可以先回長廊：考驗進度還在，回來直接迎戰守衛', { timeout: 90000 }, async t => {
   const page = await open(t); await toPass(page); await fight(page);
-  await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 });
+  await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 9000 });
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelectorAll('#questUi .q-foot button')[1].click(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); assert.deepEqual(await page.evaluate(() => [S.lit.length, questState('pro-01').pass, questState('pro-01').found.length]), [0, true, 4]);
   await page.evaluate(() => openRoom('pro-01')); await inQuest(page); await page.evaluate(() => battleScene.quest.meetStatue()); await next(page);
@@ -141,7 +142,7 @@ test('v72 在城門裡匯入別的進度：回遊戲從長廊重新開始，不�
 
 for (const lost of [false, true]) test(`v72 ${lost ? '倒下後' : '開戰中'}換職業頁匯入別班進度、回主選單再按「回到剛才的冒險」，也從長廊重新開始`, { timeout: 60000 }, async t => {
   const page = await open(t); await toPass(page); await fight(page);
-  if (lost) { await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 9000 }); }
+  if (lost) { await page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(99, battleScene.hero.x + 40); }); await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 9000 }); }
   await page.evaluate(() => { openMenu(); }); await page.evaluate(async () => { closeMenu(false); await showSelect(); applyClass('301'); afterStateChange(); backToTitle(); });
   await page.evaluate(() => continueGame());
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 20000 });
@@ -175,9 +176,9 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await lookAll(page); await ask(page); await check('試煉盤'); await page.evaluate(() => QuestUi.notes()); await check('線索'); await page.evaluate(() => { QuestUi.notes(); battleScene.quest.fails = 1; });
   await answer(page, false); await check('答錯'); await primary(page); await answer(page, true); await fight(page);
   assert.deepEqual(await page.evaluate(() => { const b = $('questBar').getBoundingClientRect(); return [...document.querySelectorAll('#domHud, .hud-ico')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.id || e.textContent); }), [], '守衛血條不壓到角色狀態與按鈕');
-  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await check('結算');
+  await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 }); await check('結算');
   await primary(page); await check('結算第二拍');
-  await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
+  await primary(page); await check('接下來'); await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });
 
 test('手機出題保留左上血條並隱藏戰鬥鍵，按「先離開」恢復戰鬥鍵', { timeout: 60000 }, async t => {

@@ -196,7 +196,7 @@ test('城樓怪物：解開才出現、離每扇門 250 以上、打退才開門
   assert.equal(mobs.length, 3); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
   assert.equal(await run(page, () => { T.put(1060); BattleInput.axisX = 1; T.step(30); BattleInput.axisX = 0; return T.q().key; }), 'tower2');
   assert.match(await run(page, () => $('tutorialMsg').textContent), /怪物守著門/);
-  await run(page, () => { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); });
+  await run(page, () => { for (let wave = 0; wave < 2; wave++) { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); } }); /* v94 兩波 */
   assert.ok((await solved(page)).includes('tower2-fight'));
   await go(page, 'tower2'); await run(page, () => T.step(60));
   assert.equal(await run(page, () => battleScene.mobs.getChildren().length), 0);
@@ -501,7 +501,7 @@ test('鐘樓怪物：解開雙升降台才出現、離門 250 以上、打退才
   assert.equal(mobs.length, 3); for (const [kind, gap] of mobs) assert.ok(gap >= 250, kind + ' 離門 ' + gap);
   assert.equal(await run(page, () => { T.put(1060, 212); T.step(6); $('tutorialMsg').textContent = ''; BattleInput.axisX = 1; T.step(30); BattleInput.axisX = 0; return T.q().key; }), 'belfry2');
   assert.match(await run(page, () => $('tutorialMsg').textContent), /怪物守著門/);
-  await run(page, () => { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); });
+  await run(page, () => { for (let wave = 0; wave < 2; wave++) { for (const m of battleScene.mobs.getChildren()) battleScene.damageMob(m, 999, 1, false); T.step(90); } }); /* v94 兩波 */
   assert.ok((await solved(page)).includes('belfry2-fight'));
 });
 
@@ -716,9 +716,9 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('v83 手機 ' + w + '×' + h
   await go(page, 'belfry2');
   const banner = await run(page, () => {
     T.step(2); const b = document.getElementById('roomBanner').getBoundingClientRect(), c = battleScene.game.canvas.getBoundingClientRect(), g = T.q().goalT;
-    return { top: b.top, goalBottom: c.top + (g.y + g.height) * c.height / 540 };
+    return { top: b.top, bottom: b.bottom, goalTop: c.top + g.getBounds().y * c.height / 540, goalBottom: c.top + g.getBounds().bottom * c.height / 540 };
   });
-  assert.ok(banner.top >= banner.goalBottom - 1, JSON.stringify(banner));
+  assert.ok(banner.bottom <= banner.goalTop + 1 || banner.top >= banner.goalBottom - 1, JSON.stringify(banner)); /* v94 橫幅在最上面一格 */
   const r = await run(page, () => {
     T.q().phase = 'explore'; T.put(830, 212); T.step(90);
     const s = battleScene, q = T.q(), c = s.game.canvas.getBoundingClientRect(), tip = document.querySelector('.tip-row').getBoundingClientRect(), mark = s.heroMark.im.getBounds();

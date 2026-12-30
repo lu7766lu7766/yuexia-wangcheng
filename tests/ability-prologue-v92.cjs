@@ -288,7 +288,8 @@ const back = (page, key) => run(page, key => { returnAbility(key); T.step(10); }
 const arts = page => run(page, () => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
 async function die(page) {
   await run(page, () => { T.wake(); battleScene.hurtHero = Object.getPrototypeOf(battleScene).hurtHero; battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(4, battleScene.hero.x + 60); });
-  await page.waitForFunction(() => !battleScene.dead && battleScene.hp > 1 && battleScene.hero.body.blocked.down, null, { timeout: 15000 });
+  /* v94 有存檔點時倒下會換房：場景重開的那一瞬間 battleScene 是空的 */
+  await page.waitForFunction(() => battleScene?.hero?.body && !battleScene.dead && battleScene.hp > 1 && battleScene.hero.body.blocked.down, null, { timeout: 15000 });
 }
 
 test('破管出口：先在別區拿到霧，沒拿回管節也走不掉；過了破管能力被老師放回，要退回來重拿；從第 7 房回來不必再做', { timeout: 200000 }, async t => {
