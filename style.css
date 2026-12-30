@@ -3447,3 +3447,55 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  .ch1-board-frame{min-height:165px}
 }
 @media (prefers-reduced-motion:reduce){.ch1-board-panel .ch1-board-card{animation:none!important}}
+
+/* ===== v94 知識卡（lore.js）：角落滑出卡、細看、「線索」頁收集；字最小 14px ===== */
+#loreCard{position:fixed;z-index:20;display:block;width:clamp(264px,44vw,340px);height:auto;min-height:0;margin:0;padding:6px 10px 7px;
+ border:3px double var(--gold);border-image:none;border-radius:4px;outline:1px solid #000;outline-offset:0;
+ background:linear-gradient(180deg,rgba(26,33,82,.97),rgba(10,14,42,.97));box-shadow:0 8px 22px #000b;
+ color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:14px;font-weight:400;letter-spacing:0;line-height:1.36;
+ text-align:left;text-shadow:0 1px 2px #000;white-space:normal;overflow-wrap:anywhere;cursor:pointer;animation:lore-in-left .32s ease-out}
+#loreCard[hidden]{display:none}
+@media (min-width:900px) and (min-height:600px){#loreCard{width:366px;font-size:15px}#loreCard .lore-title{font-size:20px}}
+#loreCard[data-side="right"]{animation-name:lore-in-right}
+#loreCard.is-calm{animation:none}
+#loreCard span,#loreCard b{display:block}
+#loreCard i{font-style:normal;font-weight:700;color:#9fd4ff;margin-right:6px}
+#loreCard .lore-kicker{display:flex;align-items:center;gap:5px;color:var(--gold2);font-weight:700}
+#loreCard .lore-kicker em{margin-left:auto;font-style:normal;font-weight:400;color:var(--mut);white-space:nowrap}
+#loreCard .lore-title{font-family:"Noto Serif TC","PMingLiU",serif;font-size:17px;line-height:1.3;color:var(--gold2);margin:1px 0 2px}
+#loreCard .lore-line{margin-top:1px}
+#loreCard .lore-bonus{margin-top:5px;padding-top:4px;border-top:1px solid #c9a22766;color:#ffe58a;font-weight:700}
+@keyframes lore-in-left{from{transform:translateX(-115%);opacity:0}to{transform:none;opacity:1}}
+@keyframes lore-in-right{from{transform:translateX(115%);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#loreCard{animation:none!important}}
+.lore-kicker svg,.lore-chip svg,.q-lore svg{width:14px;height:14px;flex:0 0 14px}
+#loreCard code,.lore-detail code,#loreBook code,.q-lore code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:1em;letter-spacing:0;
+ background:rgba(122,184,255,.16);border-radius:3px;padding:0 3px;color:#d6ecff}
+.lore-panel{z-index:93;padding:10px}
+.lore-detail{width:min(560px,96vw);max-height:calc(100dvh - 20px);overflow-y:auto;padding:14px 18px;text-align:left;line-height:1.6;
+ background:linear-gradient(180deg,#171e4a,#0a0f2e);border:3px double var(--gold);border-radius:4px;box-shadow:0 18px 60px #000c;overflow-wrap:anywhere}
+.lore-detail .lore-kicker{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mut);font-size:14px}
+.lore-detail .lore-kicker svg{color:var(--gold2)}
+.lore-detail h2{margin:2px 0 8px;text-align:center;font-size:22px}
+.lore-part{display:grid;grid-template-columns:5.2em 1fr;gap:8px;padding:7px 0;border-top:1px solid #c9a22744}
+.lore-part i{font-style:normal;font-weight:700;color:#9fd4ff;font-size:15px}
+.lore-detail .lore-part p{margin:0;font-size:16px;line-height:1.6;text-align:left}
+.lore-detail .lore-close{display:block;margin:8px auto 0;min-width:140px;min-height:44px}
+@media (min-width:900px) and (min-height:600px){.lore-detail{width:660px;padding:20px 28px}.lore-detail h2{font-size:28px}.lore-part i{font-size:17px}.lore-detail .lore-part p{font-size:19px}}
+/* 「線索」頁：線索欄與知識卡兩張卡片上下排，整頁一起捲 */
+.tools-pane[data-tools-pane="clues"]{justify-content:flex-start;overflow-y:auto}
+.tools-pane[data-tools-pane="clues"]>.card{flex:0 0 auto;height:auto;max-height:none}
+.tools-pane .card.lore-book{justify-content:flex-start;gap:4px}
+#loreJump{min-height:44px;margin:0;padding:2px 14px;font-size:15px;color:var(--gold2)}
+#loreJump:empty{display:none}
+#loreBook h3{margin:0 0 2px;color:var(--gold2)}
+#loreBook .lore-region{width:100%}
+#loreBook h4{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:16px;color:var(--gold2);text-align:left;border-bottom:1px solid #c9a22755}
+#loreBook h4 span{color:var(--mut);font-weight:400;font-size:14px}
+#loreBook .lore-full{margin-left:auto;font-style:normal;font-size:14px;color:#241a02;background:linear-gradient(180deg,#f3d27a,#c9a227);border-radius:3px;padding:0 8px;text-shadow:none}
+.lore-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:5px}
+#loreBook .lore-chip{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0;padding:3px 8px;font-size:14px;line-height:1.35;letter-spacing:0;text-align:center}
+#loreBook .lore-chip.is-locked{border:1px dashed #59638f;border-radius:4px;color:#8f9ac4;background:rgba(5,8,24,.55)}
+/* 守衛答錯：指回相關的那張卡 */
+.q-lore{margin:8px 0 0!important;text-align:center}
+.q-lore button{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:2px 12px;font-size:15px;letter-spacing:0;color:var(--gold2)}
