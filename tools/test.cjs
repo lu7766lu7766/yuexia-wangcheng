@@ -48,7 +48,7 @@ const LOG = path.resolve(val('log', path.join(os.tmpdir(), 'yunxia-test-' + proc
 for (const f of fs.readdirSync(LOG)) if (f.endsWith('.tap')) fs.unlinkSync(path.join(LOG, f));
 const git = (...a) => spawnSync('git', ['-C', ROOT, ...a]).stdout?.toString().trim() || '';
 const env = { ...process.env }; for (const k of Object.keys(env)) if (/SHOT/.test(k) || k === 'BROWSER') delete env[k];
-const jobs = +val('jobs', Math.max(2, Math.min(6, Math.floor(os.cpus().length / 2))));
+const auto = Math.max(2, Math.min(6, Math.floor(os.cpus().length / 2))), jobs = Math.max(1, Math.floor(+val('jobs', auto)) || 1); /* 寫 0 或亂寫也至少跑一份，不可以一條都沒跑就回報成功 */
 console.log(`受測 ${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain', '-uno') ? '（有未提交修改）' : ''}　${files.length} 檔分成 ${units.length} 份，同時 ${jobs} 份　紀錄 ${LOG}`);
 
 /* 全機共用名額：好幾個代理同時測試時，全部加起來最多 6 份，免得電腦過載讓大家一起變慢、誤判逾時。
@@ -56,7 +56,8 @@ console.log(`受測 ${git('rev-parse', '--short', 'HEAD')}${git('status', '--por
 const SLOTS = path.join(os.tmpdir(), 'yunxia-test-slots'), MAX = 6; fs.mkdirSync(SLOTS, { recursive: true });
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const mine = new Set(); process.on('exit', () => { for (const f of mine) fs.rmSync(f, { force: true }); });
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
+const kids = new Set(); /* 被中斷時先把正在跑的子程序收掉，才放掉名額 */
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const k of kids) k.kill('SIGTERM'); setTimeout(() => process.exit(130), 1500); });
 const slot = async () => {
   for (;;) {
     for (let i = 0; i < MAX; i++) {
@@ -76,14 +77,15 @@ const runNow = (u, real) => new Promise(done => {
   a.push('--test', '--test-concurrency=1', '--test-reporter=tap');
   if (u.only) a.push('--test-name-pattern=' + u.only.map(esc).join('|'));
   if (u.skip?.length) a.push('--test-skip-pattern=' + u.skip.map(esc).join('|'));
-  spawn(process.execPath, [...a, 'tests/' + u.file], { cwd: ROOT, env: { ...env, TURBO: real ? '' : '1' }, stdio: ['ignore', fd, fd] }).on('close', code => {
-    fs.closeSync(fd);
+  const kid = spawn(process.execPath, [...a, 'tests/' + u.file], { cwd: ROOT, env: { ...env, TURBO: real ? '' : '1' }, stdio: ['ignore', fd, fd] }); kids.add(kid);
+  kid.on('close', (code, signal) => {
+    kids.delete(kid); fs.closeSync(fd);
     const s = fs.readFileSync(out, 'utf8'), res = [];
     for (const m of s.matchAll(/^(not )?ok \d+ - (.*?)( # (?:SKIP|TODO).*)?\n  ---\n  duration_ms: ([\d.]+)/gm)) res.push({ name: m[2].replace(/\\(.)/g, '$1'), ok: !m[1], skip: !!m[3], s: +m[4] / 1000 });
     /* 整個檔當掉時，node 會用檔名回報一條；檔名不是測試，成功時不算數、失敗時整份重跑 */
     const whole = res.findIndex(r => r.name === 'tests/' + u.file);
     if (whole >= 0) res.splice(whole, 1);
-    if (code && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 });
+    if ((code || signal || !res.length) && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 }); /* 被中斷、或一條都沒跑到，都算沒過 */
     done({ res, out });
   });
 });
@@ -108,7 +110,7 @@ const runNow = (u, real) => new Promise(done => {
     while (k < retry.length) {
       const f = retry[k++], whole = f.name.startsWith('('), { res, out } = await run(whole ? f.u : { file: f.u.file, only: [f.name] }, true);
       const bad = res.filter(r => !r.ok);
-      if (!res.length || bad.length) { failed.push({ ...f, out }); console.log(`✗ 沒過　${f.u.file}　${f.name}`); }
+      if (!res.some(r => r.ok && !r.skip) || bad.length) { failed.push({ ...f, out }); console.log(`✗ 沒過　${f.u.file}　${f.name}`); }
       else { odd.push(f); total.pass += whole ? res.length : 1; }
     }
   }));

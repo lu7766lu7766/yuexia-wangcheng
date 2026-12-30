@@ -790,12 +790,11 @@ const MORE_SCENE={
   moreG(){this.eliteDrawn=true;return this.eliteG||=this.add.graphics().setDepth(8.7)},
   moreBand(x0,x1,floor,p,high=10){
     const g=this.moreG(),w=Math.abs(x1-x0),l=Math.min(x0,x1);
-    if(high>12){g.fillStyle(0xff2d45,.07+.13*p).fillRect(l,floor-high,w,high);g.lineStyle(2,0xffb0ba,.25+.5*p).strokeRect(l,floor-high,w,high)}
-    g.fillStyle(0xff4b56,.17+.3*p).fillRect(l,floor-9,w,10);g.lineStyle(2,0xffd2b1,.6+.35*p).lineBetween(l,floor-10,l+w,floor-10);
+    dangerBand(g,l,floor-Math.max(high,10),w,Math.max(high,10)+1,.15+.75*p);
   },
   moreSpot(x,y,rx,p){
     const g=this.moreG();
-    g.fillStyle(0xff2d45,.18+.3*p).fillEllipse(x,y,rx*2,20);g.lineStyle(3,0xffd0d6,.45+.5*p).strokeEllipse(x,y,rx*2*(1.45-.45*p),20*(1.45-.45*p));
+    dangerSpot(g,x,y,rx,20,p);
   },
   moreAim(x0,y0,x1,y1,p){
     const g=this.moreG(),len=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/(len||1),uy=(y1-y0)/(len||1);

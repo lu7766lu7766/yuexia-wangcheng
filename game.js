@@ -2359,7 +2359,7 @@ function gameOnScreen(){return !document.hidden&&!$("scr-game").classList.contai
 /* 以「前景中連續幾秒沒有進展」計算：主執行緒忙著編譯時計時器只會補一次，不會誤判 */
 function watchBoot(){
   clearInterval(bootTimer);bootIdle=0;
-  bootTimer=setInterval(()=>{if(gameOnScreen()&&++bootIdle>=BOOT_STALL)recoverGame()},1000);
+  bootTimer=setInterval(()=>{if(gameOnScreen()&&document.readyState!=="loading"&&++bootIdle>=BOOT_STALL)recoverGame()},1000);
 }
 function bootDone(){clearInterval(bootTimer);bootTimer=0}
 function bootFailed(){
@@ -2375,6 +2375,7 @@ function destroyGame(){
   /* v84 大地圖的房間：重建後站回原地（站在地面或台子上才記高度） */
   if(castleOn()&&s?.quest?.zoneId&&s.hero?.active&&s.hero.body.blocked.down)Castle.spot={room:s.quest.key,x:Math.round(s.hero.x),y:Math.round(s.hero.y)};
   resetBattleInput();
+  if(!old.isBooted)old.dropped=true; /* 網頁還沒讀完、畫布還沒建：建好的那一刻自己收掉，才不會多一張畫布 */
   const canvases=[];
   try{for(const k of old.textures.getTextureKeys())for(const src of old.textures.get(k).source)if(src.image instanceof HTMLCanvasElement&&src.image!==old.canvas)canvases.push(src.image)}catch(e){}
   for(const step of [()=>old.scene.stop("Explore"),()=>{old.removeCanvas=true;old.runDestroy()},()=>old.loop.stop()])
@@ -2426,12 +2427,12 @@ function startExplore(force){
     showTip($("tutorialMsg"),""); return;
   }
   battleActive=true;
-  if(gameLost()||exploreBooting())destroyGame(); /* 沿用不了：重新開一個 */
+  if(gameLost()||exploreBooting()&&phaserGame.isBooted)destroyGame(); /* 沿用不了：重新開一個 */
   watchBoot();
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:syncGameClock},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{if(game.dropped){game.destroy(true);return}syncGameClock(game);Sharp.attach(game)}},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -2440,7 +2441,8 @@ function startExplore(force){
     phaserGame.registry.set("battleData",data); /* 先給進場資料：下面任何一步出錯都不能讓場景拿到空資料 */
     watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
     requestAnimationFrame(()=>refreshScale());
-  }else{
+  }else if(!phaserGame.isBooted)phaserGame.registry.set("battleData",data); /* 網頁還沒讀完，引擎在等：沿用同一個，換成最新的進場資料 */
+  else{
     phaserGame.scale.refresh();
     requestAnimationFrame(()=>refreshScale());
     if(!force&&!heroChanged()&&phaserGame.scene.isPaused("Explore")){setBooting(false);bootDone();resumeExplore();

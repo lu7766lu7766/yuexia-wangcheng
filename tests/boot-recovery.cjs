@@ -119,3 +119,15 @@ test('重新整理時網頁還沒讀完就先接回上一局：不出錯，照�
   await ready(page, 'mechanic', 30000); fine(await look(page));
   assert.deepEqual(errors, []);
 });
+
+test('網頁讀很久（超過卡住的判定時間）也只有一張畫布，換過角色再進也一樣', { timeout: 90000 }, async t => {
+  const { page } = await open(t), errors = [];
+  await enter(page); await ready(page);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/pwa.js*', async route => { await new Promise(done => setTimeout(done, 16000)); await route.fallback(); });
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => typeof phaserGame !== 'undefined' && !!phaserGame && !phaserGame.isBooted && document.readyState === 'loading', null, { timeout: 20000 });
+  await page.evaluate(() => startExplore(true)); /* 等不及又按一次 */
+  await ready(page, 'mechanic', 45000); await page.waitForTimeout(1500); fine(await look(page));
+  assert.deepEqual(errors, []);
+});

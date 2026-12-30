@@ -1233,6 +1233,24 @@ test('v94 升降籠：路過停一下不開；旁邊有怪時站滿一秒才開'
   assert.equal(got.near.ms, 1000, JSON.stringify(got));
 });
 
+test('v94 升降籠：站在上面被打到或出手之後，站好就會開，不必走出去再回來', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await enter(page, 'trunk-hall', 'from-east');
+  const ms = await run(page, () => {
+    const q = battleScene.quest, s = battleScene, H = q.passage.holes.find(h => h.op.id === 'to-lift'), real = Passage.rideStart, out = [];
+    for (const kind of ['hurtUntil', 'atkPoseUntil']) {
+      let went = false, n = 0; Passage.rideStart = () => { went = true; };
+      s.hero.body.reset(700, 410); s.hero.body.y += H.y - s.hero.body.bottom; s.hero.body.blocked.down = true; s.hero.body.velocity.set(0, 0);
+      H.cage.armed = true; H.cage.stand = 0; q.edgeLockUntil = s.hurtUntil = s.atkPoseUntil = 0;
+      s[kind] = s.time.now + 500; for (let i = 0; i < 10; i++) Passage.board(q, H, s.time.now, 20);
+      s[kind] = 0; while (!went && n < 3000) { n += 20; Passage.board(q, H, s.time.now, 20); }
+      out.push(n);
+    }
+    Passage.rideStart = real; H.cage.stand = 0; return out;
+  });
+  assert.deepEqual(ms, [420, 420]);
+});
+
 test('範例 17.12 渡船：走過、站著都不開船，按上才開，下船再搭回去', { timeout: 120000 }, async t => {
   const page = await example(t, 'boat');
   await run(page, () => { CastleRun.stats = []; });
