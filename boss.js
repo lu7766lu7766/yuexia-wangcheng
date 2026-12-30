@@ -380,6 +380,7 @@ class BossFight{
     if(!pool.length){S.loot.scraps+=scraps;save();return "鍛造碎片 +"+scraps+"。"}
     const g=Phaser.Math.RND.pick(pool);
     gainLoot(S.loot,g);save();refreshChar();
+    if(rare===3)this.legendWon=true;
     return "獲得"+GEAR_RARE[rare].name+"裝備「"+g.name+"」！到「裝備」換上。"}
   shatter(){
     const s=this.s,b=this.boss;
@@ -803,7 +804,8 @@ class BossFight{
       s.tweens.add({targets:hit,alpha:0,delay:1350,duration:350,onComplete:()=>hit.destroy()});
     }
     s.tweens.add({targets:b,angle:this.art?0:14,y:GROUND_Y-112,duration:520,ease:"Back.In"});
-    const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render()};
+    const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render();
+      if(this.legendWon&&typeof musicJingle==="function"){this.legendWon=false;musicJingle("legend")}}; /* 結算出來才放，過關短句還沒完就接在後面 */
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
     if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],done}));
     else s.time.delayedCall(2000,done);
