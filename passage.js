@@ -11,7 +11,7 @@ const PASSAGE={
   slide:{x:200,y:240,calm:100},
   hold:{normal:150,calm:90}, /* 捲動開始後多久交還操作 */
   moonMs:180,         /* 圖還沒載好：多久後才出現小月牙 */
-  board:250,          /* 站上升降籠多久就開 */
+  board:250,          /* 站上升降籠多久就開（船要按上才走） */
   ride:420,
   sail:{normal:1200,calm:480},
   rearm:48,           /* 飛行通道：離開口子這麼遠才重新待命 */
@@ -227,6 +227,7 @@ const Passage={
       }
     }
     for(const def of data.steps||[])st.steps.push(this.buildStep(room,def));
+    this.boatThings(room,st.boats);
     const world=s.physics.world;
     st.world=world;st.onStep=dt=>this.step(room,dt);
     world.on("worldstep",st.onStep);
@@ -518,27 +519,29 @@ const Passage={
     const quay=s.add.graphics().setDepth(4);
     quay.fillGradientStyle(0x091221,0x091221,0x07091a,0x07091a,.72).fillRoundedRect(x0-24,y+3,x1-x0+48,66,12);
     quay.lineStyle(3,0x7892a8,.7).lineBetween(x0-25,y+4,x1+25,y+4);
-    return {op,box,x0,x1,y,stand:0,armed:false};
+    return {op,box,x0,x1,y};
   },
   boardingPose(s,time){
     return s.form==="人"&&!s.autoForm&&!s.carrying&&!s.dash&&!s.cast&&!s.lunge&&
       time>=s.hurtUntil&&time>=s.atkPoseUntil;
   },
-  boardBoat(room,boat,time,dt){
-    const s=room.s,b=s.hero.body,x=s.hero.x;
-    const onDeck=x>boat.x0+24&&x<boat.x1-24;
-    if(!onDeck){boat.armed=true;boat.stand=0;return}
-    if(!this.boardingPose(s,time)){boat.armed=false;boat.stand=0;return}
-    const walking=KeyInput.isDown("left")||KeyInput.isDown("right")||Math.abs(BattleInput.axisX)>.2;
-    if(!boat.armed||(!b.blocked.down&&!b.touching.down)||Math.abs(b.bottom-boat.y)>=8||
-      walking||Math.abs(b.velocity.x)>=30||s.carrying||time<room.edgeLockUntil){
-      boat.stand=0;return;
+  /* v94 船不會踩上去就開：站在甲板上，頭上出現符號，按上（或攻擊）才走 */
+  boatThings(room,boats){
+    const list=room.things;if(!list)return;
+    for(let i=list.length-1;i>=0;i--)if(list[i].type==="boat")list.splice(i,1);
+    for(const boat of boats){
+      const op=boat.op;
+      list.push({id:op.id,type:"boat",x:op.x,base:boat.y,r:(boat.x1-boat.x0)/2-24,def:op,
+        mark:()=>this.why(room,op)?"shut":op.fresh?.()?"new":"seen",use:()=>this.takeBoat(room,boat)});
     }
-    boat.stand+=dt;
-    if(boat.stand<PASSAGE.board)return;
-    const why=this.why(room,boat.op);
-    boat.armed=false;boat.stand=0;
-    if(why){this.say(room,why,time);return}
+  },
+  takeBoat(room,boat){
+    const s=room.s,st=room.passage,b=s.hero.body,time=s.time.now,op=boat.op;
+    if(!st||st.dead||st.sailing||this.busy(room)||s.dead||time<room.edgeLockUntil||time<s.hurtUntil)return;
+    if((!b.blocked.down&&!b.touching.down)||Math.abs(b.bottom-boat.y)>=8)return;
+    if(!this.boardingPose(s,time)){if(s.form!=="人")showTip($("tutorialMsg"),"變回人形才能上船。",true);return}
+    const why=this.why(room,op);
+    if(why){if(op.refuse&&why===op.needMsg)op.refuse(room,why);else showTip($("tutorialMsg"),why,true);return}
     this.startBoat(room,boat,false);
   },
   startBoat(room,boat,arriving){
@@ -673,10 +676,6 @@ const Passage={
     const P=st.perch;
     if(P&&P.since!==null&&time-P.since>=PASSAGE.perchMs&&(x+b.halfWidth<P.x0||x-b.halfWidth>P.x1))this.dropPerch(room);
     if(st.riding||this.busy(room)||s.dead){this.clearHits(room);return false}
-    for(const boat of st.boats){
-      this.boardBoat(room,boat,time,dt);
-      if(st.sailing){this.clearHits(room);return true}
-    }
     for(const H of st.holes){
       const hitAt=H.upHit;H.upHit=0;
       const inside=x>H.x0&&x<H.x1;

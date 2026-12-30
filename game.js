@@ -16,9 +16,9 @@ locked:`<svg viewBox="0 0 60 60"><rect x="14" y="26" width="32" height="26" rx="
 castle:`<svg viewBox="0 0 60 60"><path d="M10 54V26h8V14h6v8h12v-8h6v12h8v28z" fill="#1a2050" stroke="#f3d27a" stroke-width="3"/><path d="M25 54v-12a5 5 0 0 1 10 0v12" fill="#05060f"/><rect x="16" y="32" width="5" height="8" fill="#f3d27a"/><rect x="40" y="32" width="5" height="8" fill="#f3d27a"/></svg>`};
 const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L34 178 H166 L154 84 C158 48 142 12 100 12Z" fill="#1c1440" stroke="#c9a227" stroke-width="4"/><path d="M100 30 C74 30 62 54 64 80 C66 104 82 118 100 118 C118 118 134 104 136 80 C138 54 126 30 100 30Z" fill="#0a0718"/><circle cx="84" cy="76" r="6" fill="#ffdf6b"/><circle cx="116" cy="76" r="6" fill="#ffdf6b"/><path d="M84 98 q16 10 32 0" stroke="#8a93b8" stroke-width="3" fill="none"/><path d="M52 128 L148 160 L140 184 L46 152Z" fill="#5b3a1a" stroke="#c9a227" stroke-width="3"/><rect x="78" y="132" width="46" height="30" rx="3" transform="rotate(14 101 147)" fill="#e9e2cf" stroke="#7a1f3d" stroke-width="3"/><path d="M82 136 L102 152 L122 140" fill="none" stroke="#7a1f3d" stroke-width="3"/><path d="M40 70 l-22 44 M160 70 l22 44" stroke="#2a1c5e" stroke-width="14" stroke-linecap="round"/></svg>`;
 const JOBS={
- builder:{name:"攻城師",role:"重擊・結構流",desc:"攻擊最重、大鎚一次掃到整排敵人，出手稍慢、要靠近打；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
- mechanic:{name:"架構師",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.5 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.4,critMul:2.5,color:"#1f8a70",cape:"#1f4d7a"},
- appraiser:{name:"鑑定師",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
+ builder:{name:"攻城師",pick:"近戰重擊・血最厚・新手推薦",role:"重擊・結構流",desc:"攻擊最重、大鎚一次掃到整排敵人，出手稍慢、要靠近打；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
+ mechanic:{name:"架構師",pick:"快速連斬・爆擊高",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.5 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.4,critMul:2.5,color:"#1f8a70",cape:"#1f4d7a"},
+ appraiser:{name:"鑑定師",pick:"遠距離魔法・要保持距離",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
 const ROOMS=window.PROLOGUE.rooms;
 const ROOM_IDS=new Set(ROOMS.map(room=>room.id));
 function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
@@ -441,7 +441,7 @@ function renderJobs(){
   <div class="card job ${k===pickedJob?'sel':''}" onclick="pickJob('${k}')" role="button" tabindex="0"
     aria-pressed="${k===pickedJob}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
    <div class="portrait"><div class="mini-hero">${portrait(k)}</div></div>
-   <h2>${j.name}</h2><p>${j.role}</p><p class="small">${j.desc}</p>
+   <h2>${j.name}</h2><div class="pick">${j.pick}</div><p>${j.role}</p><p class="small">${j.desc}</p>
    <p class="weapon-line"><span class="weapon-icon"><img class="weapon-ico" src="assets/hd14/weapon-${k}.webp" alt=""></span><b>${j.weapon}</b></p>
    ${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,24,j.atk)}${statBar("","暴擊",j.crit,.4,Math.round(j.crit*100)+"%")}
   </div>`).join("");
@@ -1159,6 +1159,7 @@ let enteringExplore=false,enterAgain=false,pendingJournalRoom=null;
 function castleOn(){return typeof CASTLE!=="undefined"&&CASTLE.on&&typeof Castle!=="undefined"}
 function hallName(){return castleOn()?"主幹":"長廊"}
 const PIER_PRACTICE_X=1340,PIER_BOARD_X=[600,1150]; /* 雲渡口上陪練骷髏、上課石碑站的位置 */
+const PIER_NUDGE_X=1470,PIER_NUDGE_STONE_X=1575; /* 快走出右緣時提醒沒做完的練習 */
 async function enterExplore(force){
  if(enteringExplore){enterAgain=enterAgain||!!force;return} /* 剛進場又換了一份進度：等這次進完再重開，不可以吞掉 */
  enteringExplore=true;
@@ -3381,6 +3382,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       for(const a of ["idle","attack","hurt","die"]){if(this.anims.exists("boss-"+a))this.anims.remove("boss-"+a);this.dropTexture("boss-"+a+"-motion")}
       for(const k of this.textures.getTextureKeys())if(/^(door-(lit|boss|lock|gate|hall|map|sort|reply|rest)(-on)?|sign-stone|deco-.*|chest-(shut|open)|fence-iron)$/.test(k))this.dropTexture(k);
     }
+    if(!S.tutorialDone&&!this.textures.exists(LESSON_STONE))loadImg(LESSON_STONE,LESSON_STONE_URL);
     loadImg("raw-floor", "assets/hd13/floor-hd.webp");
     if(this.cfg.jobKey==="builder")for(const [k,w,h] of [["rock",256,320],["chunk",128,128],["dust",384,256]]) /* v75 大地之鎚：手繪岩柱、碎石、塵土（缺檔時退回程式畫的碎石） */
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
@@ -4059,7 +4061,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     $("leaveBattle").classList.toggle("hidden",this.mode!=="battle");
     if(!arena&&typeof BossUi!=="undefined")BossUi.hide(); /* boss.js 沒載到時長廊照常 */
     this.tutorial=!S.tutorialDone&&(this.mode==="explore"||this.cfg.zone==="cloud-pier"); /* v84 第一堂課在雲渡口上 */
-    this.tutStep=0;
+    this.tutStep=0;this.lessonNudged=false;
     this.knowledgeBuffUntil=0;this.knowledgeBuffTopic="";
     this.knowledgeAura=this.add.ellipse(this.cfg.startX||120,GROUND_Y-52,102,130,0xf3d27a,.22)
       .setStrokeStyle(3.5,0xffdf6b,.82).setDepth(9).setVisible(false);
@@ -4426,7 +4428,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updatePersistentHud();
   }
   /* v84 同場景換房走回／走出雲渡口時，擺上或收掉陪練 */
-  startPractice(){this.tutorial=true;this.tutStep=0;this.spawnMobs([[PIER_PRACTICE_X,"skeleton"]],true);this.tutMsg()}
+  startPractice(){this.tutorial=true;this.tutStep=0;this.lessonNudged=false;this.spawnMobs([[PIER_PRACTICE_X,"skeleton"]],true);this.tutMsg()}
   stopPractice(){this.tutorial=false;this.clearLesson();$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson")}
   finishPractice(skipped=false){
     if(!this.tutorial)return;
@@ -4443,7 +4445,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.tutMsg();updateSkillUI();
     if(typeof scheduleHotkeyFade==="function")scheduleHotkeyFade(3000);
     setMsg((skipped?"已略過練習！":"練習完成！")+(!this.quest?"沿長廊往右，靠近房門即可進入。":
-      Castle.gateStatus("pro-01").open?"往右走過吊橋就是城門。":"找船夫，搭船去主幹。"),true);
+      Castle.gateStatus("pro-01").open?"往右走過吊橋就是城門。":"到右邊的船上"+useHint()+"，搭船去主幹。"),true);
   }
   get flying(){return this.form==="蝙蝠"||this.form==="霧"}
   get practicing(){return this.tutorial&&!FOES.off}
@@ -8429,7 +8431,7 @@ function showRoomBanner(name){
  roomBannerTimer=setTimeout(()=>{
   el.classList.remove("is-show");el.classList.add("is-faded");document.body.classList.remove("banner-on");
   roomBannerTimer=setTimeout(()=>{el.hidden=true},450);
- },document.body.classList.contains("in-zone")?1050:1750); /* 分區房間：連淡出 1.5 秒收完，不蓋盤面 */
+ },1150); /* v94 連淡出剛好 1.6 秒收完 */
 }
 if(BattleScene)Object.assign(BattleScene.prototype,GEAR_SCENE,LEVEL_SCENE); /* 裝備效果與打寶在 gear.js、升級與菁英怪在 level.js */
 

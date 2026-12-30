@@ -1209,17 +1209,19 @@ test('範例 17.4 升降籠：踩上去就走、下籠再踩回來', { timeout: 
   assert.equal((await where(page)).y, 470);
 });
 
-test('範例 17.12 渡船：走過甲板不開船，站定開船，下船再搭回去', { timeout: 120000 }, async t => {
+test('範例 17.12 渡船：走過、站著都不開船，按上才開，下船再搭回去', { timeout: 120000 }, async t => {
   const page = await example(t, 'boat');
   await run(page, () => { CastleRun.stats = []; });
   await enter(page, 'cloud-pier', 'ferry');
   await walk(page, 1185);
   assert.equal((await where(page)).room, 'cloud-pier');
-  await walk(page, 1030); await toRoom(page, 'trunk-hall'); await settled(page, 'trunk-hall'); await stays(page);
+  await walk(page, 1030); await page.waitForTimeout(600);
+  assert.equal(await run(page, () => battleScene.quest.passage.sailing), null, '站上去不會自己開船');
+  await page.keyboard.press('ArrowUp'); await toRoom(page, 'trunk-hall'); await settled(page, 'trunk-hall'); await stays(page);
   assert.equal((await where(page)).y, 470);
   const ready = await run(page, () => CastleRun.stats.at(-1).ready);
   assert.ok(ready <= 180, '船到站太晚交還操作：' + ready);
-  await walk(page, 375); await walk(page, 230);
+  await walk(page, 375); await walk(page, 230); await page.keyboard.press('ArrowUp');
   await page.waitForFunction(() => battleScene.quest.passage.sailing?.mode === 'depart');
   await page.keyboard.press('KeyZ');
   await toRoom(page, 'cloud-pier'); await settled(page, 'cloud-pier'); await stays(page);

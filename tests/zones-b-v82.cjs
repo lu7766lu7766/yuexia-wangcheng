@@ -716,9 +716,9 @@ for (const [w, h] of [[667, 375], [844, 390]]) test('v83 手機 ' + w + '×' + h
   await go(page, 'belfry2');
   const banner = await run(page, () => {
     T.step(2); const b = document.getElementById('roomBanner').getBoundingClientRect(), c = battleScene.game.canvas.getBoundingClientRect(), g = T.q().goalT;
-    return { top: b.top, goalBottom: c.top + (g.y + g.height) * c.height / 540 };
+    return { top: b.top, bottom: b.bottom, goalTop: c.top + g.getBounds().y * c.height / 540, goalBottom: c.top + g.getBounds().bottom * c.height / 540 };
   });
-  assert.ok(banner.top >= banner.goalBottom - 1, JSON.stringify(banner));
+  assert.ok(banner.bottom <= banner.goalTop + 1 || banner.top >= banner.goalBottom - 1, JSON.stringify(banner)); /* v94 橫幅在最上面一格 */
   const r = await run(page, () => {
     T.q().phase = 'explore'; T.put(830, 212); T.step(90);
     const s = battleScene, q = T.q(), c = s.game.canvas.getBoundingClientRect(), tip = document.querySelector('.tip-row').getBoundingClientRect(), mark = s.heroMark.im.getBounds();

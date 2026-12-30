@@ -84,6 +84,7 @@ async function passThrough(page, op) {
     if (op.pass === 'ride' || op.pass === 'boat') await page.waitForFunction(([x, d]) => battleScene.quest.passage?.riding || battleScene.quest.passage?.sailing || (battleScene.hero.x - x) * d >= -20, [info.x, fromRight ? -1 : 1], { polling: 'raf', timeout: 10000 });
     else await inRoom(page, op.to);
   } finally { await page.keyboard.up(way); }
+  if (op.pass === 'boat') await press(page, 'ArrowUp'); /* v94 船按上才走 */
   await inRoom(page, op.to);
 }
 /* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；井口按上掀蓋再跳；門、梯子、舊升降台站到跟前按上 */
@@ -232,6 +233,15 @@ const walker = page => ({
     finally { await page.keyboard.up(arrow); }
     await inRoom(page, to); await page.waitForTimeout(350);
   },
+  /* v94 渡船：走到甲板中間，按上才開 */
+  async sail(x, to) {
+    const at = await where(page), arrow = x > at.x ? 'ArrowRight' : 'ArrowLeft';
+    await page.keyboard.down(arrow);
+    try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' }); }
+    finally { await page.keyboard.up(arrow); }
+    await page.waitForTimeout(200); await press(page, 'ArrowUp');
+    await inRoom(page, to); await page.waitForTimeout(350);
+  },
   /* v93 頂口：站在最高的石台往上跳 */
   async jumpUp(to) {
     await page.waitForTimeout(150); await page.keyboard.down('Space');
@@ -308,7 +318,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('exit', 'ArrowLeft', 'trunk-hall');
   await go('board', 1470, 'trial-field');
   await go('walk', 310); await go('board', 165, 'trunk-hall');
-  await go('board', 230, 'cloud-pier');
+  await go('sail', 230, 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
   assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
 });

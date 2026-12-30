@@ -87,6 +87,7 @@ const ZONES={
   }
 };
 
+const ZONE_BG_LIFT=.6;
 /* ===== 進出房間 ===== */
 /* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
 const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
@@ -1040,6 +1041,9 @@ class ZoneRoom{
       }
       if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
+      /* v94 解謎房背景提亮一階：同一張圖再疊一層加色，按原本亮度等比例變亮（暗處仍暗、不泛灰）；機關與線路畫在上面，還是最亮 */
+      if(d.safe&&!d.arena)s.add.image(im.x,im.y,d.bg).setOrigin(im.originX,im.originY).setScale(im.scaleX,im.scaleY)
+        .setScrollFactor(im.scrollFactorX,im.scrollFactorY).setDepth(1.21).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ZONE_BG_LIFT).setName("bg-lift");
     }else if(d.bg){
       /* 貼圖逾時／載入失敗備援：畫石牆底色，絕不出現空背景 */
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
