@@ -3,6 +3,15 @@
    放在房間資料裡照舊寫 [x,種類,菁英]，要指定高度時加第四個：[x,"archer",false,{top:256}]（石台面／天花板／畫框下緣）。
    圖集格子順序就是 names；圖一律朝右。 */
 const MORE_FOE_RULE={wind:2,shots:12,leash:300,sight:520,speedUp:1};
+/* 出手那一格圖上的位置（畫面像素，從身體中心往面向的方向量；菁英照體型放大）。換圖要跟著量，判定與預警都用這裡 */
+const MORE_FOE_REACH={
+  claw:66,            /* 魚人撲擊的爪 */
+  mouth:[78,-38],     /* 魚人張嘴：水彈從這裡出去 */
+  sac:[64,18],        /* 魚人鼓起的喉囊：預備時冒泡 */
+  tongue:84,          /* 寶箱怪伸出的舌頭 */
+  nib:140,nibHigh:88, /* 羽筆騎士突刺的筆尖（往前、離地） */
+  stuck:90            /* 刺空後筆尖插在地上的位置 */
+};
 const MORE_FOES={
   hound:{name:"骸骨獵犬",height:92,body:[92,58],hp:34,dmg:9,speed:200,css:"#ffd38a",color:0xffb84d,xp:[3,11],loot:"skeleton",
     names:["stand","run1","run2","crouch","leap","skid","hurt","fall"],
@@ -32,10 +41,10 @@ const MORE_FOES={
     names:["idle","walk1","walk2","wind","punch","spent","hurt","fall"],
     pose:{walk:["walk1","idle","walk2","idle"],idle:["idle"],wind:["wind"],go:["punch"],rest:["idle"]},
     hint:"發條衛兵正面很硬。打完兩拳發條會停住，這時用力打。"},
-  mimic:{name:"郵筒怪",height:104,body:[62,88],hp:48,dmg:12,speed:110,css:"#ffb0a4",color:0xff6a5a,xp:[5,16],loot:"grimoire",
+  mimic:{name:"寶箱怪",height:96,body:[86,80],hp:48,dmg:12,speed:110,css:"#ffb0a4",color:0xff6a5a,xp:[5,16],loot:"grimoire",
     names:["shut","peek","hop","open","wind","bite","hurt","fall"],
     pose:{walk:["hop","open"],idle:["shut"],wind:["wind"],go:["bite"],rest:["open"]},
-    hint:"郵筒怪！真的郵筒不會抖，看到會抖的就先敲它。"},
+    hint:"寶箱怪！真的寶箱不會抖，看到會抖的就先敲它。"},
   inkslime:{name:"墨水怪",height:84,body:[72,58],hp:40,dmg:8,speed:58,css:"#d6b8ff",color:0xa45cff,xp:[4,13],loot:"grimoire",
     names:["dome","flat","tall","crouch","leap","splat","hurt","fall"],
     pose:{walk:["dome","flat","dome","tall"],idle:["dome"],wind:["crouch"],go:["leap"],rest:["splat"]},
@@ -167,13 +176,15 @@ const MORE_STEP={
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"swell");
       if(a.leap){
-        s.moreBand(Math.min(m.x,a.to),Math.max(m.x,a.to)+a.dir*30,S.floor,Math.min(1,a.age/420));
+        const tip=a.to+a.dir*MORE_FOE_REACH.claw*s.moreSize(m);
+        s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/420));
         if(a.age<420)return;
         s.moreGo(m);s.moreLeap(m,a.to,S.floor,64,420);s.moreSound("foe-ink",1.5);
         return;
       }
-      s.moreBubbles(m.x+a.dir*30,m.y-26,a.age);
-      s.moreAim(m.x+a.dir*34,m.y-26,m.x+a.dir*360,m.y-20,Math.min(1,a.age/700));
+      const z=s.moreSize(m),[sx,sy]=MORE_FOE_REACH.sac,[mx,my]=MORE_FOE_REACH.mouth;
+      s.moreBubbles(m.x+a.dir*sx*z,m.y+sy*z,a.age);
+      s.moreAim(m.x+a.dir*mx*z,m.y+my*z,m.x+a.dir*360,m.y-16,Math.min(1,a.age/700));
       if(a.age<700)return;
       s.moreGo(m);a.n=0;
       return;
@@ -182,17 +193,19 @@ const MORE_STEP={
       if(a.leap||S.arc){ /* 躍出與撲擊走拋物線 */
         s.morePose(m,"jump");
         const p=s.moreArc(m,dt);
-        s.moreStrikeBody(m,a,4);
+        s.moreStrikeAhead(m,a,4,MORE_FOE_REACH.claw);
         if(p<1)return;
         s.fxDust(m.x,S.floor+2,1.3,.7);s.moreSound("land",.9);
         s.moreRest(m,700);
         return;
       }
-      s.morePose(m,(a.age%200)<110?"spit":"swell");
+      s.morePose(m,"spit");
       m.setVelocityX(0);
       if(a.n<3&&a.age>=a.n*220){
         a.n++;
-        const ox=m.x+a.dir*36,oy=m.y-28,ang=Phaser.Math.Clamp(Math.atan2(h.body.center.y-oy,Math.max(40,(h.x-ox)*a.dir)),-.42,.42);
+        const z=s.moreSize(m),[mx,my]=MORE_FOE_REACH.mouth;
+        /* 人貼到嘴邊時從人身上出去，不會越過人射空 */
+        const ox=m.x+a.dir*Phaser.Math.Clamp((h.x-m.x)*a.dir,36*z,mx*z),oy=m.y+my*z,ang=Phaser.Math.Clamp(Math.atan2(h.body.center.y-oy,Math.max(40,(h.x-ox)*a.dir)),-.42,.42);
         s.spawnFoeShot({owner:m,kind:"bubble",x:ox,y:oy,vx:a.dir*Math.cos(ang)*265,vy:Math.sin(ang)*265,hw:9,hh:9,dmg:s.moreDmg(m),range:470});
         s.moreSound("foe-ink",1.7);
       }
@@ -365,7 +378,7 @@ const MORE_STEP={
     m.setVelocityX(0);s.morePose(m,a.stall?"spent":"idle");
     if(a.age>=a.len)s.moreDone(m,time,a.stall?200:0);
   },
-  /* 裝成郵筒，靠近才張嘴；之後用跳的追 */
+  /* 裝成寶箱，靠近才張嘴；之後用跳的追 */
   mimic(s,m,S,time,dt,slow){
     const a=S.a,h=s.hero,dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
     if(!S.awake){
@@ -390,7 +403,8 @@ const MORE_STEP={
       m.setVelocityX(0);
       const len=a.first?520:460;
       s.morePose(m,a.first&&a.age<260?"open":"wind");
-      s.moreBand(Math.min(m.x,a.to),Math.max(m.x,a.to)+a.dir*26,S.floor,Math.min(1,a.age/len));
+      const tip=a.to+a.dir*MORE_FOE_REACH.tongue*s.moreSize(m);
+      s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/len));
       if(a.age<len)return;
       s.moreGo(m);s.moreSound("foe-blade",.85);s.moreLeap(m,a.to,S.floor,a.first?34:58,a.first?240:330);
       return;
@@ -398,7 +412,7 @@ const MORE_STEP={
     if(a.stage==="go"){
       s.morePose(m,"bite");
       const p=s.moreArc(m,dt);
-      s.moreStrikeBody(m,a,14);
+      s.moreStrikeAhead(m,a,14,MORE_FOE_REACH.tongue);
       if(p<1)return;
       s.fxDust(m.x,S.floor+2,1,.55);s.moreRest(m,700);
       return;
@@ -441,13 +455,14 @@ const MORE_STEP={
   quill(s,m,S,time,dt,slow){
     const a=S.a,h=s.hero,dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
     if(!a){
-      if(gap<=250&&gap>20&&s.moreLevel(m,100)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*230)},1.0);
+      if(gap<=250&&gap>20&&s.moreLevel(m,100)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*160)},1.0);
       s.moreChase(m,time,slow,{near:96,speed:S.def.speed,frame:175});
       return;
     }
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"draw");
-      s.moreBand(Math.min(m.x,a.to+a.dir*66),Math.max(m.x,a.to+a.dir*66),S.floor,Math.min(1,a.age/600),74);
+      const z=s.moreSize(m),tip=a.to+a.dir*MORE_FOE_REACH.nib*z;
+      s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/600),MORE_FOE_REACH.nibHigh*z);
       if(a.age<600)return;
       s.moreGo(m);s.moreSound("foe-blade",1.2);a.x0=m.x;
       return;
@@ -456,10 +471,11 @@ const MORE_STEP={
       s.morePose(m,"thrust");
       const last=m.x,len=Math.abs(a.to-a.x0),p=Math.min(1,a.age/Math.max(80,len/.95));
       m.setVelocityX(0);m.x=a.x0+(a.to-a.x0)*p;
-      s.moreStrike(m,a,Math.min(last,m.x)-(a.dir>0?0:68),Math.max(last,m.x)+(a.dir>0?68:0),S.floor-74,S.floor+8);
+      const z=s.moreSize(m),nib=MORE_FOE_REACH.nib*z;
+      s.moreStrike(m,a,Math.min(last,m.x)-(a.dir>0?0:nib),Math.max(last,m.x)+(a.dir>0?nib:0),S.floor-MORE_FOE_REACH.nibHigh*z,S.floor+8);
       if(p<1)return;
       const miss=!a.hit;s.moreRest(m,miss?1100:520);S.a.stuck=miss;
-      if(miss){s.fxDust(m.x+a.dir*62,S.floor+2,1,.6);s.moreSound("crash",1.5)}
+      if(miss){s.fxDust(m.x+a.dir*MORE_FOE_REACH.stuck*z,S.floor+2,1,.6);s.moreSound("crash",1.5)}
       return;
     }
     m.setVelocityX(0);s.morePose(m,a.stuck?"stuck":"idle");
@@ -786,6 +802,13 @@ const MORE_SCENE={
     const S=m.more,b=m.y+S.foot;
     return this.moreStrike(m,a,m.x-S.bw/2-pad,m.x+S.bw/2+pad,b-S.bh,b+4);
   },
+  /* 身體加上往前伸出去的爪子、舌頭 */
+  moreStrikeAhead(m,a,pad,reach){
+    const S=m.more,b=m.y+S.foot,back=S.bw/2+pad,front=Math.max(back,reach*this.moreSize(m));
+    return this.moreStrike(m,a,m.x-(a.dir>0?back:front),m.x+(a.dir>0?front:back),b-S.bh,b+4);
+  },
+  /* 這一隻比一般體型大多少（菁英、小墨水怪） */
+  moreSize(m){return m.more.foot*2/m.more.def.height},
   /* ---- 預警（紅色＝會打到的地方，越接近出手越深） ---- */
   moreG(){this.eliteDrawn=true;return this.eliteG||=this.add.graphics().setDepth(8.7)},
   moreBand(x0,x1,floor,p,high=10){
@@ -850,7 +873,7 @@ const MORE_SCENE={
     m.setData("telegraphUntil",0);m.setAlpha(1);
     if(!M.pit&&!M.def.fly&&!M.perch&&M.def!==MORE_FOES.portrait)m.body.setAllowGravity(true);
     this.morePose(m,"fall");
-    if(M.ambushed){ /* 識破郵筒怪：多一片鍛造碎片（S＝存檔） */
+    if(M.ambushed){ /* 識破寶箱怪：多一片鍛造碎片（S＝存檔） */
       M.ambushed=false;S.loot.scraps+=1;save();
       this.floatText(m.x,m.y-90,"鍛造碎片 +1","#ffe694",22);
     }
