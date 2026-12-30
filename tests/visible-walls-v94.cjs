@@ -157,7 +157,8 @@ test('伏擊出口：鐵柵落下擋人、撞到震一下，清完怪升起放�
   const held = await gate();
   assert.ok(held.shut && held.visible && held.hero < held.x - 20, JSON.stringify(held));
   await page.keyboard.up('ArrowRight');
-  await page.evaluate(() => { const s = battleScene; for (const m of s.mobs.getChildren().slice()) m.setData('dead', true); });
+  /* v94 伏擊有兩波：第一波清掉還會再來，全部清完才放行 */
+  await page.waitForFunction(() => { const s = battleScene; for (const m of s.mobs.getChildren().slice()) m.setData('dead', true); return !s.quest.ambushOn; }, null, { timeout: 20000 });
   /* 升起的途中仍擋著，畫面升到頂才一起放行 */
   await page.waitForFunction(() => { const side = battleScene.quest.passage.sides.find(x => x.op.dir === 'right'); return !side.want; }, null, { polling: 'raf', timeout: 20000 });
   await page.waitForFunction(() => { const side = battleScene.quest.passage.sides.find(x => x.op.dir === 'right'); return !side.shut && !side.img.visible; }, null, { timeout: 20000 });

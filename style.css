@@ -3515,7 +3515,6 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  body[data-input="keyboard"] #scr-game{--stage-bottom:min(46px,calc(var(--stage-gap)*.45))}
  #scr-game #phaser-wrap{top:var(--stage-top);bottom:auto;height:var(--stage-h)!important}
  body #scr-game #phaser-wrap{box-shadow:0 0 0 1px #d9b14a,0 0 0 3px #120d06,0 0 0 4px rgba(217,177,74,.42),0 0 22px 6px rgba(0,0,0,.66)!important}
- body.in-zone:not(.in-puzzle) #scr-game .room-banner{top:calc(var(--stage-top) + var(--stage-h)*.3)}
  body[data-input="touch"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}
  body[data-input="keyboard"] #scr-game .hotkey-row{bottom:calc(2px + env(safe-area-inset-bottom))}
  body[data-input="keyboard"] #scr-game #dashHint{bottom:calc(var(--stage-bottom) + 8px)}

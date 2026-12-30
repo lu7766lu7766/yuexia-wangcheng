@@ -57,10 +57,10 @@ const ENCOUNTERS={
   "reply-2":{patrol:["600gr 850ga",400,940]},
   "reply-3":{after:["740gr 890ga 560gr",290,940]},
   "reply-4":{patrol:["700gr 1000ga",420,1250]},
-  "reply-5":{after:["610gr 760ga 460gr",280,1240]},
+  "reply-5":{after:["610gr 760ga 910gr",280,1240]},
   "reply-6":{waves:["300gr 520ga 720gr","430ga 880gr"]},
   "reply-7":{patrol:["700gr 1100ga",420,1320]},
-  "reply-8":{patrol:["700gr 1300ga",420,1400]},
+  "reply-8":{patrol:["700gr 1350ga",420,1400]},
   "reply-10":{mobs:"760gr*"},
   /* 第 1 章 */
   "stack-1":{mobs:"330sk 480im 625sk"},
