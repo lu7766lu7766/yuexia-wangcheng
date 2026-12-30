@@ -1924,7 +1924,7 @@ if(typeof Castle!=="undefined"){
         {id:"to-belfry",dir:"up",to:"belfry1",at:"to-court",pass:"ride",stopOnly:true,x:190,w:120,land:[440,GROUND_Y],teleport:true}, /* 鏈條升降籠上鐘樓：兩房在地圖上隔得遠，不做捲動 */
         {id:"to-tower",dir:"up",to:"tower1",at:"to-court",pass:"hole",x:1325,land:[1130,GROUND_Y]}, /* 三階石台跳進城樓 */
         {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
-        {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"ride",stopOnly:true,x:320,w:100,land:[100,GROUND_Y]}, /* v94 搭升降籠下去歇腳；回來落在左邊（鐘樓籠子再過去），落右邊會踩到存檔燈、把剛喝過泉水的存檔點蓋掉 */
+        {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"ride",stopOnly:true,x:320,w:100,land:[440,GROUND_Y]}, /* v94 搭升降籠下去歇腳 */
         {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
         {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",teleport:true,needMsg:"機房的機關還沒解完。", /* 機房解完（或已待戰、點亮），大門直通守衛廳（守衛廳的門回到這裡） */
           ready:()=>zoneEngineDone()},

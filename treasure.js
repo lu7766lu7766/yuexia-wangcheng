@@ -35,7 +35,7 @@ const NEXT_UP=[
  {id:"ch1-frames",name:"懸門畫廊",bg:"assets/hd90/frames/bg-gal-front.webp",gear:"c-nameplate",line:"畫框裡的門打得開，但不是每一扇都通往它寫的地方。"},
  {id:"ch1-giant",name:"石巨人之廳",bg:"assets/hd90/giant/bg-giant-hall.webp",gear:"o15",line:"一個沒有頭的巨人坐在廳裡，像在等誰告訴它該怎麼站起來。"}
 ];
-const CHEST_PARTS=new Set(["chest","map-chest","reply-chest"]);
+const CHEST_PARTS=new Set(["chest","map-chest","reply-chest","run-reward"]);
 
 const Treasure={
  card:null,queue:[],cardLeft:0,comboN:0,comboLeft:0,clock:0,impClock:0,room:null,roomWait:0,marks:null,owner:null,hurtBy:null,letter:null,slowTimer:0,
