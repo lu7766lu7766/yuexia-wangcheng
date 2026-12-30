@@ -9,8 +9,9 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const ROOT = path.join(__dirname, '..'), args = process.argv.slice(2), flag = n => args.find(a => a === '--' + n || a.startsWith('--' + n + '='));
 const val = (n, d) => flag(n)?.split('=')[1] ?? d, words = args.filter(a => !a.startsWith('--'));
 
-/* 終端機可能跑在 Rosetta 底下，換回原生 arm64 會快好幾倍 */
-if (process.platform === 'darwin' && process.arch === 'x64' && spawnSync('sysctl', ['-n', 'hw.optional.arm64']).stdout?.toString().trim() === '1' && !process.env.TEST_ARCH) {
+/* 終端機可能跑在 Rosetta 底下：node 就算是原生的，它開出來的 Chrome 也會跟著變成轉譯版，慢好幾倍。
+   所以在 Apple 晶片上一律用 arch -arm64 重開自己一次，整串子程序就都是原生的。 */
+if (process.platform === 'darwin' && !process.env.TEST_ARCH && spawnSync('sysctl', ['-n', 'hw.optional.arm64']).stdout?.toString().trim() === '1') {
   const own = path.join(os.homedir(), '.nvm/versions/node'), list = fs.existsSync(own) ? fs.readdirSync(own).map(v => path.join(own, v, 'bin/node')) : [];
   for (const node of [process.execPath, ...list.reverse()]) {
     if (spawnSync('arch', ['-arm64', node, '-v']).status === 0)
@@ -29,7 +30,7 @@ const TIMES = path.join(ROOT, 'tests/timings.json'), times = fs.existsSync(TIMES
 const esc = s => '^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$';
 let files = fs.readdirSync(path.join(ROOT, 'tests')).filter(f => /\.(cjs|js)$/.test(f));
 if (words.length) files = files.filter(f => words.some(w => f.includes(w)));
-if (flag('quick')) files = files.filter(f => f.endsWith('.test.cjs')); /* 純邏輯測試都叫 *.test.cjs */
+if (flag('quick')) files = files.filter(f => !/playwright|require\('\.\/(helpers|v[0-9]|.*-v[0-9])/.test(fs.readFileSync(path.join(ROOT, 'tests', f), 'utf8'))); /* 不開瀏覽器的純邏輯測試 */
 
 const units = [];
 for (const file of files) {
