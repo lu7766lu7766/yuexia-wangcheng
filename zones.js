@@ -215,7 +215,7 @@ const Zones={
       const slides=!reset&&!!dir&&opening.kind!=="door"&&!opening.teleport&&(Passage.isPass(opening)||dir==="left"||dir==="right");
       /* 拆舊房之前先拍下來；上下換房順便量舊房那個口在照片上的位置，新房捲進來時對齊它 */
       const shot=slides&&Passage.snapshot(fromRoom,!boat&&Passage.isPass(opening)&&opening.at?opening:null);
-      const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
+      const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&fromRoom.data.art===ZONES.rooms[toKey].art&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
       fromRoom.dispose({keepBgTex:sameBg,keepBgImg:!!keepBgImg,clearKids:true});
@@ -1031,9 +1031,10 @@ class ZoneRoom{
   buildScenery(reuseBg){
     const s=this.s,d=this.data;
     s.bgFore?.setVisible(false);
-    if(s.textures.exists(d.bg)){
+    const bg=d.art&&s.textures.exists("run-bg-"+d.art)?"run-bg-"+d.art:d.bg; /* v94 跑圖房的正式背景到了就換 */
+    if(s.textures.exists(bg)){
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      const im=reuseBg||s.add.image(0,GROUND_Y+56,d.bg);
+      const im=reuseBg||s.add.image(0,GROUND_Y+56,bg);
       /* 換房沿用同一張背景時也要重算：兩房寬度可能不同 */
       im.setOrigin(0,1).setPosition(0,GROUND_Y+56).setScrollFactor(1).setDepth(1.2);
       {
@@ -1051,7 +1052,7 @@ class ZoneRoom{
       if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
       /* v94 解謎房背景提亮一階：同一張圖再疊一層加色，按原本亮度等比例變亮（暗處仍暗、不泛灰）；機關與線路畫在上面，還是最亮 */
-      if(d.safe&&!d.arena)s.add.image(im.x,im.y,d.bg).setOrigin(im.originX,im.originY).setScale(im.scaleX,im.scaleY)
+      if(d.safe&&!d.arena)s.add.image(im.x,im.y,bg).setOrigin(im.originX,im.originY).setScale(im.scaleX,im.scaleY)
         .setScrollFactor(im.scrollFactorX,im.scrollFactorY).setDepth(1.21).setBlendMode(Phaser.BlendModes.ADD).setAlpha(ZONE_BG_LIFT).setName("bg-lift");
     }else if(d.bg){
       /* 貼圖逾時／載入失敗備援：畫石牆底色，絕不出現空背景 */

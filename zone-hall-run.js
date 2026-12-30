@@ -9,7 +9,7 @@ function hallRunRooms(){
   const crumble=(x1,x2,top)=>({type:"run-crumble",id:"c"+x1+"-"+(top||0),x1,x2,...(top?{top}:{})});
   return {
     /* 甲：熱身（魚人）→崩落石台→擺錘刀混怪→喘息與寶箱。上路（銅台）難走，有寶箱 */
-    "hall-r1":run("郵道長橋",3500,{bg:"h-bg-bridge",
+    "hall-r1":run("郵道長橋",3500,{bg:"h-bg-bridge",art:"rooftops",
       foes:["merman","raven","skeleton","imp"],
       gaps:[{from:560,to:700},{from:900,to:1300},{from:1400,to:1720}],
       steps:[step(420,540,360),step(600,720,250),step(1320,1420,250),step(1650,1780,140),
@@ -55,7 +55,7 @@ function hallRunRooms(){
         {type:"run-tablet",id:"tablet",x:2390,title:"櫃台畫板",lines:["畫板上畫著三步：寄出、櫃台搖鈴、回信進匣子。","寄到了還不算完。回信回來，才知道對方真的收到了。"]},
         {type:"zone-sign",id:"sign-end",x:2600,text:"升降籠：暗管間"}]}),
     /* 丙：由右往左。落下吊燈兩段（跳起來打斷鏈子可以砸怪）→裂石台→升降籠；左端裂牆後面是丁 */
-    "hall-r3":run("信塔外牆",2900,{bg:"h-bg-tower",
+    "hall-r3":run("信塔外牆",2900,{bg:"h-bg-tower",art:"rampart",
       foes:["merman","raven","skeleton","imp"],
       gaps:[{from:2340,to:2470},{from:1500,to:1680},{from:760,to:960}],
       steps:[step(2150,2270,360,"stone"),step(1980,2090,250,"stone"),step(1220,1340,250,"stone"),step(1020,1180,140,"stone")],
