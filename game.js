@@ -2391,7 +2391,8 @@ function recoverGame(){
 /* 看不到遊戲時先不重建（iOS 在背景拿不到新的繪圖環境），回到遊戲畫面再做 */
 function recoverIfLost(){if(!gameLost()||!gameOnScreen())return false;recoverGame();return true}
 function watchContextLoss(game){
-  game.canvas.addEventListener("webglcontextlost",()=>setTimeout(()=>{if(game===phaserGame)recoverIfLost()},0));
+  const watch=()=>game.canvas?.addEventListener("webglcontextlost",()=>setTimeout(()=>{if(game===phaserGame)recoverIfLost()},0));
+  if(game.canvas)watch();else game.events.once("boot",watch); /* 網頁還沒讀完就續玩（重新整理、慢裝置）：引擎會晚一點才建畫布 */
 }
 /* 遊戲時間與物理走同一個時鐘。Phaser 把瀏覽器時間直接交給場景，物理用的卻是平滑過、卡頓時會截短的間隔：
    瀏覽器卡住 0.4 秒時，攻擊動作會跳過 0.4 秒而人物只走一格，前踏與揮擊就對不上。改成場景時間＋物理間隔，
@@ -2433,8 +2434,8 @@ function startExplore(force){
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
                       240Hz 步進每幀至少一步、位移均勻，縮短步長以降低穿地風險 */
       scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[BattleScene]});
+    phaserGame.registry.set("battleData",data); /* 先給進場資料：下面任何一步出錯都不能讓場景拿到空資料 */
     watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
-    phaserGame.registry.set("battleData",data);
     requestAnimationFrame(()=>refreshScale());
   }else{
     phaserGame.scale.refresh();
@@ -8620,6 +8621,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
       else if(m.getData("iced")){m.setData("iced",false);if(m.tintTopLeft===0x9fdcff)m.clearTint()}
+      if(m.getData("gold")){Treasure.stepImp(this,m,dt);return} /* v94 金色信鬼：只逃不打（treasure.js） */
       if(stone){this.stepStoneFoe(m,time,dt,slow,stone);return}
       if(m.more){this.stepMoreFoe(m,time,dt,slow);return}
       if(m.elite&&this.stepElite(m,time,dt,slow))return;
@@ -8752,7 +8754,7 @@ document.addEventListener("touchmove",e=>{
 },{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("dblclick",e=>e.preventDefault());
-function refreshScale(){if(phaserGame&&phaserGame.scale)phaserGame.scale.refresh()}
+function refreshScale(){if(phaserGame?.canvas)phaserGame.scale?.refresh()} /* 引擎還沒建好畫布就別算，建好時它自己會量一次 */
 /* 直拿平板按過「直著也能玩」：這次開著的期間不再擋畫面（手機沒有這顆鈕） */
 (function initRotateOk(){
   const key="wangcheng-portrait-ok",on=()=>document.body.classList.add("rotate-ok");

@@ -74,7 +74,8 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   assert.equal((got.text.match(/經驗/g) || []).length, 1);
   await primary(page); assert.match(await page.textContent('.q-core'), /手機[\s\S]*連線/);
   assert.match(await page.evaluate(() => questNotesHtml()), /本機[\s\S]*伺服器/);
-  await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
+  await primary(page); await primary(page); /* v94：今天記住 → 接下來 → 離開 */
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
   /* 重玩：打贏只給裝備與經驗，不會再點亮一次或再拿碎片 */
   await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可選再挑戰或看教材');
   await page.evaluate(() => { closeRoomPanel(); startQuest(); }); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down && QuestUi.open === false);
@@ -177,7 +178,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   assert.deepEqual(await page.evaluate(() => { const b = $('questBar').getBoundingClientRect(); return [...document.querySelectorAll('#domHud, .hud-ico')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; }).map(e => e.id || e.textContent); }), [], '守衛血條不壓到角色狀態與按鈕');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); }); await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 }); await check('結算');
   await primary(page); await check('結算第二拍');
-  await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
+  await primary(page); await check('接下來'); await primary(page); await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down); await page.evaluate(() => openRoom('pro-01')); await check('房間選擇', '#roomPanel');
 });
 
 test('手機出題保留左上血條並隱藏戰鬥鍵，按「先離開」恢復戰鬥鍵', { timeout: 60000 }, async t => {

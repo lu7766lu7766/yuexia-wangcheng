@@ -163,9 +163,9 @@ test('收集頁：n／36、依區分組、鎖住的顯示房名；收滿給一�
   await page.waitForFunction(() => battleScene?.quest && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await go(page, 'engine3'); await solve(page, 'engine3'); await shown(page);
   assert.match(await page.textContent('#loreCard'), /城門知識卡收滿！鍛造碎片 \+1/);
-  assert.equal(await page.evaluate(() => S.loot.scraps), before + 1);
+  assert.equal(await page.evaluate(() => S.loot.scraps), before + 2); /* 收滿 1 片＋v94 第 5 輪解謎回報 1 片 */
   await solve(page, 'engine3');
-  assert.equal(await page.evaluate(() => S.loot.scraps), before + 1, '重解不再給');
+  assert.equal(await page.evaluate(() => S.loot.scraps), before + 2, '重解不再給');
   b = await book();
   assert.equal(b.head, '知識卡 12／36'); assert.match(b.regions[0], /12／12.*收滿/); assert.equal(b.open.length, 12);
   await page.click('#loreBook button[data-lore="tower1"]');
@@ -181,7 +181,7 @@ test('收集頁：n／36、依區分組、鎖住的顯示房名；收滿給一�
     adoptState({ ...blankState(), job: p.job, gender: p.gender, cls: '112', tutorialDone: p.tutorialDone, classes: { 112: p.c }, started: true, posX: 300, fromPass: true });
     return { n: Lore.count(), scraps: S.loot.scraps, queue: Lore.queue.length };
   });
-  assert.deepEqual(round, { n: 12, scraps: before + 1, queue: 0 });
+  assert.deepEqual(round, { n: 12, scraps: before + 2, queue: 0 });
   /* 舊存檔：只有關卡紀錄、沒有大地圖欄位；沒解過任何房的更舊存檔是 0 張 */
   const old = await page.evaluate(() => {
     const world = { here: '', solved: ['tower1', 'bridge', 'water1'], keys: [], chests: [], short: [], seen: [] };
