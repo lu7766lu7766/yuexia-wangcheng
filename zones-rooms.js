@@ -537,7 +537,7 @@ Object.assign(ZONE_PARTS,{
         else s.tweens.add({targets:im,y:top+20,duration:700,delay:350,ease:"Quad.InOut",onComplete:()=>{t.open=true}});
       },
       solved:(flag,now)=>{if(now&&flag===room.data.solve&&!room.thing(d.pool).full){want=true;t.open=true;im.y=top+20}}};
-    room.walls.push({x:d.x,half:36,solid:true,on:()=>!t.open});
+    room.walls.push({x:d.x,half:36,solid:true,art:im,shake:()=>Barrier.shake(s,im),on:()=>!t.open});
     return t;
   },
   /* 兩池中間的水閘：任一邊有水就關著，箱子過不去（只是畫面，推箱子的規則在 crate） */

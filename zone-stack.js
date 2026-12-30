@@ -154,7 +154,7 @@
       extra.loose=s.add.image(g.X(520),VY(350)+2,"c1s-rubble").setOrigin(.5,1).setDisplaySize(250,56).setDepth(4.4);
       /* 碎石坡左邊是平直切面，貼著前廳台子的牆 */
       extra.slide=s.add.image(g.X(646),F+4,"c1s-rubble-slide").setOrigin(.04,1).setDisplaySize(236,150).setDepth(6.3);
-      part.walls.push({x:g.X(668),half:12,solid:true,on:()=>state.at.wide==="whole",msg:()=>"整框太高了，碎石滑下去把下去的路堵住了。"});
+      part.walls.push({x:g.X(668),half:12,solid:true,art:extra.slide,on:()=>state.at.wide==="whole",msg:()=>"整框太高了，碎石滑下去把下去的路堵住了。"});
     }
     if(N==="8"){
       extra.loose=s.add.image(g.X(700),F+4,"c1s-rubble").setOrigin(.5,1).setDisplaySize(330,80).setDepth(4.4);
@@ -176,7 +176,7 @@
       const w=N==="4"?60:36,h=N==="4"?230:124,size=N==="4"?40:26;
       gate={im:s.add.image(x,bottom+4,"c1s-gate").setOrigin(.5,1).setDisplaySize(w,h).setDepth(6.6),
         hook:s.add.image(x+w/2,bottom+4-h+size*.8,"c1s-gate-hook").setDisplaySize(size,size).setDepth(6.7),shut};
-      part.walls.push({x,half:16,solid:true,on:()=>shut()&&(N==="4"||s.hero.body.bottom<bottom+40),msg:()=>N==="4"?"石閘扣著。找找高處的拉桿。":"石閘還沒開。"});
+      part.walls.push({x,half:16,solid:true,art:gate.im,shake:()=>{Barrier.shake(s,gate.im);Barrier.shake(s,gate.hook)},on:()=>shut()&&(N==="4"||s.hero.body.bottom<bottom+40),msg:()=>N==="4"?"石閘扣著。找找高處的拉桿。":"石閘還沒開。"});
     }
 
     /* 架子：階梯架一段一塊刻紋橫木（Ⅰ Ⅱ Ⅲ）＋斜撐；平橋架一段一組圓點；大石有自己的石座 */
