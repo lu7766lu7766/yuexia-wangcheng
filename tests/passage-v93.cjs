@@ -97,7 +97,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms, 97);
+  assert.equal(r.rooms, 102); /* v94 ＋四間跑圖房、城門歇腳間 */
   assert.deepEqual(r.pending, []);
   /* 只剩 v92 就有的四個舊開口（升降台、大門、守衛廳大門），城門改好後會再減少；通路引擎不可再加新的 */
   assert.deepEqual(r.tele, ['belfry1.to-court', 'court.to-belfry', 'court.to-square', 'square.exit'], '本版不可新增 teleport');
@@ -576,6 +576,8 @@ test('返修4 回信室與地圖室的伏擊：和其他伏擊同一個判定，
     await page.keyboard.down(key(exit === 'right' ? 1 : -1)); await page.waitForTimeout(900); await page.keyboard.up(key(exit === 'right' ? 1 : -1));
     assert.equal((await where(page)).room, room, '伏擊中走出去了');
     assert.ok(await killAll(page) > 0, room + '：清怪前沒有活怪');
+    await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.active && !m.getData('dead')), null, { timeout: 8000 }); /* v94 第二波 */
+    assert.ok(await killAll(page) > 0, room + '：沒有第二波');
     await page.waitForFunction(() => !battleScene.quest.ambushOn && battleScene.quest.done(battleScene.quest.key === 'reply-6' ? 'reply-ambush' : 'map-ambush'), null, { timeout: 8000 });
     await run(page, dir => { const s = battleScene, q = s.quest; q.place(dir === 'right' ? s.worldW - 60 : 60, 470); q.edgeLockUntil = 0; }, exit);
     await page.keyboard.down(key(exit === 'right' ? 1 : -1));
@@ -1209,17 +1211,19 @@ test('範例 17.4 升降籠：踩上去就走、下籠再踩回來', { timeout: 
   assert.equal((await where(page)).y, 470);
 });
 
-test('範例 17.12 渡船：走過甲板不開船，站定開船，下船再搭回去', { timeout: 120000 }, async t => {
+test('範例 17.12 渡船：走過、站著都不開船，按上才開，下船再搭回去', { timeout: 120000 }, async t => {
   const page = await example(t, 'boat');
   await run(page, () => { CastleRun.stats = []; });
   await enter(page, 'cloud-pier', 'ferry');
   await walk(page, 1185);
   assert.equal((await where(page)).room, 'cloud-pier');
-  await walk(page, 1030); await toRoom(page, 'trunk-hall'); await settled(page, 'trunk-hall'); await stays(page);
+  await walk(page, 1030); await page.waitForTimeout(600);
+  assert.equal(await run(page, () => battleScene.quest.passage.sailing), null, '站上去不會自己開船');
+  await page.keyboard.press('ArrowUp'); await toRoom(page, 'trunk-hall'); await settled(page, 'trunk-hall'); await stays(page);
   assert.equal((await where(page)).y, 470);
   const ready = await run(page, () => CastleRun.stats.at(-1).ready);
   assert.ok(ready <= 180, '船到站太晚交還操作：' + ready);
-  await walk(page, 375); await walk(page, 230);
+  await walk(page, 375); await walk(page, 230); await page.keyboard.press('ArrowUp');
   await page.waitForFunction(() => battleScene.quest.passage.sailing?.mode === 'depart');
   await page.keyboard.press('KeyZ');
   await toRoom(page, 'cloud-pier'); await settled(page, 'cloud-pier'); await stays(page);

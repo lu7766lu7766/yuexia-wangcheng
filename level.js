@@ -109,7 +109,8 @@ const LEVEL_SCENE={
       glow:this.add.image(m.x,m.y,"dress-glow").setDepth(8.5).setBlendMode(add).setTint(d.color).setScale(3.4),
       ring:this.add.image(m.x,GROUND_Y+3,this.eliteRingTexture()).setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
-    m.setData({hp:st.hp,maxhp:st.hp});
+    const hp=Math.max(st.hp,Math.round((m.getData("maxhp")||0)*1.4)); /* 後面幾區一般怪的血變多，菁英至少要多四成 */
+    m.setData({hp,maxhp:hp});
     m.once("destroy",()=>this.dropEliteLook(m));
     this.lookElite(m,FOES.off);
     return e},
@@ -162,6 +163,7 @@ const LEVEL_SCENE={
     if(e.wait>0||adx<e.near||adx>e.far||Math.abs(h.body.center.y-m.body.center.y)>150||this.quakeAir.has(m))return false;
     if(e.rush&&this.mode==="explore"&&DOORS.some(d=>Math.abs(d.x-h.x)<R.door))return false; /* 不在門前突襲正要進門的人 */
     if(e.move==="bolt"&&this.eliteBolts().length)return false;
+    if(!this.canWarn(m,time))return false;
     const dir=Math.sign(dx)||1;
     e.act={stage:"wind",age:0,dir,x:m.x,y:m.y,hit:false};
     m.setVelocityX(0).setFlipX(dir>0).setTint(0xff8088);

@@ -107,7 +107,7 @@ async function beatGuard(page, snap) {
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
   assert.ok(await textureMB(page) <= 210, '戰鬥貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-05')));
   const cardText = await page.textContent('#questUi');
   for (const word of ['符文信：', '羽毛筆：', '破石板：', '拓本：']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);

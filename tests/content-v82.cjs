@@ -59,7 +59,7 @@ const win = async page => {
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
 };
 const fits = (page, what, sel = '#questUi .q-box') => page.evaluate(sel => {
   const box = document.querySelector(sel), out = [], r0 = box.getBoundingClientRect();
@@ -324,7 +324,7 @@ test('五關題庫：每個選項、正解與解釋一致；城門 14 題每次�
   for (const f of await page.evaluate(() => QUEST_ROOMS['pro-01'].quiz[0].items.map(i => i.img))) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('關卡裡（含複習題）沒有網頁名詞', { timeout: 60000 }, async t => {
+test('序章關卡裡（含複習題）沒有網頁名詞；第 1 章起守衛可以直接考標籤', { timeout: 60000 }, async t => {
   const page = await open(t, { play: false });
   const hits = await page.evaluate(() => {
     const words = /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|404|403|500|301|200|HTML|標籤|連線|本機|協定|HTTP/i, out = [];
@@ -333,7 +333,7 @@ test('關卡裡（含複習題）沒有網頁名詞', { timeout: 60000 }, async 
       else if (typeof v === 'function') { try { scan(v(1, '按上'), p + '()'); } catch (e) {} }
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'result') scan(x, p + '.' + k);
     };
-    for (const [id, room] of Object.entries(QUEST_ROOMS)) { scan(room, id); for (const pg of room.quiz) if (typeof pg.items === 'function') scan(pg.items(), id + '.items'); }
+    for (const [id, room] of Object.entries(QUEST_ROOMS).filter(([id]) => id.startsWith('pro-'))) { scan(room, id); for (const pg of room.quiz) if (typeof pg.items === 'function') scan(pg.items(), id + '.items'); }
     return out;
   });
   assert.deepEqual(hits, []);
@@ -356,8 +356,11 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     await fits(page, id + ' 第二拍');
     const two = await page.evaluate(id => ({ core: document.querySelector('.q-core').textContent, want: QUEST_ROOMS[id].result.core, life: document.querySelectorAll('.q-life p').length,
       font: Math.min(...[...document.querySelectorAll('.q-core,.q-life b,.q-life span')].map(e => parseFloat(getComputedStyle(e).fontSize))), buttons: [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent) }), id);
-    assert.deepEqual([two.core, two.life, two.buttons], [two.want, id === 'pro-04' ? 4 : 2, ['回到長廊', '查看裝備']]);
+    assert.deepEqual([two.core, two.life, two.buttons], [two.want, id === 'pro-04' ? 4 : 2, ['繼續']]);
     assert.ok(two.font >= 15, '字級 ' + two.font);
+    await page.waitForTimeout(100); await primary(page); /* v94：第三張「接下來」，原本的兩顆鈕在這張 */
+    await fits(page, id + ' 接下來');
+    assert.deepEqual(await page.evaluate(() => [!!document.querySelector('.tm-next'), [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)]), [true, ['回到長廊', '查看裝備']]);
     await primary(page); await corridor(page);
   }
   assert.deepEqual(await page.evaluate(() => {

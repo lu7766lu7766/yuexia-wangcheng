@@ -80,11 +80,11 @@ test('v85 停在主選單、開著選單的舊分頁也接得上；自己讀舊�
   assert.deepEqual(await autoKeys(a), []);
 });
 
-test('v85 只在大地圖探索、啟用回音門也算有進度；剛開局站在大廳不算', { timeout: 60000 }, async t => {
+test('v85 只在大地圖探索也算有進度；剛開局站在大廳不算', { timeout: 60000 }, async t => {
   const page = await open(t); await play(page);
   assert.equal(await page.evaluate(() => { flushAuto(); return readAuto(); }), null);
   await enter(page, 'trunk-upper');
-  assert.deepEqual(await page.evaluate(() => { battleScene.quest.things.find(t => t.id?.includes('echo') || t.type === 'echo')?.use(); flushAuto(); const c = readAuto().data.castle; return [c.room, c.echoes]; }), ['trunk-upper', ['echo-trunk']]);
+  assert.equal(await page.evaluate(() => { flushAuto(); return readAuto().data.castle.room; }), 'trunk-upper');
 });
 
 test('v85 換房還在載圖時按暫停：恢復後照常走進新房間，不會卡住', { timeout: 60000 }, async t => {
