@@ -39,7 +39,7 @@ const Passage={
     for(const op of ops){
       if(this.isPass(op)){
         if(this.isBoat(op))want.add("p93-boat");
-        else if(op.pass==="ride")want.add("p93-cage");
+        else if(op.pass==="ride")for(const k of op.dir==="up"?["p93-cage","p93-grate","p93-ceil"]:["p93-cage","p93-grate"])want.add(k); /* 籠子沒開放時要蓋鐵柵，少載就會變成一條素色長方形 */
         else if(op.pass==="flight"){want.add("p93-grate");want.add("p93-breach")}
         else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){

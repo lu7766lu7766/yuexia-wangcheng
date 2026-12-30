@@ -361,6 +361,8 @@ const OFFLINE_ASSETS = [
   "assets/hd94/foes/foe-portrait-s.webp",
   "assets/hd94/foes/foe-portrait-idle.webp",
   /* v94 跑圖房機關 */
+  "assets/hd94/props/savelamp-on.webp",
+  "assets/hd94/props/savelamp-off.webp",
   "assets/hd94/props/pendulum.webp",
   "assets/hd94/props/ledge.webp",
   "assets/hd94/props/ledge-broken.webp",

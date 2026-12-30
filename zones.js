@@ -414,7 +414,8 @@ function abilitySwept(x0,y0,x1,y1,lo,hi,top){
 /* 機關底座：現成的石雕台座縮小再壓暗 */
 function zonePlinth(s,x,base,w,h,depth){
   const key=stoneArt(s,"z-cv-plinth-"+w+"x"+h,w,h,({ctx,fill,fade})=>{
-    if(s.textures.exists("z-plinth")){ctx.imageSmoothingQuality="high";ctx.drawImage(s.textures.get("z-plinth").getSourceImage(),0,0,w,h)}
+    const src=["z-plinth","quest-plinth"].find(k=>s.textures.exists(k)); /* 守衛廳貼圖預算緊，沿用石像自己的底座圖，不另外多載 */
+    if(src){ctx.imageSmoothingQuality="high";ctx.drawImage(s.textures.get(src).getSourceImage(),0,0,w,h)}
     else fill("#3a3644",0,0,w,h);
     ctx.globalCompositeOperation="source-atop";fill(fade(0,0,0,h,["rgba(10,8,24,.08)","rgba(10,8,24,.5)"]),0,0,w,h);ctx.globalCompositeOperation="source-over";
   });

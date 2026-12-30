@@ -21,7 +21,10 @@ const SAVE_LAMPS={
 /* reach＝左右多近算走到；above／below＝腳底離燈座多高多低以內（在別層跳過去不算） */
 const SAVE_LAMP={reach:46,stand:40,above:130,below:30,h:124,fall:1100,fallCalm:500,fallOld:1600,fallOldCalm:900,skipAfter:250};
 
-/* 燈座、鐵柱、燈籠與月牙頂飾：程式畫的，亮不亮只換玻璃和光 */
+/* 正式圖亮／暗各一張（tools/savelamp-art.py 合成），跟房間的圖一起載；沒載到就用程式畫的那盞頂著 */
+const SAVE_LAMP_ART={on:"assets/hd94/props/savelamp-on.webp",off:"assets/hd94/props/savelamp-off.webp"};
+const saveLampArt=room=>SAVE_LAMPS[room]===undefined?[]:Object.entries(SAVE_LAMP_ART).map(([k,u])=>["save-lamp-"+k,u]);
+/* 程式畫的替身：燈座、鐵柱、燈籠與月牙頂飾，亮不亮只換玻璃和光 */
 class SaveLampPost{
   constructor(room,x){
     const s=this.s=room.s;this.room=room;this.x=x;this.base=GROUND_Y;this.lastX=s.hero.x;this.inside=false;
@@ -31,6 +34,10 @@ class SaveLampPost{
     this.halo=s.add.image(x,y-92,"dress-glow").setBlendMode(add).setTint(0xaee0ff).setDepth(5.55);
     const g=s.add.graphics().setDepth(5.6);
     g.fillStyle(0x000000,.4).fillEllipse(x,y+3,58,9);
+    if(s.textures.exists("save-lamp-on")&&s.textures.exists("save-lamp-off")){
+      this.post=s.add.image(x,y+4,"save-lamp-off").setOrigin(.5,1).setScale(.5).setDepth(5.61);
+      this.art=g;this.draw();this.shine(0);return;
+    }
     g.fillStyle(0x3a4064,1).fillRoundedRect(x-21,y-10,42,13,3);
     g.fillStyle(0x4d547e,1).fillRoundedRect(x-15,y-19,30,10,3);
     g.fillStyle(0x222742,1).fillRect(x-4,y-72,8,54);
@@ -48,6 +55,7 @@ class SaveLampPost{
     this.art=g;this.draw();this.shine(0);
   }
   draw(){
+    if(this.post){this.post.setTexture(this.lit?"save-lamp-on":"save-lamp-off");return}
     const g=this.glass,x=this.x,y=this.base,lit=this.lit;
     const pane=[{x:x-16,y:y-104},{x:x+16,y:y-104},{x:x+11,y:y-77},{x:x-11,y:y-77}];
     g.clear().fillStyle(lit?0xd6f1ff:0x2a3152,lit?1:.95).fillPoints(pane,true);
@@ -57,7 +65,7 @@ class SaveLampPost{
   }
   shine(time){
     const wave=this.s.fxReduced?0:Math.sin(time/340),k=this.lit?1:0;
-    this.halo.setAlpha(k?.62+.1*wave:.1+.04*wave).setScale(k?3.1+.15*wave:1.5);
+    this.halo.setAlpha(k?.62+.1*wave:.26+.08*wave).setScale(k?3.1+.15*wave:1.7);
     this.pool.setAlpha(k?.55:0);
   }
   update(time){
