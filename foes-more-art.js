@@ -9,5 +9,6 @@ const MORE_FOE_SHEETS={
   clockwork:{w:282,h:247,foot:243,stature:236},
   inkslime:{w:238,h:148,foot:144,stature:110},
   snakehead:{w:272,h:196,foot:192,stature:120},
-  rubble:{w:296,h:295,foot:291,stature:236}
+  rubble:{w:296,h:295,foot:291,stature:236},
+  portrait:{w:344,h:256,foot:252,stature:220}
 };
