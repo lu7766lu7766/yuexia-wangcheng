@@ -1,5 +1,5 @@
 require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
-/* v80 守衛倒下的演出、歇腳間（補滿、存檔、轉職） */
+/* v80 守衛倒下的演出、歇腳間（補滿、存檔、換職業） */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -27,7 +27,7 @@ async function guard(page, id) {
   await page.evaluate(() => { battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
 }
 
-test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存檔、再選存檔或轉職；沒打贏守衛不能轉職', { timeout: 120000 }, async t => {
+test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存檔、再選存檔或換職業（不用先打贏守衛）', { timeout: 120000 }, async t => {
   const page = await open(t);
   assert.deepEqual(await page.evaluate(() => battleScene.doorSprites.filter(d => d.id === 'rest').map(d => d.label.text)), ['歇腳間', '歇腳間']);
   await goto(page, 430); await mark(page, 'seen');
@@ -45,24 +45,27 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.deepEqual(await page.evaluate(x => [Math.abs(battleScene.hero.x - x) < 6, battleScene.hero.body.blocked.down], x0), [true, true], '補血時站定');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
   const r = await page.evaluate(() => ({ hp: battleScene.hp === battleScene.maxhp, mp: battleScene.mana, auto: JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards, btn: [...document.querySelectorAll('#questUi button')].map(b => b.textContent), text: $('questUi').innerText }));
-  assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /打贏任何一位守衛/);
-  await page.evaluate(() => openJobPanel()); assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), true);
+  assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '換職業', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /想換職業隨時可以換/);
   await choose(page, '存到紀錄格'); assert.equal(await page.evaluate(() => slotMode === 'save' && !$('slotPanel').classList.contains('hidden')), true);
   await page.evaluate(() => { saveToSlot(0); closeSlots(); }); assert.equal(await page.evaluate(() => !!readSlots()[0]), true);
   await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 2925) < 60, '回到原來那扇門前');
 });
 
-test('歇腳間轉職：打贏守衛才有一次，換完留在泉水旁；選單不再有換職業，教師版照舊', { timeout: 120000 }, async t => {
-  const page = await open(t); await page.evaluate(() => { S.jobPass = true; });
-  await goto(page, 430); await mark(page, 'new');
+test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在泉水旁；離開就不能換；選單不再有換職業，教師版照舊', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await goto(page, 430); await mark(page, 'seen');
   assert.deepEqual(await page.evaluate(() => { openMenu(); const a = $('menuJob').hidden; closeMenu(); const is = Teacher.is; Teacher.is = () => true; openMenu(); const b = $('menuJob').hidden; closeMenu(); Teacher.is = is; return [a, b]; }), [true, false]);
-  await enterRoom(page); await goto(page, 640); await mark(page, 'new'); await page.keyboard.press('ArrowUp');
-  await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 }); await choose(page, '轉職');
+  await enterRoom(page); await goto(page, 640); await mark(page, 'seen'); await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 }); await choose(page, '換職業');
   assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), false);
   await page.evaluate(() => { pickSwap('mechanic'); swapJob(); });
   await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic');
   assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 640) < 30]), ['mechanic', false, true]);
+  await page.evaluate(() => { openJobPanel(); pickSwap('builder'); swapJob(); });
+  await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'builder');
+  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest);
+  assert.equal(await page.evaluate(() => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); }), true, '離開歇腳間就不能換');
 });
 
 for (const reduced of [false, true]) test('守衛倒下：演完、接住光球才出結算；獎勵在倒下那一刻就存好；生命上限增加' + (reduced ? '（減少動態效果）' : ''), { timeout: 120000 }, async t => {
@@ -77,7 +80,7 @@ for (const reduced of [false, true]) test('守衛倒下：演完、接住光球�
   });
   assert.deepEqual(r.saved, [true, true]); assert.ok(r.early.every(v => !v), '演出時不跳出對話框');
   assert.ok(r.card > 5000 && r.card < 16000, '結算出現時間 ' + r.card);
-  assert.deepEqual([r.gone, r.hp, r.max, r.bonus], [true, r.want, r.want, 4]); assert.ok(r.max > r.hp0); assert.match(r.got, /生命上限 \+4[\s\S]*歇腳間可以轉職/);
+  assert.deepEqual([r.gone, r.hp, r.max, r.bonus], [true, r.want, r.want, 4]); assert.ok(r.max > r.hp0); assert.match(r.got, /生命上限 \+4/); assert.doesNotMatch(r.got, /轉職/);
 });
 
 test('演出途中離開：不報錯、進度不掉；回長廊鏡頭與畫面正常', { timeout: 120000 }, async t => {
@@ -90,7 +93,8 @@ test('演出途中離開：不報錯、進度不掉；回長廊鏡頭與畫面�
 });
 
 for (const [w, h] of [[667, 375], [844, 390]]) test(`手機 ${w}×${h}：歇腳間提示一行、選單在畫面內、按鈕夠大`, { timeout: 90000 }, async t => {
-  const page = await open(t, { w, h, touch: true }); await page.evaluate(() => { S.jobPass = true; enterRest(); }); await ready(page, () => battleScene?.quest?.id === 'rest');
+  const page = await open(t, { w, h, touch: true }); await page.evaluate(() => enterRest()); await ready(page, () => battleScene?.quest?.id === 'rest');
+  await page.evaluate(() => { battleScene.hp = 30; }); /* 受傷了泉水才亮驚嘆號 */
   const tip = await page.evaluate(() => { const e = $('tutorialMsg'), c = getComputedStyle(e); return (e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.5); });
   assert.ok(tip < 1.6, '提示折行 ' + tip);
   await goto(page, 585); await mark(page, 'new'); await page.evaluate(() => tryEnterDoor()); await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
@@ -107,7 +111,7 @@ test('反傷剛好打倒守衛：算打贏，主角不會同時倒下；演完�
     for (let i = 0; i < 300 && !QuestUi.open; i++) await wait(50);
     return { ...out, end: q.phase, title: $('questUi').innerText, hp2: s.hp === s.maxhp };
   });
-  assert.deepEqual([r.phase, r.dead, r.hp, r.end, r.hp2], ['won', false, 3, 'won', true]); assert.match(r.title, /歇腳間可以轉職/);
+  assert.deepEqual([r.phase, r.dead, r.hp, r.end, r.hp2], ['won', false, 3, 'won', true]); assert.match(r.title, /生命上限 \+4/);
 });
 
 test('月光泉卡片按 Esc 直接關閉，不會疊出選單；補血時先收掉格擋', { timeout: 90000 }, async t => {

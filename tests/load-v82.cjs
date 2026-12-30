@@ -238,7 +238,7 @@ test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房'
   await inRoom(page, 'trunk-hall');
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
   const art = await artOf(page);
-  assert.equal(art.mobs.length, 2);
+  assert.equal(art.mobs.length, 3);
   const gargoyle = art.mobs.find(m => m[0] === 'gargoyle');
   assert.equal(gargoyle[1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(gargoyle[2], false);
   assert.ok(art.mobs.some(m => m[0] === 'sk' && m[1] === 'foe-skeleton-s' && !m[2]));

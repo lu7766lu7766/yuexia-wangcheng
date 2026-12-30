@@ -55,7 +55,10 @@
     return c.toDataURL();
   }
   const HELLO=["到了。雲城就在吊橋那一頭。","你口袋裡那封信，還是一片白吧？城門有人在等回音，先去那裡。"];
-  const BOARD="要去主幹大廳，站上右邊的船就走。";
+  const WAIT="先往右，城門在等你。";
+  /* v94 城門開著、還沒打贏第一次：船先不開，免得新生一下船就跳過城門 */
+  const boatReady=()=>!!Teacher.is?.()||S.lit.includes("pro-01")||!Castle.gateStatus("pro-01").open;
+  const board=()=>"要去主幹大廳，站到右邊的船上"+useHint()+"就開船。";
   Object.assign(ZONE_PARTS,{
     ferryman(room,d){
       const s=room.s,B=d.base,art=s.textures.exists("p-boatman");
@@ -67,7 +70,7 @@
       return {r:80,mark:()=>talked?"seen":"new",
         use:()=>{
           const lines=talked?[]:Castle.gateStatus("pro-01").open?HELLO:["到了。城門那邊暫時過不去。"];
-          talked=true;room.say("船夫",ferrymanFace(s),[...lines,BOARD]);
+          talked=true;room.say("船夫",ferrymanFace(s),[...lines,boatReady()?board():WAIT]);
         },
         update:()=>{
           const flip=art?s.hero.x>d.x:s.hero.x<d.x;
@@ -78,8 +81,8 @@
 
   Object.assign(ZONES.rooms,{
     "cloud-pier":{name:"碼頭",node:"cloud-pier",width:1700,bg:"p-bg-ferry",bgTop:true,ledge:"stone",gaps:[],platforms:[],bgm:"explore",hints:[],
-      goal:()=>Castle.gateStatus("pro-01").open?"目標：往右走，去城門":"目標：站上渡船，去主幹",
-      intro:()=>Castle.gateStatus("pro-01").open?"剛下船。右邊是城門吊橋，往右走。":"城門那邊暫時過不去。往右走，站上船就能去主幹。",
+      goal:()=>Castle.gateStatus("pro-01").open?"目標：往右走，去城門":"目標：上渡船，去主幹",
+      intro:()=>Castle.gateStatus("pro-01").open?"剛下船。右邊是城門吊橋，往右走。":"城門那邊暫時過不去。往右走到船上，"+useHint()+"就能去主幹。",
       things:[
         {type:"candle",id:"a",x:420},
         {type:"ferryman",id:"boatman",x:820},
@@ -93,7 +96,9 @@
     rooms:{"cloud-pier":{name:"碼頭",kind:"trunk",grid:{x:-10,y:2,w:2,h:1},bg:"p-bg-ferry",ledge:"stone",bgm:"explore",width:1700}},
     openings:{"cloud-pier":[
       {id:"to-bridge",dir:"right",to:"bridge",at:"edge-pier"},
-      {id:"ferry",dir:"right",to:"trunk-hall",at:"to-pier",pass:"boat",x:1030,w:200,land:[880,GROUND_Y]}
+      {id:"ferry",dir:"right",to:"trunk-hall",at:"to-pier",pass:"boat",x:1030,w:200,land:[880,GROUND_Y],
+        ready:boatReady,needMsg:WAIT,fresh:()=>!Castle.gateStatus("pro-01").open, /* 城門沒開：船是唯一的路，給金色驚嘆號 */
+        refuse:room=>room.say("船夫",ferrymanFace(room.s),[WAIT])}
     ]}
   });
 })();

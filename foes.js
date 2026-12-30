@@ -155,7 +155,7 @@ const FOE_SCENE={
         m.stoneTold=true;
         setMsg((m.elite?"菁英怪「"+m.elite.name+"」！":"")+d.hint,true);
       }
-      if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down){
+      if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down&&this.canWarn(m,time)){
         const edge=dir<0?this.worldL+d.front:this.worldW-d.front;
         const end=this.pullX(m,dir<0?Math.max(edge,m.x-d.reach):Math.min(edge,m.x+d.reach));
         m.stoneAct={stage:"wind",age:0,dir,end,hit:false};
