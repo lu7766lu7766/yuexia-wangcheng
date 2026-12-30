@@ -186,17 +186,20 @@ function openSlots(mode){
  const p=$("slotPanel");if(!p||!p.classList.contains("hidden"))return;
  flushAuto();slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
  renderSlots(autoFailed?AUTO_FULL:mode==="save"?"進度會自動存檔。想另外留一份，就選一格存。":"選一格接著玩。");
- passReset();p.querySelector(".slot-card").scrollTop=0;$("slotClose").focus({preventScroll:true})}
+ passReset();p.querySelector(".slot-card").scrollTop=0;const sc=p.querySelector(".ui-slot-scroll");if(sc)sc.scrollTop=0;$("slotClose").focus({preventScroll:true})}
 function closeSlots(resume=true){
  const p=$("slotPanel");if(!p||p.classList.contains("hidden"))return;
  p.classList.add("hidden");slotReturnFocus?.blur?.();slotReturnFocus=null;document.activeElement?.blur?.();
  if(!$("scr-title").classList.contains("hidden"))refreshTitle();if(resume)resumeExplore()}
 function renderSlots(message=""){
+ const art=s=>typeof UI94!=="undefined"?UI94.slotArt(s):{face:"",zone:""};
+ /* 要換行就換在「・」，不要把一個詞拆成兩行 */
+ const line=s=>htmlText(slotLine(s)).split("・").map(t=>`<i class="ui-seg">${t}</i>`).join("・");
  if($("slotPanel").classList.contains("hidden"))return;
  const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
- $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b><span>${htmlText(slotLine(auto))}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span></button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
-  <b>${i+1}</b><span>${s?htmlText(slotLine(s))+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span></button>`).join("")}
+ $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b>${art(auto).face}<span>${line(auto)}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span>${art(auto).zone}</button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
+  <b>${i+1}</b>${art(s).face}<span>${s?line(s)+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span>${art(s).zone}</button>`).join("")}
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
 addEventListener("storage",e=>{if(typeof S==="undefined")return; /* 別的分頁存檔時，這一頁可能還在載入 */
  if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&!autoStolen&&hasLive()&&readAuto()?.run!==S.run){autoStolen=true;stolenBase=progressMark()}if(e.key===AUTO_STORE&&document.hasFocus())syncAuto();if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});

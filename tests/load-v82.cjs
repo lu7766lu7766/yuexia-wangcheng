@@ -299,6 +299,7 @@ test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完�
   const srv = await serve(t, { missing: f => broken && f === 'assets/hd50/boss-messenger-idle.webp' }), page = await open(t, srv.base);
   await start(page); await controlled(page);
   await page.evaluate(() => openSettings());
+  await page.click('#setTabScreen'); /* v94 設定分頁：下載全部在「畫面」 */
   const status = () => page.textContent('#downloadProgress');
   await page.click('#downloadOffline');
   await page.waitForFunction(() => /下載中 \d+／\d+/.test($('downloadProgress').textContent), null, { timeout: 30000 });

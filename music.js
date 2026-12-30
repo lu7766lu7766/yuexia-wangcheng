@@ -115,7 +115,7 @@ const Music=(()=>{
     get playing(){return cur&&!cur.ended?cur.name:null},get voice(){return cur},prefetch:load};
 })();
 /* 介面按鈕的輕點聲；戰鬥用的觸控鍵不在這些面板裡，不會跟著響 */
-document.addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&!b.disabled&&b.closest(".help-card,#scr-title,#scr-select,#scr-main,#questUi"))playCue("ui-click")},true);
+document.addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&!b.disabled&&b.closest(".help-card,#scr-title,#scr-select,#scr-main,#questUi,.game-top"))playCue("ui-click")},true);
 Music.init();AudioSfx.setLevel?.(Volume.get("sfx")/100);
 /* 設定面板的兩條音量 */
 for(const k of["music","sfx"]){
