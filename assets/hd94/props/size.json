@@ -1,0 +1,167 @@
+{
+  "units": "px",
+  "origin": "top-left",
+  "propsNote": "standY is the walkable surface; null means there is no walkable surface. Anchor is the suspension, wall mount or bottom alignment point.",
+  "props": {
+    "pendulum": {
+      "w": 194,
+      "h": 394,
+      "standY": null,
+      "anchor": {
+        "kind": "hang",
+        "x": 97,
+        "y": 3
+      }
+    },
+    "ledge": {
+      "w": 324,
+      "h": 92,
+      "standY": 2,
+      "anchor": {
+        "kind": "base",
+        "x": 162,
+        "y": 89
+      }
+    },
+    "ledge-broken": {
+      "w": 324,
+      "h": 216,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 162,
+        "y": 213
+      }
+    },
+    "lift": {
+      "w": 324,
+      "h": 221,
+      "standY": 147,
+      "anchor": {
+        "kind": "base",
+        "x": 162,
+        "y": 219
+      }
+    },
+    "spikes": {
+      "w": 304,
+      "h": 126,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 151,
+        "y": 123
+      }
+    },
+    "chandelier": {
+      "w": 224,
+      "h": 284,
+      "standY": null,
+      "anchor": {
+        "kind": "hang",
+        "x": 112,
+        "y": 3
+      }
+    },
+    "crack-wall": {
+      "w": 218,
+      "h": 304,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 109,
+        "y": 302
+      }
+    },
+    "rubble-pile": {
+      "w": 304,
+      "h": 120,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 151,
+        "y": 117
+      }
+    },
+    "candelabra": {
+      "w": 106,
+      "h": 264,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 52,
+        "y": 262
+      }
+    },
+    "wall-lantern": {
+      "w": 163,
+      "h": 244,
+      "standY": null,
+      "anchor": {
+        "kind": "wall",
+        "x": 3,
+        "y": 100
+      }
+    },
+    "banner": {
+      "w": 210,
+      "h": 284,
+      "standY": null,
+      "anchor": {
+        "kind": "hang",
+        "x": 105,
+        "y": 17
+      }
+    },
+    "gargoyle-spout": {
+      "w": 227,
+      "h": 284,
+      "standY": null,
+      "anchor": {
+        "kind": "wall",
+        "x": 13,
+        "y": 218
+      }
+    },
+    "brazier": {
+      "w": 162,
+      "h": 244,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 80,
+        "y": 242
+      }
+    },
+    "books": {
+      "w": 244,
+      "h": 167,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 122,
+        "y": 165
+      }
+    },
+    "big-gear": {
+      "w": 289,
+      "h": 294,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 144,
+        "y": 292
+      }
+    },
+    "sarcophagus": {
+      "w": 153,
+      "h": 304,
+      "standY": null,
+      "anchor": {
+        "kind": "base",
+        "x": 76,
+        "y": 302
+      }
+    }
+  }
+}
