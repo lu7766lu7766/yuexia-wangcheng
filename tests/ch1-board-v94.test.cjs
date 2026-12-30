@@ -375,28 +375,35 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   const s7MountRem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s7MountV = Ch1Board.render("stack", "7", s7MountRem, s7MountPut);
   assert.equal(s7MountV.highlight.line, 4);
+  assert.equal(s7MountV.highlight.reason, "移開 <ul>");
   assert.match(s7MountV.sourceLines[3], /已拆下子清單 <ul>/);
   assert.equal(countHl(s7MountV.html), 1);
+  assert.equal((s7MountV.html.match(/<li\b/g) || []).length, 2);
 
   const s7S3Put = { at: { one: "stair-1", two: "stair-2", three: "stair-3", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s7S3Rem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s7S3V = Ch1Board.render("stack", "7", s7S3Rem, s7S3Put);
   assert.equal(s7S3V.highlight.line, 4);
+  assert.equal(s7S3V.highlight.reason, "移開 <li>");
   assert.match(s7S3V.sourceLines[3], /已移開第三項 <li>/);
   assert.equal(countHl(s7S3V.html), 1);
+  assert.equal((s7S3V.html.match(/<li\b/g) || []).length, 2);
 
   const s7B1Put = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "bridge-1" }, on: {}, seen: {} };
   const s7B1Rem = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "home:pile" }, on: {}, seen: {} };
   const s7B1V = Ch1Board.render("stack", "7", s7B1Rem, s7B1Put);
   assert.equal(s7B1V.highlight.line, 4);
+  assert.equal(s7B1V.highlight.reason, "移開 <li>");
   assert.equal(countHl(s7B1V.html), 1);
-  assert.match(s7B1V.html, /<ul class="hl">/);
+  assert.match(s7B1V.html, /class="note hl">（子清單已移開 &lt;li&gt;）/);
+  assert.equal((s7B1V.html.match(/<li\b/g) || []).length, 2);
 
-  // 疊石 8：移開 top-slot、bridge-mount、bridge-core
+  // 疊石 8：移開 top-slot、bridge-mount、bridge-core（零假 li）
   const s8TopPut = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s8TopRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s8TopV = Ch1Board.render("stack", "8", s8TopRem, s8TopPut);
   assert.equal(s8TopV.highlight.line, 5);
+  assert.equal(s8TopV.highlight.reason, "移開 <h3>");
   assert.match(s8TopV.sourceLines[4], /已移開 <h3>/);
   assert.equal(countHl(s8TopV.html), 1);
 
@@ -404,6 +411,7 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   const s8MRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
   const s8MV = Ch1Board.render("stack", "8", s8MRem, s8MPut);
   assert.equal(s8MV.highlight.line, 6);
+  assert.equal(s8MV.highlight.reason, "移開 <ul>");
   assert.match(s8MV.sourceLines[5], /已移開 <ul>/);
   assert.equal(countHl(s8MV.html), 1);
 
@@ -411,8 +419,43 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   const s8CRem = { at: { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "home:pile" }, on: {}, seen: {} };
   const s8CV = Ch1Board.render("stack", "8", s8CRem, s8CPut);
   assert.equal(s8CV.highlight.line, 6);
+  assert.equal(s8CV.highlight.reason, "移開 <li>");
   assert.equal(countHl(s8CV.html), 1);
-  assert.match(s8CV.html, /<li class="hl">（待放景點）<\/li>/);
+  assert.equal((s8CV.html.match(/<li\b/g) || []).length, 0);
+  assert.match(s8CV.html, /class="note hl">（&lt;ul&gt; 已移開 &lt;li&gt;）/);
+
+  // 疊石 2、3、4 移除路徑（Astra R4 P1-02）
+  const s2Put = { at: { big: "base-slot", medium: "mid-slot", small: "home:pile" }, on: {}, seen: {} };
+  const s2Rem = { at: { big: "base-slot", medium: "home:pile", small: "home:pile" }, on: {}, seen: {} };
+  const s2V = Ch1Board.render("stack", "2", s2Rem, s2Put);
+  assert.equal(s2V.highlight.line, 2);
+  assert.equal(s2V.highlight.reason, "移開 <h2>");
+  assert.match(s2V.sourceLines[1], /已移開 <h2>/);
+  assert.equal(countHl(s2V.html), 1);
+  assert.match(s2V.html, /class="note hl">（已移開 &lt;h2&gt;）/);
+
+  const s3Put = { at: { wide: "split-left", half: "split-right" }, on: {}, seen: {} };
+  const s3Rem = { at: { wide: "home:pile", half: "split-right" }, on: {}, seen: {} };
+  const s3V = Ch1Board.render("stack", "3", s3Rem, s3Put);
+  assert.equal(s3V.highlight.line, 1);
+  assert.equal(s3V.highlight.reason, "移開 <p>");
+  assert.match(s3V.sourceLines[0], /已移開左 <p>/);
+  assert.equal(countHl(s3V.html), 1);
+  assert.match(s3V.html, /class="note hl">（已移開左段 &lt;p&gt;）/);
+  const s3AllEmpty = Ch1Board.render("stack", "3", { at: { wide: "home:pile", half: "home:pile" }, on: {}, seen: {} }, { at: { wide: "whole", half: "home:pile" }, on: {}, seen: {} });
+  assert.equal(s3AllEmpty.highlight.line, 1);
+  assert.equal(s3AllEmpty.highlight.reason, "移開 <p>");
+  assert.equal(countHl(s3AllEmpty.html), 1);
+
+  const s4Put = { at: { one: "stair-1", two: "stair-2", three: "home:pile" }, on: {}, seen: {} };
+  const s4Rem = { at: { one: "stair-1", two: "home:pile", three: "home:pile" }, on: {}, seen: {} };
+  const s4V = Ch1Board.render("stack", "4", s4Rem, s4Put);
+  assert.equal(s4V.highlight.line, 3);
+  assert.equal(s4V.highlight.reason, "移開 <li>");
+  assert.match(s4V.sourceLines[2], /已移開 <li>/);
+  assert.equal(countHl(s4V.html), 1);
+  assert.equal((s4V.html.match(/<li\b/g) || []).length, 1);
+  assert.ok(s4V.frameHeight >= 280, `stack-4 移除態 frameHeight 過小：${s4V.frameHeight}`);
 
   // 疊石 4 frameHeight 至少 245px（修復 667×375 裁切）
   const s4 = Ch1Board.render("stack", "4", PuzzleStack.start("4"));

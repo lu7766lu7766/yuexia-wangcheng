@@ -114,7 +114,7 @@
       const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("stack",N,id):"";
       const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("stack",N,id):"";
       const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,im,label,{dy:-8,size:12,depth:7.1,hideWhen:()=>Carry.holding()===sprites[id]}):null;
-      sprites[id]={id,w,sprite:im,tag:carryLabel,badge,size:it.width>=150?"lg":it.width>=70&&it.height>=80?"md":"sm",held:it.width>=300?.34:it.width>=150?.56:.62};
+      sprites[id]={id,w,sprite:im,tag:carryLabel,badge,size:it.width>=150?"lg":it.width>=70&&it.height>=80?"md":"sm",held:it.width>=300?.34:it.width>=150?.56:.62,onReturn:()=>refresh(true)};
     }
 
     /* 單向平台：從上面踩得住、從下面跳得穿。判斷用上一步的腳底位置，矮一點的跳不會被「吸」上去 */
@@ -195,7 +195,13 @@
           const bt=Ch1BoardView.tag(s,stg,{x,y:sy,size:11,depth:5.35,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
       }
     }
-    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(part,"stack",N,()=>state,{x:N==="3"?740:660,y:112}):null;
+    const boardState=()=>{
+      const h=Carry.holding(),id=h&&sprites[h.id]===h?h.id:null,at={};
+      for(const k of Object.keys(state.at).sort())at[k]=(k===id||String(state.at[k]).startsWith("home:"))?"home:off":state.at[k];
+      return {...state,at};
+    };
+    const WALL_POS={"3":{x:740,y:112},"5":{x:870,y:150}};
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(part,"stack",N,boardState,WALL_POS[N]||{x:660,y:112}):null;
 
     /* ---------- 畫面跟著盤面更新 ---------- */
     let openSlots=null;

@@ -207,7 +207,7 @@ const Ch1BoardView = (() => {
       if (typeof Ch1Board === "undefined") return null;
       const st = getState();
       if (!st) return null;
-      const sig = JSON.stringify([st.at, st.on, st.seen]);
+      const sig = JSON.stringify([Object.entries(st.at || {}).sort(), Object.entries(st.on || {}).sort(), st.seen]);
       if (!force && sig === lastSig && !opts.solvedJustNow) return currentView;
       const first = !lastSig;
       const sameSig = sig === lastSig;

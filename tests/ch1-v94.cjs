@@ -472,25 +472,90 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
   test(`雙尺寸真實操作與截圖驗證（${tag}）：錯誤態、真實解開自動彈窗、抱物刻字、守衛 HTML 示範`, { timeout: 180000 }, async t => {
     const { page, errors } = await openGame(t, vp);
 
-    // 疊石庭 5 移除小石：左右高亮均須同步指向原班別佔位
+    // 疊石庭 5 進房態牆上石板零遮擋檢查（Astra R4 P2-01）＋拉桿後複檢＋抱起即同步＋開關石板不歸位
+    async function checkStack5WallClear(label) {
+      const res = await page.evaluate(() => {
+        const s = battleScene, cam = s.cameras.main, c = s.game.canvas.getBoundingClientRect();
+        const kx = c.width / s.scale.width, ky = c.height / s.scale.height;
+        const w = s.quest.stack.wall;
+        const toScreen = b => ({ l: c.left + (b.left - cam.scrollX) * kx, t: c.top + (b.top - cam.scrollY) * ky, r: c.left + (b.right - cam.scrollX) * kx, b: c.top + (b.bottom - cam.scrollY) * ky });
+        const wb = toScreen({ left: w.x, top: w.y, right: w.x + w.w, bottom: w.y + w.h });
+        const blockers = [];
+        // 左塔拉桿高台（world x=[735,840], y=[155,175]）與拉桿/名牌
+        blockers.push({ name: "左塔拉桿高台", box: toScreen({ left: 735, top: 155, right: 840, bottom: 175 }) });
+        for (const o of s.children.list) {
+          if (!o.visible || o.alpha <= 0.05) continue;
+          if (o.texture?.key === "c1s-latch") blockers.push({ name: "c1s-latch", box: toScreen(o.getBounds()) });
+          if (o.type === "Text" && /^(左塔拉桿|石匠|歸位鈴)$/.test(o.text.trim())) blockers.push({ name: o.text.trim(), box: toScreen(o.getBounds()) });
+        }
+        for (const el of document.querySelectorAll("#btnReset,#btnMap,#btnEquip,#btnMenu,#miniMap,.mini-map")) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden") {
+            blockers.push({ name: el.id || el.className, box: { l: r.left, t: r.top, r: r.right, b: r.bottom } });
+          }
+        }
+        const hits = [];
+        for (const bl of blockers) {
+          const ox = Math.min(wb.r, bl.box.r) - Math.max(wb.l, bl.box.l);
+          const oy = Math.min(wb.b, bl.box.b) - Math.max(wb.t, bl.box.t);
+          if (ox > 1 && oy > 1) hits.push(`石板重疊 ${bl.name} (${Math.round(ox)}x${Math.round(oy)})`);
+        }
+        return { wb, hits };
+      });
+      assert.deepEqual(res.hits, [], `${label} 疊石 5 石板被遮擋：${res.hits.join("; ")}`);
+    }
+
     await enter(page, "stack-5", "from-4");
+    await waitBannerGone(page);
+    await page.waitForTimeout(200);
+    await checkStack5WallClear(`stack-5-initial-${tag}`);
+    await shot(page, `stack-5-initial-${tag}`);
+
     await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("big"); b.put("base-slot"); });
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
     await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("left"); b.put("mid-left"); });
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
     await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("small"); b.put("top-left"); });
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy());
-    await page.evaluate(() => { const b = battleScene.quest.stack; b.pick("small"); });
-    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await page.evaluate(() => { battleScene.quest.stack.use("latch"); });
+    await page.waitForTimeout(200);
+    await checkStack5WallClear(`stack-5-latch-${tag}`);
+    await shot(page, `stack-5-latch-${tag}`);
+
+    // 從左塔抱起小石（尚未放回石堆）：按 B 立即顯示移除且關閉後小石仍在手上
+    await page.evaluate(() => { battleScene.quest.stack.pick("small"); });
+    await page.waitForFunction(() => Carry.holding()?.id === "small", null, { timeout: 6000 });
     await page.waitForTimeout(180);
-    await page.evaluate(() => { const b = battleScene.quest.stack; b.drop("pile"); });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "small", "stack-5 抱小石開啟石板期間不可歸位");
+    const s5HeldInfo = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { line: v.highlight.line, code: v.sourceLines[2] || "", reason: v.highlight.reason };
+    });
+    assert.equal(s5HeldInfo.line, 3, `stack-5 抱起小石後左側應立即高亮第 3 行，實得 ${s5HeldInfo.line}`);
+    assert.match(s5HeldInfo.code, /已移開 <h3>/);
+    assert.equal(s5HeldInfo.reason, "移開 <h3>");
+    await assertModalFrame(page, `stack-5-held-${tag}`, async fl => {
+      assert.equal(await fl.locator(".hl").count(), 1, "stack-5 抱起小石右側須恰 1 個 .hl");
+      assert.match(await fl.locator(".hl").innerText(), /左班已移開/);
+    });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 2000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "small", "stack-5 關閉石板後小石必須仍在手上");
+
+    // 放回石堆後石板維持同樣的移除高亮
+    await page.evaluate(() => { battleScene.quest.stack.drop("pile"); });
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
     const s5RemInfo = await page.evaluate(() => {
       const v = battleScene.quest.stack.wall.getView();
       return { line: v.highlight.line, code: v.sourceLines[2] || "", reason: v.highlight.reason };
     });
-    assert.equal(s5RemInfo.line, 3, `stack-5 移除後左側應高亮第 3 行，實得 ${s5RemInfo.line}`);
+    assert.equal(s5RemInfo.line, 3, `stack-5 放回石堆後左側仍應高亮第 3 行，實得 ${s5RemInfo.line}`);
     assert.match(s5RemInfo.code, /已移開 <h3>/);
+    assert.equal(s5RemInfo.reason, "移開 <h3>");
     await page.evaluate(() => battleScene.quest.stack.wall.open(false));
     await assertModalFrame(page, `stack-5-remove-${tag}`, async fl => {
       assert.equal(await fl.locator(".hl").count(), 1, "stack-5 移除右側須恰 1 個 .hl");
@@ -778,3 +843,157 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     assert.deepEqual(errors, [], errors.join("\n"));
   });
 }
+
+test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與重置歸位）＋疊石 2/3/4/7 移除路徑與零假 li", { timeout: 180000 }, async t => {
+  for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    const tag = `${vp.width}x${vp.height}`;
+    const { page, errors } = await openGame(t, vp);
+
+    // P1-01：疊石 2（KeyB 與點擊牆上石板）、畫廊 3、巨人 2 抱物暫停不歸位，關閉後仍可放下；重置仍正常歸位
+    await enter(page, "stack-2", "from-1");
+    await page.evaluate(() => battleScene.quest.stack.pick("big"));
+    await page.waitForFunction(() => Carry.holding()?.id === "big", null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "big", `stack-2 ${tag} KeyB 暫停期間不可歸位`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 2000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "big", `stack-2 ${tag} KeyB 關閉後仍應抱著大石`);
+    // 直接點擊牆上石板
+    const wallCenter = await page.evaluate(() => {
+      const s = battleScene, cam = s.cameras.main, c = s.game.canvas.getBoundingClientRect();
+      const kx = c.width / s.scale.width, ky = c.height / s.scale.height;
+      const w = s.quest.stack.wall;
+      return { x: c.left + (w.x + w.w / 2 - cam.scrollX) * kx, y: c.top + (w.y + w.h / 2 - cam.scrollY) * ky };
+    });
+    await page.mouse.click(wallCenter.x, wallCenter.y);
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "big", `stack-2 ${tag} 點擊石板期間不可歸位`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 2000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => Carry.holding()?.id), "big", `stack-2 ${tag} 點擊關閉後仍應抱著大石`);
+    await page.evaluate(() => battleScene.quest.stack.put("base-slot"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await page.evaluate(() => battleScene.quest.stack.pick("medium"));
+    await page.waitForFunction(() => Carry.holding()?.id === "medium", null, { timeout: 6000 });
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => Carry.holding()), null, `stack-2 ${tag} 重置仍須正常歸位清空手上物件`);
+
+    await enter(page, "frames-3", "to-f2");
+    await page.evaluate(() => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("pick", "fall"));
+    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(250);
+    assert.ok(await page.evaluate(() => !!Carry.holding()), `frames-3 ${tag} 開石板期間不可歸位`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 2000 });
+    await page.waitForTimeout(250);
+    assert.ok(await page.evaluate(() => !!Carry.holding()), `frames-3 ${tag} 關石板後仍應抱著瀑布畫`);
+    await page.evaluate(() => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("put", "frame"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+
+    await enter(page, "giant-2", "to-1");
+    await page.evaluate(() => battleScene.quest.giant.pick("head"));
+    await page.waitForFunction(() => battleScene.quest.giant.heldId() === "head", null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => battleScene.quest.giant.heldId()), "head", `giant-2 ${tag} 開石板期間不可歸位`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !Ch1BoardView.isOpen(), null, { timeout: 2000 });
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => battleScene.quest.giant.heldId()), "head", `giant-2 ${tag} 關石板後仍應抱著頭部`);
+    await page.evaluate(() => battleScene.quest.giant.put("slot_head"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+
+    // P1-02：疊石 2、3、4、7 真實搬放＋移除（含零假 li 與真實原因）
+    const stPut = async (item, slot) => {
+      await page.evaluate(id => battleScene.quest.stack.pick(id), item);
+      await page.waitForFunction(id => Carry.holding()?.id === id, item, { timeout: 6000 });
+      await page.evaluate(sl => battleScene.quest.stack.put(sl), slot);
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    };
+    const stRem = async item => {
+      await page.evaluate(id => battleScene.quest.stack.pick(id), item);
+      await page.waitForFunction(id => Carry.holding()?.id === id, item, { timeout: 6000 });
+      await page.waitForTimeout(150);
+      await page.evaluate(() => battleScene.quest.stack.drop("pile"));
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    };
+
+    // 疊石 2 移除中石
+    await enter(page, "stack-2", "from-1");
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(120);
+    await stPut("big", "base-slot");
+    await stPut("medium", "mid-slot");
+    await stRem("medium");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v2 = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code: v.sourceLines[1] || "" }; });
+    assert.deepEqual(v2, { line: 2, reason: "移開 <h2>", code: "<!-- 已移開 <h2> -->" });
+    const fl2 = await assertFrameFits(page, `stack-2-remove-${tag}`);
+    assert.equal(await fl2.locator(".hl").count(), 1);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 3 移除左框（留右框）
+    await enter(page, "stack-3", "from-2");
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(120);
+    await stPut("wide", "split-left");
+    await stPut("half", "split-right");
+    await stRem("wide");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v3 = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code: v.sourceLines[0] || "" }; });
+    assert.deepEqual(v3, { line: 1, reason: "移開 <p>", code: "<!-- 已移開左 <p> -->" });
+    const fl3 = await assertFrameFits(page, `stack-3-remove-${tag}`);
+    assert.equal(await fl3.locator(".hl").count(), 1);
+    assert.equal(await fl3.locator("p.hl:not(.note)").count(), 0, "stack-3 移除左段時右段不可被高亮");
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 4 移除第二階（留第一階）
+    await enter(page, "stack-4", "from-3");
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(120);
+    await stPut("one", "stair-1");
+    await stPut("two", "stair-2");
+    await stRem("two");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v4 = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code: v.sourceLines[2] || "" }; });
+    assert.deepEqual(v4, { line: 3, reason: "移開 <li>", code: "  <!-- 已移開 <li> -->" });
+    const fl4 = await assertFrameFits(page, `stack-4-remove-${tag}`);
+    assert.equal(await fl4.locator(".hl").count(), 1);
+    assert.equal(await fl4.locator("ol li").count(), 1, "stack-4 移除第二階後 ol 內僅能有 1 個真實 li");
+    if (vp.width === 667) { await page.waitForTimeout(120); await shot(page, `stack-4-remove-${tag}`); }
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 7 移除第三項（留前兩項，零假第三個 li，原因為 移開 <li>）
+    await enter(page, "stack-7", "from-6");
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(120);
+    await stPut("one", "stair-1");
+    await stPut("two", "stair-2");
+    await stPut("three", "stair-3");
+    await stRem("three");
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v7 = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code: v.sourceLines[3] || "" }; });
+    assert.deepEqual(v7, { line: 4, reason: "移開 <li>", code: "  <!-- 已移開第三項 <li> -->" });
+    const fl7 = await assertFrameFits(page, `stack-7-remove-${tag}`);
+    assert.equal(await fl7.locator(".hl").count(), 1);
+    assert.equal(await fl7.locator("ol li").count(), 2, "stack-7 移除第三項後 ol 內僅能有 2 個真實 li");
+    await page.waitForTimeout(120);
+    await shot(page, `stack-7-remove-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    assert.deepEqual(errors, [], errors.join("\n"));
+  }
+});

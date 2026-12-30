@@ -16,7 +16,7 @@ const Carry=(()=>{
   const calmScene=s=>!!s.fxReduced;
   const art=s=>String(s.cfg?.sheet||"").slice(5);
   const keyOf=s=>"c1-carry-"+art(s);
-  const alive=h=>!!h&&!!h.item.sprite.scene&&h.scene===h.item.sprite.scene&&h.scene.sys?.isActive?.()!==false&&!h.scene.dead;
+  const alive=h=>!!h&&!!h.item.sprite.scene&&h.scene===h.item.sprite.scene&&(h.scene.sys?.isActive?.()!==false||h.scene.sys?.isPaused?.()===true)&&!h.scene.dead;
   const holding=()=>alive(held)?held.item:null;
 
   /* 只抓目前角色那一套（換角色時丟掉別套） */
