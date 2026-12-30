@@ -73,8 +73,27 @@ const Chapter1=(()=>{
     return null;
   }
   const notes=()=>Object.keys(STAGES).filter(cleared).map(stageResult).filter(Boolean);
+  /* v94 課堂筆記收錄第 1 章已解開的網頁石板（不改存檔格式） */
+  const BOARD_ROOMS={
+    stack:["2","3","4","5","7","8"],
+    frames:["2","3","4","5","7","8"],
+    giant:["2","3","4","5","7","8"]
+  };
+  const BOARD_TITLES={
+    "stack-2":"宵禁公告","stack-3":"失物招領","stack-4":"石匠煮湯","stack-5":"值夜表","stack-7":"大掃除","stack-8":"石骨城導覽",
+    "frames-2":"傳送目錄","frames-3":"斷崖圖鑑","frames-4":"換乘表","frames-5":"語音圖鑑","frames-7":"雙層密室","frames-8":"畫廊手冊",
+    "giant-2":"公所首頁","giant-3":"訪客登記","giant-4":"公所地標","giant-5":"夜間通行證","giant-7":"閘門／升空","giant-8":"巨人啟用單"
+  };
+  function solvedBoards(){
+    const out=[];
+    for(const [z,rooms] of Object.entries(BOARD_ROOMS)){
+      const s=solvedIn("ch1-"+z);
+      for(const r of rooms){const key=z+"-"+r;if(s.includes(key))out.push({zone:z,roomId:r,key,title:BOARD_TITLES[key]||key})}
+    }
+    return out;
+  }
 
-  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes};
+  return {ZONE,ROOM,WIN,LETTER,CLUE,STAGES,cleared,beaten,guardReward,bossFinish,warpBlock,notes,solvedBoards};
 })();
 
 /* Boss 房（zone-ch1.js 的 onWin）呼叫：發章末獎勵，要列在結算卡的字交給 Boss 房 */

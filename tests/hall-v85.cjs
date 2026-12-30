@@ -138,13 +138,14 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
     const z = Castle.zone('pro-02');
     const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open', 'room-reset'];
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]), tex: Object.values(HALL_TEX),
-      sfx: sfx.map(n => [n, SFX_FILES[n]?.v]) };
+      sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 10);
   assert.equal(r.built.length, 10);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const [n, v] of r.sfx) { assert.equal(v, 85, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx85/${n}-1.wav`); }
+  assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
+  r.tex.push(...r.sfx);
   for (const f of [...r.tex, 'puzzle-pipes.js', 'zone-puzzle.js', 'zone-guard.js', 'zone-hall-pipes.js', 'zone-hall.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);

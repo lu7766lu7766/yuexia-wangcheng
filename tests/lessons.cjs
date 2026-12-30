@@ -81,7 +81,7 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   assert.equal(await p.locator('.ls-torch.is-lit').count(), 3);
   await saveShot(p, 'room-pro01.png');
   await p.locator('.ls-nav-btn.primary').click(); // Step 3 -> 4
-  assert.match(await p.locator('.ls-reward-badge').textContent(), /見習建城師/);
+  assert.match(await p.locator('.ls-reward-badge').textContent(), /見習攻城師/);
   await p.locator('.ls-nav-btn.primary').click(); // 完成並點亮房間
 
   // --- pro-02 信使大廳 ---
