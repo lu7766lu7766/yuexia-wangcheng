@@ -58,6 +58,7 @@ async function asTeacher(page) {
 
 /* 頁面內的小工具：推進遊戲、等條件、站位、按一次普攻並等它結算。 */
 const installHelpers = page => page.evaluate(() => {
+  Story.farewell = (scene, done) => done(); /* v94 信使倒下的台詞與信紙由 story-v94 驗；這裡逐格推進，不等人按 */
   window.T = {
     dt: 1000 / 60, now: 0,
     get paused() { return !phaserGame.loop.running; },
@@ -1875,6 +1876,7 @@ test('第二、三階段中斷：倒下、離場、返回黑板後接回同一�
   });
   assert.deepEqual(revived, [true, 1, 'break', '0']);
   await leave(page);
+  await page.waitForFunction(() => battleScene?.airAttackArt); /* 跳斬圖是進場後才補載的：量基準前要等它，不然快轉時會多算一張 */
   const before = await textures();
   /* 診斷答錯讀原因時離場 */
   await enterBoss(page);

@@ -184,7 +184,7 @@ test('21 暗管 ↔ 夾層郵道：回信沒到地板不縮；縮回後落下，
 test('21 三職業：1 級沒裝備走得下去也跳得回來', { timeout: 300000 }, async t => {
   for (const job of JOBS.slice(1)) {
     const page = await open(t, { job });
-    await solve(page, 'pro-02', ['hall-5']);
+    await solve(page, 'pro-02', ['hall-5', 'hall-ambush']); /* 這裡只量石台；伏擊中本來就出不去 */
     await enter(page, 'hall-6', 'to-hall5'); await climbPost(page); await jumpOut(page, 'hall-5');
     assert.equal((await where(page)).y, 470, job);
   }

@@ -41,7 +41,6 @@ async function go(page, key, at = '') {
 }
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path: path.join(SHOTS, `${name}-${page.tag}.png`) }); } };
 const openMap = async page => { await page.evaluate(() => openTools('map')); await page.waitForSelector('#cmSide .cm-total', { state: 'visible' }); await page.waitForTimeout(200); };
-const warps = page => page.evaluate(() => [...document.querySelectorAll('#cmSide [data-warp]')].map(b => b.dataset.warp));
 const plateText = page => page.evaluate(() => document.querySelector('#cmSide .cm-plate')?.textContent || '');
 
 test('裝備：三關各一件守衛傳說＋兩件稀有、探索三件；舊掉落不受影響，迷途信使不送、沒打贏鍛造不出來', async t => {
@@ -107,51 +106,22 @@ for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-fram
 }
 
 for (const phone of [false, true]) {
-  test(`刻名骨牌（${phone ? '手機' : '桌機'}）：打贏章末 Boss 才有；解謎、伏擊、守衛房不能用；老師沒開的區不列；從歇腳間也傳得走`, { timeout: 240000 }, async t => {
+  test(`刻名骨牌（${phone ? '手機' : '桌機'}）：打贏章末 Boss 才有；沒去過的房間也標得出寶箱，沒開放的區不標`, { timeout: 120000 }, async t => {
     const page = await open(t, phone ? PHONE : {});
-    await page.evaluate(() => Castle.world().echoes.push('echo-court', 'echo-ch1', 'echo-trunk'));
+    /* 沒去過、又有寶箱的房間裡，地圖標得出寶箱的那些 */
+    const marked = () => page.evaluate(() => Object.values(CastleMap.model().rooms).filter(r => !r.visited && r.chest).map(r => r.zone));
     await openMap(page);
     assert.equal(await plateText(page), '', '還沒打贏 Boss 沒有骨牌');
+    assert.deepEqual(await marked(), []);
     await page.evaluate(() => closeTools());
     const clue = await page.evaluate(() => { const a = Chapter1.bossFinish(), b = Chapter1.bossFinish(); return { a: a.first, b: b.first, n: S.clues.filter(c => c === Chapter1.CLUE).length, line: a.lines.join() }; });
     assert.deepEqual([clue.a, clue.b, clue.n], [true, false, 1]); assert.match(clue.line, /我不知道該從哪裡寫起，/);
-
-    await go(page, 'frames-2');
     await openMap(page);
-    assert.match(await plateText(page), /機關還沒解開/); assert.deepEqual(await warps(page), []);
-    await page.evaluate(() => closeTools());
-    await go(page, 'frames-9', 'back');
-    await openMap(page);
-    assert.match(await plateText(page), /守衛房裡不能用/);
-    await page.evaluate(() => closeTools());
-    await page.evaluate(() => { FOES.off = false; });
-    await go(page, 'frames-6');
-    await page.evaluate(() => battleScene.quest.place(720, GROUND_Y)); /* 走到缺角牌後面，伏擊才會醒 */
-    await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 20000 });
-    assert.equal(await page.evaluate(() => Chapter1.warpBlock()), '先打退怪物。');
-    await page.evaluate(() => { FOES.off = true; });
-
-    /* 歇腳間出發 → 前庭的回音門 */
-    await page.evaluate(() => { battleScene.quest.old = true; Zones.enter('ch1-rest', 'exit'); });
-    await inRoom(page, 'ch1-rest');
-    await openMap(page);
-    const list = await warps(page);
-    assert.ok(list.includes('court') && list.includes('ch1-fork') && list.includes('trunk-upper'), list.join());
+    assert.match(await plateText(page), /寶箱/);
+    const zones = await marked();
+    assert.ok(zones.length > 3, String(zones.length));
+    assert.ok(await page.evaluate(z => z.every(id => Castle.isOpen(id)), zones), '沒開放的區不標');
     await shot(page, 'plate-map');
-    await page.click('#cmSide [data-warp="ch1-fork"]');
-    await inRoom(page, 'ch1-fork');
-    await shot(page, 'plate-arrive');
-    /* 老師把城門關掉：還沒通關的城門不列；已打贏章末 Boss 的石骨迴廊照列（已通關者放行） */
-    await page.evaluate(() => { Gates.data.classes['112'] = []; Gates.entered?.clear(); });
-    await openMap(page);
-    const shut = await warps(page);
-    assert.ok(!shut.includes('court') && shut.includes('trunk-upper'), shut.join());
-    assert.equal(await page.evaluate(() => Castle.isOpen('ch1')), true);
-    await page.evaluate(() => { closeTools(); Gates.data.classes['112'] = ['pro-01']; });
-    /* 岔路廳出發，跨章傳到前庭 */
-    await openMap(page);
-    await page.click('#cmSide [data-warp="court"]');
-    await inRoom(page, 'court');
   });
 }
 
@@ -207,7 +177,6 @@ test('旅誌密語：第 1 章進度、裝備、穿著、骨牌往返一致；�
 
 test('打贏無名骸骨：結算卡列出信紙那一行和刻名骨牌，之後地圖有骨牌', { timeout: 120000 }, async t => {
   const page = await open(t, PHONE);
-  await page.evaluate(() => Castle.world().echoes.push('echo-court'));
   await go(page, 'ch1-boss', 'from-ante');
   await page.evaluate(() => { battleScene.quest.win(); });
   await page.waitForFunction(() => performance.now() >= QuestUi.lock && QuestUi.open, null, { timeout: 15000 });

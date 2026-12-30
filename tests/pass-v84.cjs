@@ -137,7 +137,8 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
   for (const k of ['short', 'long', 'junk']) assert.match(r[k], /字/, k);
   assert.match(r.cut, /版本/, '剛好截成舊版長度也擋下');
   assert.match(r.rest, /新版/, '認不得的歇腳點'); assert.match(r.zone, /新版/, '認不得的區號');
-  assert.ok(r.tails.length >= 6); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
+  /* v94 加了歇腳間這一房，城門的房間表正好 16 間用滿，少一張可試的表 */
+  assert.ok(r.tails.length >= 5); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
   assert.match(r.cheat, /矛盾/);
 });
 
