@@ -157,7 +157,9 @@ const QUEST_QUIZ={
       const btns=opts.map((o,ci)=>{
         const icon=o.icon&&QUEST_ICON[o.icon]?QUEST_ICON[o.icon]:"";
         const toneAttr=o.tone?` data-tone="${htmlText(o.tone)}"`:"";
-        return `<button type="button" class="q-step-opt" data-cat="${ci}"${toneAttr} aria-pressed="false">${icon}${htmlText(o.label)}</button>`;
+        const sub=o.sub?`<small class="q-step-sub">${htmlText(o.sub)}</small>`:"";
+        const lbl=o.sub?`<span class="q-step-lbl"><b>${htmlText(o.label)}</b>${sub}</span>`:htmlText(o.label);
+        return `<button type="button" class="q-step-opt" data-cat="${ci}"${toneAttr} aria-pressed="false">${icon}${lbl}</button>`;
       }).join("");
       wrap.innerHTML=`<div class="q-tabs" role="tablist" aria-label="題目切換">${tabs}</div><div class="q-step-card" role="status" aria-live="polite"><p class="q-step-name"></p></div><div class="q-step-opts">${btns}</div>`;
       root.append(wrap);
@@ -575,7 +577,8 @@ const QuestUi={
     const qdef=quiz||questPages(r)[0],qt=QUEST_QUIZ[qdef.type||"sort"];
     if(!qt)throw new Error("未知的題型："+qdef.type);
     this.quizDef=qdef;this.quizDeal=deal;this.quizType=qt;this.handlers={pick,submit,leave};
-    const notes=(r?.props||[]).map(p=>`<li>${htmlText(p.note)}</li>`).join("");
+    const noteList=r?.props?.length?r.props.map(p=>p.note):(r?.guard?.notes||[]);
+    const notes=noteList.map(n=>`<li>${htmlText(n)}</li>`).join("");
     const rule=qdef.rule||r?.talk?.rule||"";
     const pageBadge=pageTotal>1?`<span class="q-page-no">${pageIndex+1} / ${pageTotal}</span>`:"";
     const submitLabel=qdef.submitLabel||"請守衛判定";

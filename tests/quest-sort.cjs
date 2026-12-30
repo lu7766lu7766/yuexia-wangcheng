@@ -125,7 +125,7 @@ test('pro-04 完整流程：逐封蓋章（答錯說明不扣血＋提示＋減�
     await answerAll(page, false);
     const txt = await page.textContent('#questUi');
     assert.ok(txt.includes(bad.why), '顯示答錯原因');
-    assert.equal(/分揀長/.test(txt), n >= 2, '第 2 次起給提示');
+    assert.equal(/分揀長/.test(txt), n >= 1, '第 1 次起給提示');
     if (n === 1) await shot(page, 'pro04-1280-wrong.png');
     await primary(page);
     const nowLen = await page.evaluate(() => battleScene.quest.deal.length);
