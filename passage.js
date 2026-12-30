@@ -804,12 +804,15 @@ const Passage={
       if(!rt||!rt.scene)rt=s.passageRT=s.add.renderTexture(0,0,1170,540).setOrigin(0).setScrollFactor(0).setDepth(9.95).setVisible(false);
       const skip=new Set([rt,s.hero,s.heroVisual,s.heroShadow,s.bgFore,s.actionFx,s.effortFx,s.knowledgeAura,s.heroMark?.im,
         ...(s.passageSkip||[]),...(s.fxParts||[]).map(p=>p.spr),...(s.fxGhosts||[]).flatMap(g=>[g.spr,g.arm]),...(s.wolfEcho?.spr||[])]);
+      /* 換房時用進站的籠子接續動作；快照只留下井道。 */
+      const cage=hole?.pass==="ride"&&room.passage?.holes.find(h=>h.op.id===hole.id)?.cage?.box;
+      if(cage)skip.add(cage);
       const list=s.children.list.filter(o=>!skip.has(o)&&o.visible&&o.alpha!==0&&(o.renderWebGL||o.renderCanvas)&&o.type!=="Zone"&&o.depth<30&&(o.scrollFactorX!==0||o.depth<5));
       list.sort((a,b)=>a.depth-b.depth);
       rt.clear();rt.camera.setScroll(...seen);
       rt.draw(list);
       rt.setPosition(0,0);
-      return {mouth:hole?hole.x-seen[0]:null}; /* 缺口在這張照片上的螢幕位置 */
+      return {mouth:hole?hole.x-seen[0]:null,cageY:cage?cage.y-seen[1]:null}; /* 缺口與籠底在快照上的位置 */
     }catch(e){console.warn("換房截圖失敗，直接切換",e);s.passageRT?.setVisible(false);return false}
   },
   /* align＝{x:新房缺口的世界座標, screen:舊房那個缺口在螢幕上的位置}：上下換房時兩邊的口要接得起來。
@@ -829,7 +832,23 @@ const Passage={
     /* 新房裡固定或視差的底圖也要跟著滑：位置暫時補上 */
     const lag=s.children.list.filter(o=>o!==rt&&o.depth<5&&(o.scrollFactorX<1||o.scrollFactorY<1)).map(o=>({o,x:o.x,y:o.y}));
     const own=Object.prototype.hasOwnProperty.call(cam,"preRender"),orig=cam.preRender;
-    const S=s.passageSlide={t:0,ox:0,oy:0,lx:0,w:align?1:0,room,held:true,moving:true,wall:performance.now()};
+    const S=s.passageSlide={t:0,ox:0,oy:0,lx:0,w:align?1:0,progress:0,room,held:true,moving:true,wall:performance.now()};
+    const cage=Number.isFinite(align?.cageY)&&ride?.mode==="arrive"?ride.C.box:null;
+    const riderArt=cage?[cage,...s.passageSkip,s.heroMark?.im]
+      .filter(o=>o&&o!==s.hero).map(o=>({o,y:o.y})):[];
+    let painted=false;
+    const unpaint=()=>{
+      if(!painted)return;
+      for(const part of riderArt)part.o.y=part.y;
+      painted=false;
+    };
+    const cageDepth=cage?.depth;
+    if(cage){rt.setDepth(9.4);cage.setDepth(9.5);cam.on("postrender",unpaint)}
+    const restoreCage=()=>{
+      if(!cage)return;
+      unpaint();cam.off("postrender",unpaint);
+      cage.setDepth(cageDepth);rt.setDepth(9.95);
+    };
     /* 對齊缺口時鏡頭停在 align.x-align.screen，回正時從那裡走回房內。照這一次看得到的範圍把房外砌成石牆，不露底色 */
     const beyond=[];
     if(align&&s.textures.exists("raw-floor")){
@@ -845,18 +864,28 @@ const Passage={
     cam.preRender=function(...a){
       this.scrollX-=S.ax||0;this.scrollY-=S.ay||0;
       orig.apply(this,a);
+      const normalY=this.scrollY;
       if(align)S.lx=(align.x-this.scrollX-align.screen)*S.w;
       S.ax=S.ox+S.lx;S.ay=S.oy;this.scrollX+=S.ax;this.scrollY+=S.ay;
-      for(const l of lag)if(l.o.scene){l.o.x=l.x-S.ax*(1-l.o.scrollFactorX);l.o.y=l.y-S.ay*(1-l.o.scrollFactorY)}
+      /* 房間平移要帶著底圖，對齊上下井口時仍照原本的水平視差取景。 */
+      for(const l of lag)if(l.o.scene){l.o.x=l.x-S.ox*(1-l.o.scrollFactorX);l.o.y=l.y-S.ay*(1-l.o.scrollFactorY)}
+      if(cage&&S.moving){
+        /* 同一個籠底從舊畫面滑到新房停靠點，位移只用於繪圖。 */
+        const dockY=ride.C.H.y,startY=align.cageY+normalY-vy*540;
+        const dy=dockY+(startY-dockY)*(1-S.progress)-cage.y;
+        for(const part of riderArt){part.y=part.o.y;part.o.y+=dy}
+        painted=true;
+      }
     };
     const apply=k=>{
+      S.progress=k;
       const rest=1-k;
       S.ox=-vx*1170*rest;S.oy=-vy*540*rest;
       rt.setPosition(-vx*1170*k,-vy*540*k);
     };
     const release=()=>{if(S.held){S.held=false;this.dock(room);s.physics.world?.resume();S.ready=performance.now()-from}};
     const arrived=()=>{
-      S.moving=false;apply(1);S.ox=S.oy=0;rt.setVisible(false);release();
+      S.moving=false;apply(1);S.ox=S.oy=0;rt.setVisible(false);restoreCage();release();
       const stat=CastleRun.stats?.at(-1);if(stat){stat.ready=S.ready;stat.done=performance.now()-from}
       this.landed(room);
     };
@@ -881,6 +910,7 @@ const Passage={
       if(s.passageSlide!==S)return;
       s.passageSlide=null;
       s.events.off("update",update);s.events.off("shutdown",S.end);
+      if(S.moving)restoreCage();
       apply(1);S.ox=S.oy=S.lx=0;unshift();
       for(const l of lag)if(l.o.scene){l.o.x=l.x;l.o.y=l.y}
       for(const o of beyond)o.destroy();
