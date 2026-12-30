@@ -1149,6 +1149,80 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     assert.equal(await fl8rl.locator(".hl").count(), 1);
     await page.evaluate(() => Ch1BoardView.closeModal());
 
+    // Astra R8 回歸：frames-2 / frames-3 / frames-5 實機抱放移除原因零截斷＋截圖（雙尺寸）
+    const checkFramesReason = async (expected, shotName) => {
+      await page.keyboard.press("KeyB");
+      await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+      const info = await page.evaluate(() => {
+        const fr = battleScene.quest.things.find(x => x.type === "fr-board")?.board;
+        const v = fr?.wall?.getView?.();
+        return {
+          reason: v?.highlight?.reason || "",
+          domReason: document.getElementById("ch1BoardReason")?.textContent || "",
+        };
+      });
+      assert.equal(info.reason, expected, `${shotName} view reason 不符：${info.reason}`);
+      assert.equal(info.domReason, expected, `${shotName} DOM reason 不符：${info.domReason}`);
+      assert.equal((info.reason.match(/"/g) || []).length % 2, 0, `${shotName} 雙引號不成對`);
+      assert.doesNotMatch(info.reason, /\b(href|src|alt)=/, `${shotName} 含原始屬性`);
+      assert.ok(Array.from(info.reason).length <= 12, `${shotName} 超過 12 字`);
+      await page.waitForTimeout(120);
+      await shot(page, shotName);
+      await page.evaluate(() => Ch1BoardView.closeModal());
+    };
+    const frAct = async (type, id) => {
+      await page.evaluate(([t, i]) => battleScene.quest.things.find(x => x.type === "fr-board")?.board.act(t, i), [type, id]);
+    };
+
+    // frames-2: 抱起地面 crow（state.hold，不改網頁內容）並放下 crow 觸發 diffHighlight
+    await enter(page, "frames-2", "to-f1");
+    await frAct("pick", "crow");
+    await page.waitForFunction(() => Carry.holding()?.id === "crow", null, { timeout: 6000 });
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("放下鴉島門牌", `frames-2-drop-crow-${tag}`);
+
+    // frames-3: 放入 fall → 抱起移開 → 放下
+    await enter(page, "frames-3", "to-f2");
+    const f3HasFall = await page.evaluate(() => battleScene.quest.things.find(x => x.type === "fr-board")?.board.state.at.fall === "frame");
+    if (!f3HasFall) {
+      await frAct("pick", "fall");
+      await page.waitForFunction(() => Carry.holding()?.id === "fall", null, { timeout: 6000 });
+      await frAct("put", "frame");
+      await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    }
+    await frAct("pick", "fall");
+    await page.waitForFunction(() => Carry.holding()?.id === "fall", null, { timeout: 6000 });
+    assert.equal(await page.evaluate(() => battleScene.quest.things.find(x => x.type === "fr-board")?.board.wall.getView().highlight.reason), "移開瀑布畫");
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("放下瀑布畫", `frames-3-drop-fall-${tag}`);
+
+    // frames-5: 先修妥 card1 為 litLamp（error === false）再移開 card2 上的 ladderWords 並放下
+    await page.evaluate(() => { const w = zoneWorld("ch1-frames"); w.puzzle = { ...w.puzzle, "frames-5-demo": { seen: true } }; });
+    await enter(page, "frames-5", "to-f4");
+    await frAct("pick", "fire");
+    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await frAct("pick", "litLamp");
+    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await frAct("put", "card1");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await frAct("pick", "ladderWords");
+    await page.waitForFunction(() => !!Carry.holding(), null, { timeout: 6000 });
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("放下石階牌", `frames-5-drop-alt-${tag}`);
+
+    // frames-7: 抱起與放下 doorPic（Astra R8 第 4 條重現路徑）
+    await enter(page, "frames-7");
+    await frAct("pick", "doorPic");
+    await page.waitForFunction(() => Carry.holding()?.id === "doorPic", null, { timeout: 6000 });
+    await frAct("drop", "home:A");
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await checkFramesReason("放下門畫", `frames-7-drop-door-${tag}`);
+
     assert.deepEqual(errors, [], errors.join("\n"));
   }
 });

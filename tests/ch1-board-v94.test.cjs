@@ -654,3 +654,126 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   const s4 = Ch1Board.render("stack", "4", PuzzleStack.start("4"));
   assert.ok(s4.frameHeight >= 245, `stack-4 frameHeight 過小：${s4.frameHeight}`);
 });
+
+test("Astra R8 回歸：diffHighlight 零截斷、零屬性片段與全 18 房 reason 不變量", () => {
+  const RAW_ID_RE = /\b(crow|deer|moon|chip|fall|broken|rail|doorPic|ladder|litLamp|darkLamp|fire|ladderWords|bridgePic|lampPic|bag|key|slot_\d)\b/;
+  const assertReason = (view, label) => {
+    const reason = view.highlight?.reason ?? "";
+    const len = Array.from(reason).length;
+    assert.ok(len >= 1 && len <= 12, `${label} reason 長度異常（${len}）：${reason}`);
+    assert.equal((reason.match(/"/g) || []).length % 2, 0, `${label} reason 雙引號不成對：${reason}`);
+    assert.doesNotMatch(reason, /<[^>]*$/, `${label} reason 截斷 HTML 標籤：${reason}`);
+    assert.doesNotMatch(reason, /\b(href|src|alt)=/, `${label} reason 混入原始屬性：${reason}`);
+    assert.doesNotMatch(reason, RAW_ID_RE, `${label} reason 混入原始英文 ID：${reason}`);
+  };
+
+  // Astra R8 四條重現路徑＋frames-8 moon/key＋giant-7 bag＋giant-4 lit
+  const f2Start = PuzzleFrames.start("2");
+  const f2Held = { ...f2Start, at: { ...f2Start.at, crow: "held" } };
+  assert.equal(Ch1Board.render("frames", "2", f2Held, f2Start).highlight.reason, "抱起鴉島門牌");
+  assert.equal(Ch1Board.render("frames", "2", f2Start, f2Held).highlight.reason, "放下鴉島門牌");
+
+  const f3Base = PuzzleFrames.start("3");
+  const f3FallOn = { ...f3Base, at: { ...f3Base.at, fall: "frame" } };
+  const f3FallHeld = { ...f3Base, at: { ...f3Base.at, fall: "held" } };
+  assert.equal(Ch1Board.render("frames", "3", f3FallHeld, f3FallOn).highlight.reason, "移開瀑布畫");
+  assert.equal(Ch1Board.render("frames", "3", f3Base, f3FallHeld).highlight.reason, "放下瀑布畫");
+
+  const f5Ready = { at: { litLamp: "card1", darkLamp: "home:A", fire: "home:A", ladderWords: "home:A" }, on: {}, seen: {} };
+  const f5Held = { at: { ...f5Ready.at, ladderWords: "held" }, on: {}, seen: {} };
+  assert.equal(Ch1Board.render("frames", "5", f5Held, f5Ready).highlight.reason, "抱起石階牌");
+  assert.equal(Ch1Board.render("frames", "5", f5Ready, f5Held).highlight.reason, "放下石階牌");
+
+  const f7Base = PuzzleFrames.start("7");
+  const f7DoorHeld = { ...f7Base, at: { ...f7Base.at, doorPic: "held" } };
+  assert.equal(Ch1Board.render("frames", "7", f7DoorHeld, f7Base).highlight.reason, "抱起門畫");
+  assert.equal(Ch1Board.render("frames", "7", f7Base, f7DoorHeld).highlight.reason, "放下門畫");
+
+  const f8Base = PuzzleFrames.start("8");
+  const f8MoonOnB = { ...f8Base, at: { ...f8Base.at, moon: "home:B" } };
+  const f8MoonHeld = { ...f8Base, at: { ...f8Base.at, moon: "held" } };
+  assert.equal(Ch1Board.render("frames", "8", f8MoonHeld, f8Base).highlight.reason, "門4牌已撤下");
+  assert.equal(Ch1Board.render("frames", "8", f8MoonHeld, f8MoonOnB).highlight.reason, "抱起月島門牌");
+  assert.equal(Ch1Board.render("frames", "8", f8MoonOnB, f8MoonHeld).highlight.reason, "放下月島門牌");
+  const f8KeyHeld = { ...f8Base, at: { ...f8Base.at, key: "held" } };
+  const f8KeyPocket = { ...f8Base, at: { ...f8Base.at, key: "pocket" } };
+  assert.equal(Ch1Board.render("frames", "8", f8KeyPocket, f8Base).highlight.reason, "收到鑰匙");
+  assert.equal(Ch1Board.render("frames", "8", f8Base, f8KeyHeld).highlight.reason, "放下鑰匙");
+
+  const g7Base = PuzzleGiant.start("7");
+  const g7BagHeld = { ...g7Base, at: { ...g7Base.at, bag: "held" } };
+  assert.equal(Ch1Board.render("giant", "7", g7BagHeld, g7Base).highlight.reason, "工具袋非標籤");
+  assert.equal(Ch1Board.render("giant", "7", g7Base, g7BagHeld).highlight.reason, "放下工具袋");
+
+  const g4Lit0 = { at: { glyph_1: "slot_1", glyph_2: "home:west", glyph_3: "home:west", blank_1: "home:west", blank_2: "home:west" }, on: {}, seen: { birdLit: {} } };
+  const g4Lit1 = { ...g4Lit0, seen: { birdLit: { slot_1: true } } };
+  assert.equal(Ch1Board.render("giant", "4", g4Lit1, g4Lit0).highlight.reason, "點亮地標");
+
+  // 全 18 房（含 frames-6）初始態＋所有物件 pick／drop＋所有合法槽位 remove／put 掃描
+  const LEGAL_SLOTS = {
+    stack: {
+      "2": { big: ["base-slot"], medium: ["mid-slot"], small: ["top-slot"] },
+      "3": { wide: ["whole", "split-left"], half: ["split-right"] },
+      "4": { one: ["stair-1", "stair-2", "stair-3", "bridge-1", "bridge-2", "bridge-3"], two: ["stair-1", "stair-2", "stair-3", "bridge-1", "bridge-2", "bridge-3"], three: ["stair-1", "stair-2", "stair-3", "bridge-1", "bridge-2", "bridge-3"] },
+      "5": { big: ["base-slot"], left: ["mid-left", "mid-right"], right: ["mid-left", "mid-right"], small: ["top-left", "top-right"] },
+      "7": { one: ["stair-1", "stair-2", "stair-3"], two: ["stair-1", "stair-2", "stair-3"], three: ["stair-1", "stair-2", "stair-3", "bridge-1", "bridge-2"], rack: ["mount"], dot: ["bridge-1", "bridge-2"] },
+      "8": { wide: ["whole", "split-left"], half: ["split-right"], big: ["base-slot"], medium: ["mid-slot"], small: ["top-slot"], rack: ["bridge-mount"], dot: ["bridge-core"] },
+    },
+    frames: {
+      "2": { crow: ["door1", "door2"], deer: ["door1", "door2"] },
+      "3": { fall: ["frame"], broken: ["frame"], rail: ["frame"] },
+      "4": { crow: ["door1", "door2", "door3"], deer: ["door1", "door2", "door3"], key: ["gate"] },
+      "5": { litLamp: ["card1", "card2"], darkLamp: ["card1", "card2"], fire: ["card1", "card2"], ladderWords: ["card1", "card2"] },
+      "7": { doorPic: ["wallL", "stairs", "wallU"], fall: ["wallL", "stairs", "wallU"], ladder: ["wallL", "stairs", "wallU"], key: ["gate"] },
+      "8": { crow: ["door1", "door2", "door3", "door4"], deer: ["door1", "door2", "door3", "door4"], moon: ["door1", "door2", "door3", "door4"], bridgePic: ["bridgeFrame", "lampFrame"], lampPic: ["bridgeFrame", "lampFrame"], key: ["lock4"] },
+    },
+    giant: {
+      "2": { foot: ["slot_foot", "slot_body", "slot_head"], body: ["slot_foot", "slot_body", "slot_head"], head: ["slot_foot", "slot_body", "slot_head"] },
+      "3": { body: ["slot_body"], gauge: ["slot_gold_round", "slot_square"], gauge_alt: ["slot_gold_round", "slot_square"], name: ["slot_gold_round", "slot_square"] },
+      "4": { glyph_1: ["slot_1", "slot_2", "slot_3"], glyph_2: ["slot_1", "slot_2", "slot_3"], glyph_3: ["slot_1", "slot_2", "slot_3"], blank_1: ["slot_1", "slot_2", "slot_3"], blank_2: ["slot_1", "slot_2", "slot_3"] },
+      "5": { g_2: ["slot_1", "slot_2", "slot_3"], g_3: ["slot_1", "slot_2", "slot_3"], g_5: ["slot_1", "slot_2", "slot_3"], n_ok: ["slot_1", "slot_2", "slot_3"], n_chip: ["slot_1", "slot_2", "slot_3"] },
+      "7": { foot: ["low_foot", "low_body", "low_head", "up_foot", "up_body", "up_head"], body: ["low_foot", "low_body", "low_head", "up_foot", "up_body", "up_head"], head: ["low_foot", "low_body", "low_head", "up_foot", "up_body", "up_head"], bag: ["low_foot", "low_body", "low_head", "up_foot", "up_body", "up_head"] },
+      "8": { foot: ["slot_foot", "slot_body", "slot_head"], body: ["slot_foot", "slot_body", "slot_head"], head: ["slot_foot", "slot_body", "slot_head"], g_1: ["pwr_foot", "pwr_body", "pwr_head"], g_3: ["pwr_foot", "pwr_body", "pwr_head"], g_4: ["pwr_foot", "pwr_body", "pwr_head"], n_ok: ["pwr_foot", "pwr_body", "pwr_head"] },
+    },
+  };
+  const itemKeysOf = (zone, r) => Object.keys(Ch1Board.ITEM_TAGS[zone]?.[r] || {});
+
+  let checked = 0;
+  for (const [zone, logic, rooms] of ZONES) {
+    for (const r of rooms) {
+      const start = logic.start(r);
+      const base = (zone === "frames" && r === "5") ? f5Ready : start;
+      assertReason(Ch1Board.render(zone, r, start, null), `${zone}-${r} start`);
+      checked++;
+      const items = itemKeysOf(zone, r);
+      for (const item of items) {
+        const home = String(start.at[item] || "").startsWith("home:") ? start.at[item] : "home:A";
+        const atHome = { ...base, at: { ...base.at, [item]: home } };
+        const atHeld = { ...base, at: { ...base.at, [item]: "held" } };
+        const atPocket = { ...base, at: { ...base.at, [item]: "pocket" } };
+        assertReason(Ch1Board.render(zone, r, atHeld, atHome), `${zone}-${r} pick ${item}`);
+        assertReason(Ch1Board.render(zone, r, atHome, atHeld), `${zone}-${r} drop ${item}`);
+        checked += 2;
+        if (item === "key") {
+          assertReason(Ch1Board.render(zone, r, atPocket, atHome), `${zone}-${r} pocket ${item}`);
+          checked++;
+        }
+        const slots = LEGAL_SLOTS[zone]?.[r]?.[item] || [];
+        for (const sl of slots) {
+          const others = { ...base.at };
+          for (const [k, v] of Object.entries(others)) if (v === sl && k !== item) others[k] = "home:tmp";
+          const atSlot = { ...base, at: { ...others, [item]: sl } };
+          const remHeld = { ...base, at: { ...others, [item]: "held" } };
+          const remHome = { ...base, at: { ...others, [item]: home } };
+          assertReason(Ch1Board.render(zone, r, atSlot, remHeld), `${zone}-${r} put ${item}->${sl}`);
+          assertReason(Ch1Board.render(zone, r, remHeld, atSlot), `${zone}-${r} remHeld ${item}<-${sl}`);
+          assertReason(Ch1Board.render(zone, r, remHome, atSlot), `${zone}-${r} remHome ${item}<-${sl}`);
+          checked += 3;
+        }
+      }
+    }
+  }
+  assertReason(Ch1Board.renderBrokenLink(), "frames-6");
+  checked++;
+  assert.ok(checked >= 350, `全 18 房掃描案例數過少：${checked}`);
+});

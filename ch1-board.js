@@ -305,28 +305,64 @@
     return null;
   }
 
+  const DIFF_ITEM_LABEL = {
+    frames: {
+      crow: "鴉島門牌", deer: "鹿島門牌", moon: "月島門牌", chip: "缺角門牌",
+      fall: "瀑布畫", broken: "斷橋畫", rail: "扶手橋畫",
+      bridgePic: "石橋畫", lampPic: "吊燈畫", doorPic: "門畫", ladder: "石階畫",
+      litLamp: "亮吊燈牌", darkLamp: "熄吊燈牌", fire: "火盆牌", ladderWords: "石階牌",
+      key: "鑰匙",
+    },
+    giant: {
+      bag: "工具袋",
+      gauge: "動力石", gauge_alt: "動力石",
+      g_1: "1號動力石", g_2: "2號動力石", g_3: "3號動力石", g_4: "4號動力石", g_5: "5號動力石",
+      name: "日徽", n_ok: "日徽", n_chip: "缺角日徽",
+    },
+  };
+  const DIFF_SLOT_LABEL = {
+    frames: {
+      door1: "門一", door2: "門二", door3: "門三", door4: "門四",
+      gate: "閘門鎖",
+      frame: "畫框", wallL: "下欄", stairs: "中區", wallU: "上欄",
+      bridgeFrame: "橋框", lampFrame: "燈框",
+      card1: "吊燈說明", card2: "火盆說明", lock4: "門鎖",
+    },
+    giant: {
+      slot_gold_round: "人數欄", slot_square: "日徽欄",
+      slot_1: "左爐", slot_2: "右爐", slot_3: "徽記欄",
+      pwr_foot: "左爐", pwr_body: "徽記欄", pwr_head: "右爐",
+    },
+  };
+
+  function diffItemLabel(zone, roomId, itemId) {
+    const z = normZone(zone);
+    return DIFF_ITEM_LABEL[z]?.[itemId] || itemTag(zone, roomId, itemId).replace(/\n/g, "") || itemId;
+  }
+
+  function diffSlotLabel(zone, roomId, slotId) {
+    const z = normZone(zone);
+    return DIFF_SLOT_LABEL[z]?.[slotId] || slotTag(zone, roomId, slotId).split("\n")[0] || slotId;
+  }
+
   function diffHighlight(zone, roomId, prev, cur, fallback) {
     const d = detectDiff(prev, cur);
     if (!d) return fallback;
     if (d.kind === "put") {
-      const slot = slotTag(zone, roomId, d.to).split("\n")[0] || d.to;
-      return { line: fallback.line || 1, part: d.to, reason: clip(`放入${slot}`) };
+      return { line: fallback.line || 1, part: d.to, reason: clip(`放入${diffSlotLabel(zone, roomId, d.to)}`) };
     }
     if (d.kind === "remove") {
-      const tag = itemTag(zone, roomId, d.item) || d.item;
-      return { line: fallback.line || 1, part: d.from, reason: clip(`移開${tag.replace(/\n/g, "")}`) };
+      return { line: fallback.line || 1, part: d.from, reason: clip(`移開${diffItemLabel(zone, roomId, d.item)}`) };
     }
     if (d.kind === "pocket") return { line: fallback.line || 1, part: d.item, reason: "收到鑰匙" };
     if (d.kind === "pick") {
-      const tag = itemTag(zone, roomId, d.item) || d.item;
-      return { line: fallback.line || 1, part: d.item, reason: clip(`抱起${tag.replace(/\n/g, "")}`) };
+      return { line: fallback.line || 1, part: d.item, reason: clip(`抱起${diffItemLabel(zone, roomId, d.item)}`) };
     }
     if (d.kind === "drop") {
-      const tag = itemTag(zone, roomId, d.item) || d.item;
-      return { line: fallback.line || 1, part: d.item, reason: clip(`放下${tag.replace(/\n/g, "")}`) };
+      return { line: fallback.line || 1, part: d.item, reason: clip(`放下${diffItemLabel(zone, roomId, d.item)}`) };
     }
     if (d.kind === "on") return { line: fallback.line || 1, part: d.key, reason: "機關扣住了" };
-    if (d.kind === "lit") return { line: fallback.line || 1, part: d.slot, reason: `點亮 ${d.slot}` };
+    if (d.kind === "lit") return { line: fallback.line || 1, part: d.slot, reason: "點亮地標" };
     return fallback;
   }
 
