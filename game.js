@@ -1638,7 +1638,7 @@ function renderEquip(){
  const detail=g=>{if(!g)return `<div class="gear-detail"><p><span>還沒有打到這個部位的裝備。打倒怪物、守衛和 Boss 都有機會掉。</span></p></div>`;
   const on=gearWorn(g.id),set=gearSetOf(g.id),mate=set&&gearById(set.need.find(id=>id!==g.id));
   const act=on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`;
-  return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="plus">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
+  return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="${g.base?"":"plus"}">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);
  el.innerHTML=`<section class="gear-hero" aria-label="角色與數值">
   <h3>${j.name}・Lv ${heroLv()}<small>${sets.map(t=>"套裝・"+t.name).join(" ")}</small></h3>
@@ -1651,6 +1651,7 @@ function renderEquip(){
   ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}</div><p class="small">二段跳・${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH}</p>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
   ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"教師測試可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
  </section>`;
+ if(typeof UI94!=="undefined")UI94.afterEquip(el,{all,pick}); /* v94：剪影、大圖、差異 */
  const box=el.querySelector(".gear-cards");
  if(box){if(keep!==null)box.scrollTop=keep;else box.querySelector(".pick")?.scrollIntoView({block:"nearest"})}
  drawDoll();}
@@ -1724,7 +1725,7 @@ async function pickGear(id){const g=gearById(id);if(!g||g.job&&g.job!==S.job)ret
    if(sc!==battleScene||run!==S||gearPick!==id)return;
   }
  }
- wearGear(gearWorn(id)?null:id,g.slot);playCue("gear-equip");gearChanged(focus)}
+ wearGear(gearWorn(id)?null:id,g.slot);playCue("gear-equip");if(typeof UI94!=="undefined")UI94.swap();gearChanged(focus)}
 function wearGear(id,slot){const w=S.loot.wear;if(slot==="weapon")w.weapon[S.job]=id;else w[slot]=id}
 /* 鍛造：做出來才知道是哪一件，一定是這個部位還沒有的 */
 function craftGear(){
@@ -3062,24 +3063,27 @@ const FB = {
       x.moveTo(w * .64, h * .5); x.lineTo(w * .8, h * .72); x.stroke(); }
     if (i >= 20) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
   },
+  /* 怪的圖都還沒抓到時的替身：一團披著破布的暗影，只看得到眼睛；圖到了就換回真的。不分怪種，所以不畫兵器 */
   skeleton: (x, i, w, h) => {
-    if (i >= 11) { const k = (i - 11) / 3; x.globalAlpha = 1 - k * .6;
-      x.fillStyle = "#e4ddca"; x.fillRect(w * .15, h * (.55 + k * .3), w * .7, h * .14);
-      x.beginPath(); x.arc(w * .22, h * (.5 + k * .3), w * .15, 0, 7); x.fill(); return; }
-    const leg = i < 6 ? Math.sin(i / 6 * 6.28) * 9 : 3;
-    x.fillStyle = "#d8d2c0";
-    x.fillRect(w * .38 - leg * .4, h * .68, w * .12, h * .26);
-    x.fillRect(w * .52 + leg * .4, h * .68, w * .12, h * .26);
-    x.fillStyle = "#e4ddca"; x.fillRect(w * .33, h * .36, w * .34, h * .34);
-    x.fillStyle = "#8a8474"; x.fillRect(w * .33, h * .46, w * .34, 4); x.fillRect(w * .33, h * .56, w * .34, 4);
-    x.fillStyle = "#efe9d8"; x.fillRect(w * .35, h * .08, w * .3, h * .28);
-    x.fillStyle = "#0a0718"; x.fillRect(w * .4, h * .18, w * .08, h * .1); x.fillRect(w * .54, h * .18, w * .08, h * .1);
-    x.fillStyle = "#ffdf6b"; x.fillRect(w * .42, h * .21, 3, 3); x.fillRect(w * .56, h * .21, 3, 3);
-    const a = i >= 6 && i < 10 ? -2 + (i - 6) / 3 * 2.4 : .7;
-    x.strokeStyle = "#cfd8ff"; x.lineWidth = 5; x.beginPath();
-    x.moveTo(w * .66, h * .44);
-    x.lineTo(w * .66 + Math.cos(a) * w * .3, h * .44 + Math.sin(a) * h * .3); x.stroke();
-    if (i === 10) { x.fillStyle = "#ff000066"; x.fillRect(w * .3, h * .05, w * .42, h * .9); }
+    const down = i >= 11 ? (i - 10) / 4 : 0, hit = i >= 6 && i < 10 ? (i - 6) / 3 : 0, sway = i < 6 ? Math.sin(i / 6 * 6.28) : 0;
+    x.globalAlpha = 1 - down * .8;
+    const top = h * (.08 + down * .5), lean = w * (hit * .12 - (i === 10 ? .1 : 0)), cx = w * .5 + lean, foot = h * .95;
+    const g = x.createLinearGradient(0, top, 0, foot);
+    g.addColorStop(0, "#2b2750"); g.addColorStop(.55, "#15132e"); g.addColorStop(1, "#07060f");
+    x.fillStyle = g; x.strokeStyle = i === 10 ? "#ff9a8a" : "#6f7fd0"; x.lineWidth = 1.5; x.lineJoin = "round";
+    x.beginPath(); x.moveTo(cx, top);
+    x.bezierCurveTo(cx + w * .17, top, cx + w * .16, h * .3 + top * .3, w * .74, h * .5 + top * .3);
+    x.lineTo(w * .78 + sway * 3, foot - h * .06);
+    for (let k = 0; k < 6; k++) x.lineTo(w * (.72 - k * .09) + sway * 3, k % 2 ? foot : foot - h * .13);
+    x.lineTo(w * .2 + sway * 3, foot - h * .04); x.lineTo(w * .27, h * .5 + top * .3);
+    x.bezierCurveTo(cx - w * .16, h * .3 + top * .3, cx - w * .17, top, cx, top);
+    x.closePath(); x.fill(); x.stroke();
+    if (!down) { /* 前臂：出手時往前伸 */
+      x.lineWidth = w * .07; x.lineCap = "round"; x.strokeStyle = "#1c1938"; x.beginPath(); x.moveTo(w * .62, h * .48);
+      x.lineTo(w * (.72 + hit * .2), h * (.62 - hit * .2)); x.stroke(); }
+    x.fillStyle = "#bfe3ff"; x.shadowColor = "#7ab8ff"; x.shadowBlur = 6;
+    for (const d of [.02, .11]) { x.beginPath(); x.ellipse(cx + w * d, top + h * .14, w * .024, h * .016, .2, 0, 7); x.fill(); }
+    x.shadowBlur = 0;
   },
   boss: (x, i, w, h) => {
     if (i >= 10) { const k = (i - 10) / 5; x.globalAlpha = 1 - k * .75;
@@ -4195,7 +4199,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.buildDress();
     this.passageSkip=this.children.list.filter(o=>!beforeHero.has(o)); /* v93 主角和身上的特效：換房截圖不拍 */
     this.heroAttackLean=null;
-    this.heroLean=0;this.landSquashUntil=0;
+    this.heroLean=0;this.landSquashUntil=0;this.downed=null;this.floorSpot=null;this.dropTexture("down-arm"); /* 倒下中換場景：圖跟著場景收掉，拼出來的武器貼圖在這裡收 */
     this.atkPoseUntil=0;this.hurtUntil=0;
     this.setHeroBody(FORM_BODY["人"]);
     this.hero.setVelocity(0,0);
@@ -4331,6 +4335,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore"||castleOn()&&this.quest?.zoneId)loadWhenIdle(this);
     this.time.delayedCall(1600,()=>this.warmAirAttack()); /* 場面可操作後再補跳攻圖 */
+    this.time.delayedCall(1200,()=>HeroDown.warm(this)); /* v94 倒地圖背景載入，沒載到就照舊轉倒 */
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
@@ -5193,6 +5198,10 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return this.form==="人"&&grounded&&!this.dead?(this.actionLean||this.gait.lean||0):this.heroLean;
   }
   syncHeroVisual(){
+    if(this.downed){
+      if(!this.dead)HeroDown.clear(this); /* v94 任何一條復活路徑，活過來的第一格就收掉倒地圖與地上的武器 */
+      else if(this.downed.lying){HeroDown.place(this);this.placeHeroMark(this.time.now);return}
+    }
     const h=this.hero, v=this.heroVisual, frame=v.frame;
     if(frame!==this.heroVisualFrame){
       this.heroVisualFrame=frame;
@@ -8287,6 +8296,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
     if(this.phoenix())return;
     if(typeof Carry!=="undefined")Carry.cancel(); /* 倒下：手上的東西回到原位 */
+    HeroDown.clear(this);
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();this.clearMoreFoes?.();
     if(this.form!=="人")this.revertForm("death"); /* v23 死亡回人形 */
     this.dead = true; this.hp = 0; this.drawHud();
@@ -8302,8 +8312,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.hero.setVelocityX(0);
     this.heroVisual.clearTint().setTint(0xb8a88f); /* v15 倒下暖灰保留細節 */
     this.resetHeroLean();
-    this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*82),duration:650});
-    if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
+    /* v94 有倒地圖：往後仰、著地換躺平；沒載到就照舊整張轉倒 */
+    const lie=HeroDown.ready(this);
+    if(lie)HeroDown.start(this);
+    else{
+      HeroDown.warm(this);
+      this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*82),duration:650});
+      if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
+    }
     const rise=() => {
       if(spot)SaveLamp.respawn(this,spot);
       else if(this.mode==="battle")this.finish("倒下讀檔重打");
@@ -8318,8 +8334,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.fxPillar(this.hero.x,.9);playCue("hero-revive");this.tutMsg();
         setMsg("在城門口讀檔重生，不扣分，繼續探索。",true);}
     };
-    if(this.mode==="battle"||typeof SaveLamp==="undefined")this.time.delayedCall(1600,rise);
-    else SaveLamp.fall(this,!!spot,rise);
+    const up=lie?()=>HeroDown.whenLying(this,rise):rise; /* 半空倒下先落地躺好才起來 */
+    if(this.mode==="battle"||typeof SaveLamp==="undefined")this.time.delayedCall(1600,up);
+    else SaveLamp.fall(this,!!spot,up);
   }
   /* 所有信件（獎勵戰與 Boss 戰）都由這裡銷毀：旋轉用的循環 Tween 要一起收掉。 */
   destroyLetter(letter){this.tweens.killTweensOf(letter);letter.destroy()}
@@ -8388,6 +8405,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     }
     if(floorNow){this.fallPeakY=this.hero.body.bottom;
+      if(!this.dead)this.floorSpot={x:this.hero.x,y:this.hero.body.bottom};
       if(this.airJumped&&this.hero.body.velocity.y>=0){this.airJumped=false;this.airPoseUntil=0;this.airSpinAt=-1e9}}
     if(floorNow&&time>this.landUntil&&this.jumpPhase==="land")this.jumpPhase=null;
     this.fxWasFloor=floorNow;this.fxPrevVy=this.hero.body.velocity.y;
@@ -8402,7 +8420,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const hgt=Math.max(0,GROUND_Y-this.hero.body.bottom);
       this.heroShadow.setScale(Math.max(.4,1-hgt/420));
       this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
-    if (this.dead) { this.fxUpdate(time,delta); /* 倒下後特效照樣散開，不能卡在原地疊成一團白 */ if (typeof Passage !== "undefined") Passage.clearHits(this.quest); return; }
+    if (this.dead) { HeroDown.step(this,time); this.fxUpdate(time,delta); /* 倒下後特效照樣散開，不能卡在原地疊成一團白 */ if (typeof Passage !== "undefined") Passage.clearHits(this.quest); return; }
     this.stepHall(delta);
     if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>t.width/2+6&&vx<1164-t.width/2)}); /* v28 示範牌半截字隱藏 */
     this.updateDoorPrompt();

@@ -977,7 +977,7 @@ const CastleMap=(()=>{
     const paint=c=>{
       if(!g.active)return;
       g.clear();
-      g.fillStyle(0x070a1c,.78).fillRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);g.lineStyle(1.5,0xc9a227,.75).strokeRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);
+      g.fillStyle(0x070a1c,.78).fillRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);g.lineStyle(1.5,typeof UI94!=="undefined"?UI94.zoneHex():0xc9a227,.85).strokeRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);
       const L=MINI.x+4,T=MINI.y+4,R=MINI.x+MINI.w-4,B=MINI.y+MINI.h,cx=(L+R)/2,cy=(T+B)/2;
       const px=x=>cx+(x-c.x)*MW,py=y=>cy+(y-c.y)*MH;
       const fill=(x,y,w,h,color,a=1)=>{const x1=Math.max(L,x),y1=Math.max(T,y),x2=Math.min(R,x+w),y2=Math.min(B,y+h);if(x2>x1&&y2>y1)g.fillStyle(color,a).fillRect(x1,y1,x2-x1,y2-y1)};

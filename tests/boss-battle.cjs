@@ -1875,6 +1875,7 @@ test('第二、三階段中斷：倒下、離場、返回黑板後接回同一�
   });
   assert.deepEqual(revived, [true, 1, 'break', '0']);
   await leave(page);
+  await page.waitForFunction(() => battleScene?.airAttackArt); /* 跳斬圖是進場後才補載的：量基準前要等它，不然快轉時會多算一張 */
   const before = await textures();
   /* 診斷答錯讀原因時離場 */
   await enterBoss(page);

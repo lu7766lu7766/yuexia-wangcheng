@@ -60,6 +60,7 @@ test('男女聚氣圖回傳 404 時，Service Worker 仍安裝啟用且首頁可
   await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&preloadState.done);
   /* v82 聚氣圖不在必載清單：「下載全部」才會抓到它，缺了只回報未完成 */
   await page.evaluate(()=>openSettings());
+  await page.click('#setTabScreen'); /* v94 設定分頁：下載全部在「畫面」 */
   await page.click('#downloadOffline');
   await page.waitForFunction(()=>/有素材未下載/.test(document.getElementById('downloadProgress').textContent),null,{timeout:90000});
   await page.evaluate(()=>closeSettings());
@@ -139,6 +140,7 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   assert.deepEqual(await keys(),['yuexia-v'+current+'-core']);
   /* v82 沒用到的舊圖不再隨安裝抓下來，按「下載全部」才補齊 */
   await page.evaluate(()=>openSettings());
+  await page.click('#setTabScreen'); /* v94 設定分頁：下載全部在「畫面」 */
   await page.click('#downloadOffline');
   await page.waitForFunction(()=>/下載完成/.test(document.getElementById('downloadProgress').textContent),null,{timeout:90000});
   await page.evaluate(()=>closeSettings());

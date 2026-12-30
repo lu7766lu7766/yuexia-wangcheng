@@ -206,7 +206,7 @@ const Music=(()=>{
     get playing(){return cur&&!cur.ended?cur.name:null},get voice(){return cur},get jingles(){return[...jingles]},get hush(){return musicBus?musicBus.node.gain.value:1},prefetch:load};
 })();
 /* 介面按鈕的輕點聲；戰鬥用的觸控鍵不在這些面板裡，不會跟著響 */
-document.addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&!b.disabled&&b.closest(".help-card,#scr-title,#scr-select,#scr-main,#questUi"))playCue("ui-click")},true);
+document.addEventListener("click",e=>{const b=e.target.closest?.("button,summary");if(b&&!b.disabled&&b.closest(".help-card,#scr-title,#scr-select,#scr-main,#questUi,.game-top"))playCue("ui-click")},true);
 /* 其他檔案用這個放短句；舊版主程式沒有這個函式時，原本的音效照常 */
 function musicJingle(name){try{return Music.jingle(name)}catch(e){return false}}
 Music.init();AudioSfx.setLevel?.(Volume.get("sfx")/100);
