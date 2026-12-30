@@ -10,7 +10,10 @@ async function open(t, { job = 'builder', viewport = DESKTOP, touch = false } = 
   const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
   const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
   const page = await context.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.stack || e.message)); page.on('dialog', d => d.accept());
+  page.on('pageerror', e => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(e.message || '')) return;
+    errors.push(e.stack || e.message);
+  }); page.on('dialog', d => d.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
     const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
@@ -170,7 +173,7 @@ function driver(page, cdp) {
     },
     solved: async flag => (await d.info()).solved.includes(flag),
     async untilSolved(flag, ms = 20000) {
-      await page.waitForFunction(f => zoneWorld(battleScene.quest.zoneId).solved.includes(f) && !battleScene.quest.giant?.busy && !battleScene.quest.riding && battleScene.quest.phase !== 'scene', flag, { timeout: ms });
+      await page.waitForFunction(f => zoneWorld(battleScene.quest.zoneId).solved.includes(f) && !battleScene.quest.giant?.busy && !battleScene.quest.riding && battleScene.quest.phase !== 'scene' && (typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen()), flag, { timeout: ms });
       await page.waitForTimeout(500);
     },
     async idle() { await page.waitForFunction(() => !battleScene.quest.giant?.busy && battleScene.quest.phase !== 'scene', null, { timeout: 20000 }); await page.waitForTimeout(250); },

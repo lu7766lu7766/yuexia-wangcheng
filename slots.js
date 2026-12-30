@@ -43,7 +43,7 @@ function progressCastle(c,quest){
   const part=[(Array.isArray(z.seen)?z.seen:[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
   if(part.some(x=>x&&Object.keys(x).length))zones.push([id,...part]);
  }
- return zones.length||c.rest||c.echoes?.length||c.rewards?.length?[zones,c.rest,c.echoes,c.rewards]:undefined}
+ return zones.length||c.rest||c.echoes?.length||c.rewards?.length||c.lamps?.length?[zones,c.rest,c.echoes,c.rewards,...(c.lamps?.length?[c.lamps]:[])]:undefined}
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){syncClass();return markOf(S)}
 function markOf(state){
@@ -83,12 +83,18 @@ function syncAuto(){
  return true}
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 /* v84 以前的自動存檔只在還沒有新的時候讀一次；新舊版分頁同時開著也各寫各的，舊版不會蓋掉新進度 */
-function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO)??"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
+function readAuto(){
+ let raw=null;
+ try{raw=localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO);const o=JSON.parse(raw??"null");
+  if(isRecord(o)&&isRecord(o.data))return o}catch(e){}
+ /* 讀不懂的自動存檔先留一份原文，之後的自動存檔才不會把它蓋掉 */
+ try{const k=AUTO_STORE+"-broken";if(raw&&raw!=="null"&&localStorage.getItem(k)!==raw)localStorage.setItem(k,raw)}catch(e){}
+ return null}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
-function journalSaved(){
- const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
- journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;
+function journalSaved(text){ /* text＝指定字樣（v94 存檔燈「已存檔」），不受 3 秒節流 */
+ const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||!text&&performance.now()-journalLast<3000)return;
+ journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;el.textContent=text||"已記入旅誌";
  journalTimer=setTimeout(()=>{el.hidden=true},1450)
 }
 function journalLocation(id){
@@ -175,22 +181,25 @@ function newAdventure(){
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;
 function slotTime(at){const d=new Date(at),p=n=>String(n).padStart(2,"0");return (d.getMonth()+1)+"/"+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes())}
-function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||"建城師")+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
+function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||JOBS.builder.name)+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
 function openSlots(mode){
  const p=$("slotPanel");if(!p||!p.classList.contains("hidden"))return;
  flushAuto();slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
  renderSlots(autoFailed?AUTO_FULL:mode==="save"?"進度會自動存檔。想另外留一份，就選一格存。":"選一格接著玩。");
- passReset();p.querySelector(".slot-card").scrollTop=0;$("slotClose").focus({preventScroll:true})}
+ passReset();p.querySelector(".slot-card").scrollTop=0;const sc=p.querySelector(".ui-slot-scroll");if(sc)sc.scrollTop=0;$("slotClose").focus({preventScroll:true})}
 function closeSlots(resume=true){
  const p=$("slotPanel");if(!p||p.classList.contains("hidden"))return;
  p.classList.add("hidden");slotReturnFocus?.blur?.();slotReturnFocus=null;document.activeElement?.blur?.();
  if(!$("scr-title").classList.contains("hidden"))refreshTitle();if(resume)resumeExplore()}
 function renderSlots(message=""){
+ const art=s=>typeof UI94!=="undefined"?UI94.slotArt(s):{face:"",zone:""};
+ /* 要換行就換在「・」，不要把一個詞拆成兩行 */
+ const line=s=>htmlText(slotLine(s)).split("・").map(t=>`<i class="ui-seg">${t}</i>`).join("・");
  if($("slotPanel").classList.contains("hidden"))return;
  const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
- $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b><span>${htmlText(slotLine(auto))}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span></button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
-  <b>${i+1}</b><span>${s?htmlText(slotLine(s))+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span></button>`).join("")}
+ $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b>${art(auto).face}<span>${line(auto)}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span>${art(auto).zone}</button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
+  <b>${i+1}</b>${art(s).face}<span>${s?line(s)+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span>${art(s).zone}</button>`).join("")}
 /* 別的分頁存了檔：這裡的主選單與紀錄格跟著更新 */
 addEventListener("storage",e=>{if(typeof S==="undefined")return; /* 別的分頁存檔時，這一頁可能還在載入 */
  if(e.key!==SLOT_STORE&&e.key!==AUTO_STORE)return;if(e.key===AUTO_STORE&&!autoStolen&&hasLive()&&readAuto()?.run!==S.run){autoStolen=true;stolenBase=progressMark()}if(e.key===AUTO_STORE&&document.hasFocus())syncAuto();if(!$("scr-title").classList.contains("hidden"))refreshTitle();renderSlots($("slotStatus").textContent)});

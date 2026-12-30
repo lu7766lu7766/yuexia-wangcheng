@@ -231,7 +231,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-04",{
     name:"分揀室",prefix:"分揀室",chapter:"pro",stageId:"pro-04",gateKey:"分揀室",legacyDefaultOpen:true,built:true,
-    start:"sort-1",fallback:"trunk-hall",bgm:"search",
+    start:"sort-1",fallback:"trunk-hall",bgm:"sort",
     shorts:["trunk"],
     chests:["sort-vent-chest"],
     solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],

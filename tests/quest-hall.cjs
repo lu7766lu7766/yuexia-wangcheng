@@ -106,7 +106,7 @@ test('pro-02 完整流程：兩頁答錯不扣血且只重出該頁→鍵盤過�
   await page.waitForFunction(() => QuestUi.mode === 'say'); await next(page);
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   const got = await page.evaluate(() => ({ lit: S.lit, text: $('questUi').textContent, waves: battleScene.quest.waves.length }));
   assert.ok(got.lit.includes('pro-02'));
   assert.equal(got.waves, 0);

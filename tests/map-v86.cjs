@@ -226,7 +226,10 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 });
   await page.waitForTimeout(450);
   await shot(page, 'map-6-fight');
-  await page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  const wipe = () => page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  await wipe();
+  await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 }); /* v94 第二波 */
+  await wipe();
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(900); await shot(page, 'map-6-solved');
   await page.evaluate(() => { FOES.off = true; });
@@ -353,7 +356,7 @@ test('v86 守衛房：沿用失序的地圖冊題目→必戰→點亮結算含�
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
   assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
   const cardText = await page.textContent('#questUi');
   for (const word of ['名冊：', '驛馬路標', '地址寫法', '冒牌招牌']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
@@ -453,7 +456,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
     await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
     await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
     await page.waitForTimeout(300);

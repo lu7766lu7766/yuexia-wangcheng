@@ -81,10 +81,10 @@ test('v82 左上 HUD 手機高度 ≤60px、移走長廊與班級字樣、進場
   // 選單頂與地圖頂顯示職業／性別／班級／房數／線索
   await page.evaluate(() => openMenu());
   await page.waitForTimeout(260);
-  assert.match(await page.locator('#menuMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
+  assert.match(await page.locator('#menuMeta').textContent(), /攻城師（女版）・112班・0\/5房・線索 0/);
   await page.evaluate(() => { closeMenu(); showMap(); });
   await page.waitForTimeout(260);
-  assert.match(await page.locator('#mapMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
+  assert.match(await page.locator('#mapMeta').textContent(), /攻城師（女版）・112班・0\/5房・線索 0/);
 });
 
 test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
@@ -226,7 +226,8 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
     await page.evaluate(() => { closeTools(); });
 
     // 4. 歇腳間與換職業面板
-    await page.evaluate(() => { S.jobPass = true; openJobPanel(); });
+    await page.evaluate(() => { const is = Teacher.is; Teacher.is = () => true; openJobPanel(); Teacher.is = is; }); /* 這裡只量面板版面 */
+    assert.equal(await page.locator('#jobPanel').isVisible(), true);
     await page.waitForTimeout(100);
     await checkVisibleButtons('換職業', '#jobPanel .job-foot button', 44);
     await page.evaluate(() => closeJobPanel());
