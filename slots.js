@@ -43,7 +43,7 @@ function progressCastle(c,quest){
   const part=[(Array.isArray(z.seen)?z.seen:[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
   if(part.some(x=>x&&Object.keys(x).length))zones.push([id,...part]);
  }
- return zones.length||c.rest||c.echoes?.length||c.rewards?.length?[zones,c.rest,c.echoes,c.rewards]:undefined}
+ return zones.length||c.rest||c.echoes?.length||c.rewards?.length||c.lamps?.length?[zones,c.rest,c.echoes,c.rewards,...(c.lamps?.length?[c.lamps]:[])]:undefined}
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){syncClass();return markOf(S)}
 function markOf(state){
@@ -83,12 +83,18 @@ function syncAuto(){
  return true}
 const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
 /* v84 以前的自動存檔只在還沒有新的時候讀一次；新舊版分頁同時開著也各寫各的，舊版不會蓋掉新進度 */
-function readAuto(){try{const o=JSON.parse(localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO)??"null");return isRecord(o)&&isRecord(o.data)?o:null}catch(e){return null}}
+function readAuto(){
+ let raw=null;
+ try{raw=localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO);const o=JSON.parse(raw??"null");
+  if(isRecord(o)&&isRecord(o.data))return o}catch(e){}
+ /* 讀不懂的自動存檔先留一份原文，之後的自動存檔才不會把它蓋掉 */
+ try{const k=AUTO_STORE+"-broken";if(raw&&raw!=="null"&&localStorage.getItem(k)!==raw)localStorage.setItem(k,raw)}catch(e){}
+ return null}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
-function journalSaved(){
- const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
- journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;
+function journalSaved(text){ /* text＝指定字樣（v94 存檔燈「已存檔」），不受 3 秒節流 */
+ const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||!text&&performance.now()-journalLast<3000)return;
+ journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;el.textContent=text||"已記入旅誌";
  journalTimer=setTimeout(()=>{el.hidden=true},1450)
 }
 function journalLocation(id){
@@ -175,7 +181,7 @@ function newAdventure(){
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;
 function slotTime(at){const d=new Date(at),p=n=>String(n).padStart(2,"0");return (d.getMonth()+1)+"/"+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes())}
-function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||"建城師")+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
+function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||JOBS.builder.name)+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
 function openSlots(mode){
  const p=$("slotPanel");if(!p||!p.classList.contains("hidden"))return;
  flushAuto();slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
