@@ -1317,7 +1317,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel","ch1BoardModal"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel","ch1BoardModal","lorePanel"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -1333,7 +1333,8 @@ function mainTab(name){
 function toolsTab(name){if(!Teacher.is())name="clues"; /* 學生版只有線索欄 */
  const main=$("scr-main");if(main)main.scrollTop=0;document.querySelectorAll("[data-tools-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.toolsTab===name));
  document.querySelectorAll("[data-tools-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.toolsPane!==name));
- if(name==="relics")renderRelicPanel()}
+ if(name==="relics")renderRelicPanel();
+ if(name==="clues"&&typeof Lore!=="undefined")Lore.renderBook()}
 
 /* ===== 教師面板：按班級管理能力與遺物等級 ===== */
 const teacherAbilityActions=key=>`<button onclick="teacherRelic('${key}','grant')" ${abilityOwned(key)?"disabled":""}>補發</button>

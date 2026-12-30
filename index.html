@@ -477,9 +477,10 @@ if ("serviceWorker" in navigator) {
 <div class="bar exp-bar tools-exp" role="progressbar" aria-label="全班經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <div id="expLog" class="small"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="clues">
-<div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><div id="clues"></div>
+<div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><button type="button" id="loreJump" onclick="$('loreBook').scrollIntoView({block:'start'})"></button><div id="clues"></div>
 <input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button>
-<div id="studyNotes"></div></div></div>
+<div id="studyNotes"></div></div>
+<div class="card lore-book" id="loreBook"></div></div>
 <div class="tools-pane hidden" data-tools-pane="relics">
 <div class="card relic-pane-card"><h3>遺物・升級（老師面板・分班）</h3><div id="relicPanel"></div></div></div>
 </div>
@@ -568,12 +569,13 @@ if ("serviceWorker" in navigator) {
 <script src="intro.js?v=94"></script>
 <script src="foes.js?v=94"></script>
 <script src="music.js?v=94"></script>
+<script src="lore.js?v=94"></script>
 <script src="pwa.js?v=94"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}
