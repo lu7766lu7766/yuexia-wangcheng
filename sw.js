@@ -11,6 +11,8 @@ const CORE_CACHE = CACHE_VERSION + "-core";
 const PRECACHE = [
   "index.html?v=94",
   "style.css?v=94",
+  "story.css?v=94",
+  "story.js?v=94",
   "prologue.js?v=94",
   "lesson.js?v=94",
   "gear.js?v=94",
@@ -81,6 +83,7 @@ const PRECACHE = [
   "ui-v94.css?v=94",
   "ui-v94.js?v=94",
   "assets/hd94/ui/art.css?v=94",
+  "treasure.js?v=94",
   "manifest.webmanifest?v=94",
   "assets/phaser.min.js?v=94",
   "assets/ui/dice-medallion.png",
@@ -167,6 +170,9 @@ const HOME_ON_UPDATE = [
   "assets/hd86/rail.webp",
   "assets/hd93/arch-edge-stone.webp",
   "assets/hd93/well-cage.webp",
+  "assets/hd93/gate-gap-grate.webp",
+  "assets/hd94/props/savelamp-on.webp",
+  "assets/hd94/props/savelamp-off.webp",
   "assets/hd93/ferry-boat.webp",
   "assets/hd922/hero-builder-f-idle.webp",
   "assets/hd922/hero-builder-m-idle.webp",
@@ -184,6 +190,11 @@ const OFFLINE_ASSETS = [
   "assets/hd94/hero-mechanic-f-down.webp",
   "assets/hd94/hero-appraiser-m-down.webp",
   "assets/hd94/hero-appraiser-f-down.webp",
+  "assets/story/letter-kai.woff2",
+  "assets/story/OFL.txt",
+  "assets/story/hero-mechanic-f.webp",
+  "assets/story/hero-mechanic-m.webp",
+  "assets/story/hero-appraiser-m.webp",
   "assets/sfx94/foe-bird-die-1.wav",
   "assets/sfx94/foe-bird-die-2.wav",
   "assets/sfx94/foe-bird-hurt-1.wav",
@@ -361,6 +372,8 @@ const OFFLINE_ASSETS = [
   "assets/hd94/foes/foe-portrait-s.webp",
   "assets/hd94/foes/foe-portrait-idle.webp",
   /* v94 跑圖房機關 */
+  "assets/hd94/props/savelamp-on.webp",
+  "assets/hd94/props/savelamp-off.webp",
   "assets/hd94/props/pendulum.webp",
   "assets/hd94/props/ledge.webp",
   "assets/hd94/props/ledge-broken.webp",
@@ -1278,7 +1291,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js)$/.test(url.pathname)) {
+  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js|story\.css|story\.js|treasure\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

@@ -158,7 +158,7 @@ function gearById(id){return GEAR_BY_ID.get(id)||null}
 function castleReward(id){return !!S.castle?.rewards?.includes(id)} /* v84 大地圖領過的里程碑 */
 /* ---- 存檔：每班一份 loot ---- */
 function freshLoot(oldOn){
- const loot={own:[],wear:{weapon:{},outfit:"o0",boots:"b0",charm:null,aura:null},scraps:0,dry:0,fine:0,fresh:[]};
+ const loot={own:[],wear:{weapon:{},outfit:"o0",boots:"b0",charm:null,aura:null},scraps:0,dry:0,fine:0,fresh:[],early:0,gap:0,kills:0}; /* early＝第一件保證走到第幾隻、gap＝上次金色信鬼後走過幾間、kills＝擊倒數 */
  /* v64 穿著的八件搬進新的部位；同一部位只能穿一件，取排在前面的 */
  const map={shield:"o3",tome:"o5",cloak:"o4",boots:"b-moon",lens:"c-lens",amulet:"c-ask",weapon:"a-forge",emblem:"a-tower"},done=new Set();
  for(const [old,id] of Object.entries(map))if(Array.isArray(oldOn)&&oldOn.includes(old)){
@@ -168,7 +168,7 @@ function validLoot(v){
  const out=freshLoot(),rec=o=>o!==null&&typeof o==="object"&&!Array.isArray(o),count=n=>Number.isFinite(+n)&&+n>0?Math.floor(+n):0;
  if(!rec(v))return out;
  const ids=list=>[...new Set(Array.isArray(list)?list:[])].filter(id=>GEAR_BY_ID.has(id));
- out.own=ids(v.own);out.fresh=ids(v.fresh);out.scraps=count(v.scraps);out.dry=count(v.dry);out.fine=count(v.fine);
+ out.own=ids(v.own);out.fresh=ids(v.fresh);out.scraps=count(v.scraps);out.dry=count(v.dry);out.fine=count(v.fine);out.early=count(v.early);out.gap=count(v.gap);out.kills=count(v.kills);
  if(rec(v.wear)){
   for(const [slot] of GEAR_SLOTS)if(slot!=="weapon"){const g=gearById(v.wear[slot]);if(g?.slot===slot)out.wear[slot]=g.id}
   if(rec(v.wear.weapon))for(const [job,id] of Object.entries(v.wear.weapon))if(gearById(id)?.job===job)out.wear.weapon[job]=id;
@@ -480,7 +480,7 @@ const GEAR_SCENE={
     const bob=d.rest&&!home&&!this.fxReduced?Math.sin(time/260)*4:0,pulse=this.fxReduced?1:1+.12*Math.sin(time/170);
     d.img.setPosition(d.x,d.y+bob);d.glow.setPosition(d.x,d.y+bob).setScale((1.2+.25*d.g.rare)*pulse).setAlpha(.8);
     d.beam.setVisible(d.rest&&!home&&d.g.rare>=2).setPosition(d.x,d.y-70).setScale(.5+.12*d.g.rare,4.2).setAlpha(.5*pulse);
-    if(age<350||Math.abs(d.x-hx)>56||Math.abs(d.y-hy)>120)return true;
+    if(age<(d.hold||350)||Math.abs(d.x-hx)>56||Math.abs(d.y-hy)>120)return true;
     d.img.destroy();d.glow.destroy();d.beam.destroy();this.takeDrop(d);return false},
   takeDrop({g,scraps,color}){
     const rare=GEAR_RARE[g.rare];

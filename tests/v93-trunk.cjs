@@ -521,6 +521,15 @@ test('14 狼衝煞停在裂口籠上時留在大廳，重新走入才搭乘', { 
     grantAbility('wolf', 'test'); await s.loadFormArt('wolf');
     S.transformMode = 'auto'; s.face = -1; s.mana = 100;
   });
+  /* 放開鍵要在遊戲跑到 805 的同一幀：從外面放會慢幾十毫秒，電腦忙的時候狼就多衝出去 */
+  await run(page, () => {
+    const s = battleScene, up = () => {
+      if (!(s.autoForm?.rush && s.hero.x <= 805)) return;
+      s.events.off('postupdate', up);
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Digit1', key: '1', bubbles: true }));
+    };
+    s.events.on('postupdate', up);
+  });
   await page.keyboard.down('Digit1');
   try { await until(page, () => battleScene.autoForm?.rush && battleScene.hero.x <= 805); }
   finally { await page.keyboard.up('Digit1'); }

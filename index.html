@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="style.css?v=94">
 <link rel="stylesheet" href="assets/hd94/ui/art.css?v=94">
 <link rel="stylesheet" href="ui-v94.css?v=94">
+<link rel="stylesheet" href="story.css?v=94">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -529,6 +530,7 @@ if ("serviceWorker" in navigator) {
 </dialog>
 <script src="assets/phaser.min.js?v=94"></script>
 <script src="prologue.js?v=94"></script>
+<script src="story.js?v=94"></script>
 <script src="lesson.js?v=94"></script>
 <script src="gear.js?v=94"></script>
 <script src="level.js?v=94"></script>
@@ -599,12 +601,13 @@ if ("serviceWorker" in navigator) {
 <script src="ambience.js?v=94"></script>
 <script src="lore.js?v=94"></script>
 <script src="ui-v94.js?v=94"></script>
+<script src="treasure.js?v=94"></script>
 <script src="pwa.js?v=94"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

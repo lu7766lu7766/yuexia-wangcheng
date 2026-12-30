@@ -58,6 +58,7 @@ async function asTeacher(page) {
 
 /* 頁面內的小工具：推進遊戲、等條件、站位、按一次普攻並等它結算。 */
 const installHelpers = page => page.evaluate(() => {
+  Story.farewell = (scene, done) => done(); /* v94 信使倒下的台詞與信紙由 story-v94 驗；這裡逐格推進，不等人按 */
   window.T = {
     dt: 1000 / 60, now: 0,
     get paused() { return !phaserGame.loop.running; },

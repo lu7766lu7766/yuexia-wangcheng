@@ -4,7 +4,7 @@
 const Chapter1=(()=>{
   const ZONE="ch1",ROOM="ch1-boss";
   const WIN="nameless"; /* 打贏無名骸骨記在石骨迴廊的 solved（跟 Boss 包的預設旗標同名） */
-  const LETTER="我不知道該從哪裡寫起，",CLUE="信紙・"+LETTER;
+  const LETTER=STORY.letter[1],CLUE="信紙・"+LETTER;
   /* 順序固定。flag＝守衛打贏的旗標；rares＝首次打贏固定送的兩件（守衛專屬傳說是重打時掉，寫在 gear.js 的 drop） */
   const STAGES={
     "ch1-stack":{flag:"stack-guard",rares:["o13","b-cobble"]},

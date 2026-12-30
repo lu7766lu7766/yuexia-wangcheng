@@ -230,6 +230,8 @@ async function guard(page, tag) {
   await page.evaluate(() => { QuestUi.lock = 0; });
   await page.getByRole('button', { name: '繼續' }).click();
   await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
+  await page.getByRole('button', { name: '繼續' }).click(); /* v94：今天記住 → 接下來 */
+  await page.waitForFunction(() => document.querySelector('#questUi .tm-next') && performance.now() >= QuestUi.lock);
   await page.getByRole('button', { name: '回倒塔看看' }).click();
   await inRoom(page, 'stack-8');
 }

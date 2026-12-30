@@ -39,7 +39,7 @@ const Passage={
     for(const op of ops){
       if(this.isPass(op)){
         if(this.isBoat(op))want.add("p93-boat");
-        else if(op.pass==="ride")want.add("p93-cage");
+        else if(op.pass==="ride")for(const k of op.dir==="up"?["p93-cage","p93-grate","p93-ceil"]:["p93-cage","p93-grate"])want.add(k); /* 籠子沒開放時要蓋鐵柵，少載就會變成一條素色長方形 */
         else if(op.pass==="flight"){want.add("p93-grate");want.add("p93-breach")}
         else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
@@ -516,10 +516,17 @@ const Passage={
     const sprite=this.img(s,"p93-boat",0,0,.5,45/64);
     if(sprite)box.add(sprite.setFlipX(op.dir==="left"));
     else box.add(s.add.rectangle(0,11,x1-x0,22,0x523b3b).setStrokeStyle(2,0xc3986d));
-    /* 船泊在前景，走道照樣連通。水面的暗色和碼頭石沿留在岸上。 */
-    const quay=s.add.graphics().setDepth(4);
-    quay.fillGradientStyle(0x091221,0x091221,0x07091a,0x07091a,.72).fillRoundedRect(x0-24,y+3,x1-x0+48,66,12);
-    quay.lineStyle(3,0x7892a8,.7).lineBetween(x0-25,y+4,x1+25,y+4);
+    /* 船停在石岸切出來的水道裡：水要不透明，才不會像一塊半透明方框蓋在石磚上。走道照樣連通。 */
+    const quay=s.add.graphics().setDepth(4),L=x0-8,R=x1+8,H=90;
+    quay.fillStyle(0x05070f,1).fillRect(L-5,y+1,R-L+10,H);
+    quay.fillGradientStyle(0x1d4a63,0x1d4a63,0x060d1c,0x060d1c,1).fillRect(L,y+7,R-L,H);
+    quay.fillGradientStyle(0x04060e,0x04060e,0x04060e,0x04060e,.75,.75,0,0).fillRect(L,y+7,R-L,16); /* 船底的影子 */
+    for(const [x,w] of [[L-9,9],[R,9]]){quay.fillStyle(0x3b4660,1).fillRect(x,y,w,H);quay.fillStyle(0x8fa3c4,.8).fillRect(x,y,w,3);quay.fillStyle(0x05070f,.6).fillRect(x===R?x:x+w-2,y+3,2,H)}
+    /* 月光碎在水面上：幾道短波紋慢慢左右晃 */
+    [[.24,34,46],[.62,42,58],[.4,54,38],[.78,64,30]].forEach(([k,dy,w],i)=>{
+      const wave=s.add.ellipse(L+(R-L)*k,y+dy,w,2.4,i%2?0x7fc4dc:0xb9e2ee,.42).setDepth(4.05);
+      if(!s.fxReduced)s.tweens.add({targets:wave,x:wave.x+(i%2?-9:9),scaleX:.7,alpha:.2,duration:1500+i*260,yoyo:true,repeat:-1,ease:"Sine.easeInOut"});
+    });
     return {op,box,x0,x1,y};
   },
   boardingPose(s,time){

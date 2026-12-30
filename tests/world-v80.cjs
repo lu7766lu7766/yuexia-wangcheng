@@ -75,7 +75,7 @@ for (const reduced of [false, true]) test('守衛倒下：演完、接住光球�
     const s = battleScene, q = s.quest, wait = ms => new Promise(r => setTimeout(r, ms)), out = { hp0: s.maxhp, lv0: heroLv() };
     s.hp = 20; const t0 = performance.now(); q.won(); out.saved = [S.lit.includes('pro-01'), S.jobPass]; out.early = [];
     while (performance.now() - t0 < 3000) { out.early.push(QuestUi.open); await wait(100); }
-    while (!QuestUi.open && performance.now() - t0 < 20000) await wait(40);
+    while (QuestUi.mode !== 'card' && performance.now() - t0 < 20000) { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } await wait(40); }
     return { ...out, card: performance.now() - t0, hp: s.hp, max: s.maxhp, want: heroMaxHp(s.gear), gone: !s.boss.visible, got: document.querySelector('.q-got').innerText, bonus: roomHpBonus() };
   });
   assert.deepEqual(r.saved, [true, true]); assert.ok(r.early.every(v => !v), '演出時不跳出對話框');
@@ -108,7 +108,7 @@ test('反傷剛好打倒守衛：算打贏，主角不會同時倒下；演完�
     q.clearAct?.(); q.hp = 1; s.hp = 3; s.invulnUntil = 0; s.gear = { ...s.gear, thorn: 500, dodge: 0, revive: 0 };
     b.setPosition(700, s.hero.y); b.body.enable = true; b.body.reset(700, s.hero.y); s.hero.body.reset(640, s.hero.y);
     s.hurtHero(50, 700); const out = { phase: q.phase, dead: !!s.dead, hp: s.hp }; q.won(); /* 重複呼叫不會再演一次 */
-    for (let i = 0; i < 300 && !QuestUi.open; i++) await wait(50);
+    for (let i = 0; i < 300 && QuestUi.mode !== 'card'; i++) { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } await wait(50); }
     return { ...out, end: q.phase, title: $('questUi').innerText, hp2: s.hp === s.maxhp };
   });
   assert.deepEqual([r.phase, r.dead, r.hp, r.end, r.hp2], ['won', false, 3, 'won', true]); assert.match(r.title, /生命上限 \+4/);

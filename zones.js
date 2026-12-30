@@ -132,7 +132,7 @@ const Zones={
     const w=room.width||1170;
     const opX=op?(Number.isFinite(op.x)?op.x:op.dir==="left"?120:op.dir==="right"?w-120:w/2):undefined;
     /* 沒門的空房（如主幹過道）：預設站左入口或房間中央 */
-    const baseX=door?door.x:op?.land?op.land[0]:opX??(keep.startX??(room.width?120:585));
+    const baseX=door?door.x:op?.land?op.land[0]:opX??(keep.startX??(room.width?(isDesktop()?120:260):585)); /* 手機第一眼不能被搖桿蓋住 */
     const baseY=door?(door.base??GROUND_Y):op?(op.land?op.land[1]:op.y??GROUND_Y):(keep.startY??GROUND_Y);
     /* 手機左下是搖桿：進門後往房內站一點，看得出從哪扇門進來，人也不會被蓋住 */
     const x=zoneSafeX(room,door&&!isDesktop()?baseX+(baseX<585?100:-100):baseX);
@@ -416,7 +416,8 @@ function abilitySwept(x0,y0,x1,y1,lo,hi,top){
 /* 機關底座：現成的石雕台座縮小再壓暗 */
 function zonePlinth(s,x,base,w,h,depth){
   const key=stoneArt(s,"z-cv-plinth-"+w+"x"+h,w,h,({ctx,fill,fade})=>{
-    if(s.textures.exists("z-plinth")){ctx.imageSmoothingQuality="high";ctx.drawImage(s.textures.get("z-plinth").getSourceImage(),0,0,w,h)}
+    const src=["z-plinth","quest-plinth"].find(k=>s.textures.exists(k)); /* 守衛廳貼圖預算緊，沿用石像自己的底座圖，不另外多載 */
+    if(src){ctx.imageSmoothingQuality="high";ctx.drawImage(s.textures.get(src).getSourceImage(),0,0,w,h)}
     else fill("#3a3644",0,0,w,h);
     ctx.globalCompositeOperation="source-atop";fill(fade(0,0,0,h,["rgba(10,8,24,.08)","rgba(10,8,24,.5)"]),0,0,w,h);ctx.globalCompositeOperation="source-over";
   });
@@ -565,10 +566,12 @@ const ZONE_PARTS={
     const s=room.s,im=zoneImg(s,"z-keeper",d.x,d.base+5,160,8.4);
     s.add.ellipse(d.x,d.base+6,74,12,0x000000,.42).setDepth(3);
     room.plate(d.x,d.base-178,"老守門人");
-    let talked=false;
+    let talked=false,egg=false;
     return {r:66,im,
       mark:()=>!talked&&room.puzzleOpen?"new":"seen",
-      use:()=>{talked=true;room.askKeeper()},
+      use:()=>{
+        if(!egg&&s.form==="狼"){egg=true;room.say("老守門人","assets/hd72/face-keeper.webp",[STORY.eggs.wolf]);return} /* v94 彩蛋：變狼找守門人 */
+        talked=true;room.askKeeper()},
       update:()=>im.setFlipX(s.hero.x>d.x)};
   },
   /* 石槽上的木桶：敲或按上，沿虛線飛去砸拉桿；1.5 秒後補一個 */
