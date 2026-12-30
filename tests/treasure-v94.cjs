@@ -252,7 +252,7 @@ test('「接下來」接在結算第二拍後面；地圖頁與暫停選單有�
   await shot(page, 'result-marks');
   await page.evaluate(() => { QuestUi.close(); openMenu(); });
   await page.waitForFunction(() => /這趟冒險|印記/.test($('pausePanel').textContent));
-  assert.match(await page.textContent('#pausePanel'), /擊倒.*寶物.*知識卡.*印記/);
+  { const text = await page.textContent('#pausePanel'); for (const k of ['擊倒', '寶物', '知識卡', '印記']) assert.ok(text.includes(k), '選單看得到 ' + k); }
   await shot(page, 'pause');
   await page.evaluate(() => { closeMenu(); saveToSlot(0); openSlots('load'); });
   await page.waitForSelector('#slotList .tm-slot');

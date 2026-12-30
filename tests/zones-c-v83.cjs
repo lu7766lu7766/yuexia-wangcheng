@@ -33,7 +33,7 @@ const HARNESS = () => {
     fight() {
       const s = battleScene, q = T.q(); s.hurtHero = () => {};
       let i = 0; for (; i < 36000 && !QuestUi.open; i++) { if (q.phase === 'fight' && !s.boss.getData('dead')) T.strikeAt(s.boss.x, i); else BattleInput.axisX = 0; T.step(); }
-      BattleInput.axisX = 0; delete s.hurtHero; return QuestUi.mode === 'card' ? 'ok' : 'phase ' + q.phase + ' hp ' + s.boss.getData('hp');
+      BattleInput.axisX = 0; delete s.hurtHero; if (QuestUi.mode === 'say') T.talkThrough(); /* v94 守衛倒下後先講一句，再結算 */ return QuestUi.mode === 'card' ? 'ok' : 'phase ' + q.phase + ' hp ' + s.boss.getData('hp');
     },
     talkThrough() { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return 'ok'; },
     answer(right) { const q = T.q(); q.deal.forEach((it, i) => QuestUi.choose(i, i || right ? it.far : !it.far)); QuestUi.submit(); return 'ok'; },
@@ -321,7 +321,7 @@ const win = async page => {
   await run(page, () => battleScene.damageBoss(1040, 1, true));
   assert.equal(await run(page, () => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await run(page, () => T.freeze());
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 }); await run(page, () => T.freeze());
 };
 
 test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打贏；獎勵只給一次、第二拍有生活例子與對照表；重玩不重複領', { timeout: 200000 }, async t => {
@@ -403,7 +403,7 @@ test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；�
   await run(page, () => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); });
   await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
   await playing('win');
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('gate');
 });
 

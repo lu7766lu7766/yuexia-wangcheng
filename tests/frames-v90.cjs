@@ -189,7 +189,7 @@ async function climb(page) {
   await page.waitForFunction(() => battleScene.mobs.countActive(true) > 0, null, { timeout: 8000 });
   await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => [battleScene.mobs.getChildren().filter(m => !m.getData('dead') && m.visible && m.body?.enable).length,
-    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [2, true, false], '兩隻怪真的站在場上，打退前缺口不通');
+    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [3, true, false], '三隻怪（v94 伏擊多一隻）真的站在場上，打退前缺口不通');
   await shot(page, 'frames-6-mid');
   for (let i = 0; i < 40 && !await done(page, 'frames-ambush'); i++) {
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) if (m.active && !m.getData('dead') && m.body?.enable) battleScene.damageMob(m, 99999, 1, false, 0); });
