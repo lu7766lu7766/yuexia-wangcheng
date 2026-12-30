@@ -143,6 +143,30 @@ test('T-13 保底計數 0～12 密語往返（45／52／60／72 字）、舊密�
         if (again !== code) failures.push({ name, dry, againDiff: true });
       }
     }
+    // T-13 R2 P1 回歸：舊存檔（castle=null）因 dry>=8 升版為 v4 時，pro-01 進度欄位必須與 dry=7 完全一致，且再編碼冪等
+    const normCity = w => w ? Object.fromEntries(['solved', 'keys', 'chests', 'short', 'seen'].map(k => [k, [...new Set(w[k] || [])].sort()])) : { solved: [], keys: [], chests: [], short: [], seen: [] };
+    const legacyCases = [
+      ['lit-no-world', dry => { const c = blankClass(); c.lit = ['pro-01']; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, { solved: [], keys: [], chests: [], short: [], seen: [...PASS_CITY_ROOMS].sort() }],
+      ['bridge-unlit', dry => { const c = blankClass(); c.quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({ solved: ['bridge'] }) }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, { solved: ['bridge'], keys: [], chests: [], short: [], seen: ['bridge', 'court'] }],
+      ['bridge-lit', dry => { const c = blankClass(); c.lit = ['pro-01']; c.quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({ solved: ['bridge'] }) }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, { solved: ['bridge'], keys: [], chests: [], short: [], seen: [...PASS_CITY_ROOMS].sort() }],
+      ['lit-empty-world', dry => { const c = blankClass(); c.lit = ['pro-01']; c.quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({}) }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, { solved: [], keys: [], chests: [], short: [], seen: [...PASS_CITY_ROOMS].sort() }],
+      ['mixed-unlit', dry => { const c = blankClass(); c.quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({ solved: ['bridge', 'tower1', 'water2-fight'], keys: ['moon'], chests: ['court-chest'] }) }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, { solved: ['bridge', 'tower1', 'water2-fight'].sort(), keys: ['moon'], chests: ['court-chest'], short: ['tower'], seen: ['bridge', 'court', 'tower1'] }],
+    ];
+    const legacyFailures = [];
+    for (const [name, make, expected] of legacyCases) {
+      const snaps = {};
+      for (const dry of [7, 8, 12]) {
+        const s = make(dry), { code, report } = encodePass(s), p = decodePass(code);
+        const cz = p.c.castle?.zones?.['pro-01'], qw = p.c.quest['pro-01']?.world;
+        const city = normCity(cz || qw);
+        const again = encodePass(restore(code)).code;
+        snaps[dry] = city;
+        if (report.length || p.c.loot.dry !== dry || again !== code) legacyFailures.push({ name, dry, report, gotDry: p.c.loot.dry, againDiff: again !== code });
+        if (JSON.stringify(city) !== JSON.stringify(expected)) legacyFailures.push({ name, dry, expected, city });
+        if (dry >= 8 && (!cz || !qw || JSON.stringify(normCity(cz)) !== JSON.stringify(normCity(qw)))) legacyFailures.push({ name, dry, cz: normCity(cz), qw: normCity(qw) });
+      }
+      if (JSON.stringify(snaps[7]) !== JSON.stringify(snaps[8]) || JSON.stringify(snaps[7]) !== JSON.stringify(snaps[12])) legacyFailures.push({ name, mismatch: snaps });
+    }
     // 匯入 dry=12 下一隻必掉並歸零；dry=11 先沒掉再下一隻必掉
     const s12 = scenarios[0][1](12), d12 = decodePass(encodePass(s12).code).c.loot;
     const hit13 = !!rollLoot(d12, { kind: 'skeleton', job: 'builder', rnd: () => 0.999 });
@@ -156,9 +180,10 @@ test('T-13 保底計數 0～12 密語往返（45／52／60／72 字）、舊密�
     const s15 = scenarios[0][1](15), p15 = decodePass(encodePass(s15).code);
     const bits12 = [...encodePass(s12).code.replace(/-/g, '')].map(ch => passBits(PASS_ALPHABET.indexOf(ch), 5)).join('').slice(0, -16);
     const bad14 = fails(passText((bits12.slice(0, 181) + passBits(6, 3) + bits12.slice(184)) + passBits(passCrc(bits12.slice(0, 181) + passBits(6, 3) + bits12.slice(184)), 16)));
-    return { failures, lengths, pityCheck: [hit13, after13, miss12, dryMid, hitAfter11, afterReset], clamped15: p15.c.loot.dry, bad14 };
+    return { failures, legacyFailures, lengths, pityCheck: [hit13, after13, miss12, dryMid, hitAfter11, afterReset], clamped15: p15.c.loot.dry, bad14 };
   });
   assert.deepEqual(r.failures, []);
+  assert.deepEqual(r.legacyFailures, []);
   assert.deepEqual(r.pityCheck, [true, 0, null, 12, true, 0]);
   assert.equal(r.clamped15, 12);
   assert.match(r.bad14, /矛盾/);

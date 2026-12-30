@@ -134,7 +134,11 @@ function passCastleBits(c,city){
  const cw=c.castle||{},lost=[];
  const save=id=>{
   if(cw.zones?.[id])return cw.zones[id];
-  if(id==="pro-01"&&city)return city;
+  if(id==="pro-01"&&(!c.castle||city)){
+   const lit=c.lit.includes("pro-01"),solved=[...(city?.solved||[])],keys=[...(city?.keys||[])],chests=[...(city?.chests||[])];
+   const seen=[...new Set([...(city?.seen||[]),...passDerivedSeen(lit,solved)])];
+   return lit||solved.length||keys.length||chests.length||seen.length?{solved,keys,chests,seen}:null;
+  }
   const z=PASS_ZONES.find(x=>x.id===id);
   return z&&c.lit.includes(z.stage)?passImplied(z,true):null;
  };
