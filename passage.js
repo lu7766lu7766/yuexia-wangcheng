@@ -720,8 +720,8 @@ const Passage={
     const over=x>H.x0+12&&x<H.x1-12;
     /* 只有走出籠子或跳高離開才重新待命；剛抵達那一格還沒踩實不算離開 */
     if(!over||b.bottom<H.y-24){C.armed=true;C.stand=0;return false}
-    /* 主走道上的籠子：衝刺、攻擊或被打到時重新計時，站好停夠久才開；不必走出去再回來。 */
-    if(H.op.stopOnly&&!this.boardingPose(s,time)){C.stand=0;return false}
+    /* 主走道上的籠子：衝刺、攻擊或被打到時重新計時，站好停夠久才開；不必走出去再回來。變身衝過來的，先走下來再搭，免得衝完就被載走。 */
+    if(H.op.stopOnly&&!this.boardingPose(s,time)){if(s.form!=="人"||s.autoForm)C.armed=false;C.stand=0;return false}
     if(Math.abs(b.bottom-H.y)>=8||!b.blocked.down){C.stand=0;return false}
     if(!C.armed||s.form!=="人"||s.autoForm||s.carrying||time<room.edgeLockUntil||time<s.hurtUntil){C.stand=0;return false}
     const down=H.op.dir==="down";
