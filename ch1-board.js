@@ -721,10 +721,10 @@
         usedDiff = true;
       } else {
         hl = core ? { line: lineMap["bridge-core"] || sourceLines.length, part: "bridge-core", reason: "景點 li 就位" }
-          : m ? { line: lineMap["bridge-mount"] || sourceLines.length, part: "bridge-mount", reason: "已掛 <ul>，放入景點 li" }
+          : m ? { line: lineMap["bridge-mount"] || sourceLines.length, part: "bridge-mount", reason: "已掛<ul>，補<li>" }
             : h3 ? { line: lineMap["top-slot"] || 1, part: "top-slot", reason: "三級標題就位" }
-              : h2 ? { line: lineMap["mid-slot"] || 1, part: "mid-slot", reason: "已有 <h2>，補 <h3>" }
-                : h1 ? { line: lineMap["base-slot"] || 1, part: "base-slot", reason: "已有 <h1>，補 <h2>" }
+              : h2 ? { line: lineMap["mid-slot"] || 1, part: "mid-slot", reason: "已有<h2>，補<h3>" }
+                : h1 ? { line: lineMap["base-slot"] || 1, part: "base-slot", reason: "已有<h1>，補<h2>" }
                   : sl && sr ? { line: lineMap["split-right"] || 2, part: "split-right", reason: "雙 p 露出石座" }
                     : sl ? { line: lineMap["split-left"] || 1, part: "split-left", reason: "左段已放，補右段 p" }
                       : sr ? { line: lineMap["split-right"] || 1, part: "split-right", reason: "右段已放，補左段 p" }

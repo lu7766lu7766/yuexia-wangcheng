@@ -546,7 +546,7 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   const s8Queue = [PuzzleStack.start("8")];
   const s8Seen = new Set();
   const s8AtSeen = new Set();
-  let s8Checked = 0;
+  let s8Checked = 0, seenH1 = false, seenH2 = false, seenMount = false;
   while (s8Queue.length) {
     const cur = s8Queue.shift();
     const fullKey = JSON.stringify([cur.island, cur.hold, Object.entries(cur.at).sort()]);
@@ -565,7 +565,26 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
       const hasWhole = values.includes("whole");
       const hasL = values.includes("split-left");
       const hasR = values.includes("split-right");
+      const hasH1 = values.includes("base-slot");
+      const hasH2 = values.includes("mid-slot");
+      const hasH3 = values.includes("top-slot");
+      const hasM = values.includes("bridge-mount");
+      const hasCore = values.includes("bridge-core");
       const hasNonWhole = values.some(loc => loc !== "whole" && !loc.startsWith("home:"));
+      assert.ok(Array.from(v.highlight.reason).length <= 12, `stack-8 重進 ${atKey} reason 超過 12 字：${v.highlight.reason}`);
+      assert.doesNotMatch(v.highlight.reason, /<[^>]*$/, `stack-8 重進 ${atKey} reason 截斷 HTML 標籤：${v.highlight.reason}`);
+      if (hasH1 && !hasH2 && !hasH3 && !hasM && !hasCore) {
+        seenH1 = true;
+        assert.equal(v.highlight.reason, "已有<h1>，補<h2>");
+      }
+      if (hasH2 && !hasH3 && !hasM && !hasCore) {
+        seenH2 = true;
+        assert.equal(v.highlight.reason, "已有<h2>，補<h3>");
+      }
+      if (hasM && !hasCore) {
+        seenMount = true;
+        assert.equal(v.highlight.reason, "已掛<ul>，補<li>");
+      }
       if (!hasWhole) {
         assert.ok(!v.wallBlocks[0].text.includes("全框壓住石座"), `stack-8 重進 ${atKey} wallBlocks 仍寫全框壓住石座`);
         assert.ok(!v.html.includes("全框壓住石座"), `stack-8 重進 ${atKey} html 仍寫全框壓住石座`);
@@ -588,6 +607,15 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
     }
   }
   assert.ok(s8Checked >= 20, `stack-8 可達盤面數過少：${s8Checked}`);
+  assert.ok(seenH1 && seenH2 && seenMount, `stack-8 掃描未涵蓋全部關鍵狀態：${JSON.stringify({ seenH1, seenH2, seenMount })}`);
+
+  // 明確驗證大石／中石／橋架就位後重進之完整 12 字提示（Astra R7 P1）
+  const s8H1V = Ch1Board.render("stack", "8", { at: { ...s8Both.at, big: "base-slot" }, on: {}, seen: {} }, null);
+  assert.equal(s8H1V.highlight.reason, "已有<h1>，補<h2>");
+  const s8H2V = Ch1Board.render("stack", "8", { at: { ...s8Both.at, big: "base-slot", medium: "mid-slot" }, on: {}, seen: {} }, null);
+  assert.equal(s8H2V.highlight.reason, "已有<h2>，補<h3>");
+  const s8MountV = Ch1Board.render("stack", "8", { at: { ...s8Both.at, big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount" }, on: {}, seen: {} }, null);
+  assert.equal(s8MountV.highlight.reason, "已掛<ul>，補<li>");
 
   // 全 6 疊石房單步移除不變量掃描（Astra R5 必修 3）
   const remCases = [
