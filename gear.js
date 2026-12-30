@@ -199,8 +199,8 @@ function lootTable(kind,{job="",elite=false}={}){
 function rollLoot(state,{kind,job,luck=0,elite=false,rnd=Math.random}){
  let list=lootTable(kind,{job,elite});if(!list.length)return null;
  const guard=Object.hasOwn(GUARD_THEME,kind);
- if(elite){
-  const total=list.reduce((n,e)=>n+e.pct,0);
+ if(!guard&&elite){
+  const total=LOOT.elite.reduce((n,v)=>n+v,0);
   if(rnd()*100>=total)return null;
  }else if(!guard&&state.dry<LOOT.pity){
   let x=rnd()*100;for(const {g,pct} of list)if((x-=pct*(1+Math.min(luck,LOOT.luck)))<0){state.dry=0;return g}

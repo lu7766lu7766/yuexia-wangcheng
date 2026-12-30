@@ -43,9 +43,16 @@ test('v78 實際擲出來的機率等於表上寫的；連十二隻沒掉下一�
     const table = lootTable(kind, { job: 'builder' }); assert.deepEqual(Object.keys(n).filter(id => !table.some(e => e.g.id === id)), []);
     for (const { g, pct } of table) { const got = (n[g.id] || 0) / N * 100; assert.ok(Math.abs(got - pct) < Math.max(.12, pct * .12), `${kind} ${g.name} 表 ${pct} 實際 ${got.toFixed(2)}`); }
   }
-  let dry = 0, max = 0; const st = freshLoot(); for (let i = 0; i < 20000; i++) { if (rollLoot(st, { kind: 'gargoyle', job: 'mechanic', rnd })) dry = 0; else max = Math.max(max, ++dry); } assert.equal(max, LOOT.pity);
+  let dry = 0, max = 0; const st = freshLoot(); for (let i = 0; i < 20000; i++) { if (rollLoot(st, { kind: 'gargoyle', job: 'mechanic', rnd })) dry = 0; else max = Math.max(max, ++dry); } assert.equal(LOOT.pity, 12); assert.equal(max, 12); assert.equal(max, LOOT.pity);
   let a = 0, b = 0; const s2 = freshLoot(); for (let i = 0; i < N; i++) { s2.dry = 0; if (rollLoot(s2, { kind: 'imp', job: 'builder', rnd })) a++; s2.dry = 0; if (rollLoot(s2, { kind: 'imp', job: 'builder', luck: .5, rnd })) b++; } assert.ok(Math.abs(b / a - 1.5) < .06, b / a);
   for (const kind of GUARDS) for (let i = 0; i < 300; i++) assert.ok(rollLoot(st, { kind, job: 'appraiser', rnd }), kind);
+  // P2：菁英 50% 整數門檻邊界（無浮點漂移）＋守衛優先於菁英
+  for (const job of JOBS) for (const kind of LOOT_MOBS) {
+    const es = freshLoot();
+    assert.equal(rollLoot(es, { kind, job, elite: true, rnd: () => 0.5 }), null, `${job} ${kind} rnd=0.5 應不掉`);
+    assert.ok(rollLoot(es, { kind, job, elite: true, rnd: () => 0.499999 }), `${job} ${kind} rnd=0.499999 應掉落`);
+  }
+  assert.ok(rollLoot(freshLoot(), { kind: 'pro-01', job: 'builder', elite: true, rnd: () => 0.999 }), '守衛優先於菁英必須必掉');
   const M = 6000;
   for (const kind of LOOT_MOBS) {
     const es = freshLoot(), allowed = new Set(lootTable(kind, { job: 'appraiser', elite: true }).map(e => e.g.id));

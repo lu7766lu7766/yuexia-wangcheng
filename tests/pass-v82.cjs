@@ -44,7 +44,7 @@ const HELPERS = () => {
     for (const [id, props] of PASS_ROOMS) if (rnd() < .7) c.quest[id] = { talk: rnd() < .7, found: some(props), pass: rnd() < .3, lose: int(4) };
     for (const k of PASS_FORMS) c.relicLevels[k] = 1 + int(3);
     c.moonShards = int(4096); c.shardsCollected = some(PASS_SHARDS);
-    c.loot.own = some(PASS_DROPS); c.loot.scraps = int(4096); c.loot.dry = int(7);
+    c.loot.own = some(PASS_DROPS); c.loot.scraps = int(4096); c.loot.dry = int(8);
     const pick = ids => { const ok = ids.filter(id => passCanWear(id, c)); return ok[int(ok.length)]; };
     PASS_JOBS.forEach((job, i) => c.loot.wear.weapon[job] = pick(PASS_WEAPONS[i]));
     for (const [slot, , ids] of PASS_WEAR) c.loot.wear[slot] = pick(ids);
@@ -81,7 +81,7 @@ test('v82 密語 45 字；400 組隨機與邊界往返一致', { timeout: 90000 
     Object.assign(c, { lit: PASS_ROOMS.map(r => r[0]), bossStages: [0, 1, 2], boss: 0, bossShardGranted: true, jobPass: true, hero: { lv: 20, xp: 0 }, moonShards: 4095, shardsCollected: [...PASS_SHARDS], hallChest: true });
     c.equipment = PASS_ROOMS.map(([id], i) => ({ slot: gearById(PASS_FIXED[i]).slot, name: gearById(PASS_FIXED[i]).name, room: id }));
     for (const [id, props] of PASS_ROOMS) { c.quest[id] = { talk: true, found: [...props], pass: true, lose: 3 }; c.study[id].first.fill(false); }
-    Object.assign(c.loot, { own: [...PASS_DROPS], scraps: 4095, dry: 6, wear: { weapon: { builder: 'w-builder-7', mechanic: 'w-mechanic-7', appraiser: 'w-appraiser-7' }, outfit: 'o11', boots: 'b-star', charm: 'c-phoenix', aura: 'a-compass' } });
+    Object.assign(c.loot, { own: [...PASS_DROPS], scraps: 4095, dry: 7, wear: { weapon: { builder: 'w-builder-7', mechanic: 'w-mechanic-7', appraiser: 'w-appraiser-7' }, outfit: 'o11', boots: 'b-star', charm: 'c-phoenix', aura: 'a-compass' } });
     states.push(blank, full);
     states.forEach((s, i) => {
       const { code, report } = encodePass(s), back = restore(code);
@@ -103,18 +103,65 @@ test('v82 抄寫容錯、錯一字、版本、範圍與相依錯誤', { timeout:
     let missed = 0;
     for (let i = 0; i < 45; i++) for (const ch of PASS_ALPHABET) if (ch !== flat[i] && !fails(flat.slice(0, i) + ch + flat.slice(i + 1))) missed++;
     const base = { job: 'builder', gender: '女版', cls: '112', classes: { 112: blankClass() } }, b = encodePass(base).code;
+    const highState = { job: 'builder', gender: '女版', cls: '112', classes: { 112: blankClass() } }; highState.classes[112].loot.dry = 12;
+    const highBits = [...encodePass(highState).code.replace(/-/g, '')].map(ch => passBits(PASS_ALPHABET.indexOf(ch), 5)).join('').slice(0, -16);
+    const tamperFull = (raw, at, width, value) => { const next = raw.slice(0, at) + passBits(value, width) + raw.slice(at + width); return passText(next + passBits(passCrc(next), 16)); };
     /* 位元位置：版本0 職業4 性別6 練習7 轉職8 點亮9 階段14 碎片獎17 固定裝18 經驗23 …穿戴武器145 衣154 …保留 */
     return {
       same: [loose, loose2].map(x => JSON.stringify(decodePass(x).c) === JSON.stringify(decodePass(code).c)), missed,
       short: fails(flat.slice(1)), junk: fails('U'.repeat(45)), old: fails(tamper(b, 0, 4, 0)), next: fails(tamper(b, 0, 4, 2)),
       job: fails(tamper(b, 4, 2, 3)), stage: fails(tamper(b, 14, 1, 1)), shard: fails(tamper(b, 17, 1, 1)), fixed: fails(tamper(b, 18, 1, 1)),
       xp: fails(tamper(b, 23, 12, 3041)), weapon: fails(tamper(b, 145, 3, 3)), outfit: fails(tamper(b, 154, 4, 1)), outfitOut: fails(tamper(b, 154, 4, 13)),
-      dry: fails(tamper(b, 181, 3, 7)), study: fails(tamper(b, 185, 1, 1)), city: fails(tamper(tamper(b, 0, 4, 1), 198, 4, 1)), spare: fails(tamper(b, 203, 6, 1))
+      dry13: fails(tamperFull(highBits, 181, 3, 5)), dry15: fails(tamperFull(highBits, 181, 3, 7)), emptyGear: fails(tamperFull(highBits, PASS_V3_BITS + PASS_DRY_HI_AT, 1, 0)),
+      study: fails(tamper(b, 185, 1, 1)), city: fails(tamper(tamper(b, 0, 4, 1), 198, 4, 1)), spare: fails(tamper(b, 203, 6, 1))
     };
   });
   assert.deepEqual(r.same, [true, true]); assert.equal(r.missed, 0, '任何一字抄錯都要擋下');
   assert.match(r.short, /字數不對/); assert.match(r.junk, /認不得的字/); assert.match(r.old, /版本/); assert.match(r.next, /版本/);
-  for (const k of ['job', 'stage', 'shard', 'fixed', 'xp', 'weapon', 'outfit', 'outfitOut', 'dry', 'study', 'city', 'spare']) assert.match(r[k], /矛盾/, k);
+  for (const k of ['job', 'stage', 'shard', 'fixed', 'xp', 'weapon', 'outfit', 'outfitOut', 'dry13', 'dry15', 'emptyGear', 'study', 'city', 'spare']) assert.match(r[k], /矛盾/, k);
+});
+
+test('T-13 保底計數 0～12 密語往返（45／52／60／72 字）、舊密語相容與匯入後第 13 隻必掉', { timeout: 60000 }, async t => {
+  const page = await boot(t);
+  const r = await page.evaluate(() => {
+    const scenarios = [
+      ['v1', dry => { const c = blankClass(); c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, 45],
+      ['v1-lit', dry => { const c = blankClass(); c.lit = ['pro-01']; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, 45],
+      ['v2', dry => { const c = blankClass(); c.quest['pro-01'] = { talk: true, found: [], pass: false, lose: 0, answered: 0, world: validWorld({ solved: ['bridge'] }) }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, 52],
+      ['v3', dry => { const c = blankClass(); c.castle = { v: 1, zone: 'trunk', room: 'trunk-hall', entry: '', rest: null, echoes: [], rewards: ['pro:50'], zones: {} }; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, 60],
+      ['v4-gear', dry => { const c = blankClass(); c.loot.own = ['o13']; c.loot.dry = dry; return { job: 'builder', gender: '女版', cls: '112', classes: { 112: c } }; }, 72],
+    ];
+    const failures = [], lengths = {};
+    for (const [name, make, baseLen] of scenarios) {
+      lengths[name] = [];
+      for (let dry = 0; dry <= 12; dry++) {
+        const s = make(dry), { code, report } = encodePass(s), flat = code.replace(/-/g, ''), p = decodePass(code);
+        lengths[name].push(flat.length);
+        const wantLen = name === 'v4-gear' || dry >= 8 ? 72 : baseLen;
+        if (report.length || flat.length !== wantLen || p.c.loot.dry !== dry) failures.push({ name, dry, len: flat.length, wantLen, gotDry: p.c.loot.dry, report });
+        const again = encodePass(restore(code)).code;
+        if (again !== code) failures.push({ name, dry, againDiff: true });
+      }
+    }
+    // 匯入 dry=12 下一隻必掉並歸零；dry=11 先沒掉再下一隻必掉
+    const s12 = scenarios[0][1](12), d12 = decodePass(encodePass(s12).code).c.loot;
+    const hit13 = !!rollLoot(d12, { kind: 'skeleton', job: 'builder', rnd: () => 0.999 });
+    const after13 = d12.dry;
+    const s11 = scenarios[0][1](11), d11 = decodePass(encodePass(s11).code).c.loot;
+    const miss12 = rollLoot(d11, { kind: 'skeleton', job: 'builder', rnd: () => 0.999 });
+    const dryMid = d11.dry;
+    const hitAfter11 = !!rollLoot(d11, { kind: 'skeleton', job: 'builder', rnd: () => 0.999 });
+    const afterReset = d11.dry;
+    // dry=15 安全夾限為 12；bit 181..183=6（14）也拒絕
+    const s15 = scenarios[0][1](15), p15 = decodePass(encodePass(s15).code);
+    const bits12 = [...encodePass(s12).code.replace(/-/g, '')].map(ch => passBits(PASS_ALPHABET.indexOf(ch), 5)).join('').slice(0, -16);
+    const bad14 = fails(passText((bits12.slice(0, 181) + passBits(6, 3) + bits12.slice(184)) + passBits(passCrc(bits12.slice(0, 181) + passBits(6, 3) + bits12.slice(184)), 16)));
+    return { failures, lengths, pityCheck: [hit13, after13, miss12, dryMid, hitAfter11, afterReset], clamped15: p15.c.loot.dry, bad14 };
+  });
+  assert.deepEqual(r.failures, []);
+  assert.deepEqual(r.pityCheck, [true, 0, null, 12, true, 0]);
+  assert.equal(r.clamped15, 12);
+  assert.match(r.bad14, /矛盾/);
 });
 
 test('v82 固定編號表涵蓋全部裝備；超過上限要說明；測試模式的裝備與舊存檔缺欄位', { timeout: 60000 }, async t => {
