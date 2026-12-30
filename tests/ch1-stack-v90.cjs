@@ -227,7 +227,7 @@ async function guard(page, tag) {
   await shot(page, tag('stack-9-result'));
   const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });
   assert.ok(got.solved.includes('stack-guard') && got.short.includes('trunk'), JSON.stringify(got));
-  await page.evaluate(() => { QuestUi.lock = 0; });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock); /* 照玩家的節奏：演出鎖住的 1.2 秒過了再點 */
   await page.getByRole('button', { name: '繼續' }).click();
   await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
   await page.getByRole('button', { name: '繼續' }).click(); /* v94：今天記住 → 接下來 */
