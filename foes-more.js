@@ -486,7 +486,7 @@ const MORE_STEP={
       s.moreRing(m.x,m.y,R,Math.min(1,a.age/650));
       if(a.age<650)return;
       s.moreGo(m);s.morePose(m,"scream");s.moreSound("foe-roar",1.7);s.fxRing(m.x,m.y,0xffe2a0,1.8);
-      const b=h.body,px=Phaser.Math.Clamp(m.x,b.left,b.right),py=Phaser.Math.Clamp(m.y,b.top,b.bottom);
+      const b=s.heroHurtBox(),px=Phaser.Math.Clamp(m.x,b.left,b.right),py=Phaser.Math.Clamp(m.y,b.top,b.bottom);
       if(Math.hypot(px-m.x,py-m.y)<=R){s.readDashInput();s.hurtHero(s.moreDmg(m),m.x)}
       return;
     }
@@ -780,7 +780,7 @@ const MORE_SCENE={
     m.setData("baseY",top-S.foot);S.thread?.clear();
   },
   /* ---- 打到人 ---- */
-  moreTouch(l,r,t,b){const h=this.hero.body;return h.right>l&&h.left<r&&h.bottom>t&&h.top<b},
+  moreTouch(l,r,t,b){const h=this.heroHurtBox();return h.right>l&&h.left<r&&h.bottom>t&&h.top<b},
   moreStrike(m,a,l,r,t,b){
     if(a.hit||!this.moreTouch(l,r,t,b))return false;
     a.hit=true;this.readDashInput();this.hurtHero(this.moreDmg(m),m.x);return true;
@@ -904,7 +904,7 @@ const MORE_SCENE={
     const list=this.foeShots;if(!list?.length)return;
     if((this.quest||null)!==this.foeShotRoom||this.dead||this.ended){this.clearFoeShots();return}
     if(this.physics.world.isPaused)return;
-    const h=this.hero.body,walls=this.quest?.walls||[];
+    const h=this.heroHurtBox(),walls=this.quest?.walls||[];
     this.foeShots=list.filter(p=>{
       const sx=p.vx*dt/1000,sy=p.vy*dt/1000,x0=p.x;
       p.x+=sx;p.y+=sy;p.moved+=Math.hypot(sx,sy);

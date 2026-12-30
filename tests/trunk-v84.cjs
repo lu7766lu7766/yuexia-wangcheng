@@ -455,7 +455,7 @@ test('v84 主幹打怪後停下來：放行配樂；打完守衛回主幹、兩�
   assert.ok(Math.abs((await where(page)).x - 700) < 30, '重建後站回原地');
 });
 
-test('v84 倒下回歇腳間：血補一半，出門回到當初喝水的那一邊；歇腳點那一區關了就退回主幹，都不卡黑幕', { timeout: 300000 }, async t => {
+test('v84 倒下回歇腳間：喝過泉水＝存檔點（v94 血魔補滿），出門回到當初喝水的那一邊；那一區關了就照舊規則退回主幹、血補一半，都不卡黑幕', { timeout: 300000 }, async t => {
   const page = await open(t); await openAll(page);
   const upAt = async x => { await put(page, x, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); };
   const enterRestRoom = async () => { await upAt(await run(page, () => battleScene.quest.things.find(t => t.def?.to === 'rest').x)); await inRoom(page, 'rest'); await page.waitForTimeout(400); };
@@ -467,10 +467,10 @@ test('v84 倒下回歇腳間：血補一半，出門回到當初喝水的那一�
     await leave(home);
   };
   const die = async to => { await run(page, () => battleScene.die()); await inRoom(page, to); await page.waitForTimeout(500); };
-  /* 血是一半，畫面沒有黑幕蓋著、角色走得動 */
-  const alive = async label => {
-    assert.deepEqual(await run(page, () => [battleScene.hp === Math.ceil(battleScene.maxhp / 2), battleScene.dead, battleScene.cameras.main.fadeEffect.isRunning,
-      battleScene.children.list.some(o => o.type === 'Rectangle' && o.depth === 60 && o.alpha > 0)]), [true, false, false, false], label);
+  /* v94：回得到存檔點＝補滿；回不去（那一區關了）照舊規則補一半。畫面沒有黑幕蓋著、角色走得動 */
+  const alive = async (label, full = true) => {
+    assert.deepEqual(await run(page, full => [battleScene.hp === (full ? battleScene.maxhp : Math.ceil(battleScene.maxhp / 2)), battleScene.dead, battleScene.cameras.main.fadeEffect.isRunning,
+      battleScene.children.list.some(o => o.type === 'Rectangle' && o.depth === 60 && o.alpha > 0)], full), [true, false, false, false], label);
     const x = (await where(page)).x; await press(page, 'ArrowRight', 300);
     assert.ok((await where(page)).x > x + 20, label + '：走得動');
   };
@@ -479,18 +479,18 @@ test('v84 倒下回歇腳間：血補一半，出門回到當初喝水的那一�
     assert.deepEqual(await run(page, () => { const r = S.castle.rest; return [r.zone, r.room, r.id]; }), rest, home + '：記下從哪邊進去喝的');
     await jump(page, 'water2'); await die('rest'); await alive(home + '來源倒下');
     await leave(home);
-    assert.equal(await run(page, () => battleScene.hp === Math.ceil(battleScene.maxhp / 2)), true, home + '：走出去血照舊是一半');
+    assert.equal(await run(page, () => battleScene.hp === battleScene.maxhp), true, home + '：走出去還是滿的');
   }
   /* 在前庭喝過，之後老師把城門關了：倒下退回主幹 */
   const shut = () => run(page, () => { S.cls = '112'; S.lit = []; Gates.data = { at: Date.now(), classes: { 112: [] }, columns: ['班級', '城門'] }; Gates.partial = null; Gates.entered?.clear(); });
   const reopen = () => run(page, () => { Gates.data = { at: Date.now(), classes: { 112: ['pro-01'] }, columns: ['班級', '城門'] }; });
-  await jump(page, 'water2'); await shut(); await die('trunk-hall'); await alive('關區後倒下');
+  await jump(page, 'water2'); await shut(); await die('trunk-hall'); await alive('關區後倒下', false);
   /* 人在泉前時城門被關：出口改走主幹，不能關在裡面 */
   await reopen(); await jump(page, 'court', 'toBridge'); await enterRestRoom(); await shut(); await leave('trunk-hall');
   /* 舊密語帶來的歇腳點（上層迴廊沒有歇腳間了）：照樣回得到歇腳間 */
   assert.equal(await run(page, () => Castle.roomDef('trunk-upper').restId), null, '地圖不再標上層迴廊有歇腳間');
-  await run(page, () => { Castle.world().rest = { zone: 'trunk', room: 'trunk-upper', id: 'trunk-rest' }; });
-  await jump(page, 'trunk-west'); await die('rest'); await alive('舊歇腳點倒下');
+  await run(page, () => { Castle.world().rest = { zone: 'trunk', room: 'trunk-upper', id: 'trunk-rest' }; delete Castle.world().savepoint; }); /* 密語讀回來的沒有存檔點 */
+  await jump(page, 'trunk-west'); await die('rest'); await alive('舊歇腳點倒下', false);
   await leave('trunk-hall');
 });
 

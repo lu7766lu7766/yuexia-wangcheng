@@ -43,7 +43,7 @@ function progressCastle(c,quest){
   const part=[(Array.isArray(z.seen)?z.seen:[]).filter(r=>r!=="trunk-hall"&&r!=="cloud-pier"),z.solved,z.keys,z.chests,z.short,z.log];
   if(part.some(x=>x&&Object.keys(x).length))zones.push([id,...part]);
  }
- return zones.length||c.rest||c.echoes?.length||c.rewards?.length?[zones,c.rest,c.echoes,c.rewards]:undefined}
+ return zones.length||c.rest||c.echoes?.length||c.rewards?.length||c.lamps?.length?[zones,c.rest,c.echoes,c.rewards,...(c.lamps?.length?[c.lamps]:[])]:undefined}
 /* 有沒有還沒存檔的進度：只看會影響遊戲的內容，走到哪裡、上課日期不算 */
 function progressMark(){syncClass();return markOf(S)}
 function markOf(state){
@@ -92,9 +92,9 @@ function readAuto(){
  return null}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
-function journalSaved(){
- const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||performance.now()-journalLast<3000)return;
- journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;
+function journalSaved(text){ /* text＝指定字樣（v94 存檔燈「已存檔」），不受 3 秒節流 */
+ const el=$("journalSaved");if(!el||document.hidden||!$("scr-title").classList.contains("hidden")||!text&&performance.now()-journalLast<3000)return;
+ journalLast=performance.now();clearTimeout(journalTimer);el.hidden=false;el.textContent=text||"已記入旅誌";
  journalTimer=setTimeout(()=>{el.hidden=true},1450)
 }
 function journalLocation(id){

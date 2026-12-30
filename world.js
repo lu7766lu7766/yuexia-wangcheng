@@ -156,6 +156,7 @@ class RestRoom{
     }
     s.events.once("shutdown",()=>{QuestUi.close();for(const k in REST_TEX)s.dropTexture(k)});
     this.tip();
+    if(typeof SaveLamp!=="undefined")SaveLamp.arrived(s);
   }
   plate(x,y,text){return this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2)}
   get fighting(){return false}
@@ -209,6 +210,7 @@ class RestRoom{
         const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
         const here=back?.room||back?.zone;
         cw.rest=origin?{zone:origin,room:here,id:Castle.roomDef(here).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
+        if(typeof SaveLamp!=="undefined")SaveLamp.spring(); /* v94 喝過的泉水＝最近的存檔點 */
       }
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
