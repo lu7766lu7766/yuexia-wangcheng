@@ -393,6 +393,7 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     await page.click('#questUi .primary');
     await shot(page, 'frames-9-lesson');
     await page.waitForTimeout(600);
+    await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); }); /* v94：今天記住 → 接下來 */
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回迴廊看看').click(); });
     await inRoom(page, 'frames-8');
     assert.ok((await hero(page)).bottom < 245, '站在出口台上');

@@ -356,8 +356,11 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     await fits(page, id + ' 第二拍');
     const two = await page.evaluate(id => ({ core: document.querySelector('.q-core').textContent, want: QUEST_ROOMS[id].result.core, life: document.querySelectorAll('.q-life p').length,
       font: Math.min(...[...document.querySelectorAll('.q-core,.q-life b,.q-life span')].map(e => parseFloat(getComputedStyle(e).fontSize))), buttons: [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent) }), id);
-    assert.deepEqual([two.core, two.life, two.buttons], [two.want, id === 'pro-04' ? 4 : 2, ['回到長廊', '查看裝備']]);
+    assert.deepEqual([two.core, two.life, two.buttons], [two.want, id === 'pro-04' ? 4 : 2, ['繼續']]);
     assert.ok(two.font >= 15, '字級 ' + two.font);
+    await page.waitForTimeout(100); await primary(page); /* v94：第三張「接下來」，原本的兩顆鈕在這張 */
+    await fits(page, id + ' 接下來');
+    assert.deepEqual(await page.evaluate(() => [!!document.querySelector('.tm-next'), [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)]), [true, ['回到長廊', '查看裝備']]);
     await primary(page); await corridor(page);
   }
   assert.deepEqual(await page.evaluate(() => {
