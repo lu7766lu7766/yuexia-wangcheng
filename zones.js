@@ -269,7 +269,7 @@ const Zones={
       const stat=CastleRun.stats&&{mode:fromZone===toZone?(sameBg?"same-bg":"diff-bg"):"cross-zone",ms:performance.now()-since,wait:since-startPerf,from:fromRoom.key,to:toKey,at:performance.now()};
       stat&&CastleRun.stats.push(stat);
       const back=!shot||shot.mouth===null?null:Passage.openings(toKey).find(o=>o.id===opening.at);
-      if(shot)Passage.slide(nextRoom,dir,back&&{x:back.x,screen:shot.mouth},since);
+      if(shot)Passage.slide(nextRoom,dir,back&&{x:back.x,screen:shot.mouth,cageY:shot.cageY},since);
       else{Passage.dock(nextRoom);Passage.landed(nextRoom);if(stat)stat.ready=stat.done=performance.now()-since}
       return true;
     };
