@@ -105,6 +105,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
         /* 這裡單獨量解謎完成事件的效果，各機關的實際解法由既有的分區回歸走完。 */
         if (q.key === 'water1') q.use(q.thing('valve')); // 水退了，鐵閘才會真的升起
         else q.solve(q.data.solve);
+        /* 第 1 章解開後會自動放大石板並暫停遊戲：玩家關掉石板，怪物才現身 */
+        const board = document.querySelector('#ch1BoardModal:not(.hidden)');
+        if (board) Ch1BoardView.closeModal();
         for (let i = 0; i < 150 && !occupants().length; i++) v91.tick();
         const at = occupants().map(m => {
           const x = m.getData('home'), [lo, hi] = q.groundSpan(x);

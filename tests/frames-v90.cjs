@@ -11,7 +11,10 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(e.message || '')) return;
+    errors.push(e.message);
+  });
   page.on('dialog', d => d.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
@@ -45,7 +48,8 @@ const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(700)
 const hero = page => page.evaluate(() => ({ x: battleScene.hero.x, bottom: battleScene.hero.body.bottom }));
 const ground = page => page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5, null, { timeout: 8000 });
 const idle = page => page.waitForFunction(() => { const q = battleScene.quest, b = q.thing('next')?.board;
-  return q.phase !== 'scene' && !q.locked && !q.busy && !(b && Object.values(b.items).some(o => o.landing || o.flying)); }, null, { timeout: 20000 });
+  return q.phase !== 'scene' && !q.locked && !q.busy && (typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen())
+    && !(b && Object.values(b.items).some(o => o.landing || o.flying)); }, null, { timeout: 20000 });
 /* 用方向鍵走到 x（跟玩家一樣） */
 async function walk(page, x, near = 20) {
   for (let i = 0; i < 8; i++) {
@@ -146,7 +150,7 @@ async function solveRoom(page, key, mid = 3) {
   await memory(page, key);
   const trail = [];
   for (let i = 0; i < 60; i++) {
-    if (await done(page, key)) return trail;
+    if (await done(page, key)) { await idle(page); return trail; }
     trail.push((await step(page)).a);
     if (i === mid - 1 && !await done(page, key)) await shot(page, key + '-mid');
   }
@@ -178,7 +182,10 @@ async function climb(page) {
   /* FOES.off 會讓小怪隱形又沒有身體，房間當場就算清光：這一房要開著才驗得到真的出怪 */
   await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
   await moveTo(page, 560, 470).catch(() => {});
-  await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 8000 }).catch(async () => { await press(page, 'chip'); });
+  await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 8000 }).catch(async () => {
+    await press(page, 'chip');
+    await page.waitForFunction(() => typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen(), null, { timeout: 6000 });
+  });
   await page.waitForFunction(() => battleScene.mobs.countActive(true) > 0, null, { timeout: 8000 });
   await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => [battleScene.mobs.getChildren().filter(m => !m.getData('dead') && m.visible && m.body?.enable).length,

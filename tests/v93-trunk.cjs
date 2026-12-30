@@ -421,6 +421,87 @@ test('14 裂口升降籠可用手機搖桿雙向搭乘', { timeout: 90000 }, asy
   await walk(page, 540); await walk(page, 390); await settled(page, 'trunk-hall'); await still(page);
 });
 
+for (const mobile of [false, true]) {
+  test('T-18 上層迴廊與回信室升降籠雙向接續畫面及碰撞 ' + (mobile ? '手機' : '桌機'), { timeout: 90000 }, async t => {
+    const page = await open(t, { mobile });
+    await gates(page, ['pro-05']);
+    await run(page, () => {
+      const w = zoneWorld('pro-05');
+      w.solved.push('reply-8', 'reply-short');
+      w.short.push('trunk');
+    });
+    await enter(page, 'trunk-upper', 'from-west');
+    for (const [to, x, dockX] of [['reply-8', 640, 82], ['trunk-upper', 82, 640]]) {
+      await run(page, to => {
+        const s = battleScene, cam = s.cameras.main, start = s.quest;
+        const source = start.passage.holes.find(h => h.op.to === to).cage.box;
+        const frames = [];
+        let snapshot, auraY;
+        const rt = Phaser.GameObjects.RenderTexture.prototype, draw = rt.draw;
+        rt.draw = function (list, ...args) {
+          if (this === s.passageRT) snapshot = { cageBaked: list.includes(source), feet: source.y - cam.scrollY };
+          return draw.call(this, list, ...args);
+        };
+        const beforeDraw = () => {
+          if (!s.passageSlide?.moving || s.quest.key !== to) return;
+          const cage = s.quest.passage.holes.find(h => h.op.to === start.key).cage.box;
+          frames.push({
+            feet: cage.y - cam.scrollY, riderGap: Math.abs(cage.y - s.heroVisual.y),
+            overSnapshot: cage.depth > s.passageRT.depth, seam: s.passageRT.y + (to === 'reply-8' ? 0 : 540)
+          });
+        };
+        const beforeCamera = () => { auraY = s.knowledgeAura.y; };
+        const afterDraw = () => {
+          if (!s.passageSlide?.moving || s.quest.key !== to) return;
+          const frame = frames.at(-1), gl = s.renderer.gl;
+          if (!frame) return;
+          frame.auraRestored = s.knowledgeAura.y === auraY;
+          /* 下行時鏡頭暫對齊左側井口，取剛捲入的背景右緣像素。 */
+          if (to !== 'trunk-upper' || frame.seam < 80 || frame.seam > 425) return;
+          const pixel = new Uint8Array(4);
+          gl.readPixels(1165, 539 - Math.ceil(frame.seam + 40), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          frame.background = [...pixel];
+        };
+        s.events.on('prerender', beforeCamera);
+        cam.on('prerender', beforeDraw);
+        s.game.events.on('postrender', afterDraw);
+        window.cageProbe = () => {
+          rt.draw = draw;
+          s.events.off('prerender', beforeCamera);
+          cam.off('prerender', beforeDraw);
+          s.game.events.off('postrender', afterDraw);
+          delete window.cageProbe;
+          const cage = s.quest.passage.holes.find(h => h.op.to === start.key);
+          const support = cage.lid || s.grounds.find(g => g.body.left <= s.hero.x && g.body.right >= s.hero.x);
+          return {
+            snapshot, frames, dock: [s.hero.x, s.hero.body.bottom, cage.cage.box.y],
+            floor: [s.hero.body.blocked.down, support?.body.enable, s.hero.body.allowGravity],
+            restoredDepth: cage.cage.box.depth
+          };
+        };
+      }, to);
+      await walk(page, x);
+      await settled(page, to);
+      const { snapshot, frames, dock, floor, restoredDepth } = await run(page, () => window.cageProbe());
+      assert.equal(snapshot?.cageBaked, false, '快照留下空籠');
+      assert.ok(frames.length >= 3, '未取到跨房捲動畫格');
+      assert.ok(Math.abs(frames[0].feet - snapshot.feet) < 65, '鏡頭切換時籠底跳離發車位置');
+      assert.ok(frames.every(f => f.riderGap < 4 && f.overSnapshot), '乘客與籠底分離或籠子被舊畫面遮住');
+      assert.ok(frames.every(f => f.auraRestored), '繪圖位移殘留到角色特效座標');
+      if (to === 'trunk-upper') {
+        const pixels = frames.flatMap(f => f.background ? [f.background] : []);
+        assert.ok(pixels.length, '未取到上層迴廊捲入時的背景右緣');
+        for (const pixel of pixels) assert.notDeepEqual(pixel, [10, 13, 43, 255], '背景右緣露出畫布底色');
+      }
+      assert.deepEqual(dock, [dockX, 470, 470]);
+      assert.deepEqual(floor, [true, true, true]);
+      assert.equal(restoredDepth, 3.4, '停靠後還留在換房畫面圖層');
+      await still(page);
+      if (to === 'reply-8') await walk(page, 220); /* 走下籠再返回，照遊戲規則重新搭乘 */
+    }
+  });
+}
+
 test('14 狼衝煞停在裂口籠上時留在大廳，重新走入才搭乘', { timeout: 60000 }, async t => {
   const page = await open(t);
   await gates(page, ['ch1-stack']);
