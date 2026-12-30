@@ -265,47 +265,72 @@ const MAP_LAYOUTS={
 
 /* ===== 名冊右上彈窗（開啟時暫停遊戲與提示計時；Esc 只關名冊不開選單；每列畫出徽章與軌色樣） ===== */
 const MapRosterUI=(()=>{
-  let btn=null,overlay=null,activeRoom=null,timerPause=0,keyFn=null,didPause=false;
+  let btn=null,overlay=null,activeRoom=null,timerPause=0,keyFn=null,didPause=false,openedOnce=false;
   function ensureDom(){
     if(btn&&overlay)return;
     const style=document.createElement("style");
     style.id="mapRosterStyle";
     style.textContent=`
-      #mapRosterBtn{position:fixed;left:112px;top:68px;z-index:26;display:inline-flex;align-items:center;gap:5px;
+      #mapRosterBtn{position:fixed;left:112px;top:68px;z-index:9;display:inline-flex;align-items:center;gap:5px;
         min-height:0;min-width:0;margin:0;height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.92);
         color:#ffe9a8;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #mapRosterBtn::before{content:"";position:absolute;inset:-8px -10px;background:transparent}
       #mapRosterBtn[hidden]{display:none}
+      #mapRosterBtn.mr-pulse{border-color:#fff2a8;animation:mrPulse 1.3s ease-in-out infinite}
+      @keyframes mrPulse{0%,100%{box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 0 rgba(255,220,104,.72)}50%{box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 7px rgba(255,220,104,0),0 0 14px rgba(255,220,104,.95)}}
+      @media(prefers-reduced-motion:reduce){#mapRosterBtn.mr-pulse{animation:none;box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 3px rgba(255,220,104,.85)}}
+      #scr-game.hidden #mapRosterBtn,#scr-game.quest-talk #mapRosterBtn,#scr-game.layout-edit #mapRosterBtn,body.layout-editing #mapRosterBtn,
+      body:has(#introLayer:not(.hidden),#helpPanel:not(.hidden),#settingsPanel:not(.hidden),#pausePanel:not(.hidden),#teacherPanel:not(.hidden),#slotPanel:not(.hidden),#roomPanel:not(.hidden),#jobPanel:not(.hidden),#bossMissingPanel:not(.hidden),#proofPanel:not(.hidden),#echoPanel:not(.hidden)) #mapRosterBtn{display:none!important}
       #mapRosterBtn:active{transform:scale(.96)}
       #mapRosterBtn img{width:22px;height:16px;object-fit:contain}
       #mapRosterModal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
         background:rgba(4,6,18,.68);padding:12px}
       #mapRosterModal[hidden]{display:none}
-      .mr-card{position:relative;width:min(560px,94vw);max-height:88vh;overflow:auto;
+      .mr-card{position:relative;display:flex;flex-direction:column;width:min(560px,94vw);max-height:88dvh;overflow:hidden;
         background:linear-gradient(180deg,#261e1a,#18141c);border:2px solid #d4b05e;border-radius:14px;
-        padding:16px 18px;color:#fff4db;font-family:system-ui,"Noto Sans TC",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.65)}
-      .mr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(212,176,94,.35);padding-bottom:8px;margin-bottom:10px}
-      .mr-head h3{margin:0;font-size:18px;color:#ffe694}
+        padding:12px 16px;color:#fff4db;font-family:system-ui,"Noto Sans TC",sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.65)}
+      .mr-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(212,176,94,.35);padding-bottom:7px;margin-bottom:8px}
+      .mr-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding-right:2px}
+      .mr-head h3{margin:0;font-size:17px;color:#ffe694}
       .mr-close{border:1px solid #d4b05e;background:#2f2420;color:#ffe9a8;border-radius:8px;padding:4px 12px;font:700 14px system-ui;cursor:pointer}
-      .mr-order{background:rgba(255,214,102,.12);border:1px solid rgba(255,214,102,.45);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
-      .mr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-      .mr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(255,244,219,.08);border:1px solid rgba(212,176,94,.28);font-size:14px}
+      .mr-order{background:rgba(255,214,102,.12);border:1px solid rgba(255,214,102,.45);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13.5px}
+      .mr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+      .mr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(255,244,219,.08);border:1px solid rgba(212,176,94,.28);font-size:14px}
       .mr-row.is-old{background:rgba(120,62,48,.22);border-color:rgba(255,140,120,.45)}
       .mr-row b{color:#ffd86e;font-size:15px}
       .mr-meta{display:flex;align-items:center;gap:8px}
-      .mr-crest{width:30px;height:30px;object-fit:contain;flex:0 0 30px}
+      .mr-crest{width:28px;height:28px;object-fit:contain;flex:0 0 28px}
       .mr-swatch{display:inline-block;width:16px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.55);vertical-align:middle;margin-right:5px}
       .mr-old-no{text-decoration:line-through;color:#e09a9a;margin-right:6px;font-size:13px}
-      .mr-note{margin:10px 0 0;font-size:13px;color:#d6ccb5;line-height:1.45}
-      .mr-sub{display:flex;gap:12px;margin-top:8px;font-size:13px;color:#ffe694}
-      @media(max-height:420px){#mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}#mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}#mapRosterBtn:active{transform:translateX(-50%) scale(.96)}#mapRosterBtn img{width:14px;height:11px}}
+      .mr-what{margin:0 0 8px;padding:6px 10px;border-radius:8px;background:rgba(120,160,255,.12);border:1px solid rgba(160,196,255,.32);font-size:13px;color:#e6eeff;line-height:1.4}
+      .mr-note{margin:8px 0 0;font-size:12.5px;color:#d6ccb5;line-height:1.4}
+      .mr-sub{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#ffe694}
+      @media(max-height:420px){
+        #mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}
+        #mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}
+        #mapRosterBtn:active{transform:translateX(-50%) scale(.96)}
+        #mapRosterBtn img{width:14px;height:11px}
+        #mapRosterModal{padding:6px}
+        .mr-card{max-height:94dvh;padding:8px 12px;border-radius:11px}
+        .mr-head{padding-bottom:5px;margin-bottom:6px}
+        .mr-head h3{font-size:15px}
+        .mr-close{padding:3px 10px;font-size:12.5px}
+        .mr-what{margin-bottom:5px;padding:4px 8px;font-size:12px;line-height:1.3}
+        .mr-order{padding:4px 8px;margin-bottom:5px;font-size:12.5px}
+        .mr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+        .mr-row{padding:4px 8px;font-size:12.5px}
+        .mr-row b{font-size:13px}
+        .mr-crest{width:22px;height:22px;flex:0 0 22px}
+        .mr-sub{margin-top:5px;font-size:12px}
+        .mr-note{margin-top:5px;font-size:11.5px;line-height:1.3}
+      }
     `;
     document.head.appendChild(style);
     btn=document.createElement("button");
     btn.id="mapRosterBtn";btn.type="button";btn.setAttribute("aria-label","翻開名冊");
     btn.innerHTML=`<img src="${MAP_ART}roster.webp" alt=""><span>名冊</span>`;
     btn.onclick=()=>toggle();
-    document.body.appendChild(btn);
+    (document.getElementById("scr-game")||document.body).appendChild(btn);
     overlay=document.createElement("div");
     overlay.id="mapRosterModal";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
     overlay.onclick=e=>{if(e.target===overlay)close()};
@@ -330,27 +355,27 @@ const MapRosterUI=(()=>{
       const target=board===2?"白塔城":"金獅港";
       const rows=Object.entries(rv.entries).map(([city,info])=>cityRowHtml(scene,city,info)).join("");
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>城名名冊（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：站牌只寫號碼，查好號碼再調軌道。</p>
         <div class="mr-order">本次委託：把貨物送到 <b>${target}</b></div>
-        <div class="mr-grid">${rows}</div>
-        <p class="mr-note">站牌只有號碼，先在這裡查好號碼，再切換機關把礦車送過去。</p></div>`;
+        <div class="mr-grid">${rows}</div></div></div>`;
     }else if(board===4){
       const ord=PuzzleRails.R4_ORDERS[Math.min(state.orderIdx||0,PuzzleRails.R4_ORDERS.length-1)];
       const rows=PuzzleRails.R4_CITY_ORDER.map(c=>cityRowHtml(scene,c,rv.entries[c])).join("");
       const subs=Object.entries(rv.subCodes).map(([k,v])=>`<span>${htmlText(k)}＝<b>${v}</b></span>`).join("");
       const ordTxt=state.orderIdx>=2?"兩趟都送達了！":`第 ${(state.orderIdx||0)+1}/2 趟：送往 <b>${htmlText(ord.city)}</b> 的 <b>${htmlText(ord.room)}</b>`;
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>兩段路名冊（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：先選城進中轉站，再撥道岔選房碼（站牌寫「城號-房碼」）。</p>
         <div class="mr-order">${ordTxt}</div>
-        <div class="mr-grid">${rows}</div>
         <div class="mr-sub">房間代碼：${subs}</div>
-        <p class="mr-note">先選城進中轉站，再撥該城的道岔選房間（站牌寫「城號-房碼」）。</p></div>`;
+        <div class="mr-grid" style="margin-top:5px">${rows}</div></div></div>`;
     }else if(board===5){
       const target=state.step===0?"白塔城":"金獅港";
       const rows=["白塔城","白樺城","金獅港"].map(c=>cityRowHtml(scene,c,rv.entries[c])).join("");
       const badge=state.seenNewNo?"已看到新漆站牌，名冊已更新！":"舊頁有污漬！請先搭綠色觀光短程看新漆號碼。";
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>${state.seenNewNo?"更新後名冊":"泛黃舊名冊"}（${htmlText(rv.label)}）</h3><button type="button" class="mr-close">關閉</button></div>
+        <div class="mr-body"><p class="mr-what">名冊是「城名 ↔ 站牌號碼」對照表：看到新漆號後舊號劃掉，貨運支線燈才會亮起。</p>
         <div class="mr-order">${badge}<br>目前委託（${(state.step||0)+1}/2）：<b>${target}</b></div>
-        <div class="mr-grid">${rows}</div>
-        <p class="mr-note">看到新漆號後，舊號會劃掉，貨運支線燈才會亮起。</p></div>`;
+        <div class="mr-grid">${rows}</div></div></div>`;
     }else{
       const ord=PuzzleRails.R8_ORDERS[Math.min(state.bridge||0,PuzzleRails.R8_ORDERS.length-1)];
       const rows=PuzzleRails.R8_ORDERS.map(o=>{
@@ -361,17 +386,22 @@ const MapRosterUI=(()=>{
       const fakeUrl=mapCrestUrl(scene,"fake",true);
       const doneTxt=state.bridge>=3?"全部三段石料都送到了，斷橋已補好！":`第 ${(state.bridge||0)+1}/3 趟委託：送石料到 <b>${htmlText(ord.city)}．${htmlText(ord.region)}</b>`;
       overlay.innerHTML=`<div class="mr-card"><div class="mr-head"><h3>補橋總站名冊（斷橋 ${state.bridge||0}/3）</h3><button type="button" class="mr-close">關閉</button></div>
+        <div class="mr-body"><p class="mr-what">名冊是正式站台的對照表：核對完整站名、徽章與軌道顏色，別送到冒牌站。</p>
         <div class="mr-order">${doneTxt}</div>
         <div class="mr-grid">${rows}</div>
-        <p class="mr-note"><img src="${fakeUrl}" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">冒牌站使用缺角徽章、鉛灰軌，且招牌<b>從右往左</b>與正式城名不合。</p></div>`;
+        <p class="mr-note"><img src="${fakeUrl}" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px">冒牌站使用缺角徽章、鉛灰軌，且招牌<b>從右往左</b>與正式城名不合。</p></div></div>`;
     }
     overlay.querySelector(".mr-close").onclick=()=>close();
   }
   function open(){
     if(!activeRoom||!overlay||!overlay.hidden)return;
+    if(document.getElementById("scr-game")?.classList.contains("hidden"))return;
+    if(typeof overlayOpen==="function"&&overlayOpen())return;
     if(typeof enteringExplore!=="undefined"&&enteringExplore)return;
     if(typeof battleScene!=="undefined"&&battleScene?.stale)return;
     ensureDom();
+    openedOnce=true;
+    if(btn)btn.classList.remove("mr-pulse");
     activeRoom.state=activeRoom.room.puzzle?.host?.state||activeRoom.state;
     timerPause=activeRoom.room.idle||0;
     activeRoom.room.idlePaused=true;
@@ -392,6 +422,7 @@ const MapRosterUI=(()=>{
     ensureDom();
     activeRoom={room,board,state};
     btn.hidden=false;
+    btn.classList.toggle("mr-pulse",board===2&&!openedOnce&&!PuzzleRails.solved(state));
     overlay.hidden=true;
     didPause=false;
     if(board===5){
@@ -403,7 +434,7 @@ const MapRosterUI=(()=>{
   function detach(room){
     if(activeRoom&&room&&activeRoom.room!==room)return;
     if(overlay)overlay.hidden=true;
-    if(btn)btn.hidden=true;
+    if(btn){btn.hidden=true;btn.classList.remove("mr-pulse")}
     if(didPause){didPause=false;if(typeof resumeExplore==="function")resumeExplore()}
     activeRoom=null;
   }
@@ -414,9 +445,10 @@ const MapRosterUI=(()=>{
       const img=btn.querySelector("img");
       if(img)img.src=MAP_ART+(state.seenNewNo?"roster.webp":"roster-old.webp");
     }
+    if(btn&&activeRoom.board===2&&PuzzleRails.solved(state))btn.classList.remove("mr-pulse");
     if(overlay&&!overlay.hidden)render();
   }
-  return {open,close,attach,detach,updateState,isOpen:()=>!!(overlay&&!overlay.hidden)};
+  return {open,close,attach,detach,updateState,isOpen:()=>!!(overlay&&!overlay.hidden),hasOpened:()=>openedOnce};
 })();
 
 /* 斷崖：藏掉 stonePit 內建的亮白條與平直斷面，用共用手繪 chasm-left／right／deep 齊平地板 */
@@ -911,7 +943,12 @@ function mapRailView(room,state,d){
     }
     showStopTag(ep[0],ep[1],run.stationNo?`停在 ${run.stationNo}`:"已停下",true);
     s.fxSmoke(ep[0],ep[1],.9);
-    room.say0(run.message||"走錯站了，搖回車鈴把車退回發車台。");
+    if(board===2||board===3){
+      const where=run.stationNo?`停在 ${run.stationNo} 號`:"停在別的站";
+      room.say0(`${where}，不是目標站！點「名冊」核對號碼，再搖回車鈴退回重調。`);
+    }else{
+      room.say0(run.message||"走錯站了，搖回車鈴把車退回發車台。");
+    }
   }
 
   /* 第 7 房解完後可重複雙向搭車，不改已解盤面狀態 */
@@ -950,6 +987,7 @@ function mapRailView(room,state,d){
   }
 
   /* 掛上名冊按鈕（第 7 房不需名冊；同場景切房 dispose 時清掉） */
+  let sawEntryFoe=false,remindedRoster=false;
   if(board!==7)MapRosterUI.attach(room,board,state);
   if(typeof room.dispose==="function"){const prevDispose=room.dispose.bind(room);room.dispose=opts=>{MapRosterUI.detach(room);return prevDispose(opts)}}
 
@@ -1030,6 +1068,15 @@ function mapRailView(room,state,d){
       if(fakeMobSpawned&&!FOES.off){
         const alive=s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
         if(alive===0){fakeMobSpawned=false;room.say0("小怪退散了！搖回車鈴把車退回發車台。")}
+      }
+      if(board===2&&!remindedRoster&&!room.opened("map-2")&&!MapRosterUI.hasOpened()&&!FOES.off){
+        const live=s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
+        const pend=room.pendingEntryMobs?.length||0;
+        if(live>0)sawEntryFoe=true;
+        else if(sawEntryFoe&&pend===0&&!room.idlePaused){
+          remindedRoster=true;
+          room.say0("打退怪物了！站牌只寫號碼，點發亮的「名冊」查白塔城是幾號，再撥道岔發車。");
+        }
       }
       if(room.idlePaused)room.idle=0;
       const st=host.state;
@@ -1270,7 +1317,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：走下層過橋進守衛房":"目標：踩石階上棧道，往右走",
       intro:()=>S.lit.includes("pro-03")?"航線已經恢復，下層過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，走下層過橋進守衛房吧！":"這裡是地圖室前廳，踩石階上棧道，就能往裡面走。",
       things:[
-        {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["踩石階上棧道，往右走就是名冊閣。學會查名冊，再一路運石到總站！","下面那座斷橋通往守衛房，補好三段石料就能走過去。"]},
+        {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["踩石階上棧道，往右走就是名冊閣。站牌只寫號碼、不寫城名，進房後點畫面上的「名冊」就能查各城是幾號！","下面那座斷橋通往守衛房，學會查名冊、一路運石到總站補好三段石料，就能走過去。"]},
         {type:"map-chest",id:"map-c1",x:355},
         {type:"map-bridge-teaser",id:"teaser",x:705,from:560,to:850,walk:GROUND_Y-235,walkFrom:500,pillar:1150,label:"斷橋・需運石料補齊"},
         {type:"door",id:"to-guard",x:980,to:"map-9",at:"back",need:"map-8",label:"守衛房"}
@@ -1279,18 +1326,18 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       earlyFight:true,mobs:[[585,"skeleton"],[755,"grimoire"]],
       afterMobs:{mobs:[[770,"skeleton"],[900,"grimoire"]],range:[300,940]},
       goal:"目標：把貨送到白塔城",
-      intro:"站牌只有號碼，先看看左上角有什麼。",
+      intro:()=>MapRosterUI.hasOpened()?"站牌只寫號碼，點「名冊」核對白塔城是幾號，再撥道岔發車。":"站牌只寫號碼！點發亮的「名冊」查白塔城是幾號，再撥道岔發車。",
       doneText:"白塔城收到貨了！右邊的門開了。",
       hints:[
-        {at:40,text:"點左上角「名冊」，留意白塔城對應的號碼。"},
-        {at:80,text:"撥動道岔，讓亮起來的軌道接到白塔城的號碼站。",glow:"next"},
-        {at:120,text:"看好了，先按發亮的這一樣。",glow:"next",demo:"next"}]}),
+        {at:18,text:"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。",now:()=>MapRosterUI.hasOpened()?"不知道白塔城是幾號？點「名冊」（城名號碼對照表）核對一下。":"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。"},
+        {at:50,text:"查好白塔城的號碼後，撥動道岔讓亮起來的軌道連到那個號碼站，再拉發車桿。",glow:"next"},
+        {at:90,text:"看好了，先按發亮的這一樣。",glow:"next",demo:"next"}]}),
     "map-3":mapRailRoom(3,"m-bg-map-room",1136,{
       goal:"目標：把貨送到金獅港",
-      intro:"中間有個大轉盤，看看四周有哪些號碼站。",
+      intro:"站牌只寫號碼，先點「名冊」查金獅港是幾號，再轉動中間的大轉盤。",
       doneText:"金獅港收到貨了！右邊的門開了。",
       hints:[
-        {at:40,text:"留意進站軌連到轉盤哪一邊，以及金獅港是幾號。"},
+        {at:25,text:"點「名冊」查金獅港是幾號，再留意進站軌連到轉盤哪一邊。"},
         {at:80,text:"轉動轉盤，讓金色亮線指到目標站牌。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-4":mapRailRoom(4,"m-bg-map-room",1700,{
