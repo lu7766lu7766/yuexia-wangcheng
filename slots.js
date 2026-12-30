@@ -175,7 +175,7 @@ function newAdventure(){
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;
 function slotTime(at){const d=new Date(at),p=n=>String(n).padStart(2,"0");return (d.getMonth()+1)+"/"+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes())}
-function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||"建城師")+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
+function slotLine(s){return (JOBS[s.job==="engineer"?"mechanic":s.job]?.name||JOBS.builder.name)+"（"+(s.gender==="男版"?"男":"女")+"）・"+s.cls+" 班・Lv "+s.lv+"・"+(s.boss<=0?"已破關":s.lit+"/5 房")}
 function openSlots(mode){
  const p=$("slotPanel");if(!p||!p.classList.contains("hidden"))return;
  flushAuto();slotMode=mode;slotReturnFocus=document.activeElement;p.classList.remove("hidden");if(battleScene)pauseExplore();
