@@ -172,12 +172,12 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
   assert.deepEqual(await page.evaluate(() => [S.moonShards, zoneWorld('pro-01').chests]), [shards + 1, ['court-chest']], '只能拿一次');
   /* 歇腳間 */
-  await page.evaluate(() => { battleScene.hp = 45; }); await up(page, 320); await inRest(page);
+  await page.evaluate(() => { battleScene.hp = 45; }); await page.evaluate(() => T.put(320)); await inRest(page); /* 站上往歇腳間的升降籠 */
   assert.equal(await page.evaluate(() => battleScene.hp), 45);
   await page.evaluate(() => { openJobPanel(); pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
-  await up(page, 120); await inRoom(page, 'court');
-  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [320, 'mechanic', 1]);
+  await page.evaluate(() => T.put(120)); await inRoom(page, 'court');
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [100, 'mechanic', 1]);
   /* 三把鑰匙到齊：鎖一道道解開 */
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); });
   assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：找三把鑰匙打開城門（3/3）');
@@ -467,8 +467,11 @@ test('隨時可中斷：重新整理、關掉分頁再繼續都回到停下的�
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.done('water1'), battleScene.quest.thing('grate').open]), [true, true]);
   await jump(page, 'court', 'rest');
   await page.evaluate(() => { window.T = { put(x) { const s = battleScene; s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; } }; }); /* 重新載入後要再放一次 */
-  await up(page, 320); await inRest(page);
+  await page.evaluate(() => T.put(320)); await inRest(page); /* 站上往歇腳間的升降籠 */
   assert.equal(await page.evaluate(() => S.resumeAt.id), 'pro-01');
   await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at'));
-  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRoom(page, 'court');
+  /* v94 歇腳間是一間真的房：在裡面重新整理就回到裡面，搭籠出去還是回城門 */
+  await page.reload(); await page.waitForFunction(() => preloadState.done); await inRest(page);
+  await page.evaluate(() => { const s = battleScene; s.hero.setPosition(120, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
+  await inRoom(page, 'court');
 });

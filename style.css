@@ -3343,9 +3343,6 @@ body[data-input="keyboard"] .q-keys{display:block}
 #view-map.cm-teacher .map .room svg,#view-map.cm-teacher .map .room .small{display:none}
 #view-map.cm-teacher .map .room i{position:static;font-size:12px}
 #view-map.cm-teacher .map .room::before,#view-map.cm-teacher .map .room::after{display:none}
-#echoPanel .help-card{width:min(440px,92vw)}
-#echoList{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-#echoList button{margin:0}
 /* 手機：地圖蓋滿整個畫面 */
 @media (max-height:520px),(max-width:700px){
  #view-map.cm-on:not(.hidden){position:fixed;inset:0;z-index:70;background:#070b1e;

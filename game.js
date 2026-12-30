@@ -1333,7 +1333,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel","ch1BoardModal","lorePanel","letterPanel","storyReveal"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel","letterPanel","storyReveal"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -3011,7 +3011,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","echoPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const p=["pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
@@ -3328,7 +3328,7 @@ function stonePit(scene,x1,x2){
       ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(78,0);ctx.lineTo(70,5);ctx.lineTo(74,9);ctx.lineTo(62,13);ctx.lineTo(64,18);ctx.lineTo(0,18);ctx.closePath();ctx.clip();
       cut(525,38,190,44,0,0,78,18);fill("rgba(150,170,235,.22)",0,0,78,18);
       fill(fade(0,0,0,18,["rgba(0,0,0,0)","rgba(0,0,0,.5)"]),0,0,78,18);
-      fill("#eaf3ff",0,0,78,2.5);fill("rgba(196,218,255,.45)",0,2.5,78,2);
+      fill("rgba(196,214,250,.5)",0,0,78,1.5);fill("rgba(170,192,240,.2)",0,1.5,78,1.5); /* 只留一線月光：太白會像沒畫完的線 */
     });
     made.push(stoneImage(scene,slab,dir>0?end-74:end-4,GROUND_Y-8));
   }
@@ -3573,7 +3573,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       }
     }
     if((this.cfg.mode==="boss"||this.cfg.mode==="battle")&&!["idle","attack","hurt","die"].every(a=>this.textures.exists("boss-"+a+"-motion")))loadImg("boss-messenger","assets/hd12/boss-messenger.webp");
-    for(const k of ["candle","heart"])loadImg(k,"assets/hd12/"+k+".webp");
+    loadImg("heart","assets/hd12/heart.webp");
+    if(!this.textures.exists("candle"))loadImg("raw-candle","assets/hd94/props/candle-strip.webp"); /* v94 舊燭台去背壞掉、在亮背景上是一塊橘色方塊 */
     /* v12: FX 改平滑 canvas 程序化（fxInit fallback），撤低解析像素 FX 圖 */
     this.guardLoad();
   }
@@ -4035,7 +4036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 骷髏圖缺檔時照舊借用石像鬼，不退成方塊 */
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
-    this.ensureSheet("candle", 2, 64, FB.candle);
+    this.ensureSheet("candle", 2, 128, FB.candle);
     this.ensureSheet("heart", 1, 48, FB.heart);
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
     this.mobSheets={};

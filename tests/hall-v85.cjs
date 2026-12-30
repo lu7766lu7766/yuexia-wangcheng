@@ -141,8 +141,8 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
       sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 10);
-  assert.equal(r.built.length, 10);
+  assert.equal(r.rooms.length, 14); /* v94 加了四間跑圖房 */
+  assert.equal(r.built.length, 14);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
   r.tex.push(...r.sfx);
@@ -169,6 +169,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await shot(page, `${key}-${job}-solved`);
       await textures(key);
       await page.waitForTimeout(1100);
+      if (key === 'hall-2') { /* v94 第 2 房出去是郵道長橋（跑圖走法在 run-v94），走到橋的盡頭接第 3 房 */
+        await edge(page, 'hall-r1', 'right');
+        await page.evaluate(() => { const s = battleScene; s.hero.setPosition(3400, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 3400; });
+      }
       await edge(page, next, 'right');
     }
     await solveRoom(page, 'hall-5');
@@ -365,7 +369,7 @@ test('v85 舊存檔已點亮信使大廳：進大廳不被丟進守衛房、門�
   await enterHall(page, 'hall-2');
   assert.equal((await world(page)).solved.includes('hall-2'), false);
   await use(page, (await shortest(page))[0]); /* 機關可自由玩 */
-  await edge(page, 'hall-3', 'right'); /* 沒解開也走得過去 */
+  await edge(page, 'hall-r1', 'right'); /* 沒解開也走得過去：出去是郵道長橋 */
   await go(page, 'hall-1');
   await press(page, 'to-guard');
   await inRoom(page, 'hall-9');

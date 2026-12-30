@@ -178,7 +178,7 @@ test('真實 v41 升級到本版：舊 service worker 還在服務時六個角�
   const gate=new Promise(resolve=>{open_=resolve});
   const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);
-    if(from===root&&file==='assets/hd12/candle.webp'){held++;await gate}
+    if(from===root&&file==='assets/hd12/heart.webp'){held++;await gate}
     const name=path.join(from,file);
     if(!mime[path.extname(file)]||!fs.existsSync(name)){res.writeHead(404);res.end();return}
     res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store'});

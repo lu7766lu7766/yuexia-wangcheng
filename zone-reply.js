@@ -12,7 +12,7 @@ const REPLY_TEX={
   "r-foe":"assets/hd73/reply-foe.webp",
   "r-slab":"assets/hd73/reply-slab.webp",
   "r-crate":"assets/hd82/crate.webp",
-  "r-candle":"assets/hd12/candle.webp",
+  "r-candle":"assets/hd94/props/candelabra.webp",
   "r-crack-wall":"assets/hd84/crack-wall.webp",
   "r-crack-wall-broken":"assets/hd84/crack-wall-broken.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp",
@@ -915,7 +915,7 @@ function replyDecorPart(room){
   }
   if(s.textures.exists("r-candle")){
     for(const cx of [310,610,940]){
-      const c=s.add.image(cx,B,"r-candle").setOrigin(.5,1).setScale(.34).setDepth(3.5);
+      const c=s.add.image(cx,B,"r-candle").setOrigin(.5,1).setScale(.3).setDepth(3.5);
       s.add.image(cx,B-c.displayHeight+4,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc97a).setScale(1.05).setAlpha(.52).setDepth(3.6);
     }
   }

@@ -446,6 +446,8 @@ const Castle={
     const room=z?(Object.hasOwn(z.rooms,rawRoom)?rawRoom:""):rawRoom;
     const rest=typeof w.rest==="object"&&w.rest&&!Array.isArray(w.rest)&&castleOkId(w.rest.room)
       ?{zone:id(w.rest.zone),room:id(w.rest.room),id:id(w.rest.id)}:null;
+    if(rest?.zone==="pro-01"&&rest.room==="court")rest.room="court-rest"; /* v94 前庭的歇腳門改成走得進去的房間 */
+    if(w.savepoint?.kind==="spring"&&w.savepoint.zone==="pro-01"&&w.savepoint.room==="court")w.savepoint={...w.savepoint,room:"court-rest"};
     const zones={};
     if(typeof w.zones==="object"&&w.zones&&!Array.isArray(w.zones)){
       for(const [zid,zv] of Object.entries(w.zones)){
@@ -603,6 +605,7 @@ const Castle={
         if(sq?SQUARE_Z_TEX.has(k)||k===r?.bg:!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
       }
     }
+    if(typeof runArtFiles==="function")list.push(...runArtFiles(roomKey)); /* v94 跑圖房的正式素材 */
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
     if(typeof Passage!=="undefined")list.push(...Passage.roomArt(roomKey)); /* v93 缺口、跳台、拱框的圖 */
     if(typeof saveLampArt==="function")list.push(...saveLampArt(roomKey)); /* v94 存檔燈 */

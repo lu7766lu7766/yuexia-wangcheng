@@ -35,7 +35,7 @@ const die = page => page.evaluate(() => { const s = battleScene; s.invulnUntil =
 const castle = page => page.evaluate(() => { const c = Castle.world(); return { savepoint: c.savepoint || null, lamps: c.lamps || [] }; });
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
-test('燈位表：每區 3 盞（城門另加前庭、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
+test('燈位表：每區 3 盞（城門另加前庭、信使大廳另加跑圖房、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const bad = [], count = {};
@@ -59,7 +59,7 @@ test('燈位表：每區 3 盞（城門另加前庭、主幹與第 1 章前廳�
     return { bad, count };
   });
   assert.deepEqual(r.bad, []);
-  assert.deepEqual(r.count, { 'pro-01': 4, 'pro-02': 3, 'pro-03': 3, 'pro-04': 3, 'pro-05': 3, trunk: 1, ch1: 2, 'ch1-stack': 3, 'ch1-frames': 3, 'ch1-giant': 3 });
+  assert.deepEqual(r.count, { 'pro-01': 4, 'pro-02': 4, 'pro-03': 3, 'pro-04': 3, 'pro-05': 3, trunk: 1, ch1: 2, 'ch1-stack': 3, 'ch1-frames': 3, 'ch1-giant': 3 });
 });
 
 test('每一盞燈的房間都進得去、燈有立起來、走到燈前會亮', { timeout: 300000 }, async t => {
@@ -118,7 +118,7 @@ test('守衛戰倒下回守衛房前的燈，不跳選單；再走進去直接�
   const page = await open(t);
   await start(page, 'pro-02', 'hall-1');
   await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'); questState('pro-02').pass = true; save(true); });
-  await go(page, 'hall-8', { startX: 1570 });
+  await go(page, 'hall-8', { startX: 1690 });
   await page.waitForFunction(() => Castle.world().savepoint?.room === 'hall-8');
   await page.evaluate(() => Zones.enter('hall-9', 'back'));
   await inRoom(page, 'hall-9');

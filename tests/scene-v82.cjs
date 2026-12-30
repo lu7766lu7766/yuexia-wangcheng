@@ -213,7 +213,6 @@ test('歇腳間第二扇門：點亮兩間才有，通到長廊深處、落點�
   assert.equal(await page.evaluate(() => battleScene.quest.near()), null, '只點亮一間沒有第二扇門');
   await corridor(page, ['pro-01', 'pro-02']);
   await page.evaluate(() => enterRest()); await ready(page, () => battleScene?.quest?.id === 'rest');
-  await goto(page, 120); assert.equal(await page.evaluate(() => battleScene.quest.near()?.id), 'exit', '原本的返回長廊還在');
   await goto(page, 890); await wait(page, () => battleScene.nearDoor?.id === 'far');
   await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest);
   await page.waitForTimeout(300);

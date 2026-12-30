@@ -5,8 +5,8 @@
 const BOSS_FALL={tremble:1700,burn:1500,sink:950,wait:3000,step:420,rest:900};
 const ROOM_HP=4; /* 每點亮一間房，生命上限固定加這麼多（算完職業、裝備、等級之後才加） */
 function roomHpBonus(){return ROOM_HP*validLit(S.lit||[]).length}
-const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,font:585,far:890,farX:2340,art:"assets/hd80/"}; /* far：歇腳間第二扇門；farX：長廊另一頭的落點（第 4、5 間之間，不在任何門口） */
-const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp"};
+const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,cage:100,font:585,far:890,farX:2340,art:"assets/hd80/"}; /* far：歇腳間第二扇門；farX：長廊另一頭的落點（第 4、5 間之間，不在任何門口） */
+const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
 const REST_FAR_NEED=2;
 
 const WORLD_SCENE={
@@ -128,7 +128,9 @@ class RestRoom{
     s.bgFore?.setVisible(false);
     if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
-    if(s.textures.exists("door"))s.add.image(REST_ROOM.exit,GROUND_Y+8,"door").setOrigin(.5,1).setDepth(6).setDisplaySize(Math.round(214*s.textures.get("door").get().width/s.textures.get("door").get().height),214);
+    /* v94 出口是升降籠：走到上面站一下就回去，跟城裡其他的升降籠一樣 */
+    this.cage=s.add.container(REST_ROOM.exit,GROUND_Y).setDepth(3.4);this.stand=0;this.armed=false;
+    if(s.textures.exists("rest-cage")){const w=REST_ROOM.cage,p=PASSAGE.width;this.cage.add(s.add.image(0,0,"rest-cage").setOrigin(.5,.9).setScale(.5*w/p,.5*Math.max(.82,Math.min(1,w/p))))}
     const back=s.cfg.back;
     this.plate(REST_ROOM.exit,GROUND_Y-222,!back?"返回長廊":back.zone==="court"?"回到前庭":"回到"+(ZONES.rooms[back.zone]?.name||"前庭"));
     /* 點亮兩間之後，多一扇直接通到長廊深處的門 */
@@ -165,18 +167,27 @@ class RestRoom{
   near(){
     const h=this.s.hero;if(this.locked||this.s.dead||!h)return null;
     if(Math.abs(h.x-REST_ROOM.font)<=130)return {id:"font",x:REST_ROOM.font};
-    if(this.farOpen&&Math.abs(h.x-REST_ROOM.far)<=78)return {id:"far",x:REST_ROOM.far};
-    return Math.abs(h.x-REST_ROOM.exit)<=78?{id:"exit",x:REST_ROOM.exit}:null;
+    return this.farOpen&&Math.abs(h.x-REST_ROOM.far)<=78?{id:"far",x:REST_ROOM.far}:null;
+  }
+  /* 站上升降籠停一下就出發（走過去不會觸發；剛到站要先走開） */
+  board(time,dt){
+    const s=this.s,h=s.hero,b=h?.body;if(!b||this.busy||QuestUi.open||s.dead)return;
+    if(Math.abs(h.x-REST_ROOM.exit)>=REST_ROOM.cage/2-12){this.armed=true;this.stand=0;return}
+    this.stand=this.armed&&b.blocked.down&&Math.abs(b.velocity.x)<30&&Math.abs(s.moveAxis())<=.05&&s.form==="人"&&time>=s.hurtUntil?this.stand+dt:0;
+    if(this.stand<PASSAGE.board)return;
+    this.busy=true;h.setVelocity(0,0);b.moves=false;playCue("prop-stamp",.7);
+    s.tweens.add({targets:[this.cage,h],y:"-=150",duration:PASSAGE.ride,ease:"Sine.easeInOut",onComplete:()=>this.leave()});
+  }
+  leave(){
+    const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
+    if(!back)leaveQuest(keep);
+    else if(!castleOn())Zones.enter(back.zone,back.at,keep);
+    else{const t=Castle.resolveTarget(Castle.zoneOf(back.zone),back.zone,back.at);Zones.enter(t.room,t.entry,keep)} /* 人在泉前時那一區被關了：從主幹出去，不能關在裡面 */
   }
   fresh(p){return p.id==="font"&&this.s.hp<this.s.maxhp}
   use(p){
-    const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
-    if(p.id==="exit"){
-      if(!back)leaveQuest(keep);
-      else if(!castleOn())Zones.enter(back.zone,back.at,keep);
-      else{const t=Castle.resolveTarget(Castle.zoneOf(back.zone),back.zone,back.at);Zones.enter(t.room,t.entry,keep)} /* 人在泉前時那一區被關了：從主幹出去，不能關在裡面 */
-    }
-    else if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
+    const keep={hp:this.s.hp,mana:this.s.mana};
+    if(p.id==="far"){S.posX=REST_ROOM.farX;save();playSfx("door");leaveQuest({...keep,startX:REST_ROOM.farX,safe:true})}
     else this.drink();
   }
   look(){}
@@ -225,6 +236,7 @@ class RestRoom{
     QuestUi.card("月光泉",`<p>血和魔力都補滿了${kept?"，進度也自動存好了":""}。</p><p class="q-hint">${note}</p>`,list,"is-rest");
   }
   update(time,dt){
+    this.board(time,dt);
     const s=this.s,wave=s.fxReduced?0:Math.sin(time/420),k=this.flow;
     this.pour=(this.pour||0)+(k-(this.pour||0))*Math.min(1,dt/160);
     this.halo.setAlpha(.5+.1*wave+.35*this.pour).setScale(5+.3*wave+2*this.pour);this.beam.setAlpha(.2+.05*wave+.4*this.pour);

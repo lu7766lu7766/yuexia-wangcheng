@@ -35,7 +35,7 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   await page.evaluate(() => { battleScene.hp = 30; battleScene.mana = 5; });
   await enterRoom(page, 2925); assert.equal(await page.evaluate(() => S.posX), 2925);
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '走進來不會自己補滿'); assert.ok(await page.evaluate(() => battleScene.mana) < 40);
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore'); /* 站上升降籠就回去 */
   assert.equal(await page.evaluate(() => battleScene.hp), 30, '沒喝泉水就離開也不會補'); await enterRoom(page, 2925);
   await page.evaluate(() => { S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
   await goto(page, 540); await mark(page, 'new'); await page.keyboard.press('ArrowUp');
@@ -48,7 +48,7 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '換職業', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /想換職業隨時可以換/);
   await choose(page, '存到紀錄格'); assert.equal(await page.evaluate(() => slotMode === 'save' && !$('slotPanel').classList.contains('hidden')), true);
   await page.evaluate(() => { saveToSlot(0); closeSlots(); }); assert.equal(await page.evaluate(() => !!readSlots()[0]), true);
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore');
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore'); /* 站上升降籠就回去 */
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 2925) < 60, '回到原來那扇門前');
 });
 
@@ -64,7 +64,7 @@ test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在�
   assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 640) < 30]), ['mechanic', false, true]);
   await page.evaluate(() => { openJobPanel(); pickSwap('builder'); swapJob(); });
   await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'builder');
-  await goto(page, 120); await page.waitForFunction(() => battleScene.nearDoor?.id === 'exit'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest);
+  await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest); /* 站上升降籠就回去 */
   assert.equal(await page.evaluate(() => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); }), true, '離開歇腳間就不能換');
 });
 
