@@ -571,10 +571,6 @@ const MORE_SCENE={
       foot:tall/2,bw:def.body[0]*k*(small?.62:1),bh:def.body[1]*k*(small?.62:1),sight:MORE_FOE_RULE.sight,small,reach:96*k,floor:GROUND_Y};
     if(small){m.setScale(m.scaleX*.62,m.scaleY*.62)}
     m.setData({opt,barDY:tall/2+14});
-    if(elite){ /* 菁英：照舊的血傷，但不能比一般的還弱 */
-      const hp=Math.max(m.getData("maxhp"),Math.round(def.hp*1.6));
-      m.setData({hp,maxhp:hp});
-    }
     const floorTop=opt.top;
     const rest=y=>{this.moreWarp(m,m.x,y);m.setData("baseY",y)};
     const still=()=>{m.body.setAllowGravity(false);m.body.checkCollision.down=false};
