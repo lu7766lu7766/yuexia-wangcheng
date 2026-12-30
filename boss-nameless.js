@@ -15,7 +15,7 @@ const NAMELESS_LINES=[
   "我記得每一塊石頭，卻記不得該怎麼介紹自己。",
   "那塊名牌……你能把它掛回去嗎？"
 ];
-const NAMELESS_LETTER="我不知道該從哪裡寫起，";
+const NAMELESS_LETTER=STORY.letter[1];
 const NAMELESS_LESSON="DOCTYPE 先宣告文件類型。html 包住文件，lang 寫在 html 上，title 放在 head 裡，body 放讀者會看到的內容。";
 const NAMELESS_DEMO=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
 const NAMELESS_ESC=s=>typeof Ch1Board!=="undefined"&&Ch1Board.esc?Ch1Board.esc(s):String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");

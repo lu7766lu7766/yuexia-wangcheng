@@ -1285,7 +1285,7 @@ class QuestRoom{
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
     if(r.boss.settleMs){
       if(drop)s.spawnDrop(drop,x,b.y);
-      this.settleGuard(()=>{this.unlock();this.result(first,list,got,drop)});
+      this.settleGuard(()=>{this.unlock();this.confess(first,()=>this.result(first,list,got,drop))});
       return;
     }
     this.setPose(this.art?.hurt);
@@ -1294,8 +1294,15 @@ class QuestRoom{
       done:()=>{
         playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);
         if(this.gateGlow)s.tweens.add({targets:this.gateGlow,alpha:.75,duration:700});s.fxPillar(r.bossX,2.2);
-        this.later(1100,()=>{this.unlock();this.result(first,list,got,drop)});
+        this.later(1100,()=>{this.unlock();this.confess(first,()=>this.result(first,list,got,drop))});
       }});
+  }
+  /* v94 守衛倒下後的一句（主線，第一次打贏才講）：單獨一個對話框，按攻擊或跳就往下，之後才是結算 */
+  confess(first,next){
+    const line=first&&typeof STORY!=="undefined"&&STORY.guards[this.data.id];
+    if(!line){next();return}
+    QuestUi.say("statue",[line],next,this.data);
+    QuestUi.lock=performance.now()+600; /* 剛打完還在按攻擊，別連這句一起翻過去 */
   }
   /* 結算分兩拍：先看拿到什麼，首通再看一句話與兩個生活例子；對照表收進線索頁。重打只有第一拍 */
   result(first,list,got,drop){

@@ -85,19 +85,17 @@ test('長廊門三態：鎖著壓暗掛鎖、可進、點亮換圖加光；大�
   assert.deepEqual([lit[5].state, lit[5].key, lit[5].lock], ['open', 'door-lit', false]);
 });
 
-test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺插畫照常播完；有存檔不重播', { timeout: 150000 }, async t => {
+test('開場三張圖卡：點一下看完這句、再點換卡、可跳過；缺插畫照常播完；再開新的一局會再播', { timeout: 150000 }, async t => {
   const page = await open(t); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
-  const line = () => page.evaluate(() => document.querySelector('.intro-line')?.textContent ?? null);
   const shot = () => page.evaluate(() => Intro.shot);
-  await page.waitForTimeout(250); assert.ok((await line()).length < 17, '逐字出現');
   await page.mouse.click(600, 300); await page.waitForTimeout(150);
-  assert.equal(await line(), '昨夜，雲城所有的鐘同時停了一拍。'); assert.equal(await shot(), 0);
+  assert.equal(await shot(), 0); assert.ok(await page.evaluate(() => document.querySelector('.intro-line').classList.contains('is-full')), '第一下字全出來');
   /* 插畫接上了，文字在畫框下方的黑邊裡，不壓到畫 */
-  await wait(page, () => document.querySelector('.intro-art img')?.naturalWidth === 960);
+  await wait(page, () => document.querySelector('.intro-bg')?.naturalWidth > 0);
   assert.ok(await page.evaluate(() => document.querySelector('.intro-line').getBoundingClientRect().top >= document.querySelector('.intro-art').getBoundingClientRect().bottom - 1));
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art img')).animationName.split(',')[0]), 'introPan');
-  await page.mouse.click(600, 300); assert.equal(await shot(), 1, '再點一下換下一鏡');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-stage')).animationName.split(',')[0]), 'introPush');
+  await page.mouse.click(600, 300); assert.equal(await shot(), 1, '再點一下換下一張');
   await wait(page, () => battleScene?.hero);
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true, '開場時遊戲不動');
   const skip = await page.locator('.intro-skip').boundingBox(); assert.ok(skip.width >= 44 && skip.height >= 44);
@@ -105,21 +103,20 @@ test('開場三鏡頭：點一下看完這句、再點換鏡、可跳過；缺�
   assert.deepEqual(await page.evaluate(() => [!!document.getElementById('introLayer'), Intro.arts]), [false, null], '播完插畫釋放');
   await wait(page, () => !phaserGame.scene.isPaused('Explore'));
   assert.equal(await page.evaluate(() => battleScene.practicing), true, '接著上第一堂課');
-  /* 有存檔之後開新的一局：不重播 */
+  /* 教室平板會換人用：開新的一局再播一次 */
   await page.evaluate(() => { saveToSlot(0); newAdventure(); }); await page.waitForTimeout(300);
-  await page.evaluate(() => { pickJob('builder'); startGame(); }); await page.waitForTimeout(500);
-  assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
-  /* 全部不點：插畫缺檔也會自己走完三鏡 */
-  await page.route('**/assets/hd82/intro-*.webp', r => r.fulfill({ status: 404 }));
+  await page.evaluate(() => { pickJob('builder'); startGame(); }); await wait(page, () => !!document.getElementById('introLayer'));
+  await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
+  /* 全部不點：插畫缺檔也會自己走完三張 */
+  const art = /assets\/(hd82\/intro-|hd14\/portrait-|story\/hero-|hd\d+\/bg-ferry|hd\d+\/npc-boatman)/;
   await page.reload(); await page.waitForFunction(() => preloadState.done); /* 換一頁，免得拿到記憶體裡已載過的插畫 */
+  await page.route(art, r => r.fulfill({ status: 404 })); /* 進了首頁才擋：渡口背景和船夫遊戲本身也要用 */
   await page.evaluate(() => { localStorage.clear(); Intro.play(); });
-  await wait(page, () => !document.querySelector('.intro-art img'));
-  assert.equal(await page.evaluate(() => document.querySelector('.intro-art').className), 'intro-art intro-s1');
   const t0 = Date.now(); await wait(page, () => !document.getElementById('introLayer'));
-  const secs = (Date.now() - t0) / 1000; assert.ok(secs > 14 && secs < 24, '三鏡合計約 15～20 秒：' + secs);
-  await page.unroute('**/assets/hd82/intro-*.webp'); await page.reload(); await page.waitForFunction(() => preloadState.done);
+  const secs = (Date.now() - t0) / 1000; assert.ok(secs > 10 && secs < 20, '三張合計 20 秒內：' + secs);
+  await page.unroute(art); await page.reload(); await page.waitForFunction(() => preloadState.done);
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => Intro.play());
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-art img')).animationName), 'none', '減少動態時不推鏡');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-stage')).animationName), 'none', '減少動態時不推鏡');
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
 });
 

@@ -1,11 +1,17 @@
 "use strict";
-/* v82 開場三鏡頭，接著在長廊裡上第一堂課（移動、跳、打、職技），一次只教一件。 */
-const INTRO_SHOTS=["昨夜，雲城所有的鐘同時停了一拍。","今天早晨，一封沒有文字的回信送到了你手上。","城門外，有人還在等你的回答。"];
-const INTRO_HOLD=4600,INTRO_TYPE=80; /* 三鏡頭合計約 18 秒 */
+/* 開場三張圖卡（句子在 story.js），接著在長廊裡上第一堂課（移動、跳、打、職技），一次只教一件。
+   圖卡用現有的背景與立繪組成：雲城、燭光下的空白信、靠岸的渡船和你自己。每次開新冒險都播，隨時可以跳過。 */
+const INTRO_SHOTS=STORY.cards;
+const INTRO_STEP=900,INTRO_HOLD=3400; /* 每一行晚 0.9 秒浮出，全部出現後再停；三張合計約 17 秒 */
+/* 這三張立繪邊上帶到別人的一角，圖卡用清乾淨的另一份（assets/story/） */
+const INTRO_CLEAN=["mechanic-f","mechanic-m","appraiser-m"];
+const introArt=()=>{const hero=S.job+"-"+(S.gender==="男版"?"m":"f");
+  return [["assets/hd82/intro-1.webp"],["assets/hd82/intro-2.webp"],
+    ["assets/hd84/bg-ferry.webp",["assets/hd85/npc-boatman.webp","intro-boatman"],[INTRO_CLEAN.includes(hero)?"assets/story/hero-"+hero+".webp":"assets/hd14/portrait-"+hero+".webp","intro-hero"]]]};
 const Intro={
-  el:null,arts:null,shot:0,typed:0,timer:0,
-  /* 只在全新的一局播：這台裝置上沒有自動存檔、也沒有任何紀錄格 */
-  due(){return !S.started&&!S.tutorialDone&&!readAuto()&&!readSlots().some(Boolean)},
+  el:null,arts:null,shot:0,shownAt:0,timer:0,
+  /* 新的冒險才播；讀檔、換職業不會播。教室的平板會換人用，所以每次開新冒險都播，按一下「跳過」就走 */
+  due(){return !S.started&&!S.tutorialDone},
   play(){
     if(this.el)return;
     const el=this.el=document.createElement("div");
@@ -15,8 +21,12 @@ const Intro={
     el.querySelector(".intro-skip").addEventListener("click",()=>this.skip()); /* 鍵盤、輔助工具按下 */
     for(const t of ["pointerdown","touchstart","mousedown","click"])el.addEventListener(t,e=>e.stopPropagation());
     document.body.appendChild(el);
-    /* 插畫只在播開場時載入，播完連同元素一起丟掉；缺檔就把那一格清掉，留漸層底照常走完 */
-    const arts=this.arts=INTRO_SHOTS.map((_,i)=>{const img=new Image();img.alt="";img.onerror=()=>{img.remove();arts[i]=null};img.src="assets/hd82/intro-"+(i+1)+".webp";return img});
+    /* 圖只在播開場時載入，播完連同元素一起丟掉；缺檔就把那一張拿掉，留漸層底照常走完 */
+    const arts=this.arts=introArt().map(([bg,...extra])=>{
+      const stage=document.createElement("div");stage.className="intro-stage";
+      const add=(src,cls)=>{const img=new Image();img.alt="";if(cls)img.className=cls;img.onerror=()=>img.remove();img.src=src;stage.appendChild(img)};
+      add(bg,"intro-bg");for(const [src,cls] of extra)add(src,cls);
+      return stage});
     addEventListener("keydown",this.key,true);
     this.show(0);
   },
@@ -27,21 +37,25 @@ const Intro={
     if(e.code==="Escape"||e.target?.classList?.contains("intro-skip"))Intro.skip();else Intro.tap();
   },
   show(i){
-    clearTimeout(this.timer);this.shot=i;this.typed=0;
+    clearTimeout(this.timer);this.shot=i;this.shownAt=performance.now();this.full=false;
     const art=this.el.querySelector(".intro-art");
     art.className="intro-art intro-s"+(i+1);art.textContent="";
-    if(this.arts[i])art.appendChild(this.arts[i]);
-    this.type();
+    const stage=this.arts[i];art.appendChild(stage);
+    const light=document.createElement("i");light.className="intro-light";stage.appendChild(light);
+    if(i===2){const letter=document.createElement("i");letter.className="intro-letter";stage.appendChild(letter)}
+    const line=this.el.querySelector(".intro-line"),rows=INTRO_SHOTS[i].match(/[^，。]+[，。]?/g);
+    line.textContent="";line.classList.remove("is-full");
+    rows.forEach((text,n)=>{const row=document.createElement("span");row.textContent=text;row.style.animationDelay=(350+n*INTRO_STEP)+"ms";line.appendChild(row)});
+    this.rowsDone=350+(rows.length-1)*INTRO_STEP+500;
+    this.timer=setTimeout(()=>this.next(),this.rowsDone+INTRO_HOLD);
+    playCue("prop-bell",[.9,.74,1.1][i]);
   },
-  type(){
-    const text=INTRO_SHOTS[this.shot],line=this.el.querySelector(".intro-line");
-    line.textContent=text.slice(0,++this.typed);
-    this.timer=this.typed<text.length?setTimeout(()=>this.type(),INTRO_TYPE):setTimeout(()=>this.next(),INTRO_HOLD);
-  },
-  /* 點一下：先把這句看完；再點換下一鏡 */
+  /* 點一下：先讓這張的字全部出現；再點換下一張 */
   tap(){
-    const text=INTRO_SHOTS[this.shot];
-    if(this.typed<text.length){this.typed=text.length-1;clearTimeout(this.timer);this.type()}else this.next();
+    if(!this.full&&performance.now()-this.shownAt<this.rowsDone){
+      this.full=true;this.el.querySelector(".intro-line").classList.add("is-full");
+      clearTimeout(this.timer);this.timer=setTimeout(()=>this.next(),INTRO_HOLD+1200);
+    }else this.next();
   },
   next(){if(this.shot+1<INTRO_SHOTS.length)this.show(this.shot+1);else this.skip()},
   skip(){

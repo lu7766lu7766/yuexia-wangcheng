@@ -347,7 +347,7 @@ test('v85 守衛房：原本的題目→必戰→打贏點亮並結算四條線�
   await shot(page, 'hall-9-fight');
   assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-02')));
   await shot(page, 'hall-9-card');
   const text = await page.textContent('#questUi');
