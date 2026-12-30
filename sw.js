@@ -21,6 +21,8 @@ const PRECACHE = [
   "slots.js?v=94",
   "gates.js?v=94",
   "quest-rooms.js?v=94",
+  "danger.js?v=94",
+  "sharp.js?v=94",
   "quest-foes.js?v=94",
   "quest-giant.js?v=94",
   "game.js?v=94",
@@ -105,8 +107,8 @@ const PRECACHE = [
   "assets/ui/gem-purple.png",
   "qr.js?v=94",
   "pass.js?v=94",
-  "assets/ui/icon-192.png?v=94",
-  "assets/ui/apple-touch-icon.png?v=94",
+  "assets/hd94/ui/app-192.png",
+  "assets/hd94/ui/app-180.png",
   "assets/hd94/props/candle-strip.webp",
   "assets/hd12/heart.webp",
   "assets/hd12/menu-castle.webp",
@@ -114,9 +116,9 @@ const PRECACHE = [
   "assets/hd13/floor-hd.webp",
   "assets/hd13/ui-stone.webp",
   "assets/hd14/fx-hit-hd.webp",
-  "assets/hd14/ico-bat.webp",
-  "assets/hd14/ico-mist.webp",
-  "assets/hd14/ico-wolf.webp",
+  "assets/hd94/ui/ico-bat.webp",
+  "assets/hd94/ui/ico-mist.webp",
+  "assets/hd94/ui/ico-wolf.webp",
   "assets/hd14/portrait-appraiser-f.webp",
   "assets/hd14/portrait-appraiser-m.webp",
   "assets/hd14/portrait-builder-f.webp",
@@ -151,6 +153,7 @@ const PRECACHE = [
 /* v84 回到遊戲的人落在主幹底層大廳或雲渡口：從舊版更新時先把這兩間抓齊（更新完馬上斷網也進得去）；
    第一次安裝的人不抓，首次載入不變大。這些檔也列在下面的 OFFLINE_ASSETS。 */
 const HOME_ON_UPDATE = [
+  "assets/hd94/props/candelabra.webp",
   "assets/hd84/bg-hall-low.webp",
   "assets/hd84/bg-ferry.webp",
   "assets/hd84/shutter.webp",
@@ -357,6 +360,8 @@ const OFFLINE_ASSETS = [
   "assets/hd94/foes/foe-hound-idle.webp",
   "assets/hd94/foes/foe-archer-s.webp",
   "assets/hd94/foes/foe-archer-idle.webp",
+  "assets/hd94/foes/foe-merman-s.webp",
+  "assets/hd94/foes/foe-merman-idle.webp",
   "assets/hd94/foes/foe-raven-s.webp",
   "assets/hd94/foes/foe-raven-idle.webp",
   "assets/hd94/foes/foe-ghost-s.webp",
@@ -365,8 +370,12 @@ const OFFLINE_ASSETS = [
   "assets/hd94/foes/foe-spider-idle.webp",
   "assets/hd94/foes/foe-clockwork-s.webp",
   "assets/hd94/foes/foe-clockwork-idle.webp",
+  "assets/hd94/foes/foe-mimic-s.webp",
+  "assets/hd94/foes/foe-mimic-idle.webp",
   "assets/hd94/foes/foe-inkslime-s.webp",
   "assets/hd94/foes/foe-inkslime-idle.webp",
+  "assets/hd94/foes/foe-quill-s.webp",
+  "assets/hd94/foes/foe-quill-idle.webp",
   "assets/hd94/foes/foe-snakehead-s.webp",
   "assets/hd94/foes/foe-snakehead-idle.webp",
   "assets/hd94/foes/foe-rubble-s.webp",
@@ -1293,7 +1302,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js|story\.css|story\.js|treasure\.js)$/.test(url.pathname)) {
+  if (/\/(style\.css|danger\.js|sharp\.js|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|puzzle-rails\.js|zone-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|puzzle-gates\.js|zone-reply\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js|story\.css|story\.js|treasure\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

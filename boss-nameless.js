@@ -337,10 +337,7 @@ class NamelessBoss{
     }
     this.announce(d.text,133,this.stage===2?this.width*.27:this.center);
     const w=a.right-a.left;
-    g.fillStyle(0xdb4c4c,.18+.3*p).fillRect(a.left,GROUND_Y-15,w,15);
-    g.lineStyle(3,0xffbd9a,.75+.25*p).lineBetween(a.left,GROUND_Y-15,a.right,GROUND_Y-15);
-    g.fillStyle(0xffd0a5,.6);
-    for(let x=a.left+25;x<a.right-15;x+=53)g.fillTriangle(x-7,GROUND_Y-16,x+7,GROUND_Y-16,x,GROUND_Y-29);
+    dangerBand(g,a.left,GROUND_Y-(d.high||34),w,(d.high||34)+2,.35+.65*p);
   }
   drawWeak(){
     const p=this.weakPoint();

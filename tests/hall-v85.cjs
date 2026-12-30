@@ -357,6 +357,9 @@ test('v85 守衛房：原本的題目→必戰→打贏點亮並結算四條線�
   const text = await page.textContent('#questUi');
   for (const word of ['寫信台', '送信筒', '遠方櫃台', '回信匣']) assert.ok(text.includes(word), '結算缺線索 ' + word);
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回大廳看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回大廳看看', { timeout: 8000 });
   await shot(page, 'hall-9-result');
   await page.waitForTimeout(600);
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回大廳看看').click(); });

@@ -111,7 +111,7 @@ function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}�
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   if(castleOn()&&!back)back={zone:CASTLE.trunkStart,at:"restDoor"}; /* 大地圖上歇腳間的門在主幹底層大廳 */
-  const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{hp:s.hp,mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好 */
+  const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{...(s.hp<s.maxhp?{hp:s.hp}:{}),mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好；滿血換職業，換完也是滿的 */
   const origin=restOrigin(back);
   activeQuestId=null;journalLocation(!back?"rest":!castleOn()?ZONES.stage:origin?Castle.zone(origin).stageId:"rest");save(true);resetBattleInput(); /* 從城門進來的，重新整理要回到城門那一區 */
   battleActive=true;bossArenaOn=false;currentRoom=null;setMsg("");
