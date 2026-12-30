@@ -76,6 +76,13 @@ function runCtl(room){
   return run;
 }
 
+/* 程式畫的圖形每一格都要重新算點，很吃效能：畫一次存成貼圖再用。box＝[左,上,寬,高]（相對 x,y，x,y 也是旋轉縮放的中心） */
+function runBake(s,key,x,y,[bx,by,w,h],draw){
+  w=Math.ceil(w);h=Math.ceil(h);
+  if(!s.textures.exists(key)){const g=s.make.graphics({x:0,y:0},false);g.translateCanvas(-bx,-by);draw(g);g.generateTexture(key,w,h);g.destroy()}
+  return s.add.image(x,y,key).setOrigin(-bx/w,-by/h);
+}
+
 /* 主角（受擊箱，和怪打不打得到同一個）有沒有碰到一塊矩形 */
 const runTouch=(s,left,right,top,bottom)=>{const b=s.heroHurtBox();return b.right>left&&b.left<right&&b.bottom>top&&b.top<bottom};
 
@@ -129,33 +136,33 @@ function runCoursePart(room,d){
   };
 }
 
-/* 近一層的剪影，走動時比背景快，看得出深度。減少動畫時不畫 */
-function runBackdrop(s,kind,width){
-  const speed=.5,span=(width-1170)*speed+1170+400;
-  const g=s.add.graphics().setDepth(1.6).setScrollFactor(speed,0);
-  const dark=0x070a18,rim=0x6f86c8;
-  if(kind==="bridge"){
-    for(let x=-120;x<span;x+=390){
-      g.fillStyle(dark,.42).fillRect(x,90,34,400).fillRect(x-10,80,54,16);
-      g.fillTriangle(x-8,80,x+17,42,x+42,80);
-      g.lineStyle(2,rim,.28).lineBetween(x+34,96,x+34,470);
+/* 近一層的剪影，走動時比背景快，看得出深度。減少動畫時不畫。只畫一段（寬 period），用重複貼圖鋪滿 */
+const RUN_BACK={
+  bridge:{period:390,left:-130,draw(g){
+    const dark=0x070a18,rim=0x6f86c8;
+    g.fillStyle(dark,.42).fillRect(10,90,34,400).fillRect(0,80,54,16);
+    g.fillTriangle(2,80,27,42,52,80);
+    g.lineStyle(2,rim,.28).lineBetween(44,96,44,470);
+    for(const at of [27,27-390]){ /* 垂下來的索跨到下一段：兩邊都畫才接得起來 */
       g.lineStyle(3,dark,.45).beginPath();
-      for(let i=0;i<=16;i++){const t=i/16,px=x+17+390*t,py=92+Math.sin(Math.PI*t)*150;i?g.lineTo(px,py):g.moveTo(px,py)}
+      for(let i=0;i<=16;i++){const t=i/16,px=at+390*t,py=92+Math.sin(Math.PI*t)*150;i?g.lineTo(px,py):g.moveTo(px,py)}
       g.strokePath();
     }
-  }else if(kind==="pipes"){
-    for(let x=-80;x<span;x+=420){
-      g.fillStyle(dark,.42).fillRect(x,0,34,480);
-      for(const y of [64,236,400])g.fillRoundedRect(x-9,y,52,20,5);
-    }
-  }else{
-    for(let x=-100;x<span;x+=380){
-      g.fillStyle(dark,.45).fillRect(x,0,50,480);
-      g.fillTriangle(x-38,480,x,260,x,480);g.fillTriangle(x+88,480,x+50,260,x+50,480);
-      for(let y=120;y<420;y+=140){g.fillStyle(0xffd98a,.14).fillRoundedRect(x+18,y,14,32,{tl:7,tr:7,bl:0,br:0})}
-    }
-  }
-  return g;
+  }},
+  pipes:{period:420,left:-90,draw(g){
+    g.fillStyle(0x070a18,.42).fillRect(10,0,34,480);
+    for(const y of [64,236,400])g.fillRoundedRect(1,y,52,20,5);
+  }},
+  tower:{period:380,left:-140,draw(g){
+    g.fillStyle(0x070a18,.45).fillRect(40,0,50,480);
+    g.fillTriangle(2,480,40,260,40,480);g.fillTriangle(128,480,90,260,90,480);
+    for(let y=120;y<420;y+=140){g.fillStyle(0xffd98a,.14).fillRoundedRect(58,y,14,32,{tl:7,tr:7,bl:0,br:0})}
+  }}
+};
+function runBackdrop(s,kind,width){
+  const speed=.5,span=(width-1170)*speed+1170+400,b=RUN_BACK[kind]||RUN_BACK.tower,key="run-g-back-"+kind;
+  if(!s.textures.exists(key)){const g=s.make.graphics({x:0,y:0},false);b.draw(g);g.generateTexture(key,b.period,512);g.destroy()}
+  return s.add.tileSprite(b.left,0,span+200,512,key).setOrigin(0,0).setDepth(1.6).setScrollFactor(speed,0);
 }
 
 /* {type:"run-crumble",x1,x2,top} 站上去抖 0.5 秒掉下去，3 秒後長回來 */
@@ -197,9 +204,11 @@ function runMoverPart(room,d){
   runCtl(room);
   const chains=[0,1].map(()=>runChain(s,d.x1,2.6,.6)),img=runSlab(s,"lift",runSlabKey(s,"mov",w),d.x1,d.top,w);
   /* 軌道：看得出它會走到哪裡 */
-  const rail=s.add.graphics().setDepth(2.5),ex=d.x1+(to.x||0)+w/2,ey=(to.top??d.top)+8,sx=d.x1+w/2,sy=d.top+8;
-  rail.fillStyle(0xc9a227,.45);
-  for(let i=0,n=Math.max(2,Math.round(Math.hypot(ex-sx,ey-sy)/20));i<=n;i++)rail.fillCircle(sx+(ex-sx)*i/n,sy+(ey-sy)*i/n,2);
+  const ex=(to.x||0),ey=(to.top??d.top)-d.top; /* 相對起點中央 */
+  runBake(s,"run-g-rail-"+[ex,ey].join("_"),d.x1+w/2,d.top+8,[Math.min(0,ex)-3,Math.min(0,ey)-3,Math.abs(ex)+6,Math.abs(ey)+6],g=>{
+    g.fillStyle(0xc9a227,.45);
+    for(let i=0,n=Math.max(2,Math.round(Math.hypot(ex,ey)/20));i<=n;i++)g.fillCircle(ex*i/n,ey*i/n,2);
+  }).setDepth(2.5);
   s.ledges.push(ledge);
   let clock=(d.phase??0)*cycle*2;
   const draw=()=>{
@@ -227,21 +236,25 @@ function runMoverPart(room,d){
 function runBladePart(room,d){
   const s=room.s,run=runCtl(room),floor=d.floor??GROUND_Y,py=d.y??24,len=d.len??(floor-48-py);
   const arc=Phaser.Math.DegToRad(d.arc??20),period=d.period??2.6,reach=len*Math.sin(arc);
-  const arm=s.add.container(d.x,py).setDepth(7.2),g=s.add.graphics();
-  g.lineStyle(3,0x767e9e,1);for(let y=0;y<len-40;y+=15)g.strokeEllipse(0,y+8,7,14);
-  g.fillStyle(0x3a4163,1).fillRect(-5,len-46,10,30);
-  /* 月牙刀 */
-  g.fillStyle(0xdfe7ff,1).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.arc(0,len-58,54,Math.PI*.74,Math.PI*.26,true);g.closePath();g.fillPath();
-  g.lineStyle(2.5,0xffffff,.95).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.strokePath();
-  g.fillStyle(0xc9a227,1).fillCircle(0,len-18,8);
-  arm.add(g);
-  const art=runArt(s,"pendulum");
-  if(art){const im=s.add.image(0,0,art).setOrigin(.5,0);im.setScale(len/im.height);arm.add(im);g.setVisible(false)} /* 整支擺錘：上緣是軸，下緣是刀 */
-  s.add.graphics().setDepth(2.4).fillStyle(0x0b1020,1).fillCircle(d.x,py,13).lineStyle(3,0xc9a227,.9).strokeCircle(d.x,py,13);
+  const arm=s.add.container(d.x,py).setDepth(7.2),art=runArt(s,"pendulum");
+  if(art){const im=s.add.image(0,0,art).setOrigin(.5,0);im.setScale(len/im.height);arm.add(im)} /* 整支擺錘：上緣是軸，下緣是刀 */
+  else{
+    arm.add(runChain(s,0,7.2,1).setSize(8,len-40).setPosition(0,0));
+    arm.add(runBake(s,"run-g-blade-"+len,0,0,[-58,len-58,116,66],g=>{
+      g.fillStyle(0x3a4163,1).fillRect(-5,len-46,10,30);
+      /* 月牙刀 */
+      g.fillStyle(0xdfe7ff,1).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.arc(0,len-58,54,Math.PI*.74,Math.PI*.26,true);g.closePath();g.fillPath();
+      g.lineStyle(2.5,0xffffff,.95).beginPath();g.arc(0,len-38,52,Math.PI*.12,Math.PI*.88,false);g.strokePath();
+      g.fillStyle(0xc9a227,1).fillCircle(0,len-18,8);
+    }));
+  }
+  runBake(s,"run-g-pivot",d.x,py,[-16,-16,32,32],g=>g.fillStyle(0x0b1020,1).fillCircle(0,0,13).lineStyle(3,0xc9a227,.9).strokeCircle(0,0,13)).setDepth(2.4);
   /* 掃過的範圍一直畫在地上：走進去以前就看得出危險 */
-  const mark=s.add.graphics().setDepth(5.4);
-  mark.lineStyle(3,0xe5654f,.55);
-  for(let x=d.x-reach-20;x<d.x+reach+20;x+=18)mark.lineBetween(x,floor+4,x+9,floor+4);
+  const span=Math.ceil(reach+20);
+  runBake(s,"run-g-mark-"+span,d.x,floor+4,[-span-2,-3,span*2+14,6],g=>{
+    g.lineStyle(3,0xe5654f,.55);
+    for(let x=-span;x<span;x+=18)g.lineBetween(x,0,x+9,0);
+  }).setDepth(5.4);
   const shadow=s.add.ellipse(d.x,floor+3,96,13,0x000000,.4).setDepth(5.5);
   run.hazards.push({x1:d.x-reach-30,x2:d.x+reach+30,top:floor});
   let clock=(d.phase??0)*period,side=0;
@@ -266,18 +279,18 @@ function runBladePart(room,d){
 /* {type:"run-spikes",x1,x2,top,off,on,phase} 地刺：縮着 1.4 秒、伸出 0.9 秒，出來前會抖 */
 function runSpikesPart(room,d){
   const s=room.s,run=runCtl(room),top=d.top??GROUND_Y,w=d.x2-d.x1,off=d.off??RUN_SPIKE.off,on=d.on??RUN_SPIKE.on,cycle=off+on;
-  const plate=s.add.graphics().setDepth(5.6);
-  plate.fillStyle(0x10132a,1).fillRect(d.x1,top-4,w,8).lineStyle(2,0xe5654f,.75).strokeRect(d.x1,top-4,w,8);
-  const teeth=s.add.container(0,top).setDepth(7.1),art=runArt(s,"spikes");
-  const n=art?0:Math.max(2,Math.floor(w/18)),gap=w/n,tip=s.add.graphics();
-  teeth.add(tip);
-  if(art)teeth.add(s.add.image(d.x1,0,art).setOrigin(0,1).setDisplaySize(w,RUN_SPIKE.height+6));
-  for(let i=0;i<n;i++){
-    const x=d.x1+gap*(i+.5);
-    tip.fillStyle(0xaab4d8,1).fillTriangle(x-8,0,x,-RUN_SPIKE.height,x+8,0);
-    tip.fillStyle(0xeef3ff,1).fillTriangle(x-2,0,x,-RUN_SPIKE.height,x+2,0);
-  }
-  teeth.scaleY=0;
+  runBake(s,"run-g-plate-"+w,d.x1,top,[-2,-6,w+4,12],g=>g.fillStyle(0x10132a,1).fillRect(0,-4,w,8).lineStyle(2,0xe5654f,.75).strokeRect(0,-4,w,8)).setDepth(5.6);
+  const art=runArt(s,"spikes"),n=Math.max(2,Math.floor(w/18)),gap=w/n;
+  const teeth=art?s.add.image(d.x1,top,art).setOrigin(0,1).setDisplaySize(w,RUN_SPIKE.height+6)
+    :runBake(s,"run-g-teeth-"+w,d.x1,top,[0,-RUN_SPIKE.height-1,w,RUN_SPIKE.height+2],g=>{
+      for(let i=0;i<n;i++){
+        const x=gap*(i+.5);
+        g.fillStyle(0xaab4d8,1).fillTriangle(x-8,0,x,-RUN_SPIKE.height,x+8,0);
+        g.fillStyle(0xeef3ff,1).fillTriangle(x-2,0,x,-RUN_SPIKE.height,x+2,0);
+      }
+    });
+  teeth.setDepth(7.1);
+  const full=teeth.scaleY;teeth.scaleY=0;
   run.hazards.push({x1:d.x1,x2:d.x2,top});
   let clock=(d.phase??0)*cycle,was="in";
   const part={out:false,
@@ -286,8 +299,8 @@ function runSpikesPart(room,d){
       const c=clock%cycle,state=c>=off?"out":c>off-RUN_SPIKE.warn?"warn":"in";
       if(state!==was){if(state==="warn")run.sound("ui-click",d.x1,{rate:1.5});else if(state==="out")run.sound("foe-blade",d.x1,{rate:1.2});was=state}
       const want=state==="out"?1:state==="warn"?.24:0;
-      teeth.scaleY+=(want-teeth.scaleY)*Math.min(1,dt/45);
-      teeth.x=state==="warn"?Math.sin(time/16)*2:0;
+      teeth.scaleY+=(want*full-teeth.scaleY)*Math.min(1,dt/45);
+      teeth.x=d.x1+(state==="warn"?Math.sin(time/16)*2:0);
       part.out=state==="out";
       if(part.out&&!QuestUi.open&&!s.dead&&runTouch(s,d.x1+6,d.x2-6,top-RUN_SPIKE.height+6,top+2))run.trap("被地刺扎到了！看它縮回去再過。");
     }
@@ -298,8 +311,8 @@ function runSpikesPart(room,d){
 /* {type:"run-lamp",x,y,floor} 落下吊燈：走到下面先晃再掉；跳起來打斷鏈子，可以砸底下的怪 */
 function runLampPart(room,d){
   const s=room.s,run=runCtl(room),floor=d.floor??GROUND_Y,y=d.y??210,has=k=>s.textures.exists(k);
-  const chain=s.add.graphics().setDepth(6.4);
-  const drawChain=to=>{chain.clear().lineStyle(2.5,0x9a8b5a,.95);for(let yy=0;yy<to-6;yy+=14)chain.strokeEllipse(d.x,yy+7,6,13)};
+  const chain=runChain(s,d.x,6.4,.95).setTint(0xd8c27a);
+  const drawChain=to=>chain.setSize(8,Math.max(4,to)).setVisible(true);
   const hung=runArt(s,"chandelier")||"h-lamp";
   const img=has(hung)?s.add.image(d.x,y,hung).setOrigin(.5,1).setDisplaySize(100,102).setDepth(6.6)
     :s.add.rectangle(d.x,y,80,40,0xc9a227).setOrigin(.5,1).setDepth(6.6);
@@ -311,7 +324,7 @@ function runLampPart(room,d){
   drawChain(y-96);
   const set=k=>{state=k;t=0};
   const show=(key,h)=>{if(has(key)){img.setTexture(key);img.setDisplaySize(100,h)}};
-  const drop=()=>{set("fall");v=60;part.box=null;chain.clear();run.sound("shield-break",d.x,{rate:1.3});s.fxSpark(d.x,y-100,.9,0xffe2a0,.8)};
+  const drop=()=>{set("fall");v=60;part.box=null;chain.setVisible(false);run.sound("shield-break",d.x,{rate:1.3});s.fxSpark(d.x,y-100,.9,0xffe2a0,.8)};
   const smash=()=>{
     set("down");img.y=floor+4;show("h-lamp-down",46);glow?.setVisible(false);
     run.sound("crash",d.x);
@@ -354,12 +367,14 @@ function runLampPart(room,d){
 function runWallPart(room,d){
   const s=room.s,run=runCtl(room),base=d.base??GROUND_Y,x0=d.x-36;
   const rubble=()=>{
-    const g=s.add.graphics().setDepth(5.6);
-    for(const [dx,w,h] of [[-30,26,13],[-2,20,9],[20,28,16],[42,14,8]]){
-      g.fillStyle(0x4a5076,1).fillRoundedRect(d.x+dx-w/2,base-h,w,h,4);g.lineStyle(1.5,0x99a3cf,.7).strokeRoundedRect(d.x+dx-w/2,base-h,w,h,4);
-    }
-    g.fillStyle(0x4a5076,1).fillRect(x0,0,72,20);g.fillTriangle(x0,20,x0+22,20,x0+6,58);g.fillTriangle(x0+44,20,x0+72,20,x0+60,46);
-    return g;
+    runBake(s,"run-g-rubble-"+base,d.x,base,[-45,-18,96,20],g=>{
+      for(const [dx,w,h] of [[-30,26,13],[-2,20,9],[20,28,16],[42,14,8]]){
+        g.fillStyle(0x4a5076,1).fillRoundedRect(dx-w/2,-h,w,h,4);g.lineStyle(1.5,0x99a3cf,.7).strokeRoundedRect(dx-w/2,-h,w,h,4);
+      }
+    }).setDepth(5.6);
+    runBake(s,"run-g-stub",x0,0,[0,0,72,60],g=>{
+      g.fillStyle(0x4a5076,1).fillRect(0,0,72,20);g.fillTriangle(0,20,22,20,6,58);g.fillTriangle(44,20,72,20,60,46);
+    }).setDepth(5.6);
   };
   if(room.done(d.flag)){rubble();return {broken:true}}
   let hp=d.hp??3;
@@ -413,11 +428,12 @@ function runWallPart(room,d){
 /* {type:"run-peek",x,text,chest} 支線入口的小窗：看得到寶箱的剪影；拿過之後變空窗 */
 function runPeekPart(room,d){
   const s=room.s,y=d.y??GROUND_Y-176,taken=!!d.chest&&zoneWorld(room.zoneId).chests.includes(d.chest);
-  const g=s.add.graphics().setDepth(2.7);
-  g.fillStyle(0x070a18,.94).fillRoundedRect(d.x-58,y-62,116,112,{tl:56,tr:56,bl:6,br:6});
-  g.lineStyle(4,0xc9a227,.95).strokeRoundedRect(d.x-58,y-62,116,112,{tl:56,tr:56,bl:6,br:6});
+  runBake(s,"run-g-window",d.x,y,[-61,-65,122,118],g=>{
+    g.fillStyle(0x070a18,.94).fillRoundedRect(-58,-62,116,112,{tl:56,tr:56,bl:6,br:6});
+    g.lineStyle(4,0xc9a227,.95).strokeRoundedRect(-58,-62,116,112,{tl:56,tr:56,bl:6,br:6});
+  }).setDepth(2.7);
   if(!taken){
-    g.fillStyle(0xffd98a,.22).fillCircle(d.x,y+8,42);
+    runBake(s,"run-g-window-glow",d.x,y+8,[-43,-43,86,86],g=>g.fillStyle(0xffd98a,.22).fillCircle(0,0,42)).setDepth(2.75);
     if(s.textures.exists("z-chest-shut")){
       const im=s.add.image(d.x,y+40,"z-chest-shut").setOrigin(.5,1).setDepth(2.8).setTintFill(0x1a1408);im.setScale(74/im.width);
     }
@@ -438,12 +454,14 @@ function runRewardPart(room,d){
 
 /* {type:"run-tablet",x,title,lines:[…]} 畫板：跳過支線的人在這裡看到同一招 */
 function runTabletPart(room,d){
-  const s=room.s,y=GROUND_Y-108,g=s.add.graphics().setDepth(5.6);
-  g.fillStyle(0x3b2a1a,1).fillRect(d.x-4,y+34,8,74).fillRoundedRect(d.x-60,y-44,120,82,8);
-  g.fillStyle(0xe9d9ae,1).fillRoundedRect(d.x-52,y-36,104,66,4);
-  g.lineStyle(3,0x6a4c22,1);
-  for(const dx of [-32,0,32])g.strokeRect(d.x+dx-10,y-14,20,18);
-  for(const dx of [-16,16]){g.lineBetween(d.x+dx-5,y-5,d.x+dx+5,y-5);g.lineBetween(d.x+dx+1,y-9,d.x+dx+5,y-5);g.lineBetween(d.x+dx+1,y-1,d.x+dx+5,y-5)}
+  const s=room.s,y=GROUND_Y-108;
+  runBake(s,"run-g-tablet",d.x,y,[-62,-46,124,156],g=>{
+    g.fillStyle(0x3b2a1a,1).fillRect(-4,34,8,74).fillRoundedRect(-60,-44,120,82,8);
+    g.fillStyle(0xe9d9ae,1).fillRoundedRect(-52,-36,104,66,4);
+    g.lineStyle(3,0x6a4c22,1);
+    for(const dx of [-32,0,32])g.strokeRect(dx-10,-14,20,18);
+    for(const dx of [-16,16]){g.lineBetween(dx-5,-5,dx+5,-5);g.lineBetween(dx+1,-9,dx+5,-5);g.lineBetween(dx+1,-1,dx+5,-5)}
+  }).setDepth(5.6);
   room.plate(d.x,y-62,d.title||"畫板");
   let read=false;
   return {r:92,mark:()=>read?"seen":"new",use:()=>{read=true;room.say(d.title||"畫板","assets/hd73/hall-face.webp",d.lines)}};
