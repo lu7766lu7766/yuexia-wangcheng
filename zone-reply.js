@@ -1086,7 +1086,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-05",{
     name:"回信室",prefix:"回信室",chapter:"pro",stageId:"pro-05",gateKey:"回信室",legacyDefaultOpen:true,built:true,
-    start:"reply-1",fallback:"trunk-upper",bgm:"search",
+    start:"reply-1",fallback:"trunk-upper",bgm:"reply",
     chests:["reply-c1","reply-c2","reply-c3"],
     shorts:["trunk"],
     solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],

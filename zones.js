@@ -1899,7 +1899,7 @@ Object.assign(ZONE_PARTS,{
 if(typeof Castle!=="undefined"){
   Castle.registerZone("pro-01",{
     name:"城門",prefix:"城門",chapter:"pro",stageId:"pro-01",gateKey:"城門",legacyDefaultOpen:true,built:true,
-    start:"bridge",fallback:"trunk-hall",bgm:"search",
+    start:"bridge",fallback:"trunk-hall",bgm:"gate",
     restRooms:["court-rest"],echoes:["echo-court"],
     keys:[{id:"drop",name:"水滴",icon:"drop"},{id:"moon",name:"月亮",icon:"moon"},{id:"bell",name:"鐘",icon:"bell"}],
     chests:["court-chest","tower-chest","tower-sky","water-chest","belfry-chest","belfry-sky","engine-chest"],

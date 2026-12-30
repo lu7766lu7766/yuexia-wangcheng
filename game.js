@@ -1730,7 +1730,7 @@ function wearGear(id,slot){const w=S.loot.wear;if(slot==="weapon")w.weapon[S.job
 function craftGear(){
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);if(!pool.length||S.loot.scraps<cost)return;
  const bag=pool.flatMap(g=>Array(g.rare===1?3:2).fill(g)),g=bag[Math.floor(Math.random()*bag.length)];
- S.loot.scraps-=cost;S.loot.own.push(g.id);gearNew.add(g.id);playCue("gear-equip");gearPick=g.id;gearChanged(`[data-gear="${g.id}"]`);$("equip").querySelector(".gear-card.pick")?.scrollIntoView({block:"nearest"})}
+ S.loot.scraps-=cost;S.loot.own.push(g.id);gearNew.add(g.id);if(!(g.rare===3&&typeof musicJingle==="function"&&musicJingle("legend")))playCue("gear-equip");gearPick=g.id;gearChanged(`[data-gear="${g.id}"]`);$("equip").querySelector(".gear-card.pick")?.scrollIntoView({block:"nearest"})}
 function setTrialLevel(key,lv){if(!gearTrial()||!RELICS[key]||![1,2,3].includes(lv))return;
  S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playCue("gear-equip");gearChanged();renderRelicPanel()}
 function setTrialHeroLv(lv){if(!TRIAL.on)return;
