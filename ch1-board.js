@@ -608,6 +608,7 @@
       const s1 = occupant(at, "stair-1"), s2 = occupant(at, "stair-2"), s3 = occupant(at, "stair-3");
       const m = occupant(at, "mount"), b1 = occupant(at, "bridge-1"), b2 = occupant(at, "bridge-2");
       const gotKey = !!seen.key;
+      const thirdItemReason = gotKey ? "拆橋補回第三項" : "放入第三項 <li>";
       solved = !!(gotKey && s3 && !m);
       const rem7 = diff?.kind === "remove" ? hitSlot : "";
       frameHeight = rem7 ? 235 : 205;
@@ -673,13 +674,13 @@
         { kind: "ul", text: m ? `子清單：${subItems.join("、") || "空"}` : "無子清單", dim: !m },
       ];
       if (hitSlot && lineMap[hitSlot]) {
-        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${remTag}` : hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? (gotKey ? "拆橋補回第三項" : "放入第三項 <li>") : `更新 ${slotTag("stack", r, hitSlot)}` };
+        hl = { line: lineMap[hitSlot], part: hitSlot, reason: diff.kind === "remove" ? `移開 ${remTag}` : hitSlot === "mount" ? "子清單在 li 內" : hitSlot === "stair-3" ? thirdItemReason : `更新 ${slotTag("stack", r, hitSlot)}` };
         usedDiff = true;
       } else {
         hl = m
           ? { line: lineMap["mount"] || 4, part: "mount", reason: "子清單在 li 內" }
           : s3
-            ? { line: lineMap["stair-3"] || sourceLines.length - 1, part: "stair-3", reason: "拆橋補回第三項" }
+            ? { line: lineMap["stair-3"], part: "stair-3", reason: thirdItemReason }
             : { line: 1, part: "stair-1", reason: "排好主清單" };
       }
     } else if (r === "8") {
@@ -1259,34 +1260,52 @@
       const lowAll = occupant(at, "low_foot") === "foot" && occupant(at, "low_body") === "body" && occupant(at, "low_head") === "head";
       const upAll = occupant(at, "up_foot") === "foot" && occupant(at, "up_body") === "body" && occupant(at, "up_head") === "head";
       const latched = !!on.latch_down;
-      const bagIn = Object.entries(at).find(([k, v]) => k === "bag" && !String(v).startsWith("home:"));
+      const bodySlot = /^(low|up)_(foot|body|head)$/;
+      const bagIn = bodySlot.test(at.bag);
+      const wrongSlot = Object.entries(at).find(([item, slot]) => {
+        const expected = bodySlot.exec(slot)?.[2];
+        return expected && expected !== item;
+      })?.[1];
       solved = !!(latched && upAll && seen.awakeUp);
-      error = !!(seen.wobble?.length) || !!bagIn;
-      const activeTab = upAll || seen.awakeUp ? "lift" : "gate";
+      error = !!(seen.wobble?.length || wrongSlot);
+      const affectedSlot = hitSlot || wrongSlot || seen.wobble?.[0];
+      if (affectedSlot) {
+        const item = hitSlot ? diff.item : occupant(at, affectedSlot);
+        const reason = diff?.kind === "remove" ? `移開 ${diffItemLabel("giant", r, item)}`
+          : item === "bag" ? "工具袋非標籤"
+            : !item ? "部件尚未就位"
+              : `${bodySlot.exec(affectedSlot)?.[2] === item ? "放入" : "錯放"} ${BODY_TAG[item]}`;
+        hl = { line: affectedSlot.startsWith("up_") ? 3 : 2, part: affectedSlot, reason };
+        usedDiff = true;
+      } else if (at.bag === "held" && diff?.item === "bag") {
+        hl = { line: 1, part: "bag", reason: "工具袋非標籤" };
+        usedDiff = true;
+      } else {
+        hl = solved ? { line: 3, part: "up_head", reason: "右頁升空完成" }
+          : upAll ? { line: 3, part: "up_head", reason: "部件搬至右頁" }
+            : latched ? { line: 2, part: "low_head", reason: "左頁蓋門閂已鎖" }
+              : { line: 1, part: "", reason: "共用 nav 導覽列" };
+      }
+      const activeTab = hl.line === 3 ? "lift" : "gate";
       tabs = [
         { id: "gate", label: "閘門頁", active: activeTab === "gate", stamp: latched ? "門閂已鎖" : "", dim: latched && upAll },
         { id: "lift", label: "升空頁", active: activeTab === "lift", stamp: solved ? "已升空" : "", dim: !upAll },
       ];
       sourceLines = [
         '<nav><a href="gate.html">閘門頁</a> <a href="lift.html">升空頁</a></nav>',
-        `<section class="gate">${latched ? "門閂已鎖" : lowAll ? "下尊就緒" : "下尊待組"}</section>`,
-        `<section class="lift">${upAll ? "上尊就緒" : "上尊待組"}</section>`,
+        `<section id="gate">${latched ? "門閂已鎖" : lowAll ? "下尊就緒" : "下尊待組"}</section>`,
+        `<section id="lift">${upAll ? "上尊就緒" : "上尊待組"}</section>`,
       ];
-      body = `<nav><a tabindex="-1" href="#gate" class="${activeTab === "gate" ? "on" : "dim"}">閘門頁</a><a tabindex="-1" href="#lift" class="${activeTab === "lift" ? "on" : "dim"}">升空頁</a></nav>` +
+      body = `<nav${hl.line === 1 ? ' class="hl"' : ""}><a tabindex="-1" href="#gate" class="${activeTab === "gate" ? "on" : "dim"}">閘門頁</a><a tabindex="-1" href="#lift" class="${activeTab === "lift" ? "on" : "dim"}">升空頁</a></nav>` +
         `<div class="grid2">` +
-        `<section class="${latched && activeTab === "lift" ? "gray" : activeTab === "gate" ? "hl" : ""}"><b>閘門頁</b><br>${latched ? '<span class="stamp">門閂已鎖</span>' : lowAll ? "三塊就位" : "待組裝"}</section>` +
-        `<section class="${upAll ? "hl" : "gray"}"><b>升空頁</b><br>${solved ? '<span class="stamp">已升空</span>' : upAll ? "三塊就位" : "待搬部件"}</section></div>` +
+        `<section id="gate" class="${hl.line === 2 ? "hl" : latched && activeTab === "lift" ? "gray" : ""}"><b>閘門頁</b><br>${latched ? '<span class="stamp">門閂已鎖</span>' : lowAll ? "三塊就位" : "待組裝"}</section>` +
+        `<section id="lift" class="${hl.line === 3 ? "hl" : "gray"}"><b>升空頁</b><br>${solved ? '<span class="stamp">已升空</span>' : upAll ? "三塊就位" : "待搬部件"}</section></div>` +
         (bagIn ? '<p class="err">工具袋不是 HTML 標籤，裝上去會晃動。</p>' : '<p class="note">&lt;nav&gt; 刻在兩頁共用的導覽列；工具袋不刻字，只是干擾件。</p>');
       wallBlocks = [
         { kind: "nav", text: "<nav> 閘門頁｜升空頁" },
         { kind: "sec", text: `左：${latched ? "門閂已鎖" : lowAll ? "就緒" : "待組"}`, dim: latched && upAll },
         { kind: "sec", text: `右：${solved ? "已升空" : upAll ? "就緒" : "待組"}`, dim: !upAll },
       ];
-      hl = bagIn ? { line: 2, part: "bag", reason: "工具袋非標籤" }
-        : solved ? { line: 3, part: "up_head", reason: "右頁升空完成" }
-          : upAll ? { line: 3, part: "up_head", reason: "部件搬至右頁" }
-            : latched ? { line: 2, part: "low_head", reason: "左頁蓋門閂已鎖" }
-              : { line: 1, part: "", reason: "共用 nav 導覽列" };
     } else if (r === "8") {
       file = "activate.html"; title = "巨人啟用單";
       const h = occupant(at, "slot_head"), b = occupant(at, "slot_body"), f = occupant(at, "slot_foot");

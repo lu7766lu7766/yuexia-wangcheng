@@ -866,3 +866,56 @@ test("Astra R9 回歸：畫廊 7/8 與全區錯放／移除語意準確與 clip 
   Board.renderBrokenLink();
   assert.deepEqual(clipped, [], `發現 clip() 前超過 12 字的原文：${clipped.join(", ")}`);
 });
+
+test("巨人 7 兩尊的錯放、移除與重進都指向實際部件和頁面", () => {
+  const initial = PuzzleGiant.start("7");
+  for (const [prefix, page, line] of [["low", "gate", 2], ["up", "lift", 3]]) {
+    for (const [item, suffix, tag] of [["head", "foot", "<header>"], ["foot", "head", "<footer>"],
+      ["body", "foot", "<main>"], ["body", "body", "<main>"], ["bag", "foot", ""]]) {
+      const slot = `${prefix}_${suffix}`;
+      const held = PuzzleGiant.apply(initial, { type: "pick", id: item });
+      const placed = PuzzleGiant.apply(held, { type: "put", id: slot });
+      assert.equal(placed.at[item], slot);
+      const wrong = item !== suffix;
+      const reason = tag ? `${wrong ? "錯放" : "放入"} ${tag}` : "工具袋非標籤";
+      const view = Ch1Board.render("giant", "7", placed, held);
+      assert.equal(view.error, wrong);
+      assert.deepEqual(view.highlight, { line, part: slot, reason });
+      assert.match(view.sourceLines[line - 1], new RegExp(`<section id="${page}">`));
+      assert.deepEqual(view.tabs.filter(tab => tab.active).map(tab => tab.id), [page]);
+      assert.deepEqual(view.html.match(/<[^>]+class="hl"[^>]*>/g), [`<section id="${page}" class="hl">`]);
+
+      if (wrong) {
+        const restored = PuzzleGiant.load("7", PuzzleGiant.save(placed));
+        const reopened = Ch1Board.render("giant", "7", restored);
+        assert.equal(reopened.error, true);
+        assert.deepEqual(reopened.highlight, view.highlight);
+        assert.deepEqual(reopened.tabs, view.tabs);
+        assert.equal(reopened.html, view.html);
+      }
+
+      const removed = PuzzleGiant.apply(placed, { type: "pick", id: item });
+      const after = Ch1Board.render("giant", "7", removed, placed);
+      assert.equal(after.error, false);
+      assert.deepEqual(after.highlight, { line, part: slot, reason: `移開 ${tag || "工具袋"}` });
+      assert.match(after.html, new RegExp(`<section id="${page}" class="hl">`));
+    }
+  }
+});
+
+test("疊石 7 重進後依存檔的鑰匙狀態提示第三項", () => {
+  const initial = PuzzleStack.start("7");
+  const twoItems = { ...initial, at: { ...initial.at, one: "stair-1", two: "stair-2" } };
+  for (const gotKey of [false, true]) {
+    const before = gotKey ? { ...twoItems, seen: { key: true } } : twoItems;
+    const placed = { ...before, at: { ...before.at, three: "stair-3" } };
+    const restored = PuzzleStack.load("7", PuzzleStack.save(placed));
+    const reason = gotKey ? "拆橋補回第三項" : "放入第三項 <li>";
+    for (const view of [Ch1Board.render("stack", "7", placed, before), Ch1Board.render("stack", "7", restored)]) {
+      assert.deepEqual(view.highlight, { line: 4, part: "stair-3", reason });
+      assert.equal(view.solved, gotKey);
+      assert.equal(view.sourceLines[3], "  <li>鎖門</li>");
+      assert.match(view.html, /<ol><li>搬桌<\/li><li>清溝<\/li><li class="hl">鎖門<\/li><\/ol>/);
+    }
+  }
+});

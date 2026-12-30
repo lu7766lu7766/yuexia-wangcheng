@@ -467,6 +467,116 @@ async function assertFrameFits(page, label) {
   return fl;
 }
 
+for (const vp of [{ width: 1280, height: 720 }, { width: 667, height: 375 }]) {
+  const tag = `${vp.width}x${vp.height}`;
+  test(`第 11 輪石板提示與截圖（${tag}）：巨人 7 錯放頭部、疊石 7 無鑰匙重進`, { timeout: 90000 }, async t => {
+    const { page, errors } = await openGame(t, vp);
+    const touch = vp.width <= 900;
+    const cdp = touch ? await page.context().newCDPSession(page) : null;
+
+    // 從機關旁開始，抱起與放入都走玩家的上鍵／觸控搖桿。
+    const upAt = async id => {
+      await page.evaluate(id => {
+        const room = battleScene.quest;
+        const thing = room.thing(id);
+        room.place(thing.x, thing.base);
+      }, id);
+      await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+      if (cdp) {
+        const { x, y, width, height } = await page.locator("#joyZone").boundingBox();
+        const start = { x: x + Math.min(110, width / 2), y: y + height - 90 };
+        const move = { x: start.x, y: start.y - 60 };
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [move] });
+        await page.waitForTimeout(120);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else {
+        await page.keyboard.press("ArrowUp", { delay: 110 });
+      }
+    };
+
+    const openBoard = async () => {
+      if (touch) {
+        await page.evaluate(() => {
+          const q = battleScene.quest;
+          const w = (q.giant || q.stack).wall;
+          q.place(w.x + w.w / 2, GROUND_Y);
+        });
+        const center = await page.evaluate(async () => {
+          const s = battleScene, q = s.quest, cam = s.cameras.main;
+          const w = (q.giant || q.stack).wall;
+          await new Promise(resolve => s.events.once("postupdate", resolve));
+          const c = s.game.canvas.getBoundingClientRect();
+          return {
+            x: c.left + (w.x + w.w / 2 - cam.scrollX) * c.width / s.scale.width,
+            y: c.top + (w.y + w.h / 2 - cam.scrollY) * c.height / s.scale.height,
+          };
+        });
+        await page.touchscreen.tap(center.x, center.y);
+      } else {
+        await page.keyboard.press("KeyB");
+      }
+      await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 5000 });
+    };
+
+    const checkGiant = async (section, label) => {
+      await openBoard();
+      assert.equal(await page.locator("#ch1BoardReason.is-err").textContent(), "錯放 <header>");
+      assert.match(await page.locator("#ch1BoardCode .is-err").textContent(), new RegExp(`<section id="${section}">`));
+      const preview = await assertFrameFits(page, label);
+      assert.equal(await preview.locator(".hl").count(), 1);
+      assert.equal(await preview.locator("section.hl").getAttribute("id"), section);
+      assert.equal(await preview.locator("nav a.on").getAttribute("href"), `#${section}`);
+      await shot(page, label);
+      const close = page.locator("#ch1BoardClose");
+      if (touch) await close.tap();
+      else await close.click();
+    };
+
+    await enter(page, "giant-7", "to-6");
+    await upAt("at-head");
+    await page.waitForFunction(() => battleScene.quest.giant.heldId() === "head");
+    await upAt("at-low_foot");
+    await page.waitForFunction(() => battleScene.quest.giant.at("head") === "low_foot" && !Carry.busy());
+    await checkGiant("gate", `r11-giant-7-low-wrong-${tag}`);
+
+    await upAt("at-low_foot");
+    await page.waitForFunction(() => battleScene.quest.giant.heldId() === "head");
+    await upAt("at-up_foot");
+    await page.waitForFunction(() => battleScene.quest.giant.at("head") === "up_foot" && !Carry.busy());
+    await enter(page, "giant-8", "to-7");
+    await enter(page, "giant-7", "to-6");
+    assert.equal(await page.evaluate(() => battleScene.quest.giant.at("head")), "up_foot");
+    await checkGiant("lift", `r11-giant-7-up-reopen-${tag}`);
+
+    await enter(page, "stack-7", "from-6");
+    const items = ["one", "two", "three"];
+    for (const [i, item] of items.entries()) {
+      await upAt(`it-${item}`);
+      await page.waitForFunction(id => Carry.holding()?.id === id, item);
+      const slot = `stair-${i + 1}`;
+      await upAt(`sl-${slot}`);
+      await page.waitForFunction(([id, slot]) => battleScene.quest.stack.state.at[id] === slot && !Carry.busy(), [item, slot]);
+    }
+    await enter(page, "stack-8", "from-7");
+    await enter(page, "stack-7", "from-6");
+    assert.deepEqual(await page.evaluate(ids => {
+      const { at, seen } = battleScene.quest.stack.state;
+      return { slots: ids.map(id => at[id]), gotKey: !!seen?.key };
+    }, items), { slots: ["stair-1", "stair-2", "stair-3"], gotKey: false });
+    await openBoard();
+    assert.equal(await page.locator("#ch1BoardReason").textContent(), "放入第三項 <li>");
+    assert.equal((await page.locator("#ch1BoardCode .is-hl").textContent()).trim(), "<li>鎖門</li>");
+    const label = `r11-stack-7-no-key-reopen-${tag}`;
+    const preview = await assertFrameFits(page, label);
+    assert.deepEqual(await preview.locator("ol > li").allTextContents(), ["搬桌", "清溝", "鎖門"]);
+    assert.equal(await preview.locator(".hl").count(), 1);
+    assert.equal(await preview.locator("ol > li.hl").textContent(), "鎖門");
+    await shot(page, label);
+    assert.deepEqual(errors, [], errors.join("\n"));
+  });
+}
+
 for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
   const tag = `${vp.width}x${vp.height}`;
   test(`雙尺寸真實操作與截圖驗證（${tag}）：錯誤態、真實解開自動彈窗、抱物刻字、守衛 HTML 示範`, { timeout: 180000 }, async t => {
