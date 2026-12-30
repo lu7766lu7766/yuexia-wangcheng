@@ -138,13 +138,19 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   const zoned5 = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-05')); assert.ok(zoned5.length >= 6);
   await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-05')));
   await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned5);
-  const play = p => p.evaluate(async () => {
-    playSfx('quiz-ok'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
-    return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
-  });
-  assert.deepEqual(await play(ok), Array(6).fill(true));
+  const events = ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom', 'cast', 'ui-click', 'loot-get', 'quiz-ok',
+    'quiz-wrong', 'puzzle-solved', 'foe-roar', 'jump', 'gag-meow', 'gag-pop'];
+  const play = p => p.evaluate(events => {
+    return Object.fromEntries(events.map(k => {
+      AudioSfx.stopAll();
+      const done = playSfx(k, { job: k === 'cast' ? 'appraiser' : 'mechanic', src: 'wrench', stage: 0 });
+      return [k, done && AudioSfx.activeCount() > 0];
+    }));
+  }, events);
+  const expected = Object.fromEntries(events.map(k => [k, true]));
+  assert.deepEqual(await play(ok), expected);
   await ok.context().browser().close();
   const none = await open(t, 'mechanic', { noFiles: true });
   assert.equal(await none.evaluate(() => AudioSfx.loaded('swing-wrench')), 0);
-  assert.deepEqual(await play(none), Array(6).fill(true));
+  assert.deepEqual(await play(none), expected);
 });

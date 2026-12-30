@@ -247,7 +247,7 @@ test('三段攻擊保留動作鎖和武器冷卻，職技期間不排隊跳躍�
 });
 
 test('收招後連段寬限內職技會取消已排隊的下一擊', {timeout:90000}, async t => {
-  const p = await game(t,false,'builder'); // 建城師收招後仍有 90 ms 武器冷卻
+  const p = await game(t,false,'builder'); // 攻城師收招後仍有 90 ms 武器冷卻
   const trace = await p.evaluate(() => {
     const {s,frame,until,tap} = driver;
     until(() => s.time.now >= s.weapon().cd);
