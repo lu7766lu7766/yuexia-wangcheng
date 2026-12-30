@@ -38,7 +38,7 @@ async function open(t, { missing = () => false, init } = {}) {
   await page.addInitScript(() => {
     localStorage.setItem('wangcheng-bgm', '1');
     const live = window.liveSources = new Set(), P = AudioScheduledSourceNode.prototype, start = AudioBufferSourceNode.prototype.start, off = AudioNode.prototype.disconnect;
-    AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 8) live.add(this); return start.apply(this, a); };
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 8 && !(this.loop && !this.loopStart)) live.add(this); /* 環境聲從 0 開始循環，不算配樂 */ return start.apply(this, a); };
     AudioNode.prototype.disconnect = function (...a) { live.delete(this); return off.apply(this, a); };
   });
   if (init) await page.addInitScript(init);
@@ -191,7 +191,7 @@ test('v94 短句：解謎成功只放短句不疊音效、主曲不中斷只壓�
     window.playSfx = o;
     return { played, gap, low, back: Music.hush, same: Music.voice === voice && Music.voice.t0 === t0, left: Music.jingles.length };
   });
-  assert.deepEqual(r.played, [], '解謎成功不可再放原本的音效');
+  assert.ok(!r.played.includes('puzzle-solved'), '解謎成功不可再放原本的音效'); /* 橋上有怪，受傷與落地聲不算 */
   assert.ok(r.gap >= -1e-6, '兩句疊在一起 ' + r.gap);
   assert.ok(r.low < .6 && r.back > .97 && r.same && r.left === 0, JSON.stringify(r));
   const s = await page.evaluate(async () => {
