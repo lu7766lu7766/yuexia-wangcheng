@@ -218,8 +218,9 @@ test('v66 菁英互動：輕擊打不斷、重擊與魔法打斷；重甲推不�
       out.bolt = [Math.round(v), s.foes().includes(b)]; hit(b, { impact: null }); out.broken = [s.eliteBolts().length, s.mana]; }
     { const m = arena('imp', 230); windup(m); const hp = m.getData('hp'); m.setData('poison', { n: 2, until: s.time.now + 4000, next: s.time.now }); s.poisonHit(m, 12); out.poison = [!!m.elite.act, hp - m.getData('hp')]; }
     { const m = arena('imp', 230), hp = s.hp; s.wolfSafe = () => true; windup(m); run(75); out.wolf = s.hp === hp; delete s.wolfSafe; s.damageMob(m, 12, 1, false, 2); out.ram = !!m.elite.act; }
-    /* 必掉寶、三倍經驗 */
-    { const m = arena('imp', 300); S.hero.xp = 0; const n = s.drops.length; s.damageMob(m, 9999, 1, false, 0); out.reward = [s.drops.length - n, S.hero.xp, !!m.elite.glow]; }
+    /* 掉寶照機率（v94 起約一半）、三倍經驗：抽到低的掉一件，抽到高的不掉 */
+    out.reward = [.1, .9].map(roll => { const m = arena('imp', 300), rnd = Math.random; S.hero.xp = 0; const n = s.drops.length;
+      Math.random = () => roll; s.damageMob(m, 9999, 1, false, 0); Math.random = rnd; return [s.drops.length - n, S.hero.xp, !!m.elite.glow]; });
     return out;
   });
   assert.deepEqual(r.light.slice(0, 2), [true, true]);
@@ -227,7 +228,7 @@ test('v66 菁英互動：輕擊打不斷、重擊與魔法打斷；重甲推不�
   assert.deepEqual(r.armor, [true, true]); assert.ok(r.crush, '第三下推得動重甲');
   assert.ok(r.guard); assert.deepEqual(r.bolt, [230, true]); assert.deepEqual(r.broken, [0, 54]);
   assert.deepEqual(r.poison, [true, 12]); assert.ok(r.wolf); assert.equal(r.ram, false);
-  assert.deepEqual(r.reward, [1, 36, false]);
+  assert.deepEqual(r.reward, [[1, 36, false], [0, 36, false]]);
 });
 
 test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲、追太遠會回去、暫停回來不會瞬間出手；倒下、重開都清乾淨', { timeout: 120000 }, async t => {
