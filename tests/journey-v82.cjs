@@ -92,7 +92,7 @@ async function clearRoom(page, id, reload) {
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card');
   if (zone) { /* 分區守衛房的結算第一顆是「回去看看」：這裡選回主幹 */
-    await press(page);
+    await press(page); await press(page); /* v94：結算 → 今天記住 → 接下來（原本的按鈕在這張） */
     await page.waitForFunction(() => [...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回到主幹'));
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   } else for (let i = 0; i < 4 && await page.evaluate(() => QuestUi.open); i++) { await press(page); await page.waitForTimeout(120); }
@@ -125,7 +125,7 @@ async function clearCity(page) {
   await page.waitForFunction(() => battleScene.quest.phase === 'fight');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
   await page.waitForFunction(() => QuestUi.mode === 'card');
-  await press(page); await press(page); await zone('court'); /* 繼續 → 回前庭看看 */
+  await press(page); await press(page); await press(page); await zone('court'); /* 繼續 → 繼續 → 接下來的「回前庭看看」 */
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
   assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
   await page.evaluate(() => Zones.enter('square', 'back')); await zone('square');

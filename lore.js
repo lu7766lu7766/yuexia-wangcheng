@@ -138,8 +138,8 @@ const Lore={
   const a=s.quest.mapArea||ZONE_MAP; /* 右上小地圖（盤面房會縮小） */
   const map=box(cv.left+a.x/s.scale.width*cv.width,cv.top+a.top/s.scale.height*cv.height,cv.right,cv.top+a.bottom/s.scale.height*cv.height,100);
   const keys=[];
-  for(const n of document.querySelectorAll("#scr-game button,#joyBase,#domHud,#tutorialMsg")){
-   const r=n!==el&&shown(n);if(r)keys.push(box(r.left,r.top,r.right,r.bottom,100))}
+  for(const n of document.querySelectorAll("#scr-game button,#joyBase,#domHud,#tutorialMsg,#treasureCard,#comboChip,#roomBanner,#questBar,#bossTop")){
+   const r=!el.contains(n)&&shown(n);if(r)keys.push(box(r.left,r.top,r.right,r.bottom,100))}
   const h=s.hero,avoid=[map,...keys,world(h.x-50,h.body.bottom-170,h.x+50,h.body.bottom,12)];
   for(const t of s.quest.things||[])if(Number.isFinite(t.x)&&t.type!=="light")avoid.push(world(t.x-45,(t.base??GROUND_Y)-130,t.x+45,t.base??GROUND_Y,1));
   const W=el.offsetWidth,H=el.offsetHeight,hud=shown($("domHud")),menu=shown($("btnMenu"));
