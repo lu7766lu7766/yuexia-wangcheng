@@ -585,9 +585,23 @@
       sourceLines.push(s2 ? (m ? "  <li>清溝<ul>" : "  <li>清溝</li>") : rem7 === "stair-2" ? "  <!-- 已移開 <li> -->" : "  <!-- 第二項空 -->");
       if (m) {
         lineMap["mount"] = sourceLines.length + 1;
-        lineMap["bridge-1"] = sourceLines.length + 1;
-        lineMap["bridge-2"] = sourceLines.length + 1;
-        sourceLines.push(`    ${subItems.length ? subItems.map(t => `<li>${t}</li>`).join("") : "<!-- 子清單空 -->"}`);
+        let pushedSub = false;
+        for (const [slKey, val] of [["bridge-1", b1], ["bridge-2", b2]]) {
+          if (val) {
+            lineMap[slKey] = sourceLines.length + 1;
+            sourceLines.push(`    <li>${val === "three" ? "掃把" : "水桶"}</li>`);
+            pushedSub = true;
+          } else if (rem7 === slKey) {
+            lineMap[slKey] = sourceLines.length + 1;
+            sourceLines.push("    <!-- 已移開 <li> -->");
+            pushedSub = true;
+          }
+        }
+        if (!pushedSub) {
+          lineMap["bridge-1"] = sourceLines.length + 1;
+          lineMap["bridge-2"] = sourceLines.length + 1;
+          sourceLines.push("    <!-- 子清單空 -->");
+        }
         sourceLines.push("  </ul></li>");
       } else if (rem7 === "mount") {
         lineMap["mount"] = sourceLines.length + 1;
@@ -633,19 +647,31 @@
             : { line: 1, part: "stair-1", reason: "排好主清單" };
       }
     } else if (r === "8") {
-      file = "guide.html"; title = "石骨城導覽"; frameHeight = 230;
+      file = "guide.html"; title = "石骨城導覽";
+      const wh = occupant(at, "whole");
       const sl = occupant(at, "split-left"), sr = occupant(at, "split-right");
       const h1 = occupant(at, "base-slot"), h2 = occupant(at, "mid-slot"), h3 = occupant(at, "top-slot");
       const m = occupant(at, "bridge-mount"), core = occupant(at, "bridge-core");
       solved = !!(sl && sr && h3 && core);
       const rem8 = diff?.kind === "remove" ? hitSlot : "";
+      frameHeight = rem8 ? 245 : 230;
       const lineMap = {};
       sourceLines = [];
-      if (sl) { lineMap["split-left"] = sourceLines.length + 1; sourceLines.push("<p>城門簡介</p>"); }
-      else if (rem8 === "split-left") { lineMap["split-left"] = sourceLines.length + 1; sourceLines.push("<!-- 已移開 <p> -->"); }
-      else sourceLines.push("<!-- 全框壓住石座 -->");
-      if (sr) { lineMap["split-right"] = sourceLines.length + 1; sourceLines.push("<p>參觀須知</p>"); }
-      else if (rem8 === "split-right") { lineMap["split-right"] = sourceLines.length + 1; sourceLines.push("<!-- 已移開 <p> -->"); }
+      if (wh) {
+        lineMap.whole = sourceLines.length + 1;
+        sourceLines.push("<!-- 全框壓住石座 -->");
+      } else if (rem8 === "whole") {
+        lineMap.whole = sourceLines.length + 1;
+        sourceLines.push("<!-- 已拆下全框 <p> -->");
+      } else {
+        if (sl) { lineMap["split-left"] = sourceLines.length + 1; sourceLines.push("<p>城門簡介</p>"); }
+        else if (rem8 === "split-left") { lineMap["split-left"] = sourceLines.length + 1; sourceLines.push("<!-- 已移開 <p> -->"); }
+        if (sr) { lineMap["split-right"] = sourceLines.length + 1; sourceLines.push("<p>參觀須知</p>"); }
+        else if (rem8 === "split-right") { lineMap["split-right"] = sourceLines.length + 1; sourceLines.push("<!-- 已移開 <p> -->"); }
+        if (!sl && !sr && rem8 !== "split-left" && rem8 !== "split-right") {
+          sourceLines.push("<!-- 待放兩段 <p> -->");
+        }
+      }
       if (h1) { lineMap["base-slot"] = sourceLines.length + 1; sourceLines.push("<h1>石骨城導覽</h1>"); }
       else if (rem8 === "base-slot") { lineMap["base-slot"] = sourceLines.length + 1; sourceLines.push("<!-- 已移開 <h1> -->"); }
       if (h2) { lineMap["mid-slot"] = sourceLines.length + 1; sourceLines.push("<h2>高塔區</h2>"); }
@@ -655,24 +681,29 @@
       if (m) {
         lineMap["bridge-mount"] = sourceLines.length + 1;
         lineMap["bridge-core"] = sourceLines.length + 1;
-        sourceLines.push(`<ul>${core ? "<li>觀景橋芯</li>" : "<!-- 待放一項 -->"}</ul>`);
+        sourceLines.push(`<ul>${core ? "<li>觀景橋芯</li>" : rem8 === "bridge-core" ? "<!-- 已移開 <li> -->" : "<!-- 待放一項 -->"}</ul>`);
       } else if (rem8 === "bridge-mount") {
         lineMap["bridge-mount"] = sourceLines.length + 1;
         sourceLines.push("<!-- 已移開 <ul> -->");
       }
       if (!sourceLines.length) sourceLines = ["<!-- 拆開整框露出石座 -->"];
-      const activeSlot8 = hitSlot || (core ? "bridge-core" : h3 ? "top-slot" : "");
+      const activeSlot8 = hitSlot && lineMap[hitSlot] ? hitSlot : (core ? "bridge-core" : h3 ? "top-slot" : "");
       const c = slot => activeSlot8 === slot ? ' class="hl"' : "";
-      body = (sl ? `<p${c("split-left")}>城門簡介</p>` : rem8 === "split-left" ? '<p class="note hl">（已移開 &lt;p&gt;）</p>' : "") +
-        (sr ? `<p${c("split-right")}>參觀須知</p>` : rem8 === "split-right" ? '<p class="note hl">（已移開 &lt;p&gt;）</p>' : "") +
-        (!sl && !sr && rem8 !== "split-left" && rem8 !== "split-right" ? '<p class="err">全框壓住石座，還沒分成兩段 p。</p>' : "") +
+      const pPart8 = wh
+        ? `<p class="err${activeSlot8 === "whole" ? " hl" : ""}">全框壓住石座，還沒分成兩段 p。</p>`
+        : rem8 === "whole"
+          ? '<p class="note hl">（已拆下全框 &lt;p&gt;，可分成兩段 &lt;p&gt;）</p>'
+          : (sl ? `<p${c("split-left")}>城門簡介</p>` : rem8 === "split-left" ? '<p class="note hl">（已移開 &lt;p&gt;）</p>' : "") +
+            (sr ? `<p${c("split-right")}>參觀須知</p>` : rem8 === "split-right" ? '<p class="note hl">（已移開 &lt;p&gt;）</p>' : "") +
+            (!sl && !sr && rem8 !== "split-left" && rem8 !== "split-right" ? '<p class="note">（全框已拆，待分成兩段 &lt;p&gt;）</p>' : "");
+      body = pPart8 +
         (h1 ? `<h1${c("base-slot")}>石骨城導覽</h1>` : rem8 === "base-slot" ? '<p class="note hl">（已移開 &lt;h1&gt;）</p>' : "") +
         (h2 ? `<h2${c("mid-slot")}>高塔區</h2>` : rem8 === "mid-slot" ? '<p class="note hl">（已移開 &lt;h2&gt;）</p>' : "") +
         (h3 ? `<h3${c("top-slot")}>觀景台</h3>` : rem8 === "top-slot" ? '<p class="note hl">（已移開 &lt;h3&gt;）</p>' : "") +
         (m ? (core ? `<ul><li${c("bridge-core")}>觀景橋芯</li></ul>` : `<p class="note${(activeSlot8 === "bridge-core" || activeSlot8 === "bridge-mount") ? " hl" : ""}">${rem8 === "bridge-core" ? "（&lt;ul&gt; 已移開 &lt;li&gt;）" : "（&lt;ul&gt; 目前空著，待放一項 &lt;li&gt;）"}</p>`) : rem8 === "bridge-mount" ? '<p class="note hl">（已移開 &lt;ul&gt;）</p>' : "") +
         '<p class="note">本房橋芯只有一顆，ul 裡只列一項景點。</p>';
       wallBlocks = [
-        { kind: "p", text: sl && sr ? "兩段簡介已分" : "拆開 p 露石座", dim: !(sl && sr), err: !(sl && sr) },
+        { kind: "p", text: sl && sr ? "兩段簡介已分" : wh ? "全框壓住石座" : "待放兩段 p", dim: !(sl && sr), err: !!wh },
         { kind: "h1", text: [h1 && "h1", h2 && "h2", h3 && "h3"].filter(Boolean).join(" › ") || "標題待疊", dim: !h1 },
         { kind: "ul", text: core ? "• 觀景橋芯（1項）" : "景點待放", dim: !core },
       ];
@@ -683,7 +714,8 @@
         hl = core ? { line: lineMap["bridge-core"] || sourceLines.length, part: "bridge-core", reason: "景點 li 就位" }
           : h3 ? { line: lineMap["top-slot"] || 1, part: "top-slot", reason: "三級標題就位" }
             : sl && sr ? { line: 2, part: "split-right", reason: "雙 p 露出石座" }
-              : { line: 1, part: "whole", reason: "先拆全框成雙 p" };
+              : !wh && !sl && !sr ? { line: 1, part: "split-left", reason: "放入兩段 p" }
+                : { line: 1, part: "whole", reason: "先拆全框成雙 p" };
       }
     }
 

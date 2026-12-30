@@ -994,6 +994,99 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     await shot(page, `stack-7-remove-${tag}`);
     await page.evaluate(() => Ch1BoardView.closeModal());
 
+    // 疊石 7 子清單移除路徑：抱起當下與放回石堆後皆高亮移除註解而非現存 <li>（Astra R5 必修 2/3）
+    await enter(page, "stack-7", "from-6");
+    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await page.waitForTimeout(120);
+    await stPut("one", "stair-1");
+    await stPut("two", "stair-2");
+    await stPut("rack", "mount");
+    await stPut("three", "bridge-1");
+    await stPut("dot", "bridge-2");
+    await page.evaluate(() => battleScene.quest.stack.pick("dot"));
+    await page.waitForFunction(() => Carry.holding()?.id === "dot", null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v7SubHeld = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, l3: v.sourceLines[3] || "", l4: v.sourceLines[4] || "" }; });
+    assert.deepEqual(v7SubHeld, { line: 5, reason: "移開 <li>", l3: "    <li>掃把</li>", l4: "    <!-- 已移開 <li> -->" });
+    const fl7sh = await assertFrameFits(page, `stack-7-sub-held-${tag}`);
+    assert.equal(await fl7sh.locator(".hl").count(), 1);
+    assert.equal(await fl7sh.locator("li").count(), 3);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-7-sub-held-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+    await page.evaluate(() => battleScene.quest.stack.drop("pile"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v7SubDrop = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, l3: v.sourceLines[3] || "", l4: v.sourceLines[4] || "" }; });
+    assert.deepEqual(v7SubDrop, { line: 5, reason: "移開 <li>", l3: "    <li>掃把</li>", l4: "    <!-- 已移開 <li> -->" });
+    const fl7sd = await assertFrameFits(page, `stack-7-sub-drop-${tag}`);
+    assert.equal(await fl7sd.locator(".hl").count(), 1);
+    assert.equal(await fl7sd.locator("li").count(), 3);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-7-sub-drop-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 繼續移除 bridge-1（掃把）：不可退回 <!-- 子清單空 -->
+    await page.evaluate(() => battleScene.quest.stack.pick("three"));
+    await page.waitForFunction(() => Carry.holding()?.id === "three", null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v7B1Held = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, l3: v.sourceLines[3] || "" }; });
+    assert.deepEqual(v7B1Held, { line: 4, reason: "移開 <li>", l3: "    <!-- 已移開 <li> -->" });
+    const fl7b1h = await assertFrameFits(page, `stack-7-b1-held-${tag}`);
+    assert.equal(await fl7b1h.locator(".hl").count(), 1);
+    assert.equal(await fl7b1h.locator("li").count(), 2);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+    await page.evaluate(() => battleScene.quest.stack.drop("pile"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v7B1Drop = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, l3: v.sourceLines[3] || "" }; });
+    assert.deepEqual(v7B1Drop, { line: 4, reason: "移開 <li>", l3: "    <!-- 已移開 <li> -->" });
+    const fl7b1d = await assertFrameFits(page, `stack-7-b1-drop-${tag}`);
+    assert.equal(await fl7b1d.locator(".hl").count(), 1);
+    assert.equal(await fl7b1d.locator("li").count(), 2);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
+    // 疊石 8 初始全框移除路徑：抱起當下與放回石堆後皆不可再顯示全框壓住石座（Astra R5 必修 1/3）
+    await enter(page, "stack-8", "from-7");
+    const s8InitCheck = await page.evaluate(() => {
+      const v = battleScene.quest.stack.wall.getView();
+      return { wideAt: battleScene.quest.stack.state.at.wide, code0: v.sourceLines[0] || "" };
+    });
+    assert.equal(s8InitCheck.wideAt, "whole");
+    assert.match(s8InitCheck.code0, /全框壓住石座/);
+    await page.evaluate(() => battleScene.quest.stack.pick("wide"));
+    await page.waitForFunction(() => Carry.holding()?.id === "wide", null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v8Held = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code0: v.sourceLines[0] || "", html: v.html }; });
+    assert.equal(v8Held.line, 1);
+    assert.equal(v8Held.reason, "移開 <p>");
+    assert.match(v8Held.code0, /已拆下全框 <p>/);
+    assert.ok(!v8Held.html.includes("全框壓住石座"));
+    const fl8h = await assertFrameFits(page, `stack-8-whole-held-${tag}`);
+    assert.equal(await fl8h.locator(".hl").count(), 1);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-8-whole-held-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+    await page.evaluate(() => battleScene.quest.stack.drop("pile"));
+    await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
+    await page.keyboard.press("KeyB");
+    await page.waitForFunction(() => Ch1BoardView.isOpen(), null, { timeout: 4000 });
+    const v8Drop = await page.evaluate(() => { const v = battleScene.quest.stack.wall.getView(); return { line: v.highlight.line, reason: v.highlight.reason, code0: v.sourceLines[0] || "", html: v.html }; });
+    assert.equal(v8Drop.line, 1);
+    assert.equal(v8Drop.reason, "移開 <p>");
+    assert.match(v8Drop.code0, /已拆下全框 <p>/);
+    assert.ok(!v8Drop.html.includes("全框壓住石座"));
+    const fl8d = await assertFrameFits(page, `stack-8-whole-drop-${tag}`);
+    assert.equal(await fl8d.locator(".hl").count(), 1);
+    await page.waitForTimeout(120);
+    await shot(page, `stack-8-whole-drop-${tag}`);
+    await page.evaluate(() => Ch1BoardView.closeModal());
+
     assert.deepEqual(errors, [], errors.join("\n"));
   }
 });

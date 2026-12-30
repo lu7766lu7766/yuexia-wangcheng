@@ -457,6 +457,85 @@ test("Astra R3 MF#2 & MF#5：巨人 3/5/8 成功高亮 button.hl、疊石 5/7/8 
   assert.equal((s4V.html.match(/<li\b/g) || []).length, 1);
   assert.ok(s4V.frameHeight >= 280, `stack-4 移除態 frameHeight 過小：${s4V.frameHeight}`);
 
+  // 疊石 7 子清單逐槽獨立行號（Astra R5 必修 2）
+  const s7BothPut = { at: { one: "stair-1", two: "stair-2", three: "bridge-1", rack: "mount", dot: "bridge-2" }, on: {}, seen: {} };
+  const s7Sub2Rem = { at: { one: "stair-1", two: "stair-2", three: "bridge-1", rack: "mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s7Sub2V = Ch1Board.render("stack", "7", s7Sub2Rem, s7BothPut);
+  assert.equal(s7Sub2V.highlight.line, 5);
+  assert.equal(s7Sub2V.highlight.reason, "移開 <li>");
+  assert.equal(s7Sub2V.sourceLines[3], "    <li>掃把</li>");
+  assert.equal(s7Sub2V.sourceLines[4], "    <!-- 已移開 <li> -->");
+  assert.equal(countHl(s7Sub2V.html), 1);
+  assert.equal((s7Sub2V.html.match(/<li\b/g) || []).length, 3);
+  assert.ok(s7Sub2V.sourceLines.length <= 8, `stack-7 行數超限：${s7Sub2V.sourceLines.length}`);
+
+  const s7Sub1After = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "home:pile" }, on: {}, seen: {} };
+  const s7Sub1AfterV = Ch1Board.render("stack", "7", s7Sub1After, s7Sub2Rem);
+  assert.equal(s7Sub1AfterV.highlight.line, 4);
+  assert.equal(s7Sub1AfterV.highlight.reason, "移開 <li>");
+  assert.equal(s7Sub1AfterV.sourceLines[3], "    <!-- 已移開 <li> -->");
+  assert.equal(countHl(s7Sub1AfterV.html), 1);
+  assert.equal((s7Sub1AfterV.html.match(/<li\b/g) || []).length, 2);
+
+  const s7Sub1Keep2 = { at: { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "bridge-2" }, on: {}, seen: {} };
+  const s7Sub1Keep2V = Ch1Board.render("stack", "7", s7Sub1Keep2, s7BothPut);
+  assert.equal(s7Sub1Keep2V.highlight.line, 4);
+  assert.equal(s7Sub1Keep2V.highlight.reason, "移開 <li>");
+  assert.equal(s7Sub1Keep2V.sourceLines[3], "    <!-- 已移開 <li> -->");
+  assert.equal(s7Sub1Keep2V.sourceLines[4], "    <li>水桶</li>");
+  assert.equal(countHl(s7Sub1Keep2V.html), 1);
+  assert.equal((s7Sub1Keep2V.html.match(/<li\b/g) || []).length, 3);
+
+  // 疊石 8：初始全框拆除（抱起 home:off 與放回石堆 home:pile，Astra R5 必修 1）
+  const s8Init = { at: { wide: "whole", half: "home:pile", big: "home:pile", medium: "home:pile", small: "home:pile", rack: "home:pile", dot: "home:pile" }, on: {}, seen: {} };
+  for (const dst of ["home:off", "home:pile"]) {
+    const s8WhRem = { at: { ...s8Init.at, wide: dst }, on: {}, seen: {} };
+    const s8WhV = Ch1Board.render("stack", "8", s8WhRem, s8Init);
+    assert.equal(s8WhV.highlight.line, 1);
+    assert.equal(s8WhV.highlight.reason, "移開 <p>");
+    assert.match(s8WhV.sourceLines[0], /已拆下全框 <p>/);
+    assert.equal(countHl(s8WhV.html), 1);
+    assert.ok(!s8WhV.html.includes("全框壓住石座"), `dst=${dst} 右側不可仍顯示全框壓住石座`);
+    assert.match(s8WhV.html, /class="note hl">/);
+  }
+  const s8SplitLater = { at: { ...s8Init.at, wide: "home:pile", big: "base-slot" }, on: {}, seen: {} };
+  const s8SplitLaterV = Ch1Board.render("stack", "8", s8SplitLater, { at: { ...s8Init.at, wide: "home:pile" }, on: {}, seen: {} });
+  assert.ok(!s8SplitLaterV.sourceLines.join("\n").includes("全框壓住石座"), "全框已拆後原碼不可仍寫全框壓住石座");
+  assert.ok(!s8SplitLaterV.html.includes("全框壓住石座"), "全框已拆後右側不可仍寫全框壓住石座");
+
+  // 全 6 疊石房單步移除不變量掃描（Astra R5 必修 3）
+  const remCases = [
+    ["2", { big: "base-slot", medium: "mid-slot", small: "top-slot" }, "small", 0],
+    ["2", { big: "base-slot", medium: "mid-slot", small: "home:pile" }, "medium", 0],
+    ["2", { big: "base-slot", medium: "home:pile", small: "home:pile" }, "big", 0],
+    ["3", { wide: "whole", half: "home:pile" }, "wide", 0],
+    ["3", { wide: "split-left", half: "split-right" }, "wide", 0],
+    ["3", { wide: "split-left", half: "split-right" }, "half", 0],
+    ["4", { one: "stair-1", two: "stair-2", three: "stair-3" }, "two", 2],
+    ["4", { one: "stair-1", two: "stair-2", three: "stair-3" }, "three", 2],
+    ["5", { big: "base-slot", left: "mid-left", right: "mid-right", small: "top-left" }, "small", 0],
+    ["5", { big: "base-slot", left: "mid-left", right: "mid-right", small: "top-right" }, "small", 0],
+    ["5", { big: "base-slot", left: "mid-left", right: "mid-right", small: "home:pile" }, "left", 0],
+    ["7", { one: "stair-1", two: "stair-2", three: "stair-3", rack: "mount", dot: "bridge-2" }, "three", 3],
+    ["7", { one: "stair-1", two: "stair-2", three: "bridge-1", rack: "mount", dot: "bridge-2" }, "dot", 3],
+    ["7", { one: "stair-1", two: "stair-2", three: "bridge-1", rack: "mount", dot: "bridge-2" }, "three", 3],
+    ["7", { one: "stair-1", two: "stair-2", three: "home:pile", rack: "mount", dot: "home:pile" }, "rack", 2],
+    ["8", { wide: "whole", half: "home:pile", big: "home:pile", medium: "home:pile", small: "home:pile", rack: "home:pile", dot: "home:pile" }, "wide", 0],
+    ["8", { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "bridge-core" }, "dot", 0],
+    ["8", { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "home:pile" }, "rack", 0],
+    ["8", { wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "home:pile", dot: "home:pile" }, "small", 0],
+  ];
+  for (const [room, baseAt, remId, expLi] of remCases) {
+    const prev = { at: { ...baseAt }, on: {}, seen: {} };
+    const next = { at: { ...baseAt, [remId]: "home:pile" }, on: {}, seen: {} };
+    const v = Ch1Board.render("stack", room, next, prev);
+    assert.ok(v.sourceLines.length <= 8, `stack-${room} 移除 ${remId} 行數超過 8：${v.sourceLines.length}`);
+    const hlLine = v.sourceLines[v.highlight.line - 1] || "";
+    assert.match(hlLine, /<!--.*(已移開|已拆下)/, `stack-${room} 移除 ${remId} 高亮行須為移除註解，實際：${hlLine}`);
+    assert.equal(countHl(v.html), 1, `stack-${room} 移除 ${remId} 須剛好 1 個 .hl`);
+    assert.equal((v.html.match(/<li\b/g) || []).length, expLi, `stack-${room} 移除 ${remId} 真實 <li> 數量不符`);
+  }
+
   // 疊石 4 frameHeight 至少 245px（修復 667×375 裁切）
   const s4 = Ch1Board.render("stack", "4", PuzzleStack.start("4"));
   assert.ok(s4.frameHeight >= 245, `stack-4 frameHeight 過小：${s4.frameHeight}`);
