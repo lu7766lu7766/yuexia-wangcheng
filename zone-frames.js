@@ -874,7 +874,7 @@
       if(up)list.push("升到 Lv "+up);
       if(first){grantMoonShards(1,"懸門畫廊守衛",false);list.push("月光碎片 +1")}
       const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
-      S.jobPass=true;list.push("到歇腳間可以轉職一次");
+      S.jobPass=true;
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);this.setPose(this.art?.hurt);
       s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},

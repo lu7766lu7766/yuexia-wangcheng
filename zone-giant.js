@@ -28,7 +28,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     gainHeroXp(xp);list.push("戰鬥經驗 +"+xp);
     if(first){zoneWorld(this.zoneId).solved.push("giant-guard");grantMoonShards(1,"完成"+r.name,false);list.push("月光碎片 +1")}
     const reward=Chapter1.guardReward(this.zoneId,first);list.push(...reward.list);
-    S.jobPass=true;list.push("到歇腳間可以轉職一次");
+    S.jobPass=true;
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540);
     this.setPose(this.art?.hurt);

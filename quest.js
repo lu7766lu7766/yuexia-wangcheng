@@ -1280,7 +1280,7 @@ class QuestRoom{
     if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:r.id});
       if(g){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     if(first)list.push("生命上限 +"+ROOM_HP);
-    S.jobPass=true;list.push("到歇腳間可以轉職一次");
+    S.jobPass=true;
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540); /* 守衛倒在場邊時，鏡頭也能把牠放到中間 */
     if(r.boss.settleMs){

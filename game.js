@@ -4494,7 +4494,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.quest)return this.quest.markKind?.(d)??(this.quest.fresh(d)?"new":"seen");
     if(d.id==="chest")return hallChestOpenable()?"new":"shut";
     if(d.id!=="rest"&&!roomUnlock(d.id).open)return "shut";
-    if(d.id==="rest")return this.hp<this.maxhp||canSwapJob()?"new":"seen"; /* 受傷了、或有轉職機會才用醒目的 */
+    if(d.id==="rest")return this.hp<this.maxhp?"new":"seen"; /* 受傷了才用醒目的 */
     return (d.id==="boss"?hasSeal():S.lit.includes(d.id))?"seen":"new";
   }
   buildHeroMark(){

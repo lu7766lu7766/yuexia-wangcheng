@@ -167,7 +167,7 @@ class RestRoom{
     if(this.farOpen&&Math.abs(h.x-REST_ROOM.far)<=78)return {id:"far",x:REST_ROOM.far};
     return Math.abs(h.x-REST_ROOM.exit)<=78?{id:"exit",x:REST_ROOM.exit}:null;
   }
-  fresh(p){return p.id==="font"&&(this.s.hp<this.s.maxhp||canSwapJob())}
+  fresh(p){return p.id==="font"&&this.s.hp<this.s.maxhp}
   use(p){
     const keep={hp:this.s.hp,mana:this.s.mana},back=this.s.cfg.back;
     if(p.id==="exit"){
@@ -217,9 +217,8 @@ class RestRoom{
     }});
   }
   menu(kept){
-    const can=canSwapJob(),note=can?"現在可以轉職一次，三個職業的裝備都能先比較。":"打贏任何一位守衛，就能在這裡轉職一次。";
-    const list=[["存到紀錄格",()=>openSlots("save")]];
-    if(can)list.push(["轉職",()=>openJobPanel()]);
+    const note="想換職業隨時可以換，等級和裝備都帶得走。";
+    const list=[["存到紀錄格",()=>openSlots("save")],["換職業",()=>openJobPanel()]];
     list.push(["繼續冒險",null]);
     QuestUi.card("月光泉",`<p>血和魔力都補滿了${kept?"，進度也自動存好了":""}。</p><p class="q-hint">${note}</p>`,list,"is-rest");
   }

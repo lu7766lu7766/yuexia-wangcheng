@@ -449,7 +449,7 @@
       if(up)list.push("升到 Lv "+up);
       if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的石籠放下來了")}
       const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
-      S.jobPass=true;list.push("到歇腳間可以轉職一次");
+      S.jobPass=true;
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);
       const finish=()=>{this.unlock();this.result(first,list)};
