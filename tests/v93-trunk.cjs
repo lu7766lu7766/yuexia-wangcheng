@@ -352,8 +352,9 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
     await new Promise(resolve => setTimeout(resolve, 1200));
     await route.fallback();
   });
-  await walk(page, 1030); await page.walkInput.use(); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
-  await run(page, () => { window.dockClosed = true; });
+  await walk(page, 1030); await page.walkInput.use();
+  /* 一看到在載圖就在同一格關碼頭：分兩次做的話，快轉時圖可能先到、船已經開走 */
+  await until(page, () => battleScene.quest.passage.sailing?.mode === 'load' && (window.dockClosed = true));
   await checkRestored();
   await run(page, () => { window.dockClosed = false; });
   await page.waitForTimeout(1300);
@@ -446,6 +447,7 @@ for (const mobile of [false, true]) {
         const source = start.passage.holes.find(h => h.op.to === to).cage.box;
         const frames = [];
         let snapshot, auraY;
+        window.__drawAll = true; /* 下面要讀畫面像素 */
         const rt = Phaser.GameObjects.RenderTexture.prototype, draw = rt.draw;
         rt.draw = function (list, ...args) {
           if (this === s.passageRT) snapshot = { cageBaked: list.includes(source), feet: source.y - cam.scrollY };
@@ -479,7 +481,7 @@ for (const mobile of [false, true]) {
           s.events.off('prerender', beforeCamera);
           cam.off('prerender', beforeDraw);
           s.game.events.off('postrender', afterDraw);
-          delete window.cageProbe;
+          delete window.cageProbe; window.__drawAll = false;
           const cage = s.quest.passage.holes.find(h => h.op.to === start.key);
           const support = cage.lid || s.grounds.find(g => g.body.left <= s.hero.x && g.body.right >= s.hero.x);
           return {
@@ -651,3 +653,16 @@ test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', 
   await walk(page, 150); await page.walkInput.use(); await settled(page, 'ch1-ante'); await still(page);
 });
 
+
+test('尾端寶箱的鐵柵還沒升起就走出上層迴廊，遊戲不出錯、下一間照樣能操作', { timeout: 120000 }, async t => {
+  const page = await open(t); /* open() 結束時檢查沒有任何頁面錯誤 */
+  await run(page, () => { S.lit.push('pro-01', 'pro-02', 'pro-03'); S.hallChest = false; battleScene.quest.old = true; Zones.enter('trunk-upper', 'from-east'); });
+  /* 鐵柵要 900ms 後才升：房一蓋好就換房 */
+  await page.waitForFunction(() => {
+    const q = battleScene?.quest;
+    return q?.key === 'trunk-upper' && !q.busy && battleScene.hallChest && !battleScene.hallChest.raised &&
+      Zones.edgeGo(q, 'trunk-east', 'down', Castle.openings('trunk-upper').find(o => o.to === 'trunk-east')) === true;
+  }, null, { polling: 'raf', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await settled(page, 'trunk-east');
+});
