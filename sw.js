@@ -209,7 +209,6 @@ const OFFLINE_ASSETS = [
   "assets/hd94/hero-mechanic-f-down.webp",
   "assets/hd94/hero-appraiser-m-down.webp",
   "assets/hd94/hero-appraiser-f-down.webp",
-  "assets/hd94/hats/duck.webp",
   "assets/story/letter-kai.woff2",
   "assets/story/OFL.txt",
   "assets/story/hero-mechanic-f.webp",
