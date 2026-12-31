@@ -92,19 +92,13 @@ const SfxWorld=(()=>{
     repeats.set(key,{n,at:now});
     return{index:n%2,rate:[1,1.035,.97,1.018][n%4],gain:n<3?1:n===3?.85:.75};
   }
-  /* 連續擊倒：每次升半音，最多四個半音；3 秒沒擊倒就歸零 */
-  let streak=0,streakAt=-1e9;
-  function killRate(now){
-    streak=now>=streakAt&&now-streakAt<=3000?Math.min(4,streak+1):0;streakAt=now;
-    return 2**(streak/12);
-  }
   /* 打到怪：接在命中聲後面 30～35 毫秒，比命中聲小；只用音訊時鐘延後，不影響停格與閃光。
-     boss＝守衛倒下：晚 0.2 秒讓開演出的重擊聲，不跟著連斬升調，滿載時也不丟 */
-  function foe(kind,killed,now,rate=1,boss=false){
+     boss＝守衛倒下：晚 0.2 秒讓開演出的重擊聲，滿載時也不丟 */
+  function foe(kind,killed,now,boss=false){
     const key=killed?dieKey(kind,boss):materialOf(kind)&&foeKey(materialOf(kind));
     if(!key)return false;
     const v=vary(killed?"die":key,now),guard=killed&&boss; /* 不同種的怪一起倒，也算同一串，越後面越小聲 */
-    return playSfx(key,{low:!guard,delay:guard?.2:killed?.035:.03,index:v.index,gain:guard?1:v.gain,rate:guard?1:killed?rate:v.rate,jitter:killed?.006:.015});
+    return playSfx(key,{low:!guard,delay:guard?.2:killed?.035:.03,index:v.index,gain:guard?1:v.gain,rate:guard?1:v.rate,jitter:killed?.006:.015});
   }
 
   /* 進了房間先把這裡用得到的聲音在背景抓好（不算進第一次載入） */
@@ -127,5 +121,5 @@ const SfxWorld=(()=>{
   setInterval(warm,400);
   const allKeys=()=>[...FLOORS.flatMap(f=>WHO.map(w=>stepKey(f,w))),...MATERIALS.map(foeKey),...DIES.map(k=>dieKey(k)),...DUAL.map(k=>dieKey(k,true)),
     "hero-fall-m","hero-fall-f","loot-rare","loot-legend","goldimp-in","goldimp-out"]; /* 金色信鬼的兩聲先備好，事件還沒接 */
-  return{MATERIAL,MATERIALS,DIES,DUAL,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,dieKey,fallKey,crossed,gait,run,carry,wolf,vary,killRate,foe,needed,allKeys};
+  return{MATERIAL,MATERIALS,DIES,DUAL,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,dieKey,fallKey,crossed,gait,run,carry,wolf,vary,foe,needed,allKeys};
 })();

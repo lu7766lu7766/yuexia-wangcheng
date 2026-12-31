@@ -84,7 +84,7 @@ test('新增聲音都有登記、總量 3 MB 內、有列進離線清單、不�
   assert.ok(bytes <= 3 * 1024 * 1024, bytes + ' bytes');
 });
 
-test('連打輪流換版本、第 4 聲起小聲；連續擊倒升半音、最多 4 個、3 秒歸零', () => {
+test('連打輪流換版本、第 4 聲起小聲', () => {
   const { W, played } = loadWorld();
   for (let i = 0; i < 6; i++) W.foe('skeleton', false, 1000 + i * 200);
   assert.deepEqual(played.map(p => p.index), [0, 1, 0, 1, 0, 1]);
@@ -93,12 +93,6 @@ test('連打輪流換版本、第 4 聲起小聲；連續擊倒升半音、最�
   W.foe('skeleton', false, 9000);
   assert.equal(played.at(-1).gain, 1, '隔超過 1 秒重新算');
   assert.ok(played.every(p => p.delay >= .02 && p.delay <= .04 && p.low), '接在命中聲後 20～40 毫秒');
-
-  const semis = now => Math.round(12 * Math.log2(W.killRate(now)));
-  assert.deepEqual([0, 500, 1000, 1500, 2000, 2500, 3000].map(semis), [0, 1, 2, 3, 4, 4, 4]);
-  assert.equal(semis(6000), 4, '剛好 3 秒還算連著');
-  assert.equal(semis(9001), 0, '超過 3 秒歸零');
-  assert.equal(semis(9500), 1);
 });
 
 test('落地格判斷：踩到才算一次，跳太多格當重新起步', () => {
