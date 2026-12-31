@@ -4338,6 +4338,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.cameras.main.setDeadzone(72, 160);
     /* 一個畫面就放得下的房間：主角沒走進右側按鍵區以前鏡頭不動，整間和目標一次看得到 */
     if(this.padR&&this.worldW<=1170){this.cameras.main.setFollowOffset(290,0);this.cameras.main.setDeadzone(0,160)}
+    if(typeof FieldRoom!=="undefined")FieldRoom.view(this);
 
     /* 輸入：方向鍵/WASD＋空白跳＋Z/J 攻擊（觸控走 BattleInput） */
     this.input.keyboard.disableGlobalCapture();

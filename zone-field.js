@@ -3,6 +3,12 @@
    房間資料多一欄 rise（往上長幾像素）：地面永遠是 GROUND_Y，鏡頭與世界的上緣跟著往上移；沒寫的房間一點都不變。
    場地裡沒有解謎，只有路、怪、寶箱，和一條從上面打通的捷徑。樣板：城牆外壁（城外棧道正上方）。 */
 const FieldRoom={
+  /* 鏡頭：在高層時把人放在畫面中下方，才不會被上緣的目標文字和小地圖擋住；離開後恢復原樣 */
+  view(s){
+    const cam=s.cameras.main,up=(s.rise||0)>0;
+    if(!cam||!!cam.fieldView===up)return;
+    cam.fieldView=up;cam.setFollowOffset(cam.followOffset.x,up?125:0);cam.setDeadzone(cam.deadzone?.width||72,up?90:160);
+  },
   /* 遠景：圖放大一點，人往上爬時跟著慢慢往下移，最上層看得到圖的頂端 */
   backdrop(s,im,d){
     const need=540+Math.min(260,d.rise*.36),k=need/im.displayHeight;

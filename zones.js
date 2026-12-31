@@ -246,7 +246,7 @@ const Zones={
       s.padR=nextDef.padR??(!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0);
       const rise=s.rise=nextDef.rise||0; /* 探索場地往上長的高度（zone-field.js） */
       s.physics.world.setBounds(0,-rise,s.worldW,540+rise);
-      s.cameras.main.setBounds(-s.padL,-rise,s.worldW+s.padL+s.padR,540+rise);
+      s.cameras.main.setBounds(-s.padL,-rise,s.worldW+s.padL+s.padR,540+rise);FieldRoom.view(s);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
       if(s.mobGroundCollider){s.physics.world.removeCollider(s.mobGroundCollider);s.mobGroundCollider=null}
       if(s.heartGroundCollider){s.physics.world.removeCollider(s.heartGroundCollider);s.heartGroundCollider=null}
