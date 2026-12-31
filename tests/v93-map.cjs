@@ -187,7 +187,7 @@ test('新遊戲不可洩漏沒去過的房間與遠距走廊', async t => {
   assert.deepEqual(st.rooms, ['trunk-hall'], '新遊戲只畫目前房間');
   assert.deepEqual(st.farCorridors, [], '沒去過目的地前不畫遠距走廊');
   assert.equal(st.secretShown, 0, '沒去過前不洩漏飛行密室通道');
-  assert.equal(st.allBuilt, 118, '118 房分母不可改變'); /* v94 ＋二十間跑圖房、城門歇腳間 */
+  assert.equal(st.allBuilt, 124, '124 房分母不可改變'); /* v94 ＋二十六間跑圖房、城門歇腳間 */
   assert.ok(st.stubs.some(s => s.id === 'ch1-lift|trunk-hall' && s.pass === 'ride'), '只畫自家牆邊的升降籠記號');
 });
 
@@ -195,7 +195,7 @@ test('全開存檔：遠距走廊不穿過任何房間格子，交會不相通�
   const page = await open(t);
   await openAllGates(page);
   const total = await visitAll(page);
-  assert.equal(total, 118);
+  assert.equal(total, 124);
   await page.evaluate(() => showMap());
 
   const check = await page.evaluate(() => {
@@ -240,7 +240,7 @@ test('全開存檔：遠距走廊不穿過任何房間格子，交會不相通�
     return { roomCount: rooms.length, farCount: far.length, hits, nonOrtho, totalHops, totalCross, text, legendItems };
   });
 
-  assert.equal(check.roomCount, 118);
+  assert.equal(check.roomCount, 124);
   assert.ok(check.farCount >= 10, '遠距走廊要畫出跨距離的路，實際：' + check.farCount);
   assert.deepEqual(check.nonOrtho, [], '走廊應為正交折線');
   assert.deepEqual(check.hits, [], '走廊線不可穿過任何房間格子');

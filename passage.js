@@ -714,7 +714,7 @@ const Passage={
     if(!op.stopOnly)return PASSAGE.board;
     const h=s.hero,near=s.mobs?.getChildren().some(m=>m.active&&m.visible&&m.body?.enable&&!m.getData("dead")&&!m.getData("practice")&&
       Math.abs(m.x-h.x)<PASSAGE.foeNear&&Math.abs(m.body.bottom-h.body.bottom)<140);
-    return near?PASSAGE.boardFoe:PASSAGE.boardWalk},
+    return op.dwell||(near?PASSAGE.boardFoe:PASSAGE.boardWalk)}, /* dwell：解謎房裡的籠子，站著想題目時不會被載走 */
   board(room,H,time,dt){
     const s=room.s,b=s.hero.body,C=H.cage,x=s.hero.x;
     const over=x>H.x0+12&&x<H.x1-12;

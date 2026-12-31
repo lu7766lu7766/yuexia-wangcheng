@@ -97,7 +97,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms, 118); /* v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間）、城門歇腳間 */
+  assert.equal(r.rooms, 124); /* v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
   assert.deepEqual(r.pending, []);
   /* 只剩 v92 就有的四個舊開口（升降台、大門、守衛廳大門），城門改好後會再減少；通路引擎不可再加新的 */
   assert.deepEqual(r.tele, ['belfry1.to-court', 'court.to-belfry', 'court.to-square', 'square.exit'], '本版不可新增 teleport');
@@ -221,7 +221,7 @@ test('B 疊石庭塔頂石槽：解開前地面進不了石槽；跳三階石台
   const page = await open(t);
   await enter(page, 'stack-2', 'from-1');
   await walk(page, 420); await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowLeft');
-  let at = await where(page); assert.equal(at.room, 'stack-2'); assert.ok(at.x >= 300, `地面穿進石槽了 x=${at.x}`);
+  let at = await where(page); assert.equal(at.room, 'stack-2'); assert.ok(at.x >= 278, `地面穿進石槽了 x=${at.x}`); /* v94：槽口收窄到 84（左牆右緣 279） */
   await solve(page, 'ch1-stack', ['stack-2']);
   await enter(page, 'stack-3', 'from-2');
   at = await where(page); assert.equal(at.y, 362);

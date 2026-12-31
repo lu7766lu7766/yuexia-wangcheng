@@ -663,7 +663,7 @@ const Castle={
       ||(k.startsWith("c1g-empty-")&&toZone!=="ch1-giant")
       ||((k.startsWith("f-card-")||k.startsWith("f-pic-")||k.startsWith("f-frame-"))&&toZone!=="ch1-frames")
       ||(k.startsWith("z-cv-")&&!keepZCv)
-      ||(withFoes&&(k.startsWith("quest-ledge-")||k.startsWith("p93-")||k.startsWith("stone-pit-")||k.startsWith("stone-slab-")||/^foe-/.test(k)));
+      ||(withFoes&&(k.startsWith("quest-ledge-")||k.startsWith("p93-")||k.startsWith("stone-pit-")||k.startsWith("stone-slab-")||/^(run-(art|g)|foe)-/.test(k))); /* 跑圖房的道具圖：下一間用不到就放掉 */
   },
   allZoneKeys(){
     const s=new Set();

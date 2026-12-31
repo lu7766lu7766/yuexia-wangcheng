@@ -409,7 +409,7 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
   /* 解開以後歸位鈴不拆 */
   await d.move('foot', 400, 715); await d.move('body', 495, 840); await d.move('head', 590, 970); await d.act(1100); await d.untilSolved('giant-2');
   await enter(d, 'giant-2', 'to-1'); await d.shot('r02-revisit');
-  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：過了深谷，往右走');
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：到對岸搭升降籠（往右是支線）'); /* v94：主線過了深谷改搭籠去巨人腳下 */
   await d.act(270); await d.wait(400); assert.equal(await d.at('foot'), 'slot_foot');
   /* 回來的路：按拉桿叫牠扛過去，對岸的柱子扛回來 */
   await d.act(1100); await d.page.waitForFunction(() => battleScene.quest.riding); await d.idle(); await d.wait(1500);
@@ -464,8 +464,8 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   await enter(d, 'giant-6', 'to-7'); /* v92 樓梯前有低石樑：從後面進房（停在煞車地板 1055），跳過落井 1090～1210 去測石縫 */
   await d.walk(1060, 14);
   const jr = await d.hold(1); await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.x > 1215 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await jr(); });
-  let release = await d.hold(1); await d.wait(700); await release();
-  assert.ok((await d.info()).x < 1270, '人形鑽不過石縫');
+  let release = await d.hold(1); await d.wait(1600); await release();
+  assert.ok((await d.info()).x < 1510, '人形鑽不過石縫'); /* v94：房間加寬接升降籠，石縫移到 1550 */
   await d.shot('r06-crack');
   await page.evaluate(() => { grantAbility('wolf', 'test'); battleScene.mana = 100; });
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');
@@ -480,7 +480,7 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   assert.ok(await page.evaluate(() => zoneWorld('ch1-giant').chests.includes('giant-chest')), '寶箱打開');
   await d.talk(); await page.evaluate(() => { if (QuestUi.open) QuestUi.close(); });
   await d.leave(-1, 'giant-6');
-  const i = await d.info(); assert.ok(i.x > 1100 && i.x < 1270, '回到石縫這一側：' + JSON.stringify(i));
+  const i = await d.info(); assert.ok(i.x > 1340 && i.x < 1510, '回到石縫這一側：' + JSON.stringify(i)); /* v94：石縫移到 1550 */
 });
 
 test('石巨人援護旗標：打贏石巨人之廳的守衛前 hasGiant 為假，打贏後為真', { timeout: 300000 }, async t => {

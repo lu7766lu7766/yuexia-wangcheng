@@ -20,8 +20,10 @@ const SAVE_LAMPS={
   /* 主幹與第 1 章 */
   "trunk-hall":1290,"ch1-fork":650,"ch1-ante":1075,
   "stack-1":1400,"stack-7":125,"stack-8":125,
-  "frames-1":660,"frames-5":150,"frames-8":140,
-  "giant-1":630,"giant-5":160,"giant-8":140
+  "frames-1":660,"frames-5":90,"frames-8":90,
+  "giant-1":630,"giant-5":85,"giant-8":140,
+  /* 第 1 章跑圖房：高潮之前一盞 */
+  "stack-r1":2660,"stack-r2":1190,"frames-r1":1150,"frames-r2":1620,"giant-r1":540,"giant-r2":1250
 };
 /* reach＝左右多近算走到；above／below＝腳底離燈座多高多低以內（在別層跳過去不算） */
 const SAVE_LAMP={reach:46,stand:40,above:130,below:30,h:124,fall:1100,fallCalm:500,fallOld:1600,fallOldCalm:900,skipAfter:250};

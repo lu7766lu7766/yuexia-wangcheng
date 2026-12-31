@@ -113,7 +113,7 @@ const R1_UP = [{ jump: 385, until: 460 }, { jump: 525, until: 640 }, { jump: 712
 const R2 = [{ to: 520 }, { wait: moverX('ferryA', '<', 602) }, { jump: 535, until: 660 }, { wait: moverX('ferryA', '>', 775) + '&&' + moverX('ferryB', '<', 935) }, { jump: 850, until: 990 },
   { wait: moverX('ferryB', '>', 1030) }, { jump: 1110, until: 1230 }, { to: 1270 }, { wait: spikesDone('sp1') }, { to: 1490 }, { wait: spikesDone('sp2') }, { to: 1860 },
   { wait: moverX('ferryC', '<', 1930) }, { jump: 1880, until: 1990 }, { wait: moverX('ferryC', '>', 2045) }, { jump: 2160, until: 2290 }, { to: 2520 }];
-const R2_UP = [{ jump: 345, until: 440 }, { jump: 480, until: 640 }, { wait: "q.thing('lift').ledge.top>245" }, { jump: 680, until: 860 }, { wait: "q.thing('lift').ledge.top<156" }, { jump: 895, until: 1060 }];
+const R2_UP = [{ jump: 345, until: 440 }, { jump: 480, until: 640 }, { wait: "q.thing('lift').ledge.top>245" }, { jump: 680, until: 860 }, { wait: "q.thing('lift').ledge.top<171" }, { jump: 895, until: 1060 }];
 const R3 = [{ jump: 2500, dir: 'left', until: 2310 }, { to: 1720 }, { jump: 1698, dir: 'left', until: 1610 }, { jump: 1560, dir: 'left', until: 1460 }, { to: 1010 },
   { jump: 985, dir: 'left', until: 870 }, { jump: 825, dir: 'left', until: 720 }, { to: 560 }];
 const R3_UP = [{ jump: 2305, dir: 'left', until: 2200 }, { jump: 2165, dir: 'left', until: 2050 }, { jump: 1995, dir: 'left', until: 1860 }, { jump: 1812, dir: 'left', until: 1680 },

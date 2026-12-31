@@ -35,7 +35,7 @@ const die = page => page.evaluate(() => { const s = battleScene; s.invulnUntil =
 const castle = page => page.evaluate(() => { const c = Castle.world(); return { savepoint: c.savepoint || null, lamps: c.lamps || [] }; });
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
-test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳另加跑圖房、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
+test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳與第 1 章三區另加跑圖房、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const bad = [], count = {};
