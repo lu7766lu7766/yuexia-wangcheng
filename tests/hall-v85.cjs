@@ -175,7 +175,7 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
   const page = await open(t);
   const r = await page.evaluate(() => {
     const z = Castle.zone('pro-02');
-    const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open', 'room-reset'];
+    const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open'];
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]), tex: Object.values(HALL_TEX),
       sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
@@ -291,15 +291,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
 test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 房；守衛門鎖著；密室要變霧', { timeout: 150000 }, async t => {
   const page = await open(t);
   /* v95：底層大廳地上的缺口掉下去就是第 1 房（不是開課程面板） */
-  await walk(page, 1300);
-  await page.keyboard.down('ArrowLeft');
-  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowLeft'); }
+  await page.keyboard.down('ArrowRight');
+  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowRight'); }
+  await walk(page, 900); await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.body.bottom > 460); /* 會先落在石台上：走下來 */
   await press(page, 'to-guard');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1', '守衛門鎖著');
   await page.waitForTimeout(300);
-  await walk(page, 420);
-  await climb(page, [[420, 300, 360], [215, 150, 250], [200, 270, 140]], 285, 'trunk-hall');
-  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 150, '回到大廳缺口旁');
+  await climb(page, [[880, 760, 360], [700, 620, 250], [660, 730, 140]], 740, 'trunk-hall');
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 500) < 200, '回到大廳缺口旁');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
   /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */

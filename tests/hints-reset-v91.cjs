@@ -394,8 +394,7 @@ test('v95 全城沒有歸位鈴；有盤面的解謎房右上角都有重置鍵'
       const walk = list => { for (const o of list) {
         if (o.type === 'Container') walk(o.list);
         else if (o.type === 'Text' && /歸位鈴|重置鈴/.test(o.text)) out.push('文字 ' + o.text);
-        /* 試煉場的「回入口」鈴借同一張圖：它是送人回入口，不是重置盤面 */
-        else if (/reset-bell/.test(o.texture?.key || '') && !q.things.some(x => x.type === 'homebell')) out.push('鈴圖 ' + o.texture.key);
+        else if (/reset-bell/.test(o.texture?.key || '')) out.push('鈴圖 ' + o.texture.key);
       } };
       walk(battleScene.children.list);
       for (const o of q.things) {

@@ -248,13 +248,25 @@ test('主幹壁龕：高處要化蝠飛到、矮牆要化狼鑽過才打得開�
   assert.deepEqual(await chests(), ['trunk-bat', 'trunk-wolf']);
 });
 
-test('試煉場斷橋與鐵柵之間按上回得了入口', { timeout: 120000 }, async t => {
+test('試煉場：過得去之後風停、鐵柵升起，用人形就走得回入口；沒過去以前照擋', { timeout: 120000 }, async t => {
   const page = await open(t);
   await jumpTo(page, 'trial-field', 'fromHall');
-  await run(page, () => { battleScene.hero.setPosition(830, 470); battleScene.syncHeroBody(); battleScene.quest.lastX = 830; }); await page.waitForTimeout(300);
-  await press(page, 'ArrowUp'); await page.waitForTimeout(500);
-  await page.waitForTimeout(1500); /* 落在籠子旁邊，站著不會被載走 */
-  assert.deepEqual(await run(page, () => [battleScene.quest.key, Math.round(battleScene.hero.x)]), ['trial-field', 290]);
+  const walls = () => run(page, () => battleScene.quest.walls.filter(w => w.x === 520 || w.x === 960).map(w => w.on()));
+  assert.deepEqual(await walls(), [true, true]);
+  /* 過了斷橋、還沒過鐵柵 */
+  await run(page, () => { battleScene.hero.setPosition(830, 470); battleScene.syncHeroBody(); battleScene.quest.lastX = 830; });
+  await page.waitForFunction(() => !battleScene.quest.walls.find(w => w.x === 520).on());
+  assert.deepEqual(await walls(), [false, true]);
+  await page.waitForTimeout(800); assert.deepEqual(await walls(), [false, true]);
+  /* 從最裡面走回來：穿過鐵柵、跳過斷橋 */
+  await run(page, () => { battleScene.hero.setPosition(1110, 470); battleScene.syncHeroBody(); battleScene.quest.lastX = 1110; });
+  await page.waitForFunction(() => !battleScene.quest.walls.find(w => w.x === 960).on());
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => battleScene.hero.x < 632, null, { polling: 'raf', timeout: 10000 });
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene.hero.x < 400 && battleScene.hero.body.blocked.down, null, { polling: 'raf', timeout: 10000 });
+  await page.keyboard.up('Space'); await page.keyboard.up('ArrowLeft');
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, battleScene.form]), ['trial-field', '人']);
 });
 
 test('換房收尾：飛行狀態走進剛用能力穿過的出口或禁變身房，落地是人形、沒有殘留速度', { timeout: 120000 }, async t => {
