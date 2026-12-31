@@ -31,7 +31,7 @@ const GEAR=[
  {id:"b-iron",slot:"boots",rare:1,name:"鐵壁重靴",icon:"hd78/i-b-iron",drop:{gargoyle:2},good:"受傷 −20%、生命 +15%",bad:"移動 −10%",tone:0xd8b27a,mod:{taken:.8,hp:1.15,speed:.9}},
  {id:"b-gold",slot:"boots",rare:1,name:"尋寶短靴",dir:"hd78",drop:{imp:1.5},good:"移動 +8%、掉寶機率 ×1.2",tone:0xffcf5a,mod:{speed:1.08,luck:.2}},
  {id:"b-spike",slot:"boots",rare:1,name:"釘刺戰靴",dir:"hd78",drop:{skeleton:2},good:"跳起來攻擊 +30%",tone:0xff6b5a,mod:{air:.3}},
- {id:"b-slip",slot:"boots",rare:2,name:"兔子拖鞋",dir:"hd78",drop:{grimoire:1},good:"移動 +12%、擊倒回 4 生命",tone:0xffb3d1,mod:{speed:1.12,killHp:4}},
+ {id:"b-slip",slot:"boots",rare:2,name:"兔子拖鞋",dir:"hd78",shoe:"slipper",drop:{grimoire:1},good:"移動 +12%、擊倒回 4 生命",tone:0xffb3d1,mod:{speed:1.12,killHp:4}},
  {id:"b-star",slot:"boots",rare:3,name:"流星長靴",dir:"hd78",drop:{"pro-02":20,boss:4},good:"移動 +25%、重擊喘息 −25%",tone:0xa9c8ff,mod:{speed:1.25,rest:.75}},
  {id:"c-ask",slot:"charm",rare:0,name:"提問護符",icon:"hd78/i-c-ask",base:true,good:"每秒回魔 +4",tone:0x6fb4ff,mod:{regen:4}},
  {id:"c-fire",slot:"charm",rare:1,name:"火靈",icon:"hd78/i-c-fire",drop:{skeleton:2},good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},

@@ -266,6 +266,7 @@ const OFFLINE_ASSETS = [
   "assets/hd94/hats/mason.webp",
   "assets/hd94/hats/stonehelm.webp",
   "assets/hd94/hats/crown.webp",
+  "assets/hd94/hats/slipper.webp",
   "assets/sfx94/hero-fall-m-1.mp3",
   "assets/sfx94/hero-fall-m-2.mp3",
   "assets/sfx94/hero-fall-f-1.mp3",

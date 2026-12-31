@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""量出主角每一格動作圖的頭部位置，寫進 hats.js 的 HEAD_ANCHORS。
+"""量出主角每一格動作圖的頭部與雙腳位置，寫進 hats.js 的 HEAD_ANCHORS、FOOT_ANCHORS。
 
 每格是 [x, y, 角度, 半徑]，都是素材像素：x,y＝頭顱中心（不含馬尾、長髮），
 角度＝頭往前低為正（跟 gear.js 的 WEAPON_ANCHORS 同一個方向），半徑＝頭顱半寬。
@@ -9,10 +9,17 @@
 直接照各格的站高換算（同一個人，頭的大小只跟畫圖比例有關，才不會忽大忽小）。
 比對不準的格子寫在下面的 MANUAL（看檢查圖改）。
 
+雙腳：每格兩隻腳 [x, y, 角度, 腳長]，x,y＝腳踝中心，角度＝腳尖往下為正，腳長是負的代表腳尖朝左（拖鞋左右翻）；
+看不到的那隻填 0。腳小又常被披風、袍子蓋住，樣板比對不可靠，所以是看圖標的：
+tools/foot-marks.json 每隻腳記鞋底的 [腳跟x, 腳跟y, 腳尖x, 腳尖y]（素材像素，朝左多一個 -1），這裡換算。
+標記只決定位置（兩點中間＝鞋底中心）和方向；腳長跟頭半徑一樣，每個角色固定、照各格站高換算，才不會忽大忽小。
+
 用法（需要 numpy、pillow、opencv-python-headless，建在暫存資料夾即可）：
   python3 tools/head-anchors.py                      比對、套手動修正、更新 hats.js
   python3 tools/head-anchors.py --check 資料夾        另外畫出檢查圖（圈＝頭顱，線＝臉朝向）
   python3 tools/head-anchors.py --raw 資料夾          檢查圖只畫比對結果，不套手動修正
+  python3 tools/head-anchors.py --feet-only           只更新 FOOT_ANCHORS（不必重新比對頭）
+  python3 tools/head-anchors.py --check-feet 資料夾   畫出拖鞋疊在每一格上的檢查圖
 """
 import argparse, json, math, os, re, sys
 
@@ -236,18 +243,93 @@ def apply_manual(raw):
     return out
 
 
-def write_js(table):
+# 拖鞋圖的規格（跟 hats.js 的 SLIPPER_ART 一致）：96×64、面向右、腳踝 (34,20)、腳長 72
+SHOE = {"x": 34, "y": 20, "len": 72, "sole": 56, "mid": 48, "grow": 1.1}
+# 站高 300 時的腳長（素材像素）
+FOOT_LEN = {"builder-m": 50, "builder-f": 45, "mechanic-m": 48, "mechanic-f": 44, "appraiser-m": 40, "appraiser-f": 36}
+
+
+def foot_table():
+    """鞋底的腳跟、腳尖 → [腳踝x, 腳踝y, 角度, 腳長]。"""
+    with open(os.path.join(ROOT, "tools", "foot-marks.json"), encoding="utf-8") as f:
+        marks = json.load(f)
+
+    def one(m, length):
+        if not m:
+            return 0
+        hx, hy, tx, ty = m[:4]
+        left = len(m) > 4
+        d = math.hypot(tx - hx, ty - hy)
+        ux, uy = (tx - hx) / d, (ty - hy) / d
+        vx, vy = (-uy, ux) if left else (uy, -ux)  # 從鞋底往腳背的方向
+        back = (SHOE["mid"] - SHOE["x"]) / SHOE["len"] * length
+        up = (SHOE["sole"] - SHOE["y"]) / SHOE["len"] * length
+        angle = math.degrees(math.atan2(uy, -ux if left else ux))
+        x, y = (hx + tx) / 2 - ux * back + vx * up, (hy + ty) / 2 - uy * back + vy * up
+        return [round(x), round(y), round(angle), round(-length if left else length)]
+
+    new, air = game_tables()
+    out = {}
+    for art in ARTS:
+        if art not in marks:
+            continue
+        out[art] = {}
+        for action, row in marks[art].items():
+            got = frames(art, action, new, air)
+            out[art][action] = [[one(m, FOOT_LEN[art] * stature / 300) for m in feet] for (_, stature), feet in zip(got, row)]
+    return out
+
+
+def write_block(name, tag, table):
     path = os.path.join(ROOT, "hats.js")
     src = read("hats.js")
-    lines = []
-    for art in ARTS:
-        lines.append(f'"{art}":' + json.dumps(table[art], separators=(",", ":")))
-    block = "/*HEAD_BEGIN*/\nconst HEAD_ANCHORS={\n" + ",\n".join(lines) + "};\n/*HEAD_END*/"
-    src, n = re.subn(r"/\*HEAD_BEGIN\*/.*?/\*HEAD_END\*/", lambda _: block, src, flags=re.S)
+    lines = [f'"{art}":' + json.dumps(table[art], separators=(",", ":")) for art in ARTS if art in table]
+    block = f"/*{tag}_BEGIN*/\nconst {name}={{\n" + ",\n".join(lines) + f"}};\n/*{tag}_END*/"
+    src, n = re.subn(rf"/\*{tag}_BEGIN\*/.*?/\*{tag}_END\*/", lambda _: block, src, flags=re.S)
     if n != 1:
-        sys.exit("hats.js 找不到 HEAD_BEGIN／HEAD_END 標記")
+        sys.exit(f"hats.js 找不到 {tag}_BEGIN／{tag}_END 標記")
     with open(path, "w", encoding="utf-8") as f:
         f.write(src)
+
+
+def draw_feet(table, out_dir):
+    """拖鞋疊上每一格（裁腳那一段），一頁 12 格。"""
+    new, air = game_tables()
+    os.makedirs(out_dir, exist_ok=True)
+    shoe = np.array(Image.open(os.path.join(ROOT, "assets/hd94/hats/slipper.webp")).convert("RGBA")).astype(np.float32)
+    for art, actions in table.items():
+        tiles = []
+        for action, row in actions.items():
+            for i, ((frame, _), feet) in enumerate(zip(frames(art, action, new, air), row)):
+                view = flat(frame, 150)
+                for foot in feet:
+                    if not foot:
+                        continue
+                    x, y, a, length = foot
+                    face = -1 if length < 0 else 1
+                    k = abs(length) / SHOE["len"] * SHOE["grow"]
+                    t = math.radians(a * face)
+                    R = np.float32([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]]) @ np.float32([[face, 0], [0, 1]]) * k
+                    off = np.float32([x, y]) - R @ np.float32([SHOE["x"], SHOE["y"]])
+                    layer = cv2.warpAffine(shoe, np.column_stack([R, off]), (frame.shape[1], frame.shape[0]), flags=cv2.INTER_LINEAR, borderValue=0)
+                    al = layer[..., 3:4] / 255
+                    view = layer[..., :3] * al + view * (1 - al)
+                ys, xs = np.nonzero(frame[..., 3] > 60)
+                top = ys.min() if action == "down" else int(ys.min() + (ys.max() - ys.min()) * .42)
+                xs = xs[ys >= top]
+                crop = view[top:ys.max() + 12, max(0, xs.min() - 10):xs.max() + 10].clip(0, 255).astype(np.uint8)
+                k = min(450 / crop.shape[1], 360 / crop.shape[0], 3)
+                crop = cv2.resize(crop, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+                tile = np.full((360, 450, 3), 60, np.uint8)
+                tile[:crop.shape[0], :crop.shape[1]] = crop[:360, :450]
+                cv2.putText(tile, f"{action} {i}", (6, 350), cv2.FONT_HERSHEY_SIMPLEX, .7, (255, 230, 90), 2, cv2.LINE_AA)
+                cv2.rectangle(tile, (0, 0), (449, 359), (255, 255, 255), 1)
+                tiles.append(tile)
+        for p in range(0, len(tiles), 12):
+            page = np.full((1080, 1800, 3), 30, np.uint8)
+            for j, v in enumerate(tiles[p:p + 12]):
+                page[(j // 4) * 360:(j // 4) * 360 + 360, (j % 4) * 450:(j % 4) * 450 + 450] = v
+            Image.fromarray(page).save(os.path.join(out_dir, f"{art}-{p // 12}.png"))
 
 
 def draw(table, out_dir, scores=None, hat=None):
@@ -298,7 +380,15 @@ def main():
     p.add_argument("--raw", help="只畫比對結果（不套手動修正）")
     p.add_argument("--cache", help="比對結果存這個檔，下次直接讀（改手動修正時省時間）")
     p.add_argument("--hat", help="檢查圖改成疊上這張帽子圖")
+    p.add_argument("--feet-only", action="store_true", help="只更新雙腳表")
+    p.add_argument("--check-feet", help="拖鞋檢查圖輸出資料夾")
     args = p.parse_args()
+    feet = foot_table()
+    write_block("FOOT_ANCHORS", "FOOT", feet)
+    if args.check_feet:
+        draw_feet(feet, args.check_feet)
+    if args.feet_only:
+        return
     if args.cache and os.path.exists(args.cache):
         with open(args.cache) as f:
             raw, scores = json.load(f)
@@ -310,7 +400,7 @@ def main():
     if args.raw:
         draw(raw, args.raw, scores)
     table = apply_manual(raw)
-    write_js(table)
+    write_block("HEAD_ANCHORS", "HEAD", table)
     if args.check:
         draw(table, args.check, hat=args.hat)
 
