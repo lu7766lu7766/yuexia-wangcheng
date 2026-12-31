@@ -6,7 +6,7 @@ const BOSS_FALL={tremble:1700,burn:1500,sink:950,wait:3000,step:420,rest:900};
 const ROOM_HP=4; /* 每點亮一間房，生命上限固定加這麼多（算完職業、裝備、等級之後才加） */
 function roomHpBonus(){return ROOM_HP*validLit(S.lit||[]).length}
 const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,cage:100,font:585,far:890,farX:2340,art:"assets/hd80/"}; /* far：歇腳間第二扇門；farX：長廊另一頭的落點（第 4、5 間之間，不在任何門口） */
-const REST_TEX={"rest-room":"assets/hd80/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
+const REST_TEX={"rest-room":"assets/hd95/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
 const REST_FAR_NEED=2;
 
 const WORLD_SCENE={

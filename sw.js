@@ -866,7 +866,7 @@ const OFFLINE_ASSETS = [
   "assets/hd78/w-mechanic-6.webp",
   "assets/hd78/w-mechanic-7.webp",
   "assets/hd80/rest-font.webp",
-  "assets/hd80/rest-room.webp",
+  "assets/hd95/rest-room.webp",
   "assets/hd81/foe-gargoyle.webp",
   "assets/hd81/foe-grimoire.webp",
   "assets/hd81/foe-imp.webp",

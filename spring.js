@@ -2,7 +2,7 @@
 /* v95 歇腳間變成普通房間：跳進地板的缺口就到，踩著左邊的石台跳回去，不換場景、不搭籠子。
    這裡只有「月光泉」這個零件；血魔補滿、存檔、開選單的演出沿用 world.js 的 RestRoom（沒開大地圖的長廊模式還在用它）。
    載入順序：zones.js 之前（房間資料要用 springRoom）。 */
-const SPRING_ART={"rest-bg-room":"assets/hd80/rest-room.webp","rest-bg-font":"assets/hd80/rest-font.webp"}; /* 名字帶 -bg-：離開歇腳間就會收掉 */
+const SPRING_ART={"rest-bg-room":"assets/hd95/rest-room.webp","rest-bg-font":"assets/hd80/rest-font.webp"}; /* 名字帶 -bg-：離開歇腳間就會收掉 */
 const SPRING_STEPS=[{x1:175,x2:355,top:360},{x1:60,x2:235,top:250},{x1:170,x2:350,top:140}]; /* 跟骸骨前廳同一套三階，頂口在 x285 */
 /* 大地圖上的歇腳間；沒開大地圖時是空的（照舊走 enterRest） */
 const isSpringRoom=key=>castleOn()&&!!ZONES.rooms[key]?.spring;
