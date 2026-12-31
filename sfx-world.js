@@ -1,7 +1,7 @@
 "use strict";
 /* v94 腳步與怪的聲音：對照表與觸發規則。聲音檔登記在 game.js 的 SFX_FILES（g＝進場後背景才抓）。 */
 const SfxWorld=(()=>{
-  /* 怪種 → 材質組（每組各有受傷、倒下）。沒列到的怪就沒有自己的聲音，不報錯。 */
+  /* 怪種 → 材質組（受傷聲按材質共用）。沒列到的怪就沒有受傷聲，不報錯。 */
   const MATERIAL={
     skeleton:"bone",hound:"bone",archer:"bone",
     gargoyle:"stone",boneguard:"stone",snakehead:"stone",rubble:"stone","guard-mason":"stone","guard-headless":"stone",
@@ -12,9 +12,13 @@ const SfxWorld=(()=>{
     raven:"bird",
     spider:"bug",rollbug:"bug",
     mimic:"wood",portrait:"wood","guard-frame":"wood",
-    imp:"flesh",merman:"flesh"
+    imp:"flesh",merman:"flesh",nameless:"bone"
   };
   const MATERIALS=["bone","paper","stone","ink","iron","spirit","bird","bug","wood","flesh"];
+  /* 倒下聲一種怪一個（assets/sfx94/die-<怪>）。DUAL＝小怪也當守衛的，守衛版另一個更重更長的 die-boss-<怪> */
+  const DIES=["skeleton","hound","archer","gargoyle","boneguard","rollbug","imp","merman","raven","ghost","spider","clockwork","mimic","inkslime","quill",
+    "grimoire","snakehead","rubble","portrait","ink","guard-mason","guard-frame","guard-headless","messenger","nameless"];
+  const DUAL=["skeleton","gargoyle","imp","grimoire"];
   /* 房間背景 → 地面。沒列到的一律當石頭。 */
   const FLOOR={
     "z-bg-bridge":"wood","z-bg-belfry":"wood","m-bg-map-room":"wood","h-bg-front":"wood","run-bg-rampart":"stone","run-bg-catacomb":"stone","run-bg-clockhall":"metal",
@@ -30,7 +34,8 @@ const SfxWorld=(()=>{
   const floorOf=bg=>FLOOR[bg]||FLOOR[String(bg||"").replace(/^.*?bg-/,"")]||"stone";
   const materialOf=kind=>Object.hasOwn(MATERIAL,kind)?MATERIAL[kind]:null;
   const stepKey=(floor,who)=>"step-"+floor+"-"+who;
-  const foeKey=(mat,die)=>"foe-"+mat+"-"+(die?"die":"hurt");
+  const foeKey=mat=>"foe-"+mat+"-hurt";
+  const dieKey=(kind,boss)=>DIES.includes(kind)?(boss&&DUAL.includes(kind)?"die-boss-":"die-")+kind:null;
   function roomBg(room){
     if(!room)return "";
     return (typeof Castle!=="undefined"&&Castle.roomDef?.(room)?.bg)||(typeof ZONES!=="undefined"&&ZONES.rooms[room]?.bg)||"";
@@ -92,20 +97,23 @@ const SfxWorld=(()=>{
     streak=now>=streakAt&&now-streakAt<=3000?Math.min(4,streak+1):0;streakAt=now;
     return 2**(streak/12);
   }
-  /* 打到怪：接在命中聲後面 30～35 毫秒，比命中聲小；只用音訊時鐘延後，不影響停格與閃光 */
-  function foe(kind,killed,now,rate=1){
-    const mat=materialOf(kind);
-    if(!mat)return false;
-    const key=foeKey(mat,killed),v=vary(key,now);
-    return playSfx(key,{low:true,delay:killed?.035:.03,index:v.index,gain:v.gain,rate:killed?rate:v.rate,jitter:killed?.006:.015});
+  /* 打到怪：接在命中聲後面 30～35 毫秒，比命中聲小；只用音訊時鐘延後，不影響停格與閃光。
+     boss＝守衛倒下：晚 0.2 秒讓開演出的重擊聲，不跟著連斬升調，滿載時也不丟 */
+  function foe(kind,killed,now,rate=1,boss=false){
+    const key=killed?dieKey(kind,boss):materialOf(kind)&&foeKey(materialOf(kind));
+    if(!key)return false;
+    const v=vary(killed?"die":key,now),guard=killed&&boss; /* 不同種的怪一起倒，也算同一串，越後面越小聲 */
+    return playSfx(key,{low:!guard,delay:guard?.2:killed?.035:.03,index:v.index,gain:guard?1:v.gain,rate:guard?1:killed?rate:v.rate,jitter:killed?.006:.015});
   }
 
   /* 進了房間先把這裡用得到的聲音在背景抓好（不算進第一次載入） */
   function needed(job,room){
     const floor=floorOf(roomBg(room)),kinds=typeof roomFoes==="function"&&room?roomFoes(room):[];
-    const pose=typeof ZONES!=="undefined"&&ZONES.rooms[room]?.questData?.()?.boss?.pose;
-    const mats=[...new Set([...kinds,pose].map(materialOf).filter(Boolean))];
-    return [stepKey(floor,job),stepKey(floor,"wolf"),...mats.flatMap(m=>[foeKey(m,false),foeKey(m,true)]),"loot-rare","loot-legend"];
+    const def=typeof ZONES!=="undefined"?ZONES.rooms[room]:null;
+    const boss=def?.questData?.()?.boss?.pose||(def?.nameless?"nameless":room?null:"messenger"); /* 沒有房間＝最後的信使戰 */
+    const hurts=[...new Set([...kinds,boss].map(materialOf).filter(Boolean))].map(foeKey);
+    const dies=[...kinds.map(k=>dieKey(k)),dieKey(boss,true)].filter(Boolean);
+    return [stepKey(floor,job),stepKey(floor,"wolf"),...hurts,...dies,"loot-rare","loot-legend"];
   }
   let warmed="",warmAt=0;
   function warm(){
@@ -116,7 +124,7 @@ const SfxWorld=(()=>{
     if(warmAt&&performance.now()>=warmAt){warmAt=0;try{AudioSfx.prepare(s.cfg.jobKey,needed(s.cfg.jobKey,s.quest?.key))}catch(e){}}
   }
   setInterval(warm,400);
-  const allKeys=()=>[...FLOORS.flatMap(f=>WHO.map(w=>stepKey(f,w))),...MATERIALS.flatMap(m=>[foeKey(m,false),foeKey(m,true)]),
+  const allKeys=()=>[...FLOORS.flatMap(f=>WHO.map(w=>stepKey(f,w))),...MATERIALS.map(foeKey),...DIES.map(k=>dieKey(k)),...DUAL.map(k=>dieKey(k,true)),
     "loot-rare","loot-legend","goldimp-in","goldimp-out"]; /* 金色信鬼的兩聲先備好，事件還沒接 */
-  return{MATERIAL,MATERIALS,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,crossed,gait,run,carry,wolf,vary,killRate,foe,needed,allKeys};
+  return{MATERIAL,MATERIALS,DIES,DUAL,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,dieKey,crossed,gait,run,carry,wolf,vary,killRate,foe,needed,allKeys};
 })();

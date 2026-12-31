@@ -10,7 +10,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const SFX_FILES = JSON.parse(read('game.js').match(/\/\*SFX\*\/([\s\S]*?)\/\*SFX\*\//)[1]);
-const sfxFile = (name, i) => path.join(root, `assets/sfx${SFX_FILES[name].v}`, `${name}-${i}.wav`);
+const sfxRel = (name, i) => `assets/sfx${SFX_FILES[name].v}/${name}-${i}.${SFX_FILES[name].x || 'wav'}`;
+const sfxFile = (name, i) => path.join(root, sfxRel(name, i));
 /* 之後由別人加的 13 種怪 */
 const NEW_FOES = ['hound', 'archer', 'merman', 'raven', 'ghost', 'spider', 'clockwork', 'mimic', 'inkslime', 'quill', 'snakehead', 'rubble', 'portrait'];
 
@@ -23,25 +24,47 @@ function loadWorld() {
   return { W: box.W, played };
 }
 
-test('每種怪都有材質，受傷與倒下的檔案都在', () => {
+test('每種怪受傷有材質聲、倒下有自己的聲音，守衛版另一個', () => {
   const { W, played } = loadWorld();
   const art = read('foes.js').match(/const FOE_ART=\{([\s\S]*?)\n\};/)[1];
   const drawn = [...art.matchAll(/^ {2}"?([a-z][a-z-]*)"?:\{/gm)].map(m => m[1]);
   assert.ok(drawn.length >= 10, drawn.join());
-  for (const kind of [...drawn, ...NEW_FOES, 'messenger']) {
+  const has = key => {
+    assert.ok(SFX_FILES[key], key + ' 沒登記');
+    assert.equal(SFX_FILES[key].n, 2, key + ' 版本不夠');
+    for (let i = 1; i <= 2; i++) assert.ok(fs.existsSync(sfxFile(key, i)), sfxFile(key, i));
+  };
+  const kinds = [...drawn, ...NEW_FOES, 'messenger', 'nameless'], dies = new Set();
+  for (const kind of kinds) {
     const mat = W.materialOf(kind);
     assert.ok(W.MATERIALS.includes(mat), kind + ' 沒有材質');
-    for (const die of [false, true]) {
-      const key = W.foeKey(mat, die);
-      assert.ok(SFX_FILES[key], key + ' 沒登記');
-      assert.ok(die ? SFX_FILES[key].n >= 1 : SFX_FILES[key].n >= 2, key + ' 版本不夠');
-      for (let i = 1; i <= SFX_FILES[key].n; i++) assert.ok(fs.existsSync(sfxFile(key, i)), sfxFile(key, i));
-    }
+    has(W.foeKey(mat));
+    has(W.dieKey(kind));
+    dies.add(W.dieKey(kind));
+    has(W.dieKey(kind, true));
   }
+  assert.equal(dies.size, kinds.length, '每種怪的倒下聲要不一樣');
+  /* 小怪兼守衛的四種：守衛版是另一個檔；只當守衛的就用同一個 */
+  for (const kind of ['skeleton', 'gargoyle', 'imp', 'grimoire']) assert.equal(W.dieKey(kind, true), 'die-boss-' + kind);
+  assert.equal(W.dieKey('ink', true), 'die-ink');
+  /* 房間資料裡會出場的每一種怪都要在名單裡 */
+  const rooms = fs.readdirSync(root).filter(f => /^(zone|zones|quest|run|encounters).*\.js$/.test(f)).map(read).join('');
+  for (const [, kind] of rooms.matchAll(/\[\s*-?\d+\s*,\s*['"]([a-z][a-z-]*)['"]/g))
+    if (drawn.includes(kind) || NEW_FOES.includes(kind)) assert.ok(W.DIES.includes(kind), kind);
   /* 還沒有這種怪：不出聲、不報錯 */
   assert.equal(W.foe('nobody', true, 0, 1), false);
   assert.equal(W.foe(undefined, false, 0), false);
   assert.equal(played.length, 0);
+});
+
+test('不同種的怪一起倒越後面越小聲；守衛版不降音量、不升調、晚一點出', () => {
+  const { W, played } = loadWorld();
+  for (const [i, kind] of ['skeleton', 'hound', 'raven', 'spider', 'mimic', 'ghost'].entries()) W.foe(kind, true, 1000 + i * 60, 1.12);
+  assert.deepEqual(played.map(p => p.gain), [1, 1, 1, .85, .75, .75]);
+  assert.ok(played.every(p => p.low && p.delay === .035 && p.rate === 1.12));
+  W.foe('skeleton', true, 9000, 1.26, true);
+  const boss = played.at(-1);
+  assert.deepEqual([boss.key, boss.low, boss.rate, boss.gain, boss.delay], ['die-boss-skeleton', false, 1, 1, .2]);
 });
 
 test('新增聲音都有登記、總量 3 MB 內、有列進離線清單、不算第一次載入', () => {
@@ -54,7 +77,7 @@ test('新增聲音都有登記、總量 3 MB 內、有列進離線清單、不�
     assert.equal(SFX_FILES[key].g, 1, key + ' 要在進場後背景抓');
     for (let i = 1; i <= SFX_FILES[key].n; i++) {
       bytes += fs.statSync(sfxFile(key, i)).size;
-      assert.ok(sw.includes(`assets/sfx94/${key}-${i}.wav`), key + ' 不在 sw.js');
+      assert.ok(sw.includes(`"${sfxRel(key, i)}"`), key + ' 不在 sw.js');
     }
   }
   assert.equal(fs.readdirSync(path.join(root, 'assets/sfx94')).length, keys.reduce((n, k) => n + SFX_FILES[k].n, 0));
@@ -272,7 +295,7 @@ test('怪的聲音接在命中聲後面；稀有與傳說掉寶有自己的聲�
   assert.equal(out.kind, 'skeleton');
   assert.deepEqual(out.hurt.map(h => h.key), ['hit', 'foe-bone-hurt']);
   assert.ok(out.hurt[1].delay >= .02 && out.hurt[1].delay <= .04 && out.hurt[1].low && !out.hurt[0].delay);
-  assert.deepEqual(out.die.filter(k => k === 'hit' || k.startsWith('foe-')), ['hit', 'foe-bone-die']);
+  assert.deepEqual(out.die.filter(k => k === 'hit' || /^(foe|die)-/.test(k)), ['hit', 'die-skeleton']);
   assert.deepEqual(out.loot, out.rares.map(r => ['loot-get', 'loot-rare', 'loot-legend'][r - 1]));
 });
 

@@ -64,9 +64,11 @@ test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音�
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), expected = [], zone = {};
   let bytes = 0, later = 0;
   for (const [name, { n }] of Object.entries(FILES)) for (let i = 1; i <= n; i++) {
-    const f = `${dirOf(name)}/${name}-${i}.wav`, file = path.join(ROOT, f), { ch, rate, bits, x } = wav(file); expected.push(f);
+    const ext = FILES[name].x || 'wav', f = `${dirOf(name)}/${name}-${i}.${ext}`, file = path.join(ROOT, f); expected.push(f);
     const size = fs.statSync(file).size, z = FILES[name].z; if (z) zone[z] = (zone[z] || 0) + size; else if (FILES[name].g) later += size; else bytes += size; /* 分區音效進那一區才下載、g 是進場後背景抓，都分開算 */
     assert.ok(sw.includes(`"${f}"`), '離線快取漏了 ' + f);
+    if (ext === 'mp3') { assert.ok(size > 2000 && size < 25000, f + ' 大小 ' + size); continue; } /* 壓縮檔的峰值、起音、長度由 tools/sfx-check.py 解碼後檢查 */
+    const { ch, rate, bits, x } = wav(file);
     assert.deepEqual([ch, bits], [1, 16], f); assert.ok(rate >= 32000, f);
     const abs = x.map(Math.abs), peak = Math.max(...abs), from = abs.findIndex(v => v > peak * .3) / rate;
     assert.ok(peak > .2 && peak <= .98, f + ' 峰值 ' + peak);
