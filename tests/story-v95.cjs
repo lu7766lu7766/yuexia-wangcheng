@@ -44,10 +44,10 @@ test('句子與定稿一字不差；畫面上不放網頁名詞', { timeout: 900
   assert.doesNotMatch(s.all.replace(/"pro-0\d":/g, ''), /HTML|CSS|JavaScript|Git\b|DNS|HTTP|伺服器|網站|網頁|網址|瀏覽器|AI/i);
 });
 
-for (const [name, size] of Object.entries(SIZES)) test(`開場五張圖卡 ${name}：缺圖退回現有圖；字在圖下方、跳過一直看得到`, { timeout: 150000 }, async t => {
+for (const [name, size] of Object.entries(SIZES)) test(`開場五張圖卡 ${name}：每張用對的圖；字在圖下方、跳過一直看得到`, { timeout: 150000 }, async t => {
   const asked = [], page = await open(t, size); page.on('request', r => { if (NEW_ART.some(n => r.url().includes(n))) asked.push(r.url()); }); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
-  const want = [['hd82/intro-1'], ['hd82/intro-1'], ['hd82/intro-3'], ['hd82/intro-2'], ['hd84/bg-ferry', 'npc-boatman', 'hero-mechanic-f']];
+  const want = [['hd82/intro-1'], ['story/city-falling'], ['story/master-leaves'], ['story/blank-letter'], ['hd84/bg-ferry', 'npc-boatman', 'hero-mechanic-f']];
   for (let i = 0; i < 5; i++) {
     await wait(page, i => Intro.shot === i && [...document.querySelectorAll('.intro-stage img')].every(x => x.complete && x.naturalWidth), i);
     await page.evaluate(() => { clearTimeout(Intro.timer); Intro.full = true; document.querySelector('.intro-line').classList.add('is-full'); });
@@ -68,7 +68,7 @@ for (const [name, size] of Object.entries(SIZES)) test(`開場五張圖卡 ${nam
 
 test('圖卡：新圖到了就用新圖；手機 667×375 三行內；點一下出全文、再點換張；自己換每張 5～6 秒；減少動態不推鏡', { timeout: 180000 }, async t => {
   const art = { [NEW_ART[0]]: 'assets/hd82/intro-2.webp', [NEW_ART[1]]: 'assets/hd82/intro-2.webp', [NEW_ART[2]]: 'assets/hd82/intro-2.webp' };
-  const page = await open(t, { w: 667, h: 375, touch: true, art }); await page.evaluate(() => STORY_ART.push('city-falling', 'master-leaves', 'blank-letter')); await fresh(page);
+  const page = await open(t, { w: 667, h: 375, touch: true, art }); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
   for (let i = 0; i < 5; i++) {
     await page.evaluate(i => { Intro.show(i); clearTimeout(Intro.timer); document.querySelector('.intro-line').classList.add('is-full'); }, i);
