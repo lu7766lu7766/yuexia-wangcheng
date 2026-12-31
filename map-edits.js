@@ -18,6 +18,7 @@ const MapEdits={
   report:[],            /* 最近一次套用時跳過或要再看的項目 */
   _prints:new WeakMap(),
   _orig:new WeakMap(),
+  _made:new WeakSet(),  /* 套用時做出來的石台與缺口：下一項的 at 只認原本的，不會搬到剛搬過去的那一座 */
 
   /* ---------- 指紋：只看可以編輯的數字，函式與文字都不算 ---------- */
   snapshot(room){
@@ -64,6 +65,25 @@ const MapEdits={
       this._orig.delete(room);
     }
   },
+  /* 改之前的石台、平台、缺口（檢查用：原本就有的問題不算在修改頭上） */
+  original(room){
+    const o=this._orig.get(room)||{},was=f=>(f in o?o[f].value:room[f])||[];
+    return {steps:was("steps"),platforms:was("platforms"),gaps:was("gaps")};
+  },
+  /* 畫面上現在的那一座石台或缺口 cur 要變成 next（null＝刪掉）：併進原有的那一項，at 永遠是原本的樣子 */
+  reshape(edits,kind,cur,next){
+    const keys=kind==="gap"?["from","to"]:["x1","x2","top"],pick=o=>Object.fromEntries(keys.map(k=>[k,o[k]]));
+    const same=(a,b)=>!!a&&!!b&&keys.every(k=>a[k]===b[k]);
+    if(next&&same(cur,next))return edits;
+    let i=edits.findIndex(e=>e.kind===kind&&e.op!=="delete"&&same(e.to,cur));
+    if(i<0){edits.push(next?{op:"move",kind,at:pick(cur),to:pick(next)}:{op:"delete",kind,at:pick(cur)});return edits}
+    const e=edits[i];
+    if(e.op==="add"){if(next)edits[i]={...e,to:pick(next)};else edits.splice(i,1)}
+    else if(!next)edits[i]={op:"delete",kind,at:e.at};
+    else if(same(e.at,next))edits.splice(i,1); /* 搬回原位 */
+    else edits[i]={...e,to:pick(next)};
+    return edits;
+  },
   /* 把 data（預設 MAP_EDITS）套到 rooms 上；only＝只重套一間。回傳要注意的項目 */
   apply(rooms,data=MAP_EDITS,only){
     for(const room of Object.values(rooms))this.fingerprint(room); /* 動手前全部記下原本的樣子 */
@@ -92,16 +112,19 @@ const MapEdits={
       return "";
     }
     const gap=e.kind==="gap",fields=gap?["gaps"]:["steps","platforms"];
-    if(e.op==="add"){this._touch(room,fields[0]).push({...e.to});return ""}
+    if(e.op==="add"){
+      const list=this._touch(room,fields[0]),mat=!gap&&list.find(p=>p.mat)?.mat,made={...(mat?{mat}:{}),...e.to}; /* 新石台跟這間原有的同一種石材 */
+      this._made.add(made);list.push(made);return "";
+    }
     const size=o=>gap?o.to-o.from:o.x2-o.x1;
     const off=o=>gap?[o.from-e.at.from,size(o)-size(e.at)]:[o.x1-e.at.x1,size(o)-size(e.at),o.top-e.at.top];
     const found=[];
-    for(const field of fields)(room[field]||[]).forEach((o,i)=>{if(off(o).every(d=>Math.abs(d)<=this.NEAR))found.push({field,i,exact:off(o).every(d=>!d)})});
+    for(const field of fields)(room[field]||[]).forEach((o,i)=>{if(!this._made.has(o)&&off(o).every(d=>Math.abs(d)<=this.NEAR))found.push({field,i,exact:off(o).every(d=>!d)})});
     const exact=found.filter(f=>f.exact),pick=exact.length===1?exact[0]:found.length===1?found[0]:null;
     if(!pick)return found.length?"附近有 "+found.length+" 個長得一樣的，不知道是哪一個":"找不到原本那一"+(gap?"段缺口":"座石台");
     const list=this._touch(room,pick.field);
     if(e.op==="delete")list.splice(pick.i,1);
-    else list[pick.i]={...list[pick.i],...e.to}; /* when、mat 之類原封帶著 */
+    else{const made={...list[pick.i],...e.to};this._made.add(made);list[pick.i]=made} /* when、mat 之類原封帶著 */
     return "";
   },
 

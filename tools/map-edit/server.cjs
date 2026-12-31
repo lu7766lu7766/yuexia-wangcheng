@@ -53,11 +53,11 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   };
   const fail=(res,status,error)=>send(res,status,{ok:false,error});
 
-  /* 首頁多插兩支編輯器程式；正式的 index.html 不動 */
+  /* 首頁多插幾支編輯器程式；正式的 index.html 不動 */
   function editorPage(){
     const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
     const boot=JSON.stringify({token,branch,folder,id,rev:revOf(editsFile)}).replace(/</g,"\\u003c");
-    const add='<script>window.MAPEDIT_BOOT='+boot+'</script><script src="tools/map-edit/check.js"></script><script src="tools/map-edit/panel.js"></script>';
+    const add='<script>window.MAPEDIT_BOOT='+boot+'</script><script src="tools/map-edit/check.js"></script><script src="tools/map-edit/drag.js"></script><script src="tools/map-edit/panel.js"></script>';
     const at=/<meta charset="utf-8">/i.exec(html)||/<head[^>]*>/i.exec(html);
     if(!at)throw Error("index.html 找不到插入編輯器的位置");
     return html.slice(0,at.index+at[0].length)+add+html.slice(at.index+at[0].length);

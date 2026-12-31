@@ -195,7 +195,10 @@ test('遊戲本身：鏡射房座標正確、空資料全城不變、repo 的修
   const out = await page.evaluate(() => {
     const dump = () => JSON.stringify(ZONES.rooms, (k, v) => typeof v === 'function' ? 'fn' : v);
     const issues = [...MapCheck.data(MAP_EDITS, { validate: d => MapEdits.validate(d), report: MapEdits.report, known: k => !!ZONES.rooms[k] })];
-    for (const key of Object.keys(MAP_EDITS)) if (ZONES.rooms[key]) issues.push(...MapCheck.room(MapCheck.context(key)));
+    for (const key of Object.keys(MAP_EDITS)) if (ZONES.rooms[key]) {
+      const now = MapCheck.context(key);
+      issues.push(...MapCheck.room(now), ...MapCheck.changed(now, MapCheck.context(key, MapEdits.original(ZONES.rooms[key]))));
+    }
     MapEdits.apply(ZONES.rooms, {});
     const clean = dump(), mirrored = {};
     MapEdits.apply(ZONES.rooms, {});
@@ -210,10 +213,15 @@ test('遊戲本身：鏡射房座標正確、空資料全城不變、repo 的修
       MapEdits.apply(ZONES.rooms, {});
       mirrored[key].restored = dump() === clean;
     }
-    return { red: issues.filter(i => i.level === 'red'), report: MapEdits.report, empty, mirrored, castle: Castle.check() };
+    /* 新規則跑過全部跑圖房的原始資料：不可以有紅字 */
+    const runs = Object.keys(ZONES.rooms).filter(k => !ZONES.rooms[k].arena && ZONES.rooms[k].things?.some(t => t.type === 'run-course'));
+    const raw = runs.flatMap(k => MapCheck.terrain(MapCheck.context(k)).filter(i => i.level === 'red').map(i => k + ' ' + i.text));
+    return { runs: runs.length, raw, red: issues.filter(i => i.level === 'red'), report: MapEdits.report, empty, mirrored, castle: Castle.check() };
   });
   assert.deepEqual(out.red, [], 'repo 的 map-edits.js 有紅色問題就不能上線');
   assert.equal(out.empty, true);
+  assert.equal(out.runs, 27);
+  assert.deepEqual(out.raw, [], '原本的房間不可以被判成紅');
   assert.deepEqual(out.castle, []);
   for (const [key, m] of Object.entries(out.mirrored)) assert.deepEqual([m.report, m.moved, m.wall, m.restored], [[], true, [500], true], key);
 });
@@ -342,4 +350,212 @@ test('全城每個機關、每個起點：用整面牆跟入口隔開，一定�
   assert.deepEqual(out.pier, [120, 260], '電腦、手機開始時站的位置');
   assert.ok(out.n.things > 300 && out.n.spawns > 3, JSON.stringify(out.n));
   for (const [where, list] of Object.entries(out.levels)) assert.ok(where.startsWith('frames-8') ? list.length : list.some(l => l.startsWith('red')), where + ' ' + list);
+});
+
+/* ---------- 搬石台・缺口：一律用真滑鼠 ---------- */
+const screen = (page, x, y) => page.evaluate(([x, y]) => {
+  const r = battleScene.game.canvas.getBoundingClientRect(), c = battleScene.cameras.main, s = battleScene.scale;
+  return [r.left + (x - c.scrollX) * r.width / s.width, r.top + (y - c.scrollY) * r.height / s.height];
+}, [x, y]);
+/* 放開滑鼠後面板會自己重進房間：等它進完 */
+const settled = async page => {
+  await page.waitForFunction(() => !document.getElementById('mapedit').dataset.pending && !document.getElementById('me-again').disabled && battleScene.quest && battleScene.hero?.body && !enteringExplore, null, { timeout: 40000 });
+  await frames(page, 8);
+};
+/* 人站到 x，等鏡頭停下來（拖曳的座標要照停好的鏡頭算） */
+async function stand(page, x) {
+  await page.evaluate(() => { document.activeElement?.blur(); });
+  await page.keyboard.press('ArrowLeft'); /* 看過別處的話，按一下走路鍵，鏡頭才回到人身上 */
+  await page.evaluate(x => { battleScene.quest.place(x); }, x);
+  await page.waitForFunction(() => {
+    const c = battleScene.cameras.main, m = window.__cam ||= { x: -1, n: 0 };
+    m.n = Math.abs(c.scrollX - m.x) < .25 ? m.n + 1 : 0; m.x = c.scrollX;
+    if (m.n < 8) return false;
+    window.__cam = null; return true;
+  }, null, { polling: 'raf', timeout: 30000 });
+}
+async function press(page, from) { await page.mouse.move(...await screen(page, ...from)); await page.mouse.down(); }
+const to = async (page, at) => { await page.mouse.move(...await screen(page, ...at), { steps: 6 }); await frames(page, 2); };
+async function drag(page, from, end) { await press(page, from); await to(page, end); await page.mouse.up(); await settled(page); }
+const geometry = page => page.evaluate(() => {
+  const d = ZONES.rooms[battleScene.quest.key];
+  return { gaps: (d.gaps || []).map(g => [g.from, g.to]), steps: (d.steps || []).map(p => [p.x1, p.x2, p.top]), live: battleScene.ledges.map(p => [p.x1, p.x2, p.top]), grounds: battleScene.grounds.map(g => [Math.round(g.body.x), Math.round(g.body.right)]) };
+});
+const hasRow = (rows, row) => rows.some(r => r.join() === row.join());
+/* 放到空中讓他掉下來，回傳腳停在哪個高度 */
+async function land(page, x, y) {
+  await page.evaluate(([x, y]) => { battleScene.invulnUntil = 1e12; battleScene.quest.place(x, y); battleScene.hero.setVelocity(0, 0); }, [x, y]);
+  await frames(page, 45);
+  return page.evaluate(() => Math.round(battleScene.hero.body.bottom));
+}
+const moves = async page => (await state(page)).data[await page.evaluate(() => battleScene.quest.key)]?.edits || [];
+const status = page => page.textContent('#me-status');
+
+test('搬石台・拉缺口：重進後位置和碰撞一致、捲動後照樣拖得準、方向鍵・刪除・復原・存檔重開', { timeout: 300000 }, async t => {
+  const { page, edits } = await editor(t);
+  await goRoom(page, 'hall-r4');
+  await page.click('#me-dragtoggle');
+  await page.waitForSelector('#me-drag-layer', { state: 'visible' });
+  await stand(page, 700);
+
+  /* 拖石台：跟著滑鼠即時動、放開才算一步；拖的時候主角不動、不出招 */
+  assert.equal(await land(page, 780, 300), 470, '原本 x=780 上面沒有石台');
+  await stand(page, 700);
+  await press(page, [630, 370]);
+  const hero = () => page.evaluate(() => [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom), battleScene.atkPoseUntil || 0, !!battleScene.cast, battleScene.form]);
+  const before = await hero();
+  await to(page, [731, 372]);
+  for (const key of ['ArrowRight', 'KeyZ', 'Space', 'KeyA']) await page.keyboard.down(key);
+  await frames(page, 20);
+  for (const key of ['ArrowRight', 'KeyZ', 'Space', 'KeyA']) await page.keyboard.up(key);
+  assert.deepEqual(await hero(), before, '拖的時候主角不動不出招');
+  assert.deepEqual(await moves(page), [], '還沒放開不算一步');
+  assert.match(await page.textContent('#me-drag-layer svg'), /x 660～800/);
+  await page.mouse.up(); await settled(page);
+  assert.deepEqual(await moves(page), [{ op: 'move', kind: 'step', at: { x1: 560, x2: 700, top: 360 }, to: { x1: 660, x2: 800, top: 360 } }]);
+  let g = await geometry(page);
+  assert.ok(hasRow(g.steps, [660, 800, 360]) && hasRow(g.live, [660, 800, 360]) && !hasRow(g.live, [560, 700, 360]), JSON.stringify(g));
+  assert.match(await page.textContent('#me-tinfo'), /x 660～800　寬 140　高 110/);
+  await shot(page, 'drag-selected');
+  assert.equal(await land(page, 780, 300), 360, '人站得上搬過去的石台');
+  assert.equal(await land(page, 580, 300), 470, '原本的位置空了');
+
+  /* 往上拖：吸到常用高度 250；再拖一次仍只有一項 */
+  await stand(page, 700);
+  await drag(page, [730, 370], [730, 266]);
+  assert.deepEqual((await moves(page)).map(e => [e.at.x1, e.to.x1, e.to.top]), [[560, 660, 250]]);
+  assert.equal(await land(page, 780, 180), 250);
+
+  /* 方向鍵 10px（連按只重進一次）、復原、重做 */
+  await page.click('#me-tnudge');
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(key);
+  await settled(page);
+  assert.deepEqual((await moves(page))[0].to, { x1: 680, x2: 820, top: 260 });
+  assert.ok(hasRow((await geometry(page)).live, [680, 820, 260]));
+  await page.click('#me-undo'); await settled(page);
+  assert.deepEqual((await moves(page))[0].to, { x1: 680, x2: 820, top: 250 }, '退掉最後那一下（往下）');
+  await page.click('#me-redo'); await settled(page);
+  assert.ok(hasRow((await geometry(page)).live, [680, 820, 260]));
+
+  /* 拉寬缺口：地板真的讓開、人掉得下去 */
+  await stand(page, 1080);
+  await page.evaluate(() => { battleScene.quest.place(1360); });
+  await frames(page, 6);
+  assert.ok((await geometry(page)).grounds.some(([a, b]) => a <= 1360 && b >= 1360), '原本是地面');
+  await stand(page, 1080);
+  await press(page, [1318, 500]);
+  await to(page, [1402, 500]);
+  await shot(page, 'drag-gap');
+  await page.mouse.up(); await settled(page);
+  assert.deepEqual((await moves(page)).find(e => e.kind === 'gap'), { op: 'move', kind: 'gap', at: { from: 1180, to: 1320 }, to: { from: 1180, to: 1400 } });
+  g = await geometry(page);
+  assert.ok(hasRow(g.gaps, [1180, 1400]) && !g.grounds.some(([a, b]) => a < 1360 && b > 1360), JSON.stringify(g));
+  await page.evaluate(() => { battleScene.quest.run.falls = 0; battleScene.invulnUntil = 1e12; battleScene.quest.place(1360); });
+  await page.waitForFunction(() => battleScene.quest.run.falls > 0, null, { timeout: 15000 });
+
+  /* 人站在會變成缺口的地方：重進後站在實地上 */
+  await page.evaluate(() => battleScene.quest.place(1440));
+  await frames(page, 10);
+  await page.click('#me-newstep'); await settled(page); /* 順便測新增石台 */
+  await page.click('#me-tdelete'); await settled(page);
+  await stand(page, 1440);
+  await drag(page, [1398, 500], [1470, 500]);
+  const x = await page.evaluate(() => battleScene.hero.x), now = (await geometry(page)).gaps[0];
+  assert.ok(now[1] === 1470 && (x < now[0] - 20 || x > now[1] + 20), '人不在缺口上 ' + x + ' ' + now);
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.body.bottom) - 470) < 3);
+  await page.click('#me-undo'); await settled(page);
+
+  /* 拖空白處移動畫面；捲過去之後拖得一樣準 */
+  await stand(page, 700);
+  const scroll = () => page.evaluate(() => battleScene.cameras.main.scrollX);
+  const s0 = await scroll();
+  await press(page, [s0 + 900, 120]); await to(page, [s0 + 200, 120]);
+  await frames(page, 3); await page.mouse.up();
+  const s1 = await scroll();
+  assert.ok(s1 > s0 + 500, '畫面移過去了 ' + [s0, s1]);
+  await frames(page, 40);
+  assert.ok(Math.abs(await scroll() - s1) < 1, '鏡頭不會自己跳回人身上');
+  await drag(page, [1620, 260], [1690, 260]);
+  assert.ok((await moves(page)).some(e => e.kind === 'step' && e.at.x1 === 1560 && e.to.x1 === 1630 && e.to.top === 250), JSON.stringify(await moves(page)));
+  assert.ok(Math.abs(await scroll() - s1) < 2, '重進後畫面停在原地');
+
+  /* 拖到畫面邊緣：鏡頭跟著捲，搬得到很遠 */
+  await stand(page, 700);
+  const right = await page.evaluate(() => battleScene.game.canvas.getBoundingClientRect().right);
+  await press(page, [420, 260]);
+  const [, y] = await screen(page, 420, 260);
+  await page.mouse.move(right - 12, y, { steps: 8 });
+  const s2 = await scroll();
+  await page.waitForFunction(s => battleScene.cameras.main.scrollX > s + 450, s2, { timeout: 20000 });
+  await page.mouse.up(); await settled(page);
+  const far = (await moves(page)).find(e => e.kind === 'step' && e.at.x1 === 360);
+  assert.ok(far.to.x1 > 360 + 850 && far.to.x2 - far.to.x1 === 120 && far.to.top === 250, JSON.stringify(far));
+  await page.click('#me-undo'); await settled(page);
+
+  /* 新增缺口：在主角面前 200 以外；Delete 刪掉 */
+  await stand(page, 300);
+  await page.evaluate(() => { battleScene.face = 1; });
+  const count = (await geometry(page)).gaps.length;
+  await page.click('#me-newgap'); await settled(page);
+  g = await geometry(page);
+  assert.equal(g.gaps.length, count + 1);
+  const made = g.gaps.at(-1);
+  assert.ok(made[0] >= 500 && made[1] - made[0] === 140, made.join());
+  await page.click('#me-tnudge'); await page.keyboard.press('Delete'); await settled(page);
+  assert.equal((await geometry(page)).gaps.length, count);
+
+  /* 存檔 → 重開還在 */
+  const kept = await moves(page);
+  await page.click('#me-save');
+  await page.waitForFunction(() => /存好了|沒有存成功/.test(document.getElementById('me-status').textContent));
+  assert.ok(fs.readFileSync(edits, 'utf8').includes('"hall-r4":{"base":"'));
+  await page.reload(); await ready(page); await inRoom(page, 'hall-r4'); await frames(page, 10);
+  assert.deepEqual(await moves(page), kept);
+  g = await geometry(page);
+  assert.ok(hasRow(g.live, [680, 820, 260]) && hasRow(g.gaps, [1180, 1400]), JSON.stringify(g));
+  assert.equal(await page.getAttribute('#me-dragtoggle', 'aria-pressed'), 'true', '開關記得上次');
+});
+
+test('不能搬的東西點了說原因；檢查紅字點得到那一座；非跑圖房只能補牆', { timeout: 240000 }, async t => {
+  const { page } = await editor(t);
+  /* 跑圖房原始資料沒有「解開才伸出來」的石台：自己放一座來試（只在這個分頁裡） */
+  await page.evaluate(() => { ZONES.rooms['reply-r4'].steps.push({ x1: 700, x2: 860, top: 360, when: 'never-solved' }); });
+  await goRoom(page, 'reply-r4');
+  await page.click('#me-dragtoggle');
+  await stand(page, 700);
+  assert.equal(await page.locator('#me-drag-layer rect.locked').count(), 1);
+  await press(page, [780, 370]); await to(page, [900, 300]); await page.mouse.up();
+  assert.match(await status(page), /這座石台跟機關連在一起，請用「這裡有問題」回報/);
+  assert.deepEqual(await moves(page), []);
+  await press(page, [810, 448]); await page.mouse.up(); /* 擺錘刀 */
+  assert.match(await status(page), /擺錘刀不能在這裡搬/);
+  assert.equal(await page.locator('#me-pick').isVisible(), false);
+  await goRoom(page, 'hall-r3'); /* 崩落台在缺口裡 */
+  await stand(page, 850);
+  await press(page, [855, 476]); await page.mouse.up();
+  assert.match(await status(page), /崩落石台不能在這裡搬/);
+  assert.deepEqual(await moves(page), []);
+
+  /* 紅字：把石台拖到跳不上去的高度 */
+  await goRoom(page, 'hall-r4');
+  await stand(page, 700);
+  assert.equal(await page.locator('#me-issues li.red').count(), 0);
+  /* 搬到中間：旁邊沒有石台可以墊腳 */
+  await drag(page, [630, 370], [970, 180]);
+  const reds = await page.locator('#me-issues li.red').allTextContents();
+  assert.ok(reds.some(r => /跳不上去.*x=970/.test(r)), reds.join('｜'));
+  await press(page, [1000, 80]); await page.mouse.up(); /* 先點空白取消選取 */
+  assert.equal(await page.locator('#me-pick').isVisible(), false);
+  await page.locator('#me-issues li.red').first().click();
+  assert.match(await page.textContent('#me-tinfo'), /x 900～1040　寬 140　高 300/);
+  await frames(page, 10);
+  await shot(page, 'drag-red');
+  await page.click('#me-undo'); await settled(page);
+  assert.equal(await page.locator('#me-issues li.red').count(), 0);
+
+  /* 解謎房：沒有搬石台的開關，寫一句這間只能補牆；遊戲照常點得到 */
+  await goRoom(page, 'court');
+  assert.equal(await page.locator('#me-dragtoggle').isVisible(), false);
+  assert.match(await page.textContent('#me-dragnote'), /這間只能補牆/);
+  assert.equal(await page.locator('#me-drag-layer').isVisible(), false);
 });
