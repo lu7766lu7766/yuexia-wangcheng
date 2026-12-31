@@ -226,7 +226,8 @@ const Zones={
       const sameBg=fromRoom.data.bg===ZONES.rooms[toKey].bg&&s.textures.exists(fromRoom.data.bg);
       const keepBgImg=sameBg?fromRoom._bgImg:null;
       const drops=(s.drops||[]).splice(0); /* 舊房還沒撿的掉落物：到新房直接收進來 */
-      fromRoom.dispose({keepBgTex:sameBg,keepBgImg:!!keepBgImg,clearKids:true});
+      /* 舊房的背景可能正好是下一間的牆面（倒影展廳往上到分島），那就不能丟 */
+      fromRoom.dispose({keepBgTex:sameBg||Castle.roomTextures(toKey).some(([k])=>k===fromRoom.data.bg),keepBgImg:!!keepBgImg,clearKids:true});
       if(fromZone===ZONES.stage&&toZone!==fromZone)this.release(s,Castle.roomTextures(toKey).map(([k])=>k)); /* 走出城門：城門的圖丟掉 */
       for(const m of s.mobs.getChildren().slice()){
         m.getData("shadow")?.destroy();m.getData("hpBg")?.destroy();m.getData("hpFill")?.destroy();m.getData("warnTxt")?.destroy();
@@ -309,6 +310,7 @@ const Zones={
         waited=true;
         finish();
       };
+      if(s.imp){const m=s.imp;for(const k of ["shadow","hpBg","hpFill","warnTxt"])m.getData(k)?.destroy();m.destroy()} /* 金色信鬼換房本來就會跑掉：先收掉，牠的圖才讓得出位置 */
       Castle.pruneBeforeLoad?.(s,fromRoom.key,toKey);
       Castle.ensureRoomTextures(s,toKey).then(ok=>{loaded=ok;arrive()});
       return true;

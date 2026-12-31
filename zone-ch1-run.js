@@ -100,7 +100,7 @@
         sign("sign-end",2260,"↓ 描述對不上")]}),
 
     /* 畫廊丙：鏡子地板。地刺左右成對，倒影比本人快半拍 */
-    "frames-r2":run("倒影展廳",2600,{bg:"f-wall-moon",
+    "frames-r2":run("倒影展廳",2600,{skipTex:/^f-wall-(crow|deer)$/,bg:"f-wall-moon",
       foes:["portrait","boneguard","rollbug"],
       steps:[step(660,760,360),step(830,930,250),step(1010,1130,160),step(1210,1400,160),step(1480,1600,160),step(1690,1790,250),step(1860,1960,360)],
       goal:(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank")?"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱":room.s.hero.x>2650?"目標：回左邊，踩石台跳上頂口":"目標：看著倒影走過地刺，踩石台跳上頂口（再往右有寶箱）",
