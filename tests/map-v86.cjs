@@ -116,13 +116,15 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
     const filtered = Castle.validZoneSave({ puzzle: { 'map-4': saved } }, 'pro-03').puzzle['map-4'];
     const loaded = MapRailsAdapter.load(4, filtered, { setIndex: 1 });
     return {
-      check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built),
+      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k)), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && z.rooms[k].built),
+      run: MAP_RUN.filter(k => z.rooms[k]?.built).length,
       tex: Object.values(MAP_TEX), r4Saved: saved, r4AtCity: loaded.atCity, r4Player: loaded.player
     };
   });
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 10);
   assert.equal(r.built.length, 10);
+  assert.equal(r.run, 4, 'v94 四間跑圖房');
   assert.equal(r.r4AtCity, '金獅港');
   assert.equal(r.r4Player, 'hub');
   assert.equal(r.r4Saved.ac, 'G');
@@ -406,6 +408,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     for (const a of await shortest(page)) await use(page, a);
     await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'));
     await page.waitForTimeout(950);
+    /* v94：2 和 3 之間多了水晶礦道。跑圖本身由 run-map-v94 走通，這裡直接放到右端走出去 */
+    await crossEdge('right', 'map-r1');
+    await page.evaluate(() => { const s = battleScene; s.hero.setPosition(s.quest.data.width - 90, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
     await crossEdge('right', 'map-3');
     for (const a of await shortest(page)) await use(page, a);
     await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-3'));

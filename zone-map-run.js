@@ -183,7 +183,8 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
   ZONES.rooms["map-4"].things.push({type:"run-mapchest",id:"map-4-chest",x:1600,flag:"map-4"});
   zone.rooms["map-4"].chests.push("map-4-chest");
   /* 第 5、8 房往右加寬一段放新的升降籠：原本的位置會壓到機關或落點 */
-  for(const [key,width] of [["map-5",2150],["map-8",2400]])ZONES.rooms[key].width=zone.rooms[key].width=width;
+  for(const [key,width] of [["map-5",2150],["map-8",2500]])ZONES.rooms[key].width=zone.rooms[key].width=width;
+  ZONES.rooms["map-r2"].entry="to-r1"; /* 沒指定入口時從礦道上來那一側進，不要掉進橋頭的洞 */
   ZONES.rooms["map-2"].doneGoal="目標：往右進水晶礦道";
   ZONES.rooms["map-6"].doneGoal="目標：往左走，或搭升降籠下到豎坑";
 
