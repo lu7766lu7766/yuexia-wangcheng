@@ -12,7 +12,7 @@ const HARNESS = () => {
     step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
-    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x); },
+    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
     hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
     /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
     leap(x, top) {
