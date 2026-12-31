@@ -8736,8 +8736,8 @@ function showRoomBanner(name){
  void el.offsetWidth;
  el.classList.add("is-show");
  roomBannerTimer=setTimeout(()=>{
-  el.classList.remove("is-show");el.classList.add("is-faded");document.body.classList.remove("banner-on");
-  roomBannerTimer=setTimeout(()=>{el.hidden=true},450);
+  el.classList.remove("is-show");el.classList.add("is-faded");
+  roomBannerTimer=setTimeout(()=>{el.hidden=true;document.body.classList.remove("banner-on")},450); /* 淡完才放提示框出來，兩段字不疊 */
  },1150); /* v94 連淡出剛好 1.6 秒收完 */
 }
 if(BattleScene)Object.assign(BattleScene.prototype,GEAR_SCENE,LEVEL_SCENE); /* 裝備效果與打寶在 gear.js、升級與菁英怪在 level.js */

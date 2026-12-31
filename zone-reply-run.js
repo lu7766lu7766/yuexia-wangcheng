@@ -11,12 +11,12 @@ function replyRunRooms(){
   const lamp=(id,x)=>({type:"run-lamp",id,x,y:220});
   const sign=(id,x,text,y)=>({type:"zone-sign",id,x,...(y?{y}:{}),text});
   return {
-    /* 畫面上緣是天花板：從 y140 的台起跳只升得起 66px，同高的台之間空隙要 ≤90 */
+    /* 畫面上緣是天花板：最高層用 y160（主角高 142，再高頭就出畫面；天花板缺口底下那座例外，用 y140 才跳得上去），從那裡起跳升得起約 86px，同高的台之間空隙要 ≤90 */
   /* 甲（燭光暖黃）：熱身（墨漬怪）→踩著會塌的書架爬過墨坑→塔頂一路書架→盡頭的升降籠（乙）。地面往右接回忘了關 */
     "reply-r1":run("藏書高塔",2600,"run-bg-library",{
       foes:["inkslime","grimoire","quill","gargoyle"],
       gaps:[{from:880,to:1640}],
-      steps:[step(790,890,360),step(1120,1260,140),step(1510,1610,360),step(1700,2100,140)],
+      steps:[step(790,890,360),step(1120,1260,160),step(1510,1610,360),step(1700,2100,160)],
       goal:"目標：爬過書架，往右走",
       intro:"地板塌了一大段。書架撐不久，踩上去就往下一個跳。",
       entry:"to-2",
@@ -27,10 +27,10 @@ function replyRunRooms(){
           {zone:[200,450],mobs:[[760,"quill"]]},
           {zone:[1100,1300],mobs:[[2300,"quill"],[2100,"inkslime"],[1760,"gargoyle"],[1700,"grimoire"]]},
           {zone:[2100,2350],mobs:[[2460,"inkslime"],[1720,"grimoire"]]}]},
-        crumble("c1",950,1050,250),crumble("c2",1340,1440,250),crumble("c3",1340,1440,140),crumble("c4",1520,1620,140),
-        candle("a",120),candle("b",840,360),candle("c",1220,140),candle("d",1560,360),candle("e",2160),
+        crumble("c1",950,1050,250),crumble("c2",1340,1440,250),crumble("c3",1340,1440,160),crumble("c4",1520,1620,160),
+        candle("a",120),candle("b",840,360),candle("c",1220,160),candle("d",1560,360),candle("e",2160),
         decor("books",330),decor("books",2260),decor("candelabra",80),
-        {type:"chest",id:"reply-r1-chest",x:1900,base:140},
+        {type:"chest",id:"reply-r1-chest",x:1900,base:160},
         {type:"run-tablet",id:"tablet",x:360,title:"抄寫畫板",lines:["畫板上畫著一扇打開忘了關的窗，紙全被風吹跑了。","寫回信也一樣：打開的東西，最後要記得關上。"]},
         sign("sign-up",2030,"升降籠：墨河渡橋",40),
         {type:"run-peek",id:"peek",x:2440,chest:"reply-4-chest",text:"支線：忘了關 →"}]}),
@@ -38,7 +38,7 @@ function replyRunRooms(){
     "reply-r2":run("墨河渡橋",2800,"run-bg-library",{
       foes:["quill","grimoire","gargoyle","inkslime"],
       gaps:[{from:560,to:1340},{from:1680,to:2320}],
-      steps:[step(420,520,360),step(620,720,250),step(1030,1200,140)],
+      steps:[step(420,520,360),step(620,720,250),step(1030,1200,160)],
       goal:"目標：搭渡板過墨河，走到右邊盡頭的升降籠",
       intro:"墨水漲成河了。等渡板靠過來再跳上去。",
       entry:"to-r1",
@@ -52,10 +52,10 @@ function replyRunRooms(){
         {type:"run-mover",id:"ferryA",x1:600,x2:720,top:470,to:{x:220,top:470},period:2,pause:.8},
         {type:"run-mover",id:"ferryB",x1:980,x2:1100,top:470,to:{x:170,top:470},period:1.6,pause:1.2,phase:.5},
         {type:"run-mover",id:"ferryC",x1:1720,x2:1840,top:470,to:{x:360,top:470},period:2.4,pause:1},
-        {type:"run-mover",id:"lift",x1:850,x2:950,top:250,to:{top:150},period:1.6,pause:1},
-        candle("a",300),candle("b",470,360),candle("c",1130,140),candle("d",1365),candle("e",2380),
+        {type:"run-mover",id:"lift",x1:850,x2:950,top:250,to:{top:165},period:1.6,pause:1},
+        candle("a",300),candle("b",470,360),candle("c",1130,160),candle("d",1365),candle("e",2380),
         decor("candelabra",200),decor("books",1400),decor("banner",2560,150),
-        {type:"chest",id:"reply-r2-chest",x:1165,base:140},
+        {type:"chest",id:"reply-r2-chest",x:1165,base:160},
         {type:"run-tablet",id:"tablet",x:1420,title:"墨河畫板",lines:["畫板上畫著兩扇門，一扇套在另一扇裡面。","裡面那扇先關好，外面那扇才關得起來。"]},
         sign("sign-end",2650,"升降籠：兩扇月門",250)]}),
     /* 丙（冷藍紙頁）：由右往左。頭上一整排吊燈，走到底下才會掉，別停。左端裂牆後面是丁 */
@@ -127,7 +127,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&ZONES.rooms["reply-1"]&&C
   rewire("reply-6",null,null,[cage("to-r3","up","reply-r3","to-reply6",990,[860,GROUND_Y],{need:"reply-ambush",needMsg:"籠子鎖著。打退墨水庫裡的怪物，它才會動。"})]);
   rewire("reply-8",null,null,[cage("to-r3","up","reply-r3","to-reply8",840,[700,GROUND_Y],{arriveOnly:true,needMsg:"這台籠子只下不上。"})]);
   Castle.setOpenings("pro-05","reply-r1",[edge("to-2","left","reply-2","to-reply3"),edge("to-3","right","reply-3","to-reply2"),
-    cage("to-r2","up","reply-r2","to-r1",2030,[1920,140],{y:140})]);
+    cage("to-r2","up","reply-r2","to-r1",2030,[1920,160],{y:160})]);
   Castle.setOpenings("pro-05","reply-r2",[cage("to-r1","down","reply-r1","to-r2",160,[320,GROUND_Y]),
     cage("to-reply5","down","reply-5","to-r2",2650,[2500,GROUND_Y],{oneWay:true})]);
   Castle.setOpenings("pro-05","reply-r3",[cage("to-reply6","down","reply-6","to-r3",3060,[2900,GROUND_Y]),

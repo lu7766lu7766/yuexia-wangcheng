@@ -46,10 +46,11 @@ function bMoodPart(room,d){
   if(d.ink){
     if(!s.textures.exists("run-g-ink")){
       const g=s.make.graphics({x:0,y:0},false);
-      g.fillStyle(0x1b0d33,1).fillRect(0,10,128,70);
-      g.fillStyle(0x3a1f63,1);for(let x=0;x<=128;x+=4)g.fillRect(x,6+Math.sin(x/128*Math.PI*4)*4,4,10);
-      g.fillStyle(0xb98cff,.85);for(let x=0;x<128;x+=4)g.fillRect(x,6+Math.sin(x/128*Math.PI*4)*4,4,2);
-      g.fillStyle(0x8a5fd0,.5).fillRect(18,28,30,2).fillRect(78,44,36,2).fillRect(40,58,22,2);
+      /* 近黑的濃墨：只有波峰與零星油亮反光帶紫 */
+      const wave=x=>6+Math.sin(x/128*Math.PI*4)*3+Math.sin(x/128*Math.PI*10)*1.2;
+      for(let y=0;y<70;y+=5)g.fillStyle([0x1a1030,0x140b26,0x0f081d,0x0b0616][Math.min(3,y>>4)],1).fillRect(0,10+y,128,5);
+      for(let x=0;x<128;x+=2){const y=wave(x);g.fillStyle(0x1e1238,1).fillRect(x,y,2,14).fillStyle(0xa48fe0,.32+.4*Math.max(0,Math.sin(x/128*Math.PI*4+2.4))).fillRect(x,y,2,1.6)}
+      for(const [x,y,w,a] of [[10,24,34,.3],[70,30,44,.22],[30,42,22,.16],[88,50,26,.12]])g.fillStyle(0x8d78cf,a).fillEllipse(x+w/2,y,w,2.4);
       g.generateTexture("run-g-ink",128,80);g.destroy();
     }
     for(const gap of room.data.gaps||[])

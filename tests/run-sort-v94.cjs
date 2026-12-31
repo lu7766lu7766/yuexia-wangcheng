@@ -4,7 +4,7 @@ const { open, fresh, run, inRoom, jump, put, solve, route, walkOut, rideOn, jump
 const RUN = ['sort-r1', 'sort-r2', 'sort-r3', 'sort-r4'];
 
 const left = (jumpAt, until) => ({ jump: jumpAt, dir: 'left', until });
-const gear = [{ to: 2100 }, { wait: fresh('gear', "q.thing('gear').ledge.top>469") }, { to: 1945 }, { wait: "q.thing('gear').ledge.top<141" }, left(1850, 1720)];
+const gear = [{ to: 2100 }, { wait: fresh('gear', "q.thing('gear').ledge.top>469") }, { to: 1945 }, { wait: "q.thing('gear').ledge.top<161" }, left(1850, 1720)];
 const R1_CAGE = [...gear, left(1610, 1480), left(1410, 1290), left(1162, 1040), { to: 872 }];
 const R1_GROUND = [...gear, { to: 1150 }, left(765, 580), { to: 110 }];
 const go = id => ({ wait: fresh(id, `!q.thing('${id}').out`) });

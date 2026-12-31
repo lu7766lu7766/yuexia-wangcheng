@@ -3699,5 +3699,5 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
 @keyframes tm-flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#treasureCard{animation:none}#treasureFlash.on{animation:none}}
 /* v94 1080p 以上的大螢幕：對話與答題框跟著放大，不必湊近看 */
-@media(min-width:1600px) and (min-height:840px){#questUi{zoom:1.28}#equip{zoom:1.25}.title-sub,.game-title,.title-rule,.title-chapter,.title-main{zoom:1.28}}
+@media(min-width:1600px) and (min-height:840px){#questUi,#bossUi{zoom:1.28}#equip{zoom:1.25}.title-sub,.game-title,.title-rule,.title-chapter,.title-main{zoom:1.28}}
 .gear-card .gear-tag{text-shadow:none}
