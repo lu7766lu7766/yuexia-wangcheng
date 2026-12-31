@@ -3,7 +3,7 @@
    刪掉某一間那一段＝那間回到原樣。編輯器按「存檔」會重寫下面兩行 MAP_EDITS 記號之間的內容（那裡面自己寫的註解會不見）。
    格式：房號: {base: 改之前那間房的指紋, edits: [一項一項]}
      補牆：{"op":"add","kind":"wall","id":"edit-wall-1","to":{"x":1540,"top":0,"art":"stone"}}
-           top 是牆頂高度（地面是 470）；0＝整面牆。
+           top 是牆頂高度（地面是 470）；0＝整面牆。往上長的房間（rise）高處是負的。
      石台、缺口（step、gap）的搬移與刪除用 at 寫「原本的樣子」認出是哪一個（畫面上的座標，翻面之後的）。
    指紋跟現在的房間不同（程式後來改過那間）時，找不到原本那一項就跳過那一項，不會亂猜。 */
 /* MAP_EDITS:START */
@@ -14,6 +14,7 @@ const MapEdits={
   GROUND:470,           /* 地面高度（全專案固定） */
   NEAR:24,              /* 指紋不同時，位置差多少以內算同一個 */
   WALL:{half:26,w:51},  /* 一道牆：擋人的半寬、圖寬 */
+  FLOOR:-2000,          /* 不知道是哪一間時（伺服器端），高度最低收到這裡 */
   OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"]},
   report:[],            /* 最近一次套用時跳過或要再看的項目 */
   _prints:new WeakMap(),
@@ -129,11 +130,14 @@ const MapEdits={
   },
 
   /* ---------- 格式檢查（編輯器、伺服器共用）：回傳白話的錯誤清單，空的＝合格 ---------- */
-  validate(data){
+  /* rooms＝房間資料（有的話高度下限照那一間往上長的 rise 算） */
+  validate(data,rooms=typeof ZONES!=="undefined"?ZONES.rooms:null){
     const errs=[],plain=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null||Object.getPrototypeOf(v)?.constructor?.name==="Object");
     const only=(o,keys)=>Object.keys(o).every(k=>keys.includes(k))&&keys.every(k=>Object.prototype.hasOwnProperty.call(o,k));
     const int=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
-    const X=v=>int(v,-200,8000),Y=v=>int(v,0,this.GROUND);
+    const X=v=>int(v,-200,8000);
+    let low=this.FLOOR;
+    const Y=v=>int(v,low,this.GROUND);
     const shape={
       wall:o=>only(o,["x","top","art"])&&X(o.x)&&Y(o.top)&&o.art==="stone",
       step:o=>only(o,["x1","x2","top"])&&X(o.x1)&&X(o.x2)&&o.x2>o.x1&&Y(o.top),
@@ -144,7 +148,8 @@ const MapEdits={
     if(keys.length>200)errs.push("房間太多了");
     for(const key of keys){
       if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)){errs.push("房號不對："+key.slice(0,40));continue}
-      const entry=data[key];
+      const entry=data[key],room=rooms&&Object.prototype.hasOwnProperty.call(rooms,key)?rooms[key]:null;
+      low=room?0-(room.rise||0):this.FLOOR;
       if(!plain(entry)||!only(entry,["base","edits"])||typeof entry.base!=="string"||!/^[0-9a-f]{8}$/.test(entry.base)||!Array.isArray(entry.edits)){errs.push(key+"：要有 base（指紋）和 edits（清單）");continue}
       if(entry.edits.length>100){errs.push(key+"：一間房最多 100 項");continue}
       const ids=new Set();
@@ -175,10 +180,10 @@ const MapEdits={
 
   /* ---------- 零件 edit-wall：一道看得到、擋得住的石牆 ---------- */
   wallPart(room,d){
-    const s=room.s,G=GROUND_Y,top=d.top||0,bottom=G+4;
-    const art=EdgeWall.build(s,d.x+MapEdits.WALL.w/2,true,top,bottom).setDepth(2.12);
+    const s=room.s,G=GROUND_Y,top=d.top||0,bottom=G+4,head=top||0-(room.data?.rise||0); /* 整面牆：往上長的房間要砌到頂，不然上面是空氣牆 */
+    const art=EdgeWall.build(s,d.x+MapEdits.WALL.w/2,true,head,bottom).setDepth(2.12);
     if(/^ch1/.test(room.zoneId))art.setTint?.(EDGE_WALL.crypt);
-    const wall={x:d.x,half:MapEdits.WALL.half,solid:true,edit:d.id,art:{o:art,top:top-bottom,bottom:0},
+    const wall={x:d.x,half:MapEdits.WALL.half,solid:true,edit:d.id,art:{o:art,top:head-bottom,bottom:0},
       on:()=>!top||s.hero.body.bottom>top+12}; /* 只砌到一半的牆：腳在牆頂以上的人照樣走得過去 */
     room.walls.push(wall);
     return {editWall:wall,editArt:art};
