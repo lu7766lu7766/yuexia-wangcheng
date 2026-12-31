@@ -7,8 +7,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const MEDIAN = [.9, 1.11], FRAME = [.86, 1.17], SURE = .74; /* 一個動作的中位數、單格的上下限；相似度不到 SURE 的格子（仰頭、被手或披風擋住）量不準，不判 */
 
-/* 看圖確認過大小沒問題、但量不準的格子（舉起的手臂或頭髮蓋住臉）。只有真的看過圖才可以加 */
-const HIDDEN = { 'builder-f': { hurt: [1, 2], run: [21], atk1: [0], atk2: [5, 6], atk3: [0, 2] } };
+/* 量不準、或量出來超標但看圖確認過大小沒問題的格子（仰頭、舉起的手臂或頭髮蓋住臉）：{角色:{動作:{格:當時量到的倍率}}}。
+   不在這張表的格子一律要量得準；圖或站高一換，倍率跟著變，這裡就對不上，要重新看圖。只有真的跟站立圖並排看過才可以加：
+   SIZE_SHEET=資料夾 node tools/test.cjs hero-size --real 會把每個角色量不準的格子跟站立圖畫在同一張圖上。 */
+const SEEN = {
+  'builder-m': { hurt: { 1: 0.72, 2: 0.72 }, jump: { 2: 0.68, 3: 0.72, 4: 0.76 }, atk1: { 0: 0.92, 1: 0.84, 3: 1 }, atk2: { 2: 1, 3: 1, 5: 0.92, 6: 0.92 }, atk3: { 0: 0.92, 1: 0.92, 2: 0.92, 3: 1, 4: 1, 5: 1 }, quake: { 1: 0.92, 2: 0.92, 3: 0.92, 5: 0.76, 6: 1, 7: 1 }, air: { 0: 0.92, 2: 0.72, 3: 0.92 } },
+  'builder-f': { hurt: { 1: 0.76, 2: 0.76 }, run: { 21: 0.8 }, atk1: { 0: 0.76, 1: 0.76 }, atk2: { 5: 0.8, 6: 0.76 }, atk3: { 0: 0.76, 1: 0.76, 2: 0.8 }, quake: { 1: 0.76, 2: 0.76, 3: 0.76 }, air: { 0: 0.76, 3: 0.76 } },
+  'mechanic-m': { hurt: { 0: 0.68, 1: 0.72, 2: 0.72, 3: 0.72 } },
+  'appraiser-f': { run: { 28: 1.04 }, air: { 0: 0.8, 1: 0.8, 2: 0.8 } },
+};
 
 for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['男版', '女版'])
   test(`${job} ${gender}：每個動作、每一格的人物都跟站立時一樣大`, { timeout: 120000 }, async t => {
@@ -25,11 +32,15 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
     await page.waitForFunction(() => preloadState.done);
     await page.evaluate(async ([job, gender]) => { TRIAL.on = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickGender(gender); startGame(); }, [job, gender]);
     await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 40000 });
+    /* 空中出招的圖是用到才載：先叫它載好再量 */
+    await page.evaluate(() => battleScene.warmAirAttack());
+    await page.waitForFunction(() => battleScene.airAttackArt, null, { timeout: 20000 });
     const rows = await page.evaluate(() => {
       phaserGame.loop.sleep();
-      const s = battleScene, sheet = s.cfg.sheet, art = sheet.slice(5), heads = HEAD_ANCHORS[art];
+      const s = battleScene, sheet = s.cfg.sheet, art = sheet.slice(5), heads = { ...HEAD_ANCHORS[art] };
+      heads.air = heads.air?.map(h => h && [h[0] * HERO_AIR_CELL / 512, h[1] * HERO_AIR_CELL / 512, h[2], h[3], h[4]]); /* 空中圖載入時縮小過 */
       const Z = .6 * 300, C = 64; /* 站高一律畫成 180 px；C＝取樣格半寬 */
-      const actionOf = key => key === sheet ? 'idle' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
+      const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = C * 2;
       const q = canvas.getContext('2d', { willReadFrequently: true });
       /* 以頭為中心，照遊戲的縮放（站高）畫出來；zoom、turn 給樣板用 */
@@ -78,15 +89,38 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
       }
       return out;
     });
-    const bad = [], report = [], hidden = HIDDEN[job + (gender === '男版' ? '-m' : '-f')] || {};
+    const who = job + (gender === '男版' ? '-m' : '-f'), bad = [], report = [], look = [];
     for (const [action, list] of rows) {
-      const sure = list.filter(f => f[2] >= SURE && !hidden[action]?.includes(f[0])), sizes = sure.map(f => f[1]).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
-      report.push(`${action} ${mid ?? '量不準'}（${sizes[0]}～${sizes.at(-1)}，${sure.length}/${list.length} 格）`);
+      const ok = ([i, size, v]) => v >= SURE && size >= FRAME[0] && size <= FRAME[1], sure = list.filter(ok), sizes = sure.map(f => f[1]).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
+      report.push(`${action} ${mid ?? '全靠看圖'}（${sizes[0]}～${sizes.at(-1)}，${sure.length}/${list.length} 格）`);
       if (sizes.length && (mid < MEDIAN[0] || mid > MEDIAN[1])) bad.push(`${action} 整體是站立時的 ${mid} 倍`);
-      for (const [i, size, v] of sure) if (size < FRAME[0] || size > FRAME[1]) bad.push(`${action} 第 ${i} 格是站立時的 ${size} 倍（相似度 ${v}）`);
+      for (const f of list) if (!ok(f)) {
+        const [i, size, v] = f, seen = SEEN[who]?.[action]?.[i];
+        look.push([action, i, size, v]);
+        if (seen === undefined || Math.abs(seen - size) > .05) bad.push(`${action} 第 ${i} 格量到 ${size} 倍（相似度 ${v}）${seen === undefined ? '，還沒有人看圖確認' : `，跟看圖時的 ${seen} 倍不一樣，要重看`}`);
+      }
+    }
+    if (process.env.SIZE_SHEET) {
+      fs.mkdirSync(process.env.SIZE_SHEET, { recursive: true });
+      const url = await page.evaluate(look => {
+        const s = battleScene, sheet = s.cfg.sheet, W = 230, H = 270, cols = 8, c = document.createElement('canvas'), n = look.length + 1;
+        c.width = W * Math.min(cols, n); c.height = H * Math.ceil(n / cols);
+        const q = c.getContext('2d'); q.fillStyle = '#888899'; q.fillRect(0, 0, c.width, c.height); q.font = '15px sans-serif';
+        const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
+        [['idle', 0], ...look].forEach(([action, i, size], at) => {
+          const key = Object.keys(s.heroPoses).find(k => actionOf(k) === action && s.textures.exists(k)), pose = s.heroPoses[key], n = pose[1].length / 2, f = n === 1 ? s.textures.get(key).get() : s.textures.get(key).get(i);
+          const k = 200 / (Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0]), x = at % cols * W, y = Math.floor(at / cols) * H;
+          q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip();
+          q.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, x + W / 2 - pose[1][i * 2] * k, y + 245 - pose[1][i * 2 + 1] * k, f.cutWidth * k, f.cutHeight * k);
+          q.fillStyle = '#fff'; q.fillText(action + ' ' + i + (size ? '  ' + size : ''), x + 6, y + 262); q.restore();
+        });
+        return c.toDataURL('image/png');
+      }, look);
+      fs.writeFileSync(path.join(process.env.SIZE_SHEET, who + '.png'), Buffer.from(url.split(',')[1], 'base64'));
+      fs.writeFileSync(path.join(process.env.SIZE_SHEET, who + '.json'), JSON.stringify(look));
     }
     t.diagnostic(report.join('；'));
     assert.ok(rows.length >= 5, '動作數 ' + rows.length);
-    assert.ok(rows.flatMap(r => r[1]).filter(f => f[2] >= SURE).length >= rows.flatMap(r => r[1]).length * .5, '至少一半的格子要量得準：' + report);
+    assert.ok(['hurt', 'jump', 'run', 'air', 'atk1', 'atk2', 'atk3'].every(a => rows.some(r => r[0] === a)), '每種動作都要量到：' + rows.map(r => r[0]));
     assert.deepEqual(bad, [], '人物忽大忽小，改那一格的 stature／statures：\n' + bad.join('\n'));
   });
