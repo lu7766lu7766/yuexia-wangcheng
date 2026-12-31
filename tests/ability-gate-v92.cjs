@@ -166,7 +166,7 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   await inRoom(page, 'engine1');
 });
 
-test('三種第一把鑰匙都升起石座；機房解完、待戰、通關照舊直達守衛廳；三條支路照走', { timeout: 200000 }, async t => {
+test('三種第一把鑰匙都升起石座；機房解完、待戰、通關後進機房就有往上到守衛廳的門；三條支路照走', { timeout: 200000 }, async t => {
   const page = await open(t);
   await run(page, () => { zoneWorld('pro-01').solved.push('bridge'); });
   for (const key of ['drop', 'moon', 'bell']) {
@@ -194,6 +194,9 @@ test('三種第一把鑰匙都升起石座；機房解完、待戰、通關照�
     await jumpTo(page, 'court', 'toBridge');
     assert.equal(await run(page, () => battleScene.quest.routeBlock(battleScene.quest.thing('gate').def)), '', how);
     await run(page, () => { const q = battleScene.quest; q.use(q.thing('gate')); });
+    /* v95 門後是機房，守衛廳在機房樓上：機關解完，機房裡就有往上的門，不必再走完三間 */
+    await inRoom(page, 'engine1');
+    await run(page, () => { const q = battleScene.quest; q.use(q.thing('to-square')); });
     await inRoom(page, 'square');
   }
 });
