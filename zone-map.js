@@ -872,7 +872,7 @@ function mapRailView(room,state,d){
         const [x,y,ang]=sample(pts,tw.getValue());
         cart.setPosition(x,y).setAngle(ang);cartFront?.setPosition(x,y+10).setAngle(ang);
         if(riderPic)riderPic.setPosition(x,y+2).setAngle(ang*.25);
-      },onComplete:()=>{if(homing===mine){stopHome(true);zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.6,.4)}}});
+      },onComplete:()=>{if(homing!==mine)return;stopHome(true);zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.6,.4);mine.then?.()}});
     });
     return wait+ms;
   }
@@ -1001,6 +1001,7 @@ function mapRailView(room,state,d){
   if(board===7){
     room.mapFerry=fromShore=>{
       if(runningCart||!room.opened("map-7"))return;
+      stopHome(true);
       const toWest=fromShore==="right",sx=toWest?1435:290,ex=toWest?290:1435,sy=244;
       runningCart=true;room.phase="scene";room.halt();
       cart.setPosition(sx,sy).setAngle(0);
@@ -1038,8 +1039,15 @@ function mapRailView(room,state,d){
   if(typeof room.dispose==="function"){const prevDispose=room.dispose.bind(room);room.dispose=opts=>{MapRosterUI.detach(room);return prevDispose(opts)}}
 
   return {
+    /* 車子還在回來就按了發車：先記著，一到站就出發，不用重按 */
+    defer(a,st){
+      if(!homing||!a.startsWith("launch"))return false;
+      const host=room.puzzle.host;
+      homing.then=()=>{if(!room._disposed&&!host.running&&room.phase!=="scene"&&!room.busy&&host.can(a))host.act(a)};
+      room.say0("車一到站就出發。");return true;
+    },
     /* 鎖台拉過了就不用再拉 */
-    missing:(a,st)=>homing&&a.startsWith("launch")?"礦車還在回來的路上。":a==="pull:latchE"&&st.eastUnlocked?true:null,
+    missing:(a,st)=>a==="pull:latchE"&&st.eastUnlocked?true:null,
     /* 第 7 房人在對岸時，提示指對岸那座回車鈴 */
     thingFor:(a,st)=>board===7&&a==="recall"&&!onStartShore(st)?"recallEast":a,
     control(action,thing){

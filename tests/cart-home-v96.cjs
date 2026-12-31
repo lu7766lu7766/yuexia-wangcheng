@@ -59,12 +59,14 @@ for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) test(`
   assert.ok(await page.evaluate(() => battleScene.quest.done(battleScene.quest.data.solve)), key + ' 照最短解要解得開：' + acts);
 });
 
-test('車子還在回來：按發車會說原因、不會發車；半路走掉再回來，車在發車台', { timeout: 90000 }, async t => {
+test('車子還在回來就按發車：記著，一到站就出發；半路走掉再回來，車在發車台', { timeout: 90000 }, async t => {
   const page = await open(t); await go(page, 'map-2');
   await page.evaluate(() => battleScene.quest.puzzle.host.act('launch')); await calm(page);
-  const out = await page.evaluate(() => { const q = battleScene.quest, h = q.puzzle.host; h.act('recall'); q.thing('launch').use(); return { say: q.puzzle.view.missing('launch', h.state), running: h.running, cart: h.state.cart }; });
-  assert.deepEqual(out, { say: '礦車還在回來的路上。', running: false, cart: 'start' });
-  await page.waitForFunction(() => battleScene.quest.puzzle.view.missing('launch', battleScene.quest.puzzle.host.state) === null, null, { timeout: 5000 });
+  const out = await page.evaluate(() => { const q = battleScene.quest, h = q.puzzle.host; h.act('recall'); q.thing('launch').use(); return { running: h.running, cart: h.state.cart }; });
+  assert.deepEqual(out, { running: false, cart: 'start' }, '車還沒到，不會從半路出發');
+  await page.waitForFunction(() => battleScene.quest.puzzle.host.running, null, { timeout: 5000 }); await calm(page);
+  assert.notEqual(await page.evaluate(() => battleScene.quest.puzzle.host.state.cart), 'start');
+  await page.evaluate(() => { track.length = 0; battleScene.quest.puzzle.host.act('recall'); }); await page.waitForTimeout(500); await parked(page);
   const dock = await page.evaluate(() => [cartNow().x, cartNow().y]);
   await page.evaluate(() => battleScene.quest.puzzle.host.act('launch')); await calm(page);
   await page.evaluate(() => battleScene.quest.puzzle.host.act('recall')); await page.waitForTimeout(150);

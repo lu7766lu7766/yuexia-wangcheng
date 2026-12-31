@@ -111,6 +111,7 @@ function zoneControlPart(room,d){
     mark:()=>here()&&host.useful(act)?"new":"seen",
     use:()=>{
       if(host.running)return;
+      if(here()&&host.can(act)&&board.view.defer?.(act,host.state))return; /* 上一個動作還在演：記下來，演完接著做 */
       const lack=here()&&host.can(act)?board.view.missing?.(act,host.state):null; /* 缺東西：講缺什麼 */
       if(typeof lack==="string")room.say0(lack);
       else if(!(here()&&host.act(act)))room.say0(art.why(host.state));
