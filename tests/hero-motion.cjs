@@ -26,7 +26,10 @@ async function open(browser, job, gender, setup, block = []) {
   }, { job, gender });
   await page.waitForFunction(job => battleScene?.cfg.jobKey === job && battleScene.sys.isActive() &&
     battleScene.hero?.body.blocked.down && battleScene.kbReady, job);
-  await page.evaluate(() => battleScene.mobs.clear(true, true)); /* v91 大廳開場就有骷髏，會撞斷跑步 */
+  /* v95 大廳地板有缺口，跑一段就掉下去：改在雲渡口的平地量，怪也清掉 */
+  await page.evaluate(() => { Zones.enter('cloud-pier', '', { startX: 520 }); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'cloud-pier' && battleScene.hero?.body?.blocked.down && battleScene.kbReady && !enteringExplore, null, { timeout: 30000 });
+  await page.evaluate(() => battleScene.mobs.clear(true, true));
   return { page, errors };
 }
 

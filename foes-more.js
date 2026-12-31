@@ -430,15 +430,16 @@ const MORE_STEP={
   /* 蹲低後拋物線撲；打倒分成兩隻小的 */
   inkslime(s,m,S,time,dt,slow){
     const a=S.a,h=s.hero,dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
+    const aim=h.x+(Math.round(S.phase/1.9)%3-1)*(S.small?18:36); /* 幾隻一起撲時落點錯開，不疊成一隻；都還在打得到的圈裡 */
     if(!a){
-      if(gap<=(S.small?190:300)&&s.moreLevel(m,130)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,h.x)},S.small?1.9:1.3);
-      s.moreChase(m,time,slow,{near:24,speed:S.def.speed*(S.small?1.45:1),frame:190});
+      if(gap<=(S.small?190:300)&&s.moreLevel(m,130)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,aim)},S.small?1.9:1.3);
+      s.moreChase(m,time,slow,{near:S.small?40:84,speed:S.def.speed*(S.small?1.45:1),frame:190});
       return;
     }
     if(a.stage==="wind"){
       const len=S.small?480:600;
       m.setVelocityX(0);s.morePose(m,"crouch");
-      if(a.age<len-200){a.to=s.moreClamp(m,h.x);a.dir=Math.sign(a.to-m.x)||a.dir;s.moreFace(m,a.dir)}
+      if(a.age<len-200){a.to=s.moreClamp(m,aim);a.dir=Math.sign(a.to-m.x)||a.dir;s.moreFace(m,a.dir)}
       s.moreSpot(a.to,S.floor+2,S.small?36:60,Math.min(1,a.age/len));
       if(a.age<len)return;
       s.moreGo(m);s.moreSound("foe-ink",S.small?1.8:1.05);s.moreLeap(m,a.to,S.floor,S.small?70:118,S.small?440:540);
@@ -742,6 +743,8 @@ const MORE_SCENE={
     }
     return Math.min(n,3)*Math.min(64,m.more.bw*.85);
   },
+  /* 同時只有一隻可以擠上去，其他的繼續排，才不會一起疊在主角身上 */
+  morePushing(m,time){return this.mobs.getChildren().some(o=>o!==m&&o.more&&!o.getData("dead")&&time-o.more.pushAt<300)},
   /* 一般地面怪：看得到就靠近（停在 near），太遠就在原地附近走動 */
   moreChase(m,time,slow,{near,speed,frame}){
     const S=m.more,h=this.hero,dx=h.x-m.x,gap=Math.abs(dx),leash=m.elite?ELITE_RULE.leash:140;
@@ -749,7 +752,8 @@ const MORE_SCENE={
     if(gap<S.sight&&(!m.elite||Math.abs(m.x-S.home)<leash)&&Math.abs(h.body.bottom-S.floor)<200){
       let line=this.moreLine(m);
       /* 前面有同伴就排在牠後面，不疊成一團；排了 2.6 秒還輪不到就擠上去出手 */
-      if(!line||!(time-S.chaseAt<300))S.lineAt=time;S.chaseAt=time;if(time-S.lineAt>2600)line=0;
+      if(!(time-S.chaseAt<300)||!line&&gap<=near+12)S.lineAt=time;S.chaseAt=time; /* 剛開始追、或真的站到最前面，才重新計時；前面暫時空出來不算 */
+      if(line&&time-S.lineAt>2600&&!this.morePushing(m,time)){S.pushAt=time;line=0}
       const stop=near+line;
       move=gap>stop?Math.sign(dx):line&&gap<stop-34?-Math.sign(dx):0;if(gap<stop)v=speed*.7;this.moreFace(m,Math.sign(dx));
     }else{
