@@ -480,7 +480,7 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   assert.ok(await page.evaluate(() => zoneWorld('ch1-giant').chests.includes('giant-chest')), '寶箱打開');
   await d.talk(); await page.evaluate(() => { if (QuestUi.open) QuestUi.close(); });
   await d.leave(-1, 'giant-6');
-  const i = await d.info(); assert.ok(i.x > 1100 && i.x < 1270, '回到石縫這一側：' + JSON.stringify(i));
+  const i = await d.info(); assert.ok(i.x > 1340 && i.x < 1510, '回到石縫這一側：' + JSON.stringify(i)); /* v94：石縫移到 1550 */
 });
 
 test('石巨人援護旗標：打贏石巨人之廳的守衛前 hasGiant 為假，打贏後為真', { timeout: 300000 }, async t => {

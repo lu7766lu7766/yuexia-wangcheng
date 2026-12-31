@@ -33,7 +33,7 @@
     "stack-r1":run("裂谷石橋",3000,{
       foes:["snakehead","boneguard","rollbug"],
       gaps:[{from:620,to:900},{from:1450,to:2250}],
-      steps:[step(2320,2440,360),step(2180,2280,250),step(1540,1640,140),step(1790,1860,F),step(2720,2840,360)],
+      steps:[step(2320,2440,360),step(2180,2280,250),step(1540,1640,160),step(1790,1860,F),step(2720,2840,360)],
       goal:"目標：跑過斷橋，到最左邊的升降籠",
       intro:"整座橋都裂了：踩上去的石板會掉。別停下來！",
       things:[
@@ -48,7 +48,7 @@
         {type:"c1-collapse",id:"collapse",at:1440,reset:2500,ids:["b1","b2","b3","b4"],say:"橋在你身後一節一節塌了！"},
         candle("a",2900),candle("b",2370,360),candle("c",1320),candle("d",960),candle("e",420),
         decor("brazier",2700),decor("brazier",330),decor("sarcophagus",1080),
-        chest("stack-r1-chest",1590,140),
+        chest("stack-r1-chest",1590,160),
         tablet("t1",2560,"段落",[["<p>開城了</p>","開城了","p"],["<p>快進來</p>","快進來","p"],["只按 Enter 換行","開城了 快進來","p"]]),
         tablet("t2",1150,"清單",[["<ol><li>拔栓</li>…","1. 拔栓\n2. 推門","p"],["<ul><li>鹽</li>…","● 鹽\n● 蔥","p"]],{codeW:170,showW:120}),
         sign("sign-end",300,"升降籠：雙塔")]}),
@@ -57,12 +57,12 @@
     "stack-r2":run("肋骨長階",2600,{
       foes:["rubble","snakehead","boneguard","rollbug"],
       gaps:[{from:640,to:1140},{from:1560,to:2040}],
-      steps:[step(660,740,360),step(940,1030,250),step(1150,1480,250),step(1300,1380,140),step(1720,1800,140),step(1840,2030,250),step(2050,2600,140)],
+      steps:[step(660,740,360),step(940,1030,250),step(1150,1480,250),step(1300,1380,160),step(1720,1800,160),step(1840,2030,250),step(2050,2600,160)],
       goal:"目標：爬到最高的肋骨台，搭升降籠",
       intro:"巨大的肋骨當階梯。肋台會自己一起一落，看準了再跳。",
       things:[
         mood("mood",0xff8a24,.24),
-        {type:"c1-ribs",id:"ribs",ribs:[420,860,1320,1780,2260],flames:[[860,330,366],[1320,210,258],[1780,120,148],[2260,70,148]],say:"整排骨火亮了，升降籠就在前面！"},
+        {type:"c1-ribs",id:"ribs",ribs:[420,860,1320,1780,2260],flames:[[860,330,366],[1320,210,258],[1780,120,168],[2260,70,168]],say:"整排骨火亮了，升降籠就在前面！"},
         {type:"run-course",id:"course",waves:[
           {zone:[0,420],mobs:[[590,"rubble"]]},
           {zone:[800,1150],mobs:[[1420,"rollbug"],snake(1760,200)]},
@@ -70,19 +70,19 @@
         mover("r1",790,890,360,{top:250},{period:1.6,pause:1}),
         mover("r2",1040,1130,250,{x:0,top:360},{period:1.5,pause:1,phase:.5}),
         mover("r3",1580,1690,250,{x:90},{period:1.8,pause:1}),
-        crumble("k1",1440,1520,140),crumble("k2",1580,1650,140),
-        candle("a",300),candle("b",1200,250),candle("c",1840,140),candle("d",2100,140),
+        crumble("k1",1440,1520,160),crumble("k2",1580,1650,160),
+        candle("a",300),candle("b",1200,250),candle("c",1840,160),candle("d",2100,160),
         decor("brazier",220),decor("candelabra",1470),
-        chest("stack-r2-chest",1760,140),
+        chest("stack-r2-chest",1760,160),
         tablet("t1",260,"標題分大小",[["<h1>城門公告</h1>","城門公告","h1"],["<h2>宵禁時間</h2>","宵禁時間","h2"],["<h3>夜班</h3>","夜班","h3"]],{codeW:170,showW:140}),
         tablet("t2",2215,"清單裡的清單",[["<li>清溝\n  <ul><li>掃把</li></ul>\n</li>","1. 清溝\n     ● 掃把","p"]],{y:208,codeW:170,showW:130}),
-        sign("sign-end",2330,"升降籠：倒塔",140,40)]}),
+        sign("sign-end",2330,"升降籠：倒塔",160,60)]}),
 
     /* 畫廊乙：從高處的包廂一路往下，頭上吊燈、牆上畫中人 */
     "frames-r1":run("畫廊暗道",2600,{
       foes:["portrait","boneguard","rollbug"],
       gaps:[{from:1450,to:1590}],
-      steps:[step(0,360,140),step(430,520,250),step(600,700,360),step(1720,1810,360),step(1850,1940,250),step(1990,2100,140)],
+      steps:[step(0,360,160),step(430,520,250),step(600,700,360),step(1720,1810,360),step(1850,1940,250),step(1990,2100,160)],
       goal:"目標：走下包廂，穿過暗道到升降籠",
       intro:"沒有人看守的暗廊。吊燈鬆了：打斷鏈子，可以砸中下面的怪。",
       things:[
@@ -93,16 +93,16 @@
           {zone:[780,1120],mobs:[[1460,"rollbug"],[1660,"portrait"]]},
           {zone:[1760,2000],mobs:[[2260,"portrait"],[2360,"boneguard"],[2420,"rollbug"]]}]},
         lamp("l1",900),lamp("l2",1360),lamp("l3",1700),lamp("l4",2180),
-        candle("a",70,140),candle("b",650,360),candle("c",1230),candle("d",2480),
+        candle("a",70,160),candle("b",650,360),candle("c",1230),candle("d",2480),
         decor("banner",260,0),decor("candelabra",1380),
-        chest("frames-r1-chest",2045,140),
+        chest("frames-r1-chest",2045,160),
         tablet("t1",1130,"門牌就是連結",[["<a href=\"crow.html\">\n  鴉島</a>","鴉島","a"],["檔名打錯","404 找不到","bad"]],{codeW:180,showW:110}),
         sign("sign-end",2440,"升降籠：描述對不上")]}),
 
     /* 畫廊丙：鏡子地板。地刺左右成對，倒影比本人快半拍 */
     "frames-r2":run("倒影展廳",2600,{
       foes:["portrait","boneguard","rollbug"],
-      steps:[step(660,760,360),step(830,930,250),step(1010,1130,140),step(1210,1400,140),step(1480,1600,140),step(1690,1790,250),step(1860,1960,360)],
+      steps:[step(660,760,360),step(830,930,250),step(1010,1130,160),step(1210,1400,160),step(1480,1600,160),step(1690,1790,250),step(1860,1960,360)],
       goal:"目標：看著倒影走過地刺，到右邊的升降籠",
       intro:"地板亮得像鏡子。倒影裡的地刺，比上面的早半拍伸出來。",
       things:[
@@ -115,9 +115,9 @@
         spikes("sp1",500,590),spikes("sp2",780,870,.5),
         spikes("sp3",1180,1260),spikes("sp4",1360,1440,.5),
         spikes("sp5",1730,1820),spikes("sp6",2010,2100,.5),
-        candle("a",240),candle("b",1070,140),candle("c",1540,140),candle("d",2400),
+        candle("a",240),candle("b",1070,160),candle("c",1540,160),candle("d",2400),
         decor("candelabra",420),decor("candelabra",2180),
-        chest("frames-r2-chest",1305,140),
+        chest("frames-r2-chest",1305,160),
         tablet("t1",270,"畫框放圖",[["<img src=\"bridge.png\"\n  alt=\"扶手石橋\">","[橋的圖]","img"],["圖壞了，或看不見","扶手石橋","p"],["花邊：alt=\"\"","（直接跳過）","p"]]),
         sign("sign-end",2440,"升降籠：迴廊總圖")]}),
 
@@ -125,7 +125,7 @@
     "giant-r1":run("巨人腳下",2800,{
       foes:["rubble","boneguard","rollbug"],
       gaps:[{from:1100,to:1250},{from:1900,to:2050}],
-      steps:[step(1330,1430,360),step(1470,1570,250),step(1610,1760,140)],
+      steps:[step(1330,1430,360),step(1470,1570,250),step(1610,1760,160)],
       goal:"目標：從巨人腳下穿過去，到右邊的升降籠",
       intro:"地面在震：石巨人就在背後。地上出現黑影，石頭就要掉下來了。",
       things:[
@@ -135,9 +135,9 @@
           {zone:[0,520],mobs:[[780,"rubble"]]},
           {zone:[950,1350],mobs:[[1620,"boneguard"],[1760,"rollbug"]]},
           {zone:[2070,2350],mobs:[[2600,"boneguard"],[2680,"rollbug"]]}]},
-        candle("a",330),candle("b",980),candle("c",1690,140),candle("d",2420),
+        candle("a",330),candle("b",980),candle("c",1690,160),candle("d",2420),
         decor("brazier",260),decor("brazier",2440),
-        chest("giant-r1-chest",1685,140),
+        chest("giant-r1-chest",1685,160),
         tablet("t1",300,"訪客登記表",[["<form>","把欄位包在一起","p"],["<label for=\"n\">人數","人數","p"],["<input id=\"n\">","[        ]","p"],["<button>送出","［送出］","p"]]),
         sign("sign-end",2520,"升降籠：退件")]}),
 
@@ -145,7 +145,7 @@
     "giant-r2":run("碎石工道",2800,{
       foes:["rubble","boneguard","rollbug","snakehead"],
       gaps:[{from:2230,to:2380}],
-      steps:[step(2430,2800,140),step(2330,2420,250),step(2140,2220,360),step(1400,1480,360),step(1260,1360,250),step(1020,1140,140)],
+      steps:[step(2430,2800,160),step(2330,2420,250),step(2140,2220,360),step(1400,1480,360),step(1260,1360,250),step(1020,1140,160)],
       goal:"目標：跳下工架，穿過吊石錘往左走",
       intro:"停工的石料道。吊石還在晃：數好節奏再穿過去。",
       things:[
@@ -155,9 +155,9 @@
           {zone:[1300,1700],mobs:[[1000,"rollbug"],snake(1100,300)]},
           {zone:[800,1000],mobs:[[560,"boneguard"],[440,"rollbug"],[370,"boneguard"]]}]},
         blade("p1",1750),blade("p2",980,.5),blade("p3",540),
-        candle("a",2700,140),candle("b",1900),candle("c",1100,140),candle("d",200),
+        candle("a",2700,160),candle("b",1900),candle("c",1100,160),candle("d",200),
         decor("brazier",1360),decor("brazier",180),
-        chest("giant-r2-chest",1060,140),
+        chest("giant-r2-chest",1060,160),
         tablet("t1",2110,"版面三塊",[["<header>入城指南","頁首","h2"],["<main>走正門","主要內容","p"],["<footer>工務所","頁尾","p"],["讀螢幕能直接跳到","沒設樣式就照順序排","p"]]),
         tablet("t2",190,"上面那排頁籤",[["<nav>\n  閘門｜升空\n</nav>","[閘門] [升空]","a"]],{codeW:140,showW:140}),
         sign("sign-end",150,"← 起身廳",0,298)]})
@@ -210,7 +210,7 @@
     cage("to-stack5","down","stack-5","to-r1",200,[320,F])]);
   Castle.setOpenings("ch1-stack","stack-r2",[
     cage("to-stack6","up","stack-6","to-r2",130,[250,F]),
-    cage("to-stack8","up","stack-8","to-r2",2480,[2350,140],{y:140})]);
+    cage("to-stack8","up","stack-8","to-r2",2480,[2350,160],{y:160})]);
   push("stack-2",sign("sign-r1",80,"← 裂谷石橋",DOOR_Y,DOOR_Y-80),peek("peek",215,"stack-4","支線 ↓：分段",300));
   push("stack-5",sign("sign-r1",1390,"升降籠：裂谷石橋"));
   push("stack-6",sign("sign-r2",1300,"升降籠：肋骨長階",F-250),peek("peek",1170,"stack-7","支線（崖上 →）：架中架",340));
@@ -229,7 +229,7 @@
     needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"}));
   add("ch1-frames","frames-8",cage("to-r2","down","frames-r2","to-frames8",180,[290,F],{stopOnly:true}));
   Castle.setOpenings("ch1-frames","frames-r1",[
-    cage("to-frames2","down","frames-2","to-r1",130,[260,140],{y:140}),
+    cage("to-frames2","down","frames-2","to-r1",130,[260,160],{y:160}),
     cage("to-frames5","down","frames-5","to-r1",2480,[2350,F])]);
   Castle.setOpenings("ch1-frames","frames-r2",[
     edge("to-frames6","left","frames-6","to-r2"),
@@ -256,7 +256,7 @@
     cage("to-giant2","up","giant-2","to-r1",130,[250,F]),
     cage("to-giant5","up","giant-5","to-r1",2660,[2540,F])]);
   Castle.setOpenings("ch1-giant","giant-r2",[
-    cage("to-giant6","up","giant-6","to-r2",2690,[2560,140],{y:140}),
+    cage("to-giant6","up","giant-6","to-r2",2690,[2560,160],{y:160}),
     edge("to-giant8","left","giant-8","to-r2")]);
   push("giant-2",sign("sign-r1",1710,"升降籠：巨人腳下"),peek("peek",1835,"giant-4","支線 →：動力爐",170));
   push("giant-6",sign("sign-r2",1370,"升降籠：碎石工道"),peek("peek",330,"giant-7","支線（井裡）：兩個巨人",200));

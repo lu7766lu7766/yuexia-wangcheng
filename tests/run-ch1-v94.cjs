@@ -162,8 +162,8 @@ test('跳躍上限：坑扣掉移動平台與崩落石台後最寬 ≤190；每�
     const reach = [...solid], left = ledges.filter(p => p.top < GROUND_Y);
     for (let grew = true; grew;) {
       grew = false;
-      for (const p of [...left]) /* 最高那一層（y≤150）跳起來會頂到畫面上緣，跳不遠：兩台都在上面時間距 ≤100 */
-      if (reach.some(q => { const far = hi(p) <= 150 && lo(q) <= 150 ? 100 : 190; return hi(q) - lo(p) <= 118 && q.x1 <= p.x2 + far && q.x2 >= p.x1 - far; })) { reach.push(p); left.splice(left.indexOf(p), 1); grew = true; }
+      for (const p of [...left]) /* 最高那一層（y≤170）跳起來會頂到畫面上緣，跳不遠：兩台都在上面時間距 ≤100 */
+      if (reach.some(q => { const far = hi(p) <= 170 && lo(q) <= 170 ? 100 : 190; return hi(q) - lo(p) <= 118 && q.x1 <= p.x2 + far && q.x2 >= p.x1 - far; })) { reach.push(p); left.splice(left.indexOf(p), 1); grew = true; }
     }
     for (const p of left) out.push(key + ' 上不去的台 x' + p.x1 + ' y' + p.top);
     return out;
@@ -181,7 +181,7 @@ for (const job of JOBS) test('跑圖房走得通（' + job + '，無道具、無
 
   /* 疊石庭：大中小出口台往左 → 斷橋 → 雙塔；崖上升降籠 → 肋骨長階 → 倒塔 */
   await jump(page, 'stack-r1', 'to-stack2'); await route(page, 'stack-r1', MAIN['stack-r1'], '裂谷石橋'); await exit(200, 'stack-5');
-  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await exit(2480, 'stack-8', 140);
+  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await exit(2480, 'stack-8', 160);
   await jump(page, 'frames-r1', 'to-frames2'); await route(page, 'frames-r1', MAIN['frames-r1'], '畫廊暗道'); await exit(2480, 'frames-5');
   await jump(page, 'frames-r2', 'to-frames6'); await route(page, 'frames-r2', MAIN['frames-r2'], '倒影展廳'); await exit(2470, 'frames-8');
   await jump(page, 'giant-r1', 'to-giant2'); await route(page, 'giant-r1', MAIN['giant-r1'], '巨人腳下'); await exit(2660, 'giant-5');
@@ -268,7 +268,7 @@ test('記得住的瞬間：塌橋、骨火、空畫框、倒影、落石都會�
   const page = await open(t);
   await jump(page, 'stack-r1'); await put(page, 1400);
   await page.waitForFunction(() => battleScene.quest.thing('collapse').fired && battleScene.quest.thing('b1').state !== 'idle');
-  await jump(page, 'stack-r2'); await put(page, 2400, 140);
+  await jump(page, 'stack-r2'); await put(page, 2400, 160);
   await page.waitForFunction(() => battleScene.quest.thing('ribs').lit >= 3);
   await jump(page, 'frames-r1'); await put(page, 1200);
   await page.waitForFunction(() => battleScene.quest.thing('gallery').woke);
