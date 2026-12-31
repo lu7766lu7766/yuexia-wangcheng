@@ -124,15 +124,37 @@ const nextTarget = page => page.evaluate(() => {
   if (a.type === 'drop') return { a, id: 'drop-' + a.id };
   if (a.type === 'use') return { a, id: 'bell-' + a.id };
   if (a.type === 'put') { const h = slot(a.id); return { a, id: 'slot-' + (h.opens || h.id) }; }
-  return { a, id: (slot(a.id) ? 'slot-' : 'portal-') + a.id };
+  const door = PuzzleFrames.doorTarget(def, b.state, a.id), to = def.islands[door.to];
+  return { a, go: { from: door.island, to: door.to, x: (door.to === 'X' && b.room === '8' ? 125 : def.islands[door.island].x0 < to.x0 ? to.x0 + 45 : to.x1 - 45) + b.ox } };
 });
+/* T-46：島與島之間用走的。畫中門往高處的廊橋、迴廊總圖往出口台要先站上去再走 */
+async function cross(page, go) {
+  const room = await page.evaluate(() => battleScene.quest.key);
+  if (room === 'frames-7' && go.to === 'C') { await moveTo(page, 1060, 300); return walk(page, go.x, 30); }
+  if (room === 'frames-7' && go.from === 'C') { await moveTo(page, 1800, 355); await jumpTo(page, 'ArrowLeft', 1740, 300); return walk(page, 1000, 30); }
+  if (go.to === 'X') { if (room === 'frames-8') { await moveTo(page, 770, 355); await jumpTo(page, 'ArrowLeft', 650, 268); await jumpTo(page, 'ArrowLeft', 520, 230); return; } }
+  await moveTo(page, (await hero(page)).x, 470).catch(() => {});
+  const right = go.x > (await hero(page)).x, key = right ? 'ArrowRight' : 'ArrowLeft';
+  await page.keyboard.down(key);
+  await page.waitForFunction(([to, x, d]) => { const b = battleScene.quest.thing('next').board; return b.state.island === to && ((battleScene.hero.x - x) * d >= 0 || PuzzleFrames.solved(b.state)); },
+    [go.to, go.x, right ? 1 : -1], { polling: 'raf', timeout: 15000 })
+    .catch(async () => assert.fail(`過不了橋 ${JSON.stringify(go)}：` + JSON.stringify(await hero(page)))).finally(() => page.keyboard.up(key));
+}
+/* 助跑跳：往左或往右跳上指定高度的台子 */
+async function jumpTo(page, key, x, top) {
+  const dir = key === 'ArrowLeft' ? -1 : 1;
+  await page.keyboard.down(key); await page.keyboard.down('Space');
+  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, dir], { polling: 'raf', timeout: 8000 }).finally(async () => { await page.keyboard.up(key); await page.keyboard.up('Space'); });
+  await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 8, top, { timeout: 4000 })
+    .catch(async () => assert.fail(`跳不上 ${top}：` + JSON.stringify(await hero(page))));
+}
 async function step(page) {
   await idle(page);
   const next = await nextTarget(page);
   assert.ok(next, '盤面還有下一步');
   await page.evaluate(() => { window.before = battleScene.quest.thing('next').board.state; });
   if (process.env.TRACE) console.log(JSON.stringify(next), JSON.stringify(await page.evaluate(() => { const b = battleScene.quest.thing('next').board; return [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom), b.state.island, b.state.hold]; })));
-  await press(page, next.id);
+  if (next.go) await cross(page, next.go); else await press(page, next.id);
   await page.waitForFunction(() => battleScene.quest.thing('next').board.state !== before, null, { timeout: 8000 })
     .catch(() => assert.fail('按了沒反應：' + JSON.stringify(next)));
   await idle(page);

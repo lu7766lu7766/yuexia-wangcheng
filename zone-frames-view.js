@@ -133,7 +133,7 @@ const FramesView=(()=>{
 
   /* 拱門：live＝掛了牌（門裡看得到對面）；沒圖就用程式畫。
      kind：fixed＝固定回程門（多一圈鐵箍）；door＝門的畫掛上牆後跑出來的石拱門 */
-  function arch(s,x,base,h=170,kind=""){
+  function arch(s,x,base,h=170,kind="",road=false){ /* road：立在路口的門樓，門洞是空的，看得到後面真的路 */
     const w=h*110/170,depth=3.4;
     const liveKey=[{fixed:"f-arch-fixed",door:"f-real-door"}[kind],"f-arch-live"].find(k=>k&&s.textures.exists(k));
     const has=s.textures.exists("f-arch-dead")&&!!liveKey;
@@ -148,11 +148,11 @@ const FramesView=(()=>{
       if(im)im.setTexture(mark?liveKey:"f-arch-dead").setDisplaySize(w,h);
       if(g){g.clear();g.lineStyle(9,mark?0xd9b465:0x6c6486,1);g.beginPath();g.moveTo(x-w/2+6,base);g.lineTo(x-w/2+6,base-h+w/2);g.arc(x,base-h+w/2,w/2-6,Math.PI,0);g.lineTo(x+w/2-6,base);g.strokePath();if(!mark){g.fillStyle(0x221b38,1).fillRect(x-w/2+10,base-h+w/2,w-20,h-w/2)}}
       if(!mark)return;
-      const m=MARKS[mark];view.setTexture(beyond(s,mark,liveKey==="f-real-door")).setDisplaySize(w,h).setVisible(true);
-      emblem(small,mark,x,base-h*.42,w*.17,m.color,1);
+      const m=MARKS[mark];view.setTexture(beyond(s,mark,liveKey==="f-real-door")).setDisplaySize(w,h).setVisible(!road);
+      if(!road)emblem(small,mark,x,base-h*.42,w*.17,m.color,1);
     }
     set(null);
-    return {set,visible(on){view.setVisible(on&&!!shown);small.setVisible(on);im?.setVisible(on);g?.setVisible(on)}};
+    return {set,visible(on){view.setVisible(on&&!!shown&&!road);small.setVisible(on);im?.setVisible(on);g?.setVisible(on)}};
   }
 
   /* 鈴：掛在小石柱上；收回鈴是橘色，歸位鈴是銀白 */
