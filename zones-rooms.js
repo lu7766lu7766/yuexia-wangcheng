@@ -24,7 +24,7 @@ function zoneHood(room,x,y){
   const chains=[-22,22].map(cx=>{const im=zoneLinks(s,0);zoneLay(im,cx,-y,cx,-28,0);im.setTint?.(0x8d8a96);return im});
   return s.add.container(x,y,[...chains,s.add.image(0,0,key).setDisplaySize(92,74).setTint(0xaaa4bc)]).setDepth(6.7);
 }
-/* 深水裡的主角：在水面以下疊一層同一格的人影（含手上的武器），外緣描一圈月光色，才不會整個被水蓋掉 */
+/* 深水裡的主角：在水面以下疊一層同一格的人影（含手上的武器和帽子），外緣描一圈月光色，才不會整個被水蓋掉 */
 function zoneSubmerged(room){
   const s=room.s,area=s.add.graphics().setVisible(false),mask=area.createGeometryMask();
   const copy=(depth,alpha)=>s.add.sprite(0,0,"__WHITE").setVisible(false).setDepth(depth).setAlpha(alpha).setMask(mask);
@@ -32,7 +32,7 @@ function zoneSubmerged(room){
   let sets=null;
   return pool=>{
     const h=s.hero,v=s.heroVisual;if(!h?.body||!v)return;
-    sets||=[set(()=>s.heroVisual),set(()=>s.heroWeapon)];
+    sets||=[set(()=>s.heroVisual),set(()=>s.heroWeapon),set(()=>s.heroHat)];
     const wet=h.body.bottom-pool.level>60&&h.x>pool.x1-24&&h.x<pool.x2+24;
     area.clear();if(wet)area.fillStyle(0xffffff,1).fillRect(pool.x1,pool.level+2,pool.x2-pool.x1,GROUND_Y+8-pool.level);
     for(const {src,rim,body} of sets){

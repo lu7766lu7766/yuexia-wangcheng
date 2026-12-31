@@ -1,5 +1,56 @@
 "use strict";
-/* v94 衣裝的帽子。 */
+/* v94 衣裝的帽子：疊在主角上面的一層圖，每一格動作都跟著頭走。角色原圖不動，臉要露出來。
+   gear.js 的衣裝寫 hat:"duck"，這裡的 HATS 給圖檔；穿著的那一頂才載，換掉就放掉貼圖。 */
+const HATS={duck:{file:"assets/hd94/hats/duck.webp"}};
+/* 帽子圖的規格：面向右，頭顱中心在 (x,y)、頭顱半徑 r（圖上的像素） */
+const HAT_ART={w:192,h:192,x:96,y:112,r:48};
+const HatLayer={
+  /* 現在穿著哪一頂；沒有回傳 null */
+  worn(){const id=gearById(wornId("outfit"))?.hat;return HATS[id]?{id,key:"hat-"+id,file:HATS[id].file}:null},
+  /* 場景建立時先放一張看不見的圖：在 passageSkip 裡，換房截圖才不會拍到 */
+  build(s){s.heroHat=s.add.image(0,0,"__WHITE").setVisible(false).setDepth(10.05)},
+  /* 換裝：放掉別頂的貼圖，載這一頂。圖沒載到就不顯示 */
+  dress(s){
+    const im=s.heroHat;if(!im)return;
+    const hat=this.worn();
+    if(im.texture.key!==(hat?.key||"__WHITE"))im.setTexture("__WHITE").setVisible(false);
+    for(const id of Object.keys(HATS))if("hat-"+id!==hat?.key)s.dropTexture("hat-"+id);
+    if(!hat||s.textures.exists(hat.key))return;
+    s.loadSceneImage(hat.key,hat.file,()=>this.worn()?.key===hat.key) /* 圖回來時已經脫掉就不收 */
+      .then(ok=>{if(ok&&battleScene===s&&s.hero?.active)s.syncHeroVisual()});
+  },
+  /* 主角現在這一格的頭 [x,y,角度,半徑,朝向]（這張貼圖上的像素）；沒有資料回傳 null */
+  head(s){
+    const v=s.heroVisual,sheet=s.cfg.sheet,art=sheet.slice(5),k=v.texture.key;
+    const action=k===sheet?v.texture.frameTotal===1&&"idle": /* 缺圖時的程式替代圖不戴 */
+      k===sheet+"-hurt-sheet"?"hurt":k===s.heroJumpSheet?"jump":k===s.airAttackArt?.key?"air":
+      k===s.heroCharge?"charge":k===s.heroGuard?"guard":k===heroDownKey(sheet)?"down":
+      k.startsWith("hero42-"+art+"-")?k.slice(art.length+8):null;
+    const a=action&&HEAD_ANCHORS[art]?.[action]?.[Number(v.frame.name)||0];
+    if(!a)return null;
+    const z=action==="air"?HERO_AIR_CELL/512:1; /* 空中攻擊圖載入時縮小過 */
+    return [a[0]*z,a[1]*z,a[2],a[3]*z,a[4]||1];
+  },
+  /* 每格在 syncDress 的同一刻呼叫：位置、角度、翻面、大小、透明度、染色都跟著 heroVisual */
+  sync(s){
+    const im=s.heroHat,v=s.heroVisual;if(!im)return;
+    const hat=this.worn();
+    const a=hat&&s.form==="人"&&v.visible&&s.textures.exists(hat.key)&&this.head(s);
+    if(!a){im.setVisible(false);return}
+    if(im.texture.key!==hat.key)im.setTexture(hat.key);
+    const f=v.flipX?-1:1,dx=(a[0]-v.displayOriginX)*v.scaleX*f,dy=(a[1]-v.displayOriginY)*v.scaleY,c=Math.cos(v.rotation),n=Math.sin(v.rotation);
+    const face=f*a[4],k=a[3]/HAT_ART.r;
+    im.setVisible(true).setOrigin(HAT_ART.x/HAT_ART.w,HAT_ART.y/HAT_ART.h).setPosition(v.x+dx*c-dy*n,v.y+dx*n+dy*c)
+      .setScale(v.scaleX*k,v.scaleY*k).setFlipX(face<0).setRotation(v.rotation+face*Phaser.Math.DegToRad(a[2]))
+      .setAlpha(v.alpha).setDepth(v.depth+.05); /* 只高一點點：拿在前面的武器、敵人的特效照樣蓋得到 */
+    if(v.isTinted)im.setTint(v.tintTopLeft);else im.clearTint();
+  },
+  /* 裝備畫面的人偶：(X,Y) 是腳底、(fx,fy) 是素材上的腳底點、k 是人偶的縮放 */
+  draw(ctx,img,art,X,Y,fx,fy,k){
+    const [x,y,deg,r]=HEAD_ANCHORS[art].idle[0],z=k*r/HAT_ART.r;
+    ctx.save();ctx.translate(X+(x-fx)*k,Y+(y-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(img,-HAT_ART.x,-HAT_ART.y);ctx.restore();
+  }
+};
 /* 每一格的頭：[x, y, 角度, 半徑]（素材像素）。由 tools/head-anchors.py 產生，不要手改；要修在工具的 MANUAL。 */
 /*HEAD_BEGIN*/
 const HEAD_ANCHORS={
