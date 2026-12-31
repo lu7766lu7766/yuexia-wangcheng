@@ -601,7 +601,7 @@
       } else {
         hl = tr ? { line: lineMap["top-right"] || sourceLines.length, part: "top-right", reason: "h3 移到右班" }
           : tl ? { line: lineMap["top-left"] || 3, part: "top-left", reason: "h3 掛在左班" }
-            : { line: 1, part: "base-slot", reason: "建立兩班層級" };
+            : { line: 1, part: "base-slot", reason: "先分成兩班" };
       }
     } else if (r === "7") {
       file = "cleanup.html"; title = "大掃除分工";
@@ -801,11 +801,11 @@
       sourceLines = [linkLine(d1, 1), linkLine(d2, 2)];
       const row = (occ, num, slot) => occ
         ? `<p${hitSlot === slot ? ' class="hl"' : ""}><a href="#${esc(occ)}">${PLAQUE_INFO[occ].label}</a> <span class="badge ok-tag">可連</span></p>`
-        : `<p${hitSlot === slot ? ' class="hl"' : ""}><span class="off">門 ${num}（死門：沒掛 href）</span></p>`;
+        : `<p${hitSlot === slot ? ' class="hl"' : ""}><span class="off">門 ${num}（沒掛 href，哪裡也去不了）</span></p>`;
       body = row(d1, 1, "door1") + row(d2, 2, "door2") + '<p class="note">href 是要去的位置，標籤夾住的才是給人看的字。中文檔名也合法。</p>';
       wallBlocks = [
-        { kind: "a", text: d1 ? `${PLAQUE_INFO[d1].label} (${PLAQUE_INFO[d1].href})` : "門 1 死門", dim: !d1 },
-        { kind: "a", text: d2 ? `${PLAQUE_INFO[d2].label} (${PLAQUE_INFO[d2].href})` : "門 2 死門", dim: !d2 },
+        { kind: "a", text: d1 ? `${PLAQUE_INFO[d1].label} (${PLAQUE_INFO[d1].href})` : "門 1 沒掛牌", dim: !d1 },
+        { kind: "a", text: d2 ? `${PLAQUE_INFO[d2].label} (${PLAQUE_INFO[d2].href})` : "門 2 沒掛牌", dim: !d2 },
       ];
       if (hitSlot === "door1" || hitSlot === "door2") {
         hl = { line: hitSlot === "door1" ? 1 : 2, part: hitSlot, reason: diff.kind === "put" ? "門牌連結已啟用" : "門牌取下已失效" };
@@ -1159,7 +1159,7 @@
             : numMismatch ? { line: 3, part: "slot_gold_round", reason: "型別與槽位不符" }
               : sqMismatch ? { line: 5, part: "slot_square", reason: "型別與槽位不符" }
                 : solved ? { line: 6, part: "wake", reason: "登記送出成功" }
-                  : { line: 3, part: "slot_gold_round", reason: "數字必填日徽選" };
+                  : { line: 3, part: "slot_gold_round", reason: "人數必填，日徽可空" };
       }
       const btnHl3 = !error && hl.part === "wake";
       const activeHitId = (!error && !btnHl3) ? (hitSlot === "slot_gold_round" ? "qty" : hitSlot === "slot_square" ? "seal" : "") : "";
@@ -1237,7 +1237,7 @@
       } else {
         hl = errSlot ? { line: map5[errSlot] || 2, part: errSlot, reason: clip(GIANT_ERR_SHORT[dispReason] || "公所規定先改錯") }
           : solved ? { line: 5, part: "wake", reason: "通行證已核准" }
-            : { line: 2, part: "slot_1", reason: "合計5～6公所規定" };
+            : { line: 2, part: "slot_1", reason: "兩爐合計要 5～6" };
       }
       const btnHl5 = !error && hl.part === "wake";
       const activeHitId = (!errSlot && !btnHl5) ? (hitSlot === "slot_1" ? "l" : hitSlot === "slot_2" ? "r" : hitSlot === "slot_3" ? "e" : "") : "";

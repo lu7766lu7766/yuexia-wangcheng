@@ -518,3 +518,20 @@ body[data-input="touch"] #settingsPanel #setKeys{display:none}
  #domHud .hud-bar .bar-ghost,#domHud .hud-bar .bar-fill,.ui-meter>i,button:active,.gear-card:active{transition:none!important}
  .help-panel button:active,.ui-btn:active{transform:none}
 }
+
+/* ---------- 線索頁（學生版）：和地圖、裝備同一套版面；左邊筆記、右邊知識卡，各自捲 ---------- */
+body[data-tab="tools"]:not([data-role="teacher"]) :is(#topbar,#mobileTimer,#view-tools .sub-tabs,#loreJump,#charCard .char-actions button:nth-child(n+2)){display:none!important}
+body[data-tab="tools"]:not([data-role="teacher"]) #charCard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+body[data-tab="tools"]:not([data-role="teacher"]) #charCard #charTitle{display:block;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-tab="tools"]:not([data-role="teacher"]) #charCard .main-tabs{grid-column:2}
+body[data-tab="tools"]:not([data-role="teacher"]) #charCard .char-actions{grid-column:3;justify-self:end}
+@media(min-height:521px){body[data-tab="tools"]:not([data-role="teacher"]) #charCard{padding:9px 34px}}
+#view-tools .tools-pane .card .clue-sub{margin:0 0 6px!important;font-size:15px!important;line-height:1.4!important;color:var(--mut)}
+.clue-empty{opacity:.66}
+@media(min-width:640px) and (orientation:landscape){
+ body[data-tab="tools"]:not([data-role="teacher"]) #view-tools{overflow:hidden}
+ body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]{display:grid;grid-template-columns:minmax(230px,2fr) 3fr;align-items:stretch;gap:10px;overflow:hidden!important;padding:0;width:min(1240px,100%);margin:0 auto;height:100%}
+ body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]>.card{width:auto;height:auto;min-height:0;max-height:100%;overflow-y:auto;margin:0;overscroll-behavior:contain}
+ body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]>.card{justify-content:flex-start}
+ body[data-tab="tools"]:not([data-role="teacher"]) #clues{flex:0 0 auto;max-height:none;min-height:44px;overflow:visible}
+}

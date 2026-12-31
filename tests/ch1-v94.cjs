@@ -756,7 +756,7 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     await frMove("litLamp", "put", "card1");
     await frMove("ladderWords", "drop", "home:A");
     await frMove("fire", "put", "card2");
-    await page.evaluate(() => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("go", "exit"));
+    await page.evaluate(() => { const q = battleScene.quest, b = q.things.find(t => t.type === "fr-board").board, i = PuzzleFrames.rooms[b.room].islands["X"]; q.place(i.arrive + b.ox, i.y ?? GROUND_Y); }); /* v94 門不再傳送：路接上後走到出口那座島 */
     await page.waitForFunction(() => Ch1BoardView.isOpen() && Ch1BoardView.getModalState()?.auto === true, null, { timeout: 8000 });
     await assertModalFrame(page, `frames-5-modal-${tag}`, async fl => {
       assert.equal(await fl.locator("img[alt]").count(), 2, "frames-5 iframe 須含 2 張真實 <img alt>");
@@ -1351,7 +1351,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     await page.waitForFunction(() => Carry.holding()?.id === "crow", null, { timeout: 6000 });
     await frAct("put", "door1");
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
-    await frAct("go", "door1");
+    await page.evaluate(() => { const q = battleScene.quest, b = q.things.find(t => t.type === "fr-board").board, i = PuzzleFrames.rooms[b.room].islands["B"]; q.place(i.arrive + b.ox, i.y ?? GROUND_Y); });
     await page.waitForFunction(() => {
       const b = battleScene.quest.things.find(x => x.type === "fr-board")?.board;
       return b?.state?.island === "B" && !Carry.busy() && !battleScene.quest.busy && battleScene.quest.phase !== "scene";

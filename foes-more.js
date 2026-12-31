@@ -135,7 +135,7 @@ const MORE_STEP={
     }
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"aim");
-      s.moreAim(m.x+a.dir*34,arrowY(),m.x+a.dir*560,arrowY(),Math.min(1,a.age/700));
+      s.moreAim(m.x+a.dir*34,arrowY(),m.x+a.dir*600,arrowY(),Math.min(1,a.age/700));
       if(a.age<700)return;
       s.moreGo(m);s.morePose(m,"fired");s.moreSound("foe-paper",1.3);
       s.spawnFoeShot({owner:m,kind:"arrow",x:m.x+a.dir*36,y:arrowY(),vx:a.dir*430,vy:0,hw:20,hh:5,dmg:s.moreDmg(m),range:640});
@@ -185,7 +185,7 @@ const MORE_STEP={
       }
       const z=s.moreSize(m),[sx,sy]=MORE_FOE_REACH.sac,[mx,my]=MORE_FOE_REACH.mouth;
       s.moreBubbles(m.x+a.dir*sx*z,m.y+sy*z,a.age);
-      s.moreAim(m.x+a.dir*mx*z,m.y+my*z,m.x+a.dir*360,m.y-16,Math.min(1,a.age/700));
+      s.moreAim(m.x+a.dir*mx*z,m.y+my*z,m.x+a.dir*470,m.y-16,Math.min(1,a.age/700));
       if(a.age<700)return;
       s.moreGo(m);a.n=0;
       return;
@@ -207,7 +207,7 @@ const MORE_STEP={
         const z=s.moreSize(m),[mx,my]=MORE_FOE_REACH.mouth;
         /* 人貼到嘴邊時從人身上出去，不會越過人射空 */
         const ox=m.x+a.dir*Phaser.Math.Clamp((h.x-m.x)*a.dir,36*z,mx*z),oy=m.y+my*z,ang=Phaser.Math.Clamp(Math.atan2(h.body.center.y-oy,Math.max(40,(h.x-ox)*a.dir)),-.42,.42);
-        s.spawnFoeShot({owner:m,kind:"bubble",x:ox,y:oy,vx:a.dir*Math.cos(ang)*265,vy:Math.sin(ang)*265,hw:9,hh:9,dmg:s.moreDmg(m),range:470});
+        s.spawnFoeShot({owner:m,kind:"bubble",x:ox,y:oy,vx:a.dir*Math.cos(ang)*265,vy:Math.sin(ang)*265,hw:9,hh:9,dmg:s.moreDmg(m),range:390});
         s.moreSound("foe-ink",1.7);
       }
       if(a.n>=3&&a.age>=640)s.moreRest(m,800);
@@ -259,7 +259,7 @@ const MORE_STEP={
     const hover=()=>Phaser.Math.Clamp(h.body.bottom-S.foot-14,150,GROUND_Y-S.foot-10);
     if(!a){
       m.setAlpha(1);s.moreFace(m,dir);s.moreCycle(m,time,240);
-      const goal=gap<S.def.speed*9?h.x-dir*110:S.home+Math.sin(time/1300+S.phase)*80;
+      const goal=gap<S.def.speed*9?h.x-dir*(110+s.moreLine(m)):S.home+Math.sin(time/1300+S.phase)*80;
       s.moreSteer(m,s.moreClamp(m,goal),hover()+Math.sin(time/380+S.phase)*9,S.def.speed*slow,dt);
       if(gap<240&&s.moreReady(m,time))s.moreWind(m,dir,{},.62);
       return;
@@ -444,9 +444,9 @@ const MORE_STEP={
     if(a.stage==="go"){
       s.morePose(m,"leap");
       const p=s.moreArc(m,dt);
-      s.moreStrikeBody(m,a,0);
-      if(p<1)return;
       const r=S.small?36:60;
+      if(Math.abs(m.x-a.to)<=r)s.moreStrikeBody(m,a,0); /* 從頭上飛過去不算打到，落到畫好的那一圈裡才算 */
+      if(p<1)return;
       s.moreStrike(m,a,m.x-r,m.x+r,S.floor-40,S.floor+8);
       s.fxBurst(m.x,S.floor-6,{n:S.small?8:16,dir:-Math.PI/2,spread:2.6,speed:[80,260],grav:520,colors:[0x3b1a6e,0x6a3fc0,0x1a1030],blend:"NORMAL",ttl:[240,520]});
       s.moreSound("land",S.small?1.4:.8);s.moreRest(m,700);
@@ -729,12 +729,23 @@ const MORE_SCENE={
     if(dir>0&&m.x>=hi-1||dir<0&&m.x<=lo+1){m.setVelocityX(0);return false}
     m.setVelocityX(dir*speed);return true;
   },
+  /* 同一側、差不多高、排在前面的同伴佔了多少位置。距離相近時照固定順序，不會互相搶位抖動 */
+  moreLine(m){
+    const h=this.hero,side=Math.sign(m.x-h.x)||1,gap=Math.abs(m.x-h.x);let n=0;
+    for(const o of this.mobs.getChildren()){
+      if(o===m||!o.more||o.getData("dead")||o.more.hang||o.more.pit||(Math.sign(o.x-h.x)||1)!==side||Math.abs(o.y-m.y)>90)continue;
+      const d=Math.abs(o.x-h.x)-gap;
+      if(Math.abs(d)<70?o.more.phase<m.more.phase||o.more.phase===m.more.phase&&d<0:d<0)n++;
+    }
+    return Math.min(n,3)*Math.min(64,m.more.bw*.85);
+  },
   /* 一般地面怪：看得到就靠近（停在 near），太遠就在原地附近走動 */
   moreChase(m,time,slow,{near,speed,frame}){
     const S=m.more,h=this.hero,dx=h.x-m.x,gap=Math.abs(dx),leash=m.elite?ELITE_RULE.leash:140;
     let move=0,v=speed;
     if(gap<S.sight&&(!m.elite||Math.abs(m.x-S.home)<leash)&&Math.abs(h.body.bottom-S.floor)<200){
-      move=gap>near?Math.sign(dx):0;this.moreFace(m,Math.sign(dx));
+      const line=this.moreLine(m),stop=near+line; /* 前面有同伴就排在牠後面，不疊成一團 */
+      move=gap>stop?Math.sign(dx):line&&gap<stop-16?-Math.sign(dx):0;if(gap<stop)v=speed*.7;this.moreFace(m,Math.sign(dx));
     }else{
       if(m.x<S.home-110)S.walk=1;else if(m.x>S.home+110)S.walk=-1;
       move=S.walk||(S.walk=S.phase%2<1?1:-1);v=speed*.42;this.moreFace(m,move);

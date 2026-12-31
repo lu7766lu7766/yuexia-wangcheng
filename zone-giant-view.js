@@ -157,10 +157,12 @@ function corePart(room,d){
 
   /* ---------- 動力爐、石座、壓力針 ---------- */
   const SLOT_TAG_POS={
-    "3":{slot_gold_round:[830,276],slot_square:[1005,222]},
-    "5":{slot_1:[815,278],slot_2:[995,220],slot_3:[1075,278]},
+    /* 坐著的巨人頭在 x 748（第 3 房）與 993（第 5 房）、高 190 起：標籤排在頭的兩側與頭頂上方，不蓋住頭和胸口的徽記 */
+    "3":{slot_gold_round:[866,186],slot_square:[1010,186]},
+    "5":{slot_1:[868,192],slot_2:[993,146],slot_3:[1118,192]},
     "8":{pwr_foot:[880,244],pwr_body:[1100,214],pwr_head:[1320,244]},
   };
+  const narrow=text=>L.board==="8"?text:text.replace(" required>","\n required>"); /* 三個爐子靠得近：標籤折一行，才不會互相壓到 */
   const WALL_X={"2":350,"3":340,"4":440,"5":340,"7":760,"8":340};
   const sockets={},lids={},seats={},slotBadges=[],slotBadgeMap={},slotBaseTag={},tagLineSegs=[];
   const tagLines=s.add.graphics().setDepth(5.25);
@@ -175,11 +177,11 @@ function corePart(room,d){
           if(bt)slotBadges.push(bt);
         }else if(pos){
           const [tx,ty]=pos;
-          const bt=Ch1BoardView.tag(s,stg,{x:tx,y:ty,size:10.5,depth:5.35,color:"#dbeafe",bg:"#162233"});
+          const bt=Ch1BoardView.tag(s,narrow(stg),{x:tx,y:ty,size:10.5,depth:5.35,color:"#dbeafe",bg:"#162233"});
           if(bt){
             slotBadges.push(bt);
             slotBadgeMap[slot]=bt;
-            slotBaseTag[slot]=stg;
+            slotBaseTag[slot]=narrow(stg);
             const startY=bt.y+bt.displayHeight/2;
             const endY=Math.min(q.y-34,322);
             tagLines.lineStyle(1.5,0xd9b465,0.75).beginPath().moveTo(tx,startY).lineTo(q.x,endY).strokePath();

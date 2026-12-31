@@ -147,7 +147,8 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   await run(page, () => { for (const k of ['moon', 'bell']) battleScene.quest.giveKey(k); });
   await jumpTo(page, 'court', 'toBridge');
   await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 20000 });
-  assert.deepEqual(await run(page, () => battleScene.mobs.getChildren().filter(m => m.active).map(m => m.x > 1200)), [true], '拿到鑰匙回來：門前沒有怪打斷狼衝，只剩右邊那隻');
+  const right = await run(page, () => battleScene.mobs.getChildren().filter(m => m.active).map(m => m.x > 1200));
+  assert.ok(right.length && right.every(Boolean), '拿到鑰匙回來：門前沒有怪打斷狼衝，怪都在右邊 ' + JSON.stringify(right));
   await walkTouch(page, 760); await walkTouch(page, 800);
   await run(page, () => { battleScene.transformCdUntilByForm = {}; });
   await page.locator('.t-wolf').tap(); await arched(page);

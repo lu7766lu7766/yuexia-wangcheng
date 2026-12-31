@@ -330,7 +330,7 @@ class NamelessBoss{
     if(a.kind==="doors"){
       const from=this.doors[a.from],to=this.doors[a.to],n=Math.ceil((a.wind-a.age)/1000);
       this.announce(d.text+"　"+Math.max(1,n),119);
-      g.lineStyle(2,0xffb99d,.6).lineBetween(Math.min(from,to),GROUND_Y-8,Math.max(from,to),GROUND_Y-8);
+      dangerBand(g,Math.min(from,to)-55,GROUND_Y-d.high,Math.abs(to-from)+110,d.high+2,.35+.65*p); /* 紅帶＝整段都會撞到，高度就是要跳過的高度 */
       g.fillStyle(0xffd58c,.16+.13*p).fillCircle(to,GROUND_Y-126,37);
       g.lineStyle(3,0xffe3a0,.9).strokeCircle(to,GROUND_Y-126,26);
       return;

@@ -164,7 +164,7 @@ const HeroDown={
   place(s){
     const d=s.downed,h=s.hero,v=s.heroVisual,floor=h.body.bottom,x=h.x+d.dx;
     v.setScale(d.scale).setRotation(0).setFlipX(d.face<0).setPosition(x,floor+HERO_DOWN.sink);
-    s.heroWeapon?.setVisible(false);s.dress?.orb.setVisible(false);s.dress?.core.setVisible(false);s.heroSpirit?.setVisible(false);
+    s.heroWeapon?.setVisible(false);s.hideWeaponEdges?.();s.dress?.orb.setVisible(false);s.dress?.core.setVisible(false);s.heroSpirit?.setVisible(false);
     if(d.arm){
       d.arm.setPosition(x+d.face*(HERO_DOWN.armX[s.cfg.jobKey]||0),floor+HERO_DOWN.armY); /* 掉在手邊、身前的地面上：比人低一些才不會整把蓋住身體 */
       if(v.isTinted)d.arm.setTint(v.tintTopLeft);else d.arm.clearTint();

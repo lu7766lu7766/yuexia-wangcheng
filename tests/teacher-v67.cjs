@@ -129,8 +129,11 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
   await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
-  await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
-  await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
+  /* 結算 →（v94）今天記住這一句 → 選去哪：一路按主要按鈕，出現「回到主幹」就按 */
+  await page.waitForFunction(() => {
+    QuestUi.lock = 0; const all = [...document.querySelectorAll('#questUi button')], back = all.find(b => b.textContent === '回到主幹');
+    if (back) { back.click(); return true; } document.querySelector('#questUi .primary')?.click(); return false;
+  }, null, { polling: 200, timeout: 8000 });
   await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.lit.length, relicUnlocked('wolf'), relicUnlocked('mist'), S.moonShards, battleScene.time.now < battleScene.knowledgeBuffUntil, S.hero.lv > 1]), [1, false, false, 1, true, true]);
   await page.evaluate(() => { for (const r of ROOMS.slice(1)) awardRoom(r); save(); });

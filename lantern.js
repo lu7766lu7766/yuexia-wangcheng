@@ -37,7 +37,7 @@ const Lantern={
       if(this.id)this.load(room.s);
     }
     const s=room.s;
-    if(this.phase==="talk"){s.invulnUntil=Math.max(s.invulnUntil||0,s.time.now+250);this.actorNow?.face(s.hero.x-this.actorNow.x);return}
+    if(this.phase==="talk"){this.keepAway(room);s.invulnUntil=Math.max(s.invulnUntil||0,s.time.now+250);this.actorNow?.face(s.hero.x-this.actorNow.x);return}
     if(this.phase!=="wait")return;
     if(Story.seen("girl:"+this.id)){this.phase="";return}
     if(!this.calm(room)){this.wait=0;return}
@@ -48,11 +48,12 @@ const Lantern={
   speak(room){
     const s=room.s,id=this.id,spot=this.spot(room);
     if(!spot)return; /* 找不到站得住的地方：等主角走開一點 */
-    this.phase="talk";
+    this.phase="talk";this.said=false;this.lane=spot;
     const a=this.actorNow=this.actor(s,spot.x,spot.y);
     a.face(s.hero.x-spot.x);a.appear(s.fxReduced?250:600);playCue("prop-spark",.6);
     room.later(s.fxReduced?250:650,()=>{
       if(this.actorNow!==a)return;
+      this.keepAway(room);this.said=true;
       Story.mark("girl:"+id);
       room.say("提燈少女",this.faceURL(s),STORY.lantern[id],()=>this.leave(a));
       QuestUi.skippable();
@@ -75,10 +76,17 @@ const Lantern={
       const x=Phaser.Math.Clamp(h.x+side*far,lo,hi);
       if(Math.abs(x-h.x)<80)continue;
       const free=Math.min(this.SPACE,...taken.map(o=>Math.abs(o-x)));
-      if(free>room0){best={x,y:feet};room0=free}
+      if(free>room0){best={x,y:feet,lo,hi};room0=free}
       if(free>=this.SPACE)return best;
     }
     return best;
+  },
+  /* 現身到開口前那半秒主角還能走：走到她身上時她往旁邊讓開，不疊在一起 */
+  keepAway(room){
+    const a=this.actorNow,l=this.lane,h=room.s.hero;
+    if(!a||this.said||!l||Math.abs(a.x-h.x)>=100)return;
+    const side=Math.sign(a.x-h.x)||1,at=d=>Phaser.Math.Clamp(h.x+d*100,l.lo,l.hi);
+    a.moveTo(Math.abs(at(side)-h.x)>=80?at(side):at(-side));a.face(h.x-a.x);
   },
   /* 說完：往前走幾步，燈光淡去 */
   leave(a){
@@ -162,6 +170,7 @@ const Lantern={
     const actor={
       scene:s,root,art,
       get x(){return root.x},
+      moveTo(nx){root.x=nx},
       /* dx：要看向哪一側。圖本身臉朝左 */
       face(dx){if(art){body.setFlipX(dx>0);glow.x=dx>0?34:-34}},
       appear(ms){root.y=y+(calm?0:8);s.tweens.add({targets:root,alpha:1,y,duration:ms,ease:"Sine.Out"})},

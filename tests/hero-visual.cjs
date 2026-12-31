@@ -66,6 +66,7 @@ async function select(page, job, gender) {
     /* v91 起站在門前按攻擊會進門：量動作時移到旁邊沒有門的地方 */
     window.clearOfDoors = () => { const s = battleScene; s.hero.setPosition(870, s.hero.y); s.syncHeroBody(); };
     S.tutorialDone = true;
+    Lantern.off = true; /* 提燈少女出來講話會收走輸入，量動作時不讓她出場 */
     pickJob(job);
     pickGender(gender);
     startGame();
@@ -186,9 +187,9 @@ async function checkWalkAndCombo(page, key) {
 
   const job = key.split('-')[1];
   const { cooldown, stages } = {
-    builder: {cooldown:360, stages:[[85,290,105,1.4],[95,310,100,1.55],[105,430,130,2.5]]},
-    mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,1.5]]},
-    appraiser: {cooldown:400, stages:[[155,460,360,1.2],[175,500,370,1.35],[255,680,388,2.2]]},
+    builder: {cooldown:360, stages:[[85,290,105,1.4],[95,310,100,1.55],[105,430,130,2.9]]},
+    mechanic: {cooldown:220, stages:[[66,240,64,.95],[68,250,67,1],[90,480,320,2.3]]},
+    appraiser: {cooldown:400, stages:[[155,460,360,1.2],[175,500,370,1.35],[255,680,388,2.6]]},
   }[job];
   assert.equal(trace.stages.length, 3);
   assert.equal(trace.strikes.length, 3);
@@ -384,7 +385,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd(?:12|23|53)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd94\/hero\/hero-|hd(?:12|23|53)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

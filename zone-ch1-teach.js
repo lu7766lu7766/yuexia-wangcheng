@@ -207,7 +207,7 @@
     const side=FramesView.arch(s,3290,F,168,"door");side.visible(false);
     const sideName=carve(s,3290,F-190,"鑰匙房（新開的）",{size:15,depth:6.3}).setVisible(false);
     const show=on=>{
-      extra=on;side.set(on?"鹿":null);side.visible(on);sideName.setVisible(on);
+      extra=on;side.set(on?"鑰":null);side.visible(on);sideName.setVisible(on);
     };
     const part={get page(){return page},get extra(){return extra},
       swap(){
@@ -235,7 +235,7 @@
   /* {type:"c1-blank-door",x,open:"swap"|"side"} 兩扇長得一樣，只有門牌不同 */
   function blankDoorPart(room,d){
     const s=room.s,x=d.x,door=FramesView.arch(s,x,F,168,"door");
-    door.set("鹿");
+    door.set("鑰");
     carve(s,x,F-236,d.open==="side"?CODE_NEW:CODE_SAME,{mono:true,size:14,bg:"#efe3c2",color:"#2b2438",thick:0,depth:5.8});
     const box=hitBox(x,84,160),off=()=>blankCtl(room)?.page==="new";
     const part={y:F-90,glowAt:[x,F-120],
