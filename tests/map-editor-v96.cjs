@@ -243,6 +243,14 @@ test('牆一路推到房間邊也不會把主角擠出去；沒存的修改重�
   assert.ok(page.asked.some(m => /要接回上次沒存的修改嗎/.test(m)), page.asked.join());
   assert.deepEqual((await state(page)).data, before);
   assert.ok((await page.textContent('#me-save')).includes('●'));
+  /* 存檔在別處改過：說出哪一間會被蓋掉 */
+  const plain = fs.readFileSync(edits, 'utf8');
+  fs.writeFileSync(edits, plain.replace('const MAP_EDITS={};', 'const MAP_EDITS={"court":{"base":"0123abcd","edits":[{"op":"add","kind":"wall","id":"edit-wall-9","to":{"x":900,"top":0,"art":"stone"}}]}};'));
+  page.asked.length = 0;
+  await page.reload(); await page.waitForFunction(() => /接回上次沒存的修改了/.test(document.getElementById('me-status')?.textContent || ''), null, { timeout: 90000 });
+  const courtName = await page.evaluate(() => ZONES.rooms.court.name);
+  assert.ok(page.asked.some(m => m.includes('會被蓋掉：' + courtName)), page.asked.join());
+  fs.writeFileSync(edits, plain);
   /* 按取消：丟掉，下次不再問 */
   page.refuse = /要接回/;
   await page.reload(); await ready(page);

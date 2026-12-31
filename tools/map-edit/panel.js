@@ -25,8 +25,8 @@ for(const name of ["localStorage","sessionStorage"]){
 const PREFS="mapedit-prefs";
 const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true},
   (()=>{try{return JSON.parse(realStore.getItem(PREFS)||"{}")}catch(e){return {}}})());
-/* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份 */
-const DRAFT="mapedit-draft:"+(BOOT.folder||"");
+/* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份（代號照完整路徑算，同名的不會搞混） */
+const DRAFT="mapedit-draft:"+(BOOT.id||BOOT.folder||"");
 const remember=()=>{try{realStore.setItem(PREFS,JSON.stringify(prefs))}catch(e){}};
 
 /* 按鈕和輸入框要蓋過遊戲的鐵牌樣式（ui-v95.css 寫在 @layer ui95 裡）：比它早宣告的層，!important 才贏 */
@@ -80,8 +80,12 @@ function keepDraft(){
 function takeDraft(){
   let d=null;
   try{d=JSON.parse(realStore.getItem(DRAFT)||"null");if(d&&(typeof d.data!=="string"||MapEdits.validate(JSON.parse(d.data)).length))d=null}catch(e){d=null}
+  /* 存檔後來在別處改過：列出接回來會被換掉的房間 */
+  let lost="";
+  if(d&&d.saved!==saved)try{const was=JSON.parse(d.saved),now=JSON.parse(saved);
+    lost=[...new Set([...Object.keys(was),...Object.keys(now)])].filter(k=>JSON.stringify(was[k])!==JSON.stringify(now[k])).map(roomName).join("、")}catch(e){}
   const back=d&&d.data!==saved&&confirm("上次有修改還沒存檔。\n要接回上次沒存的修改嗎？\n"+
-    (d.saved!==saved?"（存檔後來在別的地方改過，接回來會換成你上次的版本，請再看一次。）\n":"")+"\n按「取消」就不要那些修改了。");
+    (d.saved!==saved?"（存檔後來在別的地方改過，接回來會換成你上次的版本"+(lost?"，別處對這幾間的修改會被蓋掉："+lost:"")+"。）\n":"")+"\n按「取消」就不要那些修改了。");
   if(!back){keepDraft();return false}
   past.push(JSON.stringify(MAP_EDITS));replaceData(d.data);commit();
   return true;

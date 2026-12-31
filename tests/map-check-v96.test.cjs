@@ -86,6 +86,8 @@ test('盡頭石牆旁邊只剩一條縫、機關位置看不到：提醒', () =>
 test('跳得過的高度：160 過、180 不過；提示不露出英文代號', () => {
   assert.ok(!codes(room([{ x: 1000, top: 310 }], { exits })).includes('split'));
   assert.ok(codes(room([{ x: 1000, top: 290 }], { exits }), 'red').includes('split'));
+  const say = top => MapCheck.room(room([{ x: 1000, top }]))[0].text;
+  assert.match(say(310), /很難跳/); assert.match(say(330), /跳得過去/);
   for (const type of ['hourglass', 'ctl', 'c1stone', 'hall-nest', 'giant-spot', 'fr-guard-door'])
     for (const i of MapCheck.room(room([{ x: 1000 }], { exits: [exits[0]], targets: [{ type, x: 1010, y: 470 }, { type, x: 1500, y: 470 }] }))) assert.doesNotMatch(i.text, /[a-wyz]{2}/, i.text);
 });

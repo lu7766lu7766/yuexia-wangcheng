@@ -35,7 +35,7 @@ const MapCheck={
       const left=w.x-HALF,right=w.x+HALF,height=GROUND-w.top,at=b=>this.covers(w,b);
       if(left<0||right>ctx.width){add("red","outside","牆超出房間左右邊界了。",w);continue}
       if(height<MIN_HEIGHT)add("red","short","這面牆太矮了，幾乎看不出來。",w);
-      else if(w.top&&height<=JUMP)add("yellow","jumpable","這面牆很矮，跳得過去。",w);
+      else if(w.top&&height<=JUMP)add("yellow","jumpable",height>140?"這面牆很難跳，有的職業可能過不去。":"這面牆很矮，跳得過去。",w);
       for(const e of ctx.edgeSides||[]){
         if(e.top&&w.top>=e.top)continue;
         const side=e.right?"右":"左",space=Math.abs(w.x-(e.right?ctx.width:0))-HALF-EDGE_HALF;
