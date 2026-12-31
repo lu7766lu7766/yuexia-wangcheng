@@ -1833,7 +1833,7 @@ function addClue(){const v=$("clueIn").value.trim();if(!v)return;S.clues.push(v)
 function renderClues(){
  const button=$("lessonClue");
  if(button)button.textContent=S.clues.length?"線索 "+S.clues.length+" · "+S.clues.at(-1):"＋ 記下線索";
- $("clues").innerHTML=S.clues.map(c=>"• "+htmlText(c)).join("<br>")||"（空）";
+ $("clues").innerHTML=S.clues.map(c=>"• "+htmlText(c)).join("<br>")||'<span class="clue-empty">還沒有筆記</span>';
  if(typeof questNotesHtml==="function")$("studyNotes").innerHTML=questNotesHtml()}
 function bossUI(){
  const start=$("btnBossBattle");

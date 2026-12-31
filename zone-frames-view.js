@@ -109,31 +109,50 @@ const FramesView=(()=>{
     backgroundColor:opt.bg,padding:opt.bg?{left:8,right:8,top:4,bottom:3}:{top:2,bottom:2}}).setOrigin(.5).setDepth(opt.depth??9.2);
   const paper=(s,x,y,text)=>tag(s,x,y,text,{bg:"#efe3c2",color:"#2b2438",depth:5.6,size:16});
 
+  /* 門裡的對面：拿那一間真的牆面縮小，照門洞的尖拱形狀裁好，底下補地板和透過來的光。wide＝門畫變成的那扇，門洞比較寬 */
+  function beyond(s,mark,wide){
+    const m=MARKS[mark];
+    return canvas(s,"f-beyond-"+m.key+(wide?"-w":""),220,340,c=>{
+      const l=wide?34:50,r=220-l,spring=wide?150:160,tip=wide?58:74;
+      c.beginPath();c.moveTo(l,336);c.lineTo(l,spring);c.quadraticCurveTo(l+4,tip+34,110,tip);c.quadraticCurveTo(r-4,tip+34,r,spring);c.lineTo(r,336);c.closePath();c.clip();
+      c.fillStyle="#0b0c1e";c.fillRect(0,0,220,340);
+      const wall="f-wall-"+m.key;
+      if(s.textures.exists(wall)){const im=source(s,wall),sh=im.height*.8,sw=sh*(r-l+8)/(312-tip);c.drawImage(im,im.width/2-sw/2,0,sw,sh,l-4,tip,r-l+8,312-tip)}
+      c.globalCompositeOperation="soft-light";c.fillStyle=m.css;c.fillRect(0,0,220,340);
+      c.globalCompositeOperation="source-over";
+      const haze=c.createRadialGradient(110,196,8,110,196,120);haze.addColorStop(0,m.css);haze.addColorStop(1,"rgba(0,0,0,0)");
+      c.globalAlpha=.42;c.fillStyle=haze;c.fillRect(0,0,220,340);c.globalAlpha=1;
+      const floor=c.createLinearGradient(0,300,0,336);floor.addColorStop(0,"#565b7c");floor.addColorStop(1,"#20233c");
+      c.fillStyle=floor;c.beginPath();c.moveTo(l-4,338);c.lineTo(l+14,302);c.lineTo(r-14,302);c.lineTo(r+4,338);c.closePath();c.fill();
+      c.strokeStyle="rgba(10,10,26,.55)";c.lineWidth=2;for(const k of [-.5,0,.5]){c.beginPath();c.moveTo(110+k*(r-l-28),302);c.lineTo(110+k*(r-l+8),338);c.stroke()}
+      c.beginPath();c.moveTo(l,317);c.lineTo(r,317);c.stroke();
+      const edge=c.createLinearGradient(l,0,r,0);edge.addColorStop(0,"rgba(5,6,18,.75)");edge.addColorStop(.25,"rgba(5,6,18,0)");edge.addColorStop(.75,"rgba(5,6,18,0)");edge.addColorStop(1,"rgba(5,6,18,.75)");
+      c.fillStyle=edge;c.fillRect(0,0,220,340);
+    });
+  }
+
   /* 拱門：live＝掛了牌（門裡看得到對面）；沒圖就用程式畫。
      kind：fixed＝固定回程門（多一圈鐵箍）；door＝門的畫掛上牆後跑出來的石拱門 */
   function arch(s,x,base,h=170,kind=""){
     const w=h*110/170,depth=3.4;
     const liveKey=[{fixed:"f-arch-fixed",door:"f-real-door"}[kind],"f-arch-live"].find(k=>k&&s.textures.exists(k));
     const has=s.textures.exists("f-arch-dead")&&!!liveKey;
-    const view=s.add.graphics().setDepth(depth-.1); /* 門裡的對面縮影：墊在拱門圖後面 */
+    const view=s.add.image(x,base+3,beyond(s,"月",false)).setOrigin(.5,1).setDisplaySize(w,h).setDepth(depth-.1).setVisible(false); /* 門裡看得到對面那一間：墊在拱門圖後面 */
     const im=has?s.add.image(x,base+3,"f-arch-dead").setOrigin(.5,1).setDisplaySize(w,h).setDepth(depth):null;
     const g=has?null:s.add.graphics().setDepth(depth);
     const small=s.add.graphics().setDepth(depth+.05);
     let shown=null;
     function set(mark){
       if(shown===(mark||""))return;shown=mark||"";
-      view.clear();small.clear();
+      view.setVisible(false);small.clear();
       if(im)im.setTexture(mark?liveKey:"f-arch-dead").setDisplaySize(w,h);
       if(g){g.clear();g.lineStyle(9,mark?0xd9b465:0x6c6486,1);g.beginPath();g.moveTo(x-w/2+6,base);g.lineTo(x-w/2+6,base-h+w/2);g.arc(x,base-h+w/2,w/2-6,Math.PI,0);g.lineTo(x+w/2-6,base);g.strokePath();if(!mark){g.fillStyle(0x221b38,1).fillRect(x-w/2+10,base-h+w/2,w-20,h-w/2)}}
       if(!mark)return;
-      const m=MARKS[mark],top=base-h*.62,iw=w*.56;
-      view.fillStyle(0x0b0c1e,1).fillRect(x-iw/2,top,iw,base-top-4);
-      view.fillStyle(m.tint,.9).fillRect(x-iw/2,top,iw,base-top-4);
-      view.fillStyle(0xdfe6ff,.22).fillRect(x-iw/2,base-22,iw,18); /* 對面的地面 */
+      const m=MARKS[mark];view.setTexture(beyond(s,mark,liveKey==="f-real-door")).setDisplaySize(w,h).setVisible(true);
       emblem(small,mark,x,base-h*.42,w*.17,m.color,1);
     }
     set(null);
-    return {set,visible(on){view.setVisible(on);small.setVisible(on);im?.setVisible(on);g?.setVisible(on)}};
+    return {set,visible(on){view.setVisible(on&&!!shown);small.setVisible(on);im?.setVisible(on);g?.setVisible(on)}};
   }
 
   /* 鈴：掛在小石柱上；收回鈴是橘色，歸位鈴是銀白 */

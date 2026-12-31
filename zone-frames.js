@@ -56,11 +56,12 @@
       const a=islands[i-1][1],b=islands[i][1],x1=X(a.x1),x2=X(b.x0),mid=(x1+x2)/2,pit=x2-x1>=40;
       let g,art;
       if(pit){ /* 坑上掛到地面的鎖鏈簾：暗框襯亮鏈，一看就知道過不去 */
-        g=s.add.graphics().setDepth(5.2);
-        for(const cx of [x1+8,mid,x2-8])for(let y=70;y<GROUND_Y-6;y+=22){
-          const cy=y+(cx===mid?11:0);g.lineStyle(6,0x120e22,.95).strokeEllipse(cx,cy,10,18);g.lineStyle(2.5,0xb4abd6,1).strokeEllipse(cx,cy,10,18);
+        g=s.add.container(0,0).setDepth(5.2);const bar=s.add.graphics(),iron=s.textures.exists("z-bridge-chain");
+        for(const cx of iron?[x1+10,mid,x2-10]:[])g.add(s.add.tileSprite(cx,66,30,Math.ceil((GROUND_Y-10-66)/.5),"z-bridge-chain").setOrigin(.5,0).setScale(.5).setTint(cx===mid?0xffffff:0xb9b4cc));
+        if(!iron)for(const cx of [x1+8,mid,x2-8])for(let y=70;y<GROUND_Y-6;y+=22){
+          const cy=y+(cx===mid?11:0);bar.lineStyle(6,0x120e22,.95).strokeEllipse(cx,cy,10,18);bar.lineStyle(2.5,0xb4abd6,1).strokeEllipse(cx,cy,10,18);
         }
-        g.fillStyle(0x2a2438,1).fillRect(x1,62,x2-x1,9);g.fillStyle(0x8a7a4a,1).fillRect(x1,62,x2-x1,3);
+        bar.fillStyle(0x2a2438,1).fillRect(x1,62,x2-x1,9);bar.fillStyle(0x8a7a4a,1).fillRect(x1,62,x2-x1,3);g.add(bar);
         art={o:g,top:62,bottom:GROUND_Y-4};
       }else art=g=Barrier.build(s,mid,GROUND_Y+4,GROUND_Y+24,{depth:5.2}); /* 出口台前的鐵柵：從頂上垂到地面 */
       room.walls.push({x:mid,half:Math.max(14,(x2-x1)/2),solid:true,art,...(!pit&&{shake:()=>Barrier.shake(s,g)}),on:()=>!done(),msg:()=>pit?"深淵跳不過去。要靠掛了牌的門。":"鐵柵放下來了，走不過去。"});
@@ -144,7 +145,7 @@
         if(typeof Ch1BoardView!=="undefined"){
           if(h.doorTo){ /* 會變成門的畫框外面多包一圈門牌：外面是連結、裡面是圖 */
             s.add.graphics().setDepth(5.35).lineStyle(5,0xd9b465,1).strokeRoundedRect(x-74,y-64,148,128,8);
-            o.wrap=Ch1BoardView.tag(s,wrapCode(h,null),{x:x+170,y,size:13,depth:5.8,color:"#ffe8a3"}).setAlign("left");
+            o.wrap=Ch1BoardView.tag(s,wrapCode(h,null),{x,y:y-116,size:12,depth:5.8,color:"#ffe8a3"}).setAlign("left");
           }else o.tagMark=Ch1BoardView.tag(s,"<img>",{x:x+36,y:y+48,size:11,depth:5.8,color:"#dbeafe"});
         }
         if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168,"door");o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
@@ -948,7 +949,7 @@
   const names=Object.fromEntries(Object.entries(CELLS).map(([k,[n]])=>[k,n]));
   Castle.registerZone(ZID,{
     name:"懸門畫廊",prefix:"懸門畫廊",chapter:"ch1",stageId:ZID,gateKey:"懸門畫廊",legacyDefaultOpen:false,built:true,
-    start:"frames-1",bgm:"gallery",textures:{...FRAMES_TEX,"z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
+    start:"frames-1",bgm:"gallery",textures:{...FRAMES_TEX,"z-bridge-chain":"assets/hd82/bridge-chain.webp","z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
     chests:["frames-c1"],shorts:["trunk"],
     solved:["frames-2","frames-3","frames-4","frames-5",AMBUSH,"frames-7","frames-8",GUARD_WON,"trunk","frames-blank"],
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),

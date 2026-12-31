@@ -321,7 +321,7 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
-<!-- v77 換職業：打贏守衛才有一次機會；v80 從歇腳間的月光泉打開 -->
+<!-- 換職業：在歇腳間的月光泉隨時可以換 -->
 <div id="jobPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
  <div class="help-card job-swap">
   <h2 id="jobTitle"><span class="dia" aria-hidden="true"></span> 要換職業嗎？</h2>
@@ -332,7 +332,7 @@ if ("serviceWorker" in navigator) {
    <button type="button" id="jobStay" onclick="closeJobPanel()">維持現在的職業</button>
    <button type="button" id="jobGo" class="primary" onclick="swapJob()">換職業</button>
   </div>
-  <p class="job-note">換了之後，要再打贏一位守衛才能換下一次。先不換也沒關係，機會會留著，隨時回歇腳間再換。</p>
+  <p class="job-note">換了隨時能再換回來，回歇腳間的月光泉就行。</p>
  </div>
 </div>
 
@@ -496,8 +496,8 @@ if ("serviceWorker" in navigator) {
 <div class="bar exp-bar tools-exp" role="progressbar" aria-label="全班經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
 <div id="expLog" class="small"></div></div></div>
 <div class="tools-pane hidden" data-tools-pane="clues">
-<div class="card"><h3>線索欄（答錯不扣分，記在這裡）</h3><button type="button" id="loreJump" onclick="$('loreBook').scrollIntoView({block:'start'})"></button><div id="clues"></div>
-<input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">加入線索</button>
+<div class="card"><h3>我的筆記</h3><p class="clue-sub">想到什麼就記下來，猜錯也不扣分。</p><button type="button" id="loreJump" onclick="$('loreBook').scrollIntoView({block:'start'})"></button><div id="clues"></div>
+<input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">記下來</button>
 <div id="studyNotes"></div></div>
 <div class="card lore-book" id="loreBook"></div></div>
 <div class="tools-pane hidden" data-tools-pane="relics">
