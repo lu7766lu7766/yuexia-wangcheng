@@ -131,7 +131,7 @@ function sortRooms(){
       intro:w=>S.lit.includes("pro-04")?"回信又看得懂了。":w.solved.includes("sort-8")?"信全分對了，守衛門開了。"
         :w.solved.includes("sort-2")?"分信的帶子接到一半了。卡住就找分揀長問問。":"回信堆成山了，分揀長忙不過來。"}),
     "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
-      {type:"sort-heap",id:"heap-a",x:560,k:.9},
+      {type:"sort-heap",id:"heap-a",x:800,k:.9},
       {type:"sort-vent",id:"to-secret",x:480,top:200},
       {type:"sort-heap",id:"heap-b",x:110,k:.8}
     ],{entry:"to-5",platforms:[{x1:215,x2:415,top:230}],

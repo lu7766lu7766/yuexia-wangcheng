@@ -281,12 +281,12 @@ const hallRight=flag=>({type:"hall-door",id:"exit",x:1136,flag});
 function hallRooms(){
   return {
     "hall-1":hallPlainRoom("收發前廳","h-bg-front",[
-      {type:"zone-sign",id:"sign-trunk",x:900,y:290,text:"往上：中央主幹"},
+      {type:"zone-sign",id:"sign-trunk",x:560,y:180,text:"往上：中央主幹"},
       {type:"hall-npc",id:"chief",x:300},
       {type:"hall-box",id:"box",x:460},
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
-      {type:"chest",id:"hall-post-chest",x:150,base:GROUND_Y-230}
-    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:95,x2:205,top:GROUND_Y-230}],
+      {type:"chest",id:"hall-post-chest",x:1020,base:GROUND_Y-230}
+    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:965,x2:1075,top:GROUND_Y-230}],
       steps:[{x1:630,x2:810,top:360,mat:"brass"},{x1:515,x2:690,top:250,mat:"brass"},{x1:625,x2:805,top:140,mat:"brass"}], /* v95 中間的石台跳回中央主幹 */
       goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或跳上石台回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
         :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
