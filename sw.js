@@ -848,6 +848,8 @@ const OFFLINE_ASSETS = [
   "assets/sfx9319/foe-spell-2.wav",
   "assets/sfx96/foe-warn-1.wav",
   "assets/sfx96/foe-warn-2.wav",
+  "assets/sfx96/foe-warn-3.wav",
+  "assets/sfx96/foe-warn-4.wav",
   "assets/sfx9319/gag-meow-1.wav",
   "assets/sfx9319/gag-meow-2.wav",
   "assets/sfx9319/gag-pop-1.wav",

@@ -27,7 +27,7 @@ const Ambience=(()=>{
   /* 每區各自修整到 -45 LUFS 左右（歇腳間 -47、地窖 -43.5 因為偏低頻）：音量 60 時比配樂小 12 dB 以上。
      數字來自離線算 30 秒再量響度；改了 BEDS 要重量。遠處聲音另外乘 FAR_LEVEL。 */
   const TRIM={gate:.089,hall:.138,map:.153,sort:.111,reply:.178,crypt:.106,mine:.127,water:.13,roof:.085,belfry:.151,engine:.115,pier:.106,trunk:.129,rest:.141};
-  const FAR_LEVEL=.25;
+  const FAR_LEVEL=.2; /* 隔著石牆傳來：高音濾掉，鐵鍊與烏鴉才不會像在耳邊敲 */
   const BG_BED={"z-bg-bridge":"gate","z-bg-belfry":"belfry","z-bg-engine":"engine","z-bg-water":"water","m-bg-mine":"mine","c1s-bg-quarry":"mine",
     /* 跑圖房的背景名（還沒有這些房也沒關係） */
     rampart:"roof",rooftops:"roof",catacomb:"crypt",clockhall:"belfry",deepmine:"mine",library:"hall",bonegorge:"crypt"};
@@ -127,12 +127,12 @@ const Ambience=(()=>{
   function makeRig(ctx,out){
     const nodes=[],level=gainNode(ctx,nodes,volumeGain(volume)),duck=gainNode(ctx,nodes,0);
     duck.connect(level);level.connect(out);
-    const farIn=gainNode(ctx,nodes,FAR_LEVEL),dip=filter(ctx,nodes,"notch",DIP,.9),dry=gainNode(ctx,nodes,.55);
-    farIn.connect(dip);dip.connect(dry);dry.connect(duck);
+    const farIn=gainNode(ctx,nodes,FAR_LEVEL),dip=filter(ctx,nodes,"notch",DIP,.9),dull=filter(ctx,nodes,"lowpass",950,.5),dry=gainNode(ctx,nodes,.55);
+    farIn.connect(dip);dip.connect(dull);dull.connect(dry);dry.connect(duck);
     const impulse=typeof AudioSfx!=="undefined"?AudioSfx.impulse?.(ctx):null;
     if(impulse&&ctx.createConvolver){
       const conv=mk(nodes,ctx.createConvolver()),wet=gainNode(ctx,nodes,.55);
-      conv.normalize=false;conv.buffer=impulse;dip.connect(conv);conv.connect(wet);wet.connect(duck);
+      conv.normalize=false;conv.buffer=impulse;dull.connect(conv);conv.connect(wet);wet.connect(duck);
     }
     return{ctx,out,level,duck,farIn,nodes};
   }

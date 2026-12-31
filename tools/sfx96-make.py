@@ -69,15 +69,16 @@ def save(i):                                                                # �
     return mixdown(1.1, (fire / np.abs(fire).max(), 0, 1), (pop, 0, .5), (bell / np.abs(bell).max(), .1, .3))
 
 
-def blade(i):                                                               # 怪揮刀：沉的風聲帶一點鐵
-    s = (.36, .4, .33, .38)[i]; an = lp(hp(smp(I + f'Anvil/Anvil_Hit{i % 3 + 1}_v1_rr1_Mid.wav', (-9, -12, -7, -10)[i], .3), 350), 2000); an *= dec(len(an), .06, .012)
-    return mixdown(s, (whoosh(s, 300, (1250, 1000, 1450, 1120)[i], 380, .42, .45), 0, 1), (whoosh(s, 120, 420, 150, .45, .5), 0, .6), (an / np.abs(an).max(), s * .36, .3))
+def blade(i):                                                               # 怪揮刀：一陣寬寬的風，尾巴帶布料；不放金屬（會聽成電鋸）
+    s = (.34, .38, .31, .42)[i]; k = (1, .82, 1.15, .72)[i]; n = int(s * SR); cloth = bp(R.standard_normal(n), 250, 1200, 1) * dec(n, .05, s * .45)
+    return mixdown(s, (lp(whoosh(s, 260 * k, 1050 * k, 320 * k, (.4, .5, .36, .46)[i], 1.15), 2300), 0, 1), (lp(whoosh(s, 110, 360 * k, 130, .45, .8), 700), 0, .8), (cloth / np.abs(cloth).max(), 0, .22))
 
 
-def warn(i):                                                                # 預兆：鑼被刮起來，越來越近，最後一下收緊
-    g = smp(I + 'Gong 1/gong_scrape_mf.wav', (-3, -5)[i], .6, .05); n = int(.42 * SR); g = np.pad(g, (0, max(0, n - len(g))))[:n]
-    rise = (np.arange(n) / n) ** 1.3; tail = np.minimum(1, (n - np.arange(n)) / (.05 * SR)); g = bp(g, 280, 2200); rub = smp(D + ('Bass Drum 2/bassdrum_rub2.wav', 'Bass Drum 2/bassdrum_rub7.wav')[i], 7, .5, .1); rub = np.pad(rub, (0, max(0, n - len(rub))))[:n]
-    low = bp(rub, 180, 1200); return (g / np.abs(g).max() + .9 * low / np.abs(low).max()) * (.12 + .88 * rise) * tail
+def warn(i):                                                                # 預兆：低低的吸氣聲越來越近，底下一層鼓皮摩擦，最後收緊
+    n = int((.42, .4, .44, .41)[i] * SR); t = np.arange(n) / n; f = ('2', '7', '10', '12')[i]; k = (1, .9, 1.1, .82)[i]
+    rub = smp(D + f'Bass Drum 2/bassdrum_rub{f}.wav', (7, 5, 9, 4)[i], .5, .1); rub = np.pad(rub, (0, max(0, n - len(rub))))[:n]; rub = bp(rub, 160, 900)
+    breath = bp(R.standard_normal(n), 420 * k, 1500 * k, 1); breath *= .75 + .25 * np.sin(2 * np.pi * 31 * k * np.arange(n) / SR); g = np.minimum(1, (1 - t) * n / (.045 * SR))
+    return (breath / np.abs(breath).max() * t ** 1.6 + .7 * rub / np.abs(rub).max() * t ** .8) * g
 
 
 def loot(i):                                                                # 撿到東西：布袋一收、低音豎琴撥一下（往下，不是往上的提示音）
@@ -101,7 +102,7 @@ def bug(i):                                                                 # �
     return mixdown(.26, (y / np.abs(y).max(), 0, .9), (wet, .004, .45), (gush / np.abs(gush).max(), .01, .6))
 
 
-SET = {'swing-hammer': (swing, 4), 'hit-hammer': (hit, 4), 'crit': (crit, 2), 'save-chime': (save, 1), 'foe-blade': (blade, 4), 'foe-warn': (warn, 2), 'loot-get': (loot, 1), 'guard': (guard, 3), 'light': (light, 3), 'foe-bug-hurt': (bug, 2)}
+SET = {'swing-hammer': (swing, 4), 'hit-hammer': (hit, 4), 'crit': (crit, 2), 'save-chime': (save, 1), 'foe-blade': (blade, 4), 'foe-warn': (warn, 4), 'loot-get': (loot, 1), 'guard': (guard, 3), 'light': (light, 3), 'foe-bug-hurt': (bug, 2)}
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (f, k) in SET.items():
