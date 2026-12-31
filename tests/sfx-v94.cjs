@@ -151,6 +151,8 @@ async function open(t, browser, job, gender = '男版', block = null) {
 }
 const steps = page => page.evaluate(() => heard.filter(h => h.key.startsWith('step-')));
 const clear = page => page.evaluate(() => { heard.length = 0; });
+/* v95 底層大廳 x=500、1180 是往下的缺口：站到兩個缺口中間才不會走著走著掉到別間 */
+const mid = page => page.evaluate(() => { const s = battleScene; s.hero.setPosition(610, GROUND_Y).setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 610; });
 async function walk(page, ms) {
   for (const key of ['ArrowRight', 'ArrowLeft']) {
     await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key);
@@ -167,7 +169,7 @@ test('腳步：三職男女都對準落地格，左右腳交替；空中、攻�
     const page = await open(t, browser, job, gender);
     await page.evaluate(() => battleScene.mobs.clear(true, true));
     await page.waitForFunction(() => battleScene.motion?.run?.isNew);
-    await clear(page);
+    await mid(page); await clear(page);
     await walk(page, 1200);
     const heard = await steps(page);
     assert.ok(heard.length >= 4, `${art} 腳步太少：${heard.length}`);
@@ -204,7 +206,7 @@ test('腳步：三職男女都對準落地格，左右腳交替；空中、攻�
     assert.deepEqual((await steps(page)).filter(h => !h.grounded), [], art + ' 空中有腳步');
 
     /* 跑到一半出招、放職技（方向鍵一直按著） */
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(300); await mid(page);
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(350);
     const struck = await page.evaluate(async () => {
@@ -237,7 +239,7 @@ test('狼的爪聲對準落地格；急速衝刺中不出聲', { timeout: 120000
     grantAbility('wolf', 'test'); S.transformMode = 'manual'; battleScene.mana = 100; battleScene.transform('狼');
   });
   await page.waitForFunction(() => { const s = battleScene; if (s.form !== '狼') s.transform('狼'); return s.form === '狼' && s.heroOnFloor(); });
-  await clear(page);
+  await mid(page); await clear(page);
   await walk(page, 1200);
   const heard = await steps(page);
   assert.ok(heard.length >= 3, '爪聲太少：' + heard.length);
