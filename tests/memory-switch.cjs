@@ -160,11 +160,11 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
   /* 戰鬥才用得到的信使 Boss 圖改成第一次進戰鬥才抓：先走一趟熱身，只准多抓這一張，之後 5 趟完全不成長、不再下載 */
   requests.length = 0;
   await go('battle'); await go('explore');
-  /* 跳攻圖是起跳或進戰鬥時才抓、倒地圖在場面出來 1.2 秒後背景抓（v94），可能在這之前就抓過，所以有沒有都對；抓過以後不能再抓 */
-  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !/^assets\/bgm\d+\//.test(f) && !/^assets\/hd-air\/hero-appraiser-m-attack\.webp$/.test(f) && f !== 'assets/hd94/hero-appraiser-m-down.webp'), ['assets/hd12/boss-messenger.webp']);
+  /* 跳攻圖是起跳或進戰鬥時才抓、倒地圖在場面出來 1.2 秒後背景抓（v94），環境與怪物音效也在背景慢慢補，可能在這之前就抓過，所以有沒有都對；抓過以後不能再抓 */
+  assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !/^assets\/(bgm|sfx)\d+\//.test(f) && !/^assets\/hd-air\/hero-appraiser-m-attack\.webp$/.test(f) && f !== 'assets/hd94/hero-appraiser-m-down.webp'), ['assets/hd12/boss-messenger.webp']);
   const base = await measure(page);
   assert.ok(base.totalMB <= 210, '熱身後 ' + base.totalMB + ' MB');
-  requests.splice(0, requests.length, ...requests.filter(f => /^assets\/bgm\d+\//.test(f)));
+  requests.splice(0, requests.length, ...requests.filter(f => /^assets\/(bgm|sfx)\d+\//.test(f)));
   for (let i = 0; i < 5; i++) for (const mode of ['battle', 'explore']) {
     await go(mode);
     const row = await measure(page);
@@ -172,9 +172,9 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
     assert.ok(await page.evaluate(() => battleScene.bgFar.displayTexture.key === 'raw-bg-far-seamless' &&
       battleScene.bgFore.displayTexture.key === 'raw-bg-fore-seamless'), '背景沿用拼好的圖，不退回色塊');
   }
-  const songs = requests.filter(f => /^assets\/bgm\d+\//.test(f));
+  const songs = requests.filter(f => /^assets\/(bgm|sfx)\d+\//.test(f));
   assert.deepEqual(requests.filter(f => f.startsWith('assets/') && !songs.includes(f)), []);
-  assert.equal(new Set(songs).size, songs.length, '每首曲子最多下載一次：' + songs);
+  assert.equal(new Set(songs).size, songs.length, '每個聲音檔最多下載一次：' + songs);
   assert.deepEqual(errors, []);
 });
 
