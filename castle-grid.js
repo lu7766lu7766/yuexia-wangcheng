@@ -3,7 +3,7 @@
 (()=>{
   /* 房間代號: [x, y, 寬, 高]（寬高不寫就是 1） */
   const GRID={
-    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],"court-rest":[-6,3],court:[-10,2,6,1],
+    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],outerwall:[-12,0,2,2],"court-rest":[-6,3],court:[-10,2,6,1],
     belfry1:[-10,1],clockhall:[-9,1],belfry3:[-8,1],tower1:[-7,1],rooftops:[-6,1],tower3:[-5,1],belfry2:[-9,0,2,1],tower2:[-6,0,2,1],
     water1:[-9,3,1,2],catacomb:[-8,4],water2:[-8,3,2,1],water3:[-7,4,2,1],
     engine1:[-4,2],engine2:[-3,2],engine3:[-2,2],square:[-4,0,3,2],

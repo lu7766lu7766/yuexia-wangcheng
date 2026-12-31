@@ -84,6 +84,11 @@ const SCENE_V82={
   roomLedge(room,p){
     const key="quest-ledge-"+room.ledge;
     if(!room.ledge||!this.textures.exists(key))return false;
+    if(p.tile){ /* 很長的石台：照原圖大小一段一段接，不把一張圖拉長（會糊、托座會變大） */
+      const n=Math.max(1,Math.round((p.x2-p.x1)/250)),w=(p.x2-p.x1)/n;
+      for(let i=0;i<n;i++)this.roomLedge(room,{x1:p.x1+i*w+(i?6:0),x2:p.x1+(i+1)*w-(i<n-1?6:0),top:p.top});
+      return true;
+    }
     const w=p.x2-p.x1+14,src=this.textures.get(key).get(),im=this.add.image((p.x1+p.x2)/2,p.top-2,key).setOrigin(.5,0).setDisplaySize(w,Math.round(w*src.height/src.width*1.45)).setDepth(6);
     if(room.ledgeTint!==undefined)im.setTint(room.ledgeTint);
     return true;

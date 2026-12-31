@@ -4158,7 +4158,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
-    this.physics.world.setBounds(0, 0, this.worldW, 540);
+    this.rise=zroom?.rise||0; /* 探索場地往上長的高度（zone-field.js） */
+    this.physics.world.setBounds(0, -this.rise, this.worldW, 540+this.rise);
     /* v23 地面分段：斷橋缺口無地面（掉下去送回橋頭，不扣血） */
     this.grounds=spans.map(([x1,x2])=>{
       const g=this.add.zone((x1+x2)/2,GROUND_Y+35,x2-x1,70);
@@ -4330,7 +4331,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateDoorPrompt();
     this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.boardFade=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
-    this.cameras.main.setBounds(-this.padL, 0, this.worldW+this.padL+this.padR, 540);
+    this.cameras.main.setBounds(-this.padL, -this.rise, this.worldW+this.padL+this.padR, 540+this.rise);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
        roundPixels=false：整數吸附會在減速段讓背景一格一格跳、與人物亞像素位移互相抖動 */
     this.cameras.main.startFollow(this.hero, false, 0.08, 0.08);
@@ -4908,7 +4909,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fallPeakY=Math.min(this.fallPeakY,this.hero.body.bottom);
     const b=this.hero.body;
     if(this.flying){ /* 每個物理子步都守住上下界，掉幀時也不會衝過頭 */
-      const top=GROUND_Y-formStats(this.form).cap;
+      const top=GROUND_Y-formStats(this.form).cap-(this.rise||0);
       if(b.bottom>GROUND_Y){b.position.y=GROUND_Y-b.height;b.updateCenter();if(b.velocity.y>0)b.setVelocityY(0)}
       else if(b.velocity.y<0&&b.bottom<top){
         if(b.prev.y+b.height>=top){b.position.y=top-b.height;b.updateCenter()}
@@ -6011,7 +6012,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.autoForm){this.autoForm.startX=this.hero.x;this.autoForm.startY=this.hero.y} /* v27 衝刺起點以貼地後位置為準 */
     if(f==="狼")this.hero.setVelocityX(this.face*Math.max(Math.abs(this.hero.body.velocity.x),
       this.cfg.stats.speed*80*st.speedMul*.85)); /* 狼高速衝起步 */
-    else this.hero.setVelocityY(this.hero.body.bottom<=GROUND_Y-st.cap+2?0:f==="蝙蝠"?-430:-310); /* 變身先離地一點，再由玩家控制 */
+    else this.hero.setVelocityY(this.hero.body.bottom<=GROUND_Y-st.cap-(this.rise||0)+2?0:f==="蝙蝠"?-430:-310); /* 變身先離地一點，再由玩家控制 */
     const right=isDesktop()?"按住 "+KeyInput.first("right"):"推搖桿往右";
     if(f==="狼")setMsg((auto?"一鍵變身：狼（":"手動變身：狼（")+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
       (auto?"按住越衝越快，出現狼影就無敵。":"高速衝撞，魔力回復中；同鍵再按變回人形。"),true);
@@ -6033,7 +6034,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const keys=rooted?0:(KeyInput.isDown("down")?1:0)-(up?1:0);
     /* 搖桿幾乎橫推時不帶上下，免得平飛一直飄高飄低 */
     const y=keys||(mag>.22&&mag>.3*Math.abs(BattleInput.axisX)?Math.sign(stick)*Math.min(1,(mag-.1)/.6):0);
-    const top=GROUND_Y-stats.cap,vy=b.velocity.y,acc=1900*dt/1000;
+    const top=GROUND_Y-stats.cap-(this.rise||0),vy=b.velocity.y,acc=1900*dt/1000;
     const target=y?y*stats.riseSpeed:Math.sin(time/260)*14;
     let v=vy+Phaser.Math.Clamp(target-vy,-acc,acc);
     if(b.bottom<=top+2&&y<0&&this.form==="霧"&&this.hero.x>DEMO.fenceX&&!this.flyCapTold){this.flyCapTold=true;setMsg("霧飄不到高台，要用蝠飛上去。",true)}

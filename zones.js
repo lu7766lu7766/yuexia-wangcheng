@@ -243,8 +243,9 @@ const Zones={
       s.worldL=0;s.worldW=nextDef.width||1170;
       s.padL=nextDef.padL&&!isDesktop()?nextDef.padL:0;
       s.padR=nextDef.padR??(!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0);
-      s.physics.world.setBounds(0,0,s.worldW,540);
-      s.cameras.main.setBounds(-s.padL,0,s.worldW+s.padL+s.padR,540);
+      const rise=s.rise=nextDef.rise||0; /* 探索場地往上長的高度（zone-field.js） */
+      s.physics.world.setBounds(0,-rise,s.worldW,540+rise);
+      s.cameras.main.setBounds(-s.padL,-rise,s.worldW+s.padL+s.padR,540+rise);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
       if(s.mobGroundCollider){s.physics.world.removeCollider(s.mobGroundCollider);s.mobGroundCollider=null}
       if(s.heartGroundCollider){s.physics.world.removeCollider(s.heartGroundCollider);s.heartGroundCollider=null}
@@ -1050,6 +1051,7 @@ class ZoneRoom{
           if(scroll>0){const sf=over/scroll;im.setScrollFactor(sf,0);im.x=-s.padL*sf}else im.x=-s.padL-over/2;
         }
       }
+      if(d.rise)FieldRoom.backdrop(s,im,d);
       if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
       /* v94 解謎房背景提亮一階：同一張圖再疊一層加色，按原本亮度等比例變亮（暗處仍暗、不泛灰）；機關與線路畫在上面，還是最亮 */

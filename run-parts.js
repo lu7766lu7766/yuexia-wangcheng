@@ -128,6 +128,7 @@ function runCoursePart(room,d){
       const x=s.hero.x;
       (d.waves||[]).forEach((w,i)=>{
         if(sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
+        if(w.y&&(s.hero.body.bottom<w.y[0]||s.hero.body.bottom>w.y[1]))return; /* 上下多層的房間：站在那一層才出 */
         sent.add(i);
         const mobs=room.availableMobs(w.mobs,100*(i+1)).filter(({m})=>Math.abs(m[0]-x)>200)
           .map(e=>e.m[2]&&heroLv()<ELITE_FROM?{...e,m:Object.assign([...e.m],{2:false})}:e); /* 守路的菁英：等級還低時是普通的 */
@@ -187,9 +188,10 @@ function runMoverPart(room,d){
   }).setDepth(2.5);
   s.ledges.push(ledge);
   let clock=(d.phase??0)*cycle*2;
+  const sky=-(room.data.rise||0);if(sky)chains.forEach(c=>{c.y=sky}); /* 往上長的房間：鏈子從最上面掛下來 */
   const draw=()=>{
     img.setPosition(ledge.x1,ledge.top);
-    chains.forEach((c,i)=>{c.x=i?ledge.x2-hang:ledge.x1+hang;c.setSize(8,Math.max(4,ledge.top-bare))});
+    chains.forEach((c,i)=>{c.x=i?ledge.x2-hang:ledge.x1+hang;c.setSize(8,Math.max(4,ledge.top-bare-sky))});
   };
   const part={ledge,
     step(dt){
