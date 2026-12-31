@@ -23,7 +23,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level, gender]) => {
     await showSelect();
-    S.tutorialDone = true; FOES.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
+    S.tutorialDone = true; FOES.off = true; Lantern.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);

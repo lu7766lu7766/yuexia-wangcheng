@@ -15,7 +15,7 @@ async function open(t, { job = 'builder', on = true } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([j, on]) => {
     TRIAL.on = false; AIR_JUMP.trial = false; ZONES.on = on; CASTLE.on = on; /* 關掉＝整套退回舊版（城堡大地圖要靠分區房） */
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },

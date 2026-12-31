@@ -19,7 +19,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; });
   if (start) {
-    await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); startGame(); }, job);
+    await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(job); startGame(); }, job);
     await inRoom(page, 'trunk-hall');
     await page.evaluate(() => Gates.entered.add(S.cls + '/ch1-boss')); /* v90 第 1 章的小主幹：老師開了任一欄才進得去 */
   }

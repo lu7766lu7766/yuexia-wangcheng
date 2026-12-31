@@ -126,6 +126,7 @@ class BossFight{
     if(this.stage<0)this.enterBoard();
     else{this.pose("idle");this.attack={type:"rest",until:scene.time.now+BOSS_RULE.opening}}
     this.render();
+    if(this.stage>=0&&typeof Story!=="undefined")Story.bossIntro(this); /* v94 開戰前一句與旁白 */
   }
   /* 第一個未完成的階段（黑板或教師結算做過的跳過）；全部完成回 -1。 */
   nextStage(){
@@ -917,7 +918,7 @@ class BossFight{
       if(this.legendWon&&typeof musicJingle==="function"){this.legendWon=false;musicJingle("legend")}}; /* 結算出來才放，過關短句還沒完就接在後面 */
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
     if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],
-      done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()})); /* v94 信使兩句話、信紙浮出第一行，才出結算 */
+      done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()})); /* v94 序章結尾（story.js 的六步）演完才出結算 */
     else s.time.delayedCall(2000,done);
     this.render();
   }
@@ -937,6 +938,7 @@ class BossFight{
 
   update(time,dt){
     const s=this.s,b=this.boss;
+    if(this.talking){this.ground();s.bossShadow.x=b.x;if(this.introDue&&s.hero.body.blocked.down)Story.playBossIntro(this);return} /* 開戰前的對話還沒講完：招式停著 */
     /* 暫停或切走分頁時場景時鐘會一口氣跳過去：出招進度跟著往後挪，回來時不會瞬間出手 */
     const gap=time-(this.tickAt??time);this.tickAt=time;
     if(gap>250&&this.attack)for(const k of ["start","until"])if(this.attack[k]!==undefined)this.attack[k]+=gap;

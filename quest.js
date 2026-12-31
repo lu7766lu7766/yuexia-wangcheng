@@ -608,6 +608,18 @@ const QuestUi={
     this.line();
   },
   line(){const s=this.state;$("questLine").textContent=s.lines[s.i];playCue("npc-talk")},
+  /* 眼前這段對話可以整段跳過（提燈少女自己開口時）：多一顆「略過」，Esc 也行；該接著做的照常做 */
+  skippable(){
+    if(this.mode!=="say")return;
+    this.state.skip=true;
+    const b=document.createElement("button");b.type="button";b.className="q-skip";b.textContent="略過";
+    b.addEventListener("click",e=>{e.stopPropagation();this.skip()});
+    this.root().firstChild.append(b);
+  },
+  skip(){
+    if(this.mode!=="say"||performance.now()<this.lock)return;
+    const done=this.state.done;this.close();done?.();
+  },
   next(){
     if(this.mode!=="say"||performance.now()<this.lock)return;
     const s=this.state;
@@ -677,9 +689,10 @@ const QuestUi={
     if(!this.open||overlayOpen()||$("scr-game").classList.contains("hidden")||e.ctrlKey||e.metaKey||e.altKey)return;
     const acts=KeyInput.actionsFor(e.code),ok=/^(Enter|NumpadEnter|Space)$/.test(e.code),is=(a,...codes)=>acts.includes(a)||codes.includes(e.code);
     const eat=()=>{e.preventDefault();e.stopImmediatePropagation()};
-    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}else if(this.mode==="card"&&this.root().querySelector(".is-rest")){eat();if(!e.repeat)this.close()}return}
+    if(e.code==="Escape"){if(this.mode==="quiz"&&!e.repeat){eat();const leave=this.handlers?.leave;this.close();leave?.()}else if(this.mode==="card"&&this.root().querySelector(".is-rest")){eat();if(!e.repeat)this.close()}else if(this.mode==="say"&&this.state.skip){eat();if(!e.repeat)this.skip()}return}
     if(e.code==="Tab")return;
-    if(this.mode==="say"){if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
+    if(this.mode==="say"){
+      if(this.state.skip&&e.target?.classList?.contains("q-skip")&&ok){eat();if(!e.repeat)this.skip();return}if(ok||is("attack")||is("door")||is("jump")){eat();if(!e.repeat)this.next()}return}
     if(this.mode==="card"){
       if(this.root().querySelector(".is-review")&&/^Digit[12]$/.test(e.code)){eat();if(!e.repeat)this.root().querySelectorAll(".q-foot button")[+e.code.slice(5)-1].click();return}
       if(ok&&document.activeElement?.closest?.("#questUi")==null){eat();if(!e.repeat)this.root().querySelector(".primary")?.click()}return}
@@ -1301,6 +1314,7 @@ class QuestRoom{
   confess(first,next){
     const line=first&&typeof STORY!=="undefined"&&STORY.guards[this.data.id];
     if(!line){next();return}
+    if(typeof Story!=="undefined")Story.mark("guard:"+this.data.id);
     QuestUi.say("statue",[line],next,this.data);
     QuestUi.lock=performance.now()+600; /* 剛打完還在按攻擊，別連這句一起翻過去 */
   }

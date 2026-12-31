@@ -16,7 +16,7 @@ async function open(t, { job = 'builder', foes = false } = {}) {
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([job, foes]) => {
-    TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.lit = ['pro-01']; FOES.off = !foes; pickJob(job); startGame();
+    TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; S.lit = ['pro-01']; FOES.off = !foes; Lantern.off = true; pickJob(job); startGame();
   }, [job, foes]);
   await inRoom(page, 'trunk-hall');
   await page.evaluate(() => {

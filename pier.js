@@ -71,14 +71,16 @@
          船可以開了（老師、點亮過城門、城門沒開）就把其中一句換成怎麼搭船 */
       const talk=()=>{
         const done=S.tutorialDone,ride=boatReady();
+        /* 講過哪幾句記下來，給「重看劇情」 */
+        const heard=lines=>{if(lines.some(t=>hello.includes(t)))Story.mark("boat:hello");if(lines.some(t=>send.includes(t)))Story.mark("boat:send");return lines};
         if(!talked){
           talked=true;
           if(!Castle.gateStatus("pro-01").open)return ["到了。城門那邊暫時過不去。",board()];
-          if(ride)return [hello[0],hello[1],board()];
+          if(ride)return heard([hello[0],hello[1],board()]);
           if(done)sent=1;
-          return [hello[0],hello[1],done?send[0]:hello[2]];
+          return heard([hello[0],hello[1],done?send[0]:hello[2]]);
         }
-        if(done&&!ride&&sent<2){const rest=send.slice(sent);sent=2;return rest}
+        if(done&&!ride&&sent<2){const rest=send.slice(sent);sent=2;return heard(rest)}
         return [ride?board():WAIT];
       };
       return {r:80,mark:()=>talked?"seen":"new",

@@ -30,7 +30,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
@@ -218,7 +218,7 @@ test('v88 全 10 房截圖（進場／進行中／解開）＋房 2 抬人碰頂
   await shot(page, 'reply-6-in');
   await walk(page, 460); await page.waitForTimeout(550);
   await shot(page, 'reply-6-fight');
-  await page.evaluate(() => { battleScene.mobs.getChildren().slice().forEach(m => { if (m.active) { m.setData('dead', true); m.destroy(); } }); FOES.off = true; });
+  await page.evaluate(() => { battleScene.mobs.getChildren().slice().forEach(m => { if (m.active) { m.setData('dead', true); m.destroy(); } }); FOES.off = true; Lantern.off = true; });
   await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(450);
   await shot(page, 'reply-6-solved');

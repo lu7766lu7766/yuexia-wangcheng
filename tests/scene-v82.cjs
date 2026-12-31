@@ -85,7 +85,7 @@ test('長廊門三態：鎖著壓暗掛鎖、可進、點亮換圖加光；大�
   assert.deepEqual([lit[5].state, lit[5].key, lit[5].lock], ['open', 'door-lit', false]);
 });
 
-test('開場三張圖卡：點一下看完這句、再點換卡、可跳過；缺插畫照常播完；再開新的一局會再播', { timeout: 150000 }, async t => {
+test('開場圖卡：點一下看完這句、再點換卡、可跳過；缺插畫照常播完；再開新的一局會再播', { timeout: 150000 }, async t => {
   const page = await open(t); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
   const shot = () => page.evaluate(() => Intro.shot);
@@ -107,13 +107,13 @@ test('開場三張圖卡：點一下看完這句、再點換卡、可跳過；�
   await page.evaluate(() => { saveToSlot(0); newAdventure(); }); await page.waitForTimeout(300);
   await page.evaluate(() => { pickJob('builder'); startGame(); }); await wait(page, () => !!document.getElementById('introLayer'));
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
-  /* 全部不點：插畫缺檔也會自己走完三張 */
+  /* 全部不點：插畫缺檔也會自己走完五張 */
   const art = /assets\/(hd82\/intro-|hd14\/portrait-|story\/hero-|hd\d+\/bg-ferry|hd\d+\/npc-boatman)/;
   await page.reload(); await page.waitForFunction(() => preloadState.done); /* 換一頁，免得拿到記憶體裡已載過的插畫 */
   await page.route(art, r => r.fulfill({ status: 404 })); /* 進了首頁才擋：渡口背景和船夫遊戲本身也要用 */
   await page.evaluate(() => { localStorage.clear(); Intro.play(); });
   const t0 = Date.now(); await wait(page, () => !document.getElementById('introLayer'));
-  const secs = (Date.now() - t0) / 1000; assert.ok(secs > 10 && secs < 20, '三張合計 20 秒內：' + secs);
+  const secs = (Date.now() - t0) / 1000; assert.ok(secs > 24 && secs < 36, '五張各 5～6 秒：' + secs);
   await page.unroute(art); await page.reload(); await page.waitForFunction(() => preloadState.done);
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => Intro.play());
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.intro-stage')).animationName), 'none', '減少動態時不推鏡');
