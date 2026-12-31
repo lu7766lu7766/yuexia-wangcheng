@@ -23,9 +23,12 @@ test('戰士揮鎚與命中 48 下：四個版本平均輪流、不連兩次同�
     const start = AudioBufferSourceNode.prototype.start, ids = new Map();
     const shelf = BiquadFilterNode.prototype.connect;
     let bright = null;
-    BiquadFilterNode.prototype.connect = function (...a) { if (this.type === 'highshelf') bright = this.gain.value; return shelf.apply(this, a); };
+    /* 排好的值要到下一個音訊區塊才讀得到 .value，所以直接記「設了多少」 */
+    const set = AudioParam.prototype.setValueAtTime, sets = new Map();
+    AudioParam.prototype.setValueAtTime = function (v, at) { sets.set(this, v); return set.call(this, v, at); };
+    BiquadFilterNode.prototype.connect = function (...a) { if (this.type === 'highshelf') bright = sets.get(this.gain); return shelf.apply(this, a); };
     AudioBufferSourceNode.prototype.start = function (...a) {
-      if (into) { if (!ids.has(this.buffer)) ids.set(this.buffer, ids.size); out[into].push({ v: ids.get(this.buffer), rate: +this.playbackRate.value.toFixed(4), bright: +(bright ?? 0).toFixed(3) }); bright = null; }
+      if (into) { if (!ids.has(this.buffer)) ids.set(this.buffer, ids.size); out[into].push({ v: ids.get(this.buffer), rate: +(sets.get(this.playbackRate) ?? 1).toFixed(4), bright: +(bright ?? 0).toFixed(3) }); bright = null; }
       return start.apply(this, a);
     };
     for (let i = 0; i < 48; i++) {
