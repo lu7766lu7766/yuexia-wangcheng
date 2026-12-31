@@ -45,7 +45,7 @@ if (process.env.TURBO === '1') {
       if (!jobs.size) { looping = false; return; }
       const t = rnow();
       if (busy > 0 && t - last < STEP) { RT(() => ch.port2.postMessage(0), 3); return; }
-      last = t; skip = t - drawn < 15; if (!skip) drawn = t;
+      last = t; skip = !window.__drawAll && t - drawn < 15; /* 要讀畫面像素的測試設 __drawAll，快轉時也每格都畫 */ if (!skip) drawn = t;
       step(); skip = false; check(); ch.port2.postMessage(0);
     };
     const go = () => { if (!looping) { looping = true; ch.port2.postMessage(0); } };

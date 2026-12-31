@@ -47,7 +47,7 @@ async function up(page, x) {
   await page.evaluate(x => T.put(x), x); await page.waitForFunction(x => { const n = battleScene.quest.near(); return battleScene.heroMark?.kind && n && Math.abs(n.x - x) <= (n.r ?? 80); }, x);
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(80); await page.keyboard.up('ArrowUp');
 }
-/* 測試房：正式房間還沒有石門、歸位鈴、升降平台，用同一套元件組一間 */
+/* 測試房：正式房間還沒有石門、升降平台，用同一套元件組一間 */
 async function lab(page, extra = {}, more = [], at = 'back') {
   await page.evaluate(([extra, more]) => {
     if (typeof Castle !== 'undefined') {
@@ -61,7 +61,6 @@ async function lab(page, extra = {}, more = [], at = 'back') {
       name: '測試房', width: 1900, bg: 'z-bg-court', gaps: [], platforms: [], intro: '測試房', goal: '目標：測試', hints: [], ...extra,
       things: [
         { type: 'door', id: 'back', x: 90, to: 'court', at: 'toBridge', label: '回前庭' },
-        { type: 'reset', id: 'bell', x: 320, resets: ['sw'] },
         { type: 'switch', id: 'sw', x: 500, states: 3 },
         { type: 'stone', id: 'stone', x: 900, flag: 'labdoor' },
         { type: 'lever', id: 'lever', x: 1010, flag: 'labdoor' },
@@ -205,9 +204,9 @@ test('探索倒下：回到進房的門口、血補一半、機關保留、不�
     [true, 90, 0, true, 'lab']);
 });
 
-test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋回程、附傷、太遠都不算；歸位鈴只能按上', { timeout: 150000 }, async t => {
+test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋回程、附傷、太遠都不算；右上角重置轉回原位', { timeout: 150000 }, async t => {
   for (const job of ['builder', 'mechanic', 'appraiser']) await t.test(job, async t => {
-    const page = await open(t, { job }); await start(page); await lab(page); await forms(page);
+    const page = await open(t, { job }); await start(page); await lab(page, { solve: 'labsolve' }); await forms(page);
     const r = await page.evaluate(() => {
       const s = battleScene, q = s.quest, sw = q.thing('sw'), out = {}; T.freeze();
       const rest = () => { T.step(150); T.put(440); T.step(30); s.face = 1; s.mana = 100; };
@@ -217,13 +216,15 @@ test('機關：一次揮擊只算一次、0.45 秒內不重複；大絕、迴旋
       rest(); const c2 = sw.count; for (const hit of [{ spell: true }, { quake: true, spell: true }, { impact: 'throwBack' }, { impact: 'proc' }]) { s.atkSeq++; q.strike(hit, () => true); } out.other = sw.count - c2;
       rest(); T.put(250); s.atkSeq++; q.strike({}, t => t === sw); out.far = sw.count - c2;
       rest(); const n = sw.count; q.strike({ seq: 9001 }, t => t === sw); T.step(10); q.strike({ seq: 9002 }, t => t === sw); out.cool = sw.count - n;
-      /* 歸位鈴敲不到 */
-      rest(); T.put(268); s.face = 1; const st = sw.state; s.attack(1); T.step(60); out.bellHit = [sw.state === st, st !== 0, !!q.thing('bell').box];
+      /* 敲到不在原位，下面用重置轉回去 */
+      rest(); if (sw.state === 0) { s.attack(1); T.step(60); } out.moved = sw.state !== 0;
       T.wake(); return out;
     });
     assert.equal(r.once, 1); assert.ok(r.mash >= 1 && r.mash <= 3, '連打 ' + r.mash);
-    assert.deepEqual([r.ult, r.other, r.far, r.cool, r.bellHit], [[0, true], 0, 0, 1, [true, true, false]]);
-    await up(page, 320); await page.waitForFunction(() => battleScene.quest.thing('sw').state === 0);
+    assert.deepEqual([r.ult, r.other, r.far, r.cool, r.moved], [[0, true], 0, 0, 1, true]);
+    await page.waitForFunction(() => !battleScene.quest.busy && !battleScene.quest.resetBlock() && battleScene.hero.body.blocked.down);
+    await page.evaluate(() => battleScene.quest.doReset());
+    await page.waitForFunction(() => battleScene.quest.thing('sw').state === 0);
   });
 });
 

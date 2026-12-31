@@ -44,6 +44,8 @@ button:where(:not(.skill,.hud-ico,.gear-card,.gear-lack,.slot,.job-card,.room)):
 :is(.gear-card,.gear-lack,.slot,.job-card,.room,.hud-ico):focus-visible{outline:2px solid #ffe3a0!important;outline-offset:1px!important}
 button:where(:not(.skill,.hud-ico,:disabled)):active{transform:translateY(2px)!important;filter:brightness(.8) drop-shadow(0 1px 1px #000)!important}
 button:where(:not(.skill,.hud-ico)):disabled{filter:grayscale(.85) brightness(.62)!important;opacity:1!important;cursor:default!important;text-shadow:none!important}
+/* 不能按的主要按鈕：換回鐵牌配淺色字，銅牌變灰後深色字看不清楚 */
+button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image-source:var(--iron)!important;color:#d9d2c2!important;font-weight:700}
 #teacherPanel button.danger{color:#ffb4a6!important}
 
 /* ---------- 選單：一列一列的字，遊標指著目前這一項 ---------- */
@@ -102,6 +104,15 @@ button:where(:not(.skill,.hud-ico)):disabled{filter:grayscale(.85) brightness(.6
 input[type=range]::-webkit-slider-runnable-track{height:8px!important;border:0!important;border-radius:4px!important;background:linear-gradient(180deg,#0a0d15,#2b3546)!important;box-shadow:0 0 0 1px #8a683a,inset 0 1px 3px #000!important}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none!important;width:30px!important;height:30px!important;margin-top:-11px!important;border:0!important;border-radius:50%!important;background:var(--medal) center/100% 100% no-repeat!important;box-shadow:none!important}
 input[type=range]::-moz-range-thumb{width:30px!important;height:30px!important;border:0!important;background:var(--medal) center/100% 100% no-repeat!important;box-shadow:none!important}
+
+/* ---------- 二選一的圓鈕：銅圈，選到的亮起來 ---------- */
+input[type=radio]{-webkit-appearance:none!important;appearance:none!important;box-sizing:border-box!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;margin:0!important;padding:0!important;flex:none;
+ border:2px solid #9a7a45!important;border-radius:50%!important;background:radial-gradient(circle at 35% 30%,#2b3546,#0a0d15 70%)!important;box-shadow:inset 0 1px 3px #000,0 1px 0 #ffe9a83d!important;cursor:pointer}
+input[type=radio]:checked{border-color:#e2bd78!important;background:radial-gradient(circle,#fff1c4 0 14%,#eab64f 30%,#8a5c17 46%,#0a0d15 52%)!important;box-shadow:0 0 8px #eab64f80!important}
+input[type=radio]:focus-visible{outline:2px solid #ffe3a0!important;outline-offset:3px!important}
+/* 打字的格子：底下的石紋收掉，字才看得清楚 */
+:is(input:not([type=radio],[type=checkbox],[type=range]),textarea){background:#080b18!important}
+:is(input,textarea)::placeholder{color:#a9a6b6!important;opacity:1}
 
 @media(prefers-reduced-motion:reduce){.ui-char-nav button,.ui-char-nav button::after{transition:none!important}}
 

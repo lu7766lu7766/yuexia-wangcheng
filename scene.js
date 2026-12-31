@@ -270,7 +270,9 @@ const SCENE_V82={
     this.chestSign();
     if(!open)return;
     /* 可以開了：鐵柵升起（第一次看到時慢慢升，之後直接是升起的） */
-    const raise=()=>{this.hallChest.raised=true;
+    const chest=this.hallChest;
+    const raise=()=>{if(this.hallChest!==chest)return; /* 還沒升就走出房間了：寶箱已經清掉，不擋的話這個計時器每一格都丟錯 */
+      chest.raised=true;
       for(const im of fence)this.tweens.addCounter({from:0,to:1,duration:1100,ease:"Cubic.easeInOut",onUpdate:tw=>{
         const p=tw.getValue();im.y=GROUND_Y+8-150*p;im.setAlpha(1-p)},onComplete:()=>im.setVisible(false)});
       if(fence.length){playCue("prop-stamp",.6);this.fxDust?.(C.x,GROUND_Y,1.4)}};

@@ -63,7 +63,6 @@ async function lab(page, name, { platforms, extra = {}, at = 'back' } = {}) {
       intro: '測試房', goal: '目標：測試', hints: [], abilityRoute: { id: 'lab-' + name, kind, ...spec }, ...extra,
       things: [
         { type: 'door', id: 'back', x: 90, to: 'court', at: 'toBridge', label: '回前庭' },
-        { type: 'reset', id: 'bell', x: 320, resets: [] },
         ...(high ? [{ type: 'door', id: 'high', x: (spec.fromX + spec.toX) / 2, base: spec.top, to: 'court', at: 'toBridge', label: '高台的門', needRoute: 'lab-' + name }] : []),
       ],
     };
@@ -113,11 +112,11 @@ test('crawl：中途停下、受擊、能力被放回、重置、倒下、離房
   r = await run(page, () => { T.step(120); T.rest(); T.put(740); T.form('狼'); T.go(1, 20); const mid = T.at(); __own.wolf = false; battleScene.quest.onAbilityReturned('wolf'); T.step(20); return { mid, ...T.at() }; });
   assert.ok(r.mid.x > 800 && r.x < 800 && r.form === '人' && !r.done, JSON.stringify(r));
   await run(page, () => T.give('wolf'));
-  /* 做完 → 重置鈴清掉 */
+  /* 做完 → 重置後清掉 */
   await lab(page, 'crawl');
   const pass = () => run(page, () => { T.rest(); T.put(720); battleScene.face = 1; T.form('狼'); T.go(1, 60); T.rest(); return T.at(); });
   r = await pass(); assert.equal(r.done, true, JSON.stringify(r));
-  assert.equal(await run(page, () => { const q = battleScene.quest; q.thing('bell').use(); T.step(10); return T.at().done; }), false);
+  assert.equal(await run(page, () => { const q = battleScene.quest; q.resetRoute(); T.step(10); return T.at().done; }), false);
   /* 做完 → 倒下：回門口、紀錄清掉、前面照擋 */
   r = await pass(); assert.equal(r.done, true);
   await run(page, () => { T.wake(); T.put(600); battleScene.hp = 1; T.hurt(); });

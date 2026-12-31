@@ -193,7 +193,6 @@ const HOME_ON_UPDATE = [
   "assets/hd82/chest-shut.webp",
   "assets/hd82/chest-open.webp",
   "assets/hd82/fence-iron.webp",
-  "assets/hd82/reset-bell.webp",
   "assets/hd82/deco-bell.webp",
   "assets/hd82/deco-tube.webp",
   "assets/hd82/deco-gear.webp",
@@ -206,6 +205,7 @@ const HOME_ON_UPDATE = [
   "assets/hd86/rail.webp",
   "assets/hd93/arch-edge-stone.webp",
   "assets/hd93/well-cage.webp",
+  "assets/hd93/gap-floor-frame.webp",
   "assets/hd93/gate-gap-grate.webp",
   "assets/hd94/props/savelamp-on.webp",
   "assets/hd94/props/savelamp-off.webp",
@@ -997,7 +997,6 @@ const OFFLINE_ASSETS = [
   "assets/sfx85/gate-valve-1.wav",
   "assets/sfx9319/puzzle-solved-1.wav",
   "assets/sfx9319/chest-open-1.wav",
-  "assets/sfx85/room-reset-1.wav",
   "assets/sfx87/cart-roll-1.wav",
   "assets/sfx87/cart-stop-1.wav",
   "assets/sfx87/switch-throw-1.wav",
@@ -1115,7 +1114,6 @@ const OFFLINE_ASSETS = [
   "assets/hd82/mirror-window.webp",
   "assets/hd82/plate-off.webp",
   "assets/hd82/plate-on.webp",
-  "assets/hd82/reset-bell.webp",
   "assets/hd82/slot.webp",
   "assets/hd82/valve-blue.webp",
   "assets/hd82/valve-gold.webp",
@@ -1327,14 +1325,16 @@ const OFFLINE_ASSETS = [
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
 async function addAll(cache, urls, { missingOnly = false, onProgress } = {}) {
-  const results = [];
+  const results = [], path = url => new URL(url, self.location.href).pathname;
+  /* 已經有的先列一次：逐檔用 ignoreSearch 去比對，每次都要翻完整個快取，上千個檔會越抓越慢 */
+  const have = missingOnly ? new Set((await cache.keys()).map(r => path(r.url))) : null;
   let next = 0, finished = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (next < urls.length) {
       const i = next++;
       const url=urls[i];
       [results[i]] = await Promise.allSettled([(async()=>{
-        if(missingOnly&&await cache.match(url,{ignoreSearch:true}))return;
+        if(have?.has(path(url)))return;
         // 程式隨版換查詢參數，素材換路徑，首次開頁與安裝可共用 HTTP 快取。
         await cache.add(new Request(url));
       })()]);

@@ -46,21 +46,66 @@ test('全城只有一組升降籠；通路資料沒有錯，也沒有待辦', { 
   assert.deepEqual(r.cages, [], '文字還在講升降籠的房間');
 });
 
-test('什麼都沒解開時，從任何一間房都走得回大廳或渡口', { timeout: 60000 }, async t => {
+test('不會被關住：走得進哪一間房，用同樣的進度就走得回大廳或渡口', { timeout: 300000 }, async t => {
   const page = await open(t);
-  const stuck = await page.evaluate(() => {
-    const home = new Set(['trunk-hall', 'cloud-pier']), out = [];
-    for (const start of Object.keys(ZONES.rooms).filter(k => Castle.roomDef(k)?.built)) {
-      const seen = new Set([start]), list = [start]; let ok = false;
-      while (list.length && !ok) {
-        const k = list.shift(); if (home.has(k)) { ok = true; break; }
-        for (const o of Passage.openings(k)) if (o.to && !seen.has(o.to) && !Passage.blocker(k, o, null)) { seen.add(o.to); list.push(o.to); }
-      }
-      if (!ok) out.push(start + '（到得了：' + [...seen].slice(0, 6) + '）');
+  const r = await page.evaluate(() => {
+    const home = ['trunk-hall', 'cloud-pier'], rooms = Object.keys(ZONES.rooms).filter(k => Castle.roomDef(k)?.built);
+    /* 房裡隨手拉得到的地板蓋開關：房間走得到、前置機關解了就拉得開 */
+    const winches = rooms.flatMap(k => (ZONES.rooms[k].things || []).filter(d => d.type === 'run-winch').map(d => ({ zone: Castle.zoneOf(k), ...d })));
+    /* 一份進度：各區解開的機關與打通的捷徑、點亮的區、拿到的能力 */
+    const all = [];
+    const zones = Object.values(Castle.zones).map(z => z.id);
+    for (const z of zones) {
+      const ops = Object.values(Castle.zone(z).openings).flat();
+      for (const f of new Set([...(Castle.zone(z).solved || []), ...ops.map(o => o.need), ...winches.filter(w => w.zone === z).map(w => w.after)].filter(Boolean))) all.push(['solved', z, f]);
+      for (const f of new Set([...(Castle.zone(z).shorts || []), ...ops.map(o => o.needShort)].filter(Boolean))) all.push(['short', z, f]);
+      all.push(['lit', z, Castle.zone(z).stageId || z]);
     }
-    return out;
+    for (const a of ['airJump', 'wolf', 'bat', 'mist']) all.push(['ability', '', a]);
+    const lit = S.lit.slice(), relics = { ...S.relics };
+    const apply = state => {
+      for (const z of zones) { const w = zoneWorld(z); w.solved.splice(0); w.short.splice(0); }
+      S.lit.splice(0); for (const a of Object.keys(S.relics)) S.relics[a] = false;
+      for (const [kind, z, f] of state) {
+        if (kind === 'lit') S.lit.push(f); else if (kind === 'ability') S.relics[f] = true; else zoneWorld(z)[kind].push(f);
+      }
+      replyHatch.clear(); for (const w of winches) if (!w.after || zoneWorld(w.zone).solved.includes(w.after)) replyHatch.add(w.hatch);
+    };
+    /* 去程可以用型態通道（變身的密室），回程不可以靠它 */
+    const path = (from, goals, forms) => {
+      const seen = new Set([from]), list = [from];
+      while (list.length) {
+        const k = list.shift(); if (goals.includes(k)) return true;
+        for (const o of Passage.openings(k)) if (o.to && !seen.has(o.to)) {
+          const use = forms && Passage.forms(o).some(f => S.relics[Object.keys(PASSAGE.forms).find(a => PASSAGE.forms[a] === f)]) ? { ...o, ability: undefined } : o;
+          if (!Passage.blocker(k, use, null)) { seen.add(o.to); list.push(o.to); }
+        }
+      }
+      return false;
+    };
+    const reach = k => home.some(h => path(h, [k], true));
+    /* 什麼都沒解開就回得來的房不用再往下查（進度越多、路只會越多）；其餘的房，逐項拿掉「走進去用不到的進度」再驗回程 */
+    apply([]);
+    const rest = rooms.filter(k => !path(k, home, false)), stuck = [], unreachable = [];
+    const orders = [all, [...all].reverse(), [...all].sort((a, b) => a[2].localeCompare(b[2])), [...all].sort((a, b) => b[2].localeCompare(a[2]))];
+    for (const start of rest) {
+      apply(all); if (!reach(start)) { unreachable.push(start); continue; }
+      for (const order of orders) {
+        let state = all.slice();
+        for (const item of order) {
+          const less = state.filter(x => x !== item); apply(less);
+          if (reach(start)) state = less;
+        }
+        apply(state);
+        if (!path(start, home, false)) { stuck.push(start + '（進度：' + state.map(x => x[2]).join(',') + '）'); break; }
+      }
+    }
+    apply([]); S.lit.push(...lit); Object.assign(S.relics, relics);
+    return { stuck, unreachable, checked: rest.length, rooms: rooms.length };
   });
-  assert.deepEqual(stuck, []);
+  console.log(`共 ${r.rooms} 房，其中 ${r.checked} 房要靠解開機關才走得回，逐房驗過`);
+  assert.deepEqual(r.unreachable, [], '全部解開還是走不進去');
+  assert.deepEqual(r.stuck, []);
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser'])
@@ -68,7 +113,7 @@ for (const job of ['builder', 'mechanic', 'appraiser'])
     const page = await open(t, job, job === 'appraiser' ? { width: 844, height: 390 } : undefined);
     await page.evaluate(() => { Zones.enter('trunk-hall', ''); });
     await inRoom(page, 'trunk-hall');
-    const id = await page.evaluate(() => { battleScene.quest.place(390); battleScene.hp = 20; battleScene.mark95 = 1; return 1; });
+    const id = await page.evaluate(() => { battleScene.quest.place(1060); /* 歇腳間缺口在 x1180，左邊那個 x500 是信使大廳 */ battleScene.hp = 20; battleScene.mark95 = 1; return 1; });
     assert.equal(id, 1);
     await hold(page, 'ArrowRight', () => battleScene.quest?.key === 'rest');
     await inRoom(page, 'rest');

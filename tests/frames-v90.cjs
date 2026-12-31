@@ -1,4 +1,4 @@
-/* v90 第 1 章關 2 懸門畫廊：十房實機用按鍵走完（三職、不變身、不二段跳），含歸位鈴、離房再進、讀檔、守衛房與手機。
+/* v90 第 1 章關 2 懸門畫廊：十房實機用按鍵走完（三職、不變身、不二段跳），含重置、離房再進、讀檔、守衛房與手機。
    盤面本身的步數與卡死在 tests/puzzle-frames.test.cjs；這裡只確認畫面上真的按得到、走得到。
    設 SHOTS=資料夾 會順便存截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
@@ -270,14 +270,11 @@ for (const [label, opts] of [['建造師・桌機', { job: 'builder' }], ['維�
 const world = page => page.evaluate(() => JSON.parse(JSON.stringify(zoneWorld('ch1-frames'))));
 const ats = page => page.evaluate(() => JSON.stringify(battleScene.quest.thing('next').board.state.at));
 const startAt = (page, n) => page.evaluate(k => JSON.stringify(PuzzleFrames.start(k).at), n);
-/* 敲目前這座島上的歸位鈴 */
-async function ringReset(page) {
-  const id = await page.evaluate(() => {
-    const b = battleScene.quest.thing('next').board, def = PuzzleFrames.rooms[b.room];
-    return PuzzleFrames.actions(b.state).find(a => a.type === 'use' && def.bells.find(x => x.id === a.id).kind === 'reset')?.id;
-  });
-  assert.ok(id, '這座島上敲得到歸位鈴');
-  await press(page, 'bell-' + id);
+/* 右上角重置鍵（確認之後那一步）：整間重蓋、盤面回到一開始 */
+async function resetRoom(page) {
+  await idle(page);
+  await page.waitForFunction(() => !battleScene.quest.resetBlock(), null, { timeout: 10000 });
+  assert.ok(await page.evaluate(() => { const q = battleScene.quest; q.doReset(); return battleScene.quest !== q; }), '重置沒作用');
   await idle(page); await ground(page);
 }
 /* 存檔後重開遊戲，接著玩 */
@@ -292,7 +289,7 @@ async function reload(page, key) {
   await page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down, key, { timeout: 30000 });
 }
 
-test('歸位鈴、離房再進、重開遊戲：盤面照舊、抱著東西敲鈴不弄丟', { timeout: 300000 }, async t => {
+test('重置、離房再進、重開遊戲：盤面照舊、抱著東西重置不弄丟', { timeout: 300000 }, async t => {
   const page = await open(t);
   await go(page, 'frames-4', 'to-f3');
   /* 三段提示：一句話 → 發金光 → 光點示範，講完盤面不動 */
@@ -309,11 +306,11 @@ test('歸位鈴、離房再進、重開遊戲：盤面照舊、抱著東西敲�
   assert.equal(await ats(page), mid, '重開遊戲盤面不變');
   await solveRoom(page, 'frames-4');
   assert.ok(await done(page, 'frames-4'), '接著解得完');
-  /* 抱著東西敲歸位鈴 */
+  /* 抱著東西按重置 */
   await go(page, 'frames-3', 'to-f2');
   await step(page);
   assert.ok(await page.evaluate(() => !!Carry.holding()), '抱著畫');
-  await ringReset(page);
+  await resetRoom(page);
   assert.equal(await page.evaluate(() => !!Carry.holding()), false);
   assert.equal(await ats(page), await startAt(page, '3'));
   /* 抱著離房：回到抱起來的地方 */
@@ -436,7 +433,9 @@ async function enterSolved(page, key) {
   await go(page, key);
 }
 /* 把主角放到某處站穩，等鏡頭與名牌到位 */
-async function place(page, x, base) {
+async function place(page, x, base, key) {
+  /* 換房中途 quest 可能還不是分區房間（沒有 place）：等房間就緒再擺人 */
+  await page.waitForFunction(k => { const q = battleScene?.quest; return !!q && typeof q.place === 'function' && (!k || q.key === k) && !q.busy && q.phase !== 'scene'; }, key || null, { timeout: 30000 });
   await page.evaluate(([x, y]) => { battleScene.quest.place(x, y); battleScene.cameras.main.scrollX = Math.max(0, Math.min(battleScene.worldW - 1170, x - 585)); }, [x, base]);
   await ground(page); await page.waitForTimeout(650);
 }
@@ -450,7 +449,7 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
       if (!spots.length) continue;
       const top = Math.min(...spots.map(p => p.top));
       for (const p of spots.filter(p => p.top <= top + 60)) for (const x of [p.x1 + 20, (p.x1 + p.x2) / 2, p.x2 - 20]) {
-        await place(page, x, p.top);
+        await place(page, x, p.top, key);
         const bad = await page.evaluate(() => {
           const s = battleScene, hv = s.heroVisual, cam = s.cameras.main, m = s.heroMark, f = hv.frame;
           /* 貼圖四周有透明邊：掃出看得見的最上面一列 */
@@ -493,7 +492,7 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
         const b = o.getBounds(); if (b.width) boxes.push({ name: o.text, x1: b.x + 3, y1: b.y + 3, x2: b.right - 3, y2: b.bottom - 3 });
       }
       const board = q.thing('next')?.board;
-      if (board) for (const bell of PuzzleFrames.rooms[board.room].bells) boxes.push({ name: '鈴的本體', bell: true, x1: bell.x + board.ox - 17, y1: bell.y - 60, x2: bell.x + board.ox + 17, y2: bell.y - 12 });
+      if (board) for (const bell of PuzzleFrames.rooms[board.room].bells) if (bell.kind !== 'reset') boxes.push({ name: '鈴的本體', bell: true, x1: bell.x + board.ox - 17, y1: bell.y - 60, x2: bell.x + board.ox + 17, y2: bell.y - 12 });
       const out = [], m = s.heroMark;
       if (m.kind) { /* 頭上符號不能蓋住名牌：名牌要自己往上讓 */
         const b = m.im.getBounds();

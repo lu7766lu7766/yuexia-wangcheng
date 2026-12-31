@@ -92,6 +92,8 @@ const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
 /* 上下的缺口：站在缺口底下，對面那一間就要在頭上（或腳下）那一直行。
    把缺口的位置換算成大地圖上的直行，差太多就回傳說明（一直行約一個畫面寬） */
 const CASTLE_COL={edge:.25,off:1};
+const CASTLE_TEX_ROOM=12*1048576; /* 換房時留給下一間的空位 */
+const CASTLE_TEX_CAP=164.5*1048576; /* 貼圖記憶體預算（手機上限 170 MiB，留一點餘裕） */
 const castleOffset=(key,grid,op,to)=>{
   if(op.dir!=="up"&&op.dir!=="down"||op.pass===undefined||op.pass==="boat"||!Number.isFinite(op.x))return "";
   const wide=k=>(typeof ZONES!=="undefined"&&ZONES.rooms[k]?.width)||1170,at=grid.x+op.x/wide(key)*grid.w,t=to.grid;
@@ -614,8 +616,9 @@ const Castle={
     }
     if(r?.ledge)list.push(["quest-ledge-"+r.ledge,"assets/hd82/ledge-"+r.ledge+".webp"]);
     if(z?.textures){
-      const sq=typeof ZONES!=="undefined"&&r.zone===ZONES.stage&&ZONES.rooms[roomKey]?.arena;
+      const sq=typeof ZONES!=="undefined"&&r.zone===ZONES.stage&&ZONES.rooms[roomKey]?.arena,skip=typeof ZONES!=="undefined"&&ZONES.rooms[roomKey]?.skipTex; /* skipTex：這間用不到的大圖 */
       for(const [k,u] of Object.entries(z.textures)){
+        if(skip?.test(k)&&k!==r?.bg)continue;
         if(sq?SQUARE_Z_TEX.has(k)||k===r?.bg:!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
       }
     }
@@ -632,6 +635,12 @@ const Castle={
     for(const k of scene.textures.getTextureKeys())for(const s of scene.textures.get(k).source)b+=s.width*s.height*4;
     return b;
   },
+  /* 畫面上現在有東西在用的貼圖（含包在容器裡的） */
+  usedTextures(scene){
+    const used=new Set(),walk=list=>{for(const o of list){if(o.texture?.key)used.add(o.texture.key);if(Array.isArray(o.list))walk(o.list)}};
+    walk(scene.children.list);
+    return used;
+  },
   pruneBeforeLoad(scene,fromKey,toKey){
     if(!scene?.textures)return;
     CastleRun.prefetchGen++;CastleRun.prefetched.clear();
@@ -641,10 +650,24 @@ const Castle={
       if(keep.has(k))continue;
       if((k.includes("-bg-")&&!k.startsWith("f-bgmix-"))||/^foe-.*-s$/.test(k))drop.push(k);
     }
-    for(const k of drop){
-      if(/^foe-.*-s$/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);
-      else scene.dropTexture(k);
+    const used=this.usedTextures(scene);
+    /* 抱東西的動作圖（約 5 MiB）：下一間不搬東西、現在也沒抱著，就先讓出位置；換房取消時，下次抱起來會自己再載 */
+    if(typeof ZONES==="undefined"||!ZONES.rooms[toKey]?.carry)for(const k of scene.textures.getTextureKeys())if(k.startsWith("c1-carry-")&&!used.has(k))drop.push(k);
+    const put=k=>/^foe-.*-s$/.test(k)&&scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k);
+    drop.forEach(put);
+    if(fromKey===toKey)return;
+    /* 兩間的小怪圖會同時在：快到手機的上限時，舊房已經不在場上的先放掉；畫廊的牆面圖鋪完就不再用，下一間不需要的也一起（換房取消時由 reviveTextures 載回來） */
+    const next=new Set(this.roomTextures(toKey).map(([k])=>k));
+    for(const k of scene.textures.getTextureKeys().slice()){
+      if(!/^(foe-.*-s|f-wall-.*|c1-key-wall)$/.test(k)||next.has(k)||used.has(k))continue;
+      if(this.textureBytes(scene)<=CASTLE_TEX_CAP-CASTLE_TEX_ROOM)break;
+      put(k);
     }
+  },
+  /* 換房取消、人留在原地：剛才讓出去的圖載回來，小怪之後還會出場 */
+  reviveTextures(scene,room){
+    if(!room?.key||typeof roomFoes!=="function"||this.roomTextures(room.key).every(([k])=>scene.textures.exists(k)))return;
+    this.ensureRoomTextures(scene,room.key).then(ok=>{if(ok&&scene.quest===room&&!room._disposed)scene.readyFoes?.(roomFoes(room.key))});
   },
   async ensureRoomTextures(scene,roomKey){
     const need=this.roomTextures(roomKey).filter(([k])=>!scene.textures.exists(k));
@@ -720,6 +743,20 @@ const Castle={
       if(/^foe-.*-s$/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);
       else scene.dropTexture(k);
     }
+    /* 守衛廳要擺主角整套招式和大守衛，用不到能力道具圖和畫裡的對面：直接放掉 */
+    if(zr?.arena)for(const k of scene.textures.getTextureKeys().slice())if(!keep.has(k)&&/^(ab92-|f-beyond-)/.test(k))scene.dropTexture(k);
+    this.trimTextures(scene,toKey,/^(foe-.*-s|ab92-|f-beyond-|f-wall-|c1-key-wall)/); /* 新房還沒蓋，這些放掉很安全 */
+  },
+  /* 隔壁房的小怪、能力道具圖、畫裡的對面留著是為了走過去不必等；超過手機的貼圖預算就放掉這一間用不到的（走過去前會再載、再畫） */
+  trimTextures(scene,roomKey,spare){
+    let bytes=this.textureBytes(scene);
+    if(bytes<=CASTLE_TEX_CAP)return;
+    const own=new Set(this.roomTextures(roomKey).map(([k])=>k)),used=this.usedTextures(scene); /* 臨時跑出來的金色信鬼不在房間清單裡 */
+    for(const k of scene.textures.getTextureKeys().slice()){
+      if(own.has(k)||used.has(k)||!spare.test(k))continue;
+      if(/^foe-/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);else scene.dropTexture(k);
+      if((bytes=this.textureBytes(scene))<=CASTLE_TEX_CAP)return;
+    }
   },
   releaseZoneTextures(scene,fromZoneId,toZoneId){
     if(!scene?.textures||!fromZoneId||fromZoneId===toZoneId)return;
@@ -777,11 +814,12 @@ const Castle={
     const origin=scene.quest;
     if(!origin||origin._disposed||(walkOnly&&origin.key!==roomKey))return;
     if(walkOnly&&typeof ZONES!=="undefined"&&ZONES.rooms[roomKey]?.arena)return;
+    if(walkOnly)this.trimTextures(scene,roomKey,/^(foe-.*-s|f-wall-.*|c1-key-wall)$/); /* 房間蓋好、畫完之後再量一次（只放隔壁的小怪圖與牆面圖） */
     const gen=CastleRun.prefetchGen,myZone=this.zoneOf(roomKey);
     const ops=[...this.openings(roomKey)];
     if(walkOnly)ops.sort((a,b)=>(a.dir==="left"?1:0)-(b.dir==="left"?1:0));
     let budget=walkOnly?this.textureBytes(scene):0;
-    const CAP=164.5*1048576,LOAD_CAP=165.5*1048576;
+    const CAP=CASTLE_TEX_CAP,LOAD_CAP=CASTLE_TEX_CAP+1048576;
     for(const op of ops){
       if(!op.to||op.arriveOnly||(walkOnly&&op.kind==="door"))continue;
       const def=this.roomDef(op.to);
@@ -790,7 +828,7 @@ const Castle={
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
         if(walkOnly){
-          const est=k.includes("-bg-")?3.6*1048576:/^foe-.*-s$/.test(k)?6.2*1048576:0.6*1048576;
+          const est=/-bg-|^f-wall-|^c1-key-wall$/.test(k)?3.6*1048576:/^foe-.*-s$/.test(k)?6.2*1048576:0.6*1048576;
           if(budget+est>CAP)continue;
           budget+=est;
         }

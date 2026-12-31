@@ -132,6 +132,7 @@ const Zones={
     /* 房間可宣告 entry（預設入口代號）：沒帶代號、或代號已經對不到東西時用它，舊的壞存檔（空字串）也救得回來 */
     if(at&&room.alias?.[at]&&(!thing(at)&&!opening(at)||typeof Castle!=="undefined"&&Castle.isEdgeReplacedDoor(key,at)))at=room.alias[at]; /* v93 拿掉的門、樓梯代號：舊存檔落到新的安全入口（換掉的舊門站的位置不安全時，也照別名走） */
     if(room.entry&&!thing(at)&&!opening(at))at=room.entry;
+    if(!keep.opening&&room.trapEntry?.includes(at)&&!zonePeek(zid)?.solved?.includes(room.solve))at=room.entry; /* 還沒解開就從那一頭讀檔會被關住：改從正常的入口進來 */
     const named=thing(at);
     /* 大地圖的入口是開口代號（走邊緣、樓梯進來的），讀檔要落在同一個位置 */
     const op=named?null:opening(at);
@@ -300,7 +301,7 @@ const Zones={
         if(battleScene!==s||!s.sys?.isActive?.()||s.quest!==fromRoom||fromRoom._disposed)return;
         const why=allowed()||(boat&&!loaded?"碼頭的畫面沒載好，等一下再搭船。":"");
         if(why||s.dead){ /* 等的時候老師關了區、或倒下了：取消換房，籠子地板人鏡頭整套復位 */
-          Passage.restore(fromRoom,!!why);
+          Passage.restore(fromRoom,!!why);Castle.reviveTextures?.(s,fromRoom);
           if(why)fromRoom.say0?.(why);
           return;
         }

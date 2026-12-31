@@ -175,7 +175,7 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
   const page = await open(t);
   const r = await page.evaluate(() => {
     const z = Castle.zone('pro-02');
-    const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open', 'room-reset'];
+    const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open'];
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]), tex: Object.values(HALL_TEX),
       sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
@@ -291,15 +291,14 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
 test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 房；守衛門鎖著；密室要變霧', { timeout: 150000 }, async t => {
   const page = await open(t);
   /* v95：底層大廳地上的缺口掉下去就是第 1 房（不是開課程面板） */
-  await walk(page, 1300);
-  await page.keyboard.down('ArrowLeft');
-  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowLeft'); }
+  await page.keyboard.down('ArrowRight');
+  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowRight'); }
+  await walk(page, 900); await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.body.bottom > 460); /* 會先落在石台上：走下來 */
   await press(page, 'to-guard');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1', '守衛門鎖著');
   await page.waitForTimeout(300);
-  await walk(page, 420);
-  await climb(page, [[420, 300, 360], [215, 150, 250], [200, 270, 140]], 285, 'trunk-hall');
-  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 150, '回到大廳缺口旁');
+  await climb(page, [[880, 760, 360], [700, 620, 250], [660, 730, 140]], 740, 'trunk-hall');
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 500) < 200, '回到大廳缺口旁');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
   /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */
@@ -341,7 +340,12 @@ test('v85 盤面跟著存檔走：離房再回來、重開遊戲都在；亂按�
   for (let i = 0; i < 12; i++) {
     const list = await page.evaluate(() => PuzzlePipes.actions(battleScene.quest.puzzle.host.state));
     if (!list.length) break;
-    await use(page, list[rnd(list.length)]);
+    const pick = list[rnd(list.length)];
+    if (pick === 'reset') { /* 場景裡沒有歸位鈴了：邏輯的歸位＝右上角重置鍵 */
+      await idle(page);
+      await page.evaluate(() => battleScene.quest.doReset());
+      await idle(page);
+    } else await use(page, pick);
     if (!await page.evaluate(() => zoneWorld('pro-02').solved.includes('hall-4'))) assert.ok((await shortest(page))?.length, '亂按第 ' + i + ' 下之後解不開了');
   }
   await page.evaluate(() => { zoneWorld('pro-02').solved = []; zoneWorld('pro-02').puzzle = {}; save(true); });
@@ -623,7 +627,7 @@ test('v86 第 7 房解開瞬間：升降台停在樓上，走下樓全程腳下�
   assert.equal((await deck()).up, false);
 });
 
-test('v86 守衛房的門、寶箱與回信匣、信櫃與歸位鈴不互相蓋住；第 1 房目標跟著進度；舊存檔鐵柵看得到就擋得住', { timeout: 150000 }, async t => {
+test('v86 守衛房的門、寶箱與回信匣不互相蓋住；第 1 房目標跟著進度；舊存檔鐵柵看得到就擋得住', { timeout: 150000 }, async t => {
   const page = await open(t);
   await enterHall(page);
   const goal = () => page.evaluate(() => battleScene.quest.goal());
@@ -643,15 +647,12 @@ test('v86 守衛房的門、寶箱與回信匣、信櫃與歸位鈴不互相蓋�
       plates: q.plates.filter(p => p.t.text === '回信匣').map(p => [p.t.x, p.t.width]) };
   });
   for (const [x, w] of [...box.reply, ...box.plates]) assert.ok(Math.abs(x - box.c) >= w / 2 + 40, `寶箱 ${box.c} 被 ${x} 蓋住`);
-  await go(page, 'hall-8');
-  const eight = await page.evaluate(() => { const q = battleScene.quest; return { shelf: q.thing('shelf').x, bell: q.puzzle.view.resets.annex.x }; });
-  assert.ok(Math.abs(eight.shelf - eight.bell) >= 70, JSON.stringify(eight));
-  /* 舊存檔整區放行：鐵柵不畫、走得過去；乙區歸位鈴還在 */
+  /* 舊存檔整區放行：鐵柵不畫、走得過去；沒解的房照樣能重置 */
   await set(() => { S.lit.push('pro-02'); zoneWorld('pro-02').solved = []; zoneWorld('pro-02').puzzle = {}; });
   await go(page, 'hall-1'); await go(page, 'hall-8');
   const shown = await page.evaluate(() => {
     const q = battleScene.quest, grate = q.s.children.list.find(o => o.type === 'Container' && o.list.some(k => k.texture?.key === 'h-fence'));
-    return { grate: grate.visible, wall: q.walls.some(w => w.x === 660 && w.on()), bell: !!q.thing('reset-b').use };
+    return { grate: grate.visible, wall: q.walls.some(w => w.x === 660 && w.on()), reset: q.resettable() };
   });
-  assert.deepEqual(shown, { grate: false, wall: false, bell: true });
+  assert.deepEqual(shown, { grate: false, wall: false, reset: true });
 });

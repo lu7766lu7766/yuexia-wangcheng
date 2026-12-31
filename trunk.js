@@ -8,7 +8,7 @@
   const TEX={"t-bg-hall-low":ART+"bg-hall-low.webp","t-bg-hall-east":ART+"bg-hall-east.webp","t-bg-hall-west":ART+"bg-hall-west.webp",
     "t-bg-hall-up":ART+"bg-hall-up.webp","t-bg-trial":ART+"bg-trial.webp",
     ...Object.fromEntries(["shutter"].map(n=>["t-"+n,ART+n+".webp"])),
-    ...Object.fromEntries(["chest-shut","chest-open","fence-iron","sign-stone","reset-bell","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
+    ...Object.fromEntries(["chest-shut","chest-open","fence-iron","sign-stone","deco-bell","deco-tube","deco-gear","deco-letter","deco-floor-line"].map(n=>["t-"+n,OLD+n+".webp"])),
     "t-door-boss":"assets/hd27/door-boss.webp","t-door-lit":"assets/hd27/door-lit.webp",
     /* 第 1 章升降台（底層大廳的裂口上）：跟 zone-ch1.js 同鍵同檔，兩邊都列，換區時才不會把正在用的圖丟掉 */
     "c1-lift":"assets/hd90/trunk/lift.webp","c1-lift-chain":"assets/hd90/trunk/lift-chain.webp",
@@ -110,24 +110,28 @@
       room.plate(d.x,B-110,d.label);
       return {update:()=>front.setVisible(!room.routeDone(d.route)&&!zoneWorld(room.zoneId).chests.includes(d.chest))};
     },
-    /* 回到房間入口（試煉場深處的鈴，免得沒魔力時回不去） */
-    homebell(room,d){
-      const s=room.s;softShadow(s,d.x,d.base+4,80,14,.6);zoneImg(s,"t-reset-bell",d.x,d.base+5,82,6.4);
-      room.plate(d.x,d.base-104,"回入口");
-      return {r:56,mark:()=>"seen",use:()=>{playCue("prop-bell",1.2);room.place(d.to);s.fxPillar(d.to,.9)}};
-    },
     /* 月光試煉場（舊長廊的變身示範）：斷橋的風、鐵柵 */
     trial(room,d){
       const s=room.s;
-      room.walls.push({x:d.wind,half:5,solid:false,gap:true,on:()=>s.form==="人",msg:()=>"橋下的風太大，跳不過去。用狼衝，或變蝠飛過去。"});
+      /* 過得去就算學會了：從右邊走回來時風停、鐵柵升起，不必再變一次身（v95 取代「回入口」的鈴） */
+      let calmWind=false,open=false;
+      room.walls.push({x:d.wind,half:5,solid:false,gap:true,on:()=>!calmWind&&s.form==="人",msg:()=>"橋下的風太大，跳不過去。用狼衝，或變蝠飛過去。"});
       const fence=s.textures.exists("t-fence-iron");
       const bars=[];
       if(fence)for(let i=-1;i<=1;i++){const im=s.add.image(d.fence+i*17,GROUND_Y+6,"t-fence-iron").setOrigin(.5,1).setDepth(6.6);im.setScale(262/im.height);bars.push(im)}
       else bars.push(zoneImg(s,"t-shutter",d.fence,GROUND_Y+6,262,6.6,70));
-      softShadow(s,d.fence,GROUND_Y+4,90,16,.7);
-      room.walls.push({x:d.fence,half:22,solid:true,art:bars,shake:()=>bars.forEach(im=>Barrier.shake(s,im)),on:()=>s.form!=="霧"&&s.hero.body.bottom>GROUND_Y-252,
+      const shade=softShadow(s,d.fence,GROUND_Y+4,90,16,.7);
+      room.walls.push({x:d.fence,half:22,solid:true,art:bars,shake:()=>bars.forEach(im=>Barrier.shake(s,im)),on:()=>!open&&s.form!=="霧"&&s.hero.body.bottom>GROUND_Y-252,
         msg:()=>"鐵柵擋住了：用霧穿過去，或用蝠從上面飛過。"});
-      return {};
+      return {update:()=>{
+        const x=s.hero.x,floor=s.heroOnFloor();
+        if(!calmWind&&floor&&x>d.wind+110){calmWind=true;room.say0("你過來了。橋下的風停了，回去時跳得過。")}
+        if(!open&&floor&&x>d.fence+70){
+          open=true;playCue("gate-open");room.say0("鐵柵升起來了，回去時直接走。");
+          for(const im of bars)s.tweens.add({targets:im,y:im.y-300,alpha:0,duration:s.fxReduced?1:700,ease:"Quad.easeIn",onComplete:()=>im.setVisible(false)});
+          shade?.setVisible?.(false);
+        }
+      }};
     },
     /* 月光碎片：沿用舊示範區的識別碼，拿過的不再生 */
     shard(room,d){
@@ -209,10 +213,8 @@
       things:[
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
-        {type:"homebell",id:"home-mid",x:830,to:290}, /* v92 過了橋、過不了鐵柵（沒霧或沒魔）也回得去 */
         {type:"shard",id:"demo-fence",x:1110,y:GROUND_Y-48},
-        {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304},
-        {type:"homebell",id:"home",x:1630,to:290}],
+        {type:"shard",id:"demo-platform",x:1395,y:GROUND_Y-304}],
       signs:[[520,250,"斷橋・狼衝或蝠飛"],[960,168,"鐵柵・霧穿"],[1270,300,"高台・蝠飛"]]})
   });
 

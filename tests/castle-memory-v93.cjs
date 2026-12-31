@@ -163,7 +163,8 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   const route = [
     ['trunk-hall', 'up'], ['trunk-west', 'left'], ['trunk-hall', 'right'], ['trunk-east', 'right'],
     ['map-1', 'right'], ['trunk-east', 'left'], ['trunk-upper', 'up'], ['trunk-east', 'down'],
-    ['ch1-lift', 'down'], ['ch1-fork', 'down'],
+    ['trunk-hall', 'left'], ['ch1-lift', 'down'], /* v95 深井的籠子只剩大廳這一台 */
+    ['ch1-fork', 'down'],
     ['frames-1', 'right'], ['frames-2', 'right'], ['frames-3', 'right'], ['frames-4', 'right'],
     ['frames-5', 'right'], ['frames-6', 'right'], ['frames-7', 'up'], ['frames-8', 'right'],
     /* v95 拆掉畫廊的籠子：下到倒影展廳再上來，走環狀捷徑回前廳，才回得到岔路廳 */

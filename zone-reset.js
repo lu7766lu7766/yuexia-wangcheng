@@ -44,7 +44,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     if(!Zones.edgeGo(this,this.key,undefined,{reset:true,toX:x,toY:y,at:s.cfg.at}))return;
     const next=s.quest;Object.assign(next,keep);
     s.hero.setVelocity(0,0);
-    next.say0("機關回到一開始了。");save(true);
+    playCue("gate-open");next.say0("機關回到一開始了。");save(true);
   }
 });
 

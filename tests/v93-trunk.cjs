@@ -219,7 +219,9 @@ test('主幹正反向開口與舊入口屬於原分區，Castle.check() 無錯',
 
 /* v95 三階石台跳回上面那間：歇腳間、試煉場都是同一套 */
 async function climb(page, room) {
-  await walk(page, 400); await hop(page, 300, 360); await hop(page, 170, 250); await hop(page, 285, 140);
+  await walk(page, 400);
+  await until(page, () => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3); /* 掉下來先落在最高一階：走下石台、踩到地面再起跳 */
+  await hop(page, 300, 360); await hop(page, 170, 250); await hop(page, 285, 140);
   await jumpOut(page, room);
 }
 
@@ -228,8 +230,8 @@ for (const mobile of [false, true]) test('11 主幹歇腳間：走進缺口就�
   await enter(page, 'trunk-hall', 'restDoor');
   await walkOut(page, 1, 'rest'); await still(page);
   await climb(page, 'trunk-hall'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 375) < 10);
-  await verifyEntries(page, [['trunk-hall', 'restDoor', 375, 470], ['trunk-hall', 'to-rest', 375, 470], ['rest', 'exit', 420, 470]]);
+  const up = await where(page); assert.ok(Math.abs(up.x - 1078) < 10, JSON.stringify(up)); /* 往上鑽出來只帶到整個人離開缺口（缺口左緣 1105） */
+  await verifyEntries(page, [['trunk-hall', 'restDoor', 1060, 470], ['trunk-hall', 'to-rest', 1060, 470], ['rest', 'exit', 420, 470]]);
 });
 
 for (const mobile of [false, true]) {
@@ -350,8 +352,9 @@ test('13 航行時關碼頭、載圖失敗與倒下皆可重搭，取消前沒�
     await new Promise(resolve => setTimeout(resolve, 1200));
     await route.fallback();
   });
-  await walk(page, 1030); await page.walkInput.use(); await until(page, () => battleScene.quest.passage.sailing?.mode === 'load');
-  await run(page, () => { window.dockClosed = true; });
+  await walk(page, 1030); await page.walkInput.use();
+  /* 一看到在載圖就在同一格關碼頭：分兩次做的話，快轉時圖可能先到、船已經開走 */
+  await until(page, () => battleScene.quest.passage.sailing?.mode === 'load' && (window.dockClosed = true));
   await checkRestored();
   await run(page, () => { window.dockClosed = false; });
   await page.waitForTimeout(1300);
@@ -393,8 +396,8 @@ for (const job of JOBS) {
     await enter(page, 'trunk-east', 'from-hall');
     if (job !== 'appraiser') await shot(page, '12-east-' + size);
     await walkOut(page, 1, 'trial-field'); await still(page);
-    assert.equal((await where(page)).y, 470);
-    await walk(page, 380);
+    assert.equal((await where(page)).y, 140, '掉進缺口先落在正下方最高一階');
+    await walk(page, 380); await until(page, () => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3);
     await page.walkInput.jump(true); await page.walkInput.direction(1);
     try { await until(page, () => battleScene.hero.x >= 465); } finally { await page.walkInput.direction(0); await page.walkInput.jump(false); }
     await settled(page, 'trial-field');
@@ -402,7 +405,7 @@ for (const job of JOBS) {
     assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
     if (job !== 'appraiser') await shot(page, '12-trial-' + size);
     await climb(page, 'trunk-east'); await still(page);
-    assert.ok(Math.abs((await where(page)).x - 460) < 20);
+    const back = await where(page); assert.ok(Math.abs(back.x - 432) < 20, JSON.stringify(back)); /* 缺口右緣 405 再過半個人 */
     if (!mobile) await verifyEntries(page, [['trunk-east', 'to-trial', 460, 470], ['trial-field', 'fromHall', 290, 470]]);
   });
 }
@@ -444,6 +447,7 @@ for (const mobile of [false, true]) {
         const source = start.passage.holes.find(h => h.op.to === to).cage.box;
         const frames = [];
         let snapshot, auraY;
+        window.__drawAll = true; /* 下面要讀畫面像素 */
         const rt = Phaser.GameObjects.RenderTexture.prototype, draw = rt.draw;
         rt.draw = function (list, ...args) {
           if (this === s.passageRT) snapshot = { cageBaked: list.includes(source), feet: source.y - cam.scrollY };
@@ -454,7 +458,7 @@ for (const mobile of [false, true]) {
           const cage = s.quest.passage.holes.find(h => h.op.to === start.key).cage.box;
           frames.push({
             feet: cage.y - cam.scrollY, riderGap: Math.abs(cage.y - s.heroVisual.y),
-            overSnapshot: cage.depth > s.passageRT.depth, seam: s.passageRT.y + (to === 'ch1-lift' ? 0 : 540)
+            overSnapshot: cage.depth > s.passageRT.depth, seam: s.passageRT.y + (to === 'ch1-lift' ? 540 : 0) /* 大廳在上、深井在下 */
           });
         };
         const beforeCamera = () => { auraY = s.knowledgeAura.y; };
@@ -463,10 +467,10 @@ for (const mobile of [false, true]) {
           const frame = frames.at(-1), gl = s.renderer.gl;
           if (!frame) return;
           frame.auraRestored = s.knowledgeAura.y === auraY;
-          /* 下行時取剛捲入的背景右緣像素。 */
-          if (to !== 'trunk-hall' || frame.seam < 80 || frame.seam > 425) return;
+          /* 回大廳是往上捲：大廳從上面進來，取接縫上方剛捲入的背景右緣像素。 */
+          if (to !== 'trunk-hall' || frame.seam < 115 || frame.seam > 460) return;
           const pixel = new Uint8Array(4);
-          gl.readPixels(1165, 539 - Math.ceil(frame.seam + 40), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          gl.readPixels(1165, 539 - Math.ceil(frame.seam - 40), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           frame.background = [...pixel];
         };
         s.events.on('prerender', beforeCamera);
@@ -477,7 +481,7 @@ for (const mobile of [false, true]) {
           s.events.off('prerender', beforeCamera);
           cam.off('prerender', beforeDraw);
           s.game.events.off('postrender', afterDraw);
-          delete window.cageProbe;
+          delete window.cageProbe; window.__drawAll = false;
           const cage = s.quest.passage.holes.find(h => h.op.to === start.key);
           const support = cage.lid || s.grounds.find(g => g.body.left <= s.hero.x && g.body.right >= s.hero.x);
           return {
@@ -542,7 +546,7 @@ test('14 狼衝煞停在裂口籠上時留在大廳，重新走入才搭乘', { 
 
 test('16 東翼與上層迴廊三階來回，舊樓梯入口落地安全', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial'); /* 站在試煉場缺口右邊 */
   await walk(page, 700); await hop(page, 820, 360); await walk(page, 938); await hop(page, 1070, 256);
   await walk(page, 1255); await hop(page, 1255, 145); await shot(page, '16-east-desktop');
   await jumpOut(page, 'trunk-upper'); await still(page); await shot(page, '16-upper-desktop');
@@ -556,7 +560,9 @@ test('12 從 x1335 直接跑或狼衝都能抵達東翼', { timeout: 90000 }, as
   await walk(page, 1335);
   await walkOut(page, 1, 'trunk-east'); await still(page);
   await enter(page, 'trunk-hall', 'to-east');
-  await walk(page, 675); /* 先拉開 560px 以上的助跑距離，在 x1335 前進入急速 */
+  /* 先拉開 560px 以上的助跑距離，在 x1335 前進入急速（中間有歇腳間的缺口，直接放到起點；狼衝要衝得過去） */
+  await run(page, () => { const s = battleScene; s.hero.setPosition(675, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 675; });
+  await page.waitForTimeout(200);
   await run(page, async () => {
     const s = battleScene;
     grantAbility('wolf', 'test'); await s.loadFormArt('wolf');
@@ -630,7 +636,7 @@ test('49 岔路廳歇腳間：掉下去、踩骨台跳回岔路廳', { timeout: 
   await enter(page, 'ch1-fork', 'to-rest');
   await walkOut(page, -1, 'ch1-rest'); await still(page);
   await climb(page, 'ch1-fork'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 560) < 10);
+  const fork = await where(page); assert.ok(Math.abs(fork.x - 532) < 10, JSON.stringify(fork)); /* 缺口右緣 505 再過半個人 */
 });
 
 test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', { timeout: 90000 }, async t => {
@@ -647,3 +653,16 @@ test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', 
   await walk(page, 150); await page.walkInput.use(); await settled(page, 'ch1-ante'); await still(page);
 });
 
+
+test('尾端寶箱的鐵柵還沒升起就走出上層迴廊，遊戲不出錯、下一間照樣能操作', { timeout: 120000 }, async t => {
+  const page = await open(t); /* open() 結束時檢查沒有任何頁面錯誤 */
+  await run(page, () => { S.lit.push('pro-01', 'pro-02', 'pro-03'); S.hallChest = false; battleScene.quest.old = true; Zones.enter('trunk-upper', 'from-east'); });
+  /* 鐵柵要 900ms 後才升：房一蓋好就換房 */
+  await page.waitForFunction(() => {
+    const q = battleScene?.quest;
+    return q?.key === 'trunk-upper' && !q.busy && battleScene.hallChest && !battleScene.hallChest.raised &&
+      Zones.edgeGo(q, 'trunk-east', 'down', Castle.openings('trunk-upper').find(o => o.to === 'trunk-east')) === true;
+  }, null, { polling: 'raf', timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await settled(page, 'trunk-east');
+});

@@ -1,4 +1,4 @@
-/* v91 甲包：線索不帶錯路（金色只給有效的動作、零件可以拿、歸位鈴一律暗色）＋右上角的「重置這間的機關」。
+/* v91 甲包：線索不帶錯路（金色只給有效的動作、零件可以拿）＋右上角的「重置這間的機關」（v95：場景裡的歸位鈴全部拿掉，重來只走這一顆鍵）。
    設 SHOTS=資料夾 會順便存截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -91,7 +91,7 @@ async function reset(page) {
   await page.evaluate(() => { battleScene.quest.old = true; });
   await page.click('#btnReset');
   await page.waitForSelector('#questUi .is-reset');
-  await page.waitForTimeout(450); /* 卡片剛跳出來的那一下不收按鍵 */
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock); /* 卡片剛跳出來的那一下不收按鍵 */
   await page.click('#questUi .q-foot button.primary');
   await page.waitForFunction(() => battleScene.quest && !battleScene.quest.old && !QuestUi.open, null, { timeout: 10000 });
   await page.waitForFunction(() => battleScene.hero.body.blocked.down && !battleScene.quest.busy, null, { timeout: 10000 });
@@ -251,6 +251,29 @@ const layoutNow = () => {
   return JSON.stringify(q.things.map(o => [o.id, o.index, o.full, o.slot, o.broken, o.on, o.target]));
 };
 
+/* 重置之後盤面照邏輯模組還解得出來；城門那幾房沒有邏輯模組，靠「跟剛進房一樣」把關（各區自己的正解走法另有測試） */
+const solvable = () => {
+  const q = battleScene.quest, area = /^(stack|frames|giant)-/.exec(q.key)?.[1];
+  let logic, from, goal;
+  if (q.puzzle) {
+    const d = q.data.things.find(o => o.type === 'puzzle');
+    return !!ZonePuzzle.solve(q.puzzle.host.logic, d.board, q.puzzle.host.state, d.flags?.(q) || {});
+  }
+  if (!area) return null;
+  if (area === 'stack') { logic = PuzzleStack; from = q.stack.state; const room = PuzzleStack.rooms[q.key.slice(6)]; goal = s => room.unlocked(s); }
+  else { const part = q.things.find(o => o.type === (area === 'frames' ? 'fr-board' : 'giant-core')); logic = area === 'frames' ? PuzzleFrames : PuzzleGiant; from = (part.board || part).state; goal = s => logic.solved(s); }
+  const key = s => JSON.stringify([Object.entries(s.at).sort(), Object.keys(s.on).filter(k => s.on[k]).sort(), s.hold, s.island, s.seen]);
+  const queue = [from], seen = new Set([key(from)]);
+  for (let i = 0; i < queue.length && i < 60000; i++) {
+    if (goal(queue[i])) return true;
+    for (const a of logic.actions(queue[i])) {
+      const n = logic.apply(queue[i], a), k = key(n);
+      if (!seen.has(k)) { seen.add(k); queue.push(n); }
+    }
+  }
+  return false;
+};
+
 test('v91 每一間解謎房都有重置：弄亂（含讀檔）後按下去回到最初，其他進度不動', { timeout: 1200000 }, async t => {
   const page = await open(t), list = await rooms(page), untouched = [], done = [];
   assert.ok(list.length >= 50, '解謎房數 ' + list.length);
@@ -268,6 +291,7 @@ test('v91 每一間解謎房都有重置：弄亂（含讀檔）後按下去回�
     assert.equal(await page.evaluate(layoutNow), initial, key + ' 沒回到最初');
     assert.equal(await page.evaluate(() => battleScene.quest.resetDirty()), false, key);
     assert.equal(await page.evaluate(snapshot), before, key + ' 其他進度被動到');
+    assert.notEqual(await page.evaluate(solvable), false, key + ' 重置後解不開');
     done.push(key);
   }
   console.log('重置過 ' + done.length + ' 房；本身沒有可弄亂盤面的：' + untouched.join('、'));
@@ -344,17 +368,79 @@ test('v91 重置鍵：沒動過只說一句；鍵盤 Tab／Enter／Esc 可用；
   await page.waitForFunction(() => document.getElementById('btnReset').hidden);
 });
 
-test('v91 各區的歸位鈴都是暗色，而且標了 upOnly', { timeout: 600000 }, async t => {
-  const page = await open(t), list = await rooms(page);
-  let bells = 0;
+test('v95 全城沒有歸位鈴；有盤面的解謎房右上角都有重置鍵', { timeout: 900000 }, async t => {
+  const page = await open(t);
+  /* 資料表：沒有任何鈴型的重置零件，寫給玩家看的字也不再提歸位鈴／重置鈴 */
+  const data = await page.evaluate(() => {
+    const bad = [], seen = new Set();
+    const read = (v, where) => {
+      if (typeof v === 'string') { if (/歸位鈴|重置鈴/.test(v)) bad.push(where + '：' + v); }
+      else if (v && typeof v === 'object' && !seen.has(v) && !(v instanceof Node) && !v.scene) { seen.add(v); for (const k in v) read(v[k], where + '.' + k); }
+    };
+    for (const [key, d] of Object.entries(ZONES.rooms)) {
+      read(d, key);
+      for (const o of d.things || []) if (['reset', 'c1bell', 'giant-reset'].includes(o.type) || o.act === 'reset') bad.push(key + ' 還放著 ' + o.type + ' ' + o.id);
+    }
+    return { bad, rooms: Object.keys(ZONES.rooms).filter(k => !ZONES.rooms[k].arena) };
+  });
+  assert.deepEqual(data.bad, []);
+  assert.ok(data.rooms.length >= 100, '房間數 ' + data.rooms.length);
+  /* 實際進每一間房看畫面：沒有名牌、沒有鈴圖、沒有只能按上的重置機關 */
+  const bad = [], puzzles = [];
+  for (const key of data.rooms) {
+    await go(page, key);
+    const r = await page.evaluate(() => {
+      const q = battleScene.quest, out = [];
+      const walk = list => { for (const o of list) {
+        if (o.type === 'Container') walk(o.list);
+        else if (o.type === 'Text' && /歸位鈴|重置鈴/.test(o.text)) out.push('文字 ' + o.text);
+        else if (/reset-bell/.test(o.texture?.key || '')) out.push('鈴圖 ' + o.texture.key);
+      } };
+      walk(battleScene.children.list);
+      for (const o of q.things) {
+        if (/^(reset|c1bell|giant-reset)$/.test(o.type) || /^reset/.test(o.id || '') || o.def?.act === 'reset') out.push('零件 ' + o.type + ' ' + o.id);
+        const text = o.type === 'fr-board' ? null : o.def?.label;
+        if (/歸位鈴|重置鈴/.test(text || '')) out.push('名牌 ' + text);
+      }
+      for (const h of q.data.hints || []) if (/歸位鈴|重置鈴/.test(q.hintText(h) || '')) out.push('提示 ' + q.hintText(h));
+      const open = !!q.data.solve && !q.data.arena && !q.data.noReset && q.puzzleOpen;
+      return { out, open, can: q.resettable(), shown: !document.getElementById('btnReset').hidden };
+    });
+    for (const x of r.out) bad.push(key + ' ' + x);
+    if (r.open) { puzzles.push(key); await page.waitForFunction(() => !document.getElementById('btnReset').hidden, null, { timeout: 5000 }).catch(() => bad.push(key + ' 重置鍵沒出現')); assert.equal(r.can, true, key); }
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(puzzles.length >= 50, '解謎房數 ' + puzzles.length);
+});
+
+test('v95 第 1 章三區：抱著石頭或畫按重置，東西放回原位、手上清空', { timeout: 600000 }, async t => {
+  const page = await open(t), list = (await rooms(page)).filter(k => /^(stack|frames|giant)-/.test(k)), held = [];
   for (const key of list) {
     await go(page, key);
-    const found = await page.evaluate(() => battleScene.quest.things
-      .filter(o => o.type === 'reset' || /reset/.test(o.type + ' ' + o.id) && o.type !== 'fr-board' || o.def?.act === 'reset' || o.id === 'bell' && o.type === 'c1bell' || o.type === 'c1bell')
-      .map(o => ({ id: o.id, type: o.type, up: !!o.upOnly, mark: o.mark?.() })));
-    for (const o of found) { bells++; assert.ok(o.up && o.mark !== 'new', key + ' ' + JSON.stringify(o)); }
+    await idle(page);
+    const initial = await page.evaluate(layoutNow);
+    const picked = await page.evaluate(() => {
+      const q = battleScene.quest, area = q.key.split('-')[0];
+      const part = q.things.find(o => o.type === (area === 'frames' ? 'fr-board' : 'giant-core'));
+      const logic = { stack: PuzzleStack, frames: PuzzleFrames, giant: PuzzleGiant }[area];
+      const state = area === 'stack' ? q.stack.state : (part.board || part).state;
+      for (const a of logic.actions(state)) {
+        if (a.type !== 'pick') continue;
+        if (area === 'stack') q.stack.pick(a.id); else if (area === 'frames') part.board.act('pick', a.id); else q.giant.pick(a.id);
+        if (Carry.holding()) return a.id;
+      }
+      return '';
+    });
+    if (!picked) continue;
+    held.push(key);
+    await idle(page);
+    await reset(page);
+    assert.equal(await page.evaluate(() => !!Carry.holding()), false, key + ' 手上要清空');
+    assert.equal(await page.evaluate(layoutNow), initial, key + ' 抱著重置後沒回到最初');
+    assert.equal(await page.evaluate(() => battleScene.quest.resetDirty()), false, key);
   }
-  assert.ok(bells >= 30, '歸位鈴數 ' + bells);
+  console.log('抱著東西重置 ' + held.length + ' 房：' + held.join('、'));
+  assert.ok(held.length >= 10, held.join());
 });
 
 test('v91 手機橫放：重置鍵不壓到其他介面', { timeout: 600000 }, async t => {
