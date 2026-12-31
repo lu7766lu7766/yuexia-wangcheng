@@ -6381,7 +6381,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
   }
   attackBarrier(x,y,face,ry){
-    if(this.openField){const edge=face>0?this.worldW:this.worldL;return this.quest?.wallStop?.(x,face,edge)??edge}
+    if(this.openField){const edge=face>0?this.worldW:this.worldL;return this.quest?.wallStop?.(x,face,edge,y-ry,y+ry)??edge}
     let stop=(x<=BRIDGE_MID?face>0:face<0)?BRIDGE_MID:undefined;
     const fence=this.fenceZone.body;
     if(y+ry>=fence.top&&y-ry<=fence.bottom&&(fence.center.x-x)*face>0){

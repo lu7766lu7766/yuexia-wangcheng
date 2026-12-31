@@ -56,5 +56,12 @@ test('回信室 2～8：不管站在哪裡往哪邊放，瞬殺都停在石牆�
   await page.waitForTimeout(700);
   const x = await page.evaluate(() => battleScene.hero.x);
   assert.ok(x > 300 && x < 500, '瞬殺後停在石牆左邊，實際 x=' + Math.round(x));
+  /* 揮擊與迴旋扳手也停在石牆前：以前隔著牆打得到後面的怪。站在牆頂往外打則不擋 */
+  const reach = await page.evaluate(() => {
+    const s = battleScene, w = PuzzleGates.ROOMS[2].platforms.find(p => p.kind === 'wall'), low = GROUND_Y - 60, high = w.y - 80;
+    return { w: [w.x1, w.x2], right: s.attackBarrier(w.x1 - 21, low, 1, 40), left: s.attackBarrier(w.x2 + 21, low, -1, 40), over: s.attackBarrier(w.x1 - 21, high, 1, 40) };
+  });
+  assert.deepEqual([reach.right, reach.left], reach.w, '貼牆時攻擊停在牆面');
+  assert.ok(reach.over > reach.w[1], '從牆頂上方打過去不擋 ' + JSON.stringify(reach));
   assert.deepEqual(errors, []);
 });
