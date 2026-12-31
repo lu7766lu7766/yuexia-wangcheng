@@ -4,7 +4,8 @@
    約定：apply 不改舊 state；跑一趟（球、車）的動作會讓回傳的 state.lastRun 是新物件，run(state) 回傳 {durationMs,stop,...}。
    房間資料：things 第一個放 {type:"puzzle",id:"next",...}，其後每個機關放 {type:"ctl",id:action,x,base}。 */
 /* 機關音效：名稱先留好，SFX_FILES 裡還沒有這個檔就安靜跳過 */
-function zoneSfx(name,rate){if(SFX_FILES[name])playCue(name,rate)}
+/* v94 解開謎題放短句；短句放不了（音樂關掉、還沒抓到）才放原本的音效，兩個不疊 */
+function zoneSfx(name,rate){if(name==="puzzle-solved"&&typeof musicJingle==="function"&&musicJingle("solved"))return;if(SFX_FILES[name])playCue(name,rate)}
 /* 循環類的聲音：東西停了就收掉（zoneSfxStop），聲音跟畫面同一刻停 */
 function zoneSfxHold(name){if(SFX_FILES[name])playSfx(name,{hold:true})}
 function zoneSfxStop(name){try{AudioSfx.stop(name)}catch(e){}}

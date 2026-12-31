@@ -1,6 +1,6 @@
 "use strict";
 /* v90 第 1 章 石骨迴廊・小主幹（五房）與底層大廳的裂口升降台。
-   房：裂口升降台 → 岔路廳（回音門、歇腳間、三關入口）→ 骸骨前廳 → Boss 房。
+   房：裂口升降台 → 岔路廳（歇腳間、三關入口）→ 骸骨前廳 → Boss 房。
    三關各自一個檔（zone-stack.js 等），script 要掛在本檔「之前」：房在就接上，不在就是霧牆。
    章末 Boss 的畫面與戰鬥由 boss-nameless.js 處理。 */
 (function registerChapterOne(){
@@ -11,8 +11,7 @@
   const TEX={
     /* 升降台和前廳的房寬只有一畫面，寬背景兩側的骨柱會被裁掉，用抽掉中段暗處的窄版 */
     ...Object.fromEntries(["rift","fork","ante","boss"].map(n=>["c1-bg-"+n,ART+"bg-"+n+(n==="rift"||n==="ante"?"-narrow":"")+".webp"])),
-    ...Object.fromEntries(["lift","lift-chain","blank-tablet","echo-door","echo-door-on","boss-door"].map(n=>["c1-"+n,ART+n+".webp"])),
-    "p93-rest-arch":"assets/hd93/door-rest-arch.webp"
+    ...Object.fromEntries(["lift","lift-chain","blank-tablet","boss-door"].map(n=>["c1-"+n,ART+n+".webp"]))
   };
   const canvas=(s,key,w,h,paint)=>{
     if(!s.textures.exists(key)){const t=s.textures.createCanvas(key,w,h);paint(t.getContext(),w,h);t.refresh()}
@@ -99,7 +98,7 @@
       things:[
         {type:"c1tablet",id:"tablet",x:650,tilt:-6,say:"一塊石牌，上面一個字也沒有。"},
         {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:710}]}),
-    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:FORK_W,smallMap:true,echoArt:["c1-echo-door","c1-echo-door-on"],
+    "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:FORK_W,smallMap:true,
       alias:{"stairs-up":"to-lift","stairs-ante":"to-ante","stairs-giant":"to-giant"},
       steps:[
         {x1:570,x2:750,top:360,mat:"bone"},
@@ -110,9 +109,8 @@
       ],
       goal:"目標：選一條路往裡走",intro:"骨石台往上通到升降台，突起的石槽往下是骸骨前廳。右邊還有往石巨人之廳的升降籠。",
       things:[
-        {type:"door",id:"to-rest",x:310,to:"ch1-rest",label:"歇腳間",tex:"p93-rest-arch",h:240},
-        {type:"echo",id:"echo",x:550},
-        {type:"candle",id:"a",x:430},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1455},{type:"candle",id:"d",x:1690}]}),
+        {type:"rest-mark",id:"rest-mark",x:430},
+        {type:"candle",id:"a",x:300},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1455},{type:"candle",id:"d",x:1690}]}),
     /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
     "ch1-rest":room("歇腳間","ch1-rest",{restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},goal:"目標：在月光泉歇一會"}),
     "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",smallMap:true,
@@ -151,7 +149,7 @@
     extra:{anyOf:Object.entries(typeof GATE_OPTIONAL!=="undefined"?GATE_OPTIONAL:{})},
     rooms:{
       "ch1-lift":{name:"裂口升降台",kind:"trunk",grid:{x:1,y:7,w:1,h:1},bg:"c1-bg-rift",ledge:"stone",bgm:"crypt"},
-      "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:FORK_W,echoId:"echo-ch1"},
+      "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:FORK_W},
       "ch1-rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:9,w:1,h:1},restId:"ch1-rest-spring"},
       "ch1-ante":{name:"骸骨前廳",kind:"trunk",grid:{x:1,y:9,w:1,h:1},bg:"c1-bg-ante",ledge:"stone",bgm:"crypt"},
       "ch1-boss":{name:"骸骨之間",kind:"boss",grid:{x:1,y:10,w:1,h:1},bg:"c1-bg-boss",ledge:"stone",bgm:"crypt"}
@@ -164,7 +162,7 @@
       ],
       "ch1-fork":[
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",pass:"hole",x:770,land:[680,GROUND_Y],light:0xb1bfd0},
-        {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",kind:"door"},
+        {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",pass:"ride",stopOnly:true,x:430,w:100,land:[540,GROUND_Y]},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
         ...(built(WINGS.stack)?[{id:"short-stack",dir:"up",to:"stack-8",at:"short-fork",pass:"ride",stopOnly:true,x:170,w:100,land:[255,GROUND_Y],
           veil:true,ready:()=>zoneShortOpen("ch1-stack","stack-guard"),
@@ -177,7 +175,7 @@
           needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
-      "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",kind:"door"}],
+      "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]}],
       "ch1-ante":[
         {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:285,land:[290,GROUND_Y],light:0xb1bfd0},
         {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door",ready:bossOpen,needMsg:"老師還沒開放這場考驗。"}

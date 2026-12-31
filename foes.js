@@ -141,7 +141,7 @@ const FOE_SCENE={
     if(!c||m.texture.key!=="foe-"+FOE_MOBS[pre].art+"-s")return 0;
     const s=mh/c.stature,foot=c.foot;
     m.setScale(s).setOrigin(.5,(foot-c.stature/2)/m.frame.realHeight);
-    const [w,h]=STONE_FOES[pre]?.body||[46,80];
+    const [w,h]=STONE_FOES[pre]?.body||typeof MORE_FOES!=="undefined"&&MORE_FOES[pre]?.body||[46,80];
     m.body.setSize(w/s,h/s,false).setOffset((m.frame.realWidth-w/s)/2,foot-h/s);
     return s
   },
@@ -155,7 +155,7 @@ const FOE_SCENE={
         m.stoneTold=true;
         setMsg((m.elite?"菁英怪「"+m.elite.name+"」！":"")+d.hint,true);
       }
-      if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down){
+      if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down&&this.canWarn(m,time)){
         const edge=dir<0?this.worldL+d.front:this.worldW-d.front;
         const end=this.pullX(m,dir<0?Math.max(edge,m.x-d.reach):Math.min(edge,m.x+d.reach));
         m.stoneAct={stage:"wind",age:0,dir,end,hit:false};
@@ -194,7 +194,8 @@ const FOE_SCENE={
       const from=a.lastX,x=m.x;
       a.lastX=x;
       const lo=Math.min(from,x)-(a.dir>0?24:d.front),hi=Math.max(from,x)+(a.dir>0?d.front:24),foot=m.body.bottom;
-      if(!a.hit&&h.body.right>lo&&h.body.left<hi&&h.body.bottom>foot-d.high&&h.body.top<foot+8){
+      const box=this.heroHurtBox();
+      if(!a.hit&&box.right>lo&&box.left<hi&&box.bottom>foot-d.high&&box.top<foot+8){
         a.hit=true;
         this.readDashInput();
         this.hurtHero(m.elite?.dmg||d.dmg,m.x);
@@ -253,8 +254,7 @@ QUEST_MOVES.strike={
   },
   zone(ctx,a,p,time){
     const D=ctx.cfg,b=ctx.boss,g=ctx.fx,x=a.dir>0?b.x-20:b.x+20-D.reach;
-    g.fillStyle(0xff2d45,.16+.3*p).fillRect(x,GROUND_Y-D.high,D.reach,D.high+4);
-    g.lineStyle(3,p>.7?0xffffff:0xffb0ba,.55+.45*p).strokeRect(x,GROUND_Y-D.high,D.reach,D.high+4);
+    dangerBand(g,x,GROUND_Y-D.high,D.reach,D.high+4,.3+.7*p);
   },
   raise(ctx,a,time,len){
     const D=ctx.cfg,b=ctx.boss,h=ctx.hero,p=Math.min(1,a.t/len);

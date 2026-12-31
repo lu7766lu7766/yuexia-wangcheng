@@ -137,7 +137,8 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
   for (const k of ['short', 'long', 'junk']) assert.match(r[k], /字/, k);
   assert.match(r.cut, /版本/, '剛好截成舊版長度也擋下');
   assert.match(r.rest, /新版/, '認不得的歇腳點'); assert.match(r.zone, /新版/, '認不得的區號');
-  assert.ok(r.tails.length >= 6); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
+  /* v94 加了歇腳間這一房，城門的房間表正好 16 間用滿，少一張可試的表 */
+  assert.ok(r.tails.length >= 5); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
   assert.match(r.cheat, /矛盾/);
 });
 
@@ -256,6 +257,8 @@ const V4 = () => {
     }
   };
   /* 解一半 */
+  /* 舊版密語是照當時的表產生的：有 implied 的區，當時只有 implied 列的那些 */
+  window.oldTable = z => z.implied ? { ...z, flags: z.implied.solved, chests: z.implied.chests } : z;
   window.half = z => blankZone({ solved: z.flags.slice(0, Math.ceil(z.flags.length / 2)), keys: z.keys.slice(0, 1), chests: z.chests.slice(0, 1), seen: z.rooms.slice(0, 3),
     short: [...z.keys.slice(0, 1).map(k => z.short[k]), ...Object.entries(z.flagShort || {}).filter(([f]) => z.flags.slice(0, Math.ceil(z.flags.length / 2)).includes(f)).map(([, v]) => v)] });
   window.zonesOf = c => Object.fromEntries(PASS_ZONES.map(z => { const w = c.castle.zones[z.id] || blankZone(); return [z.id, ['solved', 'keys', 'chests', 'seen', 'short'].map(k => [...new Set(w[k])].sort())]; }));
@@ -303,7 +306,9 @@ test('v4 全區通關但寶箱各缺一個；通關又拿齊、或只有一區�
     return out;
   });
   good(r.missing, 108, '缺寶箱');
-  assert.deepEqual([r.full, r.one, r.idle], [60, 60, 60]);
+  /* v94：有新旗標、新寶箱的區（implied）全部拿齊就跟舊密語推得的不一樣；第一區用密語本身的欄位，其餘每區多接一段 12 字 */
+  const added = await page.evaluate(() => PASS_ZONES.slice(0, 5).filter(z => z.implied).length);
+  assert.deepEqual([r.full, r.one, r.idle], [60 + 12 * Math.max(0, added - 1), 60, 60]);
 });
 
 test('v4 抄錯一字、多字少字、區塊重複／順序不對／不認得／跟推得的一樣都擋下；舊 45／52／60 字照讀', { timeout: 200000 }, async t => {
@@ -341,7 +346,7 @@ const V87_CODES = [
 test('v87 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
-    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
+    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(oldTable(z))]))).classes[112], got = decodePass(code).c;
     return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-04']?.solved.length || 0, (() => {
       const next = encodePass(back(code)).code, decoded = decodePass(next);
       return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];
@@ -373,7 +378,7 @@ const V88_CODES = [
 test('v88 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
-    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
+    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(oldTable(z))]))).classes[112], got = decodePass(code).c;
     return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-05']?.solved.length || 0, (() => {
       const next = encodePass(back(code)).code, decoded = decodePass(next);
       return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];
