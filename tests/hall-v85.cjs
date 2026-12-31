@@ -41,7 +41,25 @@ async function go(page, key, at = '') {
   await inRoom(page, key);
 }
 /* 用方向鍵走到 x（跟玩家一樣） */
+/* v95 地上多了往下的缺口：路上有開著的缺口就像玩家一樣助跑跳過去 */
+async function clearHole(page, to) {
+  const hole = await page.evaluate(x => {
+    const s = battleScene, a = s.hero.x;
+    if (!s.hero.body.blocked.down || Math.abs(s.hero.body.bottom - GROUND_Y) > 4) return null;
+    const H = (s.quest.passage?.holes || []).find(h => !h.up && !h.cage && !Passage.why(s.quest, h.op) && h.y >= GROUND_Y - 1 && (h.op.x - a) * (x - h.op.x) > 0);
+    return H ? H.op.x : null;
+  }, to);
+  if (hole === null) return;
+  const d = Math.sign(to - hole), key = d > 0 ? 'ArrowRight' : 'ArrowLeft';
+  await walk(page, hole - d * 170);
+  const past = x => page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, d], { polling: 'raf', timeout: 8000 });
+  await page.keyboard.down(key); await past(hole - d * 100);
+  await page.keyboard.down('Space'); await past(hole + d * 100);
+  await page.keyboard.up('Space'); await page.keyboard.up(key);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5, null, { timeout: 8000 });
+}
 async function walk(page, x) {
+  await clearHole(page, x);
   for (let i = 0; i < 6; i++) {
     const at = await page.evaluate(() => battleScene.hero.x);
     if (Math.abs(at - x) < 30) return;
@@ -57,11 +75,32 @@ async function walk(page, x) {
 /* 一直按著走到下一房（走邊緣換房） */
 async function edge(page, key, dir) {
   const arrow = dir === 'left' ? 'ArrowLeft' : 'ArrowRight';
+  await clearHole(page, dir === 'left' ? -1e5 : 1e5);
   await page.keyboard.down(arrow);
   try { await page.waitForFunction(k => battleScene?.quest?.key === k, key, { timeout: 30000 }); }
   catch (e) { assert.fail(`走不到 ${key}：` + await page.evaluate(() => JSON.stringify([battleScene.quest?.key, battleScene.hero.x, battleScene.quest?.phase]))); }
   finally { await page.keyboard.up(arrow); }
   await inRoom(page, key);
+}
+/* v95 上下房改用缺口與石台：精準走到 x、按住跳到台面、跳進頂口 */
+async function stepTo(page, x) {
+  const d = Math.sign(x - await page.evaluate(() => battleScene.hero.x)); if (!d) return;
+  const key = d < 0 ? 'ArrowLeft' : 'ArrowRight';
+  await page.keyboard.down(key);
+  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, d], { polling: 'raf', timeout: 20000 });
+  await page.keyboard.up(key); await page.waitForTimeout(60);
+}
+async function climb(page, steps, holeX, room) {
+  for (const [from, to, top] of steps) {
+    await stepTo(page, from);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
+    await page.keyboard.down('Space'); await stepTo(page, to); await page.waitForTimeout(250); await page.keyboard.up('Space');
+    await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 6, top, { timeout: 8000 });
+  }
+  await stepTo(page, holeX);
+  await page.waitForFunction(() => battleScene.time.now >= (battleScene.quest.edgeLockUntil || 0));
+  await page.keyboard.down('Space');
+  try { await inRoom(page, room); } finally { await page.keyboard.up('Space'); }
 }
 const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.waitForTimeout(90); await page.keyboard.up('ArrowUp'); };
 const idle = page => page.waitForFunction(() => { const q = battleScene.quest; return !q.puzzle?.host.running && q.phase !== 'scene' && !q.locked && !q.busy; }, null, { timeout: 20000 });
@@ -232,15 +271,15 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await shot(page, `hall-8-${job}-solved`);
     await textures('hall-8');
     await page.waitForTimeout(1200);
-    /* v93：推倒信櫃 → 站上露出的升降籠回主幹 → 走開再站上去回得來 */
+    /* v95：推倒信櫃 → 踩露出的石台跳回郵道長橋 → 從缺口掉回來 */
     await press(page, 'shelf');
     await page.waitForFunction(() => zoneWorld('pro-02').short.includes('trunk'), null, { timeout: 8000 });
     await idle(page);
-    await walk(page, 730); await walk(page, 590);
-    await inRoom(page, 'trunk-hall');
-    await shot(page, `trunk-ladder-${job}`);
-    await walk(page, 1010); await walk(page, 900);
-    await inRoom(page, 'hall-8');
+    await walk(page, 750);
+    await climb(page, [[750, 640, 360], [570, 480, 250], [430, 390, 140]], 390, 'hall-r1');
+    await shot(page, `shortcut-r1-${job}`);
+    await page.keyboard.down('ArrowRight');
+    try { await inRoom(page, 'hall-8'); } finally { await page.keyboard.up('ArrowRight'); }
     await edge(page, 'hall-9', 'left');
     await textures('hall-9');
     const w = await world(page);
@@ -251,15 +290,16 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
 
 test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 房；守衛門鎖著；密室要變霧', { timeout: 150000 }, async t => {
   const page = await open(t);
-  /* v93：底層大廳的郵袋籠站上去就到第 1 房（不是開課程面板） */
-  await walk(page, 1180);
-  await inRoom(page, 'hall-1');
+  /* v95：底層大廳地上的缺口掉下去就是第 1 房（不是開課程面板） */
+  await walk(page, 1300);
+  await page.keyboard.down('ArrowLeft');
+  try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowLeft'); }
   await press(page, 'to-guard');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1', '守衛門鎖著');
   await page.waitForTimeout(300);
-  await walk(page, 500); await walk(page, 370);
-  await inRoom(page, 'trunk-hall');
-  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 120, '回到郵袋籠上');
+  await walk(page, 420);
+  await climb(page, [[420, 300, 360], [215, 150, 250], [200, 270, 140]], 285, 'trunk-hall');
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 150, '回到大廳缺口旁');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
   /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */

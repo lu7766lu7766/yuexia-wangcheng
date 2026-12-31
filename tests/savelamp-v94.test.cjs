@@ -118,7 +118,7 @@ test('守衛戰倒下回守衛房前的燈，不跳選單；再走進去直接�
   const page = await open(t);
   await start(page, 'pro-02', 'hall-1');
   await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8'); questState('pro-02').pass = true; save(true); });
-  await go(page, 'hall-8', { startX: 1690 });
+  await go(page, 'hall-8', { startX: await page.evaluate(() => SAVE_LAMPS['hall-8']) }); /* v95 燈讓開新缺口 */
   await page.waitForFunction(() => Castle.world().savepoint?.room === 'hall-8');
   await page.evaluate(() => Zones.enter('hall-9', 'back'));
   await inRoom(page, 'hall-9');

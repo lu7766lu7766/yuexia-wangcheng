@@ -105,6 +105,7 @@ const R2_UP = [{ jump: 585, until: 660 }, { jump: 705, until: 820 }, { jump: 865
 const R3A = [{ to: 1080 }];
 const R3B = [{ to: 1345 }, { jump: 1370, until: 1440 }, { jump: 1505, until: 1630 }, { jump: 1688, until: 1810 }, { jump: 1885, until: 1960 },
   { jump: 2015, until: 2120 }, { jump: 2188, until: 2290 }, { jump: 2348, until: 2460 }, { to: 2640 }];
+const R3C = [{ to: 2540 }, { jump: 2535, dir: 'left', until: 2480 }, { jump: 2505, until: 2610 }, { jump: 2650, until: 2710 }, { to: 2700 }];
 const R3_UP = [{ jump: 1885, until: 1960 }];
 const R4_UP = [{ jump: 2015, dir: 'left', until: 1930 }, { jump: 1868, dir: 'left', until: 1770 }, { jump: 1712, dir: 'left', until: 1560 },
   { blade: 'blade1', dir: 'left', until: 1080 }, { jump: 1062, dir: 'left', until: 870 }, { blade: 'blade2', dir: 'left', until: 520 }, { jump: 495, dir: 'left', until: 390 }, { to: 340 }];
@@ -132,7 +133,7 @@ test('資料：Castle.check() 為空；主線 2→礦道→懸橋→5、6→豎�
     to: rooms.map(k => Castle.openings(k).map(o => o.to).sort().join()),
     two: Castle.openings('map-2').map(o => o.to).sort().join()
   }), RUN);
-  assert.deepEqual(r, { check: [], built: RUN, to: ['map-2,map-3,map-r2', 'map-5,map-r1', 'map-6,map-8,map-r4', 'map-r3'], two: 'map-1,map-r1' });
+  assert.deepEqual(r, { check: [], built: RUN, to: ['map-2,map-3,map-8,map-r2', 'map-5,map-r1', 'map-6,map-8,map-r4', 'map-r3'], two: 'map-1,map-r1' });
 });
 
 test('跳躍上限：坑上每一段空隙 ≤190；每一階比下面高 ≤118', async t => {
@@ -167,10 +168,10 @@ for (const job of JOBS) test('主線走得通（' + job + '，無道具、不解
   assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
   await exitTo(page, 'map-r1', 'map-2');
   await route(page, 'map-r1', R1, '水晶礦道'); await jumpUp(page, 'map-r2');
-  await route(page, 'map-r2', R2, '斷軌懸橋'); await run(page, () => { bot.right = true; }); await page.waitForFunction(() => battleScene.hero.x >= 3044); await run(page, () => stop()); await inRoom(page, 'map-5');
+  await route(page, 'map-r2', R2, '斷軌懸橋'); await run(page, () => { bot.right = true; }); await page.waitForFunction(() => battleScene.quest.key !== 'map-r2' || battleScene.passageSlide, null, { polling: 'raf' }); await run(page, () => stop()); await inRoom(page, 'map-5'); /* v95 橋盡頭掉下缺口 */
   await exitTo(page, 'map-r3', 'map-6');
   await route(page, 'map-r3', R3A, '豎坑石堆前'); await attack(page, 1, 'map-web');
-  await route(page, 'map-r3', R3B, '蛛網豎坑'); await run(page, () => { bot.right = true; }); await page.waitForFunction(() => battleScene.hero.x >= 2694); await run(page, () => stop()); await inRoom(page, 'map-8');
+  await route(page, 'map-r3', R3B, '蛛網豎坑'); await route(page, 'map-r3', R3C, '右端石台'); await jumpUp(page, 'map-8'); /* v95 */
   assert.equal(await run(page, () => zoneWorld('pro-03').solved.some(f => ['map-3', 'map-4', 'map-7', 'map-wall'].includes(f))), false);
 });
 

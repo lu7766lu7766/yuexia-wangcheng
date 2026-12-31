@@ -31,19 +31,20 @@ function hallRunRooms(){
         decor("brazier",180),decor("brazier",3420),
         {type:"chest",id:"hall-r1-chest",x:1715,base:160},
         {type:"zone-sign",id:"sign-up",x:3220,text:"往上：沉水迴廊"},
-        {type:"run-peek",id:"peek",x:3370,chest:"hall-4-chest",text:"支線：鈴室 →"}]}),
-    /* 乙：熱身→乘著移動平台過水→地刺長廊混怪→畫板與升降籠。上路（銅台與升降台）有寶箱 */
+        {type:"run-peek",id:"peek",x:3370,chest:"hall-4-chest",text:"支線：鈴室 →"},
+        {type:"zone-sign",id:"sign-short",x:2890,y:300,text:"往下：總收發間",when:()=>hallShortcutOpen()}]}),
+    /* 乙：熱身→乘著移動平台過水→地刺長廊混怪→畫板與往下的缺口。上路（銅台與升降台）有寶箱 */
     "hall-r2":run("沉水迴廊",2800,{bg:"run-bg-catacomb",bgTop:true,
       foes:["merman","raven","skeleton","imp"],
       gaps:[{from:560,to:1180},{from:1900,to:2240}],
       steps:[step(380,500,360),step(580,700,250),step(990,1130,160),step(1240,1420,250,"stone"),step(1700,1820,360,"stone")],
-      goal:"目標：搭上移動平台，走到盡頭的升降籠",
+      goal:"目標：搭上移動平台，走到盡頭跳下缺口",
       intro:"水漫進了迴廊。看準平台靠過來的時候再跳上去。",
       things:[
         {type:"run-course",id:"course",waves:[
           {zone:[150,520],mobs:[[760,"merman"],[1040,"raven"]]},
           {zone:[1180,1330],mobs:[[1560,"skeleton"],[1780,"raven"],[2070,"merman"]]},
-          {zone:[1850,2300],mobs:[[2520,"imp"],[2680,"raven"]]}]},
+          {zone:[1850,2300],mobs:[[2400,"imp"],[2680,"raven"]]}]},
         {type:"run-mover",id:"ferryA",x1:600,x2:720,top:470,to:{x:180},period:2,pause:.8},
         /* 兩台渡船同一個週期、剛好相反：甲靠右停的時候乙靠左停，接得上 */
         {type:"run-mover",id:"ferryB",x1:930,x2:1050,top:470,to:{x:110},period:1.6,pause:1.2,phase:.5},
@@ -56,13 +57,15 @@ function hallRunRooms(){
         decor("candelabra",470),decor("candelabra",2470),
         {type:"chest",id:"hall-r2-chest",x:1060,base:160},
         {type:"run-tablet",id:"tablet",x:2390,title:"櫃台畫板",lines:["畫板上畫著三步：寄出、櫃台搖鈴、回信進匣子。","寄到了還不算完。回信回來，才知道對方真的收到了。"]},
-        {type:"zone-sign",id:"sign-end",x:2600,text:"升降籠：暗管間"}]}),
-    /* 丙：由右往左。落下吊燈兩段（跳起來打斷鏈子可以砸怪）→裂石台→升降籠；左端裂牆後面是丁 */
+        {type:"zone-sign",id:"sign-end",x:2620,y:300,text:"往下：暗管間"}]}),
+    /* 丙：由右往左。落下吊燈兩段（跳起來打斷鏈子可以砸怪）→裂石台→左端跳回總收發間；左端裂牆後面是丁 */
     "hall-r3":run("信塔外牆",2900,{bg:"run-bg-rampart",bgTop:true,
       foes:["merman","raven","skeleton","imp"],
       gaps:[{from:2340,to:2470},{from:1500,to:1680},{from:760,to:960}],
-      steps:[step(2150,2270,360,"stone"),step(1980,2090,250,"stone"),step(1220,1340,250,"stone"),step(1020,1180,160,"stone")],
-      goal:"目標：爬過外牆，搭升降籠",
+      steps:[step(2150,2270,360,"stone"),step(1980,2090,250,"stone"),step(1220,1340,250,"stone"),step(1020,1180,160,"stone"),
+        step(2620,2800,360),step(2720,2890,250),step(2670,2850,140), /* v95 右端跳回水車升降台 */
+        step(390,550,360),step(260,420,250),step(350,510,140)], /* v95 左端跳回總收發間；右緣避開 x640 的吊燈 */
+      goal:"目標：爬過外牆，從左端跳回總收發間",
       intro:"信塔的外牆。頭上的吊燈鬆了：看到它晃，就快走。",
       things:[
         {type:"run-course",id:"course",waves:[
@@ -79,11 +82,11 @@ function hallRunRooms(){
         {type:"run-crumble",id:"u2",x1:1620,x2:1710,top:190},
         {type:"run-crumble",id:"u3",x1:1440,x2:1530,top:220},
         {type:"run-wall",id:"wall",x:200,flag:"hall-wall",say:"牆後面是一條通往管線深處的路！"},
-        candle("a",2620),candle("b",2030,250),candle("c",1130,160),candle("d",330),
+        candle("a",2870),candle("b",2030,250),candle("c",1130,160),candle("d",330),
         decor("banner",1900,150),decor("banner",900,150),
         {type:"chest",id:"hall-r3-chest",x:1070,base:160},
-        {type:"run-tablet",id:"tablet",x:2580,title:"塔牆畫板",lines:["畫板上畫著：信送上樓，回信再送下來。","一去一回是一組。少了回信，這趟就還沒完。"]},
-        {type:"zone-sign",id:"sign-end",x:450,text:"升降籠：總收發間"}]}),
+        {type:"run-tablet",id:"tablet",x:2535,title:"塔牆畫板",lines:["畫板上畫著：信送上樓，回信再送下來。","一去一回是一組。少了回信，這趟就還沒完。"]},
+        {type:"zone-sign",id:"sign-end",x:700,y:300,text:"往上：總收發間"}]}),
     /* 丁（密境）：由右往左。地刺一段接一段，走到底有寶箱；原路回丙 */
     "hall-r4":run("管線深處",2400,{bg:"run-bg-clockhall",bgTop:true,
       foes:["raven","skeleton","merman"],
@@ -119,29 +122,35 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&ZONES.rooms["hall-1"]){
     Castle.registerRoom("pro-02",key,{name:d.name,bg:d.bg,ledge:d.ledge,width:d.width,chests,...extra});
   }
   Castle.zone("pro-02").rooms["hall-4"].chests.push("hall-4-chest");
-  /* 第 5、8 房往右加寬一段放新的升降籠：原本的位置會壓到從隔壁走進來的落點（一停下就被載走） */
-  for(const [key,width] of [["hall-5",1650],["hall-8",1850]])ZONES.rooms[key].width=zone.rooms[key].width=width;
+  /* 第 5、7、8 房往右加寬：缺口要離從隔壁走進來的落點、機關和巡邏怪遠一點 */
+  for(const [key,width] of [["hall-5",1650],["hall-7",1745],["hall-8",1950]])ZONES.rooms[key].width=zone.rooms[key].width=width;
+  /* v95 捷徑：第 8 房推倒信櫃後牆上伸出石台，跳回郵道長橋（旗標 hall-short 照舊寫） */
+  ZONES.rooms["hall-8"].steps=[[540,700,360],[390,550,250],[300,480,140]].map(([x1,x2,top])=>({x1,x2,top,mat:"brass",when:()=>hallShortcutOpen()}));
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const hole=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"hole",x,land,...extra});
-  const cage=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"ride",w:110,x,land,...extra});
   const rewire=(room,id,change,add=[])=>{
     const list=zone.openings[room].map(o=>o.id===id?{...o,...change}:o);
     Castle.setOpenings("pro-02",room,[...list,...add]);
   };
+  const shortShut="鐵柵鎖著：要從總收發間那一邊打開。";
   rewire("hall-2","to-hall3",{to:"hall-r1",at:"to-hall2"});
   rewire("hall-3","to-hall2",{to:"hall-r1",at:"to-hall3"});
-  rewire("hall-5",null,null,[cage("to-r2","up","hall-r2","to-hall5",1520,[1420,GROUND_Y])]);
-  rewire("hall-7",null,null,[cage("to-r3","down","hall-r3","to-hall7",1440,[1570,GROUND_Y])]);
-  rewire("hall-8",null,null,[cage("to-r3","down","hall-r3","to-hall8",1575,[1665,GROUND_Y])]);
+  /* 沉水迴廊的尾端掉進暗管間：單向，暗管間這頭只看得到鐵柵（沒解謎也能往左走出去） */
+  rewire("hall-5",null,null,[hole("to-r2","up","hall-r2","to-hall5",1500,[1500,GROUND_Y],{arriveOnly:true})]);
+  rewire("hall-7",null,null,[hole("to-r3","down","hall-r3","to-hall7",1420,[1280,GROUND_Y])]);
+  rewire("hall-8",null,null,[hole("to-r3","down","hall-r3","to-hall8",1650,[1530,GROUND_Y]),
+    hole("short-hall","up","hall-r1","to-hall8",390,[470,GROUND_Y],{oneWay:true,short:"trunk",setFlag:"hall-short",
+      ready:hallShortcutOpen,needMsg:"信櫃還擋著，推倒它石台才伸得出來。"})]);
   Castle.setOpenings("pro-02","hall-r1",[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall3","right","hall-3","to-hall2"),
-    hole("to-r2","up","hall-r2","to-r1",3220,[3400,GROUND_Y])]);
+    hole("to-r2","up","hall-r2","to-r1",3220,[3400,GROUND_Y]),
+    hole("to-hall8","down","hall-8","short-hall",2890,[2750,GROUND_Y],{ready:hallShortcutOpen,needMsg:shortShut})]);
   Castle.setOpenings("pro-02","hall-r2",[hole("to-r1","down","hall-r1","to-r2",140,[320,GROUND_Y]),
-    cage("to-hall5","down","hall-5","to-r2",2600,[2450,GROUND_Y])]);
-  Castle.setOpenings("pro-02","hall-r3",[cage("to-hall7","up","hall-7","to-r3",2760,[2620,GROUND_Y]),
-    cage("to-hall8","up","hall-8","to-r3",420,[560,GROUND_Y]),edge("to-r4","left","hall-r4","to-r3")]);
+    hole("to-hall5","down","hall-5","to-r2",2620,[2450,GROUND_Y])]);
+  Castle.setOpenings("pro-02","hall-r3",[hole("to-hall7","up","hall-7","to-r3",2760,[2620,GROUND_Y]),
+    hole("to-hall8","up","hall-8","to-r3",420,[560,GROUND_Y]),edge("to-r4","left","hall-r4","to-r3")]);
   Castle.setOpenings("pro-02","hall-r4",[edge("to-r3","right","hall-r3","to-r4")]);
   /* 3、4、7 的謎題是支線：在門口直接寫清楚往哪裡走 */
-  ZONES.rooms["hall-7"].things.push({type:"zone-sign",id:"sign-r3",x:1440,y:215,text:"升降籠：繞過水車"});
+  ZONES.rooms["hall-7"].things.push({type:"zone-sign",id:"sign-r3",x:1420,y:200,text:"往下：繞過水車"});
   ZONES.rooms["hall-4"].things.push({type:"run-reward",id:"hall-4-chest",x:330,flag:"hall-4"});
 }

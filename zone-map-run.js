@@ -75,7 +75,7 @@ function mapRunRooms(){
   const crumble=(x1,x2,top)=>({type:"run-crumble",id:"c"+x1+"-"+(top||0),x1,x2,...(top?{top}:{})});
   return {
     /* 水晶礦道：往右走。吊燈是主角：躲它，也能打斷鍊子拿它砸怪 */
-    "map-r1":run("水晶礦道",3000,"m-bg-deepmine","iron",{
+    "map-r1":run("水晶礦道",3400,"m-bg-deepmine","iron",{
       foes:["spider","ghost"],
       gaps:[{from:1200,to:1340},{from:2200,to:2330}],
       steps:[step(1060,1160,360),step(1220,1320,250),step(1420,1520,160),step(2440,2560,360),step(2600,2720,250),step(2760,2900,140)],
@@ -95,7 +95,8 @@ function mapRunRooms(){
         candle("a",300),candle("b",920),candle("c",2070),candle("d",2660,250),
         decor("books",180),
         {type:"run-mapchest",id:"map-r1-chest",x:1470,base:160},
-        {type:"run-peek",id:"peek",x:2950,chest:"map-4-chest",text:"支線：轉盤間 →"},
+        {type:"run-peek",id:"peek",x:3290,chest:"map-4-chest",text:"支線：轉盤間 →"},
+        {type:"zone-sign",id:"sign-short",x:3100,y:300,text:"往下：補橋總站",when:()=>mapShortcutOpen()},
         {type:"zone-sign",id:"sign-up",x:2760,y:215,text:"往上：斷軌懸橋"}]}),
     /* 斷軌懸橋：橫越深淵。兩塊礦車板接力，再衝過一截一截鬆掉的斷軌 */
     "map-r2":run("斷軌懸橋",3200,"m-bg-rooftops","iron",{
@@ -110,22 +111,23 @@ function mapRunRooms(){
         {type:"run-course",id:"course",waves:[
           {zone:[0,420],mobs:[[760,"ghost"]]},
           {zone:[1100,1400],mobs:[[1660,"spider"],[2080,"ghost"]]},
-          {zone:[2300,2650],mobs:[[2900,"mimic",false,{top:250}],[2850,"spider"],[2960,"ghost"],[3060,"spider"]]}]},
+          {zone:[2300,2650],mobs:[[2900,"mimic",false,{top:250}],[2850,"spider"],[2960,"ghost"],[2780,"spider"]]}]},
         {type:"run-mover",id:"cartA",x1:500,x2:660,top:470,to:{x:460},period:2.6,pause:1},
         {type:"run-mover",id:"cartB",x1:1120,x2:1280,top:470,to:{x:220},period:2.6,pause:1,phase:.5},
         crumble(1800,1900),crumble(1900,2000),crumble(2100,2200),crumble(2200,2300),crumble(2400,2500),crumble(2500,2600),
         candle("a",420),candle("b",1540),candle("c",2680),candle("d",830,250),
-        decor("brazier",260),decor("brazier",3130),
+        decor("brazier",260),decor("brazier",3170),
         {type:"run-mapchest",id:"map-r2-chest",x:1000,base:160},
         {type:"run-note",id:"note",x:1600,note:2,title:"站牌手記",lines:["寄貨的地址要寫三樣，順序是：城 → 房間 → 要找什麼。","先認城，再認房間，最後才是東西。"]},
-        {type:"zone-sign",id:"sign-end",x:3080,y:190,text:"升降籠：換號房"}]}),
+        {type:"zone-sign",id:"sign-end",x:3050,y:300,text:"往下：換號房"}]}),
     /* 蛛網豎坑：往下落。從高台進來一層層下去；第二段爬上去再落下，寶箱要「掉對地方」 */
     "map-r3":run("蛛網豎坑",2800,"m-bg-deepmine","iron",{
       foes:["spider","ghost"],
       gaps:[{from:1520,to:2440}],
       steps:[step(420,700,160),step(740,860,250),step(920,1040,360),step(1400,1520,360),step(1580,1700,250),
-        step(1760,1900,160),step(1930,2030,250),step(2060,2200,160),step(2260,2360,250),step(2420,2520,360)],
-      goal:"目標：爬下豎坑，走到最右邊的升降籠",
+        step(1760,1900,160),step(1930,2030,250),step(2060,2200,160),step(2260,2360,250),step(2420,2520,360),
+        step(2560,2720,250),step(2620,2780,140)], /* v95 右端跳回補橋總站 */
+      goal:"目標：爬下豎坑，走到最右邊跳上石台",
       intro:"坑裡都是蛛網，蜘蛛會從頭上掉下來。一層一層往下走。",
       things:[
         {type:"run-veil",id:"veil",tint:0x3a0852,alpha:.44,fog:0xc664e6,fogAlpha:.44},
@@ -139,7 +141,7 @@ function mapRunRooms(){
         candle("a",520,160),candle("b",780),candle("c",1340),candle("d",2620),
         decor("sarcophagus",330),decor("big-gear",1040),
         {type:"run-mapchest",id:"map-r3-chest",x:1980,base:250},
-        {type:"zone-sign",id:"sign-end",x:2700,y:250,text:"升降籠：補橋總站"}]}),
+        {type:"zone-sign",id:"sign-end",x:2700,y:340,text:"往上：補橋總站"}]}),
     /* 觀星露台（密境）：往上爬。兩支大鐘擺守著最高處的寶箱 */
     "map-r4":run("觀星露台",2400,"m-bg-rooftops","stone",{
       foes:["spider","ghost"],
@@ -182,14 +184,16 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
   /* 第 4 房的支線獎勵 */
   ZONES.rooms["map-4"].things.push({type:"run-mapchest",id:"map-4-chest",x:1600,flag:"map-4"});
   zone.rooms["map-4"].chests.push("map-4-chest");
-  /* 第 5、8 房往右加寬一段放新的升降籠：原本的位置會壓到機關或落點 */
-  for(const [key,width] of [["map-5",2150],["map-8",2500]])ZONES.rooms[key].width=zone.rooms[key].width=width;
+  /* 第 8 房往右加寬一段：往下的缺口要離從隔壁走進來的落點和歸位鈴遠一點 */
+  ZONES.rooms["map-8"].width=zone.rooms["map-8"].width=2500;
+  /* v95 捷徑：第 8 房補好橋，牆上伸出石台（跨在斷橋上），跳回水晶礦道（旗標 trunk 照舊寫） */
+  ZONES.rooms["map-8"].steps=[[340,500,360],[220,380,250],[330,500,140]].map(([x1,x2,top])=>({x1,x2,top,mat:"iron",when:"map-8"}));
+  ZONES.rooms["map-8"].things.push({type:"zone-sign",id:"sign-r1",x:440,y:300,text:"往上：水晶礦道",when:()=>zoneWorld("pro-03").solved.includes("map-8")||mapShortcutOpen()});
   ZONES.rooms["map-r2"].entry="to-r1"; /* 沒指定入口時從礦道上來那一側進，不要掉進橋頭的洞 */
   ZONES.rooms["map-2"].doneGoal="目標：往右進水晶礦道";
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const hole=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"hole",x,land,...extra});
-  const cage=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"ride",w:110,stopOnly:true,x,land,...extra});
   const rewire=(room,id,change,add=[])=>{
     const list=Castle.openings(room).map(o=>o.id===id?{...o,...change}:o);
     Castle.setOpenings("pro-03",room,[...list,...add]);
@@ -197,14 +201,17 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
   const at=(x,y=GROUND_Y)=>({toX:x,toY:y});
   rewire("map-2","to-map3",{to:"map-r1",at:"to-map2"});
   rewire("map-3","to-map2",{to:"map-r1",at:"to-map3"});
-  rewire("map-5",null,null,[cage("to-r2","up","map-r2","to-map5",2000,[1900,GROUND_Y])]);
-  rewire("map-6",null,null,[cage("to-r3","down","map-r3","to-map6",560,[450,GROUND_Y],{need:"map-ambush",needMsg:"坑口的鐵柵關著。怪物打退了才會開。",needRoute:mapBootsNeed})]);
-  rewire("map-8",null,null,[cage("to-r3","down","map-r3","to-map8",2250,[2130,GROUND_Y])]);
+  /* 斷軌懸橋的尾端掉進換號房：單向，換號房這頭只看得到鐵柵（沒解謎也能往左走出去） */
+  rewire("map-5",null,null,[hole("to-r2","up","map-r2","to-map5",1340,[1340,GROUND_Y],{arriveOnly:true})]);
+  rewire("map-6",null,null,[hole("to-r3","down","map-r3","to-map6",560,[450,GROUND_Y],{need:"map-ambush",needMsg:"坑口的鐵柵關著。怪物打退了才會開。",needRoute:mapBootsNeed})]);
+  rewire("map-8",null,null,[hole("to-r3","down","map-r3","to-map8",2100,[1980,GROUND_Y]),
+    hole("short-map","up","map-r1","to-map8",420,[660,GROUND_Y],{need:"map-8",oneWay:true,short:"trunk",setFlag:"trunk",needMsg:"牆上的石台還收著，補好橋才伸得出來。"})]);
   Castle.setOpenings("pro-03","map-r1",[edge("to-map2","left","map-2","to-map3",at(1090)),edge("to-map3","right","map-3","to-map2",at(80)),
-    hole("to-r2","up","map-r2","to-r1",2840,[2700,GROUND_Y])]);
+    hole("to-r2","up","map-r2","to-r1",2840,[2700,GROUND_Y]),
+    hole("to-map8","down","map-8","short-map",3100,[2960,GROUND_Y],{ready:mapShortcutOpen,needMsg:"鐵柵鎖著：要從補橋總站那一邊打通。"})]);
   Castle.setOpenings("pro-03","map-r2",[hole("to-r1","down","map-r1","to-r2",150,[290,GROUND_Y]),
-    cage("to-map5","down","map-5","to-r2",3050,[2930,GROUND_Y])]);
-  Castle.setOpenings("pro-03","map-r3",[cage("to-map6","up","map-6","to-r3",500,[640,160],{y:160}),
-    cage("to-map8","up","map-8","to-r3",2700,[2580,GROUND_Y]),edge("to-r4","left","map-r4","to-r3",at(2320))]);
+    hole("to-map5","down","map-5","to-r2",3050,[2930,GROUND_Y])]);
+  Castle.setOpenings("pro-03","map-r3",[hole("to-map6","up","map-6","to-r3",500,[640,160],{y:160}),
+    hole("to-map8","up","map-8","to-r3",2700,[2580,GROUND_Y]),edge("to-r4","left","map-r4","to-r3",at(2320))]);
   Castle.setOpenings("pro-03","map-r4",[edge("to-r3","right","map-r3","to-r4",at(90))]);
 }
