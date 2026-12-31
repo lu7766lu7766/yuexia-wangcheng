@@ -199,7 +199,7 @@ test('老師中途關掉第 1 章：人在關內照走、守衛打贏的關照�
   assert.equal(await page.evaluate(() => Castle.resolveTarget('ch1-stack', 'stack-2', '').room), 'stack-2');
 });
 
-test('倒塔重建：抱起整塊框時，手上看得到框、地上剩碎石；敲鈴歸位後恢復整塊', { timeout: 120000 }, async t => {
+test('倒塔重建：抱起整塊框時，手上看得到框、地上剩碎石；重置後恢復整塊', { timeout: 120000 }, async t => {
   const page = await open(t);
   await go(page, 'stack-8');
   const look = () => page.evaluate(() => {
@@ -209,7 +209,8 @@ test('倒塔重建：抱起整塊框時，手上看得到框、地上剩碎石�
   assert.deepEqual(await look(), { alpha: 0, block: 1, rubble: 1, held: null });
   const island = await page.evaluate(() => { const b = battleScene.quest.stack; battleScene.quest.place(b.reachX('whole'), b.siteY(b.islandOf('wide')) ?? GROUND_Y); b.pick('wide'); return b.islandOf('wide'); });
   assert.deepEqual(await look(), { alpha: 1, block: 0, rubble: 2, held: 'wide' }, '在 ' + island);
-  await page.evaluate(() => battleScene.quest.stack.reset?.());
+  await page.waitForFunction(() => !battleScene.quest.busy && !battleScene.quest.resetBlock());
+  assert.ok(await page.evaluate(() => { const q = battleScene.quest; q.doReset(); return battleScene.quest !== q; }), '重置沒作用');
   await page.waitForFunction(() => battleScene.quest.stack.sprites.wide.sprite.alpha === 0 && !battleScene.quest.stack.heldId(), null, { timeout: 8000 });
   assert.equal((await look()).block, 1);
 });

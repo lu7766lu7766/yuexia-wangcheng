@@ -1,4 +1,4 @@
-/* v90 第 1 章 關 1 疊石庭：三職用按鍵從主幹走完整關、每個開口雙向走、無入口進房、亂按、歸位、讀檔、蝙蝠密室、老師單開。
+/* v90 第 1 章 關 1 疊石庭：三職用按鍵從主幹走完整關、每個開口雙向走、無入口進房、亂按、重置、讀檔、蝙蝠密室、老師單開。
    解謎房的搬石頭用真的按鍵（按上抱起／放下、走路與一般跳上石塔）；房內走到按得到的位置用直接擺放代替。
    盤面解法由 puzzle-stack.js 在 node 裡搜出來。設 SHOTS=資料夾 會順便存截圖（含手機尺寸）。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
@@ -8,7 +8,7 @@ const P = require(path.join(ROOT, 'puzzle-stack.js'));
 const ROOMS = ['2', '3', '4', '5', '7', '8'];
 const PHONE = { width: 844, height: 390 };
 
-/* 從起手盤面搜最短解（不含歸位、走出門） */
+/* 從起手盤面搜最短解（不含重置、走出門） */
 function solve(n) {
   const start = P.start(n), key = s => JSON.stringify(P.save(s)), seen = new Map([[key(start), null]]), queue = [start];
   while (queue.length) {
@@ -453,7 +453,14 @@ test('守衛房：攻擊鍵可叫守衛出題；沒答題不能打，打贏前�
   await leave(page, 'stack-8');
 });
 
-test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不會誤觸', { timeout: 500000 }, async t => {
+/* 右上角重置鍵（確認之後那一步） */
+const resetRoom = async page => {
+  await page.waitForFunction(() => { const q = battleScene?.quest; return !!q && !q.busy && q.phase !== 'scene' && !q.resetBlock(); }, null, { timeout: 10000 });
+  assert.ok(await page.evaluate(() => { const q = battleScene.quest; q.doReset(); return battleScene.quest !== q; }), '重置沒作用');
+  await page.waitForFunction(() => battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, null, { timeout: 10000 });
+};
+
+test('亂按不會過；重置把盤面復位；手上有東西時重置不弄丟', { timeout: 500000 }, async t => {
   const page = await open(t);
   let seed = 7;
   const rand = n => (seed = (seed * 48271) % 2147483647) % n;
@@ -470,25 +477,27 @@ test('亂按不會過；歸位鈴把盤面復位；手上有東西時敲鈴不�
       if ((await hero(page)).room !== 'stack-' + n) await enter(page, 'stack-' + n); /* 走出這一房了就回來 */
     }
     assert.equal(await page.evaluate(k => zoneWorld('ch1-stack').solved.includes(k), 'stack-' + n), false, n + ' 房亂按不會解開');
-    /* 從任何盤面都回得到起點：重進一次房（手上的放回原位），走到鈴前按上 */
+    /* 從任何盤面都回得到起點：重進一次房（手上的放回原位），再按重置 */
     await enter(page, 'stack-' + (n === '2' ? '3' : '2'));
     await enter(page, 'stack-' + n);
-    const bell = await page.evaluate(() => { const t = battleScene.quest.things.find(t => t.type === 'c1bell' && t.base >= 460) || battleScene.quest.things.find(t => t.type === 'c1bell'); return { x: t.x, y: t.base }; });
-    await put(page, bell.x, bell.y); await landed(page); await press(page); await page.waitForTimeout(400);
+    await resetRoom(page);
     const at = await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort());
-    assert.deepEqual(at, startRecord(n), n + ' 房歸位');
+    assert.deepEqual(at, startRecord(n), n + ' 房重置');
+    assert.equal(await page.evaluate(() => battleScene.quest.resetDirty()), false, n + ' 房重置後不算動過');
   }
-  /* 抱著石頭敲不了鈴 */
+  /* 抱著石頭按重置：手上清空、石頭回原位、之後照樣抱得起放得回 */
   await enter(page, 'stack-2');
-  const stone = await page.evaluate(() => ({ x: battleScene.quest.stack.sprites.small.sprite.x }));
-  await put(page, stone.x, 470); await landed(page); await press(page); await page.waitForTimeout(400);
-  const held = await page.evaluate(() => battleScene.quest.stack.heldId());
-  assert.ok(held, '抱起來了');
-  assert.equal(await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').r), -1);
-  const bell = await page.evaluate(() => battleScene.quest.things.find(t => t.type === 'c1bell').x);
-  await put(page, bell, 470); await landed(page);
-  await press(page, 'z');
-  assert.equal(await page.evaluate(() => battleScene.quest.stack.heldId()), held, '攻擊鍵不會敲歸位鈴');
+  const pickUp = async () => {
+    const stone = await page.evaluate(() => ({ x: battleScene.quest.stack.sprites.small.sprite.x }));
+    await put(page, stone.x, 470); await landed(page); await press(page); await page.waitForTimeout(400);
+    assert.ok(await page.evaluate(() => battleScene.quest.stack.heldId()), '抱起來了');
+    return stone;
+  };
+  await pickUp();
+  await resetRoom(page);
+  assert.deepEqual(await page.evaluate(() => [battleScene.quest.stack.heldId() || '', !!Carry.holding()]), ['', false]);
+  assert.deepEqual(await page.evaluate(() => Object.entries(battleScene.quest.stack.state.at).map(([i, l]) => i + ':' + l).sort()), startRecord('2'), '抱著重置沒弄丟石頭');
+  const stone = await pickUp();
   await put(page, stone.x, 470); await landed(page);
   await press(page, 'z');
   await page.waitForFunction(() => !Carry.holding() && !Carry.busy());

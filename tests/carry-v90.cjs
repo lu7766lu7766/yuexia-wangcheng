@@ -1,4 +1,4 @@
-/* v90 搬東西：落地動畫 180ms 內再按「上」、或立刻敲歸位鈴，東西的位置、大小、done 次數都要對 */
+/* v90 搬東西：落地動畫 180ms 內再按「上」、或立刻重置，東西的位置、大小、done 次數都要對 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -50,7 +50,7 @@ test('v90 搬東西：放下後 60ms 內再按一次，不會抱到半空中的�
     await page.waitForTimeout(600);
     /* uses＝抱、放、落地中那一下（按到了但抱不起來） */
     assert.deepEqual(await state(page), { x: 620, y: 470, sx: 1, sy: 1, done: round, uses: round * 3, held: false, landing: false });
-    /* 落完地之後照常抱得起來；歸位後下一輪再來 */
+    /* 落完地之後照常抱得起來；擺回去下一輪再來 */
     await page.evaluate(() => { const { item } = window.__carry; item.sprite.setPosition(470, GROUND_Y); });
   }
   const got = await page.evaluate(() => {
@@ -62,14 +62,14 @@ test('v90 搬東西：放下後 60ms 內再按一次，不會抱到半空中的�
   assert.deepEqual(got, { first: true, dropped: true, again: false });
 });
 
-test('v90 搬東西：落地中敲歸位鈴（cancel 後復位），東西停在復位點、大小不變、done 只叫一次', { timeout: 120000 }, async t => {
+test('v90 搬東西：落地中重置（cancel 後復位），東西停在復位點、大小不變、done 只叫一次', { timeout: 120000 }, async t => {
   const page = await open(t);
   await carryToSlot(page);
   await press(page);
   await page.waitForFunction(() => window.__carry.item.landing || window.__carry.done);
   const mid = await page.evaluate(() => {
     const { item } = window.__carry, landing = !!item.landing;
-    Carry.cancel();                                   /* 歸位鈴的第一步 */
+    Carry.cancel();                                   /* 重置的第一步 */
     item.sprite.setPosition(470, GROUND_Y);           /* 然後復位 */
     return { landing, done: window.__carry.done };
   });

@@ -173,11 +173,11 @@ test('靜態檢查：Castle.check 為空、無普通門或樓梯、無舊房名�
     /* 檢查 stack-6 跳台尺寸 */
     const s6Steps = ZONES.rooms['stack-6'].steps;
     const s3Steps = ZONES.rooms['stack-3'].steps;
-    /* 檢查 bell / mason 不被 steps 或石槽蓋住 */
+    /* 檢查 mason 不被 steps 或石槽蓋住 */
     const overlapCheck = key => {
       const steps = ZONES.rooms[key].steps || [];
       const holes = (Castle.openings(key) || []).filter(o => o.shaft);
-      const npcs = (ZONES.rooms[key].things || []).filter(th => th.type === 'c1bell' || th.type === 'c1mason');
+      const npcs = (ZONES.rooms[key].things || []).filter(th => th.type === 'c1mason');
       const bad = [];
       for (const n of npcs) {
         const ny = n.base ?? GROUND_Y;

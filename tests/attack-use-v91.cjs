@@ -109,7 +109,7 @@ for (const [job, mobile] of [['builder', false], ['mechanic', true], ['appraiser
     await step(28);
     await page.evaluate(() => { v91.gem.upOnly = true; });
     await attack();
-    assert.equal((await state()).held, true, '歸位鈴仍需按上');
+    assert.equal((await state()).held, true, '只能按上的機關仍需按上');
     await page.evaluate(() => { delete v91.gem.upOnly; v91.savedPut = v91.gem.putHeld; delete v91.gem.putHeld; });
     await attack();
     assert.equal((await state()).held, true, '抱著時不觸發一般門和機關');
