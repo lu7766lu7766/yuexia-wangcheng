@@ -6,7 +6,7 @@ const RUN_TRAP={ratio:.08,again:900,safe:1200,edge:40};
 const RUN_CRUMBLE={shake:.5,gone:3};
 const RUN_SPIKE={off:1.4,on:.9,warn:.4,height:30};
 const RUN_LAMP={sway:.6,gravity:2200,down:2.4,damage:60};
-const RUN_BLADE={w:46,up:20,down:40};
+const RUN_BLADE={w:32,up:8,down:40}; /* 比畫出來的刀刃（半寬 58）窄：擦到刀尖不算，抓準時機一定跳得過（v96 量過，舊的 46 連自動玩家都常被掃到） */
 
 /* 正式道具圖（assets/hd94/props/）。下面的像素位置照同資料夾的 size.json 與原圖量好寫死 */
 const RUN_PROPS="assets/hd94/props/";
@@ -142,7 +142,8 @@ function runCoursePart(room,d){
 /* {type:"run-crumble",x1,x2,top} 站上去抖 0.5 秒掉下去，3 秒後長回來 */
 function runCrumblePart(room,d){
   const s=room.s,run=runCtl(room),top=d.top??GROUND_Y,w=d.x2-d.x1,mid=(d.x1+d.x2)/2,ledge={x1:d.x1,x2:d.x2,top,lift:true};
-  for(const x of [d.x1+10,d.x2-10])runChain(s,x,2.6,.4).setSize(8,top);
+  const sky=-(room.data.rise||0);
+  for(const x of [d.x1+10,d.x2-10]){const c=runChain(s,x,2.6,.4);if(sky)c.y=sky;c.setSize(8,top-sky)}
   /* 完好時是帶裂痕的石台（偏暖色，和不會掉的台分得出來），掉下去換成碎開的那張 */
   const k=w/324,img=runPiece(s,"ledge",d.x1,top,null,[0,2],k)?.setTint(0xffd2a0).setDepth(6.2)||stoneImage(s,runSlabKey(s,"crk",w),d.x1,top,6.2);
   const skin=name=>{if(runArt(s,name))img.setTexture("run-art-"+name).setOrigin(0,2/img.height).setScale(k)};

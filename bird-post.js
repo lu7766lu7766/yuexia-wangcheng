@@ -94,9 +94,12 @@ function birdPostPart(room,d){
   const bird=BirdLogic.make([d.x,py+4],[d.window.x,d.window.y+22],d.stay);
   BirdArt.stand(s,d.x,py,base,tone);
   const pane=BirdArt.window(s,d.window.x,d.window.y,tone);
-  const im=BirdArt.bird(s,bird.x,bird.y).setDepth(7.4),mailGlow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd45a).setDisplaySize(54,54).setDepth(7.45).setVisible(false);
+  const im=BirdArt.bird(s,bird.x,bird.y).setDepth(7.4).setTint(tone==="blue"?0xa9cbff:0xffffff),mailGlow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd45a).setDisplaySize(54,54).setDepth(7.45).setVisible(false);
   /* 等鳥的範圍：地上兩盞小燈，人站進去才亮 */
-  const lamps=[-r,r].map(dx=>{runBake(s,"bird-g-post",d.x+dx,base,[-4,-20,8,24],g=>g.fillStyle(0x0b0d18,1).fillRect(-3,-18,6,22)).setDepth(5.58);return BirdArt.orb(s,d.x+dx,base-24,tone,5.6,6)});
+  const block=(room.data.things||[]).find(t=>t.type==="bird-gate"&&t.id===d.gate);
+  const lamps=[-r,r].map(dx=>{
+    if(block&&Math.abs(block.x-d.x-dx)<44)dx=block.x-d.x+(block.x<d.x?44:-44); /* 燈剛好在石門後面時挪到門外側，才看得到 */
+    runBake(s,"bird-g-post",d.x+dx,base,[-4,-20,8,24],g=>g.fillStyle(0x0b0d18,1).fillRect(-3,-18,6,22)).setDepth(5.58);return BirdArt.orb(s,d.x+dx,base-24,tone,5.6,6)});
   const gate=()=>room.thing(d.gate),lit=()=>!!gate()?.slotLit(d.id),open=()=>!!gate()?.isOpen();
   const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r;
   let batch=0,crowAt=-1,left=bird.win[0]<d.x,told=false;
@@ -147,7 +150,8 @@ function birdPostPart(room,d){
       const F=BIRD_FRAME,leg=(F.leg[0]-F.feet[0])*F.scale;
       mailGlow.setVisible(mail).setPosition(im.x+(left?-leg:leg),im.y+(F.leg[1]-F.feet[1])*F.scale).setAlpha(.75+Math.sin(time/120)*.2);
       lampsOn(fly&&near());
-      part.box=fly||lit()||open()?null:part.box||{left:d.x-26,right:d.x+26,top:py-36,bottom:base-30}; /* 打烏鴉時不會誤敲到空鳥架 */
+      const foe=s.mobs.getChildren().some(m=>m.active&&!m.getData("dead")&&Math.abs(m.x-d.x)<240);
+      part.box=fly||foe||lit()||open()?null:part.box||{left:d.x-26,right:d.x+26,top:py-36,bottom:base-30}; /* 旁邊有怪時只收「按上」：打怪不會誤放鳥 */
     }
   };
   return part;
@@ -158,9 +162,7 @@ function birdGatePart(room,d){
   const s=room.s,G=GROUND_Y,half=26,got=new Set();
   let open=room.done(d.flag),art=null;
   const posts=room.data.things.filter(t=>t.type==="bird-post"&&t.gate===d.id),lights=new Map();
-  const lintel=()=>runBake(s,"bird-g-lintel",d.x,0,[-34,0,68,26],g=>{g.fillStyle(0x0d0f1a,1).fillRect(-34,0,68,26);g.fillStyle(0x5a6284,1).fillRect(-32,0,64,22);g.fillStyle(0xc9a227,1).fillRect(-32,19,64,3)}).setDepth(6.5);
   const slot=(x,y,tone)=>{const o=BirdArt.orb(s,x,y,tone,6.56,9);return o.setAlpha(.32)};
-  lintel();
   if(!open){
     art=EdgeWall.build(s,d.x+half,true,0,G+4).setDepth(6.4);
     posts.forEach((p,i)=>lights.set(p.id,slot(d.x,G-150-i*40,p.tone)));
@@ -176,12 +178,16 @@ function birdGatePart(room,d){
     receive(id,x,y,tone){
       if(got.has(id)||open)return;
       got.add(id);
+      const all=got.size>=posts.length;
+      if(all){ /* 先記下來：演到一半走掉也算解開 */
+        for(const t of room.things)if(t.type==="bird-post"&&posts.some(p=>p.id===t.id))t.calm();
+        room.solve(d.flag);
+      }
       const light=lights.get(id),star=s.add.star(x,y,5,5,13,BIRD_TONES[tone].color).setDepth(12);
       s.tweens.add({targets:star,x:d.x,y:light?.y??G-150,angle:360,duration:520,ease:"Cubic.easeIn",onComplete:()=>{
         star.destroy();light?.setAlpha(1);s.fxRing(d.x,light?.y??G-150,BIRD_TONES[tone].color,1.2);
-        if(got.size<posts.length){room.say0("收到一封回信！石門上亮了一盞，還差一封。");playCue("save-chime",1.1);return}
-        for(const t of room.things)if(t.type==="bird-post"&&posts.some(p=>p.id===t.id))t.calm();
-        raise();room.solve(d.flag);
+        if(!all){room.say0("收到一封回信！石門上亮了一盞，還差一封。");playCue("save-chime",1.1);return}
+        raise();
         room.say0("回信到齊，石門升起來了！");
       }});
     },

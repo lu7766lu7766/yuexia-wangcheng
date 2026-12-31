@@ -66,26 +66,25 @@ function hallRunRooms(){
         step(2620,2800,360),step(2720,2890,250),step(2670,2850,140), /* v95 右端跳回水車升降台 */
         step(390,550,360),step(260,420,250),step(350,510,140)], /* v95 左端跳回總收發間；右緣避開 x640 的吊燈 */
       goal:(w,room)=>{const x=room.s.hero.x,shut=id=>!room.thing(id)?.isOpen();
-        return x>1935&&x<2300&&shut("bird-gate1")?"目標：放出信鳥，等牠把回信帶回來":x>990&&x<1560&&shut("bird-gate2")?"目標：兩封回信都要有人接，石門才會開":"目標：爬過外牆，從左端跳回總收發間"},
+        return x>1935&&x<2480&&shut("bird-gate1")?"目標：放出信鳥，等牠把回信帶回來":x>990&&x<1700&&shut("bird-gate2")?"目標：兩封回信都要有人接，石門才會開":"目標：爬過外牆，從左端跳回總收發間"},
       intro:"信塔的外牆。頭上的吊燈鬆了：看到它晃，就快走。",
       things:[
         {type:"run-course",id:"course",waves:[
           {zone:[2500,2900],mobs:[[2400,"merman"],[2080,"raven"]]},
           {zone:[1700,1900],mobs:[[1590,"merman"],[1400,"skeleton"],[1150,"raven"]]},
           {zone:[700,950],mobs:[[640,"imp"],[540,"skeleton"]]}]},
-        {type:"run-lamp",id:"l1",x:2255,y:215},
         {type:"run-lamp",id:"l2",x:1755,y:235},
         /* v96 信鳥：第一站學會「放鳥、等牠回來」；第二站兩隻一遠一近，先放遠的剛好兩頭都接得到 */
         {type:"bird-gate",id:"bird-gate1",x:1935,flag:"hall-bird",back:220},
-        {type:"bird-post",id:"bird1",x:2050,gate:"bird-gate1",r:140,window:{x:2330,y:130},stay:1.6,tone:"white",crows:[[2190,"raven"],[2290,"raven"]]},
+        {type:"bird-post",id:"bird1",x:2050,gate:"bird-gate1",r:140,window:{x:2260,y:130},stay:2.2,tone:"white",crows:[[2190,"raven"],[2290,"raven"]]},
         {type:"bird-gate",id:"bird-gate2",x:990,flag:"hall-r3",back:220},
-        {type:"bird-post",id:"bird2",x:1400,gate:"bird-gate2",r:130,window:{x:1700,y:100},stay:1.2,tone:"white",crows:[[1480,"raven"]]},
+        {type:"bird-post",id:"bird2",x:1400,gate:"bird-gate2",r:130,window:{x:1598,y:135},stay:2.4,tone:"white",crows:[[1480,"raven"]]},
         {type:"bird-post",id:"bird3",x:1090,gate:"bird-gate2",r:130,window:{x:1200,y:110},stay:.5,tone:"blue",crows:[[1200,"raven"]]},
         {type:"run-lamp",id:"l4",x:640,y:235},
         {type:"run-crumble",id:"c1",x1:1540,x2:1640},
         {type:"run-crumble",id:"c2",x1:805,x2:905},
         {type:"run-crumble",id:"u1",x1:1800,x2:1890,top:220},
-        {type:"run-crumble",id:"u2",x1:1620,x2:1710,top:190},
+        {type:"run-crumble",id:"u2",x1:1640,x2:1730,top:190},
         {type:"run-crumble",id:"u3",x1:1440,x2:1530,top:220},
         {type:"run-wall",id:"wall",x:200,flag:"hall-wall",say:"牆後面是一條通往管線深處的路！"},
         candle("a",2870),candle("b",2030,250),candle("c",1130,160),candle("d",330),

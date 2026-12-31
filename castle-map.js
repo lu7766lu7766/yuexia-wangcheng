@@ -978,6 +978,7 @@ const CastleMap=(()=>{
   let miniAt=null;
   function drawMini(room){
     const s=room.s,g=room.mapG,m=model();
+    if(m.rooms[room.key])m.cur=room.key; /* 剛換房時存檔位置還是上一間，以人真的在的房間為準 */
     const target=m.rooms[m.cur]?.g||{x:0,y:0,w:1,h:1},to={x:target.x+target.w/2,y:target.y+target.h/2};
     const paint=c=>{
       if(!g.active)return;

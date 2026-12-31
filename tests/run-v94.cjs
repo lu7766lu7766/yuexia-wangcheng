@@ -258,8 +258,10 @@ test('怪分波出現：每間 10～20 隻、進房時不會一次全出來', { 
     const total = waves.reduce((n, w) => n + w.mobs.length, 0);
     assert.ok(total >= 10 && total <= 20 && waves.length >= 3 && waves.length <= 4, key + ' ' + total + ' 隻 ' + waves.length + ' 波');
     const count = () => run(page, () => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length);
+    /* 站的地方 200 以內的不會生在臉上，不算進來 */
+    const due = waves.reduce((n, w) => n + w.mobs.filter(m => Math.abs(m[0] - (w.zone[0] + w.zone[1]) / 2) > 200).length, 0);
     for (const w of waves) { await put(page, (w.zone[0] + w.zone[1]) / 2); await page.waitForTimeout(900); }
-    assert.ok(await count() >= total - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + total);
+    assert.ok(await count() >= due - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + due + '（共 ' + total + '）' + ' ' + await run(page, () => battleScene.mobs.getChildren().map(m => m.getData('kind') + '@' + (m.x | 0) + (m.active && !m.getData('dead') ? '' : '死')).join(' ')));
   }
 });
 
