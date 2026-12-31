@@ -266,15 +266,23 @@ test('檢查說跳得過的高度，三個職業真的跳得過；再高一格�
     for (const lead of [60, 80, 100, 120, 140]) {
       await page.evaluate(x => { document.activeElement?.blur(); battleScene.quest.place(x); battleScene.face = 1; battleScene.invulnUntil = 1e12; }, wallX - 280);
       await frames(page, 6);
+      /* 起跳點在遊戲的那一格判斷：從外面下指令會晚幾格，跳得過的高度就量不準 */
+      await page.evaluate(([x, wall]) => {
+        const s = battleScene, key = type => document.body.dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true }));
+        window.__jump = { up: false, done: false, over: false };
+        const each = () => {
+          const j = window.__jump, b = s.hero.body;
+          if (!j.up) { if (s.hero.x >= x) { j.up = true; j.n = 0; key('keydown'); } return; }
+          if (++j.n > 5 && b.blocked.down) { s.events.off('postupdate', each); key('keyup'); j.over = s.hero.x > wall; j.top = j.min; j.done = true; }
+          j.min = Math.min(j.min ?? 999, b.bottom);
+        };
+        s.events.on('postupdate', each);
+      }, [wallX - lead, wallX]);
       await page.keyboard.down('ArrowRight');
-      await page.waitForFunction(x => battleScene.hero.x >= x, wallX - lead, { polling: 'raf', timeout: 20000 });
-      await page.keyboard.down('Space');
-      await page.waitForFunction(() => battleScene.hero.body.bottom < 440, null, { polling: 'raf', timeout: 20000 });
-      await page.waitForFunction(() => battleScene.hero.body.bottom >= 469 || battleScene.hero.body.blocked.down, null, { polling: 'raf', timeout: 20000 });
-      await page.keyboard.up('Space');
-      const over = await page.evaluate(x => battleScene.hero.x > x, wallX);
-      if(process.env.DBG)console.log(await height(),lead,over,await page.evaluate(()=>battleScene.hero.x));
+      await page.waitForFunction(() => window.__jump.done, null, { polling: 'raf', timeout: 20000 });
       await page.keyboard.up('ArrowRight');
+      const { over, top } = await page.evaluate(() => window.__jump);
+      assert.ok(top < 420, '真的有跳起來 ' + top);
       if (over) return true;
     }
     return false;
