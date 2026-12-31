@@ -39,7 +39,12 @@ def source(name):
         mat, n = rest.rsplit("-", 1)
         blob = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_REV}:assets/sfx94/foe-{mat}-die-{n}.wav"], capture_output=True, check=True).stdout
         return decode(["-i", "pipe:0"], blob)
-    return decode(["-i", str(ROOT / "assets" / rest)])
+    path = ROOT / "assets" / rest
+    if path.exists():
+        return decode(["-i", str(path)])
+    # 已經換成 mp3 或移除的舊素材：從 git 取
+    blob = subprocess.run(["git", "-C", str(ROOT), "show", f"{OLD_REV}:assets/{rest}"], capture_output=True, check=True).stdout
+    return decode(["-i", "pipe:0"], blob)
 
 
 def onset(x, ratio=0.08):
@@ -244,6 +249,20 @@ def flutter(rng, dur=0.6, rate=22):
     return y * np.minimum(1, t / 0.04) * np.minimum(1, (dur - t) / (dur * 0.35))
 
 
+def sheets(rng, dur=0.8, n=12):
+    """一疊信紙撒開、一張張落地：把真的紙張錄音切成小片，錯開時間與高低"""
+    src = [onset(source(k)) for k in ("m:paper-1", "m:pageflip-1", "m:imp-1")]
+    y = np.zeros(N(dur + 0.3))
+    for k in range(n):
+        x = src[k % 3]
+        a = int(rng.uniform(0, 0.4) * len(x))
+        m = N(rng.uniform(0.07, 0.17))
+        c = np.interp(np.arange(0, m, rng.uniform(0.8, 1.35)), np.arange(m), np.resize(x[a:a + m], m))
+        c = mk.norm(c) * np.hanning(len(c)) ** 0.5
+        mk.add(y, mk.biquad(c, "hp", 500), dur * (k / n) ** 1.15 + rng.uniform(0, 0.03), (1 - 0.6 * k / n) * rng.uniform(0.6, 1))
+    return y
+
+
 # ---------- 配方：每種怪的兩個版本（i＝0、1） ----------
 def skeleton(r, i):
     return [L("m:wings-2", 0, 1.0, rate=1 - 0.07 * i, dur=1.0), L(thump(r, 110, 0.22), 0.02, 0.55),  # 整副骨架散下來
@@ -261,8 +280,8 @@ def archer(r, i):
 
 def gargoyle(r, i):
     stone = "a:sfx94/foe-stone-hurt-%d.wav"
-    return [L(flaps(r, [0, 0.14], weak=False), 0, 0.9), L("m:crack-4", 0.22, 0.6, dur=0.3), L(stone % (i + 1), 0.24, 1.2),  # 拍兩下翅膀、石身裂開
-            L(stone % (2 - i), 0.6, 1.0, rate=0.7), L(stone % (i + 1), 0.92, 0.8, rate=0.82)]  # 兩塊翅膀先後砸地，中間留空
+    return [L(flaps(r, [0, 0.13], weak=False), 0, 1.0), L(stone % (i + 1), 0.24, 1.0, rate=0.9), L(thump(r, 100, 0.3), 0.25, 0.8),  # 拍翅，石身撞地
+            L("m:giantbone-%d" % (0 if i == 0 else 4), 0.28, 1.3, dur=0.8), L("m:golem-4", 0.34, 0.7, dur=0.7), L(clacks(r, [0, 0.16, 0.31], 180, 330, 1.2), 0.5, 0.5), L(rolling(r, 0.35, 600, 1500), 0.8, 0.35)]  # 石塊接連砸落
 
 def boneguard(r, i):
     iron, stone = "a:sfx94/foe-iron-hurt-%d.wav" % (i + 1), "a:sfx94/foe-stone-hurt-%d.wav" % (i + 1)
@@ -277,9 +296,8 @@ def rollbug(r, i):
                    L(mk.grains(r, 0.18, 50, 700, 3800, (0.004, 0.018), 1.9), 0.6, 0.9), L("m:fishflop-1", 0.62, 0.55, dur=0.25)]
 
 def imp(r, i):
-    paper = "a:sfx94/foe-paper-hurt-%d.wav"
-    return [L("m:goblin-%d" % (2 if i == 0 else 4), 0, 1.0, dur=0.34, rate=1.3), L(squeal(r, 1500 + 150 * i, 0.3), 0.04, 0.6),  # 尖細怪叫
-            L(paper % (i + 1), 0.34, 1.3), L(paper % (2 - i), 0.55, 1.1, rate=0.85), L(flutter(r, 0.55), 0.55, 0.8), L(paper % (i + 1), 0.85, 0.6, rate=1.2)]  # 滿地紙屑
+    return [L("m:goblin-4", 0, 1.5, dur=0.6, rate=1.0 + 0.08 * i),  # 尖細怪叫
+            L(sheets(r, 0.6, 10), 0.42, 0.9)]  # 信紙撒落一地
 
 def merman(r, i):
     return [L("a:sfx94/foe-flesh-hurt-%d.wav" % (i + 1), 0, 0.7), L(splash(r), 0, 1.1), L(thump(r, 95, 0.28), 0.01, 0.8),  # 濕重拍地
@@ -287,7 +305,8 @@ def merman(r, i):
 
 
 def raven(r, i):
-    return [L("old:bird-%d" % (i + 1), 0, 1.0), L("a:sfx94/foe-bird-hurt-%d.wav" % (i + 1), 0.02, 0.5, rate=0.85)]
+    return [L("m:%s" % ("raven-0" if i == 0 else "caw-0"), 0, 2.4, dur=1.15, fade=0.2), L(flaps(r, [0.0, 0.11, 0.2]), 0.75, 0.25),  # 一聲短啼、亂拍翅膀
+            L(thump(r, 150, 0.2), 1.02, 0.45)]  # 掉在地上、落羽
 
 def ghost(r, i):
     return [L(sigh(r, 0.85), 0, 1.0), L(sigh(r, 0.62, up=True), 0.55 + 0.04 * i, 0.75),
@@ -318,9 +337,8 @@ def quill(r, i):
 
 
 def grimoire(r, i):
-    paper = "a:sfx94/foe-paper-hurt-%d.wav"
-    return [L(flutter(r, 0.34, 34), 0, 0.8), L(thump(r, 92 + 10 * i, 0.3), 0.36, 1.2), L(mk.burst(r, 0.1, 200, 2400, 0.002, 0.08), 0.36, 1.0),  # 翻頁、「砰」闔上
-            L(paper % (i + 1), 0.52, 0.7), L(flutter(r, 0.5, 18), 0.56, 0.9), L("a:sfx9319/foe-paper-%d.wav" % (i + 1), 0.75, 0.4, rate=0.95)]
+    return [L("m:bookslam-3", 0, 0.7, dur=0.32, rate=1.1 - 0.08 * i), L("m:paper-1", 0.05, 0.5, dur=0.3), L("m:bookslam-2", 0.34, 1.6, rate=1 - 0.06 * i, dur=0.6),  # 翻頁、「砰」闔上
+            L(thump(r, 90 + 8 * i, 0.3), 0.36, 1.0), L(sheets(r, 0.4, 5), 0.66, 0.45)]
 
 def snakehead(r, i):
     hiss = mk.burst(r, 0.34, 3200, 8200, 0.04, 0.4)
@@ -359,9 +377,8 @@ def guard_headless(r, i):
 
 
 def messenger(r, i):
-    paper = "a:sfx94/foe-paper-hurt-%d.wav"
-    return [L(paper % (i + 1), 0, 0.9), L(paper % (2 - i), 0.18, 0.8, rate=0.85), L(flutter(r, 0.9, 15), 0.25, 1.0), L(paper % (i + 1), 0.55, 0.5, rate=1.2),  # 信件漫天撒落
-            L(sigh(r, 0.55), 0.92, 0.6)]
+    return [L(thump(r, 88, 0.35), 0, 0.9), L("m:pageflip-1", 0.05, 0.6),  # 單膝跪下、斗篷落地
+            L("m:paper-1", 0.18, 0.7, rate=0.9), L(sheets(r, 1.25, 26), 0.25, 1.3)]  # 一整袋信撒滿地
 
 def nameless(r, i):
     out = [L(mk.bell(r, 110, 1.6, 0.9), 0, 0.12)]
@@ -377,22 +394,22 @@ MOBS = dict(skeleton=skeleton, hound=hound, archer=archer, gargoyle=gargoyle, bo
 GUARDS = {"ink": ink, "guard-mason": guard_mason, "guard-frame": guard_frame, "guard-headless": guard_headless, "messenger": messenger, "nameless": nameless}
 
 
-def boss_of(base, tail):
+def boss_of(base, tail, hit=0.7):
     """小怪兼守衛：同一套聲音放慢放低，前面加一下重擊，後面同材質再來一段"""
     def make(r, i):
         def body():
             x = build(base, r, i)
             x = np.interp(np.arange(0, len(x) - 1, 0.9), np.arange(len(x)), x)
             return x * 10 ** ((-14 - mk.loud250(x)) / 20), 0.0, 1.0
-        return [body, L(mk.burst(r, 0.4, 60, 420, 0.003), 0, 0.8), *tail(r, i)]
+        return [body, L(thump(r, 70, 0.4), 0, hit), *tail(r, i)]
     return make
 
 
 BOSSES = {
-    "boss-skeleton": boss_of(skeleton, lambda r, i: [L("m:wings-2", 0.8, 0.8, rate=0.7, dur=0.55), L("old:bone-%d" % (2 - i), 0.95, 0.4, rate=0.75)]),
-    "boss-gargoyle": boss_of(gargoyle, lambda r, i: [L("old:stone-%d" % (i + 1), 0.5, 0.7, rate=0.75)]),
-    "boss-imp": boss_of(imp, lambda r, i: [L(flutter(r, 0.6, 16), 0.95, 0.8), L("a:sfx94/foe-paper-hurt-%d.wav" % (i + 1), 1.05, 0.5, rate=0.75)]),
-    "boss-grimoire": boss_of(grimoire, lambda r, i: [L(flutter(r, 0.6, 14), 0.95, 0.8), L("a:sfx94/foe-paper-hurt-%d.wav" % (2 - i), 1.1, 0.5, rate=0.75)]),
+    "boss-skeleton": boss_of(skeleton, lambda r, i: [L("old:bone-%d" % (2 - i), 0.95, 0.7, rate=0.85), L(clacks(r, [0, 0.13, 0.31], 700, 1500), 1.1, 0.5), L(rolling(r, 0.4, 800, 1900), 1.25, 0.35)], 0.5),
+    "boss-gargoyle": boss_of(gargoyle, lambda r, i: [L("m:golem-4", 0.85, 1.0, dur=0.8, rate=0.85), L(thump(r, 75, 0.4), 0.86, 0.7)]),
+    "boss-imp": boss_of(imp, lambda r, i: [L("m:goblin-4", 0.5, 0.6, dur=0.5, rate=0.78), L(sheets(r, 0.7, 12), 0.9, 0.8)], 0.5),
+    "boss-grimoire": boss_of(grimoire, lambda r, i: [L("m:bookslam-2", 0.85, 0.9, rate=0.82, dur=0.6), L(sheets(r, 0.6, 9), 1.1, 0.6)]),
 }
 
 
