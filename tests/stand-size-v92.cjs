@@ -33,7 +33,7 @@ for (const [job, gender, stance] of [['builder', '女版', 6], ['builder', '男�
       const s = battleScene, art = s.cfg.sheet.slice(5), A = WEAPON_ANCHORS[art];
       /* 依遊戲的比例與腳底畫出來，量離地 130～150 px（頭，肩甲以上）與整個人的寬度 */
       const look = (key, frame, anchor) => {
-        const f = s.textures.get(key).get(frame), pose = s.heroPoses[key], i = Number(frame) || 0, x = pose[1][2 * i], y = pose[1][2 * i + 1], k = 150 / pose[0];
+        const f = s.textures.get(key).get(frame), pose = s.heroPoses[key], i = Number(frame) || 0, x = pose[1][2 * i], y = pose[1][2 * i + 1], k = 150 / (Array.isArray(pose[0]) ? pose[0][i] : pose[0]);
         const c = document.createElement('canvas'); c.width = 400; c.height = 240; const q = c.getContext('2d', { willReadFrequently: true });
         q.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 200 - x * k, 200 - y * k, f.cutWidth * k, f.cutHeight * k);
         const d = q.getImageData(0, 0, 400, 240).data, wide = (a, b) => { let lo = 999, hi = -1; for (let r = a; r < b; r++) for (let n = 0; n < 400; n++) if (d[(r * 400 + n) * 4 + 3] > 128) { lo = Math.min(lo, n); hi = Math.max(hi, n); } return hi - lo + 1; };

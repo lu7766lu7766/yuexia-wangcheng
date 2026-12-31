@@ -81,13 +81,10 @@ for (const [gender, g] of [['男版', 'm'], ['女版', 'f']]) test(`盜賊 ${gen
   assert.equal(flat.length, 10);
   for (const f of flat) {
     assert.ok(Math.abs(f.sole - f.pivot) <= 4, '腳底貼齊錨點 ' + JSON.stringify(f));
-    assert.equal(f.stature, 300, JSON.stringify(f));
     if (f.anchor) assert.ok(f.grip > 40, '握點要落在手上 ' + JSON.stringify(f));
   }
   assert.deepEqual(flat.map(f => !!f.anchor), [true, true, true, true, true, true, true, true, false, true]);
-  const heads = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/v94/盜賊三連斬_頭部位置.json'), 'utf8'))['mechanic-' + g];
-  const radii = Object.values(heads).flat().map(h => h[3]);
-  assert.ok(radii.length === 10 && Math.max(...radii) - Math.min(...radii) <= 1, '頭的大小一致 ' + radii);
+  /* 人物大小由 hero-size 量（拿站立圖的頭當尺）；以前這裡讀手填的頭半徑，量不出整套圖都畫小了 */
 
   /* 逐格：畫面上的武器就在手的位置；第三下的張手格收起手上的刀 */
   const [chop, sweep, rise] = r.swings;

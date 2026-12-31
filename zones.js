@@ -1683,6 +1683,8 @@ class ZoneRoom{
     const near=v=>{stop=dir>0?Math.min(stop,v):Math.max(stop,v)};
     for(const w of this.walls)if(w.on()&&(w.x-x)*dir>0)near(w.x-dir*(w.half+b.halfWidth));
     const gate=this.routeBarrier();if(gate&&gate.dir===dir&&(gate.x-x)*dir>=0)near(gate.x-dir*b.halfWidth);
+    /* 房間零件自己擋人的石牆、石門（不在 walls 裡）：頂端比腳高、底端比頭低才擋 */
+    for(const list of this.solids||[])for(const w of list())if(b.bottom>w.top&&b.top<w.bottom){const edge=dir>0?w.x1:w.x2;if((dir>0?w.x2:w.x1)*dir>x*dir)near(edge-dir*b.halfWidth)}
     for(const g of this.openGaps()){const edge=dir>0?g.from:g.to;if((edge-x)*dir>=0)near(edge-dir*8)}
     const ledge=s.ledges.find(p=>Math.abs(b.bottom-p.top)<3&&x>=p.x1-20&&x<=p.x2+20);
     if(ledge)near(dir>0?ledge.x2-8:ledge.x1+8);
