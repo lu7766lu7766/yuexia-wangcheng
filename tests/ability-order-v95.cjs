@@ -151,7 +151,7 @@ test('單跳踩不到礦坑的高台；老師收回靴子後門會關上、石�
   assert.deepEqual(r, [false, true, true]);
 });
 
-for (const [room, entry, zone, flag, x] of [['sort-6', 'to-5', 'pro-04', 'sort-ambush', 560], ['stack-6', 'from-5', 'ch1-stack', 'stack-6', 860]])
+for (const [room, entry, zone, flag, x] of [['sort-6', 'to-5', 'pro-04', 'sort-ambush', 640], ['stack-6', 'from-5', 'ch1-stack', 'stack-6', 860]])
   test(`直接進 ${room}：先拿到二段跳、跳過一次，蝙蝠的石座才升起；已有二段跳的人直接拿蝙蝠`, { timeout: 90000 }, async t => {
     const page = await open(t);
     await run(page, () => { S.cls = '112'; Gates.data = { at: Date.now(), classes: { 112: ['分揀室', '疊石庭', 'pro-04', 'ch1-stack'] }, columns: ['班級', '分揀室', '疊石庭'] }; Gates.partial = null; Gates.last = Date.now(); });

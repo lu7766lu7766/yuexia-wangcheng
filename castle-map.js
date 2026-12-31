@@ -239,7 +239,11 @@ const CastleMap=(()=>{
   /* 目標那間還沒走過、地圖上沒畫：旗子插在通往它的缺口外面（回傳格子座標） */
   function goalSpot(m,list){
     const r=m.rooms[m.goal];if(!r||r.visited)return null;
-    const into=list.filter(l=>l.b.key===m.goal&&l.seam),s=(into.find(l=>l.a.key===m.goalFrom)||into[0])?.seam;if(!s)return null;
+    const into=list.filter(l=>l.b.key===m.goal&&l.seam),s=(into.find(l=>l.a.key===m.goalFrom)||into[0])?.seam;
+    if(!s){ /* 搭船過去的那一間不相鄰、沒有接縫：旗子插在上船那間靠船的那一側 */
+      const from=m.rooms[m.goalFrom],op=from&&Castle.openings(m.goalFrom).find(o=>o.to===m.goal&&o.pass==="boat");
+      return op?{x:from.g.x+(op.dir==="left"?.19:from.g.w-.19),y:from.g.y+from.g.h/2}:null;
+    }
     return s.axis==="v"?{x:s.at+s.dir*.19,y:s.mid}:{x:s.mid,y:s.at+s.dir*.25};
   }
 

@@ -35,7 +35,7 @@ async function open(t, { job = 'builder', foes = false } = {}) {
         if (st.blade) return st.dir === 'left' ? x <= st.until : x >= st.until;
         return null;
       };
-      const rewind = x => { i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
+      const rewind = x => { stop(); i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
         if (done === null) { const next = list.slice(i + 1).find(n => n.jump !== undefined || n.blade), dir = next?.dir === 'left' || list.some(n => n.dir === 'left') ? -1 : 1;
           done = st.to !== undefined ? (x - st.to) * dir >= 0 : !!next && passed(next, x); }
         if (!done) break; i++; } };

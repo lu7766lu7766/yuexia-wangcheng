@@ -151,7 +151,7 @@ test('月光泉喝過就是存檔點；舊存檔沒有存檔點照舊規則；�
   /* 月光泉 */
   await page.evaluate(() => Zones.enter('rest'));
   await page.waitForFunction(() => atSpring() && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
-  await page.evaluate(() => { battleScene.hp = 10; battleScene.quest.drink(); });
+  await page.evaluate(() => { battleScene.hp = 10; battleScene.quest.thing('spring').use(); });
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 20000 });
   assert.deepEqual((await castle(page)).savepoint, { kind: 'spring', zone: 'trunk', room: 'rest' });
   await page.evaluate(() => QuestUi.close());

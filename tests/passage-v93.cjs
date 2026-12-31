@@ -105,7 +105,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
 
 test('A 東翼 ↔ 上層迴廊：三階石台跳進頂口，回頭從地板缺口下去；捲動期間不黑幕', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   await climbEast(page); await shot(page, 'a-desktop-1-before');
   await run(page, () => {
     window.__seen = []; window.__slid = 0; /* 捲動只有兩百毫秒，機器忙時抓畫面格會漏掉：改記呼叫次數 */
@@ -134,7 +134,7 @@ test('A 東翼 ↔ 上層迴廊：三階石台跳進頂口，回頭從地板缺�
 test('A 三職業：1 級、沒裝備、不變身不二段跳都上得去、下得來', { timeout: 300000 }, async t => {
   for (const job of JOBS.slice(1)) {
     const page = await open(t, { job });
-    await enter(page, 'trunk-east', 'from-hall');
+    await enter(page, 'trunk-east', 'to-trial');
     await climbEast(page); await jumpOut(page, 'trunk-upper');
     assert.equal((await where(page)).y, 470, job);
   }
@@ -142,7 +142,7 @@ test('A 三職業：1 級、沒裝備、不變身不二段跳都上得去、下�
 
 test('E 底層大廳 ↔ 裂口升降籠：踩上去就走、到了要下籠再上才回頭；老師沒開第 1 章時鐵板封住', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   await walk(page, 790); await shot(page, 'e-desktop-1-before');
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => battleScene.hero.x <= 710, null, { polling: 'raf' }); await page.keyboard.up('ArrowLeft');
@@ -155,7 +155,7 @@ test('E 底層大廳 ↔ 裂口升降籠：踩上去就走、到了要下籠再�
   await settled(page, 'trunk-hall');
   await onFloor(page); at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 700) < 40);
   /* 關掉第 1 章 */
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   await run(page, () => { Gates.data = { at: Date.now(), classes: { 112: ['城門'] }, columns: ['城門', '信使大廳', '地圖室', '分揀室', '回信室', '疊石庭', '懸門畫廊', '石巨人之廳', '無名骸骨'] }; Gates.entered?.clear(); Gates.partial = null; });
   assert.equal(await run(page, () => Castle.isOpen('ch1')), false);
   await walk(page, 790); await walk(page, 700); await page.waitForTimeout(900);
@@ -268,7 +268,7 @@ test('舊存檔代號、倒下、重整：都站在腳下有地板的地方', { 
     await settled(page, op.to);
   }
   /* 重新整理：回到房間與安全入口 */
-  await enter(page, 'trunk-east', 'from-hall'); await climbEast(page); await jumpOut(page, 'trunk-upper');
+  await enter(page, 'trunk-east', 'to-trial'); await climbEast(page); await jumpOut(page, 'trunk-upper');
   await run(page, () => { Castle.saveOnMove?.(); save(true); if (typeof flushAuto === 'function') flushAuto(false); });
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   await run(page, () => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; continueGame(); });
@@ -290,7 +290,7 @@ async function forget(page, room, prefix) {
 }
 test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕；等的時候老師關區就取消', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall'); await climbEast(page);
+  await enter(page, 'trunk-east', 'to-trial'); await climbEast(page);
   page.slow.match = '/bg-'; page.slow.ms = 2500;
   await forget(page, 'trunk-upper', 't-bg-hall-up');
   await page.keyboard.down('Space');
@@ -302,7 +302,7 @@ test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕�
   assert.equal(await run(page, () => battleScene.children.list.some(o => o.name === 'passage-moon')), false);
   /* 再試一次，這次中途讓通行判定不成立 */
   page.slow.match = null;
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   page.slow.match = '/bg-'; page.slow.ms = 2500;
   await forget(page, 'ch1-lift', 'c1-bg-');
   await walk(page, 790); await walk(page, 700);
@@ -314,7 +314,7 @@ test('慢網路：停在舊畫面、超過一下才出現小月牙、不黑幕�
 
 test('來回 60 次：物件、碰撞器、計時器、監聽、貼圖都不累積；換房時間', { timeout: 420000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   const count = () => run(page, () => { const s = battleScene; /* 粒子是固定上限的重用池（fx- 開頭），不算場景物件 */
     return { kids: s.children.list.filter(o => !o.texture?.key?.startsWith('fx-')).length, colliders: s.physics.world.colliders.getActive().length, step: s.physics.world.listenerCount('worldstep'), update: s.events.listenerCount('update'), shutdown: s.events.listenerCount('shutdown'), textures: s.textures.getTextureKeys().length, ledges: s.arenaPlatforms.length, grounds: s.grounds.length, timers: s.time._active.length, tweens: s.tweens.getTweens().length }; });
   const trip = async (to, id, dir) => {
@@ -360,7 +360,7 @@ test('來回 60 次：物件、碰撞器、計時器、監聽、貼圖都不累�
 
 test('手機 844×390 觸控：搖桿加跳躍鍵上得去、走得回來', { timeout: 180000 }, async t => {
   const page = await open(t, { mobile: true });
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   const cdp = await page.ctx.newCDPSession(page);
   const centre = sel => page.locator(sel).boundingBox().then(r => ({ x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }));
   const jump = await centre('#tJump'), origin = { x: 110, y: 290 };
@@ -395,7 +395,7 @@ test('手機 844×390 觸控：搖桿加跳躍鍵上得去、走得回來', { ti
 
 test('平靜模式：捲動 100 毫秒、不震動', { timeout: 180000 }, async t => {
   const page = await open(t, { calm: true });
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   await run(page, () => {
     const s = battleScene, cam = s.cameras.main, shake = cam.shake; s.fxReduced = true; CastleRun.stats = []; window.__shake = { calls: 0, frames: 0 };
     cam.shake = function (...a) { window.__shake.calls++; return shake.apply(this, a); };
@@ -433,6 +433,8 @@ const openAll = page => run(page, columns => { Gates.data = { at: Date.now(), cl
 /* quest（連班級那一份，是同一個物件）比存檔實際寫出去的樣子：城堡分區的暫存欄位讀一下就會生出來，save() 本來就濾掉 */
 const saved = page => run(page, () => JSON.stringify({ S: JSON.parse(JSON.stringify(S, (k, v) => k === 'quest' && v ? validQuest(v) : v)), local: Object.entries(localStorage).filter(([k]) => k !== 'wangcheng-bgm').sort(), session: Object.entries(sessionStorage).sort(), entered: [...Gates.entered].sort() }));
 const same = (a, b, what) => { if (a === b) return; let i = 0; while (a[i] === b[i]) i++; assert.fail(`${what}：第 ${i} 字起不同\n出發前 …${a.slice(i - 80, i + 80)}\n現在   …${b.slice(i - 80, i + 80)}`); };
+/* 要在大廳地面上一路衝的測試：先把兩個地板缺口蓋起來（缺口本身另外有測試） */
+const sealFloor = page => run(page, () => { for (const o of Castle.openings('trunk-hall')) if (o.pass === 'hole') o.need = 'nobody'; });
 /* 走上升降籠直到它開走 */
 async function stepOnCage(page) {
   await walk(page, 790); await walk(page, 700);
@@ -442,7 +444,7 @@ async function stepOnCage(page) {
 test('返修1 慢載時關區：升降籠與地板整套復位，再踩一次走得通（同步拒絕與非同步取消同一套）', { timeout: 240000 }, async t => {
   const page = await open(t);
   for (const when of ['loading', 'riding']) {
-    await openAll(page); await enter(page, 'trunk-hall', 'from-east');
+    await openAll(page); await enter(page, 'trunk-hall', 'to-lift');
     if (when === 'loading') await slowRoom(page, 'ch1-lift');
     await stepOnCage(page);
     if (when === 'loading') await page.waitForFunction(() => battleScene.quest.busy && !battleScene.quest.passage.riding, null, { polling: 'raf' });
@@ -528,7 +530,7 @@ test('返修3 自動狼衝換房：按住繼續衝、放開會變回人形，不
 test('返修3 換房清場不可毀掉常駐的殘影與狼影（下次出影子整個遊戲會停住）', { timeout: 180000 }, async t => {
   const page = await open(t);
   await run(page, () => grantAbility('wolf', 'test'));
-  await enter(page, 'trunk-hall', 'to-east');
+  await sealFloor(page); await enter(page, 'trunk-hall', 'to-east');
   const runway = 1590; /* 舊起點 x1500 現在是試煉場的籠面。從東側地面起跑。 */
   await run(page, async x => { await battleScene.loadFormArt('wolf'); battleScene.transformCdUntilByForm['狼'] = 0; battleScene.face = -1; battleScene.quest.place(x, 470);
     Castle.openings('trunk-hall').find(o => o.dir === 'left' && !o.pass).need = 'nobody'; }, runway); /* 第一衝要留在本房：先把西側出口鎖起來 */
@@ -609,12 +611,12 @@ test('返修4 擊退中不換房：地板缺口、天花板缺口、升降籠都
   const at = await run(page, () => window.__at);
   assert.ok(at.length > 0 && at.every(left => left <= 0), '硬直還沒結束就換房：' + at);
   /* 天花板缺口 */
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   await hurt(1500); await run(page, () => { const s = battleScene; s.hero.setPosition(1255, 70); s.hero.setVelocity(0, -200); s.syncHeroBody(); s.quest.lastX = 1255; });
   await page.waitForTimeout(250);
   assert.equal((await where(page)).room, 'trunk-east', '擊退中往上換房了');
   /* 升降籠 */
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   await walk(page, 790); await run(page, () => { battleScene.hurtUntil = battleScene.time.now + 2500; battleScene.quest.place(700, 470); });
   await page.waitForTimeout(900);
   s = await state(page); assert.equal(s.riding, false, '擊退中籠子開走了'); assert.equal(s.room, 'trunk-hall');
@@ -642,8 +644,8 @@ test('返修5 重置本房：回到進房的位置，不滑入、不給無敵、
 /* 飛行通道的測試用資料：廢信坑的通風口 ↔ 密室（七包改資料前先用測試資料驗引擎） */
 const vent = (page, ability) => run(page, ability => {
   const a = Castle.openings('sort-6').find(o => o.id === 'to-secret'), b = Castle.openings('sort-10').find(o => o.id === 'to-6');
-  delete a.kind; Object.assign(a, { dir: 'up', pass: 'flight', ability, x: 720, y: 240, w: 120, land: [660, 470] });
-  delete b.kind; Object.assign(b, { dir: 'down', pass: 'hole', x: 560, w: 100, land: [740, 470] });
+  delete a.kind; Object.assign(a, { dir: 'up', pass: 'flight', ability, x: 480, y: 240, w: 120, land: [530, 470] });
+  delete b.kind; Object.assign(b, { dir: 'down', pass: 'hole', x: 300, w: 100, land: [480, 470] });
 }, ability);
 
 test('返修6 飛行通道：蝠與霧飛得進去、人用跳的不會誤觸、要離開才重新待命', { timeout: 240000 }, async t => {
@@ -655,12 +657,12 @@ test('返修6 飛行通道：蝠與霧飛得進去、人用跳的不會誤觸、
   assert.deepEqual(await run(page, () => Castle.check()), []);
   /* 人：跳加二段跳、一直按著上 */
   await enter(page, 'sort-6', 'to-5');
-  await run(page, () => { battleScene.quest.place(720, 470); });
+  await run(page, () => { battleScene.quest.place(480, 470); });
   await page.keyboard.down('ArrowUp'); await page.keyboard.down('Space'); await page.waitForTimeout(250); await page.keyboard.up('Space'); await page.keyboard.down('Space'); await page.waitForTimeout(900); await page.keyboard.up('Space'); await page.keyboard.up('ArrowUp');
   assert.equal((await where(page)).room, 'sort-6', '人形跳一跳就進了通風口');
   for (const [form, name] of [['蝙蝠', 'bat'], ['霧', 'mist']]) {
     await enter(page, 'sort-6', 'to-5');
-    await run(page, () => battleScene.quest.place(720, 470));
+    await run(page, () => battleScene.quest.place(480, 470));
     await shift(page, name);
     assert.equal(await run(page, () => battleScene.form), form);
     await page.keyboard.down('Space');
@@ -743,7 +745,7 @@ test('返修8 通行判定只有一套：地圖、換房、room.go 一致；資�
 test('返修9 上下捲動：兩房缺口對齊在同一個螢幕位置，銜接後平滑回正', { timeout: 240000 }, async t => {
   const page = await open(t);
   await solve(page, 'pro-05', ['reply-ambush']); await run(page, () => grantAbility('airJump', 'test'));
-  const trips = [['trunk-east', 'from-hall', 'trunk-upper', 1255], ['trunk-upper', 'from-east', 'trunk-east', 1570], ['reply-7', 'to-reply6', 'reply-6', 50], ['reply-6', 'to-reply5', 'reply-7', 240], ['trunk-hall', 'from-east', 'ch1-lift', 700]];
+  const trips = [['trunk-east', 'to-trial', 'trunk-upper', 1255], ['trunk-upper', 'from-east', 'trunk-east', 1570], ['reply-7', 'to-reply6', 'reply-6', 50], ['reply-6', 'to-reply5', 'reply-7', 240], ['trunk-hall', 'to-lift', 'ch1-lift', 700]];
   for (const [from, at, to, x] of trips) {
     await enter(page, from, at);
     /* 先停在口的旁邊讓鏡頭就位：直接站上去會掉下缺口、或讓升降籠自己開走 */
@@ -1004,7 +1006,7 @@ test('複驗4 安全落點依高度算：Castle.check() 抓得出壞資料，執
 test('複驗附 換房當下舊房的殘影與狼影一起收掉', { timeout: 180000 }, async t => {
   const page = await open(t);
   await grant(page, 'wolf');
-  await enter(page, 'trunk-hall', 'from-west');
+  await sealFloor(page); await enter(page, 'trunk-hall', 'from-west');
   await run(page, async () => {
     S.transformMode = 'manual'; const s = battleScene; await s.loadFormArt('wolf'); await Castle.ensureRoomTextures(s, 'trunk-east'); s.quest.place(1180, 470); s.face = 1;
     const go = Zones.edgeGo; Zones.edgeGo = function (...a) {
@@ -1021,7 +1023,7 @@ test('複驗附 換房當下舊房的殘影與狼影一起收掉', { timeout: 18
 });
 
 test('複驗附 慢載 550 毫秒：缺口座標在拍舊房畫面的那一格量，仍對齊在 6px 內', { timeout: 240000 }, async t => {
-  for (const [from, at, to, x] of [['trunk-hall', 'from-east', 'ch1-lift', 700], ['trunk-east', 'from-hall', 'trunk-upper', 1255]]) {
+  for (const [from, at, to, x] of [['trunk-hall', 'to-lift', 'ch1-lift', 700], ['trunk-east', 'to-trial', 'trunk-upper', 1255]]) {
     const page = await open(t);
     await enter(page, from, at);
     await run(page, x => { battleScene.quest.place(x + 240, 470); }, x); await page.waitForTimeout(700);
@@ -1046,7 +1048,7 @@ test('複驗附 慢載 550 毫秒：缺口座標在拍舊房畫面的那一格�
 test('複驗7 左右偏移很大時，房外的石牆蓋滿可視範圍（手機）', { timeout: 240000 }, async t => {
   const page = await open(t, { mobile: true });
   await solve(page, 'pro-05', ['reply-ambush']); await grant(page, 'airJump');
-  assert.deepEqual(await run(page, () => { Castle.openings('reply-6').find(o => o.id === 'to-reply7').x = 1060; return Castle.check(); }), []);
+  assert.deepEqual(await run(page, () => { Castle.openings('reply-7').find(o => o.id === 'to-reply6').x = 1400; return Castle.check(); }), []);
   for (const [from, at, to] of [['reply-7', 'to-reply6', 'reply-6'], ['reply-6', 'to-reply5', 'reply-7']]) {
     await enter(page, from, at);
     const r = await run(page, to => new Promise(done => {
@@ -1074,7 +1076,7 @@ test('複驗7 左右偏移很大時，房外的石牆蓋滿可視範圍（手機
 
 test('複驗附 載圖失敗：不取消，照換房、用備援底色', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   await page.waitForFunction(() => CastleRun.prefetched.size === 0);
   await run(page, () => { for (const [k] of Castle.roomTextures('ch1-lift')) if (/bg-/.test(k) && battleScene.textures.exists(k)) battleScene.textures.remove(k); });
   page.slow.fail = /bg-/;
@@ -1133,7 +1135,7 @@ test('複驗附 交還操作從確認越界起算最遲 180ms（缺口、籠子�
   for (let i = 0; i < 3; i++) {
     await cross('trunk-upper', 'from-east', 1420, 1, 'trunk-east');
     await cross('trunk-hall', 'to-east', 1600, 1, 'trunk-east');
-    await cross('trunk-hall', 'from-east', 860, 1, 'ch1-lift');
+    await cross('trunk-hall', 'to-lift', 860, 1, 'ch1-lift');
     await cross('square', 'back', 1060, 1, 'hall-1');
     await cross('sort-8', 'to-sort9', 1080, 1, 'sort-9');
     /* 走進守衛房（重啟場景的那一條） */
@@ -1190,13 +1192,13 @@ test('範例 17 全部都有標記、也都有對應的實走測試', () => {
 
 test('範例 17.2 缺口：跳上去、走回來掉下去', { timeout: 180000 }, async t => {
   const page = await example(t, 'holes');
-  await enter(page, 'trunk-east', 'from-hall'); await climbEast(page); await jumpOut(page, 'trunk-upper');
+  await enter(page, 'trunk-east', 'to-trial'); await climbEast(page); await jumpOut(page, 'trunk-upper');
   await walkOut(page, 1, 'trunk-east');
 });
 
 test('範例 17.3 石台：一直在的、旗標字串、自訂條件', { timeout: 180000 }, async t => {
   const page = await example(t, 'steps');
-  await enter(page, 'trunk-hall', 'from-west');
+  await sealFloor(page); await enter(page, 'trunk-hall', 'from-west'); /* 大廳地板兩個缺口先蓋起來：這條只看石台 */
   const on = () => run(page, () => battleScene.quest.passage.steps.map(s => s.on));
   assert.deepEqual(await on(), [true, false, false]);
   await walk(page, 1500); await hop(page, 1340, 360);
@@ -1207,7 +1209,7 @@ test('範例 17.3 石台：一直在的、旗標字串、自訂條件', { timeou
 
 test('範例 17.4 升降籠：踩上去就走、下籠再踩回來', { timeout: 180000 }, async t => {
   const page = await example(t, 'ride');
-  await enter(page, 'trunk-hall', 'from-east'); await walk(page, 790); await walk(page, 700);
+  await enter(page, 'trunk-hall', 'to-lift'); await walk(page, 790); await walk(page, 700);
   await toRoom(page, 'ch1-lift'); await arrived(page);
   await walk(page, 540); await walk(page, 390);
   await toRoom(page, 'trunk-hall'); await arrived(page);
@@ -1216,7 +1218,7 @@ test('範例 17.4 升降籠：踩上去就走、下籠再踩回來', { timeout: 
 
 test('v94 升降籠：路過停一下不開；旁邊有怪時站滿一秒才開', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   /* 直接餵時間給 board，不受電腦快慢影響 */
   const got = await run(page, () => {
     const q = battleScene.quest, s = battleScene, H = q.passage.holes.find(h => h.op.id === 'to-lift');
@@ -1238,7 +1240,7 @@ test('v94 升降籠：路過停一下不開；旁邊有怪時站滿一秒才開'
 
 test('v94 升降籠：站在上面被打到或出手之後，站好就會開，不必走出去再回來', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-lift');
   const ms = await run(page, () => {
     const q = battleScene.quest, s = battleScene, H = q.passage.holes.find(h => h.op.id === 'to-lift'), real = Passage.rideStart, out = [];
     for (const kind of ['hurtUntil', 'atkPoseUntil']) {
@@ -1287,17 +1289,21 @@ test('範例 17.5 高低出口與鐵柵：沒過考驗走不過、高台出口�
 test('範例 17.6 跨區捷徑：追逐完成前鐵板蓋著；走一次打通、舊旗標一起寫、反向走得回來', { timeout: 240000 }, async t => {
   const page = await example(t, 'shortcut');
   const flags = () => run(page, () => [zoneWorld('pro-05').short.includes('trunk'), zoneWorld('pro-05').solved.includes('reply-short')]);
-  const passable = () => run(page, () => Passage.passable(Castle.openings('trunk-upper').find(o => o.to === 'reply-8'), 'trunk-upper'));
-  await enter(page, 'reply-8', 'to-reply7');
-  await walk(page, 220); await walk(page, 82); await page.waitForTimeout(900);
-  assert.equal((await where(page)).room, 'reply-8', '追逐沒完成就下去了');
+  const passable = () => run(page, () => Passage.passable(Castle.openings('trunk-upper').find(o => o.id === 'short-reply'), 'trunk-upper'));
+  await enter(page, 'reply-1', 'to-trunk');
+  await walk(page, 560); await walk(page, 700); await page.waitForTimeout(900);
+  assert.equal((await where(page)).room, 'reply-1', '追逐沒完成就下去了');
   assert.deepEqual(await flags(), [false, false]); assert.equal(await passable(), false, '沒打通就能從主幹上來');
-  await solve(page, 'pro-05', ['reply-8']);
-  await walk(page, 220); await walk(page, 82);
-  await toRoom(page, 'trunk-upper'); await arrived(page); await quiet(page);
+  await run(page, () => QuestUi.open && QuestUi.close()); /* 第一次走進來提燈少女會說話 */
+  await walk(page, 560); /* 缺口打開時人不可以正站在上面，先退開 */
+  await solve(page, 'pro-05', ['reply-8']); await page.waitForTimeout(600);
+  await page.keyboard.down('ArrowRight'); await toRoom(page, 'trunk-upper'); await page.keyboard.up('ArrowRight'); await arrived(page); await quiet(page);
   assert.deepEqual(await flags(), [true, true]);
-  await walk(page, 500); await walk(page, 640);
-  await toRoom(page, 'reply-8'); await arrived(page);
+  /* 落在頂口正下方那一階：走下來，再沿三階石台跳回去 */
+  await settled(page, 'trunk-upper'); await walk(page, 380);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3);
+  await walk(page, 750); await hop(page, 640, 360); await hop(page, 500, 250); await hop(page, 640, 140);
+  await jumpOut(page, 'reply-1');
   /* 舊存檔只記了 reply-short：主幹一樣上得去 */
   await run(page, () => { const w = zoneWorld('pro-05'); w.short.splice(0); save(true); });
   assert.equal(await passable(), true, '舊旗標沒有相容');
@@ -1320,20 +1326,20 @@ test('範例 17.7 舊代號：舊門、舊樓梯的存檔落到新入口', { tim
   await walk(page, 900);
 });
 
-test('範例 17.10 分揀室通風口：只有蝙蝠、觸發區 660～755、回程獨立缺口', { timeout: 300000 }, async t => {
+test('範例 17.10 分揀室通風口：只有蝙蝠、觸發區 432～528、回程獨立缺口', { timeout: 300000 }, async t => {
   const page = await example(t, 'vent');
   await solve(page, 'pro-04', ['sort-ambush']); await grant(page, 'bat', 'mist');
-  assert.deepEqual(await run(page, () => Passage.range(Castle.openings('sort-6').find(o => o.id === 'to-secret'))), [660, 755]);
+  assert.deepEqual(await run(page, () => Passage.range(Castle.openings('sort-6').find(o => o.id === 'to-secret'))), [432.5, 527.5]);
   await enter(page, 'sort-6', 'to-5');
-  await walk(page, 707); await shift(page, 'mist'); await tap(page, 'Space', 1400);
+  await walk(page, 480); await shift(page, 'mist'); await tap(page, 'Space', 1400);
   assert.equal((await where(page)).room, 'sort-6', '霧進了只給蝙蝠的密室');
   await unshift(page); await page.waitForTimeout(700);
-  await walk(page, 707); await shift(page, 'bat');
+  await walk(page, 480); await shift(page, 'bat');
   await page.keyboard.down('Space'); await toRoom(page, 'sort-10'); await page.keyboard.up('Space'); await arrived(page); await quiet(page);
   await unshift(page); await page.waitForTimeout(800);
   await walk(page, 480); await page.keyboard.down('ArrowLeft'); await toRoom(page, 'sort-6'); await page.keyboard.up('ArrowLeft');
   await settled(page, 'sort-6');
-  const s = await where(page); assert.equal(s.y, 470); assert.ok(s.x >= 640 && s.x <= 775, '回程沒落在通風口下面 ' + s.x);
+  const s = await where(page); assert.equal(s.y, 470); assert.ok(s.x >= 420 && s.x <= 545, '回程沒落在通風口下面 ' + s.x);
 });
 
 test('範例 17.10 畫廊霧道：霧飛進密室、走缺口掉回來', { timeout: 300000 }, async t => {
@@ -1352,7 +1358,7 @@ test('只能抵達端放在地板：從下面上得來、踩在上面掉不回�
   const page = await open(t);
   await run(page, () => { Castle.openings('trunk-upper').find(o => o.id === 'from-east').arriveOnly = true; });
   assert.deepEqual(await run(page, () => Castle.check()), []);
-  await enter(page, 'trunk-east', 'from-hall'); await climbEast(page); await jumpOut(page, 'trunk-upper');
+  await enter(page, 'trunk-east', 'to-trial'); await climbEast(page); await jumpOut(page, 'trunk-upper');
   await quiet(page); await page.waitForTimeout(800);
   await walk(page, 1420); await walk(page, 1570); await page.waitForTimeout(900);
   const s = await where(page);

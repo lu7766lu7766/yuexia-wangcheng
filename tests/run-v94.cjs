@@ -33,7 +33,7 @@ async function open(t, { job = 'builder', foes = false } = {}) {
         if (st.blade) return x >= st.until;
         return null;
       };
-      const rewind = x => { i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
+      const rewind = x => { stop(); i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
         if (done === null) { const next = list.slice(i + 1).find(n => n.jump !== undefined || n.blade), dir = next?.dir === 'left' || list.some(n => n.dir === 'left') ? -1 : 1;
           done = st.to !== undefined ? (x - st.to) * dir >= 0 : !!next && passed(next, x); }
         if (!done) break; i++; } };
@@ -185,7 +185,12 @@ for (const job of JOBS) test('走跑圖路線到守衛（' + job + '，無道具
   await put(page, 2620); await route(page, 'hall-r3', R3, '丙地面'); await run(page, () => { bot.left = true; });
   /* v95 左端三階石台跳回總收發間 */
   await run(page, () => stop());
-  await route(page, 'hall-r3', [{ to: 690 }, { jump: 660, dir: 'left', until: 580 }, { jump: 495, dir: 'left', until: 400 }, { jump: 405, until: 440 }, { to: 420 }], '丙左端石台');
+  /* 路上會被吊燈砸回低一層：自動玩家只看左右位置，沒站上最高那階就跟人一樣再爬一次 */
+  for (let i = 0; i < 3; i++) {
+    await route(page, 'hall-r3', [{ to: 690 }, { jump: 660, dir: 'left', until: 580 }, { jump: 495, dir: 'left', until: 400 }, { jump: 405, until: 440 }, { to: 420 }], '丙左端石台');
+    if (await run(page, () => battleScene.hero.body.bottom < 150)) break;
+  }
+  assert.ok(await run(page, () => battleScene.hero.body.bottom < 150), '爬到最高那階石台');
   await run(page, () => { bot.jump = true; BattleInput.jumpTap = true; });
   try { await inRoom(page, 'hall-8'); } finally { await run(page, () => stop()); }
   await put(page, 90); await walkOut(page, 'left', 'hall-9');
