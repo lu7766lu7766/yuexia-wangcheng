@@ -39,7 +39,7 @@ for (const [job, opt] of [['builder', {}], ['mechanic', { viewport: { width: 844
   test(job + '：在空中倒下、倒下馬上按鍵跳過，都回得到存檔點，遊戲不會停住', { timeout: 180000 }, async t => {
     const { page, errors } = await open(t, job);
     /* 按鍵跳過的三條：三個條件要同時湊齊才會停住（起身在一格裡、存檔點那間還有圖要載、同一格剛好畫飛彈尾焰），所以每條的存檔點都沒去過 */
-    for (const [room, lamp, rise, skip] of [['sort-1', 'reply-5', 0, 300], ['map-1', 'giant-1', -520, 300], ['square', 'frames-1', 0, 300], ['hall-1', 'hall-r1', -520, 0], ['ch1-boss', 'stack-1', -520, 0]]) {
+    for (const [room, lamp, rise, skip] of [['sort-1', 'reply-5', 0, true], ['map-1', 'giant-1', -520, true], ['square', 'frames-1', 0, true], ['hall-1', 'hall-r1', -520, false], ['ch1-boss', 'stack-1', -520, false]]) {
       const label = `${room}→${lamp}${rise ? ' 空中' : ''}${skip ? ' 按鍵跳過' : ''}`;
       await page.evaluate(k => { Zones.enter(k, ''); }, room);
       await page.waitForFunction(k => battleScene?.quest && (battleScene.quest.key === k || battleScene.quest.id === k) && battleScene.hero?.body?.blocked.down && !battleScene.dead && !enteringExplore, room, { timeout: 30000 });
@@ -53,7 +53,10 @@ for (const [job, opt] of [['builder', {}], ['mechanic', { viewport: { width: 844
         if (v) { s.hero.setPosition(s.hero.x, s.hero.y - 6); s.hero.setVelocityY(v); }
         s.invulnUntil = 0; s.die();
       }, rise);
-      if (skip) { await page.waitForTimeout(skip); await page.keyboard.press('KeyZ'); }
+      /* 一直按到遊戲收下為止：收下的那一刻人還沒躺好，起身就一定排到之後某一格裡面 */
+      if (skip) await page.evaluate(() => new Promise(done => {
+        const s = battleScene, tap = () => { if (battleScene !== s || !s.downed || s.downed.then) return done(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: 'z' })); requestAnimationFrame(tap); }; tap();
+      }));
       await alive(page, lamp, label);
       const inStep = await page.evaluate(() => { window.__undo(); return [window.__inStep, window.__loading]; });
       if (skip) assert.deepEqual(inStep, [true, true], label + '：起身要在一格裡面發生，而且新房間還有圖要載');
@@ -120,4 +123,21 @@ test('重建兩次還是每格都壞：停下來留「重新整理」按鈕，�
   await page.waitForTimeout(1500);
   assert.ok(await page.locator('#bootReload').count(), '「重新整理」按鈕要留著');
   assert.ok(errors.length <= 4, '報了 ' + errors.length + ' 次');
+});
+
+/* 兩層修法各自都要擋得住：只靠其中一層也不能停住 */
+test('一格算到一半換場：排到這一格算完才換，同一格後面的程式還碰得到舊房間', { timeout: 60000 }, async t => {
+  const { page, errors } = await open(t, 'builder');
+  await enter(page, 'hall-1');
+  await page.evaluate(() => {
+    const s = battleScene, old = s.fxUpdate;
+    s.fxUpdate = function (...a) {
+      s.fxUpdate = old; phaserGame.scene.start(s.sys.settings.key, s.cfg);
+      window.__mid = [!!phaserGame.guardNext, !!s.hero?.body, s.sys.isActive()]; /* 還沒拆 */
+      return old.apply(this, a);
+    };
+  });
+  await page.waitForFunction(() => window.__mid && !phaserGame.guardNext && battleScene?.hero?.body?.blocked.down, null, { timeout: 15000 });
+  assert.deepEqual(await page.evaluate(() => window.__mid), [true, true, true]);
+  assert.deepEqual(errors, []);
 });
