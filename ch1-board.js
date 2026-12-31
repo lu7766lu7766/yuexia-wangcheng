@@ -801,11 +801,11 @@
       sourceLines = [linkLine(d1, 1), linkLine(d2, 2)];
       const row = (occ, num, slot) => occ
         ? `<p${hitSlot === slot ? ' class="hl"' : ""}><a href="#${esc(occ)}">${PLAQUE_INFO[occ].label}</a> <span class="badge ok-tag">可連</span></p>`
-        : `<p${hitSlot === slot ? ' class="hl"' : ""}><span class="off">門 ${num}（死門：沒掛 href）</span></p>`;
+        : `<p${hitSlot === slot ? ' class="hl"' : ""}><span class="off">門 ${num}（沒掛 href，哪裡也去不了）</span></p>`;
       body = row(d1, 1, "door1") + row(d2, 2, "door2") + '<p class="note">href 是要去的位置，標籤夾住的才是給人看的字。中文檔名也合法。</p>';
       wallBlocks = [
-        { kind: "a", text: d1 ? `${PLAQUE_INFO[d1].label} (${PLAQUE_INFO[d1].href})` : "門 1 死門", dim: !d1 },
-        { kind: "a", text: d2 ? `${PLAQUE_INFO[d2].label} (${PLAQUE_INFO[d2].href})` : "門 2 死門", dim: !d2 },
+        { kind: "a", text: d1 ? `${PLAQUE_INFO[d1].label} (${PLAQUE_INFO[d1].href})` : "門 1 沒掛牌", dim: !d1 },
+        { kind: "a", text: d2 ? `${PLAQUE_INFO[d2].label} (${PLAQUE_INFO[d2].href})` : "門 2 沒掛牌", dim: !d2 },
       ];
       if (hitSlot === "door1" || hitSlot === "door2") {
         hl = { line: hitSlot === "door1" ? 1 : 2, part: hitSlot, reason: diff.kind === "put" ? "門牌連結已啟用" : "門牌取下已失效" };
