@@ -75,3 +75,27 @@ test('整份資料：格式、找不到的房、沒套上與指紋不同、Castl
   const castle = MapCheck.castle(['斷路：pro-01/court.x → 不存在的房 zz', '待辦清單過期']);
   assert.deepEqual(castle.map(i => [i.level, i.code, i.room]), [['red', 'castle', 'court'], ['red', 'castle', undefined]]);
 });
+
+test('盡頭石牆旁邊只剩一條縫、機關位置看不到：提醒', () => {
+  assert.deepEqual(codes(room([{ x: 130 }], { edgeSides: [{ right: false, top: 0 }] })), ['edge-near']);
+  assert.deepEqual(codes(room([{ x: 1000 }], { hidden: true })), ['unchecked']);
+  assert.deepEqual(codes(room([{ x: 1000 }], { hidden: true, exits })), ['split'], '已經有紅色就不重複提醒');
+  assert.deepEqual(codes(room([{ x: 1000, top: 370 }], { hidden: true })), ['jumpable'], '跳得過的不提醒');
+});
+
+test('跳得過的高度：160 過、180 不過；提示不露出英文代號', () => {
+  assert.ok(!codes(room([{ x: 1000, top: 310 }], { exits })).includes('split'));
+  assert.ok(codes(room([{ x: 1000, top: 290 }], { exits }), 'red').includes('split'));
+  for (const type of ['hourglass', 'ctl', 'c1stone', 'hall-nest', 'giant-spot', 'fr-guard-door'])
+    for (const i of MapCheck.room(room([{ x: 1000 }], { exits: [exits[0]], targets: [{ type, x: 1010, y: 470 }, { type, x: 1500, y: 470 }] }))) assert.doesNotMatch(i.text, /[a-wyz]{2}/, i.text);
+});
+
+test('格式：指紋一定要是文字；重套之前會先復原，牆不會越疊越多', () => {
+  const edit = { op: 'add', kind: 'wall', id: 'edit-wall-1', to: { x: 500, top: 0, art: 'stone' } };
+  assert.equal(MapEdits.validate({ r: { base: ['0123abcd'], edits: [edit] } }).length, 1);
+  const rooms = { r: { width: 1000, things: [{ type: 'lamp', id: 'a', x: 1 }] } }, data = { r: { base: MapEdits.fingerprint(rooms.r), edits: [edit] } };
+  MapEdits.apply(rooms, data); MapEdits.apply(rooms, data);
+  assert.equal(rooms.r.things.length, 2);
+  MapEdits.apply(rooms, {});
+  assert.deepEqual(rooms.r, { width: 1000, things: [{ type: 'lamp', id: 'a', x: 1 }] });
+});

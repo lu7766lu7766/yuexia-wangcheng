@@ -122,7 +122,7 @@ const MapEdits={
     for(const key of keys){
       if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)){errs.push("房號不對："+key.slice(0,40));continue}
       const entry=data[key];
-      if(!plain(entry)||!only(entry,["base","edits"])||!/^[0-9a-f]{8}$/.test(entry.base)||!Array.isArray(entry.edits)){errs.push(key+"：要有 base（指紋）和 edits（清單）");continue}
+      if(!plain(entry)||!only(entry,["base","edits"])||typeof entry.base!=="string"||!/^[0-9a-f]{8}$/.test(entry.base)||!Array.isArray(entry.edits)){errs.push(key+"：要有 base（指紋）和 edits（清單）");continue}
       if(entry.edits.length>100){errs.push(key+"：一間房最多 100 項");continue}
       const ids=new Set();
       entry.edits.forEach((e,i)=>{

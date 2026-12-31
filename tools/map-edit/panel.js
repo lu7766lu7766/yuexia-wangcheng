@@ -25,6 +25,8 @@ for(const name of ["localStorage","sessionStorage"]){
 const PREFS="mapedit-prefs";
 const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true},
   (()=>{try{return JSON.parse(realStore.getItem(PREFS)||"{}")}catch(e){return {}}})());
+/* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份 */
+const DRAFT="mapedit-draft:"+(BOOT.folder||"");
 const remember=()=>{try{realStore.setItem(PREFS,JSON.stringify(prefs))}catch(e){}};
 
 /* 按鈕和輸入框要蓋過遊戲的鐵牌樣式（ui-v95.css 寫在 @layer ui95 裡）：比它早宣告的層，!important 才贏 */
@@ -71,6 +73,19 @@ async function waitFor(test,ms=60000){
   while(!test()){if(Date.now()>end)throw Error("等太久了");await sleep(80)}
 }
 function say(msg,bad){const el=$$("#me-status");el.textContent=msg;el.classList.toggle("bad",!!bad)}
+function keepDraft(){
+  try{if(dirty())realStore.setItem(DRAFT,JSON.stringify({saved,data:text()}));else realStore.removeItem(DRAFT)}catch(e){}
+}
+/* 開機時：有上次沒存的修改就問要不要接回來 */
+function takeDraft(){
+  let d=null;
+  try{d=JSON.parse(realStore.getItem(DRAFT)||"null");if(d&&(typeof d.data!=="string"||MapEdits.validate(JSON.parse(d.data)).length))d=null}catch(e){d=null}
+  const back=d&&d.data!==saved&&confirm("上次有修改還沒存檔。\n要接回上次沒存的修改嗎？\n"+
+    (d.saved!==saved?"（存檔後來在別的地方改過，接回來會換成你上次的版本，請再看一次。）\n":"")+"\n按「取消」就不要那些修改了。");
+  if(!back){keepDraft();return false}
+  past.push(JSON.stringify(MAP_EDITS));replaceData(d.data);commit();
+  return true;
+}
 
 /* ===== 四、修改、復原、重做 ===== */
 function replaceData(json){
@@ -90,12 +105,15 @@ function change(key,fn){
 function commit(){
   MapEdits.apply(ZONES.rooms);
   if(selected&&!wallsOf(selected.room).some(e=>e.id===selected.id))selected=null;
-  refreshWalls();listDirty=true;check();render();
+  refreshWalls();keepDraft();listDirty=true;check();render();
   say(dirty()?"改好了，還沒存檔。":"跟存檔一樣。");
 }
 function travel(from,to){
   if(!ready||!from.length)return;
-  to.push(JSON.stringify(MAP_EDITS));replaceData(from.pop());commit();
+  const was=JSON.stringify(MAP_EDITS),old=JSON.parse(was);
+  to.push(was);replaceData(from.pop());commit();
+  const other=[...new Set([...Object.keys(old),...Object.keys(MAP_EDITS)])].filter(k=>k!==curKey()&&JSON.stringify(old[k])!==JSON.stringify(MAP_EDITS[k]));
+  if(other.length)say("剛才改的是別間：「"+other.map(roomName).join("、")+"」。"+(dirty()?"還沒存檔。":""));
 }
 function undo(){travel(past,future)}
 function redo(){travel(future,past)}
@@ -116,6 +134,18 @@ function refreshWalls(){
     const d={base:GROUND_Y,...raw};
     q.things.push(Object.assign(MapEdits.wallPart(q,d),{id:d.id,type:d.type,x:d.x,base:d.base,def:d}));
   }
+  settleHero();
+}
+/* 牆砌到主角身上：把主角放到最近一個站得下的地方，不可以一路擠出房間、擠進盡頭石牆或缺口 */
+function settleHero(){
+  const h=battleScene?.hero,q=battleScene?.quest,d=ZONES.rooms[q?.key];
+  if(!h?.body||!d||!q.walls)return;
+  const away=MapEdits.WALL.half+23,width=d.width||1170,edge=EdgeWall.sides(q.key);
+  const lo=edge.some(e=>!e.right)?70:30,hi=width-(edge.some(e=>e.right)?70:30);
+  const hits=q.walls.filter(w=>w.edit&&w.on()),stuck=x=>hits.some(w=>Math.abs(w.x-x)<away-1);
+  if(!stuck(h.x)&&h.x>=0&&h.x<=width)return;
+  const spots=[lo,hi,...hits.flatMap(w=>[w.x-away,w.x+away])].filter(x=>x>=lo&&x<=hi&&!stuck(x)&&!q.overGap(x));
+  if(spots.length)q.place(spots.reduce((a,b)=>Math.abs(b-h.x)<Math.abs(a-h.x)?b:a),Math.min(GROUND,h.body.bottom));
 }
 
 /* ===== 五、補牆 ===== */
@@ -172,12 +202,12 @@ async function enter(key,keep){
     applyProgress();FOES.off=!prefs.mobs;applyPowers();
     Zones.enter(key,"",keep);
     await waitFor(()=>battleScene?.quest&&battleScene.quest!==old&&battleScene.quest.key===key&&battleScene.hero?.body&&!enteringExplore);
-    prefs.room=key;remember();
+    prefs.room=key;remember();settleHero();
     say("進到「"+roomName(key)+"」了。");
   }catch(e){say("進不去這間："+e.message,true)}
   busy=false;listDirty=true;check();render();
 }
-const reenter=()=>{const h=battleScene?.hero,key=curKey();if(h&&key)enter(key,{startX:Math.round(h.x),startY:Math.round(h.body.bottom),walked:true})};
+const reenter=()=>{const h=battleScene?.hero,key=curKey();if(h&&key)enter(key,{startX:Math.round(Math.max(30,Math.min((curRoom()?.width||1170)-30,h.x))),startY:Math.round(h.body.bottom),walked:true})};
 
 /* ===== 七、檢查與畫面標記 ===== */
 function check(){
@@ -229,9 +259,9 @@ async function save(){
   saving=true;say("存檔中…");
   const sent=text();
   try{
-    rev=(await post("/api/save",{base:rev,data:MAP_EDITS})).rev;saved=sent;
+    rev=(await post("/api/save",{base:rev,data:MAP_EDITS})).rev;saved=sent;keepDraft();
     say(reds?"存好了。還有紅色問題，先不要上線。":"存好了。",!!reds);
-  }catch(e){say("沒有存成功："+e.message+"（黑色視窗還開著嗎？）",true)}
+  }catch(e){say("沒有存成功："+(e instanceof TypeError?"連不到編輯器，黑色視窗還開著嗎？":e.message)+"（修改還留著，重新整理後可以接回來）",true)}
   saving=false;render();
 }
 async function report(){
@@ -377,7 +407,9 @@ function panelKey(e){
   if(e.isComposing||e.keyCode===229)return; /* 中文輸入法選字時的 Enter 不算送出 */
   if(e.code==="Escape"){e.preventDefault();e.target.blur();return}
   if(e.code!=="Enter")return;
-  if(id==="me-search"){const first=$$("#me-list button");if(first){e.target.blur();enter(first.dataset.room)}}
+  if(id==="me-search"){const want=query.trim().toLowerCase(),buttons=[...panel.querySelectorAll("#me-list button")];
+    const first=buttons.find(b=>b.dataset.room===want)||buttons[0]; /* 房號打得一模一樣的優先 */
+    if(first){e.target.blur();enter(first.dataset.room)}}
   else if(id==="me-problem")report();
 }
 function build(){
@@ -430,7 +462,8 @@ async function start(){
     await waitFor(()=>battleScene?.quest?.key&&battleScene.hero?.body&&!enteringExplore);
     ready=true;saved=text();
     await enter(ZONES.rooms[prefs.room]?prefs.room:"court");
-    say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"走到有問題的地方，按「在這裡補牆」。");
+    if(takeDraft())say("接回上次沒存的修改了。看過沒問題就按「存檔」。");
+    else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"走到有問題的地方，按「在這裡補牆」。");
     setInterval(tick,250);
   }catch(e){console.error(e);say("遊戲沒有開成功："+e.message+"。請重新整理。",true)}
 }

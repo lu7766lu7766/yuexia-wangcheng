@@ -19,7 +19,8 @@ async function editor(t) {
   const page = await context.newPage(), errors = [], outside = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('dialog', d => d.accept());
+  page.asked = []; page.refuse = null; /* 對話框一律按確定，除非 page.refuse 對得上 */
+  page.on('dialog', d => { page.asked.push(d.message()); return page.refuse?.test(d.message()) ? d.dismiss() : d.accept(); });
   page.on('request', r => { if (!r.url().startsWith(base) && !/^(data|blob):/.test(r.url())) outside.push(r.url()); });
   t.after(() => { assert.deepEqual(errors, []); assert.deepEqual(outside, [], '編輯器不連外面'); });
   await page.goto(base);
@@ -150,7 +151,7 @@ test('補牆 → 走不過去 → 微調 → 存檔 → 重開還在 → 刪除�
 
   /* 平常的存檔一個字都沒動 */
   const real = await page.evaluate(() => Object.fromEntries(Object.keys(window.__real).map(k => [k, window.__real.getItem(k)])));
-  assert.deepEqual(Object.keys(real).sort(), ['mapedit-prefs', 'wangcheng-auto']);
+  assert.deepEqual(Object.keys(real).filter(k => !k.startsWith('mapedit-')), ['wangcheng-auto']);
   assert.equal(real['wangcheng-auto'], 'sentinel');
 });
 
@@ -215,4 +216,114 @@ test('遊戲本身：鏡射房座標正確、空資料全城不變、repo 的修
   assert.equal(out.empty, true);
   assert.deepEqual(out.castle, []);
   for (const [key, m] of Object.entries(out.mirrored)) assert.deepEqual([m.report, m.moved, m.wall, m.restored], [[], true, [500], true], key);
+});
+
+test('牆一路推到房間邊也不會把主角擠出去；沒存的修改重開接得回來，按取消就丟掉', { timeout: 240000 }, async t => {
+  const { page, edits } = await editor(t);
+  const inside = async why => { const x = await page.evaluate(() => battleScene.hero.x); assert.ok(x >= 30 && x <= await page.evaluate(() => ZONES.rooms[battleScene.quest.key].width - 30), why + ' x=' + x); return x; };
+  const clear = () => page.evaluate(() => battleScene.quest.walls.filter(w => w.edit).every(w => Math.abs(w.x - battleScene.hero.x) >= w.half + 20));
+  for (const [key, from, press, face] of [['trunk-upper', 100, 'ArrowLeft', 1], ['trunk-upper', -100, 'ArrowRight', -1], ['cloud-pier', 200, 'ArrowLeft', 1]]) {
+    await goRoom(page, key);
+    await page.evaluate(([x, face]) => { battleScene.quest.place(x < 0 ? ZONES.rooms[battleScene.quest.key].width + x : x); battleScene.face = face; }, [from, face]);
+    await frames(page, 6);
+    await page.click('#me-add');
+    for (let i = 0; i < 16; i++) { await page.keyboard.press(press); await frames(page, 2); }
+    await frames(page, 20);
+    await inside(key + ' ' + press); assert.ok(await clear(), key + ' 人不在牆裡');
+    await page.click('#me-again'); await inRoom(page, key); await frames(page, 20);
+    await inside(key + ' 重進'); assert.ok(await clear(), key + ' 重進後人不在牆裡');
+  }
+  /* 沒存檔就重新整理：問過之後接回來，還可以復原 */
+  const before = (await state(page)).data, count = Object.values(before).flatMap(r => r.edits).length;
+  assert.equal(count, 3);
+  assert.ok(fs.readFileSync(edits, 'utf8').includes('const MAP_EDITS={};'), '還沒存檔');
+  page.asked.length = 0;
+  await page.reload();
+  await page.waitForFunction(() => /接回上次沒存的修改了/.test(document.getElementById('me-status')?.textContent || ''), null, { timeout: 90000 });
+  assert.ok(page.asked.some(m => /要接回上次沒存的修改嗎/.test(m)), page.asked.join());
+  assert.deepEqual((await state(page)).data, before);
+  assert.ok((await page.textContent('#me-save')).includes('●'));
+  /* 按取消：丟掉，下次不再問 */
+  page.refuse = /要接回/;
+  await page.reload(); await ready(page);
+  assert.deepEqual((await state(page)).data, {});
+  page.refuse = null; page.asked.length = 0;
+  await page.reload(); await ready(page);
+  assert.ok(!page.asked.some(m => /要接回/.test(m)));
+});
+
+test('檢查說跳得過的高度，三個職業真的跳得過；再高一格就過不去', { timeout: 240000 }, async t => {
+  const { page } = await editor(t);
+  const limit = await page.evaluate(() => MapCheck.JUMP);
+  await goRoom(page, 'trunk-upper');
+  await page.evaluate(() => { battleScene.quest.place(700); battleScene.face = 1; });
+  await frames(page, 6);
+  await page.click('#me-add'); await page.click('#me-part');
+  const wallX = (await state(page)).walls[0].x;
+  const height = async () => 470 - (await state(page)).data['trunk-upper'].edits[0].to.top;
+  /* 往右跑、在不同的距離起跳，回傳有沒有翻過去 */
+  const jumps = async () => {
+    for (const lead of [60, 80, 100, 120, 140]) {
+      await page.evaluate(x => { document.activeElement?.blur(); battleScene.quest.place(x); battleScene.face = 1; battleScene.invulnUntil = 1e12; }, wallX - 280);
+      await frames(page, 6);
+      await page.keyboard.down('ArrowRight');
+      await page.waitForFunction(x => battleScene.hero.x >= x, wallX - lead, { polling: 'raf', timeout: 20000 });
+      await page.keyboard.down('Space');
+      await page.waitForFunction(() => battleScene.hero.body.bottom < 440, null, { polling: 'raf', timeout: 20000 });
+      await page.waitForFunction(() => battleScene.hero.body.bottom >= 469 || battleScene.hero.body.blocked.down, null, { polling: 'raf', timeout: 20000 });
+      await page.keyboard.up('Space');
+      const over = await page.evaluate(x => battleScene.hero.x > x, wallX);
+      if(process.env.DBG)console.log(await height(),lead,over,await page.evaluate(()=>battleScene.hero.x));
+      await page.keyboard.up('ArrowRight');
+      if (over) return true;
+    }
+    return false;
+  };
+  for (const job of ['mechanic', 'appraiser', 'builder']) {
+    await page.click('[data-job="' + job + '"]');
+    await page.waitForFunction(job => battleScene?.cfg?.jobKey === job && battleScene.quest?.key === 'trunk-upper' && !enteringExplore && !document.getElementById('me-add').disabled, job, { timeout: 40000 });
+    await page.click('[data-wall="edit-wall-1"]');
+    while (await height() > limit) await page.click('#me-lower');
+    while (await height() < limit) await page.click('#me-higher');
+    assert.equal(await height(), limit);
+    assert.equal(await jumps(), true, job + ' ' + limit);
+    await page.click('[data-wall="edit-wall-1"]'); await page.click('#me-higher');
+    assert.equal(await jumps(), false, job + ' ' + await height());
+  }
+});
+
+test('全城每個機關、每個起點：用整面牆跟入口隔開，一定標紅；看不到零件的機關房至少提醒', { timeout: 120000 }, async t => {
+  const { page } = await editor(t);
+  const out = await page.evaluate(() => {
+    const G = 470, bad = [], silent = [], n = { things: 0, spawns: 0, rooms: 0 }, room = (ctx, x) => MapCheck.room({ ...ctx, walls: [{ id: 'edit-wall-1', x, top: 0 }] });
+    const between = (ctx, x, list) => { /* 最近的入口跟它中間放得下一道牆的位置 */
+      const near = list.map(e => e.x).filter(e => Math.abs(e - x) > 2 * (MapCheck.HALF + MapCheck.HERO)).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
+      return near === undefined ? null : Math.round((near + x) / 2);
+    };
+    for (const key of Object.keys(ZONES.rooms)) {
+      const d = ZONES.rooms[key]; if (d.arena || !Castle.zoneOf(key)) continue;
+      const ctx = MapCheck.context(key), entries = [...ctx.exits, ...ctx.doors, ...ctx.landings]; n.rooms++;
+      for (const th of d.things || []) {
+        const x = Number.isFinite(th.x) ? th.x : th.x1;
+        if (!Number.isFinite(x) || x < 0 || x > ctx.width || MapCheck.DECOR.test(th.type) || (th.base ?? G) < 0) continue;
+        const at = between(ctx, x, entries); if (at === null) continue;
+        n.things++;
+        if (!room(ctx, at).some(i => i.level === 'red')) bad.push(key + ' ' + th.type + ' x=' + x + ' 牆=' + at);
+      }
+      for (const x of MapCheck.spawns(key)) {
+        const at = between(ctx, x, entries.filter(e => e.x !== x)); if (at === null) continue;
+        n.spawns++;
+        if (!room(ctx, at).some(i => i.level === 'red')) bad.push(key + ' 起點 x=' + x + ' 牆=' + at);
+      }
+      if (d.solve) for (let x = 60; x < ctx.width - 60; x += 90) if (!room(ctx, x).length) silent.push(key + ' ' + x);
+    }
+    const levels = Object.fromEntries([['cloud-pier', 400], ['frames-8', 1000], ['reply-4', 1100], ['reply-4', 1350], ['reply-7', 140], ['reply-7', 230]].map(([key, x]) => [key + ' ' + x, room(MapCheck.context(key), x).map(i => i.level + ':' + i.code)]));
+    const decor = ['ctl', 'c1stone', 'cut', 'telegraph', 'run-tablet', 'run-note', 'c1-title', 'c1-title-block'].filter(type => MapCheck.DECOR.test(type));
+    return { bad, silent, n, levels, decor, pier: MapCheck.spawns('cloud-pier') };
+  });
+  t.diagnostic(JSON.stringify([out.n, out.levels]));
+  assert.deepEqual(out.bad, []); assert.deepEqual(out.silent, []); assert.deepEqual(out.decor, []);
+  assert.deepEqual(out.pier, [120, 260], '電腦、手機開始時站的位置');
+  assert.ok(out.n.things > 300 && out.n.spawns > 3, JSON.stringify(out.n));
+  for (const [where, list] of Object.entries(out.levels)) assert.ok(where.startsWith('frames-8') ? list.length : list.some(l => l.startsWith('red')), where + ' ' + list);
 });
