@@ -124,7 +124,7 @@ function birdPostPart(room,d){
       if(open()){room.say0("信都送到了，信鳥在休息。");return}
       if(lit()){room.say0("這封回信已經收到了，還差另一封。");return}
       if(!BirdLogic.send(bird)){if(bird.state!=="seek")room.say0("信鳥還沒回來，在燈旁邊等牠。");return}
-      playSfx("bird-chirp");playSfx("wing-flap");crowAt=BIRD.crowGap;
+      playSfx("dove-coo");playSfx("dove-wing");crowAt=BIRD.crowGap;
       if(!told){told=true;room.say0("信鳥出發了！留在鳥架旁邊，等牠把回信帶回來。")}
     },
     /* 倒下重來、門開了：烏鴉散掉 */
@@ -136,9 +136,9 @@ function birdPostPart(room,d){
       if(crowAt>=0&&(crowAt-=sec)<0)callCrows();
       const ev=BirdLogic.step(bird,sec,near(),bird.state==="back"&&crows().some(m=>Math.hypot(m.x-bird.x,m.y-bird.y)<BIRD.scare));
       if(ev==="in"){glow(bird.x,bird.y,1.4);playCue("prop-stamp",1.5)}
-      else if(ev==="back"){playSfx("bird-chirp",{rate:1.15});playSfx("wing-flap",{rate:1.1})}
-      else if(ev==="scare"){playSfx("bird-chirp",{rate:1.5});s.floatText(bird.x,bird.y-40,"嚇到了！",T.css,20);room.say0("烏鴉來搶信！把牠們打退，信鳥才飛得回來。")}
-      else if(ev==="seek"){playSfx("bird-chirp",{rate:.8});room.say0("信鳥回來了，可是找不到你！快回鳥架旁邊。")}
+      else if(ev==="back"){playSfx("dove-coo",{rate:1.15});playSfx("dove-wing",{rate:1.1})}
+      else if(ev==="scare"){playSfx("dove-coo",{rate:1.3});s.floatText(bird.x,bird.y-40,"嚇到了！",T.css,20);room.say0("烏鴉來搶信！把牠們打退，信鳥才飛得回來。")}
+      else if(ev==="seek"){playSfx("dove-coo",{rate:.8});room.say0("信鳥回來了，可是找不到你！快回鳥架旁邊。")}
       else if(ev==="gone")room.say0("等不到人，信鳥把回信帶回去了。再放一次，這次等牠回來。");
       else if(ev==="got"){playCue("loot-get");glow(d.x,py-20,1.6);gate()?.receive(d.id,d.x,py-20,tone)}
       /* 圖跟著狀態走 */

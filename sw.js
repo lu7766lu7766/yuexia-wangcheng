@@ -1328,6 +1328,9 @@ const OFFLINE_ASSETS = [
   "assets/sfx90/giant-sit-1.wav",
   "assets/sfx90/wing-flap-1.wav",
   "assets/sfx90/bird-chirp-1.wav",
+  "assets/sfx98/dove-coo-1.wav",
+  "assets/sfx98/dove-coo-2.wav",
+  "assets/sfx98/dove-wing-1.wav",
   "assets/sfx90/gauge-steam-1.wav",
 ];
 
