@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v96 重做盲聽被挑出來的八組音效：揮鎚像打鼓、暴擊像敲鐵罐、存檔燈像硬幣鈴、怪揮刀太尖、預兆像布料聲。
+"""v96 重做盲聽被挑出來的十組音效：揮鎚像打鼓、暴擊像敲鐵罐、存檔燈像硬幣鈴、怪揮刀太尖、預兆像布料聲、擋下與輕碰太尖、蟲怪受傷刺耳。
 素材＝VCSL 與 VSCO 2 CE 的真實錄音（CC0：大鼓、鐵砧、管鐘、鑼、豎琴）＋濾波噪音；響度對齊舊檔，換了不必重調混音。
 
     SMP=<取樣資料夾> python tools/sfx96-make.py        寫到 assets/sfx96/"""
@@ -85,11 +85,27 @@ def loot(i):                                                                # �
     return mixdown(.6, (cloth / np.abs(cloth).max(), 0, .6), (h[0], .03, .6), (h[1], .11, 1))
 
 
-SET = {'swing-hammer': (swing, 4), 'hit-hammer': (hit, 4), 'crit': (crit, 2), 'save-chime': (save, 1), 'foe-blade': (blade, 4), 'foe-warn': (warn, 2), 'loot-get': (loot, 1)}
+def guard(i):                                                               # 打在盾上：厚木板包鐵，悶而重，不叮
+    d = smp(sorted(glob.glob(glob.escape(D) + 'Frame Drum/HDrumL_Hit_*.wav'))[i], (-4, -6, -3)[i], .3); d = lp(d, 1400) * dec(len(d), .06, .0005); n = int(.2 * SR); wood = bp(R.standard_normal(n), 380, 1300) * dec(n, .016, .0004)
+    an = lp(smp(I + f'Anvil/Anvil_Hit{i + 1}_v1_rr1_Mid.wav', -21, .3), 1100); an *= dec(len(an), .07); return mixdown(.36, (d / np.abs(d).max(), 0, 1), (wood / np.abs(wood).max(), 0, .7), (an / np.abs(an).max(), .003, .28))
+
+
+def light(i):                                                               # 輕輕碰到：指節敲石頭
+    n = int(.18 * SR); a = bp(R.standard_normal(n), (420, 520, 360)[i], (1500, 1700, 1300)[i]) * dec(n, .014, .0004); b = lp(R.standard_normal(n), 420) * dec(n, .035, .001); return mixdown(.2, (a / np.abs(a).max(), 0, 1), (b / np.abs(b).max(), 0, .7))
+
+
+def bug(i):                                                                 # 蜘蛛受傷：甲殼凹進去、裡面是濕的；不要尖叫
+    n = int(.24 * SR); t = np.arange(n) / SR; y = np.zeros(n)
+    for q, g in ((0, 1), (.021, .6), (.05 + .01 * i, .45)): m = n - int(q * SR); y[n - m:] += bp(R.standard_normal(m), 600, 1800) * dec(m, .007, .0004) * g
+    f = (520 - 60 * i) * np.exp(-t * 5) + 90; wet = np.sin(2 * np.pi * np.cumsum(f) / SR) * (.6 + .4 * np.sin(2 * np.pi * 43 * t)) * dec(n, .05, .008); gush = bp(R.standard_normal(n), 250, 1100) * dec(n, .06, .015)
+    return mixdown(.26, (y / np.abs(y).max(), 0, .9), (wet, .004, .45), (gush / np.abs(gush).max(), .01, .6))
+
+
+SET = {'swing-hammer': (swing, 4), 'hit-hammer': (hit, 4), 'crit': (crit, 2), 'save-chime': (save, 1), 'foe-blade': (blade, 4), 'foe-warn': (warn, 2), 'loot-get': (loot, 1), 'guard': (guard, 3), 'light': (light, 3), 'foe-bug-hurt': (bug, 2)}
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for name, (f, k) in SET.items():
-        ref = float(np.mean([chk.loud250(*chk.load(p)[:2]) for p in sorted(OLD.glob(f'{name}-[0-9].wav'))]))
+        ref = -13.0 if name == 'foe-bug-hurt' else float(np.mean([chk.loud250(*chk.load(p)[:2]) for p in sorted(OLD.glob(f'{name}-[0-9].wav'))]))
         for i in range(k):
             y = f(i); y = hp(y, 45); y -= y.mean(); q = int(.03 * SR); y[-q:] *= np.linspace(1, 0, q)
             for _ in range(5):                                              # 對齊舊檔響度；太尖的峰用軟限幅收住

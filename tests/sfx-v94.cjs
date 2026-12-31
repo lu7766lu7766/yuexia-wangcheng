@@ -50,14 +50,14 @@ test('新增聲音都有登記、總量 3 MB 內、有列進離線清單、不�
   let bytes = 0;
   const sw = read('sw.js');
   for (const key of keys) {
-    assert.equal(SFX_FILES[key]?.v, 94, key);
+    assert.ok([94, 96].includes(SFX_FILES[key]?.v), key);
     assert.equal(SFX_FILES[key].g, 1, key + ' 要在進場後背景抓');
     for (let i = 1; i <= SFX_FILES[key].n; i++) {
       bytes += fs.statSync(sfxFile(key, i)).size;
-      assert.ok(sw.includes(`assets/sfx94/${key}-${i}.wav`), key + ' 不在 sw.js');
+      assert.ok(sw.includes(`assets/sfx${SFX_FILES[key].v}/${key}-${i}.wav`), key + ' 不在 sw.js');
     }
   }
-  assert.equal(fs.readdirSync(path.join(root, 'assets/sfx94')).length, keys.reduce((n, k) => n + SFX_FILES[k].n, 0));
+  assert.equal(fs.readdirSync(path.join(root, 'assets/sfx94')).length, keys.filter(k => SFX_FILES[k].v === 94).reduce((n, k) => n + SFX_FILES[k].n, 0));
   assert.ok(bytes <= 3 * 1024 * 1024, bytes + ' bytes');
 });
 
