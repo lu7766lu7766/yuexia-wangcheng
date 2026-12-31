@@ -1196,7 +1196,6 @@ const OFFLINE_ASSETS = [
   "assets/hd86/rail-bridge.webp",
   "assets/hd86/rail-dead.webp",
   "assets/hd86/rail.webp",
-  "assets/hd86/recall-bell.webp",
   "assets/hd86/roster-old.webp",
   "assets/hd86/roster.webp",
   "assets/hd86/sign-fake.webp",

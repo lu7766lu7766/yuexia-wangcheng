@@ -704,7 +704,7 @@
     const id = state.room;
 
     if (id === 2) {
-      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先搖回車鈴退回。" };
+      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先扳桿子把車叫回來。" };
       const w = walkGraph(state, "start", { stopKinds: ["station"] });
       const ok = w.endNodeId === "sB";
       return {
@@ -717,7 +717,7 @@
     }
 
     if (id === 3) {
-      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先搖回車鈴退回。" };
+      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先扳桿子把車叫回來。" };
       const w = walkGraph(state, "start", { stopKinds: ["station"] });
       const ok = w.endNodeId === "sS";
       return {
@@ -763,11 +763,11 @@
           message: cityOk ? `城對了，停在同一座城（${w.endNode.city}）的另一間房：${w.endNode.room}（${code}）。` : `停在 ${w.endNode.city} 的 ${w.endNode.room}（${code}）。`
         };
       }
-      return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車停在站裡，先搖回車鈴退回。" };
+      return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車停在站裡，先扳桿子把車叫回來。" };
     }
 
     if (id === 5) {
-      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先搖回車鈴退回。" };
+      if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先扳桿子把車叫回來。" };
       const w = walkGraph(state, "start", { stopKinds: ["station"] });
       if (w.blockedReason === "need_roster") {
         return {
@@ -815,7 +815,7 @@
         }
         return {
           outcome: "blocked", stop: w.endNodeId, playerTo: w.endNodeId, path: w.path, segments: w.edges,
-          loop: false, durationMs: w.durationMs, events: ["dead_end"], message: `西岸軌道停在「${w.endNode.label}」，搖回車鈴退回。`
+          loop: false, durationMs: w.durationMs, events: ["dead_end"], message: `西岸軌道停在「${w.endNode.label}」，再扳發車桿叫車回來。`
         };
       }
       if (state.player === "east") {
@@ -843,14 +843,14 @@
           playerTo: w.blockedReason === "return_locked" ? "eastDead" : w.endNodeId,
           path: w.path, segments: w.edges, loop: false, durationMs: Math.max(MS_PER_CELL, w.durationMs),
           events: ["dead_end"],
-          message: w.blockedReason === "return_locked" ? "回程鎖還沒打開！先去東岸回程鎖台開鎖。" : `東岸軌道停在「${w.endNode.label}」，搖回車鈴退回。`
+          message: w.blockedReason === "return_locked" ? "回程鎖還沒打開！先去東岸回程鎖台開鎖。" : `東岸軌道停在「${w.endNode.label}」，再扳發車桿叫車回來。`
         };
       }
       return { outcome: "parked", stop: state.player, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "先操作回程鎖台或退回月台。" };
     }
 
     /* id === 8 */
-    if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先搖回車鈴退回。" };
+    if (state.cart !== "start") return { outcome: "parked", stop: state.cart, path: [], segments: [], loop: false, durationMs: 0, events: [], message: "車還停在站裡，先扳桿子把車叫回來。" };
     const order = R8_ORDERS[Math.min(state.bridge, R8_ORDERS.length - 1)];
     const w = walkGraph(state, "start", { stopKinds: ["station"] });
     const station = w.endNode;
@@ -860,7 +860,7 @@
       return {
         outcome: "fake", stop: station.id, station, stationNo: String(cityNo), clues,
         path: w.path, segments: w.edges, loop: false, durationMs: w.durationMs,
-        events: ["fake"], message: `冒牌站「${station.label}」！跳出小怪，打完可搖回車鈴退回。`
+        events: ["fake"], message: `冒牌站「${station.label}」！跳出小怪，打完再扳發車桿叫車回來。`
       };
     }
     if (clues.matchesTarget) {

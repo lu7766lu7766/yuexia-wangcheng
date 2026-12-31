@@ -62,32 +62,34 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
   assert.deepEqual(r.count, { 'pro-01': 8, 'pro-02': 5, 'pro-03': 7, 'pro-04': 7, 'pro-05': 7, trunk: 1, ch1: 2, 'ch1-stack': 5, 'ch1-frames': 5, 'ch1-giant': 5 });
 });
 
-test('每一盞燈的房間都進得去、燈有立起來、走到燈前會亮', { timeout: 300000 }, async t => {
+test('每一間都進得去、走到燈前會亮；有機關要解的房間地上不放燈，一進門就記住', { timeout: 300000 }, async t => {
   const page = await open(t);
   await page.evaluate(() => { TRIAL.on = true; });
-  const keys = await page.evaluate(() => Object.keys(SAVE_LAMPS));
+  const keys = await page.evaluate(() => Object.keys(SAVE_LAMPS)), quiet = [];
   for (const key of keys) {
     await page.evaluate(k => Zones.enter(k, '', { startX: SAVE_LAMPS[k] }), key);
     await page.waitForFunction(k => battleScene?.quest?.key === k && Castle.world().lamps?.includes(k), key, { timeout: 30000 });
-    const r = await page.evaluate(k => ({ x: battleScene.quest.saveLamp.x, lit: battleScene.quest.saveLamp.lit, sp: Castle.world().savepoint.room }), key);
-    assert.deepEqual(r, { x: await page.evaluate(k => SAVE_LAMPS[k], key), lit: true, sp: key }, key);
+    const r = await page.evaluate(k => ({ x: battleScene.quest.saveLamp.x, lit: battleScene.quest.saveLamp.lit, sp: Castle.world().savepoint.room, drawn: battleScene.children.list.some(o => /^save-lamp/.test(o.texture?.key || '')), reset: battleScene.quest.resettable() }), key);
+    assert.deepEqual(r, { x: await page.evaluate(k => SAVE_LAMPS[k], key), lit: true, sp: key, drawn: !r.reset, reset: r.reset }, key);
+    if (r.reset) quiet.push(key);
   }
+  assert.ok(quiet.length >= 15 && quiet.includes('map-5') && quiet.includes('map-8'), quiet.join());
 });
 
 test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到那盞燈，血魔補滿、解開的機關與寶物都在、怪重生', { timeout: 150000 }, async t => {
   const page = await open(t);
   await page.evaluate(() => { window.__toast = []; const old = journalSaved; journalSaved = text => { if (text) window.__toast.push(text); old(text); }; });
-  await start(page, 'pro-01', 'bridge');
+  await start(page, 'pro-01', 'court');
   assert.deepEqual(await castle(page), { savepoint: null, lamps: [] });
   await shot(page, 'desktop-1-unlit');
-  await walkTo(page, 400);
-  await page.waitForFunction(() => Castle.world().lamps?.includes('bridge'));
+  await walkTo(page, 430);
+  await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   assert.equal(await page.evaluate(() => $('journalSaved').hidden + ':' + $('journalSaved').textContent), 'false:已存檔');
   await shot(page, 'desktop-2-lit');
-  assert.deepEqual(await castle(page), { savepoint: { kind: 'lamp', zone: 'pro-01', room: 'bridge' }, lamps: ['bridge'] });
+  assert.deepEqual(await castle(page), { savepoint: { kind: 'lamp', zone: 'pro-01', room: 'court' }, lamps: ['court'] });
   const stored = () => page.evaluate(() => { const a = readAuto(); return a?.data.classes[a.data.cls].castle; });
-  assert.deepEqual((await stored())?.savepoint, { kind: 'lamp', zone: 'pro-01', room: 'bridge' }, '點燈當下就自動存檔');
-  await walkTo(page, 250); await walkTo(page, 520);
+  assert.deepEqual((await stored())?.savepoint, { kind: 'lamp', zone: 'pro-01', room: 'court' }, '點燈當下就自動存檔');
+  await walkTo(page, 280); await walkTo(page, 550);
   assert.deepEqual(await page.evaluate(() => window.__toast), ['已存檔'], '走過亮著的燈不重複跳訊息');
 
   /* 存一點進度，走到別房，重新整理 */
@@ -97,16 +99,16 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; continueGame(); });
   await inRoom(page, 'water2');
   const before = await page.evaluate(() => ({ exp: JSON.stringify(S.exp), own: S.loot.own.length, equip: S.equipment.length }));
-  await page.evaluate(() => { CastleRun.mobRespawn.set('bridge', new Map([[0, 1e15], [1, 1e15]])); battleScene.mana = 3; });
+  await page.evaluate(() => { CastleRun.mobRespawn.set('court', new Map([[0, 1e15], [1, 1e15]])); battleScene.mana = 3; });
   await die(page);
   await shot(page, 'desktop-3-down');
-  await inRoom(page, 'bridge');
+  await inRoom(page, 'court');
   const after = await page.evaluate(() => {
     const s = battleScene, w = zoneWorld('pro-01');
     return { x: Math.round(s.hero.x), full: s.hp === s.maxhp && s.mana === (s.maxMana || 100), solved: ['bridge', 'water1'].every(f => w.solved.includes(f)), keys: w.keys.includes(ZONE_KEYS[0][0]), chests: w.chests.includes('court-chest'),
       exp: JSON.stringify(S.exp), own: S.loot.own.length, equip: S.equipment.length, mobs: s.mobs.getChildren().length + (s.quest.pendingEntryMobs?.length || 0), msg: $('tutorialMsg').textContent };
   });
-  assert.ok(Math.abs(after.x - 440) < 12, '站在燈旁：' + after.x);
+  assert.ok(Math.abs(after.x - 470) < 12, '站在燈旁：' + after.x);
   assert.deepEqual([after.full, after.solved, after.keys, after.chests], [true, true, true, true]);
   assert.deepEqual([after.exp, after.own, after.equip], [before.exp, before.own, before.equip]);
   assert.ok(after.mobs >= 2, '怪要重生：' + after.mobs);

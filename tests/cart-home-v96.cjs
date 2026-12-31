@@ -73,3 +73,23 @@ test('車子還在回來就按發車：記著，一到站就出發；半路走�
   await go(page, 'map-3'); await go(page, 'map-2');
   assert.deepEqual(await page.evaluate(() => [cartNow().x, cartNow().y]), dock);
 });
+
+/* 使用者 2027-01-01：「回車鈴跟發車通常都很近，畫面已經很擠」→ 合成一支桿子 */
+test('一支桿子管來回：車在外面時桿子寫「叫車回來」，扳下去車回來，再變回「發車」；地上沒有回車鈴', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  for (const [key, id] of [['map-2', 'launch'], ['map-4', 'launch1'], ['map-8', 'launch']]) {
+    await go(page, key);
+    const plate = () => page.evaluate(() => battleScene.children.list.filter(o => o.type === 'Text' && o.active).map(o => o.text));
+    assert.ok(!(await plate()).some(x => /鈴/.test(x)), key + ' 地上不該再有鈴');
+    const label = await page.evaluate(() => battleScene.quest.puzzle.host.state.room === 4 ? '出發' : '發車');
+    assert.ok((await plate()).includes(label), key);
+    await page.evaluate(i => battleScene.quest.thing(i).use(), id); await calm(page); await page.waitForTimeout(120);
+    assert.ok((await plate()).includes('叫車回來'), key + ' 車在外面');
+    await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) m.setData('dead', true); });
+    await page.evaluate(i => battleScene.quest.thing(i).use(), id);
+    assert.equal(await page.evaluate(() => battleScene.quest.puzzle.host.state.cart), 'start', key + ' 要叫得回來');
+    await page.waitForTimeout(300); await parked(page); await page.waitForTimeout(120);
+    const now = await plate();
+    assert.ok(now.includes(label) && !now.includes('叫車回來'), key + ' 車回到站裡，桿子變回發車');
+  }
+});
