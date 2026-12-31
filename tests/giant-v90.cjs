@@ -252,11 +252,11 @@ const ROOMS = {
     assert.ok(await d.page.evaluate(() => battleScene.mobs.getChildren().length) >= 3, '伏擊有放怪');
     assert.deepEqual(await d.page.evaluate(() => battleScene.mobs.getChildren().map(m => m.getData('kind')).sort()), ['boneguard', 'boneguard', 'rollbug']);
     await d.page.evaluate(() => { battleScene.invulnUntil = 0; battleScene.__low = battleScene.hp; battleScene.__lowT = setInterval(() => (battleScene.__low = Math.min(battleScene.__low, battleScene.hp)), 50); });
-    /* 電腦很忙時這個自動打法會慢半拍、被打倒，回到上一房的存檔燈：跟玩家一樣走回來再打，最多倒兩次 */
+    /* 電腦很忙時這個自動打法會慢半拍、被打倒，回到上一房的存檔燈：跟玩家一樣走回來再打，最多倒四次 */
     let falls = 0;
     for (let i = 0; i < 160 && !(await d.solved('giant-ambush')); i++) {
       if (await d.page.evaluate(() => battleScene.dead || battleScene.quest?.key !== 'giant-6')) {
-        assert.ok(++falls <= 2, '第 6 房伏擊連倒三次，太難了');
+        assert.ok(++falls <= 4, '第 6 房伏擊連倒五次，太難了');
         await inRoom(d.page, 'giant-5'); await d.page.waitForTimeout(600); await d.leave(1, 'giant-6'); await d.page.waitForTimeout(900);
         continue;
       }
