@@ -99,7 +99,7 @@ test('資料：沒有任何升降籠；Castle.check() 為空；拿掉的代號�
   });
   assert.deepEqual(r.check, []);
   assert.deepEqual(r.ride, []);
-  assert.deepEqual(r.tele, ['court.to-square', 'square.exit']);
+  assert.deepEqual(r.tele, []);
   assert.deepEqual(r.vertical, [
     'belfry1.to-court>court', 'belfry2.to-belfry1>clockhall', 'belfry2.to-belfry3>belfry3', 'belfry3.short-belfry>court', 'belfry3.to-belfry2>belfry2(只能落下)',
     'catacomb.to-water2>water2', 'clockhall.to-belfry2>belfry2', 'court-rest.exit>court', 'court-rest.short-water>water3',
@@ -160,7 +160,7 @@ test('機關師：墓道↔浮箱間（沒解謎走得回去）→解開掉進�
   await jumpOut(page, 'court-rest'); await stays(page, 'court-rest');
   assert.equal((await where(page)).y, 470);
   /* 歇腳間還是舊的月光泉畫面時（restBack，由主控改成普通房間）沒有往下的缺口；改好以後這一段自動跟著測 */
-  if (await run(page, () => !ZONES.rooms['court-rest'].restBack)) {
+  if (await run(page, () => !!ZONES.rooms['court-rest'].spring)) {
     await walk(page, 1120); await goTo(page, -1, 'water3'); await stays(page, 'water3'); await shot(page, 'water3-from-rest');
   }
 });
@@ -187,8 +187,8 @@ test('鑑定師：前庭石台↔鐘樓；大鐘機房↔雙升降台（沒解�
   await flags(page, { solved: ['belfry3'], keys: ['bell'], short: ['belfry'] });
   await enter(page, 'belfry3', 'to-clock');
   await goTo(page, 1, 'court'); await stays(page, 'court'); await shot(page, 'court-from-belfry');
-  at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 1980) < 110, `落點 ${at.x}`);
-  await walk(page, 1980); await cannotLeave(page, '前庭的回聲橋口只能從上面下來');
+  at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 820) < 110, `落點 ${at.x}`);
+  await walk(page, 820); await cannotLeave(page, '前庭的回聲橋口只能從上面下來');
   /* 歇腳間缺口搬到右邊 */
-  await goTo(page, -1, 'court-rest'); await stays(page, 'court-rest');
+  await goTo(page, 1, 'court-rest'); await stays(page, 'court-rest');
 });

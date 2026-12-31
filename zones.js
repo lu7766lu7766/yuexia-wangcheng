@@ -69,7 +69,7 @@ const ZONES={
         reason:"門上的獸印還暗著。",where:"石座在大門旁，拿到第一把鑰匙就升起來。",doneText:"獸印亮了！三道鎖加上獸印，內門機房就進得去。"},
       goal:(w,room)=>!room.gateOpen?"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）":zoneEngineDone()?"目標：走進守衛廳"
         :room.routeDone("court-arch")?"目標：走進內門機房":abilityUsable("wolf")?"目標：化狼鑽過矮拱，點亮獸印":"目標：到大門旁的石座拿獸印",
-      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，從大門走進守衛廳。":"舊電報機叮叮響著！過去看看。":!room.gateOpen?"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。":zoneEngineDone()?"城門打開了！從大門走進守衛廳。":"城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。",
+      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，走進大門，從機房去守衛廳。":"舊電報機叮叮響著！過去看看。":!room.gateOpen?"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。":zoneEngineDone()?"城門打開了！走進大門，機房裡的門通往守衛廳。":"城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。",
       keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。聽，電報機有回音了。"]
         :room.gateOpen?zoneEngineDone()?["內門開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]:["城門開了，裡面還有一道內門。","不過門上的獸印要亮著才進得去。大門旁的石座收著疾行獸印，化成狼鑽過矮拱就亮了。"]
         :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","掀開井蓋跳下去是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
@@ -78,13 +78,13 @@ const ZONES={
         {type:"rest-mark",id:"rest-mark",x:1760},
         {type:"door",id:"water",x:545,to:"water1",at:"back",label:"地下水道",icon:"drop"},
         {type:"telegraph",id:"telegraph",x:700},
-        {type:"gate",id:"gate",x:965,at:"back",to:()=>zoneEngineDone()?"square":"engine1",needRoute:()=>zoneEngineDone()?"":"court-arch"},
+        {type:"gate",id:"gate",x:965,at:"back",to:"engine1",needRoute:()=>zoneEngineDone()?"":"court-arch"},
         {type:"keeper",id:"keeper",x:1150},
         {type:"door",id:"tower",x:1325,to:"tower1",at:"back",label:"城樓",icon:"moon"},
         {type:"chest",id:"court-chest",x:1525,base:GROUND_Y-125},
         {type:"door",id:"belfry",x:1760,to:"belfry1",at:"back",label:"鐘樓",icon:"bell"},
         {type:"candle",id:"east-a",x:2200},{type:"candle",id:"east-b",x:2400},
-        {type:"door",id:"toEngine",x:2000,to:"engine1",at:"back",label:"內門機房",when:()=>zoneEngineDone()}]} /* 三房解完大門直通守衛廳，這扇小門讓人回機房玩 */
+        {type:"door",id:"toEngine",x:2000,to:"engine1",at:"back",label:"內門機房",when:()=>zoneEngineDone()}]} /* 大地圖上改走右邊的側廊 */
   }
 };
 
@@ -1863,11 +1863,11 @@ const zoneCityFlag=id=>zoneWorld(ZONES.stage).solved.includes(id);
 const zoneCityShort=id=>zoneWorld(ZONES.stage).short.includes(id);
 const CITY_EXTRA={court:[
   {type:"cut",id:"art-cut-tower",x:2300,op:"cut-tower",open:()=>zoneCityShort("tower"),flag:"cut-tower",label:"望塔的地板口打開了：以後從上面跳下來就回到前庭。"},
-  {type:"cut",id:"art-cut-belfry",x:1980,op:"cut-belfry",open:()=>zoneCityShort("belfry"),flag:"cut-belfry",label:"回聲橋的地板口打開了：以後從上面跳下來就回到前庭。"},
+  {type:"cut",id:"art-cut-belfry",x:820,op:"cut-belfry",open:()=>zoneCityShort("belfry"),flag:"cut-belfry",label:"回聲橋的地板口打開了：以後從上面跳下來就回到前庭。"},
   /* 哪一條路通哪一把鑰匙：只留圖案，不掛房名牌 */
   {type:"sign",id:"sign-belfry",x:345,y:272,icon:"bell"},{type:"sign",id:"sign-water",x:565,y:385,icon:"drop"},
   {type:"sign",id:"sign-tower",x:1215,y:300,icon:"moon"},
-  {type:"sign",id:"sign-drop-belfry",x:1980,y:240,icon:"bell"},{type:"sign",id:"sign-drop-tower",x:2300,y:240,icon:"moon"},
+  {type:"sign",id:"sign-drop-belfry",x:820,y:240,icon:"bell"},{type:"sign",id:"sign-drop-tower",x:2300,y:240,icon:"moon"},
   {type:"grate-tip",id:"art-tip"}]};
 const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
 Object.assign(ZONE_PARTS,{
@@ -1968,13 +1968,11 @@ if(typeof Castle!=="undefined"){
         {id:"to-tower",dir:"up",to:"tower1",at:"to-court",pass:"hole",x:1325,land:[1130,GROUND_Y]}, /* 三階石台跳進城樓 */
         {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
         {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"hole",x:1760,land:[1640,GROUND_Y]}, /* 地板口掉進歇腳間 */
-        {id:"gate",dir:"up",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
-        {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",teleport:true,needMsg:"機房的機關還沒解完。", /* 機房解完（或已待戰、點亮），大門直通守衛廳（守衛廳的門回到這裡） */
-          ready:()=>zoneEngineDone()},
-        {id:"side-engine",dir:"right",to:"engine1",at:"to-court",grate:true,ready:()=>zoneEngineDone(),needMsg:"側廊的鐵柵還關著。內門機房的機關解完才會開。",toX:80,toY:GROUND_Y}, /* 大門改通守衛廳後，從側廊回機房 */
+        {id:"gate",dir:"right",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
+        {id:"side-engine",dir:"right",to:"engine1",at:"to-court",grate:true,ready:()=>zoneEngineDone(),needMsg:"側廊的鐵柵還關著。內門機房的機關解完才會開。",toX:80,toY:GROUND_Y}, /* 機房解完，右邊的側廊也通了 */
         /* 鑰匙捷徑：只能從上面掉回前庭（水道那條改走歇腳間） */
         {id:"cut-tower",dir:"up",to:"tower3",at:"short-tower",pass:"hole",arriveOnly:true,x:2300,needMsg:"望塔的地板口：只能從上面下來。",land:[2300,GROUND_Y]},
-        {id:"cut-belfry",dir:"up",to:"belfry3",at:"short-belfry",pass:"hole",arriveOnly:true,x:1980,needMsg:"回聲橋的地板口：只能從上面下來。",land:[1980,GROUND_Y]}
+        {id:"cut-belfry",dir:"up",to:"belfry3",at:"short-belfry",pass:"hole",arriveOnly:true,x:820,needMsg:"回聲橋的地板口：只能從上面下來。",land:[820,GROUND_Y]}
       ],
       belfry1:[{id:"to-court",dir:"down",to:"court",at:"to-belfry",pass:"hole",x:100,land:[300,GROUND_Y]},
         {id:"to-belfry2",dir:"right",to:"belfry2",at:"back",y:285,need:"belfry1",needMsg:"門還鎖著：要搭升降台，站到頂再離開。",label:"下一間",toX:80,toY:GROUND_Y}],
@@ -1995,20 +1993,21 @@ if(typeof Castle!=="undefined"){
       water3:[{id:"to-water2",dir:"left",to:"water2",at:"next",label:"上一間",toX:1080,toY:285},
         {id:"short-water",dir:"up",to:"court-rest",at:"short-water",pass:"hole",x:1280,needShort:"water",needMsg:"上面的鐵柵鎖著。拿到水滴的鑰匙才打得開。",land:[1110,GROUND_Y]}],
       engine1:[{id:"to-court",dir:"left",to:"court",at:"gate",label:"回前庭",toX:965,toY:GROUND_Y}, /* 走出去就是從城門出來 */
-        {id:"to-engine2",dir:"right",to:"engine2",at:"back",need:"engine1",label:"下一間",toX:80,toY:GROUND_Y}],
+        {id:"to-engine2",dir:"right",to:"engine2",at:"back",need:"engine1",label:"下一間",toX:80,toY:GROUND_Y},
+        {id:"to-square",dir:"up",to:"square",at:"back",kind:"door",x:955,needMsg:"機房的機關還沒解完。",ready:()=>zoneEngineDone()}], /* v95 守衛廳就在機房樓上：解完以後這扇門才出現，不從前庭直接傳過去 */
       engine2:[{id:"to-engine1",dir:"left",to:"engine1",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
         {id:"to-engine3",dir:"right",to:"engine3",at:"back",need:"engine2-fight",label:"下一間",toX:80,toY:GROUND_Y}],
       engine3:[{id:"to-engine2",dir:"left",to:"engine2",at:"next",label:"上一間",toX:1080,toY:GROUND_Y},
         {id:"to-square",dir:"up",to:"square",at:"back",need:"engine3",kind:"door",oneWay:true}],
       "court-rest":[{id:"exit",dir:"up",to:"court",at:"rest",pass:"hole",x:285,land:[420,GROUND_Y]},
         {id:"short-water",dir:"down",to:"water3",at:"short-water",pass:"hole",x:980,land:[860,GROUND_Y],needShort:"water",needMsg:"地上的鐵柵鎖著。拿到水滴的鑰匙才打得開。"}],
-      square:[{id:"exit",dir:"down",to:"court",at:"gate",kind:"door",teleport:true},{id:"edge-trunk",dir:"right",to:"trunk-west",at:"to-square",y:GROUND_Y-225},
+      square:[{id:"exit",dir:"down",to:"engine1",at:"to-square",kind:"door"},{id:"edge-trunk",dir:"right",to:"trunk-west",at:"to-square",y:GROUND_Y-225},
         {id:"to-hall",dir:"right",to:"hall-1",at:"to-square",y:GROUND_Y,grate:true,ready:()=>S.lit.includes("pro-01"),needMsg:"城門的考驗還沒過，這條路走不通。"}]
     },
     rooms:{
       bridge:{name:"吊橋外",grid:{x:-8,y:2,w:2,h:1},bg:"z-bg-bridge",ledge:"stone",width:ZONES.rooms.bridge.width},
       court:{name:"中央前庭",grid:{x:-10,y:2,w:6,h:1},bg:"z-bg-court",ledge:"stone",width:2510,chests:["court-chest"]},
-      "court-rest":{name:"歇腳間",kind:"rest",grid:{x:-5,y:3,w:1,h:1},width:1170,bg:"rest-bg-room",ledge:"stone",restId:"court-rest"},
+      "court-rest":{name:"歇腳間",kind:"rest",grid:{x:-6,y:3,w:1,h:1},width:1170,bg:"rest-bg-room",ledge:"stone",restId:"court-rest"},
       engine1:{name:"內門機房・升光間",node:"engine",grid:{x:-4,y:2,w:1,h:1},bg:"z-bg-engine",ledge:"brass",width:1170},
       engine2:{name:"內門機房・水光間",node:"engine",grid:{x:-3,y:2,w:1,h:1},bg:"z-bg-engine",ledge:"brass",width:1170},
       engine3:{name:"內門機房・總樞間",node:"engine",grid:{x:-2,y:2,w:1,h:1},bg:"z-bg-engine",ledge:"brass",width:1170,chests:["engine-chest"]},
@@ -2024,7 +2023,7 @@ if(typeof Castle!=="undefined"){
       water3:{name:"地下水道・雙水池",node:"water",grid:{x:-6,y:4,w:2,h:1},bg:"z-bg-water",ledge:"iron",width:1170}
     }
   });
-  /* 走出機房：大門還通著機房時回到大門前；大門改通守衛廳以後，是從前庭右邊的側廊出來 */
+  /* 走出機房：側廊還沒通時回到大門前；通了以後，是從前庭右邊的側廊出來 */
   Object.defineProperties(Castle.openings("engine1").find(o=>o.id==="to-court")||{},{
     toX:{get:()=>zoneEngineDone()?undefined:965,enumerable:true,configurable:true},
     at:{get:()=>zoneEngineDone()?"side-engine":"gate",enumerable:true,configurable:true}});

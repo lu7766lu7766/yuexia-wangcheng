@@ -3,11 +3,11 @@
 (()=>{
   /* 房間代號: [x, y, 寬, 高]（寬高不寫就是 1） */
   const GRID={
-    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],"court-rest":[-5,3],court:[-10,2,6,1],
+    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],"court-rest":[-6,3],court:[-10,2,6,1],
     belfry1:[-10,1],clockhall:[-9,1],belfry3:[-8,1],tower1:[-7,1],rooftops:[-6,1],tower3:[-5,1],belfry2:[-9,0,2,1],tower2:[-6,0,2,1],
-    water1:[-10,3,1,2],catacomb:[-9,4,3,1],water2:[-8,3,3,1],water3:[-6,4,2,1],
-    engine1:[-4,2],engine2:[-3,2],engine3:[-2,2],square:[-2,0,1,2],
-    "trunk-west":[-1,-2,1,3],"trunk-hall":[0,0,3,1],"trunk-east":[3,0],"trunk-upper":[0,-1,4,1],rest:[1,1],"trial-field":[3,1],
+    water1:[-9,3,1,2],catacomb:[-8,4],water2:[-8,3,2,1],water3:[-7,4,2,1],
+    engine1:[-4,2],engine2:[-3,2],engine3:[-2,2],square:[-4,0,3,2],
+    "trunk-west":[-1,-2,1,3],"trunk-hall":[0,0,3,1],"trunk-east":[3,0],"trunk-upper":[0,-1,4,1],rest:[2,1],"trial-field":[3,1],
     "hall-1":[-1,1,2,3],"hall-2":[1,3],"hall-r1":[2,3,2,1],"hall-3":[4,3],"hall-4":[5,3],"hall-5":[6,3],"hall-r2":[3,2,3,1],
     "hall-6":[6,4],"hall-7":[5,4],"hall-8":[3,4,2,1],"hall-9":[2,4],"hall-10":[7,4],"hall-r3":[4,5,2,1],"hall-r4":[3,5],
     "map-1":[4,0],"map-2":[5,0],"map-r1":[6,0,2,1],"map-r2":[7,-1,3,1],"map-3":[8,0],"map-4":[9,0],"map-5":[10,0],"map-6":[10,1],"map-7":[9,1],"map-8":[7,1,2,1],"map-9":[6,1],"map-10":[11,1],"map-r3":[8,2,3,1],"map-r4":[6,2,2,1],

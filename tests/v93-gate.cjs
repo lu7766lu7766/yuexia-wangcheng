@@ -97,10 +97,10 @@ test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門�
       ride: Object.entries(Castle.zone('pro-01').openings).flatMap(([k, l]) => l.filter(o => o.pass === 'ride').map(o => k + '.' + o.id)) };
   });
   assert.deepEqual(r.check, []);
-  assert.deepEqual(r.doors, ['court.gate', 'court.to-square', 'engine3.to-square', 'square.exit']);
+  assert.deepEqual(r.doors, ['court.gate', 'engine1.to-square', 'engine3.to-square', 'square.exit']);
   /* square.back 是守衛廳的進出位置；engine3.next 是守衛大門 */
-  assert.deepEqual(r.things, ['engine3.next', 'square.back']);
-  assert.deepEqual(r.tele, ['court.to-square', 'square.exit']);
+  assert.deepEqual(r.things, ['engine1.to-square', 'engine3.next', 'square.back']);
+  assert.deepEqual(r.tele, []);
   assert.deepEqual(r.ride, [], 'v95 城門區沒有升降籠');
 });
 
@@ -253,13 +253,7 @@ test('第 4 對 雙水池→歇腳間捷徑：沒鑰匙鐵柵擋著；拿到鑰�
   await shot(page, 'p4-open');
   await jumpOut(page, 'court-rest');
   let at = await where(page); assert.equal(at.y, 470); await stays(page, 'court-rest');
-  /* 歇腳間由主控改成普通房間以前，還是舊的月光泉畫面：從它原本的出口回前庭 */
-  if (await run(page, () => !!ZONES.rooms['court-rest'].restBack)) {
-    await walk(page, await run(page, () => REST_ROOM.exit));
-    await page.waitForFunction(() => battleScene?.quest?.key === 'court', null, { timeout: 12000 });
-    await settled(page, 'court'); await quiet(page);
-    at = await where(page); assert.equal(at.y, 470); await stays(page, 'court');
-  } else { await walk(page, 1120); await walkOut(page, -1, 'water3'); await stays(page, 'water3'); }
+  await walk(page, 1120); await walkOut(page, -1, 'water3'); await stays(page, 'water3');
 });
 
 /* 前庭往右半邊走：中途的歇腳間缺口要跳過去 */
@@ -268,7 +262,7 @@ async function overRest(page) { await walk(page, 1660); await hop(page, 1890, 47
 /* 望塔、回聲橋的捷徑：從尾房地板口掉回前庭，單向 */
 for (const [no, from, roof, key, short, flag, x, keyName, opened, entry] of [
   ['第 5 對', 'tower3', 'tower3', 'moon', 'tower', 'cut-tower', 2300, /月亮/, /望塔的地板口打開了/, 'to-roofs'],
-  ['第 6 對', 'belfry3', 'belfry3', 'bell', 'belfry', 'cut-belfry', 1980, /鐘的鑰匙/, /回聲橋的地板口打開了/, 'to-clock']]) {
+  ['第 6 對', 'belfry3', 'belfry3', 'bell', 'belfry', 'cut-belfry', 820, /鐘的鑰匙/, /回聲橋的地板口打開了/, 'to-clock']]) {
   test(`${no} ${from}→前庭捷徑：沒鑰匙鐵柵擋著；回前庭演一次打開，掉得下來、跳不回去`, { timeout: 240000 }, async t => {
     const page = await open(t);
     await solve(page, ['bridge', roof]);
@@ -276,7 +270,7 @@ for (const [no, from, roof, key, short, flag, x, keyName, opened, entry] of [
     await walk(page, 1320); await cannotLeave(page, '沒鑰匙就掉下去了');
     assert.equal((await where(page)).y, 470); assert.match(await tip(page), keyName);
     await enter(page, 'court', 'toBridge');
-    await overRest(page); await walk(page, x); await cannotLeave(page, '沒鑰匙就上去了'); assert.match(await tip(page), /只能從上面下來/);
+    if (x > 1760) await overRest(page); await walk(page, x); await cannotLeave(page, '沒鑰匙就上去了'); assert.match(await tip(page), /只能從上面下來/);
     assert.ok(!(await world(page)).solved.includes(flag));
     await shot(page, no + '-shut');
     await run(page, ([k, sh]) => { const w = zoneWorld('pro-01'); w.keys.push(k); w.short.push(sh); save(true); }, [key, short]);
@@ -319,7 +313,7 @@ test('第 7 對 前庭↔機房：大門時期左出口回大門前；解完後�
   at = await where(page); assert.equal(at.y, 470); assert.ok(at.x > 2300, `從側廊出來 ${at.x}`); await stays(page, 'court');
 });
 
-test('第 8、9 對：總樞間的守衛大門要解完才開；前庭大門直通守衛廳並回得來', { timeout: 240000 }, async t => {
+test('第 8、9 對：總樞間的守衛大門要解完才開；第一間機房的門通往樓上的守衛廳並回得來', { timeout: 240000 }, async t => {
   const page = await open(t);
   await solve(page, ['bridge', 'gate']);
   await enter(page, 'engine3', 'to-engine2');
@@ -327,17 +321,20 @@ test('第 8、9 對：總樞間的守衛大門要解完才開；前庭大門直�
   assert.equal((await where(page)).room, 'engine3', '石門沒開就過去了');
   await solve(page, ['engine3']);
   await enter(page, 'engine3', 'to-engine2');
-  await walk(page, 1130); await up(page);
+  await walk(page, 1100); await up(page);
   await page.waitForFunction(() => battleScene?.quest?.key === 'square', null, { timeout: 15000 });
   await settled(page, 'square'); await stays(page, 'square');
-  await enter(page, 'court', 'toBridge');
+  /* 守衛廳在機房樓上：從前庭進大門到第一間機房，走到守衛廳的門 */
+  await enter(page, 'court', 'toBridge'); await run(page, () => battleScene.quest.completeRoute('court-arch'));
   await walk(page, 965); await up(page);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'engine1', null, { timeout: 15000 });
+  await settled(page, 'engine1'); await quiet(page); await walk(page, 955); await up(page);
   await page.waitForFunction(() => battleScene?.quest?.key === 'square', null, { timeout: 15000 });
   await settled(page, 'square'); await stays(page, 'square');
   await walk(page, 90); await up(page);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'court', null, { timeout: 15000 });
-  await settled(page, 'court'); await quiet(page);
-  const at = await where(page); assert.ok(Math.abs(at.x - 965) < 110, '' + at.x); await stays(page, 'court');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'engine1', null, { timeout: 15000 });
+  await settled(page, 'engine1'); await quiet(page);
+  const at = await where(page); assert.ok(Math.abs(at.x - 955) < 110, '' + at.x); await stays(page, 'engine1');
 });
 
 test('第 10 對 守衛廳↔信使大廳：沒點亮走不過；點亮後互通；大廳沒開放時擋住並說原因', { timeout: 240000 }, async t => {

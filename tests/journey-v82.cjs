@@ -117,7 +117,8 @@ async function clearCity(page) {
   await page.waitForFunction(() => battleScene.quest.routeDone('court-arch') && battleScene.form === '人', null, { timeout: 40000 });
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('engine1');
   await page.evaluate(() => { zoneWorld().solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); Zones.enter('court', 'gate'); }); await zone('court');
-  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('square');
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('gate'))); await zone('engine1');
+  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('to-square'))); await zone('square');
   await page.evaluate(() => battleScene.quest.meetStatue()); await say(page);
   for (let i = 0; i < 4 && !await page.evaluate(() => questState('pro-01').pass); i++) await answer(page);
   assert.deepEqual(await page.evaluate(() => [questState('pro-01').pass, S.lit.includes('pro-01')]), [true, false], '答對還不算過關');
@@ -125,7 +126,8 @@ async function clearCity(page) {
   await page.waitForFunction(() => battleScene.quest.phase === 'fight');
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(99999, 1, true); });
   await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; });
-  await press(page); await press(page); await press(page); await zone('court'); /* 繼續 → 繼續 → 接下來的「回前庭看看」 */
+  await press(page); await press(page); await press(page); await zone('engine1'); /* 繼續 → 繼續 → 接下來的「往前庭走」 */
+  await page.evaluate(() => Zones.enter('court', 'side-engine')); await zone('court');
   await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
   assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
   await page.evaluate(() => Zones.enter('square', 'back')); await zone('square');

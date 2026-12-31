@@ -89,6 +89,18 @@ const castlePuzzle=(raw,roomIds)=>{
 const castleWithPuzzle=(save,puzzle)=>Object.keys(puzzle).length?{...save,puzzle}:save;
 const castleNormKey=k=>typeof k==="string"?{id:k,name:k,icon:k}:{id:k.id,name:k.name||k.id,icon:k.icon||k.id};
 const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+/* 上下的缺口：站在缺口底下，對面那一間就要在頭上（或腳下）那一直行。
+   把缺口的位置換算成大地圖上的直行，差太多就回傳說明（一直行約一個畫面寬） */
+const CASTLE_COL={edge:.25,off:1};
+const castleOffset=(key,grid,op,to)=>{
+  if(op.dir!=="up"&&op.dir!=="down"||op.pass===undefined||op.pass==="boat"||!Number.isFinite(op.x))return "";
+  const wide=k=>(typeof ZONES!=="undefined"&&ZONES.rooms[k]?.width)||1170,at=grid.x+op.x/wide(key)*grid.w,t=to.grid;
+  if(at<t.x-CASTLE_COL.edge||at>t.x+t.w+CASTLE_COL.edge)return `缺口在第 ${at.toFixed(2)} 直行，對面的房間卻在 ${t.x}～${t.x+t.w}`;
+  const back=(Castle.zones[to.zone]?.openings?.[to.id]||[]).find(o=>o.id===op.at);
+  if(!Number.isFinite(back?.x))return "";
+  const there=t.x+back.x/wide(to.id)*t.w;
+  return Math.abs(there-at)>CASTLE_COL.off?`兩邊的缺口左右差了 ${Math.abs(there-at).toFixed(2)} 直行（最多 ${CASTLE_COL.off}）`:"";
+};
 const castleAdjacent=(a,b,dir)=>{
   if(dir==="right")return a.x+a.w===b.x&&a.y<b.y+b.h&&b.y<a.y+a.h;
   if(dir==="left")return b.x+b.w===a.x&&a.y<b.y+b.h&&b.y<a.y+a.h;
@@ -223,11 +235,15 @@ const Castle={
             const back=(toZone?.openings[to.id]||[]).some(b=>b.to===fromKey);
             if(!back)errs.push(`缺回程：${z.id}/${fromKey}.${op.id} → ${to.zone}/${to.id} 沒有回到 ${fromKey} 的開口`);
           }
-          if(op.kind!=="door"&&op.pass!=="ride"&&op.pass!=="boat"&&!op.teleport&&op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
+          /* v95 使用者：往哪裡走，就要到大地圖上那一邊緊鄰的房間（門、升降籠也一樣）。例外只有渡船（中間隔著雲海）和直通地底的深井（deep，要在同一直行） */
+          if(op.deep){const a=from.grid,b=to.grid;if(b.x>=a.x+a.w||a.x>=b.x+b.w)errs.push(`深井不在同一直行：${z.id}/${fromKey}.${op.id} → ${op.to}`)}
+          else if(op.pass==="boat"){if(op.dir==="left"?to.grid.x>=from.grid.x:to.grid.x<=from.grid.x)errs.push(`船的方向不符：${z.id}/${fromKey}.${op.id}（${op.dir}）→ ${op.to}`)}
+          else if(op.dir&&!castleAdjacent(from.grid,to.grid,op.dir)){
             const mark=z.id+"/"+from.id+"."+op.id;
             if(this.pending.includes(mark)){stale.delete(mark);continue} /* v93 還沒改成新出口的舊開口 */
             errs.push(`方向不符：${z.id}/${fromKey}.${op.id} (${op.dir}) 與 ${to.zone}/${to.id} 方格不相鄰`);
           }
+          const off=castleOffset(fromKey,from.grid,op,to);if(off)errs.push(`左右對不上：${z.id}/${fromKey}.${op.id} (${op.dir}) → ${op.to} ${off}`);
         }
         for(const op of ops){
           if(op.short&&z.shorts.length&&!z.shorts.includes(op.short)){

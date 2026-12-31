@@ -36,10 +36,10 @@ function squareData(){
   const base=QUEST_ROOMS["pro-01"];
   return guardData("pro-01",{platforms:SQUARE_PLATFORMS,quiz:squareQuiz(base), /* 守衛廳不放火盆：會跟吊燈擠在一起，也容易以為能操作 */
     scene:{center:null},result:squareResult(base),
-    talk:{exit:"回前庭",
+    talk:{exit:"回機房",
       tipAsk:"走近石像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石像按上，直接開戰。",
       tipWon:"石像認可你了。想再挑戰，走近按上就行。",retry:"先想一想",goalAsk:"目標：通過石像守衛的考驗",goalFight:"目標：迎戰城門守衛"},
-    guard:{bg:"z-bg-square",exit:["court","gate"],ties:SQUARE_TIES,after:["回前庭看看","court","gate"],doorName:"廳"}});
+    guard:{bg:"z-bg-square",exit:["engine1","to-square"],ties:SQUARE_TIES,after:["往前庭走","engine1","to-square"],doorName:"廳"}});
 }
 
 Object.assign(ZONES.rooms,{

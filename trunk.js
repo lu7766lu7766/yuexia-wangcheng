@@ -152,13 +152,13 @@
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
       alias:{trialDoor:"to-east","to-trial":"to-east","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"to-hall1","short-hall":"to-hall1"}, /* 舊存檔停在拿掉的門、籠子上：落到現在的口 */
-      goal:"目標：選一條路出發",intro:"左右通往兩翼。地板有兩個缺口：左邊下去是歇腳間，右邊下去是信使大廳。",
+      goal:"目標：選一條路出發",intro:"左右通往兩翼。地板有兩個缺口：左邊下去是信使大廳，右邊下去是歇腳間。",
       things:[
         {type:"candle",id:"a",x:390},
-        {type:"rest-mark",id:"rest-mark",x:500},
+        {type:"rest-mark",id:"rest-mark",x:1180},
         {type:"c1rift",id:"rift",x:700},
         {type:"candle",id:"b",x:990},
-        {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳",near:330},
+        {type:"zone-sign",id:"sign-hall",x:500,text:"信使大廳",near:330},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
@@ -240,10 +240,10 @@
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
-        {id:"restDoor",dir:"down",to:"rest",at:"exit",pass:"hole",x:500,land:[375,GROUND_Y]}, /* v95 掉下去就是歇腳間，踩石台跳回來 */
+        {id:"restDoor",dir:"down",to:"rest",at:"exit",pass:"hole",x:1180,land:[1060,GROUND_Y]}, /* v95 掉下去就是歇腳間，踩石台跳回來 */
         {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v95 全城只剩這一台升降籠：通往地底的深井 */
-        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"hole",x:1180,land:[1060,GROUND_Y]},
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,deep:true,x:700,land:[805,GROUND_Y]}, /* v95 全城只剩這一台升降籠：通往地底的深井 */
+        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"hole",x:500,land:[375,GROUND_Y]} /* 信使大廳在大地圖的左下方，歇腳間在右下方 */,
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},

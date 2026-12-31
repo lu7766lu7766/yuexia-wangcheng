@@ -108,13 +108,8 @@ async function through(page, id, key) {
   }
   await run(page, () => T.freeze());
 }
-/* 從歇腳間回前庭：還是舊的月光泉畫面時（由主控改成普通房間）走它原本的出口 */
-async function restOut(page) {
-  if (await run(page, () => !!ZONES.rooms['court-rest'].restBack)) {
-    assert.equal(await run(page, () => T.walk(REST_ROOM.exit)), 'ok');
-    await run(page, () => T.wake()); await inRoom(page, 'court'); await run(page, () => T.freeze());
-  } else await enter(page, 'court', 'rest');
-}
+/* 從歇腳間回前庭（踩石台跳上去那一段由 city-walk 走） */
+async function restOut(page) { await enter(page, 'court', 'rest'); }
 async function enter(page, key, at = 'back') { await run(page, ([k, at]) => { T.wake(); Zones.enter(k, at); }, [key, at]); await inRoom(page, key); await run(page, () => T.freeze()); }
 const world = page => page.evaluate(() => zoneWorld('pro-01'));
 
@@ -199,7 +194,7 @@ for (const job of JOBS) test('v83 全程：' + job + ' 除了城門矮拱化一�
   await square(page, lap); await lap('廣場與對戰');
   const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
   assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
-  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'court'); await run(page, () => T.freeze());
+  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '往前庭走'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'engine1'); await run(page, () => T.freeze()); await enter(page, 'court', 'side-engine');
   /* 電報機收到第一封回信 */
   await T(page, 'until', ["T.q().phase==='explore'", 900]); await T(page, 'walk', 700); await T(page, 'use', 'telegraph'); await T(page, 'talkThrough');
   assert.ok((await world(page)).solved.includes('reply'));
@@ -287,7 +282,7 @@ for (const [name, setup, expect] of [
   if (name === '已點亮') {
     assert.ok(w.solved.includes('bridge'), '吊橋是放下的');
     await enter(page, 'court', 'toBridge'); assert.equal(await run(page, () => T.q().gateOpen), true);
-    await T(page, 'walk', 965); await through(page, 'gate', 'square');
+    await T(page, 'walk', 965); await through(page, 'gate', 'engine1'); await enter(page, 'engine1', 'to-square'); await through(page, 'to-square', 'square');
     await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
     assert.equal(await run(page, () => T.q().deal?.length), 4, '再來會重新出題');
   } else {
@@ -398,7 +393,7 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣
   await T(page, 'answer', false); await check('答錯'); await T(page, 'primary'); await T(page, 'answer', true);
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
   await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍'); await T(page, 'primary'); await check('接下來');
-  assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到主幹', '查看裝備']);
+  assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['往前庭走', '回到主幹', '查看裝備']);
 });
 
 test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 gate', { timeout: 150000 }, async t => {
@@ -421,7 +416,7 @@ test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；�
   await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
   await playing('win');
   await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
-  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('gate');
+  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '往前庭走'); await inRoom(page, 'engine1'); await playing('gate');
 });
 
 test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀檔續玩都跳重新載入、存檔原封不動；補齊就回到原處', { timeout: 300000 }, async t => {

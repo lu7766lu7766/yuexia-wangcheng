@@ -1020,6 +1020,7 @@ Object.assign(ZONES.rooms,{
       {type:"bell",id:"bell",x:840,art:"sun",label:"日鐘",watch:"lift"},
       {type:"lightstone",id:"eye",x:900,y:172,opens:true,keep:true,when:room=>!!room.memo?.rung&&room.thing("lift").ledge.top<=246},
       {type:"light",id:"light",from:{x:200,y:40},to:"m1"},
+      {type:"door",id:"to-square",x:955,to:"square",at:"back",label:"守衛廳",when:()=>zoneEngineDone()},
       {type:"stone",id:"stone",x:1065,flag:"engine1"},
       zoneNext(1130,"engine2","engine1")]},
   /* ---------- 機房二：水＋光 ---------- */

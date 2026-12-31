@@ -29,7 +29,7 @@ async function open(t, { job = 'builder', on = true } = {}) {
   return page;
 }
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
-const inRest = page => page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+const inRest = page => page.waitForFunction(() => battleScene?.quest?.key === 'court-rest' && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
 /* v95 歇腳間改走地板口：從口子左邊走過去掉下去 */
 async function fallToRest(page) {
@@ -181,7 +181,7 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   await page.evaluate(() => { battleScene.hp = 45; }); await fallToRest(page);
   assert.equal(await page.evaluate(() => battleScene.hp), 45);
   await page.evaluate(() => { openJobPanel(); pickSwap('mechanic'); swapJob(); });
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court-rest' && !battleScene.quest.busy && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => T.put(120)); await inRoom(page, 'court');
   assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [1640, 'mechanic', 1]);
   /* 三把鑰匙到齊：鎖一道道解開 */

@@ -286,17 +286,6 @@ for (const job of JOBS) test('水道正解：' + job + ' 不變身、不二段�
   await run(page, () => T.step(150));
   assert.deepEqual(await run(page, () => [zoneWorld('pro-01').keys, zoneWorld('pro-01').short, T.o('left').full, T.o('right').full, Math.round(T.o('right').level) > 470]), [['drop'], ['water'], false, false, true], '拿到鑰匙後水全退掉');
   assert.equal(await exit(page, 'water3', 'home'), 'court-rest', '水道捷徑先上歇腳間');
-  /* 歇腳間還是舊的月光泉畫面時（由主控改成普通房間），走它原本的出口回前庭 */
-  if (await run(page, () => !!ZONES.rooms['court-rest'].restBack)) {
-    await run(page, () => T.wake());
-    const cage = await run(page, () => REST_ROOM.exit), from = await run(page, () => battleScene.hero.x);
-    await page.keyboard.down(from < cage ? 'ArrowRight' : 'ArrowLeft');
-    await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [cage, Math.sign(cage - from)], { polling: 'raf', timeout: 8000 });
-    await page.keyboard.up(from < cage ? 'ArrowRight' : 'ArrowLeft');
-    await inRoom(page, 'court');
-    const x = await run(page, () => Math.round(battleScene.hero.x));
-    assert.ok(Math.abs(x - 1640) < 60, '回到前庭的歇腳間缺口旁 ' + x);
-  }
 });
 
 test('水道錯誤順序不會過、有水推不動、亂倒也能倒回來', { timeout: 150000 }, async t => {
@@ -424,7 +413,7 @@ for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段�
   assert.deepEqual(await run(page, () => [zoneWorld('pro-01').keys, zoneWorld('pro-01').short]), [['bell'], ['belfry']]);
   assert.equal(await exit(page, 'belfry3', 'home'), 'court');
   const dropX = await run(page, () => Math.round(battleScene.hero.x));
-  assert.ok(Math.abs(dropX - 1980) < 110, '從回聲橋的地板口掉回前庭 ' + dropX);
+  assert.ok(Math.abs(dropX - 820) < 110, '從回聲橋的地板口掉回前庭 ' + dropX);
 });
 
 test('鐘樓錯誤順序不會過：直接上右邊升降台、升降台沒升上去就敲中層鐘、橋收回去退回中層', { timeout: 180000 }, async t => {

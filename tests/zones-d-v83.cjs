@@ -269,7 +269,7 @@ test('v83 機房存檔、寶箱、密語與貼圖：重新整理回到原房，�
     return battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-') && !mine.includes(k)); }), []);
 });
 
-test('v83 城門接機房：開門後走進機房，三房解完大門直通守衛廳、旁邊留一扇回機房的門；舊存檔直接進守衛廳', { timeout: 200000 }, async t => {
+test('v83 城門接機房：開門後走進機房，三房解完機房裡多一扇通往守衛廳的門、右邊側廊也通；舊存檔照樣走得到', { timeout: 200000 }, async t => {
   const page = await open(t); await go(page, 'court', 'toBridge');
   const look = () => run(page, () => { const q = T.q(); T.step(10); return [q.goal(), q.words(q.thing('gate').def.to), !Passage.why(q, Castle.openings('court').find(o => o.id === 'side-engine'))]; }); /* v93：回機房的小門改成右邊側廊的鐵柵 */
   /* v92 大門還要點亮獸印：沒能力時按了進不去；先明確給狼、真的鑽過矮拱 */
@@ -281,12 +281,12 @@ test('v83 城門接機房：開門後走進機房，三房解完大門直通守�
   await run(page, () => { T.wake(); T.put(965); T.q().use(T.o('gate')); }); await inRoom(page, 'engine1');
   await run(page, () => { zoneWorld('pro-01').solved.push('engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3'); save(true); });
   await go(page, 'court', 'toBridge');
-  assert.deepEqual(await look(), ['目標：走進守衛廳', 'square', true]);
+  assert.deepEqual(await look(), ['目標：走進守衛廳', 'engine1', true]);
   await run(page, () => { T.wake(); T.put(2400); });
   await page.keyboard.down('ArrowRight'); await inRoom(page, 'engine1'); await page.keyboard.up('ArrowRight');
   await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; S.lit = ['pro-01']; save(true); });
   await go(page, 'court', 'toBridge');
-  assert.deepEqual((await look()).slice(1), ['square', true]);
+  assert.deepEqual((await look()).slice(1), ['engine1', true]);
 });
 
 /* ===== 終審補的回歸 ===== */
