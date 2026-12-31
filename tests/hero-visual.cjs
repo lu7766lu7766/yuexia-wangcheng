@@ -385,7 +385,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd(?:12|23|53)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd94\/hero\/hero-|hd(?:12|23|53)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

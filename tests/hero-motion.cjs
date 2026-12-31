@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd(?:4[2459]|5[0157]|65)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd(?:4[2459]|5[0157]|65|94)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
