@@ -126,6 +126,12 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
       rock.lineStyle(4,0x05040c,.6).lineBetween(x+a,y,x+a+len,y+7);rock.lineStyle(2,0xaab4e6,.28).lineBetween(x+a,y+5,x+a+len,y+12);
     }
     rock.lineStyle(3,0x05040c,.7).lineBetween(x+58,top+30,x+46,top+70).lineBetween(x+46,top+70,x+62,top+112);
+    if(d.notch){ /* 崖頂的往下缺口：崖面挖一道往下漸暗的石槽，兩側是石牆 */
+      const [a,b]=d.notch,n=s.add.graphics().setDepth(2.72),depth=150;
+      n.fillGradientStyle(0x16213c,0x16213c,0x04050b,0x04050b,1).fillRect(a,top+2,b-a,depth);
+      for(const side of [a,b])n.fillStyle(0x6d7194,1).fillRect(side===a?a-9:b,top+2,9,depth).lineStyle(2,0xc2cbe0,.45).lineBetween(side,top+2,side,top+depth);
+      n.fillStyle(0x3a3f55,1).fillRect(a-9,top+depth,b-a+18,8);
+    }
     room.walls.push({x:x+4,half:4,solid:true,art:face,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
       on:()=>s.hero.body.bottom>top+4});
     return {};

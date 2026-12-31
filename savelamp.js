@@ -21,7 +21,7 @@ const SAVE_LAMPS={
   "trunk-hall":1290,"ch1-fork":650,"ch1-ante":1075,
   "stack-1":1400,"stack-7":125,"stack-8":125,
   "frames-1":660,"frames-5":90,"frames-8":90,
-  "giant-1":630,"giant-5":85,"giant-8":140,
+  "giant-1":630,"giant-5":200,"giant-8":140,
   /* 第 1 章跑圖房：高潮之前一盞 */
   "stack-r1":2660,"stack-r2":1850,"frames-r1":1150,"frames-r2":1620,"giant-r1":540,"giant-r2":1250
 };

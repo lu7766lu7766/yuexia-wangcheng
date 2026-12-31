@@ -431,7 +431,14 @@ for (const id of ['stack', 'frames', 'giant']) {
     assert.ok(now.x > Z.wall, '落在障礙另一邊：' + JSON.stringify(now));
     assert.equal(await has(page, Z.key), false);
     /* 原路回下一房：不用能力 */
-    if (id === 'stack') { await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene?.quest?.key === 'stack-7', null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight'); }
+    if (id === 'stack') { /* v95 崖頂中間是往肋骨長階的缺口：一般跳過去（不用能力）才到第 7 房 */
+      await page.keyboard.down('ArrowRight');
+      try {
+        await page.waitForFunction(() => battleScene.hero.x >= 1225, null, { polling: 'raf', timeout: 8000 });
+        await page.keyboard.down('Space');
+        await page.waitForFunction(() => battleScene?.quest?.key === 'stack-7', null, { polling: 'raf', timeout: 10000 });
+      } finally { await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight'); }
+    }
     else if (id === 'frames') await climbFrames6(page);
     else await walk(page, 1150, 14);
     await inRoom(page, Z.next);
@@ -510,16 +517,19 @@ for (const id of ['stack', 'frames', 'giant']) {
   });
 }
 
-test('giant-8 的捷徑籠要先解開起身廳：飛上高廊也不能先搭下去', { timeout: 150000 }, async t => {
+test('石巨人的捷徑要先解開起身廳：有全部能力也穿不過沒升起的鐵柵', { timeout: 150000 }, async t => {
   const page = await open(t);
   await give(page, 'wolf', 'mist', 'bat', 'airJump');
-  await go(page, 'giant-8', 'to-7');
-  await put(page, 1548, 240); await landed(page);
-  await press(page, 'ArrowDown'); await page.waitForTimeout(600);
-  assert.deepEqual(await run(page, () => [battleScene.quest.key, zoneWorld('ch1-giant').short.includes('trunk')]), ['giant-8', false]);
-  assert.match((await at(page)).say, /先讓石巨人站起來/);
+  const right = async () => { await put(page, 2700, 470); await landed(page); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight'); };
+  await go(page, 'giant-r1', 'to-giant5');
+  await right();
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, zoneWorld('ch1-giant').short.includes('trunk')]), ['giant-r1', false]);
+  assert.match((await at(page)).say, /鐵柵還沒升起/);
   await run(page, () => zoneWorld('ch1-giant').solved.push('giant-8'));
-  await go(page, 'giant-8', 'to-7'); await put(page, 1548, 240); await landed(page);
-  await page.waitForFunction(() => battleScene.quest.key === 'ch1-fork', null, { timeout: 10000 });
+  await go(page, 'giant-r1', 'to-giant5');
+  await put(page, 2700, 470); await landed(page);
+  await page.keyboard.down('ArrowRight');
+  try { await page.waitForFunction(() => battleScene.quest.key === 'giant-7', null, { timeout: 10000 }); } finally { await page.keyboard.up('ArrowRight'); }
+  await inRoom(page, 'giant-7');
   assert.equal(await run(page, () => zoneWorld('ch1-giant').short.includes('trunk')), true);
 });

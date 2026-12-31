@@ -367,18 +367,22 @@ test('密室要變霧；捷徑接回岔路廳', { timeout: 200000 }, async t => 
   await moveTo(page, 200, 470);
   await page.waitForFunction(() => battleScene?.quest?.key === 'frames-1', null, { timeout: 8000 });
   await inRoom(page, 'frames-1');
-  /* 出口台的升降籠通回岔路廳 */
+  /* v95 出口台的捷徑籠拿掉：第 8 房地板缺口落回倒影展廳；打通的捷徑改在畫中門左緣 */
   await go(page, 'frames-8', 'to-f7');
   await solveRoom(page, 'frames-8');
-  await walk(page, 388, 12);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
-  await inRoom(page, 'ch1-fork');
-  assert.ok((await world(page)).short.includes('trunk'), '搭過捷徑籠才寫旗標');
-  await walk(page, 1700, 20);
-  await walk(page, 1800, 16);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-8', null, { timeout: 10000 });
-  await inRoom(page, 'frames-8');
-  assert.ok((await hero(page)).bottom < 245, '回到出口台上');
+  await moveTo(page, 310, 470);
+  await edge(page, 'frames-r2', 'left');
+  assert.ok(!(await world(page)).short.includes('trunk'), '還沒走捷徑不寫旗標');
+  await go(page, 'frames-7', 'to-r1');
+  await page.keyboard.down('ArrowLeft'); /* 往左走回去：跳過往斷頭路的缺口 */
+  await page.waitForFunction(() => battleScene.hero.x <= 305, null, { polling: 'raf', timeout: 8000 });
+  await page.keyboard.down('Space');
+  try { await page.waitForFunction(() => battleScene?.quest?.key === 'frames-r1', null, { timeout: 10000 }); }
+  finally { await page.keyboard.up('Space'); await page.keyboard.up('ArrowLeft'); }
+  await inRoom(page, 'frames-r1');
+  assert.ok((await world(page)).short.includes('trunk'), '走過捷徑才寫旗標');
+  await edge(page, 'frames-7', 'right');
+  assert.ok((await hero(page)).bottom <= 476, '捷徑走得回來');
 });
 
 for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
@@ -463,7 +467,8 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
           for (const [name, carry] of [['空手', false], ['抱著東西', true]]) {
             s.carrying = carry; m.kind = 'new'; m.since = -1e9; s.placeHeroMark(s.time.now);
             const mb = m.im.getBounds();
-            const boxes = [['主角', s.hero.x - cam.scrollX - 34, headTop, s.hero.x - cam.scrollX + 34, s.hero.body.bottom], ['頭上符號', mb.x - cam.scrollX, mb.y, mb.right - cam.scrollX, mb.bottom]];
+            /* 盤面房站到高台鏡頭會往上抬（scrollY 是負的）：量畫面上的位置，不是房間座標 */
+            const boxes = [['主角', s.hero.x - cam.scrollX - 34, headTop - cam.scrollY, s.hero.x - cam.scrollX + 34, s.hero.body.bottom - cam.scrollY], ['頭上符號', mb.x - cam.scrollX, mb.y - cam.scrollY, mb.right - cam.scrollX, mb.bottom - cam.scrollY]];
             for (const [who, x1, y1, x2, y2] of boxes) {
               if (y1 < 0 || x1 < 0 || x2 > 1170) bad.push(`${name}：${who}出框 ${Math.round(x1)},${Math.round(y1)}`);
               const r = client(x1, y1, x2, y2);
@@ -580,6 +585,15 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
   });
 }
 
+/* 往上的缺口怎麼爬：[地面起點, 每一階 [x, 高度], 起跳的 x] */
+const UP = {
+  'frames-2': [1150, [[1250, 360], [1210, 230]], 1180],
+  'frames-5': [255, [[255, 360], [370, 230]], 380],
+  'frames-6': [940, [[980, 360], [1070, 250], [990, 140]], 990],
+  'frames-r2': [2540, [[2540, 360], [2610, 230]], 2560]
+};
+/* 這兩扇左緣門前面隔著一個往下的缺口：走到缺口右邊起跳 */
+const OVER = { 'frames-7': 305, 'frames-8': 280 };
 test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得住的地方，不會馬上彈回', { timeout: 500000 }, async t => {
   const page = await open(t);
   await page.evaluate(() => { zoneWorld('ch1-frames').solved.push('frames-2', 'frames-3', 'frames-4', 'frames-5', 'frames-ambush', 'frames-7', 'frames-8', 'frames-guard'); zoneWorld('ch1-frames').short.push('trunk'); save(true); });
@@ -598,10 +612,12 @@ test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得�
     } else if (p.pass === 'hole') {
       if (p.dir === 'up') {
         await page.evaluate(() => { const r = battleScene.quest.route; if (r) r.done = true; });
-        await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length === 3, null, { timeout: 8000 });
-        await walk(page, 940); await hopUp(page, 980, 360);
-        await walk(page, 1020); await hopUp(page, 1070, 250);
-        await walk(page, 1020); await hopUp(page, 990, 140);
+        const [start, hops, out] = UP[p.from];
+        await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length >= 3, null, { timeout: 8000 });
+        await ground(page);
+        await place(page, start, 470); await page.waitForTimeout(250); await ground(page);
+        for (const [x, top] of hops) await hopUp(page, x, top);
+        await walk(page, out, 12);
         await page.keyboard.down('Space');
         await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
       } else {
@@ -614,6 +630,13 @@ test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得�
       await moveTo(page, x, p.y ?? 470);
       await pressUp(page);
       await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 15000 }).catch(() => assert.fail(`${p.from}→${p.to} 按上沒過去`));
+      await inRoom(page, p.to);
+    } else if (p.dir === 'left' && OVER[p.from]) {
+      await page.keyboard.down('ArrowLeft');
+      await page.waitForFunction(x => battleScene.hero.x <= x, OVER[p.from], { polling: 'raf', timeout: 8000 });
+      await page.keyboard.down('Space');
+      try { await page.waitForFunction(k => battleScene?.quest?.key === k, p.to, { timeout: 10000 }).catch(() => assert.fail(`${p.from}→${p.to} 跳過缺口沒過去`)); }
+      finally { await page.keyboard.up('Space'); await page.keyboard.up('ArrowLeft'); }
       await inRoom(page, p.to);
     } else await edge(page, p.to, p.dir);
     assert.ok((await hero(page)).bottom <= 476, `${p.from}→${p.to} 落地站得住`);

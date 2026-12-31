@@ -150,6 +150,26 @@ function driver(page, cdp) {
       await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
       await page.waitForTimeout(120);
     },
+    /* 往右走、跳過地板上的缺口（手機是兩根手指：搖桿不放開，另一指按住跳躍鈕） */
+    async hopOver(from, past) {
+      const until = () => page.waitForFunction(x => battleScene.hero.x > x && battleScene.hero.body.blocked.down, past, { timeout: 8000 });
+      const near = () => page.waitForFunction(x => battleScene.hero.x >= x, from, { polling: 'raf', timeout: 8000 });
+      if (!cdp) {
+        await page.keyboard.down('ArrowRight');
+        try { await near(); await page.keyboard.down('Space'); await until(); } finally { await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight'); }
+      } else {
+        const j = await page.locator('#joyZone').boundingBox(), x = j.x + Math.min(110, j.width / 2), y = j.y + j.height - 90;
+        const b = await page.locator('#tJump').boundingBox(), stick = { x: x + 70, y, id: 0 };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [stick] });
+        try {
+          await near();
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick, { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1 }] });
+          await until();
+        } finally { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+      }
+      await page.waitForTimeout(150);
+    },
     async hop(x, level) {
       await d.walk(x); await d.jump();
       const i = await d.info(); assert.ok(Math.abs(i.y - level) < 14, `跳不上 ${level}：${JSON.stringify(i)}`);
@@ -207,6 +227,8 @@ const ROOMS = {
     await d.act(1100); await d.film('r02-ride', 16, 280); await d.untilSolved('giant-2');
     const i = await d.info(); assert.ok(i.x > 1360 && i.y === 470, '被放到對岸：' + JSON.stringify(i));
     await d.shot('r02-solved');
+    /* v95 對岸地板有往巨人腳下的缺口（x1655～1765）：跳過去再往右走 */
+    await d.hopOver(1600, 1780);
     await d.leave(1, 'giant-3');
   },
   async 3(d) {
@@ -415,7 +437,7 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
   /* 解開以後歸位鈴不拆 */
   await d.move('foot', 400, 715); await d.move('body', 495, 840); await d.move('head', 590, 970); await d.act(1100); await d.untilSolved('giant-2');
   await enter(d, 'giant-2', 'to-1'); await d.shot('r02-revisit');
-  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：到對岸搭升降籠（往右是支線）'); /* v94：主線過了深谷改搭籠去巨人腳下 */
+  assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：到對岸的缺口跳下去（往右是支線）'); /* v95：主線過了深谷改從缺口跳下去到巨人腳下 */
   await d.act(270); await d.wait(400); assert.equal(await d.at('foot'), 'slot_foot');
   /* 回來的路：按拉桿叫牠扛過去，對岸的柱子扛回來 */
   await d.act(1100); await d.page.waitForFunction(() => battleScene.quest.riding); await d.idle(); await d.wait(1500);
@@ -470,8 +492,10 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   await enter(d, 'giant-6', 'to-7'); /* v92 樓梯前有低石樑：從後面進房（停在煞車地板 1055），跳過落井 1090～1210 去測石縫 */
   await d.walk(1060, 14);
   const jr = await d.hold(1); await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.x > 1215 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await jr(); });
+  /* v95 石縫前面是往碎石工道的缺口：一般跳過去才到石縫前 */
+  if (await page.evaluate(() => battleScene.hero.x < 1290)) await d.hopOver(1262, 1400);
   let release = await d.hold(1); await d.wait(1600); await release();
-  assert.ok((await d.info()).x < 1510, '人形鑽不過石縫'); /* v94：房間加寬接升降籠，石縫移到 1550 */
+  assert.ok((await d.info()).x < 1510 && (await d.info()).room === 'giant-6', '人形鑽不過石縫 ' + JSON.stringify(await d.info())); /* v94：房間加寬，石縫移到 1550 */
   await d.shot('r06-crack');
   await page.evaluate(() => { grantAbility('wolf', 'test'); battleScene.mana = 100; });
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');
@@ -509,15 +533,26 @@ test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeou
     .map(o => ({ from: o.from, id: o.id, dir: o.dir, to: o.to, kind: o.kind || '', pass: o.pass || '', x: o.x, y: o.y, toY: o.toY, ability: o.ability || '',
       stairX: o.kind === 'stair' ? Castle.openings(o.to).find(r => r.kind === 'stair' && r.to === o.from)?.x : undefined })));
   assert.ok(ops.length >= 20, '開口太少 ' + ops.length);
-  const climbGap = async (steps, to) => {
-    for (const [x, top] of steps) {
-      await d.walk(x, 24);
-      const fromX = (await d.info()).x, dir = Math.abs(fromX - x) < 12 ? 0 : Math.sign(x - fromX);
-      await page.keyboard.down('Space');
-      if (dir) { await page.keyboard.down(dir < 0 ? 'ArrowLeft' : 'ArrowRight'); await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -6, [x, dir], { polling: 'raf', timeout: 8000 }); await page.keyboard.up(dir < 0 ? 'ArrowLeft' : 'ArrowRight'); }
-      await page.waitForTimeout(260); await page.keyboard.up('Space');
-      await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 10, top, { timeout: 8000 });
+  const press = async (key, on) => key && page.keyboard[on ? 'down' : 'up'](key);
+  const climbGap = async (steps, x, to) => {
+    for (const s of steps) {
+      const h = await d.info(), mid = (s.x1 + s.x2) / 2;
+      /* 兩階左右錯開時從下一階正下方以外的地方起跳會掉回地上：先走到目前腳下這一階裡最靠近下一階的位置 */
+      const from = await page.evaluate(([mid, y]) => {
+        const s = battleScene, here = (ZONES.rooms[s.quest.key].steps || []).concat(ZONES.rooms[s.quest.key].platforms || [])
+          .find(p => Math.abs((p.top) - y) < 8 && s.hero.x >= p.x1 - 20 && s.hero.x <= p.x2 + 20);
+        return here ? Math.max(here.x1 + 20, Math.min(here.x2 - 20, mid)) : mid;
+      }, [mid, h.y]);
+      await d.walk(from, 16);
+      const dir = Math.abs(mid - (await d.info()).x) < 12 ? 0 : Math.sign(mid - (await d.info()).x), arrow = dir ? (dir < 0 ? 'ArrowLeft' : 'ArrowRight') : null;
+      await page.keyboard.down('Space'); await press(arrow, true);
+      try {
+        if (arrow) { await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -6, [mid, dir], { polling: 'raf', timeout: 8000 }); await press(arrow, false); }
+        await page.waitForTimeout(260);
+      } finally { await press(arrow, false); await page.keyboard.up('Space'); }
+      await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 10, s.top, { timeout: 8000 });
     }
+    await d.walk(x, 14);
     await page.keyboard.down('Space'); await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('Space'));
   };
   for (const op of ops) {
@@ -532,23 +567,34 @@ test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeou
     try {
       if (op.pass === 'hole') {
         if (op.dir === 'up') {
-          const steps = await page.evaluate(() => (ZONES.rooms[battleScene.quest.key].steps || []).map(p => [Math.round((p.x1 + p.x2) / 2), p.top]));
-          await climbGap(steps, op.to);
-        } else {
-          await page.evaluate(({ x, y }) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x - 100, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x - 100; }, { x: op.x, y: op.y ?? 470 });
+          const [steps, start] = await page.evaluate(({ x, y }) => {
+            const room = ZONES.rooms[battleScene.quest.key], foot = y ?? 470;
+            const near = (room.steps || []).filter(p => Math.abs((p.x1 + p.x2) / 2 - x) < 450 && p.top < foot).sort((a, b) => b.top - a.top).map(p => ({ x1: p.x1, x2: p.x2, top: p.top }));
+            return [near, near.length ? Math.round((near[0].x1 + near[0].x2) / 2) : x + 140];
+          }, { x: op.x, y: op.y });
+          /* 頂口本身就在高台上（y 有值）時，從那個高台起跳；否則從地板踩石台上去 */
+          const y = op.y ?? 470, begin = op.y ? op.x + 140 : start;
+          await page.evaluate(([x, y]) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, [begin, y]);
           await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
-          await d.walk(op.x, 14);
+          await climbGap(op.y ? [] : steps, op.x, op.to);
+        } else {
+          /* 掉下去的缺口：站到旁邊（沒有缺口的那一側），走進去 */
+          const side = op.x < 200 ? 1 : -1;
+          await page.evaluate(({ x, y }) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, { x: op.x + side * 130, y: op.y ?? 470 });
+          await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
+          const arrow = side > 0 ? 'ArrowLeft' : 'ArrowRight';
+          await page.keyboard.down(arrow);
+          try { await inRoom(page, op.to); } finally { await page.keyboard.up(arrow); }
         }
         await inRoom(page, op.to);
       } else if (op.pass === 'ride') {
-        await page.evaluate(({ x, y }) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, { x: op.x, y: op.y ?? 470 });
-        await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
-        await inRoom(page, op.to);
+        assert.fail('v95 起石巨人之廳不該再有升降籠 ' + op.from + '.' + op.id);
       } else {
         const spot = await page.evaluate(([op, side, door]) => {
           const q = battleScene.quest, W = q.data.width || 1170;
           if (door) { const t = q.things?.find(t => t.id === op.id) || ZONES.rooms[q.key].things.find(t => t.id === op.id); return { x: t.x, y: t.base ?? 470 }; }
-          return { x: side ? (op.dir === 'right' ? W - 70 : 70) : op.x, y: op.y ?? 470 };
+          /* v95 第 5 房左緣前面是往下的缺口：從缺口右邊起步，跳過去走到左緣 */
+          return { x: side ? (op.dir === 'right' ? W - 70 : q.key === 'giant-5' ? 300 : 70) : op.x, y: op.y ?? 470 };
         }, [op, side, door]);
         await page.evaluate(({ x, y }) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, spot);
         await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
@@ -557,6 +603,11 @@ test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeou
         for (const k of keys) await page.keyboard.down(k);
         try {
           if (!side) await d.up();
+          else if (op.from === 'giant-5' && op.dir === 'left') {
+            await page.waitForFunction(() => battleScene.hero.x <= 215, null, { polling: 'raf', timeout: 8000 });
+            await page.keyboard.down('Space');
+            try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
+          }
           await inRoom(page, op.to);
         } finally { for (const k of keys) await page.keyboard.up(k); }
       }
@@ -584,7 +635,11 @@ for (const [name, viewport, touch] of [['電腦', DESKTOP, false], ['手機', PH
       await enter(d, room);
       const width = await page.evaluate(() => battleScene.quest.data.width || 1170);
       for (const x of [100, Math.round(width / 2), width - 100]) {
-        await page.evaluate(x => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, x);
+        await page.evaluate(at => { const s = battleScene; s.invulnUntil = 1e12;
+          /* v95 量測點剛好在往下的缺口上時，往房間中間挪到缺口旁 */
+          const hole = Castle.openings(s.quest.key).find(o => o.pass === 'hole' && o.dir === 'down' && Math.abs(o.x - at) < (o.w || 150) / 2 + 30);
+          const x = hole ? hole.x + (hole.x < (s.quest.data.width || 1170) / 2 ? 1 : -1) * ((hole.w || 150) / 2 + 60) : at;
+          s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, x);
         await page.waitForTimeout(700);
         const hits = await page.evaluate(() => {
           const s = battleScene, out = [], cam = s.cameras.main;

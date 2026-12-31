@@ -34,7 +34,7 @@
       foes:["snakehead","boneguard","rollbug"],
       gaps:[{from:620,to:900},{from:1450,to:2250}],
       steps:[step(2320,2440,360),step(2180,2280,250),step(1540,1640,160),step(1790,1860,F),step(2720,2840,360)],
-      goal:"目標：跑過斷橋，到最左邊的升降籠",
+      goal:"目標：跑過斷橋，從最左邊的缺口跳下去",
       intro:"整座橋都裂了：踩上去的石板會掉。別停下來！",
       things:[
         mood("mood",0xfff0d6,.2),
@@ -51,18 +51,18 @@
         chest("stack-r1-chest",1590,160),
         tablet("t1",2560,"段落",[["<p>開城了</p>","開城了","p"],["<p>快進來</p>","快進來","p"],["只按 Enter 換行","開城了 快進來","p"]]),
         tablet("t2",1150,"清單",[["<ol><li>拔栓</li>…","1. 拔栓\n2. 推門","p"],["<ul><li>鹽</li>…","● 鹽\n● 蔥","p"]],{codeW:170,showW:120}),
-        sign("sign-end",300,"升降籠：雙塔")]}),
+        sign("sign-end",200,"↓ 雙塔")]}),
 
     /* 疊石庭丙：起點一塊沒寫完的公告石碑擋著路（機關在 zone-ch1-teach.js），再踩著一起一落的肋骨台往上爬 */
     "stack-r2":run("肋骨長階",3260,{bg:"c1s-bg-tower",
       foes:["rubble","snakehead","boneguard","rollbug"],
       gaps:[{from:1300,to:1800},{from:2220,to:2700}],
       steps:[step(1320,1400,360),step(1600,1690,250),step(1810,2140,250),step(1960,2040,160),step(2380,2460,160),step(2500,2690,250),step(2710,3260,160)],
-      goal:w=>w.solved.includes("stack-title")?"目標：爬到最高的肋骨台，搭升降籠":"目標：讓擋路的大石變回原來大小",
+      goal:w=>w.solved.includes("stack-title")?"目標：爬到最高的肋骨台，從頂口跳上去":"目標：讓擋路的大石變回原來大小",
       intro:"公告石碑沒寫完，後面的字全變得跟標題一樣大。看看掉在地上的石塊。",
       things:[
         mood("mood",0xff8a24,.12),
-        {type:"c1-ribs",id:"ribs",ribs:[1080,1520,1980,2440,2920],flames:[[1520,330,366],[1980,210,258],[2440,120,168],[2920,70,168]],say:"整排骨火亮了，升降籠就在前面！"},
+        {type:"c1-ribs",id:"ribs",ribs:[1080,1520,1980,2440,2920],flames:[[1520,330,366],[1980,210,258],[2440,120,168],[3060,70,168]],say:"整排骨火亮了，頂口就在前面！"},
         {type:"run-course",id:"course",waves:[
           {zone:[900,1048],mobs:[[1255,"rubble"]]},
           {zone:[1460,1810],mobs:[[2080,"rollbug"],snake(2420,200)]},
@@ -74,16 +74,16 @@
         candle("a",960),candle("b",1860,250),candle("c",2500,160),candle("d",2760,160),
         decor("brazier",1180),decor("candelabra",2130),
         chest("stack-r2-chest",2420,160),
-        tablet("t1",260,"標題分大小",[["<h1>城門公告</h1>","城門公告","h1"],["<h2>宵禁時間</h2>","宵禁時間","h2"],["<h3>夜班</h3>","夜班","h3"]],{codeW:170,showW:140}),
+        tablet("t1",1080,"標題分大小",[["<h1>城門公告</h1>","城門公告","h1"],["<h2>宵禁時間</h2>","宵禁時間","h2"],["<h3>夜班</h3>","夜班","h3"]],{codeW:170,showW:140}),
         tablet("t2",2875,"清單裡的清單",[["<li>清溝\n  <ul><li>掃把</li></ul>\n</li>","1. 清溝\n     ● 掃把","p"]],{y:208,codeW:170,showW:130}),
-        sign("sign-end",2990,"升降籠：倒塔",160,60)]}),
+        sign("sign-end",2900,"↑ 倒塔",160,60)]}),
 
     /* 畫廊乙：從高處的包廂一路往下，頭上吊燈、牆上畫中人 */
     "frames-r1":run("畫廊暗道",2600,{bg:"f-bg-gal-front",
       foes:["portrait","boneguard","rollbug"],
       gaps:[{from:1450,to:1590}],
       steps:[step(0,360,160),step(430,520,250),step(600,700,360),step(1720,1810,360),step(1850,1940,250),step(1990,2100,160)],
-      goal:"目標：走下包廂，穿過暗道到升降籠",
+      goal:"目標：走下包廂，穿過暗道到地板缺口",
       intro:"沒有人看守的暗廊。吊燈鬆了：打斷鏈子，可以砸中下面的怪。",
       things:[
         mood("mood",0x6a0a1a,.26),
@@ -91,19 +91,19 @@
         {type:"run-course",id:"course",waves:[
           {zone:[0,520],mobs:[[800,"portrait"]]},
           {zone:[780,1120],mobs:[[1460,"rollbug"],[1660,"portrait"]]},
-          {zone:[1760,2000],mobs:[[2260,"portrait"],[2360,"boneguard"],[2420,"rollbug"]]}]},
+          {zone:[1760,2000],mobs:[[2400,"portrait"],[2470,"boneguard"],[2540,"rollbug"]]}]},
         lamp("l1",900),lamp("l2",1360),lamp("l3",1700),lamp("l4",2180),
-        candle("a",70,160),candle("b",650,360),candle("c",1230),candle("d",2480),
+        candle("a",200,160),candle("b",650,360),candle("c",1230),candle("d",2480),
         decor("banner",260,0),decor("candelabra",1380),
         chest("frames-r1-chest",2045,160),
         tablet("t1",1130,"門牌就是連結",[["<a href=\"crow.html\">\n  鴉島</a>","鴉島","a"],["<a href=\"deer.html\">\n  <img src=\"deer.png\">\n</a>","按圖就走","img"],["檔名打錯","404 找不到","bad"]],{codeW:195,showW:110}),
-        sign("sign-end",2440,"升降籠：描述對不上")]}),
+        sign("sign-end",2260,"↓ 描述對不上")]}),
 
     /* 畫廊丙：鏡子地板。地刺左右成對，倒影比本人快半拍 */
     "frames-r2":run("倒影展廳",2600,{bg:"f-wall-moon",
       foes:["portrait","boneguard","rollbug"],
       steps:[step(660,760,360),step(830,930,250),step(1010,1130,160),step(1210,1400,160),step(1480,1600,160),step(1690,1790,250),step(1860,1960,360)],
-      goal:(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank")?"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱":room.s.hero.x>2500?"目標：回左邊搭升降籠":"目標：看著倒影走過地刺，到升降籠（再往右有寶箱）",
+      goal:(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank")?"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱":room.s.hero.x>2650?"目標：回左邊，踩石台跳上頂口":"目標：看著倒影走過地刺，踩石台跳上頂口（再往右有寶箱）",
       intro:"地板亮得像鏡子。倒影裡的地刺，比上面的早半拍伸出來。",
       things:[
         mood("mood",0x06244f,.22),
@@ -120,14 +120,14 @@
         chest("frames-r2-chest",1305,160),
         tablet("t1",270,"畫框放圖",[["<img src=\"bridge.png\"\n  alt=\"扶手石橋\">","[橋的圖]","img"],["圖壞了，或看不見","扶手石橋","p"],["花邊：alt=\"\"","（直接跳過）","p"]]),
         tablet("t2",2295,"兩種門牌",[["<a href=\"a.html\">","換過去，原頁不見","p"],["<a href=\"a.html\"\n target=\"_blank\">","開新分頁，原頁還在","p"]],{codeW:170,showW:170,y:150}),
-        sign("sign-end",2440,"升降籠：迴廊總圖"),sign("sign-doors",2730,"兩扇一樣的門 →")]}),
+        sign("sign-end",2440,"↑ 迴廊總圖",F,F-175),sign("sign-doors",2730,"兩扇一樣的門 →")]}),
 
     /* 巨人乙：石巨人就在背後走。腳一踏，石頭落下 */
     "giant-r1":run("巨人腳下",2800,{bg:"c1g-bg-hall",
       foes:["rubble","boneguard","rollbug"],
       gaps:[{from:1100,to:1250},{from:1900,to:2050}],
       steps:[step(1330,1430,360),step(1470,1570,250),step(1610,1760,160)],
-      goal:"目標：從巨人腳下穿過去，到右邊的升降籠",
+      goal:"目標：從巨人腳下穿過去，跳上右邊的頂口",
       intro:"地面在震：石巨人就在背後。地上出現黑影，石頭就要掉下來了。",
       things:[
         mood("mood",0x6a3206,.2),
@@ -139,8 +139,8 @@
         candle("a",330),candle("b",980),candle("c",1690,160),candle("d",2420),
         decor("brazier",260),decor("brazier",2440),
         chest("giant-r1-chest",1685,160),
-        tablet("t1",300,"訪客登記表",[["<form>","把欄位包在一起","p"],["<label for=\"n\">人數","人數","p"],["<input id=\"n\">","[        ]","p"],["<button>送出","［送出］","p"]]),
-        sign("sign-end",2520,"升降籠：退件")]}),
+        tablet("t1",760,"訪客登記表",[["<form>","把欄位包在一起","p"],["<label for=\"n\">人數","人數","p"],["<input id=\"n\">","[        ]","p"],["<button>送出","［送出］","p"]]),
+        sign("sign-end",2340,"↗ 退件",F,F-180)]}),
 
     /* 巨人丙：由右往左。從工架跳下來，穿過一排吊石錘 */
     "giant-r2":run("碎石工道",2800,{bg:"c1g-bg-works",
@@ -198,7 +198,12 @@
     return zone;
   };
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
-  const cage=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"ride",w:110,x,land,...extra});
+  /* v95 不搭籠子：上下房一律是缺口，往上的石台放在下面那一間 */
+  const hole=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"hole",x,land,...extra});
+  /* when＝解開後才伸出的旗標（沒寫＝一直都在）；一律單向，不會把人關住 */
+  const ledges=(key,when,...list)=>{const d=ZONES.rooms[key];d.steps=[...(d.steps||[]),...list.map(([x1,x2,top])=>({x1,x2,top,...(when?{when}:{})}))]};
+  /* 環狀捷徑：打通前兩頭都是鐵柵；走過一次寫旗標，存檔與密語照舊 */
+  const ring=(id,dir,to,at,flag,extra)=>edge(id,dir,to,at,{need:flag,oneWay:true,short:"trunk",setFlag:"trunk",needMsg:"鐵柵還沒升起：走到底的那一道機關解開就會通。",...extra});
   const add=(zid,room,...list)=>Castle.setOpenings(zid,room,[...Castle.zone(zid).openings[room],...list]);
   const widen=(zid,key,width)=>{ZONES.rooms[key].width=Castle.zone(zid).rooms[key].width=width};
   const push=(key,...things)=>ZONES.rooms[key].things.push(...things);
@@ -215,27 +220,33 @@
   join("ch1-stack",["stack-r1","stack-r2"],[["stack-4","stack-4-chest"],["stack-7","stack-7-chest"]]);
   widen("ch1-stack","stack-5",1500);
   widen("ch1-stack","stack-6",1420);
-  ZONES.rooms["stack-6"].platforms=[{x1:1040,x2:1420,top:F-250}];
+  ZONES.rooms["stack-6"].platforms=[{x1:1040,x2:1260,top:F-250},{x1:1360,x2:1420,top:F-250}]; /* 崖頂中間開一個往肋骨長階的缺口 */
   /* 出口台很高，跳起來頂到畫面上緣：洞收窄一點，往左跳得過去 */
   Castle.setOpenings("ch1-stack","stack-2",Castle.zone("ch1-stack").openings["stack-2"].map(o=>o.id==="to-3"?{...o,w:84}:o));
   add("ch1-stack","stack-2",edge("to-r1","left","stack-r1","to-stack2",{y:DOOR_Y,need:"stack-2",needMsg:"出口還扣著：先把塔疊到頂。",toX:2910,toY:F}));
-  add("ch1-stack","stack-5",cage("to-r1","up","stack-r1","to-stack5",1390,[1290,F]));
-  add("ch1-stack","stack-6",cage("to-r2","down","stack-r2","to-stack6",1300,[1190,F-250],{y:F-250,need:"stack-6",needMsg:"坑裡還有怪物，先打退牠們。"}));
-  add("ch1-stack","stack-8",cage("to-r2","down","stack-r2","to-stack8",1320,[1430,F],{stopOnly:true,dwell:1100}));
+  add("ch1-stack","stack-5",hole("to-r1","up","stack-r1","to-stack5",1390,[1290,F]));
+  ledges("stack-5",null,[1270,1440,380],[1330,1500,290],[1270,1440,200],[1310,1490,110]); /* 解謎房跳得低，階差 90 */
+  /* 支線沒解開就不能從出口台倒著走回去：過不了坑，會關在裡面 */
+  Castle.setOpenings("ch1-stack","stack-5",Castle.zone("ch1-stack").openings["stack-5"].map(o=>o.id==="from-4"?{...o,need:"stack-4",needMsg:"那一頭的橋還沒鋪好，過去就回不來了。先從分段那一間走過去。"}:o));
+  add("ch1-stack","stack-6",hole("to-r2","down","stack-r2","to-stack6",1310,[1180,F-250],{w:100,y:F-250,shaft:true,need:"stack-6",needMsg:"坑裡還有怪物，先打退牠們。"}));
+  /* 右緣入口的預設落點正好在崖頂缺口上 */
+  Castle.setOpenings("ch1-stack","stack-6",Castle.zone("ch1-stack").openings["stack-6"].map(o=>o.id==="to-7"?{...o,land:[1180,F-250]}:o));
+  add("ch1-stack","stack-8",hole("to-r2","down","stack-r2","to-stack8",1720,[1600,F],{w:110}));
   Castle.setOpenings("ch1-stack","stack-r1",[
     edge("to-stack2","right","stack-2","to-r1",{toX:100,toY:DOOR_Y}),
-    cage("to-stack5","down","stack-5","to-r1",200,[320,F])]);
+    hole("to-stack5","down","stack-5","to-r1",200,[350,F])]);
   Castle.setOpenings("ch1-stack","stack-r2",[
-    cage("to-stack6","up","stack-6","to-r2",130,[250,F]),
-    cage("to-stack8","up","stack-8","to-r2",3140,[3010,160],{y:160})]);
+    hole("to-stack6","up","stack-6","to-r2",250,[250,F]), /* 頂口避開左上角的血條；落點要在三塊標籤石左邊，落在中間一揮就解開了 */
+    hole("to-stack8","up","stack-8","to-r2",2900,[3010,160],{y:160})]);
+  ledges("stack-r2",null,[240,380,360],[160,310,230]); /* 頂台不高於 230：頭不頂到血條與地圖鈕 */
   push("stack-2",sign("sign-r1",80,"← 裂谷石橋",DOOR_Y,DOOR_Y-80),peek("peek",215,"stack-4","支線 ↓：分段",300));
-  push("stack-5",sign("sign-r1",1390,"升降籠：裂谷石橋"));
-  push("stack-6",sign("sign-r2",1300,"升降籠：肋骨長階",F-250),peek("peek",1170,"stack-7","支線（崖上 →）：架中架",340));
-  push("stack-8",sign("sign-r2",1320,"升降籠：肋骨長階"));
+  push("stack-5",sign("sign-r1",1215,"↑ 裂谷石橋",F,F-285));
+  push("stack-6",sign("sign-r2",1310,"↓ 肋骨長階",F-250),peek("peek",1170,"stack-7","支線（崖上 →）：架中架",340));
+  push("stack-8",sign("sign-r2",1720,"↓ 肋骨長階"));
   reward("stack-4",150);
   reward("stack-7",1330,F-(F-135)*.9);
   retarget("stack-2","doneGoal",()=>"目標：跳過洞口往左走（往下是支線）");
-  retarget("stack-6","goal",t=>t==="目標：往右走"?"目標：到崖上搭升降籠（往右是支線）":t);
+  retarget("stack-6","goal",t=>t==="目標：往右走"?"目標：從崖上的缺口跳下去（往右是支線）":t);
 
   const theme=(set,x,more)=>({type:"c1-theme",id:"theme-"+set+x,set,x,...more});
   push("stack-1",theme("steles",820));push("stack-10",theme("nest",585));
@@ -243,24 +254,39 @@
   /* ---------- 懸門畫廊 ---------- */
   join("ch1-frames",["frames-r1","frames-r2"],[["frames-4","frames-4-chest"],["frames-7","frames-7-chest"]]);
   widen("ch1-frames","frames-2",1520);
-  add("ch1-frames","frames-2",cage("to-r1","up","frames-r1","to-frames2",1330,[1220,F],{need:"frames-2",needMsg:"升降籠扣著：先走到鹿島。"}));
-  add("ch1-frames","frames-5",cage("to-r1","up","frames-r1","to-frames5",190,[300,F],{stopOnly:true,dwell:1100}));
+  add("ch1-frames","frames-2",hole("to-r1","up","frames-r1","to-frames2",1180,[1050,F],{need:"frames-2",needMsg:"頂口扣著：先走到鹿島。"}));
+  ledges("frames-2","frames-2",[1190,1320,360],[1100,1250,230]); /* 靠左讓開右上的小地圖與地圖鈕 */
+  add("ch1-frames","frames-5",hole("to-r1","up","frames-r1","to-frames5",380,[300,F]));
+  ledges("frames-5",null,[180,330,360],[310,450,230]); /* 頂台靠右讓開左上的血條 */
   add("ch1-frames","frames-6",edge("to-r2","right","frames-r2","to-frames6",{need:"frames-ambush",needMsg:"怪物守著這裡，先把牠們打退。",
     needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"}));
-  add("ch1-frames","frames-8",cage("to-r2","down","frames-r2","to-frames8",180,[290,F],{stopOnly:true,dwell:1100}));
+  add("ch1-frames","frames-8",hole("to-r2","down","frames-r2","to-frames8",170,[300,F],{w:110}));
   Castle.setOpenings("ch1-frames","frames-r1",[
-    cage("to-frames2","down","frames-2","to-r1",130,[260,160],{y:160}),
-    cage("to-frames5","down","frames-5","to-r1",2480,[2350,F])]);
+    hole("to-frames2","down","frames-2","to-r1",105,[240,160],{y:160,shaft:true,need:"frames-2",needMsg:"下面的門樓還沒掛牌，下去就回不來了。"}),
+    hole("to-frames5","down","frames-5","to-r1",2260,[2420,F],{w:110}),
+    ring("to-f7","right","frames-7","to-r1","frames-8",{toX:420,toY:F})]);
+  /* 左邊包廂切出缺口（沒帶入口代號時站上包廂，不掉進石槽） */
+  ZONES.rooms["frames-r1"].entry="to-frames2";
+  ZONES.rooms["frames-r1"].steps[0]=step(180,390,160);
+  add("ch1-frames","frames-7",ring("to-r1","left","frames-r1","to-f7","frames-8",{toX:2470,toY:F,land:[420,F]}));
   Castle.setOpenings("ch1-frames","frames-r2",[
     edge("to-frames6","left","frames-6","to-r2"),
-    cage("to-frames8","up","frames-8","to-r2",2470,[2350,F])]);
-  push("frames-2",sign("sign-r1",1330,"升降籠：畫廊暗道"),peek("peek",1450,"frames-4","支線 →：空畫框",170));
+    hole("to-frames8","up","frames-8","to-r2",2560,[2430,F])]);
+  ledges("frames-r2",null,[2500,2600,360],[2560,2690,230]);
+  /* 倒著走進還沒解的房間會關在出口那一端：那幾扇邊緣門要等解開才通 */
+  const lock=(key,id,flag)=>Castle.setOpenings("ch1-frames",key,Castle.zone("ch1-frames").openings[key].map(o=>o.id===id?{...o,need:flag,needMsg:"那一頭的機關還沒解，過去就回不來了。"}:o));
+  lock("frames-4","to-f3","frames-3");lock("frames-5","to-f4","frames-4");lock("frames-8","to-f7","frames-7");
+  /* 讀檔、重整照入口代號落點：沒寫 land 會落在離邊緣 120 的地方，第 8 房那裡正好是缺口 */
+  Castle.setOpenings("ch1-frames","frames-8",Castle.zone("ch1-frames").openings["frames-8"].map(o=>o.id==="to-f7"?{...o,land:[400,F]}:o));
+  /* 第 8 房一進門就是缺口：從畫中門走過來的人站到缺口右邊 */
+  Castle.setOpenings("ch1-frames","frames-7",Castle.zone("ch1-frames").openings["frames-7"].map(o=>o.id==="to-f8"?{...o,toX:400,toY:F}:o));
+  push("frames-2",sign("sign-r1",1430,"↑ 畫廊暗道",F,F-270),peek("peek",1450,"frames-4","支線 →：空畫框",170));
   push("frames-6",sign("sign-r2",1080,"倒影展廳 →"),peek("peek",390,"frames-7","支線 ↑：畫中門",170));
   push("frames-1",theme("frames",1140));
   push("giant-1",theme("parts",1290));push("giant-6",theme("parts",590));
   reward("frames-4",1880);
   reward("frames-7",2100);
-  retarget("frames-2","doneGoal",()=>"目標：搭鹿島旁的升降籠（往右是支線）");
+  retarget("frames-2","doneGoal",()=>"目標：踩鹿島旁的石台跳上頂口（往右是支線）");
   retarget("frames-6","goal",t=>t==="目標：踩石台跳上缺口"?"目標：往右走（跳上缺口是支線）":t);
 
   /* ---------- 石巨人之廳 ---------- */
@@ -270,21 +296,31 @@
   ZONES.rooms["giant-6"].things.find(t=>t.id==="crack").x=1550;
   /* 裂牆往右搬了：密室回來的落點也跟著搬到牆的這一側 */
   Castle.setOpenings("ch1-giant","giant-10",Castle.zone("ch1-giant").openings["giant-10"].map(o=>o.id==="to-6"?{...o,toX:1480}:o));
-  add("ch1-giant","giant-2",cage("to-r1","down","giant-r1","to-giant2",1710,[1590,F],{need:"giant-2",needMsg:"深谷還沒過去。"}));
-  add("ch1-giant","giant-5",cage("to-r1","down","giant-r1","to-giant5",165,[275,F],{stopOnly:true,dwell:1100}));
-  add("ch1-giant","giant-6",cage("to-r2","down","giant-r2","to-giant6",1370,[1262,F],{need:"giant-ambush",needMsg:"怪物守著這裡，先打退牠們。"}));
+  add("ch1-giant","giant-2",hole("to-r1","down","giant-r1","to-giant2",1710,[1590,F],{w:110,need:"giant-2",needMsg:"深谷還沒過去。"}));
+  add("ch1-giant","giant-5",hole("to-r1","down","giant-r1","to-giant5",105,[250,F],{w:110}));
+  add("ch1-giant","giant-6",hole("to-r2","down","giant-r2","to-giant6",1340,[1250,F],{w:100,need:"giant-ambush",needMsg:"怪物守著這裡，先打退牠們。"}));
+  /* 第 5 房的缺口在左邊：從第 4 房過來的人站遠一點 */
+  const relink=(key,id,extra)=>Castle.setOpenings("ch1-giant",key,Castle.zone("ch1-giant").openings[key].map(o=>o.id===id?{...o,...extra}:o));
+  relink("giant-4","to-5",{toX:400});
+  relink("giant-5","to-4",{land:[400,F]}); /* 讀檔、重整也落在缺口右邊 */
+  /* 倒著走進還沒解的房間會關住：第 7 房的高台、第 4 房的暗台要等那一間解開 */
+  relink("giant-8","to-7",{need:"giant-7",needMsg:"那一頭的機關還沒解，上去就回不來了。"});
+  relink("giant-5","to-4",{ready:()=>zoneShortOpen("ch1-giant","giant-4","giant-3"),grate:true,needMsg:"那一頭的高台還暗著，過去就回不來了。"});
   add("ch1-giant","giant-8",edge("to-r2","right","giant-r2","to-giant8"));
   Castle.setOpenings("ch1-giant","giant-r1",[
-    cage("to-giant2","up","giant-2","to-r1",130,[250,F]),
-    cage("to-giant5","up","giant-5","to-r1",2660,[2540,F])]);
+    hole("to-giant2","up","giant-2","to-r1",330,[430,F],{need:"giant-2",needMsg:"上面還扣著：先想辦法過深谷。"}),
+    hole("to-giant5","up","giant-5","to-r1",2505,[2560,F]),
+    ring("to-g7","right","giant-7","to-r1","giant-8",{toX:420,toY:F,setFlag:"giant-8"})]);
+  ledges("giant-r1",null,[330,480,360],[200,370,230],[2560,2700,360],[2420,2545,230]);
+  add("ch1-giant","giant-7",ring("to-r1","left","giant-r1","to-g7","giant-8",{toX:2700,toY:F,setFlag:"giant-8"}));
   Castle.setOpenings("ch1-giant","giant-r2",[
-    cage("to-giant6","up","giant-6","to-r2",2690,[2560,160],{y:160}),
+    hole("to-giant6","up","giant-6","to-r2",2560,[2690,160],{y:160}),
     edge("to-giant8","left","giant-8","to-r2")]);
-  push("giant-2",sign("sign-r1",1710,"升降籠：巨人腳下"),peek("peek",1835,"giant-4","支線 →：動力爐",170));
-  push("giant-6",sign("sign-r2",1370,"升降籠：碎石工道"),peek("peek",330,"giant-7","支線（井裡）：兩個巨人",200));
+  push("giant-2",sign("sign-r1",1710,"↓ 巨人腳下"),peek("peek",1835,"giant-4","支線 →：動力爐",170));
+  push("giant-6",sign("sign-r2",1340,"↓ 碎石工道"),peek("peek",330,"giant-7","支線（井裡）：兩個巨人",200));
   push("giant-8",sign("sign-r2",1640,"碎石工道 →"));
   reward("giant-4",1480,240);
   reward("giant-7",2130,240);
-  retarget("giant-2","doneGoal",()=>"目標：到對岸搭升降籠（往右是支線）");
-  retarget("giant-6","goal",t=>t==="目標：從前面的井口下去"?"目標：跳過井口搭升降籠（井裡是支線）":t);
+  retarget("giant-2","doneGoal",()=>"目標：到對岸的缺口跳下去（往右是支線）");
+  retarget("giant-6","goal",t=>t==="目標：從前面的井口下去"?"目標：跳過井口，從右邊的缺口下去（井裡是支線）":t);
 })();

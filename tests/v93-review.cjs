@@ -110,25 +110,17 @@ test('問別區的捷徑通了沒，不會生出空的分區紀錄、也不會�
   assert.deepEqual(r.after, r.before);
 });
 
-test('迴廊總圖：出口台還沒升起時，看不見的籠子踩不到，進房第一格就藏好', { timeout: 60000 }, async t => {
+test('迴廊總圖：v95 起沒有看不見的籠子；解開前捷徑鐵柵關著，舊的捷徑代號進房落在安全地板', { timeout: 60000 }, async t => {
   const page = await open(t);
-  await run(page, () => {
-    window.firstLook = null;
-    const build = Passage.buildCage;
-    Passage.buildCage = function (room, H) { const c = build.call(this, room, H); if (H.op.id === 'short-fork') queueMicrotask(() => window.firstLook = [H.cage.box.visible, H.lid.body.enable]); return c; };
-  });
-  await enter(page, 'frames-8', 'to-f7');
-  assert.deepEqual(await run(page, () => window.firstLook), [false, false]);
-  const look = () => run(page, () => { const H = battleScene.quest.passage.holes.find(h => h.op.id === 'short-fork'); return [H.cage.box.visible, H.lid.body.enable]; });
-  assert.deepEqual(await look(), [false, false]);
-  await run(page, () => { battleScene.quest.exitUp = true; }); await page.waitForTimeout(120);
-  assert.deepEqual(await look(), [true, true]);
+  await enter(page, 'frames-8', 'short-fork');
+  assert.deepEqual(await run(page, () => [battleScene.quest.passage.holes.filter(h => h.cage).length, Castle.openings('frames-8').filter(o => o.pass === 'ride' || o.id === 'short-fork').length]), [0, 0]);
+  assert.equal(await run(page, () => Passage.passable(Castle.openings('frames-7').find(o => o.id === 'to-r1'), 'frames-7')), false);
+  await stays(page, 500);
 });
 
-/* v95 分揀室、回信室的籠子拆掉改成缺口與石台（走法見 sort-reply-walk-v95、v93-sortreply） */
+/* v95 其他籠子都拆掉改成缺口與石台（走法見 sort-reply-walk、hall-map-walk、ch1-walk、city-walk） */
 const RIDES = [
-  ['ch1-stack', ['stack-8', 'stack-guard'], 'stack-8', 'short-fork', 'ch1-fork'],
-  ['ch1-giant', ['giant-8'], 'giant-8', 'short-fork', 'ch1-fork']
+  ['trunk', [], 'trunk-hall', 'to-lift', 'ch1-lift'] /* v95 全城只剩這一台 */
 ];
 for (const [zone, flags, room, id, to] of RIDES) test(`${room} 的籠子來回一趟：人一直踩在籠底，到站不浮不沉`, { timeout: 90000 }, async t => {
   const page = await open(t);
