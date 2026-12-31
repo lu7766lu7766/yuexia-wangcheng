@@ -140,7 +140,7 @@ const PRECACHE = [
   "assets/hd14/weapon-appraiser.webp",
   "assets/hd14/weapon-builder.webp",
   "assets/hd14/weapon-mechanic.webp",
-  "assets/hd27/door.webp",
+  "assets/hd94/props/door.webp",
   "assets/hd81/foe-skeleton-s.webp",
   /* 第一關分類題的手機圖示：很小、人人第一關就用到 */
   "assets/hd82/phone-alarm.svg",
@@ -197,6 +197,12 @@ const HOME_ON_UPDATE = [
   "assets/hd922/hero-mechanic-f-idle.webp",
   "assets/hd922/hero-mechanic-m-hurt.webp",
   "assets/hd922/hero-mechanic-m-idle.webp",
+  "assets/hd94/hero/hero-mechanic-f-atk1.webp",
+  "assets/hd94/hero/hero-mechanic-f-atk2.webp",
+  "assets/hd94/hero/hero-mechanic-f-atk3.webp",
+  "assets/hd94/hero/hero-mechanic-m-atk1.webp",
+  "assets/hd94/hero/hero-mechanic-m-atk2.webp",
+  "assets/hd94/hero/hero-mechanic-m-atk3.webp",
 ];
 
 /* 設定頁明確要求「下載全部」後才拉這份清單。 */
@@ -800,9 +806,9 @@ const OFFLINE_ASSETS = [
   "assets/hd75/fx-quake-rock.webp",
   "assets/hd75/hero-builder-f-quake.webp",
   "assets/hd75/hero-builder-m-quake.webp",
-  "assets/hd76/fx-star-burst.webp",
+  "assets/hd94/fx/fx-star-burst.webp",
   "assets/hd76/fx-star-comet.webp",
-  "assets/hd76/fx-star-sigil.webp",
+  "assets/hd94/fx/fx-star-sigil.webp",
   "assets/hd77/i-w-appraiser-3.webp",
   "assets/hd77/i-w-builder-4.webp",
   "assets/hd77/i-w-mechanic-2.webp",

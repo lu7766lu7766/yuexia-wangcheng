@@ -280,7 +280,7 @@ test('v68 穿上光環腳下沒有圈，數值照舊', { timeout: 60000 }, async
   const page = await open(t); await play(page);
   const r = await page.evaluate(() => {
     const s = battleScene; S.loot.own.push('a-tower', 'a-frost', 'a-forge'); s.scene.pause();
-    const look = id => { S.loot.wear.aura = id; s.applyGear(); s.syncDress(s.time.now); return [s.children.list.filter(o => o.visible).length, s.maxhp, !!s.dress.ring, s.textures.exists('dress-ring')]; };
+    const look = id => { S.loot.wear.aura = id; s.applyGear(); s.syncDress(s.time.now); return [s.children.list.filter(o => o.visible && o !== s.heroHalo).length, s.maxhp /* 光環戴在頭後面（v94），腳下仍不能多東西 */, !!s.dress.ring, s.textures.exists('dress-ring')]; };
     return [null, 'a-tower', 'a-frost', 'a-forge'].map(look);
   });
   for (const x of r) assert.deepEqual([x[0], x[2], x[3]], [r[0][0], false, false]);

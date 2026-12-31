@@ -331,7 +331,7 @@ const Zones={
     /* z-cm-fogblob 是現場畫的小霧團，每個有霧口的房間都在用（含還活著的這一間）：留著不丟 */
     for(const k of scene.textures.getTextureKeys()){
       if(k==="z-cm-fogblob"||stay.has(k))continue;
-      if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
+      if(/^(z-|quest-ledge-|f-(bgmix|card|pic|frame|beyond)-|h-elbow-|m-cv-|r-cv-|c1g-empty-|c1-carry-|p93-|stone-(pit|slab)-)/.test(k)||extra.has(k))scene.dropTexture(k);
       else if(needFoes&&/^foe-/.test(k)&&!needFoes.has(k))(scene.dropFoeTexture?scene.dropFoeTexture(k):scene.dropTexture(k));
     }
   },
@@ -910,6 +910,7 @@ class ZoneRoom{
       /* 指著房內暫時圖的欄位一起歸零；物件池（影子）留著，但畫面上還亮著的舊影子要收掉 */
       s.clearTrail?.();
       s.eliteG?.destroy();s.eliteG=null;s.eliteDrawn=false;
+      s.slashFx?.destroy();s.slashFx=s.slashRise=s.slashLast=null; /* 匕首刀風的畫布 */
       s.drops?.splice(0); /* 圖跟著房間拆掉；東西在掉出來時就已經入帳 */
       for(const g of s.fxGhosts||[]){g.active=false;g.spr.setVisible(false);g.arm?.setVisible(false)}
       if(s.wolfEcho){const E=s.wolfEcho;E.live=false;E.open=0;E.path.length=0;for(const g of E.spr)g?.setVisible(false)}

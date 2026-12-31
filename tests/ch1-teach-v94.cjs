@@ -141,8 +141,9 @@ test('圖包進門牌框：只掛圖走不進去；掛進有連結的畫框就�
   await pickUp(1020); await putDown(720);
   assert.equal(await at(), 'doorPic:wallL');
   assert.ok((await texts()).includes('<a href="crow.html">\n  <img src="door.png">\n</a>'));
-  /* 再按一次就走進去了 */
-  await press(720); await page.waitForFunction(() => battleScene.hero.x > 1100, null, { timeout: 10000 });
+  /* 畫框就是一扇門：廊橋伸出來，用走的走到對岸（v94 起不傳送） */
+  await put(page, 780); await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(() => battleScene.hero.x > 1100, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
   assert.ok(await heroX(page) > 1100, '從門走到對岸 ' + await heroX(page));
 });
 

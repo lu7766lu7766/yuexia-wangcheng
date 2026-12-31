@@ -316,7 +316,7 @@ test('瞬殺與爆衝的出招、命中和收勢分開，減少動態也保留�
       const hit = await page.evaluate(() => {
         const s = battleScene, cast = s.cast;
         while (!cast.released) stepCombat();
-        return { x: s.hero.x, events: blinkTest.events, frame: s.heroVisual.frame.name,
+        return { x: s.hero.x, events: blinkTest.events, pose: s.heroVisual.texture.key, frame: s.heroVisual.frame.name,
           hp: blinkTest.enemy.getData('hp'), release: cast.release, time: s.time.now };
       });
       await capture(page, 'assassin-' + label + '-hit');
@@ -329,11 +329,11 @@ test('瞬殺與爆衝的出招、命中和收勢分開，減少動態也保留�
       const finish = await page.evaluate(() => {
         const s = battleScene, cast = s.cast;
         while (s.time.now < cast.release + cast.recover * .46) stepCombat();
-        return { frame: s.heroVisual.frame.name, gfx: s.actionFx.commandBuffer.length,
+        return { pose: s.heroVisual.texture.key, frame: s.heroVisual.frame.name, gfx: s.actionFx.commandBuffer.length,
           alpha: s.actionFx.alpha, x: s.hero.x, time: s.time.now };
       });
       await capture(page, 'assassin-' + label + '-recovery');
-      assert.notEqual(finish.frame, hit.frame);
+      assert.notEqual(finish.pose + finish.frame, hit.pose + hit.frame); /* 三連斬拆成三張圖，格號會相同，連同圖名一起比 */
       assert.ok(finish.gfx > 0 && finish.alpha > 0 && finish.x === hit.x);
       await step(page, 30);
       assert.equal(await page.evaluate(() => battleScene.cast), null);

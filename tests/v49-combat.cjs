@@ -153,7 +153,8 @@ test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% �
         /* v57 鑑定師重擊的後半是喘息格，不算出招時間 */
         const total = ms.slice(0, events?.pant ?? ms.length).reduce((a, b) => a + b, 0);
         assert.ok(total <= maxTotal * 1.1, `${job}-${g} ${act} total=${total}`);
-        assert.ok(ms.every(v => v >= 33 && v <= 120), `${job}-${g} ${act} ms=${JSON.stringify(ms)}`);
+        /* 匕首三連斬每段先蓄再斬，斬完定住的那一格可以停久一點 */
+        assert.ok(ms.every((v, i) => v >= 33 && v <= (job === 'mechanic' && i >= 2 ? 320 : 120)), `${job}-${g} ${act} ms=${JSON.stringify(ms)}`);
       }
     }
   }
@@ -174,8 +175,8 @@ test('v49 近戰命中窗不早於揮出：窗口開始時武器端已在身前�
       const fwd = k => motion.tip[k][0] - motion.pivot[k * 2];
       const label = `${job}-${g} 第 ${i + 1} 段第 ${frame} 格`;
       if (job === 'mechanic') {
-        assert.ok(frame >= 2, label + ' 仍在蓄力');
-        assert.ok(fwd(frame) > 100, label + ' 扳手尚未伸到身前：' + fwd(frame));
+        assert.ok(frame >= 1, label + ' 仍在蓄力');
+        assert.ok(fwd(frame) > 100, label + ' 匕首尚未伸到身前：' + fwd(frame));
       }
       assert.ok(fwd(frame) > 60, label + ' 武器端不在身前：' + fwd(frame));
     }

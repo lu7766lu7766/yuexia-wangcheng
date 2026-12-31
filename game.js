@@ -1177,7 +1177,7 @@ function isTyping(){return !!document.activeElement?.closest?.("input,textarea,s
 /* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
    舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
 const CRITICAL_ASSETS=[
- "assets/hd94/ui/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd27/door.webp",
+ "assets/hd94/ui/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
@@ -1940,6 +1940,7 @@ function afterStateChange(){
  if(battleScene?.mode==="quest"){battleScene.stale=true;QuestUi.close()} /* 換了進度：城門裡的場面是上一份的，回遊戲時從長廊重新開始 */
  Gates.entered.clear();revealedRooms.clear();roomReady.clear();resetClassPanel();pickedJob=S.job;pickedGender=S.gender;renderJobs();renderPreview();battleScene?.syncDoors();reconcileAbilities(false);save();renderMap();renderClues();renderExp();bossUI();}
 function adoptState(data,legacyPass=false){
+ if(typeof Carry!=="undefined")Carry.cancel(); /* 手上還抱著東西就換進度：先放回去，才不會把舊的盤面寫進新進度 */
  const migrated=normalizeState(JSON.parse(JSON.stringify(data))),auto=readAuto();
  S.autoRev=auto?.run===S.run?auto?.rev||"":"";
  applyClass(S.cls);
@@ -2390,10 +2391,12 @@ function recoverGame(){
   const now=Date.now();rebuildAt=rebuildAt.filter(t=>now-t<60000);
   if(rebuildAt.length>=REBUILD_MAX){bootFailed();return}
   rebuildAt.push(now);
-  try{destroyGame();startExplore(true)}catch(e){console.error(e);bootFailed()}
+  rebuilding=true;
+  try{destroyGame();startExplore(true)}catch(e){console.error(e);bootFailed()}finally{rebuilding=false}
 }
 /* 看不到遊戲時先不重建（iOS 在背景拿不到新的繪圖環境），回到遊戲畫面再做 */
-function recoverIfLost(){if(!gameLost()||!gameOnScreen())return false;recoverGame();return true}
+let rebuilding=false; /* 拆舊畫面時會順手關面板，面板關閉又會來問一次：正在重建就不要再重建，否則會留下兩張畫布 */
+function recoverIfLost(){if(rebuilding)return true;if(!gameLost()||!gameOnScreen())return false;recoverGame();return true}
 function watchContextLoss(game){
   const watch=()=>game.canvas?.addEventListener("webglcontextlost",()=>setTimeout(()=>{if(game===phaserGame)recoverIfLost()},0));
   if(game.canvas)watch();else game.events.once("boot",watch); /* 網頁還沒讀完就續玩（重新整理、慢裝置）：引擎會晚一點才建畫布 */
@@ -3406,6 +3409,7 @@ const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.07,rx:62,ry:80,lift:58,kn
   main:{at:620,fall:270,dmg:7.49,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_ART=[["sigil",512,512],["comet",256,512],["burst",512,384]];
+const STAR_DIR=k=>k==="comet"?"assets/hd76/":"assets/hd94/fx/"; /* v94 星陣、爆光重壓一次，第一次下載少 140 KB */
 const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
 /* 每格的位移為順滑曲線相鄰兩點的差，總和等於可用距離。 */
 function dashSpeed(distance,step,start,end){
@@ -3521,11 +3525,11 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
     if(this.cfg.jobKey==="appraiser"){
       for(const k of ["orb","shard"])if(!this.textures.exists("fx-"+k))loadImg("fx-"+k,"assets/hd59/fx-"+k+".webp");
-      for(const [k,w,h] of STAR_ART)if(!this.textures.exists("fx-star-"+k))this.load.spritesheet("fx-star-"+k,"assets/hd76/fx-star-"+k+".webp",{frameWidth:w,frameHeight:h}); /* v76 星落：星陣、巨星、爆光（缺檔時改用柔光圖） */
+      for(const [k,w,h] of STAR_ART)if(!this.textures.exists("fx-star-"+k))this.load.spritesheet("fx-star-"+k,STAR_DIR(k)+"fx-star-"+k+".webp",{frameWidth:w,frameHeight:h}); /* v76 星落：星陣、巨星、爆光（缺檔時改用柔光圖） */
       if(!this.textures.exists("fx-magic-hit"))this.load.spritesheet("fx-magic-hit","assets/hd59/fx-magic-hit.webp",{frameWidth:384,frameHeight:384});
     }
     if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
-    loadImg("door", "assets/hd27/door.webp");
+    loadImg("door", "assets/hd94/props/door.webp");
     if(this.cfg.mode==="explore"||(this.cfg.mode==="battle"&&!castleOn())){
       loadImg("door-lit", "assets/hd27/door-lit.webp");
       loadImg("door-boss", "assets/hd27/door-boss.webp");
@@ -7039,7 +7043,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!caster&&motion.slash){ /* 匕首圖一下只有三格：蓄勢→橫掃到正前→收勢，最後收成接刀的低姿勢 */
       const end=this.motion?.atk3;
       if(phase===3&&recovery>=.78&&end?.isNew&&!end.sheets)return {motion:end,frame:end.n-1};
-      return {motion,frame:Math.min(phase,motion.n-1)};
+      return {motion,frame:Math.min(phase<2?0:phase-1,motion.n-1)}; /* 橫掃那一格跟命中同一刻出現 */
     }
     const release=motion.events?.release??2;
     const frames=caster?[0,release-1,release,motion.n-1]:[0,1,3,recovery<.78?0:motion.n-1];

@@ -93,6 +93,7 @@
       zoneSfx(on?"gate-open":"gate-shut",on?1:.8);s.fxDust(mid,GROUND_Y+2,1.4,.8);
       if(on){s.fxShake(160,.004);s.fxRing(mid,GROUND_Y-70,0xffe694,2)}
     }
+    let arrived=false; /* 進房當下已經開著的路直接擺好，不演升起（演的時候看起來還關著） */
     let shutSaid=false,crossedAt=-1e9; /* 剛用走的換了一座島：路收起來時才說，拿下門牌收起來的不說 */
     /* 每格看一次：人還站在橋上就先不收 */
     function syncRoads(now){
@@ -411,7 +412,7 @@
       }
       for(const b of Object.values(bells)){b.g.setAlpha(done()?.35:1);if(done())b.name.setColor("#8f8aa8")}
       pocket.setVisible(!done()&&Object.values(state.at).includes("pocket"));
-      drawReal();syncRoads(false);
+      drawReal();syncRoads(!arrived);
       wall?.sync(false);
       if(guard){
         const open=done()||guardOpen(),x=open?guard.home+52:guard.home;
@@ -652,7 +653,7 @@
       },
       arrive(){
         buildTargets();
-        refresh();syncRoads(true);
+        refresh();syncRoads(true);arrived=true;
         if(PuzzleFrames.solved(state)&&!done())room.later(200,()=>room.solve(flag)); /* 上一趟剛解開就離開：進房補寫 */
         if(id==="5"&&!done()&&!zoneWorld(ZID).puzzle?.["frames-5-demo"]){ /* 開場演一次：牠用手摸牌子讀 */
           putRecord("frames-5-demo",{seen:true});
@@ -666,6 +667,7 @@
       },
       solved(f,now){
         if(f!==flag)return;
+        if(state.hold)Carry.cancel(); /* 解開時手上還抱著的放回原位：機關定住以後就沒有地方可放了 */
         if(targets.length)refresh();
         if(!now){zoneSfx("puzzle-solved");syncRoads(false);room.say0(room.data.doneText);wall?.sync(true,{solvedJustNow:true})}
       },

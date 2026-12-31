@@ -257,7 +257,7 @@
   push("frames-2",sign("sign-r1",1330,"升降籠：畫廊暗道"),peek("peek",1450,"frames-4","支線 →：空畫框",170));
   push("frames-6",sign("sign-r2",1080,"倒影展廳 →"),peek("peek",390,"frames-7","支線 ↑：畫中門",170));
   push("frames-1",theme("frames",1140));
-  push("giant-1",theme("parts",1290));push("giant-6",theme("parts",625));
+  push("giant-1",theme("parts",1290));push("giant-6",theme("parts",590));
   reward("frames-4",1880);
   reward("frames-7",2100);
   retarget("frames-2","doneGoal",()=>"目標：搭鹿島旁的升降籠（往右是支線）");

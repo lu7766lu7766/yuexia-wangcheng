@@ -747,8 +747,11 @@ const MORE_SCENE={
     const S=m.more,h=this.hero,dx=h.x-m.x,gap=Math.abs(dx),leash=m.elite?ELITE_RULE.leash:140;
     let move=0,v=speed;
     if(gap<S.sight&&(!m.elite||Math.abs(m.x-S.home)<leash)&&Math.abs(h.body.bottom-S.floor)<200){
-      const line=this.moreLine(m),stop=near+line; /* 前面有同伴就排在牠後面，不疊成一團 */
-      move=gap>stop?Math.sign(dx):line&&gap<stop-16?-Math.sign(dx):0;if(gap<stop)v=speed*.7;this.moreFace(m,Math.sign(dx));
+      let line=this.moreLine(m);
+      /* 前面有同伴就排在牠後面，不疊成一團；排了 2.6 秒還輪不到就擠上去出手 */
+      if(!line||!(time-S.chaseAt<300))S.lineAt=time;S.chaseAt=time;if(time-S.lineAt>2600)line=0;
+      const stop=near+line;
+      move=gap>stop?Math.sign(dx):line&&gap<stop-34?-Math.sign(dx):0;if(gap<stop)v=speed*.7;this.moreFace(m,Math.sign(dx));
     }else{
       if(m.x<S.home-110)S.walk=1;else if(m.x>S.home+110)S.walk=-1;
       move=S.walk||(S.walk=S.phase%2<1?1:-1);v=speed*.42;this.moreFace(m,move);
