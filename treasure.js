@@ -114,7 +114,8 @@ const Treasure={
   else if(near&&s.time.now>(m.getData("turnAt")||0)){const away=m.x>=h.x?1:-1;if(away!==dir){dir=away;m.setData("turnAt",s.time.now+700)}}
   m.setData("goldDir",dir);
   if(s.time.now>=(m.getData("hurtUntil")||0)&&s.time.now>=(m.getData("lockUntil")||0))m.setVelocityX(dir*(near?190:90)*slow);
-  const want=GROUND_Y-118-(Math.abs(m.x-h.x)<110?70:0)+Math.sin(s.time.now/240)*14;
+  if(h.body.blocked.down||m.goldBase===undefined)m.goldBase=h.body.blocked.down?Math.min(GROUND_Y,h.body.bottom):GROUND_Y; /* 跟著主角站的那一層，高處也追得到 */
+  const want=m.goldBase-118-(Math.abs(m.x-h.x)<110?70:0)+Math.sin(s.time.now/240)*14;
   m.setVelocityY((want-m.y)*4);
   m.setFlipX(dir<0);
   m.goldGlow?.setPosition(m.x,m.body.center.y).setAlpha(s.fxReduced?.45:.4+.2*Math.sin(s.time.now/110));

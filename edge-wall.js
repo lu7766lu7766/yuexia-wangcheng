@@ -27,8 +27,9 @@ const EdgeWall={
     const one=(b,h)=>{const im=s.add.image(x,b,EDGE_WALL.key).setScale(.5).setFlipX(right).setOrigin(ox,1);return im.setCrop(0,im.height-h*2,im.width,h*2)};
     const full=s.textures.get(EDGE_WALL.key).getSourceImage().height/2;
     if(h<=full)return one(bottom,h);
-    const parts=[];for(let b=bottom;b>top;b-=full)parts.push(one(b,Math.min(full,b-top))); /* 比一張圖高就往上接 */
-    return {setDepth(d){parts.forEach(p=>p.setDepth(d));return this},setTint(c){parts.forEach(p=>p.setTint(c));return this},setVisible(v){parts.forEach(p=>p.setVisible(v));return this},setAlpha(v){parts.forEach(p=>p.setAlpha(v));return this}};
+    const parts=[];for(let b=0;b<h;b+=full){const im=one(0,Math.min(full,h-b));im.setPosition(0,-b);parts.push(im)} /* 比一張圖高就往上接 */
+    const box=s.add.container(x,bottom,parts);box.setTint=c=>{parts.forEach(p=>p.setTint(c));return box};
+    return box;
   },
   art(key){return this.sides(key).length||ZONES.rooms[key]?.pier?[[EDGE_WALL.key,EDGE_WALL.path]]:[]},
   attach(room,width){
