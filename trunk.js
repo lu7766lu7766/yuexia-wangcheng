@@ -152,13 +152,12 @@
     "rest":room("rest",{width:1170,restBack:{zone:"trunk-hall",at:"restDoor"},goal:"目標：在月光泉歇一會"}),
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
-      alias:{trialDoor:"to-trial","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"short-hall"}, /* v93 門與梯子改成升降籠 */
+      alias:{trialDoor:"to-trial","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"to-hall1"}, /* v93 門與梯子改成升降籠 */
       goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊兩台升降籠，一台到信使大廳，一台到月光試煉場。",
       things:[
         {type:"candle",id:"a",x:390},
         {type:"rest-mark",id:"rest-mark",x:540},
         {type:"c1rift",id:"rift",x:700},
-        {type:"zone-sign",id:"sign-short",x:900,text:"信使大廳",when:()=>hallShortcutOpen()},
         {type:"candle",id:"b",x:990},
         {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳"},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
@@ -166,15 +165,13 @@
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
       platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256},{x1:540,x2:660,top:235}],
       steps:[{x1:1180,x2:1340,top:145}], /* v93 第三階：跳上天花板缺口 */
-      alias:{"stairs-up":"to-upper","door-pro-03":"to-map1","map-shutter":"short-map"},
+      alias:{"stairs-up":"to-upper","door-pro-03":"to-map1","map-shutter":"from-hall"},
       mobs:[[640,"skeleton"],[990,"imp"]],
       /* v92 高處壁龕：化蝠飛到才打得開（二段跳踩得到那一層也不算） */
       abilityRoute:{id:"niche-bat",key:"bat",kind:"fly",fromX:540,toX:660,top:235,refill:false,safeBefore:500,safeAfter:700,markX:690,markY:185,
         reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
       goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口。",
       things:[
-        {type:"map-cart",id:"cart-map",op:"short-map",x:320,away:true},
-        {type:"zone-sign",id:"sign-map",x:320,text:"地圖室",when:()=>mapShortcutOpen()},
         {type:"candle",id:"a",x:500},
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
@@ -250,15 +247,11 @@
         {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
         {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
         {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
-        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"ride",stopOnly:true,x:1180,land:[1060,GROUND_Y]}, /* v93 郵袋輸送籠 → 信使大廳 */
-        {id:"short-hall",dir:"down",to:"hall-8",at:"short-hall",pass:"ride",stopOnly:true,veil:true,x:900,w:100,land:[1010,GROUND_Y], /* v93 大廳捷徑的貨運升降籠 */
-          ready:()=>hallShortcutOpen(),needMsg:"這台升降籠要從信使大廳那一邊打開。"}
+        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"hole",x:1180,land:[1060,GROUND_Y]}, /* v95 往下的缺口 → 信使大廳 */
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
         {id:"to-map1",dir:"right",to:"map-1",at:"to-trunk",y:GROUND_Y,grate:true}, /* v93 走過右邊進地圖室 */
-        {id:"short-map",dir:"down",to:"map-8",at:"short-map",pass:"ride",stopOnly:true,x:320,land:[460,GROUND_Y], /* v93 地圖室的捷徑礦車 */
-          ready:()=>mapShortcutOpen(),needMsg:"軌道要從地圖室那一邊接通。"},
         {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
         {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",stopOnly:true,x:1540,w:100,land:[1425,GROUND_Y]}
       ],

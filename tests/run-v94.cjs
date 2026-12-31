@@ -92,7 +92,6 @@ async function walkOut(page, dir, to) {
 }
 /* 走到本房右端、往右走出去 */
 const exitRight = async (page, to) => { await put(page, (await run(page, () => battleScene.quest.data.width || 1170)) - 90); await walkOut(page, 'right', to); };
-const rideOn = async (page, x, to) => { await put(page, x); await inRoom(page, to); };
 
 /* 第 6 房左邊是破管：拿石座上的透明薄紗（主線能力，同一房拿得到）化霧飄過 */
 async function claimMist(page) {
@@ -173,7 +172,8 @@ for (const job of JOBS) test('走跑圖路線到守衛（' + job + '，無道具
   await run(page, () => { bot.jump = true; BattleInput.jumpTap = true; bot.right = true; });
   try { await inRoom(page, 'hall-r2'); } finally { await run(page, () => stop()); }
   await route(page, 'hall-r2', R2, '乙地面'); await run(page, () => { bot.right = true; });
-  await page.waitForFunction(() => battleScene.hero.x >= 2590 || battleScene.quest.passage?.riding, null, { polling: 'raf' }); await run(page, () => stop());
+  /* v95 升降籠拆掉：走到橋盡頭掉下缺口 */
+  await page.waitForFunction(() => battleScene.quest.key !== 'hall-r2' || battleScene.passageSlide, null, { polling: 'raf' }); await run(page, () => stop());
   await inRoom(page, 'hall-5');
   await put(page, 1270, 440); await inRoom(page, 'hall-6');
   await claimMist(page);
@@ -181,10 +181,13 @@ for (const job of JOBS) test('走跑圖路線到守衛（' + job + '，無道具
   await run(page, () => { bot.left = true; }); await page.waitForFunction(() => battleScene.hero.x < 110, null, { polling: 'raf' }); await run(page, () => stop());
   await page.keyboard.press('Digit3'); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down);
   await walkOut(page, 'left', 'hall-7');
-  await rideOn(page, 1440, 'hall-r3');
+  await put(page, 1420); await inRoom(page, 'hall-r3'); /* v95 站到缺口上掉下去 */
   await put(page, 2620); await route(page, 'hall-r3', R3, '丙地面'); await run(page, () => { bot.left = true; });
-  await page.waitForFunction(() => battleScene.hero.x <= 425 || battleScene.quest.passage?.riding, null, { polling: 'raf' }); await run(page, () => stop());
-  await inRoom(page, 'hall-8');
+  /* v95 左端三階石台跳回總收發間 */
+  await run(page, () => stop());
+  await route(page, 'hall-r3', [{ to: 690 }, { jump: 660, dir: 'left', until: 580 }, { jump: 495, dir: 'left', until: 400 }, { jump: 405, until: 440 }, { to: 420 }], '丙左端石台');
+  await run(page, () => { bot.jump = true; BattleInput.jumpTap = true; });
+  try { await inRoom(page, 'hall-8'); } finally { await run(page, () => stop()); }
   await put(page, 90); await walkOut(page, 'left', 'hall-9');
   assert.equal(await run(page, () => zoneWorld('pro-02').solved.some(f => ['hall-3', 'hall-4', 'hall-7'].includes(f))), false);
 });

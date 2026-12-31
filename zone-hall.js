@@ -206,11 +206,11 @@ function hallPilePart(room,d){
     use:()=>room.say0("一疊蓋著「未寄出」的信。沒寄出去的信，永遠等不到回信。")};
 }
 
-/* 通回主幹的貨運升降籠開了沒：信櫃推倒過（主幹那一邊也讀這裡；舊存檔只記了 hall-short 的也認） */
+/* 往郵道長橋的捷徑開了沒：信櫃推倒過（舊存檔只記了 hall-short 的也認；旗標格式不變） */
 /* 只讀不建：從主幹那一側看時不可生出空的分區紀錄，否則剛開局就被當成有沒存檔的進度 */
 const hallShortcutOpen=()=>{const w=Castle.world().zones["pro-02"];return !!(w?.short?.includes("trunk")||w?.solved?.includes("hall-short"))};
 
-/* 跨大區的升降籠：走近才淡入區名（左右出口的區名由通路引擎畫，升降籠自己掛一塊） */
+/* 上下開口的路牌：走近才淡入（左右出口的區名由通路引擎畫，上下的缺口自己掛一塊） */
 function zoneSignPart(room,d){
   const s=room.s,t=s.add.text(d.x,GROUND_Y-212,d.text,{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
   if(d.y)t.y=d.y;
@@ -220,26 +220,21 @@ function zoneSignPart(room,d){
   }};
 }
 
-/* 第 8 房的信櫃：解開後歸位鈴收起來，推倒信櫃露出通回主幹的貨運升降籠 */
+/* 第 8 房的信櫃：解開後歸位鈴收起來，推倒信櫃，牆上伸出石台（通往郵道長橋，石台與開口寫在 zone-hall-run.js） */
 function hallShelfPart(room,d){
   const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
     pushed=()=>hallShortcutOpen(),active=()=>room.opened("hall-8")||pushed();
   const up=s.add.image(x,GROUND_Y+6,"h-shelf-up").setOrigin(.5,1).setDisplaySize(76,170).setDepth(6.1);
-  const down=s.add.image(x-112,GROUND_Y+8,"h-shelf-down").setOrigin(.5,1).setDisplaySize(160,72).setDepth(3.3).setVisible(false); /* 往左倒，讓出後面的籠子 */
+  const down=s.add.image(x-112,GROUND_Y+8,"h-shelf-down").setOrigin(.5,1).setDisplaySize(160,72).setDepth(3.3).setVisible(false); /* 往左倒，空出前面起跳的地方 */
   let plate=null,busy=false,part=null;
   const name=(text,y)=>{
     if(!plate)plate=room.plate(x,y,text);else plate.setText(text);
     const p=room.plates.find(o=>o.t===plate);if(p)p.y0=y;plate.y=y;
   };
-  /* 信櫃還沒倒：後面的籠子看不到、站上去也不會走（通路引擎照畫，這裡每一步蓋掉） */
-  const cage=()=>{
-    const C=room.passage?.holes.find(h=>h.op.id==="short-hall")?.cage;if(!C)return;
-    const on=pushed();C.box.setVisible(on);C.plate.setAlpha(on?1:0);if(!on)C.armed=false;
-  };
-  const flat=()=>{up.setVisible(false);down.setVisible(true);name("貨運升降籠",GROUND_Y-200);if(part)part.use=null};
+  const flat=()=>{up.setVisible(false);down.setVisible(true);if(plate)plate.setVisible(false);if(part)part.use=null};
   const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")};
   const open=()=>{
-    if(room.done("hall-8")||pushed()){ /* 解完歸位鈴用不到了；倒下的信櫃和籠子也要那塊地。整區放行但還沒解的照樣留著 */
+    if(room.done("hall-8")||pushed()){ /* 解完歸位鈴用不到了。整區放行但還沒解的照樣留著 */
       room.puzzle.view.resets.annex?.hide();const bell=room.thing("reset-b");if(bell)bell.use=null;
     }
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
@@ -251,13 +246,12 @@ function hallShelfPart(room,d){
       if(pushed()||busy)return;busy=true;
       room.cutscene(700,()=>{
         busy=false;keep();room.solve("hall-short");open();s.fxShake(360,.006);s.fxDust(x,GROUND_Y+2,2,.8);
-        room.say0("信櫃倒下，露出通回主幹的升降籠！站上去就走。");
+        room.say0("信櫃倒下，牆上伸出一排石台！往上跳就是郵道長橋。");
       });
       zoneSfx("gate-valve");s.tweens.add({targets:up,angle:-84,duration:640,ease:"Quad.In"});
     },
     solved:flag=>{if(flag==="hall-8")open()},
-    arrive:()=>{if(active())open();cage()},
-    update:cage
+    arrive:()=>{if(active())open()}
   };
   return part;
 }
@@ -287,13 +281,14 @@ const hallRight=flag=>({type:"hall-door",id:"exit",x:1136,flag});
 function hallRooms(){
   return {
     "hall-1":hallPlainRoom("收發前廳","h-bg-front",[
-      {type:"zone-sign",id:"sign-trunk",x:370,text:"中央主幹"},
+      {type:"zone-sign",id:"sign-trunk",x:440,y:290,text:"往上：中央主幹"},
       {type:"hall-npc",id:"chief",x:600},
       {type:"hall-box",id:"box",x:760},
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
       {type:"chest",id:"hall-post-chest",x:700,base:GROUND_Y-230}
     ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
-      goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或搭升降籠回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
+      steps:[{x1:175,x2:355,top:360,mat:"brass"},{x1:60,x2:235,top:250,mat:"brass"},{x1:170,x2:350,top:140,mat:"brass"}], /* v95 左上石台跳回中央主幹 */
+      goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或跳上石台回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
         :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
       intro:w=>S.lit.includes("pro-02")?"公告信又能寄到了。":w.solved.includes("hall-8")?"兩個櫃台都回信了，守衛門開了。"
         :w.solved.includes("hall-2")?"送信管接到一半了。卡住就找櫃台長問問。":"公告信全亂了套。找櫃台長問問，再往右走。"}),
@@ -338,7 +333,7 @@ function hallRooms(){
         :room.routeDone("hall-crack")?"目標：往左走，去水車升降台":abilityUsable("mist")?"目標：化霧飄過左邊的破管":"目標：到石座拿薄紗",
       intro:w=>w.solved.includes("hall-pipe")?"偷信鬼的窩裡只剩拆開的信。左邊那根破管，縫裡透著風。":w.solved.includes("hall-ambush")?"牆上那節管子不見了。":"牆上那節刻羽紋的管子，好像有誰在盯著它。"}),
     "hall-7":hallPipeRoom(7,{counters:[{sink:"C",x:1146,bell:1100,base:349,label:"櫃台・鈴"}],lift:{x1:915,x2:1035,top:345}},
-      [{type:"hall-lift",id:"lift",x:975,x1:915,x2:1035,top:345,end:1645},{type:"chest",id:"hall-lift-chest",x:1320,base:345},{type:"hall-door",id:"exit",x:34,flag:"hall-7"}],{
+      [{type:"hall-lift",id:"lift",x:975,x1:915,x2:1035,top:345,end:1745},{type:"chest",id:"hall-lift-chest",x:1320,base:345},{type:"hall-door",id:"exit",x:34,flag:"hall-7"}],{
       goal:()=>hallStep("hall-7")?"目標：讓回信回到回信匣":"目標：把信送到樓上的櫃台",
       doneGoal:(w,room)=>room.up?"目標：下樓往左走":"目標：往左走",
       intro:"這一間分成樓上樓下，櫃台在樓上。",
@@ -353,7 +348,7 @@ function hallRooms(){
         if(!p?.installed)return w.solved.includes("hall-pipe")||p?.hasPipe?"目標：把缺的那節管子補回去":"目標：回夾層郵道拿回羽紋管節";
         return p.step<2?"目標：甲、乙兩個櫃台的回信都要回來":"目標：讓乙櫃台的回信也回來";
       },
-      doneGoal:w=>(w.short.includes("trunk")||w.solved.includes("hall-short")?"目標：走捷徑回主幹":"目標：推倒信櫃走捷徑")+(S.lit.includes("pro-02")?"":"，或往左找偷信鬼"),
+      doneGoal:w=>(w.short.includes("trunk")||w.solved.includes("hall-short")?"目標：跳上石台走捷徑":"目標：推倒信櫃走捷徑")+(S.lit.includes("pro-02")?"":"，或往左找偷信鬼"),
       intro:w=>(w.puzzle?.["hall-8"]?.installed?"":"有一節管子不見了。")+"甲、乙兩個櫃台都在等回信。",
       doneText:"兩封回信都到了！左邊的守衛門開了。",
       entry:"to-hall7", /* 鐵柵沒開時左側走不出去：預設一定站右邊 */
@@ -393,7 +388,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
       /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
-      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"ride",stopOnly:true,x:370,land:[500,GROUND_Y]}),
+      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"hole",x:285,land:[440,GROUND_Y]}),
         edge("to-square","left","square","to-hall",{y:GROUND_Y,ready:()=>S.lit.includes("pro-01"),needMsg:"城門的考驗還沒過，這條路走不通。"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
       "hall-2":[edge("to-hall1","left","hall-1","to-hall2"),edge("to-hall3","right","hall-3","to-hall2",{need:"hall-2"})],
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],
@@ -403,9 +398,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
         needRoute:(w,room)=>room.entry?.[0]<=120?"":"hall-crack"}),
         edge("to-secret","right","hall-10","to-hall6",{ability:"mist"})],
       "hall-7":[edge("to-hall6","right","hall-6","to-hall7"),edge("to-hall8","left","hall-8","to-hall7",{need:"hall-7"})],
-      "hall-8":[edge("to-hall7","right","hall-7","to-hall8"),edge("to-guard","left","hall-9","to-hall8",{need:"hall-8"}),
-        edge("short-hall","up","trunk-hall","short-hall",{pass:"ride",x:590,w:100,land:[470,GROUND_Y],oneWay:true,short:"trunk",setFlag:"hall-short",
-          ready:hallShortcutOpen,needMsg:"信櫃還擋著，推倒它才看得到升降籠。"})],
+      "hall-8":[edge("to-hall7","right","hall-7","to-hall8"),edge("to-guard","left","hall-9","to-hall8",{need:"hall-8"})],
       "hall-9":[edge("to-hall8","right","hall-8","to-guard"),edge("to-hall1","up","hall-1","to-guard",{kind:"door"})],
       "hall-10":[edge("to-hall6","left","hall-6","to-secret",{toX:1000})] /* 落在空管這一側：能力被放回也走得回去 */
     },

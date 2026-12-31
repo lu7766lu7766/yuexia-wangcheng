@@ -1142,7 +1142,7 @@ function mapFerryPart(room,d){
     update:base.update
   };
 }
-/* 通回主幹的礦車開通了沒（主幹東翼那一邊也讀這裡） */
+/* 往水晶礦道的捷徑開通了沒（主幹東翼那一邊也讀這裡；舊存檔的 trunk 旗標照認） */
 const mapShortcutOpen=()=>{const w=Castle.world().zones["pro-03"];return !!(w?.short?.includes("trunk")||w?.solved?.includes("trunk"))}; /* 只讀不建（主幹也會問） */
 
 /* 捷徑礦車：掛在升降籠的位置上（籠子的圖換成礦車），站上去就走。op＝這一房的開口代號；
@@ -1251,13 +1251,13 @@ function mapMineDecorPart(room){
     s.add.image(965,B,"m-crate").setOrigin(.5,1).setDisplaySize(56,50).setDepth(3.4);
   }
   if(s.textures.exists("m-candle")){
-    for(const cx of [140,480,860,1030]){
+    for(const cx of [140,700,860,1030]){
       const c=s.add.image(cx,B,"m-candle").setOrigin(.5,1).setScale(.3).setDepth(3.5);
       s.add.image(cx,B-c.displayHeight+4,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb454).setScale(1.1).setAlpha(.55).setDepth(3.6);
     }
   }
-  if(s.textures.exists("m-rail-dead"))s.add.tileSprite(580,B-6,220,16,"m-rail-dead").setTileScale(16/48).setDepth(3.2);
-  if(s.textures.exists("m-cart"))s.add.image(580,B-30,"m-cart").setDisplaySize(74,56).setDepth(3.5);
+  if(s.textures.exists("m-rail-dead"))s.add.tileSprite(370,B-6,200,16,"m-rail-dead").setTileScale(16/48).setDepth(3.2); /* 讓出 x485～635 往下的坑口 */
+  if(s.textures.exists("m-cart"))s.add.image(370,B-30,"m-cart").setDisplaySize(74,56).setDepth(3.5);
   /* 右側裂牆：沿用 release-v84 的 crack-wall.webp */
   const wx=1122;
   const face=s.textures.exists("m-crack-wall")
@@ -1386,9 +1386,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:45,text:"注意站牌上的徽章、軌道顏色與名字是不是都對得上名冊。"},
         {at:90,text:"亮起來的機關可以先動。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"},
-       {type:"map-cart",id:"cart-short",op:"short-map",x:480,label:"捷徑礦車"},
-       {type:"zone-sign",id:"sign-trunk",x:470,y:GROUND_Y-116,text:"中央主幹",when:()=>mapShortcutOpen()}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
+      [{type:"door",id:"to-guard",x:52,to:"map-9",at:"back",need:"map-8",label:"守衛房"}]),entry:"to-map7",foes:["skeleton","grimoire"]}, /* 送到冒牌站會跳出來 */
     "map-9":{name:"守衛房",width:1170,arena:true,bg:"m-bg-map-room",ledge:"wood",gaps:[],
       platforms:[{x1:220,x2:380,top:GROUND_Y-120},{x1:790,x2:950,top:GROUND_Y-120}], /* v92 浮台降到 120：裸裝單跳穩穩上得去 */
       questData:mapGuardData,make:scene=>new GuardRoom(scene,mapGuardData(),"map-9"),
@@ -1434,9 +1432,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       "map-6":[edge("to-map5","up","map-5","to-map6",{pass:"hole",x:1000,land:[1000,GROUND_Y]}),edge("to-map7","left","map-7","to-map6",{need:"map-ambush",toX:1420}),
         edge("to-secret","right","map-10","to-map6",{ability:"wolf"})],
       "map-7":[edge("to-map6","right","map-6","to-map7",{toX:100}),edge("to-map8","left","map-8","to-map7",{need:"map-7",toX:1810})],
-      "map-8":[edge("to-map7","right","map-7","to-map8",{toX:300}),edge("to-guard","left","map-9","to-map8",{kind:"door",need:"map-8",toX:980}),
-        edge("short-map","up","trunk-east","short-map",{pass:"ride",x:480,land:[660,GROUND_Y],need:"map-8",oneWay:true,short:"trunk",setFlag:"trunk",
-          needMsg:"這台礦車的軌道斷著，補好橋才推得動。"})],
+      "map-8":[edge("to-map7","right","map-7","to-map8",{toX:300}),edge("to-guard","left","map-9","to-map8",{kind:"door",need:"map-8",toX:980})],
       "map-9":[edge("to-map8","right","map-8","to-guard",{toX:480}),edge("to-map1","up","map-1","to-guard",{kind:"door"})],
       "map-10":[edge("to-map6","left","map-6","to-secret")]
     },
