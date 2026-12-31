@@ -133,7 +133,7 @@ function scan(fight) {
 
 test('全城每一間房：擋人的地方都看得到，看起來關著的都擋得住（沒解、解完、打鬥中）', async t => {
   const page = await open(t);
-  const keys = await page.evaluate(() => Object.keys(ZONES.rooms).filter(k => !ZONES.rooms[k].restBack));
+  const keys = await page.evaluate(() => Object.keys(ZONES.rooms));
   assert.ok(keys.length > 80, `房間數 ${keys.length}`);
   const bad = [];
   for (const solved of [false, true]) for (const key of keys) {
