@@ -24,7 +24,9 @@ async function open(t, job) {
 
 for (const job of ['builder', 'mechanic', 'appraiser']) test(`${job}：狼衝後走去隔壁房再狼衝，衝得出去也不出錯`, { timeout: 120000 }, async t => {
   const { page, errors } = await open(t, job);
-  await page.evaluate(async () => { grantAbility('wolf', 'test'); battleScene.quest.old = true; Zones.enter('trunk-hall', 'to-east'); await 0; });
+  await page.evaluate(async () => { grantAbility('wolf', 'test'); battleScene.quest.old = true; Zones.enter('trunk-hall', 'to-east'); await 0;
+    /* v95 大廳地板有兩個缺口，狼衝會掉下去：這條只看影子，先把缺口蓋起來 */
+    for (const o of Castle.openings('trunk-hall')) if (o.pass === 'hole') o.need = 'nobody'; });
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && !battleScene.quest.old && battleScene.hero.body.blocked.down, null, { timeout: 30000 });
   const wolf = async (face, x) => {
     await page.evaluate(async ([face, x]) => { const s = battleScene; await s.loadFormArt('wolf'); s.invulnUntil = 1e12; s.transformCdUntilByForm['狼'] = 0; s.mp = 100; s.face = face; if (x) s.quest.place(x, 470); }, [face, x]);
@@ -57,7 +59,7 @@ test('怪物蓄力時換房：遊戲繼續跑，之後的房間仍看得到紅�
     await page.waitForFunction(r => battleScene?.quest?.key === r && !battleScene.quest.old && battleScene.hero.body.blocked.down, room, { timeout: 30000 });
   };
   await enter('giant-1', 'to-fork');
-  await page.evaluate(async () => { const s = battleScene; s.invulnUntil = 1e12; await Castle.ensureRoomTextures(s, 'giant-2'); s.quest.place(1430, 470); });
+  await page.evaluate(async () => { const s = battleScene; s.invulnUntil = 1e12; await Castle.ensureRoomTextures(s, 'giant-2'); s.quest.place(1430, 470); s.spawnMobs([[1295, 'rollbug', true]]); }); /* v95 起只有菁英會畫蓄力圈 */
   await page.waitForFunction(() => battleScene.eliteDrawn, null, { polling: 'raf', timeout: 20000 });
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => battleScene.quest.key === 'giant-2', null, { timeout: 8000 });
@@ -70,7 +72,7 @@ test('怪物蓄力時換房：遊戲繼續跑，之後的房間仍看得到紅�
   await page.keyboard.down('ArrowLeft');
   await page.waitForFunction(() => battleScene.quest.key === 'giant-1', null, { timeout: 15000 });
   await page.keyboard.up('ArrowLeft');
-  await page.evaluate(() => { battleScene.invulnUntil = 1e12; });
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.spawnMobs([[1295, 'rollbug', true]]); });
   await page.waitForFunction(() => battleScene.eliteDrawn, null, { polling: 'raf', timeout: 30000 });
   assert.ok(await page.evaluate(() => battleScene.children.list.includes(battleScene.eliteG)), '蓄力警示沒有畫在畫面上');
   assert.deepEqual(errors, []);

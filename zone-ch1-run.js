@@ -79,7 +79,7 @@
         sign("sign-end",2900,"↑ 倒塔",160,60)]}),
 
     /* 畫廊乙：從高處的包廂一路往下，頭上吊燈、牆上畫中人 */
-    "frames-r1":run("畫廊暗道",2600,{bg:"f-bg-gal-front",
+    "frames-r1":run("畫廊暗道",2600,{skipTex:/^(f-wall-|c1-key-wall)/,bg:"f-bg-gal-front",
       foes:["portrait","boneguard","rollbug"],
       gaps:[{from:1450,to:1590}],
       steps:[step(0,360,160),step(430,520,250),step(600,700,360),step(1720,1810,360),step(1850,1940,250),step(1990,2100,160)],

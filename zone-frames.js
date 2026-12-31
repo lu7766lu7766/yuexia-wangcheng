@@ -745,7 +745,7 @@
 
   /* ================= 房間資料 ================= */
   const hints=(first,second,third)=>[{at:45,text:first},{at:90,text:second,glow:"next"},{at:135,text:third||"看好了，下一步按那裡。",glow:"next",demo:"next"}];
-  const base=(name,o)=>({name,width:1170,safe:true,bg:"f-bg-gal-front",bgTop:true,ledge:"stone",bgm:"gallery",gaps:[],platforms:[],hints:[],hintBy:"看守人",...o,things:[{type:"fr-dim",id:"dim"},...(o.things||[])]});
+  const base=(name,o)=>({skipTex:/^c1-key-wall$/,name,width:1170,safe:true,bg:"f-bg-gal-front",bgTop:true,ledge:"stone",bgm:"gallery",gaps:[],platforms:[],hints:[],hintBy:"看守人",...o,things:[{type:"fr-dim",id:"dim"},...(o.things||[])]});
   function puzzleRoom(n,name,o){
     const def=PuzzleFrames.rooms[n],L=LAYOUT[n],key=ROOM_KEY(n),islands=Object.entries(def.islands).filter(([k])=>!(n==="8"&&k==="X")).map(([,v])=>v);
     const gaps=[];
@@ -770,7 +770,7 @@
       afterMobs:{mobs:[[920,"skeleton"],[1050,"grimoire"]],range:[390,1135]},
       goal:"目標：走到右邊的出口",doneGoal:"目標：往右走到下一間",intro:"前面斷了一截。空畫框下寫著一行小字。",doneText:"橋接上了！過橋往右走，鐵柵也升起來了。",
       hints:hints("讀一讀畫框下面那行小字。","放對的畫，畫裡的東西會變成真的。")}),
-    "frames-4":puzzleRoom("4","少一張牌",{entry:"to-f3",
+    "frames-4":puzzleRoom("4","少一張牌",{entry:"to-f3",trapEntry:["to-f5"],
       afterMobs:{mobs:[[820,"skeleton"],[960,"grimoire"]],range:[790,1200]},
       goal:"目標：打開鴉島的出口鎖",doneGoal:"目標：往右走進下一間",intro:"三座門，門牌卻只有兩張。鴉島盡頭的出口上了鎖。",doneText:"出口打開了！石橋也升起來了，往右走。",
       hints:hints("留在門上的牌子帶不走。想想哪一張之後還用得到。","收回鈴能把掛在別座島的牌叫回身邊。")}),

@@ -10,7 +10,7 @@ const { test } = require("node:test");
 const Gates = require("../puzzle-gates.js");
 
 const FORBID_WEB_TERMS = /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|標籤|HTTP|\bIP\b|\bURL\b/i;
-const SVG_DIR = "/private/tmp/claude-501/-Users-lu7766-Documents-work-Jac-yuexia-wangcheng/1df01d45-ef4b-497d-a331-77f3a6343657/scratchpad/sortreply/gate-svg";
+const SVG_DIR = process.env.SVG_DIR || require("node:path").join(require("node:os").tmpdir(), "yunxia-gate-svg");
 
 function makeRng(seed) {
   let a = seed >>> 0;
