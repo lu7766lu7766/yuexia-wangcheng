@@ -643,7 +643,7 @@ test('盜賊第三段：真的擲出去的扳手去程、折返、回手，限�
     assert.ok(pair[1].dmg - pair[0].dmg === 0 || pair[1].dmg - pair[0].dmg === 1, '總傷害拆成兩半 ' + JSON.stringify(pair));
     assert.ok(pair[0].knock < pair[1].knock, '去程擊退較輕');
   }
-  assert.ok(result.nearHits.length >= 1 && result.nearHits.length <= 2, '貼身敵人最多兩下 ' + JSON.stringify(result.nearHits));
+  assert.deepEqual(result.nearHits.map(h => h.impact), ['throw', 'throwBack'], '貼身的怪去程、回程各一下 ' + JSON.stringify(result.nearHits));
   assert.ok(result.boomNull);
   assert.ok(result.fence.maxX <= result.fence.wall - 34 + 1, JSON.stringify(result.fence));
   for (const [name, [armed, cleared]] of Object.entries(result.interrupts)) {
@@ -1280,6 +1280,19 @@ test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、�
     let maxX = -Infinity;
     for (let tt = 0; tt <= 520; tt += 4) { at(t1 + tt); if (s.boomerang?.pos) maxX = Math.max(maxX, s.boomerang.pos.x, s.boomerang.start?.x ?? -Infinity); }
     out.fence = { maxX, wall, behind: damage.some(d => d.m === 1), front: damage.some(d => d.m === 2) };
+    /* 2b. 貼著薄牆出手（牆面就在身體邊 21px）：牆後 1px 的怪一下都不能中，左右都一樣；沒有牆時照樣兩下 */
+    out.thin = [];
+    const barrier = s.attackBarrier;
+    for (const face of [1, -1]) for (const thick of [8, 12, 20, 24, null]) {
+      park(); damage.length = 0;
+      const x = 700, edge = x + face * 21;
+      s.attackBarrier = thick === null ? barrier : () => edge;
+      const t2 = begin(x, face), gap = (thick ?? 0) + 1;
+      place(mid, face > 0 ? edge + gap : edge - gap - mid.body.width, GROUND_Y - 60);
+      for (let tt = 0; tt <= 520; tt += 4) at(t2 + tt);
+      out.thin.push({ face, thick, hits: damage.filter(d => d.m === 1).map(d => d.impact) });
+    }
+    s.attackBarrier = barrier;
     /* 3. 出手點＝離手那一幀畫面上的握點，不是身體高度（角色懸空，身體正在傾斜；各種更新率） */
     out.grip = [];
     for (const face of [1, -1]) for (const dt of [1000 / 120, 1000 / 60, 1000 / 30]) {
@@ -1300,6 +1313,7 @@ test('盜賊第三段：長幀補掃去回命中、柵欄前出手不穿牆、�
   assert.ok(r.fence.maxX <= r.fence.wall - 1, '起點與飛行都在柵欄同側 ' + JSON.stringify(r.fence));
   assert.ok(!r.fence.behind, '牆後目標不受傷 ' + JSON.stringify(r.fence));
   assert.ok(r.fence.front, '牆前目標仍被打到 ' + JSON.stringify(r.fence));
+  for (const w of r.thin) assert.deepEqual(w.hits, w.thick === null ? ['throw', 'throwBack'] : [], '貼牆丟扳手 ' + JSON.stringify(w));
   for (const g of r.grip) assert.ok(g.gap < 1 && g.lift > 5 && Math.abs(g.rot) > .05, '出手點＝離手當幀的握點 ' + JSON.stringify(g));
   assert.deepEqual(errors, []);
 });

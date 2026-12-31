@@ -63,7 +63,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
       phaserGame.loop.sleep();
       const s = battleScene, sheet = s.cfg.sheet, art = sheet.slice(5), heads = { ...HEAD_ANCHORS[art] };
       heads.air = heads.air?.map(h => h && [h[0] * HERO_AIR_CELL / 512, h[1] * HERO_AIR_CELL / 512, h[2], h[3], h[4]]); /* 空中圖載入時縮小過 */
-      /* 反證用：故意把站立以外的站高改錯，這支測試必須每一格都抓得到 */
+      /* 反證用：故意把站立以外的站高改錯。錯得明顯（1.34 倍，等於把 224 當成 300）時每一格都要抓到；錯 25% 以內有些格子還在單格容許範圍裡 */
       if (wrong) for (const [key, pose] of Object.entries(s.heroPoses)) if (key !== sheet && pose) { pose[0] = Array.isArray(pose[0]) ? pose[0].map(v => v * wrong) : pose[0] * wrong; if (pose[2]) pose[2] *= wrong; }
       const Z = .6 * 300, C = 64; /* 站高一律畫成 180 px；C＝取樣格半寬 */
       const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');

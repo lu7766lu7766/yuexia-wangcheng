@@ -7782,7 +7782,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(bm.stop!==undefined)sx=bm.face>0?Math.min(sx,bm.stop-R):Math.max(sx,bm.stop+R);
       if((tx-sx)*bm.face<0)tx=sx;
       bm.start={x:sx,y:hand.y};bm.target={x:tx,y:flightY};
-      bm.near={x:h.x+bm.face*Math.min(R,Math.abs(sx-h.x)),y:flightY}; /* 判定從身體前方掃到手上：手伸得再遠，貼身的怪也打得到（不隨圖的大小變） */
+      /* 判定從身體前方掃到手上：手伸得再遠，貼身的怪也打得到（不隨圖的大小變）。跟起點、目標一樣不可以越過牆 */
+      const nx=h.x+bm.face*Math.min(R,Math.abs(sx-h.x));
+      bm.near={x:bm.face>0?Math.min(nx,bm.stop-R):Math.max(nx,bm.stop+R),y:flightY};
     }
     if(bm.released){
       /* 依去程、折返、回程與接住分段補掃：每 8ms 取一點，並含各階段邊界 */

@@ -67,8 +67,8 @@ function frameChanges(frames) {
 async function select(page, job, gender) {
   const key = `hero-${job}-${gender === '男版' ? 'm' : 'f'}`;
   await page.evaluate(([job, gender]) => {
-    /* v91 起站在門前按攻擊會進門：量動作時移到旁邊沒有門的地方 */
-    window.clearOfDoors = () => { const s = battleScene; s.hero.setPosition(870, s.hero.y); s.syncHeroBody(); };
+    /* v91 起站在門前按攻擊會進門，大廳的地上還有升降籠：量動作時移到雲渡口中間，那裡兩邊都空 */
+    window.clearOfDoors = () => { const s = battleScene; s.hero.setPosition(520, s.hero.y); s.syncHeroBody(); };
     S.tutorialDone = true;
     Lantern.off = true; /* 提燈少女出來講話會收走輸入，量動作時不讓她出場 */
     FOES.off = true; /* 怪會重新出現，打到主角就會換成受擊姿勢、把人推走 */
@@ -78,6 +78,8 @@ async function select(page, job, gender) {
   }, [job, gender]);
   await until(page, key => battleScene?.sys.isActive() &&
     battleScene.heroVisual?.texture.key === key && battleScene.hero.body.blocked.down, key);
+  await page.evaluate(() => Zones.enter('cloud-pier', ''));
+  await until(page, key => battleScene?.quest?.key === 'cloud-pier' && !enteringExplore && battleScene.hero?.body?.blocked.down && battleScene.heroVisual?.texture.key === key, key);
   await page.evaluate(() => { battleScene.mobs.clear(true, true); clearOfDoors(); });
   return key;
 }
