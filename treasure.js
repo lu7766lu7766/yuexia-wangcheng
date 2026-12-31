@@ -80,7 +80,7 @@ const Treasure={
   const q=s.quest,go=()=>{if(s.quest===q&&!s.dead&&!s.imp)this.spawnImp(s)};
   if(s.textures.exists("foe-imp-s"))return go();
   if(typeof Castle!=="undefined"&&q?.key)Castle.spareRoom(s,q.key);
-  s.loadSceneImage("foe-imp-s",foeFile("imp",true)).then(go);
+  s.loadSceneImage("foe-imp-s",foeFile("imp",true),()=>s.quest===q&&!q.busy).then(go); /* 圖還沒到就換房：不要再補進來 */
  },
  spawnImp(s){
   const h=s.hero,q=s.quest,w=s.worldW,left=s.worldL||0;
