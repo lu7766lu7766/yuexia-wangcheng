@@ -2,7 +2,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { MapEdits } = require('../map-edits.js');
 const { MapCheck } = require('../tools/map-edit/check.js');
-const { dragged, snapTop } = require('../tools/map-edit/drag.js');
+const { dragged, snapTop, describeEdit, labelAt } = require('../tools/map-edit/drag.js');
 
 const step = (x1, x2, top) => ({ x1, x2, top });
 const gap = (from, to) => ({ from, to });
@@ -113,7 +113,7 @@ test('缺口：超出房間、疊在一起、壓到落點・出口・存檔燈�
   const cases = [['gap-landing', { landings: [{ x: 580, y: 470, label: '隔壁' }] }], ['gap-lamp', { lamp: 590 }], ['gap-chest', { chests: [{ x: 580, y: 470 }] }], ['gap-mob', { mobs: [{ x: 700, kind: 'skeleton' }] }]];
   for (const [code, over] of cases) { has({ ...over, gaps: [gap(600, 740)] }, 'red:' + code); clean({ ...over, gaps: [gap(800, 940)] }); }
   clean({ mobs: [{ x: 700, kind: 'merman' }, { x: 700, kind: 'raven' }], gaps: [gap(600, 740)] });
-  clean({ mobs: [{ x: 700, kind: 'skeleton', top: 360 }], gaps: [gap(600, 740)] });
+  clean({ mobs: [{ x: 700, kind: 'skeleton', top: 360 }], gaps: [gap(600, 740)], steps: [step(640, 760, 360)] }); /* 站在石台上的怪，缺口挖在下面不關牠的事 */
 });
 
 test('缺口挖在地上的機關、鳥架、地刺底下；跟往下的通路疊在一起', () => {
@@ -175,4 +175,109 @@ test('跳躍數字：最慢的職業跳得到的距離', () => {
 test('往上長的房間（rise）：高處的石台不算離房頂太近，真的到頂才算', () => {
   const up = top => MapCheck.terrain(ctx({ rise: 560, steps: [step(200, 400, top)] })).some(i => i.code === 'step-ceiling');
   assert.equal(up(-230), false); assert.equal(up(-500), true);
+});
+
+/* ---------- 驗收退回後補的 ---------- */
+test('往上長的房間：拖曳、方向鍵吸得到高處，一般房間照舊', () => {
+  assert.deepEqual([snapTop(-232, 560), snapTop(-600, 560), snapTop(-232), snapTop(4)], [-230, -550, 10, 10]);
+  const o = step(2440, 2600, -230);
+  assert.deepEqual(dragged('step', o, 'body', 0, -100, 3200, 560), step(2440, 2600, -330), '往上一格不會掉回 10');
+  assert.deepEqual(dragged('step', o, 'body', 60, 0, 3200, 560), step(2500, 2660, -230), '只左右搬，高度不動');
+});
+
+test('往上長的房間：高處的石台、整面牆與半面牆都存得了；不知道房間時下限 −2000', () => {
+  const data = (top, kind = 'step') => ({ outerwall: { base: '0123abcd', edits: [kind === 'step'
+    ? { op: 'move', kind, at: step(2440, 2600, -230), to: step(2440, 2600, top) }
+    : { op: 'add', kind: 'wall', id: 'edit-wall-1', to: { x: 500, top, art: 'stone' } }] } });
+  const rooms = { outerwall: { rise: 560 } }, ok = (d, r) => assert.deepEqual(MapEdits.validate(d, r), []), no = (d, r) => assert.ok(MapEdits.validate(d, r).length >= 1, JSON.stringify(d));
+  for (const kind of ['step', 'wall']) {
+    ok(data(-550, kind), rooms); ok(data(-560, kind), rooms); no(data(-570, kind), rooms);
+    ok(data(-2000, kind), null); no(data(-2010, kind), null); no(data(480, kind), null);
+    no(data(-10, kind), { outerwall: {} }); /* 一般房間還是不收負的 */
+  }
+  ok(data(-500), undefined); /* 伺服器端：沒有房間資料 */
+  assert.equal(MapCheck.room(ctx({ rise: 560, exits: [], walls: [{ id: 'edit-wall-1', x: 1000, top: -100 }] })).filter(i => i.level === 'red').length, 0);
+});
+
+test('往上長的房間的整面牆：盡頭本來就有整面石牆時照樣說會疊兩道', () => {
+  const at = rise => MapCheck.room(ctx({ rise, exits: [], edgeSides: [{ right: false, top: -rise }], walls: [{ id: 'edit-wall-1', x: 70, top: 0 }] })).map(i => i.code);
+  assert.ok(at(560).includes('edge'), at(560).join());
+  assert.ok(at(0).includes('edge'));
+});
+
+/* 照鐘擺天井：唯一出口在左邊高處，從地面要踩 360 → 250 → 140 爬回去 */
+const leftHigh = { exits: [{ dir: 'left', x: 0, y: 140, label: '往左的出口' }], landings: [{ x: 110, y: 140, label: '樓上' }] };
+const tower = [step(0, 340, 140), step(460, 600, 250), step(740, 880, 360)];
+/* 照塔頂簷道：出口在右邊高處 */
+const rightHigh = { exits: [{ dir: 'right', x: 2000, y: 140, label: '往右的出口' }], landings: [{ x: 1890, y: 140, label: '樓上' }] };
+const eaves = [step(1660, 2000, 140), step(1360, 1560, 250), step(1040, 1240, 250), step(740, 920, 360)];
+const lostCodes = (base, steps, now) => MapCheck.changed(ctx({ ...base, steps: now }), ctx({ ...base, steps })).map(i => i.level + ':' + i.code);
+
+test('高處出口：原本從地面走得到，刪掉中間那一階就紅（左右兩邊）', () => {
+  assert.ok(MapCheck.routes(ctx({ ...leftHigh, steps: tower })).some(r => r.from.id === 'ground' && r.one), '原本走得到');
+  assert.deepEqual(lostCodes(leftHigh, tower, tower), []);
+  assert.deepEqual(lostCodes(leftHigh, tower, [tower[0], tower[2]]), ['red:exit-lost']);
+  assert.deepEqual(lostCodes(rightHigh, eaves, [eaves[0], eaves[2], eaves[3]]), ['red:exit-lost']);
+  const issue = MapCheck.changed(ctx({ ...leftHigh, steps: [tower[0], tower[2]] }), ctx({ ...leftHigh, steps: tower }))[0];
+  assert.match(issue.text, /從地面走不到往左的出口/);
+  assert.ok(Number.isFinite(issue.x) && issue.top === 140 && issue.box, '點得到那裡');
+  /* 原本就走不到的不算在這次修改頭上 */
+  assert.deepEqual(lostCodes(leftHigh, [tower[0], tower[2]], [tower[0]]).filter(c => c.includes('exit')), []);
+});
+
+test('二段跳：信使大廳、城門、地圖室 map-6 之前標紅，之後的區標黃', () => {
+  const harder = [tower[0], step(460, 600, 250), step(700, 840, 360)], far = [step(0, 340, 140), step(560, 700, 250), step(740, 880, 360)];
+  const level = (key, zone) => MapCheck.changed(ctx({ ...leftHigh, key, zone, steps: far }), ctx({ ...leftHigh, key, zone, steps: tower }))
+    .filter(i => i.code === 'exit-double').map(i => i.level);
+  assert.deepEqual(lostCodes(leftHigh, tower, harder), []);
+  for (const [key, zone] of [['hall-r1', 'pro-02'], ['rampart', 'pro-01'], ['map-r2', 'pro-03'], ['map-6', 'pro-03']]) assert.deepEqual(level(key, zone), ['red'], key);
+  for (const [key, zone] of [['map-r3', 'pro-03'], ['sort-r4', 'pro-04'], ['reply-r4', 'pro-05'], ['stack-r2', 'ch1-stack']]) assert.deepEqual(level(key, zone), ['yellow'], key);
+  /* 石台、缺口「要二段跳」也照同一套 */
+  const of = (zone, extra, code) => MapCheck.terrain(ctx({ zone, ...extra })).find(i => i.code === code)?.level;
+  for (const [code, extra] of [['step-double', { steps: [step(500, 640, 250)] }], ['gap-double', { gaps: [gap(500, 790)] }],
+    ['up-double', { holes: [{ from: 925, to: 1075, dir: 'up', pass: 'hole', label: '上面的通路' }], steps: [step(760, 880, 360), step(920, 1080, 250)] }]]) {
+    assert.equal(of('pro-01', extra, code), 'red', code); assert.equal(of('pro-04', extra, code), 'yellow', code);
+  }
+});
+
+test('往上的通路：只剩從高處下來的那一邊走得到，也抓得到；兩個同名通路分開算', () => {
+  const holes = [{ from: 925, to: 1075, dir: 'up', pass: 'hole', label: '上面的通路' }, { from: 1625, to: 1775, dir: 'up', pass: 'hole', label: '上面的通路' }];
+  const base = { holes, landings: [{ x: 2050, y: 140, label: '樓上' }] };
+  const left = [step(600, 720, 360), step(760, 880, 250), step(920, 1080, 140)];
+  const right = [step(1300, 1420, 360), step(1460, 1580, 250), step(1620, 1780, 140), step(1980, 2120, 140)];
+  const before = ctx({ ...base, width: 2200, steps: [...left, ...right] }), now = ctx({ ...base, width: 2200, steps: [...left, right[2], right[3]] });
+  assert.ok(!MapCheck.terrain(now).some(i => i.code === 'up'), '舊規則把高處落點也當起點，看不出來');
+  assert.deepEqual(MapCheck.changed(now, before).map(i => i.level + ':' + i.code + '@' + i.x), ['red:exit-lost@1700']);
+  /* 左邊那個壞掉（同一個名字）：另外算一條 */
+  const both = MapCheck.changed(ctx({ ...base, width: 2200, steps: [right[2], right[3]] }), before).filter(i => i.level === 'red' && /up|exit-lost/.test(i.code));
+  assert.deepEqual(both.map(i => i.x).sort(), [1000, 1700]);
+});
+
+test('站在高處的怪：腳下的石台搬走就紅；會飛的不算', () => {
+  const mob = kind => ({ mobs: [{ x: 1000, kind, top: 250 }] });
+  for (const kind of ['skeleton', 'archer', 'hound', 'mimic', 'spider', 'clockwork', 'quill', 'inkslime']) {
+    clean({ ...mob(kind), steps: [step(940, 1060, 250), step(1100, 1220, 360)] });
+    has({ ...mob(kind), steps: [step(1100, 1220, 360)] }, 'red:float-mob');
+  }
+  for (const kind of ['imp', 'grimoire', 'gargoyle', 'raven', 'ghost', 'snakehead']) clean(mob(kind));
+  clean({ mobs: [{ x: 1000, kind: 'skeleton' }] });
+  assert.ok(!found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: 0 }], steps: [step(900, 1100, 0)] }).includes('red:float-mob'));
+  assert.ok(found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: -230 }] }).includes('red:float-mob'));
+});
+
+test('這間改了什麼：每一種修改都寫得出一行白話；看不懂的不會讓面板當掉', () => {
+  assert.equal(describeEdit({ op: 'add', kind: 'wall', id: 'edit-wall-1', to: { x: 770, top: 0 } }), '補牆　x=770　整面');
+  assert.equal(describeEdit({ op: 'move', kind: 'step', at: step(1, 99, 360), to: step(11, 109, -230) }), '搬動石台　x 1～99 高 110 → x 11～109 高 700');
+  assert.equal(describeEdit({ op: 'delete', kind: 'gap', at: gap(5, 9) }), '刪掉缺口　x 5～9');
+  assert.equal(describeEdit({ op: 'add', kind: 'step', to: step(1, 99, 470) }), '新增石台　x 1～99 高 0');
+  for (const junk of [null, {}, { kind: 'mob', op: 'add' }, { kind: 'step', op: 'move' }]) assert.equal(describeEdit(junk), '認不得的修改');
+});
+
+test('石台標示文字：平常在上面，頂到畫面上緣就放下面，左右不出畫面', () => {
+  const view = { x: 1000, y: -560, w: 1170, h: 540 }, words = '石台　x 2040～2170　寬 130　高 700';
+  const at = g => labelAt(g, words, view);
+  assert.deepEqual(at({ x1: 1500, x2: 1640, y1: -230, y2: -208 }), { x: 1570, y: -242 });
+  assert.ok(at({ x1: 1500, x2: 1640, y1: -550, y2: -528 }).y > -528, '上面沒位置放下面');
+  assert.ok(at({ x1: 960, x2: 1020, y1: -230, y2: -208 }).x - 150 >= 1000 && at({ x1: 2150, x2: 2290, y1: -230, y2: -208 }).x + 150 <= 2170);
+  for (const top of [-560, -230, 0, 250]) { const p = at({ x1: 1500, x2: 1640, y1: top, y2: top + 22 }); assert.ok(p.y >= view.y + 19 && p.y <= view.y + view.h, p.y + ' @ ' + top); }
 });

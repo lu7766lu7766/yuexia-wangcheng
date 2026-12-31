@@ -2,19 +2,20 @@
    滑鼠只落在這一層，傳不進遊戲；放開滑鼠才算一步，之後由面板重進房間，畫面和碰撞才是真的。 */
 (function(root){
 "use strict";
-const GROUND=470,SNAP=10,HIGH=[360,250,140],PULL=12,NEW_W=140,MIN_W=20,EDGE=60,SCROLL=700,AWAY=200;
+const GROUND=470,SNAP=10,HIGH=[360,250,140],PULL=12,NEW_W=140,MIN_W=20,EDGE=60,SCROLL=700,AWAY=200,TEXT=19,
+  NEW_TOP=110; /* 新石台最高放到「房頂往下這麼多」，跟檢查規則的上限一致 */
 const snap=v=>Math.round(v/SNAP)*SNAP;
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-/* 高度：靠近常用的那幾階就吸過去 */
-const snapTop=v=>clamp(HIGH.find(h=>Math.abs(v-h)<=PULL)??snap(v),SNAP,GROUND);
+/* 高度：靠近常用的那幾階就吸過去。rise＝這間房往上長幾像素（高處的 top 是負的） */
+const snapTop=(v,rise=0)=>clamp(HIGH.find(h=>Math.abs(v-h)<=PULL)??snap(v),SNAP-rise,GROUND);
 
 /* 拖了 (dx,dy) 之後的樣子。part＝body 整個搬、l／r 拉左右端。沒有真的往那個方向拖，那個數字就原封不動 */
-function dragged(kind,o,part,dx,dy,width){
+function dragged(kind,o,part,dx,dy,width,rise=0){
   const [a,b]=kind==="gap"?["from","to"]:["x1","x2"],next={...o},sideways=Math.abs(dx)>=SNAP/2;
   if(part==="body"){
     const w=o[b]-o[a];
     if(sideways){next[a]=clamp(snap(o[a]+dx),0,Math.max(0,width-w));next[b]=next[a]+w}
-    if(kind==="step"&&Math.abs(dy)>=SNAP/2)next.top=snapTop(o.top+dy);
+    if(kind==="step"&&Math.abs(dy)>=SNAP/2)next.top=snapTop(o.top+dy,rise);
   }else if(sideways){
     if(part==="l")next[a]=clamp(snap(o[a]+dx),0,o[b]-MIN_W);
     else next[b]=clamp(snap(o[b]+dx),o[a]+MIN_W,width);
@@ -23,8 +24,28 @@ function dragged(kind,o,part,dx,dy,width){
 }
 const describe=(kind,g)=>kind==="gap"?"缺口　x "+g.from+"～"+g.to+"　寬 "+(g.to-g.from)
   :"石台　x "+g.x1+"～"+g.x2+"　寬 "+(g.x2-g.x1)+"　高 "+(GROUND-g.top);
+/* 「這間改了什麼」清單的一行 */
+function describeEdit(e){
+  try{
+    if(e.kind==="wall")return "補牆　x="+e.to.x+"　"+(e.to.top?"高 "+(GROUND-e.to.top):"整面");
+    const where=g=>e.kind==="gap"?"x "+g.from+"～"+g.to:"x "+g.x1+"～"+g.x2+" 高 "+(GROUND-g.top),name=e.kind==="gap"?"缺口":e.kind==="step"?"石台":"";
+    if(!name)return "認不得的修改";
+    if(e.op==="add")return "新增"+name+"　"+where(e.to);
+    if(e.op==="delete")return "刪掉"+name+"　"+where(e.at);
+    return "搬動"+name+"　"+where(e.at)+" → "+where(e.to);
+  }catch(err){return "認不得的修改"}
+}
+/* 石台、缺口的標示文字要放哪裡：g＝那一塊 {x1,x2,y1,y2}，view＝看得到的範圍 {x,y,w,h}。
+   平常在它上面，上面沒位置就放下面；怎樣都留在畫面裡。字寬用估的（中文 19、其他 11） */
+function labelAt(g,text,view,above){
+  let half=0;for(const ch of text)half+=ch.charCodeAt(0)>255?19:11;
+  half=half/2+6;
+  let y=above??g.y1-12;
+  if(y-TEXT<view.y)y=g.y2+TEXT+4;
+  return {x:clamp((g.x1+g.x2)/2,view.x+half,Math.max(view.x+half,view.x+view.w-half)),y:clamp(y,view.y+TEXT+3,view.y+view.h-6)};
+}
 
-if(typeof module!=="undefined"&&module.exports)module.exports={dragged,snapTop};
+if(typeof module!=="undefined"&&module.exports)module.exports={dragged,snapTop,describeEdit,labelAt};
 if(!root.document)return;
 
 /* 拖到一半時按鍵不可以讓主角動；Esc＝放棄這次拖曳。要在模組一載入就接（排在遊戲前面） */
@@ -73,6 +94,7 @@ root.MapDrag=function(api){
   const isRun=room=>!!room&&!room.arena&&(room.things||[]).some(t=>t.type==="run-course");
   const on=()=>api.prefs.drag&&isRun(api.room());
   const width=()=>api.room()?.width||1170;
+  const rise=()=>api.room()?.rise||0;
   const same=(a,b)=>!!a&&!!b&&a.kind===b.kind&&JSON.stringify(a.geo)===JSON.stringify(b.geo);
 
   /* ---------- 這間房裡有什麼 ---------- */
@@ -112,7 +134,10 @@ root.MapDrag=function(api){
     if(held&&held.cam===scene()?.cameras?.main&&scene().hero)held.cam.startFollow(scene().hero,false,.08,.08,held.x,held.y);
     held=null;
   }
-  const scrollTo=x=>{hold();const c=cam();c.scrollX=c.clampX(x)};
+  /* y 只有往上長的房間才動（鏡頭最上面到 −rise）；其他房間照舊只左右 */
+  const scrollTo=(x,y)=>{hold();const c=cam();c.scrollX=c.clampX(x);if(rise()&&y!==undefined)c.scrollY=c.clampY(y)};
+  /* 看得到的範圍（世界座標） */
+  function seen(){const c=cam(),s=scene().scale;return {x:c.scrollX+c.width*(1-1/c.zoom)/2,y:c.scrollY+c.height*(1-1/c.zoom)/2,w:s.width/c.zoom,h:s.height/c.zoom}}
 
   /* ---------- 點到什麼 ---------- */
   function hit(p){
@@ -123,7 +148,7 @@ root.MapDrag=function(api){
     const as=(i,pt)=>({type:"item",kind:i.kind,geo:i.geo,part:pt});
     const step=[...(pick?.kind==="step"?[pick]:[]),...list.filter(i=>i.kind==="step").reverse()].find(onStep);
     if(step)return as(step,part(step.geo.x1,step.geo.x2));
-    const wall=(room.things||[]).find(t=>t.type==="edit-wall"&&Math.abs(p.x-t.x)<=26&&p.y>=(t.top||0)&&p.y<=GROUND+4);
+    const wall=(room.things||[]).find(t=>t.type==="edit-wall"&&Math.abs(p.x-t.x)<=26&&p.y>=(t.top||0-rise())&&p.y<=GROUND+4);
     if(wall)return {type:"wall",id:wall.id};
     const holes=[...(pick?.kind==="gap"?[pick]:[]),...list.filter(i=>i.kind==="gap")].filter(onGap);
     const end=holes.find(i=>part(i.geo.from,i.geo.to)!=="body");
@@ -152,14 +177,18 @@ root.MapDrag=function(api){
   function newStep(){
     const h=scene().hero,face=scene().face||1,foot=Math.min(GROUND,h.body.bottom);
     const x1=clamp(snap(face>0?h.x+40:h.x-40-NEW_W),0,width()-NEW_W);
-    create("step",{x1,x2:x1+NEW_W,top:clamp(snapTop(foot-110),110,GROUND)});
+    release(); /* 新石台放在人旁邊：剛才看著別處的話，鏡頭回到人身上 */
+    create("step",{x1,x2:x1+NEW_W,top:clamp(snapTop(foot-110,rise()),NEW_TOP-rise(),GROUND)});
   }
   function newGap(){
     const h=scene().hero,face=scene().face||1,taken=api.room().gaps||[];
     for(const side of [face,-face])for(let d=AWAY;d<width();d+=20){
       const from=side>0?Math.ceil((h.x+d)/SNAP)*SNAP:Math.floor((h.x-d-NEW_W)/SNAP)*SNAP,to=from+NEW_W;
       if(from<EDGE||to>width()-EDGE)break;
-      if(!taken.some(g=>from<g.to&&g.from<to))return create("gap",{from,to});
+      if(!taken.some(g=>from<g.to&&g.from<to)){
+        if(rise())scrollTo(from+NEW_W/2-cam().width/2,GROUND); /* 缺口開在地面：人在高處也要看得到 */
+        return create("gap",{from,to});
+      }
     }
     api.say("主角前後都放不下新缺口，換個位置再按。",true);
   }
@@ -168,7 +197,7 @@ root.MapDrag=function(api){
     const s=selected();if(!s||api.busy())return;
     const g={...s.geo},[a,b]=s.kind==="gap"?["from","to"]:["x1","x2"],w=g[b]-g[a];
     if(dx){g[a]=clamp(g[a]+dx,0,Math.max(0,width()-w));g[b]=g[a]+w}
-    if(dy&&s.kind==="step")g.top=clamp(g.top+dy,SNAP,GROUND);
+    if(dy&&s.kind==="step")g.top=clamp(g.top+dy,SNAP-rise(),GROUND);
     if(dw)g[b]=clamp(g[b]+dw,g[a]+MIN_W,width());
     apply(s.kind,s.geo,g);
   }
@@ -178,14 +207,14 @@ root.MapDrag=function(api){
   function move(){
     if(!drag)return;
     if(drag.type==="pan"){
-      const r=canvas().getBoundingClientRect();
-      scrollTo(drag.scroll-(pointer.x-drag.x)*scene().scale.width/r.width);
+      const r=canvas().getBoundingClientRect(),s=scene().scale;
+      scrollTo(drag.scroll-(pointer.x-drag.x)*s.width/r.width,drag.scrollY-(pointer.y-drag.y)*s.height/r.height);
       return;
     }
     if(!drag.moved&&Math.hypot(pointer.x-drag.x,pointer.y-drag.y)<4)return;
     drag.moved=true;
     const p=world(pointer);
-    drag.cur=dragged(drag.kind,drag.geo,drag.part,p.x-drag.from.x,p.y-drag.from.y,width());
+    drag.cur=dragged(drag.kind,drag.geo,drag.part,p.x-drag.from.x,p.y-drag.from.y,width(),rise());
   }
   layer.addEventListener("pointerdown",e=>{
     if(e.button!==0||api.busy()||drag)return;
@@ -195,7 +224,7 @@ root.MapDrag=function(api){
     if(h.type==="thing"){sel=null;api.render();api.say(h.label+"不能在這裡搬，想改請用「這裡有問題」回報。",true);return}
     if(h.type==="wall"){sel=null;api.selectWall(h.id);return}
     layer.setPointerCapture(e.pointerId);
-    if(h.type==="pan"){sel=null;api.deselectWall();drag={type:"pan",x:e.clientX,scroll:cam().scrollX,id:e.pointerId};layer.style.cursor="grabbing";api.render();return}
+    if(h.type==="pan"){sel=null;api.deselectWall();drag={type:"pan",x:e.clientX,y:e.clientY,scroll:cam().scrollX,scrollY:cam().scrollY,id:e.pointerId};layer.style.cursor="grabbing";api.render();return}
     api.deselectWall();
     sel={room:api.key(),kind:h.kind,geo:h.geo};
     drag={...h,from:world(pointer),x:e.clientX,y:e.clientY,cur:h.geo,moved:false,scrolled:false,free:!held,id:e.pointerId,room:api.key()};
@@ -228,7 +257,7 @@ root.MapDrag=function(api){
   /* ---------- 畫框 ---------- */
   const rect=(cls,x1,y1,x2,y2)=>'<rect class="'+cls+'" x="'+x1+'" y="'+y1+'" width="'+Math.max(0,x2-x1)+'" height="'+Math.max(0,y2-y1)+'" rx="2"/>';
   function shapes(){
-    const pick=selected(),moving=drag?.type==="item"?drag:null,h=hover?.type==="item"?hover:null;
+    const pick=selected(),moving=drag?.type==="item"?drag:null,h=hover?.type==="item"?hover:null,view=seen();
     let out="",top="";
     for(const item of items()){
       const chosen=moving?same(item,moving):same(item,pick),g=chosen&&moving?moving.cur:item.geo,gap=item.kind==="gap";
@@ -238,7 +267,8 @@ root.MapDrag=function(api){
       if(!chosen&&!over){out+=shape;continue}
       top+=shape;
       if(chosen&&!item.locked)for(const x of [x1,x2])top+=rect("handle",x-6,(y1+y2)/2-(gap?22:11),x+6,(y1+y2)/2+(gap?22:11));
-      top+='<text x="'+(x1+x2)/2+'" y="'+(gap?GROUND-14:Math.max(22,y1-12))+'">'+describe(item.kind,g)+"</text>";
+      const words=describe(item.kind,g),at=labelAt({x1,x2,y1,y2},words,view,gap?GROUND-14:undefined);
+      top+='<text x="'+at.x+'" y="'+at.y+'">'+words+"</text>";
     }
     return out+top;
   }
@@ -255,12 +285,19 @@ root.MapDrag=function(api){
       Object.assign(layer.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
     }
     if(api.busy()){cancel();if(drawn!==""){svg.innerHTML="";drawn=""}return}
-    if(drag?.type==="item"){ /* 拖到畫面左右邊緣：鏡頭跟著捲，才搬得遠 */
+    if(drag?.type==="item"){ /* 拖到畫面邊緣：鏡頭跟著捲，才搬得遠 */
       const dir=pointer.x<r.left+EDGE?-1:pointer.x>r.right-EDGE?1:0;
-      if(dir&&drag.moved){const was=cam().scrollX;scrollTo(was+dir*SCROLL*dt);if(cam().scrollX!==was)drag.scrolled=true;move()}
+      /* 上下（往上長的房間、整座石台在搬）：要真的往那一邊拖才捲，只左右搬的時候高度不會自己跑掉 */
+      const up=rise()&&drag.kind==="step"&&drag.part==="body"?(pointer.y<r.top+EDGE&&pointer.y<drag.y-8?-1:pointer.y>r.bottom-EDGE&&pointer.y>drag.y+8?1:0):0;
+      if((dir||up)&&drag.moved){
+        const c=cam(),was=c.scrollX,wasY=c.scrollY;
+        scrollTo(was+dir*SCROLL*dt,up?wasY+up*SCROLL*dt:undefined);
+        if(c.scrollX!==was||c.scrollY!==wasY)drag.scrolled=true;
+        move();
+      }
     }
-    const c=cam(),s=scene().scale,view=[c.scrollX+c.width*(1-1/c.zoom)/2,c.scrollY+c.height*(1-1/c.zoom)/2,s.width/c.zoom,s.height/c.zoom].join(" ");
-    if(svg.getAttribute("viewBox")!==view)svg.setAttribute("viewBox",view);
+    const v=seen(),vb=[v.x,v.y,v.w,v.h].join(" ");
+    if(svg.getAttribute("viewBox")!==vb)svg.setAttribute("viewBox",vb);
     const html=shapes();
     if(html!==drawn){drawn=html;svg.innerHTML=html}
   }
@@ -304,19 +341,24 @@ root.MapDrag=function(api){
     /* 點「檢查」裡的一項：選到那一座，鏡頭帶過去 */
     pick(issue){
       if(!isRun(api.room()))return;
-      if(issue.item){
+      if(issue.item||rise()&&!api.prefs.drag){
         if(!api.prefs.drag){api.prefs.drag=true;api.remember()}
-        api.deselectWall();sel={room:api.key(),...issue.item};
       }
-      if(Number.isFinite(issue.x))scrollTo(issue.x-cam().width/2);
+      if(issue.item){api.deselectWall();sel={room:api.key(),...issue.item}}
+      if(Number.isFinite(issue.x)){
+        const y=issue.box?(issue.box.top+issue.box.bottom)/2:issue.top;
+        scrollTo(issue.x-cam().width/2,Number.isFinite(y)?y-cam().height/2:undefined);
+      }
       api.render();
     },
+    release,
     /* 地形的樣子：跟蓋房間時的不一樣，就要重進 */
     sig(key){const room=ZONES.rooms[key];return room?JSON.stringify([gaps(room),steps(room)]):""},
     /* 重進房間前後：人看著別處的話，鏡頭停在原地 */
-    leaving(){view=held&&held.cam===cam()&&on()?cam().scrollX:null},
-    entered(same){held=null;cancel();if(!same)sel=null;else if(view!==null)scrollTo(view);view=null}
+    leaving(){view=held&&held.cam===cam()&&on()?[cam().scrollX,cam().scrollY]:null},
+    entered(same){held=null;cancel();if(!same)sel=null;else if(view!==null)scrollTo(...view);view=null}
   };
   return instance;
 };
+root.MapDrag.describeEdit=describeEdit;
 })(typeof window!=="undefined"?window:globalThis);
