@@ -2,7 +2,7 @@
 /* v87 分揀室：房間資料、各房自己的零件、分區註冊。盤面規則在 puzzle-belts.js，盤面畫面在 zone-sort-view.js；
    框架在 zone-puzzle.js（解謎房）與 zone-guard.js（守衛房）。
    房：1 分揀前廳 → 2 兩色帶 → 3 斷帶間 → 4 退件桌 → 5 停擺的機器 → 6 廢信坑（伏擊）→ 7 共用帶 → 8 總分揀台 → 9 守衛房；
-   10 密室在 6 的正上方（變蝠從通風口飛上去）。8 房推倒廢信堆就是通回主幹西翼的滑道。 */
+   10 密室在 6 的正上方（變蝠從通風口飛上去）。守衛打贏後，守衛房右端的地板口滑回蒸汽長廊（跑圖房在 zone-sort-run.js）。 */
 
 const sortPic=(s,name,x,base,depth,k=1)=>s.add.image(x,base,"s-"+name).setOrigin(.5,1).setDisplaySize(SORT_SIZE[name][0]*k,SORT_SIZE[name][1]*k).setDepth(depth);
 
@@ -171,10 +171,10 @@ function sortRooms(){
       doneText:"四封都收到了！左邊的石門開了。",
       hints:partHints(sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","右邊有一堆零件，先拿一個。",50))}),
     "sort-8":sortBeltRoom(8,{x:808,y:262},[],{
-      alias:{"pile":"short-sort"},
+      alias:{"pile":"to-7","short-sort":"to-7"}, /* v95 滑道搬到守衛房：舊存檔停在滑道口的落在左邊入口 */
       goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：讓左邊的出信機出信",
       intro:"出信機壞了，一封信都出不來。",
-      doneText:"四封都收到了！右邊往守衛房的石門和往主幹的滑道籠開了。",
+      doneText:"四封都收到了！右邊往守衛房的石門開了。",
       hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要先拿零件修機器；黃印挑缺口對得上的附件。",60)}),
     "sort-7":sortBeltRoom(7,{x:374,y:304},[],{
       goal:"目標：四封信都換成綠印，送進收件口",
@@ -222,7 +222,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const grid=(x,y,w=1)=>({x,y,w,h:1});
-  /* 往右走＝地圖往右：下排 1～6，上排 7～10（10 在廢信坑正上方） */
+  /* 往右走＝地圖往右。房間在大地圖上的格子以 castle-grid.js 為準（v95 分三層），這裡的 grid 只是底稿 */
   const rooms={
     "sort-1":["分揀前廳",grid(-8,0),"s-bg-front"],"sort-2":["兩色帶",grid(-7,0)],"sort-3":["斷帶間",grid(-6,0)],
     "sort-4":["退件桌",grid(-5,0)],"sort-5":["停擺的機器",grid(-4,0,2)],"sort-6":["廢信坑",grid(-2,0)],
@@ -238,7 +238,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
     textures:SORT_TEX,
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"s-bg-belt",ledge:"iron",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
-      /* 下排向西前進（sort-1↔2…5↔6），sort-1 右緣接主幹西翼高台 y256 */
+      /* 第一層向西前進（sort-1↔2…5↔6），sort-1 右緣接主幹西翼高台 y256 */
       "sort-1":[edge("to-2","left","sort-2","to-1"),edge("to-trunk","right","trunk-west","to-sort1",{y:GROUND_Y,arch:false}),
         edge("to-guard","down","sort-9","to-sort1",{kind:"door",need:"sort-8"})],
       "sort-2":[edge("to-1","right","sort-1","to-2"),edge("to-3","left","sort-3","to-2",{need:"sort-2"})],
@@ -249,8 +249,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
         edge("to-secret","up","sort-10","to-6",{pass:"flight",ability:"bat",x:707.5,w:95,y:230,land:[660,GROUND_Y]})],
       "sort-7":[edge("to-6","down","sort-6","to-7",{pass:"hole",x:130,w:100,land:[230,GROUND_Y]}),
         edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
-      "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"}),
-        edge("short-sort","down","trunk-west","short-sort",{pass:"ride",x:1450,land:[1260,GROUND_Y],need:"sort-8",oneWay:true,short:"trunk",setFlag:"sort-short"})],
+      "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"})],
       "sort-9":[edge("to-sort8","left","sort-8","to-guard"),edge("to-sort1","down","sort-1","to-guard",{kind:"door"})],
       "sort-10":[edge("to-6","down","sort-6","to-secret",{pass:"hole",x:300,w:100,land:[480,GROUND_Y]})]
     },

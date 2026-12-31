@@ -570,8 +570,10 @@ test('返修4 回信室與地圖室的伏擊：和其他伏擊同一個判定，
     await run(page, x => { battleScene.quest.place(x, 470); }, trigger);
     await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.active && !m.getData('dead')), null, { timeout: 8000 });
     assert.equal(await run(page, () => !!battleScene.quest.ambushOn), true, room + '：伏擊沒有接到共用狀態');
-    for (const op of await run(page, () => Castle.openings(battleScene.quest.key).map(o => o.id)))
-      assert.match(await run(page, id => Passage.why(battleScene.quest, Castle.openings(battleScene.quest.key).find(o => o.id === id)), op), /怪物/, room + '.' + op + ' 伏擊中放行');
+    for (const [op, only] of await run(page, () => Castle.openings(battleScene.quest.key).map(o => [o.id, !!o.arriveOnly]))) {
+      const why = await run(page, id => Passage.why(battleScene.quest, Castle.openings(battleScene.quest.key).find(o => o.id === id)), op);
+      if (only) assert.ok(why, room + '.' + op + ' 只進不出的口伏擊中放行'); else assert.match(why, /怪物/, room + '.' + op + ' 伏擊中放行');
+    }
     await run(page, dir => { const s = battleScene, q = s.quest; s.invulnUntil = 1e12; q.place(dir === 'right' ? s.worldW - 60 : 60, 470); q.edgeLockUntil = 0; }, exit);
     await page.keyboard.down(key(exit === 'right' ? 1 : -1)); await page.waitForTimeout(900); await page.keyboard.up(key(exit === 'right' ? 1 : -1));
     assert.equal((await where(page)).room, room, '伏擊中走出去了');

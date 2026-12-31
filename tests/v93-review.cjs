@@ -125,10 +125,8 @@ test('迴廊總圖：出口台還沒升起時，看不見的籠子踩不到，�
   assert.deepEqual(await look(), [true, true]);
 });
 
+/* v95 分揀室、回信室的籠子拆掉改成缺口與石台（走法見 sort-reply-walk-v95、v93-sortreply） */
 const RIDES = [
-  ['pro-04', ['sort-8', 'sort-short'], 'sort-8', 'short-sort', 'trunk-west'],
-  ['pro-05', ['reply-3', 'reply-4'], 'reply-4', 'to-reply3', 'reply-3'],
-  ['pro-05', ['reply-8', 'reply-short'], 'reply-8', 'short-reply', 'trunk-upper'],
   ['ch1-stack', ['stack-8', 'stack-guard'], 'stack-8', 'short-fork', 'ch1-fork'],
   ['ch1-giant', ['giant-8'], 'giant-8', 'short-fork', 'ch1-fork']
 ];

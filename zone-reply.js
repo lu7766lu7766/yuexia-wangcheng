@@ -362,7 +362,7 @@ function replyGateView(room,initState,cfg){
   for(const o of Object.values(stoneObjs))paintStone(o);
   function stoneTargetFor(sid,st){
     const map=PuzzleGates.stoneStates(st),t=map[sid];if(!t)return null;
-    const free=room.opened("reply-"+board)||PuzzleGates.solved(st);
+    const free=replyFree(room,board)||PuzzleGates.solved(st);
     const sDef=def.doors[t.door]?.stones.find(x=>x.id===sid);
     /* 房間已解開（或舊存檔已點亮）後，收合原本閉合時擋路的石門，避免打贏守衛回房後被困在右半邊 */
     if(free&&(sDef?.blocksWhenClosed||t.blocks)){
@@ -401,7 +401,7 @@ function replyGateView(room,initState,cfg){
     bridgeObjs[bid]=bo;
   }
   function syncBridges(st){
-    const free=room.opened("reply-"+board);
+    const free=replyFree(room,board);
     for(const [bid,bo] of Object.entries(bridgeObjs)){
       const on=free||!!st.bridges[bid];
       bo.down=on;bo.im.setVisible(on);bo.ghost.setVisible(!on);
@@ -440,19 +440,20 @@ function replyGateView(room,initState,cfg){
     g.fillStyle(0x7c8ca8,.6).fillRect(-hw-6,-h-6,gw+12,2);
     return g;
   }
-  const gateObjs={};
+  const gateObjs={},gateUp=g=>board===3?96:GROUND_Y-g.h+34;
+  const gateOpen=(gid)=>!!initState.gates[gid]||replyBypass(board);
   for(const [gid,g] of Object.entries(def.gates||{})){
     const im=drawIronPortcullis(g.x,GROUND_Y+4,g.h);
-    const go={id:gid,g,im,open:!!initState.gates[gid]};
-    if(go.open)im.setY(GROUND_Y-g.h+34);
+    const go={id:gid,g,im,open:gateOpen(gid)};
+    if(go.open)im.setY(gateUp(g));
     room.walls.push({x:g.x,half:18,solid:true,art:{o:im,top:-g.h,bottom:0},shake:()=>Barrier.shake(s,im),on:()=>!go.open});
     gateObjs[gid]=go;
   }
   function syncGates(st,instant=false){
-    const free=room.opened("reply-"+board);
+    const free=replyFree(room,board);
     for(const [gid,go] of Object.entries(gateObjs)){
       const on=free||!!st.gates[gid];if(go.open===on&&!instant)continue;
-      go.open=on;const ty=on?GROUND_Y-go.g.h+34:GROUND_Y+4;
+      go.open=on;const ty=on?gateUp(go.g):GROUND_Y+4;
       if(instant||calm())go.im.setY(ty);
       else s.tweens.add({targets:go.im,y:ty,duration:520,ease:"Quad.InOut"});
     }
@@ -589,7 +590,7 @@ function replyGateView(room,initState,cfg){
   });
   let sealFor=null,shut=[],sealTold=-1e9;
   function syncSeals(st){
-    const free=room.opened("reply-"+board);
+    const free=replyFree(room,board);
     if(sealFor!==st||free){sealFor=st;shut=free?[]:PuzzleGates.sealedAreas(st).map(q=>q.id)}
     for(const o of seals){const on=shut.includes(o.id);o.g.setVisible(on);o.tag?.setVisible(on)}
   }
@@ -777,7 +778,7 @@ function replyGateView(room,initState,cfg){
           paintStone(o);
         }
         /* 阻擋型石頭側面擋人（解開或已點亮後不再卡住折返路徑） */
-        const freeNow=room.opened("reply-"+board)||PuzzleGates.solved(curState);
+        const freeNow=replyFree(room,board)||PuzzleGates.solved(curState);
         if(hb&&o.blocks&&!freeNow&&o.curBottom-o.curTop>46){
           const insideY=hb.bottom>o.curTop+18&&hb.top<o.curBottom-6;
           const half=o.w/2+hb.halfWidth;
@@ -930,8 +931,9 @@ function replyDoorPart(room,d){
     ?s.add.image(d.x,GROUND_Y+6,"r-door").setOrigin(.5,1).setDisplaySize(96,GROUND_Y+12)
     :s.add.rectangle(d.x,GROUND_Y+6,84,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
-  if(room.opened(d.flag))im.setVisible(false);
-  room.walls.push({x:d.x,half:40,solid:true,art:im,on:()=>!room.opened(d.flag)});
+  const open=()=>room.opened(d.flag)||replyBypass(+d.flag.slice(6));
+  if(open())im.setVisible(false);
+  room.walls.push({x:d.x,half:40,solid:true,art:im,on:()=>!open()});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
@@ -941,6 +943,12 @@ function replyDoorPart(room,d){
 }
 
 /* ===== 房間資料建構 ===== */
+/* v95 繞過第 7 房的支線：飛頁長廊盡頭的裂牆一破（reply-wall），雙層交錯的石頭、閘門、出口都鬆開。
+   不寫 reply-7，題目還是沒解過 */
+const replySaved=flag=>!!Castle.world().zones["pro-05"]?.solved?.includes(flag); /* 只讀：問一聲不生出空紀錄 */
+const replyBypass=board=>board===7&&replySaved("reply-wall");
+const replyFree=(room,board)=>room.opened("reply-"+board)||replyBypass(board);
+
 function replyGateRoom(board,bg,doorX,text,extraThings=[]){
   const def=PuzzleGates.ROOMS[board],key="reply-"+board;
   const gaps=board===8?[{from:290,to:420},{from:960,to:1090}]:[];
@@ -981,7 +989,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {type:"reply-slab",id:"slab",x:780},
         {type:"reply-chest",id:"reply-c1",x:920}
       ]},
-    "reply-2":replyGateRoom(2,"r-bg-gate",1136,{
+    "reply-2":{...replyGateRoom(2,"r-bg-gate",1136,{
       goal:"目標：到右邊的出口",
       intro:"前面的石牆太高過不去。看看左邊的門和牆邊的石槽。",
       doneText:"石頭縮回了！右邊的門開了。",
@@ -989,16 +997,19 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         {at:40,text:"打開月門，注意房裡哪些石頭會跟著變化。"},
         {at:80,text:"翻過石牆後，出口前好像也有東西擋著。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
+      /* v95 沒有升降籠：回主幹要往左走過這間房。解開後石牆右邊伸出一塊踏石，從這一側也翻得回去 */
+      steps:[{x1:680,x2:740,top:380,when:"reply-2"}]},
     "reply-3":{...replyGateRoom(3,"r-bg-gate",1136,{
       afterMobs:{mobs:[[740,"grimoire"],[890,"gargoyle"]],range:[290,940]},
       goal:"目標：升起右邊的閘門",
       intro:"這間房好像有人忘了什麼，出口被擋住了。",
-      doneText:"閘門升起了！右邊通往門中門的升降籠打開了。",
-      doneGoal:"目標：搭右邊的升降籠上去",
+      doneText:"閘門升起了！天花板缺口下面伸出石台，往上通門中門。",
+      doneGoal:"目標：踩著石台跳進天花板缺口",
       hints:[
         {at:40,text:"進房時已經有一道門開著，高處似乎有東西可以碰。"},
         {at:80,text:"石頭縮回去之後，右邊的閘門把手才走得到。",glow:"next"},
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
+      steps:[{x1:970,x2:1130,top:360},{x1:940,x2:1100,top:250},{x1:770,x2:930,top:140}].map(p=>({...p,when:"reply-3"})),
       entry:"to-reply2"},
     "reply-4":{...replyGateRoom(4,"r-bg-gate",36,{
       goal:"目標：拉起右邊的鎖閘，再從最左邊離開",
@@ -1025,14 +1036,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       /* v92 往第 7 房的門在左邊高台上（單跳上不去）；石門往右移到高台外側，伏擊清掉以前照樣走不到左邊 */
       platforms:[{x1:140,x2:340,top:275},{x1:760,x2:920,top:GROUND_Y-110}],
       solve:"reply-ambush",
-      /* v93 二段跳踩上落台以後，才伸出通往天花板缺口的石台 */
-      steps:[{x1:160,x2:320,top:165,when:room=>room.routeDone("reply-boots")}],
+      /* v93 二段跳踩上落台以後，才伸出通往天花板缺口的石台。
+         v95：飛頁長廊的裂牆破了以後多一階，不會二段跳也上得去 */
+      steps:[{x1:160,x2:320,top:165,when:room=>room.routeDone("reply-boots")||room.opened("reply-wall")},
+        {x1:380,x2:540,top:370,when:"reply-wall"}],
       abilityPickup:{key:"airJump",x:660,ready:room=>room.opened("reply-ambush"),
         riseText:"墨水庫中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
       abilityRoute:{id:"reply-boots",key:"airJump",kind:"doubleJump",fromX:340,toX:140,top:275,markX:240,safeBefore:470,safeAfter:180,refill:false,
         reason:"上面的缺口，要二段跳踩上左邊的高台才會伸出石台。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！往上的石台伸出來了。"},
       goal:(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：打退怪物後前往左邊",
-      doneGoal:(w,room)=>room.routeDone("reply-boots")?"目標：踩著石台跳進上面的缺口":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
+      doneGoal:(w,room)=>room.routeDone("reply-boots")||room.opened("reply-wall")?"目標：踩著石台跳進上面的缺口":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
       intro:(w,room)=>room.done("reply-ambush")?"左邊高台上方有一個缺口。":"空氣裡都是濃墨味，小心周圍動靜！",
       doneText:"伏擊清空了！左邊的石門開了，裡面高台上方有缺口。",
       things:[
@@ -1043,8 +1056,8 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
       entry:"to-reply6", /* v93 沒帶入口時站在缺口右邊 */
-      goal:"目標：抵達右邊的出口閘門",
-      intro:"上下兩層交錯著不同的石頭，頂上還有機關。",
+      goal:()=>replyBypass(7)?"目標：裂牆一破石頭都鬆開了，往右走":"目標：抵達右邊的出口閘門",
+      intro:()=>replyBypass(7)?"飛頁長廊的牆一破，這裡的石頭和閘門也鬆開了。想解題也可以。":"上下兩層交錯著不同的石頭，頂上還有機關。",
       doneText:"出口開了！往右進失控長廊。",
       doneGoal:"目標：往右進失控長廊",
       hints:[
@@ -1054,12 +1067,13 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
     "reply-8":{...replyGateRoom(8,"r-bg-long",1644,{
       goal:"目標：走到長廊盡頭，別留下開著的門",
       intro:"長廊上有好幾道門與移台。左上角可隨時開關追逐。",
-      doneText:"長廊盡頭的門開了！右邊通往守衛房，左邊往主幹的升降籠也打開了。",
+      doneText:"長廊盡頭的門開了！守衛房在裡面，門後面的地板口掉回兩扇月門。",
       hints:[
         {at:45,text:"留意橫樑燈亮起的先後，後面關門的順序會用到。"},
         {at:90,text:"移台會接起地面缺口；若關錯，發亮的那一道還開著。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]},
-      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"}]),padL:180,entry:"to-reply7"},
+      [{type:"door",id:"to-guard",x:1590,to:"reply-9",at:"back",need:"reply-8",label:"守衛房"}]),
+      width:2040,padL:180,entry:"to-reply7",alias:{"to-r3":"to-reply7"}}, /* v95 出口門後面多一段地板口；房尾多留一截，手機的跳、攻擊鍵才不會蓋住缺口 */
     "reply-9":{name:"守衛房",width:1170,arena:true,bg:"r-bg-front",ledge:"stone",gaps:[],
       platforms:[{x1:230,x2:390,top:GROUND_Y-140},{x1:780,x2:940,top:GROUND_Y-140}],
       questData:replyGuardData,make:scene=>new GuardRoom(scene,replyGuardData(),"reply-9"),
@@ -1100,14 +1114,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       "reply-1":[edge("to-trunk","down","trunk-upper","to-reply1",{pass:"hole",x:310,land:[450,GROUND_Y]}),
         edge("to-reply2","right","reply-2","to-reply1")],
       "reply-2":[edge("to-reply1","left","reply-1","to-reply2"),edge("to-reply3","right","reply-3","to-reply2",{need:"reply-2"})],
-      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"ride",x:1030,w:120,land:[880,GROUND_Y],need:"reply-3",needMsg:"右邊的閘門還沒升起，這台升降籠鎖著。"})],
-      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"ride",stopOnly:true,x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
-      "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"})],
-      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:"reply-boots"}),
+      "reply-3":[edge("to-reply2","left","reply-2","to-reply3"),edge("to-reply4","up","reply-4","to-reply3",{pass:"hole",x:830,land:[880,GROUND_Y],need:"reply-3",needMsg:"右邊的閘門還沒升起，天花板的鐵柵打不開。"})],
+      "reply-4":[edge("to-reply3","down","reply-3","to-reply4",{pass:"hole",x:915,w:120,land:[780,GROUND_Y]}),edge("to-reply5","left","reply-5","to-reply4",{need:"reply-4",toX:420})],
+      "reply-5":[edge("to-reply4","right","reply-4","to-reply5",{x:420,need:"reply-3",needMsg:"門中門要先從「忘了關」走過一次。"}),edge("to-reply6","left","reply-6","to-reply5",{need:"reply-5"}),
+        edge("short-reply","up","reply-8","short-reply",{pass:"hole",x:1200,w:120,land:[1200,GROUND_Y],arriveOnly:true,needMsg:"這個缺口只能從上面下來，跳不回去。"})],
+      "reply-6":[edge("to-reply5","right","reply-5","to-reply6"),edge("to-reply7","up","reply-7","to-reply6",{pass:"hole",x:240,land:[460,GROUND_Y],need:"reply-ambush",needRoute:w=>w.solved.includes("reply-wall")?"":"reply-boots"}),
         edge("to-secret","left","reply-10","to-reply6",{ability:"mist"})],
-      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{pass:"hole",x:50,w:100,land:[280,GROUND_Y]}),edge("to-reply8","right","reply-8","to-reply7",{need:"reply-7"})],
+      "reply-7":[edge("to-reply6","down","reply-6","to-reply7",{pass:"hole",x:50,w:100,land:[280,GROUND_Y]}),edge("to-reply8","right","reply-8","to-reply7",{
+        ready:()=>["reply-7","reply-wall"].some(replySaved)||!!Castle.zone("pro-05")?.free?.(),needMsg:"出口還鎖著，先把這間的機關解開。"})],
       "reply-8":[edge("to-reply7","left","reply-7","to-reply8"),edge("to-guard","up","reply-9","to-reply8",{kind:"door",need:"reply-8"}),
-        edge("short-reply","down","trunk-upper","short-reply",{pass:"ride",x:82,land:[220,GROUND_Y],need:"reply-8",oneWay:true,short:"trunk",setFlag:"reply-short"})],
+        edge("short-reply","down","reply-5","short-reply",{pass:"hole",x:1800,w:130,land:[1700,GROUND_Y],need:"reply-8",needMsg:"出口還鎖著，先把長廊收好。",oneWay:true,short:"trunk",setFlag:"reply-short"})],
       "reply-9":[edge("to-reply8","down","reply-8","to-guard",{kind:"door"})],
       "reply-10":[edge("to-reply6","right","reply-6","to-secret",{toX:170})] /* 落在石縫這一側：能力被放回也走得回去 */
     },
