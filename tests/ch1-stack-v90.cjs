@@ -283,6 +283,13 @@ async function leave(page, to) {
 /* v92 第 6 房：石座拿天空羽翼 → 化蝠往上、再往右飛出崖口 */
 async function takeWingAndFly(page) {
   assert.equal(await page.evaluate(() => abilityOwned('bat')), false);
+  /* v95 還沒有二段跳的人，同一座石座先給靴子、跳過一次才升起羽翼 */
+  if (await page.evaluate(() => !abilityOwned('airJump'))) {
+    await page.waitForFunction(() => battleScene.quest.thing('ability-airJump').use, null, { timeout: 15000 });
+    await page.evaluate(() => battleScene.quest.thing('ability-airJump').use());
+    await page.waitForFunction(() => abilityOwned('airJump') && ['explore', 'puzzle'].includes(battleScene.quest.phase), null, { timeout: 15000 });
+    await page.evaluate(() => battleScene.quest.onAirJump());
+  }
   await page.waitForFunction(() => battleScene.quest.thing('ability-bat').use, null, { timeout: 8000 });
   await put(page, 860, 470); await landed(page); await press(page);
   await page.waitForFunction(() => abilityOwned('bat') && battleScene.quest.phase === 'explore', null, { timeout: 15000 });

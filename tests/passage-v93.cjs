@@ -579,6 +579,7 @@ test('返修4 回信室與地圖室的伏擊：和其他伏擊同一個判定，
     await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.active && !m.getData('dead')), null, { timeout: 8000 }); /* v94 第二波 */
     assert.ok(await killAll(page) > 0, room + '：沒有第二波');
     await page.waitForFunction(() => !battleScene.quest.ambushOn && battleScene.quest.done(battleScene.quest.key === 'reply-6' ? 'reply-ambush' : 'map-ambush'), null, { timeout: 8000 });
+    if (room === 'map-6') await run(page, () => battleScene.quest.completeRoute('map-boots')); /* v95 還要二段跳踩上高台 */
     await run(page, dir => { const s = battleScene, q = s.quest; q.place(dir === 'right' ? s.worldW - 60 : 60, 470); q.edgeLockUntil = 0; }, exit);
     await page.keyboard.down(key(exit === 'right' ? 1 : -1));
     await page.waitForFunction(k => battleScene?.quest?.key === k, back, { timeout: 8000 });

@@ -143,6 +143,7 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
 
   /* 分揀室第 6 房 */
   await foesOn(page);
+  await run(page, () => grantAbility('airJump', 'test')); /* v95 真的玩到這裡已經有二段跳；沒有的情形由 ability-order-v95 走 */
   await go(page, 'sort-6', 'to-5');
   assert.equal((await pedestal(page, 'bat')).usable, false);
   await settle(page); await snap('sort6-1-before');
@@ -167,6 +168,7 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
 
   /* 回信室第 6 房 */
   await foesOn(page);
+  await run(page, () => returnAbility('airJump'));
   await go(page, 'reply-6', 'to-reply5');
   assert.equal((await pedestal(page, 'airJump')).usable, false);
   await settle(page); await snap('reply6-1-before');
@@ -231,6 +233,7 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await stick(page, -70, 0, () => battleScene.quest.key === 'hall-7'); await inRoom(page, 'hall-7');
 
   await foesOn(page);
+  await run(page, () => grantAbility('airJump', 'test')); /* v95 真的玩到這裡已經有二段跳；沒有的情形由 ability-order-v95 走 */
   await go(page, 'sort-6', 'to-5');
   await settle(page); await shot(page, 'mobile-sort6-1-before');
   await fight(page, 'sort-ambush', 'pro-04');
@@ -249,6 +252,7 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await tapJump( () => battleScene.quest.key === 'sort-7'); await inRoom(page, 'sort-7');
 
   await foesOn(page);
+  await run(page, () => returnAbility('airJump'));
   await go(page, 'reply-6', 'to-reply5');
   await settle(page); await shot(page, 'mobile-reply6-1-before');
   await walkTouch(page, 700);
@@ -414,7 +418,7 @@ test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途�
   await die(page); assert.equal((await at(page)).done, false, '倒下清掉');
   await go(page, 'sort-6', 'to-5'); await run(page, () => T.freeze());
   r = await fly(); assert.equal(r.done, true);
-  await back(page, 'bat'); await run(page, () => T.step(60));
+  await back(page, 'bat'); await give(page, 'airJump'); await run(page, () => { battleScene.quest.onAirJump(); T.step(60); });
   assert.equal((await at(page)).done, false, '能力放回清掉');
   assert.equal((await pedestal(page, 'bat')).usable, true);
   /* 從第 7 房回來：出現在高台上；這時讀檔改落地面 */

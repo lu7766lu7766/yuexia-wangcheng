@@ -111,6 +111,13 @@ async function use(page, id) {
 /* v92：能力要從房裡的石座拿（進來時身上沒有） */
 async function claim(page, key) {
   assert.equal(await page.evaluate(k => abilityOwned(k), key), false, '走到這裡以前還沒有這個能力');
+  /* v95 還沒有二段跳的人，同一座石座先給靴子、跳過一次才升起羽翼 */
+  if (key === 'bat' && await page.evaluate(() => !abilityOwned('airJump'))) {
+    await page.waitForFunction(() => battleScene.quest.thing('ability-airJump').use, null, { timeout: 15000 });
+    await page.evaluate(() => battleScene.quest.thing('ability-airJump').use());
+    await page.waitForFunction(() => abilityOwned('airJump') && ['explore', 'puzzle'].includes(battleScene.quest.phase), null, { timeout: 15000 });
+    await page.evaluate(() => battleScene.quest.onAirJump());
+  }
   await page.waitForFunction(k => !!battleScene.quest.thing('ability-' + k)?.use, key, { timeout: 15000 });
   await press(page, 'ability-' + key);
   await page.waitForFunction(k => abilityOwned(k) && battleScene.quest.phase !== 'scene' && !battleScene.quest.thing('ability-' + k).use, key, { timeout: 15000 });

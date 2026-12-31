@@ -1091,15 +1091,24 @@ function mapDoorPart(room,d){
     ?s.add.image(d.x,GROUND_Y+6,"m-door").setOrigin(.5,1).setDisplaySize(96,GROUND_Y+12)
     :s.add.rectangle(d.x,GROUND_Y+6,84,GROUND_Y+12,0x3b4060).setOrigin(.5,1);
   im.setDepth(6.5);
-  if(room.opened(d.flag))im.setVisible(false);
-  room.walls.push({x:d.x,half:40,solid:true,art:im,on:()=>!room.opened(d.flag)});
-  return {solved:(flag,now)=>{
-    if(flag!==d.flag||!im.visible)return;
+  /* route：解開之後還要做一個能力動作才開（函式回傳動作代號，空字串＝不用） */
+  const shut=()=>{const need=room.opened(d.flag)&&d.route?.(zoneWorld(room.zoneId),room);return !room.opened(d.flag)||!!need&&!room.routeDone(need)};
+  let open=!shut();if(open)im.setVisible(false);
+  room.walls.push({x:d.x,half:40,solid:true,art:im,on:shut});
+  const lift=now=>{
+    if(open)return;open=true;
     if(now){im.setVisible(false);return}
     zoneSfx("gate-open");s.fxShake(420,.004);
     s.tweens.add({targets:im,y:-12,duration:900,ease:"Quad.InOut",onComplete:()=>{im.setVisible(false);s.fxDust(d.x,GROUND_Y+2,1.5,.7)}});
-  }};
+  };
+  return {solved:(flag,now)=>{if(flag===d.flag&&!shut())lift(now)},
+    update:()=>{
+      if(!shut())lift(false);
+      else if(open){open=false;s.tweens.killTweensOf(im);im.setY(GROUND_Y+6).setVisible(true)} /* 重置、能力被收回：門再關上 */
+    }};
 }
+/* 礦坑的高台：第一次往前走要二段跳踩上去；去過後面的房間就不用再做（回頭、舊存檔都不會被擋） */
+const mapBootsNeed=w=>["map-7","map-r3"].some(k=>w.seen.includes(k))?"":"map-boots";
 
 function mapRecallPart(room,d){
   const board=room.puzzle,host=board.host,art=board.view.control("recall",d);
@@ -1360,15 +1369,20 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-6":{name:"礦坑",width:1170,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
-      platforms:[{x1:220,x2:380,top:GROUND_Y-110},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
+      /* v95 二段跳在這裡拿到（一定比分揀室的蝠早）：左邊高台單跳上不去，踩上去石門才開 */
+      platforms:[{x1:150,x2:330,top:275},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
+      abilityPickup:{key:"airJump",x:690,ready:room=>room.opened("map-ambush"),
+        riseText:"礦坑中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
+      abilityRoute:{id:"map-boots",key:"airJump",kind:"doubleJump",fromX:330,toX:150,top:275,markX:240,safeBefore:430,safeAfter:430,refill:false,
+        reason:"石門連著左邊的高台，要二段跳踩上去才會開。",where:"石座在房間中間，打退怪物就升起來。",doneText:"高台沉了一下，石門和坑口的鐵柵都開了！"},
       steps:[{x1:880,x2:1060,top:GROUND_Y-215,mat:"iron"},{x1:920,x2:1100,top:GROUND_Y-325,mat:"iron"}], /* v93 接右邊石台，跳回礦車井 */
       goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
-      doneGoal:"目標：前往左側開啟的門",
-      doneText:"伏擊清空了！左邊的門開了。",
+      doneGoal:(w,room)=>!mapBootsNeed(w,room)||room.routeDone("map-boots")?"目標：往左走，或跳下缺口到豎坑":abilityUsable("airJump")?"目標：二段跳上左邊的高台":room.pickupGoal(),
+      doneText:"伏擊清空了！左邊高台上有個月亮記號。",
       things:[
         {type:"map-mine-decor",id:"decor",x:585},
         {type:"map-ambush",id:"ambush",x:420,flag:"map-ambush",triggerX:300,mobs:[[620,"grimoire"],[810,"skeleton"]]},
-        {type:"map-door",id:"exit",x:46,flag:"map-ambush"}
+        {type:"map-door",id:"exit",x:46,flag:"map-ambush",route:mapBootsNeed}
       ]},
     "map-7":{...mapRailRoom(7,"m-bg-mine",44,{
       goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：到對岸看看鎖台":"目標：返回東岸"},
@@ -1431,7 +1445,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       "map-3":[edge("to-map2","left","map-2","to-map3"),edge("to-map4","right","map-4","to-map3",{need:"map-3"})],
       "map-4":[edge("to-map3","left","map-3","to-map4"),edge("to-map5","right","map-5","to-map4",{need:"map-4"})],
       "map-5":[edge("to-map4","left","map-4","to-map5"),edge("to-map6","down","map-6","to-map5",{pass:"hole",x:1740,land:[1560,GROUND_Y],need:"map-5",needMsg:"兩趟貨運送到了，礦車井的鐵柵才會打開。"})],
-      "map-6":[edge("to-map5","up","map-5","to-map6",{pass:"hole",x:1000,land:[1000,GROUND_Y]}),edge("to-map7","left","map-7","to-map6",{need:"map-ambush",toX:1420}),
+      "map-6":[edge("to-map5","up","map-5","to-map6",{pass:"hole",x:1000,land:[1000,GROUND_Y]}),edge("to-map7","left","map-7","to-map6",{need:"map-ambush",needRoute:mapBootsNeed,toX:1420}),
         edge("to-secret","right","map-10","to-map6",{ability:"wolf"})],
       "map-7":[edge("to-map6","right","map-6","to-map7",{toX:100}),edge("to-map8","left","map-8","to-map7",{need:"map-7",toX:1810})],
       "map-8":[edge("to-map7","right","map-7","to-map8",{toX:300}),edge("to-guard","left","map-9","to-map8",{kind:"door",need:"map-8",toX:980}),

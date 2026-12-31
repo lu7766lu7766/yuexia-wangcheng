@@ -77,7 +77,7 @@ const ABILITY_KEYS=[...Object.keys(RELICS),"airJump"];
 const ABILITY_SEARCH="在城裡找得到。";
 /* v94 還沒拿到時給一個想去看看的地方（對應該區的能力牆，見 docs/共識_v92_能力道具.md） */
 const ABILITY_LURE={wolf:"城門前庭有道矮拱，人彎著腰也鑽不過。",mist:"信使大廳有截破管，縫比手掌還窄。",
- bat:"分揀室有個平台，怎麼跳都碰不到。",airJump:"回信室有座落台，總是差那麼一步。"};
+ bat:"分揀室有個平台，怎麼跳都碰不到。",airJump:"地圖室的礦坑有座高台，總是差那麼一步。"};
 const abilityName=key=>key==="airJump"?AIR_JUMP.name:RELICS[key]?.name;
 const emptyAbilities=()=>({wolf:false,mist:false,bat:false,airJump:false});
 function abilityOwned(key,c=S){return ABILITY_KEYS.includes(key)&&c?.relics?.[key]===true}

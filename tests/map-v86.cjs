@@ -433,6 +433,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     }
     await walk(page, 380);
     await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'));
+    await page.evaluate(() => { grantAbility('airJump', 'test'); battleScene.quest.completeRoute('map-boots'); }); /* v95 二段跳踩高台由 ability-order-v95 真的走 */
     await page.waitForTimeout(950);
     await crossEdge('left', 'map-7');
     assert.ok(await page.evaluate(() => battleScene.hero.x) > 995, '從 map-6 往左應進到 map-7 右岸');

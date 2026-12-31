@@ -346,7 +346,7 @@ const Zones={
 
 /* ===== v92 能力：石座與能力障礙（規格在 docs/共識_v92_能力道具.md）=====
    能力持有與發放由存檔端提供 abilityOwned／abilityAvailable／grantAbility；沒載到時退回舊的遺物判定。
-   房間資料：abilityPickup {key,x,base,ready(room),hint}、
+   房間資料：abilityPickup {key,x,base,ready(room),hint,first}（first＝要先有的能力，沒有就由同一座石座先給）、
              abilityRoute {id,key,kind,fromX,toX,top,block,exitId,safeBefore,safeAfter,…}、門或開口寫 needRoute（字串或函式）。
    完成紀錄只存在這次進房（跟著房間物件丟掉），完成只由下面的實際移動判定呼叫。 */
 const ABILITY_INFO={
@@ -512,7 +512,7 @@ const ZONE_PARTS={
       if(!show)return;const {phase,parts}=show;show=null;unbind?.();unbind=null;
       for(const o of parts){s.tweens.killTweensOf(o);o.destroy()}
       room.phase=phase==="puzzle"&&!room.puzzleOpen?"explore":phase;
-      resetBattleInput();resetSceneKeys();room.say0(abilityTeach(d.key));
+      resetBattleInput();resetSceneKeys();room.say0(abilityTeach(d.key)+(d.teachMore||""));
     };
     const take=()=>{
       if(show||owned()||!ready()||room.phase==="scene")return;
@@ -1443,7 +1443,15 @@ class ZoneRoom{
     return see+(abilityUsable(d.key)?(d.how||kind.how(d.key)):"還沒有「"+ABILITY_INFO[d.key].name+"」。"+(d.where||""));
   }
   /* 二段跳真的觸發（game.js airJump 呼叫）。不看 airJumped：霧也會改那個值 */
-  onAirJump(){const r=this.route;if(r&&r.def.kind==="doubleJump"&&!r.done&&this.s.form==="人")r.air=true}
+  onAirJump(){
+    if(this.firstTry===false&&abilityHeld(this.data.abilityPickup.first))this.firstTry=true;
+    const r=this.route;if(r&&r.def.kind==="doubleJump"&&!r.done&&this.s.form==="人")r.air=true;
+  }
+  /* 這一房的石座現在要給什麼（目標文字用） */
+  pickupGoal(){
+    const p=this.data.abilityPickup,first=p.first&&!abilityHeld(p.first);
+    return p.first&&!first&&this.firstTry===false?"目標：跳到空中，再跳一次":"目標：到石座拿"+ABILITY_INFO[first?p.first:p.key].name;
+  }
   /* 老師把能力放回石座：完成紀錄清掉；人正卡在牆裡就退回入口 */
   onAbilityReturned(key){
     const r=this.route;if(!r||r.def.key!==key)return;
@@ -1461,8 +1469,15 @@ class ZoneRoom{
     }
     const p=data.abilityPickup;
     if(p){
-      const d={base:GROUND_Y,...p,type:"pedestal",id:"ability-"+p.key};
-      this.things.push(Object.assign(ZONE_PARTS.pedestal(this,d),{id:d.id,type:d.type,x:d.x,base:d.base,def:d}));
+      const add=o=>{const d={base:GROUND_Y,...p,...o,type:"pedestal"};d.id="ability-"+d.key;
+        this.things.push(Object.assign(ZONE_PARTS.pedestal(this,d),{id:d.id,type:d.type,x:d.x,base:d.base,def:d}))};
+      /* v95 先後順序（使用者 2026-12-31：二段跳一定要比蝙蝠先拿到）：還沒有 first 的人，同一座石座先給 first，
+         當場用一次以後才升起原本的道具。不管老師先開哪一區都一樣 */
+      if(p.first&&!abilityHeld(p.first)){
+        this.firstTry=false;
+        add({key:p.first,teachMore:"試一次，石座會再升起來。"});
+        add({ready:room=>(!p.ready||p.ready(room))&&abilityHeld(p.first)&&room.firstTry,riseText:p.nextText||"石座又升起來了！"});
+      }else add();
     }
   }
   abilityArtSwap(from,to){this._artSwaps.push([from,to])}

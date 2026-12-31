@@ -199,8 +199,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const id of ['stack
     if (manual) await run(page, () => { S.transformMode = 'manual'; });
     assert.deepEqual(await run(page, () => [TRIAL.on, AIR_JUMP.trial, S.hero.lv, S.equipment.length]), [false, false, 1, 0]);
     await arm(page);
+    if (id === 'stack') await run(page, () => grantAbility('airJump', 'test')); /* v95 二段跳一定先拿到；沒有的人由 ability-order-v95 走 */
     await go(page, Z.room, Z.from);
-    assert.equal(await run(page, () => ['wolf', 'mist', 'bat', 'airJump'].some(k => abilityOwned(k))), false, '新學生一個能力都沒有');
+    assert.deepEqual(await run(page, () => ['wolf', 'mist', 'bat', 'airJump'].filter(k => abilityOwned(k))), id === 'stack' ? ['airJump'] : [], '身上沒有這一房要拿的能力');
     assert.deepEqual(await pedestal(page, Z.key), { usable: false, mark: 'seen' });
     if (job === 'builder') { await page.waitForTimeout(600); await shot(page, tag + '-1-before'); }
     await fight(page, Z);
@@ -466,6 +467,7 @@ for (const id of ['stack', 'frames', 'giant']) {
   test(`手機 844×390 觸控 ${Z.room}：搖桿從入口走、打怪、上推拿石座、按「${Z.form}」鈕做動作過關`, { timeout: 240000 }, async t => {
     const page = await open(t, { job: 'mechanic', phone: true }), tag = `${Z.room}-phone`;
     await arm(page);
+    if (id === 'stack') await run(page, () => grantAbility('airJump', 'test')); /* v95 二段跳一定先拿到；沒有的人由 ability-order-v95 走 */
     await go(page, Z.room, Z.from);
     assert.deepEqual(await pedestal(page, Z.key), { usable: false, mark: 'seen' });
     await page.waitForTimeout(150); await shot(page, tag + '-1-before');

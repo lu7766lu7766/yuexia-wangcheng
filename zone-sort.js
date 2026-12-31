@@ -137,13 +137,13 @@ function sortRooms(){
     ],{entry:"to-5",platforms:[{x1:795,x2:995,top:230}],
       /* v93 真的化蝠落上 y230 平台後才伸出 y130 上行石台，通往 x850～990 頂口 */
       steps:[{x1:835,x2:1005,top:130,when:room=>room.routeDone("sort-flight"),mat:"iron"}],
-      abilityPickup:{key:"bat",x:560,ready:room=>room.opened("sort-ambush"),
+      abilityPickup:{key:"bat",first:"airJump",nextText:"石座又升起來了，這次是一對翅膀！",x:560,ready:room=>room.opened("sort-ambush"),
         riseText:"廢信堆旁的石座升起來了！",hint:"石座的紋樣暗著。化成蝠，飛到右邊高台上的羽翼記號。"},
       abilityRoute:{id:"sort-flight",key:"bat",kind:"fly",fromX:795,toX:995,top:230,markX:826,markY:168,safeBefore:640,safeAfter:930,
         reason:"上面的缺口還沒打開，先化蝠飛到高台的羽翼記號。",where:"石座在廢信坑裡，打退怪物就升起來。",doneText:"羽翼記號亮了！上面的石台伸出來了，跳上去就是共用帶。"},
       ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，路才打得開。",mobs:[[520,"imp"],[680,"skeleton"],[860,"imp"]]},
       goal:(w,room)=>!w.solved.includes("sort-ambush")?"目標：打退怪物":room.routeDone("sort-flight")?"目標：踩著石台跳進上面的缺口"
-        :abilityUsable("bat")?"目標：化蝠飛到高台的羽翼記號":"目標：到石座拿天空羽翼",intro:"廢信堆得比人還高。高處有個缺口和一個通風口。"}),
+        :abilityUsable("bat")?"目標：化蝠飛到高台的羽翼記號":room.pickupGoal(),intro:"廢信堆得比人還高。高處有個缺口和一個通風口。"}),
     "sort-10":sortPlainRoom("密室","s-bg-front",[
       {type:"sort-heap",id:"old",x:540,label:"舊信堆",say:"一疊退回來的舊信，地址都寫錯了。沒改對之前，寄幾次都一樣。"},
       {type:"chest",id:"sort-vent-chest",x:780}

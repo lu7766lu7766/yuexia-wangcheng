@@ -186,7 +186,6 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
   for(const [key,width] of [["map-5",2150],["map-8",2500]])ZONES.rooms[key].width=zone.rooms[key].width=width;
   ZONES.rooms["map-r2"].entry="to-r1"; /* 沒指定入口時從礦道上來那一側進，不要掉進橋頭的洞 */
   ZONES.rooms["map-2"].doneGoal="目標：往右進水晶礦道";
-  ZONES.rooms["map-6"].doneGoal="目標：往左走，或搭升降籠下到豎坑";
 
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   const hole=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"hole",x,land,...extra});
@@ -199,7 +198,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
   rewire("map-2","to-map3",{to:"map-r1",at:"to-map2"});
   rewire("map-3","to-map2",{to:"map-r1",at:"to-map3"});
   rewire("map-5",null,null,[cage("to-r2","up","map-r2","to-map5",2000,[1900,GROUND_Y])]);
-  rewire("map-6",null,null,[cage("to-r3","down","map-r3","to-map6",560,[450,GROUND_Y],{need:"map-ambush",needMsg:"坑口的鐵柵關著。怪物打退了才會開。"})]);
+  rewire("map-6",null,null,[cage("to-r3","down","map-r3","to-map6",560,[450,GROUND_Y],{need:"map-ambush",needMsg:"坑口的鐵柵關著。怪物打退了才會開。",needRoute:mapBootsNeed})]);
   rewire("map-8",null,null,[cage("to-r3","down","map-r3","to-map8",2250,[2130,GROUND_Y])]);
   Castle.setOpenings("pro-03","map-r1",[edge("to-map2","left","map-2","to-map3",at(1090)),edge("to-map3","right","map-3","to-map2",at(80)),
     hole("to-r2","up","map-r2","to-r1",2840,[2700,GROUND_Y])]);
