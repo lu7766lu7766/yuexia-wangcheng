@@ -71,7 +71,7 @@ function cityRunRooms(){
     rampart:run("城外棧道",3200,"z-bg-rampart","stone",{
       foes:["hound","archer","skeleton"],
       gaps:[{from:760,to:940},{from:1300,to:2300}],
-      steps:[step(1140,1240,360,"stone"),step(1330,1430,250,"stone"),step(1680,1800,140,"stone"),step(2440,2580,360,"stone")],
+      steps:[step(1140,1240,360,"stone"),step(1330,1430,250,"stone"),step(1680,1800,160,"stone"),step(2440,2580,360,"stone")],
       goal:"目標：衝過棧道，進城門前庭",
       intro:"城牆外的棧道年久失修：裂開的石板一踩就掉。別停，往前衝！",
       things:[
@@ -89,13 +89,13 @@ function cityRunRooms(){
         crumble(1500,1590,250),
         candle("a",300),candle("b",1010),candle("c",1380,250),candle("d",2380),candle("e",2900),
         decor("brazier",170),decor("banner",2510,150),decor("brazier",3120),
-        {type:"run-cache",id:"rampart-cache",x:1740,base:140},
+        {type:"run-cache",id:"rampart-cache",x:1740,base:160},
         {type:"zone-sign",id:"sign-end",x:2990,text:"往右：城門前庭"}]}),
     /* 地下墓道：等節奏。地刺像浪一樣一根接一根，跟在浪後面走；坑裡躲著魚人。爬上石階搭籠子是主線，往右是支線 */
     catacomb:run("地下墓道",3100,"z-bg-catacomb","iron",{
       foes:["merman","skeleton","imp"],
       gaps:[{from:760,to:900},{from:2200,to:2320},{from:2520,to:2640}],
-      steps:[step(1040,1150,360,"iron"),step(1200,1320,250,"iron"),step(1380,1560,250,"iron"),step(1620,1740,140,"iron"),
+      steps:[step(1040,1150,360,"iron"),step(1200,1320,250,"iron"),step(1380,1560,250,"iron"),step(1620,1740,160,"iron"),
         step(2660,2760,360,"stone"),step(2800,2940,250,"stone")],
       goal:"目標：穿過地刺浪，爬石階搭升降籠",
       intro:"墓道的地刺一根接一根升起來。看準了，跟在浪後面走。",
@@ -109,7 +109,7 @@ function cityRunRooms(){
         {type:"run-spikes",id:"top",x1:1470,x2:1520,top:250,phase:.5},
         candle("a",420),candle("b",1090,360),candle("c",2120),candle("d",2830,250),
         decor("sarcophagus",560),decor("candelabra",1010),decor("sarcophagus",2440),
-        {type:"run-cache",id:"catacomb-cache",x:1680,base:140},
+        {type:"run-cache",id:"catacomb-cache",x:1680,base:160},
         {type:"run-peek",id:"peek",x:3015,chest:"water2-cache",text:"支線：浮箱間 →"},
         {type:"zone-sign",id:"sign-up",x:2870,y:165,text:"升降籠：雙水池"}]}),
     /* 城牆屋脊：往上爬。整條街是空的，在屋頂上跳；長屋脊上兩把大擺刀劃過月亮，寶箱就在兩把刀中間的高台 */
@@ -117,7 +117,7 @@ function cityRunRooms(){
       foes:["archer","raven","imp"],
       gaps:[{from:560,to:2460}],
       steps:[step(630,760,360,"stone"),step(860,1040,250,"stone"),step(1150,1300,250,"stone"),
-        step(1400,2200,250,"stone"),step(1750,1850,140,"stone"),step(2270,2390,360,"stone")],
+        step(1400,2200,250,"stone"),step(1750,1850,160,"stone"),step(2270,2390,360,"stone")],
       goal:"目標：踩著屋脊到對面",
       intro:"腳下就是整條街。踩著屋脊過去，小心上面盪下來的大刀。",
       things:[
@@ -126,20 +126,20 @@ function cityRunRooms(){
         {type:"run-tablet",id:"tablet",x:200,title:"城牆刻圖",lines:["刻圖上畫著一個人舉燈，光經過中間兩面鏡子，才傳到遠方的人手上。","中間斷一段就到不了。要送給遠方朋友的東西，也一樣得經過中間那段路。"]},
         {type:"run-course",id:"course",waves:[
           {zone:[400,560],mobs:[[985,"archer",false,{top:250}]]},
-          {zone:[850,1100],mobs:[[1520,"raven",false,{top:140}],[2080,"raven",false,{top:140}]]},
+          {zone:[850,1100],mobs:[[1520,"raven",false,{top:160}],[2080,"raven",false,{top:160}]]},
           {zone:[2250,2560],mobs:[[2780,"raven",false,{top:300}],[2860,"archer"],[2950,"imp"]]}]},
         {type:"run-blade",id:"blade1",x:1600,floor:250,y:-150,arc:16,period:2.6},
         {type:"run-blade",id:"blade2",x:2000,floor:250,y:-150,arc:16,period:2.6,phase:.5},
         candle("a",330),candle("b",950,250),candle("c",1800,250),candle("d",2330,360),candle("e",2740),
         decor("banner",440,150),decor("brazier",2900),
-        {type:"run-cache",id:"rooftops-cache",x:1800,base:140},
+        {type:"run-cache",id:"rooftops-cache",x:1800,base:160},
         {type:"run-peek",id:"peek",x:2860,y:282,chest:"tower2-cache",text:"支線：雙鏡間 →"},
         {type:"zone-sign",id:"sign-up",x:2620,y:250,text:"升降籠：望塔"}]}),
     /* 大鐘機房：搭平台橫越齒輪深坑，邊搭邊打。中段的升降台上去有寶箱 */
     clockhall:run("大鐘機房",3000,"z-bg-clockhall","brass",{
       foes:["hound","raven","skeleton"],
       gaps:[{from:620,to:900},{from:1300,to:2360}],
-      steps:[step(950,1050,360,"brass"),step(940,1080,140,"brass")],
+      steps:[step(950,1050,360,"brass"),step(940,1080,160,"brass")],
       goal:"目標：搭平台橫越齒輪坑",
       intro:"齒輪深坑上只有來回跑的平台。看它靠過來再上去，路上別忘了抬頭。",
       things:[
@@ -149,11 +149,11 @@ function cityRunRooms(){
           {zone:[1150,1320],mobs:[[1720,"raven"],[2040,"raven"]]},
           {zone:[2200,2450],mobs:[[2660,"hound"],[2780,"raven"],[2880,"skeleton"]]}]},
         {type:"run-mover",id:"ferryA",x1:620,x2:750,top:470,to:{x:150},period:1.8,pause:.9},
-        {type:"run-mover",id:"lift",x1:1120,x2:1210,top:360,to:{top:150},period:1.5,pause:1},
+        {type:"run-mover",id:"lift",x1:1120,x2:1210,top:360,to:{top:160},period:1.5,pause:1},
         {type:"run-mover",id:"ferry",x1:1300,x2:1520,top:470,to:{x:840},period:3.4,pause:1},
         candle("a",420),candle("b",1000,360),candle("c",1240),candle("d",2440),candle("e",2900),
         decor("big-gear",300),decor("big-gear",1180),decor("big-gear",2420),
-        {type:"run-cache",id:"clockhall-cache",x:990,base:140},
+        {type:"run-cache",id:"clockhall-cache",x:990,base:160},
         {type:"run-peek",id:"peek",x:2930,y:282,chest:"belfry2-cache",text:"支線：雙升降台 →"},
         {type:"zone-sign",id:"sign-up",x:2620,y:250,text:"升降籠：回聲橋"}]})
   };

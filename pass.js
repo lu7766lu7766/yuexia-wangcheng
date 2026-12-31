@@ -65,7 +65,7 @@ const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","
 const PASS_CITY_MAIN=PASS_CITY_ROOMS.slice(0,15); /* 通關一定走過的（歇腳間不算） */
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10","hall-r1","hall-r2","hall-r3","hall-r4"];
-const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10"];
+const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10","map-r1","map-r2","map-r3","map-r4"];
 const PASS_SORT_ROOMS=["sort-1","sort-2","sort-3","sort-4","sort-5","sort-6","sort-7","sort-8","sort-9","sort-10"];
 const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10"];
 const passRooms=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+"-"+(i+1));
@@ -74,7 +74,8 @@ const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,key
  {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short","hall-wall"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest","hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest"],short:{},
   /* 舊的短密語沒帶細節時，只推得出當時就有的那幾樣（v94 的裂牆與新寶箱不算拿過） */
   implied:{solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"]},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
- {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},flagShort:{"trunk":"trunk"},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
+ {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk","map-web","map-wall"],keys:[],chests:["map-c1","map-c2","map-c3","map-r1-chest","map-r2-chest","map-r3-chest","map-r4-chest","map-4-chest"],short:{},flagShort:{"trunk":"trunk"},
+  implied:{solved:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],chests:["map-c1","map-c2","map-c3"]},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
  {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],keys:[],chests:["sort-vent-chest"],short:{},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
  {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],keys:[],chests:["reply-c1","reply-c2","reply-c3"],short:{},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)},
  /* v90 第 1 章。這幾區沒有「點亮」紀錄（stage 不會出現在 lit），有進度就一律帶細節 */

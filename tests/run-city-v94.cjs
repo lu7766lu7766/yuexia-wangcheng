@@ -109,7 +109,7 @@ const ROOFTOPS = [{ jump: 545, until: 660 }, { jump: 745, until: 890 }, { jump: 
 const ROOFTOPS_UP = [{ jump: 1785, until: 1795 }];
 const CLOCKHALL = [{ to: 560 }, { wait: moverX('ferryA', '<', 622) }, { to: 700 }, { wait: moverX('ferryA', '>', 768) }, { to: 960 }, { to: 1250 },
   { wait: moverX('ferry', '<', 1302) }, { to: 1420 }, { wait: moverX('ferry', '>', 2138) }, { to: 2450 }, { to: 2655 }];
-const CLOCKHALL_UP = [{ jump: 925, until: 990 }, { wait: "q.thing('lift').ledge.top>356" }, { jump: 1035, until: 1150 }, { wait: "q.thing('lift').ledge.top<154" }, { jump: 1142, dir: 'left', until: 1030 }];
+const CLOCKHALL_UP = [{ jump: 925, until: 990 }, { wait: "q.thing('lift').ledge.top>356" }, { jump: 1035, until: 1150 }, { wait: "q.thing('lift').ledge.top<164" }, { jump: 1142, dir: 'left', until: 1030 }];
 /* [跑圖房, 從哪一房走進來, 路線, 走到哪一房] */
 const MAINLINE = [['rampart', 'bridge', RAMPART, 'court', 'right'], ['catacomb', 'water1', CATACOMB, 'water3'], ['rooftops', 'tower1', ROOFTOPS, 'tower3'], ['clockhall', 'belfry1', CLOCKHALL, 'belfry3']];
 const exitTo = async (page, room, from) => {
@@ -187,7 +187,7 @@ for (const job of JOBS) test('上路（' + job + '）：四個高處寶箱不靠
 test('寶箱：跑圖房的給鍛造碎片不給月光碎片；支線房的要解開才打得開', { timeout: 120000 }, async t => {
   const page = await open(t);
   const before = await run(page, () => [S.loot.scraps, S.moonShards || 0]);
-  await jump(page, 'rampart'); await put(page, 1740, 140); await page.waitForTimeout(500); await page.keyboard.press('ArrowUp');
+  await jump(page, 'rampart'); await put(page, 1740, 160); await page.waitForTimeout(500); await page.keyboard.press('ArrowUp');
   await page.waitForFunction(() => zoneWorld('pro-01').chests.includes('rampart-cache'), null, { timeout: 10000 });
   const after = await run(page, () => [S.loot.scraps, S.moonShards || 0]);
   assert.deepEqual(after, [before[0] + 4, before[1]]);

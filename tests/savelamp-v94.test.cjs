@@ -59,7 +59,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
     return { bad, count };
   });
   assert.deepEqual(r.bad, []);
-  assert.deepEqual(r.count, { 'pro-01': 8, 'pro-02': 4, 'pro-03': 3, 'pro-04': 3, 'pro-05': 3, trunk: 1, ch1: 2, 'ch1-stack': 3, 'ch1-frames': 3, 'ch1-giant': 3 });
+  assert.deepEqual(r.count, { 'pro-01': 8, 'pro-02': 4, 'pro-03': 7, 'pro-04': 3, 'pro-05': 3, trunk: 1, ch1: 2, 'ch1-stack': 3, 'ch1-frames': 3, 'ch1-giant': 3 });
 });
 
 test('每一盞燈的房間都進得去、燈有立起來、走到燈前會亮', { timeout: 300000 }, async t => {
