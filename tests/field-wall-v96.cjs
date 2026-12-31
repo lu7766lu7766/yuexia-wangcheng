@@ -37,6 +37,10 @@ async function hop(page, x1, x2, top) {
   const mid = (x1 + x2) / 2;
   for (let i = 0; i < 4; i++) {
     const [room, x, y] = await pos(page); if (y === top && x > x1 - 25 && x < x2 + 25) return;
+    /* 台子不相連時先走到自己這塊的邊上再跳，跟真人一樣 */
+    const mine = await page.evaluate(([x, y]) => { const p = battleScene.ledges.find(p => p.top === y && x > p.x1 - 22 && x < p.x2 + 22); return p && [p.x1, p.x2]; }, [x, y]);
+    if (mine && mine[1] < x1 && mine[1] - x > 40) { await walk(page, mine[1] - 26); i--; continue; }
+    if (mine && mine[0] > x2 && x - mine[0] > 40) { await walk(page, mine[0] + 26); i--; continue; }
     const near = Math.max(x1 + 20, Math.min(x2 - 20, x)), key = near > x ? 'ArrowRight' : near < x ? 'ArrowLeft' : null;
     if (key) await page.keyboard.down(key);
     await page.keyboard.down('Space');

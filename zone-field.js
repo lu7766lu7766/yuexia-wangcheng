@@ -59,7 +59,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
   const F=FIELD_WALL,M=F.mid,U=F.scaffold,T=F.top,step=(x1,x2,top)=>({x1,x2,top,mat:"stone",...(x2-x1>260?{tile:true}:{})});
   const candle=(id,x,y)=>({type:"candle",id,x,...(y!==undefined?{y}:{})}),decor=(name,x,y)=>({type:"run-decor",id:"decor-"+name+x+(y??""),name,x,...(y!==undefined?{y}:{})});
   const chest=(id,x,base)=>({type:"run-cache",id,x,base});
-  ZONES.rooms[F.room]={name:"城牆外壁",width:3000,rise:560,bg:"z-bg-rampart",bgTop:true,ledge:"stone",hints:[],gaps:[],
+  ZONES.rooms[F.room]={name:"城牆外壁",width:3200,rise:560,bg:"z-bg-rampart",bgTop:true,ledge:"stone",hints:[],gaps:[],
     foes:["hound","archer","raven","skeleton"],
     platforms:[
       step(2350,2490,240), /* 進門就看得到的寶箱：在中層右端的缺口正下方，沒跳過去就會踩到它 */
@@ -75,18 +75,18 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
       {type:"field-frame",id:"frame",posts:[320,980,1910,2320,2610],top:T},
       {type:"field-shade",id:"shade",x1:1130,x2:1880,y1:U+22,y2:M+2},
       {type:"run-course",id:"course",waves:[
-        {zone:[2150,2560],y:[380,600],mobs:[[1900,"hound"],[1720,"skeleton"],[1560,"archer"]]},
+        {zone:[2150,2700],y:[380,600],mobs:[[1900,"hound"],[1720,"skeleton"],[1560,"archer"]]},
         {zone:[1000,1500],y:[380,600],mobs:[[640,"skeleton"],[520,"hound"],[380,"archer"]]},
         {zone:[420,760],y:[60,260],mobs:[[1300,"archer",false,{top:U}],[1720,"archer",false,{top:U}],[1450,"hound",false,{top:M}],[1000,"raven",false,{top:M-90}]]},
         {zone:[1700,2060],y:[-60,260],mobs:[[2480,"raven",false,{top:-60}],[2660,"raven",false,{top:-150}]]},
         {zone:[2380,2640],y:[-330,-160],mobs:[[2000,"hound",false,{top:T}],[1800,"archer",false,{top:T}]]},
         {zone:[1300,1760],y:[-460,-160],mobs:[[900,"hound",false,{top:T}],[640,"archer",true,{top:T}],[1050,"raven",false,{top:T-120}]]}]},
       {type:"run-mover",id:"cradle",x1:1420,x2:1550,top:T,to:{x:100},period:1.8,pause:.8},
-      candle("a",2860),candle("b",1300),candle("c",700),candle("d",420,M),candle("e",1240,M),candle("f",1780,M),candle("g",2060,M),candle("h",2200,T),candle("i",1100,T),candle("j",480,T),
-      decor("brazier",2900),decor("brazier",860,M),decor("banner",2100,T+30),decor("banner",760,T-150),decor("brazier",560,T),
+      candle("a",2820),candle("b",1300),candle("c",700),candle("d",420,M),candle("e",1240,M),candle("f",1780,M),candle("g",2060,M),candle("h",2200,T),candle("i",1100,T),candle("j",480,T),
+      decor("brazier",2700),decor("brazier",860,M),decor("banner",2100,T+30),decor("banner",760,T-150),decor("brazier",560,T),
       chest(F.chests[0],2420,240),chest(F.chests[1],1600,M),chest(F.chests[2],420,T),
       {type:"field-winch",id:"winch",x:340,base:T,flag:F.flag,say:"鏈子一路往下滑：底下那道鐵柵開了。"},
-      {type:"zone-sign",id:"sign-in",x:2560,text:"← 往上的路在左邊"}]};
+      {type:"zone-sign",id:"sign-in",x:2760,text:"← 往上的路在左邊"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-01");
   Castle.registerRoom("pro-01",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
   z.chests.push(...F.chests);
@@ -96,7 +96,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
   const lid={need:F.flag,needMsg:"鐵柵蓋著，鏈子通到最上面那一層。"};
   Castle.setOpenings("pro-01","rampart",[...Castle.openings("rampart"),
     hole("to-wall","up",F.room,"to-rampart",2600,2480),hole("to-wall-west","up",F.room,"to-rampart-west",440,320,lid)]);
-  Castle.setOpenings("pro-01",F.room,[hole("to-rampart","down","rampart","to-wall",2720,2600),hole("to-rampart-west","down","rampart","to-wall-west",180,300,lid)]);
+  Castle.setOpenings("pro-01",F.room,[hole("to-rampart","down","rampart","to-wall",3040,2900) /* 不放在右邊石階底下：跳失誤只會掉回地面，不會掉出房間 */,hole("to-rampart-west","down","rampart","to-wall-west",180,300,lid)]);
   /* 走到跳台那一段才說得出「上面有路」 */
   R.things.push({type:"zone-sign",id:"sign-wall",x:2440,text:"城牆外壁 ↑"});
 }
