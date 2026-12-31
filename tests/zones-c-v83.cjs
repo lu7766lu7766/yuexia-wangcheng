@@ -389,7 +389,8 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣
 test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 gate', { timeout: 150000 }, async t => {
   const page = await open(t, { sound: true });
   const playing = name => page.waitForFunction(n => Music.playing === n, name, { timeout: 20000 });
-  const lv = () => run(page, async () => { await new Promise(r => setTimeout(r, 1200)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
+  /* 藍牙耳機的通話模式只有 16 kHz，濾波器最高只能開到 8000，所以「全開」要看輸出裝置 */
+  const lv = () => run(page, async () => { await new Promise(r => setTimeout(r, 1200)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, open: Math.min(9000, Music.voice.filter.context.sampleRate / 2 - 1), n: Music.playing }; });
   const at = async key => { await run(page, k => Zones.enter(k, 'back'), key); await inRoom(page, key); };
   await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await playing('gate');
   await run(page, () => { const w = zoneWorld('pro-01'); w.solved.push('bridge', 'gate'); w.keys.push('drop', 'moon', 'bell'); });
@@ -397,8 +398,8 @@ test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；�
   await at('square'); await playing('gate'); const walk = await lv();
   await run(page, () => T.q().meetStatue()); await page.waitForFunction(() => QuestUi.mode === 'say'); const talk = await lv();
   await run(page, () => T.talkThrough()); await page.waitForFunction(() => QuestUi.open && QuestUi.mode !== 'say'); const quiz = await lv();
-  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'gate', JSON.stringify([walk, quiz]));
-  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000 && talk.n === 'gate', JSON.stringify([walk, talk, quiz]));
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > walk.open && quiz.n === 'gate', JSON.stringify([walk, quiz]));
+  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > talk.open && talk.n === 'gate', JSON.stringify([walk, talk, quiz]));
   await run(page, () => { T.answer(true); }); await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 20000 }); await run(page, () => T.talkThrough());
   await page.waitForFunction(() => T.q().phase === 'fight', null, { timeout: 20000 }); await playing('battle');
   await run(page, () => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); });

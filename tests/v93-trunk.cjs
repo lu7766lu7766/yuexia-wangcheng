@@ -580,7 +580,7 @@ for (const job of JOBS) {
   test('17 西翼高口雙向走通，狼壁龕仍封住 ' + job, { timeout: 90000 }, async t => {
     const page = await open(t, { job, mobile });
     await enter(page, 'trunk-west', 'to-square');
-    await walk(page, 595); await hop(page, 700, 362); await walk(page, 825); await hop(page, 945, 256);
+    await walk(page, 595); await hop(page, 700, 362); await walk(page, 790); await hop(page, 945, 256); /* 石台到 x840 為止：走太靠邊，搖桿放開後會滑下去 */
     assert.equal(await run(page, () => battleScene.quest.routeDone('niche-wolf')), false);
     await show(page, '17-west'); await walkOut(page, 1, 'trunk-upper'); await still(page);
     await show(page, '17-upper'); await walkOut(page, -1, 'trunk-west'); await still(page);
