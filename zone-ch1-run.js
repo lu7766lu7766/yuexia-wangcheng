@@ -90,7 +90,7 @@
         {type:"c1-gallery",id:"gallery",frames:[520,760,1040,1280,1560,1860,2200],wake:1100,say:"燈亮了：整面牆的畫框都是空的。畫裡的人呢？"},
         {type:"run-course",id:"course",waves:[
           {zone:[0,520],mobs:[[800,"portrait"]]},
-          {zone:[780,1120],mobs:[[1460,"rollbug"],[1660,"portrait"]]},
+          {zone:[780,1120],mobs:[[1420,"rollbug"],[1660,"portrait"]]},
           {zone:[1760,2000],mobs:[[2400,"portrait"],[2470,"boneguard"],[2540,"rollbug"]]}]},
         lamp("l1",900),lamp("l2",1360),lamp("l3",1700),lamp("l4",2180),
         candle("a",200,160),candle("b",650,360),candle("c",1230),candle("d",2480),

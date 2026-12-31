@@ -173,14 +173,14 @@ test('掉坑與陷阱：每個坑都回得到石台上、只扣一點血、不�
   }
 });
 
-test('怪分波出現：每間 5～8 隻、2～3 波', { timeout: 240000 }, async t => {
+test('怪分波出現：每間 10～20 隻', { timeout: 240000 }, async t => {
   const page = await open(t, { foes: true });
   for (const key of RUN) {
     await jump(page, key);
     await run(page, () => { battleScene.invulnUntil = 1e12; });
     const waves = await run(page, () => battleScene.quest.data.things.find(t => t.type === 'run-course').waves);
     const total = waves.reduce((n, w) => n + w.mobs.length, 0);
-    assert.ok(total >= 5 && total <= 8 && waves.length >= 2 && waves.length <= 3, key + ' ' + total + ' 隻 ' + waves.length + ' 波');
+    assert.ok(total >= 10 && total <= 20 && waves.length >= 3 && waves.length <= 4, key + ' ' + total + ' 隻 ' + waves.length + ' 波');
     const count = () => run(page, () => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length);
     for (const w of waves) { await run(page, x => { const s = battleScene; s.hero.setPosition(x, 200); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, (w.zone[0] + w.zone[1]) / 2); await page.waitForTimeout(900); }
     assert.ok(await count() >= total - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + total);

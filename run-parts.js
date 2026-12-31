@@ -129,7 +129,8 @@ function runCoursePart(room,d){
       (d.waves||[]).forEach((w,i)=>{
         if(sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
         sent.add(i);
-        const mobs=room.availableMobs(w.mobs,100*(i+1)).filter(({m})=>Math.abs(m[0]-x)>200);
+        const mobs=room.availableMobs(w.mobs,100*(i+1)).filter(({m})=>Math.abs(m[0]-x)>200)
+          .map(e=>e.m[2]&&heroLv()<ELITE_FROM?{...e,m:Object.assign([...e.m],{2:false})}:e); /* 守路的菁英：等級還低時是普通的 */
         room.spawnRoomMobs(mobs,true,false);
       });
     }

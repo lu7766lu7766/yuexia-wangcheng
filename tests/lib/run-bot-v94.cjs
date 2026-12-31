@@ -138,7 +138,7 @@ async function pits(page, rooms) {
   }
 }
 
-/* 每間 5～8 隻、分 2～3 波，走過每一段怪才出來 */
+/* v95 每間 10～20 隻、分 3～4 波，走過每一段怪才出來 */
 async function waves(page, rooms) {
   const out = {};
   for (const key of rooms) {
@@ -146,8 +146,8 @@ async function waves(page, rooms) {
     await run(page, () => { battleScene.invulnUntil = 1e12; });
     const list = await run(page, () => battleScene.quest.data.things.find(t => t.type === 'run-course').waves);
     const total = list.reduce((n, w) => n + w.mobs.length, 0);
-    assert.ok(total >= 5 && total <= 8 && list.length >= 2 && list.length <= 3, key + ' ' + total + ' 隻 ' + list.length + ' 波');
-    assert.equal(list[0].mobs.length, 1, key + ' 第一波先單獨一隻');
+    assert.ok(total >= 10 && total <= 20 && list.length >= 3 && list.length <= 4, key + ' ' + total + ' 隻 ' + list.length + ' 波');
+    assert.equal(list[0].mobs.filter(m => m[1] === list[0].mobs[0][1]).length, 1, key + ' 第一波的主角怪先只出一隻，旁邊陪的是看過的');
     const count = () => run(page, () => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length);
     for (const w of list) { await put(page, (w.zone[0] + w.zone[1]) / 2); await page.waitForTimeout(900); }
     assert.ok(await count() >= total - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + total);

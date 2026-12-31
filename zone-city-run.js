@@ -181,8 +181,8 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&["bridge","tower1","tower
   }
   /* 支線房和尾房往右加寬一段放地板口：原本的位置會壓到房裡的機關和落點 */
   for(const key of ["tower2","water2","belfry2","tower3","water3","belfry3"])ZONES.rooms[key].width=zone.rooms[key].width=1560;
-  /* 支線房：進來的地板口在最左邊，歸位鈴（tower2、water2）和月鐘（belfry2）往右讓開。雙鏡間石門右邊現在是地板口，停在舊門前的舊存檔要放回石門左邊 */
-  for(const [key,x] of [["tower2",545],["water2",880],["belfry2",275]])ZONES.rooms[key].things.find(t=>t.id==="bell").x=x;
+  /* 支線房：進來的地板口在最左邊，月鐘（belfry2）往右讓開。雙鏡間石門右邊現在是地板口，停在舊門前的舊存檔要放回石門左邊 */
+  ZONES.rooms.belfry2.things.find(t=>t.id==="bell").x=275;
   ZONES.rooms.tower2.alias={next:"to-tower3"};
   /* 尾房：支線掉下來的口在最左邊，支線解開以前蓋著鐵柵 */
   for(const [key,x,op,from] of [["tower3",150,"to-tower2","tower2"],["water3",95,"to-water2","water2"],["belfry3",100,"to-belfry2","belfry2"]])

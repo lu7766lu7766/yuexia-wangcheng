@@ -105,3 +105,5 @@ input[type=range]::-moz-range-thumb{width:30px!important;height:30px!important;b
 
 @media(prefers-reduced-motion:reduce){.ui-char-nav button,.ui-char-nav button::after{transition:none!important}}
 }
+/* 手機窄欄：答案選項字多時換行，不要超出木牌 */
+[data-opt],[data-cat]{white-space:normal;overflow-wrap:anywhere}
