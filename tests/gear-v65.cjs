@@ -89,7 +89,7 @@ test('v65 六個角色換任何一把武器：站、跑、跳、三段普攻、�
           seen.add(name);
           if (!s.weaponMap.has(v.texture.key)) bad.push([g.id, name, '這張圖沒有握點', v.texture.key]);
           else if (!a && !thrown && !s.boomerang && name !== 'atk2') bad.push([g.id, name, '手上沒有武器', v.texture.key, v.frame.name]);
-          if (w.visible && w.texture.key.replace('-grip', '') !== key(g.id)) bad.push([g.id, name, '拿錯武器', w.texture.key]); };
+          if (w.visible && w.texture.key.replace(/-grip2?$/, '') !== key(g.id)) bad.push([g.id, name, '拿錯武器', w.texture.key]); };
         const run = (name, n) => { for (let i = 0; i < n; i++) { step(); watch(name); } };
         run('idle', 6); BattleInput.axisX = 1; run('run', 40); BattleInput.axisX = 0; run('stop', 12);
         BattleInput.jumpTap = true; run('jump', 60);

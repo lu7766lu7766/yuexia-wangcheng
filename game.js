@@ -6718,7 +6718,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x0=this.hero.x,y0=this.hero.body.center.y,now=this.time.now;
     const dist=this.limitDash(face*BLINK_DISTANCE);
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3.9,knock:300,stage:2,spell:true,ultimate:true,blink:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:4.9,knock:300,stage:2,spell:true,ultimate:true,blink:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
