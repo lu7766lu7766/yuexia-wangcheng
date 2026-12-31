@@ -93,6 +93,13 @@ ZONES.rooms["court-rest"]={name:"歇腳間",width:1170,ledge:"stone",gaps:[],pla
 
 const ZONE_BG_LIFT=.6;
 /* ===== 進出房間 ===== */
+/* 目標字襯底：深藍底往兩端淡出，上下各一條細金線 */
+const goalBandTex=s=>{
+  const key="goal-band";if(s.textures.exists(key))return key;
+  const t=s.textures.createCanvas(key,512,40),c=t.getContext(),fade=(rgb,a)=>{const g=c.createLinearGradient(0,0,512,0);
+    g.addColorStop(0,`rgba(${rgb},0)`);g.addColorStop(.2,`rgba(${rgb},${a})`);g.addColorStop(.8,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);return g};
+  c.fillStyle=fade("7,11,30",.74);c.fillRect(0,0,512,40);c.fillStyle=fade("216,180,92",.8);c.fillRect(0,0,512,1.5);c.fillRect(0,38.5,512,1.5);
+  t.refresh();return key};
 /* 樣式用：in-zone＝有小地圖的房間；in-puzzle＝盤面房（提示幾秒後收成只剩目標，目標併在提示框裡） */
 const zoneBody=(on,puzzle)=>{document.body.classList.toggle("in-zone",on);document.body.classList.toggle("in-puzzle",!!(on&&puzzle));
   document.body.classList.remove("hero-high","stick-yield");if(!(on&&puzzle))delete $("tutorialMsg")?.dataset.goal};
@@ -1093,7 +1100,14 @@ class ZoneRoom{
     this.mapG=this.s.add.graphics().setScrollFactor(0).setDepth(49);
     this.mapT=this.s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"15px",fontStyle:"bold",color:"#fff4d6",stroke:"#05060f",strokeThickness:4}).setOrigin(.5,0).setScrollFactor(0).setDepth(49.1);
     this.goalT=this.s.add.text(585,66,"",{fontFamily:FLOAT_FONT,fontSize:"20px",fontStyle:"bold",color:"#ffe694",stroke:"#05060f",strokeThickness:5}).setOrigin(.5,0).setScrollFactor(0).setDepth(49.1);
+    this.goalBand=this.s.add.image(585,66,goalBandTex(this.s)).setOrigin(.5,0).setScrollFactor(0).setDepth(49).setVisible(false);
     this.drawMap();
+  }
+  /* 目標字的襯底跟著字走：字收起來、淡掉、換行，襯底一起 */
+  bandGoal(){
+    const g=this.goalT,b=this.goalBand;if(!b)return;
+    const on=g.visible&&!!g.text&&g.alpha>.02;b.setVisible(on);
+    if(on)b.setPosition(g.x,g.y-3).setDisplaySize(g.width+150,g.height+6).setAlpha(g.alpha);
   }
   /* 手機的版面放不下上方目標列，改寫在提示框下面正中間：兩邊的門、圖示和按鈕都不會被壓到 */
   drawGoal(){
@@ -1119,7 +1133,7 @@ class ZoneRoom{
     const s=this.s,cam=s.cameras.main,g=this.goalT,m=s.heroMark,
       top=Math.min(b.top-10,m?.kind?m.im.y-m.im.displayHeight:Infinity)-cam.scrollY;
     const near=!isDesktop()&&Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
-    g.setAlpha(near?0:1);
+    g.setAlpha(near?0:1);this.bandGoal();
   }
   /* 手機：寬房的鏡頭停在房尾時，拉桿或名牌會轉到左下搖桿底下（鏡頭再怎麼限制都會有一支在那裡）。
      沒在按搖桿時讓搖桿淡下去，看得見底下有什麼 */
