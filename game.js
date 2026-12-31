@@ -1199,10 +1199,11 @@ const CRITICAL_ASSETS=[
 ];
 const HERO_DIR="assets/hd65/";
 /* v92.2 站立圖改用攻擊圖條裡的同一個人、同一個比例：以前站立圖是另一套較瘦、頭較小的畫法，一停下來像縮小。鑑定師兩套本來就一致 */
+const motionFile=(art,action)=>HERO_MOTION[art]?.[action]?.new?.file||HERO_DIR+"hero-"+art+"-"+action+".webp"; /* v42 新動作圖的原圖路徑 */
 const HERO_STAND_DIR=sheet=>/appraiser/.test(sheet)?HERO_DIR:"assets/hd922/";
 const HERO_HURT_DIR=sheet=>/mechanic/.test(sheet)?"hd922":"hd65"; /* 盜賊受傷的最後兩格就是站立 */
 const HERO_JUMP_DIR=sheet=>sheet==="hero-builder-m"?"hd95":"hd65"; /* v95 男戰士騰空兩格的頭髮缺一塊，用同一張圖的頭髮補回來 */
-const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"};
+const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"}; /* 實際下載裁好的那張（hero-pack.js） */
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
 const GUARD_ASSETS={
@@ -3512,7 +3513,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const loadImg = (key, path) => { if (!this.textures.exists(key)) this.load.image(key, path); };
     /* 舊版動作圖：sheet 已經建好就不必重載原條 */
     const loadStrip=(action,dir)=>{
-      if(!this.textures.exists(sheet+"-"+action+"-sheet"))loadImg(sheet+"-"+action+"-strip","assets/"+dir+"/"+sheet+"-"+action+".webp");
+      if(!this.textures.exists(sheet+"-"+action+"-sheet"))loadImg(sheet+"-"+action+"-strip",HeroPack.file("assets/"+dir+"/"+sheet+"-"+action+".webp"));
     };
     /* 某個 action 的新圖用不了時，補上它退回時要用的舊圖 */
     const loadOld=action=>{
@@ -3579,12 +3580,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const key="hero42-"+sheet.slice(5)+"-"+action;
       if(entry.new&&!this.textures.exists(key)){
         pending.set(key,action);
-        this.load.spritesheet(key,entry.new.file||HERO_DIR+"hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
+        const src=motionFile(sheet.slice(5),action);
+        if(HeroPack.of(src))this.load.image(key,HeroPack.file(src));else this.load.spritesheet(key,src,{frameWidth:512,frameHeight:512});
       }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
     for(const [form,path] of Object.entries(FORM_ASSETS)){
       if(!this.textures.exists("form-"+form+"-sheet")&&S.tutorialDone&&relicUnlocked(form)){ /* 練習課不教變身：新手的變身圖等走出第一步再抓（hallLate） */
-        loadImg("raw-form-"+form,path);
+        loadImg("raw-form-"+form,HeroPack.file(path));
         this.load.on("loaderror",file=>{
           if(file.key==="raw-form-"+form)loadImg(form,"assets/hd12/"+form+".webp")
         });
@@ -3626,7 +3628,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   buildFormArt(form){
     const [rate,mode,fallbackRate]={wolf:[17,"walk",12],bat:[14,"fly",12],mist:[8,"mist",6]}[form];
-    const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2);
+    const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2,FORM_ASSETS[form]);
     if(strip){
       this.dropTexture("raw-form-"+form);this.formAnims[form]=base+"23";this.heroPoses[strip]=FORM_POSES[form];
       this.motionAnim(base+"23",strip,rate,-1);return
@@ -3641,7 +3643,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   loadFormArt(form){
     if(this.formAnims[form])return Promise.resolve(true);
     const anims=this.formAnims;
-    return this.loadSceneImage("raw-form-"+form,FORM_ASSETS[form]).then(ok=>{
+    return this.loadSceneImage("raw-form-"+form,HeroPack.file(FORM_ASSETS[form])).then(ok=>{
       if(ok)return true;
       // 原圖未載到時沿用已繪好的備援圖。
       return this.loadSceneImage("asset-form-"+form,"assets/hd12/"+form+".webp").then(hasPhoto=>{
@@ -3800,10 +3802,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     cache[sig]=outKey;
     return outKey}
   /* v23 strip 切幀：幀寬=圖寬/幀數動態讀，圖高=幀高；缺圖回傳 null 走 fallback */
-  makeStripSheet(rawKey,sheetKey,frames){
+  /* src＝原圖路徑：有裁好的版本（hero-pack.js）就照它切 */
+  makeStripSheet(rawKey,sheetKey,frames,src){
     if(this.textures.exists(sheetKey))return sheetKey;
     if(!this.textures.exists(rawKey))return null;
     let img=this.textures.get(rawKey).getSourceImage();
+    const pack=HeroPack.of(src);
+    if(pack){
+      if(HeroPack.cut(this.textures.addImage(sheetKey,img),pack))return sheetKey;
+      this.dropTexture(sheetKey);return null;
+    }
     if(!img||img.width<frames||frames===HERO_JUMP_ART.cell&&img.width<frames*5)return null;
     if(/^hero-(mechanic-[mf]|builder-f)-attack2-strip$/.test(rawKey))img=this.cleanAttackSheet(img,rawKey);
     if(OLD_ERASE[rawKey])img=this.eraseCells(img,frames,OLD_ERASE[rawKey]);
@@ -3889,8 +3897,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.textures.exists(key)||!d||typeof d!=="object")return false;
       const n=d.n,num=v=>typeof v==="number"&&Number.isFinite(v),idx=v=>Number.isInteger(v)&&v>=0&&v<n;
       if(!Number.isInteger(n)||n<=0||!(d.stature>0))return false;
-      const img=this.textures.get(key).getSourceImage();
-      if(!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<n)return false;
+      const tex=this.textures.get(key),img=tex.getSourceImage(),pack=HeroPack.of(motionFile(key.split("-").slice(1,3).join("-"),action));
+      if(pack?pack.f.length<n||!HeroPack.cut(tex,pack):!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<n)return false;
       if(!Array.isArray(d.pivot)||d.pivot.length!==2*n||!d.pivot.every(num))return false;
       if(!Array.isArray(d.grounded)||d.grounded.length!==n)return false;
       if(d.statures&&(!Array.isArray(d.statures)||d.statures.length!==n||!d.statures.every(v=>v>0)))return false;
@@ -4100,7 +4108,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(this.bossSheets.idle!=="boss-messenger")this.dropTexture("boss-messenger");
     }
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
-    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6);
+    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6,"assets/"+HERO_JUMP_DIR(sheet)+"/"+sheet+"-jump.webp");
     this.jumpTilts=this.heroJumpSheet&&poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.tilt[sheet.slice(5)]:null;
     this.heroCharge=this.textures.exists(sheet+"-charge")?sheet+"-charge":null;
     if(this.heroCharge)this.heroPoses[this.heroCharge]=poses.charge;
@@ -5252,13 +5260,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.heroVisualFrame=frame;
       const pose=this.heroPoses[v.texture.key], number=Number(frame.name)||0;
       const i=pose&&2*number<pose[1].length?2*number:0;
-      const x=pose?pose[1][i]:frame.width/2;
-      const y=pose?pose[1][i+1]:frame.height;
-      const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.height;
+      const x=pose?pose[1][i]:frame.realWidth/2;
+      const y=pose?pose[1][i+1]:frame.realHeight;
+      const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.realHeight;
       this.heroVisualScale=FORM_BODY[this.form].display/stature;
-      this.heroVisualShift=frame.width/2-x;
+      this.heroVisualShift=frame.realWidth/2-x;
       this.heroVisualLift=v.texture.key===this.heroJumpSheet?(this.jumpTilts?HERO_JUMP_ART.lift:HERO_JUMP_LIFT)[number]:0;
-      v.setOrigin(.5,y/frame.height);
+      v.setOrigin(.5,y/frame.realHeight);
     }
     const time=this.time.now, human=this.form==="人";
     const grounded=h.body.blocked.down||h.body.touching.down;
