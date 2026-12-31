@@ -166,9 +166,21 @@
 
   /* ================= 接進地圖 ================= */
   const chestAt={shut:"assets/hd83/chest-shut.webp",open:"assets/hd83/chest-open.webp"};
-  /* 這幾區另外要用的圖。肋骨 c1-rib、c1-spine、紅布幕 c1-curtain、c1-valance、工架 c1-scaffold 的正式圖畫好後
-     填在這裡（並加進 sw.js），尺寸與支點見 zone-ch1-run-view.js；沒填就用程式畫的 */
-  const ART={"ch1-stack":{},"ch1-frames":{"c1-portrait":"assets/hd94/foes/foe-portrait-idle.webp"},"ch1-giant":{"c1-lantern":"assets/hd94/props/wall-lantern.webp"}};
+  const ART={
+    "ch1-stack":{
+      "c1-rib":"assets/hd94/ch1/c1-rib.webp",
+      "c1-spine":"assets/hd94/ch1/c1-spine.webp"
+    },
+    "ch1-frames":{
+      "c1-curtain":"assets/hd94/ch1/c1-curtain.webp",
+      "c1-valance":"assets/hd94/ch1/c1-valance.webp",
+      "c1-portrait":"assets/hd94/foes/foe-portrait-idle.webp"
+    },
+    "ch1-giant":{
+      "c1-scaffold":"assets/hd94/ch1/c1-scaffold.webp",
+      "c1-lantern":"assets/hd94/props/wall-lantern.webp"
+    }
+  };
   const join=(id,keys,sideChests)=>{
     const zone=Castle.zone(id);
     Object.assign(zone.textures,{[BG]:"assets/hd94/bg/bonegorge.webp","z-chest-shut":chestAt.shut,"z-chest-open":chestAt.open},ART[id]);

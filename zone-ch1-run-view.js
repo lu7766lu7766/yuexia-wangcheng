@@ -1,7 +1,6 @@
 "use strict";
 /* v94 第 1 章跑圖房（zone-ch1-run.js）的場景零件：每間自己的光色、記得住的瞬間、刻圖石板、倒影與踏步落石。
-   沿用第 1 章與跑圖房現有的圖。肋骨、工架、紅布幕的正式圖還沒畫：各自一個函式吃一張圖，沒圖時用程式畫的備用
-   （要換圖：在 zone-ch1-run.js 的 ART 填路徑並加進 sw.js，尺寸與支點見下面各函式）。 */
+   正式場景圖由 zone-ch1-run.js 的 ART 登記。貼圖未載入時以程式繪圖備援，尺寸與支點見各函式。 */
 (()=>{
   if(typeof Castle==="undefined")return;
 
@@ -90,7 +89,7 @@
   }
   /* 天花板的脊椎。正式圖 c1-spine：可左右接續的一節，顯示 76×40，支點左上角 */
   function spineArt(s,g,W){
-    if(has(s,"c1-spine")){s.add.tileSprite(-300,14,W+600,40,"c1-spine").setOrigin(0).setDepth(1.71);return}
+    if(has(s,"c1-spine")){s.add.tileSprite(-300,14,W+600,40,"c1-spine").setOrigin(0).setTileScale(.5).setDepth(1.71);return}
     g.fillStyle(0x1a1008,.45).fillRect(-300,26,W+600,16);
     for(let x=40;x<W;x+=38){g.fillStyle(0xd8c49a,.42).fillEllipse(x,34,30,18);g.fillTriangle(x-5,30,x+5,30,x,14)}
   }
@@ -122,7 +121,7 @@
 
   /* 天花板的紅幔上緣。正式圖 c1-valance：可左右接續，顯示 230×56，支點左上角 */
   function valanceArt(s,g,W){
-    if(has(s,"c1-valance")){s.add.tileSprite(-300,0,W+600,56,"c1-valance").setOrigin(0).setDepth(1.71);return}
+    if(has(s,"c1-valance")){s.add.tileSprite(-300,0,W+600,56,"c1-valance").setOrigin(0).setTileScale(.5).setDepth(1.71);return}
     g.fillStyle(0x3a0710,.92).fillRect(-300,0,W+600,34);
     for(let x=-300;x<W+300;x+=46)g.fillStyle(0x3a0710,.92).fillTriangle(x,33,x+46,33,x+23,54);
   }
