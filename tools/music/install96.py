@@ -15,7 +15,7 @@ for k, (name, eff) in TRACKS.items():
         shutil.copyfile(f'{drums}/drum-{k}.mp3', f'{out}/drum-{name}.mp3'); row['drum'] = layers[k]['drum']; names.add(f'drum-{name}.mp3')
     table[name] = row
 stings = json.load(open(f'{short}/stings.json'))
-for n, eff in dict(solved=-27, lore=-25, legend=-23, win=-23.5).items():         # 短句：蓋得過壓低後的主曲
+for n, eff in dict(solved=-27, lore=-25, legend=-23, win=-26).items():         # 短句：蓋得過壓低後的主曲
     shutil.copyfile(f'{short}/{n}.mp3', f'{out}/{n}.mp3'); names.add(f'{n}.mp3')
     table[n] = dict(gain=round(10 ** ((eff - stings[n]['lufs']) / 20) / .63, 3), len=stings[n]['sec'], dir='assets/bgm96/')
 names.add('drum-crypt.mp3')                                                      # 第 1 章主幹沿用 v94 的鼓層
