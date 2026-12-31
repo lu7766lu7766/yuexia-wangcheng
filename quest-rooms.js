@@ -444,7 +444,7 @@ QUEST_ROOMS["pro-04"]={
     moveParams:{
       strike:{wind:[600,520],again:[430,380],walk:[260,320],near:300,chase:1200,stop:130,step:54,reach:215,high:74,hits:[2,3],dmg:14,open:[1050,950],text:"提劍逼近！",pitch:.9,colors:[0xffffff,0xd8dcea,0xffd98a]},
       stampDrop:{wind:[1100,1000],lock:400,fall:150,hold:600,reGap:750,count:[1,2],half:72,dmg:16,open:[1300,1150]},
-      boneThrow:{wind:[900,820],highY:QG-145,lowH:44,gap:550,speed:[430,490],dmg:14,open:[1200,1050]},
+      boneThrow:{wind:[900,820],highY:QG-190,lowH:44,gap:550,speed:[430,490],dmg:14,open:[1200,1050]},
       swordDash:{wind:[900,820],stopDist:160,speed:[740,840],raise:550,reach:210,high:68,dmg:19,open:[2200,2000]}}},
   result:{
     core:"網站的回應有狀態碼，告訴你這次處理的結果。",

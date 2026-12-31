@@ -50,7 +50,7 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
     }
     return { bad, cells };
   });
-  assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 14);
+  assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 27); /* v81 的 14 張＋v94 十三種新怪 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   for (const f of info.cells) assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
   assert.ok(sw.includes('"foes.js?v=') && html.indexOf('"foes.js?v=') > html.indexOf('id="gameScript"'));
@@ -240,6 +240,28 @@ for (const [kind, moves] of [
           cases.push({ name, dodge, head, stages: [...poses], took: s.maxhp - s.hp, open: a.stage === 'open' });
         }
       }
+      /* 半血以後會接第二下：兩下都要躲得掉；站著不動會被打中 */
+      const chains = []; q.second = true;
+      for (const name of moves) for (const dodge of [false, true]) {
+        q.waves = []; q.pick = () => name; b.setPosition(585, q.floorY); set(476); s.hp = s.maxhp; step(40); set(476); q.begin();
+        const a = q.act; let beat = 0, armed = false, hits = 0, last = s.hp, far = 0;
+        for (let n = 0; a.stage !== 'open' && n < 400; n++) {
+          const second = !!(a.chained || a.bounced), head = a.name === 'masonHead', total = a.quick || q.v(q.data.boss.moveParams[a.name].wind);
+          if (second && beat === 1) { beat = 2; armed = false; if (!dodge) set(b.x - 109); }
+          if (!second && !beat) { beat = 1; armed = false; }
+          const now = head ? a.stage === 'act' : a.stage === 'wind' && a.t > total - 270;
+          if (dodge && !armed && now) {
+            armed = true;
+            if (head) BattleInput.axisX = second ? 1 : -1; else { BattleInput.jump = true; BattleInput.jumpTap = true; }
+          }
+          if (dodge && !head && a.stage === 'act') BattleInput.jump = false;
+          step(1); if (s.hp < last) { hits++; last = s.hp; s.hurtUntil = s.lockUntil = 0; } if (!dodge) s.invulnUntil = 0;
+          far = beat;
+        }
+        BattleInput.axisX = 0; BattleInput.jump = false;
+        chains.push({ name, dodge, beats: far, hits });
+      }
+      q.second = false;
       let restored = null;
       if (kind === 'mason') {
         q.won();
@@ -247,7 +269,7 @@ for (const [kind, moves] of [
         step(88);
         restored = { before, held: q.pose, show: b.visible, still: !QuestUi.open, feet: b.y + (FOE_ART['guard-mason'].foot - b.displayOriginY) * b.scaleY };
       }
-      return { cases, restored, texture: b.texture.key, bounds: [q.data.boss.left, q.data.boss.right] };
+      return { cases, chains, restored, texture: b.texture.key, bounds: [q.data.boss.left, q.data.boss.right] };
     }, [kind, moves]);
     assert.equal(result.texture, 'foe-guard-' + kind);
     if (kind === 'frame') assert.deepEqual(result.bounds, [240, 930]);
@@ -257,6 +279,10 @@ for (const [kind, moves] of [
       assert.equal(open, true);
       assert.equal(took === 0, dodge, JSON.stringify({ name, dodge, took }));
       assert.equal(head, name === 'masonHead');
+    }
+    for (const { name, dodge, beats, hits } of result.chains) {
+      assert.equal(beats, name === 'masonCollapse' ? 1 : 2, name + ' 半血後的連段');
+      assert.equal(hits === 0, dodge, JSON.stringify(result.chains));
     }
     if (kind === 'mason') assert.deepEqual(result.restored, { before: 'fall', held: 'fall', show: true, still: true, feet: 474 });
   });

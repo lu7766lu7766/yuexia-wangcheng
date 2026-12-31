@@ -109,7 +109,8 @@ const LEVEL_SCENE={
       glow:this.add.image(m.x,m.y,"dress-glow").setDepth(8.5).setBlendMode(add).setTint(d.color).setScale(3.4),
       ring:this.add.image(m.x,GROUND_Y+3,this.eliteRingTexture()).setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
-    m.setData({hp:st.hp,maxhp:st.hp});
+    const hp=Math.max(st.hp,Math.round((m.getData("maxhp")||0)*1.4)); /* 後面幾區一般怪的血變多，菁英至少要多四成 */
+    m.setData({hp,maxhp:hp});
     m.once("destroy",()=>this.dropEliteLook(m));
     this.lookElite(m,FOES.off);
     return e},
@@ -162,6 +163,7 @@ const LEVEL_SCENE={
     if(e.wait>0||adx<e.near||adx>e.far||Math.abs(h.body.center.y-m.body.center.y)>150||this.quakeAir.has(m))return false;
     if(e.rush&&this.mode==="explore"&&DOORS.some(d=>Math.abs(d.x-h.x)<R.door))return false; /* 不在門前突襲正要進門的人 */
     if(e.move==="bolt"&&this.eliteBolts().length)return false;
+    if(!this.canWarn(m,time))return false;
     const dir=Math.sign(dx)||1;
     e.act={stage:"wind",age:0,dir,x:m.x,y:m.y,hit:false};
     m.setVelocityX(0).setFlipX(dir>0).setTint(0xff8088);
@@ -209,7 +211,7 @@ const LEVEL_SCENE={
       if(Math.abs(h.x-m.x)<R.diveHalf&&low(R.diveHigh))this.eliteHit(m)}},
   /* 預警：地上的紅光就是會被打到的範圍，越接近出手越亮 */
   warnElite(m,a,p){
-    const R=ELITE_RULE,g=this.eliteG||=this.add.graphics().setDepth(8.7),e=m.elite,pulse=.16+.3*p+(this.fxReduced?0:.08*Math.sin(a.age/45));
+    const R=ELITE_RULE,g=this.eliteG||=this.add.graphics().setDepth(8.7),e=m.elite;
     this.eliteDrawn=true;
     if(e.move==="bolt"){
       const x=m.x+a.dir*30,y=m.body.center.y-6;
@@ -218,15 +220,12 @@ const LEVEL_SCENE={
         for(let d=26;d<360;d+=30)g.lineBetween(x+Math.cos(ang)*d,y+Math.sin(ang)*d,x+Math.cos(ang)*(d+15),y+Math.sin(ang)*(d+15))}
       return}
     if(e.move==="dive"){
-      g.fillStyle(0xff2d45,pulse).fillEllipse(a.to,GROUND_Y+2,R.diveHalf*2,24);
-      g.lineStyle(3,0xffb0ba,.5+.5*p).strokeEllipse(a.to,GROUND_Y+2,R.diveHalf*2*(1.5-.5*p),24*(1.5-.5*p));
+      dangerSpot(g,a.to,GROUND_Y+2,R.diveHalf,24,p);
       g.lineStyle(2,0xff8090,.25+.4*p).lineBetween(m.x,m.y,a.to,GROUND_Y);
       return}
     const end=e.move==="slash"?m.x+a.dir*R.slash:a.to+a.dir*40,high=e.move==="slash"?R.slashHigh:R.dashHigh,x0=Math.min(m.x,end),w=Math.abs(end-m.x);
-    g.fillStyle(0xff2d45,pulse).fillRect(x0,GROUND_Y-high,w,high+4);
-    g.fillStyle(0xffd0d6,.5+.5*p);
-    if(e.move==="dash")for(let d=54;d<w-14;d+=62){const x=m.x+a.dir*d;g.fillTriangle(x-a.dir*9,GROUND_Y-46,x-a.dir*9,GROUND_Y-20,x+a.dir*11,GROUND_Y-33)}
-    else g.fillRect(x0,GROUND_Y,w,4)},
+    dangerBand(g,x0,GROUND_Y-high,w,high+4,.3+.7*p);
+    if(e.move==="dash")dangerArrows(g,m.x+a.dir*54,m.x+a.dir*(w-14),a.dir,GROUND_Y-40,{gap:62,size:11,k:.5+.5*p})},
   throwEliteBolt(m,a){
     const x=m.x+a.dir*34,y=m.body.center.y-6,ang=Math.atan2((a.aim?.y??y)-y,(a.aim?.x??x+a.dir)-x),right=Math.cos(ang)>0,l=this.makeBolt(x,y,false,right?1:-1);
     l.isBossLetter=true;l.eliteBolt=true;l.dmg=m.elite.dmg; /* 和信使的信件走同一套：不擋法球、打得碎 */

@@ -19,7 +19,7 @@
   const MAX_JUMP_HEIGHT = 115;
   const MIN_HANDLE_DIST = 110;
   const MAX_TRIP_MS = 2500;
-  const WALK_SPEED_PX = 240;     // 基準跑速（建城師一般跑速）
+  const WALK_SPEED_PX = 240;     // 基準跑速（攻城師一般跑速）
   const ACTION_SEC = 0.35;       // 撥把手動作時間
   const FLOOR_CHANGE_SEC = 1.0;  // 換層另加 1.0 秒
   const SHAKE_MS = 400;          // 關錯第一次晃動演出
@@ -31,7 +31,7 @@
 
   /* 三職業一般跑速（對照 game.js: speed * 80） */
   const CLASS_RUN_SPEEDS = Object.freeze({
-    builder: 240,    // 建城師：speed 3 * 80
+    builder: 240,    // 攻城師：speed 3 * 80
     appraiser: 280,  // 鑑定師：speed 3.5 * 80
     mechanic: 320    // 架構師：speed 4 * 80
   });

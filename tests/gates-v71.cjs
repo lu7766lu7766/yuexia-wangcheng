@@ -61,7 +61,7 @@ test('v71 只開放打勾的關：門、地圖、推薦下一站一致；老師�
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => S.lit), ['pro-01', 'pro-02'], '已經進去的那一關做完仍然算數');
   assert.deepEqual([...new Set(page.asked.map(a => a[0] + a[2]))], ['GET']); assert.ok(page.asked.every(a => !/112|203|builder/.test(a[1])), '讀取時不送出班級或學生資料');
 });

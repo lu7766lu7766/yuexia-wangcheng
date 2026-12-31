@@ -10,7 +10,7 @@ function hallDoorPart(room,d){
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
   let rising=false; /* 門圖升到人走得過去之前，牆還在 */
-  room.walls.push({x:d.x,half:44,solid:true,...(d.msg&&{msg:()=>d.msg(room)}),on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
+  room.walls.push({x:d.x,half:44,solid:true,art:im,...(d.msg&&{msg:()=>d.msg(room)}),on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
@@ -31,9 +31,21 @@ function hallLiftPart(room,d){
     (s.platformColliders||(s.platformColliders=[])).push(s.physics.add.collider(s.hero,z,null,()=>on()&&s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=top+14));
   };
   floorOf(x2,end,()=>room.up);floorOf(x1,x2,()=>room.up&&(host.state.lift==="upper"||solved()));
-  room.walls.push({x:x1-12,half:12,solid:true,on:()=>room.up},
-    {x:x2-6,half:6,solid:true,on:()=>room.up&&!solved()&&host.state.lift!=="upper"}, /* 平台降下去了：站台左緣圍住 */
-    {x:end-70,half:10,solid:true,on:()=>room.up});
+  const gap=()=>!solved()&&host.state.lift!=="upper"; /* 平台降下去了：站台左緣圍住 */
+  /* v94 樓上能走多遠看得到：黃銅欄杆立在牆的位置，上樓才出現 */
+  const rail=x=>{
+    const g=s.add.graphics({x,y:top}).setDepth(8.1).setVisible(false),h=96;
+    g.fillStyle(0x1a1208,.95).fillRect(-11,-h,22,8).fillRect(-11,-h*.5,22,6);
+    for(const bx of [-8,0,8]){g.fillStyle(0x4a3416,1).fillRect(bx-3,-h,6,h);g.fillStyle(0xd9b465,1).fillRect(bx-2,-h,2,h)}
+    g.fillStyle(0xd9b465,1).fillRect(-11,-h,22,3).fillRect(-11,-h*.5,22,2);
+    for(const bx of [-8,0,8])g.fillCircle(bx,-h-4,4);
+    return {o:g,top:-h-8,bottom:0};
+  };
+  const rails=[rail(x1-12),rail(x2-6),rail(end-70)];
+  const showRails=()=>rails.forEach((r,i)=>r.o.setVisible(room.up&&(i!==1||gap())));
+  room.walls.push({x:x1-12,half:12,solid:true,art:rails[0],shake:()=>Barrier.shake(s,rails[0].o),on:()=>room.up},
+    {x:x2-6,half:6,solid:true,art:rails[1],shake:()=>Barrier.shake(s,rails[1].o),on:()=>room.up&&gap()},
+    {x:end-70,half:10,solid:true,art:rails[2],shake:()=>Barrier.shake(s,rails[2].o),on:()=>room.up});
   const climb=up=>{
     const h=s.hero;busy=true;if(solved())view.lift?.move("upper");
     room.cutscene(520,()=>{busy=false});h.body.enable=false;
@@ -53,7 +65,8 @@ function hallLiftPart(room,d){
       }else if(open){if(!solved())host.act("walk:upper");climb(true)}
       else room.say0("升降台停在下面。它跟中間的水車連著。");
     },
-    arrive:()=>{if(!solved()&&host.state.position!=="floor")host.place("floor")}
+    arrive:()=>{if(!solved()&&host.state.position!=="floor")host.place("floor")},
+    update:showRails
   };
 }
 
@@ -177,9 +190,9 @@ function hallCrackPart(room,d){
 /* 通往密室的空管：人鑽不進去，變成霧才穿得過（只擋從左邊來的） */
 function hallMistPart(room,d){
   const s=room.s,x=d.x,y=GROUND_Y-90;
-  s.add.image(x,GROUND_Y+6,hallPipeTexture(s)).setOrigin(.5,1).setDepth(6.6);
+  const pipe=s.add.image(x,GROUND_Y+6,hallPipeTexture(s)).setOrigin(.5,1).setDepth(6.6);
   room.plate(x-22,GROUND_Y-216,"空管");
-  room.walls.push({x,half:10,solid:true,on:()=>s.form!=="霧"&&s.hero.x<x});
+  room.walls.push({x,half:10,solid:true,art:pipe,on:()=>s.form!=="霧"&&s.hero.x<x});
   return {r:70,glowAt:[x-14,y],mark:()=>"seen",use:()=>room.say0("一根通往牆後的空管，只剩一道裂口。人鑽不進去，變成霧也許可以。")};
 }
 
@@ -372,7 +385,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-02",{
     name:"信使大廳",prefix:"信使大廳",chapter:"pro",stageId:"pro-02",gateKey:"信使大廳",legacyDefaultOpen:true,built:true,
-    start:"hall-1",fallback:"trunk-hall",bgm:"search",
+    start:"hall-1",fallback:"trunk-hall",bgm:"hall",
     shorts:["trunk"],
     chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],
     solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],

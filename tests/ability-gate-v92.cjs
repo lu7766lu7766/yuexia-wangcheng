@@ -59,8 +59,9 @@ const walkTouch = async (page, x) => {
 async function intoCourt(page, phone) {
   await run(page, () => { zoneWorld('pro-01').solved.push('bridge'); });
   await jumpTo(page, 'bridge', 'toCourt');
-  if (phone) await stick(page, 70, 0, () => battleScene.quest.key === 'court'); else { await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene?.quest?.key === 'court', null, { polling: 'raf' }); await page.keyboard.up('ArrowRight'); }
-  await inRoom(page, 'court');
+  if (phone) await stick(page, 70, 0, () => battleScene.quest.key === 'rampart'); else { await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene?.quest?.key === 'rampart', null, { polling: 'raf' }); await page.keyboard.up('ArrowRight'); }
+  await inRoom(page, 'rampart');
+  await jumpTo(page, 'court', 'toBridge'); /* v94 吊橋和前庭之間是城外棧道，走法在 run-city-v94 */
 }
 const pedestal = page => run(page, () => { const t = battleScene.quest.thing('ability-wolf'); return { usable: !!t.use, mark: t.mark() }; });
 const raised = page => page.waitForFunction(() => !!battleScene.quest.thing('ability-wolf').use, null, { timeout: 15000 });

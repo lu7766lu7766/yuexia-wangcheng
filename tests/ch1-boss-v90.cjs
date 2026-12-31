@@ -15,7 +15,10 @@ async function open(t, job, { mobile = false, giant = false, throughDoor = false
     isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block'
   });
   const page = await context.newPage(), errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(error.message || '')) return;
+    errors.push(error.message);
+  });
   page.on('dialog', dialog => dialog.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
@@ -237,7 +240,7 @@ test('三階段答題、固定扣血、疊石、掛名牌、莊重勝利，沒�
   assert.equal(stageThree.still, 'open');
   assert.equal(stageThree.returned, 'rest');
   assert.ok(stageThree.walked > 100 && stageThree.walked < 225);
-  assert.equal(stageThree.dmg, 14); assert.deepEqual(stageThree.won, {
+  assert.equal(stageThree.dmg, await page.evaluate(() => NAMELESS_HP[2])); assert.deepEqual(stageThree.won, {
     room: 'ch1-boss', letterLine: '我不知道該從哪裡寫起，', cleared: true, calls: 1
   }); assert.equal(stageThree.saved, true);
   assert.equal(stageThree.fall, 'fall'); assert.equal(stageThree.pose, 'name-found');
