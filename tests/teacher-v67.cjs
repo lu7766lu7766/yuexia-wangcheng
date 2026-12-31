@@ -128,7 +128,7 @@ test('v67 學生的教材：不能跳關、中途離開進度還在、看完也�
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.q.pass = true; q.startFight(); });
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 8000 });
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回到主幹').click(); });
   await ready(page);

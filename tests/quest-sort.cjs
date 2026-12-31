@@ -139,7 +139,7 @@ test('pro-04 完整流程：逐封蓋章（答錯說明不扣血＋提示＋減�
   await fight(page);
   assert.equal(await page.evaluate(() => battleScene.quest.maxhp), 2600);
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
   /* 四色卡在結算第二拍 */
   await primary(page);
   const text = await page.textContent('#questUi');
@@ -225,7 +225,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await answerAll(page, true);
     await fight(page);
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
     await checkBox(page, 'pro-04 result', { touch, minBtnH: 44 });
     await primary(page);
     await checkBox(page, 'pro-04 result 2', { touch, minBtnH: 44 });

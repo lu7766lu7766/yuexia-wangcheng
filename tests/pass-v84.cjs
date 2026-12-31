@@ -41,7 +41,7 @@ const HELPERS = () => {
     const zone = id => zones[id] || (zones[id] = { here: '', safe: '', solved: [], keys: [], chests: [], short: [], seen: [], log: {} });
     for (const [z, r] of some(PASS_HUB)) zone(z).seen.push(r);
     const city = zone('pro-01'), z = Castle.zone('pro-01');
-    city.solved = some(z.solved); city.keys = some(PASS_KEYS); city.chests = some(z.chests); city.seen = some(PASS_CITY_ROOMS);
+    city.solved = some(z.solved); city.keys = some(PASS_KEYS); city.chests = some(z.chests.filter(id => !CITY_CHESTS.includes(id))); /* v94 城門跑圖房的寶箱與紀錄不進密語（16 格已滿），另有 run-city-v94 把關 */ city.seen = some(PASS_CITY_ROOMS);
     city.short = city.keys.map(k => PASS_SHORT[k]);
     c.castle = { v: 1, zone: 'trunk', room: 'trunk-hall', entry: '', rest: rest ? { zone: rest[0], room: rest[1], id: rest[2] } : null, echoes: some(PASS_ECHOES), rewards, zones };
     for (const [slot, gear, at] of [['charm', 'c-scout', 'pro:50'], ['outfit', 'o12', 'pro:80'], ['aura', 'a-atlas', 'pro:100']])
@@ -77,13 +77,13 @@ test('位元表放得下：註冊表的每個房間、歇腳點、回音門、�
     for (const z of Object.values(Castle.zones)) {
       const detail = PASS_ZONES.find(x => x.id === z.id);
       for (const room of Object.values(z.rooms)) {
-        if (!room.built) continue;
+        if (!room.built || CITY_RUN.includes(room.id)) continue; /* v94 城門跑圖房不進密語 */
         if (detail ? !detail.rooms.includes(room.id) : !hub.has(z.id + '/' + room.id)) out.push('房間沒進表 ' + z.id + '/' + room.id);
         if (room.restId && !PASS_RESTS.some(([a, b, c]) => a === z.id && b === room.id && c === room.restId)) out.push('歇腳點沒進 PASS_RESTS ' + z.id + '/' + room.id);
         if (room.echoId && !PASS_ECHOES.includes(room.echoId)) out.push('回音門沒進 PASS_ECHOES ' + room.echoId);
       }
       for (const [key, table] of [['solved', 'flags'], ['keys', 'keys'], ['chests', 'chests']])
-        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id) && !(z.id === 'trunk' && key === 'chests' && PASS_TRUNK_CHESTS.includes(id))) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
+        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id) && !(z.id === 'trunk' && key === 'chests' && PASS_TRUNK_CHESTS.includes(id)) && !(key === 'chests' && CITY_CHESTS.includes(id))) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
     }
     const size = [['milestones', PASS_MILESTONES], ['rests', PASS_RESTS], ['echoes', PASS_ECHOES], ['hub', PASS_HUB], ['zones', PASS_ZONES]];
     for (const z of PASS_ZONES) size.push(['flags', z.flags], ['keys', z.keys], ['chests', z.chests], ['rooms', z.rooms]);
@@ -137,7 +137,8 @@ test('v3 抄寫容錯；改一字、少字、多字、版本不符都擋下；�
   for (const k of ['short', 'long', 'junk']) assert.match(r[k], /字/, k);
   assert.match(r.cut, /版本/, '剛好截成舊版長度也擋下');
   assert.match(r.rest, /新版/, '認不得的歇腳點'); assert.match(r.zone, /新版/, '認不得的區號');
-  assert.ok(r.tails.length >= 6); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
+  /* v94 加了歇腳間這一房，城門的房間表正好 16 間用滿，少一張可試的表 */
+  assert.ok(r.tails.length >= 5); for (const [slot, why] of r.tails) assert.match(why, /新版/, slot + ' 表尾之後');
   assert.match(r.cheat, /矛盾/);
 });
 
@@ -209,7 +210,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame(); });
   await ready(page);
   const before = await page.evaluate(() => {
-    const all = Object.values(Castle.zones).flatMap(z => Object.values(z.rooms).filter(r => r.built).map(r => r.id));
+    const all = Object.values(Castle.zones).flatMap(z => Object.values(z.rooms).filter(r => r.built && !CITY_RUN.includes(r.id)).map(r => r.id));
     for (const k of all.slice(0, Math.ceil(all.length * .6))) { const seen = zoneWorld(Castle.zoneOf(k)).seen; if (!seen.includes(k)) seen.push(k); }
     showMap(); CastleMap.claim(50); wearGear('c-scout', 'charm');
     Castle.world().echoes.push('echo-court'); Castle.world().rest = { zone: 'trunk', room: 'rest', id: 'rest-hall' };
@@ -256,6 +257,8 @@ const V4 = () => {
     }
   };
   /* 解一半 */
+  /* 舊版密語是照當時的表產生的：有 implied 的區，當時只有 implied 列的那些 */
+  window.oldTable = z => z.implied ? { ...z, flags: z.implied.solved, chests: z.implied.chests } : z;
   window.half = z => blankZone({ solved: z.flags.slice(0, Math.ceil(z.flags.length / 2)), keys: z.keys.slice(0, 1), chests: z.chests.slice(0, 1), seen: z.rooms.slice(0, 3),
     short: [...z.keys.slice(0, 1).map(k => z.short[k]), ...Object.entries(z.flagShort || {}).filter(([f]) => z.flags.slice(0, Math.ceil(z.flags.length / 2)).includes(f)).map(([, v]) => v)] });
   window.zonesOf = c => Object.fromEntries(PASS_ZONES.map(z => { const w = c.castle.zones[z.id] || blankZone(); return [z.id, ['solved', 'keys', 'chests', 'seen', 'short'].map(k => [...new Set(w[k])].sort())]; }));
@@ -303,7 +306,9 @@ test('v4 全區通關但寶箱各缺一個；通關又拿齊、或只有一區�
     return out;
   });
   good(r.missing, 108, '缺寶箱');
-  assert.deepEqual([r.full, r.one, r.idle], [60, 60, 60]);
+  /* v94：有新旗標、新寶箱的區（implied）全部拿齊就跟舊密語推得的不一樣；第一區用密語本身的欄位，其餘每區多接一段 12 字 */
+  const added = await page.evaluate(() => PASS_ZONES.slice(0, 5).filter(z => z.implied).length);
+  assert.deepEqual([r.full, r.one, r.idle], [60 + 12 * Math.max(0, added - 1), 60, 60]);
 });
 
 test('v4 抄錯一字、多字少字、區塊重複／順序不對／不認得／跟推得的一樣都擋下；舊 45／52／60 字照讀', { timeout: 200000 }, async t => {
@@ -341,7 +346,7 @@ const V87_CODES = [
 test('v87 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
-    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
+    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(oldTable(z))]))).classes[112], got = decodePass(code).c;
     return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-04']?.solved.length || 0, (() => {
       const next = encodePass(back(code)).code, decoded = decodePass(next);
       return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];
@@ -373,7 +378,7 @@ const V88_CODES = [
 test('v88 的舊密語照樣讀得回來，再匯出使用新版本與相同長度', { timeout: 90000 }, async t => {
   const page = await open(t); await page.evaluate(V4);
   const r = await page.evaluate(codes => codes.map(([ids, code]) => {
-    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(z)]))).classes[112], got = decodePass(code).c;
+    const want = stateOf(Object.fromEntries(PASS_ZONES.filter(z => ids.includes(z.id)).map(z => [z.id, half(oldTable(z))]))).classes[112], got = decodePass(code).c;
     return [ids.join(), JSON.stringify(zonesOf(want)) === JSON.stringify(zonesOf(got)), got.castle.zones['pro-05']?.solved.length || 0, (() => {
       const next = encodePass(back(code)).code, decoded = decodePass(next);
       return [next !== code && flat(next).length === flat(code).length && !decoded.legacyAbilities, decoded.c, got];

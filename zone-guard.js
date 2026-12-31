@@ -147,13 +147,13 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     this.mark.setVisible(false);
     const calm=this.phase==="explore";
     this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
-    this.drawGoal();if(calm)this.fadeMap(dt); /* 走到小地圖底下就淡掉 */
+    this.drawGoal();this.bandGoal();if(calm)this.fadeMap(dt); /* 走到小地圖底下就淡掉 */
     const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }
 }:null;
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */
 if(GuardRoom){
-  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal",
+  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal","bandGoal",
     "place","say0","routeForget","routeBarrier","routeBumped","clampX","bumped","wallStop","blocked","openPits","openGaps","overGap","dashLimit","dashExit"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
   Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
 }

@@ -11,9 +11,8 @@ const QUEST_MOVES={
       b.x+=(a.x-b.x)*l;b.y+=(D.top-b.y)*l;
       b.setFlipX(a.x>b.x+6||(b.flipX&&a.x>b.x-6)).setAngle((b.flipX?1:-1)*-14).setScale(ctx.k*.97,ctx.k*1.03).setTint(lock?0xff8a8a:0xffd0c0);
       const p=a.t/w,g=ctx.fx;
-      g.fillStyle(0xff2d45,.07+.11*p).fillRect(a.x-D.half,b.y+60,D.half*2,GROUND_Y-b.y-56);
-      g.fillStyle(0xff2d45,.26+.3*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
-      g.lineStyle(lock?5:3,lock?0xffffff:0xffb0ba,.6+.4*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.6-.6*p),26*(1.6-.6*p));
+      dangerColumn(g,a.x-D.half,b.y+60,D.half*2,GROUND_Y-b.y-56,p);
+      dangerSpot(g,a.x,GROUND_Y+3,D.half,26,p,lock);
       ctx.say("離開紅圈");
       if(a.t>=w){a.stage="act";a.t=0;a.x0=b.x;a.y0=b.y;ctx.hideWarn();playSfx("dash")}
     },
@@ -43,9 +42,8 @@ const QUEST_MOVES={
       const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90;
       b.y+=(ctx.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(ctx.k*(1-.05*p),ctx.k*(1-.05*p)).setTint(0xffa08a);
       if(b.y<ctx.floorY-30)a.t=Math.min(a.t,w*.4);
-      g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      dangerBand(g,Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4,.35+.65*p);
+      dangerArrows(g,b.x+a.dir*100,end-20*a.dir,a.dir,GROUND_Y-46);
       ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
     },
@@ -72,8 +70,8 @@ const QUEST_MOVES={
       b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/80));b.setFlipX(h.x>b.x).setAngle((b.flipX?-1:1)*9*p).setScale(ctx.k*(1-.05*p),ctx.k*(1+.07*p)).setTint(0xffd98a);
       const x=b.x,y=b.y-ctx.room.boss.height/2-4;
       [[0xb4541f,.35,1],[0xffb24a,.65,.66],[0xfff2c4,.95,.34]].forEach(([c,al,k])=>g.fillStyle(c,al).fillCircle(x,y,(10+22*p+Math.sin(time/40)*2)*k));
-      g.fillStyle(0xff2d45,.18+.25*p).fillRect(b.x-M.near,GROUND_Y-6,M.near*2,12);
-      g.fillStyle(0xffd0d6,.4+.5*p);for(const d of [-1,1])for(let i=1;i<=3;i++){const ax=b.x+d*(M.near+i*46);g.fillTriangle(ax-d*8,GROUND_Y-26,ax-d*8,GROUND_Y-6,ax+d*10,GROUND_Y-16)}
+      dangerSpot(g,b.x,GROUND_Y+3,M.near,22,p);
+      for(const d of [-1,1])dangerArrows(g,b.x+d*(M.near+46),b.x+d*(M.near+185),d,GROUND_Y-20,{gap:46,size:11,k:.5+.5*p});
       ctx.say("跳過震波");
       if(a.t<w)return;
       a.stage="act";a.t=0;
@@ -156,9 +154,8 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY-b.y)*(1-Math.exp(-dt/90));
       b.setFlipX(a.dir>0).setAngle(a.dir*(-5+Math.sin(time/35)*2*p)).setTint(0xffc09a);
       const end=a.dir>0?r.width-40:r.gate+40;
-      g.fillStyle(0xff2d45,.18+.22*Math.abs(Math.sin(time/95))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4);
-      g.fillStyle(0xffd0d6,.85);
-      for(let x=b.x+a.dir*90;(end-20*a.dir-x)*a.dir>0;x+=a.dir*110)g.fillTriangle(x-a.dir*10,GROUND_Y-32,x-a.dir*10,GROUND_Y-12,x+a.dir*14,GROUND_Y-22);
+      dangerBand(g,Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4,.35+.65*p);
+      dangerArrows(g,b.x+a.dir*90,end-20*a.dir,a.dir,GROUND_Y-30,{gap:110,size:10});
       ctx.say("連跳避開");
       if(a.t>=w){a.stage="act";a.t=0;a.sent=0;a.nextAt=0;ctx.hideWarn()}
     },
@@ -201,9 +198,8 @@ Object.assign(QUEST_MOVES,{
       }
       b.y+=(C.top-b.y)*(1-Math.exp(-dt/130));b.setAngle(Math.sin(time/120)*4).setTint(0xffc8a8);
       for(const x of a.spots){
-        g.fillStyle(0xff2d45,.08+.12*p).fillRect(x-C.half,b.y+30,C.half*2,GROUND_Y-b.y-26);
-        g.fillStyle(0xff2d45,.28+.28*p).fillEllipse(x,GROUND_Y+3,C.half*2,24);
-        g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(x,GROUND_Y+3,C.half*2*(1.45-.45*p),24*(1.45-.45*p));
+        dangerColumn(g,x-C.half,b.y+30,C.half*2,GROUND_Y-b.y-26,p);
+        dangerSpot(g,x,GROUND_Y+3,C.half,24,p);
       }
       ctx.say("移到空隙");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.9)}
@@ -244,12 +240,11 @@ Object.assign(QUEST_MOVES,{
       b.setFlipX(a.slideDir>0).setAngle(a.slideDir*-12).setTint(lock?0xff8a8a:0xffd0c0);
       const p=a.t/w,g=ctx.fx,endX=Phaser.Math.Clamp(a.x+a.slideDir*C.slideDist,r.gate+80,r.width-80);
       /* 落點 */
-      g.fillStyle(0xff2d45,.08+.1*p).fillRect(a.x-C.half,b.y+50,C.half*2,GROUND_Y-b.y-46);
-      g.fillStyle(0xff2d45,.28+.3*p).fillEllipse(a.x,GROUND_Y+3,C.half*2,26);
+      dangerColumn(g,a.x-C.half,b.y+50,C.half*2,GROUND_Y-b.y-46,p);
       /* 落地後滑行紅帶與箭頭 */
-      g.fillStyle(0xff2d45,.2+.2*Math.abs(Math.sin(time/90))).fillRect(Math.min(a.x,endX),GROUND_Y-C.slideHigh,Math.abs(endX-a.x),C.slideHigh+4);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=a.x+a.slideDir*55;(endX-16*a.slideDir-x)*a.slideDir>0;x+=a.slideDir*58)g.fillTriangle(x-a.slideDir*10,GROUND_Y-44,x-a.slideDir*10,GROUND_Y-16,x+a.slideDir*12,GROUND_Y-30);
+      dangerBand(g,Math.min(a.x,endX),GROUND_Y-C.slideHigh,Math.abs(endX-a.x),C.slideHigh+4,.35+.65*p);
+      dangerSpot(g,a.x,GROUND_Y+3,C.half,26,p,lock);
+      dangerArrows(g,a.x+a.slideDir*55,endX-16*a.slideDir,a.slideDir,GROUND_Y-40,{gap:58,size:11});
       ctx.say("閃開落點");
       if(a.t>=w){a.stage="act";a.sub="fall";a.t=0;a.x0=b.x;a.y0=b.y;a.endX=endX;ctx.hideWarn();playSfx("dash")}
     },
@@ -292,9 +287,8 @@ Object.assign(QUEST_MOVES,{
       }
       b.y+=(ctx.floorY-30-b.y)*(1-Math.exp(-dt/90));b.setAngle(Math.sin(time/80)*4).setTint(0xb094ff);
       for(const x of a.spots){
-        g.fillStyle(0xff2d45,.2+.26*p).fillRect(x-C.half,GROUND_Y-240,C.half*2,244);
-        g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeRect(x-C.half,GROUND_Y-240,C.half*2,244);
-        g.fillStyle(0xff2d45,.34+.3*p).fillEllipse(x,GROUND_Y+3,C.half*2,22);
+        dangerColumn(g,x-C.half,GROUND_Y-240,C.half*2,244,.3+.7*p);
+        dangerSpot(g,x,GROUND_Y+3,C.half,22,p);
       }
       ctx.say("移到空隙");
       if(a.t>=w){a.stage="act";a.sub="burst";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-ink")}
@@ -333,9 +327,8 @@ Object.assign(QUEST_MOVES,{
       const C=ctx.cfg,b=ctx.boss,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       b.y+=(ctx.floorY-18-b.y)*(1-Math.exp(-dt/90));b.setFlipX(a.dir>0).setAngle(a.dir*-8).setTint(0xd8c8ff);
       const endX=Phaser.Math.Clamp(b.x+a.dir*C.dist,r.gate+40,r.width-40);
-      g.fillStyle(0xff2d45,.18+.2*Math.abs(Math.sin(time/95))).fillRect(Math.min(b.x,endX),GROUND_Y-C.high,Math.abs(endX-b.x),C.high+4);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*80;(endX-30*a.dir-x)*a.dir>0;x+=a.dir*105)g.fillTriangle(x-a.dir*10,GROUND_Y-30,x-a.dir*10,GROUND_Y-10,x+a.dir*12,GROUND_Y-20);
+      dangerBand(g,Math.min(b.x,endX),GROUND_Y-C.high,Math.abs(endX-b.x),C.high+4,.35+.65*p);
+      dangerArrows(g,b.x+a.dir*80,endX-30*a.dir,a.dir,GROUND_Y-30,{gap:105,size:10});
       g.lineStyle(3,0xffffff,.6+.4*p).strokeCircle(endX,GROUND_Y-22,16);
       ctx.say("跳兩次");
       if(a.t>=w){a.stage="act";a.t=0;a.endX=endX;ctx.hideWarn();playCue("foe-paper");
@@ -380,9 +373,8 @@ Object.assign(QUEST_MOVES,{
       const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90;
       b.y+=(ctx.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(ctx.k*(1-.05*p)).setTint(0xc8a8ff);
       if(b.y<ctx.floorY-30)a.t=Math.min(a.t,w*.4);
-      g.fillStyle(0xff2d45,.2+.24*Math.abs(Math.sin(time/90))).fillRect(Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+6);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*100;(end-20*a.dir-x)*a.dir>0;x+=a.dir*84)g.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      dangerBand(g,Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4,.35+.65*p);
+      dangerArrows(g,b.x+a.dir*100,end-20*a.dir,a.dir,GROUND_Y-46);
       ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.85)}
     },
@@ -418,11 +410,10 @@ Object.assign(QUEST_MOVES,{
       b.setFlipX(h.x>b.x).setAngle(Math.sin(time/60)*2).setScale(ctx.k*(1-.03*p),ctx.k*(1+.05*p)).setTint(locked?0xff8a96:0xffd0c0);
       /* 上空半透明印章輪廓＋紅色地面落點 */
       const sy=GROUND_Y-230+p*20;
-      g.fillStyle(0xff2d45,.08+.12*p).fillRect(a.x-D.half,sy,D.half*2,GROUND_Y-sy+4);
+      dangerColumn(g,a.x-D.half,sy,D.half*2,GROUND_Y-sy+4,p);
       sceneSeal(ctx.scene,ctx.front,a.x,sy,D.half,.6+.35*p);
       g.fillStyle(0x05030a,.2+.35*p).fillEllipse(a.x,GROUND_Y+4,D.half*(1.1+.8*p),10+10*p); /* 落點影子越壓越大 */
-      g.fillStyle(0xff2d45,.28+.32*p).fillEllipse(a.x,GROUND_Y+3,D.half*2,26);
-      g.lineStyle(locked?5:3,locked?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(a.x,GROUND_Y+3,D.half*2*(1.5-.5*p),26*(1.5-.5*p));
+      dangerSpot(g,a.x,GROUND_Y+3,D.half,26,p,locked);
       ctx.say("快走開");
       if(a.t>=w){a.stage="act";a.t=0;a.hit=false;a.slammed=false;ctx.hideWarn();playSfx("dash")}
     },
@@ -452,15 +443,14 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY+5-b.y)*Math.min(1,dt/60);b.setAngle(2.5*p).setScale(ctx.k*1.02,ctx.k*(.96+.01*p));
     }
   },
-  /* 飛骨：先丟浮台高（GROUND_Y-145，站地不會中），隔 550ms 再丟貼地高（44，跳過） */
+  /* 飛骨：先丟浮台高（GROUND_Y-190，高過站著的頭頂；站地不會中），隔 550ms 再丟貼地高（44，跳過） */
   boneThrow:{
     wind(ctx,a,time,dt){
       const D=ctx.cfg,b=ctx.boss,h=ctx.hero,w=ctx.v(D.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       const dir=a.dir,end=dir>0?ctx.room.width-30:ctx.room.gate+30,x0=Math.min(b.x,end),len=Math.abs(end-b.x);
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(-dir*8*p).setTint(0xffe0b2);
-      g.fillStyle(0xff2d45,.16+.18*p).fillRect(x0,D.highY-16,len,32);
-      g.fillStyle(0xff2d45,.2+.22*p).fillRect(x0,GROUND_Y-D.lowH,len,D.lowH+4);
-      g.lineStyle(2,0xffd0d6,.6+.3*p).strokeRect(x0,D.highY-16,len,32);
+      dangerBeam(g,x0,D.highY-16,len,32,.3+.7*p);
+      dangerBand(g,x0,GROUND_Y-D.lowH,len,D.lowH+4,.25+.5*p);
       ctx.say("先站著、再跳");
       if(a.t>=w){a.stage="act";a.t=0;a.sent=0;ctx.hideWarn();playCue("foe-blade",1.2);
         ctx.spawnWave({move:"boneThrow",x:b.x+dir*30,y:D.highY,d:dir,v:ctx.v(D.speed),rot:0,kind:"high"});a.sent=1}
@@ -490,8 +480,8 @@ Object.assign(QUEST_MOVES,{
         g.fillStyle(0x2e2230,1).fillCircle(bx+ox,by+oy,7).fillCircle(bx-ox,by-oy,7);
         g.fillStyle(0xf5f0e1,1).fillCircle(bx+ox,by+oy,5).fillCircle(bx-ox,by-oy,5);
       }
-      const hitX=Math.abs(h.x-w.x)<32;
-      const hitY=w.kind==="high"?(h.body.top<w.y+18&&h.body.bottom>w.y-18):(h.body.bottom>GROUND_Y-D.lowH);
+      const hitX=Math.abs(h.x-w.x)<32,box=ctx.scene.heroHurtBox();
+      const hitY=w.kind==="high"?(box.top<w.y+18&&box.bottom>w.y-18):(box.bottom>GROUND_Y-D.lowH);
       if(!w.hit&&hitX&&hitY){w.hit=true;ctx.hurt(D.dmg,w.x-w.d*24)}
       return w.x>r.gate-60&&w.x<r.width+60;
     }
@@ -510,9 +500,8 @@ Object.assign(QUEST_MOVES,{
       a.stopX=Math.abs(h.x-b.x)<=C.stopDist?b.x:Phaser.Math.Clamp(h.x-dir*C.stopDist,r.gate+80,r.width-80);
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(-dir*8*p).setTint(0xffa8a0);
       const x1=Math.min(b.x,a.stopX),x2=Math.max(b.x,a.stopX);
-      g.fillStyle(0xff2d45,.16+.18*Math.abs(Math.sin(time/90))).fillRect(x1,GROUND_Y-44,x2-x1,48);
-      g.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+dir*48;(a.stopX-x)*dir>20;x+=dir*64)g.fillTriangle(x-dir*10,GROUND_Y-34,x-dir*10,GROUND_Y-10,x+dir*12,GROUND_Y-22);
+      dangerBand(g,x1,GROUND_Y-44,x2-x1,48,.3+.6*p);
+      dangerArrows(g,b.x+dir*48,a.stopX-dir*20,dir,GROUND_Y-28,{gap:64,size:10});
       ctx.say("準備跳");
       if(a.t>=w){a.stage="act";a.sub="run";a.t=0;ctx.hideWarn();playSfx("dash")}
     },
@@ -530,8 +519,7 @@ Object.assign(QUEST_MOVES,{
         const p=Math.min(1,a.t/C.raise);
         b.setAngle(-a.dir*14*p).setTint(0xff7886);
         const rx=a.dir>0?b.x:b.x-C.reach;
-        g.fillStyle(0xff2d45,.2+.3*p).fillRect(rx,GROUND_Y-C.high,C.reach,C.high+4);
-        g.lineStyle(3,0xffd0d6,.6+.4*p).strokeRect(rx,GROUND_Y-C.high,C.reach,C.high+4);
+        dangerBand(g,rx,GROUND_Y-C.high,C.reach,C.high+4,.35+.65*p);
         ctx.say("跳起或退開");
         if(a.t>=C.raise){
           a.sub="slash";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-blade",0.9);s.fxShake(180,.007);
@@ -580,9 +568,8 @@ Object.assign(QUEST_MOVES,{
       w.t+=dt;
       if(w.t<w.warn){
         const p=w.t/w.warn;
-        g.fillStyle(0xff2d45,.1+.18*p).fillRect(w.x-w.half,120,w.half*2,GROUND_Y-118);
-        g.fillStyle(0xff2d45,.28+.32*p).fillEllipse(w.x,GROUND_Y+3,w.half*2,20);
-        g.lineStyle(3,p>.75?0xffffff:0xffb0ba,.65+.35*p).strokeEllipse(w.x,GROUND_Y+3,w.half*2*(1.4-.4*p),20*(1.4-.4*p));
+        dangerColumn(g,w.x-w.half,120,w.half*2,GROUND_Y-118,p);
+        dangerSpot(g,w.x,GROUND_Y+3,w.half,20,p);
         /* 高處蓄勢羽毛筆尖 */
         const qy=80+p*40;
         q.fillStyle(0x1f2240,.75).fillTriangle(w.x-8,qy,w.x+8,qy,w.x,qy+32);
@@ -608,9 +595,8 @@ Object.assign(QUEST_MOVES,{
       const D=ctx.cfg,b=ctx.boss,h=ctx.hero,w=ctx.v(D.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       const dir=a.dir,end=dir>0?ctx.room.width-30:ctx.room.gate+30;
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(dir*6*p).setTint(0xc8b4ff);
-      g.fillStyle(0xff2d45,.18+.22*p).fillRect(Math.min(b.x,end),GROUND_Y-D.high,Math.abs(end-b.x),D.high+4);
-      g.fillStyle(0xffd0d6,.75);
-      for(let x=b.x+dir*80;(end-20*dir-x)*dir>0;x+=dir*90)g.fillTriangle(x-dir*10,GROUND_Y-44,x-dir*10,GROUND_Y-16,x+dir*14,GROUND_Y-30);
+      dangerBand(g,Math.min(b.x,end),GROUND_Y-D.high,Math.abs(end-b.x),D.high+4,.35+.65*p);
+      dangerArrows(g,b.x+dir*80,end-20*dir,dir,GROUND_Y-40,{gap:90,size:12});
       ctx.say("跳起或上平台");
       if(a.t>=w){
         a.stage="act";a.t=0;a.sent=1;ctx.hideWarn();playCue("foe-ink");
@@ -650,12 +636,10 @@ Object.assign(QUEST_MOVES,{
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/90);b.setAngle(Math.sin(time/45)*3*p).setTint(0xff9ad6);
       const L=a.safeX-D.safeHalf,R=a.safeX+D.safeHalf;
       /* 全場地面與上方浮台皆鋪滿危險紅光，只挖空安全光圈 */
-      g.fillStyle(0xff2442,.18+.22*p).fillRect(r.gate,160,L-r.gate,GROUND_Y-154);
-      g.fillStyle(0xff2442,.18+.22*p).fillRect(R,160,r.width-R,GROUND_Y-154);
-      /* 光圈：安全綠金＋左右【 】框 */
-      g.fillStyle(0x52e09c,.16+.16*Math.abs(Math.sin(time/110))).fillRect(L,160,D.safeHalf*2,GROUND_Y-156);
-      g.lineStyle(5,0xfff2a6,.85).lineBetween(L,GROUND_Y-220,L,GROUND_Y+4).lineBetween(L,GROUND_Y-220,L+26,GROUND_Y-220).lineBetween(L,GROUND_Y+4,L+26,GROUND_Y+4);
-      g.lineStyle(5,0xfff2a6,.85).lineBetween(R,GROUND_Y-220,R,GROUND_Y+4).lineBetween(R,GROUND_Y-220,R-26,GROUND_Y-220).lineBetween(R,GROUND_Y+4,R-26,GROUND_Y+4);
+      for(const [x,wide] of [[r.gate,L-r.gate],[R,r.width-R]]){
+        dangerField(g,x,60,wide,GROUND_Y-56,p); /* 浮台也在紅光裡 */
+      }
+      safeLight(g,a.safeX,60,D.safeHalf,GROUND_Y-56);
       /* 指向安全光圈的箭頭 */
       if(Math.abs(h.x-a.safeX)>D.safeHalf-10){
         const ad=Math.sign(a.safeX-h.x),ax=h.x+ad*64+Math.sin(time/90)*6*ad,ay=h.y-88;
@@ -668,9 +652,9 @@ Object.assign(QUEST_MOVES,{
       const D=ctx.cfg,s=ctx.scene,h=ctx.hero,r=ctx.room,g=ctx.fx;
       const L=a.safeX-D.safeHalf,R=a.safeX+D.safeHalf;
       const p=Math.min(1,a.t/D.burst),k=1-p; /* 爆發只傷一次，紅光炸開後淡出 */
-      g.fillStyle(p<.25?0xffe3e8:0xff4c65,.72*k).fillRect(r.gate,160,L-r.gate,GROUND_Y-154);
-      g.fillStyle(p<.25?0xffe3e8:0xff4c65,.72*k).fillRect(R,160,r.width-R,GROUND_Y-154);
-      g.lineStyle(6,0xfff2a6,k).strokeRect(L,160,D.safeHalf*2,GROUND_Y-156);
+      const c=p<.25?0xffe3e8:0xff4c65;
+      for(const [x,wide] of [[r.gate,L-r.gate],[R,r.width-R]])dangerFade(g,x,60,wide,GROUND_Y-54,c,c,.2*k,.85*k);
+      safeLight(g,a.safeX,60,D.safeHalf,GROUND_Y-56,k);
       if(!a.burst){
         a.burst=true;s.fxShake(300,.011);s.fxRing(a.safeX,GROUND_Y-30,0x72f0b0,2.4);playSfx("boom");
         if(Math.abs(h.x-a.safeX)>D.safeHalf)ctx.hurt(D.dmg,a.safeX);
@@ -688,16 +672,16 @@ Object.assign(QUEST_MOVES,{
 /* 第 1 章守衛。房間可直接將 ch1GuardBoss("mason" / "frame" / "headless") 放進 boss 欄。 */
 const CH1_GUARD_MOVES={
   mason:{
-    masonHead:{wind:[1150,1050],lock:370,flight:510,air:122,half:65,high:72,dmg:16,open:[1420,1270],text:"看石匠的頭會落在哪裡"},
+    masonHead:{wind:[1150,1050],lock:370,flight:510,bounce:760,air:122,half:65,high:72,dmg:16,open:[1420,1270],text:"看石匠的頭會落在哪裡"},
     masonCollapse:{wind:[1120,1020],active:440,near:161,reach:236,high:82,dmg:20,open:[1650,1470],text:"石匠要倒下了，退開！",ground:true}
   },
   frame:{
-    frameGrab:{wind:[980,910],active:350,near:34,reach:273,high:135,dmg:15,open:[1350,1170],text:"畫裡的手要伸出來了"},
-    frameSpin:{wind:[1060,960],active:530,near:233,reach:233,high:77,dmg:18,open:[1510,1320],text:"畫框要轉過來了，跳過！",spin:true}
+    frameGrab:{wind:[980,910],active:350,near:34,reach:273,high:135,dmg:15,open:[1350,1170],text:"畫裡的手要伸出來了",then:"frameSpin"},
+    frameSpin:{wind:[1060,960],active:530,near:233,reach:233,high:77,dmg:18,open:[1510,1320],text:"畫框要轉過來了，跳過！",spin:true,then:"frameGrab"}
   },
   headless:{
-    lampSwing:{wind:[1040,925],active:400,near:55,reach:260,high:111,dmg:17,open:[1400,1250],text:"燈要揮過來了，退開！"},
-    giantStomp:{wind:[1340,1200],active:420,near:98,reach:98,high:64,dmg:20,open:[1670,1480],text:"牠要踏地了，跳過震波！",ground:true,wave:500}
+    lampSwing:{wind:[1040,925],active:400,near:55,reach:260,high:111,dmg:17,open:[1400,1250],text:"燈要揮過來了，退開！",then:"giantStomp"},
+    giantStomp:{wind:[1340,1200],active:420,near:98,reach:98,high:64,dmg:20,open:[1670,1480],text:"牠要踏地了，跳過震波！",ground:true,wave:500,then:"giantStomp"}
   }
 };
 
@@ -708,19 +692,24 @@ function ch1GuardBoss(kind,extra={}){
   return {
     pose:"guard-"+kind,tex:"enemy-gargoyle",height:{mason:231,frame:218,headless:244}[kind],
     body:{w:128,h:184,oy:9},fly:false,onPlinth:false,
-    hp:{builder:560,mechanic:470,appraiser:360},soft:{mechanic:.86,appraiser:.72},
+    /* 接在序章第五關（2800）後面，三職業比例也相同 */
+    hp:{mason:{builder:2800,mechanic:2310,appraiser:1120},frame:{builder:2900,mechanic:2390,appraiser:1160},headless:{builder:3000,mechanic:2475,appraiser:1200}}[kind],soft:{mechanic:.86,appraiser:.72},
     left:106,right:1064,weaken:.13,weakest:.58,gap:[820,630],roar:680,mercy:280,heart:35,
     moves,moveParams,settleMs:kind==="mason"?2400:0,
     ...boss
   };
 }
-function ch1GuardBand(ctx,left,right,high,p){
-  const g=ctx.fx,w=right-left;
-  g.fillStyle(0xdd4446,.15+.28*p).fillRect(left,GROUND_Y-high,w,high+3);
-  g.lineStyle(2,0xffbabb,.55+.4*p).strokeRect(left,GROUND_Y-high,w,high+3);
+/* 半血以後會接第二下：同一次出手只接一次，預告短一點，破綻留到接完才給 */
+const CH1_CHAIN_WIND=780;
+function ch1Chain(ctx,a){
+  const to=ctx.cfg.then;
+  if(!to||a.chained||!ctx.v([0,1]))return false;
+  Object.assign(a,{chained:true,name:to,stage:"wind",t:0,left:undefined,right:undefined,impact:false,quick:CH1_CHAIN_WIND});
+  ctx.boss.setAngle(0);playCue("foe-warn");
+  return true;
 }
 function ch1GuardContact(ctx,left,right,high){
-  const h=ctx.hero.body;
+  const h=ctx.scene.heroHurtBox();
   return h.right>left&&h.left<right&&h.bottom>GROUND_Y-high&&h.top<GROUND_Y+4;
 }
 
@@ -731,23 +720,28 @@ QUEST_MOVES.masonHead={
     const p=Math.min(1,a.t/total);
     if(a.t<total-D.lock||a.landing===undefined)a.landing=Phaser.Math.Clamp(h.x,92,ctx.room.width-92);
     a.dir=Math.sign(a.landing-b.x)||a.dir;b.setFlipX(a.dir>0).setTint(0xffd4a8);
-    ctx.fx.fillStyle(0xff494d,.15+.37*p).fillEllipse(a.landing,GROUND_Y+1,D.half*2,22);
-    ctx.fx.lineStyle(3,0xffc3a0,.73).strokeEllipse(a.landing,GROUND_Y+1,D.half*2,22);
+    dangerSpot(ctx.fx,a.landing,GROUND_Y+1,D.half,22,p,a.t>=total-D.lock);
     ctx.say(D.text);
     if(a.t<total)return;
     a.stage="act";a.t=0;a.from=b.x+a.dir*85;a.y0=b.y+11;
     b.clearTint();ctx.hideWarn();playCue("foe-blade",.8);
   },
   act(ctx,a){
-    const D=ctx.cfg,s=ctx.scene,p=Math.min(1,a.t/D.flight);
+    const D=ctx.cfg,s=ctx.scene,p=Math.min(1,a.t/(a.bounced?D.bounce:D.flight));
     const x=Phaser.Math.Linear(a.from,a.landing,p),y=Phaser.Math.Linear(a.y0,GROUND_Y-22,p)-D.air*4*p*(1-p);
-    ctx.fx.lineStyle(3,0xffc3a0,.82).strokeEllipse(a.landing,GROUND_Y+1,D.half*2,22);
+    dangerSpot(ctx.fx,a.landing,GROUND_Y+1,D.half,22,a.bounced?p:1);
     if(s.textures.exists("guard-mason-head"))ctx.moveImage("guard-mason-head",x,y,53,a.dir<0,p*a.dir*6.5);
     else ctx.front.fillStyle(0xb49e81,1).fillCircle(x,y,22);
     if(p<1)return;
     s.fxDust(x,GROUND_Y+2,1.65,.75);s.fxShake(150,.004);playSfx("land",{hard:true});
     if(ch1GuardContact(ctx,x-D.half,x+D.half,D.high))ctx.hurt(D.dmg,x);
-    if(ctx.isCurrent(a))ctx.open("masonHead");
+    if(!ctx.isCurrent(a))return;
+    if(!a.bounced&&ctx.v([0,1])){ /* 半血以後：頭落地會再彈向主角一次 */
+      const to=Phaser.Math.Clamp(ctx.hero.x,x-300,x+300);
+      Object.assign(a,{bounced:true,t:0,from:x,y0:GROUND_Y-22,landing:Phaser.Math.Clamp(to,92,ctx.room.width-92)});
+      a.dir=Math.sign(a.landing-x)||a.dir;playCue("foe-warn");return;
+    }
+    ctx.open("masonHead");
   },
   open(ctx){ctx.boss.clearTint()}
 };
@@ -785,17 +779,17 @@ function ch1ClawSweep(ctx,a,p){
 const CH1_GUARD_STRIKE={
   open(ctx){ctx.boss.clearTint()},
   wind(ctx,a){
-    const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=ctx.v(D.wind),p=Math.min(1,a.t/total);
-    if(p<.58||a.left===undefined){
+    const D=ctx.cfg,b=ctx.boss,h=ctx.hero,total=a.quick||ctx.v(D.wind),p=Math.min(1,a.t/total);
+    if(p<(a.quick?.45:.58)||a.left===undefined){
       a.dir=Math.sign(h.x-b.x)||a.dir;b.setFlipX(a.dir>0);
       const x0=b.x-a.dir*D.near,x1=b.x+a.dir*D.reach;
       a.left=Math.min(x0,x1);a.right=Math.max(x0,x1);
     }
     b.setTint(p>.64?0xffb09b:0xffdac1);
-    ch1GuardBand(ctx,a.left,a.right,D.high,p);
+    dangerBand(ctx.fx,a.left,GROUND_Y-D.high,a.right-a.left,D.high+3,p);
     if(D.wave)for(const dir of [-1,1]){
       const x=b.x+dir*D.reach;
-      ctx.fx.lineStyle(2,0xffbaa8,.56+.3*p).lineBetween(x,GROUND_Y-7,dir>0?ctx.room.width:ctx.room.gate,GROUND_Y-7);
+      dangerArrows(ctx.fx,x+dir*30,dir>0?ctx.room.width-40:ctx.room.gate+40,dir,GROUND_Y-20,{k:.35+.65*p});
     }
     ctx.say(D.text);
     if(a.t<total)return;
@@ -818,14 +812,15 @@ const CH1_GUARD_STRIKE={
       ctx.front.lineStyle(5,0xffd69a,.62*(1-p)).strokeEllipse(b.x,GROUND_Y-55,D.reach*1.85,66);
     }else if(a.name==="lampSwing")ch1LampArc(ctx,a,p);
     else if(a.name==="frameGrab")ch1ClawSweep(ctx,a,p);
-    if(p>=1&&ctx.isCurrent(a))ctx.open(a.name);
+    if(p>=1&&ctx.isCurrent(a)&&!ch1Chain(ctx,a))ctx.open(a.name);
   },
   stepWave(ctx,w,_time,dt){
     const D=ctx.cfg,old=w.x;
     w.x+=w.dir*D.wave*dt/1000;
     const min=Math.min(old,w.x)-22,max=Math.max(old,w.x)+22;
     if(!w.hit&&ch1GuardContact(ctx,min,max,49)){w.hit=true;ctx.hurt(D.dmg,w.x-w.dir*32)}
-    ctx.fx.fillStyle(0xe7ad81,.92).fillTriangle(w.x-27,GROUND_Y+2,w.x+27,GROUND_Y+2,w.x,GROUND_Y-42);
+    /* 石刺一路往外頂：最前面最高，後面跟著縮回去 */
+    for(let i=2;i>=0;i--)dangerThorns(ctx.fx,w.x-w.dir*i*38-24,GROUND_Y+3,48,56-i*20,1-i*.3);
     return w.x>ctx.room.gate-40&&w.x<ctx.room.width+40;
   }
 };
