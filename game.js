@@ -2389,7 +2389,7 @@ function destroyGame(){
 }
 function recoverGame(){
   const now=Date.now();rebuildAt=rebuildAt.filter(t=>now-t<60000);
-  if(rebuildAt.length>=REBUILD_MAX){bootFailed();return}
+  if(rebuildAt.length>=REBUILD_MAX){LoopGuard.gaveUp=true;bootFailed();return}
   rebuildAt.push(now);
   rebuilding=true;
   try{destroyGame();startExplore(true)}catch(e){console.error(e);bootFailed()}finally{rebuilding=false}
@@ -8361,7 +8361,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*82),duration:650});
       if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
     }
-    const rise=() => {
+    const rise=()=>LoopGuard.must(() => {
       this.riseNow=null;
       if(spot)SaveLamp.respawn(this,spot);
       else if(this.mode==="battle")this.finish("倒下讀檔重打");
@@ -8375,7 +8375,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.syncHeroBody();this.suppressLandUntil=this.time.now+500;this.drawHud();
         this.fxPillar(this.hero.x,.9);playCue("hero-revive");this.tutMsg();
         setMsg("在城門口讀檔重生，不扣分，繼續探索。",true);}
-    };
+    });
     this.riseNow=rise; /* 倒下太久沒起來時的保險（loop-guard.js） */
     const up=lie?()=>HeroDown.whenLying(this,rise):rise; /* 半空倒下先落地躺好才起來 */
     if(this.mode==="battle"||typeof SaveLamp==="undefined")this.time.delayedCall(1600,up);
