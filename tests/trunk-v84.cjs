@@ -375,7 +375,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 800); await go('leap', 900, 355); await go('walk', 960); await go('leap', 1085, 245); await go('exit', 'ArrowRight', 'trunk-west');
   await go('walk', 560); await go('leap', 700, 362); await go('walk', 790); await go('leap', 960, 256); await go('exit', 'ArrowRight', 'trunk-upper');
   await go('exit', 'ArrowRight', 'trunk-east'); /* v93 上層迴廊右邊的地板缺口 */
-  await go('exit', 'ArrowLeft', 'trunk-hall');
+  await go('vault', 420, 225); await go('exit', 'ArrowLeft', 'trunk-hall'); /* 左半邊有試煉場缺口 */
   await go('drop', 'rest'); await go('climb', 'trunk-hall');
   await go('vault', 1090, 1290); await go('exit', 'ArrowRight', 'trunk-east'); /* 跳過歇腳間缺口 */
   await go('drop', 'trial-field'); await go('climb', 'trunk-east');
