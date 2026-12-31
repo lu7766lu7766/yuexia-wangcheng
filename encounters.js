@@ -6,18 +6,18 @@
 const ENCOUNTERS={
   /* 城門 */
   "bridge":{after:["1360sk 1500im",1340,1540]},
-  "court":{mobs:"760sk 1630im 1880im"},
+  "court":{mobs:"760sk 1600im 2130im"},
   "engine1":{after:["360sk 520im 760gr",220,940]},
   "engine2":{waves:["560im 680sk 800gr","420im 880sk"]},
   "engine3":{after:["400sk 760gr",270,940]},
   "belfry1":{after:["450sk 750im",270,900]},
-  "belfry2":{waves:["400ga 480im 570sk","760ga 900im"]},
+  "belfry2":{waves:["520ga 640im 760sk","760ga 900im"]},
   "belfry3":{after:["450sk 750ga",270,900]},
   "tower1":{after:["400im 800sk",270,900]},
-  "tower2":{waves:["420sk 590im 760ga","500im 900sk"]},
+  "tower2":{waves:["520sk 660im 800ga","500im 900sk"]},
   "tower3":{after:["420ga 760sk",270,900]},
   "water1":{after:["725im 890sk 560sk",300,940]},
-  "water2":{waves:["420im 500sk 610gr","520sk 900im"]},
+  "water2":{waves:["510im 600sk 700gr","520sk 900im"]},
   "water3":{after:["450im 800sk",270,900]},
   /* 主幹 */
   "trunk-east":{mobs:"640sk 990im 1420sk"},
@@ -133,7 +133,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
       if(appear){m.setData("appearUntil",s.time.now+500);m.setAlpha(.35);s.tweens.add({targets:m,alpha:1,duration:500});s.fxDust(m.x,GROUND_Y+2,1.2,.7)}
     });
   },
-  /* 第一波清光：喘一口氣，出第二波。站位離主角至少 220、離門 250（擠不下時先放寬離門，再放寬彼此的間隔）；Lv 3 起其中一隻是菁英 */
+  /* 第一波清光：喘一口氣，出第二波。站位離主角至少 220、離門 250（擠不下時先放寬離門，再放寬彼此的間隔），不出在主角過不去的石門另一邊；Lv 3 起其中一隻是菁英 */
   nextWave(){
     const wave=this.waveNext;this.waveNext=null;
     this.say0("第二波！");
@@ -141,7 +141,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
       this.waveTimer=null;
       const s=this.s,taken=[],doors=this.things.filter(t=>t.type==="door").map(t=>t.x);
       const mobs=wave.map(([home,kind],i)=>{
-        const fits=(x,door,apart)=>{const [a,b]=this.groundSpan(x);return b-a>=200&&x>=a+48&&x<=b-48&&Math.abs(x-s.hero.x)>=220&&taken.every(t=>Math.abs(t-x)>=apart)&&doors.every(d=>Math.abs(d-x)>=door)};
+        const fits=(x,door,apart)=>{const [a,b]=this.groundSpan(x);return !this.blocked(s.hero.x,x)&&b-a>=200&&x>=a+48&&x<=b-48&&Math.abs(x-s.hero.x)>=220&&taken.every(t=>Math.abs(t-x)>=apart)&&doors.every(d=>Math.abs(d-x)>=door)};
         let x;
         for(const [door,apart] of [[250,120],[250,60],[0,120],[0,0]]){
           for(let d=0;d<=1600&&x===undefined;d+=20)x=[home+d,home-d].find(v=>fits(v,door,apart));

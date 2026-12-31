@@ -121,7 +121,7 @@ const R3_UP = [{ jump: 2305, dir: 'left', until: 2200 }, { jump: 2165, dir: 'lef
 const R4 = [{ to: 2115 }, { wait: spikesDone('s1') }, { to: 1920 }, { wait: spikesDone('s2') }, { to: 1690 }, { wait: spikesDone('s3') }, { to: 1420 }, { jump: 1345, dir: 'left', until: 1150 },
   { to: 1105 }, { wait: spikesDone('s4') }, { to: 915 }, { wait: spikesDone('s5') }, { to: 620 }, { wait: spikesDone('s6') }, { to: 160 }];
 
-test('資料：Castle.check() 為空；沒有回音門、沒有按上的歇腳門；歇腳間走升降籠、每區都走得到', async t => {
+test('資料：Castle.check() 為空；沒有回音門、沒有按上的歇腳門；歇腳間走通路、每區都走得到', async t => {
   const page = await open(t);
   const r = await run(page, () => {
     const rest = new Set(), bad = [], into = [];
@@ -131,10 +131,10 @@ test('資料：Castle.check() 為空；沒有回音門、沒有按上的歇腳�
       if (d.type === 'door' && rest.has(d.to)) bad.push('按上的歇腳門 ' + k + '.' + d.id);
     }
     for (const z of Object.values(Castle.zones)) for (const k of Object.keys(z.rooms)) for (const o of Castle.openings(k))
-      if (rest.has(o.to)) { into.push(k + '→' + o.to); if (o.pass !== 'ride') bad.push('歇腳間入口不是升降籠 ' + k + '.' + o.id); }
+      if (rest.has(o.to)) { into.push(k + '→' + o.to); if (o.pass !== (k === 'court' || k === 'water3' ? 'hole' : 'ride')) bad.push('歇腳間入口的走法不對 ' + k + '.' + o.id); } /* v95 城門改成地板缺口：前庭掉下去、雙水池跳上去 */
     return { check: Castle.check(), bad, into: into.sort(), echoPart: !!ZONE_PARTS.echo, run: ['hall-r1', 'hall-r2', 'hall-r3', 'hall-r4'].filter(k => Castle.roomDef(k)?.built) };
   });
-  assert.deepEqual(r, { check: [], bad: [], into: ['ch1-fork→ch1-rest', 'court→court-rest', 'trunk-hall→rest'], echoPart: false, run: RUN });
+  assert.deepEqual(r, { check: [], bad: [], into: ['ch1-fork→ch1-rest', 'court→court-rest', 'trunk-hall→rest', 'water3→court-rest'], echoPart: false, run: RUN });
 });
 
 test('跳躍上限：坑扣掉移動平台與崩落石台後最寬 ≤190；每一階比下面高 ≤118', async t => {
