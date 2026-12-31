@@ -377,7 +377,7 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
       for (const k of Object.keys(z.rooms)) if (!seen.includes(k)) seen.push(k);
     }
     const prog = Castle.evalProgress('pro');
-    battleScene.quest.drink();
+    battleScene.quest.thing('spring').drink();
     return { seenHasRest, pct: prog.pct, total: prog.total, explored: prog.explored };
   });
   await page.waitForFunction(() => !!Castle.world().rest?.room, null, { timeout: 10000 });
