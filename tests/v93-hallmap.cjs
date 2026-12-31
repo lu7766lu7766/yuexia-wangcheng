@@ -366,6 +366,8 @@ test('手機 844×390 觸控：郵道銅台與棧道石階上得去，每個新�
   };
   await go(350); await leap(350, 360); await go(390); await leap(390, 255); await go(360); await leap(360, 145);
   await shot(page, 'm-21-hall6-steps');
+  /* 郵道裡的伏擊還沒收掉時缺口不放行（跳上去只會提示先打退）；等它結束再起跳，不然按著跳也不會跳第二次 */
+  await page.waitForFunction(() => !battleScene.quest.ambushOn);
   await hold(true);
   try { await page.waitForFunction(() => battleScene.quest.key === 'hall-5', null, { polling: 'raf', timeout: 10000 }); }
   catch (e) { assert.fail('跳不回暗管間：' + await run(page, () => { const s = battleScene, h = s.hero, q = s.quest; return JSON.stringify([q.key, Math.round(h.x), Math.round(h.body.bottom), h.body.blocked.down, BattleInput.jump, q.busy, QuestUi.open, Math.round(s.time.now - (q.edgeLockUntil || 0)), zoneWorld('pro-02').solved]); })); }
