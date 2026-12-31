@@ -493,6 +493,13 @@ const labelInside = page => page.evaluate(() => {
   const c = battleScene.game.canvas.getBoundingClientRect(), t = [...document.querySelectorAll('#me-drag-layer text')];
   return t.length > 0 && t.every(e => { const r = e.getBoundingClientRect(); return r.top >= c.top - 2 && r.bottom <= c.bottom + 2 && r.left >= c.left - 2 && r.right <= c.right + 2; });
 });
+test('擺錘、吊燈、地刺：全城沒有一個壓在落點、存檔燈、出口或向下的通路上', { timeout: 120000 }, async t => {
+  const { page } = await editor(t);
+  const out = await page.evaluate(() => Object.keys(ZONES.rooms).filter(k => !ZONES.rooms[k].arena && Castle.zoneOf(k)).flatMap(k => MapCheck.traps(MapCheck.context(k)).filter(i => i.level === 'red').map(i => k + '：' + i.text)));
+  /* 描述長廊那盞吊燈掛在往下的缺口旁：站在落點和存檔燈都不會觸發（驗收實測），看到它晃就走開，照原設計留著 */
+  assert.deepEqual(out.filter(s => !/^frames-r1：吊燈蓋住了下面往/.test(s)), []);
+  assert.deepEqual(await page.evaluate(() => MapCheck.reachOf({ type: 'run-blade', x: 0, len: 100, arc: 90 })[0].x2 - 100), await page.evaluate(() => RUN_BLADE.w), '檢查用的刀寬跟遊戲一樣');
+});
 const sees = (page, x, y) => page.evaluate(([x, y]) => { const v = battleScene.cameras.main.worldView; return x > v.x && x < v.right && y > v.y && y < v.bottom; }, [x, y]);
 const redTexts = page => page.locator('#me-issues li.red').allTextContents();
 
@@ -509,12 +516,12 @@ test('城牆外壁：畫面上下移得到、頂層石台拖・上移・存檔�
   assert.equal((await scrolls(page))[1], -560, '鏡頭上界是 −rise');
   await shot(page, 'wall-top-before');
 
-  /* 頂層石台往上拖 40：不會掉回 10，畫面停在原地 */
+  /* 頂層石台往上拖 40：不會掉回下面那一階，畫面停在原地 */
   const view = await scrolls(page);
-  await drag(page, [2520, -222], [2520, -262]);
-  assert.deepEqual((await moves(page))[0], { op: 'move', kind: 'step', at: { x1: 2440, x2: 2600, top: -230 }, to: { x1: 2440, x2: 2600, top: -270 } });
+  await drag(page, [2520, -252], [2520, -292]);
+  assert.deepEqual((await moves(page))[0], { op: 'move', kind: 'step', at: { x1: 2440, x2: 2600, top: -260 }, to: { x1: 2440, x2: 2600, top: -300 } });
   let g = await geometry(page);
-  assert.ok(hasRow(g.live, [2440, 2600, -270]) && !hasRow(g.live, [2440, 2600, -230]), JSON.stringify(g));
+  assert.ok(hasRow(g.live, [2440, 2600, -300]) && !hasRow(g.live, [2440, 2600, -260]), JSON.stringify(g));
   const after = await scrolls(page);
   assert.ok(Math.abs(after[0] - view[0]) < 3 && Math.abs(after[1] - view[1]) < 3, '重進後畫面停在原地 ' + [view, after]);
   assert.ok(await labelInside(page), '標示文字在畫面裡');
@@ -522,25 +529,23 @@ test('城牆外壁：畫面上下移得到、頂層石台拖・上移・存檔�
   /* ▲ 上移兩下、方向鍵一下 */
   await page.click('#me-tup'); await page.click('#me-tup'); await settled(page);
   await page.click('#me-tnudge'); await page.keyboard.press('ArrowUp'); await settled(page);
-  assert.equal((await moves(page))[0].to.top, -300);
-  assert.match(await page.textContent('#me-tinfo'), /高 770/);
-  assert.equal(await land(page, 2520, -380), -300, '人站得上搬高的石台');
-  /* 抬高 70 之後從下面那一階要二段跳：城門還拿不到，標紅 */
-  const lifted = await redTexts(page);
-  assert.ok(lifted.some(r => /要有二段跳.*還拿不到二段跳.*x=2520/.test(r)), lifted.join('｜'));
+  assert.equal((await moves(page))[0].to.top, -330);
+  assert.match(await page.textContent('#me-tinfo'), /高 800/);
+  assert.equal(await land(page, 2520, -410), -330, '人站得上搬高的石台');
+  assert.deepEqual(await redTexts(page), [], '旁邊有上下動的吊板，抬高 70 還是上得去');
   await stand(page, 2700);
   for (let i = 0; i < 3; i++) await pan(page, .75);
-  await press(page, [2520, -292]); await page.mouse.up(); await frames(page, 4);
+  await press(page, [2520, -322]); await page.mouse.up(); await frames(page, 4);
   await shot(page, 'wall-top-moved');
 
   /* 存檔 → 重開還在 */
   await page.click('#me-save');
   await page.waitForFunction(() => /存好了|沒有存成功/.test(document.getElementById('me-status').textContent));
   assert.match(await status(page), /存好了/);
-  assert.ok(fs.readFileSync(edits, 'utf8').includes('"top":-300'));
+  assert.ok(fs.readFileSync(edits, 'utf8').includes('"top":-330'));
   await page.reload(); await ready(page); await inRoom(page, 'outerwall'); await frames(page, 10);
   g = await geometry(page);
-  assert.ok(hasRow(g.live, [2440, 2600, -300]), JSON.stringify(g));
+  assert.ok(hasRow(g.live, [2440, 2600, -330]), JSON.stringify(g));
   await stand(page, 2700);
   for (let i = 0; i < 3; i++) await pan(page, .75);
   await shot(page, 'wall-top-reloaded');
@@ -563,28 +568,28 @@ test('城牆外壁：畫面上下移得到、頂層石台拖・上移・存檔�
   for (let i = 0; i < 3; i++) await pan(page, .75);
   await stand(page, 900);
   for (let i = 0; i < 3; i++) await pan(page, .75);
-  await press(page, [700, -222]); await page.mouse.up(); await settled(page);
+  await press(page, [700, -252]); await page.mouse.up(); await settled(page);
   await page.click('#me-tdelete'); await settled(page);
   const reds = await redTexts(page);
-  assert.ok(reds.some(r => /腳下沒有石台.*x=900/.test(r)), reds.join('｜'));
+  assert.ok(reds.some(r => /腳下沒有石台.*x=800/.test(r)), reds.join('｜'));
   await stand(page, 2700);
   assert.equal((await scrolls(page))[1], 0);
-  await page.locator('#me-issues li.red', { hasText: 'x=900' }).first().click();
+  await page.locator('#me-issues li.red', { hasText: 'x=800' }).first().click();
   await frames(page, 6);
-  assert.ok(await sees(page, 900, -250), '畫面帶到那裡 ' + await scrolls(page));
+  assert.ok(await sees(page, 800, -280), '畫面帶到那裡 ' + await scrolls(page));
   await shot(page, 'wall-float-red');
   await page.click('#me-undo'); await settled(page);
-  assert.deepEqual(await redTexts(page), lifted);
+  assert.deepEqual(await redTexts(page), []);
 
   /* 站在頂層按「＋石台」：出現在人附近、看得到，不會跑到下面 */
   await stand(page, 2700);
-  await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.quest.place(2000, -230); battleScene.face = -1; });
+  await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.quest.place(2000, -260); battleScene.face = -1; });
   await page.waitForFunction(() => battleScene.cameras.main.scrollY < -300 && battleScene.hero.body.blocked.down, null, { timeout: 30000 });
   const count = (await geometry(page)).steps.length;
   await page.click('#me-newstep'); await settled(page);
   const made = (await geometry(page)).steps.at(-1);
   assert.equal((await geometry(page)).steps.length, count + 1);
-  assert.equal(made[2], -340, made.join());
+  assert.equal(made[2], -370, made.join());
   await frames(page, 20);
   assert.ok(await sees(page, (made[0] + made[1]) / 2, made[2]) && await labelInside(page), '新石台看得到 ' + [made, await scrolls(page)]);
   await shot(page, 'wall-new-step');

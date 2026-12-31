@@ -26,7 +26,7 @@ function hallRunRooms(){
         crumble(800,880,250),crumble(960,1040,250),crumble(1120,1200,250),
         {type:"run-mover",id:"ferry",x1:1455,x2:1545,top:250,to:{x:80,top:228},period:1.8,pause:.8},
         {type:"run-blade",id:"blade1",x:1990,arc:20,period:2.6},
-        {type:"run-blade",id:"blade2",x:2560,arc:20,period:2.6,phase:.5},
+        {type:"run-blade",id:"blade2",x:2575,arc:16,period:2.6,phase:.5},
         candle("a",300),candle("b",1350),candle("c",660,250),candle("d",3050,250),candle("e",3440),
         decor("brazier",180),decor("brazier",3420),
         {type:"chest",id:"hall-r1-chest",x:1715,base:160},
@@ -149,7 +149,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&ZONES.rooms["hall-1"]){
       ready:hallShortcutOpen,needMsg:"信櫃還擋著，推倒它石台才伸得出來。"})]);
   Castle.setOpenings("pro-02","hall-r1",[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall3","right","hall-3","to-hall2"),
     hole("to-r2","up","hall-r2","to-r1",3220,[3400,GROUND_Y]),
-    hole("to-hall8","down","hall-8","short-hall",2890,[2750,GROUND_Y],{ready:hallShortcutOpen,needMsg:shortShut})]);
+    hole("to-hall8","down","hall-8","short-hall",2890,[2785,GROUND_Y],{ready:hallShortcutOpen,needMsg:shortShut})]);
   Castle.setOpenings("pro-02","hall-r2",[hole("to-r1","down","hall-r1","to-r2",140,[320,GROUND_Y]),
     hole("to-hall5","down","hall-5","to-r2",2620,[2450,GROUND_Y])]);
   Castle.setOpenings("pro-02","hall-r3",[hole("to-hall7","up","hall-7","to-r3",2760,[2620,GROUND_Y]),

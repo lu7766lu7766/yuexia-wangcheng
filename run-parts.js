@@ -6,7 +6,7 @@ const RUN_TRAP={ratio:.08,again:900,safe:1200,edge:40};
 const RUN_CRUMBLE={shake:.5,gone:3};
 const RUN_SPIKE={off:1.4,on:.9,warn:.4,height:30};
 const RUN_LAMP={sway:.6,gravity:2200,down:2.4,damage:60};
-const RUN_BLADE={w:32,up:8,down:40}; /* 比畫出來的刀刃（半寬 58）窄：擦到刀尖不算，抓準時機一定跳得過（v96 量過，舊的 46 連自動玩家都常被掃到） */
+const RUN_BLADE={w:42,up:8,down:40,art:58}; /* w＝會受傷的半寬，art＝畫出來的半寬：只有最外緣的刀尖擦過不算。上緣收到 8，看準了跳得過去 */
 
 /* 正式道具圖（assets/hd94/props/）。下面的像素位置照同資料夾的 size.json 與原圖量好寫死 */
 const RUN_PROPS="assets/hd94/props/";
@@ -234,7 +234,7 @@ function runBladePart(room,d){
   }
   runBake(s,"run-g-pivot",d.x,py,[-16,-16,32,32],g=>g.fillStyle(0x0b1020,1).fillCircle(0,0,13).lineStyle(3,0xc9a227,.9).strokeCircle(0,0,13)).setDepth(2.4);
   /* 掃過的範圍一直畫在地上：走進去以前就看得出危險 */
-  const span=Math.ceil(reach+RUN_BLADE.w+10);
+  const span=Math.ceil(reach+RUN_BLADE.art);
   runBake(s,"run-g-mark-"+span,d.x,floor+4,[-span-2,-3,span*2+14,6],g=>{
     g.lineStyle(3,0xe5654f,.55);
     for(let x=-span;x<span;x+=18)g.lineBetween(x,0,x+9,0);

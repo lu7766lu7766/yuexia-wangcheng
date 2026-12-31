@@ -74,7 +74,9 @@ async function stand(page, x) {
   await page.waitForFunction(() => {
     const c = battleScene.cameras.main, m = window.__cam ||= { x: -1, y: 0, n: 0 };
     m.n = Math.abs(c.scrollX - m.x) < .25 && Math.abs(c.scrollY - m.y) < .25 ? m.n + 1 : 0; m.x = c.scrollX; m.y = c.scrollY; /* 往上長的房間上下也要停 */
-    if (m.n < 8) return false;
+    /* 還要真的在主角該在的位置：電腦忙的時候連續幾格沒動不代表停好了 */
+    const want = c.clampX(battleScene.hero.x - c.followOffset.x - c.width / 2), dead = (c.deadzone?.width || 0) / 2 + 3;
+    if (m.n < 8 || Math.abs(c.scrollX - want) > dead) return false;
     window.__cam = null; return true;
   }, null, { polling: 'raf', timeout: 30000 });
 }

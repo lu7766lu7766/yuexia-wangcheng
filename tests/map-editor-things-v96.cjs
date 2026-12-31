@@ -74,7 +74,12 @@ test('怪：看得到每一波和出現區；拖、換種類、菁英、拿掉�
   await page.click('#me-newmob');
   await press(page, '#me-choose button[data-wave="1"]');
   const added = (await moves(page))[0];
-  assert.equal(added.op, 'add'); assert.equal(added.wave, 1); assert.equal(added.to.kind, 'merman');
+  assert.equal(added.op, 'add'); assert.equal(added.wave, 1); assert.equal(added.to.kind, 'skeleton');
+  /* 放在走進來一定會出現的地方，畫面也帶過去 */
+  const zone = await page.evaluate(() => battleScene.quest.data.things.find(t => t.type === 'run-course').waves[1].zone);
+  assert.ok(added.to.x < zone[0] - 200 || added.to.x > zone[1] + 200, added.to.x + ' 出現區 ' + zone);
+  assert.ok(await page.evaluate(x => { const v = battleScene.cameras.main.worldView; return x > v.x && x < v.right; }, added.to.x), '看得到新的怪');
+  assert.deepEqual(await page.locator('#me-issues li.red, #me-issues li.yellow').allTextContents(), [], '加一隻不會冒出提醒');
   const after = await wave(page, 1);
   assert.deepEqual(after.idx, [...before.idx, 205]);
   assert.deepEqual(after.mobs.slice(0, 5), before.mobs);

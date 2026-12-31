@@ -81,7 +81,7 @@ test('石門關著：走、跳、二段跳、狼、霧、蝙蝠都過不去', { 
 
 test('從左邊捷徑走過來：兩道門靠近就自己升起，不寫旗標', { timeout: 60000 }, async t => {
   const page = await open(t, { at: 'to-hall8' });
-  await put(page, 740); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(60); await page.keyboard.up('ArrowRight');
+  await put(page, 640); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(60); await page.keyboard.up('ArrowRight');
   assert.equal(await run(page, () => battleScene.quest.thing('bird-gate2').isOpen()), false, '還很遠就開了');
   await put(page, 1); await put(page, 700); await run(page, () => battleScene.quest.place(800, 300));
   await page.waitForFunction(() => battleScene.quest.thing('bird-gate2').isOpen(), null, { timeout: 5000 });

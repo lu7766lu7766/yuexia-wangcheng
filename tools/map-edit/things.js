@@ -13,8 +13,9 @@ const airborne=kind=>MapCheck.AIRBORNE.test(kind);
 const mobName=kind=>MapCheck.MOB_NAME[kind]||"怪";
 const thingName=(type,name)=>type==="run-decor"?DECOR_NAME[name]||"擺設":MapCheck.nameOf(type);
 /* 怪在畫面上的位置：走路的看腳，會飛的看中心（沒寫高度＝遊戲預設的高度） */
-const mobY=m=>m.top??(!airborne(m.kind)?GROUND:m.kind==="spider"?132:m.kind==="portrait"?GROUND-28:GROUND-118);
-const mobBox=m=>{const y=mobY(m);return airborne(m.kind)?{x1:m.x-26,x2:m.x+26,y1:y-30,y2:y+30}:{x1:m.x-26,x2:m.x+26,y1:y-68,y2:y}};
+const diver=kind=>kind==="merman"; /* 魚人不用站地面（坑裡也行），但人在地面高度，框照走路的畫 */
+const mobY=m=>m.top??(!airborne(m.kind)||diver(m.kind)?GROUND:m.kind==="spider"?132:m.kind==="portrait"?GROUND-28:GROUND-118);
+const mobBox=m=>{const y=mobY(m);return airborne(m.kind)&&!diver(m.kind)?{x1:m.x-26,x2:m.x+26,y1:y-30,y2:y+30}:{x1:m.x-26,x2:m.x+26,y1:y-68,y2:y}};
 function thingBox(t){
   const a=MapEdits.anchor(t),y=a.y;
   if(t.type==="run-spikes")return {x1:t.x1,x2:t.x2,y1:y-30,y2:y+6};
@@ -101,6 +102,7 @@ root.MapThings=function(api,stage){
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("preserveAspectRatio","none");
   layer.append(svg);document.body.append(layer);
   let box=null,sel=null,hover=null,drag=null,choosing="",drawn="",last=0,pointer={x:0,y:0};
+  let focus=null;
   const $=id=>box.querySelector("#"+id);
   const scene=()=>battleScene;
   const isRun=room=>!!room&&!room.arena&&(room.things||[]).some(t=>t.type==="run-course");
@@ -205,11 +207,21 @@ root.MapThings=function(api,stage){
     return {x:clamp(round(h.x+face*140),40,width()-40),foot:Math.min(GROUND,h.body.bottom)};
   }
   function select(key){api.deselectWall();choosing="";sel={room:api.key(),key}}
+  /* 新的怪放哪裡：跟同一波的夥伴同一層、離出現區兩頭都超過 200（不然走進來時不會出現）、腳下有地、不疊在別隻身上 */
+  function place(wave,kind){
+    const w=waves()[wave],mates=w.mobs.filter(m=>!m[3]?.off),near=MapCheck.PACK.near+20,W=width();
+    const top=mates.find(m=>!airborne(m[1]))?.[3]?.top??GROUND,gaps=api.room().gaps||[],mid=mates.length?mates.reduce((n,m)=>n+m[0],0)/mates.length:W/2;
+    const ok=x=>x>=60&&x<=W-60&&(x<=w.zone[0]-near||x>=w.zone[1]+near)&&!mates.some(m=>Math.abs(m[0]-x)<50)&&
+      (airborne(kind)||(top===GROUND?!gaps.some(g=>x>g.from-30&&x<g.to+30):steps().some(p=>p.top===top&&x>=p.x1+30&&x<=p.x2-30)));
+    let best;for(let x=60;x<=W-60;x+=10)if(ok(x)&&(best===undefined||Math.abs(x-mid)<Math.abs(best-mid)))best=x;
+    if(best!==undefined)return {x:best,...(!airborne(kind)&&top!==GROUND&&{top})};
+    const {x,foot}=spot(),at=surfaces(x).find(s=>s>=foot-20)??GROUND; /* 找不到好位置就放在人旁邊，檢查會提醒 */
+    return {x,...(!airborne(kind)&&at!==GROUND&&{top:at})};
+  }
   function addMob(wave){
-    const kind=(api.room().foes||[])[0],{x,foot}=spot();if(!kind||!waves()[wave])return;
-    const to={x,kind,elite:false};
-    if(!airborne(kind)){const top=surfaces(x).find(s=>s>=foot-20)??GROUND;if(top!==GROUND)to.top=top}
-    stage.release(); /* 新的怪放在人旁邊 */
+    const foes=api.room().foes||[],kind=foes.find(k=>!airborne(k))||foes[0];if(!kind||!waves()[wave])return;
+    const to={kind,elite:false,...place(wave,kind)};
+    focus={x:to.x,y:to.top??GROUND}; /* 重進房間以後，畫面帶到新的怪那邊 */
     select("m:"+wave+":"+waves()[wave].mobs.length);
     api.change(api.key(),edits=>edits.push({op:"add",kind:"mob",wave,to}));
     api.render();$("me-onudge").focus({preventScroll:true});
@@ -441,7 +453,10 @@ root.MapThings=function(api,stage){
     },
     /* 怪和東西改了就要重進房間（牆不用，石台由 drag.js 看） */
     sig(key){return JSON.stringify((MAP_EDITS[key]?.edits||[]).filter(e=>e.kind==="mob"||e.kind==="thing"))},
-    entered(same){cancel();choosing="";if(!same)sel=null}
+    entered(same){
+      cancel();choosing="";if(!same)sel=null;
+      if(focus&&same)stage.scrollTo(focus.x-stage.cam().width/2,focus.y-stage.cam().height/2);focus=null;
+    }
   };
   return instance;
 };

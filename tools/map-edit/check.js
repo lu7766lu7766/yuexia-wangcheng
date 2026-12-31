@@ -57,12 +57,13 @@ const AIRBORNE=/^(imp|grimoire|gargoyle|raven|ghost|snakehead|merman|portrait|sp
 const PACK={total:[10,20],wave:[2,7],elite:1,edge:40,near:200};
 const TRAP=/^run-(spikes|blade|lamp|crumble|mover)$/;
 /* 陷阱會占到哪裡：一段或幾段 {x1,x2,y}（y＝它所在的高度）。移動台是兩頭 */
+const BLADE=42; /* 擺錘刀會受傷的半寬，跟 run-parts.js 的 RUN_BLADE.w 一樣 */
 const reachOf=t=>{
   if(t.type==="run-mover"){const top=t.top??GROUND,dx=t.to?.x||0;return [{x1:t.x1,x2:t.x2,y:top},{x1:t.x1+dx,x2:t.x2+dx,y:t.to?.top??top}]}
   if(t.type==="run-spikes"||t.type==="run-crumble")return [{x1:t.x1,x2:t.x2,y:t.top??GROUND}];
   const floor=t.floor??GROUND;
   if(t.type==="run-lamp")return [{x1:t.x-56,x2:t.x+56,y:floor}];
-  const len=t.len??floor-48-(t.y??24),half=Math.round(len*Math.sin((t.arc??20)*Math.PI/180))+46;
+  const len=t.len??floor-48-(t.y??24),half=Math.round(len*Math.sin((t.arc??20)*Math.PI/180))+BLADE;
   return [{x1:t.x-half,x2:t.x+half,y:floor}];
 };
 
@@ -75,20 +76,24 @@ const MapCheck={
     const out=[],all=ctx.waves.flatMap(w=>w.mobs),
       add=(code,text,extra)=>out.push({level:"red",code,room:ctx.key,text,tag:extra?.mob?[extra.mob.wave,extra.mob.i??"",extra.x].join(","):"",...extra});
     const elites=all.filter(m=>m.elite).length;
-    if(all.length<PACK.total[0]||all.length>PACK.total[1])add("mob-total","這間有 "+all.length+" 隻怪，要 "+PACK.total.join("～")+" 隻。");
+    if(all.length<PACK.total[0]||all.length>PACK.total[1])add("mob-total","這間有 "+all.length+" 隻怪，要 "+PACK.total.join("～")+" 隻。"+(all.length>PACK.total[1]?"請拿掉幾隻。":"請再加幾隻。"));
     if(elites!==PACK.elite)add("mob-elite","這間要剛好一隻菁英（現在 "+elites+" 隻）。");
     ctx.waves.forEach((w,n)=>{
       const name="第 "+(n+1)+" 波",mid=(w.zone[0]+w.zone[1])/2;
       const at=m=>({x:m.x,top:(m.top??GROUND)-90,box:{x1:m.x-26,x2:m.x+26,top:(m.top??GROUND)-90,bottom:m.top??GROUND},mob:{wave:n,i:m.i}}),
         say=(code,m,what)=>add(code,name+"的"+(MOB_NAME[m.kind]||"怪")+what+"（x="+m.x+"）。",at(m));
-      if(w.mobs.length<PACK.wave[0]||w.mobs.length>PACK.wave[1])add("mob-wave",name+"有 "+w.mobs.length+" 隻，一波要 "+PACK.wave.join("～")+" 隻。",{x:mid,top:200,mob:{wave:n}});
+      if(w.mobs.length<PACK.wave[0]||w.mobs.length>PACK.wave[1])add("mob-wave",name+"有 "+w.mobs.length+" 隻，一波要 "+PACK.wave.join("～")+" 隻。"+(w.mobs.length>PACK.wave[1]?"請拿掉幾隻，或改加到別的波。":"請再加幾隻。"),{x:mid,top:200,mob:{wave:n}});
       else if(w.mobs.filter(m=>Math.abs(m.x-mid)>PACK.near).length<PACK.wave[0])add("mob-near",name+"的怪站得離出現區中間太近，走進來時不會出現（至少兩隻要站遠一點）。",{x:mid,top:200,mob:{wave:n}});
       for(const m of w.mobs){
         if(ctx.foes&&!ctx.foes.includes(m.kind))say("mob-kind",m,"不能用，這間沒有載入這種怪");
         if(m.x<PACK.edge||m.x>ctx.width-PACK.edge)say("mob-outside",m,"跑出房間了");
+        /* 遊戲不會把怪生在人的旁邊（run-course：200 以內略過）：從哪一頭走進來會少這一隻，逐隻講 */
+        const L=Math.abs(m.x-w.zone[0])<=PACK.near,R=Math.abs(m.x-w.zone[1])<=PACK.near;
+        if(L||R)out.push({level:"yellow",code:"mob-close",room:ctx.key,...at(m),tag:[n,m.i,m.x].join(","),
+          text:name+"的"+(MOB_NAME[m.kind]||"怪")+"離出現區太近：從"+(L&&R?"兩邊":L?"左邊":"右邊")+"走進來時，這隻不會出現。請搬到離出現區 "+(PACK.near+10)+" 以外（x="+m.x+"）。"});
         if(AIRBORNE.test(m.kind))continue;
         if(m.top!==undefined){if(!(ctx.steps||[]).some(p=>p.top===m.top&&m.x>=p.x1+10&&m.x<=p.x2-10))say("mob-float",m,"腳下沒有石台，會浮在半空")}
-        else if((ctx.gaps||[]).some(g=>m.x>g.from&&m.x<g.to))say("mob-pit",m,"站在坑裡");
+        else if((ctx.gaps||[]).some(g=>m.x>g.from&&m.x<g.to))say("mob-pit",m,"站在坑裡，請搬到地面上");
       }
     });
     return out;
@@ -110,7 +115,8 @@ const MapCheck={
         if(exit)push("red","trap-exit",name+"壓在"+exit.label+"上",p);
         const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&level(GROUND)&&hit(h.from,h.to));
         if(hole)push("red","trap-hole",name+"蓋住了"+hole.label,p);
-        if(Number.isFinite(ctx.lamp)&&level(GROUND)&&hit(ctx.lamp-30,ctx.lamp+30))push("red","trap-lamp",name+"壓在存檔燈上",p);
+        if(Number.isFinite(ctx.lamp)&&level(GROUND)&&hit(ctx.lamp-30,ctx.lamp+(/^run-(blade|lamp|spikes)$/.test(t.type)?40+HERO:30))) /* 倒下回來站在燈的右邊 40 */
+          push("red","trap-lamp",name+"壓在存檔燈上",p);
       }
       if(t.type==="run-mover"){
         const others=[...solid,...movers.filter(o=>o!==t).flatMap(o=>reachOf(o).map(p=>({x1:p.x1,x2:p.x2,top:p.y})))];

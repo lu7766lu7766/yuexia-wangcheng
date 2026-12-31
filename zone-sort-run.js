@@ -107,7 +107,7 @@ function sortRunRooms(){
           {zone:[1360,1700],mobs:[[1000,"imp"],[640,"skeleton"],[900,"gargoyle"]]},
           {zone:[800,1120],mobs:[[260,"mimic"],[180,"imp"],[600,"clockwork"]]}]},
         {type:"run-blade",id:"blade1",x:1150,arc:20,period:2.6},
-        {type:"run-blade",id:"blade2",x:480,arc:20,period:2.4,phase:.5},
+        {type:"run-blade",id:"blade2",x:420,arc:16,period:2.4,phase:.5},
         candle("a",2280,140),candle("b",1870,250),candle("c",1590,360),candle("d",960),
         decor("candelabra",2380),decor("banner",1180,150),decor("big-gear",70,0,.3),
         {type:"chest",id:"sort-r4-chest",x:130},

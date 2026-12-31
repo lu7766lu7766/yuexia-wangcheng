@@ -110,13 +110,13 @@ test('搬動、上移主角腳下的石台：人跟著走、鏡頭不往下掉�
   /* 往上長的房間：人在頂層，拖高腳下那一座，鏡頭跟著上去、不掉回地面 */
   await goRoom(page, 'outerwall');
   await stand(page, 2700);
-  await put(2580, -230);
+  await put(2580, -260);
   await page.waitForFunction(() => battleScene.cameras.main.scrollY < -300);
   await page.evaluate(() => document.activeElement?.blur());
   await frames(page, 40);
-  await drag(page, [2460, -222], [2460, -262]);
+  await drag(page, [2460, -252], [2460, -292]);
   const [hx, hy, camY] = await hero(page);
-  assert.ok(Math.abs(hx - 2580) <= 2 && hy === -270 && camY < -300, '人和鏡頭都在上面 ' + [hx, hy, camY]);
+  assert.ok(Math.abs(hx - 2580) <= 2 && hy === -300 && camY < -300, '人和鏡頭都在上面 ' + [hx, hy, camY]);
   await shot(page, 'ride-wall-top');
 });
 
