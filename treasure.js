@@ -79,6 +79,7 @@ const Treasure={
  summon(s){
   const q=s.quest,go=()=>{if(s.quest===q&&!s.dead&&!s.imp)this.spawnImp(s)};
   if(s.textures.exists("foe-imp-s"))return go();
+  if(typeof Castle!=="undefined"&&q?.key)Castle.spareRoom(s,q.key);
   s.loadSceneImage("foe-imp-s",foeFile("imp",true)).then(go);
  },
  spawnImp(s){
