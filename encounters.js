@@ -92,9 +92,9 @@ const ENCOUNTERS={
 };
 /* 怪的血依區遞增。設計稿原本 1.0～1.75，實測一組不到 4 秒，整體提高到 1.6～2.3（近戰 2～4 下倒，法球 5～8 下）。石像類與菁英本來就有自己的血量，不乘 */
 const ENCOUNTER_HP={"pro-01":1.6,trunk:1.6,"pro-02":1.8,"pro-03":2,"pro-04":2.1,"pro-05":2.2,"ch1-stack":2.3,"ch1-frames":2.3,"ch1-giant":2.3,"ch1":2.3};
-const encounterHp=roomKey=>(typeof Castle!=="undefined"&&ENCOUNTER_HP[Castle.zoneOf(roomKey)])||1;
-/* 房裡的小怪比長廊的兇一點（練習怪不算）：看得遠、追得快、出手時往前撲、預警中不會被普攻打退（重擊與魔法照樣打斷） */
-const MOB_TUNE={chase:480,speed:135,strike:118,hit:100,lunge:150,gap:750,dmg:10,orbKnock:.15,orbStun:40}; /* orb＝鑑定師的法球：只頓一下、退得少，怪會逼上來 */
+const encounterHp=roomKey=>1.2*((typeof Castle!=="undefined"&&ENCOUNTER_HP[Castle.zoneOf(roomKey)])||1); /* 1.2：v95 出招中打得斷以後補回來的血，難度才跟以前差不多 */
+/* 房裡的小怪比長廊的兇一點（練習怪不算）：看得遠、追得快、出手時往前撲、出招中被打到會中斷，之後短時間硬撐（flinch.js） */
+const MOB_TUNE={chase:480,speed:135,strike:118,hit:100,lunge:150,gap:650,dmg:11,orbKnock:.15,orbStun:40}; /* orb＝鑑定師的法球：只頓一下、退得少，怪會逼上來 */
 /* 最多兩隻同時預警，而且不在同一瞬間起手 */
 const WARN={most:2,gap:220};
 /* 遠距魔書：停在一段距離外，亮紅光後丟一發打得碎的咒彈 */
@@ -168,7 +168,6 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
 
 if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.prototype,{
   mobTune(m){return this.mode==="quest"&&!m.getData("practice")?MOB_TUNE:null},
-  mobPoised(m){return !!this.mobTune(m)&&!m.elite&&this.time.now<(m.getData("telegraphUntil")||0)},
   canWarn(m,time){
     if(time-(this.warnStartAt||-1e9)<WARN.gap&&time>=(this.warnStartAt||0))return false;
     let busy=0;

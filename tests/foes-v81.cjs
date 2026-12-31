@@ -167,7 +167,7 @@ test('石骨兵與滾石蟲：房間抓圖、真姿勢、破綻、菁英和掉�
     bug.stoneAct = { stage: 'go', dir: -1, age: 0 };
     const shell = hit(bug, bug.x + 60, -1);
     const shellUltimate = hit(bug, bug.x + 60, -1, { ultimate: true });
-    bug.stoneAct.stage = 'rest';
+    bug.stoneAct = { stage: 'rest', dir: -1, age: 0 }; /* 大絕打得斷滾動（v95），這裡重新擺成露肚子 */
     const belly = hit(bug, bug.x + 60, -1);
     const loot = ['boneguard', 'rollbug'].map(kind => [lootTable(kind, { job: S.job }).length, lootTable(kind, { job: S.job, elite: true }).length]);
     return { names: names.sort(), feet, stand, dodge, front, back, breaking, exposed, shell, shellUltimate, belly, loot, elite: guard.elite.name };

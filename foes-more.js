@@ -93,7 +93,7 @@ const MORE_STEP={
     const a=S.a,h=s.hero,d=S.def;
     if(!a){
       const dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
-      if(gap<=240&&gap>24&&s.moreLevel(m,110)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*270)},1.25);
+      if(gap<=240&&s.moreLevel(m,110)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*270)},1.25);
       s.moreChase(m,time,slow,{near:34,speed:d.speed,frame:95});
       return;
     }
@@ -463,7 +463,7 @@ const MORE_STEP={
   quill(s,m,S,time,dt,slow){
     const a=S.a,h=s.hero,dx=h.x-m.x,gap=Math.abs(dx),dir=Math.sign(dx)||1;
     if(!a){
-      if(gap<=250&&gap>20&&s.moreLevel(m,100)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*160)},1.0);
+      if(gap<=250&&s.moreLevel(m,100)&&s.moreReady(m,time))return s.moreWind(m,dir,{to:s.moreClamp(m,m.x+dir*160)},1.0);
       s.moreChase(m,time,slow,{near:96,speed:S.def.speed,frame:175});
       return;
     }
@@ -643,6 +643,7 @@ const MORE_SCENE={
       m.body.setVelocityY(0);m.y=S.perch.top-S.foot;m.x=Phaser.Math.Clamp(m.x,S.perch.x1+S.bw/2,S.perch.x2-S.bw/2);
     }
     if(this.physics.world.isPaused)return this.moreRedraw(m,S);
+    if(this.stepFlinch(m,dt*slow))return; /* 撲到一半被打下來（flinch.js） */
     if(time<m.getData("lockUntil"))return this.moreRedraw(m,S);
     if(!S.perch&&!S.hang&&!S.pit&&!S.arc&&!S.def.fly&&S.def!==MORE_FOES.portrait&&m.body.blocked.down)S.floor=m.body.bottom;
     this.moreGreet(m,S);

@@ -92,6 +92,7 @@ const PRECACHE = [
   "foes-more-art.js?v=95",
   "foes-more.js?v=95",
   "encounters.js?v=95",
+  "flinch.js?v=95",
   "music.js?v=95",
   "pwa.js?v=95",
   "lore.js?v=95",

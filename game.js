@@ -8188,13 +8188,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }else if(blocked){return}
     else if(m.elite&&impact!=="proc"&&!this.breaking&&stage!==2&&(m.elite.armor||m.elite.act&&m.elite.act.stage!=="rest")){
       this.fxSpark(m.x-face*24,m.body.center.y,.7,0xffe2a0,.5); /* 撐住了：照樣扣血，但打不退、打不斷 */
-    }else if(impact!=="proc"&&stage!==2&&!hit?.spell&&this.mobPoised?.(m)){
-      this.fxSpark(m.x-face*24,m.body.center.y,.6,0xffe2a0,.45); /* v94 出手中：照樣扣血，但打不退 */
+    }else if(impact!=="proc"&&!this.foeFlinch(m,face,hit)){
+      this.fxSpark(m.x-face*24,m.body.center.y,.6,0xffe2a0,.45); /* v95 連續被打斷幾次後會硬撐一招：照樣扣血，但打不退（flinch.js） */
     }else if(impact!=="proc"){
       if(m.elite)this.breakElite(m);
       const orb=this.cfg.jobKey==="appraiser"&&!hit?.spell&&this.mobTune?.(m),kb=orb?orb.orbKnock:1; /* v94 房裡小怪不會被法球一路推著走 */
-      m.play(m.getData("pre")+"-hurt",true);
-      m.setData("lockUntil",this.time.now+(orb?orb.orbStun:200));
+      m.play(m.getData("pre")+"-hurt",true);if(m.more)m.more.shown=null;
+      m.setData("lockUntil",this.time.now+(m.flinch?.now===this.time.now?FLINCH.stun:orb?orb.orbStun:200));
       if(this.magicBlast&&!this.fxReduced){ /* 被炸得往後仰，再站回來 */
         m.recoil?.stop();m.lean=face*[9,11,18][stage]; /* 角度每幀由敵人更新處重設，後仰量另外記 */
         m.recoil=this.tweens.add({targets:m,lean:0,duration:[210,230,320][stage],ease:"Back.Out"});
@@ -8702,12 +8702,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           if(T)m.setVelocityX((Math.sign(dx)||1)*T.lunge*slow);
           /* gargoyle 保留 210ms 攻擊判定以維持架構師 240ms 爆衝無敵窗（tests/dash.cjs）；其餘小怪使用 320ms 預警 */
           const atkDelay=m.getData("pre")==="gargoyle"?210:320;
+          const swing=m.swing=(m.swing||0)+1; /* 被打斷就換號，這一下不算（flinch.js） */
           m.setData("lastAtk", time);
           m.setData("telegraphUntil", time + atkDelay);
           m.setTint(0xff8088);
           m.play(m.getData("pre")+"-attack", true);
           m.setData("lockUntil", time + atkDelay + 140);
           this.time.delayedCall(atkDelay, () => {
+            if(m.swing!==swing)return;
             if (m.active&&!m.getData("dead")) m.clearTint();
             if (m.body?.enable && Math.abs(this.hero.x - m.x) < (T?T.hit:88) && this.heroInReach(m,15)){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
