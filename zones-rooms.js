@@ -1000,7 +1000,7 @@ Object.assign(ZONES.rooms,{
   /* ---------- 機房一：光＋鐘 ---------- */
   engine1:{name:"內門機房・升光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine1",show:"m2",secs:[6,10],
     afterMobs:{mobs:[[360,"skeleton"],[520,"imp"]],range:[270,940]},
-    goal:"目標：讓月光照到高處的光石",doneGoal:"目標：走進下一間",
+    goal:"目標：讓月光照到高處的光石",doneGoal:()=>zoneEngineDone()?"目標：走進守衛廳":"目標：走進下一間",
     intro:"日鐘一敲，升降台載著鏡子上去，沒多久又降回來。",doneText:"光石亮了，石門開了。",
     keeperTalk:["不錯。下一間得跟水打交道。"],
     hints:[{at:40,text:"升降台不會等人。敲鐘之前，先想光要走哪條路。",glow:"m2"},

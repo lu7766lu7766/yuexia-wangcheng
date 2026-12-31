@@ -150,7 +150,7 @@ const ENGINE = [
 ];
 /* v92 城門矮拱：大門旁的石座拿獸印（用遊戲自己的走路與按上），化成狼從石座這一頭鑽過去 */
 async function arch(page) {
-  await T(page, 'clear'); await T(page, 'walk', 815); await T(page, 'step', 30); await T(page, 'use', 'ability-wolf');
+  await T(page, 'walk', 815); await T(page, 'step', 30); await T(page, 'use', 'ability-wolf'); /* 不清怪：右半邊的怪隔著歇腳間缺口，追過去會掉下去 */
   await run(page, () => T.wake());
   await page.waitForFunction(() => battleScene.quest.phase === 'explore', null, { timeout: 15000 });
   await run(page, () => battleScene.loadFormArt('wolf'));
@@ -194,7 +194,7 @@ for (const job of JOBS) test('v83 全程：' + job + ' 除了城門矮拱化一�
   await square(page, lap); await lap('廣場與對戰');
   const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
   assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
-  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '往前庭走'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'engine1'); await run(page, () => T.freeze()); await enter(page, 'court', 'side-engine');
+  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '往前庭走'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'engine1'); await run(page, () => T.freeze()); await enter(page, 'court', 'side-engine'); await T(page, 'walk', 1860); await T(page, 'hop', 1640);
   /* 電報機收到第一封回信 */
   await T(page, 'until', ["T.q().phase==='explore'", 900]); await T(page, 'walk', 700); await T(page, 'use', 'telegraph'); await T(page, 'talkThrough');
   assert.ok((await world(page)).solved.includes('reply'));

@@ -153,7 +153,7 @@ test('A.4／A.6：怪物保留原 spawnIdx；CastleRun.reset 與鳳凰羽恢復�
       name: '怪物測試房', width: 1170, bg: 'z-bg-tower', ledge: 'stone', gaps: [], platforms: [],
       mobs: [[420, 'skeleton'], [760, 'skeleton']], goal: '', intro: '', hints: [], things: []
     };
-    Castle.registerRoom('pro-01', 'mob-lab', { name: '怪物測試房', grid: { x: -8, y: 4, w: 1, h: 1 } });
+    Castle.registerRoom('pro-01', 'mob-lab', { name: '怪物測試房', grid: { x: -3, y: 4, w: 1, h: 1 } });
     Castle.markMobKilled('mob-lab', 0);
     Castle.markPhoenixUsed('pro-01');
     Zones.enter('mob-lab', '');

@@ -1968,7 +1968,7 @@ if(typeof Castle!=="undefined"){
         {id:"to-tower",dir:"up",to:"tower1",at:"to-court",pass:"hole",x:1325,land:[1130,GROUND_Y]}, /* 三階石台跳進城樓 */
         {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
         {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"hole",x:1760,land:[1640,GROUND_Y]}, /* 地板口掉進歇腳間 */
-        {id:"gate",dir:"right",to:"engine1",at:"back",kind:"door",need:"gate",needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
+        {id:"gate",dir:"right",to:"engine1",at:"back",kind:"door",ready:()=>zoneCityFlag("gate")||zoneEngineDone(),needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
         {id:"side-engine",dir:"right",to:"engine1",at:"to-court",grate:true,ready:()=>zoneEngineDone(),needMsg:"側廊的鐵柵還關著。內門機房的機關解完才會開。",toX:80,toY:GROUND_Y}, /* 機房解完，右邊的側廊也通了 */
         /* 鑰匙捷徑：只能從上面掉回前庭（水道那條改走歇腳間） */
         {id:"cut-tower",dir:"up",to:"tower3",at:"short-tower",pass:"hole",arriveOnly:true,x:2300,needMsg:"望塔的地板口：只能從上面下來。",land:[2300,GROUND_Y]},
