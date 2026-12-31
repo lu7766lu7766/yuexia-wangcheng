@@ -141,7 +141,7 @@ test('連續換角：舊角色貼圖與動畫釋放、每站 ≤210 MB、換回�
       assert.ok(r.used.includes(sheet + '-charge'), row.hero + ' 聚氣 ' + r.used);
     }
     if (job === 'mechanic') {
-      assert.deepEqual(r.magicUsed, ['hero42-' + row.hero + '-atk2'], row.hero + ' 瞬殺全程用同一套角色圖');
+      assert.ok(r.magicUsed.length && r.magicUsed.every(k => /^-atk[23]$/.test(k.replace('hero42-' + row.hero, ''))), row.hero + ' 瞬殺全程用同一套角色圖 ' + r.magicUsed); /* v94 橫掃接上挑 */
       assert.ok(r.blinked > 100, row.hero + ' 瞬殺 ' + r.blinked);
     }
   }

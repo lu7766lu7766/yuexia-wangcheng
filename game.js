@@ -3691,6 +3691,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         let fw = Math.floor(img.width / frames), fh = img.height;
         if (fh > expect * 1.6) { fw = expect; fh = expect; } /* grid 排版 */
         this.textures.addSpriteSheet(key, img, { frameWidth: fw, frameHeight: fh });
+        this.textures.remove(raw); /* 切好幀就不用原圖了，留著會多佔一份顯示記憶體 */
         return;
       }
     }
