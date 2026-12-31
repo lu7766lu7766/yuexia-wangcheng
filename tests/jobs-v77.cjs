@@ -24,7 +24,7 @@ const play = async (page, job = 'builder', calm = true) => {
 };
 const ready = (page, job) => page.waitForFunction(j => battleScene?.sys.isActive() && battleScene.cfg?.jobKey === j && battleScene.hero?.body.blocked.down, job, { timeout: 60000 });
 /* 學生只能在歇腳間換職業 */
-const rest = async page => { await page.evaluate(() => enterRest()); await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 }); };
+const rest = async page => { await page.evaluate(() => enterRest()); await page.waitForFunction(() => atSpring() && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 }); };
 const blocked = page => page.evaluate(() => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); });
 
 test('v94 新遊戲第一次進歇腳間就能換職業；離開歇腳間就不能換；舊的 jobPass 紀錄照樣讀寫', { timeout: 120000 }, async t => {
@@ -35,7 +35,7 @@ test('v94 新遊戲第一次進歇腳間就能換職業；離開歇腳間就不�
     enterRest(); return out;
   });
   assert.deepEqual(r, { before: [false, false], blocked: true });
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 });
+  await page.waitForFunction(() => atSpring() && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 });
   assert.equal(await blocked(page), false, '什麼守衛都還沒打，也能換');
   await page.evaluate(() => closeJobPanel());
   const old = await page.evaluate(() => {

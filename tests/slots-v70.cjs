@@ -99,14 +99,14 @@ test('v70 換職業沿用同一局進度（在歇腳間的月光泉換）；重�
   await play(page);
   await page.evaluate(() => { S.lit.push('pro-01'); S.hero.lv = 5; save(); });
   await page.click('#btnMenu'); assert.equal(await page.locator('#menuJob').isVisible(), false, 'v80 學生改到歇腳間換職業');
-  await page.keyboard.press('Escape'); await page.evaluate(() => { enterRest(); }); await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  await page.keyboard.press('Escape'); await page.evaluate(() => { enterRest(); }); await page.waitForFunction(() => atSpring() && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => openJobPanel());
   await page.click('[data-job=mechanic]'); await page.click('#jobGo');
-  await page.waitForFunction(() => battleScene?.cfg?.jobKey === 'mechanic' && battleScene.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  await page.waitForFunction(() => battleScene?.cfg?.jobKey === 'mechanic' && atSpring() && battleScene.hero?.body?.blocked.down);
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv]), ['mechanic', ['pro-01'], 5]);
   await page.mouse.click(640, 300);
   /* v82 重新整理回到剛才停的房間（歇腳間），不再丟回長廊 */
-  const resumed = () => page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.quest?.id === 'rest' && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  const resumed = () => page.waitForFunction(() => battleScene?.sys.isActive() && atSpring() && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.reload(); await resumed();
   assert.deepEqual(page.asked, [], '自動存檔寫好了就不提醒');
   assert.deepEqual(await page.evaluate(() => [S.job, S.lit, S.hero.lv, unsaved()]), ['mechanic', ['pro-01'], 5, true]);

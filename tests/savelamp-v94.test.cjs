@@ -150,14 +150,14 @@ test('月光泉喝過就是存檔點；舊存檔沒有存檔點照舊規則；�
 
   /* 月光泉 */
   await page.evaluate(() => Zones.enter('rest'));
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.waitForFunction(() => atSpring() && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await page.evaluate(() => { battleScene.hp = 10; battleScene.quest.drink(); });
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 20000 });
   assert.deepEqual((await castle(page)).savepoint, { kind: 'spring', zone: 'trunk', room: 'rest' });
   await page.evaluate(() => QuestUi.close());
   await go(page, 'hall-3', { startX: 140 });
   await die(page);
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && !battleScene.dead && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
+  await page.waitForFunction(() => atSpring() && !battleScene.dead && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   assert.deepEqual(await page.evaluate(() => [battleScene.hp === battleScene.maxhp, Math.abs(battleScene.hero.x - REST_ROOM.font) < 130]), [true, true]);
 
   /* 之後點了燈，燈就是最近的存檔點 */

@@ -208,11 +208,11 @@ test('尾端寶箱：三間前有鐵柵；開一次給沒有的稀有裝備加 8
 
 test('歇腳間第二扇門：點亮兩間才有，通到長廊深處、落點不壓任何門', { timeout: 90000 }, async t => {
   const page = await open(t); await play(page, { lit: ['pro-01'] });
-  await page.evaluate(() => enterRest()); await ready(page, () => battleScene?.quest?.id === 'rest');
+  await page.evaluate(() => enterRest()); await ready(page, () => atSpring());
   await goto(page, 890); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => battleScene.quest.near()), null, '只點亮一間沒有第二扇門');
   await corridor(page, ['pro-01', 'pro-02']);
-  await page.evaluate(() => enterRest()); await ready(page, () => battleScene?.quest?.id === 'rest');
+  await page.evaluate(() => enterRest()); await ready(page, () => atSpring());
   await goto(page, 890); await wait(page, () => battleScene.nearDoor?.id === 'far');
   await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest);
   await page.waitForTimeout(300);
@@ -244,7 +244,7 @@ test('缺圖備援：寶箱、大印、深處的門沒抓到圖也看得到、�
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/fb-chest.png' });
   await wait(page, () => !battleScene.hallChest.busy);
   assert.deepEqual(await page.evaluate(() => { Gates.closed = id => id === 'pro-01' ? '老師還沒開放這一關' : ''; const d = battleScene.doorSprites.find(d => d.id === 'pro-01'), had = !!d.halo; battleScene.syncDoors(); return [had, d.state, d.halo]; }), [true, 'locked', null]);
-  await page.evaluate(() => { Gates.closed = () => ''; enterRest(); }); await wait(page, () => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  await page.evaluate(() => { Gates.closed = () => ''; enterRest(); }); await wait(page, () => atSpring() && battleScene.hero?.body?.blocked.down);
   assert.equal(await page.evaluate(() => battleScene.quest.farOpen), true, '缺門圖也走得通');
   await corridor(page);
   await page.evaluate(() => startQuest('pro-04')); await ready(page, () => battleScene?.quest?.id === 'pro-04');

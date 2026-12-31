@@ -21,7 +21,7 @@ const ready = async (page, fn) => { await page.waitForFunction(fn, null, { timeo
 const goto = (page, x) => page.evaluate(x => battleScene.hero.body.reset(x, battleScene.hero.y), x);
 const mark = (page, kind) => page.waitForFunction(k => battleScene.heroMark?.kind === k, kind);
 const choose = (page, name) => page.evaluate(n => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === n).click(); }, name);
-async function enterRoom(page, x = 430) { await goto(page, x); await page.waitForFunction(() => battleScene.nearDoor?.id === 'rest'); await page.keyboard.press('ArrowUp'); await ready(page, () => battleScene?.quest?.id === 'rest'); }
+async function enterRoom(page, x = 430) { await goto(page, x); await page.waitForFunction(() => battleScene.nearDoor?.id === 'rest'); await page.keyboard.press('ArrowUp'); await ready(page, () => atSpring()); }
 async function guard(page, id) {
   await page.evaluate(id => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ startQuest(id); }, id); await ready(page, () => battleScene?.quest?.phase === 'explore');
   await page.evaluate(() => { battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
@@ -60,10 +60,10 @@ test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在�
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 }); await choose(page, '換職業');
   assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), false);
   await page.evaluate(() => { pickSwap('mechanic'); swapJob(); });
-  await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic');
+  await ready(page, () => atSpring() && battleScene.cfg.jobKey === 'mechanic');
   assert.deepEqual(await page.evaluate(() => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 640) < 30]), ['mechanic', false, true]);
   await page.evaluate(() => { openJobPanel(); pickSwap('builder'); swapJob(); });
-  await ready(page, () => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'builder');
+  await ready(page, () => atSpring() && battleScene.cfg.jobKey === 'builder');
   await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore' && !battleScene.quest); /* 站上升降籠就回去 */
   assert.equal(await page.evaluate(() => { openJobPanel(); return $('jobPanel').classList.contains('hidden'); }), true, '離開歇腳間就不能換');
 });
@@ -93,7 +93,7 @@ test('演出途中離開：不報錯、進度不掉；回長廊鏡頭與畫面�
 });
 
 for (const [w, h] of [[667, 375], [844, 390]]) test(`手機 ${w}×${h}：歇腳間提示一行、選單在畫面內、按鈕夠大`, { timeout: 90000 }, async t => {
-  const page = await open(t, { w, h, touch: true }); await page.evaluate(() => enterRest()); await ready(page, () => battleScene?.quest?.id === 'rest');
+  const page = await open(t, { w, h, touch: true }); await page.evaluate(() => enterRest()); await ready(page, () => atSpring());
   await page.evaluate(() => { battleScene.hp = 30; }); /* 受傷了泉水才亮驚嘆號 */
   const tip = await page.evaluate(() => { const e = $('tutorialMsg'), c = getComputedStyle(e); return (e.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)) / (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.5); });
   assert.ok(tip < 1.6, '提示折行 ' + tip);

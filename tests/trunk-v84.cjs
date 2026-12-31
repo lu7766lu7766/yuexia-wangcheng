@@ -26,8 +26,7 @@ async function open(t, { job = 'builder', start = true } = {}) {
   }
   return page;
 }
-/* 歇腳間不是分區房，房名放在 quest.id */
-const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && (k === 'rest' ? q.id === 'rest' : q.key === k) && battleScene.hero?.body?.blocked.down && !q.busy && !q.passage?.riding && !enteringExplore; }, key, { timeout: 30000 });
+const inRoom = (page, key) => page.waitForFunction(k => { const q = battleScene?.quest; return q && q.key === k && battleScene.hero?.body?.blocked.down && !q.busy && !q.passage?.riding && !enteringExplore; }, key, { timeout: 30000 });
 const run = (page, fn, arg) => page.evaluate(fn, arg);
 const where = page => run(page, () => { const s = battleScene, h = s.hero; return { room: s.quest?.key || s.quest?.id, x: Math.round(h.x), y: Math.round(h.body.bottom), phase: s.quest?.phase }; });
 const openAll = page => run(page, solved => {
@@ -136,11 +135,10 @@ async function take(page, from, op) {
     await page.waitForFunction(() => battleScene.airJumped && battleScene.hero.body.velocity.y >= 0 || battleScene.hero.body.blocked.down, null, { polling: 'raf' }); await page.keyboard.up('Space');
     await page.waitForFunction(() => battleScene.quest.routeDone('reply-boots') && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   }
-  const pass = await run(page, id => { const q = battleScene.quest, o = q.key && q.id !== 'rest' && Castle.openings(q.key).find(x => x.id === id); return Passage.isPass(o) ? { id, pass: o.pass, dir: o.dir, to: o.to } : null; }, op.id);
+  const pass = await run(page, id => { const q = battleScene.quest, o = q.key && Castle.openings(q.key).find(x => x.id === id); return Passage.isPass(o) ? { id, pass: o.pass, dir: o.dir, to: o.to } : null; }, op.id);
   if (pass) { await passThrough(page, pass); await page.waitForTimeout(350); return where(page); }
   const spot = await run(page, id => {
     const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id);
-    if (q.id === 'rest') return { x: REST_ROOM.exit, y: 470, type: 'rest' };
     /* 守衛房（守衛廳、大廳守衛房）沒有 things：門是出口，守衛廳另有一扇通大廳 */
     if (!q.thing) return op.kind === 'door' ? { x: op.id === 'to-hall' ? q.hallDoor.x : q.data.exit, y: GROUND_Y, type: 'door' } : null;
     if (op.kind !== 'door' && op.dir !== 'up' && op.dir !== 'down') return null;
@@ -160,7 +158,6 @@ async function take(page, from, op) {
     try { await inRoom(page, op.to); } finally { if (op.id === 'to-secret' && from === 'map-6') await page.keyboard.up('Digit1'); await page.keyboard.up(arrow); }
   } else {
     assert.ok(vertical || op.kind === 'door', from + '.' + op.id);
-    if (spot.type === 'rest') { await put(page, spot.x, spot.y); await inRoom(page, op.to); await page.waitForTimeout(350); return where(page); } /* 站上升降籠就走 */
     await put(page, spot.x, spot.y); await page.waitForTimeout(350);
     await press(page, op.id === 'to-f10' ? 'Digit3' : 'ArrowUp'); /* 懸門畫廊的細裂縫：變成霧就飄進去 */
     if (spot.type === 'sort-vent') { /* 通風口跳不上去：變蝠飛上去 */
@@ -207,7 +204,7 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、缺口�
     if (gate) await run(page, () => { zoneWorld('pro-01').solved = zoneWorld('pro-01').solved.filter(f => !f.startsWith('engine')); S.lit = []; });
     try {
       const at = await take(page, op.from, op);
-      if (op.to !== 'rest' && op.toY && Math.abs(at.y - op.toY) > 6) bad.push(op.from + '.' + op.id + ' 落點高度 ' + at.y + '≠' + op.toY);
+      if (op.toY && Math.abs(at.y - op.toY) > 6) bad.push(op.from + '.' + op.id + ' 落點高度 ' + at.y + '≠' + op.toY);
       await page.waitForTimeout(250);
       if ((await where(page)).room !== at.room) bad.push(op.from + '.' + op.id + ' 一進房又彈出去');
     } catch (e) { bad.push(op.from + '.' + op.id + ' → ' + op.to + '：' + e.message.split('\n')[0] + ' ' + JSON.stringify(await where(page))); }
@@ -265,6 +262,10 @@ const walker = page => ({
     finally { await page.keyboard.up('Space'); }
     await page.waitForTimeout(350);
   },
+  /* v95 地板缺口：朝它走過去就掉下去 */
+  async drop(to) { const x = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to && o.pass === 'hole').x, to); await this.exit(x > (await where(page)).x ? 'ArrowRight' : 'ArrowLeft', to); },
+  /* v95 歇腳間、試煉場的三階石台：跳回上面那間 */
+  async climb(to) { await this.walk(400); await this.leap(300, 360); await this.leap(170, 250); await this.leap(285, 140); await this.jumpUp(to); },
   /* 按住跳，空中往目標修方向 */
   async leap(x, top, again = true) {
     const from = await where(page);
@@ -313,7 +314,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   const go = async (fn, ...a) => { await w[fn](...a); await run(page, () => { battleScene.invulnUntil = 1e12; }); await mark(); };
   /* 雲渡口 → 吊橋 → 前庭 → 歇腳間來回 */
   await go('exit', 'ArrowRight', 'bridge'); await go('exit', 'ArrowRight', 'rampart'); await go('course', RAMPART, 'court', true);
-  await go('board', 320, 'rest'); await go('board', 120, 'court');
+  await go('drop', 'court-rest'); await go('climb', 'court');
   /* 地下水道：井口下去、三間走到底、捷徑回前庭，再從捷徑進去倒著走回石台跳上來 */
   await go('walk', 545); await go('well', 'water1'); await go('exit', 'ArrowRight', 'catacomb');
   await go('course', CATACOMB.slice(0, CATACOMB.findIndex(s => s.jump === 2505) + 1), 'water2', true);
@@ -346,9 +347,8 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 560); await go('leap', 700, 362); await go('walk', 790); await go('leap', 960, 256); await go('exit', 'ArrowRight', 'trunk-upper');
   await go('exit', 'ArrowRight', 'trunk-east'); /* v93 上層迴廊右邊的地板缺口 */
   await go('exit', 'ArrowLeft', 'trunk-hall');
-  await go('board', 540, 'rest'); await go('board', 120, 'trunk-hall');
-  await go('board', 1470, 'trial-field');
-  await go('walk', 310); await go('board', 165, 'trunk-hall');
+  await go('drop', 'rest'); await go('climb', 'trunk-hall');
+  await go('exit', 'ArrowRight', 'trunk-east'); await go('drop', 'trial-field'); await go('climb', 'trunk-east'); await go('exit', 'ArrowLeft', 'trunk-hall');
   await go('sail', 230, 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
   assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
@@ -364,7 +364,7 @@ test('v84 老師只開單一區：沒開城門時進不去、其他地方照走�
   await jump(page, 'cloud-pier'); await put(page, 820, 470); await page.waitForTimeout(350);
   assert.equal(await run(page, () => Castle.gateStatus('pro-01').open), false);
   await jump(page, 'trunk-hall');
-  for (const to of ['trial-field', 'cloud-pier']) { await take(page, 'trunk-hall', await run(page, to => Castle.openings('trunk-hall').find(o => o.to === to), to)); await jump(page, 'trunk-hall'); }
+  for (const [from, to] of [['trunk-hall', 'rest'], ['trunk-hall', 'cloud-pier'], ['trunk-east', 'trial-field']]) await take(page, from, await run(page, ([from, to]) => Castle.openings(from).find(o => o.to === to), [from, to]));
   await gates(['pro-01']);
   assert.equal(await tryWalk('cloud-pier', 1620, 'ArrowRight'), 'bridge', '開了城門：從渡口走進去');
   assert.equal(await tryWalk('bridge', 90, 'ArrowLeft'), 'cloud-pier', '走得出來');
@@ -433,30 +433,31 @@ test('v84 三條捷徑：沒開時看得到、過不去；開了直接通；存�
   }
 });
 
-test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光泉補滿並自動存檔、換職業留在泉水旁、走出來回到原來那台籠子旁', { timeout: 200000 }, async t => {
+test('v84 歇腳間（大地圖）：帶傷進出不會自己補滿、喝月光泉補滿並自動存檔、換職業留在泉水旁、踩石台跳回原來那個缺口旁', { timeout: 200000 }, async t => {
   const page = await open(t);
   const doorX = () => run(page, () => Castle.openings(battleScene.quest.key).find(o => /rest$/.test(o.to)).x);
   const choose = name => run(page, n => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === n).click(); }, name);
-  const enterRestRoom = async () => { await put(page, await doorX(), 470); await inRoom(page, 'rest'); await page.waitForTimeout(400); };
-  const leave = async to => { await put(page, 120, 470); await inRoom(page, to); };
+  const w = walker(page), REST = { 'trunk-hall': 'rest', court: 'court-rest' };
+  const enterRestRoom = async home => { await put(page, await doorX() - 130, 470); await page.waitForTimeout(200); await w.drop(REST[home]); };
+  const leave = to => w.climb(to);
   for (const home of ['trunk-hall', 'court']) {
     if (home === 'court') await jump(page, 'court', 'toBridge');
     const x = await doorX();
     await run(page, () => { battleScene.hp = 30; battleScene.mana = 5; });
-    await enterRestRoom();
+    await enterRestRoom(home);
     assert.equal(await run(page, () => battleScene.hp), 30, home + '：走進來不會自己補滿');
     await leave(home);
     assert.equal(await run(page, () => battleScene.hp), 30, home + '：沒喝泉水就離開也不會補');
-    assert.ok(Math.abs((await where(page)).x - x) < 140, home + '：回到原來那台籠子旁');
+    assert.ok(Math.abs((await where(page)).x - x) < 200, home + '：回到原來那個缺口旁');
   }
-  await jump(page, 'trunk-hall'); await enterRestRoom();
+  await jump(page, 'trunk-hall'); await enterRestRoom('trunk-hall');
   await run(page, () => { battleScene.hp = 30; S.moonShards = 2; localStorage.removeItem('wangcheng-auto-v2'); });
-  await put(page, 540, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
+  await put(page, 585, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
   assert.deepEqual(await run(page, () => [battleScene.hp === battleScene.maxhp, JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards]), [true, 2]);
   await choose('換職業'); await run(page, () => { pickSwap('mechanic'); swapJob(); });
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
-  assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 540) < 40]), ['mechanic', false, true], '沒打過守衛也能換，換完留在泉水旁');
+  await page.waitForFunction(() => atSpring() && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  assert.deepEqual(await run(page, () => [S.job, S.jobPass, Math.abs(battleScene.hero.x - 475) < 40]), ['mechanic', false, true], '沒打過守衛也能換，換完留在泉水旁');
   await page.waitForTimeout(500);
   await leave('trunk-hall');
   assert.equal(await run(page, () => S.job), 'mechanic');
@@ -489,10 +490,11 @@ test('v84 主幹打怪後停下來：放行配樂；打完守衛回主幹、兩�
 test('v84 倒下回歇腳間：喝過泉水＝存檔點（v94 血魔補滿），出門回到當初喝水的那一邊；那一區關了就照舊規則退回主幹、血補一半，都不卡黑幕', { timeout: 300000 }, async t => {
   const page = await open(t); await openAll(page);
   const upAt = async x => { await put(page, x, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp'); };
-  const enterRestRoom = async () => { await put(page, await run(page, () => Castle.openings(battleScene.quest.key).find(o => /rest$/.test(o.to)).x), 470); await inRoom(page, 'rest'); await page.waitForTimeout(400); };
-  const leave = async to => { await put(page, 120, 470); await inRoom(page, to); };
+  const w = walker(page), REST = { 'trunk-hall': 'rest', court: 'court-rest' };
+  const enterRestRoom = async home => { await put(page, await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to).x, REST[home]) - 130, 470); await page.waitForTimeout(200); await w.drop(REST[home]); };
+  const leave = to => w.climb(to);
   const drinkFrom = async home => {
-    await jump(page, home, home === 'court' ? 'toBridge' : ''); await enterRestRoom(); await upAt(540);
+    await jump(page, home, home === 'court' ? 'toBridge' : ''); await enterRestRoom(home); await upAt(585);
     await page.waitForFunction(() => QuestUi.open, null, { timeout: 15000 });
     await run(page, () => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '繼續冒險').click(); });
     await leave(home);
@@ -508,7 +510,7 @@ test('v84 倒下回歇腳間：喝過泉水＝存檔點（v94 血魔補滿），
   for (const [home, rest] of [['trunk-hall', ['trunk', 'rest', 'rest-hall']], ['court', ['pro-01', 'court-rest', 'court-rest']]]) {
     await drinkFrom(home);
     assert.deepEqual(await run(page, () => { const r = S.castle.rest; return [r.zone, r.room, r.id]; }), rest, home + '：記下從哪邊進去喝的');
-    await jump(page, 'water2'); await die('rest'); await alive(home + '來源倒下');
+    await jump(page, 'water2'); await die(REST[home]); await alive(home + '來源倒下');
     await leave(home);
     assert.equal(await run(page, () => battleScene.hp === battleScene.maxhp), true, home + '：走出去還是滿的');
   }
@@ -517,7 +519,7 @@ test('v84 倒下回歇腳間：喝過泉水＝存檔點（v94 血魔補滿），
   const reopen = () => run(page, () => { Gates.data = { at: Date.now(), classes: { 112: ['pro-01'] }, columns: ['班級', '城門'] }; });
   await jump(page, 'water2'); await shut(); await die('trunk-hall'); await alive('關區後倒下', false);
   /* 人在泉前時城門被關：出口改走主幹，不能關在裡面 */
-  await reopen(); await jump(page, 'court', 'toBridge'); await enterRestRoom(); await shut(); await leave('trunk-hall');
+  await reopen(); await jump(page, 'court', 'toBridge'); await enterRestRoom('court'); await shut(); await leave('trunk-hall');
   /* 舊密語帶來的歇腳點（上層迴廊沒有歇腳間了）：照樣回得到歇腳間 */
   assert.equal(await run(page, () => Castle.roomDef('trunk-upper').restId), null, '地圖不再標上層迴廊有歇腳間');
   await run(page, () => { Castle.world().rest = { zone: 'trunk', room: 'trunk-upper', id: 'trunk-rest' }; delete Castle.world().savepoint; }); /* 密語讀回來的沒有存檔點 */

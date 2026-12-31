@@ -362,7 +362,7 @@ test('jia3-2：未開放時走門不變黑畫面；resume 目標失效或未開�
 test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle.rest；倒下回最近用過的歇腳間', async t => {
   const page = await open(t, { castleOn: true });
   await page.evaluate(() => enterRest());
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down);
+  await page.waitForFunction(() => atSpring() && battleScene.hero?.body?.blocked.down);
   const restState = await page.evaluate(() => {
     const seenHasRest = Castle.zoneSave('trunk').seen.includes('rest');
     // 把其餘已建房全標記走過，驗證能到 100%
@@ -387,8 +387,8 @@ test('jia3-3：進歇腳間記 seen（序章可到 100%）；喝泉水記 castle
   await page.evaluate(() => { Zones.enter('tower1', 'back'); });
   await inRoom(page, 'tower1');
   await page.evaluate(() => { battleScene.quest.lost(); });
-  await page.waitForFunction(() => battleScene?.quest?.id === 'rest', null, { timeout: 10000 });
-  assert.equal(await page.evaluate(() => battleScene.quest.id), 'rest');
+  await page.waitForFunction(() => atSpring(), null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => battleScene.quest.key), 'rest');
 });
 
 test('jia3-4：退回舊快取分頁玩過（只更新 quest.world）再回新版，取聯集不掉進度', async t => {
