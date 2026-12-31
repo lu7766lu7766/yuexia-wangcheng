@@ -349,7 +349,7 @@
         else if(lit){shine.fillStyle(0xc9a227,1).fillTriangle(x-24,362,x+24,362,x,336);shine.fillStyle(0xfff2b0,1).fillCircle(x,366,10)}
       }
     }
-    /* 第 8 房出口台上的守衛房門是房間資料裡的零件（捷徑籠看 room.exitUp）：台子升起來才看得到 */
+    /* 第 8 房出口台上的守衛房門是房間資料裡的零件：台子升起來才看得到 */
     function exitShow(on){room.exitUp=on;for(const t of room.things||[])if(t.type==="fr-guard-door")t.show?.(on)}
 
     /* 瀑布與斷橋缺口裡的水氣（會動） */
@@ -375,7 +375,7 @@
       const spot=def.places[at]?.[item];
       return spot?{x:X(spot.x),y:spot.y+(spec(item).kind==="plaque"?-2:2),depth:6.6,island:spot.island}:null;
     }
-    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"frames",id,()=>state,{x:id==="8"?660:150,y:102}):null;
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"frames",id,()=>state,{x:id==="8"?660:id==="5"?520:150,y:102}):null;
     const pocket=V.tag(s,18,124,"口袋：鑰匙",{size:16,color:"#ffdf6b",bg:"#241d38",depth:49}).setOrigin(0,.5).setScrollFactor(0).setVisible(false);
     function refresh(){
       for(const [item,o] of Object.entries(items)){
@@ -803,7 +803,7 @@
     "frames-7":puzzleRoom("7","畫中門",{entry:"to-f6",alias:{"stair":"to-f6"},
       goal:"目標：打開最遠那頭的出口鎖",doneGoal:"目標：往右走進下一間",intro:"兩面牆、幾幅畫。出口鎖在最遠的那一頭。",doneText:"出口打開了！往右走出去。",
       hints:hints("畫框下的小字寫著這面牆要什麼。","門的畫掛上牆，牆上那條路就會通。")}),
-    "frames-8":puzzleRoom("8","迴廊總圖",{entry:"to-f7",alias:{"back-7":"to-f7"},
+    "frames-8":puzzleRoom("8","迴廊總圖",{entry:"to-f7",alias:{"back-7":"to-f7","short-fork":"to-f7"},
       goal:"目標：走上月島出口台",doneGoal:"目標：上出口台，進守衛房",intro:"四座門、三張牌、兩幅畫。月島上方的出口台四面都鎖著。",doneText:"出口台通了！上面的門通往守衛房。",
       hints:hints("暗處要先有光。缺口要先有橋。","掛過的牌可以用收回鈴叫回來。"),
       things:[{type:"fr-guard-door",id:"guard-door",to:"frames-9",x:LAYOUT["8"].ox+190,base:230}]}),
@@ -1007,11 +1007,10 @@
       "frames-5":[edge("to-f4","left","frames-4","to-f5"),edge("to-f6","right","frames-6","to-f5",{need:"frames-5"})],
       "frames-6":[edge("to-f5","left","frames-5","to-f6"),
         edge("to-f7","up","frames-7","to-f6",{pass:"hole",x:1000,w:150,land:[930,GROUND_Y],need:AMBUSH,needMsg:"怪物守著這裡，先把牠們打退。",needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"})],
-      "frames-7":[edge("to-f6","down","frames-6","to-f7",{pass:"hole",x:200,w:150,land:[310,GROUND_Y]}),
+      "frames-7":[edge("to-f6","down","frames-6","to-f7",{pass:"hole",x:200,w:100,land:[310,GROUND_Y]}),
         edge("to-f8","right","frames-8","to-f7",{need:"frames-7",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
       "frames-8":[edge("to-f7","left","frames-7","to-f8"),
-        edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230}),
-        edge("short-fork","down","ch1-fork","short-frames",{pass:"ride",x:LAYOUT["8"].ox+78,w:76,y:230,land:[430,GROUND_Y],need:"frames-8",oneWay:true,short:"trunk",setFlag:"trunk",show:room=>!!room.exitUp,needMsg:"出口台還沒通。"})],
+        edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230})],
       "frames-9":[edge("back","right","frames-8","to-guard",{kind:"door"})],
       "frames-10":[edge("to-f1","down","frames-1","to-f10",{pass:"hole",x:200,w:100,land:[360,GROUND_Y]})]
     },

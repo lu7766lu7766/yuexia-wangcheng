@@ -1,4 +1,4 @@
-/* v93 工作包 5：疊石庭（第 37～39 對、stack-8↔ch1-fork 捷徑籠、stack-6↔7 高崖與 stack-8↔9 守衛通路、三職業跳台、舊存檔與老師關區）。
+/* v93 工作包 5：疊石庭（第 37～39 對、stack-8↔歇腳間回程石台（v95 取代捷徑籠）、stack-6↔7 高崖與 stack-8↔9 守衛通路、三職業跳台、舊存檔與老師關區）。
    照 tests/passage-v93.cjs 的寫法，從入口真按鍵走，不瞬移到缺口上。設 SHOTS=資料夾 會存桌機 1280×720 與手機 844×390 截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -158,6 +158,7 @@ test('靜態檢查：Castle.check 為空、無普通門或樓梯、無舊房名�
     const forkOldShort = ZONES.rooms['ch1-fork'].things.some(th => th.id === 'short-stack');
     const stack8Short = ops['stack-8'].find(o => o.id === 'short-fork');
     const forkShort = Castle.openings('ch1-fork').find(o => o.id === 'short-stack');
+    const restShort = Castle.openings('ch1-rest').find(o => o.id === 'short-stack');
     const stack2To3 = ops['stack-2'].find(o => o.id === 'to-3');
     const stack3From2 = ops['stack-3'].find(o => o.id === 'from-2');
     const stack5To6 = ops['stack-5'].find(o => o.id === 'to-6');
@@ -187,7 +188,7 @@ test('靜態檢查：Castle.check 為空、無普通門或樓梯、無舊房名�
     };
     return {
       check, badKind, labeled, oldStairs, forkOldShort,
-      stack8Short, forkShort, stack2To3, stack3From2, stack5To6, stack5Secret, stack6From5, stack10From5,
+      stack8Short, forkShort, restShort, stack2To3, stack3From2, stack5To6, stack5Secret, stack6From5, stack10From5,
       stackGuardSolved, s6TooClose, s6Steps, s3Steps,
       npcBad: ['stack-2', 'stack-3', 'stack-5', 'stack-6', 'stack-8'].flatMap(overlapCheck),
       aliases: {
@@ -210,9 +211,10 @@ test('靜態檢查：Castle.check 為空、無普通門或樓梯、無舊房名�
   assert.equal(r.stack5Secret.pass, 'flight'); assert.equal(r.stack5Secret.ability, 'bat');
   assert.equal(r.stack6From5.x, 285); assert.equal(r.stack6From5.pass, 'hole');
   assert.equal(r.stack10From5.x, 150); assert.equal(r.stack10From5.pass, 'hole');
-  assert.equal(r.stack8Short.x, 1760); assert.equal(r.stack8Short.pass, 'ride');
+  assert.equal(r.stack8Short.x, 390); assert.equal(r.stack8Short.pass, 'hole'); assert.equal(r.stack8Short.dir, 'up'); assert.equal(r.stack8Short.to, 'ch1-rest');
   assert.equal(r.stack8Short.oneWay, true); assert.equal(r.stack8Short.short, 'trunk'); assert.equal(r.stack8Short.setFlag, 'stack-guard');
-  assert.equal(r.forkShort.x, 170); assert.equal(r.forkShort.pass, 'ride');
+  assert.equal(r.forkShort, undefined, 'v95 岔路廳不再有疊石庭的捷徑籠');
+  assert.equal(r.restShort.x, 980); assert.equal(r.restShort.pass, 'hole'); assert.equal(r.restShort.to, 'stack-8');
   assert.deepEqual(r.s6TooClose, [], 'stack-6 怪物不可站在缺口正下方左右 140 內');
   assert.deepEqual(r.npcBad, []);
   /* stack-6 跳台階差 80～90、踏面 170～210、最上階 top 約 112 */
@@ -365,50 +367,58 @@ test('第 39 對 stack-5 ↔ stack-10（蝙蝠專用飛行通道）：未解封�
   await stays(page, 1000);
 });
 
-test('跨區捷徑 stack-8 ↔ ch1-fork：打贏守衛前鎖住、打贏後雙向搭乘、舊存檔相容、老師關區', { timeout: 240000 }, async t => {
+/* 第 8 房回程石台：從地板一階一階跳上去，跳進頂口到歇腳間 */
+async function climbToRest(page) {
+  await walk(page, 345);
+  for (const [x, top] of [[240, 380], [390, 290], [310, 200], [390, 110]]) await hop(page, x, top);
+  await page.keyboard.down('Space');
+  try { await page.waitForFunction(() => battleScene?.quest?.constructor?.name === 'RestRoom' || battleScene?.quest?.key === 'ch1-rest', null, { timeout: 15000 }); }
+  finally { await page.keyboard.up('Space'); }
+  await page.waitForTimeout(600);
+}
+
+test('跨區捷徑 stack-8 → 歇腳間：打贏守衛前鎖住、打贏後跳得上去、舊存檔相容、老師關區', { timeout: 240000 }, async t => {
   const page = await open(t);
-  /* 打贏前：兩端都過不去 */
-  await enter(page, 'ch1-fork', 'to-rest');
-  assert.equal(await run(page, () => Passage.passable(Castle.openings('ch1-fork').find(o => o.id === 'short-stack'), 'ch1-fork')), false);
-  await walk(page, 170); await page.waitForTimeout(800);
-  assert.equal((await where(page)).room, 'ch1-fork', '守衛未打贏不可搭上去');
-  await shot(page, 'ch1-fork-short-desktop');
+  const passable = (room, id) => run(page, ([k, i]) => Passage.passable(Castle.openings(k).find(o => o.id === i), k), [room, id]);
+  /* 打贏前：兩端都過不去，石台也沒伸出來 */
+  assert.equal(await passable('ch1-rest', 'short-stack'), false);
   await enter(page, 'stack-8', 'from-7');
-  assert.equal(await run(page, () => Passage.passable(Castle.openings('stack-8').find(o => o.id === 'short-fork'), 'stack-8')), false);
-  await walk(page, 1760); await page.waitForTimeout(800);
-  assert.equal((await where(page)).room, 'stack-8', '守衛未打贏不可搭下去');
-  /* 打贏守衛：從 stack-8 搭到 ch1-fork，並檢查旗標與雙向搭乘 */
+  assert.equal(await passable('stack-8', 'short-fork'), false);
+  await walk(page, 345);
+  await page.keyboard.down('Space'); await page.waitForTimeout(700); await page.keyboard.up('Space');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
+  assert.deepEqual([(await where(page)).room, (await where(page)).y], ['stack-8', 470], '守衛未打贏沒有石台可上');
+  await shot(page, 'stack-8-short-closed-desktop');
+  /* 打贏守衛：真按鍵爬上去 */
   await solveFlags(page, 'ch1-stack', ['stack-guard']);
+  assert.equal(await passable('ch1-rest', 'short-stack'), true);
   await enter(page, 'stack-8', 'from-7');
   await shot(page, 'stack-8-short-desktop');
-  await walk(page, 1760);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { polling: 'raf', timeout: 10000 });
-  await settled(page, 'ch1-fork'); await quiet(page);
-  await stays(page, 1000);
-  const flags = await run(page, () => [zoneWorld('ch1-stack').short.includes('trunk'), zoneWorld('ch1-stack').solved.includes('stack-guard')]);
-  assert.deepEqual(flags, [true, true]);
-  /* 下籠再踩回去 */
-  await walk(page, 255); await walk(page, 170);
-  await page.waitForFunction(() => battleScene?.quest?.key === 'stack-8', null, { polling: 'raf', timeout: 10000 });
+  await climbToRest(page);
+  /* 歇腳間還是月光泉畫面時，edgeGo 進歇腳間不寫旗標（守衛打贏時本來就寫了）；改成一般房間後照舊要寫 */
+  if (await run(page, () => !ZONES.rooms['ch1-rest'].restBack))
+    assert.deepEqual(await run(page, () => [zoneWorld('ch1-stack').short.includes('trunk'), zoneWorld('ch1-stack').solved.includes('stack-guard')]), [true, true]);
+  /* 從歇腳間掉回第 8 房的落點站得住 */
+  await run(page, () => { Zones.enter('stack-8', 'short-fork'); });
   await settled(page, 'stack-8'); await quiet(page);
   await stays(page, 1000);
   /* 舊存檔相容：只有 solved 沒有 short */
   await run(page, () => { zoneWorld('ch1-stack').short.splice(0); save(true); });
-  assert.equal(await run(page, () => Passage.passable(Castle.openings('ch1-fork').find(o => o.id === 'short-stack'), 'ch1-fork')), true, '舊存檔只記 stack-guard 也要通');
+  assert.equal(await passable('ch1-rest', 'short-stack'), true, '舊存檔只記 stack-guard 也要通');
   /* 老師關區：未通關時兩端都過不去且說得出原因（已通關者依規定放行） */
   await run(page, () => { const w = zoneWorld('ch1-stack'); w.solved = w.solved.filter(x => x !== 'stack-guard'); w.short.splice(0); save(true); });
   await setGates(page, ['pro-01']);
   const whyStack = await run(page, () => Passage.why(battleScene.quest, Castle.openings('stack-8').find(o => o.id === 'short-fork')));
-  assert.ok(whyStack && whyStack.length > 0, '老師關區 stack-8→ch1-fork 要擋並說出原因');
-  assert.equal(await run(page, () => Passage.passable(Castle.openings('ch1-fork').find(o => o.id === 'short-stack'), 'ch1-fork')), false);
+  assert.ok(whyStack && whyStack.length > 0, '老師關區 stack-8→歇腳間要擋並說出原因');
+  assert.equal(await passable('ch1-rest', 'short-stack'), false);
 });
 
-test('手機 844×390 截圖：stack-5、stack-6、stack-8、stack-10、ch1-fork 捷徑籠', { timeout: 180000, skip: !SHOTS }, async t => {
+test('手機 844×390 截圖：stack-5、stack-6、stack-8、stack-10、ch1-fork', { timeout: 180000, skip: !SHOTS }, async t => {
   const page = await open(t, { job: 'mechanic', mobile: true });
   await solveFlags(page, 'ch1-stack', ['stack-5', 'stack-6', 'stack-8', 'stack-guard'], { 'stack-5': rec('5'), 'stack-8': rec('8') });
   await enter(page, 'stack-5', 'from-4'); await shot(page, 'stack-5-mobile');
   await enter(page, 'stack-6', 'from-5'); await quiet(page); await shot(page, 'stack-6-mobile');
-  await enter(page, 'stack-8', 'from-7'); await walk(page, 1760 - 120); await shot(page, 'stack-8-short-mobile');
+  await enter(page, 'stack-8', 'from-7'); await walk(page, 430); await shot(page, 'stack-8-short-mobile');
   await enter(page, 'stack-10', 'from-5'); await shot(page, 'stack-10-mobile');
-  await enter(page, 'ch1-fork', 'to-rest'); await walk(page, 255); await shot(page, 'ch1-fork-short-mobile');
+  await enter(page, 'ch1-fork', 'to-rest'); await walk(page, 255); await shot(page, 'ch1-fork-mobile');
 });

@@ -85,7 +85,7 @@
       s.tweens.add({targets:group,x:5,duration:40,yoyo:true,repeat:3,onComplete:()=>group.x=0});
     };
     room.walls.push({x:mid,half:(w1-w0)/2,solid:true,shake,art:{o:group,top:0,bottom:F},on:()=>!open,
-      msg:()=>s.hero.x<mid?"字全變得好大，把路塞死了。石碑好像沒寫完。":"大石塊堵住這一頭。石碑在另一邊：搭升降籠繞回去。"});
+      msg:()=>s.hero.x<mid?"字全變得好大，把路塞死了。石碑好像沒寫完。":"大石塊堵住這一頭。石碑在另一邊：從倒塔那邊的缺口繞回去。"});
 
     /* 對的那塊進了凹槽：石柱一根接一根縮回小字牌 */
     const shrink=()=>{

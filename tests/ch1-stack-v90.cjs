@@ -239,6 +239,36 @@ async function guard(page, tag) {
   await inRoom(page, 'stack-8');
 }
 
+const atRest = () => battleScene?.quest?.constructor?.name === 'RestRoom' || battleScene?.quest?.key === 'ch1-rest';
+/* 第 8 房的回程石台：從地板用跳躍鍵一階一階上去，最後跳進頂口（石台只在打贏守衛後出現） */
+async function climbToRest(page) {
+  await put(page, 230, 470); await landed(page);
+  for (const [x, top] of [[240, 380], [390, 290], [310, 200], [390, 110]]) {
+    const h = await hero(page), dir = x > h.x ? 1 : -1, arrow = Math.abs(x - h.x) > 10 ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : null;
+    await page.keyboard.down('Space'); if (arrow) await page.keyboard.down(arrow);
+    try {
+      await page.waitForFunction(() => battleScene.hero.body.velocity.y < -20, null, { polling: 'raf', timeout: 4000 });
+      if (arrow) { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, dir], { polling: 'raf', timeout: 4000 }); await page.keyboard.up(arrow); }
+      await page.waitForFunction(() => battleScene.hero.body.velocity.y >= 0, null, { polling: 'raf', timeout: 4000 });
+    } finally { await page.keyboard.up('Space'); if (arrow) await page.keyboard.up(arrow); }
+    await landed(page);
+    assert.ok(Math.abs((await hero(page)).y - top) <= 6, '回程石台跳不上 y' + top + ' ' + JSON.stringify(await hero(page)));
+  }
+  await page.keyboard.down('Space');
+  try { await page.waitForFunction(atRest, null, { timeout: 15000 }); } finally { await page.keyboard.up('Space'); }
+  await page.waitForTimeout(600);
+}
+/* 歇腳間回岔路廳：月光泉畫面走它的出口；改成一般房間之後走它通到岔路廳的開口 */
+async function restToFork(page) {
+  if (await page.evaluate(() => battleScene.quest.constructor.name === 'RestRoom')) {
+    const x = await page.evaluate(() => REST_ROOM.exit);
+    await put(page, x - 200, 470); await landed(page); await page.waitForTimeout(400);
+    await put(page, x, 470);
+    await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
+    await inRoom(page, 'ch1-fork');
+  } else await leave(page, 'ch1-fork');
+}
+
 /* 用目前這一房的開口走到下一房：左右走出邊緣，缺口跳上去或落下，其餘上下站到樓梯前按上 */
 async function leave(page, to) {
   if ((await hero(page)).room === to) { await inRoom(page, to); return; }
@@ -264,8 +294,10 @@ async function leave(page, to) {
     }, to);
     await put(page, startX, op.y);
     await landed(page);
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up('ArrowLeft'));
+    /* v95 安全台面有的在缺口左邊（崖頂缺口），往缺口那一側走 */
+    const arrow = startX > op.x ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(arrow);
+    await page.waitForFunction(k => battleScene?.quest?.key === k, to, { timeout: 8000 }).finally(() => page.keyboard.up(arrow));
   } else if (op.dir === 'up' || op.dir === 'down') {
     await put(page, op.x, op.y);
     await landed(page);
@@ -324,13 +356,11 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     }
     await shot(page, tag('stack-9'));
     await guard(page, tag);
-    /* 打贏後第 8 房的石籠放下來：從那裡回岔路廳 */
-    const cage = await page.evaluate(() => { const o = Castle.openings('stack-8').find(o => o.id === 'short-fork'); return [o.x, o.y ?? 470]; });
-    await put(page, cage[0], cage[1]);
-    await landed(page);
-    await shot(page, tag('stack-8-cage'));
-    await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-fork', null, { timeout: 10000 });
-    await inRoom(page, 'ch1-fork');
+    /* v95 打贏後第 8 房伸出石台：一階一階跳進頂口回歇腳間，再從歇腳間回岔路廳 */
+    await shot(page, tag('stack-8-steps'));
+    await climbToRest(page);
+    await shot(page, tag('stack-8-rest'));
+    await restToFork(page);
   });
 }
 
@@ -355,9 +385,19 @@ test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；�
     if (p.from === 'ch1-fork' && p.to === 'stack-1') { await put(page, 90, 470); await landed(page); }
     /* v92 直接傳送進房會落在崖下（不落在高台出口）；這裡只看開口，當作已經飛上崖頂（能力通行在 ability-ch1-v92） */
     if (p.from === 'stack-6' && p.to === 'stack-7') { await page.evaluate(() => { battleScene.quest.route.done = true; }); await put(page, 1110, 220); await landed(page); }
-    if (p.dir === 'left' || p.dir === 'right') {
+    if (p.from === 'stack-6' && p.to === 'stack-7') {
+      /* v95 崖頂中間是往肋骨長階的缺口：一般跳過去才到第 7 房 */
+      await page.keyboard.down('ArrowRight');
+      try {
+        await page.waitForFunction(() => battleScene.hero.x >= 1225, null, { polling: 'raf', timeout: 8000 });
+        await page.keyboard.down('Space');
+        await inRoom(page, 'stack-7');
+      } finally { await page.keyboard.up('Space'); await page.keyboard.up('ArrowRight'); }
+    } else if (p.dir === 'left' || p.dir === 'right') {
       /* 進房落點可能離邊緣有一段，但同一個高度直接走得到 */
       await leave(page, p.to);
+    } else if (p.to === 'ch1-rest') { /* v95 回程石台通歇腳間：用真按鍵爬上去、再回得到岔路廳 */
+      await climbToRest(page); await restToFork(page); continue;
     } else await leave(page, p.to);
     const h = await hero(page);
     assert.ok(h.y <= 476, `${p.from}→${p.to} 落地 y=${h.y | 0}`);

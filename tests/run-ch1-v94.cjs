@@ -88,12 +88,18 @@ async function route(page, room, steps, label) {
   assert.ok(r.ok, label + ' 卡在第 ' + r.at + ' 步 ' + JSON.stringify(r));
   return r;
 }
-/* 邊緣：走過去；升降籠：站上去；洞：按著方向掉下去 */
+/* 邊緣：走過去；缺口：按著方向掉下去，往上的踩石台跳進去 */
 async function walkOut(page, dir, to) {
   await run(page, d => { bot[d] = true; }, dir);
   try { await inRoom(page, to); } finally { await run(page, () => stop()); }
 }
-const rideOn = async (page, x, to, y) => { await put(page, x, y); await inRoom(page, to); };
+/* 往上的缺口：站到缺口正下方的台面起跳 */
+async function jumpUp(page, x, to) {
+  await run(page, x => runSteps([{ to: x }], battleScene.quest.key), x);
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+  await run(page, () => { bot.jump = true; BattleInput.jumpTap = true; });
+  try { await inRoom(page, to); } finally { await run(page, () => stop()); }
+}
 
 const ZONE = { stack: 'ch1-stack', frames: 'ch1-frames', giant: 'ch1-giant' };
 const RUN = ['stack-r1', 'stack-r2', 'frames-r1', 'frames-r2', 'giant-r1', 'giant-r2'];
@@ -104,7 +110,7 @@ const MAIN = {
   'stack-r1': [L(2262, 2135), L(2098, 1975), L(1938, 1825), L(1800, 1675), L(1640, 1530), L(1505, 1400), { to: 960 }, L(915, 805), L(772, 680), L(655, 560)],
   'stack-r2': [R(1280, 1360), { wait: "q.thing('r1').ledge.top>352" }, R(1385, 1495), { wait: "q.thing('r1').ledge.top<253" }, R(1526, 1640),
     { wait: "q.thing('r2').ledge.top<253" }, R(1672, 1745), R(1768, 1860), { wait: "q.thing('r3').ledge.x1<2244" }, R(2122, 2290), { wait: "q.thing('r3').ledge.x1>2322" }, R(2400, 2540), R(2668, 2780)],
-  'frames-r1': [{ to: 640 }, R(1425, 1615), { to: 2300 }],
+  'frames-r1': [{ to: 640 }, R(1425, 1615), { to: 2150 }],
   /* 停下來等地刺的位置要離地刺 48 以上：受擊箱比人寬一點（機械戰士最寬） */
   'frames-r2': [{ to: 448 }, { wait: spikesDone('sp1') }, { to: 640 }, { to: 728 }, { wait: spikesDone('sp2') }, { to: 915 }, { to: 1128 }, { wait: spikesDone('sp3') }, { to: 1308 },
     { wait: spikesDone('sp4') }, { to: 1490 }, { to: 1678 }, { wait: spikesDone('sp5') }, { to: 1890 }, { to: 1958 }, { wait: spikesDone('sp6') }, { to: 2160 }],
@@ -177,14 +183,15 @@ for (const job of JOBS) test('跑圖房走得通（' + job + '，無道具、無
   await solve(page, 'ch1-stack', ['stack-2', 'stack-5', 'stack-6', 'stack-8', 'stack-title']);
   await solve(page, 'ch1-frames', ['frames-2', 'frames-5', 'frames-ambush', 'frames-8']);
   await solve(page, 'ch1-giant', ['giant-2', 'giant-5', 'giant-ambush', 'giant-8']);
-  const exit = async (x, to, y) => { await put(page, x, y); await inRoom(page, to); };
 
-  /* 疊石庭：大中小出口台往左 → 斷橋 → 雙塔；崖上升降籠 → 肋骨長階 → 倒塔 */
-  await jump(page, 'stack-r1', 'to-stack2'); await route(page, 'stack-r1', MAIN['stack-r1'], '裂谷石橋'); await exit(200, 'stack-5');
-  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await exit(3140, 'stack-8', 160);
-  await jump(page, 'frames-r1', 'to-frames2'); await route(page, 'frames-r1', MAIN['frames-r1'], '畫廊暗道'); await exit(2480, 'frames-5');
-  await jump(page, 'frames-r2', 'to-frames6'); await route(page, 'frames-r2', MAIN['frames-r2'], '倒影展廳'); await exit(2470, 'frames-8');
-  await jump(page, 'giant-r1', 'to-giant2'); await route(page, 'giant-r1', MAIN['giant-r1'], '巨人腳下'); await exit(2660, 'giant-5');
+  /* 疊石庭：大中小出口台往左 → 斷橋 → 缺口落下雙塔；崖上缺口 → 肋骨長階 → 跳上倒塔 */
+  await jump(page, 'stack-r1', 'to-stack2'); await route(page, 'stack-r1', MAIN['stack-r1'], '裂谷石橋'); await walkOut(page, 'left', 'stack-5');
+  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await jumpUp(page, 2900, 'stack-8');
+  await jump(page, 'frames-r1', 'to-frames2'); await route(page, 'frames-r1', MAIN['frames-r1'], '畫廊暗道'); await walkOut(page, 'right', 'frames-5');
+  await jump(page, 'frames-r2', 'to-frames6'); await route(page, 'frames-r2', MAIN['frames-r2'], '倒影展廳');
+  await route(page, 'frames-r2', [{ to: 2540 }, { jump: 2540, until: 2540 }, { jump: 2540, until: 2620 }, { jump: 2620, dir: 'left', until: 2560 }], '倒影展廳頂口石台'); await jumpUp(page, 2560, 'frames-8');
+  await jump(page, 'giant-r1', 'to-giant2'); await route(page, 'giant-r1', MAIN['giant-r1'], '巨人腳下');
+  await route(page, 'giant-r1', [{ to: 2470 }, { jump: 2470, until: 2470 }, { jump: 2470, until: 2600 }, { jump: 2600, dir: 'left', until: 2520 }], '巨人腳下頂口石台'); await jumpUp(page, 2505, 'giant-5');
   await jump(page, 'giant-r2', 'to-giant6'); await route(page, 'giant-r2', MAIN['giant-r2'], '碎石工道'); await walkOut(page, 'left', 'giant-8');
 });
 

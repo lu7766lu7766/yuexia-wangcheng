@@ -166,7 +166,9 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     ['ch1-lift', 'down'], ['ch1-fork', 'down'],
     ['frames-1', 'right'], ['frames-2', 'right'], ['frames-3', 'right'], ['frames-4', 'right'],
     ['frames-5', 'right'], ['frames-6', 'right'], ['frames-7', 'up'], ['frames-8', 'right'],
-    ['ch1-fork', 'up'],
+    /* v95 拆掉畫廊的籠子：下到倒影展廳再上來，走環狀捷徑回前廳，才回得到岔路廳 */
+    ['frames-r2', 'down'], ['frames-8', 'up'], ['frames-7', 'left'], ['frames-r1', 'left'], ['frames-2', 'down'], ['frames-1', 'left'],
+    ['ch1-fork', 'left'],
     ['giant-1', 'left'], ['giant-2', 'right'], ['giant-3', 'right'], ['giant-4', 'right'],
     ['giant-5', 'right'], ['giant-6', 'right'], ['giant-5', 'left'], ['giant-4', 'left'],
   ];

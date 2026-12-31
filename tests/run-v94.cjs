@@ -131,10 +131,11 @@ test('資料：Castle.check() 為空；沒有回音門、沒有按上的歇腳�
       if (d.type === 'door' && rest.has(d.to)) bad.push('按上的歇腳門 ' + k + '.' + d.id);
     }
     for (const z of Object.values(Castle.zones)) for (const k of Object.keys(z.rooms)) for (const o of Castle.openings(k))
-      if (rest.has(o.to)) { into.push(k + '→' + o.to); if (o.pass !== 'ride') bad.push('歇腳間入口不是升降籠 ' + k + '.' + o.id); }
+      /* v95 第 8 房打贏守衛後的石台頂口直通第 1 章歇腳間（拆掉電梯） */
+      if (rest.has(o.to)) { into.push(k + '→' + o.to); if (o.pass !== (k === 'stack-8' ? 'hole' : 'ride')) bad.push('歇腳間入口型式不對 ' + k + '.' + o.id); }
     return { check: Castle.check(), bad, into: into.sort(), echoPart: !!ZONE_PARTS.echo, run: ['hall-r1', 'hall-r2', 'hall-r3', 'hall-r4'].filter(k => Castle.roomDef(k)?.built) };
   });
-  assert.deepEqual(r, { check: [], bad: [], into: ['ch1-fork→ch1-rest', 'court→court-rest', 'trunk-hall→rest'], echoPart: false, run: RUN });
+  assert.deepEqual(r, { check: [], bad: [], into: ['ch1-fork→ch1-rest', 'court→court-rest', 'stack-8→ch1-rest', 'trunk-hall→rest'], echoPart: false, run: RUN });
 });
 
 test('跳躍上限：坑扣掉移動平台與崩落石台後最寬 ≤190；每一階比下面高 ≤118', async t => {

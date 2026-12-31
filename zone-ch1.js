@@ -84,7 +84,7 @@
   const WINGS={
     stack:{zone:"ch1-stack",label:"疊石庭",first:"stack-1",last:"stack-8",op:{id:"to-stack",dir:"left",at:"to-fork"}},
     frames:{zone:"ch1-frames",label:"懸門畫廊",first:"frames-1",last:"frames-8",op:{id:"to-frames",dir:"right",at:"to-fork"}},
-    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"ride",stopOnly:true,x:1560,w:150,land:[1440,GROUND_Y]}}
+    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"hole",x:1560,w:150,land:[1400,GROUND_Y]}}
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
@@ -164,18 +164,10 @@
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",pass:"hole",x:770,land:[680,GROUND_Y],light:0xb1bfd0},
         {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",pass:"ride",stopOnly:true,x:430,w:100,land:[540,GROUND_Y]},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
-        ...(built(WINGS.stack)?[{id:"short-stack",dir:"up",to:"stack-8",at:"short-fork",pass:"ride",stopOnly:true,x:170,w:100,land:[255,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-stack","stack-guard"),
-          needMsg:"這台石籠要打贏疊石庭的守衛才放得下來。"}]:[]),
-        ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",stopOnly:true,x:1345,w:100,land:[1440,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-giant","giant-8"),
-          needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),
-        ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",stopOnly:true,x:1800,w:100,land:[1710,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-frames","frames-8","trunk"),
-          needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
-      "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]}],
+      "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]},
+        {id:"short-stack",dir:"down",to:"stack-8",at:"short-fork",pass:"hole",x:980,land:[860,GROUND_Y],ready:()=>zoneShortOpen("ch1-stack","stack-guard"),needMsg:"缺口還封著：要先打贏疊石庭的守衛。"}],
       "ch1-ante":[
         {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:285,land:[290,GROUND_Y],light:0xb1bfd0},
         {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door",ready:bossOpen,needMsg:"老師還沒開放這場考驗。"}

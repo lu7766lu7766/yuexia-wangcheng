@@ -453,11 +453,11 @@
       b.setData("dead",true);b.body.enable=false;b.clearTint();this.eye?.setVisible(false);
       const w=zoneWorld(ZID);
       if(first)w.solved.push(GUARD_WON);
-      if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房回岔路廳的石籠放下來 */
+      if(!w.short.includes("trunk"))w.short.push("trunk"); /* 第 8 房往歇腳間的石台伸出來 */
       this.q.pass=false;this.q.lose=0;delete this.q.answered;
       const xp=HERO_LEVEL.guard+(first?HERO_LEVEL.room:0),list=["戰鬥經驗 +"+xp],up=gainHeroXp(xp);
       if(up)list.push("升到 Lv "+up);
-      if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的石籠放下來了")}
+      if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊伸出石台，直通歇腳間")}
       const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
       S.jobPass=true;
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
@@ -649,12 +649,13 @@
       abilityRoute:{id:"stack-cliff",key:"bat",kind:"fly",fromX:1044,toX:1170,top:F-250,markX:1108,markY:268,safeBefore:970,safeAfter:970,
         reason:"高崖太高，跳不上去。要從崖頂上面飛過去。",where:"打退坑裡的怪物，石座就會升起。",doneText:"飛上崖口了！往右走。"},
       ambush:{flag:"stack-6",manual:true,say:"石堆裡爬出守坑的傢伙！打退牠們，右邊的路才開。",mobs:[[500,"skeleton"],[760,"imp"],[980,"skeleton"]]},
-      things:[{type:"c1ambush",id:"ambush"},{type:"c1-barrier",id:"cliff",style:"cliff",x:1040,top:F-250,route:"stack-cliff"},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:460},{type:"candle",id:"b",x:900}]}),
+      things:[{type:"c1ambush",id:"ambush"},{type:"c1-barrier",id:"cliff",style:"cliff",x:1040,top:F-250,route:"stack-cliff",notch:[1260,1360]},{type:"c1ruin",id:"ruin",x:640},{type:"candle",id:"a",x:460},{type:"candle",id:"b",x:900}]}),
     "stack-7":puzzle("7","架中架",{bg:"c1s-bg-tower",
       goal:"目標：拿到鑰匙，走到右邊高處的出口",intro:"左邊高台上有一把石鑰匙。階梯中間的掛鉤掛得住平橋架。",
       hints:hints("鑰匙在左邊高台。階梯中間那一層可以往左搭出去。","平橋架掛在中階，要兩塊石頭鋪橋。第三格用的那塊可以先借來。","搭兩階、掛橋架、鋪橋拿鑰匙；再把橋拆掉、架子拿下，補回第三階。"),
       entry:"from-6",before:[{type:"c1bell",id:"bell",x:G[7].X(60),base:F},{type:"c1bell",id:"bell-key",x:G[7].X(402),base:VY(250)},{type:"c1mason",id:"mason",x:G[7].X(1180)}]}),
     "stack-8":puzzle("8","倒塔重建",{bg:"c1s-bg-yard",
+      steps:[{x1:150,x2:300,top:380},{x1:330,x2:500,top:290},{x1:190,x2:350,top:200},{x1:300,x2:480,top:110}].map(p=>({...p,when:GUARD_WON})),
       goal:"目標：走到最右邊高處的守衛門",intro:"整塊框好的石頭底下壓著什麼。高台上有架子和一小塊石芯。",
       hints:hints("石座被壓在底下。框能裝上去，也能拆下來。","把兩個框分開放在兩邊，石座就露出來了。","拆框、分兩邊、疊三層上高台，再把平橋架和石芯架到右邊。"),
       entry:"from-7",before:[{type:"c1bell",id:"bell",x:G[8].X(70),base:F},{type:"c1bell",id:"bell-high",x:G[8].X(1000),base:VY(120)},{type:"c1mason",id:"mason",x:G[8].X(1420)}]}),
@@ -718,8 +719,9 @@
       "stack-8":[
         {id:"from-7",dir:"left",to:"stack-7",at:"to-8",toX:G[7].W-90,toY:VY(135)},
         {id:"to-guard",dir:"right",to:"stack-9",at:"from-8",y:VY(120),need:"stack-8",needMsg:"守衛門還扣著。",toX:220,toY:F},
-        {id:"short-fork",dir:"down",to:"ch1-fork",at:"short-stack",pass:"ride",x:G[8].X(1620),w:76,y:F,land:[G[8].X(1500),F],
-          need:GUARD_WON,oneWay:true,short:"trunk",setFlag:GUARD_WON,needMsg:"這台石籠要打贏守衛房的石匠像才放得下來。"}
+        /* v95 打贏守衛伸出石台，往上跳回歇腳間（代號沿用：舊存檔照舊讀得進來） */
+        {id:"short-fork",dir:"up",to:"ch1-rest",at:"short-stack",pass:"hole",x:390,land:[470,F],
+          need:GUARD_WON,oneWay:true,short:"trunk",setFlag:GUARD_WON,needMsg:"頂口還封著：打贏守衛房的石匠像，石台才會伸出來。"}
       ],
       "stack-9":[{id:"from-8",dir:"left",to:"stack-8",at:"to-guard",toX:G[8].W-90,toY:VY(120)}],
       "stack-10":[{id:"from-5",dir:"down",to:"stack-5",at:"to-secret",pass:"hole",x:150,w:100,land:[330,F]}]
