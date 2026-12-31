@@ -41,9 +41,9 @@ const watchHero = page => page.evaluate(() => {
   const alphaBox = f => {
     const id = f.texture.key + ':' + f.name;
     if (!boxes.has(id)) {
-      const c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
+      const c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight;
       const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+      HeroPack.draw(x, f);
       const a = x.getImageData(0, 0, c.width, c.height).data;
       let l = c.width, t = c.height, r = 0, b = 0;
       for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (a[(y * c.width + i) * 4 + 3] > 40) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, y); b = Math.max(b, y); }

@@ -93,7 +93,7 @@ const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
    把缺口的位置換算成大地圖上的直行，差太多就回傳說明（一直行約一個畫面寬） */
 const CASTLE_COL={edge:.25,off:1};
 const CASTLE_TEX_ROOM=12*1048576; /* 換房時留給下一間的空位 */
-const CASTLE_TEX_CAP=164.5*1048576; /* 貼圖記憶體預算（手機上限 170 MiB，留一點餘裕） */
+const CASTLE_TEX_CAP=128*1048576; /* 貼圖記憶體預算：v96 主角動作圖裁掉透明邊後，一間房約 75～95 MiB，其餘給鄰房預抓；以前是 164.5 */
 const CASTLE_TEX_IMP=7*1048576; /* 一張小怪圖的空位 */
 /* 還沒載的圖大概多大 */
 const texGuess=k=>(/-bg-|^f-wall-|^c1-key-wall$/.test(k)?3.6:/^foe-.*-s$/.test(k)?6.2:.6)*1048576;

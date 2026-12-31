@@ -1,4 +1,4 @@
-/* v95 驗收補測：全裝備女法師（貼圖最重）加上金色信鬼，畫廊來回走不可超過手機的 170 MiB；
+/* v95 驗收補測：全裝備女法師（貼圖最重）加上金色信鬼，畫廊來回走不可超過手機的 135 MiB；
    從倒影展廳往上進分島，牆面要在；信鬼在場時換房，圖不可被抽走。 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -64,7 +64,7 @@ async function open(t, room, at) {
   const under = async what => {
     const [mb, peak, key] = await page.evaluate(() => [__mb(), ...__peak]);
     if (process.env.MEM_LOG) console.log(what, mb.toFixed(1), peak.toFixed(1), key);
-    assert.ok(mb <= 170 && peak <= 170, `${what}：停留 ${mb.toFixed(1)}、載圖當下 ${peak.toFixed(1)} MiB（${key}）`);
+    assert.ok(mb <= 135 && peak <= 135, `${what}：停留 ${mb.toFixed(1)}、載圖當下 ${peak.toFixed(1)} MiB（${key}）`);
   };
   const imp = async () => {
     await page.evaluate(() => { __peak = [0, '']; Treasure.summon(battleScene); });
@@ -73,7 +73,7 @@ async function open(t, room, at) {
   return { page, ctl, go, settle, under, imp };
 }
 
-test('全裝備女法師：畫廊來回與金色信鬼都不超過 170 MiB，分島從哪邊進都有牆面', { timeout: 150000 }, async t => {
+test('全裝備女法師：畫廊來回與金色信鬼都不超過 135 MiB，分島從哪邊進都有牆面', { timeout: 150000 }, async t => {
   const { page, go, settle, under, imp } = await open(t, 'frames-6', 'to-f5');
   for (const to of ['frames-7', 'frames-8', 'frames-r2', 'frames-8', 'frames-7']) {
     await go(to); await settle(to); await under(to);
@@ -82,7 +82,7 @@ test('全裝備女法師：畫廊來回與金色信鬼都不超過 170 MiB，分
   await imp(); await under('frames-7 信鬼出場');
 });
 
-test('金色信鬼在場時換房：等圖那段時間牠的圖還在，也不超過 170 MiB', { timeout: 150000 }, async t => {
+test('金色信鬼在場時換房：等圖那段時間牠的圖還在，也不超過 135 MiB', { timeout: 150000 }, async t => {
   const { page, ctl, go, settle, under, imp } = await open(t, 'frames-r1', 'to-frames5');
   for (const to of ['frames-5', 'frames-r1', 'frames-7']) {
     if (to !== 'frames-r1') { await imp(); await under('信鬼出場'); ctl.slow = /bg-gal-|foe-|p93|f-wall/; ctl.ms = 400; }
@@ -92,7 +92,7 @@ test('金色信鬼在場時換房：等圖那段時間牠的圖還在，也不�
   }
 });
 
-for (const withImp of [true, false]) test(`倒影展廳的怪都活著${withImp ? '、金色信鬼也在' : ''}，退回斷頭路與走暗道：載圖當下不超過 170 MiB`, { timeout: 150000 }, async t => {
+for (const withImp of [true, false]) test(`倒影展廳的怪都活著${withImp ? '、金色信鬼也在' : ''}，退回斷頭路與走暗道：載圖當下不超過 135 MiB`, { timeout: 150000 }, async t => {
   const { page, go, settle, under, imp } = await open(t, 'frames-6', 'to-f5');
   const fight = async () => { /* 走到第一波的位置，讓那間的怪自己出來 */
     await page.evaluate(() => { battleScene.hero.setPosition(900, 380); battleScene.hero.setVelocity(0, 0); });

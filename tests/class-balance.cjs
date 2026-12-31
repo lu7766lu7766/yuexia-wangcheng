@@ -187,9 +187,9 @@ test('v57 鑑定師連續普攻要連貫又使勁：蓄力、推出、收回一�
       const c = document.createElement('canvas'); c.width = c.height = 512;
       const g = c.getContext('2d', { willReadFrequently: true });
       for (const a of ['atk1', 'atk2', 'atk3']) {
-        const d = s.motion[a], img = s.textures.get(d.key).getSourceImage(), rows = [];
+        const d = s.motion[a], tex = s.textures.get(d.key), rows = [];
         for (let i = 0; i < d.n; i++) {
-          g.clearRect(0, 0, 512, 512); const cols = img.width / 512; g.drawImage(img, i % cols * 512, Math.floor(i / cols) * 512, 512, 512, 0, 0, 512, 512);
+          g.clearRect(0, 0, 512, 512); HeroPack.draw(g, tex.get(i));
           const p = g.getImageData(0, 0, 512, 512).data; let low = 0, top = 512, head = 0, n = 0;
           for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) if (p[(y * 512 + x) * 4 + 3] > 90) {
             low = y; if (x < 235) top = Math.min(top, y); /* 頭頂；法杖在 235 px 之後 */

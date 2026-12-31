@@ -151,7 +151,7 @@ for (const g of ['男版', '女版']) test(`v74 盜賊${g}連打不抖：每一�
   const r = await page.evaluate(() => {
     const s = battleScene; phaserGame.loop.sleep(); s.clearAttacks(); let now = s.time.now; const step = () => phaserGame.step(now += 1000 / 60, 1000 / 60);
     for (let i = 0; i < 40; i++) step();
-    const tops = {}, top = () => { const v = s.heroVisual, f = v.frame, k = v.texture.key + f.name; if (tops[k] === undefined) { const c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight; const x = c.getContext('2d'); x.drawImage(f.source.image, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
+    const tops = {}, top = () => { const v = s.heroVisual, f = v.frame, k = v.texture.key + f.name; if (tops[k] === undefined) { const c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight; const x = c.getContext('2d'); HeroPack.draw(x, f);
       const d = x.getImageData(0, 0, c.width, c.height).data; let y = 0; for (; y < c.height; y++) { let n = 0; for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 120) n++; if (n > 14) break; } tops[k] = y; }
       return (v.displayOriginY - tops[k]) * v.scaleY; };
     const swings = {}, stands = []; let id = 0, last = -1;

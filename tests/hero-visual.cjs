@@ -110,7 +110,7 @@ async function checkWalkAndCombo(page, key) {
         key: art.texture.key, frame: art.frame.name, originY: art.displayOriginY,
         artY: art.y - scene.heroVisualShift * art.scaleX * Math.sin(art.rotation), tilt: art.rotation,
         supportX: pose?.[1][index], supportY: pose?.[1][index + 1],
-        artX: art.x, frameWidth: art.frame.width, scale: art.scaleX,
+        artX: art.x, frameWidth: art.frame.realWidth, scale: art.scaleX,
       };
     };
     game.loop.sleep();
@@ -396,7 +396,7 @@ async function main() {
       });
       // Block Phaser's plain requests after the boot screen's versioned preload.
       if (blockHeroAssets) await page.route(
-        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd94\/hero\/hero-|hd(?:12|23|53)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
+        /\/assets\/(?:hd(?:12|20|23|42|44|45|49|50|51|55|65|922)\/hero-|hd9[46]\/hero\/hero-|hd(?:12|23|53|96\/hero)\/(?:form-)?(?:wolf|bat|mist))[^?]*\.webp$/,
         route => route.abort(),
       );
       await page.goto(url);

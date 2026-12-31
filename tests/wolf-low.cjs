@@ -49,11 +49,11 @@ test('v53 狼全程低姿態：六格頭背同高、腳底同一條線，身長�
   const r = await page.evaluate(() => {
     const { s, step, place } = wl;
     const boxes = [];
-    const src = s.textures.get('form-wolf-sheet').getSourceImage(), n = src.width / 640;
+    const tex = s.textures.get('form-wolf-sheet'), n = tex.frameTotal - 1;
     const c = document.createElement('canvas'); c.width = 640; c.height = 512;
     const g = c.getContext('2d', { willReadFrequently: true });
     for (let k = 0; k < n; k++) {
-      g.clearRect(0, 0, 640, 512); g.drawImage(src, k * 640, 0, 640, 512, 0, 0, 640, 512);
+      g.clearRect(0, 0, 640, 512); HeroPack.draw(g, tex.get(k));
       const a = g.getImageData(0, 0, 640, 512).data;
       let x0 = 640, x1 = 0, y0 = 512, y1 = 0;
       for (let y = 0; y < 512; y++) for (let x = 0; x < 640; x++) if (a[(y * 640 + x) * 4 + 3] > 60) {

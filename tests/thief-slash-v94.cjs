@@ -28,7 +28,7 @@ for (const [gender, g] of [['男版', 'm'], ['女版', 'f']]) test(`盜賊 ${gen
     const pixels = (key, frame) => {
       const f = s.textures.get(key).get(frame), c = document.createElement('canvas'); c.width = c.height = 512;
       const q = c.getContext('2d', { willReadFrequently: true });
-      q.drawImage(f.source.image, f.cutX, f.cutY, 512, 512, 0, 0, 512, 512);
+      HeroPack.draw(q, f);
       return q.getImageData(0, 0, 512, 512).data;
     };
     const art3 = ['atk1', 'atk2', 'atk3'].map(k => s.motion[k]);

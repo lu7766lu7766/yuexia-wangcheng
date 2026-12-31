@@ -142,8 +142,8 @@ test('蝙蝠大小：身長連翼約為人身高的四成到一半，貼合碰�
   const r = await page.evaluate(() => {
     const { s, step } = hm, v = s.heroVisual;
     const box = () => { /* 目前這格的不透明範圍，換成畫面像素 */
-      const f = v.frame, c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
-      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(f.source.image, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
+      const f = v.frame, c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight;
+      const g = c.getContext('2d', { willReadFrequently: true }); HeroPack.draw(g, f);
       const d = g.getImageData(0, 0, c.width, c.height).data; let l = 1e9, r = -1, t = 1e9, b = -1;
       for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
       return [(r - l) * Math.abs(v.scaleX), (b - t) * Math.abs(v.scaleY)];

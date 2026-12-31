@@ -617,8 +617,8 @@ for (const [device, opts] of [['桌機', {}], ['手機', { viewport: PHONE, touc
             const v = box(s.heroVisual.getBounds());
             /* 圖的上緣有留白（每張不一樣多），頭頂要從真的有顏色的那一列算起 */
             const f = s.heroVisual.frame, cv = document.createElement('canvas'), c2 = cv.getContext('2d');
-            cv.width = f.cutWidth; cv.height = f.cutHeight;
-            c2.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+            cv.width = f.realWidth; cv.height = f.realHeight;
+            HeroPack.draw(c2, f);
             const px = c2.getImageData(0, 0, cv.width, cv.height).data; let blank = 0;
             for (let i = 3; i < px.length; i += 4) if (px[i] > 40) { blank = Math.floor((i >> 2) / cv.width); break; }
             const crown = v.t + blank * Math.abs(s.heroVisual.scaleY) + 3;

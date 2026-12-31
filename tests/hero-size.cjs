@@ -75,7 +75,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['ç
         const stature = Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0], k = Z / stature * zoom, h = heads[actionOf(key)][i];
         q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = '#888899'; q.fillRect(0, 0, C * 2, C * 2);
         q.translate(C, C); q.scale(flip, 1); q.rotate(turn * Math.PI / 180);
-        q.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, -h[0] * k, -h[1] * k, f.cutWidth * k, f.cutHeight * k);
+        HeroPack.draw(q, f, -h[0] * k, -h[1] * k, k);
         const d = q.getImageData(0, 0, C * 2, C * 2).data, g = new Float32Array(C * C * 4);
         for (let p = 0; p < g.length; p++) g[p] = d[p * 4] * .3 + d[p * 4 + 1] * .59 + d[p * 4 + 2] * .11;
         return g;
@@ -84,8 +84,8 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['ç
       const full = document.createElement('canvas'), fq = full.getContext('2d', { willReadFrequently: true });
       const shadow = (key, i) => {
         const pose = s.heroPoses[key], n = pose[1].length / 2, tex = s.textures.get(key), f = n === 1 ? tex.get() : tex.get(i);
-        const k = 300 / (Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0]), w = full.width = f.cutWidth, h = full.height = f.cutHeight;
-        fq.drawImage(f.source.image, f.cutX, f.cutY, w, h, 0, 0, w, h);
+        const k = 300 / (Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0]), w = full.width = f.realWidth, h = full.height = f.realHeight;
+        HeroPack.draw(fq, f);
         const d = fq.getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h, y1 = 0, area = 0;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 128) { area++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
         return [(x1 - x0 + 1) * k, (y1 - y0 + 1) * k, Math.sqrt(area) * k].map(Math.round);
@@ -156,7 +156,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['ç
           const key = Object.keys(s.heroPoses).find(k => actionOf(k) === action && s.textures.exists(k)), pose = s.heroPoses[key], n = pose[1].length / 2, f = n === 1 ? s.textures.get(key).get() : s.textures.get(key).get(i);
           const k = 200 / (Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0]), x = at % cols * W, y = Math.floor(at / cols) * H;
           q.save(); q.beginPath(); q.rect(x, y, W, H); q.clip();
-          q.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, x + W / 2 - pose[1][i * 2] * k, y + 245 - pose[1][i * 2 + 1] * k, f.cutWidth * k, f.cutHeight * k);
+          HeroPack.draw(q, f, x + W / 2 - pose[1][i * 2] * k, y + 245 - pose[1][i * 2 + 1] * k, k);
           q.fillStyle = '#fff'; q.fillText(action + ' ' + i + (size ? '  ' + size : ''), x + 6, y + 262); q.restore();
         });
         return c.toDataURL('image/png');

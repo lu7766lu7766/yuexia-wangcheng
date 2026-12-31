@@ -453,8 +453,8 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
         const bad = await page.evaluate(() => {
           const s = battleScene, hv = s.heroVisual, cam = s.cameras.main, m = s.heroMark, f = hv.frame;
           /* 貼圖四周有透明邊：掃出看得見的最上面一列 */
-          const c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
-          const g = c.getContext('2d'); g.drawImage(f.source.image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+          const c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight;
+          const g = c.getContext('2d'); HeroPack.draw(g, f);
           const d = g.getImageData(0, 0, c.width, c.height).data; let row = 0;
           while (row < c.height && ![...Array(c.width).keys()].some(x => d[(row * c.width + x) * 4 + 3] > 40)) row++;
           const headTop = hv.y - hv.displayOriginY * hv.scaleY + (row + f.y) * hv.scaleY;

@@ -12,5 +12,7 @@ const HeroPack={
     if(!img||!pack||img.width!==pack.w||img.height!==pack.h)return false;
     pack.f.forEach(([x,y,w,h,ox,oy],i)=>{if(!texture.has(i))texture.add(i,0,x,y,w,h).setTrim(pack.cw,pack.ch,ox,oy,w,h)});
     return true;
-  }
+  },
+  /* 把一格畫到 2D 畫布上，座標照沒裁過的整格算（一般沒裁的圖也能用） */
+  draw(ctx,f,x=0,y=0,k=1){ctx.drawImage(f.source.image,f.cutX,f.cutY,f.cutWidth,f.cutHeight,x+f.x*k,y+f.y*k,f.cutWidth*k,f.cutHeight*k)}
 };
