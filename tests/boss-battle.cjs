@@ -144,7 +144,47 @@ const installHelpers = page => page.evaluate(() => {
       }
       await this.frame();
     },
-    /* 只測護盾命中用：讓信使站定不出招（兩招視為已出過） */
+    /* 會打會閃的玩家（不變身、不二段跳、不用職技與魔法）：咒卷雨走到空隙、赤焰與突進跳開、咒卷照打，其餘靠近揮擊。
+       回傳 step()：每一格呼叫一次，按一下該按的鍵。 */
+    player() {
+      const s = battleScene, f = () => s.bossFight, reach = { appraiser: 260, builder: 150, mechanic: 110 }[s.cfg.jobKey];
+      let lastPress = 0, jumpAt = 0;
+      const jump = () => { if (f().grounded() && s.time.now - jumpAt > 250) { jumpAt = s.time.now; BattleInput.jumpTap = true; BattleInput.jump = true; } };
+      const go = x => { const d = x - s.hero.x; BattleInput.axisX = Math.abs(d) > 8 ? Math.sign(d) : 0; return Math.abs(d) <= 14; };
+      const strike = () => {
+        const dx = s.boss.x - s.hero.x, face = Math.sign(dx) || 1;
+        if (s.time.now - lastPress > 200 && Math.abs(dx) <= reach + 40) { s.face = face; s.attack(face); lastPress = s.time.now; }
+      };
+      return () => {
+        /* 只理會正朝自己飛過來的信；飛走的舊信不擋事 */
+        const a = f().attack || {}, dx = s.boss.x - s.hero.x, letter = f().letters().find(l =>
+          Math.abs(l.x - s.hero.x) < 240 && Math.sign(s.hero.x - l.x) === Math.sign(l.body.velocity.x));
+        const age = s.time.now - a.start;
+        if (BattleInput.jump && s.time.now - jumpAt > 220) BattleInput.jump = false;
+        BattleInput.axisX = 0;
+        if (letter) {
+          const ahead = Math.abs(letter.x - s.hero.x);
+          if (letter.urgent) { if (ahead <= 130) jump(); return; }
+          if (ahead <= 190) { s.face = Math.sign(letter.x - s.hero.x) || 1; if (s.time.now - lastPress > 200) { s.attack(s.face); lastPress = s.time.now; } }
+          return;
+        }
+        if (a.type === 'rain' && a.stage !== 'breath') {
+          const half = BOSS_RULE.rainHalf + 23 + 10;
+          const safe = f().rainColumns(1 - (a.wave ? 1 - a.parity : a.parity)).filter(x => a.cols.every(c => Math.abs(c - x) >= half));
+          const spot = safe.sort((x, y) => Math.abs(x - s.hero.x) - Math.abs(y - s.hero.x))[0];
+          if (a.cols.every(c => Math.abs(c - s.hero.x) >= half) || go(spot)) { BattleInput.axisX = 0; strike(); }
+          return;
+        }
+        if ((a.type === 'charge' || a.type === 'rebound') && a.stage !== 'stun') {
+          if (a.stage === 'dash') { if (Math.abs(dx) < 250 && Math.sign(-dx) === a.dir) jump(); }
+          else if (Math.abs(dx) < 200 && age >= (a.stage === 'turn' ? BOSS_RULE.turnWind : BOSS_RULE.chargeWind) - 170) jump(); /* 貼身：看準蓄力尾聲先跳 */
+          return; /* 衝撞預告中不揮擊：收招時間會害自己跳不起來 */
+        }
+        if (Math.abs(dx) > reach) BattleInput.axisX = Math.sign(dx);
+        if (!(a.type === 'letter' && a.stage === 'wind' && age > 350 && Math.abs(dx) < 260)) strike(); /* 快出手了先收手，留著擋或跳 */
+      };
+    },
+    /* 只測護盾命中用：讓信使站定不出招（該看的招式視為已看過） */
     hold() {
       const f = this.f;
       f.clearLetters(); f.clearAttack(); f.attack = { type: 'rest', until: Infinity };
@@ -153,7 +193,7 @@ const installHelpers = page => page.evaluate(() => {
       const s = battleScene, f = s.bossFight;
       let presses = 0;
       s.invulnUntil = Infinity;
-      this.hold(); f.seen.add('letter').add('charge');
+      this.hold(); this.sawAll();
       await this.until(() => Math.abs(s.boss.x - BOSS_ARENA.bossX) < 3);
       while (f.phase === 'break') {
         this.stand(s.boss.x - 105, 1);
@@ -167,9 +207,10 @@ const installHelpers = page => page.evaluate(() => {
       await this.begin();
       return presses;
     },
+    sawAll() { this.f.seen.add('letter').add('charge').add('rain').add('rebound'); },
     shatter() {
       const f = this.f;
-      f.seen.add('letter').add('charge');
+      this.sawAll();
       f.lastShieldHit = -Infinity; f.shield = 1; battleScene.damageBoss(50, 1, false);
     },
     /* 跳過破盾，只給需要直接進答題的案例用 */
@@ -948,7 +989,7 @@ test('護盾規則與破盾節奏：單次上限、暈眩加成、受擊間隔�
   await enterBoss(page);
   assert.deepEqual(await page.evaluate(() => Object.fromEntries(
     ['shield', 'hitCap', 'stunHitCap', 'heavyCap', 'shieldIcd', 'opening', 'rest', 'stun'].map(k => [k, BOSS_RULE[k]]))),
-    { shield: 50, hitCap: 6, stunHitCap: 10, heavyCap: 5, shieldIcd: 380, opening: 800, rest: 900, stun: 700 });
+    { shield: [60, 80, 100], hitCap: 6, stunHitCap: 10, heavyCap: 5, shieldIcd: 380, opening: 800, rest: 900, stun: 700 });
   assert.deepEqual(await page.evaluate(async () => {
     const s = battleScene, f = T.f, out = [];
     s.invulnUntil = Infinity; T.hold();
@@ -967,10 +1008,10 @@ test('護盾規則與破盾節奏：單次上限、暈眩加成、受擊間隔�
     await T.sleep(400); hit();
     out.push(f.phase);
     return out;
-  }), [44, 44, 38, 28, 1, 1, 'break', 0, 'shatter']);
+  }), [54, 54, 48, 38, 1, 1, 'break', 0, 'shatter']);
   await leave(page);
 
-  /* 一直貼著打：三職業約 6～8 秒，破盾前投信與衝撞都出現過 */
+  /* 一直貼著打、不閃（第一階段護盾 60）：破盾前投信與衝撞都出現過 */
   for (const job of ['builder', 'appraiser', 'mechanic']) {
     await start(page, job, '女版');
     await enterBoss(page);
@@ -990,7 +1031,8 @@ test('護盾規則與破盾節奏：單次上限、暈眩加成、受擊間隔�
       return { sec: (s.time.now - t0) / 1000, seen: [...f.seen].sort() };
     });
     assert.deepEqual(run.seen, ['charge', 'letter'], job);
-    assert.ok(run.sec >= 5.5 && run.sec <= 9.5, `${job} 破盾 ${run.sec.toFixed(1)} 秒`);
+    t.diagnostic(`${job} 破盾 ${run.sec.toFixed(1)} 秒`);
+    assert.ok(run.sec >= 6 && run.sec <= 15, `${job} 破盾 ${run.sec.toFixed(1)} 秒`);
     await leave(page);
   }
   assert.deepEqual(errors, []);
@@ -1277,7 +1319,7 @@ test('投信一低一高：站著猛按擋不掉貼地急件；跳起來躲或�
       const throwOne = async (x, urgent, act) => {
         f.clearLetters(); f.clearAttack(); f.nextAttack = 'letter'; f.letterCount = urgent ? 0 : 1; f.attack.until = 0;
         f.warnCounts = { low: 0, letter: 0, charge: 0, stun: 0 }; /* v82 每場只提示前 2 次；測試每球重置以測預警時機 */
-        s.invulnUntil = 0; s.hp = s.maxhp; s.hurtUntil = 0; f.shield = 50;
+        s.invulnUntil = 0; s.hp = s.maxhp; s.hurtUntil = 0; f.shield = f.shieldMax;
         s.boss.x = f.home.x = BOSS_ARENA.bossX;
         T.stand(x);
         await T.until(() => !!f.warn.visible);
@@ -1451,7 +1493,7 @@ test('急件前搖 750ms、一般信 650ms；手機點一下跳躍的躲避窗�
     const reset = async urgent => {
       f.clearLetters(); f.clearAttack(); f.nextAttack = 'letter'; f.letterCount = urgent ? 0 : 1; f.attack.until = 0;
       f.warnCounts = { low: 0, letter: 0, charge: 0, stun: 0 }; /* v82 每場只提示前 2 次；測試每球重置以量前搖 */
-      s.invulnUntil = 0; s.hp = s.maxhp; f.shield = 50;
+      s.invulnUntil = 0; s.hp = s.maxhp; f.shield = f.shieldMax;
       s.boss.x = f.home.x = BOSS_ARENA.bossX;
       T.stand(300);
       await T.until(() => f.grounded() && s.time.now >= Math.max(s.hurtUntil, s.atkPoseUntil) && !BattleInput.jump);
@@ -1553,7 +1595,7 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
         await T.sleep(900);
         return before;
       }, index === 0);
-      assert.deepEqual([state.stage, state.phase, state.shield], [stage, 'break', 50], `${job}${gender} 第 ${stage + 1} 階段開打`);
+      assert.deepEqual([state.stage, state.phase, state.shield], [stage, 'break', [60, 80, 100][stage]], `${job}${gender} 第 ${stage + 1} 階段開打`);
       assert.deepEqual(await formal(page), { boss: hp, stages: [0, 1, 2].slice(0, stage + 1) });
       if (stage === 2) break;
       assert.match(await page.locator('#bfConfirm').textContent(), new RegExp('迎戰第' + '二三'[stage] + '階段'));
@@ -1911,17 +1953,19 @@ test('第二、三階段中斷：倒下、離場、返回黑板後接回同一�
   assert.deepEqual(errors, []);
 });
 
-test('第三階段兩招混用：順序不固定、同一招最多連兩次，前兩階段維持一信一衝', { timeout: 180000 }, async t => {
+test('出招順序：第一階段一信一衝、第二階段加咒卷雨、第三階段四招混合且同一招最多連兩次', { timeout: 180000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   await enterBoss(page);
   const run = await page.evaluate(() => {
-    const f = T.f, take = stage => { f.resetStage(stage); return Array.from({ length: 200 }, () => f.pickAttack()[0]).join(''); };
-    return [take(0), take(1), take(2)];
+    const f = T.f, take = (stage, n = 200) => { f.resetStage(stage); return Array.from({ length: n }, () => f.pickAttack()); };
+    return { first: take(0, 6), second: take(1, 6), third: take(2), openings: Array.from({ length: 60 }, () => take(2, 2)) };
   });
-  assert.equal(run[0], 'lc'.repeat(100));
-  assert.equal(run[1], 'lc'.repeat(100));
-  assert.ok(!/lll|ccc/.test(run[2]) && /ll/.test(run[2]) && /cc/.test(run[2]), run[2]);
+  assert.deepEqual(run.first, ['letter', 'charge', 'letter', 'charge', 'letter', 'charge']);
+  assert.deepEqual(run.second, ['letter', 'rain', 'charge', 'letter', 'rain', 'charge']);
+  assert.deepEqual([...new Set(run.third)].sort(), ['charge', 'letter', 'rain', 'rebound']);
+  assert.ok(run.third.every((x, i, a) => i < 2 || !(x === a[i - 1] && x === a[i - 2])), '同一招最多連兩次');
+  assert.ok(run.openings.every(o => o.includes('rebound')), '第三階段前兩招一定看得到折返突進');
   assert.deepEqual(errors, []);
 });
 
@@ -2039,7 +2083,7 @@ for (const [width, height, touch] of [[740, 360, true], [667, 375, true], [1280,
       }, stage);
       assert.equal(info.hidden, false, `階段 ${stage + 1} 顯示破盾提示`);
       assert.equal(info.wrapped, false, `階段 ${stage + 1} 單行不截斷：${info.text}`);
-      assert.match(info.text, stage === 2 ? /兩招混著來/ : /跳開赤焰/, info.text);
+      assert.match(info.text, stage === 2 ? /招式混著來/ : /跳開赤焰/, info.text);
     }
     await page.evaluate(() => T.toAnswer());
     /* 取某段文字的實際像素，數深色筆畫點（避開外框上下緣） */
@@ -2201,6 +2245,12 @@ test('戰鬥中沒有網頁名詞：打倒怪物、長廊門牌、獎勵戰、�
     const s = battleScene, f = T.f, words = new Set(), art = new Set(); s.invulnUntil = Infinity;
     const look = () => { s.children.list.forEach(o => { if (o.type === 'Text' && o.visible && o.text) words.add(o.text); });
       f.letters().forEach(l => art.add(l.texture.key + l.flipX)); for (const id of ['bfTitle', 'bfText']) words.add($(id).textContent); };
+    for (const type of ['rain', 'rebound']) {
+      f.clearLetters(); f.clearAttack(); f.warnCounts[type] = 0; f.nextAttack = type; if (type === 'rebound') { f.stage = 2; f.bag = [type]; } else f.stage = 1;
+      s.boss.x = f.home.x = 640; T.stand(300); f.attack.until = 0;
+      for (let i = 0; i < 60; i++) { await T.sleep(60); look(); }
+      f.stage = 0;
+    }
     for (const x of [300, 1000]) for (const [type, n] of [['letter', 0], ['letter', 1], ['charge', 0]]) {
       f.clearLetters(); f.clearAttack(); f.nextAttack = type; f.letterCount = n; s.boss.x = f.home.x = 640; T.stand(x); f.attack.until = 0;
       for (let i = 0; i < 24; i++) { await T.sleep(60); look(); }
@@ -2212,6 +2262,7 @@ test('戰鬥中沒有網頁名詞：打倒怪物、長廊門牌、獎勵戰、�
   for (const w of boss.words) assert.doesNotMatch(w, TECH);
   assert.deepEqual(boss.art, ['fx-boss-flamefalse', 'fx-boss-flametrue', 'fx-boss-scrollfalse', 'fx-boss-scrolltrue'], '兩種飛彈、朝飛行方向');
   assert.ok(boss.words.some(w => /咒卷/.test(w)) && boss.words.some(w => /赤焰/.test(w)));
+  assert.ok(boss.words.includes('咒卷雨！站到光柱中間的空隙') && boss.words.includes('還會衝回來，再跳一次'), '新招第一次出現有白話提示');
   assert.deepEqual(errors, []);
 });
 
@@ -2711,7 +2762,256 @@ test('v82 B3 連中兩次才再提醒：突進／咒卷／赤焰皆以實際扣�
     lowInvuln: 0, lowHit1: 1, lowDodge: 0, lowHitA: 1, lowHitB: 2, lowShouldWarn: true, lowAfterWarn: 0,
     letHit1: 1, letHit2: 2, letShouldWarn: true, letBreak: 0,
     chargeInvuln: 0, chargeHit1: 1, chargeMiss: 0, chargeHitA: 1, chargeHitB: 2, chargeShouldWarn: true,
-    revive: { warn: { low: 0, letter: 0, charge: 0, stun: 0 }, streak: { low: 0, letter: 0, charge: 0 } }
+    revive: { warn: { low: 0, letter: 0, charge: 0, rain: 0, rebound: 0, stun: 0 }, streak: { low: 0, letter: 0, charge: 0, rain: 0, rebound: 0, stun: 0 } }
   });
+  assert.deepEqual(errors, []);
+});
+
+/* ===== v94 壓軸招式：咒卷雨（第二階段起）、折返突進（第三階段） ===== */
+/* 直接叫出指定招式；第三階段走抽牌袋，前兩階段走固定順序 */
+const installCast = page => page.evaluate(() => {
+  T.cast = async type => {
+    const f = T.f;
+    f.clearLetters(); f.clearAttack(); if (f.stage === 2) f.bag = [type]; else f.nextAttack = type;
+    f.attack.until = 0;
+    await T.until(() => f.attack?.type === type);
+  };
+  T.ready = async () => {
+    const s = battleScene;
+    await T.until(() => !s.dead && s.time.now >= Math.max(s.hurtUntil, s.atkPoseUntil) && T.f.grounded());
+  };
+});
+
+test('不指定出招、不動手：第二階段一定下咒卷雨、第三階段一定折返突進，看過之前護盾打不穿', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  for (const [stages, move] of [[[0], 'rain'], [[0, 1], 'rebound']]) {
+    await startAt(page, stages);
+    await enterBoss(page);
+    const run = await page.evaluate(async move => {
+      const s = battleScene, f = T.f; s.invulnUntil = Infinity; T.stand(300);
+      f.seen.add('letter').add('charge'); f.shield = 1;
+      f.lastShieldHit = -Infinity; s.damageBoss(50, 1, false);
+      const held = [f.shield, f.phase], t0 = s.time.now;
+      await T.until(() => f.seen.has(move), 30000);
+      const sec = (s.time.now - t0) / 1000;
+      f.lastShieldHit = -Infinity; s.damageBoss(50, 1, false);
+      return { held, sec, shield: f.shield, max: f.shieldMax };
+    }, move);
+    assert.deepEqual(run.held, [1, 'break'], move + ' 還沒看過：停在 1');
+    assert.equal(run.shield, 0, move + ' 看過之後打得破');
+    assert.equal(run.max, move === 'rain' ? 80 : 100);
+    assert.ok(run.sec < 16, `${move} 開打 ${run.sec.toFixed(1)} 秒內出現`);
+    await leave(page);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('咒卷雨與折返突進：三職業站著不動會中、照提示躲完全不中', { timeout: 600000 }, async t => {
+  const { page, errors } = await open(t);
+  for (const [job, gender] of [['builder', '男版'], ['appraiser', '女版'], ['mechanic', '男版']]) {
+    await start(page, job, gender);
+    await startAt(page, [0]);
+    await enterBoss(page);
+    await installCast(page);
+    const rain = await page.evaluate(async () => {
+      const s = battleScene, f = T.f, R = BOSS_RULE, out = { stand: [], dodge: [] };
+      for (const x of [200, 290, 430, 585, 760, 905, 970]) {
+        /* 站著不動 */
+        await T.ready(); T.stand(x); s.invulnUntil = 0; s.hp = s.maxhp;
+        await T.cast('rain');
+        await T.until(() => f.attack.wave === 1);
+        out.stand.push(s.maxhp - s.hp);
+        /* 照提示：走到光柱中間的空隙，第二波換到剛才的光柱位置 */
+        await T.ready(); T.stand(x); s.invulnUntil = 0; s.hp = s.maxhp;
+        await T.cast('rain');
+        const a = f.attack;
+        await T.until(() => {
+          if (f.attack !== a || a.stage === 'breath') { BattleInput.axisX = 0; return true; }
+          const half = R.rainHalf + 23 + 8;
+          if (a.cols.every(c => Math.abs(c - s.hero.x) >= half)) { BattleInput.axisX = 0; return false; }
+          const spot = f.rainColumns(1 - (a.wave ? 1 - a.parity : a.parity))
+            .sort((p, q) => Math.abs(p - s.hero.x) - Math.abs(q - s.hero.x))[0];
+          BattleInput.axisX = Math.sign(spot - s.hero.x);
+          return false;
+        });
+        out.dodge.push(s.maxhp - s.hp);
+        await T.until(() => f.attack.type === 'rest');
+      }
+      return out;
+    });
+    assert.deepEqual(rain.stand, Array(7).fill(12), job + ' 站著會中');
+    assert.deepEqual(rain.dodge, Array(7).fill(0), job + ' 躲得掉');
+    await leave(page);
+
+    await startAt(page, [0, 1]);
+    await enterBoss(page);
+    await installCast(page);
+    const rebound = await page.evaluate(async () => {
+      const s = battleScene, f = T.f, out = { stand: [], jump: [] };
+      for (const [bossX, x] of [[880, 340], [880, 560], [880, 760], [250, 420], [250, 700]]) {
+        await T.ready(); T.stand(x); s.invulnUntil = 0; s.hp = s.maxhp; s.boss.x = f.home.x = bossX;
+        await T.cast('rebound');
+        await T.until(() => f.attack.stage === 'turn');
+        await T.ready(); T.stand(x); s.invulnUntil = 0; s.hp = s.maxhp; /* 只量折返那一下 */
+        await T.until(() => f.attack.stage === 'stun');
+        out.stand.push(s.maxhp - s.hp);
+        await T.until(() => f.attack.type === 'rest');
+
+        await T.ready(); T.stand(x); s.invulnUntil = 0; s.hp = s.maxhp; s.boss.x = f.home.x = bossX;
+        await T.cast('rebound');
+        const a = f.attack, step = T.player(); /* 照提示跳：遠的看衝過來才跳，貼身的看蓄力尾聲先跳 */
+        await T.until(() => { if (a.stage === 'stun') return true; step(); return false; });
+        BattleInput.jump = false;
+        out.jump.push(s.maxhp - s.hp);
+        await T.until(() => f.attack.type === 'rest');
+      }
+      return out;
+    });
+    assert.deepEqual(rebound.stand, Array(5).fill(18), job + ' 折返站著會中');
+    assert.deepEqual(rebound.jump, Array(5).fill(0), job + ' 跳兩次躲得掉');
+    await leave(page);
+  }
+  assert.deepEqual(errors, []);
+});
+
+for (const [width, height] of [[844, 390], [740, 360], [667, 375]]) {
+  test(`${width}×${height} 觸控：咒卷雨空隙至少 140、第二波落在剛才的空隙、落點不被觸控鍵蓋住`, { timeout: 180000 }, async t => {
+    const { page, errors } = await open(t, { viewport: { width, height }, touch: true });
+    await start(page);
+    await enterBoss(page);
+    const run = await page.evaluate(() => {
+      const s = battleScene, f = T.f, R = BOSS_RULE, waves = [0, 1].map(p => f.rainColumns(p));
+      const c = s.game.canvas.getBoundingClientRect(), kx = c.width / s.scale.width, ky = c.height / s.scale.height;
+      const keys = [...document.querySelectorAll('#scr-game .skill, #joyBase')]
+        .filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+      const covered = waves.flat().filter(x => keys.some(el => {
+        /* 觸控鍵是圓的：量落點圈到鍵心的距離 */
+        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const px = Math.min(Math.max(cx, c.left + (x - R.rainHalf) * kx), c.left + (x + R.rainHalf) * kx);
+        const py = Math.min(Math.max(cy, c.top + (GROUND_Y - 8) * ky), c.top + (GROUND_Y + 14) * ky);
+        return Math.hypot(px - cx, py - cy) < r.width / 2;
+      }));
+      return { waves, half: R.rainHalf, keys: keys.length, covered };
+    });
+    for (const cols of run.waves) {
+      assert.equal(cols.length, 4);
+      for (let i = 1; i < 4; i++) assert.ok(cols[i] - cols[i - 1] - 2 * run.half >= 140, '空隙 ' + cols);
+    }
+    const [a, b] = run.waves;
+    assert.deepEqual(b.slice(0, 3), [0, 1, 2].map(i => (a[i] + a[i + 1]) / 2), '第二波落在第一波的空隙中央');
+    assert.ok(run.keys >= 4, '量得到觸控鍵');
+    assert.deepEqual(run.covered, [], '落點不被蓋住');
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('折返突進第二下才撞暈；撞暈較久；唸咒中護盾變硬、喘氣時是破綻；減少動態照常', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await startAt(page, [0, 1]);
+  await enterBoss(page);
+  await installCast(page);
+  for (const reduced of [false, true]) {
+    const run = await page.evaluate(async reduced => {
+      const s = battleScene, f = T.f; s.fxReduced = reduced; s.invulnUntil = Infinity; T.stand(520);
+      s.boss.x = f.home.x = 880;
+      await T.cast('rebound');
+      const a = f.attack, stages = [], at = [];
+      await T.until(() => {
+        if (stages.at(-1) !== a.stage) { stages.push(a.stage); at.push([s.time.now, Math.round(s.boss.x), a.dir, f.seen.has('rebound')]); }
+        return f.attack !== a;
+      });
+      const hit = () => { f.lastShieldHit = -Infinity; const before = f.shield; s.damageBoss(50, 1, false); return before - f.shield; };
+      T.sawAll(); f.shield = f.shieldMax;
+      f.clearAttack(); f.attack.until = Infinity;
+      const caps = { normal: hit() };
+      await T.cast('rain'); caps.casting = hit();
+      await T.until(() => f.attack.stage === 'breath'); caps.breath = hit();
+      await T.until(() => f.attack.type === 'rest');
+      return { stages, at, caps, rain: f.rain.length, end: s.time.now };
+    }, reduced);
+    assert.deepEqual(run.stages.slice(0, 5), ['wind', 'dash', 'turn', 'dash', 'stun'], '第一次到牆不撞暈');
+    const [wind, dash, turn, back, stun] = run.at;
+    assert.deepEqual([turn[1], turn[2], turn[3]], [250, 1, false], '在左牆轉身、折返衝刺起步前還不算看過');
+    assert.ok(back[3] && stun[1] === 880, '衝回右牆才撞暈');
+    assert.ok(Math.abs(back[0] - turn[0] - 560) <= 20, '短預告 ' + (back[0] - turn[0]));
+    const stunned = await page.evaluate(() => BOSS_RULE.reboundStun);
+    assert.equal(stunned, 1100);
+    assert.deepEqual(run.caps, { normal: 6, casting: 3, breath: 10 });
+    assert.equal(run.rain, 0);
+    await page.evaluate(() => T.f.startStage(2)); /* 下一輪重來 */
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('咒卷雨與折返途中倒下、暫停、離場：不留圖、紅光與提示，暫停回來不會瞬間砸下', { timeout: 300000 }, async t => {
+  const { page, errors } = await open(t);
+  await start(page);
+  await startAt(page, [0, 1]);
+  const scrolls = () => page.evaluate(() => battleScene.children.list.filter(o => /^fx-boss-/.test(o.texture?.key)).length);
+  await enterBoss(page);
+  await installCast(page);
+  for (const [type, stage] of [['rain', 'wind'], ['rain', 'fall'], ['rebound', 'turn']]) {
+    const run = await page.evaluate(async ([type, stage]) => {
+      const s = battleScene, f = T.f;
+      await T.ready(); s.invulnUntil = Infinity; T.stand(430); s.boss.x = f.home.x = 880;
+      await T.cast(type);
+      await T.until(() => f.attack.stage === stage);
+      s.invulnUntil = 0; s.hp = 1; s.hurtHero(10, s.hero.x + 40);
+      const out = [s.dead, f.attack.type, f.rain.length, f.warn.visible, f.fx.commandBuffer.length];
+      await T.until(() => !s.dead);
+      return out;
+    }, [type, stage]);
+    assert.deepEqual(run, [true, 'rest', 0, false, 0], type + '/' + stage);
+    assert.equal(await scrolls(), 0, type + '/' + stage + ' 不留咒卷圖');
+  }
+  /* 唸咒中暫停 2 秒：回來仍在預告，沒有直接砸下 */
+  await page.evaluate(async () => {
+    const s = battleScene; T.wake(); s.invulnUntil = Infinity; T.stand(430);
+    await T.cast('rain');
+    await T.until(() => s.time.now - T.f.attack.start > 300);
+    T.f.togglePause();
+  });
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => T.f.togglePause());
+  await page.waitForTimeout(120);
+  const after = await page.evaluate(() => [T.f.attack.type, T.f.attack.stage, battleScene.time.now - T.f.attack.start < 800]);
+  assert.deepEqual(after, ['rain', 'wind', true]);
+  /* 落下途中離場，再進來是乾淨的 */
+  await page.evaluate(async () => { await T.until(() => T.f.rain.length === 4); });
+  await leave(page);
+  await enterBoss(page);
+  assert.deepEqual(await page.evaluate(() => [T.f.rain.length, T.f.warn.visible, T.f.attack.type]), [0, false, 'rest']);
+  assert.equal(await scrolls(), 0);
+  await leave(page);
+  assert.deepEqual(errors, []);
+});
+
+test('三職業一般打法（不變身、不二段跳、沒有特殊裝備）：三階段都打得贏，新招不會中', { timeout: 900000 }, async t => {
+  const { page, errors } = await open(t);
+  for (const [job, gender] of [['builder', '女版'], ['appraiser', '男版'], ['mechanic', '女版']]) {
+    await start(page, job, gender);
+    for (const stages of [[], [0], [0, 1]]) {
+      await startAt(page, stages);
+      await enterBoss(page);
+      const run = await page.evaluate(async () => {
+        const s = battleScene, f = T.f, t0 = s.time.now, step = T.player(); let hp = s.hp, died = false; const hurt = [];
+        await T.until(() => {
+          if (s.hp < hp) hurt.push(f.attack?.type);
+          hp = s.hp; died ||= s.dead;
+          if (f.phase !== 'break') return true;
+          step(); return false;
+        }, 90000);
+        BattleInput.axisX = 0; BattleInput.jump = false;
+        return { sec: (s.time.now - t0) / 1000, died, hurt, seen: [...f.seen], stage: f.stage };
+      });
+      t.diagnostic(`${job} 第${run.stage + 1}階段 ${run.sec.toFixed(1)} 秒，挨打 ${run.hurt}`);
+      assert.equal(run.died, false, job + ' 打得贏');
+      assert.ok(!run.hurt.includes('rain') && !run.hurt.includes('rebound'), job + ' 新招躲得掉 ' + run.hurt);
+      assert.ok(run.stage === 0 || run.seen.includes(run.stage === 1 ? 'rain' : 'rebound'));
+      await leave(page);
+    }
+  }
   assert.deepEqual(errors, []);
 });
