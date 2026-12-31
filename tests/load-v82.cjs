@@ -82,7 +82,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
     /* 場景包：長廊石碑、晚一步抓的門與裝飾、開場插畫 */
     hallLoad((key, file) => out.push(file));
-    out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...INTRO_SHOTS.map((_, i) => HD82 + 'intro-' + (i + 1) + '.webp'));
+    out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...[1, 2, 3].map(i => HD82 + 'intro-' + i + '.webp'), ...STORY_ART.map(storyArt)); /* 圖卡：舊的三張插畫＋已經放進來的主線新圖 */
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
     out.push(...NamelessBoss.textures().map(([, file]) => file));
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
@@ -101,7 +101,7 @@ for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['ap
     const bytes = srv.log.reduce((n, [f, b]) => n + (/assets\/sfx/.test(f) && !early.some(k => f.includes('/' + k + '-')) ? 0 : b), 0);
     console.log(job, gender, '首次載入', (bytes / 1e6).toFixed(2), 'MB,', srv.log.length, '次請求');
     assert.ok(bytes <= LIMIT, (bytes / 1e6).toFixed(2) + ' MB');
-    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77|assets\/(hd90|bgm90|sfx90)\//.test(f) || LATE.test(f)), [], '用不到的先不抓');
+    assert.deepEqual(srv.asked(0).filter(f => /boss-messenger|hd12\/enemy|bgm77|bgm96|assets\/(hd90|bgm90|sfx90)\//.test(f) || LATE.test(f)), [], '用不到的先不抓');
     assert.equal(await page.evaluate(() => battleScene.missing.join()), '');
     /* 第一次開就用過的東西要進得了快取 */
     await page.waitForFunction(async () => !!(await caches.match(heroSheetKey && HERO_STAND_DIR(heroSheetKey()) + heroSheetKey() + '-idle.webp')), null, { timeout: 30000 });
@@ -238,7 +238,7 @@ test('v87 小怪圖抓不到：重試一次後用替代圖，照樣換得了房'
   await inRoom(page, 'trunk-hall');
   await walk(page, 'trunk-west'); await inRoom(page, 'trunk-west');
   const art = await artOf(page);
-  assert.equal(art.mobs.length, 2);
+  assert.equal(art.mobs.length, 3);
   const gargoyle = art.mobs.find(m => m[0] === 'gargoyle');
   assert.equal(gargoyle[1], 'enemy-gargoyle-walk-motion', JSON.stringify(art)); assert.equal(gargoyle[2], false);
   assert.ok(art.mobs.some(m => m[0] === 'sk' && m[1] === 'foe-skeleton-s' && !m[2]));
@@ -299,6 +299,7 @@ test('v82 下載全部：有進度與完成狀態，缺檔可再按一次；完�
   const srv = await serve(t, { missing: f => broken && f === 'assets/hd50/boss-messenger-idle.webp' }), page = await open(t, srv.base);
   await start(page); await controlled(page);
   await page.evaluate(() => openSettings());
+  await page.click('#setTabScreen'); /* v94 設定分頁：下載全部在「畫面」 */
   const status = () => page.textContent('#downloadProgress');
   await page.click('#downloadOffline');
   await page.waitForFunction(() => /下載中 \d+／\d+/.test($('downloadProgress').textContent), null, { timeout: 30000 });
@@ -351,7 +352,7 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   assert.equal(state, 'activated');
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['yuexia-v' + now + '-core']);
   const have = new Set(await cached(page));
-  for (const f of ['assets/bgm77/boss.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
+  for (const f of ['assets/bgm77/lose.mp3', 'assets/hd50/boss-messenger-idle.webp', 'assets/hd72/clock.webp']) assert.ok(have.has(f), '舊版下載過的要留著 ' + f);
   for (const f of ['builder-f-idle', 'builder-m-idle', 'mechanic-f-idle', 'mechanic-m-idle', 'mechanic-f-hurt', 'mechanic-m-hurt']) assert.ok(have.has('assets/hd922/hero-' + f + '.webp'), '換過的站立圖要一起抓：四個角色更新完斷網都進得去 ' + f);
   await page.context().setOffline(true);
   await page.reload(); await page.waitForFunction(() => preloadState.done);
@@ -359,6 +360,6 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   await ready(page);
   /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
   assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
-  /* v93 大廳改成升降籠：更新完馬上斷網，籠子和歇腳間的門照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
-  assert.deepEqual(await page.evaluate(() => ['p93-cage', 'p93-rest-arch'].filter(k => !battleScene.textures.exists(k))), []);
+  /* v93 大廳改成升降籠：更新完馬上斷網，籠子（含往歇腳間的）照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
+  assert.deepEqual(await page.evaluate(() => ['p93-cage'].filter(k => !battleScene.textures.exists(k))), []);
 });

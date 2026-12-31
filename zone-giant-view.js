@@ -122,7 +122,10 @@ function corePart(room,d){
     const a=art[item.id]=itemArt(item),k=a.part?L.partScale:1;
     const sprite=zoneImg(s,key(a.img),L.pile[item.id],FLOOR,a.h*k,6,a.w*k);
     sprite.setDisplaySize(a.w*k,a.h*k);
-    items[item.id]={id:"c1g-"+item.id,sprite,size:a.size,held:a.held,onReturn:()=>{state=rest;layout()}};
+    const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,item.id):"";
+    const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("giant",L.board,item.id):"";
+    const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,sprite,label,{dy:-8,size:11,depth:7.1,avoidTouch:true,hideWhen:()=>Carry.holding()===items[item.id]||def.slots[state.at[item.id]]?.kind==="power"}):null;
+    items[item.id]={id:"c1g-"+item.id,sprite,tag:carryLabel,badge,size:a.size,held:a.held,onReturn:()=>{state=rest;layout();wall?.sync(false)}};
   }
   const height=id=>art[id].h*(art[id].part?L.partScale:1),width=id=>art[id].w*(art[id].part?L.partScale:1);
   /* 一樣東西在某個地方時：底邊中點與角度 */
@@ -134,17 +137,60 @@ function corePart(room,d){
   };
   const layout=()=>{
     for(const [id,loc] of Object.entries(state.at)){
-      if(loc==="held")continue;
-      const it=items[id];if(it.landing||Carry.holding()===it)continue;
+      const it=items[id];
+      if(loc==="held"){it.badge?.sync();continue}
+      if(it.landing||Carry.holding()===it){it.badge?.sync();continue}
       const p=spotOf(id,loc),k=art[id].part?L.partScale:1;
       it.sprite.setPosition(p.x,p.y).setAngle(p.a).setDepth(p.depth).setDisplaySize(art[id].w*k,art[id].h*k);
+      it.badge?.sync();
+    }
+    for(const [slot,bt] of Object.entries(slotBadgeMap)){
+      const base=slotBaseTag[slot];if(!base)continue;
+      const occ=occupant(slot);
+      if(!occ){bt.setText(base);continue}
+      const val=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("giant",L.board,occ):"";
+      const lines=base.split("\n");
+      lines[0]=val?`${lines[0]} value="${val}"`:lines[0];
+      bt.setText(lines.join("\n"));
     }
   };
 
   /* ---------- 動力爐、石座、壓力針 ---------- */
-  const sockets={},lids={},seats={};
+  const SLOT_TAG_POS={
+    /* 坐著的巨人頭在 x 748（第 3 房）與 993（第 5 房）、高 190 起：標籤排在頭的兩側與頭頂上方，不蓋住頭和胸口的徽記 */
+    "3":{slot_gold_round:[866,186],slot_square:[1010,186]},
+    "5":{slot_1:[868,192],slot_2:[993,146],slot_3:[1118,192]},
+    "8":{pwr_foot:[880,244],pwr_body:[1100,214],pwr_head:[1320,244]},
+  };
+  const narrow=text=>L.board==="8"?text:text.replace(" required>","\n required>"); /* 三個爐子靠得近：標籤折一行，才不會互相壓到 */
+  const WALL_X={"2":350,"3":340,"4":440,"5":340,"7":760,"8":340};
+  const sockets={},lids={},seats={},slotBadges=[],slotBadgeMap={},slotBaseTag={},tagLineSegs=[];
+  const tagLines=s.add.graphics().setDepth(5.25);
   for(const [slot,q] of Object.entries(L.sockets||{})){
     const sl=def.slots[slot];
+    if(typeof Ch1BoardView!=="undefined"&&typeof Ch1Board!=="undefined"){
+      const stg=Ch1Board.slotTag("giant",L.board,slot);
+      if(stg){
+        const pos=SLOT_TAG_POS[L.board]?.[slot];
+        if(sl.kind==="glyph"){
+          const bt=Ch1BoardView.tag(s,stg,{x:q.x,y:q.base+14,size:11,depth:5.3,color:"#dbeafe",bg:"#1e293b"});
+          if(bt)slotBadges.push(bt);
+        }else if(pos){
+          const [tx,ty]=pos;
+          const bt=Ch1BoardView.tag(s,narrow(stg),{x:tx,y:ty,size:10.5,depth:5.35,color:"#dbeafe",bg:"#162233"});
+          if(bt){
+            slotBadges.push(bt);
+            slotBadgeMap[slot]=bt;
+            slotBaseTag[slot]=narrow(stg);
+            const startY=bt.y+bt.displayHeight/2;
+            const endY=Math.min(q.y-34,322);
+            tagLines.lineStyle(1.5,0xd9b465,0.75).beginPath().moveTo(tx,startY).lineTo(q.x,endY).strokePath();
+            tagLines.fillStyle(0xd9b465,0.85).fillTriangle(q.x-3,endY-5,q.x+3,endY-5,q.x,endY+1);
+            tagLineSegs.push({slot,x1:tx,y1:startY,x2:q.x,y2:endY});
+          }
+        }
+      }
+    }
     if(sl.kind==="glyph"){
       const seat=zoneImg(s,key("glyph-seat"),q.x,q.base+2,40,4.6,80);seat.setDisplaySize(80,40);
       /* 這座要什麼紋：亮色刻在石座上，輪到這一座才看得見（前面的暗台沒亮就是一片黑） */
@@ -198,12 +244,13 @@ function corePart(room,d){
       f.setPose(full&&up?up:"base");
     }
   };
-  const refresh=()=>{rest3();layout();sockState();if(needle)swing(done()?degFor(def.gauge.min):172,200);L.changed?.(part)};
+  const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(room,"giant",L.board,()=>state,{x:WALL_X[L.board]??340,y:112}):null;
+  const refresh=()=>{rest3();layout();sockState();if(needle)swing(done()?degFor(def.gauge.min):172,200);wall?.sync(false);L.changed?.(part)};
 
   /* ---------- 抱起、放下、拉桿 ---------- */
   const part={
     r:0,figs,items,L,rules:def,s,room,
-    get state(){return state},get busy(){return busy},set busy(v){busy=v},
+    get state(){return state},get busy(){return busy},set busy(v){busy=v},get wrongSlot(){return wrongSlot},
     occupant,done,can,degFor,swing,
     dirty:()=>layoutKey(rest)!==layoutKey(logic.start(L.board)),
     clear:()=>{state=rest=logic.start(L.board);keep()},
@@ -217,7 +264,7 @@ function corePart(room,d){
     pilePoint(id){return {x:L.pile[id],y:FLOOR,top:FLOOR-height(id),w:width(id)}},
     pick(id){
       if(busy||!can("pick",id)||!Carry.pick(room,items[id]))return false;
-      clearBad();step("pick",id);rest3();layout();sockState();if(needle)swing(172,200);L.changed?.(part);
+      clearBad();step("pick",id);rest3();layout();sockState();if(needle)swing(172,200);wall?.sync(false);L.changed?.(part);
       room.idle=0;return true;
     },
     put(slot){
@@ -276,6 +323,7 @@ function corePart(room,d){
   /* 一個動作的演出 */
   const lock=(ms,after)=>{busy=true;room.cutscene(ms,()=>{busy=false;after?.()})};
   function play(run,before){
+    wall?.sync(false);
     if(run.kind==="reset"){refresh();return}
     if(run.status==="sit_back"){sitBack(run);return}
     if(run.status==="power_fail"){powerFail(run);return}
@@ -298,7 +346,9 @@ function corePart(room,d){
     });
   }
   function powerFail(run){
-    const e=run.firstError,level=e.reason==="too_low"||e.reason==="too_high";
+    const e=run.firstError;
+    const reason=(e.reason==="too_low"&&e.slot&&!occupant(e.slot))?"missing_required":e.reason;
+    const level=reason==="too_low"||reason==="too_high";
     zoneSfx("switch-throw");
     lock(level?1150:700);
     if(level){
@@ -306,7 +356,7 @@ function corePart(room,d){
       room.later(460,()=>{
         part.showWrong(def.gauge.slots[0]);
         for(const slot of def.gauge.slots)if(occupant(slot))s.tweens.add({targets:items[occupant(slot)].sprite,x:"+=5",yoyo:true,repeat:3,duration:50});
-        if(e.reason==="too_high"){zoneSfx("gauge-steam");s.fxShake(220,.006);
+        if(reason==="too_high"){zoneSfx("gauge-steam");s.fxShake(220,.006);
           s.fxBurst(L.gauge.x+40,L.gauge.y,{n:22,dir:-Math.PI/2,spread:1.1,speed:[90,260],grav:-60,colors:[0xffffff,0xdfe8ff],ttl:[320,720],scale:1.6});
           room.say0("壓力太大，蒸氣噴出來了！");
         }else room.say0("指針沒到綠色區，力氣不夠。");
@@ -317,13 +367,14 @@ function corePart(room,d){
     const occ=occupant(e.slot);
     if(occ)s.tweens.add({targets:items[occ].sprite,x:"+=6",yoyo:true,repeat:3,duration:55});
     room.say0({missing_required:"亮紅框的槽一定要裝。",wrong_shape:"亮紅框那一塊，形狀跟槽對不上。",chipped:"那塊石頭缺了一角。",
-      wrong_emblem:"徽記對不起來。",wrong_mark:"那塊石頭的刻痕不合。"}[e.reason]||"亮紅框的地方不對。");
+      wrong_emblem:"徽記對不起來。",wrong_mark:"那塊石頭的刻痕不合。"}[reason]||"亮紅框的地方不對。");
   }
 
   part.marks=()=>{for(const [slot,x] of Object.entries(seats))x.mark.setVisible(def.slots[slot].open(state))};
   part.update=()=>{
     const h=s.hero;
     if(!busy&&L.islandAt&&h?.body){const isle=L.islandAt(part);if(isle)part.walk(isle)}
+    for(const it of Object.values(items))it.badge?.sync();
     flag.clear();
     if(wrongSlot&&s.time.now<wrongUntil){
       const p=part.slotPoint(wrongSlot);
@@ -334,9 +385,11 @@ function corePart(room,d){
     const g=room.goalT;if(g&&!room.riding)g.setVisible(!(h?.body&&h.body.bottom<=260&&Math.abs(h.x-s.cameras.main.scrollX-585)<g.width/2+40));
     L.update?.(part);
   };
-  part.solved=(flag2,now)=>{if(flag2!==L.flag)return;rest3();layout();sockState();L.solvedArt?.(part,now);if(!now)zoneSfx("puzzle-solved")};
-  part.dispose=()=>{part.rideStop?.();busy=false;L.dispose?.(part)};
+  part.solved=(flag2,now)=>{if(flag2!==L.flag)return;rest3();layout();sockState();L.solvedArt?.(part,now);if(!now){zoneSfx("puzzle-solved");wall?.sync(true,{solvedJustNow:true})}};
+  part.dispose=()=>{part.rideStop?.();wall?.dispose();tagLines.destroy();for(const it of Object.values(items))it.badge?.destroy();for(const bt of slotBadges)bt.destroy();busy=false;L.dispose?.(part)};
   part.arrive=()=>{L.arrive?.(part)};
+  part.wall=wall;
+  part.tagLineSegs=tagLineSegs;
   room.giant=part;
   rest3();layout();sockState();
   if(needle&&done()){needleAt=degFor(def.gauge.min);needle.setAngle(-needleAt)}
@@ -385,9 +438,11 @@ function leverPart(room,d){
   const s=room.s,board=room.giant;
   softShadow(s,d.x,GROUND_Y+4,80,13,.6);
   const im=zoneImg(s,key("wake-lever"),d.x,GROUND_Y+6,100,6.3,70);
+  const bt=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,"<button>",{x:d.x,y:GROUND_Y-158,size:11,depth:6.5,color:"#dbeafe",bg:"#1e293b"}):null;
   const pull=()=>{s.tweens.add({targets:im,angle:14,duration:110,yoyo:true,hold:120});zoneSfx("switch-throw")};
   return {r:56,glowAt:[d.x,GROUND_Y-60],
     mark:()=>board.done()||board.heldId()?"seen":"new",
+    dispose:()=>bt?.destroy(),
     use:()=>{
       if(board.busy)return;
       if(board.heldId()){room.say0("手上還抱著石頭，先放下。");return}

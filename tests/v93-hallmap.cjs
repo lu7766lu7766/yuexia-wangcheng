@@ -20,7 +20,7 @@ async function open(t, { job = 'builder', mobile = false } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([job, columns]) => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; pickJob(job); startGame();
+    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; Lantern.off = true; pickJob(job); startGame();
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns }; Gates.last = Date.now();
   }, [job, COLUMNS]);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -184,7 +184,7 @@ test('21 暗管 ↔ 夾層郵道：回信沒到地板不縮；縮回後落下，
 test('21 三職業：1 級沒裝備走得下去也跳得回來', { timeout: 300000 }, async t => {
   for (const job of JOBS.slice(1)) {
     const page = await open(t, { job });
-    await solve(page, 'pro-02', ['hall-5']);
+    await solve(page, 'pro-02', ['hall-5', 'hall-ambush']); /* 這裡只量石台；伏擊中本來就出不去 */
     await enter(page, 'hall-6', 'to-hall5'); await climbPost(page); await jumpOut(page, 'hall-5');
     assert.equal((await where(page)).y, 470, job);
   }

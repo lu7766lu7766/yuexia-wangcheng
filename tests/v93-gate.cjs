@@ -20,7 +20,7 @@ async function open(t, { job = 'builder', mobile = false } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([job, columns]) => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; pickJob(job); startGame();
+    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; Lantern.off = true; pickJob(job); startGame();
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns }; Gates.last = Date.now();
   }, [job, COLUMNS]);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -87,7 +87,7 @@ const solve = (page, flags) => run(page, f => { const w = zoneWorld('pro-01'); f
 const world = page => run(page, () => { const w = zoneWorld('pro-01'); return { solved: [...w.solved], keys: [...w.keys], short: [...w.short] }; });
 const tip = page => run(page, () => $('tutorialMsg').textContent);
 
-test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門、歇腳間這幾扇門；不新增 teleport', { timeout: 120000 }, async t => {
+test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門這幾扇門；不新增 teleport', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await run(page, () => {
     const doors = [], things = [], zone = Castle.zone('pro-01');
@@ -98,7 +98,7 @@ test('格子與門：Castle.check() 為空；城門只剩大門、守衛大門�
   assert.deepEqual(r.check, []);
   assert.deepEqual(r.doors, ['court.gate', 'court.to-square', 'engine3.to-square', 'square.exit']);
   /* square.back 是守衛廳的進出位置；engine3.next 是守衛大門 */
-  assert.deepEqual(r.things, ['court.rest', 'engine3.next', 'square.back']);
+  assert.deepEqual(r.things, ['engine3.next', 'square.back']);
   assert.deepEqual(r.tele, ['belfry1.to-court', 'court.to-belfry', 'court.to-square', 'square.exit']);
 });
 
@@ -205,8 +205,7 @@ test('P1-3 撞頂同幀死亡：復活回入口後不可殘留 upHit 誤換至�
       const letter = s.makeBolt(s.hero.body.center.x, s.hero.body.center.y, false, -1);
       s.physics.add.existing(letter); s.letters.add(letter);
       letter.body.setAllowGravity(false); s.boltBody(letter, 48, 48);
-      const col = s.physics.world.colliders.getActive().find(c => c.object1 === s.hero && c.object2 === s.letters);
-      if (col) col.collideCallback(s.hero, letter);
+      s.letterHit(letter); /* 信件碰到人走 hurtbox.js 的 letterHit，不再是 collider */
       window.__p13.deadFrame = s.game.loop.frame;
       window.__p13.sawDead = !!s.dead;
     };

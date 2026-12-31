@@ -114,9 +114,9 @@ const PuzzleFrames = (() => {
       ],
       slots: [
         slot("door1", "door", "A", 320),
-        slot("door2", "door", "B", 600),
+        slot("door2", "door", "B", 940), // 門牌掛在路口：掛對了，旁邊的鎖鏈就升起來
         slot("door3", "door", "C", 1100),
-        slot("gate", "lock", "B", 940),
+        slot("gate", "lock", "B", 600),
       ],
       items: {
         crow: plaque("鴉牌", "鴉", "B", "home:A"),

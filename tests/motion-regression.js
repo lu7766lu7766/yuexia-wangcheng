@@ -171,7 +171,7 @@ async function boot(pw,url,opts){
     await page.waitForFunction(()=>battleScene.hero.body.blocked.down);
 
     /* ---------- 6 暫停期間放開方向鍵，恢復後不卡鍵 ---------- */
-    await page.evaluate(()=>{battleScene.hero.setPosition(500,GROUND_Y);battleScene.syncHeroBody();battleScene.hero.setVelocity(0,0)});
+    await page.evaluate(()=>{battleScene.mobs.clear(true,true);battleScene.hero.setPosition(300,GROUND_Y);battleScene.syncHeroBody();battleScene.hero.setVelocity(0,0)}); /* 300：跑完停在井口與升降籠前面，也不讓怪撞人 */
     await page.waitForTimeout(300);
     await page.keyboard.down("ArrowRight");await page.waitForTimeout(500);
     await page.evaluate(()=>openTools("map"));await page.waitForTimeout(200);
@@ -179,15 +179,15 @@ async function boot(pw,url,opts){
     check("6a 進入選單即清空方向鍵／搖桿狀態",!atPause.right&&atPause.axis===0,JSON.stringify(atPause));
     await page.keyboard.up("ArrowRight");await page.waitForTimeout(200);
     await page.evaluate(()=>closeTools());
-    /* 無頭軟體渲染恢復後幀率低，輪詢最多 4s 等待停下 */
-    let rest=null;
-    for(let i=0;i<40;i++){await page.waitForTimeout(100);
-      const st=await page.evaluate(()=>({vx:battleScene.hero.body.velocity.x,x:battleScene.hero.x,right:KeyInput.isDown("right")}));
-      if(Math.abs(st.vx)<5){rest=st;break}}
+    /* 無頭軟體渲染可能一秒不到一格：照遊戲跑過的格數算，恢復後 12 格內要停下 */
+    let rest=null;const from=await page.evaluate(()=>battleScene.game.loop.frame);
+    for(let i=0;i<300;i++){await page.waitForTimeout(100);
+      const st=await page.evaluate(()=>({vx:battleScene.hero.body.velocity.x,x:battleScene.hero.x,right:KeyInput.isDown("right"),frame:battleScene.game.loop.frame}));
+      if(Math.abs(st.vx)<5){rest=st;break}if(st.frame-from>12)break}
     await page.waitForTimeout(600);
     const xEnd=await page.evaluate(()=>battleScene.hero.x);
     check("6b 暫停面板中放開方向鍵：恢復後停得下來、不持續滑行",!!rest&&!rest.right&&Math.abs(xEnd-rest.x)<4,
-      rest?`停下後再位移=${(xEnd-rest.x).toFixed(1)}px`:"4 秒內仍在移動");
+      rest?`停下後再位移=${(xEnd-rest.x).toFixed(1)}px`:"恢復後 12 格仍在移動");
 
     /* ---------- 7 失焦/隱藏重置輸入；說明面板期間不偷偷恢復 ---------- */
     await page.evaluate(()=>{BattleInput.right=true;BattleInput.attack=true;window.dispatchEvent(new Event("blur"))});

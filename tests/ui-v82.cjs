@@ -81,10 +81,10 @@ test('v82 左上 HUD 手機高度 ≤60px、移走長廊與班級字樣、進場
   // 選單頂與地圖頂顯示職業／性別／班級／房數／線索
   await page.evaluate(() => openMenu());
   await page.waitForTimeout(260);
-  assert.match(await page.locator('#menuMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
+  assert.match(await page.locator('#menuMeta').textContent(), /攻城師（女版）・112班・0\/5房・線索 0/);
   await page.evaluate(() => { closeMenu(); showMap(); });
   await page.waitForTimeout(260);
-  assert.match(await page.locator('#mapMeta').textContent(), /建城師（女版）・112班・0\/5房・線索 0/);
+  assert.match(await page.locator('#mapMeta').textContent(), /攻城師（女版）・112班・0\/5房・線索 0/);
 });
 
 test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔法/變身 40% 透明，開戰恢復，編輯模式不受影響', { timeout: 90000 }, async t => {
@@ -102,6 +102,7 @@ test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔
   });
   await page.waitForFunction(() => battleScene?.mode === 'quest' && battleScene.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await page.waitForTimeout(200);
+  await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity) - 0.4) < 0.02, null, { timeout: 5000 }); /* 淡化有過場，等它到位 */
   const exploreOps = await page.evaluate(() => {
     const pick = sel => parseFloat(getComputedStyle(document.querySelector(sel)).opacity);
     return { dash: pick('#tDash'), magic: pick('#tMagic'), wolf: pick('.t-wolf'), atk: pick('#tAtk'), cls: document.getElementById('scr-game').classList.contains('quest-explore') };
@@ -226,13 +227,14 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
     await page.evaluate(() => { closeTools(); });
 
     // 4. 歇腳間與換職業面板
-    await page.evaluate(() => { S.jobPass = true; openJobPanel(); });
+    await page.evaluate(() => { const is = Teacher.is; Teacher.is = () => true; openJobPanel(); Teacher.is = is; }); /* 這裡只量面板版面 */
+    assert.equal(await page.locator('#jobPanel').isVisible(), true);
     await page.waitForTimeout(100);
     await checkVisibleButtons('換職業', '#jobPanel .job-foot button', 44);
     await page.evaluate(() => closeJobPanel());
 
     // 5. Boss 介面（破盾與作答）
-    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); startBossBattle(); });
+    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; S.told = [...(S.told || []), 'boss:intro']; save(); startBossBattle(); }); /* 開戰前那句聽過了：這裡量戰鬥版面 */
     await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight, null, { timeout: 30000 });
     await page.waitForTimeout(150);
     assert.equal(await page.locator('#bossTop').isVisible(), true, `${tag} bossTop 應顯示`);
@@ -347,7 +349,7 @@ test('v82 B1/B2 手機三尺寸：地圖卡片不溢出不撞標題；五關全�
         assert.deepEqual(await scan('#questUi', `${rid}:p${pi}`), [], tag);
       }
     }
-    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); startBossBattle(); });
+    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; S.told = [...(S.told || []), 'boss:intro']; save(); startBossBattle(); }); /* 開戰前那句聽過了：這裡量戰鬥版面 */
     await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight, null, { timeout: 25000 });
     for (const stage of [0, 1, 2]) {
       await page.evaluate(st => {

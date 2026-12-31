@@ -11,7 +11,10 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => {
+    if (/Service worker is disabled because the context is sandboxed/i.test(e.message || '')) return;
+    errors.push(e.message);
+  });
   page.on('dialog', d => d.accept());
   t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => {
@@ -45,7 +48,8 @@ const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(700)
 const hero = page => page.evaluate(() => ({ x: battleScene.hero.x, bottom: battleScene.hero.body.bottom }));
 const ground = page => page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5, null, { timeout: 8000 });
 const idle = page => page.waitForFunction(() => { const q = battleScene.quest, b = q.thing('next')?.board;
-  return q.phase !== 'scene' && !q.locked && !q.busy && !(b && Object.values(b.items).some(o => o.landing || o.flying)); }, null, { timeout: 20000 });
+  return q.phase !== 'scene' && !q.locked && !q.busy && (typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen())
+    && !(b && Object.values(b.items).some(o => o.landing || o.flying)); }, null, { timeout: 20000 });
 /* 用方向鍵走到 x（跟玩家一樣） */
 async function walk(page, x, near = 20) {
   for (let i = 0; i < 8; i++) {
@@ -120,15 +124,37 @@ const nextTarget = page => page.evaluate(() => {
   if (a.type === 'drop') return { a, id: 'drop-' + a.id };
   if (a.type === 'use') return { a, id: 'bell-' + a.id };
   if (a.type === 'put') { const h = slot(a.id); return { a, id: 'slot-' + (h.opens || h.id) }; }
-  return { a, id: (slot(a.id) ? 'slot-' : 'portal-') + a.id };
+  const door = PuzzleFrames.doorTarget(def, b.state, a.id), to = def.islands[door.to];
+  return { a, go: { from: door.island, to: door.to, x: (door.to === 'X' && b.room === '8' ? 125 : def.islands[door.island].x0 < to.x0 ? to.x0 + 45 : to.x1 - 45) + b.ox } };
 });
+/* T-46：島與島之間用走的。畫中門往高處的廊橋、迴廊總圖往出口台要先站上去再走 */
+async function cross(page, go) {
+  const room = await page.evaluate(() => battleScene.quest.key);
+  if (room === 'frames-7' && go.to === 'C') { await moveTo(page, 1060, 300); return walk(page, go.x, 30); }
+  if (room === 'frames-7' && go.from === 'C') { await moveTo(page, 1800, 355); await jumpTo(page, 'ArrowLeft', 1740, 300); return walk(page, 1000, 30); }
+  if (go.to === 'X') { if (room === 'frames-8') { await moveTo(page, 770, 355); await jumpTo(page, 'ArrowLeft', 650, 268); await jumpTo(page, 'ArrowLeft', 520, 230); return; } }
+  await moveTo(page, (await hero(page)).x, 470).catch(() => {});
+  const right = go.x > (await hero(page)).x, key = right ? 'ArrowRight' : 'ArrowLeft';
+  await page.keyboard.down(key);
+  await page.waitForFunction(([to, x, d]) => { const b = battleScene.quest.thing('next').board; return b.state.island === to && ((battleScene.hero.x - x) * d >= 0 || PuzzleFrames.solved(b.state)); },
+    [go.to, go.x, right ? 1 : -1], { polling: 'raf', timeout: 15000 })
+    .catch(async () => assert.fail(`過不了橋 ${JSON.stringify(go)}：` + JSON.stringify(await hero(page)))).finally(() => page.keyboard.up(key));
+}
+/* 助跑跳：往左或往右跳上指定高度的台子 */
+async function jumpTo(page, key, x, top) {
+  const dir = key === 'ArrowLeft' ? -1 : 1;
+  await page.keyboard.down(key); await page.keyboard.down('Space');
+  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, dir], { polling: 'raf', timeout: 8000 }).finally(async () => { await page.keyboard.up(key); await page.keyboard.up('Space'); });
+  await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 8, top, { timeout: 4000 })
+    .catch(async () => assert.fail(`跳不上 ${top}：` + JSON.stringify(await hero(page))));
+}
 async function step(page) {
   await idle(page);
   const next = await nextTarget(page);
   assert.ok(next, '盤面還有下一步');
   await page.evaluate(() => { window.before = battleScene.quest.thing('next').board.state; });
   if (process.env.TRACE) console.log(JSON.stringify(next), JSON.stringify(await page.evaluate(() => { const b = battleScene.quest.thing('next').board; return [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom), b.state.island, b.state.hold]; })));
-  await press(page, next.id);
+  if (next.go) await cross(page, next.go); else await press(page, next.id);
   await page.waitForFunction(() => battleScene.quest.thing('next').board.state !== before, null, { timeout: 8000 })
     .catch(() => assert.fail('按了沒反應：' + JSON.stringify(next)));
   await idle(page);
@@ -146,7 +172,7 @@ async function solveRoom(page, key, mid = 3) {
   await memory(page, key);
   const trail = [];
   for (let i = 0; i < 60; i++) {
-    if (await done(page, key)) return trail;
+    if (await done(page, key)) { await idle(page); return trail; }
     trail.push((await step(page)).a);
     if (i === mid - 1 && !await done(page, key)) await shot(page, key + '-mid');
   }
@@ -178,11 +204,14 @@ async function climb(page) {
   /* FOES.off 會讓小怪隱形又沒有身體，房間當場就算清光：這一房要開著才驗得到真的出怪 */
   await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
   await moveTo(page, 560, 470).catch(() => {});
-  await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 8000 }).catch(async () => { await press(page, 'chip'); });
+  await page.waitForFunction(() => battleScene.quest.ambushOn, null, { timeout: 8000 }).catch(async () => {
+    await press(page, 'chip');
+    await page.waitForFunction(() => typeof Ch1BoardView === 'undefined' || !Ch1BoardView.isOpen(), null, { timeout: 6000 });
+  });
   await page.waitForFunction(() => battleScene.mobs.countActive(true) > 0, null, { timeout: 8000 });
   await page.waitForTimeout(900);
   assert.deepEqual(await page.evaluate(() => [battleScene.mobs.getChildren().filter(m => !m.getData('dead') && m.visible && m.body?.enable).length,
-    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [2, true, false], '兩隻怪真的站在場上，打退前缺口不通');
+    battleScene.quest.ambushOn, battleScene.quest.done('frames-ambush')]), [3, true, false], '三隻怪（v94 伏擊多一隻）真的站在場上，打退前缺口不通');
   await shot(page, 'frames-6-mid');
   for (let i = 0; i < 40 && !await done(page, 'frames-ambush'); i++) {
     await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) if (m.active && !m.getData('dead') && m.body?.enable) battleScene.damageMob(m, 99999, 1, false, 0); });
@@ -375,17 +404,17 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
     await shot(page, 'frames-9-fight');
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     await shot(page, 'frames-9-solved');
     const w = await world(page);
     assert.ok(w.solved.includes('frames-guard'), '這一關記下打贏');
     assert.deepEqual(await page.evaluate(() => S.lit.slice()), lit, '不動序章五關的進度');
-    assert.equal(await page.evaluate(() => S.clues.filter(c => c.startsWith('懸門畫廊・')).length), 2);
+    assert.equal(await page.evaluate(() => S.clues.filter(c => c.startsWith('懸門畫廊・')).length), 4);
     assert.deepEqual(await page.evaluate(() => ['o14', 'a-gild'].filter(id => !S.loot.own.includes(id))), [], '首次打贏送兩件稀有');
-    await page.waitForTimeout(1300);
-    await page.click('#questUi .primary');
+    /* 每張卡剛出現時有短暫鎖定，固定等幾秒再點會漏掉一下：改成點到下一張真的出來為止 */
+    await page.waitForFunction(() => { if (document.querySelector('#questUi .is-lesson')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); return false; });
     await shot(page, 'frames-9-lesson');
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => { if ([...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回迴廊看看')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); return false; }); /* v94：今天記住 → 接下來 */
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回迴廊看看').click(); });
     await inRoom(page, 'frames-8');
     assert.ok((await hero(page)).bottom < 245, '站在出口台上');
@@ -523,10 +552,10 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
 
   test(`往前的出口（${label}）：剛進房沒有一扇門壓在按鍵下，走到門前整扇門看得見`, { timeout: 200000 }, async t => {
     const page = await open(t, opts);
-    for (const [key, id, w, h] of [['frames-2', 'slot-door2', 110, 170], ['frames-3', 'portal-exit', 110, 170], ['frames-4', 'slot-gate', 96, 150],
-      ['frames-5', 'portal-exit', 110, 170], ['frames-7', 'slot-gate', 96, 150]]) {
+    for (const [key, id, w, h] of [['frames-2', 'slot-door2', 110, 170], ['frames-3', 'exit', 110, 170], ['frames-4', 'slot-gate', 96, 150],
+      ['frames-5', 'exit', 110, 170], ['frames-7', 'slot-gate', 96, 150]]) {
       await enterSolved(page, key);
-      const door = await page.evaluate(i => { const t = battleScene.quest.thing(i); return { x: t.x, base: t.base }; }, id);
+      const door = await page.evaluate(i => { const q = battleScene.quest, b = q.thing('next').board, p = PuzzleFrames.rooms[b.room].portals?.find(p => p.id === i), t = p ? { x: p.x + b.ox, base: p.y } : q.thing(i); return { x: t.x, base: t.base }; }, id);
       /* 剛進房：出口要嘛整扇在畫面外，要嘛露出來的部分不壓在按鍵下 */
       const look = entry => page.evaluate(([at, w, h, entry]) => {
         const s = battleScene, cam = s.cameras.main, canvas = s.game.canvas.getBoundingClientRect(), k = canvas.width / 1170;

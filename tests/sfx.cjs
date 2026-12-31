@@ -62,11 +62,13 @@ function wav(file) {
 
 test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音、大小適合手機，也都放進離線快取', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), expected = [], zone = {};
-  let bytes = 0;
+  let bytes = 0, later = 0;
   for (const [name, { n }] of Object.entries(FILES)) for (let i = 1; i <= n; i++) {
-    const f = `${dirOf(name)}/${name}-${i}.wav`, file = path.join(ROOT, f), { ch, rate, bits, x } = wav(file); expected.push(f);
-    const size = fs.statSync(file).size, z = FILES[name].z; if (z) zone[z] = (zone[z] || 0) + size; else bytes += size; /* 分區音效進那一區才下載，分開算 */
+    const ext = FILES[name].x || 'wav', f = `${dirOf(name)}/${name}-${i}.${ext}`, file = path.join(ROOT, f); expected.push(f);
+    const size = fs.statSync(file).size, z = FILES[name].z; if (z) zone[z] = (zone[z] || 0) + size; else if (FILES[name].g) later += size; else bytes += size; /* 分區音效進那一區才下載、g 是進場後背景抓，都分開算 */
     assert.ok(sw.includes(`"${f}"`), '離線快取漏了 ' + f);
+    if (ext === 'mp3') { assert.ok(size > 2000 && size < 25000, f + ' 大小 ' + size); continue; } /* 壓縮檔的峰值、起音、長度由 tools/sfx-check.py 解碼後檢查 */
+    const { ch, rate, bits, x } = wav(file);
     assert.deepEqual([ch, bits], [1, 16], f); assert.ok(rate >= 32000, f);
     const abs = x.map(Math.abs), peak = Math.max(...abs), from = abs.findIndex(v => v > peak * .3) / rate;
     assert.ok(peak > .2 && peak <= .98, f + ' 峰值 ' + peak);
@@ -76,6 +78,7 @@ test('v58 音效檔齊全且乾淨：打擊聲一播就響、頭尾沒有爆音�
   /* 離線快取只列用得到的檔，換掉的舊檔不佔玩家空間 */
   assert.deepEqual([...sw.matchAll(/"(assets\/sfx\d+\/[^"]+)"/g)].map(m => m[1]).sort(), expected.sort());
   assert.ok(bytes < 4e6, '總大小 ' + bytes);
+  assert.ok(later <= 3 * 1024 * 1024, 'v94 新增音效太大 ' + later);
   for (const [z, size] of Object.entries(zone)) assert.ok(size < 7e5, z + ' 音效太大 ' + size);
   for (const name of ['swing-hammer', 'swing-wrench', 'cast-bolt', 'hit-hammer', 'hit-wrench', 'hit-magic']) assert.ok(FILES[name].n >= 3, name + ' 連打要有多個版本');
 });
@@ -125,7 +128,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     for (const k of ['hurt', 'dash', 'boom', 'jump', 'door', 'heal']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
     return names.map(c => c[0]);
   });
-  cues.push(...CUES);
+  cues.push(...CUES, ...await ok.evaluate(() => SfxWorld.allKeys())); /* 腳步、怪聲的名字是組出來的 */
   assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
   await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');
@@ -138,13 +141,19 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
   const zoned5 = Object.keys(FILES).filter(k => FILES[k].z?.split(' ').includes('pro-05')); assert.ok(zoned5.length >= 6);
   await ok.evaluate(() => AudioSfx.prepare(S.job, zoneSounds('pro-05')));
   await ok.waitForFunction(ks => ks.every(k => AudioSfx.loaded(k) === SFX_FILES[k].n), zoned5);
-  const play = p => p.evaluate(async () => {
-    playSfx('quiz-ok'); await new Promise(r => setTimeout(r, 300)); AudioSfx.stopAll();
-    return ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom'].map(k => { AudioSfx.stopAll(); const done = playSfx(k, { job: 'mechanic', src: 'wrench', stage: 0 }); return done && AudioSfx.activeCount() > 0; });
-  });
-  assert.deepEqual(await play(ok), Array(6).fill(true));
+  const events = ['attack', 'hit', 'magic', 'magicStart', 'dash', 'boom', 'cast', 'ui-click', 'loot-get', 'quiz-ok',
+    'quiz-wrong', 'puzzle-solved', 'foe-roar', 'jump', 'gag-meow', 'gag-pop'];
+  const play = p => p.evaluate(events => {
+    return Object.fromEntries(events.map(k => {
+      AudioSfx.stopAll();
+      const done = playSfx(k, { job: k === 'cast' ? 'appraiser' : 'mechanic', src: 'wrench', stage: 0 });
+      return [k, done && AudioSfx.activeCount() > 0];
+    }));
+  }, events);
+  const expected = Object.fromEntries(events.map(k => [k, true]));
+  assert.deepEqual(await play(ok), expected);
   await ok.context().browser().close();
   const none = await open(t, 'mechanic', { noFiles: true });
   assert.equal(await none.evaluate(() => AudioSfx.loaded('swing-wrench')), 0);
-  assert.deepEqual(await play(none), Array(6).fill(true));
+  assert.deepEqual(await play(none), expected);
 });

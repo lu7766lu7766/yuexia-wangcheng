@@ -24,7 +24,7 @@ async function open(t, { job = 'builder', mobile = false, calm = false } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([job, columns]) => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; pickJob(job); startGame();
+    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; Lantern.off = true; pickJob(job); startGame();
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns }; Gates.last = Date.now();
   }, [job, COLUMNS]);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
@@ -229,11 +229,18 @@ test('分揀室下排向西走（sort-1↔2…5↔6）：未解擋住、解開�
   // 全部解開後一路向西從 sort-1 走到 sort-6，再反向走回 sort-1
   await solve(page, 'pro-04', ['sort-2', 'sort-3', 'sort-4', 'sort-5']);
   await enter(page, 'sort-1', 'to-trunk');
+  /* v94：第 2、3 房中間多了齒輪大廳（跳法在 run-sort-v94 走過），這裡進房後直接站到另一頭 */
+  const acrossR1 = async dir => {
+    await walkOut(page, dir, 'sort-r1');
+    await run(page, d => { const s = battleScene; s.hero.setPosition(d < 0 ? 110 : s.quest.data.width - 110, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = s.hero.x; }, dir);
+  };
   for (const next of ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-6']) {
+    if (next === 'sort-3') await acrossR1(-1);
     await walkOut(page, -1, next);
     await stays(page);
   }
   for (const back of ['sort-5', 'sort-4', 'sort-3', 'sort-2', 'sort-1']) {
+    if (back === 'sort-2') await acrossR1(1);
     await walkOut(page, 1, back);
     await stays(page);
   }

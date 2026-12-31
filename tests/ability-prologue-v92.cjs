@@ -102,8 +102,8 @@ const taken = (page, key) => page.waitForFunction(k => battleScene.quest.phase =
 /* 打伏擊：讓怪出場後全部打倒（不讓主角受傷） */
 async function fight(page, flag, zone) {
   await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead')), null, { timeout: 20000 });
-  await run(page, () => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } });
-  await page.waitForFunction(([z, f]) => zoneWorld(z).solved.includes(f), [zone, flag], { timeout: 10000 });
+  /* v94 伏擊有兩波：打完一波再來一波，直到算打完 */
+  await page.waitForFunction(([z, f]) => { for (const m of battleScene.mobs.getChildren()) if (m.body?.enable) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } return zoneWorld(z).solved.includes(f); }, [zone, flag], { polling: 200, timeout: 20000 });
   await run(page, () => { FOES.off = true; });
 }
 const foesOn = page => run(page, () => { FOES.off = false; battleScene.hurtHero = () => {}; });
@@ -288,7 +288,8 @@ const back = (page, key) => run(page, key => { returnAbility(key); T.step(10); }
 const arts = page => run(page, () => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
 async function die(page) {
   await run(page, () => { T.wake(); battleScene.hurtHero = Object.getPrototypeOf(battleScene).hurtHero; battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(4, battleScene.hero.x + 60); });
-  await page.waitForFunction(() => !battleScene.dead && battleScene.hp > 1 && battleScene.hero.body.blocked.down, null, { timeout: 15000 });
+  /* v94 有存檔點時倒下會換房：場景重開的那一瞬間 battleScene 是空的 */
+  await page.waitForFunction(() => battleScene?.hero?.body && !battleScene.dead && battleScene.hp > 1 && battleScene.hero.body.blocked.down, null, { timeout: 15000 });
 }
 
 test('破管出口：先在別區拿到霧，沒拿回管節也走不掉；過了破管能力被老師放回，要退回來重拿；從第 7 房回來不必再做', { timeout: 200000 }, async t => {

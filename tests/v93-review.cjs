@@ -115,7 +115,7 @@ test('迴廊總圖：出口台還沒升起時，看不見的籠子踩不到，�
   await run(page, () => {
     window.firstLook = null;
     const build = Passage.buildCage;
-    Passage.buildCage = function (room, H) { const c = build.call(this, room, H); if (room.key === 'frames-8') queueMicrotask(() => window.firstLook = [H.cage.box.visible, H.lid.body.enable]); return c; };
+    Passage.buildCage = function (room, H) { const c = build.call(this, room, H); if (H.op.id === 'short-fork') queueMicrotask(() => window.firstLook = [H.cage.box.visible, H.lid.body.enable]); return c; };
   });
   await enter(page, 'frames-8', 'to-f7');
   assert.deepEqual(await run(page, () => window.firstLook), [false, false]);

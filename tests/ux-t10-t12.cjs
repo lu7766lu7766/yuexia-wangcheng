@@ -276,7 +276,7 @@ test('T-10：骨頭總管恢復看線索、四選項附顏色副標、首錯即�
         battleScene.quest.deal.forEach((it, i) => QuestUi.choose(i, (it.ans + 1) % 4));
         QuestUi.lock = 0; QuestUi.submit();
       });
-      await page.waitForFunction(() => QuestUi.mode === 'card');
+      await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; });
       const wrong = await page.evaluate(() => ({
         hint: document.querySelector('#questUi .q-hint')?.textContent || '',
         tie: document.querySelector('#questUi .q-tie')?.textContent || ''

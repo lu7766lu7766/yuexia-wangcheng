@@ -33,7 +33,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
 async function boot(page, job) {
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 }
@@ -116,13 +116,15 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
     const filtered = Castle.validZoneSave({ puzzle: { 'map-4': saved } }, 'pro-03').puzzle['map-4'];
     const loaded = MapRailsAdapter.load(4, filtered, { setIndex: 1 });
     return {
-      check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built),
+      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k)), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && z.rooms[k].built),
+      run: MAP_RUN.filter(k => z.rooms[k]?.built).length,
       tex: Object.values(MAP_TEX), r4Saved: saved, r4AtCity: loaded.atCity, r4Player: loaded.player
     };
   });
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 10);
   assert.equal(r.built.length, 10);
+  assert.equal(r.run, 4, 'v94 四間跑圖房');
   assert.equal(r.r4AtCity, '金獅港');
   assert.equal(r.r4Player, 'hub');
   assert.equal(r.r4Saved.ac, 'G');
@@ -226,10 +228,13 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 });
   await page.waitForTimeout(450);
   await shot(page, 'map-6-fight');
-  await page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  const wipe = () => page.evaluate(() => { for (const m of battleScene.mobs.getChildren().slice()) { m.setData('dead', true); m.destroy(); } });
+  await wipe();
+  await page.waitForFunction(() => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length >= 2, null, { timeout: 10000 }); /* v94 第二波 */
+  await wipe();
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(900); await shot(page, 'map-6-solved');
-  await page.evaluate(() => { FOES.off = true; });
+  await page.evaluate(() => { FOES.off = true; Lantern.off = true; });
 
   /* 第 7 房：深谷斷崖不可走過（右岸進場＝邏輯 west）；坐車時本尊在車內 */
   await go(page, 'map-7');
@@ -315,7 +320,7 @@ test('v86 盤面存讀檔、亂按不卡死、半路離開回來補寫旗標（�
   assert.equal(await saveStr(), mid4, '離房再回 map-4 盤面不變');
   await page.evaluate(() => { save(true); setInGameFlag(false); });
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true; FOES.off = true; continueGame(); });
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true; FOES.off = true; Lantern.off = true; continueGame(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'map-4' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   assert.equal(await saveStr(), mid4, '重開遊戲 map-4 盤面不變');
   /* 最後一下車在路上就離開：回來補寫旗標 */
@@ -353,12 +358,15 @@ test('v86 守衛房：沿用失序的地圖冊題目→必戰→點亮結算含�
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
   assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
   const cardText = await page.textContent('#questUi');
   for (const word of ['名冊：', '驛馬路標', '地址寫法', '冒牌招牌']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
   await shot(page, 'map-9-solved');
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回地圖室看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回地圖室看看', { timeout: 8000 });
   await page.waitForTimeout(400);
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回地圖室看看').click(); });
   await inRoom(page, 'map-1');
@@ -400,6 +408,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     for (const a of await shortest(page)) await use(page, a);
     await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-2'));
     await page.waitForTimeout(950);
+    /* v94：2 和 3 之間多了水晶礦道。跑圖本身由 run-map-v94 走通，這裡直接放到右端走出去 */
+    await crossEdge('right', 'map-r1');
+    await page.evaluate(() => { const s = battleScene; s.hero.setPosition(s.quest.data.width - 90, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
     await crossEdge('right', 'map-3');
     for (const a of await shortest(page)) await use(page, a);
     await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-3'));
@@ -453,9 +464,12 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.evaluate(() => { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } });
     await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
     await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-    await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     assert.ok(await page.evaluate(() => S.lit.includes('pro-03')));
     await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+    await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+    await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回地圖室看看'); /* v94 結算多一頁「接下來」 */
+    await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回地圖室看看', { timeout: 8000 });
     await page.waitForTimeout(300);
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回地圖室看看').click(); });
     await inRoom(page, 'map-1');
@@ -549,7 +563,7 @@ test('v86 必修驗證：sw.js 無重複、回主幹、捷徑雙向、第 7 房�
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !MapRosterUI.isOpen() && !phaserGame.scene.isPaused('Explore'));
   assert.equal(await page.evaluate(() => document.getElementById('pausePanel').classList.contains('hidden')), true, 'Esc 只關名冊不可開選單');
-  await page.evaluate(() => { FOES.off = true; });
+  await page.evaluate(() => { FOES.off = true; Lantern.off = true; });
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.up('ArrowRight');
   assert.ok(await page.evaluate(() => battleScene.hero.x) > startX, '關閉名冊後恢復移動');
 });

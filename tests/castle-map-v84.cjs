@@ -1,4 +1,4 @@
-/* v84 大地圖畫面、右上小地圖、霧牆、回音門、探索里程碑。
+/* v84 大地圖畫面、右上小地圖、霧牆、探索里程碑。
    設 SHOTS=資料夾 會順便存截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -88,12 +88,12 @@ test('畫面依註冊表產生：走過才填色，沒走過的開口畫缺口�
   })));
   assert.ok(size['trunk-hall'][0] > size['trunk-east'][0] * 1.8, '兩格寬的大廳');
   assert.ok(size['trunk-west'][1] > size['trunk-east'][1] * 2.5, '三格高的豎井');
-  /* 圖示：目前位置、下一個目標、回音門、寶箱、歇腳間、圖例 */
+  /* 圖示：目前位置、下一個目標、寶箱、歇腳間、圖例 */
   const icons = await page.evaluate(() => [...document.querySelectorAll('#cmSvg .cm-icon')].map(i => i.dataset.icon));
-  for (const name of ['here', 'goal', 'echo-off', 'chest']) assert.ok(icons.includes(name), '要有圖示 ' + name);
+  for (const name of ['here', 'goal', 'chest']) assert.ok(icons.includes(name), '要有圖示 ' + name);
   await page.click('#cmLegendBtn');
   const legend = await page.locator('#cmLegend').textContent();
-  for (const word of ['目前位置', '下一個目標', '歇腳間', '回音門', '守衛', '寶箱還沒拿', '單向通路', '尚未開放']) assert.ok(legend.includes(word), '圖例缺 ' + word);
+  for (const word of ['目前位置', '下一個目標', '歇腳間', '守衛', '寶箱還沒拿', '單向通路', '尚未開放']) assert.ok(legend.includes(word), '圖例缺 ' + word);
   await page.click('#cmLegendBtn');
   await walk(page, ['engine3', 'square']);
   await openMap(page);
@@ -244,7 +244,7 @@ test('學生版沒有直達卡片但看得到課堂筆記與冒險證明；老�
   assert.equal(await page.locator('#map .room').count(), 0);
 });
 
-test('CASTLE.on=false：地圖頁照舊，沒有大地圖、小地圖維持原樣、房間沒有回音門', async t => {
+test('CASTLE.on=false：地圖頁照舊，沒有大地圖、小地圖維持原樣、不載大地圖的圖', async t => {
   const page = await open(t, { castleOn: false });
   await openMap(page);
   assert.ok(await page.locator('#map .room').count() >= 5);
@@ -254,10 +254,10 @@ test('CASTLE.on=false：地圖頁照舊，沒有大地圖、小地圖維持原�
   await page.evaluate(() => closeTools());
   await enter(page, 'court');
   const r = await page.evaluate(() => ({
-    echo: battleScene.quest.things.some(t => t.type === 'echo' && t.use), fog: (battleScene.quest.fogWalls || []).length,
-    art: ['z-cm-fog', 'z-cm-echo-off'].some(k => battleScene.textures.exists(k)), mapX: battleScene.quest.mapT.x,
+    fog: (battleScene.quest.fogWalls || []).length,
+    art: ['z-cm-fog'].some(k => battleScene.textures.exists(k)), mapX: battleScene.quest.mapT.x,
   }));
-  assert.deepEqual(r, { echo: false, fog: 0, art: false, mapX: 1056 });
+  assert.deepEqual(r, { fog: 0, art: false, mapX: 1056 });
 });
 
 test('右上小地圖：只畫目前附近，跟著換房移動', async t => {
@@ -316,54 +316,6 @@ test('霧牆：未開放的區邊界有流動的霧，靠近按上看原因；�
   await page.waitForFunction(() => !battleScene.quest.fogWalls.find(x => !x.vertical).sprite.visible, null, { timeout: 8000 });
 });
 
-test('回音門：按上啟用並存檔；兩座以上才能傳送；只列啟用且開放的；出口不會立刻再觸發', async t => {
-  const page = await open(t);
-  const standAt = async () => {
-    await page.evaluate(() => { const s = battleScene, d = ZONES.rooms[s.quest.key].things.find(t => t.type === 'echo'); s.hero.setPosition(d.x, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = d.x; });
-    await page.waitForFunction(() => battleScene.quest.near()?.type === 'echo', null, { timeout: 8000 });
-  };
-  const use = () => page.evaluate(() => battleScene.quest.near().use());
-  const cool = () => page.evaluate(() => new Promise(done => battleScene.time.delayedCall(Math.max(0, (battleScene.quest.echoLockUntil || 0) - battleScene.time.now) + 60, done)));
-
-  await enter(page, 'court', 'bridge');
-  await standAt();
-  assert.equal(await page.evaluate(() => battleScene.quest.near().mark()), 'new');
-  await shot(page, 'room-echo-off');
-  await use();
-  assert.deepEqual(await page.evaluate(() => [S.castle.echoes, JSON.parse(sessionStorage.getItem(LIVE_STORE)).castle.echoes]), [['echo-court'], ['echo-court']]);
-  assert.deepEqual(await page.evaluate(() => Castle.validCastleWorld(JSON.parse(JSON.stringify(S.castle))).echoes), ['echo-court'], '讀檔不會被濾掉');
-  await page.waitForTimeout(400);
-  await shot(page, 'room-echo-on');
-  await cool(); await use();
-  assert.match(await page.locator('#tutorialMsg').textContent(), /還沒有其他可以傳送/);
-
-  await enter(page, 'trunk-upper');
-  await standAt(); await use(); await cool(); await use();
-  await page.waitForSelector('#echoPanel:not(.hidden)');
-  assert.deepEqual(await page.locator('#echoList button').evaluateAll(b => b.map(x => x.dataset.echo)), ['court']);
-  assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
-  await shot(page, 'room-echo-panel');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#echoPanel').isVisible(), false);
-  assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), false);
-
-  /* 目的地那一區關著就不列 */
-  await shutCity(page);
-  assert.equal(await page.evaluate(() => CastleMap.echoList('trunk-upper').length), 0);
-  await openCity(page);
-  await cool(); await use();
-  await page.click('#echoList [data-echo="court"]');
-  await inRoom(page, 'court');
-  await standAt();
-  assert.equal(await page.evaluate(() => (battleScene.quest.echoLockUntil || 0) > battleScene.time.now), true);
-  await use();
-  assert.equal(await page.locator('#echoPanel').isVisible(), false, '剛出來按上不會又跳出');
-  await shot(page, 'room-echo-arrive');
-  await cool(); await use();
-  await page.waitForSelector('#echoPanel:not(.hidden)');
-  assert.deepEqual(await page.locator('#echoList button').evaluateAll(b => b.map(x => x.dataset.echo)), ['trunk-upper']);
-});
-
 for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 720 }, false], ['landscape', { width: 844, height: 390 }, true], ['small', { width: 568, height: 320 }, true]]) {
   test(`自動縮放 ${name}：打開看得到走過的地方，太大就置中並標箭頭；看全部一次看完；按鈕一排`, async t => {
     const page = await open(t, { viewport, touch });
@@ -402,37 +354,11 @@ for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 720 },
   });
 }
 
-test('回音門放大約 1.4 倍、不壓旁邊物件；沒啟用是灰石沒流光；走邊緣換房也算好房寬', async t => {
-  const page = await open(t);
-  await enter(page, 'bridge');
-  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下 */
-  await inRoom(page, 'court');
-  const look = () => page.evaluate(() => {
-    const s = battleScene, q = s.quest, d = ZONES.rooms[q.key].things.find(t => t.type === 'echo');
-    const gate = s.children.list.find(o => o.texture?.key?.startsWith('z-cm-echo-') && o.active);
-    const others = ZONES.rooms[q.key].things.filter(t => t.type !== 'echo').map(t => Math.max(...[t.x, t.x2, ...(t.slots || [])].filter(Number.isFinite)));
-    return { world: s.worldW, room: ZONES.rooms[q.key].width, x: d.x, others: Math.max(0, ...others), h: gate.displayHeight, w: gate.displayWidth, key: gate.texture.key,
-      src: gate.texture.getSourceImage().src, flow: s.children.list.filter(o => o.active && o.list?.some(c => c.texture?.key === 'cm-swirl')).length };
-  });
-  let r = await look();
-  assert.equal(r.world, r.room, '鏡頭與地面用的房寬要是加寬後的');
-  assert.ok(r.h >= 206 * 1.38 && r.w >= 220);
-  assert.ok(r.x - r.w / 2 > r.others + 90 && r.x + r.w / 2 < r.world, '不壓旁邊物件 ' + JSON.stringify(r));
-  assert.equal(r.key, 'z-cm-echo-off'); assert.match(r.src, /echo-gate-off2|^blob:|^data:/); assert.equal(r.flow, 0);
-  await page.evaluate(() => { Castle.world().echoes.push('echo-court'); });
-  await enter(page, 'court', 'bridge');
-  r = await look();
-  assert.equal(r.key, 'z-cm-echo-on'); assert.equal(r.flow, 1, '啟用後有流光');
-  await page.evaluate(() => { const s = battleScene, d = ZONES.rooms.court.things.find(t => t.type === 'echo'); s.hero.setPosition(d.x, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = d.x; });
-  await page.waitForTimeout(1200);
-  assert.ok(await page.evaluate(() => battleScene.quest.plates.find(p => p.t.text === '回音門').t.alpha > .9), '走到門前看得到名牌，沒有被小地圖蓋掉');
-});
-
 test('走進隔壁房、小地圖滑完以後再重畫（老師開區、解開機關）不會當掉', async t => {
   const page = await open(t);
   await enter(page, 'bridge');
-  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下 */
-  await inRoom(page, 'court');
+  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'rampart', 'right', { toX: 80, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下；v94 吊橋右邊是城外棧道 */
+  await inRoom(page, 'rampart');
   await page.waitForTimeout(700); /* 小地圖的平移動畫 260ms，等它播完 */
   await page.evaluate(() => { battleScene.quest.drawMap(); battleScene.quest.drawMap(); });
 });

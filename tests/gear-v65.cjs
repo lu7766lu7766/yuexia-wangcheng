@@ -23,7 +23,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
   await page.goto('http://localhost');
   await page.evaluate(async ([job, level, gender]) => {
     await showSelect();
-    S.tutorialDone = true; FOES.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
+    S.tutorialDone = true; FOES.off = true; Lantern.off = true; for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test');
     S.relicLevels = { ...S.relicLevels, wolf: level };
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
@@ -89,7 +89,7 @@ test('v65 六個角色換任何一把武器：站、跑、跳、三段普攻、�
           seen.add(name);
           if (!s.weaponMap.has(v.texture.key)) bad.push([g.id, name, '這張圖沒有握點', v.texture.key]);
           else if (!a && !thrown && !s.boomerang && name !== 'atk2') bad.push([g.id, name, '手上沒有武器', v.texture.key, v.frame.name]);
-          if (w.visible && w.texture.key.replace('-grip', '') !== key(g.id)) bad.push([g.id, name, '拿錯武器', w.texture.key]); };
+          if (w.visible && w.texture.key.replace(/-grip2?$/, '') !== key(g.id)) bad.push([g.id, name, '拿錯武器', w.texture.key]); };
         const run = (name, n) => { for (let i = 0; i < n; i++) { step(); watch(name); } };
         run('idle', 6); BattleInput.axisX = 1; run('run', 40); BattleInput.axisX = 0; run('stop', 12);
         BattleInput.jumpTap = true; run('jump', 60);
@@ -131,7 +131,7 @@ test('v65 每件非武器裝備、每組套裝都有效；套裝要兩件都穿�
       s.hitAttackTargets({ hitSet: new Set(), face: 1, stage: 0, knock: 0, dmgMul: 1, ...extra }, x => x === m); m.body.enable = false; return 9999 - m.getData('hp'); };
     s.fxHitstop = () => {}; place(300); Math.random = () => .5;
     for (const ids of [[], ['a-forge'], ['o5'], ['o1'], ['c-fire'], ['o1', 'c-fire']]) { wear(...ids); out['d' + ids] = [strike({}), strike({ spell: true })]; }
-    Math.random = () => .15; for (const ids of [[], ['c-lens'], ['o2'], ['o2', 'b-moon']]) { wear(...ids); out['c' + ids] = strike({}); } Math.random = rnd;
+    Math.random = () => .12; for (const ids of [[], ['c-lens'], ['o2'], ['o2', 'b-moon']]) { wear(...ids); out['c' + ids] = strike({}); } Math.random = rnd;
     for (const ids of [[], ['o3'], ['b-iron'], ['b-wind'], ['a-frost'], ['o3', 'a-tower']]) { wear(...ids); const hp = s.hp; s.hurtHero(20, 0); out['h' + ids] = hp - s.hp; for (let i = 0; i < 70; i++) step(); }
     for (const ids of [[], ['b-moon'], ['b-wind'], ['b-iron']]) { wear(...ids); place(300); BattleInput.axisX = 1; for (let i = 0; i < 60; i++) step(); const x = s.hero.x; for (let i = 0; i < 30; i++) step(); out['w' + ids] = s.hero.x - x; BattleInput.axisX = 0; for (let i = 0; i < 30; i++) step(); }
     for (const ids of [[], ['o4'], ['o4', 'a-frost']]) { wear(...ids); s.startComboStage(2, 1); out['r' + ids] = Math.round(s.comboRestUntil - s.comboStageEnd); for (let i = 0; i < 90; i++) step(); }
@@ -144,7 +144,7 @@ test('v65 每件非武器裝備、每組套裝都有效；套裝要兩件都穿�
   const m = JSON.stringify(r), near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, a + ' vs ' + b + ' ' + m), base = r.d[0];
   near(r['da-forge'][0] / base, 1.3, .05); near(r.do5[1] / base, 1.5, .05); assert.equal(r.do5[0], base); near(r.do1[0] / base, 1.18, .05); near(r['dc-fire'][0] / base, 1.12, .05);
   near(r['do1,c-fire'][0] / base, 1.18 * 1.12 * 1.08, .05);
-  near(r['cc-lens'] / r.c, 2.4, .1); near(r.co2 / r.c, 2, .1); near(r['co2,b-moon'] / r.c, 2, .1);
+  near(r['cc-lens'] / r.c, 2.3, .1); near(r.co2 / r.c, 2, .1); near(r['co2,b-moon'] / r.c, 2, .1);
   assert.deepEqual([r.h, r.ho3, r['hb-iron'], r['hb-wind'], r['ha-frost'], r['ho3,a-tower']], [20, 13, 16, 22, 17, 12], m);
   near(r['wb-moon'] / r.w, 1.2, .03); near(r['wb-wind'] / r.w, 1.3, .03); near(r['wb-iron'] / r.w, .9, .03);
   assert.deepEqual([r.r, r.ro4, r['ro4,a-frost']], [400, 200, 160], m);

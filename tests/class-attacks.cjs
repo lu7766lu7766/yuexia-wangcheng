@@ -1369,7 +1369,7 @@ test('預輸入遇長幀：先把前一段補掃到命中窗尾端再接下一�
   }
 });
 
-test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白色粗線與矩形，殘影不偏紫，減少動態也簡化', { timeout: 120000 }, async t => {
+test('盜賊瞬殺特效：橫貫光痕與彎月斬弧，不用青色、白色粗線與矩形，殘影不偏紫，減少動態也簡化', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const { page, errors } = await openJob(browser, 'mechanic');
@@ -1382,7 +1382,7 @@ test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白�
     const proto = Phaser.GameObjects.Graphics.prototype, names = ['fillStyle', 'lineStyle', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'fillCircle', 'strokeCircle', 'fillEllipse', 'strokeEllipse', 'fillPoints', 'strokePoints', 'lineBetween'];
     const orig = Object.fromEntries(names.map(n => [n, proto[n]]));
     const run = reduced => {
-      const rec = { colors: [], calls: Object.fromEntries(names.map(n => [n, 0])), widths: [], closed: 0, durations: [] };
+      const rec = { colors: [], calls: Object.fromEntries(names.map(n => [n, 0])), widths: [], closed: 0 };
       for (const n of names) proto[n] = function (...a) {
         rec.calls[n]++;
         if (n === 'fillStyle') rec.colors.push(a[0]);
@@ -1390,8 +1390,6 @@ test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白�
         if (n === 'strokePoints' && a[1]) rec.closed++;
         return orig[n].apply(this, a);
       };
-      const tweenAdd = s.tweens.add;
-      s.tweens.add = function (cfg) { if (cfg && cfg.targets && cfg.targets.commandBuffer) rec.durations.push(cfg.duration); return tweenAdd.call(this, cfg); };
       s.fxReduced = reduced;
       const mobs = s.mobs.getChildren(), m = mobs[0];
       mobs.forEach((q, i) => { q.body.updateFromGameObject(); q.setPosition(q.x + 3000 + i * 200 - q.body.left, q.y); q.body.updateFromGameObject(); q.body.moves = false; q.setData({ hp: 1000, lockUntil: Infinity }); });
@@ -1402,9 +1400,9 @@ test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白�
       const hp0 = m.getData('hp'), x0 = b.center.x;
       s.shadowBlink(1);
       const result = { hit: m.getData('hp') < hp0, moved: b.center.x - x0, invuln: s.invulnUntil - s.time.now };
-      for (let i = 0; i < 30; i++) step();
+      for (let i = 0; i < 48; i++) step();
+      result.done = s.blinkFx === null; /* 800 ms 內全部收掉 */
       Object.assign(proto, orig);
-      s.tweens.add = tweenAdd;
       s.fxReduced = false;
       return { ...rec, ...result };
     };
@@ -1421,8 +1419,8 @@ test('盜賊瞬殺特效：速度線與扳手命中火花，不用青色、白�
     assert.ok(!x.colors.some(isCyan), label + ' 不用青色 ' + x.colors.map(c => c.toString(16)));
     assert.ok(!x.colors.some(c => c === 0xffffff), label + ' 不用純白');
     assert.ok(!x.widths.some(w => w >= 4), label + ' 不用粗線');
-    assert.ok(x.calls.fillPoints >= 3, label + ' 速度線與火花用漸尖多邊形');
-    assert.ok(x.durations.length >= 2 && x.durations.every(d => d <= 260), label + ' 淡出不超過 260 ms ' + x.durations);
+    assert.ok(x.calls.fillPoints >= 3, label + ' 光痕、斬弧與火星都用漸尖多邊形');
+    assert.ok(x.done, label + ' 播完就收掉');
   }
   assert.ok(r.reduced.calls.fillPoints < r.normal.calls.fillPoints, '減少動態更簡化');
   assert.ok(!isPurple(r.ghost) && !isCyan(r.ghost), '殘影顏色不偏紫 ' + r.ghost.toString(16));
@@ -1482,7 +1480,7 @@ test('刺客強制退回舊圖：第 1、2 段月牙中心線長度全程 ≤ 58
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== 'http://localhost') return route.abort();
-      if (/\/assets\/hd(?:4[249]|5[01]|65)\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
+      if (/\/assets\/hd(?:4[249]|5[01]|65|94\/hero)\/hero-mechanic-[mf]-atk[123]\.webp/.test(url.pathname)) return route.fulfill({ status: 404, body: '' });
       const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
       if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
       route.fulfill({ path: file });
