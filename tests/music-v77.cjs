@@ -55,7 +55,8 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   await enter(page); await ready(page, 'explore'); await playing(page, 'explore');
   const buf = await page.evaluate(() => { const v = Music.voice, s = v.src; return { loop: s.loop, a: s.loopStart, b: s.loopEnd, d: s.buffer.duration, rate: s.buffer.sampleRate }; });
   assert.ok(buf.loop && buf.b < buf.d - .1 && Math.abs(buf.b - buf.a - TRACKS.explore.loop) < 1e-3 && buf.rate === 32000, JSON.stringify(buf));
-  const lv = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 1100)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
+  /* 藍牙耳機的通話模式只有 16 kHz，濾波器最高只能開到 8000，所以「全開」要看輸出裝置 */
+  const lv = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 1100)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, open: Math.min(9000, Music.voice.filter.context.sampleRate / 2 - 1), n: Music.playing }; });
   const full = await lv(); await page.click('#btnMenu'); const menu = await lv(); await page.click('#menuResume');
   assert.ok(menu.g < full.g * .6 && menu.n === 'explore', JSON.stringify([full, menu]));
   await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest');
@@ -64,10 +65,10 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   await playing(page, 'hall');
   const walk = await lv();
   await page.evaluate(() => battleScene.quest.ask()); const quiz = await lv();
-  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'hall', JSON.stringify([walk, quiz]));
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > walk.open && quiz.n === 'hall', JSON.stringify([walk, quiz]));
   /* 對話時只退一步；敵人預警時音樂讓一下再回來 */
   await page.evaluate(() => { QuestUi.close(); QuestUi.say('keeper', ['測試'], () => {}, battleScene.quest.data); }); const talk = await lv();
-  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000, JSON.stringify([walk, talk, quiz]));
+  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > talk.open, JSON.stringify([walk, talk, quiz]));
   const dip = await page.evaluate(async () => { const v = Music.voice.dip.gain; playCue('foe-warn'); await new Promise(r => setTimeout(r, 180)); const low = v.value; await new Promise(r => setTimeout(r, 1100)); return [low, v.value]; });
   assert.ok(dip[0] < .7 && dip[1] > .97, '預警讓位 ' + dip);
   await page.evaluate(() => { QuestUi.close(); battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await playing(page, 'battle');

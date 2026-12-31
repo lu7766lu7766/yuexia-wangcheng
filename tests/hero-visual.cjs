@@ -19,11 +19,15 @@ const grab = () => {
 };
 
 const sample = page => page.evaluate(grab);
+/* 等不到時把現場印出來，才分得出是遊戲停住、換房，還是姿勢閃過去沒看到 */
+const scene = page => page.evaluate(() => { const s = battleScene, q = s.quest; return { room: q?.key, phase: q?.phase, busy: q?.busy, ui: QuestUi.open, near: s.nearDoor?.id || !!s.nearDoor, x: Math.round(s.hero.x), y: Math.round(s.hero.body.bottom), form: s.form,
+  sinceAtk: Math.round(s.time.now - s.lastAtk), cd: s.weapon().cd, stage: s.comboStage, key: s.heroVisual.texture.key, frame: s.heroVisual.frame.name, playing: s.heroVisual.anims.isPlaying, seen: window.seenPoses?.length, fps: Math.round(phaserGame.loop.actualFps), mobs: s.mobs.getChildren().filter(m => m.active).length, atk1: s.motion.atk1?.key }; });
+const orScene = (page, wait) => wait.catch(async e => { throw new Error(e.message + ' ' + JSON.stringify(await scene(page))); });
 
 async function until(page, predicate, value) {
   // 條件成立的同一個畫面就取樣。低幀率時多等一輪，短暫的姿勢可能已經結束。
-  const found = await page.waitForFunction(
-    `(${predicate})(${JSON.stringify(value)}) && (${grab})()`, undefined, { timeout: 60000 });
+  const found = await orScene(page, page.waitForFunction(
+    `(${predicate})(${JSON.stringify(value)}) && (${grab})()`, undefined, { timeout: 30000 }));
   return found.jsonValue();
 }
 
@@ -39,8 +43,8 @@ async function watch(page, ...steps) {
     };
     requestAnimationFrame(tick);
   })()`);
-  return async index => (await page.waitForFunction(
-    index => window.seenPoses[index], index, { timeout: 60000 })).jsonValue();
+  return async index => (await orScene(page, page.waitForFunction(
+    index => window.seenPoses[index], index, { timeout: 30000 }))).jsonValue();
 }
 
 function bodyIs(sample, width = 42, height = 74) {
@@ -67,6 +71,7 @@ async function select(page, job, gender) {
     window.clearOfDoors = () => { const s = battleScene; s.hero.setPosition(870, s.hero.y); s.syncHeroBody(); };
     S.tutorialDone = true;
     Lantern.off = true; /* 提燈少女出來講話會收走輸入，量動作時不讓她出場 */
+    FOES.off = true; /* 怪會重新出現，打到主角就會換成受擊姿勢、把人推走 */
     pickJob(job);
     pickGender(gender);
     startGame();
@@ -345,15 +350,19 @@ async function checkForms(page, fallback) {
 }
 
 async function checkAutoFormOnPlatform(page) {
-  await page.evaluate(() => {
+  /* 用東翼真的石台（x1040～1345）。以前借用舊長廊的高台座標，早就在房間外面，主角會被送到隔壁房，時過時不過 */
+  const top = 256;
+  await page.evaluate(() => Zones.enter('trunk-east', 'from-hall'));
+  await until(page, () => battleScene?.quest?.key === 'trunk-east' && battleScene.hero?.body?.blocked.down && battleScene.heroVisual?.texture.key === battleScene.cfg.sheet);
+  await page.evaluate(top => {
     S.transformMode = 'auto';
     const s = battleScene;
-    s.hero.setPosition(DEMO.platform.x2 - 25, DEMO.platform.top);
+    s.hero.setPosition(1225, top);
     s.hero.setVelocity(0, 0);
     s.face = -1;
     s.syncHeroBody();
-  });
-  await until(page, () => battleScene.hero.body.blocked.down &&
+  }, top);
+  await until(page, () => battleScene.hero.body.blocked.down && battleScene.hero.y < 300 &&
     battleScene.time.now > battleScene.transformCdUntilByForm['狼'] &&
     battleScene.time.now - battleScene.lastTransformAt >= 180);
   const autoPose = await watch(page, [() => battleScene.form === '狼'],
@@ -361,10 +370,10 @@ async function checkAutoFormOnPlatform(page) {
   await page.keyboard.press('1');
   const wolf = await autoPose(0);
   bodyIs(wolf, 64, 44);
-  assert.equal(wolf.y, 210);
+  assert.equal(wolf.y, top, JSON.stringify([wolf, await scene(page)]));
   const landing = await autoPose(1);
   bodyIs(landing);
-  assert.ok(landing.y < 240);
+  assert.ok(landing.y < top + 30, JSON.stringify(landing));
 }
 
 async function main() {

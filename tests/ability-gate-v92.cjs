@@ -51,9 +51,18 @@ async function stick(page, dx, dy, fn, arg) {
   await page.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(150);
 }
-const walkTouch = async (page, x) => {
-  const right = (await at(page)).x < x;
-  await stick(page, right ? 70 : -70, 0, ([x, right]) => right ? battleScene.hero.x >= x : battleScene.hero.x <= x, [x, right]);
+/* 放手後還會滑一小段，電腦忙的時候滑更遠：提早放手、依上一次滑多遠修正。faceRight＝要從左邊走過來、停下時面向右 */
+const walkTouch = async (page, x, faceRight = false) => {
+  let lead = 36;
+  for (let i = 0; i < 20; i++) {
+    const [from, face] = await run(page, () => [battleScene.hero.x, battleScene.face]), dist = Math.abs(from - x);
+    if (dist < 24 && (!faceRight || face > 0)) return;
+    const to = faceRight && (from > x || dist < 24) ? x - 90 : x, right = from < to, far = Math.abs(from - to), near = far < 90;
+    const stop = right ? to - Math.min(lead, far - 4) : to + Math.min(lead, far - 4);
+    await stick(page, (right ? 1 : -1) * (near ? 40 : 70), 0, ([x, right]) => right ? battleScene.hero.x >= x : battleScene.hero.x <= x, [stop, right]);
+    lead = Math.max(12, Math.min(90, Math.abs((await run(page, () => battleScene.hero.x)) - stop)));
+  }
+  assert.fail('觸控走不到 ' + x + ' ' + JSON.stringify(await at(page)));
 };
 /* 從吊橋走右邊緣進前庭 */
 async function intoCourt(page, phone) {
@@ -140,7 +149,7 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   assert.equal(await has(page, 'wolf'), true);
   assert.match((await at(page)).say, /按「狼」鈕化成狼/);
   await page.evaluate(() => battleScene.loadFormArt('wolf'));
-  await walkTouch(page, 760); await walkTouch(page, 800); /* 從左邊走過來，面向右 */
+  await walkTouch(page, 800, true); /* 從左邊走過來，面向右 */
   await page.locator('.t-wolf').tap();
   await arched(page);
   await page.waitForTimeout(350); await shot(page, 'mobile-4-after');
@@ -149,7 +158,7 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   await page.waitForFunction(() => battleScene.quest.done('gate') && battleScene.quest.phase === 'explore', null, { timeout: 20000 });
   const right = await run(page, () => battleScene.mobs.getChildren().filter(m => m.active).map(m => m.x > 1200));
   assert.ok(right.length && right.every(Boolean), '拿到鑰匙回來：門前沒有怪打斷狼衝，怪都在右邊 ' + JSON.stringify(right));
-  await walkTouch(page, 760); await walkTouch(page, 800);
+  await walkTouch(page, 800, true);
   await run(page, () => { battleScene.transformCdUntilByForm = {}; });
   await page.locator('.t-wolf').tap(); await arched(page);
   await walkTouch(page, 965);
