@@ -1290,11 +1290,11 @@ test('範例 17.6 跨區捷徑：追逐完成前鐵板蓋著；走一次打通�
   const page = await example(t, 'shortcut');
   const flags = () => run(page, () => [zoneWorld('pro-05').short.includes('trunk'), zoneWorld('pro-05').solved.includes('reply-short')]);
   const passable = () => run(page, () => Passage.passable(Castle.openings('trunk-upper').find(o => o.id === 'short-reply'), 'trunk-upper'));
+  await run(page, () => { Lantern.off = true; }); /* 只考走法：提燈少女開口的時間不固定，走到一半會被對話擋住 */
   await enter(page, 'reply-1', 'to-trunk');
   await walk(page, 560); await walk(page, 700); await page.waitForTimeout(900);
   assert.equal((await where(page)).room, 'reply-1', '追逐沒完成就下去了');
   assert.deepEqual(await flags(), [false, false]); assert.equal(await passable(), false, '沒打通就能從主幹上來');
-  await run(page, () => QuestUi.open && QuestUi.close()); /* 第一次走進來提燈少女會說話 */
   await walk(page, 560); /* 缺口打開時人不可以正站在上面，先退開 */
   await solve(page, 'pro-05', ['reply-8']); await page.waitForTimeout(600);
   await page.keyboard.down('ArrowRight'); await toRoom(page, 'trunk-upper'); await page.keyboard.up('ArrowRight'); await arrived(page); await quiet(page);
