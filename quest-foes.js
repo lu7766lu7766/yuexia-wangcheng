@@ -500,7 +500,8 @@ Object.assign(QUEST_MOVES,{
       a.stopX=Math.abs(h.x-b.x)<=C.stopDist?b.x:Phaser.Math.Clamp(h.x-dir*C.stopDist,r.gate+80,r.width-80);
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(-dir*8*p).setTint(0xffa8a0);
       const x1=Math.min(b.x,a.stopX),x2=Math.max(b.x,a.stopX);
-      dangerBand(g,x1,GROUND_Y-44,x2-x1,48,.3+.6*p);
+      /* 衝過來這段不傷人（停下來的橫掃才會），所以不畫紅帶，只畫一條淡金色的路線 */
+      dangerFade(g,x1,GROUND_Y-26,x2-x1,28,0xffe2a0,0xffe2a0,0,.14+.26*p);g.fillStyle(0xfff0c8,.3+.5*p).fillRect(x1,GROUND_Y,x2-x1,2);
       dangerArrows(g,b.x+dir*48,a.stopX-dir*20,dir,GROUND_Y-28,{gap:64,size:10});
       ctx.say("準備跳");
       if(a.t>=w){a.stage="act";a.sub="run";a.t=0;ctx.hideWarn();playSfx("dash")}

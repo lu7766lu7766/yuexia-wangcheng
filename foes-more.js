@@ -158,11 +158,14 @@ const MORE_STEP={
       }
       if(a.stage==="wind"){
         s.moreBubbles(m.x,GROUND_Y-6,a.age);
+        if(a.age<400||a.to===undefined)a.to=s.moreLanding(m,h.x); /* 落點先跟著人，最後 0.3 秒定住讓人閃 */
+        const side=Math.sign(a.to-m.x)||dir,edge=a.to+side*MORE_FOE_REACH.claw*s.moreSize(m);
+        s.moreBand(Math.min(m.x,edge),Math.max(m.x,edge),GROUND_Y,Math.min(1,a.age/700)); /* 從坑裡一路撲到落點 */
         if(a.age<700)return;
         s.moreGo(m);S.pit=false;m.setData("untouchable",false);m.setAlpha(1);s.moreSound("foe-ink",1.3);
         s.fxBurst(m.x,GROUND_Y,{n:18,dir:-Math.PI/2,spread:1.6,speed:[120,340],grav:520,colors:[0xffffff,0x9fdcff,0x4a86c8],ttl:[260,560]});
-        const to=s.moreLanding(m,h.x);
-        a.to=to;S.floor=GROUND_Y;a.dir=Math.sign(to-m.x)||dir;s.moreFace(m,a.dir);
+        const to=a.to;
+        S.floor=GROUND_Y;a.dir=Math.sign(to-m.x)||dir;s.moreFace(m,a.dir);
         s.moreLeap(m,to,GROUND_Y,150,640);
         return;
       }
@@ -733,9 +736,9 @@ const MORE_SCENE={
   moreLine(m){
     const h=this.hero,side=Math.sign(m.x-h.x)||1,gap=Math.abs(m.x-h.x);let n=0;
     for(const o of this.mobs.getChildren()){
-      if(o===m||!o.more||o.getData("dead")||o.more.hang||o.more.pit||(Math.sign(o.x-h.x)||1)!==side||Math.abs(o.y-m.y)>90)continue;
+      if(o===m||!o.body||o.getData("dead")||o.more?.hang||o.more?.pit||(Math.sign(o.x-h.x)||1)!==side||Math.abs(o.y-m.y)>90)continue;
       const d=Math.abs(o.x-h.x)-gap;
-      if(Math.abs(d)<70?o.more.phase<m.more.phase||o.more.phase===m.more.phase&&d<0:d<0)n++;
+      if(!o.more?d<70:Math.abs(d)<70?o.more.phase<m.more.phase||o.more.phase===m.more.phase&&d<0:d<0)n++; /* 骷髏那類不會讓位，由新怪讓 */
     }
     return Math.min(n,3)*Math.min(64,m.more.bw*.85);
   },

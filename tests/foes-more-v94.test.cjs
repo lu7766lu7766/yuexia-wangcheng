@@ -166,8 +166,8 @@ for (const job of ['builder', 'mechanic', 'appraiser'])
         /* 大絕：站定放一次 */
         T.clear(); T.place(setup[kind].x - (job === 'appraiser' ? 200 : 90));
         m = T.spawn(kind, setup[kind].x);
-        m.setData({ lastAtk: 1e12, hp: 400, maxhp: 400 }); T.step(500);
-        if (m.more.hang) { m.setData('hp', 399); m.setData('lastAtk', 0); T.step(1600); m.setData('lastAtk', 1e12); }
+        m.setData({ lastAtk: 1e12, hp: 4000, maxhp: 4000 }); /* 攻城師大絕暴擊會超過 400 */ T.step(500);
+        if (m.more.hang) { m.setData('hp', 3999); m.setData('lastAtk', 0); T.step(1600); m.setData('lastAtk', 1e12); }
         let ult = 0;
         for (let k = 0; k < 3 && !ult; k++) {
           const hp = m.getData('hp');
