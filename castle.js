@@ -446,6 +446,8 @@ const Castle={
     const room=z?(Object.hasOwn(z.rooms,rawRoom)?rawRoom:""):rawRoom;
     const rest=typeof w.rest==="object"&&w.rest&&!Array.isArray(w.rest)&&castleOkId(w.rest.room)
       ?{zone:id(w.rest.zone),room:id(w.rest.room),id:id(w.rest.id)}:null;
+    if(rest?.zone==="pro-01"&&rest.room==="court")rest.room="court-rest"; /* v94 前庭的歇腳門改成走得進去的房間 */
+    if(w.savepoint?.kind==="spring"&&w.savepoint.zone==="pro-01"&&w.savepoint.room==="court")w.savepoint={...w.savepoint,room:"court-rest"};
     const zones={};
     if(typeof w.zones==="object"&&w.zones&&!Array.isArray(w.zones)){
       for(const [zid,zv] of Object.entries(w.zones)){
@@ -453,6 +455,10 @@ const Castle={
         zones[zid]=this.validZoneSave(zv,zid);
       }
     }
+    /* v94 存檔點、點亮過的燈、Boss 倒下時打到哪一段：沒有就不放欄位（舊存檔維持原樣） */
+    const sp=w.savepoint,f=w.fallen,lamps=castleList(w.lamps);
+    const savepoint=sp&&(sp.kind==="lamp"||sp.kind==="spring")&&castleOkId(sp.room)?{kind:sp.kind,zone:id(sp.zone),room:sp.room}:null;
+    const fallen=f&&castleOkId(f.room)&&[1,2,3].includes(f.stage)?{room:f.room,stage:f.stage}:null;
     const echoesAllow=hasReg?this.knownEchoes():null;
     const rewardsAllow=hasReg?this.knownRewards():null;
     return {
@@ -463,7 +469,8 @@ const Castle={
       rest,
       echoes:castleList(w.echoes,echoesAllow),
       rewards:castleList(w.rewards,rewardsAllow),
-      zones
+      zones,
+      ...(savepoint?{savepoint}:{}),...(lamps.length?{lamps}:{}),...(fallen?{fallen}:{})
     };
   },
   world(){
@@ -556,6 +563,7 @@ const Castle={
     const parts=[];
     const cw=state?.castle;
     if(cw)parts.push(cw.zone+":"+cw.room+":"+cw.entry);
+    if(cw?.savepoint)parts.push("save:"+cw.savepoint.kind+":"+cw.savepoint.room);
     for(const z of Object.values(this.zones)){
       const sid=z.stageId||z.id;
       const w=cw?.zones?.[z.id]||state?.quest?.[sid]?.world;
@@ -597,8 +605,10 @@ const Castle={
         if(sq?SQUARE_Z_TEX.has(k)||k===r?.bg:!k.includes("-bg-")||k===r?.bg)list.push([k,u]);
       }
     }
+    if(typeof runArtFiles==="function")list.push(...runArtFiles(roomKey)); /* v94 跑圖房的正式素材 */
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
     if(typeof Passage!=="undefined")list.push(...Passage.roomArt(roomKey)); /* v93 缺口、跳台、拱框的圖 */
+    if(typeof saveLampArt==="function")list.push(...saveLampArt(roomKey)); /* v94 存檔燈 */
     if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },
