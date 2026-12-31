@@ -57,6 +57,14 @@ async function enter(page, roomKey, entry = "") {
   await page.waitForTimeout(350);
 }
 
+/* 右上角重置鍵（確認之後那一步）：整間重蓋、盤面回到一開始 */
+async function resetRoom(page) {
+  await page.waitForFunction(() => { const q = battleScene?.quest; return !!q && !q.busy && q.phase !== 'scene' && !q.resetBlock(); }, null, { timeout: 10000 });
+  assert.ok(await page.evaluate(() => { const q = battleScene.quest; q.doReset(); return battleScene.quest !== q; }), '重置沒作用');
+  await page.waitForFunction(() => battleScene.hero?.body?.blocked.down && !battleScene.quest.busy && !Carry.holding(), null, { timeout: 10000 });
+  await page.waitForTimeout(250);
+}
+
 async function shot(page, name) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(SHOT_DIR, name + ".png") });
@@ -596,7 +604,7 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
         for (const o of s.children.list) {
           if (!o.visible || o.alpha <= 0.05) continue;
           if (o.texture?.key === "c1s-latch") blockers.push({ name: "c1s-latch", box: toScreen(o.getBounds()) });
-          if (o.type === "Text" && /^(左塔拉桿|石匠|歸位鈴)$/.test(o.text.trim())) blockers.push({ name: o.text.trim(), box: toScreen(o.getBounds()) });
+          if (o.type === "Text" && /^(左塔拉桿|石匠)$/.test(o.text.trim())) blockers.push({ name: o.text.trim(), box: toScreen(o.getBounds()) });
         }
         for (const el of document.querySelectorAll("#btnReset,#btnMap,#btnEquip,#btnMenu,#miniMap,.mini-map")) {
           const r = el.getBoundingClientRect();
@@ -954,7 +962,7 @@ for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
   });
 }
 
-test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與重置歸位）＋疊石 2/3/4/7 移除路徑與零假 li", { timeout: 180000 }, async t => {
+test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與重置）＋疊石 2/3/4/7 移除路徑與零假 li", { timeout: 180000 }, async t => {
   for (const vp of [{ width: 844, height: 390 }, { width: 667, height: 375 }]) {
     const tag = `${vp.width}x${vp.height}`;
     const { page, errors } = await openGame(t, vp);
@@ -990,9 +998,9 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
     await page.waitForFunction(() => !Carry.holding() && !Carry.busy(), null, { timeout: 6000 });
     await page.evaluate(() => battleScene.quest.stack.pick("medium"));
     await page.waitForFunction(() => Carry.holding()?.id === "medium", null, { timeout: 6000 });
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(150);
-    assert.equal(await page.evaluate(() => Carry.holding()), null, `stack-2 ${tag} 重置仍須正常歸位清空手上物件`);
+    assert.equal(await page.evaluate(() => Carry.holding()), null, `stack-2 ${tag} 重置須清空手上物件`);
 
     await enter(page, "frames-3", "to-f2");
     await page.evaluate(() => battleScene.quest.things.find(t => t.type === "fr-board")?.board.act("pick", "fall"));
@@ -1039,7 +1047,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
 
     // 疊石 2 移除中石
     await enter(page, "stack-2", "from-1");
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(120);
     await stPut("big", "base-slot");
     await stPut("medium", "mid-slot");
@@ -1054,7 +1062,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
 
     // 疊石 3 移除左框（留右框）
     await enter(page, "stack-3", "from-2");
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(120);
     await stPut("wide", "split-left");
     await stPut("half", "split-right");
@@ -1070,7 +1078,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
 
     // 疊石 4 移除第二階（留第一階）
     await enter(page, "stack-4", "from-3");
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(120);
     await stPut("one", "stair-1");
     await stPut("two", "stair-2");
@@ -1087,7 +1095,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
 
     // 疊石 7 移除第三項（留前兩項，零假第三個 li，原因為 移開 <li>）
     await enter(page, "stack-7", "from-6");
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(120);
     await stPut("one", "stair-1");
     await stPut("two", "stair-2");
@@ -1106,7 +1114,7 @@ test("Astra R4 回歸：三區抱物開關石板不歸位（含點擊石板與�
 
     // 疊石 7 子清單移除路徑：抱起當下與放回石堆後皆高亮移除註解而非現存 <li>（Astra R5 必修 2/3）
     await enter(page, "stack-7", "from-6");
-    await page.evaluate(() => battleScene.quest.stack.reset("pile"));
+    await resetRoom(page);
     await page.waitForTimeout(120);
     await stPut("one", "stair-1");
     await stPut("two", "stair-2");

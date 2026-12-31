@@ -132,6 +132,14 @@ function driver(page, cdp) {
       await page.waitForTimeout(360);
     },
     async act(x) { await d.walk(x); await d.wait(120); await d.up(); },
+    /* 右上角重置鍵（確認之後那一步）；解開的房沒得重置，回 false */
+    async reset() {
+      await d.idle();
+      await page.waitForFunction(() => !battleScene.quest.busy && !battleScene.quest.resetBlock(), null, { timeout: 10000 });
+      const did = await page.evaluate(() => { const q = battleScene.quest; q.doReset(); return battleScene.quest !== q; });
+      await d.wait(600); await d.idle();
+      return did;
+    },
     /* 抱起在 from 的東西，放到 to */
     async move(id, from, to) {
       await d.act(from);
@@ -411,7 +419,7 @@ async function enter(d, room, at = '') {
   await inRoom(d.page, room); await d.page.waitForTimeout(900);
 }
 
-test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位', { timeout: 300000 }, async t => {
+test('離房再進、重置、讀檔：裝好的留著，手上的回原位', { timeout: 300000 }, async t => {
   if (process.env.ONLY && !process.env.ONLY.includes('extra')) return t.skip();
   const d = await open(t), page = d.page;
   await enter(d, 'giant-2', 'to-1');
@@ -431,14 +439,14 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
   await openGates(page);
   if ((await d.info()).room !== 'giant-2') await enter(d, 'giant-2', 'to-1');
   assert.equal(await d.at('foot'), 'slot_foot', '讀檔後石頭還在槽裡');
-  /* 歸位鈴 */
-  await d.act(270); await d.wait(600);
+  /* 重置 */
+  assert.equal(await d.reset(), true);
   assert.equal(await d.at('foot'), 'home:floor');
-  /* 解開以後歸位鈴不拆 */
+  /* 解開以後沒得重置 */
   await d.move('foot', 400, 715); await d.move('body', 495, 840); await d.move('head', 590, 970); await d.act(1100); await d.untilSolved('giant-2');
   await enter(d, 'giant-2', 'to-1'); await d.shot('r02-revisit');
   assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：到對岸的缺口跳下去（往右是支線）'); /* v95：主線過了深谷改從缺口跳下去到巨人腳下 */
-  await d.act(270); await d.wait(400); assert.equal(await d.at('foot'), 'slot_foot');
+  assert.equal(await d.reset(), false); assert.equal(await d.at('foot'), 'slot_foot');
   /* 回來的路：按拉桿叫牠扛過去，對岸的柱子扛回來 */
   await d.act(1100); await d.page.waitForFunction(() => battleScene.quest.riding); await d.idle(); await d.wait(1500);
   let i = await d.info(); assert.ok(i.x > 1360 && i.y === 470, '扛過去：' + JSON.stringify(i));
@@ -448,8 +456,12 @@ test('離房再進、歸位鈴、讀檔：裝好的留著，手上的回原位',
   const OX = 380;
   await enter(d, 'giant-7', 'to-6');
   await d.move('foot', 732 + OX, 435 + OX); await d.move('body', 800 + OX, 550 + OX); await d.move('head', 868 + OX, 665 + OX); await d.act(295 + OX); await d.idle(); await d.wait(600);
-  await d.act(1440 + OX); await d.wait(600); /* 歸位鈴不鬆門閂 */
+  assert.equal(await page.evaluate(() => !!battleScene.quest.giant.state.on.latch_down), true, '拉桿扣上門閂');
+  /* 重置整間回到一開始（門閂也鬆開），再扣一次照樣扣得上 */
+  assert.equal(await d.reset(), true);
   assert.equal(await d.at('foot'), 'home:floor');
+  assert.equal(await page.evaluate(() => !!battleScene.quest.giant.state.on.latch_down), false);
+  await d.move('foot', 732 + OX, 435 + OX); await d.move('body', 800 + OX, 550 + OX); await d.move('head', 868 + OX, 665 + OX); await d.act(295 + OX); await d.idle(); await d.wait(600);
   await enter(d, 'giant-6', 'to-7'); await enter(d, 'giant-7', 'to-6');
   assert.equal(await page.evaluate(() => !!battleScene.quest.giant.state.on.latch_down), true);
 });
@@ -664,6 +676,6 @@ for (const [name, viewport, touch] of [['電腦', DESKTOP, false], ['手機', PH
       await d.shot(`plates-${n}-${solved ? 'solved' : 'fresh'}`);
     }
   }
-  for (const want of ['工頭', '歸位鈴', '門閂']) assert.ok(read.has(want), '沒量到名牌 ' + want);
+  for (const want of ['工頭', '門閂']) assert.ok(read.has(want), '沒量到名牌 ' + want);
   assert.deepEqual(bad, []);
 });

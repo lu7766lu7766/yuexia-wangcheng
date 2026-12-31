@@ -29,7 +29,7 @@ const ROOMS = {
       valve: s => ({ full: !s.full }), left: s => push(s, -1), right: s => push(s, 1),
       m1: s => ({ m1: turn(s.m1) }), m2: s => ({ m2: turn(s.m2) }),
       bell: s => (!s.locked && !s.full && s.m1 === 1 ? { up: true } : {}), wait: s => (s.locked ? {} : { up: false }),
-      reset: s => ({ full: true, slot: 0, m1: 0, m2: 0, up: s.locked }),
+      reset: s => ({ full: true, slot: s.locked ? 2 : 0, m1: 0, m2: 0, up: s.locked }), /* 扣住之後重置：浮箱跟離房重進一樣留在感應板下 */
     },
     rule: s => (s.up && s.full && s.slot === 2 ? { locked: true } : {}), solved: s => s.locked && s.m1 === 2 && s.m2 === 2,
   },
@@ -66,7 +66,7 @@ test('v83 機房狀態表：三房都有解、最短步數夠、任何走得到�
 const random = seed => () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
 
 test('v83 機房亂操作：隨便走、隨便按 60 秒，二、三房幾乎過不了', t => {
-  const at = { engine1: { m1: 290, m2: 440, bell: 840, reset: 720 }, engine2: { m2: 230, reset: 360, m1: 347, crate: 615, valve: 820 }, engine3: { m2: 285, m1: 400, crate: 595, valve: 790, bell: 905, reset: 1015 } };
+  const at = { engine1: { m1: 290, m2: 440, bell: 840 }, engine2: { m2: 230, m1: 347, crate: 615, valve: 820 }, engine3: { m2: 285, m1: 400, crate: 595, valve: 790, bell: 905 } };
   const rate = {};
   for (const [key, room] of Object.entries(ROOMS)) {
     let passed = 0;
@@ -99,7 +99,12 @@ const HARNESS = () => {
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
     act(id, frames = 3) { const o = T.o(id); o.readyAt = 0; o.act(); T.step(frames); },
     shove(dir) { const c = T.o('crate'); T.put(c.x - dir * 50); c.readyAt = 0; c.act(); T.step(40); },
-    ring() { const o = T.o('reset'); o.readyAt = 0; o.use(); T.step(60); },
+    /* 右上角的重置鍵（確認之後那一步）；解開的房沒得重置 */
+    reset() {
+      if (!T.q().resettable()) return 'noop';
+      for (let i = 0; i < 600 && (T.q().busy || T.q().resetBlock()); i++) T.step();
+      const q = T.q(); q.doReset(); T.step(60); return T.q() !== q ? 'ok' : 'failed:' + q.resetBlock();
+    },
     /* 照狀態表的一個動作做一次 */
     play(name) {
       const L = T.o('lift'); if (L && L.left !== null) L.left = 500; /* 比對時不讓倒數自己走完，只有 wait 會 */
@@ -108,7 +113,7 @@ const HARNESS = () => {
       else if (name === 'left' || name === 'right') T.shove(name === 'left' ? -1 : 1);
       else if (name === 'bell') T.act(name, 280);
       else if (name === 'wait') { if (L.left !== null) L.left = .01; T.step(280); }
-      else T.ring();
+      else T.reset();
       T.step(10);
     },
     state() {
@@ -192,7 +197,7 @@ test('v83 機房三防跳過：先調好鏡子再敲鐘、直接轉斜上都不�
   assert.match(r.dark[0], /沒有光/); assert.equal(r.dark[1], null); assert.equal(r.index, 1);
   assert.deepEqual(r.up, [345, false, false, 2, 4]); assert.deepEqual(r.after, [470, null, []]);
   /* 早一點放水（升降台還沒到頂）也扣得住 */
-  const early = await run(page, () => { T.ring(); T.play('valve'); T.play('right'); T.play('right'); T.act('m1'); T.act('bell', 20); T.act('valve', 200); return [T.o('lift').locked, zoneWorld('pro-01').solved.includes('engine3-lock')]; });
+  const early = await run(page, () => { T.reset(); T.play('valve'); T.play('right'); T.play('right'); T.act('m1'); T.act('bell', 20); T.act('valve', 200); return [T.o('lift').locked, zoneWorld('pro-01').solved.includes('engine3-lock')]; });
   assert.deepEqual(early, [345, true]);
 });
 
@@ -220,13 +225,13 @@ test('v83 機房跳不過：人＋二段跳、狼、霧、蝠都過不了石門�
   assert.deepEqual(lock.slice(0, 2), [0, 'shut']); assert.match(lock[2], /鐵鍊/);
 });
 
-test('v83 機房離房重進、歸位、降幀、切分頁：沒解的回到初始，扣住和解開的照樣子擺', { timeout: 250000 }, async t => {
+test('v83 機房離房重進、重置、降幀、切分頁：沒解的回到初始，扣住和解開的照樣子擺', { timeout: 250000 }, async t => {
   const page = await open(t); await go(page, 'engine3');
   await run(page, () => { T.play('valve'); T.play('right'); T.act('m1'); });
   await go(page, 'engine2', 'next'); await go(page, 'engine3');
   assert.deepEqual(await run(page, () => T.state()), ROOMS.engine3.init);
-  await run(page, () => { T.play('valve'); T.play('right'); T.play('right'); T.act('m1'); T.ring(); T.step(90); });
-  assert.deepEqual(await run(page, () => T.state()), ROOMS.engine3.init, '歸位鈴');
+  await run(page, () => { T.play('valve'); T.play('right'); T.play('right'); T.act('m1'); T.reset(); T.step(90); });
+  assert.deepEqual(await run(page, () => T.state()), ROOMS.engine3.init, '重置');
   /* 切分頁：時間跳很久，倒數不會一下子用完 */
   const away = await run(page, () => {
     T.play('valve'); T.play('right'); T.play('right'); T.act('m1'); T.act('bell', 30);
@@ -485,20 +490,5 @@ test('v84 重進還沒清怪的房間：打怪提示不被房間說明蓋掉', {
     await run(page, k => { zoneWorld('pro-01').solved = ['bridge', 'gate', 'engine2-chain', k]; }, key);
     await go(page, key); await run(page, () => T.step(30));
     assert.match(await run(page, () => $('tutorialMsg').textContent), /打退牠們，門才會開/, key);
-  }
-});
-
-for (const [w, h] of [[667, 375], [812, 375], [844, 390]]) test(`v84 手機 ${w}×${h}：機房三的歸位鈴鈴身不被右下虛擬按鍵壓到`, { timeout: 150000 }, async t => {
-  const page = await open(t, { phone: [w, h] }); await go(page, 'engine3');
-  for (const x of [300, 640, 1015]) { /* 鏡頭在最左、中段、最右 */
-    const hit = await run(page, x => {
-      T.q().phase = 'explore'; T.put(x); T.step(120);
-      const s = battleScene, c = s.game.canvas.getBoundingClientRect(), kx = c.width / s.scale.width, ky = c.height / 540, b = T.o('reset').art.getBounds();
-      const bell = { left: c.left + (b.x - s.cameras.main.scrollX) * kx, right: c.left + (b.right - s.cameras.main.scrollX) * kx, top: c.top + b.y * ky, bottom: c.top + b.bottom * ky };
-      const keys = ['tDash', 'tMagic', 'tJump', 'tAtk'].map(id => [id, $(id).getBoundingClientRect()]);
-      return { shown: keys.filter(([, r]) => r.width > 0).length, over: keys.filter(([, r]) => Math.min(r.right, bell.right) > Math.max(r.left, bell.left) && Math.min(r.bottom, bell.bottom) > Math.max(r.top, bell.top)).map(([id]) => id) };
-    }, x);
-    assert.equal(hit.shown, 4, '四顆動作鍵都在');
-    assert.deepEqual(hit.over, [], 'x=' + x);
   }
 });
