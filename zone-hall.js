@@ -385,7 +385,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-02",{
     name:"信使大廳",prefix:"信使大廳",chapter:"pro",stageId:"pro-02",gateKey:"信使大廳",legacyDefaultOpen:true,built:true,
-    start:"hall-1",fallback:"trunk-hall",bgm:"search",
+    start:"hall-1",fallback:"trunk-hall",bgm:"hall",
     shorts:["trunk"],
     chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],
     solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],

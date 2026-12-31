@@ -375,7 +375,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   const core=L=>({type:"giant-core",id:"core",x:-999,layout:L});
   const piles=L=>Object.entries(L.pile).map(([id,x])=>spot(id,x));
   const candles=(...xs)=>xs.map((x,i)=>({type:"candle",id:"c"+i,x}));
-  const room=(name,o)=>({name,node:o.node,width:1170,bg:"c1g-bg-hall",ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],things:[],hintBy:"工頭",...o});
+  const room=(name,o)=>({name,node:o.node,width:1170,bg:"c1g-bg-hall",ledge:"stone",bgm:"giant",gaps:[],platforms:[],hints:[],things:[],hintBy:"工頭",...o});
 
   Object.assign(ZONES.rooms,{
     "giant-1":room("石巨人前廳",{width:1580,padR:250,entry:"to-fork",alias:{"stairs":"to-fork"},earlyFight:true,mobs:[[1130,"boneguard"],[1295,"rollbug"]],
@@ -510,12 +510,12 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   });
 
   const g=(x,y)=>({x,y,w:1,h:1});
-  const R=(name,x,y,more)=>({name,grid:g(x,y),bg:"c1g-bg-hall",ledge:"stone",bgm:"crypt",...more});
+  const R=(name,x,y,more)=>({name,grid:g(x,y),bg:"c1g-bg-hall",ledge:"stone",bgm:"giant",...more});
   const way=(id,dir,to,at,more)=>({id,dir,to,at,...more});
   const down=(id,to,at,x,more)=>way(id,"down",to,at,{kind:"stair",x,y:GROUND_Y,w:110,...more});
   Castle.registerZone("ch1-giant",{
     name:"石巨人之廳",prefix:"石巨人之廳",chapter:"ch1",stageId:"ch1-giant",gateKey:"石巨人之廳",legacyDefaultOpen:false,built:true,
-    start:"giant-1",bgm:"crypt",textures:TEX,
+    start:"giant-1",bgm:"giant",textures:TEX,
     shorts:["trunk"],chests:["giant-chest"],
     solved:["giant-2","giant-3","giant-4","giant-5","giant-ambush","giant-7","giant-8","giant-guard"],
     map:{"giant-1":[0,0],"giant-2":[1,0],"giant-3":[2,0],"giant-4":[3,0],"giant-5":[0,1],"giant-6":[1,1],"giant-10":[2,1],"giant-7":[1,2],"giant-8":[2,2],"giant-9":[2,3]},

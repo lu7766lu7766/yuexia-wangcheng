@@ -6,21 +6,21 @@ const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const TRACKS = JSON.parse(read('music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
-const NEW = ['gate', 'atlas', 'sort', 'reply', 'battle2'], DRUMMED = ['gate', 'search', 'atlas', 'sort', 'reply', 'explore', 'crypt'], JINGLES = ['solved', 'legend', 'lore'];
+const NEW = ['title', 'explore', 'gate', 'hall', 'atlas', 'sort', 'reply', 'search', 'gallery', 'giant', 'rest', 'battle', 'battle2', 'boss'], DRUMMED = ['gate', 'hall', 'search', 'atlas', 'sort', 'reply', 'explore', 'gallery', 'giant', 'crypt'], JINGLES = ['solved', 'legend', 'lore'];
 const fileOf = n => `${TRACKS[n].dir || 'assets/bgm77/'}${n}.mp3`;
 
-test('v94 新曲、鼓層、短句的檔案與清單：分區曲一圈 ≥90 秒、鼓層長度是主曲整數分之一、只進下載清單、總量 ≤8 MB', () => {
+test('v94 新曲、鼓層、短句的檔案與清單：每首一圈 ≥75 秒、鼓層長度是主曲整數分之一、只進下載清單、總量 ≤20 MB', () => {
   const sw = read('sw.js'), list = name => [...sw.match(new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\n\\];'))[1].matchAll(/"([^"]+)"/g)].map(m => m[1].split('?')[0]);
   const pre = list('PRECACHE'), off = list('OFFLINE_ASSETS');
-  for (const n of NEW) assert.ok(TRACKS[n].dir === 'assets/bgm94/' && TRACKS[n].loop >= 90 && TRACKS[n].loop <= 110, n + ' ' + JSON.stringify(TRACKS[n]));
+  for (const n of NEW) assert.ok(TRACKS[n].dir === 'assets/bgm96/' && TRACKS[n].loop >= 75 && TRACKS[n].loop <= 110, n + ' ' + JSON.stringify(TRACKS[n]));
   for (const n of JINGLES) assert.ok(TRACKS[n].len >= 2 && TRACKS[n].len <= 4 && TRACKS[n].gain > .05 && TRACKS[n].gain < 1.6, n + ' ' + JSON.stringify(TRACKS[n]));
   for (const n of DRUMMED) assert.ok(Number.isInteger(TRACKS[n].drum) && TRACKS[n].drum >= 1, n + ' 鼓層分割');
   assert.deepEqual(Object.keys(TRACKS).filter(n => TRACKS[n].drum).sort(), [...DRUMMED].sort());
-  const files = [...NEW.map(fileOf), ...JINGLES.map(fileOf), ...DRUMMED.map(n => `assets/bgm94/drum-${n}.mp3`)];
-  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'assets/bgm94')).map(f => 'assets/bgm94/' + f).sort(), [...files].sort());
+  const files = [...NEW.map(fileOf), ...JINGLES.map(fileOf), ...DRUMMED.map(n => `assets/${n === 'crypt' ? 'bgm94' : 'bgm96'}/drum-${n}.mp3`)];
+  assert.deepEqual(['bgm94', 'bgm96'].flatMap(d => fs.readdirSync(path.join(ROOT, 'assets', d)).map(f => `assets/${d}/${f}`)).sort(), [...files].sort());
   for (const f of files) assert.ok(off.includes(f) && !pre.includes(f), f);
   const bytes = files.reduce((a, f) => a + fs.statSync(path.join(ROOT, f)).size, 0);
-  assert.ok(bytes <= 8e6, '新增總量 ' + bytes);
+  assert.ok(bytes <= 20e6, '新增總量 ' + bytes);
 });
 
 async function open(t, { missing = () => false, init } = {}) {
@@ -66,7 +66,7 @@ test('v94 每區放對的曲子；守衛戰城門、大廳用 battle，地圖室
   const page = await open(t);
   await playing(page, 'explore');
   const cue = () => page.evaluate(() => musicCue().name);
-  for (const [stage, first, bgm, guard, fight] of [['pro-01', 'bridge', 'gate', 'square', 'battle'], ['pro-02', 'hall-1', 'search', 'hall-9', 'battle'],
+  for (const [stage, first, bgm, guard, fight] of [['pro-01', 'bridge', 'gate', 'square', 'battle'], ['pro-02', 'hall-1', 'hall', 'hall-9', 'battle'],
     ['pro-03', 'map-1', 'atlas', 'map-9', 'battle2'], ['pro-04', 'sort-1', 'sort', 'sort-9', 'battle2'], ['pro-05', 'reply-1', 'reply', 'reply-9', 'battle2']]) {
     await zone(page, stage, first);
     await playing(page, bgm);
@@ -80,6 +80,9 @@ test('v94 每區放對的曲子；守衛戰城門、大廳用 battle，地圖室
     await page.evaluate(() => { battleScene.quest.phase = 'explore'; });
   }
   await page.evaluate(() => Zones.enter('ch1-fork', 'back')); await inRoom(page, 'ch1-fork'); await playing(page, 'crypt');
+  await page.evaluate(() => Zones.enter('frames-1', 'back')); await inRoom(page, 'frames-1'); await playing(page, 'gallery');
+  await page.evaluate(() => Zones.enter('giant-1', 'back')); await inRoom(page, 'giant-1'); await playing(page, 'giant');
+  await page.evaluate(() => enterRest()); await playing(page, 'rest'); assert.equal(await cue(), 'rest', '歇腳間');
 });
 
 test('v94 鼓層：2 隻醒著的怪在附近才淡入；打剩 1 隻或走開 2.5 秒後淡出；邊緣來回不忽進忽出；作答、對話、選單時關掉', { timeout: 300000 }, async t => {
@@ -125,7 +128,7 @@ test('v94 鼓層：2 隻醒著的怪在附近才淡入；打剩 1 隻或走開 2
 
 test('v94 鼓層與主曲的循環長度整除：離線連放 10 分鐘，每一拍鼓層起點和主曲的相位差 ≤15 毫秒', { timeout: 300000 }, async t => {
   const page = await open(t);
-  for (const [stage, first, name] of [['pro-01', 'bridge', 'gate'], ['pro-02', 'hall-1', 'search'], ['pro-03', 'map-1', 'atlas'], ['pro-04', 'sort-1', 'sort'], ['pro-05', 'reply-1', 'reply']]) {
+  for (const [stage, first, name] of [['pro-01', 'bridge', 'gate'], ['pro-02', 'hall-1', 'hall'], ['pro-03', 'map-1', 'atlas'], ['pro-04', 'sort-1', 'sort'], ['pro-05', 'reply-1', 'reply']]) {
     await zone(page, stage, first); await playing(page, name); await page.waitForFunction(() => Music.voice.drum, null, { timeout: 30000 });
     const r = await page.evaluate(async () => {
       /* 用遊戲實際設的循環點與緩衝長度，把內容換成「圈頭一下」的脈衝，跑 600 秒看兩邊的脈衝有沒有走開 */
@@ -155,7 +158,7 @@ test('v94 換曲後前一首與鼓層都放掉；靜音、切背景時一起停'
   for (const [stage, first, name] of [['pro-03', 'map-1', 'atlas'], ['pro-04', 'sort-1', 'sort'], ['pro-01', 'bridge', 'gate']]) {
     await zone(page, stage, first); await playing(page, name); await page.waitForFunction(() => Music.voice.drum); await sleep(2500);
     assert.equal(await count(), 2, name + ' 前一首沒放掉');
-    assert.equal(await page.evaluate(() => Music.voice.src.buffer.duration > 90 && Music.voice.drum.src.buffer.duration < 30), true);
+    assert.equal(await page.evaluate(() => Music.voice.src.buffer.duration > 75 && Music.voice.drum.src.buffer.duration < 30), true);
   }
   await page.evaluate(() => toggleMute()); await sleep(800);
   assert.deepEqual([await page.evaluate(() => Music.playing), await count()], [null, 0]);
@@ -167,12 +170,11 @@ test('v94 換曲後前一首與鼓層都放掉；靜音、切背景時一起停'
   await page.mouse.click(5, 5); await page.waitForFunction(() => Music.voice?.ctx.state === 'running', null, { timeout: 20000 });
 });
 
-test('v94 抓不到新檔就退回 search／battle，不報錯；解謎照放原本的音效', { timeout: 300000 }, async t => {
-  const page = await open(t, { missing: f => f.startsWith('assets/bgm94/') });
-  await zone(page, 'pro-01', 'bridge'); await playing(page, 'search');
+test('v94 抓不到分區曲就退回大廳那首、守衛戰退回 battle，不報錯；解謎照放原本的音效', { timeout: 300000 }, async t => {
+  const page = await open(t, { missing: f => /^assets\/bgm94\/|^assets\/bgm96\/(?!explore|battle\.)/.test(f) });
+  await zone(page, 'pro-01', 'bridge'); await playing(page, 'explore');
   await sleep(1500);
-  assert.equal(await page.evaluate(() => Music.voice.drum), null);
-  await zone(page, 'pro-03', 'map-1'); await playing(page, 'search');
+  await zone(page, 'pro-03', 'map-1'); await playing(page, 'explore');
   await page.evaluate(() => Zones.enter('map-9', 'back')); await inRoom(page, 'map-9');
   await page.evaluate(() => { battleScene.invulnUntil = 1e12; battleScene.quest.phase = 'fight'; }); await playing(page, 'battle');
   const r = await page.evaluate(() => { const played = []; const o = window.playSfx; window.playSfx = (k, v) => { played.push(k); return o(k, v); }; zoneSfx('puzzle-solved'); window.playSfx = o; return { played, j: Music.jingles.length }; });

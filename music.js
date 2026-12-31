@@ -1,15 +1,15 @@
 /* v77 背景音樂：依畫面自動換曲。
-   主題是「敲門」：雲城問一句，遠方答一句；斷線之後，長廊裡只剩問句。
+   主題是「敲門」：雲城問一句，遠方答一句；斷線之後，長廊裡只剩問句。v96 起換成哥德古堡風，每個地方一首，用真實樂器錄音彈奏（tools/music/compose96.py）。
    每首檔案都是「前奏一小段＋完整一圈＋下一圈開頭」，用 loopStart／loopEnd 取中間那一圈，
    所以 MP3 前後的空白不影響接縫。音樂與音效共用同一個輸出，靜音一次管兩種。
    v94：每區一首、部分守衛換 battle2；分區曲另有一條同速度的「戰鬥鼓層」（長度＝一圈÷drum），
    和主曲用同一個時鐘起點，打起來才淡入；解謎、傳說裝備、知識卡收滿各有一句短句。 */
-const MUSIC_TRACKS=/*MUSIC*/{"title":{"gain":0.662,"loop":75.774},"explore":{"gain":0.339,"loop":92.328,"drum":5},"search":{"gain":0.364,"loop":78.352,"drum":4},"battle":{"gain":0.647,"loop":70.588},"boss":{"gain":0.625,"loop":76.8},"win":{"gain":0.55,"len":8.4},"lose":{"gain":0.296,"len":4.6},"crypt":{"gain":0.345,"loop":100,"dir":"assets/bgm90/","drum":5},"nameless":{"gain":0.59,"loop":98.824,"dir":"assets/bgm90/"},"gate":{"gain":0.359,"loop":100.0,"dir":"assets/bgm94/","drum":5},"atlas":{"gain":0.359,"loop":93.333,"dir":"assets/bgm94/","drum":7},"sort":{"gain":0.359,"loop":91.034,"dir":"assets/bgm94/","drum":11},"reply":{"gain":0.359,"loop":91.426,"dir":"assets/bgm94/","drum":4},"battle2":{"gain":0.647,"loop":91.159,"dir":"assets/bgm94/"},"solved":{"gain":0.625,"len":2.74,"dir":"assets/bgm94/"},"legend":{"gain":0.979,"len":3.88,"dir":"assets/bgm94/"},"lore":{"gain":0.777,"len":3.75,"dir":"assets/bgm94/"}}/*MUSIC*/;
+const MUSIC_TRACKS=/*MUSIC*/{"title":{"gain":0.662,"loop":96.0,"dir":"assets/bgm96/"},"explore":{"gain":0.355,"loop":94.2857,"dir":"assets/bgm96/","drum":11},"search":{"gain":0.359,"loop":83.4783,"dir":"assets/bgm96/","drum":4},"battle":{"gain":0.647,"loop":75.7895,"dir":"assets/bgm96/"},"boss":{"gain":0.647,"loop":80.0,"dir":"assets/bgm96/"},"win":{"gain":0.55,"len":8.4},"lose":{"gain":0.296,"len":4.6},"crypt":{"gain":0.345,"loop":100,"dir":"assets/bgm90/","drum":5},"nameless":{"gain":0.59,"loop":98.824,"dir":"assets/bgm90/"},"gate":{"gain":0.359,"loop":97.6271,"dir":"assets/bgm96/","drum":6},"atlas":{"gain":0.359,"loop":104.3478,"dir":"assets/bgm96/","drum":10},"sort":{"gain":0.359,"loop":87.2727,"dir":"assets/bgm96/","drum":6},"reply":{"gain":0.359,"loop":100.0,"dir":"assets/bgm96/","drum":5},"battle2":{"gain":0.647,"loop":84.0,"dir":"assets/bgm96/"},"solved":{"gain":0.625,"len":2.74,"dir":"assets/bgm94/"},"legend":{"gain":0.979,"len":3.88,"dir":"assets/bgm94/"},"lore":{"gain":0.777,"len":3.75,"dir":"assets/bgm94/"},"hall":{"gain":0.359,"loop":77.1429,"dir":"assets/bgm96/","drum":9},"gallery":{"gain":0.359,"loop":96.0,"dir":"assets/bgm96/","drum":10},"giant":{"gain":0.359,"loop":87.2727,"dir":"assets/bgm96/","drum":4},"rest":{"gain":0.313,"loop":87.2727,"dir":"assets/bgm96/"}}/*MUSIC*/;
 const MUSIC_DIR="assets/bgm77/",MUSIC_LEAD=.3; /* 換曲子檔案時一律換資料夾 */
 const musicPath=name=>(MUSIC_TRACKS[name]?.dir||MUSIC_DIR)+name+".mp3";
-const drumPath=name=>"assets/bgm94/drum-"+name+".mp3";
-/* 新曲抓不到（沒快取又沒網路、檔案不見）就退回原本的曲子，不報錯 */
-const MUSIC_FALLBACK={gate:"search",atlas:"search",sort:"search",reply:"search",battle2:"battle"};
+const drumPath=name=>(MUSIC_TRACKS[name]?.dir==="assets/bgm96/"?"assets/bgm96/":"assets/bgm94/")+"drum-"+name+".mp3";
+/* 抓不到（沒快取又沒網路）就退回大廳那首，玩家一定先聽過、已經在手上；不報錯 */
+const MUSIC_FALLBACK={gate:"explore",hall:"explore",atlas:"explore",sort:"explore",reply:"explore",gallery:"explore",giant:"explore",rest:"explore",search:"explore",crypt:"explore",battle2:"battle",boss:"battle"};
 const SECOND_GUARD=["pro-03","pro-04","pro-05"]; /* 地圖室、分揀室、回信室的守衛 */
 /* 短句出現時主曲壓到幾成；主曲不停、不從頭播 */
 const JINGLE_DUCK={solved:.45,legend:.18,lore:.28};
@@ -41,6 +41,7 @@ function musicCue(){
   if(s.mode==="quest"){
     const q=s.quest,p=q?.phase;
     if(q?.data?.nameless)return{name:"nameless",think:QuestUi.mode==="quiz",soft:menu||["lost","down","finale","won"].includes(p)};
+    if(q?.id==="rest")return{name:"rest",soft:menu}; /* 歇腳間：外面還是古堡，這裡有爐火 */
     const bgm=(typeof Castle!=="undefined"?(Castle.roomDef(q?.key)?.bgm||Castle.zone(q?.zoneId)?.bgm):null)||"search";
     if(p==="intro"||p==="fight")return{name:s.dead?bgm:SECOND_GUARD.includes(q.data?.id)?"battle2":"battle",soft:menu};
     const ui=typeof QuestUi!=="undefined"?QuestUi.mode:""; /* 對話時退一步，讀題作答時退更多並變悶 */
