@@ -39,7 +39,7 @@ test('首頁由伺服器插進編輯器程式與隨機碼，磁碟上的首頁�
   const s = await open(t), before = fs.readFileSync(path.join(s.root, 'index.html'), 'utf8');
   const page = await s.ask('/');
   assert.equal(page.status, 200);
-  assert.ok(page.text.includes(s.token) && page.text.includes('tools/map-edit/panel.js') && page.text.includes('tools/map-edit/check.js'));
+  assert.ok(page.text.includes(s.token) && page.text.includes('tools/map-edit/panel.js') && page.text.includes('tools/map-edit/check.js') && page.text.includes('tools/map-edit/things.js'));
   assert.ok(page.text.indexOf('panel.js') < page.text.indexOf('<title>'), '要排在遊戲程式前面');
   assert.match(page.headers['content-security-policy'], /connect-src 'self'/);
   assert.equal(page.headers['cache-control'], 'no-store');

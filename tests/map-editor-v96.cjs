@@ -440,12 +440,12 @@ test('不能搬的東西點了說原因；檢查紅字點得到那一座；非�
   assert.match(await status(page), /這座石台跟機關連在一起，請用「這裡有問題」回報/);
   assert.deepEqual(await moves(page), []);
   await press(page, [810, 448]); await page.mouse.up(); /* 擺錘刀 */
-  assert.match(await status(page), /擺錘刀不能在這裡搬/);
+  assert.match(await status(page), /要搬擺錘刀，先按下面的「怪・寶箱・陷阱」/);
   assert.equal(await page.locator('#me-pick').isVisible(), false);
   await goRoom(page, 'hall-r3'); /* 崩落台在缺口裡 */
   await stand(page, 850);
   await press(page, [855, 476]); await page.mouse.up();
-  assert.match(await status(page), /崩落石台不能在這裡搬/);
+  assert.match(await status(page), /要搬崩落石台，先按下面的「怪・寶箱・陷阱」/);
   assert.deepEqual(await moves(page), []);
 
   /* 紅字：把石台拖到跳不上去的高度 */

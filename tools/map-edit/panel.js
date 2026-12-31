@@ -23,7 +23,7 @@ for(const name of ["localStorage","sessionStorage"]){
 }
 /* 只有編輯器自己的喜好（上次那間、職業、開關）記在這台電腦 */
 const PREFS="mapedit-prefs";
-const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true,drag:false},
+const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true,drag:false,things:false},
   (()=>{try{return JSON.parse(realStore.getItem(PREFS)||"{}")}catch(e){return {}}})());
 /* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份（代號照完整路徑算，同名的不會搞混） */
 const DRAFT="mapedit-draft:"+(BOOT.id||BOOT.folder||"");
@@ -58,7 +58,7 @@ for(const type of ["keydown","keyup","keypress"])addEventListener(type,e=>{
 addEventListener("pointerdown",e=>{const a=document.activeElement;if(panel&&!panel.contains(e.target)&&panel.contains(a))a.blur()},true);
 
 /* ===== 三、狀態 ===== */
-let tool=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）；畫面上這間是照什麼地形蓋的 */
+let tool=null,things=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）、怪・寶箱・陷阱（things.js）；畫面上這間是照什麼蓋的 */
 let ride=null; /* 主角腳下的石台被搬走了：重進房間後把人放到石台的新位置 {room,x,y} */
 let ready=false,busy=false,selected=null,rev=BOOT.rev,saved="",shownKey="",marks=[],markScene=null,issues=[],castleErrors=null,query="",listDirty=true;
 const past=[],future=[];
@@ -169,15 +169,17 @@ function commit(){
   castleErrors=null; /* 石台、缺口會影響全城檢查（落點安不安全） */
   refreshWalls();keepDraft();listDirty=true;check();render();
   say(dirty()?"改好了，還沒存檔。":"跟存檔一樣。");
-  if(tool&&tool.sig(curKey())!==builtSig)rebuild();
+  if(tool&&sig(curKey())!==builtSig)rebuild();
 }
-/* 石台、缺口變了要重進這一間，畫面、碰撞、怪的站位才是真的。連按幾下方向鍵只重進一次 */
+/* 石台、缺口、怪、東西的樣子：跟蓋房間時的不一樣，就要重進（牆原地重砌就好） */
+const sig=key=>(tool?.sig(key)||"")+(things?.sig(key)||"");
+/* 石台、缺口、怪、東西變了要重進這一間，畫面、碰撞、怪的站位才是真的。連按幾下方向鍵只重進一次 */
 function rebuild(){
   clearTimeout(rebuildTimer);panel.dataset.pending="1";
   const go=()=>{
     if(busy){rebuildTimer=setTimeout(go,100);return}
     delete panel.dataset.pending;
-    if(tool.sig(curKey())!==builtSig)reenter(true);else ride=null;
+    if(sig(curKey())!==builtSig)reenter(true);else ride=null;
   };
   rebuildTimer=setTimeout(go,250);
 }
@@ -232,7 +234,7 @@ function addWall(){
   const used=new Set((room.things||[]).map(t=>t.id));
   while(used.has("edit-wall-"+n))n++;
   const id="edit-wall-"+n;
-  tool?.clear();selected={room:key,id};
+  clearTools();selected={room:key,id};
   change(key,edits=>edits.push({op:"add",kind:"wall",id,to:{x,top:0,art:"stone"}}));
   render();$$("#me-nudge").focus({preventScroll:true});
 }
@@ -262,7 +264,7 @@ function revertRoom(){
   const key=curKey(),n=MAP_EDITS[key]?.edits.length;
   if(!ready||busy||!n)return;
   if(!confirm("「"+roomName(key)+"」的 "+n+" 項修改全部拿掉，回到原本的樣子嗎？\n（拿掉後按「復原」可以拿回來；按「存檔」才會寫進檔案。）"))return;
-  tool?.clear();selected=null;
+  clearTools();selected=null;
   change(key,edits=>{edits.length=0});
 }
 
@@ -294,16 +296,16 @@ async function enter(key,keep,rebuilt){
     if(same)tool?.leaving();else selected=null;
     if(typeof QuestUi!=="undefined"&&QuestUi.open)QuestUi.close();
     applyProgress();FOES.off=!prefs.mobs;applyPowers();
-    const sig=tool?.sig(key);
+    const built=sig(key);
     Zones.enter(key,"",keep);
     await waitFor(()=>battleScene?.quest&&battleScene.quest!==old&&battleScene.quest.key===key&&battleScene.hero?.body&&!enteringExplore);
     if(carried){battleScene.quest.place(carried.x,carried.y);battleScene.hero.setVelocity(0,0);if(ride===carried)ride=null}
     prefs.room=key;remember();settleHero();
-    builtSig=sig;shownKey=key;tool?.entered(same);
+    builtSig=built;shownKey=key;tool?.entered(same);things?.entered(same);
     say(rebuilt?(dirty()?"改好了，還沒存檔。":"跟存檔一樣。"):"進到「"+roomName(key)+"」了。");
   }catch(e){say("進不去這間："+e.message,true)}
   busy=false;listDirty=true;check();render();
-  if(tool&&curKey()===key&&tool.sig(key)!==builtSig)rebuild(); /* 進房途中又改了 */
+  if(tool&&curKey()===key&&sig(key)!==builtSig)rebuild(); /* 進房途中又改了 */
 }
 /* 人站回原來附近；腳下變成缺口或石台搬走了，遊戲自己的安全落點會把人挪到站得住的地方 */
 const reenter=rebuilt=>{
@@ -388,7 +390,8 @@ function ask(title,html,yes,no){
   $$("#me-dialog").hidden=false;
   return new Promise(done=>{answer=ok=>{answer=null;$$("#me-dialog").hidden=true;done(ok)};setTimeout(()=>$$("#me-no").focus(),0)});
 }
-const describe=e=>window.MapThings?.describe(e)??window.MapDrag.describeEdit(e);
+const describe=(e,key)=>window.MapThings?.describe(e,key)??window.MapDrag.describeEdit(e);
+const clearTools=()=>{tool?.clear();things?.clear()};
 /* 跟上次送出的比：哪幾間房不一樣 */
 function changedRooms(before){
   const one=(data,k)=>data[k]?JSON.stringify(data[k].edits):"";
@@ -411,7 +414,7 @@ async function send(){
   const yellows=issues.filter(i=>i.level==="yellow"&&rooms.includes(i.room)).length;
   const list=rooms.map(k=>{
     const edits=MAP_EDITS[k]?.edits||[];
-    return "<b>"+esc(roomName(k))+"</b><ul>"+(edits.length?edits.map(e=>"<li>"+esc(describe(e))+"</li>").join(""):"<li>回到原本的樣子（拿掉之前送出的修改）</li>")+"</ul>";
+    return "<b>"+esc(roomName(k))+"</b><ul>"+(edits.length?edits.map(e=>"<li>"+esc(describe(e,k))+"</li>").join(""):"<li>回到原本的樣子（拿掉之前送出的修改）</li>")+"</ul>";
   }).join("");
   const ok=await ask("要送出這些修改嗎？","<p>改了 "+rooms.length+" 間房：</p>"+list+(yellows?'<p class="warn">另外有 '+yellows+" 個黃色提醒，不擋上線，可以先看一下「檢查」。</p>":"")+
     "<p>送出後還不會馬上上線：跟 Claude 說一聲，測試通過才會上線。</p>","確認送出","先不要");
@@ -511,6 +514,7 @@ const HTML=`
   <div class="me-row" id="me-hrow"><button id="me-lower">－ 矮一點</button><button id="me-higher">＋ 高一點</button></div>
  </div>
  <div id="me-terrain"></div>
+ <div id="me-things"></div>
  <div id="me-changed" hidden><small class="mut" id="me-changed-title"></small><div id="me-changes"></div><button id="me-reset" class="me-wide">這間回到原樣</button></div>
 </section>
 <section id="me-kept" hidden><h3>接不回來的草稿</h3><div id="me-kept-why"></div><button id="me-drop-kept" class="me-wide">丟掉這些草稿</button></section>
@@ -563,7 +567,7 @@ function render(){
   for(const b of $$("#me-walls").children)b.disabled=off;
   $$("#me-changed").hidden=!edits.length;
   $$("#me-changed-title").textContent="這間改了 "+edits.length+" 項";
-  put($$("#me-changes"),edits.map((e,i)=>'<div class="me-row"><span>'+esc(window.MapDrag.describeEdit(e))+(unfit.has(i)?"<em>（沒套上："+esc(unfit.get(i))+"）</em>":"")+
+  put($$("#me-changes"),edits.map((e,i)=>'<div class="me-row"><span>'+esc(describe(e,key))+(unfit.has(i)?"<em>（沒套上："+esc(unfit.get(i))+"）</em>":"")+
     '</span><button data-revert="'+i+'">還原</button></div>').join(""));
   for(const b of $$("#me-changes").querySelectorAll("button"))b.disabled=off;
   $$("#me-edit").hidden=!wall;
@@ -572,7 +576,7 @@ function render(){
     $$("#me-full").setAttribute("aria-pressed",!wall.to.top);$$("#me-part").setAttribute("aria-pressed",!!wall.to.top);
     $$("#me-hrow").hidden=!wall.to.top;
   }
-  tool?.render();
+  tool?.render();things?.render();
   $$("#me-undo").disabled=off||!past.length;$$("#me-redo").disabled=off||!future.length;
   $$("#me-save").textContent=dirty()?"存檔 ●":"存檔";
   const reds=issues.filter(i=>i.level==="red").length;
@@ -590,9 +594,9 @@ function render(){
 function panelKey(e){
   const id=e.target.id;
   if(answer){if(e.code==="Escape"){e.preventDefault();answer(false)}return}
-  if(id==="me-tnudge"){
+  if(id==="me-tnudge"||id==="me-onudge"){
     if((e.metaKey||e.ctrlKey)&&e.code==="KeyZ"){e.preventDefault();(e.shiftKey?redo:undo)()}
-    else tool?.nudgeKey(e);
+    else (id==="me-onudge"?things:tool)?.nudgeKey(e);
     return;
   }
   if(id==="me-nudge"){
@@ -611,16 +615,19 @@ function panelKey(e){
     if(first){e.target.blur();enter(first.dataset.room)}}
   else if(id==="me-problem")report();
 }
-function selectWall(id){tool?.clear();selected={room:curKey(),id};drawMarks();render();$$("#me-nudge").focus({preventScroll:true})}
+function selectWall(id){clearTools();selected={room:curKey(),id};drawMarks();render();$$("#me-nudge").focus({preventScroll:true})}
 function build(){
   const style=document.createElement("style");style.textContent=CSS;document.head.append(style);
   panel=document.createElement("aside");panel.id="mapedit";panel.innerHTML=HTML;
   const tab=document.createElement("button");tab.id="mapedit-open";tab.textContent="打開編輯器";
   document.body.append(panel,tab);
   document.body.classList.toggle("mapedit-closed",!prefs.open);
-  tool=window.MapDrag?.({ready:()=>ready,busy:()=>busy,open:()=>prefs.open,prefs,remember,key:curKey,room:curRoom,change,say,render:()=>render(),
-    deselectWall:()=>{if(selected){selected=null;drawMarks()}},selectWall});
+  const api={ready:()=>ready,busy:()=>busy,open:()=>prefs.open,prefs,remember,key:curKey,room:curRoom,change,say,render:()=>render(),
+    deselectWall:()=>{if(selected){selected=null;drawMarks()}},selectWall,offThings:()=>things?.clear(),offTerrain:()=>tool?.clear()};
+  tool=window.MapDrag?.(api);
   tool?.mount($$("#me-terrain"));
+  things=window.MapThings?.(api,tool.stage);
+  things?.mount($$("#me-things"));
   const toggleOpen=open=>{if(!open)tool?.release();prefs.open=open;remember();document.body.classList.toggle("mapedit-closed",!open);dispatchEvent(new Event("resize"))};
   tab.addEventListener("click",()=>{tab.blur();toggleOpen(true)});
   $$("#me-where").textContent=(BOOT.branch?"分支 "+BOOT.branch:"資料夾 "+BOOT.folder)+"・不會動到平常的存檔";
@@ -642,10 +649,12 @@ function build(){
         if(it.index>=0)revertItem(it.room,it.index);
         else for(let n=MAP_EDITS[it.room]?.edits.length;n>0;n--)revertItem(it.room,0)}
       else if(b.dataset.job){prefs.job=b.dataset.job;remember();S.job=prefs.job;applySkillIcons(S.job);refreshChar();reenter()}
-      else if(!tool?.click(b.id))actions[b.id]?.();
+      else if(!tool?.click(b.id)&&!things?.click(b))actions[b.id]?.();
     }else if(li){
       const it=issues[+li.dataset.i];
-      const pick=()=>{if(it.id){tool?.clear();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}else tool?.pick(it)};
+      const pick=()=>{if(it.id){clearTools();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}
+        /* 正在搬石台、這間又沒改過怪和東西＝問題是石台造成的：留在搬石台，只把畫面帶過去 */
+        else if((it.mob||it.thing)&&!(prefs.drag&&!MAP_EDITS[it.room]?.edits.some(e=>e.kind==="mob"||e.kind==="thing")))things?.pick(it);else tool?.pick(it)};
       if(it.room&&it.room!==curKey())enter(it.room).then(pick);else pick();
     }
   });
@@ -682,7 +691,7 @@ function tick(){
   const s=battleScene;if(!s?.sys?.isActive())return;
   if(!prefs.mobs&&s.mobs)for(const m of s.mobs.getChildren())if(!m.getData("dead"))m.setData("dead",true);
   const key=curKey();
-  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=tool?.sig(key);tool?.entered(false);listDirty=true;check();render()}
+  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=sig(key);tool?.entered(false);things?.entered(false);listDirty=true;check();render()}
   else if(marks.length&&!marks[0].scene)drawMarks();
 }
 /* 這支排在最前面，所以這個 load 會比遊戲的先跑：不讓它去讀試算表（編輯器不連外面） */
