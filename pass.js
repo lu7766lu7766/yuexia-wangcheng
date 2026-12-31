@@ -65,7 +65,7 @@ const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","
 const PASS_CITY_MAIN=PASS_CITY_ROOMS.slice(0,15); /* 通關一定走過的（歇腳間不算） */
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10","hall-r1","hall-r2","hall-r3","hall-r4"];
-const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10"];
+const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10","map-r1","map-r2","map-r3","map-r4"];
 const PASS_SORT_ROOMS=["sort-1","sort-2","sort-3","sort-4","sort-5","sort-6","sort-7","sort-8","sort-9","sort-10","sort-r1","sort-r2","sort-r3","sort-r4"];
 const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10","reply-r1","reply-r2","reply-r3","reply-r4"];
 const passRooms=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+"-"+(i+1));
@@ -74,7 +74,8 @@ const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,key
  {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short","hall-wall"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest","hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest"],short:{},
   /* 舊的短密語沒帶細節時，只推得出當時就有的那幾樣（v94 的裂牆與新寶箱不算拿過） */
   implied:{solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"]},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
- {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},flagShort:{"trunk":"trunk"},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
+ {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk","map-web","map-wall"],keys:[],chests:["map-c1","map-c2","map-c3","map-r1-chest","map-r2-chest","map-r3-chest","map-r4-chest","map-4-chest"],short:{},flagShort:{"trunk":"trunk"},
+  implied:{solved:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],chests:["map-c1","map-c2","map-c3"]},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
  {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short","sort-wall"],keys:[],chests:["sort-vent-chest","sort-r1-chest","sort-r2-chest","sort-r3-chest","sort-r4-chest","sort-4-chest"],short:{},
   implied:{solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],chests:["sort-vent-chest"]},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
  {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short","reply-wall"],keys:[],chests:["reply-c1","reply-c2","reply-c3","reply-r1-chest","reply-r2-chest","reply-r3-chest","reply-r4-chest","reply-4-chest"],short:{},
@@ -155,6 +156,8 @@ function passCastleBits(c,city){
  const detail=(z,w)=>PASS_DETAIL.map(([key,table])=>Array.from({length:PASS_SLOTS[table]},(_,i)=>i<(z?.[table].length||0)&&w[key]?.includes(z[table][i])?"1":"0").join("")).join("");
  const blocks=differ.slice(1).map(z=>passBits(PASS_ZONES.indexOf(z)+1,4)+detail(z,save(z.id))).join("");
  const listed=new Set([...PASS_HUB.map(([z])=>z),...PASS_ZONES.map(z=>z.id)]);
+ /* v94 城門跑圖房放不進固定 16 格的房間表：走過的紀錄和新寶箱帶不走 */
+ if(cw.zones?.["pro-01"]?.seen?.some(id=>!PASS_CITY_ROOMS.includes(id))||cw.zones?.["pro-01"]?.chests?.some(id=>!PASS_CHESTS.includes(id)))lost.push("城門跑圖房走過的紀錄和新寶箱");
  for(const [id,w] of Object.entries(cw.zones||{}))if(!listed.has(id)&&w.seen?.length)lost.push("「"+(typeof Castle!=="undefined"&&Castle.zone(id)?.name||id)+"」走過的房間");
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};

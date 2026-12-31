@@ -312,7 +312,7 @@ const Zones={
     const guard=room.nameless&&typeof NamelessBoss!=="undefined"?NamelessBoss.textures():
       room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return [...Castle.roomTextures(key),...guard];
-    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[])];
+    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[]),...(typeof runArtFiles==="function"?runArtFiles(key):[])];
     if(arena)return [...list,...guard];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },
@@ -1763,7 +1763,7 @@ class ZoneRoom{
     for(const m of s.mobs.getChildren()){ /* 小怪也不穿牆 */
       if(!m.body?.enable||m.getData("noclip"))continue; /* 穿牆的幽魂、泡在坑裡的魚人、掛畫 */
       for(const w of this.walls)if(w.solid&&w.on()&&Math.abs(m.x-w.x)<w.half+20)m.x=w.x+Math.sign(m.getData("home")-w.x||1)*(w.half+20);
-      if(!m.getData("fly"))for(const g of this.openGaps())if(m.x>g.from-24&&m.x<g.to+24){ /* 小怪不掉進缺口 */
+      if(!m.getData("fly")&&!m.more?.perch)for(const g of this.openGaps())if(m.x>g.from-24&&m.x<g.to+24){ /* 小怪不掉進缺口 */
         m.x=m.x<(g.from+g.to)/2?g.from-24:g.to+24;m.body.updateFromGameObject();m.setVelocityX(0);
       }
       if(m.getData("stayOnGround")){

@@ -357,8 +357,8 @@ for (const [name, viewport, touch] of [['desktop', { width: 1280, height: 720 },
 test('走進隔壁房、小地圖滑完以後再重畫（老師開區、解開機關）不會當掉', async t => {
   const page = await open(t);
   await enter(page, 'bridge');
-  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'court', 'right', { toX: 120, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下 */
-  await inRoom(page, 'court');
+  await page.evaluate(() => { zoneWorld('pro-01').solved.push('bridge'); const q = battleScene.quest; Zones.edgeGo(q, 'rampart', 'right', { toX: 80, toY: GROUND_Y }); }); /* v93 換房照開口本身的條件：橋要先放下；v94 吊橋右邊是城外棧道 */
+  await inRoom(page, 'rampart');
   await page.waitForTimeout(700); /* 小地圖的平移動畫 260ms，等它播完 */
   await page.evaluate(() => { battleScene.quest.drawMap(); battleScene.quest.drawMap(); });
 });
