@@ -71,6 +71,21 @@ test('v94 讀不懂的存檔空間不足、留不下備份時：寧可存檔失�
   assert.deepEqual(r, { auto: [false, '{壞掉的自動存檔'], slot: [false, '{壞掉的紀錄格'], after: [true, '{壞掉的自動存檔', true, true, '{壞掉的紀錄格', true] });
 });
 
+test('v94 紀錄第二次壞掉、內容不同：另外再留一份，第一份不動，清除裝置時一起清', { timeout: 60000 }, async t => {
+  const a = await open(t); await play(a);
+  const r = await a.evaluate(() => {
+    window.alert = () => {}; const at = k => localStorage.getItem(k), out = [];
+    for (const [store, save] of [[SLOT_STORE, () => saveToSlot(0)], [AUTO_STORE, () => flushAuto()]]) {
+      zoneWorld('pro-01').keys.push('moon');
+      for (const raw of ['{第一次壞', '{第二次壞', '{第二次壞']) { S.savedMark = Math.random(); localStorage.setItem(store, raw); out.push(save()); }
+      out.push(at(store + '-broken'), at(store + '-broken-2'), at(store + '-broken-3'));
+    }
+    return out;
+  });
+  assert.deepEqual(r, [true, true, true, '{第一次壞', '{第二次壞', null, true, true, true, '{第一次壞', '{第二次壞', null]);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'teacher.js'), 'utf8'), /-broken-\\d\+\$\/\.test\(key\)/);
+});
+
 test('v85 兩個分頁玩同一局：舊的那頁換房不會蓋掉新鑰匙；回到舊分頁就接上最新進度', { timeout: 120000 }, async t => {
   const a = await open(t); await play(a); await enter(a, 'trunk-upper'); await a.evaluate(() => flushAuto());
   await look(a, false);

@@ -58,7 +58,8 @@ async function asTeacher(page) {
 
 /* 頁面內的小工具：推進遊戲、等條件、站位、按一次普攻並等它結算。 */
 const installHelpers = page => page.evaluate(() => {
-  Story.farewell = (scene, done) => done(); /* v94 信使倒下的台詞與信紙由 story-v94 驗；這裡逐格推進，不等人按 */
+  Story.farewell = (scene, done) => done(); /* 信使倒下的過場與開戰前那句由 story-v95 驗；這裡逐格推進，不等人按 */
+  Story.bossIntro = () => {}; if (window.battleScene?.bossFight) battleScene.bossFight.talking = false;
   window.T = {
     dt: 1000 / 60, now: 0,
     get paused() { return !phaserGame.loop.running; },

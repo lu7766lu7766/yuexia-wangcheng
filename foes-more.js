@@ -98,7 +98,8 @@ const MORE_STEP={
       return;
     }
     if(a.stage==="wind"){
-      s.moreBand(Math.min(m.x,a.to),Math.max(m.x,a.to)+0,S.floor,Math.min(1,a.age/450));
+      const r=S.bw/2+6;
+      s.moreBand(Math.min(m.x,a.to)-r,Math.max(m.x,a.to)+r,S.floor,Math.min(1,a.age/450));
       s.morePose(m,"crouch");
       if(a.age<450)return;
       s.moreGo(m);s.morePose(m,"leap");s.moreSound("foe-blade",1.15);
@@ -176,8 +177,8 @@ const MORE_STEP={
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"swell");
       if(a.leap){
-        const tip=a.to+a.dir*MORE_FOE_REACH.claw*s.moreSize(m);
-        s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/420));
+        const tip=a.to+a.dir*Math.max(S.bw/2+4,MORE_FOE_REACH.claw*s.moreSize(m)),back=m.x-a.dir*(S.bw/2+4);
+        s.moreBand(Math.min(back,tip),Math.max(back,tip),S.floor,Math.min(1,a.age/420));
         if(a.age<420)return;
         s.moreGo(m);s.moreLeap(m,a.to,S.floor,64,420);s.moreSound("foe-ink",1.5);
         return;
@@ -280,7 +281,8 @@ const MORE_STEP={
       if(!a.up){a.up=true;m.setPosition(a.spot,a.fy);a.dir=Math.sign(h.x-a.spot)||1;s.moreFace(m,a.dir);s.moreSound("mist",1.4)}
       m.setAlpha(Math.min(1,.2+(a.age-1100)/160));m.setData("untouchable",a.age<1180);
       s.morePose(m,"raise");
-      s.moreBand(a.dir>0?m.x-10:m.x-S.reach,a.dir>0?m.x+S.reach:m.x+10,m.y+S.foot,Math.min(1,(a.age-1100)/420),S.def.height);
+      const back=m.x-a.dir*26,tip=s.moreClamp(m,m.x+a.dir*70)+a.dir*78; /* 前衝 70 再加手上的燈 */
+      s.moreBand(Math.min(back,tip),Math.max(back,tip),m.y+S.foot,Math.min(1,(a.age-1100)/420),S.def.height);
       if(a.age<1520)return;
       s.moreGo(m);s.morePose(m,"lunge");s.moreSound("foe-blade",1.05);a.x0=m.x;a.x1=s.moreClamp(m,m.x+a.dir*70);
       return;
@@ -333,7 +335,8 @@ const MORE_STEP={
     }
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"rear");
-      s.moreBand(a.dir>0?m.x:m.x-112,a.dir>0?m.x+112:m.x,S.floor,Math.min(1,a.age/420),54);
+      const tip=s.moreClamp(m,m.x+a.dir*38)+a.dir*112; /* 刺出去會前移 38 */
+      s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/420),54);
       if(a.age<420)return;
       s.moreGo(m);s.moreSound("foe-blade",1.5);a.x0=m.x;a.x1=s.moreClamp(m,m.x+a.dir*38);
       return;
@@ -359,7 +362,8 @@ const MORE_STEP={
     }
     if(a.stage==="wind"){
       m.setVelocityX(0);s.morePose(m,"wind");
-      s.moreBand(a.dir>0?m.x:m.x-156,a.dir>0?m.x+156:m.x,S.floor,Math.min(1,a.age/800),82);
+      const back=m.x-a.dir*10,tip=s.moreClamp(m,m.x+a.dir*52)+a.dir*104;
+      s.moreBand(Math.min(back,tip),Math.max(back,tip),S.floor,Math.min(1,a.age/800),82);
       if(a.age<800)return;
       s.moreGo(m);s.moreSound("boss-heavy",1.35);a.x0=m.x;a.x1=s.moreClamp(m,m.x+a.dir*52);s.fxShake(110,.004);
       return;
@@ -403,8 +407,8 @@ const MORE_STEP={
       m.setVelocityX(0);
       const len=a.first?520:460;
       s.morePose(m,a.first&&a.age<260?"open":"wind");
-      const tip=a.to+a.dir*MORE_FOE_REACH.tongue*s.moreSize(m);
-      s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),S.floor,Math.min(1,a.age/len));
+      const tip=a.to+a.dir*Math.max(S.bw/2+14,MORE_FOE_REACH.tongue*s.moreSize(m)),back=m.x-a.dir*(S.bw/2+14);
+      s.moreBand(Math.min(back,tip),Math.max(back,tip),S.floor,Math.min(1,a.age/len));
       if(a.age<len)return;
       s.moreGo(m);s.moreSound("foe-blade",.85);s.moreLeap(m,a.to,S.floor,a.first?34:58,a.first?240:330);
       return;
@@ -557,7 +561,8 @@ const MORE_STEP={
     const reach=124;
     if(a.stage==="wind"){
       m.setVelocity(0,0);s.morePose(m,"lean");
-      s.moreBand(a.dir>0?m.x:m.x-reach,a.dir>0?m.x+reach:m.x,m.y+S.foot,Math.min(1,a.age/500),S.bh);
+      const tip=(S.free?s.moreClamp(m,m.x+a.dir*46):m.x)+a.dir*reach;
+      s.moreBand(Math.min(m.x,tip),Math.max(m.x,tip),m.y+S.foot,Math.min(1,a.age/500),S.bh);
       if(a.age<500)return;
       s.moreGo(m);s.moreSound("foe-paper",.75);a.x0=m.x;a.x1=S.free?s.moreClamp(m,m.x+a.dir*46):m.x;
       return;
@@ -585,7 +590,7 @@ const MORE_SCENE={
     const def=MORE_FOES[m.getData("kind")];if(!def)return;
     const kind=m.getData("kind"),elite=!!m.elite,k=elite?ELITE_RULE.size:1,small=!!opt.small;
     const tall=def.height*k*(small?.62:1),S=m.more={def,a:null,home:m.x,phase:(m.getData("spawnIdx")||0)*1.9,opt,
-      foot:tall/2,bw:def.body[0]*k*(small?.62:1),bh:def.body[1]*k*(small?.62:1),sight:MORE_FOE_RULE.sight,small,reach:96*k,floor:GROUND_Y};
+      foot:tall/2,bw:def.body[0]*k*(small?.62:1),bh:def.body[1]*k*(small?.62:1),sight:MORE_FOE_RULE.sight,small,floor:GROUND_Y};
     if(small){m.setScale(m.scaleX*.62,m.scaleY*.62)}
     m.setData({opt,barDY:tall/2+14});
     const floorTop=opt.top;

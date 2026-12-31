@@ -228,9 +228,12 @@ async function guard(page, tag) {
   const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });
   assert.ok(got.solved.includes('stack-guard') && got.short.includes('trunk'), JSON.stringify(got));
   await page.waitForFunction(() => performance.now() >= QuestUi.lock); /* 照玩家的節奏：演出鎖住的 1.2 秒過了再點 */
-  await page.getByRole('button', { name: '繼續' }).click();
-  await page.waitForFunction(() => QuestUi.mode === 'card' && performance.now() >= QuestUi.lock); /* 結算卡剛換頁時有防誤觸鎖 */
-  await page.getByRole('button', { name: '繼續' }).click(); /* v94：今天記住 → 接下來 */
+  /* 快轉時點擊偶爾落在防誤觸鎖裡而漏掉一下：鎖過了就點「繼續」，點到「接下來」那張真的出來為止（v94） */
+  await page.waitForFunction(() => {
+    if (document.querySelector('#questUi .tm-next')) return true;
+    if (performance.now() >= QuestUi.lock) [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '繼續')?.click();
+    return false;
+  });
   await page.waitForFunction(() => document.querySelector('#questUi .tm-next') && performance.now() >= QuestUi.lock);
   await page.getByRole('button', { name: '回倒塔看看' }).click();
   await inRoom(page, 'stack-8');

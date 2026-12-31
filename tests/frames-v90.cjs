@@ -387,13 +387,12 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
     const w = await world(page);
     assert.ok(w.solved.includes('frames-guard'), '這一關記下打贏');
     assert.deepEqual(await page.evaluate(() => S.lit.slice()), lit, '不動序章五關的進度');
-    assert.equal(await page.evaluate(() => S.clues.filter(c => c.startsWith('懸門畫廊・')).length), 2);
+    assert.equal(await page.evaluate(() => S.clues.filter(c => c.startsWith('懸門畫廊・')).length), 4);
     assert.deepEqual(await page.evaluate(() => ['o14', 'a-gild'].filter(id => !S.loot.own.includes(id))), [], '首次打贏送兩件稀有');
-    await page.waitForTimeout(1300);
-    await page.click('#questUi .primary');
+    /* 每張卡剛出現時有短暫鎖定，固定等幾秒再點會漏掉一下：改成點到下一張真的出來為止 */
+    await page.waitForFunction(() => { if (document.querySelector('#questUi .is-lesson')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); return false; });
     await shot(page, 'frames-9-lesson');
-    await page.waitForTimeout(600);
-    await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); }); /* v94：今天記住 → 接下來 */
+    await page.waitForFunction(() => { if ([...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回迴廊看看')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); return false; }); /* v94：今天記住 → 接下來 */
     await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回迴廊看看').click(); });
     await inRoom(page, 'frames-8');
     assert.ok((await hero(page)).bottom < 245, '站在出口台上');

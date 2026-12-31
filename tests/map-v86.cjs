@@ -33,7 +33,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
 async function boot(page, job) {
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 }
@@ -234,7 +234,7 @@ test('v86 全 10 房截圖（進場／進行中／解開）＋亮線一致＋防
   await wipe();
   await page.waitForFunction(() => zoneWorld('pro-03').solved.includes('map-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(900); await shot(page, 'map-6-solved');
-  await page.evaluate(() => { FOES.off = true; });
+  await page.evaluate(() => { FOES.off = true; Lantern.off = true; });
 
   /* 第 7 房：深谷斷崖不可走過（右岸進場＝邏輯 west）；坐車時本尊在車內 */
   await go(page, 'map-7');
@@ -320,7 +320,7 @@ test('v86 盤面存讀檔、亂按不卡死、半路離開回來補寫旗標（�
   assert.equal(await saveStr(), mid4, '離房再回 map-4 盤面不變');
   await page.evaluate(() => { save(true); setInGameFlag(false); });
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true; FOES.off = true; continueGame(); });
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = true; ZONES.on = true; FOES.off = true; Lantern.off = true; continueGame(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'map-4' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   assert.equal(await saveStr(), mid4, '重開遊戲 map-4 盤面不變');
   /* 最後一下車在路上就離開：回來補寫旗標 */
@@ -563,7 +563,7 @@ test('v86 必修驗證：sw.js 無重複、回主幹、捷徑雙向、第 7 房�
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !MapRosterUI.isOpen() && !phaserGame.scene.isPaused('Explore'));
   assert.equal(await page.evaluate(() => document.getElementById('pausePanel').classList.contains('hidden')), true, 'Esc 只關名冊不可開選單');
-  await page.evaluate(() => { FOES.off = true; });
+  await page.evaluate(() => { FOES.off = true; Lantern.off = true; });
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.up('ArrowRight');
   assert.ok(await page.evaluate(() => battleScene.hero.x) > startX, '關閉名冊後恢復移動');
 });

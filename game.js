@@ -1069,6 +1069,7 @@ function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden
  p.classList.toggle("is-boss",inBoss);
  const br=$("menuBossRow");if(br)br.hidden=!inBoss;
  $("menuJob").hidden=!Teacher.is(); /* v80 學生到歇腳間轉職 */
+ if(typeof Story!=="undefined")Story.goalInto("menuStory"); /* v94 選單最上面一行：主線 */
  const mm=$("menuMeta");if(mm&&JOBS[S.job])mm.textContent=JOBS[S.job].name+"（"+S.gender+"）・"+S.cls+"班・"+S.lit.length+"/5房・線索 "+(S.clues?S.clues.length:0);
  if(inBoss&&battleScene?.bossFight)battleScene.bossFight.userPaused=true;
  p.classList.remove("hidden");if(battleScene)pauseExplore();
@@ -1308,7 +1309,7 @@ function roomUnlock(id){const shut=ROOM_IDS.has(id)?Gates.closed(id):"";if(shut)
  return ROOM_IDS.has(id)?{open:true,reason:""}:{open:false,reason:"找不到這間房間"}}
 function hasSeal(){return roomUnlock("boss").open&&S.boss<=0}
 function renderMap(){
- if(typeof Story!=="undefined")Story.refresh(); /* v94 地圖頁的信封鈕 */
+ if(typeof Story!=="undefined"){Story.refresh();Story.goalInto("mapStory")} /* v94 地圖頁的信封鈕、主線目標 */
  const boss=roomUnlock("boss"),tab=$("bossTab"),next=nextRoom();
  tab.disabled=!boss.open;tab.title=boss.reason;
  tab.textContent=boss.open?"Boss":"Boss · "+S.lit.length+"/5";
@@ -1337,7 +1338,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel","letterPanel","storyReveal"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(){return ["introLayer","helpPanel","settingsPanel","pausePanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel","letterPanel","storyReplay","storyScene"].some(id=>{const h=$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -6555,7 +6556,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }));
     this.quake={fx:this.add.graphics().setDepth(7).setPosition(0,y),debris:this.add.graphics().setDepth(9).setPosition(impact,y),
       paths,pit,slabs,shards,dust,start:null,edges,depth,art:this.quakeRocks(impact,front,face,edges,y)};
-    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.6,knock:125,stage:0,quake:true,spell:true};
+    const hit={hitSet:new Set(),face,originX:x,dmgMul:7,knock:125,stage:0,quake:true,spell:true};
     /* 傷害與震動等凍結結束、裂痕開始延伸時才結算 */
     this.quake.pending={hit,touches:target=>{
       const body=target.body;
@@ -6727,7 +6728,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x0=this.hero.x,y0=this.hero.body.center.y,now=this.time.now;
     const dist=this.limitDash(face*BLINK_DISTANCE);
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3,knock:300,stage:2,spell:true,ultimate:true,blink:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3.9,knock:300,stage:2,spell:true,ultimate:true,blink:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;

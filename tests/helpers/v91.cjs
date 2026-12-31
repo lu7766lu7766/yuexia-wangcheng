@@ -33,6 +33,7 @@ async function open(t, job, mobile = false) {
     S.tutorialDone = true;
     S.cls = '112';
     AIR_JUMP.trial = false;
+    Lantern.off = true; /* 走路、打怪的量測不考提燈少女（story-v95 考） */
     pickJob(job);
     startGame();
     /* 讓測試進可選區，仍經過房間的正常開口、機關、傷害與換房程式。 */

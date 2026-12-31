@@ -230,7 +230,7 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
   });
   assert.deepEqual(bossDemo, { noGiantOk: true, spentShieldOk: true, sandbox: "", count: 3 });
 
-  // Must-Fix #1, #2, #3: 守衛連錯 3 次不減題不跳過、鍵盤不能改鎖定題、42 題每個錯選項皆有對應示範
+  // Must-Fix #1, #2, #3: 守衛連錯 3 次不減題不跳過、鍵盤不能改鎖定題、48 題每個錯選項皆有對應示範
   const quizAudit = await page.evaluate(() => {
     const checkRoom = (key, entry) => {
       Zones.enter(key, entry);
@@ -357,8 +357,8 @@ test("抱物頭上刻字（giant-7 工具袋無刻字）＋課堂筆記重看＋
     return { ok: true, results, totalItems: allPools.length, checkedWrong };
   });
   assert.equal(quizAudit.ok, true, JSON.stringify(quizAudit));
-  assert.equal(quizAudit.totalItems, 42, "應涵蓋全部 42 題");
-  assert.equal(quizAudit.checkedWrong, 84, "應涵蓋全部 84 個錯選項");
+  assert.equal(quizAudit.totalItems, 48, "應涵蓋全部 48 題");
+  assert.equal(quizAudit.checkedWrong, 96, "應涵蓋全部 96 個錯選項");
 
   // 巨人 pick() 即時同步牆上石板
   await enter(page, "giant-2", "to-1");

@@ -286,13 +286,14 @@ test('殘響：有送出、尾音收得乾淨；靜音與停止全部連尾音�
   assert.ok(again.tail > .002 && again.built === 1, '停止後重建匯流排，脈衝不重算 ' + JSON.stringify(again));
 });
 
+/* v96 起揮空（.05）與一般命中（.12）帶一點點城堡回音，其餘照舊 */
 test('殘響：分級送出，連打的聲音是乾的', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] });
   t.after(() => browser.close());
   const page = await audioPage(browser, t);
   const r = await page.evaluate(async () => {
     await ready(['jump', 'ui-click', 'swing-wrench', 'land']);
-    for (const k of ['jump', 'ui-click', 'attack', 'land']) playSfx(k, { job: 'mechanic' });
+    for (const k of ['jump', 'ui-click', 'land']) playSfx(k, { job: 'mechanic' });
     const peak = await render();
     const amount = (k, o) => reverbAmount(k, o);
     return {
@@ -303,10 +304,10 @@ test('殘響：分級送出，連打的聲音是乾的', { timeout: 120000 }, as
     };
   });
   assert.equal(r.impulses, 0, '只有乾聲時不用建脈衝');
-  assert.equal(r.tail, 0, '普攻、跳、落地、介面沒有尾音');
+  assert.equal(r.tail, 0, '跳、落地、介面沒有尾音');
   assert.ok(r.much.every(v => v >= .5), JSON.stringify(r.much));
   assert.ok(r.mid.every(v => v >= .15 && v < .5), JSON.stringify(r.mid));
-  assert.ok(r.low.every(v => v <= .1), JSON.stringify(r.low));
+  assert.ok(r.low.every(v => v <= .12), JSON.stringify(r.low));
 });
 
 test('殘響：十聲大場面疊在一起也不削波', { timeout: 120000 }, async t => {

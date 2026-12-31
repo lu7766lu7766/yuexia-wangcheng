@@ -39,10 +39,10 @@ const QUEST_MOVES={
       return dir;
     },
     wind(ctx,a,time,dt){
-      const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90;
+      const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90,from=b.x-a.dir*74; /* 判定往身後也有 74 */
       b.y+=(ctx.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(ctx.k*(1-.05*p),ctx.k*(1-.05*p)).setTint(0xffa08a);
       if(b.y<ctx.floorY-30)a.t=Math.min(a.t,w*.4);
-      dangerBand(g,Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4,.35+.65*p);
+      dangerBand(g,Math.min(from,end),GROUND_Y-C.high,Math.abs(end-from),C.high+4,.35+.65*p);
       dangerArrows(g,b.x+a.dir*100,end-20*a.dir,a.dir,GROUND_Y-46);
       ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playSfx("dash")}
@@ -242,7 +242,7 @@ Object.assign(QUEST_MOVES,{
       /* 落點 */
       dangerColumn(g,a.x-C.half,b.y+50,C.half*2,GROUND_Y-b.y-46,p);
       /* 落地後滑行紅帶與箭頭 */
-      dangerBand(g,Math.min(a.x,endX),GROUND_Y-C.slideHigh,Math.abs(endX-a.x),C.slideHigh+4,.35+.65*p);
+      dangerBand(g,Math.min(a.x,endX)-66,GROUND_Y-C.slideHigh,Math.abs(endX-a.x)+132,C.slideHigh+4,.35+.65*p);
       dangerSpot(g,a.x,GROUND_Y+3,C.half,26,p,lock);
       dangerArrows(g,a.x+a.slideDir*55,endX-16*a.slideDir,a.slideDir,GROUND_Y-40,{gap:58,size:11});
       ctx.say("閃開落點");
@@ -327,7 +327,7 @@ Object.assign(QUEST_MOVES,{
       const C=ctx.cfg,b=ctx.boss,r=ctx.room,w=ctx.v(C.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       b.y+=(ctx.floorY-18-b.y)*(1-Math.exp(-dt/90));b.setFlipX(a.dir>0).setAngle(a.dir*-8).setTint(0xd8c8ff);
       const endX=Phaser.Math.Clamp(b.x+a.dir*C.dist,r.gate+40,r.width-40);
-      dangerBand(g,Math.min(b.x,endX),GROUND_Y-C.high,Math.abs(endX-b.x),C.high+4,.35+.65*p);
+      dangerBand(g,Math.min(b.x,endX)-28,GROUND_Y-C.high,Math.abs(endX-b.x)+56,C.high+4,.35+.65*p);
       dangerArrows(g,b.x+a.dir*80,endX-30*a.dir,a.dir,GROUND_Y-30,{gap:105,size:10});
       g.lineStyle(3,0xffffff,.6+.4*p).strokeCircle(endX,GROUND_Y-22,16);
       ctx.say("跳兩次");
@@ -345,14 +345,14 @@ Object.assign(QUEST_MOVES,{
     stepWave(ctx,w,time,dt){
       const h=ctx.hero,g=ctx.front;
       if(w.phase==="out"){
-        w.x+=w.d*w.v*dt/1000;
+        w.x+=w.d*Math.min(w.v*dt/1000,Math.abs(w.endX-w.x)); /* 不衝過頭：打得到的範圍就是紅帶 */
         if(!w.hitOut&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitOut=true;ctx.hurt(w.dmg,w.x-w.d*20)}
         if((w.x-w.endX)*w.d>=0){w.x=w.endX;w.phase="pause";w.pauseT=0;playCue("foe-warn",1.15)}
       }else if(w.phase==="pause"){
         w.pauseT+=dt;
         if(w.pauseT>=w.pauseMs){w.phase="back";w.d=-w.d;playCue("foe-paper",1.1)}
       }else{
-        w.x+=w.d*w.v*dt/1000;
+        w.x+=w.d*Math.min(w.v*dt/1000,Math.abs(w.x0-w.x));
         if(!w.hitBack&&Math.abs(h.x-w.x)<28&&h.body.bottom>GROUND_Y-w.high){w.hitBack=true;ctx.hurt(w.dmg,w.x-w.d*20)}
         if((w.x-w.x0)*w.d>=0)return false;
       }
@@ -370,10 +370,10 @@ Object.assign(QUEST_MOVES,{
   pageRush:{
     pickDir:QUEST_MOVES.charge.pickDir,
     wind(ctx,a,time,dt){
-      const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90;
+      const C=ctx.cfg,b=ctx.boss,w=ctx.v(C.wind),p=a.t/w,g=ctx.fx,end=ctx.wall(a.dir)+a.dir*90,from=b.x-a.dir*74; /* 判定往身後也有 74 */
       b.y+=(ctx.floorY+5-b.y)*(1-Math.exp(-dt/80));b.setAngle(a.dir*(-6+Math.sin(time/30)*1.4*p)).setScale(ctx.k*(1-.05*p)).setTint(0xc8a8ff);
       if(b.y<ctx.floorY-30)a.t=Math.min(a.t,w*.4);
-      dangerBand(g,Math.min(b.x,end),GROUND_Y-C.high,Math.abs(end-b.x),C.high+4,.35+.65*p);
+      dangerBand(g,Math.min(from,end),GROUND_Y-C.high,Math.abs(end-from),C.high+4,.35+.65*p);
       dangerArrows(g,b.x+a.dir*100,end-20*a.dir,a.dir,GROUND_Y-46);
       ctx.say("跳起或上平台");
       if(a.t>=w){a.stage="act";a.t=0;ctx.hideWarn();playCue("foe-paper",0.85)}
@@ -518,8 +518,8 @@ Object.assign(QUEST_MOVES,{
       if(a.sub==="raise"){
         const p=Math.min(1,a.t/C.raise);
         b.setAngle(-a.dir*14*p).setTint(0xff7886);
-        const rx=a.dir>0?b.x:b.x-C.reach;
-        dangerBand(g,rx,GROUND_Y-C.high,C.reach,C.high+4,.35+.65*p);
+        const rx=a.dir>0?b.x-24:b.x-C.reach; /* 往身後多 24：貼在背後也掃得到 */
+        dangerBand(g,rx,GROUND_Y-C.high,C.reach+24,C.high+4,.35+.65*p);
         ctx.say("跳起或退開");
         if(a.t>=C.raise){
           a.sub="slash";a.t=0;a.hit=false;ctx.hideWarn();playCue("foe-blade",0.9);s.fxShake(180,.007);
@@ -595,7 +595,7 @@ Object.assign(QUEST_MOVES,{
       const D=ctx.cfg,b=ctx.boss,h=ctx.hero,w=ctx.v(D.wind),p=Math.min(1,a.t/w),g=ctx.fx;
       const dir=a.dir,end=dir>0?ctx.room.width-30:ctx.room.gate+30;
       b.y+=(ctx.floorY-b.y)*Math.min(1,dt/80);b.setFlipX(dir>0).setAngle(dir*6*p).setTint(0xc8b4ff);
-      dangerBand(g,Math.min(b.x,end),GROUND_Y-D.high,Math.abs(end-b.x),D.high+4,.35+.65*p);
+      const from=b.x-dir*4;dangerBand(g,Math.min(from,end),GROUND_Y-D.high,Math.abs(end-from),D.high+4,.35+.65*p);
       dangerArrows(g,b.x+dir*80,end-20*dir,dir,GROUND_Y-40,{gap:90,size:12});
       ctx.say("跳起或上平台");
       if(a.t>=w){

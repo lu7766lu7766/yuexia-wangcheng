@@ -24,7 +24,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
@@ -212,7 +212,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await shot(page, `sort-6-${job}-ambush`);
     await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1000); await page.keyboard.up('ArrowRight');
     assert.equal(await page.evaluate(() => battleScene.quest.key), 'sort-6', '伏擊沒清完不能走');
-    await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; });
+    await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; Lantern.off = true; });
     await page.waitForFunction(() => zoneWorld('pro-04').solved.includes('sort-ambush'), null, { timeout: 5000 });
     await page.waitForTimeout(1200);
     /* v93：往共用帶的頂口在高台上方：石座拿羽翼 → 化蝠飛到記號 → 落台變回人 → 等 y130 石台伸出 → 跳進頂口 */
@@ -328,7 +328,7 @@ test('v87 盤面跟著存檔走：離房再回來、重開遊戲都在；信在�
   assert.equal(await state(), mid, '離房再回來盤面不變');
   await page.evaluate(() => { save(true); setInGameFlag(false); });
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; continueGame(); });
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; Lantern.off = true; continueGame(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'sort-4' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   assert.equal(await state(), mid, '重開遊戲盤面不變');
   /* 最後一下拉下去、信還在帶子上就離開：回來要補上旗標 */

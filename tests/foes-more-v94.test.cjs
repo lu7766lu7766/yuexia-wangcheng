@@ -117,6 +117,24 @@ test('每種新怪：預備→出手→空檔，站著不動剛好挨一下，�
   assert.deepEqual(bad, []);
 });
 
+test('紅色預告畫到哪、就只打到哪：每種用紅帶預告的怪，出手判定不超出最後一次紅帶', { timeout: 120000 }, async t => {
+  const page = await open(t); await arena(page);
+  const bad = await page.evaluate(([kinds, setup]) => {
+    const s = battleScene, out = [], band = s.moreBand, strike = s.moreStrike; s.gear.dodge = 0;
+    for (const kind of kinds) for (const side of [-1, 1]) {
+      let warn = null, hit = null;
+      s.moreBand = function (a, b, ...rest) { warn = [Math.min(a, b), Math.max(a, b)]; return band.call(this, a, b, ...rest); };
+      s.moreStrike = function (m, a, l, r, ...rest) { hit = hit ? [Math.min(hit[0], l), Math.max(hit[1], r)] : [l, r]; return strike.call(this, m, a, l, r, ...rest); };
+      T.clear(); T.place(side < 0 ? setup[kind].hero : 2 * setup[kind].x - setup[kind].hero); const m = T.spawn(kind, setup[kind].x);
+      if (m.more.hang) { m.setData('hp', m.getData('maxhp') - 1); T.step(1600); warn = hit = null; }
+      for (let i = 0; i < 400 && m.more.a?.stage !== 'rest'; i++) { s.invulnUntil = 1e12; T.step(); }
+      if (!warn || !hit || hit[0] < warn[0] - 1 || hit[1] > warn[1] + 1) out.push([kind, side, warn, hit]);
+    }
+    s.moreBand = band; s.moreStrike = strike; return out;
+  }, [['hound', 'merman', 'ghost', 'spider', 'clockwork', 'mimic', 'quill', 'rubble', 'portrait'], { ...SETUP, merman: { x: 700, hero: 620 } }]);
+  assert.deepEqual(bad, []);
+});
+
 for (const job of ['builder', 'mechanic', 'appraiser'])
   test(job + '：普攻打得倒每一種新怪，大絕每一種都扣得到血', { timeout: 180000 }, async t => {
     const page = await open(t, job); await arena(page);

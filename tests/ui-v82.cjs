@@ -233,7 +233,7 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
     await page.evaluate(() => closeJobPanel());
 
     // 5. Boss 介面（破盾與作答）
-    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); startBossBattle(); });
+    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; S.told = [...(S.told || []), 'boss:intro']; save(); startBossBattle(); }); /* 開戰前那句聽過了：這裡量戰鬥版面 */
     await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight, null, { timeout: 30000 });
     await page.waitForTimeout(150);
     assert.equal(await page.locator('#bossTop').isVisible(), true, `${tag} bossTop 應顯示`);
@@ -348,7 +348,7 @@ test('v82 B1/B2 手機三尺寸：地圖卡片不溢出不撞標題；五關全�
         assert.deepEqual(await scan('#questUi', `${rid}:p${pi}`), [], tag);
       }
     }
-    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); startBossBattle(); });
+    await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; S.told = [...(S.told || []), 'boss:intro']; save(); startBossBattle(); }); /* 開戰前那句聽過了：這裡量戰鬥版面 */
     await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight, null, { timeout: 25000 });
     for (const stage of [0, 1, 2]) {
       await page.evaluate(st => {

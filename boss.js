@@ -3,7 +3,7 @@
    每階段：破盾 → 安全答題 → 情境追問 → 完成階段（與黑板共用 completeBossStage）→ 重創演出。
    一、六步排序；二、故障診斷（答案＋原因一起送出）；三、組 HTML 再修 HTML。從第一個未完成的階段開打。 */
 /* stopLeft／stopRight 是衝撞停點與信使活動範圍（內縮到 667×375、740×360 的觸控鍵之外，含霧鍵）；bandPad 讓紅光帶蓋到身體外緣。 */
-const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:880,bandPad:60,answerX:960,
+const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:880,bandPad:64,answerX:960,
   platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
 /* shield 依階段加厚（第一～三階段） */
 const BOSS_RULE={shield:[60,80,100],hitCap:6,stunHitCap:10,heavyCap:5,shieldIcd:380,opening:800,minRun:160,
@@ -126,6 +126,7 @@ class BossFight{
     if(this.stage<0)this.enterBoard();
     else{this.pose("idle");this.attack={type:"rest",until:scene.time.now+BOSS_RULE.opening}}
     this.render();
+    if(this.stage>=0&&typeof Story!=="undefined")Story.bossIntro(this); /* v94 開戰前一句與旁白 */
   }
   /* 第一個未完成的階段（黑板或教師結算做過的跳過）；全部完成回 -1。 */
   nextStage(){
@@ -500,6 +501,7 @@ class BossFight{
     }
     s.fxShake(140,.005);playSfx("land",{hard:true});
     a.start=time;
+    fx.clear(); /* 這一波已經落地：不留上一波的光柱 */
     if(++a.wave<2){a.stage="wind";a.cols=this.rainColumns(1-a.parity);playCue("foe-warn")}
     else{a.stage="breath";this.hitStreak.rain=a.didHurt?this.hitStreak.rain+1:0}
   }
@@ -549,7 +551,7 @@ class BossFight{
       b.y+=(low-b.y)*Math.min(1,dt/90);
       if(this.art)this.frame("charge",age<BOSS_RULE.chargeWind-220?0:1); /* 蓄力→起步 */
       else b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
-      this.rushWarn(a,b.x,.35+.65*Math.min(1,age/BOSS_RULE.chargeWind));
+      this.rushWarn(a,b.x-a.dir*BOSS_ARENA.bandPad,.35+.65*Math.min(1,age/BOSS_RULE.chargeWind));
       this.triggerWarn("charge","突進！跳開或上平台",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
       if(age>=BOSS_RULE.chargeWind){this.seen.add("charge");this.launch(time,a)}
     }else if(a.stage==="turn"){
@@ -918,7 +920,7 @@ class BossFight{
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
     if(this.nextStage()<0)s.time.delayedCall(2300,()=>{
       if(typeof SfxWorld!=="undefined")SfxWorld.foe("messenger",true,s.time.now,1,true); /* 信使跪下：信件撒落 */
-      s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()}) /* v94 信使兩句話、信紙浮出第一行，才出結算 */
+      s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()}) /* v94 序章結尾（story.js 的六步）演完才出結算 */
     });
     else s.time.delayedCall(2000,done);
     this.render();
@@ -939,6 +941,7 @@ class BossFight{
 
   update(time,dt){
     const s=this.s,b=this.boss;
+    if(this.talking){this.ground();s.bossShadow.x=b.x;if(this.introDue&&s.hero.body.blocked.down)Story.playBossIntro(this);return} /* 開戰前的對話還沒講完：招式停著 */
     /* 暫停或切走分頁時場景時鐘會一口氣跳過去：出招進度跟著往後挪，回來時不會瞬間出手 */
     const gap=time-(this.tickAt??time);this.tickAt=time;
     if(gap>250&&this.attack)for(const k of ["start","until"])if(this.attack[k]!==undefined)this.attack[k]+=gap;

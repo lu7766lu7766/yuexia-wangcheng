@@ -266,7 +266,7 @@ QUEST_MOVES.strike={
     a.stage="act";a.sub="hit";a.t=0;a.n++;a.x0=b.x;a.x1=Phaser.Math.Clamp(b.x+a.dir*D.step,ctx.room.gate+80,ctx.room.width-80);
     b.clearTint();ctx.hideWarn();playCue("foe-blade",D.pitch||.9);s.fxShake(120,.005);
     s.fxBurst(b.x+a.dir*D.reach*.6,GROUND_Y-40,{n:14,dir:a.dir>0?-.5:Math.PI+.5,spread:1.5,speed:[90,340],grav:460,colors:D.colors,ttl:[220,520],scale:1.1});
-    if(rel>-30&&rel<D.reach-20&&h.body.bottom>GROUND_Y-D.high)ctx.hurt(D.dmg,b.x);
+    if(rel>-20&&rel<D.reach-20&&h.body.bottom>GROUND_Y-D.high)ctx.hurt(D.dmg,b.x);
   },
   act(ctx,a,time){
     const D=ctx.cfg,b=ctx.boss,s=ctx.scene;
