@@ -113,6 +113,11 @@
     const slots={};
     const slotX=h=>X(h.x);
     const frameY=h=>h.id==="stairs"?392:h.id==="wallU"?232:215;
+    const wrapCode=(h,item)=>{
+      const page={"鴉":"crow","鹿":"deer","月":"moon"}[def.islands[h.doorTo].mark];
+      const img=item&&typeof Ch1Board!=="undefined"?"<img "+Ch1Board.itemTag("frames",id,item)+">":"（放圖）";
+      return '<a href="'+page+'.html">\n  '+img+"\n</a>";
+    };
     const plaqueY=h=>h.y-176;
     /* 東西放進這個凹槽時，圖的底邊中點 */
     function slotSpot(h,kind){
@@ -136,7 +141,12 @@
         const y=frameY(h);
         o.frame=s.add.image(x,y,V.emptyFrame(s)).setDepth(5.4);
         o.desc=V.paper(s,x,h.id==="stairs"?314:y-68,h.desc);
-        if(typeof Ch1BoardView!=="undefined")o.tagMark=Ch1BoardView.tag(s,"<img>",{x:x+36,y:y+48,size:11,depth:5.8,color:"#dbeafe"});
+        if(typeof Ch1BoardView!=="undefined"){
+          if(h.doorTo){ /* 會變成門的畫框外面多包一圈門牌：外面是連結、裡面是圖 */
+            s.add.graphics().setDepth(5.35).lineStyle(5,0xd9b465,1).strokeRoundedRect(x-74,y-64,148,128,8);
+            o.wrap=Ch1BoardView.tag(s,wrapCode(h,null),{x:x+170,y,size:13,depth:5.8,color:"#ffe8a3"}).setAlign("left");
+          }else o.tagMark=Ch1BoardView.tag(s,"<img>",{x:x+36,y:y+48,size:11,depth:5.8,color:"#dbeafe"});
+        }
         if(h.doorTo){o.arch=V.arch(s,x,h.y,h.id==="wallU"?122:168,"door");o.dest=nameplate(room,V.tag(s,x,h.id==="wallU"?h.y-138:h.y-182,"",{size:16})).t}
       }else if(h.kind==="card"){
         s.add.image(x,frameY(h),V.emptyFrame(s)).setDepth(5.4);
@@ -337,6 +347,7 @@
           o.dest.setText(to?"往 "+(spec(item).to==="X"?"出口台":to.name):item?"":"死門").setColor(mark?V.MARKS[mark].css:"#b9b4d0");
           if(o.lock){o.lock.clear();o.lockTag.setVisible(locked);if(locked){const x=o.x,y=h.y-84;o.lock.lineStyle(6,0xd9b465,1).beginPath();o.lock.arc(x,y-6,13,Math.PI,0);o.lock.strokePath();o.lock.fillStyle(0xd9b465,1).fillRect(x-19,y-7,38,30);o.lock.fillStyle(0x1d1830,1).fillCircle(x,y+5,5).fillRect(x-3,y+6,6,11)}}
         }else if(h.kind==="frame"){
+          o.wrap?.setText(wrapCode(h,item));
           if(h.doorTo){
             const open=!!item&&spec(item).shows==="door";
             o.arch.set(open?def.islands[h.doorTo].mark:null);
@@ -453,7 +464,10 @@
       refresh();return true;
     }
     function placed(item,h){
-      if(h?.kind==="frame"){zoneSfx("painting-alive");s.fxRing(X(h.x),frameY(h),0x9fe8ff,1.6);s.fxBurst(X(h.x),frameY(h),{n:14,speed:[60,200],grav:200,colors:[0xbfe8ff,0xffe9a8],ttl:[300,700]})}
+      if(h?.kind==="frame"){
+        if(h.doorTo)room.say0(spec(item).shows==="door"?"圖包進門牌框裡了：按它就走得過去。":"這面牆認的是拱門畫，換一幅試試。");
+        else if(spec(item).shows==="door")room.say0("只掛了圖，外面沒有包門牌框：看得到，走不進去。");
+        zoneSfx("painting-alive");s.fxRing(X(h.x),frameY(h),0x9fe8ff,1.6);s.fxBurst(X(h.x),frameY(h),{n:14,speed:[60,200],grav:200,colors:[0xbfe8ff,0xffe9a8],ttl:[300,700]})}
       else if(h?.kind==="door"){const mark=spec(item).mark;zoneSfx("portal-in",1.3);s.fxRing(X(h.x),h.y-90,V.MARKS[mark].color,1.8)}
       else if(h?.kind==="card"){ /* 盲眼守衛摸牌：合就讓開，不合就搖頭 */
         if(h.id==="card1"){if(item==="litLamp"){zoneSfx("gate-open");room.say0("盲眼守衛摸了摸牌子，點點頭，往旁邊讓開。")}else shake()}
@@ -820,9 +834,29 @@
       pickItem("t2","link-text","code","<a href=\"moon.html\">月島出口台</a> 裡的「月島出口台」有什麼作用？",
         ["顯示在畫面上給人看並點擊的文字","伺服器必須建立的資料夾名稱","圖片的替代文字"],
         "href 是目標位置，標籤中間夾住的是給人看的連結文字。",
-        (c,it)=>fDemo("原碼實際結果","<a href=\"moon.html\">月島出口台</a>","<p><a href=\"#moon\">月島出口台</a> <span class=\"badge ok-tag\">前往 moon.html</span></p>"+guessNote(c,it)+"<p class=\"note\">標籤中間的字是顯示在畫面的連結文字。</p>"))]};
+        (c,it)=>fDemo("原碼實際結果","<a href=\"moon.html\">月島出口台</a>","<p><a href=\"#moon\">月島出口台</a> <span class=\"badge ok-tag\">前往 moon.html</span></p>"+guessNote(c,it)+"<p class=\"note\">標籤中間的字是顯示在畫面的連結文字。</p>")),
+      pickItem("il1","img-link","bug","想讓一張門的圖「按了就走到鹿島」，哪一個寫法對？",
+        ["<a href=\"deer.html\"><img src=\"door.png\" alt=\"鹿島的門\"></a>","<img src=\"door.png\" href=\"deer.html\">","<img src=\"deer.html\">"],
+        "把 <img> 整個包在 <a> 的開始標籤和結尾標籤中間，按圖就是按連結。",
+        c=>c===1?fDemo("你選的 img 加 href","<img src=\"door.png\" href=\"deer.html\">","<div class=\"row\">"+fImg("door","鹿島的門")+"<div class=\"say bad\">按了沒反應：圖片標籤沒有 href 這個屬性</div></div>")
+          :fDemo("你選的 img 指向網頁","<img src=\"deer.html\">","<div class=\"row err\">"+fImg("brokenImg","")+"<div><b>破圖</b><br><small>網頁不是圖片，而且這樣也按不走。</small></div></div>")),
+      pickItem("il2","img-link","view","牆上只有 <img src=\"door.png\">，外面沒有包 <a>。按下去會怎樣？",
+        ["只是一張圖，按了不會走","自動走到 door.png 那一頁","圖片消失"],
+        "圖片自己不是連結，外面要包 <a href=\"…\"> 才按得走。",
+        c=>c===1?fDemo("只有圖片","<img src=\"door.png\">","<div class=\"row\">"+fImg("door","門")+"<div class=\"say bad\">沒有換頁：這裡沒有任何連結</div></div>")
+          :fDemo("圖片還在","<img src=\"door.png\">","<div class=\"row\">"+fImg("door","門")+"<div><b>圖照樣掛著</b><br><small>按圖片不會讓它不見。</small></div></div>")),
+      pickItem("nt1","new-tab","view","<a href=\"deer.html\">鹿島</a> 沒有寫 target，按下去會怎樣？",
+        ["原來這一頁直接換成鹿島","多開一個新分頁，原頁還在","什麼都不會發生"],
+        "沒寫 target，就在原來的分頁換過去，原本的畫面會離開。",
+        (c,it)=>c===1?fDemo("沒有 target 的連結","<a href=\"deer.html\">鹿島</a>","<p><a href=\"#deer\">鹿島</a> → 這一頁換成鹿島</p>"+guessNote(c,it)+"<p class=\"note\">要開新分頁得另外寫 target 屬性。</p>")
+          :fDemo("連結照樣有作用","<a href=\"deer.html\">鹿島</a>","<p><a href=\"#deer\">鹿島</a> 按得下去</p>"+guessNote(c,it)+"<p class=\"note\">有 href 就會前往，只是在原分頁換過去。</p>")),
+      pickItem("nt2","new-tab","bug","想要按了連結後，原來的頁面還留著、另外開一個新分頁。要加哪個屬性？",
+        ["target=\"_blank\"","href=\"_blank\"","alt=\"_blank\""],
+        "target=\"_blank\" 讓連結開在新分頁，原來那一頁還在。",
+        c=>c===1?fDemo("你選的 href=\"_blank\"","<a href=\"_blank\">鹿島</a>","<p class=\"err\">原頁換成找 _blank 這個檔案（模擬 404）。href 是「要去哪」。</p>")
+          :fDemo("你選的 alt=\"_blank\"","<a href=\"deer.html\" alt=\"_blank\">鹿島</a>","<p><a href=\"#deer\">鹿島</a> → 照樣在原分頁換過去。<br>alt 是圖片的替代文字，管不到開哪個分頁。</p>"))]};
   const RESULT={core:"<a> 的 href 寫去哪、中間放顯示字；<img> 無結尾標籤，alt 說明圖片（純裝飾寫 alt=\"\"）。",
-    life:[{t:"點網頁上的連結",d:"href 決定去哪一頁，404 是伺服器說找不到（中文檔名合法）"},{t:"圖片載不出來",d:"alt 給看不見圖的人聽，破圖時也可能顯示"}],
+    life:[{t:"點網頁上的連結",d:"href 決定去哪一頁，404 是伺服器說找不到（中文檔名合法）"},{t:"圖片載不出來",d:"alt 給看不見圖的人聽，破圖時也可能顯示"},{t:"按圖片就換頁",d:"<a href> 包住 <img>，圖就是連結"},{t:"看完還想回原頁",d:"連結加 target=\"_blank\"，會開新分頁"}],
     heading:"剛才學到的其實就是——超連結與替代文字",
     rows:[
       {kind:"self",icon:"self",title:"門楣與門牌＝<a href=\"…\">顯示字</a>",sub:"404 是伺服器找不到檔案",castle:"掛牌的拱門與缺角牌",life:"<a href=\"crow.html\">鴉島</a>；缺字 cro.html 會找不到",mem:"href 寫目標檔名，中間才是給人看的字。"},
@@ -835,7 +869,7 @@
     winTitle:"缺角畫框倒下了！",replayTitle:"再次擊敗缺角畫框！",hint:"想想剛才的門和畫：門看掛的牌，畫看那行小字說它做什麼。",retry:"再想一想",
     tipAsk:"走近缺角畫框，頭上出現符號就按上。",tipPass:"考驗已通過：走近畫框按上，直接開戰。",tipWon:"畫廊安靜了。想再挑戰，走近按上就行。",
     goalAsk:"目標：通過缺角畫框的考驗",goalFight:"目標：打倒缺角畫框",goalWon:"缺角畫框倒下了",goalBattle:"目標：打倒缺角畫框"};
-  const NOTES=["href 寫目標檔名，中文檔名合法；404 是伺服器說找不到","<img> 無結尾標籤；純裝飾圖寫 alt=\"\""];
+  const NOTES=["href 寫目標檔名，中文檔名合法；404 是伺服器說找不到","<img> 無結尾標籤；純裝飾圖寫 alt=\"\"","<a> 包住 <img>，按圖就走","target=\"_blank\" 開新分頁，原頁還在"];
   function framesGuardData(){
     const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null},
       guard:{bg:"f-bg-gal-front",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
@@ -916,7 +950,7 @@
     name:"懸門畫廊",prefix:"懸門畫廊",chapter:"ch1",stageId:ZID,gateKey:"懸門畫廊",legacyDefaultOpen:false,built:true,
     start:"frames-1",bgm:"gallery",textures:{...FRAMES_TEX,"z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp"},
     chests:["frames-c1"],shorts:["trunk"],
-    solved:["frames-2","frames-3","frames-4","frames-5",AMBUSH,"frames-7","frames-8",GUARD_WON,"trunk"],
+    solved:["frames-2","frames-3","frames-4","frames-5",AMBUSH,"frames-7","frames-8",GUARD_WON,"trunk","frames-blank"],
     map:Object.fromEntries(Object.entries(CELLS).map(([k,[,g]])=>[k,[g.x,g.y]])),
     links:[["frames-1","frames-2"],["frames-2","frames-3"],["frames-3","frames-4"],["frames-4","frames-5"],["frames-5","frames-6"],["frames-6","frames-7"],["frames-7","frames-8"],["frames-8","frames-9"],["frames-1","frames-10"]],
     names,

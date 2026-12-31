@@ -23,7 +23,7 @@ const SAVE_LAMPS={
   "frames-1":660,"frames-5":90,"frames-8":90,
   "giant-1":630,"giant-5":85,"giant-8":140,
   /* 第 1 章跑圖房：高潮之前一盞 */
-  "stack-r1":2660,"stack-r2":1190,"frames-r1":1150,"frames-r2":1620,"giant-r1":540,"giant-r2":1250
+  "stack-r1":2660,"stack-r2":1850,"frames-r1":1150,"frames-r2":1620,"giant-r1":540,"giant-r2":1250
 };
 /* reach＝左右多近算走到；above／below＝腳底離燈座多高多低以內（在別層跳過去不算） */
 const SAVE_LAMP={reach:46,stand:40,above:130,below:30,h:124,fall:1100,fallCalm:500,fallOld:1600,fallOldCalm:900,skipAfter:250};

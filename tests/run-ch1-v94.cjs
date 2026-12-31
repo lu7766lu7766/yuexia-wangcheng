@@ -102,8 +102,8 @@ const L = (at, until) => ({ jump: at, dir: 'left', until }), R = (at, until) => 
 /* 每間的主線走法（三職業、沒有道具、沒有二段跳） */
 const MAIN = {
   'stack-r1': [L(2262, 2135), L(2098, 1975), L(1938, 1825), L(1800, 1675), L(1640, 1530), L(1505, 1400), { to: 960 }, L(915, 805), L(772, 680), L(655, 560)],
-  'stack-r2': [R(620, 700), { wait: "q.thing('r1').ledge.top>352" }, R(725, 835), { wait: "q.thing('r1').ledge.top<253" }, R(866, 980),
-    { wait: "q.thing('r2').ledge.top<253" }, R(1012, 1085), R(1108, 1200), { wait: "q.thing('r3').ledge.x1<1584" }, R(1462, 1630), { wait: "q.thing('r3').ledge.x1>1662" }, R(1740, 1880), R(2008, 2120)],
+  'stack-r2': [R(1280, 1360), { wait: "q.thing('r1').ledge.top>352" }, R(1385, 1495), { wait: "q.thing('r1').ledge.top<253" }, R(1526, 1640),
+    { wait: "q.thing('r2').ledge.top<253" }, R(1672, 1745), R(1768, 1860), { wait: "q.thing('r3').ledge.x1<2244" }, R(2122, 2290), { wait: "q.thing('r3').ledge.x1>2322" }, R(2400, 2540), R(2668, 2780)],
   'frames-r1': [{ to: 640 }, R(1425, 1615), { to: 2300 }],
   /* 停下來等地刺的位置要離地刺 48 以上：受擊箱比人寬一點（機械戰士最寬） */
   'frames-r2': [{ to: 448 }, { wait: spikesDone('sp1') }, { to: 640 }, { to: 728 }, { wait: spikesDone('sp2') }, { to: 915 }, { to: 1128 }, { wait: spikesDone('sp3') }, { to: 1308 },
@@ -115,7 +115,7 @@ const MAIN = {
 /* 高處寶箱的走法：[起點 x, 步驟, 起點 y（不給就是地面）] */
 const HIGH = {
   'stack-r1': [2500, [L(2458, 2380), L(2335, 2230), L(2192, 2080), L(2048, 1925), L(1888, 1765), L(1728, 1590)]],
-  'stack-r2': [1185, [R(1262, 1340), R(1365, 1480), R(1505, 1615), R(1645, 1760)], 250],
+  'stack-r2': [1845, [R(1922, 2000), R(2025, 2140), R(2165, 2275), R(2305, 2420)], 250],
   'frames-r1': [1660, [R(1690, 1765), R(1795, 1890), R(1925, 2045)]],
   'frames-r2': [640, [R(628, 710), R(748, 880), R(918, 1070), R(1122, 1300), { to: 1295 }]],
   'giant-r1': [1280, [R(1300, 1380), R(1415, 1520), R(1555, 1665)]],
@@ -174,14 +174,14 @@ test('跳躍上限：坑扣掉移動平台與崩落石台後最寬 ≤190；每�
 for (const job of JOBS) test('跑圖房走得通（' + job + '，無道具、無二段跳）：六間從入口走到出口', { timeout: 400000 }, async t => {
   const page = await open(t, { job });
   assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
-  await solve(page, 'ch1-stack', ['stack-2', 'stack-5', 'stack-6', 'stack-8']);
+  await solve(page, 'ch1-stack', ['stack-2', 'stack-5', 'stack-6', 'stack-8', 'stack-title']);
   await solve(page, 'ch1-frames', ['frames-2', 'frames-5', 'frames-ambush', 'frames-8']);
   await solve(page, 'ch1-giant', ['giant-2', 'giant-5', 'giant-ambush', 'giant-8']);
   const exit = async (x, to, y) => { await put(page, x, y); await inRoom(page, to); };
 
   /* 疊石庭：大中小出口台往左 → 斷橋 → 雙塔；崖上升降籠 → 肋骨長階 → 倒塔 */
   await jump(page, 'stack-r1', 'to-stack2'); await route(page, 'stack-r1', MAIN['stack-r1'], '裂谷石橋'); await exit(200, 'stack-5');
-  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await exit(2480, 'stack-8', 160);
+  await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await exit(3140, 'stack-8', 160);
   await jump(page, 'frames-r1', 'to-frames2'); await route(page, 'frames-r1', MAIN['frames-r1'], '畫廊暗道'); await exit(2480, 'frames-5');
   await jump(page, 'frames-r2', 'to-frames6'); await route(page, 'frames-r2', MAIN['frames-r2'], '倒影展廳'); await exit(2470, 'frames-8');
   await jump(page, 'giant-r1', 'to-giant2'); await route(page, 'giant-r1', MAIN['giant-r1'], '巨人腳下'); await exit(2660, 'giant-5');
@@ -190,7 +190,7 @@ for (const job of JOBS) test('跑圖房走得通（' + job + '，無道具、無
 
 test('接線：舊房的新出入口走得過去，也回得來', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await solve(page, 'ch1-stack', ['stack-2', 'stack-5', 'stack-6', 'stack-8']);
+  await solve(page, 'ch1-stack', ['stack-2', 'stack-5', 'stack-6', 'stack-8', 'stack-title']);
   await solve(page, 'ch1-frames', ['frames-2', 'frames-5', 'frames-ambush', 'frames-8']);
   await solve(page, 'ch1-giant', ['giant-2', 'giant-5', 'giant-ambush', 'giant-8']);
   const door = (room, id) => run(page, ([r, i]) => { const o = Castle.openings(r).find(o => o.id === i); return battleScene.quest.takeOpening(o); }, [room, id]);
@@ -268,7 +268,7 @@ test('記得住的瞬間：塌橋、骨火、空畫框、倒影、落石都會�
   const page = await open(t);
   await jump(page, 'stack-r1'); await put(page, 1400);
   await page.waitForFunction(() => battleScene.quest.thing('collapse').fired && battleScene.quest.thing('b1').state !== 'idle');
-  await jump(page, 'stack-r2'); await put(page, 2400, 160);
+  await jump(page, 'stack-r2'); await put(page, 3060, 160);
   await page.waitForFunction(() => battleScene.quest.thing('ribs').lit >= 3);
   await jump(page, 'frames-r1'); await put(page, 1200);
   await page.waitForFunction(() => battleScene.quest.thing('gallery').woke);
