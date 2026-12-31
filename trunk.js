@@ -158,7 +158,7 @@
         {type:"rest-mark",id:"rest-mark",x:500},
         {type:"c1rift",id:"rift",x:700},
         {type:"candle",id:"b",x:990},
-        {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳"},
+        {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳",near:330},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
         {type:"candle",id:"c",x:1630}]}),
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
@@ -171,11 +171,11 @@
         reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
       goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口，地板的缺口下去是月光試煉場。",
       things:[
-        {type:"zone-sign",id:"sign-trial",x:330,text:"月光試煉場"},
+        {type:"zone-sign",id:"sign-trial",x:330,text:"月光試煉場",near:330},
         {type:"candle",id:"a",x:500},
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
-        {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
+        {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:430,to:1405}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",width:2130, /* 原本回音門撐出來的寬度留著，右邊的東西才不擠 */
       mobs:[[640,"grimoire"],[1150,"skeleton"]],
       steps:[{x1:760,x2:940,top:360},{x1:920,x2:1100,top:250},{x1:800,x2:980,top:140}], /* v93 三階通往回信室頂口 x890（避開 x1210 Boss 門） */
