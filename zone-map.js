@@ -271,7 +271,7 @@ const MapRosterUI=(()=>{
     const style=document.createElement("style");
     style.id="mapRosterStyle";
     style.textContent=`
-      #mapRosterBtn{position:fixed;left:112px;top:68px;z-index:9;display:inline-flex;align-items:center;gap:5px;
+      #mapRosterBtn{position:fixed;left:calc(112px + env(safe-area-inset-left));top:68px;z-index:9;display:inline-flex;align-items:center;gap:5px;
         min-height:0;min-width:0;margin:0;height:30px;padding:4px 11px;border-radius:999px;border:1.5px solid #e6c46e;background:rgba(14,18,38,.92);
         color:#ffe9a8;font:700 13px/1 system-ui,"Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45)}
       #mapRosterBtn::before{content:"";position:absolute;inset:-8px -10px;background:transparent}

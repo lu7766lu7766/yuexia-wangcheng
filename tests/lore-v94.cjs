@@ -253,6 +253,7 @@ for (const [w, h, touch, notch] of [[844, 390, true], [667, 375, true], [1024, 7
         const x = c.left + (s.hero.x - v.x) * c.width / v.width, y = c.top + (s.hero.body.bottom - 60 - v.y) * c.height / v.height;
         return x > r.left && x < r.right && y > r.top && y < r.bottom; });
       assert.equal(hero, false, '不蓋主角');
+      assert.deepEqual(await page.evaluate(safe => [...document.querySelectorAll('#scr-game button,body>button')].filter(b => { const r = b.getBoundingClientRect(); return r.width && b.checkVisibility() && (r.left < safe.left - .5 || r.right > innerWidth - safe.right + .5); }).map(b => b.id || b.textContent.trim()), safe), [], '按鈕伸進瀏海');
       await shot(page, `${w}x${h}-card-${room}`);
       await page.click('#loreCard');
       await page.waitForSelector('#lorePanel:not(.hidden)');
