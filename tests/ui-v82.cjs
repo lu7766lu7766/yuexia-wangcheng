@@ -102,6 +102,7 @@ test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔
   });
   await page.waitForFunction(() => battleScene?.mode === 'quest' && battleScene.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await page.waitForTimeout(200);
+  await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity) - 0.4) < 0.02, null, { timeout: 5000 }); /* 淡化有過場，等它到位 */
   const exploreOps = await page.evaluate(() => {
     const pick = sel => parseFloat(getComputedStyle(document.querySelector(sel)).opacity);
     return { dash: pick('#tDash'), magic: pick('#tMagic'), wolf: pick('.t-wolf'), atk: pick('#tAtk'), cls: document.getElementById('scr-game').classList.contains('quest-explore') };

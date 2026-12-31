@@ -205,8 +205,7 @@ test('P1-3 撞頂同幀死亡：復活回入口後不可殘留 upHit 誤換至�
       const letter = s.makeBolt(s.hero.body.center.x, s.hero.body.center.y, false, -1);
       s.physics.add.existing(letter); s.letters.add(letter);
       letter.body.setAllowGravity(false); s.boltBody(letter, 48, 48);
-      const col = s.physics.world.colliders.getActive().find(c => c.object1 === s.hero && c.object2 === s.letters);
-      if (col) col.collideCallback(s.hero, letter);
+      s.letterHit(letter); /* 信件碰到人走 hurtbox.js 的 letterHit，不再是 collider */
       window.__p13.deadFrame = s.game.loop.frame;
       window.__p13.sawDead = !!s.dead;
     };
