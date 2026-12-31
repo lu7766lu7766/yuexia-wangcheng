@@ -24,7 +24,7 @@ if (!process.env.PLAYWRIGHT_MODULE) {
 }
 
 /* 量真實時間、下載量、記憶體或聲音的測試不快轉 */
-const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|music-v|offline|boot-recovery|motion-regression|fx-pool)/;
+const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|music-v|offline|ch1-v94|boot-recovery|motion-regression|fx-pool)/;
 const SPLIT = 45; /* 原速超過這麼多秒的檔拆成一條一條，免得最後等一個大檔 */
 const TIMES = path.join(ROOT, 'tests/timings.json'), times = fs.existsSync(TIMES) ? JSON.parse(fs.readFileSync(TIMES, 'utf8')) : {};
 const esc = s => '^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$';
@@ -85,7 +85,7 @@ const runNow = (u, real) => new Promise(done => {
     /* 整個檔當掉時，node 會用檔名回報一條；檔名不是測試，成功時不算數、失敗時整份重跑 */
     const whole = res.findIndex(r => r.name === 'tests/' + u.file);
     if (whole >= 0) res.splice(whole, 1);
-    if ((code || signal || !res.length) && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 }); /* 被中斷、或一條都沒跑到，都算沒過 */
+    if ((code || signal || !res.length && !u.skip?.length) && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 }); /* 被中斷、或一條都沒跑到，都算沒過；大測試都拆出去的檔，剩下那份本來就可能是空的 */
     done({ res, out });
   });
 });
