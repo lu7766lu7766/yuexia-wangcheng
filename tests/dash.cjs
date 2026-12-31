@@ -1026,7 +1026,7 @@ test('瞬殺穿過路徑上所有敵人，受橋與柵欄限制並短暫無敵',
     }
     return {open,stops,left:s.fenceZone.body.left};
   });
-  assert.deepEqual(result.open,[[true,true,false,false,false],320,true,true]);
+  assert.deepEqual(result.open,[[true,true,true,false,false],460,true,true]); /* v94.1 距離 320 → 460 */
   assert.ok(result.stops[0] <= 3600 - 8 + 1,'斷橋缺口前停下：' + result.stops[0]);
   assert.ok(result.stops[1] <= 3600 - 8 + 1 || result.stops[1] <= 3601,'橋緣仍不可跨越：' + result.stops[1]);
   assert.ok(result.stops[2] < result.left,'柵欄前停下：' + result.stops[2]);

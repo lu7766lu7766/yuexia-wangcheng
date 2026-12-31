@@ -82,7 +82,7 @@ async function arena(browser, t, opts) {
   return page;
 }
 
-test('瞬殺：第一道斬弧和傷害、命中聲同一幀，約 220 ms 內依序綻開，播完物件全收掉', { timeout: 120000 }, async t => {
+test('瞬殺：第一道斬弧和傷害、命中聲同一幀，約 110 ms 內依序綻開、250 ms 內收乾淨，播完物件全收掉', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await arena(browser, t);
@@ -98,10 +98,10 @@ test('瞬殺：第一道斬弧和傷害、命中聲同一幀，約 220 ms 內依
       heroDepth: s.heroVisual.depth, foeDepth: foes[0].depth, hud: s.children.list.filter(o => o.depth >= 50).length,
       moved: s.hero.x - x0, invuln: s.invulnUntil,
     };
-    while (s.time.now - hitAt < 220) step();
+    while (s.time.now - hitAt < 130) step();
     const byFoe = [...log.arcs.values()].sort((a, b) => a - b);
     const hpLater = foes.map(m => m.getData('hp'));
-    while (s.time.now - hitAt < 262) step();
+    while (s.time.now - hitAt < 170) step();
     const dimGone = !s.blinkFx.dim;
     while (s.time.now - hitAt < 750) step();
     return { hp0, dims, atHit, byFoe, hpLater, dimGone, flash: log.flash, embers: log.embers,
@@ -112,15 +112,15 @@ test('瞬殺：第一道斬弧和傷害、命中聲同一幀，約 220 ms 內依
   assert.equal(r.atHit.marks, 2);
   assert.deepEqual(r.atHit.arcs, [0, 0], '每隻的第一道和傷害同一幀');
   assert.ok(r.atHit.drawn > 0 && r.atHit.hitSound, '當幀就畫出來，命中聲也同一幀');
-  assert.ok(r.byFoe.length >= 8 && r.byFoe.length <= 12, '每隻 4～6 道 ' + r.byFoe.length);
-  assert.ok(r.byFoe.at(-1) <= 220 && r.byFoe.at(-1) >= 170, '最後一道在 220 ms 內 ' + r.byFoe);
-  assert.ok(new Set(r.byFoe.map(v => Math.round(v / 30))).size >= 4, '依序出現，不是一起跳出來 ' + r.byFoe);
+  assert.ok(r.byFoe.length === 6, '每隻 3 道，線條乾淨 ' + r.byFoe.length);
+  assert.ok(r.byFoe.at(-1) <= 125 && r.byFoe.at(-1) >= 85, '最後一道在 125 ms 內 ' + r.byFoe);
+  assert.ok(new Set(r.byFoe.map(v => Math.round(v / 30))).size >= 3, '依序出現，不是一起跳出來 ' + r.byFoe);
   assert.ok(r.dims.length > 4 && r.dims[0] < r.dims.at(-1), '起手期間漸入 ' + r.dims);
   assert.ok(r.atHit.dim >= .35 && r.atHit.dim <= .5 && r.dims.every(a => a <= .5), '壓暗深度 ' + r.atHit.dim);
   assert.ok(r.atHit.dimDepth > r.atHit.foeDepth && r.atHit.dimDepth < r.atHit.heroDepth, '只壓背景與怪，主角保持亮');
-  assert.ok(r.dimGone, '命中後約 250 ms 壓暗退掉');
+  assert.ok(r.dimGone, '命中後約 150 ms 壓暗退掉');
   assert.ok(r.flash > 0 && r.embers > 0, '最後一道有短白閃、收勢有火星');
-  assert.ok(Math.abs(r.atHit.moved - 320) < 2, '距離不變 ' + r.atHit.moved);
+  assert.ok(Math.abs(r.atHit.moved - 460) < 2, '衝得比 v94 遠（320 → 460） ' + r.atHit.moved);
   assert.equal(r.after, null);
   assert.ok(r.gone);
   assert.equal(r.end, r.before, '物件數回到原值');
@@ -158,7 +158,7 @@ test('瞬殺沒打到人：橫貫光痕加兩道月牙；打死的敵人被銷�
     return { miss, kill, cap };
   });
   assert.deepEqual(r.miss, { trace: true, mid: 2, marks: 0, arcs: 2, clean: true });
-  assert.deepEqual(r.kill, { killed: true, arcs: 5, target: null, same: true, clean: true });
+  assert.deepEqual(r.kill, { killed: true, arcs: 3, target: null, same: true, clean: true });
   assert.equal(r.cap, 8);
 });
 
