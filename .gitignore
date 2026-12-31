@@ -1,0 +1,4 @@
+
+# 地圖編輯器的本機資料（不上線）
+tools/map-edit/backups/
+tools/map-edit/problems.jsonl
