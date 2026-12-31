@@ -216,15 +216,15 @@ test('迷途信使戰倒下也回存檔燈，戰場畫面收乾淨', { timeout: 
 
 test('手機：燈未亮、已亮、倒下、重新開始', { timeout: 120000 }, async t => {
   const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true });
-  await start(page, 'pro-01', 'bridge');
+  await start(page, 'pro-01', 'court');
   await shot(page, 'mobile-1-unlit');
-  await walkTo(page, 400);
-  await page.waitForFunction(() => Castle.world().lamps?.includes('bridge'));
+  await walkTo(page, 430);
+  await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   await shot(page, 'mobile-2-lit');
   await die(page);
   if (SHOTS) await page.waitForTimeout(700);
   await shot(page, 'mobile-3-down');
-  await inRoom(page, 'bridge');
+  await inRoom(page, 'court');
   await page.waitForFunction(() => battleScene.cameras.main.fadeEffect.isRunning === false);
   await shot(page, 'mobile-4-restart');
 });

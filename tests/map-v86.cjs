@@ -102,7 +102,7 @@ async function use(page, id, { checkLaunch = false } = {}) {
   await page.evaluate(() => { window.before = battleScene.quest.puzzle.host.state; });
   assert.equal(await page.evaluate(() => battleScene.quest.near()?.id), id, '站在 ' + id + ' 前要選到它');
   await pressUp(page);
-  if (id.startsWith('launch') && checkLaunch) {
+  if (act.startsWith('launch') && checkLaunch) {
     await page.waitForFunction(() => battleScene.quest.puzzle.host.running, null, { timeout: 5000 });
     const mid = await page.evaluate(() => ({
       lit: [...battleScene.quest.mapState.litSegments].sort(),
