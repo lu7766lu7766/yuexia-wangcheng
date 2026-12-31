@@ -44,9 +44,9 @@ MANUAL = {
     "builder-f": {"quake": {3: [222, 168, -20]},
                   "hurt": {1: [238, 70, -60], 2: [238, 70, -60]},
                   "down": {0: [42, 38, -68]}},
-    "mechanic-m": {"hurt": {0: [236, 259, -30], 1: [188, 272, -65], 2: [175, 275, -65]},  # 抓到身體
+    "mechanic-m": {"atk1": {0: [263, 270, 10, 22], 1: [290, 278, 12, 22], 2: [299, 282, 12, 22]}, "atk2": {0: [242, 253, 2, 22], 1: [284, 276, 10, 22], 2: [290, 282, 14, 22]}, "atk3": {0: [272, 286, 14, 22], 1: [251, 240, 0, 22], 2: [254, 258, -4, 22], 3: [263, 259, 6, 22]}, "hurt": {0: [236, 259, -30], 1: [188, 272, -65], 2: [175, 275, -65]},  # 抓到身體
                    "down": {0: [29, 43, -72]}},
-    "mechanic-f": {"down": {0: [69, 31, -70]}},  # 抓到馬尾
+    "mechanic-f": {"atk1": {0: [261, 325, 10, 21], 1: [261, 307, 6, 21], 2: [287, 330, 12, 21]}, "atk2": {0: [243, 306, 0, 21], 1: [265, 311, 10, 21], 2: [255, 289, 6, 21]}, "atk3": {0: [232, 337, 14, 21], 1: [248, 286, -2, 21], 2: [252, 284, -4, 21], 3: [254, 301, 6, 21]}, "down": {0: [69, 31, -70]}},  # 抓到馬尾
     "appraiser-m": {"hurt": {0: [333, 245, -40]},  # 抓到衣襬；這格頭朝左（見 MIRROR）
                     "down": {0: [23, 29, -85]}},
     "appraiser-f": {"down": {0: [62, 29, -65]}},  # 抓到長髮
@@ -65,6 +65,7 @@ def game_tables():
     src = read("game.js")
     new = json.loads(re.search(r"/\*NEW_JSON_BEGIN\*/(.*?)/\*NEW_JSON_END\*/", src, re.S).group(1))
     air = re.search(r"const HERO_AIR_ATTACK=\{(.*?)\n\};", src, re.S).group(1)
+    air = re.sub(r"(?<![\d.])(-?)\.(\d)", r"\g<1>0.\2", air)  # JS 的 .55 在 JSON 要寫 0.55
     air = json.loads("{" + re.sub(r",\s*$", "", air.strip()) + "}")
     return new, air
 
@@ -87,6 +88,8 @@ def source(art, action):
         return f"assets/hd-air/{h}-attack.webp"
     if action == "down":
         return f"assets/hd94/{h}-down.webp"
+    if job == "mechanic" and action.startswith("atk"):  # T-08 匕首三連斬的新圖
+        return f"assets/hd94/hero/{h}-{action}.webp"
     return f"assets/hd65/{h}-{action}.webp"
 
 
