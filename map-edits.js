@@ -16,10 +16,14 @@ const MapEdits={
   WALL:{half:26,w:51},  /* 一道牆：擋人的半寬、圖寬 */
   FLOOR:-2000,          /* 不知道是哪一間時（伺服器端），高度最低收到這裡 */
   OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"]},
+  OP_NAME:{add:"新增",move:"搬動",delete:"刪掉"},
+  KIND_NAME:{wall:"牆",step:"石台",gap:"缺口"},
   report:[],            /* 最近一次套用時跳過或要再看的項目 */
   _prints:new WeakMap(),
   _orig:new WeakMap(),
   _made:new WeakSet(),  /* 套用時做出來的石台與缺口：下一項的 at 只認原本的，不會搬到剛搬過去的那一座 */
+  _from:new WeakMap(),  /* 做出來的那一個是從誰來的：編輯器用它認「腳下這座石台搬到哪了」 */
+  originOf(o){return this._from.get(o)??o},
 
   /* ---------- 指紋：只看可以編輯的數字，函式與文字都不算 ---------- */
   snapshot(room){
@@ -95,16 +99,16 @@ const MapEdits={
       const entry=data[key];
       if(!Object.prototype.hasOwnProperty.call(rooms,key)){out.push({room:key,index:-1,kind:"skipped",reason:"找不到這間房"});continue}
       const room=rooms[key],stale=this.fingerprint(room)!==entry.base;
-      let skipped=0;
+      let skipped=0,added=0;
       (entry.edits||[]).forEach((e,index)=>{
-        const why=this._one(room,e);
+        const why=this._one(room,e,e?.op==="add"?added++:0);
         if(why){skipped++;out.push({room:key,index,kind:"skipped",reason:why})}
       });
       if(stale&&!skipped)out.push({room:key,index:-1,kind:"stale",reason:"這間後來有變，請再看一次"});
     }
     return this.report=out;
   },
-  _one(room,e){
+  _one(room,e,addNo){
     if(!this.OPS[e?.kind]?.includes(e.op))return "這一版還不會套用這種修改（"+e?.op+" "+e?.kind+"）";
     if(e.kind==="wall"){
       if((room.things||[]).some(t=>t.id===e.id))return "代號 "+e.id+" 重複了";
@@ -115,7 +119,7 @@ const MapEdits={
     const gap=e.kind==="gap",fields=gap?["gaps"]:["steps","platforms"];
     if(e.op==="add"){
       const list=this._touch(room,fields[0]),mat=!gap&&list.find(p=>p.mat)?.mat,made={...(mat?{mat}:{}),...e.to}; /* 新石台跟這間原有的同一種石材 */
-      this._made.add(made);list.push(made);return "";
+      this._made.add(made);this._from.set(made,"add:"+addNo);list.push(made);return "";
     }
     const size=o=>gap?o.to-o.from:o.x2-o.x1;
     const off=o=>gap?[o.from-e.at.from,size(o)-size(e.at)]:[o.x1-e.at.x1,size(o)-size(e.at),o.top-e.at.top];
@@ -125,7 +129,7 @@ const MapEdits={
     if(!pick)return found.length?"附近有 "+found.length+" 個長得一樣的，不知道是哪一個":"找不到原本那一"+(gap?"段缺口":"座石台");
     const list=this._touch(room,pick.field);
     if(e.op==="delete")list.splice(pick.i,1);
-    else{const made={...list[pick.i],...e.to};this._made.add(made);list[pick.i]=made} /* when、mat 之類原封帶著 */
+    else{const made={...list[pick.i],...e.to};this._made.add(made);this._from.set(made,list[pick.i]);list[pick.i]=made} /* when、mat 之類原封帶著 */
     return "";
   },
 
@@ -143,25 +147,26 @@ const MapEdits={
       step:o=>only(o,["x1","x2","top"])&&X(o.x1)&&X(o.x2)&&o.x2>o.x1&&Y(o.top),
       gap:o=>only(o,["from","to"])&&X(o.from)&&X(o.to)&&o.to>o.from
     };
-    if(!plain(data))return ["整份資料要是一個物件"];
+    if(!plain(data))return ["檔案裡的內容讀不出來"];
     const keys=Object.keys(data);
-    if(keys.length>200)errs.push("房間太多了");
+    if(keys.length>200)errs.push("改到的房間太多了");
     for(const key of keys){
-      if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)){errs.push("房號不對："+key.slice(0,40));continue}
-      const entry=data[key],room=rooms&&Object.prototype.hasOwnProperty.call(rooms,key)?rooms[key]:null;
+      if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(key)){errs.push("有一段的房間代號看不懂");continue}
+      const entry=data[key],room=rooms&&Object.prototype.hasOwnProperty.call(rooms,key)?rooms[key]:null,name="「"+(room?.name||key)+"」";
       low=room?0-(room.rise||0):this.FLOOR;
-      if(!plain(entry)||!only(entry,["base","edits"])||typeof entry.base!=="string"||!/^[0-9a-f]{8}$/.test(entry.base)||!Array.isArray(entry.edits)){errs.push(key+"：要有 base（指紋）和 edits（清單）");continue}
-      if(entry.edits.length>100){errs.push(key+"：一間房最多 100 項");continue}
+      if(!plain(entry)||!only(entry,["base","edits"])||typeof entry.base!=="string"||!/^[0-9a-f]{8}$/.test(entry.base)||!Array.isArray(entry.edits)){errs.push(name+"那一段缺了資料");continue}
+      if(entry.edits.length>100){errs.push(name+"改太多了（一間最多 100 項）");continue}
       const ids=new Set();
       entry.edits.forEach((e,i)=>{
-        const at=key+" 第 "+(i+1)+" 項";
-        if(!plain(e)||!Object.prototype.hasOwnProperty.call(this.OPS,e.kind)||!this.OPS[e.kind].includes(e.op)){errs.push(at+"：不認得的修改");return}
+        const at=name+"第 "+(i+1)+" 項";
+        if(!plain(e)||!Object.prototype.hasOwnProperty.call(this.OPS,e.kind)||!this.OPS[e.kind].includes(e.op)){errs.push(at+"：這一版認不得這種修改");return}
+        const what=at+"（"+this.OP_NAME[e.op]+this.KIND_NAME[e.kind]+"）";
         const fields={add:e.kind==="wall"?["op","kind","id","to"]:["op","kind","to"],move:["op","kind","at","to"],delete:["op","kind","at"]}[e.op];
-        if(!only(e,fields)){errs.push(at+"：欄位不對");return}
-        for(const f of ["at","to"])if(fields.includes(f)&&!(plain(e[f])&&shape[e.kind](e[f])))errs.push(at+"："+f+" 的數值不對");
+        if(!only(e,fields)){errs.push(what+"：資料多了或少了東西");return}
+        for(const f of ["at","to"])if(fields.includes(f)&&!(plain(e[f])&&shape[e.kind](e[f])))errs.push(what+"："+(f==="at"?"原本":"改後")+"的位置或大小不合理");
         if(e.kind==="wall"){
-          if(typeof e.id!=="string"||!/^edit-[a-z0-9-]{1,32}$/.test(e.id))errs.push(at+"：牆的代號要用 edit- 開頭");
-          else if(ids.has(e.id))errs.push(at+"：代號重複");
+          if(typeof e.id!=="string"||!/^edit-[a-z0-9-]{1,32}$/.test(e.id))errs.push(what+"：牆的編號不對");
+          else if(ids.has(e.id))errs.push(what+"：有兩面牆的編號一樣");
           ids.add(e.id);
         }
       });

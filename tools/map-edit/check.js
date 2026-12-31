@@ -17,6 +17,7 @@ const DECOR=/^(run-(decor|webs|stars|veil|abyss|course|peek)|zone-sign|litdeco|r
 /* 零件的位置寫在別的地方、這裡算不出來的機關 */
 const HIDDEN=/^(puzzle|fr-board|crate|pipe|chain|light|trial|bridge|c1board|c1-(mirror|works|blank)|giant-core)$/;
 const CHEST=/chest|run-reward|run-cache|niche|hallchest/;
+const NEEDED=/winch|lever/; /* 不按就過不去的機關：浮在半空是紅的 */
 /* ---------- 石台與缺口的數字（map-editor-drag-v96.cjs 會真的量、真的跳） ----------
    三職業實測（60fps）：單跳腳底最高升 162.6、二段跳 243.4，三個一樣；平地單跳橫跨 攻城師 196／鑑定師 229／架構師 261
    （二段跳 288／336／384）。一律用最慢的攻城師（每秒 240）算，任何職業都過得去才算過。 */
@@ -46,7 +47,7 @@ const THING_NAME={"run-crumble":"崩落石台","run-mover":"移動台","run-spik
   "b-belt":"輸送帶","b-steam":"蒸汽口","b-scrap":"廢齒輪",candle:"蠟燭","bird-post":"鳥架","bird-gate":"石門","run-tablet":"畫板","run-note":"手記",
   "zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
 const nameOf=type=>THING_NAME[type]||(CHEST.test(type)?"寶箱":thingLabel(type));
-const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/lever|winch/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
+const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
   /tablet|note|ruin|title$/.test(type)?"石板":/stone|title-block/.test(type)?"石塊":/bell/.test(type)?"鐘":/hourglass/.test(type)?"沙漏":/mirror/.test(type)?"鏡子":/valve|sluice/.test(type)?"水閥":
   /lamp|light/.test(type)?"燈":/lift/.test(type)?"升降台":/door|gate/.test(type)?"門":"機關";
 
@@ -194,10 +195,17 @@ const MapCheck={
     }
     return [...out.values()];
   },
+  /* 鷹架的直柱不會跟著石台走：原本靠著它的石台搬走了，提醒一下 */
+  posts(now,before){
+    const rests=(list,x,top)=>list.some(p=>p.x1<=x&&p.x2>=x&&Math.abs(p.top-top)<TERRAIN.slab);
+    return (now.frames||[]).filter(f=>(before.steps||[]).some(p=>p.top>=f.top-4&&p.x1<=f.x&&p.x2>=f.x&&!rests(now.steps||[],f.x,p.top)))
+      .map(f=>({level:"yellow",code:"post",room:now.key,text:"鷹架直柱旁邊的石台搬走了，直柱會留在原地（x="+f.x+"）。",x:f.x,top:f.top,box:{x1:f.x-20,x2:f.x+20,top:f.top,bottom:GROUND},tag:"post"+f.x}));
+  },
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
     const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),had=new Set(this.terrain(before).map(sign));
     const out=this.terrain(now).filter(i=>!had.has(sign(i)));
+    out.push(...this.posts(now,before));
     /* 往上的通路已經照「跳不到／要二段跳」說過一樣嚴重的，不再說第二次 */
     const said=new Map(out.filter(i=>i.code==="up"||i.code==="up-double").map(i=>[i.tag,i.level]));
     return [...out,...this.lost(now,before).filter(i=>said.get(i.tag)!=="red"&&said.get(i.tag)!==i.level)];
@@ -232,7 +240,7 @@ const MapCheck={
       for(const l of ctx.landings||[])if(Math.abs(w.x-l.x)<HALF+HERO&&at(l.y))add("red","landing","牆蓋住了落點：從"+l.label+"進來的人會卡在牆裡。",w);
       if(Number.isFinite(ctx.lamp)&&Math.abs(w.x-ctx.lamp)<HALF+30&&at(GROUND))add("red","lamp","牆蓋住了存檔燈。",w);
       for(const c of ctx.chests||[])if(Math.abs(w.x-c.x)<HALF+30&&at(c.y))add("red","chest","牆蓋住了寶箱。",w);
-      for(const m of ctx.mobs||[])if(Math.abs(w.x-m.x)<HALF+24&&at(GROUND))add("red","mob","牆壓在"+(MOB_NAME[m.kind]||"怪")+"的出生點上（x="+m.x+"）。",w);
+      for(const m of ctx.mobs||[])if(Math.abs(w.x-m.x)<HALF+24&&at(m.top??GROUND))add("red","mob","牆壓在"+(MOB_NAME[m.kind]||"怪")+"的出生點上（x="+m.x+"）。",w);
       for(const t of ctx.targets||[])if(!CHEST.test(t.type)&&Math.abs(w.x-t.x)<HALF+20&&at(t.y))add("yellow","thing","牆和"+thingLabel(t.type)+"疊在一起。",w);
       const before=out.length;
       this.split(ctx,w,add);
@@ -261,7 +269,7 @@ const MapCheck={
     const [inL,inR]=side([...(ctx.exits||[]),...(ctx.doors||[]),...(ctx.landings||[])]);
     if(inL.length&&inR.length){add("red","split","這面牆把路切成兩半：左邊有"+(inL[0].entry||inL[0].label)+"，右邊有"+(inR[0].entry||inR[0].label)+"。",w);return}
     const targets=[...(ctx.targets||[]).map(t=>({...t,label:thingLabel(t.type)})),
-      ...(ctx.mobs||[]).map(m=>({x:m.x,y:GROUND,label:MOB_NAME[m.kind]||"怪"})),
+      ...(ctx.mobs||[]).map(m=>({x:m.x,y:m.top??GROUND,label:MOB_NAME[m.kind]||"怪"})),
       ...(Number.isFinite(ctx.lamp)?[{x:ctx.lamp,y:GROUND,label:"存檔燈"}]:[])];
     const [tL,tR]=side(targets);
     const [dead,far]=inL.length?[tR,"右"]:inR.length?[tL,"左"]:[[],""];
@@ -271,7 +279,7 @@ const MapCheck={
   /* 整份資料的格式、房號，以及套用時跳過的項目 */
   data(data,{validate,report=[],known}={}){
     const out=[];
-    for(const why of validate?validate(data):[])out.push({level:"red",code:"format",text:"資料格式不對："+why});
+    for(const why of validate?validate(data):[])out.push({level:"red",code:"format",text:"有一段修改讀不懂："+why+"。"});
     if(known)for(const key of Object.keys(data))if(!known(key))out.push({level:"red",code:"room",room:key,text:"找不到房號 "+key+"。"});
     for(const r of report)if(r.reason)out.push({level:"yellow",code:r.kind,room:r.room,...(r.kind==="skipped"&&{index:r.index}),
       text:r.kind==="skipped"?"有一項沒套上，要再看一次："+r.reason+"。":r.reason+"。"});
@@ -320,7 +328,7 @@ const MapCheck={
         if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
-      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)});
+      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});
       else if(NOT_PLACED.test(t.type)||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
@@ -335,6 +343,7 @@ const MapCheck={
       ledges:[...(d.steps||[]),...(d.platforms||[])].filter(p=>p.when===undefined).map(p=>({x1:p.x1,x2:p.x2,top:p.top})),
       steps:[...(d.steps||[]),...(d.platforms||[])].map(p=>({x1:p.x1,x2:p.x2,top:p.top,locked:p.when!==undefined})),
       posts,beds,floats,bridges,
+      frames:things.filter(t=>t.type==="field-frame").flatMap(t=>(t.posts||[]).map(x=>({x,top:t.top??0}))),
       exits,holes,landings,
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
@@ -342,7 +351,8 @@ const MapCheck={
       rise:d.rise||0, /* 探索場地往上長的高度 */
       mobs:[...list(d.mobs),...list(d.ambush?.mobs),...list(d.wave2),...list(d.ambush?.wave2),...list(d.afterMobs?.mobs),...course,
         ...things.flatMap(t=>t.type==="run-course"?[]:list(t.mobs))],
-      targets:things.filter(t=>!DECOR.test(t.type)&&num(pos(t))).map(t=>({type:t.type,x:pos(t),y:t.base??GROUND})),
+      /* 跑圖房的機關可能架在高處：看它自己的高度 */
+      targets:things.filter(t=>!DECOR.test(t.type)&&num(pos(t))).map(t=>({type:t.type,x:pos(t),y:(/^run-(crumble|mover|spikes|blade|lamp)$/.test(t.type)?t.top??t.floor:undefined)??t.base??GROUND})),
       hidden:!!d.solve||things.some(t=>HIDDEN.test(t.type)),
       edgeSides:typeof EdgeWall!=="undefined"?EdgeWall.sides(key):[]
     };
