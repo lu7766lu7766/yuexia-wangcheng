@@ -1255,11 +1255,16 @@ class QuestRoom{
     this.moveWaves(time,dt);
   }
   moveWaves(time,dt){
-    if(!this.waves.length)return;
-    this.waves=this.waves.filter(w=>{
-      const mn=w.move||"slam",move=QUEST_MOVES[mn];
-      return move?.stepWave?move.stepWave(this.moveCtx(mn),w,time,dt):false;
-    });
+    const list=this.waves;
+    if(list.length){
+      const keep=list.filter(w=>{
+        if(this.waves!==list)return false;
+        const mn=w.move||"slam",move=QUEST_MOVES[mn];
+        return move?.stepWave?move.stepWave(this.moveCtx(mn),w,time,dt):false;
+      });
+      if(this.waves===list)this.waves=keep; /* 這一波打倒主角時已經清空，不要再寫回去 */
+    }
+    if(this.s.dead){this.fx.clear();this.shots.clear()} /* 致死的那一格，招式會接著把自己畫完：一起收掉 */
   }
   ghost(time,gap){
     if(this.s.fxReduced||time-(this.ghostAt||0)<gap)return;this.ghostAt=time;

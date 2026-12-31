@@ -223,9 +223,9 @@ const LEVEL_SCENE={
       dangerSpot(g,a.to,GROUND_Y+2,R.diveHalf,24,p);
       g.lineStyle(2,0xff8090,.25+.4*p).lineBetween(m.x,m.y,a.to,GROUND_Y);
       return}
-    const end=e.move==="slash"?m.x+a.dir*R.slash:a.to+a.dir*40,high=e.move==="slash"?R.slashHigh:R.dashHigh,x0=Math.min(m.x,end),w=Math.abs(end-m.x);
+    const slash=e.move==="slash",from=m.x-a.dir*(slash?24:46),end=slash?m.x+a.dir*R.slash:a.to+a.dir*46,high=slash?R.slashHigh:R.dashHigh,x0=Math.min(from,end),w=Math.abs(end-from); /* 身後那一小截也打得到，一起畫 */
     dangerBand(g,x0,GROUND_Y-high,w,high+4,.3+.7*p);
-    if(e.move==="dash")dangerArrows(g,m.x+a.dir*54,m.x+a.dir*(w-14),a.dir,GROUND_Y-40,{gap:62,size:11,k:.5+.5*p})},
+    if(e.move==="dash")dangerArrows(g,m.x+a.dir*54,end-a.dir*20,a.dir,GROUND_Y-40,{gap:62,size:11,k:.5+.5*p})},
   throwEliteBolt(m,a){
     const x=m.x+a.dir*34,y=m.body.center.y-6,ang=Math.atan2((a.aim?.y??y)-y,(a.aim?.x??x+a.dir)-x),right=Math.cos(ang)>0,l=this.makeBolt(x,y,false,right?1:-1);
     l.isBossLetter=true;l.eliteBolt=true;l.dmg=m.elite.dmg; /* 和信使的信件走同一套：不擋法球、打得碎 */

@@ -27,17 +27,26 @@
     const s=room.s,x=d.x,[w0,w1]=d.wall,mid=(w0+w1)/2,cw=(w1-w0)/LINES.length;
     const done=()=>room.done(d.flag);
     /* 石碑本體 */
-    const g=s.add.graphics().setDepth(5.4);
-    g.fillStyle(0x05040c,.45).fillRoundedRect(x-70,F-188,150,188,{tl:44,tr:44,bl:4,br:4});
-    g.fillStyle(0x5a5f86,1).fillRoundedRect(x-75,F-192,150,192,{tl:44,tr:44,bl:4,br:4});
-    g.lineStyle(3,0xb9c0ea,.8).strokeRoundedRect(x-75,F-192,150,192,{tl:44,tr:44,bl:4,br:4});
-    g.fillStyle(0x23253f,.95).fillRoundedRect(x-64,F-176,128,104,8);
-    carve(s,x,F-153,"<h1>",{mono:true,size:19});
-    carve(s,x,F-108,"城門公告",{size:27,color:"#fff4d6",thick:5});
+    const art=has(s,"c1-stele"),hy=art?F-70:F-44; /* 凹槽中心 */
+    if(art){
+      s.add.ellipse(x,F+2,196,14,0x000000,.4).setDepth(5.3);
+      s.add.image(x,F+3,"c1-stele").setOrigin(.5,1).setDisplaySize(190,243).setDepth(5.4);
+      carve(s,x,F-179,"<h1>",{mono:true,size:19});
+      carve(s,x,F-133,"城門公告",{size:25,color:"#fff4d6",thick:5});
+    }else{
+      const g=s.add.graphics().setDepth(5.4);
+      g.fillStyle(0x05040c,.45).fillRoundedRect(x-70,F-188,150,188,{tl:44,tr:44,bl:4,br:4});
+      g.fillStyle(0x5a5f86,1).fillRoundedRect(x-75,F-192,150,192,{tl:44,tr:44,bl:4,br:4});
+      g.lineStyle(3,0xb9c0ea,.8).strokeRoundedRect(x-75,F-192,150,192,{tl:44,tr:44,bl:4,br:4});
+      g.fillStyle(0x23253f,.95).fillRoundedRect(x-64,F-176,128,104,8);
+      carve(s,x,F-153,"<h1>",{mono:true,size:19});
+      carve(s,x,F-108,"城門公告",{size:27,color:"#fff4d6",thick:5});
+    }
     const hole=s.add.graphics().setDepth(5.5);
-    const socketText=carve(s,x,F-44,"",{mono:true,size:19,depth:6.3});
+    const socketText=carve(s,x,hy,"",{mono:true,size:19,depth:6.3});
     const drawHole=full=>{
       hole.clear();
+      if(art){if(full)hole.fillStyle(0x6a6458,1).fillRect(x-46,hy-20,92,40).lineStyle(2,0xffd76a,1).strokeRect(x-46,hy-20,92,40);return}
       hole.fillStyle(0x0b0c18,.9).fillRoundedRect(x-46,F-64,92,40,6);
       hole.lineStyle(2,full?0xffd76a:0x8a90b8,1);
       if(full){hole.strokeRoundedRect(x-46,F-64,92,40,6);return}
@@ -47,11 +56,11 @@
     drawHole(false);
 
     /* 被變大的三根石柱：一根一句話。石頭疊到天花板，大字擠在下面三分之二（上緣有提示列、目標文字與小地圖） */
-    const rows=LINES[0].length,sh=F/rows;
+    const rows=LINES[0].length,sh=F/rows,stoneKey=has(s,"c1-pillar")?"c1-pillar":"c1s-stone-mid";
     const group=s.add.container(0,0).setDepth(5.7);
     const pillars=LINES.map((line,i)=>{
       const cx=w0+cw*(i+.5);
-      const list=Array.from({length:rows},(_,j)=>has(s,"c1s-stone-mid")?s.add.image(cx,sh*(j+.5),"c1s-stone-mid").setDisplaySize(cw+4,sh+4):
+      const list=Array.from({length:rows},(_,j)=>has(s,stoneKey)?s.add.image(cx,sh*(j+.5),stoneKey).setDisplaySize(cw+4,sh+4):
         s.add.rectangle(cx,sh*(j+.5),cw,sh,0x565c84).setStrokeStyle(3,0x1d1830));
       group.add(list);
       return list;
@@ -96,10 +105,10 @@
     };
     const settle=block=>{
       socket=block;block.home(false);drawHole(true);socketText.setText(block.text);
-      zoneSfx("stone-put-lg");s.fxShake(160,.004);s.fxDust(x,F-26,1.1,.8);
+      zoneSfx("stone-put-lg");s.fxShake(160,.004);s.fxDust(x,hy+18,1.1,.8);
       if(block.text===TITLE_END){
         socket=null;room.solve(d.flag); /* 先記下來：中途離開也算解開 */
-        note.setVisible(false);room.impact(170);s.fxRing(x,F-44,0xffd76a,1.8);zoneSfx("slab-grow");
+        note.setVisible(false);room.impact(170);s.fxRing(x,hy,0xffd76a,1.8);zoneSfx("slab-grow");
         room.say0("收住了！後面的字開始縮回原本的大小。");
         shrink();
       }else{
@@ -107,13 +116,13 @@
       }
     };
     const fly=block=>{
-      busy=true;block.fly(x,F-44,()=>settle(block));
+      busy=true;block.fly(x,hy,()=>settle(block));
     };
     const eject=()=>{
       const block=socket;socket=null;busy=true;
       drawHole(false);socketText.setText("");
       zoneSfx("stone-pick");
-      block.back(x,F-44,()=>busy=false);
+      block.back(x,hy,()=>busy=false);
     };
     const part={r:56,y:F-90,glowAt:[x,F-110],box:hitBox(x,130,180),
       get socket(){return socket?.text??null},get open(){return open},
@@ -185,10 +194,13 @@
     let page="here",extra=false;
     /* 整面換掉的那一頁：蓋住兩扇門和寶箱 */
     const sheet=s.add.container(0,0).setDepth(7.9).setVisible(false);
-    const g=s.add.graphics(),w=PAGE.x2-PAGE.x1;
-    g.fillStyle(0x0f3a3c,1).fillRect(PAGE.x1,40,w,F-40);
+    const g=s.add.graphics(),w=PAGE.x2-PAGE.x1,wall=has(s,"c1-key-wall");
+    if(wall)sheet.add(s.add.image(PAGE.x1,40,"c1-key-wall").setOrigin(0).setDisplaySize(w,F-40));
+    else{
+      g.fillStyle(0x0f3a3c,1).fillRect(PAGE.x1,40,w,F-40);
+      g.lineStyle(2,0x8fd6c8,.35);for(let x=PAGE.x1+60;x<PAGE.x2;x+=90)g.lineBetween(x,52,x,F-12);
+    }
     g.lineStyle(6,0xd9b465,1).strokeRect(PAGE.x1+3,43,w-6,F-46);
-    g.lineStyle(2,0x8fd6c8,.35);for(let x=PAGE.x1+60;x<PAGE.x2;x+=90)g.lineBetween(x,52,x,F-12);
     sheet.add([g,carve(s,PAGE.x1+w/2,175,"鑰匙房",{size:34,color:"#fff4d6",thick:6,depth:0})]);
     const flash=()=>{if(!s.fxReduced)s.cameras.main.flash(220,190,220,255)};
     /* 旁邊多開的那一扇 */
@@ -274,9 +286,9 @@
   }
   /* {type:"c1-blank-back",x} 換頁之後才有的「回上一頁」拉環 */
   function blankBackPart(room,d){
-    const s=room.s,x=d.x,g=s.add.graphics().setDepth(8.1);
-    g.fillStyle(0xd9b465,1).fillRoundedRect(x-4,F-96,8,96,3);g.lineStyle(6,0xd9b465,1).strokeCircle(x,F-110,15);
-    const name=carve(s,x,F-146,"← 回上一頁",{size:17,depth:8.1});
+    const s=room.s,x=d.x,art=has(s,"c1-pull"),g=art?s.add.image(x,F-66,"c1-pull").setOrigin(.5,1).setDisplaySize(40,128).setDepth(8.1):s.add.graphics().setDepth(8.1);
+    if(!art){g.fillStyle(0xd9b465,1).fillRoundedRect(x-4,F-96,8,96,3);g.lineStyle(6,0xd9b465,1).strokeCircle(x,F-110,15)}
+    const name=carve(s,x,art?F-206:F-146,"← 回上一頁",{size:17,depth:8.15,bg:art?"#241c12":undefined});
     const off=()=>blankCtl(room)?.page!=="new",box=hitBox(x,60,130);
     const part={y:F-90,glowAt:[x,F-120],
       get r(){return off()?-1:52},

@@ -170,11 +170,15 @@
   const ART={
     "ch1-stack":{
       "c1-rib":"assets/hd94/ch1/c1-rib.webp",
-      "c1-spine":"assets/hd94/ch1/c1-spine.webp"
+      "c1-spine":"assets/hd94/ch1/c1-spine.webp",
+      "c1-stele":"assets/hd94/ch1/c1-stele.webp",
+      "c1-pillar":"assets/hd94/ch1/c1-pillar.webp"
     },
     "ch1-frames":{
       "c1-curtain":"assets/hd94/ch1/c1-curtain.webp",
       "c1-valance":"assets/hd94/ch1/c1-valance.webp",
+      "c1-key-wall":"assets/hd94/ch1/c1-key-wall.webp",
+      "c1-pull":"assets/hd94/ch1/c1-pull.webp",
       "c1-portrait":"assets/hd94/foes/foe-portrait-idle.webp"
     },
     "ch1-giant":{

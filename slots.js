@@ -5,8 +5,10 @@ const SLOT_COUNT=10,SLOT_STORE="wangcheng-slots",AUTO_STORE="wangcheng-auto-v2",
 function blankState(){return {job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false}}
 /* 讀不懂的紀錄先另外留一份原始資料，不會被之後的存檔蓋掉 */
 function keepBroken(store,raw){ /* 回傳有沒有留好；空間不足留不下來時，寧可這次存檔失敗，也不把唯一的原文蓋掉 */
- const k=store+"-broken";
- try{const old=localStorage.getItem(k);if(old===raw)return true;if(old&&store===SLOT_STORE)return true;localStorage.setItem(k,raw);return localStorage.getItem(k)===raw}catch(e){return false}}
+ const base=store+"-broken";
+ try{for(let i=1;;i++){ /* 第二份以後另外編號，先前留好的不覆蓋 */
+  const k=i>1?base+"-"+i:base,old=localStorage.getItem(k);if(old===raw)return true;
+  if(old===null){localStorage.setItem(k,raw);return localStorage.getItem(k)===raw}}}catch(e){return false}}
 function guardBroken(store,ok){
  const raw=localStorage.getItem(store);if(raw===null||raw==="null")return;
  try{if(ok(JSON.parse(raw)))return}catch(e){}

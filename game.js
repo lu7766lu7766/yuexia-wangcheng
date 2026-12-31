@@ -6552,7 +6552,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }));
     this.quake={fx:this.add.graphics().setDepth(7).setPosition(0,y),debris:this.add.graphics().setDepth(9).setPosition(impact,y),
       paths,pit,slabs,shards,dust,start:null,edges,depth,art:this.quakeRocks(impact,front,face,edges,y)};
-    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.6,knock:125,stage:0,quake:true,spell:true};
+    const hit={hitSet:new Set(),face,originX:x,dmgMul:7,knock:125,stage:0,quake:true,spell:true};
     /* 傷害與震動等凍結結束、裂痕開始延伸時才結算 */
     this.quake.pending={hit,touches:target=>{
       const body=target.body;
@@ -6724,7 +6724,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x0=this.hero.x,y0=this.hero.body.center.y,now=this.time.now;
     const dist=this.limitDash(face*BLINK_DISTANCE);
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3,knock:300,stage:2,spell:true,ultimate:true,blink:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3.9,knock:300,stage:2,spell:true,ultimate:true,blink:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
