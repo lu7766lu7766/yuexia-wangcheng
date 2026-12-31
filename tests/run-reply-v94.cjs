@@ -119,9 +119,9 @@ test('掉坑：每個坑都回得到坑外、只扣一點血、不會扣死', { 
   await pits(page, RUN);
 });
 
-test('怪分波出現：每間 5～8 隻、先單獨一隻', { timeout: 180000 }, async t => {
+test('怪分波出現：每間 10～20 隻、先單獨一隻', { timeout: 180000 }, async t => {
   const page = await open(t, { foes: true });
-  assert.deepEqual(await waves(page, RUN), { 'reply-r1': 7, 'reply-r2': 7, 'reply-r3': 7, 'reply-r4': 7 });
+  assert.deepEqual(await waves(page, RUN), { 'reply-r1': 15, 'reply-r2': 14, 'reply-r3': 16, 'reply-r4': 13 });
 });
 
 test('支線門口的寶箱要解開第 4 房才打得開', { timeout: 120000 }, async t => {
