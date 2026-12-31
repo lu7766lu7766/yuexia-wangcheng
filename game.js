@@ -7782,6 +7782,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(bm.stop!==undefined)sx=bm.face>0?Math.min(sx,bm.stop-R):Math.max(sx,bm.stop+R);
       if((tx-sx)*bm.face<0)tx=sx;
       bm.start={x:sx,y:hand.y};bm.target={x:tx,y:flightY};
+      bm.near={x:h.x+bm.face*Math.min(R,Math.abs(sx-h.x)),y:flightY}; /* 判定從身體前方掃到手上：手伸得再遠，貼身的怪也打得到（不隨圖的大小變） */
     }
     if(bm.released){
       /* 依去程、折返、回程與接住分段補掃：每 8ms 取一點，並含各階段邊界 */
@@ -7794,6 +7795,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       for(const part of [bm.out,bm.back]){
         const seg=pts.filter(q=>part===bm.back?q.tau-bm.startedAt>st.turn:q.tau-bm.startedAt<=st.turn);
         if(!seg.length)continue;
+        if(part===bm.out&&bm.near){seg.unshift({tau:seg[0].tau,pos:bm.near});bm.near=null}
         this.hitAttackTargets(part,target=>[0,...(this.arm.fx==="twin"?[1]:[])].some(lane=>{
           const rect=bodies.get(target);
           if(!rect)return false;
