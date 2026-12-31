@@ -54,14 +54,14 @@
         sign("sign-end",300,"升降籠：雙塔")]}),
 
     /* 疊石庭丙：起點一塊沒寫完的公告石碑擋著路（機關在 zone-ch1-teach.js），再踩著一起一落的肋骨台往上爬 */
-    "stack-r2":run("肋骨長階",3260,{
+    "stack-r2":run("肋骨長階",3260,{bg:"c1s-bg-tower",
       foes:["rubble","snakehead","boneguard","rollbug"],
       gaps:[{from:1300,to:1800},{from:2220,to:2700}],
       steps:[step(1320,1400,360),step(1600,1690,250),step(1810,2140,250),step(1960,2040,160),step(2380,2460,160),step(2500,2690,250),step(2710,3260,160)],
       goal:w=>w.solved.includes("stack-title")?"目標：爬到最高的肋骨台，搭升降籠":"目標：讓擋路的大石變回原來大小",
       intro:"公告石碑沒寫完，後面的字全變得跟標題一樣大。看看掉在地上的石塊。",
       things:[
-        mood("mood",0xff8a24,.24),
+        mood("mood",0xff8a24,.12),
         {type:"c1-ribs",id:"ribs",ribs:[1080,1520,1980,2440,2920],flames:[[1520,330,366],[1980,210,258],[2440,120,168],[2920,70,168]],say:"整排骨火亮了，升降籠就在前面！"},
         {type:"run-course",id:"course",waves:[
           {zone:[900,1048],mobs:[[1255,"rubble"]]},
@@ -79,14 +79,14 @@
         sign("sign-end",2990,"升降籠：倒塔",160,60)]}),
 
     /* 畫廊乙：從高處的包廂一路往下，頭上吊燈、牆上畫中人 */
-    "frames-r1":run("畫廊暗道",2600,{
+    "frames-r1":run("畫廊暗道",2600,{bg:"f-bg-gal-front",
       foes:["portrait","boneguard","rollbug"],
       gaps:[{from:1450,to:1590}],
       steps:[step(0,360,160),step(430,520,250),step(600,700,360),step(1720,1810,360),step(1850,1940,250),step(1990,2100,160)],
       goal:"目標：走下包廂，穿過暗道到升降籠",
       intro:"沒有人看守的暗廊。吊燈鬆了：打斷鏈子，可以砸中下面的怪。",
       things:[
-        mood("mood",0x4a0612,.56),
+        mood("mood",0x6a0a1a,.26),
         {type:"c1-gallery",id:"gallery",frames:[520,760,1040,1280,1560,1860,2200],wake:1100,say:"燈亮了：整面牆的畫框都是空的。畫裡的人呢？"},
         {type:"run-course",id:"course",waves:[
           {zone:[0,520],mobs:[[800,"portrait"]]},
@@ -100,13 +100,13 @@
         sign("sign-end",2440,"升降籠：描述對不上")]}),
 
     /* 畫廊丙：鏡子地板。地刺左右成對，倒影比本人快半拍 */
-    "frames-r2":run("倒影展廳",2600,{
+    "frames-r2":run("倒影展廳",2600,{bg:"f-wall-moon",
       foes:["portrait","boneguard","rollbug"],
       steps:[step(660,760,360),step(830,930,250),step(1010,1130,160),step(1210,1400,160),step(1480,1600,160),step(1690,1790,250),step(1860,1960,360)],
       goal:(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank")?"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱":room.s.hero.x>2500?"目標：回左邊搭升降籠":"目標：看著倒影走過地刺，到升降籠（再往右有寶箱）",
       intro:"地板亮得像鏡子。倒影裡的地刺，比上面的早半拍伸出來。",
       things:[
-        mood("mood",0x06244f,.5),
+        mood("mood",0x06244f,.22),
         {type:"c1-mirror",id:"mirror",frames:[620,980,1330,1680,2040],spikes:["sp1","sp2","sp3","sp4","sp5","sp6"]},
         {type:"run-course",id:"course",waves:[
           {zone:[0,330],mobs:[[640,"portrait"]]},
@@ -123,14 +123,14 @@
         sign("sign-end",2440,"升降籠：迴廊總圖"),sign("sign-doors",2730,"兩扇一樣的門 →")]}),
 
     /* 巨人乙：石巨人就在背後走。腳一踏，石頭落下 */
-    "giant-r1":run("巨人腳下",2800,{
+    "giant-r1":run("巨人腳下",2800,{bg:"c1g-bg-hall",
       foes:["rubble","boneguard","rollbug"],
       gaps:[{from:1100,to:1250},{from:1900,to:2050}],
       steps:[step(1330,1430,360),step(1470,1570,250),step(1610,1760,160)],
       goal:"目標：從巨人腳下穿過去，到右邊的升降籠",
       intro:"地面在震：石巨人就在背後。地上出現黑影，石頭就要掉下來了。",
       things:[
-        mood("mood",0x4a2606,.45),
+        mood("mood",0x6a3206,.2),
         {type:"c1-stomp",id:"stomp",x:1450,from:560,to:2350,period:3.4},
         {type:"run-course",id:"course",waves:[
           {zone:[0,520],mobs:[[780,"rubble"]]},
@@ -143,14 +143,14 @@
         sign("sign-end",2520,"升降籠：退件")]}),
 
     /* 巨人丙：由右往左。從工架跳下來，穿過一排吊石錘 */
-    "giant-r2":run("碎石工道",2800,{
+    "giant-r2":run("碎石工道",2800,{bg:"c1g-bg-works",
       foes:["rubble","boneguard","rollbug","snakehead"],
       gaps:[{from:2230,to:2380}],
       steps:[step(2430,2800,160),step(2330,2420,250),step(2140,2220,360),step(1400,1480,360),step(1260,1360,250),step(1020,1140,160)],
       goal:"目標：跳下工架，穿過吊石錘往左走",
       intro:"停工的石料道。吊石還在晃：數好節奏再穿過去。",
       things:[
-        mood("mood",0x6a4a12,.44),{type:"c1-works",id:"works",frames:[2620,1760,1180,480]},
+        mood("mood",0x7a5212,.18),{type:"c1-works",id:"works",frames:[2620,1760,1180,480]},
         {type:"run-course",id:"course",waves:[
           {zone:[1900,2300],mobs:[[1500,"rubble"]]},
           {zone:[1300,1700],mobs:[[1000,"rollbug"],snake(1100,300)]},
@@ -188,7 +188,7 @@
   };
   const join=(id,keys,sideChests)=>{
     const zone=Castle.zone(id);
-    Object.assign(zone.textures,{[BG]:"assets/hd94/bg/bonegorge.webp","z-chest-shut":chestAt.shut,"z-chest-open":chestAt.open},ART[id]);
+    Object.assign(zone.textures,{...(keys.some(k=>ZONES.rooms[k].bg===BG)?{[BG]:"assets/hd94/bg/bonegorge.webp"}:{}),"z-chest-shut":chestAt.shut,"z-chest-open":chestAt.open},ART[id]);
     /* 存檔與密語照這個順序記：只能往後接 */
     zone.chests.push(...keys.map(k=>k+"-chest"),...sideChests.map(([,c])=>c));
     for(const key of keys){
@@ -237,6 +237,9 @@
   retarget("stack-2","doneGoal",()=>"目標：跳過洞口往左走（往下是支線）");
   retarget("stack-6","goal",t=>t==="目標：往右走"?"目標：到崖上搭升降籠（往右是支線）":t);
 
+  const theme=(set,x,more)=>({type:"c1-theme",id:"theme-"+set+x,set,x,...more});
+  push("stack-1",theme("steles",820));push("stack-10",theme("nest",585));
+
   /* ---------- 懸門畫廊 ---------- */
   join("ch1-frames",["frames-r1","frames-r2"],[["frames-4","frames-4-chest"],["frames-7","frames-7-chest"]]);
   widen("ch1-frames","frames-2",1520);
@@ -253,6 +256,8 @@
     cage("to-frames8","up","frames-8","to-r2",2470,[2350,F])]);
   push("frames-2",sign("sign-r1",1330,"升降籠：畫廊暗道"),peek("peek",1450,"frames-4","支線 →：空畫框",170));
   push("frames-6",sign("sign-r2",1080,"倒影展廳 →"),peek("peek",390,"frames-7","支線 ↑：畫中門",170));
+  push("frames-1",theme("frames",1140));
+  push("giant-1",theme("parts",1290));push("giant-6",theme("parts",625));
   reward("frames-4",1880);
   reward("frames-7",2100);
   retarget("frames-2","doneGoal",()=>"目標：搭鹿島旁的升降籠（往右是支線）");

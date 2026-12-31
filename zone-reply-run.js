@@ -17,7 +17,7 @@ function replyRunRooms(){
       foes:["inkslime","grimoire","quill","gargoyle"],
       gaps:[{from:880,to:1640}],
       steps:[step(790,890,360),step(1120,1260,160),step(1510,1610,360),step(1700,2100,160)],
-      goal:"目標：爬過書架，往右走",
+      goal:"目標：爬過書架，搭高台上的升降籠",
       intro:"地板塌了一大段。書架撐不久，踩上去就往下一個跳。",
       entry:"to-2",
       things:[

@@ -302,7 +302,45 @@
     return {};
   }
 
-  for(const [type,part] of [["c1-sign",signPart],["c1-tablet",tabletPart],["c1-mood",moodPart],["c1-collapse",collapsePart],
+  /* {type:"c1-theme",set,x} 這一區的主題陳設：只是佈景，擺在人和石台後面，看得出這裡在講什麼 */
+  const carve=(s,x,y,text,size,color="#ffe2a0")=>s.add.text(x,y,text,{fontFamily:"ui-monospace,Menlo,Consolas,monospace",fontSize:size+"px",color,stroke:"#0b0816",strokeThickness:4,align:"center"}).setOrigin(.5).setDepth(2.46);
+  const prop=(s,key,x,bottom,h,tint=0xaab0c8)=>{
+    if(!has(s,key))return null;
+    const im=s.add.image(x,bottom,key).setOrigin(.5,1).setDepth(2.42).setTint(tint);return im.setScale(h/im.height);
+  };
+  const rope=(s,x,bottom)=>{const g=s.add.graphics().setDepth(2.41);
+    for(let y=0;y<bottom;y+=14){g.lineStyle(3,0x4b4a5c,1).strokeEllipse(x,y+7,y%28?5:9,15)}return g};
+  const THEME={
+    /* 疊石庭：大中小三塊刻字碑，字跟碑一起變小 */
+    steles(s,x){
+      for(const [dx,h,tag,size] of [[-88,206,"<h1>",28],[32,164,"<h2>",22],[124,124,"<h3>",17]]){
+        const im=prop(s,"c1-stele",x+dx,GROUND_Y+3,h);if(im)carve(s,x+dx,GROUND_Y-h*.58,tag,size)}
+    },
+    /* 疊石庭：大木框裡裝著一格一格的石頭 */
+    nest(s,x){
+      const im=prop(s,"c1s-frame-wide",x,GROUND_Y+3,170);if(!im)return;
+      im.setDisplaySize(330,176);carve(s,x,GROUND_Y-162,"<ul>",17);
+      for(const dx of [-78,0,78]){prop(s,"c1s-stone-small",x+dx,GROUND_Y-30,62);carve(s,x+dx,GROUND_Y-62,"<li>",15)}
+    },
+    /* 懸門畫廊：成排的畫框，有的掛著畫，有的空著，底下都釘一張描述牌 */
+    frames(s,x,d){
+      for(const [i,key] of (d.pics||["f-frame-empty","f-pic-bridge","f-frame-empty"]).entries()){
+        const cx=x+(i-1)*178,h=i===1?132:104,y=d.y??250;
+        if(!prop(s,key,cx,y+h/2,h))continue;
+        const card=prop(s,"f-card-blank",cx,y+h/2+50,38);
+        if(card){card.setDisplaySize(146,38);carve(s,cx,y+h/2+31,i===1?'alt="石橋"':'alt=""',18,"#2a2030").setStroke("#efe4c8",2)}
+      }
+    },
+    /* 石巨人之廳：還沒裝上去的頭、身、腳吊在鍊子上 */
+    parts(s,x){
+      for(const [dx,key,bottom,tag] of [[-150,"c1g-part-head",206,"<header>"],[0,"c1g-part-body",262,"<main>"],[150,"c1g-part-foot",318,"<footer>"]]){
+        const im=prop(s,key,x+dx,bottom,92,0xb8b2ac);if(!im)continue;
+        rope(s,x+dx-34,bottom-90);rope(s,x+dx+34,bottom-90);carve(s,x+dx,bottom+16,tag,17)}
+    }
+  };
+  function themePart(room,d){THEME[d.set](room.s,d.x,d);return {}}
+
+  for(const [type,part] of [["c1-theme",themePart],["c1-sign",signPart],["c1-tablet",tabletPart],["c1-mood",moodPart],["c1-collapse",collapsePart],
     ["c1-ribs",ribsPart],["c1-gallery",galleryPart],["c1-mirror",mirrorPart],["c1-stomp",stompPart],["c1-works",worksPart]])
     Castle.registerPart(type,part);
 })();

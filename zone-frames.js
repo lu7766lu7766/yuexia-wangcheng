@@ -227,7 +227,7 @@
     const taken=[],pouch={x1:0,y1:100,x2:150,y2:140},emblems=[]; /* pouch：左上的口袋字樣，只有島名要讓（浮雕是背景） */
     for(const o of Object.values(slots))if(o.h.kind==="frame"||o.h.kind==="card"){
       const y=frameY(o.h);taken.push({x1:o.x-70,y1:y-60,x2:o.x+70,y2:y+60});
-      if(o.desc){const b=o.desc.getBounds();taken.push({x1:b.x,y1:b.y,x2:b.right,y2:b.bottom})}
+      for(const t of [o.desc,o.wrap])if(t){const b=t.getBounds();taken.push({x1:b.x,y1:b.y,x2:b.right,y2:b.bottom})}
     }
     for(const b of barriers)taken.push({x1:b.x1-6,y1:86,x2:b.x2+6,y2:GROUND_Y}); /* 島名不壓在鎖鏈後面；浮雕本來就不會跨過兩座島的交界 */
     for(const p of def.platforms)if(p.y<=300&&p.id!=="step")taken.push({x1:X(p.x0)-24,y1:p.y-180,x2:X(p.x1)+24,y2:p.y+30});
@@ -396,7 +396,7 @@
           o.wrap?.setText(wrapCode(h,item));
           if(h.doorTo){
             const open=!!item&&spec(item).shows==="door";
-            o.glow.setAlpha(open?.6:0);o.dest.setVisible(open).setText(wayText(h,h.doorTo)).setColor(V.MARKS[def.islands[h.doorTo].mark].css);
+            o.glow.setAlpha(open?.6:0);slots.stairs?.desc?.setVisible(!open);o.dest.setVisible(open).setText(wayText(h,h.doorTo)).setColor(V.MARKS[def.islands[h.doorTo].mark].css);
           }
         }else if(h.kind==="card"){
           const good=h.id==="card1"?item==="litLamp":item==="fire";

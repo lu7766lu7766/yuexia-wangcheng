@@ -128,7 +128,7 @@ function cityRunRooms(){
           {zone:[400,560],mobs:[[985,"archer",false,{top:250}]]},
           {zone:[850,1100],mobs:[[1520,"raven",false,{top:160}],[2080,"raven",false,{top:160}]]},
           {zone:[2250,2560],mobs:[[2780,"raven",false,{top:300}],[2860,"archer"],[2950,"imp"]]}]},
-        {type:"run-blade",id:"blade1",x:1600,floor:250,y:-150,arc:16,period:2.6},
+        {type:"run-blade",id:"blade1",x:1645,floor:250,y:-150,arc:16,period:2.6},
         {type:"run-blade",id:"blade2",x:2000,floor:250,y:-150,arc:16,period:2.6,phase:.5},
         candle("a",330),candle("b",950,250),candle("c",1800,250),candle("d",2330,360),candle("e",2740),
         decor("banner",440,150),decor("brazier",2900),
