@@ -8838,8 +8838,9 @@ document.addEventListener("dblclick",e=>e.preventDefault());
    手機有時會把整頁捲開幾格，引擎量到的位置對不上就會每半秒重算、停不下來：順手捲回原位（正在打字時不動，鍵盤要推畫面） */
 let scaleFrame=0,scaleTimer=0;
 function fitScale(){
-  if((scrollX||scrollY)&&!isTyping())scrollTo(0,0);
-  if(phaserGame?.canvas)phaserGame.scale?.refresh();
+  if(!phaserGame?.canvas)return;
+  if((window.scrollX||window.scrollY)&&!isTyping())window.scrollTo(0,0);
+  phaserGame.scale?.refresh();
 }
 function refreshScale(){
   if(!scaleFrame)scaleFrame=requestAnimationFrame(()=>{scaleFrame=0;fitScale()});
