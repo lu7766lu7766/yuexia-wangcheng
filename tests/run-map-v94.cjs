@@ -34,7 +34,7 @@ async function open(t, { job = 'builder', foes = false, viewport = { width: 1280
         if (st.blade) return st.dir === 'left' ? x <= st.until : x >= st.until;
         return null;
       };
-      const rewind = x => { i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
+      const rewind = x => { stop(); i = 0; stage = 0; while (list[i]) { const st = list[i]; delete st.px; let done = passed(st, x);
         if (done === null) { const next = list.slice(i + 1).find(n => n.jump !== undefined || n.blade), dir = next?.dir === 'left' || list.some(n => n.dir === 'left') ? -1 : 1;
           done = st.to !== undefined ? (x - st.to) * dir >= 0 : !!next && passed(next, x); }
         if (!done) break; i++; } };
@@ -101,16 +101,19 @@ const R1_UP = [{ jump: 1025, until: 1100 }, { jump: 1145, until: 1270 }, { jump:
 const R2 = [{ to: 450 }, { wait: moverX('cartA', '<', 502) }, { to: 580 }, { wait: moverX('cartA', '>', 956) }, { to: 1085 },
   { wait: moverX('cartB', '<', 1122) }, { to: 1200 }, { wait: moverX('cartB', '>', 1336) }, { to: 1770 }, { jump: 1985, until: 2130 }, { jump: 2285, until: 2430 }, { to: 2930 }];
 const R2_UP = [{ jump: 585, until: 660 }, { jump: 705, until: 820 }, { jump: 865, until: 990 }];
+/* v95 豎坑與露台左右翻面：步驟照原本的寫，x 換成「房寬 − x」、方向對調 */
+const flip = (W, list) => list.map(st => ({ ...st, ...(st.to !== undefined && { to: W - st.to }),
+  ...(st.jump !== undefined && { jump: W - st.jump, dir: st.dir === 'left' ? 'right' : 'left' }),
+  ...(st.until !== undefined && { until: W - st.until }), ...(st.blade && { dir: st.dir === 'left' ? 'right' : 'left' }) }));
 /* 豎坑：先敲開石堆，再一層層上下 */
-const R3A = [{ to: 1080 }];
-const R3B = [{ to: 1345 }, { jump: 1370, until: 1440 }, { jump: 1505, until: 1630 }, { jump: 1688, until: 1810 }, { jump: 1885, until: 1960 },
-  { jump: 2015, until: 2120 }, { jump: 2188, until: 2290 }, { jump: 2348, until: 2460 }, { to: 2640 }];
-const R3C = [{ to: 2540 }, { jump: 2535, dir: 'left', until: 2480 }, { jump: 2505, until: 2610 }, { jump: 2650, until: 2710 }, { to: 2700 }];
-const R3_UP = [{ jump: 1885, until: 1960 }];
-const R4_UP = [{ jump: 2015, dir: 'left', until: 1930 }, { jump: 1868, dir: 'left', until: 1770 }, { jump: 1712, dir: 'left', until: 1560 },
-  { blade: 'blade1', dir: 'left', until: 1080 }, { jump: 1062, dir: 'left', until: 870 }, { blade: 'blade2', dir: 'left', until: 520 }, { jump: 495, dir: 'left', until: 390 }, { to: 340 }];
+const R3A = flip(2800, [{ to: 1080 }]);
+const R3B = flip(2800, [{ to: 1345 }, { jump: 1370, until: 1440 }, { jump: 1505, until: 1630 }, { jump: 1688, until: 1810 }, { jump: 1885, until: 1960 },
+  { jump: 2015, until: 2120 }, { jump: 2188, until: 2290 }, { jump: 2348, until: 2460 }, { to: 2640 }]);
+const R3C = flip(2800, [{ to: 2540 }, { jump: 2535, dir: 'left', until: 2480 }, { jump: 2505, until: 2610 }, { jump: 2650, until: 2710 }, { to: 2700 }]);
+const R4_UP = flip(2400, [{ jump: 2015, dir: 'left', until: 1930 }, { jump: 1868, dir: 'left', until: 1770 }, { jump: 1712, dir: 'left', until: 1560 },
+  { blade: 'blade1', dir: 'left', until: 1080 }, { jump: 1062, dir: 'left', until: 870 }, { blade: 'blade2', dir: 'left', until: 520 }, { jump: 495, dir: 'left', until: 390 }, { to: 340 }]);
 /* 露台西側掉到地面：踩矮台爬得回擺錘那一層 */
-const R4_BACK = [{ to: 900 }, { jump: 905, until: 970 }, { jump: 990, until: 1080 }];
+const R4_BACK = flip(2400, [{ to: 900 }, { jump: 905, until: 970 }, { jump: 990, until: 1080 }]);
 const exitTo = async (page, room, from) => {
   const at = await run(page, ([r, f]) => Castle.openings(r).find(o => o.to === f), [room, from]);
   await jump(page, room, at.id);
@@ -170,7 +173,7 @@ for (const job of JOBS) test('主線走得通（' + job + '，無道具、不解
   await route(page, 'map-r1', R1, '水晶礦道'); await jumpUp(page, 'map-r2');
   await route(page, 'map-r2', R2, '斷軌懸橋'); await run(page, () => { bot.right = true; }); await page.waitForFunction(() => battleScene.quest.key !== 'map-r2' || battleScene.passageSlide, null, { polling: 'raf' }); await run(page, () => stop()); await inRoom(page, 'map-5'); /* v95 橋盡頭掉下缺口 */
   await exitTo(page, 'map-r3', 'map-6');
-  await route(page, 'map-r3', R3A, '豎坑石堆前'); await attack(page, 1, 'map-web');
+  await route(page, 'map-r3', R3A, '豎坑石堆前'); await attack(page, -1, 'map-web');
   await route(page, 'map-r3', R3B, '蛛網豎坑'); await route(page, 'map-r3', R3C, '右端石台'); await jumpUp(page, 'map-8'); /* v95 */
   assert.equal(await run(page, () => zoneWorld('pro-03').solved.some(f => ['map-3', 'map-4', 'map-7', 'map-wall'].includes(f))), false);
 });
@@ -180,28 +183,28 @@ test('支線與密境：礦道往右進轉盤間；敲開裂牆進觀星露台�
   await solve(page, ['map-2']);
   await jump(page, 'map-r1'); await exitRight(page, 'map-3');
   await put(page, 90); await walkOut(page, 'left', 'map-r1');
-  await jump(page, 'map-r3'); await put(page, 260); await page.waitForTimeout(200); await attack(page, -1, 'map-wall');
-  await walkOut(page, 'left', 'map-r4');
-  await walkOut(page, 'right', 'map-r3');
+  await jump(page, 'map-r3'); await put(page, 2540); await page.waitForTimeout(200); await attack(page, 1, 'map-wall');
+  await walkOut(page, 'right', 'map-r4');
+  await walkOut(page, 'left', 'map-r3');
 });
 
 for (const job of JOBS) test('上路（' + job + '）：四個高處寶箱不靠二段跳拿得到', { timeout: 300000 }, async t => {
   const page = await open(t, { job });
-  for (const [room, x, y, steps] of [['map-r1', 990, 470, R1_UP], ['map-r2', 545, 470, R2_UP], ['map-r3', 1850, 160, null], ['map-r4', 2150, 470, R4_UP]]) {
+  for (const [room, x, y, steps] of [['map-r1', 990, 470, R1_UP], ['map-r2', 545, 470, R2_UP], ['map-r3', 950, 160, null], ['map-r4', 250, 470, R4_UP]]) {
     await jump(page, room); await put(page, x, y); await page.waitForTimeout(150);
     if (steps) await route(page, room, steps, room + ' 上路');
-    else await put(page, 1960, 250);
+    else await put(page, 840, 250);
     const at = await run(page, () => { const c = battleScene.quest.things.find(t => t.def.type === 'run-mapchest').def; return [Math.abs(battleScene.hero.x - c.x), Math.abs(battleScene.hero.body.bottom - (c.base ?? GROUND_Y))]; });
     assert.ok(at[0] < 110 && at[1] < 20, room + ' 站得到寶箱前 ' + at);
   }
-  await put(page, 800); await page.waitForTimeout(150); await route(page, 'map-r4', R4_BACK, '露台地面爬回去');
+  await put(page, 1600); await page.waitForTimeout(150); await route(page, 'map-r4', R4_BACK, '露台地面爬回去');
   assert.ok(await run(page, () => Math.abs(battleScene.hero.body.bottom - 250) < 8), '回到上層');
 });
 
 test('寶箱：走到前面按上拿得到；兩段路的支線獎勵要解開才打得開', { timeout: 120000 }, async t => {
   const page = await open(t);
   const take = async (room, x, y) => { await jump(page, room); await put(page, x, y); await page.waitForTimeout(500); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(900); };
-  await take('map-r1', 1470, 160); await take('map-r3', 1980, 250);
+  await take('map-r1', 1470, 160); await take('map-r3', 820, 250);
   assert.deepEqual(await run(page, () => zoneWorld('pro-03').chests.filter(c => c.startsWith('map-r')).sort()), ['map-r1-chest', 'map-r3-chest']);
   await take('map-4', 1600, 470);
   assert.equal(await run(page, () => zoneWorld('pro-03').chests.includes('map-4-chest')), false);

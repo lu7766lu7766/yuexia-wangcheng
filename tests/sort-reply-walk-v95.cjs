@@ -80,7 +80,7 @@ test('資料：分揀室、回信室沒有升降籠，缺口互相接得上', as
   const page = await open(t);
   const r = await run(page, () => ({
     ride: ['pro-04', 'pro-05'].flatMap(z => Object.keys(Castle.zone(z).rooms).flatMap(k => Castle.openings(k).filter(o => o.pass === 'ride').map(o => k + '.' + o.id))),
-    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)),
+    check: Castle.check(),
     pending: Castle.pending
   }));
   assert.deepEqual(r.ride, []);

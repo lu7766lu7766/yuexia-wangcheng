@@ -1048,7 +1048,7 @@ test('複驗附 慢載 550 毫秒：缺口座標在拍舊房畫面的那一格�
 test('複驗7 左右偏移很大時，房外的石牆蓋滿可視範圍（手機）', { timeout: 240000 }, async t => {
   const page = await open(t, { mobile: true });
   await solve(page, 'pro-05', ['reply-ambush']); await grant(page, 'airJump');
-  assert.deepEqual(await run(page, () => { Castle.openings('reply-6').find(o => o.id === 'to-reply7').x = 1060; return Castle.check(); }), []);
+  assert.deepEqual(await run(page, () => { Castle.openings('reply-7').find(o => o.id === 'to-reply6').x = 1400; return Castle.check(); }), []);
   for (const [from, at, to] of [['reply-7', 'to-reply6', 'reply-6'], ['reply-6', 'to-reply5', 'reply-7']]) {
     await enter(page, from, at);
     const r = await run(page, to => new Promise(done => {
@@ -1198,7 +1198,7 @@ test('範例 17.2 缺口：跳上去、走回來掉下去', { timeout: 180000 },
 
 test('範例 17.3 石台：一直在的、旗標字串、自訂條件', { timeout: 180000 }, async t => {
   const page = await example(t, 'steps');
-  await enter(page, 'trunk-hall', 'from-west');
+  await sealFloor(page); await enter(page, 'trunk-hall', 'from-west'); /* 大廳地板兩個缺口先蓋起來：這條只看石台 */
   const on = () => run(page, () => battleScene.quest.passage.steps.map(s => s.on));
   assert.deepEqual(await on(), [true, false, false]);
   await walk(page, 1500); await hop(page, 1340, 360);
@@ -1289,17 +1289,18 @@ test('範例 17.5 高低出口與鐵柵：沒過考驗走不過、高台出口�
 test('範例 17.6 跨區捷徑：追逐完成前鐵板蓋著；走一次打通、舊旗標一起寫、反向走得回來', { timeout: 240000 }, async t => {
   const page = await example(t, 'shortcut');
   const flags = () => run(page, () => [zoneWorld('pro-05').short.includes('trunk'), zoneWorld('pro-05').solved.includes('reply-short')]);
-  const passable = () => run(page, () => Passage.passable(Castle.openings('trunk-upper').find(o => o.to === 'reply-1'), 'trunk-upper'));
+  const passable = () => run(page, () => Passage.passable(Castle.openings('trunk-upper').find(o => o.id === 'short-reply'), 'trunk-upper'));
   await enter(page, 'reply-1', 'to-trunk');
   await walk(page, 560); await walk(page, 700); await page.waitForTimeout(900);
   assert.equal((await where(page)).room, 'reply-1', '追逐沒完成就下去了');
   assert.deepEqual(await flags(), [false, false]); assert.equal(await passable(), false, '沒打通就能從主幹上來');
-  await solve(page, 'pro-05', ['reply-8']);
-  await walk(page, 560);
+  await run(page, () => QuestUi.open && QuestUi.close()); /* 第一次走進來提燈少女會說話 */
+  await walk(page, 560); /* 缺口打開時人不可以正站在上面，先退開 */
+  await solve(page, 'pro-05', ['reply-8']); await page.waitForTimeout(600);
   await page.keyboard.down('ArrowRight'); await toRoom(page, 'trunk-upper'); await page.keyboard.up('ArrowRight'); await arrived(page); await quiet(page);
   assert.deepEqual(await flags(), [true, true]);
   /* 落在頂口正下方那一階：走下來，再沿三階石台跳回去 */
-  await settled(page, 'trunk-upper'); await walk(page, 750);
+  await settled(page, 'trunk-upper'); await walk(page, 380);
   await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3);
   await walk(page, 750); await hop(page, 640, 360); await hop(page, 500, 250); await hop(page, 640, 140);
   await jumpOut(page, 'reply-1');

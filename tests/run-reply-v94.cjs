@@ -46,7 +46,7 @@ test('資料：Castle.check() 為空；四間跑圖房登記好', async t => {
   const page = await open(t);
   const r = await run(page, rooms => ({
     /* v95：主幹兩台捷徑籠由主控在 trunk.js 拿掉；只略過那兩個開口的訊息 */
-    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), built: rooms.filter(k => Castle.roomDef(k)?.built),
+    check: Castle.check(), built: rooms.filter(k => Castle.roomDef(k)?.built),
     cells: rooms.map(k => !!Castle.zone('pro-05').rooms[k]?.grid),
     blocked: Castle.openings('reply-2').find(o => o.id === 'to-reply3').to + ' ' + Castle.openings('reply-3').find(o => o.id === 'to-reply2').to
   }), RUN);

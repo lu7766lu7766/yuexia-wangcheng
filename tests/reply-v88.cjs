@@ -157,8 +157,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
     };
   });
   assert.equal(r.ok, true);
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.errs.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), []);
+  assert.deepEqual(r.errs, []);
   assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-r1', 'reply-r2', 'reply-r3', 'reply-r4']); /* v94 ＋四間跑圖房 */
   assert.equal(r.boundsOk, true);
   assert.deepEqual(r.r9Grid, { x: 5, y: -5, w: 1, h: 1 }); /* v95 守衛房排到失控長廊右邊 */

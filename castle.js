@@ -92,6 +92,7 @@ const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
 /* 上下的缺口：站在缺口底下，對面那一間就要在頭上（或腳下）那一直行。
    把缺口的位置換算成大地圖上的直行，差太多就回傳說明（一直行約一個畫面寬） */
 const CASTLE_COL={edge:.25,off:1};
+const CASTLE_TEX_CAP=164.5*1048576; /* 貼圖記憶體預算（手機上限 170 MiB，留一點餘裕） */
 const castleOffset=(key,grid,op,to)=>{
   if(op.dir!=="up"&&op.dir!=="down"||op.pass===undefined||op.pass==="boat"||!Number.isFinite(op.x))return "";
   const wide=k=>(typeof ZONES!=="undefined"&&ZONES.rooms[k]?.width)||1170,at=grid.x+op.x/wide(key)*grid.w,t=to.grid;
@@ -720,6 +721,20 @@ const Castle={
       if(/^foe-.*-s$/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);
       else scene.dropTexture(k);
     }
+    /* 守衛廳要擺主角整套招式和大守衛，用不到能力道具圖和畫裡的對面：直接放掉 */
+    if(zr?.arena)for(const k of scene.textures.getTextureKeys().slice())if(!keep.has(k)&&/^(ab92-|f-beyond-)/.test(k))scene.dropTexture(k);
+    this.trimTextures(scene,toKey,/^(foe-.*-s|ab92-|f-beyond-)/); /* 新房還沒蓋，這些放掉很安全 */
+  },
+  /* 隔壁房的小怪、能力道具圖、畫裡的對面留著是為了走過去不必等；超過手機的貼圖預算就放掉這一間用不到的（走過去前會再載、再畫） */
+  trimTextures(scene,roomKey,spare){
+    let bytes=this.textureBytes(scene);
+    if(bytes<=CASTLE_TEX_CAP)return;
+    const own=new Set(this.roomTextures(roomKey).map(([k])=>k));
+    for(const k of scene.textures.getTextureKeys().slice()){
+      if(own.has(k)||!spare.test(k))continue;
+      if(/^foe-/.test(k)&&scene.dropFoeTexture)scene.dropFoeTexture(k);else scene.dropTexture(k);
+      if((bytes=this.textureBytes(scene))<=CASTLE_TEX_CAP)return;
+    }
   },
   releaseZoneTextures(scene,fromZoneId,toZoneId){
     if(!scene?.textures||!fromZoneId||fromZoneId===toZoneId)return;
@@ -777,11 +792,12 @@ const Castle={
     const origin=scene.quest;
     if(!origin||origin._disposed||(walkOnly&&origin.key!==roomKey))return;
     if(walkOnly&&typeof ZONES!=="undefined"&&ZONES.rooms[roomKey]?.arena)return;
+    if(walkOnly)this.trimTextures(scene,roomKey,/^foe-.*-s$/); /* 房間蓋好、畫完之後再量一次（只有隔壁的小怪圖確定沒人在用） */
     const gen=CastleRun.prefetchGen,myZone=this.zoneOf(roomKey);
     const ops=[...this.openings(roomKey)];
     if(walkOnly)ops.sort((a,b)=>(a.dir==="left"?1:0)-(b.dir==="left"?1:0));
     let budget=walkOnly?this.textureBytes(scene):0;
-    const CAP=164.5*1048576,LOAD_CAP=165.5*1048576;
+    const CAP=CASTLE_TEX_CAP,LOAD_CAP=CASTLE_TEX_CAP+1048576;
     for(const op of ops){
       if(!op.to||op.arriveOnly||(walkOnly&&op.kind==="door"))continue;
       const def=this.roomDef(op.to);

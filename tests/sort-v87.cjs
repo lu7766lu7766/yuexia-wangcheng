@@ -181,8 +181,7 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]),
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.check.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), []);
+  assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
   assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');

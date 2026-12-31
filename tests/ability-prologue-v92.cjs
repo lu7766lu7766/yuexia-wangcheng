@@ -404,7 +404,7 @@ test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途�
   await give(page, 'bat');
   /* 沒魔／中途沒魔 */
   assert.equal(await run(page, () => { T.put(600); return T.form('蝙蝠', 0); }), '人');
-  assert.ok(await run(page, () => { T.put(640); T.step(5); return battleScene.mana; }) >= 60, '回魔光');
+  assert.ok(await run(page, () => { T.put(560); T.step(5); return battleScene.mana; }) >= 60, '回魔光');
   r = await run(page, () => { T.put(428); T.form('蝙蝠', 11); BattleInput.axisY = -1; T.go(-1, 30); /* 從通風口左邊起飛 */ T.step(90); BattleInput.axisY = 0; T.step(90); return T.at(); });
   assert.ok(!r.done && r.form === '人', '中途沒魔 ' + JSON.stringify(r));
   /* 飛到記號；飛行中按上不進門 */

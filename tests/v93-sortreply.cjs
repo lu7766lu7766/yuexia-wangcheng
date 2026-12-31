@@ -155,8 +155,7 @@ test('分揀室資料：Castle.check() 空、Castle.pending 空、下排無 tele
     oldAliasWest: ZONES.rooms['trunk-west'].alias['door-pro-04'],
     oldAliasSort1: ZONES.rooms['sort-1'].alias['door-pro-04'],
   }));
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.check.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), [], 'Castle.check() 應為空');
+  assert.deepEqual(r.check, [], 'Castle.check() 應為空');
   assert.deepEqual(r.pending, [], 'Castle.pending 應清空');
   assert.deepEqual(r.tele, [], '分揀室不可有 teleport');
   assert.deepEqual(r.sortDoorX, [[2, 34], [3, 34], [4, 34], [5, 34], [7, 1666], [8, 1666]], 'sort-2~5 擋板在 x34，sort-7/8 在右側');
