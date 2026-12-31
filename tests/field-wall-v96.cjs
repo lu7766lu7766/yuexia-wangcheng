@@ -58,12 +58,16 @@ for (const [job, phone] of [['builder', false], ['mechanic', true], ['appraiser'
   await hop(page, 2440, 2580, 360); await hop(page, 2640, 2800, 250); await hop(page, 2520, 2680, 140);
   await page.keyboard.down('Space'); await inRoom(page, 'outerwall').finally(() => page.keyboard.up('Space'));
   /* 進門看得到寶箱，但從地面跳不上去 */
-  assert.equal(await page.evaluate(() => battleScene.ledges.find(p => p.top === 240 && p.x1 === 2280) && GROUND_Y - 240 > 200), true);
+  assert.equal(await page.evaluate(() => battleScene.ledges.find(p => p.top === 240 && p.x1 === 2350) && GROUND_Y - 240 > 200), true);
   await walk(page, 820); await hop(page, 640, 780, 355); await hop(page, 440, 580, 240); await hop(page, 300, 430, 120);
   await walk(page, 1500); assert.ok(await page.evaluate(() => battleScene.quest.things.find(t => t.def.id === 'shade').shade.alpha < .3), '走進暗道看得到裡面');
   await walk(page, 1600); await act(page);
   await page.waitForFunction(() => zoneWorld('pro-01').chests.includes('wall-tunnel'), null, { timeout: 4000 });
-  await walk(page, 2210); await hop(page, 2480, 2620, 10); await hop(page, 2680, 2820, -100); await hop(page, 2440, 2600, -230); await hop(page, 2200, 2300, -230);
+  /* 右端的缺口：先掉到寶箱 A，拿完從底層再繞上來太遠，所以寶箱台要跳得回中層 */
+  await walk(page, 2410); await page.waitForFunction(() => battleScene.hero.body.blocked.down); assert.equal((await pos(page))[2], 240, '缺口底下就是寶箱台');
+  await walk(page, 2420); await act(page); await page.waitForFunction(() => zoneWorld('pro-01').chests.includes('wall-ledge'), null, { timeout: 4000 });
+  await hop(page, 2230, 2330, 120); await walk(page, 2322);
+  await hop(page, 2480, 2620, 10); await hop(page, 2680, 2820, -100); await hop(page, 2440, 2600, -230); await walk(page, 2455); await hop(page, 2200, 2300, -230);
   assert.ok(await page.evaluate(() => battleScene.cameras.main.scrollY < -300), '鏡頭跟到最上層');
   await walk(page, 1690);
   /* 吊台靠過來再上去 */

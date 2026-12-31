@@ -62,9 +62,9 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
   ZONES.rooms[F.room]={name:"城牆外壁",width:3000,rise:560,bg:"z-bg-rampart",bgTop:true,ledge:"stone",hints:[],gaps:[],
     foes:["hound","archer","raven","skeleton"],
     platforms:[
-      step(2280,2400,240), /* 進門就看得到的寶箱：從中層右端跳下來才踩得到 */
+      step(2350,2490,240), /* 進門就看得到的寶箱：在中層右端的缺口正下方，沒跳過去就會踩到它 */
       step(640,780,355),step(440,580,240), /* 左邊往上 */
-      step(300,2240,M),
+      step(300,2340,M),
       step(1130,1880,U), /* 暗道頂上的鷹架 */
       step(2480,2620,M-110),step(2680,2820,M-220),step(2440,2600,T), /* 右邊往上 */
       step(1660,2300,T),step(300,1380,T)],
@@ -72,7 +72,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
     intro:"城牆外面搭著三層鷹架。左邊地板有一道鐵柵，絞盤的鏈子一路通到最上面。",
     things:[
       {type:"run-veil",id:"veil",tint:0x071233,alpha:.2,fog:0x6f8fd8,fogAlpha:.3},
-      {type:"field-frame",id:"frame",posts:[320,980,1910,2230,2610],top:T},
+      {type:"field-frame",id:"frame",posts:[320,980,1910,2320,2610],top:T},
       {type:"field-shade",id:"shade",x1:1130,x2:1880,y1:U+22,y2:M+2},
       {type:"run-course",id:"course",waves:[
         {zone:[2150,2560],y:[380,600],mobs:[[1900,"hound"],[1720,"skeleton"],[1560,"archer"]]},
@@ -84,7 +84,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
       {type:"run-mover",id:"cradle",x1:1420,x2:1550,top:T,to:{x:100},period:1.8,pause:.8},
       candle("a",2860),candle("b",1300),candle("c",700),candle("d",420,M),candle("e",1240,M),candle("f",1780,M),candle("g",2060,M),candle("h",2200,T),candle("i",1100,T),candle("j",480,T),
       decor("brazier",2900),decor("brazier",860,M),decor("banner",2100,T+30),decor("banner",760,T-150),decor("brazier",560,T),
-      chest(F.chests[0],2340,240),chest(F.chests[1],1600,M),chest(F.chests[2],420,T),
+      chest(F.chests[0],2420,240),chest(F.chests[1],1600,M),chest(F.chests[2],420,T),
       {type:"field-winch",id:"winch",x:340,base:T,flag:F.flag,say:"鏈子一路往下滑：底下那道鐵柵開了。"},
       {type:"zone-sign",id:"sign-in",x:2560,text:"← 往上的路在左邊"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-01");
