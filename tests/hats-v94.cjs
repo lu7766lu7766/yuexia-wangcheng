@@ -1,5 +1,6 @@
 /* v94 衣裝的帽子：六個角色每一格都有頭部位置；穿上黃小鴨雨衣後，帽子每格跟著頭（站、跑、跳、攻擊、受傷、倒下）；
-   變身收起、脫掉放掉貼圖、裝備畫面的人偶也戴、缺圖不當機。 */
+   變身收起、脫掉放掉貼圖、裝備畫面的人偶也戴、缺圖不當機。
+   兔子拖鞋穿在腳上跟著每一格走；每一件裝備穿上，場景裡和人偶上都看得出變化（新增裝備漏做會在這裡沒過）。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -221,4 +222,123 @@ test('帽子圖沒載到：不顯示、不當機，裝備畫面照常', { timeou
     let n = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) n++;
     return [battleScene.heroHat.visible, battleScene.textures.exists('hat-duck'), n > 2000];
   }), [false, false, true]);
+});
+
+test('兔子拖鞋：六位每一格都穿在腳上；躺平也穿著；脫掉放掉貼圖', { timeout: 420000 }, async t => {
+  const page = await open(t);
+  for (const [job, gender] of ROSTER) {
+    await start(page, job, gender, { duck: false });
+    const who = job + ' ' + gender;
+    await page.evaluate(() => { S.loot.own.push('b-slip'); wearGear('b-slip', 'boots'); battleScene.applyGear(); battleScene.warmAirAttack(); HeroDown.warm(battleScene); });
+    await page.waitForFunction(() => battleScene.airAttackArt && HeroDown.ready(battleScene) && battleScene.textures.exists('shoe-slipper'), null, { timeout: 30000 });
+    const r = await page.evaluate(() => {
+      const s = battleScene, v = s.heroVisual, art = s.cfg.sheet.slice(5), sheet = s.cfg.sheet, bad = [];
+      const keys = { idle: sheet, hurt: sheet + '-hurt-sheet', jump: s.heroJumpSheet, air: s.airAttackArt.key, down: sheet + '-down', guard: s.heroGuard, charge: s.heroCharge };
+      let feet = 0, hidden = 0;
+      for (const [action, rows] of Object.entries(FOOT_ANCHORS[art])) {
+        const key = keys[action] ?? 'hero42-' + art + '-' + action, z = action === 'air' ? .5 : 1;
+        if (rows.length !== HEAD_ANCHORS[art][action].length) bad.push([action, '格數不對', rows.length]);
+        rows.forEach((row, i) => {
+          const fr = s.textures.getFrame(key, rows.length > 1 ? i : undefined);
+          for (const a of row) {
+            if (!a) continue;
+            const x = a[0] * z, y = a[1] * z, reach = Math.abs(a[3]) * z * .4;
+            let on = false; /* 腳踝附近一定有人（不是標到空白處） */
+            for (let dx = -reach; dx <= reach && !on; dx += 3) for (let dy = -reach; dy <= reach && !on; dy += 3) on = s.textures.getPixelAlpha(Math.round(x + dx), Math.round(y + dy), key, fr.name) > 100;
+            if (!on || !(Math.abs(a[3]) >= 20 && Math.abs(a[3]) <= 70)) bad.push([action, i, a]);
+          }
+          if (action === 'down') return; /* 躺平走 HeroDown，下面量 */
+          s.setHeroFrame(key, rows.length > 1 ? i : '__BASE');
+          for (const face of [1, -1]) {
+            s.face = face; s.heroVisualFrame = null; s.atkPoseUntil = 0; s.syncHeroVisual();
+            const f = v.flipX ? -1 : 1, c = Math.cos(v.rotation), n = Math.sin(v.rotation);
+            row.forEach((a, k) => {
+              const im = s.heroShoes[k];
+              if (!a) { hidden++; if (im.visible) bad.push([action, i, k, '看不到的腳不該有鞋']); return; }
+              const dx = (a[0] * z - v.displayOriginX) * v.scaleX * f, dy = (a[1] * z - v.displayOriginY) * v.scaleY;
+              const off = Math.hypot(im.x - (v.x + dx * c - dy * n), im.y - (v.y + dx * n + dy * c)) * s.cameras.main.zoom;
+              feet++;
+              if (!im.visible || im.texture.key !== 'shoe-slipper' || off > 3 || Math.sign(im.scaleX) !== f * Math.sign(a[3])) bad.push([action, i, k, face, im.visible, off, im.scaleX]);
+            });
+          }
+        });
+      }
+      s.face = 1; s.restoreHeroIdle();
+      return { bad: bad.slice(0, 8), feet, hidden };
+    });
+    assert.deepEqual(r.bad, [], who);
+    assert.ok(r.feet > 150, who + ' ' + JSON.stringify(r));
+    /* 倒下 */
+    await page.evaluate(() => { window.__fall ||= SaveLamp.fall; SaveLamp.fall = (s, quick, done) => { window.__rise = done; }; const s = battleScene; s.invulnUntil = 0; s.gear.dodge = 0; s.hurtHero(99999, s.hero.x + 40); });
+    await page.waitForFunction(() => battleScene.downed?.lying && battleScene.heroShoes.some(im => im.visible && im.depth > battleScene.fallFx.veil.depth), null, { timeout: 30000 });
+    await page.evaluate(() => { SaveLamp.fall = window.__fall; window.__rise(); });
+    await page.waitForFunction(() => !battleScene.dead && !battleScene.downed, null, { timeout: 30000 });
+    assert.deepEqual(await page.evaluate(() => { wearGear('b0', 'boots'); battleScene.applyGear(); return [battleScene.heroShoes.some(im => im.visible), battleScene.textures.exists('shoe-slipper')]; }), [false, false], who + ' 脫掉');
+    t.diagnostic(`${who} 量了 ${r.feet} 隻腳`);
+  }
+});
+
+test('其他靴子：站著時腳尖亮同色的邊，跑起來和跳起來收起', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await start(page, 'mechanic', '男版', { duck: false });
+  await page.evaluate(() => { S.loot.own.push('b-wind'); wearGear('b-wind', 'boots'); battleScene.applyGear(); });
+  const shoes = () => page.evaluate(() => battleScene.heroShoes.filter(im => im.visible).map(im => [im.texture.key, im.tintTopLeft]));
+  await page.waitForFunction(() => battleScene.heroShoes[0].visible, null, { timeout: 10000 });
+  assert.deepEqual(await shoes(), Array(2).fill(['toe-glint', await page.evaluate(() => gearById('b-wind').tone)]));
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400);
+  assert.deepEqual(await shoes(), [], '跑動時只留腳邊光點');
+  await page.keyboard.up('ArrowRight'); await page.waitForTimeout(500);
+  await page.keyboard.press('Space', { delay: 120 }); await page.waitForTimeout(200);
+  assert.deepEqual(await shoes(), [], '空中不亮');
+});
+
+test('每一件裝備穿上，場景裡和裝備畫面的人偶都看得出變化', { timeout: 600000 }, async t => {
+  const page = await open(t);
+  const items = await page.evaluate(() => GEAR.filter(g => !g.base).map(g => ({ id: g.id, slot: g.slot, job: g.job || '' })));
+  assert.ok(items.length > 40);
+  const failed = [];
+  for (const job of ['builder', 'mechanic', 'appraiser']) {
+    /* 衣裝的換色跟職業有關，三個職業都量；其他不分職業的量一次就夠 */
+    const mine = items.filter(g => g.job === job || g.slot === 'outfit' || (!g.job && job === 'mechanic'));
+    await start(page, job, '女版', { duck: false });
+    await page.evaluate(() => grantAbility('airJump', 'test')); /* 月影之靴要先拿到能力才穿得上 */
+    /* 換成只穿基本裝備再穿上指定那一件 */
+    const wear = id => page.evaluate(id => {
+      Object.assign(S.loot.wear, { outfit: 'o0', boots: 'b0', charm: null, aura: null }); S.loot.wear.weapon[S.job] = 'w-' + S.job + '-0';
+      if (id) { const g = gearById(id); if (!S.loot.own.includes(id)) S.loot.own.push(id); if (g.slot === 'weapon') S.loot.wear.weapon[S.job] = id; else S.loot.wear[g.slot] = id; }
+      battleScene.applyGear();
+    }, id);
+    /* 場景裡看得見的東西：手上的武器、衣服顏色、帽子、靴子、光靈、頭環 */
+    await page.evaluate(() => {
+      window.look = () => {
+        const s = battleScene, cloth = s.heroVisual.pipeline?.name === 'HeroCloth' ? s.renderer.pipelines.get('HeroCloth').cloth : null;
+        const layer = im => im?.visible ? [im.texture.key, im.tintTopLeft] : null;
+        return JSON.stringify([s.weaponKey, s.heroWeapon.visible, cloth, layer(s.heroHat), ...s.heroShoes.map(layer), layer(s.heroSpirit), s.heroHalo.visible ? s.heroHalo.tintTopLeft : null]);
+      };
+    });
+    const doll = () => page.evaluate(async () => {
+      renderEquip(); await drawDoll();
+      const c = document.getElementById('gearDoll'); return Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+    }).then(a => Uint8Array.from(a));
+    await wear(null);
+    await page.waitForFunction(() => battleScene.heroWeapon.visible, null, { timeout: 30000 });
+    await page.waitForTimeout(300);
+    const plain = await page.evaluate(() => look()), bare = await doll();
+    for (const g of mine) {
+      await wear(g.id);
+      const ready = await page.waitForFunction(([g, plain]) => {
+        const s = battleScene;
+        if (g.slot === 'weapon' && s.weaponKey !== weaponTexture(g.id, s.cfg.sheet)) return false;
+        if (g.slot === 'charm' && !(s.heroSpirit.visible && s.heroSpirit.texture.key === 'spirit-' + g.id)) return false;
+        return look() !== plain;
+      }, [g, plain], { timeout: 8000 }).then(() => true, () => false);
+      if (!ready) failed.push(g.id + ' 場景沒變化');
+      const now = await doll();
+      let n = 0;
+      for (let i = 0; i < now.length; i += 4) if (Math.abs(now[i] - bare[i]) + Math.abs(now[i + 1] - bare[i + 1]) + Math.abs(now[i + 2] - bare[i + 2]) + Math.abs(now[i + 3] - bare[i + 3]) > 36) n++; /* 墨黑夜衣是藍披風變黑，差距不大但看得出來 */
+      if (n < 40) failed.push(`${g.id} 人偶沒變化（${n}）`);
+    }
+    t.diagnostic(`${job}：量了 ${mine.length} 件`);
+  }
+  assert.deepEqual(failed, []);
 });

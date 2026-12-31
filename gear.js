@@ -87,7 +87,7 @@ const GEAR=[
  {id:"b-cobble",slot:"boots",rare:2,name:"碎石綁腿",ch:"ch1",icon:"hd90/gear/i-b-cobble",how:"第一次打贏「疊石庭」守衛",good:"跳起來攻擊 +25%、移動 +8%",tone:0xcbbfa0,mod:{air:.25,speed:1.08}},
  /* 懸門畫廊 */
  {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd90/gear/i-c-nameplate",drop:{"ch1-frames":20},good:"暴擊 +8%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.08,cost:.8,xp:.15}},
- {id:"o14",slot:"outfit",rare:2,name:"畫廊守夜衣",ch:"ch1",icon:"hd90/gear/i-o14",how:"第一次打贏「懸門畫廊」守衛",good:"移動 +8%、被打時偶爾滑開",dye:[190,.55,1.05],mod:{speed:1.08,dodge:.12}},
+ {id:"o14",slot:"outfit",rare:2,name:"畫廊守夜衣",ch:"ch1",icon:"hd90/gear/i-o14",how:"第一次打贏「懸門畫廊」守衛",good:"移動 +8%、被打時偶爾滑開",dye:[190,.45,1.6],mod:{speed:1.08,dodge:.12}},
  {id:"a-gild",slot:"aura",rare:2,name:"鎏金畫框",ch:"ch1",icon:"hd90/gear/i-a-gild",how:"第一次打贏「懸門畫廊」守衛",good:"魔法 +20%、每秒回魔 +2",tone:0xf0d27a,mod:{magic:1.2,regen:2}},
  /* 石巨人之廳 */
  {id:"o15",slot:"outfit",rare:3,name:"石衛重鎧",ch:"ch1",icon:"hd90/gear/i-o15",drop:{"ch1-giant":20},good:"攻擊 +8%、生命 +20%、受傷 −20%",bad:"移動 −6%",dye:[40,.2,1.35],hat:"stonehelm",mod:{atk:1.08,hp:1.2,taken:.8,speed:.94}},
