@@ -24,8 +24,8 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false 
 }
 
 
-for (const [job, gender, stance] of [['builder', '女版', 6], ['builder', '男版', 6], ['mechanic', '女版', 0], ['mechanic', '男版', 0]])
-  test(`${job} ${gender}：站立與攻擊站姿的頭寬、身寬、握點一致`, { timeout: 60000 }, async t => {
+for (const [job, gender, stance] of [['builder', '女版', 6], ['builder', '男版', 6], ['mechanic', '女版', null], ['mechanic', '男版', null]])
+  test(`${job} ${gender}：${stance === null ? '站立與受傷站起' : '站立與攻擊站姿'}的頭寬、身寬、握點一致`, { timeout: 60000 }, async t => {
     const page = await open(t);
     await page.evaluate(async ([job, gender]) => { TRIAL.on = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); pickedGender = gender; startGame(); }, [job, gender]);
     await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
@@ -40,7 +40,8 @@ for (const [job, gender, stance] of [['builder', '女版', 6], ['builder', '男�
         return { head: wide(50, 70), body: wide(50, 200), hand: [(anchor[0] - x) * k, (anchor[1] - y) * k, anchor[2]] };
       };
       const hurt = i => s.cfg.jobKey === 'mechanic' ? look(s.cfg.sheet + '-hurt-sheet', i, A.hurt[i]) : null;
-      return { idle: look(s.cfg.sheet, '__BASE', A.idle[0]), atk: look('hero42-' + art + '-atk1', stance, A.atk1[stance]), hurt4: hurt(4), hurt5: hurt(5), missing: s.missing };
+      return { idle: look(s.cfg.sheet, '__BASE', A.idle[0]), /* 盜賊的三連斬（v94）每一格都是蹲低出刀，沒有站姿可比：拿站立圖當基準，出刀格的大小與腳底由 thief-slash-v94 驗 */
+        atk: stance === null ? look(s.cfg.sheet, '__BASE', A.idle[0]) : look('hero42-' + art + '-atk1', stance, A.atk1[stance]), hurt4: hurt(4), hurt5: hurt(5), missing: s.missing };
     }, stance);
     assert.deepEqual(m.missing, []);
     for (const [name, p] of Object.entries({ 站立: m.idle, 受傷站起4: m.hurt4, 受傷站起5: m.hurt5 })) if (p) {
