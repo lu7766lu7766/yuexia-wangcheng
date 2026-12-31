@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="94.1";
+const GAME_VERSION="94.2";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -2389,7 +2389,7 @@ function destroyGame(){
 }
 function recoverGame(){
   const now=Date.now();rebuildAt=rebuildAt.filter(t=>now-t<60000);
-  if(rebuildAt.length>=REBUILD_MAX){bootFailed();return}
+  if(rebuildAt.length>=REBUILD_MAX){LoopGuard.gaveUp=true;bootFailed();return}
   rebuildAt.push(now);
   rebuilding=true;
   try{destroyGame();startExplore(true)}catch(e){console.error(e);bootFailed()}finally{rebuilding=false}
@@ -2415,7 +2415,7 @@ function syncGameClock(game){
     return start.call(loop,(time,delta)=>{
       const base=battleScene?.sys.isActive()?battleScene.time.now:now;
       now=base>0?base+delta:time;
-      step(now,delta);
+      LoopGuard.run(game,()=>step(now,delta),delta);
     });
   };
 }
@@ -2435,7 +2435,7 @@ function startExplore(force){
   const data=sceneData("explore");
   if(!phaserGame){
     phaserGame=new Phaser.Game({type:Phaser.AUTO,parent:"phaser-wrap",width:1170,height:540,
-      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{if(game.dropped){game.destroy(true);return}syncGameClock(game);Sharp.attach(game)}},
+      audio:{noAudio:true},fps:{panicMax:0},callbacks:{postBoot:game=>{if(game.dropped){game.destroy(true);return}LoopGuard.attach(game);syncGameClock(game);Sharp.attach(game)}},
       render:{antialias:true,antialiasGL:true,roundPixels:false},backgroundColor:"#0a0d2b",
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
@@ -8361,7 +8361,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*82),duration:650});
       if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
     }
-    const rise=() => {
+    const rise=()=>LoopGuard.must(() => {
+      this.riseNow=null;
       if(spot)SaveLamp.respawn(this,spot);
       else if(this.mode==="battle")this.finish("倒下讀檔重打");
       else if(this.bossFight){this.dead=false;this.hp=this.maxhp;this.heroVisual.clearTint();this.resetHeroLean();this.restoreHeroIdle();
@@ -8374,7 +8375,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         this.hero.setPosition(120,GROUND_Y-60);this.hero.setVelocity(0,0);this.syncHeroBody();this.suppressLandUntil=this.time.now+500;this.drawHud();
         this.fxPillar(this.hero.x,.9);playCue("hero-revive");this.tutMsg();
         setMsg("在城門口讀檔重生，不扣分，繼續探索。",true);}
-    };
+    });
+    this.riseNow=rise; /* 倒下太久沒起來時的保險（loop-guard.js） */
     const up=lie?()=>HeroDown.whenLying(this,rise):rise; /* 半空倒下先落地躺好才起來 */
     if(this.mode==="battle"||typeof SaveLamp==="undefined")this.time.delayedCall(1600,up);
     else SaveLamp.fall(this,!!spot,up);
@@ -8461,7 +8463,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const hgt=Math.max(0,GROUND_Y-this.hero.body.bottom);
       this.heroShadow.setScale(Math.max(.4,1-hgt/420));
       this.heroShadow.setAlpha(Math.max(.15,.45-hgt/900))}
-    if (this.dead) { HeroDown.step(this,time); this.fxUpdate(time,delta); /* 倒下後特效照樣散開，不能卡在原地疊成一團白 */ if (typeof Passage !== "undefined") Passage.clearHits(this.quest); return; }
+    if (this.dead) { this.fxUpdate(time,delta); /* 倒下後特效照樣散開，不能卡在原地疊成一團白 */ if (typeof Passage !== "undefined") Passage.clearHits(this.quest); HeroDown.step(this,time); return; } /* 起身可能當場換房，一定放最後 */
     this.stepHall(delta);
     if(this.demoSigns)this.demoSigns.forEach(t=>{const vx=t.x-cam.scrollX;t.setVisible(vx>t.width/2+6&&vx<1164-t.width/2)}); /* v28 示範牌半截字隱藏 */
     this.updateDoorPrompt();
