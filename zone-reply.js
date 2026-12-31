@@ -149,6 +149,10 @@ function replyGateView(room,initState,cfg){
 
   /* ---- 平台與實心石牆（含真實站立面與側面擋牆） ---- */
   const wallBodies=[];
+  /* 瞬移、爆衝要知道哪裡有牆：石牆，加上這一刻擋著路的石頭（條件跟下面 update 擋人的一樣） */
+  (room.solids||=[]).push(()=>[...wallBodies.map(w=>({...w,top:w.top+16})),
+    ...(room.opened("reply-"+board)||PuzzleGates.solved(curState)?[]:Object.values(stoneObjs).filter(o=>o.blocks&&o.curBottom-o.curTop>46)
+      .map(o=>({x1:o.x-o.w/2,x2:o.x+o.w/2,top:o.curTop+18,bottom:o.curBottom-6})))]);
   for(const p of def.platforms){
     if(p.kind==="wall"){
       const h=GROUND_Y-p.y,w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
