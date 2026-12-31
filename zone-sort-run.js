@@ -9,14 +9,14 @@ function sortRunRooms(){
   const step=(x1,x2,top)=>({x1,x2,top,mat:"iron"});
   const sign=(id,x,text,y)=>({type:"zone-sign",id,x,...(y?{y}:{}),text});
   return {
-    /* 畫面上緣是天花板：從 y140 的台起跳只升得起 66px，同高的台之間空隙要 ≤90 */
+    /* 畫面上緣是天花板：最高層用 y160（主角高 142，再高頭就出畫面；天花板缺口底下那座例外，用 y140 才跳得上去），從那裡起跳升得起約 86px，同高的台之間空隙要 ≤90 */
   /* 甲（爐火橘）：熱身（發條衛兵）→大齒輪台一路升到屋頂→橫越高台→跳下去接回地面。最上層往左是升降籠（乙），半路有寶箱 */
     "sort-r1":run("齒輪大廳",3000,{
       foes:["clockwork","imp","skeleton","gargoyle"],
       gaps:[{from:1340,to:2050},{from:600,to:750}],
       steps:[step(2580,2700,360),step(2760,2880,250),
-        step(1600,1760,140),step(1380,1500,250),step(1220,1320,360),
-        step(1400,1520,140),step(1150,1320,140),step(780,1070,140),step(980,1090,360),step(1000,1100,250)],
+        step(1600,1760,160),step(1380,1500,250),step(1220,1320,360),
+        step(1400,1520,160),step(1150,1320,160),step(780,1070,160),step(980,1090,360),step(1000,1100,250)],
       goal:"目標：搭大齒輪台上去，沿屋頂高台走到升降籠",
       intro:"爐口太寬，跳不過去。等中間那座大齒輪台降下來，站上去。",
       entry:"to-2",
@@ -27,10 +27,10 @@ function sortRunRooms(){
           {zone:[2650,3000],mobs:[[2320,"clockwork"]]},
           {zone:[1520,1800],mobs:[[1150,"imp"],[950,"clockwork"],[1000,"gargoyle"],[400,"skeleton"]]},
           {zone:[640,900],mobs:[[330,"imp"],[180,"skeleton"]]}]},
-        {type:"run-mover",id:"gear",x1:1850,x2:2040,top:470,to:{top:140},period:3,pause:1.3},
-        candle("a",2900),candle("b",2820,250),candle("c",1680,140),candle("d",1290,140),candle("e",520),candle("f",80),
+        {type:"run-mover",id:"gear",x1:1850,x2:2040,top:470,to:{top:160},period:3,pause:1.3},
+        candle("a",2900),candle("b",2820,250),candle("c",1680,160),candle("d",1290,160),candle("e",520),candle("f",80),
         decor("brazier",2990),decor("big-gear",2450),decor("big-gear",1240,0,.55),decor("brazier",1310),decor("brazier",2085),decor("big-gear",420),
-        {type:"chest",id:"sort-r1-chest",x:1220,base:140},
+        {type:"chest",id:"sort-r1-chest",x:1220,base:160},
         {type:"run-tablet",id:"tablet",x:2180,title:"齒輪畫板",lines:["畫板上畫著一封蓋藍印的信：收件人搬家了。","藍印的信送去改址台換成綠印，才進得了收件口。"]},
         sign("sign-up",830,"升降籠：蒸汽長廊",40),
         {type:"run-peek",id:"peek",x:230,chest:"sort-4-chest",text:"支線：← 斷帶間"}]}),
@@ -138,7 +138,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&ZONES.rooms["sort-1"]&&Ca
   rewire("sort-6",null,null,[cage("to-r3","up","sort-r3","to-sort6",170,[300,GROUND_Y],{need:"sort-ambush",needMsg:"籠子鎖著。打退廢信堆裡的小鬼，它才會動。"})]);
   rewire("sort-8",null,null,[cage("to-r3","up","sort-r3","to-sort8",170,[320,GROUND_Y],{arriveOnly:true,needMsg:"這台籠子只下不上。"})]);
   Castle.setOpenings("pro-04","sort-r1",[edge("to-2","right","sort-2","to-3"),edge("to-3","left","sort-3","to-2"),
-    cage("to-r2","up","sort-r2","to-r1",870,[1000,140],{y:140})]);
+    cage("to-r2","up","sort-r2","to-r1",870,[1000,160],{y:160})]);
   Castle.setOpenings("pro-04","sort-r2",[cage("to-r1","down","sort-r1","to-r2",2440,[2300,GROUND_Y]),
     cage("to-sort5","down","sort-5","to-r2",160,[320,GROUND_Y],{oneWay:true})]);
   Castle.setOpenings("pro-04","sort-r3",[cage("to-sort6","down","sort-6","to-r3",3060,[2920,GROUND_Y]),

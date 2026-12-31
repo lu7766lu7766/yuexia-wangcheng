@@ -13,7 +13,7 @@ const R2 = [{ to: 500 }, { wait: fresh('ferryA', "q.thing('ferryA').ledge.x1<601
   { wait: "q.thing('ferryB').ledge.x1>1145" }, right(1245, 1400), { to: 1640 },
   { wait: fresh('ferryC', "q.thing('ferryC').ledge.x1<1721") }, right(1665, 1780), { wait: "q.thing('ferryC').ledge.x1>2075" }, right(2180, 2350), { to: 2648 }];
 const R2_UP = [right(370, 470), right(505, 660), { wait: fresh('lift', "q.thing('lift').ledge.top>249") }, right(708, 900),
-  { wait: "q.thing('lift').ledge.top<151" }, right(935, 1130)];
+  { wait: "q.thing('lift').ledge.top<166" }, right(935, 1130)];
 const R3 = [left(2285, 2090), left(1545, 1330), left(965, 750), { to: 422 }];
 const R3_UP = [left(1902, 1810), left(1750, 1650)];
 const R4 = [left(2075, 1900), left(1775, 1580), left(1455, 1260), { to: 1070 }, { wait: 's.hero.body.blocked.down' }, { blade: 'blade1', dir: 'left', until: 580 },
