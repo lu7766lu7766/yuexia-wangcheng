@@ -890,6 +890,7 @@ class ZoneRoom{
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
     Passage.detach(this);
+    if(typeof Lantern!=="undefined"&&Lantern.room===this)Lantern.clear(); /* 換房就收掉 */
     if(typeof ResetKey!=="undefined")ResetKey.hide();
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
     s.shardPickups=null;s.hallChest=null;
@@ -1788,6 +1789,7 @@ class ZoneRoom{
     }
     this.routeStep();this.routeShow(time);
     for(const t of this.things)t.update?.(time,dt);
+    if(typeof Lantern!=="undefined")Lantern.step(this,dt); /* v94 提燈少女 */
     if(this.ambushOn&&!this.waveTimer&&s.mobs.getChildren().every(m=>m.getData("dead")||!m.body?.enable)){
       const a=this.ambushNow||this.data.ambush;
       if(this.waveNext)this.nextWave(); /* v94 兩波 */

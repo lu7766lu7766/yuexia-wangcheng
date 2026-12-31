@@ -24,7 +24,7 @@ async function open(t, { job = 'builder', mobile = false, calm = false } = {}) {
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([job, columns]) => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; pickJob(job); startGame();
+    await showSelect(); S.tutorialDone = true; S.cls = '112'; FOES.off = true; Lantern.off = true; pickJob(job); startGame();
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns }; Gates.last = Date.now();
   }, [job, COLUMNS]);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });

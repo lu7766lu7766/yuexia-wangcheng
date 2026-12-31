@@ -156,7 +156,7 @@ async function clearBoss(page) {
     }
     await page.waitForFunction(() => battleScene.bossFight.phase === 'followup');
     await choose(await page.evaluate(() => battleScene.bossFight.question.options.find(o => o.ok).text));
-    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } document.getElementById('storyReveal')?.click(); return battleScene.bossFight.phase === 'done'; });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } if (Cutscene.el) Cutscene.finish(); return battleScene.bossFight.phase === 'done'; });
     if (stage < 2) {
       await page.waitForFunction(() => !document.getElementById('bfConfirm').disabled); await page.click('#bfConfirm');
       await page.waitForFunction(s => battleScene.bossFight.stage === s && battleScene.bossFight.phase === 'break', stage + 1);

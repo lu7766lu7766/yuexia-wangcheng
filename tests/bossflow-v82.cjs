@@ -167,7 +167,7 @@ test('v82 學生三階段實戰點選作答打通 Boss（含鍵盤 Digit 選擇�
     await page.waitForFunction(() => battleScene.bossFight.phase === 'followup', null, { timeout: 10000 });
     const okText = await page.evaluate(() => battleScene.bossFight.question.options.find(o => o.ok).text);
     await clickChoice(okText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } document.getElementById('storyReveal')?.click(); return battleScene.bossFight.phase === 'done'; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } if (Cutscene.el) Cutscene.finish(); return battleScene.bossFight.phase === 'done'; }, null, { timeout: 30000 });
     if (stage < 2) {
       await page.waitForFunction(() => !document.getElementById('bfConfirm').disabled, null, { timeout: 5000 });
       await page.locator('#bfConfirm').click();

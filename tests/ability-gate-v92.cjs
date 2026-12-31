@@ -16,7 +16,7 @@ async function open(t, { job = 'builder', phone = false } = {}) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(job); startGame(); }, job);
+  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(job); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge');
   page.cdp = phone ? await ctx.newCDPSession(page) : null;

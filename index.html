@@ -222,6 +222,7 @@ if ("serviceWorker" in navigator) {
 <div id="pausePanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
  <div class="help-card menu-card ui-char">
   <h2 id="menuTitle"><span class="dia" aria-hidden="true"></span> 選單 <small class="ver-tag" data-version></small></h2>
+  <p id="menuStory" class="story-goal"></p>
   <p id="menuMeta" class="menu-meta"></p>
   <div class="ui-char-body">
   <nav class="ui-char-nav" aria-label="選單">
@@ -440,7 +441,7 @@ if ("serviceWorker" in navigator) {
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
 
-<div id="view-map" class="hidden"><div class="map-head"><h2><span class="dia" aria-hidden="true"></span><span id="cmTitle"> 城堡地圖｜序曲・月下信使驛站</span></h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button></div><p id="mapMeta" class="map-meta"></p><div class="map" id="map"></div>
+<div id="view-map" class="hidden"><p id="mapStory" class="story-goal"></p><div class="map-head"><h2><span class="dia" aria-hidden="true"></span><span id="cmTitle"> 城堡地圖｜序曲・月下信使驛站</span></h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button></div><p id="mapMeta" class="map-meta"></p><div class="map" id="map"></div>
 <p class="small map-hint">點房間或走到門口按上進關，打贏守衛點亮；石骨迴廊需信使之印。</p><p id="bossMapStatus" class="small"></p></div>
 
 <div id="view-room" class="hidden"></div>
@@ -563,6 +564,7 @@ if ("serviceWorker" in navigator) {
 <script src="zones-square.js?v=94"></script>
 <script src="trunk.js?v=94"></script>
 <script src="pier.js?v=94"></script>
+<script src="lantern.js?v=94"></script>
 <script src="puzzle-pipes.js?v=94"></script>
 <script src="zone-hall-pipes.js?v=94"></script>
 <script src="zone-hall.js?v=94"></script>

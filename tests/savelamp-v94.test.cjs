@@ -205,7 +205,7 @@ test('迷途信使戰倒下也回存檔燈，戰場畫面收乾淨', { timeout: 
   await start(page, 'pro-01', 'bridge');
   await walkTo(page, 400);
   await page.waitForFunction(() => Castle.world().savepoint?.room === 'bridge');
-  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); startBossBattle(); });
+  await page.evaluate(() => { S.lit = ROOMS.map(r => r.id); S.told = [...(S.told || []), 'boss:intro']; startBossBattle(); });
   await page.waitForFunction(() => battleScene?.bossFight && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await die(page);
   await inRoom(page, 'bridge');

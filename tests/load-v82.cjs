@@ -82,7 +82,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
     out.push(...Object.values(BOSS_HD82_ART).filter(v => typeof v === 'string'));
     /* 場景包：長廊石碑、晚一步抓的門與裝飾、開場插畫 */
     hallLoad((key, file) => out.push(file));
-    out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...INTRO_SHOTS.map((_, i) => HD82 + 'intro-' + (i + 1) + '.webp'));
+    out.push(...HALL_LATE.map(k => HD82 + k + '.webp'), ...[1, 2, 3].map(i => HD82 + 'intro-' + i + '.webp'), ...STORY_ART.map(storyArt)); /* 圖卡：舊的三張插畫＋已經放進來的主線新圖 */
     for (const n of BOSS_ART.names) out.push('assets/hd50/boss-messenger-' + n + '.webp');
     out.push(...NamelessBoss.textures().map(([, file]) => file));
     for (const n of Object.keys(SFX_FILES)) for (let i = 1; i <= SFX_FILES[n].n; i++) out.push(sfxPath(n, i));
