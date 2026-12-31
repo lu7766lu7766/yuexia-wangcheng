@@ -94,7 +94,7 @@ const ENCOUNTERS={
 const ENCOUNTER_HP={"pro-01":1.6,trunk:1.6,"pro-02":1.8,"pro-03":2,"pro-04":2.1,"pro-05":2.2,"ch1-stack":2.3,"ch1-frames":2.3,"ch1-giant":2.3,"ch1":2.3};
 const encounterHp=roomKey=>1.2*((typeof Castle!=="undefined"&&ENCOUNTER_HP[Castle.zoneOf(roomKey)])||1); /* 1.2：v95 出招中打得斷以後補回來的血，難度才跟以前差不多 */
 /* 房裡的小怪比長廊的兇一點（練習怪不算）：看得遠、追得快、出手時往前撲、出招中被打到會中斷，之後短時間硬撐（flinch.js） */
-const MOB_TUNE={chase:480,speed:135,strike:118,hit:100,lunge:150,gap:650,dmg:11,orbKnock:.15,orbStun:40}; /* orb＝鑑定師的法球：只頓一下、退得少，怪會逼上來 */
+const MOB_TUNE={chase:480,speed:135,strike:118,hit:100,lunge:150,gap:650,dmg:11,orbKnock:.15,orbStun:160}; /* orb＝鑑定師的法球：退得少，怪會逼上來；v95 頓久一點（40→160），被貼身時才有空退開 */
 /* 最多兩隻同時預警，而且不在同一瞬間起手 */
 const WARN={most:2,gap:220};
 /* 遠距魔書：停在一段距離外，書頁泛紫光後丟一發打得碎的咒彈 */

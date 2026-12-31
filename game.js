@@ -18,7 +18,7 @@ const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L
 const JOBS={
  builder:{name:"攻城師",pick:"近戰重擊・血最厚・新手推薦",role:"重擊・結構流",desc:"攻擊最重、大鎚一次掃到整排敵人，出手稍慢、要靠近打；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
  mechanic:{name:"架構師",pick:"快速連斬・爆擊高",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.2 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.2,critMul:2.2,color:"#1f8a70",cape:"#1f4d7a"},
- appraiser:{name:"鑑定師",pick:"遠距離魔法・要保持距離",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
+ appraiser:{name:"鑑定師",pick:"遠距離魔法・要保持距離",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單下很痛、施法慢，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
 const ROOMS=window.PROLOGUE.rooms;
 const ROOM_IDS=new Set(ROOMS.map(room=>room.id));
 function validLit(ids){return [...new Set(ids.filter(id=>ROOM_IDS.has(id)))]}
@@ -2161,12 +2161,13 @@ const WEAPONS={
   {dur:250,startup:68,span:67,cancel:135,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:480,startup:90,span:320,rest:240,boomerang:true,dmg:2.3,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
  /* 第三下是重擊：rest＝收招後要喘口氣的時間，期間可走跳、防禦、衝刺、施法，只是不能再出普攻 */
- appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
-  {dur:460,startup:155,span:360,cancel:310,range:400,dmg:1.2,lunge:0,knock:250,proj:true,stop:55,kick:[4,1,80],blast:110,
+ /* v95 法師單打太弱（同一隻厚血怪要戰士兩倍的時間）：直擊加重 1.4 倍，波及旁邊的打 splash 折，打一群跟以前差不多 */
+ appraiser:{cd:400,formCd:520,splash:.5,tail:0,formRange:190,formKnock:160,stages:[
+  {dur:460,startup:155,span:360,cancel:310,range:400,dmg:1.7,lunge:0,knock:250,proj:true,stop:55,kick:[4,1,80],blast:110,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
-  {dur:500,startup:175,span:370,cancel:340,range:410,dmg:1.35,lunge:0,knock:290,proj:true,stop:65,kick:[5,2,95],blast:120,
+  {dur:500,startup:175,span:370,cancel:340,range:410,dmg:1.9,lunge:0,knock:290,proj:true,stop:65,kick:[5,2,95],blast:120,
    shape:{kind:"orb2",start:56,lift:40,rx:26,ry:26}},
-  {dur:680,startup:255,span:388,rest:440,range:440,dmg:2.6,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
+  {dur:680,startup:255,span:388,rest:440,range:440,dmg:3.6,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const MELEE_FX_TINTS={
   slash:[0xc9e3ed,.35],impact:[0xbe9b72,.38],
@@ -8027,7 +8028,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     };
     this.fxMagicHit(x,y,face,hit.stage,(x-from.x)*face>0?from:null);
     if(hit.stage===2&&first.m!==this.boss&&!first.m.getData("fly"))this.fxDust(x,box.bottom+2,1.6,.6); /* 塵土揚在怪物腳下 */
-    this.magicBlast=hit;
+    this.magicBlast=hit;hit.direct=first.m;
     try{this.hitAttackTargets(hit,t=>t===first.m||inBlast(t)||(t.isBossLetter||!t.body)&&reaches(t))}
     finally{this.magicBlast=null}
     hit.fx?.destroy();
@@ -8035,7 +8036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   /* 貫星雷棱杖：不爆炸，由近到遠一隻一隻貫穿，每多穿一隻更痛 */
   pierceOrb(hit,reaches,bodies){
-    const {face}=hit,base=hit.baseMul??=hit.dmgMul,edge=face>0?"left":"right";
+    const {face}=hit,base=hit.baseMul??=hit.dmgMul*.8,edge=face>0?"left":"right";
     const line=this.foes().filter(m=>bodies.has(m)&&!m.isBossLetter&&m.body.enable&&!hit.hitSet.has(m)&&reaches(m)).sort((a,b)=>(bodies.get(a)[edge]-bodies.get(b)[edge])*face);
     this.magicBlast=hit;
     try{for(const m of line){
@@ -8075,7 +8076,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         dmg=hit.part===0?first:Math.max(1,roll.total-first);
       }else{
         crit=critOf(target);
-        dmg=Math.max(1,Math.round(st.atk*power*arm.mul*hit.dmgMul*(crit?critMul:1)*(.8+Math.random()*.5)));
+        dmg=Math.max(1,Math.round(st.atk*power*arm.mul*hit.dmgMul*(hit.direct&&target!==hit.direct?this.weapon().splash||1:1)*(crit?critMul:1)*(.8+Math.random()*.5)));
       }
       if(this.time.now<(this.knowledgeBuffUntil||0))dmg=Math.max(1,Math.round(dmg*1.25));
       const kd=hit.quake?(Math.sign(target.x-hit.originX)||hit.face):hit.face;

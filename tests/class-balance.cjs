@@ -40,7 +40,7 @@ async function open(t, job, gender = '男版') {
   return page;
 }
 
-test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法師最遠但傷害最低', { timeout: 120000 }, async t => {
+test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法師最遠、每秒傷害略低', { timeout: 120000 }, async t => {
   const rows = {};
   await Promise.all(['builder', 'mechanic', 'appraiser'].map(async job => {
     const page = await open(t, job);
@@ -79,9 +79,9 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
   const { builder: b, mechanic: m, appraiser: a } = rows, info = JSON.stringify(rows);
   t.diagnostic(info);
   assert.ok(b.atk > m.atk && m.atk > a.atk, info);
-  assert.ok(b.hit > m.hit * 1.3 && m.hit > a.hit * 1.1, '單下傷害：戰士 > 刺客 > 法師 ' + info);
+  assert.ok(b.hit > m.hit * 1.3 && b.hit > a.hit * 1.1, '單下傷害：戰士最重 ' + info);
   assert.ok(m.rate > b.rate * 1.2 && b.rate > a.rate * 1.1 && b.rate > 2, '攻速：刺客最快，戰士只稍慢 ' + info);
-  assert.ok(b.dps > m.dps && m.dps > a.dps * 1.6, '每秒傷害 ' + info);
+  assert.ok(b.dps > m.dps && m.dps > a.dps * 1.15 && m.dps < a.dps * 1.7, 'v95 法師遠遠打所以每秒傷害最低，但不能差太多 ' + info);
   assert.ok(m.crits > b.crits * 3 && m.crits >= a.crits * 2 && m.crits <= .25, '刺客爆擊最高，但不是每兩刀就一次 ' + info);
   assert.ok(m.luck > 1.2 && b.luck < 1.1 && a.luck < 1.2, info);
   /* v94 第三下跳出來的每個數字都要比前兩下大（刺客的迴旋刃去、回各一次） */
