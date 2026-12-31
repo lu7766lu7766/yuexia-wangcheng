@@ -25,6 +25,7 @@ if (!process.env.PLAYWRIGHT_MODULE) {
 
 /* 量真實時間、下載量、記憶體或聲音的測試不快轉 */
 const REAL = /^(load-|castle-memory|memory-switch|passage-v93|sfx|audio\.|music-v|offline|ch1-v94|boot-recovery|motion-regression|fx-pool)/;
+const REAL_NAME = /^(遊戲時鐘：|瀏覽器真的卡住時)/; /* 測試自己用忙等製造卡頓：快轉的時鐘不會走，會等到逾時 */
 const SPLIT = 45; /* 原速超過這麼多秒的檔拆成一條一條，免得最後等一個大檔 */
 const TIMES = path.join(ROOT, 'tests/timings.json'), times = fs.existsSync(TIMES) ? JSON.parse(fs.readFileSync(TIMES, 'utf8')) : {};
 const esc = s => '^' + s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$';
@@ -37,8 +38,8 @@ const units = [];
 for (const file of files) {
   const t = times[file] || {}, names = Object.keys(t), sum = names.reduce((a, n) => a + t[n], 0), real = !!flag('real') || REAL.test(file);
   if (sum < SPLIT || names.length < 2) { units.push({ file, real, est: sum || 20 }); continue; }
-  const big = names.filter(n => t[n] >= 12);
-  for (const n of big) units.push({ file, real, est: t[n], only: [n] });
+  const big = names.filter(n => t[n] >= 12 || REAL_NAME.test(n));
+  for (const n of big) units.push({ file, real: real || REAL_NAME.test(n), est: t[n], only: [n] });
   /* 剩下的一包用「排除」來選：之後新加、還沒有紀錄的測試一定跑得到 */
   units.push({ file, real, est: sum - big.reduce((a, n) => a + t[n], 0) + 1, skip: big });
 }

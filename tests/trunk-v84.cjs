@@ -43,6 +43,17 @@ async function jump(page, room, at = '') {
 const put = (page, x, y) => run(page, ([x, y]) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, [x, y]);
 const press = async (page, key, ms = 90) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
 
+/* 機器忙時放鍵慢，人會滑過籠子：還在原房、沒被載走才點回來 */
+async function settle(page, x) {
+  const look = () => run(page, () => battleScene?.quest && battleScene.hero?.body && !battleScene.quest.busy && !battleScene.quest.passage?.riding ? [battleScene.quest.key || battleScene.quest.id, battleScene.hero.x] : null);
+  const first = await look(); if (!first) return;
+  for (let i = 0; i < 6; i++) {
+    await page.waitForTimeout(i ? 700 : 300);
+    const now = await look();
+    if (!now || now[0] !== first[0] || Math.abs(now[1] - x) <= 30) break;
+    await press(page, now[1] < x ? 'ArrowRight' : 'ArrowLeft', 40);
+  }
+}
 /* v93 通路：踩上升降籠或渡船；頂口往上跳；地板缺口走過去落下 */
 async function passThrough(page, op) {
   const info = await run(page, id => {
@@ -86,6 +97,7 @@ async function passThrough(page, op) {
     else await inRoom(page, op.to);
   } finally { await page.keyboard.up(way); }
   if (op.pass === 'boat') await press(page, 'ArrowUp'); /* v94 船按上才走 */
+  if (op.pass === 'ride') await settle(page, info.x);
   await inRoom(page, op.to);
 }
 /* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；井口按上掀蓋再跳；門、梯子、舊升降台站到跟前按上 */
@@ -233,13 +245,7 @@ const walker = page => ({
     await page.keyboard.down(arrow);
     try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -6, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' }); }
     finally { await page.keyboard.up(arrow); }
-    /* 機器忙時放鍵慢，人會滑過籠子：還在原房、沒被載走才點回來 */
-    for (let i = 0; i < 6; i++) {
-      await page.waitForTimeout(700);
-      const now = await run(page, () => battleScene?.quest && !battleScene.quest.busy && !battleScene.quest.passage?.riding ? [battleScene.quest.key || battleScene.quest.id, battleScene.hero?.x] : null);
-      if (!now || now[0] !== at.room || Math.abs(now[1] - x) <= 30) break;
-      await press(page, now[1] < x ? 'ArrowRight' : 'ArrowLeft', 40);
-    }
+    await settle(page, x);
     try { await inRoom(page, to); }
     catch (e) { throw new Error('籠子沒載走 ' + to + ' ' + JSON.stringify([await where(page), await run(page, () => { const s = battleScene, q = s.quest; return { form: s.form, pose: Passage.boardingPose(s, s.time.now), lock: s.time.now < q.edgeLockUntil, hurt: s.time.now < s.hurtUntil, busy: q.busy, riding: !!q.passage?.riding, ui: QuestUi.open, axis: s.moveAxis(), entering: enteringExplore, cages: Object.values(q.passage || {}).filter(Array.isArray).flat().filter(h => h?.cage).map(h => [h.op.id, h.cage.armed, Math.round(h.cage.stand), h.why]) }; })])); } await page.waitForTimeout(350);
   },
