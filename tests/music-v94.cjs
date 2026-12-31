@@ -16,8 +16,8 @@ test('v94 新曲、鼓層、短句的檔案與清單：每首一圈 ≥75 秒、
   for (const n of JINGLES) assert.ok(TRACKS[n].len >= 2 && TRACKS[n].len <= 4 && TRACKS[n].gain > .05 && TRACKS[n].gain < 1.6, n + ' ' + JSON.stringify(TRACKS[n]));
   for (const n of DRUMMED) assert.ok(Number.isInteger(TRACKS[n].drum) && TRACKS[n].drum >= 1, n + ' 鼓層分割');
   assert.deepEqual(Object.keys(TRACKS).filter(n => TRACKS[n].drum).sort(), [...DRUMMED].sort());
-  const files = [...NEW.map(fileOf), ...JINGLES.map(fileOf), ...DRUMMED.map(n => `assets/${n === 'crypt' ? 'bgm94' : 'bgm96'}/drum-${n}.mp3`)];
-  assert.deepEqual(['bgm94', 'bgm96'].flatMap(d => fs.readdirSync(path.join(ROOT, 'assets', d)).map(f => `assets/${d}/${f}`)).sort(), [...files].sort());
+  const files = [...NEW.map(fileOf), ...[...JINGLES, 'win'].map(fileOf), ...DRUMMED.map(n => `assets/bgm96/drum-${n}.mp3`)];
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'assets/bgm96')).map(f => 'assets/bgm96/' + f).sort(), [...files].sort());
   for (const f of files) assert.ok(off.includes(f) && !pre.includes(f), f);
   const bytes = files.reduce((a, f) => a + fs.statSync(path.join(ROOT, f)).size, 0);
   assert.ok(bytes <= 20e6, '新增總量 ' + bytes);
@@ -171,7 +171,7 @@ test('v94 換曲後前一首與鼓層都放掉；靜音、切背景時一起停'
 });
 
 test('v94 抓不到分區曲就退回大廳那首、守衛戰退回 battle，不報錯；解謎照放原本的音效', { timeout: 300000 }, async t => {
-  const page = await open(t, { missing: f => /^assets\/bgm94\/|^assets\/bgm96\/(?!explore|battle\.)/.test(f) });
+  const page = await open(t, { missing: f => /^assets\/bgm96\/(?!explore|battle\.)/.test(f) });
   await zone(page, 'pro-01', 'bridge'); await playing(page, 'explore');
   await sleep(1500);
   await zone(page, 'pro-03', 'map-1'); await playing(page, 'explore');

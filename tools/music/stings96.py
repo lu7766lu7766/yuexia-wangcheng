@@ -20,15 +20,15 @@ def level(y, file, target=-18.4):
     return dict(lufs=i, tp=tp, sec=round(len(y) / SR, 2))
 
 
-def solved():
-    """解開機關：鎖鏈鬆開、石門轉動。大鍵琴往下兩步、低弦落在空心五度；最輕的一句。"""
+def lore():
+    """知識卡收滿一區：大鍵琴翻開一本舊書（盲聽被認成「收齊古書」）。"""
     p = P(120, 4, 'Dm Dm', 'D minor'); hc = p.tr('harpsi', 70, 64); lo = p.tr('cello', 96, 64); vl = p.tr('viola', 86, 64)
     for i, q in enumerate((69, 74, 73, 76, 74)): p.n(hc, q, i * .5, .5 if i < 4 else 2, 78 + i * 4)
     p.n(lo, 45, 0, 2, 72); p.n(lo, 38, 2, 2.6, 92); p.n(vl, 57, 2, 2.6, 78); p.n(vl, 53, 1, 1, 60); p.hit(0, 'chain', 70); p.hit(2, 'great', 88); return p, 2.7, .3
 
 
-def lore():
-    """知識卡收滿一區：翻開一本舊書。豎琴往上、大提琴一聲長嘆，停在沒說完的地方。"""
+def solved():
+    """解開機關：豎琴往上、大提琴一聲長嘆（盲聽被認成「解開機關」）；最輕的一句。"""
     p = P(92, 4, 'Gm Gm', 'G minor'); hp = p.tr('harp', 96, 64); ce = p.tr('cello', 104, 74); st = p.tr('slow', 70, 60); be = p.tr('tbell', 40, 70)
     for i, q in enumerate((43, 50, 58, 62, 66, 67)): p.n(hp, q, i * .25, 2, 60 + i * 5)
     p.n(ce, 58, .5, 1, 84); p.n(ce, 57, 1.5, .5, 78); p.n(ce, 55, 2, 2.6, 92); [p.n(st, q, 1.5, 3, 52) for q in (50, 58, 62)]; p.n(be, 55, 2, 3, 56); return p, 3.5, .36

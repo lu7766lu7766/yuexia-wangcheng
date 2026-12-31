@@ -37,7 +37,7 @@ const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActiv
 test('v77 起的配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
   const sw = read('sw.js'); let bytes = 0;
   const added = Object.keys(TRACKS).filter(n => /bgm9[46]/.test(TRACKS[n].dir)); /* 新曲與短句另外在 music-v94 檢查 */
-  assert.deepEqual(Object.keys(TRACKS).sort(), [...added, 'crypt', 'lose', 'nameless', 'win'].sort());
+  assert.deepEqual(Object.keys(TRACKS).sort(), [...added, 'crypt', 'lose', 'nameless'].sort());
   for (const [n, i] of Object.entries(TRACKS).filter(([n]) => !added.includes(n))) {
     const f = `${i.dir || 'assets/bgm77/'}${n}.mp3`; bytes += fs.statSync(path.join(ROOT, f)).size;
     assert.ok(sw.includes(`"${f}"`), f); assert.ok(i.gain > .05 && i.gain < 1.4, n + i.gain);
