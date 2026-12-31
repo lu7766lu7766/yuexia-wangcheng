@@ -536,7 +536,7 @@ test('返修3 換房清場不可毀掉常駐的殘影與狼影（下次出影子
     Castle.openings('trunk-hall').find(o => o.dir === 'left' && !o.pass).need = 'nobody'; }, runway); /* 第一衝要留在本房：先把西側出口鎖起來 */
   await settled(page, 'trunk-hall');
   const pooled = () => run(page, () => { const b = battleScene, all = [...b.fxGhosts.flatMap(g => [g.spr, g.arm]), ...(b.wolfEcho?.spr || [])].filter(Boolean); return { arms: b.fxGhosts.filter(g => g.arm).length, echoes: b.wolfEcho?.spr.filter(Boolean).length || 0, dead: all.filter(o => !o.scene).length }; });
-  const dash = async () => { await page.keyboard.down('Digit1'); await page.waitForTimeout(500); await page.keyboard.up('Digit1'); await page.waitForFunction(() => battleScene.form === '人', null, { timeout: 8000 }); await page.waitForTimeout(400); };
+  const dash = async () => { await page.keyboard.down('Digit1'); await page.waitForFunction(() => battleScene.autoForm?.rush && battleScene.wolfEcho?.spr.some(g => g?.visible), null, { polling: 'raf', timeout: 8000 }); /* 按到急速、狼影出來為止 */ await page.keyboard.up('Digit1'); await page.waitForFunction(() => battleScene.form === '人', null, { timeout: 8000 }); await page.waitForTimeout(400); };
   await dash();
   assert.equal((await where(page)).room, 'trunk-hall', '第一衝就衝出房間了');
   const before = await pooled();
@@ -847,7 +847,7 @@ const frames = page => run(page, () => battleScene.game.loop.frame);
 test('複驗1 精英蓄力圈亮著時換房：遊戲不停住', { timeout: 180000 }, async t => {
   const page = await open(t);
   await enter(page, 'trunk-hall', 'to-east');
-  await run(page, async () => { const s = battleScene; await Castle.ensureRoomTextures(s, 'trunk-east'); FOES.off = false; s.invulnUntil = 1e12; s.quest.place(1590, 470); s.spawnMobs([[1470, 'rollbug']]); });
+  await run(page, async () => { const s = battleScene; await Castle.ensureRoomTextures(s, 'trunk-east'); FOES.off = false; s.invulnUntil = 1e12; s.quest.place(1590, 470); s.spawnMobs([[1470, 'rollbug', true]]); /* v95 起只有菁英會畫蓄力圈 */ });
   await page.waitForFunction(() => battleScene.eliteDrawn, null, { polling: 'raf', timeout: 8000 });
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => battleScene.quest.key === 'trunk-east', null, { polling: 'raf', timeout: 8000 });
