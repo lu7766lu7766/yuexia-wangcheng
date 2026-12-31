@@ -1,6 +1,6 @@
 "use strict";
 /* v94 城門的跑圖房（城外棧道、地下墓道、城牆屋脊、大鐘機房）與改接法。
-   主線 吊橋→棧道→前庭、城樓1→屋脊→3、水道1→墓道→3、鐘樓1→機房→3；城樓2、水道2、鐘樓2 變支線。
+   主線用走的：吊橋→棧道→前庭、城樓1→屋脊→3、水道1→墓道→3、鐘樓1→機房→3；城樓2、水道2、鐘樓2 是支線（v95 拆掉電梯：跳上石台進去、從地板口掉下來）。
    舊房間的謎題、怪、守衛都不動，只接新的出入口。規格：docs/v94/跑圖與新怪.md。 */
 const CITY_RUN=["rampart","catacomb","rooftops","clockhall"];
 /* 新寶箱不進密語，所以只給回血和鍛造碎片（打怪本來就刷得到），不給月光碎片 */
@@ -91,13 +91,13 @@ function cityRunRooms(){
         decor("brazier",170),decor("banner",2510,150),decor("brazier",3120),
         {type:"run-cache",id:"rampart-cache",x:1740,base:160},
         {type:"zone-sign",id:"sign-end",x:2990,text:"往右：城門前庭"}]}),
-    /* 地下墓道：等節奏。地刺像浪一樣一根接一根，跟在浪後面走；坑裡躲著魚人。爬上石階搭籠子是主線，往右是支線 */
+    /* 地下墓道：等節奏。地刺像浪一樣一根接一根，跟在浪後面走；坑裡躲著魚人。往右走到雙水池是主線，爬石階上去是支線 */
     catacomb:run("地下墓道",3100,"z-bg-catacomb","iron",{
       foes:["merman","skeleton","imp"],
       gaps:[{from:760,to:900},{from:2200,to:2320},{from:2520,to:2640}],
       steps:[step(1040,1150,360,"iron"),step(1200,1320,250,"iron"),step(1380,1560,250,"iron"),step(1620,1740,160,"iron"),
-        step(2660,2760,360,"stone"),step(2800,2940,250,"stone")],
-      goal:"目標：穿過地刺浪，爬石階搭升降籠",
+        step(2660,2760,360,"stone"),step(2800,2940,250,"stone"),step(2680,2840,140,"stone")],
+      goal:"目標：穿過地刺浪，往右走到雙水池",
       intro:"墓道的地刺一根接一根升起來。看準了，跟在浪後面走。",
       things:[
         {type:"run-veil",id:"veil",tint:0x02140f,alpha:.3,fog:0x5fd3a0,fogAlpha:.38},
@@ -110,14 +110,15 @@ function cityRunRooms(){
         candle("a",420),candle("b",1090,360),candle("c",2120),candle("d",2830,250),
         decor("sarcophagus",560),decor("candelabra",1010),decor("sarcophagus",2440),
         {type:"run-cache",id:"catacomb-cache",x:1680,base:160},
-        {type:"run-peek",id:"peek",x:3015,chest:"water2-cache",text:"支線：浮箱間 →"},
-        {type:"zone-sign",id:"sign-up",x:2870,y:165,text:"升降籠：雙水池"}]}),
+        {type:"run-peek",id:"peek",x:2420,y:196,chest:"water2-cache",text:"支線：浮箱間 ↑"},
+        {type:"zone-sign",id:"sign-up",x:3000,text:"往右：雙水池"}]}),
     /* 城牆屋脊：往上爬。整條街是空的，在屋頂上跳；長屋脊上兩把大擺刀劃過月亮，寶箱就在兩把刀中間的高台 */
     rooftops:run("城牆屋脊",3000,"z-bg-rooftops","stone",{
       foes:["archer","raven","imp"],
       gaps:[{from:560,to:2460}],
       steps:[step(630,760,360,"stone"),step(860,1040,250,"stone"),step(1150,1300,250,"stone"),
-        step(1400,2200,250,"stone"),step(1750,1850,160,"stone"),step(2270,2390,360,"stone")],
+        step(1400,2200,250,"stone"),step(1750,1850,160,"stone"),step(2270,2390,360,"stone"),
+        step(2500,2660,360,"stone"),step(2700,2860,250,"stone"),step(2580,2740,140,"stone")], /* 最後三階：跳上雙鏡間 */
       goal:"目標：踩著屋脊到對面",
       intro:"腳下就是整條街。踩著屋脊過去，小心上面盪下來的大刀。",
       things:[
@@ -133,13 +134,14 @@ function cityRunRooms(){
         candle("a",330),candle("b",950,250),candle("c",1800,250),candle("d",2330,360),candle("e",2740),
         decor("banner",440,150),decor("brazier",2900),
         {type:"run-cache",id:"rooftops-cache",x:1800,base:160},
-        {type:"run-peek",id:"peek",x:2860,y:282,chest:"tower2-cache",text:"支線：雙鏡間 →"},
-        {type:"zone-sign",id:"sign-up",x:2620,y:250,text:"升降籠：望塔"}]}),
+        {type:"run-peek",id:"peek",x:2400,y:196,chest:"tower2-cache",text:"支線：雙鏡間 ↑"},
+        {type:"zone-sign",id:"sign-up",x:2910,text:"往右：望塔"}]}),
     /* 大鐘機房：搭平台橫越齒輪深坑，邊搭邊打。中段的升降台上去有寶箱 */
     clockhall:run("大鐘機房",3000,"z-bg-clockhall","brass",{
       foes:["hound","raven","skeleton"],
       gaps:[{from:620,to:900},{from:1300,to:2360}],
-      steps:[step(950,1050,360,"brass"),step(940,1080,160,"brass")],
+      steps:[step(950,1050,360,"brass"),step(940,1080,160,"brass"),
+        step(2500,2660,360,"brass"),step(2700,2860,250,"brass"),step(2580,2740,140,"brass")], /* 最後三階：跳上雙升降台 */
       goal:"目標：搭平台橫越齒輪坑",
       intro:"齒輪深坑上只有來回跑的平台。看它靠過來再上去，路上別忘了抬頭。",
       things:[
@@ -154,8 +156,8 @@ function cityRunRooms(){
         candle("a",420),candle("b",1000,360),candle("c",1240),candle("d",2440),candle("e",2900),
         decor("big-gear",300),decor("big-gear",1180),decor("big-gear",2420),
         {type:"run-cache",id:"clockhall-cache",x:990,base:160},
-        {type:"run-peek",id:"peek",x:2930,y:282,chest:"belfry2-cache",text:"支線：雙升降台 →"},
-        {type:"zone-sign",id:"sign-up",x:2620,y:250,text:"升降籠：回聲橋"}]})
+        {type:"run-peek",id:"peek",x:2420,y:196,chest:"belfry2-cache",text:"支線：雙升降台 ↑"},
+        {type:"zone-sign",id:"sign-up",x:2910,text:"往右：回聲橋"}]})
   };
 }
 
@@ -177,40 +179,54 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&["bridge","tower1","tower
     ZONES.rooms[key].things.push({type:"run-cache",id:key+"-cache",x,base,flag:key});
     zone.rooms[key].chests.push(key+"-cache");
   }
-  /* 第三間往右加寬一段放新的升降籠：原本的位置會壓到房裡的機關和落點 */
-  for(const key of ["tower3","water3","belfry3"])ZONES.rooms[key].width=zone.rooms[key].width=1560;
+  /* 支線房和尾房往右加寬一段放地板口：原本的位置會壓到房裡的機關和落點 */
+  for(const key of ["tower2","water2","belfry2","tower3","water3","belfry3"])ZONES.rooms[key].width=zone.rooms[key].width=1560;
+  /* 支線房：進來的地板口在最左邊，歸位鈴（tower2、water2）和月鐘（belfry2）往右讓開。雙鏡間石門右邊現在是地板口，停在舊門前的舊存檔要放回石門左邊 */
+  for(const [key,x] of [["tower2",545],["water2",880],["belfry2",275]])ZONES.rooms[key].things.find(t=>t.id==="bell").x=x;
+  ZONES.rooms.tower2.alias={next:"to-tower3"};
+  /* 尾房：支線掉下來的口在最左邊，支線解開以前蓋著鐵柵 */
+  for(const [key,x,op,from] of [["tower3",150,"to-tower2","tower2"],["water3",95,"to-water2","water2"],["belfry3",100,"to-belfry2","belfry2"]])
+    ZONES.rooms[key].things.push({type:"cut",id:"art-drop",x,op,open:()=>zoneCityFlag(from+"-fight")});
 
+  for(const key of ["tower2","water2","belfry2","tower3","water3","belfry3"])ZONES.rooms[key].things.push({type:"grate-tip",id:"art-tip"});
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
-  const cage=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"ride",w:110,stopOnly:true,x,land,...extra});
-  const rewire=(room,id,change,add=[])=>{
-    const list=Castle.openings(room).map(o=>o.id===id?{...o,...change}:o);
-    Castle.setOpenings("pro-01",room,[...list,...add]);
-  };
+  const hole=(id,dir,to,at,x,land,extra)=>edge(id,dir,to,at,{pass:"hole",x,land:[land,GROUND_Y],...extra});
+  const patch=(room,id,change)=>Castle.setOpenings("pro-01",room,Castle.openings(room).map(o=>o.id===id?{...o,...change}:o));
+  /* 換掉同代號的開口（整個換掉，不留舊欄位），其他照舊 */
+  const swap=(room,...next)=>Castle.setOpenings("pro-01",room,[...Castle.openings(room).filter(o=>!next.some(n=>n.id===o.id)),...next]);
   const at=(x,y=GROUND_Y)=>({toX:x,toY:y});
   /* 吊橋→棧道→前庭 */
-  rewire("bridge","edge-court",{to:"rampart",at:"to-bridge",label:"城外棧道",...at(80)});
-  rewire("court","edge-bridge",{to:"rampart",at:"to-court",label:"城外棧道",...at(3110)});
+  patch("bridge","edge-court",{to:"rampart",at:"to-bridge",label:"城外棧道",...at(80)});
+  patch("court","edge-bridge",{to:"rampart",at:"to-court",label:"城外棧道",...at(3110)});
   Castle.setOpenings("pro-01","rampart",[edge("to-bridge","left","bridge","edge-court",at(1526)),edge("to-court","right","court","edge-bridge",at(100))]);
-  /* 城樓1→屋脊→（籠）望塔；屋脊往右是雙鏡間（支線） */
-  rewire("tower1","edge-next",{to:"rooftops",at:"to-tower1",...at(80)});
-  rewire("tower2","edge-back",{to:"rooftops",at:"to-tower2",...at(2910)});
-  rewire("tower3",null,null,[cage("to-roofs","down","rooftops","to-tower3",1440,[1300,GROUND_Y])]);
-  Castle.setOpenings("pro-01","rooftops",[edge("to-tower1","left","tower1","edge-next",at(1080)),edge("to-tower2","right","tower2","edge-back",at(80)),
-    cage("to-tower3","up","tower3","to-roofs",2660,[2540,GROUND_Y])]);
-  /* 水道1→墓道→（籠）雙水池；墓道往右是浮箱間（支線） */
-  rewire("water1","to-water2",{to:"catacomb",at:"to-water1",...at(80)});
-  rewire("water2","to-water1",{to:"catacomb",at:"to-water2",...at(3010)});
-  rewire("water3",null,null,[cage("to-tomb","down","catacomb","to-water3",1440,[1300,GROUND_Y])]);
-  Castle.setOpenings("pro-01","catacomb",[edge("to-water1","left","water1","to-water2",at(1080)),edge("to-water2","right","water2","to-water1",at(80)),
-    cage("to-water3","up","water3","to-tomb",2870,[2720,GROUND_Y],{y:250})]);
-  /* 鐘樓1→大鐘機房→（籠）回聲橋；機房往右是雙升降台（支線） */
-  rewire("belfry1","to-belfry2",{to:"clockhall",at:"to-belfry1",...at(80)});
-  rewire("belfry2","to-belfry1",{to:"clockhall",at:"to-belfry2",...at(2910)});
-  rewire("belfry3",null,null,[cage("to-clock","down","clockhall","to-belfry3",1440,[1300,GROUND_Y])]);
-  Castle.setOpenings("pro-01","clockhall",[edge("to-belfry1","left","belfry1","to-belfry2",at(1080,285)),edge("to-belfry2","right","belfry2","to-belfry1",at(80)),
-    cage("to-belfry3","up","belfry3","to-clock",2660,[2540,GROUND_Y])]);
+  /* 城樓1→屋脊→望塔用走的；屋脊盡頭往上是雙鏡間（支線），解開後從另一頭掉進望塔 */
+  patch("tower1","edge-next",{to:"rooftops",at:"to-tower1",...at(80)});
+  Castle.setOpenings("pro-01","rooftops",[edge("to-tower1","left","tower1","edge-next",at(1080)),
+    hole("to-tower2","up","tower2","edge-back",2660,2540),edge("to-tower3","right","tower3","to-roofs",at(80))]);
+  swap("tower2",hole("edge-back","down","rooftops","to-tower2",90,200),
+    hole("to-tower3","down","tower3","to-tower2",1320,880,{need:"tower2-fight",needMsg:"地板的鐵柵還蓋著，路不通。把光接到光石上、打退怪物才會開。"}));
+  swap("tower3",hole("to-tower2","up","tower2","to-tower3",150,230,{arriveOnly:true,needMsg:"雙鏡間的地板口：只能從上面下來。"}),
+    edge("to-roofs","left","rooftops","to-tower3",at(2910)));
+  /* 水道1→墓道→雙水池用走的；墓道盡頭往上是浮箱間（支線） */
+  patch("water1","to-water2",{to:"catacomb",at:"to-water1",...at(80)});
+  Castle.setOpenings("pro-01","catacomb",[edge("to-water1","left","water1","to-water2",at(1080)),
+    hole("to-water2","up","water2","to-water1",2760,2700),edge("to-water3","right","water3","to-tomb",at(80))]);
+  swap("water2",hole("to-water1","down","catacomb","to-water2",90,200),
+    hole("to-water3","down","water3","to-water2",1420,1300,{need:"water2-fight",needMsg:"地板的鐵柵還蓋著。讓箱子浮在發亮的卡槽上、打退怪物才會開。"}));
+  swap("water3",hole("to-water2","up","water2","to-water3",95,200,{arriveOnly:true,needMsg:"浮箱間的地板口：只能從上面下來。"}),
+    edge("to-tomb","left","catacomb","to-water3",at(3010)));
+  /* 鐘樓1→大鐘機房→回聲橋用走的；機房盡頭往上是雙升降台（支線） */
+  patch("belfry1","to-belfry2",{to:"clockhall",at:"to-belfry1",...at(80)});
+  Castle.setOpenings("pro-01","clockhall",[edge("to-belfry1","left","belfry1","to-belfry2",at(1080,285)),
+    hole("to-belfry2","up","belfry2","to-belfry1",2660,2540),edge("to-belfry3","right","belfry3","to-clock",at(80))]);
+  swap("belfry2",hole("to-belfry1","down","clockhall","to-belfry2",90,200),
+    hole("to-belfry3","down","belfry3","to-belfry2",1440,1300,{need:"belfry2-fight",needMsg:"地板的鐵柵還蓋著。換乘到右邊的升降台、打退怪物才會開。"}));
+  swap("belfry3",hole("to-belfry2","up","belfry2","to-belfry3",100,250,{arriveOnly:true,needMsg:"雙升降台的地板口：只能從上面下來。"}),
+    edge("to-clock","left","clockhall","to-belfry3",at(2910)));
   /* 舊台詞還指著原本的下一間：改成現在走得到的說法 */
-  ZONES.rooms.tower1.keeperTalk=["做得好。過了屋脊往右，有一間兩面鏡子的房。"];
-  ZONES.rooms.water1.keeperTalk=["閥門轉一下水就動，不用等誰。墓道右邊還有個會浮的箱子。"];
-  ZONES.rooms.belfry1.keeperTalk=["鐘聲只能讓平台動一陣子。機房右邊那間有兩塊。"];
+  for(const key of ["tower2","water2","belfry2"])ZONES.rooms[key].doneGoal=w=>w.solved.includes(key+"-fight")?"目標：從右邊的地板口跳下去":"目標：打退怪物";
+  Object.assign(ZONES.rooms.water2,{goal:"目標：讓箱子浮在發亮的卡槽上",intro:"高台上放著寶箱，跳不上去。地上有個會浮的箱子，和一格發亮的卡槽。"});
+  ZONES.rooms.tower1.keeperTalk=["做得好。屋脊盡頭跳上石台，上面有一間兩面鏡子的房。"];
+  ZONES.rooms.water1.keeperTalk=["閥門轉一下水就動，不用等誰。墓道盡頭的石台上面，還有個會浮的箱子。"];
+  ZONES.rooms.belfry1.keeperTalk=["鐘聲只能讓平台動一陣子。機房盡頭跳上石台，那間有兩塊。"];
 }

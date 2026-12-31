@@ -55,12 +55,14 @@ const spikesDone = id => `(()=>{const o=q.thing('${id}').out,r=!o&&window.seenOu
 const RAMPART = [{ to: 1250 }, { jump: 1578, until: 1720 }, { jump: 1872, until: 2020 }, { to: 2960 }];
 const RAMPART_UP = [{ jump: 1100, until: 1180 }, { jump: 1228, until: 1370 }, { jump: 1415, until: 1540 }, { jump: 1575, until: 1710 }];
 const CATACOMB = [{ to: 700 }, { jump: 745, until: 930 }, ...[0, 1, 2, 3, 4, 5].flatMap(i => [{ to: 1138 + i * 170 }, { wait: spikesDone('wave' + i) }]),
-  { to: 2160 }, { jump: 2185, until: 2350 }, { to: 2470 }, { jump: 2505, until: 2670 }, { to: 2710 }, { jump: 2712, until: 2730 }, { jump: 2740, until: 2850 }, { to: 2868 }];
+  { to: 2160 }, { jump: 2185, until: 2350 }, { to: 2470 }, { jump: 2505, until: 2670 }, { to: 3000 }];
 const CATACOMB_UP = [{ jump: 1010, until: 1080 }, { jump: 1135, until: 1240 }, { jump: 1305, until: 1395 }, { wait: spikesDone('top') }, { jump: 1542, until: 1660 }];
 const ROOFTOPS = [{ jump: 545, until: 660 }, { jump: 745, until: 890 }, { jump: 1025, until: 1170 }, { jump: 1285, until: 1420 },
-  { blade: 'blade1', until: 1790 }, { blade: 'blade2', until: 2175 }, { jump: 2185, until: 2300 }, { jump: 2375, until: 2480 }, { to: 2655 }];
+  { blade: 'blade1', until: 1790 }, { blade: 'blade2', until: 2175 }, { jump: 2185, until: 2300 }, { jump: 2375, until: 2480 }, { to: 2900 }];
 const ROOFTOPS_UP = [{ jump: 1785, until: 1795 }];
 const CLOCKHALL = [{ to: 560 }, { wait: moverX('ferryA', '<', 622) }, { to: 700 }, { wait: moverX('ferryA', '>', 768) }, { to: 960 }, { to: 1250 },
-  { wait: moverX('ferry', '<', 1302) }, { to: 1420 }, { wait: moverX('ferry', '>', 2138) }, { to: 2450 }, { to: 2655 }];
+  { wait: moverX('ferry', '<', 1302) }, { to: 1420 }, { wait: moverX('ferry', '>', 2138) }, { to: 2450 }, { to: 2900 }];
 const CLOCKHALL_UP = [{ jump: 925, until: 990 }, { wait: "q.thing('lift').ledge.top>356" }, { jump: 1035, until: 1150 }, { wait: "q.thing('lift').ledge.top<164" }, { jump: 1142, dir: 'left', until: 1030 }];
-module.exports = { installBot, RAMPART, RAMPART_UP, CATACOMB, CATACOMB_UP, ROOFTOPS, ROOFTOPS_UP, CLOCKHALL, CLOCKHALL_UP, moverX, spikesDone };
+/* v95 跑圖房尾端上支線房的三階石台：[站上去的 x, 台高]；最後一階正上方就是頂口 */
+const SIDE = { catacomb: [[2710, 360], [2860, 250], [2760, 140]], rooftops: [[2560, 360], [2760, 250], [2660, 140]], clockhall: [[2560, 360], [2760, 250], [2660, 140]] };
+module.exports = { SIDE, installBot, RAMPART, RAMPART_UP, CATACOMB, CATACOMB_UP, ROOFTOPS, ROOFTOPS_UP, CLOCKHALL, CLOCKHALL_UP, moverX, spikesDone };

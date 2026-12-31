@@ -4,7 +4,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), f
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
-const { installBot, RAMPART, RAMPART_UP, CATACOMB, CATACOMB_UP, ROOFTOPS, ROOFTOPS_UP, CLOCKHALL, CLOCKHALL_UP, moverX, spikesDone } = require('./lib/run-city-bot.cjs');
+const { installBot, RAMPART, RAMPART_UP, CATACOMB, CATACOMB_UP, ROOFTOPS, ROOFTOPS_UP, CLOCKHALL, CLOCKHALL_UP, moverX, spikesDone, SIDE } = require('./lib/run-city-bot.cjs');
 const RUN = ['rampart', 'catacomb', 'rooftops', 'clockhall'];
 
 async function open(t, { job = 'builder', foes = false, viewport = { width: 1280, height: 720 }, touch = false } = {}) {
@@ -39,19 +39,26 @@ async function route(page, room, steps, label) {
   assert.ok(r.ok, label + ' 卡在第 ' + r.at + ' 步 ' + JSON.stringify(r));
   return r;
 }
-/* 邊緣：走過去；升降籠：站上去；洞：按著方向掉下去 */
+/* 邊緣：走過去；洞：按著方向掉下去 */
 async function walkOut(page, dir, to) {
   await run(page, d => { bot[d] = true; }, dir);
   try { await inRoom(page, to); } finally { await run(page, () => stop()); }
 }
-/* 走到本房右端、往右走出去 */
-const exitRight = async (page, to) => { await put(page, (await run(page, () => battleScene.quest.data.width || 1170)) - 90); await walkOut(page, 'right', to); };
-const rideOn = async (page, x, to) => { await put(page, x); await inRoom(page, to); };
+/* 真的跳一下：按住跳躍鍵、空中往 x 修方向，落在 top 那一階 */
+async function hop(page, x, top) {
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { polling: 'raf' });
+  const from = await run(page, () => battleScene.hero.x), dir = Math.abs(from - x) < 12 ? 0 : Math.sign(x - from), key = dir < 0 ? 'left' : 'right';
+  await page.keyboard.down('Space');
+  if (dir) { await run(page, k => { bot[k] = true; }, key); await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir], { polling: 'raf', timeout: 8000 }); await run(page, () => stop()); }
+  await page.waitForTimeout(250); await page.keyboard.up('Space');
+  await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 6, top, { timeout: 8000 })
+    .catch(async () => { throw new Error(`跳不上 (${x},${top})：` + JSON.stringify(await run(page, () => [battleScene.quest.key, battleScene.hero.x, battleScene.hero.body.bottom]))); });
+}
 
 /* 主線用到的旗標：吊橋放下、三區第一間解開（第二間都不用解） */
 const MAIN = ['bridge', 'tower1', 'water1', 'belfry1'];
 /* [跑圖房, 從哪一房走進來, 路線, 走到哪一房] */
-const MAINLINE = [['rampart', 'bridge', RAMPART, 'court', 'right'], ['catacomb', 'water1', CATACOMB, 'water3'], ['rooftops', 'tower1', ROOFTOPS, 'tower3'], ['clockhall', 'belfry1', CLOCKHALL, 'belfry3']];
+const MAINLINE = [['rampart', 'bridge', RAMPART, 'court'], ['catacomb', 'water1', CATACOMB, 'water3'], ['rooftops', 'tower1', ROOFTOPS, 'tower3'], ['clockhall', 'belfry1', CLOCKHALL, 'belfry3']];
 const exitTo = async (page, room, from) => {
   const at = await run(page, ([r, f]) => Castle.openings(r).find(o => o.to === f), [room, from]);
   await jump(page, room, at.id);
@@ -98,20 +105,26 @@ for (const job of JOBS) test('主線走得通（' + job + '，無道具、不解
   const page = await open(t, { job });
   await solve(page, MAIN);
   assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
-  for (const [room, from, steps, to, dir] of MAINLINE) {
+  for (const [room, from, steps, to] of MAINLINE) {
     await exitTo(page, room, from);
     await route(page, room, steps, room);
-    if (dir) await walkOut(page, dir, to); else await inRoom(page, to);
+    await walkOut(page, 'right', to); /* v95 用走的接到尾房 */
   }
   assert.equal(await run(page, () => zoneWorld('pro-01').solved.some(f => ['tower2', 'water2', 'belfry2'].includes(f))), false);
 });
 
-test('支線：三間跑圖房往右進第二間，再走回來', { timeout: 180000 }, async t => {
+test('支線：三間跑圖房跳石台上第二間，沒解開也從地板口掉得回來', { timeout: 180000 }, async t => {
   const page = await open(t);
   await solve(page, MAIN);
   for (const [room, branch] of [['catacomb', 'water2'], ['rooftops', 'tower2'], ['clockhall', 'belfry2']]) {
-    await jump(page, room); await exitRight(page, branch);
-    await put(page, 90); await walkOut(page, 'left', room);
+    await jump(page, room);
+    const steps = SIDE[room];
+    await put(page, steps[0][0] - 60); await page.waitForTimeout(200);
+    for (const [x, y] of steps) await hop(page, x, y);
+    await page.keyboard.down('Space'); try { await inRoom(page, branch); } finally { await page.keyboard.up('Space'); }
+    await page.waitForTimeout(500);
+    await walkOut(page, 'left', room);
+    assert.equal(await run(page, () => zoneWorld('pro-01').solved.some(f => ['tower2', 'water2', 'belfry2'].includes(f))), false);
   }
 });
 

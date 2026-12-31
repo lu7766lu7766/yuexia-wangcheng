@@ -83,13 +83,18 @@ async function through(page, id, key) {
   const kind = await run(page, ([id, key]) => {
     const op = Castle.openings(T.q().key).find(o => o.to === key && o.pass);
     if (T.o(id)?.def.type === 'well') return 'well';
-    if (op) return op.pass === 'ride' ? 'ride' : 'jump';
+    if (op) return op.pass === 'ride' ? 'ride' : op.pass === 'hole' && op.dir === 'down' ? 'drop' : 'jump';
     return Castle.isEdgeReplacedDoor(T.q().key, id) ? 'edge' : T.o(id)?.def.type;
   }, [id, key]);
   if (kind === 'ride') { /* v93 人已經走到籠子上：停住就載走 */
     await run(page, () => T.wake()); await inRoom(page, key);
     /* 籠子到站才停時鐘；第三把鑰匙回來時，等開門演出接手 */
     await page.waitForFunction(() => { const q = battleScene.quest, gate = q.thing('gate'); return !q.passage.riding && (!gate || gate.opened() || zoneWorld('pro-01').keys.length < 3 || q.phase === 'scene'); });
+  } else if (kind === 'drop') { /* v95 走進地板缺口掉下去 */
+    const arrow = await run(page, key => { T.wake(); return Castle.openings(T.q().key).find(o => o.to === key && o.pass).x > battleScene.hero.x ? 'ArrowRight' : 'ArrowLeft'; }, key);
+    await page.keyboard.down(arrow); await page.waitForFunction(k => battleScene?.quest?.key === k, key, { timeout: 15000 }); await page.keyboard.up(arrow); await inRoom(page, key);
+    /* 第三把鑰匙回到前庭時，等開門演出接手再停時鐘 */
+    await page.waitForFunction(() => { const q = battleScene.quest, gate = q.thing('gate'); return !gate || gate.opened() || zoneWorld('pro-01').keys.length < 3 || q.phase === 'scene'; });
   } else if (kind === 'jump') { /* v93 站在最高的石台，跳進頂口 */
     await run(page, () => T.wake()); await page.keyboard.down('Space'); await page.waitForFunction(k => battleScene?.quest?.key === k, key, { timeout: 15000 }); await page.keyboard.up('Space'); await inRoom(page, key);
   } else if (kind === 'edge') {
@@ -103,6 +108,13 @@ async function through(page, id, key) {
   }
   await run(page, () => T.freeze());
 }
+/* 從歇腳間回前庭：還是舊的月光泉畫面時（由主控改成普通房間）走它原本的出口 */
+async function restOut(page) {
+  if (await run(page, () => !!ZONES.rooms['court-rest'].restBack)) {
+    assert.equal(await run(page, () => T.walk(REST_ROOM.exit)), 'ok');
+    await run(page, () => T.wake()); await inRoom(page, 'court'); await run(page, () => T.freeze());
+  } else await enter(page, 'court', 'rest');
+}
 async function enter(page, key, at = 'back') { await run(page, ([k, at]) => { T.wake(); Zones.enter(k, at); }, [key, at]); await inRoom(page, key); await run(page, () => T.freeze()); }
 const world = page => page.evaluate(() => zoneWorld('pro-01'));
 
@@ -110,6 +122,7 @@ const world = page => page.evaluate(() => zoneWorld('pro-01'));
 async function puzzles(page, ops) {
   for (const [op, arg] of ops) {
     if (op === 'through') await through(page, ...arg);
+    else if (op === 'restOut') await restOut(page);
     else if (op === 'go') await enter(page, ...arg); /* v94 中間隔了一間跑圖房，走法在 run-city-v94 */
     else await T(page, op, arg);
   }
@@ -119,18 +132,18 @@ const ROUTES = {
   吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'rampart']], ['go', ['court', 'toBridge']]],
   地下水道: [['walk', 545], ['through', ['water', 'water1']],
     ['walk', 395], ['step', 60], ['walk', 300], ['step', 10], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'catacomb']], ['go', ['water2']],
-    ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['walk', 880], ['through', ['next', 'water3']],
-    ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1112], ['through', ['home', 'court']]],
+    ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['through', ['next', 'water3']],
+    ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1150], ['leap', [1200, 360]], ['leap', [1400, 250]], ['leap', [1280, 140]], ['through', ['up', 'court-rest']], ['restOut']],
   城樓: [['walk', 1150], ['leap', [1240, 360]], ['leap', [1380, 250]], ['leap', [1325, 140]], ['through', ['tower', 'tower1']],
     ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'rooftops']], ['go', ['tower2']],
     ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
-    ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['walk', 1112], ['through', ['home', 'court']]],
-  鐘樓: [['walk', 190], ['through', ['belfry', 'belfry1']],
+    ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['through', ['home', 'court']]],
+  鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
     ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
     ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
     /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */
     ['walk', 300], ['clear'], ['walk', 384], ['until', 'Math.abs(battleScene.hero.body.bottom-295)<2'], ['walk', 425], ['hop', 528], ['walk', 830], ['through', ['next', 'belfry3']],
-    ['walk', 205], ['use', 'bellA'], ['walk', 362], ['until', "T.o('lift').ledge.top===295"], ['walk', 545], ['use', 'bellB'], ['until', "T.o('span').ledge.x2===778"], ['walk', 835], ['use', 'key'], ['step', 30], ['walk', 960], ['through', ['home', 'court']]],
+    ['walk', 205], ['use', 'bellA'], ['walk', 362], ['until', "T.o('lift').ledge.top===295"], ['walk', 545], ['use', 'bellB'], ['until', "T.o('span').ledge.x2===778"], ['walk', 835], ['use', 'key'], ['step', 30], ['through', ['home', 'court']]],
 };
 /* 內門機房三房：敲鐘、轉鏡、推箱全部用遊戲自己的走路、跳與按上 */
 const ENGINE = [
@@ -155,7 +168,9 @@ async function arch(page) {
 /* 前庭 → 內門機房 → 廣場 → 出題 → 對戰 → 結算 */
 async function square(page, lap) {
   await T(page, 'until', ["T.q().phase==='explore'&&T.q().gateOpen", 1200]);
-  await T(page, 'step', 60); await arch(page); await T(page, 'walk', 965); await through(page, 'gate', 'engine1');
+  await T(page, 'step', 60);
+  if (await run(page, () => battleScene.hero.x > 1830)) { await T(page, 'walk', 1860); await T(page, 'hop', 1640); } /* 從回聲橋掉下來的位置往大門走，跳過歇腳間缺口 */
+  await arch(page); await T(page, 'walk', 965); await through(page, 'gate', 'engine1');
   await puzzles(page, ENGINE); await lap?.('內門機房');
   await T(page, 'walk', await run(page, () => T.q().data.bossX));
   await T(page, 'use', 'statue'); await T(page, 'talkThrough'); await T(page, 'answer', true);

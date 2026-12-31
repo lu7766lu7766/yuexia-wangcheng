@@ -100,7 +100,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
   assert.equal(r.rooms, 124); /* v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
   assert.deepEqual(r.pending, []);
   /* 只剩 v92 就有的四個舊開口（升降台、大門、守衛廳大門），城門改好後會再減少；通路引擎不可再加新的 */
-  assert.deepEqual(r.tele, ['belfry1.to-court', 'court.to-belfry', 'court.to-square', 'square.exit'], '本版不可新增 teleport');
+  assert.deepEqual(r.tele, ['court.to-square', 'square.exit'], '本版不可新增 teleport');
 });
 
 test('A 東翼 ↔ 上層迴廊：三階石台跳進頂口，回頭從地板缺口下去；捲動期間不黑幕', { timeout: 180000 }, async t => {

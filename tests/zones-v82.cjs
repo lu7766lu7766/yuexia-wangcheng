@@ -31,6 +31,12 @@ async function open(t, { job = 'builder', on = true } = {}) {
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
 const inRest = page => page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
+/* v95 歇腳間改走地板口：從口子左邊走過去掉下去 */
+async function fallToRest(page) {
+  await page.evaluate(() => T.put(1640));
+  await page.waitForFunction(() => !battleScene.quest.busy && battleScene.hero.body.blocked.down); /* 剛進房站穩了才按，不然按鍵會被吃掉 */
+  await page.keyboard.down('ArrowRight'); await inRest(page); await page.keyboard.up('ArrowRight');
+}
 async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); }
 async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
 /* v84 走過房間邊緣換房：按著方向鍵走到下一間 */
@@ -158,7 +164,7 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   const page = await open(t); await start(page); await jump(page, 'court', 'toBridge');
   /* v93：只有井口要按（驚嘆號）；鐘樓、城樓改用跳台與升降籠走過去，地面不出符號。城門要三把鑰匙 */
   await page.evaluate(() => T.put(545)); await page.waitForFunction(() => battleScene.heroMark.kind === 'new');
-  for (const x of [1325, 1760]) { await page.evaluate(x => T.put(x), x); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => battleScene.heroMark.kind || null), null, x + ' 一般通路不出驚嘆號'); }
+  for (const x of [190, 1325]) { await page.evaluate(x => T.put(x), x); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => battleScene.heroMark.kind || null), null, x + ' 一般通路不出驚嘆號'); }
   for (const [x, text] of [[965, /還差「水滴」「月亮」「鐘」/]]) {
     await up(page, x); assert.match(await page.evaluate(() => $('tutorialMsg').textContent), text);
     assert.equal(await page.evaluate(() => battleScene.heroMark.kind), 'shut');
@@ -172,12 +178,12 @@ test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇�
   await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
   assert.deepEqual(await page.evaluate(() => [S.moonShards, zoneWorld('pro-01').chests]), [shards + 1, ['court-chest']], '只能拿一次');
   /* 歇腳間 */
-  await page.evaluate(() => { battleScene.hp = 45; }); await page.evaluate(() => T.put(320)); await inRest(page); /* 站上往歇腳間的升降籠 */
+  await page.evaluate(() => { battleScene.hp = 45; }); await fallToRest(page);
   assert.equal(await page.evaluate(() => battleScene.hp), 45);
   await page.evaluate(() => { openJobPanel(); pickSwap('mechanic'); swapJob(); });
   await page.waitForFunction(() => battleScene?.quest?.id === 'rest' && battleScene.cfg.jobKey === 'mechanic' && battleScene.hero?.body?.blocked.down);
   await page.evaluate(() => T.put(120)); await inRoom(page, 'court');
-  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [440, 'mechanic', 1]);
+  assert.deepEqual(await page.evaluate(() => [Math.round(battleScene.hero.x), battleScene.cfg.jobKey, zoneWorld('pro-01').chests.length]), [1640, 'mechanic', 1]);
   /* 三把鑰匙到齊：鎖一道道解開 */
   await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); });
   assert.equal(await page.evaluate(() => battleScene.quest.goal()), '目標：找三把鑰匙打開城門（3/3）');
@@ -333,7 +339,7 @@ test('演出、對話、切房時站定：走不動、跳不了、一鍵變身�
   });
   assert.deepEqual(talk, [true, true, true, true, '人', true]);
   await inRoom(page, 'bridge');
-  await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'belfry'); });
+  await page.evaluate(() => { for (const k of ['drop', 'moon', 'bell']) battleScene.quest.giveKey(k); Zones.enter('court', 'tower'); }); /* 從右半邊進房，看得出鏡頭去了城門又回來 */
   await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.hero?.body?.blocked.down);
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.phase, battleScene.quest.rooted]), ['scene', true], '一進門就鎖住');
   await page.waitForFunction(() => battleScene.cameras.main.scrollX < 600, null, { timeout: 8000 });
@@ -467,10 +473,10 @@ test('隨時可中斷：重新整理、關掉分頁再繼續都回到停下的�
   assert.deepEqual(await page.evaluate(() => [battleScene.quest.done('water1'), battleScene.quest.thing('grate').open]), [true, true]);
   await jump(page, 'court', 'rest');
   await page.evaluate(() => { window.T = { put(x) { const s = battleScene; s.hero.setPosition(x, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; } }; }); /* 重新載入後要再放一次 */
-  await page.evaluate(() => T.put(320)); await inRest(page); /* 站上往歇腳間的升降籠 */
+  await fallToRest(page);
   assert.equal(await page.evaluate(() => S.resumeAt.id), 'pro-01');
   await page.evaluate(() => sessionStorage.removeItem('wangcheng-autoreload-at'));
-  /* v94 歇腳間是一間真的房：在裡面重新整理就回到裡面，搭籠出去還是回城門 */
+  /* v94 歇腳間是一間真的房：在裡面重新整理就回到裡面，出去還是回城門 */
   await page.reload(); await page.waitForFunction(() => preloadState.done); await inRest(page);
   await page.evaluate(() => { const s = battleScene; s.hero.setPosition(120, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
   await inRoom(page, 'court');

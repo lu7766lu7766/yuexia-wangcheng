@@ -80,8 +80,12 @@ test('畫面依註冊表產生：走過才填色，沒走過的開口畫缺口�
   m = await mapState(page);
   assert.deepEqual(m.rooms, ['belfry3', 'court', 'trunk-east', 'trunk-hall', 'trunk-west']);
   assert.equal(link(m, 'trunk-hall', 'trunk-east').kind, 'pass');
-  /* 鐘樓捷徑放下來以後兩邊都走得通（needShort），不畫箭頭；單向的是機房大門直通守衛廳那一段 */
-  assert.equal(link(m, 'belfry3', 'court').oneway, '', '兩邊都能走的捷徑不畫箭頭');
+  /* v95 回聲橋捷徑改成地板口：只能掉下來，畫箭頭；前庭↔鐘樓上下都走得通的口子不畫箭頭 */
+  assert.equal(link(m, 'belfry3', 'court').oneway, '1', '只下不上的捷徑要畫箭頭');
+  await walk(page, ['belfry1']);
+  await openMap(page);
+  m = await mapState(page);
+  assert.equal(link(m, 'belfry1', 'court').oneway, '', '兩邊都能走的通路不畫箭頭');
   const size = await page.evaluate(() => Object.fromEntries(['trunk-hall', 'trunk-west', 'trunk-east'].map(k => {
     const r = document.querySelector(`.cm-room[data-room="${k}"] .cm-floor`);
     return [k, [+r.getAttribute('width'), +r.getAttribute('height')]];

@@ -3,9 +3,9 @@
 (()=>{
   /* 房間代號: [x, y, 寬, 高]（寬高不寫就是 1） */
   const GRID={
-    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],"court-rest":[-11,3],court:[-10,2,6,1],
-    belfry1:[-12,1],clockhall:[-11,1,2,1],belfry2:[-9,1],belfry3:[-8,1],tower1:[-7,1],rooftops:[-6,1,2,1],tower2:[-4,1],tower3:[-3,1],
-    water1:[-10,3,2,1],catacomb:[-8,3,3,1],water2:[-5,3,2,1],water3:[-3,3,2,1],
+    "cloud-pier":[-16,2,2,1],bridge:[-14,2,2,1],rampart:[-12,2,2,1],"court-rest":[-5,3],court:[-10,2,6,1],
+    belfry1:[-10,1],clockhall:[-9,1],belfry3:[-8,1],tower1:[-7,1],rooftops:[-6,1],tower3:[-5,1],belfry2:[-9,0,2,1],tower2:[-6,0,2,1],
+    water1:[-10,3,1,2],catacomb:[-9,4,3,1],water2:[-8,3,3,1],water3:[-6,4,2,1],
     engine1:[-4,2],engine2:[-3,2],engine3:[-2,2],square:[-2,0,1,2],
     "trunk-west":[-1,-2,1,3],"trunk-hall":[0,0,3,1],"trunk-east":[3,0],"trunk-upper":[0,-1,4,1],rest:[1,1],"trial-field":[3,1],
     "hall-1":[-1,1,2,3],"hall-2":[1,3],"hall-r1":[2,3,2,1],"hall-3":[4,3],"hall-4":[5,3],"hall-5":[6,3],"hall-r2":[3,2,3,1],
@@ -24,7 +24,7 @@
   };
   const BOUNDS={
     "cloud-pier":{x1:-16,x2:-15,y1:2,y2:2},
-    "pro-01":{x1:-14,x2:-2,y1:0,y2:3},
+    "pro-01":{x1:-14,x2:-2,y1:0,y2:4},
     trunk:{x1:-1,x2:3,y1:-2,y2:1},
     "pro-02":{x1:-1,x2:7,y1:1,y2:5},
     "pro-03":{x1:4,x2:11,y1:-1,y2:2},
