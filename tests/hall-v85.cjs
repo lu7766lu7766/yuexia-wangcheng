@@ -22,7 +22,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
@@ -138,13 +138,14 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
     const z = Castle.zone('pro-02');
     const sfx = ['pipe-turn', 'ball-send', 'ball-roll', 'ball-drop', 'desk-bell', 'reply-in', 'gate-valve', 'puzzle-solved', 'chest-open', 'room-reset'];
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]), tex: Object.values(HALL_TEX),
-      sfx: sfx.map(n => [n, SFX_FILES[n]?.v]) };
+      sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 10);
-  assert.equal(r.built.length, 10);
+  assert.equal(r.rooms.length, 14); /* v94 加了四間跑圖房 */
+  assert.equal(r.built.length, 14);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const [n, v] of r.sfx) { assert.equal(v, 85, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx85/${n}-1.wav`); }
+  assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
+  r.tex.push(...r.sfx);
   for (const f of [...r.tex, 'puzzle-pipes.js', 'zone-puzzle.js', 'zone-guard.js', 'zone-hall-pipes.js', 'zone-hall.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
@@ -168,6 +169,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await shot(page, `${key}-${job}-solved`);
       await textures(key);
       await page.waitForTimeout(1100);
+      if (key === 'hall-2') { /* v94 第 2 房出去是郵道長橋（跑圖走法在 run-v94），走到橋的盡頭接第 3 房 */
+        await edge(page, 'hall-r1', 'right');
+        await page.evaluate(() => { const s = battleScene; s.hero.setPosition(3400, GROUND_Y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 3400; });
+      }
       await edge(page, next, 'right');
     }
     await solveRoom(page, 'hall-5');
@@ -190,7 +195,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead')), null, { timeout: 5000 });
     await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowLeft');
     assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-6', '伏擊沒清完不能走');
-    await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; });
+    await page.evaluate(() => { for (const m of battleScene.mobs.getChildren()) { m.setData('dead', true); m.body.enable = false; m.setVisible(false); } FOES.off = true; Lantern.off = true; });
     await page.waitForFunction(() => zoneWorld('pro-02').solved.includes('hall-ambush'), null, { timeout: 5000 });
     await press(page, 'nest');
     await page.waitForFunction(() => zoneWorld('pro-02').solved.includes('hall-pipe'), null, { timeout: 5000 });
@@ -307,7 +312,7 @@ test('v85 盤面跟著存檔走：離房再回來、重開遊戲都在；亂按�
   assert.equal(await save(), mid, '離房再回來盤面不變');
   await page.evaluate(() => { save(true); setInGameFlag(false); }); /* 回到主選單再讀：測試開關要在讀檔前設好 */
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; continueGame(); });
+  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; Lantern.off = true; continueGame(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'hall-4' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   assert.equal(await save(), mid, '重開遊戲盤面不變');
   /* 最後一下按下去、球還在管子裡就離開：回來要補上旗標 */
@@ -346,12 +351,15 @@ test('v85 守衛房：原本的題目→必戰→打贏點亮並結算四條線�
   await shot(page, 'hall-9-fight');
   assert.ok(await textureMB(page) <= 210, '戰鬥中貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-02')));
   await shot(page, 'hall-9-card');
   const text = await page.textContent('#questUi');
   for (const word of ['寫信台', '送信筒', '遠方櫃台', '回信匣']) assert.ok(text.includes(word), '結算缺線索 ' + word);
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回大廳看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回大廳看看', { timeout: 8000 });
   await shot(page, 'hall-9-result');
   await page.waitForTimeout(600);
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回大廳看看').click(); });
@@ -364,7 +372,7 @@ test('v85 舊存檔已點亮信使大廳：進大廳不被丟進守衛房、門�
   await enterHall(page, 'hall-2');
   assert.equal((await world(page)).solved.includes('hall-2'), false);
   await use(page, (await shortest(page))[0]); /* 機關可自由玩 */
-  await edge(page, 'hall-3', 'right'); /* 沒解開也走得過去 */
+  await edge(page, 'hall-r1', 'right'); /* 沒解開也走得過去：出去是郵道長橋 */
   await go(page, 'hall-1');
   await press(page, 'to-guard');
   await inRoom(page, 'hall-9');
@@ -536,7 +544,7 @@ test('v86 第 8 房鐵柵沒開：地圖重進、重新整理、壞存檔都站�
   await inRoom(page, 'hall-8'); await ok('地圖重進');
   const reload = async () => {
     await page.reload(); await page.waitForFunction(() => preloadState.done);
-    await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; });
+    await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; Lantern.off = true; });
     await page.waitForTimeout(500); /* 剛重整的同一分頁會自己接回去；沒接就按「回到剛才的冒險」 */
     await page.evaluate(() => { if (!$('scr-title').classList.contains('hidden') && !battleScene?.quest) continueGame(); });
     await inRoom(page, 'hall-8');

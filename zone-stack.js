@@ -111,7 +111,10 @@
     for(const [id,it] of Object.entries(room.items)){
       const w=it.width;
       const im=s.add.image(0,0,itemTexture(N,id)).setOrigin(.5,1).setDisplaySize(w,it.height*K);
-      sprites[id]={id,w,sprite:im,size:it.width>=150?"lg":it.width>=70&&it.height>=80?"md":"sm",held:it.width>=300?.34:it.width>=150?.56:.62};
+      const label=typeof Ch1Board!=="undefined"?Ch1Board.itemTag("stack",N,id):"";
+      const carryLabel=typeof Ch1Board!=="undefined"?Ch1Board.carryTag("stack",N,id):"";
+      const badge=typeof Ch1BoardView!=="undefined"&&label?Ch1BoardView.bindTag(s,im,label,{dy:-8,size:12,depth:7.1,hideWhen:()=>Carry.holding()===sprites[id]}):null;
+      sprites[id]={id,w,sprite:im,tag:carryLabel,badge,size:it.width>=150?"lg":it.width>=70&&it.height>=80?"md":"sm",held:it.width>=300?.34:it.width>=150?.56:.62,onReturn:()=>refresh(true)};
     }
 
     /* 單向平台：從上面踩得住、從下面跳得穿。判斷用上一步的腳底位置，矮一點的跳不會被「吸」上去 */
@@ -151,7 +154,7 @@
       extra.loose=s.add.image(g.X(520),VY(350)+2,"c1s-rubble").setOrigin(.5,1).setDisplaySize(250,56).setDepth(4.4);
       /* 碎石坡左邊是平直切面，貼著前廳台子的牆 */
       extra.slide=s.add.image(g.X(646),F+4,"c1s-rubble-slide").setOrigin(.04,1).setDisplaySize(236,150).setDepth(6.3);
-      part.walls.push({x:g.X(668),half:12,solid:true,on:()=>state.at.wide==="whole",msg:()=>"整框太高了，碎石滑下去把下去的路堵住了。"});
+      part.walls.push({x:g.X(668),half:12,solid:true,art:extra.slide,on:()=>state.at.wide==="whole",msg:()=>"整框太高了，碎石滑下去把下去的路堵住了。"});
     }
     if(N==="8"){
       extra.loose=s.add.image(g.X(700),F+4,"c1s-rubble").setOrigin(.5,1).setDisplaySize(330,80).setDepth(4.4);
@@ -173,11 +176,11 @@
       const w=N==="4"?60:36,h=N==="4"?230:124,size=N==="4"?40:26;
       gate={im:s.add.image(x,bottom+4,"c1s-gate").setOrigin(.5,1).setDisplaySize(w,h).setDepth(6.6),
         hook:s.add.image(x+w/2,bottom+4-h+size*.8,"c1s-gate-hook").setDisplaySize(size,size).setDepth(6.7),shut};
-      part.walls.push({x,half:16,solid:true,on:()=>shut()&&(N==="4"||s.hero.body.bottom<bottom+40),msg:()=>N==="4"?"石閘扣著。找找高處的拉桿。":"石閘還沒開。"});
+      part.walls.push({x,half:16,solid:true,art:gate.im,shake:()=>{Barrier.shake(s,gate.im);Barrier.shake(s,gate.hook)},on:()=>shut()&&(N==="4"||s.hero.body.bottom<bottom+40),msg:()=>N==="4"?"石閘扣著。找找高處的拉桿。":"石閘還沒開。"});
     }
 
     /* 架子：階梯架一段一塊刻紋橫木（Ⅰ Ⅱ Ⅲ）＋斜撐；平橋架一段一組圓點；大石有自己的石座 */
-    const rails=[];
+    const rails=[];const slotBadges=[];
     for(const [id,sl] of Object.entries(room.slots)){
       const x=g.X(sl.x),n=+id.at(-1);
       if(/^stair-/.test(id)){
@@ -186,7 +189,19 @@
         if(top<F){const h=F+4-(top+26);s.add.tileSprite(x,top+26,88,h,"c1s-rack-legs").setOrigin(.5,0).setTileScale(.6,.6).setDepth(4.6)}
       }else if(/^bridge-\d$/.test(id))rails.push({id,im:s.add.image(x,F,"c1s-rail-"+n).setOrigin(.5,0).setDisplaySize(96,28).setDepth(2.6)});
       else if(id==="base-slot")s.add.image(x,F+8,"c1s-seat-big").setOrigin(.5,1).setDisplaySize(190,30).setDepth(4.8);
+      if(typeof Ch1BoardView!=="undefined"&&typeof Ch1Board!=="undefined"){
+        const stg=Ch1Board.slotTag("stack",N,id);
+        if(stg){const sy=/^stair-/.test(id)?stairBase(id)+12:(slotY(id)??F)+16;
+          const bt=Ch1BoardView.tag(s,stg,{x,y:sy,size:11,depth:5.35,color:"#dbeafe",bg:"#1e293b"});if(bt)slotBadges.push(bt)}
+      }
     }
+    const boardState=()=>{
+      const h=Carry.holding(),id=h&&sprites[h.id]===h?h.id:null,at={};
+      for(const k of Object.keys(state.at).sort())at[k]=(k===id||String(state.at[k]).startsWith("home:"))?"home:off":state.at[k];
+      return {...state,at};
+    };
+    const WALL_POS={"3":{x:740,y:112},"5":{x:870,y:150}};
+    const wall=typeof Ch1BoardView!=="undefined"?Ch1BoardView.mountWall(part,"stack",N,boardState,WALL_POS[N]||{x:660,y:112}):null;
 
     /* ---------- 畫面跟著盤面更新 ---------- */
     let openSlots=null;
@@ -195,8 +210,9 @@
       const whole8=N==="8"&&state.at.wide==="whole"&&heldId()!=="wide"; /* 抱起來了就算拆下，盤面要放下才改 */
       if(N==="8")sprites.wide.sprite.setAlpha(whole8?0:1);
       for(const [id,o] of Object.entries(sprites)){
-        if(Carry.holding()===o||o.landing||!state.at[id])continue;
+        if(Carry.holding()===o||o.landing||!state.at[id]){o.badge?.sync();continue}
         const p=spotOf(id);o.sprite.setPosition(p.x,p.y).setDisplaySize(o.w,room.items[id].height*K).setDepth(depthOf(id)).setVisible(true);
+        o.badge?.sync();
       }
       for(const l of ledges){
         const open=l.site.open(state);if(open===l.shown)continue;
@@ -228,6 +244,7 @@
         const x=g.X(room.slots[id].x),y=slotY(id)??F;zoneSfx("slab-grow");s.fxSpark(x,y-6,1.2,0xffe38a);
       }
       openSlots=now;
+      wall?.sync(false);
     }
     /* 凹槽發光邊：空著而且放得上去就亮；手上的東西放得進去時閃得更亮 */
     const glows={};
@@ -246,7 +263,7 @@
     const heldId=()=>{const h=Carry.holding();return h&&sprites[h.id]===h?h.id:null};
     /* 全部條件都成立：扣住（石頭不能再搬），出口打開 */
     function check(){
-      if(!done()&&room.unlocked(state)){part.solve(flag);zoneSfx("gate-open");s.fxShake(240,.004);refresh(true)} /* 解開以後再畫一次：石閘要收起來 */
+      if(!done()&&room.unlocked(state)){part.solve(flag);zoneSfx("gate-open");s.fxShake(240,.004);refresh(true);wall?.sync(true,{solvedJustNow:true})} /* 解開以後再畫一次：石閘要收起來，並自動放大網頁石板 */
     }
 
     function pick(id){
@@ -293,8 +310,8 @@
       return h.x>a&&h.x<b&&Math.abs(h.body.bottom-(siteY(under)??F))<6};
     const layoutKey=st=>JSON.stringify([Object.entries(st.at).sort(),Object.keys(st.on).filter(k=>st.on[k]).sort()]);
     const dirty=()=>layoutKey(state)!==layoutKey(PuzzleStack.start(N)),clear=()=>{state=PuzzleStack.start(N);persist()};
-    return {dirty,clear,N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
-      dispose(){for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
+    return {dirty,clear,N,g,room,sprites,reachX,standingOn,gateShown:()=>!!gate?.im.visible,get state(){return state},wall,heldId,done,can,islandOf,siteY,slotY,slotBase,spotOf,pick,put,drop,use,reset,refresh,drawSlots,check,
+      dispose(){wall?.dispose();for(const o of Object.values(sprites))o.badge?.destroy();for(const bt of slotBadges)bt.destroy();for(const p of plats)p.c.destroy();if(PITS[N])part.data.gaps=PITS[N]().map(([from,to])=>({from,to}))}};
   }
 
   /* 深坑：蓋掉 stonePit 的平直斷面和亮白條，用共用的手繪斷崖（石階、石頭要畫在它上面） */
@@ -310,34 +327,84 @@
   /* ---------- 第 9 房守衛：疊錯的石匠像（招式與圖在 quest-foes.js 的 ch1GuardBoss("mason")） ---------- */
   const GUARD_WON="stack-guard",GUARD_CLUE="疊石庭・";
   const beaten=()=>zoneWorld(ZID).solved.includes(GUARD_WON);
-  const pickItem=(iid,group,prompt,options,why)=>({id:iid,group,prompt,options,ans:0,why,shuffle:true});
-  const QUIZ={type:"pick",rule:"石匠像要聽排得清清楚楚的答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給石匠像聽",
+  const sDemo=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
+  const sEsc=s=>typeof Ch1Board!=="undefined"&&Ch1Board.esc?Ch1Board.esc(s):String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const guessNote=(c,it)=>`<p class="note err">你猜的是「${sEsc(it.options[c])}」，跟實際結果不同。</p>`;
+  const pickItem=(iid,group,kind,prompt,options,why,demo)=>({id:iid,group,kind,prompt,options,ans:0,why,shuffle:true,demo});
+  const QUIZ={type:"pick",keepCorrect:true,rule:"石匠像要聽排得清清楚楚的 HTML 答案",count:3,reducedCount:2,reduceAt:3,hintAt:2,submitLabel:"說給石匠像聽",
     items:[
-      pickItem("t1","title","「園遊會」底下分「吃的」和「玩的」，「吃的」底下有「烤香腸」。照疊塔的方式排，「烤香腸」該放第幾層？",
-        ["第三層，疊在「吃的」上面","第二層，跟「吃的」並排","第一層，因為大家最想吃"],
-        "它屬於「吃的」，「吃的」又屬於「園遊會」，所以在第三層。"),
-      pickItem("t2","title","告示裡有一句小提醒，字寫得比什麼都大。它算是整張告示的題目嗎？",
-        ["不算，它管不到底下的內容","算，字最大的就是題目","算，只要移到最上面"],
-        "哪一層要看誰管著誰，不是看字有多大、擺在哪裡。"),
-      pickItem("p1","para","佈告上有兩件不相干的事：明天停課、週五交回條。怎麼框最清楚？",
-        ["一件事一框，共兩框","兩件事放進同一個大框","不用框，中間多空幾格"],
-        "一件事框成一塊，看的人才分得出來是兩件事。"),
-      pickItem("p2","para","五句話都在講「怎麼報名」這一件事。該框成幾塊？",
-        ["一塊，因為是同一件事","五塊，一句話一塊","兩塊，一半一半比較整齊"],
-        "怎麼分塊看的是講幾件事，不是有幾句話。"),
-      pickItem("l1","list","泡麵步驟：撕開蓋子、倒熱水、等三分鐘。該放上哪一種架子？",
-        ["刻著一、二、三的架子","刻著圓點的架子","兩種都可以"],
-        "步驟有先後，換了順序就泡不成，要放在有編號的架子。"),
-      pickItem("l2","list","露營要帶手電筒、雨衣、水壺。該放上哪一種架子？",
-        ["刻著圓點的架子","刻著一、二、三的架子","疊成一座大中小的塔"],
-        "先拿哪個都行，也沒有誰屬於誰，放圓點架最剛好。")]};
-  const RESULT={core:"標題分層、段落分開、清單看有沒有先後。",
-    life:[{t:"打開一篇長文章",d:"先看大標、小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有編號，不會先下鍋才洗菜"}],
+      pickItem("ol1","ol-ul","view","石板顯示有先後步驟「1.拔栓 2.推門 3.進城」，應該用哪組標籤？",
+        ["<ol> 包 <li>","<ul> 包 <li>","三個 <p>"],
+        "有先後順序、換了會做錯時用 <ol> 包 <li>；<ul> 換過去不再表示先後。",
+        c=>c===1?sDemo("你選的 <ul> 實際結果","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul>","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul><p class=\"note err\">變成圓點清單，不再表示有先後的步驟。</p>")
+          :sDemo("你選的三個 <p> 實際結果","<p>拔栓</p><p>推門</p><p>進城</p>","<p>拔栓</p><p>推門</p><p>進城</p><p class=\"note err\">變成三個獨立段落，沒有編號順序。</p>")),
+      pickItem("ol2","ol-ul","code","把泡麵步驟（撕蓋、加熱水、等三分鐘）換到 <ul> 裡，會有什麼差別？",
+        ["仍有排列順序，但不再表示「有先後的步驟」","網頁會把項目隨機打亂","網頁會報錯拒絕顯示"],
+        "<ul> 仍照你寫的順序排，只是語意上不再代表步驟有先後。",
+        (c,it)=>sDemo("<ul> 原碼實際結果","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul>","<ul><li>撕蓋</li><li>加熱水</li><li>等三分鐘</li></ul>"+guessNote(c,it)+"<p class=\"note\">仍照寫的順序出現，只是語意不表示先後。</p>")),
+      pickItem("p1","para","bug","<p>掉了一隻鐵鞋\n誰偷吃滷蛋</p> 想分兩段卻擠在一起，怎麼修？",
+        ["拆成兩個 <p>","多按幾次 Enter 換行","把 <p> 改成 <h3>"],
+        "原始碼換行網頁通常不跟著換行；要分成兩個段落就用兩個 <p>。",
+        c=>c===1?sDemo("你選的多按 Enter 實際結果","<p>掉了一隻鐵鞋\n\n\n誰偷吃滷蛋</p>","<p class=\"err\">掉了一隻鐵鞋 誰偷吃滷蛋</p><p class=\"note\">原始碼裡多按 Enter 換行，網頁通常還是擠在同一段。</p>")
+          :sDemo("你選的改成 <h3> 實際結果","<h3>掉了一隻鐵鞋\n誰偷吃滷蛋</h3>","<h3 class=\"err\">掉了一隻鐵鞋 誰偷吃滷蛋</h3><p class=\"note\">變成三級標題，仍然擠在同一行且層級錯誤。</p>")),
+      pickItem("p2","para","view","兩則不同公告在網頁上分上下兩塊，原始碼通常是哪一種？",
+        ["兩個 <p> 分開包","一個 <p> 中間換行","一段沒有標籤的純文字"],
+        "要分兩段就寫兩個 <p>，不是靠原始碼裡按換行。",
+        c=>c===1?sDemo("你選的一個 <p> 中間換行","<p>明天停課\n週五交回條</p>","<p class=\"err\">明天停課 週五交回條</p><p class=\"note\">沒用兩個 p，瀏覽器通常不會照換行分段。</p>")
+          :sDemo("你選的純文字實際結果","明天停課\n週五交回條","<div class=\"raw err\">明天停課 週五交回條</div><p class=\"note\">純文字沒有段落標籤，換行也不會自動分兩段。</p>")),
+      pickItem("h1","heading","code","<h1>石骨城宵禁</h1><h2>城門時辰</h2> 在網頁上呈現什麼關係？",
+        ["主標底下掛著次標（建議一頁一個 h1）","兩個毫無關係、只是字一大一小的句子","系統禁止使用 h2，必須改 h1"],
+        "h1～h3 是內容的主從層級，字變小只是預設樣子；建議一頁一個 h1。",
+        (c,it)=>sDemo("原碼實際階層","<h1>石骨城宵禁</h1>\n<h2>城門時辰</h2>","<h1>石骨城宵禁</h1><h2>城門時辰</h2>"+guessNote(c,it)+"<p class=\"note\">先立主標，次標才有地方掛（建議一頁一個 h1）。</p>")),
+      pickItem("h2","heading","bug","把小提醒設成 <h1>，只因為想把字放大。這有什麼問題？",
+        ["主從層級亂了，h1 該留給整頁主題","<h1> 不能放中文字","瀏覽器會自動把它縮小"],
+        "h1～h3 表達主從關係，不是用來調字體大小；建議一頁一個 h1。",
+        (c,it)=>sDemo("錯用 <h1> 的實際結果","<h1>（提醒）請關燈</h1>\n<h2>石骨城宵禁</h2>","<h1 class=\"err\">（提醒）請關燈</h1><h2>石骨城宵禁</h2>"+guessNote(c,it)+"<p class=\"note\">字一樣能顯示且不會自動縮小，但主從層級亂了。</p>")),
+      pickItem("u1","ul-list","view","露營必帶清單（手電筒、雨衣、水壺，沒規定先後）適合用哪組標籤？",
+        ["<ul> 包 <li>","<ol> 包 <li>","<h1>～<h3>"],
+        "沒有先後順序的項目放 <ul>，每一項用 <li>。",
+        c=>c===1?sDemo("你選的 <ol> 實際結果","<ol><li>手電筒</li><li>雨衣</li><li>水壺</li></ol>","<ol><li>手電筒</li><li>雨衣</li><li>水壺</li></ol><p class=\"note err\">變成有編號的步驟，誤表先後順序。</p>")
+          :sDemo("你選的 <h1>～<h3> 實際結果","<h1>手電筒</h1><h2>雨衣</h2><h3>水壺</h3>","<h1>手電筒</h1><h2>雨衣</h2><h3>水壺</h3><p class=\"note err\">變成層層遞減的標題，不是並列清單。</p>")),
+      pickItem("u2","ul-list","code","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul> 畫面上會長什麼樣？",
+        ["三個圓點項目，沒有編號","自動從一排到三","全部黏成一句話"],
+        "<ul> 預設顯示圓點項目符號，代表並列且不強調先後。",
+        (c,it)=>sDemo("<ul> 原碼實際結果","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>","<ul><li>鹽</li><li>蔥</li><li>薑</li></ul>"+guessNote(c,it)+"<p class=\"note\">實際呈現三個圓點項目，沒有數字編號。</p>")),
+      pickItem("n1","nest","bug","想在「清溝」底下放工具子清單，<ul> 該放在哪裡？",
+        ["放進「清溝」那個 <li> 裡面","直接貼在最外層 <ol> 外面","放進 <h1> 標題裡"],
+        "子清單要放在所屬的 <li> 裡面，才看得出它屬於那一項。",
+        c=>c===1?sDemo("你選的放在 <ol> 外面","<ol><li>搬桌</li><li>清溝</li></ol>\n<ul><li>掃把</li></ul>","<ol><li>搬桌</li><li>清溝</li></ol><ul class=\"err\"><li>掃把</li></ul><p class=\"note\">子清單跑到外面，看不出屬於「清溝」。</p>")
+          :sDemo("你選的放進 <h1> 裡","<h1>大掃除<ul><li>掃把</li></ul></h1>","<h1 class=\"err\">大掃除<ul><li>掃把</li></ul></h1><p class=\"note\">標題裡不該塞清單，也沒有掛在「清溝」底下。</p>")),
+      pickItem("n2","nest","view","網頁上「2. 清溝」底下縮排著「• 掃把」，表示原碼怎麼寫？",
+        ["第二個 <li> 裡面包著 <ul>","兩個平行的 <p>","一個 <h3> 包著 <ol>"],
+        "子清單包在第二個 <li> 裡，所以會縮排在它底下。",
+        c=>c===1?sDemo("你選的兩個平行 <p>","<p>清溝</p><p>掃把</p>","<p>清溝</p><p>掃把</p><p class=\"note err\">只是兩段平行文字，沒有編號也沒有縮排階層。</p>")
+          :sDemo("你選的 <h3> 包 <ol>","<h3>清溝<ol><li>掃把</li></ol></h3>","<h3>清溝<ol><li>掃把</li></ol></h3><p class=\"note err\">變成標題包編號清單，跟「2. 清溝 › • 掃把」不同。</p>")),
+      pickItem("l1","li-parent","bug","本章練習裡，<li> 該放進哪一種外層標籤裡？",
+        ["<ol> 或 <ul> 裡面","<h1> 裡面","<p> 的屬性裡"],
+        "本章的 <li> 放在 <ol> 或 <ul> 裡，讓瀏覽器知道它是哪種清單的項目。",
+        c=>c===1?sDemo("你選的放進 <h1> 裡","<h1><li>觀景橋芯</li></h1>","<h1 class=\"err\"><li>觀景橋芯</li></h1><p class=\"note\">少了 &lt;ol&gt; 或 &lt;ul&gt; 外層，結構不正確。</p>")
+          :sDemo("你選的放進 <p> 屬性裡","<p li=\"觀景橋芯\">…</p>","<p class=\"err\">…</p><p class=\"note\">屬性不會變成清單項目，文字直接不見。</p>")),
+      pickItem("l2","li-parent","code","<ol><li>燒水</li><li>下骨</li></ol> 裡的 <li> 代表什麼？",
+        ["清單裡的其中一項","整頁的大標題","跳轉去別頁的門牌"],
+        "<li> 是清單項目，外層 <ol> 表示這些項目有先後順序。",
+        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 &lt;li&gt; 各是編號清單裡的其中一項。</p>")),
+      pickItem("uc1","unclosed","view","公告寫了 <h1>城門公告，卻忘了寫結尾標籤 </h1>。後面的字會怎樣？",
+        ["跟著一起變成標題那麼大","只有「城門公告」變大，後面照舊","整頁打不開"],
+        "少了結尾標籤，網頁不知道標題到哪裡結束，後面的內容會一起算進標題。",
+        c=>c===1?sDemo("少了 </h1> 的實際結果","<h1>城門公告\n<p>亥時關門</p>","<h1>城門公告<p class=\"err\">亥時關門</p></h1><p class=\"note\">「亥時關門」也被算進標題，跟著變大。</p>")
+          :sDemo("打得開，但版面跑掉","<h1>城門公告\n<p>請走側門</p>","<h1>城門公告<p>請走側門</p></h1><p class=\"note err\">網頁照樣打得開，只是後面的字全部變大。</p>")),
+      pickItem("uc2","unclosed","bug","「城門公告」後面的字全都變得好大。要在「城門公告」後面補上哪一個？",
+        ["</h1>","<h1>","</p>"],
+        "結尾標籤多一條斜線 /，字母要和開始標籤一樣：<h1> 配 </h1>。",
+        (c,it)=>c===1?sDemo("又補一個開始標籤","<h1>城門公告<h1>\n<p>亥時關門</p>","<h1>城門公告</h1><h1><p class=\"err\">亥時關門</p></h1>"+guessNote(c,it)+"<p class=\"note\">開始標籤只會再開一個大標題，後面照樣很大。</p>")
+          :sDemo("補了段落的結尾","<h1>城門公告</p>\n<p>亥時關門</p>","<h1>城門公告<p class=\"err\">亥時關門</p></h1>"+guessNote(c,it)+"<p class=\"note\">字母對不上，收不住 h1 這個標題。</p>"))]};
+  const RESULT={core:"標題（h1～h3）管主從、段落（p）管分段、清單（ol／ul／li）看有沒有先後。",
+    life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"},{t:"字突然全部變大",d:"多半是忘了寫結尾標籤 </h1>，補上就恢復"}],
     heading:"剛才學到的其實就是——標題、段落與清單",
     rows:[
-      {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h6）",sub:"看誰屬於誰",castle:"大石在下、小石在上",life:"<h1> 是整頁主題，<h2>、<h3> 是底下的小節",mem:"層級看從屬關係，不是字想多大。"},
-      {kind:"far",icon:"far",title:"一塊一塊分開＝段落（p）與清單（ol／ul）",sub:"一件事一段，並列用清單",castle:"分好類的石塊",life:"段落用 <p>；有先後用 <ol>，沒先後用 <ul>，每一項是 <li>",mem:"先想有沒有先後，再選清單。"}],
-    html:`<p class="q-url-note">口訣：<b>標題分層，段落分塊，步驟才編號。</b></p>`};
+      {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h3）",sub:"建議一頁一個 h1",castle:"大石在下、小石在上",life:"先立主標 <h1>，次標 <h2>、<h3> 才有地方掛",mem:"層級看主從關係，不是字想多大。"},
+      {kind:"far",icon:"far",title:"分段與清單＝<p>、<ol>、<ul>、<li>",sub:"原始碼換行通常不自動分段",castle:"碎石框與兩種架子",life:"要分兩段就用兩個 <p>；有先後用 <ol>，沒先後用 <ul>，本章的 <li> 放在 <ol> 或 <ul> 裡",mem:"換到 <ul> 仍有順序，但不再表示有先後的步驟。"}],
+    html:`<p class="q-url-note">口訣：<b>標題管主從，雙 p 才分段，有先後用 ol。</b></p>`};
   const TALK={exit:"回倒塔",keeper:"石匠",statue:"疊錯的石匠像",boss:"疊錯的石匠像",
     ask:"頭在腰上、腳在肩上……誰能告訴我，東西該怎麼排？",rule:QUIZ.rule,
     pass:"排得清楚……那就讓我看看你站不站得穩！",roar:"石匠像搖搖晃晃站起來了！",
@@ -346,7 +413,7 @@
     hint:"想想你搬過的石頭：誰疊在誰上面？一件事框成一塊了嗎？順序能不能換？",retry:"再想一想",
     tipAsk:"走近石匠像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石匠像按上，直接開戰。",tipWon:"石匠像安穩地站好了。想再挑戰，走近按上就行。",
     goalAsk:"目標：通過石匠像的考驗",goalFight:"目標：打倒石匠像",goalWon:"石匠像疊好了",goalBattle:"目標：打倒石匠像"};
-  const NOTES=["先分清楚誰大、誰屬於誰","有先後的事要照順序排"];
+  const NOTES=["先立主標 h1，次標才有地方掛；建議一頁一個 h1","原始碼換行通常不自動分段；換到 ul 仍有順序但不再表示先後","少了結尾標籤，後面的字會一起變大"];
   function stackGuardData(){
     const d=guardData("pro-02",{platforms:[],exit:90,startX:210,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null,bossFace:"assets/hd90/chars/guard-mason-head.webp"},
       guard:{bg:"c1s-bg-yard",exit:["stack-8","to-guard"],after:["回倒塔看看","stack-8","to-guard"],notes:NOTES,doorName:"房"}});
@@ -364,17 +431,20 @@
     review(done){done()}
     judge(res,qdef){
       if(res.ok){
+        if(this.pageCorrect)this.pageCorrect[this.page]=[];
+        if(this.pageMissedGroups)this.pageMissedGroups[this.page]=[];
         if(this.page+1<questPages(this.data).length)this.q.answered=this.page+1;else this.q.pass=true;
         save(true);this.advancePage();return;
       }
       const hint=this.fails+1>=(qdef?.hintAt??2),t=this.data.talk;
       this.fails++;playCue("quiz-wrong");
+      if(qdef?.keepCorrect){this.pageCorrect||=[];this.pageMissedGroups||=[];this.pageCorrect[this.page]=res.correctItems||[];this.pageMissedGroups[this.page]=res.wrongGroups||[]}
       QuestUi.card(res.title,`${res.body}${hint?`<p class="q-hint"><b>${htmlText(t.keeper)}</b>${htmlText(t.hint)}</p>`:""}`,
         [["再試一次",()=>this.ask()],["先回去看看",()=>{this.lookBoss(false);this.tip()}]]);
     }
-    lost(){
+    lost(quiet){
       const r=this.data;this.q.lose=Math.min(99,this.q.lose+1);save(true);this.phase="lost";this.unlock();this.perch();
-      QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,this.lostChoices());
+      if(!quiet)QuestUi.card("倒下了…別灰心",`<p>${htmlText(r.talk.lost)}</p>${this.q.lose>=3?`<p class="q-hint">${htmlText(r.talk.help)}</p>`:""}`,this.lostChoices());
     }
     won(){
       if(this.phase==="won")return;
@@ -389,7 +459,7 @@
       if(up)list.push("升到 Lv "+up);
       if(first){grantMoonShards(1,"疊石庭守衛",false);list.push("月光碎片 +1","倒塔那邊的石籠放下來了")}
       const reward=Chapter1.guardReward(ZID,first);list.push(...reward.list);
-      S.jobPass=true;list.push("到歇腳間可以轉職一次");
+      S.jobPass=true;
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);
       const finish=()=>{this.unlock();this.result(first,list)};
@@ -538,7 +608,10 @@
       things:[
         {type:"c1ruin",id:"ruin",x:420,say:"倒下的石塔。大塊在下面，小塊滾得到處都是。"},
         {type:"prop",id:"high-door",x:640,base:244,tex:"door",h:128,w:74,label:"守衛的門",labelY:262,noShadow:true,depth:2.2},
-        {type:"c1mason",id:"mason",x:1010,lines:["我是砌石頭的。這院子的石頭全忘了自己該在哪。","記住：先疊好底下，上面才有地方放。沒有上一級，下一塊就沒處擺。",
+        {type:"c1mason",id:"mason",x:1010,lines:["我是砌石頭的。這院子的石頭都刻著 HTML 標籤：<h1> <h2> <h3>、<p>、<ol> <ul> <li>。",
+          "先立主標 <h1>，次標 <h2>、<h3> 才有地方掛；建議一頁一個 h1。",
+          "原始碼換行網頁通常不跟著換；要分兩段就用兩個 <p>。",
+          "有先後步驟放 <ol>；換到 <ul> 仍有順序，但不再表示有先後的步驟。本章的 <li> 放在 <ol> 或 <ul> 裡。",
           "搬石頭：走到石頭前按上抱起來，再按上放進發亮的地方。弄亂了就敲歸位鈴。"]},
         {type:"candle",id:"a",x:220},{type:"candle",id:"b",x:1020}]}),
     "stack-2":puzzle("2","大中小",{bg:"c1s-bg-yard",padL:220,
@@ -557,7 +630,7 @@
     "stack-4":puzzle("4","兩種架子",{bg:"c1s-bg-tower",padL:220,
       afterMobs:{mobs:[[405,"skeleton"],[580,"imp"]],range:[75,1250],avoid:[G[4].X(400)]},
       goal:"目標：過坑走到出口",intro:"斜的架子刻著一、二、三；平的架子刻著圓點。石頭只有三塊。",
-      hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭樓梯。哪一塊放第一格，跳得到下一格嗎？","斜架搭好上去拉閘，扣住以後把三塊搬下來，一塊塊鋪進坑上的圓點槽。"),
+      hints:hints("出口被石閘擋著。高處有根拉桿。","三塊石頭先拿來搭 <ol> 階梯。哪一塊放第一格，跳得到下一格嗎？","注意每石文字固定；換到 <ul> 平橋仍有排列順序，但不再表示「這是有先後的步驟」。"),
       entry:"from-3",before:[{type:"c1bell",id:"bell",x:G[4].X(40),base:F},{type:"c1mason",id:"mason",x:G[4].X(400)}]}),
     "stack-5":puzzle("5","雙塔",{bg:"c1s-bg-tower",
       alias:{"stairs-down":"to-6","stairs-secret":"to-secret"},
@@ -595,7 +668,7 @@
   Castle.registerZone(ZID,{
     name:"疊石庭",prefix:"疊石庭",chapter:"ch1",stageId:ZID,gateKey:"疊石庭",legacyDefaultOpen:false,built:true,
     start:"stack-1",bgm:"crypt",textures:TEX,shorts:["trunk"],chests:["stack-secret"],
-    solved:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8",GUARD_WON],
+    solved:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8",GUARD_WON,"stack-title"],
     extra:{optionalGate:true},
     map:{"stack-1":[4,1],"stack-2":[3,1],"stack-3":[3,2],"stack-4":[2,2],"stack-5":[1,2],"stack-6":[1,3],"stack-7":[2,3],"stack-8":[3,3],"stack-9":[4,3],"stack-10":[1,1]},
     links:[["stack-1","stack-2"],["stack-2","stack-3"],["stack-3","stack-4"],["stack-4","stack-5"],["stack-5","stack-6"],["stack-6","stack-7"],["stack-7","stack-8"],["stack-8","stack-9"],["stack-5","stack-10"]],

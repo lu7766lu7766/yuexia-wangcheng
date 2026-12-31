@@ -15,27 +15,45 @@ const NAMELESS_LINES=[
   "我記得每一塊石頭，卻記不得該怎麼介紹自己。",
   "那塊名牌……你能把它掛回去嗎？"
 ];
-const NAMELESS_LETTER="我不知道該從哪裡寫起，";
+const NAMELESS_LETTER=STORY.letter[1];
 const NAMELESS_LESSON="DOCTYPE 先宣告文件類型。html 包住文件，lang 寫在 html 上，title 放在 head 裡，body 放讀者會看到的內容。";
+const NAMELESS_DEMO=(label,code,body)=>({label,code,html:typeof Ch1Board!=="undefined"?Ch1Board.demoHtml(label,body):body});
+const NAMELESS_ESC=s=>typeof Ch1Board!=="undefined"&&Ch1Board.esc?Ch1Board.esc(s):String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const NAMELESS_IMG=(k,alt)=>typeof Ch1Board!=="undefined"&&Ch1Board.realImg?Ch1Board.realImg(k,alt):"";
 const NAMELESS_QUESTIONS=[
   [
-    ["城裡的信使收到一疊紙。為什麼第一行先要說這是什麼？",["讓接手的人一開始就知道怎麼讀","讓紙比較厚","提醒讀者把最後一頁撕下來"],"先知道收到的是哪一類東西，接手的人才知道怎麼讀。"],
-    ["兩疊紙長得很像，一疊是給遊客的告示，一疊是倉庫清冊。哪個做法最不易弄錯？",["等全部讀完再猜","在最前面標出是哪一種","把兩疊紙寫成同一個樣子"],"把種類先寫出來，看到內容前就知道用什麼方式讀。",1]
+    ["【疊石庭】想把「拔栓、推門、進城」寫成有先後的步驟，該用哪一組？",["<ol> 包 <li>","<ul> 包 <li>","三個 <p>"],"有先後順序的步驟用 <ol> 包 <li>；<ul> 不再表示先後。",0,
+      c=>c===1?NAMELESS_DEMO("你選的 <ul> 實際結果","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul>","<ul><li>拔栓</li><li>推門</li><li>進城</li></ul><p class=\"note err\">變成圓點，不再表示有先後的步驟。</p>")
+        :NAMELESS_DEMO("你選的三個 <p> 實際結果","<p>拔栓</p><p>推門</p><p>進城</p>","<p>拔栓</p><p>推門</p><p>進城</p><p class=\"note err\">變成三個段落，沒有編號順序。</p>")],
+    ["【疊石庭】<p>掉鐵鞋\n偷吃滷蛋</p> 擠成一段，該怎麼分兩段？",["拆成兩個 <p>","多按 Enter 換行","換成 <h3>"],"原始碼換行網頁通常不跟著換行；要分兩段就用兩個 <p>。",0,
+      c=>c===1?NAMELESS_DEMO("你選的多按 Enter","<p>掉鐵鞋\n\n\n偷吃滷蛋</p>","<p class=\"err\">掉鐵鞋 偷吃滷蛋</p><p class=\"note\">原始碼換行，網頁通常仍擠在同一段。</p>")
+        :NAMELESS_DEMO("你選的換成 <h3>","<h3>掉鐵鞋\n偷吃滷蛋</h3>","<h3 class=\"err\">掉鐵鞋 偷吃滷蛋</h3><p class=\"note\">變三級標題，仍然擠在同一行且層級錯誤。</p>")]
   ],[
-    ["一封信交給會朗讀的信使。要在哪裡標出整封信使用的語言？",["每段末尾都寫一次","最後一張的背面","整封信共用的標記上"],"是整封信的語言，只要在整封信共用的標記上寫一次。",2],
-    ["書吏要先登記信的題名，正文留給收信的人讀。題名該寫在哪？",["放在前面的登記欄","混在正文最末行","分散寫在每一段"],"登記欄先提供題名，後面的正文就能完整保留。"]
+    ["【懸門畫廊】想連到 crow.html 並顯示「鴉島」，哪個寫法正確？",["<a href=\"鴉島\">crow.html</a>","<img src=\"crow.html\">","<a href=\"crow.html\">鴉島</a>"],"href 要放目標檔名 crow.html，標籤夾住的才是顯示字「鴉島」。",2,
+      c=>c===0?NAMELESS_DEMO("你選的 href 寫反了","<a href=\"鴉島\">crow.html</a>","<p class=\"err\">模擬點擊：伺服器說找不到「鴉島」（404）</p><p>畫面字印成 <a href=\"#bad\">crow.html</a>。</p>")
+        :NAMELESS_DEMO("你選的 <img src=\"crow.html\">","<img src=\"crow.html\">","<div class=\"row err\">"+NAMELESS_IMG("brokenImg","")+"<div>不是超連結，把網頁當圖片會破圖。</div></div>")],
+    ["【懸門畫廊】純裝飾的邊框圖 <img src=\"border.png\" alt=\"…\">，alt 該怎麼寫？",["alt=\"\"","alt=\"border.png\"","alt=\"圖一\""],"純裝飾的圖寫 alt=\"\"，讀螢幕就會安靜跳過。",0,
+      c=>c===1?NAMELESS_DEMO("你選的 alt=\"border.png\"","<img src=\"border.png\" alt=\"border.png\">","<div class=\"row\">"+NAMELESS_IMG("decoBorder","border.png")+"<div class=\"say bad\">讀螢幕唸出檔名：border.png ✕（干擾重點）</div></div>")
+        :NAMELESS_DEMO("你選的 alt=\"圖一\"","<img src=\"border.png\" alt=\"圖一\">","<div class=\"row\">"+NAMELESS_IMG("decoBorder","圖一")+"<div class=\"say bad\">讀螢幕唸出無意義編號：圖一 ✕</div></div>")]
   ],[
-    ["整理一份公文，哪個順序能讓接手的人最容易讀？",["正文、種類、登記欄","種類、登記欄、正文","登記欄、正文、種類"],"先知道收到的東西是什麼，再看登記資料，最後讀正文。",1],
-    ["一張告示要交給抄寫員，登記資料和讓訪客看的文字要放在哪裡？",["都塞在最後一段","正文放前面，登記資料寫在正文中間","登記資料放前面，給訪客看的文字放正文"],"登記資料有自己的位置，告示的內容也有自己的位置。",2]
+    ["【石巨人之廳】沒有另外設定樣式時，<footer>頁尾</footer><header>頁首</header> 會怎麼排？",["自動把 header 放最上","照寫的順序由上到下出現","整頁變白"],"標籤名不會自動排位置；無額外樣式時寫在前面的先出現。",1,
+      (c,it)=>NAMELESS_DEMO("照寫的順序出現","<footer>頁尾</footer>\n<header>頁首</header>","<footer class=\"err\">頁尾（寫在最前面）</footer><header>頁首（寫在後面）</header><p class=\"note err\">你猜「"+NAMELESS_ESC(it.options[c])+"」，實際照原始碼順序排。</p>")],
+    ["【石巨人之廳】<input id=\"qty\" name=\"qty\" type=\"number\" required> 裡面的 required 管什麼？",["自動擋掉負數","只擋「沒填」","自動把兩格加起來"],"required 只擋沒填；型別交給 type，number 也收得下負數。",1,
+      (c,it)=>NAMELESS_DEMO("required 只擋空白","<input id=\"qty\" name=\"qty\" type=\"number\" required>","<form><label for=\"qty\">數量 <input id=\"qty\" name=\"qty\" type=\"number\" required class=\"req err\" readonly value=\"\"></label></form><p class=\"note err\">你猜「"+NAMELESS_ESC(it.options[c])+"」；required 只擋空白（-3 也收得下），加總也不是它的功能。</p>")]
   ]
 ];
+function namelessGiantIntro(){
+  const html='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><style>body{margin:0;padding:8px 10px;background:#f5f2e8;color:#1e2430;font:12.5px/1.4 sans-serif}.b{padding:3px 6px;margin:2px 0;border:1px solid #94a3b8;border-radius:4px;background:#fff}.r{border:2px solid #d97706;padding:1px 5px;border-radius:3px}</style></head><body><div class="b"><b>&lt;header&gt;</b> 頁首　<b>&lt;main&gt;</b> 主要內容　<b>&lt;footer&gt;</b> 頁尾（照寫順序排）</div><div class="b"><b>&lt;form&gt;</b> 數量 <span class="r">type="number" required</span>（只擋沒填，收負數）</div></body></html>';
+  const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  return `<p>還沒去過石巨人之廳？先看這段短示例再答：</p><iframe title="石巨人短示例" sandbox="" referrerpolicy="no-referrer" srcdoc="${esc(html)}"></iframe>`;
+}
 const NAMELESS_MOVES={
   swipe:{wind:1100,act:330,rest:1520,high:105,dmg:16,text:"橫掃，退開或跳過！"},
   slam:{wind:1250,act:400,rest:1480,high:60,dmg:19,text:"砸地，離開紅線或跳起！"},
   "tall-slam":{wind:1460,act:440,rest:1220,high:71,dmg:23,text:"重砸，跳過腳邊的震波！"},
   doors:{act:820,rest:780,high:77,dmg:21,text:"往亮起的門掛上名牌"}
 };
-const NAMELESS_HP=[18,13,14];
+const NAMELESS_HP=[44,34,24];
 const NAMELESS_SOUND=["slab-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","name-tag-set"];
 const NAMELESS_PROPS=[
   ["nameless-tag","assets/hd90/trunk/name-tag.webp"],
@@ -219,7 +237,7 @@ class NamelessBoss{
     if(p.id==="exit"){this.leave();return}
     if(p.id==="challenge"){
       if(!this.available){setMsg("老師還沒開放這場考驗。",true);return}
-      this.restart();return;
+      this.restart(typeof SaveLamp!=="undefined"?SaveLamp.resume(this.key):0);return;
     }
     if(p.id==="hook"){this.hang(p.i);return}
     if(p.id==="pick"){this.pickStone(p.stone);return}
@@ -252,8 +270,9 @@ class NamelessBoss{
   }
   ask(){
     this.phase="quiz";this.act=null;this.syncTargets();this.fx.clear();this.sign.setVisible(false);
-    const items=NAMELESS_QUESTIONS[this.stage-1].map(([prompt,options,why,ans=0],i)=>({id:"nameless-"+this.stage+"-"+i,prompt,options,why,ans,shuffle:true}));
+    const items=NAMELESS_QUESTIONS[this.stage-1].map(([prompt,options,why,ans=0,demo],i)=>({id:"nameless-"+this.stage+"-"+i,prompt,options,why,ans,demo,shuffle:true}));
     const quiz={type:"pick",count:1,rule:NAMELESS_LINES[this.stage-1],submitLabel:"回答"};
+    if(this.stage===3&&!this.options.hasGiant?.())quiz.introHtml=namelessGiantIntro();
     const q={...quiz,items};
     this.s.clearAttacks();
     this.s.hero.setVelocityX(0);
@@ -296,7 +315,7 @@ class NamelessBoss{
       b.setPosition(this.doors[a.from],this.ground);
       this.setPose("door-in",a.dir);zoneSfx("portal-in");
     }else{
-      a.wind=NAMELESS_MOVES[kind].wind;
+      a.wind=NAMELESS_MOVES[kind].wind*(this.stage===1&&this.hp<=NAMELESS_HP[0]/2?.8:1); /* 第一階段半血後出手變快 */
       const x=b.x;
       if(kind==="swipe"){a.left=Math.min(x-dir*35,x+dir*282);a.right=Math.max(x-dir*35,x+dir*282)}
       else if(kind==="slam"){a.left=x-185;a.right=x+185}
@@ -318,10 +337,7 @@ class NamelessBoss{
     }
     this.announce(d.text,133,this.stage===2?this.width*.27:this.center);
     const w=a.right-a.left;
-    g.fillStyle(0xdb4c4c,.18+.3*p).fillRect(a.left,GROUND_Y-15,w,15);
-    g.lineStyle(3,0xffbd9a,.75+.25*p).lineBetween(a.left,GROUND_Y-15,a.right,GROUND_Y-15);
-    g.fillStyle(0xffd0a5,.6);
-    for(let x=a.left+25;x<a.right-15;x+=53)g.fillTriangle(x-7,GROUND_Y-16,x+7,GROUND_Y-16,x,GROUND_Y-29);
+    dangerBand(g,a.left,GROUND_Y-(d.high||34),w,(d.high||34)+2,.35+.65*p);
   }
   drawWeak(){
     const p=this.weakPoint();
@@ -351,7 +367,7 @@ class NamelessBoss{
     s.hurtHero(dmg,x);
   }
   touchBand(left,right,high){
-    const h=this.s.hero.body;
+    const h=this.s.heroHurtBox();
     return h.right>left&&h.left<right&&h.bottom>GROUND_Y-high&&h.top<GROUND_Y+4;
   }
   impact(a,d){
@@ -567,9 +583,10 @@ class NamelessBoss{
     this.phase="down";this.act=null;this.syncTargets();this.fx.clear();
     this.sign.setVisible(false);this.resetStones();this.tag.setVisible(false);
   }
-  lost(){
+  lost(quiet){
     this.phase="lost";
     QuestUi.bar(null,1);
+    if(quiet){SaveLamp.fell(this.key,this.stage);save(true);return} /* 回存檔點：記下打到第幾段 */
     QuestUi.card("倒下了", "<p>歇一下，就能從這一段接著打，答過的題不用再答。</p>",
       [["重新挑戰",()=>{QuestUi.close();this.restart(this.stage)}],["回前廳",()=>this.leave()]]);
   }
@@ -578,8 +595,10 @@ class NamelessBoss{
     this.sign.setVisible(false);this.resetStones();
     this.setPose("fall");QuestUi.bar(null,1);
     const s=this.s;
+    if(typeof SfxWorld!=="undefined")SfxWorld.foe("nameless",true,s.time.now,1,true);
     s.hero.setVelocityX(0);s.clearAttacks();
     const w=this.world;
+    if(typeof SaveLamp!=="undefined")SaveLamp.cleared(this.key);
     if(!w.solved.includes(this.winFlag)){
       w.solved.push(this.winFlag);
       S.clues.push("無名骸骨・"+NAMELESS_LESSON);

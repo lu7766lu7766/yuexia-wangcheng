@@ -36,8 +36,9 @@ const ready = (page, mode) => page.waitForFunction(m => battleScene?.sys.isActiv
 
 test('v77 起的配樂都在、進離線快取；檔案頭尾留有重疊，循環點落在檔案裡面', () => {
   const sw = read('sw.js'); let bytes = 0;
-  assert.deepEqual(Object.keys(TRACKS).sort(), ['battle', 'boss', 'crypt', 'explore', 'lose', 'nameless', 'search', 'title', 'win']);
-  for (const [n, i] of Object.entries(TRACKS)) {
+  const added = Object.keys(TRACKS).filter(n => /bgm9[46]/.test(TRACKS[n].dir)); /* 新曲與短句另外在 music-v94 檢查 */
+  assert.deepEqual(Object.keys(TRACKS).sort(), [...added, 'crypt', 'lose', 'nameless'].sort());
+  for (const [n, i] of Object.entries(TRACKS).filter(([n]) => !added.includes(n))) {
     const f = `${i.dir || 'assets/bgm77/'}${n}.mp3`; bytes += fs.statSync(path.join(ROOT, f)).size;
     assert.ok(sw.includes(`"${f}"`), f); assert.ok(i.gain > .05 && i.gain < 1.4, n + i.gain);
     if (['win', 'lose'].includes(n)) assert.ok(i.len > 3 && i.len < 12); else assert.ok(i.loop >= 60 && i.loop <= 110, n + ' 循環 ' + i.loop);
@@ -60,10 +61,10 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   await page.evaluate(() => startQuest('pro-02')); await ready(page, 'quest');
   await page.evaluate(() => { zoneWorld('pro-02').solved.push('hall-8'); Zones.enter('hall-9', 'back'); }); /* v85：出題在大廳深處的守衛房 */
   await page.waitForFunction(() => battleScene?.quest?.key === 'hall-9' && battleScene.hero?.body.blocked.down, null, { timeout: 40000 });
-  await playing(page, 'search');
+  await playing(page, 'hall');
   const walk = await lv();
   await page.evaluate(() => battleScene.quest.ask()); const quiz = await lv();
-  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'search', JSON.stringify([walk, quiz]));
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'hall', JSON.stringify([walk, quiz]));
   /* 對話時只退一步；敵人預警時音樂讓一下再回來 */
   await page.evaluate(() => { QuestUi.close(); QuestUi.say('keeper', ['測試'], () => {}, battleScene.quest.data); }); const talk = await lv();
   assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000, JSON.stringify([walk, talk, quiz]));
@@ -71,7 +72,7 @@ test('v77 依畫面換曲：標題、長廊、關卡、對戰、過關；答題�
   assert.ok(dip[0] < .7 && dip[1] > .97, '預警讓位 ' + dip);
   await page.evaluate(() => { QuestUi.close(); battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await playing(page, 'battle');
   await page.evaluate(() => { battleScene.quest.phase = 'fight'; battleScene.quest.won(); }); await playing(page, 'win');
-  await page.waitForFunction(() => Music.playing === 'search', null, { timeout: 15000 });
+  await page.waitForFunction(() => Music.playing === 'hall', null, { timeout: 15000 });
   await page.evaluate(() => backToTitle()); await playing(page, 'title'); /* 放行過之後，標題曲照常 */
 });
 
@@ -121,7 +122,7 @@ test('v77 過關短句播放中也能關音樂、老師開教材就停；看過�
   assert.notEqual(await page.evaluate(() => Music.playing), 'lose'); await page.evaluate(() => { window.away = false; }); await playing(page, 'explore');
   /* 一般換曲：解碼途中切到背景，回來要換到新曲，不能卡在舊曲 */
   await wait(1500); await playing(page, 'explore'); /* 中止短句後長廊曲會重新接上，等它穩定 */
-  await page.evaluate(() => startQuest('pro-02')); await page.evaluate(async () => { while (musicCue().name !== 'search') await new Promise(r => setTimeout(r, 5)); Music.tick(); window.away = true; });
-  await wait(1200); assert.equal(await page.evaluate(() => Music.playing), 'explore'); await page.evaluate(() => { window.away = false; }); await playing(page, 'search');
+  await page.evaluate(() => startQuest('pro-02')); await page.evaluate(async () => { while (musicCue().name !== 'hall') await new Promise(r => setTimeout(r, 5)); Music.tick(); window.away = true; });
+  await wait(1200); assert.equal(await page.evaluate(() => Music.playing), 'explore'); await page.evaluate(() => { window.away = false; }); await playing(page, 'hall');
   assert.equal(await page.evaluate(() => made), 1);
 });

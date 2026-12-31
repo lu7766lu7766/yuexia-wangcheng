@@ -30,7 +30,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async j => {
     TRIAL.on = false; AIR_JUMP.trial = false;
-    await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob(j); startGame();
+    await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   return page;
@@ -107,13 +107,15 @@ async function beatGuard(page, snap) {
   await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 10000 });
   assert.ok(await textureMB(page) <= 210, '戰鬥貼圖 ' + await textureMB(page));
   await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
   assert.ok(await page.evaluate(() => S.lit.includes('pro-05')));
   const cardText = await page.textContent('#questUi');
   for (const word of ['符文信：', '羽毛筆：', '破石板：', '拓本：']) assert.ok(cardText.includes(word), '結算缺線索 ' + word);
   if (snap) await shot(page, snap);
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.waitForTimeout(300);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回回信室看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回回信室看看', { timeout: 8000 });
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回回信室看看').click(); });
   await inRoom(page, 'reply-8');
 }
@@ -126,7 +128,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
       ok: !!z && z.built,
       errs: Castle.check(),
       built: Object.entries(z.rooms).filter(([, v]) => v.built).map(([k]) => k).sort(),
-      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 2 && r.grid.y >= -5 && r.grid.y <= -2),
+      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 5 && r.grid.y >= -5 && r.grid.y <= -2),
       r9Grid: z.rooms['reply-9'].grid,
       r8GuardDir: Castle.openings('reply-8').find(o => o.id === 'to-guard')?.dir,
       r9Openings: Castle.openings('reply-9').map(o => [o.id, o.dir, o.to]),
@@ -135,7 +137,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
   });
   assert.equal(r.ok, true);
   assert.deepEqual(r.errs, []);
-  assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9']);
+  assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-r1', 'reply-r2', 'reply-r3', 'reply-r4']); /* v94 ＋四間跑圖房 */
   assert.equal(r.boundsOk, true);
   assert.deepEqual(r.r9Grid, { x: 2, y: -5, w: 1, h: 1 });
   assert.equal(r.r8GuardDir, 'up');
@@ -216,7 +218,7 @@ test('v88 全 10 房截圖（進場／進行中／解開）＋房 2 抬人碰頂
   await shot(page, 'reply-6-in');
   await walk(page, 460); await page.waitForTimeout(550);
   await shot(page, 'reply-6-fight');
-  await page.evaluate(() => { battleScene.mobs.getChildren().slice().forEach(m => { if (m.active) { m.setData('dead', true); m.destroy(); } }); FOES.off = true; });
+  await page.evaluate(() => { battleScene.mobs.getChildren().slice().forEach(m => { if (m.active) { m.setData('dead', true); m.destroy(); } }); FOES.off = true; Lantern.off = true; });
   await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-ambush'), null, { timeout: 10000 });
   await page.waitForTimeout(450);
   await shot(page, 'reply-6-solved');
@@ -372,6 +374,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-2'));
     await page.waitForTimeout(900);
+    /* v94：第 2、3 房中間多了藏書高塔（跳法在 run-reply-v94 走過），這裡進房後直接站到另一頭 */
+    await crossEdge('right', 'reply-r1');
+    await page.evaluate(() => { const s = battleScene; s.hero.setPosition(s.quest.data.width - 110, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = s.hero.x; });
     await crossEdge('right', 'reply-3');
     for (const a of await shortest(page)) await actHandle(page, a);
     await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-3'));

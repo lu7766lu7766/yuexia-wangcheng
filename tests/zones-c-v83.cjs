@@ -12,7 +12,7 @@ const HARNESS = () => {
     step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
-    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x); },
+    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
     hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
     /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
     leap(x, top) {
@@ -26,13 +26,14 @@ const HARNESS = () => {
     strikeAt(x, i, low) { const h = battleScene.hero, dx = x - h.x, dir = Math.sign(dx) || 1; if (low && h.body.bottom < 455) BattleInput.axisX = h.body.blocked.down ? BattleInput.axisX || -dir : BattleInput.axisX; else if (Math.abs(dx) > 90) BattleInput.axisX = dir; else { BattleInput.axisX = 0; BattleInput.attackTap = dir; if (i % 90 === 45) BattleInput.magicTap = true; } },
     clear() {
       const s = battleScene, alive = () => s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable);
-      let i = 0; for (; i < 7200 && alive().length; i++) { s.invulnUntil = 1e12; const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
+      /* v94 伏擊有第二波：伏擊旗標沒解就繼續等、繼續打 */
+      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
       BattleInput.axisX = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
     },
     fight() {
       const s = battleScene, q = T.q(); s.hurtHero = () => {};
       let i = 0; for (; i < 36000 && !QuestUi.open; i++) { if (q.phase === 'fight' && !s.boss.getData('dead')) T.strikeAt(s.boss.x, i); else BattleInput.axisX = 0; T.step(); }
-      BattleInput.axisX = 0; delete s.hurtHero; return QuestUi.mode === 'card' ? 'ok' : 'phase ' + q.phase + ' hp ' + s.boss.getData('hp');
+      BattleInput.axisX = 0; delete s.hurtHero; if (QuestUi.mode === 'say') T.talkThrough(); /* v94 守衛倒下後先講一句，再結算 */ return QuestUi.mode === 'card' ? 'ok' : 'phase ' + q.phase + ' hp ' + s.boss.getData('hp');
     },
     talkThrough() { while (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return 'ok'; },
     answer(right) { const q = T.q(); q.deal.forEach((it, i) => QuestUi.choose(i, i || right ? it.far : !it.far)); QuestUi.submit(); return 'ok'; },
@@ -109,22 +110,23 @@ const world = page => page.evaluate(() => zoneWorld('pro-01'));
 async function puzzles(page, ops) {
   for (const [op, arg] of ops) {
     if (op === 'through') await through(page, ...arg);
+    else if (op === 'go') await enter(page, ...arg); /* v94 中間隔了一間跑圖房，走法在 run-city-v94 */
     else await T(page, op, arg);
   }
 }
 const solved = k => `zoneWorld('pro-01').solved.includes('${k}')`;
 const ROUTES = {
-  吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'court']]],
+  吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'rampart']], ['go', ['court', 'toBridge']]],
   地下水道: [['walk', 545], ['through', ['water', 'water1']],
-    ['walk', 395], ['step', 60], ['walk', 300], ['step', 10], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'water2']],
+    ['walk', 395], ['step', 60], ['walk', 300], ['step', 10], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'catacomb']], ['go', ['water2']],
     ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['walk', 880], ['through', ['next', 'water3']],
     ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1112], ['through', ['home', 'court']]],
   城樓: [['walk', 1150], ['leap', [1240, 360]], ['leap', [1380, 250]], ['leap', [1325, 140]], ['through', ['tower', 'tower1']],
-    ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'tower2']],
+    ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'rooftops']], ['go', ['tower2']],
     ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
     ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['walk', 1112], ['through', ['home', 'court']]],
   鐘樓: [['walk', 190], ['through', ['belfry', 'belfry1']],
-    ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'belfry2']],
+    ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
     ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
     /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */
     ['walk', 300], ['clear'], ['walk', 384], ['until', 'Math.abs(battleScene.hero.body.bottom-295)<2'], ['walk', 425], ['hop', 528], ['walk', 830], ['through', ['next', 'belfry3']],
@@ -182,7 +184,7 @@ for (const job of JOBS) test('v83 全程：' + job + ' 除了城門矮拱化一�
   await square(page, lap); await lap('廣場與對戰');
   const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
   assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
-  await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'court'); await run(page, () => T.freeze());
+  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'court'); await run(page, () => T.freeze());
   /* 電報機收到第一封回信 */
   await T(page, 'until', ["T.q().phase==='explore'", 900]); await T(page, 'walk', 700); await T(page, 'use', 'telegraph'); await T(page, 'talkThrough');
   assert.ok((await world(page)).solved.includes('reply'));
@@ -320,7 +322,7 @@ const win = async page => {
   await run(page, () => battleScene.damageBoss(1040, 1, true));
   assert.equal(await run(page, () => battleScene.quest.shield), true, '半血怒吼時打不動');
   await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 }); await run(page, () => T.freeze());
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 }); await run(page, () => T.freeze());
 };
 
 test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打贏；獎勵只給一次、第二拍有生活例子與對照表；重玩不重複領', { timeout: 200000 }, async t => {
@@ -342,7 +344,7 @@ test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打�
   assert.deepEqual([NEW.filter(w => !notes.includes(w)), OLD.filter(w => notes.includes(w))], [[], []], '課堂筆記寫的是守衛廳這一版');
   const off = await run(page, () => { ZONES.on = false; const html = questNotesHtml(); ZONES.on = true; return html; });
   assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('斷線的電報機')], [[], false], '關掉開關才用舊表');
-  await T(page, 'button', '回到主幹'); await run(page, () => T.wake()); await inRoom(page, 'trunk-hall');
+  await T(page, 'primary'); await T(page, 'button', '回到主幹'); await run(page, () => T.wake()); await inRoom(page, 'trunk-hall'); /* v94：今天記住→接下來→按鈕 */
   await toSquare(page); await toFight(page); await win(page);
   assert.deepEqual(await run(page, () => [S.lit.length, S.moonShards]), [1, got.shards]);
 });
@@ -380,30 +382,30 @@ for (const [w, h] of [[667, 375], [844, 390]]) test(`v83 手機 ${w}×${h}：廣
   assert.deepEqual(await run(page, () => [getComputedStyle(document.getElementById('domHud')).visibility, getComputedStyle(document.getElementById('tAtk')).visibility]), ['visible', 'hidden']);
   await T(page, 'answer', false); await check('答錯'); await T(page, 'primary'); await T(page, 'answer', true);
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
-  await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍');
+  await win(page); await check('結算'); await T(page, 'primary'); await check('結算第二拍'); await T(page, 'primary'); await check('接下來');
   assert.deepEqual(await run(page, () => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回前庭看看', '回到主幹', '查看裝備']);
 });
 
-test('v83 配樂跟著新流程走：解謎區 search；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 search', { timeout: 150000 }, async t => {
+test('v83 配樂跟著新流程走：解謎區 gate（v94 城門專屬曲）；出題變小聲又變悶、對話退一步；開打 battle、打贏 win；回前庭 gate', { timeout: 150000 }, async t => {
   const page = await open(t, { sound: true });
   const playing = name => page.waitForFunction(n => Music.playing === n, name, { timeout: 20000 });
   const lv = () => run(page, async () => { await new Promise(r => setTimeout(r, 1200)); return { g: Music.voice.gain.gain.value, f: Music.voice.filter.frequency.value, n: Music.playing }; });
   const at = async key => { await run(page, k => Zones.enter(k, 'back'), key); await inRoom(page, key); };
-  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await playing('search');
+  await run(page, () => startQuest('pro-01')); await inRoom(page, 'bridge'); await playing('gate');
   await run(page, () => { const w = zoneWorld('pro-01'); w.solved.push('bridge', 'gate'); w.keys.push('drop', 'moon', 'bell'); });
-  for (const key of ['tower1', 'water1', 'belfry1', 'court']) { await at(key); await playing('search'); }
-  await at('square'); await playing('search'); const walk = await lv();
+  for (const key of ['tower1', 'water1', 'belfry1', 'court']) { await at(key); await playing('gate'); }
+  await at('square'); await playing('gate'); const walk = await lv();
   await run(page, () => T.q().meetStatue()); await page.waitForFunction(() => QuestUi.mode === 'say'); const talk = await lv();
   await run(page, () => T.talkThrough()); await page.waitForFunction(() => QuestUi.open && QuestUi.mode !== 'say'); const quiz = await lv();
-  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'search', JSON.stringify([walk, quiz]));
-  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000 && talk.n === 'search', JSON.stringify([walk, talk, quiz]));
+  assert.ok(quiz.g < walk.g * .5 && quiz.f < 2000 && walk.f > 9000 && quiz.n === 'gate', JSON.stringify([walk, quiz]));
+  assert.ok(talk.g < walk.g * .8 && talk.g > quiz.g * 1.3 && talk.f > 9000 && talk.n === 'gate', JSON.stringify([walk, talk, quiz]));
   await run(page, () => { T.answer(true); }); await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 20000 }); await run(page, () => T.talkThrough());
   await page.waitForFunction(() => T.q().phase === 'fight', null, { timeout: 20000 }); await playing('battle');
   await run(page, () => { battleScene.hurtHero = () => {}; battleScene.damageBoss(1040, 1, true); });
   await page.waitForFunction(() => !battleScene.quest.shield); await run(page, () => battleScene.damageBoss(9999, 1, true));
   await playing('win');
-  await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 20000 });
-  await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('search');
+  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
+  await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '回前庭看看'); await inRoom(page, 'court'); await playing('gate');
 });
 
 test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀檔續玩都跳重新載入、存檔原封不動；補齊就回到原處', { timeout: 300000 }, async t => {

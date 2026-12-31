@@ -10,7 +10,7 @@ function hallDoorPart(room,d){
   im.setDepth(6.5);
   if(room.opened(d.flag))im.setVisible(false);
   let rising=false; /* 門圖升到人走得過去之前，牆還在 */
-  room.walls.push({x:d.x,half:44,solid:true,...(d.msg&&{msg:()=>d.msg(room)}),on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
+  room.walls.push({x:d.x,half:44,solid:true,art:im,...(d.msg&&{msg:()=>d.msg(room)}),on:()=>!room.opened(d.flag)||rising&&im.y>GROUND_Y-150});
   return {solved:(flag,now)=>{
     if(flag!==d.flag||!im.visible)return;
     if(now){im.setVisible(false);return}
@@ -31,9 +31,21 @@ function hallLiftPart(room,d){
     (s.platformColliders||(s.platformColliders=[])).push(s.physics.add.collider(s.hero,z,null,()=>on()&&s.hero.body.velocity.y>=-20&&s.hero.body.bottom<=top+14));
   };
   floorOf(x2,end,()=>room.up);floorOf(x1,x2,()=>room.up&&(host.state.lift==="upper"||solved()));
-  room.walls.push({x:x1-12,half:12,solid:true,on:()=>room.up},
-    {x:x2-6,half:6,solid:true,on:()=>room.up&&!solved()&&host.state.lift!=="upper"}, /* 平台降下去了：站台左緣圍住 */
-    {x:end-70,half:10,solid:true,on:()=>room.up});
+  const gap=()=>!solved()&&host.state.lift!=="upper"; /* 平台降下去了：站台左緣圍住 */
+  /* v94 樓上能走多遠看得到：黃銅欄杆立在牆的位置，上樓才出現 */
+  const rail=x=>{
+    const g=s.add.graphics({x,y:top}).setDepth(8.1).setVisible(false),h=96;
+    g.fillStyle(0x1a1208,.95).fillRect(-11,-h,22,8).fillRect(-11,-h*.5,22,6);
+    for(const bx of [-8,0,8]){g.fillStyle(0x4a3416,1).fillRect(bx-3,-h,6,h);g.fillStyle(0xd9b465,1).fillRect(bx-2,-h,2,h)}
+    g.fillStyle(0xd9b465,1).fillRect(-11,-h,22,3).fillRect(-11,-h*.5,22,2);
+    for(const bx of [-8,0,8])g.fillCircle(bx,-h-4,4);
+    return {o:g,top:-h-8,bottom:0};
+  };
+  const rails=[rail(x1-12),rail(x2-6),rail(end-70)];
+  const showRails=()=>rails.forEach((r,i)=>r.o.setVisible(room.up&&(i!==1||gap())));
+  room.walls.push({x:x1-12,half:12,solid:true,art:rails[0],shake:()=>Barrier.shake(s,rails[0].o),on:()=>room.up},
+    {x:x2-6,half:6,solid:true,art:rails[1],shake:()=>Barrier.shake(s,rails[1].o),on:()=>room.up&&gap()},
+    {x:end-70,half:10,solid:true,art:rails[2],shake:()=>Barrier.shake(s,rails[2].o),on:()=>room.up});
   const climb=up=>{
     const h=s.hero;busy=true;if(solved())view.lift?.move("upper");
     room.cutscene(520,()=>{busy=false});h.body.enable=false;
@@ -53,25 +65,26 @@ function hallLiftPart(room,d){
       }else if(open){if(!solved())host.act("walk:upper");climb(true)}
       else room.say0("升降台停在下面。它跟中間的水車連著。");
     },
-    arrive:()=>{if(!solved()&&host.state.position!=="floor")host.place("floor")}
+    arrive:()=>{if(!solved()&&host.state.position!=="floor")host.place("floor")},
+    update:showRails
   };
 }
 
-/* 信使長：開場、卡住時指方向、打完收尾 */
+/* 櫃台長：開場、卡住時指方向、打完收尾 */
 function hallNpcPart(room,d){
   const s=room.s,im=zoneImg(s,"h-npc",d.x,GROUND_Y+5,172,8.4);
   s.add.ellipse(d.x,GROUND_Y+6,74,12,0x000000,.42).setDepth(3);
-  room.plate(d.x,GROUND_Y-188,"信使長");
+  room.plate(d.x,GROUND_Y-188,"櫃台長");
   let talked=false;
   const lines=()=>{
     if(S.lit.includes("pro-02"))return ["信袋拿回來了！","先寫清楚要什麼，送到櫃台，櫃台處理好，才會有回信。"];
     if(room.done("hall-8"))return ["兩個櫃台都回信了！","就像在飯館點菜：你先開口說要什麼，廚房做好，才端回來給你。","守衛門開了。去找偷信鬼，把信袋討回來！"];
     if(room.done("hall-2"))return ["卡住的話，先分清楚是哪一段：信沒送到櫃台，還是回信沒回到匣子？","管子轉錯，球就從那個口掉出來。看它掉在哪。"];
-    return ["你來得正好！公告信全亂了套，信使們拿著空信封到處亂跑。","有人沒寫信就等回音，有人信寄丟了還在怪對方不理他。",
+    return ["你來得正好！公告信全亂了套，櫃台的伙計拿著空信封到處亂跑。","有人沒寫信就等回音，有人信寄丟了還在怪對方不理他。",
       "往右走，把送信管一節一節接好。信到得了櫃台、回得了匣子，再去找偷信鬼討回信袋！"];
   };
   return {r:70,glowAt:[d.x,GROUND_Y-90],mark:()=>talked?"seen":"new",
-    use:()=>{talked=true;room.say("信使長","assets/hd73/hall-face.webp",lines())},
+    use:()=>{talked=true;room.say("櫃台長","assets/hd73/hall-face.webp",lines())},
     update:()=>im.setFlipX(s.hero.x>d.x)};
 }
 
@@ -177,9 +190,9 @@ function hallCrackPart(room,d){
 /* 通往密室的空管：人鑽不進去，變成霧才穿得過（只擋從左邊來的） */
 function hallMistPart(room,d){
   const s=room.s,x=d.x,y=GROUND_Y-90;
-  s.add.image(x,GROUND_Y+6,hallPipeTexture(s)).setOrigin(.5,1).setDepth(6.6);
+  const pipe=s.add.image(x,GROUND_Y+6,hallPipeTexture(s)).setOrigin(.5,1).setDepth(6.6);
   room.plate(x-22,GROUND_Y-216,"空管");
-  room.walls.push({x,half:10,solid:true,on:()=>s.form!=="霧"&&s.hero.x<x});
+  room.walls.push({x,half:10,solid:true,art:pipe,on:()=>s.form!=="霧"&&s.hero.x<x});
   return {r:70,glowAt:[x-14,y],mark:()=>"seen",use:()=>room.say0("一根通往牆後的空管，只剩一道裂口。人鑽不進去，變成霧也許可以。")};
 }
 
@@ -261,7 +274,7 @@ function hallPipeRoom(board,view,things,text){
   bells.forEach((id,i)=>{const t=data.tiles[id];list.push(ctl(i?"ring-b":"ring",t.px,{act:"ring",at:t.position,base:y(t.position)}))});
   for(const [position,spot] of Object.entries(data.positions))if(spot.reset!==undefined&&position!=="nest")
     list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46,upOnly:true}));
-  return {name:data.name,width:data.width,safe:true,bg:"h-bg-pipe",ledge:"brass",gaps:[],platforms:[],solve:key,hintBy:"信使長",
+  return {name:data.name,width:data.width,safe:true,bg:"h-bg-pipe",ledge:"brass",gaps:[],platforms:[],solve:key,hintBy:"櫃台長",
     doneGoal:"目標：往右走，進下一間",things:[...list,...things],...text};
 }
 const hallStep=key=>zoneWorld("pro-02").puzzle?.[key]?.step||0;
@@ -283,7 +296,7 @@ function hallRooms(){
       goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或搭升降籠回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
         :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
       intro:w=>S.lit.includes("pro-02")?"公告信又能寄到了。":w.solved.includes("hall-8")?"兩個櫃台都回信了，守衛門開了。"
-        :w.solved.includes("hall-2")?"送信管接到一半了。卡住就找信使長問問。":"公告信全亂了套。找信使長問問，再往右走。"}),
+        :w.solved.includes("hall-2")?"送信管接到一半了。卡住就找櫃台長問問。":"公告信全亂了套。找櫃台長問問，再往右走。"}),
     "hall-2":hallPipeRoom(2,{counters:[{sink:"C",x:840}]},[hallRight("hall-2")],{
       goal:"目標：把信送到右邊的櫃台",
       intro:"寄件台會送出綠球。右邊的櫃台還在等這封信。",
@@ -372,7 +385,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-02",{
     name:"信使大廳",prefix:"信使大廳",chapter:"pro",stageId:"pro-02",gateKey:"信使大廳",legacyDefaultOpen:true,built:true,
-    start:"hall-1",fallback:"trunk-hall",bgm:"search",
+    start:"hall-1",fallback:"trunk-hall",bgm:"hall",
     shorts:["trunk"],
     chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"],
     solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],

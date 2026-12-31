@@ -17,7 +17,7 @@ function sortNpcPart(room,d){
     if(S.lit.includes("pro-04"))return ["印章拿回來了！",after,"記得喔，收到回信才看得到印章；連回信都沒有，就什麼章也看不到。"];
     if(room.done("sort-8"))return ["信全分對了！守衛門開了，去找骨頭總管拿回印章。",after];
     if(room.done("sort-2"))return ["卡住的話，先看信上蓋的是什麼印，再看帶子指到哪一台。","信停住不動，就看帶子上的箭頭指哪邊。"];
-    return ["回信堆成山啦！每一封都蓋了印章，可是新來的信使看不懂顏色。","看懂印章，就知道下一步該做什麼：收下、改地址、重寫，還是等一等。","往左走，把分信的帶子一間一間接好。"];
+    return ["回信堆成山啦！每一封都蓋了印章，可是新來的分信員看不懂顏色。","看懂印章，就知道下一步該做什麼：收下、改地址、重寫，還是等一等。","往左走，把分信的帶子一間一間接好。"];
   };
   return {r:70,glowAt:[d.x,GROUND_Y-90],mark:()=>talked?"seen":"new",
     use:()=>{talked=true;room.say("分揀長","assets/hd73/sort-face.webp",lines())},
@@ -231,7 +231,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
   };
   Castle.registerZone("pro-04",{
     name:"分揀室",prefix:"分揀室",chapter:"pro",stageId:"pro-04",gateKey:"分揀室",legacyDefaultOpen:true,built:true,
-    start:"sort-1",fallback:"trunk-hall",bgm:"search",
+    start:"sort-1",fallback:"trunk-hall",bgm:"sort",
     shorts:["trunk"],
     chests:["sort-vent-chest"],
     solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],

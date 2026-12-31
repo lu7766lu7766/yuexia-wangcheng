@@ -5,7 +5,7 @@
 const giantGuardData=()=>guardData("ch1-giant",{startX:250,exit:100,platforms:[],
   boss:ch1GuardBoss("headless"), /* 再給一次：guardData 會把序章的左右邊界左移，這間房要用自己的座標 */
   guard:{bg:"c1g-bg-hall",exit:["giant-8","to-9"],after:["回起身廳","giant-8","to-9"],backlight:0x9fb4e8,
-    notes:["位置說明用途：冠與眼在上、核心在中、足紋在下。","金框槽一定要裝；失敗時先改亮起的第一個錯處。"]}});
+    notes:["header、main、footer 讓讀螢幕直接跳地標；沒有另外設定樣式時照寫的順序出現。","required 只擋沒填，型別交給 type；合計 5～6 與完整日徽是公所規定。"]}});
 
 /* 無頭石衛：打贏後的獎勵不走序章那套（這一關不是序章的房），進度記在本區存檔 */
 const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends GuardRoom{
@@ -28,7 +28,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     gainHeroXp(xp);list.push("戰鬥經驗 +"+xp);
     if(first){zoneWorld(this.zoneId).solved.push("giant-guard");grantMoonShards(1,"完成"+r.name,false);list.push("月光碎片 +1")}
     const reward=Chapter1.guardReward(this.zoneId,first);list.push(...reward.list);
-    S.jobPass=true;list.push("到歇腳間可以轉職一次");
+    S.jobPass=true;
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540);
     this.setPose(this.art?.hurt);
@@ -81,7 +81,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         s.add.image(d.from-84,GROUND_Y,key("chasm-left")).setOrigin(0,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(6.15);
         s.add.image(d.to+84,GROUND_Y,key("chasm-right")).setOrigin(1,0).setDisplaySize(118,74).setTint(0xc0ccdf).setDepth(6.15);
       }
-      room.walls.push({x:(d.from+d.to)/2,half:(d.to-d.from)/2-4,solid:false,on:()=>!room.riding,
+      room.walls.push({x:(d.from+d.to)/2,half:(d.to-d.from)/2-4,solid:false,gap:true,on:()=>!room.riding,
         msg:()=>room.done(d.flag)?"谷上的風太大。按「上」叫石巨人扛你過去。":"深谷的風太大，跳不過去。讓石巨人扛你過去。"});
       return {};
     },
@@ -89,11 +89,11 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     "giant-cliff"(room,d){
       const s=room.s,x=d.x,top=d.top,w=(room.data.width||1170)+s.padR-x,h=GROUND_Y-top-16; /* 畫到鏡頭看得到的最右邊 */
       /* 牆面用地磚同一套石磚；左緣立一條石邊，裡側壓暗，才看得出是一道牆 */
-      s.add.tileSprite(x,top+18,w,h,"raw-floor").setOrigin(0,0).setTileScale(.42,.42).setTint(0xc4c6d8).setDepth(2.6);
+      const face=s.add.tileSprite(x,top+18,w,h,"raw-floor").setOrigin(0,0).setTileScale(.42,.42).setTint(0xc4c6d8).setDepth(2.6);
       s.add.tileSprite(x+8,top+18+h/2,h,16,key("ledge-dark")).setTileScale(.4,.2).setAngle(90).setTint(0xd8d2c8).setDepth(2.62);
       const g=s.add.graphics().setDepth(2.61);g.fillStyle(0x07060b,.55).fillRect(x+16,top+18,8,h);g.fillStyle(0x07060b,.3).fillRect(x+24,top+18,10,h);
       for(let i=0;i<4;i++)g.fillStyle(0x07060b,.5-i*.11).fillRect(x+16,top+18+i*8,w-16,8); /* 壁架投下的影子 */
-      room.walls.push({x,half:6,solid:true,msg:()=>"石崖太高了，要讓石巨人扛你上去。",
+      room.walls.push({x,half:6,solid:true,art:face,msg:()=>"石崖太高了，要讓石巨人扛你上去。",
         on:()=>!room.riding&&!(s.hero.body.bottom<=top+12&&s.hero.x>x-6)});
       return {};
     },
@@ -103,7 +103,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       const open=()=>d.latch?!!room.giant.state.on.latch_down||room.done(d.flag):room.done(d.flag);
       const im=zoneImg(s,key("door-stone"),d.x,B+6,h,6.5,84);im.setDisplaySize(d.w||84,h);
       let up=open();if(up)im.setVisible(false);
-      room.walls.push({x:d.x,half:30,solid:true,msg:()=>d.msg,on:()=>!up&&s.hero.body.bottom<=B+40&&s.hero.body.bottom>B-h});
+      room.walls.push({x:d.x,half:30,solid:true,art:im,msg:()=>d.msg,on:()=>!up&&s.hero.body.bottom<=B+40&&s.hero.body.bottom>B-h});
       const lift=now=>{
         if(up||!open())return;up=true;
         if(now){im.setVisible(false);return}
@@ -159,7 +159,9 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       const s=room.s,board=room.giant,B=d.base;
       const perch=zoneImg(s,key("perch"),d.px,B+3,104,3.4,48);
       const rope=zoneImg(s,key("bird-rope"),d.x,B-34,120,6.2,30);
+      const bt=typeof Ch1BoardView!=="undefined"?Ch1BoardView.tag(s,"<button>",{x:d.x,y:B-142,size:10,depth:6.4,color:"#dbeafe",bg:"#1e293b"}):null;
       return {r:44,glowAt:[d.x,B-60],
+        dispose:()=>bt?.destroy(),
         mark:()=>board.done()||board.heldId()?"seen":"new",
         use:()=>{
           if(board.busy)return;
@@ -186,9 +188,9 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       for(const [dx,w,flip] of [[-40,58,false],[42,50,true]])zoneImg(s,key("rubble"),x+dx,GROUND_Y+3,w*.24,3.2,w).setDisplaySize(w,w*.24).setFlipX(flip).setTint(0x8d93ad);
       /* 上面是裂開的磚牆（裂牆那張圖取中段往上接），牆腳壓一條石樑 */
       const cut=V.cutFrame(s,key("crack-wall"),"body",0,44,120,192);
-      for(let y=low-6;y>-20;y-=120)s.add.image(x,y,key("crack-wall"),cut).setOrigin(.5,1).setDisplaySize(76,121).setDepth(11.5);
-      s.add.image(x,low+10,key("ledge-stone")).setOrigin(.5,1).setDisplaySize(98,18).setDepth(11.52);
-      room.walls.push({x,half:26,solid:true,msg:()=>"石縫太窄又太低，只有變成狼鑽得過去。",on:()=>s.form!=="狼"&&s.hero.x<x});
+      const face=[];for(let y=low-6;y>-20;y-=120)face.push(s.add.image(x,y,key("crack-wall"),cut).setOrigin(.5,1).setDisplaySize(76,121).setDepth(11.5));
+      face.push(s.add.image(x,low+10,key("ledge-stone")).setOrigin(.5,1).setDisplaySize(98,18).setDepth(11.52));
+      room.walls.push({x,half:26,solid:true,art:face,msg:()=>"石縫太窄又太低，只有變成狼鑽得過去。",on:()=>s.form!=="狼"&&s.hero.x<x});
       return {};
     }
   });
@@ -373,7 +375,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   const core=L=>({type:"giant-core",id:"core",x:-999,layout:L});
   const piles=L=>Object.entries(L.pile).map(([id,x])=>spot(id,x));
   const candles=(...xs)=>xs.map((x,i)=>({type:"candle",id:"c"+i,x}));
-  const room=(name,o)=>({name,node:o.node,width:1170,bg:"c1g-bg-hall",ledge:"stone",bgm:"crypt",gaps:[],platforms:[],hints:[],things:[],hintBy:"工頭",...o});
+  const room=(name,o)=>({name,node:o.node,width:1170,bg:"c1g-bg-hall",ledge:"stone",bgm:"giant",gaps:[],platforms:[],hints:[],things:[],hintBy:"工頭",...o});
 
   Object.assign(ZONES.rooms,{
     "giant-1":room("石巨人前廳",{width:1580,padR:250,entry:"to-fork",alias:{"stairs":"to-fork"},earlyFight:true,mobs:[[1130,"boneguard"],[1295,"rollbug"]],
@@ -381,11 +383,11 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       things:[
         {type:"giant-statue",id:"statue",x:930,s:.82},
         {type:"giant-foreman",id:"foreman",x:520,lines:[
-          "這是守廳的石巨人。牠睡太久，身上的方石都掉光了。",
-          "牠身上有三塊凹下去的淺浮雕。方石要跟浮雕對得上，牠才站得穩。",
-          "冠和眼睛在最上面，讓人一看就知道這是誰。核心在正中央，最要緊的東西放這裡，一尊只有一顆。",
-          "腳上的足紋在最下面，收尾、指路；蓋牠的人也把名號刻在腳邊。帶側鉤的是工具袋，不是牠身上的。",
-          "裝好就拉喚醒桿。裝錯了牠會坐回去，晃的地方就是錯的。"]},
+          "這是守廳的石巨人。牠身上的方石都刻著 HTML 語意標籤：<header>、<main>、<footer>。",
+          "沒有另外設定樣式時，寫在前面的先出現，標籤名不會自動幫你排位置。",
+          "讀螢幕的人可以靠 header、main、footer 直接跳地標；沒這些標籤仍可靠標題找，只是比較慢。",
+          "動力槽是 <input type=\"number\"> 與 <input type=\"text\">，槽旁標 <label>；金框 required 只擋沒填。工具袋不刻字，只是干擾件。",
+          "喚醒桿是 <button>。裝錯了牠會坐回去，一次只指第一個錯處；合計 5～6 與完整日徽是公所規定。"]},
         ...candles(360,720)]}),
 
     "giant-2":room("頭身腳",{solve:"giant-2",smallMap:true,padR:250,width:1650,carry:true,gaps:[{from:1190,to:1360}],
@@ -508,12 +510,12 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   });
 
   const g=(x,y)=>({x,y,w:1,h:1});
-  const R=(name,x,y,more)=>({name,grid:g(x,y),bg:"c1g-bg-hall",ledge:"stone",bgm:"crypt",...more});
+  const R=(name,x,y,more)=>({name,grid:g(x,y),bg:"c1g-bg-hall",ledge:"stone",bgm:"giant",...more});
   const way=(id,dir,to,at,more)=>({id,dir,to,at,...more});
   const down=(id,to,at,x,more)=>way(id,"down",to,at,{kind:"stair",x,y:GROUND_Y,w:110,...more});
   Castle.registerZone("ch1-giant",{
     name:"石巨人之廳",prefix:"石巨人之廳",chapter:"ch1",stageId:"ch1-giant",gateKey:"石巨人之廳",legacyDefaultOpen:false,built:true,
-    start:"giant-1",bgm:"crypt",textures:TEX,
+    start:"giant-1",bgm:"giant",textures:TEX,
     shorts:["trunk"],chests:["giant-chest"],
     solved:["giant-2","giant-3","giant-4","giant-5","giant-ambush","giant-7","giant-8","giant-guard"],
     map:{"giant-1":[0,0],"giant-2":[1,0],"giant-3":[2,0],"giant-4":[3,0],"giant-5":[0,1],"giant-6":[1,1],"giant-10":[2,1],"giant-7":[1,2],"giant-8":[2,2],"giant-9":[2,3]},
@@ -529,14 +531,14 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
       "giant-1":[way("to-fork","up","ch1-fork","to-giant",{pass:"ride",x:200,w:150,land:[350,GROUND_Y]}),way("to-2","right","giant-2","to-1")],
       "giant-2":[way("to-1","left","giant-1","to-2"),way("to-3","right","giant-3","to-2",{need:"giant-2",needMsg:"深谷還沒過去。"})],
       "giant-3":[way("to-2","left","giant-2","to-3"),way("to-4","right","giant-4","to-3",{need:"giant-3",needMsg:"石門還關著。"})],
-      "giant-4":[way("to-3","left","giant-3","to-4"),way("to-5","right","giant-5","to-4",{y:240,toY:GROUND_Y,need:"giant-4",lockWall:false,needMsg:"高台那頭還是暗的。"})],
+      "giant-4":[way("to-3","left","giant-3","to-4"),way("to-5","right","giant-5","to-4",{y:240,toY:GROUND_Y,need:"giant-4",needMsg:"高台那頭還是暗的。"})],
       "giant-5":[way("to-4","left","giant-4","to-5",{toY:240}),way("to-6","right","giant-6","to-5",{need:"giant-5",needMsg:"石門還關著。"})],
       "giant-6":[way("to-5","left","giant-5","to-6"),
         way("to-secret","right","giant-10","to-6",{ability:"wolf"}),
         way("to-7","down","giant-7","to-6",{pass:"hole",x:1150,w:120,land:[1055,GROUND_Y],need:"giant-ambush",needMsg:"怪物守著這座井，先打退牠們。",needRoute:(w,room)=>Ch1Route.behind(room)?"":"giant-beam"})],
       "giant-10":[way("to-6","left","giant-6","to-secret",{toX:1245})],
       "giant-7":[way("to-6","up","giant-6","to-7",{pass:"hole",x:310,w:120,land:[400,GROUND_Y]}),
-        way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",lockWall:false,needMsg:"上面的門還閂著。"})],
+        way("to-8","right","giant-8","to-7",{y:240,toY:GROUND_Y,need:"giant-7",needMsg:"上面的門還閂著。"})],
       "giant-8":[way("to-7","left","giant-7","to-8",{toY:240}),way("to-9","down","giant-9","back",{kind:"door"}),
         way("short-fork","down","ch1-fork","short-giant",{pass:"ride",x:1548,w:76,y:240,land:[1478,240],need:"giant-8",oneWay:true,short:"trunk",setFlag:"giant-8",needMsg:"先讓石巨人站起來，升降籠才放得下去。"})],
       "giant-9":[way("back","up","giant-8","to-9",{kind:"door"})]

@@ -1,0 +1,148 @@
+/* v94 主線劇情：開場圖卡、信紙、信紙浮字、信封鈕。面板框用介面改版的 ui-frame／ui-btn／ui-title。 */
+@font-face{font-family:"CloudLetter";src:url(assets/story/letter-kai.woff2) format("woff2");font-display:swap} /* 霞鶩文楷 TC 只取信上的字（OFL，授權見 assets/story/OFL.txt） */
+
+/* ---------- 開場五張圖卡 ---------- */
+#introLayer{--bar:calc(clamp(108px,27vh,200px) + env(safe-area-inset-bottom));position:fixed;inset:0;z-index:2000;background:#05040c;overflow:hidden;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.intro-art{position:absolute;left:0;right:0;top:0;bottom:var(--bar);overflow:hidden;container-type:size}
+.intro-art::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 84%,#05040c),radial-gradient(ellipse at 50% 45%,transparent 56%,#05040cb0 100%)}
+.intro-s1{background:radial-gradient(circle at 72% 26%,#f4f0d8 0 3.2%,#cfd9ff66 4%,transparent 15%),radial-gradient(ellipse at 50% 115%,#1c2350,transparent 62%),linear-gradient(#060818,#131a40 60%,#0a0c20)}
+.intro-s2{background:radial-gradient(ellipse at 50% 112%,#ffb0603d,transparent 46%),linear-gradient(#0b0a24,#241a3e 58%,#2b1420 84%,#0b0710)}
+.intro-s3{background:radial-gradient(ellipse at 50% 120%,#2a2a5e,transparent 60%),linear-gradient(#060818,#141a3c 65%,#06040f)}
+.intro-s4{background:radial-gradient(circle at 24% 62%,#ffe0a4aa 0 4%,#e8955455 12%,transparent 34%),linear-gradient(#141238,#4a2f55 56%,#8a5348 74%,#160f24)}
+.intro-s5{background:radial-gradient(ellipse at 50% 120%,#3a2266,transparent 60%),linear-gradient(#08051a,#1a1038 65%,#06040f)}
+/* 整張一起慢慢推近：雲城、信紙、碼頭上的自己 */
+.intro-stage{position:absolute;inset:0;animation:introPush 10s cubic-bezier(.3,0,.5,1) both,introIn 1s ease-out}
+.intro-stage .intro-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.intro-s1 .intro-stage{transform-origin:64% 40%;--push:1.13}
+.intro-s2 .intro-stage{transform-origin:50% 80%;--push:1.1}
+.intro-s3 .intro-stage{transform-origin:50% 30%;--push:1.12}
+.intro-s4 .intro-stage{transform-origin:48% 66%;--push:1.15}
+.intro-s5 .intro-stage{transform-origin:40% 90%;--push:1.07}
+.intro-s1 .intro-bg{object-position:50% 40%}
+.intro-s2 .intro-bg{object-position:50% 50%}
+.intro-s3 .intro-bg{object-position:50% 20%}
+.intro-s4 .intro-bg{object-position:50% 56%}
+.intro-s5 .intro-bg{object-position:62% 100%}
+/* 「整座城開始往下掉」的圖還沒到：拿第一張雲城斜過來、暗下去、底下點起家鄉的燈 */
+.intro-s2 .is-fallback .intro-bg{transform:rotate(-7deg) translateY(-6%) scale(1.3);filter:brightness(.62) saturate(.75) sepia(.22)}
+.intro-town{position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;background:
+ radial-gradient(circle at 12% 74%,#ffd58a 0 2px,#ffb35a55 3px,transparent 9px),radial-gradient(circle at 19% 84%,#ffd58a 0 2px,#ffb35a55 3px,transparent 8px),
+ radial-gradient(circle at 27% 70%,#ffe2a8 0 1.6px,#ffb35a44 3px,transparent 7px),radial-gradient(circle at 38% 88%,#ffd58a 0 2.4px,#ffb35a55 4px,transparent 10px),
+ radial-gradient(circle at 46% 77%,#ffe2a8 0 1.6px,#ffb35a44 3px,transparent 7px),radial-gradient(circle at 55% 90%,#ffd58a 0 2px,#ffb35a55 3px,transparent 9px),
+ radial-gradient(circle at 63% 73%,#ffd58a 0 2px,#ffb35a55 3px,transparent 8px),radial-gradient(circle at 72% 86%,#ffe2a8 0 2.4px,#ffb35a55 4px,transparent 10px),
+ radial-gradient(circle at 81% 71%,#ffd58a 0 1.6px,#ffb35a44 3px,transparent 7px),radial-gradient(circle at 89% 82%,#ffd58a 0 2px,#ffb35a55 3px,transparent 9px),
+ linear-gradient(transparent,#0b0710e6 62%)}
+.intro-hero{position:absolute;left:8%;bottom:1%;height:88%;width:auto;filter:brightness(.9) drop-shadow(0 0 14px #9fc0ff55) drop-shadow(10px 6px 10px #000a)}
+.intro-boatman{position:absolute;left:66%;bottom:8%;height:52%;width:auto;filter:brightness(.82) drop-shadow(0 4px 8px #000b)}
+/* 那封全白的信：浮在身前，微微發光 */
+.intro-letter{position:absolute;left:calc(8% + 54cqh);bottom:40%;width:19cqh;height:13cqh;border-radius:3px;transform:rotate(-7deg);
+ background:linear-gradient(32deg,transparent 49.3%,#b8a98788 50%,transparent 50.7%),linear-gradient(-32deg,transparent 49.3%,#b8a98788 50%,transparent 50.7%),linear-gradient(160deg,#fffdf4,#e9e2cf);
+ box-shadow:0 0 22px 6px #ffeeb866,0 0 60px 18px #9fc0ff33;animation:introFloat 3.2s ease-in-out infinite}
+.intro-letter::before{content:"";position:absolute;left:0;right:0;top:0;height:56%;background:#f4eedc;clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 1px 0 #b8a987)}
+.intro-light{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;animation:introGlow 3.4s ease-in-out infinite alternate}
+.intro-s1 .intro-light{background:radial-gradient(circle at 40% 20%,#dfe8ff66,transparent 26%),radial-gradient(ellipse at 50% 100%,#5c74c844,transparent 55%)}
+.intro-s2 .intro-light{background:radial-gradient(ellipse at 50% 100%,#ffb35a40,transparent 50%),radial-gradient(circle at 62% 22%,#b46a7a44,transparent 30%)}
+.intro-s3 .intro-light{background:radial-gradient(circle at 50% 74%,#ffc46a55,transparent 14%),radial-gradient(circle at 40% 20%,#dfe8ff33,transparent 22%)}
+.intro-s4 .intro-light{background:radial-gradient(circle at 22% 42%,#ffc46a77,transparent 24%),radial-gradient(ellipse at 48% 72%,#ffd99a33,transparent 34%);animation:introFlame 1.7s ease-in-out infinite alternate}
+.intro-s5 .intro-light{background:radial-gradient(circle at 70% 62%,#ffb35a44,transparent 24%),radial-gradient(circle at 36% 22%,#dfe8ff33,transparent 20%)}
+@keyframes introIn{from{opacity:0}}
+@keyframes introPush{from{transform:scale(1)}to{transform:scale(var(--push,1.1))}}
+@keyframes introGlow{from{opacity:.55}to{opacity:1}}
+@keyframes introFlame{0%{opacity:.6}35%{opacity:.95}60%{opacity:.72}100%{opacity:1}}
+@keyframes introFloat{50%{translate:0 -10px}}
+.intro-line{position:absolute;z-index:1;left:6%;right:6%;bottom:env(safe-area-inset-bottom);height:calc(var(--bar) - env(safe-area-inset-bottom));margin:0;padding-bottom:14px;box-sizing:border-box;
+ display:flex;flex-flow:row wrap;align-content:center;justify-content:center;text-align:center;
+ font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-weight:700;font-size:clamp(18px,min(2.7vw,4.8vh),30px);line-height:1.45;letter-spacing:.06em;color:#fdf0c8;text-shadow:0 2px 3px #000,0 0 14px #000}
+.intro-line span{opacity:0;animation:introRow .8s ease-out forwards}
+.intro-line.is-full span{animation:none;opacity:1}
+@keyframes introRow{from{opacity:0;transform:translateY(10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.intro-stage,.intro-letter,.intro-light{animation:none!important}.intro-line span{animation:none;opacity:1}}
+
+/* ---------- 信紙 ---------- */
+.story-layer{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box;
+ background:radial-gradient(ellipse at center,#14183acc,#04040ef2);animation:introIn .3s ease-out}
+:where(.story-box){border:2px solid #c9a227;border-radius:8px;background:linear-gradient(180deg,#19214c,#0b0f2c)}
+.story-box{width:min(660px,100%);max-height:100%;display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding:8px 14px;cursor:default}
+.story-box h2{margin:0 auto;font-size:17px;line-height:1.4;color:#f3d27a}
+.letter-paper{position:relative;flex:0 1 auto;min-height:0;overflow-y:auto;border-radius:3px;padding:8px clamp(14px,4vw,40px);color:#2a1a12;
+ background:linear-gradient(transparent 33%,#8a6a3a22 33.4%,#fff6 34%,transparent 35%,transparent 66%,#8a6a3a22 66.4%,#fff6 67%,transparent 68%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+  radial-gradient(ellipse at 50% 40%,#f6ecd0,#ebdcb4 68%,#d2b77f);
+ box-shadow:inset 0 0 26px #7a551f88,inset 0 0 4px #5a3a10aa,0 6px 18px #000a}
+.letter-lines{list-style:none;margin:0;padding:0}
+.letter-lines li{min-height:clamp(24px,6.3dvh,42px);display:flex;align-items:center;line-height:1.3;
+ font-family:"CloudLetter","Kaiti TC","BiauKai","DFKai-SB",serif;font-size:clamp(15px,min(3.9vw,4.4dvh),23px);letter-spacing:.05em}
+.letter-lines li:nth-child(odd) span{transform:rotate(-.35deg)}
+.letter-lines li:nth-child(even) span{transform:rotate(.25deg);margin-left:.5em}
+.letter-lines .is-blank span{display:block;width:74%;height:.7em;border-bottom:1.5px solid #5a3c1e3d}
+.letter-lines .is-blank:nth-child(3n) span{width:58%}
+.letter-lines .is-blank:nth-child(3n+1) span{width:66%}
+.letter-lines .is-new span{color:#6d1425;animation:inkIn 1.4s ease-out;text-shadow:0 0 8px #ffd36a}
+@keyframes inkIn{from{opacity:0;filter:blur(3px)}}
+.story-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.story-foot .letter-count{margin-right:auto;font-size:13px;color:#cfd6ee}
+.story-foot button{min-height:44px;margin:0;padding:6px 18px}
+.letter-paper.is-single{display:flex;align-items:center;justify-content:center;min-height:min(46dvh,260px)}
+.letter-reveal{margin:0;text-align:center;font-family:"CloudLetter","Kaiti TC","BiauKai","DFKai-SB",serif;font-size:clamp(26px,min(6.4vw,9dvh),48px);letter-spacing:.08em;line-height:1.5}
+.letter-reveal span{opacity:0;animation:inkDrop .45s ease-out forwards}
+.story-layer.is-full .letter-reveal span{animation:none;opacity:1}
+@keyframes inkDrop{from{opacity:0;filter:blur(6px);transform:translateY(-4px)}to{opacity:1;filter:none;transform:none}}
+
+/* ---------- 地圖頁的信封鈕 ---------- */
+#letterOpen{position:relative;display:inline-flex;align-items:center;gap:5px}
+#letterOpen svg{width:1.25em;height:1.25em;flex:0 0 auto}
+#letterOpen.is-new{color:#ffe9a8;animation:letterGlow 1.3s ease-in-out infinite}
+#letterOpen.is-new::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:#ff7a4a;box-shadow:0 0 8px #ffb27a}
+@keyframes letterGlow{0%,100%{filter:drop-shadow(0 0 2px #ffd36a)}50%{filter:drop-shadow(0 0 11px #ffd36a) brightness(1.35)}}
+@media(prefers-reduced-motion:reduce){.story-layer,.letter-lines .is-new span{animation:none}.letter-reveal span{animation:none;opacity:1}#letterOpen.is-new{animation:none;filter:drop-shadow(0 0 7px #ffd36a)}}
+
+/* ---------- 主線目標：暫停選單、地圖頁最上面一行 ---------- */
+.story-goal{margin:0 0 4px;text-align:center;font-weight:700;font-size:clamp(14px,3.6dvh,17px);line-height:1.35;color:#ffe29a;text-shadow:0 1px 3px #000}
+#view-map .story-goal{flex:0 0 auto;margin:0 0 2px}
+/* 手機橫向的暫停選單很滿（教師版還多一排）：主線放進標題那一列的左邊，不另外佔高度 */
+@media(max-height:620px) and (min-width:600px){
+ #pausePanel .menu-card.ui-char{position:relative}
+ #pausePanel .story-goal{position:absolute;left:16px;top:8px;max-width:calc(50% - 84px);margin:0;text-align:left;font-size:13px;line-height:1.3}
+}
+
+/* ---------- 重看劇情 ---------- */
+.replay-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left;padding:2px 6px;border-top:1px solid #c9a22755;border-bottom:1px solid #c9a22755;cursor:default}
+.replay-list section{margin:8px 0 12px}
+.replay-list h3{margin:0 0 4px;font-size:14px;color:#c9a96a;letter-spacing:.08em}
+.replay-list p{display:flex;gap:10px;margin:3px 0;font-size:16px;line-height:1.55;color:#eef0ff}
+.replay-list b{flex:0 0 5.2em;color:#f3d27a;font-weight:700}
+.replay-list .is-aside span{color:#b9c0e0;font-style:italic;padding-left:calc(5.2em + 10px)}
+.replay-list .replay-empty{justify-content:center;padding:24px 0;color:#cfd6ee}
+#storyReplay .story-box{height:min(520px,100%)}
+
+/* ---------- 過場：最終 Boss 開戰前、序章結尾 ---------- */
+.story-scene{position:fixed;inset:0;z-index:1400;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.story-scene::before{content:"";position:absolute;left:0;right:0;top:0;height:38%;background:linear-gradient(#04040ecc,transparent);pointer-events:none}
+.ss-box{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);width:min(700px,calc(100% - 20px));box-sizing:border-box;
+ display:flex;align-items:center;gap:14px;min-height:92px;padding:9px 16px;animation:introIn .25s ease-out}
+.ss-box[hidden],.ss-paper[hidden]{display:none}
+.ss-face{flex:0 0 auto;width:74px;height:74px;object-fit:contain;border:2px solid #b58a35;border-radius:8px;background:radial-gradient(circle at 50% 40%,#4b5283,#14163a)}
+.ss-face[hidden]{display:none}
+.ss-words{flex:1 1 auto;min-width:0}
+.ss-who{display:block;font-size:14px;color:#f3d27a;letter-spacing:.14em}
+.ss-text{margin:2px 0 0;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-weight:700;font-size:clamp(17px,min(2.6vw,4.8vh),23px);line-height:1.5;color:#fff4d6}
+.ss-box.is-aside{justify-content:center;text-align:center}
+.ss-box.is-aside .ss-who{display:none}
+.ss-box.is-aside .ss-words{flex:0 1 auto}
+.ss-box.is-aside .ss-text{color:#dfe4ff;font-style:italic;letter-spacing:.08em}
+.ss-paper{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(560px,calc(100% - 24px));box-sizing:border-box;min-height:clamp(96px,30dvh,190px)!important;animation:introIn .3s ease-out}
+.story-scene.is-full .letter-reveal span{animation:none;opacity:1}
+.ss-next{position:absolute;left:12px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:13px;color:#e6e9ff;letter-spacing:.1em;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none}
+.ss-skip{position:absolute;right:calc(10px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));min-width:84px;min-height:44px;margin:0;padding:6px 18px;font-size:16px;
+ border:1px solid #c9a227!important;border-radius:8px!important;background:#10143cd9!important;color:#ffe9b0!important}
+/* 演出時戰場上的血條、按鍵、提示先收起來 */
+#scr-game.in-cutscene .touch,#scr-game.in-cutscene .hotkey-row,#scr-game.in-cutscene .tutorial-msg,#scr-game.in-cutscene #dashHint,
+#scr-game.in-cutscene #bossTop,#scr-game.in-cutscene #bossToast,#scr-game.in-cutscene #domHud,#scr-game.in-cutscene #gameHud,
+#scr-game.in-cutscene .hud-ico,#scr-game.in-cutscene #roomBanner,body:has(#storyScene) #journalSaved{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){.ss-box,.ss-paper{animation:none}.story-scene .letter-reveal span{animation:none;opacity:1}}
+
+/* 提燈少女開口時多的那顆「略過」 */
+#questUi .q-skip{grid-column:3;grid-row:1;align-self:start;min-width:84px;min-height:44px;font-size:14px}
+.q-say .q-box:has(.q-skip){grid-template-rows:auto auto}
+.q-say .q-box:has(.q-skip) .q-face,.q-say .q-box:has(.q-skip) .q-line{grid-row:1 / span 2}
+.q-say .q-box:has(.q-skip) .q-next{grid-column:3;grid-row:2}
