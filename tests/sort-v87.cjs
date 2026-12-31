@@ -365,6 +365,8 @@ test('v87 守衛房：原本的題目→必戰→打贏點亮結算→回分揀�
   assert.ok(await page.evaluate(() => S.lit.includes('pro-04')));
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.waitForTimeout(600);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回分揀廳看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回分揀廳看看', { timeout: 8000 });
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回分揀廳看看').click(); });
   await inRoom(page, 'sort-1');
 });
