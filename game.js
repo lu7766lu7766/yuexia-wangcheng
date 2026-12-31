@@ -911,7 +911,7 @@ const AudioSfx=(()=>{
  }
  // 錄音檔音效：進場時載入該職業與共用的；還沒載好或載入失敗時，用上面的合成音頂替。
  const SFX_LEVEL=.5; /* 連打疊音時仍留餘裕，重擊不會被限幅器壓扁 */
- const bank=new Map(),loading=new Set(),unavailable=new Map(),lastVariant={};
+ const bank=new Map(),loading=new Set(),unavailable=new Map(),bags={};
  /* 解碼共用一個環境（iPhone 同時開太多個會失敗）；舊版 Safari 只支援回呼形式 */
  let decodeCtx=null;
  const OfflineCtx=()=>window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -942,24 +942,40 @@ const AudioSfx=(()=>{
   for(let i=0;i<4;i++)next();
  }
  // 每次換一個版本、音高微幅變動，連打才不會像同一聲一直重播。
+ /* v95 像抽牌：一輪全部播過才重洗，而且新一輪的第一張不跟上一張一樣。隨機亂跳會出現「甲乙甲乙」，聽起來還是同一聲 */
+ function nextVariant(name,n){
+  if(n<2)return 0;
+  const bag=bags[name]??={last:-1,left:[]};
+  bag.left=bag.left.filter(i=>i<n);
+  if(!bag.left.length){
+   bag.left=Array.from({length:n},(_,i)=>i);
+   for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag.left[i],bag.left[j]]=[bag.left[j],bag.left[i]]}
+   if(bag.left[0]===bag.last)bag.left.push(bag.left.shift());
+  }
+  return bag.last=bag.left.shift();
+ }
+ /* 半分鐘會聽到幾十次的聲音：每一下的亮度（2.2 kHz 以上）再差一點，像每次敲到不同的地方 */
+ const OFTEN=/^(?:swing-|hit-|foe-warn|hurt$|light$|throw-)/,SHELF={hz:2200,db:4.5};
  function playBank(ctx,cues,mix=1,out=sfxGain,delay=0,low=false){
   let played=null;
   for(const [name,gain=1,rate=1,jitter=.04,index] of cues){
    const all=(bank.get(name)||[]).filter(Boolean);
    if(!all.length)continue;
-   let i=index===undefined?Math.floor(Math.random()*all.length):index%all.length; /* index＝指定左右腳或輪流的版本 */
-   if(index===undefined&&all.length>1&&i===lastVariant[name])i=(i+1)%all.length;
-   lastVariant[name]=i;
-   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(1-jitter+Math.random()*jitter*2),out,delay,low);played??=voice||true;
+   const i=index===undefined?nextVariant(name,all.length):index%all.length, /* index＝指定左右腳或輪流的版本 */
+    often=index===undefined&&OFTEN.test(name),wide=often&&jitter===.04?.06:jitter;
+   const voice=playSample(ctx,all[i],SFX_LEVEL*gain*mix*(.92+Math.random()*.16),rate*(1-wide+Math.random()*wide*2),out,delay,low,often?(Math.random()*2-1)*SHELF.db:0);played??=voice||true;
   }
   return played;
  }
- function playSample(ctx,buffer,level=1,rate=1,out=sfxGain,delay=0,low=false){
+ function playSample(ctx,buffer,level=1,rate=1,out=sfxGain,delay=0,low=false,shelf=0){
   if(low&&activeVoices.size>=MAX_VOICES)return null; /* 滿載時腳步與怪聲直接不出 */
   trimPolyphony(1);
   const src=ctx.createBufferSource(),gain=ctx.createGain();
-  src.buffer=buffer;gain.gain.setValueAtTime(level,ctx.currentTime);src.playbackRate?.setValueAtTime(rate,ctx.currentTime);src.connect(gain);gain.connect(out);
-  const voice=registerVoice(ctx,src,gain,[src,gain]);if(voice)voice.low=low;src.start(delay?ctx.currentTime+delay:0);return voice;
+  src.buffer=buffer;gain.gain.setValueAtTime(level,ctx.currentTime);src.playbackRate?.setValueAtTime(rate,ctx.currentTime);gain.connect(out);
+  const nodes=[src,gain];
+  if(shelf&&ctx.createBiquadFilter){const f=ctx.createBiquadFilter();f.type="highshelf";f.frequency.setValueAtTime(SHELF.hz,ctx.currentTime);f.gain.setValueAtTime(shelf,ctx.currentTime);src.connect(f);f.connect(gain);nodes.push(f)}
+  else src.connect(gain);
+  const voice=registerVoice(ctx,src,gain,nodes);if(voice)voice.low=low;src.start(delay?ctx.currentTime+delay:0);return voice;
  }
  // 法術的聲音一段接一段：法球離杖就收掉蓄力聲，炸開就收掉飛行聲，不會糊成一團。
  let spellVoice=null;
@@ -1185,6 +1201,7 @@ const HERO_DIR="assets/hd65/";
 /* v92.2 站立圖改用攻擊圖條裡的同一個人、同一個比例：以前站立圖是另一套較瘦、頭較小的畫法，一停下來像縮小。鑑定師兩套本來就一致 */
 const HERO_STAND_DIR=sheet=>/appraiser/.test(sheet)?HERO_DIR:"assets/hd922/";
 const HERO_HURT_DIR=sheet=>/mechanic/.test(sheet)?"hd922":"hd65"; /* 盜賊受傷的最後兩格就是站立 */
+const HERO_JUMP_DIR=sheet=>sheet==="hero-builder-m"?"hd95":"hd65"; /* v95 男戰士騰空兩格的頭髮缺一塊，用同一張圖的頭髮補回來 */
 const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"};
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
@@ -2104,8 +2121,11 @@ const resetTouchControls=[];
 const REST_BUFFER_MS=150; /* 重擊喘息結束前多久內按下才接上 */
 const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, wolf: false, axisX: 0, axisY: 0, joyActive: false,
   jumpTap: false, attackTap: false, used: false, dashTap: false, magicTap: false }; /* 職技在按下時記住方向，同幀放開搖桿也不反向。 */
-function resetBattleInput(clearScene=true){
- for(const reset of resetTouchControls)reset();
+/* stick＝短演出用：拇指還按在搖桿上就留著，演完接著走，不用放開再按（鍵盤本來就是這樣） */
+let keepStick=false;
+function resetBattleInput(clearScene=true,stick=false){
+ const held=stick&&BattleInput.joyActive?{left:BattleInput.left,right:BattleInput.right,axisX:BattleInput.axisX,axisY:BattleInput.axisY}:null;
+ keepStick=!!held;for(const reset of resetTouchControls)reset();keepStick=false;
  if(clearScene&&battleScene){
   battleScene.holdSoundPlayed=false;battleScene.holdFace=0;
   battleScene.kbJumpTap=false;battleScene.jumpBufferUntil=0;
@@ -2114,6 +2134,7 @@ function resetBattleInput(clearScene=true){
  }
  BattleInput.left=BattleInput.right=BattleInput.jump=BattleInput.attack=BattleInput.dash=BattleInput.magic=BattleInput.wolf=false;
  BattleInput.jumpTap=BattleInput.attackTap=BattleInput.dashTap=BattleInput.magicTap=false;
+ if(held){Object.assign(BattleInput,held);return}
  BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;const b=$("joyBase");if(b)b.classList.remove("active")}
 let phaserGame = null, battleScene = null, battleActive = false;
 let bossArenaOn = false; /* 正式 Boss 戰場（boss.js）開著；與獎勵戰、長廊分開 */
@@ -2613,7 +2634,7 @@ updateSkillUI();
   }
   function release(){pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
     BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0);TouchLayout.homeJoy()}
-  resetTouchControls.push(release);
+  resetTouchControls.push(()=>{if(!keepStick)release()});
   zone.addEventListener("pointerdown",e=>{
     if(pid!==null)return;e.preventDefault();pid=e.pointerId;
     try{zone.setPointerCapture(pid)}catch(_){}
@@ -3540,7 +3561,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     loadImg(sheet, HERO_STAND_DIR(sheet) + sheet + "-idle.webp");
     loadStrip("hurt",HERO_HURT_DIR(sheet)); /* v20 同人多幀 */
     /* v23 hd23：跳躍6幀/攻擊12幀/變身8幀（缺圖走 fallback，不覆蓋 hd23） */
-    loadStrip("jump","hd65");
+    loadStrip("jump",HERO_JUMP_DIR(sheet));
     if(CHARGE_ASSETS[sheet])loadImg(sheet+"-charge",CHARGE_ASSETS[sheet]);
     if(GUARD_ASSETS[sheet])loadImg(sheet+"-guard",GUARD_ASSETS[sheet]);
     if(HAMMER_ASSETS[sheet])loadImg("fx-hammer-"+sheet.slice(-1),HAMMER_ASSETS[sheet].file); /* v51 揮鎚殘影用的鎚頭（缺檔只少殘影） */
@@ -6865,6 +6886,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const arcs=reduced?F.reducedArcs:F.arcs,/* 小弧一道接一道收掉，最後的大弧才不會被前面的蓋成一團 */
     gone=(at,big)=>Phaser.Math.Clamp((t-at-F.hold*(big?1.5:1))/F.close,0,1);
     for(const m of q.mid)this.blinkArc(q,m.x,m.y,m.face,m.ang*Math.PI/180,m.len,m.bend,m.w,t-m.at,gone(m.at,true));
+    const wide=q.marks.length>2?.85:1; /* 一次斬到三隻以上：最後的大弧各短一點，不連成一片 */
     for(const m of q.marks){
       const tg=m.target;
       if(tg){ /* 跟著被打退的敵人走；倒下消失或突然跳走就留在原位播完 */
@@ -6874,8 +6896,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const flip=m.seed%2?-1:1; /* 相鄰兩隻上下翻面，不會長得一模一樣 */
       arcs.forEach(([at,deg,len,w,bend,dx,dy],i)=>{
         const big=i===arcs.length-1,vary=!big&&i>0,
-          ang=flip*(deg+(vary?((m.seed+i)%3-1)*9:0))*Math.PI/180,when=at+(vary?(m.seed*7)%12:0);
-        this.blinkArc(q,m.x+m.face*dx*m.size,m.y+(big?1:flip)*dy*m.size,m.face,ang,len*m.size,flip*bend,w*m.size,t-when,gone(when,big));
+          ang=flip*(deg+(vary?((m.seed+i)%3-1)*9:0))*Math.PI/180,when=at+(vary?(m.seed*7)%12:0),long=len*(big?wide:1);
+        this.blinkArc(q,m.x+m.face*dx*m.size,m.y+(big?1:flip)*dy*m.size,m.face,ang,long*m.size,flip*bend,w*m.size,t-when,gone(when,big));
         if(big&&!reduced&&t>=when&&t<when+70)this.blinkFlash(q,m.x,m.y-4,m.size,1-(t-when)/70);
       });
       if(!reduced)this.blinkEmbers(q,m,t);

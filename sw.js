@@ -166,6 +166,8 @@ const PRECACHE = [
 /* v84 回到遊戲的人落在主幹底層大廳或雲渡口：從舊版更新時先把這兩間抓齊（更新完馬上斷網也進得去）；
    第一次安裝的人不抓，首次載入不變大。這些檔也列在下面的 OFFLINE_ASSETS。 */
 const HOME_ON_UPDATE = [
+  "assets/hd94/fx/fx-star-sigil.webp",
+  "assets/hd94/fx/fx-star-burst.webp",
   "assets/hd94/props/candelabra.webp",
   "assets/hd84/bg-hall-low.webp",
   "assets/hd84/bg-ferry.webp",
@@ -706,7 +708,6 @@ const OFFLINE_ASSETS = [
   "assets/hd65/hero-builder-m-guard.webp",
   "assets/hd65/hero-builder-m-hurt.webp",
   "assets/hd922/hero-builder-m-idle.webp",
-  "assets/hd65/hero-builder-m-jump.webp",
   "assets/hd65/hero-builder-m-run.webp",
   "assets/hd94/hero/hero-mechanic-f-atk1.webp",
   "assets/hd94/hero/hero-mechanic-f-atk2.webp",
@@ -866,6 +867,7 @@ const OFFLINE_ASSETS = [
   "assets/hd78/w-mechanic-6.webp",
   "assets/hd78/w-mechanic-7.webp",
   "assets/hd80/rest-font.webp",
+  "assets/hd95/hero-builder-m-jump.webp",
   "assets/hd95/rest-room.webp",
   "assets/hd81/foe-gargoyle.webp",
   "assets/hd81/foe-grimoire.webp",

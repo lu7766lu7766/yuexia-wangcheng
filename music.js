@@ -66,7 +66,9 @@ const Music=(()=>{
   function allow(){if(allowed)return;allowed=true;retryAt=0;try{localStorage.setItem("wangcheng-bgm","1")}catch(e){}}
   const fading=new Set(),got=new Map();  /* got＝已經抓到手的壓縮檔，短句要馬上知道能不能放 */
   const jingles=new Set();let jingleEnd=0,musicBus=null;
-  const target=(name,c)=>Volume.get("music")/100*(MUSIC_TRACKS[name].gain??1)*(c.soft?.45:c.think?.42:c.talk?.7:1);
+  /* v95 打起來時音效很密，配樂要跟著抬一點才聽得到旋律：守衛戰、Boss 戰，以及路上鼓層響起的時候 */
+  const FIGHT_UP=1.15,fighting=name=>/^(?:battle2?|boss)$/.test(name)||cur?.name===name&&!!cur.drum?.on;
+  const target=(name,c)=>Volume.get("music")/100*(MUSIC_TRACKS[name].gain??1)*(c.soft?.45:c.think?.42:c.talk?.7:fighting(name)?FIGHT_UP:1);
   const shapeKey=c=>[c.think?1:0,c.soft?1:0,c.talk?1:0,Volume.get("music")].join();
   function load(name,path=musicPath(name)){
     if(!allowed)return Promise.resolve(null);
@@ -111,7 +113,7 @@ const Music=(()=>{
     else if(awakeFoes(on?DRUM.stay:DRUM.enter)>=DRUM.need){on=true;d.calm=0}
     else if(on){d.calm||=now;if(now-d.calm>=DRUM.hold)on=false}
     if(on===d.on)return;
-    d.on=on;d.calm=0;
+    d.on=on;d.calm=0;shape(cur,c,on?DRUM.fadeIn:DRUM.fadeOut);
     try{ramp(d.gain.gain,on?1:0,cur.ctx.currentTime,on||blocked?DRUM.fadeIn:DRUM.fadeOut)}catch(e){}
   }
   function shape(v,c,sec=.5){

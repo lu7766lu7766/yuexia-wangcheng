@@ -951,8 +951,8 @@ class ZoneRoom{
   get locked(){return QuestUi.open||this.busy||this.phase==="scene"}
   get rooted(){return this.locked} /* 場景看這個停住走路與跳躍 */
   /* 進演出、切房前收掉進行中的招式與一鍵變身 */
-  halt(){
-    const s=this.s;resetBattleInput();s.clearClassActions();
+  halt(stick){
+    const s=this.s;resetBattleInput(true,stick);s.clearClassActions();
     if(s.autoForm)s.revertForm("auto");
     s.jumpBufferUntil=0;s.hero.setVelocityX(0);
   }
@@ -1039,7 +1039,7 @@ class ZoneRoom{
     this.ambushOn=true;this.ambushNow=a;this.waveNext=a.wave2||this.data.wave2||null;this.spawnAmbush(a.mobs,1000);this.say0(a.say||ZONE_AMBUSH_SAY);
   }
   /* 短演出：角色站定，演完回到探索 */
-  cutscene(ms,run){this.phase="scene";this.halt();this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
+  cutscene(ms,run){this.phase="scene";this.halt(true);this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
   /* ---------- 場景 ---------- */
   buildScenery(reuseBg){
     const s=this.s,d=this.data;
@@ -1135,7 +1135,7 @@ class ZoneRoom{
     /* 看的是頭和頭上符號跟那行字有沒有真的疊在一起（腳不必很高：站在門台上符號就頂到了） */
     const s=this.s,cam=s.cameras.main,g=this.goalT,m=s.heroMark,
       top=Math.min(b.top-10,m?.kind?m.im.y-m.im.displayHeight:Infinity)-cam.scrollY;
-    const near=!isDesktop()&&Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
+    const near=Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
     g.setAlpha(near?0:1);this.bandGoal();
   }
   /* 手機：寬房的鏡頭停在房尾時，拉桿或名牌會轉到左下搖桿底下（鏡頭再怎麼限制都會有一支在那裡）。
