@@ -320,14 +320,15 @@ test('進場先載好音效檔，攻擊、命中和閃避直接播檔案，不�
   await p.evaluate(() => AudioSfx.prepare(S.job));
   await p.waitForFunction(()=>Object.entries(SFX_FILES).every(([name,f])=>f.z||f.g||f.job&&f.job!==S.job||AudioSfx.loaded(name)===f.n)&&audioCtx.state==='running');
   assert.deepEqual(await p.evaluate(()=>{
-    let created=0;
+    let created=0;const made=[];
     const osc=audioCtx.createOscillator.bind(audioCtx);
     const filter=audioCtx.createBiquadFilter.bind(audioCtx);
     audioCtx.createOscillator=()=>{created++;return osc()};
-    audioCtx.createBiquadFilter=()=>{created++;return filter()};
+    audioCtx.createBiquadFilter=()=>{const f=filter();made.push(f);return f}; /* v95：檔案的高音會隨機調一點（highshelf），那不是合成 */
     playSfx("attack",{job:S.job,stage:2});playSfx("hit",{crit:true,src:"hammer"});playSfx("dash");
     const live=AudioSfx.activeCount();
     toggleMute();
+    created+=made.filter(f=>f.type!=="highshelf").length;
     return [created, live,AudioSfx.activeCount(),muted];
   }),[0,4,0,true]);
 });

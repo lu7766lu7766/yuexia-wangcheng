@@ -178,13 +178,15 @@ async function act(page, Z, manual = false) {
 /* 還沒有能力（或沒做動作）：往前走會被擋、也換不了房 */
 async function blocked(page, Z) {
   await rest(page);
+  /* 撿到裝備的訊息可能剛好蓋過提示：把過程中出現過的都記下來 */
+  await run(page, () => { const el = $('tutorialMsg'), said = window.__said = [el.textContent]; window.__saidOb?.disconnect(); (window.__saidOb = new MutationObserver(() => said.push(el.textContent))).observe(el, { childList: true, characterData: true, subtree: true }); });
   if (Z === ZONE.stack) {
     await put(page, 940); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1500);
     await page.keyboard.down('Space'); await page.waitForTimeout(600); await page.keyboard.up('Space'); await page.waitForTimeout(700); await page.keyboard.up('ArrowRight');
   } else {
     await put(page, Z.wall - 110); await page.keyboard.down('ArrowRight'); await page.waitForTimeout(1200); await page.keyboard.up('ArrowRight');
   }
-  const now = await at(page);
+  const now = await at(page); now.say = await run(page, () => window.__said.join('｜'));
   assert.equal(now.room, Z.room);
   assert.equal(now.done, false);
   if (Z !== ZONE.stack) assert.ok(now.x < Z.wall, '擋在前面：' + JSON.stringify(now));

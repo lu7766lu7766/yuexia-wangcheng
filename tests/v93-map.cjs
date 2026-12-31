@@ -241,7 +241,7 @@ test('全開存檔：遠距走廊不穿過任何房間格子，交會不相通�
   });
 
   assert.equal(check.roomCount, 124);
-  assert.ok(check.farCount >= 10, '遠距走廊要畫出跨距離的路，實際：' + check.farCount);
+  assert.ok(check.farCount >= 1, /* v95 出口方向跟大地圖對齊後，大多數房間直接相鄰，遠距的只剩幾條 */ '遠距走廊要畫出跨距離的路，實際：' + check.farCount);
   assert.deepEqual(check.nonOrtho, [], '走廊應為正交折線');
   assert.deepEqual(check.hits, [], '走廊線不可穿過任何房間格子');
   if (check.totalCross > 0) assert.ok(check.totalHops > 0, '交會不相通要有跨橋記號');
