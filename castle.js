@@ -801,7 +801,7 @@ const Castle={
     for(const wall of room.walls||[]){
       if(!wall.solid||!wall.on?.())continue;
       if(Math.abs(x-wall.x)<wall.half+half+16){
-        x=dir==="right"?wall.x-wall.half-half-20:wall.x+wall.half+half+20;
+        x=wall.edge?wall.x>0?wall.x-wall.half-half-20:wall.half+half+20:dir==="right"?wall.x-wall.half-half-20:wall.x+wall.half+half+20;
       }
     }
     const mobs=scene.mobs?.getChildren?.()||[];

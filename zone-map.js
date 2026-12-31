@@ -1274,7 +1274,8 @@ function mapMineDecorPart(room){
     :s.add.rectangle(wx,B+4,84,204,0x3b4060).setOrigin(.5,1);
   face.setDepth(5.8);
   /* 看得到的裂牆就擋在這裡，不讓人穿過圖、走到房邊才被看不見的東西擋住 */
-  room.walls.push({x:wx,half:26,solid:true,art:face,msg:()=>"裂牆擋著。變成狼才撞得過去。",on:()=>s.form!=="狼"&&s.hero.x<wx});
+  const above=EdgeWall.build(s,wx+26,true,0,B-190).setDepth(5.7); /* v95 裂牆上面也砌滿：站在高處石台往右，以前是被空氣擋住 */
+  room.walls.push({x:wx,half:26,solid:true,art:[face,above],msg:()=>"裂牆擋著。變成狼才撞得過去。",on:()=>s.form!=="狼"&&s.hero.x<wx});
   room.plate(wx-18,B-210,"裂牆・狼撞開");
   return {};
 }
@@ -1368,7 +1369,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:45,text:"轉盤旁亮著鎖頭代表貨運未開，留意觀光線通往哪裡。"},
         {at:90,text:"看過新漆號碼後，舊號會劃掉，照新號碼送貨。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
-    "map-6":{name:"礦坑",width:1170,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
+    "map-6":{name:"礦坑",width:1170,pier:true,safe:true,noReset:true,bg:"m-bg-mine",ledge:"wood",gaps:[],
       /* v95 二段跳在這裡拿到（一定比分揀室的蝠早）：左邊高台單跳上不去，踩上去石門才開 */
       platforms:[{x1:150,x2:330,top:275},{x1:740,x2:900,top:GROUND_Y-110}],solve:"map-ambush",hints:[],
       abilityPickup:{key:"airJump",x:690,ready:room=>room.opened("map-ambush"),

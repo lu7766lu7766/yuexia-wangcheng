@@ -37,7 +37,7 @@ const PASSAGE_ART={
 const Passage={
   /* 這一間用得到的通路圖（跟房間的其他圖一起載，不在開機時全抓） */
   roomArt(key){
-    const ops=this.allOpenings(key);if(!ops.length)return []; /* 藏著的也先載圖：從另一頭打通走過來時馬上要用 */
+    const ops=this.allOpenings(key);if(!ops.length)return EdgeWall.art(key); /* 藏著的也先載圖：從另一頭打通走過來時馬上要用 */
     const data=(typeof ZONES!=="undefined"&&ZONES.rooms[key])||{},want=new Set(),zone=Castle.zoneOf(key);
     for(const op of ops){
       if(this.isPass(op)){
@@ -53,7 +53,7 @@ const Passage={
     if(data.abilityRoute&&data.abilityRoute.refill!==false)want.add("p93-shrine"); /* 能力牆兩側回魔的月光燈座 */
     for(const def of data.steps||[]){want.add("p93-step-"+(def.mat||"stone"));if(def.when!==undefined)want.add("p93-slot")}
     const barrier=want.delete(BARRIER.key)?[[BARRIER.key,BARRIER.path]]:[]; /* 沿用既有的圖，不在 hd93 */
-    return [...barrier,...[...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"])];
+    return [...EdgeWall.art(key),...barrier,...[...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"])];
   },
   /* ---------- 開口的幾何 ---------- */
   vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
@@ -231,6 +231,7 @@ const Passage={
       }
     }
     for(const def of data.steps||[])st.steps.push(this.buildStep(room,def));
+    EdgeWall.attach(room,width); /* 走不出去的那一側砌牆（edge-wall.js） */
     this.boatThings(room,st.boats);
     const world=s.physics.world;
     st.world=world;st.onStep=dt=>this.step(room,dt);
