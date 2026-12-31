@@ -1,78 +1,9 @@
 /* v95 分揀室、回信室拆掉電梯：每個新的上下口都用真按鍵走一遍（方向鍵、跳、按上），
    並確認沒解謎、沒拉開關時不會誤掉，也不會被關住。SR_SHOTS=資料夾 會順便拍圖。 */
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const { open, run, inRoom, jump, put, solve } = require('./lib/run-bot-v94.cjs');
-const SHOTS = process.env.SR_SHOTS || '';
+const test = require('node:test'), assert = require('node:assert/strict');
+const { open, run, inRoom, solve } = require('./lib/run-bot-v94.cjs');
+const { where, walk, hop, stays, climb, drop, press, shot, at } = require('./lib/walk-keys-v95.cjs');
 
-/* 換房的瞬間場景可能正在重開：讀不到就當成還沒到 */
-const where = page => run(page, () => ({ room: battleScene?.quest?.key, x: Math.round(battleScene?.hero?.x), y: Math.round(battleScene?.hero?.body?.bottom) }));
-const arrow = d => d < 0 ? 'ArrowLeft' : 'ArrowRight';
-const floor = page => page.waitForFunction(() => battleScene?.quest?.key && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down, null, { polling: 'raf', timeout: 10000 });
-
-/* 走到 x（換房就停） */
-async function walk(page, x, tol = 12) {
-  const start = (await where(page)).room;
-  for (let i = 0; i < 8; i++) {
-    const cur = await where(page); if (cur.room !== start || Math.abs(cur.x - x) <= tol) return;
-    const d = Math.sign(x - cur.x);
-    await page.keyboard.down(arrow(d));
-    await page.waitForFunction(([r, tx, td]) => battleScene?.quest?.key !== r || (battleScene.hero.x - tx) * td >= -6, [start, x, d], { polling: 'raf', timeout: 30000 }).catch(() => {});
-    await page.keyboard.up(arrow(d)); await page.waitForTimeout(60);
-  }
-}
-/* 跳上一階石台 */
-async function hop(page, [x, top]) {
-  await floor(page);
-  const from = (await where(page)).x, d = Math.abs(from - x) < 14 ? 0 : Math.sign(x - from);
-  await page.keyboard.down('Space');
-  if (d) {
-    await page.keyboard.down(arrow(d));
-    await page.waitForFunction(([tx, td]) => (battleScene.hero.x - tx) * td >= -6, [x, d], { polling: 'raf', timeout: 8000 });
-    await page.keyboard.up(arrow(d));
-  }
-  await page.waitForTimeout(300); await page.keyboard.up('Space');
-  await page.waitForFunction(t => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - t) < 10, top, { polling: 'raf', timeout: 8000 })
-    .catch(async () => assert.fail(`跳不上 ${x},${top}：${JSON.stringify(await where(page))}`));
-}
-/* 抵達後停一下：人要還在那一房、站得住 */
-async function stays(page, key, label) {
-  await inRoom(page, key); await page.waitForTimeout(900);
-  const at = await where(page);
-  assert.equal(at.room, key, label + '：抵達後又換房了');
-  await floor(page);
-}
-async function climb(page, { steps, hole, to }, label) {
-  for (const s of steps) await hop(page, s);
-  await walk(page, hole);
-  await floor(page);
-  await page.keyboard.down('Space');
-  try { await page.waitForFunction(k => battleScene?.quest?.key === k, to, { polling: 'raf', timeout: 8000 }) }
-  catch (e) { assert.fail(`${label}：跳不進天花板缺口 ${JSON.stringify(await where(page))}`) }
-  finally { await page.keyboard.up('Space') }
-  await stays(page, to, label);
-}
-async function drop(page, x, to, label) {
-  const start = (await where(page)).room;
-  await walk(page, x, 8);
-  await page.waitForFunction(k => battleScene?.quest?.key === k, to, { polling: 'raf', timeout: 8000 })
-    .catch(async () => assert.fail(`${label}：掉不下去（從 ${start}）${JSON.stringify(await where(page))}`));
-  await stays(page, to, label);
-}
-async function press(page) {
-  await floor(page);
-  await page.keyboard.down('ArrowUp'); await page.waitForTimeout(120); await page.keyboard.up('ArrowUp');
-  await page.waitForTimeout(250);
-}
-async function shot(page, name) {
-  if (!SHOTS) return;
-  fs.mkdirSync(SHOTS, { recursive: true });
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(SHOTS, name + '.png') });
-}
-/* 站在某房某處（先換房，再把人放好） */
-async function at(page, room, x, y = 470, entry = '') {
-  await jump(page, room, entry); await put(page, x, y); await page.waitForTimeout(150); await floor(page);
-}
 const flags = async (page, sort, reply) => { await solve(page, 'pro-04', sort); await solve(page, 'pro-05', reply); };
 const why = (page, room, id) => run(page, ([r, i]) => { const q = battleScene.quest; return Passage.blocker(r, Castle.openings(r).find(o => o.id === i), q.key === r ? q : null) }, [room, id]);
 
@@ -80,7 +11,7 @@ test('資料：分揀室、回信室沒有升降籠，缺口互相接得上', as
   const page = await open(t);
   const r = await run(page, () => ({
     ride: ['pro-04', 'pro-05'].flatMap(z => Object.keys(Castle.zone(z).rooms).flatMap(k => Castle.openings(k).filter(o => o.pass === 'ride').map(o => k + '.' + o.id))),
-    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)),
+    check: Castle.check(),
     pending: Castle.pending
   }));
   assert.deepEqual(r.ride, []);
@@ -89,7 +20,7 @@ test('資料：分揀室、回信室沒有升降籠，缺口互相接得上', as
 });
 
 /* 每一條上下口：從下面跳上去，再從上面掉回來（單向的另外列） */
-const SORT = ['sort-ambush'], REPLY = ['reply-2', 'reply-3', 'reply-ambush'];
+const SORT = ['sort-ambush'], WALL = ['sort-wall'], REPLY = ['reply-2', 'reply-3', 'reply-ambush'];
 const PAIRS = {
   'sort-r1↔r2': async page => {
     await at(page, 'sort-r1', 1035);
@@ -99,16 +30,16 @@ const PAIRS = {
     await drop(page, 2480, 'sort-r1', '蒸汽長廊→大齒輪台');
   },
   'sort-6↔r3': async page => {
-    await at(page, 'sort-6', 380);
+    await at(page, 'sort-6', 790);
     await shot(page, 'sort-6-steps');
-    await climb(page, { steps: [[230, 360], [440, 250], [250, 140]], hole: 245, to: 'sort-r3' }, '廢信坑→廢件輸送道');
+    await climb(page, { steps: [[940, 360], [730, 250], [920, 140]], hole: 925, to: 'sort-r3' }, '廢信坑→廢件輸送道');
     await shot(page, 'sort-r3-arrive');
-    await drop(page, 3060, 'sort-6', '廢件輸送道→廢信坑');
+    await drop(page, 140, 'sort-6', '廢件輸送道→廢信坑');
   },
   'sort-r3→8': async page => {
-    await at(page, 'sort-r3', 560);
+    await at(page, 'sort-r3', 2640);
     await shot(page, 'sort-r3-steps');
-    await climb(page, { steps: [[420, 360], [620, 250], [420, 140]], hole: 420, to: 'sort-8' }, '廢件輸送道→總分揀台');
+    await climb(page, { steps: [[2780, 360], [2580, 250], [2780, 140]], hole: 2780, to: 'sort-8' }, '廢件輸送道→總分揀台');
     await shot(page, 'sort-8-arrive');
     /* 鐵柵蓋著：走回那個位置不會掉回去；什麼都沒解也能往左走出去 */
     await walk(page, 160); await page.waitForTimeout(500);
@@ -124,14 +55,28 @@ const PAIRS = {
     const w = await run(page, () => ZONES.rooms['sort-5'].width || Castle.roomDef('sort-5').width);
     await walk(page, w - 8, 4); await inRoom(page, 'sort-4');
   },
-  'sort-9→r2 捷徑': async page => {
-    await run(page, () => { S.lit = [...S.lit, 'pro-04'] });
-    await at(page, 'sort-9', 800);
-    await shot(page, 'sort-9-open');
-    await drop(page, 940, 'sort-r2', '守衛房→蒸汽長廊');
-    await shot(page, 'sort-r2-short');
-    assert.ok(await run(page, () => zoneWorld('pro-04').solved.includes('sort-short') && zoneWorld('pro-04').short.includes('trunk')), '捷徑旗標要照舊寫入');
-    await run(page, () => { S.lit = S.lit.filter(k => k !== 'pro-04') });
+  /* v95 左右走的邊：裂牆破了以後走出去、走回來；掉到地面的人也跳得回高台 */
+  'sort-r3↔r4': async page => {
+    await at(page, 'sort-r3', 2880);
+    await walk(page, 3195, 4); await stays(page, 'sort-r4', '廢件輸送道→鐘擺天井');
+    await shot(page, 'sort-r4-arrive');
+    await walk(page, 960);
+    /* 一階一階：走到那一階的邊緣再跳下一階（地面 → 360 → 250 → 140） */
+    await hop(page, [810, 360]); await walk(page, 755, 6);
+    await hop(page, [570, 250]); await walk(page, 475, 6);
+    await hop(page, [320, 140]);
+    await walk(page, 5, 4); await stays(page, 'sort-r3', '鐘擺天井→廢件輸送道');
+  },
+  'reply-r3↔r4': async page => {
+    await at(page, 'reply-r3', 320);
+    await walk(page, 5, 4); await stays(page, 'reply-r4', '飛頁長廊→塔頂簷道');
+    await shot(page, 'reply-r4-arrive');
+    await walk(page, 1270);
+    await hop(page, [1280, 360]); await walk(page, 1305, 6);
+    await hop(page, [1480, 250]); await walk(page, 1620, 6);
+    await hop(page, [1800, 250]); await walk(page, 1930, 6);
+    await hop(page, [2100, 140]);
+    await walk(page, 2395, 4); await stays(page, 'reply-r3', '塔頂簷道→飛頁長廊');
   },
   'reply-3↔4': async page => {
     await at(page, 'reply-3', 1050, 470, 'to-reply2');
@@ -201,12 +146,13 @@ const PAIRS = {
   }
 };
 const FLAGS = {
-  'sort-r1↔r2': [[], []], 'sort-6↔r3': [SORT, []], 'sort-r3→8': [SORT, []], 'sort-r2→5': [[], []], 'sort-9→r2 捷徑': [[], []],
+  'sort-r1↔r2': [[], []], 'sort-6↔r3': [SORT, []], 'sort-r3→8': [SORT, []], 'sort-r2→5': [[], []], 'sort-r3↔r4': [WALL, []], 'reply-r3↔r4': [[], ['reply-wall']],
   'reply-3↔4': [[], REPLY], 'reply-r1↔r2': [[], []], 'reply-r2↔5': [[], []], 'reply-6↔r3': [[], REPLY],
   'reply-r3 絞盤→6→7→8 繞路': [[], ['reply-ambush', 'reply-5']], 'reply-8→5 捷徑': [[], ['reply-5', 'reply-7', 'reply-8']]
 };
-/* 盜賊走全部；另外兩個職業各走分揀室、回信室各一條最費跳躍的 */
-for (const [job, names] of [['appraiser', Object.keys(PAIRS)], ['builder', ['sort-6↔r3', 'reply-r2↔5']], ['mechanic', ['sort-r3→8', 'reply-3↔4']]]) {
+/* 盜賊走全部；另外兩個職業走最費跳躍的幾條與左右走的邊（三職都要過） */
+const BOTH = ['sort-6↔r3', 'sort-r3→8', 'sort-r3↔r4', 'reply-r3↔r4'];
+for (const [job, names] of [['appraiser', Object.keys(PAIRS)], ['builder', [...BOTH, 'reply-r2↔5']], ['mechanic', [...BOTH, 'reply-3↔4']]]) {
   test(`真按鍵走上下口（${job}）`, async t => {
     const page = await open(t, { job });
     for (const name of names) {

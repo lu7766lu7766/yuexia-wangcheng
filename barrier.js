@@ -74,6 +74,11 @@ Object.assign(Passage,{
     let h=high?BARRIER.high:BARRIER.tall;
     /* 同一側上面還有出口：地面的柵欄不能高過那一層的腳下 */
     for(const o of this.openings(room.key))if(o!==op&&o.dir===op.dir&&o.kind!=="door"&&!this.isPass(o)&&this.y(o)<y)h=Math.min(h,y-this.y(o)-16);
+    /* 盡頭旁邊有比柵欄還高的石台：柵欄一起加高，站在上面的人才不會撞到看不見的牆 */
+    if(!high&&h===BARRIER.tall){
+      const tops=(ZONES.rooms[room.key].steps||[]).filter(p=>right?p.x2>width-130:p.x1<130).map(p=>p.top);
+      if(tops.length&&Math.min(...tops)<y-h+30)h=y-Math.min(...tops)+60;
+    }
     const side={op,h,high,why:"",shut:false,want:false,fresh:true,img:null,
       x:right?width-BARRIER.w/2:BARRIER.w/2,y:y+4};
     room.walls?.push({x:right?width:0,half:BARRIER.half,solid:true,barrier:side,

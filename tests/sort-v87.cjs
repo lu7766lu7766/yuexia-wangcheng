@@ -86,14 +86,6 @@ async function enterSort1FromWest(page) {
   await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 256) < 8, null, { timeout: 8000 });
   await edge(page, 'sort-1', 'left');
 }
-/* 踩上升降籠並等抵達（若已在籠上先走開再踩） */
-/* 往右走到地板口掉下去 */
-async function dropTo(page, key) {
-  await page.keyboard.down('ArrowRight');
-  try { await page.waitForFunction(k => battleScene?.quest?.key === k, key, { polling: 'raf', timeout: 20000 }); }
-  finally { await page.keyboard.up('ArrowRight'); }
-  await inRoom(page, key);
-}
 const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.waitForTimeout(90); await page.keyboard.up('ArrowUp'); };
 /* 走到一個東西前按上 */
 async function press(page, id) {
@@ -181,8 +173,7 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]),
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.check.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), []);
+  assert.deepEqual(r.check, []);
   assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
   assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -195,7 +186,7 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) {
-  test(`v87 整區走一遍（${job}，不二段跳；高台的門化蝠飛上去）：主幹大門→十房解謎→守衛房→原路折返→捷徑來回`, { timeout: 600000 }, async t => {
+  test(`v87 整區走一遍（${job}，不二段跳；高台的門化蝠飛上去）：主幹大門→十房解謎→守衛房→原路折返→守衛門來回`, { timeout: 600000 }, async t => {
     const page = await open(t, { job });
     /* v93：先標記城門已完成（避免包 1 的 to-square 無 band 霧牆整面蓋住左上出口），底層大廳往左走到西翼豎井，爬左上高台進 sort-1 */
     await page.evaluate(() => { if (!S.lit.includes('pro-01')) S.lit.push('pro-01'); const w = zoneWorld('pro-01'); if (!w.solved.includes('engine3')) w.solved.push('engine3'); save(true); });
@@ -228,20 +219,21 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     /* v93：往共用帶的頂口在高台上方：石座拿羽翼 → 化蝠飛到記號 → 落台變回人 → 等 y130 石台伸出 → 跳進頂口 */
     await claim(page, 'bat');
     await page.evaluate(() => battleScene.loadFormArt('bat'));
-    await walk(page, 800);
+    /* v95 方向照大地圖：廢信坑左右翻面，高台在左邊 */
+    await walk(page, 560);
     await page.keyboard.press('Digit2');
     await page.waitForFunction(() => battleScene.form === '蝙蝠');
     await page.keyboard.down('Space');
     await page.waitForFunction(() => battleScene.hero.body.bottom < 215, null, { polling: 'raf', timeout: 10000 });
     await page.keyboard.up('Space');
-    await page.keyboard.down('ArrowRight');
-    await page.waitForFunction(() => battleScene.hero.x > 885, null, { polling: 'raf', timeout: 10000 });
-    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.hero.x < 325, null, { polling: 'raf', timeout: 10000 });
+    await page.keyboard.up('ArrowLeft');
     await page.keyboard.press('Digit2');
     await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
     assert.equal(await feet(page), 230, '落在高台上');
     await page.waitForFunction(() => battleScene.quest.passage.steps[0].zone.body.enable, null, { timeout: 5000 });
-    await walk(page, 920);
+    await walk(page, 295);
     await page.keyboard.down('Space');
     try { await inRoom(page, 'sort-7'); } finally { await page.keyboard.up('Space'); }
     await solveRoom(page, 'sort-7');
@@ -275,22 +267,9 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('to-guard').x)) < 130, '回到守衛門前');
     await edge(page, 'trunk-west', 'right');
     assert.ok(await page.evaluate(() => battleScene.hero.x < 180 && Math.abs(battleScene.hero.body.bottom - 256) < 8), '回到西翼左上高台');
-    /* v95 拆掉電梯：打贏後守衛房地板口掉進蒸汽長廊（寫 short.trunk + sort-short），只下不上；走到長廊盡頭的缺口回升降分揀塔的路照舊用走的。
-       守衛戰另有測試，這裡直接記成已點亮 */
-    await page.evaluate(() => { if (!S.lit.includes('pro-04')) S.lit.push('pro-04'); save(true); });
-    await go(page, 'sort-9', 'back');
-    await walk(page, 800);
-    await dropTo(page, 'sort-r2');
-    await page.waitForFunction(() => zoneWorld('pro-04').short.includes('trunk') && zoneWorld('pro-04').solved.includes('sort-short'), null, { timeout: 8000 });
-    assert.equal(await feet(page), 360, '落在缺口正下方的石台上');
-    assert.ok(await page.evaluate(() => Passage.why(battleScene.quest, Castle.openings('sort-r2').find(o => o.id === 'short-sort'))), '抵達口只下不上');
-    await shot(page, `short-drop-${job}`);
+    /* v95 拆掉電梯：守衛房本來就有門直接回前廳，原本的地板口捷徑（short-sort）拿掉了；sort-short 只剩舊存檔與密語會帶 */
     const w = await world(page);
-    for (const f of FLAGS) assert.ok(w.solved.includes(f), '缺旗標 ' + f);
-    /* 從石台走下來回到地面 */
-    await walk(page, 2330);
-    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
-    assert.equal(await feet(page), 470);
+    for (const f of FLAGS.filter(f => f !== 'sort-short')) assert.ok(w.solved.includes(f), '缺旗標 ' + f);
   });
 }
 
@@ -298,7 +277,7 @@ test('v87 密室：通風口跳不上去，變蝠才飛得進去，拿得到寶�
   const page = await open(t);
   await page.evaluate(() => { const w = zoneWorld('pro-04'); w.solved.push('sort-ambush'); grantAbility('bat', 'test'); });
   await go(page, 'sort-6', 'to-5');
-  await walk(page, 707);
+  await walk(page, 480);
   await page.keyboard.down('Space'); await page.waitForTimeout(500); await page.keyboard.up('Space');
   await page.keyboard.down('ArrowUp'); await page.waitForTimeout(500); await page.keyboard.up('ArrowUp');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'sort-6', '人跳不上通風口');
@@ -511,13 +490,14 @@ test('v87 手機房尾：拉桿轉到左下搖桿底下時，沒按住的搖桿�
     await go(page, key);
     await page.evaluate(() => { const q = battleScene.quest, x = q.data.width - 300; q.lastX = x; battleScene.hero.setPosition(x, 470); battleScene.hero.setVelocity(0, 0); battleScene.syncHeroBody(); });
     await page.waitForFunction(() => document.body.classList.contains('stick-yield'), null, { timeout: 8000 });
-    await page.waitForTimeout(500);
+    /* 淡出是 CSS 動畫、照真實時間跑：等它淡到位，不固定等幾毫秒（快轉時固定等會量到一半） */
+    await page.waitForFunction(n => +getComputedStyle(document.getElementById('joyBase')).opacity < n / 2, normal, { timeout: 4000 }).catch(() => {});
     const faded = await stick();
     assert.ok(faded < normal / 2, `${key} 搖桿沒有淡下去：${faded}／${normal}`);
     await shot(page, `${key}-end`);
   }
   await go(page, 'sort-1');
-  await page.waitForTimeout(600);
+  await page.waitForFunction(n => +getComputedStyle(document.getElementById('joyBase')).opacity === n, normal, { timeout: 4000 }).catch(() => {}); /* 淡回來同樣是 CSS 動畫 */
   assert.equal(await stick(), normal, '搖桿底下沒東西時要回到平常的深淺');
 });
 

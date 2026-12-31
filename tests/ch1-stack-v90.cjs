@@ -290,7 +290,9 @@ async function leave(page, to) {
   } else if (op.pass === 'hole') { /* v93 走進地板缺口落下（石槽從右側安全台面走入） */
     const startX = await page.evaluate(to => {
       const o = Castle.openings(battleScene.quest.key).find(o => o.to === to);
-      return o.shaft && o.land ? o.land[0] : o.x + (o.w || 150) / 2 + 70;
+      const right = o.x + (o.w || 150) / 2 + 70;
+      /* 缺口貼著房間右端（右邊沒有站的地方）就從左邊走過去 */
+      return o.shaft && o.land ? o.land[0] : right > battleScene.worldW - 60 ? o.x - (o.w || 150) / 2 - 70 : right;
     }, to);
     await put(page, startX, op.y);
     await landed(page);
@@ -385,6 +387,7 @@ test('每個開口雙向走一次：落在踏得住的地方，不掉進坑；�
       .map(o => ({ from: k, to: o.to, at: o.at, dir: o.dir, secret: !!o.ability }))));
   assert.ok(pairs.length >= 20, '開口數 ' + pairs.length);
   for (const p of pairs.filter(p => !p.secret)) {
+    t.diagnostic(`開口 ${p.from}→${p.to}`);
     /* 從對面那一側進來，人就站在這個開口邊上 */
     await enter(page, p.from, await page.evaluate(([from, to]) => Castle.openings(from).find(o => o.to === to).id, [p.from, p.to]));
     const before = await hero(page);

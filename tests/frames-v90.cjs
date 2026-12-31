@@ -587,10 +587,10 @@ for (const [label, opts] of [['桌機', {}], ['手機', PHONE]]) {
 
 /* 往上的缺口怎麼爬：[地面起點, 每一階 [x, 高度], 起跳的 x] */
 const UP = {
-  'frames-2': [1150, [[1250, 360], [1210, 230]], 1180],
-  'frames-5': [255, [[255, 360], [370, 230]], 380],
+  'frames-2': [1150, [[1250, 352], [1210, 234]], 1180],
+  'frames-5': [255, [[255, 352], [370, 234]], 380],
   'frames-6': [940, [[980, 360], [1070, 250], [990, 140]], 990],
-  'frames-r2': [2540, [[2540, 360], [2610, 230]], 2560]
+  'frames-r2': [2540, [[2540, 352], [2610, 234]], 2560]
 };
 /* 這兩扇左緣門前面隔著一個往下的缺口：走到缺口右邊起跳 */
 const OVER = { 'frames-7': 305, 'frames-8': 280 };
@@ -602,6 +602,7 @@ test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得�
     .map(o => ({ from: k, to: o.to, id: o.id, dir: o.dir, kind: o.kind || '', pass: o.pass || '', x: o.x, y: o.y }))), rooms);
   assert.ok(pairs.length >= 18, '開口數 ' + pairs.length);
   for (const p of pairs.filter(p => p.from !== 'frames-1' || p.to !== 'frames-10')) { /* 密室要變霧，另一條測 */
+    t.diagnostic(`開口 ${p.from}.${p.id}→${p.to}`);
     await go(page, p.from, p.id);
     assert.ok((await hero(page)).bottom <= 476, `${p.from} 從 ${p.id} 進房後站得住`);
     if (p.pass === 'ride') {
@@ -613,7 +614,7 @@ test('每個開口雙向走一次（含岔路廳）：按得到、落在踏得�
       if (p.dir === 'up') {
         await page.evaluate(() => { const r = battleScene.quest.route; if (r) r.done = true; });
         const [start, hops, out] = UP[p.from];
-        await page.waitForFunction(() => battleScene.ledges.filter(l => l.passage).length >= 3, null, { timeout: 8000 });
+        await page.waitForFunction(n => battleScene.ledges.filter(l => l.passage).length >= n, hops.length, { timeout: 8000 });
         await ground(page);
         await place(page, start, 470); await page.waitForTimeout(250); await ground(page);
         for (const [x, top] of hops) await hopUp(page, x, top);

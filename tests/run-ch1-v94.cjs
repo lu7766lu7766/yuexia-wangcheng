@@ -189,7 +189,7 @@ for (const job of JOBS) test('跑圖房走得通（' + job + '，無道具、無
   await jump(page, 'stack-r2', 'to-stack6'); await route(page, 'stack-r2', MAIN['stack-r2'], '肋骨長階'); await jumpUp(page, 2900, 'stack-8');
   await jump(page, 'frames-r1', 'to-frames2'); await route(page, 'frames-r1', MAIN['frames-r1'], '畫廊暗道'); await walkOut(page, 'right', 'frames-5');
   await jump(page, 'frames-r2', 'to-frames6'); await route(page, 'frames-r2', MAIN['frames-r2'], '倒影展廳');
-  await route(page, 'frames-r2', [{ to: 2540 }, { jump: 2540, until: 2540 }, { jump: 2540, until: 2620 }, { jump: 2620, dir: 'left', until: 2560 }], '倒影展廳頂口石台'); await jumpUp(page, 2560, 'frames-8');
+  await route(page, 'frames-r2', [{ to: 2540 }, { jump: 2540, until: 2540 }, { jump: 2540, until: 2620 }, { to: 2560 }], '倒影展廳頂口石台'); await jumpUp(page, 2560, 'frames-8');
   await jump(page, 'giant-r1', 'to-giant2'); await route(page, 'giant-r1', MAIN['giant-r1'], '巨人腳下');
   await route(page, 'giant-r1', [{ to: 2470 }, { jump: 2470, until: 2470 }, { jump: 2470, until: 2600 }, { jump: 2600, dir: 'left', until: 2520 }], '巨人腳下頂口石台'); await jumpUp(page, 2505, 'giant-5');
   await jump(page, 'giant-r2', 'to-giant6'); await route(page, 'giant-r2', MAIN['giant-r2'], '碎石工道'); await walkOut(page, 'left', 'giant-8');
