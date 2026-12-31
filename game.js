@@ -3434,8 +3434,8 @@ const BLINK_FX={dim:.45,dimIn:110,dimHold:55,dimOut:95,shatter:150,end:430,reduc
 const blinkChest=t=>t.body?Math.min(t.body.center.y,t.body.bottom-70):t.y-24;
 /* v76 星落：四顆小星先落（各自獨立判定），最後一顆巨星砸在敵人頭上。時間都從「放出」起算。
    同樣 1.28 秒站著連打普攻約 5 倍，全中的星落約 11 倍，還能一次掃一整群。 */
-const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.07,rx:62,ry:80,lift:58,knock:60},
-  main:{at:620,fall:270,dmg:7.49,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
+const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.55,rx:62,ry:80,lift:58,knock:60},
+  main:{at:620,fall:270,dmg:10.6,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_ART=[["sigil",512,512],["comet",256,512],["burst",512,384]];
 const STAR_DIR=k=>k==="comet"?"assets/hd76/":"assets/hd94/fx/"; /* v94 星陣、爆光重壓一次，第一次下載少 140 KB */
