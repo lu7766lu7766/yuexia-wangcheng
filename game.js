@@ -17,7 +17,7 @@ castle:`<svg viewBox="0 0 60 60"><path d="M10 54V26h8V14h6v8h12v-8h6v12h8v28z" f
 const SVG_BOSS=`<svg viewBox="0 0 200 190"><path d="M100 12 C58 12 42 48 46 84 L34 178 H166 L154 84 C158 48 142 12 100 12Z" fill="#1c1440" stroke="#c9a227" stroke-width="4"/><path d="M100 30 C74 30 62 54 64 80 C66 104 82 118 100 118 C118 118 134 104 136 80 C138 54 126 30 100 30Z" fill="#0a0718"/><circle cx="84" cy="76" r="6" fill="#ffdf6b"/><circle cx="116" cy="76" r="6" fill="#ffdf6b"/><path d="M84 98 q16 10 32 0" stroke="#8a93b8" stroke-width="3" fill="none"/><path d="M52 128 L148 160 L140 184 L46 152Z" fill="#5b3a1a" stroke="#c9a227" stroke-width="3"/><rect x="78" y="132" width="46" height="30" rx="3" transform="rotate(14 101 147)" fill="#e9e2cf" stroke="#7a1f3d" stroke-width="3"/><path d="M82 136 L102 152 L122 140" fill="none" stroke="#7a1f3d" stroke-width="3"/><path d="M40 70 l-22 44 M160 70 l22 44" stroke="#2a1c5e" stroke-width="14" stroke-linecap="round"/></svg>`;
 const JOBS={
  builder:{name:"攻城師",pick:"近戰重擊・血最厚・新手推薦",role:"重擊・結構流",desc:"攻擊最重、大鎚一次掃到整排敵人，出手稍慢、要靠近打；血厚耐打。職技鐵壁（按住持續格擋、無冷卻），魔法地裂（砸地震起敵人）；新手友善。",weapon:"標記戰錘",hp:160,atk:24,speed:3,crit:.05,color:"#3b5bdb",cape:"#7a1f3d"},
- mechanic:{name:"架構師",pick:"快速連斬・爆擊高",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.5 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.4,critMul:2.5,color:"#1f8a70",cape:"#1f4d7a"},
+ mechanic:{name:"架構師",pick:"快速連斬・爆擊高",role:"快攻爆擊・機關流",desc:"雙扳手快斬，攻速最快、暴擊最高（暴擊 2.2 倍），要貼身打。職技爆衝（無冷卻），魔法瞬殺；熟練後最強。",weapon:"機關雙扳手",hp:110,atk:15,speed:4,crit:.2,critMul:2.2,color:"#1f8a70",cape:"#1f4d7a"},
  appraiser:{name:"鑑定師",pick:"遠距離魔法・要保持距離",role:"遠程・秘術流",desc:"射程最遠，法球會追蹤前方的敵人，打中就炸開、波及旁邊；單發較輕、施法吃力，血薄要保持距離。職技聚氣（按住持續回魔、無冷卻），魔法星落。",weapon:"鑑定之眼杖",hp:85,atk:12,speed:3.5,crit:.1,color:"#7b3fd4",cape:"#2a1450"}};
 const ROOMS=window.PROLOGUE.rooms;
 const ROOM_IDS=new Set(ROOMS.map(room=>room.id));
@@ -446,7 +446,7 @@ function renderJobs(){
    <div class="portrait"><div class="mini-hero">${portrait(k)}</div></div>
    <h2>${j.name}</h2><div class="pick">${j.pick}</div><p>${j.role}</p><p class="small">${j.desc}</p>
    <p class="weapon-line"><span class="weapon-icon"><img class="weapon-ico" src="assets/hd14/weapon-${k}.webp" alt=""></span><b>${j.weapon}</b></p>
-   ${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,24,j.atk)}${statBar("","暴擊",j.crit,.4,Math.round(j.crit*100)+"%")}
+   ${statBar("hp","HP",j.hp,160,j.hp)}${statBar("atk","攻擊",j.atk,24,j.atk)}${statBar("","暴擊",j.crit,.25,Math.round(j.crit*100)+"%")}
   </div>`).join("");
 }
 function pickJob(k){
@@ -1618,7 +1618,7 @@ function heroNumbers(m,weaponId,job=S.job){
  const j=JOBS[job],tune=WEAPON_TUNE[weaponId],w=tuneWeapon(WEAPONS[job],tune),base=WEAPONS[job],pct=v=>Math.round(v*100)+"%",lvl=levelMul(heroLv());
  const spell=tune?.magicCost||MAGIC[job].cost,rest=w.stages[2].rest*m.rest,power=w.stages[0].dmg/base.stages[0].dmg;
  return [["生命",heroMaxHp(m,job)],["攻擊",Math.round(j.atk*m.atk*power*lvl)],["攻速",pct(base.stages[0].dur/w.stages[0].dur)],
-  ["暴擊率",pct(Math.max(0,j.crit+m.crit+(tune?.crit||0)))],["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動",pct(m.speed)],
+  ["暴擊率",pct(critRate(j.crit+m.crit+(tune?.crit||0)))],["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動",pct(m.speed)],
   ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost)],["每秒回魔",8+m.regen],["掉寶機率","×"+(1+Math.min(m.luck,LOOT.luck)).toFixed(2).replace(/0$/,"")]]}
 const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
 let eliteAgainAt=0;
@@ -2116,6 +2116,9 @@ function heroSheetKey() {
   return "hero-" + S.job + "-" + (S.gender === "男版" ? "m" : "f");
 }
 /* 近戰各段的 range 是刀弧最外緣，遠程法球仍從出手點向前飛行。 */
+/* 暴擊最高 45%：裝備疊再多也不會每刀都暴擊；普攻第三下多 15%，重擊才是最該期待的一下。必暴擊的武器效果不受限。
+    第三下的傷害要明顯高過前兩下（刺客的迴旋刃去、回各跳一次數字，一次也要高過前兩下），喘息才值得。 */
+const CRIT_CAP=.45,critRate=(rate,heavy)=>Math.max(0,Math.min(CRIT_CAP,rate+(heavy?.15:0)));
 const WEAPONS={
  /* v42 近戰：判定＝武器端掃掠膠囊＋出手就看得見的氣壓區（橢圓，由武器端向前擴到 front）＋武器柄。
     lunge＝[前踏 px, 起, 止 ms]，依進度累積位移；ring＝{front 前緣離角色中心 px, r 半徑, ry 縱向半徑, cy 離地高度（null 跟著武器端）}。
@@ -2125,18 +2128,18 @@ const WEAPONS={
  builder:{cd:360,tail:50,formRange:170,formKnock:240,stages:[
   {dur:290,startup:85,span:105,cancel:225,dmg:1.4,knock:90,lunge:[0,0,0],sweep:1,ring:{front:136,r:54,ry:24,cy:70},gust:{at:132},stop:40,kick:[5,1,95]},
   {dur:310,startup:95,span:100,cancel:240,dmg:1.55,knock:110,lunge:[0,0,0],sweep:-1,ring:{front:112,r:56,ry:24,cy:45},gust:{at:138,trail:92},stop:55,kick:[1,7,120]},
-  {dur:430,startup:105,span:130,rest:400,dmg:2.5,knock:450,lunge:[0,0,0],sweep:1,ring:{front:138,r:66,ry:28,cy:85},gust:{at:120,trail:96},stop:80,kick:[6,-9,170]}]},
+  {dur:430,startup:105,span:130,rest:400,dmg:2.9,knock:450,lunge:[0,0,0],sweep:1,ring:{front:138,r:66,ry:28,cy:85},gust:{at:120,trail:96},stop:80,kick:[6,-9,170]}]},
  mechanic:{cd:220,tail:0,formRange:132,formKnock:125,stages:[
   {dur:240,startup:66,span:64,cancel:130,dmg:.95,knock:120,lunge:[0,0,0],ring:{front:118,r:26,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
   {dur:250,startup:68,span:67,cancel:135,dmg:1,knock:140,lunge:[0,0,0],ring:{front:130,r:28,ry:30,cy:68},stop:0,kick:[1.5,0,50]},
-  {dur:480,startup:90,span:320,rest:240,boomerang:true,dmg:1.5,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
+  {dur:480,startup:90,span:320,rest:240,boomerang:true,dmg:2.3,knock:210,outKnock:60,release:90,arrive:225,turn:260,catch:410,reach:252}]},
  /* 第三下是重擊：rest＝收招後要喘口氣的時間，期間可走跳、防禦、衝刺、施法，只是不能再出普攻 */
  appraiser:{cd:400,formCd:520,tail:0,formRange:190,formKnock:160,stages:[
   {dur:460,startup:155,span:360,cancel:310,range:400,dmg:1.2,lunge:0,knock:250,proj:true,stop:55,kick:[4,1,80],blast:110,
    shape:{kind:"orb",start:58,lift:40,rx:22,ry:22}},
   {dur:500,startup:175,span:370,cancel:340,range:410,dmg:1.35,lunge:0,knock:290,proj:true,stop:65,kick:[5,2,95],blast:120,
    shape:{kind:"orb2",start:56,lift:40,rx:26,ry:26}},
-  {dur:680,startup:255,span:388,rest:440,range:440,dmg:2.2,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
+  {dur:680,startup:255,span:388,rest:440,range:440,dmg:2.6,lunge:0,knock:430,proj:true,stop:110,kick:[10,-5,170],blast:170,
    shape:{kind:"orb3",start:62,lift:40,rx:34,ry:34}}]}};
 const MELEE_FX_TINTS={
   slash:[0xc9e3ed,.35],impact:[0xbe9b72,.38],
@@ -3402,8 +3405,8 @@ const BLINK_FX={dim:.45,dimIn:110,dimHold:100,dimOut:150,shatter:280,end:700,red
 const blinkChest=t=>t.body?Math.min(t.body.center.y,t.body.bottom-70):t.y-24;
 /* v76 星落：四顆小星先落（各自獨立判定），最後一顆巨星砸在敵人頭上。時間都從「放出」起算。
    同樣 1.28 秒站著連打普攻約 5 倍，全中的星落約 11 倍，還能一次掃一整群。 */
-const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1,rx:62,ry:80,lift:58,knock:60},
-  main:{at:620,fall:270,dmg:7,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
+const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.07,rx:62,ry:80,lift:58,knock:60},
+  main:{at:620,fall:270,dmg:7.49,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_ART=[["sigil",512,512],["comet",256,512],["burst",512,384]];
 const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
@@ -6546,7 +6549,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }));
     this.quake={fx:this.add.graphics().setDepth(7).setPosition(0,y),debris:this.add.graphics().setDepth(9).setPosition(impact,y),
       paths,pit,slabs,shards,dust,start:null,edges,depth,art:this.quakeRocks(impact,front,face,edges,y)};
-    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.4,knock:125,stage:0,quake:true,spell:true};
+    const hit={hitSet:new Set(),face,originX:x,dmgMul:2.6,knock:125,stage:0,quake:true,spell:true};
     /* 傷害與震動等凍結結束、裂痕開始延伸時才結算 */
     this.quake.pending={hit,touches:target=>{
       const body=target.body;
@@ -6718,7 +6721,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const x0=this.hero.x,y0=this.hero.body.center.y,now=this.time.now;
     const dist=this.limitDash(face*BLINK_DISTANCE);
     const lo=Math.min(x0,x0+dist)-28,hi=Math.max(x0,x0+dist)+28;
-    const hit={hitSet:new Set(),face,originX:x0,dmgMul:2.4,knock:300,stage:2,spell:true,ultimate:true,blink:true};
+    const hit={hitSet:new Set(),face,originX:x0,dmgMul:3,knock:300,stage:2,spell:true,ultimate:true,blink:true};
     this.hitAttackTargets(hit,target=>{
       const cx=target.body?target.body.center.x:target.x;
       const cy=target.body?target.body.center.y:target.y-24;
@@ -7990,7 +7993,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return false;
   }
   hitAttackTargets(hit,touches){
-    const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15:0),
+    const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<critRate(st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15:0),hit.stage===2&&!hit.spell),
       critMul=(st.critMul||2)+G.critMul,low=this.hp<this.maxhp*.4,up=!this.hero.body.blocked.down&&!this.hero.body.touching.down,
       power=G.atk*this.lvMul*(hit.spell?G.magic:1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃 */
     this.breaking=!!hit.spell||hit.stage===2; /* 重擊與魔法打得斷菁英怪的招式 */
