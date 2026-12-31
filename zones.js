@@ -309,6 +309,7 @@ const Zones={
         waited=true;
         finish();
       };
+      if(s.imp){const m=s.imp;for(const k of ["shadow","hpBg","hpFill","warnTxt"])m.getData(k)?.destroy();m.destroy()} /* 金色信鬼換房本來就會跑掉：先收掉，牠的圖才讓得出位置 */
       Castle.pruneBeforeLoad?.(s,fromRoom.key,toKey);
       Castle.ensureRoomTextures(s,toKey).then(ok=>{loaded=ok;arrive()});
       return true;

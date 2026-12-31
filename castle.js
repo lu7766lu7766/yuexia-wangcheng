@@ -95,6 +95,8 @@ const CASTLE_COL={edge:.25,off:1};
 const CASTLE_TEX_ROOM=12*1048576; /* 換房時留給下一間的空位 */
 const CASTLE_TEX_CAP=164.5*1048576; /* 貼圖記憶體預算（手機上限 170 MiB，留一點餘裕） */
 const CASTLE_TEX_IMP=7*1048576; /* 一張小怪圖的空位 */
+/* 還沒載的圖大概多大 */
+const texGuess=k=>(/-bg-|^f-wall-|^c1-key-wall$/.test(k)?3.6:/^foe-.*-s$/.test(k)?6.2:.6)*1048576;
 const SPARE_TEX=/^(foe-.*-s|f-wall-.*|c1-key-wall)$/; /* 隨時可以先放掉、要用再載的圖 */
 const castleOffset=(key,grid,op,to)=>{
   if(op.dir!=="up"&&op.dir!=="down"||op.pass===undefined||op.pass==="boat"||!Number.isFinite(op.x))return "";
@@ -659,9 +661,10 @@ const Castle={
     if(fromKey===toKey)return;
     /* 兩間的小怪圖會同時在：快到手機的上限時，舊房已經不在場上的先放掉；畫廊的牆面圖鋪完就不再用，下一間不需要的也一起（換房取消時由 reviveTextures 載回來） */
     const next=new Set(this.roomTextures(toKey).map(([k])=>k));
+    const room=Math.max(CASTLE_TEX_ROOM,[...next].reduce((n,k)=>n+(scene.textures.exists(k)?0:texGuess(k)),0)); /* 空位照下一間實際要載多少來留 */
     for(const k of scene.textures.getTextureKeys().slice()){
       if(!/^(foe-.*-s|f-wall-.*|c1-key-wall)$/.test(k)||next.has(k)||used.has(k))continue;
-      if(this.textureBytes(scene)<=CASTLE_TEX_CAP-CASTLE_TEX_ROOM)break;
+      if(this.textureBytes(scene)<=CASTLE_TEX_CAP-room)break;
       put(k);
     }
   },
@@ -836,7 +839,7 @@ const Castle={
       for(const [k,url] of this.roomTextures(op.to)){
         if(scene.textures.exists(k)||CastleRun.prefetched.has(k))continue;
         if(walkOnly){
-          const est=/-bg-|^f-wall-|^c1-key-wall$/.test(k)?3.6*1048576:/^foe-.*-s$/.test(k)?6.2*1048576:0.6*1048576;
+          const est=texGuess(k);
           if(budget+est>CAP)continue;
           budget+=est;
         }

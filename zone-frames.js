@@ -777,7 +777,7 @@
     "frames-5":puzzleRoom("5","描述對不上",{entry:"to-f4",
       goal:"目標：讓盲眼守衛讓路，走到出口",doneGoal:"目標：往右走到下一間",intro:"盲眼守衛用手摸畫下的牌子。牠看不見畫。",doneText:"鐵柵升起來了！往右走。",
       hints:hints("守衛摸的是牌子上的字。看看字跟畫合不合。","地上的牌子不只一張，把對得上的那張換上去。")}),
-    "frames-6":base("斷頭路",{entry:"to-f5",alias:{"stair":"to-f7"},
+    "frames-6":base("斷頭路",{skipTex:/^(f-wall-(crow|deer)|c1-key-wall)$/,entry:"to-f5",alias:{"stair":"to-f7"},
       steps:[
         {x1:880,x2:1060,top:360,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)},
         {x1:990,x2:1160,top:250,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)},

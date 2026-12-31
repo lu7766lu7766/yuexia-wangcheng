@@ -91,3 +91,16 @@ test('金色信鬼在場時換房：等圖那段時間牠的圖還在，也不�
     await settle(to); ctl.slow = null; await under('帶著信鬼進 ' + to);
   }
 });
+
+for (const withImp of [true, false]) test(`倒影展廳的怪都活著${withImp ? '、金色信鬼也在' : ''}，退回斷頭路與走暗道：載圖當下不超過 170 MiB`, { timeout: 150000 }, async t => {
+  const { page, go, settle, under, imp } = await open(t, 'frames-6', 'to-f5');
+  const fight = async () => { /* 走到第一波的位置，讓那間的怪自己出來 */
+    await page.evaluate(() => { battleScene.hero.setPosition(900, 380); battleScene.hero.setVelocity(0, 0); });
+    await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.active), null, { timeout: 8000 }); await page.waitForTimeout(500);
+    if (withImp) { await imp(); await under('信鬼出場'); }
+  };
+  await go('frames-r2'); await settle('frames-r2'); await fight();
+  for (const to of ['frames-6', 'frames-7', 'frames-r1']) { await go(to); await settle(to); await under('進 ' + to); }
+  await fight();
+  for (const to of ['frames-5', 'frames-4', 'frames-3', 'frames-2']) { await go(to); await settle(to); await under('進 ' + to); }
+});
