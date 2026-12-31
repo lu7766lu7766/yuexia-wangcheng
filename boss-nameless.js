@@ -595,6 +595,7 @@ class NamelessBoss{
     this.sign.setVisible(false);this.resetStones();
     this.setPose("fall");QuestUi.bar(null,1);
     const s=this.s;
+    if(typeof SfxWorld!=="undefined")SfxWorld.foe("nameless",true,s.time.now,1,true);
     s.hero.setVelocityX(0);s.clearAttacks();
     const w=this.world;
     if(typeof SaveLamp!=="undefined")SaveLamp.cleared(this.key);

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """音效體檢：列出每個檔的長度、響度（250Hz 以上、最響 0.1 秒）、真峰值、起頭空白、直流偏移，超出範圍就回傳失敗。
+怪的倒下聲（die-*.mp3）另查長度 0.6～1.3 秒（守衛 ≤1.8）。mp3 用 ffmpeg 解碼。
 
     python3 tools/sfx-check.py                檢查 assets/sfx94/
-    python3 tools/sfx-check.py 路徑...        檢查指定的 wav（同樣依檔名分類）
+    python3 tools/sfx-check.py 路徑...        檢查指定的 wav／mp3（同樣依檔名分類）
 
 響度範圍＝現有同類音效的平均 ±2 dB：腳步比 land；怪受傷比 light、foe-paper、foe-ink、foe-spell；
 怪倒下比 kill；掉寶與金色信鬼比 loot-get、level-up。其他限制：真峰值 ≤ -1 dBTP、起頭空白 ≤ 10 毫秒、直流 < 0.002。
 只用 numpy。
 """
-import re, sys, wave
+import re, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 
@@ -16,13 +17,17 @@ ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = [  # (新檔名開頭的正規式, 名稱, 拿來比的現有音效)
     (r"step-", "腳步", ["land"]),
     (r"foe-[a-z]+-hurt", "怪受傷", ["light", "foe-paper", "foe-ink", "foe-spell"]),
-    (r"foe-[a-z]+-die", "怪倒下", ["kill"]),
+    (r"die-", "怪倒下", ["kill"]),
     (r"(loot-rare|loot-legend|goldimp-)", "掉寶", ["loot-get", "level-up"]),
 ]
 TOLERANCE, PEAK, LEAD_MS, DC = 2.0, -1.0, 10.0, 0.002
+GUARD = r"die-(boss-|guard-|ink-|messenger-|nameless-)"  # 守衛版可以長到 1.8 秒
 
 
 def load(path):
+    if path.suffix == ".mp3":
+        raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", "32000", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, "<i2").astype(float) / 32768, 32000, 1, 2
     with wave.open(str(path), "rb") as w:
         sr, ch, width = w.getframerate(), w.getnchannels(), w.getsampwidth()
         x = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
@@ -52,7 +57,7 @@ def reference(names):
 
 
 def main(argv):
-    files = [Path(a) for a in argv] or sorted((ROOT / "assets" / "sfx94").glob("*.wav"))
+    files = [Path(a) for a in argv] or sorted(p for p in (ROOT / "assets" / "sfx94").iterdir() if p.suffix in (".wav", ".mp3"))
     refs = {label: reference(names) for _, label, names in REFERENCE}
     print("基準（250Hz 以上 dBFS）：" + "　".join(f"{k} {v:.1f}±{TOLERANCE:.0f}" for k, v in refs.items()))
     print(f"{'檔案':<30}{'秒':>6}{'響度':>8}{'真峰值':>8}{'起頭ms':>8}{'直流':>9}{'KB':>6}")
@@ -75,6 +80,8 @@ def main(argv):
             why.append("起頭空白太長")
         if abs(dc) >= DC:
             why.append("直流偏移")
+        if label == "怪倒下" and not 0.6 <= len(x) / sr <= (1.85 if re.match(GUARD, path.name) else 1.35):
+            why.append("長度不對")
         if ch != 1 or width != 2 or sr < 32000:
             why.append("格式不是 16 位元單聲道 32kHz 以上")
         print(f"{path.name:<30}{len(x) / sr:6.2f}{L:8.1f}{tp:8.1f}{lead:8.1f}{dc:+9.4f}{size / 1024:6.0f}" + ("　✗ " + "、".join(why) if why else ""))

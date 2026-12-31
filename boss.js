@@ -916,8 +916,10 @@ class BossFight{
     const done=()=>{this.phase="done";this.lockUntil=s.time.now+800;this.render();
       if(this.legendWon&&typeof musicJingle==="function"){this.legendWon=false;musicJingle("legend")}}; /* 結算出來才放，過關短句還沒完就接在後面 */
     /* 最後一段：封印光牌亮完，信使全身迸光，光球落下、接住了才出結算（信使沒有被消滅，只是跪下） */
-    if(this.nextStage()<0)s.time.delayedCall(2300,()=>s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],
-      done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()})); /* v94 信使兩句話、信紙浮出第一行，才出結算 */
+    if(this.nextStage()<0)s.time.delayedCall(2300,()=>{
+      if(typeof SfxWorld!=="undefined")SfxWorld.foe("messenger",true,s.time.now,1,true); /* 信使跪下：信件撒落 */
+      s.bossFall(b,{burn:false,floor:b.y,lines:["封印完成！"],done:()=>typeof Story!=="undefined"?Story.farewell(s,done):done()}) /* v94 信使兩句話、信紙浮出第一行，才出結算 */
+    });
     else s.time.delayedCall(2000,done);
     this.render();
   }

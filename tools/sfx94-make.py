@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""v94 音效合成：腳步、十組怪聲、掉寶與金色信鬼。只用 numpy 合成，部分疊上遊戲裡已有的錄音再加工。
+"""v94 音效合成：腳步、十組怪的受傷聲、掉寶與金色信鬼。只用 numpy 合成，部分疊上遊戲裡已有的錄音再加工。
+各怪的倒下聲在 tools/sfx94-die.py（它借用這裡的工具與十組材質函式當疊層）。
 
-    python3 tools/sfx94-make.py            重做 assets/sfx94/ 全部（固定亂數種子，結果可重現）
+    python3 tools/sfx94-make.py            重做 assets/sfx94/ 的 wav（固定亂數種子，結果可重現）
     python3 tools/sfx-check.py             檢查長度、響度、峰值、起頭空白
 
 響度一律量 250Hz 以上最響的 0.1 秒（手機喇叭聽得到的部分），對齊現有同類音效。
@@ -265,7 +266,7 @@ def step(rng, kind, who, foot):
     return y
 
 
-# ---------- 怪聲：每組 hurt、die ----------
+# ---------- 怪聲：每組一個函式，die=False 是受傷聲；die=True 給 sfx94-die.py 當疊層 ----------
 def bone(rng, die, i):
     y = np.zeros(N(0.85 if die else 0.3))
     clack = lambda f: modes(rng, [f, f * 1.73, f * 2.41, f * 3.6], [0.045, 0.028, 0.018, 0.012], [1, 0.65, 0.4, 0.2], 0.06)
@@ -552,7 +553,7 @@ def goldimp_out(rng):
 
 
 # 目標響度（250Hz 以上，最響 0.1 秒，dBFS）：腳步對齊 land(-17)／jump(-16)，
-# 怪受傷對齊 foe-paper／light(-13)，倒下對齊 kill(-14)，掉寶對齊 loot-get／level-up(-11)
+# 怪受傷對齊 foe-paper／light(-13)，倒下（sfx94-die.py）對齊 kill(-14)，掉寶對齊 loot-get／level-up(-11)
 STEP_LEVEL = {"builder": -16.0, "mechanic": -17.4, "appraiser": -18.2, "wolf": -18.4}
 HURT_LEVEL, DIE_LEVEL = -13.0, -13.5
 
@@ -569,7 +570,6 @@ def main():
     for name, make in GROUPS.items():
         for i in range(2):
             save(f"foe-{name}-hurt", i + 1, make(seeded(name, "hurt", i), False, i), HURT_LEVEL)
-            save(f"foe-{name}-die", i + 1, make(seeded(name, "die", i), True, i), DIE_LEVEL)
     for name, make, level in (("loot-rare", loot_rare, -11.4), ("loot-legend", loot_legend, -11.0),
                               ("goldimp-in", goldimp_in, -12.0), ("goldimp-out", goldimp_out, -12.4)):
         save(name, 1, make(seeded(name)), level)
