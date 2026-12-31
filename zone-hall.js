@@ -220,7 +220,7 @@ function zoneSignPart(room,d){
   }};
 }
 
-/* 第 8 房的信櫃：解開後歸位鈴收起來，推倒信櫃，牆上伸出石台（通往郵道長橋，石台與開口寫在 zone-hall-run.js） */
+/* 第 8 房的信櫃：解開後推倒信櫃，牆上伸出石台（通往郵道長橋，石台與開口寫在 zone-hall-run.js） */
 function hallShelfPart(room,d){
   const s=room.s,x=d.x,w=()=>zoneWorld(room.zoneId),
     pushed=()=>hallShortcutOpen(),active=()=>room.opened("hall-8")||pushed();
@@ -234,9 +234,6 @@ function hallShelfPart(room,d){
   const flat=()=>{up.setVisible(false);down.setVisible(true);if(plate)plate.setVisible(false);if(part)part.use=null};
   const keep=()=>{if(!w().short.includes("trunk"))w().short.push("trunk")};
   const open=()=>{
-    if(room.done("hall-8")||pushed()){ /* 解完歸位鈴用不到了。整區放行但還沒解的照樣留著 */
-      room.puzzle.view.resets.annex?.hide();const bell=room.thing("reset-b");if(bell)bell.use=null;
-    }
     if(pushed()){keep();flat()}else name("信櫃",GROUND_Y-188);
   };
   part={r:64,glowAt:[x,GROUND_Y-80],
@@ -266,8 +263,6 @@ function hallPipeRoom(board,view,things,text){
     ctl("send",data.tiles[data.trips[0].from].px)];
   const bells=[...new Set(data.trips.filter(t=>t.action==="ring").map(t=>t.from))];
   bells.forEach((id,i)=>{const t=data.tiles[id];list.push(ctl(i?"ring-b":"ring",t.px,{act:"ring",at:t.position,base:y(t.position)}))});
-  for(const [position,spot] of Object.entries(data.positions))if(spot.reset!==undefined&&position!=="nest")
-    list.push(ctl(position==="annex"?"reset-b":"reset",spot.reset,{act:"reset",at:position,r:46,upOnly:true}));
   return {name:data.name,width:data.width,safe:true,bg:"h-bg-pipe",ledge:"brass",gaps:[],platforms:[],solve:key,hintBy:"櫃台長",
     doneGoal:"目標：往右走，進下一間",things:[...list,...things],...text};
 }

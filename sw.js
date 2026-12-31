@@ -1161,7 +1161,6 @@ const OFFLINE_ASSETS = [
   "assets/hd85/counter-bell.webp",
   "assets/hd85/reply-box.webp",
   "assets/hd85/reply-box-open.webp",
-  "assets/hd85/reset-bell.webp",
   "assets/hd86/bg-map-room.webp",
   "assets/hd86/bg-mine.webp",
   "assets/hd86/bg-station.webp",

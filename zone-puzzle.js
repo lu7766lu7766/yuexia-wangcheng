@@ -93,6 +93,7 @@ function zonePuzzlePart(room,d){
     dirty:()=>look(state)!==look(logic.start(d.board,flags)),
     clear:()=>{state=logic.start(d.board,flags);keep()},
     chasing:()=>view.chasing?.(),
+    tangled:()=>host.next()==="reset", /* 最快的下一步是從頭來 */
     sync:()=>{if(owed){owed=false;room.solve(d.flag)}},
     solved:(flag,now)=>{if(flag!==d.flag)return;view.solved();if(!now)zoneSfx("puzzle-solved")},
     dispose:()=>view.dispose?.(),
@@ -100,14 +101,14 @@ function zonePuzzlePart(room,d){
   };
 }
 
-/* 一個可操作的機關：id 預設就是邏輯模組的 action；同一個 action 有兩個機關時（兩座櫃台鈴、兩個歸位鈴）
+/* 一個可操作的機關：id 預設就是邏輯模組的 action；同一個 action 有兩個機關時（例如兩座櫃台鈴）
    用 act 指定 action、at 指定「人在哪個區（邏輯的 position）才算數」。外觀由 view.control(id,資料) 畫。
-   歸位鈴、回車鈴（art.bell）只能按上：upOnly */
+   回車鈴（art.bell）只能按上：upOnly */
 function zoneControlPart(room,d){
   const board=room.puzzle,host=board.host,act=d.act||d.id,art=board.view.control(d.id,d);
   const here=()=>!d.at||host.state.position===d.at;
-  return {r:d.r??56,glowAt:art.glowAt,...((act==="reset"||art.bell)&&{upOnly:true}),
-    mark:()=>act!=="reset"&&here()&&host.useful(act)?"new":"seen",
+  return {r:d.r??56,glowAt:art.glowAt,...(art.bell&&{upOnly:true}),
+    mark:()=>here()&&host.useful(act)?"new":"seen",
     use:()=>{
       if(host.running)return;
       const lack=here()&&host.can(act)?board.view.missing?.(act,host.state):null; /* 缺東西：講缺什麼 */

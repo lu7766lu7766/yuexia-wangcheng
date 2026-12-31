@@ -148,7 +148,7 @@
         size:sp.kind==="plaque"?10:11,depth:7.2,hideWhen:()=>Carry.holding()===items[item]
       }):null;
       items[item]={id:item,sprite:im,halo,tag:carryLabel,badge,size:"sm",held,sx:im.scaleX,sy:im.scaleY,
-        /* 沒放下就離房、掉下去、敲歸位鈴：放回抱起來的地方 */
+        /* 沒放下就離房、掉下去、重置：放回抱起來的地方 */
         onReturn:()=>{if(state.hold===item){state={...state,hold:null,at:{...state.at,[item]:from}};keep();refresh()}}};
     }
 
@@ -219,7 +219,7 @@
       portals[p.id]={p,x,tag:nameplate(room,V.tag(s,x,p.id==="exit"?p.y-190:p.id==="backC"?HIGH-60:p.y-112,p.id==="exit"?"出口 →":"← 回"+to.name,{size:17,color:V.MARKS[to.mark].css})).t};
     }
     const bells={};
-    for(const b of def.bells){const o=bells[b.id]={b,x:X(b.x),...V.bell(s,X(b.x),b.y,b.kind)};nameplate(room,o.name)}
+    for(const b of def.bells)if(b.kind!=="reset"){const o=bells[b.id]={b,x:X(b.x),...V.bell(s,X(b.x),b.y)};nameplate(room,o.name)}
 
     /* ---------- 島的牆面與島名 ---------- */
     /* 每座島鋪自己那一面牆，島徽浮雕在牆面中央：整張橫向挪動，讓浮雕落在不被畫框、高台壓住的地方 */
@@ -471,8 +471,8 @@
         if(o.cord)target("cord-"+h.id,{kind:"cord",key:h.id,x:o.cord.x,base:h.y,use:()=>{const item=itemIn(h.id);if(item)take(item)},
           mark:()=>legal("pick",itemIn(h.id))?"new":"seen",focus:()=>({x:o.cord.x,y:h.y,w:40,top:h.y-64})}); /* 拿得下來重用的：亮 */
       }
-      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),upOnly:b.b.kind==="reset",
-        mark:()=>b.b.kind!=="reset"&&legal("use",b.b.id)?"new":"seen"}); /* 歸位鈴一律暗色 */
+      for(const b of Object.values(bells))target("bell-"+b.b.id,{kind:"bell",key:b.b.id,r:40,x:b.x,base:b.b.y,use:()=>ring(b),
+        mark:()=>legal("use",b.b.id)?"new":"seen"});
     }
 
     /* ---------- 操作 ---------- */
@@ -581,16 +581,6 @@
     }
     function ring(b){
       if(busy())return;
-      if(b.b.kind==="reset"){
-        Carry.cancel(); /* 第一步：手上的、落地中的先結算（契約 13.2） */
-        if(done())return;
-        if(!legal("use",b.b.id)){room.say0("東西都還在原來的位置。");playCue("prop-bell",1.3);return}
-        step("use",b.b.id);keep();zoneSfx("room-reset");playCue("prop-bell",1.2);s.fxRing(b.x,b.b.y-40,0xe2ddf2,1.6);
-        for(const o of Object.values(items))s.tweens.killTweensOf(o.sprite),o.flying=false;
-        const at=PuzzleFrames.spawn(state),x=X(at.x);
-        room.cutscene(320,()=>{});room.place(x,at.y);s.cameras.main.scrollX=Phaser.Math.Clamp(x-585,0,Math.max(0,s.worldW-1170));s.cameras.main.flash(240,60,80,160);
-        room.say0("歸位鈴響了：東西和人都回到原處。");after();return;
-      }
       if(!legal("use",b.b.id)){room.say0("收回鈴只叫得回掛過、留在別座島的牌。");playCue("prop-bell",1.6);return}
       const before=state.at;step("use",b.b.id);keep();zoneSfx("recall-bell");s.fxRing(b.x,b.b.y-40,0xffa84a,1.8);
       for(const [item,place] of Object.entries(state.at)){
@@ -633,7 +623,7 @@
         const p=placeOf(a.id);return p?[p.x,p.y-20]:[-999,-999];
       }
       if(a.type==="drop"){const spot=def.places[a.id][state.hold];return [X(spot.x),spot.y-16]}
-      if(a.type==="use")return [bells[a.id].x,bells[a.id].b.y-40];
+      if(a.type==="use")return bells[a.id]?[bells[a.id].x,bells[a.id].b.y-40]:[-999,-999];
       if(a.type==="go")return roadPoint(a.id);
       const h=def.slotById[a.id];
       return [X(h.x),h.kind==="door"?h.y-90:h.kind==="frame"?frameY(h):h.kind==="card"?334:h.y-80];
@@ -646,6 +636,7 @@
       get glowAt(){return point()},
       dirty:()=>layoutKey(state)!==layoutKey(PuzzleFrames.start(id)),
       clear:()=>{state=PuzzleFrames.start(id);from=null;keep()},
+      tangled:()=>{const a=next();return a?.type==="use"&&!bells[a.id]}, /* 最快的下一步是從頭來 */
       demo(){ /* 第三段提示：一顆光點從主角身上飛到下一步要按的地方 */
         const [x,y]=point();if(x<0)return;
         const dot=s.add.image(s.hero.x,s.hero.y-60,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff0b8).setScale(1.6).setDepth(12);

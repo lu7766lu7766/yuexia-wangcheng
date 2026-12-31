@@ -19,7 +19,7 @@ const ZONE_TEX={
   "z-bg-square":"assets/hd83/bg-square.webp","z-bg-engine":"assets/hd83/bg-engine.webp",
   ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear","engine-gear","water-pipe","water-surface"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
-    "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on","reset-bell"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
+    "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
@@ -676,19 +676,6 @@ const ZONE_PARTS={
       reset:()=>{t.state=0;draw();d.onChange?.(room,0)}};
     draw();return t;
   },
-  /* 歸位鈴：只能按上，敲不到（沒有 box），把指定的機關放回原位 */
-  reset(room,d){
-    const s=room.s,x=d.x,B=d.base,Y=d.y||B+5; /* y：鈴座墊高（手機右下的虛擬按鍵蓋不到鈴身），底下用石柱撐著 */
-    softShadow(s,x,B+4,80,14,.6);
-    if(d.y)stonePillarStub(s,x,Y-4,B-Y+8).setDepth(6.3);
-    let art;
-    if(s.textures.exists("z-reset-bell"))art=zoneImg(s,"z-reset-bell",x,Y,82,6.4);
-    else{const g=s.add.graphics().setDepth(6.4);stonePillarStub(s,x,Y-49,48).setDepth(6.3);
-      g.fillStyle(0xc9a227,1).fillEllipse(x,Y-61,30,26).fillRect(x-19,Y-57,38,8);g.fillStyle(0x6a4416,1).fillRect(x-4,Y-87,8,16)}
-    room.plate(x,Y-109,"歸位鈴");
-    return {r:56,art,glowAt:[x,Y-65],upOnly:true,mark:()=>"seen",
-      use:()=>{playCue("prop-bell",1.2);s.fxRing(x,Y-63,0xffe27a,1.2);room.memo.rung=false;room.memo.chain="";room.resetRoute();for(const id of d.resets)room.things.find(o=>o.id===id)?.reset?.()}}; /* v92 重置也清掉能力動作的完成紀錄 */
-  },
   /* 寶箱：只能按上。tex＝這一區自己的寶箱圖（主幹用 t-，不另外載城門的） */
   chest(room,d){
     const s=room.s,SHUT=(d.tex||"z-")+"chest-shut",OPEN=(d.tex||"z-")+"chest-open",open=()=>zoneWorld(room.zoneId).chests.includes(d.id),base=d.base;
@@ -786,7 +773,7 @@ const ZONE_PARTS={
       start:(secs=d.secs===undefined?12:d.secs)=>{if(t.locked===null){if(ledge.top===home)t.wait=d.delay||0;t.target=away;t.left=t.total=secs}}, /* delay＝敲完先停一下，讓人走上去 */
       reset:()=>{if(t.locked===null){t.target=home;t.left=null;t.wait=0}},
       dirty:()=>t.locked===null&&!d.cycle&&(t.target!==home||t.wait>0),
-      /* 鎖住：不再倒數、歸位鈴也拉不動。call＝站到正下方，平台會下來接人再送回去 */
+      /* 鎖住：不再倒數。call＝站到正下方，平台會下來接人再送回去 */
       lock:top=>{t.locked=top;t.target=top;t.left=null;t.wait=0},
       step:dt=>{
         if(t.locked!==null&&d.call){const h=s.hero,b=h.body;
@@ -1304,7 +1291,10 @@ class ZoneRoom{
   /* 提示計時只有走到這次進房沒見過的盤面才歸零：來回扳同一支、換樓層都不算 */
   progress(sig){const seen=this.boards||(this.boards=new Set());if(!seen.has(sig)){seen.add(sig);this.idle=0}}
   /* 提示的話：now 可以照手上的狀況換一句 */
-  hintText(h){return h.now?.(this)||h.text}
+  hintText(h){
+    if(this.puzzleOpen&&this.things.some(t=>t.tangled?.()))return "東西擺亂了。按右上角的「重置」，從頭來比較快。";
+    return h.now?.(this)||h.text;
+  }
   /* 提示三段：一句白話 → 要用的東西發金光 → 機關自己示範 */
   showHint(level){
     const h=this.data.hints[level-1];if(!h||!this.puzzleOpen)return;

@@ -9,14 +9,14 @@ const HALL_TEX={
   "h-door":"assets/hd82/door-stone.webp","h-npc":"assets/hd73/hall-npc.webp",
   "z-chest-shut":"assets/hd83/chest-shut.webp","z-chest-open":"assets/hd83/chest-open.webp", /* 寶箱零件用的兩張（z- 開頭的退場時不另外丟） */
   ...Object.fromEntries(["ball-green","ball-gold","pipe-straight","pipe-bend","pipe-end","wheel","handle","pointer",
-    "send-desk","counter","counter-bell","reply-box","reply-box-open","reset-bell","hatch","hatch-open","lost-pipe","nest",
+    "send-desk","counter","counter-bell","reply-box","reply-box-open","hatch","hatch-open","lost-pipe","nest",
     "peep-window","peep-window-lit","shelf-up","shelf-down","slot-empty","waterwheel","dark-wall"].map(n=>["h-"+n,HALL_ART+n+".webp"])),
   "h-fence":"assets/hd82/fence-iron.webp" /* 第 8 房的鐵柵：用主幹那張鐵欄杆 */
 };
 /* 遊戲內顯示寬高：一律用這張表，圖檔之後換解析度（2 倍圖）也不用改程式 */
 const HALL_SIZE={"ball-green":[28,28],"ball-gold":[28,28],"pipe-straight":[64,28],"pipe-bend":[64,64],"pipe-end":[40,40],
   wheel:[80,80],handle:[64,80],pointer:[40,40],"send-desk":[120,130],counter:[150,110],"counter-bell":[44,50],
-  "reply-box":[96,112],"reply-box-open":[96,112],"reset-bell":[56,110],hatch:[52,52],"hatch-open":[52,52],"lost-pipe":[72,40],
+  "reply-box":[96,112],"reply-box-open":[96,112],hatch:[52,52],"hatch-open":[52,52],"lost-pipe":[72,40],
   "peep-window":[60,60],"peep-window-lit":[60,60],"slot-empty":[72,72],waterwheel:[124,124]};
 /* 窗框刻紋：W1＝三角、W2＝方、W3＝菱；同一個刻紋刻在對應把手上 */
 const HALL_MARKS={W1:["triangle","△"],W2:["square","□"],W3:["diamond","◇"]};
@@ -205,7 +205,7 @@ function hallPipeView(room,state,cfg){
     if(t.mark)markBadge(t.mark,x,floor-19,6.55);
   }
 
-  /* ---------- 寄件台、櫃台與鈴、回信匣、歸位鈴 ---------- */
+  /* ---------- 寄件台、櫃台與鈴、回信匣 ---------- */
   const desk=data.tiles[data.trips[0].from],deskX=desk.px;
   shade(deskX,110);stand("h-send-desk",deskX,6.2);room.plate(deskX,GROUND_Y+6,"寄件台");
   /* 櫃台：sink＝綠球到的管口，bell＝搖鈴的位置（也是金球出發的地方） */
@@ -225,18 +225,12 @@ function hallPipeView(room,state,cfg){
   }
   /* 金球從哪個鈴出發、綠球到哪個櫃台 */
   const counterOfSource=id=>{const i=data.trips.findIndex(p=>p.from===id);return counters[data.trips[i-1]?.to]};
-  const resets={};
-  for(const [position,spot] of Object.entries(data.positions)){
-    if(spot.reset===undefined||position==="nest")continue;
-    const x=spot.reset,sh=shade(x,56),bell=stand("h-reset-bell",x,6.4),plate=room.plate(x,GROUND_Y+6,"歸位鈴");
-    resets[position]={x,hide(){sh.setVisible(false);bell.setVisible(false);plate.setVisible(false)}};
-  }
   /* 回信匣：畫在收件管口旁邊，管子接進匣子 */
   const boxSink=data.trips.filter(p=>p.action==="ring").map(p=>data.tiles[p.to])[0];
   let replyBox=null;
   if(boxSink){
     const [x,y]=at(boxSink),side=scr(boxSink.port);
-    /* 管口很低時匣子往上收，不壓到地上的歸位鈴和主角 */
+    /* 管口很低時匣子往上收，不壓到地上的主角 */
     const [bx,by]=side==="e"?[x-34,Math.min(y+6,300)]:side==="w"?[x+34,Math.min(y+6,300)]:side==="s"?[x,y-24]:[x,y+40];
     replyBox=img("h-reply-box",bx,by,5);
     room.plate(bx,by+66,"回信匣");
@@ -421,17 +415,16 @@ function hallPipeView(room,state,cfg){
   /* 人在哪一層（第 7 房）：提示要指的機關在另一層，先指升降台 */
   const tileOfAction=a=>a.startsWith("turn:")?data.tiles[a.slice(5)]:null;
   return {
-    resets,lift,
+    lift,
     /* 升降台已經把球送上去了，再寄一次沒有新結果 */
     missing:(a,st)=>a==="send"&&st.lift==="upper"?true:null,
     thingFor(a,st){
       if(cfg.lift){
         if(a==="walk:upper"||a==="walk:floor"||a==="call")return "lift";
-        const need=tileOfAction(a)?.position||(a==="ring"?"upper":a==="send"||a==="reset"?"floor":null);
+        const need=tileOfAction(a)?.position||(a==="ring"?"upper":a==="send"?"floor":null);
         if(need&&(need==="upper")!==!!room.up)return "lift";
       }
       if(a==="ring")return st.position==="annex"?"ring-b":"ring";
-      if(a==="reset")return st.position==="annex"?"reset-b":"reset";
       return a;
     },
     /* 不是機關的下一步（走過去就好）指哪裡 */
@@ -447,7 +440,7 @@ function hallPipeView(room,state,cfg){
       if(id==="ring")return {glowAt:[x,base-86],why:why(st=>st.step===0?"櫃台還沒收到信，搖鈴也沒有東西可以回。":st.step>1?"甲的回信已經寄出了，現在換乙櫃台。":"現在搖不動。")};
       if(id==="ring-b")return {glowAt:[x,B-70],why:why("乙櫃台還沒收到信，搖鈴也沒有東西可以回。")};
       if(id==="install")return {glowAt:[x,B-70],why:why(st=>st.installed?"管節已經裝好了。":st.hasPipe?"人要站在缺槽下面才裝得上。":"缺一節刻著羽紋的管子。偷信鬼叼回夾層郵道的窩裡了，往右走回去找。")};
-      return {glowAt:[x,B-64],why:()=>"沒有掉出來的球，不用歸位。"};
+      return {glowAt:[x,B-64],why:why("現在還用不到。")};
     },
     change(a,before,after){
       current=after;
@@ -462,10 +455,6 @@ function hallPipeView(room,state,cfg){
         }
         s.tweens.add({targets:h.post,scaleY:{from:h.scale*.9,to:h.scale},duration:180});
         light(after);
-      }else if(a==="reset"){
-        clearLeft();for(const name in windows)litWindow(name,false);
-        const spot=resets[after.position]||resets.floor;zoneSfx("room-reset");s.fxRing(spot.x,B-70,0xffe27a,1.1);
-        if(after.lift)lift?.move(after.lift);
       }else if(a==="install"){
         const [x,y]=at(data.tiles[data.missing.tile]);drawSlot(after);light(after);
         zoneSfx("pipe-turn");s.fxRing(x,y,0xffe27a,1.2);s.fxSpark(x,y,1.4,0xffd98a);room.say0("喀！刻著羽紋的管節裝回去了。");

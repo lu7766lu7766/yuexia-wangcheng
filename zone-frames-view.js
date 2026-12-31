@@ -159,20 +159,19 @@ const FramesView=(()=>{
     return {set,visible(on){view.setVisible(on&&!!shown&&!road);small.setVisible(on);im?.setVisible(on);g?.setVisible(on)}};
   }
 
-  /* 鈴：掛在小石柱上；收回鈴是橘色，歸位鈴是銀白 */
-  function bell(s,x,base,kind){
-    const color=kind==="reset"?0xe2ddf2:0xffa84a;
-    if(s.textures.exists("f-recall-bell")){ /* 同一座鈴；歸位鈴調成冷色，名字寫清楚 */
+  /* 收回鈴：掛在小石柱上，橘色 */
+  function bell(s,x,base){
+    const color=0xffa84a;
+    if(s.textures.exists("f-recall-bell")){
       const im=s.add.image(x,base-4,"f-recall-bell").setOrigin(.5,1).setDisplaySize(46,70).setDepth(6.4);
-      if(kind==="reset")im.setTint(0xb8c8ff);
-      return {name:tag(s,x,base-88,kind==="reset"?"歸位鈴":"收回鈴",{size:15,color:kind==="reset"?"#e6e2f4":"#ffcf94"}),g:im};
+      return {name:tag(s,x,base-88,"收回鈴",{size:15,color:"#ffcf94"}),g:im};
     }
     const g=s.add.graphics().setDepth(6.4);
     g.fillStyle(0x3b4060,1).fillRect(x-20,base-8,40,10);g.fillStyle(0x6f7aa8,1).fillRect(x-3,base-62,6,56);g.fillRect(x-18,base-64,36,5);
     g.fillStyle(color,1);g.fillPoints([{x:x-16,y:base-28},{x:x-12,y:base-52},{x,y:base-58},{x:x+12,y:base-52},{x:x+16,y:base-28}],true);
     g.fillRect(x-19,base-29,38,6);g.fillCircle(x,base-19,4.5);
     g.fillStyle(0xffffff,.45).fillRect(x-8,base-48,4,16);
-    const name=tag(s,x,base-78,kind==="reset"?"歸位鈴":"收回鈴",{size:15,color:kind==="reset"?"#e6e2f4":"#ffcf94"});
+    const name=tag(s,x,base-78,"收回鈴",{size:15,color:"#ffcf94"});
     return {name,g};
   }
 

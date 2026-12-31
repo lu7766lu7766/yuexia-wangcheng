@@ -355,7 +355,6 @@ Object.assign(ZONES.rooms,{
     ambush:{flag:"tower2-fight",mobs:[[420,"skeleton"],[590,"imp"],[760,"gargoyle"]]},
     things:[
       {type:"door",id:"back",x:90,to:"tower1",at:"next",label:"回上一間"},
-      {type:"reset",id:"bell",x:185,resets:["m1","m2","boards"]},
       {type:"mirror",id:"m1",x:300,answer:1,states:[{face:"upleft",to:{x:110,y:240}},{face:"upright",to:{x:640,y:269}},{face:"wall",to:null}]},
       {type:"boards",id:"boards",x:470,y:334},
       {type:"mirror",id:"m2",x:640,base:345,answer:2,states:[{face:"upleft",to:{x:430,y:110}},{face:"upright",to:{x:850,y:100}},{face:"right",to:{x:900,y:269}}]},
@@ -379,7 +378,6 @@ Object.assign(ZONES.rooms,{
       {type:"lamp",id:"lamp",x:200},
       {type:"lift",id:"lift",x1:272,x2:412,low:GROUND_Y,high:345,speed:80,answer:345},
       {type:"mirror",id:"m2",x:342,ride:"lift",answer:2,states:[{face:"wall",to:null},{face:"upleft",to:{x:120,y:130}},{face:"upright",to:{x:765,y:165}}]},
-      {type:"reset",id:"bell",x:500,resets:["m1","m2"]},
       {type:"mirror",id:"m1",x:620,answer:0,states:[{face:"upleft",to:{x:342,y:269}},{face:"right",to:{x:830,y:394}}]},
       {type:"lightstone",id:"eye",x:830,y:394,raise:"lift"},
       {type:"spot",id:"spot-mirror",x:342,y:269},
@@ -562,7 +560,7 @@ Object.assign(ZONE_PARTS,{
     const art=(x,depth)=>{const im=zoneImg(s,"z-crate",x,GROUND_Y+4,H+4,depth,W+4);if(d.wide&&s.textures.exists("z-crate"))im.scaleX*=W/H;return im},im=art(d.slots[d.start],6.3);
     const pool=()=>room.thing(d.pools[t.slot]),lift={ledge,before:9999,step:()=>{},update:()=>{}};
     const place=x=>{t.x=x;im.x=x;ledge.x1=x-W/2;ledge.x2=x+W/2;t.box.left=x-W/2-4;t.box.right=x+W/2+4;t.glowAt[0]=x};
-    /* 停下推到一半的動畫，畫面一定落在程式記的那一格：歸位鈴打斷、掉幀、切頁都一樣 */
+    /* 停下推到一半的動畫，畫面一定落在程式記的那一格：掉幀、切頁都一樣 */
     let slide=null;
     const settle=()=>{slide?.remove();slide=null;t.moving=false;place(d.slots[t.slot])};
     const wobble=text=>{room.say0(text);playSfx("hit",{light:true});s.tweens.add({targets:im,angle:{from:-5,to:5},duration:70,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)})};
@@ -650,7 +648,6 @@ Object.assign(ZONES.rooms,{
     ambush:{flag:"water2-fight",mobs:[[420,"imp"],[500,"skeleton"],[610,"grimoire"]]},
     things:[
       {type:"door",id:"back",x:90,to:"water1",at:"next",label:"回上一間"},
-      {type:"reset",id:"bell",x:180,resets:["pool","crate"]},
       {type:"pipe",id:"pipe",color:"sun",points:[[270,390],[270,200],[500,200],[500,456]],badge:[385,200]},
       {type:"valve",id:"valve",x:270,color:"sun",pools:["pool"]},
       {type:"pool",id:"pool",x1:360,x2:720,color:"sun",full:false,answer:true},
@@ -677,7 +674,6 @@ Object.assign(ZONES.rooms,{
       {type:"sluice",id:"sluice",x:598},
       {type:"pool",id:"right",x1:662,x2:812,full:false,answer:true,dryAfter:"drop"},
       {type:"crate",id:"crate",slots:[430,598,737],pools:["left",null,"right"],start:0,goal:2,answer:2,solveWhen:"float"},
-      {type:"reset",id:"bell",x:165,resets:["left","right","crate"]},
       {type:"plate",id:"plate",x:737,crate:"crate",pool:"right",slot:2},
       {type:"valve",id:"blue",x:858,color:"drop",pools:["right"]},
       {type:"stone",id:"stone",x:940,flag:"water3"},
@@ -823,7 +819,6 @@ Object.assign(ZONES.rooms,{
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"belfry",label:"回前庭"},
       {type:"lamp",id:"lamp",x:1040},
-      {type:"reset",id:"reset",x:720,resets:["lift"]},
       {type:"chest",id:"belfry-chest",x:272,base:345},
       {type:"bell",id:"bell",x:420,art:"sun",label:"日鐘",watch:"lift"},
       {type:"lift",id:"lift",x1:520,x2:655,low:GROUND_Y,high:285,speed:92,delay:1.8,call:true,answer:285},
@@ -871,7 +866,6 @@ Object.assign(ZONES.rooms,{
       {type:"chest",id:"belfry-sky",x:200,base:235},
       {type:"lift",id:"liftA",x1:318,x2:450,low:GROUND_Y,high:295,speed:70,delay:1.8,call:true,answer:295},
       {type:"lift",id:"liftB",x1:462,x2:594,low:295,high:212,home:"high",speed:34,delay:1.8,answer:212},
-      {type:"reset",id:"reset",x:690,resets:["liftA","liftB"]},
       {type:"hourglass",id:"glass",x:760},
       {type:"lamp",id:"lamp",x:880},
       zoneNext(830,"belfry3","belfry2",{base:212,needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",...zoneGuarded("belfry2-fight")})]},
@@ -907,7 +901,6 @@ Object.assign(ZONES.rooms,{
       {type:"lift",id:"lift",x1:296,x2:428,low:GROUND_Y,high:295,speed:90,delay:1.8,call:true,answer:295},
       {type:"bell",id:"bellB",x:545,base:295,art:"moon",label:"月鐘",watch:"span"},
       {type:"far",id:"far",x:700,y:190},
-      {type:"reset",id:"reset",x:660,resets:["lift","span"]},
       {type:"span",id:"span",x1:622,x2:778,top:295,back:560},
       {type:"hourglass",id:"glass",x:740},
       {type:"lamp",id:"lamp",x:1010},
@@ -1015,7 +1008,6 @@ Object.assign(ZONES.rooms,{
       {type:"lift",id:"lift",x1:385,x2:495,low:GROUND_Y,high:240,speed:130,delay:1.8,hold:true,answer:240,lockFlag:"engine1"},
       {type:"mirror",id:"m2",x:440,ride:"lift",parallel:true,front:true,answer:2,states:[{face:"wall",to:null},{face:"upleft",to:{x:240,y:60}},{face:"upright",to:{x:900,y:172}}]},
       {type:"spot",id:"spot-top",x:440,y:164},
-      {type:"reset",id:"reset",x:720,resets:["m1","m2","lift"]},
       {type:"hourglass",id:"glass",x:600},
       {type:"bell",id:"bell",x:840,art:"sun",label:"日鐘",watch:"lift"},
       {type:"lightstone",id:"eye",x:900,y:172,opens:true,keep:true,when:room=>!!room.memo?.rung&&room.thing("lift").ledge.top<=246},
@@ -1038,7 +1030,6 @@ Object.assign(ZONES.rooms,{
     things:[
       {type:"door",id:"back",x:60,to:"engine1",at:"next",label:"回上一間"},
       {type:"mirror",id:"m2",x:230,raise:14,answer:2,states:[{face:"wall",to:null},{face:"upright",to:{x:560,y:120}},{face:"right",to:{x:900,y:380}}]},
-      {type:"reset",id:"reset",x:360,resets:["pool","crate","m1","m2"]},
       {type:"mirror",id:"m1",x:347,base:285,lock:"engine2-chain",answer:2,states:[{face:"wall",to:null},{face:"right",to:{x:640,y:209}},{face:"left",to:{x:230,y:380}}]},
       {type:"chest",id:"engine-chest",x:457,base:285},
       {type:"chain",id:"chain",points:[[492,318],[492,150],[347,150],[347,170]],drop:"engine2-chain",lit:room=>room.thing("plate").pressed()},
@@ -1089,7 +1080,6 @@ Object.assign(ZONES.rooms,{
       {type:"valve",id:"valve",x:790,color:"drop",pools:["pool"]},
       {type:"lightstone",id:"eye0",x:850,y:380,size:40,post:70},
       {type:"bell",id:"bell",x:905,art:"moon",label:"月鐘",watch:"lift",needLit:"eye0"},
-      {type:"reset",id:"reset",x:1015,y:364,resets:["lift","pool","crate","m1","m2"]},
       {type:"hourglass",id:"glass",x:208},
       {type:"stone",id:"stone",x:1075,flag:"engine3"},
       {type:"lightstone",id:"eye",x:1075,y:280,post:0,cover:"engine3-lock",coverAfter:1800,opens:true,keep:true,rideGate:true},

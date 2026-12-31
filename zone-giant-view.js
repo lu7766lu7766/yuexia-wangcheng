@@ -301,20 +301,11 @@ function corePart(room,d){
       if(busy||room.phase==="scene")return false;
       if(Carry.holding()){room.say0("手上還抱著石頭，先放下。");return false}
       const before=state;
-      if(!step("use",mech)){room.say0(def.mechs[mech].isReset?"東西都還在原位。":"現在拉不動。");return false}
+      if(!step("use",mech)){room.say0("現在拉不動。");return false}
       rest=state;keep();room.idle=0;clearBad();
       if(state.lastRun&&state.lastRun!==before.lastRun)play(state.lastRun,before);
       else refresh();
       return true;
-    },
-    reset(mech){
-      if(busy)return;
-      if(done()){room.say0("這裡已經解開了。");return}
-      Carry.cancel();
-      const changed=Object.keys(state.at).filter(id=>state.at[id]!=="home:"+def.items[id].home);
-      for(const id of changed)s.fxDust(items[id].sprite.x,items[id].sprite.y,.8,.6);
-      if(!part.use(mech))return;
-      zoneSfx("room-reset");
     },
     layout,refresh,
     showWrong(slot){wrongSlot=slot;wrongUntil=s.time.now+2600}
@@ -324,7 +315,6 @@ function corePart(room,d){
   const lock=(ms,after)=>{busy=true;room.cutscene(ms,()=>{busy=false;after?.()})};
   function play(run,before){
     wall?.sync(false);
-    if(run.kind==="reset"){refresh();return}
     if(run.status==="sit_back"){sitBack(run);return}
     if(run.status==="power_fail"){powerFail(run);return}
     L.run?.(part,run,before);
@@ -451,15 +441,6 @@ function leverPart(room,d){
     }};
 }
 
-function resetPart(room,d){
-  const s=room.s,board=room.giant;
-  softShadow(s,d.x,GROUND_Y+4,80,14,.6);
-  const im=zoneImg(s,key("reset-bell"),d.x,GROUND_Y+5,82,6.4,54);
-  room.plate(d.x,GROUND_Y-102,"歸位鈴");
-  return {r:50,glowAt:[d.x,GROUND_Y-50],upOnly:true,mark:()=>"seen",
-    use:()=>{s.tweens.add({targets:im,angle:{from:-9,to:9},duration:90,yoyo:true,repeat:2,onComplete:()=>im.setAngle(0)});board.reset(d.mech)}};
-}
-
 /* 解開後叫巨人的地方（對岸、高廊上） */
 function callPart(room,d){
   const s=room.s,board=room.giant,B=d.base;
@@ -522,13 +503,12 @@ function ride(board,f,fromX,toX,land,done){
   if(Math.abs(fromX-f.x)>5){f.setPose("stand");zoneSfx("giant-stand");stride(fromX,T.walk*.7,kneel)}else kneel();
 }
 
-return {key,cutFrame,POSE,figure,corePart,spotPart,leverPart,resetPart,callPart,ride,encode,decode,FLOOR,PART_W,PART_H};
+return {key,cutFrame,POSE,figure,corePart,spotPart,leverPart,callPart,ride,encode,decode,FLOOR,PART_W,PART_H};
 })();
 
 if(typeof Castle!=="undefined"){
   Castle.registerPart("giant-core",GiantView.corePart);
   Castle.registerPart("giant-spot",GiantView.spotPart);
   Castle.registerPart("giant-lever",GiantView.leverPart);
-  Castle.registerPart("giant-reset",GiantView.resetPart);
   Castle.registerPart("giant-call",GiantView.callPart);
 }
