@@ -289,7 +289,7 @@ root.MapThings=function(api,stage){
   function zones(){
     let out="";
     waves().forEach((w,i)=>{
-      const [x1,x2]=w.zone,c=color(i),row=GROUND+8+(i%3)*20;
+      const [x1,x2]=w.zone,c=color(i),low=GROUND+8+(i%3)*20,row=w.y?Math.min(w.y[1]-18,low):low; /* 多層的房間：長條畫在那一層 */
       if(w.y)out+=rect("floor",{x1,x2,y1:w.y[0],y2:w.y[1]},' fill="'+c+'" stroke="'+c+'"');
       out+=rect("zone",{x1,x2,y1:row,y2:row+17},' fill="'+c+'"')+text((x1+x2)/2,row+14,"第 "+(i+1)+" 波出現區","zonename");
     });

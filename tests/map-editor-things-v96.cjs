@@ -105,7 +105,7 @@ test('寶箱、擺設、陷阱：拖得動、加得了、藏得起來；浮在�
   const { page } = await editor(t);
   await goRoom(page, 'rampart');
   await open(page);
-  await stand(page, 1200);
+  await stand(page, 1280); /* 放開的點要離畫面右緣夠遠，不然鏡頭會跟著捲 */
 
   /* 寶箱：沿著石台搬；代號不變 */
   await drag(page, [1740, 130], [1760, 130]);
@@ -115,6 +115,7 @@ test('寶箱、擺設、陷阱：拖得動、加得了、藏得起來；浮在�
   assert.deepEqual(await reds(page), []);
   await drag(page, [1760, 130], [1760, 60]);
   assert.ok((await reds(page)).some(r => /寶箱腳下沒有石台/.test(r)), (await reds(page)).join('｜'));
+  assert.deepEqual((await moves(page))[0].to, { x: 1760, y: 90 });
   await shot(page, 'things-cache-float');
   await press(page, '#me-undo');
 
@@ -171,4 +172,22 @@ test('寶箱、擺設、陷阱：拖得動、加得了、藏得起來；浮在�
   await press(page, '#me-dragtoggle');
   assert.equal(await page.locator('#me-thing-layer').isVisible(), false);
   assert.equal(await page.locator('#me-drag-layer').isVisible(), true);
+});
+
+test('探索場地（城牆外壁）：高處平台上的怪拖得動、上下移會換到上一層或地面', { timeout: 300000 }, async t => {
+  const { page } = await editor(t);
+  await goRoom(page, 'outerwall');
+  await open(page);
+  await stand(page, 1450);
+  const hound = async () => (await wave(page, 2)).mobs[2];
+  assert.deepEqual(await hound(), [1450, 'hound', false, 120]);
+  await drag(page, [1450, 86], [1550, 86]);
+  assert.deepEqual(await hound(), [1550, 'hound', false, 120]);
+  assert.deepEqual(await reds(page), []);
+  await shot(page, 'things-outerwall');
+  await press(page, '#me-odown');
+  assert.deepEqual(await hound(), [1550, 'hound', false, null]);
+  await press(page, '#me-oup');
+  assert.deepEqual(await hound(), [1550, 'hound', false, 120]);
+  assert.deepEqual((await moves(page)).map(e => [e.op, e.at.x, e.to.x, e.to.top]), [['move', 1450, 1550, 120]]);
 });
