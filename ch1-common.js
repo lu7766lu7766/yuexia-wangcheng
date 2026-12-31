@@ -86,7 +86,7 @@ const Ch1Route={
   behind(room){
     const d=room.route?.def;if(!d||!room.entry)return false;
     const [x,y]=room.entry;
-    return d.kind==="fly"?x>=d.fromX&&y<=d.top+8:x>=d.toX;
+    return d.kind==="fly"?x>=d.fromX&&y<=d.top+8&&(!d.within||x<=d.toX):x>=d.toX;
   },
   passed(room){return !!room.route&&(room.route.done||this.behind(room))},
   /* 煞車台：一鍵狼衝鑽出石樑就停住，不會一路衝進後面的密室（手動狼自己走，不管） */

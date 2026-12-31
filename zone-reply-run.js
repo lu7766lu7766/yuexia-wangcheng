@@ -93,18 +93,18 @@ function replyRunRooms(){
           {zone:[2300,2550],mobs:[[1900,"grimoire"],[1650,"inkslime"],[1800,"gargoyle"]]},
           {zone:[1200,1400],mobs:[[700,"inkslime"],[560,"gargoyle"],[500,"quill"]]}]},
         lamp("lamp1",2600),lamp("lamp2",2420),lamp("lamp3",1990),lamp("lamp4",1260),lamp("lamp5",640),
-        {type:"run-wall",id:"wall",x:230,flag:"reply-wall",say:"牆後面是一個往下的洞！"},
+        {type:"run-wall",id:"wall",x:230,flag:"reply-wall",say:"牆後面就是塔頂的屋簷！"},
         candle("a",2960),candle("b",2330),candle("c",1620,250),candle("d",1000),candle("e",520),
         decor("books",2760),decor("books",1140),
         {type:"chest",id:"reply-r3-chest",x:1630,base:250},
         {type:"run-winch",id:"winch",x:530,hatch:"reply-r3",after:"reply-wall",label:"總閘絞盤",
           jam:"絞盤的鐵鍊卡在左邊的裂牆上。先把牆打破。",done:"石頭的連動鬆開了！地板缺口打開，雙層交錯那一頭也通了。"},
         sign("sign-end",760,"↓ 絞盤旁缺口：墨水庫",200)]}),
-    /* 丁（月夜藍，密境）：從洞口掉到屋簷上→沿簷角一路往下→地面兩座擺錘。走到底有寶箱 */
+    /* 丁（月夜藍，密境）：從裂牆走到屋簷上→沿簷角一路往下→地面兩座擺錘。走到底有寶箱 */
     "reply-r4":run("塔頂簷道",2400,"run-bg-rooftops",{
       foes:["quill","grimoire","gargoyle","inkslime"],
       gaps:[{from:1180,to:1340}],
-      steps:[step(2060,2300,140),step(1760,1960,250),step(1440,1640,250),step(1140,1320,360)],
+      steps:[step(2060,2400,140),step(1760,1960,250),step(1440,1640,250),step(1140,1320,360)],
       goal:"目標：沿著屋簷往下，走到盡頭",
       intro:"爬到塔頂了。簷角一階一階往下，下面有擺錘在掃。",
       entry:"to-r3",
@@ -159,9 +159,9 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&ZONES.rooms["reply-1"]&&C
     hole("to-reply5","up","reply-5","to-r2",2500,[2500,GROUND_Y])]);
   Castle.setOpenings("pro-05","reply-r3",[hole("to-reply6","down","reply-6","to-r3",3060,[2900,GROUND_Y]),
     hole("to-ink","down","reply-6","from-r3",420,[560,GROUND_Y],{w:130,oneWay:true,...lid("reply-r3","地板蓋關著。拉旁邊的總閘絞盤才會打開。")}),
-    hole("to-r4","down","reply-r4","to-r3",105,[230,GROUND_Y],{w:130})]);
+    edge("to-r4","left","reply-r4","to-r3",{toX:2310,toY:140})]);
   ZONES.rooms["reply-r3"].alias={"to-reply8":"to-ink"};
-  Castle.setOpenings("pro-05","reply-r4",[hole("to-r3","up","reply-r3","to-r4",2180,[2180,140])]);
+  Castle.setOpenings("pro-05","reply-r4",[edge("to-r3","right","reply-r3","to-r4",{y:140,land:[2290,140],toX:90,toY:GROUND_Y})]);
   /* 3、4、7 變成支線：在門口直接寫清楚往哪裡走 */
   ZONES.rooms["reply-6"].things.push({type:"zone-sign",id:"sign-r3",x:697,y:110,text:"↑ 缺口：飛頁長廊"});
   ZONES.rooms["reply-4"].things.push({type:"run-reward",id:"reply-4-chest",x:430,flag:"reply-4"});

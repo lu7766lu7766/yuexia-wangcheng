@@ -281,13 +281,13 @@ const hallRight=flag=>({type:"hall-door",id:"exit",x:1136,flag});
 function hallRooms(){
   return {
     "hall-1":hallPlainRoom("收發前廳","h-bg-front",[
-      {type:"zone-sign",id:"sign-trunk",x:440,y:290,text:"往上：中央主幹"},
-      {type:"hall-npc",id:"chief",x:600},
-      {type:"hall-box",id:"box",x:760},
+      {type:"zone-sign",id:"sign-trunk",x:900,y:290,text:"往上：中央主幹"},
+      {type:"hall-npc",id:"chief",x:300},
+      {type:"hall-box",id:"box",x:460},
       {type:"door",id:"to-guard",x:900,to:"hall-9",at:"back",label:"守衛房",ready:room=>room.opened("hall-8"),readyMsg:"守衛門鎖著。兩個櫃台都收到回信，它才會開。"},
-      {type:"chest",id:"hall-post-chest",x:700,base:GROUND_Y-230}
-    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:645,x2:755,top:GROUND_Y-230}],
-      steps:[{x1:175,x2:355,top:360,mat:"brass"},{x1:60,x2:235,top:250,mat:"brass"},{x1:170,x2:350,top:140,mat:"brass"}], /* v95 左上石台跳回中央主幹 */
+      {type:"chest",id:"hall-post-chest",x:150,base:GROUND_Y-230}
+    ],{width:1580,padR:250,earlyFight:true,mobs:[[1140,"imp"],[1295,"gargoyle"]],platforms:[{x1:95,x2:205,top:GROUND_Y-230}],
+      steps:[{x1:630,x2:810,top:360,mat:"brass"},{x1:515,x2:690,top:250,mat:"brass"},{x1:625,x2:805,top:140,mat:"brass"}], /* v95 中間的石台跳回中央主幹 */
       goal:w=>S.lit.includes("pro-02")?"目標：公告信通了，到處看看或跳上石台回主幹":w.solved.includes("hall-8")?"目標：到守衛房找偷信鬼"
         :w.solved.includes("hall-2")?"目標：往右走，把送信管接完":"目標：往右走，進直管間",
       intro:w=>S.lit.includes("pro-02")?"公告信又能寄到了。":w.solved.includes("hall-8")?"兩個櫃台都回信了，守衛門開了。"
@@ -388,7 +388,7 @@ if(typeof Castle!=="undefined"&&typeof PuzzlePipes!=="undefined"&&typeof ZONES!=
     rooms:Object.fromEntries(Object.entries(rooms).map(([key,[name,g,bg,extra]])=>[key,{name,grid:g,bg:bg||"h-bg-pipe",ledge:"brass",built:true,width:ZONES.rooms[key]?.width,...extra}])),
     openings:{
       /* 主幹、城門守衛廳和大廳的方格不相鄰，用門接；回程開口在 trunk.js 與 zones.js 的城門分區 */
-      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"hole",x:285,land:[440,GROUND_Y]}),
+      "hall-1":[edge("to-hall2","right","hall-2","to-hall1"),edge("to-trunk","up","trunk-hall","to-hall1",{pass:"hole",x:740,land:[880,GROUND_Y]}),
         edge("to-square","left","square","to-hall",{y:GROUND_Y,ready:()=>S.lit.includes("pro-01"),needMsg:"城門的考驗還沒過，這條路走不通。"}),edge("to-guard","down","hall-9","to-hall1",{kind:"door",need:"hall-8"})],
       "hall-2":[edge("to-hall1","left","hall-1","to-hall2"),edge("to-hall3","right","hall-3","to-hall2",{need:"hall-2"})],
       "hall-3":[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall4","right","hall-4","to-hall3",{need:"hall-3"})],

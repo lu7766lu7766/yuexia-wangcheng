@@ -63,12 +63,12 @@ function sortRunRooms(){
         {type:"chest",id:"sort-r2-chest",x:1170,base:250},
         {type:"run-tablet",id:"tablet",x:2330,title:"管線畫板",lines:["畫板上畫著一封蓋黃印的信：缺了一角。","黃印是自己這邊的問題：檢查自己的信，補好再寄。"]},
         sign("sign-end",290,"↓ 缺口：停擺的機器（下去就上不來）")]}),
-    /* 丙（廢件暗綠）：由右往左。輸送帶推著跑→腳下廢件接連崩落兩段。左端裂牆後面是丁 */
+    /* 丙（廢件暗綠）：底稿由右往左寫，接線前翻面成由左往右。輸送帶推著跑→腳下廢件接連崩落兩段。盡頭裂牆後面是丁 */
     "sort-r3":run("廢件輸送道",3200,{
       foes:["mimic","clockwork","imp","skeleton","gargoyle"],
       gaps:[{from:1900,to:2420},{from:980,to:1500}],
       steps:[step(2440,2540,360),step(1730,1840,360),step(1540,1680,250),step(340,500,360),step(540,700,250),step(340,500,140)],
-      goal:"目標：衝過廢件堆，踩左邊的石台跳進天花板缺口",
+      goal:"目標：衝過廢件堆，踩右邊的石台跳進天花板缺口",
       intro:"帶子還在轉，踩上去就被帶著跑。裂開的廢件板撐不住人，別停。",
       entry:"to-sort6",
       things:[
@@ -85,18 +85,18 @@ function sortRunRooms(){
         {type:"run-crumble",id:"c2",x1:2060,x2:2160},
         {type:"run-crumble",id:"c3",x1:1320,x2:1420},
         {type:"run-crumble",id:"c4",x1:1130,x2:1230},
-        {type:"run-wall",id:"wall",x:240,flag:"sort-wall",say:"牆後面是一個往下的洞！"},
+        {type:"run-wall",id:"wall",x:240,flag:"sort-wall",say:"牆後面有路，月光從那頭照進來！"},
         candle("a",2860),candle("b",2490,360),candle("c",1610,250),candle("d",760),
         decor("big-gear",2980,0,.34),decor("big-gear",1520,0,.26),decor("brazier",960),
         ...[[2900,1,1],[2700,1.15,0],[1760,.8,1],[900,1,1],[760,.7,0],[330,1.2,0]].map(([x,k,flip])=>({type:"b-scrap",id:"scrap"+x,x,k,flip,kind:"gears"})),
         ...[[2880,170],[2470,130],[2150,250],[1720,150],[1200,270],[880,140],[420,200]].map(([x,len])=>({type:"b-scrap",id:"chain"+x,x,len,kind:"chain"})),
         {type:"chest",id:"sort-r3-chest",x:1625,base:250},
         sign("sign-end",640,"↑ 缺口：總分揀台",120)]}),
-    /* 丁（月光藍，密境）：從洞口掉下來→三段高台一路往下→地面兩座擺錘。走到底有寶箱（旁邊的郵筒不太對勁） */
+    /* 丁（月光藍，密境）：從高台走進來→三段高台一路往下→地面兩座擺錘。走到底有寶箱（旁邊的郵筒不太對勁） */
     "sort-r4":run("鐘擺天井",2400,{
       foes:["clockwork","imp","skeleton","mimic","gargoyle"],
       gaps:[{from:760,to:920}],
-      steps:[step(2060,2300,140),step(1800,1940,250),step(1520,1660,360)],
+      steps:[step(2060,2400,140),step(1800,1940,250),step(1520,1660,360)],
       goal:"目標：一路往下，走到天井最深處",
       intro:"月光從上面照下來。大鐘擺一下一下地掃，看準了跳過去。",
       entry:"to-r3",
@@ -117,6 +117,8 @@ function sortRunRooms(){
 
 if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&ZONES.rooms["sort-1"]&&Castle.parts["b-mood"]){
   Object.assign(ZONES.rooms,sortRunRooms());
+  /* v95 方向照大地圖：廢信坑在左下、總分揀台在右上、鐘擺天井在右邊，所以這兩間左右翻面 */
+  for(const key of ["sort-r3","sort-r4"])ZONES.rooms[key]=mirrorRoom(ZONES.rooms[key]);
   const zone=Castle.zone("pro-04");
   zone.textures["run-bg-clockhall"]="assets/hd94/bg/clockhall.webp";
   /* 存檔與密語照這個順序記：只能往後接 */
@@ -135,25 +137,20 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&ZONES.rooms["sort-1"]&&Ca
   rewire("sort-3","to-2",{to:"sort-r1",at:"to-3"});
   /* 乙掉進停擺的機器、丙爬上總分揀台：都是單向，接收的那一頭只有鐵柵，不會再掉回去 */
   rewire("sort-5",null,null,[hole("to-r2","up","sort-r2","to-sort5",240,[320,GROUND_Y],{arriveOnly:true,needMsg:"這個缺口只能從上面下來，跳不回去。"})]);
-  rewire("sort-6",null,null,[hole("to-r3","up","sort-r3","to-sort6",245,[300,GROUND_Y],{need:"sort-ambush",needMsg:"天花板的鐵柵還鎖著。打退廢信堆裡的小鬼，它才會開。"})]);
+  rewire("sort-6",null,null,[hole("to-r3","up","sort-r3","to-sort6",925,[870,GROUND_Y],{need:"sort-ambush",needMsg:"天花板的鐵柵還鎖著。打退廢信堆裡的小鬼，它才會開。"})]);
   rewire("sort-8",null,null,[hole("to-r3","down","sort-r3","to-sort8",160,[320,GROUND_Y],{w:130,arriveOnly:true,needMsg:"這道鐵柵只能從下面頂上來。"})]);
-  /* 總管打贏後，守衛房右邊的地板蓋滑開，掉回蒸汽長廊（往前面繞回來的環）。對戰中蓋子關著。
-     手機的跳、攻擊鍵在最右下角，缺口放在鍵的左邊才看得到 */
-  rewire("sort-9",null,null,[hole("short-sort","down","sort-r2","short-sort",940,[820,GROUND_Y],{w:120,oneWay:true,short:"trunk",setFlag:"sort-short",
-    ready:()=>S.lit.includes("pro-04")||!!Castle.world().zones["pro-04"]?.solved?.includes("sort-short"),needMsg:"這塊地板蓋扣得很緊。打贏骨頭總管，它才會滑開。"})]);
   Castle.setOpenings("pro-04","sort-r1",[edge("to-2","right","sort-2","to-3"),edge("to-3","left","sort-3","to-2"),
     hole("to-r2","up","sort-r2","to-r1",870,[1000,140])]);
   Castle.setOpenings("pro-04","sort-r2",[hole("to-r1","down","sort-r1","to-r2",2480,[2300,GROUND_Y]),
-    hole("to-sort5","down","sort-5","to-r2",110,[300,GROUND_Y],{oneWay:true}),
-    hole("short-sort","up","sort-9","short-sort",2200,[2200,360],{arriveOnly:true,needMsg:"這個缺口只能從上面下來，跳不回去。"})]);
-  Castle.setOpenings("pro-04","sort-r3",[hole("to-sort6","down","sort-6","to-r3",3060,[2920,GROUND_Y]),
-    hole("to-sort8","up","sort-8","to-r3",420,[560,GROUND_Y],{oneWay:true}),
-    hole("to-r4","down","sort-r4","to-r3",105,[230,GROUND_Y],{w:130})]);
-  Castle.setOpenings("pro-04","sort-r4",[hole("to-r3","up","sort-r3","to-r4",2180,[2180,140])]);
-  /* 廢信坑左邊的石台：小鬼打退後才從牆裡伸出來，往上接廢件輸送道 */
+    hole("to-sort5","down","sort-5","to-r2",110,[300,GROUND_Y],{oneWay:true})]);
+  Castle.setOpenings("pro-04","sort-r3",[hole("to-sort6","down","sort-6","to-r3",140,[280,GROUND_Y]),
+    hole("to-sort8","up","sort-8","to-r3",2780,[2640,GROUND_Y],{oneWay:true}),
+    edge("to-r4","right","sort-r4","to-r3",{toX:90,toY:140})]);
+  Castle.setOpenings("pro-04","sort-r4",[edge("to-r3","left","sort-r3","to-r4",{y:140,land:[110,140],toX:3110,toY:GROUND_Y})]);
+  /* 廢信坑右邊的石台：小鬼打退後才從牆裡伸出來，往上接廢件輸送道 */
   const out={when:"sort-ambush",mat:"iron"};
-  (ZONES.rooms["sort-6"].steps||=[]).push({x1:150,x2:310,top:360,...out},{x1:360,x2:520,top:250,...out},{x1:170,x2:330,top:140,...out});
+  (ZONES.rooms["sort-6"].steps||=[]).push({x1:860,x2:1020,top:360,...out},{x1:650,x2:810,top:250,...out},{x1:840,x2:1000,top:140,...out});
   /* 3、4、7 變成支線：在門口直接寫清楚往哪裡走 */
-  ZONES.rooms["sort-6"].things.push({type:"zone-sign",id:"sign-r3",x:440,y:120,text:"↑ 缺口：廢件輸送道"});
+  ZONES.rooms["sort-6"].things.push({type:"zone-sign",id:"sign-r3",x:730,y:120,text:"↑ 缺口：廢件輸送道"});
   ZONES.rooms["sort-4"].things.push({type:"run-reward",id:"sort-4-chest",x:985,flag:"sort-4"});
 }

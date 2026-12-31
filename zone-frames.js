@@ -1010,8 +1010,8 @@
       "frames-7":[edge("to-f6","down","frames-6","to-f7",{pass:"hole",x:200,w:100,land:[310,GROUND_Y]}),
         edge("to-f8","right","frames-8","to-f7",{need:"frames-7",grate:true,needMsg:"出口鎖還沒打開，要找鑰匙。"})],
       "frames-8":[edge("to-f7","left","frames-7","to-f8"),
-        edge("to-guard","left","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230})],
-      "frames-9":[edge("back","right","frames-8","to-guard",{kind:"door"})],
+        edge("to-guard","up","frames-9","back",{kind:"door",x:LAYOUT["8"].ox+190,y:230})],
+      "frames-9":[edge("back","down","frames-8","to-guard",{kind:"door"})],
       "frames-10":[edge("to-f1","down","frames-1","to-f10",{pass:"hole",x:200,w:100,land:[360,GROUND_Y]})]
     },
     extra:{

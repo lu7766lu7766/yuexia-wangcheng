@@ -131,17 +131,17 @@ function sortRooms(){
       intro:w=>S.lit.includes("pro-04")?"回信又看得懂了。":w.solved.includes("sort-8")?"信全分對了，守衛門開了。"
         :w.solved.includes("sort-2")?"分信的帶子接到一半了。卡住就找分揀長問問。":"回信堆成山了，分揀長忙不過來。"}),
     "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
-      {type:"sort-heap",id:"heap-a",x:380,k:.9},
-      {type:"sort-vent",id:"to-secret",x:707.5,top:200},
-      {type:"sort-heap",id:"heap-b",x:1060,k:.8}
-    ],{entry:"to-5",platforms:[{x1:795,x2:995,top:230}],
-      /* v93 真的化蝠落上 y230 平台後才伸出 y130 上行石台，通往 x850～990 頂口 */
-      steps:[{x1:835,x2:1005,top:130,when:room=>room.routeDone("sort-flight"),mat:"iron"}],
-      abilityPickup:{key:"bat",first:"airJump",nextText:"石座又升起來了，這次是一對翅膀！",x:560,ready:room=>room.opened("sort-ambush"),
-        riseText:"廢信堆旁的石座升起來了！",hint:"石座的紋樣暗著。化成蝠，飛到右邊高台上的羽翼記號。"},
-      abilityRoute:{id:"sort-flight",key:"bat",kind:"fly",fromX:795,toX:995,top:230,markX:826,markY:168,safeBefore:640,safeAfter:930,
+      {type:"sort-heap",id:"heap-a",x:560,k:.9},
+      {type:"sort-vent",id:"to-secret",x:480,top:200},
+      {type:"sort-heap",id:"heap-b",x:110,k:.8}
+    ],{entry:"to-5",platforms:[{x1:215,x2:415,top:230}],
+      /* v93 真的化蝠落上 y230 平台後才伸出 y130 上行石台，通往 x225～365 頂口 */
+      steps:[{x1:210,x2:380,top:130,when:room=>room.routeDone("sort-flight"),mat:"iron"}],
+      abilityPickup:{key:"bat",first:"airJump",nextText:"石座又升起來了，這次是一對翅膀！",x:640,ready:room=>room.opened("sort-ambush"),
+        riseText:"廢信堆旁的石座升起來了！",hint:"石座的紋樣暗著。化成蝠，飛到左邊高台上的羽翼記號。"},
+      abilityRoute:{id:"sort-flight",key:"bat",kind:"fly",fromX:215,toX:415,within:true,top:230,markX:384,markY:168,safeBefore:560,safeAfter:290,
         reason:"上面的缺口還沒打開，先化蝠飛到高台的羽翼記號。",where:"石座在廢信坑裡，打退怪物就升起來。",doneText:"羽翼記號亮了！上面的石台伸出來了，跳上去就是共用帶。"},
-      ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，路才打得開。",mobs:[[520,"imp"],[680,"skeleton"],[860,"imp"]]},
+      ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，路才打得開。",mobs:[[650,"imp"],[490,"skeleton"],[310,"imp"]]},
       goal:(w,room)=>!w.solved.includes("sort-ambush")?"目標：打退怪物":room.routeDone("sort-flight")?"目標：踩著石台跳進上面的缺口"
         :abilityUsable("bat")?"目標：化蝠飛到高台的羽翼記號":room.pickupGoal(),intro:"廢信堆得比人還高。高處有個缺口和一個通風口。"}),
     "sort-10":sortPlainRoom("密室","s-bg-front",[
@@ -240,13 +240,13 @@ if(typeof Castle!=="undefined"&&typeof PuzzleBelts!=="undefined"&&typeof ZONES!=
     openings:{
       /* 第一層向西前進（sort-1↔2…5↔6），sort-1 右緣接主幹西翼高台 y256 */
       "sort-1":[edge("to-2","left","sort-2","to-1"),edge("to-trunk","right","trunk-west","to-sort1",{y:GROUND_Y,arch:false}),
-        edge("to-guard","down","sort-9","to-sort1",{kind:"door",need:"sort-8"})],
+        edge("to-guard","up","sort-9","to-sort1",{kind:"door",need:"sort-8"})],
       "sort-2":[edge("to-1","right","sort-1","to-2"),edge("to-3","left","sort-3","to-2",{need:"sort-2"})],
       "sort-3":[edge("to-2","right","sort-2","to-3"),edge("to-4","left","sort-4","to-3",{need:"sort-3"})],
       "sort-4":[edge("to-3","right","sort-3","to-4"),edge("to-5","left","sort-5","to-4",{need:"sort-4"})],
       "sort-5":[edge("to-4","right","sort-4","to-5"),edge("to-6","left","sort-6","to-5",{need:"sort-5"})],
-      "sort-6":[edge("to-5","right","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{pass:"hole",x:920,w:140,land:[930,230],need:"sort-ambush",needRoute:"sort-flight"}),
-        edge("to-secret","up","sort-10","to-6",{pass:"flight",ability:"bat",x:707.5,w:95,y:230,land:[660,GROUND_Y]})],
+      "sort-6":[edge("to-5","right","sort-5","to-6"),edge("to-7","up","sort-7","to-6",{pass:"hole",x:295,w:140,land:[290,230],need:"sort-ambush",needRoute:"sort-flight"}),
+        edge("to-secret","up","sort-10","to-6",{pass:"flight",ability:"bat",x:480,w:95,y:230,land:[530,GROUND_Y]})],
       "sort-7":[edge("to-6","down","sort-6","to-7",{pass:"hole",x:130,w:100,land:[230,GROUND_Y]}),
         edge("to-8","right","sort-8","to-7",{need:"sort-7"})],
       "sort-8":[edge("to-7","left","sort-7","to-8"),edge("to-guard","right","sort-9","to-sort8",{need:"sort-8"})],

@@ -127,7 +127,7 @@ function mapRunRooms(){
       steps:[step(420,700,160),step(740,860,250),step(920,1040,360),step(1400,1520,360),step(1580,1700,250),
         step(1760,1900,160),step(1930,2030,250),step(2060,2200,160),step(2260,2360,250),step(2420,2520,360),
         step(2560,2720,250),step(2620,2780,140)], /* v95 右端跳回補橋總站 */
-      goal:"目標：爬下豎坑，走到最右邊跳上石台",
+      goal:"目標：爬下豎坑，走到最左邊跳上石台",
       intro:"坑裡都是蛛網，蜘蛛會從頭上掉下來。一層一層往下走。",
       things:[
         {type:"run-veil",id:"veil",tint:0x3a0852,alpha:.44,fog:0xc664e6,fogAlpha:.44},
@@ -171,6 +171,8 @@ if(typeof Castle!=="undefined")for(const [type,part] of [["run-stars",runStarsPa
 /* 舊房的程式缺任何一支就整個不改接 */
 if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3","map-4","map-5","map-6","map-8"].every(k=>ZONES.rooms[k])){
   Object.assign(ZONES.rooms,mapRunRooms());
+  /* v95 方向照大地圖：伏擊坑在右上、補橋總站在左上、觀星露台在右邊，所以這兩間左右翻面 */
+  for(const key of ["map-r3","map-r4"])ZONES.rooms[key]=mirrorRoom(ZONES.rooms[key]);
   const zone=Castle.zone("pro-03");
   for(const id of ["deepmine","rooftops"])MAP_TEX["m-bg-"+id]=zone.textures["m-bg-"+id]="assets/hd94/bg/"+id+".webp";
   MAP_TEX["z-chest-shut"]=zone.textures["z-chest-shut"]="assets/hd83/chest-shut.webp"; /* 支線門口的寶箱剪影 */
@@ -211,7 +213,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&["map-1","map-2","map-3",
     hole("to-map8","down","map-8","short-map",3100,[2960,GROUND_Y],{ready:mapShortcutOpen,needMsg:"鐵柵鎖著：要從補橋總站那一邊打通。"})]);
   Castle.setOpenings("pro-03","map-r2",[hole("to-r1","down","map-r1","to-r2",150,[290,GROUND_Y]),
     hole("to-map5","down","map-5","to-r2",3050,[2930,GROUND_Y])]);
-  Castle.setOpenings("pro-03","map-r3",[hole("to-map6","up","map-6","to-r3",500,[640,160],{y:160}),
-    hole("to-map8","up","map-8","to-r3",2700,[2580,GROUND_Y]),edge("to-r4","left","map-r4","to-r3",at(2320))]);
-  Castle.setOpenings("pro-03","map-r4",[edge("to-r3","right","map-r3","to-r4",at(90))]);
+  Castle.setOpenings("pro-03","map-r3",[hole("to-map6","up","map-6","to-r3",2300,[2160,160],{y:160}),
+    hole("to-map8","up","map-8","to-r3",100,[220,GROUND_Y]),edge("to-r4","right","map-r4","to-r3",at(80))]);
+  Castle.setOpenings("pro-03","map-r4",[edge("to-r3","left","map-r3","to-r4",at(2710))]);
 }

@@ -471,6 +471,30 @@ function runTabletPart(room,d){
   return {r:92,mark:()=>read?"seen":"new",use:()=>{read=true;room.say(d.title||"畫板","assets/hd73/hall-face.webp",d.lines)}};
 }
 
+/* 整間跑圖房左右翻面（石台、坑、怪、機關、燈光一起翻），用在出口方向要跟大地圖一致的時候。
+   開口不在房間資料裡，接線時用翻面後的 x 寫；寫著左右的文字要自己改 */
+function mirrorRoom(def){
+  const W=def.width,x=v=>W-v,span=o=>({...o,x1:x(o.x2),x2:x(o.x1)}),mob=([v,...rest])=>[x(v),...rest];
+  const flip=t=>{
+    const o=Number.isFinite(t.x1)&&Number.isFinite(t.x2)?span(t):{...t};
+    if(Number.isFinite(t.x))o.x=x(t.x);
+    if(t.xs)o.xs=t.xs.map(x);
+    if(Number.isFinite(t.to?.x))o.to={...t.to,x:-t.to.x}; /* 移動台的 to.x 是位移 */
+    if(t.waves)o.waves=t.waves.map(w=>({...w,zone:[x(w.zone[1]),x(w.zone[0])],mobs:w.mobs.map(mob)}));
+    if(t.glows)o.glows=t.glows.map(mob);
+    if(t.beams)o.beams=t.beams.map(x);
+    if(Number.isFinite(t.giant))o.giant=x(t.giant);
+    if(Number.isFinite(t.moon?.x))o.moon={...t.moon,x:x(t.moon.x)};
+    if(t.type==="run-webs")o.at=t.at.map(([v,y,r,f])=>[x(v),y,r,!f]);
+    if(t.type==="b-belt")o.dir=-(t.dir??-1);
+    if(t.type==="b-scrap")o.flip=!t.flip;
+    return o;
+  };
+  return {...def,gaps:(def.gaps||[]).map(g=>({...g,from:x(g.to),to:x(g.from)})),
+    platforms:(def.platforms||[]).map(span),...(def.steps?{steps:def.steps.map(span)}:{}),...(def.mobs?{mobs:def.mobs.map(mob)}:{}),
+    things:def.things.map(flip)};
+}
+
 if(typeof Castle!=="undefined")
   for(const [type,part] of [["run-course",runCoursePart],["run-crumble",runCrumblePart],["run-mover",runMoverPart],["run-blade",runBladePart],
     ["run-spikes",runSpikesPart],["run-lamp",runLampPart],["run-wall",runWallPart],["run-decor",runDecorPart],["run-peek",runPeekPart],["run-reward",runRewardPart],["run-tablet",runTabletPart]])
