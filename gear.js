@@ -21,10 +21,10 @@ const GEAR=[
  {id:"o5",slot:"outfit",rare:2,name:"翠金學者袍",icon:"hd78/i-o5",room:"pro-02",good:"魔法 +50%、耗魔 −30%",dye:[132,.95,1.15],mod:{magic:1.5,cost:.7}},
  {id:"o6",slot:"outfit",rare:1,name:"薄荷巡夜服",dir:"hd78",drop:{imp:1.5},good:"移動 +10%、擊倒回 4 魔力",dye:[165,.75,1.35],mod:{speed:1.1,killMp:4}},
  {id:"o7",slot:"outfit",rare:1,name:"鐵灰重衣",dir:"hd78",drop:{gargoyle:2},good:"受到傷害 −22%",bad:"移動 −8%",dye:[215,.1,1.05],mod:{taken:.78,speed:.92}},
- {id:"o8",slot:"outfit",rare:2,name:"星空學士袍",dir:"hd78",drop:{grimoire:1},good:"每秒回魔 +5、魔法 +15%",bad:"生命 −10%",dye:[232,1.35,.85],mod:{regen:5,magic:1.15,hp:.9}},
+ {id:"o8",slot:"outfit",rare:2,name:"星空學士袍",dir:"hd78",drop:{grimoire:1},good:"每秒回魔 +5、魔法 +15%",bad:"生命 −10%",dye:[232,1.35,.85],hat:"scholar",mod:{regen:5,magic:1.15,hp:.9}},
  {id:"o9",slot:"outfit",rare:2,name:"玫瑰鬥士裝",dir:"hd78",drop:{skeleton:1},good:"生命低於四成時攻擊 +45%",dye:[338,1.05,1.1],mod:{rage:.45}},
  {id:"o10",slot:"outfit",rare:2,name:"黃小鴨雨衣",dir:"hd78",drop:{imp:.75},good:"被打時五次有一次「呱！」滑開",dye:[50,1.15,2.5],hat:"duck",mod:{dodge:.2}},
- {id:"o11",slot:"outfit",rare:3,name:"白金禮服",dir:"hd78",drop:{"pro-05":20,boss:4},good:"攻擊 +15%、擊倒回 6 生命",dye:[48,.16,1.95],mod:{atk:1.15,killHp:6}},
+ {id:"o11",slot:"outfit",rare:3,name:"白金禮服",dir:"hd78",drop:{"pro-05":20,boss:4},good:"攻擊 +15%、擊倒回 6 生命",dye:[48,.16,1.95],hat:"tophat",mod:{atk:1.15,killHp:6}},
  {id:"b0",slot:"boots",rare:0,name:"旅靴",icon:"hd78/i-b0",base:true,good:"走慣長路的靴子",mod:{}},
  {id:"b-moon",slot:"boots",rare:2,name:"月影之靴",icon:"hd78/i-b-moon",how:"從城裡的石座",owned:()=>airJumpEarned(),good:"移動 +20%",tone:0xbfd8ff,mod:{speed:1.2}},
  {id:"b-wind",slot:"boots",rare:1,name:"疾風羽靴",icon:"hd78/i-b-wind",drop:{imp:2},good:"移動 +30%",bad:"受到傷害 +10%",tone:0x8dffc4,mod:{speed:1.3,taken:1.1}},
@@ -49,7 +49,7 @@ const GEAR=[
  {id:"a-wind",slot:"aura",rare:1,name:"疾風光環",dir:"hd78",drop:{imp:1.5},good:"重擊喘息 −20%",tone:0x9dffd0,mod:{rest:.8}},
  {id:"a-blood",slot:"aura",rare:2,name:"緋月光環",dir:"hd78",drop:{skeleton:1},good:"擊倒回 5 生命",tone:0xff5a6e,mod:{killHp:5}},
  {id:"a-star",slot:"aura",rare:2,name:"星塵光環",dir:"hd78",drop:{grimoire:1},good:"魔法 +30%",tone:0xb9a2ff,mod:{magic:1.3}},
- {id:"a-crown",slot:"aura",rare:3,name:"雲王之冠",dir:"hd78",drop:{"pro-01":20,boss:4},good:"攻擊 +12%、生命 +15%、受傷 −8%",tone:0xffe9a0,mod:{atk:1.12,hp:1.15,taken:.92}},
+ {id:"a-crown",slot:"aura",rare:3,name:"雲王之冠",dir:"hd78",drop:{"pro-01":20,boss:4},good:"攻擊 +12%、生命 +15%、受傷 −8%",tone:0xffe9a0,hat:"crown",mod:{atk:1.12,hp:1.15,taken:.92}},
  {id:"a-compass",slot:"aura",rare:3,name:"尋寶星盤",dir:"hd78",drop:{"pro-03":20,boss:4},good:"掉寶機率 ×1.5、每秒回魔 +2",tone:0x7fe0ff,mod:{luck:.5,regen:2}},
  /* v84 大地圖探索里程碑（50／80／100%）：在地圖頁領，每檔限一次，領過記在 castle.rewards；圖示暫時借用 */
  {id:"c-scout",slot:"charm",rare:1,name:"引路螢",icon:"hd84/i-c-scout",how:"序章地圖探索到 50%",owned:()=>castleReward("pro:50"),good:"移動 +8%、戰鬥經驗 +10%",tone:0xbfff9a,mod:{speed:1.08,xp:.1}},
@@ -83,14 +83,14 @@ const GEAR=[
  /* ---- v90 第 1 章石骨迴廊（代號只往後加）。圖示在 assets/hd90/gear ---- */
  /* 疊石庭 */
  {id:"a-cairn",slot:"aura",rare:3,name:"疊石基環",ch:"ch1",icon:"hd90/gear/i-a-cairn",drop:{"ch1-stack":20},good:"生命 +20%、受傷 −10%、被打時反彈",tone:0xd8cfb4,mod:{hp:1.2,taken:.9,thorn:.8}},
- {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd90/gear/i-o13",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],mod:{taken:.8,rest:.85}},
+ {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd90/gear/i-o13",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],hat:"mason",mod:{taken:.8,rest:.85}},
  {id:"b-cobble",slot:"boots",rare:2,name:"碎石綁腿",ch:"ch1",icon:"hd90/gear/i-b-cobble",how:"第一次打贏「疊石庭」守衛",good:"跳起來攻擊 +25%、移動 +8%",tone:0xcbbfa0,mod:{air:.25,speed:1.08}},
  /* 懸門畫廊 */
  {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd90/gear/i-c-nameplate",drop:{"ch1-frames":20},good:"暴擊 +8%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.08,cost:.8,xp:.15}},
  {id:"o14",slot:"outfit",rare:2,name:"畫廊守夜衣",ch:"ch1",icon:"hd90/gear/i-o14",how:"第一次打贏「懸門畫廊」守衛",good:"移動 +8%、被打時偶爾滑開",dye:[190,.55,1.05],mod:{speed:1.08,dodge:.12}},
  {id:"a-gild",slot:"aura",rare:2,name:"鎏金畫框",ch:"ch1",icon:"hd90/gear/i-a-gild",how:"第一次打贏「懸門畫廊」守衛",good:"魔法 +20%、每秒回魔 +2",tone:0xf0d27a,mod:{magic:1.2,regen:2}},
  /* 石巨人之廳 */
- {id:"o15",slot:"outfit",rare:3,name:"石衛重鎧",ch:"ch1",icon:"hd90/gear/i-o15",drop:{"ch1-giant":20},good:"攻擊 +8%、生命 +20%、受傷 −20%",bad:"移動 −6%",dye:[40,.2,1.35],mod:{atk:1.08,hp:1.2,taken:.8,speed:.94}},
+ {id:"o15",slot:"outfit",rare:3,name:"石衛重鎧",ch:"ch1",icon:"hd90/gear/i-o15",drop:{"ch1-giant":20},good:"攻擊 +8%、生命 +20%、受傷 −20%",bad:"移動 −6%",dye:[40,.2,1.35],hat:"stonehelm",mod:{atk:1.08,hp:1.2,taken:.8,speed:.94}},
  {id:"b-colossus",slot:"boots",rare:2,name:"巨足石靴",ch:"ch1",icon:"hd90/gear/i-b-colossus",how:"第一次打贏「石巨人之廳」守衛",good:"生命 +15%、受傷 −10%、重擊喘息 −15%",bad:"移動 −5%",tone:0xb9ac92,mod:{hp:1.15,taken:.9,rest:.85,speed:.95}},
  {id:"c-core",slot:"charm",rare:2,name:"爐心石靈",ch:"ch1",icon:"hd90/gear/i-c-core",how:"第一次打贏「石巨人之廳」守衛",good:"攻擊 +10%、破盾更快",tone:0xffb46a,mod:{atk:1.1,shield:1.15}},
  /* 第 1 章地圖探索 50／80／100%（在地圖頁領，每檔限一次） */

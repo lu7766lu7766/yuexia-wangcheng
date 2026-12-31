@@ -1,12 +1,12 @@
 "use strict";
-/* v94 衣裝的帽子：疊在主角上面的一層圖，每一格動作都跟著頭走。角色原圖不動，臉要露出來。
-   gear.js 的衣裝寫 hat:"duck"，這裡的 HATS 給圖檔；穿著的那一頂才載，換掉就放掉貼圖。 */
-const HATS={duck:{file:"assets/hd94/hats/duck.webp"}};
+/* v94 帽子：疊在主角上面的一層圖，每一格動作都跟著頭走。角色原圖不動，臉要露出來。
+   gear.js 的衣裝（或雲王之冠那個光環）寫 hat:"duck"，這裡的 HATS 給圖檔；穿著的那一頂才載，換掉就放掉貼圖。 */
+const HATS=Object.fromEntries(["duck","scholar","tophat","mason","stonehelm","crown"].map(id=>[id,{file:"assets/hd94/hats/"+id+".webp"}]));
 /* 帽子圖的規格：面向右，頭顱中心在 (x,y)、頭顱半徑 r（圖上的像素） */
 const HAT_ART={w:192,h:192,x:96,y:112,r:48};
 const HatLayer={
-  /* 現在穿著哪一頂；沒有回傳 null */
-  worn(){const id=gearById(wornId("outfit"))?.hat;return HATS[id]?{id,key:"hat-"+id,file:HATS[id].file}:null},
+  /* 現在戴哪一頂；沒有回傳 null。衣裝有帽子就用衣裝的，不然看光環（雲王之冠） */
+  worn(){const id=gearById(wornId("outfit"))?.hat||gearById(wornId("aura"))?.hat;return HATS[id]?{id,key:"hat-"+id,file:HATS[id].file}:null},
   /* 場景建立時先放一張看不見的圖：在 passageSkip 裡，換房截圖才不會拍到 */
   build(s){s.heroHat=s.add.image(0,0,"__WHITE").setVisible(false).setDepth(10.05)},
   /* 換裝：放掉別頂的貼圖，載這一頂。圖沒載到就不顯示 */
