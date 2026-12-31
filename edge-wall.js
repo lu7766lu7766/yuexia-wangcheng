@@ -2,7 +2,8 @@
    左右哪一側走不出去，那一側就砌一道牆，人停在牆面前。不用每間房自己寫：看出口資料就知道。
    只有高處有出口的那一側，牆只砌到出口腳下。
    房間中間要一段落地牆的，資料寫 pier:true（先載圖），再叫 EdgeWall.build。
-   盡頭本來就有門、石崖擋著看得到的房間，在房間資料寫 edge:{left:false}；掃描在 tests/edge-walls-v95.cjs。 */
+   盡頭本來就有門、石崖擋著看得到的房間，在房間資料寫 edge:{left:false}；掃描在 tests/edge-walls-v95.cjs。
+   地面有出口、上面又有石台靠到房邊的，寫 edge:{right:高度}：從畫面頂砌到那個高度（接在出口鐵柵上面）。 */
 const EDGE_WALL={key:"edge-wall",path:"assets/hd95/edge-wall.webp",w:51,half:42,ledge:20,crypt:0xc4dccf};
 
 const EdgeWall={
@@ -10,7 +11,9 @@ const EdgeWall={
   sides(key){
     const data=(typeof ZONES!=="undefined"&&ZONES.rooms[key])||{},out=[];
     for(const dir of ["left","right"]){
-      if(data.edge?.[dir]===false)continue;
+      const set=data.edge?.[dir];
+      if(set===false)continue;
+      if(typeof set==="number"){out.push({right:dir==="right",top:0,bottom:set});continue}
       const ys=Passage.allOpenings(key).filter(o=>o.dir===dir&&o.kind!=="door"&&!Passage.isPass(o)&&o.to).map(o=>Passage.y(o));
       if(ys.some(y=>y>=GROUND_Y-5))continue;
       out.push({right:dir==="right",top:ys.length?Math.max(...ys)+EDGE_WALL.ledge:0});
@@ -27,11 +30,11 @@ const EdgeWall={
   art(key){return this.sides(key).length||ZONES.rooms[key]?.pier?[[EDGE_WALL.key,EDGE_WALL.path]]:[]},
   attach(room,width){
     const s=room.s;
-    for(const {right,top} of this.sides(room.key)){
-      const h=GROUND_Y+4-top,x=right?width:0,art=this.build(s,x,right,top,GROUND_Y+4).setDepth(2.12);
+    for(const {right,top,bottom} of this.sides(room.key)){
+      const base=bottom??GROUND_Y+4,h=base-top,x=right?width:0,art=this.build(s,x,right,top,base).setDepth(2.12);
       if(/^ch1/.test(room.zoneId))art.setTint?.(EDGE_WALL.crypt);
       room.walls?.push({x,half:EDGE_WALL.half,solid:true,edge:true,art:{o:art,top:-h,bottom:0},
-        on:()=>!top||s.hero.body.bottom>top+12}); /* 站在高處出口那一層的人照樣走得出去 */
+        on:()=>bottom?s.hero.body.bottom<=bottom+1:!top||s.hero.body.bottom>top+12}); /* 站在高處出口那一層的人照樣走得出去；上半段牆不擋地面出口 */
     }
   }
 };

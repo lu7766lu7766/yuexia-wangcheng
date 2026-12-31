@@ -230,7 +230,7 @@ for (const mobile of [false, true]) test('11 主幹歇腳間：走進缺口就�
   await enter(page, 'trunk-hall', 'restDoor');
   await walkOut(page, 1, 'rest'); await still(page);
   await climb(page, 'trunk-hall'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 1060) < 10);
+  const up = await where(page); assert.ok(Math.abs(up.x - 1078) < 10, JSON.stringify(up)); /* 往上鑽出來只帶到整個人離開缺口（缺口左緣 1105） */
   await verifyEntries(page, [['trunk-hall', 'restDoor', 1060, 470], ['trunk-hall', 'to-rest', 1060, 470], ['rest', 'exit', 420, 470]]);
 });
 
@@ -404,7 +404,7 @@ for (const job of JOBS) {
     assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
     if (job !== 'appraiser') await shot(page, '12-trial-' + size);
     await climb(page, 'trunk-east'); await still(page);
-    assert.ok(Math.abs((await where(page)).x - 460) < 20);
+    const back = await where(page); assert.ok(Math.abs(back.x - 432) < 20, JSON.stringify(back)); /* 缺口右緣 405 再過半個人 */
     if (!mobile) await verifyEntries(page, [['trunk-east', 'to-trial', 460, 470], ['trial-field', 'fromHall', 290, 470]]);
   });
 }
@@ -634,7 +634,7 @@ test('49 岔路廳歇腳間：掉下去、踩骨台跳回岔路廳', { timeout: 
   await enter(page, 'ch1-fork', 'to-rest');
   await walkOut(page, -1, 'ch1-rest'); await still(page);
   await climb(page, 'ch1-fork'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 560) < 10);
+  const fork = await where(page); assert.ok(Math.abs(fork.x - 532) < 10, JSON.stringify(fork)); /* 缺口右緣 505 再過半個人 */
 });
 
 test('51 骸骨前廳可進，Boss 門等老師開無名骸骨才雙向通行', { timeout: 90000 }, async t => {

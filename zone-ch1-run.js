@@ -226,6 +226,7 @@
   add("ch1-stack","stack-2",edge("to-r1","left","stack-r1","to-stack2",{y:DOOR_Y,need:"stack-2",needMsg:"出口還扣著：先把塔疊到頂。",toX:2910,toY:F}));
   add("ch1-stack","stack-5",hole("to-r1","up","stack-r1","to-stack5",1390,[1290,F]));
   ledges("stack-5",null,[1270,1440,380],[1330,1500,290],[1270,1440,200],[1310,1490,110]); /* 解謎房跳得低，階差 90 */
+  ZONES.rooms["stack-5"].edge={right:204}; /* 上兩階靠到右邊，地面出口的鐵柵只有 270 高：上面另外砌牆 */
   /* 支線沒解開就不能從出口台倒著走回去：過不了坑，會關在裡面 */
   Castle.setOpenings("ch1-stack","stack-5",Castle.zone("ch1-stack").openings["stack-5"].map(o=>o.id==="from-4"?{...o,need:"stack-4",needMsg:"那一頭的橋還沒鋪好，過去就回不來了。先從分段那一間走過去。"}:o));
   add("ch1-stack","stack-6",hole("to-r2","down","stack-r2","to-stack6",1310,[1180,F-250],{w:100,y:F-250,shaft:true,need:"stack-6",needMsg:"坑裡還有怪物，先打退牠們。"}));

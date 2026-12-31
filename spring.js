@@ -19,6 +19,16 @@ const springRoom=o=>({name:"歇腳間",width:1170,ledge:"stone",bg:"rest-bg-room
   steps:SPRING_STEPS.map(p=>({...p})),spring:true,things:[{type:"spring",id:"spring",x:585}],
   goal:"目標：在月光泉歇一會",intro:()=>"在月光泉前"+useHint()+"休息。踩著左邊的石台可以跳回去。",...o});
 
+/* 人在泉前時老師把這一區關了：頂口那一頭進不去，照樣跳到頂口就改送回主幹（跟關區後讀檔同一個落腳處），不可以關在裡面 */
+function springOut(room){
+  const s=room.s,b=s.hero?.body;
+  if(room.leaving||!b||b.bottom>PASSAGE.seam||b.velocity.y>0&&!b.blocked.up||Castle.isOpen(room.zoneId))return;
+  const up=Castle.openings(room.key).find(o=>o.dir==="up");
+  if(!up||Math.abs(b.center.x-up.x)>(up.w||PASSAGE.width)/2)return;
+  room.leaving=true;
+  const t=Castle.fallback();
+  s.time.delayedCall(0,()=>Zones.enter(t.room,t.entry,{hp:s.hp,mana:s.mana}));
+}
 function springPart(room,d){
   const s=room.s,x=d.x,B=d.base,add=Phaser.BlendModes.ADD;
   const glow=(px,py,c,k,z)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(z);
@@ -36,7 +46,7 @@ function springPart(room,d){
       Castle.world().rest={zone:room.zoneId,room:room.key,id:Castle.roomDef(room.key).restId};
       SaveLamp.spring(); /* 喝過的泉水＝最近的存檔點 */
     },
-    update:(time,dt)=>t.shimmer(time,dt)});
+    update:(time,dt)=>{t.shimmer(time,dt);springOut(room)}});
   t.name.setData("y0",t.name.y);
   Object.defineProperty(t,"busy",{get:()=>room.busy,set:v=>{room.busy=v}}); /* 喝水時整間房都停住 */
   return t;

@@ -149,14 +149,14 @@ for (const job of JOBS) test(`桌機真按鍵：${job}（Lv1 裸裝）零能力�
   await settle(page); await snap('sort6-1-before');
   await fight(page, 'sort-ambush', 'pro-04');
   await raised(page, 'bat'); await settle(page); await snap('sort6-2-rising');
-  await walk(page, 560);
+  await walk(page, 640);
   await press(page, 'ArrowUp'); await taken(page, 'bat');
   assert.match((await at(page)).say, /按 2 化成蝠/);
   await run(page, () => battleScene.loadFormArt('bat'));
-  await walk(page, 800); await press(page, 'Digit2');
+  await walk(page, 600); await press(page, 'Digit2');
   await page.waitForFunction(() => battleScene.form === '蝙蝠');
-  await hold(page, 'Space', () => battleScene.hero.body.bottom < 215);
-  await hold(page, 'ArrowRight', () => battleScene.hero.x > 885);
+  await hold(page, 'Space', () => battleScene.hero.body.bottom < 180); /* 先升過通風口的高度，往左才不會被吸進密室 */
+  await hold(page, 'ArrowLeft', () => battleScene.hero.x < 340);
   assert.equal((await at(page)).done, true, '飛進羽翼記號就算');
   assert.equal((await at(page)).room, 'sort-6', '路上沒有誤入通風口');
   await press(page, 'Digit2'); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
@@ -238,12 +238,12 @@ test('手機 844×390 觸控：零能力從入口走過三個房（搖桿、霧�
   await settle(page); await shot(page, 'mobile-sort6-1-before');
   await fight(page, 'sort-ambush', 'pro-04');
   await raised(page, 'bat'); await settle(page); await shot(page, 'mobile-sort6-2-rising');
-  await take('bat', 560);
+  await take('bat', 640);
   await run(page, () => battleScene.loadFormArt('bat'));
-  await walkTouch(page, 800);
+  await walkTouch(page, 600);
   await page.locator('.t-bat').tap(); await page.waitForFunction(() => battleScene.form === '蝙蝠');
-  await stick(page, 0, -75, () => battleScene.hero.body.bottom < 215);
-  await stick(page, 70, 0, () => battleScene.hero.x > 885);
+  await stick(page, 0, -75, () => battleScene.hero.body.bottom < 180);
+  await stick(page, -70, 0, () => battleScene.hero.x < 340);
   assert.deepEqual([(await at(page)).done, (await at(page)).room], [true, 'sort-6']);
   await run(page, () => { battleScene.transformCdUntilByForm = {}; });
   await page.locator('.t-bat').tap(); await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
@@ -389,26 +389,26 @@ test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途�
   assert.equal((await pedestal(page, 'bat')).usable, false, '伏擊沒清不升起');
   await clear(page, 'pro-04', 'sort-ambush'); await reenter(page, 'sort-6', 'to-5', 'sort-5');
   await run(page, () => { T.freeze(); T.step(60); });
-  const door = () => run(page, () => { T.rest(); T.put(900, 230); T.step(10); const q = battleScene.quest; const op = Castle.openings('sort-6').find(o => o.id === 'to-7'), why = q.blockReason(op), step = q.passage.steps[0].zone.body.enable; T.leap(() => 0); return { mark: why || step ? 'shut' : 'open', ...T.at(), say: why }; });
+  const door = () => run(page, () => { T.rest(); T.put(300, 230); T.step(10); const q = battleScene.quest; const op = Castle.openings('sort-6').find(o => o.id === 'to-7'), why = q.blockReason(op), step = q.passage.steps[0].zone.body.enable; T.leap(() => 0); return { mark: why || step ? 'shut' : 'open', ...T.at(), say: why }; });
   let r = await door();
   assert.deepEqual([r.mark, r.room, r.done], ['shut', 'sort-6', false], JSON.stringify(r));
   assert.ok(r.say, '擋住要說原因');
   assert.equal(await run(page, () => battleScene.quest.takeOpening(Castle.openings('sort-6').find(o => o.id === 'to-7')) === false && battleScene.quest.key === 'sort-6'), true, '直接叫換房也過不去');
   await give(page, 'airJump', 'mist', 'wolf');
   /* 單跳、二段跳、霧都可能站上高台，但門不認 */
-  r = await run(page, () => { T.put(760); T.step(20); T.leap(x => x < 870 ? 1 : 0); return T.at(); });
+  r = await run(page, () => { T.put(520); T.step(20); T.leap(x => x > 320 ? -1 : 0); return T.at(); });
   assert.ok(!r.done && r.room === 'sort-6', '二段跳 ' + JSON.stringify(r));
-  r = await run(page, () => { T.put(840); T.form('霧'); BattleInput.axisY = -1; for (let i = 0; i < 120; i++) T.go(battleScene.hero.x < 920 ? 1 : 0, 1); /* 別飄出右邊回第 5 房 */ BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
+  r = await run(page, () => { T.put(430); T.form('霧'); BattleInput.axisY = -1; for (let i = 0; i < 120; i++) T.go(battleScene.hero.x > 320 ? -1 : 0, 1); BattleInput.axisY = 0; const at = T.at(); T.rest(); return at; });
   assert.ok(!r.done, '霧 ' + JSON.stringify(r));
   r = await door(); assert.deepEqual([r.room, r.done], ['sort-6', false]);
   await give(page, 'bat');
   /* 沒魔／中途沒魔 */
   assert.equal(await run(page, () => { T.put(600); return T.form('蝙蝠', 0); }), '人');
   assert.ok(await run(page, () => { T.put(640); T.step(5); return battleScene.mana; }) >= 60, '回魔光');
-  r = await run(page, () => { T.put(760); T.form('蝙蝠', 11); BattleInput.axisY = -1; T.go(1, 30); T.step(90); BattleInput.axisY = 0; T.step(90); return T.at(); });
+  r = await run(page, () => { T.put(428); T.form('蝙蝠', 11); BattleInput.axisY = -1; T.go(-1, 30); /* 從通風口左邊起飛 */ T.step(90); BattleInput.axisY = 0; T.step(90); return T.at(); });
   assert.ok(!r.done && r.form === '人', '中途沒魔 ' + JSON.stringify(r));
   /* 飛到記號；飛行中按上不進門 */
-  const fly = () => run(page, () => { T.rest(); T.put(810); T.form('蝙蝠'); BattleInput.axisY = -1; T.step(70); BattleInput.axisY = 0; T.go(1, 20); return T.at(); });
+  const fly = () => run(page, () => { T.rest(); T.put(600); T.form('蝙蝠'); BattleInput.axisY = -1; T.step(70); BattleInput.axisY = 0; for (let i = 0; i < 120 && battleScene.hero.x > 330; i++) T.go(-1, 1); return T.at(); });
   r = await fly(); assert.ok(r.done && r.room === 'sort-6', JSON.stringify(r));
   assert.equal(await run(page, () => { battleScene.quest.resetRoute(); return T.at().done; }), false);
   r = await fly(); assert.equal(r.done, true);
@@ -429,7 +429,7 @@ test('高台的缺口（蝠）：沒能力、二段跳、霧、沒魔、中途�
   await run(page, () => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; if (!$('scr-title').classList.contains('hidden') && !battleScene?.quest) continueGame(); });
   await inRoom(page, 'sort-6');
   r = await run(page, () => [Math.round(battleScene.hero.body.bottom), Math.round(battleScene.hero.x)]);
-  assert.ok(r[0] === 470 && r[1] < 795, '讀檔落在安全處 ' + r);
+  assert.ok(r[0] === 470 && r[1] > 415, '讀檔落在高台外面的地板 ' + r);
 });
 
 test('落台的門（二段跳）：單跳、右台起跳、蝠都不算；沒靴子上不去；石門沒開以前走不到左邊', { timeout: 250000 }, async t => {
@@ -486,7 +486,7 @@ test('落台的門（二段跳）：單跳、右台起跳、蝠都不算；沒�
 test('已經有能力的人：三個石座都不出現、只有一句場景提示，動作照樣要做', { timeout: 200000 }, async t => {
   const page = await open(t); await give(page, 'mist', 'bat', 'airJump');
   await clear(page, 'pro-02', 'hall-ambush', 'hall-pipe'); await clear(page, 'pro-04', 'sort-ambush'); await clear(page, 'pro-05', 'reply-ambush');
-  for (const [room, entry, key, x, hint] of [['hall-6', 'to-hall5', 'mist', 440, /化成霧/], ['sort-6', 'to-5', 'bat', 560, /化成蝠/], ['reply-6', 'to-reply5', 'airJump', 660, /再跳一次/]]) {
+  for (const [room, entry, key, x, hint] of [['hall-6', 'to-hall5', 'mist', 440, /化成霧/], ['sort-6', 'to-5', 'bat', 640, /化成蝠/], ['reply-6', 'to-reply5', 'airJump', 660, /再跳一次/]]) {
     await go(page, room, entry); await page.waitForTimeout(700);
     assert.equal((await pedestal(page, key)).usable, false, room);
     await walk(page, x); await page.waitForTimeout(300);
