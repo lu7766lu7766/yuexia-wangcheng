@@ -5,8 +5,9 @@
   if(typeof Castle==="undefined"||typeof ZONES==="undefined")return;
   const ART="assets/hd84/";
   const TEX={"p-bg-ferry":ART+"bg-ferry.webp","p-sign-stone":"assets/hd82/sign-stone.webp","p-boatman":"assets/hd85/npc-boatman.webp"};
-  /* 船夫立繪 190×500，遊戲裡高 250，臉朝左；燈籠在圖上 (172,270) */
-  const MAN={scale:.5,lamp:[(172-95)*.5,-(500-270)*.5],face:[30,6,128]};
+  /* 船夫立繪 190×500（連斗笠和篙），臉朝左；燈籠在圖上 (172,270)。
+     v95 遊戲裡高 185，跟主角差不多高（原本 250，是主角的 1.6 倍） */
+  const MAN={scale:.37,lamp:[(172-95)*.37,-(500-270)*.37],face:[30,6,128]};
   /* 立繪沒載到時的備援：斗笠、斗篷、撐篙挑燈的剪影。用程式畫，只有朝燈籠那一側染上暖光，其餘沉進夜色（臉朝右） */
   function ferrymanTexture(s){
     const key="z-cv-ferryman";
@@ -61,10 +62,10 @@
   Object.assign(ZONE_PARTS,{
     ferryman(room,d){
       const s=room.s,B=d.base,art=s.textures.exists("p-boatman");
-      softShadow(s,d.x,B+4,170,24,.85);
+      softShadow(s,d.x,B+4,art?126:170,art?18:24,.85);
       const im=s.add.image(d.x,B+6,art?"p-boatman":ferrymanTexture(s)).setOrigin(.5,1).setScale(art?MAN.scale:.56).setDepth(8.4);
-      const lamp=art?s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.9).setAlpha(.55).setDepth(8.45):null;
-      room.plate(d.x+2,art?B-264:B-216,"船夫");
+      const lamp=art?s.add.image(d.x+MAN.lamp[0],B+6+MAN.lamp[1],"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb35a).setScale(.7).setAlpha(.55).setDepth(8.45):null;
+      room.plate(d.x+2,art?B-199:B-216,"船夫");
       let talked=false,sent=0; /* sent＝送行的兩句講到第幾句 */
       const {hello,send}=STORY.boatman;
       /* 每次最多三句。靠岸講三句；暖完身後再找他，講送行那兩句；之後只提醒怎麼走。
