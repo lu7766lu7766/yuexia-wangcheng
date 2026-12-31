@@ -3,8 +3,8 @@
 import json, os, re, shutil, sys
 repo, src, drums, short = sys.argv[1:5]
 # 稿名 → (遊戲裡的名字, 播放時的有效響度 LUFS)
-TRACKS = dict(title=('title', -26), hub=('explore', -31.3), gate=('gate', -31.3), hall=('hall', -31.3), atlas=('atlas', -31.3), sort=('sort', -31.3), reply=('reply', -31.3),
-              search=('search', -31.3), gallery=('gallery', -31.3), giant=('giant', -31.3), rest=('rest', -32.5), battle=('battle', -26.2), battle2=('battle2', -26.2), boss=('boss', -26.2))
+TRACKS = dict(title=('title', -25.5), hub=('explore', -28.8), gate=('gate', -28.8), hall=('hall', -28.8), atlas=('atlas', -28.8), sort=('sort', -28.8), reply=('reply', -28.8),
+              search=('search', -28.8), gallery=('gallery', -28.8), giant=('giant', -28.8), rest=('rest', -30), battle=('battle', -25), battle2=('battle2', -25), boss=('boss', -25))
 out = f'{repo}/assets/bgm96'; os.makedirs(out, exist_ok=True)
 layers = json.load(open(f'{drums}/drums.json')); names = set()
 text = open(f'{repo}/music.js').read(); table = json.loads(re.search(r'/\*MUSIC\*/(.*?)/\*MUSIC\*/', text, re.S)[1])

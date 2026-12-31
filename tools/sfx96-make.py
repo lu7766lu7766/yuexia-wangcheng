@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""v96 重做盲聽被挑出來的八組音效：揮鎚像打鼓、暴擊像敲鐵罐、存檔燈像硬幣鈴、怪揮刀太尖、預兆像布料聲。
+素材＝VCSL 與 VSCO 2 CE 的真實錄音（CC0：大鼓、鐵砧、管鐘、鑼、豎琴）＋濾波噪音；響度對齊舊檔，換了不必重調混音。
+
+    SMP=<取樣資料夾> python tools/sfx96-make.py        寫到 assets/sfx96/"""
+import glob, importlib.util, os, sys
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from scipy.signal import butter, resample_poly, sosfilt
+ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / 'assets/sfx96'; OLD = ROOT / 'assets/sfx9319'
+SR = 32000; SMP = os.environ['SMP']; R = np.random.default_rng(960)
+spec = importlib.util.spec_from_file_location('chk', ROOT / 'tools/sfx-check.py'); chk = importlib.util.module_from_spec(spec); spec.loader.exec_module(chk)
+D = SMP + '/vcsl/Membranophones/Struck Membranophones/'; I = SMP + '/vcsl/Idiophones/Struck Idiophones/'
+
+
+def smp(path, semi=0, sec=2.0, at=0):
+    """讀錄音、切掉前面空白、移調（連長度一起變，像真的換一個更大的東西）"""
+    x, sr = sf.read(path, always_2d=True); x = x.mean(1); r = int(round(SR * 1000 / 2 ** (semi / 12))); g = np.gcd(r, sr * 1000)
+    a = int(np.argmax(np.abs(x) > np.abs(x).max() * .08)); x = x[max(0, a - 40) + int(at * sr):][:int(sec * sr * 2 ** (semi / 12)) + sr // 10]
+    n = int(len(x) * SR / sr / 2 ** (semi / 12)); lp = min(.45 * sr, .45 * SR * 2 ** (semi / 12)); x = sosfilt(butter(4, lp, fs=sr, output='sos'), x)
+    y = np.interp(np.arange(n) * len(x) / n, np.arange(len(x)), x); return y / (np.abs(y).max() + 1e-9)
+
+
+def bp(x, lo, hi, o=2): return sosfilt(butter(o, [lo, hi], 'band', fs=SR, output='sos'), x)
+def lp(x, f, o=2): return sosfilt(butter(o, f, fs=SR, output='sos'), x)
+def hp(x, f, o=2): return sosfilt(butter(o, f, 'high', fs=SR, output='sos'), x)
+def dec(n, t, a=.001): k = np.arange(n) / SR; return np.minimum(1, k / a) * np.exp(-np.maximum(0, k - a) / t)
+def mixdown(sec, *parts):
+    y = np.zeros(int(sec * SR))
+    for x, at, g in parts: i = int(at * SR); m = min(len(x), len(y) - i); y[i:i + m] += x[:m] * g
+    return y
+
+
+def whoosh(sec, f0, f1, f2, peak=.5, width=.6):
+    """空氣被掃開：噪音的中心頻率先升後降，音量像東西從身邊掠過"""
+    n = int(sec * SR); t = np.arange(n) / n; peak = max(peak, 1 / n); x = R.standard_normal(n); f = np.where(t < peak, f0 + (f1 - f0) * (t / peak) ** 1.4, f1 + (f2 - f1) * np.clip((t - peak) / (1 - peak), 0, 1) ** .7)
+    y = np.zeros(n); lo = bd = 0.0; q = width
+    for i in range(n):                                                      # 狀態變數濾波器：頻率逐格改
+        g = 2 * np.sin(np.pi * min(f[i], SR / 6.5) / SR); lo += g * bd; h = x[i] - lo - q * bd; bd += g * h; y[i] = bd
+    e = np.where(t < peak, (t / peak) ** 2.2, np.clip(1 - (t - peak) / (1 - peak), 0, 1) ** 1.6); return y / np.abs(y).max() * e
+
+
+def swing(i):                                                               # 大鎚：低、寬、慢，像推開一大團空氣；沒有刀的尖聲
+    s = (.38, .4, .46, .44)[i]; k = (1, .92, .74, .82)[i]
+    return mixdown(s, (lp(whoosh(s, 110 * k, 380 * k, 120 * k, .56, .42), 900 * k), 0, 1), (lp(whoosh(s, 60, 150 * k, 70, .6, .5), 260), 0, .8), (lp(whoosh(s, 260 * k, 800 * k, 300 * k, .54, .6), 1300 * k), 0, .28))
+
+
+def hit(i):                                                                 # 實心：大鼓的低頻＋碎石＋一點骨頭
+    drum = smp(D + 'Bass Drum 2/bassdrum_hit_' + ('f', 'ff', 'f', 'ff')[i] + '.wav', (2, 0, -1, 1)[i], .4); drum *= dec(len(drum), .075, .0005)
+    n = int(.3 * SR); grit = lp(R.standard_normal(n), 1500) * dec(n, .028) + .5 * lp(R.standard_normal(n), 900) * dec(n, .07, .004)
+    crack = bp(R.standard_normal(n), 700, 2300) * dec(n, .011, .0004); an = lp(smp(I + f'Anvil/Anvil_Hit{i % 3 + 1}_v3_rr1_Mid.wav', -13, .3), 1300); an *= dec(len(an), .035)
+    return mixdown(.4, (drum, 0, 1), (grit / np.abs(grit).max(), 0, .62), (crack / np.abs(crack).max(), 0, .4), (an / np.abs(an).max(), .002, .22))
+
+
+def crit(i):                                                                # 暴擊疊在命中上：石甲與骨頭一起裂開；不放任何金屬
+    n = int(.36 * SR); y = np.zeros(n)
+    for t, g, f in ((0, 1, 1300), (.013 + .005 * i, .8, 1900), (.034, .75, 900), (.061 + .009 * i, .5, 1500), (.098, .35, 1100), (.142, .2, 800)):
+        m = n - int(t * SR); c = bp(R.standard_normal(m), f * .55, f * 1.5, 1) * dec(m, .009 + .006 * R.random(), .0004); y[n - m:] += c / np.abs(c).max() * g
+    low = smp(D + 'Bass Drum 2/bassdrum_hit_ff.wav', 7 - i * 2, .3); low *= dec(len(low), .06, .0005); rub = lp(R.standard_normal(n), 420) * dec(n, .09, .01)
+    return mixdown(.36, (y / np.abs(y).max(), 0, 1), (low, 0, .8), (rub / np.abs(rub).max(), 0, .5))
+
+
+def save(i):                                                                # 存檔燈：火「呼」地亮起來；鐘只剩很遠很低的一點影子
+    n = int(.95 * SR); t = np.arange(n) / SR; fire = lp(R.standard_normal(n), 700) * (1 - np.exp(-t / .07)) * np.exp(-t / .2); lick = lp(np.abs(R.standard_normal(n)), 18); fire *= .5 + lick / lick.max()
+    pop = np.zeros(n)
+    for q in (.05, .19, .3, .47): m = n - int(q * SR); pop[n - m:] += bp(R.standard_normal(m), 500, 1500) * dec(m, .006) * R.uniform(.2, .5)
+    bell = lp(smp(I + 'Tubular Bells 1/chimes_C3_pp_rr2.wav', -10, 1.2), 520, 4); bell *= dec(len(bell), .3, .06)
+    return mixdown(1.1, (fire / np.abs(fire).max(), 0, 1), (pop, 0, .5), (bell / np.abs(bell).max(), .1, .3))
+
+
+def blade(i):                                                               # 怪揮刀：沉的風聲帶一點鐵
+    s = (.36, .4, .33, .38)[i]; an = lp(hp(smp(I + f'Anvil/Anvil_Hit{i % 3 + 1}_v1_rr1_Mid.wav', (-9, -12, -7, -10)[i], .3), 350), 2000); an *= dec(len(an), .06, .012)
+    return mixdown(s, (whoosh(s, 300, (1250, 1000, 1450, 1120)[i], 380, .42, .45), 0, 1), (whoosh(s, 120, 420, 150, .45, .5), 0, .6), (an / np.abs(an).max(), s * .36, .3))
+
+
+def warn(i):                                                                # 預兆：鑼被刮起來，越來越近，最後一下收緊
+    g = smp(I + 'Gong 1/gong_scrape_mf.wav', (-3, -5)[i], .6, .05); n = int(.42 * SR); g = np.pad(g, (0, max(0, n - len(g))))[:n]
+    rise = (np.arange(n) / n) ** 1.3; tail = np.minimum(1, (n - np.arange(n)) / (.05 * SR)); g = bp(g, 280, 2200); rub = smp(D + ('Bass Drum 2/bassdrum_rub2.wav', 'Bass Drum 2/bassdrum_rub7.wav')[i], 7, .5, .1); rub = np.pad(rub, (0, max(0, n - len(rub))))[:n]
+    low = bp(rub, 180, 1200); return (g / np.abs(g).max() + .9 * low / np.abs(low).max()) * (.12 + .88 * rise) * tail
+
+
+def loot(i):                                                                # 撿到東西：布袋一收、低音豎琴撥一下（往下，不是往上的提示音）
+    n = int(.16 * SR); cloth = bp(R.standard_normal(n), 300, 1400) * dec(n, .035, .012); h = [smp(SMP + '/vsco/Strings/Harp/KSHarp_B3_mf.wav', s, .8) for s in (3, -2)]; h = [lp(x, 1500) * dec(len(x), .22) for x in h]
+    return mixdown(.6, (cloth / np.abs(cloth).max(), 0, .6), (h[0], .03, .6), (h[1], .11, 1))
+
+
+SET = {'swing-hammer': (swing, 4), 'hit-hammer': (hit, 4), 'crit': (crit, 2), 'save-chime': (save, 1), 'foe-blade': (blade, 4), 'foe-warn': (warn, 2), 'loot-get': (loot, 1)}
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, (f, k) in SET.items():
+        ref = float(np.mean([chk.loud250(*chk.load(p)[:2]) for p in sorted(OLD.glob(f'{name}-[0-9].wav'))]))
+        for i in range(k):
+            y = f(i); y = hp(y, 45); y -= y.mean(); q = int(.03 * SR); y[-q:] *= np.linspace(1, 0, q)
+            for _ in range(5):                                              # 對齊舊檔響度；太尖的峰用軟限幅收住
+                y *= 10 ** ((ref - chk.loud250(y, SR)) / 20); top = 10 ** (-1.4 / 20); over = np.abs(y) > .55; y = np.where(over, np.sign(y) * (.55 + (top - .55) * np.tanh((np.abs(y) - .55) / (top - .55))), y)
+            sf.write(OUT / f'{name}-{i + 1}.wav', y, SR, subtype='PCM_16'); print(f'{name}-{i + 1}', round(len(y) / SR, 2), 'loud', round(chk.loud250(y, SR), 1), 'ref', round(ref, 1), 'tp', round(chk.true_peak(y), 1))
