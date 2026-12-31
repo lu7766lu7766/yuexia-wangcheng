@@ -85,7 +85,9 @@ const runNow = (u, real) => new Promise(done => {
     for (const m of s.matchAll(/^(not )?ok \d+ - (.*?)( # (?:SKIP|TODO).*)?\n  ---\n  duration_ms: ([\d.]+)/gm)) res.push({ name: m[2].replace(/\\(.)/g, '$1'), ok: !m[1], skip: !!m[3], s: +m[4] / 1000 });
     /* 整個檔當掉時，node 會用檔名回報一條；檔名不是測試，成功時不算數、失敗時整份重跑 */
     const whole = res.findIndex(r => r.name === 'tests/' + u.file);
-    if (whole >= 0) res.splice(whole, 1);
+    /* 例外：整份就是一支腳本、沒有分條的檔（hero-visual.cjs），整份跑完又成功就算一條過 */
+    const script = whole >= 0 && res.length === 1 && res[0].ok && !u.only && !code && !signal;
+    if (whole >= 0 && !script) res.splice(whole, 1);
     if ((code || signal || !res.length && !u.skip?.length) && !res.some(r => !r.ok)) res.push({ name: '(整份沒跑完)', ok: false, s: 0 }); /* 被中斷、或一條都沒跑到，都算沒過；大測試都拆出去的檔，剩下那份本來就可能是空的 */
     done({ res, out });
   });
