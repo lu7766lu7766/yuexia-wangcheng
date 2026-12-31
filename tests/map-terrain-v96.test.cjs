@@ -171,3 +171,8 @@ test('跳躍數字：最慢的職業跳得到的距離', () => {
   assert.ok(Math.abs(MapCheck.reach(0, 0) - 226) < 4 && Math.abs(MapCheck.reach(0, 1) - 319) < 4);
   assert.ok(MapCheck.reach(110, 0) < MapCheck.reach(0, 0) && MapCheck.reach(-200, 0) > MapCheck.reach(0, 0));
 });
+
+test('往上長的房間（rise）：高處的石台不算離房頂太近，真的到頂才算', () => {
+  const up = top => MapCheck.terrain(ctx({ rise: 560, steps: [step(200, 400, top)] })).some(i => i.code === 'step-ceiling');
+  assert.equal(up(-230), false); assert.equal(up(-500), true);
+});

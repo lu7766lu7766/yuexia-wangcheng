@@ -96,7 +96,7 @@ const MapCheck={
     steps.forEach((p,i)=>{
       if(p.x1<0||p.x2>W)onStep("red","step-outside","石台超出房間了。",p);
       if(p.x2-p.x1<T.narrow)onStep("red","step-narrow","石台太窄，站不住（至少要 "+T.narrow+"）。",p);
-      if(p.top<T.ceil)onStep("red","step-ceiling","石台離房頂太近，人站上去會頂到畫面外。",p);
+      if(p.top<T.ceil-(ctx.rise||0))onStep("red","step-ceiling","石台離房頂太近，人站上去會頂到畫面外。",p);
       for(const q of steps.slice(i+1))if(p.x1<q.x2&&q.x1<p.x2&&Math.abs(p.top-q.top)<T.slab)onStep("red","step-overlap","兩座石台疊在一起了。",q,JSON.stringify(stepItem(p).geo));
       if(p.locked)return;
       for(const [x,base,half,name] of heads)if(p.top<base&&base-p.top<T.head&&under(p,x,half))onStep("red","step-head","石台壓在"+name+"的頭上，站不直。",p,name+x);
@@ -281,6 +281,7 @@ const MapCheck={
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
       chests:things.filter(t=>CHEST.test(t.type)&&num(pos(t))).map(t=>({x:pos(t),y:t.base??GROUND})),
+      rise:d.rise||0, /* 探索場地往上長的高度 */
       mobs:[...list(d.mobs),...list(d.ambush?.mobs),...list(d.wave2),...list(d.ambush?.wave2),...list(d.afterMobs?.mobs),...course,
         ...things.flatMap(t=>t.type==="run-course"?[]:list(t.mobs))],
       targets:things.filter(t=>!DECOR.test(t.type)&&num(pos(t))).map(t=>({type:t.type,x:pos(t),y:t.base??GROUND})),
