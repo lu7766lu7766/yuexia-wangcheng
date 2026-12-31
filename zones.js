@@ -1677,11 +1677,15 @@ class ZoneRoom{
     playSfx("dash");
     for(let y=GROUND_Y-30;y>GROUND_Y-230;y-=50)s.fxBurst(w.x,y,{n:6,dir:s.hero.x<w.x?Math.PI:0,spread:.5,speed:[120,320],grav:-40,colors:[0xdfe8ff,0x9fc4ff],ttl:[260,520]});
   }
-  /* 遠程與揮擊停在石門前（強風不擋） */
-  wallStop(x,face,edge){
+  /* 遠程與揮擊停在石門前（強風不擋）。top、bottom＝這一招掃過的高度：房間零件自己擋人的石牆，比它高才擋（站在牆頂往外打不擋） */
+  wallStop(x,face,edge,top=this.s.hero.body.top,bottom=this.s.hero.body.bottom){
     for(const w of this.walls){
       if(!w.solid||!w.on()||(w.x-x)*face<=0)continue;
       const stop=w.x-face*w.half;if((stop-edge)*face<0)edge=stop;
+    }
+    for(const list of this.solids||[])for(const w of list()){
+      const stop=face>0?w.x1:w.x2;
+      if(bottom>w.top&&top<w.bottom&&((w.x1+w.x2)/2-x)*face>0&&(stop-edge)*face<0)edge=stop;
     }
     return edge;
   }
