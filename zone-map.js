@@ -822,9 +822,64 @@ function mapRailView(room,state,d){
     lastRunSegments:[]
   };
 
+  /* 主角本尊坐進礦車（露出胸口以上，用站立幀確保不因跑步彎腰沉入車裡）：cart (7.2) → 本尊上半身 (7.4) → cart-front (7.6) */
+  function mountRider(sx,sy,flip){
+    if(s.heroVisual)s.heroVisual.setVisible(false);
+    s.hero.setVisible(false);
+    const hv=s.heroVisual,useKey=s.cfg?.sheet&&s.textures.exists(s.cfg.sheet)?s.cfg.sheet:hv?.texture?.key;
+    if(useKey&&s.textures.exists(useKey)){
+      const fr=s.textures.getFrame(useKey,0)||hv?.frame,fw=fr?.width||1,fh=fr?.height||1;
+      riderPic=s.add.image(sx,sy+2,useKey,fr?.name??0).setOrigin(.5,.46).setDepth(7.4);
+      riderPic.setScale(136/fh);
+      riderPic.setCrop(0,0,fw,Math.round(fh*.46));
+      riderPic.setFlipX(flip);
+    }
+    cartFront?.setPosition(sx,sy+10).setVisible(true);
+  }
+  /* 搖回車鈴、送達後自動回車：礦車沿著剛才的軌道跑回來，不瞬移（使用者 2027-01-01） */
+  const trips=[];let homing=null;
+  const gap=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  function routeBack(goalId){
+    const goal=pt(goalId),here=[cart.x,cart.y],last=trips.pop();
+    if(last&&gap(last[0],goal)<30&&gap(last[last.length-1],here)<layout.signW+40)return [here,...last.slice(0,-1).reverse()];
+    /* 車本來就停在外面（重進房間、連搖兩次）：從最近的站沿軌道找路回去 */
+    const from=Object.keys(graph.nodes).filter(id=>pt(id)).sort((a,b)=>gap(pt(a),here)-gap(pt(b),here))[0],came={[from]:null},queue=[from];
+    while(queue.length&&!(goalId in came)){
+      const at=queue.shift();
+      for(const e of Object.values(emap)){const to=e.from===at?e.to:e.to===at?e.from:null;if(to&&!(to in came)&&pt(to)){came[to]={at,e};queue.push(to)}}
+    }
+    if(!(goalId in came))return [here,goal];
+    const back=[];
+    for(let id=goalId;came[id];id=came[id].at){const {at,e}=came[id],ep=edgePts(e);back.unshift(...(e.from===at?ep:ep.slice().reverse()))}
+    return [here,...back];
+  }
+  function stopHome(arrive){
+    const h=homing;if(!h)return;homing=null;
+    h.wait?.remove?.(false);h.tween?.stop();zoneSfxStop("cart-roll");
+    if(arrive){placeCartAtNode(h.goalId);h.done?.()}
+  }
+  function driveHome(goalId,wait=0,done=null){
+    stopHome(true);
+    if(!pt(goalId))return 0;
+    const pts=routeBack(goalId).filter((p,i,a)=>!i||gap(p,a[i-1])>1);
+    let len=0;for(let i=1;i<pts.length;i++)len+=gap(pts[i],pts[i-1]);
+    if(len<4){placeCartAtNode(goalId);done?.();return 0}
+    const ms=Math.min(1500,Math.max(420,len/.75)),mine=homing={goalId,done};
+    mine.wait=s.time.delayedCall(wait,()=>{
+      if(homing!==mine)return;
+      zoneSfxHold("cart-roll");s.fxDust(cart.x,cart.y+14,.5,.4);
+      mine.tween=s.tweens.addCounter({from:0,to:len,duration:ms,ease:"Sine.InOut",onUpdate:tw=>{
+        const [x,y,ang]=sample(pts,tw.getValue());
+        cart.setPosition(x,y).setAngle(ang);cartFront?.setPosition(x,y+10).setAngle(ang);
+        if(riderPic)riderPic.setPosition(x,y+2).setAngle(ang*.25);
+      },onComplete:()=>{if(homing===mine){stopHome(true);zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.6,.4)}}});
+    });
+    return wait+ms;
+  }
+
   let runningCart=false,fakeMobSpawned=false;
   function play(run,after){
-    clearStopTag();
+    clearStopTag();stopHome(true);
     /* 確認發車瞬間所有燈線與箭頭與實際狀態同步 */
     if(after){
       /* 用發車前那趟 run.segments 亮著，確保「亮線＝車走的路＝run 的路徑」 */
@@ -838,23 +893,11 @@ function mapRailView(room,state,d){
       room.mapState.lastRunSegments=[...(run.segments||[])];
     }
     const {pts,len}=pathPolyline(run);
+    trips.push(pts);if(trips.length>4)trips.shift();
     const travel=Math.min(2200,Math.max(650,run.durationMs||900));
     runningCart=true;
     const [sx,sy]=pts[0];cart.setPosition(sx,sy).setAngle(0);
-    if(layout.ride){
-      /* 主角本尊坐進礦車（露出胸口以上，用站立幀確保不因跑步彎腰沉入車裡）：cart (7.2) → 本尊上半身 (7.4) → cart-front (7.6) */
-      if(s.heroVisual)s.heroVisual.setVisible(false);
-      s.hero.setVisible(false);
-      const hv=s.heroVisual,useKey=s.cfg?.sheet&&s.textures.exists(s.cfg.sheet)?s.cfg.sheet:hv?.texture?.key;
-      if(useKey&&s.textures.exists(useKey)){
-        const fr=s.textures.getFrame(useKey,0)||hv?.frame,fw=fr?.width||1,fh=fr?.height||1;
-        riderPic=s.add.image(sx,sy+2,useKey,fr?.name??0).setOrigin(.5,.46).setDepth(7.4);
-        riderPic.setScale(136/fh);
-        riderPic.setCrop(0,0,fw,Math.round(fh*.46));
-        riderPic.setFlipX(run.action==="launchW");
-      }
-      cartFront?.setPosition(sx,sy+10).setVisible(true);
-    }
+    if(layout.ride)mountRider(sx,sy,run.action==="launchW");
     zoneSfxHold("cart-roll");s.fxDust(sx,sy+14,.6,.5);
     const rumble=s.time.addEvent({delay:1130,loop:true,callback:()=>zoneSfxHold("cart-roll")}); /* 音檔 1.2 秒：車還在跑就接下一段 */
     if(handles[run.action]?.im)s.tweens.add({targets:handles[run.action].im,angle:{from:0,to:24},duration:160,yoyo:true});
@@ -911,10 +954,10 @@ function mapRailView(room,state,d){
           const sid=run.stationId&&pt(run.stationId)?run.stationId:endId;
           if(sid){placeCartAtNode(sid);showStopTag(...pt(sid),`送達 ${run.stationNo}！`,false)}
           room.say0(run.message);
-        }else{showStopTag(ep[0],ep[1],`送達 ${run.stationNo}！`,false);placeCartAtNode("start");room.say0(run.message);updateLit(after)}
+        }else{showStopTag(ep[0],ep[1],`送達 ${run.stationNo}！`,false);driveHome("start",500);room.say0(run.message);updateLit(after)}
       }else if(board===5){
         mapNote(0);showStopTag(ep[0],ep[1],`送達 ${run.stationNo} 號！`,false);
-        if(after.step<2)placeCartAtNode("start");
+        if(after.step<2)driveHome("start",500);
         room.say0(run.message);updateLit(after);
       }else if(board===8){
         mapNote(2);mapNote(3);
@@ -925,7 +968,7 @@ function mapRailView(room,state,d){
             blk.destroy();setBridgeLook(lv);zoneSfx("bridge-piece");s.fxShake(240,.0035);s.fxDust(layout.bridge.x,layout.bridge.y-12,1.2,.7);
           }});
         }
-        placeCartAtNode("start");
+        driveHome("start",500);
         room.say0(lv>=3?"最後一車石料送到了！斷橋全部補好，左邊的守衛門開了，過橋吧！":`石料送達真站！斷橋補好第 ${lv}/3 段，請看名冊送下一趟。`);
         updateLit(after);
       }
@@ -996,7 +1039,7 @@ function mapRailView(room,state,d){
 
   return {
     /* 鎖台拉過了就不用再拉 */
-    missing:(a,st)=>a==="pull:latchE"&&st.eastUnlocked?true:null,
+    missing:(a,st)=>homing&&a.startsWith("launch")?"礦車還在回來的路上。":a==="pull:latchE"&&st.eastUnlocked?true:null,
     /* 第 7 房人在對岸時，提示指對岸那座回車鈴 */
     thingFor:(a,st)=>board===7&&a==="recall"&&!onStartShore(st)?"recallEast":a,
     control(action,thing){
@@ -1030,16 +1073,18 @@ function mapRailView(room,state,d){
         room.say0("回程鎖打開了！回西岸月台就能開車返回東岸。");
         updateLit(after);
       }else if(action==="returnDockE"){
-        zoneSfx("recall-bell");s.hero.x=290;placeCartAtNode("east");updateLit(after);
-        room.say0("回到西岸月台了。");
+        /* 人在鎖台，坐同一台車回去 */
+        zoneSfx("recall-bell");updateLit(after);mountRider(cart.x,cart.y,true);
+        room.cutscene(driveHome("east")+60,()=>{stopHome(true);finishRide(after);room.say0("回到西岸月台了。")});
       }else if(action==="recall"){
         clearStopTag();zoneSfx("recall-bell");s.fxRing(layout.recallX,B-64,0xffe27a,1);
-        placeCartAtNode(board===7?(onStartShore(after)?"west":"east"):after.cart==="hub"?(after.atCity==="金獅港"?"hubG":after.atCity==="黑鴉鎮"?"hubC":"hubW"):"start");
+        driveHome(board===7?(onStartShore(after)?"west":"east"):after.cart==="hub"?(after.atCity==="金獅港"?"hubG":after.atCity==="黑鴉鎮"?"hubC":"hubW"):"start");
         updateLit(after);
-        room.say0("礦車退回發車台了。");
+        room.say0("礦車沿著軌道退回來了。");
       }
     },
     play,done,
+    dispose(){stopHome(false)},
     solved(){
       if(board===8)setBridgeLook(3);
       clearStopTag();
