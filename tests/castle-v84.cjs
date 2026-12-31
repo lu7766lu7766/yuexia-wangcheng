@@ -154,7 +154,7 @@ test('A.4／A.6：怪物保留原 spawnIdx；CastleRun.reset 與鳳凰羽恢復�
       mobs: [[420, 'skeleton'], [760, 'skeleton']], goal: '', intro: '', hints: [], things: []
     };
     Castle.registerRoom('pro-01', 'mob-lab', { name: '怪物測試房', grid: { x: -3, y: 4, w: 1, h: 1 } });
-    Castle.markMobKilled('mob-lab', 0);
+    Castle.markMobKilled('mob-lab', 0); CastleRun.mobRoom = 'mob-lab'; /* 當作同一間重建：從別間走進來怪會全部重生（v96，mob-return-v96） */
     Castle.markPhoenixUsed('pro-01');
     Zones.enter('mob-lab', '');
   });

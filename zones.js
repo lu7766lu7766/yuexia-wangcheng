@@ -805,6 +805,7 @@ class ZoneRoom{
     const zDef=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     this.id=zDef?.stageId||this.zoneId;
     this.roomName=(zDef?.prefix?zDef.prefix+"・":"")+data.name;this.busy=false;
+    if(typeof Castle!=="undefined")Castle.enterMobRoom(key);
     this._inScene=!!opts.inScene;this._keepBg=false;this._timers=[];this._disposed=false;
     this._bgImg=opts.bgImg||null;this._beforeKids=new Set(s.children.list);
     if(opts.bgImg)this._beforeKids.add(opts.bgImg);
@@ -951,7 +952,8 @@ class ZoneRoom{
   later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   availableMobs(defs=[],offset=0){
-    return defs.map((m,i)=>({m,idx:i+offset})).filter(({m,idx})=>!m[3]?.off&&(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx))); /* off＝地圖編輯器刪掉的（編號照留） */
+    return defs.map((m,i)=>({m,idx:i+offset})).filter(({m,idx})=>!m[3]?.off&&(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx)))
+      .map(e=>e.m[2]&&castleOn()&&!Castle.eliteBack(this.key,e.idx)?{...e,m:Object.assign([...e.m],{2:false})}:e); /* off＝地圖編輯器刪掉的（編號照留） */
   }
   spawnRoomMobs(entries,appear,stayOnGround){
     if(!entries.length)return;
