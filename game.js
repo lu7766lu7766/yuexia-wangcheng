@@ -2188,6 +2188,12 @@ function weaponAttackShape(hit,time){
     x:hit.stopX===undefined?x:hit.face>0?Math.min(x,hit.stopX-rx):Math.max(x,hit.stopX+rx),
     y:hit.originY-(hit.tipLift??lift)};
 }
+/* 怪挨打的範圍。分裂出來的小墨水怪太矮，橫掃的斬擊會從頭上過去：挨打的高度至少算 70 px，畫面大小不變 */
+const LOW_FOE_HURT=70;
+function hurtBox(target){
+  const {left,top,right,bottom}=target.body;
+  return {left,top:target.more?.small?Math.min(top,bottom-LOW_FOE_HURT):top,right,bottom};
+}
 /* 低位判定：與主球同 x、同半徑，固定在打得到地面敵人與燭台的高度（沒有杖尖資料時兩者重合）。 */
 function weaponAttackLowShape(hit,shape){return {...shape,y:hit.originY-hit.profile.lift}}
 /* 在目標的相對座標把橢圓縮放成單位圓。線段碰矩形、端點或角點相距一半徑都算接觸。 */
@@ -7723,8 +7729,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const bodies=new Map();
     for(const target of this.foes()){
       if(!target?.body?.enable||target.getData("dead"))continue;
-      const {left,top,right,bottom}=target.body;
-      bodies.set(target,{left,top,right,bottom});
+      bodies.set(target,hurtBox(target));
     }
     for(const cd of this.candles){
       if(!cd.active||!cd.getData("on"))continue;
@@ -7889,8 +7894,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       foot:this.hero.y-this.actionLift,tilt:this.heroTilt()};
     for(const target of this.foes()){
       if(!target?.body?.enable||target.getData("dead"))continue;
-      const {left,top,right,bottom}=target.body;
-      bodies.set(target,{left,top,right,bottom});
+      bodies.set(target,hurtBox(target));
     }
     for(const cd of this.candles){
       if(!cd.active||!cd.getData("on"))continue;
