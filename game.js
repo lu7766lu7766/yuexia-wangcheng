@@ -1691,7 +1691,7 @@ let dollTurn=0;
 async function drawDoll(){
  const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
  if(!cv)return;
- const [body,arm]=await Promise.all([dollImage(HERO_STAND_DIR(sheet)+sheet+"-idle.webp"),dollImage(weaponFile(wid,sheet))]);
+ const hat=HatLayer.worn(),pet=SpiritLayer.worn(),shoe=BootLayer.worn(),[body,arm,cap,spirit,slipper]=await Promise.all([dollImage(HERO_STAND_DIR(sheet)+sheet+"-idle.webp"),dollImage(weaponFile(wid,sheet)),hat&&dollImage(hat.file),pet&&dollImage(pet.file),shoe&&dollImage(shoe.file)]);
  if(turn!==dollTurn||!cv.isConnected||!body)return;
  const ctx=cv.getContext("2d"),k=.86,[fx,fy]=HERO_POSES[art].idle[1],X=152,Y=304,tone=slot=>{const t=gearById(wornId(slot))?.tone;return t===undefined?null:"#"+t.toString(16).padStart(6,"0")};
  const glow=(x,y,rx,ry,color,a)=>{ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.globalCompositeOperation="lighter";const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,color);g.addColorStop(1,color+"00");ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()};
@@ -1705,12 +1705,15 @@ async function drawDoll(){
   const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore();
   t.width=t.height=0};
  const front=WEAPON_FRONT[art]===true;
+ HaloLayer.draw(ctx,art,X,Y,fx,fy,k);
  if(!front)drawArm();
  ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
  own.width=own.height=0;
+ BootLayer.draw(ctx,slipper,art,X,Y,fx,fy,k);
+ if(cap)HatLayer.draw(ctx,cap,art,X,Y,fx,fy,k);
  if(front)drawArm();
- const boots=tone("boots");if(boots)glow(X,Y-12,62,22,boots,.6);
- const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,1);glow(X-104,Y-232,13,13,"#ffffff",.95)}
+ const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,spirit?.5:1);glow(X-104,Y-232,13,13,"#ffffff",spirit?.25:.95)}
+ if(spirit)ctx.drawImage(spirit,X-128,Y-256,48,48);
 }
 function gearTabSet(slot){gearTab=slot;gearPick=null;renderEquip();$("equip").querySelector(`[data-gear-tab="${slot}"]`)?.focus({preventScroll:true})}
 function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
@@ -5263,6 +5266,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const add=Phaser.BlendModes.ADD,glow=(key,depth)=>this.add.image(0,0,key).setDepth(depth).setBlendMode(add).setVisible(false);
     this.gearSceneInit();
     this.dress={orb:glow("dress-glow",9.6),core:glow("dress-glow",9.7),step:0};
+    HatLayer.build(this);BootLayer.build(this);SpiritLayer.build(this);HaloLayer.build(this);
     this.dressHero();
   }
   /* 手拿的扳手中間要露出手套：把握把那一小段挖掉，丟出去時仍用完整的圖 */
@@ -5294,6 +5298,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.dress.boots=tone("boots");this.dress.charm=tone("charm");
     this.toneMagic();
     if(this.dress.charm)this.dress.orb.setTint(this.dress.charm);
+    HatLayer.dress(this);BootLayer.dress(this);SpiritLayer.dress(this);
   }
   /* 換色只用在人形：狼、蝙蝠、霧維持自己的顏色 */
   syncCloth(){
@@ -5313,6 +5318,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(v.isTinted)w.setTint(v.tintTopLeft);else w.clearTint();
       this.turnWeapon(w,a,v,time);
     }else{this.weaponTurn=null;this.hideWeaponEdges()}
+    HatLayer.sync(this);BootLayer.sync(this);HaloLayer.sync(this);
     const h=this.hero,show=human&&!this.dead,still=this.fxReduced;
     d.orb.setVisible(show&&!!d.charm);d.core.setVisible(show&&!!d.charm);
     if(show&&d.charm){
@@ -5320,7 +5326,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       d.ox=gone?goal:d.ox+(goal-d.ox)*.14;d.oy=gone?h.y-136:d.oy+(h.y-136-d.oy)*.2;
       const y=d.oy+(still?0:7*Math.sin(time/380)),k=still?1:1+.1*Math.sin(time/170);
       d.orb.setPosition(d.ox,y).setScale(.92*k);d.core.setPosition(d.ox,y).setScale(.3*k);
-    }
+      SpiritLayer.sync(this,true,d.ox,y);
+    }else SpiritLayer.sync(this,false);
   }
   /* 靴子：跑動時腳邊留下一點光 */
   bootsTrail(time){
