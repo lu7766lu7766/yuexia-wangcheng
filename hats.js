@@ -31,6 +31,11 @@ const HatLayer={
     const z=action==="air"?HERO_AIR_CELL/512:1; /* 空中攻擊圖載入時縮小過 */
     return [a[0]*z,a[1]*z,a[2],a[3]*z,a[4]||1];
   },
+  /* 把貼圖上的一點換成場景座標（跟著 heroVisual 的位置、大小、翻面、旋轉） */
+  world(v,x,y){
+    const f=v.flipX?-1:1,dx=(x-v.displayOriginX)*v.scaleX*f,dy=(y-v.displayOriginY)*v.scaleY,c=Math.cos(v.rotation),n=Math.sin(v.rotation);
+    return {x:v.x+dx*c-dy*n,y:v.y+dx*n+dy*c,f};
+  },
   /* 每格在 syncDress 的同一刻呼叫：位置、角度、翻面、大小、透明度、染色都跟著 heroVisual */
   sync(s){
     const im=s.heroHat,v=s.heroVisual;if(!im)return;
@@ -38,9 +43,8 @@ const HatLayer={
     const a=hat&&s.form==="人"&&v.visible&&s.textures.exists(hat.key)&&this.head(s);
     if(!a){im.setVisible(false);return}
     if(im.texture.key!==hat.key)im.setTexture(hat.key);
-    const f=v.flipX?-1:1,dx=(a[0]-v.displayOriginX)*v.scaleX*f,dy=(a[1]-v.displayOriginY)*v.scaleY,c=Math.cos(v.rotation),n=Math.sin(v.rotation);
-    const face=f*a[4],k=a[3]/HAT_ART.r;
-    im.setVisible(true).setOrigin(HAT_ART.x/HAT_ART.w,HAT_ART.y/HAT_ART.h).setPosition(v.x+dx*c-dy*n,v.y+dx*n+dy*c)
+    const at=this.world(v,a[0],a[1]),face=at.f*a[4],k=a[3]/HAT_ART.r;
+    im.setVisible(true).setOrigin(HAT_ART.x/HAT_ART.w,HAT_ART.y/HAT_ART.h).setPosition(at.x,at.y)
       .setScale(v.scaleX*k,v.scaleY*k).setFlipX(face<0).setRotation(v.rotation+face*Phaser.Math.DegToRad(a[2]))
       .setAlpha(v.alpha).setDepth(v.depth+.05); /* 只高一點點：拿在前面的武器、敵人的特效照樣蓋得到 */
     if(v.isTinted)im.setTint(v.tintTopLeft);else im.clearTint();
@@ -49,6 +53,28 @@ const HatLayer={
   draw(ctx,img,art,X,Y,fx,fy,k){
     const [x,y,deg,r]=HEAD_ANCHORS[art].idle[0],z=k*r/HAT_ART.r;
     ctx.save();ctx.translate(X+(x-fx)*k,Y+(y-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(img,-HAT_ART.x,-HAT_ART.y);ctx.restore();
+  }
+};
+/* v94 光靈：光球中間浮著那件裝備自己的圖示，一眼認得出是哪一隻；光球調淡當底光 */
+const SPIRIT_SIZE=36;
+const SpiritLayer={
+  worn(){const g=gearById(wornId("charm"));return g?{key:"spirit-"+g.id,file:gearIcon(g)}:null},
+  build(s){s.heroSpirit=s.add.image(0,0,"__WHITE").setVisible(false).setDepth(10.06)}, /* 在長髮前面才認得出來；底下的光球仍在人後面 */
+  dress(s){
+    const im=s.heroSpirit;if(!im)return;
+    const pet=this.worn();
+    if(im.texture.key!==(pet?.key||"__WHITE"))im.setTexture("__WHITE").setVisible(false);
+    for(const g of GEAR)if(g.slot==="charm"&&"spirit-"+g.id!==pet?.key)s.dropTexture("spirit-"+g.id);
+    if(pet&&!s.textures.exists(pet.key))s.loadSceneImage(pet.key,pet.file,()=>this.worn()?.key===pet.key);
+  },
+  /* (x,y) 是光球的位置；show＝看得到光靈。圖沒載到時只剩原本的光球 */
+  sync(s,show,x,y){
+    const im=s.heroSpirit,d=s.dress;if(!im)return;
+    const pet=show&&this.worn(),on=!!pet&&s.textures.exists(pet.key);
+    d.orb.setAlpha(on?.45:1);d.core.setAlpha(on?.25:1);
+    if(!on){im.setVisible(false);return}
+    if(im.texture.key!==pet.key)im.setTexture(pet.key);
+    im.setVisible(true).setPosition(x,y).setScale(SPIRIT_SIZE/im.width).setFlipX(s.face<0);
   }
 };
 /* 每一格的頭：[x, y, 角度, 半徑]（素材像素）。由 tools/head-anchors.py 產生，不要手改；要修在工具的 MANUAL。 */
