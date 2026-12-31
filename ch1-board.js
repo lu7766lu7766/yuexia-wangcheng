@@ -601,7 +601,7 @@
       } else {
         hl = tr ? { line: lineMap["top-right"] || sourceLines.length, part: "top-right", reason: "h3 移到右班" }
           : tl ? { line: lineMap["top-left"] || 3, part: "top-left", reason: "h3 掛在左班" }
-            : { line: 1, part: "base-slot", reason: "建立兩班層級" };
+            : { line: 1, part: "base-slot", reason: "先分成兩班" };
       }
     } else if (r === "7") {
       file = "cleanup.html"; title = "大掃除分工";
@@ -1159,7 +1159,7 @@
             : numMismatch ? { line: 3, part: "slot_gold_round", reason: "型別與槽位不符" }
               : sqMismatch ? { line: 5, part: "slot_square", reason: "型別與槽位不符" }
                 : solved ? { line: 6, part: "wake", reason: "登記送出成功" }
-                  : { line: 3, part: "slot_gold_round", reason: "數字必填日徽選" };
+                  : { line: 3, part: "slot_gold_round", reason: "人數必填，日徽可空" };
       }
       const btnHl3 = !error && hl.part === "wake";
       const activeHitId = (!error && !btnHl3) ? (hitSlot === "slot_gold_round" ? "qty" : hitSlot === "slot_square" ? "seal" : "") : "";
@@ -1237,7 +1237,7 @@
       } else {
         hl = errSlot ? { line: map5[errSlot] || 2, part: errSlot, reason: clip(GIANT_ERR_SHORT[dispReason] || "公所規定先改錯") }
           : solved ? { line: 5, part: "wake", reason: "通行證已核准" }
-            : { line: 2, part: "slot_1", reason: "合計5～6公所規定" };
+            : { line: 2, part: "slot_1", reason: "兩爐合計要 5～6" };
       }
       const btnHl5 = !error && hl.part === "wake";
       const activeHitId = (!errSlot && !btnHl5) ? (hitSlot === "slot_1" ? "l" : hitSlot === "slot_2" ? "r" : hitSlot === "slot_3" ? "e" : "") : "";

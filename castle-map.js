@@ -864,7 +864,7 @@ const CastleMap=(()=>{
   function tellDefault(){
     const m=view.model,cur=m.rooms[m.cur],goal=m.rooms[m.goal];
     const here=m.goal===m.cur,note=here?goalNote(m.goal):Castle.roomDef(m.goal)?.nextGoal||"";
-    const where=here?"就在這一間":goal&&!goal.visited&&goalSpot(m,view.links)?"旗子那個還沒走過的通路":goal&&roomTitle(goal);
+    const where=here?"就在這一間":goal&&!goal.visited&&goalSpot(m,view.links)?"往旗子走，那裡還沒去過":goal&&roomTitle(goal);
     ui.info.innerHTML=(cur?`<span>目前：${esc(roomTitle(cur))}</span>`:"")
       +(goal?`<span><b>下一個目標：</b>${esc(where)}${note?"・"+esc(note):""}</span>`:`<span>能走到的地方都探索完了。</span>`);
   }

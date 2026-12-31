@@ -19,6 +19,7 @@ const FramesView=(()=>{
     "月":{key:"moon",color:0x9fb6ff,css:"#c3d3ff",tint:0x2f45a8},
     "鴉":{key:"crow",color:0xc9a6ff,css:"#ddc8ff",tint:0x6a4a8c},
     "鹿":{key:"deer",color:0xffc27a,css:"#ffd9a8",tint:0x8a5a2c},
+    "鑰":{key:"room",color:0xffdf6b,css:"#ffe694",tint:0x2a6a66}, /* 倒影展廳兩扇門通往的鑰匙房 */
     "出":{key:"exit",color:0x8ff0b0,css:"#b8f7cc",tint:0x2f7a55}
   };
   const hex=c=>"#"+c.toString(16).padStart(6,"0");
@@ -34,6 +35,9 @@ const FramesView=(()=>{
       g.fillPoints(pts,true);
     }else if(mark==="鴉"){ /* 展翅的鳥 */
       g.fillPoints(p([[-.74,-.3],[-.4,-.22],[-.16,0],[0,-.34],[.14,-.44],[.34,-.36],[.22,-.24],[.18,0],[.4,-.2],[.74,-.3],[.54,.12],[.26,.26],[.12,.34],[.24,.66],[0,.52],[-.24,.66],[-.12,.34],[-.28,.26],[-.54,.12]]),true);
+    }else if(mark==="鑰"){ /* 鑰匙 */
+      g.lineStyle(Math.max(3,r*.2),color,alpha).strokeCircle(x-r*.34,y,r*.26);
+      g.lineBetween(x-r*.08,y,x+r*.68,y).lineBetween(x+r*.6,y,x+r*.6,y+r*.32).lineBetween(x+r*.36,y,x+r*.36,y+r*.26);
     }else if(mark==="鹿"){ /* 鹿角與鹿頭 */
       g.fillPoints(p([[-.2,-.02],[.2,-.02],[.12,.42],[0,.66],[-.12,.42]]),true);
       g.lineStyle(Math.max(2,r*.12),color,alpha);
@@ -116,7 +120,7 @@ const FramesView=(()=>{
       const l=wide?34:50,r=220-l,spring=wide?150:160,tip=wide?58:74;
       c.beginPath();c.moveTo(l,336);c.lineTo(l,spring);c.quadraticCurveTo(l+4,tip+34,110,tip);c.quadraticCurveTo(r-4,tip+34,r,spring);c.lineTo(r,336);c.closePath();c.clip();
       c.fillStyle="#0b0c1e";c.fillRect(0,0,220,340);
-      const wall="f-wall-"+m.key;
+      const wall=mark==="鑰"?"c1-key-wall":"f-wall-"+m.key;
       if(s.textures.exists(wall)){const im=source(s,wall),sh=im.height*.8,sw=sh*(r-l+8)/(312-tip);c.drawImage(im,im.width/2-sw/2,0,sw,sh,l-4,tip,r-l+8,312-tip)}
       c.globalCompositeOperation="soft-light";c.fillStyle=m.css;c.fillRect(0,0,220,340);
       c.globalCompositeOperation="source-over";
