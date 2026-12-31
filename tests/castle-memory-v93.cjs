@@ -569,7 +569,7 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} sqBattle=${sqBattle.totalMB.toFixed(3)} g1Battle=${g1Battle.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });
 
-test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-court 不可回填，返城後正常載入', { timeout: 120000 }, async t => {
+test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-rampart 不可回填，返城後正常載入', { timeout: 120000 }, async t => {
   const gates = {};
   const makeGate = key => {
     let release, hit;
@@ -577,7 +577,7 @@ test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-c
     const wait = new Promise(r => { release = r; });
     gates[key] = { reached, wait, release, hit, count: 0 };
   };
-  makeGate('bg-court.webp');
+  makeGate('bg/rampart.webp');
   makeGate('boss-messenger.webp');
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://127.0.0.1');
@@ -628,7 +628,7 @@ test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-c
     return Zones.enter('bridge');
   });
   await page.waitForFunction(() => battleScene?.quest?.key === 'bridge' && battleScene.kbReady, null, { timeout: 20000 });
-  await gates['bg-court.webp'].reached;
+  await gates['bg/rampart.webp'].reached;
 
   await page.evaluate(() => {
     window.__oldBridge = battleScene.quest;
@@ -642,27 +642,27 @@ test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-c
   assert.equal(mid.oldDisposed, true, '切入 battle 載入期後原 bridge 房間須已 disposed');
   assert.equal(mid.cfgMode, 'battle', '新場景須已進入 battle 載入階段');
 
-  gates['bg-court.webp'].release();
+  gates['bg/rampart.webp'].release();
   await page.waitForTimeout(300);
   gates['boss-messenger.webp'].release();
 
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
   const inBattle = await measure(page);
   assert.equal(inBattle.magicSkin, '-w-appraiser-1', 'P1-01 須真實換裝連星雙晶杖');
-  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-court')), false, '載入期抵達之 z-bg-court 不可回填進 battle');
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-rampart')), false, '載入期抵達之 z-bg-rampart 不可回填進 battle');
   assert.ok(inBattle.totalMB <= 170, `battle 過高: ${inBattle.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'bridge' && battleScene.kbReady, null, { timeout: 20000 });
-  await page.evaluate(() => Zones.enter('court'));
-  await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
+  await page.evaluate(() => Zones.enter('rampart'));
+  await page.waitForFunction(() => battleScene?.quest?.key === 'rampart' && battleScene.kbReady, null, { timeout: 20000 });
   await waitPrefetch(page);
-  const inCourt = await measure(page);
-  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-court')), true, '返回後進入 court 須正常載入 z-bg-court');
-  assert.deepEqual(inCourt.staleAnims, [], '進入 court 後不可有壞動畫');
+  const inNext = await measure(page);
+  assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-rampart')), true, '返回後進入 rampart 須正常載入 z-bg-rampart');
+  assert.deepEqual(inNext.staleAnims, [], '進入 rampart 後不可有壞動畫');
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
   assert.ok(allPeak.mb <= 170, `P1-01 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
-  console.log(`P1-01 battle=${inBattle.totalMB.toFixed(3)} court=${inCourt.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
+  console.log(`P1-01 battle=${inBattle.totalMB.toFixed(3)} court=${inNext.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });

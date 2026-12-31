@@ -11,12 +11,12 @@ const Carry=(()=>{
   const TALL={"builder-m":285,"builder-f":290,"mechanic-m":283,"mechanic-f":280},poseOf=s=>[TALL[art(s)]||300,[256,480,256,480,256,480,256,480,256,480]];
   const HELD=.6,LIFT_MS=180,STRIDE=92,DEPTH=10.2;
   const SHAKE={sm:[80,.0018],md:[100,.0028],lg:[130,.0045]};
-  let held=null,hooked=null,nagAt=0;
+  let held=null,hooked=null,nagAt=0,tagBadge=null;
   const falling=new Set(); /* 正在落地（180ms 動畫還沒跑完）的東西 */
   const calmScene=s=>!!s.fxReduced;
   const art=s=>String(s.cfg?.sheet||"").slice(5);
   const keyOf=s=>"c1-carry-"+art(s);
-  const alive=h=>!!h&&!!h.item.sprite.scene&&h.scene===h.item.sprite.scene&&h.scene.sys?.isActive?.()!==false&&!h.scene.dead;
+  const alive=h=>!!h&&!!h.item.sprite.scene&&h.scene===h.item.sprite.scene&&(h.scene.sys?.isActive?.()!==false||h.scene.sys?.isPaused?.()===true)&&!h.scene.dead;
   const holding=()=>alive(held)?held.item:null;
 
   /* 只抓目前角色那一套（換角色時丟掉別套） */
@@ -62,9 +62,13 @@ const Carry=(()=>{
       const t=k>=1?1:1-(1-k)*(1-k);
       place(item.sprite,held.from.x+(p.x-held.from.x)*t,held.from.y+(p.y-held.from.y)*t,b.sx*(1+(sc-1)*t),b.sy*(1+(sc-1)*t),DEPTH);
       item.sprite.setFlipX(false);
+      if(item.tag){
+        if(!tagBadge||!tagBadge.scene)tagBadge=s.add.text(0,0,"",{fontFamily:"ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",fontSize:"12px",fontStyle:"bold",color:"#ffe8a3",backgroundColor:"#152036",stroke:"#090d18",strokeThickness:2,padding:{left:5,right:5,top:2,bottom:2}}).setOrigin(.5,1).setDepth(DEPTH+.4);
+        tagBadge.setText(item.tag).setPosition(item.sprite.x,item.sprite.y-item.sprite.displayHeight-6).setVisible(true);
+      }else tagBadge?.setVisible(false);
     };
     s.events.on("prerender",follow);
-    s.events.once("shutdown",()=>{s.events.off("prerender",follow);held=null;hooked=null;ring=null;
+    s.events.once("shutdown",()=>{s.events.off("prerender",follow);held=null;hooked=null;ring=null;tagBadge?.destroy();tagBadge=null;
       for(const item of falling)item.landing=item.land=null;falling.clear()});
   }
   /* 按上會動到哪一樣：目標底下亮一圈、上面一個小三角 */
@@ -107,6 +111,7 @@ const Carry=(()=>{
     const b=item.base,sp=item.sprite,face=s.face<0?-1:1;
     const to=slot?{x:slot.x,y:slot.y,depth:slot.depth??b.depth}:{x:s.hero.x+face*(sp.width*b.sx/2+22),y:s.hero.body.bottom,depth:b.depth};
     held=null;
+    tagBadge?.setVisible(false);
     s.restoreHeroIdle();
     sp.setFlipX(b.flip).setDepth(Math.max(to.depth,6));
     const land=()=>{
@@ -125,6 +130,7 @@ const Carry=(()=>{
   function cancel(){
     settle(); /* 剛放下還沒落地的先結算，免得復位或拆房之後又被動畫拉走 */
     const h=held;held=null;
+    tagBadge?.setVisible(false);
     if(!h)return;
     const {item,scene:s}=h,sp=item.sprite,b=item.base;
     if(sp.scene){place(sp,b.x,b.y,b.sx,b.sy,b.depth);sp.setFlipX(b.flip)}
@@ -140,6 +146,7 @@ const Carry=(()=>{
     if(walking)held.dist=(held.dist+dx)%STRIDE;else held.dist=0;
     s.heroPoses[key]||=poseOf(s);
     s.setHeroFrame(key,walking?1+Math.floor(held.dist/STRIDE*4):0);
+    if(walking&&typeof SfxWorld!=="undefined")SfxWorld.carry(s,Math.floor(held.dist/STRIDE*4));
     return true;
   }
   /* 抱著還按攻擊、技能：提醒一下就好 */

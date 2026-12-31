@@ -60,6 +60,7 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
       while (s.time.now - t0 < 24000) { put(s.hero.x + 85); s.attack(1); step(); }
       swings = s.atkSeq - swings;
       const dealt = hits.reduce((n, h) => n + h[1], 0) * luck; Math.random = random;
+      const number = [0, 1, 2].map(k => { const h = hits.filter(h => h[3] === k); return h.reduce((n, x) => n + x[1], 0) / h.length; });
       settle();
       /* 三段各自的最遠觸及 */
       const reach = [0, 1, 2].map(stage => {
@@ -72,7 +73,7 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
         }
         return far;
       });
-      return { dps: dealt / 24, rate: swings / 24, hit: dealt / swings, crits: crit, luck, reach, atk: s.cfg.stats.atk };
+      return { number, dps: dealt / 24, rate: swings / 24, hit: dealt / swings, crits: crit, luck, reach, atk: s.cfg.stats.atk };
     });
   }));
   const { builder: b, mechanic: m, appraiser: a } = rows, info = JSON.stringify(rows);
@@ -81,13 +82,24 @@ test('v55 三職實打：戰士最痛範圍大、刺客最快爆擊最高、法�
   assert.ok(b.hit > m.hit * 1.3 && m.hit > a.hit * 1.1, '單下傷害：戰士 > 刺客 > 法師 ' + info);
   assert.ok(m.rate > b.rate * 1.2 && b.rate > a.rate * 1.1 && b.rate > 2, '攻速：刺客最快，戰士只稍慢 ' + info);
   assert.ok(b.dps > m.dps && m.dps > a.dps * 1.6, '每秒傷害 ' + info);
-  assert.ok(m.crits > .3 && m.crits > b.crits * 3 && m.crits > a.crits * 2, '刺客爆擊最高 ' + info);
-  assert.ok(m.luck > 1.5 && b.luck < 1.1 && a.luck < 1.2, info);
+  assert.ok(m.crits > b.crits * 3 && m.crits >= a.crits * 2 && m.crits <= .25, '刺客爆擊最高，但不是每兩刀就一次 ' + info);
+  assert.ok(m.luck > 1.2 && b.luck < 1.1 && a.luck < 1.2, info);
+  /* v94 第三下跳出來的每個數字都要比前兩下大（刺客的迴旋刃去、回各一次） */
+  for (const r of [b, m, a]) assert.ok(r.number[2] > r.number[0] * 1.1 && r.number[2] > r.number[1] * 1.05, '第三下要看得出比較重 ' + info);
+  assert.ok(b.number[2] > b.number[0] * 1.8 && a.number[2] > a.number[0] * 1.8, info);
   for (const i of [0, 1, 2]) {
     assert.ok(a.reach[i] > b.reach[i] * 1.6 && a.reach[i] >= 390 && a.reach[i] <= 480, 'v62 法師仍最遠，但射程普通 ' + info);
     /* v74 依使用者回饋：戰士只打得到鎚頭構得到的地方（數字是到怪物中心，含怪的半身），不再比刺客遠 */
     assert.ok(b.reach[i] >= 120 && b.reach[i] <= 170, '戰士的距離要貼合鐵鎚 ' + info);
   }
+});
+
+test('v94 爆擊率：裝備疊滿也不超過 45%，第三下多 15%，扣到負數算 0', { timeout: 60000 }, async t => {
+  const page = await open(t, 'mechanic');
+  const r = await page.evaluate(() => ({ base: critRate(.2), heavy: critRate(.2, true), full: critRate(.9), fullHeavy: critRate(.44, true), low: critRate(-.1),
+    best: Object.values(JOBS).map(j => j.crit + GEAR.reduce((n, g) => n + Math.max(0, g.mod?.crit || 0), 0)) }));
+  assert.deepEqual([r.base, +r.heavy.toFixed(2), r.full, r.fullHeavy, r.low], [.2, .35, .45, .45, 0]);
+  assert.ok(Math.max(...r.best) < .5, '裝備加總本身也不離譜 ' + JSON.stringify(r));
 });
 
 test('v55 第三下重擊後要喘息：期間不能出普攻但能走動和衝刺，早按不會自己補打、快喘完才按會接上，攻擊鍵顯示冷卻', { timeout: 120000 }, async t => {

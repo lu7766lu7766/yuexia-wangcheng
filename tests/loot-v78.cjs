@@ -10,16 +10,25 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const box = { document: {}, window: {} }; vm.createContext(box);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'gear.js'), 'utf8') + ';globalThis.G={GEAR,GEAR_SLOTS,WEAPON_TUNE,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,rollLoot,gainLoot,freshLoot,forgePool,forgeCost,gearById,gearIcon,weaponFile}', box);
-const { GEAR, WEAPON_TUNE, LOOT, LOOT_MOBS, GUARD_THEME, lootTable, rollLoot, gainLoot, freshLoot, forgePool, forgeCost, gearById, gearIcon } = box.G;
+const { GEAR, WEAPON_TUNE, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, rollLoot, gainLoot, freshLoot, forgePool, forgeCost, gearById, gearIcon } = box.G;
 const JOBS = ['builder', 'mechanic', 'appraiser'], GUARDS = Object.keys(GUARD_THEME);
 const seeded = (seed = 11) => () => (seed = (seed * 16807) % 2147483647) / 2147483647, sum = t => t.reduce((n, e) => n + e.pct, 0);
 
-test('v78 裝備總表：每件都有來源、代號不重複、文件與程式一致；每種怪的機率加起來合理，守衛與菁英剛好 100%', () => {
+test('v78 裝備總表：每件都有來源、代號不重複、文件與程式一致；每種怪專屬掉落合理，菁英 50%，守衛剛好 100%', () => {
   assert.equal(new Set(GEAR.map(g => g.id)).size, GEAR.length); assert.ok(GEAR.length >= 62);
-  for (const g of GEAR) { assert.ok(g.base || g.room || g.how || g.drop, g.id); if (g.drop) for (const [k, p] of Object.entries(g.drop)) assert.ok([...LOOT_MOBS, ...GUARDS].includes(k) && p > 0, g.id); if (g.job && !g.base) assert.ok(WEAPON_TUNE[g.id], g.id); }
+  for (const g of GEAR) {
+    assert.ok(g.base || g.room || g.how || g.drop, g.id);
+    if (g.drop) {
+      for (const [k, p] of Object.entries(g.drop)) assert.ok([...LOOT_MOBS, ...GUARDS].includes(k) && p > 0, g.id);
+      if (g.drop !== LEGEND_ARM) assert.ok(Object.keys(g.drop).filter(k => LOOT_MOBS.includes(k)).length <= 1, `非傳說武器不可跨一般怪掉落：${g.id}`);
+    }
+    if (g.job && !g.base) assert.ok(WEAPON_TUNE[g.id], g.id);
+  }
+  const eliteSum = LOOT.elite.reduce((a, b) => a + b, 0);
+  assert.equal(eliteSum, 50);
   for (const job of JOBS) {
     assert.equal(GEAR.filter(g => g.job === job).length, 8);
-    for (const k of LOOT_MOBS) { const p = sum(lootTable(k, { job })); assert.ok(p > 20 && p < 30, `${job} ${k} ${p}`); assert.ok(Math.abs(sum(lootTable(k, { job, elite: true })) - 100) < 1e-6); }
+    for (const k of LOOT_MOBS) { const p = sum(lootTable(k, { job })); assert.ok(p > 10 && p < 15, `${job} ${k} ${p}`); assert.ok(Math.abs(sum(lootTable(k, { job, elite: true })) - eliteSum) < 1e-6); }
     for (const k of GUARDS) { const t = lootTable(k, { job }); assert.ok(Math.abs(sum(t) - 100) < 1e-6, k + sum(t)); assert.ok(t.every(e => e.g.rare >= 2)); }
   }
   assert.equal(execFileSync(process.execPath, [path.join(ROOT, 'tools/gear-table.cjs'), '--check']).toString().trim(), '一致');
@@ -27,16 +36,38 @@ test('v78 裝備總表：每件都有來源、代號不重複、文件與程式�
   for (const g of GEAR) { const files = [gearIcon(g)]; if (g.dir && g.job) files.push(`assets/${g.dir}/${g.id}.webp`); for (const f of files) { assert.ok(fs.existsSync(path.join(ROOT, f)), f); assert.ok(sw.includes(`"${f}"`), '離線清單缺 ' + f); } }
 });
 
-test('v78 實際擲出來的機率等於表上寫的；連六隻沒掉下一隻必掉；尋寶裝備放大機率；菁英與守衛必掉', () => {
+test('v78 實際擲出來的機率等於表上寫的；連十二隻沒掉下一隻必掉；尋寶裝備放大一般怪機率；菁英怪 50% 掉落不影響保底；守衛必掉', () => {
   const rnd = seeded(), N = 60000;
   for (const kind of LOOT_MOBS) {
     const st = freshLoot(), n = {}; for (let i = 0; i < N; i++) { st.dry = 0; const g = rollLoot(st, { kind, job: 'builder', rnd }); if (g) n[g.id] = (n[g.id] || 0) + 1; }
     const table = lootTable(kind, { job: 'builder' }); assert.deepEqual(Object.keys(n).filter(id => !table.some(e => e.g.id === id)), []);
     for (const { g, pct } of table) { const got = (n[g.id] || 0) / N * 100; assert.ok(Math.abs(got - pct) < Math.max(.12, pct * .12), `${kind} ${g.name} 表 ${pct} 實際 ${got.toFixed(2)}`); }
   }
-  let dry = 0, max = 0; const st = freshLoot(); for (let i = 0; i < 20000; i++) { if (rollLoot(st, { kind: 'gargoyle', job: 'mechanic', rnd })) dry = 0; else max = Math.max(max, ++dry); } assert.equal(max, LOOT.pity);
+  let dry = 0, max = 0; const st = freshLoot(); for (let i = 0; i < 20000; i++) { if (rollLoot(st, { kind: 'gargoyle', job: 'mechanic', rnd })) dry = 0; else max = Math.max(max, ++dry); } assert.equal(LOOT.pity, 12); assert.equal(max, 12); assert.equal(max, LOOT.pity);
   let a = 0, b = 0; const s2 = freshLoot(); for (let i = 0; i < N; i++) { s2.dry = 0; if (rollLoot(s2, { kind: 'imp', job: 'builder', rnd })) a++; s2.dry = 0; if (rollLoot(s2, { kind: 'imp', job: 'builder', luck: .5, rnd })) b++; } assert.ok(Math.abs(b / a - 1.5) < .06, b / a);
-  for (const kind of [...LOOT_MOBS, ...GUARDS]) for (let i = 0; i < 300; i++) assert.ok(rollLoot(st, { kind, job: 'appraiser', elite: LOOT_MOBS.includes(kind), rnd }), kind);
+  for (const kind of GUARDS) for (let i = 0; i < 300; i++) assert.ok(rollLoot(st, { kind, job: 'appraiser', rnd }), kind);
+  // P2：菁英 50% 整數門檻邊界（無浮點漂移）＋守衛優先於菁英
+  for (const job of JOBS) for (const kind of LOOT_MOBS) {
+    const es = freshLoot();
+    assert.equal(rollLoot(es, { kind, job, elite: true, rnd: () => 0.5 }), null, `${job} ${kind} rnd=0.5 應不掉`);
+    assert.ok(rollLoot(es, { kind, job, elite: true, rnd: () => 0.499999 }), `${job} ${kind} rnd=0.499999 應掉落`);
+  }
+  assert.ok(rollLoot(freshLoot(), { kind: 'pro-01', job: 'builder', elite: true, rnd: () => 0.999 }), '守衛優先於菁英必須必掉');
+  const M = 6000;
+  for (const kind of LOOT_MOBS) {
+    const es = freshLoot(), allowed = new Set(lootTable(kind, { job: 'appraiser', elite: true }).map(e => e.g.id));
+    let hits = 0, luckHits = 0;
+    for (let i = 0; i < M; i++) {
+      es.dry = 5;
+      const g = rollLoot(es, { kind, job: 'appraiser', elite: true, rnd });
+      assert.equal(es.dry, 5, `${kind} 菁英不可改變保底計數`);
+      if (g) { assert.ok(allowed.has(g.id), `${kind} 菁英掉出非專屬裝備 ${g.id}`); hits++; }
+      es.dry = 5;
+      if (rollLoot(es, { kind, job: 'appraiser', elite: true, luck: .5, rnd })) luckHits++;
+    }
+    assert.ok(hits / M >= 0.46 && hits / M <= 0.54, `${kind} 菁英掉率異常：${(hits / M).toFixed(4)}`);
+    assert.ok(luckHits / M >= 0.46 && luckHits / M <= 0.54, `${kind} 菁英 luck 不應放大掉率：${(luckHits / M).toFixed(4)}`);
+  }
 });
 
 test('v78 收得齊：一般玩法（每輪五隻小怪一隻菁英、每十輪打一次五位守衛）在合理擊倒數內收齊自己用得到的；重複變碎片可鍛造', () => {
@@ -102,9 +133,9 @@ for (const [width, height] of [[667, 375], [844, 390], [1024, 768], [1280, 720]]
   const page = await open(t, { width, height });
   const r = await page.evaluate(async () => {
     S.loot.own = GEAR.map(g => g.id); S.loot.scraps = 30; openTools('equip'); const out = [];
-    for (const [slot] of GEAR_SLOTS) { gearTabSet(slot); await new Promise(f => requestAnimationFrame(f)); await Promise.all([...document.querySelectorAll('#equip img')].map(i => i.decode().catch(() => {}))); const e = $('equip'), box = e.querySelector('.gear-cards'); box.scrollTop = 1e4; const top = box.scrollTop, last = box.lastElementChild; last.click(); await new Promise(f => requestAnimationFrame(f));
+    for (const [slot] of GEAR_SLOTS) { gearTabSet(slot); await new Promise(f => requestAnimationFrame(f)); await Promise.all([...document.querySelectorAll('#equip img')].map(i => i.decode().catch(() => {}))); const e = $('equip'), box = e.querySelector('.gear-cards'); box.scrollTop = 1e4; const top = box.scrollTop, last = [...box.querySelectorAll('.gear-card')].at(-1); last.click(); /* v94 清單最後面是還沒拿到的剪影卡 */ await new Promise(f => requestAnimationFrame(f));
       const box2 = e.querySelector('.gear-cards'), b = box2.getBoundingClientRect(), l = box2.lastElementChild.getBoundingClientRect(), foot = e.querySelector('.gear-foot').getBoundingClientRect();
-      out.push({ slot, over: e.scrollHeight - e.clientHeight, keep: Math.abs(box2.scrollTop - top) <= 2, seen: l.bottom <= b.bottom + 3 && l.top >= b.top - 3, foot: foot.bottom <= innerHeight, squash: [...box2.children].some(c => c.scrollHeight > c.clientHeight + 1 || c.getBoundingClientRect().height < 44), worn: wornId(slot) === box2.lastElementChild.dataset.gear, rows: b.height >= l.height, broken: [...e.querySelectorAll('img')].filter(i => !i.naturalWidth).map(i => i.src),
+      out.push({ slot, over: e.scrollHeight - e.clientHeight, keep: Math.abs(box2.scrollTop - top) <= 2, seen: l.bottom <= b.bottom + 3 && l.top >= b.top - 3, foot: foot.bottom <= innerHeight, squash: [...box2.children].some(c => c.scrollHeight > c.clientHeight + 1 || c.getBoundingClientRect().height < 44), worn: wornId(slot) === [...box2.querySelectorAll('.gear-card')].at(-1).dataset.gear, rows: b.height >= l.height, broken: [...e.querySelectorAll('img')].filter(i => !i.naturalWidth).map(i => i.src),
         cut: [...e.querySelectorAll('.gear-card b,.gear-detail p,.gear-tab')].filter(x => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').map(x => x.textContent) }); }
     return out;
   });

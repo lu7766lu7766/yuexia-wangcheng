@@ -58,8 +58,13 @@ const measure = p => p.evaluate(() => {
   hit.forEach((a, i) => hit.forEach((c, j) => {
     if (i < j && a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top) overlaps.push([name(shown[i]), name(shown[j])]);
   }));
+  const round = shown.map((b, i) => ({x: hit[i].left + hit[i].width / 2, y: hit[i].top + hit[i].height / 2, d: discs[i].d}));
+  const tight = [];
+  round.forEach((a, i) => round.forEach((c, j) => {
+    if (i < j && Math.hypot(a.x - c.x, a.y - c.y) - (a.d + c.d) / 2 < 11.5) tight.push([name(shown[i]), name(shown[j])]);
+  }));
   return {
-    ids: shown.map(name), discs, overlaps,
+    ids: shown.map(name), discs, overlaps, tight,
     area: Math.round(discs.reduce((n, x) => n + Math.PI * x.d * x.d / 4, 0)),
     bbox: Math.round((R - L) * (B - T)),
     minHit: Math.min(...hit.map(r => Math.min(r.width, r.height))),
@@ -78,10 +83,13 @@ test('觸控鍵：未解鎖的變身鍵不顯示不佔位，面積與外框比 v
     await p.setViewportSize({width, height});
     await p.waitForTimeout(150);
     const tag = width + '×' + height;
+    /* v94：平板（短邊 ≥700）的鍵依短邊放大；斜向相鄰時方形外框的角會相碰，改看圓面間距（外角本來就不搶鍵，見下面命中區那條） */
+    const pad = Math.min(width, height) >= 700;
+    const clash = m => pad ? m.tight : m.overlaps;
     await unlock(p, false);
     const locked = await measure(p);
     assert.deepEqual(locked.ids.sort(), ['tAtk', 'tDash', 'tJump', 'tMagic'], tag + ' 只留四顆動作鍵');
-    assert.deepEqual(locked.overlaps, [], tag);
+    assert.deepEqual(clash(locked), [], tag);
     assert.ok(locked.inView && locked.minHit >= 44, tag + JSON.stringify(locked));
     /* 未解鎖的變身鍵完全不可見、不可按、不佔位 */
     const hidden = await p.evaluate(() => [...document.querySelectorAll('.skill-transform')].map(b => {
@@ -92,21 +100,21 @@ test('觸控鍵：未解鎖的變身鍵不顯示不佔位，面積與外框比 v
     await unlock(p, true);
     const all = await measure(p);
     assert.equal(all.ids.length, 7, tag);
-    assert.deepEqual(all.overlaps, [], tag + ' 全部解鎖也不可重疊');
+    assert.deepEqual(clash(all), [], tag + ' 全部解鎖也不可重疊');
     assert.ok(all.inView && all.minHit >= 44, tag + JSON.stringify(all));
     const size = id => all.discs.find(x => x.id === id).d;
-    const u = height >= 600 ? 1.08 : 1;
-    assert.equal(Math.round(size('tAtk') / u), 58, tag);
-    for (const id of ['tJump', 'tDash', 'tMagic']) assert.equal(Math.round(size(id) / u), 46, tag + id);
-    /* 任何視窗：攻擊鍵 ≤64、其餘動作鍵 ≤50、變身鍵 ≤40 */
-    assert.ok(size('tAtk') <= 64 && ['tJump', 'tDash', 'tMagic'].every(id => size(id) <= 50) && ['狼', '蝙蝠', '霧'].every(id => size(id) <= 40), tag + JSON.stringify(all.discs));
-    for (const id of ['狼', '蝙蝠', '霧']) assert.equal(Math.round(size(id) / u), 36, tag + id);
+    const short = Math.min(width, height), u = height >= 600 ? 1.08 : 1;
+    const want = pad ? [short * .15, short * .105, short * .085] : [58 * u, 46 * u, 36 * u]; /* 攻擊、動作、變身 */
+    const is = (id, w) => assert.ok(Math.abs(size(id) - w) <= 1, tag + id + ' ' + size(id) + ' 應約 ' + w);
+    is('tAtk', want[0]);
+    for (const id of ['tJump', 'tDash', 'tMagic']) is(id, want[1]);
+    for (const id of ['狼', '蝙蝠', '霧']) is(id, want[2]);
     for (const id of ['狼', '蝙蝠', '霧']) {
       const r = await rect(p, `.skill-transform[data-form="${id}"]`);
       assert.ok(r.w >= 44 && r.h >= 44, tag + id + JSON.stringify(r));
     }
     /* 貼近右下角（含安全區），不再佔滿右側 */
-    assert.ok(all.rightGap >= 12 && all.bottomGap >= 12 && all.rightGap <= 20 && all.bottomGap <= 20, tag + JSON.stringify([all.rightGap, all.bottomGap]));
+    assert.ok(all.rightGap >= 12 && all.bottomGap >= 12 && all.rightGap <= (pad ? 24 : 20) && all.bottomGap <= (pad ? 24 : 20), tag + JSON.stringify([all.rightGap, all.bottomGap]));
     if (width === 844) {
       assert.ok(locked.area <= V40.area / 2 && locked.bbox <= V40.bbox / 2, JSON.stringify([locked, V40]));
       assert.ok(all.area <= V40.area / 2 && all.bbox <= V40.bbox / 2, JSON.stringify([all, V40]));
