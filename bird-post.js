@@ -45,66 +45,61 @@ const BirdLogic={
   }
 };
 
-/* ---------- 畫面（樣板先用程式畫的，好玩再換正式圖） ---------- */
+/* ---------- 畫面：assets/hd96/，圖沒載到時退回程式畫的簡單形狀 ---------- */
+const BIRD_ART={"bird-sheet":"assets/hd96/bird.webp","bird-stand":"assets/hd96/bird-stand.webp","bird-window":"assets/hd96/bird-window.webp"};
+/* bird.webp：站、翅膀舉高、翅膀往下三格，同一隻鳥、眼睛對齊；feet＝腳踩的位置，leg＝信筒 */
+const BIRD_FRAME={w:206,h:278,feet:[139,241],leg:[96,219],scale:.42};
+const BIRD_POSE={perch:0,up:1,down:2};
+function birdArtFiles(key){return typeof ZONES!=="undefined"&&(ZONES.rooms[key]?.things||[]).some(t=>t.type==="bird-post")?Object.entries(BIRD_ART):[]}
+
 const BirdArt={
-  /* 同一隻鳥每個姿勢一樣大：身體都是同一顆，只換翅膀 */
-  body(g,tone,mail){
-    g.fillStyle(0x10131f,1).fillEllipse(0,1,38,24).fillCircle(15,-11,11);
-    g.fillStyle(0xe9ecf6,1).fillEllipse(0,0,34,20).fillCircle(15,-11,9);
-    g.fillStyle(0xb9c0d6,1).fillTriangle(-15,-3,-34,4,-14,7);
-    g.fillStyle(0xf0b24a,1).fillTriangle(23,-13,33,-9,23,-7);
-    g.fillStyle(0x141826,1).fillCircle(18,-13,2);
-    g.fillStyle(tone,1).fillRect(5,-5,13,4); /* 領巾的顏色認得出是哪一座鳥架的 */
-    g.fillStyle(0x6a4c22,1).fillRoundedRect(-5,10,13,8,3);
-    if(mail){g.fillStyle(0xffe27a,1).fillRoundedRect(-3,8,16,11,3);g.lineStyle(1.5,0x8a6418,1).strokeRoundedRect(-3,8,16,11,3)}
+  has:(s,k)=>s.textures.exists(k),
+  bird(s,x,y){
+    if(!this.has(s,"bird-sheet"))return s.add.ellipse(x,y,44,24,0xe9ecf6);
+    const t=s.textures.get("bird-sheet"),F=BIRD_FRAME;
+    for(let i=0;i<3;i++)if(!t.has(i))t.add(i,0,i*F.w,0,F.w,F.h);
+    return s.add.image(x,y,"bird-sheet",0).setScale(F.scale).setOrigin(F.feet[0]/F.w,F.feet[1]/F.h);
   },
-  WINGS:{
-    perch:g=>{g.fillStyle(0xc9d0e4,1).fillEllipse(-5,0,25,13);g.lineStyle(1.5,0x8f98b8,1).strokeEllipse(-5,0,25,13)},
-    up:g=>{g.fillStyle(0x10131f,1).fillTriangle(-13,-3,11,-3,-12,-43);g.fillStyle(0xd7ddee,1).fillTriangle(-10,-4,8,-4,-10,-38)},
-    down:g=>{g.fillStyle(0x10131f,1).fillTriangle(-13,0,11,0,-14,32);g.fillStyle(0xc3cbe2,1).fillTriangle(-10,1,8,1,-12,27)}
+  pose(im,name,left){
+    if(im.texture?.key!=="bird-sheet")return;
+    const F=BIRD_FRAME;im.setFrame(BIRD_POSE[name]).setFlipX(left).setOrigin((left?F.w-F.feet[0]:F.feet[0])/F.w,F.feet[1]/F.h);
   },
-  key(s,pose,tone,mail){
-    const key="bird-g-"+pose+"-"+tone+(mail?"-mail":"");
-    if(!s.textures.exists(key))runBake(s,key,0,0,[-42,-48,84,84],g=>{this.body(g,BIRD_TONES[tone].color,mail);this.WINGS[pose](g)}).destroy();
-    return key;
+  /* 一顆會亮的珠子：鳥架、櫃台、石門用同一種，看顏色就知道誰配誰 */
+  orb(s,x,y,tone,depth,r=8){
+    runBake(s,"bird-g-orb"+r,x,y,[-r-5,-r-5,r*2+10,r*2+10],g=>{g.fillStyle(0x0b0d18,1).fillCircle(0,0,r+4);g.lineStyle(2.5,0xb08a3a,1).strokeCircle(0,0,r+2)}).setDepth(depth);
+    return runBake(s,"bird-g-orblight"+r,x,y,[-r-1,-r-1,r*2+2,r*2+2],g=>{g.fillStyle(0xffffff,.75).fillCircle(0,0,r);g.fillStyle(0xffffff,1).fillCircle(-r*.3,-r*.3,r*.45)})
+      .setTint(BIRD_TONES[tone].color).setDepth(depth+.02);
   },
-  perch(s,x,y,tone,base){
-    runBake(s,"bird-g-stand-"+tone,x,y,[-34,-8,68,base-y+12],g=>{
-      const h=base-y;
-      g.fillStyle(0x0d0f1a,1).fillRect(-6,10,12,h-10).fillRect(-30,6,60,9).fillRoundedRect(-22,h-12,44,14,4);
-      g.fillStyle(0x7a5a24,1).fillRect(-4,10,8,h-14).fillRect(-28,8,56,5).fillRoundedRect(-20,h-10,40,10,3);
-      g.fillStyle(0xe8c65a,1).fillRect(-28,8,56,1.5).fillRect(-4,10,2,h-14);
-      g.fillStyle(BIRD_TONES[tone].color,1).fillTriangle(-6,18,14,18,4,58).fillRect(-6,16,20,3);
-    }).setDepth(5.7);
+  stand(s,x,top,base,tone){
+    const h=base+4-top;
+    if(this.has(s,"bird-stand")){const im=s.add.image(x,base+4,"bird-stand").setOrigin(.5,1).setDepth(5.7);im.setScale(h/im.height)}
+    else runBake(s,"bird-g-stand",x,top,[-34,0,68,h],g=>g.fillStyle(0x7a5a24,1).fillRect(-4,0,8,h).fillRect(-30,0,60,6)).setDepth(5.7);
+    this.orb(s,x,top+34,tone,5.74,7).setAlpha(.95);
   },
-  /* 櫃台的窗：平常只有一點光，收到信才整扇亮 */
+  /* 櫃台的小塔：從上面用鏈子吊著；(x,y)＝窗子中央。平常暗，收到信整扇亮 */
   window(s,x,y,tone){
-    runBake(s,"bird-g-window",x,y,[-40,-48,80,100],g=>{
-      g.fillStyle(0x0d0f1a,1).fillRoundedRect(-36,-44,72,92,{tl:36,tr:36,bl:4,br:4});
-      g.lineStyle(4,0xb08a3a,1).strokeRoundedRect(-34,-42,68,86,{tl:34,tr:34,bl:3,br:3});
-      g.fillStyle(0xb08a3a,1).fillRect(-39,43,78,7);
-    }).setDepth(2.55);
-    const pane=runBake(s,"bird-g-pane",x,y,[-30,-38,60,80],g=>{
-      g.fillStyle(0xffffff,1).fillRoundedRect(-28,-36,56,76,{tl:28,tr:28,bl:2,br:2});
-    }).setTint(BIRD_TONES[tone].color).setDepth(2.58).setAlpha(.3);
-    runBake(s,"bird-g-bars",x,y,[-30,-38,60,80],g=>{g.fillStyle(0x2a2212,1).fillRect(-2,-36,4,76).fillRect(-28,-2,56,4)}).setDepth(2.6);
-    return pane;
+    if(this.has(s,"bird-window")){
+      runChain(s,x,2.5,.75).setSize(8,Math.max(8,y-88));
+      s.add.image(x,y,"bird-window").setOrigin(.5,196/380).setScale(.5).setDepth(2.55);
+    }else runBake(s,"bird-g-window",x,y,[-36,-44,72,92],g=>g.lineStyle(4,0xb08a3a,1).strokeRoundedRect(-30,-40,60,82,{tl:28,tr:28,bl:3,br:3})).setDepth(2.55);
+    const glow=runBake(s,"bird-g-pane",x,y,[-13,-24,26,48],g=>g.fillStyle(0xffffff,1).fillRoundedRect(-12,-22,24,44,{tl:12,tr:12,bl:1,br:1})).setTint(BIRD_TONES[tone].color).setBlendMode(Phaser.BlendModes.ADD).setDepth(2.58);
+    this.orb(s,x,y+34,tone,2.6,5);
+    return glow;
   }
 };
 
 /* {type:"bird-post"} 一座鳥架 */
 function birdPostPart(room,d){
   const s=room.s,tone=BIRD_TONES[d.tone]?d.tone:"white",T=BIRD_TONES[tone],base=GROUND_Y,py=base-BIRD.perch,r=d.r??130;
-  const bird=BirdLogic.make([d.x,py-16],[d.window.x,d.window.y],d.stay);
-  BirdArt.perch(s,d.x,py,tone,base);
+  const bird=BirdLogic.make([d.x,py+4],[d.window.x,d.window.y+22],d.stay);
+  BirdArt.stand(s,d.x,py,base,tone);
   const pane=BirdArt.window(s,d.window.x,d.window.y,tone);
-  const im=s.add.image(bird.x,bird.y,BirdArt.key(s,"perch",tone)).setDepth(7.4);
+  const im=BirdArt.bird(s,bird.x,bird.y).setDepth(7.4),mailGlow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffd45a).setDisplaySize(54,54).setDepth(7.45).setVisible(false);
   /* 等鳥的範圍：地上兩盞小燈，人站進去才亮 */
-  const lamps=[-r,r].map(dx=>runBake(s,"bird-g-lamp",d.x+dx,base,[-9,-24,18,26],g=>{
-    g.fillStyle(0x0d0f1a,1).fillRect(-3,-10,6,12).fillCircle(0,-15,8);g.fillStyle(0xffffff,1).fillCircle(0,-15,5)}).setTint(0x6a7190).setDepth(5.6));
+  const lamps=[-r,r].map(dx=>{runBake(s,"bird-g-post",d.x+dx,base,[-4,-20,8,24],g=>g.fillStyle(0x0b0d18,1).fillRect(-3,-18,6,22)).setDepth(5.58);return BirdArt.orb(s,d.x+dx,base-24,tone,5.6,6)});
   const gate=()=>room.thing(d.gate),lit=()=>!!gate()?.slotLit(d.id),open=()=>!!gate()?.isOpen();
   const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r;
-  let batch=0,crowAt=-1,shown="",told=false;
+  let batch=0,crowAt=-1,left=bird.win[0]<d.x,told=false;
   const crows=()=>s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")&&m.getData("kind")==="raven");
   const mine=()=>crows().filter(m=>m.getData("birdPost")===d.id);
   const callCrows=()=>{
@@ -115,7 +110,7 @@ function birdPostPart(room,d){
     room.spawnAmbush(d.crows.map(m=>[...m]),from,true);
     for(const m of s.mobs.getChildren().slice(-d.crows.length)){m.setData("birdPost",d.id);if(free)m.setData("noReward",true)}
   };
-  const lampsOn=on=>lamps.forEach(l=>l.setTint(on?T.color:0x6a7190));
+  const lampsOn=on=>lamps.forEach(l=>l.setAlpha(on?1:.18));lampsOn(false);
   const glow=(x,y,size=1)=>s.fxRing(x,y,T.color,size);
   const part={r:62,above:190,y:py,bird,
     box:{left:d.x-26,right:d.x+26,top:py-36,bottom:base-30},
@@ -145,11 +140,12 @@ function birdPostPart(room,d){
       else if(ev==="got"){playCue("loot-get");glow(d.x,py-20,1.6);gate()?.receive(d.id,d.x,py-20,tone)}
       /* 圖跟著狀態走 */
       const st=bird.state,mail=["back","up","seek"].includes(st),fly=st!=="perch";
-      pane.setAlpha(st==="in"?.85+Math.sin(time/60)*.15:.3+Math.sin(time/900+d.x)*.05);
+      pane.setAlpha(st==="in"?.85+Math.sin(time/60)*.15:.12+Math.sin(time/900+d.x)*.04);
+      if(!fly)left=bird.win[0]<d.x;else if(Math.abs(bird.x-was)>.05)left=bird.x<was;
       im.setVisible(st!=="in").setPosition(bird.x,bird.y+(fly?Math.sin(time/110)*3:0));
-      const tex=BirdArt.key(s,fly?Math.floor(time/(st==="up"?60:110))%2?"up":"down":"perch",tone,mail);
-      if(tex!==shown)im.setTexture(shown=tex);
-      if(fly&&Math.abs(bird.x-was)>.05)im.setFlipX(bird.x<was);else if(!fly)im.setFlipX(bird.win[0]<d.x);
+      BirdArt.pose(im,fly?Math.floor(time/(st==="up"?70:130))%2?"up":"down":"perch",left);
+      const F=BIRD_FRAME,leg=(F.leg[0]-F.feet[0])*F.scale;
+      mailGlow.setVisible(mail).setPosition(im.x+(left?-leg:leg),im.y+(F.leg[1]-F.feet[1])*F.scale).setAlpha(.75+Math.sin(time/120)*.2);
       lampsOn(fly&&near());
       part.box=fly||lit()||open()?null:part.box||{left:d.x-26,right:d.x+26,top:py-36,bottom:base-30}; /* 打烏鴉時不會誤敲到空鳥架 */
     }
@@ -163,10 +159,7 @@ function birdGatePart(room,d){
   let open=room.done(d.flag),art=null;
   const posts=room.data.things.filter(t=>t.type==="bird-post"&&t.gate===d.id),lights=new Map();
   const lintel=()=>runBake(s,"bird-g-lintel",d.x,0,[-34,0,68,26],g=>{g.fillStyle(0x0d0f1a,1).fillRect(-34,0,68,26);g.fillStyle(0x5a6284,1).fillRect(-32,0,64,22);g.fillStyle(0xc9a227,1).fillRect(-32,19,64,3)}).setDepth(6.5);
-  const slot=(x,y,tone)=>{
-    runBake(s,"bird-g-slot",x,y,[-15,-15,30,30],g=>{g.fillStyle(0x0d0f1a,1).fillCircle(0,0,14);g.lineStyle(3,0xc9a227,1).strokeCircle(0,0,12)}).setDepth(6.56);
-    return runBake(s,"bird-g-slotlight",x,y,[-10,-10,20,20],g=>g.fillStyle(0xffffff,1).fillCircle(0,0,8.5)).setTint(BIRD_TONES[tone]?.color??0xffffff).setAlpha(.16).setDepth(6.58);
-  };
+  const slot=(x,y,tone)=>{const o=BirdArt.orb(s,x,y,tone,6.56,9);return o.setAlpha(.32)};
   lintel();
   if(!open){
     art=EdgeWall.build(s,d.x+half,true,0,G+4).setDepth(6.4);

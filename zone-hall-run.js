@@ -65,7 +65,8 @@ function hallRunRooms(){
       steps:[step(2150,2270,360,"stone"),step(1980,2090,250,"stone"),step(1220,1340,250,"stone"),step(1020,1180,160,"stone"),
         step(2620,2800,360),step(2720,2890,250),step(2670,2850,140), /* v95 右端跳回水車升降台 */
         step(390,550,360),step(260,420,250),step(350,510,140)], /* v95 左端跳回總收發間；右緣避開 x640 的吊燈 */
-      goal:"目標：爬過外牆，從左端跳回總收發間",
+      goal:(w,room)=>{const x=room.s.hero.x,shut=id=>!room.thing(id)?.isOpen();
+        return x>1935&&x<2300&&shut("bird-gate1")?"目標：放出信鳥，等牠把回信帶回來":x>990&&x<1560&&shut("bird-gate2")?"目標：兩封回信都要有人接，石門才會開":"目標：爬過外牆，從左端跳回總收發間"},
       intro:"信塔的外牆。頭上的吊燈鬆了：看到它晃，就快走。",
       things:[
         {type:"run-course",id:"course",waves:[
