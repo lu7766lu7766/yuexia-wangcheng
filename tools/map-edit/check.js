@@ -1,6 +1,6 @@
 /* 地圖編輯器的靜態檢查：只看房間資料，不開遊戲。瀏覽器（panel.js）和 node（測試）共用。
    紅色＝不能上線，黃色＝只提醒。每一條都附白話文字和畫面上的位置（x、牆頂 top、底 bottom）。
-   目前只檢查「補牆」這種修改；搬石台、改缺口、加怪的規則等那幾樣做出來時再加。 */
+   補牆看 room()；搬石台、改缺口看 terrain()（改之前就有的問題不算，見 changed()）。加怪的規則等做出來時再加。 */
 (function(root){
 "use strict";
 const GROUND=470,
@@ -17,12 +17,134 @@ const DECOR=/^(run-(decor|webs|stars|veil|abyss|course|peek)|zone-sign|litdeco|r
 /* 零件的位置寫在別的地方、這裡算不出來的機關 */
 const HIDDEN=/^(puzzle|fr-board|crate|pipe|chain|light|trial|bridge|c1board|c1-(mirror|works|blank)|giant-core)$/;
 const CHEST=/chest|run-reward|run-cache|niche|hallchest/;
+/* ---------- 石台與缺口的數字（map-editor-drag-v96.cjs 會真的量、真的跳） ----------
+   三職業實測（60fps）：單跳腳底最高升 162.6、二段跳 243.4，三個一樣；平地單跳橫跨 攻城師 196／鑑定師 229／架構師 261
+   （二段跳 288／336／384）。一律用最慢的攻城師（每秒 240）算，任何職業都過得去才算過。 */
+const TERRAIN={
+  narrow:60,          /* 石台最窄 */
+  ceil:100,           /* 石台頂最高到這裡（再高人站上去頂到畫面上緣） */
+  slab:30,            /* 兩座石台左右重疊、高度差不到這麼多＝疊在一起（石台本身厚 22～24） */
+  head:100,           /* 石台頂比腳下的地面高不到這麼多＝人站不直（人高 74＋石台厚 22；原本的房間最低是 110） */
+  easy:130,           /* 一般石台一階 110；超過這麼多要按滿跳鍵（輕點只有一半多） */
+  rise:[160,240],     /* 單跳、二段跳上得去的高度 */
+  speed:240,fall:2350,up:[.45,.75],peak:[162,243],slack:30, /* 橫向跳得到多遠＝速度×（上升秒數＋落下秒數）＋身體寬 */
+  seam:82,            /* 往上的通路：腳底要升過這條線（passage.js PASSAGE.seam） */
+  clear:30,exit:60    /* 缺口離落點、左右出口至少這麼遠 */
+};
+/* 只有這些要踩在地上；會飛的、住在坑裡的魚人、站高處的弩手，缺口挖到不算問題 */
+const WALKERS=/^(skeleton|boneguard|rollbug|hound|spider|clockwork|mimic|inkslime|quill|rubble)$/;
+/* 擺在地上、缺口挖到就會浮起來的東西：看起來只是擺飾的提醒就好 */
+const SOFT=/^(candle|run-decor|b-scrap)$/;
+const NOT_PLACED=/^(run-(course|veil|abyss|webs|stars|peek|lamp|blade|mover|crumble)|b-mood|c1-(mood|theme|stomp))$/;
+const THING_NAME={"run-crumble":"崩落石台","run-mover":"移動台","run-spikes":"地刺","run-blade":"擺錘刀","run-lamp":"吊燈","run-wall":"裂牆","run-decor":"擺設",
+  "b-belt":"輸送帶","b-steam":"蒸汽口","b-scrap":"廢齒輪",candle:"蠟燭","bird-post":"鳥架","bird-gate":"石門","run-tablet":"畫板","run-note":"手記",
+  "zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
+const nameOf=type=>THING_NAME[type]||(CHEST.test(type)?"寶箱":thingLabel(type));
 const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/lever|winch/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
   /tablet|note|ruin|title$/.test(type)?"石板":/stone|title-block/.test(type)?"石塊":/bell/.test(type)?"鐘":/hourglass/.test(type)?"沙漏":/mirror/.test(type)?"鏡子":/valve|sluice/.test(type)?"水閥":
   /lamp|light/.test(type)?"燈":/lift/.test(type)?"升降台":/door|gate/.test(type)?"門":"機關";
 
 const MapCheck={
-  HALF,HERO,JUMP,GROUND,DECOR,
+  HALF,HERO,JUMP,GROUND,DECOR,TERRAIN,CHEST,nameOf,
+
+  /* ---------- 搬石台、改缺口 ---------- */
+  reach(rise,two){const T=TERRAIN;return T.speed*(T.up[two]+Math.sqrt(2*Math.max(0,T.peak[two]-rise)/T.fall))+T.slack},
+  /* 地面上還踩得到的段落 */
+  spans(gaps,width){
+    const out=[];let x=0;
+    for(const g of [...gaps].sort((a,b)=>a.from-b.from)){if(g.from>x)out.push({x1:x,x2:Math.min(g.from,width),top:GROUND,ground:true});x=Math.max(x,g.to)}
+    if(x<width)out.push({x1:x,x2:width,top:GROUND,ground:true});
+    return out;
+  },
+  /* 從 seeds 這些落腳處出發，跳得到哪些（two＝有沒有二段跳）。同一座移動台的各個位置（group）踩到一個等於都到得了 */
+  flood(surfaces,seeds,two,max=TERRAIN.rise[two]){
+    const seen=new Set(seeds),queue=[...seen];
+    const visit=s=>{if(seen.has(s))return;seen.add(s);queue.push(s);if(s.group!==undefined)surfaces.filter(o=>o.group===s.group).forEach(visit)};
+    seeds.forEach(s=>{if(s.group!==undefined)surfaces.filter(o=>o.group===s.group).forEach(visit)});
+    while(queue.length){
+      const a=queue.shift();
+      for(const b of surfaces){
+        if(seen.has(b))continue;
+        const rise=a.top-b.top;
+        if(rise<=max&&Math.max(0,b.x1-a.x2,a.x1-b.x2)<=this.reach(rise,two))visit(b);
+      }
+    }
+    return seen;
+  },
+  terrain(ctx){
+    const T=TERRAIN,out=[],W=ctx.width,steps=ctx.steps||[],gaps=ctx.gaps||[],G=GROUND;
+    const stepBox=p=>({x1:p.x1,x2:p.x2,top:p.top,bottom:p.top+22}),gapBox=g=>({x1:g.from,x2:g.to,top:G,bottom:G+40});
+    const stepItem=p=>({kind:"step",geo:{x1:p.x1,x2:p.x2,top:p.top}}),gapItem=g=>({kind:"gap",geo:{from:g.from,to:g.to}});
+    const at=x=>"（x="+Math.round(x)+"）";
+    const onStep=(level,code,text,p,tag="")=>out.push({level,code,room:ctx.key,text:text+at((p.x1+p.x2)/2),x:(p.x1+p.x2)/2,top:p.top,box:stepBox(p),item:stepItem(p),tag});
+    const onGap=(level,code,text,g,tag="")=>out.push({level,code,room:ctx.key,text:text+at((g.from+g.to)/2),x:(g.from+g.to)/2,top:G,box:gapBox(g),item:gapItem(g),tag});
+    const under=(p,x,half)=>p.x1<x+half&&p.x2>x-half;
+
+    /* 落腳處：地面、固定石台、崩落台、移動台 */
+    const fixed=steps.filter(p=>!p.locked),spans=this.spans(gaps,W),all=[...spans,...fixed,...(ctx.bridges||[])];
+    const holds=(x,y)=>[...all,...steps.filter(p=>p.locked)].some(s=>!s.ground&&Math.abs(s.top-y)<4&&x>=s.x1-20&&x<=s.x2+20);
+    /* 本來就是從高處進房的落點、出口也算起點 */
+    const entries=[...(ctx.landings||[]),...(ctx.exits||[])].filter(e=>e.y<G-4);
+    const seeds=[...spans,...all.filter(s=>entries.some(e=>Math.abs(s.top-e.y)<4&&e.x>=s.x1-20&&e.x<=s.x2+20))];
+    const one=this.flood(all,seeds,0),two=this.flood(all,seeds,1),easy=this.flood(all,seeds,0,T.easy);
+
+    /* 東西的頭上：[x, 腳下高度, 半寬, 名字] */
+    const heads=[...(Number.isFinite(ctx.lamp)?[[ctx.lamp,G,20,"存檔燈"]]:[]),
+      ...(ctx.chests||[]).map(c=>[c.x,c.y,30,"寶箱"]),
+      ...(ctx.landings||[]).map(l=>[l.x,l.y,21,l.label+"進來的落點"]),
+      ...(ctx.mobs||[]).filter(m=>WALKERS.test(m.kind)).map(m=>[m.x,m.top??G,20,MOB_NAME[m.kind]||"怪"])]; /* 有給高度的怪站在石台上 */
+    steps.forEach((p,i)=>{
+      if(p.x1<0||p.x2>W)onStep("red","step-outside","石台超出房間了。",p);
+      if(p.x2-p.x1<T.narrow)onStep("red","step-narrow","石台太窄，站不住（至少要 "+T.narrow+"）。",p);
+      if(p.top<T.ceil)onStep("red","step-ceiling","石台離房頂太近，人站上去會頂到畫面外。",p);
+      for(const q of steps.slice(i+1))if(p.x1<q.x2&&q.x1<p.x2&&Math.abs(p.top-q.top)<T.slab)onStep("red","step-overlap","兩座石台疊在一起了。",q,JSON.stringify(stepItem(p).geo));
+      if(p.locked)return;
+      for(const [x,base,half,name] of heads)if(p.top<base&&base-p.top<T.head&&under(p,x,half))onStep("red","step-head","石台壓在"+name+"的頭上，站不直。",p,name+x);
+      if(!two.has(p))onStep("red","step-unreachable","這座石台跳不上去（附近沒有夠近、夠高的地面或石台）。",p);
+      else if(!one.has(p))onStep("yellow","step-double","這座石台要有二段跳才上得去。",p);
+      else if(!easy.has(p))onStep("yellow","step-high","這座石台比一般的高，跳鍵要按滿才上得去。",p);
+    });
+    /* 原本站在高處的東西，腳下的石台不見了 */
+    for(const f of ctx.floats||[])if(f.y<G-4&&!holds(f.x,f.y))
+      out.push({level:f.soft?"yellow":"red",code:"float",room:ctx.key,text:f.label+"腳下沒有石台，會浮在半空"+at(f.x)+"。",x:f.x,top:f.y,box:{x1:f.x-24,x2:f.x+24,top:f.y-50,bottom:f.y},tag:f.label+f.x+","+f.y});
+    for(const l of ctx.landings||[])if(l.y<G-4&&!holds(l.x,l.y))
+      out.push({level:"red",code:"float-landing",room:ctx.key,text:"從"+l.label+"進來的落點腳下沒有石台了"+at(l.x)+"。",x:l.x,top:l.y,box:{x1:l.x-24,x2:l.x+24,top:l.y-74,bottom:l.y},tag:l.label+l.x+","+l.y});
+    /* 往上的通路：要有一處跳得到天花板的落腳處 */
+    for(const h of ctx.holes||[]){
+      if(h.dir!=="up"||h.pass!=="hole")continue;
+      const near=set=>[...set].some(s=>s.top-T.peak[1]<=T.seam&&Math.max(0,h.from-s.x2,s.x1-h.to)<=100),
+        low=set=>[...set].some(s=>s.top-T.peak[0]<=T.seam&&Math.max(0,h.from-s.x2,s.x1-h.to)<=100);
+      const where={level:"red",code:"up",room:ctx.key,x:(h.from+h.to)/2,top:60,box:{x1:h.from,x2:h.to,top:0,bottom:60},tag:h.label};
+      if(!near(two))out.push({...where,text:h.label+"跳不到了：下面要有高一點的石台"+at(where.x)+"。"});
+      else if(!low(one))out.push({...where,level:"yellow",code:"up-double",text:h.label+"要有二段跳才跳得到"+at(where.x)+"。"});
+    }
+
+    gaps.forEach((g,i)=>{
+      const covers=(x,half)=>g.from<x+half&&g.to>x-half;
+      if(g.from<0||g.to>W)onGap("red","gap-outside","缺口超出房間了。",g);
+      for(const h of gaps.slice(i+1))if(g.from<h.to&&h.from<g.to)onGap("red","gap-overlap","兩段缺口疊在一起了。",h,JSON.stringify(gapItem(g).geo));
+      for(const l of ctx.landings||[])if(l.y>=G-4&&covers(l.x,T.clear))onGap("red","gap-landing","缺口壓到從"+l.label+"進來的落點。",g,l.label+l.x);
+      for(const e of ctx.exits||[])if(e.y>=G-4&&(e.dir==="left"?g.from<T.exit:g.to>W-T.exit))onGap("red","gap-exit","缺口壓到"+e.label+"。",g,e.label);
+      if(Number.isFinite(ctx.lamp)&&covers(ctx.lamp,24))onGap("red","gap-lamp","缺口壓到存檔燈。",g);
+      for(const c of ctx.chests||[])if(c.y>=G-4&&covers(c.x,30))onGap("red","gap-chest","缺口壓到寶箱。",g,"c"+c.x);
+      for(const m of ctx.mobs||[])if(WALKERS.test(m.kind)&&!(m.top<G-4)&&covers(m.x,20))onGap("red","gap-mob","缺口壓到"+(MOB_NAME[m.kind]||"怪")+"的出生點。",g,m.kind+m.x);
+      for(const p of ctx.posts||[])if(covers(p.x,p.half))onGap(p.soft?"yellow":"red","gap-thing","缺口挖在"+p.label+"底下，它會浮在半空。",g,p.label+p.x);
+      for(const b of ctx.beds||[])if(g.from<b.to&&b.from<g.to)onGap("red","gap-thing","缺口挖在"+b.label+"底下，它會浮在半空。",g,b.label+b.from);
+      for(const h of ctx.holes||[])if(h.dir==="down"&&g.from<h.to&&h.from<g.to)onGap("red","gap-hole","缺口和"+h.label+"疊在一起了。",g,h.label);
+      /* 左右兩邊的地面互相過不過得去（可以先在自己這一邊爬高再跳過去） */
+      const L=spans.filter(s=>s.x2<=g.from),R=spans.filter(s=>s.x1>=g.to);
+      if(!L.length||!R.length)return;
+      const over=(from,to,n)=>{const got=this.flood(all,from,n);return to.some(s=>got.has(s))},cross=n=>over(L,R,n)&&over(R,L,n);
+      if(!cross(1))onGap("red","gap-wide","缺口太寬，跳不過去（中間要有石台或崩落台可以踩）。",g);
+      else if(!cross(0))onGap("yellow","gap-double","這段缺口要有二段跳才過得去。",g);
+    });
+    return out;
+  },
+  /* 改過之後才出現的問題；改之前就是那樣的不算 */
+  changed(now,before){
+    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),had=new Set(this.terrain(before).map(sign));
+    return this.terrain(now).filter(i=>!had.has(sign(i)));
+  },
   overlap:(a,b,c,d)=>a<d&&b>c,
   /* 牆有沒有擋到腳踩在高度 y 的人 */
   covers:(wall,y)=>!wall.top||y>wall.top+12,
@@ -116,27 +238,45 @@ const MapCheck={
   },
 
   /* ---------- 瀏覽器：從遊戲資料整理出一間房的 ctx ---------- */
-  context(key){
-    const d=ZONES.rooms[key],width=d.width||1170,ops=Castle.openings(key),name=to=>ZONES.rooms[to]?.name||to;
+  context(key,terrain){
+    const d={...ZONES.rooms[key],...terrain},width=d.width||1170,ops=Castle.openings(key),name=to=>ZONES.rooms[to]?.name||to;
     const things=d.things||[],num=Number.isFinite;
     const sideLabel=op=>"往"+(op.dir==="left"?"左":"右")+"的出口（到「"+name(op.to)+"」）";
     const exits=[],holes=[],landings=[];
     for(const op of ops){
       if(Array.isArray(op.land))landings.push({x:op.land[0],y:op.land[1],label:"「"+name(op.to)+"」",entry:"從「"+name(op.to)+"」進來的落點"});
       if(Passage.isPass(op)){
-        if(num(op.x)){const [from,to]=Passage.range(op);holes.push({from,to,label:(op.dir==="up"?"上面":op.dir==="down"?"下面":"")+"往「"+name(op.to)+"」的通路"})}
+        if(num(op.x)){const [from,to]=Passage.range(op);holes.push({from,to,dir:op.dir,pass:op.pass,label:(op.dir==="up"?"上面":op.dir==="down"?"下面":"")+"往「"+name(op.to)+"」的通路"})}
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to)
         exits.push({dir:op.dir,x:op.dir==="left"?0:width,y:Passage.y(op),label:sideLabel(op)});
     }
-    const list=a=>(a||[]).map(m=>({x:m[0],kind:m[1]}));
+    const list=a=>(a||[]).map(m=>({x:m[0],kind:m[1],...(m[3]?.top!==undefined&&{top:m[3].top})}));
     const course=things.filter(t=>t.type==="run-course").flatMap(t=>(t.waves||[]).flatMap(w=>list(w.mobs)));
     const pos=t=>{const x=num(t.x)?t.x:t.x1;return num(x)&&x>=0&&x<=width?x:null}; /* 房外的 x＝拿來藏東西的，不算 */
+    /* 搬石台、改缺口要看的東西 */
+    const posts=[],beds=[],floats=[],bridges=[];
+    things.forEach((t,i)=>{
+      if(t.type==="run-mover"){
+        const top=t.top??GROUND,dx=t.to?.x||0,dy=(t.to?.top??top)-top;
+        for(let p=0;p<=1;p+=.25)bridges.push({x1:t.x1+dx*p,x2:t.x2+dx*p,top:top+dy*p,group:i});
+        if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
+      }
+      if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
+      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)});
+      else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
+      else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});
+      else if(NOT_PLACED.test(t.type)||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
+      else if(num(t.x1)&&num(t.x2)){if(!num(t.top)||t.top>=GROUND)beds.push({from:t.x1,to:t.x2,label:nameOf(t.type)})}
+      else if(num(pos(t)))posts.push({x:pos(t),half:t.type==="run-wall"?36:24,label:nameOf(t.type),soft:SOFT.test(t.type)});
+    });
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
     return {
       key,width,guard:!!d.arena,
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),
       gaps:(d.gaps||[]).map(g=>({from:g.from,to:g.to})),
       ledges:[...(d.steps||[]),...(d.platforms||[])].filter(p=>p.when===undefined).map(p=>({x1:p.x1,x2:p.x2,top:p.top})),
+      steps:[...(d.steps||[]),...(d.platforms||[])].map(p=>({x1:p.x1,x2:p.x2,top:p.top,locked:p.when!==undefined})),
+      posts,beds,floats,bridges,
       exits,holes,landings,
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
