@@ -1323,14 +1323,16 @@ const OFFLINE_ASSETS = [
 
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
 async function addAll(cache, urls, { missingOnly = false, onProgress } = {}) {
-  const results = [];
+  const results = [], path = url => new URL(url, self.location.href).pathname;
+  /* 已經有的先列一次：逐檔用 ignoreSearch 去比對，每次都要翻完整個快取，上千個檔會越抓越慢 */
+  const have = missingOnly ? new Set((await cache.keys()).map(r => path(r.url))) : null;
   let next = 0, finished = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (next < urls.length) {
       const i = next++;
       const url=urls[i];
       [results[i]] = await Promise.allSettled([(async()=>{
-        if(missingOnly&&await cache.match(url,{ignoreSearch:true}))return;
+        if(have?.has(path(url)))return;
         // 程式隨版換查詢參數，素材換路徑，首次開頁與安裝可共用 HTTP 快取。
         await cache.add(new Request(url));
       })()]);
