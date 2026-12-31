@@ -19,6 +19,7 @@ test('每間跑圖房 10～20 隻、一組最多 7 隻、只有一隻菁英守�
   const bad = [];
   let total = 0;
   for (const r of rooms) {
+    r.waves = r.waves.map(w => ({ ...w, mobs: w.mobs.filter(m => !m[3]?.off) })); /* 地圖編輯器刪掉的不生成 */
     const mobs = r.waves.flatMap(w => w.mobs), elites = mobs.filter(m => m[2]);
     total += mobs.length;
     if (!r.packed && !r.field) bad.push([r.key, '沒加怪']);

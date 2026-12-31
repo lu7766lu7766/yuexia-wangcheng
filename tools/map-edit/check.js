@@ -1,6 +1,6 @@
 /* 地圖編輯器的靜態檢查：只看房間資料，不開遊戲。瀏覽器（panel.js）和 node（測試）共用。
    紅色＝不能上線，黃色＝只提醒。每一條都附白話文字和畫面上的位置（x、牆頂 top、底 bottom）。
-   補牆看 room()；搬石台、改缺口看 terrain()（改之前就有的問題不算，見 changed()）。加怪的規則等做出來時再加。 */
+   補牆看 room()；搬石台、改缺口看 terrain()，怪看 mobs()，陷阱看 traps()（改之前就有的問題不算，見 changed()）。 */
 (function(root){
 "use strict";
 const GROUND=470,
@@ -17,6 +17,7 @@ const DECOR=/^(run-(decor|webs|stars|veil|abyss|course|peek)|zone-sign|litdeco|r
 /* 零件的位置寫在別的地方、這裡算不出來的機關 */
 const HIDDEN=/^(puzzle|fr-board|crate|pipe|chain|light|trial|bridge|c1board|c1-(mirror|works|blank)|giant-core)$/;
 const CHEST=/chest|run-reward|run-cache|niche|hallchest/;
+const NEEDED=/winch|lever/; /* 不按就過不去的機關：浮在半空是紅的 */
 /* ---------- 石台與缺口的數字（map-editor-drag-v96.cjs 會真的量、真的跳） ----------
    三職業實測（60fps）：單跳腳底最高升 162.6、二段跳 243.4，三個一樣；平地單跳橫跨 攻城師 196／鑑定師 229／架構師 261
    （二段跳 288／336／384）。一律用最慢的攻城師（每秒 240）算，任何職業都過得去才算過。 */
@@ -46,12 +47,84 @@ const THING_NAME={"run-crumble":"崩落石台","run-mover":"移動台","run-spik
   "b-belt":"輸送帶","b-steam":"蒸汽口","b-scrap":"廢齒輪",candle:"蠟燭","bird-post":"鳥架","bird-gate":"石門","run-tablet":"畫板","run-note":"手記",
   "zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
 const nameOf=type=>THING_NAME[type]||(CHEST.test(type)?"寶箱":thingLabel(type));
-const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/lever|winch/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
+const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
   /tablet|note|ruin|title$/.test(type)?"石板":/stone|title-block/.test(type)?"石塊":/bell/.test(type)?"鐘":/hourglass/.test(type)?"沙漏":/mirror/.test(type)?"鏡子":/valve|sluice/.test(type)?"水閥":
   /lamp|light/.test(type)?"燈":/lift/.test(type)?"升降台":/door|gate/.test(type)?"門":"機關";
 
+/* 不用站在地上的怪（跟 run-packs 的測試同一份名單） */
+const AIRBORNE=/^(imp|grimoire|gargoyle|raven|ghost|snakehead|merman|portrait|spider)$/;
+/* 跑圖房的規矩（跟 tests/run-packs-v95 一樣） */
+const PACK={total:[10,20],wave:[2,7],elite:1,edge:40,near:200};
+const TRAP=/^run-(spikes|blade|lamp|crumble|mover)$/;
+/* 陷阱會占到哪裡：一段或幾段 {x1,x2,y}（y＝它所在的高度）。移動台是兩頭 */
+const reachOf=t=>{
+  if(t.type==="run-mover"){const top=t.top??GROUND,dx=t.to?.x||0;return [{x1:t.x1,x2:t.x2,y:top},{x1:t.x1+dx,x2:t.x2+dx,y:t.to?.top??top}]}
+  if(t.type==="run-spikes"||t.type==="run-crumble")return [{x1:t.x1,x2:t.x2,y:t.top??GROUND}];
+  const floor=t.floor??GROUND;
+  if(t.type==="run-lamp")return [{x1:t.x-56,x2:t.x+56,y:floor}];
+  const len=t.len??floor-48-(t.y??24),half=Math.round(len*Math.sin((t.arc??20)*Math.PI/180))+46;
+  return [{x1:t.x-half,x2:t.x+half,y:floor}];
+};
+
 const MapCheck={
-  HALF,HERO,JUMP,GROUND,DECOR,TERRAIN,CHEST,nameOf,
+  HALF,HERO,JUMP,GROUND,DECOR,TERRAIN,CHEST,nameOf,MOB_NAME,AIRBORNE,PACK,reachOf,
+
+  /* ---------- 怪：數量、菁英、站位（只看有波次的房間） ---------- */
+  mobs(ctx){
+    if(!ctx.waves)return [];
+    const out=[],all=ctx.waves.flatMap(w=>w.mobs),
+      add=(code,text,extra)=>out.push({level:"red",code,room:ctx.key,text,tag:extra?.mob?[extra.mob.wave,extra.mob.i??"",extra.x].join(","):"",...extra});
+    const elites=all.filter(m=>m.elite).length;
+    if(all.length<PACK.total[0]||all.length>PACK.total[1])add("mob-total","這間有 "+all.length+" 隻怪，要 "+PACK.total.join("～")+" 隻。");
+    if(elites!==PACK.elite)add("mob-elite","這間要剛好一隻菁英（現在 "+elites+" 隻）。");
+    ctx.waves.forEach((w,n)=>{
+      const name="第 "+(n+1)+" 波",mid=(w.zone[0]+w.zone[1])/2;
+      const at=m=>({x:m.x,top:(m.top??GROUND)-90,box:{x1:m.x-26,x2:m.x+26,top:(m.top??GROUND)-90,bottom:m.top??GROUND},mob:{wave:n,i:m.i}}),
+        say=(code,m,what)=>add(code,name+"的"+(MOB_NAME[m.kind]||"怪")+what+"（x="+m.x+"）。",at(m));
+      if(w.mobs.length<PACK.wave[0]||w.mobs.length>PACK.wave[1])add("mob-wave",name+"有 "+w.mobs.length+" 隻，一波要 "+PACK.wave.join("～")+" 隻。",{x:mid,top:200,mob:{wave:n}});
+      else if(w.mobs.filter(m=>Math.abs(m.x-mid)>PACK.near).length<PACK.wave[0])add("mob-near",name+"的怪站得離出現區中間太近，走進來時不會出現（至少兩隻要站遠一點）。",{x:mid,top:200,mob:{wave:n}});
+      for(const m of w.mobs){
+        if(ctx.foes&&!ctx.foes.includes(m.kind))say("mob-kind",m,"不能用，這間沒有載入這種怪");
+        if(m.x<PACK.edge||m.x>ctx.width-PACK.edge)say("mob-outside",m,"跑出房間了");
+        if(AIRBORNE.test(m.kind))continue;
+        if(m.top!==undefined){if(!(ctx.steps||[]).some(p=>p.top===m.top&&m.x>=p.x1+10&&m.x<=p.x2-10))say("mob-float",m,"腳下沒有石台，會浮在半空")}
+        else if((ctx.gaps||[]).some(g=>m.x>g.from&&m.x<g.to))say("mob-pit",m,"站在坑裡");
+      }
+    });
+    return out;
+  },
+  /* ---------- 陷阱：不可壓在出口、落點、存檔燈上；吊台兩頭要接得到；地刺要有地方插 ---------- */
+  traps(ctx){
+    const out=[],W=ctx.width,all=ctx.traps||[];
+    const ground=this.spans(ctx.gaps||[],W),solid=[...ground,...(ctx.steps||[]).filter(p=>!p.locked),...all.filter(t=>t.type==="run-crumble").map(t=>({x1:t.x1,x2:t.x2,top:t.top??GROUND}))];
+    const movers=all.filter(t=>t.type==="run-mover");
+    for(const t of all){
+      const name=nameOf(t.type),parts=reachOf(t),mid=(parts[0].x1+parts[0].x2)/2;
+      const push=(level,code,text,p)=>out.push({level,code,room:ctx.key,text:text+"（x="+Math.round((p.x1+p.x2)/2)+"）。",x:(p.x1+p.x2)/2,top:p.y-60,box:{x1:p.x1,x2:p.x2,top:p.y-60,bottom:p.y+4},thing:t.id,tag:[t.id,Math.round(p.x1),p.y,code].join(",")});
+      const sweep=parts.length>1&&parts[0].y===parts[1].y?[{x1:Math.min(parts[0].x1,parts[1].x1),x2:Math.max(parts[0].x2,parts[1].x2),y:parts[0].y}]:parts;
+      for(const p of sweep){
+        const level=y=>Math.abs(p.y-y)<40,hit=(a,b)=>p.x1<b&&p.x2>a;
+        const land=(ctx.landings||[]).find(l=>level(l.y)&&hit(l.x-HERO,l.x+HERO));
+        if(land)push("red","trap-landing",name+"壓在從"+land.label+"進來的落點上",p);
+        const exit=(ctx.exits||[]).find(e=>level(e.y)&&(e.dir==="left"?p.x1<EXIT_NEAR:p.x2>W-EXIT_NEAR));
+        if(exit)push("red","trap-exit",name+"壓在"+exit.label+"上",p);
+        const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&level(GROUND)&&hit(h.from,h.to));
+        if(hole)push("red","trap-hole",name+"蓋住了"+hole.label,p);
+        if(Number.isFinite(ctx.lamp)&&level(GROUND)&&hit(ctx.lamp-30,ctx.lamp+30))push("red","trap-lamp",name+"壓在存檔燈上",p);
+      }
+      if(t.type==="run-mover"){
+        const others=[...solid,...movers.filter(o=>o!==t).flatMap(o=>reachOf(o).map(p=>({x1:p.x1,x2:p.x2,top:p.y})))];
+        parts.forEach((p,i)=>{
+          if(!others.some(s=>Math.max(0,s.x1-p.x2,p.x1-s.x2)<=100&&Math.abs(s.top-p.y)<=TERRAIN.rise[0]))push("yellow","mover-end",name+(i?"的另一頭":"的這一頭")+"接不到石台",p);
+        });
+      }
+      const top=t.top??GROUND;
+      if(t.type==="run-spikes"&&top<GROUND&&!(ctx.steps||[]).some(p=>Math.abs(p.top-top)<4&&p.x1<=t.x1+4&&p.x2>=t.x2-4))
+        push("red","spikes-float",name+"底下的石台不夠寬，會懸在半空",parts[0]);
+      else if(t.type==="run-spikes"&&top===GROUND&&(ctx.gaps||[]).some(g=>t.x1<g.to&&t.x2>g.from))push("red","spikes-pit",name+"底下是缺口",parts[0]);
+    }
+    return out;
+  },
 
   /* ---------- 搬石台、改缺口 ---------- */
   reach(rise,two){const T=TERRAIN;return T.speed*(T.up[two]+Math.sqrt(2*Math.max(0,T.peak[two]-rise)/T.fall))+T.slack},
@@ -194,10 +267,21 @@ const MapCheck={
     }
     return [...out.values()];
   },
+  /* 鷹架的直柱不會跟著石台走：原本靠著它的石台搬走了，提醒一下 */
+  posts(now,before){
+    const rests=(list,x,top)=>list.some(p=>p.x1<=x&&p.x2>=x&&Math.abs(p.top-top)<TERRAIN.slab);
+    return (now.frames||[]).filter(f=>(before.steps||[]).some(p=>p.top>=f.top-4&&p.x1<=f.x&&p.x2>=f.x&&!rests(now.steps||[],f.x,p.top)))
+      .map(f=>({level:"yellow",code:"post",room:now.key,text:"鷹架直柱旁邊的石台搬走了，直柱會留在原地（x="+f.x+"）。",x:f.x,top:f.top,box:{x1:f.x-20,x2:f.x+20,top:f.top,bottom:GROUND},tag:"post"+f.x}));
+  },
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
-    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),had=new Set(this.terrain(before).map(sign));
-    const out=this.terrain(now).filter(i=>!had.has(sign(i)));
+    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx)];
+    const had=new Set(all(before).map(sign));
+    let out=all(now).filter(i=>!had.has(sign(i)));
+    /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
+    const floating=new Set(out.filter(i=>i.code==="mob-float").map(i=>i.x)),dug=new Set(out.filter(i=>i.code==="gap-mob").map(i=>i.tag));
+    out=out.filter(i=>!(i.code==="float-mob"&&floating.has(i.x))&&!(i.code==="mob-pit"&&[...dug].some(t=>t.endsWith(String(i.x)))));
+    out.push(...this.posts(now,before));
     /* 往上的通路已經照「跳不到／要二段跳」說過一樣嚴重的，不再說第二次 */
     const said=new Map(out.filter(i=>i.code==="up"||i.code==="up-double").map(i=>[i.tag,i.level]));
     return [...out,...this.lost(now,before).filter(i=>said.get(i.tag)!=="red"&&said.get(i.tag)!==i.level)];
@@ -232,7 +316,7 @@ const MapCheck={
       for(const l of ctx.landings||[])if(Math.abs(w.x-l.x)<HALF+HERO&&at(l.y))add("red","landing","牆蓋住了落點：從"+l.label+"進來的人會卡在牆裡。",w);
       if(Number.isFinite(ctx.lamp)&&Math.abs(w.x-ctx.lamp)<HALF+30&&at(GROUND))add("red","lamp","牆蓋住了存檔燈。",w);
       for(const c of ctx.chests||[])if(Math.abs(w.x-c.x)<HALF+30&&at(c.y))add("red","chest","牆蓋住了寶箱。",w);
-      for(const m of ctx.mobs||[])if(Math.abs(w.x-m.x)<HALF+24&&at(GROUND))add("red","mob","牆壓在"+(MOB_NAME[m.kind]||"怪")+"的出生點上（x="+m.x+"）。",w);
+      for(const m of ctx.mobs||[])if(Math.abs(w.x-m.x)<HALF+24&&at(m.top??GROUND))add("red","mob","牆壓在"+(MOB_NAME[m.kind]||"怪")+"的出生點上（x="+m.x+"）。",w);
       for(const t of ctx.targets||[])if(!CHEST.test(t.type)&&Math.abs(w.x-t.x)<HALF+20&&at(t.y))add("yellow","thing","牆和"+thingLabel(t.type)+"疊在一起。",w);
       const before=out.length;
       this.split(ctx,w,add);
@@ -261,7 +345,7 @@ const MapCheck={
     const [inL,inR]=side([...(ctx.exits||[]),...(ctx.doors||[]),...(ctx.landings||[])]);
     if(inL.length&&inR.length){add("red","split","這面牆把路切成兩半：左邊有"+(inL[0].entry||inL[0].label)+"，右邊有"+(inR[0].entry||inR[0].label)+"。",w);return}
     const targets=[...(ctx.targets||[]).map(t=>({...t,label:thingLabel(t.type)})),
-      ...(ctx.mobs||[]).map(m=>({x:m.x,y:GROUND,label:MOB_NAME[m.kind]||"怪"})),
+      ...(ctx.mobs||[]).map(m=>({x:m.x,y:m.top??GROUND,label:MOB_NAME[m.kind]||"怪"})),
       ...(Number.isFinite(ctx.lamp)?[{x:ctx.lamp,y:GROUND,label:"存檔燈"}]:[])];
     const [tL,tR]=side(targets);
     const [dead,far]=inL.length?[tR,"右"]:inR.length?[tL,"左"]:[[],""];
@@ -271,7 +355,7 @@ const MapCheck={
   /* 整份資料的格式、房號，以及套用時跳過的項目 */
   data(data,{validate,report=[],known}={}){
     const out=[];
-    for(const why of validate?validate(data):[])out.push({level:"red",code:"format",text:"資料格式不對："+why});
+    for(const why of validate?validate(data):[])out.push({level:"red",code:"format",text:"有一段修改讀不懂："+why+"。"});
     if(known)for(const key of Object.keys(data))if(!known(key))out.push({level:"red",code:"room",room:key,text:"找不到房號 "+key+"。"});
     for(const r of report)if(r.reason)out.push({level:"yellow",code:r.kind,room:r.room,...(r.kind==="skipped"&&{index:r.index}),
       text:r.kind==="skipped"?"有一項沒套上，要再看一次："+r.reason+"。":r.reason+"。"});
@@ -308,7 +392,7 @@ const MapCheck={
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to)
         exits.push({dir:op.dir,x:op.dir==="left"?0:width,y:Passage.y(op),label:sideLabel(op)});
     }
-    const list=a=>(a||[]).map(m=>({x:m[0],kind:m[1],...(m[3]?.top!==undefined&&{top:m[3].top})}));
+    const list=a=>(a||[]).flatMap((m,i)=>m[3]?.off?[]:[{x:m[0],kind:m[1],i,elite:!!m[2],...(m[3]?.top!==undefined&&{top:m[3].top})}]);
     const course=things.filter(t=>t.type==="run-course").flatMap(t=>(t.waves||[]).flatMap(w=>list(w.mobs)));
     const pos=t=>{const x=num(t.x)?t.x:t.x1;return num(x)&&x>=0&&x<=width?x:null}; /* 房外的 x＝拿來藏東西的，不算 */
     /* 搬石台、改缺口要看的東西 */
@@ -320,7 +404,7 @@ const MapCheck={
         if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
-      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)});
+      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});
       else if(NOT_PLACED.test(t.type)||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
@@ -330,11 +414,15 @@ const MapCheck={
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
     return {
       key,width,zone:Castle.zoneOf(key),guard:!!d.arena,
+      waves:things.find(t=>t.type==="run-course")?.waves?.map(w=>({zone:w.zone,y:w.y,mobs:list(w.mobs)})),
+      foes:d.foes,
+      traps:things.filter(t=>TRAP.test(t.type)),
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),
       gaps:(d.gaps||[]).map(g=>({from:g.from,to:g.to})),
       ledges:[...(d.steps||[]),...(d.platforms||[])].filter(p=>p.when===undefined).map(p=>({x1:p.x1,x2:p.x2,top:p.top})),
       steps:[...(d.steps||[]),...(d.platforms||[])].map(p=>({x1:p.x1,x2:p.x2,top:p.top,locked:p.when!==undefined})),
       posts,beds,floats,bridges,
+      frames:things.filter(t=>t.type==="field-frame").flatMap(t=>(t.posts||[]).map(x=>({x,top:t.top??0}))),
       exits,holes,landings,
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
@@ -342,7 +430,8 @@ const MapCheck={
       rise:d.rise||0, /* 探索場地往上長的高度 */
       mobs:[...list(d.mobs),...list(d.ambush?.mobs),...list(d.wave2),...list(d.ambush?.wave2),...list(d.afterMobs?.mobs),...course,
         ...things.flatMap(t=>t.type==="run-course"?[]:list(t.mobs))],
-      targets:things.filter(t=>!DECOR.test(t.type)&&num(pos(t))).map(t=>({type:t.type,x:pos(t),y:t.base??GROUND})),
+      /* 跑圖房的機關可能架在高處：看它自己的高度 */
+      targets:things.filter(t=>!DECOR.test(t.type)&&num(pos(t))).map(t=>({type:t.type,x:pos(t),y:(/^run-(crumble|mover|spikes|blade|lamp)$/.test(t.type)?t.top??t.floor:undefined)??t.base??GROUND})),
       hidden:!!d.solve||things.some(t=>HIDDEN.test(t.type)),
       edgeSides:typeof EdgeWall!=="undefined"?EdgeWall.sides(key):[]
     };

@@ -110,7 +110,7 @@ root.MapDrag=function(api){
       let b=null;
       if(Number.isFinite(t.x1)&&Number.isFinite(t.x2)){const top=t.top??GROUND;b=/spikes|belt|steam/.test(t.type)?[t.x1,t.x2,top-30,top+8]:[t.x1,t.x2,top-6,top+28]}
       else if(Number.isFinite(t.x)){const y=t.type==="run-blade"?(t.floor??GROUND):t.y??base,half=/blade|lamp/.test(t.type)?48:28;b=[t.x-half,t.x+half,y-(t.type==="run-lamp"?120:80),y+4]}
-      if(b)out.push({label,x1:b[0],x2:b[1],y1:b[2],y2:b[3]});
+      if(b)out.push({label,movable:!!t.id&&Object.prototype.hasOwnProperty.call(MapEdits.THINGS,t.type),x1:b[0],x2:b[1],y1:b[2],y2:b[3]});
     }
     return out;
   }
@@ -156,7 +156,7 @@ root.MapDrag=function(api){
     const locked=all.find(i=>i.locked&&onStep(i));
     if(locked)return {type:"locked",geo:locked.geo};
     const thing=frozen().find(t=>p.x>=t.x1&&p.x<=t.x2&&p.y>=t.y1&&p.y<=t.y2);
-    if(thing)return {type:"thing",label:thing.label};
+    if(thing)return {type:"thing",label:thing.label,movable:thing.movable};
     return holes.length?as(holes[0],"body"):{type:"pan"};
   }
   const cursor=h=>!h||h.type==="pan"?"grab":h.type==="locked"||h.type==="thing"?"not-allowed":h.type==="wall"?"pointer":h.part==="body"?(h.kind==="gap"?"ew-resize":"move"):"col-resize";
@@ -221,7 +221,7 @@ root.MapDrag=function(api){
     pointer={x:e.clientX,y:e.clientY};
     const h=hit(world(pointer));
     if(h.type==="locked"){sel=null;api.render();api.say("這座石台跟機關連在一起，請用「這裡有問題」回報。",true);return}
-    if(h.type==="thing"){sel=null;api.render();api.say(h.label+"不能在這裡搬，想改請用「這裡有問題」回報。",true);return}
+    if(h.type==="thing"){sel=null;api.render();api.say(h.movable?"要搬"+h.label+"，先按下面的「怪・寶箱・陷阱」。":h.label+"不能在這裡搬，想改請用「這裡有問題」回報。",true);return}
     if(h.type==="wall"){sel=null;api.selectWall(h.id);return}
     layer.setPointerCapture(e.pointerId);
     if(h.type==="pan"){sel=null;api.deselectWall();drag={type:"pan",x:e.clientX,y:e.clientY,scroll:cam().scrollX,scrollY:cam().scrollY,id:e.pointerId};layer.style.cursor="grabbing";api.render();return}
@@ -276,7 +276,7 @@ root.MapDrag=function(api){
     requestAnimationFrame(frame);
     const dt=Math.min(.05,(now-last)/1000)||0;last=now;
     const show=api.ready()&&api.open()&&on()&&scene()?.sys?.isActive()&&scene().hero&&!(typeof QuestUi!=="undefined"&&QuestUi.open);
-    if(!show){if(!layer.hidden){layer.hidden=true;cancel();hover=null;drawn=""}live=null;return}
+    if(!show){if(!layer.hidden){layer.hidden=true;cancel();hover=null;drawn=""}if(live===instance)live=null;return}
     live=instance;
     scene().invulnUntil=Math.max(scene().invulnUntil||0,scene().time.now+500); /* 搬到一半被機關打回入口，畫面會跳走 */
     const r=canvas().getBoundingClientRect(),place=[r.left,r.top,r.width,r.height].join();
@@ -303,9 +303,10 @@ root.MapDrag=function(api){
   }
 
   const instance={
+    stage:{canvas,cam,world,hold,release,scrollTo,seen,held:()=>!!held}, /* 給「怪・寶箱・陷阱」（things.js）借鏡頭和座標 */
     mount(el){el.innerHTML=HTML;box=el;requestAnimationFrame(frame)},
     click(id){
-      const acts={"me-dragtoggle":()=>{api.prefs.drag=!api.prefs.drag;api.remember();if(!api.prefs.drag){sel=null;release()}api.render()},
+      const acts={"me-dragtoggle":()=>{api.prefs.drag=!api.prefs.drag;if(api.prefs.drag){api.prefs.things=false;api.offThings()}else{sel=null;release()}api.remember();api.render()},
         "me-newstep":newStep,"me-newgap":newGap,"me-tleft":()=>nudge(-SNAP,0),"me-tright":()=>nudge(SNAP,0),"me-tup":()=>nudge(0,-SNAP),"me-tdown":()=>nudge(0,SNAP),
         "me-tnarrow":()=>nudge(0,0,-2*SNAP),"me-twide":()=>nudge(0,0,2*SNAP),"me-tdelete":remove,"me-tnudge":()=>{}};
       if(!Object.prototype.hasOwnProperty.call(acts,id))return false;
@@ -342,7 +343,7 @@ root.MapDrag=function(api){
     pick(issue){
       if(!isRun(api.room()))return;
       if(issue.item||rise()&&!api.prefs.drag){
-        if(!api.prefs.drag){api.prefs.drag=true;api.remember()}
+        if(!api.prefs.drag){api.prefs.drag=true;api.prefs.things=false;api.offThings();api.remember()}
       }
       if(issue.item){api.deselectWall();sel={room:api.key(),...issue.item}}
       if(Number.isFinite(issue.x)){
@@ -355,7 +356,7 @@ root.MapDrag=function(api){
     /* 地形的樣子：跟蓋房間時的不一樣，就要重進 */
     sig(key){const room=ZONES.rooms[key];return room?JSON.stringify([gaps(room),steps(room)]):""},
     /* 重進房間前後：人看著別處的話，鏡頭停在原地 */
-    leaving(){view=held&&held.cam===cam()&&on()?[cam().scrollX,cam().scrollY]:null},
+    leaving(){view=held&&held.cam===cam()&&(on()||api.prefs.things)?[cam().scrollX,cam().scrollY]:null},
     entered(same){held=null;cancel();if(!same)sel=null;else if(view!==null)scrollTo(...view);view=null}
   };
   return instance;

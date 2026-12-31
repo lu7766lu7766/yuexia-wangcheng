@@ -951,7 +951,7 @@ class ZoneRoom{
   later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   availableMobs(defs=[],offset=0){
-    return defs.map((m,i)=>({m,idx:i+offset})).filter(({idx})=>(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx)));
+    return defs.map((m,i)=>({m,idx:i+offset})).filter(({m,idx})=>!m[3]?.off&&(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx))); /* off＝地圖編輯器刪掉的（編號照留） */
   }
   spawnRoomMobs(entries,appear,stayOnGround){
     if(!entries.length)return;

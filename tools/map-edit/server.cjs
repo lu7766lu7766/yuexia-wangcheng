@@ -2,14 +2,15 @@
      node tools/map-edit/server.cjs [--open] [--port=8791]
    安全：只聽 127.0.0.1；Host 不符就拒絕；寫入要同 Origin、JSON、自訂標頭帶本次啟動的隨機碼；不給任何跨網域許可。
    只寫三樣東西（路徑寫死，不收客戶端給的檔名）：map-edits.js（內容由這裡檢查欄位後自己產生，不收程式碼）、
-   tools/map-edit/backups/（存檔前的備份，留 10 份）、tools/map-edit/problems.jsonl（「這裡有問題」回報）。 */
+   tools/map-edit/backups/（存檔前的備份，留 10 份）、tools/map-edit/problems.jsonl（「這裡有問題」回報）。
+   「送出這次修改」：把存好的 map-edits.js 收進固定分支 map-edits（submit.cjs）。不切分支、不推上網、不碰 main。 */
 "use strict";
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const {spawn,execFileSync}=require("node:child_process");
+const {createSubmitter,splitEdits,readBlock}=require("./submit.cjs");
 
 const DEFAULT_ROOT=path.resolve(__dirname,"..","..");
 const PORT=8791,LIMIT=256*1024,KEEP=10,REPORT_CAP=2*1024*1024;
-const START="/* MAP_EDITS:START */",END="/* MAP_EDITS:END */";
 const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",
   ".webmanifest":"application/manifest+json",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".svg":"image/svg+xml",
   ".mp3":"audio/mpeg",".m4a":"audio/mp4",".ogg":"audio/ogg",".wav":"audio/wav",".woff2":"font/woff2",".txt":"text/plain; charset=utf-8",".csv":"text/csv; charset=utf-8"};
@@ -19,12 +20,6 @@ const CSP="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blo
 const sha=text=>crypto.createHash("sha1").update(text).digest("hex");
 const same=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&crypto.timingSafeEqual(x,y)};
 
-/* map-edits.js 拆成「前／資料／後」；記號不見就不寫（寧可不存，也不把檔案弄壞） */
-function splitEdits(text){
-  const a=text.indexOf(START),b=text.indexOf(END);
-  if(a<0||b<a||text.indexOf(START,a+1)>=0||text.indexOf(END,b+1)>=0)return null;
-  return {head:text.slice(0,a+START.length),block:text.slice(a+START.length,b),tail:text.slice(b)};
-}
 const revOf=file=>{const parts=splitEdits(fs.readFileSync(file,"utf8"));return parts?sha(parts.block):""};
 /* 只可以寫一般檔案：捷徑檔指到哪裡都有可能 */
 const plainFile=file=>{try{return fs.lstatSync(file).isFile()}catch(e){return e.code==="ENOENT"}};
@@ -35,8 +30,10 @@ function writeAtomic(file,text){
   try{fs.renameSync(tmp,file)}catch(e){fs.rmSync(tmp,{force:true});throw e}
 }
 
-function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBytes(24).toString("hex"),branch}={}){
+/* repo＝「送出」要收進哪個 git 專案。只換了存檔位置（測試）卻沒指定專案時，不准送出，免得動到真的分支 */
+function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBytes(24).toString("hex"),branch,repo}={}){
   root=fs.realpathSync(root);
+  if(repo===undefined)repo=editsFile?null:root;
   editsFile=editsFile||path.join(root,"map-edits.js");
   dataDir=dataDir||path.join(root,"tools","map-edit");
   const backups=path.join(dataDir,"backups"),problems=path.join(dataDir,"problems.jsonl");
@@ -44,7 +41,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   if(branch===undefined){
     try{branch=execFileSync("git",["-C",root,"branch","--show-current"],{stdio:["ignore","pipe","ignore"],timeout:3000}).toString().trim()}catch(e){branch=""}
   }
-  const folder=path.basename(root),id=sha(root).slice(0,12);
+  const folder=path.basename(root),id=sha(root).slice(0,12),submitter=createSubmitter(repo,MapEdits);
   let backupNo=0;
 
   const send=(res,status,body,type="application/json",extra={})=>{
@@ -57,7 +54,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   function editorPage(){
     const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
     const boot=JSON.stringify({token,branch,folder,id,rev:revOf(editsFile)}).replace(/</g,"\\u003c");
-    const add='<script>window.MAPEDIT_BOOT='+boot+'</script><script src="tools/map-edit/check.js"></script><script src="tools/map-edit/drag.js"></script><script src="tools/map-edit/panel.js"></script>';
+    const add='<script>window.MAPEDIT_BOOT='+boot+'</script><script src="tools/map-edit/check.js"></script><script src="tools/map-edit/drag.js"></script><script src="tools/map-edit/things.js"></script><script src="tools/map-edit/panel.js"></script>';
     const at=/<meta charset="utf-8">/i.exec(html)||/<head[^>]*>/i.exec(html);
     if(!at)throw Error("index.html 找不到插入編輯器的位置");
     return html.slice(0,at.index+at[0].length)+add+html.slice(at.index+at[0].length);
@@ -86,7 +83,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   function save(res,body){
     const {base,data}=body;
     const errs=MapEdits.validate(data);
-    if(errs.length)return fail(res,400,"資料格式不對："+errs.slice(0,3).join("；"));
+    if(errs.length)return fail(res,400,"資料讀不懂，沒有存："+errs.slice(0,3).join("；"));
     if(!plainFile(editsFile))return fail(res,409,"map-edits.js 不是一般檔案，不寫");
     const text=fs.readFileSync(editsFile,"utf8"),parts=splitEdits(text);
     if(!parts)return fail(res,409,"map-edits.js 裡的 MAP_EDITS 記號不見了，沒有存。請找人檢查這個檔。");
@@ -112,6 +109,18 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
     if(fs.existsSync(problems)&&fs.statSync(problems).size>REPORT_CAP)return fail(res,409,"回報檔太大了，請先請人處理掉");
     fs.appendFileSync(problems,JSON.stringify({at:new Date().toISOString(),room,x,y,text:say})+"\n");
     send(res,200,{ok:true});
+  }
+
+  /* 送出：客戶端只給「我看到的是哪一版」（拿來比對，不會進任何指令） */
+  function submit(res,body){
+    if(!plainFile(editsFile))return fail(res,409,"map-edits.js 不是一般檔案，沒有送出");
+    const text=fs.readFileSync(editsFile,"utf8"),parts=splitEdits(text);
+    if(!parts||body.base!==sha(parts.block))return fail(res,409,"存好的內容跟畫面上的不一樣。請重新整理頁面，再送一次。");
+    const data=readBlock(text,MapEdits);
+    if(!data)return fail(res,409,"map-edits.js 裡有讀不懂的內容，沒有送出。請找人檢查這個檔。");
+    const out=submitter.submit(data,text);
+    if(out.error)return fail(res,409,out.error);
+    send(res,200,{ok:true,...out});
   }
 
   function write(req,res,handler){
@@ -146,8 +155,10 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
       if(raw.split(/[\\/]/).includes(".."))return fail(res,403,"不能讀這個檔");
       if(req.method==="POST"&&url.pathname==="/api/save")return write(req,res,save);
       if(req.method==="POST"&&url.pathname==="/api/report")return write(req,res,report);
+      if(req.method==="POST"&&url.pathname==="/api/submit")return write(req,res,submit);
       if(req.method!=="GET"&&req.method!=="HEAD")return fail(res,405,"不支援");
       if(url.pathname==="/api/ping")return send(res,200,{app:"yuexia-map-edit",id});
+      if(url.pathname==="/api/submitted"){const out=submitter.submitted();return out.error?fail(res,409,out.error):send(res,200,{ok:true,data:out.data})}
       return serveFile(req,res,url.pathname);
     }catch(e){console.error(e);if(!res.headersSent)fail(res,500,"伺服器出錯")}
   });
