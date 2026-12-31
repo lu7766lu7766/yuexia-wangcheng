@@ -292,14 +292,17 @@ test('v85 接線：主幹大門→第 1 房↔主幹；城門守衛廳↔第 1 �
   const page = await open(t);
   /* v95：底層大廳地上的缺口掉下去就是第 1 房（不是開課程面板） */
   await walk(page, 1300);
+  await walk(page, 640); /* 缺口在 x500，歇腳間的缺口（x1180）照樣跳過 */
   await page.keyboard.down('ArrowLeft');
   try { await inRoom(page, 'hall-1'); } finally { await page.keyboard.up('ArrowLeft'); }
+  await walk(page, 900); /* 掉下來先落在最高一階：往右走下石台、踩到地面 */
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3);
   await press(page, 'to-guard');
   assert.equal(await page.evaluate(() => battleScene.quest.key), 'hall-1', '守衛門鎖著');
   await page.waitForTimeout(300);
-  await walk(page, 420);
-  await climb(page, [[420, 300, 360], [215, 150, 250], [200, 270, 140]], 285, 'trunk-hall');
-  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 1180) < 150, '回到大廳缺口旁');
+  await walk(page, 880);
+  await climb(page, [[880, 760, 360], [700, 620, 250], [660, 730, 140]], 740, 'trunk-hall');
+  assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 500) < 150, '回到大廳缺口旁');
   /* 城門考驗過了才通 */
   await go(page, 'hall-1');
   /* v93 守衛廳的門改成左右邊緣出口：走到畫面左緣 */

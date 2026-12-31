@@ -119,15 +119,16 @@ async function take(page, from, op) {
   }
   /* v92 其他區的能力障礙：真的做動作由 ability-* 測試走，這裡只看開口通不通 */
   else if (!['sort-6', 'reply-6'].includes(from)) await run(page, id => { const q = battleScene.quest, op = Castle.openings(q.key || q.id).find(o => o.id === id); const need = q.needOf?.(op); if (need) q.completeRoute(need); }, op.id);
-  /* v92 分揀室高台的門：先明確給蝠、真的飛到羽翼記號再變回人 */
+  /* v92 分揀室高台的缺口：先明確給蝠、真的飛到羽翼記號再變回人（v95 高台搬到左邊：先直直往上飛過通風口的高度，再放開往左，免得被吸進密室） */
   if (from === 'sort-6' && op.id === 'to-7') {
     await run(page, async () => { grantAbility('bat', 'test'); await battleScene.loadFormArt('bat'); });
-    await put(page, 800, 470); await page.waitForTimeout(250);
+    await put(page, 600, 470); await page.waitForTimeout(250);
     await run(page, () => { const s = battleScene; s.mana = 100; s.transform('蝙蝠'); });
     await page.keyboard.down('ArrowUp');
-    await page.waitForFunction(() => battleScene.hero.body.bottom < 215, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowUp');
-    await page.keyboard.down('ArrowRight');
-    await page.waitForFunction(() => battleScene.quest.routeDone('sort-flight') && battleScene.hero.x > 885, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowRight');
+    await page.waitForFunction(() => battleScene.hero.body.bottom < 180, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => battleScene.quest.routeDone('sort-flight') && battleScene.hero.x < 340, null, { polling: 'raf', timeout: 10000 }); await page.keyboard.up('ArrowLeft');
+    assert.equal((await where(page)).room, 'sort-6', '飛過去的路上沒有誤入通風口');
     await press(page, 'Digit2');
     await page.waitForFunction(() => battleScene.form === '人' && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   }
@@ -272,7 +273,7 @@ const walker = page => ({
   /* v95 地板缺口：朝它走過去就掉下去 */
   async drop(to) { const x = await run(page, to => Castle.openings(battleScene.quest.key).find(o => o.to === to && o.pass === 'hole').x, to); await this.exit(x > (await where(page)).x ? 'ArrowRight' : 'ArrowLeft', to); },
   /* v95 歇腳間、試煉場的三階石台：跳回上面那間 */
-  async climb(to) { await this.walk(400); await this.leap(300, 360); await this.leap(170, 250); await this.leap(285, 140); await this.jumpUp(to); },
+  async climb(to) { await this.walk(400); await this.height(470); /* 掉下來會先落在最高一階：走下石台、踩到地面再起跳 */ await this.leap(300, 360); await this.leap(170, 250); await this.leap(285, 140); await this.jumpUp(to); },
   /* 按住跳，空中往目標修方向 */
   async leap(x, top, again = true) {
     const from = await where(page);
@@ -351,7 +352,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('exit', 'ArrowLeft', 'clockhall');
   await climb('clockhall', 'belfry2'); await go('exit', 'ArrowLeft', 'clockhall');
   await climb('clockhall', 'belfry2'); await liftUp(); await go('exit', 'ArrowRight', 'belfry3');
-  await go('exit', 'ArrowRight', 'court'); await go('walk', 700); await go('leap', 420, 470); /* 跳過井口 */
+  await go('exit', 'ArrowRight', 'court'); await go('walk', 640); await go('leap', 420, 470); /* 貼著井口起跳，跳過井口 */
   await toBelfry(); await go('exit', 'ArrowLeft', 'court');
   await go('walk', 1660); await go('leap', 1880, 470); /* 往側廊前先跳過歇腳間缺口 */
   /* 內門機房 → 守衛廳 → 主幹 */

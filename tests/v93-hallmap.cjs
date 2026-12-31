@@ -137,9 +137,9 @@ async function climbHallShort(page) {
 async function climbStation(page) {
   await walk(page, 560); await hop(page, 440, 360); await walk(page, 360); await hop(page, 300, 250); await walk(page, 370); await hop(page, 440, 140); await walk(page, 420);
 }
-/* 收發前廳左上三階 */
+/* 收發前廳中間三階（v95 缺口搬到 x740） */
 async function climbFront(page) {
-  await walk(page, 420); await hop(page, 300, 360); await walk(page, 215); await hop(page, 150, 250); await walk(page, 200); await hop(page, 270, 140); await walk(page, 285);
+  await walk(page, 880); await hop(page, 760, 360); await walk(page, 700); await hop(page, 620, 250); await walk(page, 660); await hop(page, 730, 140); await walk(page, 740);
 }
 
 test('格子與門：Castle.check() 為空；這兩區只剩守衛與密室的門', { timeout: 120000 }, async t => {
@@ -161,18 +161,18 @@ test('格子與門：Castle.check() 為空；這兩區只剩守衛與密室的�
 
 test('15 大廳 ↔ 收發前廳：缺口掉下去、石台跳回，缺口跳得過去；老師沒開就蓋著鐵柵並有原因', { timeout: 240000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
-  /* 主要動線：不想下去的人跳得過缺口 */
-  await leapOver(page, 1180, 1); await stays(page); await leapOver(page, 1180, -1); await stays(page); await leapOver(page, 1180, 1);
-  await dropIn(page, 1180, 'hall-1'); await fellOnto(page, 285, [140]);
-  await enter(page, 'hall-1', 'to-hall2'); await climbFront(page); await jumpOut(page, 'trunk-hall'); await landed(page, 1060);
-  await enter(page, 'hall-1', 'to-trunk'); await landed(page, 440); /* 開口代號照舊 */
-  await enter(page, 'trunk-hall', 'door-pro-02'); await landed(page, 1060);
+  await enter(page, 'trunk-hall', 'to-hall1'); await landed(page, 375);
+  /* 主要動線：不想下去的人跳得過缺口（v95 大廳缺口在 x500） */
+  await leapOver(page, 500, 1); await stays(page); await leapOver(page, 500, -1); await stays(page); await leapOver(page, 500, 1);
+  await dropIn(page, 500, 'hall-1'); await fellOnto(page, 740, [140]);
+  await enter(page, 'hall-1', 'to-hall2'); await climbFront(page); await jumpOut(page, 'trunk-hall'); await landed(page, 375);
+  await enter(page, 'hall-1', 'to-trunk'); await landed(page, 880); /* 開口代號照舊 */
+  await enter(page, 'trunk-hall', 'door-pro-02'); await landed(page, 375);
   await closeZone(page, 'pro-02');
-  await enter(page, 'trunk-hall', 'from-east');
-  await shutFloor(page, 1180, /開放/);
+  await enter(page, 'trunk-hall', 'to-hall1');
+  await shutFloor(page, 500, /開放/);
   await openAll(page);
-  await enter(page, 'trunk-hall', 'from-east'); await dropIn(page, 1180, 'hall-1'); await fellOnto(page, 285, [140]);
+  await enter(page, 'trunk-hall', 'to-hall1'); await dropIn(page, 500, 'hall-1'); await fellOnto(page, 740, [140]);
 });
 
 test('20 收發前廳 ↔ 守衛房：守衛門照舊，兩個櫃台沒回信打不開', { timeout: 180000 }, async t => {
@@ -215,10 +215,10 @@ test('21 三職業：1 級沒裝備走得下去也跳得回來', { timeout: 3000
 
 test('22 總收發間 ↔ 郵道長橋：信櫃沒推倒兩邊都走不了；推倒後石台往上、缺口往下', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-hall', 'from-east');
+  await enter(page, 'trunk-hall', 'to-hall1');
   /* 大廳不再有這條捷徑：地板是完整的 */
   assert.equal(await run(page, () => battleScene.quest.passage.holes.some(h => h.op.id === 'short-hall')), false, '大廳還留著捷徑口');
-  await walk(page, 900); await stays(page); assert.equal((await where(page)).room, 'trunk-hall');
+  await leapOver(page, 500, 1); await walk(page, 900); await stays(page); assert.equal((await where(page)).room, 'trunk-hall');
   await enter(page, 'hall-r1', 'to-hall8');
   await shutFloor(page, 2890, /鐵柵/);
   await solve(page, 'pro-02', ['hall-2', 'hall-3', 'hall-4', 'hall-5']);
@@ -244,17 +244,17 @@ test('22 總收發間 ↔ 郵道長橋：信櫃沒推倒兩邊都走不了；推
 
 test('23 東翼 ↔ 製圖前廳：走過右邊；地圖室沒開只封地面右口，石台照樣上得去', { timeout: 240000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial'); /* 站在試煉場缺口（x330）右邊，往右走不會掉下去 */
   await walk(page, 1600); await walkOut(page, 1, 'map-1'); await stays(page);
   await walkOut(page, -1, 'trunk-east'); assert.equal((await where(page)).y, 470); await stays(page);
   await enter(page, 'trunk-east', 'door-pro-03'); assert.ok((await where(page)).x > 1500); await stays(page);
   await closeZone(page, 'pro-03');
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   await run(page, () => { $('tutorialMsg').textContent = ''; });
   await walk(page, 1600); await push(page, 1);
   assert.equal((await where(page)).room, 'trunk-east');
   assert.match(await run(page, () => $('tutorialMsg').textContent), /開放/);
-  await walk(page, 1440); await page.waitForTimeout(400); await shot(page, '23-trunk-east-shut'); /* 1490～1590 是往第 1 章的升降籠，停在上面會被載走 */
+  await walk(page, 1440); await page.waitForTimeout(400); await shot(page, '23-trunk-east-shut');
   /* 石台路不受影響 */
   await walk(page, 700); await hop(page, 800, 360); await walk(page, 940); await hop(page, 1070, 256); await walk(page, 1255); await hop(page, 1255, 145);
   await jumpOut(page, 'trunk-upper');
@@ -323,9 +323,9 @@ test('26 三職業：礦坑石台跳得回去', { timeout: 300000 }, async t => 
 
 test('28 總站 ↔ 水晶礦道：橋沒補兩邊都走不了；補好後石台往上、缺口往下', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial');
   assert.equal(await run(page, () => battleScene.quest.passage.holes.some(h => h.op.id === 'short-map')), false, '東翼還留著捷徑口');
-  await walk(page, 320); await stays(page); assert.equal((await where(page)).room, 'trunk-east');
+  await walk(page, 660); await stays(page); assert.equal((await where(page)).room, 'trunk-east');
   await enter(page, 'map-r1', 'to-map8');
   await shutFloor(page, 3100, /補橋總站/);
   await solve(page, 'pro-03', ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7']);
@@ -377,7 +377,7 @@ test('手機 844×390 觸控：郵道銅台與棧道石階上得去，每個新�
   /* 其他新缺口、石台的手機畫面 */
   await solve(page, 'pro-02', ['hall-short', 'hall-8']);
   await solve(page, 'pro-03', ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']);
-  for (const [room, at, x, name] of [['trunk-hall', 'door-pro-02', 1040, 'm-15-trunk-hole'], ['hall-1', 'to-hall2', 500, 'm-15-hall1-steps'], ['hall-8', 'to-guard', 750, 'm-22-hall8-steps'],
+  for (const [room, at, x, name] of [['trunk-hall', 'door-pro-02', 390, 'm-15-trunk-hole'], ['hall-1', 'to-hall2', 900, 'm-15-hall1-steps'], ['hall-8', 'to-guard', 750, 'm-22-hall8-steps'],
     ['hall-r1', 'to-hall8', 2750, 'm-22-r1-hole'], ['map-r1', 'to-map8', 2960, 'm-28-r1-hole'], ['trunk-east', 'to-map1', 1600, 'm-23-trunk-east-right'],
     ['map-5', 'to-map4', 1600, 'm-26-map5-hole'], ['map-6', 'to-map5', 850, 'm-26-map6-steps'], ['map-8', 'short-map', 600, 'm-28-map8-steps'], ['map-8', 'short-map', 120, 'm-27-map8-guard']]) {
     await enter(page, room, at);

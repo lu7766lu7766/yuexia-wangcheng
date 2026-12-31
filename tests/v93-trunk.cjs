@@ -219,7 +219,9 @@ test('主幹正反向開口與舊入口屬於原分區，Castle.check() 無錯',
 
 /* v95 三階石台跳回上面那間：歇腳間、試煉場都是同一套 */
 async function climb(page, room) {
-  await walk(page, 400); await hop(page, 300, 360); await hop(page, 170, 250); await hop(page, 285, 140);
+  await walk(page, 400);
+  await until(page, () => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3); /* 掉下來先落在最高一階：走下石台、踩到地面再起跳 */
+  await hop(page, 300, 360); await hop(page, 170, 250); await hop(page, 285, 140);
   await jumpOut(page, room);
 }
 
@@ -228,8 +230,8 @@ for (const mobile of [false, true]) test('11 主幹歇腳間：走進缺口就�
   await enter(page, 'trunk-hall', 'restDoor');
   await walkOut(page, 1, 'rest'); await still(page);
   await climb(page, 'trunk-hall'); await still(page);
-  assert.ok(Math.abs((await where(page)).x - 375) < 10);
-  await verifyEntries(page, [['trunk-hall', 'restDoor', 375, 470], ['trunk-hall', 'to-rest', 375, 470], ['rest', 'exit', 420, 470]]);
+  assert.ok(Math.abs((await where(page)).x - 1060) < 10);
+  await verifyEntries(page, [['trunk-hall', 'restDoor', 1060, 470], ['trunk-hall', 'to-rest', 1060, 470], ['rest', 'exit', 420, 470]]);
 });
 
 for (const mobile of [false, true]) {
@@ -393,8 +395,8 @@ for (const job of JOBS) {
     await enter(page, 'trunk-east', 'from-hall');
     if (job !== 'appraiser') await shot(page, '12-east-' + size);
     await walkOut(page, 1, 'trial-field'); await still(page);
-    assert.equal((await where(page)).y, 470);
-    await walk(page, 380);
+    assert.equal((await where(page)).y, 140, '掉進缺口先落在正下方最高一階');
+    await walk(page, 380); await until(page, () => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3);
     await page.walkInput.jump(true); await page.walkInput.direction(1);
     try { await until(page, () => battleScene.hero.x >= 465); } finally { await page.walkInput.direction(0); await page.walkInput.jump(false); }
     await settled(page, 'trial-field');
@@ -454,7 +456,7 @@ for (const mobile of [false, true]) {
           const cage = s.quest.passage.holes.find(h => h.op.to === start.key).cage.box;
           frames.push({
             feet: cage.y - cam.scrollY, riderGap: Math.abs(cage.y - s.heroVisual.y),
-            overSnapshot: cage.depth > s.passageRT.depth, seam: s.passageRT.y + (to === 'ch1-lift' ? 0 : 540)
+            overSnapshot: cage.depth > s.passageRT.depth, seam: s.passageRT.y + (to === 'ch1-lift' ? 540 : 0) /* 大廳在上、深井在下 */
           });
         };
         const beforeCamera = () => { auraY = s.knowledgeAura.y; };
@@ -463,10 +465,10 @@ for (const mobile of [false, true]) {
           const frame = frames.at(-1), gl = s.renderer.gl;
           if (!frame) return;
           frame.auraRestored = s.knowledgeAura.y === auraY;
-          /* 下行時取剛捲入的背景右緣像素。 */
-          if (to !== 'trunk-hall' || frame.seam < 80 || frame.seam > 425) return;
+          /* 回大廳是往上捲：大廳從上面進來，取接縫上方剛捲入的背景右緣像素。 */
+          if (to !== 'trunk-hall' || frame.seam < 115 || frame.seam > 460) return;
           const pixel = new Uint8Array(4);
-          gl.readPixels(1165, 539 - Math.ceil(frame.seam + 40), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          gl.readPixels(1165, 539 - Math.ceil(frame.seam - 40), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           frame.background = [...pixel];
         };
         s.events.on('prerender', beforeCamera);
@@ -542,7 +544,7 @@ test('14 狼衝煞停在裂口籠上時留在大廳，重新走入才搭乘', { 
 
 test('16 東翼與上層迴廊三階來回，舊樓梯入口落地安全', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await enter(page, 'trunk-east', 'from-hall');
+  await enter(page, 'trunk-east', 'to-trial'); /* 站在試煉場缺口右邊 */
   await walk(page, 700); await hop(page, 820, 360); await walk(page, 938); await hop(page, 1070, 256);
   await walk(page, 1255); await hop(page, 1255, 145); await shot(page, '16-east-desktop');
   await jumpOut(page, 'trunk-upper'); await still(page); await shot(page, '16-upper-desktop');
@@ -556,7 +558,9 @@ test('12 從 x1335 直接跑或狼衝都能抵達東翼', { timeout: 90000 }, as
   await walk(page, 1335);
   await walkOut(page, 1, 'trunk-east'); await still(page);
   await enter(page, 'trunk-hall', 'to-east');
-  await walk(page, 675); /* 先拉開 560px 以上的助跑距離，在 x1335 前進入急速 */
+  /* 先拉開 560px 以上的助跑距離，在 x1335 前進入急速（中間有歇腳間的缺口，直接放到起點；狼衝要衝得過去） */
+  await run(page, () => { const s = battleScene; s.hero.setPosition(675, s.hero.y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 675; });
+  await page.waitForTimeout(200);
   await run(page, async () => {
     const s = battleScene;
     grantAbility('wolf', 'test'); await s.loadFormArt('wolf');

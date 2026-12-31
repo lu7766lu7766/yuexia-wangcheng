@@ -111,11 +111,12 @@ async function shutFloor(page, x, reason, walkOn = true) {
 }
 
 /* 三道石階的走法（起點都在地面） */
-const climbHallFront = async page => { await walk(page, 420); await hop(page, 300, 360); await walk(page, 215); await hop(page, 150, 250); await walk(page, 200); await hop(page, 270, 140); await walk(page, 285); };
+const climbHallFront = async page => { await walk(page, 880); await hop(page, 760, 360); await walk(page, 700); await hop(page, 620, 250); await walk(page, 660); await hop(page, 730, 140); await walk(page, 740); };
 const climbWallRight = async page => { await walk(page, 2590); await hop(page, 2690, 360); await walk(page, 2750); await hop(page, 2800, 250); await walk(page, 2770); await hop(page, 2750, 140); await walk(page, 2760); };
 const climbWallLeft = async page => { await walk(page, 690); await hop(page, 580, 360); await walk(page, 500); await hop(page, 390, 250); await walk(page, 410); await hop(page, 440, 140); await walk(page, 420); };
 const climbHallShort = async page => { await walk(page, 750); await hop(page, 640, 360); await walk(page, 570); await hop(page, 480, 250); await walk(page, 430); await hop(page, 390, 140); };
-const climbPitRight = async page => { await walk(page, 2540); await hop(page, 2470, 360); await walk(page, 2500); await hop(page, 2610, 250); await walk(page, 2660); await hop(page, 2710, 140); await walk(page, 2700); };
+/* v95 蛛網豎坑左右翻面後，回補橋總站的石台在最左邊 */
+const climbPitLeft = async page => { await walk(page, 260); await hop(page, 330, 360); await walk(page, 300); await hop(page, 190, 250); await walk(page, 140); await hop(page, 90, 140); await walk(page, 100); };
 const climbStation = async page => { await walk(page, 560); await hop(page, 440, 360); await walk(page, 360); await hop(page, 300, 250); await walk(page, 370); await hop(page, 440, 140); await walk(page, 420); };
 
 test('兩區沒有任何升降籠', { timeout: 60000 }, async t => {
@@ -127,8 +128,8 @@ test('收發前廳：石台跳回中央主幹，缺口掉回前廳', { timeout: 
   const page = await open(t);
   await enter(page, 'hall-1', 'to-hall2');
   await climbHallFront(page); await shot(page, 'hall1-steps');
-  await jumpOut(page, 'trunk-hall'); await landed(page, 1060);
-  await dropIn(page, 1180, 'hall-1'); await fellOnto(page, 285, [140]);
+  await jumpOut(page, 'trunk-hall'); await landed(page, 375);
+  await dropIn(page, 500, 'hall-1'); await fellOnto(page, 740, [140]);
 });
 
 test('沒解謎從長橋、暗橋掉進解謎房：走得出去，不會替人解題', { timeout: 300000 }, async t => {
@@ -193,14 +194,17 @@ test('礦坑、補橋總站 ↔ 蛛網豎坑：掉下去、石台跳回，缺口
   await solve(page, 'pro-03', ['map-ambush']);
   await enter(page, 'map-6', 'to-map5');
   await leapOver(page, 560, -1); await leapOver(page, 560, 1);
-  await dropIn(page, 560, 'map-r3'); await fellOnto(page, 500, [160]);
-  await walk(page, 500); await jumpOut(page, 'map-6'); await beside(page, 560);
+  /* 掉下去前要先做過靴子的動作（那一段由 ability-* 測試真的做），這裡只量缺口與石台 */
+  await page.evaluate(() => { const q = battleScene.quest, op = Castle.openings('map-6').find(o => o.id === 'to-r3'), need = q.needOf?.(op); if (need) q.completeRoute(need); });
+  await dropIn(page, 560, 'map-r3'); await fellOnto(page, 2300, [160]);
+  await walk(page, 2300); await jumpOut(page, 'map-6'); await beside(page, 560);
   await solve(page, 'pro-03', ['map-7']);
   await enter(page, 'map-8', 'to-map7');
   await leapOver(page, 2100, -1); await leapOver(page, 2100, 1);
-  await dropIn(page, 2100, 'map-r3'); await fellOnto(page, 2700, [140]);
-  await walk(page, 2500); await page.waitForFunction(() => battleScene.hero.body.blocked.down); await quiet(page);
-  await climbPitRight(page); await shot(page, 'r3-map-right');
+  await dropIn(page, 2100, 'map-r3'); await fellOnto(page, 100, [140]);
+  await walk(page, 320); await page.waitForFunction(() => battleScene.hero.body.blocked.down); /* 往右走下最高階會落在最低那一階 */
+  await walk(page, 240); await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 470) < 3); await quiet(page);
+  await climbPitLeft(page); await shot(page, 'r3-map-left');
   await jumpOut(page, 'map-8'); await beside(page, 2100);
 });
 
@@ -223,7 +227,7 @@ test('補橋總站捷徑：橋沒補兩邊都不通；補好後石台往上、�
 
 for (const job of ['mechanic', 'appraiser']) test(`${job}：1 級沒裝備也爬得上前廳、外牆與總站的石台`, { timeout: 300000 }, async t => {
   const page = await open(t, job);
-  await enter(page, 'hall-1', 'to-hall2'); await climbHallFront(page); await jumpOut(page, 'trunk-hall'); await landed(page, 1060);
+  await enter(page, 'hall-1', 'to-hall2'); await climbHallFront(page); await jumpOut(page, 'trunk-hall'); await landed(page, 375);
   await enter(page, 'hall-r3', 'to-hall8'); await climbWallLeft(page); await jumpOut(page, 'hall-8');
   await solve(page, 'pro-03', ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8']);
   await enter(page, 'map-8', 'short-map'); await climbStation(page); await jumpOut(page, 'map-r1'); await beside(page, 3100);
