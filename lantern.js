@@ -7,7 +7,7 @@ const Lantern={
   ROOMS:{bridge:"pro-01","hall-1":"pro-02","map-1":"pro-03","sort-1":"pro-04","reply-1":"pro-05"},
   CLOCK:{room:"trunk-upper",x:1210,near:430},
   CLEAR:500, /* 這麼近以內還有活著的怪就先不出現（怪追人的距離是 340） */
-  HEIGHT:210,
+  HEIGHT:180,
   SPACE:95, /* 和旁邊的人、東西至少隔這麼開 */
   off:false, /* 測試開關（和 FOES.off 同性質）：只考走路、解謎的測試開它，她就不出現、不開口 */
   actorNow:null,room:null,id:null,phase:"",wait:0,
@@ -152,7 +152,7 @@ const Lantern={
   },
   actor(s,x,y){
     const art=s.textures.exists("lantern-girl"),calm=s.fxReduced;
-    const glow=s.add.image(art?-34:0,art?-92:-132,this.glowTexture(s)).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(art?150:190,art?150:190).setAlpha(.7);
+    const glow=s.add.image(art?-29:0,art?-79:-132,this.glowTexture(s)).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(art?130:190,art?130:190).setAlpha(.7);
     const body=art?s.add.image(0,2,"lantern-girl").setOrigin(.5,1):s.add.image(0,-132,this.standTexture(s)).setDisplaySize(72,90);
     if(art)body.setScale(this.HEIGHT/body.height);
     const root=s.add.container(x,y,[glow,body]).setDepth(8.5).setAlpha(0);

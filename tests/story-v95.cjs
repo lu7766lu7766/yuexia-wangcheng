@@ -136,14 +136,14 @@ test('提燈少女：有醒著的怪時不打斷；略過鈕與 Esc；講到一�
   assert.ok(await page.evaluate(() => !Lantern.actorNow || Lantern.actorNow.scene.sys.isActive()));
 });
 
-test('少女的圖到了：場上換立繪（高約 210、臉朝左）、對話用頭像', { timeout: 150000 }, async t => {
+test('少女的圖到了：場上換立繪（高約 180、比主角略矮、臉朝左）、對話用頭像', { timeout: 150000 }, async t => {
   const art = { [NEW_ART[3]]: 'assets/hd85/npc-boatman.webp', [NEW_ART[4]]: 'assets/hd85/npc-boatman.webp' };
   const page = await open(t, { art }); await inGame(page);
   await page.evaluate(() => { FOES.off = true; STORY_ART.push('lantern-girl', 'lantern-girl-face'); });
   await enterZone(page, 'pro-01', 'bridge'); await speaking(page);
   await wait(page, () => Lantern.actorNow?.root.alpha > .99);
   const r = await page.evaluate(() => { const a = Lantern.actorNow, body = a.root.list[1]; return { art: a.art, key: body.texture.key, h: body.displayHeight, flip: body.flipX, right: a.x > battleScene.hero.x, face: document.querySelector('.q-face').getAttribute('src') }; });
-  assert.deepEqual([r.art, r.key, Math.round(r.h), r.flip, r.face], [true, 'lantern-girl', 210, !r.right, NEW_ART[4]]);
+  assert.deepEqual([r.art, r.key, Math.round(r.h), r.flip, r.face], [true, 'lantern-girl', 180, !r.right, NEW_ART[4]]);
 });
 
 test('舊存檔與旅誌密語：打贏過的區不補播、讀檔不出錯；鐘樓門前等五盞燈亮了才來', { timeout: 200000 }, async t => {

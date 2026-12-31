@@ -15,12 +15,12 @@
 .intro-stage .intro-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .intro-s1 .intro-stage{transform-origin:64% 40%;--push:1.13}
 .intro-s2 .intro-stage{transform-origin:50% 80%;--push:1.1}
-.intro-s3 .intro-stage{transform-origin:50% 72%;--push:1.12}
+.intro-s3 .intro-stage{transform-origin:50% 30%;--push:1.12}
 .intro-s4 .intro-stage{transform-origin:48% 66%;--push:1.15}
 .intro-s5 .intro-stage{transform-origin:40% 90%;--push:1.07}
 .intro-s1 .intro-bg{object-position:50% 40%}
 .intro-s2 .intro-bg{object-position:50% 50%}
-.intro-s3 .intro-bg{object-position:50% 74%}
+.intro-s3 .intro-bg{object-position:50% 20%}
 .intro-s4 .intro-bg{object-position:50% 56%}
 .intro-s5 .intro-bg{object-position:62% 100%}
 /* 「整座城開始往下掉」的圖還沒到：拿第一張雲城斜過來、暗下去、底下點起家鄉的燈 */
