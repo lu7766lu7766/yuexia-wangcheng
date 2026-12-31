@@ -292,13 +292,21 @@
   /* ---------- 石巨人之廳 ---------- */
   join("ch1-giant",["giant-r1","giant-r2"],[["giant-4","giant-4-chest"],["giant-7","giant-7-chest"]]);
   widen("ch1-giant","giant-2",1900);
-  widen("ch1-giant","giant-6",1640);
-  ZONES.rooms["giant-6"].things.find(t=>t.id==="crack").x=1550;
+  /* v95 修石工地擴成一整片工地：井在左半邊、往碎石工道的缺口在右半邊，兩個洞各自對準大地圖上的那一間 */
+  widen("ch1-giant","giant-6",3010);
+  Object.assign(ZONES.rooms["giant-6"],{gaps:[{from:1660,to:1840}],
+    steps:[step(1500,1620,360),step(1660,1790,250),step(1840,2010,160),step(2070,2190,250),step(2480,2600,360),step(2640,2780,250)]});
+  ZONES.rooms["giant-6"].things.find(t=>t.id==="crack").x=2920;
+  push("giant-6",{type:"c1-works",id:"works",frames:[1440,1960,2560]},
+    {type:"run-course",id:"course",waves:[
+      {zone:[1230,1560],mobs:[[1960,"boneguard"],[2060,"rollbug"]]},
+      {zone:[1880,2280],mobs:[[2620,"rollbug"],[2720,"boneguard"],[2540,"rollbug"]]}]},
+    blade("p1",2130),candle("w1",1570,360),candle("w2",1925,160),candle("w3",2710,250),candle("w4",2860),decor("brazier",1400),decor("brazier",2800));
   /* 裂牆往右搬了：密室回來的落點也跟著搬到牆的這一側 */
-  Castle.setOpenings("ch1-giant","giant-10",Castle.zone("ch1-giant").openings["giant-10"].map(o=>o.id==="to-6"?{...o,toX:1480}:o));
+  Castle.setOpenings("ch1-giant","giant-10",Castle.zone("ch1-giant").openings["giant-10"].map(o=>o.id==="to-6"?{...o,toX:2850}:o));
   add("ch1-giant","giant-2",hole("to-r1","down","giant-r1","to-giant2",1710,[1590,F],{w:110,need:"giant-2",needMsg:"深谷還沒過去。"}));
   add("ch1-giant","giant-5",hole("to-r1","down","giant-r1","to-giant5",105,[250,F],{w:110}));
-  add("ch1-giant","giant-6",hole("to-r2","down","giant-r2","to-giant6",1340,[1250,F],{w:100,need:"giant-ambush",needMsg:"怪物守著這裡，先打退牠們。"}));
+  add("ch1-giant","giant-6",hole("to-r2","down","giant-r2","to-giant6",2350,[2250,F],{w:100,need:"giant-ambush",needMsg:"怪物守著這裡，先打退牠們。"}));
   /* 第 5 房的缺口在左邊：從第 4 房過來的人站遠一點 */
   const relink=(key,id,extra)=>Castle.setOpenings("ch1-giant",key,Castle.zone("ch1-giant").openings[key].map(o=>o.id===id?{...o,...extra}:o));
   relink("giant-4","to-5",{toX:400});
@@ -317,10 +325,10 @@
     hole("to-giant6","up","giant-6","to-r2",2560,[2690,160],{y:160}),
     edge("to-giant8","left","giant-8","to-r2")]);
   push("giant-2",sign("sign-r1",1710,"↓ 巨人腳下"),peek("peek",1835,"giant-4","支線 →：動力爐",170));
-  push("giant-6",sign("sign-r2",1340,"↓ 碎石工道"),peek("peek",330,"giant-7","支線（井裡）：兩個巨人",200));
+  push("giant-6",sign("sign-r2",2350,"↓ 碎石工道"),peek("peek",330,"giant-7","支線（井裡）：兩個巨人",200));
   push("giant-8",sign("sign-r2",1640,"碎石工道 →"));
   reward("giant-4",1480,240);
   reward("giant-7",2130,240);
   retarget("giant-2","doneGoal",()=>"目標：到對岸的缺口跳下去（往右是支線）");
-  retarget("giant-6","goal",t=>t==="目標：從前面的井口下去"?"目標：跳過井口，從右邊的缺口下去（井裡是支線）":t);
+  retarget("giant-6","goal",t=>t==="目標：從前面的井口下去"?"目標：跳過井口，穿過工地，從右邊的缺口下去（井裡是支線）":t);
 })();
