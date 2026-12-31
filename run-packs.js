@@ -15,7 +15,7 @@ const RUN_PACKS={
   /* 信使大廳 */
   "hall-r1":["760sk 860im","2060im 2380sk","2900rv 3000mm 3290sk*",{zone:[1880,2120],mobs:"2350rv 2470sk 2680im"}],
   "hall-r2":["880rv 1230sk 1290im","1480mm 1690im","2340sk 2470mm* 2560im"],
-  "hall-r3":["2290sk 2180im","1450im 1330mm","700sk 430rv 330mm*",{zone:[1290,1480],mobs:"1060im 1020rv 1000sk"}],
+  "hall-r3":["2290sk 2180im","1450im 1330mm","700sk 430rv 330mm*",{zone:[1290,1480],mobs:"1060im 1040rv 1130sk"}],
   "hall-r4":["1800mm 1620rv","1100sk 1060rv",{zone:[700,1000],mobs:"470mm 340rv 250sk*"}],
   /* 地圖室 */
   "map-r1":["640gh 900sp","1450gh 1560sp","2760sp 3000gh 3090sp*",{zone:[1640,1860],mobs:"2080sp 2150gh"}],

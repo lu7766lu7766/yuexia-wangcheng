@@ -71,7 +71,7 @@ const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply
 const passRooms=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+"-"+(i+1));
 const PASS_CH1_ROOMS=["ch1-lift","ch1-fork","ch1-rest","ch1-ante","ch1-boss"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_MAIN},
- {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short","hall-wall"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest","hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest"],short:{},
+ {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short","hall-wall","hall-bird","hall-r3"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest","hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest"],short:{},
   /* 舊的短密語沒帶細節時，只推得出當時就有的那幾樣（v94 的裂牆與新寶箱不算拿過） */
   implied:{solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"]},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
  {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk","map-web","map-wall"],keys:[],chests:["map-c1","map-c2","map-c3","map-r1-chest","map-r2-chest","map-r3-chest","map-r4-chest","map-4-chest"],short:{},flagShort:{"trunk":"trunk"},

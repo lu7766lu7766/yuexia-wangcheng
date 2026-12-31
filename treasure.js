@@ -293,11 +293,11 @@ const Treasure={
  /* 一區拿到哪幾枚。每半秒會問一次，只做判斷、不組文字 */
  earned(zone,src=this.live_){
   const chests=this.chests(zone,src),cards=LORE_CARDS.filter(c=>c.zone===zone),solved=src.world(zone)?.solved||[];
-  return {guard:!!src.lit(zone),chests:!!chests.length&&chests.every(c=>c.got),cards:!!cards.length&&cards.every(c=>solved.includes(c.room))};
+  return {guard:!!src.lit(zone),chests:!!chests.length&&chests.every(c=>c.got),cards:!!cards.length&&cards.every(c=>loreGot(c.room,solved))};
  },
  /* 畫面用：done＝拿到了沒；miss＝還缺什麼、在哪一間 */
  mark(zone,src=this.live_){
-  const got=this.earned(zone,src),left=this.chests(zone,src).filter(c=>!c.got),solved=src.world(zone)?.solved||[],noCard=LORE_CARDS.filter(c=>c.zone===zone&&!solved.includes(c.room));
+  const got=this.earned(zone,src),left=this.chests(zone,src).filter(c=>!c.got),solved=src.world(zone)?.solved||[],noCard=LORE_CARDS.filter(c=>c.zone===zone&&!loreGot(c.room,solved));
   const rooms=list=>{const all=[...new Set(list.filter(Boolean))];return all.slice(0,3).join("、")+(all.length>3?` 等 ${all.length} 間`:"")};
   return {zone,
    guard:{done:got.guard,miss:got.guard?"":"還沒打贏守衛"},
@@ -376,7 +376,7 @@ const Treasure={
   const from=data.classes?.[data.cls]||data,lit=Array.isArray(from.lit)?from.lit:[];
   const src={lit:zone=>lit.includes(zone),world:zone=>from.castle?.zones?.[zone]||from.quest?.[zone]?.world};
   const full=LORE_REGIONS.filter(([zone])=>this.full(zone,src)),title=full.length?MARK_TITLE[full.at(-1)[0]]:"";
-  const cards=LORE_CARDS.filter(c=>src.world(c.zone)?.solved?.includes(c.room)).length,marks=this.markCount(src);
+  const cards=LORE_CARDS.filter(c=>loreGot(c.room,src.world(c.zone)?.solved)).length,marks=this.markCount(src);
   return `${title?"「"+title+"」":""}擊倒 ${Math.max(0,Math.floor(from.loot?.kills)||0)}・寶物 ${from.loot?.own?.length||0}・知識卡 ${cards}・印記 ${marks}`;
  },
  renderSlotStats(){
