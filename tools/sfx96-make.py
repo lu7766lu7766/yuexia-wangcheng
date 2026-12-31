@@ -74,11 +74,11 @@ def blade(i):                                                               # �
     return mixdown(s, (lp(whoosh(s, 260 * k, 1050 * k, 320 * k, (.4, .5, .36, .46)[i], 1.15), 2300), 0, 1), (lp(whoosh(s, 110, 360 * k, 130, .45, .8), 700), 0, .8), (cloth / np.abs(cloth).max(), 0, .22))
 
 
-def warn(i):                                                                # 預兆：低低的吸氣聲越來越近，底下一層鼓皮摩擦，最後收緊
-    n = int((.42, .4, .44, .41)[i] * SR); t = np.arange(n) / n; f = ('2', '7', '10', '12')[i]; k = (1, .9, 1.1, .82)[i]
-    rub = smp(D + f'Bass Drum 2/bassdrum_rub{f}.wav', (7, 5, 9, 4)[i], .5, .1); rub = np.pad(rub, (0, max(0, n - len(rub))))[:n]; rub = bp(rub, 160, 900)
-    breath = bp(R.standard_normal(n), 420 * k, 1500 * k, 1); breath *= .75 + .25 * np.sin(2 * np.pi * 31 * k * np.arange(n) / SR); g = np.minimum(1, (1 - t) * n / (.045 * SR))
-    return (breath / np.abs(breath).max() * t ** 1.6 + .7 * rub / np.abs(rub).max() * t ** .8) * g
+def warn(i):                                                                # 預兆：倒放的鑼與低鐘，越來越近、突然收住（盲聽：摩擦類的一律會聽成電鋸）
+    n = int((.44, .42, .46, .43)[i] * SR); s = (0, -2, 3, -4)[i]; t = np.arange(n) / n
+    a = smp(I + ('Gong 1/gong_mf.wav', 'Gong 1/gong_2_f.wav')[i % 2], s, .8)[:n]; b = smp(I + 'Tubular Bells 1/chimes_' + ('D3_ff_rr1', 'C3_f_rr1')[i % 2] + '.wav', s - 1, .8)[:n]
+    a, b = (np.pad(x, (0, n - len(x)))[::-1] for x in (a, b)); a = bp(a, 220, 1900); b = lp(b, 1300); g = np.minimum(1, (1 - t) * n / (.03 * SR))
+    return (a / np.abs(a).max() + .55 * b / np.abs(b).max()) * t ** 2.1 * g
 
 
 def loot(i):                                                                # 撿到東西：布袋一收、低音豎琴撥一下（往下，不是往上的提示音）
