@@ -1705,6 +1705,7 @@ async function drawDoll(){
   const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore();
   t.width=t.height=0};
  const front=WEAPON_FRONT[art]===true;
+ HaloLayer.draw(ctx,art,X,Y,fx,fy,k);
  if(!front)drawArm();
  ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
  own.width=own.height=0;
@@ -5271,7 +5272,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const add=Phaser.BlendModes.ADD,glow=(key,depth)=>this.add.image(0,0,key).setDepth(depth).setBlendMode(add).setVisible(false);
     this.gearSceneInit();
     this.dress={orb:glow("dress-glow",9.6),core:glow("dress-glow",9.7),step:0};
-    HatLayer.build(this);SpiritLayer.build(this);
+    HatLayer.build(this);SpiritLayer.build(this);HaloLayer.build(this);
     this.dressHero();
   }
   /* 手拿的扳手中間要露出手套：把握把那一小段挖掉，丟出去時仍用完整的圖 */
@@ -5322,7 +5323,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         .setRotation(v.rotation+f*Phaser.Math.DegToRad(a[2])).setAlpha(v.alpha).setDepth(this.weaponFront.has(v.texture.key)?10.1:9.9);
       if(v.isTinted)w.setTint(v.tintTopLeft);else w.clearTint();
     }
-    HatLayer.sync(this);
+    HatLayer.sync(this);HaloLayer.sync(this);
     const h=this.hero,show=human&&!this.dead,still=this.fxReduced;
     d.orb.setVisible(show&&!!d.charm);d.core.setVisible(show&&!!d.charm);
     if(show&&d.charm){

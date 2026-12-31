@@ -77,6 +77,31 @@ const SpiritLayer={
     im.setVisible(true).setPosition(x,y).setScale(SPIRIT_SIZE/im.width).setFlipX(s.face<0);
   }
 };
+/* v94 光環：頭後面一圈細的發光頭環（雲王之冠是戴在頭上的帽子，不畫圈）。只在頭後面，腳下什麼都沒有 */
+const HALO={d:3.8 /* 直徑是頭半徑的幾倍 */,ring:108 /* 貼圖上的圈直徑 */};
+const HaloLayer={
+  /* 現在的頭環顏色；沒有回傳 null */
+  tone(){const g=gearById(wornId("aura"));return g&&!g.hat?g.tone:null},
+  build(s){
+    if(!s.textures.exists("halo-ring"))s.textures.addCanvas("halo-ring",fbCanvas(1,128,128,x=>{
+      x.strokeStyle="#fff";x.shadowColor="#fff";x.shadowBlur=9;x.lineWidth=4;x.beginPath();x.arc(64,64,HALO.ring/2,0,Math.PI*2);x.stroke();x.stroke()}));
+    s.heroHalo=s.add.image(0,0,"halo-ring").setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
+  },
+  sync(s){
+    const im=s.heroHalo,v=s.heroVisual;if(!im)return;
+    const tone=this.tone(),a=tone!==null&&s.form==="人"&&!s.dead&&v.visible&&HatLayer.head(s);
+    if(!a){im.setVisible(false);return}
+    const at=HatLayer.world(v,a[0],a[1]),glow=s.fxReduced?.8:.66+.22*Math.sin(s.time.now/700);
+    im.setVisible(true).setTint(tone).setPosition(at.x,at.y).setScale(a[3]*v.scaleX*HALO.d/HALO.ring).setAlpha(glow*v.alpha).setDepth(v.depth-.2);
+  },
+  /* 裝備畫面的人偶：要在身體之前畫 */
+  draw(ctx,art,X,Y,fx,fy,k){
+    const tone=this.tone();if(tone===null)return;
+    const [x,y,,r]=HEAD_ANCHORS[art].idle[0],color="#"+tone.toString(16).padStart(6,"0");
+    ctx.save();ctx.strokeStyle=color;ctx.shadowColor=color;ctx.shadowBlur=10;ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(X+(x-fx)*k,Y+(y-fy)*k,r*k*HALO.d/2,0,Math.PI*2);ctx.stroke();ctx.stroke();ctx.restore();
+  }
+};
 /* 每一格的頭：[x, y, 角度, 半徑]（素材像素）。由 tools/head-anchors.py 產生，不要手改；要修在工具的 MANUAL。 */
 /*HEAD_BEGIN*/
 const HEAD_ANCHORS={

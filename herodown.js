@@ -169,7 +169,7 @@ const HeroDown={
       d.arm.setPosition(x+d.face*(HERO_DOWN.armX[s.cfg.jobKey]||0),floor+HERO_DOWN.armY); /* 掉在手邊、身前的地面上：比人低一些才不會整把蓋住身體 */
       if(v.isTinted)d.arm.setTint(v.tintTopLeft);else d.arm.clearTint();
     }
-    HatLayer.sync(s); /* 躺平也戴著（這條路不經過 syncDress） */
+    HatLayer.sync(s);HaloLayer.sync(s); /* 躺平也戴著（這條路不經過 syncDress） */
     HeroFall.place(s,x,floor);
     s.heroShadow?.setPosition(x,floor+2).setScale(d.half/30,.9).setAlpha(.42);
   },
