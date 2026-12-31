@@ -238,7 +238,7 @@
   Castle.setOpenings("ch1-stack","stack-r2",[
     hole("to-stack6","up","stack-6","to-r2",250,[250,F]), /* 頂口避開左上角的血條；落點要在三塊標籤石左邊，落在中間一揮就解開了 */
     hole("to-stack8","up","stack-8","to-r2",2900,[3010,160],{y:160})]);
-  ledges("stack-r2",null,[240,380,360],[160,310,230]); /* 頂台不高於 230：頭不頂到血條與地圖鈕 */
+  ledges("stack-r2",null,[240,380,352],[160,310,234]); /* 兩階各差 118（跳得上、頂口搆得到）；頂台不高於 234：頭不頂到血條與地圖鈕 */
   push("stack-2",sign("sign-r1",80,"← 裂谷石橋",DOOR_Y,DOOR_Y-80),peek("peek",215,"stack-4","支線 ↓：分段",300));
   push("stack-5",sign("sign-r1",1215,"↑ 裂谷石橋",F,F-285));
   push("stack-6",sign("sign-r2",1310,"↓ 肋骨長階",F-250),peek("peek",1170,"stack-7","支線（崖上 →）：架中架",340));
@@ -255,9 +255,9 @@
   join("ch1-frames",["frames-r1","frames-r2"],[["frames-4","frames-4-chest"],["frames-7","frames-7-chest"]]);
   widen("ch1-frames","frames-2",1520);
   add("ch1-frames","frames-2",hole("to-r1","up","frames-r1","to-frames2",1180,[1050,F],{need:"frames-2",needMsg:"頂口扣著：先走到鹿島。"}));
-  ledges("frames-2","frames-2",[1190,1320,360],[1100,1250,230]); /* 靠左讓開右上的小地圖與地圖鈕 */
+  ledges("frames-2","frames-2",[1190,1320,352],[1100,1250,234]); /* 靠左讓開右上的小地圖與地圖鈕 */
   add("ch1-frames","frames-5",hole("to-r1","up","frames-r1","to-frames5",380,[300,F]));
-  ledges("frames-5",null,[180,330,360],[310,450,230]); /* 頂台靠右讓開左上的血條 */
+  ledges("frames-5",null,[180,330,352],[310,450,234]); /* 頂台靠右讓開左上的血條 */
   add("ch1-frames","frames-6",edge("to-r2","right","frames-r2","to-frames6",{need:"frames-ambush",needMsg:"怪物守著這裡，先把牠們打退。",
     needRoute:(w,room)=>Ch1Route.behind(room)?"":"frames-gap"}));
   add("ch1-frames","frames-8",hole("to-r2","down","frames-r2","to-frames8",170,[300,F],{w:110}));
@@ -272,7 +272,7 @@
   Castle.setOpenings("ch1-frames","frames-r2",[
     edge("to-frames6","left","frames-6","to-r2"),
     hole("to-frames8","up","frames-8","to-r2",2560,[2430,F])]);
-  ledges("frames-r2",null,[2500,2600,360],[2560,2690,230]);
+  ledges("frames-r2",null,[2500,2600,352],[2560,2690,234]);
   /* 倒著走進還沒解的房間會關在出口那一端：那幾扇邊緣門要等解開才通 */
   const lock=(key,id,flag)=>Castle.setOpenings("ch1-frames",key,Castle.zone("ch1-frames").openings[key].map(o=>o.id===id?{...o,need:flag,needMsg:"那一頭的機關還沒解，過去就回不來了。"}:o));
   lock("frames-4","to-f3","frames-3");lock("frames-5","to-f4","frames-4");lock("frames-8","to-f7","frames-7");
@@ -319,7 +319,7 @@
     hole("to-giant2","up","giant-2","to-r1",330,[430,F],{need:"giant-2",needMsg:"上面還扣著：先想辦法過深谷。"}),
     hole("to-giant5","up","giant-5","to-r1",2505,[2560,F]),
     ring("to-g7","right","giant-7","to-r1","giant-8",{toX:420,toY:F,setFlag:"giant-8"})]);
-  ledges("giant-r1",null,[330,480,360],[200,370,230],[2560,2700,360],[2420,2545,230]);
+  ledges("giant-r1",null,[330,480,352],[200,370,234],[2560,2700,352],[2420,2545,234]);
   add("ch1-giant","giant-7",ring("to-r1","left","giant-r1","to-g7","giant-8",{toX:2700,toY:F,setFlag:"giant-8"}));
   Castle.setOpenings("ch1-giant","giant-r2",[
     hole("to-giant6","up","giant-6","to-r2",2560,[2690,160],{y:160}),

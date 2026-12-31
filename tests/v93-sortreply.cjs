@@ -155,8 +155,7 @@ test('分揀室資料：Castle.check() 空、Castle.pending 空、下排無 tele
     oldAliasWest: ZONES.rooms['trunk-west'].alias['door-pro-04'],
     oldAliasSort1: ZONES.rooms['sort-1'].alias['door-pro-04'],
   }));
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.check.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), [], 'Castle.check() 應為空');
+  assert.deepEqual(r.check, [], 'Castle.check() 應為空');
   assert.deepEqual(r.pending, [], 'Castle.pending 應清空');
   assert.deepEqual(r.tele, [], '分揀室不可有 teleport');
   assert.deepEqual(r.sortDoorX, [[2, 34], [3, 34], [4, 34], [5, 34], [7, 1666], [8, 1666]], 'sort-2~5 擋板在 x34，sort-7/8 在右側');
@@ -283,10 +282,11 @@ test('第 30 對 sort-6 ↔ sort-7 & 第 31 對 sort-6 ↔ sort-10：口子分�
       s7FeedX: PuzzleBelts.rooms[7].controls['release:feed'].x,
     };
   });
-  assert.deepEqual(ranges.sec, [660, 755]);
+  /* v95 廢信坑左右翻面：通風口在中間偏左、頂口在左邊 */
+  assert.deepEqual(ranges.sec, [432.5, 527.5]);
   assert.equal(ranges.secAbility, 'bat');
   assert.equal(ranges.secPass, 'flight');
-  assert.deepEqual(ranges.main, [850, 990]);
+  assert.deepEqual(ranges.main, [225, 365]);
   assert.ok(ranges.s7Hole[1] + 40 <= ranges.s7FeedX, `sort-7 缺口(${ranges.s7Hole})不可壓到 release:feed(${ranges.s7FeedX})`);
 
   // 1. 未解 sort-ambush、無能力時：to-7 擋住、y130 石台未伸出、往右可回 sort-5
@@ -315,22 +315,22 @@ test('第 30 對 sort-6 ↔ sort-7 & 第 31 對 sort-6 ↔ sort-10：口子分�
   await run(page, () => {
     const s = battleScene; s.mana = 200; s.transformCdUntilByForm = {};
     s.transform('霧');
-    s.hero.setPosition(830, 210); s.syncHeroBody();
+    s.hero.setPosition(340, 210); s.syncHeroBody();
   });
   await page.waitForTimeout(250);
   assert.equal(await run(page, () => battleScene.quest.routeDone('sort-flight')), false, '化霧不可完成 sort-flight');
   assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '化霧不可讓 y130 石台伸出');
   // 確認人形二段跳也不可完成
-  await run(page, () => { const s = battleScene; s.revertForm?.('death'); s.hero.setPosition(830, 230); s.hero.body.setVelocity(0, 0); s.syncHeroBody(); });
+  await run(page, () => { const s = battleScene; s.revertForm?.('death'); s.hero.setPosition(340, 230); s.hero.body.setVelocity(0, 0); s.syncHeroBody(); });
   await page.waitForTimeout(250);
   assert.equal(await run(page, () => battleScene.quest.routeDone('sort-flight')), false, '人形/二段跳不可完成 sort-flight');
   assert.equal(await run(page, () => battleScene.quest.passage.steps[0].on), false, '人形/二段跳不可讓 y130 石台伸出');
 
-  // 3. 密室（第 31 對）：先用蝙蝠從 x707.5 飛進 sort-10，再從缺口掉回 sort-6，不會完成主線蝠飛
+  // 3. 密室（第 31 對）：先用蝙蝠從 x480 飛進 sort-10，再從缺口掉回 sort-6，不會完成主線蝠飛
   await enter(page, 'sort-6', 'to-5');
-  await walk(page, 707);
-  const enteredSecret = await flyAsBat(page, 707, 195, 5000);
-  assert.equal(enteredSecret, 'sort-10', '化蝠從通風口 x660~755 應進入 sort-10');
+  await walk(page, 480);
+  const enteredSecret = await flyAsBat(page, 480, 195, 5000);
+  assert.equal(enteredSecret, 'sort-10', '化蝠從通風口 x432~528 應進入 sort-10');
   await settled(page, 'sort-10'); await quiet(page);
   await stays(page);
   await shot(page, 'p31-sort10-desktop');
@@ -341,15 +341,15 @@ test('第 30 對 sort-6 ↔ sort-7 & 第 31 對 sort-6 ↔ sort-10：口子分�
   assert.equal(await run(page, () => battleScene.quest.routeDone('sort-flight')), false, '從密室掉回 sort-6 不可順便完成 sort-flight');
 
   // 4. 主線（第 30 對）：真的化蝠飛過 y230 羽翼記號，落台後 y130 石台伸出，跳上頂口進 sort-7，再從 sort-7 缺口掉回 sort-6
-  await walk(page, 700);
-  const stayedSort6 = await flyAsBat(page, 850, 200, 4000);
+  await walk(page, 540);
+  const stayedSort6 = await flyAsBat(page, 320, 200, 4000);
   assert.equal(stayedSort6, 'sort-6');
   await page.waitForFunction(() => battleScene.quest.routeDone('sort-flight'), null, { timeout: 5000 });
   await page.waitForFunction(() => battleScene.quest.passage.steps[0].on && battleScene.quest.passage.steps[0].zone.body.enable, null, { timeout: 5000 });
   await run(page, () => { if (battleScene.form !== '人') battleScene.revertForm?.('death'); });
   await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.bottom - 230) < 8, null, { timeout: 5000 });
   await shot(page, 'p30-sort6-step-out-desktop');
-  await walk(page, 920);
+  await walk(page, 295);
   // 短跳站上 y130 石台（若跳太高直接過頂口 y82 進 sort-7 也可，先驗能從石台進 sort-7）
   await page.keyboard.down('Space');
   await page.waitForFunction(() => battleScene.quest.key === 'sort-7' || battleScene.hero.body.bottom < 120, null, { polling: 'raf', timeout: 5000 });
@@ -420,33 +420,23 @@ async function dropTo(page, x, room) {
 /* 從主幹某一房通往某一區的每一個口，老師關區時都要擋住並說原因 */
 const closedMouths = (page, room, zone) => run(page, ([r, z]) => Castle.openings(r).filter(o => o.to && Castle.zoneOf(o.to) === z).map(o => Passage.why(battleScene.quest, o)), [room, zone]);
 
-test('第 32 對 sort-9 → sort-r2：守衛房地板口打贏前蓋著、打贏後掉下去寫 sort-short、舊旗標相容', { timeout: 180000 }, async t => {
+test('第 32 對（v95 拿掉地板口）：守衛房只有門回前廳、舊旗標與舊代號照舊讀得進來', { timeout: 180000 }, async t => {
   const page = await open(t);
   await enter(page, 'sort-9', 'back');
   await stays(page);
-  // 未打贏：地板蓋扣著，走過去不會掉
-  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('sort-9').find(o => o.id === 'short-sort'))));
-  await walk(page, 1090); /* 走過整塊地板蓋 */
-  await page.waitForTimeout(700);
-  assert.equal((await where(page)).room, 'sort-9', '未打贏不可掉進蒸汽長廊');
-  // 打贏後掉下去，自動寫入 short:["trunk"] 與 sort-short
+  assert.deepEqual(await run(page, () => Castle.openings('sort-9').map(o => o.id).sort()), ['to-sort1', 'to-sort8'], '守衛房只剩兩個出口');
+  assert.equal(await run(page, () => Castle.openings('sort-r2').some(o => o.id === 'short-sort')), false);
+  // 打贏後走過原本地板蓋的位置也不會掉
   await run(page, () => { S.lit.push('pro-04'); });
   await enter(page, 'sort-9', 'back');
-  await walk(page, 800);
-  await shot(page, 'p32-sort9-open-desktop');
-  await dropTo(page, 940, 'sort-r2');
-  await stays(page);
-  const f = await run(page, () => [zoneWorld('pro-04').short.includes('trunk'), zoneWorld('pro-04').solved.includes('sort-short')]);
-  assert.deepEqual(f, [true, true], '地板口換房成功後應寫入 short.trunk 與 sort-short');
-  await shot(page, 'p32-sortr2-landed-desktop');
-  // 抵達口只下不上
-  assert.ok(await run(page, () => Passage.why(battleScene.quest, Castle.openings('sort-r2').find(o => o.id === 'short-sort'))));
-  // 舊存檔只有 sort-short 沒點亮、沒寫 short.trunk，地板口一樣是開的
-  await run(page, () => { S.lit = S.lit.filter(k => k !== 'pro-04'); const w = zoneWorld('pro-04'); w.short = []; save(true); });
+  await walk(page, 1090);
+  await page.waitForTimeout(700);
+  assert.equal((await where(page)).room, 'sort-9');
+  // 舊存檔只有 sort-short 旗標：照常進房、旗標不掉
+  await run(page, () => { S.lit = S.lit.filter(k => k !== 'pro-04'); const w = zoneWorld('pro-04'); w.short = []; w.solved.push('sort-short'); save(true); });
   await enter(page, 'sort-9', 'back');
-  await walk(page, 800);
-  await dropTo(page, 940, 'sort-r2');
   await stays(page);
+  assert.ok(await run(page, () => zoneWorld('pro-04').solved.includes('sort-short')));
   // 老師關分揀室：主幹西翼通往分揀室的每一個口都擋住且說原因
   await setGates(page, ['trunk', 'pro-01']);
   await enter(page, 'trunk-west', 'to-hall');

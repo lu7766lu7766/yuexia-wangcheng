@@ -288,6 +288,7 @@ for (const id of ['stack', 'frames', 'giant']) {
   test(`${Z.room}：錯能力、沒魔、中途沒魔、倒下、重置、能力放回、離房再回、讀檔`, { timeout: 300000 }, async t => {
     const page = await open(t);
     await run(page, ([z, f]) => { zoneWorld(z).solved.push(f); save(true); }, [Z.zone, Z.flag]);
+    if (id === 'stack') await run(page, () => grantAbility('airJump', 'test')); /* v95 二段跳一定先拿到，蝙蝠石座才升得起來 */
     await go(page, Z.room, Z.from);
     await raised(page, Z.key);
     /* 別的能力都有，偏偏沒有這一個 */

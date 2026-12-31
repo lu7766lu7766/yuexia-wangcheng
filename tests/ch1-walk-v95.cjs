@@ -64,15 +64,15 @@ async function stays(page, key, label) {
 /* 往上：[房, 起點, 一階一階的落點 [x, 高度], 起跳的 x, 到哪一房] */
 const UP = {
   'stack-5→r1': ['stack-5', [1290, 470], [[1340, 380], [1400, 290], [1340, 200], [1390, 110]], 1390, 'stack-r1'],
-  'r2→stack-6': ['stack-r2', [310, 470], [[310, 360], [235, 230]], 250, 'stack-6'],
+  'r2→stack-6': ['stack-r2', [310, 470], [[310, 352], [235, 234]], 250, 'stack-6'],
   'r2→stack-8': ['stack-r2', [2780, 160], [], 2900, 'stack-8'],
   'stack-8→歇腳間': ['stack-8', [230, 470], [[240, 380], [390, 290], [310, 200], [390, 110]], 390, 'ch1-rest'],
-  'frames-2→r1': ['frames-2', [1150, 470], [[1250, 360], [1210, 230]], 1180, 'frames-r1'],
-  'frames-5→r1': ['frames-5', [255, 470], [[255, 360], [370, 230]], 380, 'frames-r1'],
-  'r2→frames-8': ['frames-r2', [2540, 470], [[2540, 360], [2610, 230]], 2560, 'frames-8'],
+  'frames-2→r1': ['frames-2', [1150, 470], [[1250, 352], [1210, 234]], 1180, 'frames-r1'],
+  'frames-5→r1': ['frames-5', [255, 470], [[255, 352], [370, 234]], 380, 'frames-r1'],
+  'r2→frames-8': ['frames-r2', [2540, 470], [[2540, 352], [2610, 234]], 2560, 'frames-8'],
   'giant-1→岔路廳': ['giant-1', [400, 470], [[400, 360], [290, 230]], 300, 'ch1-fork'],
-  'r1→giant-2': ['giant-r1', [430, 470], [[430, 360], [320, 230]], 330, 'giant-2'],
-  'r1→giant-5': ['giant-r1', [2620, 470], [[2620, 360], [2500, 230]], 2505, 'giant-5'],
+  'r1→giant-2': ['giant-r1', [430, 470], [[430, 352], [320, 234]], 330, 'giant-2'],
+  'r1→giant-5': ['giant-r1', [2620, 470], [[2620, 352], [2500, 234]], 2505, 'giant-5'],
   'r2→giant-6': ['giant-r2', [2700, 160], [], 2560, 'giant-6']
 };
 /* 往下：[房, 起點, 往哪邊走, 到哪一房] */
@@ -85,7 +85,7 @@ const DOWN = {
   'frames-8→r2': ['frames-8', [290, 470], 'left', 'frames-r2'],
   'giant-2→r1': ['giant-2', [1600, 470], 'right', 'giant-r1'],
   'giant-5→r1': ['giant-5', [250, 470], 'left', 'giant-r1'],
-  'giant-6→r2': ['giant-6', [1240, 470], 'right', 'giant-r2'],
+  'giant-6→r2': ['giant-6', [2200, 470], 'right', 'giant-r2'],
   '岔路廳→giant-1': ['ch1-fork', [1420, 470], 'right', 'giant-1']
 };
 async function goUp(page, name, { from = true } = {}) {
@@ -94,9 +94,9 @@ async function goUp(page, name, { from = true } = {}) {
   for (const [hx, top] of hops) await hop(page, hx, top, name);
   /* 已經站在頂口正下方就原地起跳：快轉時再挪幾步容易衝過頭、掉下最高那一階 */
   if (Math.abs((await hero(page)).x - x) > 50) await walk(page, x);
-  if (to === 'ch1-rest') { /* 歇腳間是月光泉畫面，不是一般房間 */
+  if (to === 'ch1-rest') { /* v95 歇腳間是走得進去的普通房間 */
     await page.keyboard.down('Space');
-    try { await page.waitForFunction(() => battleScene?.quest?.constructor?.name === 'RestRoom', null, { timeout: 15000 }); } finally { await page.keyboard.up('Space'); }
+    try { await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-rest', null, { timeout: 15000 }); } finally { await page.keyboard.up('Space'); }
     return;
   }
   await jumpOut(page, to, name); await stays(page, to, name);

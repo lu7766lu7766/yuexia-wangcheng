@@ -12,21 +12,26 @@ const go = id => ({ wait: fresh(id, `!q.thing('${id}').out`) });
 const R2 = [{ to: 2150 }, go('j1'), { to: 1945 }, go('j2'), { to: 1660 }, go('j3'), { to: 1440 }, left(1365, 1150),
   { to: 1040 }, go('w1'), { to: 855 }, go('w2'), { to: 680 }, go('w3'), { to: 180 }];
 const R2_UP = [left(2285, 2200), left(2165, 2010), go('u1'), left(1945, 1780), left(1675, 1500), left(1415, 1200)];
-const R3 = [{ to: 2440 }, left(2435, 2320), left(2262, 2130), left(2072, 1850), { to: 1520 }, left(1515, 1390), left(1332, 1200), left(1142, 940), { to: 430 }];
-const R3_UP = [left(1866, 1800), left(1742, 1640)];
+/* v95 照大地圖左右翻面：路線用原本的數字寫，再照房寬翻過去（跟 run-parts.js 的 mirrorRoom 同一條算式） */
 const right = (jumpAt, until) => ({ jump: jumpAt, until });
-/* 廢信坑左邊三階、廢件輸送道左端三階 */
-const PIT_UP = [left(360, 230), right(260, 430), left(390, 250)];
-const TABLE_UP = [right(420, 425), right(460, 600), left(565, 430), { to: 420 }];
-const R4 = [left(2075, 1900), left(1815, 1620), { to: 1440 }, { wait: 's.hero.body.blocked.down' }, { blade: 'blade1', dir: 'left', until: 955 }, left(935, 740),
-  { blade: 'blade2', dir: 'left', until: 260 }, { to: 160 }];
-const R4_UP = [{ jump: 1462, until: 1590 }, { jump: 1645, until: 1860 }, { jump: 1925, until: 2150 }];
+const mirror = (W, list) => list.map(s => s.to !== undefined ? { to: W - s.to }
+  : s.jump !== undefined ? { jump: W - s.jump, dir: s.dir === 'left' ? 'right' : 'left', ...(s.until === undefined ? {} : { until: W - s.until }) }
+  : s.blade ? { ...s, dir: s.dir === 'left' ? 'right' : 'left', until: W - s.until } : s);
+const R3 = mirror(3200, [{ to: 2440 }, left(2435, 2320), left(2262, 2130), left(2072, 1850), { to: 1520 }, left(1515, 1390), left(1332, 1200), left(1142, 940), { to: 430 }]);
+const R3_UP = mirror(3200, [left(1866, 1800), left(1742, 1640)]);
+/* 廢信坑右邊三階、廢件輸送道右端三階 */
+const PIT_UP = [right(810, 940), left(910, 740), right(780, 920)];
+const TABLE_UP = [left(2780, 2775), left(2740, 2600), right(2635, 2770), { to: 2780 }];
+const R4 = mirror(2400, [left(2075, 1900), left(1815, 1620), { to: 1440 }, { wait: 's.hero.body.blocked.down' }, { blade: 'blade1', dir: 'left', until: 955 }, left(935, 740),
+  { blade: 'blade2', dir: 'left', until: 260 }, { to: 160 }]);
+/* 等擺錘盪到遠端再迎上去：抵達點換到邊緣入口後，剛好會在它折返時起跳 */
+for (const [id, x] of [['blade1', 1375], ['blade2', 2045]]) R4.splice(R4.findIndex(s => s.blade === id), 0, { wait: `q.thing('${id}').tip.x > ${x}` });
+const R4_UP = mirror(2400, [{ jump: 1462, until: 1590 }, { jump: 1645, until: 1860 }, { jump: 1925, until: 2150 }]);
 
 test('資料：Castle.check() 為空；四間跑圖房登記好；主線跑圖房比必解謎題多', async t => {
   const page = await open(t);
   const r = await run(page, rooms => ({
-    /* v95：主幹兩台捷徑籠由主控在 trunk.js 拿掉；只略過那兩個開口的訊息 */
-    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), built: rooms.filter(k => Castle.roomDef(k)?.built),
+    check: Castle.check(), built: rooms.filter(k => Castle.roomDef(k)?.built),
     cells: rooms.map(k => !!Castle.zone('pro-04').rooms[k]?.grid),
     blocked: Castle.openings('sort-2').find(o => o.id === 'to-3').to + ' ' + Castle.openings('sort-3').find(o => o.id === 'to-2').to
   }), RUN);
@@ -47,7 +52,7 @@ for (const job of JOBS) test('跑圖路線走到守衛房（' + job + '，無道
   await route(page, 'sort-r1', R1_UP, '齒輪大廳到天花板缺口'); await jumpUp(page, 'sort-r2');
   await route(page, 'sort-r2', R2, '蒸汽長廊'); await walkOut(page, 'left', 'sort-5');
   await put(page, 90); await walkOut(page, 'left', 'sort-6');
-  await put(page, 390); await route(page, 'sort-6', PIT_UP, '廢信坑石台'); await jumpUp(page, 'sort-r3');
+  await put(page, 780); await route(page, 'sort-6', PIT_UP, '廢信坑石台'); await jumpUp(page, 'sort-r3');
   await route(page, 'sort-r3', [...R3, ...TABLE_UP], '廢件輸送道'); await jumpUp(page, 'sort-8');
   const width = await run(page, () => battleScene.quest.data.width);
   await put(page, width - 90); await walkOut(page, 'right', 'sort-9');
@@ -66,7 +71,7 @@ for (const job of JOBS) test('支線路線（' + job + '）：齒輪大廳走地
 test('高處寶箱：三間不靠二段跳拿得到', { timeout: 240000 }, async t => {
   const page = await open(t);
   for (const [room, entry, x, steps, chest] of [['sort-r1', 'to-2', null, R1_UP.slice(0, -1), 'sort-r1-chest'],
-    ['sort-r2', 'to-r1', 2300, R2_UP, 'sort-r2-chest'], ['sort-r3', 'to-sort6', 1880, R3_UP, 'sort-r3-chest']]) {
+    ['sort-r2', 'to-r1', 2300, R2_UP, 'sort-r2-chest'], ['sort-r3', 'to-sort6', 1320, R3_UP, 'sort-r3-chest']]) {
     await jump(page, room, entry); if (x !== null) await put(page, x);
     if (room === 'sort-r1') await route(page, room, [...gear, left(1610, 1480), left(1410, 1260)], room + ' 上路');
     else await route(page, room, steps, room + ' 上路');
@@ -77,16 +82,17 @@ test('高處寶箱：三間不靠二段跳拿得到', { timeout: 240000 }, async
 
 test('鐘擺天井密境：裂牆打三下進得去、走到底、爬回頂口出得來', { timeout: 180000 }, async t => {
   const page = await open(t);
-  await jump(page, 'sort-r3', 'to-sort8'); await put(page, 320);
-  await run(page, () => { bot.left = true; }); await page.waitForTimeout(600); await run(page, () => stop());
+  await jump(page, 'sort-r3', 'to-sort8'); await put(page, 2880);
+  await run(page, () => { bot.right = true; }); await page.waitForTimeout(600); await run(page, () => stop());
   assert.equal(await run(page, () => battleScene.quest.key), 'sort-r3', '牆沒打破過不去');
   for (let i = 0; i < 8 && !(await run(page, () => battleScene.quest.done('sort-wall'))); i++) { await page.keyboard.press('KeyZ'); await page.waitForTimeout(450); }
   assert.equal(await run(page, () => battleScene.quest.done('sort-wall')), true);
-  await walkOut(page, 'left', 'sort-r4');
+  /* v95 裂牆後面是左右走的邊：走出右邊就是鐘擺天井的高台 */
+  await walkOut(page, 'right', 'sort-r4');
   await route(page, 'sort-r4', R4, '鐘擺天井');
-  await put(page, 1440); await route(page, 'sort-r4', R4_UP, '爬回去'); await put(page, 2180, 140); await jumpUp(page, 'sort-r3');
+  await put(page, 960); await route(page, 'sort-r4', R4_UP, '爬回去'); await walkOut(page, 'left', 'sort-r3');
   await page.waitForTimeout(1500);
-  assert.deepEqual(await run(page, () => [battleScene.quest.key, battleScene.hero.x > 185, battleScene.hero.body.blocked.down]), ['sort-r3', true, true], '站在洞口旁，不會掉回去');
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, battleScene.hero.x < 3200 - 185, battleScene.hero.body.blocked.down]), ['sort-r3', false, true], '回到輸送道右端，站得住，不會又走回天井');
 });
 
 test('蒸汽浪：剛停的那一刻起一路往左走，三道都過得去', { timeout: 120000 }, async t => {
@@ -97,9 +103,9 @@ test('蒸汽浪：剛停的那一刻起一路往左走，三道都過得去', { 
 
 test('輸送帶：站著不動會被帶著走', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await jump(page, 'sort-r3', 'to-sort6'); await put(page, 2860);
+  await jump(page, 'sort-r3', 'to-sort6'); await put(page, 340);
   await page.waitForTimeout(1200);
-  assert.ok(await run(page, () => battleScene.hero.x) < 2790, '被往左帶');
+  assert.ok(await run(page, () => battleScene.hero.x) > 410, '被往右帶');
 });
 
 test('掉坑：每個坑都回得到坑外、只扣一點血、不會扣死', { timeout: 300000 }, async t => {

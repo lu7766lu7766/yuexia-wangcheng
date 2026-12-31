@@ -492,10 +492,11 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   await enter(d, 'giant-6', 'to-7'); /* v92 樓梯前有低石樑：從後面進房（停在煞車地板 1055），跳過落井 1090～1210 去測石縫 */
   await d.walk(1060, 14);
   const jr = await d.hold(1); await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.x > 1215 && battleScene.hero.body.blocked.down, null, { timeout: 8000 }).finally(async () => { await page.keyboard.up('Space'); await jr(); });
-  /* v95 石縫前面是往碎石工道的缺口：一般跳過去才到石縫前 */
-  if (await page.evaluate(() => battleScene.hero.x < 1290)) await d.hopOver(1262, 1400);
+  /* v95 修石工地擴成大工地，石縫在最右邊 x2920；中間的大坑與缺口由 giant-works-walk-v95 用真按鍵走，這裡直接站到缺口右邊 */
+  await page.evaluate(() => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(2600, 400); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = 2600; if (s.quest.run) s.quest.run.safe = [2600, 470]; });
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
   let release = await d.hold(1); await d.wait(1600); await release();
-  assert.ok((await d.info()).x < 1510 && (await d.info()).room === 'giant-6', '人形鑽不過石縫 ' + JSON.stringify(await d.info())); /* v94：房間加寬，石縫移到 1550 */
+  assert.ok((await d.info()).x > 2800 && (await d.info()).x < 2900 && (await d.info()).room === 'giant-6', '人形鑽不過石縫 ' + JSON.stringify(await d.info())); /* v95：石縫移到 2920 */
   await d.shot('r06-crack');
   await page.evaluate(() => { grantAbility('wolf', 'test'); battleScene.mana = 100; });
   await page.keyboard.down('ArrowRight'); await page.keyboard.down('Digit1');
@@ -510,7 +511,7 @@ test('密室：變狼鑽過石縫拿寶箱，再走回來', { timeout: 200000 },
   assert.ok(await page.evaluate(() => zoneWorld('ch1-giant').chests.includes('giant-chest')), '寶箱打開');
   await d.talk(); await page.evaluate(() => { if (QuestUi.open) QuestUi.close(); });
   await d.leave(-1, 'giant-6');
-  const i = await d.info(); assert.ok(i.x > 1340 && i.x < 1510, '回到石縫這一側：' + JSON.stringify(i)); /* v94：石縫移到 1550 */
+  const i = await d.info(); assert.ok(i.x > 2700 && i.x < 2900, '回到石縫這一側：' + JSON.stringify(i)); /* v95：石縫移到 2920 */
 });
 
 test('石巨人援護旗標：打贏石巨人之廳的守衛前 hasGiant 為假，打贏後為真', { timeout: 300000 }, async t => {
@@ -575,7 +576,8 @@ test('石巨人之廳每個開口都走得過去，連岔路廳雙向', { timeou
           /* 頂口本身就在高台上（y 有值）時，從那個高台起跳；否則從地板踩石台上去 */
           const y = op.y ?? 470, begin = op.y ? op.x + 140 : start;
           await page.evaluate(([x, y]) => { const s = battleScene; s.invulnUntil = 1e12; s.hero.setPosition(x, y - 60); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; }, [begin, y]);
-          await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
+          /* 剛瞬移完 blocked.down 還是上一格的值：等人真的落到定位、停住，才開始跳（否則半空起跳會跳過一階） */
+          await page.waitForFunction(y => { const h = battleScene.hero; return h.body.blocked.down && h.body.velocity.y === 0 && Math.abs(h.body.bottom - y) < 6; }, y, { timeout: 8000 });
           await climbGap(op.y ? [] : steps, op.x, op.to);
         } else {
           /* 掉下去的缺口：站到旁邊（沒有缺口的那一側），走進去 */

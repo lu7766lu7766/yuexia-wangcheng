@@ -31,9 +31,11 @@ const R3_UP = [left(1902, 1810), left(1750, 1650)];
 /* 墨水庫右邊三階（往飛頁長廊）；裂牆破了以後左邊的繞路三階（往雙層交錯） */
 const INK_UP = [right(835, 840), right(880, 1040), left(990, 840), { to: 835 }];
 const INK_BYPASS = [left(545, 470), left(420, 300), left(300, 250), { to: 240 }];
-const R4 = [left(2075, 1900), left(1775, 1580), left(1455, 1260), { to: 1070 }, { wait: 's.hero.body.blocked.down' }, { blade: 'blade1', dir: 'left', until: 580 },
-  { blade: 'blade2', dir: 'left', until: 140 }, { to: 125 }];
-const R4_UP = [{ blade: 'blade2', until: 560 }, { blade: 'blade1', until: 1040 }, right(1090, 1200), right(1300, 1500), right(1620, 1840), right(1940, 2150)];
+const R4 = [left(2075, 1900), left(1775, 1580), left(1455, 1260), { to: 1070 }, { wait: 's.hero.body.blocked.down' },
+  /* 等擺錘盪到遠端再迎上去：抵達點換到邊緣入口後，剛好會在它折返時起跳 */
+  { wait: "q.thing('blade1').tip.x < 710" }, { blade: 'blade1', dir: 'left', until: 580 },
+  { wait: "q.thing('blade2').tip.x < 230" }, { blade: 'blade2', dir: 'left', until: 140 }, { to: 125 }];
+const R4_UP = [{ wait: "q.thing('blade2').tip.x > 450" }, { blade: 'blade2', until: 560 }, { wait: "q.thing('blade1').tip.x > 930" }, { blade: 'blade1', until: 1040 }, right(1090, 1200), right(1300, 1500), right(1620, 1840), right(1940, 2150)];
 
 /* 面向左邊的裂牆打到破 */
 async function breakWall(page) {
@@ -45,8 +47,7 @@ async function breakWall(page) {
 test('資料：Castle.check() 為空；四間跑圖房登記好', async t => {
   const page = await open(t);
   const r = await run(page, rooms => ({
-    /* v95：主幹兩台捷徑籠由主控在 trunk.js 拿掉；只略過那兩個開口的訊息 */
-    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), built: rooms.filter(k => Castle.roomDef(k)?.built),
+    check: Castle.check(), built: rooms.filter(k => Castle.roomDef(k)?.built),
     cells: rooms.map(k => !!Castle.zone('pro-05').rooms[k]?.grid),
     blocked: Castle.openings('reply-2').find(o => o.id === 'to-reply3').to + ' ' + Castle.openings('reply-3').find(o => o.id === 'to-reply2').to
   }), RUN);
@@ -107,7 +108,10 @@ test('塔頂簷道密境：裂牆打三下進得去、走到底、爬回頂口�
   await breakWall(page);
   await walkOut(page, 'left', 'reply-r4');
   await route(page, 'reply-r4', R4, '塔頂簷道');
-  await route(page, 'reply-r4', R4_UP, '爬回去'); await put(page, 2180, 140); await jumpUp(page, 'reply-r3');
+  /* v95 裂牆後面是左右走的邊：爬回簷道右端的高台，往右走出去就回到飛頁長廊左端 */
+  await route(page, 'reply-r4', R4_UP, '爬回去'); await walkOut(page, 'right', 'reply-r3');
+  await page.waitForTimeout(1500);
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, battleScene.hero.x < 230, battleScene.hero.body.blocked.down]), ['reply-r3', true, true], '回到長廊左端，站得住，不會又走回簷道');
 });
 
 test('掉坑：每個坑都回得到坑外、只扣一點血、不會扣死', { timeout: 300000 }, async t => {

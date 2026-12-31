@@ -149,7 +149,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
       ok: !!z && z.built,
       errs: Castle.check(),
       built: Object.entries(z.rooms).filter(([, v]) => v.built).map(([k]) => k).sort(),
-      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= -1 && r.grid.x + r.grid.w - 1 <= 5 && r.grid.y >= -5 && r.grid.y <= -2),
+      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= 1 && r.grid.x + r.grid.w - 1 <= 7 && r.grid.y >= -7 && r.grid.y + r.grid.h - 1 <= -2),
       r9Grid: z.rooms['reply-9'].grid,
       r8GuardDir: Castle.openings('reply-8').find(o => o.id === 'to-guard')?.dir,
       r9Openings: Castle.openings('reply-9').map(o => [o.id, o.dir, o.to]),
@@ -157,11 +157,10 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
     };
   });
   assert.equal(r.ok, true);
-  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
-  assert.deepEqual(r.errs.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), []);
+  assert.deepEqual(r.errs, []);
   assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-r1', 'reply-r2', 'reply-r3', 'reply-r4']); /* v94 ＋四間跑圖房 */
   assert.equal(r.boundsOk, true);
-  assert.deepEqual(r.r9Grid, { x: 5, y: -5, w: 1, h: 1 }); /* v95 守衛房排到失控長廊右邊 */
+  assert.deepEqual(r.r9Grid, { x: 4, y: -7, w: 1, h: 1 }); /* v95 守衛房排在失控長廊上方（門的方向＝up） */
   assert.equal(r.r8GuardDir, 'up');
   assert.deepEqual(r.r9Openings, [['to-reply8', 'down', 'reply-8']]);
   assert.equal(r.r1HasGuard, false);
@@ -545,7 +544,7 @@ test('v88 自查：sw.js 無重複、十房無入口不困、捷徑雙向、舊�
   assert.equal(await page.evaluate(() => battleScene.quest.ambushOn), false, '舊點亮存檔 reply-6 不可再觸發伏擊');
   await go(page, 'reply-8', 'to-reply7');
   await page.waitForTimeout(200);
-  const gOpen = await page.evaluate(() => battleScene.quest.walls.filter(w => w.solid && w.on()).length);
+  const gOpen = await page.evaluate(() => battleScene.quest.walls.filter(w => w.solid && !w.edge /* 房間盡頭的石牆不是閘門 */ && w.on()).length);
   assert.equal(gOpen, 0, '舊點亮存檔 reply-8 所有閘門應為開啟狀態');
 });
 
