@@ -387,9 +387,19 @@
       pickItem("l2","li-parent","code","<ol><li>燒水</li><li>下骨</li></ol> 裡的 <li> 代表什麼？",
         ["清單裡的其中一項","整頁的大標題","跳轉去別頁的門牌"],
         "<li> 是清單項目，外層 <ol> 表示這些項目有先後順序。",
-        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 &lt;li&gt; 各是編號清單裡的其中一項。</p>"))]};
+        (c,it)=>sDemo("原碼實際結果","<ol><li>燒水</li><li>下骨</li></ol>","<ol><li>燒水</li><li>下骨</li></ol>"+guessNote(c,it)+"<p class=\"note\">兩個 &lt;li&gt; 各是編號清單裡的其中一項。</p>")),
+      pickItem("uc1","unclosed","view","公告寫了 <h1>城門公告，卻忘了寫結尾標籤 </h1>。後面的字會怎樣？",
+        ["跟著一起變成標題那麼大","只有「城門公告」變大，後面照舊","整頁打不開"],
+        "少了結尾標籤，網頁不知道標題到哪裡結束，後面的內容會一起算進標題。",
+        c=>c===1?sDemo("少了 </h1> 的實際結果","<h1>城門公告\n<p>亥時關門</p>","<h1>城門公告<p class=\"err\">亥時關門</p></h1><p class=\"note\">「亥時關門」也被算進標題，跟著變大。</p>")
+          :sDemo("打得開，但版面跑掉","<h1>城門公告\n<p>請走側門</p>","<h1>城門公告<p>請走側門</p></h1><p class=\"note err\">網頁照樣打得開，只是後面的字全部變大。</p>")),
+      pickItem("uc2","unclosed","bug","「城門公告」後面的字全都變得好大。要在「城門公告」後面補上哪一個？",
+        ["</h1>","<h1>","</p>"],
+        "結尾標籤多一條斜線 /，字母要和開始標籤一樣：<h1> 配 </h1>。",
+        (c,it)=>c===1?sDemo("又補一個開始標籤","<h1>城門公告<h1>\n<p>亥時關門</p>","<h1>城門公告</h1><h1><p class=\"err\">亥時關門</p></h1>"+guessNote(c,it)+"<p class=\"note\">開始標籤只會再開一個大標題，後面照樣很大。</p>")
+          :sDemo("補了段落的結尾","<h1>城門公告</p>\n<p>亥時關門</p>","<h1>城門公告<p class=\"err\">亥時關門</p></h1>"+guessNote(c,it)+"<p class=\"note\">字母對不上，收不住 h1 這個標題。</p>"))]};
   const RESULT={core:"標題（h1～h3）管主從、段落（p）管分段、清單（ol／ul／li）看有沒有先後。",
-    life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"}],
+    life:[{t:"打開一篇長文章",d:"先看 h1 大標、h2 小標，就知道要找的在哪一段"},{t:"照著食譜做菜",d:"步驟有 <ol> 編號，換成 <ul> 不再表示先後"},{t:"字突然全部變大",d:"多半是忘了寫結尾標籤 </h1>，補上就恢復"}],
     heading:"剛才學到的其實就是——標題、段落與清單",
     rows:[
       {kind:"self",icon:"self",title:"一層一層的名字＝標題層級（h1～h3）",sub:"建議一頁一個 h1",castle:"大石在下、小石在上",life:"先立主標 <h1>，次標 <h2>、<h3> 才有地方掛",mem:"層級看主從關係，不是字想多大。"},
@@ -403,7 +413,7 @@
     hint:"想想你搬過的石頭：誰疊在誰上面？一件事框成一塊了嗎？順序能不能換？",retry:"再想一想",
     tipAsk:"走近石匠像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石匠像按上，直接開戰。",tipWon:"石匠像安穩地站好了。想再挑戰，走近按上就行。",
     goalAsk:"目標：通過石匠像的考驗",goalFight:"目標：打倒石匠像",goalWon:"石匠像疊好了",goalBattle:"目標：打倒石匠像"};
-  const NOTES=["先立主標 h1，次標才有地方掛；建議一頁一個 h1","原始碼換行通常不自動分段；換到 ul 仍有順序但不再表示先後"];
+  const NOTES=["先立主標 h1，次標才有地方掛；建議一頁一個 h1","原始碼換行通常不自動分段；換到 ul 仍有順序但不再表示先後","少了結尾標籤，後面的字會一起變大"];
   function stackGuardData(){
     const d=guardData("pro-02",{platforms:[],exit:90,startX:210,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null,bossFace:"assets/hd90/chars/guard-mason-head.webp"},
       guard:{bg:"c1s-bg-yard",exit:["stack-8","to-guard"],after:["回倒塔看看","stack-8","to-guard"],notes:NOTES,doorName:"房"}});
@@ -658,7 +668,7 @@
   Castle.registerZone(ZID,{
     name:"疊石庭",prefix:"疊石庭",chapter:"ch1",stageId:ZID,gateKey:"疊石庭",legacyDefaultOpen:false,built:true,
     start:"stack-1",bgm:"crypt",textures:TEX,shorts:["trunk"],chests:["stack-secret"],
-    solved:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8",GUARD_WON],
+    solved:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8",GUARD_WON,"stack-title"],
     extra:{optionalGate:true},
     map:{"stack-1":[4,1],"stack-2":[3,1],"stack-3":[3,2],"stack-4":[2,2],"stack-5":[1,2],"stack-6":[1,3],"stack-7":[2,3],"stack-8":[3,3],"stack-9":[4,3],"stack-10":[1,1]},
     links:[["stack-1","stack-2"],["stack-2","stack-3"],["stack-3","stack-4"],["stack-4","stack-5"],["stack-5","stack-6"],["stack-6","stack-7"],["stack-7","stack-8"],["stack-8","stack-9"],["stack-5","stack-10"]],
