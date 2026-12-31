@@ -1046,7 +1046,7 @@ const CastleMap=(()=>{
       paint(from);
       room.miniTween=s.tweens.addCounter({from:0,to:1,duration:260,ease:"Sine.easeOut",onUpdate:tw=>{const k=tw.getValue();paint({x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k})},onComplete:()=>{paint(to);room.miniTween=null}});
     }else paint(to);
-    room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2,MINI.y+MINI.h+6);
+    room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2-(room.mapDx||0),MINI.y+MINI.h+6);
   }
 
   /* ---------- 房間裡：霧牆 ---------- */

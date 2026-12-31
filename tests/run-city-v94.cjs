@@ -72,7 +72,7 @@ test('資料：Castle.check() 為空；四間都接上、三個第二間改成�
     to: rooms.map(k => Castle.openings(k).map(o => o.to).sort().join()),
     skip: ['bridge', 'court', 'tower1', 'water1', 'belfry1'].filter(k => Castle.openings(k).some(o => ['tower2', 'water2', 'belfry2'].includes(o.to)))
   }), RUN);
-  assert.deepEqual(r, { check: [], built: RUN, to: ['bridge,court', 'water1,water2,water3', 'tower1,tower2,tower3', 'belfry1,belfry2,belfry3'], skip: [] });
+  assert.deepEqual(r, { check: [], built: RUN, to: ['bridge,court,outerwall,outerwall', 'water1,water2,water3', 'tower1,tower2,tower3', 'belfry1,belfry2,belfry3'], skip: [] });
 });
 
 test('跳躍上限：坑上每一段空隙 ≤190；每一階比下面高 ≤118', async t => {

@@ -116,8 +116,8 @@ const Lore={
  },
  element(){
   if(this.el)return this.el;
-  const el=this.el=document.createElement("button");
-  el.id="loreCard";el.type="button";el.tabIndex=-1;el.hidden=true;
+  const el=this.el=document.createElement("div"); /* 不用 button：會套到按鈕的鐵牌外框，字就跑到框外 */
+  el.id="loreCard";el.setAttribute("role","button");el.tabIndex=-1;el.hidden=true;
   el.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()}); /* 不搶鍵盤焦點 */
   el.addEventListener("click",()=>{el.blur();this.open(el.dataset.room)});
   $("scr-game").append(el);
@@ -127,7 +127,7 @@ const Lore={
   const el=this.element(),c=this.card(this.now.room);
   el.dataset.room=c.room;
   el.innerHTML=`<span class="lore-kicker">${LORE_STAR}知識卡<em>${isDesktop()?"按 I 或點一下":"點一下"}看「試試看」</em></span><b class="lore-title">${loreRich(c.title)}</b>`+
-   `<span class="lore-line"><i>剛才你</i>${loreRich(this.did(c))}</span><span class="lore-line"><i>真的網站</i>${loreRich(c.web)}</span>`+
+   `<span class="lore-line lore-did"><i>剛才你</i>${loreRich(this.did(c))}</span><span class="lore-line"><i>真的網站</i>${loreRich(c.web)}</span>`+
    (this.now.full?`<span class="lore-bonus">${htmlText(c.region)}知識卡收滿！鍛造碎片 +1</span>`:"");
   el.classList.toggle("is-calm",!!battleScene.fxReduced);
   el.hidden=false;
@@ -137,7 +137,8 @@ const Lore={
  hide(){if(this.el)this.el.hidden=true},
  /* 左上或右上，挑比較不擋主角、機關和按鍵的那一邊 */
  place(el){
-  const s=battleScene,cv=s.game.canvas.getBoundingClientRect(),view=s.cameras.main.worldView;
+  const s=battleScene,cv=s.game.canvas.getBoundingClientRect(),view=s.cameras.main.worldView,fit=SafeArea.box();
+  el.style.maxWidth=fit.right-fit.left+"px";el.style.maxHeight=fit.bottom-fit.top+"px";
   const kx=cv.width/view.width,ky=cv.height/view.height;
   const box=(x1,y1,x2,y2,weight)=>({left:x1,top:y1,right:x2,bottom:y2,weight});
   const world=(x1,y1,x2,y2,weight)=>box(cv.left+(x1-view.x)*kx,cv.top+(y1-view.y)*ky,cv.left+(x2-view.x)*kx,cv.top+(y2-view.y)*ky,weight);
@@ -145,20 +146,22 @@ const Lore={
   const a=s.quest.mapArea||ZONE_MAP; /* 右上小地圖（盤面房會縮小） */
   const map=box(cv.left+a.x/s.scale.width*cv.width,cv.top+a.top/s.scale.height*cv.height,cv.right,cv.top+a.bottom/s.scale.height*cv.height,100);
   const keys=[];
-  for(const n of document.querySelectorAll("#scr-game button,#joyBase,#domHud,#tutorialMsg,#treasureCard,#comboChip,#roomBanner,#questBar,#bossTop")){
+  for(const n of document.querySelectorAll("#scr-game button,#joyBase,#domHud,#tutorialMsg,#treasureCard,#loreCard,#comboChip,#roomBanner,#questBar,#bossTop")){
    const r=!el.contains(n)&&shown(n);if(r)keys.push(box(r.left,r.top,r.right,r.bottom,100))}
   const h=s.hero,avoid=[map,...keys,world(h.x-50,h.body.bottom-170,h.x+50,h.body.bottom,12)];
   for(const t of s.quest.things||[])if(Number.isFinite(t.x)&&t.type!=="light")avoid.push(world(t.x-45,(t.base??GROUND_Y)-130,t.x+45,t.base??GROUND_Y,1));
   const W=el.offsetWidth,H=el.offsetHeight,hud=shown($("domHud")),menu=shown($("btnMenu"));
   /* 左右兩欄各從最上面排起；欄位上半部有別的按鈕（例如「追逐」）就多一個排在它下面的位置 */
-  const spots=[["left",8,(hud?.bottom??cv.top+56)+6],["right",innerWidth-W-8,Math.max(map.bottom,menu?.bottom??0)+6]].flatMap(([side,x,y])=>
+  const spots=[["left",fit.left,(hud?.bottom??cv.top+56)+6],["right",fit.right-W,Math.max(map.bottom,menu?.bottom??0)+6]].flatMap(([side,x,y])=>
    [y,...keys.filter(k=>k.left<x+W&&k.right>x&&k.bottom>y&&k.bottom<innerHeight/2).map(k=>k.bottom+6)].map(y=>({side,x,y})));
   const cost=p=>avoid.reduce((sum,o)=>sum+o.weight*Math.max(0,Math.min(p.x+W,o.right)-Math.max(p.x,o.left))*Math.max(0,Math.min(p.y+H,o.bottom)-Math.max(p.y,o.top)),0)
-   +(p.y+H>innerHeight-4?1e9:0);
+   +(p.y+H>fit.bottom?1e9:0);
   const hero=cv.left+(h.x-view.x)*kx,far=hero>innerWidth/2?"left":"right";
+  /* 矮螢幕兩邊都會壓到東西：沿著上半部每 24px 找一個不壓的空位 */
+  if(Math.min(...spots.map(cost))>0)for(let x=fit.left;x<=fit.right-W;x+=24)for(const y of [fit.top,(hud?.bottom??cv.top+56)+6,(menu?.bottom??0)+6])spots.push({side:x+W/2<innerWidth/2?"left":"right",x,y});
   spots.sort((a,b)=>cost(a)-cost(b)||(a.side===far?-1:1));
   const at=spots[0];
-  el.dataset.side=at.side;el.style.left=at.x+"px";el.style.top=Math.min(at.y,innerHeight-H-4)+"px";
+  el.dataset.side=at.side;el.style.left=at.x+"px";el.style.top=Math.max(fit.top,Math.min(at.y,fit.bottom-H))+"px";
  },
  open(room){
   const c=this.card(room);if(!c||!this.has(room))return;
@@ -170,8 +173,8 @@ const Lore={
    document.body.append(p);
   }
   const part=(name,text)=>`<div class="lore-part"><i>${name}</i><p>${loreRich(text)}</p></div>`;
-  p.innerHTML=`<div class="lore-detail"><span class="lore-kicker">${LORE_STAR}知識卡・${htmlText(c.region)}</span><h2 id="loreTitle">${loreRich(c.title)}</h2>`+
-   part("剛才你",this.did(c))+part("真的網站",c.web)+part("試試看",c.tryIt)+`<button type="button" class="primary lore-close">關閉</button></div>`;
+  p.innerHTML=`<div class="lore-detail"><div class="lore-body"><span class="lore-kicker">${LORE_STAR}知識卡・${htmlText(c.region)}</span><h2 id="loreTitle">${loreRich(c.title)}</h2>`+
+   part("剛才你",this.did(c))+part("真的網站",c.web)+part("試試看",c.tryIt)+`</div><button type="button" class="primary lore-close">關閉</button></div>`;
   const inGame=!$("scr-game").classList.contains("hidden");
   this.panel={room,back:document.activeElement,inGame};
   if(this.now?.room===room)this.now=null; /* 看過細的，角落那張就收掉 */

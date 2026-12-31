@@ -1172,8 +1172,9 @@ class ZoneRoom{
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
     /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
     const small=!!(this.data.smallMap||this.data.things?.some(t=>t.type==="puzzle")),k=small?.42:1;
-    this.mapG.setScale(k).setPosition(1150*(1-k),96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
-    this.mapArea=small?{x:1150-(1150-ZONE_MAP.x)*k-4,top:ZONE_MAP.top,bottom:ZONE_MAP.top+(ZONE_MAP.bottom-ZONE_MAP.top)*k+4}:ZONE_MAP; /* 名牌要讓開的範圍跟著縮 */
+    const dx=this.mapDx=SafeArea.shiftLeft(this.s.game,1150); /* 右邊有瀏海的手機：整塊往左讓 */
+    this.mapG.setScale(k).setPosition(1150*(1-k)-dx,96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
+    this.mapArea=small||dx?{x:1150-(1150-ZONE_MAP.x)*k-(small?4:0)-dx,top:ZONE_MAP.top,bottom:ZONE_MAP.top+(ZONE_MAP.bottom-ZONE_MAP.top)*k+(small?4:0)}:ZONE_MAP; /* 名牌要讓開的範圍跟著縮 */
     if(typeof CastleMap!=="undefined"&&CastleMap.active()){CastleMap.drawMini(this);return} /* v84 跟大地圖同一份資料 */
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     const mapData=z?.map&&Object.keys(z.map).length?z.map:ZONES.map;
@@ -1189,7 +1190,7 @@ class ZoneRoom{
       const icon=icons[id];
       if(icon)this.drawIcon(g,icon,x,y,.62,w.keys.includes(icon)?0xffe27a:here?0x3a1d08:0xc8cde4);
     }
-    this.mapT.setText(this.mapTitle).setPosition(X+70,Y+66);
+    this.mapT.setText(this.mapTitle).setPosition(X+70-dx,Y+66);
   }
   /* 霧牆與高處出口鎖牆：
      - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；機關、伏擊等條件擋著＝落下的鐵柵（barrier.js）。

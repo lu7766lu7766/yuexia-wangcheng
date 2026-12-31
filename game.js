@@ -2469,7 +2469,7 @@ function startExplore(force){
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
                       240Hz 步進每幀至少一步、位移均勻，縮短步長以降低穿地風險 */
-      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[BattleScene]});
+      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.NO_CENTER} /* 置中交給樣式表；引擎每次重算都改邊距，轉向時畫面會抖 */,scene:[BattleScene]});
     phaserGame.registry.set("battleData",data); /* 先給進場資料：下面任何一步出錯都不能讓場景拿到空資料 */
     watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
     requestAnimationFrame(()=>refreshScale());
@@ -8833,7 +8833,18 @@ document.addEventListener("touchmove",e=>{
 },{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("dblclick",e=>e.preventDefault());
-function refreshScale(){if(phaserGame?.canvas)phaserGame.scale?.refresh()} /* 引擎還沒建好畫布就別算，建好時它自己會量一次 */
+/* 引擎還沒建好畫布就別算，建好時它自己會量一次。
+   手機轉向、從別的 app 跳回來時，「大小變了」會連續報好多次：併成一格只算一次，等它停下來再算最後一次。
+   手機有時會把整頁捲開幾格，引擎量到的位置對不上就會每半秒重算、停不下來：順手捲回原位（正在打字時不動，鍵盤要推畫面） */
+let scaleFrame=0,scaleTimer=0;
+function fitScale(){
+  if((scrollX||scrollY)&&!isTyping())scrollTo(0,0);
+  if(phaserGame?.canvas)phaserGame.scale?.refresh();
+}
+function refreshScale(){
+  if(!scaleFrame)scaleFrame=requestAnimationFrame(()=>{scaleFrame=0;fitScale()});
+  clearTimeout(scaleTimer);scaleTimer=setTimeout(fitScale,320);
+}
 /* 直拿平板按過「直著也能玩」：這次開著的期間不再擋畫面（手機沒有這顆鈕） */
 (function initRotateOk(){
   const key="wangcheng-portrait-ok",on=()=>document.body.classList.add("rotate-ok");

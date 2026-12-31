@@ -219,12 +219,17 @@ test('守衛題答錯：指回拿到的那張卡；沒拿到、對不上的不�
   assert.equal(await page.locator('#questUi .q-box').count(), 1, '回到原本的結果框');
 });
 
-for (const [w, h, touch] of [[844, 390, true], [667, 375, true], [1024, 768, true], [1366, 768, false]]) {
-  test(`版面 ${w}×${h}：滑出卡不出界、不蓋按鍵與 HUD、字至少 14px；細看與收集頁不出界`, { timeout: 90000 }, async t => {
+for (const [w, h, touch, notch] of [[844, 390, true], [667, 375, true], [1024, 768, true], [1366, 768, false], [667, 320, true], [568, 270, true], [852, 393, true, { top: 0, left: 59, right: 59, bottom: 21 }], [812, 330, true, { top: 0, left: 44, right: 44, bottom: 21 }]]) {
+  test(`版面 ${w}×${h}${notch ? '（有瀏海）' : ''}：滑出卡不出界、不蓋按鍵與 HUD、字至少 14px；細看與收集頁不出界`, { timeout: 90000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch });
-    const fit = (root, keys) => page.evaluate(([root, keys]) => {
+    if (notch) { /* 使用者 2027-01-01：手機版知識卡超出螢幕（卡在瀏海底下） */
+      await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: notch });
+      await page.evaluate(() => { SafeArea.v = null; });
+    }
+    const safe = notch || { left: 0, right: 0, top: 0, bottom: 0 };
+    const fit = (root, keys) => page.evaluate(([root, keys, safe]) => {
       const out = [], el = document.querySelector(root), box = el.getBoundingClientRect();
-      const out1 = (r, n) => { if (r.left < -.5 || r.right > innerWidth + .5 || r.top < -.5 || r.bottom > innerHeight + .5) out.push('出界 ' + n); };
+      const out1 = (r, n) => { if (r.left < safe.left - .5 || r.right > innerWidth - safe.right + .5 || r.top < safe.top - .5 || r.bottom > innerHeight - safe.bottom + .5) out.push('出界 ' + n); };
       if (keys) out1(box, root);
       for (const e of [el, ...el.querySelectorAll('*')]) {
         if (!e.getClientRects().length || e.closest('svg') || e.matches('.sr-only')) continue;
@@ -237,7 +242,7 @@ for (const [w, h, touch] of [[844, 390, true], [667, 375, true], [1024, 768, tru
         if (n !== el && r.width && r.height && Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1) out.push('蓋到 ' + (n.id || n.textContent.trim().slice(0, 8)));
       }
       return out;
-    }, [root, keys]);
+    }, [root, keys, safe]);
     for (const room of ['reply-8', 'sort-4']) { /* 字最多、左上有「追逐」鈕的房間 */
       await go(page, room);
       await page.evaluate(() => { Lore.reset(); battleScene.fxReduced = true; });
@@ -252,7 +257,9 @@ for (const [w, h, touch] of [[844, 390, true], [667, 375, true], [1024, 768, tru
       await page.click('#loreCard');
       await page.waitForSelector('#lorePanel:not(.hidden)');
       assert.deepEqual(await fit('#lorePanel .lore-detail', false), []);
-      assert.ok(await page.evaluate(() => { const r = document.querySelector('.lore-detail').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }));
+      assert.ok(await page.evaluate(safe => { const r = document.querySelector('.lore-detail').getBoundingClientRect(); const c = document.querySelector('.lore-close').getBoundingClientRect(); return r.top >= safe.top && r.bottom <= innerHeight - safe.bottom && r.left >= safe.left && r.right <= innerWidth - safe.right && c.top > r.top && c.bottom < r.bottom; }, safe), '細看整張在看得到的地方，關閉鈕也在');
+      const gone2 = await page.evaluate(safe => { const q = battleScene.quest, c = battleScene.game.canvas.getBoundingClientRect(), k = c.width / battleScene.scale.width; return c.left + (q.mapG.x + 1150 * q.mapG.scaleX) * k - (innerWidth - safe.right); }, safe);
+      assert.ok(gone2 <= 1, '小地圖右邊伸進瀏海 ' + gone2);
       await page.click('#lorePanel .lore-close');
     }
     await page.evaluate(() => { openTools('tools'); toolsTab('clues'); $('loreBook').scrollIntoView(); });

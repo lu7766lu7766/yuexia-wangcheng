@@ -746,17 +746,20 @@ function mapRailView(room,state,d){
   const cartFront=layout.ride?img("m-cart-front",...pt(initNode),...MAP_SIZE["cart-front"],7.6).setVisible(false):null;
   let riderPic=null;
   let stopTag=null;
-  const clearStopTag=()=>{if(stopTag){for(const o of stopTag){s.tweens.killTweensOf(o);o.destroy()}stopTag=null}};
+  const clearStopTag=()=>{if(!stopTag)return;const {lbl,sign}=stopTag;stopTag=null;
+    s.tweens.killTweensOf(lbl);lbl.destroy();
+    if(sign){s.tweens.killTweensOf(sign);sign.setAlpha(1).clearTint()}};
+  /* 到站：站牌自己亮兩下、上面冒出站名，幾秒後都收掉。不畫框，也不留東西在場上（使用者 2027-01-01） */
   const showStopTag=(x,y,text,bad)=>{
     clearStopTag();
-    const ring=s.add.graphics().setDepth(4.6);
-    ring.lineStyle(4,bad?0xff6b6b:0x7ef0a6,.95).strokeRoundedRect(x-layout.signW/2-4,y-layout.signH/2-4,layout.signW+8,layout.signH+8,10);
+    const sign=Object.values(signObjs).find(o=>Math.hypot(o.bg.x-x,o.bg.y-y)<4)?.bg||null;
     const lbl=s.add.text(x,y-layout.signH/2-18,text,{
       fontFamily:FLOAT_FONT,fontSize:"14px",fontStyle:"bold",color:bad?"#ffb3b3":"#b9ffd0",stroke:"#120a1c",strokeThickness:4,
       backgroundColor:"rgba(10,12,28,.85)",padding:{x:6,y:2}
     }).setOrigin(.5,1).setDepth(8.8);
-    if(!calm())s.tweens.add({targets:ring,alpha:.35,duration:420,yoyo:true,repeat:-1});
-    stopTag=[ring,lbl];
+    const mine=stopTag={lbl,sign};
+    if(sign){sign.setTint(bad?0xff9a8a:0xb4ffc8);if(!calm())s.tweens.add({targets:sign,alpha:.55,duration:260,yoyo:true,repeat:1})}
+    s.tweens.add({targets:lbl,alpha:0,delay:bad?4200:3000,duration:420,onComplete:()=>{if(stopTag===mine)clearStopTag()}});
   };
   const placeCartAtNode=nid=>{
     const p=pt(nid);if(!p)return;
