@@ -7,7 +7,7 @@
     belfry1:[-12,1],clockhall:[-11,1,2,1],belfry2:[-9,1],belfry3:[-8,1],tower1:[-7,1],rooftops:[-6,1,2,1],tower2:[-4,1],tower3:[-3,1],
     water1:[-10,3,2,1],catacomb:[-8,3,3,1],water2:[-5,3,2,1],water3:[-3,3,2,1],
     engine1:[-4,2],engine2:[-3,2],engine3:[-2,2],square:[-2,0,1,2],
-    "trunk-west":[-1,-2,1,3],"trunk-hall":[0,0,3,1],"trunk-east":[3,0],"trunk-upper":[0,-1,4,1],rest:[1,1],"trial-field":[2,1],
+    "trunk-west":[-1,-2,1,3],"trunk-hall":[0,0,3,1],"trunk-east":[3,0],"trunk-upper":[0,-1,4,1],rest:[1,1],"trial-field":[3,1],
     "hall-1":[-1,1,2,3],"hall-2":[1,3],"hall-r1":[2,3,2,1],"hall-3":[4,3],"hall-4":[5,3],"hall-5":[6,3],"hall-r2":[3,2,3,1],
     "hall-6":[6,4],"hall-7":[5,4],"hall-8":[3,4,2,1],"hall-9":[2,4],"hall-10":[7,4],"hall-r3":[4,5,2,1],"hall-r4":[3,5],
     "map-1":[4,0],"map-2":[5,0],"map-r1":[6,0,2,1],"map-r2":[7,-1,3,1],"map-3":[8,0],"map-4":[9,0],"map-5":[10,0],"map-6":[10,1],"map-7":[9,1],"map-8":[7,1,2,1],"map-9":[6,1],"map-10":[11,1],"map-r3":[8,2,3,1],"map-r4":[6,2,2,1],
@@ -20,7 +20,7 @@
     "frames-1":[3,7],"frames-2":[4,7],"frames-3":[5,7],"frames-4":[6,7],"frames-5":[7,7],"frames-6":[8,7],"frames-7":[8,6,2,1],"frames-8":[10,6,2,1],"frames-9":[10,5],"frames-10":[3,6],
     "stack-r1":[-3,7],"stack-r2":[-2,10,3,1],"frames-r1":[4,6,4,1],"frames-r2":[9,7,3,1],"giant-r1":[3,9,4,1],"giant-r2":[9,9,3,1],
     "giant-1":[2,8],"giant-2":[3,8],"giant-3":[4,8],"giant-4":[5,8],"giant-5":[6,8],"giant-6":[7,8],"giant-10":[8,8],"giant-7":[7,9],"giant-8":[8,9],"giant-9":[8,10],
-    "ch1-lift":[1,6],"ch1-fork":[0,7,3,1],"ch1-rest":[0,8],"ch1-ante":[1,8],"ch1-boss":[1,9]
+    "ch1-lift":[1,6],"ch1-fork":[0,7,3,1],"ch1-rest":[-1,8,2,1],"ch1-ante":[1,8],"ch1-boss":[1,9]
   };
   const BOUNDS={
     "cloud-pier":{x1:-16,x2:-15,y1:2,y2:2},

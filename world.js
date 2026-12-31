@@ -109,6 +109,10 @@ function restOrigin(back){
 }
 function enterRest(startX,back){ /* back：從城門的房間進來（{zone,at}），離開時回到那扇門 */
   if(!phaserGame||!BattleScene||!$("questUi")){openSlots("save");return}
+  if(castleOn()){ /* v95 大地圖上的歇腳間是普通房間（spring.js） */
+    const s=battleScene,hurt=s?.hero?.active&&!s.dead;
+    Zones.enter(springRoomOf(back),startX?"":"exit",{...(hurt&&s.hp<s.maxhp?{hp:s.hp}:{}),...(hurt?{mana:s.mana}:{}),...(startX?{startX,startY:GROUND_Y}:{})});return;
+  }
   if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
   if(castleOn()&&!back)back={zone:CASTLE.trunkStart,at:"restDoor"}; /* 大地圖上歇腳間的門在主幹底層大廳 */
   const s=battleScene,keep=(s?.mode==="explore"||back)&&s?.hero?.active&&!s.dead?{...(s.hp<s.maxhp?{hp:s.hp}:{}),mana:s.mana}:{}; /* 帶著傷走進來，喝了泉水才會好；滿血換職業，換完也是滿的 */
@@ -216,27 +220,22 @@ class RestRoom{
         s.fxBurst(hx+Phaser.Math.Between(-30,30),GROUND_Y-6,{n:1,dir:-Math.PI/2,spread:.4,speed:[90,220],grav:-90,colors:[0xffffff,0xd9f0ff,0xffe2a0],ttl:[620,1100],scale:1.1,shrink:.5})}
     },onComplete:()=>{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
-      if(typeof Castle!=="undefined"){
-        Castle.resetPhoenix(); /* 歇腳間補滿：恢復鳳凰羽 */
-        const cw=Castle.world(),back=s.cfg.back,origin=restOrigin(back); /* 記下是從哪裡進來喝的：倒下回歇腳間時，出門回同一邊 */
-        const here=back?.room||back?.zone;
-        cw.rest=origin?{zone:origin,room:here,id:Castle.roomDef(here).restId}:{zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};
-        if(typeof SaveLamp!=="undefined")SaveLamp.spring(); /* v94 喝過的泉水＝最近的存檔點 */
-      }
+      if(typeof Castle!=="undefined"){Castle.resetPhoenix();this.drunk()} /* 歇腳間補滿：恢復鳳凰羽，記下在哪一間喝的 */
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
       save();const kept=flushAuto();
       s.time.delayedCall(520,()=>{this.busy=false;if(kept)playCue("save-chime");this.menu(kept)});
     }});
   }
+  drunk(){Castle.world().rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};if(typeof SaveLamp!=="undefined")SaveLamp.spring()}
   menu(kept){
     const note="想換職業隨時可以換，等級和裝備都帶得走。";
     const list=[["存到紀錄格",()=>openSlots("save")],["換職業",()=>openJobPanel()]];
     list.push(["繼續冒險",null]);
     QuestUi.card("月光泉",`<p>血和魔力都補滿了${kept?"，進度也自動存好了":""}。</p><p class="q-hint">${note}</p>`,list,"is-rest");
   }
-  update(time,dt){
-    this.board(time,dt);
+  update(time,dt){this.board(time,dt);this.shimmer(time,dt)}
+  shimmer(time,dt){
     const s=this.s,wave=s.fxReduced?0:Math.sin(time/420),k=this.flow;
     this.pour=(this.pour||0)+(k-(this.pour||0))*Math.min(1,dt/160);
     this.halo.setAlpha(.5+.1*wave+.35*this.pour).setScale(5+.3*wave+2*this.pour);this.beam.setAlpha(.2+.05*wave+.4*this.pour);

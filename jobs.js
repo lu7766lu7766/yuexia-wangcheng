@@ -1,6 +1,6 @@
 /* 換職業：在歇腳間的月光泉隨時可以換，不必先打贏守衛（使用者 2026-12-30 決定）。換之前把三個職業的武器與數值擺在一起比。
    S.jobPass 是舊版「打贏才有一次機會」的紀錄，只為了舊存檔與旅誌密語照樣讀寫而留著，不再影響能不能換。 */
-function canSwapJob(){return Teacher.is()||battleScene?.quest?.id==="rest"}
+function canSwapJob(){return Teacher.is()||atSpring()}
 /* 這個職業現在拿得出什麼：best＝最稀有的那把；use＝換過去會拿的（換過武器就尊重原本的選擇） */
 function jobKit(job){
  const all=GEAR.filter(g=>g.slot==="weapon"&&g.job===job),own=all.filter(gearOwned);
@@ -36,7 +36,7 @@ function swapJob(){
  if(!canSwapJob()||jobPick===S.job||!Object.hasOwn(JOBS,jobPick))return;
  const kit=jobKit(jobPick);
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
- const resting=battleScene?.quest?.id==="rest",at=resting?Math.round(battleScene.hero.x):0,back=resting?battleScene.cfg.back:undefined;
+ const resting=atSpring(),at=resting?Math.round(battleScene.hero.x):0,here=battleScene?.quest?.key,back=resting?here&&isSpringRoom(here)?{room:here}:battleScene.cfg.back:undefined;
  if(typeof activeQuestId!=="undefined")activeQuestId=null;
  S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}

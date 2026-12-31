@@ -7,6 +7,9 @@
    快轉沒過的一律用原速單獨重跑，以原速結果為準；兩次結果不同的會另外列出，要查原因。 */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..'), args = process.argv.slice(2), flag = n => args.find(a => a === '--' + n || a.startsWith('--' + n + '='));
+/* 看說明或打錯選項都不可以變成「跑整套」：全套要好幾十分鐘，還會占掉別人的名額 */
+if (flag('help') || args.includes('-h')) { console.log(fs.readFileSync(__filename, 'utf8').split('*/')[0].replace(/^\/\*\s?/, '')); process.exit(0); }
+{ const odd = args.filter(a => a.startsWith('-') && !/^--(quick|real|save|jobs=\d+|log=.+)$/.test(a)); if (odd.length) { console.error('看不懂的選項，一條都沒跑：' + odd.join(' ')); process.exit(2); } }
 const val = (n, d) => flag(n)?.split('=')[1] ?? d, words = args.filter(a => !a.startsWith('--'));
 
 /* 終端機可能跑在 Rosetta 底下：node 就算是原生的，它開出來的 Chrome 也會跟著變成轉譯版，慢好幾倍。

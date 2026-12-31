@@ -86,6 +86,7 @@ const PRECACHE = [
   "jobs.js?v=94.1",
   "proof.js?v=94.1",
   "world.js?v=94.1",
+  "spring.js?v=94.1",
   "foes.js?v=94.1",
   "foes-more-art.js?v=94.1",
   "foes-more.js?v=94.1",

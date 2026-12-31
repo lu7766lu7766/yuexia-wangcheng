@@ -386,8 +386,6 @@ const Castle={
     const cw=this.world(),t=cw.room?this.resolveTarget(cw.zone,cw.room,cw.entry):this.fallback();
     const extra={};for(const k of ["entryMessage","buffTopic","hp","mana","safe"])if(keep[k]!==undefined)extra[k]=keep[k]; /* 不帶長廊的 x 座標：站位由房間入口決定 */
     const spot=this.spot;this.spot=null; /* 畫面重建前站的位置，只用一次 */
-    if(t.room==="rest")return {...sceneData("quest","rest"),back:{zone:CASTLE.trunkStart,at:"restDoor"},...extra};
-    if(ZONES.rooms[t.room]?.restBack)return {...sceneData("quest","rest"),back:ZONES.rooms[t.room].restBack,...extra};
     if(spot?.room===t.room)Object.assign(extra,{startX:spot.x,startY:spot.y});
     return Zones.data(t.room,t.entry,extra);
   },
@@ -608,6 +606,7 @@ const Castle={
     if(typeof runArtFiles==="function")list.push(...runArtFiles(roomKey)); /* v94 跑圖房的正式素材 */
     if(typeof CastleMap!=="undefined")list.push(...CastleMap.roomArt(roomKey)); /* v84 霧牆與回音門的圖 */
     if(typeof Passage!=="undefined")list.push(...Passage.roomArt(roomKey)); /* v93 缺口、跳台、拱框的圖 */
+    if(typeof springArt==="function")list.push(...springArt(roomKey)); /* v95 月光泉 */
     if(typeof saveLampArt==="function")list.push(...saveLampArt(roomKey)); /* v94 存檔燈 */
     if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;

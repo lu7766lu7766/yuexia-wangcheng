@@ -143,22 +143,20 @@
   });
 
   const MAP={"trunk-west":[0,1],"trunk-hall":[1,1],"trunk-east":[2,1],"trunk-upper":[1.5,0],"rest":[1,2],"trial-field":[2,2]};
-  const LINKS=[["trunk-west","trunk-hall"],["trunk-hall","trunk-east"],["trunk-east","trunk-upper"],["trunk-upper","trunk-west"],["trunk-hall","rest"],["trunk-hall","trial-field"]];
+  const LINKS=[["trunk-west","trunk-hall"],["trunk-hall","trunk-east"],["trunk-east","trunk-upper"],["trunk-upper","trunk-west"],["trunk-hall","rest"],["trunk-east","trial-field"]];
   const NAMES={"trunk-hall":"底層大廳","trunk-east":"東翼樓梯","trunk-upper":"上層迴廊","trunk-west":"西翼豎井","rest":"歇腳間","trial-field":"月光試煉場"};
   const room=(key,o)=>({name:NAMES[key],node:key,width:1700,ledge:"stone",bgTop:true,gaps:[],platforms:[],bgm:"explore",hints:[],things:[],...o});
 
   Object.assign(ZONES.rooms,{
-    /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪裡進來、出去回哪」 */
-    "rest":room("rest",{width:1170,restBack:{zone:"trunk-hall",at:"restDoor"},goal:"目標：在月光泉歇一會"}),
+    "rest":{...springRoom({restBack:{zone:"trunk-hall",at:"restDoor"}}),node:"rest"},
     "trunk-hall":room("trunk-hall",{bg:"t-bg-hall-low",
       mobs:[[960,"skeleton"]],
-      alias:{trialDoor:"to-trial","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"short-hall"}, /* v93 門與梯子改成升降籠 */
-      goal:"目標：選一條路出發",intro:"左右通往兩翼。右邊兩台升降籠，一台到信使大廳，一台到月光試煉場。",
+      alias:{trialDoor:"to-east","to-trial":"to-east","to-rest":"restDoor","door-pro-02":"to-hall1","hall-ladder":"to-hall1","short-hall":"to-hall1"}, /* 舊存檔停在拿掉的門、籠子上：落到現在的口 */
+      goal:"目標：選一條路出發",intro:"左右通往兩翼。地板有兩個缺口：左邊下去是歇腳間，右邊下去是信使大廳。",
       things:[
         {type:"candle",id:"a",x:390},
-        {type:"rest-mark",id:"rest-mark",x:540},
+        {type:"rest-mark",id:"rest-mark",x:500},
         {type:"c1rift",id:"rift",x:700},
-        {type:"zone-sign",id:"sign-short",x:900,text:"信使大廳",when:()=>hallShortcutOpen()},
         {type:"candle",id:"b",x:990},
         {type:"zone-sign",id:"sign-hall",x:1180,text:"信使大廳"},
         {type:"litdeco",id:"deco-tubes",zone:"pro-02",kind:"tubes",xs:[420,700,1000,1330]},
@@ -166,23 +164,22 @@
     "trunk-east":room("trunk-east",{bg:"t-bg-hall-east",
       platforms:[{x1:760,x2:960,top:360},{x1:1040,x2:1345,top:256},{x1:540,x2:660,top:235}],
       steps:[{x1:1180,x2:1340,top:145}], /* v93 第三階：跳上天花板缺口 */
-      alias:{"stairs-up":"to-upper","door-pro-03":"to-map1","map-shutter":"short-map"},
+      alias:{"stairs-up":"to-upper","door-pro-03":"to-map1","map-shutter":"from-hall","short-map":"from-hall","to-ch1":"from-hall"},
       mobs:[[640,"skeleton"],[990,"imp"]],
       /* v92 高處壁龕：化蝠飛到才打得開（二段跳踩得到那一層也不算） */
       abilityRoute:{id:"niche-bat",key:"bat",kind:"fly",fromX:540,toX:660,top:235,refill:false,safeBefore:500,safeAfter:700,markX:690,markY:185,
         reason:"高處的箱子扣著，要從空中飛上來才打得開。"},
-      goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口。",
+      goal:"目標：踩著石台，跳上天花板的缺口",intro:"東翼。石台一階一階通到天花板的缺口，地板的缺口下去是月光試煉場。",
       things:[
-        {type:"map-cart",id:"cart-map",op:"short-map",x:320,away:true},
-        {type:"zone-sign",id:"sign-map",x:320,text:"地圖室",when:()=>mapShortcutOpen()},
+        {type:"zone-sign",id:"sign-trial",x:330,text:"月光試煉場"},
         {type:"candle",id:"a",x:500},
         {type:"niche",id:"niche-bat",x:600,base:235,label:"高處壁龕",route:"niche-bat",chest:"trunk-bat"},
         {type:"chest",id:"trunk-bat",x:600,base:235,tex:"t-",needRoute:"niche-bat"},
         {type:"litdeco",id:"deco-line",zone:"pro-03",kind:"line",from:120,to:1405}]}),
     "trunk-upper":room("trunk-upper",{bg:"t-bg-hall-up",width:2130, /* 原本回音門撐出來的寬度留著，右邊的東西才不擠 */
       mobs:[[640,"grimoire"],[1150,"skeleton"]],
-      steps:[{x1:760,x2:940,top:360},{x1:920,x2:1100,top:250},{x1:800,x2:980,top:140}], /* v93 三階通往回信室頂口 x890（避開 x640 籠與 x1210 Boss 門） */
-      alias:{"stairs-down":"from-east","door-pro-05":"to-reply1","reply-ladder":"short-reply"},
+      steps:[{x1:760,x2:940,top:360},{x1:920,x2:1100,top:250},{x1:800,x2:980,top:140}], /* v93 三階通往回信室頂口 x890（避開 x1210 Boss 門） */
+      alias:{"stairs-down":"from-east","door-pro-05":"to-reply1","reply-ladder":"to-reply1","short-reply":"to-reply1"},
       goal:"目標：看看高處的通道與門",intro:"上層迴廊。中間石台通往回信室，左邊往西翼，右邊地板的缺口通到東翼。",
       things:[
         {type:"hallchest",id:"hall-chest",x:250,sign:390},
@@ -191,8 +188,8 @@
         {type:"candle",id:"b",x:1380},{type:"candle",id:"d",x:1900},
         {type:"litdeco",id:"deco-letters",zone:"pro-05",kind:"letters"}]}),
     "trunk-west":room("trunk-west",{width:1170,bg:"t-bg-hall-west",
-      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256},{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}], /* v93 左上兩階往分揀前廳（避開地面 x200～350 的捷徑籠），右邊兩階往上層迴廊 */
-      alias:{"door-pro-04":"to-sort1","sort-wall":"short-sort"},
+      steps:[{x1:340,x2:500,top:360},{x1:0,x2:280,top:256},{x1:645,x2:840,top:362},{x1:900,x2:1170,top:256}], /* v93 左上兩階往分揀前廳，右邊兩階往上層迴廊 */
+      alias:{"door-pro-04":"to-sort1","sort-wall":"to-sort1","short-sort":"to-sort1"},
       mobs:[[760,"gargoyle"],[570,"skeleton"]],
       /* v92 矮牆壁龕：化狼鑽過矮拱才打得開；不擋路，人照樣走得過去 */
       abilityRoute:{id:"niche-wolf",key:"wolf",kind:"crawl",fromX:830,toX:950,block:false,refill:false,safeBefore:795,safeAfter:990, /* 離右邊緣遠一點：狼點一下衝完不會直接衝出房間 */
@@ -206,9 +203,9 @@
         {type:"litdeco",id:"deco-bells",zone:"pro-01",kind:"bells",xs:[120,320,560]},
         {type:"litdeco",id:"deco-gears",zone:"pro-04",kind:"gears",x:760}]}),
     "trial-field":room("trial-field",{bg:"t-bg-trial",
-      gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],
+      gaps:[{from:430,to:610}],platforms:[{x1:1290,x2:1500,top:GROUND_Y-260}],steps:SPRING_STEPS.map(p=>({...p})), /* v95 左上三階跳回東翼 */
       entry:"fromHall",
-      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。入口的升降籠可以回大廳。",
+      goal:"目標：用月光能力拿三片碎片",intro:"狼能衝過斷橋，霧能穿鐵柵，蝠能飛上高台。踩著左邊的石台可以跳回東翼。",
       things:[
         {type:"trial",id:"trial",wind:520,fence:960},
         {type:"shard",id:"demo-bridge",x:720,y:GROUND_Y-48},
@@ -229,7 +226,7 @@
       "trunk-east":{name:"東翼樓梯",kind:"trunk",grid:{x:2,y:0,w:1,h:1},bg:"t-bg-hall-east",ledge:"stone",bgm:"explore",width:1700,chests:["trunk-bat"]},
       "trunk-upper":{name:"上層迴廊",kind:"trunk",grid:{x:0,y:-1,w:3,h:1},bg:"t-bg-hall-up",ledge:"stone",bgm:"explore",width:2130},
       "trunk-west":{name:"西翼豎井",kind:"trunk",grid:{x:-1,y:-1,w:1,h:3},bg:"t-bg-hall-west",ledge:"stone",bgm:"explore",width:1170,chests:["trunk-wolf"]},
-      "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,restId:"rest-hall"},
+      "rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:1,w:1,h:1},width:1170,bg:"rest-bg-room",ledge:"stone",restId:"rest-hall"},
       "trial-field":{name:"月光試煉場",kind:"trunk",grid:{x:1,y:1,w:1,h:1},bg:"t-bg-trial",ledge:"stone",bgm:"explore",width:1700}
     },
     openings:{
@@ -239,39 +236,28 @@
         {id:"to-upper",dir:"right",to:"trunk-upper",at:"from-west",kind:"shaft",y:256,toX:120,toY:GROUND_Y},
         {id:"to-hall",dir:"right",to:"trunk-hall",at:"from-west",y:GROUND_Y},
         {id:"to-sort1",dir:"left",to:"sort-1",at:"to-trunk",y:256,grate:true,band:[0,285],needMsg:"分揀室還沒開放。"}, /* v93 分揀室：西翼高台左緣 */
-        {id:"short-sort",dir:"up",to:"sort-8",at:"short-sort",pass:"ride",stopOnly:true,x:275,land:[420,GROUND_Y],
-          ready:()=>zoneShortOpen("pro-04","sort-short"),
-          needMsg:"這條廢信滑道要從分揀室那一邊打通。"}
       ],
       "trunk-hall":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-hall",toX:1086,toY:GROUND_Y},
         {id:"to-east",dir:"right",to:"trunk-east",at:"from-hall"},
-        {id:"restDoor",dir:"down",to:"rest",at:"exit",pass:"ride",stopOnly:true,x:540,w:100,land:[440,GROUND_Y]}, /* v94 搭升降籠下去歇腳 */
-        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"ride",stopOnly:true,x:1470,land:[1335,GROUND_Y]},
+        {id:"restDoor",dir:"down",to:"rest",at:"exit",pass:"hole",x:500,land:[375,GROUND_Y]}, /* v95 掉下去就是歇腳間，踩石台跳回來 */
         {id:"to-pier",dir:"left",to:"cloud-pier",at:"ferry",pass:"boat",x:230,w:200,land:[375,GROUND_Y]},
-        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v93 裂口升降籠 */
-        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"ride",stopOnly:true,x:1180,land:[1060,GROUND_Y]}, /* v93 郵袋輸送籠 → 信使大廳 */
-        {id:"short-hall",dir:"down",to:"hall-8",at:"short-hall",pass:"ride",stopOnly:true,veil:true,x:900,w:100,land:[1010,GROUND_Y], /* v93 大廳捷徑的貨運升降籠 */
-          ready:()=>hallShortcutOpen(),needMsg:"這台升降籠要從信使大廳那一邊打開。"}
+        {id:"to-lift",dir:"down",to:"ch1-lift",at:"up",pass:"ride",stopOnly:true,x:700,land:[805,GROUND_Y]}, /* v95 全城只剩這一台升降籠：通往地底的深井 */
+        {id:"to-hall1",dir:"down",to:"hall-1",at:"to-trunk",pass:"hole",x:1180,land:[1060,GROUND_Y]},
       ],
       "trunk-east":[
         {id:"from-hall",dir:"left",to:"trunk-hall",at:"to-east"},
+        {id:"to-trial",dir:"down",to:"trial-field",at:"fromHall",pass:"hole",x:330,land:[460,GROUND_Y]}, /* v95 試煉場在東翼正下方 */
         {id:"to-map1",dir:"right",to:"map-1",at:"to-trunk",y:GROUND_Y,grate:true}, /* v93 走過右邊進地圖室 */
-        {id:"short-map",dir:"down",to:"map-8",at:"short-map",pass:"ride",stopOnly:true,x:320,land:[460,GROUND_Y], /* v93 地圖室的捷徑礦車 */
-          ready:()=>mapShortcutOpen(),needMsg:"軌道要從地圖室那一邊接通。"},
-        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]},
-        {id:"to-ch1",dir:"down",to:"ch1-lift",at:"from-east",pass:"ride",stopOnly:true,x:1540,w:100,land:[1425,GROUND_Y]}
+        {id:"to-upper",dir:"up",to:"trunk-upper",at:"from-east",pass:"hole",x:1255,land:[1100,GROUND_Y]}
       ],
       "trunk-upper":[
         {id:"from-west",dir:"left",to:"trunk-west",at:"to-upper",toX:1070,toY:256},
         {id:"from-east",dir:"down",to:"trunk-east",at:"to-upper",pass:"hole",x:1570,land:[1420,GROUND_Y]},
         {id:"to-reply1",dir:"up",to:"reply-1",at:"to-trunk",pass:"hole",x:890,land:[760,GROUND_Y]}, /* v93 回信室：上層迴廊三階石台頂口 */
-        {id:"short-reply",dir:"up",to:"reply-8",at:"short-reply",pass:"ride",stopOnly:true,x:640,land:[500,GROUND_Y],
-          ready:()=>zoneShortOpen("pro-05","reply-short"),
-          needMsg:"這台升降籠要從回信室那一邊放下來。"}
       ],
-      "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"restDoor",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]}],
-      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-hall",at:"to-trial",pass:"ride",stopOnly:true,x:165,land:[290,GROUND_Y]}]
+      "rest":[{id:"exit",dir:"up",to:"trunk-hall",at:"restDoor",pass:"hole",x:285,land:[420,GROUND_Y]}],
+      "trial-field":[{id:"fromHall",dir:"up",to:"trunk-east",at:"to-trial",pass:"hole",x:285,land:[290,GROUND_Y]}]
     }
   });
 })();

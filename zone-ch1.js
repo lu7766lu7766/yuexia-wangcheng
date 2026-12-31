@@ -84,22 +84,21 @@
   const WINGS={
     stack:{zone:"ch1-stack",label:"疊石庭",first:"stack-1",last:"stack-8",op:{id:"to-stack",dir:"left",at:"to-fork"}},
     frames:{zone:"ch1-frames",label:"懸門畫廊",first:"frames-1",last:"frames-8",op:{id:"to-frames",dir:"right",at:"to-fork"}},
-    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"ride",stopOnly:true,x:1560,w:150,land:[1440,GROUND_Y]}}
+    giant:{zone:"ch1-giant",label:"石巨人之廳",first:"giant-1",last:"giant-8",op:{id:"to-giant",dir:"down",at:"to-fork",pass:"hole",x:1560,land:[1440,GROUND_Y]}}
   };
   const built=w=>!!ZONES.rooms[w.first];
   const wingOps=Object.values(WINGS).map(w=>built(w)?{...w.op,to:w.first}:{id:w.op.id,dir:w.op.dir,kind:w.op.kind,x:w.op.x,y:w.op.y,w:w.op.w,zone:w.zone,label:w.label,needMsg:w.label+"還在整修，之後才會開放。"});
-  /* 各關末端打通的捷徑皆已改為升降籠（pass:"ride"），宣告在 ch1-fork 的 openings */
 
-  const FORK_W=2000; /* 岔路廳：左半往上與高井，右半三台升降籠；直走、狼衝都不會掉下去 */
+  const FORK_W=2000; /* 岔路廳：左半往上與高井，右半往石巨人之廳 */
   Object.assign(ZONES.rooms,{
     "ch1-lift":room("裂口升降台","ch1-lift",{bg:"c1-bg-rift",
-      entry:"up",alias:{stairs:"to-fork"},
-      goal:"目標：從石板缺口下到岔路廳",intro:"地板下面是一座石骨砌的城。兩座升降籠通往大廳和東翼。",
+      entry:"up",alias:{stairs:"to-fork","from-east":"up"},
+      goal:"目標：從石板缺口下到岔路廳",intro:"地板下面是一座石骨砌的城。升降籠通回大廳，地板的缺口往下走。",
       things:[
         {type:"c1tablet",id:"tablet",x:650,tilt:-6,say:"一塊石牌，上面一個字也沒有。"},
         {type:"candle",id:"a",x:180},{type:"candle",id:"b",x:710}]}),
     "ch1-fork":room("岔路廳","ch1-fork",{bg:"c1-bg-fork",width:FORK_W,smallMap:true,
-      alias:{"stairs-up":"to-lift","stairs-ante":"to-ante","stairs-giant":"to-giant"},
+      alias:{"stairs-up":"to-lift","stairs-ante":"to-ante","stairs-giant":"to-giant","short-stack":"to-stack","short-giant":"to-giant","short-frames":"to-frames"},
       steps:[
         {x1:570,x2:750,top:360,mat:"bone"},
         {x1:790,x2:950,top:250,mat:"bone"},
@@ -107,12 +106,11 @@
         {x1:755,x2:935,top:360,mat:"bone"},
         {x1:1085,x2:1265,top:360,mat:"bone"}
       ],
-      goal:"目標：選一條路往裡走",intro:"骨石台往上通到升降台，突起的石槽往下是骸骨前廳。右邊還有往石巨人之廳的升降籠。",
+      goal:"目標：選一條路往裡走",intro:"骨石台往上通到升降台，突起的石槽往下是骸骨前廳。左邊的缺口是歇腳間，右邊的缺口是石巨人之廳。",
       things:[
         {type:"rest-mark",id:"rest-mark",x:430},
         {type:"candle",id:"a",x:300},{type:"candle",id:"b",x:890},{type:"candle",id:"c",x:1455},{type:"candle",id:"d",x:1690}]}),
-    /* 歇腳間沿用全城共用的月光泉畫面；這裡只記「從哪扇門進來、出去回哪」 */
-    "ch1-rest":room("歇腳間","ch1-rest",{restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},goal:"目標：在月光泉歇一會"}),
+    "ch1-rest":{...springRoom({restBack:{zone:"ch1-fork",at:"to-rest",room:"ch1-rest"},bgm:"crypt",steps:SPRING_STEPS.map(p=>({...p,mat:"bone"}))}),node:"ch1-rest"},
     "ch1-ante":room("骸骨前廳","ch1-ante",{bg:"c1-bg-ante",smallMap:true,
       entry:"to-fork",alias:{stairs:"to-fork"},
       steps:[
@@ -150,32 +148,26 @@
     rooms:{
       "ch1-lift":{name:"裂口升降台",kind:"trunk",grid:{x:1,y:7,w:1,h:1},bg:"c1-bg-rift",ledge:"stone",bgm:"crypt"},
       "ch1-fork":{name:"岔路廳",kind:"trunk",grid:{x:0,y:8,w:3,h:1},bg:"c1-bg-fork",ledge:"stone",bgm:"crypt",width:FORK_W},
-      "ch1-rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:9,w:1,h:1},restId:"ch1-rest-spring"},
+      "ch1-rest":{name:"歇腳間",kind:"rest",grid:{x:0,y:9,w:1,h:1},bg:"rest-bg-room",ledge:"stone",restId:"ch1-rest-spring"},
       "ch1-ante":{name:"骸骨前廳",kind:"trunk",grid:{x:1,y:9,w:1,h:1},bg:"c1-bg-ante",ledge:"stone",bgm:"crypt"},
       "ch1-boss":{name:"骸骨之間",kind:"boss",grid:{x:1,y:10,w:1,h:1},bg:"c1-bg-boss",ledge:"stone",bgm:"crypt"}
     },
     openings:{
       "ch1-lift":[
-        {id:"from-east",dir:"up",to:"trunk-east",at:"to-ch1",pass:"ride",stopOnly:true,x:1010,w:100,land:[1125,GROUND_Y]},
         {id:"up",dir:"up",to:"trunk-hall",at:"to-lift",pass:"ride",stopOnly:true,x:390,land:[540,GROUND_Y]},
         {id:"to-fork",dir:"down",to:"ch1-fork",at:"to-lift",pass:"hole",x:850,land:[715,GROUND_Y],light:0x8ca7c5}
       ],
       "ch1-fork":[
         {id:"to-lift",dir:"up",to:"ch1-lift",at:"to-fork",pass:"hole",x:770,land:[680,GROUND_Y],light:0xb1bfd0},
-        {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",pass:"ride",stopOnly:true,x:430,w:100,land:[540,GROUND_Y]},
+        {id:"to-rest",dir:"down",to:"ch1-rest",at:"exit",pass:"hole",x:430,land:[560,GROUND_Y]},
         {id:"to-ante",dir:"down",to:"ch1-ante",at:"to-fork",pass:"hole",shaft:true,x:1010,y:360,land:[885,360],light:0x8ca7c5},
-        ...(built(WINGS.stack)?[{id:"short-stack",dir:"up",to:"stack-8",at:"short-fork",pass:"ride",stopOnly:true,x:170,w:100,land:[255,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-stack","stack-guard"),
-          needMsg:"這台石籠要打贏疊石庭的守衛才放得下來。"}]:[]),
-        ...(built(WINGS.giant)?[{id:"short-giant",dir:"up",to:"giant-8",at:"short-fork",pass:"ride",stopOnly:true,x:1345,w:100,land:[1440,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-giant","giant-8"),
-          needMsg:"這台升降籠要從石巨人之廳那一邊放下來。"}]:[]),
-        ...(built(WINGS.frames)?[{id:"short-frames",dir:"up",to:"frames-8",at:"short-fork",pass:"ride",stopOnly:true,x:1800,w:100,land:[1710,GROUND_Y],
-          veil:true,ready:()=>zoneShortOpen("ch1-frames","frames-8","trunk"),
-          needMsg:"這台升降籠要從懸門畫廊那一邊放下來。"}]:[]),
         ...wingOps
       ],
-      "ch1-rest":[{id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",pass:"ride",stopOnly:true,x:120,w:100,land:[250,GROUND_Y]}],
+      "ch1-rest":[
+        {id:"exit",dir:"up",to:"ch1-fork",at:"to-rest",pass:"hole",x:285,land:[420,GROUND_Y],light:0xb1bfd0},
+        ...(built(WINGS.stack)?[{id:"short-stack",dir:"down",to:"stack-8",at:"short-fork",pass:"hole",x:980,land:[860,GROUND_Y], /* v95 疊石庭的捷徑：打贏守衛才通 */
+          ready:()=>zoneShortOpen("ch1-stack","stack-guard"),needMsg:"鐵柵鎖著。要打贏疊石庭的守衛才打得開。"}]:[])
+      ],
       "ch1-ante":[
         {id:"to-fork",dir:"up",to:"ch1-fork",at:"to-ante",pass:"hole",x:285,land:[290,GROUND_Y],light:0xb1bfd0},
         {id:"to-boss",dir:"down",to:"ch1-boss",at:"from-ante",kind:"door",ready:bossOpen,needMsg:"老師還沒開放這場考驗。"}
