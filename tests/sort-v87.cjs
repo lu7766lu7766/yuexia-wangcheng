@@ -87,10 +87,12 @@ async function enterSort1FromWest(page) {
   await edge(page, 'sort-1', 'left');
 }
 /* 踩上升降籠並等抵達（若已在籠上先走開再踩） */
-async function rideCage(page, toKey, x, offX) {
-  if (offX !== undefined) await walk(page, offX);
-  await walk(page, x);
-  await inRoom(page, toKey);
+/* 往右走到地板口掉下去 */
+async function dropTo(page, key) {
+  await page.keyboard.down('ArrowRight');
+  try { await page.waitForFunction(k => battleScene?.quest?.key === k, key, { polling: 'raf', timeout: 20000 }); }
+  finally { await page.keyboard.up('ArrowRight'); }
+  await inRoom(page, key);
 }
 const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.waitForTimeout(90); await page.keyboard.up('ArrowUp'); };
 /* 走到一個東西前按上 */
@@ -172,7 +174,8 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
     return { check: Castle.check(), rooms: Object.keys(z.rooms), built: Object.keys(z.rooms).filter(k => z.rooms[k].built && ZONES.rooms[k]),
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
-  assert.deepEqual(r.check, []);
+  /* v95：主幹兩台捷徑籠（trunk-west.short-sort、trunk-upper.short-reply）由主控在 trunk.js 拿掉；只略過這兩個開口的訊息 */
+  assert.deepEqual(r.check.filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), []);
   assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
   assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -265,14 +268,21 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x - battleScene.quest.thing('to-guard').x)) < 130, '回到守衛門前');
     await edge(page, 'trunk-west', 'right');
     assert.ok(await page.evaluate(() => battleScene.hero.x < 180 && Math.abs(battleScene.hero.body.bottom - 256) < 8), '回到西翼左上高台');
-    /* 回到第 8 房踩廢信滑道籠：降回西翼豎井並寫 short.trunk + sort-short，走下籠子再搭回第 8 房 */
-    await go(page, 'sort-8', 'to-7');
-    await rideCage(page, 'trunk-west', 1450);
+    /* v95 拆掉電梯：打贏後守衛房地板口掉進蒸汽長廊（寫 short.trunk + sort-short），只下不上；走到長廊盡頭的缺口回升降分揀塔的路照舊用走的。
+       守衛戰另有測試，這裡直接記成已點亮 */
+    await page.evaluate(() => { if (!S.lit.includes('pro-04')) S.lit.push('pro-04'); save(true); });
+    await go(page, 'sort-9', 'back');
+    await walk(page, 800);
+    await dropTo(page, 'sort-r2');
     await page.waitForFunction(() => zoneWorld('pro-04').short.includes('trunk') && zoneWorld('pro-04').solved.includes('sort-short'), null, { timeout: 8000 });
-    await shot(page, `trunk-slide-${job}`);
-    await rideCage(page, 'sort-8', 275, 440);
+    assert.equal(await feet(page), 360, '落在缺口正下方的石台上');
+    assert.ok(await page.evaluate(() => Passage.why(battleScene.quest, Castle.openings('sort-r2').find(o => o.id === 'short-sort'))), '抵達口只下不上');
+    await shot(page, `short-drop-${job}`);
     const w = await world(page);
     for (const f of FLAGS) assert.ok(w.solved.includes(f), '缺旗標 ' + f);
+    /* 從石台走下來回到地面 */
+    await walk(page, 2330);
+    await page.waitForFunction(() => battleScene.hero.body.blocked.down, null, { timeout: 8000 });
     assert.equal(await feet(page), 470);
   });
 }

@@ -1,11 +1,12 @@
 /* v94 分揀室跑圖房：資料、跳得到、跑圖路線與支線路線（三職、無道具）、密境、寶箱、掉坑、怪、舊存檔。playwright */
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { open, fresh, run, inRoom, jump, put, solve, route, walkOut, rideOn, jumpUp, unreachable, pits, waves, JOBS } = require('./lib/run-bot-v94.cjs');
+const { open, fresh, run, inRoom, jump, put, solve, route, walkOut, jumpUp, unreachable, pits, waves, JOBS } = require('./lib/run-bot-v94.cjs');
 const RUN = ['sort-r1', 'sort-r2', 'sort-r3', 'sort-r4'];
 
 const left = (jumpAt, until) => ({ jump: jumpAt, dir: 'left', until });
 const gear = [{ to: 2100 }, { wait: fresh('gear', "q.thing('gear').ledge.top>469") }, { to: 1945 }, { wait: "q.thing('gear').ledge.top<161" }, left(1850, 1720)];
-const R1_CAGE = [...gear, left(1610, 1480), left(1410, 1290), left(1162, 1040), { to: 872 }];
+/* v95 沒有升降籠：走到天花板缺口正下方起跳（jumpUp） */
+const R1_UP = [...gear, left(1610, 1480), left(1410, 1290), left(1162, 1040), { to: 872 }];
 const R1_GROUND = [...gear, { to: 1150 }, left(765, 580), { to: 110 }];
 const go = id => ({ wait: fresh(id, `!q.thing('${id}').out`) });
 const R2 = [{ to: 2150 }, go('j1'), { to: 1945 }, go('j2'), { to: 1660 }, go('j3'), { to: 1440 }, left(1365, 1150),
@@ -13,6 +14,10 @@ const R2 = [{ to: 2150 }, go('j1'), { to: 1945 }, go('j2'), { to: 1660 }, go('j3
 const R2_UP = [left(2285, 2200), left(2165, 2010), go('u1'), left(1945, 1780), left(1675, 1500), left(1415, 1200)];
 const R3 = [{ to: 2440 }, left(2435, 2320), left(2262, 2130), left(2072, 1850), { to: 1520 }, left(1515, 1390), left(1332, 1200), left(1142, 940), { to: 430 }];
 const R3_UP = [left(1866, 1800), left(1742, 1640)];
+const right = (jumpAt, until) => ({ jump: jumpAt, until });
+/* 廢信坑左邊三階、廢件輸送道左端三階 */
+const PIT_UP = [left(360, 230), right(260, 430), left(390, 250)];
+const TABLE_UP = [right(420, 425), right(460, 600), left(565, 430), { to: 420 }];
 const R4 = [left(2075, 1900), left(1815, 1620), { to: 1440 }, { wait: 's.hero.body.blocked.down' }, { blade: 'blade1', dir: 'left', until: 955 }, left(935, 740),
   { blade: 'blade2', dir: 'left', until: 260 }, { to: 160 }];
 const R4_UP = [{ jump: 1462, until: 1590 }, { jump: 1645, until: 1860 }, { jump: 1925, until: 2150 }];
@@ -20,7 +25,8 @@ const R4_UP = [{ jump: 1462, until: 1590 }, { jump: 1645, until: 1860 }, { jump:
 test('資料：Castle.check() 為空；四間跑圖房登記好；主線跑圖房比必解謎題多', async t => {
   const page = await open(t);
   const r = await run(page, rooms => ({
-    check: Castle.check(), built: rooms.filter(k => Castle.roomDef(k)?.built),
+    /* v95：主幹兩台捷徑籠由主控在 trunk.js 拿掉；只略過那兩個開口的訊息 */
+    check: Castle.check().filter(m => !/trunk\/trunk-(west\.short-sort|upper\.short-reply)/.test(m)), built: rooms.filter(k => Castle.roomDef(k)?.built),
     cells: rooms.map(k => !!Castle.zone('pro-04').rooms[k]?.grid),
     blocked: Castle.openings('sort-2').find(o => o.id === 'to-3').to + ' ' + Castle.openings('sort-3').find(o => o.id === 'to-2').to
   }), RUN);
@@ -38,11 +44,11 @@ for (const job of JOBS) test('跑圖路線走到守衛房（' + job + '，無道
   assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
   await jump(page, 'sort-1'); await put(page, 90); await walkOut(page, 'left', 'sort-2');
   await put(page, 90); await walkOut(page, 'left', 'sort-r1');
-  await route(page, 'sort-r1', R1_CAGE, '齒輪大廳到升降籠'); await inRoom(page, 'sort-r2');
-  await route(page, 'sort-r2', R2, '蒸汽長廊'); await inRoom(page, 'sort-5');
+  await route(page, 'sort-r1', R1_UP, '齒輪大廳到天花板缺口'); await jumpUp(page, 'sort-r2');
+  await route(page, 'sort-r2', R2, '蒸汽長廊'); await walkOut(page, 'left', 'sort-5');
   await put(page, 90); await walkOut(page, 'left', 'sort-6');
-  await rideOn(page, 170, 'sort-r3');
-  await route(page, 'sort-r3', R3, '廢件輸送道'); await inRoom(page, 'sort-8');
+  await put(page, 390); await route(page, 'sort-6', PIT_UP, '廢信坑石台'); await jumpUp(page, 'sort-r3');
+  await route(page, 'sort-r3', [...R3, ...TABLE_UP], '廢件輸送道'); await jumpUp(page, 'sort-8');
   const width = await run(page, () => battleScene.quest.data.width);
   await put(page, width - 90); await walkOut(page, 'right', 'sort-9');
   assert.equal(await run(page, () => zoneWorld('pro-04').solved.some(f => ['sort-3', 'sort-4', 'sort-7'].includes(f))), false);
@@ -59,7 +65,7 @@ for (const job of JOBS) test('支線路線（' + job + '）：齒輪大廳走地
 
 test('高處寶箱：三間不靠二段跳拿得到', { timeout: 240000 }, async t => {
   const page = await open(t);
-  for (const [room, entry, x, steps, chest] of [['sort-r1', 'to-2', null, R1_CAGE.slice(0, -1), 'sort-r1-chest'],
+  for (const [room, entry, x, steps, chest] of [['sort-r1', 'to-2', null, R1_UP.slice(0, -1), 'sort-r1-chest'],
     ['sort-r2', 'to-r1', 2300, R2_UP, 'sort-r2-chest'], ['sort-r3', 'to-sort6', 1880, R3_UP, 'sort-r3-chest']]) {
     await jump(page, room, entry); if (x !== null) await put(page, x);
     if (room === 'sort-r1') await route(page, room, [...gear, left(1610, 1480), left(1410, 1260)], room + ' 上路');

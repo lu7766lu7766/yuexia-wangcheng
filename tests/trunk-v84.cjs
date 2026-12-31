@@ -72,6 +72,13 @@ async function passThrough(page, op) {
     try { await inRoom(page, op.to); } finally { await page.keyboard.up(up ? 'Space' : 'ArrowDown'); }
     return;
   }
+  if (op.pass === 'hole' && op.dir === 'down') { /* v95 有地板蓋的缺口：先扳旁邊的開關 */
+    const hatch = await run(page, id => { const q = battleScene.quest, o = Castle.openings(q.key).find(x => x.id === id); return Passage.why(q, o) ? q.things.find(t => t.def.type === 'run-winch')?.x ?? null : null; }, op.id);
+    if (hatch !== null) {
+      await put(page, hatch, 470); await page.waitForTimeout(350); await press(page, 'ArrowUp');
+      await page.waitForFunction(id => !Passage.why(battleScene.quest, Castle.openings(battleScene.quest.key).find(x => x.id === id)), op.id, { timeout: 8000 });
+    }
+  }
   if (op.pass === 'hole' && op.dir === 'up') {
     assert.ok(info.step, '頂口下面要有台面');
     await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => !s.on || s.zone.body.enable));
