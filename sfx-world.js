@@ -36,6 +36,7 @@ const SfxWorld=(()=>{
   const stepKey=(floor,who)=>"step-"+floor+"-"+who;
   const foeKey=mat=>"foe-"+mat+"-hurt";
   const dieKey=(kind,boss)=>DIES.includes(kind)?(boss&&DUAL.includes(kind)?"die-boss-":"die-")+kind:null;
+  const fallKey=()=>"hero-fall-"+(S.gender==="男版"?"m":"f"); /* 玩家倒下的人聲 */
   function roomBg(room){
     if(!room)return "";
     return (typeof Castle!=="undefined"&&Castle.roomDef?.(room)?.bg)||(typeof ZONES!=="undefined"&&ZONES.rooms[room]?.bg)||"";
@@ -113,7 +114,7 @@ const SfxWorld=(()=>{
     const boss=def?.questData?.()?.boss?.pose||(def?.nameless?"nameless":room?null:"messenger"); /* 沒有房間＝最後的信使戰 */
     const hurts=[...new Set([...kinds,boss].map(materialOf).filter(Boolean))].map(foeKey);
     const dies=[...kinds.map(k=>dieKey(k)),dieKey(boss,true)].filter(Boolean);
-    return [stepKey(floor,job),stepKey(floor,"wolf"),...hurts,...dies,"loot-rare","loot-legend"];
+    return [stepKey(floor,job),stepKey(floor,"wolf"),...hurts,...dies,fallKey(),"loot-rare","loot-legend"];
   }
   let warmed="",warmAt=0;
   function warm(){
@@ -125,6 +126,6 @@ const SfxWorld=(()=>{
   }
   setInterval(warm,400);
   const allKeys=()=>[...FLOORS.flatMap(f=>WHO.map(w=>stepKey(f,w))),...MATERIALS.map(foeKey),...DIES.map(k=>dieKey(k)),...DUAL.map(k=>dieKey(k,true)),
-    "loot-rare","loot-legend","goldimp-in","goldimp-out"]; /* 金色信鬼的兩聲先備好，事件還沒接 */
-  return{MATERIAL,MATERIALS,DIES,DUAL,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,dieKey,crossed,gait,run,carry,wolf,vary,killRate,foe,needed,allKeys};
+    "hero-fall-m","hero-fall-f","loot-rare","loot-legend","goldimp-in","goldimp-out"]; /* 金色信鬼的兩聲先備好，事件還沒接 */
+  return{MATERIAL,MATERIALS,DIES,DUAL,FLOOR,FLOORS,WHO,CONTACT,floorOf,materialOf,stepKey,foeKey,dieKey,fallKey,crossed,gait,run,carry,wolf,vary,killRate,foe,needed,allKeys};
 })();

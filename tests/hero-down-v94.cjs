@@ -70,10 +70,11 @@ async function standing(page) {
     return {
       down: v.texture.key.endsWith('-down'), rotation: Math.abs(v.rotation) < .05, lean: Math.abs(s.heroLean) < .05, alpha: v.alpha, tinted: v.isTinted,
       arms: s.children.list.filter(o => o.texture?.key === 'down-arm').length, armTexture: s.textures.exists('down-arm'),
+      dark: document.body.classList.contains('hero-fallen') || !!s.fallFx || s.children.list.some(o => o.name === 'fall-veil'), depth: v.depth,
       shadow: s.heroShadow.y, gravity: s.hero.body.allowGravity, form: s.form, weapon: s.heroWeapon.visible, upright: v.y - v.displayOriginY * v.scaleY < s.hero.body.bottom - 110
     };
   });
-  assert.deepEqual(r, { down: false, rotation: true, lean: true, alpha: 1, tinted: false, arms: 0, armTexture: false, shadow: 476, gravity: true, form: '人', weapon: true, upright: true });
+  assert.deepEqual(r, { down: false, rotation: true, lean: true, alpha: 1, tinted: false, dark: false, depth: 10, arms: 0, armTexture: false, shadow: 476, gravity: true, form: '人', weapon: true, upright: true });
 }
 
 test('六位都換到倒地圖：貼地、左右翻面正確、武器放在手邊地上、身上的東西收起來', { timeout: 300000 }, async t => {
@@ -88,6 +89,9 @@ test('六位都換到倒地圖：貼地、左右翻面正確、武器放在手�
       assert.equal(first.lying, false, '先往後仰，不是一倒下就躺平');
       assert.match(first.key, /-hurt-sheet$/);
       await lying(page); await page.waitForTimeout(150);
+      const fall = await page.evaluate(() => { const s = battleScene, b = document.querySelector('#treasureFall b'); return { body: document.body.classList.contains('hero-fallen'), veil: s.fallFx?.veil.depth, hero: s.heroVisual.depth, title: b?.textContent, size: b && parseFloat(getComputedStyle(b).fontSize) }; });
+      assert.ok(fall.body && fall.hero > fall.veil && fall.veil > 49, '四周暗下來，人在暗幕上面 ' + JSON.stringify(fall));
+      assert.ok(/打倒了/.test(fall.title) && fall.size >= 28, '標題放大 ' + JSON.stringify(fall));
       const r = await look(page), who = `${job} ${gender} face=${face}`;
       assert.equal(r.key, r.want, who);
       assert.ok(Math.abs(r.bottom - r.ground) <= 3, `${who} 底部 ${r.bottom} 要貼地 ${r.ground}`);

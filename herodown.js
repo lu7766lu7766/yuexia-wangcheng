@@ -10,8 +10,35 @@ const HERO_DOWN={recoil:200,calm:120,lean:16,hold:300,giveUp:900,shift:30,sink:1
 const HERO_DOWN_FRAME={builder:0,mechanic:0,appraiser:1};
 /* 鎚子與法杖的武器圖層只有頭，柄畫在人身上；躺下後人身上沒有柄，要另外畫。len＝柄尾到武器中心（畫面像素） */
 const HERO_DOWN_SHAFT={builder:{len:70,w:7},appraiser:{len:104,w:4.5}};
+/* 倒下時整個畫面暗下來，只留人和手邊的武器在亮處；「被什麼打倒了」放大成標題（treasure.js 的 #treasureFall，樣式認 body.hero-fallen）。
+   dim＝暗到幾成；depth＝暗幕連畫面上的目標字、小地圖（49）一起蓋住；voice＝同一個人聲，三個職業高低不同 */
+const HERO_FALL={dim:.76,calm:.6,fade:480,out:260,depth:52,voice:{builder:.92,mechanic:1.05,appraiser:1}};
 const heroDownKey=sheet=>sheet+"-down"; /* 開頭跟站立圖一樣，換角色時 releaseOtherHeroes 會一起放掉 */
 const heroDownFile=sheet=>"assets/hd94/"+sheet+"-down.webp";
+
+const HeroFall={
+  start(s){
+    this.end(s,true);
+    const F=HERO_FALL,h=s.hero,add=(o,at)=>o.setDepth(F.depth+at).setAlpha(0);
+    const veil=add(s.add.rectangle(585,270,1500,760,0x04050d).setScrollFactor(0).setName("fall-veil"),0);
+    const glow=add(s.add.image(h.x,h.y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x9db4ff).setDisplaySize(430,210),.1); /* 照在身上的一片月光 */
+    s.fallFx={veil,glow};
+    for(const o of [s.heroShadow,s.heroVisual])if(o){o.setData("fallDepth",o.depth);o.setDepth(F.depth+(o===s.heroVisual?1:.9))}
+    s.tweens.add({targets:veil,alpha:s.fxReduced?F.calm:F.dim,duration:F.fade,ease:"Sine.Out"});
+    s.tweens.add({targets:glow,alpha:.75,delay:160,duration:F.fade});
+    document.body.classList.add("hero-fallen");
+  },
+  /* 月光跟著身體 */
+  place(s,x,y){s.fallFx?.glow.setPosition(x,y-14)},
+  end(s,now){
+    document.body.classList.remove("hero-fallen");
+    const f=s.fallFx;if(!f)return;s.fallFx=null;
+    for(const o of [s.heroShadow,s.heroVisual])if(o?.active)o.setDepth(o.getData("fallDepth"));
+    const all=Object.values(f);s.tweens.killTweensOf(all);
+    if(now)for(const o of all)o.destroy();
+    else s.tweens.add({targets:all,alpha:0,duration:HERO_FALL.out,onComplete:()=>all.forEach(o=>o.destroy())});
+  }
+};
 
 const HeroDown={
   /* 圖回來時已經換了角色就不要加進去，不然舊角色的貼圖會一直留著 */
@@ -95,7 +122,7 @@ const HeroDown={
     const out=this.crop(c);c.width=c.height=0;
     if(!out)return null;
     s.dropTexture("down-arm");s.textures.addCanvas("down-arm",out);
-    return s.add.image(0,0,"down-arm").setScale(1/k).setOrigin(face>0?0:1,1).setFlipX(face<0).setDepth(10.1);
+    return s.add.image(0,0,"down-arm").setScale(1/k).setOrigin(face>0?0:1,1).setFlipX(face<0).setDepth((s.fallFx?HERO_FALL.depth+1:10)+.1);
   },
   drawShaft(x,job,from,y,len,w,k){
     const builder=job==="builder",end=from+len;
@@ -142,6 +169,7 @@ const HeroDown={
       d.arm.setPosition(x+d.face*(HERO_DOWN.armX[s.cfg.jobKey]||0),floor+HERO_DOWN.armY); /* 掉在手邊、身前的地面上：比人低一些才不會整把蓋住身體 */
       if(v.isTinted)d.arm.setTint(v.tintTopLeft);else d.arm.clearTint();
     }
+    HeroFall.place(s,x,floor);
     s.heroShadow?.setPosition(x,floor+2).setScale(d.half/30,.9).setAlpha(.42);
   },
   clear(s){

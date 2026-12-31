@@ -18,6 +18,7 @@ REFERENCE = [  # (新檔名開頭的正規式, 名稱, 拿來比的現有音效)
     (r"step-", "腳步", ["land"]),
     (r"foe-[a-z]+-hurt", "怪受傷", ["light", "foe-paper", "foe-ink", "foe-spell"]),
     (r"die-", "怪倒下", ["kill"]),
+    (r"hero-fall-", "玩家倒下人聲", ["kill"]),
     (r"(loot-rare|loot-legend|goldimp-)", "掉寶", ["loot-get", "level-up"]),
 ]
 TOLERANCE, PEAK, LEAD_MS, DC = 2.0, -1.0, 10.0, 0.002

@@ -3670,6 +3670,16 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
 #treasureFall{position:fixed;z-index:22;left:50%;top:max(68px,19vh);transform:translateX(-50%);width:max-content;max-width:min(440px,92vw);box-sizing:border-box;
  display:grid;gap:2px;text-align:center;pointer-events:none;font:400 15px/1.4 "Noto Sans TC","Microsoft JhengHei",sans-serif;color:var(--ink);text-shadow:0 1px 2px #000}
 #treasureFall b{color:#ffb0ba;font-size:17px}
+/* v94 倒下的那一刻：標題放大、不要框；起身後縮回小卡片，讓人把那句提醒看完 */
+.hero-fallen #treasureFall{top:max(88px,25vh);max-width:94vw;padding:14px 60px 16px;border:0;border-radius:0;box-shadow:none;
+ background:linear-gradient(90deg,transparent,rgba(7,8,24,.82) 22%,rgba(7,8,24,.82) 78%,transparent);animation:fallTitle .3s .12s cubic-bezier(.2,.7,.2,1) both}
+.hero-fallen #treasureFall::before,.hero-fallen #treasureFall::after{content:"";position:absolute;left:0;right:0;height:1.5px;background:linear-gradient(90deg,transparent,rgba(216,180,92,.85) 25%,rgba(216,180,92,.85) 75%,transparent)}
+.hero-fallen #treasureFall::before{top:0}.hero-fallen #treasureFall::after{bottom:0}
+.hero-fallen #treasureFall b{color:#f3dfae;font:700 clamp(28px,6.6vh,52px)/1.3 "Noto Serif TC","PMingLiU","Songti TC",serif;letter-spacing:.12em;text-shadow:0 0 18px rgba(160,24,48,.9),0 2px 3px #000}
+.hero-fallen #treasureFall span{font-size:clamp(15px,2.5vh,19px)}
+.hero-fallen .touch,.hero-fallen .tutorial-msg{opacity:.2!important;transition:opacity .4s}
+@keyframes fallTitle{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion:reduce){.hero-fallen #treasureFall{animation:none}}
 #treasureFlash{position:fixed;inset:0;z-index:18;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 55%,rgba(255,238,170,.85),rgba(255,166,46,.45) 55%,rgba(255,140,20,.15))}
 #treasureFlash.on{animation:tm-flash .65s ease-out}
 .tm-zone{margin:6px 0 0;text-align:left}
