@@ -15,7 +15,7 @@ const LEGEND_ARM={skeleton:.2,grimoire:.2,gargoyle:.2,imp:.2,boss:20}; /* 每職
 const GEAR=[
  {id:"o0",slot:"outfit",rare:0,name:"旅人布衣",icon:"hd78/i-o0",base:true,good:"輕便的旅行裝束",mod:{}},
  {id:"o1",slot:"outfit",rare:1,name:"緋紅戰袍",icon:"hd78/i-o1",drop:{skeleton:2},good:"攻擊 +18%",bad:"受到傷害 +10%",dye:[355,1,1.15],mod:{atk:1.18,taken:1.1}},
- {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",icon:"hd78/i-o2",drop:{grimoire:2},good:"暴擊率 +12%",dye:[255,.18,.62],mod:{crit:.12}},
+ {id:"o2",slot:"outfit",rare:1,name:"墨黑夜衣",icon:"hd78/i-o2",drop:{grimoire:2},good:"暴擊率 +8%",dye:[255,.18,.62],mod:{crit:.08}},
  {id:"o3",slot:"outfit",rare:2,name:"彩繪聖袍",icon:"hd78/i-o3",room:"pro-03",good:"受到傷害 −35%",dye:[40,.62,1.55],mod:{taken:.65}},
  {id:"o4",slot:"outfit",rare:2,name:"時光斗篷",icon:"hd78/i-o4",room:"pro-05",good:"重擊喘息減半",dye:[326,.8,1.3],mod:{rest:.5}},
  {id:"o5",slot:"outfit",rare:2,name:"翠金學者袍",icon:"hd78/i-o5",room:"pro-02",good:"魔法 +50%、耗魔 −30%",dye:[132,.95,1.15],mod:{magic:1.5,cost:.7}},
@@ -36,7 +36,7 @@ const GEAR=[
  {id:"c-ask",slot:"charm",rare:0,name:"提問護符",icon:"hd78/i-c-ask",base:true,good:"每秒回魔 +4",tone:0x6fb4ff,mod:{regen:4}},
  {id:"c-fire",slot:"charm",rare:1,name:"火靈",icon:"hd78/i-c-fire",drop:{skeleton:2},good:"攻擊 +12%",tone:0xff7a3c,mod:{atk:1.12}},
  {id:"c-gold",slot:"charm",rare:1,name:"金靈",icon:"hd78/i-c-gold",drop:{imp:2},good:"掉寶機率 ×1.25",tone:0xffd24d,mod:{luck:.25}},
- {id:"c-lens",slot:"charm",rare:2,name:"鑑定之眼",icon:"hd78/i-c-lens",room:"pro-04",good:"暴擊 +15% 且更痛",tone:0xc88bff,mod:{crit:.15,critMul:.4,critShield:4}},
+ {id:"c-lens",slot:"charm",rare:2,name:"鑑定之眼",icon:"hd78/i-c-lens",room:"pro-04",good:"暴擊 +10% 且更痛",tone:0xc88bff,mod:{crit:.1,critMul:.3,critShield:4}},
  {id:"c-heart",slot:"charm",rare:1,name:"心靈",dir:"hd78",drop:{gargoyle:2},good:"愛心回復加倍",tone:0xff7f9f,mod:{heart:1}},
  {id:"c-thorn",slot:"charm",rare:1,name:"荊棘靈",dir:"hd78",drop:{gargoyle:2},good:"被打時反彈傷害給身邊的怪",tone:0x7fd06a,mod:{thorn:1.2}},
  {id:"c-book",slot:"charm",rare:1,name:"書靈",dir:"hd78",drop:{grimoire:2},good:"打怪的戰鬥經驗 +20%",tone:0x8fb0ff,mod:{xp:.2}},
@@ -66,7 +66,7 @@ const GEAR=[
  {id:"w-builder-7",job:"builder",rare:2,name:"沼澤毒蕈鎚",dir:"hd78",drop:{grimoire:1.25},good:"打中會中毒，最多疊三層",bad:"直傷 −20%",tone:[0x5a7a2a,0xc8f06a]},
  {id:"w-mechanic-0",job:"mechanic",rare:0,name:"機關雙扳手",base:true,good:"快又準的老搭檔"},
  {id:"w-mechanic-1",job:"mechanic",rare:2,name:"雙飛齒輪扳",drop:{imp:1.25},good:"第三下丟兩把，飛得更遠",bad:"收回較慢、喘得久",tone:[0xb0823c,0xffe0a0]},
- {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",drop:{grimoire:1.25},good:"臭到中毒，最多疊三層",bad:"暴擊 −20%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
+ {id:"w-mechanic-2",job:"mechanic",rare:2,name:"隔夜鹹魚",dir:"hd77",gag:"fish",drop:{grimoire:1.25},good:"臭到中毒，最多疊三層",bad:"暴擊 −10%、直傷 −15%",tone:[0x4c9a3a,0xb6ff7a]},
  {id:"w-mechanic-3",job:"mechanic",rare:1,name:"赤銅斬切扳",drop:{skeleton:2},good:"打得更遠，第三下貼身二連斬、命中回魔",bad:"不能丟出去",tone:[0xb4552c,0xffb27a]},
  {id:"w-mechanic-4",job:"mechanic",rare:2,name:"磁力鉤鎖扳",drop:{gargoyle:1.25},good:"飛回來時把怪拉到面前定住",bad:"前兩下 −12%",tone:[0x4a62d0,0xa8c4ff]},
  {id:"w-mechanic-5",job:"mechanic",rare:3,name:"幽影瞬切扳",drop:LEGEND_ARM,good:"閃過攻擊或瞬殺後，普攻必暴擊",bad:"生命 −15%",tone:[0x5a2fa0,0xd6a8ff],mod:{hp:.85}},
@@ -86,7 +86,7 @@ const GEAR=[
  {id:"o13",slot:"outfit",rare:2,name:"石匠圍裙",ch:"ch1",icon:"hd90/gear/i-o13",how:"第一次打贏「疊石庭」守衛",good:"受傷 −20%、重擊喘息 −15%",dye:[34,.5,1.2],mod:{taken:.8,rest:.85}},
  {id:"b-cobble",slot:"boots",rare:2,name:"碎石綁腿",ch:"ch1",icon:"hd90/gear/i-b-cobble",how:"第一次打贏「疊石庭」守衛",good:"跳起來攻擊 +25%、移動 +8%",tone:0xcbbfa0,mod:{air:.25,speed:1.08}},
  /* 懸門畫廊 */
- {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd90/gear/i-c-nameplate",drop:{"ch1-frames":20},good:"暴擊 +12%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.12,cost:.8,xp:.15}},
+ {id:"c-nameplate",slot:"charm",rare:3,name:"銅門牌靈",ch:"ch1",icon:"hd90/gear/i-c-nameplate",drop:{"ch1-frames":20},good:"暴擊 +8%、耗魔 −20%、戰鬥經驗 +15%",tone:0xe0b25a,mod:{crit:.08,cost:.8,xp:.15}},
  {id:"o14",slot:"outfit",rare:2,name:"畫廊守夜衣",ch:"ch1",icon:"hd90/gear/i-o14",how:"第一次打贏「懸門畫廊」守衛",good:"移動 +8%、被打時偶爾滑開",dye:[190,.55,1.05],mod:{speed:1.08,dodge:.12}},
  {id:"a-gild",slot:"aura",rare:2,name:"鎏金畫框",ch:"ch1",icon:"hd90/gear/i-a-gild",how:"第一次打贏「懸門畫廊」守衛",good:"魔法 +20%、每秒回魔 +2",tone:0xf0d27a,mod:{magic:1.2,regen:2}},
  /* 石巨人之廳 */
@@ -101,7 +101,7 @@ const GEAR=[
 const GEAR_BY_ID=new Map(GEAR.map(g=>[g.id,g]));
 const GEAR_SETS=[
  {need:["o1","c-fire"],name:"烈焰",desc:"攻擊再 +8%",mod:{atk:1.08}},
- {need:["o2","b-moon"],name:"夜行",desc:"暴擊再 +8%",mod:{crit:.08}},
+ {need:["o2","b-moon"],name:"夜行",desc:"暴擊再 +5%",mod:{crit:.05}},
  {need:["o3","a-tower"],name:"聖塔",desc:"受傷再 −10%",mod:{taken:.9}},
  {need:["o5","c-ask"],name:"博學",desc:"每秒回魔再 +3",mod:{regen:3}},
  {need:["o4","a-frost"],name:"凝時",desc:"喘息再 −20%",mod:{rest:.8}}];
@@ -123,7 +123,7 @@ const WEAPON_TUNE={
  "w-appraiser-6":{fx:"frost",dmg:[.88,.88,.88]},
  "w-appraiser-7":{fx:"vamp",dmg:[.8,.8,.8]},
  "w-mechanic-1":{fx:"twin",pace:[1,1,1.21],dmg:[1,1,1.35],cap:1.1,capAdd:[0,0,1],throwReach:310,rest:360},
- "w-mechanic-2":{fx:"poison",dmg:[.85,.85,.85],crit:-.2},
+ "w-mechanic-2":{fx:"poison",dmg:[.85,.85,.85],crit:-.1},
  "w-mechanic-3":{fx:"cleave",dmg:[1.1,1.1,1],reach:28,rest:240},
  "w-mechanic-4":{fx:"chain",dmg:[.88,.88,1]},
  "w-mechanic-5":{fx:"phantom",magicCost:30},

@@ -28,7 +28,7 @@ async function open(t, { job = 'builder', mobs = false, phone = null } = {}) {
       turn(id, want) { for (let i = 0; i < 5 && T.o(id).index !== want; i++) T.press(id); return T.o(id).index === want; },
       reset() { return T.press('bell', 60); },
       /* v93 回前庭的升降籠：從籠子旁邊走上去站著等（沒拿鑰匙就只講原因、不走） */
-      board() { const H = T.q().passage.holes.find(h => h.cage); T.put(H.op.x - 110, H.y); T.step(10); BattleInput.axisX = 1; for (let i = 0; i < 200 && battleScene.hero.x < H.op.x - 6; i++) T.step(); BattleInput.axisX = 0; T.step(90); return Math.abs(battleScene.hero.x - H.op.x) < 45 ? 'ok' : 'x=' + Math.round(battleScene.hero.x); },
+      board() { const H = T.q().passage.holes.find(h => h.cage && h.op.to === 'court'); T.put(H.op.x - 110, H.y); T.step(10); BattleInput.axisX = 1; for (let i = 0; i < 200 && battleScene.hero.x < H.op.x - 6; i++) T.step(); BattleInput.axisX = 0; T.step(90); return Math.abs(battleScene.hero.x - H.op.x) < 45 ? 'ok' : 'x=' + Math.round(battleScene.hero.x); },
       /* 真的用走的（左右鍵），回傳腳的高度 */
       walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; for (let i = 0; i < 400 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(6); return Math.round(h.body.bottom); },
       until(cond, max = 900) { for (let i = 0; i < max; i++) { if (cond()) return true; T.step(); } return false; },
@@ -50,7 +50,7 @@ async function hit(page, id, dx = -60, dy, after = 70) {
 async function exit(page, from, id = 'next') {
   const walk = await page.evaluate(id => Castle.isEdgeReplacedDoor(T.q().key, id), id);
   if (id === 'home') { /* v93 回前庭改搭升降籠：從籠子旁邊走上去，停住就載走 */
-    const x = await page.evaluate(() => { const H = T.q().passage.holes.find(h => h.cage); T.put(H.op.x - 110, H.y); T.step(3); T.wake(); return H.op.x; });
+    const x = await page.evaluate(() => { const H = T.q().passage.holes.find(h => h.cage && h.op.to === 'court'); T.put(H.op.x - 110, H.y); T.step(3); T.wake(); return H.op.x; });
     await page.keyboard.down('ArrowRight');
     await page.waitForFunction(x => battleScene.hero.x >= x - 6, x, { polling: 'raf', timeout: 4000 }).catch(() => {});
     await page.keyboard.up('ArrowRight');
@@ -87,8 +87,8 @@ for (const job of JOBS) test('城樓正解：' + job + ' 不變身、不二段�
   await hit(page, 'm1'); assert.equal(await run(page, () => T.o('m1').index), 1, '敲得到地面的鏡子');
   await hit(page, 'm1'); await run(page, () => T.step(90));
   assert.deepEqual(await solved(page), ['tower1']);
-  assert.equal(await exit(page, 'tower1'), 'tower2');
-  await run(page, () => T.freeze());
+  assert.equal(await exit(page, 'tower1'), 'rooftops', '出口先通到跑圖房');
+  await go(page, 'tower2');
   await hit(page, 'boards', -50); assert.equal(await run(page, () => T.o('boards').broken), true, '敲得碎木板');
   await hit(page, 'm1'); assert.equal(await run(page, () => T.o('m1').index), 1);
   await hit(page, 'm2', -60, 345); await hit(page, 'm2', -60, 345); await run(page, () => T.step(200));
@@ -244,8 +244,8 @@ for (const job of JOBS) test('水道正解：' + job + ' 不變身、不二段�
   assert.equal(await run(page, () => (T.put(700), BattleInput.axisX = 1, T.step(90), BattleInput.axisX = 0, battleScene.hero.x < 730)), true, '鐵閘關著走不過去');
   await hit(page, 'valve'); await run(page, () => T.step(150));
   assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('grate').open, zoneWorld('pro-01').solved]), [false, true, ['water1']]);
-  assert.equal(await exit(page, 'water1'), 'water2');
-  await run(page, () => T.freeze());
+  assert.equal(await exit(page, 'water1'), 'catacomb', '出口先通到跑圖房');
+  await go(page, 'water2');
   await hit(page, 'crate', -50); await hit(page, 'crate', -50);
   assert.equal(await run(page, () => T.o('crate').slot), 2, '敲兩下推到卡槽');
   await hit(page, 'valve'); await run(page, () => T.step(200));
@@ -378,8 +378,8 @@ for (const job of JOBS) test('鐘樓正解：' + job + ' 不變身、不二段�
   await run(page, () => { T.walk(585); T.step(240); });
   assert.deepEqual([await solved(page), await run(page, feet)], [['belfry1'], 285]);
   assert.equal(await run(page, () => T.walk(700)), 285, '從升降台走上高台');
-  assert.equal(await exit(page, 'belfry1'), 'belfry2');
-  await run(page, () => T.freeze());
+  assert.equal(await exit(page, 'belfry1'), 'clockhall', '出口先通到跑圖房');
+  await go(page, 'belfry2');
   await hit(page, 'bell', 50, undefined, 20);
   await run(page, () => { T.walk(384); T.until(() => T.o('liftA').ledge.top === 295 && T.o('liftB').ledge.top === 295, 400); });
   assert.equal(await run(page, () => T.walk(528)), 295, '碰頭時走得過去');

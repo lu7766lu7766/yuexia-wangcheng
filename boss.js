@@ -5,16 +5,26 @@
 /* stopLeft／stopRight 是衝撞停點與信使活動範圍（內縮到 667×375、740×360 的觸控鍵之外，含霧鍵）；bandPad 讓紅光帶蓋到身體外緣。 */
 const BOSS_ARENA={width:1170,heroX:230,bossX:880,bossY:340,stopLeft:250,stopRight:880,bandPad:60,answerX:960,
   platforms:[{x1:40,x2:232,top:348},{x1:938,x2:1130,top:348}]};
-const BOSS_RULE={shield:50,hitCap:6,stunHitCap:10,heavyCap:5,shieldIcd:380,opening:800,minRun:160,
+/* shield 依階段加厚（第一～三階段） */
+const BOSS_RULE={shield:[60,80,100],hitCap:6,stunHitCap:10,heavyCap:5,shieldIcd:380,opening:800,minRun:160,
   letterWind:650,letterLock:250,letterSpeed:430,letterDamage:10,letterMana:6,
   /* 擲咒卷隔一發改成貼地滑行的赤焰：腳踩地面打不掉，跳起來（或站上浮台）就躲得掉，空中揮擊也能打破。 */
   lowWind:750,lowSpeed:315,lowHeight:18,lowCore:12,slamReach:170,
   chargeWind:750,chargeSpeed:950,chargeDamage:18,chargeHigh:72,stun:700,rest:900,
+  /* 折返突進（第三階段）：第一次到牆不撞暈，轉身短預告再衝回來；撞暈得比平常久當獎勵 */
+  turnWind:560,reboundStun:1100,
+  /* 咒卷雨（第二階段起）：八個落點等距排開，一波用隔開的四個，下一波砸在剛才的空隙。
+     柱寬 54、空隙 140，站得下人；整排剛好避開手機的搖桿與按鍵，改數字要跑觸控那幾條測試。 */
+  rainWind:900,rainFall:220,rainBreath:1000,rainDamage:12,rainX:245,rainStep:97,rainHalf:27,rainTop:64,
   pickGap:350,readLock:1500,briefLock:600,armMs:700,aim:78,tolerance:54,
   stepX:[276,390,504,618,732,846],optionX:[353,581,809],resetX:467,submitX:695,
   cardY:GROUND_Y-80,cardH:64};
 const BOSS_STAGE={num:["一","二","三"],why:["實戰封印第一階段：六步旅程與情境追問完成",
   "實戰封印第二階段：故障診斷與情境題完成","實戰封印第三階段：HTML 公告板修復完成"]};
+/* 前兩階段的出招順序（第三階段四招洗牌抽）；破盾前一定要看過的招式 */
+const BOSS_CYCLE=[["letter","charge"],["letter","rain","charge"]];
+const BOSS_NEED=[["letter","charge"],["rain"],["rebound"]];
+const bossCounts=()=>({low:0,letter:0,charge:0,rain:0,rebound:0,stun:0});
 /* 信使四種姿勢的切換點。新美術到位後登記同名動畫鍵即可；缺圖時退回現有動畫。 */
 /* 信使新姿勢圖（assets/hd50）：4 格一列、單格 512、腳底 y=488、中心 x=256、站高約 442、面向左。
    只在 Boss 戰場載入；四張缺任何一張就整組退回舊圖。 */
@@ -98,7 +108,7 @@ class BossFight{
     this.phase="break";this.userPaused=false;
     this.attack=null;this.cards=[];this.pending=null;this.lastPickAt=-Infinity;this.lastShieldHit=-Infinity;
     this.lockUntil=0;this.after=null;this.shown=null;this.toastKey="";
-    this.warnCounts={low:0,letter:0,charge:0,stun:0};this.hitStreak={low:0,letter:0,charge:0};
+    this.warnCounts=bossCounts();this.hitStreak=bossCounts();this.rain=[];
     this.resetStage(this.nextStage());
     this.fx=scene.add.graphics().setDepth(8.5);
     this.shieldFx=scene.add.graphics().setDepth(9.5);
@@ -125,8 +135,8 @@ class BossFight{
   }
   resetStage(stage){
     this.stage=stage;this.phase="break";
-    this.shield=BOSS_RULE.shield;this.seen=new Set(); /* 破盾前兩招都要出過 */
-    this.nextAttack="letter";this.sent=[];this.letterCount=0;
+    this.shield=this.shieldMax=BOSS_RULE.shield[Math.max(0,stage)];this.seen=new Set(); /* 破盾前要看過的招式見 BOSS_NEED */
+    this.nextAttack="letter";this.sent=[];this.bag=[];this.letterCount=0;
     this.picked=[];this.kept=0;this.history=[];this.submitted=null;this.question=null;this.diag=null;this.lastDiag=null;
     this.streak=0;this.hintLevel=0;this.feedback=null;this.praise="";
   }
@@ -237,18 +247,19 @@ class BossFight{
   }
   /* 符文光罩繪製（有 assets/hd82/shield-rune.png 用貼圖，否則用多層符文圈占位）。 */
   drawShield(time){
-    const g=this.shieldFx,b=this.boss,k=Math.max(0,this.shield/BOSS_RULE.shield);
+    const g=this.shieldFx,b=this.boss,k=Math.max(0,this.shield/this.shieldMax);
     if(this.shieldSprite){
       g.clear();
       const pulse=1+Math.sin(time/240)*.025;
-      this.shieldSprite.setVisible(true).setPosition(b.x,b.y-4).setDisplaySize(276*pulse,296*pulse).setAlpha(.42+.52*k).setRotation(time/3200);
+      this.shieldSprite.setVisible(true).setPosition(b.x,b.y-4).setDisplaySize(276*pulse,296*pulse).setAlpha(this.casting?1:.42+.52*k).setRotation(time/3200);
+      if(this.casting)this.shieldSprite.setTint(0xffd76a);else this.shieldSprite.clearTint();
       return;
     }
     g.clear();
     const rx=86+Math.sin(time/240)*3,ry=126+Math.sin(time/240)*3,cx=b.x,cy=b.y+6;
     /* 外柔光＋半透明護罩面 */
-    g.fillStyle(0x5299e6,.05+.09*k);g.fillEllipse(cx,cy,rx*2,ry*2);
-    g.lineStyle(2,0xa6dcff,.25+.45*k);g.strokeEllipse(cx,cy,rx*2,ry*2);
+    g.fillStyle(this.casting?0xd9a43c:0x5299e6,.05+.09*k);g.fillEllipse(cx,cy,rx*2,ry*2);
+    g.lineStyle(2,this.casting?0xffd76a:0xa6dcff,this.casting?.9:.25+.45*k);g.strokeEllipse(cx,cy,rx*2,ry*2);
     g.lineStyle(1.2,0xf3d27a,.18+.35*k);g.strokeEllipse(cx,cy,rx*1.82,ry*1.82);
     /* 旋轉符文弧段與星點 */
     const rot=time/1100;
@@ -272,8 +283,9 @@ class BossFight{
     return (this.hitStreak[kind]||0)>=2;
   }
   triggerWarn(kind,text,x,y){
-    if(this.warnShownKey!==kind+":"+(this.attack?.start||0)){
-      this.warnShownKey=kind+":"+(this.attack?.start||0);
+    const key=kind+":"+(this.attack?.born||this.attack?.start||0); /* born：同一招換段（咒卷雨第二波）仍算同一次 */
+    if(this.warnShownKey!==key){
+      this.warnShownKey=key;
       this.warnShowing=this.shouldWarn(kind);
       this.warnCounts[kind]=(this.warnCounts[kind]||0)+1;
       if(this.warnShowing&&(this.hitStreak[kind]||0)>=2)this.hitStreak[kind]=0;
@@ -299,7 +311,7 @@ class BossFight{
   /* ---------- 破盾 ---------- */
   clearAttack(){
     this.attack={type:"rest",until:this.s.time.now+BOSS_RULE.rest};
-    this.fx.clear();this.warn.setVisible(false);
+    this.fx.clear();this.warn.setVisible(false);this.clearRain();
     this.boss.setScale(this.baseScale.x,this.baseScale.y).setAngle(0);
     const key=this.boss.anims.currentAnim?.key; /* 出招中斷：不停在出招格 */
     if(this.art&&(key==="boss-throw-v50"||key==="boss-charge-v50"))this.pose("idle");
@@ -347,8 +359,13 @@ class BossFight{
     }
     this.lastShieldHit=now;
     /* 第三下重擊（含瞬殺）單次上限再加 heavyCap：喘息換來的破盾力 */
-    const cap=Math.round(((this.attack?.stage==="stun"?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(s.meleeStage===2?BOSS_RULE.heavyCap:0))*(s.gearShield||1)*(s.hitCap?.mul||1))+(s.hitCap?.add||0)+(crit?s.gear.critShield:0); /* v64 裝備也讓破盾變快 */
-    const floor=this.seen.size<2?1:0;
+    const open=this.attack?.stage==="stun"||this.attack?.stage==="breath",hard=this.casting;
+    let cap=Math.round(((open?BOSS_RULE.stunHitCap:BOSS_RULE.hitCap)+(s.meleeStage===2?BOSS_RULE.heavyCap:0))*(s.gearShield||1)*(s.hitCap?.mul||1))+(s.hitCap?.add||0)+(crit?s.gear.critShield:0); /* v64 裝備也讓破盾變快 */
+    if(hard){
+      cap=Math.ceil(cap/2);
+      if(!this.attack.toldHard){this.attack.toldHard=true;s.floatText(...this.textAt(150),"唸咒中護盾變硬！","#ffd76a",22)}
+    }
+    const floor=this.sealed?1:0;
     const amount=Math.min(cap,dmg,this.shield-floor);
     this.shield-=amount;
     const melee=impact==="hammer"||impact==="wrench"||impact==="throw"||impact==="throwBack";
@@ -368,6 +385,10 @@ class BossFight{
     if(this.shield<=0)this.shatter();
     this.render();
   }
+  /* 這一階段該看的招式還沒看過：護盾打不穿 */
+  get sealed(){return !BOSS_NEED[this.stage]?.every(k=>this.seen.has(k))}
+  /* 咒卷雨唸咒中：護盾變硬（單下減半），落完喘氣才是大破綻 */
+  get casting(){return this.attack?.type==="rain"&&this.attack.stage!=="breath"}
   /* 中毒慢慢磨掉護盾，但最後一下要自己打 */
   drainShield(n){
     const amount=Math.min(n,this.shield-1);
@@ -394,28 +415,93 @@ class BossFight{
     s.time.delayedCall(700,()=>this.enterBrief());
     this.render();
   }
-  /* 前兩階段一信一衝輪流；第三階段兩招混用，順序不固定，同一招最多連兩次。 */
+  /* 第一階段一信一衝；第二階段 信→咒卷雨→突進；第三階段四招一輪洗牌抽，同一招最多連兩次。 */
   pickAttack(){
     if(this.stage!==2){
-      const type=this.nextAttack;
-      this.nextAttack=type==="letter"?"charge":"letter";
+      const order=BOSS_CYCLE[this.stage],type=this.nextAttack;
+      this.nextAttack=order[(order.indexOf(type)+1)%order.length];
       return type;
     }
-    const [a,b]=this.sent.slice(-2);
-    const type=a&&a===b?(a==="letter"?"charge":"letter"):Math.random()<.5?"letter":"charge";
+    if(!this.bag.length){
+      this.bag=bossShuffle(["letter","charge","rain","rebound"]);
+      /* 第一輪的折返突進排在前兩招，一開打就看得到新招 */
+      const i=this.bag.indexOf("rebound");
+      if(!this.sent.length&&i>1)[this.bag[0],this.bag[i]]=[this.bag[i],this.bag[0]];
+    }
+    const type=this.bag.shift();
     this.sent.push(type);
     return type;
   }
   startAttack(){
-    const s=this.s,b=this.boss,type=this.pickAttack();
+    const s=this.s,b=this.boss,type=this.pickAttack(),rush=type==="charge"||type==="rebound";
     let dir=Math.sign(s.hero.x-b.x)||-1;
     /* 主角那側已經沒有衝刺距離（信使停在端點）時改往另一側衝，招式仍看得見 */
-    if(type==="charge"&&(this.wall(dir)-b.x)*dir<BOSS_RULE.minRun)dir=-dir;
+    if(rush&&(this.wall(dir)-b.x)*dir<BOSS_RULE.minRun)dir=-dir;
     /* 咒卷與貼地赤焰輪流，第一發是赤焰：站著不動一定會遇到。 */
-    const low=type==="letter"&&this.letterCount++%2===0;
-    this.attack={type,stage:"wind",start:s.time.now,dir,low,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
-    this.pose(type==="letter"?"throw":"charge");
+    const low=type==="letter"&&this.letterCount++%2===0,now=s.time.now;
+    this.attack={type,stage:"wind",start:now,born:now,dir,low,aim:{x:s.hero.x,y:s.hero.body.center.y-20}};
+    if(type==="rain"){
+      /* 第一波挑離主角最近的那一組：站著不動一定會砸到 */
+      const i=Phaser.Math.Clamp(Math.round((s.hero.x-BOSS_RULE.rainX)/BOSS_RULE.rainStep),0,7);
+      Object.assign(this.attack,{parity:i%2,wave:0,cols:this.rainColumns(i%2)});
+    }
+    this.pose(rush?"charge":"throw");
     playCue("foe-warn");
+  }
+  rainColumns(parity){return [0,1,2,3].map(k=>BOSS_RULE.rainX+(parity+2*k)*BOSS_RULE.rainStep)}
+  dropRain(a){
+    this.clearRain();
+    this.rain=a.cols.map(x=>{ /* 既有的咒卷圖轉成頭朝下 */
+      const im=this.s.makeBolt(x,BOSS_RULE.rainTop,false,-1);
+      return im.setRotation(-Math.PI/2).setScale(im.scaleX*1.4,im.scaleY*1.4);
+    });
+  }
+  clearRain(){for(const im of this.rain)im.destroy();this.rain=[]}
+  /* 咒卷雨：舉手（抽卷→舉卷）→四個落點亮柱→同時砸下，兩波；之後降下來喘一口氣，好打。 */
+  updateRain(time,dt,a){
+    const s=this.s,b=this.boss,fx=this.fx,R=BOSS_RULE,age=time-a.start;
+    b.y+=((a.stage==="breath"?GROUND_Y-100:BOSS_ARENA.bossY)-b.y)*(1-Math.exp(-dt/140));
+    a.dir=Math.sign(s.hero.x-b.x)||a.dir;b.setFlipX(a.dir>0);
+    fx.clear();
+    if(a.stage==="breath"){
+      this.frame("throw",3);
+      if(age>=R.rainBreath){this.pose("idle");this.clearAttack()}
+      return;
+    }
+    const p=a.stage==="wind"?Math.min(1,age/R.rainWind):1;
+    for(const x of a.cols){
+      dangerColumn(fx,x-R.rainHalf,R.rainTop,R.rainHalf*2,GROUND_Y-R.rainTop,p);
+      dangerSpot(fx,x,GROUND_Y+3,R.rainHalf,22,p);
+    }
+    if(a.stage==="wind"){
+      this.frame("throw",a.wave||age>320?1:0);
+      this.triggerWarn("rain","咒卷雨！站到光柱中間的空隙",Phaser.Math.Clamp(b.x,190,980),b.y-158);
+      if(age>=R.rainWind){
+        a.stage="fall";a.start=time;a.hit=false;this.seen.add("rain");this.warn.setVisible(false);
+        this.dropRain(a);this.frame("throw",2);playCue("foe-spell",.9);
+      }
+      return;
+    }
+    const q=Math.min(1,age/R.rainFall),y=R.rainTop+(GROUND_Y-10-R.rainTop)*q*q;
+    for(const im of this.rain)im.y=y;
+    if(!a.hit){
+      const hero=s.heroHurtBox(),x=a.cols.find(x=>Math.abs(hero.x-x)<R.rainHalf+hero.width/2);
+      if(x!==undefined&&y>=hero.top){
+        a.hit=true;const before=s.hp;s.hurtHero(R.rainDamage,x);
+        if(s.hp<before)a.didHurt=true;
+        if(this.attack!==a)return; /* 這一下打倒主角（或反傷破盾）：招式已經收掉 */
+      }
+    }
+    if(q<1)return;
+    this.clearRain();
+    for(const x of a.cols){
+      s.fxDust(x,GROUND_Y,1,.6);
+      s.fxBurst(x,GROUND_Y-8,{n:8,dir:-Math.PI/2,spread:2.4,speed:[60,240],grav:520,colors:[0xf3e6c2,0xf3d27a,0xa45cff],ttl:[220,480]});
+    }
+    s.fxShake(140,.005);playSfx("land",{hard:true});
+    a.start=time;
+    if(++a.wave<2){a.stage="wind";a.cols=this.rainColumns(1-a.parity);playCue("foe-warn")}
+    else{a.stage="breath";this.hitStreak.rain=a.didHurt?this.hitStreak.rain+1:0}
   }
   wall(dir){return dir>0?BOSS_ARENA.stopRight:BOSS_ARENA.stopLeft}
   updateAttack(time,dt){
@@ -429,6 +515,7 @@ class BossFight{
       if(time>=a.until)this.startAttack();
       return;
     }
+    if(a.type==="rain"){this.updateRain(time,dt,a);return}
     const age=time-a.start;
     b.setFlipX(a.dir>0);
     if(a.type==="letter"){
@@ -462,15 +549,16 @@ class BossFight{
       b.y+=(low-b.y)*Math.min(1,dt/90);
       if(this.art)this.frame("charge",age<BOSS_RULE.chargeWind-220?0:1); /* 蓄力→起步 */
       else b.setScale(this.baseScale.x*(1+.08*p),this.baseScale.y*(1-.16*p));
-      const end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad,pulse=.3+.25*Math.abs(Math.sin(age/90));
-      fx.clear();
-      fx.fillStyle(0xff2d45,pulse);fx.fillRect(Math.min(b.x,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-b.x),BOSS_RULE.chargeHigh+6);
-      fx.fillStyle(0xffd0d6,.9);
-      for(let x=b.x+a.dir*90;a.dir>0?x<end-20:x>end+20;x+=a.dir*84)
-        fx.fillTriangle(x-a.dir*12,GROUND_Y-52,x-a.dir*12,GROUND_Y-20,x+a.dir*14,GROUND_Y-36);
+      this.rushWarn(a,b.x,.35+.65*Math.min(1,age/BOSS_RULE.chargeWind));
       this.triggerWarn("charge","突進！跳開或上平台",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
-      if(age>=BOSS_RULE.chargeWind){a.stage="dash";a.start=time;a.hit=false;this.seen.add("charge");
-        this.warn.setVisible(false);fx.clear();this.frame("charge",2);playSfx("dash")}
+      if(age>=BOSS_RULE.chargeWind){this.seen.add("charge");this.launch(time,a)}
+    }else if(a.stage==="turn"){
+      this.frame("charge",1); /* 起步姿勢：看得出還要衝 */
+      b.y=low;
+      /* 衝撞判定寬 64：紅光帶往身後多畫一截，貼在牠背後也看得出危險 */
+      this.rushWarn(a,b.x-a.dir*BOSS_ARENA.bandPad,.5+.5*Math.min(1,age/BOSS_RULE.turnWind));
+      this.triggerWarn("rebound","還會衝回來，再跳一次",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
+      if(age>=BOSS_RULE.turnWind){this.seen.add("rebound");this.launch(time,a)}
     }else if(a.stage==="dash"){
       const wall=this.wall(a.dir);
       b.x+=a.dir*BOSS_RULE.chargeSpeed*dt/1000;b.y=low;
@@ -478,18 +566,38 @@ class BossFight{
       /* 判定高度等於紅光帶：腳高過光帶（含輕點小跳）或站在浮台上就不會中。 */
       if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-BOSS_RULE.chargeHigh){
         a.hit=true;const before=s.hp;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40);
+        if(this.attack!==a)return;
         if(s.hp<before)a.didHurt=true;
       }
       if((b.x-wall)*a.dir>=0){
-        this.hitStreak.charge=a.didHurt?(this.hitStreak.charge||0)+1:0;
-        b.x=wall;a.stage="stun";a.start=time;this.home.x=wall;this.frame("charge",3);
-        s.fxShake(200,.007);s.fxDust(wall+a.dir*40,GROUND_Y,1.6,.8);playSfx("land",{hard:true});
+        const kind=a.turned?"rebound":"charge";
+        this.hitStreak[kind]=a.didHurt?(this.hitStreak[kind]||0)+1:0;
+        b.x=wall;a.start=time;this.home.x=wall;
+        s.fxDust(wall+a.dir*40,GROUND_Y,1.6,.8);
+        if(a.type==="rebound"&&!a.turned){ /* 不撞暈：蹬牆轉身 */
+          a.turned=true;a.stage="turn";a.dir=-a.dir;a.didHurt=false;b.setFlipX(a.dir>0);this.frame("charge",1);
+          s.fxShake(120,.004);playCue("foe-warn");
+        }else{
+          a.stage="stun";this.frame("charge",3);
+          s.fxShake(200,.007);playSfx("land",{hard:true});
+        }
       }
     }else{
       this.frame("charge",3);this.tilt(Math.sin(time/45)*5);
       this.triggerWarn("stun","✶ 撞暈了 ✶",Phaser.Math.Clamp(b.x,170,1000),b.y-138);
-      if(age>=BOSS_RULE.stun){this.pose("idle");this.clearAttack()}
+      if(age>=(a.turned?BOSS_RULE.reboundStun:BOSS_RULE.stun)){this.pose("idle");this.clearAttack()}
     }
+  }
+  /* 衝撞預告：從 from 到對面停點的紅光帶與方向箭頭 */
+  rushWarn(a,from,k){
+    const fx=this.fx,end=this.wall(a.dir)+a.dir*BOSS_ARENA.bandPad;
+    fx.clear();
+    dangerBand(fx,Math.min(from,end),GROUND_Y-BOSS_RULE.chargeHigh,Math.abs(end-from),BOSS_RULE.chargeHigh+4,k);
+    dangerArrows(fx,this.boss.x+a.dir*90,end-20*a.dir,a.dir,GROUND_Y-46);
+  }
+  launch(time,a){
+    a.stage="dash";a.start=time;a.hit=false;
+    this.warn.setVisible(false);this.fx.clear();this.frame("charge",2);playSfx("dash");
   }
   throwLetter(from,ang,urgent=false){
     const s=this.s,speed=urgent?BOSS_RULE.lowSpeed:BOSS_RULE.letterSpeed;
@@ -509,7 +617,7 @@ class BossFight{
     if(this.phase==="break")this.clearAttack();
   }
   onHeroRevive(){
-    this.warnCounts={low:0,letter:0,charge:0,stun:0};this.hitStreak={low:0,letter:0,charge:0};
+    this.warnCounts=bossCounts();this.hitStreak=bossCounts();
     if(this.phase==="break")this.attack={type:"rest",until:this.s.time.now+1800};
   }
 
@@ -829,6 +937,9 @@ class BossFight{
 
   update(time,dt){
     const s=this.s,b=this.boss;
+    /* 暫停或切走分頁時場景時鐘會一口氣跳過去：出招進度跟著往後挪，回來時不會瞬間出手 */
+    const gap=time-(this.tickAt??time);this.tickAt=time;
+    if(gap>250&&this.attack)for(const k of ["start","until"])if(this.attack[k]!==undefined)this.attack[k]+=gap;
     if(this.phase==="break"){
       this.updateAttack(time,dt);
       if(this.phase==="break")this.drawShield(time);
@@ -849,7 +960,7 @@ class BossFight{
     s.bossShadow.x=b.x;
   }
   toastMessage(){
-    if(this.phase==="break")return "第"+BOSS_STAGE.num[this.stage]+"階段・破盾："+(this.stage===2?"兩招混著來，看清楚再動":"擊碎咒卷回魔，跳開赤焰與突進");
+    if(this.phase==="break")return "第"+BOSS_STAGE.num[this.stage]+"階段・破盾："+(this.stage===2?"招式混著來，看清楚再動":"擊碎咒卷回魔，跳開赤焰與突進");
     if(this.phase==="shatter")return "護盾破裂！準備安全作答";
     if(this.phase==="heavy")return "重創！-"+BOSS_PHASE_DMG[this.stage]+" HP";
     return "";
@@ -857,7 +968,7 @@ class BossFight{
   view(){
     const hp="信使 HP "+S.boss,num=BOSS_STAGE.num;
     const lessons=this.bank.lessons.map((t,i)=>"①②③"[i]+" "+t).join("\n");
-    const bar={hp:Math.max(0,S.boss),shield:Math.max(0,this.shield),shieldMax:BOSS_RULE.shield,
+    const bar={hp:Math.max(0,S.boss),shield:Math.max(0,this.shield),shieldMax:this.shieldMax,
       stage:this.stage,doneStages:S.bossStages.slice(),showShield:this.phase==="break"};
     const panel=this.answering||this.phase==="done"||this.phase==="board";
     if(this.userPaused)return {bar,panel:false,toast:""};
@@ -957,7 +1068,7 @@ const BossUi={
       const sp=Math.round(bar.shield/bar.shieldMax*100);
       if(sf)sf.style.width=sp+"%";
       if(sn)sn.textContent="護盾 "+bar.shield+"/"+bar.shieldMax;
-      sw?.setAttribute("aria-valuenow",String(bar.shield));
+      sw?.setAttribute("aria-valuemax",String(bar.shieldMax));sw?.setAttribute("aria-valuenow",String(bar.shield));
     }
     const pips=$("btPips");
     if(pips)pips.querySelectorAll("i").forEach((el,i)=>{

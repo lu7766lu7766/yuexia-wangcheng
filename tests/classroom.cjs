@@ -318,7 +318,7 @@ test('進場先載好音效檔，攻擊、命中和閃避直接播檔案，不�
   const p = await classroom(t);
   await p.click('#btnNew');
   await p.evaluate(() => AudioSfx.prepare(S.job));
-  await p.waitForFunction(()=>Object.entries(SFX_FILES).every(([name,f])=>f.z||f.job&&f.job!==S.job||AudioSfx.loaded(name)===f.n)&&audioCtx.state==='running');
+  await p.waitForFunction(()=>Object.entries(SFX_FILES).every(([name,f])=>f.z||f.g||f.job&&f.job!==S.job||AudioSfx.loaded(name)===f.n)&&audioCtx.state==='running');
   assert.deepEqual(await p.evaluate(()=>{
     let created=0;
     const osc=audioCtx.createOscillator.bind(audioCtx);

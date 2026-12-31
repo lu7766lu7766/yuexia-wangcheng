@@ -254,8 +254,7 @@ QUEST_MOVES.strike={
   },
   zone(ctx,a,p,time){
     const D=ctx.cfg,b=ctx.boss,g=ctx.fx,x=a.dir>0?b.x-20:b.x+20-D.reach;
-    g.fillStyle(0xff2d45,.16+.3*p).fillRect(x,GROUND_Y-D.high,D.reach,D.high+4);
-    g.lineStyle(3,p>.7?0xffffff:0xffb0ba,.55+.45*p).strokeRect(x,GROUND_Y-D.high,D.reach,D.high+4);
+    dangerBand(g,x,GROUND_Y-D.high,D.reach,D.high+4,.3+.7*p);
   },
   raise(ctx,a,time,len){
     const D=ctx.cfg,b=ctx.boss,h=ctx.hero,p=Math.min(1,a.t/len);

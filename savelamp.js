@@ -7,11 +7,16 @@
 const SAVE_LAMPS={
   /* 城門：前廳、伏擊房旁、守衛房前一間，另加中央前庭 */
   bridge:400,court:430,water1:1010,engine3:205,
+  rampart:1110,catacomb:980,rooftops:460,clockhall:1255,
   /* 信使大廳、地圖室、分揀室、回信室：前廳、伏擊房前一間、守衛房前一間 */
   "hall-1":1420,"hall-r1":2340,"hall-5":150,"hall-8":1690,
   "map-1":455,"map-5":140,"map-8":1990,
-  "sort-1":1420,"sort-5":1600,"sort-8":150,
+  "map-r1":1950,"map-r2":1720,"map-r3":1380,"map-r4":2100,
+  "sort-1":1420,"sort-5":1600,"sort-8":1580,
   "reply-1":505,"reply-5":505,"reply-8":1215,
+  /* 分揀室跑圖房（v94） */
+  "sort-r1":2460,"sort-r2":1060,"sort-r3":1565,"sort-r4":1730,
+  "reply-r1":600,"reply-r2":1600,"reply-r3":1080,"reply-r4":1700,
   /* 主幹與第 1 章 */
   "trunk-hall":1290,"ch1-fork":650,"ch1-ante":1075,
   "stack-1":1400,"stack-7":125,"stack-8":125,

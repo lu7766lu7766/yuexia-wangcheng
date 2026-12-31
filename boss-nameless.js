@@ -53,7 +53,7 @@ const NAMELESS_MOVES={
   "tall-slam":{wind:1460,act:440,rest:1220,high:71,dmg:23,text:"重砸，跳過腳邊的震波！"},
   doors:{act:820,rest:780,high:77,dmg:21,text:"往亮起的門掛上名牌"}
 };
-const NAMELESS_HP=[18,13,14];
+const NAMELESS_HP=[44,34,24];
 const NAMELESS_SOUND=["slab-grow","stone-pick","stone-put-lg","stone-put-md","stone-put-sm","portal-in","portal-bounce","giant-stand","name-tag-set"];
 const NAMELESS_PROPS=[
   ["nameless-tag","assets/hd90/trunk/name-tag.webp"],
@@ -315,7 +315,7 @@ class NamelessBoss{
       b.setPosition(this.doors[a.from],this.ground);
       this.setPose("door-in",a.dir);zoneSfx("portal-in");
     }else{
-      a.wind=NAMELESS_MOVES[kind].wind;
+      a.wind=NAMELESS_MOVES[kind].wind*(this.stage===1&&this.hp<=NAMELESS_HP[0]/2?.8:1); /* 第一階段半血後出手變快 */
       const x=b.x;
       if(kind==="swipe"){a.left=Math.min(x-dir*35,x+dir*282);a.right=Math.max(x-dir*35,x+dir*282)}
       else if(kind==="slam"){a.left=x-185;a.right=x+185}
@@ -337,10 +337,7 @@ class NamelessBoss{
     }
     this.announce(d.text,133,this.stage===2?this.width*.27:this.center);
     const w=a.right-a.left;
-    g.fillStyle(0xdb4c4c,.18+.3*p).fillRect(a.left,GROUND_Y-15,w,15);
-    g.lineStyle(3,0xffbd9a,.75+.25*p).lineBetween(a.left,GROUND_Y-15,a.right,GROUND_Y-15);
-    g.fillStyle(0xffd0a5,.6);
-    for(let x=a.left+25;x<a.right-15;x+=53)g.fillTriangle(x-7,GROUND_Y-16,x+7,GROUND_Y-16,x,GROUND_Y-29);
+    dangerBand(g,a.left,GROUND_Y-(d.high||34),w,(d.high||34)+2,.35+.65*p);
   }
   drawWeak(){
     const p=this.weakPoint();

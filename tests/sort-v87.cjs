@@ -62,6 +62,11 @@ async function edge(page, key, dir) {
   finally { await page.keyboard.up(arrow); }
   await inRoom(page, key);
 }
+/* v94：第 2、3 房中間多了齒輪大廳（跳法在 run-sort-v94 走過），這裡進房後直接站到另一頭 */
+async function acrossR1(page, dir) {
+  await edge(page, 'sort-r1', dir);
+  await page.evaluate(d => { const s = battleScene; s.hero.setPosition(d === 'left' ? 110 : s.quest.data.width - 110, 470); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = s.hero.x; }, dir);
+}
 /* 撞一下出口，確定還過不去（下排 sort-2~5 向西走，其餘向右走） */
 async function shut(page, key, why) {
   const west = ['sort-2', 'sort-3', 'sort-4', 'sort-5'].includes(key);
@@ -168,8 +173,8 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 10);
-  assert.equal(r.built.length, 10);
+  assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
+  assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   /* v88 音效改用 Neon 試聽過的檔（新資料夾），沒有連字號的名稱改名讓 sfx 測試認得到 */
   for (const [n, v] of r.sfx) { assert.equal(v, 88, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx88/${n}-1.wav`); }
@@ -197,6 +202,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
       await small(page, key);
       await page.waitForTimeout(1100);
       if (next === 'sort-6') await page.evaluate(() => { FOES.off = false; battleScene.hurtHero = () => {}; });
+      if (key === 'sort-2') await acrossR1(page, 'left');
       await edge(page, next, 'left');
     }
     /* 廢信坑：打退以前門打不開、也退不回去 */
@@ -246,7 +252,10 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     await edge(page, 'sort-7', 'left');
     await walk(page, 130);
     await inRoom(page, 'sort-6');
-    for (const key of ['sort-5', 'sort-4', 'sort-3', 'sort-2', 'sort-1']) await edge(page, key, 'right');
+    for (const key of ['sort-5', 'sort-4', 'sort-3', 'sort-2', 'sort-1']) {
+      if (key === 'sort-2') await acrossR1(page, 'right');
+      await edge(page, key, 'right');
+    }
     /* 前廳的守衛門現在開了，守衛房的出口回到同一扇門 */
     await press(page, 'to-guard');
     await inRoom(page, 'sort-9');
@@ -356,6 +365,8 @@ test('v87 守衛房：原本的題目→必戰→打贏點亮結算→回分揀�
   assert.ok(await page.evaluate(() => S.lit.includes('pro-04')));
   await page.evaluate(() => { QuestUi.lock = 0; document.querySelector('#questUi .primary').click(); });
   await page.waitForTimeout(600);
+  await page.evaluate(b => { if (![...document.querySelectorAll('#questUi button')].some(x => x.textContent === b)) document.querySelector('#questUi .primary').click(); }, '回分揀廳看看'); /* v94 結算多一頁「接下來」 */
+  await page.waitForFunction(b => performance.now() >= QuestUi.lock && [...document.querySelectorAll('#questUi button')].some(x => x.textContent === b), '回分揀廳看看', { timeout: 8000 });
   await page.evaluate(() => { QuestUi.lock = 0; [...document.querySelectorAll('#questUi button')].find(b => b.textContent === '回分揀廳看看').click(); });
   await inRoom(page, 'sort-1');
 });
@@ -368,7 +379,7 @@ test('v87 舊存檔已點亮分揀室：不被丟進守衛房、門都開著、�
   await edge(page, 'sort-2', 'left');
   assert.equal(await solved(page, 'sort-2'), false);
   await step(page); /* 機關可自由玩 */
-  await edge(page, 'sort-3', 'left'); /* 沒解開也走得過去 */
+  await acrossR1(page, 'left'); await edge(page, 'sort-3', 'left'); /* 沒解開也走得過去 */
   await go(page, 'sort-1');
   await press(page, 'to-guard');
   await inRoom(page, 'sort-9');

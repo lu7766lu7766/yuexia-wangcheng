@@ -55,6 +55,22 @@ test('v94 兩個分頁各玩一局：這邊只是重走去過的房，不可以�
   assert.deepEqual(await a.evaluate(() => { zoneWorld('pro-01').keys.push('moon'); return [flushAuto(), readAuto().run === S.run]; }), [true, true]);
 });
 
+test('v94 讀不懂的存檔空間不足、留不下備份時：寧可存檔失敗，也不蓋掉唯一的原文', { timeout: 60000 }, async t => {
+  const a = await open(t); await play(a);
+  const r = await a.evaluate(() => {
+    const real = Storage.prototype.setItem, out = {};
+    Storage.prototype.setItem = function (k, v) { if (String(k).endsWith('-broken')) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+    localStorage.removeItem(AUTO_STORE + '-broken'); localStorage.removeItem(SLOT_STORE + '-broken');
+    real.call(localStorage, AUTO_STORE, '{壞掉的自動存檔'); real.call(localStorage, SLOT_STORE, '{壞掉的紀錄格');
+    zoneWorld('pro-01').keys.push('moon'); S.savedMark = null; window.alert = () => {};
+    out.auto = [flushAuto(), localStorage.getItem(AUTO_STORE)]; out.slot = [saveToSlot(0), localStorage.getItem(SLOT_STORE)];
+    Storage.prototype.setItem = real; /* 清出空間以後：先留備份，再照常存 */
+    out.after = [flushAuto(), localStorage.getItem(AUTO_STORE + '-broken'), readAuto().run === S.run, saveToSlot(0), localStorage.getItem(SLOT_STORE + '-broken'), !!readSlots()[0]];
+    return out;
+  });
+  assert.deepEqual(r, { auto: [false, '{壞掉的自動存檔'], slot: [false, '{壞掉的紀錄格'], after: [true, '{壞掉的自動存檔', true, true, '{壞掉的紀錄格', true] });
+});
+
 test('v85 兩個分頁玩同一局：舊的那頁換房不會蓋掉新鑰匙；回到舊分頁就接上最新進度', { timeout: 120000 }, async t => {
   const a = await open(t); await play(a); await enter(a, 'trunk-upper'); await a.evaluate(() => flushAuto());
   await look(a, false);

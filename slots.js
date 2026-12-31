@@ -4,13 +4,20 @@
 const SLOT_COUNT=10,SLOT_STORE="wangcheng-slots",AUTO_STORE="wangcheng-auto-v2",OLD_AUTO="wangcheng-auto",LIVE_STORE="wangcheng-live",OLD_STORE="wangcheng";
 function blankState(){return {job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false}}
 /* 讀不懂的紀錄先另外留一份原始資料，不會被之後的存檔蓋掉 */
+function keepBroken(store,raw){ /* 回傳有沒有留好；空間不足留不下來時，寧可這次存檔失敗，也不把唯一的原文蓋掉 */
+ const k=store+"-broken";
+ try{const old=localStorage.getItem(k);if(old===raw)return true;if(old&&store===SLOT_STORE)return true;localStorage.setItem(k,raw);return localStorage.getItem(k)===raw}catch(e){return false}}
+function guardBroken(store,ok){
+ const raw=localStorage.getItem(store);if(raw===null||raw==="null")return;
+ try{if(ok(JSON.parse(raw)))return}catch(e){}
+ if(!keepBroken(store,raw))throw new Error("broken save not kept")}
 function readSlots(){
  let raw=null;
  try{raw=localStorage.getItem(SLOT_STORE);const o=JSON.parse(raw||"[]");
   if(Array.isArray(o))return Array.from({length:SLOT_COUNT},(_,i)=>isRecord(o[i])&&isRecord(o[i].data)?o[i]:null)}catch(e){}
- try{if(raw&&!localStorage.getItem(SLOT_STORE+"-broken"))localStorage.setItem(SLOT_STORE+"-broken",raw)}catch(e){}
+ if(raw)keepBroken(SLOT_STORE,raw);
  return Array(SLOT_COUNT).fill(null)}
-function writeSlots(list){localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
+function writeSlots(list){guardBroken(SLOT_STORE,Array.isArray);localStorage.setItem(SLOT_STORE,JSON.stringify(list))}
 function classProgress(c){return isRecord(c)&&!!(c.lit?.length||ABILITY_KEYS.some(key=>abilityOwned(key,c)||!c.abilityVersion&&c.relicOverride?.[key]===true)||isRecord(c.exp)&&Object.keys(c.exp).length||c.hero?.lv>1||c.hero?.xp>0||c.clues?.length||c.moonShards>0||c.equipment?.length||c.loot?.own?.length||c.loot?.scraps>0||Number.isFinite(c.boss)&&c.boss<100||c.quest?.pass===true||isRecord(c.quest)&&Object.values(c.quest).some(q=>isRecord(q)&&(q.talk||q.found?.length||q.pass||q.lose>0||worldProgress(q.world)))||castleProgress(c))}
 /* v85 大地圖：走到別的房間、啟用回音門、記下歇腳處、領過探索獎勵也算有進度 */
 function castleProgress(c){return isRecord(c.castle)&&!!progressCastle(c.castle,isRecord(c.quest)?c.quest:{})}
@@ -89,7 +96,7 @@ function readAuto(){
  try{raw=localStorage.getItem(AUTO_STORE)??localStorage.getItem(OLD_AUTO);const o=JSON.parse(raw??"null");
   if(isRecord(o)&&isRecord(o.data))return o}catch(e){}
  /* 讀不懂的自動存檔先留一份原文，之後的自動存檔才不會把它蓋掉 */
- try{const k=AUTO_STORE+"-broken";if(raw&&raw!=="null"&&localStorage.getItem(k)!==raw)localStorage.setItem(k,raw)}catch(e){}
+ if(raw&&raw!=="null")keepBroken(AUTO_STORE,raw);
  return null}
 function autoMarkNow(){const extra=typeof Castle!=="undefined"?Castle.autoMark(S):"";return [progressMark(),S.savedMark,S.resumeAt?.id,S.fromPass,extra].join("/")} /* 分區換房也要自動存 */
 let journalTimer=0,journalLast=-Infinity;
@@ -138,7 +145,7 @@ function flushAuto(note){
  if(!S.fromPass&&previous?.run!==S.run&&!hasProgress({...S,started:false}))return false;
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
- try{localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run,rev}));S.autoRev=rev;writeLive();autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
+ try{guardBroken(AUTO_STORE,o=>isRecord(o)&&isRecord(o.data));localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run,rev}));S.autoRev=rev;writeLive();autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
  catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
 /* 開新局或讀別格之前要不要先問：目前這局，或上次留在自動存檔的那一局，還沒存進紀錄格 */
 function atRisk(){const a=readAuto();return unsaved()||!!a&&!a.kept&&!(hasLive()&&a.run===S.run)}

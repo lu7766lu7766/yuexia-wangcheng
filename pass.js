@@ -65,18 +65,21 @@ const PASS_CITY_ROOMS=["bridge","court","square","belfry1","belfry2","belfry3","
 const PASS_CITY_MAIN=PASS_CITY_ROOMS.slice(0,15); /* 通關一定走過的（歇腳間不算） */
 /* 有機關的區：密語只帶得走其中一區的細節（區號＝這張表第幾個，從 1）。main＝通關一定走過的房間 */
 const PASS_HALL_ROOMS=["hall-1","hall-2","hall-3","hall-4","hall-5","hall-6","hall-7","hall-8","hall-9","hall-10","hall-r1","hall-r2","hall-r3","hall-r4"];
-const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10"];
-const PASS_SORT_ROOMS=["sort-1","sort-2","sort-3","sort-4","sort-5","sort-6","sort-7","sort-8","sort-9","sort-10"];
-const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10"];
+const PASS_MAP_ROOMS=["map-1","map-2","map-3","map-4","map-5","map-6","map-7","map-8","map-9","map-10","map-r1","map-r2","map-r3","map-r4"];
+const PASS_SORT_ROOMS=["sort-1","sort-2","sort-3","sort-4","sort-5","sort-6","sort-7","sort-8","sort-9","sort-10","sort-r1","sort-r2","sort-r3","sort-r4"];
+const PASS_REPLY_ROOMS=["reply-1","reply-2","reply-3","reply-4","reply-5","reply-6","reply-7","reply-8","reply-9","reply-10","reply-r1","reply-r2","reply-r3","reply-r4"];
 const passRooms=(prefix,n)=>Array.from({length:n},(_,i)=>prefix+"-"+(i+1));
 const PASS_CH1_ROOMS=["ch1-lift","ch1-fork","ch1-rest","ch1-ante","ch1-boss"];
 const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,keys:PASS_KEYS,chests:PASS_CHESTS,short:PASS_SHORT,rooms:PASS_CITY_ROOMS,main:PASS_CITY_MAIN},
  {id:"pro-02",name:"信使大廳",stage:"pro-02",flags:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short","hall-wall"],keys:[],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest","hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest"],short:{},
   /* 舊的短密語沒帶細節時，只推得出當時就有的那幾樣（v94 的裂牆與新寶箱不算拿過） */
   implied:{solved:["hall-2","hall-3","hall-4","hall-5","hall-ambush","hall-pipe","hall-7","hall-8","hall-short"],chests:["hall-post-chest","hall-lift-chest","hall-mist-chest"]},flagShort:{"hall-short":"trunk"},rooms:PASS_HALL_ROOMS,main:PASS_HALL_ROOMS.slice(0,9)},
- {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],keys:[],chests:["map-c1","map-c2","map-c3"],short:{},flagShort:{"trunk":"trunk"},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
- {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],keys:[],chests:["sort-vent-chest"],short:{},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
- {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],keys:[],chests:["reply-c1","reply-c2","reply-c3"],short:{},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)},
+ {id:"pro-03",name:"地圖室",stage:"pro-03",flags:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk","map-web","map-wall"],keys:[],chests:["map-c1","map-c2","map-c3","map-r1-chest","map-r2-chest","map-r3-chest","map-r4-chest","map-4-chest"],short:{},flagShort:{"trunk":"trunk"},
+  implied:{solved:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],chests:["map-c1","map-c2","map-c3"]},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
+ {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short","sort-wall"],keys:[],chests:["sort-vent-chest","sort-r1-chest","sort-r2-chest","sort-r3-chest","sort-r4-chest","sort-4-chest"],short:{},
+  implied:{solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],chests:["sort-vent-chest"]},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
+ {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short","reply-wall"],keys:[],chests:["reply-c1","reply-c2","reply-c3","reply-r1-chest","reply-r2-chest","reply-r3-chest","reply-r4-chest","reply-4-chest"],short:{},
+  implied:{solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],chests:["reply-c1","reply-c2","reply-c3"]},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)},
  /* v90 第 1 章。這幾區沒有「點亮」紀錄（stage 不會出現在 lit），有進度就一律帶細節 */
  {id:"ch1",name:"石骨迴廊",stage:"ch1",flags:["nameless"],keys:[],chests:[],short:{},rooms:PASS_CH1_ROOMS,main:PASS_CH1_ROOMS},
  {id:"ch1-stack",name:"疊石庭",stage:"ch1-stack",flags:["stack-2","stack-3","stack-4","stack-5","stack-6","stack-7","stack-8","stack-guard"],keys:[],chests:["stack-secret"],short:{},flagShort:{"stack-guard":"trunk"},rooms:passRooms("stack",10),main:passRooms("stack",9)},
@@ -153,6 +156,8 @@ function passCastleBits(c,city){
  const detail=(z,w)=>PASS_DETAIL.map(([key,table])=>Array.from({length:PASS_SLOTS[table]},(_,i)=>i<(z?.[table].length||0)&&w[key]?.includes(z[table][i])?"1":"0").join("")).join("");
  const blocks=differ.slice(1).map(z=>passBits(PASS_ZONES.indexOf(z)+1,4)+detail(z,save(z.id))).join("");
  const listed=new Set([...PASS_HUB.map(([z])=>z),...PASS_ZONES.map(z=>z.id)]);
+ /* v94 城門跑圖房放不進固定 16 格的房間表：走過的紀錄和新寶箱帶不走 */
+ if(cw.zones?.["pro-01"]?.seen?.some(id=>!PASS_CITY_ROOMS.includes(id))||cw.zones?.["pro-01"]?.chests?.some(id=>!PASS_CHESTS.includes(id)))lost.push("城門跑圖房走過的紀錄和新寶箱");
  for(const [id,w] of Object.entries(cw.zones||{}))if(!listed.has(id)&&w.seen?.length)lost.push("「"+(typeof Castle!=="undefined"&&Castle.zone(id)?.name||id)+"」走過的房間");
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};
@@ -207,7 +212,7 @@ function passCastleRead(ext,c,more="",abilities=false){
   const lit=c.lit.includes(z.stage),d=details.get(z);
   if(d)Object.assign(zone(z.id),d,{short:d.keys.map(k=>z.short[k]).filter(Boolean),here:z.id==="pro-01"&&!lit&&d.solved.includes("bridge")?"court":""});
   /* 通關但沒帶細節：照推得的狀態補齊（寶箱當作拿過，才不會重領） */
-  else if(lit)Object.assign(zone(z.id),{solved:[...z.flags],keys:[...z.keys],chests:[...z.chests],short:Object.values(z.short),seen:[...z.main]});
+  else if(lit){const base=passImplied(z,true);Object.assign(zone(z.id),{solved:[...base.solved],keys:[...base.keys],chests:[...base.chests],short:Object.values(z.short),seen:[...base.seen]})} /* v94：後來才加的旗標和寶箱（implied 沒列）不算拿過 */
   /* 捷徑旗標由解開的機關推回（沒有鑰匙的區） */
   for(const [flag,short] of Object.entries(z.flagShort||{}))if(zones[z.id]?.solved.includes(flag)&&!zones[z.id].short.includes(short))zones[z.id].short.push(short);
  }

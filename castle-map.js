@@ -389,6 +389,7 @@ const CastleMap=(()=>{
     for(const l of ordered){
       const sPorts=sidePorts(l.a.g,null,l.op?.dir),ePorts=sidePorts(l.b.g,null,l.opBack?.dir);
       let gPts=astarGutter(gr,sPorts,ePorts,usedEdge,usedNode);
+      if(gPts?.length===1)gPts=[gPts[0],gPts[0]]; /* 兩間房只碰到一個角：就在角上相接，不要繞外框 */
       if(!gPts||gPts.length<2){
         /* 理論上外圍環繞保證有路；真的找不到才走外框折線 */
         const ax=l.a.g.x+l.a.g.w/2,bx=l.b.g.x+l.b.g.w/2,oy=gr.minY;

@@ -108,24 +108,24 @@ test('吊橋外：掉下缺口救回不扣血；強風擋住狼衝與蝙蝠；�
   await page.evaluate(() => { battleScene.hp = 61; battleScene.mana = 33; T.put(890); });
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1510, null, { timeout: 15000 }); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => Math.abs(battleScene.hero.body.bottom - GROUND_Y) < 2), true, '走在橋面上');
-  const landed = await edge(page, 'ArrowRight', 'court');
-  assert.ok(landed >= 99 && landed <= 115, '落在吊橋側入口 ' + landed);
+  const landed = await edge(page, 'ArrowRight', 'rampart'); /* v94 吊橋右邊是城外棧道 */
+  assert.ok(landed >= 79 && landed <= 96, '落在吊橋側入口 ' + landed);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, Math.floor(battleScene.mana) >= 33, zoneWorld('pro-01').here, zoneWorld('pro-01').safe, zoneWorld('pro-01').seen]),
-    [61, true, 'court', 'toBridge', ['bridge', 'court']]);
+    [61, true, 'rampart', 'to-bridge', ['bridge', 'rampart']]);
   const back = await edge(page, 'ArrowLeft', 'bridge');
-  assert.ok(back <= 1527 && back >= 1510, '落在前庭側入口 ' + back);
+  assert.ok(back <= 1527 && back >= 1510, '落在棧道側入口 ' + back);
   assert.deepEqual(await page.evaluate(() => [battleScene.hp, battleScene.quest.done('bridge'), battleScene.grounds.length]), [61, true, 3], '橋一直是放下的');
   /* 大地圖沒有長廊：「返回」就是留在目前的房間 */
-  await edge(page, 'ArrowRight', 'court'); await page.evaluate(() => { battleScene.quest.old = true; leaveQuest(); });
-  await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old && battleScene.quest.key === 'court' && battleScene.hero?.body?.blocked.down);
-  assert.ok(await page.evaluate(() => battleScene.hero.x >= 99 && battleScene.hero.x <= 130));
+  await edge(page, 'ArrowRight', 'rampart'); await page.evaluate(() => { battleScene.quest.old = true; leaveQuest(); });
+  await page.waitForFunction(() => battleScene?.quest && !battleScene.quest.old && battleScene.quest.key === 'rampart' && battleScene.hero?.body?.blocked.down);
+  assert.ok(await page.evaluate(() => battleScene.hero.x >= 79 && battleScene.hero.x <= 120));
   /* 走到主幹再從地圖回城門：分區圖釋放、停在上次的房間 */
   await jump(page, 'trunk-hall', '');
   /* 底層大廳自己有通往別區的路口，霧牆圖是它要用的（z-cm-fogblob 由那張畫出來） */
   assert.deepEqual(await page.evaluate(() => { const mine = [...CastleMap.roomArt('trunk-hall').map(a => a[0]), 'z-cm-fogblob'];
     return battleScene.textures.getTextureKeys().filter(k => k.startsWith('z-') && !k.startsWith('z-cv-') && !mine.includes(k)); }), [], '離開城門就釋放分區圖');
-  await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'court');
-  assert.equal(await page.evaluate(() => Math.round(battleScene.hero.x)), 100);
+  await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'rampart');
+  assert.equal(await page.evaluate(() => Math.round(battleScene.hero.x)), 120);
 });
 
 for (const job of ['builder', 'mechanic', 'appraiser']) test('吊橋：' + job + ' 不變身、不二段跳就解得開', { timeout: 90000 }, async t => {
