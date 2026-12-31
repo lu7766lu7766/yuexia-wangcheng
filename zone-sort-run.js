@@ -25,7 +25,7 @@ function sortRunRooms(){
           glows:[[1690,560,0xff7a2a,5,.75],[660,560,0xff7a2a,2.4,.6],[2400,520,0xff9a4a,3,.28],[200,520,0xff9a4a,3,.28]]},
         {type:"run-course",id:"course",waves:[
           {zone:[2650,3000],mobs:[[2320,"clockwork"]]},
-          {zone:[1520,1800],mobs:[[1150,"imp"],[950,"clockwork"],[1000,"gargoyle"],[400,"skeleton"]]},
+          {zone:[1520,1800],mobs:[[1150,"imp"],[930,"clockwork",false,{top:160}],[1000,"gargoyle"],[400,"skeleton"]]},
           {zone:[640,900],mobs:[[330,"imp"],[180,"skeleton"]]}]},
         {type:"run-mover",id:"gear",x1:1850,x2:2040,top:470,to:{top:160},period:3,pause:1.3},
         candle("a",2900),candle("b",2820,250),candle("c",1680,160),candle("d",1290,160),candle("e",520),candle("f",80),

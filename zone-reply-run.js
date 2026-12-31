@@ -25,8 +25,8 @@ function replyRunRooms(){
           glows:[[1190,120,0xffc46a,3,.34],[250,520,0xffb45a,3,.3],[2350,520,0xffb45a,3,.3]]},
         {type:"run-course",id:"course",waves:[
           {zone:[200,450],mobs:[[760,"quill"]]},
-          {zone:[1100,1300],mobs:[[2300,"quill"],[2100,"inkslime"],[1760,"gargoyle"],[1700,"grimoire"]]},
-          {zone:[2100,2350],mobs:[[2460,"inkslime"],[1720,"grimoire"]]}]},
+          {zone:[1100,1300],mobs:[[1960,"quill",false,{top:160}],[2100,"inkslime"],[1760,"gargoyle"],[1700,"grimoire"]]},
+          {zone:[1680,1860],mobs:[[2070,"inkslime",false,{top:160}],[2320,"quill"]]}]},
         crumble("c1",950,1050,250),crumble("c2",1340,1440,250),crumble("c3",1340,1440,160),crumble("c4",1520,1620,160),
         candle("a",120),candle("b",840,360),candle("c",1220,160),candle("d",1560,360),candle("e",2160),
         decor("books",330),decor("books",2260),decor("candelabra",80),

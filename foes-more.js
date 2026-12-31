@@ -259,7 +259,7 @@ const MORE_STEP={
     const hover=()=>Phaser.Math.Clamp(h.body.bottom-S.foot-14,150,GROUND_Y-S.foot-10);
     if(!a){
       m.setAlpha(1);s.moreFace(m,dir);s.moreCycle(m,time,240);
-      const goal=gap<S.def.speed*9?h.x-dir*110:S.home+Math.sin(time/1300+S.phase)*80;
+      const goal=gap<S.def.speed*9?h.x-dir*(110+s.moreLine(m)):S.home+Math.sin(time/1300+S.phase)*80;
       s.moreSteer(m,s.moreClamp(m,goal),hover()+Math.sin(time/380+S.phase)*9,S.def.speed*slow,dt);
       if(gap<240&&s.moreReady(m,time))s.moreWind(m,dir,{},.62);
       return;
@@ -729,12 +729,23 @@ const MORE_SCENE={
     if(dir>0&&m.x>=hi-1||dir<0&&m.x<=lo+1){m.setVelocityX(0);return false}
     m.setVelocityX(dir*speed);return true;
   },
+  /* 同一側、差不多高、排在前面的同伴佔了多少位置。距離相近時照固定順序，不會互相搶位抖動 */
+  moreLine(m){
+    const h=this.hero,side=Math.sign(m.x-h.x)||1,gap=Math.abs(m.x-h.x);let n=0;
+    for(const o of this.mobs.getChildren()){
+      if(o===m||!o.more||o.getData("dead")||o.more.hang||o.more.pit||(Math.sign(o.x-h.x)||1)!==side||Math.abs(o.y-m.y)>90)continue;
+      const d=Math.abs(o.x-h.x)-gap;
+      if(Math.abs(d)<70?o.more.phase<m.more.phase||o.more.phase===m.more.phase&&d<0:d<0)n++;
+    }
+    return Math.min(n,3)*Math.min(64,m.more.bw*.85);
+  },
   /* 一般地面怪：看得到就靠近（停在 near），太遠就在原地附近走動 */
   moreChase(m,time,slow,{near,speed,frame}){
     const S=m.more,h=this.hero,dx=h.x-m.x,gap=Math.abs(dx),leash=m.elite?ELITE_RULE.leash:140;
     let move=0,v=speed;
     if(gap<S.sight&&(!m.elite||Math.abs(m.x-S.home)<leash)&&Math.abs(h.body.bottom-S.floor)<200){
-      move=gap>near?Math.sign(dx):0;this.moreFace(m,Math.sign(dx));
+      const line=this.moreLine(m),stop=near+line; /* 前面有同伴就排在牠後面，不疊成一團 */
+      move=gap>stop?Math.sign(dx):line&&gap<stop-16?-Math.sign(dx):0;if(gap<stop)v=speed*.7;this.moreFace(m,Math.sign(dx));
     }else{
       if(m.x<S.home-110)S.walk=1;else if(m.x>S.home+110)S.walk=-1;
       move=S.walk||(S.walk=S.phase%2<1?1:-1);v=speed*.42;this.moreFace(m,move);
