@@ -40,7 +40,7 @@ button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-
 /* 四態 */
 button:where(:not(.skill,.hud-ico,:disabled)):hover{filter:brightness(1.22) drop-shadow(0 3px 5px #000a)!important}
 button:where(:not(.skill,.hud-ico,.gear-card,.gear-lack,.slot,.job-card,.room)):focus-visible{outline:0!important;
- filter:brightness(1.18) drop-shadow(0 0 5px #ffe3a0) drop-shadow(0 0 1px #fff3cf)!important}
+ filter:brightness(1.06) drop-shadow(0 0 5px #ffe3a0) drop-shadow(0 0 1px #fff3cf)!important}
 :is(.gear-card,.gear-lack,.slot,.job-card,.room,.hud-ico):focus-visible{outline:2px solid #ffe3a0!important;outline-offset:1px!important}
 button:where(:not(.skill,.hud-ico,:disabled)):active{transform:translateY(2px)!important;filter:brightness(.8) drop-shadow(0 1px 1px #000)!important}
 button:where(:not(.skill,.hud-ico)):disabled{filter:grayscale(.85) brightness(.62)!important;opacity:1!important;cursor:default!important;text-shadow:none!important}
@@ -104,6 +104,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none!important;width:
 input[type=range]::-moz-range-thumb{width:30px!important;height:30px!important;border:0!important;background:var(--medal) center/100% 100% no-repeat!important;box-shadow:none!important}
 
 @media(prefers-reduced-motion:reduce){.ui-char-nav button,.ui-char-nav button::after{transition:none!important}}
+
+/* 有存檔的格子：字不要壓到石板的邊框 */
+.slot-list .slot:has(>.ui-face){padding:11px 12px!important}
+/* 頁籤用鍵盤選到時要看得見 */
+:is([role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.ls-mode-pill):focus-visible{outline:2px solid #ffe3a0!important;outline-offset:-3px!important}
 }
+
+/* 血條擋到往上的出口或主角時變淡（hud-fade.js） */
+#domHud{transition:opacity .2s}
+#domHud.see-through{opacity:.24}
 /* 手機窄欄：答案選項字多時換行，不要超出木牌 */
 [data-opt],[data-cat]{white-space:normal;overflow-wrap:anywhere}

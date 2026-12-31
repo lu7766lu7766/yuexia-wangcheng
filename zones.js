@@ -880,6 +880,7 @@ class ZoneRoom{
     Passage.detach(this);
     if(typeof Lantern!=="undefined"&&Lantern.room===this)Lantern.clear(); /* 換房就收掉 */
     if(typeof ResetKey!=="undefined")ResetKey.hide();
+    if(typeof HudFade!=="undefined")HudFade.sync(null);
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
     s.shardPickups=null;s.hallChest=null;
     this._world?.off("worldstep",this._onStep);
@@ -1773,6 +1774,7 @@ class ZoneRoom{
   look(){}
   update(time,dt){
     if(typeof ResetKey!=="undefined")ResetKey.sync(this);
+    if(typeof HudFade!=="undefined")HudFade.sync(this);
     const s=this.s,h=s.hero,b=h.body,calm=s.fxReduced;
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
@@ -1849,7 +1851,7 @@ class ZoneRoom{
 /* ===== v84 城門換房／v93 走得通的城／v95 拆掉電梯：井口是真的缺口，上下用石台往上跳、從地板口往下掉（資料在下面的 openings）。
    這裡只剩前庭自己的東西：井蓋，和鑰匙捷徑的樣子 ===== */
 const CITY_THINGS={court:{water:{type:"well",op:"water"}}};
-const zoneCityFlag=id=>zoneWorld(ZONES.stage).solved.includes(id);
+const zoneCityFlag=id=>!!zonePeek(ZONES.stage)?.solved?.includes(id); /* 只看不寫：別區問路時不能生出空的紀錄 */
 const zoneCityShort=id=>zoneWorld(ZONES.stage).short.includes(id);
 const CITY_EXTRA={court:[
   {type:"cut",id:"art-cut-tower",x:2300,op:"cut-tower",open:()=>zoneCityShort("tower"),flag:"cut-tower",label:"望塔的地板口打開了：以後從上面跳下來就回到前庭。"},

@@ -163,6 +163,7 @@ test('v94 介面：文字對比 ≥4.5（量實際畫面的底色）', { timeout
     const hide = await page.addStyleTag({ content: '*:not(#_):not(#__){color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;transition:none!important}[data-ico]::before,.hud-gem svg{opacity:0!important}' });
     const png = (await page.screenshot()).toString('base64');
     await hide.evaluate(x => x.remove());
+    if (process.env.DUMP) fs.writeFileSync(path.join(process.env.DUMP, name + '.png'), Buffer.from(png, 'base64'));
     const low = await page.evaluate(async ({ png, list }) => {
       const img = new Image(); img.src = 'data:image/png;base64,' + png; await img.decode();
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;

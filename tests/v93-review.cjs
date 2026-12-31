@@ -89,12 +89,30 @@ const solveFlags = (page, zone, flags, puzzleMap) => run(page, ([z, f, pm]) => {
   save(true);
 }, [zone, flags, puzzleMap]);
 
-test('往上的頂口都不在左上角的血條底下', async t => {
-  const page = await open(t);
-  const bad = await run(page, () => Object.keys(ZONES.rooms).flatMap(k => Castle.openings(k)
-    .filter(o => o.dir === 'up' && o.pass === 'hole' && o.x - (o.w || PASSAGE.width) / 2 < 160)
-    .map(o => `${k}.${o.id} x${o.x} w${o.w || PASSAGE.width}`)));
-  assert.deepEqual(bad, []);
+for (const mobile of [true, false]) test(`往上的頂口被左上角血條蓋住時，走近血條就變淡；受傷馬上恢復（${mobile ? '手機' : '桌機'}）`, { timeout: 180000 }, async t => {
+  const page = await open(t, { mobile });
+  /* 血條底下的頂口：全城掃一遍，不靠手寫名單 */
+  const under = await run(page, () => Object.keys(ZONES.rooms).flatMap(k => Castle.openings(k)
+    .filter(o => o.dir === 'up' && o.pass === 'hole' && o.x - (o.w || PASSAGE.width) / 2 < 160).map(o => [k, o.x])));
+  assert.ok(under.length >= 3, JSON.stringify(under));
+  const see = on => page.waitForFunction(on => document.getElementById('domHud').classList.contains('see-through') === on, on, { timeout: 6000 });
+  let covered = false;
+  for (const [room, x] of under) {
+    await enter(page, room, '');
+    await run(page, x => { const s = battleScene; s.mobs.clear(true, true); s.hero.setPosition(x + 150, GROUND_Y); s.syncHeroBody(); s.quest.lastX = s.hero.x; }, x);
+    const hit = await run(page, x => {
+      const c = battleScene.game.canvas.getBoundingClientRect(), r = $('domHud').getBoundingClientRect(), cam = battleScene.cameras.main, k = c.width / battleScene.scale.width, ky = c.height / battleScene.scale.height, l = c.left + (x - 75 - cam.scrollX) * k;
+      return l < r.right && c.top + (46 - cam.scrollY) * ky > r.top && r.bottom > c.top - cam.scrollY * ky;
+    }, x);
+    if (hit) await see(true); else { await page.waitForTimeout(250); await see(false); } /* 桌機的血條在天花板上面，沒擋到就不用變淡 */
+    covered = hit;
+  }
+  if (!mobile) return assert.equal(covered, false);
+  await run(page, () => { battleScene.hp -= 5; });
+  await see(false);
+  await see(true); /* 過一會又變淡 */
+  await enter(page, 'trunk-hall', 'to-east');
+  await see(false);
 });
 
 test('問別區的捷徑通了沒，不會生出空的分區紀錄、也不會被當成有沒存檔的進度', async t => {
