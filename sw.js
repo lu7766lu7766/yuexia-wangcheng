@@ -891,6 +891,7 @@ const OFFLINE_ASSETS = [
   "assets/hd96/bird.webp",
   "assets/hd96/bird-stand.webp",
   "assets/hd96/bird-window.webp",
+  "assets/hd96/field-post.webp",
   "assets/hd81/foe-gargoyle.webp",
   "assets/hd81/foe-grimoire.webp",
   "assets/hd81/foe-imp.webp",

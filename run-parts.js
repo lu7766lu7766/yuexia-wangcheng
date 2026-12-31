@@ -11,12 +11,13 @@ const RUN_BLADE={w:46,up:20,down:40};
 /* 正式道具圖（assets/hd94/props/）。下面的像素位置照同資料夾的 size.json 與原圖量好寫死 */
 const RUN_PROPS="assets/hd94/props/";
 const RUN_NEEDS={"run-crumble":["ledge","ledge-broken"],"run-mover":["lift"],"run-blade":["pendulum"],"run-spikes":["spikes"],"run-lamp":["chandelier"],"run-wall":["crack-wall","rubble-pile"]};
+const RUN_FILES={}; /* 別的檔案的零件要先載的圖：{零件名:[[圖名,路徑]…]} */
 const RUN_DECOR={brazier:[80,242],candelabra:[52,262],banner:[105,17],books:[122,165],"big-gear":[144,292],sarcophagus:[76,302]}; /* 對齊點：底邊中央或掛點 */
 /* 一間房要抓哪些道具圖（Castle.roomTextures 會一起載） */
 function runArtFiles(key){
   const d=typeof ZONES!=="undefined"&&ZONES.rooms[key];if(!d)return [];
   const names=new Set((d.things||[]).flatMap(t=>t.type==="run-decor"?[t.name]:RUN_NEEDS[t.type]||[]));
-  return [...[...names].map(n=>["run-art-"+n,RUN_PROPS+n+".webp"]),...(typeof birdArtFiles==="function"?birdArtFiles(key):[])];
+  return [...[...names].map(n=>["run-art-"+n,RUN_PROPS+n+".webp"]),...(d.things||[]).flatMap(t=>RUN_FILES[t.type]||[]),...(typeof birdArtFiles==="function"?birdArtFiles(key):[])];
 }
 const runArt=(s,name)=>s.textures.exists("run-art-"+name);
 /* 道具圖的一塊（原圖像素 crop），讓原圖的 (ox,oy) 這一點落在 (x,y)；沒載到回 null，零件改用程式畫的 */

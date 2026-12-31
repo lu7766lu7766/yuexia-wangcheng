@@ -48,10 +48,13 @@ function fieldShadePart(room,d){
   }};
 }
 /* {type:"field-frame",posts:[x…],top} 鷹架的直柱與繩索：看得出這幾層石台是搭在牆外的 */
+const FIELD_POST={key:"field-post",path:"assets/hd96/field-post.webp"};
+if(typeof RUN_FILES!=="undefined")RUN_FILES["field-frame"]=[[FIELD_POST.key,FIELD_POST.path]];
 function fieldFramePart(room,d){
-  const s=room.s;
-  for(const x of d.posts){
+  const s=room.s,art=s.textures.exists(FIELD_POST.key);
+  for(const [i,x] of d.posts.entries()){
     const h=GROUND_Y-d.top;
+    if(art){s.add.tileSprite(x,d.top,56,h*2,FIELD_POST.key).setOrigin(.5,0).setScale(.5).setTilePosition(0,i*137).setDepth(2.32);continue}
     s.add.rectangle(x,d.top,14,h,0x2b2119,1).setOrigin(.5,0).setDepth(2.32);
     s.add.rectangle(x-5,d.top,3,h,0x6d5438,.55).setOrigin(.5,0).setDepth(2.33);
     for(let y=d.top+60;y<GROUND_Y-20;y+=120)s.add.rectangle(x,y,22,9,0x8a734c,.8).setDepth(2.34);
