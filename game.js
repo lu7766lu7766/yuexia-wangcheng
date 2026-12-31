@@ -8680,7 +8680,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(hb){hb.setVisible(showHp).setAlpha(hpAlpha*.94).setPosition(m.x,barY)}
         if(hf){const pct=Math.max(0,Math.min(1,m.getData("hp")/(m.getData("maxhp")||40)));
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
-        const showWarn=m.elite?.act?m.elite.act.stage==="wind":time<(m.getData("telegraphUntil")||0);
+        const showWarn=foeWarns(m)&&(m.elite.act?m.elite.act.stage==="wind":time<(m.getData("telegraphUntil")||0)); /* 驚嘆號也只給菁英 */
         if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-(m.elite?44:20))}}
       if(this.time.now<m.getData("appearUntil")){m.setVelocityX(0);return}
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
@@ -8705,7 +8705,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
           const swing=m.swing=(m.swing||0)+1; /* 被打斷就換號，這一下不算（flinch.js） */
           m.setData("lastAtk", time);
           m.setData("telegraphUntil", time + atkDelay);
-          m.setTint(0xff8088);
+          if(foeWarns(m))m.setTint(0xff8088);
           m.play(m.getData("pre")+"-attack", true);
           m.setData("lockUntil", time + atkDelay + 140);
           this.time.delayedCall(atkDelay, () => {

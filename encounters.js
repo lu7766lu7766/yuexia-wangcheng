@@ -97,7 +97,7 @@ const encounterHp=roomKey=>1.2*((typeof Castle!=="undefined"&&ENCOUNTER_HP[Castl
 const MOB_TUNE={chase:480,speed:135,strike:118,hit:100,lunge:150,gap:650,dmg:11,orbKnock:.15,orbStun:40}; /* orb＝鑑定師的法球：只頓一下、退得少，怪會逼上來 */
 /* 最多兩隻同時預警，而且不在同一瞬間起手 */
 const WARN={most:2,gap:220};
-/* 遠距魔書：停在一段距離外，亮紅光後丟一發打得碎的咒彈 */
+/* 遠距魔書：停在一段距離外，書頁泛紫光後丟一發打得碎的咒彈 */
 const CASTER={near:170,far:380,shoot:430,wind:550,wait:2600,speed:230,dmg:7,walk:70};
 const ENCOUNTER_KINDS={sk:"skeleton",gr:"grimoire",ga:"gargoyle",im:"imp",bg:"boneguard",rb:"rollbug"};
 const encounterList=text=>text.split(" ").map(word=>{
@@ -184,7 +184,7 @@ if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.proto
     m.setFlipX(dir>0);
     if(adx>=110&&time>=(m.getData("shotAt")??(m.setData("shotAt",time+900),time+900))&&this.canWarn(m,time)){
       const end=time+CASTER.wind/slow;
-      m.setVelocityX(0).setTint(0xff8088);m.play(m.getData("pre")+"-attack",true);
+      m.setVelocityX(0).setTint(0xcfa8ff);m.play(m.getData("pre")+"-attack",true);
       m.setData({telegraphUntil:end,lockUntil:end,shotAt:time+CASTER.wait/slow});
       this.time.delayedCall(end-time,()=>{
         if(!m.active||m.getData("dead")||!m.body?.enable)return;

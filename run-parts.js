@@ -273,8 +273,8 @@ function runSpikesPart(room,d){
       }
     });
   }
-  /* 石座底下一條暗紅：走近以前就知道這裡會刺出東西 */
-  runBake(s,"run-g-warn-"+w,d.x1,top+9,[0,-2,w,4],g=>g.fillStyle(0xe5654f,.8).fillRect(0,-1.5,w,3)).setDepth(7.13);
+  /* 石座上一道冷光：走近以前就知道這裡會刺出東西 */
+  runBake(s,"run-g-warn-"+w,d.x1,top+9,[0,-2,w,4],g=>g.fillStyle(0x9fb4e6,.7).fillRect(0,-1.5,w,3)).setDepth(7.13);
   teeth.setDepth(7.1);
   const glint=base&&runPiece(s,"spikes",d.x1,sill,[cx,0,cut,82],[cx,82],k)?.setDepth(7.11).setBlendMode(Phaser.BlendModes.ADD).setAlpha(.45); /* 深色地面上也看得出尖刺 */
   const full=teeth.scaleY,point=teeth.y-tall;teeth.scaleY=0;glint?.setScale(k,0);

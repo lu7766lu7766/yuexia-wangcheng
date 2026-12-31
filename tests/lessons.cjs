@@ -379,7 +379,7 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
   assert.equal(state.buffActive, true);
   assert.equal(state.hpBarVis, true);
   assert.equal(state.hpBarWidth, 46);
-  assert.equal(state.warnVis, true);
+  assert.equal(state.warnVis, false, '一般小怪頭上不顯示驚嘆號，菁英以上才有');
   assert.match(state.goalText, /知識之力/);
   assert.equal(state.topic, '誰在向遠方要東西', '知識光環主題應與實際通關房間 pro-01 相符');
   assert.ok(state.fadeAlpha > 0 && state.fadeAlpha < 0.6, '血條在最後 500ms 應平滑淡出，目前 alpha=' + state.fadeAlpha);

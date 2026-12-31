@@ -80,7 +80,9 @@ function cycle(page, kind, dodge, elite = false) {
   return page.evaluate(([kind, cfg, dodge, elite]) => {
     const s = battleScene; T.clear(); T.place(cfg.hero);
     const m = T.spawn(kind, cfg.x, undefined, elite);
-    const stages = [], poses = new Set(); let hits = 0, hp = s.hp, dodged = false, started = false, windMs = 0, bang = false;
+    const stages = [], poses = new Set(); let hits = 0, hp = s.hp, dodged = false, started = false, windMs = 0, bang = false, red = 0;
+    const band = window.dangerBand, spot = window.dangerSpot; /* 紅色警告有沒有畫出來 */
+    window.dangerBand = (...a) => { red++; return band(...a); }; window.dangerSpot = (...a) => { red++; return spot(...a); };
     for (let i = 0; i < 1400; i++) {
       const a = m.more.a, stage = a?.stage;
       if (stage && stages.at(-1) !== stage) stages.push(stage);
@@ -96,7 +98,8 @@ function cycle(page, kind, dodge, elite = false) {
       if (started) m.setData('lastAtk', 1e12); /* 收招會重設冷卻，再壓回去 */
       if (started && !m.more.a && !s.foeShots.length) break;
     }
-    return { stages, poses: [...poses], hits, windMs, bang, names: m.more.def.names, left: s.foeShots.length };
+    window.dangerBand = band; window.dangerSpot = spot;
+    return { red, stages, poses: [...poses], hits, windMs, bang, names: m.more.def.names, left: s.foeShots.length };
   }, [kind, SETUP[kind], dodge, elite]);
 }
 
@@ -110,7 +113,7 @@ test('每種新怪：預備→出手→空檔，站著不動剛好挨一下，�
     if (stand.hits !== 1) bad.push(kind + ' 站著挨了 ' + stand.hits + ' 下 ' + info);
     if (run.hits !== 0) bad.push(kind + ' 跑開還是挨打 ' + info);
     if (stand.poses.length < 3) bad.push(kind + ' 姿勢太少 ' + stand.poses);
-    if (!stand.bang) bad.push(kind + ' 預備時沒有驚嘆號');
+    if (stand.bang || stand.red) bad.push(kind + ' 是一般小怪，不該有紅色警告或驚嘆號');
     if (stand.windMs < 380) bad.push(kind + ' 預備太短 ' + stand.windMs);
     if (stand.left || run.left) bad.push(kind + ' 投射物沒清掉');
   }

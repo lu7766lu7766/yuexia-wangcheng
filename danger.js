@@ -2,6 +2,8 @@
 /* v94 危險預告的畫法（守衛、菁英、小怪共用一套）。
    範圍和以前的紅色長方形一模一樣，只改長相：紅光從地面往上淡、地上冒出荊棘、箭頭順著攻擊方向流動。
    k＝0～1，越接近出手越亮。全部只用畫線與填色，不需要新圖檔。 */
+/* 使用者 2026-12-31：平常關卡不要紅色警告，菁英以上才有。一般小怪靠蓄力姿勢與聲音看出來要出手。 */
+const foeWarns=m=>!!m?.elite;
 const DANGER={deep:0x8e0f28,red:0xff2d45,rim:0xff9a86,hot:0xffe0cc,thorn:0x3a0713,thornLit:0xd2334a};
 /* 上下漸層；沒有 WebGL 的瀏覽器改畫幾條由淡到濃的色帶 */
 function dangerFade(g,x,y,w,h,top,bottom,aTop,aBottom){

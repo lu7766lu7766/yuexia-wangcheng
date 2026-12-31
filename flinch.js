@@ -36,7 +36,7 @@ const FLINCH_SCENE={
       const stage=m.stoneAct?.stage;
       this.time.delayedCall(FLINCH.wince,()=>{if(stage&&m.active&&!m.getData("dead")&&m.stoneAct?.stage===stage)this.foeAct(m,stage)});
     }else this.time.delayedCall(FLINCH.wince,()=>{ /* 舊怪的出手在計時器上照常打出來，只把姿勢換回去 */
-      if(m.active&&!m.getData("dead")&&m.swing===swing&&this.time.now<m.getData("lockUntil")){m.setTint(0xff8088);m.play(pre+"-attack",true)}
+      if(m.active&&!m.getData("dead")&&m.swing===swing&&this.time.now<m.getData("lockUntil")){if(foeWarns(m))m.setTint(0xff8088);m.play(pre+"-attack",true)}
     });
   },
   flinchMore(m,face,now){

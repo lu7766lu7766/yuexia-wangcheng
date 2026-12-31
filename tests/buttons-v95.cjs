@@ -1,0 +1,75 @@
+/* v95 按鈕重新設計（T-58）與選單方向鍵：每個畫面、每顆看得到的按鈕都不是網頁方塊；方向鍵走得到、按下有聲音。 */
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const ROOT = path.join(__dirname, '..');
+const VIEW = { pc: { viewport: { width: 1280, height: 720 } }, phone: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, ipad: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } };
+
+async function open(t, dev) {
+  const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
+  const page = await (await browser.newContext({ ...VIEW[dev], serviceWorkers: 'block' })).newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); t.after(() => assert.deepEqual(errors, []));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
+    const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+  });
+  await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
+  return page;
+}
+/* 看得到的按鈕：用了 v95 的材質（鐵牌、銅牌、石板、圓章、遊標），或是純文字的選單列與頁籤；字不能跑出按鈕 */
+const audit = (page, where) => page.evaluate(where => {
+  const bad = [];
+  for (const b of document.querySelectorAll('button')) {
+    const r = b.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || b.closest('.touch,#ch1BoardModal') || getComputedStyle(b).visibility === 'hidden') continue;
+    const s = getComputedStyle(b), gem = b.querySelector('.hud-gem'), name = where + '：' + (b.id || b.className) + '「' + b.textContent.trim().slice(0, 10) + '」';
+    const art = /hd95\/ui\//.test(s.borderImageSource + s.backgroundImage + (gem ? getComputedStyle(gem).backgroundImage : ''));
+    const plain = b.matches('.ui-char-nav *,[role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.key-ico,.job,.room');
+    if (!art && !plain) bad.push(name + ' 還是舊方塊');
+    if (plain && b.matches('.ui-char-nav *,[role=tab]') && s.borderTopWidth !== '0px') bad.push(name + ' 還有方框');
+    if (b.scrollWidth > b.clientWidth + 3 && s.overflow !== 'hidden') bad.push(name + ' 字超出按鈕 ' + b.scrollWidth + '>' + b.clientWidth);
+  }
+  return bad;
+}, where);
+
+for (const dev of Object.keys(VIEW))
+  test(dev + '：每個畫面的按鈕都換成新的材質，字放得下', { timeout: 120000 }, async t => {
+    const page = await open(t, dev), bad = [];
+    const look = async (where, on, off) => { if (on) await page.evaluate(on); await page.waitForTimeout(260); bad.push(...await audit(page, where)); if (off) await page.evaluate(off); };
+    await look('主選單');
+    await look('說明', () => toggleHelp(true), () => toggleHelp(false));
+    await look('教師', () => openTeacher(), () => closeTeacher());
+    await look('選角', () => showSelect());
+    await page.evaluate(() => { FOES.off = true; S.tutorialDone = true; pickJob('mechanic'); startGame(); });
+    await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 40000 });
+    await look('遊戲中');
+    await look('選單', () => openMenu(), () => closeMenu());
+    await look('設定', () => openSettings(), () => closeSettings());
+    await look('存檔', () => openSlots('save'), () => closeSlots());
+    await look('地圖', () => openTools('map'), () => closeTools());
+    await look('裝備', () => openTools('equip'), () => closeTools());
+    await look('線索', () => { openTools('tools'); toolsTab('clues'); }, () => closeTools());
+    await look('信紙', () => document.getElementById('letterOpen')?.click(), () => document.querySelector('[data-act=close]')?.click());
+    for (const [room, i] of await page.evaluate(() => Object.entries(QUEST_ROOMS).flatMap(([k, r]) => { try { return questPages(r).map((q, i) => [k, i]); } catch (e) { return []; } })))
+      await look('守衛題 ' + room + '-' + i, `(()=>{const r=QUEST_ROOMS[${JSON.stringify(room)}],q=questPages(r)[${i}];QuestUi.quiz(QUEST_QUIZ[q.type||'sort'].deal(q,0,[],[],[]),{quiz:q,room:r,pageIndex:0,pageTotal:1,pick(){},submit(){},leave(){}})})()`, () => QuestUi.close());
+    assert.deepEqual(bad, []);
+  });
+
+test('方向鍵在選單裡移動遊標、到底繞回來；人不會跟著走；按下按鈕有聲音；戰鬥中不插手', { timeout: 90000 }, async t => {
+  const page = await open(t, 'pc'), at = () => page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim());
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); assert.equal(await at(), 'btnLoad');
+  await page.keyboard.press('ArrowUp'); assert.equal(await at(), 'btnNew');
+  await page.evaluate(() => { showSelect(); FOES.off = true; S.tutorialDone = true; pickJob('mechanic'); startGame(); });
+  await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 40000 });
+  const x = await page.evaluate(() => { window.cues = []; const keep = playSfx; window.playSfx = (k, o) => { cues.push(k); return keep(k, o); }; openMenu(); return battleScene.hero.x; });
+  assert.equal(await at(), 'menuResume');
+  const seen = [];
+  for (let i = 0; i < 11; i++) { await page.keyboard.press('ArrowDown'); seen.push(await at()); }
+  assert.equal(seen[0], 'menuSave'); assert.ok(seen.includes('menuResume'), '到底要繞回第一項：' + seen);
+  assert.equal(new Set(seen).size, 11, '每一項都走得到：' + seen);
+  assert.equal(await page.evaluate(() => battleScene.hero.x), x, '選單開著時人不可以走');
+  assert.ok(await page.evaluate(() => cues.includes('ui-click')), '移動遊標要有聲音');
+  await page.evaluate(() => { cues.length = 0; document.getElementById('menuResume').click(); });
+  assert.ok(await page.evaluate(() => cues.includes('ui-click')), '按下要有聲音');
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(x => battleScene.hero.x > x + 20, x); await page.keyboard.up('ArrowRight');
+  assert.equal(await page.evaluate(() => MenuNav.scope()), null);
+});

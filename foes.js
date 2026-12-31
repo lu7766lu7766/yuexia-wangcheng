@@ -180,10 +180,12 @@ const FOE_SCENE={
     a.age+=dt*slow;
     if(a.stage==="wind"){
       const g=this.eliteG||=this.add.graphics().setDepth(8.7),p=Math.min(1,a.age/d.wind);
-      this.eliteDrawn=true;
-      const from=m.x-24*a.dir,to=a.end+d.front*a.dir;
-      g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),GROUND_Y-9,Math.abs(to-from),10);
-      g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,GROUND_Y-10,to,GROUND_Y-10);
+      if(foeWarns(m)){
+        this.eliteDrawn=true;
+        const from=m.x-24*a.dir,to=a.end+d.front*a.dir;
+        g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),GROUND_Y-9,Math.abs(to-from),10);
+        g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,GROUND_Y-10,to,GROUND_Y-10);
+      }
       if(a.age<d.wind)return;
       a.age=0;a.stage="go";a.lastX=m.x;
       m.setData("telegraphUntil",0);

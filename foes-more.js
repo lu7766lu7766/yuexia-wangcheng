@@ -56,7 +56,7 @@ const MORE_FOES={
   snakehead:{name:"石蛇首",height:72,body:[54,52],hp:18,dmg:8,speed:96,fly:true,css:"#ffe2a0",color:0xd8b27a,xp:[5,9],loot:"imp",
     names:["float","curl1","curl2","glow","scream","spin","hurt","fall"],
     pose:{walk:["float","curl1","float","curl2"],idle:["float"],wind:["glow"],go:["scream"],rest:["spin"]},
-    hint:"石蛇首飛到低處時打。眼睛亮起來就退出紅圈。"},
+    hint:"石蛇首飛到低處時打。眼睛亮起來就退開。"},
   rubble:{name:"碎石魔像",height:162,body:[92,128],hp:90,dmg:14,speed:32,css:"#ffcfaa",color:0xf6a266,xp:[8,22],loot:"gargoyle",
     names:["idle","walk1","walk2","raise","slam","guard","hurt","fall"],
     pose:{walk:["walk1","idle","walk2","idle"],idle:["idle"],wind:["raise"],go:["slam"],rest:["guard"]},
@@ -626,6 +626,7 @@ const MORE_SCENE={
   moreDmg(m){const S=m.more;return S.small?5:m.elite?Math.max(m.elite.dmg,Math.round(S.def.dmg*1.2)):S.def.dmg},
   /* ---- 每幀 ---- */
   stepMoreFoe(m,time,dt,slow){
+    this.moreLoud=foeWarns(m); /* 紅色預警只給菁英（danger.js） */
     const S=m.more;
     if(S.born&&time-S.born>=380){S.born=0;m.setData("untouchable",false)}
     const sh=m.getData("shadow");
@@ -653,7 +654,8 @@ const MORE_SCENE={
   /* 停格、挨打的那幾幀招式不往前走，但預警要留在畫面上 */
   moreRedraw(m,S){
     if(S.hang)this.moreThread(m,S,m.y-S.def.height*.42);
-    if(S.a?.stage!=="wind")return;
+    this.moreLoud=foeWarns(m);
+    if(S.a?.stage!=="wind"||!this.moreLoud&&!S.hang)return;
     const p=Math.min(1,S.a.age/600);
     this.moreSpot(m.x,(S.perch?S.perch.top:GROUND_Y)+2,44,p);
   },
@@ -836,22 +838,26 @@ const MORE_SCENE={
   },
   /* 這一隻比一般體型大多少（菁英、小墨水怪） */
   moreSize(m){return m.more.foot*2/m.more.def.height},
-  /* ---- 預警（紅色＝會打到的地方，越接近出手越深） ---- */
+  /* ---- 預警（紅色＝會打到的地方，越接近出手越深）。只有菁英畫紅色；一般小怪從上面掉下來時，地上只有影子 ---- */
   moreG(){this.eliteDrawn=true;return this.eliteG||=this.add.graphics().setDepth(8.7)},
   moreBand(x0,x1,floor,p,high=10){
+    if(!this.moreLoud)return;
     const g=this.moreG(),w=Math.abs(x1-x0),l=Math.min(x0,x1);
     dangerBand(g,l,floor-Math.max(high,10),w,Math.max(high,10)+1,.15+.75*p);
   },
   moreSpot(x,y,rx,p){
     const g=this.moreG();
+    if(!this.moreLoud){g.fillStyle(0x05060f,.16+.34*p).fillEllipse(x,y,rx*(1.1+.7*p),12+6*p);return}
     dangerSpot(g,x,y,rx,20,p);
   },
   moreAim(x0,y0,x1,y1,p){
+    if(!this.moreLoud)return;
     const g=this.moreG(),len=Math.hypot(x1-x0,y1-y0),ux=(x1-x0)/(len||1),uy=(y1-y0)/(len||1);
     g.lineStyle(2.5,0xff6a7c,.3+.55*p);
     for(let d=8;d<len;d+=30)g.lineBetween(x0+ux*d,y0+uy*d,x0+ux*Math.min(len,d+15),y0+uy*Math.min(len,d+15));
   },
   moreRing(x,y,r,p){
+    if(!this.moreLoud)return;
     const g=this.moreG();
     g.fillStyle(0xff2d45,.08+.16*p).fillCircle(x,y,r);g.lineStyle(3,0xffd0d6,.45+.5*p).strokeCircle(x,y,r);
     g.lineStyle(2,0xff8090,.5).strokeCircle(x,y,r*p);

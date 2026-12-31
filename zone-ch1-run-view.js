@@ -226,9 +226,8 @@
       return {g,shadow,y:0,v:0,live:false};
     };
     const rocks=[0,1,2].map(rock);
-    const warn=s.add.graphics().setDepth(6.91); /* 落點與上方那一柱，和守衛招式同一套預告（danger.js） */
     let clock=d.period-1,stage="rest";
-    const hide=()=>{warn.clear();for(const r of rocks){r.live=false;r.g.setVisible(false);r.shadow.setVisible(false)}};
+    const hide=()=>{for(const r of rocks){r.live=false;r.g.setVisible(false);r.shadow.setVisible(false)}};
     const hurt=()=>{
       const now=s.time.now,h=s.hero;
       if(s.dead||s.ended||now<s.invulnUntil||s.wolfSafe?.())return;
@@ -253,8 +252,7 @@
           if(body)s.tweens.add({targets:body,y:F-46,duration:STOMP.warn*900,ease:"Sine.out"});
         }else if(stage==="warn"){
           const k=Math.min(1,clock/STOMP.warn);
-          warn.clear();
-          for(const r of rocks){r.shadow.setScale(1+k*3.4,1+k*1.4);dangerColumn(warn,r.g.x-26,150,52,F-150,k*.3);dangerSpot(warn,r.g.x,F+3,46,20,k)}
+          for(const r of rocks)r.shadow.setScale(1+k*3.4,1+k*1.4); /* 一般機關不畫紅色警告：越來越大的影子就是落點 */
           if(clock<STOMP.warn)return;
           stage="fall";
           for(const r of rocks){r.live=true;r.y=STOMP.top;r.v=160;r.g.setVisible(true).setAngle(0)}
@@ -263,12 +261,11 @@
           if(body)for(const dx of [-150,150])s.fxDust(d.x+dx,F+4,2.2,.8);
         }else{
           let live=false;
-          warn.clear();
           for(const r of rocks){
             if(!r.live)continue;
             r.v+=STOMP.gravity*sec;r.y+=r.v*sec;r.g.setPosition(r.g.x,r.y);r.g.angle+=sec*260;
             if(runTouch(s,r.g.x-28,r.g.x+28,r.y-26,r.y+20))hurt();
-            if(r.y<F-14){dangerSpot(warn,r.g.x,F+3,46,20,1);live=true;continue}
+            if(r.y<F-14){live=true;continue}
             r.live=false;r.g.setVisible(false);r.shadow.setVisible(false);
             s.fxDust(r.g.x,F+2,1.4,.85);s.fxBurst(r.g.x,F-8,{n:8,speed:[40,170],grav:900,colors:[0x8a7460,0x5a4634,0xc2a888],blend:"NORMAL",ttl:[300,620],scale:1.2});
             if(Math.abs(s.hero.x-r.g.x)<640)playSfx("hit",{light:true});

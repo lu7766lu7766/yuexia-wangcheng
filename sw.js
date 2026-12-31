@@ -98,7 +98,17 @@ const PRECACHE = [
   "lore.js?v=95",
   "ui-v94.css?v=95",
   "ui-v94.js?v=95",
+  "ui-v95.css?v=95",
+  "menu-nav.js?v=95",
   "assets/hd94/ui/art.css?v=95",
+  "assets/hd95/ui/cursor.webp",
+  "assets/hd95/ui/medal.webp",
+  "assets/hd95/ui/plate-brass-s.webp",
+  "assets/hd95/ui/plate-brass.webp",
+  "assets/hd95/ui/plate-iron-s.webp",
+  "assets/hd95/ui/plate-iron.webp",
+  "assets/hd95/ui/tile-gold.webp",
+  "assets/hd95/ui/tile.webp",
   "treasure.js?v=95",
   "manifest.webmanifest?v=95",
   "assets/phaser.min.js?v=95",
@@ -1404,7 +1414,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
-  if (/\/(style\.css|danger\.js|sharp\.js|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|hats\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|zone-city-run\.js|puzzle-rails\.js|zone-map\.js|zone-map-run\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-b-parts\.js|zone-sort-run\.js|puzzle-gates\.js|zone-reply\.js|zone-reply-run\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js|thief-slash\.js|story\.css|story\.js|treasure\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|zone-ch1-teach\.js|lantern\.js)$/.test(url.pathname)) {
+  if (/\/(style\.css|danger\.js|sharp\.js|prologue\.js|music\.js|jobs\.js|world\.js|foes\.js|lesson\.js|gear\.js|hats\.js|level\.js|teacher\.js|slots\.js|pass\.js|qr\.js|gates\.js|quest-rooms\.js|quest-foes\.js|quest\.js|castle\.js|castle-grid\.js|zones\.js|passage\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|zone-hall-run\.js|zone-city-run\.js|puzzle-rails\.js|zone-map\.js|zone-map-run\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-b-parts\.js|zone-sort-run\.js|puzzle-gates\.js|zone-reply\.js|zone-reply-run\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|castle-map\.js|proof\.js|game\.js|boss\.js|scene\.js|intro\.js|pwa\.js|ui-v94\.js|ui-v94\.css|ui-v95\.css|menu-nav\.js|manifest\.webmanifest|carry\.js|zone-ch1\.js|puzzle-stack\.js|zone-stack\.js|boss-nameless\.js|quest-giant\.js|puzzle-giant\.js|zone-giant-view\.js|zone-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|ch1-common\.js|lore\.js|foes-more-art\.js|foes-more\.js|barrier\.js|sfx-world\.js|ambience\.js|encounters\.js|hurtbox\.js|savelamp\.js|herodown\.js|thief-slash\.js|story\.css|story\.js|treasure\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|zone-ch1-teach\.js|lantern\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {
