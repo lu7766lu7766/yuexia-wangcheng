@@ -28,7 +28,7 @@ async function go(page, key) {
   /* 每一格記下礦車在哪；車頭那張是載人時的前擋板，不算 */
   await page.evaluate(() => {
     const s = battleScene; window.cartNow = () => s.children.list.find(o => o.active && o.depth === 7.2 && /^m-cart/.test(o.texture?.key || ''));
-    window.track = []; s.events.off('postupdate', window.trackStep); window.trackStep = () => { const c = cartNow(); if (c) track.push([c.x, c.y]); }; s.events.on('postupdate', trackStep);
+    window.track = []; if (window.trackStep) s.events.off('postupdate', window.trackStep); window.trackStep = () => { const c = cartNow(); if (c) track.push([c.x, c.y]); }; s.events.on('postupdate', trackStep);
   });
 }
 const calm = page => page.waitForFunction(() => !battleScene.quest.puzzle.host.running && battleScene.quest.phase !== 'scene', null, { timeout: 15000 });
@@ -72,6 +72,22 @@ test('車子還在回來就按發車：記著，一到站就出發；半路走�
   await page.evaluate(() => battleScene.quest.puzzle.host.act('recall')); await page.waitForTimeout(150);
   await go(page, 'map-3'); await go(page, 'map-2');
   assert.deepEqual(await page.evaluate(() => [cartNow().x, cartNow().y]), dock);
+});
+
+/* 驗收 2027-01-01：走錯房間要叫兩次車，第二次叫的時候車還在路上，不可以跳到中轉站；車停在外面時離房再進，車要還在那一站 */
+test('第 4 房連叫兩次、車在外面時離房再進：車子都接著跑，不跳', { timeout: 120000 }, async t => {
+  const page = await open(t); await go(page, 'map-4');
+  const act = a => page.evaluate(a => battleScene.quest.puzzle.host.act(a), a), seat = () => page.evaluate(() => [Math.round(cartNow().x), Math.round(cartNow().y)]);
+  const dock = await seat();
+  await act('launch1'); await calm(page); await act('launch2'); await calm(page); await parked(page);
+  assert.equal(await page.evaluate(() => battleScene.quest.puzzle.host.state.cart), 'room', '要先走錯房間');
+  const out = await seat();
+  await go(page, 'map-3'); await go(page, 'map-4');
+  assert.deepEqual(await seat(), out, '再進來車還停在那一站');
+  await page.evaluate(() => { track.length = 0; }); await act('recall'); await page.waitForTimeout(250); await act('recall');
+  await page.waitForTimeout(300); await parked(page);
+  const jump = await page.evaluate(() => Math.max(...track.slice(1).map((p, i) => Math.hypot(p[0] - track[i][0], p[1] - track[i][1]))));
+  assert.ok(jump < 130, '車子跳了 ' + jump); assert.deepEqual(await seat(), dock);
 });
 
 /* 使用者 2027-01-01：「回車鈴跟發車通常都很近，畫面已經很擠」→ 合成一支桿子 */

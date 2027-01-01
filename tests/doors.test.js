@@ -145,7 +145,7 @@ test('近門遲滯、搖桿斜向不誤觸、推薦與 Boss 5/5 都同步', {tim
   await waitMark(p, 'shut');
   await gesture(p, 'pointerdown', 150, 270);
   await gesture(p, 'pointermove', 150, 218);
-  assert.match(await p.locator('#tutorialMsg').textContent(), /🔒/);
+  await p.waitForFunction(() => /🔒/.test($('tutorialMsg').textContent), null, { timeout: 5000 });
   await gesture(p, 'pointerup', 150, 218);
 
   await p.evaluate(() => showMap());
