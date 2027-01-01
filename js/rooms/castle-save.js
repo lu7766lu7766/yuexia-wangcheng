@@ -39,7 +39,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       safe:id(w.safe),
       solved:castleList(w.solved,z.solved),
       keys:castleList(w.keys,z.keys),
-      chests:castleList(w.chests,z.chests),
+      chests:castleChests(w.chests,z.chests),
       short:castleList(w.short,z.shorts),
       seen:castleList(w.seen,roomIds),
       log:castleLog(w.log)
@@ -109,7 +109,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       safe:a.here?a.safe:(a.safe||b.safe),
       solved:union(a.solved,b.solved,solvedAllow),
       keys:union(a.keys,b.keys,keyAllow),
-      chests:union(a.chests,b.chests,chestAllow),
+      chests:castleChests([...(a.chests||[]),...(b.chests||[])],chestAllow),
       short:union(a.short,b.short,shortAllow),
       seen:union(a.seen,b.seen,seenAllow),
       log

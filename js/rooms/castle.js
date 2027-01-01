@@ -63,6 +63,9 @@ const castleList=(v,allow)=>{
   }
   return out;
 };
+/* 寶箱紀錄：地圖編輯器加的寶箱和道具（edit- 開頭）不在各區的清單裡，照樣要留著，不然重開又拿得到一次。
+   不放進區的清單，「寶箱全開」的計算和地圖圖示才不會被它影響。 */
+const castleChests=(v,allow)=>castleList(v).filter(x=>!allow||allow.includes(x)||/^edit-(chest|item)-[a-z0-9]{1,12}$/.test(x));
 const castleCount=v=>Number.isInteger(v)&&v>0?Math.min(v,99999):0;
 const castleLog=raw=>{
   const out={};

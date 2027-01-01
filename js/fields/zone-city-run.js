@@ -55,6 +55,7 @@ function runCachePart(room,d){
       if(locked()){room.say0("箱子扣著。把這一間的機關解開，它才打得開。");return}
       zoneWorld(room.zoneId).chests.push(d.id);if(s.textures.exists(OPEN))im.setTexture(OPEN).setScale(66/im.height);
       playCue("loot-get");if(typeof zoneSfx==="function")zoneSfx("chest-open");s.fxRing(d.x,base-40,0xffd98a,1.6);s.fxPillar(d.x,.8);
+      if(d.loot){editLootGive(s,d.loot,d.x,base);return} /* 地圖編輯器設的內容（edit-loot.js） */
       s.heal(Math.round(s.maxhp*.3),false);S.loot.scraps=Math.min(PASS_LIMIT,S.loot.scraps+CITY_CACHE_SCRAPS);save(true);
       s.floatText(d.x,base-90,"鍛造碎片 +"+CITY_CACHE_SCRAPS,"#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
     }};

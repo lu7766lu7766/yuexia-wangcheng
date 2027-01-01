@@ -46,7 +46,7 @@ const TERRAIN={
 /* 只有這些要踩在地上；會飛的、住在坑裡的魚人、站高處的弩手，缺口挖到不算問題 */
 const WALKERS=/^(skeleton|boneguard|rollbug|hound|clockwork|mimic|inkslime|quill|rubble)$/;
 /* 擺在地上、缺口挖到就會浮起來的東西：看起來只是擺飾的提醒就好 */
-const SOFT=/^(candle|run-decor|b-scrap)$/;
+const SOFT=/^(candle|run-decor|b-scrap|edit-item)$/;
 /* 不必踩在石台上的怪：會飛的、住在坑裡的魚人 */
 const FLYERS=/^(imp|grimoire|gargoyle|raven|ghost|snakehead|merman)$/;
 /* 二段跳在地圖室 map-6 才拿到：在那之前走得到的地方，只有二段跳上得去＝走不通（紅）；之後的區只提醒（黃） */
@@ -56,9 +56,9 @@ const LATER="（這一區還拿不到二段跳）";
 const NOT_PLACED=/^(run-(course|veil|abyss|webs|stars|peek|lamp|blade|mover|crumble)|b-mood|c1-(mood|theme|stomp))$/;
 const THING_NAME={"run-crumble":"崩落石台","run-mover":"移動台","run-spikes":"地刺","run-blade":"擺錘刀","run-lamp":"吊燈","run-wall":"裂牆","run-decor":"擺設",
   "b-belt":"輸送帶","b-steam":"蒸汽口","b-scrap":"廢齒輪",candle:"蠟燭","bird-post":"鳥架","bird-gate":"石門","run-tablet":"畫板","run-note":"手記",
-  "zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
+  "edit-chest":"寶箱","edit-item":"道具","zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
 const nameOf=type=>THING_NAME[type]||(CHEST.test(type)?"寶箱":thingLabel(type));
-const thingLabel=type=>CHEST.test(type)?"寶箱":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
+const thingLabel=type=>CHEST.test(type)?"寶箱":type==="edit-item"?"道具":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
   /tablet|note|ruin|title$/.test(type)?"石板":/stone|title-block/.test(type)?"石塊":/bell/.test(type)?"鐘":/hourglass/.test(type)?"沙漏":/mirror/.test(type)?"鏡子":/valve|sluice/.test(type)?"水閥":
   /lamp|light/.test(type)?"燈":/lift/.test(type)?"升降台":/door|gate/.test(type)?"門":"機關";
 
@@ -99,7 +99,10 @@ const MapCheck={
       if(w.mobs.length<PACK.wave[0]||w.mobs.length>PACK.wave[1])add("mob-wave",name+"有 "+w.mobs.length+" 隻，一波要 "+PACK.wave.join("～")+" 隻。"+(w.mobs.length>PACK.wave[1]?"請拿掉幾隻，或改加到別的波。":"請再加幾隻。"),{x:mid,top:200,mob:{wave:n}});
       else if(w.mobs.filter(m=>Math.abs(m.x-mid)>PACK.near).length<PACK.wave[0])add("mob-near",name+"的怪站得離出現區中間太近，走進來時不會出現（至少兩隻要站遠一點）。",{x:mid,top:200,mob:{wave:n}});
       for(const m of w.mobs){
-        if(ctx.foes&&!ctx.foes.includes(m.kind))say("mob-kind",m,"不能用，這間沒有載入這種怪");
+        /* 任何怪種都能放（套用時會補載圖）；只有遊戲裡根本沒有的才擋 */
+        if(!MOB_NAME[m.kind]||ctx.art&&!ctx.art(m.kind))say("mob-kind",m,"不能用，遊戲裡沒有這種怪的圖");
+        const picky=this.habitat(ctx,m);
+        if(picky)out.push({level:"yellow",code:"mob-habitat",room:ctx.key,...at(m),tag:[n,m.i,m.x,m.kind].join(","),text:name+"的"+MOB_NAME[m.kind]+picky+"（x="+m.x+"）。"});
         if(m.x<PACK.edge||m.x>ctx.width-PACK.edge)say("mob-outside",m,"跑出房間了");
         /* 遊戲不會把怪生在人的旁邊（run-course：200 以內略過）：從哪一頭走進來會少這一隻，逐隻講 */
         const L=Math.abs(m.x-w.zone[0])<=PACK.near,R=Math.abs(m.x-w.zone[1])<=PACK.near;
@@ -115,6 +118,34 @@ const MapCheck={
     });
     return out;
   },
+  /* 有些怪要有特定的地方才像樣：不擋，只提醒 */
+  habitat(ctx,m){
+    const home=ctx.homes?.has(m.kind); /* 這一區本來就有牠：背景已經合用 */
+    if(m.kind==="merman"&&!home&&!(ctx.gaps||[]).some(g=>m.x>g.from-200&&m.x<g.to+200))return "住在水裡，附近沒有坑或水道，只會在地上走";
+    if(m.kind==="portrait"&&!home&&!(ctx.walls||[]).some(w=>Math.abs(w.x-m.x)<130)&&!(ctx.edgeSides||[]).some(e=>Math.abs(m.x-(e.right?ctx.width:0))<130))
+      return "是掛在牆上的畫，這裡沒有牆面，看起來會浮在半空（可以在旁邊補一道石牆）";
+    if(m.kind==="spider"&&!(ctx.steps||[]).some(p=>m.x>=p.x1&&m.x<=p.x2&&p.top<(m.top??132)))return "要倒掛在石台下面，這裡上面沒有石台，會掛在半空";
+    return "";
+  },
+
+  /* ---------- 自己放的寶箱和道具：不壓出入口、不跟要按上的東西擠在一起 ---------- */
+  loot(ctx){
+    const out=[];
+    for(const t of ctx.loot||[]){
+      const name=t.type==="edit-item"?"道具":"寶箱",half=t.type==="edit-item"?20:40;
+      const push=(code,text)=>out.push({level:"red",code,room:ctx.key,text:name+text+"（x="+t.x+"）。",x:t.x,top:t.y-70,box:{x1:t.x-half,x2:t.x+half,top:t.y-70,bottom:t.y},thing:t.id,tag:[t.id,t.x,t.y,code].join(",")});
+      const near=(x,y,d)=>Math.abs(y-t.y)<40&&Math.abs(x-t.x)<d;
+      if(t.x-half<0||t.x+half>ctx.width)push("loot-outside","超出房間了");
+      const land=(ctx.landings||[]).find(l=>near(l.x,l.y,half+HERO+20));
+      if(land)push("loot-landing","壓在從"+land.label+"進來的落點上");
+      const exit=(ctx.exits||[]).find(e=>Math.abs(e.y-t.y)<40&&(e.dir==="left"?t.x<EXIT_NEAR:t.x>ctx.width-EXIT_NEAR));
+      if(exit)push("loot-exit","壓在"+exit.label+"上");
+      if(Number.isFinite(ctx.lamp)&&near(ctx.lamp,ctx.lampY??GROUND,90))push("loot-lamp","和存檔燈擠在一起");
+      if(t.type==="edit-chest"&&(ctx.presses||[]).some(o=>o.id!==t.id&&near(o.x,o.y,100)))push("loot-crowd","和旁邊要按上的東西太近，會分不出按到哪一個");
+    }
+    return out;
+  },
+
   /* ---------- 陷阱：不可壓在出口、落點、存檔燈上；吊台兩頭要接得到；地刺要有地方插 ---------- */
   traps(ctx){
     const out=[],W=ctx.width,all=ctx.traps||[];
@@ -141,6 +172,9 @@ const MapCheck={
           if(!others.some(s=>Math.max(0,s.x1-p.x2,p.x1-s.x2)<=100&&Math.abs(s.top-p.y)<=TERRAIN.rise[0]))push("yellow","mover-end",name+(i?"的另一頭":"的這一頭")+"接不到石台",p);
         });
       }
+      /* 寬到跳不過的地刺，縮回去的時間要夠走過去（寬 180 以內跳得過） */
+      if(t.type==="run-spikes"&&t.x2-t.x1>180&&t.x2-t.x1+30>TERRAIN.speed*((t.off??1.4)-.2))push("red","spikes-slow",name+"太寬、縮回去的時間太短，來不及走過去",parts[0]);
+      if(t.type==="run-blade"&&(t.arc??20)>30)push("yellow","blade-wide",name+"擺得很開，不一定跳得過，請試玩看看",parts[0]);
       const top=t.top??GROUND;
       if(t.type==="run-spikes"&&top<GROUND&&!(ctx.steps||[]).some(p=>Math.abs(p.top-top)<4&&p.x1<=t.x1+4&&p.x2>=t.x2-4))
         push("red","spikes-float",name+"底下的石台不夠寬，會懸在半空",parts[0]);
@@ -298,7 +332,7 @@ const MapCheck={
   },
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
-    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx)];
+    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx)];
     const had=new Set(all(before).map(sign));
     let out=all(now).filter(i=>!had.has(sign(i)));
     /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
@@ -441,10 +475,14 @@ const MapCheck={
       else if(num(pos(t)))posts.push({x:pos(t),half:t.type==="run-wall"?36:24,label:nameOf(t.type),soft:SOFT.test(t.type)});
     });
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
+    const zone=Castle.zoneOf(key);
     return {
-      key,width,zone:Castle.zoneOf(key),guard:!!d.arena,
+      key,width,zone,guard:!!d.arena,
+      homes:new Set(Object.keys(Castle.zone(zone)?.rooms||{}).flatMap(r=>ZONES.rooms[r]?MapEdits.original(ZONES.rooms[r]).foes:[])), /* 這一區本來就有的怪 */
+      art:typeof FOE_ART!=="undefined"?kind=>!!FOE_ART[kind]?.s:undefined,
+      loot:things.filter(t=>t.type==="edit-chest"||t.type==="edit-item").map(t=>({type:t.type,id:t.id,x:t.x,y:t.base??GROUND})),
+      presses:things.filter(t=>(CHEST.test(t.type)||/tablet|note/.test(t.type))&&num(pos(t))).map(t=>({id:t.id,x:pos(t),y:t.base??GROUND})),
       waves:things.find(t=>t.type==="run-course")?.waves?.map(w=>({zone:w.zone,y:w.y,off:w.off,mobs:list(w.mobs)})),
-      foes:d.foes,
       traps:things.filter(t=>TRAP.test(t.type)),
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),
       gaps:(d.gaps||[]).map(g=>({from:g.from,to:g.to})),

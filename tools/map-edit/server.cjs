@@ -54,6 +54,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   editsFile=path.join(fs.realpathSync(path.dirname(editsFile)),path.basename(editsFile));
   const backups=path.join(dataDir,"backups"),problems=path.join(dataDir,"problems.jsonl");
   const {MapEdits}=require(path.join(DEFAULT_ROOT,"map-edits.js"));
+  MapEdits.gear=require("./gear-list.cjs").GEAR; /* 寶箱指定的裝備要對得上清單 */
   if(branch===undefined){
     try{branch=execFileSync("git",["-C",root,"branch","--show-current"],{stdio:["ignore","pipe","ignore"],timeout:3000}).toString().trim()}catch(e){branch=""}
   }

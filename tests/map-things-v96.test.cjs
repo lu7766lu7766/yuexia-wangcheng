@@ -40,14 +40,14 @@ test('怪：搬、刪（只標記）、新增排最後；原本的資料一個�
   assert.equal(thing(room, 'course'), original);
 });
 
-test('怪：認不出原本那一隻、沒載入的怪種、不是跑圖房，都跳過並回報', () => {
+test('怪：認不出原本那一隻、沒有那一波、不是跑圖房，都跳過並回報', () => {
   const room = course(), was = plain(room);
   const why = apply(room, [
     { op: 'move', kind: 'mob', at: { wave: 0, i: 0, x: 1234, kind: 'skeleton' }, to: { x: 650, kind: 'skeleton', elite: false } },
-    { op: 'add', kind: 'mob', wave: 0, to: { x: 900, kind: 'merman', elite: false } },
-    { op: 'add', kind: 'mob', wave: 7, to: { x: 900, kind: 'imp', elite: false } },
+    { op: 'add', kind: 'mob', wave: 7, to: { x: 900, kind: 'merman', elite: false } },
   ]);
-  assert.equal(why.length, 3, why.join());
+  assert.equal(why.length, 2, why.join());
+  assert.deepEqual(room.foes, was.foes, '放不上去的怪不會多載圖');
   assert.deepEqual(plain(waves(room)), plain(was.things[0].waves.map(w => w.mobs)));
   /* 守衛戰與城門前庭的怪（有門前那隻骷髏）不是波次房：不能改 */
   const court = { width: 2000, foes: ['skeleton'], data: {}, mobs: [[500, 'skeleton']], things: [], steps: [], gaps: [] };
@@ -95,9 +95,9 @@ test('格式：不認得的欄位、寶箱隱藏、亂取的代號、不合理�
   ]) assert.notEqual(MapEdits.validate({ r: { base: '0123abcd', edits: [e] } }).length, 0, JSON.stringify(e));
 });
 
-test('怪的規矩：一間 10～20 隻、一波 2～7 隻、一隻菁英、站得住、不在坑裡、要有載入', () => {
+test('怪的規矩：一間 10～20 隻、一波 2～7 隻、一隻菁英、站得住、不在坑裡、遊戲裡要有這種怪', () => {
   const mob = (x, extra) => ({ x, kind: 'skeleton', elite: false, i: 0, ...extra });
-  const ctx = waveList => ({ key: 'r', width: 3000, foes: ['skeleton', 'imp'], steps: [{ x1: 500, x2: 700, top: 360 }], gaps: [{ from: 1000, to: 1200 }],
+  const ctx = waveList => ({ key: 'r', width: 3000, steps: [{ x1: 500, x2: 700, top: 360 }], gaps: [{ from: 1000, to: 1200 }],
     waves: waveList.map(mobs => ({ zone: [0, 100], mobs })) });
   const good = () => [[mob(600), mob(700, { elite: true }), mob(800), mob(900), mob(1400)], [mob(1500), mob(1600), mob(1700), mob(1800), mob(1900)]];
   const codes = w => MapCheck.mobs(ctx(w)).map(i => i.code);
@@ -109,7 +109,7 @@ test('怪的規矩：一間 10～20 隻、一波 2～7 隻、一隻菁英、站�
   Object.assign(bad[0][0], { top: 360 });                 /* 站在石台上：可以 */
   Object.assign(bad[0][2], { top: 250 });                 /* 沒有石台 */
   Object.assign(bad[0][3], { x: 1100 });                  /* 坑裡 */
-  Object.assign(bad[0][4], { kind: 'raven', top: 200 });  /* 會飛的不用站，但這間沒載入 */
+  Object.assign(bad[0][4], { kind: 'dragon' });            /* 遊戲裡沒有這種怪 */
   assert.deepEqual(codes(bad), ['mob-float', 'mob-pit', 'mob-kind']);
   assert.match(MapCheck.mobs(ctx(bad))[0].text, /第 1 波的骷髏腳下沒有石台.*x=800/);
   /* 改之前就這樣的不算；改了才冒出來的才說 */
