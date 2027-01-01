@@ -80,7 +80,7 @@ const Treasure={
   const q=s.quest,go=()=>{if(s.quest===q&&!s.dead&&!s.imp)this.spawnImp(s)};
   if(s.textures.exists("foe-imp-s"))return go();
   if(typeof Castle!=="undefined"&&q?.key)Castle.spareRoom(s,q.key);
-  s.loadSceneImage("foe-imp-s",foeFile("imp",true)).then(go);
+  s.loadSceneImage("foe-imp-s",foeFile("imp",true),()=>s.quest===q&&!q.busy).then(go); /* 圖還沒到就換房：不要再補進來 */
  },
  spawnImp(s){
   const h=s.hero,q=s.quest,w=s.worldW,left=s.worldL||0;
@@ -114,7 +114,8 @@ const Treasure={
   else if(near&&s.time.now>(m.getData("turnAt")||0)){const away=m.x>=h.x?1:-1;if(away!==dir){dir=away;m.setData("turnAt",s.time.now+700)}}
   m.setData("goldDir",dir);
   if(s.time.now>=(m.getData("hurtUntil")||0)&&s.time.now>=(m.getData("lockUntil")||0))m.setVelocityX(dir*(near?190:90)*slow);
-  const want=GROUND_Y-118-(Math.abs(m.x-h.x)<110?70:0)+Math.sin(s.time.now/240)*14;
+  if(h.body.blocked.down||m.goldBase===undefined)m.goldBase=h.body.blocked.down?Math.min(GROUND_Y,h.body.bottom):GROUND_Y; /* 跟著主角站的那一層，高處也追得到 */
+  const want=m.goldBase-118-(Math.abs(m.x-h.x)<110?70:0)+Math.sin(s.time.now/240)*14;
   m.setVelocityY((want-m.y)*4);
   m.setFlipX(dir<0);
   m.goldGlow?.setPosition(m.x,m.body.center.y).setAlpha(s.fxReduced?.45:.4+.2*Math.sin(s.time.now/110));
@@ -294,11 +295,11 @@ const Treasure={
  /* 一區拿到哪幾枚。每半秒會問一次，只做判斷、不組文字 */
  earned(zone,src=this.live_){
   const chests=this.chests(zone,src),cards=LORE_CARDS.filter(c=>c.zone===zone),solved=src.world(zone)?.solved||[];
-  return {guard:!!src.lit(zone),chests:!!chests.length&&chests.every(c=>c.got),cards:!!cards.length&&cards.every(c=>solved.includes(c.room))};
+  return {guard:!!src.lit(zone),chests:!!chests.length&&chests.every(c=>c.got),cards:!!cards.length&&cards.every(c=>loreGot(c.room,solved))};
  },
  /* 畫面用：done＝拿到了沒；miss＝還缺什麼、在哪一間 */
  mark(zone,src=this.live_){
-  const got=this.earned(zone,src),left=this.chests(zone,src).filter(c=>!c.got),solved=src.world(zone)?.solved||[],noCard=LORE_CARDS.filter(c=>c.zone===zone&&!solved.includes(c.room));
+  const got=this.earned(zone,src),left=this.chests(zone,src).filter(c=>!c.got),solved=src.world(zone)?.solved||[],noCard=LORE_CARDS.filter(c=>c.zone===zone&&!loreGot(c.room,solved));
   const rooms=list=>{const all=[...new Set(list.filter(Boolean))];return all.slice(0,3).join("、")+(all.length>3?` 等 ${all.length} 間`:"")};
   return {zone,
    guard:{done:got.guard,miss:got.guard?"":"還沒打贏守衛"},
@@ -377,7 +378,7 @@ const Treasure={
   const from=data.classes?.[data.cls]||data,lit=Array.isArray(from.lit)?from.lit:[];
   const src={lit:zone=>lit.includes(zone),world:zone=>from.castle?.zones?.[zone]||from.quest?.[zone]?.world};
   const full=LORE_REGIONS.filter(([zone])=>this.full(zone,src)),title=full.length?MARK_TITLE[full.at(-1)[0]]:"";
-  const cards=LORE_CARDS.filter(c=>src.world(c.zone)?.solved?.includes(c.room)).length,marks=this.markCount(src);
+  const cards=LORE_CARDS.filter(c=>loreGot(c.room,src.world(c.zone)?.solved)).length,marks=this.markCount(src);
   return `${title?"「"+title+"」":""}擊倒 ${Math.max(0,Math.floor(from.loot?.kills)||0)}・寶物 ${from.loot?.own?.length||0}・知識卡 ${cards}・印記 ${marks}`;
  },
  renderSlotStats(){

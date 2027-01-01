@@ -9,8 +9,8 @@ const CITY_CHESTS=["rampart-cache","catacomb-cache","rooftops-cache","clockhall-
 
 /* {type:"run-veil",tint,alpha,fog,moon:{x,y,r}} 只壓背景：整間換一個色調、底下起霧、可掛一輪大月亮。畫在平台和怪後面 */
 function runVeilPart(room,d){
-  const s=room.s,w=room.data.width,L=s.padL||0,R=s.padR||0,full=w+L+R+400;
-  if(d.alpha)s.add.rectangle((w+R-L)/2,270,full,560,d.tint??0x05070f,d.alpha).setDepth(1.3);
+  const s=room.s,w=room.data.width,L=s.padL||0,R=s.padR||0,full=w+L+R+400,up=room.data.rise||0;
+  if(d.alpha)s.add.rectangle((w+R-L)/2,270-up/2,full,560+up,d.tint??0x05070f,d.alpha).setDepth(1.3);
   /* 手繪月亮（裁自城牆背景）：柔邊、壓暗，不搶過主角 */
   if(d.moon&&runArt(s,"moon")){
     const {x,y,r}=d.moon,sf=d.moon.sf??.35;

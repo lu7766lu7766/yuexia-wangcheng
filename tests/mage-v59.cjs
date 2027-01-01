@@ -37,8 +37,8 @@ test('v59 女鑑定師站著、跑步一樣大：以頭頂到地面的實際像�
     const { s } = cb, v = s.heroVisual;
     const tall = (key, name) => { /* 圖上最高的不透明像素（頭頂；法杖不會高過頭）到腳底基準線，換成畫面高度 */
       v.stop().setTexture(key, name); s.heroVisualFrame = null; s.syncHeroVisual();
-      const f = v.frame, c = document.createElement('canvas'); c.width = f.cutWidth; c.height = f.cutHeight;
-      const x = c.getContext('2d'); x.drawImage(f.source.image, f.cutX, f.cutY, c.width, c.height, 0, 0, c.width, c.height);
+      const f = v.frame, c = document.createElement('canvas'); c.width = f.realWidth; c.height = f.realHeight;
+      const x = c.getContext('2d'); HeroPack.draw(x, f);
       const d = x.getImageData(0, 0, c.width, c.height).data;
       for (let y = 0; y < c.height; y++) { let n = 0; for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 40) n++; if (n > 6) return (v.displayOriginY - y) * v.scaleY; }
     };

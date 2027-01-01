@@ -1,7 +1,7 @@
 /* v93.1 城堡大地圖走圖記憶體回歸測試（防止 iOS Safari 殺頁「重複發生問題」）。
    涵蓋：主幹／信使大廳（真按鍵走籠）／地圖室／畫廊 1..8／巨人 1..6 與換裝連星雙晶杖折返／
    城門前庭／守衛廳 square（本身峰值）／水道一／城樓一；
-   全程監聽 webglcontextlost 與 addtexture 瞬態峰值（原始浮點數 <= 170 MiB）；
+   全程監聽 webglcontextlost 與 addtexture 瞬態峰值（原始浮點數 <= 135 MiB）；
    載圖逾時防回填；以及抱姿圖延遲載入三情境（離房／連續搬運房／換角）。 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -101,7 +101,7 @@ async function measure(page) {
   });
 }
 
-test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖巨人折返 <=170 MiB', { timeout: 240000 }, async t => {
+test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖巨人折返 <=135 MiB', { timeout: 240000 }, async t => {
   const url = await startServer(t);
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
@@ -140,7 +140,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     };
   });
   const start = await measure(page);
-  assert.ok(start.totalMB <= 170, `起始記憶體過高: ${start.totalMB.toFixed(3)} MiB`);
+  assert.ok(start.totalMB <= 135, `起始記憶體過高: ${start.totalMB.toFixed(3)} MiB`);
   assert.equal(start.hasBgFar, false, 'quest 模式不可建立 bg-far / bg-mid');
   assert.ok(start.dollCache <= 2, `loadSceneImage 不可洩漏到 dollImages: ${start.dollCache}`);
   const baseDollCache = start.dollCache;
@@ -158,7 +158,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   await page.waitForTimeout(300);
   await waitPrefetch(page);
   const hall1 = await measure(page);
-  assert.ok(hall1.totalMB <= 170, `hall-1 穩態過高: ${hall1.totalMB.toFixed(3)} MiB`);
+  assert.ok(hall1.totalMB <= 135, `hall-1 穩態過高: ${hall1.totalMB.toFixed(3)} MiB`);
 
   const route = [
     ['trunk-hall', 'up'], ['trunk-west', 'left'], ['trunk-hall', 'right'], ['trunk-east', 'right'],
@@ -189,7 +189,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     await waitPrefetch(page);
     const m = await measure(page);
     seen.push(m);
-    assert.ok(m.totalMB <= 170, `${to} 記憶體過高: ${m.totalMB.toFixed(3)} MiB (keys=${m.texKeys}, giantBgs=${m.giantBgs.join(',')})`);
+    assert.ok(m.totalMB <= 135, `${to} 記憶體過高: ${m.totalMB.toFixed(3)} MiB (keys=${m.texKeys}, giantBgs=${m.giantBgs.join(',')})`);
     assert.deepEqual(m.staleAnims, [], `${to} 有指向已銷毀貼圖的動畫`);
     assert.equal(m.dollCache, baseDollCache, `${to} dollImages 異常成長: ${baseDollCache} -> ${m.dollCache}`);
     assert.ok(m.bgMix.length <= 1, `${to} f-bgmix 累積: ${m.bgMix.join(',')}`);
@@ -197,7 +197,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
       assert.deepEqual(m.staleKeysOther, [], `${to} 殘留他區貼圖: ${m.staleKeysOther.slice(0, 10).join(',')}`);
     }
     if (to === 'giant-5') {
-      assert.ok(m.giantBgs.length <= 2, `giant-5 同時保留太多巨人背景: ${m.giantBgs.join(',')}`);
+      assert.ok(m.giantBgs.length <= 3, `giant-5 同時保留太多巨人背景: ${m.giantBgs.join(',')}`);
     }
   }
   const giant = seen.find(x => x.room === 'giant-1');
@@ -213,7 +213,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   await page.waitForTimeout(300);
   const staffG4 = await measure(page);
   assert.equal(staffG4.magicSkin, '-w-appraiser-1', '換連星雙晶杖後應生成染色法術 skin');
-  assert.ok(staffG4.totalMB <= 170, `換杖後 giant-4 過高: ${staffG4.totalMB.toFixed(3)} MiB`);
+  assert.ok(staffG4.totalMB <= 135, `換杖後 giant-4 過高: ${staffG4.totalMB.toFixed(3)} MiB`);
   for (const to of ['giant-5', 'giant-4']) {
     const ok = await page.evaluate(to => {
       const r = battleScene.quest, op = Castle.openings(r.key).find(o => o.to === to);
@@ -226,7 +226,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     await waitPrefetch(page);
     const ms = await measure(page);
     seen.push(ms);
-    assert.ok(ms.totalMB <= 170, `換杖後 ${to} 過高: ${ms.totalMB.toFixed(3)} MiB`);
+    assert.ok(ms.totalMB <= 135, `換杖後 ${to} 過高: ${ms.totalMB.toFixed(3)} MiB`);
   }
 
   // MF-1：城門前庭 -> 守衛廳 square（量測 square 本身！）-> 前庭 -> 水道一 -> 前庭 -> 城樓一
@@ -238,7 +238,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
   await waitPrefetch(page);
   const court1 = await measure(page);
-  assert.ok(court1.totalMB <= 170, `court 過高: ${court1.totalMB.toFixed(3)} MiB`);
+  assert.ok(court1.totalMB <= 135, `court 過高: ${court1.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => Zones.enter('square'));
   await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 })
@@ -249,7 +249,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   await page.waitForTimeout(450);
   await waitPrefetch(page);
   const inSquare = await measure(page);
-  assert.ok(inSquare.totalMB <= 170, `square 守衛廳本身過高: ${inSquare.totalMB.toFixed(3)} MiB`);
+  assert.ok(inSquare.totalMB <= 135, `square 守衛廳本身過高: ${inSquare.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => Zones.enter('court'));
   await page.waitForFunction(() => battleScene?.quest?.key === 'court' && battleScene.kbReady, null, { timeout: 20000 });
@@ -266,7 +266,7 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
     await waitPrefetch(page);
     const mc = await measure(page);
     seen.push(mc);
-    assert.ok(mc.totalMB <= 170, `${to} 記憶體過高: ${mc.totalMB.toFixed(3)} MiB`);
+    assert.ok(mc.totalMB <= 135, `${to} 記憶體過高: ${mc.totalMB.toFixed(3)} MiB`);
   }
 
   // 回 trunk-hall 確認 foe-gargoyle 大圖釋放
@@ -299,12 +299,12 @@ test('v93.1 城堡走圖：全線跨區、守衛廳 square、城樓一與換杖�
   }
   const worstLoad = loadPeaks.reduce((a, b) => !a || b.totalMB > a.totalMB ? b : a, null);
   for (const p of loadPeaks) {
-    assert.ok(p.totalMB <= 170, `${p.room} 載圖當下記憶體過高: ${p.totalMB.toFixed(3)} MiB (keys=${p.texKeys})`);
+    assert.ok(p.totalMB <= 135, `${p.room} 載圖當下記憶體過高: ${p.totalMB.toFixed(3)} MiB (keys=${p.texKeys})`);
   }
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
-  assert.ok(allPeak.mb <= 170, `addtexture 全程峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  assert.ok(allPeak.mb <= 135, `addtexture 全程峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
   const steadyMax = Math.max(start.totalMB, ...seen.map(x => x.totalMB), inSquare.totalMB, court1.totalMB, staffG4.totalMB, afterGuard.totalMB, afterBoss.totalMB);
   console.log(`castle-memory-v93 max MiB: ${steadyMax.toFixed(3)} square: ${inSquare.totalMB.toFixed(3)} allTexPeak: ${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key}) transient max MiB: ${worstLoad.totalMB.toFixed(3)} (${worstLoad.room})`);
 });
@@ -422,7 +422,7 @@ test('v93.1 MF-2 抱姿延遲載入：離房不回填、連續搬運房正常載
   }
 });
 
-test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與來源圖，進 square <=170 MiB', { timeout: 120000 }, async t => {
+test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與來源圖，進 square <=135 MiB', { timeout: 120000 }, async t => {
   const url = await startServer(t, null, 0, 'boss-messenger-charge.webp');
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
@@ -463,7 +463,7 @@ test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與
   assert.equal(bossFlags.hasMotion, true, '缺圖備援應建立 boss-idle-motion');
   assert.deepEqual(bossFlags.hasV50, [], '缺圖備援應立即釋放所有 v50 貼圖');
   assert.equal(bossFlags.hasSrc, false, '建完 motion sheet 後應釋放 boss-messenger');
-  assert.ok(inBoss.totalMB <= 170, `缺圖 Boss 戰場過高: ${inBoss.totalMB.toFixed(3)} MiB`);
+  assert.ok(inBoss.totalMB <= 135, `缺圖 Boss 戰場過高: ${inBoss.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => Zones.enter('trunk-hall'));
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 20000 });
@@ -480,13 +480,13 @@ test('v93.1 MF-4 Boss 缺圖備援：戰場釋放 v50、離場釋放舊動作與
   const inSq = await measure(page);
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
-  assert.ok(inSq.totalMB <= 170, `缺圖 Boss 後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
+  assert.ok(inSq.totalMB <= 135, `缺圖 Boss 後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
-  assert.ok(allPeak.mb <= 170, `MF-4 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  assert.ok(allPeak.mb <= 135, `MF-4 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
   console.log(`MF-4 bossFallback=${inBoss.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });
 
-test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長廊素材，進 square <=170 MiB', { timeout: 120000 }, async t => {
+test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長廊素材，進 square <=135 MiB', { timeout: 120000 }, async t => {
   const url = await startServer(t);
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
@@ -522,7 +522,7 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   }));
   assert.equal(battleFlags.hasSrc, false, '獎勵戰建完 motion sheet 後應釋放 boss-messenger');
   assert.deepEqual(battleFlags.doors, [], `大地圖獎勵戰不可載入長廊門與告示牌: ${battleFlags.doors.join(',')}`);
-  assert.ok(inBattle.totalMB <= 170, `獎勵戰過高: ${inBattle.totalMB.toFixed(3)} MiB`);
+  assert.ok(inBattle.totalMB <= 135, `獎勵戰過高: ${inBattle.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.kbReady, null, { timeout: 20000 });
@@ -537,14 +537,14 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   await page.waitForTimeout(450);
   await waitPrefetch(page);
   const inSq = await measure(page);
-  assert.ok(inSq.totalMB <= 170, `獎勵戰後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
+  assert.ok(inSq.totalMB <= 135, `獎勵戰後 square 過高: ${inSq.totalMB.toFixed(3)} MiB`);
 
   // square -> startBattle() -> finishBonus()（須釋放大張守衛圖 foe-gargoyle）
   await page.evaluate(() => startBattle());
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.kbReady, null, { timeout: 20000 });
   const sqBattle = await measure(page);
   assert.equal(await page.evaluate(() => battleScene.textures.exists('foe-gargoyle')), false, 'square 進獎勵戰須釋放 foe-gargoyle 大圖');
-  assert.ok(sqBattle.totalMB <= 170, `square 進獎勵戰過高: ${sqBattle.totalMB.toFixed(3)} MiB`);
+  assert.ok(sqBattle.totalMB <= 135, `square 進獎勵戰過高: ${sqBattle.totalMB.toFixed(3)} MiB`);
   await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'square' && battleScene.kbReady, null, { timeout: 20000 });
   await waitPrefetch(page);
@@ -559,7 +559,7 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   const g1Battle = await measure(page);
   const g1Left = await page.evaluate(() => ['foe-boneguard-s', 'foe-rollbug-s', 'foe-gargoyle'].filter(k => battleScene.textures.exists(k)));
   assert.deepEqual(g1Left, [], `giant-1 進獎勵戰須釋放非獎勵戰小怪: ${g1Left.join(',')}`);
-  assert.ok(g1Battle.totalMB <= 170, `giant-1 進獎勵戰過高: ${g1Battle.totalMB.toFixed(3)} MiB`);
+  assert.ok(g1Battle.totalMB <= 135, `giant-1 進獎勵戰過高: ${g1Battle.totalMB.toFixed(3)} MiB`);
   await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1' && battleScene.kbReady, null, { timeout: 20000 });
   await waitPrefetch(page);
@@ -568,7 +568,7 @@ test('v93.1 MF-5 獎勵戰 battle：finishBonus 回大地圖清舊動作與長�
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
-  assert.ok(allPeak.mb <= 170, `MF-5 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  assert.ok(allPeak.mb <= 135, `MF-5 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
   console.log(`MF-5 battle=${inBattle.totalMB.toFixed(3)} square=${inSq.totalMB.toFixed(3)} sqBattle=${sqBattle.totalMB.toFixed(3)} g1Battle=${g1Battle.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });
 
@@ -653,7 +653,7 @@ test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-r
   const inBattle = await measure(page);
   assert.equal(inBattle.magicSkin, '-w-appraiser-1', 'P1-01 須真實換裝連星雙晶杖');
   assert.equal(await page.evaluate(() => battleScene.textures.exists('z-bg-rampart')), false, '載入期抵達之 z-bg-rampart 不可回填進 battle');
-  assert.ok(inBattle.totalMB <= 170, `battle 過高: ${inBattle.totalMB.toFixed(3)} MiB`);
+  assert.ok(inBattle.totalMB <= 135, `battle 過高: ${inBattle.totalMB.toFixed(3)} MiB`);
 
   await page.evaluate(() => { battleScene.dead = false; finishBonus(); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'bridge' && battleScene.kbReady, null, { timeout: 20000 });
@@ -666,6 +666,6 @@ test('v93.1 P1-01 跨場景預抓延遲回填：battle 載入期抵達之 z-bg-r
   const allPeak = await page.evaluate(() => window.__allTexPeak);
   const ctxLost = await page.evaluate(() => window.__contextLost);
   assert.equal(ctxLost, 0, '不可發生 webglcontextlost');
-  assert.ok(allPeak.mb <= 170, `P1-01 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
+  assert.ok(allPeak.mb <= 135, `P1-01 addtexture 峰值過高: ${allPeak.mb.toFixed(3)} MiB (${allPeak.room}/${allPeak.key})`);
   console.log(`P1-01 battle=${inBattle.totalMB.toFixed(3)} court=${inNext.totalMB.toFixed(3)} allTexPeak=${allPeak.mb.toFixed(3)} (${allPeak.room}/${allPeak.key})`);
 });

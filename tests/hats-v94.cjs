@@ -89,7 +89,7 @@ test('六位：每個動作每一格都有頭部位置，落在圖裡的人身�
         const z = action === 'air' ? .5 : 1;
         for (let i = 0; i < n; i++) {
           const fr = s.textures.getFrame(key, n > 1 ? i : undefined), [x, y, deg, rad] = rows[i].map((v, k) => k === 2 ? v : v * z);
-          const inside = x > 0 && y > 0 && x < fr.cutWidth && y < fr.cutHeight;
+          const inside = x > 0 && y > 0 && x < fr.realWidth && y < fr.realHeight;
           /* 頭顱中心那一點一定是人（不是空白），半徑跟圖的比例合理 */
           const a = inside ? s.textures.getPixelAlpha(Math.round(x), Math.round(y), key, fr.name) : 0;
           if (!inside || a < 100 || !(rad >= 7 && rad <= 35) || !(deg >= -100 && deg <= 100)) bad.push([action, i, x, y, deg, rad, a]);

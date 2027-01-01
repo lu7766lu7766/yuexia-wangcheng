@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="95";
+const GAME_VERSION="96";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -488,7 +488,7 @@ function readMutedPref(){try{return localStorage.getItem("wangcheng-muted")==="1
 function writeMutedPref(v){try{localStorage.setItem("wangcheng-muted",v?"1":"0")}catch(e){}}
 let audioCtx=null,muted=readMutedPref();
 /* v58 音效檔：揮擊、出手、命中分開，三職各有自己的聲音；n 是版本數，job 表示只有該職業要載入 */
-const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":97},"swing-wrench":{"n":4,"job":"mechanic","v":97},"throw-wrench":{"n":2,"job":"mechanic","v":97},"charge":{"n":3,"v":9319},"cast-bolt":{"n":4,"job":"appraiser","v":97},"cast-heavy":{"n":2,"job":"appraiser","v":97},"hit-hammer":{"n":4,"job":"builder","v":97},"hit-wrench":{"n":4,"job":"mechanic","v":97},"hit-magic":{"n":4,"v":97},"hit-magic-heavy":{"n":2,"job":"appraiser","v":97},"hit-claw":{"n":3,"v":97},"crit":{"n":2,"v":97},"kill":{"n":3,"v":97},"light":{"n":3,"v":96},"guard":{"n":3,"job":"builder","v":96},"hurt":{"n":3,"v":9319},"dash":{"n":3,"v":9319},"jump":{"n":3,"v":9319},"land":{"n":3,"v":9319},"land-hard":{"n":2,"v":9319},"quake":{"n":1,"job":"builder","v":9319},"blades":{"n":1,"job":"mechanic","v":9319},"stars":{"n":1,"job":"appraiser","v":9319},"swing-claw":{"n":3,"v":97},"wolf":{"n":1,"v":9319},"bat":{"n":1,"v":9319},"mist":{"n":1,"v":9319},"revert":{"n":1,"v":9319},"boom":{"n":1,"v":9319},"crash":{"n":1,"v":9319},"door":{"n":1,"v":9319},"foe-warn":{"n":4,"v":96},"foe-roar":{"n":2,"v":9319},"foe-paper":{"n":2,"v":9319},"foe-ink":{"n":2,"v":9319},"foe-spell":{"n":2,"v":9319},"foe-blade":{"n":4,"v":96},"prop-stamp":{"n":2,"v":9319},"prop-spark":{"n":2,"v":9319},"door-locked":{"n":1,"v":9319},"gear-equip":{"n":2,"v":9319},"shield-break":{"n":1,"v":9319},"boss-heavy":{"n":1,"v":9319},"npc-talk":{"n":2,"v":9319},"ui-click":{"n":2,"v":9319},"quiz-ok":{"n":1,"v":9319},"quiz-wrong":{"n":1,"v":9319},"stage-clear":{"n":1,"v":9319},"level-up":{"n":1,"v":9319},"loot-get":{"n":1,"v":96},"heart-heal":{"n":1,"v":9319},"prop-bell":{"n":1,"v":9319},"save-chime":{"n":1,"v":96},"hero-revive":{"n":1,"v":9319},"hero-down":{"n":1,"v":9319},"gag-meow":{"n":2,"job":"builder","v":9319},"gag-slap":{"n":2,"job":"mechanic","v":9319},"gag-pop":{"n":2,"job":"appraiser","v":9319},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":9319},"chest-open":{"n":1,"v":9319},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack ch1-giant"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03 ch1-frames"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"trunk pro-01 pro-02 pro-03 pro-04 pro-05 ch1 ch1-stack ch1-frames ch1-giant"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"slab-grow":{"n":1,"v":90,"z":"ch1-stack ch1-boss"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":9319,"z":"pro-05"},"frame-fall":{"n":1,"v":90,"z":"ch1-stack"},"rack-click":{"n":1,"v":90,"z":"ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant ch1-boss"},"portal-in":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"portal-bounce":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"giant-stand":{"n":1,"v":90,"z":"ch1-boss ch1-giant"},"name-tag-set":{"n":1,"v":90,"z":"ch1-boss"},"giant-sit":{"n":1,"v":90,"z":"ch1-giant"},"wing-flap":{"n":1,"v":90,"z":"ch1-giant"},"bird-chirp":{"n":1,"v":90,"z":"ch1-giant"},"gauge-steam":{"n":1,"v":90,"z":"ch1-giant"},"painting-alive":{"n":1,"v":90,"z":"ch1-frames"},"frame-wrong":{"n":1,"v":9319,"z":"ch1-frames"},"step-stone-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-stone-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-stone-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-stone-wolf":{"n":2,"v":94,"g":1},"step-wood-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-wood-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-wood-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-wood-wolf":{"n":2,"v":94,"g":1},"step-metal-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-metal-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-metal-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-metal-wolf":{"n":2,"v":94,"g":1},"step-earth-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-earth-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-earth-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-earth-wolf":{"n":2,"v":94,"g":1},"foe-bone-hurt":{"n":2,"v":97,"g":1},"foe-paper-hurt":{"n":2,"v":97,"g":1},"foe-stone-hurt":{"n":2,"v":94,"g":1},"foe-ink-hurt":{"n":2,"v":97,"g":1},"foe-iron-hurt":{"n":2,"v":97,"g":1},"foe-spirit-hurt":{"n":2,"v":97,"g":1},"foe-bird-hurt":{"n":2,"v":97,"g":1},"foe-bug-hurt":{"n":2,"v":96,"g":1},"foe-wood-hurt":{"n":2,"v":97,"g":1},"foe-flesh-hurt":{"n":2,"v":97,"g":1},"loot-rare":{"n":1,"v":94,"g":1},"loot-legend":{"n":1,"v":94,"g":1},"goldimp-in":{"n":1,"v":94,"g":1},"goldimp-out":{"n":1,"v":94,"g":1},"die-skeleton":{"n":2,"v":94,"g":1,"x":"mp3"},"die-hound":{"n":2,"v":94,"g":1,"x":"mp3"},"die-archer":{"n":2,"v":94,"g":1,"x":"mp3"},"die-gargoyle":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boneguard":{"n":2,"v":94,"g":1,"x":"mp3"},"die-rollbug":{"n":2,"v":94,"g":1,"x":"mp3"},"die-imp":{"n":2,"v":94,"g":1,"x":"mp3"},"die-merman":{"n":2,"v":94,"g":1,"x":"mp3"},"die-raven":{"n":2,"v":94,"g":1,"x":"mp3"},"hero-fall-m":{"n":2,"v":94,"g":1,"x":"mp3"},"hero-fall-f":{"n":2,"v":94,"g":1,"x":"mp3"},"die-ghost":{"n":2,"v":94,"g":1,"x":"mp3"},"die-spider":{"n":2,"v":94,"g":1,"x":"mp3"},"die-clockwork":{"n":2,"v":94,"g":1,"x":"mp3"},"die-mimic":{"n":2,"v":94,"g":1,"x":"mp3"},"die-inkslime":{"n":2,"v":94,"g":1,"x":"mp3"},"die-quill":{"n":2,"v":94,"g":1,"x":"mp3"},"die-grimoire":{"n":2,"v":94,"g":1,"x":"mp3"},"die-snakehead":{"n":2,"v":94,"g":1,"x":"mp3"},"die-rubble":{"n":2,"v":94,"g":1,"x":"mp3"},"die-portrait":{"n":2,"v":94,"g":1,"x":"mp3"},"die-ink":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-mason":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-frame":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-headless":{"n":2,"v":94,"g":1,"x":"mp3"},"die-messenger":{"n":2,"v":94,"g":1,"x":"mp3"},"die-nameless":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-skeleton":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-gargoyle":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-imp":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-grimoire":{"n":2,"v":94,"g":1,"x":"mp3"}}/*SFX*/;
+const SFX_FILES=/*SFX*/{"swing-hammer":{"n":4,"job":"builder","v":97},"swing-wrench":{"n":4,"job":"mechanic","v":97},"throw-wrench":{"n":2,"job":"mechanic","v":97},"charge":{"n":3,"v":9319},"cast-bolt":{"n":4,"job":"appraiser","v":97},"cast-heavy":{"n":2,"job":"appraiser","v":97},"hit-hammer":{"n":4,"job":"builder","v":97},"hit-wrench":{"n":4,"job":"mechanic","v":97},"hit-magic":{"n":4,"v":97},"hit-magic-heavy":{"n":2,"job":"appraiser","v":97},"hit-claw":{"n":3,"v":97},"crit":{"n":2,"v":97},"kill":{"n":3,"v":97},"light":{"n":3,"v":96},"guard":{"n":3,"job":"builder","v":96},"hurt":{"n":3,"v":9319},"dash":{"n":3,"v":9319},"jump":{"n":3,"v":9319},"land":{"n":3,"v":9319},"land-hard":{"n":2,"v":9319},"quake":{"n":1,"job":"builder","v":9319},"blades":{"n":1,"job":"mechanic","v":9319},"stars":{"n":1,"job":"appraiser","v":9319},"swing-claw":{"n":3,"v":97},"wolf":{"n":1,"v":9319},"bat":{"n":1,"v":9319},"mist":{"n":1,"v":9319},"revert":{"n":1,"v":9319},"boom":{"n":1,"v":9319},"crash":{"n":1,"v":9319},"door":{"n":1,"v":9319},"foe-warn":{"n":4,"v":96},"foe-roar":{"n":2,"v":9319},"foe-paper":{"n":2,"v":9319},"foe-ink":{"n":2,"v":9319},"foe-spell":{"n":2,"v":9319},"foe-blade":{"n":4,"v":96},"prop-stamp":{"n":2,"v":9319},"prop-spark":{"n":2,"v":9319},"door-locked":{"n":1,"v":9319},"gear-equip":{"n":2,"v":9319},"shield-break":{"n":1,"v":9319},"boss-heavy":{"n":1,"v":9319},"npc-talk":{"n":2,"v":9319},"ui-click":{"n":2,"v":9319},"quiz-ok":{"n":1,"v":9319},"quiz-wrong":{"n":1,"v":9319},"stage-clear":{"n":1,"v":9319},"level-up":{"n":1,"v":9319},"loot-get":{"n":1,"v":96},"heart-heal":{"n":1,"v":9319},"prop-bell":{"n":1,"v":9319},"save-chime":{"n":1,"v":96},"hero-revive":{"n":1,"v":9319},"hero-down":{"n":1,"v":9319},"gag-meow":{"n":2,"job":"builder","v":9319},"gag-slap":{"n":2,"job":"mechanic","v":9319},"gag-pop":{"n":2,"job":"appraiser","v":9319},"pipe-turn":{"n":1,"v":85,"z":"pro-02"},"ball-send":{"n":1,"v":85,"z":"pro-02"},"ball-roll":{"n":1,"v":85,"z":"pro-02"},"ball-drop":{"n":1,"v":85,"z":"pro-02"},"desk-bell":{"n":1,"v":85,"z":"pro-02"},"reply-in":{"n":1,"v":85,"z":"pro-02 pro-04"},"gate-valve":{"n":1,"v":85,"z":"pro-02 pro-04 pro-05"},"puzzle-solved":{"n":1,"v":9319},"chest-open":{"n":1,"v":9319},"cart-roll":{"n":1,"v":87,"z":"pro-03"},"cart-stop":{"n":1,"v":87,"z":"pro-03"},"switch-throw":{"n":1,"v":87,"z":"pro-03 ch1-stack ch1-giant"},"turn-table":{"n":1,"v":87,"z":"pro-03"},"recall-bell":{"n":1,"v":87,"z":"pro-03 ch1-frames"},"bridge-piece":{"n":1,"v":87,"z":"pro-03"},"gate-open":{"n":1,"v":87,"z":"trunk pro-01 pro-02 pro-03 pro-04 pro-05 ch1 ch1-stack ch1-frames ch1-giant"},"belt-run":{"n":1,"v":88,"z":"pro-04"},"belt-flap":{"n":1,"v":88,"z":"pro-04"},"seal-stamp":{"n":1,"v":88,"z":"pro-04"},"patch-in":{"n":1,"v":88,"z":"pro-04"},"repair-done":{"n":1,"v":88,"z":"pro-04"},"gate-shut":{"n":1,"v":89,"z":"pro-05"},"stone-grow":{"n":1,"v":89,"z":"pro-05"},"slab-grow":{"n":1,"v":90,"z":"ch1-stack ch1-boss"},"stone-shrink":{"n":1,"v":89,"z":"pro-05"},"order-wrong":{"n":1,"v":9319,"z":"pro-05"},"frame-fall":{"n":1,"v":90,"z":"ch1-stack"},"rack-click":{"n":1,"v":90,"z":"ch1-stack"},"stone-pick":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-sm":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-md":{"n":1,"v":90,"z":"ch1-stack ch1-frames ch1-giant ch1-boss"},"stone-put-lg":{"n":1,"v":90,"z":"ch1 ch1-stack ch1-frames ch1-giant ch1-boss"},"portal-in":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"portal-bounce":{"n":1,"v":90,"z":"ch1-boss ch1-frames"},"giant-stand":{"n":1,"v":90,"z":"ch1-boss ch1-giant"},"name-tag-set":{"n":1,"v":90,"z":"ch1-boss"},"giant-sit":{"n":1,"v":90,"z":"ch1-giant"},"wing-flap":{"n":1,"v":90,"z":"ch1-giant"},"bird-chirp":{"n":1,"v":90,"z":"ch1-giant"},"dove-coo":{"n":2,"v":98,"z":"pro-02"},"dove-wing":{"n":1,"v":98,"z":"pro-02"},"gauge-steam":{"n":1,"v":90,"z":"ch1-giant"},"painting-alive":{"n":1,"v":90,"z":"ch1-frames"},"frame-wrong":{"n":1,"v":9319,"z":"ch1-frames"},"step-stone-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-stone-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-stone-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-stone-wolf":{"n":2,"v":94,"g":1},"step-wood-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-wood-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-wood-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-wood-wolf":{"n":2,"v":94,"g":1},"step-metal-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-metal-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-metal-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-metal-wolf":{"n":2,"v":94,"g":1},"step-earth-builder":{"n":2,"v":94,"g":1,"job":"builder"},"step-earth-mechanic":{"n":2,"v":94,"g":1,"job":"mechanic"},"step-earth-appraiser":{"n":2,"v":94,"g":1,"job":"appraiser"},"step-earth-wolf":{"n":2,"v":94,"g":1},"foe-bone-hurt":{"n":2,"v":97,"g":1},"foe-paper-hurt":{"n":2,"v":97,"g":1},"foe-stone-hurt":{"n":2,"v":94,"g":1},"foe-ink-hurt":{"n":2,"v":97,"g":1},"foe-iron-hurt":{"n":2,"v":97,"g":1},"foe-spirit-hurt":{"n":2,"v":97,"g":1},"foe-bird-hurt":{"n":2,"v":97,"g":1},"foe-bug-hurt":{"n":2,"v":96,"g":1},"foe-wood-hurt":{"n":2,"v":97,"g":1},"foe-flesh-hurt":{"n":2,"v":97,"g":1},"loot-rare":{"n":1,"v":94,"g":1},"loot-legend":{"n":1,"v":94,"g":1},"goldimp-in":{"n":1,"v":94,"g":1},"goldimp-out":{"n":1,"v":94,"g":1},"die-skeleton":{"n":2,"v":94,"g":1,"x":"mp3"},"die-hound":{"n":2,"v":94,"g":1,"x":"mp3"},"die-archer":{"n":2,"v":94,"g":1,"x":"mp3"},"die-gargoyle":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boneguard":{"n":2,"v":94,"g":1,"x":"mp3"},"die-rollbug":{"n":2,"v":94,"g":1,"x":"mp3"},"die-imp":{"n":2,"v":94,"g":1,"x":"mp3"},"die-merman":{"n":2,"v":94,"g":1,"x":"mp3"},"die-raven":{"n":2,"v":94,"g":1,"x":"mp3"},"hero-fall-m":{"n":2,"v":94,"g":1,"x":"mp3"},"hero-fall-f":{"n":2,"v":94,"g":1,"x":"mp3"},"die-ghost":{"n":2,"v":94,"g":1,"x":"mp3"},"die-spider":{"n":2,"v":94,"g":1,"x":"mp3"},"die-clockwork":{"n":2,"v":94,"g":1,"x":"mp3"},"die-mimic":{"n":2,"v":94,"g":1,"x":"mp3"},"die-inkslime":{"n":2,"v":94,"g":1,"x":"mp3"},"die-quill":{"n":2,"v":94,"g":1,"x":"mp3"},"die-grimoire":{"n":2,"v":94,"g":1,"x":"mp3"},"die-snakehead":{"n":2,"v":94,"g":1,"x":"mp3"},"die-rubble":{"n":2,"v":94,"g":1,"x":"mp3"},"die-portrait":{"n":2,"v":94,"g":1,"x":"mp3"},"die-ink":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-mason":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-frame":{"n":2,"v":94,"g":1,"x":"mp3"},"die-guard-headless":{"n":2,"v":94,"g":1,"x":"mp3"},"die-messenger":{"n":2,"v":94,"g":1,"x":"mp3"},"die-nameless":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-skeleton":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-gargoyle":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-imp":{"n":2,"v":94,"g":1,"x":"mp3"},"die-boss-grimoire":{"n":2,"v":94,"g":1,"x":"mp3"}}/*SFX*/;
 /* z＝只有這幾區會用的機關音效（空白分隔）：進到那一區才下載，不算進第一次載入。
    g＝v94 腳步、怪聲、掉寶：進了場面在背景抓（sfx-world.js），一樣不算進第一次載入 */
 const zoneSounds=zone=>Object.keys(SFX_FILES).filter(k=>SFX_FILES[k].z?.split(" ").includes(zone));
@@ -1199,10 +1199,11 @@ const CRITICAL_ASSETS=[
 ];
 const HERO_DIR="assets/hd65/";
 /* v92.2 站立圖改用攻擊圖條裡的同一個人、同一個比例：以前站立圖是另一套較瘦、頭較小的畫法，一停下來像縮小。鑑定師兩套本來就一致 */
+const motionFile=(art,action)=>HERO_MOTION[art]?.[action]?.new?.file||HERO_DIR+"hero-"+art+"-"+action+".webp"; /* v42 新動作圖的原圖路徑 */
 const HERO_STAND_DIR=sheet=>/appraiser/.test(sheet)?HERO_DIR:"assets/hd922/";
 const HERO_HURT_DIR=sheet=>/mechanic/.test(sheet)?"hd922":"hd65"; /* 盜賊受傷的最後兩格就是站立 */
 const HERO_JUMP_DIR=sheet=>sheet==="hero-builder-m"?"hd95":"hd65"; /* v95 男戰士騰空兩格的頭髮缺一塊，用同一張圖的頭髮補回來 */
-const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"};
+const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"}; /* 實際下載裁好的那張（hero-pack.js） */
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));
 const GUARD_ASSETS={
@@ -2468,7 +2469,7 @@ function startExplore(force){
       physics:{default:"arcade",arcade:{gravity:{y:WORLD_GRAVITY},debug:false,
         fps:240}}, /* 手感優化：固定步進 60→240Hz：60Hz 步進在 90/120/144Hz 螢幕上約 4~6 成的畫面幀人物位置不動（忽停忽走）；
                       240Hz 步進每幀至少一步、位移均勻，縮短步長以降低穿地風險 */
-      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[BattleScene]});
+      scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.NO_CENTER} /* 置中交給樣式表；引擎每次重算都改邊距，轉向時畫面會抖 */,scene:[BattleScene]});
     phaserGame.registry.set("battleData",data); /* 先給進場資料：下面任何一步出錯都不能讓場景拿到空資料 */
     watchContextLoss(phaserGame); /* 建好就開始看：啟動途中也可能被收回 */
     requestAnimationFrame(()=>refreshScale());
@@ -2639,7 +2640,27 @@ updateSkillUI();
     cy=Math.min(Math.max(y,zr.top+br+4),Math.min(zr.bottom-4,bd.B+22)-br);
     base.style.left=(cx-zr.left)+"px";base.style.top=(cy-zr.top)+"px";
   }
-  function release(){pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
+  /* 上推＝互動。使用者 2027-01-01：手機移動時常常不小心觸發機關。
+     走路時拇指會往上飄、左右換向會從上面滑過去，所以要「推得正、推得深、停一下」才算：
+     左右各約 23° 以內；從中間直接推上去停 0.11 秒（輕撥一下就放開也算），剛才還在走路就要停 0.3 秒。移動本身不受影響。 */
+  const UP={deep:.7,lean:.42,calm:110,walked:300,recent:320};
+  let upTimer=0,walkAt=-1e9,flick=false;
+  const upOff=()=>{clearTimeout(upTimer);upTimer=0;flick=false};
+  function fireUp(){
+    upOff();
+    if(pid===null||!doorArmed||!keyGameActive()||battleScene.flying||!battleScene.doorInRange())return;
+    doorArmed=false;battleScene.pressUp(); /* 還沒開放的門也要回話，說明為什麼進不去 */
+  }
+  function aim(x,y){
+    const now=performance.now(),up=-y>UP.deep&&Math.abs(x)<UP.lean*-y;
+    if(!up){upOff();if(Math.abs(x)>.35)walkAt=now;if(y>-.45)doorArmed=true;return}
+    if(battleScene?.flying){upOff();doorArmed=false;return} /* 往上飛時變回人形，要先放開再上推才進門 */
+    if(battleScene?.hero?.body?.blocked.down&&keyGameActive()&&battleScene.doorInRange()){BattleInput.axisX=0;BattleInput.left=BattleInput.right=false} /* 正在推上：站定，不要滑出機關 */
+    if(upTimer||!doorArmed||!battleScene?.doorInRange?.())return;
+    flick=now-walkAt>=UP.recent;
+    upTimer=setTimeout(fireUp,flick?UP.calm:UP.walked);
+  }
+  function release(){upOff();walkAt=-1e9;pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
     BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0);TouchLayout.homeJoy()}
   resetTouchControls.push(()=>{if(!keepStick)release()});
   zone.addEventListener("pointerdown",e=>{
@@ -2669,16 +2690,10 @@ updateSkillUI();
     const ay=Math.abs(rawY)<.18?0:rawY;
     BattleInput.axisX=ax;BattleInput.axisY=ay;
     BattleInput.left=ax<-.05;BattleInput.right=ax>.05;
-    // 以原始方向判斷上推角度（約 ±35°），水平快啟曲線只控制移動速度。
-    if(doorArmed&&ay<-.60&&Math.abs(ay)>1.4*Math.abs(rawX)&&keyGameActive()){
-      const door=battleScene.doorInRange();
-      if(battleScene.flying)doorArmed=false; /* 往上飛時變回人形，要先放開再上推才進門 */
-      else if(door){doorArmed=false;battleScene.pressUp()} /* 還沒開放的門也要回話，說明為什麼進不去 */
-    }
-    if(ay>-.45)doorArmed=true;
+    aim(rawX,rawY);
   });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>zone.addEventListener(t,e=>{
-    if(e.pointerId===pid){e.preventDefault();release()}}));
+    if(e.pointerId===pid){e.preventDefault();if(t==="pointerup"&&upTimer&&flick)fireUp();release()}}));
   zone.addEventListener("contextmenu",e=>e.preventDefault());
 })();
 /* 雙指按住搖桿時，第二指點擊 DOM 按鈕只會發 pointerup 而不會發 click，這裡補觸發避免靜默失效。 */
@@ -3512,7 +3527,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const loadImg = (key, path) => { if (!this.textures.exists(key)) this.load.image(key, path); };
     /* 舊版動作圖：sheet 已經建好就不必重載原條 */
     const loadStrip=(action,dir)=>{
-      if(!this.textures.exists(sheet+"-"+action+"-sheet"))loadImg(sheet+"-"+action+"-strip","assets/"+dir+"/"+sheet+"-"+action+".webp");
+      if(!this.textures.exists(sheet+"-"+action+"-sheet"))loadImg(sheet+"-"+action+"-strip",HeroPack.file("assets/"+dir+"/"+sheet+"-"+action+".webp"));
     };
     /* 某個 action 的新圖用不了時，補上它退回時要用的舊圖 */
     const loadOld=action=>{
@@ -3579,12 +3594,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const key="hero42-"+sheet.slice(5)+"-"+action;
       if(entry.new&&!this.textures.exists(key)){
         pending.set(key,action);
-        this.load.spritesheet(key,entry.new.file||HERO_DIR+"hero-"+sheet.slice(5)+"-"+action+".webp",{frameWidth:512,frameHeight:512});
+        const src=motionFile(sheet.slice(5),action);
+        if(HeroPack.of(src))this.load.image(key,HeroPack.file(src));else this.load.spritesheet(key,src,{frameWidth:512,frameHeight:512});
       }else if((entry.new||entry.old)&&!this.hasNewMotion(action))loadOld(action); /* 這一職沒有的動作（架構師、鑑定師的地裂）不必載舊圖 */
     }
     for(const [form,path] of Object.entries(FORM_ASSETS)){
       if(!this.textures.exists("form-"+form+"-sheet")&&S.tutorialDone&&relicUnlocked(form)){ /* 練習課不教變身：新手的變身圖等走出第一步再抓（hallLate） */
-        loadImg("raw-form-"+form,path);
+        loadImg("raw-form-"+form,HeroPack.file(path));
         this.load.on("loaderror",file=>{
           if(file.key==="raw-form-"+form)loadImg(form,"assets/hd12/"+form+".webp")
         });
@@ -3626,7 +3642,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   buildFormArt(form){
     const [rate,mode,fallbackRate]={wolf:[17,"walk",12],bat:[14,"fly",12],mist:[8,"mist",6]}[form];
-    const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2);
+    const base=FORM_ANIMS[form], strip=this.makeStripSheet("raw-form-"+form,"form-"+form+"-sheet",FORM_POSES[form][1].length/2,FORM_ASSETS[form]);
     if(strip){
       this.dropTexture("raw-form-"+form);this.formAnims[form]=base+"23";this.heroPoses[strip]=FORM_POSES[form];
       this.motionAnim(base+"23",strip,rate,-1);return
@@ -3641,7 +3657,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   loadFormArt(form){
     if(this.formAnims[form])return Promise.resolve(true);
     const anims=this.formAnims;
-    return this.loadSceneImage("raw-form-"+form,FORM_ASSETS[form]).then(ok=>{
+    return this.loadSceneImage("raw-form-"+form,HeroPack.file(FORM_ASSETS[form])).then(ok=>{
       if(ok)return true;
       // 原圖未載到時沿用已繪好的備援圖。
       return this.loadSceneImage("asset-form-"+form,"assets/hd12/"+form+".webp").then(hasPhoto=>{
@@ -3800,10 +3816,16 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     cache[sig]=outKey;
     return outKey}
   /* v23 strip 切幀：幀寬=圖寬/幀數動態讀，圖高=幀高；缺圖回傳 null 走 fallback */
-  makeStripSheet(rawKey,sheetKey,frames){
+  /* src＝原圖路徑：有裁好的版本（hero-pack.js）就照它切 */
+  makeStripSheet(rawKey,sheetKey,frames,src){
     if(this.textures.exists(sheetKey))return sheetKey;
     if(!this.textures.exists(rawKey))return null;
     let img=this.textures.get(rawKey).getSourceImage();
+    const pack=HeroPack.of(src);
+    if(pack){
+      if(HeroPack.cut(this.textures.addImage(sheetKey,img),pack))return sheetKey;
+      this.dropTexture(sheetKey);return null;
+    }
     if(!img||img.width<frames||frames===HERO_JUMP_ART.cell&&img.width<frames*5)return null;
     if(/^hero-(mechanic-[mf]|builder-f)-attack2-strip$/.test(rawKey))img=this.cleanAttackSheet(img,rawKey);
     if(OLD_ERASE[rawKey])img=this.eraseCells(img,frames,OLD_ERASE[rawKey]);
@@ -3889,8 +3911,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.textures.exists(key)||!d||typeof d!=="object")return false;
       const n=d.n,num=v=>typeof v==="number"&&Number.isFinite(v),idx=v=>Number.isInteger(v)&&v>=0&&v<n;
       if(!Number.isInteger(n)||n<=0||!(d.stature>0))return false;
-      const img=this.textures.get(key).getSourceImage();
-      if(!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<n)return false;
+      const tex=this.textures.get(key),img=tex.getSourceImage(),pack=HeroPack.of(motionFile(key.split("-").slice(1,3).join("-"),action));
+      if(pack?pack.f.length<n||!HeroPack.cut(tex,pack):!img||img.width%512||img.height%512||(img.width/512)*(img.height/512)<n)return false;
       if(!Array.isArray(d.pivot)||d.pivot.length!==2*n||!d.pivot.every(num))return false;
       if(!Array.isArray(d.grounded)||d.grounded.length!==n)return false;
       if(d.statures&&(!Array.isArray(d.statures)||d.statures.length!==n||!d.statures.every(v=>v>0)))return false;
@@ -4100,7 +4122,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(this.bossSheets.idle!=="boss-messenger")this.dropTexture("boss-messenger");
     }
     /* 跳躍 6 幀依物理狀態選取，攻擊 12 幀分三段。 */
-    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6);
+    this.heroJumpSheet=this.makeStripSheet(sheet+"-jump-strip",sheet+"-jump-sheet",poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.cell:6,"assets/"+HERO_JUMP_DIR(sheet)+"/"+sheet+"-jump.webp");
     this.jumpTilts=this.heroJumpSheet&&poses.jump===HERO_AIR_POSE?HERO_JUMP_ART.tilt[sheet.slice(5)]:null;
     this.heroCharge=this.textures.exists(sheet+"-charge")?sheet+"-charge":null;
     if(this.heroCharge)this.heroPoses[this.heroCharge]=poses.charge;
@@ -4158,7 +4180,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     }
     this.bgFore.tileScaleX=0.95; this.bgFore.tileScaleY=0.95; /* fore 原圖1280x720 -> 540高 */
 
-    this.physics.world.setBounds(0, 0, this.worldW, 540);
+    this.rise=zroom?.rise||0; /* 探索場地往上長的高度（zone-field.js） */
+    this.physics.world.setBounds(0, -this.rise, this.worldW, 540+this.rise);
     /* v23 地面分段：斷橋缺口無地面（掉下去送回橋頭，不扣血） */
     this.grounds=spans.map(([x1,x2])=>{
       const g=this.add.zone((x1+x2)/2,GROUND_Y+35,x2-x1,70);
@@ -4330,13 +4353,14 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.updateDoorPrompt();
     this.events.once("shutdown",()=>{$("skipPractice").hidden=true;$("scr-game").classList.remove("lesson");this.heroMark=null;this.unflashLesson();this.board=null;this.boardFade=null;this.sayParts=null;this.hallToken=null;this.hallReady=false;this.hallChest=null;this.hallFx=null;this.saying=null;this.sayQueue=null});
     /* 鏡頭 */
-    this.cameras.main.setBounds(-this.padL, 0, this.worldW+this.padL+this.padR, 540);
+    this.cameras.main.setBounds(-this.padL, -this.rise, this.worldW+this.padL+this.padR, 540+this.rise);
     /* 手感優化：鏡頭跟隨：lerp 每幀依 delta 換算（60Hz 等效 0.08），90/120/144Hz 與掉幀時手感一致；
        roundPixels=false：整數吸附會在減速段讓背景一格一格跳、與人物亞像素位移互相抖動 */
     this.cameras.main.startFollow(this.hero, false, 0.08, 0.08);
     this.cameras.main.setDeadzone(72, 160);
     /* 一個畫面就放得下的房間：主角沒走進右側按鍵區以前鏡頭不動，整間和目標一次看得到 */
     if(this.padR&&this.worldW<=1170){this.cameras.main.setFollowOffset(290,0);this.cameras.main.setDeadzone(0,160)}
+    if(typeof FieldRoom!=="undefined")FieldRoom.view(this);
 
     /* 輸入：方向鍵/WASD＋空白跳＋Z/J 攻擊（觸控走 BattleInput） */
     this.input.keyboard.disableGlobalCapture();
@@ -4373,7 +4397,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.cfg.entryMessage)setMsg(this.cfg.entryMessage,true);
     if(this.cfg.safe)this.invulnUntil=this.time.now+2500; /* 從歇腳間深處的門出來，先站穩 */
     if(arena)this.bossFight=new BossFight(this);
-    else if(field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?(zroom.make?zroom.make(this):new SquareRoom(this)):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
+    if(typeof CastleRun!=="undefined"&&(arena||!field||!zroom||zroom.arena))CastleRun.mobRoom=""; /* 去過歇腳間、守衛廳、關卡，也算離開 */
+    if(!arena&&field)this.quest=this.cfg.questId==="rest"?new RestRoom(this):zroom?zroom.arena?(zroom.make?zroom.make(this):new SquareRoom(this)):new ZoneRoom(this,this.cfg.carry?{carry:this.cfg.carry,opening:this.cfg.opening,edge:true}:undefined):new QuestRoom(this,this.cfg.questId);
     if(this.cfg.buffTopic)this.activateKnowledgeBuff(this.cfg.buffTopic);
     if(this.mode==="explore"||castleOn()&&this.quest?.zoneId)loadWhenIdle(this);
     this.time.delayedCall(1600,()=>this.warmAirAttack()); /* 場面可操作後再補跳攻圖 */
@@ -4908,7 +4933,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.fallPeakY=Math.min(this.fallPeakY,this.hero.body.bottom);
     const b=this.hero.body;
     if(this.flying){ /* 每個物理子步都守住上下界，掉幀時也不會衝過頭 */
-      const top=GROUND_Y-formStats(this.form).cap;
+      const top=GROUND_Y-formStats(this.form).cap-(this.rise||0);
       if(b.bottom>GROUND_Y){b.position.y=GROUND_Y-b.height;b.updateCenter();if(b.velocity.y>0)b.setVelocityY(0)}
       else if(b.velocity.y<0&&b.bottom<top){
         if(b.prev.y+b.height>=top){b.position.y=top-b.height;b.updateCenter()}
@@ -5250,13 +5275,13 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.heroVisualFrame=frame;
       const pose=this.heroPoses[v.texture.key], number=Number(frame.name)||0;
       const i=pose&&2*number<pose[1].length?2*number:0;
-      const x=pose?pose[1][i]:frame.width/2;
-      const y=pose?pose[1][i+1]:frame.height;
-      const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.height;
+      const x=pose?pose[1][i]:frame.realWidth/2;
+      const y=pose?pose[1][i+1]:frame.realHeight;
+      const stature=pose?(Array.isArray(pose[0])?pose[0][i/2]:i===pose[1].length-2&&pose[2]||pose[0]):frame.realHeight;
       this.heroVisualScale=FORM_BODY[this.form].display/stature;
-      this.heroVisualShift=frame.width/2-x;
+      this.heroVisualShift=frame.realWidth/2-x;
       this.heroVisualLift=v.texture.key===this.heroJumpSheet?(this.jumpTilts?HERO_JUMP_ART.lift:HERO_JUMP_LIFT)[number]:0;
-      v.setOrigin(.5,y/frame.height);
+      v.setOrigin(.5,y/frame.realHeight);
     }
     const time=this.time.now, human=this.form==="人";
     const grounded=h.body.blocked.down||h.body.touching.down;
@@ -6011,7 +6036,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.autoForm){this.autoForm.startX=this.hero.x;this.autoForm.startY=this.hero.y} /* v27 衝刺起點以貼地後位置為準 */
     if(f==="狼")this.hero.setVelocityX(this.face*Math.max(Math.abs(this.hero.body.velocity.x),
       this.cfg.stats.speed*80*st.speedMul*.85)); /* 狼高速衝起步 */
-    else this.hero.setVelocityY(this.hero.body.bottom<=GROUND_Y-st.cap+2?0:f==="蝙蝠"?-430:-310); /* 變身先離地一點，再由玩家控制 */
+    else this.hero.setVelocityY(this.hero.body.bottom<=GROUND_Y-st.cap-(this.rise||0)+2?0:f==="蝙蝠"?-430:-310); /* 變身先離地一點，再由玩家控制 */
     const right=isDesktop()?"按住 "+KeyInput.first("right"):"推搖桿往右";
     if(f==="狼")setMsg((auto?"一鍵變身：狼（":"手動變身：狼（")+RELICS[key].name+" Lv"+relicLevel(key)+"）"+
       (auto?"按住越衝越快，出現狼影就無敵。":"高速衝撞，魔力回復中；同鍵再按變回人形。"),true);
@@ -6033,7 +6058,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const keys=rooted?0:(KeyInput.isDown("down")?1:0)-(up?1:0);
     /* 搖桿幾乎橫推時不帶上下，免得平飛一直飄高飄低 */
     const y=keys||(mag>.22&&mag>.3*Math.abs(BattleInput.axisX)?Math.sign(stick)*Math.min(1,(mag-.1)/.6):0);
-    const top=GROUND_Y-stats.cap,vy=b.velocity.y,acc=1900*dt/1000;
+    const top=GROUND_Y-stats.cap-(this.rise||0),vy=b.velocity.y,acc=1900*dt/1000;
     const target=y?y*stats.riseSpeed:Math.sin(time/260)*14;
     let v=vy+Phaser.Math.Clamp(target-vy,-acc,acc);
     if(b.bottom<=top+2&&y<0&&this.form==="霧"&&this.hero.x>DEMO.fenceX&&!this.flyCapTold){this.flyCapTold=true;setMsg("霧飄不到高台，要用蝠飛上去。",true)}
@@ -8822,7 +8847,19 @@ document.addEventListener("touchmove",e=>{
 },{passive:false});
 document.addEventListener("gesturestart",e=>e.preventDefault());
 document.addEventListener("dblclick",e=>e.preventDefault());
-function refreshScale(){if(phaserGame?.canvas)phaserGame.scale?.refresh()} /* 引擎還沒建好畫布就別算，建好時它自己會量一次 */
+/* 引擎還沒建好畫布就別算，建好時它自己會量一次。
+   手機轉向、從別的 app 跳回來時，「大小變了」會連續報好多次：併成一格只算一次，等它停下來再算最後一次。
+   手機有時會把整頁捲開幾格，引擎量到的位置對不上就會每半秒重算、停不下來：順手捲回原位（正在打字時不動，鍵盤要推畫面） */
+let scaleFrame=0,scaleTimer=0;
+function fitScale(){
+  if(!phaserGame?.canvas)return;
+  if((window.scrollX||window.scrollY)&&!isTyping())window.scrollTo(0,0);
+  phaserGame.scale?.refresh();
+}
+function refreshScale(){
+  if(!scaleFrame)scaleFrame=requestAnimationFrame(()=>{scaleFrame=0;fitScale()});
+  clearTimeout(scaleTimer);scaleTimer=setTimeout(fitScale,320);
+}
 /* 直拿平板按過「直著也能玩」：這次開著的期間不再擋畫面（手機沒有這顆鈕） */
 (function initRotateOk(){
   const key="wangcheng-portrait-ok",on=()=>document.body.classList.add("rotate-ok");

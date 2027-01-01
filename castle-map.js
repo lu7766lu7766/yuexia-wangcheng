@@ -978,6 +978,7 @@ const CastleMap=(()=>{
   let miniAt=null;
   function drawMini(room){
     const s=room.s,g=room.mapG,m=model();
+    if(m.rooms[room.key])m.cur=room.key; /* 剛換房時存檔位置還是上一間，以人真的在的房間為準 */
     const target=m.rooms[m.cur]?.g||{x:0,y:0,w:1,h:1},to={x:target.x+target.w/2,y:target.y+target.h/2};
     const paint=c=>{
       if(!g.active)return;
@@ -1045,7 +1046,7 @@ const CastleMap=(()=>{
       paint(from);
       room.miniTween=s.tweens.addCounter({from:0,to:1,duration:260,ease:"Sine.easeOut",onUpdate:tw=>{const k=tw.getValue();paint({x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k})},onComplete:()=>{paint(to);room.miniTween=null}});
     }else paint(to);
-    room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2,MINI.y+MINI.h+6);
+    room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2-(room.mapDx||0),MINI.y+MINI.h+6);
   }
 
   /* ---------- 房間裡：霧牆 ---------- */

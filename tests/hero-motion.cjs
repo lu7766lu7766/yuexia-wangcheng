@@ -13,7 +13,7 @@ async function open(browser, job, gender, setup, block = []) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-    if (/^assets\/hd(?:4[2459]|5[0157]|65|94)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
+    if (/^assets\/hd(?:4[2459]|5[0157]|65|94|96)\//.test(file) && (block.includes(file) || !fs.existsSync(path.join(__dirname, '..', file))))
       return route.fulfill({ status: 404 });
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -46,7 +46,7 @@ const runTrace = () => {
       const pose = s.heroPoses[art.texture.key];
       if (!pose || !/(walk-sheet|run)$/.test(art.texture.key) || Math.abs(h.body.velocity.x) < 20) continue;
       const idx = 2 * Number(art.frame.name), face = art.flipX ? -1 : 1;
-      const pelvis = art.x + face * (pose[1][idx] - art.frame.width / 2) * art.scaleX * Math.cos(art.rotation);
+      const pelvis = art.x + face * (pose[1][idx] - art.frame.realWidth / 2) * art.scaleX * Math.cos(art.rotation);
       out.dev.push(pelvis - h.x);
       out.keys.add(art.texture.key);
       out.frames.push(Number(art.frame.name));
@@ -114,7 +114,7 @@ test('壞資料或缺圖：只有該 action 退回舊圖，其他 action 照用�
     bad.atk3 = { ...bad.atk3, n: 99, ms: Array(99).fill(10), pivot: Array(198).fill(0), grounded: Array(99).fill(1), tip: Array(99).fill([0, 0, 0]) };
     HERO_MOTION['builder-m'].atk1.new = bad.atk1;
     HERO_MOTION['builder-m'].atk3.new = bad.atk3;
-  }, ['assets/hd65/hero-builder-m-atk2.webp']  /* v65：動作底圖都在 assets/hd65 */);
+  }, ['assets/hd96/hero/hero-builder-m-atk2.webp']  /* v65：動作底圖都在 assets/hd65；v96 實際載裁好的那張 */);
   const r = await page.evaluate(() => Object.fromEntries(Object.entries(battleScene.motion).map(([a, m]) => [a, m.isNew])));
   assert.deepEqual(r, { run: true, atk1: false, atk2: false, atk3: false, quake: true });
   assert.deepEqual(errors, []);
@@ -133,7 +133,7 @@ test('資料驅動的換格：每個 action 每一格的骨盆對齊到角色中
           const pose = s.heroPoses[m.key], idx = 2 * m.frame(i);
           const frame = s.textures.get(m.key).get(m.frame(i));
           /* 與 syncHeroVisual 同一個公式：骨盆 X 對到角色中心，所以只要 pose 資料存在且格內合理即可 */
-          out.push({ action, i, pelvis: pose[1][idx], width: frame.width, foot: pose[1][idx + 1] });
+          out.push({ action, i, pelvis: pose[1][idx], width: frame.realWidth, foot: pose[1][idx + 1] });
         }
       }
       return out;
@@ -147,7 +147,7 @@ test('法師新圖 404 時，男女各段用 hd23 舊圖和原法球起點', { t
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
-    const paths = [1, 2, 3].map(n => `assets/hd65/hero-appraiser-${suffix}-atk${n}.webp`);
+    const paths = [1, 2, 3].map(n => `assets/hd96/hero/hero-appraiser-${suffix}-atk${n}.webp`);
     const { page, errors } = await open(browser, 'appraiser', gender, null, paths);
     const poses = await page.evaluate(() => {
       const s = battleScene;
@@ -219,7 +219,7 @@ test('重進戰鬥（貼圖已在快取）：女戰士舊圖的跑步對齊資�
   t.after(() => browser.close());
   /* 擋掉女戰士的新圖，強制走舊圖退回路徑 */
   const { page, errors } = await open(browser, 'builder', '女版', undefined,
-    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/${a === 'quake' ? 'hd75' : 'hd65'}/hero-builder-f-${a}.webp`));
+    ['run', 'atk1', 'atk2', 'atk3', 'quake'].map(a => `assets/hd96/hero/hero-builder-f-${a}.webp`));
   const first = await page.evaluate(() => {
     const s = battleScene, key = s.cfg.sheet + '-walk-sheet';
     return { key, pose: !!s.heroPoses[key], run: s.motion.run.key };

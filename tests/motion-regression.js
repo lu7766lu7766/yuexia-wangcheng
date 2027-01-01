@@ -173,7 +173,8 @@ async function boot(pw,url,opts){
     /* ---------- 6 暫停期間放開方向鍵，恢復後不卡鍵 ---------- */
     await page.evaluate(()=>{battleScene.mobs.clear(true,true);battleScene.hero.setPosition(300,GROUND_Y);battleScene.syncHeroBody();battleScene.hero.setVelocity(0,0)}); /* 300：跑完停在井口與升降籠前面，也不讓怪撞人 */
     await page.waitForTimeout(300);
-    await page.keyboard.down("ArrowRight");await page.waitForTimeout(500);
+    await page.keyboard.down("ArrowRight");
+    await page.waitForFunction(()=>battleScene.hero.x>340,null,{timeout:10000}); /* 看走了多遠，不看過了幾秒：電腦忙的時候等 0.5 秒會多跑一段，掉進井裡 */
     await page.evaluate(()=>openTools("map"));await page.waitForTimeout(200);
     const atPause=await page.evaluate(()=>({right:KeyInput.isDown("right"),axis:BattleInput.axisX}));
     check("6a 進入選單即清空方向鍵／搖桿狀態",!atPause.right&&atPause.axis===0,JSON.stringify(atPause));

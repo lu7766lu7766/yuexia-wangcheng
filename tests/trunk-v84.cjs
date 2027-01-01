@@ -5,7 +5,7 @@ const { installBot, RAMPART, CATACOMB, ROOFTOPS, CLOCKHALL, SIDE } = require('./
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
 /* 城門整區解完、三把鑰匙、三條捷徑都開 */
-const SOLVED = ['bridge', 'water1', 'water2', 'water2-fight', 'water3', 'tower1', 'tower2', 'tower2-fight', 'tower3', 'belfry1', 'belfry2', 'belfry2-fight', 'belfry3', 'gate',
+const SOLVED = ['wall-winch', 'bridge', 'water1', 'water2', 'water2-fight', 'water3', 'tower1', 'tower2', 'tower2-fight', 'tower3', 'belfry1', 'belfry2', 'belfry2-fight', 'belfry3', 'gate',
   'engine1', 'engine2-chain', 'engine2', 'engine2-fight', 'engine3-lock', 'engine3', 'well-open', 'cut-water', 'cut-tower', 'cut-belfry'];
 
 async function open(t, { job = 'builder', start = true } = {}) {
@@ -57,7 +57,7 @@ async function settle(page, x) {
 async function passThrough(page, op) {
   const info = await run(page, id => {
     const q = battleScene.quest, o = Castle.openings(q.key).find(x => x.id === id), w = o.w || 150, x0 = o.x - w / 2, x1 = o.x + w / 2;
-    const step = q.passage.steps.filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0];
+    const step = [...q.passage.steps, ...battleScene.ledges.filter(p => !p.lift).map(def => ({ def }))].filter(s => s.def.x2 > x0 && s.def.x1 < x1).sort((a, b) => a.def.top - b.def.top)[0]; /* 房間自己的石台也算（v96 城外棧道） */
     return { x: o.x, y: Number.isFinite(o.y) ? o.y : 470, x0, x1, land: o.land, width: q.data.width || 1170, step: step && { x1: step.def.x1, x2: step.def.x2, top: step.def.top } };
   }, op.id);
   if (op.pass === 'flight') {
@@ -383,7 +383,8 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 1330); await go('vault', 1270, 1070); await go('walk', 660); await go('vault', 590, 395); /* 大廳兩個地板缺口都用跳的過去 */
   await go('sail', 230, 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
-  assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
+  /* 城牆外壁（v96）要在棧道上往上爬進去，進得去、走得完、出得來由 field-wall-v96 驗 */
+  assert.deepEqual(all.filter(k => !seen.has(k) && k !== 'outerwall'), [], '每一房都走到了');
 });
 
 test('v84 老師只開單一區：沒開城門時進不去、其他地方照走；只開城門時兩邊都進得去出得來', { timeout: 300000 }, async t => {

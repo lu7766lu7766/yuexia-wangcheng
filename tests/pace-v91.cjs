@@ -191,8 +191,7 @@ test('解完、演出結束、放置落地後才計時，半秒內無傷，出�
   });
   await next(page, 'hall-4');
   await next(page, 'hall-3');
-  assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => m.body?.enable && !m.getData('dead')).length), 0);
-  assert.deepEqual(await page.evaluate(() => [0, 1, 2].map(i => Castle.canSpawnMob('hall-3', i))), [false, false, false]);
+  assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => !m.getData('dead')).length), 3, '離開再回來，巡邏的怪重生（v96）');
 });
 
 test('加寬前廳的回程落點與讀檔位置正確，近落點的怪等玩家走開', { timeout: 60000 }, async t => {

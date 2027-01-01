@@ -164,10 +164,10 @@ test('v51 同一把鎚：殘影缺檔時照常出招；新動作圖每一格人�
     const cut = [];
     for (const [a, m] of Object.entries(s.motion)) {
       if (!/^(atk|quake)/.test(a)) continue;
-      const img = s.textures.get(m.key).getSourceImage(), c = document.createElement('canvas'); c.width = c.height = 512;
-      const x = c.getContext('2d', { willReadFrequently: true }), cols = img.width / 512;
+      const tex = s.textures.get(m.key), c = document.createElement('canvas'); c.width = c.height = 512;
+      const x = c.getContext('2d', { willReadFrequently: true });
       for (let i = 0; i < m.n; i++) {
-        x.clearRect(0, 0, 512, 512); x.drawImage(img, i % cols * 512, Math.floor(i / cols) * 512, 512, 512, 0, 0, 512, 512);
+        x.clearRect(0, 0, 512, 512); HeroPack.draw(x, tex.get(i));
         for (const box of [[0, 0, 512, 1], [0, 0, 1, 512], [511, 0, 1, 512], [0, 511, 512, 1]])
           if (x.getImageData(...box).data.some((v, k) => k % 4 === 3 && v > 24)) cut.push(a + i);
       }

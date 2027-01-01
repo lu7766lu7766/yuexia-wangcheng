@@ -26,7 +26,7 @@ function hallRunRooms(){
         crumble(800,880,250),crumble(960,1040,250),crumble(1120,1200,250),
         {type:"run-mover",id:"ferry",x1:1455,x2:1545,top:250,to:{x:80,top:228},period:1.8,pause:.8},
         {type:"run-blade",id:"blade1",x:1990,arc:20,period:2.6},
-        {type:"run-blade",id:"blade2",x:2560,arc:20,period:2.6,phase:.5},
+        {type:"run-blade",id:"blade2",x:2575,arc:16,period:2.6,phase:.5},
         candle("a",300),candle("b",1350),candle("c",660,250),candle("d",3050,250),candle("e",3440),
         decor("brazier",180),decor("brazier",3420),
         {type:"chest",id:"hall-r1-chest",x:1715,base:160},
@@ -65,25 +65,30 @@ function hallRunRooms(){
       steps:[step(2150,2270,360,"stone"),step(1980,2090,250,"stone"),step(1220,1340,250,"stone"),step(1020,1180,160,"stone"),
         step(2620,2800,360),step(2720,2890,250),step(2670,2850,140), /* v95 右端跳回水車升降台 */
         step(390,550,360),step(260,420,250),step(350,510,140)], /* v95 左端跳回總收發間；右緣避開 x640 的吊燈 */
-      goal:"目標：爬過外牆，從左端跳回總收發間",
+      goal:(w,room)=>{const x=room.s.hero.x,shut=id=>!room.thing(id)?.isOpen();
+        return x>1935&&x<2480&&shut("bird-gate1")?"目標：放出信鳥，等牠把回信帶回來":x>990&&x<1700&&shut("bird-gate2")?"目標：兩封回信都要有人接，石門才會開":"目標：爬過外牆，從左端跳回總收發間"},
       intro:"信塔的外牆。頭上的吊燈鬆了：看到它晃，就快走。",
       things:[
         {type:"run-course",id:"course",waves:[
           {zone:[2500,2900],mobs:[[2400,"merman"],[2080,"raven"]]},
-          {zone:[1850,2150],mobs:[[1590,"merman"],[1400,"skeleton"],[1150,"raven"]]},
-          {zone:[900,1180],mobs:[[640,"imp"],[540,"skeleton"]]}]},
-        {type:"run-lamp",id:"l1",x:2230,y:215},
+          {zone:[1700,1900],mobs:[[1590,"merman"],[1400,"skeleton"],[1150,"raven"]]},
+          {zone:[700,950],mobs:[[640,"imp"],[540,"skeleton"]]}]},
         {type:"run-lamp",id:"l2",x:1755,y:235},
-        {type:"run-lamp",id:"l3",x:1420,y:215},
+        /* v96 信鳥：第一站學會「放鳥、等牠回來」；第二站兩隻一遠一近，先放遠的剛好兩頭都接得到 */
+        {type:"bird-gate",id:"bird-gate1",x:1935,flag:"hall-bird",back:220},
+        {type:"bird-post",id:"bird1",x:2050,gate:"bird-gate1",r:140,window:{x:2260,y:130},stay:2.2,tone:"white",crows:[[2190,"raven"],[2290,"raven"]]},
+        {type:"bird-gate",id:"bird-gate2",x:990,flag:"hall-r3",back:220},
+        {type:"bird-post",id:"bird2",x:1400,gate:"bird-gate2",r:130,window:{x:1598,y:135},stay:2.4,tone:"white",crows:[[1480,"raven"]]},
+        {type:"bird-post",id:"bird3",x:1090,gate:"bird-gate2",r:130,window:{x:1200,y:110},stay:.5,tone:"blue",crows:[[1200,"raven"]]},
         {type:"run-lamp",id:"l4",x:640,y:235},
         {type:"run-crumble",id:"c1",x1:1540,x2:1640},
         {type:"run-crumble",id:"c2",x1:805,x2:905},
         {type:"run-crumble",id:"u1",x1:1800,x2:1890,top:220},
-        {type:"run-crumble",id:"u2",x1:1620,x2:1710,top:190},
+        {type:"run-crumble",id:"u2",x1:1640,x2:1730,top:190},
         {type:"run-crumble",id:"u3",x1:1440,x2:1530,top:220},
         {type:"run-wall",id:"wall",x:200,flag:"hall-wall",say:"牆後面是一條通往管線深處的路！"},
         candle("a",2870),candle("b",2030,250),candle("c",1130,160),candle("d",330),
-        decor("banner",1900,150),decor("banner",900,150),
+        decor("banner",900,150),
         {type:"chest",id:"hall-r3-chest",x:1070,base:160},
         {type:"run-tablet",id:"tablet",x:2535,title:"塔牆畫板",lines:["畫板上畫著：信送上樓，回信再送下來。","一去一回是一組。少了回信，這趟就還沒完。"]},
         {type:"zone-sign",id:"sign-end",x:700,y:300,text:"往上：總收發間"}]}),
@@ -115,7 +120,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&ZONES.rooms["hall-1"]){
   Object.assign(ZONES.rooms,hallRunRooms());
   const zone=Castle.zone("pro-02");
   /* 存檔與密語照這個順序記：只能往後接 */
-  zone.solved.push("hall-wall");
+  zone.solved.push("hall-wall","hall-bird","hall-r3");
   zone.chests.push("hall-r1-chest","hall-r2-chest","hall-r3-chest","hall-r4-chest","hall-4-chest");
   for(const [key,chests,extra] of [["hall-r1",["hall-r1-chest"]],["hall-r2",["hall-r2-chest"]],["hall-r3",["hall-r3-chest"]],["hall-r4",["hall-r4-chest"],{kind:"secret"}]]){
     const d=ZONES.rooms[key];
@@ -144,7 +149,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&ZONES.rooms["hall-1"]){
       ready:hallShortcutOpen,needMsg:"信櫃還擋著，推倒它石台才伸得出來。"})]);
   Castle.setOpenings("pro-02","hall-r1",[edge("to-hall2","left","hall-2","to-hall3"),edge("to-hall3","right","hall-3","to-hall2"),
     hole("to-r2","up","hall-r2","to-r1",3220,[3400,GROUND_Y]),
-    hole("to-hall8","down","hall-8","short-hall",2890,[2750,GROUND_Y],{ready:hallShortcutOpen,needMsg:shortShut})]);
+    hole("to-hall8","down","hall-8","short-hall",2890,[2785,GROUND_Y],{ready:hallShortcutOpen,needMsg:shortShut})]);
   Castle.setOpenings("pro-02","hall-r2",[hole("to-r1","down","hall-r1","to-r2",140,[320,GROUND_Y]),
     hole("to-hall5","down","hall-5","to-r2",2620,[2450,GROUND_Y])]);
   Castle.setOpenings("pro-02","hall-r3",[hole("to-hall7","up","hall-7","to-r3",2760,[2620,GROUND_Y]),

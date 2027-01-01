@@ -37,6 +37,7 @@ const CastleRun={
   edgeLockUntil:0,
   wolfRampReadyAt:0,
   mobRespawn:new Map(),
+  mobRoom:"", /* 人現在在哪一間（怪的重生用）；歇腳間、守衛廳這些沒有小怪的記成空的 */
   lastMoveSaveAt:0,
   moveSaveTimer:0,
   prefetched:new Set(),
@@ -45,7 +46,7 @@ const CastleRun={
   stats:null, /* 量測記錄器（測試掛載） */
   reset(){
     this.phoenixUsed.clear();this.edgeInvulnCdUntil=0;this.edgeLockUntil=0;
-    this.wolfRampReadyAt=0;this.mobRespawn.clear();this.lastMoveSaveAt=0;
+    this.wolfRampReadyAt=0;this.mobRespawn.clear();this.mobRoom="";this.lastMoveSaveAt=0;
     clearTimeout(this.moveSaveTimer);this.moveSaveTimer=0;this.prefetched.clear();
     this.prefetchGen++;this.loadGen++;
   }
@@ -93,7 +94,7 @@ const castleOverlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
    把缺口的位置換算成大地圖上的直行，差太多就回傳說明（一直行約一個畫面寬） */
 const CASTLE_COL={edge:.25,off:1};
 const CASTLE_TEX_ROOM=12*1048576; /* 換房時留給下一間的空位 */
-const CASTLE_TEX_CAP=164.5*1048576; /* 貼圖記憶體預算（手機上限 170 MiB，留一點餘裕） */
+const CASTLE_TEX_CAP=128*1048576; /* 貼圖記憶體預算：v96 主角動作圖裁掉透明邊後，一間房約 75～95 MiB，其餘給鄰房預抓；以前是 164.5 */
 const CASTLE_TEX_IMP=7*1048576; /* 一張小怪圖的空位 */
 /* 還沒載的圖大概多大 */
 const texGuess=k=>(/-bg-|^f-wall-|^c1-key-wall$/.test(k)?3.6:/^foe-.*-s$/.test(k)?6.2:.6)*1048576;
@@ -789,6 +790,15 @@ const Castle={
     const map=CastleRun.mobRespawn.get(roomKey);if(!map)return true;
     const until=map.get(idx);return !until||castleNow()>=until;
   },
+  /* 使用者 2027-01-01：離開地圖再回來，怪要重生。從別間走進來就全部放回去；同一間重建（重置）不算離開。
+     菁英掉裝備機率高，不能一直進出門刷：60 秒內回來先是普通的那一種（eliteBack）。燭台會掉愛心，照舊等 60 秒 */
+  enterMobRoom(roomKey){
+    if(CastleRun.mobRoom===roomKey)return;
+    CastleRun.mobRoom=roomKey;
+    const map=CastleRun.mobRespawn.get(roomKey);if(!map)return;
+    for(const [id,until] of [...map])if(typeof id==="number"){map.delete(id);if(this.canSpawnMob(roomKey,"e:"+id))map.set("e:"+id,until)}
+  },
+  eliteBack(roomKey,idx){return this.canSpawnMob(roomKey,"e:"+idx)},
   markMobKilled(roomKey,idx){
     if(!roomKey)return;
     let map=CastleRun.mobRespawn.get(roomKey);

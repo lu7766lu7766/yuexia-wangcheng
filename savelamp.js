@@ -3,6 +3,8 @@
    點亮過的燈記在 castle.lamps。沒有 savepoint 的舊存檔照原本的規則走（最近的歇腳間，沒有就本房入口）。
 
    燈位全在下面這張表：房間代號 → x（站在地面上）。插新房、搬燈都只改這裡。
+   有機關要解的房間（右上角有「重置」的那種）不放燈：地上已經站滿桿子和轉盤，燈夾在中間像沒用的擺設（使用者 2027-01-01）。
+   那幾間改成一走進去就自動記住，倒下照樣從表上的 x 站起來。
    位置要避開機關、門、缺口、地洞、升降籠和怪的出生點（tests/savelamp-v94.test.cjs 會掃）。 */
 const SAVE_LAMPS={
   /* 城門：前廳、伏擊房旁、守衛房前一間，另加中央前庭 */
@@ -101,12 +103,28 @@ class SaveLampPost{
   }
 }
 
+/* 這一間有盤面要解＝不畫燈（解開以後也不畫，免得忽然多一盞） */
+const saveLampQuiet=room=>!!room.data?.solve&&!room.data.noReset;
+/* 不畫燈的存檔點：進門就算走到 */
+class SaveLampDoor{
+  constructor(room,x){
+    const cw=Castle.world(),sp=cw.savepoint,first=!cw.lamps?.includes(room.key);
+    this.x=x;this.lit=true;this.quiet=true;
+    if(!first&&sp?.kind==="lamp"&&sp.room===room.key)return;
+    cw.savepoint={kind:"lamp",zone:room.zoneId,room:room.key};
+    if(first)(cw.lamps||=[]).push(room.key);
+    save(true);if(first)journalSaved("已存檔");else flushAuto();
+  }
+  update(){}
+}
+
 const SaveLamp={
   pending:false, /* 正在倒下回存檔點：到了新房間要站穩、出光 */
   attach(room){
     const x=SAVE_LAMPS[room.key];
     this.arrived(room.s);
-    return x===undefined||typeof Castle==="undefined"?null:new SaveLampPost(room,x);
+    if(x===undefined||typeof Castle==="undefined")return null;
+    return saveLampQuiet(room)?new SaveLampDoor(room,x):new SaveLampPost(room,x);
   },
   arrived(s){
     if(!this.pending)return;this.pending=false;

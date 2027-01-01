@@ -302,7 +302,7 @@
     {type:"run-course",id:"course",waves:[
       {zone:[1230,1560],mobs:[[1960,"boneguard"],[2060,"rollbug"]]},
       {zone:[1880,2280],mobs:[[2620,"rollbug"],[2720,"boneguard"],[2540,"rollbug"]]}]},
-    blade("p1",2130),candle("w1",1570,360),candle("w2",1925,160),candle("w3",2710,250),candle("w4",2860),decor("brazier",1400),decor("brazier",2800));
+    blade("p1",2040,0,{arc:16}),candle("w1",1570,360),candle("w2",1925,160),candle("w3",2710,250),candle("w4",2860),decor("brazier",1400),decor("brazier",2800));
   /* 裂牆往右搬了：密室回來的落點也跟著搬到牆的這一側 */
   Castle.setOpenings("ch1-giant","giant-10",Castle.zone("ch1-giant").openings["giant-10"].map(o=>o.id==="to-6"?{...o,toX:2850}:o));
   add("ch1-giant","giant-2",hole("to-r1","down","giant-r1","to-giant2",1710,[1590,F],{w:110,need:"giant-2",needMsg:"深谷還沒過去。"}));

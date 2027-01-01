@@ -103,14 +103,18 @@ function zonePuzzlePart(room,d){
 
 /* 一個可操作的機關：id 預設就是邏輯模組的 action；同一個 action 有兩個機關時（例如兩座櫃台鈴）
    用 act 指定 action、at 指定「人在哪個區（邏輯的 position）才算數」。外觀由 view.control(id,資料) 畫。
-   回車鈴（art.bell）只能按上：upOnly */
+   act 也可以是函式：同一支桿子看盤面決定現在做哪一件（地圖室的發車／叫車回來）。block(act)：現在不能動的原因 */
 function zoneControlPart(room,d){
-  const board=room.puzzle,host=board.host,act=d.act||d.id,art=board.view.control(d.id,d);
+  const board=room.puzzle,host=board.host,art=board.view.control(d.id,d);
+  const actNow=()=>typeof d.act==="function"?d.act(host.state):d.act||d.id;
   const here=()=>!d.at||host.state.position===d.at;
   return {r:d.r??56,glowAt:art.glowAt,...(art.bell&&{upOnly:true}),
-    mark:()=>here()&&host.useful(act)?"new":"seen",
+    mark:()=>{const act=actNow();return here()&&d.block?.(act)?"shut":here()&&host.useful(act)?"new":"seen"},
     use:()=>{
       if(host.running)return;
+      const act=actNow(),block=here()&&d.block?.(act);
+      if(block){room.say0(block);return}
+      if(here()&&host.can(act)&&board.view.defer?.(act,host.state))return; /* 上一個動作還在演：記下來，演完接著做 */
       const lack=here()&&host.can(act)?board.view.missing?.(act,host.state):null; /* 缺東西：講缺什麼 */
       if(typeof lack==="string")room.say0(lack);
       else if(!(here()&&host.act(act)))room.say0(art.why(host.state));

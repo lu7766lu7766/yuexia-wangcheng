@@ -165,7 +165,7 @@ test('跳躍上限：坑扣掉移動平台與崩落石台後最寬 ≤190；每�
 
 for (const job of JOBS) test('走跑圖路線到守衛（' + job + '，無道具、不解 3／4／7）', { timeout: 300000 }, async t => {
   const page = await open(t, { job });
-  await solve(page, ['hall-2', 'hall-5', 'hall-pipe', 'hall-ambush', 'hall-8']);
+  await solve(page, ['hall-2', 'hall-5', 'hall-pipe', 'hall-ambush', 'hall-8', 'hall-bird', 'hall-r3']); /* 信鳥的兩道石門另外測（bird-post-v96） */
   assert.deepEqual(await run(page, () => [airJumpUnlocked(), Object.values(S.relics || {}).some(Boolean)]), [false, false]);
   await jump(page, 'hall-1'); await exitRight(page, 'hall-2'); await exitRight(page, 'hall-r1');
   await put(page, 120); await route(page, 'hall-r1', R1, '甲地面');
@@ -207,6 +207,7 @@ for (const job of JOBS) test('走支線路線（' + job + '）：甲→3→4→5
 
 for (const job of JOBS) test('上路（' + job + '）：三間的高處寶箱不靠二段跳拿得到', { timeout: 240000 }, async t => {
   const page = await open(t, { job });
+  await solve(page, ['hall-bird', 'hall-r3']);
   for (const [room, x, steps, chest] of [['hall-r1', 300, R1_UP, 'hall-r1-chest'], ['hall-r2', 330, R2_UP, 'hall-r2-chest'], ['hall-r3', 2320, R3_UP, 'hall-r3-chest']]) {
     await jump(page, room); await put(page, x); await route(page, room, steps, room + ' 上路');
     const at = await run(page, id => { const c = battleScene.quest.things.find(t => t.def.id === id).def; return [Math.abs(battleScene.hero.x - c.x), Math.abs(battleScene.hero.body.bottom - (c.base ?? GROUND_Y))]; }, chest);
@@ -257,8 +258,10 @@ test('怪分波出現：每間 10～20 隻、進房時不會一次全出來', { 
     const total = waves.reduce((n, w) => n + w.mobs.length, 0);
     assert.ok(total >= 10 && total <= 20 && waves.length >= 3 && waves.length <= 4, key + ' ' + total + ' 隻 ' + waves.length + ' 波');
     const count = () => run(page, () => battleScene.mobs.getChildren().filter(m => m.active && !m.getData('dead')).length);
+    /* 站的地方 200 以內的不會生在臉上，不算進來 */
+    const due = waves.reduce((n, w) => n + w.mobs.filter(m => Math.abs(m[0] - (w.zone[0] + w.zone[1]) / 2) > 200).length, 0);
     for (const w of waves) { await put(page, (w.zone[0] + w.zone[1]) / 2); await page.waitForTimeout(900); }
-    assert.ok(await count() >= total - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + total);
+    assert.ok(await count() >= due - 2, key + ' 走過三段，怪都出來了 ' + await count() + '/' + due + '（共 ' + total + '）' + ' ' + await run(page, () => battleScene.mobs.getChildren().map(m => m.getData('kind') + '@' + (m.x | 0) + (m.active && !m.getData('dead') ? '' : '死')).join(' ')));
   }
 });
 

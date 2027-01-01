@@ -229,7 +229,7 @@ test('v83 出題：答錯補一句扣回機關；答對記錄次數；戰敗立�
   await T(page, 'until', ["QuestUi.mode==='say'||T.q().phase==='fight'", 900]); await T(page, 'talkThrough'); await T(page, 'until', ["T.q().phase==='fight'", 900]);
   const study = await run(page, () => S.study['pro-01']);
   assert.deepEqual([study.first[0], study.miss], [false, 1], '首次答錯、錯一次');
-  const lose = async () => { await run(page, () => { battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(999, -1); }); await T(page, 'until', ["QuestUi.mode==='card'", 1200]); };
+  const lose = async () => { await run(page, () => { delete Castle.world().savepoint; /* v96 解謎房一進門就記住復活點；這裡驗的是還沒有存檔點時的敗北卡 */ battleScene.invulnUntil = 0; battleScene.hp = 1; battleScene.hurtHero(999, -1); }); await T(page, 'until', ["QuestUi.mode==='card'", 1200]); };
   await lose(); await T(page, 'button', '立刻再戰');
   await T(page, 'until', ["T.q().phase==='fight'", 900]); assert.equal(await run(page, () => battleScene.hp === battleScene.maxhp), true);
   await lose(); await T(page, 'button', '回守衛廳入口'); await run(page, () => { T.wake(); }); await inRoom(page, 'square'); await run(page, () => T.freeze());

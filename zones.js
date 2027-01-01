@@ -244,8 +244,9 @@ const Zones={
       s.worldL=0;s.worldW=nextDef.width||1170;
       s.padL=nextDef.padL&&!isDesktop()?nextDef.padL:0;
       s.padR=nextDef.padR??(!nextDef.arena&&!nextDef.safe&&!isDesktop()?250:0);
-      s.physics.world.setBounds(0,0,s.worldW,540);
-      s.cameras.main.setBounds(-s.padL,0,s.worldW+s.padL+s.padR,540);
+      const rise=s.rise=nextDef.rise||0; /* 探索場地往上長的高度（zone-field.js） */
+      s.physics.world.setBounds(0,-rise,s.worldW,540+rise);
+      s.cameras.main.setBounds(-s.padL,-rise,s.worldW+s.padL+s.padR,540+rise);FieldRoom.view(s);
       if(s.groundCollider){s.physics.world.removeCollider(s.groundCollider);s.groundCollider=null}
       if(s.mobGroundCollider){s.physics.world.removeCollider(s.mobGroundCollider);s.mobGroundCollider=null}
       if(s.heartGroundCollider){s.physics.world.removeCollider(s.heartGroundCollider);s.heartGroundCollider=null}
@@ -804,6 +805,7 @@ class ZoneRoom{
     const zDef=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     this.id=zDef?.stageId||this.zoneId;
     this.roomName=(zDef?.prefix?zDef.prefix+"・":"")+data.name;this.busy=false;
+    if(typeof Castle!=="undefined")Castle.enterMobRoom(key);
     this._inScene=!!opts.inScene;this._keepBg=false;this._timers=[];this._disposed=false;
     this._bgImg=opts.bgImg||null;this._beforeKids=new Set(s.children.list);
     if(opts.bgImg)this._beforeKids.add(opts.bgImg);
@@ -950,7 +952,8 @@ class ZoneRoom{
   later(ms,run){const ev=this.s.time.delayedCall(ms,()=>{if(this.s.quest===this&&!this._disposed)run()});this._timers.push(ev);return ev}
   thing(id){return this.things.find(t=>t.id===id)}
   availableMobs(defs=[],offset=0){
-    return defs.map((m,i)=>({m,idx:i+offset})).filter(({idx})=>(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx)));
+    return defs.map((m,i)=>({m,idx:i+offset})).filter(({m,idx})=>!m[3]?.off&&(!this.data.mobWhen||this.data.mobWhen(idx))&&(!castleOn()||Castle.canSpawnMob(this.key,idx)))
+      .map(e=>e.m[2]&&castleOn()&&!Castle.eliteBack(this.key,e.idx)?{...e,m:Object.assign([...e.m],{2:false})}:e); /* off＝地圖編輯器刪掉的（編號照留） */
   }
   spawnRoomMobs(entries,appear,stayOnGround){
     if(!entries.length)return;
@@ -1052,6 +1055,7 @@ class ZoneRoom{
           if(scroll>0){const sf=over/scroll;im.setScrollFactor(sf,0);im.x=-s.padL*sf}else im.x=-s.padL-over/2;
         }
       }
+      if(d.rise)FieldRoom.backdrop(s,im,d);
       if(d.smallMap)im.setScrollFactor(im.scrollFactorX,0); /* 盤面房鏡頭會往上讓，背景釘在畫面上 */
       this._bgImg=im;
       /* v94 解謎房背景提亮一階：同一張圖再疊一層加色，按原本亮度等比例變亮（暗處仍暗、不泛灰）；機關與線路畫在上面，還是最亮 */
@@ -1168,8 +1172,9 @@ class ZoneRoom{
   drawMap(){ /* Y 要讓開右上角的地圖、裝備、選單鈕（手機上鈕比較大） */
     /* 有盤面的房：小地圖整塊縮成右上角的小圖示、收掉房名，不蓋到盤面右上的機關；一般房照原樣 */
     const small=!!(this.data.smallMap||this.data.things?.some(t=>t.type==="puzzle")),k=small?.42:1;
-    this.mapG.setScale(k).setPosition(1150*(1-k),96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
-    this.mapArea=small?{x:1150-(1150-ZONE_MAP.x)*k-4,top:ZONE_MAP.top,bottom:ZONE_MAP.top+(ZONE_MAP.bottom-ZONE_MAP.top)*k+4}:ZONE_MAP; /* 名牌要讓開的範圍跟著縮 */
+    const dx=this.mapDx=SafeArea.shiftLeft(this.s.game,1150); /* 右邊有瀏海的手機：整塊往左讓 */
+    this.mapG.setScale(k).setPosition(1150*(1-k)-dx,96*(1-k)).setAlpha(small?.8:1);this.mapT.setVisible(!small);
+    this.mapArea=small||dx?{x:1150-(1150-ZONE_MAP.x)*k-(small?4:0)-dx,top:ZONE_MAP.top,bottom:ZONE_MAP.top+(ZONE_MAP.bottom-ZONE_MAP.top)*k+(small?4:0)}:ZONE_MAP; /* 名牌要讓開的範圍跟著縮 */
     if(typeof CastleMap!=="undefined"&&CastleMap.active()){CastleMap.drawMini(this);return} /* v84 跟大地圖同一份資料 */
     const z=typeof Castle!=="undefined"?Castle.zone(this.zoneId):null;
     const mapData=z?.map&&Object.keys(z.map).length?z.map:ZONES.map;
@@ -1185,7 +1190,7 @@ class ZoneRoom{
       const icon=icons[id];
       if(icon)this.drawIcon(g,icon,x,y,.62,w.keys.includes(icon)?0xffe27a:here?0x3a1d08:0xc8cde4);
     }
-    this.mapT.setText(this.mapTitle).setPosition(X+70,Y+66);
+    this.mapT.setText(this.mapTitle).setPosition(X+70-dx,Y+66);
   }
   /* 霧牆與高處出口鎖牆：
      - 水平開口（left／right）：未開放＝邊緣整面實心霧牆；機關、伏擊等條件擋著＝落下的鐵柵（barrier.js）。

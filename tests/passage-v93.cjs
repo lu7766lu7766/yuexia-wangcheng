@@ -97,7 +97,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms, 124); /* v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
+  assert.equal(r.rooms, 125); /* v96 ＋城牆外壁；v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
   assert.deepEqual(r.pending, []);
   /* 只剩 v92 就有的四個舊開口（升降台、大門、守衛廳大門），城門改好後會再減少；通路引擎不可再加新的 */
   assert.deepEqual(r.tele, [], 'v95 起沒有任何直接傳過去的開口');
@@ -1049,7 +1049,7 @@ test('複驗7 左右偏移很大時，房外的石牆蓋滿可視範圍（手機
   const page = await open(t, { mobile: true });
   await solve(page, 'pro-05', ['reply-ambush']); await grant(page, 'airJump');
   assert.deepEqual(await run(page, () => { Castle.openings('reply-7').find(o => o.id === 'to-reply6').x = 1400; return Castle.check(); }), []);
-  for (const [from, at, to] of [['reply-7', 'to-reply6', 'reply-6'], ['reply-6', 'to-reply5', 'reply-7']]) {
+  for (const [from, at, to] of [['reply-7', 'to-reply6', 'reply-6'], ['reply-6', 'to-reply5', 'reply-7']]) for (let again = 0; ; again++) { /* 滑動照真實時間走：電腦一忙，第一格就已經滑過最遠處，那一趟不算、重來 */
     await enter(page, from, at);
     const r = await run(page, to => new Promise(done => {
       const s = battleScene, q = s.quest, A = Castle.openings(q.key).find(o => o.to === to && Passage.isPass(o)), bad = [], offs = [];
@@ -1070,7 +1070,9 @@ test('複驗7 左右偏移很大時，房外的石牆蓋滿可視範圍（手機
       }));
     }), to);
     assert.deepEqual(r.bad.slice(0, 2), [], `${from}→${to} 露出房外的底色`);
+    if (from === 'reply-7' && r.offs <= 800 && again < 4) continue;
     if (from === 'reply-7') assert.ok(r.offs > 800, '這一趟偏移不夠大，沒測到：' + r.offs);
+    break;
   }
 });
 

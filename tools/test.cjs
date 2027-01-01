@@ -61,7 +61,13 @@ const SLOTS = path.join(os.tmpdir(), 'yunxia-test-slots'), MAX = 6; fs.mkdirSync
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const mine = new Set(); process.on('exit', () => { for (const f of mine) fs.rmSync(f, { force: true }); });
 const kids = new Set(); /* 被中斷時先把正在跑的子程序收掉，才放掉名額 */
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const k of kids) k.kill('SIGTERM'); setTimeout(() => process.exit(130), 1500); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { for (const k of kids) try { process.kill(-k.pid, 'SIGTERM'); } catch {} setTimeout(() => process.exit(130), 1500); });
+/* 上一次被硬關掉時留下的測試瀏覽器會一直佔記憶體：開跑前收掉「從這個資料夾開的、主程式已經不在的」那些，別人的不碰 */
+if (process.platform === 'darwin') for (const line of (spawnSync('ps', ['-axo', 'pid=,ppid=,command=']).stdout || '').toString().split('\n')) {
+  const m = /^\s*(\d+)\s+1\s+.*Google Chrome .*--headless.*playwright_chromiumdev_profile/.exec(line); if (!m) continue;
+  const cwd = /^n(.*)$/m.exec((spawnSync('lsof', ['-a', '-p', m[1], '-d', 'cwd', '-Fn']).stdout || '').toString())?.[1];
+  if (cwd && fs.realpathSync(ROOT) === (fs.existsSync(cwd) ? fs.realpathSync(cwd) : cwd)) try { process.kill(+m[1], 'SIGTERM'); } catch {}
+}
 const slot = async () => {
   for (;;) {
     for (let i = 0; i < MAX; i++) {
@@ -81,7 +87,7 @@ const runNow = (u, real) => new Promise(done => {
   a.push('--test', '--test-concurrency=1', '--test-reporter=tap');
   if (u.only) a.push('--test-name-pattern=' + u.only.map(esc).join('|'));
   if (u.skip?.length) a.push('--test-skip-pattern=' + u.skip.map(esc).join('|'));
-  const kid = spawn(process.execPath, [...a, 'tests/' + u.file], { cwd: ROOT, env: { ...env, TURBO: real ? '' : '1' }, stdio: ['ignore', fd, fd] }); kids.add(kid);
+  const kid = spawn(process.execPath, [...a, 'tests/' + u.file], { cwd: ROOT, env: { ...env, TURBO: real ? '' : '1' }, stdio: ['ignore', fd, fd], detached: true }); kids.add(kid); /* 自成一組：被中斷時連同裡面的測試與瀏覽器一起收掉 */
   kid.on('close', (code, signal) => {
     kids.delete(kid); fs.closeSync(fd);
     const s = fs.readFileSync(out, 'utf8'), res = [];

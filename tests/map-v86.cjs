@@ -95,13 +95,14 @@ const pressUp = async page => { await page.keyboard.down('ArrowUp'); await page.
 const idle = page => page.waitForFunction(() => { const q = battleScene.quest; return !q.puzzle.host.running && q.phase !== 'scene' && !q.locked; }, null, { timeout: 20000 });
 async function use(page, id, { checkLaunch = false } = {}) {
   await idle(page);
+  const act = id; id = await page.evaluate(a => { const p = battleScene.quest.puzzle; return p.view.thingFor?.(a, p.host.state) ?? a; }, act); /* 發車與叫車回來是同一支桿子 */
   const tx = await page.evaluate(i => battleScene.quest.thing(i)?.x, id);
   assert.ok(typeof tx === 'number', '找不到機關 ' + id);
   await walk(page, tx);
   await page.evaluate(() => { window.before = battleScene.quest.puzzle.host.state; });
   assert.equal(await page.evaluate(() => battleScene.quest.near()?.id), id, '站在 ' + id + ' 前要選到它');
   await pressUp(page);
-  if (id.startsWith('launch') && checkLaunch) {
+  if (act.startsWith('launch') && checkLaunch) {
     await page.waitForFunction(() => battleScene.quest.puzzle.host.running, null, { timeout: 5000 });
     const mid = await page.evaluate(() => ({
       lit: [...battleScene.quest.mapState.litSegments].sort(),
@@ -657,7 +658,7 @@ test('v86 十房無入口／空 safe／重生／舊點亮存檔障礙一致＋�
 });
 
 for (const [w, h] of [[667, 375], [844, 390]]) {
-  test(`v86 手機 ${w}×${h}：全 6 解謎房所有控制把手、發車桿、回車鈴與名冊鈕不被擋住`, { timeout: 240000 }, async t => {
+  test(`v86 手機 ${w}×${h}：全 6 解謎房所有控制把手、發車桿與名冊鈕不被擋住`, { timeout: 240000 }, async t => {
     const page = await open(t, { viewport: { width: w, height: h }, touch: true });
     await enterMap(page);
     for (const key of ['map-1', 'map-2', 'map-3', 'map-4', 'map-5', 'map-7', 'map-8']) {
@@ -686,7 +687,7 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
         };
       });
       /* 第 7 房兩岸分開檢查，右岸可走到的機關全數檢查 */
-      const ids = await page.evaluate(() => battleScene.quest.things.filter(o => (o.type === 'ctl' || o.type === 'map-recall' || o.type === 'map-ferry') && (battleScene.quest.key !== 'map-7' || o.x > 995)).map(o => o.id));
+      const ids = await page.evaluate(() => battleScene.quest.things.filter(o => (o.type === 'ctl' || o.type === 'map-lever' || o.type === 'map-ferry') && (battleScene.quest.key !== 'map-7' || o.x > 995)).map(o => o.id));
       for (const id of ids) {
         await walk(page, await page.evaluate(i => battleScene.quest.thing(i).x, id));
         await page.waitForTimeout(300);

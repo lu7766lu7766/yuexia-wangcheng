@@ -6,17 +6,18 @@ const RUN_TRAP={ratio:.08,again:900,safe:1200,edge:40};
 const RUN_CRUMBLE={shake:.5,gone:3};
 const RUN_SPIKE={off:1.4,on:.9,warn:.4,height:30};
 const RUN_LAMP={sway:.6,gravity:2200,down:2.4,damage:60};
-const RUN_BLADE={w:46,up:20,down:40};
+const RUN_BLADE={w:42,up:8,down:40,art:58}; /* w＝會受傷的半寬，art＝畫出來的半寬：只有最外緣的刀尖擦過不算。上緣收到 8，看準了跳得過去 */
 
 /* 正式道具圖（assets/hd94/props/）。下面的像素位置照同資料夾的 size.json 與原圖量好寫死 */
 const RUN_PROPS="assets/hd94/props/";
 const RUN_NEEDS={"run-crumble":["ledge","ledge-broken"],"run-mover":["lift"],"run-blade":["pendulum"],"run-spikes":["spikes"],"run-lamp":["chandelier"],"run-wall":["crack-wall","rubble-pile"]};
+const RUN_FILES={}; /* 別的檔案的零件要先載的圖：{零件名:[[圖名,路徑]…]} */
 const RUN_DECOR={brazier:[80,242],candelabra:[52,262],banner:[105,17],books:[122,165],"big-gear":[144,292],sarcophagus:[76,302]}; /* 對齊點：底邊中央或掛點 */
 /* 一間房要抓哪些道具圖（Castle.roomTextures 會一起載） */
 function runArtFiles(key){
   const d=typeof ZONES!=="undefined"&&ZONES.rooms[key];if(!d)return [];
   const names=new Set((d.things||[]).flatMap(t=>t.type==="run-decor"?[t.name]:RUN_NEEDS[t.type]||[]));
-  return [...names].map(n=>["run-art-"+n,RUN_PROPS+n+".webp"]);
+  return [...[...names].map(n=>["run-art-"+n,RUN_PROPS+n+".webp"]),...(d.things||[]).flatMap(t=>RUN_FILES[t.type]||[]),...(typeof birdArtFiles==="function"?birdArtFiles(key):[])];
 }
 const runArt=(s,name)=>s.textures.exists("run-art-"+name);
 /* 道具圖的一塊（原圖像素 crop），讓原圖的 (ox,oy) 這一點落在 (x,y)；沒載到回 null，零件改用程式畫的 */
@@ -128,6 +129,7 @@ function runCoursePart(room,d){
       const x=s.hero.x;
       (d.waves||[]).forEach((w,i)=>{
         if(sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
+        if(w.y&&(s.hero.body.bottom<w.y[0]||s.hero.body.bottom>w.y[1]))return; /* 上下多層的房間：站在那一層才出 */
         sent.add(i);
         const mobs=room.availableMobs(w.mobs,100*(i+1)).filter(({m})=>Math.abs(m[0]-x)>200)
           .map(e=>e.m[2]&&heroLv()<ELITE_FROM?{...e,m:Object.assign([...e.m],{2:false})}:e); /* 守路的菁英：等級還低時是普通的 */
@@ -140,7 +142,8 @@ function runCoursePart(room,d){
 /* {type:"run-crumble",x1,x2,top} 站上去抖 0.5 秒掉下去，3 秒後長回來 */
 function runCrumblePart(room,d){
   const s=room.s,run=runCtl(room),top=d.top??GROUND_Y,w=d.x2-d.x1,mid=(d.x1+d.x2)/2,ledge={x1:d.x1,x2:d.x2,top,lift:true};
-  for(const x of [d.x1+10,d.x2-10])runChain(s,x,2.6,.4).setSize(8,top);
+  const sky=-(room.data.rise||0);
+  for(const x of [d.x1+10,d.x2-10]){const c=runChain(s,x,2.6,.4);if(sky)c.y=sky;c.setSize(8,top-sky)}
   /* 完好時是帶裂痕的石台（偏暖色，和不會掉的台分得出來），掉下去換成碎開的那張 */
   const k=w/324,img=runPiece(s,"ledge",d.x1,top,null,[0,2],k)?.setTint(0xffd2a0).setDepth(6.2)||stoneImage(s,runSlabKey(s,"crk",w),d.x1,top,6.2);
   const skin=name=>{if(runArt(s,name))img.setTexture("run-art-"+name).setOrigin(0,2/img.height).setScale(k)};
@@ -187,9 +190,10 @@ function runMoverPart(room,d){
   }).setDepth(2.5);
   s.ledges.push(ledge);
   let clock=(d.phase??0)*cycle*2;
+  const sky=-(room.data.rise||0);if(sky)chains.forEach(c=>{c.y=sky}); /* 往上長的房間：鏈子從最上面掛下來 */
   const draw=()=>{
     img.setPosition(ledge.x1,ledge.top);
-    chains.forEach((c,i)=>{c.x=i?ledge.x2-hang:ledge.x1+hang;c.setSize(8,Math.max(4,ledge.top-bare))});
+    chains.forEach((c,i)=>{c.x=i?ledge.x2-hang:ledge.x1+hang;c.setSize(8,Math.max(4,ledge.top-bare-sky))});
   };
   const part={ledge,
     step(dt){
@@ -230,7 +234,7 @@ function runBladePart(room,d){
   }
   runBake(s,"run-g-pivot",d.x,py,[-16,-16,32,32],g=>g.fillStyle(0x0b1020,1).fillCircle(0,0,13).lineStyle(3,0xc9a227,.9).strokeCircle(0,0,13)).setDepth(2.4);
   /* 掃過的範圍一直畫在地上：走進去以前就看得出危險 */
-  const span=Math.ceil(reach+RUN_BLADE.w+10);
+  const span=Math.ceil(reach+RUN_BLADE.art);
   runBake(s,"run-g-mark-"+span,d.x,floor+4,[-span-2,-3,span*2+14,6],g=>{
     g.lineStyle(3,0xe5654f,.55);
     for(let x=-span;x<span;x+=18)g.lineBetween(x,0,x+9,0);
