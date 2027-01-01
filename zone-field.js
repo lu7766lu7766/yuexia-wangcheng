@@ -108,6 +108,15 @@ if(typeof Castle!=="undefined")for(const [type,part] of [["field-winch",fieldWin
 
 /* 每一塊探索場地 {room,flag,chests}：都放不進密語，密語提示與測試看這份清單 */
 const FIELD_BLOCKS=[];
+/* 能力密室：最上層再往上 190 的小台，單跳（約 165）搆不到，二段跳（約 250）或蝙蝠才拿得到。只多一個寶箱，不通往別處。
+   要在 registerRoom 之前叫；F.nook＝{id,x,floor:底下那一層的高度}，寶箱接在 F.chests 最後面 */
+const FIELD_NOOK_RISE=190;
+function addFieldNook(F,room){
+  const {id,x,floor}=F.nook,top=floor-FIELD_NOOK_RISE,mat=room.platforms[0].mat;
+  F.chests.push(id);room.platforms.push({x1:x-75,x2:x+75,top,...(mat?{mat}:{})});
+  room.things.push({type:"run-cache",id,x,base:top},
+    {type:"zone-sign",id:"sign-nook",x,y:floor-150,base:floor,near:150,text:"太高了，學會新本事再來",when:()=>!abilityHeld("airJump")&&!abilityHeld("bat")});
+}
 const FIELD_WALL={room:"outerwall",flag:"wall-winch",chests:["wall-ledge","wall-tunnel","wall-top"],low:470,mid:120,scaffold:-60,top:-260};
 if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined"&&ZONES.rooms.rampart&&typeof CITY_RUN!=="undefined"){
   const F=FIELD_WALL,M=F.mid,U=F.scaffold,T=F.top;FIELD_BLOCKS.push(F);

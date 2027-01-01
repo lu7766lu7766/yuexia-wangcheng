@@ -3,7 +3,7 @@
    主角機關是「敲得動的書梯」：地上的書梯敲一下（或按上）滑到另一頭，梯子上有幾個落腳點，推到哪裡就從哪裡上去；
    最上層有一座吊梯，站上去再敲，人跟著滑過大缺口。頂層的絞盤放下入口邊的固定書階。 */
 const FIELD_REPLY={room:"reply-field",flag:"reply-field-winch",chests:["reply-field-ledge","reply-field-aisle","reply-field-top"],
-  bg:"field-bg-reply",low:470,mid:140,high:-50,top:-320};
+  bg:"field-bg-reply",low:470,mid:140,high:-50,top:-320,nook:{id:"reply-field-nook",x:780,floor:-320}};
 const FIELD_LADDER={width:120,speed:300,home:4};
 
 /* {type:"field-ladder",id,x,to,base,h,steps,hang} 書梯：敲一下在 x、to 兩頭之間滑。base＝它站的那一層；h＝梯頂離地多高；steps＝幾個落腳點（平均分，含梯頂，預設 2）。
@@ -107,6 +107,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&typeof ZONES!=="undefined
       {type:"zone-sign",id:"sign-in",x:330,text:"往上的路在右邊 →"},
       {type:"zone-sign",id:"sign-ladder",x:2040,y:230,near:260,text:"書梯敲一下會滑走"},
       {type:"zone-sign",id:"sign-hang",x:970,y:T-200,base:T,near:220,text:"站上吊梯，敲一下 →"}]};
+  addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-05");
   z.textures[F.bg]="assets/hd97/bg/field-reply.webp";
   Castle.registerRoom("pro-05",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});

@@ -3,7 +3,7 @@
    主角機關是「會載人的帶子」和「落下的包裹」：帶子有高有低，站上去就跟著走；包裹從滑槽掉下來，
    掉完是一塊會跟著帶子移動的踏腳箱，要踩著它才上得了下一層。最上層的總閘一拉，入口旁的貨架伸出來、地面的帶子倒轉。 */
 const FIELD_SORT={room:"sort-field",flag:"sort-switch",chests:["sort-field-ledge","sort-field-tunnel","sort-field-top"],
-  bg:"field-bg-sort",low:470,mid:130,fast:-60,top:-260};
+  bg:"field-bg-sort",low:470,mid:130,fast:-60,top:-260,nook:{id:"sort-field-nook",x:1110,floor:-260}};
 const FIELD_PARCEL={key:"f-crate",path:"assets/hd82/crate.webp",size:64,warn:.8,gravity:1500,hurt:.06};
 if(typeof RUN_FILES!=="undefined")RUN_FILES["field-chute"]=[[FIELD_PARCEL.key,FIELD_PARCEL.path]];
 
@@ -158,6 +158,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
       {type:"field-winch",id:"winch",x:270,base:T,flag:F.flag,say:"總閘落下：入口旁的貨架推了出來，地上的帶子也倒轉了。"},
       {type:"zone-sign",id:"sign-in",x:2250,text:"← 往上的路在左邊"},
       {type:"zone-sign",id:"sign-parcel",x:1010,y:390,text:"包裹落定了踩得住"}]};
+  addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-04");
   z.textures[F.bg]="assets/hd97/bg/field-sort.webp";
   Castle.registerRoom("pro-04",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});

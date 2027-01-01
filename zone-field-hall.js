@@ -2,7 +2,7 @@
 /* v97 探索場地「信塔」（信使大廳）：一座很高的窄塔，一層一層往上爬。設計：docs/設計稿_探索場地.md。
    主角機關是喚鳥鈴：敲響銅鈴，信鳥叼著信封飛來搭成踏板，撐幾秒就飛走；趁踏板還在趕快跳上去。掉下去只是回下層。
    位置：暗管的右邊（地面左出口），塔頂左邊通往上方的沉水迴廊（轉開絞盤才開），走回去再跳下缺口就回到暗管。 */
-const FIELD_HALL={room:"mailtower",flag:"hall-tower",chests:["tower-perch","tower-chute","tower-top"],top:-760};
+const FIELD_HALL={room:"mailtower",flag:"hall-tower",chests:["tower-perch","tower-chute","tower-top"],top:-760,nook:{id:"tower-nook",x:620,floor:-760}};
 const FIELD_HALL_BG="field-bg-hall";
 const MAIL_BELL={stay:7,warn:2,come:.65,go:.45,drop:GROUND_Y+600};
 
@@ -182,6 +182,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       chest(F.chests[0],1100,60),chest(F.chests[1],470,-330),chest(F.chests[2],480,T),
       {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
       {type:"zone-sign",id:"sign-in",x:180,y:300,text:"往上的路在右邊 →"}]};
+  addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-02");
   z.textures[FIELD_HALL_BG]="assets/hd97/bg/field-hall.webp";
   Castle.registerRoom("pro-02",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});

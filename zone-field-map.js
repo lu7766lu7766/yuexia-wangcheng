@@ -2,7 +2,7 @@
 /* v97 探索場地「星圖穹頂」（地圖室）：三座星圖環把人一格一格帶上穹頂。設計：docs/設計稿_探索場地.md。
    主角機關是星圖環：站在環上的星台（或站在旁邊的星軸前）按「上」，整圈轉一格，星台帶著人走。
    按幾下都行、轉到哪都能再轉，掉下去只是回下層。位置：斷軌懸橋的右邊；最上層的絞盤放下星梯，從地面直接爬回頂層。 */
-const FIELD_MAP={room:"stardome",flag:"map-dome",chests:["dome-ledge","dome-chart","dome-top"],top:-690};
+const FIELD_MAP={room:"stardome",flag:"map-dome",chests:["dome-ledge","dome-chart","dome-top"],top:-690,nook:{id:"dome-nook",x:900,floor:-690}};
 const FIELD_MAP_BG="field-bg-map";
 const STAR_TURN=1.1; /* 轉一格幾秒 */
 
@@ -177,6 +177,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       chest(F.chests[0],290,40),chest(F.chests[1],730,-330),chest(F.chests[2],1640,T),
       {type:"field-winch",id:"winch",x:1540,base:T,flag:F.flag,say:"鏈子一節一節放下去，右邊降出一道星梯，一直通到地面。"},
       {type:"zone-sign",id:"sign-in",x:170,y:300,text:"站上星台按上 ↑"}]};
+  addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-03");
   z.textures[FIELD_MAP_BG]="assets/hd97/bg/field-map.webp";
   Castle.registerRoom("pro-03",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});

@@ -4,7 +4,7 @@
    主角機關：敲得碎的骨板（往下的路）與敲得斷的撐柱（撐柱一斷，上面的大石掉下來墊腳，才爬得回去）。
    挖到井底後從右邊的爬升道爬回來；爬升道頂上的絞盤放出一道骨階（井口直通井底），井口那只扣著的寶箱也跟著打開。 */
 const FIELD_CH1={room:"stack-field",flag:"ch1-field-winch",rocks:["ch1-field-rock1","ch1-field-rock2"],
-  chests:["ch1-field-mouth","ch1-field-niche","ch1-field-deep"],bg:"field-bg-ch1",low:470,levels:[-210,-40,130,300]};
+  chests:["ch1-field-mouth","ch1-field-niche","ch1-field-deep"],bg:"field-bg-ch1",low:470,levels:[-210,-40,130,300],nook:{id:"ch1-field-nook",x:470,floor:-210}};
 const FIELD_BONE={light:0xcfc3a8,mid:0x9c9079,dark:0x3a3229,hits:2,gone:600};
 
 /* 手繪的骨板、脊椎骨柱、骨牆（直向可接）、大石；沒載到就用下面程式畫的 */
@@ -168,6 +168,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
       {type:"zone-sign",id:"sign-dig",x:690,y:L0-195,base:L0,near:190,text:"裂開的骨板敲得碎 ↓"},
       {type:"zone-sign",id:"sign-up",x:430,y:G-180,near:220,text:"爬回去的路在右邊 →"},
       {type:"zone-sign",id:"sign-prop",x:1205,y:165,base:250,near:150,text:"敲斷撐柱試試"}]};
+  addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("ch1-stack"),R=ZONES.rooms["stack-r2"];
   z.textures[F.bg]="assets/hd97/bg/field-ch1.webp";
   Castle.registerRoom("ch1-stack",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
