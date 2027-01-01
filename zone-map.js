@@ -1060,6 +1060,7 @@ function mapRailView(room,state,d){
   /* 掛上名冊按鈕（第 7 房不需名冊；同場景切房 dispose 時清掉） */
   let sawEntryFoe=false,remindedRoster=false;
   if(board!==7)MapRosterUI.attach(room,board,state);
+  document.body.classList.add("in-map-board"); /* 矮手機：提示框長的時候不壓最上排站名（style.css） */
   if(typeof room.dispose==="function"){const prevDispose=room.dispose.bind(room);room.dispose=opts=>{MapRosterUI.detach(room);return prevDispose(opts)}}
 
   return {
@@ -1119,7 +1120,7 @@ function mapRailView(room,state,d){
       }
     },
     play,done,
-    dispose(){stopHome(false)},
+    dispose(){stopHome(false);document.body.classList.remove("in-map-board")},
     solved(){
       if(board===8)setBridgeLook(3);
       clearStopTag();

@@ -1305,6 +1305,7 @@ async function enterExplore(force){
  if(enteringExplore){enterAgain=enterAgain||!!force;return} /* 剛進場又換了一份進度：等這次進完再重開，不可以吞掉 */
  enteringExplore=true;
  try{await ensurePreloaded()}catch(e){enteringExplore=false;return}
+ if(typeof UI97!=="undefined")await UI97.fontsReady();
  setInGameFlag(true); /* v30 就算 iOS 殺頁重載，也直接回遊戲不回主選單 */
  setBooting(true); /* 場景建立完成才清掉 */
  setBg("battle");showScreen("scr-game");$("topbar").classList.add("hidden");applySkillIcons(S.job);

@@ -3235,6 +3235,10 @@ body:not(.layout-editing) #scr-game.lesson .skill-transform{display:none}
 .q-wrong+.q-tie,.q-tie{margin:8px 0 0;color:#ffe7ae;font-weight:700}
 /* v83 分區房間右上有小地圖：「已記入旅誌」改放左上血條下面 */
 body.in-zone #journalSaved{top:calc(70px + env(safe-area-inset-top));right:auto;left:calc(8px + env(safe-area-inset-left))}
+/* v97 矮手機的地圖室：有話要說的那幾秒目標行先收起來（收話後照舊只顯示目標），提示框才不會長到蓋住最上排站名 */
+@media(max-height:420px){body.in-map-board .tip-row .tutorial-msg:not(.hint-faded):not(:empty)::after{display:none}}
+/* v97 知識卡、寶物卡在場時，提示移到畫面下緣正中，不蓋住卡片標題 */
+body:has(#loreCard:not([hidden]),#treasureCard:not([hidden])) #journalSaved{top:auto;bottom:calc(56px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%)}
 /* v94 答題卡與石板放大檢視開啟時隱藏「已記入旅誌」，避免遮住說明開頭 */
 body:has(#questUi:not([hidden])) #journalSaved,
 body:has(#ch1BoardModal:not(.hidden)) #journalSaved{display:none!important}
@@ -3386,8 +3390,8 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:13px;line-height:1.3}
 }
 /* v94 第 1 章網頁石板放大檢視、筆記重看列與守衛答錯 HTML 示範 */
-.ch1-board-panel{z-index:92;background:rgba(6,10,20,.78);padding:12px}
-.ch1-board-card{width:min(760px,92vw);max-height:min(380px,88vh);display:flex;flex-direction:column;gap:7px;padding:10px 12px;background:#162233!important;background-image:none!important;border:2px solid #d9b465;border-radius:10px;color:#f5f2e8;text-align:left;overflow:auto}
+.ch1-board-panel{z-index:92;background:rgba(6,10,20,.78);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.ch1-board-card{width:min(760px,92vw,100%);max-height:min(380px,88vh);display:flex;flex-direction:column;gap:7px;padding:10px 12px;background:#162233!important;background-image:none!important;border:2px solid #d9b465;border-radius:10px;color:#f5f2e8;text-align:left;overflow:auto}
 .ch1-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ch1-board-head button{margin:0;flex:0 0 auto}
 .ch1-board-head h2{margin:0;font-size:17px;color:#fff4d6;display:inline}
@@ -3418,7 +3422,7 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
 .q-intro-demo p{margin:0 0 4px;font-size:12.5px;color:#fde68a}
 .q-intro-demo iframe{width:100%;height:105px;border:1px solid #cbd5e1;border-radius:5px;background:#f5f2e8}
 @media (max-width:700px),(max-height:520px){
- .ch1-board-card{width:92vw;max-height:84vh;padding:8px 10px}
+ .ch1-board-card{width:min(92vw,100%);max-height:84vh;padding:8px 10px}
  .ch1-board-grid{grid-template-columns:1fr 1.15fr;min-height:165px;gap:6px}
  .ch1-board-code{font-size:12px;line-height:1.38}
  .ch1-board-frame-host{min-height:165px}
