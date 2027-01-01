@@ -55,8 +55,20 @@ function openTeacher(){
 }
 function closeTeacher(){
  const p=$("teacherPanel");if(!p||p.classList.contains("hidden"))return;
+ if(typeof TeacherCloud!=="undefined")TeacherCloud.close();
  teacherTry++;$("teacherPw").value="";showTeacherPw(false);p.classList.add("hidden"); /* 關掉視窗＝取消還在進行的驗證 */
  teacherReturnFocus?.blur?.();teacherReturnFocus=null;document.activeElement?.blur?.();resumeExplore();
+}
+async function openTeacherCloud(){
+ if(!Teacher.is())return;
+ const button=$("btnTeacherCloud"),turn=teacherTry;
+ button.disabled=true;
+ try{
+  await CloudEntry.teacher(button);
+  if(Teacher.is()&&turn===teacherTry)TeacherCloud.open();
+ }catch(e){
+  if(turn===teacherTry)$("teacherStatus").textContent="這次打不開學生投入狀況，請確認網路再試。";
+ }finally{button.disabled=false}
 }
 function renderTeacher(message=""){
  const on=Teacher.is();

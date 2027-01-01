@@ -12,7 +12,7 @@ const CloudReturn=(()=>{
    history.replaceState(null,"",location.pathname+back);
    try{localStorage.removeItem("wangcheng-login")}catch(e){}
    const same=!!kept&&kept.state===q.get("state")&&Date.now()-kept.at<600000; /* 是剛才按下去的那一次、十分鐘內 */
-   got={shared:!!kept?.shared,resume:kept?.resume==="game"?"game":"title"};
+   got={shared:!!kept?.shared,teacher:kept?.teacher===true,resume:kept?.resume==="game"?"game":"title"};
    if(!same)got.error="state";
    else if(q.has("error"))got.error=q.get("error");
    else{got.idToken=q.get("id_token");got.rawNonce=kept.nonce}

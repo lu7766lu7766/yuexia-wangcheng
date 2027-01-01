@@ -3,7 +3,7 @@
    管：畫面與玩家按了什麼。不管：網路與搬運（core/cloud.js）、該怎麼做（core/cloud-plan.js）。
    打守衛、打王、答題、看劇情時不跳出來：問題先排著，等結束。 */
 const CloudUI=(()=>{
- const TEXT={out:"還沒登入",wait:"連線中…",ok:"已存到線上",new:"已登入・還沒有可以存的進度",offline:"沒有網路，先存在這台",
+ const TEXT={out:"還沒登入",wait:"連線中…",ok:"已存到線上",new:"已登入・還沒有可以存的進度",teacher:"教師帳號・進度存在這台",offline:"沒有網路，先存在這台",
   quota:"今天的線上存檔額度用完，進度先存在這台",expired:"登入過期了，請再登入一次",denied:"線上存檔暫時不能用，進度先存在這台",
   load:"線上存檔這次連不上，進度先存在這台",error:"這次沒存到線上，進度先存在這台",big:"進度太大，沒辦法存到線上，只存在這台",
   held:"兩份進度不一樣，還沒選",foreign:"這台的進度是別的帳號的，不會傳上線","mine-no":"這一局沒有存到線上",broken:"線上那份讀不出來，先不動它"};
@@ -91,6 +91,12 @@ const CloudUI=(()=>{
      ${button("login","用 Google 登入","primary")}${info?button("logout","登出"):""}${button("close","關閉")}</div>`);
    return;
   }
+  if(info.signedIn&&(info.role==="teacher"||info.dashboard)){
+   const teacher=info.role==="teacher";
+   draw("home",words(teacher?TEXT.teacher:"已登入 Google，進度存在這台。")+
+    acts([!teacher&&info.role==="member"?button("sync","設定線上存檔","primary"):"",button("logout","登出"),button("close","關閉")]));
+   return;
+  }
   const again={held:"選要用哪一份",foreign:"看看怎麼辦","mine-no":"把這一局存到線上"}[state];
   draw("home",words(`<b class="cloud-status">${statusText()}</b>`,info.email?"登入中："+htmlText(info.email):"",
     info.cls?htmlText(info.cls)+" 班・"+Number(info.seat)+" 號":"還沒填班級座號")+
@@ -100,7 +106,12 @@ const CloudUI=(()=>{
  function open(){if(asking){show();return}home=true;renderHome();show()}
 
  async function signOut(){
-  const shared=!!Cloud.info()?.shared;
+  const info=Cloud.info();
+  if(info?.role==="teacher"||info?.dashboard){
+   if(await Cloud.logout(true))await notice("已經登出。");
+   return;
+  }
+  const shared=!!info?.shared;
   const how=await ask("logout",words(shared?"登出後，這台的這一局會清掉，線上的那份還在。":"登出後，這台的這一局要清掉，還是留著？線上的那份都還在。")+
    acts(shared?[button("clear","登出","primary"),button("later","取消")]:[button("clear","登出，這台的進度清掉","primary"),button("keep","登出，進度留在這台"),button("later","取消")]),{answer:act=>act==="later"?null:act});
   if(how&&await Cloud.logout(how==="keep"))await notice("已經登出。");

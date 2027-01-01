@@ -294,6 +294,7 @@ if ("serviceWorker" in navigator) {
     <ul id="gateList"></ul></section>
    <section><button type="button" id="btnTrial" aria-pressed="false" onclick="setTrial(!TRIAL.on)"></button>
     <p>裝備、變身、二段跳先全開，也能試等級。上課前請關掉。</p></section>
+   <section><button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/story/teacher-cloud-plan.js js/story/teacher-cloud.js" onclick="openTeacherCloud()">學生投入狀況</button></section>
    <section><button type="button" id="btnClearDevice" class="danger" onclick="clearDevice()">清除本機紀錄</button>
     <p>學期末用：10 個紀錄格與自動存檔全部清空，按鍵設定會留著。</p></section>
    <section><button type="button" onclick="exportCSV()">匯出 CSV</button>

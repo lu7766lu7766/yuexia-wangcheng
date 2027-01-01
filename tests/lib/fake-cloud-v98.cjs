@@ -30,11 +30,13 @@ async function call(body) {
   if (r.error) throw { code: r.error };
   return r;
 }
-const snap = r => ({ exists: () => r.data !== null, data: () => r.data && { ...r.data, at: { toMillis: () => r.data.at } } });
+const snap = r => ({ id: r.id, exists: () => r.data !== null, data: () => r.data && { ...r.data, at: { toMillis: () => r.data.at } } });
 export const getFirestore = () => ({});
+export const collection = (db, col) => ({ col });
 export const doc = (db, col, id) => ({ col, id });
 export const serverTimestamp = () => '__now__';
 export const getDocFromServer = async ref => snap(await call({ op: 'get', ...ref }));
+export const getDocsFromServer = async ref => ({ docs: (await call({ op: 'list', ...ref })).docs.map(snap) });
 export async function runTransaction(db, fn) {
   for (let i = 0; i < 5; i++) {
     const reads = [], writes = [];
@@ -56,6 +58,7 @@ const SAVE = ['n', 'run', 'rev', 'at', 'ver', 'sum', 'data'];
 /* 和 firestore.rules 同一套條件 */
 function allowed(col, id, value, old, auth) {
   if (!auth || auth.uid !== id) return false;
+  if (!['saves', 'players'].includes(col)) return false;
   if (value === null) return true;
   const d = value;
   if (col === 'saves') return within(d, SAVE, SAVE) && count(d.n, 1e8) && d.n === (old ? old.n + 1 : 1) && text(d.run, 64) && text(d.rev, 64) && text(d.ver, 16)
@@ -68,15 +71,26 @@ function allowed(col, id, value, old, auth) {
 
 /* 一個「雲端」：好幾台裝置共用 */
 function fakeCloud() {
-  const docs = {}, refused = [], writes = [];
+  const docs = {}, refused = [], writes = [], reads = [];
   const world = {
-    docs, refused, writes, quota: false,
+    docs, refused, writes, reads, quota: false, listError: '', adminError: '',
     save: uid => docs['saves/' + uid]?.data || null,
     player: uid => docs['players/' + uid]?.data || null,
     record: uid => JSON.parse(world.save(uid).data),
     handle(body) {
+      const mine = !!body.auth && body.auth.uid === body.id;
+      const teacher = !!body.auth && docs['admins/' + body.auth.uid]?.data != null;
+      if (body.op === 'list') {
+        reads.push('list:' + body.col);
+        if (body.col !== 'players' || !teacher) return { error: 'permission-denied' };
+        if (world.listError) return { error: world.listError };
+        return { docs: Object.entries(docs).filter(([key, d]) => key.startsWith('players/') && d.data != null)
+          .map(([key, d]) => ({ id: key.slice('players/'.length), data: d.data })) };
+      }
       if (body.op === 'get') {
-        if (!body.auth || body.auth.uid !== body.id) return { error: 'permission-denied' };
+        reads.push('get:' + body.col);
+        if (!(['saves', 'admins'].includes(body.col) && mine || body.col === 'players' && (mine || teacher))) return { error: 'permission-denied' };
+        if (body.col === 'admins' && world.adminError) return { error: world.adminError };
         const d = docs[body.col + '/' + body.id];
         return { data: d?.data ?? null, v: d?.v ?? 0 };
       }

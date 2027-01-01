@@ -4,19 +4,27 @@
    管：什麼時候載、還沒載好時的那兩個入口。不管：載好之後的畫面（cloud-ui.js）與搬運（core/cloud.js）。 */
 const CloudEntry=(()=>{
  const files=(document.currentScript?.dataset.lazy||"").split(/\s+/).filter(Boolean);
- let loading=null,next=0,ready=false;
+ let ready=false;
  const stored=()=>{try{return !!(sessionStorage.getItem("wangcheng-cloud")||localStorage.getItem("wangcheng-cloud"))}catch(e){return false}};
- const add=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error("load"))};document.head.append(s)});
- function load(){
-  return loading||=(async()=>{
-   const urls=files.map(f=>f+"?v="+GAME_VERSION);
+ const add=url=>new Promise((ok,no)=>{
+  const css=url.includes(".css?"),node=document.createElement(css?"link":"script");
+  if(css){node.rel="stylesheet";node.href=url}else node.src=url;
+  node.onload=ok;node.onerror=()=>{node.remove();no(new Error("load"))};document.head.append(node);
+ });
+ function loader(paths,loaded){
+  let next=0,loading=null;
+  return ()=>loading||=(async()=>{
+   const urls=paths.map(f=>f+"?v="+GAME_VERSION);
    while(next<urls.length){await add(urls[next]);next++} /* 載到一半斷線：下次從沒載到的那支接著載 */
-   if(document.readyState!=="complete")await new Promise(r=>addEventListener("load",r,{once:true}));
-   ready=true;Cloud.boot();
-   /* 用得到的人才存一份離線用（必載清單沒有這幾支） */
+   await loaded?.();
    navigator.serviceWorker?.ready.then(r=>r.active?.postMessage({type:"KEEP",urls})).catch(()=>{});
   })().catch(e=>{loading=null;throw e});
  }
+ const load=loader(files,async()=>{
+  if(document.readyState!=="complete")await new Promise(r=>addEventListener("load",r,{once:true}));
+  ready=true;Cloud.boot();
+ });
+ let teacher;
  const FAIL="線上存檔這次連不上，進度先存在這台。下次再試。";
  function open(){load().then(()=>CloudUI.open(),()=>{alert(FAIL);resumeExplore()})}
  if(CloudReturn.waiting())load().catch(()=>alert(FAIL));
@@ -24,7 +32,11 @@ const CloudEntry=(()=>{
  addEventListener("online",()=>{if(!ready&&stored())load().catch(()=>{})});
 
  return {
-  open,
+  open,load,
+  teacher(button){
+   teacher||=loader(button.dataset.lazy.split(/\s+/));
+   return teacher();
+  },
   fromSlots(){closeSlots(false);open()},
   /* 紀錄面板最上面那一列 */
   slotRow(show){

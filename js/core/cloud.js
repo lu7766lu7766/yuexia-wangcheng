@@ -8,10 +8,14 @@ const Cloud=(()=>{
  const LOCK="wangcheng-cloud",TICK=5000,WAIT=20000,STATS_EVERY=600000,RECHECK=300000;
  const json=(store,key)=>{try{return JSON.parse(store.getItem(key))}catch(e){return null}};
  const readInfo=()=>[json(sessionStorage,KEY),json(localStorage,KEY)].find(v=>v&&typeof v.uid==="string"&&v.uid)||null;
- let info=readInfo(),loading=null,live=null,user=null,state=info?"wait":"out";
+ let info=readInfo(),loading=null,live=null,user=null,authReady=null,state=info?"wait":"out";
  let lastPush=0,lastStats=0,lastSync=0,pausedUntil=0,mile=null,needSync=false,queued=false,told=false,skipProfile=false,triedAt=0,chain=Promise.resolve();
  const later=new Set(); /* 這次開遊戲已經問過、玩家說等一下的（帳號:哪一局） */
  const student=()=>new URLSearchParams(location.search).get("mode")==="student";
+ const role=()=>info?.role||"pending";
+ const localOnly=()=>role()==="teacher"||info?.dashboard===true;
+ const maySync=()=>role()==="member"&&!localOnly();
+ const sessionChanged=()=>dispatchEvent(new Event("cloud-session"));
  const random=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>b.toString(16).padStart(2,"0")).join("");
  const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
  const set=next=>{state=next;if(typeof CloudUI!=="undefined")CloudUI.refresh()};
@@ -47,11 +51,11 @@ const Cloud=(()=>{
  function forgetInfo(){info=null;try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY)}catch(e){}}
 
  /* ---- 跳去 Google 與回來 ---- */
- async function login(shared){
+ async function login(shared,{teacher=false}={}){
   const nonce=random(),mark=random(),hashed=await sha(nonce);
   if(hasLive())save(true); /* 跳走之前先把目前進度存進本機 */
-  try{localStorage.setItem(LOGIN,JSON.stringify({state:mark,nonce,at:Date.now(),shared:!!shared,back:location.search+location.hash,resume:$("scr-game").classList.contains("hidden")?"title":"game"}))}
-  catch(e){CloudUI.notice("這台的空間不足，沒辦法登入。");return}
+  try{localStorage.setItem(LOGIN,JSON.stringify({state:mark,nonce,at:Date.now(),shared:!!shared,teacher,back:location.search+location.hash,resume:teacher||$("scr-game").classList.contains("hidden")?"title":"game"}))}
+  catch(e){if(teacher)throw {code:"storage"};CloudUI.notice("這台的空間不足，沒辦法登入。");return}
   location.assign(CLOUD_CONFIG.signIn+"?"+new URLSearchParams({client_id:CLOUD_CONFIG.google,redirect_uri:location.origin+location.pathname.replace(/[^/]*$/,""),
    response_type:"id_token",scope:"openid email profile",state:mark,nonce:hashed,prompt:"select_account"}));
  }
@@ -60,7 +64,7 @@ const Cloud=(()=>{
  const BACK_ERRORS={state:"回來的不是剛才那一次登入，請再按一次。",access_denied:"沒有同意登入，或學校擋住了這個帳號。可以改用個人的 Google 帳號。"};
  const backError=code=>BACK_ERRORS[code]||"這次沒有登入成功，請再試一次。";
 
- async function boot(){
+ async function authorize(){
   const back=CloudReturn.take();
   if(back?.error)CloudUI.notice(backError(back.error));
   if(!back?.idToken&&!info)return;
@@ -81,7 +85,17 @@ const Cloud=(()=>{
   live.A.onAuthStateChanged(live.auth,changed);
   if(!user){set(info?"expired":"out");return}
   const same=info?.uid===user.uid?info:before?.uid===user.uid?before:null;
-  info={uid:user.uid,shared:signedNow?back.shared:!!info?.shared,cls:same?.cls,seat:same?.seat,at:same?.at};remember();
+  info={...same,uid:user.uid,shared:signedNow?back.shared:!!info?.shared};
+  if(signedNow){
+   if(back.teacher)info.dashboard=true;else delete info.dashboard;
+   if(back.teacher||role()!=="teacher")info.role="pending";
+  }
+  remember();sessionChanged();
+  return back;
+ }
+ async function boot(){
+  authReady=authorize();
+  const back=await authReady;
   if(student())return;
   await serial(reconcile);
   if(back?.resume==="game"&&!$("scr-title").classList.contains("hidden"))continueGame(); /* 跳走前在遊戲裡：接著玩 */
@@ -89,8 +103,34 @@ const Cloud=(()=>{
  function changed(next){
   if((next?.uid||"")===(user?.uid||""))return;
   user=next;later.clear();skipProfile=false;
-  if(!next){info=readInfo();set(info?"expired":"out");return}
-  info={uid:next.uid,shared:!!info?.shared};remember();serial(reconcile);
+  if(!next){info=readInfo();set(info?"expired":"out");sessionChanged();return}
+  info={uid:next.uid,shared:!!info?.shared};remember();sessionChanged();serial(reconcile);
+ }
+
+ /* 老師身分只用資料庫確認；舊版即使已填過班級也先查一次，已確認的學生開頁沿用結果。 */
+ function markTeacher(){
+  info.role="teacher";delete info.cls;delete info.seat;needSync=false;remember();set("teacher");
+ }
+ async function checkRole(uid){
+  const snap=await timed(live.F.getDocFromServer(live.F.doc(live.db,"admins",uid)));
+  if(user?.uid!==uid||role()!=="pending")return;
+  if(snap.exists())markTeacher();
+  else{info.role="member";remember()}
+ }
+ async function teacherSession(){
+  if(state==="load"&&navigator.onLine!==false)boot();
+  await authReady;
+  if(state==="load")throw {code:"offline"};
+  return user?.uid||"";
+ }
+ async function readStudents(){
+  const uid=await teacherSession();
+  if(!uid)throw {code:"unauthenticated"};
+  if(navigator.onLine===false)throw {code:"offline"};
+  const snap=await timed(live.F.getDocsFromServer(live.F.collection(live.db,"players")));
+  if(user?.uid!==uid||live.auth.currentUser?.uid!==uid)throw {code:"unauthenticated"};
+  markTeacher(); /* players 的 list 也由相同的 admins 文件決定 */
+  return snap.docs.map(doc=>({uid:doc.id,data:doc.data()}));
  }
 
  /* ---- 這台目前這一局（等同自動存檔） ---- */
@@ -132,7 +172,7 @@ const Cloud=(()=>{
  async function fetchProfile(uid){
   const snap=await timed(live.F.getDocFromServer(playerRef(uid)));
   const p=snap.exists()?CloudPlan.profile(snap.data().cls,snap.data().seat):null;
-  if(p&&info){Object.assign(info,p);remember()}
+  if(p&&user?.uid===uid&&maySync()){Object.assign(info,p);remember()}
  }
 
  /* ---- 放進紀錄格：沒選的那一份一定先存好才換 ---- */
@@ -208,12 +248,22 @@ const Cloud=(()=>{
  /* ---- 登入或打開遊戲時：照設計稿那張表決定 ---- */
  async function reconcile(){
   if(!user||!live||student())return;
+  if(role()==="teacher"){set("teacher");return}
   const uid=user.uid;needSync=false;lastSync=Date.now();set("wait");
+  let first;
+  try{
+   if(role()==="pending"){
+    if(info.dashboard)await checkRole(uid);
+    else [first]=await Promise.all([fetchRemote(uid),checkRole(uid)]);
+   }
+  }catch(e){if(user?.uid===uid){fail(e);needSync=true}return}
+  if(user?.uid!==uid)return;
+  if(localOnly()){set(role()==="teacher"?"teacher":"new");return}
   for(let round=0;round<4&&user?.uid===uid;round++){
    let remote;
-   try{remote=await fetchRemote(uid);if(!info.cls)await fetchProfile(uid)}catch(e){fail(e);needSync=true;return}
+   try{remote=round===0&&first!==undefined?first:await fetchRemote(uid);if(!info.cls)await fetchProfile(uid)}catch(e){fail(e);needSync=true;return}
    if(remote&&!remote.data){keepBroken(KEY,remote.raw);needSync=false;later.add(uid+":"+(localNow()?.run||""));set("broken");return}
-   await CloudUI.calm();if(user?.uid!==uid)return;
+   await CloudUI.calm();if(user?.uid!==uid||!maySync())return;
    const seen=localNow(),local=CloudPlan.adoptPending(uid,seen,remote,pendings());
    if(local!==seen)await stamp(seen,{uid,n:local.n,rev:local.rev,mark:local.base});
    const act=CloudPlan.decide(uid,local,remote),key=uid+":"+(local?.run||"");
@@ -249,19 +299,22 @@ const Cloud=(()=>{
    if(answer==="new"&&await startFresh(uid,localNow())){set("new");break}
    set("foreign");break;
   }
-  if(user?.uid===uid&&!info.cls&&!skipProfile&&state!=="offline")await askProfile();
+  if(user?.uid===uid&&maySync()&&!info.cls&&!skipProfile&&state!=="offline")await askProfile();
  }
  function done(){info.at=Date.now();remember();set("ok")}
  async function askProfile(){
+  if(!user||!maySync())return;
+  const uid=user.uid;
   const p=await CloudUI.profile({cls:info?.cls||(S.cls===blankState().cls?"":S.cls),seat:info?.seat||""}); /* 預設的班級不幫忙填，免得照著送出 */
   if(!p){skipProfile=true;return}
-  if(!info)return;
+  if(user?.uid!==uid||!maySync())return;
   Object.assign(info,p);remember();CloudUI.refresh();await pushStats(true);
  }
 
  /* ---- 上傳 ---- 回傳 "ok" 傳好了／"clean" 沒有新的要傳／"race" 版次對不上／false 沒傳成 */
  async function pushNow(force){
   if(!user||!live)return false;
+  if(!maySync())return "clean";
   const uid=user.uid,local=localNow();
   if(!local||local.owner!==uid)return "clean"; /* 這台目前沒有自己的進度：別人的絕不上傳 */
   if(later.has(uid+":"+local.run)||declined(uid,local.run)||autoBehind(local.record))return false;
@@ -269,7 +322,7 @@ const Cloud=(()=>{
   if(!CloudPlan.shouldPush({uid,local,now:Date.now(),last:lastPush,force,pausedUntil}))return false;
   if(navigator.onLine===false){set("offline");return false}
   const result=await across(async()=>{
-   const now=localNow();if(!now||now.owner!==uid||user?.uid!==uid||later.has(uid+":"+now.run))return false;
+   const now=localNow();if(!now||now.owner!==uid||user?.uid!==uid||!maySync()||later.has(uid+":"+now.run))return false;
    if(now.mark===now.base)return "clean"; /* 另一個分頁剛傳過 */
    const data=JSON.stringify(now.record);if(CloudPlan.tooBig(data)){set("big");return false}
    lastPush=Date.now();mile=CloudPlan.milestone(now.record.data); /* 試過就算：傳不成也不要每 5 秒重打一次 */
@@ -278,7 +331,7 @@ const Cloud=(()=>{
    try{
     await timed(live.F.runTransaction(live.db,async tx=>{
      const snap=await tx.get(saveRef(uid)),cur=snap.exists()?snap.data():null;
-     if(live.auth.currentUser?.uid!==uid)throw {code:"unauthenticated"};
+     if(live.auth.currentUser?.uid!==uid||!maySync())throw {code:"unauthenticated"};
      if((cur?.n||0)!==now.n||cur&&cur.rev!==now.rev)throw {code:"mismatch"};
      tx.set(saveRef(uid),{n:now.n+1,run:now.run.slice(0,64),rev,at:live.F.serverTimestamp(),ver:GAME_VERSION,sum,data});
     }));
@@ -294,13 +347,14 @@ const Cloud=(()=>{
   return typeof LORE_CARDS==="undefined"?0:LORE_CARDS.filter(k=>loreGot(k.room,c.castle?.zones?.[k.zone]?.solved||c.quest?.[k.zone]?.world?.solved)).length};
  /* 投入狀況（players）：寫壞了也不影響存檔 */
  async function pushStats(force){
-  if(!user||!live||!info?.cls||Date.now()<pausedUntil||navigator.onLine===false)return;
+  if(!user||!live||!info?.cls||!maySync()||Date.now()<pausedUntil||navigator.onLine===false)return;
   const uid=user.uid;if(!force&&Date.now()-lastStats<STATS_EVERY)return;
   const a=readAuto(),mine=!!a&&a.data.cloud?.uid===uid,now=mine?CloudPlan.progressStats(a.data,cardsOf(a.data)):null,id=newRev();
   const profile={cls:info.cls,seat:info.seat},who=user;
   try{
    await timed(live.F.runTransaction(live.db,async tx=>{
     const snap=await tx.get(playerRef(uid)),cur=snap.exists()?snap.data():null;
+    if(live.auth.currentUser?.uid!==uid||!maySync())throw {code:"unauthenticated"};
     const batch=Playtime.batch(uid,cur?.stats?.up||"",id);
     tx.set(playerRef(uid),{...CloudPlan.playerDoc({cur,batch,now,profile,email:who.email,name:who.displayName,ver:GAME_VERSION}),at:live.F.serverTimestamp()});
    }));
@@ -337,7 +391,7 @@ const Cloud=(()=>{
  async function signOutHere(){
   forgetInfo();
   try{if(live)await live.A.signOut(live.auth);else indexedDB.deleteDatabase("firebaseLocalStorageDb")}catch(e){}
-  user=null;later.clear();set("out");
+  user=null;later.clear();set("out");sessionChanged();
  }
  const tellOthers=(uid,clear)=>{try{localStorage.setItem(OUT,JSON.stringify({uid,clear,at:Date.now()}))}catch(e){}};
  /* 回傳 true＝登出了 */
@@ -345,6 +399,7 @@ const Cloud=(()=>{
   let out=false;
   return serial(async()=>{
    if(!info)return;
+   if(localOnly()){await signOutHere();out=true;return}
    const uid=info.uid,shared=info.shared;
    if(hasLive())save(true);
    let pushed=true,elsewhere=false; /* pushed：這台的進度線上有了；elsewhere：線上現在是別一局 */
@@ -386,7 +441,7 @@ const Cloud=(()=>{
   try{for(const k of [PENDING,DECLINED,LOGIN,OUT,KEY+"-broken"])localStorage.removeItem(k);
    for(const s of [localStorage,sessionStorage])for(const k of Object.keys(s))if(k.startsWith("firebase:"))s.removeItem(k);
    indexedDB.deleteDatabase("firebaseLocalStorageDb")}catch(e){}
-  Playtime.forget();user=null;live?.A.signOut(live.auth).catch(()=>{});
+  Playtime.forget();user=null;live?.A.signOut(live.auth).catch(()=>{});sessionChanged();
  }
 
  /* ---- 什麼時候傳 ---- */
@@ -399,6 +454,7 @@ const Cloud=(()=>{
   retryBoot(CloudPlan.GAP);
   if(!user||!live||queued||student())return;
   if(needSync){if(navigator.onLine!==false&&Date.now()>=pausedUntil&&Date.now()-lastSync>=CloudPlan.GAP)wantSync();return} /* 有網路回來的事件會立刻接；其他失敗隔 2 分鐘再試 */
+  if(!maySync())return;
   const a=readAuto();if(!a||!hasProgress(a.data))return;
   const uid=user.uid,run=String(a.run||a.data.run||""),owner=a.data.cloud?.uid||"",key=uid+":"+run;
   if(later.has(key)||declined(uid,run))return;
@@ -421,18 +477,19 @@ const Cloud=(()=>{
   const v=json({getItem:()=>e.newValue},OUT);if(!v?.uid)return;
   if(v.clear&&S.cloud?.uid===v.uid)clearHere(v.uid);
   else if(!v.clear&&S.cloud?.uid===v.uid){delete S.cloud;if(hasLive())writeLive()}
-  if(info?.uid===v.uid){forgetInfo();user=null;live?.A.signOut(live.auth).catch(()=>{});set("out")}
+  if(info?.uid===v.uid){forgetInfo();user=null;live?.A.signOut(live.auth).catch(()=>{});set("out");sessionChanged()}
  });
  return {
   boot, /* 這幾支都載好之後由 ui/cloud-entry.js 叫一次 */
-  who:()=>info?.uid||"",
+  who:()=>maySync()?info?.uid||"":"",
   info:()=>info&&{...info,email:user?.email||"",signedIn:!!user},
   status:()=>state,
   run:()=>String(readAuto()?.run||""),
-  login,logout,erase,forget,
+  login,logout,erase,forget,teacherSession,readStudents,
   /* 玩家按「現在存到線上」或「選要用哪一份」 */
   syncNow(){
    const uid=user?.uid;if(!uid)return serial(async()=>{});
+   if(role()==="member"&&info.dashboard){delete info.dashboard;remember()}
    const run=this.run();later.delete(uid+":"+run);setDeclined(uid,run,false);pausedUntil=0;
    return serial(reconcile);
   },
