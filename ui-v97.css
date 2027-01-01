@@ -90,7 +90,7 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 #scr-select .job.sel h2{color:#ffe9a8!important}
 
 /* 很矮的手機：職業卡塞不下頭像就不放，左邊已經有大張的 */
-@media(max-height:350px){#scr-select #jobs .job .portrait{display:none!important}#scr-select #jobs .job p{letter-spacing:0!important;font-size:12px!important}}
+@media(max-height:350px){#scr-select #jobs .job .portrait{display:none!important}#scr-select #jobs .job :is(p,.pick){letter-spacing:0!important;font-size:11.5px!important}}
 
 /* ---------- 遊戲名稱：金屬字 ---------- */
 #scr-title .game-title{font-weight:900!important;letter-spacing:.12em!important;text-indent:.12em!important;-webkit-text-stroke:0;color:transparent!important;text-shadow:none!important;
