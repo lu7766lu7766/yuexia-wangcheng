@@ -447,7 +447,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     "giant-6":room("修石工地",{width:1400,bg:"c1g-bg-works",alias:{"stairs-down":"to-7"},
       goal:(w,r)=>!w.solved.includes("giant-ambush")?"目標：打退怪物":Ch1Route.passed(r)?"目標：從前面的井口下去":abilityUsable("wolf")?"目標：化狼鑽過低石樑":"目標：到石座拿疾行獸印",
       intro:w=>w.solved.includes("giant-ambush")?"工地安靜下來了。低石樑後方有個落井，最右邊牆角有一道很窄的石縫。":"工地裡有動靜！前面的低石樑擋住了路。",
-      ambush:{flag:"giant-ambush",say:"怪物從石料堆裡爬出來！打退牠們，井口才會打開。",mobs:[[520,"boneguard"],[640,"rollbug"],[760,"boneguard"]]},foes:["boneguard","rollbug"],
+      ambush:{flag:"giant-ambush",lead:1800,say:"怪物從石料堆裡爬出來！打退牠們，井口才會打開。",mobs:[[620,"boneguard"],[700,"rollbug"],[790,"boneguard"]]},foes:["boneguard","rollbug"],
       /* v92 打退怪物升起狼石座；低石樑要化狼鑽過，煞車停在 x1000～1090 實心地板，落井在 1090～1210，1210～1270 往密室 */
       abilityPickup:{key:"wolf",x:720,ready:()=>zoneWorld("ch1-giant").solved.includes("giant-ambush"),riseText:"工地的石座升起來了！",hint:"石樑底下有一道低低的抓痕。"},
       abilityRoute:{id:"giant-beam",key:"wolf",kind:"crawl",fromX:840,toX:1000,safeBefore:790,safeAfter:1055,

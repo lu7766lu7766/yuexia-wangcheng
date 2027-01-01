@@ -84,7 +84,7 @@ const ENCOUNTERS={
   "giant-3":{after:["555bg 735rb 915bg",300,1120]},
   "giant-4":{patrol:["700bg 1000rb",420,1300]},
   "giant-5":{after:["640bg 825rb 1010rb",310,1250]},
-  "giant-6":{waves:["520bg 640rb 760bg","430rb 900bg"]},
+  "giant-6":{waves:["620bg 700rb 790bg","430rb 900bg"]},
   "giant-7":{after:["700bg 1000rb",300,1500]},
   "giant-8":{patrol:["800bg 1200rb",420,1400]},
   "giant-10":{mobs:"760bg*"},

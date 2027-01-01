@@ -175,7 +175,7 @@ const Zones={
   },
   /* v84 同場景內換房（已移除 restart 原型路徑）：未載完貼圖時停在暗場等載入，逾時退回備援背景 */
   /* opening＝出發房的那一個開口（給不完整的就照 Passage.resolve 找出實際那個，找不到不放行）。
-     {reset:true,toX,toY}＝同房重置，不是穿越開口：不給換房無敵、不滑入、不捲動 */
+     {reset:true,toX,toY}＝同房重置，不是穿越開口：不給換房無敵、不滑入、不捲動。arrived(新房)＝新房蓋好才叫（可能是載完圖以後） */
   edgeGo(fromRoom,toKey,dir,opening={}){
     if(!fromRoom||fromRoom.busy||!ZONES.rooms[toKey])return false;
     const reset=opening.reset===true&&toKey===fromRoom.key;
@@ -285,6 +285,7 @@ const Zones={
       const back=!shot||shot.mouth===null?null:Passage.openings(toKey).find(o=>o.id===opening.at);
       if(shot)Passage.slide(nextRoom,dir,back&&{x:back.x,screen:shot.mouth,cageY:shot.cageY},since);
       else{Passage.dock(nextRoom);Passage.landed(nextRoom);if(stat)stat.ready=stat.done=performance.now()-since}
+      opening.arrived?.(nextRoom);
       return true;
     };
     if(needTex.length){
@@ -1030,7 +1031,9 @@ class ZoneRoom{
   /* 所有伏擊都走這裡（房間資料的、機關自己觸發的）：鎖住出口、放怪；清光後 update 解旗標 */
   lockAmbush(a){
     if(this.ambushOn||this.done(a.flag))return;
-    this.ambushOn=true;this.ambushNow=a;this.waveNext=a.wave2||this.data.wave2||null;this.spawnAmbush(a.mobs,1000);this.say0(a.say||ZONE_AMBUSH_SAY);
+    this.ambushOn=true;this.ambushNow=a;this.waveNext=a.wave2||this.data.wave2||null;this.spawnAmbush(a.mobs,1000,!!a.lead);this.say0(a.say||ZONE_AMBUSH_SAY);
+    /* v97 lead：怪現身後先站住這麼久，遠程職業看清楚再決定站哪裡 */
+    if(a.lead)for(const m of this.s.mobs.getChildren().slice(-a.mobs.length))m.setData("lockUntil",this.s.time.now+a.lead);
   }
   /* 短演出：角色站定，演完回到探索 */
   cutscene(ms,run){this.phase="scene";this.halt(true);this.later(ms,()=>{this.phase=this.puzzleOpen?"puzzle":"explore";run?.()})}
