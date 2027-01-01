@@ -149,7 +149,8 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
   ZONES.rooms[F.room]={name:"信塔",width:1400,rise:1060,bg:FIELD_HALL_BG,bgTop:true,ledge:"brass",hints:[],gaps:[],
     foes:["imp","skeleton","merman","gargoyle"],
     platforms:[
-      step(1080,1220,360),step(880,1020,250),step(260,800,140),
+      step(1080,1220,360),step(800,980,250),
+      step(260,720,140), /* 右緣不可以超過 720：架構師跑得快，再寬一點不敲鈴就跳得到信匣台 */
       step(1040,1160,60), /* 進門就看得到的信匣台：要信鳥搭橋才過得去 */
       step(60,180,30),step(250,620,-80),
       step(380,1340,-330), /* 中層岔路口：左邊是信道夾層（暗），右邊走外廊 */
@@ -169,7 +170,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
         {zone:[200,380],y:[-600,-460],mobs:[[700,"merman",false,{top:-530}],[640,"imp",false,{top:-590}]]},
         {zone:[640,1110],y:[-840,-670],mobs:[[420,"merman",false,{top:T}],[300,"skeleton",false,{top:T}],[560,"gargoyle",true,{top:T}]]}]},
       /* 第一座鈴：看得到的信匣台 */
-      {type:"bird-bell",id:"bell-a",x:740,base:140,steps:[[900,980,100]]},
+      {type:"bird-bell",id:"bell-a",x:660,base:140,steps:[[850,930,100]]},
       /* 第二座：上到中層 */
       {type:"bird-bell",id:"bell-b",x:560,base:-80,steps:[[700,800,-150],[870,970,-240]]},
       /* 第三座：上塔頂 */
@@ -178,7 +179,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       {type:"run-spikes",id:"spike",x1:490,x2:560,top:140},
       candle("a",420),candle("b",1330),candle("c",300,140),candle("d",430,-80),candle("e",1100,-330),candle("f",500,-530),candle("g",760,T),candle("h",90,T),
       chest(F.chests[0],1100,60),chest(F.chests[1],470,-330),chest(F.chests[2],480,T),
-      {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子嘎嘎地收起來，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
+      {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
       {type:"zone-sign",id:"sign-in",x:180,y:300,text:"敲鈴喚信鳥 ↑"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-02");
   Castle.registerRoom("pro-02",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
