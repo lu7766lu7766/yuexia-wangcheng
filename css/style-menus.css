@@ -269,6 +269,8 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
  #teacherZone{gap:5px 16px}
  #teacherZone>.teacher-pages{grid-column:auto;align-content:center;margin:0;padding:0;border:0;gap:0 7px;font-size:13px}.teacher-pages span{width:100%}.teacher-pages a{padding:3px 0}
 }
+#teacherZone .teacher-row{grid-template-columns:repeat(3,minmax(0,1fr))} /* 投入狀況、關閉、離開：班級再多也看得到 */
+#teacherZone .teacher-row button{padding-left:4px;padding-right:4px;letter-spacing:0}
 #teacherZone .teacher-row{position:sticky;bottom:0;z-index:1;background:#0c1134}
 
 .hud-ico.needs-save::after{content:"";position:absolute;top:0;right:2px;width:12px;height:12px;border-radius:50%;background:#c22a3f;border:1px solid #ffd9a0}

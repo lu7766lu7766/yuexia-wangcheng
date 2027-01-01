@@ -28,3 +28,9 @@ test('data-lazy 的檔（用到才載）：走網路優先、不放必載清單'
   }
   assert.deepEqual(problems(sw, codeFiles(), []).sort(), lazy.map(f => 'PRECACHE 缺 ' + f).sort(), '少掉的只有這幾支');
 });
+
+test('升版號漏改手動列的檔（首頁、Phaser）：說出是哪一個，重新產生就對齊', () => {
+  const now = sw.match(/CACHE_PREFIX \+ "([\d.]+)"/)[1], stale = sw.replaceAll('index.html?v=' + now, 'index.html?v=1').replace('phaser.min.js?v=' + now, 'phaser.min.js?v=1');
+  assert.deepEqual([...new Set(problems(stale, codeFiles()))].sort(), ['assets/phaser.min.js 還是舊版號 1', 'index.html 還是舊版號 1']);
+  assert.equal(build(stale, codeFiles()), sw);
+});
