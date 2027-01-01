@@ -3,7 +3,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), f
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 
-test('回信室 2～8：不管站在哪裡往哪邊放，瞬殺都停在石牆前面', { timeout: 120000 }, async t => {
+test('回信室 2～8：不管站在哪裡往哪邊放，瞬殺都停在石牆前面', { timeout: 240000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'block' }), errors = [];
@@ -28,7 +28,7 @@ test('回信室 2～8：不管站在哪裡往哪邊放，瞬殺都停在石牆�
       const s = battleScene, room = s.quest, half = s.hero.body.halfWidth, bad = [];
       /* 對照組直接看關卡資料和畫面上的石頭，不用 dashLimit 自己的算法 */
       const solid = PuzzleGates.ROOMS[n].platforms.filter(p => p.kind === 'wall').map(p => [p.x1, p.x2]);
-      const stones = room.things.map(o => o.stones).find(Boolean) || {}, defs = Object.values(PuzzleGates.ROOMS[n].doors || {}).flatMap(d => d.stones || []);
+      const stones = room.replyState?.stones || {}, defs = Object.values(PuzzleGates.ROOMS[n].doors || {}).flatMap(d => d.stones || []);
       for (const d of defs) { const o = Object.entries(stones).find(([k]) => k === d.id || k.endsWith(d.id))?.[1]; if (o?.blocks && GROUND_Y - o.curTop > 100) solid.push([d.x - d.w / 2, d.x + d.w / 2]); }
       const h = s.hero, keep = [h.x, h.y];
       for (let x = s.worldL + 40; x < s.worldW - 40; x += 15) {
@@ -46,6 +46,44 @@ test('回信室 2～8：不管站在哪裡往哪邊放，瞬殺都停在石牆�
     assert.deepEqual(r.bad, [], 'reply-' + n);
   }
   assert.ok(walls >= 1, '至少要驗到一道牆');
+  /* 開門後石頭又升起：門開著時衝得過去，關回去、石頭長回原位以後又要停在前面 */
+  let risen = 0;
+  for (const n of boards) {
+    await page.evaluate(n => { Zones.enter('reply-' + n, ''); }, n);
+    await page.waitForFunction(n => battleScene?.quest?.key === 'reply-' + n && battleScene.hero?.body?.blocked.down, n, { timeout: 30000 });
+    const doors = await page.evaluate(n => Object.entries(PuzzleGates.ROOMS[n].doors || {}).filter(([, d]) => (d.stones || []).some(x => x.blocksWhenClosed !== false && GROUND_Y - x.closedY > 100)).map(([k]) => k), n);
+    for (const door of doors) {
+      const set = open => page.evaluate(([door, open]) => {
+        const room = battleScene.quest, p = room.puzzle;
+        window.closedState ||= p.host.state;
+        if (window.closedRoom !== room) { window.closedRoom = room; window.closedState = p.host.state; }
+        p.view.change(null, window.closedState, open ? { ...window.closedState, openStack: [door] } : window.closedState);
+      }, [door, open]);
+      const settle = () => page.waitForFunction(() => Object.values(battleScene.quest.replyState.stones).every(o => o.curTop === o.targetTop), null, { timeout: 20000 });
+      const probe = () => page.evaluate(([n, door]) => {
+        const s = battleScene, room = s.quest, half = s.hero.body.halfWidth, h = s.hero, keep = [h.x, h.y], out = [];
+        const now = room.replyState.stones;
+        for (const d of PuzzleGates.ROOMS[n].doors[door].stones) {
+          if (!now[d.id]?.blocks || GROUND_Y - now[d.id].curTop <= 100) continue;
+          const a = d.x - d.w / 2, x = a - half - 30;
+          h.setPosition(x, keep[1]); s.syncHeroBody();
+          out.push({ id: d.id, over: Math.round(x + room.dashLimit(x, 1, BLINK_DISTANCE) - (a - half)) });
+        }
+        h.setPosition(...keep); s.syncHeroBody();
+        return out;
+      }, [n, door]);
+      await settle();
+      const closed = await probe();
+      if (!closed.length) continue;
+      await set(true); await settle();
+      await set(false); await settle();
+      const again = await probe();
+      assert.deepEqual(again.map(o => o.id), closed.map(o => o.id), `reply-${n} ${door} 關回去後石頭沒長回來`);
+      for (const o of again) assert.ok(o.over <= 1, `reply-${n} ${door} 石頭 ${o.id} 升起後瞬殺穿過去 ${o.over}px`);
+      risen += again.length;
+    }
+  }
+  assert.ok(risen >= 1, '至少要驗到一塊升回來的石頭');
   /* 真的放一次：以前從 x200 往右會落在牆的另一邊 */
   await page.evaluate(() => { Zones.enter('reply-2', ''); });
   await page.waitForFunction(() => battleScene?.quest?.key === 'reply-2' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });

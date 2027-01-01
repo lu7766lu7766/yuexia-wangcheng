@@ -235,6 +235,8 @@
     if(id==="8")taken.push({x1:X(1460)-40,y1:120,x2:X(1460)+40,y2:410}); /* 垂吊的燈 */
     const free=box=>taken.every(t=>box.x2<=t.x1||box.x1>=t.x2||box.y2<=t.y1||box.y1>=t.y2);
     const walls=islands.filter(([,isl])=>WALL[isl.mark]),W=Math.max(L.width,1290);
+    /* 畫布要鋪到鏡頭走得到的最右端：房寬可能比盤面寬（2 房右邊多出一段，原本在那裡露出一道直縫）。浮雕與島名仍照 W 擺 */
+    const wallW=Math.max(W,room.data.width+(s.padR||0));
     const cuts=walls.slice(1).map(([,isl],i)=>X((walls[i][1].x1+isl.x0)/2));
     for(const [i,[,isl]] of walls.entries()){
       const left=i?cuts[i-1]:0,right=i<cuts.length?cuts[i]:W,half=RELIEF.w/2,mid=(X(isl.x0)+X(isl.x1))/2;
@@ -247,9 +249,9 @@
     if(walls.every(([,isl])=>s.textures.exists(WALL[isl.mark][0]))){
       const key="f-bgmix-"+id;
       if(!s.textures.exists(key)){
-        const t=s.textures.createCanvas(key,W,540),c=t.getContext(),BLEND=60;
+        const t=s.textures.createCanvas(key,wallW,540),c=t.getContext(),BLEND=60;
         emblems.forEach((e,i)=>{
-          const [art,shade]=WALL[e.mark],from=Math.max(0,e.left-(i?BLEND:0)),w=Math.min(W,e.right+BLEND)-from;
+          const [art,shade]=WALL[e.mark],from=Math.max(0,e.left-(i?BLEND:0)),w=(i<emblems.length-1?Math.min(wallW,e.right+BLEND):wallW)-from;
           const part=document.createElement("canvas");part.width=w;part.height=540;
           const g=part.getContext("2d");
           const src=s.textures.get(art).getSourceImage(),x0=e.x-RELIEF.src-from;

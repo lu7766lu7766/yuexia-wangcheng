@@ -190,6 +190,13 @@ test('鑑定師：前庭石台↔鐘樓；大鐘機房↔雙升降台（沒解�
   await goTo(page, 1, 'court'); await stays(page, 'court'); await shot(page, 'court-from-belfry');
   at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 820) < 110, `落點 ${at.x}`);
   await walk(page, 820); await cannotLeave(page, '前庭的回聲橋口只能從上面下來');
-  /* 歇腳間缺口搬到右邊 */
-  await goTo(page, 1, 'court-rest'); await stays(page, 'court-rest');
+  /* 歇腳口是跟引水口一樣的井：走過去、走回來都不會掉，跳起來才落進去 */
+  await walk(page, 1900); await walk(page, 1620);
+  assert.deepEqual([(await where(page)).room, (await where(page)).y], ['court', 470], '走路經過歇腳口不會掉下去');
+  await walk(page, 1685);
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
+  await page.waitForFunction(() => battleScene.hero.x > 1745, null, { polling: 'raf', timeout: 5000 });
+  await page.keyboard.up('ArrowRight');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'court-rest', null, { timeout: 8000 });
+  await page.keyboard.up('Space'); await settled(page, 'court-rest'); await stays(page, 'court-rest'); await shot(page, 'court-rest-jumped');
 });
