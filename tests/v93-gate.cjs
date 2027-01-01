@@ -274,9 +274,11 @@ for (const [no, from, roof, key, short, flag, x, keyName, opened, entry] of [
     assert.ok(!(await world(page)).solved.includes(flag));
     await shot(page, no + '-shut');
     await run(page, ([k, sh]) => { const w = zoneWorld('pro-01'); w.keys.push(k); w.short.push(sh); save(true); }, [key, short]);
+    /* 提示只停一下子，快轉又忙的時候會錯過：從進門前就把出現過的字都記下來 */
+    await run(page, () => { const box = $('tutorialMsg'); window.__tips = []; new MutationObserver(() => window.__tips.push(box.textContent)).observe(box, { childList: true, characterData: true, subtree: true }); });
     await enter(page, 'court', 'toBridge');
     await page.waitForFunction(f => zoneWorld('pro-01').solved.includes(f), flag, { timeout: 8000 });
-    await page.waitForFunction(re => new RegExp(re).test($('tutorialMsg').textContent), opened.source, { timeout: 8000 });
+    await page.waitForFunction(re => window.__tips.some(x => new RegExp(re).test(x)), opened.source, { timeout: 8000 });
     await enter(page, from, entry);
     await walkOut(page, 1, 'court');
     let at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - x) < 110, '' + at.x); await stays(page, 'court');

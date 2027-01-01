@@ -42,6 +42,7 @@ const Difficulty={
  },
  /* 同一間房被打倒第 3 次：回到存檔點、站起來以後提示一次 */
  fell(s){
+  if(typeof Playtime!=="undefined")Playtime.count("downs");
   const key=s.cfg.zone||s.cfg.mode,n=this.deaths[key]=(this.deaths[key]||0)+1;
   if(n<EASY_ASK.deaths||this.asked||this.get()==="easy")return;
   this.asked=true;

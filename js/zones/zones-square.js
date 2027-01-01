@@ -20,14 +20,14 @@ const SQUARE_TIES={
   message:"訊息在同學那邊，就像鐘樓要等遠方的鐘回敲，沒有網路就等不到。",
   live:"球場在遠方，就像望塔的光要等哨塔閃回來，線一斷就看不到。",
   bus:"公車在外面跑，就像遠方的鐘，要等它回應才知道在哪。",
-  notice:"公告是遠方剛發的，就像前庭斷線的電報機，按了也收不到。",
+  notice:"公告是遠方剛發的，就像望塔等哨塔的回光，那邊沒傳來就收不到。",
   send:"照片要送到朋友那裡，就像月光要射出窗外、讓哨塔收到才算數。",
   stream:"影片還在遠方，就像橋沒放下時，對岸的東西過不來。",
   rain:"天氣一直在變，就像哨塔的回光，要遠方傳回來才知道。"
 };
 const SQUARE_CASTLE={
   self:"閥門、鏡子、城裡的鐘、鬧鐘、手電筒、拍照、計算機、存好的照片與影片",
-  far:"望塔回光、遠方的鐘、斷線的電報機、同學的訊息、球賽直播、公車到站、停課公告"
+  far:"望塔回光、遠方的鐘、同學的訊息、球賽直播、公車到站、停課公告"
 };
 const squareResult=base=>({...base.result,rows:base.result.rows.map(r=>({...r,icon:SQUARE_MARK[r.kind]?.icon||r.icon,castle:SQUARE_CASTLE[r.kind]||r.castle}))});
 const squareQuiz=base=>base.quiz.map(q=>({...q,brazierFeed:false,wrongTitle:it=>"「"+it.name+"」分錯了",options:q.options.map(o=>({...o,...SQUARE_MARK[o.tone]}))}));

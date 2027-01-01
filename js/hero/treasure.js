@@ -243,7 +243,7 @@ const Treasure={
  /* ---- 連斬 ---- */
  kill(s,m){
   if(m.getData("practice")||s.tutorial)return;
-  S.loot.kills++;
+  S.loot.kills++;if(typeof Playtime!=="undefined")Playtime.count("kills");
   this.comboN=this.comboLeft>0?this.comboN+1:1;this.comboLeft=TREASURE.combo;
   if(this.comboN>=TREASURE.comboAt){s.addMana(TREASURE.comboMp);s.drawHud();if(this.comboN===TREASURE.comboAt)s.gearText("連斬回魔","#a8ffd0",205)}
   if(this.comboN>=2)this.chip();

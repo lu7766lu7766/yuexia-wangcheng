@@ -1,0 +1,81 @@
+/* 教師投入狀況的版面、固定欄與每日時數長條；資料與狀態由 teacher-cloud.js 提供。 */
+#teacherPanel:has(.teacher-cloud-card:not(.hidden)){
+ padding:max(10px,calc(env(safe-area-inset-top) + 6px)) max(12px,calc(env(safe-area-inset-right) + 6px))
+         max(10px,calc(env(safe-area-inset-bottom) + 6px)) max(12px,calc(env(safe-area-inset-left) + 6px));
+}
+#teacherPanel .teacher-cloud-card{
+ box-sizing:border-box;display:flex;flex-direction:column;gap:12px;
+ width:min(1216px,100%);height:min(660px,100%);max-height:100%;min-width:0;overflow:hidden;
+ padding:16px 22px 20px;text-align:left;color:#f1e7cd;
+}
+.teacher-cloud-card>header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.teacher-cloud-card>header h2{margin:0;color:var(--ui-gold);font-size:clamp(20px,3vw,28px);line-height:1.3;text-shadow:0 2px 3px #000}
+#teacherCloudBody{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:2px}
+#teacherPanel .teacher-cloud-card button{width:auto;min-width:0;min-height:36px;height:auto;padding:3px 10px;font-size:14px;line-height:1.4;letter-spacing:0;white-space:normal}
+.tc-tools,.tc-period{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.tc-tools label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tc-tools select{width:auto;min-height:36px;padding:2px 6px;color:#ffe7a5;background:#101630;border:1px solid #aa844e;border-radius:4px;font:inherit;font-size:14px}
+.tc-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.tc-summary div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:8px 12px;border:1px solid #8a683a;border-radius:4px;background:#161d43}
+.tc-summary dt{color:#e1ca9b;font-size:14px}.tc-summary dd{margin:0;color:#ffe7a5;font-size:18px;font-weight:bold}
+.tc-period{font-size:13px;color:#e1ca9b}
+.tc-choice{display:flex;align-items:center;gap:7px;line-height:1.4}
+#teacherCloudBody .tc-choice input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:#e9be6b}
+.tc-scroll{
+ --seat-width:62px;--name-width:122px;
+ position:relative;isolation:isolate;min-height:120px;flex:1;overflow:auto;overscroll-behavior:contain;
+ border:1px solid #8a683a;border-radius:4px;scrollbar-color:#b89157 #101630;
+}
+.tc-scroll table{width:100%;min-width:1150px;table-layout:fixed;border-spacing:0;border-collapse:separate;font-size:14px;line-height:1.35;text-align:center}
+.tc-col-seat{width:var(--seat-width)}.tc-col-name{width:var(--name-width)}
+.tc-col-sec{width:90px}.tc-col-week{width:114px}.tc-col-at{width:108px}
+.tc-col-lv,.tc-col-kills,.tc-col-downs,.tc-col-loot{width:60px}
+.tc-col-seen{width:90px}.tc-col-cards,.tc-col-ratio{width:78px}
+.tc-scroll th,.tc-scroll td{white-space:nowrap;padding:5px 8px;border-bottom:1px solid #393952;background:#141b3c}
+.tc-scroll tbody tr:nth-child(even) td{background:#1a2147}
+.tc-scroll th{position:sticky;top:0;z-index:2;background:#242c55;color:#ffe7a5}
+.tc-scroll :is(.tc-pin-seat,.tc-pin-name){position:sticky;z-index:1}
+.tc-scroll th:is(.tc-pin-seat,.tc-pin-name){z-index:3}
+.tc-scroll .tc-pin-seat{left:0;box-sizing:border-box;min-width:var(--seat-width);width:var(--seat-width)}
+.tc-scroll .tc-pin-name{
+ left:var(--seat-width);box-sizing:border-box;min-width:var(--name-width);width:var(--name-width);max-width:var(--name-width);
+ white-space:normal;border-right:1px solid #8a683a;box-shadow:3px 0 4px #06081d80;
+}
+#teacherPanel .tc-scroll button{padding:2px 4px;min-height:32px;white-space:nowrap}
+#teacherPanel .tc-scroll .tc-name{
+ width:100%;min-height:28px;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px;
+}
+.tc-pin-name small,.tc-duplicate{display:block;color:#e1ca9b;font-size:12px}
+.tc-duplicate{color:#ffcc80}
+.tc-empty{padding:8px;margin:0}
+.tc-message,.tc-details{max-width:42rem;width:100%;align-self:center;margin:auto;padding:8px 12px;box-sizing:border-box;line-height:1.5}
+.tc-message{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.tc-message p{margin:0}
+#tcArchiveStatus:empty{display:none}
+.tc-details{align-self:stretch;margin:0 auto}.tc-details h3,.tc-details h4,.tc-details p{margin:0 0 8px}
+.tc-details h3 small{color:#e1ca9b}.tc-email{overflow-wrap:anywhere}
+.tc-bars{list-style:none;padding:0;margin:0}
+.tc-bars li{display:grid;grid-template-columns:7em minmax(30px,1fr) 8em;align-items:center;gap:10px;padding:4px 0;font-size:14px}
+.tc-bar{height:12px;border:1px solid #5f5270;background:#0c112c;border-radius:3px;overflow:hidden}
+.tc-bar>span{display:block;height:100%;background:linear-gradient(#f4d887,#a57637)}
+@media(max-height:520px){
+ #teacherPanel .teacher-cloud-card{padding:8px 12px 10px;gap:5px}
+ #teacherCloudBody{gap:6px}
+ .tc-summary div{padding:4px 7px}.tc-summary dd{font-size:15px}.tc-summary dt{font-size:13px}
+ .tc-scroll{--seat-width:57px;--name-width:110px}
+ .tc-scroll th,.tc-scroll td{padding:3px 6px}
+}
+@media(max-width:420px){
+ .tc-summary div{display:block;padding-inline:5px}
+ .tc-bars li{grid-template-columns:6em minmax(24px,1fr) 6em;gap:6px;font-size:12px}
+}
+/* 表頭與人名用版面上的嵌字；工具列沿用鐵牌。跟遊戲按鈕在同一層才能縮小內距。 */
+@layer ui95{
+ #teacherPanel .teacher-cloud-card button{padding-inline:10px!important}
+ #teacherPanel .tc-scroll button{
+  padding-inline:4px!important;border:0!important;border-image:none!important;filter:none!important;color:#ffe5a9!important;
+ }
+ #teacherPanel .tc-scroll button:is(:hover,:focus-visible){
+  background:#30385b!important;outline:1px solid #d9b16a!important;outline-offset:-1px;
+ }
+}

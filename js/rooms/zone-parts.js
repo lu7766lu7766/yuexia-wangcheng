@@ -250,28 +250,6 @@ const ZONE_PARTS={
         s.floatText(d.x,base-90,"月光碎片 +1","#ffe694",24,false,"rgba(10,12,28,.88)");s.drawHud();
       }};
   },
-  /* 舊電報機：線路斷了，按了沒反應 */
-  telegraph(room,d){
-    const s=room.s;
-    const B=d.base;softShadow(s,d.x,B+4,124,18,.7);
-    for(const x of [d.x-30,d.x+30])stonePillarStub(s,x,B-36,40).setDepth(5.9);
-    stoneSlab(s,d.x-48,B-48,96,14).setDepth(6);
-    zoneImg(s,"z-telegraph",d.x,B-44,58,6.2,80);
-    room.plate(d.x,B-128,"舊電報機");
-    let tried=false,next=0;
-    /* 打贏石像以後線路接通：叮叮響到去收回信為止 */
-    const ringing=()=>S.lit.includes(ZONES.stage)&&!room.done("reply");
-    return {r:60,mark:()=>ringing()?"new":tried?"seen":"new",
-      use:()=>{tried=true;
-        if(S.lit.includes(ZONES.stage)){
-          if(!room.done("reply")){zoneWorld(room.zoneId).solved.push("reply");save(true)}
-          playCue("prop-bell",1.5);s.fxRing(d.x,B-70,0xffe694,1.2);
-          room.say("舊電報機",ZONE_ART+"telegraph.webp",["（叮、叮叮！）線路接通了。","回信上寫著：「外哨恢復聯絡。謝謝你，把路接回來了。」"]);return;
-        }
-        playSfx("hit",{light:true});room.say("舊電報機",ZONE_ART+"telegraph.webp",["（喀、喀……）按下去一點反應也沒有。","線路斷了。要把話傳到遠方，得先把路接回去。"])},
-      update:time=>{if(!ringing()||QuestUi.open||time<next)return;next=time+2600;playCue("prop-bell",1.9);s.fxRing(d.x,B-70,0xffe694,.9);
-        s.floatText(d.x,B-150,"叮叮！","#ffe694",22,false,"rgba(10,12,28,.88)")}};
-  },
   /* 城門與三道鎖：拿到哪把鑰匙，哪一道鎖就亮；三把到齊播一次開門 */
   gate(room,d){
     const s=room.s,B=d.base,im=zoneImg(s,"z-gate",d.x,B+6,392,3);

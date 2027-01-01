@@ -20,6 +20,7 @@ const PASSAGE={
   rearm:48,           /* 飛行通道：離開口子這麼遠才重新待命 */
   clear:30,           /* 安全落點：中心離缺口、深坑邊至少這麼遠 */
   side:20,            /* 安全落點：中心離房間左右邊至少這麼遠（主角半寬） */
+  beam:32,            /* 天花板簷樑看得到的高度；頂口也只開這麼高 */
   minWidth:60,        /* 缺口淨寬下限（主角身寬 40） */
   settle:{x:0,y:240,calm:110}, /* 上下換房：缺口對齊後鏡頭回正的時間 */
   forms:{wolf:"狼",bat:"蝙蝠",mist:"霧"},
@@ -31,7 +32,8 @@ const PASSAGE_ART={
   files:{"p93-step-stone":"step-stone-corbel","p93-step-brass":"step-brass-corbel","p93-step-iron":"step-iron-corbel","p93-step-bone":"step-crypt-corbel",
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
     "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage",
-    "p93-boat":"ferry-boat","p93-shrine":"mana-shrine","p93-breach":"wall-breach"},
+    "p93-boat":"ferry-boat","p93-shrine":"mana-shrine","p93-breach":"wall-breach",
+    "p93-pit":"/hd98/passage/hole-pit","p93-sky":"/hd98/passage/hole-sky"}, /* v98 洞裡的石牆：地板洞、天花板洞 */
   pending:[]
 };
 const Passage={
@@ -42,9 +44,9 @@ const Passage={
     for(const op of ops){
       if(this.isPass(op)){
         if(this.isBoat(op))want.add("p93-boat");
-        else if(op.pass==="ride")for(const k of op.dir==="up"?["p93-cage","p93-grate","p93-ceil"]:["p93-cage","p93-grate"])want.add(k); /* 籠子沒開放時要蓋鐵柵，少載就會變成一條素色長方形 */
+        else if(op.pass==="ride")for(const k of op.dir==="up"?["p93-cage","p93-grate","p93-ceil","p93-sky"]:["p93-cage","p93-grate","p93-pit"])want.add(k); /* 籠子沒開放時要蓋鐵柵，少載就會變成一條素色長方形 */
         else if(op.pass==="flight"){want.add("p93-grate");want.add("p93-breach")}
-        else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate"]:["p93-floor","p93-grate"])want.add(k);
+        else for(const k of op.dir==="up"?["p93-ceil","p93-shaft","p93-trim","p93-grate","p93-sky"]:["p93-floor","p93-grate","p93-pit"])want.add(k);
       }else if((op.dir==="left"||op.dir==="right")&&op.kind!=="door"&&op.to){
         if(op.arch!==false)want.add(/^ch1/.test(zone)?"p93-arch-crypt":"p93-arch");
         if(op.need||op.needShort||op.ready||op.needRoute||op.grate||data.ambush||data.arena||data.make||(data.things||[]).some(t=>/ambush/.test(t.type)))want.add(BARRIER.key); /* 出口可能落鐵柵 */
@@ -53,7 +55,7 @@ const Passage={
     if(data.abilityRoute&&data.abilityRoute.refill!==false)want.add("p93-shrine"); /* 能力牆兩側回魔的月光燈座 */
     for(const def of data.steps||[]){want.add("p93-step-"+(def.mat||"stone"));if(def.when!==undefined)want.add("p93-slot")}
     const barrier=want.delete(BARRIER.key)?[[BARRIER.key,BARRIER.path]]:[]; /* 沿用既有的圖，不在 hd93 */
-    return [...EdgeWall.art(key),...barrier,...[...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,PASSAGE_ART.dir+PASSAGE_ART.files[k]+".webp"])];
+    return [...EdgeWall.art(key),...barrier,...[...want].filter(k=>PASSAGE_ART.files[k]&&!PASSAGE_ART.pending.includes(PASSAGE_ART.files[k])).map(k=>[k,(PASSAGE_ART.files[k][0]==="/"?"assets":PASSAGE_ART.dir)+PASSAGE_ART.files[k]+".webp"])];
   },
   /* ---------- 開口的幾何 ---------- */
   vertical:op=>!!op&&(op.dir==="up"||op.dir==="down"),
