@@ -52,7 +52,8 @@ test('怪：看得到每一波和出現區；拖、換種類、菁英、拿掉�
   /* 拖進坑裡：紅字 */
   await click(page, 800, 436);
   await drag(page, [800, 436], [1000, 436]);
-  assert.ok((await reds(page)).some(r => /第 1 波的骷髏站在坑裡（x=1000）|缺口壓到骷髏/.test(r)), (await reds(page)).join('｜'));
+  assert.ok((await reds(page)).some(r => /第 1 波的骷髏站在坑裡，請搬到地面上（x=1000）/.test(r)), (await reds(page)).join('｜'));
+  assert.ok(!(await reds(page)).some(r => /缺口壓到/.test(r)), '搬的是怪，不說缺口');
   await press(page, '#me-undo');
 
   /* 讓牠不出現：標記、不抽掉，後面的編號不變 */

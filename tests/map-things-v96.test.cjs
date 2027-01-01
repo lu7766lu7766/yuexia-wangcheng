@@ -137,3 +137,21 @@ test('清單上的字是白話的', () => {
   assert.equal(describe({ kind: 'step' }), undefined);
   assert.equal(describe({ kind: 'mob', op: 'add' }), '認不得的修改');
 });
+
+test('搬怪到缺口上講「站在坑裡」，挖缺口挖到怪才講「缺口壓到」', () => {
+  const ctx = (x, gaps) => ({ key: 'r', width: 3000, foes: ['skeleton'], gaps, steps: [], waves: [{ zone: [0, 400], mobs: [{ x, kind: 'skeleton', i: 0, elite: true }] }], mobs: [{ x, kind: 'skeleton' }] });
+  const pit = [{ from: 900, to: 1000 }];
+  const moved = MapCheck.changed(ctx(950, pit), ctx(600, pit)).map(i => i.code);
+  assert.ok(moved.includes('mob-pit') && !moved.includes('gap-mob'), moved.join());
+  const dug = MapCheck.changed(ctx(950, pit), ctx(950, [])).map(i => i.code);
+  assert.ok(dug.includes('gap-mob') && !dug.includes('mob-pit'), dug.join());
+});
+
+test('上層才出現的那一波，怪放在地面要提醒（黃色）', () => {
+  const ctx = (top, y) => ({ key: 'r', width: 3000, rise: 560, foes: ['skeleton'], gaps: [], steps: [{ x1: 500, x2: 900, top: -260 }],
+    waves: [{ zone: [1300, 1760], y, mobs: [{ x: 600, kind: 'skeleton', i: 0, ...(top !== undefined && { top }) }] }] });
+  const hit = c => MapCheck.mobs(c).filter(i => i.code === 'mob-floor');
+  assert.equal(hit(ctx(undefined, [-460, -160]))[0].level, 'yellow');
+  assert.deepEqual(hit(ctx(-260, [-460, -160])), []);
+  assert.deepEqual(hit(ctx(undefined, [380, 600])), [], '地面那一波放地面是對的');
+});
