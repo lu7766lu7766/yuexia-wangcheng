@@ -7675,6 +7675,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(total<90)return;
     if(tr.headKey!==key){tr.heads?.forEach(h=>h.destroy());tr.heads=null;tr.headKey=key}
     tr.heads??=Array.from({length:4},()=>this.add.image(0,0,key).setDepth(9).setOrigin(own?.5:spec.tipX/128,.5).setScale(own?WEAPON_SCALE*(this.arm.tune.size||1):k).setVisible(false));
+    tr.heads.forEach((img,i)=>{img.scaleY=img.scaleX*(.62+i*.12)}); /* 掄過去時鎚頭由窄轉正，跟手上那把同一個轉法 */
     tr.heads.forEach((img,i)=>{
       const want=total*(.17+i*.19),j=arc.findIndex(a=>a>=want);
       if(j<0)return;
