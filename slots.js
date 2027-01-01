@@ -3,6 +3,12 @@
    有進度就寫，關掉分頁、換天再開都能從主選單接著玩。這個分頁裡進行中的一局仍放 sessionStorage 的 LIVE_STORE，撐過 iPhone 殺頁重載。 */
 const SLOT_COUNT=10,SLOT_STORE="wangcheng-slots",AUTO_STORE="wangcheng-auto-v2",OLD_AUTO="wangcheng-auto",LIVE_STORE="wangcheng-live",OLD_STORE="wangcheng";
 function blankState(){return {job:"builder",gender:"女版",cls:"112",lit:[],exp:{},log:[],clues:[],boss:100,used:[],tutorialDone:false,posX:120,started:false}}
+/* v97 兩個分頁在同一瞬間存檔：localStorage 沒有鎖，兩頁都「先讀再寫」就會互蓋。背景的寫入（延遲寫、定時寫）與問完才寫的紀錄格
+   排同一把鎖（拿到鎖時讀得到前一個人寫的）；沒有 navigator.locks 的瀏覽器照舊直接寫。關頁、切走、存檔燈的寫入一定要當場完成，不排隊。 */
+const SAVE_LOCK="wangcheng-save";
+/* 鎖交到手時，前一頁寫的內容偶爾還沒傳到這一頁（實測十次一次）：等一下再讀 */
+function locked(fn){if(typeof navigator==="undefined"||!navigator.locks)return Promise.resolve(fn());
+ return navigator.locks.request(SAVE_LOCK,async()=>{await new Promise(r=>setTimeout(r,50));return fn()})}
 /* 讀不懂的紀錄先另外留一份原始資料，不會被之後的存檔蓋掉 */
 function keepBroken(store,raw){ /* 回傳有沒有留好；空間不足留不下來時，寧可這次存檔失敗，也不把唯一的原文蓋掉 */
  const base=store+"-broken";
@@ -136,7 +142,8 @@ function enterFromJournal(force){
  if(typeof castleOn==="function"&&castleOn()&&(id==="rest"||Castle.zoneByStage(id)))pendingJournalRoom=null; /* 大地圖的房間由 Castle.home 直接進 */
  enterExplore(force||!!pendingJournalRoom)
 }
-function queueAuto(){if(!autoTimer)autoTimer=setTimeout(flushAuto,1500)}
+function lockedFlush(){locked(()=>flushAuto())}
+function queueAuto(){if(!autoTimer)autoTimer=setTimeout(lockedFlush,1500)}
 function flushAuto(note){
  clearTimeout(autoTimer);autoTimer=0;
  if(typeof S==="undefined"||deviceWiped||!hasLive()||!S.run)return false;
@@ -168,9 +175,18 @@ function isCurrentSlot(slot,i){return !!S.started&&!!slot&&S.slot===i&&slot.at==
 function stepMark(){return [S.cls,S.lit.length,S.hero.lv,S.loot.own.length,S.boss,...ABILITY_KEYS.map(key=>Number(abilityOwned(key)))].join("|")}
 function markSaved(slot,at){S.slot=slot;S.slotAt=at;S.savedStep=stepMark();S.savedMark=progressMark()}
 function needsSave(){return hasLive()&&S.savedStep!==stepMark()}
+/* 不必問就當場存（回傳 true／false）；問過才存的回傳 Promise */
 function saveToSlot(i){
  const list=readSlots();if(!(i>=0&&i<SLOT_COUNT)||!hasLive())return false;
- if(list[i]&&!isCurrentSlot(list[i],i)&&!confirm("第 "+(i+1)+" 格已經有紀錄：\n"+slotLine(list[i])+"\n\n要用現在的進度蓋掉嗎？"))return false;
+ if(!list[i]||isCurrentSlot(list[i],i))return writeSlot(i);
+ if(!confirm("第 "+(i+1)+" 格已經有紀錄：\n"+slotLine(list[i])+"\n\n要用現在的進度蓋掉嗎？"))return false;
+ const seen=JSON.stringify(list[i]);
+ /* 確認框開著的時候另一個分頁可能存了檔；這一格程式還沒收到通知，讓出一輪再重讀 */
+ return new Promise(done=>setTimeout(()=>done(locked(()=>writeSlot(i,seen))),0))}
+/* seen＝問玩家時那一格的內容：已經不是那一筆，就照新的內容再問一次 */
+function writeSlot(i,seen){
+ const list=readSlots();if(!hasLive())return false;
+ if(seen!==undefined&&JSON.stringify(list[i])!==seen){setTimeout(()=>saveToSlot(i),0);return false}
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  syncClass();list[i]=slotOf(S);
  try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
@@ -218,7 +234,7 @@ addEventListener("pagehide",()=>flushAuto());
 document.addEventListener("visibilitychange",()=>{if(document.hidden)flushAuto();else syncAuto()});
 addEventListener("blur",()=>flushAuto()); /* 兩個視窗並排：點到另一個視窗前先寫好 */
 addEventListener("focus",()=>syncAuto());
-setInterval(flushAuto,20000);
+setInterval(lockedFlush,20000);
 /* 舊分頁恢復或讀進遷移資料時，等玩家有新進度才取代其他局的自動存檔。 */
 function preserveOtherAuto(a=readAuto()){
  if(!hasLive()||!a||a.run&&a.run===S.run)return;
