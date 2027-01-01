@@ -299,7 +299,7 @@ const MapRosterUI=(()=>{
       .mr-sub{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#ffe694}
       @media(max-height:420px){
         #mapRosterBtn{top:calc(67px + env(safe-area-inset-top,0px));left:auto;right:calc(66px + env(safe-area-inset-right,0px));height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}
-        #mapRosterBtn[data-board="4"]{right:auto;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px))} /* 第 4 房右上那格是站牌，放左邊 */
+        #mapRosterBtn:is([data-board="4"],[data-board="5"]){right:auto;left:calc(8px + env(safe-area-inset-left,0px));top:calc(60px + env(safe-area-inset-top,0px))} /* 第 4、5 房右上那格是站牌，放左邊 */
         #mapRosterBtn::before{top:-2px;bottom:-22px;left:-8px;right:-4px}
         #mapRosterBtn img{width:14px;height:11px}
         #mapRosterModal{padding:6px}
