@@ -1,4 +1,5 @@
 "use strict";
+/* 第 1 章章末 Boss「無名骸骨」：姿勢圖表、招式與演出。Boss 戰的共用流程在 boss.js。 */
 
 const NAMELESS_DIR="assets/hd90/chars/";
 const NAMELESS_POSES={
