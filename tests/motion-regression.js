@@ -81,6 +81,7 @@ async function boot(pw,url,opts){
   const {browser,page,errors}=await boot(pw,url);
   try{
     /* 讓測試可重現：關掉怪物（跑步時撞怪受擊會取消起跳，造成假失敗） */
+    await page.evaluate(()=>{FOES.off=true;Lantern.off=true;battleScene.syncFoes()}); /* 怪會重生、引路提燈會開對話，兩種都會讓按鍵當下沒有反應 */
     await page.evaluate(()=>{battleScene.mobs.getChildren().forEach(m=>{m.setData("dead",true);m.body.enable=false;m.setVisible(false);
       const sh=m.getData("shadow");if(sh)sh.setVisible(false)})});
     /* ---------- 1 物理步進粒度（模擬 144Hz：每幀 6.94ms 呼叫 world.update） ---------- */
@@ -120,28 +121,33 @@ async function boot(pw,url,opts){
       window.__mo.observe(document.getElementById("scr-game"),{subtree:true,childList:true,characterData:true,attributes:true})});
     await page.waitForTimeout(2000);
     const idleMut=await page.evaluate(()=>{const n=window.__mut;window.__mut=0;return n});
-    await page.keyboard.down("ArrowRight");await page.waitForTimeout(2000);await page.keyboard.up("ArrowRight");
+    /* 來回各跑一秒：一直往右會換到隔壁房，站在櫃台長面前按攻擊會變成對話 */
+    for(const k of ["ArrowRight","ArrowLeft"]){await page.keyboard.down(k);await page.waitForTimeout(1000);await page.keyboard.up(k)}
     const runMut=await page.evaluate(()=>{const n=window.__mut;window.__mut=0;window.__mo.disconnect();return n});
     check("3 每幀 DOM 無效重寫（含 HUD，閒置 2s ≤12、跑步 2s ≤20）",idleMut<=12&&runMut<=20,`idle=${idleMut} run=${runMut}`);
     await page.waitForTimeout(400);
 
     /* ---------- 4 極短按不被吞 ---------- */
+    await page.evaluate(()=>{battleScene.hero.setPosition(620,GROUND_Y);battleScene.syncHeroBody();battleScene.hero.setVelocity(0,0)}); /* 旁邊沒有人和信匣：在那裡按攻擊是對話 */
     const tap=await page.evaluate(async()=>{
       const sc=battleScene,r={};const sleep=ms=>new Promise(x=>setTimeout(x,ms));
       const grounded=()=>sc.hero.body.blocked.down||sc.hero.body.touching.down;
-      const wait=async()=>{for(let i=0;i<40&&!grounded();i++)await sleep(50);await sleep(250)};
+      /* 一律用遊戲算過幾格當尺：電腦滿載時兩秒可能只算了幾格，人還在半空中，按跳當然跳不起來 */
+      const steps=n=>new Promise(ok=>{let k=0;const t=()=>{if(++k>=n){sc.events.off("postupdate",t);ok()}};sc.events.on("postupdate",t)});
+      const wait=async()=>{for(let still=0,i=0;still<6&&i<600;i++){await steps(1);still=grounded()?still+1:0}};
+      const peak=async()=>{for(let i=0;i<30;i++){await steps(1);minY=Math.min(minY,sc.hero.body.bottom)}};
       await wait();
       /* 鍵盤 SPACE：同一個 task 內 down+up */
       let y0=sc.hero.body.bottom,minY=y0;
       window.dispatchEvent(new KeyboardEvent("keydown",{key:" ",code:"Space",keyCode:32,which:32}));
       window.dispatchEvent(new KeyboardEvent("keyup",{key:" ",code:"Space",keyCode:32,which:32}));
-      for(let i=0;i<40;i++){await sleep(30);minY=Math.min(minY,sc.hero.body.bottom)}
+      await peak();
       r.kbJump=y0-minY;await wait();
       /* 觸控跳躍鍵：pointerdown+pointerup 同一個 task */
       y0=sc.hero.body.bottom;minY=y0;const tj=document.getElementById("tJump");
       tj.dispatchEvent(new PointerEvent("pointerdown",{pointerId:7,bubbles:true,cancelable:true,pointerType:"touch"}));
       tj.dispatchEvent(new PointerEvent("pointerup",{pointerId:7,bubbles:true,cancelable:true,pointerType:"touch"}));
-      for(let i=0;i<40;i++){await sleep(30);minY=Math.min(minY,sc.hero.body.bottom)}
+      await peak();
       r.touchJump=y0-minY;await wait();
       /* 觸控攻擊鍵 */
       const a0=sc.atkSeq,ta=document.getElementById("tAtk");
