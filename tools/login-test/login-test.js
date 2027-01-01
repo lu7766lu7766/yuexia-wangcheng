@@ -1,5 +1,5 @@
 /* 登入測試頁：確認手機（瀏覽器、主畫面圖示）與學校帳號能不能登入、寫入、讀回。不屬於遊戲，不載入遊戲檔。
-   設定檔 ../../js/core/cloud-config.js 是公開的專案識別資料，不是密鑰；真正擋人的是資料庫規則。 */
+   設定檔 ./config.js 是公開的專案識別資料，不是密鑰；真正擋人的是資料庫規則。 */
 const SDK="https://www.gstatic.com/firebasejs/13.5.1/",$=id=>document.getElementById(id);
 const say=(text,cls="")=>{const li=document.createElement("li");li.textContent=text;li.className=cls;$("log").append(li)};
 const home=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
@@ -9,7 +9,7 @@ const WHY={"auth/popup-blocked":"登入視窗被瀏覽器擋住","auth/popup-clo
   "auth/network-request-failed":"連不上網路","permission-denied":"資料庫規則還沒貼上，或規則擋下"};
 const fail=(what,e)=>say("✗ "+what+"："+(WHY[e.code]||e.message)+"（"+(e.code||"無代碼")+"）","bad");
 try{
-  const {FIREBASE_CONFIG}=await import("../../js/core/cloud-config.js");
+  const {FIREBASE_CONFIG}=await import("./config.js");
   const [{initializeApp},A,F]=await Promise.all(["app","auth","firestore"].map(n=>import(SDK+"firebase-"+n+".js")));
   const app=initializeApp(FIREBASE_CONFIG),auth=A.getAuth(app),db=F.getFirestore(app);
   say("✓ 登入元件載入完成","ok");$("pop").disabled=false;
