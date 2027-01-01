@@ -4781,7 +4781,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!mark?.im.visible||!["new","seen"].includes(mark.kind)||
       !(b.blocked.down||b.touching.down)||!this.attackUseReady(this.time.now))return null;
     const target=this.doorInRange();
-    if(!target||!this.sameUseTarget(target,this.nearDoor)||target.box||target.upOnly||target.def?.upOnly||
+    if(!target||!this.sameUseTarget(target,this.nearDoor)||target.box||target.upOnly||target.def?.upOnly||target.attackHold?.()||
       target===this.arrivalDoor||this.arrivalDoor&&this.sameUseTarget(target,this.arrivalDoor)||this.facingStrikeable(target)||
       !["new","seen"].includes(this.markKind()))return null;
     const view=this.cameras.main.worldView;
