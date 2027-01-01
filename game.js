@@ -2123,7 +2123,7 @@ const resetTouchControls=[];
    搖桿或按鍵就一直以為還按著（使用者 2027-01-01：人物一直往同一邊走，推不動）。每次碰到或離開畫面都對一遍，不在的就放掉。 */
 const lostTouchChecks=[];
 for(const t of ["touchstart","touchend","touchcancel"])addEventListener(t,e=>{
-  const fingers=[...e.touches],on=fingers.map(f=>f.target);for(const check of lostTouchChecks)check(on,fingers)},{capture:true,passive:true});
+  const fingers=[...(e.touches||[])],on=fingers.map(f=>f.target);for(const check of lostTouchChecks)check(on,fingers)},{capture:true,passive:true});
 /* 轉方向後搖桿的圓心、按鍵的位置都換了：放掉重按 */
 addEventListener("orientationchange",()=>resetBattleInput(false));
 const REST_BUFFER_MS=150; /* 重擊喘息結束前多久內按下才接上 */
