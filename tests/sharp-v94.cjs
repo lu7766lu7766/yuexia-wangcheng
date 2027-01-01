@@ -31,6 +31,8 @@ const corners = page => page.evaluate(() => new Promise(done => phaserGame.event
 
 test('v94 高解析：手機與大螢幕照實際像素畫，座標與點擊不變', { timeout: 90000 }, async t => {
   const page = await open(t, 844, 390, 3, true);
+  assert.equal((await state(page)).k, 1.5); /* v97 手機自動＝1.5 倍；設定選「精細」才畫到 2 倍 */
+  await page.evaluate(() => Power.set('fine'));
   const s = await state(page);
   assert.equal(s.k, 2); assert.deepEqual([s.w, s.h], [2340, 1080]); assert.deepEqual(s.base, [1170, 540]); assert.deepEqual(s.cam, [1170, 540]);
   assert.deepEqual(s.mid, [585, 270]); assert.equal(s.text, 2);

@@ -2449,7 +2449,8 @@ function syncGameClock(game){
   game.events.on("prestep",(_,delta)=>{simDelta=delta});
   loop.blur=()=>{};
   loop.start=function(step){
-    return start.call(loop,(time,delta)=>{
+    return start.call(loop,(time,raw)=>{
+      const delta=Power.tick(game,time,raw);if(!delta&&raw)return; /* 省電：停住時不重畫、高更新率螢幕隔格畫（power.js） */
       const base=battleScene?.sys.isActive()?battleScene.time.now:now;
       now=base>0?base+delta:time;
       LoopGuard.run(game,()=>step(now,delta),delta);

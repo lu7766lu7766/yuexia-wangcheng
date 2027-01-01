@@ -8,7 +8,7 @@ const Sharp={
   want(){
     const c=this.game?.canvas;if(!c)return 1;
     const need=(c.clientWidth||1170)*(window.devicePixelRatio||1)/1170;
-    return need<1.15?1:Math.min(this.cap,Math.ceil(need/this.step)*this.step);
+    return need<1.15?1:Math.min(this.cap,Power.cap(this.game.canvas.clientWidth||1170),Math.ceil(need/this.step)*this.step);
   },
   attach(game){
     const r=game.renderer,gl=r?.gl;this.k=1;this.game=game;this.put=null;this.bad=0;this.last=0;
@@ -35,7 +35,7 @@ const Sharp={
   /* 連續一段時間都低於約 43 fps：降半級。切到別的分頁、暫停、載入時的停頓不算 */
   watch(){
     const now=performance.now(),d=now-this.last;this.last=now;
-    if(this.k<=1||document.hidden||d>250||!battleScene?.hero?.body||battleScene.sys.isPaused?.())return;
+    if(this.k<=1||Power.resting||document.hidden||d>250||!battleScene?.hero?.body||battleScene.sys.isPaused?.())return;
     this.bad=Math.max(0,this.bad+(d>this.slowMs?1:-.6));
     if(this.bad>this.slowFrames){this.bad=0;this.cap=Math.max(1,this.k-.5);this.fit()}
   }

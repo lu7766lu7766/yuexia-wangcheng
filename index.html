@@ -412,6 +412,10 @@ if ("serviceWorker" in navigator) {
   <div class="set-sec set-screen" data-pane="screen">
    <button type="button" class="btn-fullscreen" data-ico="fullscreen" onclick="goFullscreen()">全螢幕</button>
    <p class="small set-note">手機把遊戲「加入主畫面」後，從圖示打開就是滿版。</p>
+   <fieldset id="setPower" class="set-line set-radios"><legend>畫面細緻度</legend>
+    <label><input type="radio" name="powerMode" value="auto"> 自動（清楚又省電）</label>
+    <label><input type="radio" name="powerMode" value="fine"> 精細（最清楚，較耗電）</label>
+    <label><input type="radio" name="powerMode" value="save"> 省電（稍微柔一點，撐比較久）</label></fieldset>
    <button type="button" id="downloadOffline">下載全部，離線也能玩</button>
    <output id="downloadProgress" role="status"></output>
   </div>
@@ -557,6 +561,7 @@ if ("serviceWorker" in navigator) {
 <script src="danger.js?v=97"></script>
 <script src="quest-foes.js?v=97"></script>
 <script src="quest-giant.js?v=97"></script>
+<script src="power.js?v=97"></script>
 <script src="sharp.js?v=97"></script>
 <script src="loop-guard.js?v=97"></script>
 <script src="hero-pack.js?v=97"></script>
