@@ -215,7 +215,7 @@ function zoneSignPart(room,d){
   const s=room.s,t=s.add.text(d.x,GROUND_Y-212,d.text,{fontFamily:FLOAT_FONT,fontSize:"22px",color:"#e8ecff",stroke:"#120a1c",strokeThickness:5}).setOrigin(.5).setDepth(9.35).setAlpha(0);
   if(d.y)t.y=d.y;
   return {update:(time,dt)=>{
-    const want=(!d.when||d.when())&&Math.abs(s.hero.x-d.x)<(d.near||135)&&Math.abs(s.hero.body.bottom-GROUND_Y)<90?1:0;
+    const want=(!d.when||d.when())&&Math.abs(s.hero.x-d.x)<(d.near||135)&&Math.abs(s.hero.body.bottom-(d.base??GROUND_Y))<90?1:0; /* base＝高樓層的牌子 */
     t.alpha+=(want-t.alpha)*Math.min(1,dt/120);
   }};
 }
