@@ -17,6 +17,7 @@ window.MapWorkspaceView=(()=>{
 #mapedit #me-catalog button{display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:flex-end;min-height:68px!important;padding:4px 2px 3px!important;cursor:grab;text-align:center}
 #me-catalog img,#me-catalog canvas{width:100%;height:42px;border:0;background:radial-gradient(#3a4a78,#1a2340 75%);border-radius:4px;object-fit:contain;pointer-events:none}
 #me-catalog span{pointer-events:none;line-height:1.2}
+#mapedit #me-catalog button>span:last-child{font-size:12px;letter-spacing:0;white-space:nowrap}
 #me-catalog .me-icon{color:#a7d9ff;font-size:30px}
 #me-guide,#me-selection{margin-top:6px;color:#eae2cc;background:#151c32;border:1px solid #3c4867;padding:5px 7px;border-radius:4px}
 #me-guide-body{display:flex;gap:8px;align-items:center}

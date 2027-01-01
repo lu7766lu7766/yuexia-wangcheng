@@ -113,7 +113,9 @@ test('別區的怪、寶箱內容、道具、機關調整、鐵柵拉桿壓板�
   assert.deepEqual(await takenEdits(), [], '編輯中不可以撿走道具');
 
   /* 試玩：打開寶箱、撿道具、扳拉桿 */
+  const numbers = () => page.evaluate(() => battleScene.children.list.filter(o => o.depth === 41 && o.type === 'Text' && /^\d+$/.test(o.text)).map(o => o.text));
   await play(page);
+  assert.deepEqual(await numbers(), [], '試玩時不留編號框');
   const blocked = () => page.evaluate(() => battleScene.quest.blocked(760, 600));
   assert.equal(await blocked(), true, '鐵柵關著');
   await put(page, 780); await shot(page, '08-鐵柵關著');

@@ -173,12 +173,12 @@ test('真實 v41 升級到本版：舊 service worker 還在服務時六個角�
   t.after(()=>fs.rmSync(old,{recursive:true,force:true}));
   execFileSync('tar',['-x','-C',old],{input:git(['archive',release,'index.html','game.js','sw.js','pwa.js','prologue.js','style.css','manifest.webmanifest','assets'])});
   /* 這張圖舊 SW 有快取，只有新 SW 安裝時才會連網抓；扣住它，新版就停在「尚未接管」
-     v87：原本扣 corridor-far，首次載入瘦身後它不在必載清單了，改扣一樣在必載清單裡的燭火圖 */
+     v87：原本扣 corridor-far，首次載入瘦身後它不在必載清單了，改扣一樣在必載清單裡的圖；v98.2 拿掉裁錯的愛心圖，改扣石板紋 */
   let from=old,open_,held=0;
   const gate=new Promise(resolve=>{open_=resolve});
   const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);
-    if(from===root&&file==='assets/hd12/heart.webp'){held++;await gate}
+    if(from===root&&file==='assets/hd13/ui-stone.webp'){held++;await gate}
     const name=path.join(from,file);
     if(!mime[path.extname(file)]||!fs.existsSync(name)){res.writeHead(404);res.end();return}
     res.writeHead(200,{'Content-Type':mime[path.extname(file)],'Cache-Control':'no-store'});

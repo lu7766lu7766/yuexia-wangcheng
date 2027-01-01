@@ -74,7 +74,7 @@ window.MapWorkspace=(api,stage)=>{
       const head=i.group&&i.group!==group?'<small class="me-group">'+(group=i.group)+'</small>':"";
       const ready=M.editable(e,i.type,i.props?.type);
       const icon=i.art?'<canvas width="56" height="50" aria-hidden="true"></canvas>':
-        i.image?'<img src="'+i.image+'" alt="" draggable="false">':'<span class="me-icon" aria-hidden="true">'+i.icon+'</span>';
+        i.image?'<img src="'+i.image+'" alt="" draggable="false">':'<span class="me-icon" aria-hidden="true"'+(i.color?' style="color:'+i.color+'"':'')+'>'+i.icon+'</span>';
       return head+'<button type="button" data-entry="'+i.id+'" aria-pressed="'+(i.id===guide)+'"'+(!ready?' title="這間房不能新增這種物件"':'')+'>'+icon+'<span>'+i.name+'</span></button>';
     }).join("")||'<small class="mut">找不到物件。</small>');
     const choice=$("wave-choice"),before=choice.value;

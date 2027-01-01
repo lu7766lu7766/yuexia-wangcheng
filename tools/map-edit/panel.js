@@ -339,7 +339,7 @@ function clearMarks(){for(const o of marks)if(o.scene)o.destroy();marks=[];markS
 function drawMarks(){
   clearMarks();
   const s=battleScene,key=curKey();
-  if(!ready||!s?.sys?.isActive()||!key)return;
+  if(!ready||!s?.sys?.isActive()||!key||workspace?.playing())return; /* 試玩時看到的要跟玩家一樣 */
   markScene=s;
   const g=s.add.graphics().setDepth(40);marks.push(g);
   const sel=selWall(),sky=0-(curRoom()?.rise||0); /* 往上長的房間：整面牆砌到這裡 */

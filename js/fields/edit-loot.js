@@ -19,9 +19,7 @@ function editLootGive(s,loot,x,base){
 function editItemPart(room,d){
   const s=room.s,x=d.x,base=d.base??GROUND_Y,held=()=>s.time.now<(s.pickupOffUntil||0); /* 地圖編輯器擺東西時不撿 */
   if(d.item==="heal"){ /* 跟打燭台掉的愛心同一套，只是不會掉下去 */
-    /* 用程式畫的那顆愛心（game-art.js）：assets/hd12/heart.webp 裁錯了，遊戲裡看起來是一小截法杖 */
-    if(!s.textures.exists("edit-heart"))s.textures.addCanvas("edit-heart",fbCanvas(1,48,48,FB.heart));
-    const glow=s.add.ellipse(x,base-26,52,52,0xff6a72,.22).setDepth(8.9),h=s.heartsGroup.create(x,base-26,"edit-heart").setDepth(9);
+    const glow=s.add.ellipse(x,base-26,52,52,0xff6a72,.22).setDepth(8.9),h=s.heartsGroup.create(x,base-26,"heart").setDepth(9);
     s.hdFit(h,34);h.once("destroy",()=>glow.destroy());h.body.setSize(30,30);h.body.setAllowGravity(false);h.setVelocity(0,0);
     s.tweens.add({targets:h,scaleX:h.scaleX*1.14,scaleY:h.scaleY*1.14,duration:520,yoyo:true,repeat:-1});
     return {heart:h,update(){if(h.body)h.body.enable=!held()}};
