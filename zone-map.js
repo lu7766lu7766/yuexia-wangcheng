@@ -693,7 +693,7 @@ function mapRailView(room,state,d){
   const showLevers=st=>{
     for(const [id,h] of Object.entries(handles)){
       if(!h.plate)continue;
-      const act=homing?id:leverAct(id,st),text=LEVER_BACK[act]||h.label;
+      const act=homing?id:leverAct(id,st),text=act==="returnDockE"&&st.player!=="eastLatch"?"鎖已開":LEVER_BACK[act]||h.label;
       if(h.plate.text!==text){h.plate.setText(text);h.im.setFlipX(act!==id)}
     }
   };
@@ -1075,10 +1075,11 @@ function mapRailView(room,state,d){
     thingFor:leverFor,leverAct,
     control(action,thing){
       const x=thing.x;
-      const why=fn=>st=>PuzzleRails.solved(st)?"這一間已經送達了。":fn(st);
+      const atLatch=st=>board===7&&st.player==="eastLatch";
+      const why=fn=>st=>PuzzleRails.solved(st)?"這一間已經送達了。":atLatch(st)&&!action.startsWith("pull:")?"車停在回程鎖台，回鎖台扳桿子坐車回來。":fn(st);
       if(action.startsWith("launch"))return {glowAt:[x,B-60],why:why(st=>board===5&&!st.seenNewNo?"貨運線還沒亮燈，先把轉盤對準綠色觀光短程。":board===4&&action==="launch2"?"車還沒開過來，先扳「出發」。":"人和車都不在這一頭。")};
-      if(action.startsWith("pull:"))return {glowAt:[x,B-60],why:why(()=>"目前不在鎖台旁。")};
-      if(action.startsWith("flip:"))return {glowAt:[x,B-64],why:why(()=>"先扳發車桿把車叫回來，再撥道岔。")};
+      if(action.startsWith("pull:"))return {glowAt:[x,B-60],why:why(st=>onStartShore(st)?"回程鎖已經開了，你也已經在西岸。":"目前不在鎖台旁。")};
+      if(action.startsWith("flip:"))return {glowAt:[x,B-64],why:why(st=>board===4&&st.cart==="start"?"車還沒開過來，先扳「出發」。":board===4&&st.cart==="hub"?"車不在這座城，撥車停的那座城的道岔。":"先扳發車桿把車叫回來，再撥道岔。")};
       return {glowAt:[x,B-50],why:why(()=>"先扳發車桿把車叫回來，再轉轉盤。")};
     },
     change(action,before,after){

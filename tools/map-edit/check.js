@@ -33,7 +33,7 @@ const TERRAIN={
   clear:30,exit:60    /* 缺口離落點、左右出口至少這麼遠 */
 };
 /* 只有這些要踩在地上；會飛的、住在坑裡的魚人、站高處的弩手，缺口挖到不算問題 */
-const WALKERS=/^(skeleton|boneguard|rollbug|hound|spider|clockwork|mimic|inkslime|quill|rubble)$/;
+const WALKERS=/^(skeleton|boneguard|rollbug|hound|clockwork|mimic|inkslime|quill|rubble)$/;
 /* 擺在地上、缺口挖到就會浮起來的東西：看起來只是擺飾的提醒就好 */
 const SOFT=/^(candle|run-decor|b-scrap)$/;
 /* 不必踩在石台上的怪：會飛的、住在坑裡的魚人 */
