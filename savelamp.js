@@ -27,6 +27,9 @@ const SAVE_LAMPS={
   /* 第 1 章跑圖房：高潮之前一盞 */
   "stack-r1":2660,"stack-r2":1850,"frames-r1":1150,"frames-r2":1620,"giant-r1":540,"giant-r2":1250
 };
+/* 放在高層石台上的燈：房間代號 → 燈座的高度（石台的 top；探索場地的上層可以是負的）。沒列在這裡的都站在地面 */
+const SAVE_LAMP_BASE={};
+const saveLampBase=room=>SAVE_LAMP_BASE[room]??GROUND_Y;
 /* reach＝左右多近算走到；above／below＝腳底離燈座多高多低以內（在別層跳過去不算） */
 const SAVE_LAMP={reach:46,stand:40,above:130,below:30,h:124,fall:1100,fallCalm:500,fallOld:1600,fallOldCalm:900,skipAfter:250};
 
@@ -36,7 +39,7 @@ const saveLampArt=room=>SAVE_LAMPS[room]===undefined?[]:Object.entries(SAVE_LAMP
 /* 程式畫的替身：燈座、鐵柱、燈籠與月牙頂飾，亮不亮只換玻璃和光 */
 class SaveLampPost{
   constructor(room,x){
-    const s=this.s=room.s;this.room=room;this.x=x;this.base=GROUND_Y;this.lastX=s.hero.x;
+    const s=this.s=room.s;this.room=room;this.x=x;this.base=saveLampBase(room.key);this.lastX=s.hero.x;
     this.inside=s.cfg?.at==="rest"; /* 剛從歇腳間回來就落在燈旁：不算走到燈，免得把剛喝過泉水的存檔點蓋掉 */
     this.lit=!!Castle.world().lamps?.includes(room.key);
     const add=Phaser.BlendModes.ADD,y=this.base,top=y-SAVE_LAMP.h;
@@ -169,7 +172,7 @@ const SaveLamp={
     }
     const zone=Castle.zone(sp.zone);
     journalLocation(zone?.stageId||sp.zone);
-    Zones.enter(sp.room,"",{hp,mana,startX:SAVE_LAMPS[sp.room]+SAVE_LAMP.stand,startY:GROUND_Y}); /* 站在燈旁，不把燈整個擋住 */
+    Zones.enter(sp.room,"",{hp,mana,startX:SAVE_LAMPS[sp.room]+SAVE_LAMP.stand,startY:saveLampBase(sp.room)}); /* 站在燈旁，不把燈整個擋住 */
   },
   /* 第 1 章 Boss：倒下時正在打第幾段（那一段的題已經答對），回來直接接著打 */
   fell(room,stage){if(stage>0)Castle.world().fallen={room,stage}},
